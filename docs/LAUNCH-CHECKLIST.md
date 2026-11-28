@@ -1782,6 +1782,12 @@ en el momento. Se marca solo cuando está hecho de verdad.
       no lo suelta aparte: serían dos). Ninguna punta a punta usa ···· 3184 en esos caminos (renta4f la usa solo al recoger, con verificación; din9u y
       din9k en Pro; pat002, pat003, din9v y din9n4 en sesión): lo que miran no cambia. Guardián tresDSecureEnTodos ampliado (alreves9n4 73/73, 12
       nuevos); din9t4 sección 4 (64/64 en total) y, con cada defecto de antes inyectado (8), din9t4 cae donde debe. Lo que el barrido no rehace, abajo.
+      _Revisión de otro modelo (28 nov, Opus):_ ninguna vía suelta un depósito que está en el libro de la renta: `soltarDepositoDe` no lo toma si está en
+      `payments` (la misma sentencia lo mira), lo anota «booked» y vuelve null (pasaba con otro `terminarCobroRenta` que llegaba con la intención vieja, leía
+      la renta ya fuera y seguía por `noAplica`); `cierreRecoger` lo anota «booked» en la transacción que lo pone en el libro. Probado también lo que Stripe
+      no suelta (el flujo: su alerta al momento y «alert»; el barrido: sin alerta antes de los 40 min, la alerta con «deja» después, y «alert» no se
+      reintenta) y lo que Stripe ya había cobrado (su alerta, nunca «released»). din9t4 79/79 dos veces; con cada defecto inyectado (13), cae donde debe;
+      alreves9n4 76/76.
 - [ ] **→ 9q** · **Rentas: el «cambia la tarjeta» de un cobro de renta no confirmado cuando el proceso se cortó (28 nov, Opus).** Si el proceso se
       corta justo después de rechazar el cobro de la renta (`noConfirmoCobro`), el barrido suelta el depósito (0231) pero no aplica `falloRecoger`
       (card_failed, el aviso «cambia la tarjeta» y el «no pasó» en la línea de tiempo): la renta sigue apartada sin decirle nada al cliente, y el negocio

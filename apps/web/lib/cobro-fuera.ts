@@ -191,11 +191,21 @@ const depositoDe = (a: Intencion, por: Bi): ContextoSuelta => {
    ~7 días). Ahora lo suelta UNA vez quien lo toma primero (hold_claim_at, 0231): el flujo que la cerró, justo después, o el barrido si el proceso se cortó
    antes (depositoSinSoltar, pasada GRACIA_DEPOSITO_MIN). Quien llega segundo no lo suelta otra vez (null). Lo que pasó queda en hold_end: «released» (Stripe
    lo soltó) o «alert» (no se soltó o ya estaba cobrado: el equipo de dinero tiene su alerta hold_stuck suelta:<pi>); si no se soltó y no hay alerta, el
-   barrido lo vuelve a tomar pasada la gracia. Una retención que la intención no tiene anotada (nadie más sabe de ella) se suelta sin tomarla, como siempre. */
+   barrido lo vuelve a tomar pasada la gracia. Una retención que la intención no tiene anotada (nadie más sabe de ella) se suelta sin tomarla, como siempre.
+   Revisión (28 nov) · Lo que está en el libro de la renta (payments: la renta salió con ESE depósito) nunca se suelta por aquí, venga de quien venga (p. ej.
+   otro terminarCobroRenta con la intención vieja que lee la renta ya fuera y sigue por noAplica): la sentencia que lo toma lo mira y, si está en el libro,
+   no lo toma, queda «booked» (una vez) y vuelve null. cierreRecoger ya lo anota «booked» en su transacción; esto cubre lo que la app anterior dejó sin anotar. */
 export const GRACIA_DEPOSITO_MIN = 10;
 export async function soltarDepositoDe(id: string, pi: string, x: ContextoSuelta): Promise<Suelta | null> {
-  const tomado = !!(await db().query(`update offsession_charges set hold_claim_at = now() where id = $1::bigint and hold_pi = $2::text and hold_end is null and hold_claim_at is null`, [id, pi])).rowCount;
-  if (!tomado && (await db().query(`select 1 from offsession_charges where id = $1::bigint and hold_pi = $2::text`, [id, pi])).rowCount) return null;
+  const tomado = !!(await db().query(`update offsession_charges c set hold_claim_at = now() where c.id = $1::bigint and c.hold_pi = $2::text and c.hold_end is null and c.hold_claim_at is null
+                                        and not exists (select 1 from payments p where p.stripe_payment_intent = c.hold_pi)`, [id, pi])).rowCount;
+  if (!tomado) {
+    if ((await db().query(`select 1 from payments where stripe_payment_intent = $1::text`, [pi])).rowCount) {
+      await db().query(`update offsession_charges set hold_end = 'booked' where id = $1::bigint and hold_pi = $2::text and hold_end is null`, [id, pi]);
+      return null;
+    }
+    if ((await db().query(`select 1 from offsession_charges where id = $1::bigint and hold_pi = $2::text`, [id, pi])).rowCount) return null;
+  }
   const s = await soltarSuelta(pi, x);
   if (tomado) await finDeposito(id, s);
   return s;
@@ -209,7 +219,8 @@ async function finDeposito(id: string, s: Suelta) {
 /* 28 nov (LAUNCH 9q (B)) · El barrido: el depósito de una intención cerrada hace más de GRACIA_DEPOSITO_MIN que nadie soltó (el proceso se cortó entre cerrarla
    y soltarlo, o quien lo tomó se cortó antes de anotarlo). Se toma (una vez: la misma sentencia mira que nadie lo tenga) y:
    - si está en el libro (la renta salió con ESE depósito: payments), es de la renta y lo suelta o lo cobra su cierre (liquidarDeposito): nunca se toca aquí;
-     queda «booked». (El flujo de hoy no deja ninguno así sin anotar; la app anterior, durante un despliegue o una vuelta atrás, sí.)
+     queda «booked». (El flujo de hoy lo anota «booked» en la transacción de cierreRecoger; aquí llegan los que la app anterior, durante un despliegue o
+     una vuelta atrás, dejó sin anotar.)
    - si no, se suelta por cobros › soltarSuelta («deja»: pasada la gracia de SUELTA_ESPERA_MIN, si Stripe no lo suelta, la alerta suelta:<pi>; antes, el
      siguiente barrido lo vuelve a tomar pasada la gracia), con su renglón en la línea de tiempo de la operación. Si la intención quedó HECHA (la renta se
      cobró cuando ya no estaba apartada), el equipo de dinero tiene además su offsession_unapplied (alertar no la repite si el flujo ya la abrió).

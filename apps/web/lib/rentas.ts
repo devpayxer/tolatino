@@ -399,6 +399,9 @@ function cierreRecoger(x: Fila, a: Intencion, hold: Retenido, ap: { v: boolean }
     if (hold) await c.query(`insert into payments (operation_id, user_id, business_id, city_id, kind, seq, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, card_brand, card_last4, held_at, simulated, payment_method)
                    values ($1::bigint, $2, $3, $4, 'security', $5, 'card', $6, $7, $7, 0, 'held', $8, $9, now(), $10, $11) on conflict (stripe_payment_intent) do nothing`,
       [x.op, x.uid, x.biz, x.city, await seqDe(c, x.op, "security"), hold.pi, d.dep, hold.marca, hold.ultimos4, hold.pi.startsWith("pi_sim_"), a.pm]);
+    // 28 nov (LAUNCH 9q (B), revisión) · El depósito de esta intención queda en el libro de la renta (lo suelta o lo cobra su cierre, liquidarDeposito): se
+    // anota «booked» en ESTA transacción, y ni el flujo ni el barrido lo vuelven a tomar para soltarlo (cobro-fuera › soltarDepositoDe, depositoSinSoltar).
+    if (hold) await c.query(`update offsession_charges set hold_end = 'booked' where id = $1::bigint and hold_pi = $2::text and hold_end is null`, [a.id, hold.pi]);
     await c.query(`update operations set stage = 'picked_up', pay_status = $2, updated_at = now() where id = $1::bigint`, [x.op, hold ? "held" : "captured"]);
     await ev(c, x.op, "payment_captured", "business", d.actor ?? null, { es: `La recogió: renta ${money(a.monto)}${d.dep ? ` · depósito ${money(d.dep)} retenido` : ""}`, en: `Picked up: rent ${money(a.monto)}${d.dep ? ` · ${money(d.dep)} deposit held` : ""}` });
   };

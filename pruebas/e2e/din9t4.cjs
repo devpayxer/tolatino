@@ -37,6 +37,8 @@ const P = {
   modo: () => 'simulador', llamadas: 0, idems: [], plan: [], para: null, cargos: new Map(), holds: new Map(), liberados: new Set(),
   // 28 nov · Cada vez que se suelta algo (para contar «una vez») y los intentos que el banco frenó (el estado que contesta intento()).
   liberadas: [], abiertos: new Map(), ult3ds: null,
+  // 28 nov (revisión) · Lo que contesta Stripe al soltar un intento que no suelta: { ok: false } (no contestó o no lo dejó) o { ok: false, cobrado } (ya lo cobró).
+  noSuelta: new Map(),
   veces(pi) { return this.liberadas.filter((x) => x === pi).length; },
   paso(idem) { return this.plan.length && (!this.para || idem.startsWith(this.para)) ? this.plan.shift() : 'ok'; },
   cobro(x) {
@@ -71,7 +73,11 @@ const P = {
     if (!this.holds.has(x.idem)) this.holds.set(x.idem, { pi: `pi_fake_9t4h_${crypto.randomBytes(6).toString('hex')}`, n: x.centavos });
     return { ok: true, pi: this.holds.get(x.idem).pi, estado: 'retenido', marca: 'visa', ultimos4: '4242' };
   },
-  async liberar(pi) { this.liberados.add(pi); this.liberadas.push(pi); if (this.abiertos.get(pi) === 'requires_action') this.abiertos.set(pi, 'canceled'); return { ok: true }; },
+  async liberar(pi) {
+    this.liberadas.push(pi);
+    if (this.noSuelta.has(pi)) return this.noSuelta.get(pi);
+    this.liberados.add(pi); if (this.abiertos.get(pi) === 'requires_action') this.abiertos.set(pi, 'canceled'); return { ok: true };
+  },
   cliente: async () => null,
   // 9t5 · La consulta a la pasarela (lo de más de 23 h): aquí no contesta; lo que hace con cada respuesta lo prueba din9t5.
   buscarCobro: async () => ({ ok: false }),
@@ -391,8 +397,9 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
   const Q = await datos('NEG-HOGAR');
   const intR = (rid) => q1(`select id::text, idem_key as k, status as st, last_error as err, hold_pi as hold, hold_end as fin, hold_claim_at is not null as tomado, closed_at is not null as cerrada
                               from offsession_charges where kind = 'renta' and ref_id = $1 order by id desc limit 1`, [String(rid)]);
-  const atrasarCierre = (id) => crudo((k) => k.query(`update offsession_charges set closed_at = closed_at - make_interval(mins => $2::int) where id = $1::bigint`, [id, CF.GRACIA_DEPOSITO_MIN + 1]));
-  const atrasarToma = (id) => crudo((k) => k.query(`update offsession_charges set hold_claim_at = hold_claim_at - make_interval(mins => $2::int) where id = $1::bigint`, [id, CF.GRACIA_DEPOSITO_MIN + 1]));
+  const atrasarCierre = (id, min = CF.GRACIA_DEPOSITO_MIN + 1) => crudo((k) => k.query(`update offsession_charges set closed_at = closed_at - make_interval(mins => $2::int) where id = $1::bigint`, [id, min]));
+  const atrasarToma = (id, min = CF.GRACIA_DEPOSITO_MIN + 1) => crudo((k) => k.query(`update offsession_charges set hold_claim_at = hold_claim_at - make_interval(mins => $2::int) where id = $1::bigint`, [id, min]));
+  const alertaSuelta = (pi) => q1(`select detail->>'es' as es from money_alerts where kind = 'hold_stuck' and subject_id = $1`, [`suelta:${pi}`]);
   const soltadoEnLinea = (op) => n1(`select count(*)::int as n from operation_events where operation_id = $1::bigint and kind = 'payment_released'`, [op]);
   const CTX = { que: { es: 'Prueba 9t4', en: 'Test 9t4' }, monto: 0 };
   // Una renta con depósito que el negocio entrega («La recogió»): el depósito queda retenido y el banco pide autenticar el COBRO de la renta (···· 3184).
@@ -462,16 +469,18 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
     ok(P.veces(I.hold) === 1 && (await intR(T.rid)).fin === 'released', 'pasada la gracia desde la toma, el barrido lo retoma y lo suelta, una vez');
   }
   {
-    // (B) La renta salió: el depósito está en el libro de la renta (lo suelta o lo cobra su cierre). El barrido nunca lo suelta.
+    // (B) La renta salió: el depósito está en el libro de la renta (lo suelta o lo cobra su cierre) y se anota «booked» en la misma transacción. El barrido
+    // nunca lo suelta, tampoco si quedó sin anotar (como lo deja la app anterior durante un despliegue o una vuelta atrás).
     const T = await renta(Q);
     P.para = T.pref; P.plan = [];
     const r = await RE.rentaNegocio(Q.b, T.num, { que: 'recogio' }, Q.u);
     const I = await intR(T.rid);
-    ok(r.ok && I.st === 'done' && I.fin === null && await pagosDe(T.op, 'security') === 1, 'la recogió: el depósito entra al libro de la renta');
+    ok(r.ok && I.st === 'done' && I.fin === 'booked' && !I.tomado && await pagosDe(T.op, 'security') === 1, 'la recogió: el depósito entra al libro de la renta y queda «booked» en la misma transacción');
+    await crudo((k) => k.query(`update offsession_charges set hold_end = null, hold_end_at = null where id = $1::bigint`, [I.id]));
     await atrasarCierre(I.id);
     await CF.barrerCobrosFuera(); await CF.barrerCobrosFuera();
     const p = await q1(`select status from payments where stripe_payment_intent = $1`, [I.hold]);
-    ok(P.veces(I.hold) === 0 && (await intR(T.rid)).fin === 'booked' && p?.status === 'held', 'el barrido no suelta un depósito que está en el libro: lo anota «booked» y sigue retenido');
+    ok(P.veces(I.hold) === 0 && (await intR(T.rid)).fin === 'booked' && p?.status === 'held', 'sin anotar, el barrido tampoco lo suelta: lo mira en el libro, lo anota «booked» y sigue retenido');
   }
   {
     // (B) La renta se cobró cuando ya no estaba apartada y el proceso se corta antes de soltar el depósito: el barrido lo suelta, una alerta sin aplicar.
@@ -487,6 +496,85 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
     await CF.barrerCobrosFuera(); await CF.barrerCobrosFuera();
     J = await intR(T.rid);
     ok(P.veces(I.hold) === 1 && J.fin === 'released' && await alertasDe('offsession_unapplied', I.k) === 1, 'el barrido lo suelta una vez; la alerta sin aplicar sigue siendo una');
+  }
+  {
+    // (B, revisión) Dos terminan la MISMA intención: uno la cierra (la renta sale con su depósito en el libro, «booked» en esa transacción); el otro llega
+    // con la intención vieja (en camino, con su depósito), lee la renta ya fuera y sigue por noAplica: nunca suelta lo que está en el libro.
+    const T = await renta(Q);
+    P.para = T.pref; P.plan = ['red'];
+    await RE.rentaNegocio(Q.b, T.num, { que: 'recogio' }, Q.u);
+    const vieja = await CF.enCamino('renta', T.rid);
+    const r1 = await RE.terminarCobroRenta(vieja);
+    const r2 = await RE.terminarCobroRenta(vieja, true);
+    let J = await intR(T.rid);
+    const libro = async (pi) => (await q1(`select status from payments where stripe_payment_intent = $1`, [pi]))?.status;
+    ok(r1.ok && r2.ok && J.st === 'done' && J.fin === 'booked' && !J.tomado && await libro(vieja.hold) === 'held' && P.veces(vieja.hold) === 0 && (await rnt(T.rid)).st === 'out',
+      'la renta sale con su depósito en el libro («booked» en la misma transacción); el otro, con la intención vieja, no lo suelta');
+    // Sin anotar (como lo deja la app anterior): soltarDepositoDe lo mira en el libro, no lo toma ni lo suelta, y lo anota «booked».
+    await crudo((k) => k.query(`update offsession_charges set hold_end = null, hold_end_at = null where id = $1::bigint`, [J.id]));
+    const s = await CF.soltarDepositoDe(J.id, vieja.hold, CTX);
+    J = await intR(T.rid);
+    ok(s === null && J.fin === 'booked' && !J.tomado && P.veces(vieja.hold) === 0 && await libro(vieja.hold) === 'held', 'sin anotar, tampoco: lo mira en el libro, no lo suelta y lo anota «booked»');
+    // A la vez sobre la misma intención: un cobro, el depósito en el libro y nadie lo suelta.
+    const T2 = await renta(Q);
+    P.para = T2.pref; P.plan = ['red'];
+    await RE.rentaNegocio(Q.b, T2.num, { que: 'recogio' }, Q.u);
+    const v2 = await CF.enCamino('renta', T2.rid);
+    await Promise.all([RE.terminarCobroRenta(v2), RE.terminarCobroRenta(v2, true)]);
+    ok(P.cobrosCon(T2.pref) === 1 && (await intR(T2.rid)).fin === 'booked' && await libro(v2.hold) === 'held' && P.veces(v2.hold) === 0, 'dos a la vez con la misma intención: un cobro, el depósito sigue en el libro y nadie lo suelta');
+  }
+  {
+    // (B, revisión) Stripe no suelta el depósito cuando el flujo rechaza el cobro: su alerta suelta:<pi> al momento (nadie más lo iba a soltar), «alert», y el
+    // barrido no lo vuelve a intentar.
+    const { T, I } = await sinConfirmar();
+    P.noSuelta.set(I.hold, { ok: false, codigo: 'red' });
+    await RE.terminarCobroRenta(await CF.enCamino('renta', T.rid));
+    const J = await intR(T.rid);
+    ok(J.st === 'failed' && J.fin === 'alert' && P.veces(I.hold) === 1 && await alertasDe('hold_stuck', `suelta:${I.hold}`) === 1 && await soltadoEnLinea(T.op) === 0,
+      'Stripe no suelta el depósito al rechazar el cobro: su alerta suelta:<pi> y queda «alert» (nunca «released»)');
+    await atrasarCierre(I.id, 60); await atrasarToma(I.id, 60);
+    await CF.barrerCobrosFuera();
+    ok(P.veces(I.hold) === 1 && await alertasDe('hold_stuck', `suelta:${I.hold}`) === 1, 'con su alerta, el barrido no lo vuelve a intentar');
+    P.noSuelta.delete(I.hold);
+  }
+  {
+    // (B, revisión) Stripe no suelta el depósito que suelta el barrido: sin alerta antes de los 40 min (lo retoma pasada la gracia desde su toma); pasados,
+    // la alerta suelta:<pi> con «deja» (ya no lo vuelve a intentar) y «alert», que no se reintenta.
+    const { T, I } = await sinConfirmar();
+    await seCorta(T);
+    P.noSuelta.set(I.hold, { ok: false, codigo: 'red' });
+    await atrasarCierre(I.id);
+    await CF.barrerCobrosFuera();
+    let J = await intR(T.rid);
+    ok(P.veces(I.hold) === 1 && J.fin === null && J.tomado && !(await alertaSuelta(I.hold)), 'el barrido no lo logra soltar antes de los 40 min: sin alerta todavía y sin anotar');
+    await CF.barrerCobrosFuera();
+    ok(P.veces(I.hold) === 1, 'tomado hace poco por el barrido: no lo intenta en cada vuelta');
+    await atrasarToma(I.id);
+    await CF.barrerCobrosFuera();
+    J = await intR(T.rid);
+    ok(P.veces(I.hold) === 2 && J.fin === null && !(await alertaSuelta(I.hold)), 'pasada la gracia desde su toma lo vuelve a intentar, todavía sin alerta');
+    await atrasarCierre(I.id, 30); await atrasarToma(I.id);
+    await CF.barrerCobrosFuera();
+    J = await intR(T.rid);
+    const al = await alertaSuelta(I.hold);
+    ok(P.veces(I.hold) === 3 && J.fin === 'alert' && !!al && /ya no la vuelve a intentar/.test(al.es) && await soltadoEnLinea(T.op) === 0, 'pasados los 40 min: la alerta suelta:<pi> («ya no la vuelve a intentar») y queda «alert»');
+    await CF.barrerCobrosFuera();
+    ok(P.veces(I.hold) === 3 && await alertasDe('hold_stuck', `suelta:${I.hold}`) === 1, '«alert» no se vuelve a intentar');
+    P.noSuelta.delete(I.hold);
+  }
+  {
+    // (B, revisión) Stripe ya lo había cobrado: su alerta al momento, nunca se da por soltado ni se dice en la línea de tiempo, y no se reintenta.
+    const { T, I } = await sinConfirmar();
+    await seCorta(T);
+    P.noSuelta.set(I.hold, { ok: false, codigo: 'succeeded', cobrado: 5000 });
+    await atrasarCierre(I.id);
+    await CF.barrerCobrosFuera();
+    const J = await intR(T.rid), al = await alertaSuelta(I.hold);
+    ok(P.veces(I.hold) === 1 && J.fin === 'alert' && !!al && /ya la había cobrado/.test(al.es) && await soltadoEnLinea(T.op) === 0, 'Stripe ya lo había cobrado: su alerta al momento, «alert», nunca «released» ni «se soltó» en la línea de tiempo');
+    await atrasarToma(I.id);
+    await CF.barrerCobrosFuera();
+    ok(P.veces(I.hold) === 1 && await alertasDe('hold_stuck', `suelta:${I.hold}`) === 1, 'y no se vuelve a intentar');
+    P.noSuelta.delete(I.hold);
   }
   {
     // (C) «Un día más»: el banco pide autenticar y aquí no se ofrece verificar. Un «no» que lo dice, y su intento se suelta en Stripe, una vez.
