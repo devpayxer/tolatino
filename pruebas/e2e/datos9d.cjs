@@ -155,6 +155,12 @@ const enRollback = (cuerpo) => { try { sql(`do $$ declare r text; begin ${cuerpo
     sql(`update users set delete_at = now() - interval '1 minute' where id = '${UA}'`);   // pasaron los 30 días
     barrido();
     ok(sql(`select ok || '|' || pending_n from purge_runs where user_id = '${UA}'`) === 'true|0', 'purge_runs: completa, 0 pendientes');
+    // 28 nov (0238) · La purga completa deja su marca en la cuenta (users.purged_at, en la misma transacción): el barrido de cada minuto ya no la lee.
+    // Una purgada SIN marca (como las de la versión anterior de la app, que no la conoce) la marca la tanda del barrido con la fecha de su corrida.
+    ok(sql(`select (purged_at is not null)::text from users where id = '${UA}'`) === 'true', 'users.purged_at: la purga completa deja su marca (el barrido ya no la lee)');
+    sql(`update users set purged_at = null where id = '${UA}'`); barrido();
+    ok(sql(`select (u.purged_at = p.finished_at)::text from users u join purge_runs p on p.user_id = u.id and p.ok where u.id = '${UA}'`) === 'true' && sql(`select count(*) from purge_runs where user_id = '${UA}'`) === '1',
+      'una purgada sin marca: la tanda del barrido la marca con la fecha de su corrida completa y no la purga otra vez');
     ok(sql(`select count(*) from datos_purga_pendiente('${UA}', '+1${A}')`) === '0', 'datos_purga_pendiente: ninguna tabla del mapa («borrar» o «vaciar») tiene su id ni su teléfono');
     const items = Number(sql(`select count(*) from purge_items i join purge_runs r on r.id = i.run_id where r.user_id = '${UA}'`)), mapaN = Number(sql(`select count(*) from data_map where rol in ('persona', 'telefono') and accion <> 'guardar'`));
     ok(items >= mapaN, `purge_items: cada tabla del mapa anotada (${items} filas para ${mapaN} reglas)`);
@@ -213,6 +219,12 @@ const enRollback = (cuerpo) => { try { sql(`do $$ declare r text; begin ${cuerpo
     sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ('+1${F1}', now(), 'Fusion', 'Uno', 'hzl', true), ('+1${F2}', now(), 'Fusion', 'Dos', 'hzl', true)`);
     const U1 = uid(F1), U2 = uid(F2);
     sql(`insert into favorites (user_id, kind, target_id) values ('${U1}', 'business', '${BIZ}')`);
+    // 28 nov (0237) · Un comentario de la Comunidad (en una publicación de X) y su lugar en la lista de acceso anticipado: el mapa dice que la fusión los
+    // mueve, y antes la base no dejaba cambiar el autor de un comentario ni la persona de la lista (la fusión de quien comentó fallaba ENTERA). La
+    // lista, de una ciudad que todavía no está (sin número de fundador: ese número es de la ciudad y no se gasta aquí).
+    const PX = sql(`insert into com_posts (city_id, author_kind, author_user_id, kind, topic, body, lang) values ('hzl', 'user', '${UX}', 'pregunta', 'hogar', 'Donde arreglan una nevera ${TAG}', 'es') returning id`).split('\n')[0];
+    const CM = sql(`insert into com_comments (post_id, city_id, author_user_id, body, lang) values (${PX}, 'hzl', '${U1}', 'En la Broad hay uno bueno ${TAG}', 'es') returning id`).split('\n')[0];
+    const EA = sql(`insert into early_access (user_id, zip, asked_city, lang, is_test) values ('${U1}', '19020', 'CP 19020', 'es', true) returning id`).split('\n')[0];
     const cad2 = await ctxDesk(b), adm = await cad2.newPage(); await entrarComo(adm, ADM);
     await adm.goto(B + `/admin/usuarios/${U1}?tab=privacidad`); await adm.getByText('FUSIONAR CUENTAS').first().waitFor(); await shot(adm, 'u360-privacidad-1360');
     await t(adm, 'Fusionar con otra cuenta').click();
@@ -231,6 +243,31 @@ const enRollback = (cuerpo) => { try { sql(`do $$ declare r text; begin ${cuerpo
     ok(sql(`select status || '|' || merged_into || '|' || coalesce(phone, 'null') from users where id = '${U1}'`) === `merged|${U2}|null`, 'Beto (otra persona) la aplica: la cuenta queda fusionada en la otra, sin teléfono');
     ok(sql(`select count(*) from favorites where user_id = '${U2}' and target_id = '${BIZ}'`) === '1' && sql(`select count(*) from favorites where user_id = '${U1}'`) === '0', 'lo suyo (el guardado) pasó a la otra cuenta');
     ok(sql(`select (requested_by <> approved_by)::text from account_merges where from_user_id = '${U1}'`) === 'true', 'account_merges: la pidió una persona y la aprobó otra');
+    ok(sql(`select author_user_id from com_comments where id = ${CM}`) === U2, 'la fusión movió su comentario de la Comunidad a la otra cuenta (com_comments.author_user_id)');
+    ok(sql(`select user_id from early_access where id = ${EA}`) === U2, 'la fusión movió su lugar en la lista de acceso anticipado (early_access.user_id)');
+    ok(sql(`select (tables ? 'com_comments.author_user_id')::text || '|' || (tables ? 'early_access.user_id')::text from account_merges where from_user_id = '${U1}'`) === 'true|true', 'account_merges anota las dos tablas');
+    // Al revés, en la base (se deshace): fuera de una fusión el autor de un comentario y la persona de la lista no cambian; con la variable de OTRO par
+    // tampoco; con la de la fusión, el comentario sigue sin cambiar de publicación. Y lo de la fusión de verdad sí cambia (la comprobación corrió), con
+    // la insignia Fundadores para la cuenta que queda cuando la lista con su número pasa a ella.
+    const rev = enRollback(`
+      begin update com_comments set author_user_id = '${U1}' where id = ${CM}; r := 'sin: cambió'; exception when others then r := 'sin: ' || sqlerrm; end;
+      perform set_config('tl.fusion', '${U2}>${UX}', true);
+      begin update com_comments set author_user_id = '${U1}' where id = ${CM}; r := r || ' | otro par: cambió'; exception when others then r := r || ' | otro par: ' || sqlerrm; end;
+      begin update early_access set user_id = '${U1}' where id = ${EA}; r := r || ' | lista: cambió'; exception when others then r := r || ' | lista: ' || sqlerrm; end;
+      perform set_config('tl.fusion', '${U2}>${U1}', true);
+      begin update com_comments set author_user_id = '${U1}', post_id = ${PO} where id = ${CM}; r := r || ' | publicación: cambió'; exception when others then r := r || ' | publicación: ' || sqlerrm; end;
+      update com_comments set author_user_id = '${U1}' where id = ${CM};
+      r := r || ' | ese par: ' || (select author_user_id::text = '${U1}' from com_comments where id = ${CM});
+      declare a uuid; z uuid; e bigint; begin
+        insert into users (phone, first_name, home_city_id, is_test) values ('+1998' || lpad(floor(random() * 10000000)::text, 7, '0'), 'Fundadora', 'hzl', true) returning id into a;
+        insert into users (phone, first_name, home_city_id, is_test) values ('+1998' || lpad(floor(random() * 10000000)::text, 7, '0'), 'Queda', 'hzl', true) returning id into z;
+        insert into early_access (user_id, zip, city_id, lang, is_test) values (a, '18201', 'hzl', 'es', true) returning id into e;
+        perform set_config('tl.fusion', a::text || '>' || z::text, true);
+        update early_access set user_id = z where id = e;
+        r := r || ' | insignia: ' || (select coalesce(x.founder_vecino_n is not null and u.founder, false) from early_access x join users u on u.id = x.user_id where x.id = e);
+      end;`);
+    ok(rev === 'sin: un comentario no cambia de publicación, de hilo ni de autor | otro par: un comentario no cambia de publicación, de hilo ni de autor | lista: la lista no cambia de persona ni de fecha | publicación: un comentario no cambia de publicación, de hilo ni de autor | ese par: true | insignia: true',
+      `sin la fusión (o con la de otro par) la base no deja cambiar el autor de un comentario ni la persona de la lista; la publicación nunca; la fusión sí, con la insignia (${rev})`);
     await adm.goto(B + `/admin/usuarios/${U2}?tab=privacidad`); await adm.getByText('Otra cuenta se fusionó en esta').first().waitFor(); ok(true, 'Usuarios 360° › Privacidad muestra la fusión');
     // Retención en Configuración (con sus límites).
     await adm.goto(B + '/admin/sistema/configuracion'); await adm.getByText('RETENCIÓN · CUÁNTO SE GUARDA').first().waitFor();

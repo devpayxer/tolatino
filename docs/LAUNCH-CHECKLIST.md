@@ -3713,19 +3713,61 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       escrituras de avisos esperan unos 0,35 s, las de `dm_threads` unos 0,1 s y las demás unos 20 ms; con 5 M de avisos, ~1,3 s (estimado, lineal; sin
       medir). La nota «Para 9o» de arriba sigue en 9o «Índices sobre tablas grandes en producción» (abierta). No medido: la escala 1 (`carga.yml` a mano)
       ni `contact_taps` con millones de toques (la carga no lo llena; su índice es parcial y chico).
-- [ ] **→ 9b** · **La fusión de cuentas falla entera si la cuenta comentó en la Comunidad (28 nov, Opus, al medir la 0235):** el mapa dice
+- [x] **→ 9b** · **La fusión de cuentas falla entera si la cuenta comentó en la Comunidad (28 nov, Opus, al medir la 0235):** el mapa dice
       `com_comments.author_user_id` → `"fusion": "mover"`, pero `com_comments_forma` no deja cambiar el autor de un comentario («un comentario no cambia
       de publicación, de hilo ni de autor»): `fusionar` lanza y se deshace la fusión entera. Medido en la carga (todos los vecinos comentaron: ninguna
       fusión pasa) y probado fila por fila en una transacción que se deshace: es la única de las 29 filas «mover» que la base rechaza (`com_posts` y
       `early_access` tienen disparadores que miran a la persona y la dejaron mover). `datos9d` no lo ve: sus cuentas no comentan. Decidir: que la fusión
       mueva los comentarios (el disparador lo deja solo dentro de la fusión, como `tl.purga` en la purga) o `"fusion": "no"` para `com_comments` (quedan en la
       cuenta fusionada, como los mensajes). Mientras, `fusion-cuenta` de la carga mide con dos cuentas nuevas, sin comentarios.
-- [ ] **→ 9b** · **El barrido de la purga lee cada minuto TODAS las cuentas borradas de la historia (28 nov, Opus, al medir la 0235):**
+      _hecho (28 nov, Opus):_ la fusión SÍ mueve los comentarios (decisión: la más fiel al mapa y reversible; en REVISION para el fundador). **No era la
+      única:** la prueba fila por fila de las 29 filas «mover» contra la base de pruebas (el mismo `update` de `fusionar`, con el «not exists» de sus
+      índices únicos, de una cuenta con filas ahí a una nueva; en una transacción que se deshace; las 4 tablas vacías en la base, con una fila puesta
+      dentro) encontró otra que la base rechazaba: `early_access.user_id` («la lista no cambia de persona ni de fecha»; el encargo anterior la probó con
+      una cuenta sin lista). Migración **0237**: `fusion_en_curso(de, a)` (tl.fusion = '<de>><a>', nunca nula) y `com_comments_forma` y
+      `early_access_reglas` con la misma firma, que dejan cambiar a la persona SOLO dentro de la fusión de ESA cuenta en ESA otra (sin la variable o con
+      la de otro par, el mismo rechazo y el mismo mensaje; la publicación, el hilo, la fecha y el número de fundador siguen sin cambiar nunca); la
+      insignia Fundadores (`early_access_insignia`) corre también al cambiar `user_id`, así que la cuenta que queda la recibe con la lista.
+      `lib/datos/fusionar.ts` pone `tl.fusion` con `set_config(…, true)` antes de mover y la vacía al terminar de mover. Fila por fila, después: 29/29
+      con la variable (y con hasta 40 cuentas por tabla: 480 cuentas, 1 592 filas, 0 errores); sin la variable o con la de otro par, solo
+      `com_comments` y `early_access` rechazan (las otras 27 no miran a la persona). Guardián **`fusionMueveLoQueDice`** (ningún disparador de una tabla
+      «mover» rechaza el cambio de su columna sin `fusion_en_curso(old, new)` ni rechaza todo update; solo `fusionar.ts` pone `tl.fusion`, local, con
+      el par, y la apaga); `datos9d` fusiona una cuenta con un comentario y su lugar en la lista y mira el al revés en la base (sin la variable, con
+      la de otro par, cambiando la publicación; la insignia pasa). Al revés `alreves9bfusion`. Ayuda de Privacidad (ES/EN) con lo que pasa. Carga:
+      `fusion-cuenta` mide ahora con dos vecinos que comentaron (antes, con la 0236, fallaba en el primer intento: «un comentario no cambia de
+      publicación, de hilo ni de autor»); con la 0237, **p50 38 / p95 49 ms** (otra corrida: 30 / 43; presupuesto 100) y comprueba que movió los comentarios.
+- [x] **→ 9b** · **El barrido de la purga lee cada minuto TODAS las cuentas borradas de la historia (28 nov, Opus, al medir la 0235):**
       `purgarVencidas` busca `delete_at <= now() and status <> 'merged'` sin purga completa, en orden de `delete_at`; una cuenta purgada conserva su
       `delete_at`, así que `users_borrar_fecha` trae todas las borradas y cada una se descarta contra `purge_runs` (ahora por su índice, 0235). Medido en la
       base desechable de la carga con 100 000 cuentas ya purgadas y ninguna pendiente: **277–386 ms por vuelta** (Index Scan de las 100 000 + 100 000
       búsquedas en `purge_runs`), cada minuto, y crece sin tope con los años. Arreglo propuesto: que la purga completa deje la marca en `users` (p. ej.
       `purged_at`) y un índice parcial de las vencidas sin esa marca.
+      _hecho (28 nov, Opus):_ migración **0238**: `users.purged_at` (nula; la pone `purgarCuenta` en la MISMA transacción que su corrida, después de
+      anotarla y solo si no quedó nada pendiente) y el índice parcial `users_purga_pendiente_idx (delete_at, id) where delete_at is not null and
+      purged_at is null and status <> 'merged'`, el «where» y el orden de `purgarVencidas`, que ahora lee solo las vencidas sin marca. Las purgadas sin
+      marca (las de antes de la 0238, y las que purgue la versión anterior de la app si vuelve a servir: no conoce la marca) las marca
+      `marcarPurgadas` por tandas de 1 000 al empezar cada vuelta del barrido, con la fecha de su corrida completa: el relleno va ahí y no en la
+      migración (un update de todas sería una sentencia larga sobre users detrás del candado del «add column»; hoy el sandbox tiene 14 purgadas y
+      producción ninguna). Columna e índice en la MISMA migración (la 0239 ya era de otro encargo): users es chica donde corre (sandbox ~7 000,
+      producción vacía); el candado ACCESS EXCLUSIVE dura toda la transacción, medido abajo; con users grande irían aparte (o por la vía concurrently
+      de 9o). **Medido** con `scripts/carga` a escala 0,2 en una base desechable propia (Postgres 16 en /dev/shm, borrada al terminar: 300 388 cuentas,
+      100 000 de ellas ya purgadas —medida nueva en `apps-1m`, generada con su corrida completa y sin marca—, 1 M de avisos, 1 M de comentarios),
+      medidas nuevas `purga-marca` y `barrido-purga` (el `purgarVencidas` real, sin ninguna pendiente): **antes p50 205 / p95 327 ms por vuelta**
+      (EXPLAIN: Index Scan de las 100 024 por `users_borrar_fecha` + 100 024 búsquedas en `purge_runs`, 233 ms, 500 552 páginas) → con la 0238,
+      mientras quedan sin marcar, cada tanda de 1 000 **p50 101 / p95 120 ms** (otra corrida: 67 / 84; 100 vueltas para las 100 000; el update de users con sus 17 índices
+      es lo que pesa) y, ya marcadas, **p50 4 / p95 5,6 ms** (otra: 3,3 / 4,5; antes del vacuum: el índice guardaba las 100 000 entradas muertas) y **p50 2,3 / p95 3 ms**
+      después (EXPLAIN de la consulta: Index Only Scan de `users_purga_pendiente_idx`, 0,02 ms, 1 página; presupuesto nuevo: 20 ms). La 0238 en esa
+      base: el «add column» 2 ms, el índice 60 ms; la transacción entera **62 ms** (todo ese tiempo nada lee ni escribe users); con 1 M de cuentas,
+      ~200 ms (estimado, lineal; sin medir). `purga-cuenta` sigue igual (p50 159 / p95 225 ms; otra, 142 / 166). Guardián **`purgaConMarca`** (la consulta del barrido,
+      la tanda, la marca solo con la purga completa y solo desde `purgar.ts`, el índice con ese «where»); `datos9d` mira la marca y que una purgada sin
+      marca la recibe de la tanda con la fecha de su corrida sin purgarse otra vez. Al revés `alreves9bfusion`.
+- [ ] **→ 9b** · **La fusión de dos cuentas que se relacionaban entre sí deja filas que la app no permite (28 nov, Opus, al hacer la 0237):** la fusión
+      mueve cada fila «mover» tal cual, sin mirar a quién apunta. Si la cuenta que se va seguía a la que queda, `follows` termina con la que queda
+      siguiéndose a sí misma (`follows_antes` lo rechaza solo al insertar: «nadie se sigue a sí mismo»), y los contadores de seguidores no cambian
+      (`follows_comunidad` corre al insertar y al borrar); si reseñó un negocio de la otra, queda una reseña del dueño a su propio negocio; lo mismo
+      con lo que cuenta «de otra persona» (la mejor respuesta de una publicación propia, una recomendación). No falla (no se ve en la carga ni en
+      `datos9d`): queda mal en silencio. Arreglo propuesto: una fila por clase en el mapa con lo que pasa al fusionar cuando apunta a la otra cuenta
+      (no se mueve y queda en la fusionada, o se quita con su estado), y la prueba fila por fila de la 0237 con dos cuentas que se siguen y se reseñan.
 - [x] **→ 9b** · **Pruebas que cambian la Configuración global en la base compartida (28 nov):** `compa7g` pone `compa_tope_mes_cents = 0` y cambia los límites
       de El Compa mientras corre; si a la vez corre la batería de El Compa (el guardián `bateriaCompaFija` con base, o `alrevesBateriaCompa`) en otro encargo,
       las preguntas se cortan antes de `detectar` y el caso «SIN tapar» sale «no lo notó» (pasó el 28 nov en un repaso local; la repetición pasó 39/39). En el

@@ -20,17 +20,39 @@ import { MENSAJES_DE } from "../mensajes-vecinos";
 
 export type ResPurga = { cuenta: string; ok: boolean; filas: number; tablas: number; pendientes: number; negocios: number; fotos: number };
 
-/* Las cuentas vencidas: el pedido + 30 días (la persona o el equipo) ya pasó, sin purga completa; una que falló espera una hora. Nunca alguien
-   del equipo activo (se le quita el rol antes, en Sistema › Equipo). */
+/* 28 nov (0238) · La marca de la purga completa: users.purged_at. La pone purgarCuenta en la MISMA transacción que anota la corrida completa
+   (purge_runs.ok); una cuenta purgada conserva su delete_at y, sin la marca, el barrido de cada minuto leía TODAS las cuentas borradas de la historia y
+   descartaba cada una contra purge_runs (medido con la carga: 100 000 purgadas y ninguna pendiente, p50 205 / p95 327 ms por vuelta, y crece con los
+   años). Con ella el barrido lee solo las vencidas sin marca, por el índice parcial users_purga_pendiente_idx (0238). Las purgadas sin marca —las de
+   antes de la 0238 y las que purgue la versión anterior de la app si vuelve a servir (no conoce la marca)— las marca esta función, por tandas de
+   MARCA_TANDA en cada vuelta del barrido, con la fecha de su corrida completa: nunca una sentencia larga sobre users. Devuelve cuántas marcó.
+   Guardián purgaConMarca. */
+export const MARCA_TANDA = 1000;
+export async function marcarPurgadas(tanda = MARCA_TANDA): Promise<number> {
+  return (await db().query(
+    `update users u set purged_at = x.at
+       from (select v.id, (select max(p.finished_at) from purge_runs p where p.user_id = v.id and p.ok) as at from users v
+              where v.delete_at is not null and v.delete_at <= now() and v.purged_at is null and v.status <> 'merged'
+                and exists (select 1 from purge_runs p where p.user_id = v.id and p.ok)
+              order by v.delete_at, v.id limit $1::int) x
+      where u.id = x.id and u.purged_at is null`, [tanda])).rowCount ?? 0;
+}
+
+/* Las cuentas vencidas: el pedido + 30 días (la persona o el equipo) ya pasó, sin purga completa (sin la marca purged_at); una que falló espera una
+   hora. Nunca alguien del equipo activo (se le quita el rol antes, en Sistema › Equipo). */
 export async function purgarVencidas(max = 5): Promise<ResPurga[]> {
   // 27 nov (9t9, los barridos que no son de dinero, 2ª tanda) · Cada cuenta por su cuenta (lib/barrido-uno.ts): una purga que lanza (su transacción se
   // deshace y no deja purge_runs) no deja sin purgar a las de detrás; la tarea sale fallida diciendo cuál. Por tandas de `max` sin repetir en la corrida lo
   // ya visto (la que lanza vuelve a quedar primera y, con `max` así, ninguna otra se purgaba: D5 son 30 días), hasta `max` purgadas por corrida como antes.
   const U = await import("../barrido-uno"), B = new U.Fallos("datosPurga");
+  // 28 nov · Primero, una tanda de las purgadas sin marca (si falla, se anota y la purga sigue). La consulta de abajo lee solo las vencidas SIN marca
+  // (users_purga_pendiente_idx: su «where» es el de la 0238, palabra por palabra); «not exists … p.ok» queda para las purgadas sin marca que esta
+  // tanda todavía no alcanzó.
+  await B.uno("marca", () => marcarPurgadas());
   const out: ResPurga[] = [];
   await U.porTandas(B, max, async (vistos) => out.length >= max ? [] : (await db().query<{ id: string }>(
     `select u.id::text from users u
-      where u.delete_at is not null and u.delete_at <= now() and u.status <> 'merged'
+      where u.delete_at is not null and u.delete_at <= now() and u.purged_at is null and u.status <> 'merged'
         and not exists (select 1 from purge_runs p where p.user_id = u.id and (p.ok or p.finished_at > now() - interval '1 hour'))
         and not exists (select 1 from staff_members s where s.user_id = u.id and s.status = 'active')
         and not (u.id = any($2::uuid[]))
@@ -191,6 +213,9 @@ export async function purgarCuenta(cuenta: string): Promise<ResPurga> {
       [cuenta, u.city, u.delete_at, inicio.toISOString(), new Set(items.map((x) => x.tabla)).size, filas, pendientes, negocios, fotos, pendientes === 0, u.is_test])).rows[0]!;
     for (const it of items)
       await c.query(`insert into purge_items (run_id, tabla, columna, accion, filas) values ($1::bigint, $2::text, $3::text, $4::text, $5::int) on conflict do nothing`, [run.id, it.tabla, it.columna, it.accion, it.filas]);
+    // 28 nov (0238) · La marca de la purga completa, en la misma transacción que su corrida: desde aquí el barrido ya no la lee. Solo si no quedó nada
+    // (una incompleta sigue sin marca y el barrido la repite pasada una hora).
+    if (pendientes === 0) await c.query(`update users set purged_at = now() where id = $1::uuid and purged_at is null`, [cuenta]);
     if (pendientes) console.error(`[purga] ${cuenta}: quedó ${pend.map((x) => `${x.tabla}.${x.columna} ${x.n}`).join(", ")}`);
     return { cuenta, ok: pendientes === 0, filas, tablas: new Set(items.map((x) => x.tabla)).size, pendientes, negocios, fotos };
   });

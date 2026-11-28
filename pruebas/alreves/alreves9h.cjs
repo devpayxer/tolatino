@@ -46,7 +46,8 @@ const casos = [
   ['sandboxNoSeIndexa', NG, '        add_header Cache-Control "public, max-age=604800";\n        add_header X-Robots-Tag "noindex, nofollow" always;\n', '        add_header Cache-Control "public, max-age=604800";\n'],
   // listaConPermiso: la lista copia el teléfono, se puede borrar, se anota sin el código de entrada, una acción sin mismoOrigen, la frase fija reescrita, quitarse no sale de «Avísame»
   ['listaConPermiso', M, "  zip               text not null check (zip ~ '^[0-9]{5}$'),", "  zip               text not null check (zip ~ '^[0-9]{5}$'),\n  phone             text,"],
-  ['listaConPermiso', M, "    if coalesce(current_setting('tl.purga', true), '') = 'si' then return old; end if;\n    raise exception 'la lista no se borra: se quita (removed_at)';", '    return old;'],
+  // 28 nov · en la última definición de early_access_reglas (0237; el guardián ya no mira la de la 0138)
+  ['listaConPermiso', 'packages/db/migrations/0237_fusion_mueve_comentarios_y_acceso.sql', "    if coalesce(current_setting('tl.purga', true), '') = 'si' then return old; end if;\n    raise exception 'la lista no se borra: se quita (removed_at)';", '    return old;'],
   ['listaConPermiso', LI, 'try { uid = (await verificarCodigo(String(p.tel ?? ""), String(p.codigo ?? ""))).id; }', 'try { uid = String(p.tel); }'],
   ['listaConPermiso', AC, 'export async function listaQuitar() {\n  if (!(await mismoOrigen())) return NO;', 'export async function listaQuitar() {'],
   ['listaConPermiso', LA, '{d.fijas.landing}', '{t.sub}'],

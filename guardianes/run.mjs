@@ -10707,7 +10707,8 @@ const guardianes = {
     const m = readFileSync(M, "utf8").replace(/--.*$/gm, "");
     const t = /create table if not exists early_access \(([\s\S]*?)\n\);/.exec(m)?.[1] ?? "";
     for (const x of t.split("\n").map((l) => l.trim().split(/\s+/)[0]).filter(Boolean)) if (/^(phone\w*|\w+_phone|ip|\w*_ip|device|\w*_device|email|\w+_hash|first_name|last_name)$/.test(x)) falla(G, M, 0, `early_access.${x}: la lista no copia el teléfono ni guarda IP, dispositivo o nombre`);
-    if (!/if coalesce\(current_setting\('tl\.purga', true\), ''\) = 'si' then return old; end if;\s*raise exception 'la lista no se borra/.test(m)) falla(G, M, 0, "early_access no se borra (solo la purga de una cuenta borrada)");
+    // 28 nov · La ÚLTIMA definición de early_access_reglas (la 0237 la redefinió para la fusión): la que corre en la base, no la de la 0138.
+    if (!/if coalesce\(current_setting\('tl\.purga', true\), ''\) = 'si' then return old; end if;\s*raise exception 'la lista no se borra/.test(ultimaFn("early_access_reglas").replace(/--.*$/gm, ""))) falla(G, M, 0, "early_access no se borra (solo la purga de una cuenta borrada; la última definición de early_access_reglas)");
     const li = existsSync(LI) ? sinComent(LI) : "";
     if (!/uid = \(await verificarCodigo\(String\(p\.tel \?\? ""\), String\(p\.codigo \?\? ""\)\)\)\.id;/.test(cuerpoFn(li, "anotarse"))) falla(G, LI, 0, "anotarse() pasa por el código de entrada (verificarCodigo, con sus topes)");
     if (!/const r = await pedirCodigo\(String\(tel \?\? ""\)\);/.test(cuerpoFn(li, "pedirCodigoLista"))) falla(G, LI, 0, "el código de la landing es el de siempre (pedirCodigo, con sus topes)");
@@ -13168,6 +13169,98 @@ const guardianes = {
     if (!usa("compa_drafts", "conversation_id")) falla(G, DM, 0, "compa_drafts: ningún índice por conversation_id: compa_purgar_conversaciones (la purga de una cuenta) recorre los borradores");
     if (!(idx.get("ugc_translations") ?? []).some((i) => i.metodo === "btree" && i.pred === null && i.cols[0] === "target_kind" && i.cols[1] === "target_id")) falla(G, DM, 0, "ugc_translations: ningún índice por (target_kind, target_id) sin «where»: la purga recorre las traducciones");
     if (!(idx.get("media") ?? []).some((i) => i.metodo === "btree" && i.pred === null && i.cols[0] === "owner_kind" && i.cols[1] === "owner_id")) falla(G, DM, 0, "media: ningún índice por (owner_kind, owner_id) sin «where»: la purga recorre las fotos de las publicaciones");
+  },
+
+  /* 28 nov · fusionMueveLoQueDice (LAUNCH 9b «La fusión de cuentas falla entera si la cuenta comentó en la Comunidad»): lo que el mapa de datos dice
+     que la fusión mueve («fusion": "mover", rol persona), la base lo deja mover. Dos disparadores no dejaban cambiar a la persona de una fila
+     (com_comments_forma, el autor de un comentario; early_access_reglas, la persona de la lista de acceso) y la fusión de cualquier cuenta con una de
+     esas filas lanzaba y se deshacía ENTERA (0237; la prueba fila por fila de las 29 filas «mover», en LAUNCH). (1) Ningún disparador que corre al
+     actualizar una tabla «mover» rechaza el cambio de su columna sin la excepción de la fusión: en la ÚLTIMA definición de su función, un «if … then
+     raise exception» cuya condición compara new.<columna> con old.<columna> lleva fusion_en_curso(old.<columna>, new.<columna>), y ninguno rechaza
+     todo update. (2) fusion_en_curso compara tl.fusion con '<de>><a>' y nunca es nula; ninguna otra función lee tl.fusion. (3) Solo
+     lib/datos/fusionar.ts pone tl.fusion: local a su transacción (set_config(…, true)), '<desde>><hacia>', ANTES de mover las filas del mapa, y la
+     vacía al terminar de moverlas (antes de cerrar la cuenta). (4) datos9d fusiona una cuenta con un comentario y su lugar en la lista y mira el al
+     revés en la base (sin la variable o con la de otro par, la base no deja). Al revés: alreves9bfusion. */
+  fusionMueveLoQueDice() {
+    const G = "fusionMueveLoQueDice", F = "apps/web/lib/datos/fusionar.ts", DM = "packages/db/migrations", MJ = "packages/db/mapa-de-datos.json", E = "pruebas/e2e/datos9d.cjs";
+    if (!existsSync(F)) return falla(G, F, 0, "falta la fusión de cuentas (lib/datos/fusionar.ts)");
+    // (1) Los disparadores de cada tabla «mover»: el último «create trigger» de cada nombre (un «drop trigger» lo saca), y la última definición de su función.
+    const mover = new Map();
+    for (const f of filasMapa(leerMapa())) if (f.fusion === "mover" && f.rol === "persona") (mover.get(f.tabla) ?? mover.set(f.tabla, new Set()).get(f.tabla)).add(f.columna);
+    if (mover.size < 25) falla(G, MJ, 0, `esperaba al menos 25 tablas que la fusión mueve; vi ${mover.size}: ¿se leyó bien el mapa?`);
+    const trig = new Map(), fns = new Map();
+    for (const x of readdirSync(DM).filter((y) => /^\d{4}_.*\.sql$/.test(y)).sort()) {
+      const crudo = readFileSync(`${DM}/${x}`, "utf8"), t = crudo.replace(/--.*$/gm, "");
+      for (const m of t.matchAll(/\bdrop trigger (?:if exists )?(\w+) on (?:public\.)?(\w+)|\bcreate (?:or replace )?(?:constraint )?trigger (\w+)\s+(?:before|after|instead of)\s+([\s\S]*?)\s+on\s+(?:public\.)?(\w+)\b[\s\S]*?\bexecute (?:function|procedure) (\w+)\s*\(/gi)) {
+        if (m[1]) { trig.delete(`${m[2].toLowerCase()}.${m[1].toLowerCase()}`); continue; }
+        trig.set(`${m[5].toLowerCase()}.${m[3].toLowerCase()}`, { tabla: m[5].toLowerCase(), fn: m[6].toLowerCase(), upd: /\bupdate\b/i.test(m[4]), archivo: x });
+      }
+      for (const m of crudo.matchAll(/\bcreate or replace function (\w+)\s*\([\s\S]*?\$\$([\s\S]*?)\$\$/gi)) fns.set(m[1].toLowerCase(), { cuerpo: m[2].replace(/--.*$/gm, ""), archivo: x });
+    }
+    let vistos = 0;
+    for (const { tabla, fn, upd } of trig.values()) {
+      if (!upd || !mover.has(tabla) || !fns.has(fn)) continue;
+      const { cuerpo, archivo } = fns.get(fn);
+      vistos++;
+      if (/^\s*(declare[\s\S]*?)?begin\s+raise exception/i.test(cuerpo) || /if tg_op = 'UPDATE' then raise exception/i.test(cuerpo) || /if tg_op <> 'INSERT' then raise exception/i.test(cuerpo))
+        falla(G, `${DM}/${archivo}`, 0, `${tabla} está en el mapa como «mover», pero su disparador ${fn} no deja actualizar la fila: la fusión de cualquier cuenta con una fila ahí falla entera`);
+      for (const col of mover.get(tabla)) {
+        for (const m of cuerpo.matchAll(/\bif\b((?:(?!\bthen\b)[\s\S])*?)\bthen\s+raise\s+exception/gi)) {
+          const c = m[1];
+          if (!new RegExp(`\\bnew\\.${col}\\b`, "i").test(c) || !new RegExp(`\\bold\\.${col}\\b`, "i").test(c)) continue;
+          if (!new RegExp(`\\bnot fusion_en_curso\\(\\s*old\\.${col}\\s*,\\s*new\\.${col}\\s*\\)`, "i").test(c))
+            falla(G, `${DM}/${archivo}`, 0, `${tabla}.${col} está en el mapa como «mover», pero ${fn} rechaza que cambie («if ${c.replace(/\s+/g, " ").trim().slice(0, 80)}… then raise») sin la excepción de la fusión («and not fusion_en_curso(old.${col}, new.${col})»): la fusión de cualquier cuenta con una fila ahí falla entera`);
+        }
+      }
+    }
+    if (vistos < 5) falla(G, DM, 0, `esperaba al menos 5 disparadores de actualización en las tablas que la fusión mueve; vi ${vistos}: ¿se leyeron bien las migraciones?`);
+    for (const k of ["com_comments.com_comments_forma", "early_access.early_access_reglas"]) if (!trig.has(k)) falla(G, DM, 0, `no encuentro el disparador ${k}: este guardián lo mira (si cambió de nombre, el guardián cambia con él)`);
+    // (2) fusion_en_curso: tl.fusion = '<de>><a>', nunca nula; nadie más lee tl.fusion.
+    const fe = (fns.get("fusion_en_curso")?.cuerpo ?? "").replace(/\s+/g, " ");
+    if (!/coalesce\(coalesce\(current_setting\('tl\.fusion', true\), ''\) = de::text \|\| '>' \|\| a::text, false\)/.test(fe))
+      falla(G, DM, 0, "fusion_en_curso(de, a) compara tl.fusion con '<de>><a>' y nunca es nula (coalesce(…, false)): si fuera nula, un «if … and not fusion_en_curso(…) then raise» no rechazaría nada");
+    for (const [n, { cuerpo, archivo }] of fns) if (n !== "fusion_en_curso" && /tl\.fusion/.test(cuerpo)) falla(G, `${DM}/${archivo}`, 0, `${n} lee tl.fusion: la excepción de la fusión pasa por fusion_en_curso(old.<columna>, new.<columna>) (de ESA cuenta a ESA otra)`);
+    // (3) Solo fusionar la pone, local, con el par, antes de mover; y la apaga al terminar.
+    const fu = cuerpoFn(sinComent(F), "fusionar");
+    const iOn = fu.indexOf("await c.query(`select set_config('tl.fusion', $1::text, true)`, [`${o.desde}>${o.hacia}`]);");
+    const iLoop = fu.indexOf('for (const f of (await mapa(c)).filter((x) => x.fusion === "mover" && x.rol === "persona")) {');
+    const iOff = fu.indexOf("await c.query(`select set_config('tl.fusion', '', true)`);"), iCuenta = fu.indexOf("update users set status = 'merged'");
+    if (iOn < 0 || iLoop < 0 || iOn > iLoop) falla(G, F, 0, "fusionar pone tl.fusion = '<desde>><hacia>' local a su transacción (set_config(…, true)) ANTES de mover las filas «mover» del mapa");
+    if (iOff < 0 || iOff < iLoop || iCuenta < 0 || iOff > iCuenta) falla(G, F, 0, "fusionar vacía tl.fusion al terminar de mover las filas (antes de cerrar la cuenta): la excepción de los disparadores no queda abierta el resto de la transacción");
+    if ((fu.match(/tl\.fusion/g) ?? []).length !== 2) falla(G, F, 0, "fusionar pone tl.fusion en dos sitios: con el par antes de mover y vacía después (ni en otro lado ni de sesión)");
+    for (const f of codigo) if (/^(apps|services|scripts)\/.*\.(tsx?|mjs|cjs)$/.test(f) && f !== F && /tl\.fusion/.test(sinComent(f))) falla(G, f, 0, "solo lib/datos/fusionar.ts enciende tl.fusion (la excepción de la fusión en los disparadores)");
+    // (4) La prueba de punta a punta: una cuenta que comentó y se anotó en la lista, y el al revés en la base.
+    const e = existsSync(E) ? readFileSync(E, "utf8") : "";
+    for (const k of ["la fusión movió su comentario de la Comunidad", "la fusión movió su lugar en la lista de acceso anticipado", "sin la fusión (o con la de otro par) la base no deja cambiar el autor de un comentario ni la persona de la lista"])
+      if (!e.includes(k)) falla(G, E, 0, `la prueba de punta a punta de la fusión no comprueba «${k}…»`);
+  },
+
+  /* 28 nov · purgaConMarca (LAUNCH 9b «El barrido de la purga lee cada minuto TODAS las cuentas borradas de la historia»): una cuenta purgada conserva
+     su delete_at y el barrido de cada minuto (purgarVencidas) leía todas las borradas de la historia y descartaba cada una contra purge_runs (medido con
+     la carga: 100 000 purgadas y ninguna pendiente, p50 205 / p95 327 ms por vuelta; crece con los años). Ahora (0238): (1) purgarCuenta pone
+     users.purged_at en la MISMA transacción que la corrida, y solo si no quedó nada pendiente; nadie más la escribe. (2) purgarVencidas lee solo las
+     vencidas SIN marca, con el «where» y el orden del índice parcial users_purga_pendiente_idx (delete_at, id) where delete_at is not null and
+     purged_at is null and status <> 'merged'. (3) Cada vuelta marca una tanda (marcarPurgadas, limit) de las purgadas sin marca —las de antes de la
+     0238 y las que purgue la versión anterior si vuelve a servir—, por el mismo índice. (4) datos9d mira la marca y la tanda. Al revés: alreves9bfusion. */
+  purgaConMarca() {
+    const G = "purgaConMarca", P = "apps/web/lib/datos/purgar.ts", DM = "packages/db/migrations", E = "pruebas/e2e/datos9d.cjs";
+    if (!existsSync(P)) return falla(G, P, 0, "falta la purga (lib/datos/purgar.ts)");
+    const p = sinComent(P), pv = cuerpoFn(p, "purgarVencidas"), mp = cuerpoFn(p, "marcarPurgadas"), pc = cuerpoFn(p, "purgarCuenta");
+    const W = (a) => `${a}.delete_at is not null and ${a}.delete_at <= now() and ${a}.purged_at is null and ${a}.status <> 'merged'`;
+    if (!pv.includes(W("u")) || !/order by u\.delete_at, u\.id limit \$1/.test(pv))
+      falla(G, P, 0, "purgarVencidas lee solo las vencidas SIN marca (purged_at), con el «where» y el orden de users_purga_pendiente_idx: si no, el barrido de cada minuto vuelve a leer todas las cuentas borradas de la historia");
+    if (!/await B\.uno\("marca", \(\) => marcarPurgadas\(\)\);/.test(pv) || pv.indexOf('B.uno("marca"') > pv.indexOf("U.porTandas("))
+      falla(G, P, 0, "cada vuelta del barrido marca primero una tanda de las purgadas sin marca (marcarPurgadas): sin eso, las de antes de la marca (o las de la versión anterior) se quedan para siempre en lo que el barrido lee");
+    if (!mp.includes(W("v")) || !/order by v\.delete_at, v\.id limit \$1::int/.test(mp) || !/and exists \(select 1 from purge_runs p where p\.user_id = v\.id and p\.ok\)/.test(mp) || !/where u\.id = x\.id and u\.purged_at is null/.test(mp))
+      falla(G, P, 0, "marcarPurgadas marca por tandas (limit, por el índice de las vencidas sin marca) solo las que tienen su corrida completa (purge_runs.ok)");
+    if (!/if \(pendientes === 0\) await c\.query\(`update users set purged_at = now\(\) where id = \$1::uuid and purged_at is null`, \[cuenta\]\);/.test(pc)
+      || pc.indexOf("set purged_at = now()") < pc.indexOf("insert into purge_runs"))
+      falla(G, P, 0, "purgarCuenta pone la marca (users.purged_at) en la misma transacción que su corrida completa, después de anotarla, y SOLO si no quedó nada pendiente");
+    for (const f of codigo) if (/^(apps|services|scripts)\/.*\.(tsx?|mjs|cjs)$/.test(f) && f !== P && /update users\b[^`;]*\bpurged_at\s*=/.test(sinComent(f))) falla(G, f, 0, "solo la purga (lib/datos/purgar.ts) pone users.purged_at");
+    if (!(indicesMigraciones(DM).get("users") ?? []).some((i) => i.metodo === "btree" && i.cols[0] === "delete_at" && i.cols[1] === "id" && i.pred === "delete_at is not null and purged_at is null and status <> 'merged'"))
+      falla(G, DM, 0, "users: falta el índice parcial del barrido de la purga, (delete_at, id) where delete_at is not null and purged_at is null and status <> 'merged': sin él, el barrido vuelve a recorrer todas las borradas");
+    const e = existsSync(E) ? readFileSync(E, "utf8") : "";
+    for (const k of ["users.purged_at: la purga completa deja su marca", "una purgada sin marca: la tanda del barrido la marca"]) if (!e.includes(k)) falla(G, E, 0, `la prueba de punta a punta de la purga no comprueba «${k}…»`);
   },
 
   /* 9t (22 nov) · exportacionEnFlujo: el archivo de «Descargar mis datos» (y el del negocio) se armaba ENTERO en memoria (el ZIP completo antes de

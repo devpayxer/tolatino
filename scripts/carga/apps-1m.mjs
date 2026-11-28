@@ -23,6 +23,19 @@ if (!process.argv.includes("--sin-generar")) {
       from generate_series($1::int, $2::int) g join users u on u.phone = '+1999' || lpad((1 + g % ${n(1_000_000)})::text, 7, '0')
       left join carga_v a on g % 10 = 0 and a.k = 1 + (g::bigint * 13) % ${nv}`, 500_000);
   await guardarMeta("avisos", AV);
+  // 28 nov · Las cuentas ya purgadas de la historia (LAUNCH 9b «El barrido de la purga lee cada minuto todas las cuentas borradas»): una cuenta purgada
+  // conserva su delete_at y el barrido de cada minuto (purgarVencidas) las leía todas. 500 mil a escala 1 (100 000 a 0,2), vencidas hace 1 a 1 500
+  // días, «Cuenta borrada» sin teléfono, cada una con su corrida completa en purge_runs y SIN la marca purged_at, como las que purgó la versión de antes
+  // de la 0238: la ponen las tandas del barrido (marcarPurgadas), que también se miden.
+  if (!(await meta("purgadas"))) await porLotes("cuentas ya purgadas", n(500_000), `
+    with u as (
+      insert into users (phone, first_name, status, delete_at, delete_reason, home_city_id, lang, is_test, created_at)
+      select null, 'Cuenta borrada', 'deleted', now() - make_interval(days => 1 + g % 1500, secs => g % 86400), 'otra', 'hzl', 'es', true, now() - make_interval(days => 31 + g % 1500)
+        from generate_series($1::int, $2::int) g
+      returning id, delete_at)
+    insert into purge_runs (user_id, city_id, delete_at, started_at, finished_at, tables_n, rows_n, pending_n, ok, is_test)
+    select id, 'hzl', delete_at, delete_at, delete_at + interval '2 seconds', 120, 40, 0, true, true from u`, 250_000);
+  await guardarMeta("purgadas", n(500_000));
   // ── 2 000 entregas en camino: la de la semilla copiada, cada una con su repartidor (un vecino de la carga), su equipo y su token ──
   const base = await uno(`select o.id, o.business_id as b from operations o join delivery_drivers d on d.id = o.driver_id where o.kind = 'order' and o.mode = 'delivery' order by (o.status = 'confirmed') desc, o.id limit 1`);
   if (!base) { console.error("[carga] la semilla no trae una entrega a domicilio"); process.exit(2); }
@@ -72,19 +85,39 @@ let jp = 0;
 // en una máquina local, NO a escala 1: la primera corrida de carga.yml a escala 1 lo confirma o lo corrige, con su cifra aquí.
 await medir("purga-cuenta", { linea: "9b", presupuesto: 500 /* fijado a escala 0,2, sin medir a escala 1 */, veces: VP.length - 3, que: "purgar una cuenta a los 30 días (todas las filas del mapa y la comprobación; 5 M de avisos)" },
   async () => { if (jp >= VP.length) throw new Error(`no quedan cuentas de la carga para purgar (${VP.length})`); return pur.purgarCuenta(VP[jp++]); });
-// La fusión dentro de una transacción que se deshace: mide lo mismo cada vez sin gastar cuentas. OJO: dos cuentas NUEVAS (+1998…), no vecinos de la
-// carga: todos comentaron en la Comunidad y la base no deja cambiar el autor de un comentario (com_comments_forma): la fusión de quien comentó falla
-// entera (LAUNCH 9b «La fusión de cuentas falla si la cuenta comentó en la Comunidad», 28 nov). Cuando se arregle, dos vecinos de la carga.
-await q(`insert into users (phone, first_name, last_name, home_city_id, lang, is_test) values ('+19980000001', 'Fusión', 'Desde', 'hzl', 'es', true), ('+19980000002', 'Fusión', 'Hacia', 'hzl', 'es', true) on conflict (phone) do nothing`);
-const VF = (await q(`select id::text from users where phone in ('+19980000001', '+19980000002') and status = 'active' order by phone`)).map((x) => x.id);
+// La fusión dentro de una transacción que se deshace: mide lo mismo cada vez sin gastar cuentas. 28 nov (0237) · Dos vecinos de la carga que
+// comentaron en la Comunidad (todos lo hicieron): antes la base no dejaba cambiar el autor de un comentario (com_comments_forma) y la fusión de quien
+// comentó fallaba entera, así que medía con dos cuentas nuevas y vacías (LAUNCH 9b «La fusión de cuentas falla entera si la cuenta comentó»). Ahora
+// la fusión mueve sus comentarios (tl.fusion) y la medida comprueba que los movió. Fuera de las que miden las otras partes.
+const VF = (await q(`select v.id::text from carga_v v join users u on u.id = v.id where v.k between 1001 and 1200 and u.status = 'active' and u.delete_at is null
+                       and exists (select 1 from com_comments c where c.author_user_id = v.id) and not (v.id = any($1::uuid[])) order by v.k limit 2`, [[...VS, ...VP]])).map((x) => x.id);
 const EQ = (await q(`select user_id::text as id from staff_members where status = 'active' order by user_id limit 2`)).map((x) => x.id);
-// Escala 0,2: p50 26 / p95 43 ms sin la 0235 y p50 22 / p95 43 con ella (otra, 20 / 27; su única tabla sin índice, sponsorship_waits, es chica en la carga). 100 ms, fijado
-// igual que el de arriba.
-await medir("fusion-cuenta", { linea: "9b", presupuesto: 100 /* fijado a escala 0,2, sin medir a escala 1 */, que: "fusionar dos cuentas (cada fila «mover» del mapa; 5 M de avisos)" }, async () => {
-  if (VF.length < 2 || EQ.length < 2) throw new Error("faltan dos cuentas de la carga o dos personas del equipo");
+// Escala 0,2, con dos cuentas NUEVAS (sin comentarios: la de antes de la 0237): p50 26 / p95 43 ms sin la 0235 y p50 22 / p95 43 con ella (otra, 20 / 27;
+// su única tabla sin índice, sponsorship_waits, es chica en la carga). Con dos vecinos que comentaron: sin la 0237 falla en el primer intento («un
+// comentario no cambia de publicación, de hilo ni de autor»); con ella, p50 38 / p95 49 ms (otra corrida, 30 / 43). 100 ms, fijado igual que el de arriba.
+await medir("fusion-cuenta", { linea: "9b", presupuesto: 100 /* fijado a escala 0,2, sin medir a escala 1 */, que: "fusionar dos vecinos que comentaron (cada fila «mover» del mapa; 5 M de avisos)" }, async () => {
+  if (VF.length < 2 || EQ.length < 2) throw new Error("faltan dos vecinos de la carga que comentaron o dos personas del equipo");
   const c = await db().connect();
-  try { await c.query("begin"); return await fus.fusionar(c, { desde: VF[0], hacia: VF[1], pidio: EQ[0], aprobo: EQ[1], motivo: "Carga: medir la fusión", cambio: null }); }
-  finally { await c.query("rollback").catch(() => undefined); c.release(); }
+  try {
+    await c.query("begin");
+    const r = await fus.fusionar(c, { desde: VF[0], hacia: VF[1], pidio: EQ[0], aprobo: EQ[1], motivo: "Carga: medir la fusión", cambio: null });
+    if (r.ok && !r.tablas["com_comments.author_user_id"]) throw new Error("la fusión no movió los comentarios de quien comentó");
+    return r;
+  } finally { await c.query("rollback").catch(() => undefined); c.release(); }
+});
+// 28 nov (0238) · El barrido de la purga (purgarVencidas, cada minuto) con las cuentas ya purgadas de la historia (n(500 000)) y ninguna pendiente
+// (LAUNCH 9b «El barrido de la purga lee cada minuto todas las cuentas borradas»). Sin la marca: cada vuelta recorría todas las vencidas por
+// users_borrar_fecha y descartaba cada una contra purge_runs. Con ella: la purga completa pone users.purged_at y el barrido lee solo las vencidas sin
+// marca (índice parcial users_purga_pendiente_idx). Las purgadas de antes de la marca (las de la carga, como las de la versión anterior) las marcan las
+// tandas de marcarPurgadas en cada vuelta: primero se miden esas tandas, después se terminan y se mide la vuelta sin nada pendiente. Escala 0,2 (100 000
+// purgadas): sin la 0238, cada vuelta p50 205 / p95 327 ms; con ella, una tanda de 1 000 p50 101 / p95 120 ms (otra corrida, 67 / 84) y la vuelta sin
+// pendientes p50 4 / p95 5,6 ms (otra, 3,3 / 4,5; con el vacuum hecho, 2,3 / 3). 250 y 20 ms, fijados a escala 0,2, sin medir a escala 1.
+await medir("purga-marca", { linea: "9b", presupuesto: 250, veces: 10, calentar: 0, que: "una tanda del barrido que marca las cuentas purgadas sin marca (purged_at)" }, () => pur.marcarPurgadas());
+for (let i = 0; i < 2000 && (await pur.marcarPurgadas()) > 0; i++);
+for (let i = 0; i < 20 && (await pur.purgarVencidas()).length; i++);
+await medir("barrido-purga", { linea: "9b", presupuesto: 20, veces: 30, que: `una vuelta del barrido de la purga sin ninguna pendiente (${n(500_000).toLocaleString("es-US")} cuentas ya purgadas en la historia)` }, async () => {
+  const r = await pur.purgarVencidas();
+  if (r.length) throw new Error(`el barrido purgó ${r.length} cuentas: la medida es de una vuelta sin pendientes`);
 });
 
 // ── La ruta: 200 posiciones por segundo durante 30 s, repartidas entre los repartidores (cada uno cada 10 s) ──

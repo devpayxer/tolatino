@@ -25,7 +25,7 @@ Audiencia: equipo. Tema: equipo._
 - **Fusionar cuentas** (una persona con dos cuentas, por ejemplo porque cambió de número): con **«Fusionar con otra cuenta»** escribes el teléfono
   de la cuenta que se queda y el motivo; el pedido entra a **Colas › Cambios sensibles** y lo aplica **otra persona del equipo** (quien lo pidió ve
   «Lo pediste tú»; la base tampoco deja que una sola persona lo pida y lo apruebe). Al aplicarlo, sus pedidos, cobros, direcciones, guardados,
-  reseñas y publicaciones pasan a la otra cuenta; lo que no se mueve (puntos, monedas, boletos, mensajes, sesiones) queda en la fusionada con su
+  reseñas, publicaciones y comentarios de la Comunidad y su lugar en la lista de acceso anticipado pasan a la otra cuenta; lo que no se mueve (puntos, monedas, boletos, mensajes, sesiones) queda en la fusionada con su
   porqué; la fusionada ya no entra y su teléfono queda libre. Queda anotado quién lo pidió y quién lo aprobó.
 - **Sistema › Configuración › Retención** junta todo lo que dice cuánto se guarda algo, cada valor con sus límites, su valor de fábrica y la
   auditoría al cambiarlo: el archivo (uno cada 7 días; el enlace vale 24 horas), las filas por pasada de la purga, los escaneos de la puerta (13
@@ -47,6 +47,7 @@ Audiencia: equipo. Tema: equipo._
 | La purga dice «Faltan N filas» | Algo no se pudo vaciar todavía (por ejemplo una conversación de El Compa abierta: se cierra a las 24 h y se vacía en la pasada siguiente). Se reintenta sola. |
 | Quien pidió la fusión intenta aplicarla | No puede: «Lo pediste tú: lo aplica otra persona del equipo.» |
 | Fusionar una cuenta del equipo | No se puede: primero se le quita el rol en Sistema › Equipo. |
+| Fusionar una cuenta que comentó en la Comunidad o se anotó en la lista de acceso anticipado | Sus comentarios pasan a la otra cuenta, en la misma publicación y el mismo hilo. Su lugar en la lista también, con su número de Fundador y la insignia; si la otra cuenta ya estaba en la lista, se queda con el suyo y el de la fusionada no se mueve. |
 | Alguien quiere el archivo de otra persona | No existe para él: cada archivo lo baja solo quien lo pidió. |
 | «Exportar sus datos» y la descarga no empezó | Vuelve a tocar «Exportar sus datos»: arma uno nuevo. El anterior vence solo a los 10 minutos y sale del almacén. |
 | Otra persona del equipo (o alguien sin el permiso «exportar», o de otra ciudad) usa el enlace | No existe para ella: el enlace es solo de quien lo armó, con su permiso y su ciudad revisados al bajarlo. |
@@ -84,7 +85,7 @@ Audiencia: equipo. Tema: equipo._
 - **Merge accounts** (one person with two accounts, for example after changing numbers): with **"Merge with another account"** you enter the phone of
   the account that stays and the reason; the request goes to **Queues › Sensitive changes** and **another team member** applies it (the requester
   sees "You requested it"; the database does not let one person request and approve it either). When applied, their orders, payments, addresses,
-  saved items, reviews and posts move to the other account; what does not move (points, coins, tickets, messages, sessions) stays on the merged one
+  saved items, reviews, Community posts and comments and their early access spot move to the other account; what does not move (points, coins, tickets, messages, sessions) stays on the merged one
   with its reason; the merged account can no longer sign in and its phone is freed. Who requested and who approved are recorded.
 - **System › Settings › Retention** gathers everything that says how long something is kept, each value with its limits, its factory value and the
   audit log on change: the file (one every 7 days; the link is valid for 24 hours), rows per purge pass, door scans (13 months with detail, then
@@ -105,6 +106,7 @@ Audiencia: equipo. Tema: equipo._
 | The purge says "N rows missing" | Something could not be emptied yet (for example an open El Compa conversation: it closes after 24 h and is emptied on the next pass). It retries on its own. |
 | The requester tries to apply the merge | They cannot: "You requested it: another team member applies it." |
 | Merging a team account | Not allowed: first remove their role in System › Team. |
+| Merging an account that commented in the Community or joined the early access list | Their comments move to the other account, on the same post and in the same thread. Their spot on the list moves too, with its Founder number and badge; if the other account was already on the list, it keeps its own and the merged one's does not move. |
 | Someone wants another person's file | It does not exist for them: each file is downloaded only by whoever requested it. |
 | "Export their data" and the download did not start | Tap "Export their data" again: it builds a new one. The previous one expires on its own after 10 minutes and leaves storage. |
 | Another team member (or someone without the "export" permission, or from another city) uses the link | It does not exist for them: the link belongs to whoever built it, with their permission and city checked when downloading. |

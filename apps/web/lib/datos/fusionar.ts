@@ -30,6 +30,10 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
   if (["deleted", "merged"].includes(d.status) || ["deleted", "merged"].includes(h.status)) return { ok: false, msg: "Una de las dos cuentas ya está borrada o fusionada." };
   if (d.staff || h.staff) return { ok: false, msg: "Una de las dos es del equipo de To’Latino: se revisa desde Sistema › Equipo." };
   const tablas: Record<string, number> = {};
+  // 28 nov (0237) · Los comentarios de la Comunidad y la lista de acceso anticipado se mueven (el mapa lo dice), pero sus disparadores no dejan cambiar
+  // a la persona de la fila (com_comments_forma, early_access_reglas) salvo dentro de ESTA transacción y de ESTA cuenta a ESA otra (fusion_en_curso:
+  // tl.fusion = '<de>><a>', local con set_config(…, true)); se apaga al terminar de mover. Solo este archivo la enciende (guardián fusionMueveLoQueDice).
+  await c.query(`select set_config('tl.fusion', $1::text, true)`, [`${o.desde}>${o.hacia}`]);
   for (const f of (await mapa(c)).filter((x) => x.fusion === "mover" && x.rol === "persona")) {
     const T = ident(f.tabla), K = ident(f.columna);
     const choque = (await unicos(c, f.tabla, f.columna)).map((resto) =>
@@ -38,6 +42,7 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
     const r = await c.query(`update ${T} x set ${K} = $2::uuid where x.${K} = $1::uuid${choque.length ? ` and ${choque.join(" and ")}` : ""}`, [o.desde, o.hacia]);
     if (r.rowCount) tablas[`${f.tabla}.${f.columna}`] = r.rowCount;
   }
+  await c.query(`select set_config('tl.fusion', '', true)`);
   await c.query(`update sessions set signed_out_at = now() where user_id = $1::uuid and signed_out_at is null`, [o.desde]);
   await c.query(`update users set status = 'merged', merged_into = $2::uuid, phone = null, status_reason = 'Fusionada con otra cuenta' where id = $1::uuid`, [o.desde, o.hacia]);
   await c.query(`insert into account_merges (from_user_id, to_user_id, requested_by, approved_by, change_id, reason, tables) values ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::text, $6::text, $7::jsonb)`,
