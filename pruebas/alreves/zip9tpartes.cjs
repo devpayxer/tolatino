@@ -14,10 +14,12 @@ const MAPA = JSON.parse(fs.readFileSync(path.join(R, 'packages/db/mapa-de-datos.
 // La base de mentira: cada consulta («Q:<nombre>») es un arreglo de filas; el cursor las entrega de a lo que pida fetch.
 function base(datos) {
   const cursores = new Map();
+  let total = false; // 28 nov · el archivo lee todo: antes de cada cursor, «set local cursor_tuple_fraction = 1» (el plan del total, no el de las primeras filas)
   return {
     async query(sql) {
       let m;
-      if ((m = /^declare (exp_\d+) no scroll cursor for Q:(\w+)$/.exec(sql))) { cursores.set(m[1], { filas: datos[m[2]], i: 0 }); return { rows: [] }; }
+      if (sql === 'set local cursor_tuple_fraction = 1') { total = true; return { rows: [] }; }
+      if ((m = /^declare (exp_\d+) no scroll cursor for Q:(\w+)$/.exec(sql))) { if (!total) throw new Error('cursor sin «set local cursor_tuple_fraction = 1» antes'); cursores.set(m[1], { filas: datos[m[2]], i: 0 }); return { rows: [] }; }
       if ((m = /^fetch forward (\d+) from (exp_\d+)$/.exec(sql))) { const c = cursores.get(m[2]); const r = c.filas.slice(c.i, c.i + +m[1]); c.i += r.length; return { rows: r.map((x) => ({ ...x })) }; }
       if ((m = /^close (exp_\d+)$/.exec(sql))) { cursores.delete(m[1]); return { rows: [] }; }
       throw new Error('consulta inesperada: ' + sql.slice(0, 80));
