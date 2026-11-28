@@ -9,10 +9,11 @@
      node scripts/ci/repartir.mjs --alreves --duraciones a.log [b.log …] [--fuente "…"]
          24 nov · escribe pruebas/reparto-alreves.json (las duraciones del carril «al revés», que se reparte por tiempo): a.log, el registro de un
          trabajo «punta a punta · al revés · i/n» (las líneas «✓ <suite>  <n> ✓  <s> s» del corredor; las rojas no cuentan) o un resumen.json; con
-         varios, la media. Solo guarda duraciones (no hay asignación que conservar: las suites al revés no se requieren entre sí).
+         varios, la media. Solo guarda duraciones (no hay asignación que conservar). Un registro parcial solo actualiza las suites que trae y conserva las demás; sin ninguna suite leída no escribe nada y sale con 1.
      node scripts/ci/repartir.mjs --comprobar      lo que mira el guardián repartoAsignado, y las cargas por parte
      node scripts/ci/repartir.mjs --casos          casos de prueba del reparto sobre catálogos de mentira (sin tocar el repo) */
-import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync, copyFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -23,8 +24,8 @@ const RP = createRequire(import.meta.url)("../../pruebas/lib/reparto.cjs");
 const args = process.argv.slice(2), opt = (k) => { const i = args.indexOf(k); return i < 0 ? null : args[i + 1]; }, flag = (k) => args.includes(k);
 const nCi = () => { try { return Number(/\n      partes:\n[\s\S]*?\n        default: "(\d+)"/.exec(readFileSync(join(RAIZ, ".github/workflows/ci.yml"), "utf8"))?.[1]) || undefined; } catch { return undefined; } };
 
-/** Las suites en verde de un registro del corredor (con o sin la hora que GitHub pone delante): «✓ <nombre>  <n> ✓  <s> s». Sin las pasadas reales. */
-const delRegistro = (texto) => texto.split(/\r?\n/).map((l) => /^(?:\S+Z )?✓ ([A-Za-z0-9_-]+) +\d+ ✓ +(\d+) s\b/.exec(l)).filter((m) => m && !/^guardianes-(inicio|final)$/.test(m[1])).map((m) => [m[1], Number(m[2])]);
+/** Las suites en verde de un registro del corredor (con o sin sangría, con o sin la hora que GitHub pone delante): «✓ <nombre>  <n> ✓  <s> s». Sin las pasadas reales. */
+const delRegistro = (texto) => texto.split(/\r?\n/).map((l) => /^\s*(?:\S+Z\s+)?✓ ([A-Za-z0-9_-]+) +\d+ ✓ +(\d+) s\b/.exec(l)).filter((m) => m && !/^guardianes-(inicio|final)$/.test(m[1])).map((m) => [m[1], Number(m[2])]);
 
 function duraciones(archivos) {
   const suma = new Map();
@@ -61,14 +62,18 @@ if (flag("--regenerar")) {
   const fuentes = []; const i = args.indexOf("--duraciones"); if (i >= 0) for (const a of args.slice(i + 1)) { if (a.startsWith("--")) break; fuentes.push(a); }
   if (!fuentes.length) { console.error("--alreves --duraciones <registros o resumen.json…>"); process.exit(2); }
   const d = duraciones(fuentes), previo = RP.leerAlReves(RAIZ);
+  // 28 nov · Un registro sin una sola línea «✓ <suite> <n> ✓ <s> s» (sangría rara, otro formato, registro cortado) escribió un reparto VACÍO: ahora se detiene.
+  if (!Object.keys(d).length) { console.error(`✗ --alreves: no leí ninguna suite de ${fuentes.join(", ")} (esperaba líneas «✓ <suite>  <n> ✓  <s> s», con o sin sangría u hora, o un resumen.json): no se escribe nada en ${RP.ARCHIVO_ALREVES}`); process.exit(1); }
+  // Un registro parcial (una dirigida) solo actualiza las suites que trae; las demás conservan su duración anterior.
+  const nuevas = Object.fromEntries(Object.entries(d).map(([n, s]) => [n, Math.round(s)])), conservadas = Object.keys(previo?.seg ?? {}).filter((n) => !(n in nuevas));
   const salida = {
     nota: "Generado por scripts/ci/repartir.mjs --alreves (no se edita a mano). Duraciones del carril «al revés» (s): pruebas/correr.mjs --grupo alreves --parte i/n reparte por tiempo con ellas; guardián dirigidaEnPartes.",
     fuente: opt("--fuente") ?? previo?.fuente ?? "",
-    seg: Object.fromEntries(Object.entries(d).sort(([a], [b]) => a.localeCompare(b)).map(([n, s]) => [n, Math.round(s)])),
+    seg: Object.fromEntries(Object.entries({ ...(previo?.seg ?? {}), ...nuevas }).sort(([a], [b]) => a.localeCompare(b))),
   };
   writeFileSync(join(RAIZ, RP.ARCHIVO_ALREVES), JSON.stringify(salida, null, 1) + "\n");
   const v = Object.values(salida.seg);
-  console.log(`✓ ${RP.ARCHIVO_ALREVES}: ${v.length} suites · ${v.reduce((a, b) => a + b, 0)} s en serie · la más larga ${Math.max(...v)} s`);
+  console.log(`✓ ${RP.ARCHIVO_ALREVES}: ${v.length} suites · ${v.reduce((a, b) => a + b, 0)} s en serie · la más larga ${Math.max(...v)} s · actualizadas ${Object.keys(nuevas).length}, conservadas del reparto anterior ${conservadas.length}${conservadas.length ? " (el registro no las traía)" : ""}`);
 } else if (flag("--comprobar")) {
   const rep = RP.leer(RAIZ), out = RP.comprobar(RAIZ, rep, nCi());
   for (const x of out) console.log(`${x.falla ? "✗" : "~"} ${x.msg}`);
@@ -170,6 +175,19 @@ if (flag("--regenerar")) {
     const once = Array.from({ length: RP.ALREVES_SIN_MEDIR + 1 }, (_, k) => `n${k}`);
     ok(ca({ r1: 1 }, ["r1", ...once]).some((x) => x.falla && /sin medir \(más de/.test(x.msg)) && !ca({ r1: 1 }, ["r1", ...once.slice(1)]).some((x) => x.falla), `comprobarAlReves: más de ${RP.ALREVES_SIN_MEDIR} sin medir es rojo, ${RP.ALREVES_SIN_MEDIR} no`);
     ok(RP.comprobarAlReves(null, ["r1"]).some((x) => x.falla) && ca({ r1: -1 }, ["r1"]).some((x) => x.falla), "comprobarAlReves: sin archivo, o una duración que no es un número de segundos, es rojo");
+    // 11. 28 nov · --alreves sobre registros (en una copia del script y de la biblioteca, sin tocar el repo).
+    const copia = mkdtempSync(join(tmpdir(), "reparto-alreves-")); dirs.push(copia);
+    mkdirSync(join(copia, "scripts", "ci"), { recursive: true }); mkdirSync(join(copia, "pruebas", "lib"), { recursive: true });
+    copyFileSync(join(RAIZ, "scripts/ci/repartir.mjs"), join(copia, "scripts/ci/repartir.mjs")); copyFileSync(join(RAIZ, "pruebas/lib/reparto.cjs"), join(copia, "pruebas/lib/reparto.cjs"));
+    const arAr = join(copia, RP.ARCHIVO_ALREVES), previoAr = JSON.stringify({ fuente: "x", seg: { vieja: 77, sangria1: 1 } });
+    const alrevesCon = (registro) => { writeFileSync(join(copia, "reg.log"), registro); writeFileSync(arAr, previoAr); const p = spawnSync("node", [join(copia, "scripts/ci/repartir.mjs"), "--alreves", "--duraciones", join(copia, "reg.log")], { encoding: "utf8" }); return { p, seg: JSON.parse(readFileSync(arAr, "utf8")).seg }; };
+    let x = alrevesCon("    ✓ alrevesAltFin      12 ✓    28 s\n  ✓ otraSuite  3 ✓  5 s\n");
+    ok(x.p.status === 0 && x.seg.alrevesAltFin === 28 && x.seg.otraSuite === 5, `--alreves lee las líneas con sangría (${JSON.stringify(x.seg)})`);
+    ok(x.seg.vieja === 77 && x.seg.sangria1 === 1 && /conservadas del reparto anterior 2/.test(x.p.stdout), "--alreves con un registro parcial conserva las duraciones que el registro no trae y lo dice");
+    x = alrevesCon("2026-11-28T10:11:12.1234567Z ✓ suiteGh  4 ✓  9 s\n2026-11-28T10:11:12.1234567Z     ✓ suiteGh2  4 ✓  11 s\n");
+    ok(x.seg.suiteGh === 9 && x.seg.suiteGh2 === 11, `--alreves lee el prefijo de hora de los registros de GitHub (con y sin sangría)`);
+    x = alrevesCon("nada que se parezca a una suite\n✗ roja 1 ✗ 3 s\n");
+    ok(x.p.status === 1 && JSON.stringify(x.seg) === JSON.stringify({ vieja: 77, sangria1: 1 }) && /no leí ninguna suite/.test(x.p.stderr), "--alreves con 0 suites leídas no escribe nada y sale con 1 diciendo por qué");
   } finally { for (const x of dirs) rmSync(x, { recursive: true, force: true }); }
   console.log(`\n${bien}/${total} casos del reparto`);
   process.exit(bien === total ? 0 : 1);

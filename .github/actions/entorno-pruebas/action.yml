@@ -106,6 +106,15 @@ runs:
       run: |
         . "$RUNNER_TEMP/reintenta.sh"
         reintenta 600 bash pruebas/servir/base.sh
+    # 28 nov (CI 46170781879) · Los dos documentos de Google que recursos.sh baja de raw.githubusercontent.com se guardan entre corridas con llave
+    # por el hash de recursos.sh (lleva su commit fijo: otro commit = otra llave); recursos.sh sigue comprobando su huella sha256 y reintenta si baja.
+    - name: Documentos de Google ya bajados (la red del runner a veces no resuelve el host)
+      uses: actions/cache@v4
+      with:
+        path: |
+          ${{ runner.temp }}/salida/recursos/androidpublisher-v3.json
+          ${{ runner.temp }}/salida/recursos/walletobjects-v1.json
+        key: recursos-google-${{ hashFiles('pruebas/servir/recursos.sh') }}
     - name: Recursos de terceros de las pruebas
       shell: bash
       run: |

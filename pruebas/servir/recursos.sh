@@ -21,7 +21,13 @@ npm_pkg jsqr jsqr@1.4.0
 npm_pkg nayuki nayuki-qr-code-generator@1.8.0
 GOOGLE_COMMIT=be503e8963ac11ca328020a6a42316b00b3d8601  # GUARDIAN-OK: commit y huellas PÚBLICAS de los documentos de Google
 google() { # $1 archivo, $2 ruta en google-api-go-client, $3 sha256
-  [ -f "$1" ] || { curl -fsSL -o "$1" "https://raw.githubusercontent.com/googleapis/google-api-go-client/$GOOGLE_COMMIT/$2"; echo "[recursos] $1"; }
+  # 28 nov (CI 46170781879, parte 6/8) · el runner no resolvió el host y la parte cayó sin correr nada: reintentos con espera (también ante
+  # fallos de DNS y de conexión, que curl no reintenta por omisión) y, si de verdad no se puede bajar, falla diciendo qué archivo y de dónde.
+  if [ ! -f "$1" ]; then
+    curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 --retry-max-time 120 --connect-timeout 20 -o "$1.parcial" "https://raw.githubusercontent.com/googleapis/google-api-go-client/$GOOGLE_COMMIT/$2" \
+      || { rm -f "$1.parcial"; echo "✗ [recursos] no se pudo bajar $1 de raw.githubusercontent.com tras varios intentos" >&2; return 1; }
+    mv "$1.parcial" "$1"; echo "[recursos] $1"
+  fi
   echo "$3  $1" | sha256sum -c --quiet -
 }
 google androidpublisher-v3.json androidpublisher/v3/androidpublisher-api.json cfd30b12d38960b21a9cf94567c46cc2ced40792ccd18abeab8ca5b0dab677ac  # GUARDIAN-OK: commit y huellas PÚBLICAS de los documentos de Google
