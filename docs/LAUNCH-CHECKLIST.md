@@ -3674,3 +3674,7 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       las preguntas se cortan antes de `detectar` y el caso «SIN tapar» sale «no lo notó» (pasó el 28 nov en un repaso local; la repetición pasó 39/39). En el
       CI cada parte tiene su base, así que es solo local. Arreglo: que la batería diga «no corrió» (ninguna pregunta llegó a `detectar` con algo que tapar) en
       vez de «no lo notó», y que dos encargos en paralelo no compartan base (cada uno con la suya, como en el CI).
+- [ ] **→ 9q** · **«Cambia la tarjeta» (0232): un aviso que falla siempre deja la tarea en rojo sin tope (28 nov, revisión de Fable):** si `avisos` devuelve
+      `false` para siempre (plantilla o usuario que ya no existe), la intención queda en `marked` y `cobrosFuera` sale roja en cada vuelta del barrido. Es
+      visible y no tapa a las demás, pero falta un tope (o cerrar como `done` cuando el destinatario ya no existe). Y din9t4 usa un doble de `avisos` que
+      siempre devuelve `true`: falta el caso «el aviso no quedó una vez» (sigue `marked`, el barrido reintenta y lo manda una sola vez, con la marca real).
