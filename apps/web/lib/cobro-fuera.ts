@@ -205,6 +205,12 @@ const depositoDe = (a: Intencion, por: Bi): ContextoSuelta => {
    otro terminarCobroRenta con la intención vieja que lee la renta ya fuera y sigue por noAplica): la sentencia que lo toma lo mira y, si está en el libro,
    no lo toma, queda «booked» (una vez) y vuelve null. cierreRecoger ya lo anota «booked» en su transacción; esto cubre lo que la app anterior dejó sin anotar. */
 export const GRACIA_DEPOSITO_MIN = 10;
+/* 28 nov (LAUNCH 9q «"Cambia la tarjeta" (0232): un aviso que falla siempre deja la tarea en rojo sin tope», 0236) · Cuánto espera el barrido antes de cada
+   reintento de los avisos de «cambia la tarjeta» que no quedaron (minutos desde el intento anterior, cada vez más: el que no quedó en un minuto no queda por
+   insistir cada minuto; como cobros › AVISO_TARDE_ESPERA_MIN) y, por su largo, cuántos reintentos hay. El intento que no queda con todos gastados (el quinto,
+   a una hora del rechazo como poco) deja la intención en 'unsent' con la alerta hold_stuck tarjeta:<intención> y el barrido ya no la toma (rentas ›
+   pedirTarjeta). */
+export const TARJETA_ESPERA_MIN = [1, 5, 15, 30];
 export async function soltarDepositoDe(id: string, pi: string, x: ContextoSuelta): Promise<Suelta | null> {
   const tomado = !!(await db().query(`update offsession_charges c set hold_claim_at = now() where c.id = $1::bigint and c.hold_pi = $2::text and c.hold_end is null and c.hold_claim_at is null
                                         and not exists (select 1 from payments p where p.stripe_payment_intent = c.hold_pi)`, [id, pi])).rowCount;
@@ -342,9 +348,13 @@ export async function barrerCobrosFuera(): Promise<number> {
   (x) => `deposito ${x.id}`, (x) => depositoSinSoltar(x.id), { clave: (x) => x.id });
   // 28 nov (LAUNCH 9q, 0232) · El «cambia la tarjeta» que se debe (card_ask) de las intenciones rechazadas hace más de la gracia (la misma del depósito): quien
   // la rechazó se cortó antes de aplicarlo o antes de que sus avisos quedaran. rentas › pedirTarjeta, una vez; si un aviso no queda, la tarea sale fallida.
+  // 28 nov (0236) · La que ya tuvo un intento que no quedó, solo pasada su espera (la n.º <intentos> de TARJETA_ESPERA_MIN, desde el último); gastados los reintentos
+  // queda 'unsent' con su alerta y ya no entra aquí (ni en el índice). Una espera que ya no está en la lista (la lista se acortó) cuenta como 0: el siguiente
+  // intento la cierra.
   await U.porTandas(B, 50, async (vistos) => (await db().query<{ id: string }>(
     `select id::text from offsession_charges where card_ask in ('owed', 'marked') and closed_at < now() - make_interval(mins => $1::int) and not (id = any($2::bigint[]))
-      order by closed_at, offsession_charges.id limit 50`, [GRACIA_DEPOSITO_MIN, vistos])).rows,
+        and (card_ask_try_at is null or card_ask_try_at < now() - make_interval(mins => coalesce(($3::int[])[card_ask_tries], 0)))
+      order by closed_at, offsession_charges.id limit 50`, [GRACIA_DEPOSITO_MIN, vistos, TARJETA_ESPERA_MIN])).rows,
   (x) => `tarjeta ${x.id}`, async (x) => (await import("./rentas")).pedirTarjeta(x.id, true), { clave: (x) => x.id });
   B.fin();
   return n;

@@ -3733,12 +3733,36 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       _hecho (28 nov, Sonnet):_ la primera mitad del arreglo. La batería marca cada pregunta con `llego_detectar_con_tapado` (tenía algo que tapar y llegó a `detectar`; solo
       informa, no decide) y la parte 1b de `alrevesBateriaCompa` cuenta cuántas lo hicieron: con 0 en la corrida base o en la alterada falla con «NO CORRIÓ: ninguna de las N
       preguntas llegó a detectar con algo que tapar…» en vez de «la batería no lo notó». **Sigue abierto (no es de este encargo):** que dos encargos en paralelo no compartan base.
-- [ ] **→ 9q** · **«Cambia la tarjeta» (0232): un aviso que falla siempre deja la tarea en rojo sin tope (28 nov, revisión de Fable):** si `avisos` devuelve
-      `false` para siempre (plantilla o usuario que ya no existe), la intención queda en `marked` y `cobrosFuera` sale roja en cada vuelta del barrido. Es
-      visible y no tapa a las demás, pero falta un tope (o cerrar como `done` cuando el destinatario ya no existe). Y din9t4 usa un doble de `avisos` que
-      siempre devuelve `true`: falta el caso «el aviso no quedó una vez» (sigue `marked`, el barrido reintenta y lo manda una sola vez, con la marca real).
 - [x] **→ 9b** · **Pruebas que escriben sin disparadores en tablas que el servidor guarda en caché (28 nov, Fable; main rojo en 46185149227):** `prov9v`
       borraba las llaves con `session_replication_role = replica`, que apaga también el aviso NOTIFY tl_config (config_avisar): el lector del servidor
       seguía con las llaves de una corrida cortada y la repetición fallaba en su primera comprobación; además leía «probada» antes de que la fila se
       refrescara. _Hecho:_ prov9v avisa a mano y espera la fila (hasta 10 s); el guardián `pruebaAvisaAlCache` (tablas con config_avisar leídas de las
       migraciones) encontró la misma falta en `app8a`, `beta8f` y `tien8h`, arregladas; al revés `alrevesAvisaAlCache` 3/3.
+- [x] **→ 9q** · **«Cambia la tarjeta» (0232): un aviso que falla siempre deja la tarea en rojo sin tope (28 nov, revisión de Fable):** si `avisos` devuelve
+      `false` para siempre (plantilla o usuario que ya no existe), la intención queda en `marked` y `cobrosFuera` sale roja en cada vuelta del barrido. Es
+      visible y no tapa a las demás, pero falta un tope (o cerrar como `done` cuando el destinatario ya no existe). Y din9t4 usa un doble de `avisos` que
+      siempre devuelve `true`: falta el caso «el aviso no quedó una vez» (sigue `marked`, el barrido reintenta y lo manda una sola vez, con la marca real).
+      _hecho (28 nov, Opus):_ tope por intentos, espaciados como el aviso de la cancelación tarde. Migración 0236: `card_ask_tries` (cuántos intentos de los
+      avisos no quedaron; solo sube de uno en uno mientras está `marked`), `card_ask_try_at` (cuándo el último; lo pone la base) y el estado final `unsent`
+      (solo desde `marked` y en la MISMA sentencia que cuenta el intento que lo cierra; `card_ask_at` dice cuándo). `rentas › pedirTarjeta` cuenta cada
+      intento que no queda una vez (solo si nadie lo contó desde que lo leyó: dos a la vez no gastan dos) y el barrido lo reintenta pasada su espera
+      (`cobro-fuera › TARJETA_ESPERA_MIN` = 1, 5, 15 y 30 min desde el anterior; nunca antes de la gracia de 10 min), no en cada vuelta: la tarea sale roja
+      solo en los reintentos que no quedan, no cada minuto. El quinto que no queda abre UNA alerta `hold_stuck` `tarjeta:<intención>` (el canal y la forma de
+      `aviso:<cobro>`: número de la renta, a quién no le llegó, «díselo tú»; ANTES de cerrar, así un corte en medio no deja `unsent` sin alerta ni abre otra)
+      y deja `unsent`: el barrido ya no la toma (sale del índice) y la tarea no sale roja por ella. Lo que ya quedó de un aviso (su marca `unaVez`) no se
+      repite en ningún reintento. No se distingue «el destinatario ya no existe» de otro fallo: los dos llegan al tope (≈1 h desde el «no» del banco); nada
+      se borra (estados), así que es raro. din9t4 (114/114, dos veces): con `lib/avisos.ts` REAL (la marca en `notif_once` y la fila en la misma sentencia), el
+      aviso que no quedó una vez sigue `marked` con su intento, el barrido no lo reintenta antes de su espera, el reintento le llega al cliente y el del negocio
+      que falla deja la tarea roja diciendo cuál, la vuelta siguiente no, y el siguiente manda solo lo que faltaba (el cliente, una fila); el que no queda
+      nunca: 5 intentos espaciados, roja en 3, `unsent` con una alerta, y después ni otro intento ni otra alerta; la base no deja `unsent` sin contar, ni saltos,
+      ni la hora a mano, y `unsent` es final. Guardián tresDSecureEnTodos ampliado (el disparador se mira en la ÚLTIMA migración que lo define); alreves9n4
+      99/99 (10 casos nuevos); ayuda del equipo (admin-conciliacion, ES/EN).
+- [ ] **→ 9q** · **Las alertas de un aviso que no llegó salen como «una retención atascada» (28 nov, Opus, al cerrar la de arriba):** `aviso:<cobro>` (cobros ›
+      alertarAvisoTarde) y ahora `tarjeta:<intención>` (rentas › alertarTarjeta) usan `hold_stuck` porque es la alerta de «algo del dinero que el barrido ya
+      no arregla solo» y no hay otra; el rótulo («Retención renovada sin respuesta» en Planes, «una retención atascada» en el aviso al equipo) no dice lo que
+      pasó (el detalle sí). Arreglo: un tipo propio (p. ej. `notice_stuck`, «un aviso que no llegó») con su migración del check de `money_alerts`, su rótulo
+      ES/EN en Planes y en dinero-alertas, y mover los dos sujetos (las abiertas, por su sujeto); el guardián que nombra las alertas, al día.
+- [ ] **→ 9q** · **«Cambia la tarjeta»: el reintento desde el barrido le avisa al negocio aunque él tocó «La recogió» (28 nov, Opus):** `pedirTarjeta` desde el
+      barrido siempre manda `biz_renta` («nadie más se lo dijo», 0232). Si quien tocó fue el negocio y solo el aviso al cliente no quedó, el reintento le
+      manda además el suyo, cuando ya lo leyó en la respuesta («Ya le pedimos cambiarla»). No es dinero ni sobra nada grave, pero es un aviso de más: anotar
+      en la intención si el negocio ya lo sabe (quién tocó) y no mandarlo en el reintento.

@@ -22,6 +22,11 @@
 //      no); si se corta entre el «no pasó» y el aviso, manda solo lo que faltaba; dos barridos, dos a la vez, el flujo que llega tarde o dos «no» a la vez
 //      sobre la misma intención: nada doble; la renta que se canceló, salió u otro cobro de ella va en camino: no se toca. La base no deja «se debe» fuera
 //      del rechazo ni que lo aplicado vuelva atrás.
+//      28 nov (0236, LAUNCH 9q «un aviso que falla siempre deja la tarea en rojo sin tope») · Con los avisos REALES: el aviso que no quedó una vez (avisar
+//      dice false) sigue «marked» con su intento contado; el barrido lo reintenta pasada su espera (no en cada vuelta) y manda solo lo que faltaba, sin
+//      repetir lo que ya quedó (su marca unaVez). El que no queda nunca: cada intento contado y espaciado y, gastados los reintentos, «unsent» con UNA
+//      alerta hold_stuck tarjeta:<intención>; ya nadie lo reintenta y la tarea no sale roja por él. La base: «unsent» solo con el intento que lo cierra y final,
+//      los intentos de uno en uno, su hora la pone ella.
 // Uso: DATABASE_URL=… node pruebas/e2e/din9t4.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 require('../lib/entorno.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
@@ -41,6 +46,14 @@ const marcas = new Set(), primera = (o, quien) => { if (!o?.unaVez) return true;
 const avisos = { avisar: async (u, t, v, o) => { if (primera(o, u)) avisados.push(['u', u, t, v, o]); return true; }, avisarMuchos: async () => undefined,
   avisarNegocio: async (b, t, v, o) => { if (primera(o, b)) avisados.push(['b', b, t, v, o]); return true; } };
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar: async () => undefined } });
+// 28 nov (0236) · lib/avisos.ts REAL para el «cambia la tarjeta» que no quedó una vez: la marca unaVez (notif_once) y la fila del aviso (notifications) en la
+// misma sentencia, de verdad. La base de verdad, salvo esa sentencia para quien esté en FALLA (la base no la anotó: avisar dice false, como cuando falla);
+// sin push (ningún canal) y el SMS de mentira (lib/sms nunca lanza). Solo lo usa ese caso, y solo para su cliente y su negocio.
+const FALLA = new Set();
+const DF = { ...D, db: () => { const x = D.db(); return { query: (q, a) => (FALLA.has(a?.[0]) && /^\s*with k as \(insert into notif_once/.test(q) ? Promise.reject(new Error('la base no anotó el aviso')) : x.query(q, a)) }; } };
+const avisosReal = cargar('apps/web/lib/avisos.ts', { './db': DF, './entorno': { MODO_SMS: 'pruebas' }, './sms': { enviarSms: async () => null },
+  './push/cola': { canales: async () => [], destino: (u, app, can) => `t.user_id = ${u} and t.app = ${app} and t.provider = any(${can})`, encolar: async () => 0, estadoPushSql: () => `'no'` },
+  './cifrado': { huella: (t) => crypto.createHash('sha256').update(String(t)).digest('hex'), cifrar: (t) => t }, './devolucion-cancelar': {} });
 // La pasarela de mentira: una vez por llave (como Stripe con Idempotency-Key) y la cuenta de lo que salió de verdad. El plan es solo para las llaves de
 // ESTA prueba (para): los barridos también terminan lo de otras corridas y no deben gastarlo.
 const P = {
@@ -103,7 +116,7 @@ const CF = cargar('apps/web/lib/cobro-fuera.ts', { './db': D, './cobros': cobros
 Object.assign(PL, cargar('apps/web/lib/planes.ts', { './dias-especiales': { cerradoElDia: () => false, diasEspeciales: async () => [] }, './fecha-local': { hoyEn: (z, d) => hoyCiudad(z, d) },
   './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './cobro-fuera': CF, './avisos': avisos }));
 Object.assign(RE, cargar('apps/web/lib/rentas.ts', { './dias-especiales': { diasEspeciales: async () => [], rangosDia: () => [] }, './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './pagos/verificacion': { pideVerificar: () => null },
-  './cobro-fuera': CF, './avisos': avisos, './renovar-retencion': RR, './consulta-pasarela': K }));
+  './cobro-fuera': CF, './avisos': avisos, './renovar-retencion': RR, './consulta-pasarela': K, './dinero-alertas': alertas }));
 // 9t6 · barrerRentas renueva el depósito por lib/renovar-retencion.ts (y pregunta con lib/consulta-pasarela.ts): los módulos reales.
 Object.assign(RR, cargar('apps/web/lib/renovar-retencion.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './cobro-fuera': CF, './consulta-pasarela': K, './dinero-alertas': alertas, './rentas': RE, './estimados': {} }));
 Object.assign(PA, cargar('apps/web/lib/patrocinio.ts', { './config': { valores: async () => ({ patrocinio_semana_cents: 1500, patrocinio_mes_cents: 4500, patrocinio_puestos: 6, patrocinio_dias_adelante: 30 }) },
@@ -418,10 +431,10 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
   const fallosEn = (op) => n1(`select count(*)::int as n from operation_events where operation_id = $1::bigint and kind = 'payment_failed'`, [op]);
   // Una renta con depósito que el negocio entrega («La recogió»): el depósito queda retenido y el banco pide autenticar el COBRO de la renta (···· 3184).
   // El cliente no lo confirma: su verificación vence.
-  async function sinConfirmar() {
-    const T = await renta(Q);
+  async function sinConfirmar(X = Q) {
+    const T = await renta(X);
     P.para = T.pref; P.plan = ['3ds'];
-    const r = await RE.rentaNegocio(Q.b, T.num, { que: 'recogio' }, Q.u);
+    const r = await RE.rentaNegocio(X.b, T.num, { que: 'recogio' }, X.u);
     const I = await intR(T.rid), PC = (await q1(`select pi from payment_actions where base_idem = $1`, [`${I.k}-cobro`]))?.pi;
     ok(!r.ok && /pide que confirme el cobro de la renta/.test(r.msg.es) && I.st === 'pending' && !!I.hold && !!PC && P.abiertos.get(PC) === 'requires_action',
       `${T.num}: el banco pide autenticar la renta; espera con el depósito retenido`);
@@ -675,6 +688,88 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
     J = await tarjeta(I.id);
     ok(J.ask === 'done' && avisosR(T.num, 'renta_tarjeta') === 1 && avisosR(T.num, 'biz_renta', 'b') === 1 && await fallosEn(T.op) === 1 && P.veces(I.hold) === 1,
       'el barrido manda lo que faltaba, una vez; el «no pasó» sigue siendo uno');
+  }
+  // 28 nov (0236) · Los intentos de los avisos que no quedaron: cuántos, cuándo el último (la base lo pone), cuándo vuelve a tocar (TARJETA_ESPERA_MIN) y si
+  // ESTA intención dejó roja la tarea del barrido (el error de Fallos nombra cada una: «tarjeta <id>»; las de otras corridas no cuentan).
+  const intentos = (id) => q1(`select card_ask as ask, card_ask_tries::int as n, card_ask_try_at is not null as cuando, card_ask_at is not null as fin from offsession_charges where id = $1::bigint`, [id]);
+  const atrasarIntento = (id, min) => crudo((k) => k.query(`update offsession_charges set card_ask_try_at = card_ask_try_at - make_interval(mins => $2::int) where id = $1::bigint`, [id, min]));
+  const barrer = async () => { try { await CF.barrerCobrosFuera(); return ''; } catch (z) { return String(z?.message ?? z); } };
+  const rojaPor = (e, id) => new RegExp(`\\btarjeta ${id}(?!\\d)`).test(e);
+  {
+    // El aviso no quedó UNA vez (avisos › avisar dice false: la base no anotó su fila), con los avisos REALES (la marca unaVez en notif_once y la fila en
+    // notifications, en la misma sentencia). Sigue «marked» con el intento contado; el barrido lo reintenta pasada su espera, no antes, y cada reintento
+    // manda solo lo que faltaba: lo que ya quedó (su marca) no se repite.
+    const Q2 = await datos('NEG-HOGAR'), DUENA = (await q1(`insert into users (phone, first_name, last_name) values ($1, 'Dueña', 'Fuera') returning id::text`, [await telNuevo()])).id;
+    await db.query(`insert into business_members (business_id, user_id, kind, display_name) values ($1, $2::uuid, 'owner', 'Dueña 9t4')`, [Q2.b, DUENA]);
+    const { T, I } = await sinConfirmar(Q2);
+    const enCampana = (uid, tpl) => n1(`select count(*)::int as n from notifications where user_id = $1::uuid and tpl = $2 and ref_kind = 'renta' and ref_id = $3`, [uid, tpl, T.num]);
+    const marcasDe = () => n1(`select count(*)::int as n from notif_once where key in ($1, $2)`, [`renta_tarjeta:${I.id}:${Q2.u}`, `renta_tarjeta_neg:${I.id}:${DUENA}`]);
+    const stub = { avisar: avisos.avisar, avisarNegocio: avisos.avisarNegocio };
+    avisos.avisar = (u, ...y) => (u === Q2.u ? avisosReal.avisar(u, ...y) : stub.avisar(u, ...y));
+    avisos.avisarNegocio = (b, ...y) => (b === Q2.b ? avisosReal.avisarNegocio(b, ...y) : stub.avisarNegocio(b, ...y));
+    try {
+      FALLA.add(Q2.u);
+      const r = await RE.terminarCobroRenta(await CF.enCamino('renta', T.rid));
+      let J = await intentos(I.id);
+      ok(!r.ok && J.ask === 'marked' && J.n === 1 && J.cuando && (await rnt(T.rid)).cf && await fallosEn(T.op) === 1 && await enCampana(Q2.u, 'renta_tarjeta') === 0 && await marcasDe() === 0,
+        `el aviso al cliente no quedó (la base no lo anotó): sigue «marked» con un intento contado y su hora; card_failed y el «no pasó», una vez; ni fila ni marca (${J.ask}, ${J.n})`);
+      // La base: no se cierra sin contar el intento, ni se cuentan dos de golpe, ni se pone a mano cuándo fue.
+      const err = (sql) => db.query(sql, [I.id]).then(() => null, (z) => z.message);
+      const [e1, e2, e3] = [await err(`update offsession_charges set card_ask = 'unsent' where id = $1::bigint`), await err(`update offsession_charges set card_ask_tries = card_ask_tries + 2 where id = $1::bigint`),
+        await err(`update offsession_charges set card_ask_try_at = now() - interval '1 day' where id = $1::bigint`)];
+      ok(/cobro_fuera_tarjeta: marked no pasa a unsent/.test(e1 ?? '') && /cobro_fuera_tarjeta: los intentos no pasan de 1 a 3/.test(e2 ?? '') && /card_ask_try_at lo pone la base/.test(e3 ?? ''),
+        `la base: «unsent» solo con el intento que lo cierra, los intentos de uno en uno y su hora la pone ella (${e1} · ${e2} · ${e3})`);
+      FALLA.delete(Q2.u); FALLA.add(DUENA);
+      await atrasarCierre(I.id);
+      let e = await barrer();
+      J = await intentos(I.id);
+      ok(J.ask === 'marked' && J.n === 1 && !rojaPor(e, I.id) && await enCampana(Q2.u, 'renta_tarjeta') === 0, 'pasada la gracia pero no su espera (1 min desde el intento que no quedó): el barrido no lo reintenta todavía');
+      await atrasarIntento(I.id, CF.TARJETA_ESPERA_MIN[0] + 1);
+      e = await barrer();
+      J = await intentos(I.id);
+      ok(J.ask === 'marked' && J.n === 2 && rojaPor(e, I.id) && await enCampana(Q2.u, 'renta_tarjeta') === 1 && await enCampana(DUENA, 'biz_renta') === 0 && await marcasDe() === 1,
+        `pasada su espera lo reintenta: al cliente le llega (su fila y su marca); el del negocio no quedó: otro intento contado y la tarea sale roja diciendo cuál («${e.slice(0, 120)}»)`);
+      e = await barrer();
+      ok((await intentos(I.id)).n === 2 && !rojaPor(e, I.id), 'la vuelta siguiente no lo reintenta (espera 5 min desde ese intento): la tarea no sale roja en cada vuelta');
+      FALLA.delete(DUENA);
+      await atrasarIntento(I.id, CF.TARJETA_ESPERA_MIN[1] + 1);
+      e = await barrer(); await barrer();
+      J = await intentos(I.id);
+      ok(J.ask === 'done' && J.fin && J.n === 2 && !rojaPor(e, I.id) && await enCampana(Q2.u, 'renta_tarjeta') === 1 && await enCampana(DUENA, 'biz_renta') === 1 && await marcasDe() === 2,
+        'el siguiente manda solo lo que faltaba (al negocio) y queda «done»: el cliente, que ya lo tenía (su marca unaVez), no lo recibe otra vez');
+      await RE.pedirTarjeta(I.id, true); await RE.pedirTarjeta(I.id);
+      ok(await enCampana(Q2.u, 'renta_tarjeta') === 1 && await enCampana(DUENA, 'biz_renta') === 1 && await fallosEn(T.op) === 1 && await alertasDe('hold_stuck', `tarjeta:${I.id}`) === 0,
+        'y nada más después (sin alerta: quedó)');
+    } finally { Object.assign(avisos, stub); FALLA.clear(); }
+  }
+  {
+    // El aviso que no queda NUNCA (avisos dice false siempre: la plantilla o la persona ya no están): cada intento se cuenta y se reintenta pasada su espera
+    // (1, 5, 15, 30 min); el que no queda con los reintentos gastados abre UNA alerta para el equipo de dinero (hold_stuck tarjeta:<intención>) y deja la
+    // intención en «unsent» (final): el barrido ya no la reintenta ni sale rojo por ella.
+    const { T, I } = await sinConfirmar();
+    const stub = avisos.avisar; let veces = 0;
+    avisos.avisar = async (u, t, v, o) => { if (t === 'renta_tarjeta' && o?.ref?.[1] === T.num) { veces++; return false; } return stub(u, t, v, o); };
+    try {
+      const r = await RE.terminarCobroRenta(await CF.enCamino('renta', T.rid));
+      await atrasarCierre(I.id);
+      const N = CF.TARJETA_ESPERA_MIN.length; let rojas = 0;
+      for (let i = 0; i < N; i++) {
+        await atrasarIntento(I.id, CF.TARJETA_ESPERA_MIN[i] + 1);
+        if (rojaPor(await barrer(), I.id)) rojas++;
+      }
+      const J = await intentos(I.id), al = await q1(`select detail->>'es' as es, amount_cents::int as monto from money_alerts where kind = 'hold_stuck' and subject_id = $1`, [`tarjeta:${I.id}`]);
+      ok(!r.ok && J.ask === 'unsent' && J.fin && J.n === N + 1 && veces === N + 1 && rojas === N - 1 && await alertasDe('hold_stuck', `tarjeta:${I.id}`) === 1
+        && new RegExp(`^${T.num}: el banco no dejó cobrar al recogerla y el aviso «cambia la tarjeta» no le llegó al cliente después de ${N + 1} intentos; el barrido ya no lo manda`).test(al?.es ?? ''),
+        `${N + 1} intentos que no quedaron (el del flujo y ${N} del barrido, cada uno pasada su espera; roja en ${rojas}): «unsent» con UNA alerta al equipo («${al?.es}»)`);
+      await atrasarIntento(I.id, 24 * 60); await atrasarCierre(I.id, 24 * 60);
+      const e = await barrer(); await barrer();
+      await RE.pedirTarjeta(I.id, true); await RE.pedirTarjeta(I.id);
+      ok((await intentos(I.id)).ask === 'unsent' && veces === N + 1 && !rojaPor(e, I.id) && await alertasDe('hold_stuck', `tarjeta:${I.id}`) === 1 && await fallosEn(T.op) === 1,
+        'después, ni el barrido ni otro toque lo reintentan: ni otro intento, ni otra alerta, ni la tarea roja por ella');
+      const [e1, e2] = [await db.query(`update offsession_charges set card_ask = 'done' where id = $1::bigint`, [I.id]).then(() => null, (z) => z.message),
+        await db.query(`update offsession_charges set card_ask_tries = card_ask_tries + 1 where id = $1::bigint`, [I.id]).then(() => null, (z) => z.message)];
+      ok(/cobro_fuera_tarjeta: unsent no pasa a done/.test(e1 ?? '') && new RegExp(`cobro_fuera_tarjeta: los intentos no pasan de ${N + 1} a ${N + 2}`).test(e2 ?? ''), `la base: «unsent» es final (${e1} · ${e2})`);
+    } finally { avisos.avisar = stub; }
   }
   {
     // La cancelaron entretanto (ya no hay cobro en camino que lo impida): no se toca.

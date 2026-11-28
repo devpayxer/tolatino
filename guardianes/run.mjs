@@ -10896,9 +10896,17 @@ const guardianes = {
     // aplica UNA vez: la intención tomada (for update) y después la renta; nunca a una renta que ya no está apartada o con otro cobro de ella después
     // («skipped»); card_failed, el "no pasó" y «marked» en una transacción; los avisos con su llave (unaVez); «done» solo cuando quedaron. Todo falloRecoger
     // va por ahí y el barrido (barrerCobrosFuera) lo retoma pasada la gracia. Con la base: din9t4 (5).
+    // 28 nov (LAUNCH 9q «"Cambia la tarjeta" (0232): un aviso que falla siempre deja la tarea en rojo sin tope», 0236) · Y con tope: un aviso que no quedaba
+    // nunca dejaba la intención «marked» y la tarea roja en cada vuelta, sin fin. Cada intento que no queda se cuenta (card_ask_tries, una vez: solo si nadie
+    // lo contó desde que se leyó), el barrido lo reintenta pasada su espera (TARJETA_ESPERA_MIN, no en cada vuelta) y el que no queda con los reintentos
+    // gastados abre UNA alerta (hold_stuck tarjeta:<intención>, ANTES de cerrar) y deja «unsent» en la misma sentencia que lo cuenta: el barrido ya no la
+    // toma ni sale rojo por ella. La base: «unsent» solo desde «marked» con ese intento contado; los intentos de uno en uno; su hora la pone ella. El cuerpo
+    // del disparador se mira en la ÚLTIMA migración que lo define. Con la base: din9t4 (5, avisos reales).
     {
       const CO = "apps/web/lib/cobro-fuera.ts", MG = "packages/db/migrations/0232_cambia_la_tarjeta_una_vez.sql", OW = "card_ask = case when $3::boolean then 'owed' end";
-      const co = existsSync(CO) ? sinComent(CO) : "", re = existsSync(RE) ? sinComent(RE) : "", mg = existsSync(MG) ? readFileSync(MG, "utf8") : "";
+      const DMG = "packages/db/migrations", defs = existsSync(DMG) ? readdirSync(DMG).filter((f) => /^\d{4}_.*\.sql$/.test(f)).sort().map((f) => `${DMG}/${f}`)
+        .filter((f) => /create or replace function offsession_charges_tarjeta\(\)/.test(readFileSync(f, "utf8"))) : [], MU = defs.at(-1) ?? MG;
+      const co = existsSync(CO) ? sinComent(CO) : "", re = existsSync(RE) ? sinComent(RE) : "", mg = existsSync(MG) ? readFileSync(MG, "utf8") : "", mu = existsSync(MU) ? readFileSync(MU, "utf8") : "";
       const rs = cuerpoFn(co, "rechazarSinCobro"), sm = cuerpoFn(co, "soltarSinMandar"), tc = cuerpoFn(co, "terminarCobro"), tv = cuerpoFn(co, "terminarVieja"), bc = cuerpoFn(co, "barrerCobrosFuera");
       if (!rs.includes("set status = 'failed', last_error = left($2, 120), " + OW + " where id = $1::bigint and status = 'pending'`, [id, porque, tarjeta]")
         || !sm.includes("set status = 'failed', last_error = left($2, 120), " + OW + " where id = $1::bigint and status = 'pending' and sent_at is null`, [id, porque, tarjeta]")
@@ -10914,7 +10922,7 @@ const guardianes = {
         falla(G, RE, 0, "lo de un «no» del banco al recoger (card_failed, el «no pasó», el aviso «cambia la tarjeta») se aplica solo por pedirTarjeta (una vez por intención), nunca directo");
       const iT = pt.search(/from offsession_charges c where c\.id = \$1::bigint and c\.kind = 'renta' for update`/), iR = pt.search(/from rentals where id = \$1::bigint for update`/);
       const iSk = pt.indexOf("set card_ask = 'skipped' where id = $1::bigint and card_ask = 'owed'"), iCf = pt.indexOf("update rentals set card_failed = true"), iEv = pt.indexOf('await ev(c, x.op, "payment_failed"');
-      const iM = pt.indexOf("set card_ask = 'marked' where id = $1::bigint and card_ask = 'owed'"), iTx = pt.indexOf("\n  });"), iAv = pt.indexOf("av.avisar("), iQ = pt.indexOf("if (!quedo) {"), iD = pt.indexOf("set card_ask = 'done' where id = $1::bigint and card_ask = 'marked'");
+      const iM = pt.indexOf("set card_ask = 'marked' where id = $1::bigint and card_ask = 'owed'"), iTx = pt.indexOf("\n  });"), iAv = pt.indexOf("av.avisar("), iQ = pt.indexOf("if (falta.length) {"), iD = pt.indexOf("set card_ask = 'done' where id = $1::bigint and card_ask = 'marked'");
       if (iT < 0 || iR < iT || iSk < iR || iCf < iSk || iEv < iCf || iM < iEv || iTx < iM || iAv < iTx || iQ < iAv || iD < iQ
         || !pt.includes('const espera = !!r && r.st === "held" && !y.otro;') || !pt.includes("exists (select 1 from offsession_charges n where n.kind = 'renta' and n.ref_id = c.ref_id and n.id > c.id) as otro")
         || !pt.includes("if (!espera) { await c.query(`update offsession_charges set card_ask = 'skipped'") || !pt.includes("avisa: espera && !!r?.cf"))
@@ -10923,9 +10931,22 @@ const guardianes = {
         falla(G, RE, 0, "los avisos de «cambia la tarjeta» (cliente y negocio) van con su llave (unaVez): si el proceso se corta y se reintenta, nunca dos");
       if (!bc.includes("where card_ask in ('owed', 'marked') and closed_at < now() - make_interval(mins => $1::int)") || !bc.includes('async (x) => (await import("./rentas")).pedirTarjeta(x.id, true)'))
         falla(G, CO, 0, "barrerCobrosFuera aplica lo que se debe («cambia la tarjeta», card_ask) de las intenciones rechazadas pasada la gracia (rentas › pedirTarjeta)");
-      if (!mg.includes("old.card_ask is null and new.card_ask = 'owed' and old.status = 'pending' and new.status = 'failed' and new.kind = 'renta'") || !mg.includes("raise exception 'cobro_fuera_tarjeta: % no pasa a %'")
-        || !mg.includes("if tg_op = 'INSERT' then new.card_ask := null;") || !mg.includes("create trigger offsession_charges_tarjeta before insert or update on offsession_charges"))
-        falla(G, MG, 0, "la base deja entrar «se debe» (card_ask 'owed') solo con el rechazo de una renta, y lo que se debe solo avanza (owed → marked | skipped → done), una vez");
+      if (!mu.includes("old.card_ask is null and new.card_ask = 'owed' and old.status = 'pending' and new.status = 'failed' and new.kind = 'renta'") || !mu.includes("raise exception 'cobro_fuera_tarjeta: % no pasa a %'")
+        || !mu.includes("if tg_op = 'INSERT' then new.card_ask := null;") || !mg.includes("create trigger offsession_charges_tarjeta before insert or update on offsession_charges"))
+        falla(G, MU, 0, "la base deja entrar «se debe» (card_ask 'owed') solo con el rechazo de una renta, y lo que se debe solo avanza (owed → marked | skipped → done), una vez");
+      // 0236 · El tope.
+      const iFa = pt.indexOf("if (falta.length) {"), tras = iFa < 0 ? "" : pt.slice(iFa);
+      const iUl = tras.indexOf("ult = k.n >= ESPERA.length"), iAl = tras.indexOf("if (ult) await alertarTarjeta("), iCu = tras.indexOf("set card_ask_tries = card_ask_tries + 1, card_ask = case when $3::boolean then 'unsent' else card_ask end");
+      if (iUl < 0 || iAl < iUl || iCu < iAl || !tras.includes("where id = $1::bigint and card_ask = 'marked' and card_ask_tries = $2::int`, [id, k.n, ult]")
+        || !/\n\s*if \(barrido && !ult\) throw new Error\(/.test(tras) || !pt.includes("c.card_ask_tries::int as n") || !co.includes("export const TARJETA_ESPERA_MIN = [")
+        || !/alertar\("hold_stuck", `tarjeta:\$\{id\}`/.test(cuerpoFn(re, "alertarTarjeta")))
+        falla(G, RE, 0, "pedirTarjeta: cada intento de los avisos que no queda se cuenta (una vez: solo si nadie lo contó desde que se leyó); el que no queda con los reintentos gastados (TARJETA_ESPERA_MIN) abre la alerta hold_stuck tarjeta:<intención> ANTES y deja «unsent» en la misma sentencia que lo cuenta; solo los que siguen dejan la tarea roja");
+      if (!bc.includes("and (card_ask_try_at is null or card_ask_try_at < now() - make_interval(mins => coalesce(($3::int[])[card_ask_tries], 0)))") || !bc.includes("[GRACIA_DEPOSITO_MIN, vistos, TARJETA_ESPERA_MIN]"))
+        falla(G, CO, 0, "barrerCobrosFuera reintenta los avisos de «cambia la tarjeta» que no quedaron solo pasada su espera (TARJETA_ESPERA_MIN desde el último intento), no en cada vuelta");
+      if (!mu.includes("or (old.card_ask = 'marked' and new.card_ask = 'unsent' and new.card_ask_tries = old.card_ask_tries + 1)") || !mu.includes("if new.card_ask in ('done', 'skipped', 'unsent') and new.card_ask is distinct from old.card_ask then new.card_ask_at := now();")
+        || !mu.includes("if old.card_ask is distinct from 'marked' or new.card_ask_tries is distinct from old.card_ask_tries + 1 then") || !mu.includes("new.card_ask_try_at := now();")
+        || !mu.includes("raise exception 'cobro_fuera_tarjeta: card_ask_try_at lo pone la base'") || !mu.includes("new.card_ask_tries := 0; new.card_ask_try_at := null;"))
+        falla(G, MU, 0, "la base: «unsent» solo desde «marked» con el intento que lo cierra (y final); los intentos que no quedaron, de uno en uno y solo mientras espera sus avisos; cuándo, lo pone ella");
     }
     if (!/if \(x\.cobro\) \{ await sigueRenta\(x\.pi\);/.test(cuerpoFn(v, "vencerVerificaciones"))) falla(G, V, 0, "la verificación vencida del cobro de una renta la resuelve su renta (mira en Stripe, cancela el intento y aplica su fallo una vez), no un soltar a ciegas");
     { const cs = caso("payment_intent.succeeded");
