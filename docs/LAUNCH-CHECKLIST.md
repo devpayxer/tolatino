@@ -3757,6 +3757,13 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       nunca: 5 intentos espaciados, roja en 3, `unsent` con una alerta, y después ni otro intento ni otra alerta; la base no deja `unsent` sin contar, ni saltos,
       ni la hora a mano, y `unsent` es final. Guardián tresDSecureEnTodos ampliado (el disparador se mira en la ÚLTIMA migración que lo define); alreves9n4
       99/99 (10 casos nuevos); ayuda del equipo (admin-conciliacion, ES/EN).
+      _Revisión de 6efa1e5 (28 nov, Opus):_ si el proceso se corta entre la alerta y `unsent` y el reintento siguiente sí queda, la intención acaba `done` y la
+      alerta (`tarjeta:<intención>`, solo esa y solo si sigue abierta: lo que el equipo ya resolvió no se pisa) se cierra sola con `cerrarAlertaSola`
+      (`rentas › cerrarTarjeta`). din9t4 124/124 con tres casos más que antes solo sostenía el guardián por texto: dos `pedirTarjeta` a la vez con el aviso
+      fallando (un intento contado, no dos), y el corte entre la alerta y `unsent` (sigue `marked` con su alerta; el siguiente que no queda no abre otra ni
+      avisa otra vez al equipo y cierra `unsent`; el que sí queda deja `done` y la alerta cerrada sola, una nota). alreves9n4 101/101. El comentario de la
+      0236 dice ahora que el `not valid` + `validate` en la misma transacción no ahorra el candado (inofensivo con la tabla casi vacía; a escala, en dos
+      migraciones); solo cambió el comentario (en la base local, su sha256 al día sin reaplicarla).
 - [ ] **→ 9q** · **Las alertas de un aviso que no llegó salen como «una retención atascada» (28 nov, Opus, al cerrar la de arriba):** `aviso:<cobro>` (cobros ›
       alertarAvisoTarde) y ahora `tarjeta:<intención>` (rentas › alertarTarjeta) usan `hold_stuck` porque es la alerta de «algo del dinero que el barrido ya
       no arregla solo» y no hay otra; el rótulo («Retención renovada sin respuesta» en Planes, «una retención atascada» en el aviso al equipo) no dice lo que

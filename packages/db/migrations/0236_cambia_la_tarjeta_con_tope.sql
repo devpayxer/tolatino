@@ -16,6 +16,9 @@ set local statement_timeout = '60s';
 
 alter table offsession_charges add column if not exists card_ask_tries smallint not null default 0;
 alter table offsession_charges add column if not exists card_ask_try_at timestamptz;
+-- El check de card_ask se cambia por uno que suma 'unsent'. El «not valid» + «validate» en la MISMA transacción no ahorra nada: el drop/add ya tomó el
+-- candado exclusivo de la tabla hasta el commit y validate la recorre igual. Es inofensivo hoy, con la tabla casi vacía; a escala (crece con cada cobro
+-- con tarjeta guardada) irían en dos migraciones: el add … not valid en una y el validate en otra, que solo pide un candado que deja escribir.
 alter table offsession_charges drop constraint if exists offsession_charges_card_ask_check;
 alter table offsession_charges add constraint offsession_charges_card_ask_check check (card_ask in ('owed', 'marked', 'done', 'skipped', 'unsent')) not valid;
 alter table offsession_charges validate constraint offsession_charges_card_ask_check;

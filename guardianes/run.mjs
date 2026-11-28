@@ -10943,6 +10943,12 @@ const guardianes = {
         falla(G, RE, 0, "pedirTarjeta: cada intento de los avisos que no queda se cuenta (una vez: solo si nadie lo contó desde que se leyó); el que no queda con los reintentos gastados (TARJETA_ESPERA_MIN) abre la alerta hold_stuck tarjeta:<intención> ANTES y deja «unsent» en la misma sentencia que lo cuenta; solo los que siguen dejan la tarea roja");
       if (!bc.includes("and (card_ask_try_at is null or card_ask_try_at < now() - make_interval(mins => coalesce(($3::int[])[card_ask_tries], 0)))") || !bc.includes("[GRACIA_DEPOSITO_MIN, vistos, TARJETA_ESPERA_MIN]"))
         falla(G, CO, 0, "barrerCobrosFuera reintenta los avisos de «cambia la tarjeta» que no quedaron solo pasada su espera (TARJETA_ESPERA_MIN desde el último intento), no en cada vuelta");
+      // (revisión de 6efa1e5) · Si el intento que abrió la alerta se cortó antes de «unsent» y uno después sí queda, al pasar a «done» la alerta se cierra
+      // sola (solo la de ESA intención y solo si sigue abierta: lo que el equipo ya resolvió no se pisa).
+      const ct = cuerpoFn(re, "cerrarTarjeta"), iDn = pt.indexOf("const u = await db().query(`update offsession_charges set card_ask = 'done' where id = $1::bigint and card_ask = 'marked'`, [id]);");
+      if (iDn < 0 || pt.indexOf("if (u.rowCount && k.n > 0) await cerrarTarjeta(id)") < iDn || !ct.includes("const sujeto = `tarjeta:${id}`;") || !ct.includes('cerrarAlertaSola("hold_stuck", sujeto,')
+        || !ct.includes("not in ('resuelta_sola', 'resuelta', 'resuelta_a_mano')`, [sujeto])).rowCount;") || !ct.includes("if (abierta) await"))
+        falla(G, RE, 0, "pedirTarjeta: al quedar «done» una intención cuyo intento anterior abrió la alerta tarjeta:<intención> (y se cortó antes de «unsent»), esa alerta se cierra sola, solo si sigue abierta");
       if (!mu.includes("or (old.card_ask = 'marked' and new.card_ask = 'unsent' and new.card_ask_tries = old.card_ask_tries + 1)") || !mu.includes("if new.card_ask in ('done', 'skipped', 'unsent') and new.card_ask is distinct from old.card_ask then new.card_ask_at := now();")
         || !mu.includes("if old.card_ask is distinct from 'marked' or new.card_ask_tries is distinct from old.card_ask_tries + 1 then") || !mu.includes("new.card_ask_try_at := now();")
         || !mu.includes("raise exception 'cobro_fuera_tarjeta: card_ask_try_at lo pone la base'") || !mu.includes("new.card_ask_tries := 0; new.card_ask_try_at := null;"))

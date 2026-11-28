@@ -26,7 +26,8 @@
 //      dice false) sigue «marked» con su intento contado; el barrido lo reintenta pasada su espera (no en cada vuelta) y manda solo lo que faltaba, sin
 //      repetir lo que ya quedó (su marca unaVez). El que no queda nunca: cada intento contado y espaciado y, gastados los reintentos, «unsent» con UNA
 //      alerta hold_stuck tarjeta:<intención>; ya nadie lo reintenta y la tarea no sale roja por él. La base: «unsent» solo con el intento que lo cierra y final,
-//      los intentos de uno en uno, su hora la pone ella.
+//      los intentos de uno en uno, su hora la pone ella. (Revisión de 6efa1e5) Dos a la vez sin que el aviso quede: un intento contado, no dos. El corte entre
+//      la alerta y «unsent»: sigue «marked» con su alerta; el siguiente que no queda no abre otra y cierra; el que sí queda deja «done» y la alerta se cierra sola.
 // Uso: DATABASE_URL=… node pruebas/e2e/din9t4.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 require('../lib/entorno.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
@@ -104,6 +105,9 @@ const P = {
   cliente: async () => null,
   // 9t5 · La consulta a la pasarela (lo de más de 23 h): aquí no contesta; lo que hace con cada respuesta lo prueba din9t5.
   buscarCobro: async () => ({ ok: false }),
+  // 28 nov · Y la de una devolución, tampoco: barrerPatrocinios le pregunta por las devoluciones de patrocinios de OTRAS corridas que pasaron de 23 h en la
+  // base compartida (sin esto, «buscarDevolucion is not a function» dejaba roja la sección 3 en cuanto una cumplía las 23 h). Como din9t.
+  buscarDevolucion: async () => ({ ok: false }),
   cobrosCon(pref) { return [...this.cargos.keys()].filter((k) => k.startsWith(pref)).length; },
   holdsCon(pref) { return [...this.holds.keys()].filter((k) => k.startsWith(pref)).length; },
 };
@@ -770,6 +774,79 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
         await db.query(`update offsession_charges set card_ask_tries = card_ask_tries + 1 where id = $1::bigint`, [I.id]).then(() => null, (z) => z.message)];
       ok(/cobro_fuera_tarjeta: unsent no pasa a done/.test(e1 ?? '') && new RegExp(`cobro_fuera_tarjeta: los intentos no pasan de ${N + 1} a ${N + 2}`).test(e2 ?? ''), `la base: «unsent» es final (${e1} · ${e2})`);
     } finally { avisos.avisar = stub; }
+  }
+  {
+    // (revisión de 6efa1e5) Dos a la vez sobre la misma intención y el aviso no queda en ninguno: los dos leyeron el mismo intento antes de que el otro lo
+    // contara (el doble los junta en el aviso, para que se crucen de verdad); se cuenta UNO, no dos.
+    const { T, I } = await sinConfirmar();
+    await seCorta(T);
+    const stub = avisos.avisar; let llegaron = 0, soltar = null;
+    const ambos = new Promise((r) => { soltar = r; });
+    avisos.avisar = async (u, t, v, o) => {
+      if (t !== 'renta_tarjeta' || o?.ref?.[1] !== T.num) return stub(u, t, v, o);
+      if (++llegaron >= 2) soltar();
+      // Espera al otro (llega en milisegundos); el tope solo evita colgarse si el otro nunca llega (entonces llegaron = 1 y la comprobación lo dice).
+      await Promise.race([ambos, new Promise((r) => setTimeout(r, 3000))]);
+      return false;
+    };
+    let r;
+    try { r = await Promise.allSettled([RE.pedirTarjeta(I.id, true), RE.pedirTarjeta(I.id, true)]); } finally { avisos.avisar = stub; }
+    const J = await intentos(I.id);
+    ok(llegaron === 2 && r.every((x) => x.status === 'rejected' && /no quedó/.test(String(x.reason?.message))) && J.ask === 'marked' && J.n === 1 && await fallosEn(T.op) === 1,
+      `dos a la vez, el aviso no queda en ninguno: un solo intento contado (${J.n}), un «no pasó», y los dos dicen que no quedó`);
+    await RE.pedirTarjeta(I.id, true);
+    ok((await intentos(I.id)).ask === 'done' && avisosR(T.num, 'renta_tarjeta') === 1, 'el siguiente lo manda, una vez');
+  }
+  // (revisión de 6efa1e5) El proceso se corta entre la alerta tarjeta:<id> y «unsent»: hasta el último intento (el del flujo y los reintentos, directos),
+  // y en ese la alerta queda anotada y el proceso muere antes de cerrar.
+  const alertaT = async (id) => {
+    const L = (await db.query(`select id::text from money_alerts where kind = 'hold_stuck' and subject_id = $1`, [`tarjeta:${id}`])).rows;
+    const notas = L.length ? (await db.query(`select action from money_alert_notes where alert_id = $1::bigint order by at desc, id desc`, [L[0].id])).rows : [];
+    return { n: L.length, ult: notas[0]?.action ?? null, notas: notas.length };
+  };
+  async function cortaTrasLaAlerta() {
+    const { T, I } = await sinConfirmar();
+    const N = CF.TARJETA_ESPERA_MIN.length, stub = avisos.avisar, falla = { si: true };
+    avisos.avisar = async (u, t, v, o) => (t === 'renta_tarjeta' && o?.ref?.[1] === T.num && falla.si ? false : stub(u, t, v, o));
+    await RE.terminarCobroRenta(await CF.enCamino('renta', T.rid));
+    for (let i = 1; i < N; i++) await RE.pedirTarjeta(I.id, true).catch(() => undefined);
+    const real = alertas.alertar, dijo = [];
+    alertas.alertar = async (...y) => { const v = await real(...y); dijo.push(v); if (y[1] === `tarjeta:${I.id}`) throw new Error('el proceso se cortó'); return v; };
+    let e = null;
+    try { await RE.pedirTarjeta(I.id, true); } catch (z) { e = z.message; } finally { alertas.alertar = real; }
+    const J = await intentos(I.id), A = await alertaT(I.id);
+    ok(e === 'el proceso se cortó' && dijo[0] === true && J.ask === 'marked' && J.n === N && A.n === 1 && !A.ult,
+      `se corta entre la alerta y «unsent»: sigue «marked» con ${J.n} intentos contados y su alerta abierta (${J.ask})`);
+    return { T, I, N, falla, restaurar: () => { avisos.avisar = stub; } };
+  }
+  {
+    // … y el siguiente tampoco queda: el barrido lo retoma pasada su espera, no abre otra alerta (ni otro aviso al equipo) y cierra «unsent».
+    const { T, I, N, restaurar } = await cortaTrasLaAlerta();
+    const real = alertas.alertar, dijo = [];
+    alertas.alertar = async (...y) => { const v = await real(...y); if (y[1] === `tarjeta:${I.id}`) dijo.push(v); return v; };
+    let e1, e2;
+    try {
+      await atrasarCierre(I.id); e1 = await barrer();
+      const antes = await intentos(I.id);
+      await atrasarIntento(I.id, CF.TARJETA_ESPERA_MIN[N - 1] + 1); e2 = await barrer();
+      const J = await intentos(I.id), A = await alertaT(I.id);
+      ok(antes.ask === 'marked' && !rojaPor(e1, I.id) && J.ask === 'unsent' && J.n === N + 1 && !rojaPor(e2, I.id) && dijo.length === 1 && dijo[0] === false && A.n === 1 && !A.ult,
+        `antes de su espera no lo toca; pasada, el barrido lo retoma: no abre otra alerta (alertar dijo ${dijo[0]}: el equipo no recibe otro aviso) y queda «unsent» (${J.n} intentos)`);
+    } finally { alertas.alertar = real; restaurar(); }
+    ok(avisosR(T.num, 'renta_tarjeta') === 0, 'y el aviso nunca salió (la alerta sigue abierta para que el equipo se lo diga)');
+  }
+  {
+    // … y el siguiente SÍ queda: «done» y la alerta, que decía que no llegó, se cierra sola (una vez).
+    const { T, I, N, falla, restaurar } = await cortaTrasLaAlerta();
+    try {
+      falla.si = false;
+      await atrasarCierre(I.id); await atrasarIntento(I.id, CF.TARJETA_ESPERA_MIN[N - 1] + 1);
+      const e = await barrer(); await barrer();
+      await RE.pedirTarjeta(I.id, true);
+      const J = await intentos(I.id), A = await alertaT(I.id);
+      ok(J.ask === 'done' && !rojaPor(e, I.id) && avisosR(T.num, 'renta_tarjeta') === 1 && A.n === 1 && A.ult === 'resuelta_sola' && A.notas === 1,
+        `el reintento sí queda: «done», un aviso, y la alerta se cierra sola una vez (${A.ult}, ${A.notas} nota)`);
+    } finally { restaurar(); }
   }
   {
     // La cancelaron entretanto (ya no hay cobro en camino que lo impida): no se toca.

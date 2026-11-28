@@ -154,6 +154,10 @@ const casos = [
   ['tresDSecureEnTodos', MG36, "or new.card_ask_tries is distinct from old.card_ask_tries + 1 then", "or new.card_ask_tries < old.card_ask_tries then"],
   // … «unsent» sin cuándo
   ['tresDSecureEnTodos', MG36, "if new.card_ask in ('done', 'skipped', 'unsent') and new.card_ask is distinct from old.card_ask then", "if new.card_ask in ('done', 'skipped') and new.card_ask is distinct from old.card_ask then"],
+  // (revisión de 6efa1e5) … se cortó entre la alerta y «unsent», el reintento sí quedó y la alerta sigue diciendo que no llegó
+  ['tresDSecureEnTodos', RE, '  if (u.rowCount && k.n > 0) await cerrarTarjeta(id)', '  if (false) await cerrarTarjeta(id)'],
+  // … o la cierra aunque el equipo ya la resolvió (pisa su nota)
+  ['tresDSecureEnTodos', RE, "not in ('resuelta_sola', 'resuelta', 'resuelta_a_mano')`, [sujeto])).rowCount;", "not in ('resuelta_sola')`, [sujeto])).rowCount;"],
   // (C) Como estaba: el intento que el banco frenó en un cobro que no ofrece verificar (plan del Hogar, un día más, días tarde) queda abierto en Stripe
   ['tresDSecureEnTodos', CO, '    if (u.rowCount && codigo === "authentication_required" && r.pi) await soltarSuelta(r.pi, {', '    if (false) await soltarSuelta(r.pi, {'],
   // … lo suelta cualquiera que llegue, no solo quien marcó la intención rechazada
