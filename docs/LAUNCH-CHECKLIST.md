@@ -3685,7 +3685,7 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       sus publicaciones (`owner_kind = 'com_post'` y nada más). Y dos lecturas de la purga fuera del mapa: `purge_runs` por persona (`purgaDe`, Usuarios
       360°, recorría por la fecha; el barrido, con el parcial `where ok` y la fecha) y `compa_drafts.conversation_id` (`compa_purgar_conversaciones`, Seq
       Scan). **Migración 0235** (`0235_purga_y_fusion_por_persona.sql`): 17 índices —uno por la columna de la persona, sola (la purga no ordena), con
-      `where … is not null` en las 4 que pueden ser nulas; `purge_runs (user_id, finished_at desc)`; `compa_drafts (conversation_id)`— y
+      `where … is not null` en las 5 que pueden ser nulas (actor_user_id de avisos, contact_taps.user_id, dm_threads.last_from, sponsorship_entries.user_id, subscriptions.payer_user_id; revisión de Fable); `purge_runs (user_id, finished_at desc)`; `compa_drafts (conversation_id)`— y
       `datos_purga_pendiente` con `= any (array(select …))` (misma firma y mismo resultado); `purgar.ts` igual en sus tres consultas (traducciones, fotos
       de sus publicaciones al vaciar y al sacarlas del almacén). Sin `concurrently` (como la 0233), con el tope de `migracionConTope`, el índice más largo
       primero. Después: ninguna de las 221 sin su índice (los únicos «✗» del script son lecturas por otra columna que sí van por su índice: el negocio de
