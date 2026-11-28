@@ -256,9 +256,10 @@ async function falloRecoger(x: Fila, a: Intencion, m: Bi, neg: Bi | null = null)
    avisar dice false para siempre: la plantilla o la persona ya no están, o falla siempre igual) dejaba la intención «marked» y la tarea roja en cada vuelta,
    sin fin. Ahora cada intento que no queda se cuenta (card_ask_tries, una vez por intento: solo si nadie lo contó desde que se leyó) y el barrido lo
    reintenta pasada su espera (cobro-fuera › TARJETA_ESPERA_MIN), no en cada vuelta. El que no queda con todos los reintentos gastados abre la alerta
-   hold_stuck tarjeta:<intención> (una vez; ANTES de cerrar: si se corta en medio, el siguiente no abre otra) y deja la intención en «unsent» (final, en la
-   misma sentencia que cuenta ese intento): el barrido ya no la toma y la tarea no sale roja por ella. Lo que ya quedó de un aviso (su marca unaVez) no se
-   repite en ningún reintento. Si el que abrió la alerta se cortó antes de «unsent» y un reintento después sí queda, la alerta se cierra sola (cerrarTarjeta). */
+   tarjeta:<intención> (notice_stuck, «un aviso que no llegó», desde 0239; una vez; ANTES de cerrar: si se corta en medio, el siguiente no abre otra) y deja
+   la intención en «unsent» (final, en la misma sentencia que cuenta ese intento): el barrido ya no la toma y la tarea no sale roja por ella. Lo que ya quedó
+   de un aviso (su marca unaVez) no se repite en ningún reintento. Si el que abrió la alerta se cortó antes de «unsent» y un reintento después sí queda, la
+   alerta se cierra sola (cerrarTarjeta; si eso falla, el barrido de las alertas: dinero-alertas › cerrarAlertasResueltas). */
 export async function pedirTarjeta(id: string, barrido = false, o: { m?: Bi; neg?: Bi | null } = {}): Promise<void> {
   if (!ID.test(String(id))) return;
   const k = await tx(async (c) => {
@@ -298,29 +299,31 @@ export async function pedirTarjeta(id: string, barrido = false, o: { m?: Bi; neg
   }
   const u = await db().query(`update offsession_charges set card_ask = 'done' where id = $1::bigint and card_ask = 'marked'`, [id]);
   // 0236 (revisión de 6efa1e5) · Un intento anterior abrió la alerta tarjeta:<id> y se cortó antes de «unsent», y este sí quedó: su alerta (si sigue abierta)
-  // se cierra sola. Si no se puede cerrar, al registro: la intención ya quedó «done» y nadie la va a reintentar.
+  // se cierra sola. Si no se puede cerrar aquí, al registro, y la cierra el barrido de las alertas (cerrarAlertasResueltas mira la intención en «done»; 0239).
   if (u.rowCount && k.n > 0) await cerrarTarjeta(id).catch((e) => console.error(`[rentas] la alerta tarjeta:${id} no se cerró sola: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
 }
-/* 28 nov (0236) · La alerta del «cambia la tarjeta» que no quedó con todos sus reintentos (hold_stuck tarjeta:<intención>, una vez por intención; como cobros ›
+/* 28 nov (0236) · La alerta del «cambia la tarjeta» que no quedó con todos sus reintentos (tarjeta:<intención>, una vez por intención; como cobros ›
    alertarAvisoTarde con aviso:<cobro>): la renta sigue apartada con la tarjeta que no pasó y el cliente (o el negocio) no lo sabe por la app. Con la
    intención en «unsent» no se cierra sola (el barrido ya no lo manda): quien se lo dijo la marca resuelta con su nota (docs/ayuda/admin-conciliacion.md).
-   Si no se anota, lanza: la intención sigue «marked» con ese intento sin contar y el barrido la retoma. */
+   Si no se anota, lanza: la intención sigue «marked» con ese intento sin contar y el barrido la retoma.
+   28 nov (0239) · Su tipo es notice_stuck («un aviso que no llegó»; antes hold_stuck, «una retención atascada», que no decía lo que pasó). */
 async function alertarTarjeta(x: Fila, id: string, monto: number, n: number, falta: Bi[]) {
   const a: Bi = falta.length > 1 ? { es: "ni al cliente ni al negocio", en: "the customer or the business" } : falta[0]!;
-  await (await import("./dinero-alertas")).alertar("hold_stuck", `tarjeta:${id}`, { monto, negocio: x.biz, ciudad: x.city, detalle: {
+  await (await import("./dinero-alertas")).alertar("notice_stuck", `tarjeta:${id}`, { monto, negocio: x.biz, ciudad: x.city, detalle: {
     es: `${x.numero}: el banco no dejó cobrar al recogerla y el aviso «cambia la tarjeta» no le llegó ${a.es} después de ${n} intentos; el barrido ya no lo manda. La renta sigue apartada con la tarjeta que no pasó: díselo tú.`,
     en: `${x.numero}: the bank declined at pickup and the «change your card» notice did not reach ${a.en} after ${n} attempts; the sweep no longer sends it. The rental is still on hold with the card that did not go through: tell them yourself.` } });
 }
 /* 0236 (revisión de 6efa1e5) · La alerta tarjeta:<id> que se abrió y cuyo intento se cortó antes de «unsent» (sigue «marked»): si un reintento después SÍ
    manda los avisos, se cierra sola (nota 'resuelta_sola', una vez), solo si sigue abierta (ni resuelta ni cerrada sola: lo que el equipo ya decidió no se
-   pisa). Con ninguna alerta, nada. */
+   pisa; cerrarAlertaSola lo vuelve a mirar bajo su candado). Con ninguna alerta, nada.
+   0239 · Su tipo es notice_stuck; una de antes de 0239 que se reabrió sigue hold_stuck: se busca por su sujeto en los dos. La nota es la misma que pone el
+   barrido si esto falla (dinero-alertas › CERRADA_TARJETA). */
 async function cerrarTarjeta(id: string) {
   const sujeto = `tarjeta:${id}`;
-  const abierta = (await db().query(`select 1 from money_alerts a where a.kind = 'hold_stuck' and a.subject_id = $1
-      and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') not in ('resuelta_sola', 'resuelta', 'resuelta_a_mano')`, [sujeto])).rowCount;
-  if (abierta) await (await import("./dinero-alertas")).cerrarAlertaSola("hold_stuck", sujeto, {
-    es: "Cerrada sola: un reintento del barrido mandó después el aviso «cambia la tarjeta» (el proceso se había cortado justo después de abrir esta alerta).",
-    en: "Closed by itself: a sweep retry sent the «change your card» notice afterwards (the process had stopped right after opening this alert)." });
+  const k = (await db().query<{ kind: "notice_stuck" | "hold_stuck" }>(`select a.kind from money_alerts a where a.kind in ('notice_stuck', 'hold_stuck') and a.subject_id = $1
+      and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') not in ('resuelta_sola', 'resuelta', 'resuelta_a_mano')
+      order by a.id desc limit 1`, [sujeto])).rows[0]?.kind;
+  if (k) { const A = await import("./dinero-alertas"); await A.cerrarAlertaSola(k, sujeto, A.CERRADA_TARJETA); }
 }
 /* Lo que se dice desde el barrido (quien rechazó se cortó: su motivo exacto se perdió con él), por el motivo anotado en la intención. */
 const motivoTarjeta = (err: string | null): Bi => err === "renta_sin_verificar" ? { es: "no confirmó el cobro de la renta con su banco", en: "the rent charge was not confirmed with the bank" }

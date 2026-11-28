@@ -8,7 +8,8 @@ const M = 'packages/db/migrations/0141_conciliacion.sql', BA = 'apps/web/lib/bar
   VE = 'apps/web/lib/pagos/verificacion.ts', PE = 'apps/web/lib/pedir.ts', CB = 'apps/web/lib/cobros.ts', SU = 'apps/web/lib/suscripcion.ts', AL = 'apps/web/lib/dinero-alertas.ts',
   DI = 'apps/web/lib/disputas.ts', BO = 'apps/web/lib/boletos.ts', BD = 'apps/web/lib/boletos-despues.ts', LQ = 'apps/web/lib/evt-liquidacion.ts', WH = 'apps/web/app/api/stripe/webhook/route.ts',
   AC = 'apps/web/app/(app)/pago/acciones.ts', PG = 'apps/web/app/(app)/n/[id]/pagar/Pagar.tsx', TX = 'apps/web/app/admin/acciones-tx.ts', HO = 'apps/web/app/admin/page.tsx',
-  CF = 'apps/web/lib/admin-confianza.ts', MAPA = 'packages/db/mapa-de-datos.json', CS = 'scripts/contrato-stripe/correr.sh', CP = 'scripts/contrato-stripe/prueba.cjs';
+  CF = 'apps/web/lib/admin-confianza.ts', MAPA = 'packages/db/mapa-de-datos.json', CS = 'scripts/contrato-stripe/correr.sh', CP = 'scripts/contrato-stripe/prueba.cjs',
+  MG39 = 'packages/db/migrations/0239_aviso_que_no_llego.sql', PLT = 'apps/web/app/admin/Planes.tsx';
 const casos = [
   // conciliacionDiaria: el barrido deja de conciliar ayer, o el vigilante no corre
   ['conciliacionDiaria', BA, '["conciliacion", async () => (await import("./conciliacion")).conciliarAyer()], ', ''],
@@ -46,6 +47,24 @@ const casos = [
   ['alertasDelDinero', BD, '  if (r.mano) return false;\n', ''],
   ['alertasDelDinero', LQ, "status = 'pending' and manual_at is null and created_at", "status = 'pending' and created_at"],
   ['alertasDelDinero', M, "create trigger refunds_a_mano before update on refunds for each row execute function dinero_a_mano();", ''],
+  // 28 nov (0239, LAUNCH 9q «Las alertas de un aviso que no llegó salen como «una retención atascada»») · Cada alerta se nombra por lo que pasó: un tipo
+  // que la app no nombra (o que la base no deja), sin rótulo o con el de antes en Super Admin, «retención atascada» en el aviso al equipo o desde lib/;
+  // la base que abre otra alerta del mismo aviso con el otro tipo (o dos a la vez), la migración que mueve las resueltas, rompe (kind, subject_id) o deja
+  // apagado el disparador de solo inserción; y cerrarAlertaSola que anota detrás de lo que el equipo resolvió.
+  ['alertasDelDinero', AL, '| "extra_refund_stuck" | "notice_stuck";', '| "extra_refund_stuck";'],
+  ['alertasDelDinero', MG39, "'gateway_review', 'hold_stuck', 'extra_refund_stuck', 'notice_stuck')) not valid;", "'gateway_review', 'hold_stuck', 'extra_refund_stuck')) not valid;"],
+  ['alertasDelDinero', PLT, 'const ALERTA = (E2: EF): Record<TipoAlerta, string> => ({', 'const ALERTA = (E2: EF): Record<string, string> => ({'],
+  ['alertasDelDinero', PLT, ', notice_stuck: E2("Un aviso que no llegó", "A notice that didn’t arrive")', ''],
+  ['alertasDelDinero', PLT, 'hold_stuck: E2("Retención atascada", "Stuck hold")', 'hold_stuck: E2("Retención renovada sin respuesta", "Renewed hold with no answer")'],
+  ['alertasDelDinero', AL, 'notice_stuck: { es: "un aviso que no llegó", en: "a notice that did not arrive" },', 'notice_stuck: { es: "una retención atascada", en: "a stuck hold" },'],
+  ['alertasDelDinero', CB, 'alertar("notice_stuck", `aviso:${p.id}`', 'alertar("hold_stuck", `aviso:${p.id}`'],
+  ['alertasDelDinero', MG39, "    perform pg_advisory_xact_lock(hashtextextended('money_alerts:' || new.subject_id, 0));\n", ''],
+  ['alertasDelDinero', MG39, "if exists (select 1 from money_alerts a where a.kind in ('hold_stuck', 'notice_stuck') and a.subject_id = new.subject_id) then return null;", "if exists (select 1 from money_alerts a where a.kind = new.kind and a.subject_id = new.subject_id) then return null;"],
+  ['alertasDelDinero', MG39, "create trigger money_alerts_un_aviso before insert on money_alerts for each row execute function money_alerts_un_aviso();", ''],
+  ['alertasDelDinero', MG39, "   and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') not in ('resuelta', 'resuelta_a_mano', 'resuelta_sola')\n", ''],
+  ['alertasDelDinero', MG39, "\n   and not exists (select 1 from money_alerts b where b.kind = 'notice_stuck' and b.subject_id = a.subject_id)", ''],
+  ['alertasDelDinero', MG39, "alter table money_alerts enable trigger money_alerts_no_cambia;\n", ''],
+  ['alertasDelDinero', AL, 'if (ult === "resuelta_sola" || ult === "resuelta" || ult === "resuelta_a_mano") return false;', 'if (ult === "resuelta_sola") return false;'],
   // disputaConEvidencia: la cola vuelve a 168 h; responder sin subir los archivos; un archivo que no sube y se envía igual; evidencia que se cambia
   ['disputaConEvidencia', 'apps/web/lib/colas.ts', 'icon: "card", sla: 120,', 'icon: "card", sla: 168,'],
   ['disputaConEvidencia', DI, 'archivos: { recibo: archivos.recibo, conversacion: archivos.conversacion, entrega: archivos.entrega, otro: archivos.foto_entrega } });', '});'],

@@ -28,9 +28,15 @@
 //      alerta hold_stuck tarjeta:<intención>; ya nadie lo reintenta y la tarea no sale roja por él. La base: «unsent» solo con el intento que lo cierra y final,
 //      los intentos de uno en uno, su hora la pone ella. (Revisión de 6efa1e5) Dos a la vez sin que el aviso quede: un intento contado, no dos. El corte entre
 //      la alerta y «unsent»: sigue «marked» con su alerta; el siguiente que no queda no abre otra y cierra; el que sí queda deja «done» y la alerta se cierra sola.
+//      28 nov (0239, LAUNCH 9q «Las alertas de un aviso que no llegó…» y «si cerrar la alerta falla, solo queda en el registro») · La alerta es notice_stuck
+//      («un aviso que no llegó», también en el aviso al equipo), nunca hold_stuck. Si cerrarla en el acto falla, el barrido de las alertas la cierra (la
+//      intención está «done»), con la misma nota y una vez; la «unsent» no. cerrarAlertaSola no anota detrás de una «resuelta» del equipo que entró
+//      mientras esperaba el candado. La base: una alerta por aviso con cualquiera de los dos tipos (la app anterior escribe hold_stuck; una resuelta de antes
+//      de 0239 sigue siendo la suya; dos a la vez, una) y la migración 0239 movió solo las abiertas, sin romper (kind, subject_id) y sin tocar las demás.
 // Uso: DATABASE_URL=… node pruebas/e2e/din9t4.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
-require('../lib/entorno.cjs');
+const { RAIZ } = require('../lib/entorno.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
+const fs = require('fs'), path = require('path');
 const { hoyCiudad } = require('../lib/hoy-ciudad.cjs');
 const crypto = require('crypto');
 if (!process.env.DATABASE_URL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
@@ -44,7 +50,9 @@ const avisados = [];
 // 28 nov (0232) · Como avisos › avisar y avisarNegocio: dicen si quedó (true) y, con unaVez, la marca <unaVez>:<quien> va con el aviso: el reintento nunca
 // lo repite (avisarNegocio la pone por dueño; aquí, por negocio). Se anota también lo que se pasó (ref) para contar los avisos de cada renta.
 const marcas = new Set(), primera = (o, quien) => { if (!o?.unaVez) return true; const k = `${o.unaVez}:${quien}`; if (marcas.has(k)) return false; marcas.add(k); return true; };
-const avisos = { avisar: async (u, t, v, o) => { if (primera(o, u)) avisados.push(['u', u, t, v, o]); return true; }, avisarMuchos: async () => undefined,
+// 0239 · avisarMuchos anota el aviso al equipo de dinero (din_alerta: qué alerta y su detalle) para mirar cómo se nombra.
+const alEquipo = [];
+const avisos = { avisar: async (u, t, v, o) => { if (primera(o, u)) avisados.push(['u', u, t, v, o]); return true; }, avisarMuchos: async (us, t, v) => { alEquipo.push([t, v]); },
   avisarNegocio: async (b, t, v, o) => { if (primera(o, b)) avisados.push(['b', b, t, v, o]); return true; } };
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar: async () => undefined } });
 // 28 nov (0236) · lib/avisos.ts REAL para el «cambia la tarjeta» que no quedó una vez: la marca unaVez (notif_once) y la fila del aviso (notifications) en la
@@ -742,13 +750,14 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       ok(J.ask === 'done' && J.fin && J.n === 2 && !rojaPor(e, I.id) && await enCampana(Q2.u, 'renta_tarjeta') === 1 && await enCampana(DUENA, 'biz_renta') === 1 && await marcasDe() === 2,
         'el siguiente manda solo lo que faltaba (al negocio) y queda «done»: el cliente, que ya lo tenía (su marca unaVez), no lo recibe otra vez');
       await RE.pedirTarjeta(I.id, true); await RE.pedirTarjeta(I.id);
-      ok(await enCampana(Q2.u, 'renta_tarjeta') === 1 && await enCampana(DUENA, 'biz_renta') === 1 && await fallosEn(T.op) === 1 && await alertasDe('hold_stuck', `tarjeta:${I.id}`) === 0,
+      ok(await enCampana(Q2.u, 'renta_tarjeta') === 1 && await enCampana(DUENA, 'biz_renta') === 1 && await fallosEn(T.op) === 1 && await alertasDe('notice_stuck', `tarjeta:${I.id}`) === 0,
         'y nada más después (sin alerta: quedó)');
     } finally { Object.assign(avisos, stub); FALLA.clear(); }
   }
   {
     // El aviso que no queda NUNCA (avisos dice false siempre: la plantilla o la persona ya no están): cada intento se cuenta y se reintenta pasada su espera
-    // (1, 5, 15, 30 min); el que no queda con los reintentos gastados abre UNA alerta para el equipo de dinero (hold_stuck tarjeta:<intención>) y deja la
+    // (1, 5, 15, 30 min); el que no queda con los reintentos gastados abre UNA alerta para el equipo de dinero (tarjeta:<intención>; notice_stuck desde 0239,
+    // «un aviso que no llegó», también en el aviso al equipo; nunca hold_stuck) y deja la
     // intención en «unsent» (final): el barrido ya no la reintenta ni sale rojo por ella.
     const { T, I } = await sinConfirmar();
     const stub = avisos.avisar; let veces = 0;
@@ -761,14 +770,18 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
         await atrasarIntento(I.id, CF.TARJETA_ESPERA_MIN[i] + 1);
         if (rojaPor(await barrer(), I.id)) rojas++;
       }
-      const J = await intentos(I.id), al = await q1(`select detail->>'es' as es, amount_cents::int as monto from money_alerts where kind = 'hold_stuck' and subject_id = $1`, [`tarjeta:${I.id}`]);
-      ok(!r.ok && J.ask === 'unsent' && J.fin && J.n === N + 1 && veces === N + 1 && rojas === N - 1 && await alertasDe('hold_stuck', `tarjeta:${I.id}`) === 1
+      const J = await intentos(I.id), al = await q1(`select detail->>'es' as es, amount_cents::int as monto from money_alerts where kind = 'notice_stuck' and subject_id = $1`, [`tarjeta:${I.id}`]);
+      ok(!r.ok && J.ask === 'unsent' && J.fin && J.n === N + 1 && veces === N + 1 && rojas === N - 1 && await alertasDe('notice_stuck', `tarjeta:${I.id}`) === 1
         && new RegExp(`^${T.num}: el banco no dejó cobrar al recogerla y el aviso «cambia la tarjeta» no le llegó al cliente después de ${N + 1} intentos; el barrido ya no lo manda`).test(al?.es ?? ''),
         `${N + 1} intentos que no quedaron (el del flujo y ${N} del barrido, cada uno pasada su espera; roja en ${rojas}): «unsent» con UNA alerta al equipo («${al?.es}»)`);
+      // 0239 · Se nombra por lo que pasó: notice_stuck, nunca hold_stuck («una retención atascada»), y así le llega al equipo (ES/EN).
+      const dijo = alEquipo.filter(([t, v]) => t === 'din_alerta' && String(v?.es?.detalle ?? '').startsWith(`${T.num}:`));
+      ok(await alertasDe('hold_stuck', `tarjeta:${I.id}`) === 0 && dijo.length === 1 && dijo[0][1].es.que === 'un aviso que no llegó' && dijo[0][1].en.que === 'a notice that did not arrive',
+        `la alerta es «un aviso que no llegó» (notice_stuck), no «una retención atascada», y así le llega al equipo una vez («Dinero: ${dijo[0]?.[1]?.es?.que}» · «Money: ${dijo[0]?.[1]?.en?.que}»)`);
       await atrasarIntento(I.id, 24 * 60); await atrasarCierre(I.id, 24 * 60);
       const e = await barrer(); await barrer();
       await RE.pedirTarjeta(I.id, true); await RE.pedirTarjeta(I.id);
-      ok((await intentos(I.id)).ask === 'unsent' && veces === N + 1 && !rojaPor(e, I.id) && await alertasDe('hold_stuck', `tarjeta:${I.id}`) === 1 && await fallosEn(T.op) === 1,
+      ok((await intentos(I.id)).ask === 'unsent' && veces === N + 1 && !rojaPor(e, I.id) && await alertasDe('notice_stuck', `tarjeta:${I.id}`) === 1 && await fallosEn(T.op) === 1,
         'después, ni el barrido ni otro toque lo reintentan: ni otro intento, ni otra alerta, ni la tarea roja por ella');
       const [e1, e2] = [await db.query(`update offsession_charges set card_ask = 'done' where id = $1::bigint`, [I.id]).then(() => null, (z) => z.message),
         await db.query(`update offsession_charges set card_ask_tries = card_ask_tries + 1 where id = $1::bigint`, [I.id]).then(() => null, (z) => z.message)];
@@ -800,7 +813,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
   // (revisión de 6efa1e5) El proceso se corta entre la alerta tarjeta:<id> y «unsent»: hasta el último intento (el del flujo y los reintentos, directos),
   // y en ese la alerta queda anotada y el proceso muere antes de cerrar.
   const alertaT = async (id) => {
-    const L = (await db.query(`select id::text from money_alerts where kind = 'hold_stuck' and subject_id = $1`, [`tarjeta:${id}`])).rows;
+    const L = (await db.query(`select id::text from money_alerts where kind = 'notice_stuck' and subject_id = $1`, [`tarjeta:${id}`])).rows;
     const notas = L.length ? (await db.query(`select action from money_alert_notes where alert_id = $1::bigint order by at desc, id desc`, [L[0].id])).rows : [];
     return { n: L.length, ult: notas[0]?.action ?? null, notas: notas.length };
   };
@@ -834,6 +847,10 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
         `antes de su espera no lo toca; pasada, el barrido lo retoma: no abre otra alerta (alertar dijo ${dijo[0]}: el equipo no recibe otro aviso) y queda «unsent» (${J.n} intentos)`);
     } finally { alertas.alertar = real; restaurar(); }
     ok(avisosR(T.num, 'renta_tarjeta') === 0, 'y el aviso nunca salió (la alerta sigue abierta para que el equipo se lo diga)');
+    // 0239 · El barrido de las alertas no la cierra: la intención quedó «unsent» (el aviso nunca salió). Se corre hasta que no le quede nada que cerrar.
+    for (let i = 0; i < 10 && (await alertas.cerrarAlertasResueltas()) > 0; i++);
+    const A = await alertaT(I.id);
+    ok(A.n === 1 && !A.ult && A.notas === 0, `el barrido de las alertas no cierra la de una intención «unsent» (${A.ult ?? 'abierta'})`);
   }
   {
     // … y el siguiente SÍ queda: «done» y la alerta, que decía que no llegó, se cierra sola (una vez).
@@ -847,6 +864,109 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       ok(J.ask === 'done' && !rojaPor(e, I.id) && avisosR(T.num, 'renta_tarjeta') === 1 && A.n === 1 && A.ult === 'resuelta_sola' && A.notas === 1,
         `el reintento sí queda: «done», un aviso, y la alerta se cierra sola una vez (${A.ult}, ${A.notas} nota)`);
     } finally { restaurar(); }
+  }
+  {
+    // 0239 (revisión de Fable de 80b2682) · … el siguiente SÍ queda pero cerrar la alerta en el acto falla (va al registro): la intención ya está «done» y
+    // nadie la reintenta, y la alerta seguiría diciendo que no le llegó. El barrido de las alertas (cerrarAlertasResueltas) la cierra, con la misma nota que
+    // pone cerrarTarjeta y una sola vez.
+    const { T, I, N, falla, restaurar } = await cortaTrasLaAlerta();
+    const real = alertas.cerrarAlertaSola, err = console.error, dichos = [];
+    try {
+      falla.si = false;
+      alertas.cerrarAlertaSola = async () => { throw new Error('la base no contestó'); };
+      console.error = (...x) => { dichos.push(x.join(' ')); };
+      await atrasarCierre(I.id); await atrasarIntento(I.id, CF.TARJETA_ESPERA_MIN[N - 1] + 1);
+      const e = await barrer();
+      alertas.cerrarAlertaSola = real; console.error = err;
+      const J = await intentos(I.id), A0 = await alertaT(I.id);
+      ok(J.ask === 'done' && !rojaPor(e, I.id) && avisosR(T.num, 'renta_tarjeta') === 1 && A0.n === 1 && !A0.ult && dichos.some((x) => x.includes(`la alerta tarjeta:${I.id} no se cerró sola`)),
+        `el reintento sí queda («done», un aviso) pero cerrar la alerta en el acto falla: sigue abierta y lo dice el registro (${A0.ult ?? 'abierta'})`);
+      for (let i = 0; i < 10 && !(await alertaT(I.id)).ult; i++) await alertas.cerrarAlertasResueltas();
+      const A1 = await alertaT(I.id), nota = (await q1(`select n.note from money_alert_notes n join money_alerts a on a.id = n.alert_id where a.kind = 'notice_stuck' and a.subject_id = $1
+        order by n.id desc limit 1`, [`tarjeta:${I.id}`]))?.note;
+      ok(A1.ult === 'resuelta_sola' && A1.notas === 1 && nota === `${alertas.CERRADA_TARJETA.es} · ${alertas.CERRADA_TARJETA.en}`,
+        `el barrido de las alertas la cierra sola: una nota, la misma que pone cerrarTarjeta («${String(nota).slice(0, 70)}…»)`);
+      await alertas.cerrarAlertasResueltas(); await RE.pedirTarjeta(I.id, true); await barrer();
+      const A2 = await alertaT(I.id);
+      ok(A2.notas === 1 && A2.ult === 'resuelta_sola' && avisosR(T.num, 'renta_tarjeta') === 1, 'otra pasada del barrido de las alertas, otro toque y el de los cobros: ninguna nota ni aviso más');
+    } finally { alertas.cerrarAlertaSola = real; console.error = err; restaurar(); }
+  }
+  {
+    // 0239 (revisión de Fable de 80b2682) · El equipo la resuelve mientras cerrarAlertaSola espera el candado de la alerta (lo tiene otra transacción): al
+    // tomarlo ve esa «resuelta» y no anota «resuelta_sola» detrás (antes lo miraba quien llamaba, antes del candado).
+    const { I, restaurar } = await cortaTrasLaAlerta();
+    restaurar();
+    const sujeto = `tarjeta:${I.id}`, k = await db.connect();
+    let p = null;
+    try {
+      await k.query('begin');
+      const al = (await k.query(`select id::text from money_alerts where kind = 'notice_stuck' and subject_id = $1 for update`, [sujeto])).rows[0].id;
+      p = alertas.cerrarAlertaSola('notice_stuck', sujeto, { es: 'Cerrada sola: prueba din9t4.', en: 'Closed by itself: din9t4 test.' });
+      let espera = false;
+      for (let i = 0; i < 100 && !espera; i++) {
+        await new Promise((r) => setTimeout(r, 50));
+        espera = await n1(`select count(*)::int as n from pg_stat_activity where wait_event_type = 'Lock' and query like '%from money_alerts a where a.kind = $1 and a.subject_id = $2 for update%'`) > 0;
+      }
+      await k.query(`insert into money_alert_notes (alert_id, action, staff_id, note) values ($1::bigint, 'resuelta', $2::uuid, 'Prueba din9t4: ya se lo dije al cliente.')`, [al, Q.u]);
+      await k.query('commit');
+      const quedo = await p, A = await alertaT(I.id);
+      ok(espera && quedo === false && A.ult === 'resuelta' && A.notas === 1,
+        `el equipo la resolvió mientras cerrarAlertaSola esperaba su candado: no anota «resuelta_sola» detrás (esperó: ${espera}; anotó: ${quedo}; ${A.ult}, ${A.notas} nota)`);
+    } finally { await k.query('rollback').catch(() => undefined); k.release(); if (p) await p.catch(() => undefined); }
+  }
+  {
+    // 0239 · La base: una alerta por aviso con cualquiera de los dos tipos, por alertar de verdad. (a) La app anterior escribe hold_stuck en un aviso nuevo:
+    // vale, y es LA alerta de ese aviso (la nueva no abre otra ni avisa otra vez al equipo). (b) Ya es notice_stuck: la app anterior no abre otra. (c) Dos a
+    // la vez, una de cada tipo: una alerta y un aviso al equipo. El equipo (Admin y Finanzas de la ciudad) existe en la base de pruebas; si no, uno de esta
+    // corrida (y se quita al final: estado, no se borra).
+    const sid = () => `9${String(crypto.randomInt(1e9)).padStart(9, '0')}${String(crypto.randomInt(1e6)).padStart(6, '0')}`;
+    const hay = await n1(`select count(*)::int as n from staff_members m where m.status = 'active' and m.role in ('admin', 'finanzas') and (cardinality(m.cities) = 0 or 'hzl' = any(m.cities))`);
+    if (!hay) await db.query(`insert into staff_members (user_id, role, cities, status, added_by) values ($1::uuid, 'finanzas', '{hzl}', 'active', $1::uuid)`, [Q.u]);
+    const a = `tarjeta:${sid()}`, b = `aviso:${sid()}`, c = `tarjeta:${sid()}`;
+    const x = { monto: 100, negocio: Q.b, ciudad: 'hzl', detalle: { es: `Prueba din9t4 (0239) ${a}`, en: `Test din9t4 (0239) ${a}` } };
+    const n0 = alEquipo.length;
+    try {
+      const r = [await alertas.alertar('hold_stuck', a, x), await alertas.alertar('notice_stuck', a, x), await alertas.alertar('notice_stuck', b, x), await alertas.alertar('hold_stuck', b, x)];
+      const r2 = await Promise.all([alertas.alertar('notice_stuck', c, x), alertas.alertar('hold_stuck', c, x)]);
+      const de = async (suj) => (await db.query(`select kind from money_alerts where subject_id = $1 order by id`, [suj])).rows.map((y) => y.kind).join();
+      const alE = alEquipo.slice(n0).filter(([t, v]) => t === 'din_alerta' && v?.es?.detalle === x.detalle.es);
+      ok(r.join() === 'true,false,true,false' && await de(a) === 'hold_stuck' && await de(b) === 'notice_stuck',
+        `la app anterior (hold_stuck) y la nueva (notice_stuck) no abren dos alertas del mismo aviso (${r.join()} · ${await de(a)} · ${await de(b)})`);
+      ok(r2.filter(Boolean).length === 1 && !(await de(c)).includes(',') && alE.length === 3,
+        `dos a la vez, una de cada tipo: una alerta y un aviso al equipo por aviso (${r2.join()} · ${await de(c)} · ${alE.length} avisos al equipo)`);
+    } finally {
+      // No se quedan abiertas en la base compartida: el equipo las marca resueltas (como en Super Admin).
+      for (const suj of [a, b, c]) for (const { id } of (await db.query(`select id::text from money_alerts where subject_id = $1`, [suj])).rows)
+        await alertas.notaAlerta({ id: Q.u, cities: [] }, id, 'resuelta', 'Prueba din9t4 (0239): no es una alerta de verdad.');
+      if (!hay) await db.query(`update staff_members set status = 'removed', updated_at = now() where user_id = $1::uuid`, [Q.u]);
+    }
+  }
+  {
+    // 0239 · La migración: las ABIERTAS hold_stuck de un aviso que no llegó (aviso:, tarjeta:) pasan a notice_stuck con sus notas (también con dueño o
+    // reabiertas); las resueltas (por el equipo o solas) se quedan; la que ya tiene su notice_stuck no se mueve (una por tipo y objeto); las demás hold_stuck
+    // no se tocan; y otra vez no mueve nada. Se corre la sentencia TAL CUAL está en la migración, dentro de una transacción que se deshace (nada queda en la
+    // base compartida), con las filas «de antes de 0239» puestas sin disparadores (modo réplica, solo esa transacción).
+    const mig = fs.readFileSync(path.join(RAIZ, 'packages/db/migrations/0239_aviso_que_no_llego.sql'), 'utf8');
+    const mover = /\nupdate money_alerts a set kind = 'notice_stuck'\n[\s\S]*?;\n/.exec(mig)?.[0] ?? null;
+    const sid = () => `9${String(crypto.randomInt(1e9)).padStart(9, '0')}${String(crypto.randomInt(1e6)).padStart(6, '0')}`;
+    const S = { abierta: `tarjeta:${sid()}`, cargo: `tarjeta:${sid()}`, resuelta: `tarjeta:${sid()}`, sola: `aviso:${sid()}`, reabierta: `aviso:${sid()}`, ya: `aviso:${sid()}`, otra: `liberar:${sid()}` };
+    const k = await db.connect();
+    try {
+      await k.query('begin'); await k.query(`set local session_replication_role = replica`); await k.query(`set local lock_timeout = '5s'`);
+      const ins = async (kind, suj) => (await k.query(`insert into money_alerts (kind, subject_id, detail) values ($1, $2, '{"es":"din9t4 (0239)","en":"din9t4 (0239)"}'::jsonb) returning id::text`, [kind, suj])).rows[0].id;
+      const nota = (id, accion) => k.query(`insert into money_alert_notes (alert_id, action, staff_id, note) values ($1::bigint, $2::text, case when $2::text = 'resuelta_sola' then null else $3::uuid end, 'Prueba din9t4 (0239).')`, [id, accion, Q.u]);
+      const id = {};
+      for (const [z, suj] of Object.entries(S)) id[z] = await ins('hold_stuck', suj);
+      id.yaN = await ins('notice_stuck', S.ya);
+      await nota(id.cargo, 'me_hago_cargo'); await nota(id.resuelta, 'resuelta'); await nota(id.sola, 'resuelta_sola'); await nota(id.reabierta, 'resuelta'); await nota(id.reabierta, 'reabierta');
+      const r1 = mover ? await k.query(mover) : null, r2 = mover ? await k.query(mover) : null;
+      const tipo = async (z) => (await k.query(`select kind from money_alerts where id = $1::bigint`, [id[z]])).rows[0].kind;
+      const notasDe = async (z) => Number((await k.query(`select count(*)::int as n from money_alert_notes where alert_id = $1::bigint`, [id[z]])).rows[0].n);
+      ok(!!mover && await tipo('abierta') === 'notice_stuck' && await tipo('cargo') === 'notice_stuck' && await notasDe('cargo') === 1 && await tipo('reabierta') === 'notice_stuck' && await notasDe('reabierta') === 2,
+        'la migración: las abiertas de aviso: y tarjeta: (también con dueño o reabiertas) pasan a notice_stuck, con sus notas');
+      ok(await tipo('resuelta') === 'hold_stuck' && await tipo('sola') === 'hold_stuck' && await tipo('ya') === 'hold_stuck' && await tipo('yaN') === 'notice_stuck' && await tipo('otra') === 'hold_stuck' && r2?.rowCount === 0,
+        `… las resueltas se quedan, la que ya tenía su notice_stuck no se mueve (una por tipo y objeto), las demás hold_stuck no se tocan, y otra vez no mueve nada (${r1?.rowCount} y ${r2?.rowCount})`);
+    } finally { await k.query('rollback').catch(() => undefined); k.release(); }
   }
   {
     // La cancelaron entretanto (ya no hay cobro en camino que lo impida): no se toca.

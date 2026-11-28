@@ -10,6 +10,9 @@
 // una renta que ya no lo espera; el barrido lo retoma. Con la base: din9t4 (5).
 // 28 nov (LAUNCH 9q «"Cambia la tarjeta" (0232): un aviso que falla siempre deja la tarea en rojo sin tope», 0236) · Y su tope: cada intento que no queda
 // se cuenta una vez y se reintenta pasada su espera; gastados los reintentos, la alerta ANTES y «unsent» con el intento que lo cierra; la base lo impone.
+// 28 nov (0239, LAUNCH 9q «Las alertas de un aviso que no llegó…» y «si cerrar la alerta falla, solo queda en el registro») · La alerta tarjeta:<intención>
+// es notice_stuck («un aviso que no llegó»), cerrarTarjeta la busca en los dos tipos con la nota del barrido, y el barrido de las alertas cierra la de una
+// intención «done» (nunca la «unsent»), una vez y con esa nota.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
@@ -17,7 +20,7 @@ const W = 'apps/web/', L = W + 'lib/', MIG = 'packages/db/migrations/0148_dinero
 const CI = L + 'citas.ts', NO = L + 'noche-reservas.ts', PA = L + 'pagos/pasarela.ts', SU = L + 'suscripcion.ts', ME = L + 'mercado.ts', AY = L + 'ayuda.ts',
   AC = L + 'ayuda-cita.ts', VI = L + 'visitas.ts', RA = L + 'repartidor-auto.ts', CF = L + 'citas-flujo.ts', BA = L + 'barrido.ts',
   FI = W + 'app/(app)/n/[id]/fiesta/Booking.tsx', VS = W + 'app/(app)/n/[id]/visita/Visita.tsx', ES = W + 'app/(app)/cita/[num]/EstimadoCliente.tsx', PN = W + 'app/panel/Panel.tsx',
-  RE = L + 'rentas.ts', VE = L + 'pagos/verificacion.ts', WH = W + 'app/api/stripe/webhook/route.ts', CO = L + 'cobro-fuera.ts',
+  RE = L + 'rentas.ts', VE = L + 'pagos/verificacion.ts', WH = W + 'app/api/stripe/webhook/route.ts', CO = L + 'cobro-fuera.ts', DA = L + 'dinero-alertas.ts',
   PT = L + 'patrocinio.ts', MG31 = 'packages/db/migrations/0231_deposito_de_la_intencion.sql', MG36 = 'packages/db/migrations/0236_cambia_la_tarjeta_con_tope.sql';
 const casos = [
   // tresDSecureEnTodos: el depósito de la cita sin quien paga (la verificación no queda a su nombre)
@@ -145,7 +148,9 @@ const casos = [
   // … la tarea sigue roja también con el último (la alerta ya lo dice)
   ['tresDSecureEnTodos', RE, 'if (barrido && !ult) throw new Error(', 'if (barrido) throw new Error('],
   // … la alerta sin su sujeto de la intención (otra renta de la misma intención no se distingue; dos alertas para la misma)
-  ['tresDSecureEnTodos', RE, 'alertar("hold_stuck", `tarjeta:${id}`', 'alertar("hold_stuck", `tarjeta:${x.numero}:${n}`'],
+  ['tresDSecureEnTodos', RE, 'alertar("notice_stuck", `tarjeta:${id}`', 'alertar("notice_stuck", `tarjeta:${x.numero}:${n}`'],
+  // 0239 · … la alerta vuelve a decir «una retención atascada» (hold_stuck)
+  ['tresDSecureEnTodos', RE, 'alertar("notice_stuck", `tarjeta:${id}`', 'alertar("hold_stuck", `tarjeta:${id}`'],
   // … el barrido reintenta en cada vuelta (sin la espera)
   ['tresDSecureEnTodos', CO, "        and (card_ask_try_at is null or card_ask_try_at < now() - make_interval(mins => coalesce(($3::int[])[card_ask_tries], 0)))\n", ''],
   // … la base deja cerrar sin contar el intento que lo cierra
@@ -157,7 +162,21 @@ const casos = [
   // (revisión de 6efa1e5) … se cortó entre la alerta y «unsent», el reintento sí quedó y la alerta sigue diciendo que no llegó
   ['tresDSecureEnTodos', RE, '  if (u.rowCount && k.n > 0) await cerrarTarjeta(id)', '  if (false) await cerrarTarjeta(id)'],
   // … o la cierra aunque el equipo ya la resolvió (pisa su nota)
-  ['tresDSecureEnTodos', RE, "not in ('resuelta_sola', 'resuelta', 'resuelta_a_mano')`, [sujeto])).rowCount;", "not in ('resuelta_sola')`, [sujeto])).rowCount;"],
+  ['tresDSecureEnTodos', RE, "not in ('resuelta_sola', 'resuelta', 'resuelta_a_mano')\n      order by a.id desc limit 1`, [sujeto])", "not in ('resuelta_sola')\n      order by a.id desc limit 1`, [sujeto])"],
+  // 0239 · … la busca solo como hold_stuck (la notice_stuck se quedaría abierta diciendo que no llegó)
+  ['tresDSecureEnTodos', RE, "select a.kind from money_alerts a where a.kind in ('notice_stuck', 'hold_stuck') and a.subject_id = $1", "select a.kind from money_alerts a where a.kind = 'hold_stuck' and a.subject_id = $1"],
+  // … con otra nota que la del barrido (la misma alerta diría dos cosas según quién la cerró)
+  ['tresDSecureEnTodos', RE, 'await A.cerrarAlertaSola(k, sujeto, A.CERRADA_TARJETA);', 'await A.cerrarAlertaSola(k, sujeto, { es: "Cerrada sola.", en: "Closed by itself." });'],
+  // (revisión de Fable de 80b2682) … si cerrarla en el acto falla, nadie más la cierra: el barrido de las alertas no mira tarjeta:
+  ['tresDSecureEnTodos', DA, "union all select case when z.card_ask = 'done' then 'tarjeta_hecha' else 'pending' end", "union all select case when false then 'tarjeta_hecha' else 'pending' end"],
+  // … o cierra también la «unsent» (el aviso nunca salió: el equipo tiene que decírselo)
+  ['tresDSecureEnTodos', DA, "z.card_ask = 'done' then 'tarjeta_hecha'", "z.card_ask in ('done', 'unsent') then 'tarjeta_hecha'"],
+  // … o la de otro cobro que no es de una renta
+  ['tresDSecureEnTodos', DA, "z.id = split_part(a.subject_id, ':', 2)::bigint and z.kind = 'renta') o on true", "z.id = split_part(a.subject_id, ':', 2)::bigint) o on true"],
+  // … el barrido no toma las notice_stuck
+  ['tresDSecureEnTodos', DA, "'transfer_reversal_stuck', 'refund_failed', 'notice_stuck')\n        and o.st", "'transfer_reversal_stuck', 'refund_failed')\n        and o.st"],
+  // … con otra nota que la de cerrarTarjeta
+  ['tresDSecureEnTodos', DA, '  tarjeta_hecha: CERRADA_TARJETA,', '  tarjeta_hecha: { es: "Cerrada sola: el aviso salió.", en: "Closed by itself: the notice went out." },'],
   // (C) Como estaba: el intento que el banco frenó en un cobro que no ofrece verificar (plan del Hogar, un día más, días tarde) queda abierto en Stripe
   ['tresDSecureEnTodos', CO, '    if (u.rowCount && codigo === "authentication_required" && r.pi) await soltarSuelta(r.pi, {', '    if (false) await soltarSuelta(r.pi, {'],
   // … lo suelta cualquiera que llegue, no solo quien marcó la intención rechazada

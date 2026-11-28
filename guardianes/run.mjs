@@ -10977,16 +10977,26 @@ const guardianes = {
       const iUl = tras.indexOf("ult = k.n >= ESPERA.length"), iAl = tras.indexOf("if (ult) await alertarTarjeta("), iCu = tras.indexOf("set card_ask_tries = card_ask_tries + 1, card_ask = case when $3::boolean then 'unsent' else card_ask end");
       if (iUl < 0 || iAl < iUl || iCu < iAl || !tras.includes("where id = $1::bigint and card_ask = 'marked' and card_ask_tries = $2::int`, [id, k.n, ult]")
         || !/\n\s*if \(barrido && !ult\) throw new Error\(/.test(tras) || !pt.includes("c.card_ask_tries::int as n") || !co.includes("export const TARJETA_ESPERA_MIN = [")
-        || !/alertar\("hold_stuck", `tarjeta:\$\{id\}`/.test(cuerpoFn(re, "alertarTarjeta")))
-        falla(G, RE, 0, "pedirTarjeta: cada intento de los avisos que no queda se cuenta (una vez: solo si nadie lo contó desde que se leyó); el que no queda con los reintentos gastados (TARJETA_ESPERA_MIN) abre la alerta hold_stuck tarjeta:<intención> ANTES y deja «unsent» en la misma sentencia que lo cuenta; solo los que siguen dejan la tarea roja");
+        || !/alertar\("notice_stuck", `tarjeta:\$\{id\}`/.test(cuerpoFn(re, "alertarTarjeta")))
+        falla(G, RE, 0, "pedirTarjeta: cada intento de los avisos que no queda se cuenta (una vez: solo si nadie lo contó desde que se leyó); el que no queda con los reintentos gastados (TARJETA_ESPERA_MIN) abre la alerta tarjeta:<intención> (notice_stuck: «un aviso que no llegó») ANTES y deja «unsent» en la misma sentencia que lo cuenta; solo los que siguen dejan la tarea roja");
       if (!bc.includes("and (card_ask_try_at is null or card_ask_try_at < now() - make_interval(mins => coalesce(($3::int[])[card_ask_tries], 0)))") || !bc.includes("[GRACIA_DEPOSITO_MIN, vistos, TARJETA_ESPERA_MIN]"))
         falla(G, CO, 0, "barrerCobrosFuera reintenta los avisos de «cambia la tarjeta» que no quedaron solo pasada su espera (TARJETA_ESPERA_MIN desde el último intento), no en cada vuelta");
       // (revisión de 6efa1e5) · Si el intento que abrió la alerta se cortó antes de «unsent» y uno después sí queda, al pasar a «done» la alerta se cierra
       // sola (solo la de ESA intención y solo si sigue abierta: lo que el equipo ya resolvió no se pisa).
       const ct = cuerpoFn(re, "cerrarTarjeta"), iDn = pt.indexOf("const u = await db().query(`update offsession_charges set card_ask = 'done' where id = $1::bigint and card_ask = 'marked'`, [id]);");
-      if (iDn < 0 || pt.indexOf("if (u.rowCount && k.n > 0) await cerrarTarjeta(id)") < iDn || !ct.includes("const sujeto = `tarjeta:${id}`;") || !ct.includes('cerrarAlertaSola("hold_stuck", sujeto,')
-        || !ct.includes("not in ('resuelta_sola', 'resuelta', 'resuelta_a_mano')`, [sujeto])).rowCount;") || !ct.includes("if (abierta) await"))
+      // 0239 · Su tipo es notice_stuck (una de antes que se reabrió sigue hold_stuck: se busca en los dos) y la nota es la del barrido (CERRADA_TARJETA).
+      if (iDn < 0 || pt.indexOf("if (u.rowCount && k.n > 0) await cerrarTarjeta(id)") < iDn || !ct.includes("const sujeto = `tarjeta:${id}`;")
+        || !ct.includes("select a.kind from money_alerts a where a.kind in ('notice_stuck', 'hold_stuck') and a.subject_id = $1") || !ct.includes("not in ('resuelta_sola', 'resuelta', 'resuelta_a_mano')")
+        || !ct.includes("if (k) { const A = await import(\"./dinero-alertas\"); await A.cerrarAlertaSola(k, sujeto, A.CERRADA_TARJETA); }"))
         falla(G, RE, 0, "pedirTarjeta: al quedar «done» una intención cuyo intento anterior abrió la alerta tarjeta:<intención> (y se cortó antes de «unsent»), esa alerta se cierra sola, solo si sigue abierta");
+      // 28 nov (0239, revisión de Fable de 80b2682) · Si ese cierre falla (va al registro), la intención ya quedó «done» y nadie más lo reintentaba: la
+      // alerta seguía diciendo «no le llegó». El barrido de las alertas (cerrarAlertasResueltas) cierra también la tarjeta:<intención> de una renta cuya
+      // intención está «done» (nunca la «unsent»: esa no salió), con la misma nota, una vez.
+      const DA = "apps/web/lib/dinero-alertas.ts", da = existsSync(DA) ? sinComent(DA) : "", car = cuerpoFn(da, "cerrarAlertasResueltas");
+      if (!/union all select case when z\.card_ask = 'done' then 'tarjeta_hecha' else 'pending' end\s+from offsession_charges z where a\.kind in \('notice_stuck', 'hold_stuck'\) and a\.subject_id ~ '\^tarjeta:\[0-9\]\{1,18\}\$' and z\.id = split_part\(a\.subject_id, ':', 2\)::bigint and z\.kind = 'renta'\) o on true/.test(car)
+        || !/where a\.kind in \([^)]*'notice_stuck'\)/.test(car) || !/\n  tarjeta_hecha: CERRADA_TARJETA,\n/.test(da)
+        || !/export const CERRADA_TARJETA: Bi = \{\n  es: "Cerrada sola: [^"]+",\n  en: "Closed by itself: [^"]+" \};/.test(da))
+        falla(G, DA, 0, "cerrarAlertasResueltas no cierra la alerta tarjeta:<intención> de una renta cuya intención quedó «done» (si rentas › cerrarTarjeta falló, seguiría diciendo que no llegó), o la cierra sin que haya salido, o con otra nota");
       if (!mu.includes("or (old.card_ask = 'marked' and new.card_ask = 'unsent' and new.card_ask_tries = old.card_ask_tries + 1)") || !mu.includes("if new.card_ask in ('done', 'skipped', 'unsent') and new.card_ask is distinct from old.card_ask then new.card_ask_at := now();")
         || !mu.includes("if old.card_ask is distinct from 'marked' or new.card_ask_tries is distinct from old.card_ask_tries + 1 then") || !mu.includes("new.card_ask_try_at := now();")
         || !mu.includes("raise exception 'cobro_fuera_tarjeta: card_ask_try_at lo pone la base'") || !mu.includes("new.card_ask_tries := 0; new.card_ask_try_at := null;"))
@@ -11124,6 +11134,35 @@ const guardianes = {
     // «manual_at is null» y la del barrido podía perderlo sin que se notara.
     if (!/from event_settlement_reversals where status = 'pending' and manual_at is null and created_at/.test(sinComent("apps/web/lib/evt-liquidacion.ts")) || !/r\.manual_at is not null as mano/.test(/const leerRev = [\s\S]*?\n\};/.exec(sinComent("apps/web/lib/evt-liquidacion.ts"))?.[0] ?? "") || !/const r = await leerRev\(id\);/.test(cuerpoFn(sinComent("apps/web/lib/evt-liquidacion.ts"), "ejecutarReversion"))
       || !(cuerpoFn(sinComent("apps/web/lib/evt-liquidacion.ts"), "ejecutarReversion").indexOf("if (r.mano) return false;") >= 0 && cuerpoFn(sinComent("apps/web/lib/evt-liquidacion.ts"), "ejecutarReversion").indexOf("if (r.mano) return false;") < cuerpoFn(sinComent("apps/web/lib/evt-liquidacion.ts"), "ejecutarReversion").indexOf("pasarela.revertirTransferencia("))) falla(G, "apps/web/lib/evt-liquidacion.ts", 0, "una reversión resuelta a mano no se vuelve a pedir a Stripe");
+    /* 28 nov (0239, LAUNCH 9q «Las alertas de un aviso que no llegó salen como «una retención atascada»»; revisión de Fable de 80b2682) · Cada alerta se
+       nombra por lo que pasó. (a) Los tipos de la base (el check de money_alerts.kind en la ÚLTIMA migración que lo define) son los de TipoAlerta, y la
+       pantalla tiene un rótulo para cada uno (Record<TipoAlerta>: tsc lo exige) con su ES y su EN; el de notice_stuck dice «un aviso que no llegó» y el de
+       hold_stuck no dice solo «renovada» (también es la retención que no se soltó). (b) Un aviso que no llegó (aviso:<cobro>, tarjeta:<intención>) nunca se
+       anota como hold_stuck desde lib/. (c) La base: una alerta por aviso con cualquiera de los dos tipos (el disparador, con el candado del sujeto: dos a la
+       vez no abren dos), y la migración solo movió las ABIERTAS y sin romper (kind, subject_id), con su disparador de solo inserción encendido otra vez.
+       (d) cerrarAlertaSola no anota «resuelta_sola» detrás de lo que el equipo resolvió (resuelta, resuelta_a_mano): lo mira BAJO el candado de la alerta,
+       antes de anotar. Con la base: din9t4 (5) y din9x. */
+    {
+      const DMA = "packages/db/migrations", PLT = "apps/web/app/admin/Planes.tsx", migs = readdirSync(DMA).filter((y) => /^\d{4}_.*\.sql$/.test(y)).sort().map((y) => `${DMA}/${y}`);
+      const conCheck = migs.filter((f) => /add constraint money_alerts_kind_check/.test(readFileSync(f, "utf8"))), MK = conCheck.at(-1) ?? M;
+      const enBase = [...(/add constraint money_alerts_kind_check\s+check \(kind in \(([^)]*)\)\)/.exec(readFileSync(MK, "utf8"))?.[1] ?? "").matchAll(/'([a-z_]+)'/g)].map((x) => x[1]).sort();
+      const enTipo = [...(/export type TipoAlerta = ([^;]*);/.exec(a)?.[1] ?? "").matchAll(/"([a-z_]+)"/g)].map((x) => x[1]).sort();
+      if (!enBase.length || enBase.join() !== enTipo.join()) falla(G, A, 0, `TipoAlerta (${enTipo.join(", ")}) no son los tipos que deja la base (${MK}: ${enBase.join(", ")}): una alerta de un tipo que la app no nombra, o uno que la base no deja anotar`);
+      const pl = existsSync(PLT) ? sinComent(PLT) : "";
+      if (!/const ALERTA = \(E2: EF\): Record<TipoAlerta, string> => \(\{/.test(pl) || !/notice_stuck: E2\("[^"]*aviso[^"]*", "[^"]*notice[^"]*"\)/.test(pl) || /hold_stuck: E2\("Retención renovada/.test(pl)
+        || !/notice_stuck: \{ es: "un aviso que no llegó", en: "a notice that did not arrive" \}/.test(a))
+        falla(G, PLT, 0, "cada tipo de alerta del dinero tiene su rótulo ES/EN en Super Admin (Record<TipoAlerta>) y dice lo que pasó: notice_stuck «un aviso que no llegó» (aquí y en el aviso al equipo), hold_stuck no solo «renovada»");
+      for (const x of readdirSync("apps/web/lib").filter((y) => y.endsWith(".ts")).map((y) => `apps/web/lib/${y}`))
+        if (/alertar\("hold_stuck", `(aviso|tarjeta):/.test(sinComent(x))) falla(G, x, 0, "un aviso que no llegó (aviso:<cobro>, tarjeta:<intención>) se anota como notice_stuck, no como «una retención atascada» (hold_stuck)");
+      const un = ultimaFn("money_alerts_un_aviso"), mv = migs.map((f) => readFileSync(f, "utf8")).find((t) => /update money_alerts a set kind = 'notice_stuck'/.test(t)) ?? "";
+      if (!/if new\.kind in \('hold_stuck', 'notice_stuck'\) and new\.subject_id ~ '\^\(aviso\|tarjeta\):\[0-9\]\{1,18\}\$' then\s+perform pg_advisory_xact_lock\(hashtextextended\('money_alerts:' \|\| new\.subject_id, 0\)\);\s+if exists \(select 1 from money_alerts a where a\.kind in \('hold_stuck', 'notice_stuck'\) and a\.subject_id = new\.subject_id\) then return null; end if;/.test(un)
+        || !migs.some((f) => /create trigger money_alerts_un_aviso before insert on money_alerts for each row execute function money_alerts_un_aviso\(\);/.test(readFileSync(f, "utf8"))))
+        falla(G, DMA, 0, "la base abre UNA alerta por aviso (aviso:/tarjeta:) con cualquiera de los dos tipos (hold_stuck de antes, notice_stuck), con el candado de su sujeto: si no, la app anterior o dos a la vez abren otra y avisan otra vez al equipo");
+      if (!/alter table money_alerts disable trigger money_alerts_no_cambia;\nupdate money_alerts a set kind = 'notice_stuck'\n where a\.kind = 'hold_stuck' and a\.subject_id ~ '\^\(aviso\|tarjeta\):\[0-9\]\{1,18\}\$'\n   and coalesce\(\(select n\.action from money_alert_notes n where n\.alert_id = a\.id order by n\.at desc, n\.id desc limit 1\), ''\) not in \('resuelta', 'resuelta_a_mano', 'resuelta_sola'\)\n   and not exists \(select 1 from money_alerts b where b\.kind = 'notice_stuck' and b\.subject_id = a\.subject_id\);\nalter table money_alerts enable trigger money_alerts_no_cambia;/.test(mv))
+        falla(G, DMA, 0, "la migración mueve a notice_stuck solo las alertas ABIERTAS de un aviso que no llegó (las resueltas se quedan), sin romper una por tipo y objeto, y vuelve a encender su disparador de solo inserción");
+      const cs = cuerpoFn(a, "cerrarAlertaSola"), iFu = cs.indexOf("for update`"), iUl = cs.indexOf('if (ult === "resuelta_sola" || ult === "resuelta" || ult === "resuelta_a_mano") return false;'), iIn = cs.indexOf("insert into money_alert_notes");
+      if (iFu < 0 || iUl < iFu || iIn < iUl) falla(G, A, 0, "cerrarAlertaSola anota «resuelta_sola» detrás de lo que el equipo ya resolvió (resuelta, resuelta_a_mano): se mira bajo el candado de la alerta, antes de anotar");
+    }
   },
 
   /* 9k · disputaConEvidencia (L357, L393): la cola de disputas es de 120 h; responder sube los archivos de la evidencia (recibo, conversación, constancia de
@@ -19868,15 +19907,17 @@ const guardianes = {
     if (!/make_interval\(mins => coalesce\(\(\$4::int\[\]\)\[coalesce\(\(details->>'avisoCobroIntentos'\)::int, 0\)\], 0\)\)/.test(cuerpoFn(co, "reclamarAvisoTarde")) || !/details->>'avisoCobroAt' as at`, \[opId, retomar, AVISO_TARDE_INTENTOS, AVISO_TARDE_ESPERA_MIN\]/.test(cuerpoFn(co, "reclamarAvisoTarde")))
       falla(G, CO, 0, "reclamarAvisoTarde no respeta la espera del reintento (AVISO_TARDE_ESPERA_MIN) o no devuelve su avisoCobroAt (la escritura del resultado no sabría si el reclamo sigue siendo suyo)");
     if (!/const agotado = r\.n > AVISO_TARDE_INTENTOS;/.test(drc) || !/if \(agotado \|\| sinRegla\) await alertarAvisoTarde\(opId, num, quedan, sinRegla \? "sin_regla" : "agotado"\);/.test(drc)
-      || !/alertar\("hold_stuck", `aviso:\$\{p\.id\}`/.test(cuerpoFn(co, "alertarAvisoTarde")))
-      falla(G, CO, 0, "el aviso de lo aplicado que agota sus reintentos (o que ya no se puede armar) no abre su alerta aviso:<cobro>: nadie se lo dice a la persona");
+      || !/alertar\("notice_stuck", `aviso:\$\{p\.id\}`/.test(cuerpoFn(co, "alertarAvisoTarde")))
+      falla(G, CO, 0, "el aviso de lo aplicado que agota sus reintentos (o que ya no se puede armar) no abre su alerta aviso:<cobro> (notice_stuck desde 0239: «un aviso que no llegó»): nadie se lo dice a la persona");
     if (/díselo tú/i.test(ccr) || !/se abre la alerta aviso:\$\{c\.id\}/.test(ccr)) falla(G, CO, 0, "cobradaConSuRegla: la alerta cobrada: le pide al equipo «díselo tú» sin saber si el aviso llegará: remite a la alerta aviso:<cobro>, que se abre solo si se agota");
     const iAv = ccr.indexOf("await avisarTardeCobrada("), iAl = ccr.indexOf('alertar("hold_stuck", `cobrada:');
     if (iAv < 0 || iAl < 0 || iAv > iAl || !/\$\{avT\.es\}`/.test(ccr) || !/NO le llegó a quien pagó/.test(ccr)) falla(G, CO, 0, "cobradaConSuRegla: la alerta cobrada: no dice si el aviso le llegó a quien pagó (el aviso va antes de la alerta)");
     const bct = cuerpoFn(co, "barrerCobradasTarde"), qA = bct.slice(bct.indexOf("const A = "), bct.indexOf(".rows;", bct.indexOf("const A = ")));
     if (!/await avisarTardeCobrada\(x\.op, x\.num, x\.kind, x\.amt, regla, true\)/.test(bct) || !/else await avisoSinRegla\(x\.op, x\.num\);/.test(bct) || !/if \(x\.agotado\) \{ await alertarAvisoTarde\(/.test(bct)
       || !/from operations o join lateral/.test(qA) || !/o\.details \? 'avisoCobroFalta'/.test(qA) || /'cobrada:'|from money_alerts a\s+join/.test(qA)
-      || !/make_interval\(mins => coalesce\(\(\$3::int\[\]\)\[/.test(qA) || !/\[f\.negocio \?\? null, AVISO_TARDE_INTENTOS, AVISO_TARDE_ESPERA_MIN\]/.test(qA))
+      || !/make_interval\(mins => coalesce\(\(\$3::int\[\]\)\[/.test(qA) || !/\[f\.negocio \?\? null, AVISO_TARDE_INTENTOS, AVISO_TARDE_ESPERA_MIN\]/.test(qA)
+      // 0239 · La alerta del agotado se busca con los dos tipos: una resuelta de antes de 0239 sigue hold_stuck (si no, el barrido la vuelve a intentar cada vuelta).
+      || !qA.includes("then not exists (select 1 from money_alerts a where a.kind in ('notice_stuck', 'hold_stuck') and a.subject_id = 'aviso:' || p.id::text)"))
       falla(G, CO, 0, "barrerCobradasTarde no reintenta el aviso que no quedó por la operación (avisoCobroFalta, sin depender de la alerta cobrada:), con su espera y, agotado o sin regla, su alerta aviso:");
     // (26) La mitad es lo que de verdad queda cobrado, hasta la mitad del total: min(floor(tot/2), amt − ref), en la regla y en su relectura (antes contaba la
     // devolución de la llave como no hecha: decía «se quedó la mitad» aunque se hubiera devuelto de más).
@@ -20002,7 +20043,7 @@ const guardianes = {
       falla(G, CO, 0, "barrerCobradasTarde: lo de fuera de la ventana no se recorre entero por tandas (porTandas, FUERA_TANDA) o, si quedan más, la tarea no sale fallida: su last_ok_at avanzaría y lo que no entró saldría de la ventana sin alerta");
     const cerr = cerrar ?? "";
     if (!/union all select case when y\.details \? 'reglaCobradaAt' and coalesce\(\(y\.details->>'avisoCobro'\)::boolean, false\) and not \(y\.details \? 'avisoCobroFalta'\)\s*and exists \(select 1 from money_alerts c where c\.kind = 'hold_stuck' and c\.subject_id = 'cobrada:' \|\| z\.id::text\)\s*and z\.status in \('captured', 'partially_refunded', 'refunded'\)\s*and case when y\.kind = 'trip' then z\.amount_cents - z\.refunded_cents <= y\.total_cents \/ 2 else coalesce\(\(y\.details->>'perdio'\)::boolean, false\) end\s*then 'tarde_hecha' else 'pending' end\s*from payments z join operations y on y\.id = z\.operation_id where a\.kind = 'hold_stuck' and a\.subject_id ~ '\^\(reparar\|completar\):\[0-9\]\{1,18\}\$' and z\.id = split_part\(a\.subject_id, ':', 2\)::bigint/.test(cerr)
-      || !/union all select case when coalesce\(\(y\.details->>'avisoCobro'\)::boolean, false\) and not \(y\.details \? 'avisoCobroFalta'\) then 'aviso_hecho' else 'pending' end\s*from payments z join operations y on y\.id = z\.operation_id where a\.kind = 'hold_stuck' and a\.subject_id ~ '\^aviso:\[0-9\]\{1,18\}\$'/.test(cerr)
+      || !/union all select case when coalesce\(\(y\.details->>'avisoCobro'\)::boolean, false\) and not \(y\.details \? 'avisoCobroFalta'\) then 'aviso_hecho' else 'pending' end\s*from payments z join operations y on y\.id = z\.operation_id where a\.kind in \('notice_stuck', 'hold_stuck'\) and a\.subject_id ~ '\^aviso:\[0-9\]\{1,18\}\$'/.test(cerr)
       || !/\n  tarde_hecha: \{ es: "Cerrada sola: [^"]+", *\n? *en: "Closed by itself: [^"]+" \},/.test(da) || !/\n  aviso_hecho: \{ es: "Cerrada sola: [^"]+", *\n? *en: "Closed by itself: [^"]+" \},/.test(da))
       falla(G, DA, 0, "cerrarAlertasResueltas no cierra sola reparar:/completar: cuando ya está todo lo que piden (la regla aplicada, su alerta cobrada: y el aviso) o aviso: cuando el aviso ya salió (con su nota ES/EN): se quedarían abiertas para siempre aunque ya no falte nada, o se cerrarían sin estarlo");
     const rat = cuerpoFn(co, "reclamarAvisoTarde"), aag = cuerpoFn(co, "atascadoAgotado");

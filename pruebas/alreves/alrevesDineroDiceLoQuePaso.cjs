@@ -316,6 +316,11 @@ const casos = [
   ['liberarMira', 'reparar: se cierra sin lo devuelto', 'apps/web/lib/dinero-alertas.ts', "then z.amount_cents - z.refunded_cents <= y.total_cents / 2 else", "then true else"],
   ['liberarMira', 'reparar: se cierra sin su alerta cobrada:', 'apps/web/lib/dinero-alertas.ts', "                                             and exists (select 1 from money_alerts c where c.kind = 'hold_stuck' and c.subject_id = 'cobrada:' || z.id::text)\n", ''],
   ['liberarMira', 'aviso: se cierra con el aviso pendiente', 'apps/web/lib/dinero-alertas.ts', "case when coalesce((y.details->>'avisoCobro')::boolean, false) and not (y.details ? 'avisoCobroFalta') then 'aviso_hecho'", "case when true then 'aviso_hecho'"],
+  // 28 nov (0239) · aviso: es notice_stuck («un aviso que no llegó»): vuelve a anotarse como hold_stuck, el barrido de la cancelación tarde no ve la resuelta
+  // de antes de 0239 (la intenta cada vuelta), o el de las alertas no cierra la notice_stuck cuando el aviso ya salió.
+  ['liberarMira', 'aviso: como «retención atascada»', CO, 'alertar("notice_stuck", `aviso:${p.id}`', 'alertar("hold_stuck", `aviso:${p.id}`'],
+  ['liberarMira', 'aviso: el agotado sin mirar la hold_stuck de antes', CO, "a.kind in ('notice_stuck', 'hold_stuck') and a.subject_id = 'aviso:' || p.id::text", "a.kind = 'notice_stuck' and a.subject_id = 'aviso:' || p.id::text"],
+  ['liberarMira', 'aviso: la notice_stuck no se cierra sola', 'apps/web/lib/dinero-alertas.ts', "where a.kind in ('notice_stuck', 'hold_stuck') and a.subject_id ~ '^aviso:[0-9]{1,18}$'", "where a.kind = 'hold_stuck' and a.subject_id ~ '^aviso:[0-9]{1,18}$'"],
   ['liberarMira', 'cobrada: por la rama de reparar:', 'apps/web/lib/dinero-alertas.ts', "a.subject_id ~ '^(reparar|completar):[0-9]{1,18}$'", "a.subject_id ~ '^(reparar|completar|cobrada):[0-9]{1,18}$'"],
   ['liberarMira', 'el atascado a los 10 minutos (reclamo)', CO, "now() - make_interval(mins => greatest(10, coalesce(($4::int[])[coalesce((details->>'avisoCobroIntentos')::int, 0) + 1], 0)))", "now() - interval '10 minutes'"],
   ['liberarMira', 'el atascado a los 10 minutos (barrido)', CO, "now() - make_interval(mins => greatest(10, coalesce(($3::int[])[coalesce((o.details->>'avisoCobroIntentos')::int, 0) + 1], 0)))", "now() - interval '10 minutes'"],

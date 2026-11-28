@@ -302,13 +302,14 @@ async function devolverReclamo(opId: string, num: string, c: ReclamoAviso, hecho
     if (agotado || sinRegla) await alertarAvisoTarde(opId, num, quedan, sinRegla ? "sin_regla" : "agotado");
   } catch (e) { console.error(`[cobrada] ${num}: lo que quedó del aviso no se anotó: ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
 }
-/* 25 nov (revisión de efe56b9) · La alerta propia del aviso de lo aplicado que no llegó (hold_stuck aviso:<cobro>, una vez por cobro, no se cierra sola): los
+/* 25 nov (revisión de efe56b9) · La alerta propia del aviso de lo aplicado que no llegó (aviso:<cobro>, una vez por cobro, no se cierra sola): los
    reintentos se agotaron, o el aviso ya no se puede armar porque el cobro no está como lo dejó la regla (se devolvió o cambió después). Dice a quién no le
    llegó y remite a la alerta cobrada:<cobro> (lo aplicado). Nunca tira: lo que falla queda en el registro y el barrido la vuelve a intentar
    (barrerCobradasTarde: agotado sin su alerta).
    26 nov (revisión de efe56b9, d) · Se cierra sola (dinero-alertas › cerrarAlertasResueltas) si el aviso sale después: un reintento lo mandó (avisoCobro sin
    avisoCobroFalta; pasa con «sin_regla», que alerta en el primer intento y sigue reintentando). Agotada, no hay estado que mirar (lo que el equipo le dice
-   a la persona no pasa por la app): quien se lo dijo la marca resuelta a mano, con su nota (docs/ayuda/admin-conciliacion.md). */
+   a la persona no pasa por la app): quien se lo dijo la marca resuelta a mano, con su nota (docs/ayuda/admin-conciliacion.md).
+   28 nov (0239) · Su tipo es notice_stuck («un aviso que no llegó»; antes hold_stuck, «una retención atascada», que no decía lo que pasó). */
 async function alertarAvisoTarde(opId: string, num: string, quedan: string[], por: "agotado" | "sin_regla") {
   try {
     const p = (await db().query<{ id: string; amt: number; biz: string | null; city: string | null }>(
@@ -321,7 +322,7 @@ async function alertarAvisoTarde(opId: string, num: string, quedan: string[], po
       en: `${num}: the notice with what the sweep applied to the late cancellation did not reach ${a.en} after ${AVISO_TARDE_INTENTOS} retries, and the sweep no longer sends it. Tell them yourself: what was applied is in the cobrada:${p.id} alert.` } : {
       es: `${num}: el aviso con lo que aplicó el barrido en la cancelación tarde no se pudo armar: el cobro ya no está como lo dejó la regla (se devolvió o cambió después). No le llegó ${a.es}: revisa el cobro y díselo tú (lo aplicado: alerta cobrada:${p.id}).`,
       en: `${num}: the notice with what the sweep applied to the late cancellation could not be built: the charge is no longer as the rule left it (refunded or changed later). It did not reach ${a.en}: check the charge and tell them yourself (what was applied: the cobrada:${p.id} alert).` };
-    await (await import("./dinero-alertas")).alertar("hold_stuck", `aviso:${p.id}`, { monto: p.amt, negocio: p.biz, ciudad: p.city, detalle });
+    await (await import("./dinero-alertas")).alertar("notice_stuck", `aviso:${p.id}`, { monto: p.amt, negocio: p.biz, ciudad: p.city, detalle });
   } catch (e) { console.error(`[cobrada] ${num}: la alerta aviso: no se anotó (el barrido la vuelve a intentar): ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
 }
 /* 25 nov (revisión de 483a3af) · La regla de la cancelación tarde la aplicó el BARRIDO (repararPagos: la retención resultó cobrada después de que la
@@ -633,7 +634,7 @@ export async function barrerCobradasTarde(f: { negocio?: string } = {}): Promise
       where o.cancel_reason = 'tarde' and o.kind in ('trip', 'private_event') and o.cancelled_at > ${DESDE_TARDE} and o.details ? 'avisoCobroFalta'
         and ($1::text is null or o.business_id = $1::text)
         and case when coalesce((o.details->>'avisoCobroIntentos')::int, 0) > $2::int
-                 then not exists (select 1 from money_alerts a where a.kind = 'hold_stuck' and a.subject_id = 'aviso:' || p.id::text)
+                 then not exists (select 1 from money_alerts a where a.kind in ('notice_stuck', 'hold_stuck') and a.subject_id = 'aviso:' || p.id::text)
                  when coalesce((o.details->>'avisoCobro')::boolean, false)
                  then coalesce((o.details->>'avisoCobroAt')::timestamptz, '-infinity'::timestamptz) < now() - make_interval(mins => greatest(10, coalesce(($3::int[])[coalesce((o.details->>'avisoCobroIntentos')::int, 0) + 1], 0)))
                  else coalesce((o.details->>'avisoCobroAt')::timestamptz, '-infinity'::timestamptz) < now() - make_interval(mins => coalesce(($3::int[])[coalesce((o.details->>'avisoCobroIntentos')::int, 0)], 0)) end

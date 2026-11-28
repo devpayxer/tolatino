@@ -208,8 +208,8 @@ export const GRACIA_DEPOSITO_MIN = 10;
 /* 28 nov (LAUNCH 9q «"Cambia la tarjeta" (0232): un aviso que falla siempre deja la tarea en rojo sin tope», 0236) · Cuánto espera el barrido antes de cada
    reintento de los avisos de «cambia la tarjeta» que no quedaron (minutos desde el intento anterior, cada vez más: el que no quedó en un minuto no queda por
    insistir cada minuto; como cobros › AVISO_TARDE_ESPERA_MIN) y, por su largo, cuántos reintentos hay. El intento que no queda con todos gastados (el quinto,
-   a una hora del rechazo como poco) deja la intención en 'unsent' con la alerta hold_stuck tarjeta:<intención> y el barrido ya no la toma (rentas ›
-   pedirTarjeta). */
+   a una hora del rechazo como poco) deja la intención en 'unsent' con la alerta tarjeta:<intención> (notice_stuck desde 0239) y el barrido ya no la toma
+   (rentas › pedirTarjeta). */
 export const TARJETA_ESPERA_MIN = [1, 5, 15, 30];
 export async function soltarDepositoDe(id: string, pi: string, x: ContextoSuelta): Promise<Suelta | null> {
   const tomado = !!(await db().query(`update offsession_charges c set hold_claim_at = now() where c.id = $1::bigint and c.hold_pi = $2::text and c.hold_end is null and c.hold_claim_at is null

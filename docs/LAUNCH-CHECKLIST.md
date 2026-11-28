@@ -3807,16 +3807,30 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       avisa otra vez al equipo y cierra `unsent`; el que sí queda deja `done` y la alerta cerrada sola, una nota). alreves9n4 101/101. El comentario de la
       0236 dice ahora que el `not valid` + `validate` en la misma transacción no ahorra el candado (inofensivo con la tabla casi vacía; a escala, en dos
       migraciones); solo cambió el comentario (en la base local, su sha256 al día sin reaplicarla).
-- [ ] **→ 9q** · **Las alertas de un aviso que no llegó salen como «una retención atascada» (28 nov, Opus, al cerrar la de arriba):** `aviso:<cobro>` (cobros ›
+- [x] **→ 9q** · **Las alertas de un aviso que no llegó salen como «una retención atascada» (28 nov, Opus, al cerrar la de arriba):** `aviso:<cobro>` (cobros ›
       alertarAvisoTarde) y ahora `tarjeta:<intención>` (rentas › alertarTarjeta) usan `hold_stuck` porque es la alerta de «algo del dinero que el barrido ya
       no arregla solo» y no hay otra; el rótulo («Retención renovada sin respuesta» en Planes, «una retención atascada» en el aviso al equipo) no dice lo que
       pasó (el detalle sí). Arreglo: un tipo propio (p. ej. `notice_stuck`, «un aviso que no llegó») con su migración del check de `money_alerts`, su rótulo
       ES/EN en Planes y en dinero-alertas, y mover los dos sujetos (las abiertas, por su sujeto); el guardián que nombra las alertas, al día.
+      _hecho (28 nov, Opus):_ tipo `notice_stuck` («Un aviso que no llegó» · «A notice that didn’t arrive» en Planes; «Dinero: un aviso que no llegó» ·
+      «Money: a notice that did not arrive» en el aviso al equipo). `cobros › alertarAvisoTarde` y `rentas › alertarTarjeta` lo usan; Planes tipa sus rótulos
+      con `Record<TipoAlerta>` (un tipo nuevo sin rótulo no compila) y `hold_stuck` dice «Retención atascada» · «Stuck hold» (no solo «renovada»: también es
+      la que no se soltó). Migración 0239: el check suma `notice_stuck` (la app anterior sigue escribiendo `hold_stuck` y vale); las ABIERTAS `hold_stuck`
+      `aviso:`/`tarjeta:` pasan a `notice_stuck` con sus notas (las resueltas se quedan; la que ya tiene su `notice_stuck` no se mueve: (kind, subject_id)
+      intacto; idempotente), con el disparador de solo inserción apagado solo para eso y encendido otra vez; y el disparador `money_alerts_un_aviso`: un
+      aviso tiene UNA alerta con cualquiera de los dos tipos (candado de la transacción por sujeto: dos a la vez, una), así una resuelta de antes de 0239
+      sigue siendo la suya y la app anterior, mientras se migra o tras una vuelta atrás, no abre otra ni avisa otra vez al equipo por las que se movieron. El
+      barrido de la cancelación tarde y el cierre solo (`cerrarAlertasResueltas`) miran los dos tipos para `aviso:`. Ayuda del equipo (admin-conciliacion,
+      ES/EN). Guardianes: alertasDelDinero (los tipos de la base = TipoAlerta, el rótulo de cada uno, nada de `alertar("hold_stuck", `aviso:|tarjeta:`)` en
+      lib/, el disparador y la migración), tresDSecureEnTodos y liberarMira al día. din9t4 y din9x: el tipo nuevo al abrir (y en el aviso al equipo), al
+      mover (la sentencia de la 0239 tal cual, en una transacción que se deshace) y la base con la app anterior y dos a la vez. La base local tiene la 0239
+      (anotada como migrar.sh). din9t4 138/138 dos veces, din9x 125, alreves9k 52/52, alreves9n4 109/109, alrevesDineroDiceLoQuePaso 261/261,
+      alreves9tdinero 161/161; capturas de Planes › Ingresos en 390 y 1360.
 - [ ] **→ 9q** · **«Cambia la tarjeta»: el reintento desde el barrido le avisa al negocio aunque él tocó «La recogió» (28 nov, Opus):** `pedirTarjeta` desde el
       barrido siempre manda `biz_renta` («nadie más se lo dijo», 0232). Si quien tocó fue el negocio y solo el aviso al cliente no quedó, el reintento le
       manda además el suyo, cuando ya lo leyó en la respuesta («Ya le pedimos cambiarla»). No es dinero ni sobra nada grave, pero es un aviso de más: anotar
       en la intención si el negocio ya lo sabe (quién tocó) y no mandarlo en el reintento.
-- [ ] **→ 9q** · **«Cambia la tarjeta» (0236): si cerrar la alerta falla, solo queda en el registro del servidor (28 nov, revisión de Fable de 80b2682):**
+- [x] **→ 9q** · **«Cambia la tarjeta» (0236): si cerrar la alerta falla, solo queda en el registro del servidor (28 nov, revisión de Fable de 80b2682):**
       `rentas.ts › pedirTarjeta` cierra la alerta `hold_stuck tarjeta:<id>` al pasar a `done`; si ese cierre falla va a `console.error` y nadie lo reintenta
       (la intención ya quedó `done`): la alerta sigue abierta diciendo «no le llegó» cuando sí llegó. Arreglo: que el barrido `cerrarAlertasResueltas`
       (dinero-alertas.ts) cierre también las `tarjeta:<id>` cuya intención está en `done`. Y menor: `cerrarAlertaSola` mira «resuelta» antes de su candado
@@ -3828,3 +3842,10 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       a fallar entera. Arreglo: dejar esa prueba fila por fila corriendo (de nodo, contra la base de pruebas, una cuenta con una fila en cada tabla del mapa
       que se mueve). Y menor: `datos/fusionar.ts` no comprueba que la llamen dentro de una transacción (fuera de una, la variable local se pierde y la
       fusión fallaría a medias con lo movido ya confirmado); hoy su único llamador cumple: que lo compruebe y lance.
+      _hecho (28 nov, Opus):_ `cerrarAlertasResueltas` cierra la `tarjeta:<intención>` (notice_stuck, o una de antes de 0239 reabierta) de una renta cuya
+      intención está `done`, nunca la `unsent` (el aviso no salió), con la MISMA nota que pone `cerrarTarjeta` (`dinero-alertas › CERRADA_TARJETA`) y una vez.
+      `cerrarAlertaSola` mira `resuelta_sola`, `resuelta` y `resuelta_a_mano` BAJO el candado de la alerta, antes de anotar (para todas las alertas que se
+      cierran solas: lo que el equipo resolvió no lleva una «resuelta_sola» detrás). din9t4: cerrar en el acto falla → sigue abierta y lo dice el registro →
+      el barrido de las alertas la cierra con esa nota, una vez, y otra pasada no anota más; la `unsent` no se cierra; y el equipo la resuelve mientras
+      `cerrarAlertaSola` espera el candado (otra transacción lo tiene, comprobado en pg_stat_activity): no anota detrás. Guardianes tresDSecureEnTodos y
+      alertasDelDinero, con su al revés (alreves9n4, alreves9k).

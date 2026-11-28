@@ -82,9 +82,11 @@ const accion = async (p, nombre, args) => {
 const aviso = (num, tpl) => sql(`select n.title || ' | ' || n.body from notifications n where n.tpl = '${tpl}' and n.ref_id = '${num}' order by n.id desc limit 1`);
 const pago = (num) => sql(`select p.status || '|' || p.amount_cents || '|' || p.refunded_cents from payments p join operations o on o.id = p.operation_id where o.number = '${num}' order by p.id desc limit 1`);
 const pidDe = (num) => sql(`select p.id from payments p join operations o on o.id = p.operation_id where o.number = '${num}' order by p.id desc limit 1`);
-const alertas = (suj) => sql(`select count(*) from money_alerts where kind = 'hold_stuck' and subject_id = '${suj}'`);
-const detalle = (suj) => sql(`select detail->>'es' from money_alerts where kind = 'hold_stuck' and subject_id = '${suj}'`);
-const notas = (suj) => sql(`select count(*) from money_alert_notes n join money_alerts a on a.id = n.alert_id where a.kind = 'hold_stuck' and a.subject_id = '${suj}'`);
+// 28 nov (0239) · El tipo de la alerta por su sujeto: un aviso que no llegó (aviso:<cobro>) es notice_stuck («un aviso que no llegó»); lo demás, hold_stuck.
+const tipoDe = (suj) => (/^(aviso|tarjeta):/.test(suj) ? 'notice_stuck' : 'hold_stuck');
+const alertas = (suj) => sql(`select count(*) from money_alerts where kind = '${tipoDe(suj)}' and subject_id = '${suj}'`);
+const detalle = (suj) => sql(`select detail->>'es' from money_alerts where kind = '${tipoDe(suj)}' and subject_id = '${suj}'`);
+const notas = (suj) => sql(`select count(*) from money_alert_notes n join money_alerts a on a.id = n.alert_id where a.kind = '${tipoDe(suj)}' and a.subject_id = '${suj}'`);
 // (revisión de 621f214) · Cuántos avisos de una plantilla tiene la operación (los reales, en notifications) y lo anotado del aviso en la operación.
 const cuantos = (num, tpl) => sql(`select count(*) from notifications where tpl = '${tpl}' and ref_id = '${num}'`);
 const det = (num, k) => sql(`select coalesce(details->>'${k}', '') from operations where number = '${num}'`);
@@ -273,9 +275,9 @@ const numV = () => `V-9${String(crypto.randomInt(1e8)).padStart(8, '0')}`, numE 
   const cerrarAlertas = async () => {
     EQ = EQ ?? persona('Equipo');
     // (revisión de 51a794d) · También completar: y las refund_stuck cancelacion:vcx-<número> que siembra la prueba (por el cobro de su operación).
-    const abiertas = () => sql(`select a.id from money_alerts a join payments p on p.id = case when a.kind = 'hold_stuck' and a.subject_id ~ '^(cobrada|aviso|reparar|captura|completar):[0-9]{1,18}$' then split_part(a.subject_id, ':', 2)::bigint
+    const abiertas = () => sql(`select a.id from money_alerts a join payments p on p.id = case when a.kind in ('hold_stuck', 'notice_stuck') and a.subject_id ~ '^(cobrada|aviso|reparar|captura|completar):[0-9]{1,18}$' then split_part(a.subject_id, ':', 2)::bigint
           when a.kind = 'refund_stuck' and a.subject_id like 'cancelacion:vcx-%' then (select y.id from payments y join operations o on o.id = y.operation_id where o.number = substr(a.subject_id, 17) order by y.id desc limit 1) end
-        where a.kind in ('hold_stuck', 'refund_stuck') and p.business_id like 'd9x_-${RUN}' and not exists (select 1 from money_alert_notes n where n.alert_id = a.id and n.action in ('resuelta', 'resuelta_sola', 'resuelta_a_mano'))`).split('\n').filter((l) => /^\d+$/.test(l));
+        where a.kind in ('hold_stuck', 'notice_stuck', 'refund_stuck') and p.business_id like 'd9x_-${RUN}' and not exists (select 1 from money_alert_notes n where n.alert_id = a.id and n.action in ('resuelta', 'resuelta_sola', 'resuelta_a_mano'))`).split('\n').filter((l) => /^\d+$/.test(l));
     const L0 = abiertas(), malas = [];
     for (const id of L0) { const r = await alertasM.notaAlerta({ id: EQ.id, cities: [] }, id, 'resuelta', 'Prueba din9x: revisado en Stripe, cuadra con lo aplicado.'); if (!r.ok) malas.push([id, r.msg]); }
     return { n: L0.length, malas, quedan: abiertas().length };
@@ -481,7 +483,8 @@ const numV = () => `V-9${String(crypto.randomInt(1e8)).padStart(8, '0')}`, numE 
       // (revisión de ae940a7) · Sin escape: el reintento lo hizo esta pasada (el aviso de mentira que falla), nunca el servidor (ningún aviso real).
       ok(alertas(`aviso:${G.pid}`) === '1' && det(G.num, 'avisoCobroIntentos') === String(cobros.AVISO_TARDE_INTENTOS + 1) && cuantos(G.num, 'viaje_cx') === '0'
         && detalle(`aviso:${G.pid}`).includes(`no le llegó a quien pagó después de ${cobros.AVISO_TARDE_INTENTOS} reintentos`) && detalle(`aviso:${G.pid}`).includes(`cobrada:${G.pid}`)
-        && sql(`select detail->>'en' from money_alerts where kind = 'hold_stuck' and subject_id = 'aviso:${G.pid}'`).includes('did not reach the payer'),
+        && sql(`select detail->>'en' from money_alerts where kind = 'notice_stuck' and subject_id = 'aviso:${G.pid}'`).includes('did not reach the payer')
+        && sql(`select count(*) from money_alerts where kind = 'hold_stuck' and subject_id = 'aviso:${G.pid}'`) === '0',
         `agotado: UNA alerta aviso: que dice (ES/EN) a quién no le llegó y remite a cobrada: (${detalle(`aviso:${G.pid}`)} · intentos ${det(G.num, 'avisoCobroIntentos')})`);
       const nG = AV.filter((x) => x[1] === G.num).length;
       sql(`update operations set details = details || jsonb_build_object('avisoCobroAt', now() - interval '5 hours') where id = ${G.op}`);
@@ -597,7 +600,7 @@ const numV = () => `V-9${String(crypto.randomInt(1e8)).padStart(8, '0')}`, numE 
         ].join(';\n'));
         return { num, op: sql(`select id from operations where number = '${num}'`), pid: pidDe(num) };
       };
-      const enIng = (suj) => sql(`select detail->>'en' from money_alerts where kind = 'hold_stuck' and subject_id = '${suj}'`);
+      const enIng = (suj) => sql(`select detail->>'en' from money_alerts where kind = '${tipoDe(suj)}' and subject_id = '${suj}'`);
       const refundsDe = (x) => sql(`select count(*) from refunds where payment_id = ${x.pid}`);
       // «hecha» por las dos ramas, con $5 devueltos antes por otro motivo y los $15 de la cancelación a mano ($20 devueltos del cobro): se queda $10 y
       // «se devolvieron $15» (lo que tocaba por esta cancelación), nunca $20; ni otra devolución pedida ni nada devuelto en Stripe.
@@ -648,7 +651,7 @@ const numV = () => `V-9${String(crypto.randomInt(1e8)).padStart(8, '0')}`, numE 
         './mercado': { repararMercado: async () => undefined }, './apartados': { repararApartados: async () => undefined }, './estimados': { repararEstimados: async () => undefined } });
       const intentos = (x, k) => sql(`update operations set details = details || jsonb_build_object('reglaCompletarIntentos', ${k}) where id = ${x.op}`);
       const sinDinero = (x) => sql(`select count(*) from refunds where payment_id = ${x.pid}`) === '0' && pago(x.num) === 'captured|3000|0' && !AV.some((y) => y[1] === x.num) && det(x.num, 'avisoCobro') === '';
-      const enIngles = (suj) => sql(`select detail->>'en' from money_alerts where kind = 'hold_stuck' and subject_id = '${suj}'`);
+      const enIngles = (suj) => sql(`select detail->>'en' from money_alerts where kind = '${tipoDe(suj)}' and subject_id = '${suj}'`);
       // El tope sin alerta previa: bajo el tope, nada (el barrido lo vuelve a intentar); al tope, «No se pudo completar» en SU alerta cobrada:; después, nada.
       const TA = conMarca(); intentos(TA, cobrosR.COMPLETAR_INTENTOS - 2); FALLA_REGLA.add(TA.op); envejecer(TA);
       await cobrosR.barrerCobradasTarde({ negocio: BR });
@@ -734,7 +737,7 @@ const numV = () => `V-9${String(crypto.randomInt(1e8)).padStart(8, '0')}`, numE 
 
       // (revisión de efe56b9, c/d/e; 26 nov) · Cada caso ya en su estado final en UNA transacción (una sola llamada a la base) y la pasada enseguida: el
       // barrido de cada minuto del servidor corre sobre la misma base. caso() devuelve sus sentencias; det: el JSON de details y los minutos de hace cuánto de
-      // cada marca de tiempo (reglaCobradaAt, avisoCobroAt); alertas: las hold_stuck que ya tiene (cobrada:, reparar:, completar:, aviso:).
+      // cada marca de tiempo (reglaCobradaAt, avisoCobroAt); alertas: las que ya tiene (cobrada:, reparar:, completar: como hold_stuck; aviso: como notice_stuck, 0239).
       const caso = ({ kind = 'trip', haceMin, pst = 'captured', ref = 0, det = {}, ts = {}, alertas = [], vcx = false }) => {
         const trip = kind === 'trip', num = trip ? numV() : numE(), cents = trip ? 3000 : 10000, pi = `pi_sim_9x_${RUN}_${num}`;
         const P = `(select p.id from payments p join operations o on o.id = p.operation_id where o.number = '${num}')`;
@@ -747,12 +750,12 @@ const numV = () => `V-9${String(crypto.randomInt(1e8)).padStart(8, '0')}`, numE 
           `insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, held_cents, fee_cents, status, refunded_cents, card_brand, card_last4, held_at, captured_at, simulated)
              select id, '${U.id}', '${BR}', 'hzl', '${trip ? 'full' : 'deposit'}', 'card', '${pi}', ${cents}, ${cents}, 0, '${pst}', ${ref}, 'visa', '4242', now() - make_interval(mins => ${haceMin} + 60), now() - make_interval(mins => ${haceMin} + 60), true from operations where number = '${num}'`,
           ...(vcx ? [`insert into refunds (payment_id, amount_cents, reason, initiated_by, status, idem_key, done_at) values (${P}, ${ref}, 'Cancelación tarde: se cobra la mitad', 'policy', 'done', 'vcx-${num}', now() - make_interval(mins => ${haceMin}))`] : []),
-          ...alertas.map((a) => `insert into money_alerts (kind, subject_id, business_id, city_id, amount_cents, detail) select 'hold_stuck', '${a}:' || ${P}, '${BR}', 'hzl', ${cents}, '{"es":"${num}: ${a} (prueba din9x).","en":"${num}: ${a} (din9x test)."}'::jsonb`),
+          ...alertas.map((a) => `insert into money_alerts (kind, subject_id, business_id, city_id, amount_cents, detail) select '${tipoDe(`${a}:`)}', '${a}:' || ${P}, '${BR}', 'hzl', ${cents}, '{"es":"${num}: ${a} (prueba din9x).","en":"${num}: ${a} (din9x test)."}'::jsonb`),
         ] };
       };
       const sembrar = (...xs) => { sql(xs.flatMap((x) => (typeof x === 'string' ? [x] : x.sql)).join(';\n')); return xs.filter((x) => typeof x !== 'string').map((x) => ({ num: x.num, op: sql(`select id from operations where number = '${x.num}'`), pid: pidDe(x.num) })); };
-      const notaSola = (suj) => sql(`select count(*) from money_alert_notes n join money_alerts a on a.id = n.alert_id where a.kind = 'hold_stuck' and a.subject_id = '${suj}' and n.action = 'resuelta_sola'`);
-      const textoSola = (suj) => sql(`select n.note from money_alert_notes n join money_alerts a on a.id = n.alert_id where a.kind = 'hold_stuck' and a.subject_id = '${suj}' and n.action = 'resuelta_sola'`);
+      const notaSola = (suj) => sql(`select count(*) from money_alert_notes n join money_alerts a on a.id = n.alert_id where a.kind = '${tipoDe(suj)}' and a.subject_id = '${suj}' and n.action = 'resuelta_sola'`);
+      const textoSola = (suj) => sql(`select n.note from money_alert_notes n join money_alerts a on a.id = n.alert_id where a.kind = '${tipoDe(suj)}' and a.subject_id = '${suj}' and n.action = 'resuelta_sola'`);
 
       console.log('5c · (c) La cancelación tarde que pasó de los 30 días mientras el barrido no corría abre su alerta reparar:');
       {

@@ -25,8 +25,11 @@ import { db, tx } from "./db";
 /* 9t6 (0204) · hold_stuck: la renovación de una retención (depósito de una renta, lo retenido de un estimado) que Stripe no contestó y la consulta no cerró
    (lib/renovar-retencion.ts): la vieja no se soltó ni se avisó a nadie. extra_refund_stuck: devolver (o revertir) lo que Stripe hizo de más, decidido al
    cerrar una gateway_review (lib/revision-pasarela.ts), que Stripe rechazó o que no se cierra sola. gateway_review se cierra con «Elegir cuál vale». */
+/* 28 nov (0239, LAUNCH 9q «Las alertas de un aviso que no llegó salen como «una retención atascada»») · notice_stuck: un aviso que no llegó, con todos sus
+   reintentos (aviso:<cobro>, cobros › alertarAvisoTarde; tarjeta:<intención>, rentas › alertarTarjeta). Antes eran hold_stuck y el equipo leía «retención
+   atascada». La base no abre una segunda alerta del mismo aviso con ninguno de los dos tipos (una cerrada de antes de 0239 sigue siendo hold_stuck). */
 export type TipoAlerta = "refund_stuck" | "transfer_reversal_stuck" | "dispute_due" | "recon_diff" | "recon_no_corrio" | "payout_failed" | "refund_failed" | "charge_unapplied"
-  | "transfer_stuck" | "charge_stuck" | "offsession_stuck" | "offsession_unapplied" | "gateway_review" | "hold_stuck" | "extra_refund_stuck";
+  | "transfer_stuck" | "charge_stuck" | "offsession_stuck" | "offsession_unapplied" | "gateway_review" | "hold_stuck" | "extra_refund_stuck" | "notice_stuck";
 type Bi = { es: string; en: string };
 const QUE: Record<TipoAlerta, Bi> = {
   refund_stuck: { es: "una devolución atascada", en: "a stuck refund" }, transfer_reversal_stuck: { es: "una transferencia sin saldo para revertir", en: "a transfer that cannot be reversed" },
@@ -40,6 +43,7 @@ const QUE: Record<TipoAlerta, Bi> = {
   // 9v (quinta tanda) · hold_stuck también es la retención que la pasarela no soltó (cobros › soltarRetencion, sujeto liberar:<cobro>), no solo la renovación.
   hold_stuck: { es: "una retención atascada (no se soltó o no se renovó)", en: "a stuck hold (not released or not renewed)" },
   extra_refund_stuck: { es: "devolver lo que Stripe hizo de más", en: "refunding what Stripe made in excess" },
+  notice_stuck: { es: "un aviso que no llegó", en: "a notice that did not arrive" },
 };
 import { usd as money } from "./dinero-comun";
 
@@ -291,14 +295,20 @@ export async function notaEnTx(c: Pick<import("pg").PoolClient, "query">, alerta
 /* ── 9t5 · Las alertas «sin respuesta» que se cierran solas (lib/consulta-pasarela.ts) ── */
 /* La alerta «sin respuesta» de una intención se cierra sola cuando deja de estar en camino: una nota 'resuelta_sola' (sin persona), una vez. */
 /* 9t7 · También refund_stuck y transfer_reversal_stuck (la consulta a la pasarela las cierra). */
-export type KindSola = "charge_stuck" | "offsession_stuck" | "transfer_stuck" | "hold_stuck" | "extra_refund_stuck" | "gateway_review" | "refund_stuck" | "transfer_reversal_stuck" | "refund_failed";
+/* 0239 · Y notice_stuck (el aviso que no llegó: tarjeta:<intención> y aviso:<cobro>).
+   28 nov (revisión de Fable de 80b2682) · Lo que el equipo ya resolvió (resuelta, resuelta_a_mano) tampoco se pisa: se mira BAJO el candado de la alerta, en
+   la misma transacción que anotaría. Antes lo miraba quien llamaba, antes del candado: si el equipo la resolvía en esos milisegundos, quedaba una nota
+   «resuelta_sola» detrás de la suya. */
+export type KindSola = "charge_stuck" | "offsession_stuck" | "transfer_stuck" | "hold_stuck" | "extra_refund_stuck" | "gateway_review" | "refund_stuck" | "transfer_reversal_stuck" | "refund_failed"
+  | "notice_stuck";
 export async function cerrarAlertaSola(kind: KindSola, sujeto: string, nota: Bi): Promise<boolean> {
   return tx(async (c) => {
-    // El candado de la alerta primero; la última nota, después, en otra sentencia (ve lo que otro cerró mientras esperaba): una sola vez.
+    // El candado de la alerta primero; la última nota, después, en otra sentencia (ve lo que otro cerró mientras esperaba): una sola vez, y nunca detrás de
+    // lo que el equipo ya resolvió.
     const a = (await c.query<{ id: string }>(`select a.id::text from money_alerts a where a.kind = $1 and a.subject_id = $2 for update`, [kind, sujeto])).rows[0];
     if (!a) return false;
     const ult = (await c.query<{ ult: string | null }>(`select (select n.action from money_alert_notes n where n.alert_id = $1::bigint order by n.at desc, n.id desc limit 1) as ult`, [a.id])).rows[0]?.ult;
-    if (ult === "resuelta_sola") return false;
+    if (ult === "resuelta_sola" || ult === "resuelta" || ult === "resuelta_a_mano") return false;
     await c.query(`insert into money_alert_notes (alert_id, action, staff_id, note) values ($1::bigint, 'resuelta_sola', null, $2)`, [a.id, `${nota.es} · ${nota.en}`.slice(0, 500)]);
     return true;
   });
@@ -345,9 +355,16 @@ export async function cerrarAlertasResueltas(): Promise<number> {
                                         then 'tarde_hecha' else 'pending' end
                        from payments z join operations y on y.id = z.operation_id where a.kind = 'hold_stuck' and a.subject_id ~ '^(reparar|completar):[0-9]{1,18}$' and z.id = split_part(a.subject_id, ':', 2)::bigint
                      -- Y el aviso que no llegó (aviso:<cobro>): cuando un reintento lo mandó después (avisoCobro sin avisoCobroFalta). Agotado, se marca a mano.
+                     -- 0239 · Su tipo es notice_stuck (una de antes que se reabrió sigue hold_stuck: la misma regla).
                      union all select case when coalesce((y.details->>'avisoCobro')::boolean, false) and not (y.details ? 'avisoCobroFalta') then 'aviso_hecho' else 'pending' end
-                       from payments z join operations y on y.id = z.operation_id where a.kind = 'hold_stuck' and a.subject_id ~ '^aviso:[0-9]{1,18}$' and z.id = split_part(a.subject_id, ':', 2)::bigint) o on true
-      where a.kind in ('charge_stuck', 'offsession_stuck', 'transfer_stuck', 'hold_stuck', 'extra_refund_stuck', 'gateway_review', 'refund_stuck', 'transfer_reversal_stuck', 'refund_failed') and o.st not in ('pending', 'paying')
+                       from payments z join operations y on y.id = z.operation_id where a.kind in ('notice_stuck', 'hold_stuck') and a.subject_id ~ '^aviso:[0-9]{1,18}$' and z.id = split_part(a.subject_id, ':', 2)::bigint
+                     -- 28 nov (0239, revisión de Fable de 80b2682) · El «cambia la tarjeta» de una renta que no quedó (tarjeta:<intención>): cuando un reintento lo
+                     -- mandó después (la intención quedó 'done'; rentas › cerrarTarjeta la cierra en el acto y, si eso falla, aquí). La que quedó 'unsent' no: el
+                     -- barrido ya no lo manda; quien se lo dijo la marca resuelta.
+                     union all select case when z.card_ask = 'done' then 'tarjeta_hecha' else 'pending' end
+                       from offsession_charges z where a.kind in ('notice_stuck', 'hold_stuck') and a.subject_id ~ '^tarjeta:[0-9]{1,18}$' and z.id = split_part(a.subject_id, ':', 2)::bigint and z.kind = 'renta') o on true
+      where a.kind in ('charge_stuck', 'offsession_stuck', 'transfer_stuck', 'hold_stuck', 'extra_refund_stuck', 'gateway_review', 'refund_stuck', 'transfer_reversal_stuck', 'refund_failed', 'notice_stuck')
+        and o.st not in ('pending', 'paying')
         and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') not in ('resuelta_sola', 'resuelta', 'resuelta_a_mano')
       order by a.id limit 100`)).rows;
   let n = 0;
@@ -423,6 +440,11 @@ export async function devolverOtraVez(s: Staff, id: string, nota: string): Promi
   return { ok: false, msg: `Stripe dijo que no otra vez: quedó fallida y tiene su propia alerta. Quedó en la auditoría.` };
 }
 
+/* 0236 (revisión de 6efa1e5) · La alerta tarjeta:<intención> cuyo aviso «cambia la tarjeta» sí salió en un reintento (el que la abrió se cortó antes de
+   «unsent»). La pone rentas › cerrarTarjeta en el acto y, si eso falla, el barrido (cerrarAlertasResueltas): la misma nota, una vez. */
+export const CERRADA_TARJETA: Bi = {
+  es: "Cerrada sola: un reintento del barrido mandó después el aviso «cambia la tarjeta» (el proceso se había cortado justo después de abrir esta alerta).",
+  en: "Closed by itself: a sweep retry sent the «change your card» notice afterwards (the process had stopped right after opening this alert)." };
 const CERRADA: Record<string, Bi> = {
   done: { es: "Cerrada sola: el cobro quedó hecho.", en: "Closed by itself: the charge is done." },
   failed: { es: "Cerrada sola: la intención quedó fallida (no se cobró).", en: "Closed by itself: the intent failed (nothing was charged)." },
@@ -439,6 +461,8 @@ const CERRADA: Record<string, Bi> = {
     en: "Closed by itself: the late cancellation rule is applied (what is kept and what was refunded), with its cobrada: alert and the notice to the payer and the business." },
   aviso_hecho: { es: "Cerrada sola: el aviso con lo aplicado ya les llegó a quien pagó y al negocio (lo mandó un reintento del barrido).",
     en: "Closed by itself: the notice with what was applied reached the payer and the business (a sweep retry sent it)." },
+  // 0239 · tarjeta: de una renta: la misma nota que pone rentas › cerrarTarjeta en el acto.
+  tarjeta_hecha: CERRADA_TARJETA,
 };
 
 /* ── 9t6 · gateway_review: lo que se puede elegir. lib/revision-pasarela.ts decide con esta regla y con la pasarela OTRA VEZ; la pantalla la usa solo para
