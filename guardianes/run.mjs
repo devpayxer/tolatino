@@ -173,6 +173,106 @@ function defsTabla(cuerpo) {
   return out;
 }
 const cuerpoFn = (t, nombre) => { const i = t.search(new RegExp(`\\n(?:export )?(?:async )?function ${nombre}\\(`)); if (i < 0) return ""; const j = t.indexOf("\n}", i + 1); return t.slice(i, j < 0 ? undefined : j + 2); };
+/* 28 nov · Los índices de cada tabla según las migraciones, en su orden y sin base (los lee archivoPorPersonaConIndice): «create [unique] index … on
+   <tabla> [using <método>] (…) [where …]», la llave primaria y los unique de «create table» (de columna o de tabla) y de «alter table … add», y lo que
+   los quita o los mueve: drop index, drop constraint, drop column, drop table, «alter index … rename to», «alter table … rename [column] … to». Cada
+   índice: { nombre, cols (la columna, o null si es una expresión), pred (la condición en minúsculas, sin paréntesis de fuera, o null), metodo }.
+   `dir` y `extra` (nombre → texto de una migración que se suma o reemplaza) son para la prueba al revés y los casos del guardián. */
+const _sentIdx = new Map();
+/* Las sentencias de una migración que pueden crear, quitar o mover un índice (sin comentarios ni cuerpos de funciones, en una línea). */
+function sentenciasDeIndices(crudo) {
+  const t = sqlSinCuerpos(crudo.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/--.*$/gm, ""));
+  const out = []; let q = false, a = "";
+  const fin = () => { const st = a.replace(/\s+/g, " ").trim(); if (/^(create (unlogged )?table|create (unique )?index|drop index|alter index|drop table|alter table)\b/i.test(st)) out.push(st); a = ""; };
+  for (const ch of t) { if (ch === "'") q = !q; if (!q && ch === ";") fin(); else a += ch; }
+  fin();
+  return out;
+}
+const ID_SQL = "\"?([a-z_][a-z0-9_]*)\"?";
+const RX_IDX = {
+  columna: new RegExp(`^${ID_SQL}(?:\\s+(?:collate\\s+\\S+|[a-z_]+_ops|asc|desc|nulls\\s+(?:first|last)))*$`, "i"),
+  tabla: new RegExp(`^create (?:unlogged )?table (if not exists )?(?:public\\.)?${ID_SQL} ?\\(`, "i"),
+  llave: new RegExp(`^(?:constraint ${ID_SQL} )?(primary key|unique(?: nulls (?:not )?distinct)?) ?\\(([^)]*)\\)`, "i"),
+  col: new RegExp(`^${ID_SQL} `, "i"),
+  indice: new RegExp(`^create (unique )?index (?:concurrently )?(if not exists )?(?:(?!on )${ID_SQL} )?on (?:only )?(?:public\\.)?${ID_SQL} (?:using ([a-z]+) ?)?\\(`, "i"),
+  renIndice: new RegExp(`^alter index (?:if exists )?(?:public\\.)?${ID_SQL} rename to ${ID_SQL}$`, "i"),
+  alter: new RegExp(`^alter table (?:if exists )?(?:only )?(?:public\\.)?${ID_SQL} (.*)$`, "i"),
+  renTabla: new RegExp(`^rename to ${ID_SQL}$`, "i"),
+  renLlave: new RegExp(`^rename constraint ${ID_SQL} to ${ID_SQL}$`, "i"),
+  renCol: new RegExp(`^rename (?:column )?${ID_SQL} to ${ID_SQL}$`, "i"),
+  addLlave: new RegExp(`^add (?:constraint ${ID_SQL} )?(primary key|unique(?: nulls (?:not )?distinct)?) ?\\(([^)]*)\\)`, "i"),
+  addCol: new RegExp(`^add (?:column )?(?:if not exists )?${ID_SQL} (.*)$`, "i"),
+  dropLlave: new RegExp(`^drop constraint (?:if exists )?${ID_SQL}`, "i"),
+  dropCol: new RegExp(`^drop (?:column )?(?:if exists )?${ID_SQL}`, "i"),
+};
+const _baseIdx = new Map();
+function indicesMigraciones(dir = "packages/db/migrations", extra = {}) {
+  const nombres = readdirSync(dir).filter((y) => /^\d{4}_.*\.sql$/.test(y)).sort(), ex = Object.keys(extra).sort();
+  // Lo de la carpeta se lee una vez; un caso (extra que va después de todas) parte de una copia de ese estado.
+  const despues = ex.length && ex.every((k) => !nombres.includes(k) && k > (nombres.at(-1) ?? ""));
+  if (!ex.length || despues) {
+    if (!_baseIdx.has(dir)) _baseIdx.set(dir, leerIndices(dir, nombres, {}, new Map(), new Set()));
+    const b = _baseIdx.get(dir);
+    if (!ex.length) return b.por;
+    return leerIndices(dir, ex, extra, new Map([...b.por].map(([t, l]) => [t, l.map((i) => ({ ...i, cols: [...i.cols] }))])), new Set(b.tablas)).por;
+  }
+  return leerIndices(dir, [...new Set([...nombres, ...ex])].sort(), extra, new Map(), new Set()).por;
+}
+function leerIndices(dir, lista, extra, por, tablas) {
+  const deTabla = (t) => por.get(t) ?? por.set(t, []).get(t), R = RX_IDX;
+  const cierre = (s, i) => { let d = 0, q = false; for (let j = i; j < s.length; j++) { const ch = s[j]; if (ch === "'") q = !q; else if (!q && ch === "(") d++; else if (!q && ch === ")" && --d === 0) return j; } return -1; };
+  const partes = (s) => { const r = []; let d = 0, q = false, a = ""; for (const ch of s) { if (ch === "'") q = !q; if (!q && ch === "(") d++; if (!q && ch === ")") d--; if (!q && ch === "," && d === 0) { r.push(a.trim()); a = ""; } else a += ch; } if (a.trim()) r.push(a.trim()); return r; };
+  const parejo = (s) => { let d = 0; for (const ch of s) { if (ch === "(") d++; if (ch === ")" && --d < 0) return false; } return d === 0; };
+  const norm = (s) => { let x = s.toLowerCase().replace(/"/g, "").replace(/\bpublic\./g, "").replace(/\s+/g, " ").trim(); while (x.startsWith("(") && x.endsWith(")") && parejo(x.slice(1, -1))) x = x.slice(1, -1).trim(); return x; };
+  const columna = (e) => (R.columna.exec(e.trim()) ?? [])[1]?.toLowerCase() ?? null;
+  const cols = (l) => l.split(",").map((c) => c.trim().replace(/"/g, "").toLowerCase());
+  const quitar = (pred) => { for (const [t, l] of por) por.set(t, l.filter((i) => !pred(i, t))); };
+  const poner = (t, i) => { for (const l of por.values()) if (l.some((x) => x.nombre === i.nombre)) return; deTabla(t).push(i); };
+  const llave = (t, c, pk, nombre) => poner(t, { nombre: (nombre ?? (pk ? `${t}_pkey` : `${t}_${c.join("_")}_key`)).toLowerCase(), cols: c, pred: null, metodo: "btree" });
+  // Lo que dice una columna (de create table o de «add column»): su primary key o su unique (no el de un check, un default o un references).
+  const deColumna = (t, c, resto) => { const r = resto.replace(/\bcheck ?\(.*$|\bdefault .*$|\breferences .*$|\bgenerated .*$/i, ""); if (/\bprimary key\b/i.test(r)) llave(t, [c], true); else if (/\bunique\b/i.test(r)) llave(t, [c], false); };
+  for (const x of lista) {
+    const ruta = `${dir}/${x}`;
+    const sentencias = x in extra ? sentenciasDeIndices(extra[x]) : (_sentIdx.get(ruta) ?? _sentIdx.set(ruta, sentenciasDeIndices(readFileSync(ruta, "utf8"))).get(ruta));
+    for (const st of sentencias) {
+      let m;
+      if ((m = R.tabla.exec(st))) {
+        const tb = m[2].toLowerCase(); if (m[1] && tablas.has(tb)) continue; tablas.add(tb);
+        const a = m[0].length - 1, b = cierre(st, a); if (b < 0) continue;
+        for (const d of partes(st.slice(a + 1, b))) {
+          const k = R.llave.exec(d);
+          if (k) { llave(tb, cols(k[3]), /^primary/i.test(k[2]), k[1]); continue; }
+          const c = R.col.exec(d);
+          if (c && !/^(constraint|check|foreign|exclude|like|primary|unique)$/i.test(c[1])) deColumna(tb, c[1].toLowerCase(), d.slice(c[0].length));
+        }
+      } else if ((m = R.indice.exec(st))) {
+        const a = m[0].length - 1, b = cierre(st, a); if (b < 0) continue;
+        const tb = m[4].toLowerCase(), w = /\bwhere (.*)$/i.exec(st.slice(b + 1));
+        poner(tb, { nombre: (m[3] ?? `${tb}_sin_nombre_${deTabla(tb).length}`).toLowerCase(), cols: partes(st.slice(a + 1, b)).map(columna), pred: w ? norm(w[1]) : null, metodo: (m[5] ?? "btree").toLowerCase() });
+      } else if ((m = /^drop index (?:concurrently )?(?:if exists )?(.*)$/i.exec(st))) {
+        const fuera = new Set(m[1].replace(/\b(cascade|restrict)\b/gi, "").split(",").map((n) => n.trim().replace(/^public\./i, "").replace(/"/g, "").toLowerCase()));
+        quitar((i) => fuera.has(i.nombre));
+      } else if ((m = R.renIndice.exec(st))) {
+        for (const l of por.values()) for (const i of l) if (i.nombre === m[1].toLowerCase()) i.nombre = m[2].toLowerCase();
+      } else if ((m = /^drop table (?:if exists )?(.*)$/i.exec(st))) {
+        for (const n of m[1].replace(/\b(cascade|restrict)\b/gi, "").split(",")) { const tb = n.trim().replace(/^public\./i, "").replace(/"/g, "").toLowerCase(); por.delete(tb); tablas.delete(tb); }
+      } else if ((m = R.alter.exec(st))) {
+        const tb = m[1].toLowerCase();
+        for (const acc of partes(m[2])) {
+          let k;
+          if ((k = R.renTabla.exec(acc))) { const n = k[1].toLowerCase(); if (por.has(tb)) { por.set(n, por.get(tb)); por.delete(tb); } tablas.delete(tb); tablas.add(n); }
+          else if ((k = R.renLlave.exec(acc))) { for (const i of por.get(tb) ?? []) if (i.nombre === k[1].toLowerCase()) i.nombre = k[2].toLowerCase(); }
+          else if ((k = R.renCol.exec(acc))) { for (const i of por.get(tb) ?? []) i.cols = i.cols.map((c) => (c === k[1].toLowerCase() ? k[2].toLowerCase() : c)); }
+          else if ((k = R.addLlave.exec(acc))) llave(tb, cols(k[3]), /^primary/i.test(k[2]), k[1]);
+          else if ((k = R.addCol.exec(acc)) && !/^(constraint|check|foreign|exclude|primary|unique)$/i.test(k[1])) deColumna(tb, k[1].toLowerCase(), k[2]);
+          else if ((k = R.dropLlave.exec(acc))) { const n = k[1].toLowerCase(); quitar((i, t) => t === tb && i.nombre === n); }
+          else if ((k = R.dropCol.exec(acc)) && !/^(constraint|trigger|default|not)$/i.test(k[1])) { const c = k[1].toLowerCase(); quitar((i, t) => t === tb && i.cols.includes(c)); }
+        }
+      }
+    }
+  }
+  return { por, tablas };
+}
 
 const guardianes = {
   /* 1. Ningún secreto en el repo (regla Q y U). */
@@ -12882,6 +12982,37 @@ const guardianes = {
       if (/entregarPrivado\(/.test(t) && /["']public\b/.test(t)) falla(G, f, 0, "una ruta que entrega objetos privados con caché «public»");
     }
     if (!existsSync("pruebas/alreves/medios9tflujo.cjs")) falla(G, "pruebas/alreves/medios9tflujo.cjs", 0, "falta la prueba con dobles de los medios en flujo");
+  },
+
+  /* 28 nov · archivoPorPersonaConIndice (LAUNCH 9b «El archivo de datos lee tablas sin índice por la columna de la persona»): el archivo de una
+     persona (lib/datos/exportar.ts › datosDeCuenta: «Descargar mis datos» y «Exportar sus datos» del equipo) lee cada tabla del mapa de datos que
+     exporta (exporta y rol «persona», el mismo filtro) con «where <columna de la persona> = $1». Sin un índice btree cuya PRIMERA columna sea esa
+     —sin «where», o con «where <columna> is not null», que la consulta cumple—, cada archivo recorre la tabla entera: compa_messages solo tenía uno
+     parcial (sender = 'user'); otras, uno con la persona en segundo lugar (recorre el índice entero) o solo el de las filas vivas. 30 tablas (0233;
+     medido con EXPLAIN y con la carga de 1 M, en LAUNCH). Igual sus sanciones, por (target_kind, target_id). Se lee de las migraciones, sin base
+     (indicesMigraciones), y el lector se prueba aquí con sus casos. Al revés: alreves9bindice. */
+  archivoPorPersonaConIndice() {
+    const G = "archivoPorPersonaConIndice", X = "apps/web/lib/datos/exportar.ts", DM = "packages/db/migrations", MJ = "packages/db/mapa-de-datos.json";
+    const dc = existsSync(X) ? cuerpoFn(sinComent(X), "datosDeCuenta") : "";
+    if (!/if \(!f\.exporta \|\| f\.rol !== "persona"\) continue;/.test(dc) || !/from \$\{ident\(f\.tabla\)\} where \$\{ident\(f\.columna\)\} = \$1::uuid order by /.test(dc))
+      falla(G, X, 0, "datosDeCuenta lee cada tabla del mapa que exporta (exporta y rol «persona») con «where <columna de la persona> = $1»: este guardián exige el índice de ESA consulta; si la consulta cambia, el guardián cambia con ella");
+    if (!/from sanctions where target_kind = 'user' and target_id = \$1::text order by /.test(dc)) falla(G, X, 0, "datosDeCuenta: sus sanciones se leen por target_kind y target_id (el índice que se exige aquí)");
+    const usa = (l, col) => l.some((i) => i.metodo === "btree" && i.cols[0] === col && (i.pred === null || i.pred === `${col} is not null`));
+    // El lector no se queda ciego: un parcial que la consulta no cumple, la persona en segundo lugar, gin, uno borrado o renombrado de tabla no sirven.
+    const caso = (sql) => usa(indicesMigraciones(DM, { "9999_caso.sql": `begin;\ncreate table if not exists zz_caso (\n  id bigint primary key,\n  user_id uuid references users on delete cascade,\n  b text not null,\n  unique (b, user_id)\n);\ncreate index if not exists zz_caso_p on zz_caso (user_id) where b = 'x';\n${sql}\ncommit;\n` }).get("zz_caso") ?? [], "user_id");
+    const CASOS = [["", false], ["create index if not exists zz_caso_n on public.zz_caso using btree (\"user_id\", id) where (user_id is not null);", true], ["create index zz_caso_n on zz_caso (user_id);\ndrop index if exists zz_caso_n;", false],
+      ["create index zz_caso_g on zz_caso using gin (user_id);", false], ["alter table zz_caso add constraint zz_caso_u unique (user_id, b);", true], ["alter table zz_caso add constraint zz_caso_u unique (user_id, b);\nalter table zz_caso drop constraint zz_caso_u;", false],
+      ["create index zz_caso_n on zz_caso (user_id desc nulls last, id);", true], ["create index zz_caso_n on zz_caso (user_id desc nulls last, id);\nalter table zz_caso drop column user_id;", false], ["create index zz_caso_n on zz_caso (lower(user_id::text));", false], ["create index zz_caso_n on zz_caso (user_id);\nalter table zz_caso rename to zz_otro;", false]];
+    for (const [sql, espera] of CASOS) if (caso(sql) !== espera) falla(G, "guardianes/run.mjs", 0, `indicesMigraciones lee mal un caso (${espera ? "debía servir" : "no debía servir"}): ${sql.replace(/\n/g, " ").slice(0, 120) || "(solo el parcial y la persona en segundo lugar)"}`);
+    const idx = indicesMigraciones(DM), vistas = new Set();
+    for (const f of filasMapa(leerMapa())) {
+      if (!f.exporta || f.rol !== "persona" || vistas.has(`${f.tabla}.${f.columna}`)) continue;
+      vistas.add(`${f.tabla}.${f.columna}`);
+      if (!usa(idx.get(f.tabla) ?? [], f.columna)) falla(G, DM, 0, `${f.tabla}.${f.columna} (archivo «${f.exporta}»): ningún índice btree empieza por ${f.columna} sin «where» (o con «where ${f.columna} is not null»): el archivo de cada persona recorre la tabla entera; uno nuevo en una migración, por (${f.columna}, <llave>)`);
+    }
+    if (vistas.size < 50) falla(G, MJ, 0, `esperaba al menos 50 tablas del mapa que exportan por persona; vi ${vistas.size}: ¿se leyó bien el mapa?`);
+    if (!(idx.get("sanctions") ?? []).some((i) => i.metodo === "btree" && i.pred === null && (i.cols[0] === "target_id" || (i.cols[0] === "target_kind" && i.cols[1] === "target_id"))))
+      falla(G, DM, 0, "sanctions: ningún índice por (target_kind, target_id) ni por target_id sin «where»: las sanciones del archivo recorren la tabla entera");
   },
 
   /* 9t (22 nov) · exportacionEnFlujo: el archivo de «Descargar mis datos» (y el del negocio) se armaba ENTERO en memoria (el ZIP completo antes de

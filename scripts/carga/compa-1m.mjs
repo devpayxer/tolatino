@@ -36,4 +36,15 @@ const S = STAFF(ADM);
 await medir("compa-conversaciones", { linea: "7i", presupuesto: 80, que: "Super Admin › El Compa › Conversaciones (5 M de mensajes, cursor)" }, () => adm.datosCompaAdmin(S, { uso: null, resultado: null, antes: null }));
 const NUM = (await q(`select number from compa_conversations where number like 'CP-1%' order by id desc limit 30`)).map((x) => x.number);
 await medir("compa-ficha", { linea: "7i", presupuesto: 80, que: "la ficha de una conversación" }, (i) => adm.fichaConversacion(S, NUM[i % NUM.length]));
+// 28 nov · El archivo de datos (LAUNCH 9b «lee tablas sin índice por la columna de la persona»): con la consulta REAL de datosDeCuenta, leída como la lee
+// armarZip (cursor, plan del total). compa_messages solo tenía un índice parcial (sender = 'user') y cada archivo recorría la tabla entera (0233; guardián
+// archivoPorPersonaConIndice). Primero la parte de El Compa sola; después el archivo entero de una persona (todas las tablas del mapa, con lo que las
+// otras partes de la carga hayan llenado).
+const exp = await app("lib/datos/exportar.ts");
+await medir("archivo-compa", { linea: "9b", presupuesto: 50, que: "el archivo de datos: los mensajes de El Compa de una persona (5 M de mensajes)" },
+  async (i) => exp.armarZip((await exp.datosDeCuenta(VS[i % VS.length])).filter((x) => x.tabla === "compa_messages"), false));
+// 28 nov, medido con la carga a escala 0,2 (1 M de mensajes y 1 M de avisos): con los índices de 0233, p95 141 ms; sin ellos, 261 ms (y crece con la
+// tabla: cada parte sin índice la recorre entera). 250 ms deja margen al runner y caza una tabla grande sin su índice.
+await medir("archivo-persona", { linea: "9b", presupuesto: 250, veces: 20, que: "el archivo de datos entero de una persona (todas las tablas del mapa)" },
+  async (i) => exp.armarZip(await exp.datosDeCuenta(VS[i % VS.length]), false));
 process.exit(await fin() ? 1 : 0);

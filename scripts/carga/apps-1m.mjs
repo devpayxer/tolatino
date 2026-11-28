@@ -46,6 +46,11 @@ const av = await app("lib/avisos.ts");
 await medir("avisar", { linea: "L1210", presupuesto: 30, veces: 200, que: "avisar() con el push encolado (5 M de avisos en la base)" },
   (i) => av.avisar(VS[i % VS.length], "com_poll_closed", { texto: "¿Cuál es el mejor mofongo?", resultado: "Ganó «La Patria»." }, { sinSms: true }));
 await medir("mis-avisos", { linea: "L1210", presupuesto: 50, que: "la bandeja de avisos de una persona (cursor)" }, (i) => av.misAvisos(VS[i % VS.length], null));
+// 28 nov · El archivo de datos (LAUNCH 9b «lee tablas sin índice por la columna de la persona»): la parte «avisos» del archivo de una persona, con la
+// consulta REAL de datosDeCuenta y leída como la lee armarZip (cursor, plan del total). Guardián archivoPorPersonaConIndice.
+const exp = await app("lib/datos/exportar.ts");
+await medir("archivo-avisos", { linea: "9b", presupuesto: 50, que: "el archivo de datos: los avisos de una persona (5 M de avisos en la base)" },
+  async (i) => exp.armarZip((await exp.datosDeCuenta(VS[i % VS.length])).filter((x) => x.tabla === "notifications"), false));
 
 // ── La ruta: 200 posiciones por segundo durante 30 s, repartidas entre los repartidores (cada uno cada 10 s) ──
 const ruta = await app("lib/ruta.ts");

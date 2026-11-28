@@ -3608,12 +3608,51 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       sin correr ninguna prueba. Ahora los dos documentos de Google se bajan con `--retry 5 --retry-all-errors --retry-delay 5` (a un `.parcial`, y si no se puede bajar falla
       diciendo cuál archivo) y `entorno-pruebas/action.yml` los guarda entre corridas con `actions/cache` (llave por el hash de `recursos.sh`, que lleva su commit fijo; la huella
       sha256 se sigue comprobando). Lo vigila el guardián del entorno de pruebas en `guardianes/run.mjs`. Va solo, como todo cambio del CI (AM).
-- [ ] **→ 9b** · **El archivo de datos lee tablas sin índice por la columna de la persona (28 nov, Fable, al revisar el orden de las exportaciones):**
+- [x] **→ 9b** · **El archivo de datos lee tablas sin índice por la columna de la persona (28 nov, Fable, al revisar el orden de las exportaciones):**
       `compa_messages` solo tiene `(user_id, at)` PARCIAL (`sender = 'user'`), así que `where user_id = $1` del archivo recorre la tabla entera (medido con
       EXPLAIN en la base de pruebas). Con el «order by» nuevo y el cursor optimizando para el 10 %, el plan era aún peor (la llave primaria entera, filtrando);
       se arregló con `set local cursor_tuple_fraction = 1` en `porPartes` (el archivo lee todo). Falta: un índice por la columna de la persona en cada tabla
       del mapa de datos que no lo tenga (migración con `create index concurrently` fuera de transacción) y un guardián que lo exija para toda tabla que
       exporta; medirlo con `scripts/carga` (400 000 avisos, 1 M mensajes de El Compa).
+      _hecho (28 nov, Opus):_ **la lista**, medida en la base de pruebas con `pg_index` (índice btree cuya PRIMERA columna es la de la persona, sin `where`
+      o con `where <columna> is not null`, que la consulta cumple) y con EXPLAIN de las 77 consultas reales de `datosDeCuenta` (con `enable_seqscan = off`):
+      faltaban **30 de las 76** tablas que exportan. Sin ningún índice que empiece por la persona: `city_notices`, `follower_coupon_uses`, `job_saves`,
+      `photo_reports.reporter_user_id`, `post_comments`, `post_saves`, `private_event_acceptances`, `private_event_asks`, `search_logs`, `support_email_in`,
+      `support_messages`; solo con uno parcial que la consulta no cumple: `appointment_alerts`, `campaign_sends`, `city_beta_invites`, `city_waitlist`,
+      `compa_messages`, `delivery_drivers`, `door_staff`, `item_saves`, `payment_methods`, `promo_codes.promoter_user_id`, `push_tokens`,
+      `reservation_waitlist`, `search_alerts`, `user_addresses`, `user_blocks`, `user_homes`, `user_insurances`, `user_vehicles`, `waitlist_entries`. En
+      cinco (`job_saves`, `post_saves`, `city_notices`, `campaign_sends`, `photo_reports`) la persona iba en SEGUNDO lugar de otro índice y el plan recorría
+      ese índice entero (EXPLAIN lo daba por «con índice»: por eso la lista sale de `pg_index` y no solo del plan). Las
+      sanciones (`target_kind, target_id`) y `compa_conversations` (parcial `user_id is not null`) ya servían. **Migración 0233**
+      (`0233_archivo_indice_por_persona.sql`): un índice por (columna de la persona, llave) en las 30 —lee solo lo de la persona y ya en el orden del
+      archivo—, `where <columna> is not null` en las 8 donde puede ser nula; **sin `concurrently`**: `migracionConTransaccion` no lo deja y no se aflojó (la
+      vía fuera de transacción sigue en 9o «Índices sobre tablas grandes en producción», decisión del fundador), con el tope de `migracionConTope`
+      (`lock_timeout` 5 s, `statement_timeout` 1 min). Después: 77/77 consultas del archivo con su índice en la base de pruebas. **Guardián
+      `archivoPorPersonaConIndice`**: lee los índices de las migraciones sin base (`indicesMigraciones`: create index, llaves y unique de create/alter table,
+      drop index/constraint/column/table, renombres; 10 casos dentro del guardián) para cada fila del mapa con `exporta` y rol «persona» (el filtro de
+      `datosDeCuenta`, que el guardián también exige tal cual) y las sanciones; sin la 0233 da exactamente las mismas 30 que la base. Al revés
+      **`alreves9bindice`** 13/13. **Medido** con `scripts/carga` a escala 0,2 en una base propia y desechable (200 000 vecinos, **1 M de mensajes de El
+      Compa, 1 M de avisos**), con las medidas nuevas `archivo-compa`, `archivo-avisos` y `archivo-persona` (el código real: `datosDeCuenta` + `armarZip`,
+      con su cursor): la parte de El Compa de un vecino, sin índice **p50 83 ms / p95 104 ms** (recorre el millón; la primera corrida, con la máquina
+      ocupada, 141 / 373 ms) → con la 0233 **p50 3,3 ms / p95 6,8 ms**; su EXPLAIN ANALYZE, 225 ms (Parallel Seq Scan de 1 M) → 0,07 ms (Index Scan). Los
+      avisos (`notifications_user_idx` ya existía): **p50 3,5 ms / p95 8,1 ms**. El archivo entero de un vecino (77 consultas y el ZIP): p50 172 / p95 261 ms
+      → **p50 115 / p95 141 ms** (presupuesto nuevo en la carga: 250 ms). Crear el índice de `compa_messages` con 1 M de filas (500 000 con persona) tomó
+      **0,36 s** con la tabla tomada para escribir (índice de 19 MB). No medido: una cuenta de 400 000 avisos (su índice ya existía; lo de la memoria se midió
+      en 9t) ni la escala 1 (la corre `carga.yml` a mano).
+- [ ] **→ 9b** · **La purga y la fusión leen columnas de la persona sin índice (28 nov, Opus, al cerrar el índice del archivo):** `lib/datos/purgar.ts`
+      borra o vacía por lotes con `where <columna> = $1 and (…) limit n` por CADA fila del mapa (no solo las que exportan), y la fusión mueve por la misma
+      columna. 16 columnas de persona que la purga o la fusión tocan no tienen un índice que empiece por ellas (base de pruebas, `pg_index`):
+      `contact_taps.user_id` (tabla grande), `notifications.actor_user_id` (5 M de avisos en la carga), `dm_threads.last_from`, `post_votes`,
+      `post_poll_votes`, `post_comment_votes`, `review_helpful`, `reservation_holds`, `sponsorship_entries`, `sponsorship_waits`, `ugc_translations.target_id`
+      y `payer_user_id` de `event_sponsorships`, `sponsorships`, `sponsorship_payments`, `subscriptions` y `subscription_charges`. Falta: medir con la carga la
+      purga de una cuenta, decidir cuáles (parciales por `is not null` donde quepa: casi todos los `actor_user_id` son nulos) y ampliar
+      `archivoPorPersonaConIndice` a toda fila del mapa que la purga o la fusión leen. Para 9o: los índices de la 0233 van sin `concurrently` (en
+      `compa_messages`, 0,36 s de escrituras esperando con 1 M de filas; con 5 M, unos 2 s, sin medir). La forma mínima propuesta para la vía fuera de
+      transacción (no hecha: aflojar `migracionConTransaccion` es del fundador): una migración «solo índices», sin begin/commit, con `set lock_timeout` y
+      `set statement_timeout` de sesión y únicamente `create index concurrently if not exists` / `drop index concurrently if exists` (el guardián la acepta
+      solo con esa forma exacta, y `migracionConTope` cuenta esos `set` de sesión); `migrar.sh`, antes de aplicarla y de cada reintento, borra con
+      `drop index concurrently` el índice INVÁLIDO del mismo nombre que deje un intento cortado (si no, `if not exists` lo salta y queda inválido) y la
+      reintenta como a las de transacción; su prueba en `migrar.test.sh` contra Postgres 16.
 - [ ] **→ 9b** · **Pruebas que cambian la Configuración global en la base compartida (28 nov):** `compa7g` pone `compa_tope_mes_cents = 0` y cambia los límites
       de El Compa mientras corre; si a la vez corre la batería de El Compa (el guardián `bateriaCompaFija` con base, o `alrevesBateriaCompa`) en otro encargo,
       las preguntas se cortan antes de `detectar` y el caso «SIN tapar» sale «no lo notó» (pasó el 28 nov en un repaso local; la repetición pasó 39/39). En el
