@@ -46,7 +46,7 @@ const PUENTE = `if (window === window.top) {
   // Si la prueba se cae a la mitad, no deja una app en pausa ni un build mínimo puesto: las pruebas que siguen en la misma corrida (app8e, fich8i,
   // pan9n2) abrían «Esta app está en pausa» o «Actualiza la app» por lo que dejó esta.
   process.on('exit', () => { try { sql(`update feature_flags set enabled = true where key like 'app.cascara.%'`); sql(`delete from platform_config where key like 'app_min_build_%' or key like 'app_aviso_build_%'`); } catch { /* sin base */ } });
-  sql(`set session_replication_role = replica; delete from store_secret_reads; delete from store_secrets`);
+  sql(`set session_replication_role = replica; delete from store_secret_reads; delete from store_secrets; select pg_notify('tl_config', 'prueba app8a')`); // 28 nov · sin el disparador, el lector de llaves no se entera: se le avisa a mano (guardián pruebaAvisaAlCache)
   const br = await chromium.launch(), errs = [], csp = [];
   const ctx = async (w, ua) => br.newContext({ viewport: { width: w, height: w > 500 ? 900 : 844 }, deviceScaleFactor: w > 500 ? 1 : 2, userAgent: ua, locale: 'es-US' });
   const pagina = async (k, w, ua, o = {}) => { const cx = await ctx(w, ua); if (o.puente) await cx.addInitScript(PUENTE);
@@ -302,7 +302,7 @@ const PUENTE = `if (window === window.top) {
   ok(await sin.evaluate(async () => (await fetch('/api/admin/llavero', { method: 'POST', body: new FormData() })).status) === 403, 'sin sesión → 403');
   const otro = await pa.request.post(B + '/api/admin/llavero/codigo', { headers: { origin: 'https://malo.example' } });
   ok(otro.status() === 403, 'el Admin desde otro sitio (otro origen) → 403');
-  sql(`set session_replication_role = replica; delete from store_secret_reads; delete from store_secrets`);
+  sql(`set session_replication_role = replica; delete from store_secret_reads; delete from store_secrets; select pg_notify('tl_config', 'prueba app8a')`); // 28 nov · sin el disparador, el lector de llaves no se entera: se le avisa a mano (guardián pruebaAvisaAlCache)
 
   console.log('6 · La CSP no rompe ninguna pantalla de la regresión (sin violaciones) y nadie nos mete en un marco');
   const hdr = await pa.request.get(B + '/');

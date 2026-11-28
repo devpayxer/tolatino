@@ -3685,3 +3685,8 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       `false` para siempre (plantilla o usuario que ya no existe), la intención queda en `marked` y `cobrosFuera` sale roja en cada vuelta del barrido. Es
       visible y no tapa a las demás, pero falta un tope (o cerrar como `done` cuando el destinatario ya no existe). Y din9t4 usa un doble de `avisos` que
       siempre devuelve `true`: falta el caso «el aviso no quedó una vez» (sigue `marked`, el barrido reintenta y lo manda una sola vez, con la marca real).
+- [x] **→ 9b** · **Pruebas que escriben sin disparadores en tablas que el servidor guarda en caché (28 nov, Fable; main rojo en 46185149227):** `prov9v`
+      borraba las llaves con `session_replication_role = replica`, que apaga también el aviso NOTIFY tl_config (config_avisar): el lector del servidor
+      seguía con las llaves de una corrida cortada y la repetición fallaba en su primera comprobación; además leía «probada» antes de que la fila se
+      refrescara. _Hecho:_ prov9v avisa a mano y espera la fila (hasta 10 s); el guardián `pruebaAvisaAlCache` (tablas con config_avisar leídas de las
+      migraciones) encontró la misma falta en `app8a`, `beta8f` y `tien8h`, arregladas; al revés `alrevesAvisaAlCache` 3/3.

@@ -8295,6 +8295,31 @@ const guardianes = {
      error en la página o un precio mal guardado no las ponía en rojo. Ahora cada una lo comprueba (ok(…) → «  ✓ …»), correr.mjs pone en rojo la
      que termina sin ninguna ✓, y aquí: cada prueba de pruebas/e2e y pruebas/alreves escribe «✓» en algún lado. Al revés (alreves9b1): quitar la
      regla de correr.mjs. */
+  /* 28 nov · pruebaAvisaAlCache: la clase de prov9v (main rojo en 46185149227). Una prueba que escribe con `session_replication_role = replica`
+     apaga los disparadores, también el que avisa a los cachés del servidor (NOTIFY tl_config, config_avisar de 0133): si toca una tabla con ese
+     aviso (llaves, Configuración, textos, interruptores…), el servidor sigue con lo de antes y la prueba siguiente —o su repetición— ve otra cosa.
+     Las tablas salen de las migraciones (disparador que llama a config_avisar); cada prueba de pruebas/e2e que escribe en una de ellas con
+     replica tiene que avisar a mano: `pg_notify('tl_config', …)` en el mismo archivo. Al revés: alrevesAvisaAlCache. */
+  pruebaAvisaAlCache() {
+    const G = "pruebaAvisaAlCache", D = "packages/db/migrations";
+    const tablas = new Set();
+    for (const f of readdirSync(D).filter((x) => x.endsWith(".sql"))) {
+      const t = readFileSync(`${D}/${f}`, "utf8");
+      for (const m of t.matchAll(/create\s+(?:or\s+replace\s+)?trigger\s+\w+\s+after\s+[\w\s,]+?\s+on\s+(?:public\.)?(\w+)[^;]*?execute\s+(?:function|procedure)\s+(?:public\.)?config_avisar\s*\(/gi)) tablas.add(m[1]);
+    }
+    if (tablas.size < 5) return falla(G, D, 0, `solo encontré ${tablas.size} tabla(s) con el aviso config_avisar en las migraciones: el lector del guardián ya no las ve`);
+    const re = new RegExp(`(?:update|delete\\s+from|insert\\s+into)\\s+(?:public\\.)?(${[...tablas].join("|")})\\b`, "i");
+    for (const f of readdirSync("pruebas/e2e").filter((x) => /\.(cjs|mjs)$/.test(x))) {
+      const ruta = `pruebas/e2e/${f}`, txt = readFileSync(ruta, "utf8");
+      if (!txt.includes("session_replication_role")) continue;
+      const lineas = txt.split("\n");
+      lineas.forEach((l, i) => {
+        if (!/session_replication_role\s*=\s*replica/.test(l)) return;
+        const m = re.exec(l);
+        if (m && !/pg_notify\(\s*'tl_config'/.test(txt)) falla(G, ruta, i + 1, `escribe en ${m[1]} con session_replication_role = replica (sin su disparador) y nunca avisa a los cachés del servidor: añade select pg_notify('tl_config', '…') después`);
+      });
+    }
+  },
   pruebaQueComprueba() {
     const G = "pruebaQueComprueba", CO = "pruebas/correr.mjs";
     if (!existsSync(CO) || !/const sinNada = codigo === 0 && checks === 0;/.test(readFileSync(CO, "utf8")) || !/ok: codigo === 0 && !sinNada/.test(readFileSync(CO, "utf8")))

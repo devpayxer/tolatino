@@ -58,7 +58,7 @@ const PUENTE = (o) => `if (window === window.top) {
   // ── Preparar (solo esta base) ──
   sql(`update feature_flags set enabled = true where key in ('app.reportar', 'app.errores')`);
   sql(`delete from platform_config where key in ('errores_por_minuto', 'errores_por_dispositivo', 'errores_pico_n', 'beta_agitar', 'errores_retener_dias', 'reporte_logs_kb', 'apk_enlace_horas')`);
-  sql(`set session_replication_role = replica; delete from store_secret_reads where secret_id in (select id from store_secrets where kind = 'asc_api_key'); delete from store_secrets where kind = 'asc_api_key'`);
+  sql(`set session_replication_role = replica; delete from store_secret_reads where secret_id in (select id from store_secrets where kind = 'asc_api_key'); delete from store_secrets where kind = 'asc_api_key'; select pg_notify('tl_config', 'prueba beta8f')`); // 28 nov · sin el disparador el lector de llaves no se entera (guardián pruebaAvisaAlCache)
   sql(`set session_replication_role = replica; delete from apk_links where tester_id in (select id from beta_testers where user_id in (${U(MARI)}, ${U(YARI)})); delete from beta_testers where user_id in (${U(MARI)}, ${U(YARI)})`);
   // Lo que dejó una corrida anterior de esta prueba (solo esta base; la base no deja borrar: replica).
   const PREV = `select id from app_error_groups where title like '%Prueba #f%' or title like '%Prueba 8f%' or title like 'Cierre de la app · java.lang.NullPointerException%'`;
