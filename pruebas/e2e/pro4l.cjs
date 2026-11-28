@@ -2,6 +2,7 @@
 // cifrada, aviso al negocio sin el trámite); el panel ve cómo, situación y nota; confirmar.
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const { chromium } = require('playwright'); const { execSync } = require('child_process');
+const { detalle } = require('../lib/detalle.cjs'); // el detalle del panel (en el iPad es una ventana sobre Hoy, que tiene los mismos botones)
 const OUT = ENT.S + '/cap/', B = ENT.B, L = 'bufete-almonte';
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`).toString().trim();
 const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(), [u, b]);
@@ -44,7 +45,7 @@ const espera = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f(); 
   await entrar(d, '5705550166'); await d.goto(B + `/panel/${L}/hoy?det=cita:${num}`); await verV(d.getByText('SITUACIÓN', { exact: true }));
   ok(!!(await vis(d.getByText('Le llegó una carta', { exact: true }))) && !!(await vis(d.getByText(/Nota del cliente \(privada\): Me llegó una carta de USCIS/))), 'panel: situación y la nota descifrada solo aquí');
   await d.screenshot({ path: OUT + 'l3-panel-consulta-d.png', fullPage: true });
-  await clic(d.getByRole('button', { name: 'Confirmar' }));
+  await clic(detalle(d).getByRole('button', { name: 'Confirmar' }));
   ok(await espera(() => sql(`select status from operations where id = ${op}`), 'confirmed') === 'confirmed', 'confirmada');
   await m.goto(B + `/cita/${num}`); await verV(m.getByText(/El enlace o la llamada te llegan a tus Avisos/)); ok(true, 'cita confirmada por video: «el enlace o la llamada te llegan a tus Avisos»');
   ok(sql(`select count(*) from payments where operation_id = ${op}`) === '0', 'nada se cobró en la app');

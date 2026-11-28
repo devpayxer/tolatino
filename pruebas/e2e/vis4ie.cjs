@@ -27,6 +27,7 @@ const P1 = casa('2 cuartos · 312 Alter St'), P2 = casa('3 cuartos · casa · 90
 // El cuarto de pruebas de Rentas Hazleton Latino (lo crea inm4ib y lo retira al volver a correr): se toma el último y se revive abajo.
 // 9b-1 · Si no está (base nueva, u otro orden), lo hace inm4ib (requiere).
 const CUARTO = require('../lib/requiere.cjs').requiere('inm4ib', () => sql(`select pl.item_id from property_listings pl where pl.business_id = 'rentas-hazleton-latino' and pl.kind = 'cuarto' and not pl.addr_public order by pl.item_id desc limit 1`), { que: 'el cuarto de pruebas de Rentas Hazleton Latino' });
+const { detalleOPagina } = require('../lib/detalle.cjs'); // el detalle del panel (en el iPad es una ventana sobre Hoy, que tiene los mismos botones)
 // De la semilla (nunca de otra prueba, que los retira al volver a correr): catecismo, bautizo («Pedir fecha») y consejería.
 const svcDe = (neg, n) => sql(`select id from items where business_id = '${neg}' and module = 'svc' and name->>'es' = '${n}' and removed_at is null order by id limit 1`);
 const CATE = svcDe('parroquia-santa-maria', 'Catecismo · primera comunión'), BENDICION = (() => {
@@ -127,8 +128,8 @@ async function inscFe(p, neg, svc, o = {}) {
   // 3 · Panel: Hoy «Esperan tu respuesta» → Otra hora → la persona acepta (confirmada a la nueva hora).
   await yes.goto(`${B}/panel/${INM}/hoy`); await yes.getByText(/ESPERAN TU RESPUESTA · \d+/).first().waitFor();
   await yes.screenshot({ path: OUT + 'v4ie-panel-hoy-m.png', fullPage: true }); ok(true, 'Hoy: las visitas esperan respuesta');
-  await yes.goto(`${B}/panel/${INM}/hoy?det=vis:${V1}`); await clic(yes.getByRole('button', { name: 'Otra hora' }));
-  await clic(yes.getByRole('button', { name: /^(lun|mar|mié|jue|vie|sáb|dom) \d+ \w+ · \d/ }).nth(1));
+  await yes.goto(`${B}/panel/${INM}/hoy?det=vis:${V1}`); await clic(detalleOPagina(yes).getByRole('button', { name: 'Otra hora' }));
+  await clic(detalleOPagina(yes).getByRole('button', { name: /^(lun|mar|mié|jue|vie|sáb|dom) \d+ \w+ · \d/ }).nth(1));
   ok(await espera(() => st(V1) === 'change_proposed' && booked(g1.id) === 0), 'otra hora: la pedida se suelta y la propuesta queda apartada');
   await cli.goto(`${B}/vis/${V1}`); await cli.getByText('TE PROPONEN UN CAMBIO').first().waitFor();
   await cli.screenshot({ path: OUT + 'v4ie-otra-m.png', fullPage: true });
@@ -136,8 +137,8 @@ async function inscFe(p, neg, svc, o = {}) {
   ok(await espera(() => st(V1) === 'confirmed'), 'aceptar la otra hora → confirmada');
   ok(sql(`select count(*) from notifications n where n.ref_id = '${V1}' and n.tpl = 'vis_alt'`) === '1', 'le llegó «Te proponen otra hora»');
   // … y otra hora rechazada («No me sirve») → cancelada, la hora vuelve.
-  await yes.goto(`${B}/panel/${INM}/hoy?det=vis:${VR}`); await clic(yes.getByRole('button', { name: 'Otra hora' }));
-  await clic(yes.getByRole('button', { name: /^(lun|mar|mié|jue|vie|sáb|dom) \d+ \w+ · \d/ }).first());
+  await yes.goto(`${B}/panel/${INM}/hoy?det=vis:${VR}`); await clic(detalleOPagina(yes).getByRole('button', { name: 'Otra hora' }));
+  await clic(detalleOPagina(yes).getByRole('button', { name: /^(lun|mar|mié|jue|vie|sáb|dom) \d+ \w+ · \d/ }).first());
   ok(await espera(() => st(VR) === 'change_proposed'), 'otra hora propuesta a la segunda persona');
   const altR = sql(`select details->>'alt_group_id' from operations where number = '${VR}'`);
   await ganador.goto(`${B}/vis/${VR}`); await clic(ganador.getByRole('button', { name: 'No me sirve' }));
@@ -168,7 +169,7 @@ async function inscFe(p, neg, svc, o = {}) {
   const VC = await pedir(p2, INM, CUARTO, { g: grupo(`g.item_id = ${CUARTO} and g.purpose = 'visita'`) });
   ok(!(await html(p2, `/vis/${VC}`)).includes(calle), `cuarto pendiente: «${calle}» no está en el HTML del cliente`);
   ok(!(await html(p2, `/n/${INM}`)).includes(calle) && !(await html(p2, `/n/${INM}/ver?item=${P1}`)).includes(calle), 'ni en la ficha ni en la pantalla de pedir');
-  await yes.goto(`${B}/panel/${INM}/hoy?det=vis:${VC}`); await clic(yes.getByRole('button', { name: 'Confirmar', exact: true }));
+  await yes.goto(`${B}/panel/${INM}/hoy?det=vis:${VC}`); await clic(detalleOPagina(yes).getByRole('button', { name: 'Confirmar', exact: true }));
   ok(await espera(() => st(VC) === 'confirmed'), 'el negocio confirma el cuarto');
   ok((await html(p2, `/vis/${VC}`)).includes(calle), 'confirmada: la dirección exacta ya está en su pantalla');
   ok(sql(`select count(*) from notifications where ref_id = '${VC}' and tpl = 'vis_ok' and body like '%${calle}%'`) === '1', 'y en el aviso de confirmación');
@@ -202,9 +203,9 @@ async function inscFe(p, neg, svc, o = {}) {
   // 3 «No vino» en 30 días → cola «Plantones».
   for (const p of [p2, p3]) { const n = await pedir(p, DL, CARRO, { g: grupo(`g.business_id = '${DL}' and g.purpose = 'prueba' and g.item_id is null`), licencia: true }); sql(`update operations set status = 'done', status_detail = 'noshow', done_at = now() where number = '${n}'`); }
   const VN = await pedir(cli, DL, CARRO, { g: grupo(`g.business_id = '${DL}' and g.purpose = 'prueba' and g.item_id is null`), licencia: true });
-  await juan.goto(`${B}/panel/${DL}/hoy?det=vis:${VN}`); await clic(juan.getByRole('button', { name: 'Confirmar', exact: true })); await espera(() => st(VN) === 'confirmed');
+  await juan.goto(`${B}/panel/${DL}/hoy?det=vis:${VN}`); await clic(detalleOPagina(juan).getByRole('button', { name: 'Confirmar', exact: true })); await espera(() => st(VN) === 'confirmed');
   sql(`update operations set scheduled_at = now() - interval '30 minutes' where number = '${VN}'`);
-  await juan.goto(`${B}/panel/${DL}/hoy?det=vis:${VN}`); await clic(juan.getByRole('button', { name: 'No vino' }));
+  await juan.goto(`${B}/panel/${DL}/hoy?det=vis:${VN}`); await clic(detalleOPagina(juan).getByRole('button', { name: 'No vino' }));
   ok(await espera(() => st(VN) === 'done:noshow'), '«No vino» (sin multa)');
   ok(sql(`select count(*) from queue_items where queue = 'plantones' and business_id = '${DL}' and status = 'open'`) === '1', '3 «No vino» en 30 días → caso en Colas › Plantones');
 
@@ -214,15 +215,15 @@ async function inscFe(p, neg, svc, o = {}) {
   ok(sql(`select (details->>'rubro') = 'fe' and deposit_cents = 0 and pay_mode = 'none' from operations where number = '${IC}'`) === 't', 'Iglesias: $0 y sin forma de pago');
   await luis.goto(`${B}/panel/${FE}/hoy?det=insc:${IC}`); await luis.getByText('Mateo').first().waitFor(); ok(true, 'la parroquia ve el nombre del niño solo en el detalle');
   await luis.screenshot({ path: OUT + 'v4ie-fe-panel-m.png', fullPage: true });
-  await clic(luis.getByRole('button', { name: 'Confirmar', exact: true }));
+  await clic(detalleOPagina(luis).getByRole('button', { name: 'Confirmar', exact: true }));
   ok(await espera(() => st(IC) === 'confirmed') && sql(`select count(*) from notifications where ref_id = '${IC}' and tpl = 'insc_fe_ok'`) === '1', 'confirmada con el aviso de la iglesia (insc_fe_ok)');
   sql(`update operations set status = 'cancelled', cancelled_at = now() - interval '31 days' where number = '${IC}'`); barrer();
   ok(await espera(() => sql(`select note_enc is null from op_private p join operations o on o.id = p.operation_id where o.number = '${IC}'`) === 't'), 'a los 30 días los datos del niño se borran');
   // «Pedir fecha» (la bendición de la casa): la fecha deseada y la franja; la oficina propone otra fecha.
   const IF = await inscFe(p2, FE, BENDICION, { fecha: true, shot: 'v4ie-pedir-fecha-m.png' });
   ok(sql(`select (details->>'fecha')::boolean and details->>'franja' = 'manana' from operations where number = '${IF}'`) === 't', `${IF}: «Pedir fecha» con la fecha y la franja`);
-  await luis.goto(`${B}/panel/${FE}/hoy?det=insc:${IF}`); await clic(luis.getByRole('button', { name: 'Otra fecha' }));
-  await clic(luis.getByRole('button', { name: /^(lun|mar|mié|jue|vie|sáb|dom) \d+ \w+$/ }).nth(2)); await clic(luis.getByRole('button', { name: 'En la tarde', exact: true }));
+  await luis.goto(`${B}/panel/${FE}/hoy?det=insc:${IF}`); await clic(detalleOPagina(luis).getByRole('button', { name: 'Otra fecha' }));
+  await clic(detalleOPagina(luis).getByRole('button', { name: /^(lun|mar|mié|jue|vie|sáb|dom) \d+ \w+$/ }).nth(2)); await clic(detalleOPagina(luis).getByRole('button', { name: 'En la tarde', exact: true }));
   ok(await espera(() => st(IF) === 'change_proposed'), 'la oficina propone otra fecha');
   await p2.goto(`${B}/insc/${IF}`); await clic(p2.getByRole('button', { name: 'Aceptar', exact: true }));
   ok(await espera(() => st(IF) === 'confirmed' && sql(`select details->>'franja' from operations where number = '${IF}'`) === 'tarde'), 'acepta la otra fecha → confirmada en la tarde');

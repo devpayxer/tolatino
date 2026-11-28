@@ -1,5 +1,6 @@
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process');
+const { detalle } = require('../lib/detalle.cjs'); // el detalle del panel (en el iPad es una ventana sobre Hoy, que tiene los mismos botones)
 const OUT = ENT.S + '/cap/', B = ENT.B, BIZ = 'sabor-dominicano';
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`).toString().trim();
 const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(), [u, b]);
@@ -53,7 +54,7 @@ const pasarHoja = async (p) => { await p.waitForLoadState('networkidle'); const 
   await d.goto(B + `/panel/${BIZ}/hoy?det=ped:${n1}`); await d.getByText(/AYUDA CON EL PEDIDO · H-/).first().waitFor();
   await (await vis(d.getByPlaceholder(/Disculpa, te mandamos/))).fill('Disculpa. Pasa por el local y te devolvemos lo del plato.');
   await d.screenshot({ path: OUT + 'h3-panel.png', fullPage: true });
-  await clic(d.getByText('Enviar respuesta', { exact: true }));
+  await clic(detalle(d).getByText('Enviar respuesta', { exact: true }));
   ok(await espera(() => sql(`select h.status from help_requests h join operations o on o.id = h.operation_id where o.number = '${n1}'`), 'answered') === 'answered', 'panel: respondió');
   // Cliente: ve la respuesta y pide revisión
   await m.goto(B + `/pedido/${n1}`); await m.getByText('Sabor Dominicano respondió').first().waitFor(); ok(!!(await vis(m.getByText(/te devolvemos lo del plato/))), 'cliente: ve la respuesta');

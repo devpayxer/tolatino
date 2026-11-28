@@ -7,6 +7,7 @@ const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y sec
 // Con la operación todavía viva la hoja no trae esa razón (Cancelar, Otra hora, Otra cosa): ahí se sigue como «ya pasé por la hoja».
 const pasarHoja = async (p) => { await p.waitForLoadState('networkidle'); const r = p.getByText(/^(Algo no está bien|Algo no salió bien)$/); if (await r.count()) { await r.first().click(); await p.waitForURL(/de=compa/); } else if (!/de=compa/.test(p.url())) await p.goto(p.url() + (p.url().includes('?') ? '&' : '?') + 'de=compa'); };
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process');
+const { detalle } = require('../lib/detalle.cjs'); // el detalle del panel (en el iPad es una ventana sobre Hoy, que tiene los mismos botones)
 const OUT = ENT.S + '/cap/', B = ENT.B, FOTO = ENT.rec('fotos') + '/portada.jpg';
 const EDU = 'ingles-para-todos', NIN = 'guarderia-mis-angelitos', GYM = 'power-gym-hzl';
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`).toString().trim();
@@ -35,7 +36,7 @@ async function inscribir(p, neg, svc, o = {}) {
 // En el iPad la lista y la hoja del detalle tienen «Confirmar» visibles a la vez y la hoja tapa la de la lista: se toca la de la hoja (la última). Anchos, 18 nov.
 // Se toca el que de verdad recibe el toque (prueba sin tocar, trial): en el iPad la hoja puede ir antes o después de la lista en el DOM (CI 44329015780).
 const ultimaVisible = async (l) => { for (let i = 0; i < 24; i++) { const n = await l.count(); for (let k = n - 1; k >= 0; k--) { const x = l.nth(k); if (!(await x.isVisible())) continue; if (await x.click({ trial: true, timeout: 1500 }).then(() => true, () => false)) return x; } await new Promise((r) => setTimeout(r, 250)); } throw new Error('ningún «Confirmar» recibe el toque: ' + l); };
-async function confirmar(p, neg, num) { await p.goto(`${B}/panel/${neg}/hoy?det=insc:${num}`); await (await ultimaVisible(p.getByRole('button', { name: 'Confirmar', exact: true }))).click(); await espera(() => sql(`select status from operations where number = '${num}'`), 'confirmed'); }
+async function confirmar(p, neg, num) { await p.goto(`${B}/panel/${neg}/hoy?det=insc:${num}`); await (await ultimaVisible(detalle(p).getByRole('button', { name: 'Confirmar', exact: true }))).click(); await espera(() => sql(`select status from operations where number = '${num}'`), 'confirmed'); }
 (async () => {
   // Precondición propia (tarjetaPropia): la matrícula se retiene en la tarjeta de Marisol; en una base nueva no tiene ninguna (anchos, 18 nov).
   require('../lib/negocio-nuevo.cjs').tarjeta('5705550122');

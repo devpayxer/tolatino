@@ -1,5 +1,6 @@
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process');
+const { detalle } = require('../lib/detalle.cjs'); // el detalle del panel (en el iPad es una ventana sobre Hoy, que tiene los mismos botones)
 const OUT = ENT.S + '/cap/', B = ENT.B, BIZ = 'sabor-dominicano', P = '/panel/' + BIZ;
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"')}"`).toString().trim();
 const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(), [u, b]);
@@ -45,9 +46,9 @@ const op = (n, c = "status") => sql(`select ${c} from operations where number='$
   sql(`update operations set scheduled_at = date_trunc('hour', now()) + interval '30 minutes' where number='${n1}'`);
   await d.goto(B + P + `/hoy?det=rsv:${n1}`); await d.getByText('HISTORIAL').first().waitFor();
   await shot(d, 'p2-detalle-d.png');
-  await d.getByText('Llegaron · en su mesa').first().click(); await d.getByText('Anotado · en su mesa.').waitFor();
+  await detalle(d).getByText('Llegaron · en su mesa').first().click(); await d.getByText('Anotado · en su mesa.').waitFor();
   ok(op(n1, "status||'|'||coalesce(status_detail,'-')") === 'confirmed|seated', 'Llegaron → sentados');
-  await d.getByText('Se fueron · mesa libre').first().click(); await d.getByText('Anotado · mesa libre.').waitFor();
+  await detalle(d).getByText('Se fueron · mesa libre').first().click(); await d.getByText('Anotado · mesa libre.').waitFor();
   ok(op(n1) === 'done', 'Se fueron → terminada');
   ok(+sql(`select count(*) from audit_entries where action like 'reserva.%' and at > now() - interval '5 minutes'`) >= 5, 'auditoría de cada paso');
 

@@ -1,5 +1,6 @@
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process'); const crypto = require('crypto');
+const { detalle } = require('../lib/detalle.cjs'); // el detalle del panel (en el iPad es una ventana sobre Hoy, que tiene los mismos botones)
 const OUT = ENT.S + '/cap/', B = ENT.B, BIZ = 'sabor-dominicano', P = '/panel/' + BIZ;
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`).toString().trim();
 const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(), [u, b]);
@@ -73,12 +74,12 @@ const restaurar = () => { try { sql(`update business_hours set ranges='[["11:00"
   ok(await espera(() => pago(n1).split('|')[0], 'captured') === 'captured', 'aceptar → cobrado');
   ok(sql(`select s.status || '|' || s.captured_cents from sim_intents s join payments p on p.stripe_payment_intent = s.id join operations o on o.id = p.operation_id where o.number = '${n1}'`) === `succeeded|${tot}`, 'la pasarela (simulador) lo cobró');
   // 5 · Devolución parcial del dueño
-  await d.goto(B + P + '/hoy?det=ped:' + n1); await clic(d.getByText('Devolver dinero', { exact: true }));
+  await d.goto(B + P + '/hoy?det=ped:' + n1); await clic(detalle(d).getByText('Devolver dinero', { exact: true }));
   await (await vis(d.getByRole('textbox').filter({ hasText: '' }).first()));
   const campos = d.locator('aside[data-screen-label="Panel v2 · detalle"] input, aside[data-screen-label="Panel v2 · detalle"] textarea');
   await campos.nth(0).fill('2.00'); await campos.nth(1).fill('Faltó la salsa');
   await d.screenshot({ path: OUT + 'd7-devolver-d.png' });
-  await clic(d.getByText('Devolver $2', { exact: true })); await d.getByText(/Devuelto\. El cliente ya lo sabe/).first().waitFor();
+  await clic(detalle(d).getByText('Devolver $2', { exact: true })); await d.getByText(/Devuelto\. El cliente ya lo sabe/).first().waitFor();
   ok(pago(n1) === `partially_refunded|${tot}|${Math.round(sub * 0.1)}|200`, 'devolución parcial de $2.00');
   ok(sql(`select count(*) from notifications where user_id = ${MARISOL} and tpl = 'pay_refund' and created_at >= '${T0}'`) === '1', 'el cliente recibe «Te devolvimos dinero»');
   ok(sql(`select count(*) from audit_entries where action = 'pedido.devolver' and at > now() - interval '1 minute'`) !== '0', 'auditado');

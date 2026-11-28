@@ -4,6 +4,7 @@
 // primera clase gratis una vez · tres familias por el último cupo → una.
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const { chromium } = require('playwright'); const { execSync } = require('child_process');
+const { detalleOPagina } = require('../lib/detalle.cjs'); // el detalle del panel (en el iPad es una ventana sobre Hoy, que tiene los mismos botones)
 const OUT = ENT.S + '/cap/', B = ENT.B;
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`).toString().trim();
 const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(), [u, b]);
@@ -80,12 +81,12 @@ async function inscribir(p, neg, svc, o = {}) {
   await edu.goto(`${B}/panel/${EDU}/hoy`); await edu.getByText(/INSCRIPCIONES QUE ESPERAN TU RESPUESTA/).first().waitFor(); ok(true, 'Hoy: la inscripción espera respuesta');
   await edu.goto(`${B}/panel/${EDU}/hoy?det=insc:${I1}`); await edu.getByText('PLAN DE PAGOS · POR ESCRITO · SE PAGA EN TU LUGAR').first().waitFor();
   await edu.screenshot({ path: OUT + 'e4e-panel-det-m.png', fullPage: true });
-  await clic(edu.getByRole('button', { name: 'Confirmar', exact: true }));
+  await clic(detalleOPagina(edu).getByRole('button', { name: 'Confirmar', exact: true }));
   ok(await espera(() => st(I1) === 'confirmed' && pay(I1) === 'captured:5500:0'), 'confirmar → se cobra la matrícula');
   ok(sql(`select count(*) from notifications n join users u on u.id = n.user_id where u.phone = '+15705550122' and n.ref_id = '${I1}' and n.tpl = 'insc_ok'`) === '1', 'le llega «Inscripción confirmada»');
   // Marcar una cuota del plan pagada en la escuela.
   await edu.goto(`${B}/panel/${EDU}/hoy?det=insc:${I1}`); await edu.getByText('PLAN DE PAGOS · POR ESCRITO · SE PAGA EN TU LUGAR').first().waitFor();
-  await clic(edu.getByRole('button', { name: 'Marcar pagado' }));
+  await clic(detalleOPagina(edu).getByRole('button', { name: 'Marcar pagado' }));
   ok(await espera(() => sql(`select count(*) from plan_marks m join operations o on o.id = m.operation_id where o.number = '${I1}'`) === '1'), 'la escuela marca la cuota 1 pagada (solo inserción)');
   // Cancelar antes de empezar → devolución completa y el cupo vuelve.
   await cli.goto(`${B}/insc/${I1}`); await cli.getByText('CONFIRMADA').first().waitFor();
@@ -96,7 +97,7 @@ async function inscribir(p, neg, svc, o = {}) {
 
   // 2 · No hay cupo → se libera todo.
   const I2 = await inscribir(cli, EDU, CIU);
-  await edu.goto(`${B}/panel/${EDU}/hoy?det=insc:${I2}`); await clic(edu.getByRole('button', { name: 'No hay cupo' }));
+  await edu.goto(`${B}/panel/${EDU}/hoy?det=insc:${I2}`); await clic(detalleOPagina(edu).getByRole('button', { name: 'No hay cupo' }));
   ok(await espera(() => st(I2) === 'declined' && pay(I2) === 'released:5500:0' && booked(G1) === 0), '«No hay cupo» → se libera la matrícula y el cupo');
 
   // 3 · Vence a las 24 h sin respuesta (reloj movido) → se libera.
@@ -106,8 +107,8 @@ async function inscribir(p, neg, svc, o = {}) {
 
   // 4 · Otro grupo: se propone, el cupo se mueve; aceptar → se cobra. Y otro grupo rechazado → se libera.
   const I4 = await inscribir(cli, EDU, CIU);
-  await edu.goto(`${B}/panel/${EDU}/hoy?det=insc:${I4}`); await clic(edu.getByRole('button', { name: 'Otro grupo' }));
-  await clic(edu.getByText(/^Prueba Sáb 9 AM ·/));
+  await edu.goto(`${B}/panel/${EDU}/hoy?det=insc:${I4}`); await clic(detalleOPagina(edu).getByRole('button', { name: 'Otro grupo' }));
+  await clic(detalleOPagina(edu).getByText(/^Prueba Sáb 9 AM ·/));
   ok(await espera(() => st(I4) === 'change_proposed' && booked(G1) === 0 && booked(G2) === 1), 'otro grupo: el cupo pasa al grupo propuesto');
   await cli.goto(`${B}/insc/${I4}`); await cli.getByText('TE PROPONEN UN CAMBIO').first().waitFor();
   await clic(cli.getByRole('button', { name: 'Aceptar', exact: true }));
@@ -121,8 +122,8 @@ async function inscribir(p, neg, svc, o = {}) {
   ok(await espera(() => st(I4).startsWith('cancelled') && pay(I4) === 'captured:5500:0'), 'cancelar después de empezar → la matrícula se queda (sin devolución)');
 
   const I5 = await inscribir(cli, EDU, CIU);
-  await edu.goto(`${B}/panel/${EDU}/hoy?det=insc:${I5}`); await clic(edu.getByRole('button', { name: 'Otro grupo' }));
-  await clic(edu.getByText(/^Prueba Sáb 9 AM ·/));
+  await edu.goto(`${B}/panel/${EDU}/hoy?det=insc:${I5}`); await clic(detalleOPagina(edu).getByRole('button', { name: 'Otro grupo' }));
+  await clic(detalleOPagina(edu).getByText(/^Prueba Sáb 9 AM ·/));
   ok(await espera(() => st(I5) === 'change_proposed'), 'otro grupo propuesto');
   await cli.goto(`${B}/insc/${I5}`); await clic(cli.getByRole('button', { name: 'No me sirve' }));
   ok(await espera(() => st(I5) === 'cancelled' && pay(I5) === 'released:5500:0' && booked(G1) === 0 && booked(G2) === 0), '«No me sirve» → se libera la matrícula y el cupo propuesto');
@@ -133,7 +134,7 @@ async function inscribir(p, neg, svc, o = {}) {
   sql(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, is_default, status, simulated) select u.id, 'pm_sim_visa_4242_e4e00002', 'visa', '4242', '12/30', true, 'active', true from users u where u.phone = '+15705550299' and not exists (select 1 from payment_methods pm where pm.user_id = u.id and pm.status = 'active')`);
   const tieneTarjeta = sql(`select count(*) from payment_methods pm join users u on u.id = pm.user_id where u.phone = '+15705550299' and pm.status = 'active'`) !== '0';
   const Bn = tieneTarjeta ? await inscribir(p2, EDU, CIU, { grupo: 'Prueba Sáb 9 AM' }) : null;
-  for (const n of [A, Bn].filter(Boolean)) { await edu.goto(`${B}/panel/${EDU}/hoy?det=insc:${n}`); await clic(edu.getByRole('button', { name: 'Confirmar', exact: true })); await espera(() => pay(n).startsWith('captured')); }
+  for (const n of [A, Bn].filter(Boolean)) { await edu.goto(`${B}/panel/${EDU}/hoy?det=insc:${n}`); await clic(detalleOPagina(edu).getByRole('button', { name: 'Confirmar', exact: true })); await espera(() => pay(n).startsWith('captured')); }
   await edu.goto(`${B}/panel/${EDU}/vendes/inscripciones`); await edu.getByText('GRUPOS').first().waitFor();
   await edu.screenshot({ path: OUT + 'e4e-panel-insc-m.png', fullPage: true });
   await clic(edu.getByText(/Preparación para ciudadanía · Prueba Sáb 9 AM/));
@@ -153,7 +154,7 @@ async function inscribir(p, neg, svc, o = {}) {
   ok(!!(await vis(nin.getByText('Valentina'))), 'el panel del lugar ve el nombre del niño');
   ok(Number(sql(`select count(*) from audit_entries where action = 'insc.ver_nino' and target_id = '${N1}'`)) >= 1, 'cada vista de los datos del niño queda en la auditoría');
   await nin.screenshot({ path: OUT + 'e4e-nino-panel-m.png', fullPage: true });
-  await clic(nin.getByRole('button', { name: 'Confirmar', exact: true }));
+  await clic(detalleOPagina(nin).getByRole('button', { name: 'Confirmar', exact: true }));
   ok(await espera(() => st(N1) === 'confirmed'), 'la guardería confirma');
   ok(sql(`select count(*) from notifications n where n.ref_id = '${N1}' and (n.body::text ilike '%Valentina%' or n.title::text ilike '%Valentina%')`) === '0', 'ningún aviso lleva el nombre del niño');
   // 9b-1 · Las bandas de edad salen de la base (antes «4» fijo: una base vieja tenía la de nin4b; la semilla trae 3).
@@ -162,18 +163,18 @@ async function inscribir(p, neg, svc, o = {}) {
 
   // 8 · Membresía: inscribirse $0 → confirmar → «Cancelar mi membresía» = baja pedida → el gimnasio confirma → constancia.
   const M1 = await inscribir(cli, GYM, MEMB);
-  await gym.goto(`${B}/panel/${GYM}/hoy?det=insc:${M1}`); await clic(gym.getByRole('button', { name: 'Confirmar', exact: true }));
+  await gym.goto(`${B}/panel/${GYM}/hoy?det=insc:${M1}`); await clic(detalleOPagina(gym).getByRole('button', { name: 'Confirmar', exact: true }));
   ok(await espera(() => st(M1).startsWith('confirmed') && pay(M1) === 'none'), 'membresía confirmada sin nada en la tarjeta');
   await cli.goto(`${B}/insc/${M1}`); await clic(cli.getByRole('button', { name: 'Cancelar mi membresía' }));
   await clic(cli.getByRole('button', { name: 'Sí, cancelar' }));
   ok(await espera(() => st(M1) === 'confirmed:cancel_req'), 'la baja queda pedida con fecha y hora');
   await cli.getByText('CANCELACIÓN PEDIDA').first().waitFor(); await cli.screenshot({ path: OUT + 'e4e-baja-m.png', fullPage: true });
   await gym.goto(`${B}/panel/${GYM}/hoy`); await gym.getByText(/CANCELACIONES DE MEMBRESÍA PEDIDAS/).first().waitFor();
-  await gym.goto(`${B}/panel/${GYM}/hoy?det=insc:${M1}`); await clic(gym.getByRole('button', { name: 'Confirmar la cancelación' }));
+  await gym.goto(`${B}/panel/${GYM}/hoy?det=insc:${M1}`); await clic(detalleOPagina(gym).getByRole('button', { name: 'Confirmar la cancelación' }));
   ok(await espera(() => st(M1) === 'cancelled' && sql(`select count(*) from notifications where ref_id = '${M1}' and tpl = 'insc_cancelada'`) === '1'), 'el gimnasio confirma → CANCELADA y le llega la constancia');
   // A las 72 h sin confirmar, queda sola.
   const M2 = await inscribir(cli, GYM, MEMB);
-  await gym.goto(`${B}/panel/${GYM}/hoy?det=insc:${M2}`); await clic(gym.getByRole('button', { name: 'Confirmar', exact: true })); await espera(() => st(M2).startsWith('confirmed'));
+  await gym.goto(`${B}/panel/${GYM}/hoy?det=insc:${M2}`); await clic(detalleOPagina(gym).getByRole('button', { name: 'Confirmar', exact: true })); await espera(() => st(M2).startsWith('confirmed'));
   await cli.goto(`${B}/insc/${M2}`); await clic(cli.getByRole('button', { name: 'Cancelar mi membresía' })); await clic(cli.getByRole('button', { name: 'Sí, cancelar' }));
   await espera(() => st(M2) === 'confirmed:cancel_req');
   sql(`update operations set details = details || jsonb_build_object('cancel_req_at', (now() - interval '73 hours')::text) where number = '${M2}'`); barrer();

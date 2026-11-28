@@ -12,7 +12,7 @@ const vis = async (l) => { const n = await l.count(); for (let i = 0; i < n; i++
 const clic = async (l) => { for (let i = 0; i < 40; i++) { const x = await vis(l); if (x) return x.click(); await new Promise((r) => setTimeout(r, 250)); } throw new Error('no visible: ' + l + ' · la página dice: ' + (await l.page().locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300)); };
 const verV = async (l) => { for (let i = 0; i < 60; i++) { if (await vis(l)) return true; await new Promise((r) => setTimeout(r, 250)); } throw new Error('no visible: ' + l + ' · la página dice: ' + (await l.page().locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 300)); };
 // 28 nov · Lo que se toca en el detalle del panel, DENTRO del detalle (entre 1024 y 1199 es una ventana sobre Hoy, que tiene sus propios botones debajo).
-const detalle = (p) => p.locator('[data-screen-label="Panel v2 · detalle"]');
+const { detalle } = require('../lib/detalle.cjs');
 const espera = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f(); if (x === v) return x; await new Promise((r) => setTimeout(r, 250)); } return x; };
 async function pedir(m) {
   await m.goto(B + `/n/${L}?tab=svc`); await clic(m.getByText('Consulta de inmigración', { exact: true }));

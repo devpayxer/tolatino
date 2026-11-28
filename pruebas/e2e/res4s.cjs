@@ -8,6 +8,7 @@ const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y sec
 // Con la operación todavía viva la hoja no trae esa razón (Cancelar, Otra hora, Otra cosa): ahí se sigue como «ya pasé por la hoja».
 const pasarHoja = async (p) => { await p.waitForLoadState('networkidle'); const r = p.getByText(/^(Algo no está bien|Algo no salió bien)$/); if (await r.count()) { await r.first().click(); await p.waitForURL(/de=compa/); } else if (!/de=compa/.test(p.url())) await p.goto(p.url() + (p.url().includes('?') ? '&' : '?') + 'de=compa'); };
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process');
+const { detalle } = require('../lib/detalle.cjs'); // el detalle del panel (en el iPad es una ventana sobre Hoy, que tiene los mismos botones)
 const OUT = ENT.S + '/cap/', B = ENT.B, M = 'supermercado-la-cosecha', T = 'boutique-yaritza', FOTO = ENT.rec('fotos') + '/portada.jpg';
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`).toString().trim();
 const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(), [u, b]);
@@ -82,8 +83,8 @@ const AY = (n, col) => sql(`select ${col} from help_requests h join operations o
   await pg.getByRole('radio', { name: /^(LUN|MAR|MIÉ|JUE|VIE|SÁB|DOM) /, disabled: false }).first().click();
   await clic(pg.locator('[role="radio"]:not([aria-disabled="true"])').filter({ hasText: /^\d{1,2}(:\d\d)? [AP]M$/ }).first());
   await clic(m.getByRole('button', { name: 'Continuar' })); await clic(m.getByRole('button', { name: 'Apartar', exact: true })); await m.waitForURL(/\/apartado\/A-\d+/); const AP = m.url().split('/apartado/')[1];
-  await ht.goto(B + `/panel/${T}/hoy?det=apt:${AP}`); await clic(ht.getByRole('button', { name: 'Lo tengo · guárdalo' })); await ht.waitForTimeout(600);
-  await ht.goto(B + `/panel/${T}/hoy?det=apt:${AP}`); await clic(ht.getByRole('button', { name: 'Lo recogió' })); await ht.getByText('Listo: recogido.').first().waitFor();
+  await ht.goto(B + `/panel/${T}/hoy?det=apt:${AP}`); await clic(detalle(ht).getByRole('button', { name: 'Lo tengo · guárdalo' })); await ht.waitForTimeout(600);
+  await ht.goto(B + `/panel/${T}/hoy?det=apt:${AP}`); await clic(detalle(ht).getByRole('button', { name: 'Lo recogió' })); await ht.getByText('Listo: recogido.').first().waitFor();
   await m.goto(B + `/apartado/${AP}`); await clic(m.getByRole('button', { name: 'Ayuda con la compra' })); await m.waitForURL(/\/ayuda(\?|$)/); await pasarHoja(m);
   const g = m.locator('[data-pantalla="APP-NEG-CITA-AYUDA"]'); await g.getByText('¿Qué pasó?').first().waitFor();
   ok((await g.locator('[data-screen-label="Ayuda con la cita · qué pasó"]').getByRole('button').count()) === 6, 'ayuda con la compra: 6 motivos de la tienda');

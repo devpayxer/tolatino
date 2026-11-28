@@ -4,6 +4,7 @@
 // salió · llegó).
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process');
+const { detalle } = require('../lib/detalle.cjs'); // el detalle del panel (en el iPad es una ventana sobre Hoy, que tiene los mismos botones)
 const OUT = ENT.S + '/cap/', B = ENT.B, E = 'envios-quisqueya-cargo', MU = 'mudanzas-el-primo';
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`).toString().trim();
 // 9b-1 · Los servicios por su nombre (antes los ids 876 y 879 de una base vieja: en una base nueva son otros).
@@ -58,15 +59,15 @@ const pay = (n) => sql(`select o.status || '|' || coalesce(p.status, '-') || '|'
   await y.goto(B + `/panel/${E}/hoy?det=viaje:${C1}`); await y.getByText(/ENVÍO DE CAJA/).first().waitFor();
   ok(await espera(y.getByText(/Ana Rodríguez Testigo · \+1 809 555 0101/)) && await espera(y.getByText(/El destinatario es privado/)), 'el panel ve el destinatario (privado)');
   await y.screenshot({ path: OUT + 'z3-panel-caja-d.png', fullPage: true });
-  await clic(y.getByRole('button', { name: 'Confirmar', exact: true })); await y.getByText(/Confirmado: se cobró/).first().waitFor();
+  await clic(detalle(y).getByRole('button', { name: 'Confirmar', exact: true })); await y.getByText(/Confirmado: se cobró/).first().waitFor();
   ok(await esperaV(() => pay(C1), 'confirmed|captured|17000|0') === 'confirmed|captured|17000|0', 'confirmado: cobrado $170');
-  await y.goto(B + `/panel/${E}/hoy?det=viaje:${C1}`); await clic(y.getByRole('button', { name: 'Recogida hecha' })); await y.getByText(/sabe que la recogiste/).first().waitFor();
+  await y.goto(B + `/panel/${E}/hoy?det=viaje:${C1}`); await clic(detalle(y).getByRole('button', { name: 'Recogida hecha' })); await y.getByText(/sabe que la recogiste/).first().waitFor();
   await m.goto(B + `/viaje/${C1}`); ok(await espera(m.getByText('CAJA RECOGIDA')) && !(await vis(m.getByRole('button', { name: 'Cancelar el viaje' }))), 'CAJA RECOGIDA y ya no se cancela');
   await y.goto(B + `/panel/${E}/hoy?det=viaje:${C1}`); await llenar(y.getByPlaceholder('QC-12345'), 'QC-77881');
-  await clic(y.getByRole('button', { name: 'Salió del almacén' })); await y.getByText(/le mandamos el rastreo/).first().waitFor();
+  await clic(detalle(y).getByRole('button', { name: 'Salió del almacén' })); await y.getByText(/le mandamos el rastreo/).first().waitFor();
   await m.goto(B + `/viaje/${C1}`); ok(await espera(m.getByText('CAJA EN CAMINO')) && await espera(m.getByText(/QC-77881/)), 'CAJA EN CAMINO con el rastreo');
   await m.screenshot({ path: OUT + 'z4-caja-camino-m.png', fullPage: true });
-  await y.goto(B + `/panel/${E}/hoy?det=viaje:${C1}`); await clic(y.getByRole('button', { name: 'Entregada' })); await y.getByText(/reseña/).first().waitFor();
+  await y.goto(B + `/panel/${E}/hoy?det=viaje:${C1}`); await clic(detalle(y).getByRole('button', { name: 'Entregada' })); await y.getByText(/reseña/).first().waitFor();
   await m.goto(B + `/viaje/${C1}`); ok(await espera(m.getByText('ENTREGADA')), 'ENTREGADA');
   ok(sql(`select count(*) from notifications where body::text like '%Testigo%' or title::text like '%Testigo%'`) === '0', 'el destinatario no sale en ningún aviso');
   const pub = await (await b.newContext()).newPage(); await pub.goto(B + `/n/${E}`); ok(!(await pub.content()).includes('Testigo'), 'ni en la página pública');
@@ -94,7 +95,7 @@ const pay = (n) => sql(`select o.status || '|' || coalesce(p.status, '-') || '|'
   const mandar = async (num, dol, nuevo) => {
     await r.goto(B + `/panel/${MU}/hoy?det=viaje:${num}`); await r.getByText('SUS FOTOS').first().waitFor();
     await llenar(r.getByPlaceholder('650'), String(dol)); await llenar(r.getByPlaceholder(/Camión, 3 personas/), 'Camión de 20 pies, 3 personas, mantas y peajes');
-    await clic(r.getByRole('button', { name: nuevo ? 'Mandar precio nuevo' : 'Mandar el precio cerrado' })); await r.getByText(/Precio mandado/).first().waitFor().catch(async (e) => { await r.screenshot({ path: OUT + 'dbg-precio.png', fullPage: true }); throw e; });
+    await clic(detalle(r).getByRole('button', { name: nuevo ? 'Mandar precio nuevo' : 'Mandar el precio cerrado' })); await r.getByText(/Precio mandado/).first().waitFor().catch(async (e) => { await r.screenshot({ path: OUT + 'dbg-precio.png', fullPage: true }); throw e; });
   };
   await r.goto(B + `/panel/${MU}/hoy?det=viaje:${M1}`); await r.getByText('SUS FOTOS').first().waitFor(); await r.screenshot({ path: OUT + 'z7-panel-mudanza-d.png', fullPage: true });
   await mandar(M1, 650, false);
@@ -123,13 +124,13 @@ const pay = (n) => sql(`select o.status || '|' || coalesce(p.status, '-') || '|'
 
   // ── 7. «No lo hacemos» ──
   const M4 = await pedirMud(false);
-  await r.goto(B + `/panel/${MU}/hoy?det=viaje:${M4}`); await clic(r.getByRole('button', { name: 'No lo hacemos' })); await r.getByText(/No se cobró nada/).first().waitFor();
+  await r.goto(B + `/panel/${MU}/hoy?det=viaje:${M4}`); await clic(detalle(r).getByRole('button', { name: 'No lo hacemos' })); await r.getByText(/No se cobró nada/).first().waitFor();
   await m.goto(B + `/viaje/${M4}`); ok(await espera(m.getByText('NO LO HACEN')), '«No lo hacemos»: NO LO HACEN');
 
   // ── 8. La mudanza confirmada: salió · llegó ──
   // 9b-1 · «Salió» y «Llegó» exactos: la reseña de un viaje («Salió casi a la hora…», de res4z) también es un botón y se tomaba primero.
-  await r.goto(B + `/panel/${MU}/hoy?det=viaje:${M1}`); await clic(r.getByRole('button', { name: 'Salió', exact: true })); await r.getByText(/va en camino/).first().waitFor();
-  await r.goto(B + `/panel/${MU}/hoy?det=viaje:${M1}`); await clic(r.getByRole('button', { name: 'Llegó', exact: true })); await r.getByText(/reseña/).first().waitFor();
+  await r.goto(B + `/panel/${MU}/hoy?det=viaje:${M1}`); await clic(detalle(r).getByRole('button', { name: 'Salió', exact: true })); await r.getByText(/va en camino/).first().waitFor();
+  await r.goto(B + `/panel/${MU}/hoy?det=viaje:${M1}`); await clic(detalle(r).getByRole('button', { name: 'Llegó', exact: true })); await r.getByText(/reseña/).first().waitFor();
   ok(sql(`select status from operations where number = '${M1}'`) === 'done', 'mudanza: salió y llegó');
   await m.goto(B + `/viaje/${M1}`); ok(await espera(m.getByText('LLEGASTE')), 'el cliente: LLEGASTE');
 

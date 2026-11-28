@@ -20,7 +20,7 @@ const clic = async (l) => { for (let i = 0; i < 24; i++) { const x = await vis(l
 // 28 nov · Lo que se toca en el detalle del panel, DENTRO del detalle: entre 1024 y 1199 de ancho (el iPad, 1194) el detalle es una ventana encima de
 // Hoy, y la fila de Hoy tiene su propio «Confirmar» debajo; el primero «visible» era ese, tapado por la ventana (CI 45746724935: «… subtree intercepts
 // pointer events» hasta vencer). En escritorio ancho el detalle es la columna de la derecha: el mismo [data-screen-label].
-const detalle = (p) => p.locator('[data-screen-label="Panel v2 · detalle"]');
+const { detalle } = require('../lib/detalle.cjs');
 const espera = async (f, v) => { let x; for (let i = 0; i < 48; i++) { x = f(); if (x === v) return x; await new Promise((r) => setTimeout(r, 250)); } return x; };
 const ve = async (l) => { for (let i = 0; i < 40; i++) { if (await vis(l)) return true; await new Promise((r) => setTimeout(r, 250)); } return false; };
 const barrer = () => execSync(`curl -s -X POST -H 'x-barrido-token: ${ENT.TOK}' ${B}/api/interno/barrido`).toString();

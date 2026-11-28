@@ -3,6 +3,7 @@
 // 10 %: tarjeta + tienda), terminar de pagar → listo → lo recogió; no lo tiene → se libera el abono.
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process');
+const { detalle } = require('../lib/detalle.cjs'); // el detalle del panel (en el iPad es una ventana sobre Hoy, que tiene los mismos botones)
 const OUT = ENT.S + '/cap/', B = ENT.B, T = 'boutique-yaritza';
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`).toString().trim();
 const sqlErr = (q) => { try { sql(q); return null; } catch (e) { return String(e.stderr || e.message); } };
@@ -66,8 +67,8 @@ const PAYS = (n) => sql(`select string_agg(p.kind || case when p.kind = 'balance
 
   // ── 2. La tienda confirma → se cobra el abono y empieza el calendario ──
   await det(A1); ok(await espera(h.getByText(/Es un plan: al confirmar se cobra el abono de \$64/)), 'panel: es un plan');
-  ok(!(await vis(h.getByRole('button', { name: 'Falta uno' }))), 'un plan no ofrece «Falta uno»');
-  await clic(h.getByRole('button', { name: 'Lo tengo · guárdalo' })); await h.waitForTimeout(800);
+  ok(!(await vis(detalle(h).getByRole('button', { name: 'Falta uno' }))), 'un plan no ofrece «Falta uno»');
+  await clic(detalle(h).getByRole('button', { name: 'Lo tengo · guárdalo' })); await h.waitForTimeout(800);
   ok(PLAN(A1, 'lp.status') === 'active' && PAYS(A1) === 'deposit:captured:6400:0' && LP(A1).startsWith('0:paid:app,1:due'), 'confirmado: abono cobrado, plan activo');
   ok(sql(`select count(*) from notifications where tpl = 'lay_abono' and ref_id = '${A1}'`) === '1', 'aviso: plan confirmado');
 
@@ -75,7 +76,7 @@ const PAYS = (n) => sql(`select string_agg(p.kind || case when p.kind = 'balance
   await m.goto(B + `/apartado/${A1}`); await m.getByText('TU PLAN').first().waitFor(); await m.screenshot({ path: OUT + 'l5-plan-m.png', fullPage: true });
   await clic(m.getByRole('button', { name: 'Pagar $64' })); ok(await espera(m.getByText('Listo: pagaste $64')), 'cliente: pagó $64 en la app');
   ok(LP(A1).startsWith('0:paid:app,1:paid:app,2:due') && PAYS(A1) === 'deposit:captured:6400:0,balance1:captured:6400:0', 'pago 1 cobrado en el acto');
-  await det(A1); await clic(h.getByRole('button', { name: /Pagó en la tienda · \$64/ })); await h.getByText('Listo: pago anotado.').first().waitFor();
+  await det(A1); await clic(detalle(h).getByRole('button', { name: /Pagó en la tienda · \$64/ })); await h.getByText('Listo: pago anotado.').first().waitFor();
   ok(LP(A1).startsWith('0:paid:app,1:paid:app,2:waived:store,3:due'), 'pago 2: pagó en la tienda (sin cobro en la app)');
   await h.screenshot({ path: OUT + 'l6-panel-plan-d.png', fullPage: true });
 
@@ -83,7 +84,7 @@ const PAYS = (n) => sql(`select string_agg(p.kind || case when p.kind = 'balance
   sql(`update layaway_payments set due_at = now() - interval '15 days' where seq = 3 and plan_id = (select lp.id from layaway_plans lp join operations o on o.id = lp.operation_id where o.number = '${A1}')`);
   await m.goto(B + `/apartado/${A1}`); ok(await espera(m.getByText('PAGO ATRASADO')), 'cliente: pago atrasado');
   ok(PLAN(A1, 'lp.status') === 'late' && sql(`select count(*) from notifications where tpl = 'lay_atrasado' and ref_id = '${A1}'`) === '1', 'plan atrasado y aviso');
-  await det(A1); await clic(h.getByRole('button', { name: 'Cancelar el plan' })); await h.getByText(/Listo: plan cancelado/).first().waitFor();
+  await det(A1); await clic(detalle(h).getByRole('button', { name: 'Cancelar el plan' })); await h.getByText(/Listo: plan cancelado/).first().waitFor();
   ok(PLAN(A1, "lp.status || '|' || lp.fee_kept_cents || '|' || o.status") === 'cancelled|1920|cancelled', 'cancelado: cargo $19.20');
   ok(sql(`select sum(r.amount_cents) from refunds r join payments p on p.id = r.payment_id join operations o on o.id = p.operation_id where o.number = '${A1}'`) === '10880', 'vuelven $108.80 a la tarjeta (lo cobrado en la app menos el cargo)');
   ok(sql(`select count(*) from notifications where tpl = 'lay_cancelado' and ref_id = '${A1}' and body like '%la tienda te devuelve \$64%'`) === '1', 'aviso: la tienda te devuelve $64 de lo pagado en la tienda');
@@ -91,18 +92,18 @@ const PAYS = (n) => sql(`select string_agg(p.kind || case when p.kind = 'balance
 
   // ── 5. Pagarlo todo → listo para recoger → lo recogió ──
   await tomarPlan(false); const A2 = await mandarPlan(false);
-  await det(A2); await clic(h.getByRole('button', { name: 'Lo tengo · guárdalo' })); await h.waitForTimeout(800);
+  await det(A2); await clic(detalle(h).getByRole('button', { name: 'Lo tengo · guárdalo' })); await h.waitForTimeout(800);
   await m.goto(B + `/apartado/${A2}`);
   for (let i = 1; i <= 4; i++) { await clic(m.getByRole('button', { name: 'Pagar $64' })); await m.waitForTimeout(400); await espera(m.getByText(/Listo: pagaste|Terminaste de pagar/)); await m.goto(B + `/apartado/${A2}`); }
   ok(PLAN(A2, 'lp.status') === 'paid' && await espera(m.getByText('LISTO PARA RECOGER')), 'pagó todo: listo para recoger');
   ok(sql(`select sum(amount_cents) from payments p join operations o on o.id = p.operation_id where o.number = '${A2}' and p.status = 'captured'`) === '32000', 'Σ pagos = total ($320), nunca más');
   ok(sql(`select count(*) from notifications where tpl = 'lay_listo' and ref_id = '${A2}'`) === '1', 'aviso: terminaste de pagar');
-  await det(A2); await clic(h.getByRole('button', { name: 'Lo recogió' })); await h.getByText('Listo: recogido.').first().waitFor();
+  await det(A2); await clic(detalle(h).getByRole('button', { name: 'Lo recogió' })); await h.getByText('Listo: recogido.').first().waitFor();
   ok(O2(A2) === 'done', 'lo recogió');
 
   // ── 6. No lo tiene → se libera el abono ──
   await tomarPlan(false); const A3 = await mandarPlan(false);
-  await det(A3); await clic(h.getByRole('button', { name: 'No lo tengo' })); await h.waitForTimeout(800);
+  await det(A3); await clic(detalle(h).getByRole('button', { name: 'No lo tengo' })); await h.waitForTimeout(800);
   ok(PAYS(A3) === 'deposit:released:6400:0' && PLAN(A3, 'lp.status') === 'declined', 'no lo tiene: abono liberado, plan cerrado');
 
   ok(err.length === 0, 'sin errores en el navegador' + (err.length ? ': ' + err.join(' | ') : ''));

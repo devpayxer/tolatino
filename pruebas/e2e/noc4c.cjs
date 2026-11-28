@@ -3,6 +3,7 @@
 // sin identificación), «pasó la noche» a las 6 AM, el SMS de cover y tres clientes por la última mesa VIP (pasa uno).
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const { chromium } = require('playwright'); const { execSync } = require('child_process');
+const { detalleOPagina } = require('../lib/detalle.cjs'); // el detalle del panel (en el iPad es una ventana sobre Hoy, que tiene los mismos botones)
 const OUT = ENT.S + '/cap/', B = ENT.B, NEG = 'la-terraza-night';
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`).toString().trim();
 const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(), [u, b]);
@@ -70,7 +71,7 @@ async function reservar(p, svc, { pax = 2, card = true, horasMin = 1 } = {}) {
   ok(!!(await vis(neg.getByText(/ESPERAN TU RESPUESTA/).first())), 'Hoy: la mesa espera respuesta');
   await neg.goto(`${B}/panel/${NEG}/hoy?det=noche:${M1}`); await neg.getByText('SI CONFIRMAS, QUEDAN').first().waitFor();
   await neg.screenshot({ path: OUT + 'n4c-panel-det-m.png', fullPage: true });
-  await clic(neg.getByRole('button', { name: 'Confirmar', exact: true }));
+  await clic(detalleOPagina(neg).getByRole('button', { name: 'Confirmar', exact: true }));
   ok(await espera(() => st(M1) === 'confirmed' && pay(M1) === 'captured:5000:0'), 'confirmar → se cobra el depósito');
   await cli.goto(`${B}/noche/${M1}`); await cli.getByText('MESA CONFIRMADA').first().waitFor();
   ok(!!(await vis(cli.getByText('CÓDIGO PARA LA PUERTA'))), 'mesa confirmada: el cliente ve su código');
@@ -87,7 +88,7 @@ async function reservar(p, svc, { pax = 2, card = true, horasMin = 1 } = {}) {
   // 3 · No hay mesa → se libera.
   const M2 = await reservar(cli, MESA, { pax: 2 });
   await neg.goto(`${B}/panel/${NEG}/hoy?det=noche:${M2}`); await neg.getByText('SI CONFIRMAS, QUEDAN').first().waitFor();
-  await clic(neg.getByRole('button', { name: 'No hay mesa' }));
+  await clic(detalleOPagina(neg).getByRole('button', { name: 'No hay mesa' }));
   ok(await espera(() => st(M2) === 'declined' && pay(M2) === 'released:5000:0'), 'no hay mesa → depósito liberado');
 
   // 4 · Vence sin respuesta → se libera (barrido).
@@ -98,9 +99,9 @@ async function reservar(p, svc, { pax = 2, card = true, horasMin = 1 } = {}) {
   // 5 · Otra hora → el cliente la acepta → se cobra.
   const M4 = await reservar(cli, MESA, { pax: 2, horasMin: 2 });
   await neg.goto(`${B}/panel/${NEG}/hoy?det=noche:${M4}`); await neg.getByText('SI CONFIRMAS, QUEDAN').first().waitFor();
-  await clic(neg.getByRole('button', { name: 'Otra hora' }));
+  await clic(detalleOPagina(neg).getByRole('button', { name: 'Otra hora' }));
   await neg.getByText('¿A QUÉ HORA SÍ TIENES MESA?').first().waitFor();
-  await clic(neg.getByRole('button', { name: /^\d{1,2}(:\d{2})? (PM|AM)$/, disabled: false }).last()); // una que se pueda tocar (de noche hay horas apagadas)
+  await clic(detalleOPagina(neg).getByRole('button', { name: /^\d{1,2}(:\d{2})? (PM|AM)$/, disabled: false }).last()); // una que se pueda tocar (de noche hay horas apagadas)
   ok(await espera(() => st(M4) === 'change_proposed'), 'otra hora propuesta');
   await cli.goto(`${B}/noche/${M4}`); await cli.getByText('TE PROPONEN UN CAMBIO').first().waitFor();
   await clic(cli.getByRole('button', { name: 'Aceptar esta hora' }));
@@ -121,7 +122,7 @@ async function reservar(p, svc, { pax = 2, card = true, horasMin = 1 } = {}) {
   sql(`update operations set night_date = '${hoy}'::date where number = '${L1}'`);
   const M5 = await reservar(cli, MESA, { pax: 2 });
   await neg.goto(`${B}/panel/${NEG}/hoy?det=noche:${M5}`); await neg.getByText('SI CONFIRMAS, QUEDAN').first().waitFor();
-  await clic(neg.getByRole('button', { name: 'Confirmar', exact: true }));
+  await clic(detalleOPagina(neg).getByRole('button', { name: 'Confirmar', exact: true }));
   ok(await espera(() => st(M5) === 'confirmed'), 'mesa 5 confirmada');
   sql(`update operations set night_date = '${hoy}'::date where number = '${M5}'`);
   await neg.goto(`${B}/panel/${NEG}/hoy`); await neg.getByText(/LA LISTA DE ESTA NOCHE/).first().waitFor();
@@ -131,7 +132,7 @@ async function reservar(p, svc, { pax = 2, card = true, horasMin = 1 } = {}) {
   await clic(neg.getByRole('button', { name: /Más|Aumentar|\+/ }).last()).catch(async () => { await neg.locator('[aria-label*="Más"], [aria-label*="+"]').last().click(); });
   ok(await espera(() => sql(`select details->>'in_n' from operations where number = '${L1}'`) === '1'), 'la puerta marca «entró 1 de 3» (buscando por código)');
   await neg.goto(`${B}/panel/${NEG}/hoy?det=noche:${M5}`); await neg.getByText('CÓDIGO', { exact: true }).first().waitFor();
-  await clic(neg.getByRole('button', { name: 'No entró: sin identificación' }));
+  await clic(detalleOPagina(neg).getByRole('button', { name: 'No entró: sin identificación' }));
   ok(await espera(() => st(M5) === 'done:noid' && pay(M5) === 'captured:5000:0'), 'no entró sin identificación → cerrada, el depósito se queda');
   sql(`update operations set night_date = night_date - 1 where number = '${L1}'`); barrer();
   ok(await espera(() => st(L1) === 'done:entro'), '«pasó la noche» a las 6 AM: la lista con entrada queda terminada');
@@ -139,11 +140,11 @@ async function reservar(p, svc, { pax = 2, card = true, horasMin = 1 } = {}) {
   // 7 · El local cancela una mesa → devolución completa.
   const M6 = await reservar(cli, MESA, { pax: 2 });
   await neg.goto(`${B}/panel/${NEG}/hoy?det=noche:${M6}`); await neg.getByText('SI CONFIRMAS, QUEDAN').first().waitFor();
-  await clic(neg.getByRole('button', { name: 'Confirmar', exact: true }));
+  await clic(detalleOPagina(neg).getByRole('button', { name: 'Confirmar', exact: true }));
   ok(await espera(() => pay(M6) === 'captured:5000:0'), 'mesa 6 cobrada');
-  await neg.reload(); await clic(neg.getByRole('button', { name: 'Cancelar la mesa' }));
+  await neg.reload(); await clic(detalleOPagina(neg).getByRole('button', { name: 'Cancelar la mesa' }));
   await (await vis(neg.getByPlaceholder('Ej.: evento privado esa noche'))).fill('Evento privado esa noche');
-  await clic(neg.getByRole('button', { name: 'Sí, cancelar y devolver' }));
+  await clic(detalleOPagina(neg).getByRole('button', { name: 'Sí, cancelar y devolver' }));
   ok(await espera(() => st(M6) === 'cancelled' && pay(M6) === 'refunded:5000:5000'), 'el local cancela → devolución completa');
 
   // 8 · Tres clientes por la última mesa VIP (sin depósito para no pedir tarjeta): pasa uno.

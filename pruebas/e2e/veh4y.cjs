@@ -2,6 +2,7 @@
 // salir y al volver (nunca menos), millas de más descontadas del depósito con foto del odómetro.
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process');
+const { detalle } = require('../lib/detalle.cjs'); // el detalle del panel (en el iPad es una ventana sobre Hoy, que tiene los mismos botones)
 const OUT = ENT.S + '/cap/', B = ENT.B, D = 'renta-camionetas-hzl';
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`).toString().trim();
 const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(), [u, b]);
@@ -37,9 +38,9 @@ const R = (n, col) => sql(`select ${col} from rentals r join operations o on o.i
   await clic(m.getByRole('button', { name: /^Apartar · \$/ })); await m.waitForURL(/\/renta\/T-\d+/); const T = m.url().split('/renta/')[1];
   // ── 2. Panel: sin licencia revisada ni millas, no se entrega ──
   await h.goto(B + `/panel/${D}/hoy?det=renta:${T}`); await h.getByText('ANTES DE ENTREGARLA').first().waitFor();
-  const btn = h.getByRole('button', { name: 'La recogió' });
+  const btn = detalle(h).getByRole('button', { name: 'La recogió' });
   ok(await (await vis(btn)).isDisabled() || (await (await vis(btn)).getAttribute('aria-disabled')) === 'true', '«La recogió» apagado sin licencia ni millas');
-  await clic(h.getByRole('switch', { name: 'Revisé la licencia y la edad (21+)' })); await llenar(h.getByPlaceholder('48210'), '48210');
+  await clic(detalle(h).getByRole('switch', { name: 'Revisé la licencia y la edad (21+)' })); await llenar(h.getByPlaceholder('48210'), '48210');
   await h.screenshot({ path: OUT + 'v3-panel-recoger-d.png', fullPage: true });
   await clic(btn); await h.getByText(/la tiene\. Renta cobrada/).first().waitFor();
   ok(R(T, "r.status || '|' || (r.license_checked_by is not null) || '|' || r.odometer_out") === 'out|true|48210', 'entregada: licencia revisada por el negocio y 48,210 millas al salir');
@@ -49,7 +50,7 @@ const R = (n, col) => sql(`select ${col} from rentals r join operations o on o.i
   await llenar(h.getByPlaceholder('48210'), '49030'); // 820 recorridas − 300 incluidas = 520 de más × $0.35 = $182
   ok(await espera(h.getByText(/Millas de más: 520 × \$0\.35 = \$182/)), 'cuenta las millas de más: 520 × $0.35 = $182');
   await h.screenshot({ path: OUT + 'v4-panel-millas-d.png', fullPage: true });
-  await clic(h.getByRole('button', { name: 'Descontar las millas de más' }));
+  await clic(detalle(h).getByRole('button', { name: 'Descontar las millas de más' }));
   ok(await espera(h.getByText('$182')), 'el monto del descuento viene puesto: $182');
   await h.locator('input[type=file]').first().setInputFiles(OUT + 'v1-rentar-tab-m.png').catch(() => {});
   ok(true, '(la foto del odómetro se sube en el sandbox; aquí el servidor local no sirve /medios)');

@@ -20,6 +20,7 @@ const MARISOL = "(select id from users where phone = '+15705550122')";
 // 9b-1 · Las de ESTA prueba (ids fijos del ayudante) y la predeterminada es UNA sola entre todas las de Marisol: antes «la primera 4242» era la
 // que otra prueba guardó y el cambio de predeterminada solo tocaba estas dos, así que la del ayudante seguía predeterminada (apartaba con ella).
 const { tarjeta } = require('../lib/negocio-nuevo.cjs'); const PM_NO = tarjeta('5705550122', '0002', { predeterminada: false }), PM_OK = tarjeta('5705550122', '4242');
+const { detalle } = require('../lib/detalle.cjs'); // el detalle del panel (en el iPad es una ventana sobre Hoy, que tiene los mismos botones)
 // 27 nov (LAUNCH 9q) · La de ···· 3184: el banco del simulador siempre pide 3-D Secure (como la tarjeta de prueba de Stripe). 28 nov · También en el cobro
 // fuera de sesión de la renta (cobrarFuera): primero el depósito, después la renta.
 const PM_3DS = tarjeta('5705550122', '3184', { predeterminada: false });
@@ -183,7 +184,7 @@ const limpiar = () => {
   ok(VA(T7) === 'renta:pendiente:10000' && sql(`select status from sim_intents where id = '${PI7}'`) === 'requires_action', 'la verificación del depósito ($100) queda a nombre del cliente, con su renta; el intento espera (requires_action)');
   ok(AV(T7, 'renta_verify') === '1' && sql(`select count(*) from notifications where tpl = 'renta_verify' and ref_id = '${T7}' and href = '/pago/verificar?pi=${encodeURIComponent(PI7)}'`) === '1', 'aviso al cliente con el enlace a la hoja');
   ok(sql(`select count(*) from offsession_charges where kind = 'renta' and ref_id = '${RID(T7)}' and status = 'pending' and sent_at is null`) === '1', 'la intención sigue en camino sin mandarse (la renta no salió a Stripe)');
-  await clic(h2.getByRole('button', { name: 'La recogió' })); await h2.getByText(/pide que confirme el depósito/).first().waitFor();
+  await clic(detalle(h2).getByRole('button', { name: 'La recogió' })); await h2.getByText(/pide que confirme el depósito/).first().waitFor();
   await h2.getByText(/le quedan \d+ min/).first().waitFor(); ok(await h2.getByRole('button', { name: 'La recogió' }).isDisabled(), 'la otra pestaña, después de su toque, también espera (botón apagado)');
   ok(VA(T7) === 'renta:pendiente:10000' && sql(`select count(*) from sim_intents where id like 'pi_sim_renta-${RID(T7)}-%'`) === '1', 'otra pestaña: una sola retención y una sola verificación');
   ok(AV(T7, 'renta_verify') === '1' && sql(`select count(*) from operation_events e join operations o on o.id = e.operation_id where o.number = '${T7}' and e.kind = 'verify_requested'`) === '1', 'un solo aviso y un solo evento en la línea de tiempo');
@@ -292,7 +293,7 @@ const limpiar = () => {
   await apartar('Lavadora a presión'); const T10 = await confirmarApartar();
   const [PD10, PC10] = await cobroEspera(T10);
   // Otro toque (la pestaña vieja, que todavía ve «La recogió» encendido): no vuelve a la pasarela, no cobra otra vez ni repite el aviso.
-  await clic(h2.getByRole('button', { name: 'La recogió' })); await h2.getByText(/pide que confirme el cobro de la renta de \$55/).first().waitFor();
+  await clic(detalle(h2).getByRole('button', { name: 'La recogió' })); await h2.getByText(/pide que confirme el cobro de la renta de \$55/).first().waitFor();
   ok(sql(`select count(*) from sim_intents where id like 'pi_sim_renta-${RID(T10)}-%'`) === '2' && VA(T10) === 'renta:verificada:10000,renta:pendiente:5500' && AV(T10, 'renta_verify_cobro') === '1'
     && sql(`select count(*) from operation_events e join operations o on o.id = e.operation_id where o.number = '${T10}' and e.kind = 'verify_requested'`) === '2', 'otro toque: un solo cobro, una sola verificación y un aviso por verificación');
   // El negocio: espera el cobro (con lo que le queda), el depósito sigue retenido, «La recogió» apagado; Hoy: ESPERA SU BANCO.
@@ -328,7 +329,7 @@ const limpiar = () => {
   await apartar('Lavadora a presión'); const T11 = await confirmarApartar();
   const [PD11, PC11] = await cobroEspera(T11);
   sql(`update payment_actions set expires_at = now() - interval '1 minute' where pi = '${PC11}'`);
-  await Promise.all([barrido(), clic(h2.getByRole('button', { name: 'La recogió' }))]);
+  await Promise.all([barrido(), clic(detalle(h2).getByRole('button', { name: 'La recogió' }))]);
   await espera(() => INT(T11) === 'failed|renta_sin_verificar', 'vence: la intención rechazada (una vez, quien llegó primero)');
   ok(SIM(PC11) === 'canceled' && SIM(PD11) === 'canceled', 'el intento del cobro cancelado en Stripe (nadie lo puede confirmar ya) y el depósito soltado');
   ok(VA(T11) === 'renta:verificada:10000,renta:vencida:5500' && R(T11, "r.status || '|' || r.card_failed") === 'held|true' && !P(T11), 'la verificación vencida; sigue apartada, la tarjeta no pasó y nada en el libro');

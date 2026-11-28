@@ -8057,6 +8057,43 @@ const guardianes = {
     }
   },
 
+  /* 28 nov (dlv2f4 y pro4l2 fallaban solo en el iPad) · El detalle del panel entre 1024 y 1199 px es una ventana encima de Hoy y Hoy tiene sus propios
+     botones debajo, con los mismos textos («Aceptar», «Confirmar», «Pasó la consulta»…): una prueba que abre `<página>.goto(…/hoy?det=…)` y después
+     toca con `clic(<página>.getByRole/getByText/getByLabel/locator(…))` (o `<página>.getBy…(…).click()`, o guarda en un const / mira con vis() un `<página>.getByRole('button', …)`) toca el de Hoy, tapado, y el toque no entra.
+     Lo que se toca del detalle se busca DENTRO de él: `detalle(<página>)` de pruebas/lib/detalle.cjs (o `detalleOPagina(<página>)`, para las páginas de
+     teléfono: ahí el detalle ocupa la página y no tiene marca; sirve en cualquier ancho), o `[data-screen-label="Panel v2 · detalle"]`
+     (o el const DET que lo guarda), o un localizador que ya salió de ahí (det.getBy…). La página cuenta como «con el detalle abierto» desde su goto
+     a `hoy?det=` hasta su siguiente goto. Lo que de verdad toca Hoy (sus filas, sus filtros) lleva `GUARDIAN-OK: <motivo>` en su línea. PENDIENTES:
+     lo que todavía no se acotó, por archivo y número de líneas; solo puede achicarse (una menos de las que dice también falla: se baja la lista).
+     Al revés: alrevesDetalleAcotado. */
+  detalleDelPanelAcotado() {
+    const G = "detalleDelPanelAcotado", L = "pruebas/lib/detalle.cjs";
+    const PENDIENTES = {};
+    if (!existsSync(L) || !/const detalle = \(p\) => p\.locator\(SEL\)/.test(readFileSync(L, "utf8")) || !/const detalleOPagina = \(p\) => p\.locator\(`\$\{SEL\}, body:not\(:has\(\$\{SEL\}\)\)`\)/.test(readFileSync(L, "utf8")) || !/\[data-screen-label="Panel v2 · detalle"\]/.test(readFileSync(L, "utf8")))
+      falla(G, L, 0, "falta pruebas/lib/detalle.cjs o ya no devuelve el detalle del panel ([data-screen-label=\"Panel v2 · detalle\"])");
+    const dir = "pruebas/e2e";
+    for (const y of readdirSync(dir).filter((x) => x.endsWith(".cjs"))) {
+      const f = `${dir}/${y}`, abiertas = new Set(), sin = [];
+      readFileSync(f, "utf8").split("\n").forEach((l, i) => {
+        if (/^\s*\/\//.test(l)) return;
+        for (const m of l.matchAll(/\b(\w+)\.goto\(([^;]*)/g)) { if (/\/hoy\?det=/.test(m[2])) abiertas.add(m[1]); else abiertas.delete(m[1]); }
+        for (const st of l.split(";")) {
+          for (const v of abiertas)
+            if (!new RegExp(`\\b${v}\\.locator\\(\\s*(?:DET\\b|[^)]*Panel v2 · detalle)`).test(st) && new RegExp(`(?:\\b(?:clic|ultimaVisible)\\(\\s*(?:await\\s+)?(?:btn\\(\\s*)?${v}\\b[.,]|^\\s*(?:await\\s+)?${v}\\.(?:getBy\\w+|locator)\\(.*\\.(?:click|tap|check|dblclick)\\(|(?:\\bvis\\(\\s*|^\\s*(?:const|let)\\s+\\w+\\s*=\\s*(?:await\\s+)?)${v}\\.getByRole\\(\\s*['"]button['"])`).test(st)) {
+              if (!/GUARDIAN-OK/.test(l)) sin.push(i + 1);
+              else if (!/GUARDIAN-OK\W+\w+\W+\w+/.test(l)) falla(G, f, i + 1, "GUARDIAN-OK sin motivo: di por qué esta línea toca Hoy y no el detalle");
+              break;
+            }
+        }
+      });
+      const tope = PENDIENTES[y] ?? 0;
+      if (sin.length > tope)
+        falla(G, f, sin[tope], "toca un botón de la página con el detalle del panel abierto (hoy?det=) sin acotarlo al detalle: entre 1024 y 1199 px Hoy tiene los mismos botones debajo y el toque no entra; usa detalle(página) de pruebas/lib/detalle.cjs (o [data-screen-label=\"Panel v2 · detalle\"]); si de verdad toca Hoy, GUARDIAN-OK: motivo en la línea");
+      else if (sin.length < tope) falla(G, f, 0, `PENDIENTES dice ${tope} línea(s) sin acotar y quedan ${sin.length}: baja la lista (solo puede achicarse)`);
+    }
+    for (const y of Object.keys(PENDIENTES)) if (!existsSync(`${dir}/${y}`)) falla(G, `${dir}/${y}`, 0, "está en PENDIENTES y la prueba ya no existe: quítala de la lista");
+  },
+
   /* 23 nov · Un mes (o un año) no se suma con Date#setMonth / setFullYear (ni sus UTC) ni con new Date(y, m + n, d) / Date.UTC(y, m + n, d) con el
      día de una fecha: un 29, 30 o 31 el mes DESBORDA (31 ene + 1 mes = 3 mar, se salta febrero; 31 mar → 1 may; el anual desde el 29 feb → 1 mar) y
      la fecha queda corrida para siempre; en la hora del proceso, además, el cambio de horario mueve la hora. Pasaba en el cobro de Pro

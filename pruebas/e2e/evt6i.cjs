@@ -10,6 +10,7 @@ const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y sec
 // 9b-1 · El SMS que se espera sale de la regla del servidor (de noche, lo que no es crítico espera: «silencio»).
 const { smsEsperado } = require('../lib/negocio-nuevo.cjs');
 const { chromium } = require('playwright'); const { execSync } = require('child_process'); const crypto = require('crypto');
+const { detalle } = require('../lib/detalle.cjs'); // el detalle del panel (en el iPad es una ventana sobre Hoy, que tiene los mismos botones)
 const OUT = ENT.S + '/cap/', B = ENT.B;
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`, { stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
 const sqlErr = (q) => { try { sql(q); return ''; } catch (e) { return String(e.stderr || e.message); } };
@@ -103,10 +104,10 @@ const op = (num) => sql(`select status || '|' || coalesce(status_detail, '') fro
     ok(!/570.?555.?0122|5705550122/.test(await texto(hp)), 'panel Hoy: sin el teléfono del cliente');
     await hp.goto(B + `/panel/${SAB}/hoy?det=evp:${E1}`); await contiene(hp, 'Mandar propuesta');
     ok(!/0122/.test(await texto(hp)), 'detalle del panel: nombre + inicial, sin teléfono del cliente');
-    await clic(btn(hp, 'Mandar propuesta'));
+    await clic(btn(detalle(hp), 'Mandar propuesta'));
     await llenar(hp.getByLabel('QUÉ INCLUYE · EL CLIENTE LO VE'), 'Comida, refrescos, el salón por 3 horas y meseros.');
     await hp.screenshot({ path: OUT + 'e6i-panel-propuesta-d.png', fullPage: true });
-    await clic(btn(hp, 'Mandar al cliente')); await contiene(hp, 'ya tiene tu propuesta');
+    await clic(btn(detalle(hp), 'Mandar al cliente')); await contiene(hp, 'ya tiene tu propuesta');
     // 25 × $26 + decoración $80 = $730; impuesto 6 % = $43.80; total $773.80; depósito 25 % = $193.45
     ok(await esperaV(() => sql(`select q.version || '|' || q.subtotal_cents || '|' || q.tax_cents || '|' || q.total_cents || '|' || q.deposit_cents || '|' || q.cancel_h from private_event_quotes q join operations o on o.id = q.operation_id where o.number = '${E1}' order by q.version desc limit 1`), '1|73000|4380|77380|19345|72') === '1|73000|4380|77380|19345|72', 'propuesta v1 calculada por la base: subtotal $730, impuesto $43.80, total $773.80, depósito 25 % $193.45, cancelar gratis 72 h');
     ok(op(E1) === 'change_proposed|quote', 'la solicitud: TE MANDARON SU PROPUESTA');
@@ -132,8 +133,8 @@ const op = (num) => sql(`select status || '|' || coalesce(status_detail, '') fro
 
     // ── 4 · Propuesta nueva (v2): la v1 ya no se acepta ──
     await hp.goto(B + `/panel/${SAB}/hoy?det=evp:${E1}`); await contiene(hp, 'Pide un cambio a tu propuesta');
-    await clic(btn(hp, 'Mandar otra propuesta')); await llenar(hp.getByLabel('QUÉ INCLUYE · EL CLIENTE LO VE'), 'Pollo guisado, arroz, habichuelas, refrescos, el salón 3 horas.');
-    await clic(btn(hp, 'Mandar al cliente')); await contiene(hp, 'ya tiene tu propuesta');
+    await clic(btn(detalle(hp), 'Mandar otra propuesta')); await llenar(hp.getByLabel('QUÉ INCLUYE · EL CLIENTE LO VE'), 'Pollo guisado, arroz, habichuelas, refrescos, el salón 3 horas.');
+    await clic(btn(detalle(hp), 'Mandar al cliente')); await contiene(hp, 'ya tiene tu propuesta');
     // 30 × $26 + $80 = $860; 6 % = $51.60; total $911.60; depósito $227.90
     ok(await esperaV(() => sql(`select q.version || '|' || q.party_size || '|' || q.total_cents || '|' || q.deposit_cents from private_event_quotes q join operations o on o.id = q.operation_id where o.number = '${E1}' order by q.version desc limit 1`), '2|30|91160|22790') === '2|30|91160|22790', 'propuesta v2: 30 personas, total $911.60, depósito $227.90');
     ok(sql(`select string_agg(q.status, ',' order by q.version) from private_event_quotes_ef q join operations o on o.id = q.operation_id where o.number = '${E1}'`) === 'superseded,sent', 'la v1 queda REEMPLAZADA (estado derivado) y la v2 ENVIADA');
@@ -168,8 +169,8 @@ const op = (num) => sql(`select status || '|' || coalesce(status_detail, '') fro
     await clic(btn(m, 'Pedir un cambio')); await clic(m.getByRole('button', { name: 'Más' })); await clic(m.getByRole('button', { name: 'Más' }));
     await llenar(m.getByPlaceholder(/somos 30/), 'Al final somos 32.'); await clic(btn(m, 'Enviar')); await contiene(m, 'le pediste el cambio');
     ok(op(E1) === 'confirmed|change_req', 'cambio pedido a un evento confirmado: sigue confirmado, «PIDE UN CAMBIO»');
-    await hp.goto(B + `/panel/${SAB}/hoy?det=evp:${E1}`); await clic(btn(hp, 'Mandar el cambio'));
-    await clic(btn(hp, 'Mandar el cambio')); await contiene(hp, 'ya tiene tu propuesta');
+    await hp.goto(B + `/panel/${SAB}/hoy?det=evp:${E1}`); await clic(btn(detalle(hp), 'Mandar el cambio'));
+    await clic(btn(detalle(hp), 'Mandar el cambio')); await contiene(hp, 'ya tiene tu propuesta');
     ok(await esperaV(() => sql(`select q.kind || '|' || q.party_size || '|' || q.deposit_cents || '|' || q.total_cents from private_event_quotes q join operations o on o.id = q.operation_id where o.number = '${E1}' order by q.version desc limit 1`), 'change|32|22790|96672') === 'change|32|22790|96672', 'el cambio v3: 32 personas, total $966.72, depósito = lo ya pagado ($227.90)');
     await m.goto(B + `/privado/${E1}`); ok(await contiene(m, 'El cambio que te manda') && await contiene(m, 'Depósito ya pagado'), 'cliente: «El cambio que te manda…» con el depósito ya pagado');
     await m.screenshot({ path: OUT + 'e6i-cambio-m.png', fullPage: true });
@@ -191,8 +192,8 @@ const op = (num) => sql(`select status || '|' || coalesce(status_detail, '') fro
     const confirmada = async (pg, tel, u, nota) => {
       await pedir(pg, { p: 20, dias: 12, hora: '1 PM', ext: [], nota });
       await pg.waitForURL(/\/privado\/EP-\d+/, { timeout: 20000 }); const E = pg.url().match(/EP-\d+/)[0];
-      await hp.goto(B + `/panel/${SAB}/hoy?det=evp:${E}`); await clic(btn(hp, 'Mandar propuesta'));
-      await llenar(hp.getByLabel('QUÉ INCLUYE · EL CLIENTE LO VE'), 'Buffet, refrescos y el salón.'); await clic(btn(hp, 'Mandar al cliente')); await contiene(hp, 'ya tiene tu propuesta');
+      await hp.goto(B + `/panel/${SAB}/hoy?det=evp:${E}`); await clic(btn(detalle(hp), 'Mandar propuesta'));
+      await llenar(hp.getByLabel('QUÉ INCLUYE · EL CLIENTE LO VE'), 'Buffet, refrescos y el salón.'); await clic(btn(detalle(hp), 'Mandar al cliente')); await contiene(hp, 'ya tiene tu propuesta');
       tarjeta(u, '4242'); await pg.goto(B + `/privado/${E}`); await clic(btn(pg, /Aceptar y pagar/)); await contiene(pg, 'CONFIRMADO', 20000);
       await esperaV(() => pago(E).split('|')[0], 'captured'); return E;
     };
@@ -242,10 +243,10 @@ const op = (num) => sql(`select status || '|' || coalesce(status_detail, '') fro
     const E3 = await confirmada(m2, C2, U2, '');
     const dep3 = Number(pago(E3).split('|')[1]);
     sql(`update operations set scheduled_at = now() + interval '20 hours' where number = '${E3}'`);
-    await hp.goto(B + `/panel/${SAB}/hoy?det=evp:${E3}`); await clic(btn(hp, 'Cancelar el evento'));
+    await hp.goto(B + `/panel/${SAB}/hoy?det=evp:${E3}`); await clic(btn(detalle(hp), 'Cancelar el evento'));
     await llenar(hp.getByLabel('MOTIVO'), 'Se nos dañó la cocina.');
     await hp.screenshot({ path: OUT + 'e6i-panel-cancelar-d.png', fullPage: true });
-    await clic(btn(hp, 'Sí, cancelar y devolver')); await contiene(hp, 'Le devolvimos todo. Le avisamos.');
+    await clic(btn(detalle(hp), 'Sí, cancelar y devolver')); await contiene(hp, 'Le devolvimos todo. Le avisamos.');
     ok(await esperaV(() => pago(E3), `refunded|${dep3}|${dep3}`) === `refunded|${dep3}|${dep3}` && sql(`select r.initiated_by from refunds r join payments p on p.id = r.payment_id join operations o on o.id = p.operation_id where o.number = '${E3}'`) === 'business', 'el restaurante cancela a 20 h: devolución COMPLETA (initiated_by business)');
     { const esp = smsEsperado('evp_cancelado_negocio', `'${U2}'`); ok(await esperaV(() => sql(`select sms_status from notifications where user_id = '${U2}' and tpl = 'evp_cancelado_negocio' and ref_id = '${E3}'`), esp) === esp, 'aviso evp_cancelado_negocio con SMS'); }
     await m2.goto(B + `/privado/${E3}`); ok(await contiene(m2, 'canceló el evento') && await contiene(m2, 'Se nos dañó la cocina.'), 'cliente: «… canceló el evento» con el motivo');
@@ -256,8 +257,8 @@ const op = (num) => sql(`select status || '|' || coalesce(status_detail, '') fro
     // propuesta y abrirla tardaba más: la página ya llegaba vencida, sin «Aceptar y pagar». Ahora vence DESPUÉS de que el cliente la tiene abierta.
     // (valid_until lo pone la base al mandarla: least(plazo, el evento), migración 0114.)
     sql(`update operations set scheduled_at = now() + interval '10 minutes' where number = '${E4}'`);
-    await hp.goto(B + `/panel/${SAB}/hoy?det=evp:${E4}`); await clic(btn(hp, 'Mandar propuesta'));
-    await llenar(hp.getByLabel('QUÉ INCLUYE · EL CLIENTE LO VE'), 'Buffet y refrescos.'); await clic(btn(hp, 'Mandar al cliente')); await contiene(hp, 'ya tiene tu propuesta');
+    await hp.goto(B + `/panel/${SAB}/hoy?det=evp:${E4}`); await clic(btn(detalle(hp), 'Mandar propuesta'));
+    await llenar(hp.getByLabel('QUÉ INCLUYE · EL CLIENTE LO VE'), 'Buffet y refrescos.'); await clic(btn(detalle(hp), 'Mandar al cliente')); await contiene(hp, 'ya tiene tu propuesta');
     tarjeta(U2, '4242'); await m2.goto(B + `/privado/${E4}`); ok(await contiene(m2, 'TE MANDARON SU PROPUESTA') && !!(await vis(btn(m2, /Aceptar y pagar/))), 'la propuesta abierta, con «Aceptar y pagar», antes de que venza');
     // La propuesta vence (valid_until = el evento al mandarla): se adelanta a 5 s, ya con la página abierta (sin los triggers: solo la prueba).
     sql(`set session_replication_role = replica; update private_event_quotes set valid_until = now() + interval '5 seconds' where operation_id = (select id from operations where number = '${E4}')`);
@@ -271,17 +272,17 @@ const op = (num) => sql(`select status || '|' || coalesce(status_detail, '') fro
     // ── 11 · «No puedo» y sin respuesta ──
     await pedir(m2, { p: 12, dias: 11, hora: '1 PM', ext: [] }); await m2.waitForURL(/\/privado\/EP-\d+/, { timeout: 20000 }); const E5 = m2.url().match(/EP-\d+/)[0];
     // Proponer otra fecha (la misma propuesta para otro día y hora, con el porqué).
-    await hp.goto(B + `/panel/${SAB}/hoy?det=evp:${E5}`); await clic(btn(hp, 'Proponer otra fecha'));
-    await llenar(hp.getByLabel('FECHA · AAAA-MM-DD'), dia(18)); await clic(hp.getByRole('button', { name: '6 PM', exact: true }));
+    await hp.goto(B + `/panel/${SAB}/hoy?det=evp:${E5}`); await clic(btn(detalle(hp), 'Proponer otra fecha'));
+    await llenar(hp.getByLabel('FECHA · AAAA-MM-DD'), dia(18)); await clic(detalle(hp).getByRole('button', { name: '6 PM', exact: true }));
     await llenar(hp.getByLabel('QUÉ INCLUYE · EL CLIENTE LO VE'), 'Buffet y refrescos.'); await llenar(hp.getByLabel('POR QUÉ OTRA FECHA · EL CLIENTE LO VE'), 'Ese día ya tenemos otro evento.');
     await hp.screenshot({ path: OUT + 'e6i-panel-otra-fecha-d.png', fullPage: true });
-    await clic(btn(hp, 'Mandar al cliente')); await contiene(hp, 'ya tiene tu propuesta');
+    await clic(btn(detalle(hp), 'Mandar al cliente')); await contiene(hp, 'ya tiene tu propuesta');
     ok(await esperaV(() => op(E5), 'change_proposed|alt') === 'change_proposed|alt' && sql(`select q.kind || '|' || (q.starts_at at time zone 'America/New_York')::text from private_event_quotes q join operations o on o.id = q.operation_id where o.number = '${E5}'`) === `alt|${dia(18)} 18:00:00`, 'otra fecha: propuesta «alt» para el día y la hora nuevos');
     ok(sql(`select count(*) from notifications where user_id = '${U2}' and tpl = 'evp_otra_fecha' and ref_id = '${E5}'`) === '1', 'aviso evp_otra_fecha');
     await m2.goto(B + `/privado/${E5}`); ok(await contiene(m2, 'TE PROPONEN UN CAMBIO') && await contiene(m2, 'Ese día ya tenemos otro evento.') && await contiene(m2, /Aceptar el \S+ \d+ \S+ y pagar/), 'cliente: TE PROPONEN UN CAMBIO con el porqué y «Aceptar el … y pagar …»');
     await m2.screenshot({ path: OUT + 'e6i-otra-fecha-m.png', fullPage: true });
-    await hp.goto(B + `/panel/${SAB}/hoy?det=evp:${E5}`); await clic(hp.getByRole('button', { name: 'No puedo', exact: true }));
-    await llenar(hp.getByLabel('MOTIVO · EL CLIENTE LO VE'), 'Ese día ya tenemos otro evento.'); await clic(hp.getByRole('button', { name: 'Mandar', exact: true })); await contiene(hp, 'No se cobró nada');
+    await hp.goto(B + `/panel/${SAB}/hoy?det=evp:${E5}`); await clic(detalle(hp).getByRole('button', { name: 'No puedo', exact: true }));
+    await llenar(hp.getByLabel('MOTIVO · EL CLIENTE LO VE'), 'Ese día ya tenemos otro evento.'); await clic(detalle(hp).getByRole('button', { name: 'Mandar', exact: true })); await contiene(hp, 'No se cobró nada');
     await m2.goto(B + `/privado/${E5}`); ok(await contiene(m2, 'NO PUDO') && await contiene(m2, 'Ese día ya tenemos otro evento.') && await contiene(m2, 'OTROS QUE HACEN EVENTOS PRIVADOS'), '«No puedo»: NO PUDO con el motivo y OTROS QUE HACEN EVENTOS PRIVADOS (El Fogón)');
     await m2.screenshot({ path: OUT + 'e6i-no-pudo-m.png', fullPage: true });
     await pedir(m2, { p: 11, dias: 13, hora: '7 PM', ext: [] }); await m2.waitForURL(/\/privado\/EP-\d+/, { timeout: 20000 }); const E6 = m2.url().match(/EP-\d+/)[0];
@@ -290,7 +291,7 @@ const op = (num) => sql(`select status || '|' || coalesce(status_detail, '') fro
 
     // ── 12 · IDOR: otra cuenta y el dueño de otro negocio repiten cada llamada nueva; otro restaurante no se ve ──
     const E7 = await (async () => { await pedir(m, { p: 14, dias: 15, hora: '1 PM', ext: [] }); await m.waitForURL(/\/privado\/EP-\d+/, { timeout: 20000 }); return m.url().match(/EP-\d+/)[0]; })();
-    await hp.goto(B + `/panel/${SAB}/hoy?det=evp:${E7}`); await clic(btn(hp, 'Mandar propuesta')); await llenar(hp.getByLabel('QUÉ INCLUYE · EL CLIENTE LO VE'), 'Buffet.'); await clic(btn(hp, 'Mandar al cliente')); await contiene(hp, 'ya tiene tu propuesta');
+    await hp.goto(B + `/panel/${SAB}/hoy?det=evp:${E7}`); await clic(btn(detalle(hp), 'Mandar propuesta')); await llenar(hp.getByLabel('QUÉ INCLUYE · EL CLIENTE LO VE'), 'Buffet.'); await clic(btn(detalle(hp), 'Mandar al cliente')); await contiene(hp, 'ya tiene tu propuesta');
     for (const u of [`/privado/${E7}`, `/privado/${E7}/ayuda`]) { const r = await m2.goto(B + u); ok(r.status() === 404, `IDOR: otra cuenta no abre ${u} (404)`); }
     const capAcepta = accion(/"EP-\d+",\d+,"pm_sim_/), capCambio = accion(/"nota":"Al final somos 32/), capCx = accion(new RegExp(`"${E2}","cancelar"`));
     ok(!!capAcepta && !!capCambio && !!capCx, 'llamadas del cliente capturadas (aceptar, pedir un cambio, cancelar)');

@@ -3,6 +3,7 @@
 // 15 min avisa a cada pasajero y al negocio UNA sola vez.
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process');
+const { detalle } = require('../lib/detalle.cjs'); // el detalle del panel (en el iPad es una ventana sobre Hoy, que tiene los mismos botones)
 const OUT = ENT.S + '/cap/', B = ENT.B, V = 'van-express-nyc';
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`).toString().trim();
 // 9b-1 · Los servicios de Van Express por su nombre (antes los ids 870 y 872 de una base vieja: en una base nueva son otros).
@@ -40,11 +41,11 @@ const DOW = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
   const V1 = m.url().match(/V-\d+/)[0];
   const w = await (await b.newContext({ viewport: { width: 1360, height: 900 } })).newPage(); await entrar(w, '5705550322');
   w.on('pageerror', e => err.push(e.message));
-  await w.goto(B + `/panel/${V}/hoy?det=viaje:${V1}`); await clic(w.getByRole('button', { name: 'Confirmar', exact: true })); await w.getByText(/Confirmado/).first().waitFor();
+  await w.goto(B + `/panel/${V}/hoy?det=viaje:${V1}`); await clic(detalle(w).getByRole('button', { name: 'Confirmar', exact: true })); await w.getByText(/Confirmado/).first().waitFor();
 
   // ── 1. Wilson asigna a Héctor ──
   await w.goto(B + `/panel/${V}/hoy?det=salida:${R}`); await w.getByText('CHOFER').first().waitFor();
-  await clic(w.getByRole('button', { name: 'Héctor', exact: true })); await w.getByText(/Héctor lleva esta salida/).first().waitFor();
+  await clic(detalle(w).getByRole('button', { name: 'Héctor', exact: true })); await w.getByText(/Héctor lleva esta salida/).first().waitFor();
   ok(sql(`select driver_id from trip_runs where id = ${R}`) === DRV, 'la salida queda con su chofer');
   ok(sql(`select count(*) from notifications where user_id = '${HEC}' and body like '%es tuya%'`) !== '0', 'al chofer le llega el aviso');
   await w.screenshot({ path: OUT + 'c1-panel-chofer-d.png', fullPage: true });
@@ -78,7 +79,7 @@ const DOW = ['DOM', 'LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB'];
   await clic(m.getByRole('radio', { name: `${DOW[new Date(d1 + 'T12:00:00Z').getUTCDay()]} ${Number(d1.slice(8))}` })); await clic(m.getByRole('radio', { name: '1:00 PM', exact: true }));
   await clic(m.getByRole('button', { name: 'Continuar' })); await clic(m.getByRole('button', { name: 'Reservar', exact: true })); await m.waitForURL(/\/viaje\/V-\d+/, { timeout: 20000 });
   const V2 = m.url().match(/V-\d+/)[0];
-  await w.goto(B + `/panel/${V}/hoy?det=viaje:${V2}`); await clic(w.getByRole('button', { name: 'Confirmar', exact: true })); await w.getByText(/Confirmado/).first().waitFor();
+  await w.goto(B + `/panel/${V}/hoy?det=viaje:${V2}`); await clic(detalle(w).getByRole('button', { name: 'Confirmar', exact: true })); await w.getByText(/Confirmado/).first().waitFor();
   const MAR = sql(`select id from users where phone = '+15705550122'`);
   const antes = Number(sql(`select count(*) from notifications where user_id = '${MAR}' and title like 'Tu salida todavía no sale%'`));
   sql(`update trip_runs set run_at = now() - interval '20 minutes' where id = ${R2}`);

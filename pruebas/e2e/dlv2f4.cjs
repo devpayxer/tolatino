@@ -11,7 +11,7 @@ const espera = async (f, v) => { for (let i = 0; i < 40; i++) { if (f() === v) r
 const MARISOL = "(select id from users where phone='+15705550122')";
 // 28 nov · El detalle del panel: entre 1024 y 1199 (iPad, 1194) es una ventana encima de Hoy y Hoy tiene sus propios botones debajo (los mismos textos);
 // lo que se toca del detalle se busca DENTRO de él. En escritorio ancho es la columna de la derecha, con la misma marca.
-const detalle = (p) => p.locator('[data-screen-label="Panel v2 · detalle"]');
+const { detalle } = require('../lib/detalle.cjs');
 const op = (n, c) => sql(`select ${c} from operations where number='${n}'`);
 (async () => {
   // Delivery encendido: 3 mi, envío $3, gratis desde $40, mínimo $15, propina, efectivo al entregar con mi equipo.

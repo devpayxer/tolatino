@@ -3,6 +3,7 @@
 // se libera; mirar el panel con un envío por enviar NO lo cobra (repararPagos genérico).
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process');
+const { detalle } = require('../lib/detalle.cjs'); // el detalle del panel (en el iPad es una ventana sobre Hoy, que tiene los mismos botones)
 const OUT = ENT.S + '/cap/', B = ENT.B, T = 'boutique-yaritza';
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`).toString().trim();
 const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(), [u, b]);
@@ -57,7 +58,7 @@ const STOCK = { 'Blusa de encaje': { S: 3, M: 2, L: 4, XL: 1, '2X': 0 }, 'Vestid
 
   // ── 2. Falta uno → quitarlo → por enviar; mirar el panel NO cobra ──
   await det(A1); ok(await espera(h.getByText(/Retenido \$[\d.]+ · se cobra al enviarlo/)), 'panel: retenido, se cobra al enviarlo');
-  await clic(h.getByRole('button', { name: 'Falta uno' })); await clic(h.getByText('Vestido de fiesta').last()); await h.getByText(/decide si sigue con lo demás/).first().waitFor();
+  await clic(detalle(h).getByRole('button', { name: 'Falta uno' })); await clic(detalle(h).getByText('Vestido de fiesta').last()); await h.getByText(/decide si sigue con lo demás/).first().waitFor();
   await m.goto(B + `/apartado/${A1}`); await clic(m.getByRole('button', { name: 'Quitarlo y seguir' })); await m.getByText('LO PREPARAN').first().waitFor();
   ok(O(A1, "o.status || '|' || o.total_cents") === `confirmed|${Number(PB) + 699}`, 'quitó el vestido: lo preparan, total = blusa + envío');
   await h.goto(B + `/panel/${T}/hoy`); await h.getByText(/^APARTADOS/).first().waitFor(); await h.waitForTimeout(500);

@@ -3,6 +3,7 @@
 // otra hora + «No me sirve» (se libera) → vence a las 24 h (se libera) → el negocio cancela (devolución completa) → «Terminó».
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process');
+const { detalle } = require('../lib/detalle.cjs'); // el detalle del panel (en el iPad es una ventana sobre Hoy, que tiene los mismos botones)
 const OUT = ENT.S + '/cap/', B = ENT.B, F = 'salon-imperial';
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`).toString().trim();
 const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(), [u, b]);
@@ -58,7 +59,7 @@ const esperaV = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f();
   ok(await espera(h.getByText(/FIESTAS QUE ESPERAN TU RESPUESTA · 2/)), 'panel Hoy: FIESTAS QUE ESPERAN TU RESPUESTA · 2');
   await h.goto(B + `/panel/${F}/hoy?det=fiesta:${F1}`); await h.getByText(/Otra solicitud para ese día/).first().waitFor();
   await h.screenshot({ path: OUT + 'v5-panel-detalle-d.png', fullPage: true });
-  await clic(h.getByRole('button', { name: 'Confirmar', exact: true })); await h.getByText(/Confirmada: la fecha es suya/).first().waitFor();
+  await clic(detalle(h).getByRole('button', { name: 'Confirmar', exact: true })); await h.getByText(/Confirmada: la fecha es suya/).first().waitFor();
   ok(await esperaV(() => sql(`select o.status || '|' || p.status from operations o join payments p on p.operation_id = o.id where o.number = '${F1}'`), 'confirmed|captured') === 'confirmed|captured', 'confirmada: depósito COBRADO');
   ok(sql(`select count(*) from party_days where operation_id = (select id from operations where number = '${F1}') and source = 'booking' and removed_at is null`) === '1', 'el día queda ocupado (party_days booking)');
   ok(sql(`select version || '|' || status || '|' || fee_cents || '|' || credit_cents || '|' || total_cents from written_totals where operation_id = (select id from operations where number = '${F1}')`).startsWith('1|accepted|'), 'acuerdo por escrito v1 (el paquete copiado, aceptado al enviar)');
@@ -79,7 +80,7 @@ const esperaV = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f();
 
   // ── 4. Cancelar a 30 días o más: devolución completa ──
   const F3 = await pedir(sab8, '6:00 PM', false);
-  await h.goto(B + `/panel/${F}/hoy?det=fiesta:${F3}`); await clic(h.getByRole('button', { name: 'Confirmar', exact: true })); await h.getByText(/Confirmada/).first().waitFor();
+  await h.goto(B + `/panel/${F}/hoy?det=fiesta:${F3}`); await clic(detalle(h).getByRole('button', { name: 'Confirmar', exact: true })); await h.getByText(/Confirmada/).first().waitFor();
   await esperaV(() => sql(`select p.status from payments p join operations o on o.id = p.operation_id where o.number = '${F3}'`), 'captured');
   await m.goto(B + `/fiesta/${F3}`); await clic(m.getByRole('button', { name: 'Cancelar la fecha' })); await m.getByText(/es gratis\. Pedimos la devolución de \$500 a tu tarjeta/).first().waitFor();
   await clic(m.getByRole('button', { name: 'Sí, cancelar' })); await m.getByText('CANCELADA').first().waitFor();
@@ -87,8 +88,8 @@ const esperaV = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f();
 
   // ── 5. Otra hora → «No me sirve» → se libera ──
   const F4 = await pedir(sab6, '6:00 PM', false);
-  await h.goto(B + `/panel/${F}/hoy?det=fiesta:${F4}`); await clic(h.getByRole('button', { name: 'Otra hora' }));
-  await clic(h.getByRole('button', { name: '2:00 PM', exact: true })); await h.getByText(/Propusiste las 2:00 PM/).first().waitFor();
+  await h.goto(B + `/panel/${F}/hoy?det=fiesta:${F4}`); await clic(detalle(h).getByRole('button', { name: 'Otra hora' }));
+  await clic(detalle(h).getByRole('button', { name: '2:00 PM', exact: true })); await h.getByText(/Propusiste las 2:00 PM/).first().waitFor();
   await m.goto(B + `/fiesta/${F4}`); ok(await espera(m.getByText('TE PROPONEN UN CAMBIO')), `${F4}: TE PROPONEN UN CAMBIO`);
   await m.screenshot({ path: OUT + 'v8-otra-hora-m.png', fullPage: true });
   await clic(m.getByRole('button', { name: 'No me sirve' })); await m.getByText('CANCELADA').first().waitFor();
@@ -96,14 +97,14 @@ const esperaV = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f();
 
   // ── 6. Aceptar la otra hora → confirmada y cobrada ──
   const F5 = await pedir(sab6, '6:00 PM', false);
-  await h.goto(B + `/panel/${F}/hoy?det=fiesta:${F5}`); await clic(h.getByRole('button', { name: 'Otra hora' })); await clic(h.getByRole('button', { name: '1:00 PM', exact: true })); await h.getByText(/Propusiste las 1:00 PM/).first().waitFor();
+  await h.goto(B + `/panel/${F}/hoy?det=fiesta:${F5}`); await clic(detalle(h).getByRole('button', { name: 'Otra hora' })); await clic(detalle(h).getByRole('button', { name: '1:00 PM', exact: true })); await h.getByText(/Propusiste las 1:00 PM/).first().waitFor();
   await m.goto(B + `/fiesta/${F5}`); await clic(m.getByRole('button', { name: 'Aceptar esta hora' })); await m.getByText('FECHA CONFIRMADA').first().waitFor();
   ok(await esperaV(() => sql(`select o.status || '|' || to_char(o.scheduled_at at time zone 'America/New_York', 'HH24:MI') || '|' || p.status from operations o join payments p on p.operation_id = o.id where o.number = '${F5}'`), 'confirmed|13:00|captured') === 'confirmed|13:00|captured', 'acepta la otra hora: confirmada a la 1 PM y cobrada');
 
   // ── 7. El negocio cancela con motivo → devolución completa ──
-  await h.goto(B + `/panel/${F}/hoy?det=fiesta:${F5}`); await clic(h.getByRole('button', { name: 'Cancelar la fecha' }));
+  await h.goto(B + `/panel/${F}/hoy?det=fiesta:${F5}`); await clic(detalle(h).getByRole('button', { name: 'Cancelar la fecha' }));
   await (await vis(h.getByPlaceholder(/se nos dañó/))).fill('Se nos inundó el salón');
-  await clic(h.getByRole('button', { name: 'Sí, cancelar y devolver' })); await h.getByText('Cancelada. Le devolvimos todo. Le avisamos.').first().waitFor();
+  await clic(detalle(h).getByRole('button', { name: 'Sí, cancelar y devolver' })); await h.getByText('Cancelada. Le devolvimos todo. Le avisamos.').first().waitFor();
   ok(await esperaV(() => sql(`select o.cancelled_by || '|' || p.refunded_cents from operations o join payments p on p.operation_id = o.id where o.number = '${F5}'`), 'business|50000') === 'business|50000', 'el negocio cancela: devolución completa');
   await m.goto(B + `/fiesta/${F5}`); ok(await espera(m.getByText(/Se nos inundó el salón/)), 'el cliente ve el motivo');
   ok(sql(`select body from notifications where tpl = 'fiesta_biz_cx' and ref_id = '${F5}' order by id desc limit 1`).includes('Te devolvimos $500 a tu tarjeta'), 'su aviso dice lo que pasó (9v): «Te devolvimos $500 a tu tarjeta»');
@@ -116,9 +117,9 @@ const esperaV = async (f, v) => { let x; for (let i = 0; i < 40; i++) { x = f();
 
   // ── 9. Pasó la fiesta: «Terminó» ──
   const F7 = await pedir(sab7, '6:00 PM', false);
-  await h.goto(B + `/panel/${F}/hoy?det=fiesta:${F7}`); await clic(h.getByRole('button', { name: 'Confirmar', exact: true })); await h.getByText(/Confirmada/).first().waitFor();
+  await h.goto(B + `/panel/${F}/hoy?det=fiesta:${F7}`); await clic(detalle(h).getByRole('button', { name: 'Confirmar', exact: true })); await h.getByText(/Confirmada/).first().waitFor();
   sql(`update operations set scheduled_at = now() - interval '7 hours' where number = '${F7}'`);
-  await h.goto(B + `/panel/${F}/hoy?det=fiesta:${F7}`); await clic(h.getByRole('button', { name: 'Terminó', exact: true })); await h.getByText(/le pedimos su reseña/).first().waitFor();
+  await h.goto(B + `/panel/${F}/hoy?det=fiesta:${F7}`); await clic(detalle(h).getByRole('button', { name: 'Terminó', exact: true })); await h.getByText(/le pedimos su reseña/).first().waitFor();
   ok(sql(`select status from operations where number = '${F7}'`) === 'done', 'Terminó: FIESTA TERMINADA');
   await m.goto(B + `/fiesta/${F7}`); ok(await espera(m.getByText('FIESTA TERMINADA')), 'el cliente ve FIESTA TERMINADA');
 

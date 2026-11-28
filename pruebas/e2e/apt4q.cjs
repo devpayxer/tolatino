@@ -3,6 +3,7 @@
 // con una talla agotada → el servidor lo frena. Regresión: apt4f (Auto/Hogar siguen en 48 h).
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process');
+const { detalle } = require('../lib/detalle.cjs'); // el detalle del panel (en el iPad es una ventana sobre Hoy, que tiene los mismos botones)
 const OUT = ENT.S + '/cap/', B = ENT.B, T = 'boutique-yaritza';
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`).toString().trim();
 const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(), [u, b]);
@@ -69,11 +70,11 @@ const STOCK = { 'Blusa de encaje': { S: 3, M: 2, L: 4, XL: 1, '2X': 0 }, 'Vestid
 
   // ── 3. Panel: falta esa talla → ofrecer la de al lado ──
   await det(A1); ok(!!(await vis(h.getByText(/Talla M · × 2/))), 'panel: la línea dice «Talla M»');
-  await clic(h.getByRole('button', { name: 'Falta esa talla · ofrecer otra' })); await h.getByText('¿QUÉ TALLA FALTA?').first().waitFor();
-  await clic(h.getByText('Blusa de encaje · M')); await h.getByText(/OFRECER OTRA TALLA/).first().waitFor();
+  await clic(detalle(h).getByRole('button', { name: 'Falta esa talla · ofrecer otra' })); await h.getByText('¿QUÉ TALLA FALTA?').first().waitFor();
+  await clic(detalle(h).getByText('Blusa de encaje · M')); await h.getByText(/OFRECER OTRA TALLA/).first().waitFor();
   ok(!(await vis(h.getByText('Talla XL', { exact: true }))) && !!(await vis(h.getByText('Talla S', { exact: true }))), 'solo ofrece tallas con existencia suficiente (S sí; XL con 1 no alcanza para 2)');
   await h.screenshot({ path: OUT + 'q5-panel-otra-talla-d.png', fullPage: true });
-  await clic(h.getByText('Talla S', { exact: true })); await h.getByText(/decide si quiere la S/).first().waitFor();
+  await clic(detalle(h).getByText('Talla S', { exact: true })); await h.getByText(/decide si quiere la S/).first().waitFor();
   ok(O(A1, 'o.status') === 'change_proposed' && VS('Blusa de encaje', 'S') === '3', 'propuesta: espera al cliente; la S no se aparta todavía');
   ok(sql(`select count(*) from notifications where tpl = 'apt_talla' and ref_id = '${A1}'`) === '1', 'aviso: falta tu talla');
   await m.goto(B + `/apartado/${A1}`); await m.getByText('FALTA UNA TALLA').first().waitFor();
@@ -88,8 +89,8 @@ const STOCK = { 'Blusa de encaje': { S: 3, M: 2, L: 4, XL: 1, '2X': 0 }, 'Vestid
 
   // ── 4. Quitarlo en vez de la otra talla ──
   await tienda(); await tomar('Vestido de fiesta', 'M', 1); await mandar(false); await m.waitForURL(/\/apartado\/A-\d+/); const A2 = m.url().split('/apartado/')[1];
-  await det(A2); await clic(h.getByRole('button', { name: 'Falta esa talla · ofrecer otra' })); await h.getByText(/OFRECER OTRA TALLA/).first().waitFor();
-  await clic(h.getByText('Talla L', { exact: true })); await h.getByText(/decide si quiere la L/).first().waitFor();
+  await det(A2); await clic(detalle(h).getByRole('button', { name: 'Falta esa talla · ofrecer otra' })); await h.getByText(/OFRECER OTRA TALLA/).first().waitFor();
+  await clic(detalle(h).getByText('Talla L', { exact: true })); await h.getByText(/decide si quiere la L/).first().waitFor();
   await m.goto(B + `/apartado/${A2}`); await clic(m.getByRole('button', { name: 'Quitarlo', exact: true }));
   await m.waitForTimeout(800);
   ok(sql(`select status from change_proposals where operation_id = (select id from operations where number = '${A2}')`) === 'declined' && VS('Vestido de fiesta', 'L') === '1', 'quitarlo: la propuesta se declina y la L no se toca');

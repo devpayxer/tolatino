@@ -3,6 +3,7 @@
 // la nota se borra a los 30 días.
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const { chromium } = require('playwright'); const { execSync } = require('child_process');
+const { detalle } = require('../lib/detalle.cjs'); // el detalle del panel (en el iPad es una ventana sobre Hoy, que tiene los mismos botones)
 const OUT = ENT.S + '/cap/', B = ENT.B, S = 'centro-medico-quisqueya';
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`).toString().trim();
 const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(), [u, b]);
@@ -47,7 +48,7 @@ async function pedir(m, nota) {
   ok(!!(await vis(d.getByText('Seguimiento', { exact: true }))), 'panel: MOTIVO «Seguimiento»');
   ok(!!(await vis(d.getByText(/Nota del paciente \(privada\): Me duele la garganta/))), 'panel: la nota descifrada solo aquí');
   await d.screenshot({ path: OUT + 'j5-panel-cita-salud-d.png', fullPage: true });
-  await clic(d.getByRole('button', { name: 'No aceptamos su seguro' }));
+  await clic(detalle(d).getByRole('button', { name: 'No aceptamos su seguro' }));
   ok(await espera(() => sql(`select status || '|' || status_detail || '|' || (respond_by between now() + interval '115 minutes' and now() + interval '121 minutes')::text from operations where number = '${N1}'`), 'pending|seg|true') === 'pending|seg|true', '«No aceptamos su seguro» → la hora guardada 2 h');
   const avSeg = sql(`select body from notifications where ref_id = '${N1}' and tpl = 'sal_cita_seg' order by id desc limit 1`);
   ok(avSeg && !/Quisqueya|Consulta|garganta/i.test(avSeg), `aviso al paciente neutro: «${avSeg}»`);
@@ -61,7 +62,7 @@ async function pedir(m, nota) {
   ok(sql(`select count(*) from payments where operation_id = (select id from operations where number = '${N1}')`) === '0', 'nada se cobró en la app');
   // ── Sin elegir a las 2 h: se libera ──
   const N2 = await pedir(m, 'Control de presión');
-  await d.goto(B + `/panel/${S}/hoy?det=cita:${N2}`); await clic(d.getByRole('button', { name: 'No aceptamos su seguro' }));
+  await d.goto(B + `/panel/${S}/hoy?det=cita:${N2}`); await clic(detalle(d).getByRole('button', { name: 'No aceptamos su seguro' }));
   await espera(() => sql(`select status_detail from operations where number = '${N2}'`), 'seg');
   sql(`update operations set respond_by = now() - interval '1 minute' where number = '${N2}'`);
   await m.goto(B + `/cita/${N2}`); await verV(m.getByText(/CANCELADA/));
@@ -69,7 +70,7 @@ async function pedir(m, nota) {
   ok(sql(`select count(*) from notifications where ref_id = '${N2}' and tpl = 'sal_cita_seg_fin'`) === '1', 'aviso «se liberó tu hora» (neutro)');
   // ── Confirmar: aviso neutro ──
   const N3 = await pedir(m, 'Vacuna');
-  await d.goto(B + `/panel/${S}/hoy?det=cita:${N3}`); await clic(d.getByRole('button', { name: 'Confirmar' }));
+  await d.goto(B + `/panel/${S}/hoy?det=cita:${N3}`); await clic(detalle(d).getByRole('button', { name: 'Confirmar' }));
   ok(await espera(() => sql(`select status from operations where number = '${N3}'`), 'confirmed') === 'confirmed', 'confirmada');
   // 9b-3 · El aviso sale después de guardar «confirmada»: se espera (una vez en verde y una en rojo con «»).
   for (let i = 0; i < 40 && !sql(`select count(*) from notifications where ref_id = '${N3}' and tpl = 'sal_cita_ok'`).match(/^[1-9]/); i++) await new Promise((r) => setTimeout(r, 250));
