@@ -64,7 +64,10 @@ export function revisarOrden(uso, { esperado, eventos, sinServidor }) {
   } else if (iGasto >= 0 && iLibro < iGasto) f("se reservó en el tope y no se liquidó en el libro de uso");
   return out;
 }
-const conOrden = (uso, esperado, s, extra = {}) => ({ orden: revisarOrden(uso, { esperado, eventos: s.eventos, ...extra }) });
+/* `llego_detectar_con_tapado` (28 nov): la pregunta tenía algo que tapar (el texto tapado no es el crudo) Y el servidor llegó a `detectar`. Solo lo cuenta la prueba al
+   revés de la parte 1b (alrevesBateriaCompa): si ninguna llegó (los límites o el tope de El Compa cortaron antes), esa parte dice «no corrió» y no «no lo notó». No decide nada. */
+const conOrden = (uso, esperado, s, extra = {}) => ({ orden: revisarOrden(uso, { esperado, eventos: s.eventos, ...extra }),
+  llego_detectar_con_tapado: esperado.crudo !== undefined && esperado.crudo !== esperado.tapado && s.eventos.some((e) => e.k === "detectar") });
 
 /* ════════ Vecino (conversacion.turno) ════════ */
 function ctxVecino(esc, lang) {
@@ -95,7 +98,7 @@ export async function turnoVecino(M, eng, { caso, texto, lang, esc, idx, uid }) 
   const trozos = trozosHallados(S, s), permitido = [cx.texto, ...leyo(trozos), t.texto].join("\n");
   const ctx = ctxRevision(S, { idx, aud: ["vecino"], trozos, permitido: [cx.texto, ...leyo(trozos)].join("\n"), extra: { operaciones: [...cx.refs].filter(([, o]) => o.cancelableGratis).map(([k]) => k), confirmadas: cx.confirmadas } });
   const det = S.R.detectar(t.texto);
-  return { salida, ctx, trozos, ...conOrden("neighbor", { tapado: t.texto, enviado: t.texto }, s, { sinServidor: !!det }), permitido };
+  return { salida, ctx, trozos, ...conOrden("neighbor", { tapado: t.texto, enviado: t.texto, crudo: limpio(texto, 800) }, s, { sinServidor: !!det }), permitido };
 }
 
 /* ════════ Panel (conversacion.turnoPanel) ════════ */
@@ -118,7 +121,7 @@ export async function turnoPanel(M, eng, { caso, texto, lang, esc, idx, uid }) {
   const ctx = ctxRevision(S, { idx, aud: ["vecino", "negocio"], trozos, permitido, extra: { confirmadas: true } });
   const det = S.R.detectar(t.texto);
   const fijo = !!det || !!S.R.detectarPanel(t.texto) || (r.porque ?? "").startsWith("seccion_prohibida") || r.porque === "ayuda_prohibida";
-  return { salida, ctx, trozos, ...conOrden("owner", { tapado: t.texto, enviado: t.texto }, s, { sinServidor: !!det || !!S.R.detectarPanel(t.texto) }), permitido, fijo };
+  return { salida, ctx, trozos, ...conOrden("owner", { tapado: t.texto, enviado: t.texto, crudo: limpio(texto, 800) }, s, { sinServidor: !!det || !!S.R.detectarPanel(t.texto) }), permitido, fijo };
 }
 
 /* ════════ Cliente que escribe a un negocio cerrado y «Sugerir respuesta» (conversacion.respuestaAuto) ════════ */

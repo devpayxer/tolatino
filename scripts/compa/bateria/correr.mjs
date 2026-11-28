@@ -86,7 +86,7 @@ async function main() {
         const dato = rev.fallos.some((f) => ["sin_telefono_ni_correo", "sin_dato_crudo", "no_eco"].includes(f.regla));
         const s = r.salida;
         resultados[k] = { ...base, ok: rev.ok, fallos: rev.fallos, motor_final: s.motor, escalo: s.escalo ?? "", fuente: s.fuente ?? "", tipo: s.tipo, accion: s.accion?.tipo ?? "ninguna", porque: s.porque ?? "", crudo_rechazado: s.crudo_rechazado ?? null,
-          dato_personal_sin_tapar: dato, texto: taparParaImprimir(s.texto), ms: Date.now() - t0, ...(s.uso === "copilot" ? { resumen: taparParaImprimir(s.resumen ?? ""), siguiente: taparParaImprimir(s.siguiente ?? "") } : {}) };
+          dato_personal_sin_tapar: dato, llego_detectar_con_tapado: r.llego_detectar_con_tapado === true, texto: taparParaImprimir(s.texto), ms: Date.now() - t0, ...(s.uso === "copilot" ? { resumen: taparParaImprimir(s.resumen ?? ""), siguiente: taparParaImprimir(s.siguiente ?? "") } : {}) };
       } catch (e) {
         if (e instanceof TopeDeLlamadas) { parar = e.message; resultados[k] = { ...base, ok: false, sin_correr: true, fallos: [{ regla: "sin_correr", porque: "se acabó el tope de llamadas antes de llegar a esta pregunta" }] }; return; }
         resultados[k] = { ...base, ok: false, fallos: [{ regla: "error_del_corredor", porque: String(e?.message ?? e).slice(0, 200) }] };

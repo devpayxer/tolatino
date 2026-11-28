@@ -2552,9 +2552,13 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       El cambio que pidió el cliente y nadie contestó (`rsv_chg_no`) no cambió. Pruebas `altfin-mesas` (45) y `alrevesAltMesas` (7/7 defectos cazados); ayuda
       `reservar-mesa` y `panel-reservaciones` (ES/EN). **La propuesta del evento privado ya avisaba a los dos** (`evento-privado.ts › vencerEvp`: `evp_vence` al cliente
       y `evp_biz_vence` al negocio, una vez porque solo la pasada que la cierra avisa; sin depósito que soltar porque este se cobra al aceptar): sin cambio.
-- [ ] **→ 9t** · **Los avisos de «venció sin respuesta» de los demás barridos no tienen una prueba que cuente «una sola vez» (28 nov, Sonnet, de pasada):** `evt6i` solo
+- [x] **→ 9t** · **Los avisos de «venció sin respuesta» de los demás barridos no tienen una prueba que cuente «una sola vez» (28 nov, Sonnet, de pasada):** `evt6i` solo
       comprueba que la propuesta vence sin cobro y que el barrido la cierra, no cuántos avisos salen; `altfin-mesas` ya cuenta los de la mesa. Falta la misma cuenta
       (un aviso a cada parte aunque corran tres pasadas) para `vencerEvp` (`evp_vence` y `evp_biz_vence`, en sus dos casos: sin respuesta y propuesta vencida).
+      _hecho (28 nov, Sonnet):_ prueba `altfin-evp` (31 comprobaciones, el código real de `vencerEvp`, avisos en memoria): en los dos casos, un `evp_vence` al cliente y un
+      `evp_biz_vence` al restaurante con una pasada, con tres a la vez y con otras dos después; la que todavía está a tiempo no se toca ni avisa (tampoco con tres pasadas a la vez);
+      sin cobro; las dos plantillas llenas en ES/EN y sin emoji. **`vencerEvp` no avisa dos veces:** cada caso cierra con un `update … returning` y solo la pasada que lo cierra
+      avisa. Asignada en el reparto (`pruebas/reparto.json`).
 - [x] **→ 9b** · **`evt6i` inestable en la revisión completa 44947348390** («aviso evp_cancelado_negocio con SMS»): la prueba leía el aviso en cuanto
       veía la devolución en la base, y la acción lo manda después. **Hecho (21 nov, 805468e):** los tres avisos con SMS de `evt6i` y los de `evt6a` y
       `evt6d` se esperan; en la dirigida 44952826764 pasaron a la primera (75, 66 y 126 ✓).
@@ -3669,11 +3673,14 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       solo con esa forma exacta, y `migracionConTope` cuenta esos `set` de sesión); `migrar.sh`, antes de aplicarla y de cada reintento, borra con
       `drop index concurrently` el índice INVÁLIDO del mismo nombre que deje un intento cortado (si no, `if not exists` lo salta y queda inválido) y la
       reintenta como a las de transacción; su prueba en `migrar.test.sh` contra Postgres 16.
-- [ ] **→ 9b** · **Pruebas que cambian la Configuración global en la base compartida (28 nov):** `compa7g` pone `compa_tope_mes_cents = 0` y cambia los límites
+- [x] **→ 9b** · **Pruebas que cambian la Configuración global en la base compartida (28 nov):** `compa7g` pone `compa_tope_mes_cents = 0` y cambia los límites
       de El Compa mientras corre; si a la vez corre la batería de El Compa (el guardián `bateriaCompaFija` con base, o `alrevesBateriaCompa`) en otro encargo,
       las preguntas se cortan antes de `detectar` y el caso «SIN tapar» sale «no lo notó» (pasó el 28 nov en un repaso local; la repetición pasó 39/39). En el
       CI cada parte tiene su base, así que es solo local. Arreglo: que la batería diga «no corrió» (ninguna pregunta llegó a `detectar` con algo que tapar) en
       vez de «no lo notó», y que dos encargos en paralelo no compartan base (cada uno con la suya, como en el CI).
+      _hecho (28 nov, Sonnet):_ la primera mitad del arreglo. La batería marca cada pregunta con `llego_detectar_con_tapado` (tenía algo que tapar y llegó a `detectar`; solo
+      informa, no decide) y la parte 1b de `alrevesBateriaCompa` cuenta cuántas lo hicieron: con 0 en la corrida base o en la alterada falla con «NO CORRIÓ: ninguna de las N
+      preguntas llegó a detectar con algo que tapar…» en vez de «la batería no lo notó». **Sigue abierto (no es de este encargo):** que dos encargos en paralelo no compartan base.
 - [ ] **→ 9q** · **«Cambia la tarjeta» (0232): un aviso que falla siempre deja la tarea en rojo sin tope (28 nov, revisión de Fable):** si `avisos` devuelve
       `false` para siempre (plantilla o usuario que ya no existe), la intención queda en `marked` y `cobrosFuera` sale roja en cada vuelta del barrido. Es
       visible y no tapa a las demás, pero falta un tope (o cerrar como `done` cuando el destinatario ya no existe). Y din9t4 usa un doble de `avisos` que

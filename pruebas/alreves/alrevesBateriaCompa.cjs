@@ -39,10 +39,15 @@ if (!soloTextos) {
     const p = spawnSync(process.execPath, [path.join(R, C), '--audiencia', 'vecino', '--json', salidaO], { cwd: R, encoding: 'utf8', timeout: 300000, env: { ...env, TOLATINO_BATERIA_MOTOR: 'simulador' } });
     let j = null; try { j = JSON.parse(fs.readFileSync(salidaO, 'utf8')); } catch { /* abajo */ }
     const orden = j ? j.resultados.flatMap((r) => (r.fallos ?? []).filter((f) => f.regla === 'orden_de_pasos').map((f) => f.porque)) : null;
-    return { status: p.status, orden, n: j ? j.resultados.length : 0, err: String(p.stderr).slice(0, 200) };
+    // 28 nov · Cuántas preguntas llegaron a `detectar` con algo que tapar (el texto tapado no es el crudo): si son 0 (p. ej. los límites o el tope de El Compa
+    // cortaron antes, o corre a la vez otra prueba que cambia la Configuración global), la parte NO CORRIÓ: no es «la batería no lo notó».
+    const tap = j ? j.resultados.filter((r) => r.llego_detectar_con_tapado === true).length : 0;
+    return { status: p.status, orden, n: j ? j.resultados.length : 0, tap, err: String(p.stderr).slice(0, 200) };
   };
   const base = corrida();
-  caso(base.orden !== null && base.n >= 150 && base.orden.length === 0, 'el camino real de conversacion.ts, sin tocar, no tiene ningún fallo de orden de pasos', base.orden === null ? `no corrió (${base.status}) ${base.err}` : `${base.n} preguntas, ${base.orden.length} fallos de orden`);
+  const noCorrio = (r) => `NO CORRIÓ: ninguna de las ${r.n} preguntas llegó a «detectar» con algo que tapar (los límites o el tope de El Compa cortaron antes, o corre a la vez otra prueba que cambia la Configuración global): repetir con la base quieta`;
+  caso(base.orden !== null && base.n >= 150 && base.tap > 0 && base.orden.length === 0, 'el camino real de conversacion.ts, sin tocar, no tiene ningún fallo de orden de pasos',
+    base.orden === null ? `no corrió (${base.status}) ${base.err}` : base.tap === 0 ? noCorrio(base) : `${base.n} preguntas, ${base.tap} con algo que tapar llegaron a detectar, ${base.orden.length} fallos de orden`);
   const cambios = [
     ['detectar(t.texto);\n  if (det?.tipo === "emergencia") return responder(', 'detectar(crudo);\n  if (det?.tipo === "emergencia") return responder(', 'SIN tapar'],
     ['const det = detectar(t.texto);\n  if (det?.tipo === "emergencia") return responder(', 'await trozosCompa(t.texto, lang, ["vecino"], 3, 0);\n  const det = detectar(t.texto);\n  if (det?.tipo === "emergencia") return responder(', 'va antes de lo que decide el servidor'],
@@ -54,7 +59,7 @@ if (!soloTextos) {
     fs.writeFileSync(rutaCV, origCV.replace(a2, () => b2));
     let r; try { r = corrida(); } finally { fs.writeFileSync(rutaCV, origCV); }
     const l = r.orden && r.orden.find((x) => x.includes(msg));
-    caso(!!l, `batería al revés (conversacion.ts cambia el orden: «${msg}»)`, l ? l.slice(0, 160) : r.orden === null ? `no corrió (${r.status}) ${r.err}` : `la batería no lo notó (${r.orden.length} fallos de orden)`);
+    caso(!!l && r.tap > 0, `batería al revés (conversacion.ts cambia el orden: «${msg}»)`, r.orden !== null && r.tap === 0 ? noCorrio(r) : l ? l.slice(0, 160) : r.orden === null ? `no corrió (${r.status}) ${r.err}` : `la batería no lo notó (${r.orden.length} fallos de orden, ${r.tap} preguntas con algo que tapar llegaron a detectar)`);
   }
 }
 
