@@ -55,7 +55,7 @@ export async function fotosFuera(cuenta: string, donde: string | null): Promise<
     `select x.url, x.w, x.var_widths, x.rev_llave from media x
       where x.purged_at is null and x.url not in ('borrada', 'privado/borrada') and x.url !~ '^https?://'
         and ((x.uploaded_by = $1::uuid and (${donde ?? "true"}))
-          or (x.owner_kind = 'com_post' and x.owner_id in (select p.id::text from com_posts p where p.author_user_id = $1::uuid))
+          or (x.owner_kind = 'com_post' and x.owner_id = any (array(select p.id::text from com_posts p where p.author_user_id = $1::uuid)))
           or (x.owner_kind = 'user' and x.owner_id = $1::text))`, [cuenta])).rows;
   if (!F.length) return 0;
   const { borrarObjeto, mediosListos } = await import("../medios");
@@ -139,30 +139,34 @@ export async function purgarCuenta(cuenta: string): Promise<ResPurga> {
     const cpa = (await c.query<{ n: number }>(`select compa_purgar_conversaciones(coalesce((select array_agg(id) from compa_conversations where user_id = $1::uuid and purged_at is null and closed_at is not null), '{}')) as n`, [cuenta])).rows[0]!.n;
     const hecho = new Map<string, number>([["support_cases.user_id", sop], ["compa_conversations.user_id", cpa]]);
     const negocios = await negociosSinDueno(c, cuenta);
-    // L680 · Las traducciones derivadas de lo que escribió.
+    // L680 · Las traducciones derivadas de lo que escribió. 28 nov (0235) · «= any (array(…))», no «in (…)»: dentro del «or», un «in (select …)» es un
+    // subplan con hash y no entra en el índice (target_kind, target_id): leía todas las traducciones de cada tipo por cada cuenta. Guardián purgaYFusionConIndice.
     const tr = await c.query(
       `delete from ugc_translations t
-        where (t.target_kind = 'com_post' and t.target_id in (select p.id from com_posts p where p.author_user_id = $1::uuid))
-           or (t.target_kind = 'com_comment' and t.target_id in (select x.id from com_comments x where x.author_user_id = $1::uuid))
-           or (t.target_kind in ('review', 'review_reply') and t.target_id in (select r.id from reviews r where r.user_id = $1::uuid))
-           or (t.target_kind = 'post_comment' and t.target_id in (select x.id from post_comments x where x.user_id = $1::uuid))
-           or (t.target_kind = 'chat_message' and t.target_id in (select x.id from chat_messages x where x.sender_user_id = $1::uuid))
-           or (t.target_kind = 'dm_message' and t.target_id in (${MENSAJES_DE("$1::uuid")}))`, [cuenta]); /* 9t · Mensajes (cliente ↔ negocio y entre vecinos) */
+        where (t.target_kind = 'com_post' and t.target_id = any (array(select p.id from com_posts p where p.author_user_id = $1::uuid)))
+           or (t.target_kind = 'com_comment' and t.target_id = any (array(select x.id from com_comments x where x.author_user_id = $1::uuid)))
+           or (t.target_kind in ('review', 'review_reply') and t.target_id = any (array(select r.id from reviews r where r.user_id = $1::uuid)))
+           or (t.target_kind = 'post_comment' and t.target_id = any (array(select x.id from post_comments x where x.user_id = $1::uuid)))
+           or (t.target_kind = 'chat_message' and t.target_id = any (array(select x.id from chat_messages x where x.sender_user_id = $1::uuid)))
+           or (t.target_kind = 'dm_message' and t.target_id = any (array(${MENSAJES_DE("$1::uuid")})))`, [cuenta]); /* 9t · Mensajes (cliente ↔ negocio y entre vecinos) */
     items.push({ tabla: "ugc_translations", columna: "target_id", accion: "borrar", filas: tr.rowCount ?? 0 });
-    // Las fotos de sus publicaciones y de su perfil (las que subió van por el mapa).
+    // Las fotos de sus publicaciones y de su perfil (las que subió van por el mapa). Las de sus publicaciones, por el índice (owner_kind, owner_id).
     const fx = await c.query(
       `update media set status = 'removed', removed_reason = coalesce(removed_reason, 'Borrada con la cuenta (30 días)'), url = case when private then 'privado/borrada' else 'borrada' end, rev_llave = null, purged_at = now()
-        where purged_at is null and ((owner_kind = 'com_post' and owner_id in (select p.id::text from com_posts p where p.author_user_id = $1::uuid)) or (owner_kind = 'user' and owner_id = $1::text))`, [cuenta]);
+        where purged_at is null and ((owner_kind = 'com_post' and owner_id = any (array(select p.id::text from com_posts p where p.author_user_id = $1::uuid))) or (owner_kind = 'user' and owner_id = $1::text))`, [cuenta]);
     // Los avisos que esperan salir por push a sus teléfonos: sin el texto (cifrado) y sin salir.
     const po = await c.query(
       `update push_outbox set payload_enc = null, status = case when status in ('hecho', 'fallo') then status else 'fallo' end, last_error = coalesce(last_error, 'Cuenta borrada')
         where payload_enc is not null and notification_id in (select n.id from notifications n where n.user_id = $1::uuid)`, [cuenta]);
     items.push({ tabla: "push_outbox", columna: "notification_id", accion: "vaciar", filas: po.rowCount ?? 0 });
     let filas = (tr.rowCount ?? 0) + (fx.rowCount ?? 0) + (po.rowCount ?? 0);
-    // El mapa, en su orden; la cuenta al final.
+    // El mapa, en su orden; lo derivado después de lo demás y la cuenta al final.
     // Lo de El Compa y Soporte ya lo hicieron sus funciones (arriba): su paso solo cuenta.
+    // 28 nov · Lo derivado (el último texto de una conversación entre vecinos, dm_threads.last_text) va DESPUÉS de los mensajes: al vaciar sus
+    // mensajes, dm_messages_despues vuelve a escribir el último texto ('' si el último era suyo); vaciado antes, quedaba '' y datos_purga_pendiente
+    // lo contaba: la purga de quien escribió el último mensaje de una conversación nunca quedaba completa (medido con la carga). Guardián purgaCompleta.
     const pasos = M.filter((f) => f.rol !== "equipo" && f.accion !== "guardar" && f.fn !== "traducciones" && f.fn !== "compa" && !(f.accion === "seudonimizar" && !f.set_sql));
-    for (const f of [...pasos.filter((x) => x.fn !== "usuario"), ...pasos.filter((x) => x.fn === "usuario")]) {
+    for (const f of [...pasos.filter((x) => x.fn !== "usuario" && !x.derivados), ...pasos.filter((x) => x.derivados && x.fn !== "usuario"), ...pasos.filter((x) => x.fn === "usuario")]) {
       const n = await paso(c, f, cuenta, u.phone, lote);
       const antes = (hecho.get(`${f.tabla}.${f.columna}`) ?? 0) + (f.tabla === "media" ? fx.rowCount ?? 0 : 0);
       items.push({ tabla: f.tabla, columna: f.columna, accion: f.accion, filas: n + antes });

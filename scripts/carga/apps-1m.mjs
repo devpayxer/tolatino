@@ -12,11 +12,16 @@ const AV = n(5_000_000), RUTAS = Math.max(20, n(2_000));
 const huella = (t) => createHash("sha256").update(t).digest("hex");
 
 if (!process.argv.includes("--sin-generar")) {
+  const nv = (await uno(`select count(*)::int as n from carga_v`).catch(() => null))?.n;
+  if (!nv) { console.error("[carga] corre primero comunidad-1m (los vecinos de la carga)"); process.exit(2); }
+  // 28 nov · 1 de cada 10 avisos lleva a quien lo provocó (actor_user_id: quien comentó, siguió o votó), como los de la Comunidad: la purga de una
+  // cuenta vacía los avisos que esa persona provocó (LAUNCH 9b «La purga y la fusión leen columnas de la persona sin índice»).
   if (!(await meta("avisos"))) await porLotes("avisos", AV, `
-    insert into notifications (user_id, city_id, tpl, title, body, href, created_at, read_at, push_status)
-    select u.id, u.home_city_id, 'com_poll_closed', 'Encuesta cerrada', 'Ganó «La Patria» con 52% de 1,204 votos.', '/comunidad', now() - make_interval(secs => g % 31536000),
+    insert into notifications (user_id, actor_user_id, city_id, tpl, title, body, href, created_at, read_at, push_status)
+    select u.id, a.id, u.home_city_id, 'com_poll_closed', 'Encuesta cerrada', 'Ganó «La Patria» con 52% de 1,204 votos.', '/comunidad', now() - make_interval(secs => g % 31536000),
            case when g % 3 = 0 then now() end, 'enviado'
-      from generate_series($1::int, $2::int) g join users u on u.phone = '+1999' || lpad((1 + g % ${n(1_000_000)})::text, 7, '0')`, 500_000);
+      from generate_series($1::int, $2::int) g join users u on u.phone = '+1999' || lpad((1 + g % ${n(1_000_000)})::text, 7, '0')
+      left join carga_v a on g % 10 = 0 and a.k = 1 + (g::bigint * 13) % ${nv}`, 500_000);
   await guardarMeta("avisos", AV);
   // ── 2 000 entregas en camino: la de la semilla copiada, cada una con su repartidor (un vecino de la carga), su equipo y su token ──
   const base = await uno(`select o.id, o.business_id as b from operations o join delivery_drivers d on d.id = o.driver_id where o.kind = 'order' and o.mode = 'delivery' order by (o.status = 'confirmed') desc, o.id limit 1`);
@@ -51,6 +56,36 @@ await medir("mis-avisos", { linea: "L1210", presupuesto: 50, que: "la bandeja de
 const exp = await app("lib/datos/exportar.ts");
 await medir("archivo-avisos", { linea: "9b", presupuesto: 50, que: "el archivo de datos: los avisos de una persona (5 M de avisos en la base)" },
   async (i) => exp.armarZip((await exp.datosDeCuenta(VS[i % VS.length])).filter((x) => x.tabla === "notifications"), false));
+// 28 nov · La purga a los 30 días y la fusión de cuentas (LAUNCH 9b «La purga y la fusión leen columnas de la persona sin índice»): el código REAL.
+// purgarCuenta lee CADA fila del mapa por su columna (borrar / vaciar por lotes, contar lo seudonimizado, datos_purga_pendiente al final) y fusionar
+// mueve cada fila «mover» por la suya; sin un índice que empiece por esa columna, cada cuenta recorre la tabla entera (aquí: los 5 M de avisos por
+// actor_user_id y las 500 mil conversaciones por last_from). 0235; guardián purgaYFusionConIndice.
+const pur = await app("lib/datos/purgar.ts"), fus = await app("lib/datos/fusionar.ts"), { db } = await app("lib/db.ts");
+// Cuentas vencidas, distintas en cada corrida (una cuenta se purga una vez): de las que escribieron el último mensaje de muchas conversaciones
+// (comunidad-1m: k ≤ 1000) y fuera de las que miden las otras partes (las primeras de Hazleton y las de esta parte).
+const VP = (await q(`select v.id::text from carga_v v join users u on u.id = v.id where v.k between 501 and 1000 and u.status = 'active' and u.delete_at is null
+                       and not (v.id = any($1::uuid[])) order by v.k limit 23`, [VS])).map((x) => x.id);
+await q(`update users set delete_at = now() - interval '1 minute' where id = any($1::uuid[])`, [VP]);
+let jp = 0;
+// 28 nov, medido con la carga a escala 0,2 (1 M de avisos, 120 000 con actor; 100 000 conversaciones): sin la 0235, p50 477 / p95 637 ms (otra corrida
+// con la máquina ocupada, 681 / 1 157); con ella, p50 147 / p95 211 ms (otra, 131 / 180). 500 ms deja margen y caza un recorrido de los avisos. OJO: fijado a escala 0,2
+// en una máquina local, NO a escala 1: la primera corrida de carga.yml a escala 1 lo confirma o lo corrige, con su cifra aquí.
+await medir("purga-cuenta", { linea: "9b", presupuesto: 500 /* fijado a escala 0,2, sin medir a escala 1 */, veces: VP.length - 3, que: "purgar una cuenta a los 30 días (todas las filas del mapa y la comprobación; 5 M de avisos)" },
+  async () => { if (jp >= VP.length) throw new Error(`no quedan cuentas de la carga para purgar (${VP.length})`); return pur.purgarCuenta(VP[jp++]); });
+// La fusión dentro de una transacción que se deshace: mide lo mismo cada vez sin gastar cuentas. OJO: dos cuentas NUEVAS (+1998…), no vecinos de la
+// carga: todos comentaron en la Comunidad y la base no deja cambiar el autor de un comentario (com_comments_forma): la fusión de quien comentó falla
+// entera (LAUNCH 9b «La fusión de cuentas falla si la cuenta comentó en la Comunidad», 28 nov). Cuando se arregle, dos vecinos de la carga.
+await q(`insert into users (phone, first_name, last_name, home_city_id, lang, is_test) values ('+19980000001', 'Fusión', 'Desde', 'hzl', 'es', true), ('+19980000002', 'Fusión', 'Hacia', 'hzl', 'es', true) on conflict (phone) do nothing`);
+const VF = (await q(`select id::text from users where phone in ('+19980000001', '+19980000002') and status = 'active' order by phone`)).map((x) => x.id);
+const EQ = (await q(`select user_id::text as id from staff_members where status = 'active' order by user_id limit 2`)).map((x) => x.id);
+// Escala 0,2: p50 26 / p95 43 ms sin la 0235 y p50 22 / p95 43 con ella (otra, 20 / 27; su única tabla sin índice, sponsorship_waits, es chica en la carga). 100 ms, fijado
+// igual que el de arriba.
+await medir("fusion-cuenta", { linea: "9b", presupuesto: 100 /* fijado a escala 0,2, sin medir a escala 1 */, que: "fusionar dos cuentas (cada fila «mover» del mapa; 5 M de avisos)" }, async () => {
+  if (VF.length < 2 || EQ.length < 2) throw new Error("faltan dos cuentas de la carga o dos personas del equipo");
+  const c = await db().connect();
+  try { await c.query("begin"); return await fus.fusionar(c, { desde: VF[0], hacia: VF[1], pidio: EQ[0], aprobo: EQ[1], motivo: "Carga: medir la fusión", cambio: null }); }
+  finally { await c.query("rollback").catch(() => undefined); c.release(); }
+});
 
 // ── La ruta: 200 posiciones por segundo durante 30 s, repartidas entre los repartidores (cada uno cada 10 s) ──
 const ruta = await app("lib/ruta.ts");

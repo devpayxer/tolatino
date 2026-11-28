@@ -23,8 +23,8 @@ const casos = [
   [M, '\ncommit;\n', '\ndrop index if exists user_blocks_user_id_archivo_idx;\ncommit;\n'],
   // Las sanciones sin su índice por (target_kind, target_id): el que queda es parcial.
   ['packages/db/migrations/0019_usuarios.sql', 'create index if not exists sanctions_target_idx on sanctions (target_kind, target_id, starts_at desc);', 'create index if not exists sanctions_target_idx on sanctions (starts_at desc);'],
-  // El mapa empieza a exportar una tabla que no tiene el índice (post_votes: su llave es (post_id, user_id)).
-  [MJ, '"post_votes": { "reglas": [ { "col": "user_id", "accion": "borrar", "fusion": "no" } ] },', '"post_votes": { "reglas": [ { "col": "user_id", "accion": "borrar", "exporta": "votos_en_novedades", "fusion": "no" } ] },'],
+  // El mapa empieza a exportar una columna que no tiene el índice (sponsorships.ended_by; 28 nov: post_votes, el caso de antes, ya tiene el suyo por la 0235).
+  [MJ, '{ "col": "ended_by", "accion": "guardar", "porque": "auditoria", "fusion": "no" }] },', '{ "col": "ended_by", "accion": "guardar", "porque": "auditoria", "exporta": "patrocinios_que_terminaste", "fusion": "no" }] },'],
   // datosDeCuenta cambia el filtro o la consulta y el guardián ya no mira lo que de verdad se lee.
   [X, 'if (!f.exporta || f.rol !== "persona") continue;', 'if (!f.exporta) continue;'],
   [X, 'where ${ident(f.columna)} = $1::uuid order by', 'where ${ident(f.columna)}::text = $1 order by'],

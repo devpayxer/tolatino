@@ -19,6 +19,9 @@ const casos = [
   ['purgaCompleta', MJ, '{ "col": "user_id", "accion": "guardar", "porque": "seguridad", "exporta": "bloqueaste", "fusion": "no" },', '{ "col": "user_id", "accion": "borrar", "exporta": "bloqueaste", "fusion": "no" },'],
   ['purgaCompleta', MJ, '"set": { "phone": "null", "first_name"', '"set": { "phone": "\'+15705550000\'", "first_name"'],
   ['purgaCompleta', M, '  check (approved_by <> requested_by)\n', '  check (true)\n'],
+  // 28 nov · lo derivado (el último texto de una conversación) otra vez en el orden del mapa, antes de los mensajes que lo vuelven a escribir; la prueba de punta a punta sin ese caso
+  ['purgaCompleta', P, '[...pasos.filter((x) => x.fn !== "usuario" && !x.derivados), ...pasos.filter((x) => x.derivados && x.fn !== "usuario"), ...pasos.filter((x) => x.fn === "usuario")]', '[...pasos.filter((x) => x.fn !== "usuario"), ...pasos.filter((x) => x.fn === "usuario")]'],
+  ['purgaCompleta', E2E, "['dm_threads: el último texto, vacío',", "['dm_threads',"],
   // exportaSoloLoSuyo: las columnas de otra persona en el archivo, el teléfono del cliente en el del negocio, bajar el de otra persona, salen las huellas
   ['exportaSoloLoSuyo', X, '.filter((x) => x !== f.columna)', '.filter(() => false)'],
   ['exportaSoloLoSuyo', X, 'o.customer_note as nota_del_cliente, ${cliente} as cliente', 'o.customer_note as nota_del_cliente, u.phone as telefono, ${cliente} as cliente'],

@@ -1,0 +1,71 @@
+// Prueba al revés del guardián purgaYFusionConIndice (28 nov, LAUNCH 9b «La purga y la fusión leen columnas de la persona sin índice»): toda columna
+// del mapa de datos que la purga a los 30 días (lib/datos/purgar.ts, datos_purga_pendiente, datos_vaciar_derivados) o la fusión de cuentas
+// (lib/datos/fusionar.ts) lee con «where <columna> = $1» lleva un índice btree que EMPIEZA por esa columna, sin «where» o con «where <columna> is not
+// null» (0235); purge_runs y compa_drafts, los suyos; y las traducciones y las fotos de sus publicaciones se leen con «= any (array(…))», no con
+// «in (select …)» dentro de un «or». Se inyecta el defecto, el guardián debe fallar con SU mensaje ([purgaYFusionConIndice]); se restaura.
+const ENT = require('../lib/entorno.cjs');
+const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
+const R = ENT.RAIZ;
+const G = 'purgaYFusionConIndice', M = 'packages/db/migrations/0235_purga_y_fusion_por_persona.sql', P = 'apps/web/lib/datos/purgar.ts', F = 'apps/web/lib/datos/fusionar.ts',
+  MJ = 'packages/db/mapa-de-datos.json';
+const casos = [
+  // Falta el índice de los avisos por quien los provocó (el que recorría 5 M de avisos por cuenta).
+  [M, 'create index if not exists notifications_actor_user_id_purga_idx on notifications (actor_user_id) where actor_user_id is not null;\n', ''],
+  // Un parcial que «actor_user_id = $1» no cumple.
+  [M, 'on notifications (actor_user_id) where actor_user_id is not null;', 'on notifications (actor_user_id) where read_at is null;'],
+  // La persona en segundo lugar (recorre el índice entero), como la llave de los votos.
+  [M, 'on post_votes (user_id);', 'on post_votes (post_id, user_id);'],
+  // Otro método que no es btree.
+  [M, 'on dm_threads (last_from) where last_from is not null;', 'on dm_threads using hash (last_from) where last_from is not null;'],
+  // Una expresión en vez de la columna.
+  [M, 'on contact_taps (user_id) where user_id is not null;', 'on contact_taps ((user_id::text)) where user_id is not null;'],
+  // El nombre de otro índice que ya existe: «if not exists» lo salta y la tabla de la fusión se queda sin el suyo.
+  [M, 'create index if not exists sponsorship_waits_user_id_purga_idx on sponsorship_waits', 'create index if not exists reservation_holds_user_id_purga_idx on sponsorship_waits'],
+  // Una migración lo borra después.
+  [M, '\ncommit;\n', '\ndrop index if exists review_helpful_user_id_purga_idx;\ncommit;\n'],
+  // Lo seudonimizado que solo se cuenta (cobros) sin su índice.
+  [M, 'create index if not exists subscription_charges_payer_user_id_purga_idx on subscription_charges (payer_user_id);\n', ''],
+  // purge_runs solo con el de «where ok» (el barrido y Usuarios 360° recorren las corridas); compa_drafts sin el suyo.
+  [M, 'create index if not exists purge_runs_user_id_purga_idx on purge_runs (user_id, finished_at desc);\n', ''],
+  [M, 'create index if not exists compa_drafts_conversation_id_purga_idx on compa_drafts (conversation_id);\n', ''],
+  // El mapa empieza a purgar una columna sin índice (sponsorships.ended_by se guardaba).
+  [MJ, '{ "col": "ended_by", "accion": "guardar", "porque": "auditoria", "fusion": "no" }] },', '{ "col": "ended_by", "accion": "borrar", "fusion": "no" }] },'],
+  // La purga cambia su filtro o su consulta y el guardián ya no mira lo que de verdad se lee.
+  [P, 'f.fn !== "traducciones" && f.fn !== "compa" && !(f.accion', 'f.fn !== "traducciones" && !(f.accion'],
+  [P, 'select ctid from ${T} where ${K} = $1::${tipo} and (${donde}) limit $2::int', 'select ctid from ${T} where (${donde}) and ${K} = $1::${tipo} limit $2::int'],
+  [P, 'from ${ident(f.tabla)} where ${ident(f.columna)} = $1::uuid`, [cuenta])).rows[0]!.n;', 'from ${ident(f.tabla)} where ${ident(f.columna)}::text = $1`, [cuenta])).rows[0]!.n;'],
+  [F, 'x.fusion === "mover" && x.rol === "persona"', 'x.fusion === "mover"'],
+  // Las traducciones o las fotos de sus publicaciones otra vez con «in (select …)» dentro del «or» (no entra en el índice).
+  [P, "t.target_kind = 'com_post' and t.target_id = any (array(select p.id from com_posts p where p.author_user_id = $1::uuid))", "t.target_kind = 'com_post' and t.target_id in (select p.id from com_posts p where p.author_user_id = $1::uuid)"],
+  [P, "or (t.target_kind = 'dm_message' and t.target_id = any (array(${MENSAJES_DE(\"$1::uuid\")})))", "or (t.target_kind = 'dm_message' and t.target_id in (${MENSAJES_DE(\"$1::uuid\")}))"],
+  [P, "x.owner_kind = 'com_post' and x.owner_id = any (array(select p.id::text from com_posts p where p.author_user_id = $1::uuid))", "x.owner_kind = 'com_post' and x.owner_id in (select p.id::text from com_posts p where p.author_user_id = $1::uuid)"],
+  [M, "t.target_kind = 'dm_message' and t.target_id = any (array(select x.id from dm_messages x where x.sender_user_id = cuenta))", "t.target_kind = 'dm_message' and t.target_id in (select x.id from dm_messages x where x.sender_user_id = cuenta)"],
+];
+let bien = 0, total = 0;
+const correr = (g) => {
+  try { execSync(`node guardianes/run.mjs --solo ${g}`, { cwd: R, stdio: 'pipe' }); return [false, '']; }
+  catch (e) { const l = String(e.stderr).split('\n').find((x) => x.trim().startsWith(`[${g}]`)) ?? ''; return [!!l, l]; }
+};
+const informe = (g, que, [falla, out]) => { total++; console.log(`  ${falla ? '✓' : '✗'} ${g} al revés (${que})${out ? ' → ' + out.trim().slice(0, 170) : ''}`); if (falla) bien++; };
+for (const [f, a, b] of casos) {
+  const ruta = path.join(R, f);
+  if (!fs.existsSync(ruta)) { total++; console.log(`  ✗ no existe ${f}`); continue; }
+  const orig = fs.readFileSync(ruta, 'utf8');
+  if (!orig.includes(a)) { total++; console.log(`  ✗ no encontré el texto a cambiar en ${f}: ${a.slice(0, 70)}`); continue; }
+  fs.writeFileSync(ruta, orig.replace(a, () => b));
+  let r; try { r = correr(G); } finally { fs.writeFileSync(ruta, orig); }
+  informe(G, f.split('/').pop(), r);
+}
+// Una migración NUEVA (que no existía) con el índice de una tabla que lo pierde: vuelve a pasar (el guardián lee todas las migraciones, no una lista).
+{
+  const ruta = path.join(R, M), orig = fs.readFileSync(ruta, 'utf8'), nueva = path.join(R, 'packages/db/migrations/9998_alreves_purga.sql');
+  const linea = 'create index if not exists contact_taps_user_id_purga_idx on contact_taps (user_id) where user_id is not null;\n';
+  fs.writeFileSync(ruta, orig.replace(linea, ''));
+  fs.writeFileSync(nueva, `begin;\nset local lock_timeout = '5s';\nset local statement_timeout = '1min';\n${linea.replace('contact_taps_user_id_purga_idx', 'contact_taps_persona_otra_idx')}commit;\n`);
+  let r; try { r = correr(G); } finally { fs.writeFileSync(ruta, orig); fs.rmSync(nueva, { force: true }); }
+  total++; const ok = !r[0]; if (ok) bien++;
+  console.log(`  ${ok ? '✓' : '✗'} ${G}: el índice en otra migración también cuenta${r[1] ? ' → ' + r[1].trim().slice(0, 170) : ''}`);
+}
+let limpio = require('../lib/alreves-fin.cjs')(R, { mostrar: true });
+console.log(`\n${bien}/${total} defectos cazados · guardianes limpios después: ${limpio ? 'sí' : 'NO'}`);
+process.exit(bien === total && limpio ? 0 : 1);

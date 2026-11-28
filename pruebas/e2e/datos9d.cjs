@@ -140,6 +140,16 @@ const enRollback = (cuerpo) => { try { sql(`do $$ declare r text; begin ${cuerpo
     // ── 8 · Borrar a los 30 días (reloj movido) ──
     console.log('8 · Borrado definitivo: el reloj a +30 días');
     sql(`insert into media (owner_kind, owner_id, url, private, uploaded_by, status) values ('user', '${UA}', 'privado/prueba-d9d-${RUN}.jpg', true, '${UA}', 'visible')`);
+    // 28 nov (0235) · Una conversación entre vecinos donde el ÚLTIMO mensaje es de A (lo derivado se vacía DESPUÉS de sus mensajes: si no, el mensaje
+    // vaciado vuelve a escribir '' y la purga no queda completa), una traducción de su publicación y una foto de su publicación que no subió ella (las
+    // dos se leen por su índice, con «= any (array(…))»).
+    const DT = sql(`insert into dm_threads (a_user_id, b_user_id, city_id, started_by) values (least('${UA}'::uuid, '${UX}'::uuid), greatest('${UA}'::uuid, '${UX}'::uuid), 'hzl', '${UA}') returning id`).split('\n')[0];
+    sql(`insert into dm_messages (thread_id, sender_user_id, city_id, body) values (${DT}, '${UA}', 'hzl', 'Hola, te escribo por el sofá ${TAG}')`);
+    const PO = sql(`select id from com_posts where author_user_id = '${UA}' order by id desc limit 1`);
+    sql(`insert into ugc_translations (target_kind, target_id, src_lang, dst_lang, src_hash, text, engine, ms) values ('com_post', ${PO}, 'es', 'en', repeat('a', 64), 'Where do they sell good mangu ${TAG}', 'prueba', 1) on conflict do nothing`);
+    sql(`insert into media (owner_kind, owner_id, url, private, status) values ('com_post', '${PO}', 'privado/prueba-d9d-post-${RUN}.jpg', true, 'visible')`);
+    ok(sql(`select last_from || '|' || (last_text is not null) from dm_threads where id = ${DT}`) === `${UA}|true` && sql(`select count(*) from ugc_translations where target_kind = 'com_post' and target_id = ${PO}`) === '1',
+      'A escribió el último mensaje de una conversación con X; su publicación tiene traducción y foto');
     sql(`update users set delete_at = now() + interval '30 days', delete_reason = 'priv' where id = '${UA}'`);
     barrido(); ok(sql(`select count(*) from purge_runs where user_id = '${UA}'`) === '0' && sql(`select count(*) from favorites where user_id = '${UA}'`) === '1', 'faltan 30 días: nada se purga');
     sql(`update users set delete_at = now() - interval '1 minute' where id = '${UA}'`);   // pasaron los 30 días
@@ -159,6 +169,10 @@ const enRollback = (cuerpo) => { try { sql(`do $$ declare r text; begin ${cuerpo
       ['operations', `select number || '|' || coalesce(customer_note, 'null') from operations where id = ${OP}`, `${NUM}|null`],
       ['sessions', `select count(*) from sessions where user_id = '${UA}' and (signed_out_at is null or ip is not null or user_agent is not null)`, '0'],
       ['media', `select status || '|' || url from media where uploaded_by = '${UA}'`, 'removed|privado/borrada'],
+      ['dm_threads: el último texto, vacío', `select coalesce(last_text, 'null') || '|' || last_from from dm_threads where id = ${DT}`, `null|${UA}`],
+      ['dm_messages', `select body || '|' || (hidden_at is not null) from dm_messages where thread_id = ${DT}`, '|true'],
+      ['ugc_translations: sin traducciones de lo suyo', `select count(*) from ugc_translations where target_kind = 'com_post' and target_id = ${PO}`, '0'],
+      ['media de su publicación: removed|privado/borrada', `select status || '|' || url from media where owner_kind = 'com_post' and owner_id = '${PO}'`, 'removed|privado/borrada'],
     ]) ok(sql(q) === esperado, `${tb}: ${esperado || '(vacío)'}`);
     ok(sql(`select count(*) from follows where follower_user_id = '${UX}' and target_id = '${UA}'`) === '1', 'lo de la otra persona (X la seguía) es de X: queda');
     await pd.goto(B + `/panel/${BIZ}/hoy?det=ped:${NUM}`); await pd.getByText(`Pedido #${NUM}`).first().waitFor();

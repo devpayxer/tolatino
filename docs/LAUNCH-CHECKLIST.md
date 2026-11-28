@@ -3655,7 +3655,7 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       el commit de la transacción, así que cada tabla queda tomada desde su índice hasta el final (la primera, la suma de las 30 construcciones; el tope
       teórico es 30 × su `statement_timeout`, que es por sentencia). No medido: una cuenta de 400 000 avisos (su índice ya existía; lo de la memoria se midió
       en 9t) ni la escala 1 (la corre `carga.yml` a mano).
-- [ ] **→ 9b** · **La purga y la fusión leen columnas de la persona sin índice (28 nov, Opus, al cerrar el índice del archivo):** `lib/datos/purgar.ts`
+- [x] **→ 9b** · **La purga y la fusión leen columnas de la persona sin índice (28 nov, Opus, al cerrar el índice del archivo):** `lib/datos/purgar.ts`
       borra o vacía por lotes con `where <columna> = $1 and (…) limit n` por CADA fila del mapa (no solo las que exportan), y la fusión mueve por la misma
       columna. 16 columnas de persona que la purga o la fusión tocan no tienen un índice que empiece por ellas (base de pruebas, `pg_index`):
       `contact_taps.user_id` (tabla grande), `notifications.actor_user_id` (5 M de avisos en la carga), `dm_threads.last_from`, `post_votes`,
@@ -3673,6 +3673,58 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       solo con esa forma exacta, y `migracionConTope` cuenta esos `set` de sesión); `migrar.sh`, antes de aplicarla y de cada reintento, borra con
       `drop index concurrently` el índice INVÁLIDO del mismo nombre que deje un intento cortado (si no, `if not exists` lo salta y queda inválido) y la
       reintenta como a las de transacción; su prueba en `migrar.test.sh` contra Postgres 16.
+      _hecho (28 nov, Opus):_ **la lista**, medida en la base de pruebas con `pg_index` y con EXPLAIN (plan genérico, `plan_cache_mode =
+      force_generic_plan` y `enable_seqscan = off`) de las 221 consultas reales, armadas como en el código: cada paso de `purgar.ts`, lo seudonimizado que
+      solo se cuenta, `datos_purga_pendiente`, `datos_vaciar_derivados`, cada fila «mover» de `fusionar.ts` y lo fijo de la purga. **15 columnas del mapa**
+      sin un índice btree que empiece por ellas: sin ninguno, `notifications.actor_user_id`, `dm_threads.last_from`, `reservation_holds`,
+      `sponsorship_waits` (también la fusión) y el `payer_user_id` de `subscriptions`, `subscription_charges`, `sponsorships`, `sponsorship_payments` y
+      `event_sponsorships`; con la persona detrás de otra columna (recorre el índice entero), `post_votes`, `post_poll_votes`, `post_comment_votes` y
+      `review_helpful` (llave (cosa, persona)), `contact_taps` ((negocio, persona)) y `sponsorship_entries` ((tipo, ref, persona)). La 16.ª de arriba,
+      `ugc_translations.target_id`, NO era un índice que faltara: la llave (target_kind, target_id, …) existe, pero `target_id in (select …)` dentro de un
+      `or` es un subplan con hash y el plan solo llevaba `target_kind` al índice (todas las traducciones de cada tipo, por cuenta); lo mismo las fotos de
+      sus publicaciones (`owner_kind = 'com_post'` y nada más). Y dos lecturas de la purga fuera del mapa: `purge_runs` por persona (`purgaDe`, Usuarios
+      360°, recorría por la fecha; el barrido, con el parcial `where ok` y la fecha) y `compa_drafts.conversation_id` (`compa_purgar_conversaciones`, Seq
+      Scan). **Migración 0235** (`0235_purga_y_fusion_por_persona.sql`): 17 índices —uno por la columna de la persona, sola (la purga no ordena), con
+      `where … is not null` en las 4 que pueden ser nulas; `purge_runs (user_id, finished_at desc)`; `compa_drafts (conversation_id)`— y
+      `datos_purga_pendiente` con `= any (array(select …))` (misma firma y mismo resultado); `purgar.ts` igual en sus tres consultas (traducciones, fotos
+      de sus publicaciones al vaciar y al sacarlas del almacén). Sin `concurrently` (como la 0233), con el tope de `migracionConTope`, el índice más largo
+      primero. Después: ninguna de las 221 sin su índice (los únicos «✗» del script son lecturas por otra columna que sí van por su índice: el negocio de
+      `business_members`, las ramas de `media` por (owner_kind, owner_id)). Aplicada y anotada en la base de pruebas con `migrar.sh`. **Guardián
+      `purgaYFusionConIndice`** (hermano de `archivoPorPersonaConIndice`, con el mismo lector `indicesMigraciones`): cada fila del mapa que la purga o la
+      fusión leen (exige tal cual los filtros y las consultas de `purgar.ts`, `fusionar.ts`, `datos_purga_pendiente` y `datos_vaciar_derivados`),
+      `purge_runs`, `compa_drafts`, traducciones y fotos por su índice, y ningún `in (select …)` en una consulta de la purga con `or` ni en
+      `datos_purga_pendiente`; sin la 0235 da exactamente las 15 + las dos. Al revés **`alreves9bpurga`** 20/20. `alreves9bindice` tenía el caso «post_votes
+      empieza a exportar sin índice», que con la 0235 ya tiene el suyo: pasa a `sponsorships.ended_by` (13/13); `alreves9tdm` 32/32 con la consulta nueva.
+      **Hallado al medir y arreglado:** la purga de quien escribió el ÚLTIMO mensaje de una conversación entre vecinos nunca quedaba completa: la purga
+      vaciaba `dm_threads.last_text` (lo derivado, en el orden del mapa) ANTES de vaciar sus mensajes, y al vaciarlos `dm_messages_despues` volvía a escribir
+      '' (no nulo): `datos_purga_pendiente` contaba esa conversación, `purge_runs.ok = false` y el barrido la repetía cada hora sin terminar nunca (en la
+      carga, las 4 primeras cuentas: «quedó dm_threads.last_from 100»). Ahora lo derivado va después de los demás pasos (y la cuenta al final); guardián
+      `purgaCompleta` (al revés `alreves9d`, 2 casos nuevos: 25/25) y `datos9d` con una conversación donde el último mensaje es de A, una traducción y una
+      foto de su publicación (que no subió ella): `datos9d` 68/68 y `barr9t9b` 82/82 en un servidor propio con la 0235.
+      **Medido** con `scripts/carga` a escala 0,2 en una base desechable propia (Postgres 16 en /dev/shm, borrada al terminar: 200 000 vecinos, 1 M de
+      avisos —1 de cada 10 con `actor_user_id`, como los de la Comunidad, que ahora genera `apps-1m`; más 20 000 de la encuesta de 100 mil—, 100 000
+      conversaciones entre vecinos), con las medidas nuevas `purga-cuenta` (el `purgarCuenta` real, 20 cuentas distintas) y `fusion-cuenta` (`fusionar`
+      en una transacción que se deshace): la purga de una cuenta, sin la 0235 **p50 477 / p95 637 ms** (otra corrida con la máquina ocupada: 681 / 1 157)
+      → con ella **p50 147 / p95 211 ms** (otra corrida: 131 / 180; presupuesto nuevo: 500 ms, fijado a escala 0,2). EXPLAIN ANALYZE: contar los avisos de un actor (20 000 suyos
+      entre 1 M) Parallel Seq Scan 119 ms → Index Scan 7 ms; `dm_threads` por `last_from`, Seq Scan de 100 000 filas 12,9 ms → 0,6 ms. La fusión de dos
+      cuentas nuevas: p50 26 / p95 43 → p50 22 / p95 43 ms (otra corrida: 20 / 27; presupuesto 100 ms; su única tabla sin índice, `sponsorship_waits`, es chica en la carga). La
+      0235 en esa base: **0,35 s** la transacción entera (el índice de avisos 0,25 s, el de `dm_threads` 0,08 s, los otros 15 menos de 2 ms cada uno): las
+      escrituras de avisos esperan unos 0,35 s, las de `dm_threads` unos 0,1 s y las demás unos 20 ms; con 5 M de avisos, ~1,3 s (estimado, lineal; sin
+      medir). La nota «Para 9o» de arriba sigue en 9o «Índices sobre tablas grandes en producción» (abierta). No medido: la escala 1 (`carga.yml` a mano)
+      ni `contact_taps` con millones de toques (la carga no lo llena; su índice es parcial y chico).
+- [ ] **→ 9b** · **La fusión de cuentas falla entera si la cuenta comentó en la Comunidad (28 nov, Opus, al medir la 0235):** el mapa dice
+      `com_comments.author_user_id` → `"fusion": "mover"`, pero `com_comments_forma` no deja cambiar el autor de un comentario («un comentario no cambia
+      de publicación, de hilo ni de autor»): `fusionar` lanza y se deshace la fusión entera. Medido en la carga (todos los vecinos comentaron: ninguna
+      fusión pasa) y probado fila por fila en una transacción que se deshace: es la única de las 29 filas «mover» que la base rechaza (`com_posts` y
+      `early_access` tienen disparadores que miran a la persona y la dejaron mover). `datos9d` no lo ve: sus cuentas no comentan. Decidir: que la fusión
+      mueva los comentarios (el disparador lo deja solo dentro de la fusión, como `tl.purga` en la purga) o `"fusion": "no"` para `com_comments` (quedan en la
+      cuenta fusionada, como los mensajes). Mientras, `fusion-cuenta` de la carga mide con dos cuentas nuevas, sin comentarios.
+- [ ] **→ 9b** · **El barrido de la purga lee cada minuto TODAS las cuentas borradas de la historia (28 nov, Opus, al medir la 0235):**
+      `purgarVencidas` busca `delete_at <= now() and status <> 'merged'` sin purga completa, en orden de `delete_at`; una cuenta purgada conserva su
+      `delete_at`, así que `users_borrar_fecha` trae todas las borradas y cada una se descarta contra `purge_runs` (ahora por su índice, 0235). Medido en la
+      base desechable de la carga con 100 000 cuentas ya purgadas y ninguna pendiente: **277–386 ms por vuelta** (Index Scan de las 100 000 + 100 000
+      búsquedas en `purge_runs`), cada minuto, y crece sin tope con los años. Arreglo propuesto: que la purga completa deje la marca en `users` (p. ej.
+      `purged_at`) y un índice parcial de las vencidas sin esa marca.
 - [x] **→ 9b** · **Pruebas que cambian la Configuración global en la base compartida (28 nov):** `compa7g` pone `compa_tope_mes_cents = 0` y cambia los límites
       de El Compa mientras corre; si a la vez corre la batería de El Compa (el guardián `bateriaCompaFija` con base, o `alrevesBateriaCompa`) en otro encargo,
       las preguntas se cortan antes de `detectar` y el caso «SIN tapar» sale «no lo notó» (pasó el 28 nov en un repaso local; la repetición pasó 39/39). En el

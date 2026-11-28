@@ -9623,6 +9623,11 @@ const guardianes = {
     if (!/soporte_purgar_casos\(/.test(pc) || !/compa_purgar_conversaciones\(/.test(pc)) falla(G, P, 0, "la purga reusa la de 7i (soporte_purgar_casos, compa_purgar_conversaciones)");
     if (!/negociosSinDueno\(c, cuenta\)/.test(pc)) falla(G, P, 0, "sus negocios sin otro dueño quedan sin reclamar (L188)");
     if (!/fotosFuera\(cuenta/.test(pc)) falla(G, P, 0, "sus fotos salen del almacenamiento antes de vaciar la fila");
+    // 28 nov · Lo derivado (dm_threads.last_text por last_from) se vacía DESPUÉS de los mensajes: al vaciar sus mensajes, dm_messages_despues vuelve a
+    // escribir el último texto ('' si el último era suyo) y datos_purga_pendiente lo contaba: la purga de quien escribió el último mensaje de una
+    // conversación nunca quedaba completa (la carga de la 0235). La prueba de punta a punta lo mira con una conversación donde el último mensaje es suyo.
+    if (!/for \(const f of \[\.\.\.pasos\.filter\(\(x\) => x\.fn !== "usuario" && !x\.derivados\), \.\.\.pasos\.filter\(\(x\) => x\.derivados && x\.fn !== "usuario"\), \.\.\.pasos\.filter\(\(x\) => x\.fn === "usuario"\)\]\) \{/.test(pc))
+      falla(G, P, 0, "la purga vacía lo derivado (el último texto de una conversación) DESPUÉS de los demás pasos y la cuenta al final: si no, los mensajes lo vuelven a escribir y la purga nunca queda completa");
     if (/set_config\('tl\.purga', 'si', false\)|tl\.purga = 'si'/.test(p)) falla(G, P, 0, "tl.purga solo dentro de la transacción (set_config(..., true))");
     const mapa = leerMapa(), us = mapa.tablas?.users?.reglas?.find((r) => r.col === "id");
     if (us?.set?.phone !== "null" || us?.set?.status !== "'deleted'" || us?.set?.first_name !== "'Cuenta borrada'") falla(G, "packages/db/mapa-de-datos.json", 0, "la cuenta purgada: teléfono vacío (vuelve = cuenta nueva), 'deleted' y «Cuenta borrada»");
@@ -9645,6 +9650,8 @@ const guardianes = {
       if (!/alter table users add constraint users_phone_o_borrada check \(phone is not null or status in \('deleted', 'merged'\)\)/.test(m)) falla(G, M, 0, "users: el teléfono solo queda vacío en una cuenta borrada o fusionada");
     }
     if (!existsSync(E) || !/datos_purga_pendiente/.test(readFileSync(E, "utf8"))) falla(G, E, 0, "la prueba de punta a punta comprueba la purga tabla por tabla (datos_purga_pendiente)");
+    else for (const k of ["dm_threads: el último texto, vacío", "ugc_translations: sin traducciones de lo suyo", "media de su publicación: removed|privado/borrada"])
+      if (!readFileSync(E, "utf8").includes(k)) falla(G, E, 0, `la prueba de punta a punta dejó de revisar «${k}» (lo derivado después de los mensajes; las traducciones y las fotos de sus publicaciones por su índice)`);
   },
 
   /* 9d · exportaSoloLoSuyo (fase9-apertura.md §3.7): el archivo de una persona trae SOLO sus filas (la columna de la persona del mapa = su id) y
@@ -13046,6 +13053,59 @@ const guardianes = {
       falla(G, DM, 0, "sanctions: ningún índice por (target_kind, target_id) ni por target_id sin «where»: las sanciones del archivo recorren la tabla entera");
   },
 
+  /* 28 nov · purgaYFusionConIndice (LAUNCH 9b «La purga y la fusión leen columnas de la persona sin índice»; hermano de archivoPorPersonaConIndice):
+     la purga a los 30 días (lib/datos/purgar.ts) borra, vacía o cuenta con «where <columna de la persona> = $1» CADA fila del mapa que no se guarda
+     (paso, lo seudonimizado sin nada que escribir, datos_purga_pendiente al final y datos_vaciar_derivados por dm_threads.last_from), y la fusión
+     (lib/datos/fusionar.ts) mueve cada fila «mover» con «where x.<columna> = $1». Sin un índice btree que EMPIECE por esa columna —sin «where», o con
+     «where <columna> is not null», que la consulta cumple— cada cuenta recorre la tabla entera: 15 columnas (los avisos por actor_user_id, los votos y
+     «útil» con la persona en segundo lugar, contact_taps, dm_threads.last_from, los payer_user_id…; 0235, medido en LAUNCH). Y lo que la purga lee
+     sin ser del mapa: purge_runs por persona (el barrido, cada minuto; Usuarios 360°), compa_drafts por conversación (compa_purgar_conversaciones),
+     las traducciones por (target_kind, target_id) y las fotos de sus publicaciones por (owner_kind, owner_id) —estas dos con «= any (array(…))»: un
+     «in (select …)» dentro de un «or» es un subplan con hash y NO entra en el índice (leía todas las traducciones de cada tipo)—. Se lee de las
+     migraciones, sin base (indicesMigraciones; sus casos, en archivoPorPersonaConIndice). Al revés: alreves9bpurga. */
+  purgaYFusionConIndice() {
+    const G = "purgaYFusionConIndice", P = "apps/web/lib/datos/purgar.ts", F = "apps/web/lib/datos/fusionar.ts", DM = "packages/db/migrations", MJ = "packages/db/mapa-de-datos.json";
+    for (const f of [P, F]) if (!existsSync(f)) return falla(G, f, 0, "falta la purga o la fusión de cuentas");
+    // Las consultas que el guardián supone (si cambian, el guardián cambia con ellas).
+    const p = sinComent(P), ps = cuerpoFn(p, "paso"), pc = cuerpoFn(p, "purgarCuenta"), ff = cuerpoFn(p, "fotosFuera"), fu = cuerpoFn(sinComent(F), "fusionar");
+    if ((ps.match(/where \$\{K\} = \$1::\$\{tipo\} and \(\$\{donde\}\)/g) ?? []).length !== 2) falla(G, P, 0, "paso() borra y vacía cada fila del mapa con «where <columna> = $1 and (…)»: este guardián exige el índice de ESA consulta; si la consulta cambia, el guardián cambia con ella");
+    if (!/const pasos = M\.filter\(\(f\) => f\.rol !== "equipo" && f\.accion !== "guardar" && f\.fn !== "traducciones" && f\.fn !== "compa" && !\(f\.accion === "seudonimizar" && !f\.set_sql\)\);/.test(pc))
+      falla(G, P, 0, "purgarCuenta: los pasos son las filas del mapa que no son del equipo ni se guardan (sin traducciones ni El Compa, que van aparte): el guardián mira esas mismas filas");
+    if (!/for \(const f of M\.filter\(\(x\) => x\.rol === "persona" && x\.accion === "seudonimizar" && !x\.set_sql\)\) \{\n\s*const n = \(await c\.query<\{ n: number \}>\(`select count\(\*\)::int as n from \$\{ident\(f\.tabla\)\} where \$\{ident\(f\.columna\)\} = \$1::uuid`/.test(pc))
+      falla(G, P, 0, "purgarCuenta: lo seudonimizado sin nada que escribir se cuenta con «where <columna> = $1» (el guardián exige su índice)");
+    if (!/for \(const f of \(await mapa\(c\)\)\.filter\(\(x\) => x\.fusion === "mover" && x\.rol === "persona"\)\) \{/.test(fu) || !/where x\.\$\{K\} = \$1::uuid/.test(fu))
+      falla(G, F, 0, "fusionar mueve cada fila «mover» del mapa (rol «persona») con «where x.<columna> = $1»: el guardián exige el índice de ESA consulta");
+    const dp = ultimaFn("datos_purga_pendiente").replace(/--.*$/gm, ""), dv = ultimaFn("datos_vaciar_derivados").replace(/--.*$/gm, "");
+    if (!/where d\.accion in \('borrar', 'vaciar', 'seudonimizar'\) and d\.rol in \('persona', 'telefono'\)/.test(dp) || !/from %I where %I = \$1/.test(dp))
+      falla(G, DM, 0, "datos_purga_pendiente cuenta cada fila del mapa que se borra, vacía o seudonimiza con «where <columna> = $1»: el guardián exige su índice");
+    if (!/where last_from = cuenta/.test(dv)) falla(G, DM, 0, "datos_vaciar_derivados vacía el último texto por dm_threads.last_from (el guardián exige su índice)");
+    // Un «in (select …)» dentro de un «or» no va por el índice: en la purga, las traducciones y las fotos de sus publicaciones van con «= any (array(…))».
+    // (La consulta de cada «in (…)»: de la comilla invertida de antes a la de después; un «in (select …)» sin «or», como el de push_outbox, sí va por el índice.)
+    for (const m of p.matchAll(/\bin \((?:select\b|\$\{)/gi)) {
+      const s = p.slice(p.lastIndexOf("`", m.index), p.indexOf("`", m.index));
+      if (/\bor\b/i.test(s)) falla(G, P, p.slice(0, m.index).split("\n").length, `una consulta de la purga con «or» lee con «in (select …)» («${s.replace(/\s+/g, " ").slice(1, 90)}…»): dentro de un «or» eso es un subplan con hash y no entra en el índice; «= any (array(select …))»`);
+    }
+    if (/\bin \(select\b/i.test(dp)) falla(G, DM, 0, "datos_purga_pendiente lee con «in (select …)» dentro de un «or» (traducciones, fotos): no entra en el índice; «= any (array(select …))»");
+    for (const [que, t, re] of [["las traducciones", pc, /t\.target_kind = 'com_post' and t\.target_id = any \(array\(select p\.id from com_posts p where p\.author_user_id = \$1::uuid\)\)/],
+      ["las fotos de sus publicaciones", pc, /owner_kind = 'com_post' and owner_id = any \(array\(select p\.id::text from com_posts p where p\.author_user_id = \$1::uuid\)\)/],
+      ["las fotos que salen del almacén", ff, /x\.owner_kind = 'com_post' and x\.owner_id = any \(array\(select p\.id::text from com_posts p where p\.author_user_id = \$1::uuid\)\)/]])
+      if (!re.test(t)) falla(G, P, 0, `la purga lee ${que} por su índice («= any (array(select …))»)`);
+    // Los índices, de las migraciones.
+    const idx = indicesMigraciones(DM), vistas = new Set();
+    const usa = (t, col, deCol = (i) => i.pred === null || i.pred === `${col} is not null`) => (idx.get(t) ?? []).some((i) => i.metodo === "btree" && i.cols[0] === col && deCol(i));
+    for (const f of filasMapa(leerMapa())) {
+      const purga = f.rol !== "equipo" && f.accion !== "guardar" && f.fn !== "traducciones", fusion = f.fusion === "mover" && f.rol === "persona";
+      if (!(purga || fusion) || vistas.has(`${f.tabla}.${f.columna}`)) continue;
+      vistas.add(`${f.tabla}.${f.columna}`);
+      if (!usa(f.tabla, f.columna)) falla(G, DM, 0, `${f.tabla}.${f.columna} (${[purga && `purga: ${f.accion}`, fusion && "fusión: mover"].filter(Boolean).join(" · ")}): ningún índice btree empieza por ${f.columna} sin «where» (o con «where ${f.columna} is not null»): cada cuenta purgada o fusionada recorre la tabla entera; uno nuevo en una migración, por (${f.columna})`);
+    }
+    if (vistas.size < 80) falla(G, MJ, 0, `esperaba al menos 80 columnas del mapa que la purga o la fusión leen; vi ${vistas.size}: ¿se leyó bien el mapa?`);
+    if (!usa("purge_runs", "user_id", (i) => i.pred === null)) falla(G, DM, 0, "purge_runs: ningún índice btree por user_id sin «where» (el de «where ok» no sirve): el barrido de la purga y Usuarios 360° recorren las corridas por la fecha");
+    if (!usa("compa_drafts", "conversation_id")) falla(G, DM, 0, "compa_drafts: ningún índice por conversation_id: compa_purgar_conversaciones (la purga de una cuenta) recorre los borradores");
+    if (!(idx.get("ugc_translations") ?? []).some((i) => i.metodo === "btree" && i.pred === null && i.cols[0] === "target_kind" && i.cols[1] === "target_id")) falla(G, DM, 0, "ugc_translations: ningún índice por (target_kind, target_id) sin «where»: la purga recorre las traducciones");
+    if (!(idx.get("media") ?? []).some((i) => i.metodo === "btree" && i.pred === null && i.cols[0] === "owner_kind" && i.cols[1] === "owner_id")) falla(G, DM, 0, "media: ningún índice por (owner_kind, owner_id) sin «where»: la purga recorre las fotos de las publicaciones");
+  },
+
   /* 9t (22 nov) · exportacionEnFlujo: el archivo de «Descargar mis datos» (y el del negocio) se armaba ENTERO en memoria (el ZIP completo antes de
      subirlo) y se entregaba entero: bajarExportacion lo leía con leerObjeto y la ruta lo copiaba en un Uint8Array (misma clase que mediosEnFlujo,
      que solo miraba las rutas: aquí la lectura entera estaba en la lib). Medido con una cuenta de 400 000 avisos (ZIP de 51,6 MB): bajarlo pedía
@@ -13557,8 +13617,9 @@ const guardianes = {
     if (!/subirFotoMensaje\(f, "dm"\)/.test(ch)) falla(G, CH, 0, "la foto de Mensajes entre vecinos se sube con para=dm (si no, sería una foto del chat con negocios)");
     const ac = sinComent(AC), iDm = ac.search(/x\.owner_kind = 'dm'`/), iCom = ac.search(/if \(q\.queue === "medios" && !q\.business_id\)/);
     if (iDm < 0 || iCom < 0 || iDm > iCom) falla(G, AC, 0, "la foto 'dm' en «medios» tiene su rama ANTES de la de la Comunidad (si no, la dirección privada cruda sale como foto de la Comunidad)");
-    if (!/t\.target_kind = 'dm_message' and t\.target_id in \(\$\{MENSAJES_DE\("\$1::uuid"\)\}\)/.test(sinComent(PU))) falla(G, PU, 0, "la purga de la cuenta borra las traducciones de sus mensajes entre vecinos");
-    if (!/t\.target_kind = 'dm_message' and t\.target_id in \(select x\.id from dm_messages x where x\.sender_user_id = cuenta\)/.test(ultimaFn("datos_purga_pendiente"))) falla(G, "packages/db/migrations", 0, "datos_purga_pendiente cuenta las traducciones de los mensajes entre vecinos");
+    // 28 nov (0235) · «= any (array(…))» en vez de «in (…)»: dentro del «or», solo así va por el índice (guardián purgaYFusionConIndice).
+    if (!/t\.target_kind = 'dm_message' and t\.target_id = any \(array\(\$\{MENSAJES_DE\("\$1::uuid"\)\}\)\)/.test(sinComent(PU))) falla(G, PU, 0, "la purga de la cuenta borra las traducciones de sus mensajes entre vecinos");
+    if (!/t\.target_kind = 'dm_message' and t\.target_id = any \(array\(select x\.id from dm_messages x where x\.sender_user_id = cuenta\)\)/.test(ultimaFn("datos_purga_pendiente"))) falla(G, "packages/db/migrations", 0, "datos_purga_pendiente cuenta las traducciones de los mensajes entre vecinos");
     const mig = readdirSync("packages/db/migrations").filter((x) => x.endsWith(".sql")).sort().map((x) => readFileSync(`packages/db/migrations/${x}`, "utf8")).join("\n");
     if (!/add constraint media_dm_privada check \(owner_kind <> 'dm' or \(private and \(url like 'privado\/m\/%'/.test(mig)) falla(G, "packages/db/migrations", 0, "la base: una foto 'dm' es privada y vive bajo privado/m/ (media_dm_privada)");
     if (!/create unique index if not exists dm_messages_media_uidx on dm_messages \(media_id\) where media_id is not null;/.test(mig)) falla(G, "packages/db/migrations", 0, "una foto va en un solo mensaje (dm_messages_media_uidx)");
