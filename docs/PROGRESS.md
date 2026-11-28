@@ -1,6 +1,6 @@
 # To'Latino v2 — Dónde estamos / cómo retomar
 
-_Actualizado: 28 nov 2026 (tarde: ver el primer punto de «Estado»). Antes: 27 nov 2026 (05:00 UTC). Antes: 26 nov 2026 (09:40 UTC). Antes: 24 nov 2026 (tarde). Antes: 21 nov 2026 (media mañana). Antes: 20 nov 2026 (tarde). Antes: 14 nov 2026 (9o hecho en su rama: producción como código y ensayada —el ensayo en máquinas no corrió—; ver «Fase 9 · 9o» al final. Antes: 9g). Plan de la Fase 9: `docs/diseno/plan/fase9-apertura.md`._
+_Actualizado: 28 nov 2026 (noche: ver el primer punto de «Estado»). Antes: 28 nov 2026 (tarde). Antes: 27 nov 2026 (05:00 UTC). Antes: 26 nov 2026 (09:40 UTC). Antes: 24 nov 2026 (tarde). Antes: 21 nov 2026 (media mañana). Antes: 20 nov 2026 (tarde). Antes: 14 nov 2026 (9o hecho en su rama: producción como código y ensayada —el ensayo en máquinas no corrió—; ver «Fase 9 · 9o» al final. Antes: 9g). Plan de la Fase 9: `docs/diseno/plan/fase9-apertura.md`._
 
 ## Ramas (léelo antes de nada)
 - **`main`** = la rama de trabajo de la v2 y la que debe ser **rama por defecto** del
@@ -20,6 +20,17 @@ _Actualizado: 28 nov 2026 (tarde: ver el primer punto de «Estado»). Antes: 27 
   `claude/*` viejas siguen existiendo pero no se usan.
 
 ## Estado
+- **28 nov (noche) · `main` = `pruebas` = ca5f46c, servido, `main` en verde en cada subida (una roja de prov9v arreglada en la hora).** Subido desde la
+  tarde, cada paquete revisado por un modelo distinto del que lo escribió (Fable revisó lo de Opus; Opus lo de Sonnet): Safari sin cortes al bajar
+  (`bajarPorPost`); batería de El Compa por el camino real y «no corrió» en vez de «no lo notó»; avisos al vencer «otra salida» (0230) y la mesa de
+  restaurante (0234); exportaciones en orden y por índice (`cursor_tuple_fraction = 1`, 0233: 30 índices por persona; El Compa de un vecino 83 → 3,3 ms);
+  panel de patrocinio que siempre halla el activo; rentas 3DS completas (0231 depósito que nadie soltó, nunca lo que está en el libro; 0232 «cambia la
+  tarjeta» una vez aunque se corte; 0236 su tope con UNA alerta); purga y fusión por índice (0235: purgar 477 → 147 ms, y la purga de quien escribió el
+  último mensaje ya termina); herramientas del CI (reparto que no se escribe vacío, recursos con reintento y caché); 25 pruebas del detalle del panel
+  acotadas (guardián `detalleDelPanelAcotado`); guardianes nuevos `pruebaAvisaAlCache`, `archivoPorPersonaConIndice`, `purgaYFusionConIndice`.
+  **En curso:** la fusión de cuentas con comentarios (fallaba entera) y el barrido de la purga con marca (0237/0238); el tipo propio de alerta «un aviso que
+  no llegó» (0239). **Ambiente local:** el disco del contenedor se llena con los worktrees de los encargos: borrar los ya integrados
+  (`git worktree remove --force`); los encargos comparten la base local (cuidado con pruebas que cambian la Configuración global).
 - **28 nov (tarde) · `main` = `pruebas` = b418f3e, servido: el sandbox volvió a actualizarse solo.** La causa de los 2 días trabado no eran
   candados de git: el añadido del temporizador de `tolatino-sync` dejaba `OnUnitActiveSec=` vacío, que en systemd borra TODOS los disparadores
   (también `OnBootSec`), y tras un reinicio no volvía a arrancar nunca (`docs/incidentes/sandbox-no-se-actualiza.md`; guardianes
