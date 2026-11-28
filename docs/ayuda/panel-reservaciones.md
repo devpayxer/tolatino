@@ -30,9 +30,9 @@ negocio. Tema: panel._
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
-| No respondes en 30 minutos (o llega la hora) | La solicitud se cierra sola: **SIN RESPUESTA**. |
+| No respondes en 30 minutos (o llega la hora) | La solicitud se cierra sola: **SIN RESPUESTA**. Te llega un aviso («Una solicitud de mesa venció», sin SMS, en el grupo «reservas» de Lo que te avisamos) y el cliente recibe el suyo, una vez cada uno. |
 | «Otra hora» sin ninguna hora libre cerca | Te dice que uses «No hay mesa». |
-| El cliente no contesta tu propuesta en 15 minutos | Se cierra sola. |
+| El cliente no contesta tu propuesta en 15 minutos | Se cierra sola y la mesa queda libre. Te llega un aviso («Venció la otra hora») y el cliente recibe el suyo, una vez cada uno. No hay cargo para nadie. |
 | El cliente cancela tarde | Lo ves en el historial como cancelación tardía. No hay cargo para nadie. |
 | El cliente pide cambiar una reservación confirmada | Sale en **Hoy** con «PIDE CAMBIO» (y te llega un aviso). En el detalle: la hora, personas y área que pide, **Aceptar el cambio** o **No se puede**. Su reservación actual sigue en pie hasta que respondas. |
 | No respondes al cambio en 30 minutos (o llega la hora) | Se cierra solo y la reservación queda como estaba. |
@@ -80,9 +80,9 @@ detalle. Si no puedes, todo queda como estaba.
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| You do not reply within 30 minutes (or the time arrives) | The request closes by itself: **NO REPLY**. |
+| You do not reply within 30 minutes (or the time arrives) | The request closes by itself: **NO REPLY**. You get a notice («A table request expired», no SMS, in the «reservations» group of What we tell you) and the customer gets theirs, once each. |
 | "Other time" with no free time nearby | It tells you to use "No table." |
-| The customer does not answer your proposal within 15 minutes | It closes by itself. |
+| The customer does not answer your proposal within 15 minutes | It closes by itself and the table is free again. You get a notice («The other time expired») and the customer gets theirs, once each. No charge for anyone. |
 | The customer cancels late | You see it in the history as a late cancellation. There is no charge for anyone. |
 | The customer asks to change a confirmed reservation | It shows in **Today** with "CHANGE ASKED" (and you get a notice). In the detail: the time, people and area they ask for, **Accept the change** or **Can't**. Their current reservation stays in place until you reply. |
 | You do not reply to the change within 30 minutes (or the time arrives) | It closes by itself and the reservation stays as it was. |

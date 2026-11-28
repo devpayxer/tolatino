@@ -2543,8 +2543,18 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       hora» y `cancel_reason = alt_vencida` en Transacciones): sin cambio. Pruebas `altfin-viajes` (13), `altfin-noche` (15), `altfin-fiestas` (14),
       `altfin-insc` (20, con los al revés de la clase: pendiente vencida solo `insc_exp`, Iglesias y consejería neutra) y `altfin-visitas` (13), y
       `alrevesAltFin` (12/12 avisos rotos a propósito, todos cazados). Ayuda: reservar-un-viaje, lista-y-mesa-de-noche, pedir-la-fecha-de-tu-fiesta, inscribirse,
-      iglesias-horarios-y-ayuda, pedir-visita-y-prueba-de-manejo y los cuatro del panel. **Queda sin aviso (otra familia, no «otra hora» del negocio):** la mesa de
-      restaurante que vence (`reservas.ts › vencerMesas`) y la propuesta del evento privado: revisar aparte.
+      iglesias-horarios-y-ayuda, pedir-visita-y-prueba-de-manejo y los cuatro del panel. **Quedaba sin aviso (otra familia, no «otra hora» del negocio):** la mesa de
+      restaurante que vence (`reservas.ts › vencerMesas`) y la propuesta del evento privado.
+      _hecho (28 nov, Sonnet):_ **la mesa** (migración 0234): al vencer, `vencerMesas` manda UN aviso al cliente y UNO al restaurante, solo por la pasada que
+      cierra la solicitud (`with v … for update`: tres pasadas a la vez, un aviso a cada parte). Dos casos: el restaurante no contestó (`rsv_exp` y `biz_rsv_exp`) o
+      el cliente no contestó la otra hora (`rsv_alt_fin` y `biz_rsv_alt_fin`); el restaurante sin SMS, en su grupo «reservas»; el cliente respeta «Avísame por SMS».
+      Una mesa no cobra ni retiene nada en la app (`pay_mode` «none», sin depósito): no hay `soltadaO` ni dinero que contar, y el texto lo dice («no se te cobró nada»).
+      El cambio que pidió el cliente y nadie contestó (`rsv_chg_no`) no cambió. Pruebas `altfin-mesas` (45) y `alrevesAltMesas` (7/7 defectos cazados); ayuda
+      `reservar-mesa` y `panel-reservaciones` (ES/EN). **La propuesta del evento privado ya avisaba a los dos** (`evento-privado.ts › vencerEvp`: `evp_vence` al cliente
+      y `evp_biz_vence` al negocio, una vez porque solo la pasada que la cierra avisa; sin depósito que soltar porque este se cobra al aceptar): sin cambio.
+- [ ] **→ 9t** · **Los avisos de «venció sin respuesta» de los demás barridos no tienen una prueba que cuente «una sola vez» (28 nov, Sonnet, de pasada):** `evt6i` solo
+      comprueba que la propuesta vence sin cobro y que el barrido la cierra, no cuántos avisos salen; `altfin-mesas` ya cuenta los de la mesa. Falta la misma cuenta
+      (un aviso a cada parte aunque corran tres pasadas) para `vencerEvp` (`evp_vence` y `evp_biz_vence`, en sus dos casos: sin respuesta y propuesta vencida).
 - [x] **→ 9b** · **`evt6i` inestable en la revisión completa 44947348390** («aviso evp_cancelado_negocio con SMS»): la prueba leía el aviso en cuanto
       veía la devolución en la base, y la acción lo manda después. **Hecho (21 nov, 805468e):** los tres avisos con SMS de `evt6i` y los de `evt6a` y
       `evt6d` se esperan; en la dirigida 44952826764 pasaron a la primera (75, 66 y 126 ✓).

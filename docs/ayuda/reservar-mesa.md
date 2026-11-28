@@ -50,7 +50,8 @@ Versión: 19 nov 2026. Audiencia: vecino. Tema: citas._
 | Ya esperas 5 mesas | Quita una en Mi cuenta › Avisos para anotarte en otra. |
 | Cambias una reservación confirmada y el restaurante confirma solo | El cambio se hace al instante. |
 | Cambias y el restaurante ya no tiene mesa a la hora nueva | No puede aceptarlo: tu reservación sigue como estaba. |
-| Nadie responde en 30 minutos (o llega la hora) | **SIN RESPUESTA**: se cierra la solicitud, sin cargo. |
+| Nadie responde en 30 minutos (o llega la hora) | **SIN RESPUESTA**: se cierra la solicitud, sin cargo. Te llega un aviso («Tu mesa no se confirmó») y el restaurante recibe el suyo, una vez cada uno. |
+| No contestas a la otra hora que te propusieron en 15 minutos | Se cierra la solicitud, sin cargo. Te llega un aviso («Venció la otra hora») y el restaurante recibe el suyo, una vez cada uno. Puedes pedir la mesa otra vez. |
 | Cancelas con menos aviso del que pide el restaurante | Se puede igual; el restaurante lo ve como cancelación tardía. **Nunca hay cargo.** |
 | Llegas y te sientan | **EN TU MESA**. Al irte: **TERMINADA**. Si no llegas: **NO LLEGASTE** (queda en tu historial, sin cargo). |
 | Grupo más grande que lo que el restaurante reserva | Se ofrece como evento privado: **Pedir evento privado** si el restaurante lo recibe en la app (nada se cobra hasta que aceptes su propuesta; ver «Evento privado»), o Llamar al restaurante. |
@@ -127,7 +128,8 @@ cuando envías la solicitud.
 | You are already waiting for 5 tables | Remove one in My account › Notifications to join another. |
 | You change a confirmed reservation and the restaurant confirms by itself | The change happens instantly. |
 | You change and the restaurant no longer has a table at the new time | It can't accept it: your reservation stays as it was. |
-| Nobody replies within 30 minutes (or the time arrives) | **NO ANSWER**: the request closes, with no charge. |
+| Nobody replies within 30 minutes (or the time arrives) | **NO ANSWER**: the request closes, with no charge. You get a notice («Your table was not confirmed») and the restaurant gets theirs, once each. |
+| You do not answer the other time they proposed within 15 minutes | The request closes, with no charge. You get a notice («The other time expired») and the restaurant gets theirs, once each. You can ask for the table again. |
 | You cancel with less notice than the restaurant asks for | You still can; the restaurant sees it as a late cancellation. **There is never a charge.** |
 | You arrive and are seated | **AT YOUR TABLE**. When you leave: **DONE**. If you don't arrive: **NO-SHOW** (it stays in your history, with no charge). |
 | A group larger than what the restaurant books | It is offered as a private event: **Request private event** if the restaurant takes them in the app (nothing is charged until you accept its proposal; see «Private event»), or Call the restaurant. |

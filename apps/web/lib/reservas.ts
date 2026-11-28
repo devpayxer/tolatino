@@ -395,13 +395,35 @@ export async function vencerMesas(f: { negocio?: string; userId?: string; numero
   }
   const hay = await db().query(`select 1 from operations where kind = 'table' and ${w.join(" and ")} and ${cond} limit 1`, v);
   if (!hay.rowCount) return;
-  await tx(async (c) => {
-    const ids = (await c.query<{ id: string }>(`update operations set status = 'expired', updated_at = now() where kind = 'table' and ${w.join(" and ")} and ${cond} returning id::text`, v)).rows;
+  // Solo la pasada que cierra la solicitud la ve (la siguiente ya la encuentra «expirada»): de ahí que el aviso salga una sola vez. `antes` dice cuál de los dos casos fue.
+  const cerradas = await tx(async (c) => {
+    const ids = (await c.query<{ id: string; num: string; antes: string }>(
+      `with v as (select id, number, status from operations where kind = 'table' and ${w.join(" and ")} and ${cond} for update)
+       update operations o set status = 'expired', updated_at = now() from v where o.id = v.id and o.kind = 'table' returning o.id::text, o.number as num, v.status as antes`, v)).rows;
     for (const { id } of ids) {
       await c.query(`update change_proposals set status = 'expired', answered_at = now() where operation_id = $1 and status = 'open'`, [id]);
       await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1, 'expired', 'system', $2::jsonb)`, [id, JSON.stringify({ es: "Nadie contestó a tiempo", en: "No reply in time" })]);
     }
+    return ids;
   });
+  for (const z of cerradas) await avisarMesaVencida(z.num, z.antes === "change_proposed").catch((e) => console.error(`[mesas] ${z.num}: el aviso de que venció no salió: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
+}
+
+/* 9t (28 nov, LAUNCH «Queda sin aviso…») · Una mesa que vence sin respuesta avisa a los dos, una vez: al cliente y al restaurante, en su idioma. Dos casos: el restaurante no
+   contestó la solicitud (rsv_exp) o el cliente no contestó la otra hora que le propusieron (rsv_alt_fin). Una mesa no cobra ni retiene nada en la app (pay_mode «none»,
+   sin depósito): no hay retención que soltar, y el texto lo dice así. Respeta «Avísame por SMS» del cliente (Detalles); el restaurante, sin SMS, y su grupo «reservas». */
+async function avisarMesaVencida(numero: string, porAlt: boolean) {
+  const o = (await db().query<{ uid: string; biz: string; negocio: string; cliente: string | null; dia: string; dia_en: string; hora: string; sms: boolean }>(
+    `select o.user_id::text as uid, o.business_id as biz, b.name as negocio, nullif(u.first_name, '') as cliente, to_char(o.scheduled_at at time zone c.timezone, 'FMDD/FMMM') as dia,
+            to_char(o.scheduled_at at time zone c.timezone, 'FMMM/FMDD') as dia_en, to_char(o.scheduled_at at time zone c.timezone, 'FMHH12:MI AM') as hora, coalesce((o.details->>'sms')::boolean, true) as sms
+       from operations o join businesses b on b.id = o.business_id join cities c on c.id = o.city_id join users u on u.id = o.user_id where o.number = $1 and o.kind = 'table' and o.status = 'expired'`, [numero])).rows[0];
+  if (!o) return;
+  const { avisar, avisarNegocio } = await import("./avisos");
+  const dia: Bi = { es: o.dia, en: o.dia_en };
+  await Promise.allSettled([
+    avisar(o.uid, porAlt ? "rsv_alt_fin" : "rsv_exp", { negocio: o.negocio, num: numero, dia, hora: o.hora }, { href: `/reserva/${numero}`, ref: ["table", numero], sinSms: !o.sms }),
+    avisarNegocio(o.biz, porAlt ? "biz_rsv_alt_fin" : "biz_rsv_exp", { cliente: o.cliente ?? { es: "Cliente", en: "Customer" }, num: numero, dia, hora: o.hora }, { href: `/panel/${o.biz}/hoy?det=rsv:${numero}`, ref: ["table", numero] }),
+  ]);
 }
 
 /* ── El estado de una reservación (APP-NEG-RESERVA-ESTADO): solo quien la hizo ── */
@@ -636,7 +658,7 @@ export async function mesaDetalle(negocio: string, numero: string) {
   const v = await rsvDe(null, numero, negocio);
   if (!v) return null;
   const ev = await db().query<{ kind: string; at: string; quien: string | null; note: Bi | null }>(
-    `select e.kind, to_char(e.at at time zone c.timezone, 'HH24:MI') as at, e.note,
+    `select /* pantalla */ e.kind, to_char(e.at at time zone c.timezone, 'HH24:MI') as at, e.note,
             case when e.actor in ('member', 'business') then (select coalesce(nullif(u.first_name, ''), 'Alguien') from users u where u.id::text = e.actor_id) end as quien
        from operation_events e join operations o on o.id = e.operation_id join cities c on c.id = o.city_id where o.number = $1 order by e.at, e.id`, [numero]);
   const T: Record<string, (q: string | null, n: Bi | null) => Bi> = {
