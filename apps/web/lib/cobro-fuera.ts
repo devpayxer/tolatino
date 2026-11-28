@@ -77,9 +77,12 @@ export async function intencion(id: string): Promise<Intencion | null> {
   return a ? { ...a, nueva: false } : null;
 }
 /* Una intención que nunca se mandó y ya no aplica (el patrocinio terminó, no quedaba puesto, el depósito no se pudo retener) se suelta: nada salió.
-   Si ya se mandó, no: Stripe pudo cobrarla (la termina terminarCobro o, pasado el día, la alerta). */
-export async function soltarSinMandar(id: string, porque: string): Promise<boolean> {
-  return !!(await db().query(`update offsession_charges set status = 'failed', last_error = left($2, 120) where id = $1::bigint and status = 'pending' and sent_at is null`, [id, porque])).rowCount;
+   Si ya se mandó, no: Stripe pudo cobrarla (la termina terminarCobro o, pasado el día, la alerta).
+   28 nov (LAUNCH 9q, 0232) · tarjeta: es un «no» del banco al recoger una renta (el depósito que no se retuvo o que el cliente no confirmó): lo que se debe
+   (card_ask 'owed': rentas › falloRecoger, «cambia la tarjeta») entra en la MISMA sentencia que la rechaza; si el proceso se corta después, lo aplica el
+   barrido (rentas › pedirTarjeta, una vez). */
+export async function soltarSinMandar(id: string, porque: string, tarjeta = false): Promise<boolean> {
+  return !!(await db().query(`update offsession_charges set status = 'failed', last_error = left($2, 120), card_ask = case when $3::boolean then 'owed' end where id = $1::bigint and status = 'pending' and sent_at is null`, [id, porque, tarjeta])).rowCount;
 }
 /* Un intento que no llegó a la pasarela del cobro (el depósito de la renta no contestó): queda anotado, la intención sigue en camino. */
 export async function anotarIntento(id: string, codigo: string) {
@@ -108,6 +111,9 @@ export type Cobrado = { ok: true; pi: string; marca: string | null; l4: string |
 /* 28 nov (LAUNCH 9q) · De quién es la verificación si el banco pide autenticar el cobro (el de la renta al recogerla): quien paga, la operación y la base
    de la verificación. Sin esto, el banco que pide autenticar es un «no» (el plan del Hogar, un día más, los días tarde). */
 export type VerifCobro = { usuario: import("./pagos/pasarela").Quien; op: string; base: string };
+/* 28 nov (LAUNCH 9q, 0232) · Un «no» del banco a ESTA intención pide cambiar la tarjeta (rentas › falloRecoger): el cobro de una renta al recogerla. Si la
+   renta ya no lo esperaba (salió, se canceló, hubo otro cobro después), pedirTarjeta lo deja «skipped» sin tocarla. */
+const pideTarjeta = (a: Intencion) => a.kind === "renta" && a.detalle.que === "recoger";
 /* Pasos 2 y 3 (también desde el barrido). `cerrar`: lo que el flujo hace con el cobro hecho, en la MISMA transacción que lo marca 'done' (una vez); sin
    él, quien llama cierra en su propia transacción con marcarHecho. */
 export async function terminarCobro(a: Intencion, cerrar?: (c: PoolClient, r: { pi: string; marca: string | null; l4: string | null }) => Promise<unknown>, o: { verif?: VerifCobro } = {}): Promise<Cobrado> {
@@ -144,8 +150,9 @@ export async function terminarCobro(a: Intencion, cerrar?: (c: PoolClient, r: { 
       return { ok: false, codigo, msg: r.mensaje, pi: r.pi, verificar: r.verificar };
     }
     // Un «no» de verdad (también el banco que pide 3-D Secure fuera de sesión sin una verificación a nombre de quien paga: no se cobró): nada salió; la
-    // intención queda rechazada.
-    const u = await db().query(`update offsession_charges set status = 'failed', attempts = least(10000, attempts + 1), last_error = left($2, 120) where id = $1::bigint and status = 'pending'`, [a.id, codigo]);
+    // intención queda rechazada. 28 nov (LAUNCH 9q, 0232) · Si es el cobro de una renta al recogerla, con lo que se debe (card_ask 'owed', pideTarjeta) en
+    // la MISMA sentencia: «cambia la tarjeta» lo aplica quien llama (rentas › falloRecoger) o, si el proceso se corta, el barrido; una vez.
+    const u = await db().query(`update offsession_charges set status = 'failed', attempts = least(10000, attempts + 1), last_error = left($2, 120), card_ask = case when $3::boolean then 'owed' end where id = $1::bigint and status = 'pending'`, [a.id, codigo, pideTarjeta(a)]);
     // 28 nov (LAUNCH 9q «Rentas 3-D Secure: dos detalles» (C)) · El banco pidió autenticar un cobro que no ofrece verificar (el plan del Hogar, «Un día más»,
     // los días tarde, la renovación sola de un patrocinio): es un «no», pero su intento quedaba abierto en Stripe esperando una confirmación que nadie puede
     // dar. Se suelta aquí, por cobros › soltarSuelta (si Stripe no lo suelta, el equipo de dinero tiene su alerta), UNA vez: solo quien lo marcó rechazado.
@@ -160,9 +167,11 @@ type Cerrar = (c: PoolClient, r: { pi: string; marca: string | null; l4: string 
    cierre que un cobro contestado ('done' una vez, con lo del flujo en su transacción). Quien llega segundo (la hoja, el webhook, el barrido) lee `ya`. */
 export const cerrarConfirmado = (a: Intencion, hecho: { pi: string; marca: string | null; l4: string | null }, cerrar: Cerrar) => cerrarHecho(a, hecho, cerrar);
 /* 28 nov (LAUNCH 9q) · El cobro que el banco pidió autenticar y nadie confirmó: su intento ya se canceló en Stripe (nada salió ni puede salir). La intención,
-   ya mandada, queda rechazada UNA vez: true solo para quien la cierra (y suelta lo que se retuvo para ella); el siguiente intento es otra llave. */
-export async function rechazarSinCobro(id: string, porque: string): Promise<boolean> {
-  return !!(await db().query(`update offsession_charges set status = 'failed', last_error = left($2, 120) where id = $1::bigint and status = 'pending'`, [id, porque])).rowCount;
+   ya mandada, queda rechazada UNA vez: true solo para quien la cierra (y suelta lo que se retuvo para ella); el siguiente intento es otra llave.
+   28 nov (LAUNCH 9q, 0232) · tarjeta: el cliente no confirmó el cobro de la renta al recogerla: lo que se debe (card_ask 'owed': rentas › falloRecoger) entra
+   en la MISMA sentencia que la rechaza (si el proceso se corta después, lo aplica el barrido, una vez). */
+export async function rechazarSinCobro(id: string, porque: string, tarjeta = false): Promise<boolean> {
+  return !!(await db().query(`update offsession_charges set status = 'failed', last_error = left($2, 120), card_ask = case when $3::boolean then 'owed' end where id = $1::bigint and status = 'pending'`, [id, porque, tarjeta])).rowCount;
 }
 /* El cierre de un cobro hecho, el mismo para la respuesta de la pasarela y para lo que encontró la consulta: 'done' una vez y lo del flujo en la MISMA
    transacción. Sin `cerrar`, quien llama cierra en su propia transacción con marcarHecho. */
@@ -262,7 +271,9 @@ async function terminarVieja(a: Intencion, cerrar?: Cerrar): Promise<Cobrado> {
   if (v?.resultado === "hecho" && v.stripe) return cerrarHecho(a, { pi: v.stripe, marca: null, l4: null }, cerrar);
   if (v?.resultado === "fallido" || v?.noLlego) {
     const motivo = v.resultado === "fallido" ? "consulta_fallido" : "nunca_llego";
-    if (!(await db().query(`update offsession_charges set status = 'failed', last_error = $2 where id = $1::bigint and status = 'pending'`, [a.id, motivo])).rowCount) {
+    // 28 nov (LAUNCH 9q, 0232) · «fallido» es un «no» del banco: en la renta al recogerla, con lo que se debe (card_ask 'owed') en la misma sentencia.
+    if (!(await db().query(`update offsession_charges set status = 'failed', last_error = $2, card_ask = case when $3::boolean then 'owed' end where id = $1::bigint and status = 'pending'`,
+      [a.id, motivo, motivo === "consulta_fallido" && pideTarjeta(a)])).rowCount) {
       const b = await intencion(a.id);
       return b?.st === "done" ? { ok: true, pi: b.pi ?? "", marca: null, l4: null, ya: true } : { ok: false, codigo: "ya_rechazado", msg: YA_RECHAZADO };
     }
@@ -329,6 +340,12 @@ export async function barrerCobrosFuera(): Promise<number> {
     `select id::text from offsession_charges where hold_pi is not null and hold_end is null and closed_at < now() - make_interval(mins => $1::int)
         and (hold_claim_at is null or hold_claim_at < now() - make_interval(mins => $1::int)) and not (id = any($2::bigint[])) order by closed_at, offsession_charges.id limit 50`, [GRACIA_DEPOSITO_MIN, vistos])).rows,
   (x) => `deposito ${x.id}`, (x) => depositoSinSoltar(x.id), { clave: (x) => x.id });
+  // 28 nov (LAUNCH 9q, 0232) · El «cambia la tarjeta» que se debe (card_ask) de las intenciones rechazadas hace más de la gracia (la misma del depósito): quien
+  // la rechazó se cortó antes de aplicarlo o antes de que sus avisos quedaran. rentas › pedirTarjeta, una vez; si un aviso no queda, la tarea sale fallida.
+  await U.porTandas(B, 50, async (vistos) => (await db().query<{ id: string }>(
+    `select id::text from offsession_charges where card_ask in ('owed', 'marked') and closed_at < now() - make_interval(mins => $1::int) and not (id = any($2::bigint[]))
+      order by closed_at, offsession_charges.id limit 50`, [GRACIA_DEPOSITO_MIN, vistos])).rows,
+  (x) => `tarjeta ${x.id}`, async (x) => (await import("./rentas")).pedirTarjeta(x.id, true), { clave: (x) => x.id });
   B.fin();
   return n;
 }

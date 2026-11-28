@@ -10750,6 +10750,45 @@ const guardianes = {
       if (iFa < 0 || iSu < iFa) falla(G, CO, 0, "el intento que el banco frenó en un cobro fuera de sesión sin verificación (plan del Hogar, un día más, días tarde, patrocinio) se suelta al marcarlo rechazado, una vez (solo quien lo marcó)");
       if (existsSync(PT) && /soltarSuelta\(r\.pi,/.test(cuerpoFn(sinComent(PT), "cobrar"))) falla(G, PT, 0, "la renovación del patrocinio no suelta aparte el intento que el banco frenó: ya lo soltó terminarCobro (sería dos veces)");
     }
+    // 28 nov (LAUNCH 9q «Rentas: el "cambia la tarjeta" de un cobro de renta no confirmado cuando el proceso se cortó», 0232) · La CLASE «lo de un "no" del
+    // banco al recoger una renta (card_failed, el "no pasó" en la línea de tiempo, el aviso "cambia la tarjeta") se pierde si el proceso se corta después de
+    // rechazar la intención»: noConfirmoCobro, noVerifico, el depósito rechazado y trasRecoger lo aplicaban DESPUÉS de rechazarla y sin marca (el barrido
+    // soltaba el depósito y nadie más; y dos que llegaban con el mismo "no" lo aplicaban dos veces). Lo que se debe (card_ask 'owed') entra en la MISMA
+    // sentencia que rechaza la intención (rechazarSinCobro, soltarSinMandar, terminarCobro, terminarVieja «consulta_fallido»), y rentas › pedirTarjeta lo
+    // aplica UNA vez: la intención tomada (for update) y después la renta; nunca a una renta que ya no está apartada o con otro cobro de ella después
+    // («skipped»); card_failed, el "no pasó" y «marked» en una transacción; los avisos con su llave (unaVez); «done» solo cuando quedaron. Todo falloRecoger
+    // va por ahí y el barrido (barrerCobrosFuera) lo retoma pasada la gracia. Con la base: din9t4 (5).
+    {
+      const CO = "apps/web/lib/cobro-fuera.ts", MG = "packages/db/migrations/0232_cambia_la_tarjeta_una_vez.sql", OW = "card_ask = case when $3::boolean then 'owed' end";
+      const co = existsSync(CO) ? sinComent(CO) : "", re = existsSync(RE) ? sinComent(RE) : "", mg = existsSync(MG) ? readFileSync(MG, "utf8") : "";
+      const rs = cuerpoFn(co, "rechazarSinCobro"), sm = cuerpoFn(co, "soltarSinMandar"), tc = cuerpoFn(co, "terminarCobro"), tv = cuerpoFn(co, "terminarVieja"), bc = cuerpoFn(co, "barrerCobrosFuera");
+      if (!rs.includes("set status = 'failed', last_error = left($2, 120), " + OW + " where id = $1::bigint and status = 'pending'`, [id, porque, tarjeta]")
+        || !sm.includes("set status = 'failed', last_error = left($2, 120), " + OW + " where id = $1::bigint and status = 'pending' and sent_at is null`, [id, porque, tarjeta]")
+        || !tc.includes("last_error = left($2, 120), " + OW + " where id = $1::bigint and status = 'pending'`, [a.id, codigo, pideTarjeta(a)]")
+        || !tv.includes("set status = 'failed', last_error = $2, " + OW + " where id = $1::bigint and status = 'pending'`") || !tv.includes('[a.id, motivo, motivo === "consulta_fallido" && pideTarjeta(a)]')
+        || !co.includes('const pideTarjeta = (a: Intencion) => a.kind === "renta" && a.detalle.que === "recoger";'))
+        falla(G, CO, 0, "un «no» del banco al cobro de una renta al recogerla deja lo que se debe («cambia la tarjeta»: card_ask 'owed') en la MISMA sentencia que rechaza la intención: si el proceso se corta después, el barrido lo aplica");
+      const nc = cuerpoFn(re, "noConfirmoCobro"), nv = cuerpoFn(re, "noVerifico"), tr = cuerpoFn(re, "terminarCobroRenta");
+      if (!nc.includes('CF.rechazarSinCobro(a.id, "renta_sin_verificar", true)') || !nv.includes('CF.soltarSinMandar(a.id, "deposito_sin_verificar", true)') || !tr.includes('CF.soltarSinMandar(a.id, "deposito_rechazado", true)'))
+        falla(G, RE, 0, "el cliente que no confirmó con su banco y el depósito rechazado rechazan la intención con lo que se debe («cambia la tarjeta», tarjeta = true): si el proceso se corta después, el barrido lo aplica");
+      const pt = cuerpoFn(re, "pedirTarjeta"), fr = cuerpoFn(re, "falloRecoger"), fuera = re.replace(pt, "");
+      if (!/^\s*await pedirTarjeta\(a\.id, false, \{ m, neg \}\);$/m.test(fr) || /card_failed = true/.test(fuera) || /avisar\(x\.uid, "renta_tarjeta"/.test(fuera))
+        falla(G, RE, 0, "lo de un «no» del banco al recoger (card_failed, el «no pasó», el aviso «cambia la tarjeta») se aplica solo por pedirTarjeta (una vez por intención), nunca directo");
+      const iT = pt.search(/from offsession_charges c where c\.id = \$1::bigint and c\.kind = 'renta' for update`/), iR = pt.search(/from rentals where id = \$1::bigint for update`/);
+      const iSk = pt.indexOf("set card_ask = 'skipped' where id = $1::bigint and card_ask = 'owed'"), iCf = pt.indexOf("update rentals set card_failed = true"), iEv = pt.indexOf('await ev(c, x.op, "payment_failed"');
+      const iM = pt.indexOf("set card_ask = 'marked' where id = $1::bigint and card_ask = 'owed'"), iTx = pt.indexOf("\n  });"), iAv = pt.indexOf("av.avisar("), iQ = pt.indexOf("if (!quedo) {"), iD = pt.indexOf("set card_ask = 'done' where id = $1::bigint and card_ask = 'marked'");
+      if (iT < 0 || iR < iT || iSk < iR || iCf < iSk || iEv < iCf || iM < iEv || iTx < iM || iAv < iTx || iQ < iAv || iD < iQ
+        || !pt.includes('const espera = !!r && r.st === "held" && !y.otro;') || !pt.includes("exists (select 1 from offsession_charges n where n.kind = 'renta' and n.ref_id = c.ref_id and n.id > c.id) as otro")
+        || !pt.includes("if (!espera) { await c.query(`update offsession_charges set card_ask = 'skipped'") || !pt.includes("avisa: espera && !!r?.cf"))
+        falla(G, RE, 0, "pedirTarjeta: la intención tomada (for update) y después la renta; si la renta ya no está apartada o hubo otro cobro después, «skipped» sin tocarla; card_failed, el «no pasó» y «marked» en una transacción; los avisos después; «done» solo si quedaron");
+      if (!/av\.avisar\(x\.uid, "renta_tarjeta",[^\n]*unaVez: `renta_tarjeta:\$\{id\}`/.test(pt) || !/av\.avisarNegocio\(x\.biz, "biz_renta",[^\n]*unaVez: `renta_tarjeta_neg:\$\{id\}`/.test(pt))
+        falla(G, RE, 0, "los avisos de «cambia la tarjeta» (cliente y negocio) van con su llave (unaVez): si el proceso se corta y se reintenta, nunca dos");
+      if (!bc.includes("where card_ask in ('owed', 'marked') and closed_at < now() - make_interval(mins => $1::int)") || !bc.includes('async (x) => (await import("./rentas")).pedirTarjeta(x.id, true)'))
+        falla(G, CO, 0, "barrerCobrosFuera aplica lo que se debe («cambia la tarjeta», card_ask) de las intenciones rechazadas pasada la gracia (rentas › pedirTarjeta)");
+      if (!mg.includes("old.card_ask is null and new.card_ask = 'owed' and old.status = 'pending' and new.status = 'failed' and new.kind = 'renta'") || !mg.includes("raise exception 'cobro_fuera_tarjeta: % no pasa a %'")
+        || !mg.includes("if tg_op = 'INSERT' then new.card_ask := null;") || !mg.includes("create trigger offsession_charges_tarjeta before insert or update on offsession_charges"))
+        falla(G, MG, 0, "la base deja entrar «se debe» (card_ask 'owed') solo con el rechazo de una renta, y lo que se debe solo avanza (owed → marked | skipped → done), una vez");
+    }
     if (!/if \(x\.cobro\) \{ await sigueRenta\(x\.pi\);/.test(cuerpoFn(v, "vencerVerificaciones"))) falla(G, V, 0, "la verificación vencida del cobro de una renta la resuelve su renta (mira en Stripe, cancela el intento y aplica su fallo una vez), no un soltar a ciegas");
     { const cs = caso("payment_intent.succeeded");
       if (existsSync(WH) && (!/kind in \('renovacion', 'renta'\) returning/.test(cs) || !/if \(a\?\.kind === "renta"\) await \(await import\("@\/lib\/rentas"\)\)\.trasVerificacionRenta\(String\(o\.id\)\);/.test(cs))) falla(G, WH, 0, "el webhook que confirma el cobro de una renta (payment_intent.succeeded) la sigue (una vez: solo quien la pasa a verificada)"); }

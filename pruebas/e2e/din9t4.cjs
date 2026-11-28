@@ -16,6 +16,12 @@
 //      gracia desde la toma); nunca suelta un depósito que está en el libro de la renta; el de una renta cobrada cuando ya no estaba apartada también,
 //      con su alerta sin aplicar una vez. (C) El intento que el banco frenó en un cobro que no ofrece verificar («Un día más», los días tarde, el plan del
 //      Hogar, la renovación de un patrocinio) se suelta en Stripe, una vez.
+//   5. 28 nov (LAUNCH 9q «el "cambia la tarjeta" de un cobro de renta no confirmado cuando el proceso se cortó», 0232). Lo de un «no» del banco al recoger
+//      (card_failed, el aviso «cambia la tarjeta», el «no pasó» en la línea de tiempo y, si no tocó él, el aviso al negocio) se debe desde el rechazo
+//      (card_ask, en su misma sentencia) y se aplica UNA vez: si el proceso se corta justo después de rechazar, el barrido lo aplica pasada la gracia (antes,
+//      no); si se corta entre el «no pasó» y el aviso, manda solo lo que faltaba; dos barridos, dos a la vez, el flujo que llega tarde o dos «no» a la vez
+//      sobre la misma intención: nada doble; la renta que se canceló, salió u otro cobro de ella va en camino: no se toca. La base no deja «se debe» fuera
+//      del rechazo ni que lo aplicado vuelva atrás.
 // Uso: DATABASE_URL=… node pruebas/e2e/din9t4.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 require('../lib/entorno.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
@@ -29,7 +35,11 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
 // ── Los módulos reales, con lo de afuera de mentira ──
 const D = cargar('apps/web/lib/db.ts');
 const avisados = [];
-const avisos = { avisar: async (u, t, v) => { avisados.push(['u', u, t, v]); }, avisarMuchos: async () => undefined, avisarNegocio: async (b, t, v) => { avisados.push(['b', b, t, v]); } };
+// 28 nov (0232) · Como avisos › avisar y avisarNegocio: dicen si quedó (true) y, con unaVez, la marca <unaVez>:<quien> va con el aviso: el reintento nunca
+// lo repite (avisarNegocio la pone por dueño; aquí, por negocio). Se anota también lo que se pasó (ref) para contar los avisos de cada renta.
+const marcas = new Set(), primera = (o, quien) => { if (!o?.unaVez) return true; const k = `${o.unaVez}:${quien}`; if (marcas.has(k)) return false; marcas.add(k); return true; };
+const avisos = { avisar: async (u, t, v, o) => { if (primera(o, u)) avisados.push(['u', u, t, v, o]); return true; }, avisarMuchos: async () => undefined,
+  avisarNegocio: async (b, t, v, o) => { if (primera(o, b)) avisados.push(['b', b, t, v, o]); return true; } };
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar: async () => undefined } });
 // La pasarela de mentira: una vez por llave (como Stripe con Idempotency-Key) y la cuenta de lo que salió de verdad. El plan es solo para las llaves de
 // ESTA prueba (para): los barridos también terminan lo de otras corridas y no deben gastarlo.
@@ -402,6 +412,10 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
   const alertaSuelta = (pi) => q1(`select detail->>'es' as es from money_alerts where kind = 'hold_stuck' and subject_id = $1`, [`suelta:${pi}`]);
   const soltadoEnLinea = (op) => n1(`select count(*)::int as n from operation_events where operation_id = $1::bigint and kind = 'payment_released'`, [op]);
   const CTX = { que: { es: 'Prueba 9t4', en: 'Test 9t4' }, monto: 0 };
+  // 28 nov (0232) · Lo de un «no» del banco al recoger, por intención y por renta: lo que se debe (card_ask), los avisos de ESA renta y sus «no pasó».
+  const tarjeta = (id) => q1(`select card_ask as ask, card_ask_at is not null as cuando, status as st, last_error as err, hold_end as fin from offsession_charges where id = $1::bigint`, [id]);
+  const avisosR = (num, tpl, quien = 'u') => avisados.filter((a) => a[0] === quien && a[2] === tpl && a[4]?.ref?.[1] === num).length;
+  const fallosEn = (op) => n1(`select count(*)::int as n from operation_events where operation_id = $1::bigint and kind = 'payment_failed'`, [op]);
   // Una renta con depósito que el negocio entrega («La recogió»): el depósito queda retenido y el banco pide autenticar el COBRO de la renta (···· 3184).
   // El cliente no lo confirma: su verificación vence.
   async function sinConfirmar() {
@@ -444,9 +458,12 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
     const r = await RE.terminarCobroRenta(await CF.enCamino('renta', T.rid));
     const J = await intR(T.rid);
     ok(!r.ok && J.st === 'failed' && J.fin === 'released' && P.veces(I.hold) === 1 && (await rnt(T.rid)).cf, 'sin cortes: quien rechaza el cobro suelta el depósito una vez y lo anota; «cambia la tarjeta»');
+    ok((await tarjeta(I.id)).ask === 'done' && avisosR(T.num, 'renta_tarjeta') === 1 && await fallosEn(T.op) === 1 && avisosR(T.num, 'biz_renta', 'b') === 0,
+      '… una vez y anotado («done»): un aviso al cliente, un «no pasó»; el negocio, que tocó, lo leyó en la respuesta');
     await atrasarCierre(I.id);
     await CF.barrerCobrosFuera();
     ok(P.veces(I.hold) === 1 && await soltadoEnLinea(T.op) === 0, 'el barrido después no lo vuelve a soltar');
+    ok(avisosR(T.num, 'renta_tarjeta') === 1 && await fallosEn(T.op) === 1 && avisosR(T.num, 'biz_renta', 'b') === 0, '… ni vuelve a pedir la tarjeta');
   }
   {
     // (B) El barrido y el flujo a la vez sobre el mismo depósito sin soltar: uno solo lo suelta.
@@ -609,6 +626,113 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
     await PA.barrerPatrocinios();
     const pi = P.ult3ds, s = await pat(S.id), I = await intenciones('patrocinio_negocio', S.id);
     ok(s.st === 'terminado' && /confirmar cada cobro/.test(s.nota ?? '') && I[0].st === 'failed' && P.veces(pi) === 1, `la renovación de un patrocinio: termina con su motivo y su intento se suelta una vez (${P.veces(pi)})`);
+  }
+
+  console.log('5 · Rentas: el «cambia la tarjeta» de un cobro de renta no confirmado cuando el proceso se corta (0232)');
+  const queDe = (num) => ((q) => (q && typeof q === 'object' ? q.es : q) ?? '')(avisados.find((a) => a[0] === 'b' && a[2] === 'biz_renta' && a[4]?.ref?.[1] === num)?.[3]?.que);
+  {
+    // Se corta justo después de que noConfirmoCobro rechaza el cobro de la renta: lo que se debe entró con el rechazo; nada más.
+    const { T, I } = await sinConfirmar();
+    const e = await seCorta(T);
+    let J = await tarjeta(I.id), x = await rnt(T.rid);
+    ok(e === 'el proceso se cortó' && J.st === 'failed' && J.err === 'renta_sin_verificar' && J.ask === 'owed' && x.st === 'held' && !x.cf && avisosR(T.num, 'renta_tarjeta') === 0 && await fallosEn(T.op) === 0,
+      'se corta después de rechazar el cobro: «cambia la tarjeta» queda debido con el rechazo (owed); sin card_failed, sin aviso, sin «no pasó»');
+    await CF.barrerCobrosFuera();
+    J = await tarjeta(I.id);
+    ok(J.ask === 'owed' && avisosR(T.num, 'renta_tarjeta') === 0 && !(await rnt(T.rid)).cf && await fallosEn(T.op) === 0, 'antes de la gracia el barrido no lo aplica (quien la rechazó podría estar en eso)');
+    await atrasarCierre(I.id);
+    await CF.barrerCobrosFuera();
+    J = await tarjeta(I.id); x = await rnt(T.rid);
+    ok(J.ask === 'done' && J.cuando && x.st === 'held' && x.cf && avisosR(T.num, 'renta_tarjeta') === 1 && await fallosEn(T.op) === 1,
+      'pasada la gracia, el barrido lo aplica: card_failed, un aviso «cambia la tarjeta», un «no pasó» en la línea de tiempo');
+    ok(avisosR(T.num, 'biz_renta', 'b') === 1 && /no confirmó el cobro de la renta con su banco · no se cobró la renta; ya le pedimos cambiar la tarjeta/.test(queDe(T.num)),
+      `y al negocio, que nadie se lo dijo, un aviso («${queDe(T.num)}»)`);
+    ok(P.veces(I.hold) === 1 && J.fin === 'released' && await soltadoEnLinea(T.op) === 1, 'el depósito, suelto una vez por el barrido (0231)');
+    await CF.barrerCobrosFuera(); await CF.barrerCobrosFuera();
+    await RE.pedirTarjeta(I.id); await RE.pedirTarjeta(I.id, true);
+    const r = await RE.terminarCobroRenta(await CF.intencion(I.id));
+    ok(!r.ok && avisosR(T.num, 'renta_tarjeta') === 1 && avisosR(T.num, 'biz_renta', 'b') === 1 && await fallosEn(T.op) === 1 && P.veces(I.hold) === 1 && (await tarjeta(I.id)).ask === 'done',
+      'dos barridos más, el flujo que llega tarde y otro toque con la intención vieja: nada doble');
+  }
+  {
+    // Varios a la vez sobre lo que se debe (el barrido de dos procesos y el flujo): uno solo lo aplica.
+    const { T, I } = await sinConfirmar();
+    await seCorta(T);
+    await Promise.all([RE.pedirTarjeta(I.id, true), RE.pedirTarjeta(I.id, true), RE.pedirTarjeta(I.id, false, { m: { es: 'x', en: 'x' }, neg: null })]);
+    ok((await tarjeta(I.id)).ask === 'done' && (await rnt(T.rid)).cf && avisosR(T.num, 'renta_tarjeta') === 1 && await fallosEn(T.op) === 1, 'tres a la vez: un «no pasó», un aviso «cambia la tarjeta»');
+  }
+  {
+    // Se corta entre el «no pasó» y el aviso: lo de la base quedó junto (marked); el barrido manda solo lo que faltaba.
+    const { T, I } = await sinConfirmar();
+    const real = avisos.avisar; let e = null;
+    avisos.avisar = async (u, t, ...y) => { if (t === 'renta_tarjeta') throw new Error('el proceso se cortó'); return real(u, t, ...y); };
+    try { await RE.terminarCobroRenta(await CF.enCamino('renta', T.rid)); } catch (z) { e = z.message; } finally { avisos.avisar = real; }
+    let J = await tarjeta(I.id);
+    ok(e === 'el proceso se cortó' && J.ask === 'marked' && (await rnt(T.rid)).cf && await fallosEn(T.op) === 1 && avisosR(T.num, 'renta_tarjeta') === 0 && P.veces(I.hold) === 1,
+      'se corta antes del aviso: card_failed y el «no pasó» quedaron juntos (marked), el depósito suelto; falta el aviso');
+    await atrasarCierre(I.id);
+    await CF.barrerCobrosFuera(); await CF.barrerCobrosFuera();
+    J = await tarjeta(I.id);
+    ok(J.ask === 'done' && avisosR(T.num, 'renta_tarjeta') === 1 && avisosR(T.num, 'biz_renta', 'b') === 1 && await fallosEn(T.op) === 1 && P.veces(I.hold) === 1,
+      'el barrido manda lo que faltaba, una vez; el «no pasó» sigue siendo uno');
+  }
+  {
+    // La cancelaron entretanto (ya no hay cobro en camino que lo impida): no se toca.
+    const { T, I } = await sinConfirmar();
+    await seCorta(T);
+    const c = await RE.rentaCliente(Q.u, T.num, 'cancelar');
+    await atrasarCierre(I.id);
+    await CF.barrerCobrosFuera(); await CF.barrerCobrosFuera();
+    const J = await tarjeta(I.id), x = await rnt(T.rid);
+    ok(c.ok && x.st === 'cancelled' && !x.cf && J.ask === 'skipped' && J.cuando && avisosR(T.num, 'renta_tarjeta') === 0 && await fallosEn(T.op) === 0 && !/cambiar la tarjeta/.test(queDe(T.num)),
+      'la cancelaron entretanto: no se toca (skipped), sin aviso ni «no pasó»');
+    ok(P.veces(I.hold) === 1 && J.fin === 'released', 'el depósito sí se suelta, una vez');
+  }
+  {
+    // La recogió entretanto (otro toque, otro cobro que pasó): la renta que salió no se toca.
+    const { T, I } = await sinConfirmar();
+    await seCorta(T);
+    P.para = T.pref; P.plan = [];
+    const r = await RE.rentaNegocio(Q.b, T.num, { que: 'recogio' }, Q.u);
+    await atrasarCierre(I.id);
+    await CF.barrerCobrosFuera(); await CF.barrerCobrosFuera();
+    const J = await tarjeta(I.id), x = await rnt(T.rid);
+    ok(r.ok && x.st === 'out' && !x.cf && J.ask === 'skipped' && avisosR(T.num, 'renta_tarjeta') === 0 && await fallosEn(T.op) === 0, 'salió entretanto (otro toque que cobró): no se toca (skipped), sin aviso ni «no pasó»');
+  }
+  {
+    // Otro cobro de la renta va en camino (otro toque que Stripe no contestó): el «no» viejo ya no se aplica; el nuevo decide.
+    const { T, I } = await sinConfirmar();
+    await seCorta(T);
+    P.para = T.pref; P.plan = ['red'];
+    await RE.rentaNegocio(Q.b, T.num, { que: 'recogio' }, Q.u);
+    await atrasarCierre(I.id);
+    await CF.barrerCobrosFuera();
+    const x = await rnt(T.rid);
+    ok((await tarjeta(I.id)).ask === 'skipped' && x.st === 'held' && !x.cf && avisosR(T.num, 'renta_tarjeta') === 0 && await fallosEn(T.op) === 0, 'otro cobro de la renta en camino: el «no» de antes ya no se aplica (skipped)');
+    P.plan = [];
+  }
+  {
+    // Dos terminan la MISMA intención y el banco les dice que no a los dos (antes: dos «no pasó» y dos avisos): una vez.
+    const T = await renta(Q);
+    P.para = T.pref; P.plan = ['red'];
+    await RE.rentaNegocio(Q.b, T.num, { que: 'recogio' }, Q.u);
+    const a = await CF.enCamino('renta', T.rid);
+    P.plan = ['no', 'no'];
+    const [u, v] = await Promise.all([RE.terminarCobroRenta(a), RE.terminarCobroRenta(a, true)]);
+    P.plan = [];
+    const J = await tarjeta(a.id), x = await rnt(T.rid);
+    ok(!u.ok && !v.ok && J.st === 'failed' && J.ask === 'done' && x.cf && avisosR(T.num, 'renta_tarjeta') === 1 && await fallosEn(T.op) === 1 && P.veces(a.hold) === 1,
+      'dos «no» a la vez sobre la misma intención: un «no pasó», un aviso, el depósito suelto una vez');
+    // La base: «se debe» solo entra con el rechazo de una renta, y lo aplicado no vuelve atrás.
+    let e1 = null, e2 = null;
+    try { await db.query(`update offsession_charges set card_ask = 'marked' where id = $1::bigint`, [a.id]); } catch (z) { e1 = z.message; }
+    const T2 = await renta(Q);
+    P.para = T2.pref; P.plan = ['red'];
+    await RE.rentaNegocio(Q.b, T2.num, { que: 'recogio' }, Q.u);
+    P.plan = [];
+    const b = await CF.enCamino('renta', T2.rid);
+    try { await db.query(`update offsession_charges set card_ask = 'owed' where id = $1::bigint`, [b.id]); } catch (z) { e2 = z.message; }
+    ok(/cobro_fuera_tarjeta: done no pasa a marked/.test(e1 ?? '') && /cobro_fuera_tarjeta: nada no pasa a owed/.test(e2 ?? ''), `la base: lo aplicado no vuelve atrás y «se debe» solo entra con el rechazo (${e1} · ${e2})`);
   }
   // Los patrocinios de esta corrida dejan libre su puesto (la siguiente corrida cabe).
   await db.query(`update sponsorships set status = 'terminado', end_kind = 'admin', end_reason = 'Prueba 9t4', ended_at = coalesce(ended_at, now()), auto_renew = false where id = any($1::bigint[]) and status in ('activo', 'reservado')`, [vivos]);

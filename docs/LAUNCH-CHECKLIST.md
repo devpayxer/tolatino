@@ -1788,11 +1788,31 @@ en el momento. Se marca solo cuando está hecho de verdad.
       no suelta (el flujo: su alerta al momento y «alert»; el barrido: sin alerta antes de los 40 min, la alerta con «deja» después, y «alert» no se
       reintenta) y lo que Stripe ya había cobrado (su alerta, nunca «released»). din9t4 79/79 dos veces; con cada defecto inyectado (13), cae donde debe;
       alreves9n4 76/76.
-- [ ] **→ 9q** · **Rentas: el «cambia la tarjeta» de un cobro de renta no confirmado cuando el proceso se cortó (28 nov, Opus).** Si el proceso se
+- [x] **→ 9q** · **Rentas: el «cambia la tarjeta» de un cobro de renta no confirmado cuando el proceso se cortó (28 nov, Opus).** Si el proceso se
       corta justo después de rechazar el cobro de la renta (`noConfirmoCobro`), el barrido suelta el depósito (0231) pero no aplica `falloRecoger`
       (card_failed, el aviso «cambia la tarjeta» y el «no pasó» en la línea de tiempo): la renta sigue apartada sin decirle nada al cliente, y el negocio
       puede volver a tocar «La recogió» (otra intención; el banco vuelve a pedir). Aplicarlo una vez desde el barrido (con su marca) o en la misma
       transacción que rechaza la intención. (28 nov)
+      _hecho (28 nov, Opus):_ las dos cosas a la vez, porque ninguna sola alcanza (el aviso no puede ir dentro de una transacción: sale por `avisos`). Por
+      clase: la misma pérdida pasaba en `noVerifico`, el depósito rechazado y `trasRecoger` (el «no» del banco al cobrar), y dos que llegaban con el mismo
+      «no» lo aplicaban dos veces. Migración 0232: `card_ask` (owed → marked | skipped → done; la base solo deja entrar «owed» con el rechazo de una renta y
+      solo lo deja avanzar, una vez) y su índice. Lo que se debe entra en la MISMA sentencia que rechaza la intención (`rechazarSinCobro` y `soltarSinMandar`
+      con `tarjeta`; `terminarCobro` y `terminarVieja` «consulta_fallido» para el cobro de una renta al recogerla). `rentas › pedirTarjeta` lo aplica una
+      vez: la intención tomada (for update) y luego la renta; si la renta ya no está apartada o hubo otro cobro de ella después, «skipped» sin tocarla;
+      card_failed, el «no pasó» y «marked» en una transacción; los avisos (cliente y, si no tocó él, negocio) con su llave `unaVez`; «done» solo si
+      quedaron. `falloRecoger` va siempre por ahí; `barrerCobrosFuera` retoma lo debido pasada la gracia (la del depósito) y avisa también al negocio
+      (nadie se lo dijo); si un aviso no queda, la tarea sale fallida diciendo cuál. Lo que ven cliente y negocio en el flujo normal no cambia (mismos
+      textos); ayuda de rentas (ES/EN) con el caso. din9t4 sección 5 (102/102, dos veces); con 7 defectos inyectados (sin barrido, sin «owed» al
+      rechazar, sin mirar la renta, sin mirar otro cobro, falloRecoger directo, sin candado, «done» antes de los avisos) cae donde debe. Guardián
+      tresDSecureEnTodos ampliado (alreves9n4 89/89, 13 casos nuevos); alreves9tdinero 161/161 (un caso al día con la firma de `soltarSinMandar`);
+      renta4f 124 ✓ dos veces contra el build servido (avisos de verdad con su llave en notif_once).
+- [ ] **→ 9q** · **Rentas: dos detalles del «cambia la tarjeta» que no son del corte (28 nov, Opus).** (a) Si el cliente cambia la tarjeta de la renta
+      mientras su banco espera confirmar (el depósito o el cobro) y después vence o lo rechaza, igual se le pide cambiarla (card_failed otra vez y el aviso,
+      aunque la tarjeta de la renta ya no es la que el banco rechazó) y el negocio lee «ya le pedimos cambiarla». Ya pasaba en el flujo; desde 0232 también
+      cuando lo aplica el barrido. Decidir: no pedirla si `rentals.payment_method` ya no es la de la intención, y qué lee el negocio. (b) El depósito que el
+      banco rechaza cuando lo reintenta el barrido (el primero quedó «en camino»: el negocio leyó «te avisamos cuando se cobre») aplica `falloRecoger` sin
+      aviso al negocio (`noVerifico` y `trasRecoger` sí lo mandan); con 0232, si el proceso se corta ahí, el barrido sí se lo manda. Pasarle su `neg`
+      cuando no tocó el negocio, con su prueba (la pasarela de mentira de din9t4 no sabe rechazar una retención todavía). (28 nov)
 - [ ] **→ 9q** · **3-D Secure en los demás cobros fuera de sesión con `cobrarFuera` (un día más, los días tarde de una renta, el plan del Hogar).** Siguen contando el banco que pide autenticar como un «no» (ahora lo dicen: «Tu banco pide una verificación extra. Prueba con otra tarjeta»), y desde el 28 nov el sandbox lo ensaya con ···· 3184. «Un día más» lo toca el cliente en la app: podría abrir la hoja en sesión (useVerificacion) en vez de pedir otra tarjeta; los días tarde y el plan del Hogar, el aviso con el enlace como la renta al recoger. (28 nov)
 - [x] **→ 9b** · **`alreves7b` con 2 casos que ya no cazan:** «soporteCasoConSla» (0117_soporte.sql) y «compaTapaSecretos» (0122_compa_copiloto.sql) cambian la definición VIEJA de una función que 0144 (9n) volvió a definir; el guardián mira la última. Apuntar esos dos casos a 0144 (como 7g hizo con los suyos). No es de 9n-4: salió al correr las suites al revés vecinas. (9n-4, 14 nov) — **✓ (comprobado 15 nov):** `alreves7b` 45/45 (los casos ya apuntan a 0144).
 - [x] **→ 9n** · **«Volver a Pro» en el panel con 3-D Secure:** si el banco pide confirmar al volver a Pro desde Free (en sesión), hoy el dueño recibe el aviso con el enlace a la hoja; abrir la

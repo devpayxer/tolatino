@@ -214,7 +214,7 @@ const casos = [
   [FA, CFU, "set status = 'done', stripe_pi = $2, last_error = null where id = $1::bigint and status = 'pending' returning city_id as ciudad`", "set status = 'done', stripe_pi = $2, last_error = null where id = $1::bigint returning city_id as ciudad`"],
   [FA, CFU, "(status = 'pending' or (status = 'done' and purpose = $3))", "(status = 'done' and purpose = $3)"],
   [FA, CFU, "  if (!a.enviada && (await soltarSinMandar(a.id, porque))) return true;", "  if (await soltarSinMandar(a.id, porque)) return true;"],
-  [FA, CFU, "and status = 'pending' and sent_at is null`, [id, porque]", "and status = 'pending'`, [id, porque]"],
+  [FA, CFU, "and status = 'pending' and sent_at is null`, [id, porque, tarjeta]", "and status = 'pending'`, [id, porque, tarjeta]"],
   [FA, CFU, "        and created_at > now() - make_interval(hours => $1::int) and not (id = any($2::bigint[])) order by created_at, offsession_charges.id limit 50`, [HORAS_LLAVE, vistos])).rows,", "        and not (id = any($2::bigint[])) order by created_at, offsession_charges.id limit 50`, [HORAS_LLAVE, vistos])).rows,"],
   [FA, BA, '        ["cobrosFuera", async () => (await import("./cobro-fuera")).barrerCobrosFuera()],\n', ''],
   [FA, CFU, 'import { HORAS_LLAVE_STRIPE as HORAS_LLAVE, soltarSuelta, SUELTA_ESPERA_MIN, type ContextoSuelta, type Suelta } from "./cobros";', 'import { soltarSuelta, SUELTA_ESPERA_MIN, type ContextoSuelta, type Suelta } from "./cobros";\nconst HORAS_LLAVE = 72;'],

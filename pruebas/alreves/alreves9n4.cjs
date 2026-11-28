@@ -5,6 +5,9 @@
 // SU mensaje ([nombre]); se restaura. «crear»: se crea el archivo, se corre y se borra.
 // 28 nov (LAUNCH 9q «Rentas 3-D Secure: dos detalles») · También: el depósito de una intención cerrada que nadie soltó (lo toma uno, el barrido lo suelta
 // pasada la gracia y nunca uno del libro) y el intento que el banco frenó en un cobro sin verificación (se suelta una vez). Con la base: din9t4 (4).
+// 28 nov (LAUNCH 9q «el "cambia la tarjeta" de un cobro de renta no confirmado cuando el proceso se cortó», 0232) · Y lo de un «no» del banco al recoger
+// (card_failed, el «no pasó», el aviso «cambia la tarjeta»): se debe desde el rechazo (en su misma sentencia) y se aplica una vez por pedirTarjeta, nunca a
+// una renta que ya no lo espera; el barrido lo retoma. Con la base: din9t4 (5).
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
@@ -13,7 +16,7 @@ const CI = L + 'citas.ts', NO = L + 'noche-reservas.ts', PA = L + 'pagos/pasarel
   AC = L + 'ayuda-cita.ts', VI = L + 'visitas.ts', RA = L + 'repartidor-auto.ts', CF = L + 'citas-flujo.ts', BA = L + 'barrido.ts',
   FI = W + 'app/(app)/n/[id]/fiesta/Booking.tsx', VS = W + 'app/(app)/n/[id]/visita/Visita.tsx', ES = W + 'app/(app)/cita/[num]/EstimadoCliente.tsx', PN = W + 'app/panel/Panel.tsx',
   RE = L + 'rentas.ts', VE = L + 'pagos/verificacion.ts', WH = W + 'app/api/stripe/webhook/route.ts', CO = L + 'cobro-fuera.ts',
-  PT = L + 'patrocinio.ts', MG31 = 'packages/db/migrations/0231_deposito_de_la_intencion.sql';
+  PT = L + 'patrocinio.ts', MG31 = 'packages/db/migrations/0231_deposito_de_la_intencion.sql', MG32 = 'packages/db/migrations/0232_cambia_la_tarjeta_una_vez.sql';
 const casos = [
   // tresDSecureEnTodos: el depósito de la cita sin quien paga (la verificación no queda a su nombre)
   ['tresDSecureEnTodos', CI, 'usuario: { id: userId, negocio: P.x.id, ciudad: P.x.city }, ', ''],
@@ -37,7 +40,7 @@ const casos = [
   ['tresDSecureEnTodos', RE, ', fuera: true,\n          usuario: { id: x.uid, negocio: x.biz, ciudad: x.city }, verif: { kind: "renta", op: x.op } })', ', fuera: true })'],
   // … el banco pide verificar y la renta vuelve a soltar el depósito y pedir otra tarjeta (sin el aviso)
   ['tresDSecureEnTodos', RE, 'if (pv) return esperaBanco(x, a, pv.verificar, true, desdeBarrido);',
-    'if (pv) { await soltarSuelta(dep.pi, depSuelto(x, d.dep!, { es: "el banco pidió verificar fuera de sesión", en: "the bank asked to verify off-session" })); return falloRecoger(x, { es: "pide verificación", en: "needs verification" }); }'],
+    'if (pv) { await soltarSuelta(dep.pi, depSuelto(x, d.dep!, { es: "el banco pidió verificar fuera de sesión", en: "the bank asked to verify off-session" })); return falloRecoger(x, a, { es: "pide verificación", en: "needs verification" }); }'],
   // … otro toque o el barrido vuelven a la pasarela sin leer la verificación de ESTE depósito (otro depósito, otro aviso)
   ['tresDSecureEnTodos', RE, 'const V = await verifDeposito(`${a.idem}-dep`);', 'const V = null as Awaited<ReturnType<typeof verifDeposito>>;'],
   // … el aviso sin el enlace a la hoja
@@ -56,7 +59,7 @@ const casos = [
   ['tresDSecureEnTodos', RE, ', { verif: { usuario: { id: x.uid, negocio: x.biz, ciudad: x.city }, op: x.op, base: `${a.idem}-cobro` } });', ');'],
   // … verificar → se suelta el depósito y falloRecoger (sin esperar ni el aviso)
   ['tresDSecureEnTodos', RE, 'if (!r.ok && !r.enCamino && r.verificar) return esperaBanco(x, a, r.verificar, true, desdeBarrido, "renta");',
-    'if (!r.ok && !r.enCamino && r.verificar) { if (hold) await soltarSuelta(hold.pi, depSuelto(x, Number(a.detalle.dep ?? 0), { es: "el banco pidió autenticar la renta", en: "the bank asked to authenticate the rent" })); return falloRecoger(x, r.msg); }'],
+    'if (!r.ok && !r.enCamino && r.verificar) { if (hold) await soltarSuelta(hold.pi, depSuelto(x, Number(a.detalle.dep ?? 0), { es: "el banco pidió autenticar la renta", en: "the bank asked to authenticate the rent" })); return falloRecoger(x, a, r.msg); }'],
   // … la intención se marca rechazada aunque la verificación quedó a nombre de quien paga
   ['tresDSecureEnTodos', CO, 'if ("verificar" in r && r.verificar && r.pi) {', 'if (false) {'],
   // … el sandbox vuelve a no pedir 3-D Secure en el cobro fuera de sesión (como antes: la prueba no lo ensaya)
@@ -68,7 +71,7 @@ const casos = [
   // … se da por «no» sin mirar en Stripe si el cliente ya lo confirmó (cobrado a última hora)
   ['tresDSecureEnTodos', RE, '  if (s.estado === "succeeded") return { e: "hecho", pi: V.pi, marca: s.marca, l4: s.ultimos4 };\n', ''],
   // … el depósito se suelta (y falloRecoger) en cada llegada, no una vez
-  ['tresDSecureEnTodos', RE, 'if (!(await CF.rechazarSinCobro(a.id, "renta_sin_verificar"))) return no("Ya no espera la confirmación del banco.", "It is no longer waiting for the bank confirmation.");', 'await CF.rechazarSinCobro(a.id, "renta_sin_verificar");'],
+  ['tresDSecureEnTodos', RE, 'if (!(await CF.rechazarSinCobro(a.id, "renta_sin_verificar", true))) return no("Ya no espera la confirmación del banco.", "It is no longer waiting for the bank confirmation.");', 'await CF.rechazarSinCobro(a.id, "renta_sin_verificar", true);'],
   // … el aviso del cobro sin el enlace a la hoja
   ['tresDSecureEnTodos', RE, '"renta_verify_cobro", { articulo: x.n, negocio: x.bname, monto: money(a.monto), min: String(min) }, { href: `/pago/verificar?pi=${encodeURIComponent(v.pi)}`', '"renta_verify_cobro", { articulo: x.n, negocio: x.bname, monto: money(a.monto), min: String(min) }, { href: `/renta/${x.numero}`'],
   // … la verificación vencida del cobro se suelta a ciegas como la del depósito (sin mirar si ya se cobró ni aplicar el fallo de la renta)
@@ -100,6 +103,34 @@ const casos = [
   ['tresDSecureEnTodos', CO, '  if (s.e === "liberada") await db().query(`update offsession_charges set hold_end = \'released\'', '  if (s.e !== "cobrada") await db().query(`update offsession_charges set hold_end = \'released\''],
   // … la base ya no dice cuándo se cerró la intención (el barrido no sabría cuándo pasó la gracia)
   ['tresDSecureEnTodos', MG31, "if old.status = 'pending' and new.status <> 'pending' then new.closed_at := now();", "if old.status = 'pending' and new.status <> 'pending' then null;"],
+  // 28 nov (LAUNCH 9q, 0232) · Como estaba: el cobro de la renta se rechaza SIN lo que se debe (si el proceso se corta antes de falloRecoger, nadie le
+  // pide cambiar la tarjeta: la renta sigue apartada sin decir nada)
+  ['tresDSecureEnTodos', CO, "last_error = left($2, 120), card_ask = case when $3::boolean then 'owed' end where id = $1::bigint and status = 'pending'`, [id, porque, tarjeta]", "last_error = left($2, 120) where id = $1::bigint and status = 'pending'`, [id, porque, tarjeta]"],
+  // … el «no» del banco en terminarCobro, sin lo que se debe
+  ['tresDSecureEnTodos', CO, ", card_ask = case when $3::boolean then 'owed' end where id = $1::bigint and status = 'pending'`, [a.id, codigo, pideTarjeta(a)]);", " where id = $1::bigint and status = 'pending'`, [a.id, codigo]);"],
+  // … lo que la consulta a Stripe dijo que se rechazó (pasado el día), sin lo que se debe
+  ['tresDSecureEnTodos', CO, '[a.id, motivo, motivo === "consulta_fallido" && pideTarjeta(a)]', '[a.id, motivo, false]'],
+  // … el cliente no confirmó el cobro de la renta y se rechaza sin decir que se debe
+  ['tresDSecureEnTodos', RE, 'CF.rechazarSinCobro(a.id, "renta_sin_verificar", true)', 'CF.rechazarSinCobro(a.id, "renta_sin_verificar")'],
+  // … ni el depósito que no confirmó
+  ['tresDSecureEnTodos', RE, 'CF.soltarSinMandar(a.id, "deposito_sin_verificar", true)', 'CF.soltarSinMandar(a.id, "deposito_sin_verificar")'],
+  // … falloRecoger otra vez directo (sin marca: dos que llegan con el mismo «no» lo aplican dos veces, y un corte lo pierde)
+  ['tresDSecureEnTodos', RE, '  await pedirTarjeta(a.id, false, { m, neg });\n',
+    '  await db().query(`update rentals set card_failed = true, updated_at = now() where id = $1::bigint`, [x.rid]);\n  await (await import("./avisos")).avisar(x.uid, "renta_tarjeta", { articulo: x.n, negocio: x.bname }, { href: `/renta/${x.numero}`, ref: ["renta", x.numero] });\n'],
+  // … sin tomar la intención (dos a la vez aplican dos «no pasó»)
+  ['tresDSecureEnTodos', RE, "from offsession_charges c where c.id = $1::bigint and c.kind = 'renta' for update`", "from offsession_charges c where c.id = $1::bigint and c.kind = 'renta'`"],
+  // … a una renta que ya no lo espera (se canceló, salió, o hubo otro cobro después)
+  ['tresDSecureEnTodos', RE, 'const espera = !!r && r.st === "held" && !y.otro;', 'const espera = !!r;'],
+  // … el aviso sin su llave (el reintento del barrido lo repetiría)
+  ['tresDSecureEnTodos', RE, ', unaVez: `renta_tarjeta:${id}` }', ' }'],
+  // … «done» aunque el aviso no quedó (nadie lo reintenta)
+  ['tresDSecureEnTodos', RE, '  if (!quedo) {\n    if (barrido) throw', '  if (false) {\n    if (barrido) throw'],
+  // … el barrido no aplica lo que se debe
+  ['tresDSecureEnTodos', CO, 'async (x) => (await import("./rentas")).pedirTarjeta(x.id, true)', 'async () => undefined'],
+  // … el barrido no espera la gracia (le gana al flujo que lo está aplicando)
+  ['tresDSecureEnTodos', CO, "where card_ask in ('owed', 'marked') and closed_at < now() - make_interval(mins => $1::int)", "where card_ask in ('owed', 'marked') and closed_at is not null and $1::int > 0"],
+  // … la base deja «se debe» fuera del rechazo de una renta
+  ['tresDSecureEnTodos', MG32, "old.card_ask is null and new.card_ask = 'owed' and old.status = 'pending' and new.status = 'failed' and new.kind = 'renta'", "old.card_ask is null and new.card_ask = 'owed'"],
   // (C) Como estaba: el intento que el banco frenó en un cobro que no ofrece verificar (plan del Hogar, un día más, días tarde) queda abierto en Stripe
   ['tresDSecureEnTodos', CO, '    if (u.rowCount && codigo === "authentication_required" && r.pi) await soltarSuelta(r.pi, {', '    if (false) await soltarSuelta(r.pi, {'],
   // … lo suelta cualquiera que llegue, no solo quien marcó la intención rechazada
