@@ -10,6 +10,12 @@
 //      camino y el barrido los cobra; un cobro en camino no deja cancelar ni vencer el apartado.
 //   3. Patrocinio: la renovación sola sin respuesta no termina el patrocinio ni avisa; el siguiente barrido renueva con la misma llave (un cobro, un
 //      renglón en el libro); un «no» termina con su motivo; lo que nunca salió se suelta; lo que salió de un patrocinio ya terminado alerta; 23 h, alerta.
+//   4. 28 nov (LAUNCH 9q «Rentas 3-D Secure: dos detalles»). (B) El depósito retenido para una intención que se cerró: si el proceso se corta entre
+//      rechazar el cobro de la renta (el cliente no lo confirmó con su banco) y soltar el depósito, el barrido lo suelta pasada la gracia, una vez (antes de
+//      la gracia no lo toca; con el flujo a la vez, uno solo; quien llega después no lo suelta otra vez; si quien lo tomó se cortó, lo retoma pasada la
+//      gracia desde la toma); nunca suelta un depósito que está en el libro de la renta; el de una renta cobrada cuando ya no estaba apartada también,
+//      con su alerta sin aplicar una vez. (C) El intento que el banco frenó en un cobro que no ofrece verificar («Un día más», los días tarde, el plan del
+//      Hogar, la renovación de un patrocinio) se suelta en Stripe, una vez.
 // Uso: DATABASE_URL=… node pruebas/e2e/din9t4.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 require('../lib/entorno.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
@@ -29,10 +35,19 @@ const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos'
 // ESTA prueba (para): los barridos también terminan lo de otras corridas y no deben gastarlo.
 const P = {
   modo: () => 'simulador', llamadas: 0, idems: [], plan: [], para: null, cargos: new Map(), holds: new Map(), liberados: new Set(),
+  // 28 nov · Cada vez que se suelta algo (para contar «una vez») y los intentos que el banco frenó (el estado que contesta intento()).
+  liberadas: [], abiertos: new Map(), ult3ds: null,
+  veces(pi) { return this.liberadas.filter((x) => x === pi).length; },
   paso(idem) { return this.plan.length && (!this.para || idem.startsWith(this.para)) ? this.plan.shift() : 'ok'; },
   cobro(x) {
     this.llamadas++; this.idems.push(x.idem);
     const paso = this.paso(x.idem);
+    // 28 nov · El banco pide autenticar el cobro (como ···· 3184 en el sandbox, y Stripe en todo cobro): su intento queda esperando al banco.
+    if (paso === '3ds') {
+      const pi = `pi_fake_9t4a_${crypto.randomBytes(6).toString('hex')}`;
+      this.abiertos.set(pi, 'requires_action'); this.ult3ds = pi;
+      return { ok: false, codigo: 'authentication_required', pi, mensaje: { es: 'Tu banco pide una verificación extra. Prueba con otra tarjeta.', en: 'Your bank asks for an extra verification. Try another card.' } };
+    }
     if (paso === 'red') return { ok: false, codigo: 'error', mensaje: { es: 'Tu banco no respondió.', en: 'No answer.' } };
     if (paso === 'no') return { ok: false, codigo: 'card_declined', mensaje: { es: 'Tu banco la rechazó.', en: 'Declined.' } };
     const ya = this.cargos.get(x.idem);
@@ -41,13 +56,22 @@ const P = {
     if (paso === 'red-pero-hizo') return { ok: false, codigo: 'error', mensaje: { es: 'Tu banco no respondió.', en: 'No answer.' } };
     return { ok: true, id: this.cargos.get(x.idem).id, marca: 'visa', ultimos4: '4242' };
   },
-  async cobrarFuera(x) { return this.cobro(x); },
+  // 28 nov · Con quien paga y de qué es (la renta al recogerla), la verificación queda a su nombre como la deja pasarela › registrarAccion (payment_actions).
+  async cobrarFuera(x) {
+    const r = this.cobro(x);
+    if (r.codigo !== 'authentication_required' || !x.usuario || !x.verif) return r;
+    const vence = (await D.db().query(`insert into payment_actions (pi, base_idem, idem, user_id, business_id, city_id, kind, amount_cents, pm, expires_at, operation_id)
+      values ($1, $2, $3, $4::uuid, $5, $6, 'renta', $7, $8, now() + interval '15 minutes', $9::bigint) returning to_char(expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as vence`,
+    [r.pi, x.verif.base, x.idem, x.usuario.id, x.usuario.negocio ?? null, x.usuario.ciudad ?? null, x.centavos, x.pm, x.verif.op])).rows[0].vence;
+    return { ...r, mensaje: { es: 'Tu banco pide confirmar que eres tú.', en: 'Your bank asks you to confirm it is you.' }, verificar: { pi: r.pi, secreto: 'x', monto: x.centavos, pm: x.pm, vence, renovacion: false, renta: true, cobro: true } };
+  },
   async cobrarDirecto(x) { return this.cobro(x); },
+  async intento(pi) { const e = this.abiertos.get(pi); return e ? { estado: e, monto: 0, capturado: 0, secreto: null, marca: 'visa', ultimos4: '3184', huella: null } : null; },
   async retener(x) {
     if (!this.holds.has(x.idem)) this.holds.set(x.idem, { pi: `pi_fake_9t4h_${crypto.randomBytes(6).toString('hex')}`, n: x.centavos });
     return { ok: true, pi: this.holds.get(x.idem).pi, estado: 'retenido', marca: 'visa', ultimos4: '4242' };
   },
-  async liberar(pi) { this.liberados.add(pi); return { ok: true }; },
+  async liberar(pi) { this.liberados.add(pi); this.liberadas.push(pi); if (this.abiertos.get(pi) === 'requires_action') this.abiertos.set(pi, 'canceled'); return { ok: true }; },
   cliente: async () => null,
   // 9t5 · La consulta a la pasarela (lo de más de 23 h): aquí no contesta; lo que hace con cada respuesta lo prueba din9t5.
   buscarCobro: async () => ({ ok: false }),
@@ -361,6 +385,142 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
                                 values ('patrocinio_negocio', $1, 'renovacion', $2, 'hzl', $3::uuid, 1500, $4, $5, 'pending', now() - interval '24 hours', 2, 'error', now() - interval '24 hours')`, [S.id, PB.b, PB.u, PB.pm, S.idem]));
     await PA.barrerPatrocinios(); await PA.barrerPatrocinios(); await CF.barrerCobrosFuera();
     ok(P.cobrosCon(S.idem) === 0 && await alertasDe('offsession_stuck', S.idem) === 1 && (await pat(S.id)).st === 'activo', 'una renovación de hace 24 h sin respuesta no vuelve a Stripe; UNA alerta; el patrocinio no cambia');
+  }
+
+  console.log('4 · Rentas 3-D Secure, dos detalles: el depósito que nadie soltó (B) y el intento que el banco frenó (C)');
+  const Q = await datos('NEG-HOGAR');
+  const intR = (rid) => q1(`select id::text, idem_key as k, status as st, last_error as err, hold_pi as hold, hold_end as fin, hold_claim_at is not null as tomado, closed_at is not null as cerrada
+                              from offsession_charges where kind = 'renta' and ref_id = $1 order by id desc limit 1`, [String(rid)]);
+  const atrasarCierre = (id) => crudo((k) => k.query(`update offsession_charges set closed_at = closed_at - make_interval(mins => $2::int) where id = $1::bigint`, [id, CF.GRACIA_DEPOSITO_MIN + 1]));
+  const atrasarToma = (id) => crudo((k) => k.query(`update offsession_charges set hold_claim_at = hold_claim_at - make_interval(mins => $2::int) where id = $1::bigint`, [id, CF.GRACIA_DEPOSITO_MIN + 1]));
+  const soltadoEnLinea = (op) => n1(`select count(*)::int as n from operation_events where operation_id = $1::bigint and kind = 'payment_released'`, [op]);
+  const CTX = { que: { es: 'Prueba 9t4', en: 'Test 9t4' }, monto: 0 };
+  // Una renta con depósito que el negocio entrega («La recogió»): el depósito queda retenido y el banco pide autenticar el COBRO de la renta (···· 3184).
+  // El cliente no lo confirma: su verificación vence.
+  async function sinConfirmar() {
+    const T = await renta(Q);
+    P.para = T.pref; P.plan = ['3ds'];
+    const r = await RE.rentaNegocio(Q.b, T.num, { que: 'recogio' }, Q.u);
+    const I = await intR(T.rid), PC = (await q1(`select pi from payment_actions where base_idem = $1`, [`${I.k}-cobro`]))?.pi;
+    ok(!r.ok && /pide que confirme el cobro de la renta/.test(r.msg.es) && I.st === 'pending' && !!I.hold && !!PC && P.abiertos.get(PC) === 'requires_action',
+      `${T.num}: el banco pide autenticar la renta; espera con el depósito retenido`);
+    await db.query(`update payment_actions set expires_at = now() - interval '1 minute' where pi = $1`, [PC]);
+    return { T, I, PC };
+  }
+  // El proceso se corta entre rechazar el cobro y soltar el depósito: nada de lo que sigue corre (lo que hace un proceso que muere ahí).
+  async function seCorta(T, fn = 'soltarDepositoDe') {
+    const real = CF[fn]; let e = null;
+    CF[fn] = async () => { throw new Error('el proceso se cortó'); };
+    try { await RE.terminarCobroRenta(await CF.enCamino('renta', T.rid)); } catch (x) { e = x.message; } finally { CF[fn] = real; }
+    return e;
+  }
+  {
+    // (B) Se corta: la intención rechazada y el depósito retenido sin nadie que lo suelte. El barrido lo suelta pasada la gracia, una vez.
+    const { T, I, PC } = await sinConfirmar();
+    const e = await seCorta(T);
+    let J = await intR(T.rid);
+    ok(e === 'el proceso se cortó' && J.st === 'failed' && J.err === 'renta_sin_verificar' && J.cerrada && P.abiertos.get(PC) === 'canceled' && P.veces(I.hold) === 0 && J.fin === null && !J.tomado,
+      'se corta después de rechazar el cobro de la renta: su intento ya se soltó, el depósito sigue retenido y nadie lo tomó');
+    await CF.barrerCobrosFuera();
+    ok(P.veces(I.hold) === 0 && (await intR(T.rid)).fin === null, 'antes de la gracia el barrido no lo toca (quien la cerró podría estar soltándolo)');
+    await atrasarCierre(I.id);
+    await CF.barrerCobrosFuera(); await CF.barrerCobrosFuera();
+    J = await intR(T.rid);
+    ok(P.veces(I.hold) === 1 && J.fin === 'released' && J.tomado, `pasada la gracia el barrido lo suelta, una vez; otro barrido no lo vuelve a soltar (${P.veces(I.hold)} vez, ${J.fin})`);
+    ok(await soltadoEnLinea(T.op) === 1 && await alertasDe('hold_stuck', `suelta:${I.hold}`) === 0, 'la línea de tiempo de la renta lo dice una vez; sin alerta (se soltó)');
+    const s = await CF.soltarDepositoDe(I.id, I.hold, CTX);
+    ok(s === null && P.veces(I.hold) === 1, 'quien llega después (otro toque, la hoja, el webhook) no lo suelta otra vez');
+  }
+  {
+    // (B) Sin cortes: quien la cierra lo suelta una vez y lo anota; el barrido, pasada la gracia, no lo vuelve a soltar.
+    const { T, I } = await sinConfirmar();
+    const r = await RE.terminarCobroRenta(await CF.enCamino('renta', T.rid));
+    const J = await intR(T.rid);
+    ok(!r.ok && J.st === 'failed' && J.fin === 'released' && P.veces(I.hold) === 1 && (await rnt(T.rid)).cf, 'sin cortes: quien rechaza el cobro suelta el depósito una vez y lo anota; «cambia la tarjeta»');
+    await atrasarCierre(I.id);
+    await CF.barrerCobrosFuera();
+    ok(P.veces(I.hold) === 1 && await soltadoEnLinea(T.op) === 0, 'el barrido después no lo vuelve a soltar');
+  }
+  {
+    // (B) El barrido y el flujo a la vez sobre el mismo depósito sin soltar: uno solo lo suelta.
+    const { T, I } = await sinConfirmar();
+    await seCorta(T);
+    await atrasarCierre(I.id);
+    const [, s] = await Promise.all([CF.barrerCobrosFuera(), CF.soltarDepositoDe(I.id, I.hold, CTX)]);
+    ok(P.veces(I.hold) === 1 && (await intR(T.rid)).fin === 'released', `el barrido y el flujo a la vez: uno solo lo suelta (${s === null ? 'el barrido' : 'el flujo'})`);
+  }
+  {
+    // (B) Quien lo tomó se cortó antes de soltarlo: el barrido espera la gracia desde la toma y lo retoma.
+    const { T, I } = await sinConfirmar();
+    await seCorta(T);
+    await db.query(`update offsession_charges set hold_claim_at = now() where id = $1::bigint and hold_claim_at is null`, [I.id]);
+    await atrasarCierre(I.id);
+    await CF.barrerCobrosFuera();
+    ok(P.veces(I.hold) === 0, 'tomado hace poco (quien lo tomó podría estar soltándolo): el barrido espera');
+    await atrasarToma(I.id);
+    await CF.barrerCobrosFuera();
+    ok(P.veces(I.hold) === 1 && (await intR(T.rid)).fin === 'released', 'pasada la gracia desde la toma, el barrido lo retoma y lo suelta, una vez');
+  }
+  {
+    // (B) La renta salió: el depósito está en el libro de la renta (lo suelta o lo cobra su cierre). El barrido nunca lo suelta.
+    const T = await renta(Q);
+    P.para = T.pref; P.plan = [];
+    const r = await RE.rentaNegocio(Q.b, T.num, { que: 'recogio' }, Q.u);
+    const I = await intR(T.rid);
+    ok(r.ok && I.st === 'done' && I.fin === null && await pagosDe(T.op, 'security') === 1, 'la recogió: el depósito entra al libro de la renta');
+    await atrasarCierre(I.id);
+    await CF.barrerCobrosFuera(); await CF.barrerCobrosFuera();
+    const p = await q1(`select status from payments where stripe_payment_intent = $1`, [I.hold]);
+    ok(P.veces(I.hold) === 0 && (await intR(T.rid)).fin === 'booked' && p?.status === 'held', 'el barrido no suelta un depósito que está en el libro: lo anota «booked» y sigue retenido');
+  }
+  {
+    // (B) La renta se cobró cuando ya no estaba apartada y el proceso se corta antes de soltar el depósito: el barrido lo suelta, una alerta sin aplicar.
+    const T = await renta(Q);
+    P.para = T.pref; P.plan = ['red-pero-hizo'];
+    await RE.rentaNegocio(Q.b, T.num, { que: 'recogio' }, Q.u);
+    const I = await intR(T.rid);
+    await crudo((k) => k.query(`update rentals set status = 'cancelled', updated_at = now() where id = $1::bigint`, [T.rid]));
+    const e = await seCorta(T, 'soltarDeposito');
+    let J = await intR(T.rid);
+    ok(e === 'el proceso se cortó' && J.st === 'done' && P.veces(I.hold) === 0 && await alertasDe('offsession_unapplied', I.k) === 1, 'cobrada cuando ya no estaba apartada y se corta antes de soltar el depósito: el cobro, su alerta, el depósito retenido');
+    await atrasarCierre(I.id);
+    await CF.barrerCobrosFuera(); await CF.barrerCobrosFuera();
+    J = await intR(T.rid);
+    ok(P.veces(I.hold) === 1 && J.fin === 'released' && await alertasDe('offsession_unapplied', I.k) === 1, 'el barrido lo suelta una vez; la alerta sin aplicar sigue siendo una');
+  }
+  {
+    // (C) «Un día más»: el banco pide autenticar y aquí no se ofrece verificar. Un «no» que lo dice, y su intento se suelta en Stripe, una vez.
+    const T = await renta(Q, { st: 'out' });
+    P.para = T.pref; P.plan = ['3ds'];
+    const r = await RE.rentaCliente(Q.u, T.num, 'dia', undefined, crypto.randomUUID());
+    const pi = P.ult3ds, J = await intR(T.rid), x = await rnt(T.rid);
+    ok(!r.ok && r.tarjeta && /verificación extra/.test(r.msg.es) && x.dias === 2 && J.st === 'failed' && J.err === 'authentication_required', `«Un día más»: un «no» que lo dice; la fecha no se mueve (${x.dias} días)`);
+    ok(P.veces(pi) === 1 && P.abiertos.get(pi) === 'canceled' && await alertasDe('hold_stuck', `suelta:${pi}`) === 0, '… y el intento que el banco frenó se suelta en Stripe, una vez (nadie lo puede confirmar)');
+  }
+  {
+    // (C) Los días tarde sin depósito: no se cobran (se arregla en el local) y su intento se suelta, una vez.
+    const T = await renta(Q, { st: 'out', dep: 0, due: -2 });
+    P.para = T.pref; P.plan = ['3ds'];
+    const r = await RE.rentaNegocio(Q.b, T.num, { que: 'devolvio' }, Q.u);
+    const pi = P.ult3ds, J = await intR(T.rid), x = await rnt(T.rid);
+    ok(r.ok && x.st === 'back' && x.late === 0 && J.st === 'failed' && J.err === 'authentication_required' && P.veces(pi) === 1 && P.abiertos.get(pi) === 'canceled',
+      'los días tarde: el banco pide autenticar, no se cobran (se arregla en el local) y su intento se suelta, una vez');
+  }
+  {
+    // (C) El plan del Hogar: un intento fallido como siempre, y su intento se suelta, una vez.
+    const L = await plan(Q);
+    P.para = L.pref; P.plan = ['3ds'];
+    await PL.barrerPlanes({ numero: L.num });
+    const pi = P.ult3ds, s = await sub(L.id), I = await intenciones('plan', L.id);
+    ok(s.fails === 1 && s.retry !== null && I[0].st === 'failed' && P.veces(pi) === 1 && P.abiertos.get(pi) === 'canceled', 'el plan del Hogar: el banco pide autenticar el mes (un intento fallido, como siempre) y su intento se suelta, una vez');
+  }
+  {
+    // (C) La renovación sola de un patrocinio: termina con su motivo y su intento se suelta UNA vez (antes lo soltaba el patrocinio; ahora terminarCobro).
+    const S = await patrocinio();
+    P.para = S.idem; P.plan = ['3ds'];
+    await PA.barrerPatrocinios();
+    const pi = P.ult3ds, s = await pat(S.id), I = await intenciones('patrocinio_negocio', S.id);
+    ok(s.st === 'terminado' && /confirmar cada cobro/.test(s.nota ?? '') && I[0].st === 'failed' && P.veces(pi) === 1, `la renovación de un patrocinio: termina con su motivo y su intento se suelta una vez (${P.veces(pi)})`);
   }
   // Los patrocinios de esta corrida dejan libre su puesto (la siguiente corrida cabe).
   await db.query(`update sponsorships set status = 'terminado', end_kind = 'admin', end_reason = 'Prueba 9t4', ended_at = coalesce(ended_at, now()), auto_renew = false where id = any($1::bigint[]) and status in ('activo', 'reservado')`, [vivos]);

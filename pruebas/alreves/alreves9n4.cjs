@@ -3,6 +3,8 @@
 // del mercado y su recordatorio, liquidar sin pasar de lo retenido, el sustituto por libra, reponer a $0, la visita de garantía, «Me lo devolvieron»
 // que se cierra solo, el Repartidor que ofrece solo y el recordatorio de la visita de $0 del plan. Se inyecta el defecto, el guardián debe fallar con
 // SU mensaje ([nombre]); se restaura. «crear»: se crea el archivo, se corre y se borra.
+// 28 nov (LAUNCH 9q «Rentas 3-D Secure: dos detalles») · También: el depósito de una intención cerrada que nadie soltó (lo toma uno, el barrido lo suelta
+// pasada la gracia y nunca uno del libro) y el intento que el banco frenó en un cobro sin verificación (se suelta una vez). Con la base: din9t4 (4).
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
@@ -10,7 +12,8 @@ const W = 'apps/web/', L = W + 'lib/', MIG = 'packages/db/migrations/0148_dinero
 const CI = L + 'citas.ts', NO = L + 'noche-reservas.ts', PA = L + 'pagos/pasarela.ts', SU = L + 'suscripcion.ts', ME = L + 'mercado.ts', AY = L + 'ayuda.ts',
   AC = L + 'ayuda-cita.ts', VI = L + 'visitas.ts', RA = L + 'repartidor-auto.ts', CF = L + 'citas-flujo.ts', BA = L + 'barrido.ts',
   FI = W + 'app/(app)/n/[id]/fiesta/Booking.tsx', VS = W + 'app/(app)/n/[id]/visita/Visita.tsx', ES = W + 'app/(app)/cita/[num]/EstimadoCliente.tsx', PN = W + 'app/panel/Panel.tsx',
-  RE = L + 'rentas.ts', VE = L + 'pagos/verificacion.ts', WH = W + 'app/api/stripe/webhook/route.ts', CO = L + 'cobro-fuera.ts';
+  RE = L + 'rentas.ts', VE = L + 'pagos/verificacion.ts', WH = W + 'app/api/stripe/webhook/route.ts', CO = L + 'cobro-fuera.ts',
+  PT = L + 'patrocinio.ts', MG31 = 'packages/db/migrations/0231_deposito_de_la_intencion.sql';
 const casos = [
   // tresDSecureEnTodos: el depósito de la cita sin quien paga (la verificación no queda a su nombre)
   ['tresDSecureEnTodos', CI, 'usuario: { id: userId, negocio: P.x.id, ciudad: P.x.city }, ', ''],
@@ -72,6 +75,32 @@ const casos = [
   ['tresDSecureEnTodos', VE, '    if (x.cobro) { await sigueRenta(x.pi); if ((await fila(x.pi))?.status !== "pendiente") n++; return; }\n', ''],
   // … el webhook que confirma el cobro de la renta (payment_intent.succeeded) no la sigue
   ['tresDSecureEnTodos', WH, "kind in ('renovacion', 'renta') returning business_id as biz, kind", "kind = 'renovacion' returning business_id as biz, kind"],
+  // 28 nov (LAUNCH 9q «Rentas 3-D Secure: dos detalles», (B)) · Como estaba: el cobro de la renta se marca rechazado y DESPUÉS se suelta el depósito a secas
+  // (si el proceso se corta entre los dos, nadie lo vuelve a soltar)
+  ['tresDSecureEnTodos', RE, 'const sd = a.hold ? await CF.soltarDepositoDe(a.id, a.hold, depSuelto(', 'const sd = a.hold ? await soltarSuelta(a.hold, depSuelto('],
+  // … lo mismo en el «no» del banco al recoger
+  ['tresDSecureEnTodos', RE, 'if (hold) await CF.soltarDepositoDe(a.id, hold.pi, depSuelto(x, dep, { es: "la renta no se cobró"', 'if (hold) await soltarSuelta(hold.pi, depSuelto(x, dep, { es: "la renta no se cobró"'],
+  // … el barrido no suelta los depósitos que nadie soltó
+  ['tresDSecureEnTodos', CO, '(x) => `deposito ${x.id}`, (x) => depositoSinSoltar(x.id), { clave: (x) => x.id });', '(x) => `deposito ${x.id}`, async () => undefined, { clave: (x) => x.id });'],
+  // … el barrido lo toma sin respetar la toma de otro (quien lo tomó podría estar soltándolo)
+  ['tresDSecureEnTodos', CO, 'and (c.hold_claim_at is null or c.hold_claim_at < now() - make_interval(mins => $2::int))', 'and true'],
+  // … el barrido no espera la gracia desde que se cerró (le gana al flujo que lo está soltando)
+  ['tresDSecureEnTodos', CO, 'c.hold_end is null and c.closed_at < now() - make_interval(mins => $2::int)', 'c.hold_end is null and c.closed_at is not null'],
+  // … el barrido suelta un depósito que está en el libro de la renta
+  ['tresDSecureEnTodos', CO, "  if (t.libro) { await db().query(`update offsession_charges set hold_end = 'booked' where id = $1::bigint and hold_end is null`, [id]); return false; }\n", ''],
+  // … quien llega segundo lo vuelve a soltar (sin mirar que otro ya lo tomó)
+  ['tresDSecureEnTodos', CO, '  if (!tomado && (await db().query(`select 1 from offsession_charges where id = $1::bigint and hold_pi = $2::text`, [id, pi])).rowCount) return null;\n', ''],
+  // … se anota soltado sin que Stripe lo haya soltado
+  ['tresDSecureEnTodos', CO, '  if (s.e === "liberada") await db().query(`update offsession_charges set hold_end = \'released\'', '  if (s.e !== "cobrada") await db().query(`update offsession_charges set hold_end = \'released\''],
+  // … la base ya no dice cuándo se cerró la intención (el barrido no sabría cuándo pasó la gracia)
+  ['tresDSecureEnTodos', MG31, "if old.status = 'pending' and new.status <> 'pending' then new.closed_at := now();", "if old.status = 'pending' and new.status <> 'pending' then null;"],
+  // (C) Como estaba: el intento que el banco frenó en un cobro que no ofrece verificar (plan del Hogar, un día más, días tarde) queda abierto en Stripe
+  ['tresDSecureEnTodos', CO, '    if (u.rowCount && codigo === "authentication_required" && r.pi) await soltarSuelta(r.pi, {', '    if (false) await soltarSuelta(r.pi, {'],
+  // … lo suelta cualquiera que llegue, no solo quien marcó la intención rechazada
+  ['tresDSecureEnTodos', CO, 'if (u.rowCount && codigo === "authentication_required" && r.pi)', 'if (codigo === "authentication_required" && r.pi)'],
+  // … la renovación del patrocinio lo vuelve a soltar aparte (dos veces)
+  ['tresDSecureEnTodos', PT, '    if (r.codigo === "authentication_required" && r.pi) return { ok: false, msg:',
+    '    if (r.codigo === "authentication_required" && r.pi) await (await import("./cobros")).soltarSuelta(r.pi, { que: { es: "x", en: "x" }, monto: 0 });\n    if (r.codigo === "authentication_required" && r.pi) return { ok: false, msg:'],
   // okPorMas: se manda el peso que pasa lo retenido sin pedir el OK
   ['okPorMas', ME, 'if (pide && paso !== "mas") return no(', 'if (false && pide && paso !== "mas") return no('],
   // … se marca listo sin el OK por lo que pasa

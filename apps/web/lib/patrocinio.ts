@@ -120,11 +120,9 @@ export async function cobrar(x: Cobro): Promise<Cobrado> {
   const r = await CF.terminarCobro(a);
   if (!r.ok) {
     if (r.enCamino) return { ok: false, msg: r.msg, enCamino: true };
-    if (r.codigo === "authentication_required" && r.pi) {
-      // 26 nov · Por cobros › soltarSuelta: nadie más la va a soltar; si Stripe no la suelta (o ya la cobró), el equipo de dinero tiene su alerta.
-      await (await import("./cobros")).soltarSuelta(r.pi, { que: { es: `Renovación del patrocinio ${x.ref} (el banco pidió confirmar el cobro fuera de sesión)`, en: `Sponsorship ${x.ref} renewal (the bank asked to confirm the off-session charge)` }, monto: x.centavos, persona: x.payer, negocio: x.negocio, ciudad: x.ciudad });
-      return { ok: false, msg: { es: "Tu banco pide confirmar cada cobro: compra otro desde tu panel y confírmalo ahí.", en: "Your bank asks to confirm each charge: buy another from your dashboard and confirm it there." } };
-    }
+    // 28 nov (LAUNCH 9q (C)) · El intento que el banco frenó ya lo soltó cobro-fuera › terminarCobro (una vez, quien marcó la intención rechazada; antes
+    // se soltaba aquí y solo en esta renovación: el plan del Hogar, «Un día más» y los días tarde lo dejaban abierto).
+    if (r.codigo === "authentication_required" && r.pi) return { ok: false, msg: { es: "Tu banco pide confirmar cada cobro: compra otro desde tu panel y confírmalo ahí.", en: "Your bank asks to confirm each charge: buy another from your dashboard and confirm it there." } };
     return { ok: false, msg: r.msg };
   }
   return { ok: true, pi: r.pi, marca: t?.marca ?? null, l4: t?.l4 ?? null, retenido: false, intencion: a.id, idem: a.idem, centavos: a.monto };

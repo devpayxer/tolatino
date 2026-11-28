@@ -351,7 +351,9 @@ async function noConfirmoCobro(x: Fila, a: Intencion, pi: string, desdeBarrido: 
   const CF = await import("./cobro-fuera");
   await cerrarVerif(pi, false);
   if (!(await CF.rechazarSinCobro(a.id, "renta_sin_verificar"))) return no("Ya no espera la confirmación del banco.", "It is no longer waiting for the bank confirmation.");
-  const sd = a.hold ? await soltarSuelta(a.hold, depSuelto(x, Number(a.detalle.dep ?? 0), { es: "el cliente no confirmó el cobro de la renta con su banco", en: "the customer did not confirm the rent charge with their bank" })) : null;
+  // 28 nov (LAUNCH 9q «Rentas 3-D Secure: dos detalles» (B)) · Por cobro-fuera › soltarDepositoDe: lo toma y lo suelta una vez; si el proceso se corta aquí
+  // (la intención ya rechazada, el depósito todavía retenido), el barrido lo suelta pasada la gracia (barrerCobrosFuera › depositoSinSoltar).
+  const sd = a.hold ? await CF.soltarDepositoDe(a.id, a.hold, depSuelto(x, Number(a.detalle.dep ?? 0), { es: "el cliente no confirmó el cobro de la renta con su banco", en: "the customer did not confirm the rent charge with their bank" })) : null;
   const f = await falloRecoger(x, { es: "no confirmó el cobro de la renta con su banco", en: "the rent charge was not confirmed with the bank" });
   if (desdeBarrido) await (await import("./avisos")).avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: sd?.e === "liberada"
     ? { es: "no confirmó el cobro de la renta con su banco · no se cobró nada y se soltó el depósito; ya le pedimos cambiar la tarjeta", en: "did not confirm the rent charge with their bank · nothing was charged and the deposit was released; we asked them to change the card" }
@@ -410,7 +412,7 @@ async function trasRecoger(x: Fila, a: Intencion, hold: Retenido, r: import("./c
     if (r.ya) return { ok: true };
     if (!ap.v) {
       // 26 nov · Lo que pasó con el depósito, como pasó (antes decía «el depósito se soltó» sin mirar a la pasarela).
-      const sd = hold ? await soltarSuelta(hold.pi, depSuelto(x, dep, { es: "la renta dejó de estar apartada", en: "the rental stopped being on hold" })) : null;
+      const sd = hold ? await CF.soltarDepositoDe(a.id, hold.pi, depSuelto(x, dep, { es: "la renta dejó de estar apartada", en: "the rental stopped being on hold" })) : null;
       await CF.alertaSinAplicar(a, { es: `la renta ${x.numero} dejó de estar apartada en ese momento${depDicho(sd).es}.`, en: `rental ${x.numero} stopped being on hold at that moment${depDicho(sd).en}.` });
       return no("Ya no está apartada.", "It is no longer on hold.");
     }
@@ -428,7 +430,8 @@ async function trasRecoger(x: Fila, a: Intencion, hold: Retenido, r: import("./c
       : { es: "el cobro que quedó en camino nunca llegó a Stripe · no se cobró nada: vuelve a tocar «La recogió»", en: "the charge that was in progress never reached Stripe · nothing was charged: tap «Picked up» again" }, articulo: x.n }, hrefN);
     return { ...no(r.msg === CF.EN_CAMINO ? CAMINO_RENTA.es : r.msg.es, r.msg === CF.EN_CAMINO ? CAMINO_RENTA.en : r.msg.en), enCamino: true };
   }
-  if (hold) await soltarSuelta(hold.pi, depSuelto(x, dep, { es: "la renta no se cobró", en: "the rent was not charged" }));
+  // 28 nov (LAUNCH 9q (B)) · Una vez, quien lo toma (si el proceso se corta antes, lo suelta el barrido).
+  if (hold) await CF.soltarDepositoDe(a.id, hold.pi, depSuelto(x, dep, { es: "la renta no se cobró", en: "the rent was not charged" }));
   const f = await falloRecoger(x, r.msg);
   if (desdeBarrido) await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: "la tarjeta no pasó al terminar el cobro en camino · no se cobró nada", en: "the card did not go through when finishing the in-progress charge · nothing was charged" }, articulo: x.n }, hrefN);
   return f;

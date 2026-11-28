@@ -1,7 +1,7 @@
 import "server-only";
 import type { PoolClient } from "pg";
 import { db, tx } from "./db";
-import { HORAS_LLAVE_STRIPE as HORAS_LLAVE, soltarSuelta } from "./cobros";
+import { HORAS_LLAVE_STRIPE as HORAS_LLAVE, soltarSuelta, SUELTA_ESPERA_MIN, type ContextoSuelta, type Suelta } from "./cobros";
 import { pasarela } from "./pagos/pasarela";
 
 /* 9t4 (21 nov) · Los cobros con la tarjeta guardada que To'Latino hace sin la persona delante: el plan del Hogar cada mes (lib/planes.ts), la renta al
@@ -145,7 +145,12 @@ export async function terminarCobro(a: Intencion, cerrar?: (c: PoolClient, r: { 
     }
     // Un «no» de verdad (también el banco que pide 3-D Secure fuera de sesión sin una verificación a nombre de quien paga: no se cobró): nada salió; la
     // intención queda rechazada.
-    await db().query(`update offsession_charges set status = 'failed', attempts = least(10000, attempts + 1), last_error = left($2, 120) where id = $1::bigint and status = 'pending'`, [a.id, codigo]);
+    const u = await db().query(`update offsession_charges set status = 'failed', attempts = least(10000, attempts + 1), last_error = left($2, 120) where id = $1::bigint and status = 'pending'`, [a.id, codigo]);
+    // 28 nov (LAUNCH 9q «Rentas 3-D Secure: dos detalles» (C)) · El banco pidió autenticar un cobro que no ofrece verificar (el plan del Hogar, «Un día más»,
+    // los días tarde, la renovación sola de un patrocinio): es un «no», pero su intento quedaba abierto en Stripe esperando una confirmación que nadie puede
+    // dar. Se suelta aquí, por cobros › soltarSuelta (si Stripe no lo suelta, el equipo de dinero tiene su alerta), UNA vez: solo quien lo marcó rechazado.
+    if (u.rowCount && codigo === "authentication_required" && r.pi) await soltarSuelta(r.pi, { que: { es: `Cobro ${a.idem} (${QUE[a.kind].es}): el banco pidió autenticarlo fuera de sesión y nadie lo puede confirmar`,
+      en: `Charge ${a.idem} (${QUE[a.kind].en}): the bank asked to authenticate it off-session and nobody can confirm it` }, monto: a.monto, persona: a.payer, negocio: a.negocio, ciudad: a.ciudad });
     return { ok: false, codigo, msg: r.mensaje, ...(r.pi ? { pi: r.pi } : {}) };
   }
   return cerrarHecho(a, { pi: r.id, marca: r.marca ?? null, l4: r.ultimos4 ?? null }, cerrar);
@@ -175,8 +180,59 @@ async function cerrarHecho(a: Intencion, hecho: { pi: string; marca: string | nu
    contestaba la pasarela. Guardián liberarSoloPorLaRegla. */
 export async function soltarDeposito(a: Intencion, por: Bi) {
   if (!a.hold) return;
+  await soltarDepositoDe(a.id, a.hold, depositoDe(a, por));
+}
+const depositoDe = (a: Intencion, por: Bi): ContextoSuelta => {
   const dep = typeof a.detalle.dep === "number" ? a.detalle.dep : 0, q = QUE[a.kind];
-  await soltarSuelta(a.hold, { que: { es: `Depósito de ${q.es} (cobro ${a.idem}; ${por.es})`, en: `Deposit for ${q.en} (charge ${a.idem}; ${por.en})` }, monto: dep, persona: a.payer, negocio: a.negocio, ciudad: a.ciudad });
+  return { que: { es: `Depósito de ${q.es} (cobro ${a.idem}; ${por.es})`, en: `Deposit for ${q.en} (charge ${a.idem}; ${por.en})` }, monto: dep, persona: a.payer, negocio: a.negocio, ciudad: a.ciudad };
+};
+/* 28 nov (LAUNCH 9q «Rentas 3-D Secure: dos detalles» (B)) · El depósito retenido para ESTA intención (hold_pi, el de la renta al recogerla) lo soltaba quien
+   la cerraba, DESPUÉS de cerrarla: si el proceso se cortaba entre los dos pasos, la retención quedaba en la tarjeta sin alerta (Stripe la suelta sola a los
+   ~7 días). Ahora lo suelta UNA vez quien lo toma primero (hold_claim_at, 0231): el flujo que la cerró, justo después, o el barrido si el proceso se cortó
+   antes (depositoSinSoltar, pasada GRACIA_DEPOSITO_MIN). Quien llega segundo no lo suelta otra vez (null). Lo que pasó queda en hold_end: «released» (Stripe
+   lo soltó) o «alert» (no se soltó o ya estaba cobrado: el equipo de dinero tiene su alerta hold_stuck suelta:<pi>); si no se soltó y no hay alerta, el
+   barrido lo vuelve a tomar pasada la gracia. Una retención que la intención no tiene anotada (nadie más sabe de ella) se suelta sin tomarla, como siempre. */
+export const GRACIA_DEPOSITO_MIN = 10;
+export async function soltarDepositoDe(id: string, pi: string, x: ContextoSuelta): Promise<Suelta | null> {
+  const tomado = !!(await db().query(`update offsession_charges set hold_claim_at = now() where id = $1::bigint and hold_pi = $2::text and hold_end is null and hold_claim_at is null`, [id, pi])).rowCount;
+  if (!tomado && (await db().query(`select 1 from offsession_charges where id = $1::bigint and hold_pi = $2::text`, [id, pi])).rowCount) return null;
+  const s = await soltarSuelta(pi, x);
+  if (tomado) await finDeposito(id, s);
+  return s;
+}
+/* Lo que pasó con el depósito, una vez: soltado, o con su alerta suelta:<pi> (la abre soltarSuelta). Sin una ni otra queda sin anotar: el barrido lo retoma. */
+async function finDeposito(id: string, s: Suelta) {
+  if (s.e === "liberada") await db().query(`update offsession_charges set hold_end = 'released' where id = $1::bigint and hold_end is null`, [id]);
+  else await db().query(`update offsession_charges c set hold_end = 'alert' where c.id = $1::bigint and c.hold_end is null
+                           and exists (select 1 from money_alerts m where m.kind = 'hold_stuck' and m.subject_id = 'suelta:' || c.hold_pi)`, [id]);
+}
+/* 28 nov (LAUNCH 9q (B)) · El barrido: el depósito de una intención cerrada hace más de GRACIA_DEPOSITO_MIN que nadie soltó (el proceso se cortó entre cerrarla
+   y soltarlo, o quien lo tomó se cortó antes de anotarlo). Se toma (una vez: la misma sentencia mira que nadie lo tenga) y:
+   - si está en el libro (la renta salió con ESE depósito: payments), es de la renta y lo suelta o lo cobra su cierre (liquidarDeposito): nunca se toca aquí;
+     queda «booked». (El flujo de hoy no deja ninguno así sin anotar; la app anterior, durante un despliegue o una vuelta atrás, sí.)
+   - si no, se suelta por cobros › soltarSuelta («deja»: pasada la gracia de SUELTA_ESPERA_MIN, si Stripe no lo suelta, la alerta suelta:<pi>; antes, el
+     siguiente barrido lo vuelve a tomar pasada la gracia), con su renglón en la línea de tiempo de la operación. Si la intención quedó HECHA (la renta se
+     cobró cuando ya no estaba apartada), el equipo de dinero tiene además su offsession_unapplied (alertar no la repite si el flujo ya la abrió).
+   true = Stripe lo soltó. */
+async function depositoSinSoltar(id: string): Promise<boolean> {
+  const t = (await db().query<{ hold: string; libro: boolean; ultimo: boolean }>(
+    `update offsession_charges c set hold_claim_at = now()
+      where c.id = $1::bigint and c.hold_pi is not null and c.hold_end is null and c.closed_at < now() - make_interval(mins => $2::int)
+        and (c.hold_claim_at is null or c.hold_claim_at < now() - make_interval(mins => $2::int))
+      returning c.hold_pi as hold, exists (select 1 from payments p where p.stripe_payment_intent = c.hold_pi) as libro, c.closed_at < now() - make_interval(mins => $3::int) as ultimo`,
+    [id, GRACIA_DEPOSITO_MIN, GRACIA_DEPOSITO_MIN + SUELTA_ESPERA_MIN])).rows[0];
+  if (!t) return false;
+  if (t.libro) { await db().query(`update offsession_charges set hold_end = 'booked' where id = $1::bigint and hold_end is null`, [id]); return false; }
+  const a = await intencion(id);
+  if (!a) return false;
+  const por: Bi = a.st === "done" ? { es: "el cobro se hizo cuando ya no aplicaba y el proceso se cortó antes de soltarlo", en: "the charge went through when it no longer applied and the process stopped before releasing it" }
+    : { es: "el cobro no se hizo y el proceso se cortó antes de soltarlo", en: "the charge did not go through and the process stopped before releasing it" };
+  const s = await soltarSuelta(t.hold, { ...depositoDe(a, por), luego: "deja", ultimo: t.ultimo });
+  await finDeposito(id, s);
+  if (s.e === "liberada" && a.op) await db().query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'payment_released', 'system', $2::jsonb)`, [a.op, JSON.stringify(
+    { es: `Se soltó el depósito de ${money(depositoDe(a, por).monto)} que quedó retenido (${por.es})`, en: `The ${money(depositoDe(a, por).monto)} deposit that stayed held was released (${por.en})` })]);
+  if (a.st === "done") await alertaSinAplicar(a, { es: "lo que pagaba ya no lo esperaba (el proceso se cortó antes de avisar; el depósito se suelta aparte).", en: "what it paid for no longer expected it (the process stopped before notifying; the deposit is released separately)." });
+  return s.e === "liberada";
 }
 /* 9t5 · Una intención de más de HORAS_LLAVE: NUNCA a la pasarela con su llave. Se cierra con el último veredicto de la consulta (lib/consulta-pasarela.ts),
    cada cambio una vez (where status = 'pending'); sin un veredicto que cierre, sigue en camino y alerta (offsession_stuck, una vez). */
@@ -257,6 +313,11 @@ export async function barrerCobrosFuera(): Promise<number> {
         and (g.ult is null or g.ult <= now() - make_interval(mins => $2::int))
       order by g.ult nulls first, c.created_at limit 20`, [HORAS_LLAVE, (await import("./consulta-pasarela")).CADA_MIN])).rows;
   await B.cada(V, (x) => `consulta ${x.id}`, async (x) => { if ((await resolverCobroFuera(x.id, { origen: "barrido" })).quedo === "hecha") n++; });
+  // 28 nov (LAUNCH 9q (B)) · Los depósitos de las intenciones ya cerradas que nadie soltó (depositoSinSoltar), lo más viejo primero, por tandas.
+  await U.porTandas(B, 50, async (vistos) => (await db().query<{ id: string }>(
+    `select id::text from offsession_charges where hold_pi is not null and hold_end is null and closed_at < now() - make_interval(mins => $1::int)
+        and (hold_claim_at is null or hold_claim_at < now() - make_interval(mins => $1::int)) and not (id = any($2::bigint[])) order by closed_at, offsession_charges.id limit 50`, [GRACIA_DEPOSITO_MIN, vistos])).rows,
+  (x) => `deposito ${x.id}`, (x) => depositoSinSoltar(x.id), { clave: (x) => x.id });
   B.fin();
   return n;
 }

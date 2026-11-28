@@ -10705,8 +10705,40 @@ const guardianes = {
       if (!/else await av\.avisar\(x\.uid, "renta_verify_cobro",[^\n]*href: `\/pago\/verificar\?pi=\$\{encodeURIComponent\(v\.pi\)\}`/.test(eb)) falla(G, RE, 0, "el aviso renta_verify_cobro lleva el enlace a la hoja (una vez por verificación del cobro de la renta, con su evento y su candado)");
       if (!/const s = await pasarela\.intento\(V\.pi\);/.test(cb) || !/if \(s\.estado === "succeeded"\) return \{ e: "hecho"/.test(cb) || !/const sd = await soltarSuelta\(V\.pi,/.test(cb) || !/if \(sd\.e === "cobrada"\) \{/.test(cb) || !/if \(sd\.e !== "liberada"\) return \{ e: "calla" \};/.test(cb))
         falla(G, RE, 0, "lo que pasó con el cobro de la renta se mira en Stripe (cobrado = la renta sigue) y su intento se cancela ANTES de decir que no (si al cancelarlo ya estaba cobrado, es un sí)");
-      const iR = nc.search(/if \(!\(await CF\.rechazarSinCobro\(a\.id, [^)]*\)\)\) return no\(/), iSD = nc.search(/soltarSuelta\(a\.hold,/), iF = nc.search(/falloRecoger\(/);
+      const iR = nc.search(/if \(!\(await CF\.rechazarSinCobro\(a\.id, [^)]*\)\)\) return no\(/), iSD = nc.search(/CF\.soltarDepositoDe\(a\.id, a\.hold,/), iF = nc.search(/falloRecoger\(/);
       if (iR < 0 || iSD < iR || iF < iR) falla(G, RE, 0, "el depósito de la renta cuyo cobro no se confirmó se suelta UNA vez: solo quien cierra la intención (rechazarSinCobro) lo suelta y aplica falloRecoger");
+    }
+    // 28 nov (LAUNCH 9q «Rentas 3-D Secure: dos detalles», revisión de otro modelo) · (B) La CLASE «el depósito retenido para una intención que ya se cerró
+    // queda en la tarjeta si el proceso se corta entre cerrarla y soltarlo» (noConfirmoCobro marcaba el cobro rechazado y DESPUÉS soltaba el depósito, sin
+    // alerta ni nadie que lo retomara; igual trasRecoger y los «ya no estaba apartada»). Todo depósito de una intención (hold_pi) se suelta por
+    // cobro-fuera › soltarDepositoDe, que lo TOMA antes (hold_claim_at, una vez: quien llega segundo no lo suelta otra vez) y anota lo que pasó (hold_end);
+    // el barrido (barrerCobrosFuera › depositoSinSoltar) toma el que nadie soltó pasada la gracia desde que se cerró (closed_at, lo pone la base) o desde
+    // que lo tomó quien se cortó, nunca uno que está en el libro de la renta (payments: «booked»), y lo suelta con «deja» (su alerta pasada la gracia).
+    // (C) La CLASE «el banco frenó un cobro fuera de sesión que no ofrece verificar y su intento queda abierto en Stripe» (el plan del Hogar, «Un día más»,
+    // los días tarde): cobro-fuera › terminarCobro lo suelta al marcar la intención rechazada, una vez (solo quien la marcó); patrocinio ya no lo suelta
+    // aparte (sería dos veces). Con la base y la pasarela de mentira: pruebas/e2e/din9t4.cjs (4).
+    {
+      const CO = "apps/web/lib/cobro-fuera.ts", MG = "packages/db/migrations/0231_deposito_de_la_intencion.sql", PT = "apps/web/lib/patrocinio.ts";
+      const co = existsSync(CO) ? sinComent(CO) : "", sd = cuerpoFn(co, "soltarDepositoDe"), fd = cuerpoFn(co, "finDeposito"), ds = cuerpoFn(co, "depositoSinSoltar"), bc = cuerpoFn(co, "barrerCobrosFuera"), tc = cuerpoFn(co, "terminarCobro");
+      if (!/const tomado = !!\(await db\(\)\.query\(`update offsession_charges set hold_claim_at = now\(\) where id = \$1::bigint and hold_pi = \$2::text and hold_end is null and hold_claim_at is null`/.test(sd)
+        || !/if \(!tomado && \(await db\(\)\.query\(`select 1 from offsession_charges where id = \$1::bigint and hold_pi = \$2::text`, \[id, pi\]\)\)\.rowCount\) return null;/.test(sd)
+        || !/const s = await soltarSuelta\(pi, x\);\s*if \(tomado\) await finDeposito\(id, s\);/.test(sd))
+        falla(G, CO, 0, "el depósito de una intención lo suelta UNA vez quien lo toma (hold_claim_at, si nadie lo tomó); quien llega segundo no lo suelta otra vez, y quien lo tomó anota lo que pasó");
+      if (!/if \(s\.e === "liberada"\) await db\(\)\.query\(`update offsession_charges set hold_end = 'released' where id = \$1::bigint and hold_end is null`/.test(fd) || !/set hold_end = 'alert' where[^`]*m\.kind = 'hold_stuck' and m\.subject_id = 'suelta:' \|\| c\.hold_pi\)/.test(fd))
+        falla(G, CO, 0, "el depósito se anota soltado solo con «liberada», y con alerta solo si su alerta suelta:<pi> existe: si no, el barrido lo retoma");
+      if (!/c\.hold_end is null and c\.closed_at < now\(\) - make_interval\(mins => \$2::int\)\s*and \(c\.hold_claim_at is null or c\.hold_claim_at < now\(\) - make_interval\(mins => \$2::int\)\)/.test(ds)
+        || !/exists \(select 1 from payments p where p\.stripe_payment_intent = c\.hold_pi\) as libro/.test(ds) || !/if \(t\.libro\) \{ await db\(\)\.query\(`update offsession_charges set hold_end = 'booked'[^\n]*return false; \}/.test(ds)
+        || ds.indexOf("if (t.libro)") > ds.indexOf("soltarSuelta(") || !/soltarSuelta\(t\.hold, \{ \.\.\.depositoDe\(a, por\), luego: "deja", ultimo: t\.ultimo \}\)/.test(ds) || !/if \(a\.st === "done"\) await alertaSinAplicar\(a,/.test(ds))
+        falla(G, CO, 0, "el barrido toma el depósito que nadie soltó solo pasada la gracia desde que se cerró (o desde que lo tomó quien se cortó), nunca uno que está en el libro de la renta, y lo suelta con «deja» (y la alerta sin aplicar si el cobro se hizo)");
+      if (!/\(x\) => depositoSinSoltar\(x\.id\)/.test(bc) || !/where hold_pi is not null and hold_end is null and closed_at < now\(\) - make_interval\(mins => \$1::int\)/.test(bc)) falla(G, CO, 0, "barrerCobrosFuera suelta los depósitos de las intenciones cerradas que nadie soltó (depositoSinSoltar)");
+      if (/soltarSuelta\(a\.hold,/.test(co)) falla(G, CO, 0, "el depósito de una intención se suelta por soltarDepositoDe (lo toma y anota lo que pasó), nunca con soltarSuelta a secas");
+      if (existsSync(RE)) for (const m of sinComent(RE).matchAll(/soltarSuelta\((a\.hold|hold\.pi|held\.pi),/g)) falla(G, RE, sinComent(RE).slice(0, m.index).split("\n").length, "el depósito de la intención de una renta se suelta por cobro-fuera › soltarDepositoDe (lo toma y anota lo que pasó; si el proceso se corta, lo suelta el barrido), nunca con soltarSuelta a secas");
+      const mg = existsSync(MG) ? readFileSync(MG, "utf8") : "";
+      if (!/if old\.status = 'pending' and new\.status <> 'pending' then new\.closed_at := now\(\);/.test(mg) || !/hold_end text check \(hold_end in \('released', 'booked', 'alert'\)\)/.test(mg) || !/raise exception 'cobro_fuera: lo que pasó con el depósito se anota una vez';/.test(mg)
+        || !/create trigger offsession_charges_deposito before insert or update on offsession_charges/.test(mg)) falla(G, MG, 0, "la base pone cuándo se cerró la intención (closed_at) y lo que pasó con su depósito se anota una vez");
+      const iFa = tc.search(/const u = await db\(\)\.query\(`update offsession_charges set status = 'failed', attempts/), iSu = tc.search(/if \(u\.rowCount && codigo === "authentication_required" && r\.pi\) await soltarSuelta\(r\.pi, /);
+      if (iFa < 0 || iSu < iFa) falla(G, CO, 0, "el intento que el banco frenó en un cobro fuera de sesión sin verificación (plan del Hogar, un día más, días tarde, patrocinio) se suelta al marcarlo rechazado, una vez (solo quien lo marcó)");
+      if (existsSync(PT) && /soltarSuelta\(r\.pi,/.test(cuerpoFn(sinComent(PT), "cobrar"))) falla(G, PT, 0, "la renovación del patrocinio no suelta aparte el intento que el banco frenó: ya lo soltó terminarCobro (sería dos veces)");
     }
     if (!/if \(x\.cobro\) \{ await sigueRenta\(x\.pi\);/.test(cuerpoFn(v, "vencerVerificaciones"))) falla(G, V, 0, "la verificación vencida del cobro de una renta la resuelve su renta (mira en Stripe, cancela el intento y aplica su fallo una vez), no un soltar a ciegas");
     { const cs = caso("payment_intent.succeeded");
