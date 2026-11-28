@@ -3773,3 +3773,8 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       barrido siempre manda `biz_renta` («nadie más se lo dijo», 0232). Si quien tocó fue el negocio y solo el aviso al cliente no quedó, el reintento le
       manda además el suyo, cuando ya lo leyó en la respuesta («Ya le pedimos cambiarla»). No es dinero ni sobra nada grave, pero es un aviso de más: anotar
       en la intención si el negocio ya lo sabe (quién tocó) y no mandarlo en el reintento.
+- [ ] **→ 9q** · **«Cambia la tarjeta» (0236): si cerrar la alerta falla, solo queda en el registro del servidor (28 nov, revisión de Fable de 80b2682):**
+      `rentas.ts › pedirTarjeta` cierra la alerta `hold_stuck tarjeta:<id>` al pasar a `done`; si ese cierre falla va a `console.error` y nadie lo reintenta
+      (la intención ya quedó `done`): la alerta sigue abierta diciendo «no le llegó» cuando sí llegó. Arreglo: que el barrido `cerrarAlertasResueltas`
+      (dinero-alertas.ts) cierre también las `tarjeta:<id>` cuya intención está en `done`. Y menor: `cerrarAlertaSola` mira «resuelta» antes de su candado
+      (ventana de milisegundos: una nota `resuelta_sola` detrás de la del equipo, sin borrar nada).
