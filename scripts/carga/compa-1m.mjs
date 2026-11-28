@@ -44,7 +44,8 @@ const exp = await app("lib/datos/exportar.ts");
 await medir("archivo-compa", { linea: "9b", presupuesto: 50, que: "el archivo de datos: los mensajes de El Compa de una persona (5 M de mensajes)" },
   async (i) => exp.armarZip((await exp.datosDeCuenta(VS[i % VS.length])).filter((x) => x.tabla === "compa_messages"), false));
 // 28 nov, medido con la carga a escala 0,2 (1 M de mensajes y 1 M de avisos): con los índices de 0233, p95 141 ms; sin ellos, 261 ms (y crece con la
-// tabla: cada parte sin índice la recorre entera). 250 ms deja margen al runner y caza una tabla grande sin su índice.
-await medir("archivo-persona", { linea: "9b", presupuesto: 250, veces: 20, que: "el archivo de datos entero de una persona (todas las tablas del mapa)" },
+// tabla: cada parte sin índice la recorre entera). 250 ms deja margen al runner y caza una tabla grande sin su índice. OJO: el presupuesto se fijó con
+// esa corrida a escala 0,2 (en una máquina local), NO a escala 1: la primera corrida de carga.yml a escala 1 lo confirma o lo corrige, con su cifra aquí.
+await medir("archivo-persona", { linea: "9b", presupuesto: 250 /* fijado a escala 0,2, sin medir a escala 1 */, veces: 20, que: "el archivo de datos entero de una persona (todas las tablas del mapa)" },
   async (i) => exp.armarZip(await exp.datosDeCuenta(VS[i % VS.length]), false));
 process.exit(await fin() ? 1 : 0);

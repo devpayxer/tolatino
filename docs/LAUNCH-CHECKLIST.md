@@ -3636,8 +3636,10 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       con su cursor): la parte de El Compa de un vecino, sin índice **p50 83 ms / p95 104 ms** (recorre el millón; la primera corrida, con la máquina
       ocupada, 141 / 373 ms) → con la 0233 **p50 3,3 ms / p95 6,8 ms**; su EXPLAIN ANALYZE, 225 ms (Parallel Seq Scan de 1 M) → 0,07 ms (Index Scan). Los
       avisos (`notifications_user_idx` ya existía): **p50 3,5 ms / p95 8,1 ms**. El archivo entero de un vecino (77 consultas y el ZIP): p50 172 / p95 261 ms
-      → **p50 115 / p95 141 ms** (presupuesto nuevo en la carga: 250 ms). Crear el índice de `compa_messages` con 1 M de filas (500 000 con persona) tomó
-      **0,36 s** con la tabla tomada para escribir (índice de 19 MB). No medido: una cuenta de 400 000 avisos (su índice ya existía; lo de la memoria se midió
+      → **p50 115 / p95 141 ms** (presupuesto nuevo en la carga: 250 ms). La sentencia que crea el índice de `compa_messages` con 1 M de filas (500 000 con
+      persona) tarda **0,36 s** (índice de 19 MB) y la 0233 entera, **0,39 s**; lo que esperan las escrituras es más: cada `create index` guarda su SHARE hasta
+      el commit de la transacción, así que cada tabla queda tomada desde su índice hasta el final (la primera, la suma de las 30 construcciones; el tope
+      teórico es 30 × su `statement_timeout`, que es por sentencia). No medido: una cuenta de 400 000 avisos (su índice ya existía; lo de la memoria se midió
       en 9t) ni la escala 1 (la corre `carga.yml` a mano).
 - [ ] **→ 9b** · **La purga y la fusión leen columnas de la persona sin índice (28 nov, Opus, al cerrar el índice del archivo):** `lib/datos/purgar.ts`
       borra o vacía por lotes con `where <columna> = $1 and (…) limit n` por CADA fila del mapa (no solo las que exportan), y la fusión mueve por la misma
@@ -3646,8 +3648,12 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       `post_poll_votes`, `post_comment_votes`, `review_helpful`, `reservation_holds`, `sponsorship_entries`, `sponsorship_waits`, `ugc_translations.target_id`
       y `payer_user_id` de `event_sponsorships`, `sponsorships`, `sponsorship_payments`, `subscriptions` y `subscription_charges`. Falta: medir con la carga la
       purga de una cuenta, decidir cuáles (parciales por `is not null` donde quepa: casi todos los `actor_user_id` son nulos) y ampliar
-      `archivoPorPersonaConIndice` a toda fila del mapa que la purga o la fusión leen. Para 9o: los índices de la 0233 van sin `concurrently` (en
-      `compa_messages`, 0,36 s de escrituras esperando con 1 M de filas; con 5 M, unos 2 s, sin medir). La forma mínima propuesta para la vía fuera de
+      `archivoPorPersonaConIndice` a toda fila del mapa que la purga o la fusión leen. Para 9o: los índices de la 0233 van sin `concurrently` y en UNA
+      transacción: cada `create index` guarda su SHARE hasta el commit, así que las escrituras de cada tabla esperan desde su índice hasta el final (con 1 M
+      de mensajes de El Compa, 0,39 s la transacción entera, 0,36 s de ellos ese índice; con 5 M, unos 2 s, sin medir; el tope teórico, 30 ×
+      `statement_timeout`). A escala, la vía es un índice por migración (cada uno con su candado y su tope); de las 30, las que crecen de verdad son
+      `search_logs`, `compa_messages`, `campaign_sends`, `city_notices`, `push_tokens`, `post_comments`, `item_saves` y `support_messages` (`search_logs` con
+      50–100 M de filas roza el minuto de `statement_timeout`, estimado). La forma mínima propuesta para la vía fuera de
       transacción (no hecha: aflojar `migracionConTransaccion` es del fundador): una migración «solo índices», sin begin/commit, con `set lock_timeout` y
       `set statement_timeout` de sesión y únicamente `create index concurrently if not exists` / `drop index concurrently if exists` (el guardián la acepta
       solo con esa forma exacta, y `migracionConTope` cuenta esos `set` de sesión); `migrar.sh`, antes de aplicarla y de cada reintento, borra con

@@ -177,6 +177,9 @@ const cuerpoFn = (t, nombre) => { const i = t.search(new RegExp(`\\n(?:export )?
    <tabla> [using <método>] (…) [where …]», la llave primaria y los unique de «create table» (de columna o de tabla) y de «alter table … add», y lo que
    los quita o los mueve: drop index, drop constraint, drop column, drop table, «alter index … rename to», «alter table … rename [column] … to». Cada
    índice: { nombre, cols (la columna, o null si es una expresión), pred (la condición en minúsculas, sin paréntesis de fuera, o null), metodo }.
+   Lo que NO ve: lo que se hace dentro del cuerpo de una función (sqlSinCuerpos lo quita) ni, dentro de un «do $$ … $$», una orden detrás de un
+   «if … then» o armada con «execute» (0136 renombra cms_strings así: el lector cree que su llave sigue siendo «key»). Un índice que se crea o se
+   quita así no cuenta: si alguna vez es de una tabla del mapa, va como orden suelta en la migración.
    `dir` y `extra` (nombre → texto de una migración que se suma o reemplaza) son para la prueba al revés y los casos del guardián. */
 const _sentIdx = new Map();
 /* Las sentencias de una migración que pueden crear, quitar o mover un índice (sin comentarios ni cuerpos de funciones, en una línea). */
@@ -229,8 +232,11 @@ function leerIndices(dir, lista, extra, por, tablas) {
   const quitar = (pred) => { for (const [t, l] of por) por.set(t, l.filter((i) => !pred(i, t))); };
   const poner = (t, i) => { for (const l of por.values()) if (l.some((x) => x.nombre === i.nombre)) return; deTabla(t).push(i); };
   const llave = (t, c, pk, nombre) => poner(t, { nombre: (nombre ?? (pk ? `${t}_pkey` : `${t}_${c.join("_")}_key`)).toLowerCase(), cols: c, pred: null, metodo: "btree" });
-  // Lo que dice una columna (de create table o de «add column»): su primary key o su unique (no el de un check, un default o un references).
-  const deColumna = (t, c, resto) => { const r = resto.replace(/\bcheck ?\(.*$|\bdefault .*$|\breferences .*$|\bgenerated .*$/i, ""); if (/\bprimary key\b/i.test(r)) llave(t, [c], true); else if (/\bunique\b/i.test(r)) llave(t, [c], false); };
+  // Lo que dice una columna (de create table o de «add column»): su primary key o su unique, sin los textos entre comillas ni lo de dentro de un
+  // check (…). Lo demás de la columna se lee entero: «id bigint generated always as identity primary key» tiene su llave (antes se cortaba en
+  // «generated» y no se veían 253 llaves primarias).
+  const sinCheck = (r) => { let i; while ((i = r.search(/\bcheck ?\(/i)) >= 0) { const b = cierre(r, r.indexOf("(", i)); r = r.slice(0, i) + (b < 0 ? "" : r.slice(b + 1)); } return r; };
+  const deColumna = (t, c, resto) => { const r = sinCheck(resto.replace(/'(?:[^']|'')*'/g, "''")); if (/\bprimary key\b/i.test(r)) llave(t, [c], true); else if (/\bunique\b/i.test(r)) llave(t, [c], false); };
   for (const x of lista) {
     const ruta = `${dir}/${x}`;
     const sentencias = x in extra ? sentenciasDeIndices(extra[x]) : (_sentIdx.get(ruta) ?? _sentIdx.set(ruta, sentenciasDeIndices(readFileSync(ruta, "utf8"))).get(ruta));

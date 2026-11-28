@@ -9,8 +9,11 @@
 -- lista de espera de una ciudad), solo las filas con persona: «where <columna> is not null», que la consulta cumple. Guardián
 -- archivoPorPersonaConIndice: toda tabla del mapa que exporta por persona lleva su índice.
 -- Sin «concurrently»: migracionConTransaccion no lo deja dentro de begin/commit y la vía fuera de transacción es decisión del fundador (LAUNCH 9o
--- «Índices sobre tablas grandes en producción»). Con el tope de migracionConTope, si una tabla está ocupada falla en segundos sin aplicar nada, y
--- ningún índice deja las escrituras de su tabla esperando más de su statement_timeout.
+-- «Índices sobre tablas grandes en producción»). Con el tope de migracionConTope, si una tabla está ocupada al tomar su candado falla en segundos
+-- sin aplicar nada (lock_timeout). Lo que el tope NO acota: cada «create index» toma SHARE sobre su tabla y lo guarda hasta el commit, así que las
+-- escrituras de cada tabla esperan desde su índice hasta el final de la transacción (las de la primera, la suma de las 30 construcciones);
+-- statement_timeout es por sentencia: el tope teórico es 30 × 1 min. Medido con 1 M de mensajes de El Compa: la transacción entera, 0,39 s (el
+-- índice de compa_messages, 0,36 s). Con tablas grandes de verdad, un índice por migración (y la vía concurrently de 9o).
 -- compatible: solo índices nuevos, ninguno único ni con condición que valide algo: la app anterior lee y escribe exactamente igual.
 -- Idempotente; nada se borra.
 begin;
