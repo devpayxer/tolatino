@@ -21,7 +21,9 @@ const ADM = '5705550199', DAYANA = '5705550677', V = 'van-express-nyc';
 const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15';
 const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
 const KINDS = "('stripe_secret_key','stripe_publishable_key','stripe_webhook_secret','telnyx_api_key','telnyx_public_key','telnyx_from','whatsapp_app_secret','whatsapp_verify_token','whatsapp_token','whatsapp_waba_id','ses_access_key_id','ses_secret_access_key','correo_sns_tema','anthropic_api_key')";
-const limpiar = () => sql(`set session_replication_role = replica; delete from store_secret_reads where secret_id in (select id from store_secrets where kind in ${KINDS}); delete from store_secrets where kind in ${KINDS}; delete from store_secret_checks`);
+const limpiar = () => sql(`set session_replication_role = replica; delete from store_secret_reads where secret_id in (select id from store_secrets where kind in ${KINDS}); delete from store_secrets where kind in ${KINDS}; delete from store_secret_checks; select pg_notify('tl_config', 'prueba prov9v')`);
+// 28 nov · Con session_replication_role = replica el disparador de store_secrets no avisa (NOTIFY tl_config): sin este aviso a mano, el lector del
+// servidor seguía con las llaves de una corrida que se cortó a medias y la repetición fallaba en su primera comprobación («1 DE 3»).
 const SIMPROV = require('../../scripts/proveedores-sim/sim.cjs');
 const sha = (s) => crypto.createHash('sha256').update(s, 'utf8').digest('hex');
 const corta = (h) => `${h.slice(0, 16).replace(/(.{4})(?=.)/g, '$1 ')} … ${h.slice(-4)}`;
@@ -216,7 +218,8 @@ const lecturasTabla = () => Number(sql(`select pg_stat_force_next_flush(); selec
     await pa.screenshot({ path: `${OUT}q-${prov}-sirve-1360.png`, fullPage: true });
     ok(ultima(fila).join('|') === `${sha(K1)}|llavero|true|sirve`, `${nombre}: la pantalla dijo «La llave sirve» y quedó anotado: huella de la llave en uso, de dónde vino, sirvió, «sirve»`);
     ok(SIM.llamadas(prov, sha(K1)).length === nK1 && SIM.llamadas(prov, sha(K1)).every((x) => x.estado === 200) && SIM.llamadas(prov).length === n0 + nK1, `${nombre}: el simulador recibió ${nK1} llamada(s), firmadas con la llave pegada (misma huella), y contestó 200`);
-    ok((await texto(pa)).includes('probada'), `${nombre}: la fila dice «probada»`);
+    // 28 nov · La fila cambia a «probada» cuando la pantalla se refresca después de «Probar»: se espera (hasta 10 s) en vez de leerla al instante.
+    ok(await pa.waitForFunction(() => document.body.innerText.includes('probada'), null, { timeout: 10000 }).then(() => true, () => false), `${nombre}: la fila dice «probada»`);
     let S = await salud();
     ok(/probada/.test(S) && !/la prueba falló/.test(S), `${nombre}: Salud dice «probada»`);
     await pa.screenshot({ path: `${OUT}q-${prov}-salud-1360.png`, fullPage: true });
