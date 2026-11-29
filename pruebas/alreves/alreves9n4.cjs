@@ -22,6 +22,10 @@
 // leída antes de la pasarela, el aviso una vez, su «no» una vez y dicho como pasó, la verificación de quien no está menos que HORAS_LLAVE; la pantalla no
 // vuelve a pedir otro día; Super Admin lo dice); la renovación del depósito con la renta tomada y el candado; «otro cobro en camino» según el tiempo y la
 // alerta; el depósito dicho al negocio. Con la base: din9t4 (7).
+// 29 nov (LAUNCH 9q «Cobros fuera de sesión 0243: lo que dejó la revisión de Fable», 0245) · Y: la verificación de quien no está se mira espaciada (la guardia,
+// su marca también sin respuesta, su tope de minutos, quién pide espaciar, el barrido que toma primero lo de verdad y con tope por vuelta, TOCA_PLAN sin el
+// cobro que espera al banco); la que nace tarde no va a la consulta ni alerta; el plan no cambia la tarjeta mientras espera o va en camino y su intención
+// sale con la tarjeta leída bajo el candado; el panel lo dice. Con la base: din9t4 (9).
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
@@ -385,6 +389,36 @@ const casos = [
   ['tresDSecureEnTodos', RE, '  if (s.e === "cobrada") return {', '  if (s.e === "cobrada_no") return {'],
   // … el aviso del barrido sin lo anotado del depósito
   ['tresDSecureEnTodos', RE, "case when c.hold_pi is not null then jsonb_build_object('fin', c.hold_end,", "case when false then jsonb_build_object('fin', c.hold_end,"],
+  // 29 nov (LAUNCH 9q «Cobros fuera de sesión 0243: lo que dejó la revisión de Fable», 0245) · Como estaba: la verificación de quien no está se le pregunta a
+  // Stripe en cada vuelta (sin la guardia de la mirada)
+  ['tresDSecureEnTodos', CO, '  if (espaciada && V.mirada) return { e: "espera", secreto: null };\n', ''],
+  // … o la marca solo cuando Stripe contesta que espera (la que no contesta vuelve en cada vuelta delante de las demás)
+  ['tresDSecureEnTodos', CO, "  if (espaciada) await db().query(`update payment_actions set stripe_checked_at = now()", "  if (espaciada && s && ESPERA_BANCO.has(s.estado)) await db().query(`update payment_actions set stripe_checked_at = now()"],
+  // … o la mirada sin su tope de minutos (verifCobro)
+  ['tresDSecureEnTodos', CO, "coalesce(stripe_checked_at, created_at) > now() - make_interval(mins => $3::int) as mirada", "true as mirada"],
+  // … el plan y los días tarde sin pedir que se espacie
+  ['tresDSecureEnTodos', PL9q, '} }, !espera, true);', '} }, !espera);'],
+  ['tresDSecureEnTodos', RE, '} }, forzar, que === "tarde");', '} }, forzar);'],
+  // … barrerCobrosFuera toma las verificaciones vivas con lo de verdad (delante de los reintentos)
+  ['tresDSecureEnTodos', CO, "        and not (${ESPERA_LARGA_SQL} and exists (select 1 from payment_actions pa where pa.base_idem = c.idem_key || '-cobro' and pa.status = 'pendiente' and pa.expires_at > now()))\n", ''],
+  // … o las mira sin tope por vuelta
+  ['tresDSecureEnTodos', CO, '{ clave: (x) => x.id, tandas: MIRAR_BANCO_TANDAS }', '{ clave: (x) => x.id }'],
+  // … TOCA_PLAN vuelve a tomar el cobro de un plan que espera al banco
+  ['tresDSecureEnTodos', PL9q, "and pa.status = 'pendiente' and pa.expires_at > now()))))", "and pa.status = 'pendiente' and false))))"],
+  // … la que nace tarde va a la consulta y abre offsession_stuck con la verificación viva
+  ['tresDSecureEnTodos', CO, ' and not ${VERIF_VIVA_SQL}\n', '\n'],
+  ['tresDSecureEnTodos', CO, '  if (await verifViva(a.id)) return;\n', ''],
+  // … el plan cambia la tarjeta sin el candado de sus cobros, o mientras espera al banco, o con un cobro en camino
+  ['tresDSecureEnTodos', PL9q, "      await c.query(`select pg_advisory_xact_lock(hashtext('cobro-fuera:plan:' || $1))`, [s.id]);\n", ''],
+  ['tresDSecureEnTodos', PL9q, '      if (ya.banco) return no(PLAN_BANCO.es, PLAN_BANCO.en);\n', ''],
+  ['tresDSecureEnTodos', PL9q, '      if (ya.camino) { const m = ya.revisa ? PLAN_CAMINO_REVISA : ya.lento ? PLAN_CAMINO_LENTO : PLAN_CAMINO; return no(m.es, m.en); }\n', ''],
+  // … la intención del plan sale con la tarjeta que cobrarPeriodo leyó antes, sin candado
+  ['tresDSecureEnTodos', CO, '      : x.kind === "plan" ? (await k.query<{ pm: string | null }>(`select payment_method as pm from plan_subscriptions where id = $1::bigint`, [x.ref])).rows[0]?.pm ?? x.pm : x.pm;', '      : x.pm;'],
+  // … el panel no dice que el cobro del mes espera al banco
+  ['tresDSecureEnTodos', PL9q, "            exists (select 1 from payment_actions pa where pa.operation_id = s.operation_id and pa.kind = 'plan' and pa.status = 'pendiente' and pa.expires_at > now()) as banco", '            false as banco'],
+  ['tresDSecureEnTodos', W + 'app/panel/Citas.tsx', 'x.banco ? E2("COBRO · ESPERA SU BANCO", "CHARGE · AWAITING THEIR BANK") : ', ''],
+  // … cancelar el plan con el mes esperando al banco deja el intento abierto hasta la siguiente mirada (el cliente lo puede confirmar)
+  ['tresDSecureEnTodos', PL9q, '    if (a) await terminarCobroPlan(a);\n', ''],
 ];
 const crear = [
   // (revisión de 21392bd) tresDSecureEnTodos: una migración posterior quita el disparador de 0241

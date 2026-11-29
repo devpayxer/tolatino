@@ -186,11 +186,11 @@ async function planSinRespuesta(X, paso, min = 25 * 60) {
   {
     // Sin respuesta y NO salió: «nunca llegó a la pasarela» (con el dato y pasado el margen); el plan no lo cuenta como rechazo y el siguiente cobro sale.
     const L = await planSinRespuesta(X, 'red');
-    const nFallo = avisosDe('plan_fallo', X.u);
+    const nFallo = avisosDe('plan_rechazo', X.u); // 29 nov (0245) · el «no» del banco del plan avisa con plan_rechazo (antes plan_fallo)
     await CF.barrerCobrosFuera();
     let I = await intenciones('plan', L.id), s = await sub(L.id);
     ok(I.length === 1 && I[0].st === 'failed' && I[0].err === 'nunca_llego' && P.cobrosCon(L.pref) === 0, `no está en Stripe: la intención falla «nunca llegó» (${I[0].st}, ${I[0].err})`);
-    ok(s.st === 'active' && s.fails === 0 && s.retry === null && avisosDe('plan_fallo', X.u) === nFallo, `y no es un «no» del banco: el plan no suma un fallo ni avisa (${s.st}, ${s.fails})`);
+    ok(s.st === 'active' && s.fails === 0 && s.retry === null && avisosDe('plan_rechazo', X.u) === nFallo, `y no es un «no» del banco: el plan no suma un fallo ni avisa (${s.st}, ${s.fails})`);
     await PL.barrerPlanes({ numero: L.num });
     I = await intenciones('plan', L.id); s = await sub(L.id);
     ok(I.length === 2 && I[1].st === 'done' && I[1].k.endsWith('-i1') && P.cobrosCon(L.pref) === 1 && s.cobros === 1 && await pagosDe(L.op, 'plan') === 1,

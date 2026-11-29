@@ -54,6 +54,14 @@
 //      que el cliente acaba de cambiar, y el cambio que llega mientras se anota la renovación no cambia nada. Quien encuentra otro cobro de la renta en
 //      camino lee «unos minutos» solo dentro de la gracia, después «todavía no contesta» y, con la alerta del equipo, «lo revisa To'Latino». Y el negocio
 //      que tocó «La recogió» lee lo que pasó con el depósito (soltado, todavía en su tarjeta, ya cobrado); desde el barrido, lo anotado.
+//   9. 29 nov (LAUNCH 9q «Cobros fuera de sesión 0243: lo que dejó la revisión de Fable», «plan_fallo» y «el panel no dice que el cobro del mes espera al
+//      banco», 0245). Con N planes y N días tarde esperando al banco del cliente, una vuelta del barrido (planes y cobros fuera) no le pregunta a Stripe por
+//      ellos mientras los miró hace menos de MIRAR_BANCO_MIN, y después UNA vez por verificación (el plan ya no dos), con su marca; el cobro de verdad en
+//      camino se termina en la misma vuelta; abrir el plan o el panel tampoco pregunta; la hoja, el webhook y el vencimiento siguen al instante; lo cobrado
+//      sin hoja ni webhook lo encuentra la siguiente mirada. La verificación que nace tarde (su intención pasó de 23 h) no va a la consulta ni abre
+//      offsession_stuck, y al vencer la cierra su flujo. El plan no cambia la tarjeta mientras el mes espera al banco o va en camino (los textos de la renta),
+//      con dos transacciones en los dos sentidos (la intención sale con la tarjeta leída bajo el candado). El «no» del banco dice el día del reintento y, al
+//      tercero, la pausa y qué hacer (plan_rechazo, no plan_fallo). El panel dice que el cobro del mes espera al banco.
 // Uso: DATABASE_URL=… node pruebas/e2e/din9t4.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 const { RAIZ } = require('../lib/entorno.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
@@ -124,7 +132,9 @@ const P = {
       verificar: { pi: r.pi, secreto: 'x', monto: x.centavos, pm: x.pm, vence, renovacion: false, ...(kind === 'renta' ? { renta: true, cobro: true } : {}), ...(x.verif.que ? { que: x.verif.que } : {}) } };
   },
   async cobrarDirecto(x) { return this.cobro(x); },
-  async intento(pi) { const e = this.abiertos.get(pi); return e ? { estado: e, monto: 0, capturado: 0, secreto: null, marca: 'visa', ultimos4: '3184', huella: null } : null; },
+  // 29 nov (revisión de 0243 (1)) · Cada pregunta a Stripe por un intento (intentos: para contar cuántas veces se mira una verificación por vuelta).
+  intentos: [],
+  async intento(pi) { this.intentos.push(pi); const e = this.abiertos.get(pi); return e ? { estado: e, monto: 0, capturado: 0, secreto: null, marca: 'visa', ultimos4: '3184', huella: null } : null; },
   // 29 nov (LAUNCH 9q «dos detalles del "cambia la tarjeta"» (b)) · La retención del depósito también sabe quedar sin respuesta ('red': nada retenido, como
   // Stripe sin contestar) o recibir un «no» del banco ('no'), por su propio plan (planRet: solo las llaves de ESTA prueba, como plan); sin plan, retenida
   // como siempre. Y con qué tarjeta se pidió cada cosa (pms: [llave, tarjeta]), para ver que el toque siguiente va con la nueva.
@@ -232,7 +242,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
     let s = await sub(L.id), I = await intenciones('plan', L.id);
     ok(s.st === 'active' && s.fails === 0 && s.retry === null && s.cobros === 0 && I.length === 1 && I[0].st === 'pending' && I[0].n === 1 && I[0].mandada,
       `sin respuesta: el plan no cambia (sin fallo ni reintento) y la intención queda en camino (${s.st}, ${s.fails}, ${I.map((x) => x.st)})`);
-    ok(!avisosDe('plan_fallo').some((a) => a[1] === X.u), 'y a la persona no le llega «tu banco rechazó el cobro»');
+    ok(![...avisosDe('plan_fallo'), ...avisosDe('plan_rechazo')].some((a) => a[1] === X.u), 'y a la persona no le llega «tu banco rechazó el cobro»');
     await PL.barrerPlanes({ numero: L.num });
     s = await sub(L.id); I = await intenciones('plan', L.id);
     ok(I.length === 1 && I[0].st === 'done' && P.cobrosCon(L.pref) === 1 && P.cargos.has(L.idem0) && s.cobros === 1 && s.next > await hoy() && await pagosDe(L.op, 'plan') === 1,
@@ -1511,8 +1521,8 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       await vence(pi);
       await PL.trasVerificacionPlan(pi); await PL.trasVerificacionPlan(pi);
       const s = await sub(L.id), I = await intenciones('plan', L.id), av = avisados.filter((a) => a[2] === 'plan_sin_verificar' && a[4]?.ref?.[1] === L.num), t = await fallaTexto(L.op);
-      ok(s.fails === 1 && s.retry !== null && I[0].st === 'failed' && P.veces(pi) === 1 && av.length === 1 && /Lo intentamos otra vez el/.test(av[0][3].sigue.es) && avisados.filter((a) => a[2] === 'plan_fallo' && a[4]?.ref?.[1] === L.num).length === 0 && /no confirmó el cobro con su banco/.test(t.es),
-        `vencido: un cobro que no pasó, una vez (fallos ${s.fails}, reintento ${s.retry}); plan_sin_verificar con el reintento, no plan_fallo`);
+      ok(s.fails === 1 && s.retry !== null && I[0].st === 'failed' && P.veces(pi) === 1 && av.length === 1 && /Lo intentamos otra vez el/.test(av[0][3].sigue.es) && avisados.filter((a) => (a[2] === 'plan_fallo' || a[2] === 'plan_rechazo') && a[4]?.ref?.[1] === L.num).length === 0 && /no confirmó el cobro con su banco/.test(t.es),
+        `vencido: un cobro que no pasó, una vez (fallos ${s.fails}, reintento ${s.retry}); plan_sin_verificar con el reintento, no plan_rechazo ni plan_fallo`);
     }
     {
       // (7) La renovación del depósito y el cambio de tarjeta (LAUNCH 9q «la renovación no toma el candado de los cobros»).
@@ -1620,6 +1630,233 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       await CF.barrerCobrosFuera();
       const q = negDe(T.num).map((z) => z.es ?? z).join(' | ');
       ok(/no confirmó el cobro de la renta con su banco · no se cobró nada y se soltó el depósito de \$50/.test(q), `desde el barrido, el negocio lee lo que pasó con el depósito («${q}»)`);
+    }
+  }
+  console.log('9 · 29 nov (revisión de 0243): las verificaciones de quien no está se miran espaciadas; la que nace tarde no alerta; el plan no cambia la tarjeta mientras espera; el «no» dice lo que sigue; el panel lo dice');
+  {
+    const S9 = await datos('NEG-HOGAR');
+    const MIRAR = CF.MIRAR_BANCO_MIN, hex = () => crypto.randomBytes(5).toString('hex'), otra = () => `pm_sim_visa_4242_${hex()}`;
+    // Cuántas veces se le preguntó a Stripe por estas verificaciones (pasarela › intento) y la marca de la última mirada.
+    const miradas = (pis) => P.intentos.filter((x) => pis.includes(x)).length;
+    const marca = (pi) => q1(`select status as st, stripe_checked_at is not null as marcada from payment_actions where pi = $1`, [pi]);
+    // Pasaron MIRAR_BANCO_MIN desde la última mirada (o desde que nació): la marca hacia atrás (la hora de nacer no se puede cambiar: el disparador).
+    const yaToca = (pis) => db.query(`update payment_actions set stripe_checked_at = now() - make_interval(mins => $2::int) where pi = any($1::text[])`, [pis, MIRAR + 1]);
+    const confirma = async (pi) => { P.abiertos.set(pi, 'succeeded'); await db.query(`update payment_actions set status = 'verificada' where pi = $1 and status = 'pendiente'`, [pi]); };
+    const vence = (pi) => db.query(`update payment_actions set expires_at = now() - interval '1 minute' where pi = $1`, [pi]);
+    const avisosA = (tpl, quien, num) => avisados.filter((a) => a[0] === quien && a[2] === tpl && a[4]?.ref?.[1] === num);
+    const intT = (rid) => q1(`select id::text, status as st, last_error as err from offsession_charges where kind = 'renta' and ref_id = $1 and purpose like 'tarde%' order by id desc limit 1`, [String(rid)]);
+    const pmPlan = async (id) => (await q1(`select payment_method as pm from plan_subscriptions where id = $1::bigint`, [id])).pm;
+    // Una vuelta del barrido central en su orden (barrido.ts: planes antes que cobrosFuera).
+    const vuelta = async () => { await PL.barrerPlanes(); await CF.barrerCobrosFuera(); };
+    {
+      // (1) Escala: N planes y N días tarde esperando al banco del cliente (sus verificaciones viven horas) y un cobro de verdad en camino (Stripe no contestó).
+      const N = 4, pisP = [], pisT = [], planes = [], rentasT = [];
+      for (let i = 0; i < N; i++) {
+        const L = await plan(S9); P.para = L.pref; P.plan = ['3ds'];
+        await PL.barrerPlanes({ numero: L.num }); pisP.push(P.ult3ds); planes.push(L);
+        const T = await renta(S9, { st: 'out', dep: 0, due: -2 }); P.para = T.pref; P.plan = ['3ds'];
+        await RE.rentaNegocio(S9.b, T.num, { que: 'devolvio' }, S9.u); pisT.push(P.ult3ds); rentasT.push(T);
+      }
+      const pis = [...pisP, ...pisT];
+      const L0 = await plan(S9); P.para = L0.pref; P.plan = ['red'];
+      await PL.barrerPlanes({ numero: L0.num });
+      P.para = null; P.plan = [];
+      for (const L of [...planes, L0]) await atrasar('plan', L.id, 3);
+      for (const T of rentasT) await atrasar('renta', T.rid, 3);
+      const nv = avisados.filter((a) => a[2] === 'plan_verify' || a[2] === 'renta_verify_tarde').length;
+      ok(pisP.every(Boolean) && pisT.every(Boolean) && new Set(pis).size === 2 * N && miradas(pis) === 0, `${N} planes y ${N} días tarde esperan al banco del cliente; nacer no le preguntó nada más a Stripe`);
+      // Lo que el barrido de los cobros le pasa a cada flujo (terminarCobroPlan / terminarCobroRenta por cobro-fuera › termina) y lo que elige el barrido
+      // central de los planes (TOCA_PLAN tal cual está en lib/planes.ts, con su tope de minutos).
+      const mias = new Set(), ids = new Set([...(await Promise.all(planes.map((L) => intenciones('plan', L.id)))).map((I) => I[0].k), ...(await Promise.all(rentasT.map((T) => intT(T.rid)))).map((I) => I.id)]);
+      const tp = PL.terminarCobroPlan, tr = RE.terminarCobroRenta;
+      PL.terminarCobroPlan = (a, ...r) => { if (ids.has(a.idem)) mias.add(a.idem); return tp(a, ...r); };
+      RE.terminarCobroRenta = (a, ...r) => { if (ids.has(a.id)) mias.add(a.id); return tr(a, ...r); };
+      const TOCA = /const TOCA_PLAN = `([\s\S]*?)`;/.exec(fs.readFileSync(path.join(RAIZ, 'apps/web/lib/planes.ts'), 'utf8'))[1];
+      const toca = async () => { const L = new Set((await db.query(TOCA, [[]])).rows.map((x) => x.id)); return planes.filter((x) => L.has(x.id)).length; };
+      try {
+        const t0 = await toca();
+        await vuelta();
+        ok(miradas(pis) === 0 && mias.size === 0 && t0 === 0 && (await intenciones('plan', L0.id))[0].st === 'done',
+          `recién nacidas, una vuelta entera no le pregunta a Stripe por ellas ni las toma (cobros fuera: ${mias.size}; TOCA_PLAN: ${t0}); el cobro de verdad en camino se termina en la misma vuelta`);
+        await yaToca(pis);
+        const t1 = await toca();
+        ok(t1 === 0, `pasados ${MIRAR} min, TOCA_PLAN tampoco los toma (${t1}): sus miradas las hace el barrido de los cobros, después de lo de verdad y con tope`);
+      } finally { PL.terminarCobroPlan = tp; RE.terminarCobroRenta = tr; }
+      const m1 = miradas(pis);
+      await vuelta();
+      const M = await Promise.all(pis.map(marca)), una = pis.every((pi) => P.intentos.filter((x) => x === pi).length === 1);
+      ok(miradas(pis) - m1 === pis.length && una && M.every((x) => x.st === 'pendiente' && x.marcada),
+        `pasados ${MIRAR} min: la vuelta le pregunta a Stripe UNA vez por verificación (${miradas(pis) - m1} de ${pis.length}; el plan ya no dos veces, por barrerPlanes y por barrerCobrosFuera), siguen esperando y queda su marca`);
+
+      ok(avisados.filter((a) => a[2] === 'plan_verify' || a[2] === 'renta_verify_tarde').length === nv, 'y no repite ningún aviso con el enlace');
+      const m2 = miradas(pis);
+      await vuelta(); await vuelta();
+      ok(miradas(pis) === m2, `las vueltas siguientes (dentro de los ${MIRAR} min) no vuelven a preguntar`);
+      const v0 = await PL.planVista(S9.u, planes[0].num), F = await PL.planesNegocio(S9.b), f0 = F.find((x) => x.numero === planes[0].num);
+      ok(miradas(pis) === m2 && v0?.banco?.pi === pisP[0] && f0?.banco === true && F.filter((x) => x.banco).length >= N,
+        'abrir el plan o el panel del negocio (su barrido de página) tampoco pregunta; el plan del cliente y la fila del panel dicen que el cobro del mes espera al banco');
+      // Lo que confirma o vence no espera la siguiente mirada: la hoja o el webhook (la pasan a verificada) y el vencimiento.
+      const m3 = miradas(pis);
+      await confirma(pisP[0]); await PL.trasVerificacionPlan(pisP[0]);
+      ok((await intenciones('plan', planes[0].id))[0].st === 'done' && miradas([pisP[0]]) === 2 && (await PL.planesNegocio(S9.b)).find((x) => x.numero === planes[0].num)?.banco === false,
+        'confirmada por la hoja o el webhook un minuto después de mirarla: el mes se cobra al instante (se mira en Stripe) y el panel deja de decir que espera');
+      await vence(pisT[0]); await RE.trasVerificacionRenta(pisT[0]);
+      const J = await intT(rentasT[0].rid);
+      ok(J.st === 'failed' && J.err === 'tarde_sin_verificar' && P.veces(pisT[0]) === 1, 'vencida: se cierra al instante (su intento se cancela una vez), sin esperar la siguiente mirada');
+      // Confirmada fuera de la hoja y sin webhook (se perdió): la encuentra la siguiente mirada, no antes.
+      P.abiertos.set(pisP[1], 'succeeded');
+      await vuelta();
+      ok((await intenciones('plan', planes[1].id))[0].st === 'pending' && miradas(pis) === m3 + 2, `cobrada en Stripe sin hoja ni webhook: dentro de los ${MIRAR} min nadie vuelve a mirar`);
+      await yaToca([pisP[1]]);
+      await vuelta();
+      ok((await intenciones('plan', planes[1].id))[0].st === 'done' && (await sub(planes[1].id)).cobros === 1, '… y la siguiente mirada la encuentra cobrada: el mes queda cobrado una vez');
+      // Lo que queda de esta prueba se cierra (no ocupa las vueltas de otras corridas).
+      for (const pi of [...pisP.slice(2), ...pisT.slice(1)]) await vence(pi);
+      for (const pi of pisP.slice(2)) await PL.trasVerificacionPlan(pi);
+      for (const pi of pisT.slice(1)) await RE.trasVerificacionRenta(pi);
+    }
+    {
+      // (1b) El tope por vuelta: más verificaciones por mirar que MIRAR_BANCO_TANDAS tandas de 50 (todas nacidas en el mismo minuto, como el día de cobro de
+      // los planes): la vuelta mira las que llevan más sin mirar, hasta el tope, y deja las demás para la siguiente; las que Stripe no contesta también
+      // quedan marcadas (no vuelven en cada vuelta delante de las demás). Las intenciones y sus verificaciones se escriben directo (como las deja el flujo).
+      const tope = CF.MIRAR_BANCO_TANDAS * 50, M = tope + 10, h = await hoy(), L1 = [], P1 = [];
+      for (let i = 0; i < M; i++) {
+        const L = await plan(S9), idem = `${L.pref}${h}-i0`, pi = `pi_fake_9t4a_${hex()}`;
+        const id = (await q1(`insert into offsession_charges (kind, ref_id, purpose, operation_id, business_id, city_id, payer_user_id, amount_cents, fee_cents, destination, pm, idem_key, detail, sent_at, attempts, last_error)
+          values ('plan', $1, $2, $3::bigint, $4, 'hzl', $5::uuid, 14900, 1192, $6, $7, $8, $9::jsonb, now(), 1, 'authentication_required') returning id::text`,
+          [L.id, `periodo-${h}`, L.op, S9.b, S9.u, `acct_sim_9t4_${S9.b}`, S9.pm, idem, JSON.stringify({ next: h, day: 5 })])).id;
+        await db.query(`insert into payment_actions (pi, base_idem, idem, user_id, business_id, city_id, kind, amount_cents, pm, expires_at, operation_id) values ($1, $2, $3, $4::uuid, $5, 'hzl', 'plan', 14900, $6, now() + interval '11 hours', $7::bigint)`,
+          [pi, `${idem}-cobro`, idem, S9.u, S9.b, S9.pm, L.op]);
+        if (i % 2) P.abiertos.set(pi, 'requires_action'); // la mitad, Stripe no la contesta (intento sin respuesta)
+        L1.push(id); P1.push(pi);
+      }
+      // Más de 13 h sin mirar (más que cualquier otra verificación viva de la base): las primeras en la fila. Y sus intenciones, de hace 3 minutos.
+      await db.query(`update payment_actions set stripe_checked_at = now() - interval '13 hours' where pi = any($1::text[])`, [P1]);
+      await crudo((k) => k.query(`update offsession_charges set created_at = now() - interval '3 minutes' where id = any($1::bigint[])`, [L1]));
+      const a0 = miradas(P1);
+      await CF.barrerCobrosFuera();
+      const a1 = miradas(P1);
+      await CF.barrerCobrosFuera();
+      const a2 = miradas(P1), sinMarca = Number((await q1(`select count(*)::int as n from payment_actions where pi = any($1::text[]) and stripe_checked_at < now() - interval '1 hour'`, [P1])).n);
+      ok(a1 - a0 === tope && a2 - a1 === M - tope && sinMarca === 0, `${M} por mirar a la vez: la vuelta mira ${a1 - a0} (el tope, ${tope}) y la siguiente las ${a2 - a1} que quedaban; las que Stripe no contesta también quedan marcadas`);
+      await CF.barrerCobrosFuera();
+      ok(miradas(P1) === a2, 'y la tercera vuelta ya no mira ninguna');
+      await db.query(`update payment_actions set status = 'vencida' where pi = any($1::text[]) and status = 'pendiente'`, [P1]);
+      await db.query(`update offsession_charges set status = 'failed', last_error = 'prueba_din9t4' where id = any($1::bigint[]) and status = 'pending'`, [L1]);
+      // Y sus planes, cancelados: si no, el barrido central de la siguiente vuelta (o de otra prueba) los cobraría.
+      await db.query(`update plan_subscriptions set status = 'cancelled', cancelled_at = now(), next_charge_on = null where id in (select ref_id::bigint from offsession_charges where id = any($1::bigint[]))`, [L1]);
+    }
+    {
+      // (2) Una verificación de 12 h que nace tarde (Stripe tardó en contestar y su intención ya pasó de 23 h): no es «Stripe no contesta».
+      const L = await plan(S9), h = await hoy(), idem = `${L.pref}${h}-i0`, pi = `pi_fake_9t4a_${hex()}`;
+      const id = await crudo(async (k) => (await k.query(`insert into offsession_charges (kind, ref_id, purpose, operation_id, business_id, city_id, payer_user_id, amount_cents, fee_cents, destination, pm, idem_key, detail, status, sent_at, attempts, last_error, created_at)
+        values ('plan', $1, $2, $3::bigint, $4, 'hzl', $5::uuid, 14900, 1192, $6, $7, $8, $9::jsonb, 'pending', now() - interval '24 hours', 2, 'authentication_required', now() - interval '24 hours') returning id::text`,
+        [L.id, `periodo-${h}`, L.op, S9.b, S9.u, `acct_sim_9t4_${S9.b}`, S9.pm, idem, JSON.stringify({ next: h, day: 5 })])).rows[0].id);
+      P.abiertos.set(pi, 'requires_action');
+      await db.query(`insert into payment_actions (pi, base_idem, idem, user_id, business_id, city_id, kind, amount_cents, pm, expires_at, operation_id) values ($1, $2, $3, $4::uuid, $5, 'hzl', 'plan', 14900, $6, now() + interval '11 hours', $7::bigint)`,
+        [pi, `${idem}-cobro`, idem, S9.u, S9.b, S9.pm, L.op]);
+      const consultas = () => n1(`select count(*)::int as n from gateway_checks where subject_kind = 'offsession_charges' and subject_id = $1::bigint`, [id]);
+      await CF.barrerCobrosFuera(); await CF.barrerCobrosFuera();
+      ok(await consultas() === 0 && await alertasDe('offsession_stuck', idem) === 0 && (await intenciones('plan', L.id))[0].st === 'pending',
+        'nació tarde y su intención pasó de 23 h: con la verificación viva, la consulta a Stripe no la toma y nadie abre offsession_stuck (el cliente todavía puede confirmarla)');
+      await CF.resolverCobroFuera(id, { origen: 'barrido' });
+      ok(await alertasDe('offsession_stuck', idem) === 0, '«Preguntar a Stripe ahora» tampoco abre la alerta mientras la verificación vive');
+      await vence(pi); await PL.trasVerificacionPlan(pi);
+      const s = await sub(L.id), I = await intenciones('plan', L.id);
+      await CF.barrerCobrosFuera();
+      ok(I[0].st === 'failed' && s.fails === 1 && P.veces(pi) === 1 && P.cobrosCon(L.pref) === 0 && await alertasDe('offsession_stuck', idem) === 0,
+        'al vencer, su flujo la cierra mirando a Stripe (un cobro que no pasó, su intento cancelado una vez), nunca con su llave vieja, y la alerta no se abrió');
+    }
+    {
+      // (3) El plan del Hogar no cambia la tarjeta mientras el cobro del mes espera al banco del cliente o va en camino (como la renta, desde 0241).
+      const BANCO_ES = 'Tu banco está esperando que confirmes el cobro de tu plan. Confírmalo con «Confirmar con mi banco»; si no lo confirmas, no se cobra nada y después puedes cambiar la tarjeta.';
+      const L = await plan(S9); P.para = L.pref; P.plan = ['3ds'];
+      await PL.barrerPlanes({ numero: L.num });
+      const pi = P.ult3ds, c1 = await PL.planCliente(S9.u, L.num, 'tarjeta', otra());
+      ok(!c1.ok && c1.msg.es === BANCO_ES && /Your bank is waiting for you to confirm your plan charge/.test(c1.msg.en) && await pmPlan(L.id) === S9.pm, `espera al banco: la tarjeta no se cambia («${c1.msg.es}»)`);
+      await confirma(pi); await PL.trasVerificacionPlan(pi);
+      const nueva = otra(), c2 = await PL.planCliente(S9.u, L.num, 'tarjeta', nueva);
+      ok(c2.ok && await pmPlan(L.id) === nueva, 'confirmada (ya nada espera): la tarjeta se cambia');
+      // Cancelar con la hoja del banco abierta (pausar y saltar el mes van por el mismo camino; el plan de esta prueba no tiene visitas): el cobro que el plan
+      // ya no espera se cierra en el acto (su intento se cancela en Stripe: la hoja ya no lo puede confirmar), sin esperar la siguiente mirada del barrido.
+      for (const que of ['cancelar']) {
+        const Lc = await plan(S9); P.para = Lc.pref; P.plan = ['3ds'];
+        await PL.barrerPlanes({ numero: Lc.num });
+        const pic = P.ult3ds, rc = await PL.planCliente(S9.u, Lc.num, que);
+        const Ic = await intenciones('plan', Lc.id), Vc = await marca(pic), sc = await sub(Lc.id);
+        ok(rc.ok && Ic[0].st === 'failed' && Vc.st !== 'pendiente' && P.veces(pic) === 1 && P.abiertos.get(pic) === 'canceled' && P.cobrosCon(Lc.pref) === 0 && await pagosDe(Lc.op, 'plan') === 0 && sc.fails === 0,
+          `${que} con el mes esperando al banco: el cobro que ya no se espera se cierra en el acto (su intento cancelado en Stripe, la verificación ${Vc.st}), sin cobrar ni contar un fallo`);
+      }
+      const L2 = await plan(S9); P.para = L2.pref; P.plan = ['red'];
+      await PL.barrerPlanes({ numero: L2.num });
+      P.plan = ['red'];
+      const d1 = await PL.planCliente(S9.u, L2.num, 'tarjeta', otra());
+      ok(!d1.ok && /Hay un cobro de tu plan en camino: se termina solo en unos minutos/.test(d1.msg.es) && /A charge for your plan is on its way/.test(d1.msg.en) && await pmPlan(L2.id) === S9.pm, `en camino (Stripe no contestó): tampoco («${d1.msg.es}»)`);
+      await atrasar('plan', L2.id, PL.PLAN_CAMINO_GRACIA_MIN + 1);
+      P.plan = ['red'];
+      const d2 = await PL.planCliente(S9.u, L2.num, 'tarjeta', otra());
+      ok(!d2.ok && /todavía no contesta/.test(d2.msg.es) && !/unos minutos/.test(d2.msg.es) && /has not been answered by Stripe yet/.test(d2.msg.en), `pasada la gracia: «${d2.msg.es}»`);
+      const I2 = (await intenciones('plan', L2.id))[0];
+      await alertas.alertar('offsession_stuck', I2.k, { monto: 14900, negocio: S9.b, ciudad: 'hzl', detalle: { es: 'Prueba din9t4 (9)', en: 'Test din9t4 (9)' } });
+      P.plan = ['red'];
+      const d3 = await PL.planCliente(S9.u, L2.num, 'tarjeta', otra());
+      ok(!d3.ok && /sin respuesta de Stripe: lo revisa To'Latino/.test(d3.msg.es) && /To'Latino reviews it/.test(d3.msg.en) && await pmPlan(L2.id) === S9.pm, `con la alerta al equipo: «${d3.msg.es}»`);
+      P.plan = [];
+      await PL.barrerPlanes({ numero: L2.num });
+      // Dos transacciones: el cambio de tarjeta del cliente en curso (el plan tomado, el candado de los cobros del plan y la tarjeta nueva, sin terminar) cuando
+      // el barrido anota la intención del mes con la tarjeta que leyó antes: la intención espera el candado y sale con la nueva.
+      {
+        const L3 = await plan(S9), nueva3 = otra(), k = await db.connect(), h = await hoy();
+        let p = null;
+        try {
+          await k.query('begin');
+          await k.query(`select 1 from plan_subscriptions where id = $1::bigint for update`, [L3.id]);
+          await k.query(`select pg_advisory_xact_lock(hashtext('cobro-fuera:plan:' || $1))`, [L3.id]);
+          await k.query(`update plan_subscriptions set payment_method = $2 where id = $1::bigint`, [L3.id, nueva3]);
+          p = CF.anotarCobro({ kind: 'plan', ref: L3.id, para: `periodo-${h}`, op: L3.op, negocio: S9.b, ciudad: 'hzl', payer: S9.u, monto: 14900, fee: 1192, destino: `acct_sim_9t4_${S9.b}`, pm: S9.pm,
+            idem: (n) => `${L3.pref}${h}-i${n}`, detalle: { next: h, day: 5 } });
+          const espera = await esperaCandado(`%hashtext('cobro-fuera:' || $1 || ':' || $2)%`);
+          await k.query('commit');
+          const a = await p; p = null;
+          ok(espera && a.nueva && a.pm === nueva3, `el cambio de tarjeta y la intención del mes a la vez: la intención espera el candado (esperó: ${espera}) y sale con la tarjeta nueva (la leída antes era la vieja)`);
+          await CF.soltarSinMandar(a.id, 'prueba_din9t4');
+        } finally { await k.query('rollback').catch(() => undefined); k.release(); if (p) await p.catch(() => undefined); }
+      }
+      // Al revés: la intención del mes se está anotando (su transacción tiene el candado y la intención nueva, sin terminar) cuando el cliente cambia la
+      // tarjeta: el cambio espera el candado, ve el cobro en camino y no cambia nada.
+      {
+        const L4 = await plan(S9), k = await db.connect(), h = await hoy();
+        await db.query(`update plan_subscriptions set next_charge_on = next_charge_on + 3 where id = $1::bigint`, [L4.id]);
+        let p = null;
+        try {
+          await k.query('begin');
+          await k.query(`select pg_advisory_xact_lock(hashtext('cobro-fuera:' || $1 || ':' || $2))`, ['plan', L4.id]);
+          await k.query(`insert into offsession_charges (kind, ref_id, purpose, operation_id, business_id, city_id, payer_user_id, amount_cents, fee_cents, destination, pm, idem_key, detail)
+                         values ('plan', $1, $2, $3::bigint, $4, 'hzl', $5::uuid, 14900, 1192, $6, $7, $8, $9::jsonb)`, [L4.id, `periodo-${h}`, L4.op, S9.b, S9.u, `acct_sim_9t4_${S9.b}`, S9.pm, `${L4.pref}${h}-i0`, JSON.stringify({ next: h, day: 5 })]);
+          p = PL.planCliente(S9.u, L4.num, 'tarjeta', otra());
+          const espera = await esperaCandado(`%pg_advisory_xact_lock(hashtext('cobro-fuera:plan:' || $1))%`);
+          await k.query('commit');
+          const c = await p; p = null;
+          ok(espera && !c.ok && /Hay un cobro de tu plan en camino/.test(c.msg.es) && await pmPlan(L4.id) === S9.pm, `la intención anotándose y el cambio de tarjeta a la vez: el cambio espera (esperó: ${espera}), ve el cobro en camino y no cambia nada`);
+        } finally { await k.query('rollback').catch(() => undefined); k.release(); if (p) await p.catch(() => undefined); }
+        const I4 = await CF.enCamino('plan', L4.id);
+        if (I4) await CF.soltarSinMandar(I4.id, 'prueba_din9t4');
+      }
+    }
+    {
+      // (4) El «no» del banco dice lo que sigue: el día del reintento las dos primeras veces; al tercero, que el plan quedó en pausa y qué hacer (plan_rechazo).
+      const L = await plan(S9);
+      for (let i = 1; i <= 3; i++) {
+        P.para = L.pref; P.plan = ['no'];
+        await PL.barrerPlanes({ numero: L.num });
+        if (i < 3) await db.query(`update plan_subscriptions set retry_on = (now() at time zone 'America/New_York')::date where id = $1::bigint`, [L.id]);
+      }
+      P.plan = [];
+      const av = avisosA('plan_rechazo', 'u', L.num), s = await sub(L.id), v = await PL.planVista(S9.u, L.num);
+      ok(av.length === 3 && av.slice(0, 2).every((a) => /^Lo intentamos otra vez el \d+\/\d+; si quieres, cambia la tarjeta en tu plan\.$/.test(a[3].sigue.es) && /^We try again on \d+\/\d+/.test(a[3].sigue.en)) && avisosA('plan_fallo', 'u', L.num).length === 0,
+        `los dos primeros «no» del banco: plan_rechazo con el día del reintento («${av[0]?.[3]?.sigue?.es}»), no plan_fallo («en 2 días»)`);
+      ok(s.st === 'paused' && s.fails === 3 && s.retry === null && /quedó en pausa/.test(av[2]?.[3]?.sigue?.es ?? '') && /cambies la tarjeta en tu plan/.test(av[2][3].sigue.es) && !/otra vez/.test(av[2][3].sigue.es) && /Your plan is paused/.test(av[2][3].sigue.en)
+        && v?.st === 'paused' && v.fallos === 3 && !v.sinVerificar, `el tercero: el plan queda en pausa y el aviso lo dice con qué hacer («${av[2]?.[3]?.sigue?.es}»); la pantalla del plan lo muestra en pausa por el banco`);
     }
   }
   // Los patrocinios de esta corrida dejan libre su puesto (la siguiente corrida cabe).

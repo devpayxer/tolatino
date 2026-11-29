@@ -11,6 +11,8 @@
 // la devolución ya devuelta a mano no dice «no salió». (revisión de 5255ce2) «hecha» acotada a lo de esta cancelación; mirar la llave vcx- antes de
 // devolver a mano; una sola pasada del barrido; el tope que no vuelve atrás alerta. (revisión de efe56b9, c/d/e) La ventana desde la última pasada
 // completa; reparar:/completar:/aviso: se cierran solas solo hechas; el reclamo atascado con su espera creciente, una vez.
+// 29 nov (0245) · Y el «no» del banco al cobro del mes del plan del Hogar dice lo que sigue (plan_rechazo: el día del reintento, o la pausa y qué hacer; su
+// guardián vive en tresDSecureEnTodos, con lo demás del 3-D Secure del plan).
 // Se inyecta el defecto, el guardián debe fallar con SU renglón ([nombre]); se restaura.
 const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
@@ -373,6 +375,10 @@ const casos = [
   ['liberarSoloPorLaRegla', 'pedidos: rechazar sin vistaSoltada', 'apps/web/lib/pedidos.ts', 'paso === "rechazar" ? vistaSoltada(await soltarRetencion(', 'paso === "rechazar" ? (await soltarRetencion('],
   // (a) de efe56b9 · El barrido vuelve a no encolar el aviso «pendiente» que nunca llegó a la cola; o lo cuenta sin encolarlo.
   ['pushQueNoSeEncolo', 'barrerPush no encola lo que no llegó a la cola', 'apps/web/lib/push/cola.ts', '        and not exists (select 1 from push_outbox o where o.notification_id = n.id)\n', ''],
+  // ── 29 nov (LAUNCH 9q «plan_fallo dice "lo intentamos otra vez en 2 días" también al tercer rechazo», 0245): el «no» del banco al plan dice lo que sigue ──
+  ['tresDSecureEnTodos', 'plan: el «no» del banco vuelve a plan_fallo («en 2 días» también con el plan en pausa)', 'apps/web/lib/planes.ts', 'avisar(uid, "plan_rechazo", { plan: p?.plan ?? "", sigue }', 'avisar(uid, "plan_fallo", { plan: p?.plan ?? "" }'],
+  ['tresDSecureEnTodos', 'plan: al tercero dice el día del reintento aunque quede en pausa', 'apps/web/lib/planes.ts', 'const sigue = u.pausa || !u.retry ? SIGUE_PAUSA : sigueReintento(u.retry);', 'const sigue = sigueReintento(u.retry ?? "");'],
+  ['tresDSecureEnTodos', 'plan: la plantilla sin lo que sigue', 'packages/db/migrations/0245_verificacion_espaciada_y_plan_rechazo.sql', 'Tu banco rechazó el cobro de {plan}: no se cobró nada. {sigue}', 'Tu banco rechazó el cobro de {plan}. Lo intentamos otra vez en 2 días.'],
   ['pushQueNoSeEncolo', 'barrerPush lo cuenta sin encolarlo', 'apps/web/lib/push/cola.ts', '  const reencolados = SC.length ? await encolar(SC.map((x) => x.id)) : 0;', '  const reencolados = SC.length;'],
 ];
 let bien = 0, total = 0;

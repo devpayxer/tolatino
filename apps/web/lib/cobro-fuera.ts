@@ -61,7 +61,10 @@ export async function anotarCobro(x: Anotar, c?: PoolClient | null, alGuardar?: 
     // 29 nov (revisión de 21392bd, LAUNCH 9q «dos detalles del "cambia la tarjeta"») · La de una renta va con la tarjeta que la renta tiene AHORA, leída bajo
     // este candado (el cambio de tarjeta del cliente toma el mismo: rentas › rentaCliente): nunca una que el cliente ya cambió (quien llama la leyó antes y
     // sin candado; reanotar copia la de la intención vieja).
-    const pm = x.kind === "renta" ? (await k.query<{ pm: string | null }>(`select payment_method as pm from rentals where id = $1::bigint`, [x.ref])).rows[0]?.pm ?? x.pm : x.pm;
+    // 29 nov (LAUNCH 9q, revisión de 0243) · La del plan del Hogar, igual: con la tarjeta que el plan tiene AHORA, leída bajo este candado (el cambio de tarjeta
+    // del cliente toma el mismo: planes › planCliente › tarjeta). cobrarPeriodo la leyó antes y sin candado.
+    const pm = x.kind === "renta" ? (await k.query<{ pm: string | null }>(`select payment_method as pm from rentals where id = $1::bigint`, [x.ref])).rows[0]?.pm ?? x.pm
+      : x.kind === "plan" ? (await k.query<{ pm: string | null }>(`select payment_method as pm from plan_subscriptions where id = $1::bigint`, [x.ref])).rows[0]?.pm ?? x.pm : x.pm;
     const a = (await k.query<Omit<Intencion, "nueva">>(
       `insert into offsession_charges (kind, ref_id, purpose, operation_id, business_id, city_id, payer_user_id, amount_cents, fee_cents, destination, pm, idem_key, detail)
        values ($1, $2, $3, $4::bigint, $5, coalesce($6, (select city_id from businesses where id = $5)), $7::uuid, $8, $9, $10, $11, $12, $13::jsonb) returning ${SEL}`,
@@ -189,12 +192,36 @@ export async function rechazarSinCobro(id: string, porque: string, tarjeta = fal
    más de HORAS_LLAVE va a la consulta a la pasarela y alerta al equipo (offsession_stuck) como si Stripe no contestara; la verificación vence antes y el
    flujo la cierra con lo que dice Stripe. Guardián tresDSecureEnTodos. */
 export const VERIFICAR_FUERA_MIN = 12 * 60;
-export type VerifC = { pi: string; st: string; viva: boolean; vence: string; ultimo: boolean };
+/* 29 nov (LAUNCH 9q «Cobros fuera de sesión 0243: lo que dejó la revisión de Fable» (1), escala) · MIRAR_BANCO_MIN · Cada cuánto le preguntan los barridos a
+   Stripe por una verificación de quien no está (las de VERIFICAR_FUERA_MIN: los días tarde y el mes del plan del Hogar) mientras sigue pendiente y viva. Antes,
+   en cada vuelta de cada barrido (barrerCobrosFuera y, el plan, también barrerPlanes): ~720 consultas por verificación de días tarde y el doble por una de
+   plan, en serie, y unos cientos esperando atrasaban la vuelta. Ahora una vez cada MIRAR_BANCO_MIN (como consulta-pasarela › CADA_MIN): la marca es
+   payment_actions.stripe_checked_at (0245; sin ella, cuando nació). Lo que confirma o vence al instante no pasa por aquí: la hoja (confirmarVerificacion) y el
+   webhook payment_intent.succeeded la pasan a verificada antes de seguir el flujo, y vencerVerificaciones la toma al vencer (ya no está viva). Las de la renta
+   al recogerla y «un día más» (minutos, con quien paga delante) se siguen mirando en cada vuelta. Guardián tresDSecureEnTodos; medida:
+   scripts/carga/verificaciones-barrido.mjs. */
+export const MIRAR_BANCO_MIN = 15;
+/* Cuántas de esas miradas hace barrerCobrosFuera por vuelta, como mucho (dos tandas de 50; las que llevan más sin mirar primero): muchas verificaciones que
+   nacen en el mismo minuto (el día de cobro de los planes) no alargan una sola vuelta, se reparten en las siguientes. La hoja, el webhook y el vencimiento
+   no cuentan aquí. */
+export const MIRAR_BANCO_TANDAS = 2;
+/* ESPERA_LARGA_SQL · Las intenciones cuya verificación es de quien no está (se miran espaciadas): el mes del plan y los días tarde de una renta, sobre la
+   intención `c`, para lo que eligen los barridos. En los flujos, quien pide espaciar es el mismo: terminarCobroPlan y los días tarde de rentas. */
+const ESPERA_LARGA_SQL = `(c.kind = 'plan' or (c.kind = 'renta' and c.detail->>'que' = 'tarde'))`;
+/* mirada: un barrido le preguntó a Stripe hace menos de MIRAR_BANCO_MIN (o nació hace menos) y seguía esperando al banco. */
+export type VerifC = { pi: string; st: string; viva: boolean; vence: string; ultimo: boolean; mirada: boolean };
 /* La verificación del cobro de ESTA intención (base: su llave + «-cobro»; el cobro va siempre con la llave de la intención, así que hay una sola).
    ultimo: venció hace más de la gracia de soltarSuelta (su alerta, si Stripe no cancela el intento). */
 export const verifCobro = async (idem: string): Promise<VerifC | null> => (await db().query<VerifC>(
-  `select pi, status as st, expires_at > now() as viva, to_char(expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as vence, expires_at < now() - make_interval(mins => $2::int) as ultimo
-     from payment_actions where base_idem = $1::text and kind in ('renta', 'plan') order by created_at desc limit 1`, [`${idem}-cobro`, SUELTA_ESPERA_MIN])).rows[0] ?? null;
+  `select pi, status as st, expires_at > now() as viva, to_char(expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as vence, expires_at < now() - make_interval(mins => $2::int) as ultimo,
+          coalesce(stripe_checked_at, created_at) > now() - make_interval(mins => $3::int) as mirada
+     from payment_actions where base_idem = $1::text and kind in ('renta', 'plan') order by created_at desc limit 1`, [`${idem}-cobro`, SUELTA_ESPERA_MIN, MIRAR_BANCO_MIN])).rows[0] ?? null;
+/* 29 nov (LAUNCH 9q, revisión de 0243 (3)) · ¿La intención tiene una verificación del banco viva (pendiente y sin vencer: la de su cobro, «-cobro», o la de su
+   depósito, «-dep»)? Mientras la tiene, quien paga puede confirmarla y ningún camino vuelve a la pasarela con su llave (cada flujo lee ESA verificación
+   antes): no es «Stripe no contesta» aunque la intención pase de HORAS_LLAVE (una verificación de 12 h que nace tarde vive más allá de las 23 h de su
+   intención). La consulta a la pasarela no la toma y nadie abre offsession_stuck por ella; al vencer, vencerVerificaciones la cierra por su flujo. */
+const VERIF_VIVA_SQL = `exists (select 1 from payment_actions pa where pa.base_idem in (c.idem_key || '-cobro', c.idem_key || '-dep') and pa.status = 'pendiente' and pa.expires_at > now())`;
+const verifViva = async (id: string): Promise<boolean> => !!(await db().query(`select 1 from offsession_charges c where c.id = $1::bigint and ${VERIF_VIVA_SQL}`, [id])).rowCount;
 /* Qué pasó con el cobro que el banco pidió autenticar, MIRADO en Stripe (nunca supuesto por la verificación ni la pantalla): «hecho» (quien paga lo confirmó,
    en la hoja, fuera de ella o a última hora: Stripe lo cobró) · «espera» (su verificación sigue viva y el intento espera al banco; real:
    requires_payment_method hasta que la hoja lo vuelve a confirmar; con el secreto, para volver a abrir la hoja en sesión) · «calla» (Stripe no contestó, el
@@ -204,8 +231,16 @@ export const verifCobro = async (idem: string): Promise<VerifC | null> => (await
 export type CobroBanco = { e: "hecho"; pi: string; marca: string | null; l4: string | null } | { e: "espera"; secreto: string | null } | { e: "calla" } | { e: "no" };
 const ESPERA_BANCO = new Set(["requires_action", "requires_payment_method", "requires_confirmation"]);
 export type DelBanco = { que: Bi; monto: number; persona?: string | null; negocio?: string | null; ciudad?: string | null; cerrada: Bi };
-export async function cobroDelBanco(V: VerifC, x: DelBanco, forzar = false): Promise<CobroBanco> {
+/* 29 nov (LAUNCH 9q, revisión de 0243 (1)) · espaciar: la verificación es de quien no está (ESPERA_LARGA_SQL). Pendiente, viva y mirada hace menos de
+   MIRAR_BANCO_MIN: sigue esperando sin preguntarle a Stripe otra vez (el secreto solo hace falta para abrir la hoja en sesión, y estas no la abren aquí).
+   Cada vez que se le pregunta, conteste lo que conteste (también si no contesta: el siguiente intento, en MIRAR_BANCO_MIN), deja su marca
+   (stripe_checked_at): una que Stripe no contesta no vuelve en cada vuelta delante de las demás. Con forzar, o ya confirmada, rechazada o vencida, siempre se
+   mira. */
+export async function cobroDelBanco(V: VerifC, x: DelBanco, forzar = false, espaciar = false): Promise<CobroBanco> {
+  const espaciada = espaciar && !forzar && V.st === "pendiente" && V.viva;
+  if (espaciada && V.mirada) return { e: "espera", secreto: null };
   const s = await pasarela.intento(V.pi);
+  if (espaciada) await db().query(`update payment_actions set stripe_checked_at = now() where pi = $1::text and status = 'pendiente'`, [V.pi]);
   if (!s || s.estado === "processing") return { e: "calla" };
   if (s.estado === "succeeded") return { e: "hecho", pi: V.pi, marca: s.marca, l4: s.ultimos4 };
   if (!forzar && V.st === "pendiente" && V.viva && ESPERA_BANCO.has(s.estado)) return { e: "espera", secreto: s.secreto };
@@ -387,7 +422,10 @@ export async function alertaSinAplicar(a: Intencion, detalle: Bi) {
     es: `Se cobró ${QUE[a.kind].es} (${money(a.monto)}) cuando ya no aplicaba: ${detalle.es} No se aplicó. Decide si se devuelve.`,
     en: `${QUE[a.kind].en[0]!.toUpperCase()}${QUE[a.kind].en.slice(1)} was charged (${money(a.monto)}) when it no longer applied: ${detalle.en} It was not applied. Decide whether to refund it.` } }).catch(() => undefined);
 }
+/* 29 nov (LAUNCH 9q, revisión de 0243 (3)) · Con una verificación del banco viva no hay alerta: quien paga todavía puede confirmarla (no es «Stripe no
+   contesta»); al vencer, su flujo la cierra y, si algo queda en camino, la consulta vuelve a mirarla y alerta entonces. */
 async function alertaVieja(a: Intencion) {
+  if (await verifViva(a.id)) return;
   await (await import("./dinero-alertas")).alertar("offsession_stuck", a.idem, { monto: a.monto, negocio: a.negocio, ciudad: a.ciudad, detalle: {
     es: `Cobro de ${QUE[a.kind].es} de ${money(a.monto)} sin respuesta de Stripe en ${HORAS_LLAVE} h (${a.n} intentos, ${a.err ?? "sin motivo"}): no se cobra otra vez. Mira en Stripe si se cobró.${a.hold ? ` El depósito sigue retenido (${a.hold}).` : ""}`,
     en: `Charge for ${QUE[a.kind].en} of ${money(a.monto)} with no answer from Stripe in ${HORAS_LLAVE} h (${a.n} attempts, ${a.err ?? "no reason"}): it is not charged again. Check in Stripe whether it was charged.${a.hold ? ` The deposit is still held (${a.hold}).` : ""}` } }).catch(() => undefined);
@@ -400,20 +438,37 @@ export async function barrerCobrosFuera(): Promise<number> {
   // Las que Stripe no contesta siguen en camino (y tocando): por tandas sin repetirlas en la corrida, para que no tapen a las de detrás.
   const U = await import("./barrido-uno"), B = new U.Fallos("cobrosFuera");
   let n = 0;
-  await U.porTandas(B, 50, async (vistos) => (await db().query<{ id: string; kind: TipoCobro }>(
-    `select id::text, kind from offsession_charges where status = 'pending' and created_at < now() - interval '2 minutes'
-        and created_at > now() - make_interval(hours => $1::int) and not (id = any($2::bigint[])) order by created_at, offsession_charges.id limit 50`, [HORAS_LLAVE, vistos])).rows,
-  (x) => `${x.kind} ${x.id}`, async (x) => {
+  const uno = async (x: { id: string; kind: TipoCobro }) => {
     const a = await intencion(x.id);
     if (!a || a.st !== "pending") return;
     if (await termina(a, true)) n++;
-  }, { clave: (x) => x.id });
+  };
+  // 29 nov (LAUNCH 9q, revisión de 0243 (1)) · Primero lo de verdad (Stripe no contestó, el proceso se cortó, la verificación con quien paga delante o ya
+  // vencida): las que esperan a quien no está con su verificación viva (ESPERA_LARGA_SQL) no entran aquí, ni ocupan las tandas de las demás.
+  await U.porTandas(B, 50, async (vistos) => (await db().query<{ id: string; kind: TipoCobro }>(
+    `select c.id::text, c.kind from offsession_charges c where c.status = 'pending' and c.created_at < now() - interval '2 minutes'
+        and c.created_at > now() - make_interval(hours => $1::int) and not (c.id = any($2::bigint[]))
+        and not (${ESPERA_LARGA_SQL} and exists (select 1 from payment_actions pa where pa.base_idem = c.idem_key || '-cobro' and pa.status = 'pendiente' and pa.expires_at > now()))
+      order by c.created_at, c.id limit 50`, [HORAS_LLAVE, vistos])).rows,
+  (x) => `${x.kind} ${x.id}`, uno, { clave: (x) => x.id });
+  // 29 nov (LAUNCH 9q, revisión de 0243 (1)) · Después, las que esperan a quien no está (también las del plan: barrerPlanes ya no las toma): solo las que nadie
+  // miró en Stripe en MIRAR_BANCO_MIN, la que lleva más sin mirar primero, hasta MIRAR_BANCO_TANDAS tandas por vuelta. Sin el tope de HORAS_LLAVE: su flujo
+  // lee la verificación y nunca vuelve a la pasarela con la llave (revisión (3)).
+  await U.porTandas(B, 50, async (vistos) => (await db().query<{ id: string; kind: TipoCobro }>(
+    `select c.id::text, c.kind from offsession_charges c
+       join lateral (select coalesce(pa.stripe_checked_at, pa.created_at) as ult from payment_actions pa
+                      where pa.base_idem = c.idem_key || '-cobro' and pa.status = 'pendiente' and pa.expires_at > now() order by pa.created_at desc limit 1) v on true
+      where c.status = 'pending' and ${ESPERA_LARGA_SQL} and c.created_at < now() - interval '2 minutes' and not (c.id = any($1::bigint[]))
+        and v.ult <= now() - make_interval(mins => $2::int)
+      order by v.ult, c.id limit 50`, [vistos, MIRAR_BANCO_MIN])).rows,
+  (x) => `banco ${x.kind} ${x.id}`, uno, { clave: (x) => x.id, tandas: MIRAR_BANCO_TANDAS });
   // 9t5 · Las de más de HORAS_LLAVE: se le pregunta a la pasarela (una vez cada CADA_MIN por intención) y el flujo cierra con lo que dijo; si no cierra,
   // sigue en camino con su alerta offsession_stuck (una vez). Nunca otra vez a la pasarela con su llave.
+  // 29 nov (LAUNCH 9q, revisión de 0243 (3)) · Salvo la que tiene una verificación del banco viva (verifViva): no es «Stripe no contesta» y la cierra su flujo.
   const V = (await db().query<{ id: string }>(
     `select c.id::text from offsession_charges c left join lateral (select max(y.at) as ult from gateway_checks y where y.subject_kind = 'offsession_charges' and y.subject_id = c.id) g on true
       where c.status = 'pending' and c.created_at <= now() - make_interval(hours => $1::int)
-        and (g.ult is null or g.ult <= now() - make_interval(mins => $2::int))
+        and (g.ult is null or g.ult <= now() - make_interval(mins => $2::int)) and not ${VERIF_VIVA_SQL}
       order by g.ult nulls first, c.created_at limit 20`, [HORAS_LLAVE, (await import("./consulta-pasarela")).CADA_MIN])).rows;
   await B.cada(V, (x) => `consulta ${x.id}`, async (x) => { if ((await resolverCobroFuera(x.id, { origen: "barrido" })).quedo === "hecha") n++; });
   // 28 nov (LAUNCH 9q (B)) · Los depósitos de las intenciones ya cerradas que nadie soltó (depositoSinSoltar), lo más viejo primero, por tandas.

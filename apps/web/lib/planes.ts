@@ -165,7 +165,12 @@ async function crearVisita(c: PoolClient, numero: string, fecha: string, entorno
    en el mes, eso metía ~100 mil planes de hoy y mañana entre los candidatos, y el planificador (que no sabe cuántos son) recorría los 950 mil planes por su
    llave y TODAS las citas (operations) en secuencial: ~1 s por tanda, y el barrido corre hasta 20 tandas por minuto. Ahora el tope es el día más
    adelantado de las ciudades (nunca deja fuera lo que toca en ninguna: cada ciudad está en ese día o antes) y los candidatos van como una lista
-   (= any(array(…))): se buscan por su llave, uno a uno, plan y cita (con 1 M: ~12 ms, ~40 ms con el JIT de fábrica; ningún recorrido secuencial). */
+   (= any(array(…))): se buscan por su llave, uno a uno, plan y cita (con 1 M: ~12 ms, ~40 ms con el JIT de fábrica; ningún recorrido secuencial).
+   29 nov (LAUNCH 9q, revisión de 0243 (1)) · El cobro (o su intención en camino) de un plan cuyo mes espera al banco del cliente (su verificación pendiente y
+   viva) no toca aquí: antes entraba en cada vuelta (su next_charge_on es de hace horas: lo más atrasado, delante de todo) y le preguntaba a Stripe cada
+   minuto. Lo mira barrerCobrosFuera (una vez cada MIRAR_BANCO_MIN, después de los cobros de verdad y con tope por vuelta), lo cierra al vencer
+   vencerVerificaciones y al confirmar la hoja o el webhook. Esos planes salen de una lista que se arma una vez por consulta (las verificaciones vivas de
+   plan son pocas); lo demás del plan (la pausa que terminó, la visita) sigue tocando. */
 const TOCA_PLAN = `with h as (select max((now() at time zone timezone)::date) as tope from cities)
   select s.id::text, o.number as numero, s.city_id as city from plan_subscriptions s join operations o on o.id = s.operation_id join cities ci on ci.id = s.city_id
    where s.id = any(array(select id from plan_subscriptions, h where status = 'paused' and paused_until <= h.tope
@@ -176,8 +181,10 @@ const TOCA_PLAN = `with h as (select max((now() at time zone timezone)::date) as
      and s.status <> 'cancelled' and not (s.id = any($1::bigint[]))
      and ((s.status = 'paused' and s.paused_until <= (now() at time zone ci.timezone)::date)
        or (s.status = 'active' and s.next_visit_on < (now() at time zone ci.timezone)::date)
-       or (s.status = 'active' and s.next_charge_on <= (now() at time zone ci.timezone)::date and (s.retry_on is null or s.retry_on <= (now() at time zone ci.timezone)::date))
-       or exists (select 1 from offsession_charges q where q.kind = 'plan' and q.ref_id = s.id::text and q.status = 'pending')
+       or (((s.status = 'active' and s.next_charge_on <= (now() at time zone ci.timezone)::date and (s.retry_on is null or s.retry_on <= (now() at time zone ci.timezone)::date))
+            or exists (select 1 from offsession_charges q where q.kind = 'plan' and q.ref_id = s.id::text and q.status = 'pending'))
+           and not (s.id = any(array(select q.ref_id::bigint from offsession_charges q join payment_actions pa on pa.base_idem = q.idem_key || '-cobro'
+                                      where q.kind = 'plan' and q.status = 'pending' and q.ref_id ~ '^[0-9]{1,18}$' and pa.status = 'pendiente' and pa.expires_at > now()))))
        or (s.status = 'active' and s.next_visit_on is not null and s.updated_at > now() - interval '1 day'
            and not exists (select 1 from operations v where v.kind = 'appointment' and v.details->>'plan' = o.number and v.status <> 'cancelled'
                              and (v.scheduled_at at time zone ci.timezone)::date = s.next_visit_on)))
@@ -261,11 +268,13 @@ export async function terminarCobroPlan(a: import("./cobro-fuera").Intencion): P
   // siguiente barrido, la hoja, el webhook y el vencimiento leen ESA verificación (verifCobro) y lo que dice Stripe (cobroDelBanco) antes de volver a la
   // pasarela: confirmada, el mes se cierra por el MISMO cierre; si no la confirma (rechazada o vencida, su intento ya cancelado en Stripe), cuenta como un
   // cobro que no pasó (reintento a los 2 y 4 días; al tercero, pausa), una vez (quien rechaza la intención), con el aviso que dice eso (plan_sin_verificar).
+  // 29 nov (LAUNCH 9q, revisión de 0243 (1)) · Mientras espera, a Stripe se le pregunta una vez cada MIRAR_BANCO_MIN (espaciar: cobro-fuera › cobroDelBanco), no en
+  // cada vuelta de cada barrido ni en cada vista del plan o del panel; la hoja y el webhook la pasan a verificada antes de llegar aquí (se mira siempre).
   const VC = await CF.verifCobro(a.idem);
   let r: import("./cobro-fuera").Cobrado;
   if (VC) {
     const q = await CF.cobroDelBanco(VC, { que: { es: `Cobro del plan ${p.num} que el cliente no confirmó con su banco`, en: `Plan ${p.num} charge the customer did not confirm with their bank` }, monto: a.monto, persona: a.payer, negocio: a.negocio, ciudad: a.ciudad,
-      cerrada: { es: "Cerrada sola: el cliente confirmó el cobro del plan con su banco en ese momento; el plan siguió con ese cobro.", en: "Closed by itself: the customer confirmed the plan charge with their bank at that moment; the plan continued with that charge." } }, !espera);
+      cerrada: { es: "Cerrada sola: el cliente confirmó el cobro del plan con su banco en ese momento; el plan siguió con ese cobro.", en: "Closed by itself: the customer confirmed the plan charge with their bank at that moment; the plan continued with that charge." } }, !espera, true);
     if (q.e === "espera") { await esperaPlan(a, p, VC); return false; }
     if (q.e === "calla") return false;
     await CF.cerrarVerif(VC.pi, q.e === "hecho");
@@ -349,7 +358,12 @@ async function pagoDelPlan(c: PoolClient, a: import("./cobro-fuera").Intencion, 
 /* Un «no» del banco: reintento a los 2 y 4 días; al tercero, el plan queda en pausa (sin visita) hasta que cambie la tarjeta.
    29 nov (LAUNCH 9q) · sinVerificar: el cobro no pasó porque el cliente no lo confirmó con su banco (la verificación venció o la rechazó): cuenta igual que
    un «no» (el calendario de reintentos y la pausa), pero la línea de tiempo y el aviso dicen eso (plan_sin_verificar, con lo que sigue: el día del
-   reintento o la pausa), no «tu banco rechazó». */
+   reintento o la pausa), no «tu banco rechazó».
+   29 nov (LAUNCH 9q «plan_fallo dice "lo intentamos otra vez en 2 días" también al tercer rechazo», 0245) · El «no» del banco también dice lo que sigue
+   (plan_rechazo con {sigue}, el mismo de plan_sin_verificar): el día del reintento, o que el plan quedó en pausa y qué hacer. plan_fallo lo decía en 2 días
+   también cuando el plan quedaba en pausa sin reintento. Guardián alrevesDineroDiceLoQuePaso (planRechazoDiceLoQueSigue). */
+const SIGUE_PAUSA: Bi = { es: "Tu plan quedó en pausa: no hay visitas ni cobros hasta que cambies la tarjeta en tu plan.", en: "Your plan is paused: no visits or charges until you change the card in your plan." };
+const sigueReintento = (retry: string): Bi => ({ es: `Lo intentamos otra vez el ${diaMes(retry).es}; si quieres, cambia la tarjeta en tu plan.`, en: `We try again on ${diaMes(retry).en}; if you want, change the card in your plan.` });
 async function rechazoPlan(subId: string, op: string, num: string, uid: string, sinVerificar = false) {
   const p0 = (await db().query<{ plan: string; plan_en: string }>(`select o.details#>>'{svc,es}' as plan, coalesce(nullif(o.details#>>'{svc,en}', ''), o.details#>>'{svc,es}') as plan_en from operations o where o.id = $1::bigint`, [op])).rows[0];
   const p = p0 ? { plan: { es: p0.plan, en: p0.plan_en } as Bi } : undefined;
@@ -363,13 +377,23 @@ async function rechazoPlan(subId: string, op: string, num: string, uid: string, 
       : { es: `El cliente no confirmó el cobro con su banco (intento ${u.fails})`, en: `The customer did not confirm the charge with their bank (attempt ${u.fails})` })
     : u.pausa ? { es: "El banco rechazó el cobro 3 veces: plan en pausa", en: "The bank declined 3 times: plan paused" } : { es: `El banco rechazó el cobro (intento ${u.fails})`, en: `The bank declined the charge (attempt ${u.fails})` })]);
   if (u.pausa) await db().query(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now(), cancel_reason = 'plan_pausa' where kind = 'appointment' and details->>'plan' = $1 and status = 'confirmed' and scheduled_at > now()`, [num]);
-  if (sinVerificar) await (await import("./avisos")).avisar(uid, "plan_sin_verificar", { plan: p?.plan ?? "", sigue: u.pausa || !u.retry
-    ? { es: "Tu plan quedó en pausa: cambia la tarjeta en tu plan para seguir.", en: "Your plan is paused: change the card in your plan to continue." }
-    : { es: `Lo intentamos otra vez el ${diaMes(u.retry).es}; si quieres, cambia la tarjeta en tu plan.`, en: `We try again on ${diaMes(u.retry).en}; if you want, change the card in your plan.` } }, { href: `/plan/${num}`, ref: ["plan", num] });
-  else await (await import("./avisos")).avisar(uid, "plan_fallo", { plan: p?.plan ?? "" }, { href: `/plan/${num}`, ref: ["plan", num] });
+  const sigue = u.pausa || !u.retry ? SIGUE_PAUSA : sigueReintento(u.retry);
+  if (sinVerificar) await (await import("./avisos")).avisar(uid, "plan_sin_verificar", { plan: p?.plan ?? "", sigue }, { href: `/plan/${num}`, ref: ["plan", num] });
+  else await (await import("./avisos")).avisar(uid, "plan_rechazo", { plan: p?.plan ?? "", sigue }, { href: `/plan/${num}`, ref: ["plan", num] });
 }
 
 /* ── La persona: saltar la próxima, pausar un mes, reanudar, cancelar, cambiar la tarjeta ── */
+/* 29 nov (LAUNCH 9q, revisión de 0243) · Lo que lee quien quiere cambiar la tarjeta mientras el cobro del mes espera al banco o va en camino (planCliente ›
+   tarjeta). Como la renta (rentas › rentaCliente y caminoOtro): «en unos minutos» solo dentro de la gracia; después, que Stripe todavía no contesta y se
+   sigue intentando, o que lo revisa To'Latino (con su alerta, o pasado HORAS_LLAVE). */
+const PLAN_BANCO: Bi = { es: "Tu banco está esperando que confirmes el cobro de tu plan. Confírmalo con «Confirmar con mi banco»; si no lo confirmas, no se cobra nada y después puedes cambiar la tarjeta.",
+  en: "Your bank is waiting for you to confirm your plan charge. Confirm it with «Confirm with my bank»; if you do not, nothing is charged and you can change the card afterwards." };
+export const PLAN_CAMINO_GRACIA_MIN = 10;
+const PLAN_CAMINO: Bi = { es: "Hay un cobro de tu plan en camino: se termina solo en unos minutos. Vuelve a intentarlo después.", en: "A charge for your plan is on its way: it finishes by itself in a few minutes. Try again afterwards." };
+const PLAN_CAMINO_LENTO: Bi = { es: "Hay un cobro de tu plan que Stripe todavía no contesta. Se sigue intentando solo, sin cobrar dos veces, y si no se resuelve lo revisa To'Latino. Vuelve a intentarlo más tarde.",
+  en: "A charge for your plan has not been answered by Stripe yet. It keeps being retried by itself, never charged twice, and if it does not resolve, To'Latino reviews it. Try again later." };
+const PLAN_CAMINO_REVISA: Bi = { es: "Hay un cobro de tu plan sin respuesta de Stripe: lo revisa To'Latino. No se cobra dos veces; vuelve a intentarlo cuando se resuelva.",
+  en: "A charge for your plan has no answer from Stripe: To'Latino reviews it. Nothing is charged twice; try again once it is resolved." };
 export async function planCliente(userId: string, numero: string, que: "saltar" | "pausar" | "reanudar" | "cancelar" | "tarjeta", pm?: string): Promise<Res> {
   if (!NUM.test(numero)) return no("Ese plan no existe.", "That plan does not exist.");
   await barrerPlanes({ numero });
@@ -386,6 +410,21 @@ export async function planCliente(userId: string, numero: string, que: "saltar" 
     if (que === "tarjeta") {
       if (!pm || !/^pm_[A-Za-z0-9_]{3,200}$/.test(pm)) return no("Elige la tarjeta.", "Choose the card.", { tarjeta: true });
       if (!(await c.query(`select 1 from payment_methods where user_id = $1 and stripe_pm_id = $2 and status = 'active'`, [userId, pm])).rowCount && pasarela.modo() !== "simulador") return no("Esa tarjeta no es tuya.", "That card is not yours.", { tarjeta: true });
+      // 29 nov (LAUNCH 9q, revisión de 0243: «el plan del Hogar no bloquea el cambio de tarjeta con una verificación pendiente»; decisión de dinero, como la
+      // renta desde 0241) · Mientras el cobro del mes espera al banco del cliente o va en camino, la tarjeta no se cambia (la pantalla ya esconde el botón
+      // mientras espera al banco; el servidor decide): ese cobro va con la tarjeta de su intención (la confirmación del banco, el reintento con su llave) y
+      // el mes saldría pagado con la anterior y la nueva anotada; y una verificación que nace justo después del cambio sería de la tarjeta vieja. Con el plan
+      // tomado (arriba, for update) y después el candado de los cobros del plan (el de cobro-fuera › anotarCobro, que lee la tarjeta del plan bajo él): una
+      // intención nueva y el cambio no se cruzan, y el orden (plan, candado) es el de la renta (rentaCliente › tarjeta). Guardián tresDSecureEnTodos.
+      await c.query(`select pg_advisory_xact_lock(hashtext('cobro-fuera:plan:' || $1))`, [s.id]);
+      const ya = (await c.query<{ banco: boolean; camino: boolean; lento: boolean; revisa: boolean }>(
+        `select exists (select 1 from payment_actions pa where pa.operation_id = s.operation_id and pa.kind = 'plan' and pa.status = 'pendiente' and pa.expires_at > now()) as banco,
+                coalesce(bool_or(q.id is not null), false) as camino, coalesce(bool_or(q.created_at < now() - make_interval(mins => $2::int)), false) as lento,
+                coalesce(bool_or(q.created_at <= now() - make_interval(hours => $3::int) or exists (select 1 from money_alerts m where m.kind = 'offsession_stuck' and m.subject_id = q.idem_key)), false) as revisa
+           from plan_subscriptions s left join offsession_charges q on q.kind = 'plan' and q.ref_id = s.id::text and q.status = 'pending' where s.id = $1::bigint group by s.id, s.operation_id`,
+        [s.id, PLAN_CAMINO_GRACIA_MIN, (await import("./cobros")).HORAS_LLAVE_STRIPE])).rows[0]!;
+      if (ya.banco) return no(PLAN_BANCO.es, PLAN_BANCO.en);
+      if (ya.camino) { const m = ya.revisa ? PLAN_CAMINO_REVISA : ya.lento ? PLAN_CAMINO_LENTO : PLAN_CAMINO; return no(m.es, m.en); }
       // Cambiar la tarjeta reanuda un plan pausado por el banco y reintenta hoy.
       await c.query(`update plan_subscriptions set payment_method = $2, retry_on = null, fail_count = 0, status = case when status = 'paused' and paused_until is null then 'active' else status end, updated_at = now() where id = $1::bigint`, [s.id, pm]);
       return { ok: true };
@@ -421,6 +460,16 @@ export async function planCliente(userId: string, numero: string, que: "saltar" 
     await av.avisarNegocio(a.biz, "biz_plan_cambio", { cliente: a.cl ?? { es: "El cliente", en: "The customer" }, que: a.que, plan: a.plan }, { ref: ["plan", numero] });
   }
   if (r.ok && (que === "tarjeta" || que === "reanudar")) await barrerPlanes({ numero });
+  // 29 nov (LAUNCH 9q, revisión de 0243: «si el plan se cancela o pausa con la hoja abierta y el cliente confirma, Stripe cobra») · El cobro del mes que el
+  // plan ya no espera (lo saltó, lo pausó o lo canceló mientras iba en camino o esperaba a su banco) se cierra en el acto por su mismo camino
+  // (terminarCobroPlan: forzar, mira a Stripe y cancela el intento; la hoja ya no lo puede confirmar), no cuando le toque al barrido (las verificaciones de
+  // quien no está se miran cada MIRAR_BANCO_MIN). Si el cliente lo confirmó en ese mismo instante, queda en el libro sin aplicarse y el equipo de dinero
+  // decide (offsession_unapplied), como siempre.
+  if (r.ok && (que === "saltar" || que === "pausar" || que === "cancelar")) {
+    const CF = await import("./cobro-fuera"), id = (await db().query<{ id: string }>(`select s.id::text from plan_subscriptions s join operations o on o.id = s.operation_id where o.number = $1`, [numero])).rows[0]?.id;
+    const a = id ? await CF.enCamino("plan", id) : null;
+    if (a) await terminarCobroPlan(a);
+  }
   return r;
 }
 
@@ -468,12 +517,15 @@ export async function planVista(userId: string, numero: string): Promise<PlanVis
 }
 
 /* ── El panel: los planes del negocio (próxima visita de cada uno) ── */
-export type PlanPanelFila = { numero: string; quien: string; svc: Bi; st: string; next: string | null; precio: number; cobros: number; fallos: number };
+/* 29 nov (LAUNCH 9q «El panel del negocio no dice que el cobro del mes de un plan espera al banco del cliente») · banco: el cobro del mes espera que el
+   cliente lo confirme con su banco (su verificación pendiente y viva, la misma que ve el cliente en su plan y el Super Admin en Transacciones). */
+export type PlanPanelFila = { numero: string; quien: string; svc: Bi; st: string; next: string | null; precio: number; cobros: number; fallos: number; banco: boolean };
 export async function planesNegocio(negocio: string): Promise<PlanPanelFila[]> {
   await barrerPlanes({ negocio });
   return (await db().query<PlanPanelFila>(
     `select /* pantalla */ o.number as numero, coalesce(nullif(u.first_name, ''), 'Cliente') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as quien, i.name as svc, s.status as st,
-            s.next_visit_on::text as next, s.price_cents as precio, s.charges_ok as cobros, s.fail_count as fallos
+            s.next_visit_on::text as next, s.price_cents as precio, s.charges_ok as cobros, s.fail_count as fallos,
+            exists (select 1 from payment_actions pa where pa.operation_id = s.operation_id and pa.kind = 'plan' and pa.status = 'pendiente' and pa.expires_at > now()) as banco
        from plan_subscriptions s join operations o on o.id = s.operation_id join users u on u.id = s.user_id join items i on i.id = s.item_id
       where s.business_id = $1 and s.status <> 'cancelled' order by s.next_visit_on nulls last limit 50`, [negocio])).rows;
 }

@@ -11110,9 +11110,11 @@ const guardianes = {
       if (iAd < iRl || iPe < iAd || iOc < iAd || iHr < iAd || iBa < iPe || iCm < iBa || iUp < iCm || !rc.includes('if (antes === "banco") return no(') || !rc.includes('if (antes === "camino") return caminoOtro(x.rid);'))
         falla(G, RE, 0, "(dinero) mientras un cobro o depósito de la renta va en camino o espera al banco, el servidor no deja cambiar la tarjeta (la renta tomada, el candado de los cobros de la renta y después lo que va en camino, en la misma transacción que la cambia): ese cobro saldría con la tarjeta anterior");
       const CO = "apps/web/lib/cobro-fuera.ts", an = cuerpoFn(existsSync(CO) ? sinComent(CO) : "", "anotarCobro");
-      const iLk = an.indexOf("pg_advisory_xact_lock(hashtext('cobro-fuera:' || $1 || ':' || $2))"), iPm = an.indexOf('const pm = x.kind === "renta" ? (await k.query<{ pm: string | null }>(`select payment_method as pm from rentals where id = $1::bigint`, [x.ref])).rows[0]?.pm ?? x.pm : x.pm;');
-      if (iLk < 0 || iPm < iLk || an.indexOf("insert into offsession_charges") < iPm || !an.includes("x.destino, pm, x.idem(n)"))
-        falla(G, CO, 0, "(dinero) una intención de renta se anota con la tarjeta que la renta tiene bajo el candado de sus cobros (el mismo del cambio de tarjeta), no con la que quien llama leyó antes: nunca sale con una tarjeta que el cliente ya cambió");
+      // 29 nov (LAUNCH 9q, revisión de 0243) · La del plan del Hogar, igual: con la tarjeta del plan leída bajo el candado (el de planCliente › tarjeta).
+      const iLk = an.indexOf("pg_advisory_xact_lock(hashtext('cobro-fuera:' || $1 || ':' || $2))"), iPm = an.indexOf('const pm = x.kind === "renta" ? (await k.query<{ pm: string | null }>(`select payment_method as pm from rentals where id = $1::bigint`, [x.ref])).rows[0]?.pm ?? x.pm');
+      const iPp = an.indexOf(': x.kind === "plan" ? (await k.query<{ pm: string | null }>(`select payment_method as pm from plan_subscriptions where id = $1::bigint`, [x.ref])).rows[0]?.pm ?? x.pm : x.pm;');
+      if (iLk < 0 || iPm < iLk || iPp < iPm || an.indexOf("insert into offsession_charges") < iPp || !an.includes("x.destino, pm, x.idem(n)"))
+        falla(G, CO, 0, "(dinero) una intención de renta o del plan del Hogar se anota con la tarjeta que la renta o el plan tiene bajo el candado de sus cobros (el mismo del cambio de tarjeta), no con la que quien llama leyó antes: nunca sale con una tarjeta que el cliente ya cambió");
       // (b) Cada llamada a falloRecoger (fuera de su definición): cuatro argumentos, el cuarto según desdeBarrido y su lado del barrido con un aviso de verdad.
       const args = (t, i) => { const out = []; let n = 0, q = null, a = i + 1; for (let j = i; j < t.length; j++) { const ch = t[j]; if (q) { if (ch === "\\") { j++; continue; } if (ch === q) q = null; continue; }
         if (ch === '"' || ch === "'" || ch === "`") { q = ch; continue; } if ("([{".includes(ch)) n++; else if (")]}".includes(ch)) { n--; if (n === 0) { out.push(t.slice(a, j).trim()); return out; } } else if (ch === "," && n === 1) { out.push(t.slice(a, j).trim()); a = j + 1; } } return out; };
@@ -11235,6 +11237,56 @@ const guardianes = {
         || !/const dep: DepFallo \| undefined = a\.hold \? \{ s: sd, monto: Number\(a\.detalle\.dep \?\? 0\) \} : undefined, n = nadaDe\(dep\);/.test(ncc) || !/\$\{n\.es\}[^\n]*\}, dep\);/.test(ncc)
         || !/case when c\.hold_pi is not null then jsonb_build_object\('fin', c\.hold_end,/.test(cuerpoFn(re, "pedirTarjeta")))
         falla(G, RE, 0, "lo que se le dice al negocio cuando el cobro de la renta no se hizo dice lo que pasó con el depósito (soltado, todavía en su tarjeta o ya cobrado), en la respuesta y en los avisos: nunca «no se cobró nada» sin mirarlo");
+    }
+    // 29 nov (LAUNCH 9q «Cobros fuera de sesión 0243: lo que dejó la revisión de Fable», «plan_fallo…» y «el panel no dice que el cobro del mes espera al
+    // banco», 0245) · (1, escala) La verificación de quien no está (ESPERA_LARGA_SQL: el mes del plan, los días tarde) se mira en Stripe una vez cada MIRAR_BANCO_MIN
+    // mientras está pendiente y viva (cobroDelBanco con espaciar; la marca stripe_checked_at, también si Stripe no contesta), nunca en cada vuelta de cada
+    // barrido ni en cada vista: barrerCobrosFuera toma primero lo de verdad y deja esas fuera; después solo las que toca mirar, la que lleva más sin mirar
+    // primero y con tope por vuelta (MIRAR_BANCO_TANDAS); TOCA_PLAN no toma el cobro de un plan que espera al banco. (3) La que nace tarde (su intención pasó
+    // de HORAS_LLAVE) no va a la consulta ni abre offsession_stuck mientras vive (verifViva). (Plan) El cambio de tarjeta del plan, como el de la renta: el plan
+    // tomado, el candado de los cobros del plan y lo que espera al banco o va en camino, antes de cambiarla. (Panel) La fila del plan dice que el cobro del
+    // mes espera al banco del cliente. (plan_rechazo) El «no» del banco dice lo que sigue: el día del reintento o la pausa y qué hacer. Con la base: din9t4
+    // (9); la medida: scripts/carga/verificaciones-barrido.mjs. Al revés: alreves9n4 y alrevesDineroDiceLoQuePaso.
+    {
+      const CFx = "apps/web/lib/cobro-fuera.ts", PLx = "apps/web/lib/planes.ts", PNx = "apps/web/app/panel/Citas.tsx", M45 = "packages/db/migrations/0245_verificacion_espaciada_y_plan_rechazo.sql";
+      const co = existsSync(CFx) ? sinComent(CFx) : "", pl = existsSync(PLx) ? sinComent(PLx) : "", re = existsSync(RE) ? sinComent(RE) : "";
+      const cdb = cuerpoFn(co, "cobroDelBanco"), bc = cuerpoFn(co, "barrerCobrosFuera"), avj = cuerpoFn(co, "alertaVieja"), vc = (co.match(/export const verifCobro = [\s\S]*?\n\S/) ?? [""])[0];
+      const iG = cdb.indexOf('if (espaciada && V.mirada) return { e: "espera", secreto: null };'), iI = cdb.indexOf("const s = await pasarela.intento(V.pi);");
+      const iM = cdb.indexOf("if (espaciada) await db().query(`update payment_actions set stripe_checked_at = now() where pi = $1::text and status = 'pendiente'`, [V.pi]);");
+      if (!/export const MIRAR_BANCO_MIN = \d+;/.test(co) || !/export const MIRAR_BANCO_TANDAS = \d+;/.test(co) || !cdb.includes('const espaciada = espaciar && !forzar && V.st === "pendiente" && V.viva;')
+        || iG < 0 || iI < iG || iM < iI || iM > cdb.indexOf('if (!s || s.estado === "processing") return { e: "calla" };') || !/coalesce\(stripe_checked_at, created_at\) > now\(\) - make_interval\(mins => \$3::int\) as mirada/.test(vc))
+        falla(G, CFx, 0, "(escala) la verificación de quien no está se mira en Stripe una vez cada MIRAR_BANCO_MIN mientras está pendiente y viva (cobroDelBanco con espaciar, y su marca cada vez que se pregunta, también si Stripe no contesta); confirmada, rechazada o vencida se mira siempre");
+      if (!/\}, !espera, true\);/.test(cuerpoFn(pl, "terminarCobroPlan")) || !/\}, forzar, que === "tarde"\);/.test(cuerpoFn(re, "cobroDelBanco")))
+        falla(G, PLx, 0, "(escala) el mes del plan del Hogar y los días tarde piden a cobroDelBanco que espacie sus miradas (espaciar); la renta al recogerla y «un día más», con quien paga delante, no");
+      const LARGA = "(c.kind = 'plan' or (c.kind = 'renta' and c.detail->>'que' = 'tarde'))", i1 = bc.indexOf("and not (${ESPERA_LARGA_SQL} and exists (select 1 from payment_actions pa where pa.base_idem = c.idem_key || '-cobro' and pa.status = 'pendiente' and pa.expires_at > now()))");
+      const i2 = bc.indexOf("and v.ult <= now() - make_interval(mins => $2::int)"), iT = bc.indexOf("{ clave: (x) => x.id, tandas: MIRAR_BANCO_TANDAS }");
+      if (!co.includes(`const ESPERA_LARGA_SQL = \`${LARGA}\`;`) || i1 < 0 || i2 < i1 || iT < i2 || !bc.includes("order by v.ult, c.id limit 50`, [vistos, MIRAR_BANCO_MIN])"))
+        falla(G, CFx, 0, "(escala) barrerCobrosFuera termina primero lo de verdad (sin las verificaciones vivas de quien no está) y después mira solo las que llevan MIRAR_BANCO_MIN sin mirar, la más vieja primero y con tope por vuelta (MIRAR_BANCO_TANDAS): unos cientos esperando al banco no atrasan la vuelta ni tapan los reintentos");
+      const toca = /const TOCA_PLAN = `[\s\S]*?`;/.exec(pl)?.[0] ?? "";
+      if (!toca.includes("and not (s.id = any(array(select q.ref_id::bigint from offsession_charges q join payment_actions pa on pa.base_idem = q.idem_key || '-cobro'")
+        || !toca.includes("where q.kind = 'plan' and q.status = 'pending' and q.ref_id ~ '^[0-9]{1,18}$' and pa.status = 'pendiente' and pa.expires_at > now()))))"))
+        falla(G, PLx, 0, "(escala) TOCA_PLAN no toma el cobro de un plan cuyo mes espera al banco del cliente (lo mira barrerCobrosFuera, espaciado y con tope; lo cierran el vencimiento, la hoja y el webhook): antes entraba en cada vuelta, delante de todo");
+      if (!co.includes("const VERIF_VIVA_SQL = `exists (select 1 from payment_actions pa where pa.base_idem in (c.idem_key || '-cobro', c.idem_key || '-dep') and pa.status = 'pendiente' and pa.expires_at > now())`;")
+        || !bc.includes("and (g.ult is null or g.ult <= now() - make_interval(mins => $2::int)) and not ${VERIF_VIVA_SQL}") || !/^\s*\{\s*if \(await verifViva\(a\.id\)\) return;/.test(avj.slice(avj.indexOf("{"))))
+        falla(G, CFx, 0, "una intención de más de HORAS_LLAVE con su verificación del banco viva (la que nace tarde) no va a la consulta ni abre offsession_stuck: quien paga todavía puede confirmarla y su flujo la cierra al vencer");
+      const pc = cuerpoFn(pl, "planCliente"), iTj = pc.indexOf('if (que === "tarjeta") {'), tj = iTj < 0 ? "" : pc.slice(iTj, pc.indexOf('if (que === "cancelar")', iTj));
+      const iFu = pc.indexOf("for update of s"), iCa = tj.indexOf("pg_advisory_xact_lock(hashtext('cobro-fuera:plan:' || $1))"), iBa = tj.indexOf("if (ya.banco) return no(PLAN_BANCO.es, PLAN_BANCO.en);");
+      const iCm = tj.indexOf("if (ya.camino) { const m = ya.revisa ? PLAN_CAMINO_REVISA : ya.lento ? PLAN_CAMINO_LENTO : PLAN_CAMINO; return no(m.es, m.en); }"), iUp = tj.indexOf("update plan_subscriptions set payment_method = $2");
+      if (iFu < 0 || iFu > iTj || iCa < 0 || iBa < iCa || iCm < iBa || iUp < iCm || !tj.includes("pa.operation_id = s.operation_id and pa.kind = 'plan' and pa.status = 'pendiente' and pa.expires_at > now()) as banco")
+        || !tj.includes("left join offsession_charges q on q.kind = 'plan' and q.ref_id = s.id::text and q.status = 'pending'") || !/PLAN_BANCO: Bi = \{ es: "Tu banco está esperando que confirmes el cobro de tu plan\./.test(pl))
+        falla(G, PLx, 0, "(dinero) mientras el cobro del mes del plan espera al banco del cliente o va en camino, el servidor no deja cambiar la tarjeta (el plan tomado, el candado de los cobros del plan y después lo que espera o va en camino, en la misma transacción que la cambia), como la renta");
+      // Saltar, pausar o cancelar con el mes esperando al banco: el cobro que el plan ya no espera se cierra en el acto (no a la siguiente mirada espaciada).
+      const iSc = pc.indexOf('if (r.ok && (que === "saltar" || que === "pausar" || que === "cancelar")) {');
+      if (iSc < 0 || pc.indexOf('const a = id ? await CF.enCamino("plan", id) : null;', iSc) < 0 || pc.indexOf("if (a) await terminarCobroPlan(a);", iSc) < 0)
+        falla(G, PLx, 0, "(dinero) saltar, pausar o cancelar el plan con el cobro del mes en camino o esperando al banco lo cierra en el acto (terminarCobroPlan: cancela el intento en Stripe), no a la siguiente mirada del barrido: si no, el cliente puede confirmar un cobro que el plan ya no espera");
+      const pn = existsSync(PNx) ? sinComent(PNx) : "";
+      if (!/exists \(select 1 from payment_actions pa where pa\.operation_id = s\.operation_id and pa\.kind = 'plan' and pa\.status = 'pendiente' and pa\.expires_at > now\(\)\) as banco/.test(cuerpoFn(pl, "planesNegocio"))
+        || !/x\.banco \? E2\("COBRO · ESPERA SU BANCO", "CHARGE · AWAITING THEIR BANK"\)/.test(cuerpoFn(pn, "hoyPlanes")))
+        falla(G, PNx, 0, "el panel del negocio dice en la fila del plan que el cobro del mes espera al banco del cliente (espejo del plan del cliente y del Super Admin)");
+      const rp = cuerpoFn(pl, "rechazoPlan"), m45 = existsSync(M45) ? readFileSync(M45, "utf8") : "";
+      if (!rp.includes("const sigue = u.pausa || !u.retry ? SIGUE_PAUSA : sigueReintento(u.retry);") || !rp.includes('avisar(uid, "plan_rechazo", { plan: p?.plan ?? "", sigue }') || /"plan_fallo"/.test(pl)
+        || !/SIGUE_PAUSA: Bi = \{ es: "Tu plan quedó en pausa: [^"]*cambies la tarjeta/.test(pl) || !/\('plan_rechazo', [^\n]*\n[^\n]*Tu banco rechazó el cobro de \{plan\}: no se cobró nada\. \{sigue\}/.test(m45))
+        falla(G, PLx, 0, "el «no» del banco al cobro del mes dice lo que pasó y lo que sigue (plan_rechazo con {sigue}: el día del reintento, o la pausa y qué hacer); plan_fallo decía «en 2 días» también al tercero, con el plan en pausa");
     }
     if (!/if \(x\.cobro\) \{ await sigueRenta\(x\.pi\);/.test(cuerpoFn(v, "vencerVerificaciones"))) falla(G, V, 0, "la verificación vencida del cobro de una renta la resuelve su renta (mira en Stripe, cancela el intento y aplica su fallo una vez), no un soltar a ciegas");
     { const cs = caso("payment_intent.succeeded");

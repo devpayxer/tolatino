@@ -257,14 +257,16 @@ export function ayudaCita(c: Ctx, numero: string, n: string): (Bloque | null)[] 
 }
 
 /* Hoy · «Ayuda con citas»: las solicitudes que esperan tu respuesta (en ayuda_negocio_h horas). */
-/* Los planes del negocio (4f, hueco #5 del plan: lista compuesta con filas del panel). Cada visita ya entra a Hoy como cita. */
+/* Los planes del negocio (4f, hueco #5 del plan: lista compuesta con filas del panel). Cada visita ya entra a Hoy como cita.
+   29 nov (LAUNCH 9q) · El cobro del mes que espera al banco del cliente lo dice la etiqueta de la fila (como la renta: «ESPERA SU BANCO»). */
 export function hoyPlanes(c: Ctx): Bloque[] {
   const { E2, es } = c, L = c.citas?.planes ?? [];
   if (!L.length) return [];
   const fL = (f: string | null) => { if (!f) return "—"; const d = new Date(`${f}T12:00:00Z`); return `${MDAY(es)[d.getUTCDay()]!} ${es ? `${d.getUTCDate()} ${MES(es)[d.getUTCMonth()]!}` : `${MES(es)[d.getUTCMonth()]!} ${d.getUTCDate()}`}`; };
   return [{ type: "rows", k: (() => { const n = L.filter((x) => x.st === "active").length; return `${E2("TUS PLANES", "YOUR PLANS")} · ${n} ${n === 1 ? E2("ACTIVO", "ACTIVE") : E2("ACTIVOS", "ACTIVE")}`; })(), items: L.map((x): Fila => ({ key: x.numero, icon: "calendar", t: `${x.quien} · ${es ? x.svc.es : x.svc.en || x.svc.es}`,
     s: `${E2("Próxima visita: ", "Next visit: ")}${fL(x.next)} · ${money(x.precio)}${E2("/mes", "/mo")} · ${x.cobros} ${x.cobros === 1 ? E2("cobro", "charge") : E2("cobros", "charges")}`,
-    tag: x.st === "paused" ? (x.fallos >= 3 ? E2("TARJETA RECHAZADA", "CARD DECLINED") : E2("EN PAUSA", "PAUSED")) : x.fallos ? E2("COBRO PENDIENTE", "CHARGE PENDING") : E2("ACTIVO", "ACTIVE"), tone: x.st === "paused" || x.fallos ? "danger" : "signal", chev: false })) }];
+    tag: x.st === "paused" ? (x.fallos >= 3 ? E2("TARJETA RECHAZADA", "CARD DECLINED") : E2("EN PAUSA", "PAUSED")) : x.banco ? E2("COBRO · ESPERA SU BANCO", "CHARGE · AWAITING THEIR BANK") : x.fallos ? E2("COBRO PENDIENTE", "CHARGE PENDING") : E2("ACTIVO", "ACTIVE"),
+    tone: x.st === "paused" ? "danger" : x.banco ? "action" : x.fallos ? "danger" : "signal", chev: false })) }];
 }
 
 export function hoyAyudasCitas(c: Ctx): Bloque[] {

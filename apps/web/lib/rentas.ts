@@ -519,10 +519,12 @@ const QUE_COBRO: Record<"renta" | "dia" | "tarde", (n: string) => Bi> = {
   renta: (n) => ({ es: `Cobro de la renta ${n}`, en: `Rent charge of rental ${n}` }), dia: (n) => ({ es: `Cobro del día de más de la renta ${n}`, en: `Extra day charge of rental ${n}` }),
   tarde: (n) => ({ es: `Cobro de los días tarde de la renta ${n}`, en: `Late days charge of rental ${n}` }),
 };
+/* 29 nov (LAUNCH 9q, revisión de 0243 (1)) · Los días tarde (quien paga no está; su verificación vive horas) se miran en Stripe una vez cada MIRAR_BANCO_MIN
+   mientras esperan (espaciar); la renta al recogerla y «un día más» (minutos, con quien paga delante), en cada vuelta, como siempre. */
 async function cobroDelBanco(x: { numero: string; uid: string; biz: string; city: string }, monto: number, V: VerifC, forzar = false, que: "renta" | "dia" | "tarde" = "renta"): Promise<CobroBanco> {
   const q = QUE_COBRO[que](x.numero);
   return (await import("./cobro-fuera")).cobroDelBanco(V, { que: { es: `${q.es} que el cliente no confirmó con su banco`, en: `${q.en} the customer did not confirm with their bank` }, monto, persona: x.uid, negocio: x.biz, ciudad: x.city,
-    cerrada: { es: `Cerrada sola: el cliente confirmó con su banco en ese momento (${q.es}); la renta siguió con ese cobro.`, en: `Closed by itself: the customer confirmed with their bank at that moment (${q.en}); the rental continued with that charge.` } }, forzar);
+    cerrada: { es: `Cerrada sola: el cliente confirmó con su banco en ese momento (${q.es}); la renta siguió con ese cobro.`, en: `Closed by itself: the customer confirmed with their bank at that moment (${q.en}); the rental continued with that charge.` } }, forzar, que === "tarde");
 }
 /* 28 nov (LAUNCH 9q) · La verificación que se cierra ANTES que su intención (cobro-fuera › cerrarVerif). */
 const cerrarVerif = async (pi: string, confirmada: boolean) => (await import("./cobro-fuera")).cerrarVerif(pi, confirmada);
