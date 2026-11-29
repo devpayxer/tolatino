@@ -8357,6 +8357,37 @@ const guardianes = {
       });
     }
   },
+  /* 29 nov · sinTextoEnLlave: la clase de la fusión de cuentas (decidirRepUsr y el borrado de decidirCambio leían `users where id::text = $1`). Convertir la
+     COLUMNA a texto para compararla con un parámetro tapa el índice de la llave primaria: Postgres recorre la tabla entera (a 1M de cuentas, cientos de
+     ms por consulta y un candado más largo). Lo correcto es convertir el PARÁMETRO: `id = $1::uuid` / `id = $1::bigint`, con el texto validado antes
+     (lib/llave-sql.ts: uuidONulo, enteroONulo; lo que no es llave es null y no encuentra nada, igual que «no encontrado»). Aquí: en los .ts y .tsx de apps/web, sin
+     comentarios, ninguna comparación `<col>::text = $N`, `cast(<col> as text) = $N`, `<col>::text in ($N…)`, `<col>::text = any($N)` (ni al revés: `$N = <col>::text`)
+     fuera de la lista de excepciones con su motivo; una excepción que ya no encuentra su texto también falla (no se acumulan). Una columna que de verdad es
+     text no necesita cast y no entra. Quedan fuera a propósito las uniones entre columnas (`u.id::text = a.actor_id`: referencias de texto a cualquier tabla). Al revés: alrevesSinTextoEnLlave. */
+  sinTextoEnLlave() {
+    const G = "sinTextoEnLlave";
+    // [archivo, el trozo que casa (espacios sueltos), motivo]
+    const EXCEPCIONES = [
+      ["apps/web/lib/cobros.ts", "::text = any($4", "motivo: la cambia el encargo de cobros (dinero en paralelo: `o.id::text = any($4::text[])` en la selección de pedidos por reparar)"],
+    ];
+    const P = String.raw`\$(?:\d|\$\{)`, CAST = String.raw`(?:(?<=[A-Za-z_"\)])::\s*text\b(?!\s*\[)|\bas\s+text\s*\))`;
+    const RES = [
+      new RegExp(`${CAST}\\s*(?:=\\s*(?:any\\s*\\(\\s*|all\\s*\\(\\s*)?|in\\s*\\(\\s*)(?:(?:lower|coalesce|trim|nullif)\\s*\\(\\s*)?${P}`, "gi"),
+      new RegExp(`${P}[\\w.\\]\\[}]*\\)?\\s*=\\s*(?:any\\s*\\()?[A-Za-z_][\\w."]*\\s*::\\s*text\\b(?!\\s*\\[)`, "gi"),
+    ];
+    const usadas = new Set();
+    for (const f of codigo.filter((x) => /^apps\/web\/.*\.tsx?$/.test(x))) {
+      const t = sinComent(f);
+      for (const re of RES) for (const m of t.matchAll(re)) {
+        const trozo = m[0].replace(/\s+/g, " "), ex = EXCEPCIONES.findIndex(([a, z]) => a === f && trozo.includes(z));
+        if (ex >= 0) { usadas.add(ex); continue; }
+        falla(G, f, t.slice(0, m.index).split("\n").length, `compara una columna convertida a texto con un parámetro («${trozo}»): tapa el índice y recorre la tabla entera; convierte el parámetro (col = $N::uuid o $N::bigint, validado antes con uuidONulo/enteroONulo de lib/llave-sql.ts) o, si de verdad no hay otra, añádela a EXCEPCIONES del guardián con su motivo`);
+      }
+    }
+    EXCEPCIONES.forEach(([a, z], i) => { if (!usadas.has(i)) falla(G, a, 0, `la excepción «${z}» ya no encuentra su texto: quítala de EXCEPCIONES (no se acumulan)`); });
+    if (!existsSync("apps/web/lib/llave-sql.ts") || !/export const uuidONulo\b/.test(readFileSync("apps/web/lib/llave-sql.ts", "utf8")) || !/export const enteroONulo\b/.test(readFileSync("apps/web/lib/llave-sql.ts", "utf8")))
+      falla(G, "apps/web/lib/llave-sql.ts", 0, "falta uuidONulo / enteroONulo (la validación de la llave antes de comparar con `col = $N::uuid`)");
+  },
   /* 29 nov · resenaNoDelPropio: como Yelp y Google, quien es dueño o miembro activo del equipo de un negocio no escribe (ni edita) una reseña de ese
      negocio. Tres puntas: (1) el servidor: guardarResena (lib/resenas.ts) llama a esDelNegocio dentro de la transacción, ANTES de escribir, y devuelve
      «No puedes reseñar tu propio negocio.» / «You can't review your own business.»; (2) la base: un disparador before insert en reviews (0242) que

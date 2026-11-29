@@ -56,7 +56,7 @@ export const ORDEN_COLAS: Cola[] = ["cuidado", "estafa", "disputa", "sop", "entr
 /* La cola de una ayuda que pasa a To'Latino: «No cuidaron bien a mi niño» y «No me dejan cancelar» tienen la suya (4eg); «Me cobraron por
    ver», «Pidieron más para mudarme» y, en Iglesias, «Me pidieron dinero por la ayuda» van a «Posible estafa» (4if). */
 export const COLA_AYUDA_SQL = `(select case when h.reason in ('ver', 'mudar') or (h.reason = 'cobro' and b.category_id = 'NEG-FE') then 'estafa' when h.reason = 'cuidado' then 'cuidado' when h.reason = 'salir' then 'salir' else 'sop' end
-  from help_requests h join businesses b on b.id = h.business_id where h.id::text = $1)`;
+  from help_requests h join businesses b on b.id = h.business_id where h.id = $1::text::bigint)`;
 /* Las colas que muestran una ayuda (help_request). */
 export const COLAS_AYUDA: Cola[] = ["sop", "cuidado", "salir", "estafa"];
 /* El plazo de cada cola en una consulta: el de Configuración cuando lo tiene (el servidor pasa su cfgSql). */

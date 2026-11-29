@@ -3,6 +3,7 @@ import { DEF_APPS } from "./app-nativa-comun";
 import type { Staff } from "./admin";
 import { db } from "./db";
 import { telefonoBonito } from "./panel";
+import { uuidONulo } from "./llave-sql";
 const APP_NOMBRE: Record<string, string> = Object.fromEntries(DEF_APPS.map((a) => [a.key, a.nombre.es]));
 
 /* ADM-USR · Usuarios: lista con filtros y el 360° de una persona. Acotado a las ciudades de quien mira (Mi ciudad de la
@@ -43,7 +44,7 @@ export async function listaUsuarios(s: Staff, f: FiltrosUsr) {
   if (f.q) {
     const dig = f.q.replace(/\D/g, "");
     add(`(lower(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')) like '%' || lower($1) || '%' or lower(coalesce(u.nick, '')) like '%' || lower($1) || '%'
-          or ($2 <> '' and length($2) >= 3 and u.phone like '%' || $2 || '%') or lower(coalesce(u.email::text, '')) like '%' || lower($1) || '%' or u.id::text = lower($1))`, f.q, dig);
+          or ($2 <> '' and length($2) >= 3 and u.phone like '%' || $2 || '%') or lower(coalesce(u.email::text, '')) like '%' || lower($1) || '%' or u.id = $3::uuid)`, f.q, dig, uuidONulo(f.q));
   }
   // 9n-9 · «Promotores» (atributo de la cuenta, no un rol) se suma a «Dueños» o «Solo clientes» si se eligen juntos.
   const quien = f.quien.filter((x) => x !== "promo");

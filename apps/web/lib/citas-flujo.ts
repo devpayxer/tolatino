@@ -22,6 +22,7 @@ export type ResC = { ok: true; numero?: string; soltada?: SoltadaVista } | { ok:
 const no = (es: string, en: string): ResC => ({ ok: false, msg: { es, en } });
 const NUM = /^C-\d{1,10}$/;
 import { usd as money } from "./dinero-comun";
+import { enteroONulo } from "./llave-sql";
 type Op = {
   id: string; number: string; status: string; detail: string | null; biz: string; uid: string; mid: string | null; ymd: string; hm: string; dur: number; buf: number; tz: string;
   dep: number; pay: string | null; pid: string | null; amount: number | null; refunded: number | null; cxh: number; exp: number; mins_to: number; det: Record<string, unknown>;
@@ -102,7 +103,7 @@ async function horaLibre(numero: string) {
        from operations o join cities c on c.id = o.city_id join businesses b on b.id = o.business_id where o.number = $1`, [numero])).rows[0];
   if (!o || o.rubro === "salud") return;
   const L = (await db().query<{ id: string; uid: string }>(
-    `update appointment_alerts set notified_at = now() where business_id = $1 and day = $2::date and removed_at is null and notified_at is null and (member_id is null or member_id::text = $3)
+    `update appointment_alerts set notified_at = now() where business_id = $1 and day = $2::date and removed_at is null and notified_at is null and (member_id is null or member_id = $3::uuid)
      returning id::text, user_id::text as uid`, [o.biz, o.ymd, o.mid])).rows;
   const { avisar } = await import("./avisos");
   const d = new Date(`${o.ymd}T12:00:00Z`);
@@ -252,7 +253,7 @@ export async function citaPaso(negocio: string, numero: string, paso: PasoCita, 
       if (paso === "empezar") {
         if (d !== "in") return ya;
         // Un servicio con estimado (diagnóstico, visita, «desde», se cotiza…) no empieza sin el OK del cliente (4d).
-        const k = (await c.query<{ k: string | null }>(`select svc_kind as k from items where id::text = $1`, [o.det?.svcId ?? ""])).rows[0]?.k;
+        const k = (await c.query<{ k: string | null }>(`select svc_kind as k from items where id = $1::bigint`, [enteroONulo(o.det?.svcId)])).rows[0]?.k;
         if (conEstimado(rubro, k)) return no("Primero manda el estimado: nada se hace sin su OK.", "Send the estimate first: nothing is done without their OK.");
         await pasa("work", "started"); return { ok: true };
       }

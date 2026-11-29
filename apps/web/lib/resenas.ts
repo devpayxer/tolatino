@@ -580,7 +580,7 @@ export async function guardarResena(userId: string, p: ResenaIn): Promise<Res> {
       }
     }
     // Solo platos de ese negocio.
-    const rec = rec0.length ? (await c.query<{ id: string }>(`select id::text from items where business_id = $1 and id::text = any($2) and removed_at is null`, [b.id, rec0])).rows.map((x) => x.id) : [];
+    const rec = rec0.length ? (await c.query<{ id: string }>(`select id::text from items where business_id = $1 and id = any($2::bigint[]) and removed_at is null`, [b.id, rec0])).rows.map((x) => x.id) : [];
     const ya = (await c.query<{ id: string; src: Src; puede: boolean; status: string }>(
       `select id::text, src, created_at > now() - interval '${EDITAR_H} hours' as puede, status from reviews where business_id = $1 and user_id = $2 and status <> 'removed' for update`, [b.id, userId])).rows[0];
     let id: string;

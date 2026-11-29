@@ -16,6 +16,7 @@ import { cambiarConfig } from "@/lib/config";
 import { LIMITES, PARAMS, REGLAS, TIPOS_TERMINO, type Limite, type ReglaKey } from "@/lib/moderacion-comun";
 import { ORDEN_SANCIONES, SANCIONES, type Sancion } from "@/lib/sanciones";
 import type { ResAdm } from "./acciones-colas";
+import { uuidONulo } from "@/lib/llave-sql";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const motivoOk = (m: unknown) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 500) : "");
@@ -99,7 +100,7 @@ export async function decidirRepUsr(id: string, accion: "sin_accion" | "sanciona
     const q = await abrir(c, s, id, "repUsr");
     if (typeof q === "string") return q;
     const u = (await c.query<{ ciudad: string | null; staff: boolean; estado: string }>(
-      `select u.home_city_id as ciudad, exists (select 1 from staff_members m where m.user_id = u.id and m.status = 'active') as staff, cuenta_estado(u.status, u.status_until) as estado from users u where u.id::text = $1 for update`, [q.subject_id])).rows[0];
+      `select u.home_city_id as ciudad, exists (select 1 from staff_members m where m.user_id = u.id and m.status = 'active') as staff, cuenta_estado(u.status, u.status_until) as estado from users u where u.id = $1::uuid for update`, [uuidONulo(q.subject_id)])).rows[0];
     if (!u) return "Esa persona ya no existe.";
     let sid: string | null = null;
     if (accion === "sancionar") {
@@ -133,11 +134,11 @@ export async function decidirFotoCom(id: string, accion: "mantener" | "quitar", 
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id, "medios");
     if (typeof q === "string") return q;
-    const f = (await c.query<{ autor: string | null; status: string; owner: string }>(`select uploaded_by::text as autor, status, owner_kind as owner from media where id::text = $1 for update`, [q.subject_id])).rows[0];
+    const f = (await c.query<{ autor: string | null; status: string; owner: string }>(`select uploaded_by::text as autor, status, owner_kind as owner from media where id = $1::uuid for update`, [uuidONulo(q.subject_id)])).rows[0];
     if (!f || (f.owner !== "com_post" && f.owner !== "chat" && f.owner !== "dm")) return "Esa foto no es de la Comunidad ni de Mensajes.";
     const chat = f.owner === "chat" || f.owner === "dm";
-    if (accion === "quitar") await c.query(`update media set status = 'removed', removed_reason = 'admin', removed_note = $2, removed_by = $3, removed_at = now() where id::text = $1 and status in ('visible', 'review')`, [q.subject_id, m, s.id]);
-    else await c.query(`update media set status = 'visible' where id::text = $1 and status = 'review'`, [q.subject_id]);
+    if (accion === "quitar") await c.query(`update media set status = 'removed', removed_reason = 'admin', removed_note = $2, removed_by = $3, removed_at = now() where id = $1::uuid and status in ('visible', 'review')`, [uuidONulo(q.subject_id), m, s.id]);
+    else await c.query(`update media set status = 'visible' where id = $1::uuid and status = 'review'`, [uuidONulo(q.subject_id)]);
     await cerrar(c, q, s, accion, m);
     await auditar(c, { actor: s.id, action: chat ? (accion === "quitar" ? "mensajes.foto.quitar" : "mensajes.foto.aprobar") : accion === "quitar" ? "com.foto.quitar" : "com.foto.aprobar", targetKind: "media", targetId: q.subject_id, city: q.city_id, before: { foto: f.status === "review" ? "en revisión" : "visible" }, after: { foto: accion === "quitar" ? "quitada" : "visible" }, reason: m });
     // 9t · De Mensajes: el aviso con el motivo (mod_hide, como un mensaje oculto) a quien la mandó; la apelación es de la Comunidad (autor).

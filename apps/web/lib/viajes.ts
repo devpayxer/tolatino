@@ -12,6 +12,7 @@ import { PAUSA_COT } from "./modulo-pausa";
 import { bancoPide } from "./pagos/verificacion";
 import { kindTrans, salidasDe } from "./transporte";
 import { LIC_TRANS, type Bi, type SvcTrans } from "./transporte-comun";
+import { enteroONulo } from "./llave-sql";
 
 /* Reservar un viaje (Fase 4 · 4y-1 · fase4-fiestas-transporte.md §3 y §4y · neg-trans-flow.js).
    - Un viaje es una operación `trip` (V-9101…). El TOTAL cerrado (asientos × precio + niños × precio de niño + maletas extra, o el
@@ -308,7 +309,7 @@ export async function responderViaje(negocio: string, numero: string, paso: "con
       const z = (await c.query<{ ymd: string; m: number; ok: boolean }>(
         `select (r.run_at at time zone $3)::date::text as ymd, (extract(hour from r.run_at at time zone $3) * 60 + extract(minute from r.run_at at time zone $3))::int as m,
                 r.status = 'scheduled' and r.run_at > now() and r.seats_total - r.seats_outside - r.seats_booked >= $4 and r.id::text <> coalesce($5, '') as ok
-           from trip_runs r where r.id = $1::bigint and r.business_id = $2 and r.item_id::text = $6`, [alt.run, negocio, o.tz, seats, o.det.run ?? null, String(o.det.svcId)])).rows[0];
+           from trip_runs r where r.id = $1::bigint and r.business_id = $2 and r.item_id = $6::bigint`, [alt.run, negocio, o.tz, seats, o.det.run ?? null, enteroONulo(o.det.svcId)])).rows[0];
       if (!z?.ok) return no("Esa salida no tiene cupo.", "That departure has no room.");
       prop = { run: alt.run, ymd: z.ymd, m: z.m };
     } else {

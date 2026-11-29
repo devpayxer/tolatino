@@ -243,7 +243,7 @@ export async function mensajesOcultosDe(userId: string, id: string | null) {
     `select m.id::text, m.hidden_reason as motivo, m.hidden_at as at, left(m.body, 280) as texto,
             '/comunidad/mensajes/' || (case when t.a_user_id = $1 then t.b_user_id else t.a_user_id end)::text as href
        from dm_messages m join dm_threads t on t.id = m.thread_id
-      where m.sender_user_id = $1 and m.hidden_at is not null and m.hidden_at > now() - interval '90 days' and ($2::text is null or m.id::text = $2)
+      where m.sender_user_id = $1 and m.hidden_at is not null and m.hidden_at > now() - interval '90 days' and ($2::bigint is null or m.id = $2::bigint)
       order by m.hidden_at desc limit 30`, [userId, id])).rows;
 }
 

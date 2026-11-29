@@ -32,7 +32,7 @@ const casos = [
   [G, MV, "     where m.id = $2::bigint and m.hidden_at is null and m.lang is not null and m.body <> '' and t.closed_at is null\n       and (t.a_user_id = $1::uuid or t.b_user_id = $1::uuid)", "     where m.id = $2::bigint and m.hidden_at is null and m.lang is not null and m.body <> '' and t.closed_at is null"],
   // · el equipo: la foto de una conversación sin el reporte abierto; la rama 'dm' de «medios» después de la de la Comunidad
   [G, AD, "where m.media_id = $1::uuid and ${CON_REPORTE(\"m.thread_id\")}`", "where m.media_id = $1::uuid`"],
-  [G, AC, "         from media x join users u on u.id = x.uploaded_by where x.id::text = $1 and x.owner_kind = 'dm'`", "         from media x join users u on u.id = x.uploaded_by where x.id::text = $1 and x.owner_kind = 'dmx'`"],
+  [G, AC, "         from media x join users u on u.id = x.uploaded_by where x.id = $1::uuid and x.owner_kind = 'dm'`", "         from media x join users u on u.id = x.uploaded_by where x.id = $1::uuid and x.owner_kind = 'dmx'`"],
   // · «Ver traducción»: sin la fuente de vecinos, sin pedir la Comunidad; la pantalla sin el botón o subiendo como foto del chat con negocios
   [G, TR, ' || k === "dm_message";', ';'],
   [G, CH, 'tr("dm_message", m.id, m.lang, m.t, m.mio)', '({ body: m.t, translate: undefined as undefined | ReturnType<typeof tr>["translate"] })'],

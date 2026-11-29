@@ -3,6 +3,7 @@ import type { Staff } from "./admin";
 import { db } from "./db";
 import { gruposNav } from "./admin-nav";
 import { telefonoBonito } from "./panel";
+import { uuidONulo } from "./llave-sql";
 
 /* 9n-3 · El buscador global del Super Admin (⌘K): negocio, usuario, # de operación y sección, en una sola caja. Cada grupo solo se busca si la persona
    tiene `ver` en su sección, y todo va acotado a las ciudades de su vista (`s.cities`: las de su rol o la que eligió). Máximo 6 por grupo. */
@@ -30,8 +31,8 @@ export async function buscarTodo(s: Staff, entrada: string): Promise<Resultados>
              from users u left join cities ci on ci.id = u.home_city_id
             where (cardinality($2::text[]) = 0 or u.home_city_id = any($2::text[]))
               and (lower(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')) like '%' || lower($1) || '%' or lower(coalesce(u.nick, '')) like '%' || lower($1) || '%'
-                   or ($3 <> '' and length($3) >= 3 and u.phone like '%' || $3 || '%') or lower(coalesce(u.email::text, '')) like '%' || lower($1) || '%' or u.id::text = lower($1))
-            order by u.last_seen_at desc nulls last limit ${MAX}`, [q, s.cities, dig])
+                   or ($3 <> '' and length($3) >= 3 and u.phone like '%' || $3 || '%') or lower(coalesce(u.email::text, '')) like '%' || lower($1) || '%' or u.id = $4::uuid)
+            order by u.last_seen_at desc nulls last limit ${MAX}`, [q, s.cities, dig, uuidONulo(q)])
       : null,
     s.puede("tx", "ver") && /^[A-Za-z]{0,3}-?[0-9A-Za-z]{2,}$/.test(q)
       ? db().query<{ number: string; kind: string; total: number; bname: string | null }>(

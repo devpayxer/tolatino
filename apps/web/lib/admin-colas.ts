@@ -12,6 +12,7 @@ import { db } from "./db";
 import { MOTIVO, evidenciaDe } from "./disputas";
 import { telefonoBonito } from "./panel";
 import { TEMAS, type Tema } from "./soporte-comun";
+import { enteroONulo, uuidONulo } from "./llave-sql";
 
 /* ADM-COLAS: lo que espera una decisión. El servidor decide qué ve cada persona: las colas de su rol (lib/colas.ts),
    la matriz (colas:ver) y sus ciudades (staff_members.cities; vacío = todas). La más vieja contra su plazo va primero. */
@@ -208,7 +209,7 @@ export async function caso(s: Staff, id: string) {
   const negocio = q.business_id ? await negocioCorto(q.business_id) : null;
   // 7b · Un caso de Soporte se trabaja en Super Admin › Soporte (su ficha con el hilo, macros y notas).
   if (q.queue === "ticket") {
-    const tk = (await db().query<{ num: string }>(`select number as num from support_cases where id::text = $1`, [q.subject_id])).rows[0]?.num ?? null;
+    const tk = (await db().query<{ num: string }>(`select number as num from support_cases where id = $1::bigint`, [enteroONulo(q.subject_id)])).rows[0]?.num ?? null;
     return { ...base, negocio, tk };
   }
   // 9n · Incidencia de entrega: lo que pasó, la prueba (foto o código) y el repartidor; se resuelve aquí o en Repartidores.
@@ -271,7 +272,7 @@ export async function caso(s: Staff, id: string) {
     const fc = (await db().query<{ status: string; de: string; negocio: string | null; vecino: string | null; texto: boolean }>(
       `select x.status, m.sender as de, b.name as negocio, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Vecino') as vecino, m.body <> '' as texto
          from media x join chat_messages m on m.media_id = x.id join chat_threads t on t.id = m.thread_id join businesses b on b.id = t.business_id join users u on u.id = t.user_id
-        where x.id::text = $1 and x.owner_kind = 'chat'`, [q.subject_id])).rows[0];
+        where x.id = $1::uuid and x.owner_kind = 'chat'`, [uuidONulo(q.subject_id)])).rows[0];
     if (fc) {
       const marcas = (await db().query<{ regla: string; detalle: string; at: string }>(`select rule_key as regla, detail as detalle, created_at as at from mod_flags where target_kind = 'media' and target_id = $1 order by id desc limit 5`, [q.subject_id])).rows;
       return { ...base, negocio, fotoChat: { url: `/api/mensajes/foto/${q.subject_id}`, status: fc.status, de: fc.de, negocioN: fc.negocio, vecino: fc.vecino, texto: fc.texto, marcas } };
@@ -280,14 +281,14 @@ export async function caso(s: Staff, id: string) {
     // los mensajes entre vecinos solo se leen con un reporte abierto, lib/admin-dm.ts).
     const fd = (await db().query<{ status: string; de: string }>(
       `select x.status, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Vecino') as de
-         from media x join users u on u.id = x.uploaded_by where x.id::text = $1 and x.owner_kind = 'dm'`, [q.subject_id])).rows[0];
+         from media x join users u on u.id = x.uploaded_by where x.id = $1::uuid and x.owner_kind = 'dm'`, [uuidONulo(q.subject_id)])).rows[0];
     if (fd) {
       const marcas = (await db().query<{ regla: string; detalle: string; at: string }>(`select rule_key as regla, detail as detalle, created_at as at from mod_flags where target_kind = 'media' and target_id = $1 order by id desc limit 5`, [q.subject_id])).rows;
       return { ...base, negocio: null, fotoDm: { url: `/api/mensajes/foto/${q.subject_id}`, status: fd.status, de: fd.de, marcas } };
     }
   }
   if (q.queue === "medios" && !q.business_id) {
-    const f = (await db().query<{ url: string; status: string; post: string | null }>(`select m.url, m.status, case when m.owner_kind = 'com_post' then m.owner_id end as post from media m where m.id::text = $1`, [q.subject_id])).rows[0];
+    const f = (await db().query<{ url: string; status: string; post: string | null }>(`select m.url, m.status, case when m.owner_kind = 'com_post' then m.owner_id end as post from media m where m.id = $1::uuid`, [uuidONulo(q.subject_id)])).rows[0];
     const marcas = (await db().query<{ regla: string; detalle: string; at: string }>(`select rule_key as regla, detail as detalle, created_at as at from mod_flags where target_kind = 'media' and target_id = $1 order by id desc limit 5`, [q.subject_id])).rows;
     return { ...base, negocio: null, fotoCom: f ? { ...f, marcas } : null };
   }

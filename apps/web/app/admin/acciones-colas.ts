@@ -9,6 +9,7 @@ import { colasVisibles } from "@/lib/admin-colas";
 import type { Cola } from "@/lib/colas";
 import { db, tx } from "@/lib/db";
 import { avisar, avisarNegocio } from "@/lib/avisos";
+import { uuidONulo } from "@/lib/llave-sql";
 
 export type ResAdm = { ok: true; mensaje?: string; caso?: string } | { ok: false; mensaje: string };
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
@@ -482,11 +483,11 @@ export async function decidirCambio(id: string, aprobar: boolean, motivo: string
     }
     if (sc.type === "deleteUser" && aprobar) {
       const u = (await c.query<{ status: string; staff: boolean }>(
-        `select status, exists (select 1 from staff_members m where m.user_id = u.id and m.status = 'active') as staff from users u where u.id::text = $1 for update`, [sc.target_id])).rows[0];
+        `select status, exists (select 1 from staff_members m where m.user_id = u.id and m.status = 'active') as staff from users u where u.id = $1::uuid for update`, [uuidONulo(sc.target_id)])).rows[0];
       if (!u || ["deleted_pending", "deleted", "merged"].includes(u.status)) return "Esta cuenta ya está borrada.";
       if (u.staff) return "Es del equipo de To’Latino: quítale el rol en Sistema › Equipo antes.";
-      await c.query(`update users set status = 'deleted_pending', delete_at = now() + interval '30 days', status_until = null where id::text = $1`, [sc.target_id]);
-      await c.query(`update sessions set signed_out_at = now() where user_id::text = $1 and signed_out_at is null`, [sc.target_id]);
+      await c.query(`update users set status = 'deleted_pending', delete_at = now() + interval '30 days', status_until = null where id = $1::uuid`, [uuidONulo(sc.target_id)]);
+      await c.query(`update sessions set signed_out_at = now() where user_id = $1::uuid and signed_out_at is null`, [uuidONulo(sc.target_id)]);
       await auditar(c, { actor: s.id, action: "usuario.borrar", targetKind: "user", targetId: sc.target_id, city: q.city_id, before: { estado: EST_CUENTA[u.status] ?? "activa" }, after: { estado: "borrándose · 30 días de gracia", pedido: sc.id }, reason: m });
     }
     await c.query(`update sensitive_changes set status = $2, decided_by = $3, decided_at = now(), decision_reason = $4 where id = $1`, [sc.id, aprobar ? "applied" : "rejected", s.id, m]);

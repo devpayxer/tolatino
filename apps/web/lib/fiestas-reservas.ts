@@ -24,6 +24,7 @@ export const NUM_F = /^F-\d{1,10}$/;
 export const HORAS_F = [600, 660, 720, 780, 840, 900, 960, 1020, 1080, 1140, 1200]; // 10 AM – 8 PM
 export const HORAS_V = [600, 660, 780, 840, 900, 960]; // visita al salón 10 AM – 4 PM
 import { usd as money } from "./dinero-comun";
+import { uuidONulo } from "./llave-sql";
 const no = (es: string, en: string, extra?: Record<string, true>) => ({ ok: false as const, msg: { es, en } as Bi, ...extra });
 
 /* Lo que se cobra por lo elegido (el servidor; la pantalla muestra lo mismo con la misma función). */
@@ -149,7 +150,7 @@ export async function pedirFecha(userId: string, negocio: string, f: FiestaIn, e
         ? (await c.query<{ t: string; mi: number | null; ok: boolean }>(
           `select concat_ws(', ', a.street || coalesce(' ' || nullif(a.apt, ''), ''), a.zip) as t, case when a.geo is null or b.geo is null then null else round((st_distance(a.geo, b.geo) / 1609.344)::numeric, 1)::float end as mi,
                   coalesce(a.geo is null or b.geo is null or st_dwithin(a.geo, b.geo, $3::int * 1609.344), true) as ok
-             from user_addresses a, businesses b where a.id::text = $1 and a.user_id = $2 and a.removed_at is null and b.id = $4`, [d.id, userId, zone, negocio])).rows[0]
+             from user_addresses a, businesses b where a.id = $1::uuid and a.user_id = $2 and a.removed_at is null and b.id = $4`, [uuidONulo(d.id), userId, zone, negocio])).rows[0]
         : (await c.query<{ t: string; mi: number | null; ok: boolean }>(
           `select v.name || coalesce(' · ' || v.address, '') as t, case when v.geo is null or b.geo is null then null else round((st_distance(v.geo, b.geo) / 1609.344)::numeric, 1)::float end as mi,
                   coalesce(v.geo is null or b.geo is null or st_dwithin(v.geo, b.geo, $2::int * 1609.344), true) as ok

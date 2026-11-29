@@ -8,6 +8,7 @@ import { revisarImagen } from "./moderacion-img";
 import { LIMITES, MAX_NOTA, REP, type Limite, type ReglaKey } from "./moderacion-comun";
 import { SANCIONES, type Sancion } from "./sanciones";
 import { avisarOculto } from "./apelaciones";
+import { enteroONulo } from "./llave-sql";
 
 /* 5d · Moderación de la Comunidad (fase5-comunidad.md §3 y §4 5d). El servidor decide todo:
    - reglasMod(): las reglas de Contenido › Auto-moderación (mod_rules) con sus parámetros; caché de 15 s.
@@ -142,10 +143,10 @@ export async function revisarAlEscribir(c: Q, x: { kind: "com_post" | "com_comme
     const n = Math.max(2, R.spam.p.n ?? 3), h = Math.max(1, R.spam.p.horas ?? 24), par = R.spam.p.parecido ?? 0.8;
     const k = (await c.query<{ n: number }>(
       `select count(*)::int as n from (
-         select body from com_posts where author_user_id = $1 and created_at > now() - make_interval(hours => $2) and not ($5 = 'com_post' and id::text = $3)
+         select body from com_posts where author_user_id = $1 and created_at > now() - make_interval(hours => $2) and not ($5 = 'com_post' and coalesce(id = $3::bigint, false))
          union all
-         select body from com_comments where author_user_id = $1 and created_at > now() - make_interval(hours => $2) and not ($5 = 'com_comment' and id::text = $3)
-       ) y where similarity(lower(unaccent(y.body)), lower(unaccent($4))) >= $6`, [x.autor, h, x.id, x.texto, x.kind, par])).rows[0]!.n;
+         select body from com_comments where author_user_id = $1 and created_at > now() - make_interval(hours => $2) and not ($5 = 'com_comment' and coalesce(id = $3::bigint, false))
+       ) y where similarity(lower(unaccent(y.body)), lower(unaccent($4))) >= $6`, [x.autor, h, enteroONulo(x.id), x.texto, x.kind, par])).rows[0]!.n;
     if (k + 1 >= n) await pon("spam", `${k + 1} publicaciones o comentarios parecidos en ${h} h`);
   }
   return out;
