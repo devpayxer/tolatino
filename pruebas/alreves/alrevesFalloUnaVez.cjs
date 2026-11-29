@@ -1,19 +1,20 @@
 // Prueba al revés de falloUnaVez y planSinCuentaNoEsDelBanco (29 nov, LAUNCH 9q, 0249). (1) La clase «lo que un "no" de un cobro fuera de sesión deja
 // en su flujo se aplica en un paso aparte, después de rechazar la intención»: cortado en medio, el plan del Hogar anotaba otra intención del mismo mes y
 // la cobraba en el acto, sin el fallo ni el aviso; los días tarde perdían su renglón y sus avisos. (2) La clase «lo que no se cobró por algo del negocio
-// se le cuenta al cliente como un "no" de su banco» (el plan sin la cuenta de cobro del negocio). Cada caso rompe el código real a propósito y SU guardián
+// se le cuenta al cliente como un "no" de su banco» (el plan sin la cuenta de cobro del negocio). (3) 29 nov (0253) avisoFalloEspaciado: la clase «un aviso
+// debido que no queda se reintenta en cada vuelta del barrido, sin espaciar» (lo aplicado de un «no» y la espera del plan). Cada caso rompe el código real a propósito y SU guardián
 // tiene que fallar con SU mensaje (o, en los de control, NO fallar); después se restaura y los guardianes quedan limpios. No toca la base: solo escribe
 // archivos y los devuelve.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
-const R = ENT.RAIZ, F1 = 'falloUnaVez', F2 = 'planSinCuentaNoEsDelBanco';
+const R = ENT.RAIZ, F1 = 'falloUnaVez', F2 = 'planSinCuentaNoEsDelBanco', F3 = 'avisoFalloEspaciado';
 let bien = 0, total = 0;
 const caso = (ok, que, extra = '') => { total++; if (ok) bien++; console.log(`  ${ok ? '✓' : '✗'} ${que}${extra ? ' → ' + extra : ''}`); };
 const correr = (G) => {
   try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return []; }
   catch (e) { return String(e.stderr).split('\n').filter((x) => x.trim().startsWith(`[${G}]`)); }
 };
-const CO = 'apps/web/lib/cobro-fuera.ts', PL = 'apps/web/lib/planes.ts', RE = 'apps/web/lib/rentas.ts', M = 'packages/db/migrations/0249_plan_fallo_una_vez_y_sin_cuenta.sql', M50 = 'packages/db/migrations/0251_fallo_avisa_despues.sql';
+const CO = 'apps/web/lib/cobro-fuera.ts', PL = 'apps/web/lib/planes.ts', RE = 'apps/web/lib/rentas.ts', M = 'packages/db/migrations/0249_plan_fallo_una_vez_y_sin_cuenta.sql', M50 = 'packages/db/migrations/0251_fallo_avisa_despues.sql', M53 = 'packages/db/migrations/0253_aviso_fallo_espaciado.sql';
 const UI = 'apps/web/app/(app)/plan/[num]/PlanEstado.tsx', PN = 'apps/web/app/panel/Citas.tsx', AT = 'apps/web/lib/admin-tx.ts', DA = 'apps/web/lib/dinero-alertas.ts';
 const NO = 'rechaza una intención por un «no» sin dejar lo que se debe', DB = 'la base no impone lo debido de un «no»', FP = 'falloPlan: el fallo del mes se cuenta UNA vez';
 // [guardián, archivo, texto bueno que se cambia, el defecto, mensaje que debe salir (null = el guardián NO debe fallar), qué es]
@@ -24,10 +25,10 @@ const casos = [
   [F1, CO, 'pideTarjeta(a), motivo === "consulta_fallido"]', 'pideTarjeta(a), true]', 'terminarVieja: solo «consulta_fallido»', '«nunca llegó a Stripe» contado como un «no»'],
   [F1, CO, "detail->>'que' in ('tarde', 'dia')))`;", "detail->>'que' in ('tarde')))`;", 'falta DEBE_FALLO_SQL', 'el criterio deja fuera «un día más»'],
   // … la base
-  // … la base (el disparador de la última migración que lo define: desde la 0251, con 'applied' y sus avisos)
-  [F1, M50, "old.fail_step is null and new.fail_step = 'owed' and old.status = 'pending' and new.status = 'failed'", "old.fail_step is null and new.fail_step = 'owed'", DB, "la base deja 'owed' sin el rechazo (pending → failed)"],
+  // … la base (el disparador de la última migración que lo define: desde la 0251, con 'applied' y sus avisos; desde la 0253, con los intentos de sus avisos)
+  [F1, M53, "old.fail_step is null and new.fail_step = 'owed' and old.status = 'pending' and new.status = 'failed'", "old.fail_step is null and new.fail_step = 'owed'", DB, "la base deja 'owed' sin el rechazo (pending → failed)"],
   [F1, M50, 'create index if not exists offsession_charges_fallo2_idx', 'drop trigger if exists offsession_charges_fallo on offsession_charges;\ncreate index if not exists offsession_charges_fallo2_idx', DB, 'una migración quita el disparador'],
-  [F1, M50, "and old.fail_notice is null and new.fail_notice is not null", "and new.fail_notice is not null", DB, 'los avisos anotados de lo aplicado se pueden cambiar después'],
+  [F1, M53, "and old.fail_notice is null and new.fail_notice is not null", "and new.fail_notice is not null", DB, 'los avisos anotados de lo aplicado se pueden cambiar después'],
   // … el plan: falloPlan, una vez, con el plan y la intención tomados
   [F1, PL, "    if (!(await CF.tomarFallo(c, id))) return;\n    const y = (await c.query<FalloLeido>", "    const y = (await c.query<FalloLeido>", FP, 'falloPlan sin tomar la intención (dos a la vez lo cuentan dos veces)'],
   [F1, PL, 'if (!y || !esperaFallo(y)) { await CF.cerrarFallo(c, id, false); return; }', 'if (!y) return;', FP, 'falloPlan cuenta el «no» aunque el plan ya no espere ese mes (o el cliente cambió la tarjeta)'],
@@ -49,7 +50,7 @@ const casos = [
   // … el barrido
   [F1, CO, "where fail_step in ('owed', 'applied') and closed_at < now()", "where fail_step in ('owed', 'applied') and closed_at > now()", 'barrerCobrosFuera no aplica, pasada la gracia', 'el barrido no retoma lo debido pasada la gracia'],
   [F1, CO, '    if (x.paso === "applied") await avisarFallo(x.id);\n    else if', '    if', 'barrerCobrosFuera no aplica, pasada la gracia', 'el barrido no manda los avisos de lo aplicado (cortado entre confirmar y avisar)'],
-  [F1, CO, '  if (!ok && !x.viejo) return false;\n', '', 'barrerCobrosFuera no aplica, pasada la gracia', "lo aplicado queda 'done' aunque su aviso no haya llegado"],
+  [F1, CO, '  if (!ok && !x.viejo) {\n    await db().query(`update offsession_charges set fail_notice_tries', '  if (false) {\n    await db().query(`update offsession_charges set fail_notice_tries', 'barrerCobrosFuera no aplica, pasada la gracia', "lo aplicado queda 'done' aunque su aviso no haya llegado"],
   // Controles: un comentario que cuenta el defecto no es el defecto; un rechazo de lo que nunca se mandó no debe nada.
   [F1, PL, 'export async function falloPlan(id: string): Promise<void> {', '// antes: update plan_subscriptions set fail_count = fail_count + 1 (rechazoPlan, aparte)\nexport async function falloPlan(id: string): Promise<void> {', null, 'control: un comentario con el defecto no es el defecto'],
   [F1, CO, 'export async function anotarIntento(', 'export async function soltarOtra(id: string) {\n  await db().query(`update offsession_charges set status = \'failed\', last_error = \'x\' where id = $1::bigint and status = \'pending\' and sent_at is null`, [id]);\n}\nexport async function anotarIntento(', null, 'control: soltar lo que nunca se mandó no es un «no» (no debe nada)'],
@@ -75,6 +76,30 @@ const casos = [
   [F2, M, "('plan_sigue', ", "('plan_sigue_x', ", 'la migración 0249 no trae las plantillas', 'falta la plantilla «tu plan sigue»'],
   // Control: un comentario que cuenta el defecto no es el defecto.
   [F2, PL, 'async function esperaCuenta(', '// antes: if (!destino) { await rechazoPlan(subId, s.op, s.num, s.uid); return; }\nasync function esperaCuenta(', null, 'control: un comentario con el defecto no es el defecto'],
+  // ── avisoFalloEspaciado (0253): el aviso debido que no queda espera su turno, cada vez más espaciado, hasta las 24 h ──
+  [F3, CO, 'export const AVISO_FALLO_ESPERA_MIN = [1, 5, 15, 30];', 'export const AVISO_FALLO_ESPERA_MIN = [0];', 'AVISO_FALLO_ESPERA_MIN no es una espera creciente', 'una espera de 0 min (cada vuelta)'],
+  [F3, CO, 'AVISO_FALLO_ESPERA_MIN[Math.min(Math.max(0, n), AVISO_FALLO_ESPERA_MIN.length - 1)]!;', 'AVISO_FALLO_ESPERA_MIN[Math.max(0, n)] ?? 0;', 'esperaAviso:', 'pasada la lista, sin espera'],
+  // … como estaba en la 0251: avisarFallo manda en cada llamada y no cuenta nada
+  [F3, CO, "fail_step = 'applied' and ${FALLO_TURNO_SQL}`, [id, AVISO_FALLO_HORAS]", "fail_step = 'applied'`, [id, AVISO_FALLO_HORAS]", 'avisarFallo: mira su turno ANTES de mandar', 'avisarFallo manda fuera de su turno (el flujo que llega tarde, cada vuelta)'],
+  [F3, CO, '  if (!ok && !x.viejo) {\n    await db().query(`update offsession_charges set fail_notice_tries', '  if (!ok && !x.viejo) return false;\n  if (false) {\n    await db().query(`update offsession_charges set fail_notice_tries', 'avisarFallo: mira su turno ANTES de mandar', 'como estaba: el intento que no quedó no se cuenta'],
+  [F3, CO, "and fail_step = 'applied' and fail_notice_tries = $2::int`", "and fail_step = 'applied'`", 'avisarFallo: mira su turno ANTES de mandar', 'dos a la vez cuentan dos intentos'],
+  [F3, CO, 'least(now() + make_interval(mins => $3::int), fail_step_at + make_interval(hours => $4::int))', 'now() + make_interval(mins => $3::int)', 'avisarFallo: mira su turno ANTES de mandar', 'el turno pasa de las 24 h (la alerta saldría hasta 30 min tarde)'],
+  [F3, CO, '[id, x.n, esperaAviso(x.n), AVISO_FALLO_HORAS]', '[id, x.n, 0, AVISO_FALLO_HORAS]', 'avisarFallo: mira su turno ANTES de mandar', 'el turno siguiente es ya (cada vuelta)'],
+  [F3, CO, ' and ${FALLO_TURNO_SQL})) and not (id = any($2::bigint[]))', ')) and not (id = any($2::bigint[]))', 'barrerCobrosFuera toma lo aplicado cuyo aviso no quedó fuera de su turno', 'el barrido toma lo aplicado en cada vuelta'],
+  [F3, CO, 'export async function avisarFallo(', 'export async function avisarOtra(id: string) {\n  await mandarAvisos([]);\n}\nexport async function avisarFallo(', 'avisarOtra manda avisos debidos (mandarAvisos) sin mirar su turno', 'otra función que manda avisos debidos sin su turno'],
+  // … y en la espera del plan
+  [F3, PL, 'and notice_owed is not null and (notice_next_at is null or notice_next_at <= now())`, [subId', 'and notice_owed is not null`, [subId', 'avisosPlan: mira su turno ANTES de mandar', 'avisosPlan manda fuera de su turno (abrir el plan, cada vuelta)'],
+  [F3, PL, 'and notice_owed = $2::jsonb and notice_tries = $3::int`', 'and notice_owed = $2::jsonb`', 'avisosPlan: mira su turno ANTES de mandar', 'dos a la vez cuentan dos intentos'],
+  [F3, PL, "(notice_owed->>'desde')::timestamptz + make_interval(hours => $5::int))", "now() + make_interval(mins => $4::int))", 'avisosPlan: mira su turno ANTES de mandar', 'el turno pasa de las 24 h'],
+  [F3, PL, 'where notice_owed is not null and (notice_next_at is null or notice_next_at <= now())\n', 'where notice_owed is not null\n', 'TOCA_PLAN toma el plan con avisos debidos fuera de su turno', 'TOCA_PLAN: la lista de candidatos toma el plan en cada vuelta'],
+  [F3, PL, 'or (s.notice_owed is not null and (s.notice_next_at is null or s.notice_next_at <= now()))', 'or s.notice_owed is not null', 'TOCA_PLAN toma el plan con avisos debidos fuera de su turno', 'TOCA_PLAN: la condición del plan lo toma en cada vuelta'],
+  // … la base
+  [F3, M53, "if old.fail_step is distinct from 'applied' or new.fail_step is distinct from 'applied' or ", 'if ', 'la base no impone los intentos del aviso de lo aplicado', 'la base deja contar intentos fuera de lo aplicado'],
+  [F3, M53, '  elsif new.fail_notice_next_at is distinct from old.fail_notice_next_at then\n', '  elsif false then\n', 'la base no impone los intentos del aviso de lo aplicado', 'el turno cambia sin un intento'],
+  [F3, M53, '  if new.notice_owed is distinct from old.notice_owed then new.notice_tries := 0; new.notice_next_at := null; return new; end if;\n', '', 'la base no impone los intentos de los avisos debidos del plan', 'avisos nuevos heredan los intentos de los de antes'],
+  [F3, M53, 'create trigger plan_subscriptions_aviso before insert', '-- create trigger plan_subscriptions_aviso before insert', 'la base no impone los intentos de los avisos debidos del plan', 'el disparador del plan no queda'],
+  // Control: un comentario que cuenta el defecto no es el defecto.
+  [F3, PL, 'export async function avisosPlan(subId: string): Promise<void> {', '// antes: mandarAvisos(x.n.avisos) en cada vuelta, sin turno\nexport async function avisosPlan(subId: string): Promise<void> {', null, 'control: un comentario con el defecto no es el defecto'],
 ];
 for (const [G, f, a, b, msg, que] of casos) {
   const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8');

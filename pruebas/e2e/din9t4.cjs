@@ -71,6 +71,10 @@
 //      (Revisión de Fable de 7e9b28f, 0251) El aviso sale después de decidir con el plan tomado: si el cliente cambia la tarjeta mientras se aplica, no sale;
 //      cortado entre confirmar y avisar, el barrido lo manda una vez (el «no» y la espera). TOCA_PLAN toma el plan que espera solo con una cuenta del modo de
 //      la pasarela (lo mismo que cuentaDe).
+//  12. 29 nov (LAUNCH 9q «0249: lo que queda» (1), 0253). El aviso de un «no» (lo aplicado) o de la espera del plan que no queda ya no se reintenta en cada
+//      vuelta: cada intento contado y el siguiente en su turno (1, 5, 15, 30 y después cada 30 min); fuera de su turno no lo manda nadie (el barrido, el
+//      flujo que llega tarde, abrir el plan, el barrido central de los planes); dos a la vez cuentan un intento; el último turno no pasa de las 24 h y ahí la
+//      alerta notice_stuck de siempre, una vez. La base: los intentos de uno en uno, con su turno, solo mientras hay avisos debidos; avisos nuevos, de cero.
 // Uso: DATABASE_URL=… node pruebas/e2e/din9t4.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 const { RAIZ } = require('../lib/entorno.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
@@ -92,9 +96,10 @@ const marcas = new Set(), primera = (o, quien) => { if (!o?.unaVez) return true;
 const alEquipo = [];
 // 29 nov (revisión de Fable de 7e9b28f, 0251) · NO_QUEDA: a quien esté aquí, el aviso no le queda (avisar dice false, sin anotar nada), como cuando el proceso se
 // corta entre confirmar y avisar (sección 11).
-const NO_QUEDA = new Set();
-const avisos = { avisar: async (u, t, v, o) => { if (NO_QUEDA.has(u)) return false; if (primera(o, u)) avisados.push(['u', u, t, v, o]); return true; }, avisarMuchos: async (us, t, v) => { alEquipo.push([t, v]); },
-  avisarNegocio: async (b, t, v, o) => { if (NO_QUEDA.has(b)) return false; if (primera(o, b)) avisados.push(['b', b, t, v, o]); return true; } };
+// 29 nov (0253) · Y cada intento que no quedó, anotado (fallidos: [quien, plantilla, llave]): para contar cuántas veces se intenta un aviso (sección 12).
+const NO_QUEDA = new Set(), fallidos = [];
+const avisos = { avisar: async (u, t, v, o) => { if (NO_QUEDA.has(u)) { fallidos.push([u, t, o?.unaVez]); return false; } if (primera(o, u)) avisados.push(['u', u, t, v, o]); return true; }, avisarMuchos: async (us, t, v) => { alEquipo.push([t, v]); },
+  avisarNegocio: async (b, t, v, o) => { if (NO_QUEDA.has(b)) { fallidos.push([b, t, o?.unaVez]); return false; } if (primera(o, b)) avisados.push(['b', b, t, v, o]); return true; } };
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar: async () => undefined } });
 // 28 nov (0236) · lib/avisos.ts REAL para el «cambia la tarjeta» que no quedó una vez: la marca unaVez (notif_once) y la fila del aviso (notifications) en la
 // misma sentencia, de verdad. La base de verdad, salvo esa sentencia para quien esté en FALLA (la base no la anotó: avisar dice false, como cuando falla);
@@ -2486,7 +2491,9 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
         `confirmado y sin aviso: el fallo contado y su aviso anotado en la misma transacción (${f0.f}, ${f0.tpl})`);
       await CF.barrerCobrosFuera();
       ok(avisosA('plan_rechazo', 'u', L.num).length === 0, 'dentro de la gracia el barrido no lo manda (puede estar mandándolo quien lo aplicó)');
-      await crudo((k) => k.query(`update offsession_charges set closed_at = now() - make_interval(mins => $2::int), fail_step_at = now() - make_interval(mins => $2::int) where id = $1::bigint`, [id, CF.GRACIA_DEPOSITO_MIN + 1]));
+      // Pasa el tiempo: la gracia y (0253) el turno del intento que no quedó (todo lo que mide el barrido, atrasado lo mismo).
+      await crudo((k) => k.query(`update offsession_charges set closed_at = now() - make_interval(mins => $2::int), fail_step_at = now() - make_interval(mins => $2::int),
+                                         fail_notice_next_at = fail_notice_next_at - make_interval(mins => $2::int) where id = $1::bigint`, [id, CF.GRACIA_DEPOSITO_MIN + 1]));
       await CF.barrerCobrosFuera(); await CF.barrerCobrosFuera();
       s = await sub(L.id);
       const av = avisosA('plan_rechazo', 'u', L.num);
@@ -2502,7 +2509,13 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       ok(w.st === 'paused' && w.debe && avisosA('plan_espera_negocio', 'u', L2.num).length === 0 && avisosA('biz_plan_sin_cuenta', 'b', L2.num).length === 1,
         'la espera decidida y el aviso al cliente sin quedar: quedan debidos en el plan (notice_owed); el del negocio sí salió');
       const TOCA = /const TOCA_PLAN = `([\s\S]*?)`;/.exec(fs.readFileSync(path.join(RAIZ, 'apps/web/lib/planes.ts'), 'utf8'))[1];
-      ok(new Set((await db.query(TOCA, [[], 'simulador'])).rows.map((x) => x.id)).has(L2.id), 'el barrido central toma el plan con avisos debidos');
+      // 0253 · El intento que no quedó espera su turno: el barrido central no lo toma antes, ni abrir el plan lo manda.
+      const tomaL2 = async () => new Set((await db.query(TOCA, [[], 'simulador'])).rows.map((x) => x.id)).has(L2.id);
+      const antes = await tomaL2();
+      await PL.barrerPlanes({ numero: L2.num });
+      ok(!antes && avisosA('plan_espera_negocio', 'u', L2.num).length === 0, 'dentro del turno del intento que no quedó, el barrido central no toma el plan y abrirlo no manda nada');
+      await crudo((k) => k.query(`update plan_subscriptions set notice_next_at = now() - interval '1 second' where id = $1::bigint`, [L2.id]));
+      ok(await tomaL2(), 'llegado su turno, el barrido central toma el plan con avisos debidos');
       await PL.barrerPlanes({ numero: L2.num }); await PL.barrerPlanes({ numero: L2.num });
       ok(avisosA('plan_espera_negocio', 'u', L2.num).length === 1 && avisosA('biz_plan_sin_cuenta', 'b', L2.num).length === 1 && (await q1(`select notice_owed is null as vacio from plan_subscriptions where id = $1::bigint`, [L2.id])).vacio,
         'y los manda una vez cada uno (el del negocio no se repite) y los vacía');
@@ -2522,6 +2535,163 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       await PL.barrerPlanes({ numero: L.num });
       ok((await sub(L.id)).st === 'paused' && !sim && real && !apagado,
         `el plan que espera con una cuenta de otro modo: en el simulador no lo toma (${sim}); con Stripe sí (${real}); con la tarjeta apagada no (${apagado}); y sigue esperando`);
+      await db.query(`update plan_subscriptions set status = 'cancelled', cancelled_at = now(), next_charge_on = null where id = $1::bigint`, [L.id]);
+    }
+  }
+
+  console.log('12 · 29 nov (LAUNCH 9q «0249: lo que queda» (1), 0253): el aviso de un «no» o de la espera del plan que no queda espera su turno, cada vez más espaciado, hasta la alerta de las 24 h');
+  {
+    const S12 = await datos('NEG-HOGAR');
+    const idDe = async (kind, ref) => (await q1(`select id::text from offsession_charges where kind = $1 and ref_id = $2 order by id desc limit 1`, [kind, String(ref)])).id;
+    const intentosDe = (quien, tpl) => fallidos.filter((x) => x[0] === quien && x[1] === tpl).length;
+    const avisosA = (tpl, quien, num) => avisados.filter((a) => a[0] === quien && a[2] === tpl && a[4]?.ref?.[1] === num);
+    // Lo aplicado de un «no»: su paso, los intentos contados, en cuántos segundos le toca (null: ya) y cuánto le falta a su tope (las 24 h desde que se aplicó).
+    const aviso = (id) => q1(`select fail_step as f, fail_notice_tries::int as n, extract(epoch from fail_notice_next_at - now())::int as en,
+                                     extract(epoch from (fail_step_at + make_interval(hours => $2::int)) - fail_notice_next_at)::int as tope
+                                from offsession_charges where id = $1::bigint`, [id, CF.AVISO_FALLO_HORAS]);
+    // Pasa el tiempo: todo lo que mide el barrido (la gracia, las 24 h y el turno), atrasado lo mismo.
+    const pasa = (id, min) => crudo((k) => k.query(`update offsession_charges set closed_at = closed_at - make_interval(mins => $2::int), fail_step_at = fail_step_at - make_interval(mins => $2::int),
+                                                           fail_notice_next_at = fail_notice_next_at - make_interval(mins => $2::int) where id = $1::bigint`, [id, min]));
+    const cerca = (s, min) => s !== null && s !== undefined && Math.abs(s - min * 60) <= 15;
+    const TOCA = /const TOCA_PLAN = `([\s\S]*?)`;/.exec(fs.readFileSync(path.join(RAIZ, 'apps/web/lib/planes.ts'), 'utf8'))[1];
+    const toma = async (id) => new Set((await db.query(TOCA, [[], 'simulador'])).rows.map((x) => x.id)).has(id);
+    {
+      // (1) El aviso del «no» del plan no queda nunca: cada intento contado y espaciado (1, 5, 15, 30 y después cada 30 min); fuera de su turno nadie lo
+      // manda (el barrido, el flujo que llega tarde); el último turno no pasa de las 24 h y ahí, la alerta de siempre (una vez) y 'done'.
+      const L = await plan(S12);
+      P.para = L.pref; P.plan = ['no'];
+      NO_QUEDA.add(S12.u);
+      try {
+        await PL.barrerPlanes({ numero: L.num });
+        P.plan = [];
+        const id = await idDe('plan', L.id);
+        let a = await aviso(id);
+        ok(a.f === 'applied' && a.n === 1 && cerca(a.en, 1) && intentosDe(S12.u, 'plan_rechazo') === 1,
+          `el aviso del «no» no quedó en el flujo: un intento contado (${a.n}) y su turno en ${a.en} s (1 min)`);
+        await pasa(id, CF.GRACIA_DEPOSITO_MIN + 1);
+        await CF.barrerCobrosFuera();
+        a = await aviso(id);
+        ok(a.n === 2 && cerca(a.en, 5) && intentosDe(S12.u, 'plan_rechazo') === 2, `pasada la gracia y su turno, el barrido lo intenta (${a.n}) y el siguiente espera 5 min (${a.en} s)`);
+        await CF.barrerCobrosFuera(); await PL.falloPlan(id); await CF.avisarFallo(id); await PL.barrerPlanes({ numero: L.num });
+        a = await aviso(id);
+        ok(a.n === 2 && intentosDe(S12.u, 'plan_rechazo') === 2, 'la vuelta siguiente no lo reintenta, ni el flujo que llega tarde, ni abrir el plan (antes: cada minuto)');
+        const turnos = [];
+        for (const [min, sig] of [[5, 15], [15, 30], [30, 30], [30, 30]]) {
+          await CF.barrerCobrosFuera();
+          const b = await aviso(id);
+          await pasa(id, min);
+          await CF.barrerCobrosFuera();
+          a = await aviso(id);
+          turnos.push(`${b.n}→${a.n} en ${Math.round(a.en / 60)} min`);
+          ok(b.n === a.n - 1 && cerca(a.en, sig), `pasados ${min} min: un intento más (${b.n} → ${a.n}) y el siguiente en ${sig} min (${a.en} s)`);
+        }
+        ok(intentosDe(S12.u, 'plan_rechazo') === 6 && a.f === 'applied' && await alertasDe('notice_stuck', `fallo:${id}`) === 0, `seis intentos, todos contados (${turnos.join('; ')}), y todavía sin alerta`);
+        // A 2 min de las 24 h: el turno siguiente es a las 24 h justas (no 30 min después).
+        await crudo((k) => k.query(`update offsession_charges set fail_step_at = now() - make_interval(hours => $2::int) + interval '2 minutes', fail_notice_next_at = now() - interval '1 second' where id = $1::bigint`, [id, CF.AVISO_FALLO_HORAS]));
+        await CF.barrerCobrosFuera();
+        a = await aviso(id);
+        ok(a.n === 7 && Math.abs(a.tope) <= 1 && cerca(a.en, 2), `a 2 min de las ${CF.AVISO_FALLO_HORAS} h, el turno siguiente es a las ${CF.AVISO_FALLO_HORAS} h justas (en ${a.en} s), no 30 min después`);
+        await pasa(id, 3);
+        await CF.barrerCobrosFuera(); await CF.barrerCobrosFuera();
+        a = await aviso(id);
+        ok(a.f === 'done' && await alertasDe('notice_stuck', `fallo:${id}`) === 1 && intentosDe(S12.u, 'plan_rechazo') === 8,
+          `a las ${CF.AVISO_FALLO_HORAS} h, el último intento y la alerta notice_stuck fallo:<intención> una vez, como antes; lo aplicado queda 'done' y ya nadie lo intenta`);
+      } finally { NO_QUEDA.delete(S12.u); P.plan = []; }
+      await db.query(`update plan_subscriptions set status = 'cancelled', cancelled_at = now(), next_charge_on = null where id = $1::bigint`, [L.id]);
+    }
+    {
+      // (2) Dos a la vez sin que el aviso quede (el flujo que llega tarde y el barrido): un intento contado, no dos. Y cuando le toca y sí queda: una vez, 'done'.
+      const S = await datos('NEG-HOGAR');
+      const L = await plan(S);
+      P.para = L.pref; P.plan = ['no'];
+      NO_QUEDA.add(S.u);
+      let id;
+      try {
+        await PL.barrerPlanes({ numero: L.num });
+        P.plan = [];
+        id = await idDe('plan', L.id);
+        await pasa(id, CF.GRACIA_DEPOSITO_MIN + 1);
+        await Promise.all([CF.avisarFallo(id), CF.avisarFallo(id), CF.barrerCobrosFuera()]);
+      } finally { NO_QUEDA.delete(S.u); P.plan = []; }
+      let a = await aviso(id);
+      ok(a.n === 2 && cerca(a.en, 5), `tres a la vez sin que quede: un intento más contado (${a.n}), no tres; el siguiente en 5 min`);
+      await CF.barrerCobrosFuera();
+      ok(avisosA('plan_rechazo', 'u', L.num).length === 0, 'el aviso que ya quedaría no sale antes de su turno');
+      await pasa(id, 5);
+      await CF.barrerCobrosFuera(); await CF.barrerCobrosFuera();
+      a = await aviso(id);
+      ok(a.f === 'done' && avisosA('plan_rechazo', 'u', L.num).length === 1 && await alertasDe('notice_stuck', `fallo:${id}`) === 0, 'llegado su turno sale una vez y queda \'done\', sin alerta');
+      await db.query(`update plan_subscriptions set status = 'cancelled', cancelled_at = now(), next_charge_on = null where id = $1::bigint`, [L.id]);
+    }
+    {
+      // (3) Los avisos de la espera del plan (la cuenta de cobro del negocio): el que no queda espera su turno (el barrido central no toma el plan, abrirlo no lo
+      // manda); en su turno, un intento más y el siguiente más lejos; el último turno no pasa de las 24 h y ahí la alerta espera:<plan> y se vacían.
+      const S = await datos('NEG-HOGAR');
+      await db.query(`update stripe_accounts set charges_enabled = false where business_id = $1`, [S.b]);
+      const L = await plan(S);
+      const pa = () => q1(`select notice_owed is not null as debe, notice_tries::int as n, extract(epoch from notice_next_at - now())::int as en,
+                                  extract(epoch from ((notice_owed->>'desde')::timestamptz + make_interval(hours => $2::int)) - notice_next_at)::int as tope
+                             from plan_subscriptions where id = $1::bigint`, [L.id, CF.AVISO_FALLO_HORAS]);
+      NO_QUEDA.add(S.u);
+      try {
+        await PL.barrerPlanes({ numero: L.num });
+        let p = await pa();
+        ok(p.debe && p.n === 1 && cerca(p.en, 1) && intentosDe(S.u, 'plan_espera_negocio') === 1 && avisosA('biz_plan_sin_cuenta', 'b', L.num).length === 1,
+          `la espera decidida y el aviso al cliente sin quedar: un intento contado (${p.n}), su turno en ${p.en} s; el del negocio salió`);
+        await PL.barrerPlanes({ numero: L.num });
+        ok(!(await toma(L.id)) && intentosDe(S.u, 'plan_espera_negocio') === 1, 'dentro de su turno, el barrido central no toma el plan y abrirlo no lo manda');
+        await crudo((k) => k.query(`update plan_subscriptions set notice_next_at = now() - interval '1 second' where id = $1::bigint`, [L.id]));
+        ok(await toma(L.id), 'llegado su turno, el barrido central lo toma');
+        await PL.barrerPlanes({ numero: L.num }); await PL.barrerPlanes({ numero: L.num });
+        p = await pa();
+        ok(p.n === 2 && cerca(p.en, 5) && intentosDe(S.u, 'plan_espera_negocio') === 2 && avisosA('biz_plan_sin_cuenta', 'b', L.num).length === 1,
+          `un intento más (${p.n}), el siguiente en 5 min (${p.en} s), y el del negocio no se repite`);
+        // A 2 min de las 24 h: el turno siguiente es a las 24 h justas.
+        await crudo((k) => k.query(`update plan_subscriptions set notice_owed = jsonb_set(notice_owed, '{desde}', to_jsonb(to_char((now() - make_interval(hours => $2::int) + interval '2 minutes') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))),
+                                           notice_tries = 4, notice_next_at = now() - interval '1 second' where id = $1::bigint`, [L.id, CF.AVISO_FALLO_HORAS]));
+        await PL.barrerPlanes({ numero: L.num });
+        p = await pa();
+        ok(p.n === 5 && Math.abs(p.tope) <= 1 && cerca(p.en, 2), `a 2 min de las ${CF.AVISO_FALLO_HORAS} h, el turno siguiente es a las ${CF.AVISO_FALLO_HORAS} h justas (en ${p.en} s), no 30 min después`);
+        await crudo((k) => k.query(`update plan_subscriptions set notice_owed = jsonb_set(notice_owed, '{desde}', to_jsonb(to_char((now() - make_interval(hours => $2::int) - interval '1 minute') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))),
+                                           notice_next_at = now() - interval '1 second' where id = $1::bigint`, [L.id, CF.AVISO_FALLO_HORAS]));
+        await PL.barrerPlanes({ numero: L.num }); await PL.barrerPlanes({ numero: L.num });
+        p = await pa();
+        const al = await n1(`select count(*)::int as n from money_alerts where kind = 'notice_stuck' and subject_id like $1`, [`espera:${L.id}:%`]);
+        ok(!p.debe && p.n === 0 && p.en === null && al === 1 && intentosDe(S.u, 'plan_espera_negocio') === 4,
+          `a las ${CF.AVISO_FALLO_HORAS} h, el último intento y la alerta notice_stuck espera:<plan> una vez; los avisos se vacían (y la base deja los intentos en cero)`);
+      } finally { NO_QUEDA.delete(S.u); }
+      await db.query(`update plan_subscriptions set status = 'cancelled', cancelled_at = now(), next_charge_on = null where id = $1::bigint`, [L.id]);
+    }
+    {
+      // (4) La base (0253): los intentos de los avisos de lo aplicado solo suben de uno en uno, mientras está 'applied' y con su turno; el turno no cambia sin
+      // un intento; al insertar, nada. En el plan: solo con avisos debidos; avisos nuevos (o vaciados) dejan los intentos en cero.
+      const L = await plan(S12), h = await hoy();
+      const falla = async (s, v) => { try { await db.query(s, v); return null; } catch (e) { return String(e.message); } };
+      const ins = await q1(`insert into offsession_charges (kind, ref_id, purpose, operation_id, business_id, city_id, payer_user_id, amount_cents, fee_cents, destination, pm, idem_key, detail, fail_notice_tries, fail_notice_next_at)
+                            values ('plan', $1, $2, $3::bigint, $4, 'hzl', $5::uuid, 14900, 1192, $6, $7, $8, $9::jsonb, 3, now()) returning id::text, fail_notice_tries::int as n, fail_notice_next_at as at`,
+        [L.id, `periodo-${h}`, L.op, S12.b, S12.u, `acct_sim_9t4_${S12.b}`, S12.pm, `${L.pref}${h}-db12`, JSON.stringify({ next: h, day: 5 })]);
+      await db.query(`update offsession_charges set status = 'failed', last_error = 'card_declined', fail_step = 'owed' where id = $1::bigint`, [ins.id]);
+      const e1 = await falla(`update offsession_charges set fail_notice_tries = 1, fail_notice_next_at = now() + interval '1 minute' where id = $1::bigint`, [ins.id]);
+      await db.query(`update offsession_charges set fail_step = 'applied', fail_notice = '[]'::jsonb where id = $1::bigint`, [ins.id]);
+      const e2 = await falla(`update offsession_charges set fail_notice_next_at = now() + interval '1 hour' where id = $1::bigint`, [ins.id]);
+      const e3 = await falla(`update offsession_charges set fail_notice_tries = 2, fail_notice_next_at = now() + interval '1 minute' where id = $1::bigint`, [ins.id]);
+      const e4 = await falla(`update offsession_charges set fail_notice_tries = 1 where id = $1::bigint`, [ins.id]);
+      const b1 = await falla(`update offsession_charges set fail_notice_tries = 1, fail_notice_next_at = now() + interval '1 minute' where id = $1::bigint`, [ins.id]);
+      await db.query(`update offsession_charges set fail_step = 'done' where id = $1::bigint`, [ins.id]);
+      const e5 = await falla(`update offsession_charges set fail_notice_tries = 2, fail_notice_next_at = now() + interval '5 minutes' where id = $1::bigint`, [ins.id]);
+      ok(ins.n === 0 && ins.at === null && [e1, e2, e3, e4, e5].every((e) => /cobro_fuera_fallo/.test(e ?? '')) && b1 === null,
+        'la base, lo aplicado: al insertar, sin intentos; un intento solo mientras está \'applied\', de uno en uno y con su turno; el turno no cambia solo; después de \'done\', nada');
+      const p1 = await falla(`update plan_subscriptions set notice_tries = 1, notice_next_at = now() + interval '1 minute' where id = $1::bigint`, [L.id]);
+      await db.query(`update plan_subscriptions set notice_owed = $2::jsonb where id = $1::bigint`, [L.id, JSON.stringify({ avisos: [], desde: new Date().toISOString() })]);
+      const p2 = await falla(`update plan_subscriptions set notice_next_at = now() + interval '1 hour' where id = $1::bigint`, [L.id]);
+      const p3 = await falla(`update plan_subscriptions set notice_tries = 2, notice_next_at = now() + interval '1 minute' where id = $1::bigint`, [L.id]);
+      const b2 = await falla(`update plan_subscriptions set notice_tries = 1, notice_next_at = now() + interval '1 minute' where id = $1::bigint`, [L.id]);
+      const t1 = await q1(`select notice_tries::int as n from plan_subscriptions where id = $1::bigint`, [L.id]);
+      await db.query(`update plan_subscriptions set notice_owed = $2::jsonb where id = $1::bigint`, [L.id, JSON.stringify({ avisos: [], desde: new Date(Date.now() + 1000).toISOString() })]);
+      const t2 = await q1(`select notice_tries::int as n, notice_next_at as at from plan_subscriptions where id = $1::bigint`, [L.id]);
+      await db.query(`update plan_subscriptions set notice_owed = null where id = $1::bigint`, [L.id]);
+      ok([p1, p2, p3].every((e) => /plan_aviso/.test(e ?? '')) && b2 === null && t1.n === 1 && t2.n === 0 && t2.at === null,
+        'la base, el plan: un intento solo con avisos debidos, de uno en uno y con su turno; el turno no cambia solo; avisos nuevos empiezan de cero');
       await db.query(`update plan_subscriptions set status = 'cancelled', cancelled_at = now(), next_charge_on = null where id = $1::bigint`, [L.id]);
     }
   }
