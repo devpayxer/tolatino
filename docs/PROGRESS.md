@@ -20,6 +20,13 @@ _Actualizado: 28 nov 2026 (noche: ver el primer punto de «Estado»). Antes: 28 
   `claude/*` viejas siguen existiendo pero no se usan.
 
 ## Estado
+- **29 nov (noche) · `main` = `pruebas` = de8c5e5 (0255 + el aviso de poco disco), servido y con `main` en verde; subiendo 0257.**
+  **0257** (Opus, revisado por Fable, que comparó las colas vieja y nueva en 48 712 filas idénticas): índice de los avisos por referencia (el
+  barrido de cambios de eventos: 100 ms → 0,5 ms por vuelta), Colas de Super Admin de 95–158 ms a ~40 ms (cada plazo de Configuración se lee una
+  vez por consulta) y el contador de la barra de 42 a 6 ms; el reporte a una persona que no existe ya estaba validado y queda fijado por un
+  guardián. Subido antes: el corredor y la subida miran el disco antes de empezar (Sonnet, revisado por Opus). En curso: la fusión en otros sitios
+  y los puntos del tercero (Opus, 0256) y la roja falsa de la referencia compartida + carpetas sueltas + reparto (Sonnet, con los arreglos de la
+  revisión de Opus).
 - **29 nov (tarde, 4) · `main` = `pruebas` = 42b4ae2 (0254), servido y con `main` en verde; subiendo 0255.** **0255** (Opus, revisado por
   Fable, que comparó viejo contra nuevo en 19 057 apelaciones y 388 personas sin una diferencia): el reporte que entra ya no recorre la tabla de
   publicaciones o comentarios entera (220 ms → 2–5 ms), las cifras de una persona cuentan por índice (38 ms → 2 ms) y apelar una foto deja de leer
