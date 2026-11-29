@@ -13924,6 +13924,17 @@ const guardianes = {
     if (!/update media_deletion_alerts a set closed_at = now\(\), close_notified_at = case when a\.notified_at is null then now\(\) end\s+where a\.closed_at is null and not exists \(select 1 from media_deletions d where d\.alert_id = a\.id and d\.done_at is null\)/.test(al)
       || iCe < 0 || iMc < iCe || !/where a\.closed_at is not null and a\.close_notified_at is null/.test(al))
       falla(G, P, 0, "alertarFotosAtascadas cierra sola la alerta cuando sale la última foto y avisa una vez (purga_fotos_salieron, close_notified_at)");
+    // Revisión de Fable de 1c6c077 · Cerrar ANTES de leer las que hay que avisar, y el aviso no marca una alerta ya cerrada; y todo esto corre solo dentro
+    // del barrido central (su candado: nunca dos vueltas a la vez; fuera de él, una foto podría ligarse a una alerta mientras otra vuelta la cierra).
+    const iLeeA = al.indexOf("const A = (await db().query"), iCierra = al.indexOf("update media_deletion_alerts a set closed_at = now()");
+    if (iLeeA < 0 || iCierra < 0 || iCierra > iLeeA || !/set notified_at = now\(\), media_n = \$2::int where id = \$1::bigint and notified_at is null and closed_at is null`/.test(al))
+      falla(G, P, 0, "alertarFotosAtascadas cierra las alertas sin fotos pendientes ANTES de leer las que hay que avisar, y el aviso no marca una alerta ya cerrada (and closed_at is null): si no, una alerta cuya última foto salió se avisaría como «atascada» ya cerrada");
+    for (const x of codigo) {
+      if (!/^apps\/web\/.*\.tsx?$/.test(x)) continue;
+      const t = sinComent(x);
+      if (x !== P && /\balertarFotosAtascadas\(/.test(t)) falla(G, x, 0, "alertarFotosAtascadas corre solo dentro del barrido de la purga (purgarVencidas): fuera del candado del barrido central dos vueltas a la vez dejarían una foto ligada a una alerta cerrada, sin aviso");
+      if (x !== P && x !== "apps/web/lib/barrido.ts" && /\bpurgarVencidas\(/.test(t)) falla(G, x, 0, "purgarVencidas corre solo desde el barrido central (lib/barrido.ts, con su candado)");
+    }
     if (!/if \(!equipo\.length\) throw new Error\(/.test(al) || !/=== false\) malos\+\+;/.test(al) || !/if \(malos\) throw new Error\(/.test(al) || !/unaVez \}\)\) === false/.test(al)
       || !/`purga_fotos:\$\{x\.id\}`/.test(al) || !/`purga_fotos_salieron:\$\{x\.id\}`/.test(al))
       falla(G, P, 0, "alertarFotosAtascadas no marca una alerta cuyo aviso no quedó a todos los Admins, ni sin ningún Admin activo (lanza: el registro lo dice y se reintenta; unaVez por alerta no repite a quien ya lo tiene)");

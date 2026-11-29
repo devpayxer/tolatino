@@ -170,7 +170,10 @@ export async function sacarAnotadas(ids: string[] | null, tanda = FOTOS_TANDA): 
    (4) la cerrada sin su aviso de cierre avisa una vez (purga_fotos_salieron) y anota close_notified_at, con la misma regla que (2).
    Por corrida (no por cuenta) para no sumar otra columna que apunte a una persona: la cuenta sale de su corrida. Las abiertas, por
    media_deletion_alerts_abierta_idx; las cerradas sin aviso, por media_deletion_alerts_cierre_idx; las fotos pendientes de cada una, por
-   media_deletions_alerta_idx. Cada corrida y cada alerta por su cuenta (lib/barrido-uno.ts). Guardián fotosDespuesDelCommit. */
+   media_deletions_alerta_idx. Cada corrida y cada alerta por su cuenta (lib/barrido-uno.ts). Guardián fotosDespuesDelCommit.
+   Corre SOLO dentro del barrido central (purgarVencidas, desde lib/barrido.ts, que toma su candado: nunca dos vueltas a la vez). Fuera de él, una vuelta
+   podría ligar una foto a una alerta mientras otra la cierra (la llave foránea no las pone en fila) y esa foto quedaría sin aviso: no se llama desde otro
+   sitio (revisión de Fable de 1c6c077). */
 export const ALERTA_TANDA = 50;
 const cuantasFotos = (n: number) => ({ es: n === 1 ? "1 foto" : `${n} fotos`, en: n === 1 ? "1 photo" : `${n} photos` });
 /* Lo que el aviso dice del último error: solo su código («almacenamiento 503»), nunca el texto que contestó el almacén. */
@@ -186,15 +189,16 @@ export async function alertarFotosAtascadas(tanda = ALERTA_TANDA): Promise<{ abi
     await c.query(`update media_deletions set alert_id = (select a.id from media_deletion_alerts a where a.run_id = $1::bigint and a.closed_at is null)
                     where run_id = $1::bigint and done_at is null and alert_id is null and attempts >= cfg_int('purga_foto_alerta_intentos')`, [x.run]);
   }));
+  // (3) Las abiertas sin ninguna pendiente se cierran solas (la que nunca avisó, sin aviso de cierre). ANTES de leer las que hay que avisar (revisión
+  // de Fable de 1c6c077): así una alerta cuya última foto salió no se avisa como «atascada» ya cerrada.
+  await db().query(
+    `update media_deletion_alerts a set closed_at = now(), close_notified_at = case when a.notified_at is null then now() end
+      where a.closed_at is null and not exists (select 1 from media_deletions d where d.alert_id = a.id and d.done_at is null)`);
   // (2) Las abiertas sin aviso: un aviso por alerta a cada Admin.
   const A = (await db().query<{ id: string; cuenta: string; n: number; intentos: number; error: string | null }>(
     `select a.id::text, p.user_id::text as cuenta, count(d.id)::int as n, min(d.attempts)::int as intentos, (array_agg(d.last_error order by d.attempts desc, d.id))[1] as error
        from media_deletion_alerts a join purge_runs p on p.id = a.run_id join media_deletions d on d.alert_id = a.id and d.done_at is null
       where a.closed_at is null and a.notified_at is null group by a.id, p.user_id order by a.id limit $1::int`, [tanda])).rows;
-  // (3) Las abiertas sin ninguna pendiente se cierran solas (la que nunca avisó, sin aviso de cierre).
-  await db().query(
-    `update media_deletion_alerts a set closed_at = now(), close_notified_at = case when a.notified_at is null then now() end
-      where a.closed_at is null and not exists (select 1 from media_deletions d where d.alert_id = a.id and d.done_at is null)`);
   // (4) Las cerradas sin su aviso de cierre.
   const Z = (await db().query<{ id: string; cuenta: string; n: number }>(
     `select a.id::text, p.user_id::text as cuenta, (select count(*)::int from media_deletions d where d.alert_id = a.id) as n
@@ -212,7 +216,7 @@ export async function alertarFotosAtascadas(tanda = ALERTA_TANDA): Promise<{ abi
     };
     await B.cada(A, (x) => `avisar ${x.id}`, async (x) => {
       await aTodos("purga_fotos_atascadas", { fotos: cuantasFotos(x.n), intentos: String(x.intentos), error: codigoDeError(x.error) }, x.cuenta, x.id, `purga_fotos:${x.id}`);
-      if ((await db().query(`update media_deletion_alerts set notified_at = now(), media_n = $2::int where id = $1::bigint and notified_at is null`, [x.id, x.n])).rowCount) abiertas++;
+      if ((await db().query(`update media_deletion_alerts set notified_at = now(), media_n = $2::int where id = $1::bigint and notified_at is null and closed_at is null`, [x.id, x.n])).rowCount) abiertas++;
     });
     await B.cada(Z, (x) => `cerrar ${x.id}`, async (x) => {
       await aTodos("purga_fotos_salieron", { fotos: cuantasFotos(x.n) }, x.cuenta, x.id, `purga_fotos_salieron:${x.id}`);
