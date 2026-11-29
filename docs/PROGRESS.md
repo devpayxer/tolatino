@@ -20,6 +20,12 @@ _Actualizado: 28 nov 2026 (noche: ver el primer punto de «Estado»). Antes: 28 
   `claude/*` viejas siguen existiendo pero no se usan.
 
 ## Estado
+- **29 nov (tarde, 3) · `main` = `pruebas` = ffd5c6c (0252 + 0253), servido y con `main` en verde; subiendo 0254.** **0254** (Opus,
+  revisado por Fable + sus menores hechos por el orquestador): la fusión en cadena deja de contar los votos de toda la persona (con los puntos
+  revertidos una vez); la cuenta que queda no vota ni reporta lo de su fusionada; el reporte del sistema ya no ocupa el lugar de quien aplicó la
+  fusión; un barrido purga las fusionadas que la app anterior dejó sin purgar (la señalada que no se purga hace fallar la tarea y lo dice). huerf9b
+  toma su tabla de pasadas (un 42/56 que no se reprodujo). En curso: las llaves de texto dentro de la base (Opus, 0255) y el aviso de poco disco
+  en el corredor (Sonnet; el disco se llenó una vez hoy y se liberó).
 - **29 nov (tarde, 2) · `main` = `pruebas` = e9a7101 (0249–0251), servido y con `main` en verde; subiendo 0252 + 0253.** **0252** (encargo
   de Sonnet, revisado por Opus + cuatro menores hechos por el orquestador): las uniones de una llave con una columna de texto (Auditoría, Colas,
   línea de tiempo, fotos privadas) buscan por la llave primaria con `uuid_o_nulo` / `entero_o_nulo`, que aceptan exactamente la forma de `id::text`;
