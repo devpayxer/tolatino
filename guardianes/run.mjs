@@ -16589,6 +16589,34 @@ const guardianes = {
     }
   },
 
+  /* 29 nov · migracionRenumerada (revisión de Fable de 1db75d7): la migración del aviso después del plan del Hogar se renumeró de 0250 a 0251 (la 0250
+     pasó a ser la de huérfanas del almacén, que entra antes) y la prueba al revés alrevesFalloUnaVez siguió leyendo el nombre viejo: reventaba con ENOENT
+     antes de su primer caso, mientras los guardianes ya veían la 0251. La clase: código, pruebas, scripts o el CI que citan una migración por un nombre
+     que ya no existe mientras el MISMO nombre existe con otro número (una renumeración que no llegó a todas partes). Las migraciones de mentira que
+     siembran las pruebas al revés (0999_…, 9999_…) no chocan con ningún nombre real y no cuentan; la semilla de pruebas (infra/pruebas/semilla) tiene su
+     propia numeración y sus nombres también son reales. Al revés: alrevesMigrRenumerada. */
+  migracionRenumerada() {
+    const G = "migracionRenumerada", DIR = "packages/db/migrations", SEM = "infra/pruebas/semilla"; // la semilla de pruebas lleva su propia numeración
+    const de = (d) => readdirSync(d).filter((x) => /^\d{4}_[A-Za-z0-9_]+\.sql$/.test(x));
+    const migr = de(DIR), reales = new Set([...migr, ...de(SEM)]);
+    const porNombre = new Map(migr.map((x) => [x.slice(5), x]));
+    if (migr.length < 200) return falla(G, DIR, 0, `solo veo ${migr.length} migraciones: el guardián no está mirando la carpeta de verdad`);
+    for (const f of archivos.filter((x) => /^(apps|packages|pruebas|guardianes|scripts|infra|\.github)\//.test(x) && /\.(cjs|mjs|js|ts|tsx|sh|ya?ml|json|sql)$/.test(x) && existsSync(x))) {
+      // Solo el código: un comentario que recuerda el nombre viejo (la semilla 0063 dice «el plan la llamaba 0056_…») no lee nada. Los comentarios se
+      // vuelven espacios (las líneas no se mueven).
+      const blanco = (x) => x.replace(/[^\n]/g, " "), r = readFileSync(f, "utf8");
+      const t = /\.sql$/.test(f) ? r.replace(/--[^\n]*/g, blanco)
+        : /\.(sh|ya?ml)$/.test(f) ? r.replace(/^[ \t]*#[^\n]*/gm, blanco)
+        : /\.json$/.test(f) ? r : r.replace(/\/\*[\s\S]*?\*\//g, blanco).replace(/(^|[^:"'`\\])\/\/[^\n]*/g, (x, y) => y + blanco(x.slice(y.length)));
+      for (const m of t.matchAll(/(?<![0-9A-Za-z_])(\d{4})_([A-Za-z0-9_]+\.sql)\b/g)) {
+        const n = `${m[1]}_${m[2]}`;
+        if (reales.has(n)) continue;
+        const otro = porNombre.get(m[2]);
+        if (otro) falla(G, f, t.slice(0, m.index).split("\n").length, `cita ${n}, que no existe: esa migración se renumeró a ${otro} (cámbialo aquí también)`);
+      }
+    }
+  },
+
   /* 29 nov · guardianLoteSePrepara: el modo en lote (`run.mjs --solo X --servir`, pruebas/lib/guardian-lote.cjs) deja un proceso por guardián. Si uno arrancara con un defecto
      ya sembrado (la primera vez que un caso lo pide), se quedaría con el árbol roto en lo que run.mjs calcula una vez al cargar (CMS, SUBIR, BATERIA, módulos) y los
      casos siguientes caerían por el defecto del primero: «cazados» en falso, un al revés en verde que no prueba nada. Por eso (1) `preparar(guardianes, cwd)` arranca los
