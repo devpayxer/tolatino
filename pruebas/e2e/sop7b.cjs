@@ -112,8 +112,17 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAQ0lEQVR
   ok(/VENCIDO · (hace|ahora)/.test(t + (await (async () => { await p.goto(B + '/admin/soporte?q=' + TK2); const x = await texto(p); await p.goto(B + '/admin/soporte'); return x; })())) && /vence /.test(tk), 'la cola dice el plazo: «vence …» (el caso nuevo) y «VENCIDO» (los viejos)');
   await p.goto(B + '/admin'); await p.getByText('Soporte', { exact: true }).first().click();
   ok(await espera(async () => new URL(p.url()).pathname === '/admin/soporte'), 'el menú «Soporte» lleva a /admin/soporte');
-  await p.goto(B + '/admin/colas?cola=ticket');
-  ok((await texto(p)).includes(TK1), 'Colas › «Soporte · casos» también lo muestra');
+  // 29 nov · La cola va por páginas (50 casos, ordenados por lo vencido que están): con muchos casos abiertos en la base (374 con los de otras pruebas) el caso
+  // nuevo cae fuera de la primera. Se pasa por las páginas que dice el propio paginador («1–50 · 374») hasta verlo; si en ninguna sale, la prueba cae.
+  const enCola = async (cola, num) => {
+    await p.goto(B + `/admin/colas?cola=${cola}`);
+    let tx = await texto(p);
+    if (tx.includes(num)) return 1;
+    const pg = /(\d+)–(\d+) · (\d+)/.exec(tx), paginas = pg ? Math.ceil(Number(pg[3]) / (Number(pg[2]) - Number(pg[1]) + 1)) : 1;
+    for (let n = 2; n <= paginas; n++) { await p.goto(B + `/admin/colas?cola=${cola}&pag=${n}`); tx = await texto(p); if (tx.includes(num)) return n; }
+    return 0;
+  };
+  ok((await enCola('ticket', TK1)) > 0, 'Colas › «Soporte · casos» también lo muestra');
   await p.goto(B + `/admin/soporte?caso=${TK1}`);
   await p.waitForSelector(`[data-tk-abierto="${TK1}"]`);
   t = await texto(p);

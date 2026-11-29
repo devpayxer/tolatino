@@ -1,6 +1,6 @@
 {
  "nota": "Generado por scripts/ci/repartir.mjs --alreves (no se edita a mano). Duraciones del carril «al revés» (s): pruebas/correr.mjs --grupo alreves --parte i/n reparte por tiempo con ellas; guardián dirigidaEnPartes.",
- "fuente": "alreves9bfusion medida el 29 nov (corredor local: 62 casos, los de fusion9b contra la base)",
+ "fuente": "alreves9bfusion medida el 29 nov (corredor local: 103 casos; los de fusion9b contra la base corren solo hasta su sección, --solo)",
  "seg": {
   "alreves19caben": 2,
   "alreves5a": 2,
@@ -45,7 +45,7 @@
   "alreves9b1": 2,
   "alreves9b2": 25,
   "alreves9b3": 14,
-  "alreves9bfusion": 123,
+  "alreves9bfusion": 168,
   "alreves9bindice": 6,
   "alreves9bpurga": 9,
   "alreves9c": 7,
@@ -162,6 +162,7 @@
   "alrevesPortadaCategoria": 9,
   "alrevesRenglon": 1,
   "alrevesReparto": 16,
+  "alrevesResenaNoDelPropio": 120,
   "alrevesSeguro": 2,
   "alrevesSinFotosAjenas": 9,
   "alrevesSinTextoEnLlave": 133,
@@ -178,7 +179,6 @@
   "seguro9z": 0,
   "textos": 20,
   "tub9b": 1,
-  "zip9tpartes": 5,
-  "alrevesResenaNoDelPropio": 120
+  "zip9tpartes": 5
  }
 }

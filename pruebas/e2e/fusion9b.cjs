@@ -24,12 +24,25 @@
 //      sanciones de H (sus_cuentas) trae las de D y E; aplicarSancion a D falla claro con la cuenta que quedó y no deja nada; el archivo de H
 //      (datosDeCuenta + armarZip, los reales) trae cuenta-fusionada-1/ (D) y cuenta-fusionada-2/ (E), solo con sus partes que traen algo.
 // Uso: node pruebas/e2e/fusion9b.cjs   (DATABASE_URL de $PRUEBAS_SECRETOS, como las demás; no necesita el servidor). Al revés: alreves9bfusion.
+// 29 nov · `--solo <sección>[,<sección>…]` (secciones: 0, 1, 2, 2b, 3, 4, 5, las de abajo): corre ESA sección y lo que necesita antes y se detiene (las
+//   secciones 0 a 4 comparten una transacción y su estado: cada una necesita las anteriores, que corren y comprueban como siempre; lo que viene
+//   DESPUÉS no corre). La 5 no necesita nada y solo corre si se pide. Para qué: la prueba al revés (alreves9bfusion) rompe una cosa y espera UNA
+//   comprobación; cada caso declara la sección donde sale y corre solo hasta ahí (de ~4,7 s a ~0,7-3,9 s por caso). Sin `--solo`, la prueba hace TODO,
+//   igual que siempre, y es la que corre el CI y la que cierra el al revés.
 const ENT = require('../lib/entorno.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 if (!process.env.DATABASE_URL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
 
 let fallas = 0, checks = 0;
+// --solo: las secciones en el orden en que corren. 0 a 4 (índices 0 a 5) comparten transacción; la 5 es aparte.
+const SECCIONES = ['0', '1', '2', '2b', '3', '4', '5'];
+const iSolo = process.argv.indexOf('--solo');
+const SOLO = iSolo < 0 ? null : String(process.argv[iSolo + 1] ?? '').split(',').filter(Boolean);
+if (SOLO && (!SOLO.length || SOLO.some((s) => !SECCIONES.includes(s)))) { console.error(`✗ --solo pide una o más secciones de ${SECCIONES.join(', ')} (separadas por coma); recibió «${process.argv[iSolo + 1] ?? ''}»`); process.exit(2); }
+const HASTA = SOLO ? Math.max(-1, ...SOLO.filter((s) => s !== '5').map((s) => SECCIONES.indexOf(s))) : 5; // última sección de la transacción que corre
+const PARAR = Symbol('fin de --solo');
+const parar = (s) => SOLO && SECCIONES.indexOf(s) >= HASTA; // al final de la sección s: ¿ya no hace falta seguir?
 const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}`); } };
 
 // ── Los módulos reales: la base, el mapa (con su JSON) y la fusión ──
@@ -147,6 +160,7 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
 (async () => {
   const c = await db.connect();
   try {
+    if (HASTA < 0) throw PARAR; // solo la 5: nada de la transacción
     await c.query('begin');
     const q = (s, v = []) => c.query(s, v), q1 = async (s, v = []) => (await c.query(s, v)).rows[0];
 
@@ -174,6 +188,7 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
     for (const k of Object.keys(COL)) if (!mover.includes(k)) viejas.push(`${k} (no es una fila «mover» del mapa)`);
     ok(!faltan.length, `cada columna de relación de una tabla «mover» dice qué pasa cuando apunta a la cuenta que queda${faltan.length ? `; sin decidir: ${faltan.join(', ')}` : ''}`);
     ok(!viejas.length, `CON_LA_OTRA no nombra columnas ni tablas que no existen${viejas.length ? `: ${viejas.join(', ')}` : ''}`);
+    if (parar('0')) throw PARAR;
 
     // ── 1 · Las cuentas y lo de cada tabla ──
     console.log('1 · Dos cuentas (D se va, H queda) y lo de D en cada tabla del mapa');
@@ -233,6 +248,7 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
     for (const u of ['D', 'H', 'X', 'B']) antes[u] = await q1(CIFRAS, [x[u]]);
     ok(['D', 'H', 'X', 'B'].every((u) => antes[u].followers_n === antes[u].followers_real && antes[u].following_n === antes[u].following_real && antes[u].posts_n === antes[u].posts_real && antes[u].answers_best_n === antes[u].answers_best_real),
       `antes de fusionar, las cifras de la Comunidad de cada persona son las de sus filas (D sigue a ${antes.D.following_n}, publicó ${antes.D.posts_n}, ${antes.D.answers_best_n} mejores respuestas)`);
+    if (parar('1')) throw PARAR;
 
     // ── 2 · Fusionar D → H, en esta transacción ──
     console.log('2 · fusionar(D → H) y tabla por tabla');
@@ -315,6 +331,7 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
       'el seguimiento de la que queda a Z se cae con el bloqueo copiado, como al bloquear (queda anotado para volver si se desbloquea)');
     ok(await bq(x.D, x.H, 'mute') === 1 && !(await q1(`select 1 as x from user_blocks where user_id = $1 and target_user_id = $1`, [x.H])), 'el silencio entre las dos cuentas no se copia (nadie se silencia a sí mismo)');
     ok(am && mover.every((k) => !filas.some((f) => f.k === k && !f.queda && !f.choque) || am.tables[k] >= 1), 'account_merges.tables anota cada tabla que se movió');
+    if (parar('2')) throw PARAR;
 
     // ── 2b · Lo que sigue a la persona (0244) ──
     console.log('2b · Lo que otras personas tienen con D, lo que D le dio a H, la reseña de conflicto de interés, la cadena, la sanción y el archivo');
@@ -373,6 +390,7 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
       ok(J('cuenta-fusionada-1/sanciones').length === 1 && J('cuenta-fusionada-2/sanciones').length === 1 && /cuenta-fusionada-1\/, cuenta-fusionada-2\/…: lo que quedó en tus otras cuentas/.test(z['LEEME.txt'].toString('utf8')),
         'sus sanciones van en su carpeta y el LEEME explica las carpetas de las cuentas fusionadas (ES/EN)');
     }
+    if (parar('2b')) throw PARAR;
 
     // ── 3 · Las cifras ──
     console.log('3 · Las cifras de cada persona después');
@@ -392,6 +410,7 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
     for (const u of ['D', 'H']) st2[u] = await q1(`select pedidos, citas, reportes from user_stats_cache where user_id = $1`, [x[u]]);
     ok(JSON.stringify(st) === JSON.stringify(st2) && st.H.pedidos === 2 && st.H.reportes === 1 && st.D.pedidos === 0,
       `user_stats_cache de D y H ya es lo que calcula user_stats_refresh: H con sus 2 pedidos y el reporte de lo que pasó; D sin pedidos (${JSON.stringify(st)})`);
+    if (parar('3')) throw PARAR;
 
     // ── 4 · La base tampoco lo deja ──
     console.log('4 · La base tampoco lo deja (0240), ni dentro de la fusión');
@@ -432,19 +451,21 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
       const [p3, q3] = [await cifra(P), await cifra(Q)];
       ok(p3.following_n === 0 && p3.posts_n === 0 && q3.following_n === 1 && q3.posts_n === 1, 'com_perfil_recalcular deja las cifras de las dos cuentas como sus filas');
     }
-  } catch (e) { ok(false, `excepción: ${e && e.stack || e}`); }
+  } catch (e) { if (e !== PARAR) ok(false, `excepción: ${e && e.stack || e}`); }
   finally { await c.query('rollback').catch(() => undefined); c.release(); }
 
   // ── 5 · Fuera de una transacción: lanza antes de nada ──
-  console.log('5 · Fuera de una transacción');
-  const s = await db.connect();
-  try {
-    let msg = 'no lanzó';
-    try { const r = await F.fusionar(s, { desde: crypto.randomUUID(), hacia: crypto.randomUUID(), pidio: crypto.randomUUID(), aprobo: crypto.randomUUID(), motivo: 'Prueba fusion9b', cambio: null }); msg = `devolvió ${JSON.stringify(r)}`; }
-    catch (e) { msg = e.message; }
-    ok(/va dentro de una transacción/.test(msg) && /No se movió nada/.test(msg), `fusionar sin transacción lanza un error claro antes de nada (${msg.slice(0, 90)})`);
-  } finally { s.release(); }
+  if (!SOLO || SOLO.includes('5')) {
+    console.log('5 · Fuera de una transacción');
+    const s = await db.connect();
+    try {
+      let msg = 'no lanzó';
+      try { const r = await F.fusionar(s, { desde: crypto.randomUUID(), hacia: crypto.randomUUID(), pidio: crypto.randomUUID(), aprobo: crypto.randomUUID(), motivo: 'Prueba fusion9b', cambio: null }); msg = `devolvió ${JSON.stringify(r)}`; }
+      catch (e) { msg = e.message; }
+      ok(/va dentro de una transacción/.test(msg) && /No se movió nada/.test(msg), `fusionar sin transacción lanza un error claro antes de nada (${msg.slice(0, 90)})`);
+    } finally { s.release(); }
+  }
   await db.end().catch(() => undefined);
-  console.log(`\n${fallas ? '✗' : '✓'} fusion9b: ${checks - fallas}/${checks}`);
+  console.log(`\n${fallas ? '✗' : '✓'} fusion9b${SOLO ? ` --solo ${SOLO.join(',')} (solo esas secciones y lo que necesitan; la prueba entera es sin --solo)` : ''}: ${checks - fallas}/${checks}`);
   process.exit(fallas ? 1 : 0);
 })();
