@@ -20,6 +20,10 @@ calefacción en octubre y aire en abril), cobrada cada mes con tu tarjeta.
   que tocan. Necesitas tu cuenta de cobro conectada (Cobros y plan) para ofrecer planes en la app.
 - Si el banco del cliente pide que confirme el cobro del mes, su fila dice **«COBRO · ESPERA SU BANCO»** hasta que lo confirma (se
   cobra y vuelve a «ACTIVO») o vence (cuenta como un cobro que no pasó: «COBRO PENDIENTE» con su reintento). Desde el 29 nov.
+- Si tu cuenta de cobro no está conectada (o Stripe la tiene sin poder cobrar) cuando toca el cobro del mes de un plan, ese plan **espera tu cuenta**: no se
+  cobra nada, su próxima visita se quita y no hay visitas hasta que la conectes. Te llega **«Conecta tu cuenta de cobro»** con el enlace a Cobros y plan y la
+  fila del plan dice **«SIN CUENTA DE COBRO»**. Al cliente no se le cuenta como un rechazo de su banco. En cuanto la conectas, el plan sigue solo: su
+  próxima visita entra a Hoy y ese día se cobra. Desde el 29 nov.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -34,11 +38,13 @@ calefacción en octubre y aire en abril), cobrada cada mes con tu tarjeta.
 | Pausas un mes | Igual que saltar, y el plan dice «En pausa» hasta la fecha en que vuelve (o hasta que toques «Reanudar»). |
 | Cancelas | No se cobra el mes siguiente y la próxima visita se quita. |
 | El negocio no cobra en la app | No se puede empezar el plan en la app: hay que llamarlo. |
+| El negocio todavía no tiene conectada su cuenta de cobro cuando toca el cobro del mes | No es tu banco ni tu tarjeta, y no cuenta como un cobro que no pasó. Tu plan queda **en espera**: no se cobra nada y no hay visitas (la próxima se quita) hasta que el negocio conecte su cuenta. Te llega **«Tu plan está en espera»**: no tienes que hacer nada. Tu plan dice «EN ESPERA · El negocio todavía no puede cobrar tu plan» (sin «Reanudar» ni «Cambiar la tarjeta»: no son tuyos). Cuando el negocio la conecta, el plan sigue solo: te llega **«Tu plan sigue»** con el día de tu próxima visita, y ese día se cobra el mes. Si prefieres no esperar, puedes cancelar el plan. Desde el 29 nov (antes te decía «Tu banco rechazó el cobro»). |
 | Ya tienes ese plan | No deja empezarlo dos veces. |
 
 ## Preguntas frecuentes
 **¿Me llegó «Tu banco pide confirmar el cobro de tu plan»: me cobraron?** Todavía no: confírmalo desde el aviso o tu plan y el mes queda cobrado; si no, no se cobra nada y te decimos lo que sigue.
 **¿Por qué no puedo cambiar la tarjeta ahora?** Porque el cobro del mes está esperando a tu banco (o va en camino) con la tarjeta de antes. Confírmalo o deja que venza (no se cobra nada) y después la cambias.
+**Mi plan dice «En espera»: ¿qué hago?** Nada: el negocio todavía no puede cobrar en la app. No se te cobra ni hay visitas mientras tanto, y te avisamos cuando siga. Si quieres, escríbele al negocio o cancela el plan.
 **¿Cuándo me cobran?** El día de tu primera visita y después cada mes ese mismo día del mes. **¿Cobran si no hay visita?**
 Si saltas o pausas, no. **¿Puedo cambiar el día?** Cancela y empieza otra vez con el día nuevo (o escríbele al negocio).
 
@@ -67,6 +73,10 @@ conditioning in April), charged every month to your card.
   are due. You need your payout account connected (Payouts and plan) to offer plans in the app.
 - If the customer's bank asks them to confirm the monthly charge, their row says **«CHARGE · AWAITING THEIR BANK»** until they confirm it (it is
   charged and goes back to «ACTIVE») or it expires (it counts as a charge that did not go through: «CHARGE PENDING» with its retry). Since Nov 29.
+- If your payout account is not connected (or Stripe has it unable to charge) when a plan's monthly charge is due, that plan **waits for your account**:
+  nothing is charged, its next visit is removed and there are no visits until you connect it. You get **«Connect your payout account»** with the link to
+  Payouts and plan, and the plan's row says **«NO PAYOUT ACCOUNT»**. It does not count against the customer as a decline from their bank. As soon
+  as you connect it, the plan continues by itself: its next visit enters Today and it is charged that day. Since Nov 29.
 
 ### What happens in each case
 | Case | What happens |
@@ -81,11 +91,13 @@ conditioning in April), charged every month to your card.
 | You pause a month | Same as skipping, and the plan says "Paused" until the date it returns (or until you tap "Resume"). |
 | You cancel | The following month is not charged and the next visit is removed. |
 | The business does not take payments in the app | The plan cannot be started in the app: you have to call them. |
+| The business has not connected its payout account yet when the monthly charge is due | It is not your bank or your card, and it does not count as a charge that did not go through. Your plan is **on hold**: nothing is charged and there are no visits (the next one is removed) until the business connects its account. You get **«Your plan is on hold»**: you do not need to do anything. Your plan says «ON HOLD · The business cannot charge your plan yet» (without «Resume» or «Change the card»: they are not yours). When the business connects it, the plan continues by itself: you get **«Your plan continues»** with the day of your next visit, and the month is charged that day. If you prefer not to wait, you can cancel the plan. Since Nov 29 (before, it told you «Your bank declined the charge»). |
 | You already have that plan | It does not let you start it twice. |
 
 ### FAQ
 **I got «Your bank asks you to confirm your plan charge»: was I charged?** Not yet: confirm it from the notice or your plan and the month is charged; otherwise nothing is charged and we tell you what comes next.
 **Why can't I change the card right now?** Because the monthly charge is waiting for your bank (or is on its way) with the previous card. Confirm it or let it expire (nothing is charged) and then change it.
+**My plan says «On hold»: what do I do?** Nothing: the business cannot charge in the app yet. You are not charged and there are no visits meanwhile, and we will let you know when it continues. If you want, write to the business or cancel the plan.
 **When am I charged?** On the day of your first visit and then every month on that same day of the month. **Do they charge if there is no visit?**
 If you skip or pause, no. **Can I change the day?** Cancel and start again with the new day (or write to the business).
 

@@ -77,6 +77,11 @@ preguntar a Stripe ahora, elegir cuál vale) con «Transacciones: aprobar». Ver
   la renovación sola de un patrocinio): se reintenta 5 veces, cada vez más espaciado (1, 5, 15 y 30 minutos), y si no llega la alerta dice cuánto y de qué
   es, y cuántas horas le quedan para confirmarlo: díselo tú (si no lo confirma a tiempo, no se cobra nada). También llega, una vez, si el aviso no se pudo
   armar porque lo que se paga ya no existe. Se cierra sola cuando esa confirmación se cierra (confirmada, rechazada o vencida).
+- **Negocio con planes y sin cuenta de cobro** (desde el 29 nov): llegó el cobro del mes de un plan del Hogar y el negocio no tiene su cuenta de cobro
+  conectada (o Stripe no la deja cobrar). Sus planes esperan sin visitas ni cobros (al cliente no se le cuenta como un rechazo de su banco) y al negocio y al
+  cliente ya les llegó su aviso. Una por negocio mientras tenga planes esperando (los que empiezan a esperar después se suman a ella sin otro aviso): si no
+  la conecta, llámalo. Se cierra sola cuando ningún plan del negocio espera (la conectó y siguieron, o se cancelaron). En Transacciones › Planes, cada uno
+  dice «en espera: el negocio no tiene su cuenta de cobro conectada».
 - **Devolución de boletos que Stripe dio por fallida**: la alerta dice la orden, quién pagó y los códigos de los boletos. Los boletos siguen devueltos
   (no entran: no se reponen solos), el cobro vuelve a tener ese saldo y la cancelación del evento deja de contarlo como devuelto. Decide con la persona si
   se le devuelve otra vez o se le repone el boleto (hoy, por fuera de la app: la acción todavía no existe).
@@ -300,6 +305,11 @@ Míralo en Stripe por el negocio y la fecha y anótalo con «Me hago cargo».
   and what for, and how many hours are left to confirm it: tell them yourself (if it is not confirmed in time, nothing is charged). It also arrives, once,
   if the notice could not be built because what is being paid for no longer exists. It closes by itself when that confirmation closes (confirmed,
   declined or expired).
+- **Business with plans and no payout account** (since 29 Nov): a Home plan's monthly charge came due and the business has no payout account connected
+  (or Stripe does not let it charge). Its plans wait with no visits or charges (it does not count against the customer as a decline from their bank) and the
+  business and the customer already got their notice. One per business while it has plans waiting (plans that start waiting later join it without another
+  notice): if it does not connect it, call them. It closes by itself when none of the business's plans is waiting (it connected it and they continued, or
+  they were cancelled). In Transactions › Plans, each one says «on hold: the business has no payout account connected».
 - **Ticket refund Stripe marked as failed**: the alert names the order, who paid and the ticket codes. The tickets stay refunded (no entry: they are not
   reissued by themselves), the charge has that balance again and the event cancellation stops counting it as refunded. Decide with the person whether to
   refund again or reissue the ticket (for now, outside the app: the action does not exist yet).
