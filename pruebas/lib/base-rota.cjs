@@ -15,21 +15,26 @@ const aplicar = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d to
 /** Antes de romper la base: la marca con lo que la devuelve ({ migraciones: [rutas del repo], sql }). */
 function marcar(suite, como) {
   fs.mkdirSync(DIR, { recursive: true });
-  fs.writeFileSync(archivo(suite), JSON.stringify({ suite, migraciones: como.migraciones ?? [], sql: como.sql ?? '', en: new Date().toISOString() }));
+  fs.writeFileSync(archivo(suite), JSON.stringify({ suite, pid: process.pid, migraciones: como.migraciones ?? [], sql: como.sql ?? '', en: new Date().toISOString() }));
 }
 /** Después de devolverla. */
 function quitar(suite) { try { fs.unlinkSync(archivo(suite)); } catch { /* ya no estaba */ } }
+/* La suite que dejó la marca sigue viva: rompió la base A PROPÓSITO y es ella quien corre ahora la prueba (fusion9b, nota9u2) para ver que lo caza;
+   devolverla ahí curaría el defecto antes de mirarlo y el caso saldría «no cazado». Solo se devuelve la de una suite que ya no está (cortada). */
+const vivo = (pid) => { if (!pid) return false; try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 /** Quien usa la base: devuelve lo que una suite cortada a mitad dejó roto en ESTA base (su contenedor), y lo dice. → cuántas devolvió. */
 function devolver(decir = (l) => console.log(l)) {
-  let marcas = [];
+  let marcas = [], n = 0;
   try { marcas = fs.readdirSync(DIR).filter((f) => f.startsWith(`${ENT.DB}-`) && f.endsWith('.json')).sort(); } catch { return 0; }
   for (const f of marcas) {
     const m = JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8'));
+    if (vivo(m.pid)) continue;
+    n++;
     for (const r of m.migraciones) aplicar(fs.readFileSync(path.join(ENT.RAIZ, r), 'utf8'));
     if (m.sql) aplicar(m.sql);
     fs.unlinkSync(path.join(DIR, f));
     decir(`  ! la base quedó rota por ${m.suite}, cortada a mitad (${m.en}): la devolví (${[...m.migraciones.map((r) => path.basename(r)), ...(m.sql ? ['su SQL'] : [])].join(', ')})`);
   }
-  return marcas.length;
+  return n;
 }
 module.exports = { marcar, quitar, devolver, DIR };

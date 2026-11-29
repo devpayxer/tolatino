@@ -14772,6 +14772,8 @@ const guardianes = {
     const br = sinComent(BRF);
     if (!/const DIR = path\.join\(ENT\.S, 'base-rota'\);/.test(br) || !/for \(const r of m\.migraciones\) aplicar\(/.test(br) || !/if \(m\.sql\) aplicar\(m\.sql\);/.test(br) || !/fs\.unlinkSync\(path\.join\(DIR, f\)\);\s*decir\(/.test(br))
       falla(G, BRF, 0, "la marca de la base rota vive fuera del repo ($PRUEBAS_SALIDA/base-rota) y devolver() aplica sus migraciones y su SQL, la quita y lo dice");
+    if (!/JSON\.stringify\(\{ suite, pid: process\.pid, /.test(br) || !/if \(vivo\(m\.pid\)\) continue;/.test(br))
+      falla(G, BRF, 0, "devolver() no toca la base que rompió una suite que sigue VIVA (la marca lleva su pid): es ella quien corre la prueba para ver que caza el defecto, y devolverla ahí lo curaría antes de mirarlo");
     let n = 0;
     for (const f of archivos.filter((x) => /^pruebas\/alreves\/[^/]+\.cjs$/.test(x))) {
       const t = sinComent(f);

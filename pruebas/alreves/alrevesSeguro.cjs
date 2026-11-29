@@ -31,6 +31,7 @@ const casos = [
   ["pruebas/e2e/nota9u2.cjs", "require('../lib/base-rota.cjs').devolver();\n", "", "alrevesDevuelveLaBase"],
   ["pruebas/lib/base-rota.cjs", "    if (m.sql) aplicar(m.sql);\n", "", "alrevesDevuelveLaBase"],
   ["pruebas/lib/base-rota.cjs", "const DIR = path.join(ENT.S, 'base-rota');", "const DIR = path.join(ENT.RAIZ, 'base-rota');", "alrevesDevuelveLaBase"],
+  ["pruebas/lib/base-rota.cjs", "    if (vivo(m.pid)) continue;\n", "", "alrevesDevuelveLaBase"],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {
