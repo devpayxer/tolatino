@@ -59,8 +59,19 @@ export const COLA_AYUDA_SQL = `(select case when h.reason in ('ver', 'mudar') or
   from help_requests h join businesses b on b.id = h.business_id where h.id = $1::text::bigint)`;
 /* Las colas que muestran una ayuda (help_request). */
 export const COLAS_AYUDA: Cola[] = ["sop", "cuidado", "salir", "estafa"];
-/* El plazo de cada cola en una consulta: el de Configuración cuando lo tiene (el servidor pasa su cfgSql). */
-export const slaCase = (cfg: (k: ClaveCola) => string) => `case q.queue ${Object.entries(COLAS).map(([k, v]) => `when '${k}' then ${v.slaSql ?? (v.slaCfg ? cfg(v.slaCfg) : v.sla)}`).join(" ")} else 24 end`;
+/* El plazo de cada cola en una consulta: el de Configuración cuando lo tiene (el servidor pasa su cfgSql).
+   29 nov (LAUNCH 9b «Llaves de texto, lo que quedó fuera del punto (2)» (a)) · Cada valor de Configuración va dentro de «(select …)»: Postgres lo lee
+   UNA vez por consulta (InitPlan) y no una vez por fila. cfg_int es plpgsql con un bloque de excepción (una subtransacción por llamada), y la lista de
+   Colas, sus cuentas, el contador de la barra y «Tomar siguiente» evaluaban el plazo en cada caso abierto y en cada sitio donde va (la columna,
+   «Vencidos», el orden): con 3 400 abiertos, 37 ms solo las cuentas (medido; LAUNCH). Con `unido` (el alias de uneTicket en la misma consulta), la cola
+   «ticket» mide contra su caso de Soporte por esa unión, una vez por fila, y no con la subconsulta de slaSql en cada sitio. Guardián plazoUnaVezPorConsulta. */
+export const slaCase = (cfg: (k: ClaveCola) => string, unido?: string) =>
+  `case q.queue ${Object.entries(COLAS).map(([k, v]) => `when '${k}' then ${k === "ticket" && unido ? `${unido}.h` : v.slaSql ?? (v.slaCfg ? `(select ${cfg(v.slaCfg)})` : v.sla)}`).join(" ")} else 24 end`;
+/* La unión del plazo de la cola «ticket» (alias `a`; su columna h, la misma cuenta que slaSql): su caso de Soporte por la llave primaria, solo en una
+   fila de esa cola (en las demás no se busca nada). «lateral … limit 1»: Postgres no la aplana en una unión que podría leer support_cases entera por
+   hash; queda una búsqueda por la llave por caso abierto. Sin caso, h es NULL, como la subconsulta. */
+export const uneTicket = (a: string) =>
+  `left join lateral (select greatest(extract(epoch from sct.sla_due_at - q.opened_at) / 3600.0, 0.1) as h from support_cases sct where q.queue = 'ticket' and sct.id = entero_o_nulo(q.subject_id) limit 1) ${a} on true`;
 /* 9n · Los roles de fábrica de cada cola (COLAS[…].roles) solo sembraron queue_roles en 0144; quién ve qué lo decide la base (Staff.colas). */
 /* Envejecimiento contra el plazo (qCard / wait del prototipo). */
 export function espera(abierto: string | Date, sla: number, ahora = Date.now()) {
