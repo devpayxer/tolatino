@@ -20,6 +20,11 @@ _Actualizado: 28 nov 2026 (noche: ver el primer punto de «Estado»). Antes: 28 
   `claude/*` viejas siguen existiendo pero no se usan.
 
 ## Estado
+- **29 nov (tarde, 4) · `main` = `pruebas` = 42b4ae2 (0254), servido y con `main` en verde; subiendo 0255.** **0255** (Opus, revisado por
+  Fable, que comparó viejo contra nuevo en 19 057 apelaciones y 388 personas sin una diferencia): el reporte que entra ya no recorre la tabla de
+  publicaciones o comentarios entera (220 ms → 2–5 ms), las cifras de una persona cuentan por índice (38 ms → 2 ms) y apelar una foto deja de leer
+  `com_posts` entera (110–255 ms → <1 ms); el guardián `llaveSinTexto` mira también las funciones y vistas de la base. En curso: el aviso de poco
+  disco del corredor (Sonnet, con los arreglos de la revisión de Opus; sube aparte, es herramienta).
 - **29 nov (tarde, 3) · `main` = `pruebas` = ffd5c6c (0252 + 0253), servido y con `main` en verde; subiendo 0254.** **0254** (Opus,
   revisado por Fable + sus menores hechos por el orquestador): la fusión en cadena deja de contar los votos de toda la persona (con los puntos
   revertidos una vez); la cuenta que queda no vota ni reporta lo de su fusionada; el reporte del sistema ya no ocupa el lugar de quien aplicó la
