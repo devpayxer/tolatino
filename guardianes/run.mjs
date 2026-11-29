@@ -3022,10 +3022,11 @@ const guardianes = {
   apelacionOtraPersona() {
     const G = "apelacionOtraPersona", M = "packages/db/migrations/0100_moderacion_apelaciones.sql", AP = "apps/web/lib/apelaciones.ts";
     if (!existsSync(M) || !existsSync(AP)) return;
-    const m = readFileSync(M, "utf8");
-    if (!/if old\.sanctioned_by is not null and new\.decided_by = old\.sanctioned_by then raise exception/.test(m)) falla(G, M, 0, "appeals_antes debe rechazar que decida quien sancionó");
-    if (!/if new\.decided_by = old\.user_id then raise exception/.test(m)) falla(G, M, 0, "appeals_antes debe rechazar que decida quien apela");
-    if (!/new\.sanctioned_by := x\.por;/.test(m)) falla(G, M, 0, "appeals_antes debe poner sanctioned_by desde la fuente (no la app)");
+    // 29 nov (0255) · Lo del disparador, en su definición VIVA (la última que lo reemplaza: 0100 → 0106 → 0196 → 0255), no en la de la 0100.
+    const m = readFileSync(M, "utf8"), an = ultimaFn("appeals_antes"), MV = "packages/db/migrations (la última appeals_antes)";
+    if (!/if old\.sanctioned_by is not null and new\.decided_by = old\.sanctioned_by then raise exception/.test(an)) falla(G, MV, 0, "appeals_antes debe rechazar que decida quien sancionó");
+    if (!/if new\.decided_by = old\.user_id then raise exception/.test(an)) falla(G, MV, 0, "appeals_antes debe rechazar que decida quien apela");
+    if (!/new\.sanctioned_by := x\.por;/.test(an)) falla(G, MV, 0, "appeals_antes debe poner sanctioned_by desde la fuente (no la app)");
     if (!/check \(decided_by is null or sanctioned_by is null or decided_by <> sanctioned_by\)/.test(m)) falla(G, M, 0, "appeals sin el check decided_by <> sanctioned_by");
     const b = cuerpoFn(sinComent(AP), "decidirApelacion"), iC = b.search(/if \(a\.por === staffId\) return \{ err:/), iU = b.search(/update appeals set status/);
     if (iC < 0 || iU < 0 || iC > iU) falla(G, AP, 0, "decidirApelacion debe rechazar a quien sancionó antes de decidir");
