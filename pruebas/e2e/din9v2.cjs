@@ -209,12 +209,21 @@ const REPLICA = 'set session_replication_role = replica; ';
       const PMX = tarjeta(tel, '0408', { predeterminada: false });
       const S = patrocinio(BP, "now() - interval '7 days'", "now() - interval '1 minute'", 'activo', true, PMX);
       cobro(S, BP, 1500, PMX);
-      sql(PUESTOS0 ? `update platform_config set value = '1' where key = 'patrocinio_puestos'` : `insert into platform_config (key, value) values ('patrocinio_puestos', '1')`);
-      await barrido();
-      ok(sql(`select status from sponsorships where id = ${S}`) === 'activo' && sql(`select count(*) from offsession_charges where kind = 'patrocinio_negocio' and ref_id = '${S}' and status = 'pending' and sent_at is not null`) === '1', 'Stripe no contestó: el patrocinio sigue igual y la renovación queda en camino (mandada)');
-      // Mientras tanto otro negocio de la categoría toma el último puesto de la semana que viene.
+      // 29 nov (0247) · La renovación en camino GUARDA su puesto: mientras espera, nadie más toma esas fechas. Para llegar a «el cobro salió y ya no
+      // queda puesto», el otro negocio de la categoría entra ANTES (con 2 puestos) y, con la renovación ya en camino, el equipo baja a 1.
+      const puestos = (n) => sql(PUESTOS0 ? `update platform_config set value = '${n}' where key = 'patrocinio_puestos'` : `insert into platform_config (key, value) values ('patrocinio_puestos', '${n}') on conflict (key) do update set value = excluded.value`);
+      puestos(2);
       const BQ = negocio('q', 'NEG-HOGAR');
       const SQ = patrocinio(BQ, 'now()', "now() + interval '7 days'", 'activo', false);
+      await barrido();
+      ok(sql(`select status from sponsorships where id = ${S}`) === 'activo' && sql(`select count(*) from offsession_charges where kind = 'patrocinio_negocio' and ref_id = '${S}' and status = 'pending' and sent_at is not null`) === '1', 'Stripe no contestó: el patrocinio sigue igual y la renovación queda en camino (mandada)');
+      // Con la renovación en camino, un tercer negocio no toma el puesto que ella guarda (2 puestos: el del otro negocio y el suyo).
+      const BR3 = negocio('r', 'NEG-HOGAR');
+      let guardado = false;
+      try { patrocinio(BR3, 'now()', "now() + interval '7 days'", 'activo', false); } catch (e) { guardado = /patrocinio_sin_puestos/.test(String(e.stderr ?? e.message)); }
+      ok(guardado, 'la renovación en camino guarda su puesto: otro negocio no toma esas fechas (patrocinio_sin_puestos)');
+      // El equipo baja a 1 puesto: cuando Stripe conteste, la renovación ya no cabe.
+      puestos(1);
       await barrido();
       ok(sql(`select status || '|' || renew_note from sponsorships where id = ${S}`) === 'terminado|no quedaba puesto' && sql(`select count(*) from sponsorships where renewed_from = ${S}`) === '0', 'el cobro salió pero ya no quedaba puesto: no se aplica (termina con su nota, sin patrocinio nuevo)');
       ok(sql(`select count(*) from money_alerts where kind = 'offsession_unapplied' and subject_id = 'pat-negocio-renov-${S}'`) === '1' && sql(`select count(*) from sim_intents where card = '${PMX}' and status = 'succeeded' and amount_cents = 1500 and id <> 'pi_sim_9v_${RUN}_${S}'`) === '1', 'el equipo de dinero recibe la alerta y el simulador tiene UN cobro (nunca otro)');
