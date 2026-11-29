@@ -43,7 +43,7 @@ export async function datosCompaAdmin(s: Staff, f: { uso: string | null; resulta
     db().query<Historial>(
       `select e.action as accion, coalesce(e.target_id, '') as objetivo, e.before as antes, e.after as despues, e.reason as motivo,
               nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), '') as quien, ${ISO("e.at")} as at
-         from audit_entries e left join users u on u.id::text = e.actor_id
+         from audit_entries e left join users u on u.id = uuid_o_nulo(e.actor_id)
         where e.action like 'compa.%' or (e.action = 'config.cambiar' and e.target_id like 'compa\\_%')
         order by e.at desc, e.id desc limit 15`),
     db().query<FilaConv & { sid: string; sat: string }>(
@@ -123,7 +123,7 @@ export async function fichaConversacion(s: Staff, numero: string): Promise<Ficha
          from compa_reviews r left join users u on u.id = r.staff_id where r.conversation_id = $1::bigint and r.cleared_at is null`, [c.id]),
     db().query<Historial>(
       `select e.action as accion, coalesce(e.target_id, '') as objetivo, e.before as antes, e.after as despues, e.reason as motivo, ${QUIEN("u")} as quien, ${ISO("e.at")} as at
-         from audit_entries e left join users u on u.id::text = e.actor_id
+         from audit_entries e left join users u on u.id = uuid_o_nulo(e.actor_id)
         where e.target_kind = 'compa_conversation' and e.target_id = $1 order by e.at desc, e.id desc limit 20`, [n]),
   ]);
   const k = K.rows[0];

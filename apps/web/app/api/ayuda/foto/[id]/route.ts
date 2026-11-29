@@ -25,8 +25,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     tk: string | null; tkuser: string | null; tkbiz: string | null; tkcity: string | null }>(
     `select m.url, m.var_widths, m.uploaded_by::text, m.owner_kind, m.owner_id, h.business_id as biz, h.city_id as city, h.number as hnum,
             sc.number as tk, sc.user_id::text as tkuser, sc.business_id as tkbiz, sc.city_id as tkcity
-       from media m left join help_requests h on m.owner_kind = 'help' and h.id::text = m.owner_id
-       left join support_cases sc on m.owner_kind = 'support' and sc.id::text = m.owner_id
+       from media m left join help_requests h on m.owner_kind = 'help' and h.id = entero_o_nulo(m.owner_id)
+       left join support_cases sc on m.owner_kind = 'support' and sc.id = entero_o_nulo(m.owner_id)
       where m.id = $1 and m.private and m.status = 'visible' and m.purged_at is null and m.url like 'privado/a/%'`, [id])).rows[0];
   if (!m) return no();
   const me = await yo();

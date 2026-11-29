@@ -88,7 +88,7 @@ const FILAS = (filtro: string) => `
     from com_comments c where c.author_user_id = $1 and c.status = 'hidden' and c.hidden_at > now() - interval '90 days' ${filtro.replace(/\$K/g, "'com_comment'").replace(/\$X/g, "c.id::text")}
   union all
   select 'media', m.id::text, m.removed_note, m.removed_at, coalesce(left(p.body, 120), ''), m.url, false, '/comunidad/p/' || p.id, null, null, null
-    from media m join com_posts p on m.owner_kind = 'com_post' and p.id::text = m.owner_id
+    from media m join com_posts p on m.owner_kind = 'com_post' and p.id = entero_o_nulo(m.owner_id)
    where m.uploaded_by = $1 and m.status = 'removed' and m.removed_reason = 'admin' and m.removed_at > now() - interval '90 days' ${filtro.replace(/\$K/g, "'media'").replace(/\$X/g, "m.id::text")}
   union all
   -- AJ · La foto que la revisión automática retuvo, rechazó u ocultó por reportes («Pedir revisión»): sin dirección pública (está en la llave privada).

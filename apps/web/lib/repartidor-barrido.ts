@@ -16,7 +16,7 @@ export async function purgarFotosEntrega(): Promise<number> {
   const U = await import("./barrido-uno"), B = new U.Fallos("fotosEntrega");
   let n = 0;
   await U.porTandas(B, 200, async (vistos) => (await db().query<{ id: string; url: string; w: number | null; var_widths: number[] | null }>(
-    `select m.id::text, m.url, m.w, m.var_widths from media m join operations o on o.id::text = m.owner_id
+    `select m.id::text, m.url, m.w, m.var_widths from media m join operations o on o.id = entero_o_nulo(m.owner_id)
       where m.owner_kind = 'delivery' and m.private and m.purged_at is null and m.created_at < now() - make_interval(days => ${cfgSql("entrega_foto_dias")})
         and not exists (select 1 from disputes d where d.operation_id = o.id and d.status not in ('won', 'lost', 'closed', 'accepted'))
         and not (m.id = any($1::uuid[]))

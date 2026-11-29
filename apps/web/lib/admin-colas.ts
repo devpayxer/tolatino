@@ -68,48 +68,48 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
             b.name as bname,
             (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as cover,
             rc.business_name as rname, c.name->>'es' as rcat,
-            (select pr.note from photo_reports pr where q.queue = 'medios' and pr.media_id::text = q.subject_id and pr.status = 'open' order by pr.created_at limit 1) as mnote,
-            (select pr.reason from photo_reports pr where q.queue = 'medios' and pr.media_id::text = q.subject_id and pr.status = 'open' order by pr.created_at limit 1) as mreason,
-            (select count(*)::int from photo_reports pr where q.queue = 'medios' and pr.media_id::text = q.subject_id and pr.status = 'open') as nrep,
-            (select (coalesce(nullif(l.title, '{}'::jsonb), k.title)->>'es') || coalesce(' · ' || m.display_name, '') from licenses l join license_kinds k on k.key = l.kind left join business_members m on m.id = l.member_id where q.queue = 'lic' and l.id::text = q.subject_id) as ltitle,
+            (select pr.note from photo_reports pr where q.queue = 'medios' and pr.media_id = uuid_o_nulo(q.subject_id) and pr.status = 'open' order by pr.created_at limit 1) as mnote,
+            (select pr.reason from photo_reports pr where q.queue = 'medios' and pr.media_id = uuid_o_nulo(q.subject_id) and pr.status = 'open' order by pr.created_at limit 1) as mreason,
+            (select count(*)::int from photo_reports pr where q.queue = 'medios' and pr.media_id = uuid_o_nulo(q.subject_id) and pr.status = 'open') as nrep,
+            (select (coalesce(nullif(l.title, '{}'::jsonb), k.title)->>'es') || coalesce(' · ' || m.display_name, '') from licenses l join license_kinds k on k.key = l.kind left join business_members m on m.id = l.member_id where q.queue = 'lic' and l.id = entero_o_nulo(q.subject_id)) as ltitle,
             (select cr.reason from content_reports cr where q.queue = 'rep' and cr.target_kind = 'review' and cr.target_id = q.subject_id and cr.status = 'open' order by cr.by_business desc, cr.created_at limit 1) as rpreason,
             (select count(*)::int from content_reports cr where q.queue = 'rep' and cr.target_kind = 'review' and cr.target_id = q.subject_id and cr.status = 'open') as rpn,
             coalesce((select bool_or(cr.by_business) from content_reports cr where q.queue = 'rep' and cr.target_kind = 'review' and cr.target_id = q.subject_id and cr.status = 'open'), false) as rpbiz,
             (select cr.reason from content_reports cr where q.queue = 'chat' and cr.target_kind = (case q.subject_kind when 'dm_thread' then 'dm' else 'chat' end) and cr.target_id = q.subject_id and cr.status = 'open' order by cr.created_at limit 1) as chreason,
             (select count(*)::int from content_reports cr where q.queue = 'chat' and cr.target_kind = (case q.subject_kind when 'dm_thread' then 'dm' else 'chat' end) and cr.target_id = q.subject_id and cr.status = 'open') as chn,
             coalesce((select bool_or(cr.by_business) from content_reports cr where q.queue = 'chat' and cr.target_kind = 'chat' and cr.target_id = q.subject_id and cr.status = 'open'), false) as chbiz,
-            (select o.number from disputes d join operations o on o.id = d.operation_id where q.queue = 'disputa' and d.id::text = q.subject_id) as dpnum,
-            (select o.kind from help_requests h join operations o on o.id = h.operation_id where q.queue in ('sop', 'cuidado', 'salir', 'estafa') and h.id::text = q.subject_id) as sopk,
-            (select h.reason from help_requests h where q.queue in ('sop', 'cuidado', 'salir', 'estafa') and h.id::text = q.subject_id) as sopr,
-            (select d.amount_cents from disputes d where q.queue = 'disputa' and d.id::text = q.subject_id) as dpamt,
-            (select d.reason from disputes d where q.queue = 'disputa' and d.id::text = q.subject_id) as dpreason,
-            (select to_char(d.evidence_due_by at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from disputes d where q.queue = 'disputa' and d.id::text = q.subject_id) as dpdue,
-            (select l.status from licenses l where q.queue = 'lic' and l.id::text = q.subject_id) as lst,
-            (select l.next_review::text from licenses l where q.queue = 'lic' and l.id::text = q.subject_id) as lnext,
+            (select o.number from disputes d join operations o on o.id = d.operation_id where q.queue = 'disputa' and d.id = entero_o_nulo(q.subject_id)) as dpnum,
+            (select o.kind from help_requests h join operations o on o.id = h.operation_id where q.queue in ('sop', 'cuidado', 'salir', 'estafa') and h.id = entero_o_nulo(q.subject_id)) as sopk,
+            (select h.reason from help_requests h where q.queue in ('sop', 'cuidado', 'salir', 'estafa') and h.id = entero_o_nulo(q.subject_id)) as sopr,
+            (select d.amount_cents from disputes d where q.queue = 'disputa' and d.id = entero_o_nulo(q.subject_id)) as dpamt,
+            (select d.reason from disputes d where q.queue = 'disputa' and d.id = entero_o_nulo(q.subject_id)) as dpreason,
+            (select to_char(d.evidence_due_by at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from disputes d where q.queue = 'disputa' and d.id = entero_o_nulo(q.subject_id)) as dpdue,
+            (select l.status from licenses l where q.queue = 'lic' and l.id = entero_o_nulo(q.subject_id)) as lst,
+            (select l.next_review::text from licenses l where q.queue = 'lic' and l.id = entero_o_nulo(q.subject_id)) as lnext,
             (select count(*)::int from audit_entries a where q.queue = 'vivienda' and q.subject_kind = 'business' and a.action = 'inm.vivienda_justa.frenada' and a.target_id = q.subject_id and a.at > now() - interval '30 days') as vjn,
             (select a.after->>'frase' from audit_entries a where q.queue = 'vivienda' and q.subject_kind = 'business' and a.action = 'inm.vivienda_justa.frenada' and a.target_id = q.subject_id order by a.at desc limit 1) as vjf,
-            (select i.name->>'es' from items i where q.queue = 'vivienda' and q.subject_kind = 'listing' and i.id::text = q.subject_id) as vji,
-            case when q.subject_kind = 'com_post' then (select left(p.body, 90) from com_posts p where p.id::text = q.subject_id)
-                 when q.subject_kind = 'com_comment' then (select left(c.body, 90) from com_comments c where c.id::text = q.subject_id) end as ctext,
+            (select i.name->>'es' from items i where q.queue = 'vivienda' and q.subject_kind = 'listing' and i.id = entero_o_nulo(q.subject_id)) as vji,
+            case when q.subject_kind = 'com_post' then (select left(p.body, 90) from com_posts p where p.id = entero_o_nulo(q.subject_id))
+                 when q.subject_kind = 'com_comment' then (select left(c.body, 90) from com_comments c where c.id = entero_o_nulo(q.subject_id)) end as ctext,
             (select count(*)::int from content_reports cr where q.subject_kind in ('com_post', 'com_comment', 'user') and cr.target_kind = q.subject_kind and cr.target_id = q.subject_id and cr.status = 'open') as cn,
             (select cr.reason from content_reports cr where q.subject_kind in ('com_post', 'com_comment', 'user') and cr.target_kind = q.subject_kind and cr.target_id = q.subject_id and cr.status = 'open' order by cr.priority desc, cr.created_at limit 1) as creason,
             (select f.rule_key || '|' || f.detail from mod_flags f where f.queue_item_id = q.id order by f.id desc limit 1) as cflag,
-            (select coalesce(nullif(trim(coalesce(x.first_name, '') || ' ' || coalesce(x.last_name, '')), ''), 'Vecino') from users x where q.subject_kind = 'user' and x.id::text = q.subject_id) as uname,
-            (select a.number || '|' || a.target_kind from appeals a where q.subject_kind = 'appeal' and a.id::text = q.subject_id) as apel,
-            (select m.owner_kind from media m where q.queue = 'medios' and m.id::text = q.subject_id) as mkind,
-            (select v.seconds from business_videos v where q.subject_kind = 'business_video' and v.id::text = q.subject_id) as vseg,
-            (select case when e.pending_status = 'review' then 'cambio' else 'nuevo' end || '|' || (e.title->>'es') from events e where q.queue = 'evt' and e.id::text = q.subject_id) as evt,
+            (select coalesce(nullif(trim(coalesce(x.first_name, '') || ' ' || coalesce(x.last_name, '')), ''), 'Vecino') from users x where q.subject_kind = 'user' and x.id = uuid_o_nulo(q.subject_id)) as uname,
+            (select a.number || '|' || a.target_kind from appeals a where q.subject_kind = 'appeal' and a.id = entero_o_nulo(q.subject_id)) as apel,
+            (select m.owner_kind from media m where q.queue = 'medios' and m.id = uuid_o_nulo(q.subject_id)) as mkind,
+            (select v.seconds from business_videos v where q.subject_kind = 'business_video' and v.id = entero_o_nulo(q.subject_id)) as vseg,
+            (select case when e.pending_status = 'review' then 'cambio' else 'nuevo' end || '|' || (e.title->>'es') from events e where q.queue = 'evt' and e.id = entero_o_nulo(q.subject_id)) as evt,
             (select sc.number || '|' || sc.topic || '|' || coalesce((select left(m.body, 80) from support_messages m where m.case_id = sc.id and m.sender = 'user' and m.hidden_at is null order by m.at, m.id limit 1), '')
-               from support_cases sc where q.queue = 'ticket' and sc.id::text = q.subject_id) as tk,
+               from support_cases sc where q.queue = 'ticket' and sc.id = entero_o_nulo(q.subject_id)) as tk,
             ${SLA_SQL} as sla_h,
-            (select i.kind || '|' || coalesce(o.number, '') || '|' || (i.note->>'es') from delivery_incidents i left join operations o on o.id = i.operation_id where q.queue = 'entrega' and i.id::text = q.subject_id) as dinc
+            (select i.kind || '|' || coalesce(o.number, '') || '|' || (i.note->>'es') from delivery_incidents i left join operations o on o.id = i.operation_id where q.queue = 'entrega' and i.id = entero_o_nulo(q.subject_id)) as dinc
        from queue_items q
        left join businesses b on b.id = q.business_id
        left join users u on u.id = q.assigned_to
-       left join recommendations rc on q.queue = 'rec' and rc.id::text = q.subject_id
+       left join recommendations rc on q.queue = 'rec' and rc.id = entero_o_nulo(q.subject_id)
        left join categories c on c.id = rc.category_id
        left join sensitive_changes sc on q.subject_kind = 'sensitive_change' and sc.id = q.subject_id
-       left join users su on sc.target_kind = 'user' and su.id::text = sc.target_id
+       left join users su on sc.target_kind = 'user' and su.id = uuid_o_nulo(sc.target_id)
       where q.status = 'open' and q.queue = any($1::text[]) and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[]))
         and (not $3::boolean or q.assigned_to = $5) and (not $4::boolean or q.assigned_to is null) and (not $6::boolean or extract(epoch from now() - q.opened_at) / (${SLA_SQL} * 3600) >= 1)
       order by (q.queue = 'cuidado') desc, (q.queue = 'estafa') desc, (q.queue = 'sop' and q.priority = 'alta') desc, extract(epoch from now() - q.opened_at) / (${SLA_SQL} * 3600) desc, q.id
@@ -231,16 +231,16 @@ export async function caso(s: Staff, id: string) {
               nullif(trim(coalesce(o.first_name, '') || ' ' || coalesce(o.last_name, '')), '') as dueno,
               coalesce(nullif(trim(coalesce(t.first_name, '') || ' ' || coalesce(t.last_name, '')), ''), 'Sin nombre') as nuevo, t.phone as nuevo_tel, t.id::text as nuevo_id
          from sensitive_changes sc join users r on r.id = sc.requested_by join businesses b on b.id = sc.target_id left join cities ci on ci.id = b.city_id
-         left join businesses d on d.id = sc.payload->>'dup' left join users o on o.id = b.owner_user_id left join users t on t.id::text = sc.payload->>'to'
+         left join businesses d on d.id = sc.payload->>'dup' left join users o on o.id = b.owner_user_id left join users t on t.id = uuid_o_nulo(sc.payload->>'to')
         where sc.id = $1 and sc.target_kind = 'business'`, [q.subject_id])).rows[0];
     if (nb) return { ...base, negocio, cambioNeg: { ...nb, nuevo_tel: nb.nuevo_tel ? telefonoBonito(nb.nuevo_tel) : null, mio: nb.requested_by === s.id } };
     const sc = (await db().query<{ id: string; type: string; status: string; reason: string; created_at: string; requested_by: string; quien: string | null; target_id: string;
       nombre: string | null; phone: string; ciudad: string | null; creado: string; negocios: number; estado: string; hacia: string | null }>(
       `select sc.id, sc.type, sc.status, sc.reason, sc.created_at, sc.requested_by, nullif(trim(coalesce(a.first_name, '') || ' ' || coalesce(a.last_name, '')), '') as quien, sc.target_id,
-              (select coalesce(nullif(trim(coalesce(h.first_name, '') || ' ' || coalesce(h.last_name, '')), ''), h.phone) from users h where h.id::text = sc.payload->>'into') as hacia,
+              (select coalesce(nullif(trim(coalesce(h.first_name, '') || ' ' || coalesce(h.last_name, '')), ''), h.phone) from users h where h.id = uuid_o_nulo(sc.payload->>'into')) as hacia,
               nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), '') as nombre, u.phone, ci.name as ciudad, u.created_at as creado,
               (select count(*)::int from business_members m where m.user_id = u.id and m.status = 'active' and m.kind = 'owner') as negocios, u.status as estado
-         from sensitive_changes sc join users a on a.id = sc.requested_by join users u on u.id::text = sc.target_id left join cities ci on ci.id = u.home_city_id
+         from sensitive_changes sc join users a on a.id = sc.requested_by join users u on u.id = uuid_o_nulo(sc.target_id) left join cities ci on ci.id = u.home_city_id
         where sc.id = $1`, [q.subject_id])).rows[0];
     return { ...base, negocio: null, cambio: sc ? { ...sc, phone: telefonoBonito(sc.phone), mio: sc.requested_by === s.id } : null };
   }
@@ -371,8 +371,8 @@ export async function caso(s: Staff, id: string) {
     // pedir (la copia del total) y cuántas otras ayudas directas tiene el negocio en 90 días. Nunca hay dinero que devolver: no pasó por la app.
     const pausa = q.queue === "estafa" ? (await db().query<{ kind: string | null; ref: string | null; at: string | null; fin: string | null; item: string | null; vivo: boolean | null; copia: Record<string, unknown> | null; otras: number }>(
       `select h.paused_kind as kind, h.paused_ref as ref, h.paused_at::text as at, h.unpaused_at::text as fin,
-              case when h.paused_kind = 'item' then (select i.name->>'es' from items i where i.id::text = h.paused_ref) else 'Pedir fecha e inscripciones' end as item,
-              case when h.paused_kind = 'item' then (select i.status = 'live' from items i where i.id::text = h.paused_ref) when h.paused_kind = 'svc' then not coalesce((select b.modules_off ? 'svc' from businesses b where b.id = h.business_id), false) end as vivo,
+              case when h.paused_kind = 'item' then (select i.name->>'es' from items i where i.id = entero_o_nulo(h.paused_ref)) else 'Pedir fecha e inscripciones' end as item,
+              case when h.paused_kind = 'item' then (select i.status = 'live' from items i where i.id = entero_o_nulo(h.paused_ref)) when h.paused_kind = 'svc' then not coalesce((select b.modules_off ? 'svc' from businesses b where b.id = h.business_id), false) end as vivo,
               case when o.kind = 'visit' then jsonb_strip_nulls(jsonb_build_object('rent', o.details->'rent_cents', 'dep', o.details->'deposit_cents', 'moveIn', o.details->'move_in_cents', 'price', o.details->'price_cents', 'otd', o.details#>'{puerta,otd}', 'item', o.details#>'{item,es}', 'que', o.details->'what')) end as copia,
               (select count(*)::int from help_requests x where x.business_id = h.business_id and x.id <> h.id and x.reason in ('ver', 'mudar', 'cobro') and x.created_at > now() - interval '90 days') as otras
          from help_requests h join operations o on o.id = h.operation_id where h.id = $1::bigint`, [q.subject_id])).rows[0] ?? null : null;

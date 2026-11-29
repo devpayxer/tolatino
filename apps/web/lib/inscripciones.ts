@@ -821,7 +821,7 @@ export type FilaInsc = { numero: string; estado: string; detalle: string | null;
 const FILA = `select /* pantalla */ o.number as numero, o.status as estado, o.status_detail as detalle, coalesce(nullif(u.first_name, ''), 'Cliente') as cliente, o.details->'svc' as svc, o.details->'group' as grupo,
                      o.details->>'starts_on' as inicio, o.details->>'for' as para, o.details->>'level' as nivel, o.details->>'team_name' as equipo, o.deposit_cents as mat, o.pay_status as pago,
                      o.respond_by::text as vence, o.sent_at::text as enviada, o.details->>'cancel_req_at' as "bajaPedida",
-                     (select greatest(0, g.seats_total - g.seats_outside - g.seats_booked) from class_groups g where g.id::text = o.details->>'group_id') as libres
+                     (select greatest(0, g.seats_total - g.seats_outside - g.seats_booked) from class_groups g where g.id = entero_o_nulo(o.details->>'group_id')) as libres
                 from operations o join users u on u.id = o.user_id and o.kind = 'enrollment'`;
 export type GrupoPanel = { id: string; svc: Bi; label: Bi; inicio: string; fin: string | null; estado: string; total: number; fuera: number; ocupados: number; libres: number; inscritos: number; espera: number };
 export type EsperaPanel = { id: string; cliente: string; svc: Bi; grupo: Bi | null; estado: string; vence: string | null; desde: string; libres: number | null };

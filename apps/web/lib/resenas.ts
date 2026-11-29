@@ -413,8 +413,8 @@ async function hechosCita(c: PoolClient | Pool, opId: string, rubro: Exclude<Rub
     // anuncio cambió de estado antes de la hora de la visita. «No llegaron»: el negocio lo aceptó en la Ayuda (o To'Latino lo resolvió así).
     const z = (await c.query<{ dia: string | null; que: string | null; tot: number | null; gone: string | null; nollego: boolean }>(
       `select o.details->>'dia' as dia, o.details->>'what' as que, coalesce((o.details->>'move_in_cents')::int, (o.details#>>'{puerta,otd}')::int, (o.details->>'price_cents')::int) as tot,
-              coalesce((select case pl.status when 'rented' then 'rentada' when 'sold' then 'vendida' end from property_listings pl where pl.item_id::text = o.details->>'item_id' and pl.status in ('rented', 'sold') and pl.status_at <= o.scheduled_at),
-                       (select 'vendida' from vehicle_listings v where v.item_id::text = o.details->>'item_id' and v.status = 'sold' and v.status_at <= o.scheduled_at)) as gone,
+              coalesce((select case pl.status when 'rented' then 'rentada' when 'sold' then 'vendida' end from property_listings pl where pl.item_id = entero_o_nulo(o.details->>'item_id') and pl.status in ('rented', 'sold') and pl.status_at <= o.scheduled_at),
+                       (select 'vendida' from vehicle_listings v where v.item_id = entero_o_nulo(o.details->>'item_id') and v.status = 'sold' and v.status_at <= o.scheduled_at)) as gone,
               exists (select 1 from help_requests h where h.operation_id = o.id and h.reason = 'nollego' and ((h.decision = 'ok' and h.status in ('answered', 'resolved')) or (h.closed_by = 'admin' and h.status = 'resolved'))) as nollego
          from operations o where o.id = $1::bigint and o.kind = 'visit'`, [opId])).rows[0];
     return z ? { ...(z.dia ? { dia: z.dia } : {}), ...(z.que ? { que: z.que } : {}), ...(z.tot != null ? { tot: z.tot } : {}), ...(z.gone ? { seRento: z.gone as "rentada" | "vendida" } : {}), ...(z.nollego ? { noLlegaron: true } : {}) } : {};

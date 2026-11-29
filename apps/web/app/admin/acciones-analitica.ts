@@ -50,7 +50,7 @@ export async function exportar(tipo: "biz" | "audit" | "nosup"): Promise<ResAdm 
     } else if (tipo === "audit") {
       const r = await c.query(
         `select e.at, coalesce(nullif(trim(coalesce(a.first_name, '') || ' ' || coalesce(a.last_name, '')), ''), e.actor_kind) as quien, e.action, e.target_kind, e.target_id, e.before, e.after, e.reason
-           from audit_entries e left join users a on a.id::text = e.actor_id
+           from audit_entries e left join users a on a.id = uuid_o_nulo(e.actor_id)
           where (cardinality($1::text[]) = 0 or e.city_id = any($1::text[])) order by e.at desc limit ${TOPE}`, [s.cities]);
       out = csv(["fecha", "quien", "accion", "objeto", "id", "antes", "despues", "motivo"], r.rows.map((x) => [x.at, x.quien, x.action, x.target_kind, x.target_id, x.before, x.after, x.reason]));
     } else {

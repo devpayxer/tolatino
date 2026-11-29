@@ -18,7 +18,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) return no();
   const m = (await db().query<{ url: string; var_widths: number[] | null; uploaded_by: string | null; hoy: boolean; cliente: string; biz: string; city: string; numero: string }>(
     `select m.url, m.var_widths, m.uploaded_by::text, m.created_at > now() - interval '1 day' as hoy, o.user_id::text as cliente, o.business_id as biz, o.city_id as city, o.number as numero
-       from media m join operations o on o.id::text = m.owner_id
+       from media m join operations o on o.id = entero_o_nulo(m.owner_id)
       where m.id = $1 and m.owner_kind = 'delivery' and m.private and m.status = 'visible' and m.purged_at is null and m.url like 'privado/e/%'`, [id])).rows[0];
   if (!m) return no();
   const me = await yo();

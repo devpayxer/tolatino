@@ -8390,6 +8390,58 @@ const guardianes = {
     if (!existsSync("apps/web/lib/llave-sql.ts") || !/export const uuidONulo\b/.test(readFileSync("apps/web/lib/llave-sql.ts", "utf8")) || !/export const enteroONulo\b/.test(readFileSync("apps/web/lib/llave-sql.ts", "utf8")))
       falla(G, "apps/web/lib/llave-sql.ts", 0, "falta uuidONulo / enteroONulo (la validación de la llave antes de comparar con `col = $N::uuid`)");
   },
+  /* 29 nov · llaveSinTexto: la otra mitad de sinTextoEnLlave, la que aquél dejó fuera (LAUNCH 9b «Lo que queda de las llaves convertidas a texto», punto
+     2). La unión entre una llave y una columna de texto POLIMÓRFICA (`audit_entries.actor_id`, `queue_items.subject_id`, `media.owner_id`, un
+     `details->>'svcId'`: guardan uuid, bigint o texto según su `*_kind`) no se puede convertir a la llave a pelo (`col::uuid` falla con «invalid input
+     syntax» en la primera fila de otro tipo, y Postgres puede evaluar la conversión antes que el filtro del tipo) y escrita como `u.id::text = a.actor_id`
+     tapa la llave primaria de la tabla que se SONDEA: sin otra forma de buscarla, Postgres la lee entera (medido con 1 M de cuentas: 12 s una página de
+     Colas, 4 s la Auditoría, 155 ms cada nombre en la línea de tiempo de un pedido, que se repite por evento). Lo correcto es convertir el TEXTO con
+     `uuid_o_nulo(col)` / `entero_o_nulo(col)` (0252; espejo de uuidONulo / enteroONulo): devuelven la llave o NULL sin error, Postgres las deja en línea y
+     busca por la llave primaria. Aquí: (1) en los .ts y .tsx de apps/web, sin comentarios, ninguna `<alias>.id::text = <otra columna, un ->> de un jsonb o
+     un nombre>` (la tabla de la llave se sondea por texto); lo que se queda, con su motivo en EXCEPCIONES (la misma unión trae otra llave que ya acota la
+     tabla: negocio, dueño…; no se acumulan: una excepción que ya no casa también falla). NO mira la forma de quien RECORRE la llave y busca por la
+     columna de texto (`m.owner_id = e.id::text`, `x.target_id = p.id::text`: usa el índice de la columna de texto, y es la mayoría); si una de esas
+     pesa, se ve al medir (scripts/carga) y se cambia a esta forma; (2) la base: la última definición de las dos funciones es `language sql immutable` y
+     SIN `strict` (con strict Postgres no las deja en línea y la búsqueda por índice se pierde), y existe audit_entries_at_idx (la Auditoría ordena por
+     fecha). Al revés: alrevesLlaveSinTexto. */
+  llaveSinTexto() {
+    const G = "llaveSinTexto";
+    // [archivo, el trozo que casa (espacios sueltos), motivo]
+    const EXCEPCIONES = [
+      ["apps/web/lib/ruta.ts", "a.id::text = o.details->'to'->>'addressId'", "motivo: la unión trae a.user_id = o.user_id (índice por persona): acota las direcciones a las de esa persona"],
+      ["apps/web/lib/compa/respuesta-auto.ts", "t.id::text = r.target_id", "motivo: acota por t.business_id = b.id (índice por negocio)"],
+      ["apps/web/lib/resenas.ts", "i.id::text = k", "motivo: acota por i.business_id = r.business_id (índice por negocio); la otra forma de ese archivo («= any(r.rec)») la deja pasar la regla: compara con una lista"],
+      ["apps/web/lib/noche-publico.ts", "e.id::text = i.svc_attrs->>'event_id'", "motivo: acota por e.business_id = i.business_id (índice por negocio); son tres sitios"],
+    ];
+    const RE = /\b[a-z]\w*\.id\s*::\s*text\s*=\s*(?![$'(\d]|any\b|all\b)(?:[a-z_]\w*\.\w+(?:->>?'\w+')*|[a-z_]\w*\b(?!\s*\())/gi;
+    const usadas = new Set();
+    for (const f of codigo.filter((x) => /^apps\/web\/.*\.tsx?$/.test(x))) {
+      const t = sinComent(f);
+      for (const m of t.matchAll(RE)) {
+        const trozo = m[0].replace(/\s+/g, " "), ex = EXCEPCIONES.findIndex(([a, z]) => a === f && trozo.replace(/\s+/g, "").includes(z.replace(/\s+/g, "")));
+        if (ex >= 0) { usadas.add(ex); continue; }
+        falla(G, f, t.slice(0, m.index).split("\n").length, `sondea una tabla por su llave convertida a texto («${trozo}»): la llave primaria no sirve y Postgres lee la tabla entera (a 1 M de cuentas, cientos de ms por fila de la página); convierte el TEXTO, no la llave: «x.id = uuid_o_nulo(col)» (llave uuid) o «x.id = entero_o_nulo(col)» (bigint) (0252: devuelven NULL, sin error, si el texto no es una llave); si la misma unión ya trae otra llave que acota la tabla, va en EXCEPCIONES con su motivo`);
+      }
+    }
+    EXCEPCIONES.forEach(([a, z], i) => { if (!usadas.has(i)) falla(G, a, 0, `la excepción «${z}» ya no encuentra su texto: quítala de EXCEPCIONES (no se acumulan)`); });
+    const D = "packages/db/migrations";
+    const migs = readdirSync(D).filter((x) => /^\d{4}_.*\.sql$/.test(x)).sort().map((x) => [x, readFileSync(`${D}/${x}`, "utf8").replace(/--.*$/gm, "")]);
+    for (const [nombre, devuelve] of [["uuid_o_nulo", "uuid"], ["entero_o_nulo", "bigint"]]) {
+      let def = "";
+      for (const [, t] of migs) for (const m of t.matchAll(new RegExp(`create\\s+(?:or\\s+replace\\s+)?function\\s+${nombre}\\s*\\([^)]*\\)[\\s\\S]*?\\$\\$[\\s\\S]*?\\$\\$\\s*;`, "gi"))) def = m[0];
+      if (!def) { falla(G, D, 0, `ninguna migración define ${nombre}(text): sin ella las uniones que la usan fallan`); continue; }
+      if (!new RegExp(`returns\\s+${devuelve}\\b`, "i").test(def) || !/language\s+sql\b/i.test(def) || !/\bimmutable\b/i.test(def)) falla(G, D, 0, `${nombre} tiene que ser «returns ${devuelve} language sql immutable» (en línea dentro de la consulta, para buscar por la llave primaria)`);
+      if (/\bstrict\b|returns\s+null\s+on\s+null\s+input/i.test(def)) falla(G, D, 0, `${nombre} no puede ser strict: Postgres no deja en línea una función strict con un CASE, y la unión pierde la búsqueda por la llave primaria`);
+      if (!/\bcase\s+when\b[\s\S]*?\bthen\b[\s\S]*?\bend\b/i.test(def) || !/~/.test(def)) falla(G, D, 0, `${nombre} tiene que validar el texto con una expresión regular dentro de un CASE (si no, una fila de otro tipo lanza «invalid input syntax»)`);
+    }
+    let indice = false;
+    for (const [, t] of migs) for (const m of t.matchAll(/(create\s+index\s+(?:if\s+not\s+exists\s+)?audit_entries_at_idx\s+on\s+audit_entries\s*\(\s*at\s+desc\s*\)|drop\s+index\s+(?:if\s+exists\s+)?audit_entries_at_idx\b)/gi)) indice = /^create/i.test(m[1]);
+    if (!indice) falla(G, D, 0, "falta audit_entries_at_idx on audit_entries (at desc): la Auditoría (order by at desc limit N) lee la tabla entera para ordenarla");
+    // El uso: sin el cambio, el guardián no cuida nada.
+    let usos = 0;
+    for (const f of codigo.filter((x) => /^apps\/web\/.*\.tsx?$/.test(x))) usos += (sinComent(f).match(/\b(?:uuid_o_nulo|entero_o_nulo)\(/g) ?? []).length;
+    if (usos < 40) falla(G, "apps/web", 0, `esperaba al menos 40 usos de uuid_o_nulo / entero_o_nulo en las consultas (Colas, Auditorías, línea de tiempo, fotos); hallé ${usos}: ¿se revirtió el cambio?`);
+  },
   /* 29 nov · resenaNoDelPropio: como Yelp y Google, quien es dueño o miembro activo del equipo de un negocio no escribe (ni edita) una reseña de ese
      negocio. Tres puntas: (1) el servidor: guardarResena (lib/resenas.ts) llama a esDelNegocio dentro de la transacción, ANTES de escribir, y devuelve
      «No puedes reseñar tu propio negocio.» / «You can't review your own business.»; (2) la base: un disparador before insert en reviews (0242) que

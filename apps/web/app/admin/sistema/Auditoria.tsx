@@ -18,7 +18,7 @@ export async function Auditoria({ limite = 50, titulo }: { limite?: number; titu
     `select a.id, a.at, a.action, a.target_kind, a.target_id, a.before, a.after, a.reason,
             nullif(trim(coalesce(u.first_name,'') || ' ' || coalesce(u.last_name,'')), '') as quien,
             upper(left(coalesce(u.first_name,'?'),1) || left(coalesce(u.last_name,''),1)) as ini
-       from audit_entries a left join users u on a.actor_kind = 'staff' and u.id::text = a.actor_id
+       from audit_entries a left join users u on a.actor_kind = 'staff' and u.id = uuid_o_nulo(a.actor_id)
       order by a.at desc limit $1`,
     [limite],
   );

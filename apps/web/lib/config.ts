@@ -155,7 +155,7 @@ export async function catalogoConfig(): Promise<FilaConfig[]> {
             to_char(a.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, a.quien
        from config_keys k
        left join lateral (select e.at, nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), '') as quien
-                            from audit_entries e left join users u on u.id::text = e.actor_id
+                            from audit_entries e left join users u on u.id = uuid_o_nulo(e.actor_id)
                            where e.target_kind = 'platform_config' and e.target_id = k.key order by e.at desc limit 1) a on true
       order by k.sort, k.key`);
   return r.rows;

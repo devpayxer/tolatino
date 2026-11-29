@@ -71,7 +71,7 @@ export async function categoriaAdmin(id: string) {
 export async function historial(kinds: string[], clave: string | null) {
   return (await db().query<{ action: string; target_id: string; before: unknown; after: unknown; reason: string | null; at: string; quien: string | null }>(
     `select e.action, e.target_id, e.before, e.after, e.reason, e.at, ${NOMBRE("a")} as quien
-       from audit_entries e left join users a on a.id::text = e.actor_id
+       from audit_entries e left join users a on a.id = uuid_o_nulo(e.actor_id)
       where e.target_kind = any($1::text[]) and ($2::text is null or e.target_id = $2 or e.target_id like $2 || '-%' or e.meta->>'categoria' = $2
              or (e.target_kind = 'subcategory' and e.target_id in (select id from subcategories where category_id = $2)))
       order by e.at desc limit 20`, [kinds, clave])).rows;
@@ -161,7 +161,7 @@ export const LIMITES_PLAN = [
 export async function historialModulos() {
   return (await db().query<{ action: string; target_id: string; before: unknown; after: unknown; reason: string | null; at: string; quien: string | null }>(
     `select e.action, e.target_id, e.before, e.after, e.reason, e.at, ${NOMBRE("a")} as quien
-       from audit_entries e left join users a on a.id::text = e.actor_id
+       from audit_entries e left join users a on a.id = uuid_o_nulo(e.actor_id)
       where e.target_kind = 'module_type' or (e.target_kind = 'platform_config' and e.target_id = any($1::text[]))
       order by e.at desc limit 20`, [LIMITES_PLAN.map((l) => l.key)])).rows;
 }

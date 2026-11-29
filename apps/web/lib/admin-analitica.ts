@@ -57,7 +57,7 @@ export async function confianza(s: Alcance, dias: number) {
   const sla = slaCase(cfgSql), slas = await (await import("./admin-colas")).slasColas();
   const [sanc, abiertas, cumplido, rep] = await Promise.all([
     dbAnalisis().query<{ n: number }>(
-      `select count(distinct x.target_id)::int as n from sanctions x left join users u on u.id::text = x.target_id
+      `select count(distinct x.target_id)::int as n from sanctions x left join users u on u.id = uuid_o_nulo(x.target_id)
         where x.target_kind = 'user' and x.lifted_at is null and (x.ends_at is null or x.ends_at > now()) and ${scope("u.home_city_id")}`, [s.cities]),
     dbAnalisis().query<{ queue: Cola; n: number }>(`select q.queue, count(*)::int as n from queue_items q where q.status = 'open' and ${scope("q.city_id")} group by 1 order by 2 desc`, [s.cities]),
     dbAnalisis().query<{ total: number; a_tiempo: number }>(

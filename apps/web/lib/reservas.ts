@@ -659,7 +659,7 @@ export async function mesaDetalle(negocio: string, numero: string) {
   if (!v) return null;
   const ev = await db().query<{ kind: string; at: string; quien: string | null; note: Bi | null }>(
     `select /* pantalla */ e.kind, to_char(e.at at time zone c.timezone, 'HH24:MI') as at, e.note,
-            case when e.actor in ('member', 'business') then (select coalesce(nullif(u.first_name, ''), 'Alguien') from users u where u.id::text = e.actor_id) end as quien
+            case when e.actor in ('member', 'business') then (select coalesce(nullif(u.first_name, ''), 'Alguien') from users u where u.id = uuid_o_nulo(e.actor_id)) end as quien
        from operation_events e join operations o on o.id = e.operation_id join cities c on c.id = o.city_id where o.number = $1 order by e.at, e.id`, [numero]);
   const T: Record<string, (q: string | null, n: Bi | null) => Bi> = {
     sent: () => ({ es: "Llegó por To’Latino", en: "Came in through To’Latino" }),

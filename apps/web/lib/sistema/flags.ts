@@ -29,7 +29,7 @@ export async function flagsAdmin(): Promise<{ flags: FlagAdm[]; ciudades: Ciudad
     db().query<Omit<FlagAdm, "duenio">>(
       `select f.key, f.enabled, f.scope, f.cities, f.percent, f.scopable, f.note, ${ISO("f.updated_at")} as at,
               coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), case when f.updated_by is null then null else 'Sistema' end) as por
-         from feature_flags f left join users u on u.id::text = f.updated_by
+         from feature_flags f left join users u on u.id = uuid_o_nulo(f.updated_by)
         order by f.key limit 200`),
     db().query<CiudadFlag>(`select id, name, status from cities order by (status = 'on') desc, name`),
   ]);
