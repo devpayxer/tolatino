@@ -453,25 +453,23 @@ const hrefNeg = (x: Fila) => ({ href: `/panel/${x.biz}/hoy?det=renta:${x.numero}
 /* 28 nov (LAUNCH 9q «3-D Secure en el cobro de la RENTA al recoger») · que = "renta": el banco pidió autenticar el COBRO de la renta (con el depósito de esta
    intención ya retenido, que se queda retenido mientras espera). El mismo camino que el depósito: la verificación a nombre del cliente con su operación, su
    aviso renta_verify_cobro con el enlace a la hoja UNA vez por intento (su evento verify_requested con el candado) y el negocio que espera. */
+/* 29 nov (LAUNCH 9q «Cobros 0245: lo que dejó la revisión de Fable» (2), la misma clase) · El aviso (y el del negocio, desde el barrido) va dentro de
+   cobro-fuera › verificacionNueva, ANTES del evento y cada uno con su llave (unaVez): antes, si el proceso se cortaba entre el evento y el aviso, el evento
+   decía «ya salió» y el cliente no recibía el enlace nunca. El candado y el evento son los mismos (renta-verifica:<pi>, verify_requested). */
 async function esperaBanco(x: Fila, a: Intencion, v: { pi: string; vence: string }, nueva: boolean, desdeBarrido: Origen, que: "deposito" | "renta" = "deposito"): Promise<Res> {
   const dep = Number(a.detalle.dep ?? 0), cobro = que === "renta";
   if (nueva) {
-    const primera = await tx(async (c) => {
-      await c.query(`select pg_advisory_xact_lock(hashtext('renta-verifica:' || $1))`, [v.pi]);
-      if ((await c.query(`select 1 from operation_events where operation_id = $1::bigint and kind = 'verify_requested' and note->>'pi' = $2::text`, [x.op, v.pi])).rowCount) return false;
-      await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'verify_requested', 'system', null, $2::jsonb)`,
-        [x.op, JSON.stringify(cobro ? { es: `El banco pidió que el cliente confirme el cobro de la renta de ${money(a.monto)}: se le mandó el aviso con el enlace${dep ? ` (el depósito de ${money(dep)} sigue retenido)` : ""}`, en: `The bank asked the customer to confirm the ${money(a.monto)} rent charge: the notice with the link was sent${dep ? ` (the ${money(dep)} deposit stays held)` : ""}`, pi: v.pi }
-          : { es: `El banco pidió que el cliente confirme el depósito de ${money(dep)}: se le mandó el aviso con el enlace`, en: `The bank asked the customer to confirm the ${money(dep)} deposit: the notice with the link was sent`, pi: v.pi })]);
-      return true;
-    });
-    if (primera) {
+    const CF = await import("./cobro-fuera");
+    await CF.verificacionNueva(x.op, v.pi, cobro ? { es: `El banco pidió que el cliente confirme el cobro de la renta de ${money(a.monto)}: se le mandó el aviso con el enlace${dep ? ` (el depósito de ${money(dep)} sigue retenido)` : ""}`, en: `The bank asked the customer to confirm the ${money(a.monto)} rent charge: the notice with the link was sent${dep ? ` (the ${money(dep)} deposit stays held)` : ""}` }
+      : { es: `El banco pidió que el cliente confirme el depósito de ${money(dep)}: se le mandó el aviso con el enlace`, en: `The bank asked the customer to confirm the ${money(dep)} deposit: the notice with the link was sent` }, async () => {
       const av = await import("./avisos"), min = Math.max(1, Math.round((new Date(v.vence).getTime() - Date.now()) / 60000));
-      if (!cobro) await av.avisar(x.uid, "renta_verify", { articulo: x.n, negocio: x.bname, monto: money(dep), min: String(min) }, { href: `/pago/verificar?pi=${encodeURIComponent(v.pi)}`, ref: ["renta", x.numero] });
-      else await av.avisar(x.uid, "renta_verify_cobro", { articulo: x.n, negocio: x.bname, monto: money(a.monto), min: String(min) }, { href: `/pago/verificar?pi=${encodeURIComponent(v.pi)}`, ref: ["renta", x.numero] });
-      if (desdeBarrido) await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: cobro
+      const cl = !cobro ? await av.avisar(x.uid, "renta_verify", { articulo: x.n, negocio: x.bname, monto: money(dep), min: String(min) }, { href: `/pago/verificar?pi=${encodeURIComponent(v.pi)}`, ref: ["renta", x.numero], unaVez: `renta_verify:${v.pi}` })
+        : await av.avisar(x.uid, "renta_verify_cobro", { articulo: x.n, negocio: x.bname, monto: money(a.monto), min: String(min) }, { href: `/pago/verificar?pi=${encodeURIComponent(v.pi)}`, ref: ["renta", x.numero], unaVez: `renta_verify_cobro:${v.pi}` });
+      const ng = desdeBarrido ? await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: cobro
         ? { es: "su banco pide que confirme el cobro de la renta · le mandamos el aviso; no la entregues todavía", en: "their bank asks them to confirm the rent charge · we sent them the notice; do not hand it over yet" }
-        : { es: "su banco pide que confirme el depósito · le mandamos el aviso; no la entregues todavía", en: "their bank asks them to confirm the deposit · we sent them the notice; do not hand it over yet" }, articulo: x.n }, hrefNeg(x));
-    }
+        : { es: "su banco pide que confirme el depósito · le mandamos el aviso; no la entregues todavía", en: "their bank asks them to confirm the deposit · we sent them the notice; do not hand it over yet" }, articulo: x.n }, { ...hrefNeg(x), unaVez: `renta_verify_neg:${v.pi}` }) : true;
+      return cl === false || ng === false ? false : true;
+    });
   }
   if (cobro) return no(`El banco de ${x.cliente ?? "Cliente"} pide que confirme el cobro de la renta de ${money(a.monto)}. Ya le mandamos el aviso con el enlace: cuando lo confirme, la renta queda cobrada y te avisamos.${dep ? ` El depósito de ${money(dep)} sigue retenido.` : ""} No la entregues todavía.`,
     `${x.cliente ?? "Customer"}'s bank asks them to confirm the ${money(a.monto)} rent charge. We sent them the notice with the link: once they confirm, the rent is charged and we let you know.${dep ? ` The ${money(dep)} deposit stays held.` : ""} Do not hand it over yet.`);
@@ -826,14 +824,18 @@ function esperaDia(a: Intencion, v: { pi: string; vence: string }, secreto: stri
 /* 29 nov (LAUNCH 9q) · Los días tarde que el banco pide autenticar: el aviso renta_verify_tarde con el enlace a la hoja sale UNA vez por verificación (su
    evento verify_requested en la operación, con el candado por intento: cobro-fuera › verificacionNueva); si el primero se cortó antes de avisar, el
    barrido lo manda (el candado y el evento lo dejan en uno). Desde el barrido el negocio también lo sabe (cuando tocó «La devolvió» no se lo dijo nadie:
-   su pantalla lo lee en la renta). La renta ya volvió: no hay nada que entregar ni esperar en el local. */
+   su pantalla lo lee en la renta). La renta ya volvió: no hay nada que entregar ni esperar en el local.
+   29 nov (LAUNCH 9q «Cobros 0245: lo que dejó la revisión de Fable» (2)) · Los avisos van dentro de verificacionNueva, antes del evento y cada uno con su llave
+   (unaVez): si el proceso se corta en medio, el barrido de los cobros lo ve sin evento y los vuelve a pedir en la siguiente vuelta, y la llave no deja salir
+   dos veces el que ya salió. */
 async function esperaTarde(x: Fila, a: Intencion, v: { pi: string; vence: string }, desdeBarrido: Origen): Promise<Res> {
   const CF = await import("./cobro-fuera");
-  if (await CF.verificacionNueva(x.op, v.pi, { es: `El banco pidió que el cliente confirme el cobro de los días tarde (${money(a.monto)}): se le mandó el aviso con el enlace`, en: `The bank asked the customer to confirm the late-days charge (${money(a.monto)}): the notice with the link was sent` })) {
+  await CF.verificacionNueva(x.op, v.pi, { es: `El banco pidió que el cliente confirme el cobro de los días tarde (${money(a.monto)}): se le mandó el aviso con el enlace`, en: `The bank asked the customer to confirm the late-days charge (${money(a.monto)}): the notice with the link was sent` }, async () => {
     const av = await import("./avisos");
-    await av.avisar(x.uid, "renta_verify_tarde", { articulo: x.n, negocio: x.bname, monto: money(a.monto), horas: CF.horasDe(v.vence) }, { href: `/pago/verificar?pi=${encodeURIComponent(v.pi)}`, ref: ["renta", x.numero] });
-    if (desdeBarrido) await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: `su banco pide que confirme el cobro de los días tarde (${money(a.monto)}) · le mandamos el aviso con el enlace`, en: `their bank asks them to confirm the late-days charge (${money(a.monto)}) · we sent them the notice with the link` }, articulo: x.n }, hrefNeg(x));
-  }
+    const cl = await av.avisar(x.uid, "renta_verify_tarde", { articulo: x.n, negocio: x.bname, monto: money(a.monto), horas: CF.horasDe(v.vence) }, { href: `/pago/verificar?pi=${encodeURIComponent(v.pi)}`, ref: ["renta", x.numero], unaVez: `renta_verify_tarde:${v.pi}` });
+    const ng = desdeBarrido ? await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: `su banco pide que confirme el cobro de los días tarde (${money(a.monto)}) · le mandamos el aviso con el enlace`, en: `their bank asks them to confirm the late-days charge (${money(a.monto)}) · we sent them the notice with the link` }, articulo: x.n }, { ...hrefNeg(x), unaVez: `renta_verify_tarde_neg:${v.pi}` }) : true;
+    return cl === false || ng === false ? false : true;
+  });
   return { ...no(`El banco de ${x.cliente ?? "Cliente"} pide que confirme el cobro de los días tarde (${money(a.monto)}). Le mandamos el aviso con el enlace: si lo confirma, queda cobrado; si no, se arregla en el local.`,
     `${x.cliente ?? "Customer"}'s bank asks them to confirm the late-days charge (${money(a.monto)}). We sent them the notice with the link: if they confirm, it is charged; otherwise it is settled in person.`), banco: true };
 }

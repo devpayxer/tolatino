@@ -19,6 +19,9 @@ import { pasarela, type Retencion, type Verificar } from "./pasarela";
      renta), los días tarde (kind 'renta', base «-cobro», el aviso renta_verify_tarde) y el mes del plan del Hogar (kind 'plan', el aviso plan_verify): al
      confirmar (aquí o el webhook payment_intent.succeeded) cada flujo sigue por su cierre (rentas › trasVerificacionRenta, planes › trasVerificacionPlan); si
      vence, lo resuelve su flujo mirando a Stripe (cancela el intento y aplica su «no» una vez).
+   - 29 nov (LAUNCH 9q «La renovación sola de un patrocinio», 0247) · La renovación sola de un patrocinio de negocio o de evento (kind 'patrocinio', base
+     «-cobro», el aviso biz_patrocinio_verify / biz_patevt_verify a quien lo pagó): al confirmar (aquí o el webhook payment_intent.succeeded) se renueva por su
+     vencimiento (patrocinio › trasVerificacionPat); si vence o su banco la rechaza, no se renueva y no se cobró nada (cancela el intento una vez).
    Solo quien paga completa su verificación; el servidor mira el estado en Stripe (nunca le cree a la pantalla). */
 type Bi = { es: string; en: string };
 /* siguiente (28 nov, LAUNCH 9q): la otra verificación de la misma renta que quedó esperando al confirmar esta (el depósito confirmado y el banco pide también
@@ -45,11 +48,11 @@ export async function bancoPide(ret: Extract<Retencion, { ok: true }>, ctx?: imp
 }
 
 /* 29 nov (LAUNCH 9q) · que: de qué cobro es, leído de su intención (offsession_charges.detail.que por su llave): «un día más» o los días tarde de una renta,
-   o el mes del plan del Hogar (kind 'plan'). Nunca de la pantalla. */
-const fila = async (pi: string) => (await db().query<{ user_id: string; status: string; viva: boolean; kind: string; business_id: string | null; amount_cents: number; pm: string | null; vence: string; num: string | null; cobro: boolean; siguiente: string | null; que: "dia" | "tarde" | "plan" | null }>(
+   o el mes del plan del Hogar (kind 'plan'). Nunca de la pantalla. 0247 · O la renovación sola de un patrocinio (kind 'patrocinio'). */
+const fila = async (pi: string) => (await db().query<{ user_id: string; status: string; viva: boolean; kind: string; business_id: string | null; amount_cents: number; pm: string | null; vence: string; num: string | null; cobro: boolean; siguiente: string | null; que: "dia" | "tarde" | "plan" | "patrocinio" | null }>(
   `select a.user_id::text, a.status, a.expires_at > now() as viva, a.kind, a.business_id, a.amount_cents, a.pm, to_char(a.expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as vence,
           (select o.number from operations o where o.id = a.operation_id) as num, a.kind = 'renta' and a.base_idem like '%-cobro' as cobro,
-          case when a.kind = 'plan' then 'plan' when a.kind = 'renta' and a.base_idem like '%-cobro'
+          case when a.kind = 'plan' then 'plan' when a.kind = 'patrocinio' then 'patrocinio' when a.kind = 'renta' and a.base_idem like '%-cobro'
                then (select q.detail->>'que' from offsession_charges q where q.idem_key = left(a.base_idem, -6) and q.detail->>'que' in ('dia', 'tarde')) end as que,
           (select b.pi from payment_actions b where a.kind = 'renta' and b.operation_id = a.operation_id and b.kind = 'renta' and b.user_id = a.user_id and b.pi <> a.pi
               and b.status = 'pendiente' and b.expires_at > now() and b.created_at >= a.created_at order by b.created_at desc limit 1) as siguiente
@@ -60,17 +63,24 @@ const siguienteDe = async (pi: string) => { const s = (await fila(pi))?.siguient
 const sigueRenta = async (pi: string) => (await import("../rentas")).trasVerificacionRenta(pi);
 /* 29 nov (LAUNCH 9q) · El plan del Hogar que esperaba esta verificación sigue solo: lib/planes.ts › trasVerificacionPlan. */
 const siguePlan = async (pi: string) => (await import("../planes")).trasVerificacionPlan(pi);
+/* 29 nov (0247) · La renovación sola de un patrocinio que esperaba esta verificación sigue sola: lib/patrocinio.ts › trasVerificacionPat. */
+const siguePat = async (pi: string) => (await import("../patrocinio")).trasVerificacionPat(pi);
 
-/* La verificación pendiente de una persona (la página de la renovación la abre por su enlace). Otra persona: «no existe». */
-export async function verificacionDe(userId: string, pi: string): Promise<(Verificar & { estado: string; negocio: string | null; rentaNum: string | null; siguiente: string | null; planNum: string | null }) | null> {
+/* La verificación pendiente de una persona (la página de la renovación la abre por su enlace). Otra persona: «no existe».
+   29 nov (0247) · patHref: la de la renovación de un patrocinio lleva a su panel (el del negocio, o el del evento). */
+export async function verificacionDe(userId: string, pi: string): Promise<(Verificar & { estado: string; negocio: string | null; rentaNum: string | null; siguiente: string | null; planNum: string | null; patHref: string | null }) | null> {
   if (!/^pi_[A-Za-z0-9_.:-]{3,250}$/.test(pi)) return null;
   const a = await fila(pi);
   if (!a || a.user_id !== userId) return null;
   const s = await pasarela.intento(pi);
   const renta = a.kind === "renta";
   const plan = a.kind === "plan";
+  const pat = a.kind === "patrocinio" ? (await db().query<{ k: string; ev: string | null }>(
+    `select q.kind as k, (select s.event_id::text from event_sponsorships s where q.kind = 'patrocinio_evento' and s.id = q.ref_id::bigint) as ev
+       from payment_actions p join offsession_charges q on q.idem_key = left(p.base_idem, -6) where p.pi = $1::text`, [pi])).rows[0] : undefined;
+  const patHref = pat && a.business_id ? (pat.ev ? `/panel/${a.business_id}/eventos?det=evt:pat:${pat.ev}` : `/panel/${a.business_id}/cobros/patrocinio`) : null;
   return { pi, secreto: s?.secreto ?? "", monto: a.amount_cents, pm: a.pm, vence: a.vence, renovacion: a.kind === "renovacion", ...(renta ? { renta: true, ...(a.cobro ? { cobro: true } : {}) } : {}), ...(a.que ? { que: a.que } : {}),
-    estado: a.viva || a.status !== "pendiente" ? a.status : "vencida", negocio: renta || plan ? null : a.business_id, rentaNum: renta ? a.num : null, siguiente: renta ? a.siguiente : null, planNum: plan ? a.num : null };
+    estado: a.viva || a.status !== "pendiente" ? a.status : "vencida", negocio: renta || plan || a.kind === "patrocinio" ? null : a.business_id, rentaNum: renta ? a.num : null, siguiente: renta ? a.siguiente : null, planNum: plan ? a.num : null, patHref };
 }
 
 /* Después de la hoja: el servidor mira el estado real del cobro. Retenido o cobrado → verificada (y, si era una renovación, el período se
@@ -89,13 +99,16 @@ export async function confirmarVerificacion(userId: string, pi: string): Promise
     if (u.rowCount && a.kind === "renta") await sigueRenta(pi);
     // 29 nov (LAUNCH 9q) · El plan del Hogar también (el mes queda cobrado por su mismo cierre).
     if (u.rowCount && a.kind === "plan") await siguePlan(pi);
+    // 29 nov (0247) · Y la renovación sola de un patrocinio (se renueva con ESE cobro por su vencimiento).
+    if (u.rowCount && a.kind === "patrocinio") await siguePat(pi);
     return { ok: true, listo: true, ...(a.kind === "renta" ? await siguienteDe(pi) : {}) };
   }
   // Fuera de sesión (renovación, renta) el intento espera en «requires_payment_method» hasta que la hoja lo vuelve a confirmar: todavía no es un «no».
-  if (s.estado === "requires_action" || ((a.kind === "renta" || a.kind === "plan") && s.estado === "requires_payment_method")) return { ok: true, listo: false };
+  if (s.estado === "requires_action" || ((a.kind === "renta" || a.kind === "plan" || a.kind === "patrocinio") && s.estado === "requires_payment_method")) return { ok: true, listo: false };
   const f = await db().query(`update payment_actions set status = 'fallo' where pi = $1::text and status = 'pendiente'`, [pi]);
   if (f.rowCount && a.kind === "renta") await sigueRenta(pi);
   if (f.rowCount && a.kind === "plan") await siguePlan(pi);
+  if (f.rowCount && a.kind === "patrocinio") await siguePat(pi);
   return { ok: false, msg: { es: "Tu banco no confirmó el pago. Prueba con otra tarjeta: no se cobró nada.", en: "Your bank did not confirm the payment. Try another card: nothing was charged." } };
 }
 
@@ -138,6 +151,8 @@ export async function vencerVerificaciones(): Promise<number> {
     if (x.cobro) { await sigueRenta(x.pi); if ((await fila(x.pi))?.status !== "pendiente") n++; return; }
     // 29 nov (LAUNCH 9q) · El cobro del mes del plan del Hogar (captura automática), igual: lo resuelve su plan (cuenta como un cobro que no pasó, una vez).
     if (x.kind === "plan") { await siguePlan(x.pi); if ((await fila(x.pi))?.status !== "pendiente") n++; return; }
+    // 29 nov (0247) · La renovación sola de un patrocinio, igual: la resuelve su vencimiento (no se renueva; no se cobró nada), una vez.
+    if (x.kind === "patrocinio") { await siguePat(x.pi); if ((await fila(x.pi))?.status !== "pendiente") n++; return; }
     // 26 nov · Por cobros › soltarSuelta: la que no se suelta se reintenta en el próximo barrido y, pasada la gracia (SUELTA_ESPERA_MIN después de vencer),
     // alerta y se deja (antes se reintentaba sin fin en silencio); la que Stripe ya había cobrado alerta en el acto. Guardián liberarSoloPorLaRegla.
     const r = await C.soltarSuelta(x.pi, { que: { es: x.kind === "renovacion" ? "Verificación del banco de una renovación de Pro que nadie completó a tiempo" : x.kind === "renta" ? "Verificación del banco del depósito de una renta que el cliente no completó a tiempo" : "Verificación del banco que nadie completó a tiempo (la retención no entró al libro)",

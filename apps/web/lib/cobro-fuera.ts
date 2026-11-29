@@ -118,8 +118,11 @@ export type Cobrado = { ok: true; pi: string; marca: string | null; l4: string |
 /* 28 nov (LAUNCH 9q) · De quién es la verificación si el banco pide autenticar el cobro (el de la renta al recogerla): quien paga, la operación y la base
    de la verificación. Sin esto, el banco que pide autenticar es un «no» (hoy, solo la renovación sola de un patrocinio).
    29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · También «un día más» y los días tarde (kind 'renta' con `que`) y el mes del plan del
-   Hogar (kind 'plan'); `minutos`: cuánto vive la verificación cuando quien paga no está delante (VERIFICAR_FUERA_MIN; sin él, verificacion_min). */
-export type VerifCobro = { usuario: import("./pagos/pasarela").Quien; op: string; base: string; kind?: "renta" | "plan"; que?: "dia" | "tarde" | "plan"; minutos?: number };
+   Hogar (kind 'plan'); `minutos`: cuánto vive la verificación cuando quien paga no está delante (VERIFICAR_FUERA_MIN; sin él, verificacion_min).
+   29 nov (LAUNCH 9q «La renovación sola de un patrocinio», 0247) · Y la renovación sola de un patrocinio (kind 'patrocinio', sin operación: el cobro es
+   directo a To'Latino, pasarela.cobrarDirecto con quien pagó el patrocinio). Ya no queda un cobro fuera de sesión que cuente el banco que pide autenticar
+   como un «no». */
+export type VerifCobro = { usuario: import("./pagos/pasarela").Quien; op?: string; base: string; kind?: "renta" | "plan" | "patrocinio"; que?: "dia" | "tarde" | "plan" | "patrocinio"; minutos?: number };
 /* 28 nov (LAUNCH 9q, 0232) · Un «no» del banco a ESTA intención pide cambiar la tarjeta (rentas › falloRecoger): el cobro de una renta al recogerla. Si la
    renta ya no lo esperaba (salió, se canceló, hubo otro cobro después), pedirTarjeta lo deja «skipped» sin tocarla. */
 const pideTarjeta = (a: Intencion) => a.kind === "renta" && a.detalle.que === "recoger";
@@ -142,10 +145,13 @@ export async function terminarCobro(a: Intencion, cerrar?: (c: PoolClient, r: { 
   const meta = { ...((a.detalle.meta as Record<string, string> | undefined) ?? {}), cobro: a.id, ...(m.gref ? { tl_intencion: m.gref } : {}) };
   type R = { ok: true; id: string; marca?: string | null; ultimos4?: string | null } | { ok: false; codigo: string; mensaje: Bi; pi?: string; verificar?: import("./pagos/pasarela").Verificar };
   const caida = { ok: false as const, codigo: "error", mensaje: EN_CAMINO };
+  // 29 nov (0247) · La renovación sola de un patrocinio (cobro directo, sin destino) también ofrece verificar: con quien la paga y su base («-cobro»).
+  const vk = o.verif?.kind ?? "renta";
   const r: R = a.destino
     ? await pasarela.cobrarFuera({ centavos: a.monto, comision: a.fee, destino: a.destino, pm: a.pm, cliente, idem: a.idem, meta,
-        ...(o.verif ? { usuario: o.verif.usuario, verif: { kind: o.verif.kind ?? "renta", op: o.verif.op, base: o.verif.base, que: o.verif.que, minutos: o.verif.minutos } } : {}) }).catch(() => caida)
-    : await pasarela.cobrarDirecto({ centavos: a.monto, pm: a.pm, cliente, idem: a.idem, meta }).catch(() => caida);
+        ...(o.verif && vk !== "patrocinio" ? { usuario: o.verif.usuario, verif: { kind: vk, op: o.verif.op!, base: o.verif.base, que: o.verif.que, minutos: o.verif.minutos } } : {}) }).catch(() => caida)
+    : await pasarela.cobrarDirecto({ centavos: a.monto, pm: a.pm, cliente, idem: a.idem, meta,
+        ...(o.verif && vk === "patrocinio" ? { usuario: o.verif.usuario, verif: { kind: vk, base: o.verif.base, que: o.verif.que, minutos: o.verif.minutos } } : {}) }).catch(() => caida);
   if (!r.ok) {
     const codigo = String(r.codigo ?? "error").slice(0, 60);
     if (SIN_RESPUESTA.has(codigo)) {
@@ -162,10 +168,10 @@ export async function terminarCobro(a: Intencion, cerrar?: (c: PoolClient, r: { 
     // intención queda rechazada. 28 nov (LAUNCH 9q, 0232) · Si es el cobro de una renta al recogerla, con lo que se debe (card_ask 'owed', pideTarjeta) en
     // la MISMA sentencia: «cambia la tarjeta» lo aplica quien llama (rentas › falloRecoger) o, si el proceso se corta, el barrido; una vez.
     const u = await db().query(`update offsession_charges set status = 'failed', attempts = least(10000, attempts + 1), last_error = left($2, 120), card_ask = case when $3::boolean then 'owed' end where id = $1::bigint and status = 'pending'`, [a.id, codigo, pideTarjeta(a)]);
-    // 28 nov (LAUNCH 9q «Rentas 3-D Secure: dos detalles» (C)) · El banco pidió autenticar un cobro que no ofrece verificar (29 nov: ya solo la renovación sola
-    // de un patrocinio; el plan del Hogar, «Un día más» y los días tarde ofrecen verificar): es un «no», pero su intento quedaba abierto en Stripe esperando
-    // una confirmación que nadie puede dar. Se suelta aquí, por cobros › soltarSuelta (si Stripe no lo suelta, el equipo de dinero tiene su alerta), UNA vez:
-    // solo quien lo marcó rechazado.
+    // 28 nov (LAUNCH 9q «Rentas 3-D Secure: dos detalles» (C)) · El banco pidió autenticar un cobro que no ofrece verificar (29 nov: ningún flujo de hoy; el
+    // plan del Hogar, «Un día más», los días tarde y, desde 0247, la renovación sola de un patrocinio ofrecen verificar; queda para un cobro sin quien paga o
+    // cuya verificación no se pudo anotar): es un «no», pero su intento quedaba abierto en Stripe esperando una confirmación que nadie puede dar. Se suelta
+    // aquí, por cobros › soltarSuelta (si Stripe no lo suelta, el equipo de dinero tiene su alerta), UNA vez: solo quien lo marcó rechazado.
     if (u.rowCount && codigo === "authentication_required" && r.pi) await soltarSuelta(r.pi, { que: { es: `Cobro ${a.idem} (${QUE[a.kind].es}): el banco pidió autenticarlo fuera de sesión y nadie lo puede confirmar`,
       en: `Charge ${a.idem} (${QUE[a.kind].en}): the bank asked to authenticate it off-session and nobody can confirm it` }, monto: a.monto, persona: a.payer, negocio: a.negocio, ciudad: a.ciudad });
     return { ok: false, codigo, msg: r.mensaje, ...(r.pi ? { pi: r.pi } : {}) };
@@ -206,8 +212,15 @@ export const MIRAR_BANCO_MIN = 15;
    no cuentan aquí. */
 export const MIRAR_BANCO_TANDAS = 2;
 /* ESPERA_LARGA_SQL · Las intenciones cuya verificación es de quien no está (se miran espaciadas): el mes del plan y los días tarde de una renta, sobre la
-   intención `c`, para lo que eligen los barridos. En los flujos, quien pide espaciar es el mismo: terminarCobroPlan y los días tarde de rentas. */
-const ESPERA_LARGA_SQL = `(c.kind = 'plan' or (c.kind = 'renta' and c.detail->>'que' = 'tarde'))`;
+   intención `c`, para lo que eligen los barridos. En los flujos, quien pide espaciar es el mismo: terminarCobroPlan y los días tarde de rentas.
+   29 nov (0247) · También la renovación sola de un patrocinio (de negocio o de evento): la pide espaciar patrocinio › cobrar. */
+const ESPERA_LARGA_SQL = `(c.kind = 'plan' or (c.kind = 'renta' and c.detail->>'que' = 'tarde') or c.kind in ('patrocinio_negocio', 'patrocinio_evento'))`;
+/* 29 nov (LAUNCH 9q «Cobros 0245: lo que dejó la revisión de Fable» (2)) · AVISADA_SQL · ¿Ya salió el aviso con el enlace de la verificación viva `v.pi` de la
+   intención `c`? Su marca: el evento verify_requested en la operación (el plan, los días tarde) o, en la renovación de un patrocinio (sin operación), la de
+   notif_once «pat_verifica:<pi>» (verificacionNueva las pone después del aviso). Sin ella, el proceso se cortó entre crear la verificación y mandar el aviso:
+   barrerCobrosFuera la toma en la siguiente vuelta, sin esperar MIRAR_BANCO_MIN. */
+const AVISADA_SQL = `(case when c.kind in ('patrocinio_negocio', 'patrocinio_evento') then exists (select 1 from notif_once o where o.key = 'pat_verifica:' || v.pi)
+                          else exists (select 1 from operation_events e where e.operation_id = c.operation_id and e.kind = 'verify_requested' and e.note->>'pi' = v.pi) end)`;
 /* mirada: un barrido le preguntó a Stripe hace menos de MIRAR_BANCO_MIN (o nació hace menos) y seguía esperando al banco. */
 export type VerifC = { pi: string; st: string; viva: boolean; vence: string; ultimo: boolean; mirada: boolean };
 /* La verificación del cobro de ESTA intención (base: su llave + «-cobro»; el cobro va siempre con la llave de la intención, así que hay una sola).
@@ -215,7 +228,7 @@ export type VerifC = { pi: string; st: string; viva: boolean; vence: string; ult
 export const verifCobro = async (idem: string): Promise<VerifC | null> => (await db().query<VerifC>(
   `select pi, status as st, expires_at > now() as viva, to_char(expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as vence, expires_at < now() - make_interval(mins => $2::int) as ultimo,
           coalesce(stripe_checked_at, created_at) > now() - make_interval(mins => $3::int) as mirada
-     from payment_actions where base_idem = $1::text and kind in ('renta', 'plan') order by created_at desc limit 1`, [`${idem}-cobro`, SUELTA_ESPERA_MIN, MIRAR_BANCO_MIN])).rows[0] ?? null;
+     from payment_actions where base_idem = $1::text and kind in ('renta', 'plan', 'patrocinio') order by created_at desc limit 1`, [`${idem}-cobro`, SUELTA_ESPERA_MIN, MIRAR_BANCO_MIN])).rows[0] ?? null;
 /* 29 nov (LAUNCH 9q, revisión de 0243 (3)) · ¿La intención tiene una verificación del banco viva (pendiente y sin vencer: la de su cobro, «-cobro», o la de su
    depósito, «-dep»)? Mientras la tiene, quien paga puede confirmarla y ningún camino vuelve a la pasarela con su llave (cada flujo lee ESA verificación
    antes): no es «Stripe no contesta» aunque la intención pase de HORAS_LLAVE (una verificación de 12 h que nace tarde vive más allá de las 23 h de su
@@ -259,12 +272,27 @@ export const cerrarVerif = async (pi: string, confirmada: boolean) => db().query
   : `update payment_actions set status = case when expires_at < now() then 'vencida' else 'fallo' end where pi = $1::text and status = 'pendiente'`, [pi]);
 /* La primera vez que se ve esta verificación: su evento verify_requested en la operación, con el candado por intento (el mismo de la renta al recoger:
    rentas › esperaBanco), una vez; true = es la primera (toca mandar el aviso con el enlace). El barrido que llega después (el proceso se cortó antes del
-   aviso) lo vuelve a intentar: el candado y el evento lo dejan en uno. */
-export async function verificacionNueva(op: string, pi: string, nota: Bi): Promise<boolean> {
+   aviso) lo vuelve a intentar: el candado y el evento lo dejan en uno.
+   29 nov (LAUNCH 9q «Cobros 0245: lo que dejó la revisión de Fable» (2)) · El aviso va DENTRO, antes de la marca (`avisar`, siempre con su llave unaVez): si
+   el proceso se cortaba entre la marca y el aviso, la marca decía «ya salió» y el aviso no salía nunca. Ahora sin aviso no hay marca: barrerCobrosFuera ve la
+   verificación viva sin su marca (AVISADA_SQL) y la toma en la siguiente vuelta (sin esperar MIRAR_BANCO_MIN); el candado y la llave unaVez del aviso lo
+   dejan en uno aunque se corte después de mandarlo. Un aviso que no quedó (avisar dice false) tampoco deja la marca: se vuelve a pedir.
+   29 nov (0247) · `m`: la operación (el plan, los días tarde) o, en la renovación sola de un patrocinio (sin operación), el patrocinio: su marca es
+   notif_once «pat_verifica:<pi>» (búsqueda por llave) y su renglón en la auditoría del negocio («patrocinio.verificacion_pedida»), en la misma transacción. */
+export type MarcaVerif = string | { pat: { negocio: string; ciudad: string | null; ref: string; kind: "patrocinio_negocio" | "patrocinio_evento" } };
+export async function verificacionNueva(m: MarcaVerif, pi: string, nota: Bi, avisar?: () => Promise<boolean | undefined>): Promise<boolean> {
   return tx(async (c) => {
     await c.query(`select pg_advisory_xact_lock(hashtext('renta-verifica:' || $1))`, [pi]);
-    if ((await c.query(`select 1 from operation_events where operation_id = $1::bigint and kind = 'verify_requested' and note->>'pi' = $2::text`, [op, pi])).rowCount) return false;
-    await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'verify_requested', 'system', null, $2::jsonb)`, [op, JSON.stringify({ ...nota, pi })]);
+    const op = typeof m === "string" ? m : null, marca = `pat_verifica:${pi}`;
+    if (op ? (await c.query(`select 1 from operation_events where operation_id = $1::bigint and kind = 'verify_requested' and note->>'pi' = $2::text`, [op, pi])).rowCount
+      : (await c.query(`select 1 from notif_once where key = $1::text`, [marca])).rowCount) return false;
+    if (avisar && (await avisar()) === false) return false;
+    if (op) await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'verify_requested', 'system', null, $2::jsonb)`, [op, JSON.stringify({ ...nota, pi })]);
+    else if (typeof m !== "string") {
+      await c.query(`insert into notif_once (key) values ($1::text) on conflict do nothing`, [marca]);
+      await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('system', null, 'patrocinio.verificacion_pedida', 'business', $1, $2, null, $3::jsonb, null)`,
+        [m.pat.negocio, m.pat.ciudad, JSON.stringify({ ...nota, pi, patrocinio: m.pat.ref, de: m.pat.kind === "patrocinio_evento" ? "evento" : "negocio" })]);
+    }
     return true;
   });
 }
@@ -454,13 +482,17 @@ export async function barrerCobrosFuera(): Promise<number> {
   // 29 nov (LAUNCH 9q, revisión de 0243 (1)) · Después, las que esperan a quien no está (también las del plan: barrerPlanes ya no las toma): solo las que nadie
   // miró en Stripe en MIRAR_BANCO_MIN, la que lleva más sin mirar primero, hasta MIRAR_BANCO_TANDAS tandas por vuelta. Sin el tope de HORAS_LLAVE: su flujo
   // lee la verificación y nunca vuelve a la pasarela con la llave (revisión (3)).
+  // 29 nov (LAUNCH 9q «Cobros 0245: lo que dejó la revisión de Fable» (2)) · Y, sin esperar MIRAR_BANCO_MIN, las que siguen sin su aviso con el enlace (sin la
+  // marca de verificacionNueva: AVISADA_SQL): el proceso se cortó entre crear la verificación y mandar el aviso, que antes tardaba hasta MIRAR_BANCO_MIN en salir.
+  // Primero ellas. Su flujo no le pregunta a Stripe por eso (la verificación nació o se miró hace menos de MIRAR_BANCO_MIN: cobroDelBanco sigue esperando) y
+  // manda el aviso una vez (el candado «renta-verifica:<pi>», la marca y la llave unaVez del aviso).
   await U.porTandas(B, 50, async (vistos) => (await db().query<{ id: string; kind: TipoCobro }>(
     `select c.id::text, c.kind from offsession_charges c
-       join lateral (select coalesce(pa.stripe_checked_at, pa.created_at) as ult from payment_actions pa
+       join lateral (select coalesce(pa.stripe_checked_at, pa.created_at) as ult, pa.pi from payment_actions pa
                       where pa.base_idem = c.idem_key || '-cobro' and pa.status = 'pendiente' and pa.expires_at > now() order by pa.created_at desc limit 1) v on true
       where c.status = 'pending' and ${ESPERA_LARGA_SQL} and c.created_at < now() - interval '2 minutes' and not (c.id = any($1::bigint[]))
-        and v.ult <= now() - make_interval(mins => $2::int)
-      order by v.ult, c.id limit 50`, [vistos, MIRAR_BANCO_MIN])).rows,
+        and (v.ult <= now() - make_interval(mins => $2::int) or not ${AVISADA_SQL})
+      order by ${AVISADA_SQL}, v.ult, c.id limit 50`, [vistos, MIRAR_BANCO_MIN])).rows,
   (x) => `banco ${x.kind} ${x.id}`, uno, { clave: (x) => x.id, tandas: MIRAR_BANCO_TANDAS });
   // 9t5 · Las de más de HORAS_LLAVE: se le pregunta a la pasarela (una vez cada CADA_MIN por intención) y el flujo cierra con lo que dijo; si no cierra,
   // sigue en camino con su alerta offsession_stuck (una vez). Nunca otra vez a la pasarela con su llave.

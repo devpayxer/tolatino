@@ -17,8 +17,10 @@ const { Icon, Button } = UI as unknown as Record<N, ComponentType<any>>;
 // renta (27 nov, LAUNCH 9q): el depósito de una renta al recogerla, fuera de sesión: como la renovación, se vuelve a confirmar con la tarjeta guardada.
 // cobro (28 nov, LAUNCH 9q): con renta, el COBRO de la renta (no el depósito); se confirma igual.
 // que (29 nov, LAUNCH 9q): «un día más» (en la renta, en sesión), los días tarde (por el aviso) o el mes del plan del Hogar (por el aviso); se confirma igual,
-// con la tarjeta guardada.
-export type VerificarT = { pi: string; secreto: string; monto: number; pm: string | null; vence: string; renovacion: boolean; renta?: boolean; cobro?: boolean; que?: "dia" | "tarde" | "plan" };
+// con la tarjeta guardada. «patrocinio» (0247): la renovación sola de un patrocinio (por el aviso a quien lo pagó), igual.
+export type VerificarT = { pi: string; secreto: string; monto: number; pm: string | null; vence: string; renovacion: boolean; renta?: boolean; cobro?: boolean; que?: "dia" | "tarde" | "plan" | "patrocinio" };
+/* Fuera de sesión (la renovación de Pro, la renta, el mes del plan, la renovación del patrocinio) se vuelve a confirmar con la tarjeta guardada; en sesión, handleNextAction. */
+const conTarjeta = (v: VerificarT) => v.renovacion || !!v.renta || v.que === "plan" || v.que === "patrocinio";
 import { usd as money } from "@/lib/dinero-comun";
 const K = "font-mono text-[10px] font-bold tracking-[0.16em] text-ink/60";
 
@@ -38,7 +40,7 @@ export function Verificacion({ es, v, modo, pk, onListo, onCerrar }: { es: boole
       if (modo === "simulador") { await despues(await bancoSimulado(v.pi, true)); return; }
       if (!pk) { setError(E2("El pago seguro no está disponible ahora.", "Secure payment is not available right now.")); return; }
       const s = await cargarStripe(pk);
-      const r = (v.renovacion || v.renta || v.que === "plan") && v.pm ? await s.confirmCardPayment(v.secreto, { payment_method: v.pm }) : await s.handleNextAction({ clientSecret: v.secreto });
+      const r = conTarjeta(v) && v.pm ? await s.confirmCardPayment(v.secreto, { payment_method: v.pm }) : await s.handleNextAction({ clientSecret: v.secreto });
       if (r.error) { setError(r.error.message); return; }
       await despues(await verificarPago(v.pi));
     } catch {
@@ -66,6 +68,8 @@ export function Verificacion({ es, v, modo, pk, onListo, onCerrar }: { es: boole
           ? E2(`Para cobrar ${money(v.monto)} por los días tarde de tu renta, tu banco pide que confirmes que eres tú. Se abre aquí mismo; To'Latino no ve lo que escribes en tu banco.`, `To charge ${money(v.monto)} for the late days of your rental, your bank asks you to confirm it is you. It opens right here; To'Latino does not see what you type at your bank.`)
           : v.que === "plan"
           ? E2(`Para cobrar ${money(v.monto)} de tu plan, tu banco pide que confirmes que eres tú. Se abre aquí mismo; To'Latino no ve lo que escribes en tu banco.`, `To charge ${money(v.monto)} for your plan, your bank asks you to confirm it is you. It opens right here; To'Latino does not see what you type at your bank.`)
+          : v.que === "patrocinio"
+          ? E2(`Para renovar tu patrocinio se cobran ${money(v.monto)}, y tu banco pide que confirmes que eres tú. Se abre aquí mismo; To'Latino no ve lo que escribes en tu banco.`, `To renew your sponsorship, ${money(v.monto)} is charged, and your bank asks you to confirm it is you. It opens right here; To'Latino does not see what you type at your bank.`)
           : v.renta && v.cobro
           ? E2(`Para cobrar la renta de ${money(v.monto)}, tu banco pide que confirmes que eres tú. Se abre aquí mismo; To'Latino no ve lo que escribes en tu banco.`, `To charge the ${money(v.monto)} rent, your bank asks you to confirm it is you. It opens right here; To'Latino does not see what you type at your bank.`)
           : v.renta
@@ -84,6 +88,7 @@ export function Verificacion({ es, v, modo, pk, onListo, onCerrar }: { es: boole
       <div className="flex"><Button variant="primary" block disabled={ocupado} onClick={confirmar}>{ocupado ? E2("Esperando a tu banco…", "Waiting for your bank…") : E2("Confirmar con mi banco", "Confirm with my bank")}</Button></div>
       {modo === "simulador" && <div className="flex"><Button variant="secondary" block disabled={ocupado} onClick={noFuiYo}>{E2("No fui yo", "It was not me")}</Button></div>}
       <div className="text-pretty text-[12px] font-medium leading-[1.5] text-ink/60">{v.que === "dia" ? E2("Si cierras sin confirmar, no se cobra nada y la fecha de devolver no cambia.", "If you close without confirming, nothing is charged and the return date does not change.")
+        : v.que === "patrocinio" ? E2("Si no lo confirmas a tiempo, no se cobra nada y el patrocinio no se renueva.", "If you do not confirm it in time, nothing is charged and the sponsorship does not renew.")
         : v.que ? E2("Si no lo confirmas a tiempo, no se cobra nada.", "If you do not confirm it in time, nothing is charged.")
         : E2("Si cierras sin confirmar, no se cobra nada: lo retenido se suelta solo.", "If you close without confirming, nothing is charged: the hold is released on its own.")}</div>
       <div className="text-center font-mono text-[9.5px] font-bold tracking-[0.12em] text-ink/60">{E2("PAGO SEGURO CON STRIPE · 3D SECURE", "SECURED BY STRIPE · 3D SECURE")}</div>

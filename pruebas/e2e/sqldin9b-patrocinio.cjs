@@ -25,25 +25,38 @@ const hex = () => crypto.randomBytes(6).toString('hex');
 // ── Los módulos reales, con lo de afuera de mentira ──
 const D = cargar('apps/web/lib/db.ts');
 const avisados = [];
-const avisos = { avisar: async (u, t, v) => { avisados.push(['u', u, t, v]); }, avisarMuchos: async () => undefined, avisarNegocio: async (b, t, v) => { avisados.push(['b', b, t, v]); } };
+// 29 nov (0247) · Con lo que se pasó (href, unaVez) y diciendo que quedó (como avisos › avisar): el aviso de la renovación que espera al banco lo mira.
+const avisos = { avisar: async (u, t, v, o) => { avisados.push(['u', u, t, v, o]); return true; }, avisarMuchos: async () => undefined, avisarNegocio: async (b, t, v, o) => { avisados.push(['b', b, t, v, o]); return true; } };
 const auditarStaff = async (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, after, reason) values ('staff', $1, $2, $3, $4, $5, $6)`,
   [a.actor, a.action, a.targetKind, a.targetId ?? null, JSON.stringify(a.after ?? null), a.reason ?? null]);
 // La pasarela de mentira (la de din9t8): una vez por llave, como Stripe con Idempotency-Key; `plan` solo para las llaves de ESTA prueba (para).
 const P = {
   modo: () => 'simulador', plan: [], para: null, idems: [], cargos: new Map(),
   paso(idem) { return this.plan.length && (!this.para || idem.startsWith(this.para)) ? this.plan.shift() : 'ok'; },
+  // 29 nov (0247) · El banco que pide autenticar (como ···· 3184): su intento queda esperando (abiertos) y lo que se suelta, contado (liberadas).
+  abiertos: new Map(), liberadas: [], ult3ds: null,
   cobro(x) {
     this.idems.push(x.idem);
     const paso = this.paso(x.idem);
+    if (paso === '3ds') { const pi = `pi_fake_s9bpa_${hex()}`; this.abiertos.set(pi, 'requires_action'); this.ult3ds = pi; return { ok: false, codigo: 'authentication_required', pi, mensaje: { es: 'Tu banco pide confirmar.', en: 'Your bank asks to confirm.' } }; }
     if (paso === 'red') return { ok: false, codigo: 'error', mensaje: { es: 'Tu banco no respondió.', en: 'No answer.' } };
     if (!this.cargos.has(x.idem)) this.cargos.set(x.idem, { id: `pi_fake_s9bp_${hex()}`, n: x.centavos });
     if (paso === 'red-pero-hizo') return { ok: false, codigo: 'error', mensaje: { es: 'Tu banco no respondió.', en: 'No answer.' } };
     return { ok: true, id: this.cargos.get(x.idem).id, marca: 'visa', ultimos4: '4242' };
   },
   async cobrarFuera(x) { return this.cobro(x); },
-  async cobrarDirecto(x) { return this.cobro(x); },
+  // 0247 · Con quien paga y de qué es (la renovación sola de un patrocinio), la verificación queda a su nombre como la deja pasarela › cobrarDirecto.
+  async cobrarDirecto(x) {
+    const r = this.cobro(x);
+    if (r.codigo !== 'authentication_required' || !x.usuario || !x.verif) return r;
+    const vence = (await D.db().query(`insert into payment_actions (pi, base_idem, idem, user_id, business_id, city_id, kind, amount_cents, pm, expires_at)
+      values ($1, $2, $3, $4::uuid, $5, $6, $7, $8, $9, now() + make_interval(mins => $10::int)) returning to_char(expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as vence`,
+    [r.pi, x.verif.base, x.idem, x.usuario.id, x.usuario.negocio ?? null, x.usuario.ciudad ?? null, x.verif.kind, x.centavos, x.pm, x.verif.minutos ?? 15])).rows[0].vence;
+    return { ...r, secreto: 'x', verificar: { pi: r.pi, secreto: 'x', monto: x.centavos, pm: x.pm, vence, renovacion: false, que: x.verif.que } };
+  },
+  async intento(pi) { const e = this.abiertos.get(pi); return e ? { estado: e, monto: 0, capturado: 0, secreto: null, marca: 'visa', ultimos4: '3184', huella: null } : null; },
   async retener() { return { ok: true, pi: `pi_fake_s9bph_${hex()}`, estado: 'retenido', marca: 'visa', ultimos4: '4242' }; },
-  liberar: async () => ({ ok: true }), cliente: async () => null, buscarCobro: async () => ({ ok: false }), buscarTransferencia: async () => ({ ok: false }),
+  async liberar(pi) { this.liberadas.push(pi); if (this.abiertos.get(pi) === 'requires_action') this.abiertos.set(pi, 'canceled'); return { ok: true }; }, cliente: async () => null, buscarCobro: async () => ({ ok: false }), buscarTransferencia: async () => ({ ok: false }),
   devolver: async () => ({ ok: true, id: `re_fake_s9bp_${hex()}` }), buscarDevolucion: async () => ({ ok: true, hallado: null }),
   cobrosCon(pref) { return [...this.cargos.keys()].filter((k) => k.startsWith(pref)).length; },
 };
@@ -82,17 +95,19 @@ async function tel() {
 const CI = 'scr';
 const vivos = [];
 // Un evento publicado del negocio (dentro de 30 días) y su patrocinio de 1 semana pagado (como lo deja la compra); `vencido`: ya llegó a su fin, con «renovar».
+// 29 nov (0247) · o.ciudad: otra ciudad (la compra solo se intenta en una que ya abrió: Hazleton).
 async function patEvento(b, u, pm, o = {}) {
+  const ci = o.ciudad ?? CI;
   return crudo(async (k) => {
     const e = (await k.query(`insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, status, approved_at)
-                               values ($1, $2, $3, 'noche', '{"es":"Prueba sql9b","en":"Test sql9b"}'::jsonb, current_date + 30, 1200, 1320, 'free', 'live', now()) returning id::text`, [`s9bp-${hex()}`, CI, b])).rows[0].id;
-    await k.query(`insert into event_dates (event_id, city_id, starts_at, ends_at, doors_at, local_date, listable, status) values ($1::bigint, $2, now() + interval '30 days', now() + interval '30 days 2 hours', now() + interval '30 days', current_date + 30, true, 'scheduled')`, [e, CI]);
+                               values ($1, $2, $3, 'noche', '{"es":"Prueba sql9b","en":"Test sql9b"}'::jsonb, current_date + 30, 1200, 1320, 'free', 'live', now()) returning id::text`, [`s9bp-${hex()}`, ci, b])).rows[0].id;
+    await k.query(`insert into event_dates (event_id, city_id, starts_at, ends_at, doors_at, local_date, listable, status) values ($1::bigint, $2, now() + interval '30 days', now() + interval '30 days 2 hours', now() + interval '30 days', current_date + 30, true, 'scheduled')`, [e, ci]);
     const id = (await k.query(`insert into event_sponsorships (event_id, business_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id, card_pm, auto_renew)
                                 values ($1::bigint, $2, $3, $4::timestamptz, $5::timestamptz, $6, 'activo', 2000, $7, $8, $9) returning id::text`,
-      [e, b, CI, o.vencido ? new Date(Date.now() - 7 * 864e5 - 60e3) : new Date(Date.now() - 864e5), o.vencido ? new Date(Date.now() - 60e3) : new Date(Date.now() + 6 * 864e5), o.dur ?? 'week', u,
+      [e, b, ci, o.vencido ? new Date(Date.now() - 7 * 864e5 - 60e3) : new Date(Date.now() - 864e5), o.vencido ? new Date(Date.now() - 60e3) : new Date(Date.now() + 6 * 864e5), o.dur ?? 'week', u,
         o.sinTarjeta ? null : pm, !!o.vencido])).rows[0].id;
     await k.query(`insert into sponsorship_payments (kind, ref_id, business_id, city_id, payer_user_id, amount_cents, pi, idem_key, card_brand, card_last4, reason) values ('evento', $1::bigint, $2, $3, $4, 2000, $5, $6, 'visa', '4242', 'compra')`,
-      [id, b, CI, u, `pi_fake_s9bpc_${hex()}`, `pat-evento-${e}-${crypto.randomUUID()}`]);
+      [id, b, ci, u, `pi_fake_s9bpc_${hex()}`, `pat-evento-${e}-${crypto.randomUUID()}`]);
     vivos.push(id);
     return { id, e };
   });
@@ -165,6 +180,58 @@ const auditadas = (accion, e) => n1(`select count(*)::int as n from audit_entrie
       const equipo = (await q1(`insert into users (phone, first_name, last_name) values ($1, 'Equipo', 'Sql9b') returning id::text`, [await tel()])).id;
       const nota = await alertas.notaAlerta({ id: equipo, cities: [] }, al.id, 'resuelta', 'Prueba sql9b: se devuelve por su camino.');
       ok(nota.ok, 'el equipo la marca resuelta');
+    }
+
+    // ── 3 · 3-D Secure en la renovación sola (29 nov, LAUNCH 9q «La renovación sola de un patrocinio», 0247) ──
+    console.log('3 · La renovación sola de un patrocinio de evento que el banco pide autenticar: espera a quien la paga, con su aviso; confirmada se renueva; vencida no');
+    {
+      const verif = (pi) => q1(`select kind, status as st, business_id as biz, user_id::text as uid, base_idem as base, operation_id as op from payment_actions where pi = $1`, [pi]);
+      const intE = (id) => q1(`select status as st, last_error as err, stripe_pi as pi, detail from offsession_charges where kind = 'patrocinio_evento' and ref_id = $1 order by id desc limit 1`, [String(id)]);
+      const aLaVez = (ci, id) => n1(`select patrocinio_evt_a_la_vez($1, now(), now() + interval '1 day', null) - patrocinio_evt_a_la_vez($1, now(), now() + interval '1 day', $2::bigint) as n`, [ci, id]);
+      const espera = async (T) => { P.para = `pat-evento-renov-${T.id}`; P.plan = ['3ds']; await PE.renovacionConsultadaEvt(T.id); P.plan = []; return P.ult3ds; };
+      const fila = async (id) => (await db.query(`select ${PA.RENOV_PANEL_SQL('patrocinio_evento', '$2::uuid')} from event_sponsorships s where s.id = $1::bigint`, [id, u])).rows[0];
+      const adm = async (id) => (await PE.patrociniosEventosAdmin([], CI, 'es', null, 'todos')).filas.find((x) => x.id === id);
+      {
+        const T = await patEvento(b, u, pm, { vencido: true }), a0 = avisados.length, pi = await espera(T), V = await verif(pi), I = await intE(T.id);
+        ok((await pat(T.id)).st === 'activo' && !(await pat(T.id)).nota && I.st === 'pending' && I.detail?.desde && I.detail?.hasta && V?.kind === 'patrocinio' && V.biz === b && V.uid === u && V.base === `pat-evento-renov-${T.id}-cobro` && V.op === null && !P.liberadas.includes(pi),
+          'el banco pide autenticar: el patrocinio del evento sigue, la intención en camino con su período, la verificación a nombre de quien lo paga; nada se suelta');
+        const av = avisados.filter((a) => a[2] === 'biz_patevt_verify' && a[4]?.unaVez === `pat_verify:${pi}`);
+        ok(av.length === 1 && av[0][0] === 'u' && av[0][1] === u && av[0][3].evento?.es === 'Prueba sql9b' && av[0][3].evento?.en === 'Test sql9b' && av[0][3].horas === '12' && av[0][4].href === `/pago/verificar?pi=${encodeURIComponent(pi)}`
+          && !avisados.slice(a0).some((a) => a[2] === 'biz_patevt_no_renovo' || a[2] === 'biz_patevt_termino'),
+          'a quien lo pagó: UN aviso biz_patevt_verify (el evento ES/EN, 12 h, el enlace a la hoja); nada de «no se renovó»');
+        await PE.renovacionConsultadaEvt(T.id);
+        ok(avisados.filter((a) => a[2] === 'biz_patevt_verify' && a[4]?.unaVez === `pat_verify:${pi}`).length === 1 && await aLaVez(CI, T.id) === 1, 'otra pasada no repite el aviso; la renovación guarda su puesto en Eventos de la ciudad');
+        const f = await fila(T.id), A = await adm(T.id);
+        ok(f.banco?.pi === pi && f.banco.mio === true && f.renovNo === null && A?.banco === 'pendiente', 'el panel del evento y el Super Admin: espera al banco');
+        P.abiertos.set(pi, 'succeeded');
+        await db.query(`update payment_actions set status = 'verificada' where pi = $1 and status = 'pendiente'`, [pi]);
+        const n0 = avisados.length;
+        await Promise.all([PA.trasVerificacionPat(pi), PA.trasVerificacionPat(pi)]);
+        const N = (await db.query(`select id::text, status as st from event_sponsorships where renewed_from = $1::bigint`, [T.id])).rows, J = await intE(T.id);
+        ok((await pat(T.id)).st === 'terminado' && N.length === 1 && N[0].st === 'activo' && J.st === 'done' && J.pi === pi && await n1(`select count(*)::int as n from sponsorship_payments where pi = $1`, [pi]) === 1
+          && avisados.slice(n0).filter((a) => a[2] === 'biz_patevt_renovado').length === 1, 'confirmada (la hoja y el webhook a la vez): se renueva con ESE cobro, una vez');
+        vivos.push(...N.map((x) => x.id));
+      }
+      {
+        const T = await patEvento(b, u, pm, { vencido: true }), pi = await espera(T);
+        await db.query(`update payment_actions set expires_at = now() - interval '1 minute' where pi = $1`, [pi]);
+        const n0 = avisados.length;
+        await PA.trasVerificacionPat(pi); await PA.trasVerificacionPat(pi);
+        const t = await pat(T.id), I = await intE(T.id), av = avisados.slice(n0).filter((a) => a[2] === 'biz_patevt_no_renovo');
+        ok(t.st === 'terminado' && t.nota === PA.RENOV_VENCIDA.es && I.err === 'patrocinio_sin_verificar' && P.liberadas.filter((x) => x === pi).length === 1 && av.length === 1 && av[0][3].motivo.es === PA.RENOV_VENCIDA.es && av[0][3].motivo.en === PA.RENOV_VENCIDA.en
+          && !(await q1(`select 1 as x from event_sponsorships where renewed_from = $1::bigint`, [T.id])), `vencida: no se renueva («${PA.RENOV_VENCIDA.es}», ES/EN), su intento cancelado una vez, nada nuevo`);
+        const f = await fila(T.id), A = await adm(T.id);
+        ok(f.banco === null && f.renovNo === 'vencida' && A?.banco === 'vencida' && await aLaVez(CI, T.id) === 0, 'el panel del evento y el Super Admin lo dicen; el puesto queda libre');
+      }
+      {
+        // En Hazleton (ya abrió: se puede comprar): comprar otro en las fechas de la renovación que espera sería cobrar dos veces; «No renovar» la cierra en el acto.
+        const T = await patEvento(b, u, pm, { vencido: true, ciudad: 'hzl' }), pi = await espera(T);
+        const cp = await PE.comprarPatrocinioEvento(b, T.e, u, { dur: 'week', desde: 'hoy', pm, renovar: false, clave: crypto.randomUUID() });
+        ok(!cp.ok && cp.msg.es === PA.RENOV_BANCO_COMPRA.es && cp.msg.en === PA.RENOV_BANCO_COMPRA.en, `comprar otro patrocinio del evento mientras la renovación espera: «${cp.msg?.es?.slice(0, 55)}…» (no se cobra dos veces)`);
+        const r = await PE.renovarSoloEvento(b, T.e, u, T.id, false), I = await intE(T.id);
+        ok(r.ok && /no se cobró nada/.test(r.msg?.es ?? '') && (await pat(T.id)).st === 'terminado' && (await pat(T.id)).nota === PA.RENOV_APAGADA.es && I.err === 'patrocinio_no_renueva' && P.liberadas.includes(pi) && await aLaVez('hzl', T.id) === 0,
+          `«No renovar» la cierra en el acto: no se cobró nada y el puesto de Hazleton queda libre («${r.msg?.es}»)`);
+      }
     }
   } catch (e) { fallas++; console.log('  ✗ excepción:', e && e.stack || e); }
   finally {

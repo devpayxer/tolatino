@@ -1893,9 +1893,26 @@ en el momento. Se marca solo cuando está hecho de verdad.
       aviso ya mandado (`verify_requested`) y mirar a Stripe solo al vencer, con la hoja o con el webhook; o espaciarlo como `consulta-pasarela › CADA_MIN`.
       _hecho (29 nov, Opus):_ en «Cobros fuera de sesión 0243: lo que dejó la revisión de Fable» (1): una mirada cada `MIRAR_BANCO_MIN` (15 min), con la
       marca en la verificación, después de los cobros de verdad y con tope por vuelta; medido antes y después.
-- [ ] **→ 9q** · **La renovación sola de un patrocinio sigue contando el banco que pide autenticar como un «no» (29 nov, Opus).** Es el único `cobrarFuera`
+- [x] **→ 9q** · **La renovación sola de un patrocinio sigue contando el banco que pide autenticar como un «no» (29 nov, Opus).** Es el único `cobrarFuera`
       sin verificar: termina el patrocinio con su motivo y suelta su intento. El dueño no está en la app cuando se renueva; podría ir como la renovación
       de Pro (el aviso `pro_verify` con el enlace y su ventana) si el fundador quiere que una renovación con 3-D Secure no termine el patrocinio.
+      _hecho (29 nov, Opus):_ como el plan del Hogar (0243/0245), con la migración **0247**: la renovación sola de un patrocinio (de negocio o de evento) va con
+      quien la pagó (`terminarCobro` con `verif` kind 'patrocinio' → `pasarela.cobrarDirecto` deja la verificación a su nombre, `VERIFICAR_FUERA_MIN`); cada
+      llegada lee ESA verificación antes de volver a la pasarela (`cobroDelBanco`, espaciada cada `MIRAR_BANCO_MIN`); el aviso `biz_patrocinio_verify` /
+      `biz_patevt_verify` (ES/EN, a quien la pagó, con el enlace a la hoja) sale una vez por verificación (`verificacionNueva` con su marca en notif_once y su
+      renglón en la auditoría del negocio). Mientras espera: el patrocinio no termina ni avisa «no se renovó», no sale en la vitrina, guarda su puesto
+      (`patrocinio_a_la_vez` / `patrocinio_evt_a_la_vez` cuentan la intención en camino con su período, `detail.desde/hasta`) y el propio negocio no compra
+      esas fechas dos veces; `barrerPatrocinios` no la toma (la mira `barrerCobrosFuera`). Confirmada (hoja, webhook `payment_intent.succeeded`, barrido) se
+      renueva con ESE cobro, una vez (el renglón del libro con ese intento); vencida o rechazada, «no se renovó» con «no se confirmó con tu banco a tiempo y no
+      se cobró nada» / «tu banco no confirmó el cobro y no se cobró nada», su intento cancelado una vez. «No renovar» (apagar «Renovar»), «Terminar antes», el
+      Super Admin y los caminos por tandas (negocio sin publicar, evento cancelado o pasado) la cierran en el acto. Panel del negocio y del evento («La
+      renovación espera al banco», «Confirmar con mi banco», «No renovar»; en «Antes», el porqué) y Super Admin › Crecimiento › Patrocinios («ESPERA AL BANCO»,
+      «renovación del patrocinio: …»; Transacciones no lista patrocinios). Guardián `tresDSecureEnTodos` (bloque 0247), alreves9n4, din9t4 (10),
+      sqldin9b-patrocinio (3) y pat9q3ds (navegador, 390/1360); pat002 al día (su caso viejo esperaba «termina»). Y un fallo que había en la renovación sola
+      (cazado al probar): con otro patrocinio del mismo negocio (o evento) en las fechas que renueva —su «Renovar otra semana» u otro que compró— se cobraba y
+      después la base no la dejaba aplicar (con «Renovar otra semana», el índice de una renovación por patrocinio hacía fallar el cierre en cada vuelta con el
+      cobro hecho). Ahora no se cobra: si es su propia renovación termina sin aviso; si es otro, «no se renovó: ya tenías otro patrocinio en esas fechas y no se
+      cobró nada»; y lo que la base no deja aplicar de una ya mandada va a la alerta del equipo, nunca un error en cada vuelta (`noCabe`). din9t4 (10, (11)).
 - [ ] **→ 9q** · **«Cambia la tarjeta»: la ventana del despliegue de 0241 (29 nov, revisión de Fable de 21392bd).** Mientras se despliega (o tras una vuelta
       atrás), la app anterior puede reintentar desde el barrido una intención que la nueva dejó «marked» con `card_ask_changed = true`: para ella es «se le
       pidió» con card_failed en false, así que no manda nada y la cierra «done», y el negocio que no tocó se queda sin su «vuelve a tocar «La recogió»» (y una
@@ -4216,6 +4233,30 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       confirmar); solo el cliente que confirma en ese mismo instante deja `offsession_unapplied` para el equipo, como antes. Guardianes
       `tresDSecureEnTodos` (bloque 0245) y `cobroFueraAnotadoAntes`; al revés `alreves9n4`, `alrevesDineroDiceLoQuePaso`, `alreves9tdinero`; din9t4 (9),
       con dos transacciones en los dos sentidos.
-- [ ] **→ 9q** · **Cobros 0245: lo que dejó la revisión de Fable (29 nov, de a6998cf; sube sin esto):** (2) si el proceso se corta entre crear la verificación y mandar su aviso (`verificacionNueva`), el aviso `plan_verify`/`renta_verify_tarde` tarda hasta 15 min (la primera pasada del barrido excluye la intención con verificación viva y la segunda la toma a los 15 min sin mirar): que la segunda pasada tome también las que no tienen evento `verify_requested` aunque estén dentro de los 15 min. Notas para decidir: el cliente que dejó la tarjeta equivocada en el plan queda hasta 12 h sin poder cambiarla (la hoja no tiene «no lo voy a confirmar»; al vencer cuenta un fallo): ¿dejarle rechazar la verificación?; el tope de 100 miradas por vuelta da ~1 500 verificaciones por ciclo de 15 min (con más, cada una se mira menos seguido; confirmar y vencer no dependen de esa mirada); el plan cuyo negocio no tiene cuenta de cobro sigue contando como «tu banco rechazó» (¿fallo del cliente o texto propio?). Hecho en la misma revisión: el cierre en el acto del cobro del mes al cancelar, pausar o saltar va con `catch` (la persona no ve un error si falla; el barrido lo retoma).
+- [x] **→ 9q** · **Cobros 0245: lo que dejó la revisión de Fable (29 nov, de a6998cf; sube sin esto):** (2) si el proceso se corta entre crear la verificación y mandar su aviso (`verificacionNueva`), el aviso `plan_verify`/`renta_verify_tarde` tarda hasta 15 min (la primera pasada del barrido excluye la intención con verificación viva y la segunda la toma a los 15 min sin mirar): que la segunda pasada tome también las que no tienen evento `verify_requested` aunque estén dentro de los 15 min. Notas para decidir: el cliente que dejó la tarjeta equivocada en el plan queda hasta 12 h sin poder cambiarla (la hoja no tiene «no lo voy a confirmar»; al vencer cuenta un fallo): ¿dejarle rechazar la verificación?; el tope de 100 miradas por vuelta da ~1 500 verificaciones por ciclo de 15 min (con más, cada una se mira menos seguido; confirmar y vencer no dependen de esa mirada); el plan cuyo negocio no tiene cuenta de cobro sigue contando como «tu banco rechazó» (¿fallo del cliente o texto propio?). Hecho en la misma revisión: el cierre en el acto del cobro del mes al cancelar, pausar o saltar va con `catch` (la persona no ve un error si falla; el barrido lo retoma).
+      _hecho (29 nov, Opus):_ (2) la segunda pasada de `barrerCobrosFuera` toma también, primero y sin esperar `MIRAR_BANCO_MIN`, la verificación viva que sigue
+      sin su marca (`AVISADA_SQL`: el evento `verify_requested` o, sin operación, notif_once «pat_verifica:<pi>»); su flujo no le pregunta a Stripe por eso
+      (nació hace menos de `MIRAR_BANCO_MIN`) y manda el aviso una vez (el candado «renta-verifica:<pi>»). Y la misma clase en su otra mitad: si el proceso se
+      cortaba entre el evento y el aviso, el evento decía «ya salió» y el aviso no salía nunca: ahora `verificacionNueva` manda el aviso (`avisar`, siempre con
+      su llave `unaVez`) ANTES de su marca y solo la deja si el aviso quedó (plan_verify, renta_verify_tarde y, desde rentas › esperaBanco, renta_verify y
+      renta_verify_cobro). din9t4 (10): cortado antes del aviso y después del aviso, en el plan, los días tarde y el patrocinio. Guardián tresDSecureEnTodos,
+      alreves9n4. Las notas para decidir siguen abajo (línea nueva).
+- [ ] **→ 9q** · **Cobros 0245: lo que queda por decidir de la revisión de Fable (29 nov, de la línea de arriba):** el cliente que dejó la tarjeta equivocada
+      en el plan queda hasta 12 h sin poder cambiarla (la hoja no tiene «no lo voy a confirmar»; al vencer cuenta un fallo): ¿dejarle rechazar la verificación?
+      (el patrocinio ya lo tiene: «No renovar» cierra la espera en el acto); el tope de 100 miradas por vuelta da ~1 500 verificaciones por ciclo de 15 min
+      (con más, cada una se mira menos seguido; confirmar y vencer no dependen de esa mirada; desde 0247 entran también las renovaciones de patrocinios); el plan
+      cuyo negocio no tiene cuenta de cobro sigue contando como «tu banco rechazó» (¿fallo del cliente o texto propio?).
+- [ ] **→ 9q** · **Patrocinio 3-D Secure (0247): la ventana del despliegue (29 nov, Opus).** Mientras se despliega (o tras una vuelta atrás), la app anterior
+      puede vencer un patrocinio cuya renovación espera al banco (la creó la nueva): para ella es una intención en camino; la manda otra vez sin verificación,
+      Stripe contesta «authentication_required», la marca rechazada, suelta su intento y termina el patrocinio con «confirmar cada cobro». Quien la pagó tenía
+      el aviso con el enlace y ya no la puede confirmar (no se cobró nada). Dura lo que dura el despliegue; la verificación que queda la cierra la app nueva al
+      vencer (verificacionHuerfana). Se encuentra después: una verificación kind 'patrocinio' en «fallo» o «vencida» con su intención rechazada por
+      authentication_required. Decidir en el despliegue de 9q si se mira (o se acepta).
+- [ ] **→ 9q** · **Patrocinio 3-D Secure (0247): lo que se muestra mientras espera (29 nov, Opus; decisión tomada en REVISION).** Mientras la renovación
+      espera al banco (hasta 12 h) el patrocinio no sale en la vitrina y, si la confirma, conserva sus fechas (empieza cuando terminó el anterior): el negocio
+      pierde esas horas. Si el fundador prefiere seguir mostrándolo mientras espera (como Pro) o alargarle el período lo que esperó, es la vitrina
+      (`vitrinaCategoria`, `PatrocinadosEventos`) y la fecha del período renovado (`vencerUno` / `vencerUnoEvt`).
+- [ ] **→ 9q** · **pat9q3ds sin su parte en pruebas/reparto.json (29 nov, Opus).** La prueba nueva del navegador va a la parte más vacía (aviso de
+      repartoAsignado) hasta que `scripts/ci/repartir.mjs --regenerar` la asigne con su duración medida (otro encargo tenía scripts/ci).
 - [ ] **→ 9b** · **Fusión 0246: lo que dejó la cuarta revisión de Fable (29 nov, de bcde3fe; sube sin esto):** (M1) un reintento de borrar del almacén puede dejar huérfana la variante del ancho de la maestra: si la fila de la foto no sabe su ancho (`w` nulo), el primer intento borra la maestra y falla antes de las variantes; en el reintento `anchoDeMaestra` ya no la encuentra, esa variante no entra en la lista y la fila queda `done_at` con un archivo de la persona en el almacén (`purgar.ts › fotosFuera`/`sacarAnotadas`): guardar en `media_deletions.w` el ancho leído antes de borrar la maestra. (M2) `purge_runs.ok` y `users.purged_at` se ponen aunque queden fotos en `media_deletions` sin `done_at` (se ve en Usuarios 360° y la tarea sale fallida, y se reintenta sin fin con tope de una hora): una alerta al equipo cuando una foto pase de N intentos. Dicho en el `-- compatible:` de la 0246: el «coi» de la app anterior durante el despliegue queda con `by_system = false`.
 

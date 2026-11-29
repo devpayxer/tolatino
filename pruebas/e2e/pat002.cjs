@@ -6,7 +6,7 @@
 // reservado, vence, renueva (cobra) o termina si la tarjeta no pasa, y avisa a quien esperaba un puesto.
 // 0175 (17 nov): el dueño no suma vistas a su propio patrocinio; «Cancelar reserva» devuelve todo (una devolución en el libro, por la pasarela,
 // auditada y avisada; la base no deja otra ni cambiarla); «Terminar» del Super Admin devuelve lo que no se usó (encendido de entrada); 3-D Secure al
-// comprar: la hoja del banco, «No fui yo» no cobra, confirmar compra una sola vez; la renovación sola que pide verificar termina y avisa.
+// comprar: la hoja del banco, «No fui yo» no cobra, confirmar compra una sola vez; la renovación sola que pide verificar espera al dueño con el aviso (0247).
 // 23 nov: el mes renovado no pierde su día (31 ene → 28 feb → 31 mar → 30 abr, con fechas fijas) y una cadena ya corrida no se recalcula.
 // 24 nov · 8: «Renovar otro mes» de un mes reservado que termina a más de patrocinio_dias_adelante: «Revisar y pagar» enseña las fechas y el monto que
 //   se cobran y lo cobrado es eso (un solo cobro). Si la consulta no da fechas (la página dejó de estar publicada), «Pagar» queda apagado y no se cobra.
@@ -308,11 +308,14 @@ let OP = null;
     ok(sql(`select status from payment_actions where pi = (select pi from sponsorship_payments where kind = 'negocio' and ref_id = ${S3})`) === 'verificada', 'su verificación quedó «verificada»');
     ok(await espera(async () => (await texto(pd)).includes('Ya sales en Patrocinados')), 'el panel: «Ya sales en Patrocinados»');
     await pd.screenshot({ path: OUT + 'pat002-3ds-activo-1360.png', fullPage: true });
-    // La renovación sola (fuera de sesión) con una tarjeta que pide verificar: termina con el motivo y el aviso lleva al panel (comprar otro y confirmarlo ahí).
+    // La renovación sola (fuera de sesión) con una tarjeta que pide verificar. 29 nov (0247): ya no termina; espera al dueño con el aviso y el enlace a la hoja
+    // (todo el camino: pat9q3ds). El que se acaba de comprar se termina antes: la renovación se cruzaría con él (y entonces no se cobraría nada).
+    sql(`update sponsorships set status = 'terminado', end_kind = 'admin', end_reason = 'Prueba pat002', ended_at = now(), auto_renew = false where id = ${S3}`);
     const R5 = ins(BIZ, 'activo', "now() - interval '8 days'", "now() - interval '1 day'", true, P3);
     await barrer();
-    ok(sql(`select status || '|' || renew_note from sponsorships where id = ${R5}`).startsWith('terminado|tu banco pide confirmar cada cobro') && sql(`select count(*) from sponsorships where renewed_from = ${R5}`) === '0', 'la renovación sola que pide verificar: termina, sin cobrar, con el motivo');
-    ok(sql(`select href from notifications where tpl = 'biz_patrocinio_no_renovo' and user_id = '${D0}' and created_at > now() - interval '3 minutes' order by id desc limit 1`) === `/panel/${BIZ}/cobros/patrocinio`, 'su aviso lleva al panel para comprar otro y confirmarlo ahí');
+    const PV5 = sql(`select coalesce((select pa.pi from offsession_charges q join payment_actions pa on pa.base_idem = q.idem_key || '-cobro' where q.kind = 'patrocinio_negocio' and q.ref_id = '${R5}' and pa.kind = 'patrocinio' and pa.status = 'pendiente'), '')`);
+    ok(sql(`select status || '|' || coalesce(renew_note, '') from sponsorships where id = ${R5}`) === 'activo|' && !!PV5 && sql(`select count(*) from sponsorships where renewed_from = ${R5}`) === '0', 'la renovación sola que pide verificar: no termina ni cobra; espera al dueño con su verificación');
+    ok(sql(`select href from notifications where tpl = 'biz_patrocinio_verify' and user_id = '${D0}' and created_at > now() - interval '3 minutes' order by id desc limit 1`) === `/pago/verificar?pi=${encodeURIComponent(PV5)}`, 'su aviso lleva a la hoja de su banco (no a «compra otro»)');
 
     // 23 nov · El mes que se renueva no pierde su día (lib/patrocinio.ts › fechasPeriodo con LA regla de Pro, lib/periodo-pro.ts): el mismo día del mes
     // siguiente, o su último día; manda el día en que empezó el primer mes de la cadena. Antes: 31 ene → 28 feb → 28 mar → 28 abr (interval '1 month').
