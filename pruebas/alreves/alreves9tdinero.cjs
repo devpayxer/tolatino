@@ -219,7 +219,7 @@ const casos = [
   [FA, BA, '        ["cobrosFuera", async () => (await import("./cobro-fuera")).barrerCobrosFuera()],\n', ''],
   [FA, CFU, 'import { HORAS_LLAVE_STRIPE as HORAS_LLAVE, soltarSuelta, SUELTA_ESPERA_MIN, type ContextoSuelta, type Suelta } from "./cobros";', 'import { soltarSuelta, SUELTA_ESPERA_MIN, type ContextoSuelta, type Suelta } from "./cobros";\nconst HORAS_LLAVE = 72;'],
   // Planes: en camino cuenta como rechazo; el período avanza aunque el plan ya no lo espere.
-  [FA, PLN, "  if (r.enCamino) return false;\n  await rechazoPlan(", "  await rechazoPlan("],
+  [FA, PLN, "  if (r.enCamino) return false;\n  await falloPlan(a.id);\n  return false;\n}", "  await falloPlan(a.id);\n  return false;\n}"],
   [FA, PLN, "where id = $1::bigint and next_charge_on = $3::date and status = 'active'`", "where id = $1::bigint`"],
   // Rentas: los días tarde fuera de la transacción de la devolución; el depósito con otra llave por toque; vence con un cobro en camino.
   [FA, REN, 'detalle: { meta: { rental: numero, business_id: negocio }, que: "tarde", dias: tarde } }, c);', 'detalle: { meta: { rental: numero, business_id: negocio }, que: "tarde", dias: tarde } });'],

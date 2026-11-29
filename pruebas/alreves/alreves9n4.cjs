@@ -137,11 +137,11 @@ const casos = [
   ['tresDSecureEnTodos', MG31, "if old.status = 'pending' and new.status <> 'pending' then new.closed_at := now();", "if old.status = 'pending' and new.status <> 'pending' then null;"],
   // 28 nov (LAUNCH 9q, 0232) · Como estaba: el cobro de la renta se rechaza SIN lo que se debe (si el proceso se corta antes de falloRecoger, nadie le
   // pide cambiar la tarjeta: la renta sigue apartada sin decir nada)
-  ['tresDSecureEnTodos', CO, "last_error = left($2, 120), card_ask = case when $3::boolean then 'owed' end where id = $1::bigint and status = 'pending'`, [id, porque, tarjeta]", "last_error = left($2, 120) where id = $1::bigint and status = 'pending'`, [id, porque, tarjeta]"],
+  ['tresDSecureEnTodos', CO, "set status = 'failed', last_error = left($2, 120), card_ask = case when $3::boolean then 'owed' end,", "set status = 'failed', last_error = left($2, 120),"],
   // … el «no» del banco en terminarCobro, sin lo que se debe
-  ['tresDSecureEnTodos', CO, ", card_ask = case when $3::boolean then 'owed' end where id = $1::bigint and status = 'pending'`, [a.id, codigo, pideTarjeta(a)]);", " where id = $1::bigint and status = 'pending'`, [a.id, codigo]);"],
+  ['tresDSecureEnTodos', CO, "attempts = least(10000, attempts + 1), last_error = left($2, 120), card_ask = case when $3::boolean then 'owed' end,", "attempts = least(10000, attempts + 1), last_error = left($2, 120),"],
   // … lo que la consulta a Stripe dijo que se rechazó (pasado el día), sin lo que se debe
-  ['tresDSecureEnTodos', CO, '[a.id, motivo, motivo === "consulta_fallido" && pideTarjeta(a)]', '[a.id, motivo, false]'],
+  ['tresDSecureEnTodos', CO, '[a.id, motivo, motivo === "consulta_fallido" && pideTarjeta(a), ', '[a.id, motivo, false, '],
   // … el cliente no confirmó el cobro de la renta y se rechaza sin decir que se debe
   ['tresDSecureEnTodos', RE, 'CF.rechazarSinCobro(a.id, "renta_sin_verificar", true)', 'CF.rechazarSinCobro(a.id, "renta_sin_verificar")'],
   // … ni el depósito que no confirmó
@@ -201,7 +201,7 @@ const casos = [
   // … o la de otro cobro que no es de una renta
   ['tresDSecureEnTodos', DA, "z.id = split_part(a.subject_id, ':', 2)::bigint and z.kind = 'renta'\n", "z.id = split_part(a.subject_id, ':', 2)::bigint\n"],
   // … el barrido no toma las notice_stuck
-  ['tresDSecureEnTodos', DA, "'transfer_reversal_stuck', 'refund_failed', 'notice_stuck')\n        and o.st", "'transfer_reversal_stuck', 'refund_failed')\n        and o.st"],
+  ['tresDSecureEnTodos', DA, "'transfer_reversal_stuck', 'refund_failed', 'notice_stuck', 'account_missing')\n        and o.st", "'transfer_reversal_stuck', 'refund_failed', 'account_missing')\n        and o.st"],
   // … con otra nota que la de cerrarTarjeta
   ['tresDSecureEnTodos', DA, '  tarjeta_hecha: CERRADA_TARJETA,', '  tarjeta_hecha: { es: "Cerrada sola: el aviso salió.", en: "Closed by itself: the notice went out." },'],
   // 29 nov (0241, LAUNCH 9q «dos detalles del "cambia la tarjeta"» (a)) · Como estaba: se le pide cambiar la tarjeta aunque ya la cambió (sin comparar)
@@ -355,9 +355,9 @@ const casos = [
   // … el plan del Hogar sin la verificación a nombre de quien paga
   ['tresDSecureEnTodos', PL9q, '{ verif: { usuario: { id: a.payer, negocio: a.negocio, ciudad: a.ciudad }, op: a.op!, base: `${a.idem}-cobro`, kind: "plan", que: "plan", minutos: CF.VERIFICAR_FUERA_MIN } }', '{}'],
   // … el «no confirmó» del plan cuenta en cada llegada (dos intentos por uno)
-  ['tresDSecureEnTodos', PL9q, 'if ((await CF.rechazarSinCobro(a.id, "plan_sin_verificar")) && espera) await rechazoPlan(a.ref, a.op!, p.num, p.uid, true);', 'await CF.rechazarSinCobro(a.id, "plan_sin_verificar"); if (espera) await rechazoPlan(a.ref, a.op!, p.num, p.uid, true);'],
+  ['tresDSecureEnTodos', PL9q, 'await CF.rechazarSinCobro(a.id, "plan_sin_verificar");\n      await falloPlan(a.id);', 'await CF.rechazarSinCobro(a.id, "plan_sin_verificar");'],
   // … y dice «tu banco rechazó» (plan_fallo) cuando lo que pasó es que no se confirmó
-  ['tresDSecureEnTodos', PL9q, 'if (sinVerificar) await (await import("./avisos")).avisar(uid, "plan_sin_verificar",', 'if (sinVerificar) await (await import("./avisos")).avisar(uid, "plan_fallo",'],
+  ['tresDSecureEnTodos', PL9q, 'avisar(x.uid, sinVerificar ? "plan_sin_verificar" : "plan_rechazo", { plan, sigue }', 'avisar(x.uid, sinVerificar ? "plan_fallo" : "plan_rechazo", { plan, sigue }'],
   // … el aviso del plan sin el enlace a la hoja
   ['tresDSecureEnTodos', PL9q, '"plan_verify", { plan: p.plan, monto: money(a.monto), horas: CF.horasDe(v.vence) }, { href: `/pago/verificar?pi=${encodeURIComponent(v.pi)}`', '"plan_verify", { plan: p.plan, monto: money(a.monto), horas: CF.horasDe(v.vence) }, { href: `/plan/${p.num}`'],
   // … la hoja que confirma el cobro del plan no lo sigue

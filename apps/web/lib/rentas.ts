@@ -748,7 +748,7 @@ export async function terminarCobroRenta(a: Intencion, desdeBarrido: Origen = fa
       await cerrarVerif(VC.pi, q.e === "hecho");
       if (q.e === "no") {
         if (!(await CF.rechazarSinCobro(a.id, "dia_sin_verificar"))) return no("Ya no espera la confirmación del banco.", "It is no longer waiting for the bank confirmation.");
-        await ev(db(), x.op, "payment_failed", "system", null, { es: `Un día más: no se confirmó con el banco (${money(a.monto)}); no se cobró nada`, en: `One more day: not confirmed with the bank (${money(a.monto)}); nothing was charged` });
+        await falloRenta(a.id, desdeBarrido);
         return no(DIA_SIN_VERIFICAR.es, DIA_SIN_VERIFICAR.en);
       }
       r = await CF.cerrarConfirmado(a, q, cierre);
@@ -767,7 +767,8 @@ export async function terminarCobroRenta(a: Intencion, desdeBarrido: Origen = fa
       return { ok: true };
     }
     if (r.enCamino) return { ...no(r.msg === CF.EN_CAMINO ? CAMINO_DIA.es : r.msg.es, r.msg === CF.EN_CAMINO ? CAMINO_DIA.en : r.msg.en), enCamino: true };
-    await ev(db(), x.op, "payment_failed", "system", null, { es: `Un día más: el banco no dejó (${money(a.monto)})`, en: `One more day: declined (${money(a.monto)})` });
+    // 29 nov (0249) · Su renglón, una vez por intención (falloRenta): el «no» lo dejó debido en la misma sentencia que la rechazó.
+    await falloRenta(a.id, desdeBarrido);
     return no(r.msg.es, r.msg.en, { tarjeta: true });
   }
 
@@ -789,7 +790,8 @@ export async function terminarCobroRenta(a: Intencion, desdeBarrido: Origen = fa
     await cerrarVerif(VT.pi, q.e === "hecho");
     if (q.e === "no") {
       if (!(await CF.rechazarSinCobro(a.id, "tarde_sin_verificar"))) return no("Ya no espera la confirmación del banco.", "It is no longer waiting for the bank confirmation.");
-      return tardeSinCobrar(x, a);
+      await falloRenta(a.id, desdeBarrido);
+      return no(TARDE_SIN_VERIFICAR.es, TARDE_SIN_VERIFICAR.en);
     }
     const h = await CF.cerrarConfirmado(a, q, cierreT);
     if (h.ok && !h.ya) {
@@ -807,9 +809,8 @@ export async function terminarCobroRenta(a: Intencion, desdeBarrido: Origen = fa
   // 9t5 · Los días tarde que nunca llegaron a Stripe (la consulta): nadie más los vuelve a anotar; otra intención, con otra llave.
   if (r.enCamino && r.noLlego) return terminarCobroRenta(await CF.reanotar(a), desdeBarrido);
   if (r.enCamino) return { ...no(r.msg.es, r.msg.en), enCamino: true };
-  await db().query(`update rentals set late_cents = 0, updated_at = now() where id = $1::bigint`, [x.rid]);
-  await ev(db(), x.op, "payment_failed", "system", null, { es: `Días tarde sin cobrar (${money(a.monto)}): se arregla en el local`, en: `Late days not charged (${money(a.monto)}): settled in person` });
-  if (desdeBarrido) await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `No se pudo cobrar ${money(a.monto)} por los días tarde: se arregla en el local.`, en: `${money(a.monto)} for the late days could not be charged: it is settled in person.` } }, hrefC);
+  // 29 nov (0249) · «Sin cobrar, se arregla en el local», su renglón y (desde el barrido) el aviso al cliente, una vez por intención (falloRenta).
+  await falloRenta(a.id, desdeBarrido);
   return no(r.msg.es, r.msg.en);
 }
 /* 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · «Un día más» que el banco pide autenticar: la hoja se abre en la app con ESTA
@@ -840,15 +841,46 @@ async function esperaTarde(x: Fila, a: Intencion, v: { pi: string; vence: string
     `${x.cliente ?? "Customer"}'s bank asks them to confirm the late-days charge (${money(a.monto)}). We sent them the notice with the link: if they confirm, it is charged; otherwise it is settled in person.`), banco: true };
 }
 /* 29 nov (LAUNCH 9q) · El cliente no confirmó con su banco el cobro de los días tarde (rechazada o vencida, con su intento ya cancelado en Stripe): no se
-   cobró nada y se arregla en el local, con su renglón en la línea de tiempo; el cliente y el negocio lo saben (nadie estaba mirando). Solo quien rechazó la
-   intención (rechazarSinCobro, una vez). */
-async function tardeSinCobrar(x: Fila, a: Intencion): Promise<Res> {
-  const av = await import("./avisos"), hrefC = { href: `/renta/${x.numero}`, ref: ["renta", x.numero] as [string, string] };
-  await db().query(`update rentals set late_cents = 0, updated_at = now() where id = $1::bigint`, [x.rid]);
-  await ev(db(), x.op, "payment_failed", "system", null, { es: `Días tarde sin cobrar (${money(a.monto)}): el cliente no confirmó el cobro con su banco; se arregla en el local`, en: `Late days not charged (${money(a.monto)}): the customer did not confirm the charge with their bank; settled in person` });
-  await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `Tu banco no confirmó el cobro de ${money(a.monto)} por los días tarde: no se cobró nada y se arregla en el local.`, en: `Your bank did not confirm the ${money(a.monto)} charge for the late days: nothing was charged and it is settled in person.` } }, hrefC);
-  await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: `no confirmó con su banco el cobro de los días tarde (${money(a.monto)}) · no se cobró nada: se arregla en el local`, en: `did not confirm the late-days charge (${money(a.monto)}) with their bank · nothing was charged: settle it in person` }, articulo: x.n }, hrefNeg(x));
-  return no("Tu banco no confirmó el cobro de los días tarde: no se cobró nada y se arregla en el local.", "Your bank did not confirm the late-days charge: nothing was charged and it is settled in person.");
+   cobró nada y se arregla en el local, con su renglón en la línea de tiempo; el cliente y el negocio lo saben (nadie estaba mirando).
+   29 nov (LAUNCH 9q «La misma clase del corte (1) en el plan del Hogar», 0249) · falloRenta: lo que el «no» de los días tarde o de «un día más» deja en la
+   renta, UNA vez por intención. El rechazo deja lo que se debe (fail_step 'owed', cobro-fuera › DEBE_FALLO_SQL) en su misma sentencia; aquí: los avisos
+   primero (su llave es la intención: el que lo retoma no los repite) y después, en una transacción con la intención tomada, los días tarde «sin cobrar»
+   (late_cents a 0) y su renglón, o el renglón de «un día más», con la intención marcada 'done'. Lo aplica quien la rechazó, justo después, o
+   barrerCobrosFuera pasada la gracia si el proceso se cortó en medio (antes se perdían el renglón y los avisos, y late_cents seguía diciendo lo que no se
+   cobró); dos que llegan a la vez (el toque y el barrido, otro toque), uno solo. Los días tarde de un «no» del banco: el aviso al cliente solo desde el
+   barrido (quien tocó «La devolvió» se lo dice en su aviso de la devolución); los de no confirmarlo con su banco, al cliente y al negocio siempre. Si ya
+   hubo otro cobro de los días tarde después (otra intención), se salta ('skipped'). Guardián falloUnaVez; al revés alrevesFalloUnaVez; din9t4 (11). */
+const TARDE_SIN_VERIFICAR: Bi = { es: "Tu banco no confirmó el cobro de los días tarde: no se cobró nada y se arregla en el local.", en: "Your bank did not confirm the late-days charge: nothing was charged and it is settled in person." };
+export async function falloRenta(id: string, desdeBarrido: Origen = false): Promise<void> {
+  const CF = await import("./cobro-fuera");
+  const a = await CF.intencion(id);
+  if (!a || a.kind !== "renta" || a.st !== "failed" || !(await db().query(`select 1 from offsession_charges where id = $1::bigint and fail_step = 'owed'`, [id])).rowCount) return;
+  const x = (await db().query<Fila>(`${SEL} where r.id = $1::bigint`, [a.ref])).rows[0];
+  const d = a.detalle as { que?: string };
+  if (!x || (d.que !== "tarde" && d.que !== "dia")) return;
+  const sinVerificar = a.err === "tarde_sin_verificar" || a.err === "dia_sin_verificar";
+  if (d.que === "tarde") {
+    const av = await import("./avisos"), hrefC = { href: `/renta/${x.numero}`, ref: ["renta", x.numero] as [string, string] }, llave = `renta_tarde_fallo:${id}`;
+    if (sinVerificar) {
+      await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `Tu banco no confirmó el cobro de ${money(a.monto)} por los días tarde: no se cobró nada y se arregla en el local.`, en: `Your bank did not confirm the ${money(a.monto)} charge for the late days: nothing was charged and it is settled in person.` } }, { ...hrefC, unaVez: llave });
+      await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: `no confirmó con su banco el cobro de los días tarde (${money(a.monto)}) · no se cobró nada: se arregla en el local`, en: `did not confirm the late-days charge (${money(a.monto)}) with their bank · nothing was charged: settle it in person` }, articulo: x.n }, { ...hrefNeg(x), unaVez: llave });
+    } else if (desdeBarrido) await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `No se pudo cobrar ${money(a.monto)} por los días tarde: se arregla en el local.`, en: `${money(a.monto)} for the late days could not be charged: it is settled in person.` } }, { ...hrefC, unaVez: llave });
+  }
+  await tx(async (c) => {
+    if (!(await CF.tomarFallo(c, id))) return;
+    if (d.que === "dia") {
+      await ev(c, x.op, "payment_failed", "system", null, sinVerificar ? { es: `Un día más: no se confirmó con el banco (${money(a.monto)}); no se cobró nada`, en: `One more day: not confirmed with the bank (${money(a.monto)}); nothing was charged` }
+        : { es: `Un día más: el banco no dejó (${money(a.monto)})`, en: `One more day: declined (${money(a.monto)})` });
+      await CF.cerrarFallo(c, id, true);
+      return;
+    }
+    // Los días tarde: si ya hubo otro cobro de ellos después (otra intención), ese manda: nada que aplicar.
+    if ((await c.query(`select 1 from offsession_charges where kind = 'renta' and ref_id = $1 and purpose = $2 and id > $3::bigint`, [a.ref, a.para, id])).rowCount) { await CF.cerrarFallo(c, id, false); return; }
+    await c.query(`update rentals set late_cents = 0, updated_at = now() where id = $1::bigint`, [x.rid]);
+    await ev(c, x.op, "payment_failed", "system", null, sinVerificar ? { es: `Días tarde sin cobrar (${money(a.monto)}): el cliente no confirmó el cobro con su banco; se arregla en el local`, en: `Late days not charged (${money(a.monto)}): the customer did not confirm the charge with their bank; settled in person` }
+      : { es: `Días tarde sin cobrar (${money(a.monto)}): se arregla en el local`, en: `Late days not charged (${money(a.monto)}): settled in person` });
+    await CF.cerrarFallo(c, id, true);
+  });
 }
 
 /* Lo que se descuenta del depósito al cerrar: los días tarde (hasta el depósito) y el daño si se aceptó o lo decidió To'Latino. */

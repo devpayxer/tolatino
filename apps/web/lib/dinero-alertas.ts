@@ -28,8 +28,11 @@ import { db, tx } from "./db";
 /* 28 nov (0239, LAUNCH 9q «Las alertas de un aviso que no llegó salen como «una retención atascada»») · notice_stuck: un aviso que no llegó, con todos sus
    reintentos (aviso:<cobro>, cobros › alertarAvisoTarde; tarjeta:<intención>, rentas › alertarTarjeta). Antes eran hold_stuck y el equipo leía «retención
    atascada». La base no abre una segunda alerta del mismo aviso con ninguno de los dos tipos (una cerrada de antes de 0239 sigue siendo hold_stuck). */
+/* 29 nov (0249, LAUNCH 9q «El plan del Hogar cuenta "el negocio no tiene cuenta de cobro" como un "no" del banco») · account_missing: un negocio con planes
+   del Hogar y sin su cuenta de cobro conectada (planes › esperaCuenta): sus planes esperan sin visitas ni cobros. Una por negocio mientras tenga planes
+   esperando (sujeto cuenta:<negocio>:<plan>:<mes> del primero); se cierra sola cuando ninguno espera (la conectó y siguieron, o se cancelaron). */
 export type TipoAlerta = "refund_stuck" | "transfer_reversal_stuck" | "dispute_due" | "recon_diff" | "recon_no_corrio" | "payout_failed" | "refund_failed" | "charge_unapplied"
-  | "transfer_stuck" | "charge_stuck" | "offsession_stuck" | "offsession_unapplied" | "gateway_review" | "hold_stuck" | "extra_refund_stuck" | "notice_stuck";
+  | "transfer_stuck" | "charge_stuck" | "offsession_stuck" | "offsession_unapplied" | "gateway_review" | "hold_stuck" | "extra_refund_stuck" | "notice_stuck" | "account_missing";
 type Bi = { es: string; en: string };
 const QUE: Record<TipoAlerta, Bi> = {
   refund_stuck: { es: "una devolución atascada", en: "a stuck refund" }, transfer_reversal_stuck: { es: "una transferencia sin saldo para revertir", en: "a transfer that cannot be reversed" },
@@ -44,6 +47,7 @@ const QUE: Record<TipoAlerta, Bi> = {
   hold_stuck: { es: "una retención atascada (no se soltó o no se renovó)", en: "a stuck hold (not released or not renewed)" },
   extra_refund_stuck: { es: "devolver lo que Stripe hizo de más", en: "refunding what Stripe made in excess" },
   notice_stuck: { es: "un aviso que no llegó", en: "a notice that did not arrive" },
+  account_missing: { es: "un negocio con planes y sin su cuenta de cobro", en: "a business with plans and no payout account" },
 };
 import { usd as money } from "./dinero-comun";
 
@@ -300,7 +304,7 @@ export async function notaEnTx(c: Pick<import("pg").PoolClient, "query">, alerta
    la misma transacción que anotaría. Antes lo miraba quien llamaba, antes del candado: si el equipo la resolvía en esos milisegundos, quedaba una nota
    «resuelta_sola» detrás de la suya. */
 export type KindSola = "charge_stuck" | "offsession_stuck" | "transfer_stuck" | "hold_stuck" | "extra_refund_stuck" | "gateway_review" | "refund_stuck" | "transfer_reversal_stuck" | "refund_failed"
-  | "notice_stuck";
+  | "notice_stuck" | "account_missing";
 export async function cerrarAlertaSola(kind: KindSola, sujeto: string, nota: Bi): Promise<boolean> {
   return tx(async (c) => {
     // El candado de la alerta primero; la última nota, después, en otra sentencia (ve lo que otro cerró mientras esperaba): una sola vez, y nunca detrás de
@@ -366,8 +370,12 @@ export async function cerrarAlertasResueltas(): Promise<number> {
                      -- 29 nov (revisión de Fable de 61f4aba (2)) · El aviso con el enlace de una verificación que no llegó (verifica:<pi>, cobro-fuera › alertaAviso): cuando
                      -- la verificación se cierra (confirmada, rechazada o vencida), ya no hay nada que decirle a quien paga. Por la llave de la verificación (pi).
                      union all select case when z.status = 'pendiente' and z.expires_at > now() then 'pending' else 'verif_cerrada' end
-                       from payment_actions z where a.kind = 'notice_stuck' and left(a.subject_id, 9) = 'verifica:' and z.pi = substr(a.subject_id, 10)) o on true
-      where a.kind in ('charge_stuck', 'offsession_stuck', 'transfer_stuck', 'hold_stuck', 'extra_refund_stuck', 'gateway_review', 'refund_stuck', 'transfer_reversal_stuck', 'refund_failed', 'notice_stuck')
+                       from payment_actions z where a.kind = 'notice_stuck' and left(a.subject_id, 9) = 'verifica:' and z.pi = substr(a.subject_id, 10)
+                     -- 29 nov (0249) · El negocio con planes y sin su cuenta de cobro (account_missing): cuando ya ninguno de sus planes la espera (la conectó y
+                     -- siguieron, o se cancelaron). Por el índice de los que esperan (plan_subs_espera_cuenta_idx).
+                     union all select case when exists (select 1 from plan_subscriptions z where z.business_id = a.business_id and z.status = 'paused' and z.account_wait_at is not null)
+                                           then 'pending' else 'cuenta_lista' end where a.kind = 'account_missing') o on true
+      where a.kind in ('charge_stuck', 'offsession_stuck', 'transfer_stuck', 'hold_stuck', 'extra_refund_stuck', 'gateway_review', 'refund_stuck', 'transfer_reversal_stuck', 'refund_failed', 'notice_stuck', 'account_missing')
         and o.st not in ('pending', 'paying')
         and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') not in ('resuelta_sola', 'resuelta', 'resuelta_a_mano')
       order by a.id limit 100`)).rows;
@@ -451,6 +459,8 @@ export const CERRADA_TARJETA: Bi = {
   en: "Closed by itself: a sweep retry sent the «change your card» notice afterwards (the process had stopped right after opening this alert)." };
 const CERRADA: Record<string, Bi> = {
   done: { es: "Cerrada sola: el cobro quedó hecho.", en: "Closed by itself: the charge is done." },
+  // 29 nov (0249) · account_missing.
+  cuenta_lista: { es: "Cerrada sola: ningún plan del negocio espera ya su cuenta de cobro (la conectó y siguieron, o se cancelaron).", en: "Closed by itself: none of the business's plans is waiting for its payout account anymore (it connected it and they continued, or they were cancelled)." },
   failed: { es: "Cerrada sola: la intención quedó fallida (no se cobró).", en: "Closed by itself: the intent failed (nothing was charged)." },
   action: { es: "Cerrada sola: el banco pidió confirmar y el cobro siguió por la verificación.", en: "Closed by itself: the bank asked to confirm and the charge went on through verification." },
   paid: { es: "Cerrada sola: la transferencia quedó hecha.", en: "Closed by itself: the transfer is done." },

@@ -1875,10 +1875,25 @@ en el momento. Se marca solo cuando está hecho de verdad.
       or charges until you change the card in your plan.»). La pantalla del plan ya lo decía como pasó («En pausa · Tu banco rechazó el cobro · Cambia la
       tarjeta y el plan sigue»; activo: «Tu banco rechazó el último cobro: lo intentamos otra vez el …»). Guardián `tresDSecureEnTodos` (bloque de 0245);
       al revés en `alrevesDineroDiceLoQuePaso`; din9t4 (9.4) y plan4f (el cuerpo del primero y del tercero). Lo del negocio sin cuenta de cobro, aparte:
-- [ ] **→ 9q** · **El plan del Hogar cuenta «el negocio no tiene cuenta de cobro» como un «no» del banco (29 nov, Opus, de la línea de `plan_fallo`).**
+- [x] **→ 9q** · **El plan del Hogar cuenta «el negocio no tiene cuenta de cobro» como un «no» del banco (29 nov, Opus, de la línea de `plan_fallo`).**
       `planes › cobrarPeriodo` sin cuenta de cobro del negocio llama a `rechazoPlan`: el cliente lee «Tu banco rechazó el cobro» (`plan_rechazo`) y, al
       tercero, que cambie la tarjeta (no le sirve: es del negocio); la pantalla del plan dice lo mismo. Decidir: no contarlo como fallo del cliente (el plan
       espera sin visitas, con aviso al negocio y al equipo) o contarlo con su propio texto (otra plantilla y el motivo guardado para la pantalla).
+      _hecho (29 nov, Opus):_ DECISIÓN TOMADA en REVISION (la primera): no cuenta como fallo del cliente. Migración **0249**. `planes › esperaCuenta`: el
+      plan queda en pausa SIN contar un fallo (`status 'paused'`, `paused_until` nulo y `plan_subscriptions.account_wait_at`), las visitas que vienen se
+      quitan (`cancel_reason 'plan_sin_cuenta'`) y no se cobra; al cliente `plan_espera_negocio` («Tu plan está en espera: {negocio} todavía no puede cobrar
+      {plan} en la app porque no ha conectado su cuenta de cobro: no se cobró nada y no hay visitas hasta que la conecte. No tienes que hacer nada; te
+      avisamos cuando siga.»), al negocio `biz_plan_sin_cuenta` («Conecta tu cuenta de cobro», con el enlace a Cobros y plan) y al equipo UNA alerta del
+      dinero `account_missing` («Un negocio con planes y sin su cuenta de cobro») por negocio mientras tenga planes esperando (se cierra sola cuando ninguno
+      espera). Los avisos van antes de la espera con su llave (el plan y el mes); la espera, su renglón (`plan_on_hold`) y las visitas, en una transacción,
+      una vez. Con la tarjeta de la plataforma apagada (`pasarela.modo()` «apagado») no hace nada (no es del negocio). Cuando el negocio conecta su cuenta,
+      `siguePorCuenta` (desde `unPlan`; `TOCA_PLAN` lo toma por `plan_subs_espera_cuenta_idx`) lo sigue como «Reanudar»: la próxima visita después de hoy y
+      su cobro ese día, sin fallos; al cliente `plan_sigue`, una vez. El cliente no lo reanuda a mano («Tu plan espera a que el negocio conecte su cuenta de
+      cobro: sigue solo cuando la conecte y te avisamos.») ni lo saca cambiar la tarjeta. Espejo: su plan dice «EN ESPERA · El negocio todavía no puede cobrar
+      tu plan» (sin «Reanudar» ni «Cambiar la tarjeta», sin próximas visitas ni «el próximo cobro»); la fila del panel «SIN CUENTA DE COBRO» con
+      «Conecta tu cuenta de cobro en Cobros y plan…»; Super Admin › Transacciones «en espera: el negocio no tiene su cuenta de cobro conectada (sin visitas ni
+      cobros)» y Planes › alertas. Guardián `planSinCuentaNoEsDelBanco`; al revés `alrevesFalloUnaVez` (14 casos de esta clase); din9t4 (11.9). Ayuda
+      `planes-del-hogar` y `admin-planes` (ES/EN).
 - [x] **→ 9q** · **El panel del negocio no dice que el cobro del mes de un plan del Hogar espera al banco del cliente (29 nov, Opus).** El cliente lo ve en su
       plan («Tu banco pide confirmar el cobro de tu plan») y el Super Admin en Transacciones («cobro del mes: …»), pero Panel › Hoy › «Tus planes» no lo
       dice (sí los fallos). Espejo y triángulo: sumar la nota en la fila o el detalle del plan del panel. Las rentas sí lo dicen en el panel (días tarde).
@@ -4154,7 +4169,9 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       EXCEPCIONES con motivo (hoy una: `cobros.ts` `o.id::text = any($4::text[])`, la cambia el encargo de cobros) y al revés `alrevesSinTextoEnLlave`
       (10 casos: 6 formas del defecto, excepción vieja, ayuda sin `uuidONulo` y 2 controles que no deben caer).
 - [ ] **→ 9b** · **Lo que queda de las llaves convertidas a texto (29 nov, Sonnet):** (1) `apps/web/lib/cobros.ts:617` (`not (o.id::text = any($4::text[]))`): la cambia
-      el encargo de cobros (es la única excepción del guardián `sinTextoEnLlave`; al cambiarla, quitar la excepción: el guardián lo exige). (2) Las
+      el encargo de cobros (es la única excepción del guardián `sinTextoEnLlave`; al cambiarla, quitar la excepción: el guardián lo exige). _(1) hecho (29 nov,
+      Opus): `not (o.id = any($4::bigint[]))` (los vistos son ids de operations); la lista EXCEPCIONES del guardián queda vacía y alrevesSinTextoEnLlave
+      prueba la forma vieja en cobros.ts y una excepción vieja en la lista._ (2) Las
       uniones entre una llave y una columna de texto de referencia (`u.id::text = a.actor_id` en las auditorías de Super Admin; `x.id::text = q.subject_id` y
       `h.id::text = q.subject_id` en las colas; `m.owner_id = e.id::text`, `x.target_id = p.id::text` en fotos y reportes: ~150 sitios) NO entran en el guardián:
       la columna de texto es polimórfica (guarda uuid, bigint o texto según `*_kind`) y no se puede convertir sin perder filas; con cada lado indexado el
@@ -4276,7 +4293,8 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       en el plan queda hasta 12 h sin poder cambiarla (la hoja no tiene «no lo voy a confirmar»; al vencer cuenta un fallo): ¿dejarle rechazar la verificación?
       (el patrocinio ya lo tiene: «No renovar» cierra la espera en el acto); el tope de 100 miradas por vuelta da ~1 500 verificaciones por ciclo de 15 min
       (con más, cada una se mira menos seguido; confirmar y vencer no dependen de esa mirada; desde 0247 entran también las renovaciones de patrocinios); el plan
-      cuyo negocio no tiene cuenta de cobro sigue contando como «tu banco rechazó» (¿fallo del cliente o texto propio?).
+      cuyo negocio no tiene cuenta de cobro sigue contando como «tu banco rechazó» (¿fallo del cliente o texto propio?). _(Esta última, decidida y hecha el
+      29 nov, 0249: ver «El plan del Hogar cuenta "el negocio no tiene cuenta de cobro" como un "no" del banco».)_
 - [ ] **→ 9q** · **Patrocinio 3-D Secure (0247): la ventana del despliegue (29 nov, Opus).** Mientras se despliega (o tras una vuelta atrás), la app anterior
       puede vencer un patrocinio cuya renovación espera al banco (la creó la nueva): para ella es una intención en camino; la manda otra vez sin verificación,
       Stripe contesta «authentication_required», la marca rechazada, suelta su intento y termina el patrocinio con «confirmar cada cobro». Quien la pagó tenía
@@ -4320,6 +4338,30 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       a los 2 días), y el aviso no sale. Como el plan reintenta por diseño, es de tiempo y de aviso más que de cobrar lo que no se debía; arreglo probable:
       que `rechazoPlan` se aplique una vez por intención (por su evento payment_failed con la intención) y el barrido lo aplique si falta. Revisar también los
       días tarde (`tardeSinCobrar` después de `rechazarSinCobro`): ahí no se vuelve a anotar, pero el aviso y el renglón se pierden.
+      _hecho (29 nov, Opus):_ por clase («lo que un "no" de un cobro fuera de sesión deja en su flujo se aplica en un paso aparte, después de rechazar la
+      intención»), migración **0249**, como el «cambia la tarjeta» de 0232: `offsession_charges.fail_step` 'owed' entra en la MISMA sentencia que rechaza la
+      intención por un «no» (`cobro-fuera › terminarCobro`, `rechazarSinCobro`, `terminarVieja` «consulta_fallido»; criterio único `DEBE_FALLO_SQL`: el plan y
+      los días tarde / «un día más» de una renta; lo soltado sin mandar, lo devuelto y lo que nunca llegó no deben nada) y la base lo impone
+      (`offsession_charges_fallo`: solo con pending → failed, después solo done o skipped, su hora la pone ella). Lo aplica UNA vez su flujo, con la intención
+      tomada (`tomarFallo`, for update) en la transacción de lo que hace (`cerrarFallo`): `planes › falloPlan` (reemplaza a `rechazoPlan`; el plan y después la
+      intención; el aviso antes con la llave `plan_fallo:<intención>`; el fallo, el reintento o la pausa, el renglón con la intención y las visitas que se
+      quitan; si el plan ya no esperaba ese mes o la tarjeta de la intención ya no es la del plan, se salta) y `rentas › falloRenta` (reemplaza a
+      `tardeSinCobrar`: los días tarde «sin cobrar» con late_cents a 0, su renglón y sus avisos con la llave `renta_tarde_fallo:<intención>`; el renglón de
+      «un día más»). Quien rechazó la intención lo aplica justo después; si el proceso se corta en medio, `cobrarPeriodo` lo aplica ANTES de anotar otra
+      (`fallosDebidos`: nunca cobra el mes en el acto) y `barrerCobrosFuera`, pasada la gracia (`GRACIA_DEPOSITO_MIN`), lo de todos. De paso se cerró el
+      doble renglón de dos «no» a la vez (el toque y el barrido, «ya rechazado») en «un día más» y los días tarde, y el doble fallo del plan en la misma
+      carrera. Guardián `falloUnaVez`; al revés `alrevesFalloUnaVez` (19 casos de esta clase); din9t4 (11.1–11.8): cortado después del «no» del banco y del
+      que no se confirmó, tres a la vez, el tercero con la pausa, la tarjeta ya cambiada, los días tarde de los dos «no», «un día más» y la base; sin el
+      arreglo de `cobrarPeriodo`, din9t4 sale roja (el plan anota otra intención y cobra). Nada que ver en la app.
+- [ ] **→ 9q** · **0249: lo que queda (29 nov, Opus, al hacer «la misma clase del corte (1)» y el negocio sin cuenta de cobro; sube sin esto).** (1) Los
+      avisos van ANTES de la transacción que aplica (su llave los deja en uno si el proceso se corta después): si en ese mismo instante el cliente cambia la
+      tarjeta o cancela, falloPlan se salta y el aviso «tu banco rechazó… lo intentamos el …» ya salió (o el de «tu plan está en espera» de esperaCuenta).
+      Milisegundos; dice algo que sí pasó (el banco rechazó) con un día que ya no aplica. (2) La ventana del despliegue: la app anterior sigue aplicando el
+      «no» en dos pasos (sus intenciones quedan sin fail_step y la nueva no las toca) y sigue contando el negocio sin cuenta como un «no»; si reanuda o
+      cambia la tarjeta de un plan que espera, vuelve a activo y la nueva lo vuelve a poner a esperar sin repetir avisos. (3) La alerta account_missing es una
+      por negocio mientras haya planes esperando: si el equipo la marca resuelta y el negocio sigue sin cuenta, el siguiente plan que empieza a esperar abre
+      otra. (4) Con la tarjeta de la plataforma apagada (producción sin la llave de Stripe) el plan no espera ni cuenta nada: sigue con sus visitas y su
+      cobro queda pendiente hasta que vuelva (es de la plataforma, no del negocio); decidir si eso merece su propia alerta.
 
 - [x] **→ 9b** · **`subir.mjs`: la prueba que no cabe en el tope local queda solo para el CI, sin cancelar su corrida (29 nov):** dos veces ese día `--dirigida` cortó todo con SIGINT («pasaron del tope») y canceló la corrida del CI porque `alreves9bfusion` tardó ~13 min aquí (786 s cuando se cortó) y `reparto-alreves.json` decía 168 s; además la herramienta solo leía `reparto.json` y las pruebas al revés contaban 60 s.
       _hecho (29 nov, Sonnet):_ `duracionesEn` lee también `reparto-alreves.json`; la duración LOCAL medida de cada prueba se guarda tras cada corrida local en `$PRUEBAS_SALIDA/duraciones-locales.json` (fuera del repo; `anotarDuracionesLocales`, sale de las líneas «✓ prueba n ✓ s s» del corredor) y manda sobre la del CI (`duracionesParaLocal`); `antesDeLanzar` y `--local` eligen con `recortarLocal` y dicen una línea `SOLO EN EL CI (no cabe en el tope local: ~N s): <prueba>` por cada una que no cabe (no se arranca, no cancela el CI; si ninguna cabe, «NO HAY … todo queda para el CI» y el CI sale igual); lo que sí cabe corre y, si sale roja, cancela como siempre. Estimación mala: el tope corta como hoy (el FALTA dice cuál iba corriendo y «llevaba al menos N s») y `correrCorredor` devuelve `medidas` y `cortada`, que se anotan para la próxima. **Duración medida de `alreves9bfusion` (base propia, sin otra carga): 140 casos, 296 s la suite sola; con las dos pasadas reales de guardianes del carril (140 s + 128 s), 564 s (9 min)**; puesta en `pruebas/reparto-alreves.json` con `repartir.mjs --alreves` (antes 168; las seis partes «al revés» quedan en 401–402 s cada una). Casos nuevos en `subir.mjs --casos` (no cabe → solo CI sin cancelar; ninguna cabe; cabe → corre; roja → cancela; duraciones locales por nombre fuera del repo; medidas del corredor; estimación mala → se corta y se anota; anotar tras verde), guardián `subidaConHerramienta` ampliado y 12 mutaciones nuevas en `alrevesSubir`. Sin tocar: el workflow, `alreves9bfusion` ni `fusion9b`. Abierto: las dos pasadas de guardianes del carril al revés cuestan ~270 s aquí y `carrilAlReves` sigue en 150 s (la estimación de una al revés queda ~2 min corta; el tope de 15 min lo absorbe, y una cortada se anota).

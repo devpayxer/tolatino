@@ -1,5 +1,7 @@
 // 4f-1 · Planes recurrentes: empezar (hoy $0, visita creada), cobro del período fuera de sesión con comisión, saltar,
 // pausar y reanudar, rechazo del banco (reintentos y pausa al tercero) y cambiar la tarjeta, panel, cancelar.
+// 29 nov (LAUNCH 9q, 0249) · El negocio sin cuenta de cobro: el plan espera sin contar un fallo (no es «tu banco rechazó»), sin visitas ni cobros; su plan
+// (teléfono y escritorio), la fila del panel (los dos) y el Super Admin lo dicen; con la cuenta conectada, sigue solo.
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process');
 const OUT = ENT.S + '/cap/', B = ENT.B, D = 'hermanos-diaz-multiservicios';
@@ -84,6 +86,46 @@ const hoy = () => sql(`select (now() at time zone 'America/New_York')::date`);
   await clic(m.getByRole('button', { name: /^Usar Visa ·· 4242/ }));
   await m.getByText('PLAN ACTIVO').first().waitFor();
   ok(/^active\|0\|2\|pm_sim_/.test(sql(`select s.status || '|' || fail_count || '|' || charges_ok || '|' || payment_method from plan_subscriptions s join operations o on o.id = s.operation_id where o.number = '${P}'`)), 'cambiar la tarjeta: activo y se cobró el período pendiente');
+  // ── 29 nov (LAUNCH 9q, 0249) · El negocio sin cuenta de cobro: el plan espera (no es «tu banco rechazó»), sin visitas ni cobros; el plan, el panel y el
+  // Super Admin lo dicen; con la cuenta, sigue solo ──
+  {
+    const SUB = `(select id from plan_subscriptions where operation_id = (select id from operations where number = '${P}'))`, cobros0 = sql(`select charges_ok from plan_subscriptions where id = ${SUB}`);
+    const vis0 = sql(`select number from operations where kind = 'appointment' and details->>'plan' = '${P}' and status = 'confirmed' and scheduled_at > now() order by scheduled_at limit 1`);
+    sql(`update stripe_accounts set charges_enabled = false where business_id = '${D}'`);
+    sql(`update plan_subscriptions set next_charge_on = '${hoy()}', retry_on = null where id = ${SUB}`);
+    try {
+      await m.goto(B + `/plan/${P}`); await m.getByText('EN ESPERA').first().waitFor();
+      ok(!!(await vis(m.getByText('El negocio todavía no puede cobrar tu plan'))) && !(await vis(m.getByRole('button', { name: 'Reanudar' }))) && !(await vis(m.getByRole('button', { name: 'Cambiar la tarjeta' }))) && !(await vis(m.getByText('PRÓXIMAS VISITAS'))),
+        'sin cuenta de cobro del negocio: EN ESPERA · «El negocio todavía no puede cobrar tu plan», sin «Reanudar», «Cambiar la tarjeta» ni próximas visitas');
+      ok(sql(`select status || '|' || fail_count || '|' || (account_wait_at is not null) || '|' || charges_ok from plan_subscriptions where id = ${SUB}`) === `paused|0|true|${cobros0}`, 'el plan espera sin contar un fallo ni cobrar');
+      ok(!vis0 || sql(`select status || '|' || cancel_reason from operations where number = '${vis0}'`) === 'cancelled|plan_sin_cuenta', `su próxima visita se quitó (${vis0 || 'no había'})`);
+      ok(sql(`select count(*) from notifications where tpl = 'plan_espera_negocio' and ref_id = '${P}'`) === '1' && sql(`select count(*) from notifications where tpl = 'biz_plan_sin_cuenta' and ref_id = '${P}'`) === '1'
+        && sql(`select count(*) from notifications where tpl = 'plan_rechazo' and ref_id = '${P}'`) === '3' && Number(sql(`select count(*) from money_alerts where kind = 'account_missing' and business_id = '${D}'`)) >= 1,
+        'avisos: al cliente «tu plan está en espera» y al negocio «conecta tu cuenta de cobro» (ninguno más de «tu banco rechazó»), y la alerta al equipo');
+      await m.screenshot({ path: OUT + 'l5-plan-espera-m.png', fullPage: true });
+      const md = await (await b.newContext({ viewport: { width: 1360, height: 900 } })).newPage(); globalThis.__p.push(md); md.on('pageerror', e => err.push('escritorio ' + e.message)); await entrar(md, '5705550122');
+      await md.goto(B + `/plan/${P}`); await md.getByText('EN ESPERA').first().waitFor(); await md.screenshot({ path: OUT + 'l5-plan-espera-d.png', fullPage: true });
+      // El panel del negocio (escritorio y teléfono) y el Super Admin.
+      const hd = await (await b.newContext({ viewport: { width: 1360, height: 900 } })).newPage(); globalThis.__p.push(hd); hd.on('pageerror', e => err.push('panel ' + e.message)); await entrar(hd, '5705550233');
+      await hd.goto(B + `/panel/${D}/hoy`); await hd.getByText('SIN CUENTA DE COBRO').first().waitFor();
+      ok(!!(await vis(hd.getByText(/Conecta tu cuenta de cobro en Cobros y plan/))), 'panel: la fila del plan dice «SIN CUENTA DE COBRO» y qué hacer');
+      await hd.screenshot({ path: OUT + 'l6-panel-espera-d.png', fullPage: true });
+      const hm = await (await b.newContext({ ...devices['iPhone 13'] })).newPage(); globalThis.__p.push(hm); hm.on('pageerror', e => err.push('panel teléfono ' + e.message)); await entrar(hm, '5705550233');
+      await hm.goto(B + `/panel/${D}/hoy`); await hm.getByText('SIN CUENTA DE COBRO').first().waitFor(); await hm.screenshot({ path: OUT + 'l6-panel-espera-m.png', fullPage: true });
+      // La fila en la vista del teléfono (la página entera deja la barra fija de abajo encima de lo que queda debajo de ella).
+      await hm.getByText('SIN CUENTA DE COBRO').first().scrollIntoViewIfNeeded(); await hm.mouse.wheel(0, 120); await hm.waitForTimeout(200); await hm.screenshot({ path: OUT + 'l6-panel-espera-fila-m.png' });
+      const ad = await (await b.newContext({ viewport: { width: 1360, height: 900 } })).newPage(); globalThis.__p.push(ad); ad.on('pageerror', e => err.push('admin ' + e.message)); await entrar(ad, '5705550199');
+      await ad.goto(B + `/admin/transacciones?tab=plan&q=${P}`); await ad.getByText(/en espera: el negocio no tiene su cuenta de cobro conectada/).first().waitFor();
+      ok(true, 'Super Admin › Transacciones: «en espera: el negocio no tiene su cuenta de cobro conectada (sin visitas ni cobros)»');
+      await ad.screenshot({ path: OUT + 'l7-admin-espera-d.png', fullPage: true });
+    } finally { sql(`update stripe_accounts set charges_enabled = true where business_id = '${D}'`); }
+    // Con la cuenta conectada, sigue solo: activo, su próxima visita creada y «tu plan sigue»; no se cobra hasta ese día.
+    await m.goto(B + `/plan/${P}`); await m.getByText('PLAN ACTIVO').first().waitFor();
+    ok(sql(`select status || '|' || (account_wait_at is null) || '|' || (next_charge_on = next_visit_on) || '|' || (next_visit_on > '${hoy()}'::date) || '|' || charges_ok from plan_subscriptions where id = ${SUB}`) === `active|true|true|true|${cobros0}`
+      && sql(`select count(*) from notifications where tpl = 'plan_sigue' and ref_id = '${P}'`) === '1'
+      && sql(`select count(*) from operations where kind = 'appointment' and details->>'plan' = '${P}' and status = 'confirmed' and scheduled_at > now()`) === '1',
+      'con la cuenta conectada, sigue solo: activo, la próxima visita creada y ese día se cobra; «tu plan sigue» una vez');
+  }
   // ── Panel ──
   const h = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage(); globalThis.__p.push(h); h.on('pageerror', e => err.push('panel ' + e.message)); await entrar(h, '5705550233');
   await h.goto(B + `/panel/${D}/hoy`); await h.getByText(/TUS PLANES · 1 ACTIVO/).waitFor(); ok(!!(await vis(h.getByText(/Marisol P\. · Mantenimiento de la casa/))), 'panel: Tus planes · Marisol');

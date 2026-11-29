@@ -146,6 +146,7 @@
   "alrevesDirigida": 2,
   "alrevesEligeOperacion": 16,
   "alrevesEstadoSinRepetir": 3,
+  "alrevesFalloUnaVez": 150,
   "alrevesFichaFija": 4,
   "alrevesFin": 1,
   "alrevesFronteraDatos": 13,

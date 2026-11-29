@@ -614,7 +614,7 @@ export async function barrerCobradasTarde(f: { negocio?: string } = {}): Promise
     const r = (await db().query<{ op: string; num: string; kind: string; pid: string; amt: number; biz: string | null; city: string | null; aplicada: boolean }>(
       `select o.id::text as op, o.number as num, o.kind, p.id::text as pid, p.amount_cents as amt, p.business_id as biz, p.city_id as city, o.details ? 'reglaCobradaAt' as aplicada
          from operations o join payments p on p.operation_id = o.id
-        where ${SIN_REPARAR} and o.cancelled_at <= now() - make_interval(days => $2::int) and not (o.id::text = any($4::text[]))
+        where ${SIN_REPARAR} and o.cancelled_at <= now() - make_interval(days => $2::int) and not (o.id = any($4::bigint[]))
         order by o.cancelled_at, o.id limit ${FUERA_TANDA}`, [f.negocio ?? null, BARRIDO_TARDE_DIAS, COMPLETAR_INTENTOS, vistos])).rows;
     nF += r.length; quedan = r.length === FUERA_TANDA;
     return r;

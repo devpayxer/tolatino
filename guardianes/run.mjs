@@ -8368,9 +8368,9 @@ const guardianes = {
      text no necesita cast y no entra. Quedan fuera a propósito las uniones entre columnas (`u.id::text = a.actor_id`: referencias de texto a cualquier tabla). Al revés: alrevesSinTextoEnLlave. */
   sinTextoEnLlave() {
     const G = "sinTextoEnLlave";
-    // [archivo, el trozo que casa (espacios sueltos), motivo]
+    // [archivo, el trozo que casa (espacios sueltos), motivo]. 29 nov · Vacía: la única que había (cobros › barrerCobradasTarde, `o.id::text = any($4::text[])`)
+    // ya compara con la llave (`o.id = any($4::bigint[])`, los vistos son ids de operations).
     const EXCEPCIONES = [
-      ["apps/web/lib/cobros.ts", "::text = any($4", "motivo: la cambia el encargo de cobros (dinero en paralelo: `o.id::text = any($4::text[])` en la selección de pedidos por reparar)"],
     ];
     const P = String.raw`\$(?:\d|\$\{)`, CAST = String.raw`(?:(?<=[A-Za-z_"\)])::\s*text\b(?!\s*\[)|\bas\s+text\s*\))`;
     const RES = [
@@ -8389,6 +8389,109 @@ const guardianes = {
     EXCEPCIONES.forEach(([a, z], i) => { if (!usadas.has(i)) falla(G, a, 0, `la excepción «${z}» ya no encuentra su texto: quítala de EXCEPCIONES (no se acumulan)`); });
     if (!existsSync("apps/web/lib/llave-sql.ts") || !/export const uuidONulo\b/.test(readFileSync("apps/web/lib/llave-sql.ts", "utf8")) || !/export const enteroONulo\b/.test(readFileSync("apps/web/lib/llave-sql.ts", "utf8")))
       falla(G, "apps/web/lib/llave-sql.ts", 0, "falta uuidONulo / enteroONulo (la validación de la llave antes de comparar con `col = $N::uuid`)");
+  },
+  /* 29 nov (LAUNCH 9q «La misma clase del corte (1) en el plan del Hogar», 0249) · falloUnaVez: la CLASE «lo que un "no" de un cobro fuera de sesión deja
+     en su flujo se aplica en un paso aparte, después de rechazar la intención en otra conexión». El plan del Hogar rechazaba la intención del mes
+     (cobro-fuera › terminarCobro, rechazarSinCobro, terminarVieja) y DESPUÉS contaba el fallo (rechazoPlan): cortado en medio, el plan seguía activo y el
+     barrido anotaba OTRA intención del mismo mes y la cobraba en el acto, sin el fallo ni el aviso; los días tarde de una renta perdían su renglón y sus
+     avisos; «un día más», su renglón. Ahora (1) cada sentencia de cobro-fuera que rechaza una intención por un «no» deja lo que se debe en ESA sentencia
+     (fail_step 'owed' con DEBE_FALLO_SQL; lo soltado sin mandar, lo devuelto y lo que nunca llegó no deben nada); (2) la base solo deja 'owed' con ese
+     rechazo (pending → failed) de un plan o de los días tarde / «un día más», y después solo done o skipped (offsession_charges_fallo, vivo en la última
+     migración que lo toca); (3) lo aplica UNA vez su flujo, con la intención tomada en una transacción con lo que hace (planes › falloPlan: el plan y
+     después la intención; rentas › falloRenta), el aviso antes con la llave de la intención; nadie más cuenta el fallo ni pone «sin cobrar»; (4) el plan lo
+     aplica antes de anotar otra (cobrarPeriodo) y barrerCobrosFuera, pasada la gracia, lo de todos. Con la base: din9t4 (11). Al revés: alrevesFalloUnaVez. */
+  falloUnaVez() {
+    const G = "falloUnaVez", CO = "apps/web/lib/cobro-fuera.ts", PL = "apps/web/lib/planes.ts", RE = "apps/web/lib/rentas.ts", DM = "packages/db/migrations";
+    const co = existsSync(CO) ? sinComent(CO) : "", pl = existsSync(PL) ? sinComent(PL) : "", re = existsSync(RE) ? sinComent(RE) : "";
+    // (1) El criterio, uno solo, y cada rechazo por un «no» con lo que se debe en su misma sentencia.
+    if (!co.includes("const DEBE_FALLO_SQL = `(kind = 'plan' or (kind = 'renta' and detail->>'que' in ('tarde', 'dia')))`;"))
+      falla(G, CO, 0, "falta DEBE_FALLO_SQL (el plan del Hogar y los días tarde / «un día más» de una renta): el criterio de qué «no» deja algo debido a su flujo");
+    for (const m of co.matchAll(/`update offsession_charges set status = 'failed'[\s\S]*?`/g)) {
+      const q = m[0], lin = co.slice(0, m.index).split("\n").length;
+      if (/and sent_at is null`$/.test(q) || /last_error = 'devuelto'/.test(q)) continue; // nunca se mandó / lo devuelto: no es un «no»
+      if (!/fail_step = case when (?:\$\d+::boolean and )?\$\{DEBE_FALLO_SQL\} then 'owed' end where id = \$1::bigint and status = 'pending'/.test(q))
+        falla(G, CO, lin, "rechaza una intención por un «no» sin dejar lo que se debe a su flujo en la MISMA sentencia (fail_step = case when ${DEBE_FALLO_SQL} then 'owed' end): si el proceso se corta antes de aplicarlo, el plan anota otra y cobra el mes en el acto, sin el fallo ni el aviso");
+    }
+    if (!/\[a\.id, motivo, motivo === "consulta_fallido" && pideTarjeta\(a\), motivo === "consulta_fallido"\]/.test(cuerpoFn(co, "terminarVieja")))
+      falla(G, CO, 0, "terminarVieja: solo «consulta_fallido» (el banco dijo que no) deja lo que se debe; «nunca llegó» no es un «no»");
+    if (!/export async function tomarFallo\(c: PoolClient, id: string\)[^\n]*\n[^\n]*where id = \$1::bigint and fail_step = 'owed' for update`/.test(co)
+      || !/update offsession_charges set fail_step = \$2 where id = \$1::bigint and fail_step = 'owed'`, \[id, aplicado \? "done" : "skipped"\]/.test(cuerpoFn(co, "cerrarFallo")))
+      falla(G, CO, 0, "tomarFallo (la intención con su «no» por aplicar, for update) y cerrarFallo (done o skipped, una vez, en la transacción del flujo) son el único camino");
+    // (2) La base.
+    const defs = existsSync(DM) ? readdirSync(DM).filter((f) => /^\d{4}_.*\.sql$/.test(f)).sort() : [];
+    let fn = "", vivo = false;
+    for (const f of defs) {
+      const t = readFileSync(`${DM}/${f}`, "utf8").replace(/--.*$/gm, "");
+      const d = /create or replace function offsession_charges_fallo\(\)[\s\S]*?end \$\$;/.exec(t)?.[0]; if (d) fn = d;
+      for (const x of t.matchAll(/(create\s+trigger\s+offsession_charges_fallo\s+before\s+insert\s+or\s+update\s+on\s+offsession_charges\b|drop\s+trigger\s+(?:if\s+exists\s+)?offsession_charges_fallo\b|alter\s+table\s+offsession_charges\s+disable\s+trigger\s+(?:all|offsession_charges_fallo)\b)/gi)) vivo = /^create/i.test(x[1]);
+    }
+    if (!vivo || !fn.includes("if tg_op = 'INSERT' then new.fail_step := null; new.fail_step_at := null; return new; end if;")
+      || !fn.includes("old.fail_step is null and new.fail_step = 'owed' and old.status = 'pending' and new.status = 'failed'")
+      || !fn.includes("(new.kind = 'plan' or (new.kind = 'renta' and new.detail->>'que' in ('tarde', 'dia')))")
+      || !fn.includes("or (old.fail_step = 'owed' and new.fail_step in ('done', 'skipped'))") || !fn.includes("raise exception 'cobro_fuera_fallo: fail_step_at lo pone la base'"))
+      falla(G, DM, 0, "la base no impone lo debido de un «no» (offsession_charges_fallo, en la última migración que lo define y sin quitarlo después): 'owed' solo con el rechazo de un plan o de los días tarde / «un día más», después solo done o skipped, su hora la pone ella");
+    // (3) El plan: falloPlan es el único que cuenta el fallo, una vez, con el plan y la intención tomados (en ese orden) y el aviso antes con su llave.
+    const fp = cuerpoFn(pl, "falloPlan"), iP = fp.indexOf("await c.query(`select 1 from plan_subscriptions where id = $1::bigint for update`, [x.ref]);"), iT = fp.indexOf("if (!(await CF.tomarFallo(c, id))) return;");
+    const iA = fp.indexOf('unaVez: `plan_fallo:${id}`'), iTx = fp.indexOf("await tx(async (c) => {"), iU = fp.indexOf("set fail_count = s.fail_count + 1"), iC = fp.indexOf("await CF.cerrarFallo(c, id, true);");
+    if (!fp || iP < 0 || iT < iP || iA < 0 || iA > iTx || iU < iT || iC < iU || !fp.includes("if (!y || !esperaFallo(y)) { await CF.cerrarFallo(c, id, false); return; }")
+      || !/const esperaFallo = \(x: FalloLeido\) => x\.st === "active" && x\.para === `periodo-\$\{x\.next\}` && x\.spm === x\.pm;/.test(pl))
+      falla(G, PL, 0, "falloPlan: el fallo del mes se cuenta UNA vez por intención (la intención tomada en la transacción del fallo, con el plan bloqueado antes; el aviso antes, con la llave de la intención) y se salta si el plan ya no esperaba ese mes con esa tarjeta");
+    if ((pl.match(/fail_count = s\.fail_count \+ 1/g) ?? []).length !== 1 || /fail_count = fail_count \+ 1/.test(pl) || /function rechazoPlan\(/.test(pl))
+      falla(G, PL, 0, "el fallo del cobro del mes se cuenta en otro lugar que falloPlan (sin la intención tomada): un corte o dos a la vez lo cuentan dos veces o ninguna");
+    const tp = cuerpoFn(pl, "terminarCobroPlan"), cp = cuerpoFn(pl, "cobrarPeriodo");
+    if ((tp.match(/await falloPlan\(a\.id\);/g) ?? []).length !== 2 || /&& espera\) await/.test(tp))
+      falla(G, PL, 0, "terminarCobroPlan: después de rechazar la intención (el «no» del banco o el que no se confirmó con su banco) aplica lo debido con falloPlan, siempre (él decide si el plan todavía lo espera)");
+    const iE = cp.indexOf('const camino = await CF.enCamino("plan", subId);'), iD = cp.indexOf('const debidos = await CF.fallosDebidos("plan", subId);'),
+      iDF = cp.indexOf("if (debidos.length) { for (const id of debidos) await falloPlan(id); return; }"), iN = cp.indexOf("CF.anotarCobro(");
+    if (iE < 0 || iD < iE || iDF < iD || iN < iDF)
+      falla(G, PL, 0, "cobrarPeriodo: el «no» de una intención anterior que su flujo no llegó a aplicar (fallosDebidos) se aplica ANTES de anotar otra: si no, el plan cobra el mes otra vez en el acto, sin el fallo ni el aviso");
+    // (3) Las rentas: falloRenta es el único que pone los días tarde «sin cobrar» y el renglón del «no», una vez.
+    const fr = cuerpoFn(re, "falloRenta"), tr = cuerpoFn(re, "terminarCobroRenta");
+    const iRT = fr.indexOf("await tx(async (c) => {"), iRF = fr.indexOf("if (!(await CF.tomarFallo(c, id))) return;"), iRL = fr.indexOf("update rentals set late_cents = 0"), iRC = fr.lastIndexOf("await CF.cerrarFallo(c, id, true);");
+    if (!fr || iRF < iRT || iRL < iRF || iRC < iRL || (fr.match(/unaVez: llave/g) ?? []).length !== 3 || !fr.includes("llave = `renta_tarde_fallo:${id}`") || fr.indexOf("av.avisar(") > iRT)
+      falla(G, RE, 0, "falloRenta: los días tarde «sin cobrar», su renglón y sus avisos (antes, con la llave de la intención) y el renglón de «un día más», UNA vez por intención, con la intención tomada en la misma transacción");
+    if ((re.match(/update rentals set late_cents = 0/g) ?? []).length !== 1 || (tr.match(/await falloRenta\(a\.id, desdeBarrido\);/g) ?? []).length !== 4 || /payment_failed/.test(tr))
+      falla(G, RE, 0, "terminarCobroRenta: lo de un «no» de los días tarde o de «un día más» (late_cents a 0, el renglón payment_failed, los avisos) va solo por falloRenta, después de rechazar la intención");
+    // (4) El barrido, pasada la gracia.
+    const bc = cuerpoFn(co, "barrerCobrosFuera");
+    if (!/where fail_step = 'owed' and closed_at < now\(\) - make_interval\(mins => \$1::int\)/.test(bc) || !/if \(x\.kind === "plan"\) await \(await import\("\.\/planes"\)\)\.falloPlan\(x\.id\); else if \(x\.kind === "renta"\) await \(await import\("\.\/rentas"\)\)\.falloRenta\(x\.id, true\);/.test(bc))
+      falla(G, CO, 0, "barrerCobrosFuera no aplica, pasada la gracia, el «no» que su flujo no llegó a aplicar (fail_step 'owed'): si el proceso se corta, los días tarde se quedan sin renglón ni aviso y el plan que ya no toca, sin su fallo");
+  },
+  /* 29 nov (LAUNCH 9q «El plan del Hogar cuenta "el negocio no tiene cuenta de cobro" como un "no" del banco», 0249; DECISIÓN TOMADA en docs/REVISION.md) ·
+     planSinCuentaNoEsDelBanco: la CLASE «lo que no se cobró por algo del negocio se le cuenta al cliente como un "no" de su banco». El plan sin cuenta de
+     cobro del negocio contaba un intento fallido (rechazoPlan): el cliente leía «Tu banco rechazó el cobro» y, al tercero, que cambiara la tarjeta. Ahora
+     (1) cobrarPeriodo sin cuenta llama a esperaCuenta, nunca al fallo; (2) esperaCuenta no cuenta un fallo: el plan espera en pausa con su marca, sin
+     visitas, con el aviso al cliente y al negocio (llave: el plan y el mes) y la alerta account_missing, y no hace nada con la tarjeta de la plataforma
+     apagada; (3) sigue solo cuando el negocio conecta su cuenta (siguePorCuenta desde unPlan; TOCA_PLAN lo toma); el cliente no lo reanuda a mano ni
+     cambiar su tarjeta lo saca; (4) espejo y triángulo: el plan del cliente, la fila del panel y el Super Admin lo dicen con su texto, y la alerta se
+     cierra sola cuando ningún plan del negocio espera. Con la base: din9t4 (11). Al revés: alrevesFalloUnaVez. */
+  planSinCuentaNoEsDelBanco() {
+    const G = "planSinCuentaNoEsDelBanco", PL = "apps/web/lib/planes.ts", UI = "apps/web/app/(app)/plan/[num]/PlanEstado.tsx", PN = "apps/web/app/panel/Citas.tsx",
+      AT = "apps/web/lib/admin-tx.ts", AU = "apps/web/app/admin/Transacciones.tsx", DA = "apps/web/lib/dinero-alertas.ts", M = "packages/db/migrations/0249_plan_fallo_una_vez_y_sin_cuenta.sql";
+    const pl = existsSync(PL) ? sinComent(PL) : "", cp = cuerpoFn(pl, "cobrarPeriodo"), ec = cuerpoFn(pl, "esperaCuenta"), sc = cuerpoFn(pl, "siguePorCuenta"), pc = cuerpoFn(pl, "planCliente");
+    if (!cp.includes("if (!destino) { await esperaCuenta(subId, s); return; }") || /if \(!destino\)[^\n]*(?:falloPlan|rechazoPlan|fail_count)/.test(cp))
+      falla(G, PL, 0, "cobrarPeriodo cuenta el negocio sin cuenta de cobro como un «no» del banco del cliente («Tu banco rechazó», «cambia la tarjeta»): sin cuenta, el plan espera la del negocio (esperaCuenta)");
+    if (!ec || /fail_count|retry_on/.test(ec) || !ec.includes("set status = 'paused', paused_until = null, account_wait_at = now(), updated_at = now() where id = $1::bigint and status = 'active' and next_charge_on = $2::date")
+      || !ec.includes('if (pasarela.modo() === "apagado") return;') || !/avisar\(s\.uid, "plan_espera_negocio", [^\n]*unaVez: llave \}\)/.test(ec) || !/avisarNegocio\(s\.biz, "biz_plan_sin_cuenta", [^\n]*href: `\/panel\/\$\{s\.biz\}\/cobros`[^\n]*unaVez: llave \}\)/.test(ec)
+      || !ec.includes("llave = `plan_sin_cuenta:${subId}:${s.next}`") || !/alertar\("account_missing", `cuenta:\$\{s\.biz\}:\$\{subId\}:\$\{s\.next\}`/.test(ec) || !ec.includes("cancel_reason = 'plan_sin_cuenta' where kind = 'appointment' and details->>'plan' = $1 and status = 'confirmed' and scheduled_at > now()`, [s.num]);"))
+      falla(G, PL, 0, "esperaCuenta: el plan espera la cuenta del negocio SIN contar un fallo (en pausa con account_wait_at, sin visitas), con el aviso al cliente y al negocio (una vez por plan y mes) y la alerta account_missing; con la tarjeta de la plataforma apagada no hace nada");
+    if (!sc || !sc.includes("if (!w || !(await cuentaDe(db(), w.biz))) return;") || !/where id = \$1::bigint and status = 'paused' and account_wait_at is not null`/.test(sc) || !/unaVez: `plan_sigue:\$\{x\.id\}:\$\{w\.desde\}`/.test(sc)
+      || !cuerpoFn(pl, "unPlan").includes("await siguePorCuenta(x, hoy);") || !/or \(s\.status = 'paused' and s\.account_wait_at is not null and exists \(select 1 from stripe_accounts a where a\.business_id = s\.business_id and a\.charges_enabled\)\)/.test(pl))
+      falla(G, PL, 0, "el plan que espera la cuenta del negocio no sigue solo cuando el negocio la conecta (siguePorCuenta desde unPlan, una vez, con «tu plan sigue»; TOCA_PLAN lo toma)");
+    if (!pc.includes("if (s.espera) return no(PLAN_ESPERA_REANUDAR.es, PLAN_ESPERA_REANUDAR.en);") || !pc.includes("status = case when status = 'paused' and paused_until is null and account_wait_at is null then 'active' else status end"))
+      falla(G, PL, 0, "planCliente: el plan que espera la cuenta del negocio no se reanuda a mano ni lo saca cambiar la tarjeta (no es su tarjeta: sigue solo cuando el negocio la conecta)");
+    const ui = existsSync(UI) ? sinComent(UI) : "", pn = existsSync(PN) ? sinComent(PN) : "", atx = existsSync(AT) ? sinComent(AT) : "", atu = existsSync(AU) ? sinComent(AU) : "", da = existsSync(DA) ? sinComent(DA) : "";
+    if (!/paused: p\.espera \? \["clock", [^\n]*E2\("EN ESPERA", "ON HOLD"\)/.test(ui) || !/const banco = p\.st === "paused" && !p\.espera && p\.fallos >= 3;/.test(ui) || !/banco \|\| p\.espera \? \[\]/.test(ui) || !/!p\.banco && !p\.espera && p\.st !== "cancelled" && pago/.test(ui))
+      falla(G, UI, 0, "el plan del cliente que espera la cuenta del negocio no lo dice con su texto («En espera», sin «Reanudar» ni «Cambiar la tarjeta»): parecería su banco o su tarjeta");
+    if (!/x\.espera \? E2\("SIN CUENTA DE COBRO", "NO PAYOUT ACCOUNT"\)/.test(cuerpoFn(pn, "hoyPlanes")) || !/s\.status = 'paused' and s\.account_wait_at is not null as espera/.test(cuerpoFn(pl, "planesNegocio")))
+      falla(G, PN, 0, "el panel del negocio no dice en la fila del plan que espera SU cuenta de cobro (espejo del plan del cliente y del Super Admin)");
+    if (!/select 'plan:sin_cuenta' from plan_subscriptions ps where ps\.operation_id = o\.id and ps\.status = 'paused' and ps\.account_wait_at is not null/.test(atx) || !atu.includes('"plan:sin_cuenta": E2('))
+      falla(G, AT, 0, "Super Admin › Transacciones no dice que el plan espera la cuenta de cobro del negocio");
+    if (!/then 'pending' else 'cuenta_lista' end where a\.kind = 'account_missing'/.test(cuerpoFn(da, "cerrarAlertasResueltas")) || !/account_missing: \{ es: "un negocio con planes y sin su cuenta de cobro"/.test(da))
+      falla(G, DA, 0, "la alerta account_missing (un negocio con planes y sin su cuenta de cobro) no se nombra o no se cierra sola cuando ningún plan del negocio espera");
+    const m = existsSync(M) ? readFileSync(M, "utf8") : "";
+    if (!/\('plan_espera_negocio', /.test(m) || !/\('plan_sigue', /.test(m) || !/\('biz_plan_sin_cuenta', /.test(m) || !/'notice_stuck',\s+'account_missing'\)\) not valid;/.test(m))
+      falla(G, M, 0, "la migración 0249 no trae las plantillas del plan que espera (plan_espera_negocio, plan_sigue, biz_plan_sin_cuenta) o el tipo de alerta account_missing");
   },
   /* 29 nov · resenaNoDelPropio: como Yelp y Google, quien es dueño o miembro activo del equipo de un negocio no escribe (ni edita) una reseña de ese
      negocio. Tres puntas: (1) el servidor: guardarResena (lib/resenas.ts) llama a esDelNegocio dentro de la transacción, ANTES de escribir, y devuelve
@@ -11015,10 +11118,13 @@ const guardianes = {
         .filter((f) => /create or replace function offsession_charges_tarjeta\(\)/.test(readFileSync(f, "utf8"))) : [], MU = defs.at(-1) ?? MG;
       const co = existsSync(CO) ? sinComent(CO) : "", re = existsSync(RE) ? sinComent(RE) : "", mg = existsSync(MG) ? readFileSync(MG, "utf8") : "", mu = existsSync(MU) ? readFileSync(MU, "utf8") : "";
       const rs = cuerpoFn(co, "rechazarSinCobro"), sm = cuerpoFn(co, "soltarSinMandar"), tc = cuerpoFn(co, "terminarCobro"), tv = cuerpoFn(co, "terminarVieja"), bc = cuerpoFn(co, "barrerCobrosFuera");
-      if (!rs.includes("set status = 'failed', last_error = left($2, 120), " + OW + " where id = $1::bigint and status = 'pending'`, [id, porque, tarjeta]")
+      // 29 nov (0249) · Con lo que el «no» deja en su flujo (fail_step) en la misma sentencia (guardián falloUnaVez): «, fail_step = …» entre los dos, si está.
+      const FS = String.raw`(?:,\s*fail_step = case when (?:\$4::boolean and )?\$\{DEBE_FALLO_SQL\} then 'owed' end)?`, es = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const con = (t, a, z) => new RegExp(es(a) + es(OW) + FS + "\\s*" + es(z)).test(t);
+      if (!con(rs, "set status = 'failed', last_error = left($2, 120), ", "where id = $1::bigint and status = 'pending'`, [id, porque, tarjeta]")
         || !sm.includes("set status = 'failed', last_error = left($2, 120), " + OW + " where id = $1::bigint and status = 'pending' and sent_at is null`, [id, porque, tarjeta]")
-        || !tc.includes("last_error = left($2, 120), " + OW + " where id = $1::bigint and status = 'pending'`, [a.id, codigo, pideTarjeta(a)]")
-        || !tv.includes("set status = 'failed', last_error = $2, " + OW + " where id = $1::bigint and status = 'pending'`") || !tv.includes('[a.id, motivo, motivo === "consulta_fallido" && pideTarjeta(a)]')
+        || !con(tc, "last_error = left($2, 120), ", "where id = $1::bigint and status = 'pending'`, [a.id, codigo, pideTarjeta(a)]")
+        || !con(tv, "set status = 'failed', last_error = $2, ", "where id = $1::bigint and status = 'pending'`") || !tv.includes('[a.id, motivo, motivo === "consulta_fallido" && pideTarjeta(a)')
         || !co.includes('const pideTarjeta = (a: Intencion) => a.kind === "renta" && a.detalle.que === "recoger";'))
         falla(G, CO, 0, "un «no» del banco al cobro de una renta al recogerla deja lo que se debe («cambia la tarjeta»: card_ask 'owed') en la MISMA sentencia que rechaza la intención: si el proceso se corta después, el barrido lo aplica");
       const nc = cuerpoFn(re, "noConfirmoCobro"), nv = cuerpoFn(re, "noVerifico"), tr = cuerpoFn(re, "terminarCobroRenta");
@@ -11062,8 +11168,8 @@ const guardianes = {
       // alerta seguía diciendo «no le llegó». El barrido de las alertas (cerrarAlertasResueltas) cierra también la tarjeta:<intención> de una renta cuya
       // intención está «done» (nunca la «unsent»: esa no salió), con la misma nota, una vez.
       const DA = "apps/web/lib/dinero-alertas.ts", da = existsSync(DA) ? sinComent(DA) : "", car = cuerpoFn(da, "cerrarAlertasResueltas");
-      if (!/union all select case when z\.card_ask = 'done' then 'tarjeta_hecha' else 'pending' end\s+from offsession_charges z where a\.kind in \('notice_stuck', 'hold_stuck'\) and a\.subject_id ~ '\^tarjeta:\[0-9\]\{1,18\}\$' and z\.id = split_part\(a\.subject_id, ':', 2\)::bigint and z\.kind = 'renta'(?:(?:\s+--[^\n]*)*\s+union all select [^\n]+\s+from payment_actions z where a\.kind = 'notice_stuck' [^\n]+?)?\) o on true/.test(car)
-        || !/where a\.kind in \([^)]*'notice_stuck'\)/.test(car) || !/\n  tarjeta_hecha: CERRADA_TARJETA,\n/.test(da)
+      if (!/union all select case when z\.card_ask = 'done' then 'tarjeta_hecha' else 'pending' end\s+from offsession_charges z where a\.kind in \('notice_stuck', 'hold_stuck'\) and a\.subject_id ~ '\^tarjeta:\[0-9\]\{1,18\}\$' and z\.id = split_part\(a\.subject_id, ':', 2\)::bigint and z\.kind = 'renta'(?:(?:\s+--[^\n]*)*\s+union all select [^\n]+\s+from payment_actions z where a\.kind = 'notice_stuck' [^\n]+?)?(?:(?:\s+--[^\n]*)*\s+union all select case when exists \(select 1 from plan_subscriptions z [^\n]+\s+then 'pending' else 'cuenta_lista' end where a\.kind = 'account_missing')?\) o on true/.test(car)
+        || !/where a\.kind in \([^)]*'notice_stuck'(?:, 'account_missing')?\)/.test(car) || !/\n  tarjeta_hecha: CERRADA_TARJETA,\n/.test(da)
         || !/export const CERRADA_TARJETA: Bi = \{\n  es: "Cerrada sola: [^"]+",\n  en: "Closed by itself: [^"]+" \};/.test(da))
         falla(G, DA, 0, "cerrarAlertasResueltas no cierra la alerta tarjeta:<intención> de una renta cuya intención quedó «done» (si rentas › cerrarTarjeta falló, seguiría diciendo que no llegó), o la cierra sin que haya salido, o con otra nota");
       if (!mu.includes("or (old.card_ask = 'marked' and new.card_ask = 'unsent' and new.card_ask_tries = old.card_ask_tries + 1)") || !mu.includes("if new.card_ask in ('done', 'skipped', 'unsent') and new.card_ask is distinct from old.card_ask then new.card_ask_at := now();")
@@ -11193,17 +11299,17 @@ const guardianes = {
       // Los días tarde: lo mismo, con el aviso y el enlace (nadie está mirando); la verificación vive VERIFICAR_FUERA_MIN.
       const iT = tr.indexOf("const VT = await verifCobro(a.idem);"), iTT = tr.indexOf("CF.terminarCobro(a, cierreT, { verif:"), et = cuerpoFn(re, "esperaTarde");
       if (iT < 0 || iTT < iT || !/que: "tarde", minutos: CF\.VERIFICAR_FUERA_MIN \} \}\);\s*if \(!r\.ok && !r\.enCamino && r\.verificar\) return esperaTarde\(x, a, r\.verificar, desdeBarrido\);/.test(tr)
-        || !tr.includes('if (q.e === "espera") return esperaTarde(x, a, VT, desdeBarrido);') || !/if \(!\(await CF\.rechazarSinCobro\(a\.id, "tarde_sin_verificar"\)\)\) return no\([^\n]*\n\s*return tardeSinCobrar\(x, a\);/.test(tr)
+        || !tr.includes('if (q.e === "espera") return esperaTarde(x, a, VT, desdeBarrido);') || !/if \(!\(await CF\.rechazarSinCobro\(a\.id, "tarde_sin_verificar"\)\)\) return no\([^\n]*\n\s*await falloRenta\(a\.id, desdeBarrido\);\n\s*return no\(TARDE_SIN_VERIFICAR\.es, TARDE_SIN_VERIFICAR\.en\);/.test(tr)
         // 29 nov (revisión de Fable de 0245 (2)) · El aviso va dentro de verificacionNueva (antes de su evento) y con su llave unaVez.
         || !/await CF\.verificacionNueva\(x\.op, v\.pi, \{[^\n]*\}, async \(\) => \{/.test(et) || !/avisar\(x\.uid, "renta_verify_tarde", [^\n]*href: `\/pago\/verificar\?pi=\$\{encodeURIComponent\(v\.pi\)\}`, [^\n]*unaVez: `renta_verify_tarde:\$\{v\.pi\}` \}\);/.test(et)
         || !/avisarNegocio\(x\.biz, "biz_renta", [^\n]*unaVez: `renta_verify_tarde_neg:\$\{v\.pi\}` \}\)/.test(et) || !/return cl === false \|\| ng === false \? false : true;/.test(et))
         falla(G, RE, 0, "los días tarde que el banco pide autenticar esperan al cliente con el aviso renta_verify_tarde y el enlace a la hoja (una vez por verificación) y se leen antes de volver a la pasarela; si no la confirma, no se cobró nada y se arregla en el local, una vez");
       // El plan del Hogar: igual, con plan_verify; si no la confirma, cuenta como un cobro que no pasó (una vez) y lo dice así (plan_sin_verificar).
-      const iPV = tp.indexOf("const VC = await CF.verifCobro(a.idem);"), iPT = tp.indexOf("CF.terminarCobro(a, cierre, { verif:"), ep = cuerpoFn(pl, "esperaPlan"), rp = cuerpoFn(pl, "rechazoPlan");
+      const iPV = tp.indexOf("const VC = await CF.verifCobro(a.idem);"), iPT = tp.indexOf("CF.terminarCobro(a, cierre, { verif:"), ep = cuerpoFn(pl, "esperaPlan"), rp = cuerpoFn(pl, "falloPlan");
       if (iPV < 0 || iPT < iPV || !/kind: "plan", que: "plan", minutos: CF\.VERIFICAR_FUERA_MIN \} \}\);\s*if \(!r\.ok && !r\.enCamino && r\.verificar\) \{ await esperaPlan\(a, p, r\.verificar\); return false; \}/.test(tp)
-        || !tp.includes('if (q.e === "espera") { await esperaPlan(a, p, VC); return false; }') || !tp.includes('if ((await CF.rechazarSinCobro(a.id, "plan_sin_verificar")) && espera) await rechazoPlan(a.ref, a.op!, p.num, p.uid, true);')
+        || !tp.includes('if (q.e === "espera") { await esperaPlan(a, p, VC); return false; }') || !/await CF\.rechazarSinCobro\(a\.id, "plan_sin_verificar"\);\s*await falloPlan\(a\.id\);\s*return false;/.test(tp)
         || !/await CF\.verificacionNueva\(a\.op!, v\.pi, \{[^\n]*\},\s*async \(\) => \(await import\("\.\/avisos"\)\)\.avisar\(p\.uid, "plan_verify", [^\n]*href: `\/pago\/verificar\?pi=\$\{encodeURIComponent\(v\.pi\)\}`, [^\n]*unaVez: `plan_verify:\$\{v\.pi\}` \}\)\);/.test(ep)
-        || !/if \(sinVerificar\) await \(await import\("\.\/avisos"\)\)\.avisar\(uid, "plan_sin_verificar",/.test(rp) || !/export async function trasVerificacionPlan\(/.test(pl))
+        || !/avisar\(x\.uid, sinVerificar \? "plan_sin_verificar" : "plan_rechazo", \{ plan, sigue \}/.test(rp) || !/export async function trasVerificacionPlan\(/.test(pl))
         falla(G, PLx, 0, "el cobro del mes del plan del Hogar que el banco pide autenticar espera al cliente con el aviso plan_verify y el enlace (una vez por verificación) y se lee antes de volver a la pasarela; si no lo confirma, cuenta como un cobro que no pasó, una vez, y el aviso lo dice así");
       // La verificación (hoja, webhook, vencimiento) sigue el plan; la de quien no está vive menos que HORAS_LLAVE.
       if (!/if \(u\.rowCount && a\.kind === "plan"\) await siguePlan\(pi\);/.test(cuerpoFn(v, "confirmarVerificacion")) || !/if \(f\.rowCount && a\.kind === "plan"\) await siguePlan\(pi\);/.test(cuerpoFn(v, "confirmarVerificacion"))
@@ -11224,7 +11330,7 @@ const guardianes = {
         falla(G, UIx, 0, "«un día más» abre la hoja del banco en la renta y, al confirmar, vuelve a enviar lo mismo con la misma clave; la hoja confirma con la tarjeta guardada (fuera de sesión: la renovación de Pro, la renta, el plan, la renovación del patrocinio)");
       // Super Admin › Transacciones dice de qué cobro es la verificación pendiente: el de la renta al recoger, «un día más», los días tarde o el mes del plan.
       const ATX = "apps/web/lib/admin-tx.ts", ATU = "apps/web/app/admin/Transacciones.tsx", atx = existsSync(ATX) ? sinComent(ATX) : "", atu = existsSync(ATU) ? sinComent(ATU) : "";
-      if (!atx.includes("q.detail->>'que' in ('dia', 'tarde')), 'cobro') || ':'") || !/when o\.kind = 'plan' then \(select 'plan:' \|\|/.test(atx) || !["dia:pendiente", "tarde:pendiente", "plan:pendiente", "plan:vencida"].every((k) => atu.includes(`"${k}": E2(`)))
+      if (!atx.includes("q.detail->>'que' in ('dia', 'tarde')), 'cobro') || ':'") || !/when o\.kind = 'plan' then coalesce\(\(select 'plan:sin_cuenta' from plan_subscriptions ps where ps\.operation_id = o\.id and ps\.status = 'paused' and ps\.account_wait_at is not null\),\s+\(select 'plan:' \|\|/.test(atx) || !["dia:pendiente", "tarde:pendiente", "plan:pendiente", "plan:vencida"].every((k) => atu.includes(`"${k}": E2(`)))
         falla(G, ATX, 0, "Super Admin › Transacciones dice de qué cobro es la verificación del banco pendiente (la renta al recoger, «un día más», los días tarde, el mes del plan del Hogar)");
       // 29 nov (LAUNCH 9q «La renovación del depósito de una renta no toma el candado de los cobros») · La renovación se anota con la renta tomada y el candado
       // de sus cobros, en ese orden (el del cambio de tarjeta y «La devolvió»), y sale con la tarjeta leída bajo él. Con la base: din9t4 (7), dos transacciones.
@@ -11299,8 +11405,9 @@ const guardianes = {
       if (!/exists \(select 1 from payment_actions pa where pa\.operation_id = s\.operation_id and pa\.kind = 'plan' and pa\.status = 'pendiente' and pa\.expires_at > now\(\)\) as banco/.test(cuerpoFn(pl, "planesNegocio"))
         || !/x\.banco \? E2\("COBRO · ESPERA SU BANCO", "CHARGE · AWAITING THEIR BANK"\)/.test(cuerpoFn(pn, "hoyPlanes")))
         falla(G, PNx, 0, "el panel del negocio dice en la fila del plan que el cobro del mes espera al banco del cliente (espejo del plan del cliente y del Super Admin)");
-      const rp = cuerpoFn(pl, "rechazoPlan"), m45 = existsSync(M45) ? readFileSync(M45, "utf8") : "";
-      if (!rp.includes("const sigue = u.pausa || !u.retry ? SIGUE_PAUSA : sigueReintento(u.retry);") || !rp.includes('avisar(uid, "plan_rechazo", { plan: p?.plan ?? "", sigue }') || /"plan_fallo"/.test(pl)
+      // 29 nov (0249) · El aviso va en falloPlan (una vez por intención), con lo que va a pasar: el fallo n.º fails + 1 (al tercero, la pausa).
+      const rp = cuerpoFn(pl, "falloPlan"), m45 = existsSync(M45) ? readFileSync(M45, "utf8") : "";
+      if (!rp.includes("const sigue = x.fails + 1 >= 3 ? SIGUE_PAUSA : sigueReintento(x.retry);") || !rp.includes('avisar(x.uid, sinVerificar ? "plan_sin_verificar" : "plan_rechazo", { plan, sigue }') || /"plan_fallo"/.test(pl)
         || !/SIGUE_PAUSA: Bi = \{ es: "Tu plan quedó en pausa: [^"]*cambies la tarjeta/.test(pl) || !/\('plan_rechazo', [^\n]*\n[^\n]*Tu banco rechazó el cobro de \{plan\}: no se cobró nada\. \{sigue\}/.test(m45))
         falla(G, PLx, 0, "el «no» del banco al cobro del mes dice lo que pasó y lo que sigue (plan_rechazo con {sigue}: el día del reintento, o la pausa y qué hacer); plan_fallo decía «en 2 días» también al tercero, con el plan en pausa");
     }
@@ -17118,7 +17225,7 @@ const guardianes = {
     // Planes: la intención antes; en camino no es rechazo.
     const pl = sinComent(PL), cp = cuerpoFn(pl, "cobrarPeriodo"), tp = cuerpoFn(pl, "terminarCobroPlan");
     if (!antes(cp, "CF.anotarCobro(", "terminarCobroPlan(a)") || !antes(cp, 'CF.enCamino("plan", subId)', "CF.anotarCobro(") || /pasarela\.cobrar/.test(pl)) falla(G, PL, 0, "cobrarPeriodo: primero termina la que va en camino, después anota la intención y solo entonces la pasarela");
-    if (!antes(tp, "if (r.enCamino) return false;", "await rechazoPlan(a.ref, a.op!, p.num, p.uid);") || !/next_charge_on = \$3::date and status = 'active'/.test(tp)) falla(G, PL, 0, "terminarCobroPlan: un cobro en camino no cuenta como rechazo y el período avanza solo si el plan lo sigue esperando");
+    if (!/if \(r\.enCamino\) return false;\n\s*await falloPlan\(a\.id\);\n\s*return false;\n\}$/.test(tp) || !/next_charge_on = \$3::date and status = 'active'/.test(tp)) falla(G, PL, 0, "terminarCobroPlan: un cobro en camino no cuenta como rechazo y el período avanza solo si el plan lo sigue esperando");
     // Rentas: los tres cobros por su intención; los días tarde en la transacción de la devolución; el depósito con la llave de la intención; en camino
     // no se cancela ni vence el apartado.
     const re = sinComent(RE), rn = cuerpoFn(re, "rentaNegocio"), rc = cuerpoFn(re, "rentaCliente"), tr = cuerpoFn(re, "terminarCobroRenta");
@@ -20961,7 +21068,7 @@ const guardianes = {
     if (!/if \(!dicha\) await db\(\)\.query\([^\n]*\n\s*\.catch\(async \(e\) => \{[\s\S]*?await \(await import\("\.\/dinero-alertas"\)\)\.alertar\("hold_stuck", `completar:\$\{c\.id\}`[\s\S]*?\.catch\(\(e2\) => \{ console\.error/.test(ccr))
       falla(G, CO, 0, "«completar»: si tampoco vuelve el tope atrás, queda solo en el registro (sin su alerta completar:<cobro>): el barrido ya no la elige y nadie se entera");
     if (!/\n  await anotar\(\)\.catch\(\(\) => anotar\(\)\);\n\}/.test(cuerpoFn(av, "salirSms"))) falla(G, AV, 0, "salirSms anota el SMS en su aviso una sola vez: si falla, el aviso queda «pendiente» sin su sms_id aunque el SMS haya salido");
-    if (!/where \$\{SIN_REPARAR\} and o\.cancelled_at <= now\(\) - make_interval\(days => \$2::int\) and not \(o\.id::text = any\(\$4::text\[\]\)\)/.test(bct) || !/not exists \(select 1 from money_alerts a where a\.kind = 'hold_stuck' and a\.subject_id = 'reparar:' \|\| p\.id::text\)/.test(qL)
+    if (!/where \$\{SIN_REPARAR\} and o\.cancelled_at <= now\(\) - make_interval\(days => \$2::int\) and not \(o\.id = any\(\$4::bigint\[\]\)\)/.test(bct) || !/not exists \(select 1 from money_alerts a where a\.kind = 'hold_stuck' and a\.subject_id = 'reparar:' \|\| p\.id::text\)/.test(qL)
       || !/alertar\("hold_stuck", `reparar:\$\{x\.pid\}`/.test(bct))
       falla(G, CO, 0, "barrerCobradasTarde deja caer en silencio la cancelación tarde que sale de su ventana sin repararse (alerta hold_stuck reparar:<cobro>)");
     if (!readdirSync("packages/db/migrations").some((m) => /\.sql$/.test(m) && /create index if not exists \w+ on operations \(cancelled_at\) where cancel_reason = 'tarde' and kind in \('trip', 'private_event'\);/.test(readFileSync(`packages/db/migrations/${m}`, "utf8"))))
