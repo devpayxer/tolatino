@@ -19,7 +19,9 @@
 -- (sin error) cuando no; `llave = NULL` no encuentra nada, como antes. La vista evt_analitica_dia (0137) se queda como está: agrupa toda la ventana y une
 -- por hash, y con entero_o_nulo es más lenta (medido; su excepción, con las cifras, en el guardián llaveSinTexto).
 -- compatible: las tres funciones conservan su firma y sus disparadores; dejan exactamente lo mismo que las de la 0159 y la 0196 (salvo el reporte a una
--- persona con un texto que no es un uuid, que antes fallaba y ahora entra sin sumar a nadie); la app anterior no las llama, salvo user_stats_refresh
+-- persona con un texto que no es un uuid, que antes fallaba y ahora entra sin sumar a nadie; y el de un uuid escrito de otra forma, 36 caracteres
+-- con los guiones en otro sitio: antes refrescaba la fila de esa persona y ahora no, pero su cifra no cambia porque user_stats_refresh cuenta con
+-- target_id = id::text y ese reporte nunca sumó; revisión de Fable); la app anterior no las llama, salvo user_stats_refresh
 -- (la fusión de cuentas), que devuelve lo mismo.
 -- Idempotente; nada se borra.
 begin;

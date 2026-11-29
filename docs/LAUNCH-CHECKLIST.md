@@ -4251,6 +4251,20 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       nunca bajo un «or», y sobre la tabla sondeada (tipo «llave») o sobre la ventana de una consulta que agrupa (tipo «ventana»); una copia sin ella
       falla. Y `user_stats_refresh` sin «or» entre tipos, fijado; `apelacionOtraPersona` mira la `appeals_antes` viva (leía la de la 0100, reemplazada
       tres veces). Al revés: alrevesLlaveSinTexto, 35/35 (y alreves5d / alreves6a rompen ahora la 0255).
+- [ ] **→ 9b** · **Llaves de texto 0255: lo que dejó la revisión de Fable (29 nov; aprobada, sube sin esto).** Comparada la versión vieja
+      contra la nueva en una base con estados fabricados: 19 057 intentos de apelación (0 distintas), 388 personas en sus cifras (0 distintas). Hecho:
+      el `-- compatible:` de la 0255 nombra el uuid escrito de otra forma. Queda: (1) un reporte a persona con un uuid canónico que no es de nadie
+      tumba el insert por la llave foránea de `user_stats_cache` (ya pasaba con la 0159): mirar si la app valida ese id antes de reportar y, si no,
+      validarlo; (2) `llaveSinTexto` no caza `::varchar(36)`, `(p.id)::text`, `= coalesce(…)` / `nullif(…)` / `(x.t)`, `is not distinct from`, `like`
+      ni `p.id || ''` (ninguno existe hoy; ampliar la expresión con su caso al revés); (3) la lectura de definiciones de la base toma mal una función
+      cuyo cuerpo va entre comillas simples (solo afecta a qué se mira).
+
+- [ ] **→ 9b** · **Las pruebas al revés que vigilan `refs/remotes/origin/pruebas` salen rojas en falso si otra sesión sube a mitad (29 nov, visto dos
+      veces).** `alrevesDespliegue` y `alreves5d` salieron rojas porque la referencia compartida pasó de ffd5c6c a 42b4ae2 durante su corrida (una
+      subida de `subir.mjs` desde la copia principal; los worktrees comparten las referencias de git). Repetidas solas, verdes. Arreglo: que esas
+      comprobaciones distingan «la prueba movió la referencia» de «la movió otra sesión» (p. ej. mirar solo las referencias que la prueba podría
+      tocar en su propia copia, o un `git` de mentira en el PATH de la suite que falle si alguien intenta empujar) y su caso al revés.
+
 - [ ] **→ 9b** · **Llaves de texto, lo que quedó de la 0255 (29 nov, Opus):** (a) `llaveSinTexto` no ve la forma texto-primero con la tabla sondeada
       (`a.actor_id = u.id::text` cuando Postgres busca u): no se distingue de la buena (la que recorre la llave y busca por el índice del texto) sin saber
       qué lado recorre; se ve al medir. Tampoco mira SQL dinámico (`execute format(…)`) ni los `do $$` de las migraciones (corren una vez). (b) El «or»
