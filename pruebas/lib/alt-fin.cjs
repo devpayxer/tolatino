@@ -34,7 +34,8 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
 const RUN = hex().slice(0, 8);
 let NUM = Number(String(Date.now()).slice(-7));
 const num = (pre) => `${pre}-9${String(++NUM).padStart(8, '0')}`;
-const telNuevo = async () => { for (let i = 0; i < 400; i++) { const t = '570555' + String(Math.floor(Math.random() * 10000)).padStart(4, '0'); if (!esFijo(t) && !(await q1(`select 1 as x from users where phone = $1`, ['+1' + t]))) return '+1' + t; } throw new Error('no queda un teléfono 570-555 libre'); };
+// 29 nov · el generador vive en telefono-libre.cjs (con el aviso al pasar del 90 % ocupado y la orden que recrea la base local).
+const telNuevo = () => require('./telefono-libre.cjs').telNuevo(q1);
 const usuario = async (apellido) => (await q1(`insert into users (phone, first_name, last_name) values ($1, 'Prueba', $2) returning id::text`, [await telNuevo(), apellido])).id;
 const negocio = async (pre, cat, nombre) => (await q1(`insert into businesses (id, city_id, category_id, name, status) values ($1, 'hzl', $2, $3, 'active') returning id`, [`${pre}-${RUN}`, cat, `${nombre} ${RUN}`])).id;
 /* Una retención (la del depósito o la matrícula) de la reserva, como la deja el cliente al pedir. */

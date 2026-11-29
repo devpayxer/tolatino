@@ -48,9 +48,11 @@ import { createRequire } from "node:module";
 // Incluye los archivos nuevos que todavía no están en git (5 nov, 1l: corrían limpios en local y la CI los cazó).
 // 22 nov · Con -z: sin él git devuelve un nombre con ñ o acento entre comillas y con escapes («"apps/web/lib/zz-se\303\261al.ts"»), existsSync
 // da falso y NINGÚN guardián lo miraba (una clave sk_live en apps/web/lib/zz-señal.ts pasaba «secretos»). Guardián gitListaConZ.
-const archivos = [...new Set(execSync("git ls-files -z --cached --others --exclude-standard", { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 }).split("\0"))].filter((f) => f && existsSync(f)); // sin repetidos: en un merge con conflicto ls-files repite el archivo por etapa
+const listarArchivos = () => [...new Set(execSync("git ls-files -z --cached --others --exclude-standard", { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 }).split("\0"))].filter((f) => f && existsSync(f)); // sin repetidos: en un merge con conflicto ls-files repite el archivo por etapa
 // .github/ también: un flujo de CI podría apuntar la semilla o un secreto a producción (5 nov: no se revisaba).
-const codigo = archivos.filter((f) => /^(apps|packages|services|guardianes|infra|scripts|\.github)\//.test(f) && /\.(tsx?|jsx?|mjs|cjs|css|sh|ya?ml|json)$/.test(f));
+const archivos = listarArchivos();
+const soloCodigo = (l) => l.filter((f) => /^(apps|packages|services|guardianes|infra|scripts|\.github)\//.test(f) && /\.(tsx?|jsx?|mjs|cjs|css|sh|ya?ml|json)$/.test(f));
+const codigo = soloCodigo(archivos);
 const fallos = [];
 const falla = (g, f, linea, msg) => fallos.push(`[${g}] ${f}${linea ? ":" + linea : ""} — ${msg}`);
 // 26 nov · El SQL de una migración sin los cuerpos entre $…$ que NO corren al migrar (los de create function / procedure: son código que corre después),
@@ -16613,6 +16615,53 @@ const guardianes = {
     }
   },
 
+  /* 29 nov · telefonoPruebaAvisaLlena (LAUNCH 9b «La base local compartida se llena de teléfonos 570555»): solo hay 10 000 números 570-555-XXXX y la base
+     local los va ocupando; el 29 nov había 9 884 y din9t4 y fusion9b fallaron con «no queda un teléfono 570-555 libre». El ayudante de las pruebas
+     (pruebas/lib/telefono-libre.cjs) avisa al pasar del 90 % ocupado, UNA vez por proceso, con la orden exacta que recrea la base local, y su error final
+     dice esa misma orden; telefonoLibre y telNuevo (el de las pruebas que hablan por su propio q1) lo llaman. Ninguna prueba arma su propio generador (sin
+     aviso ni orden): lo piden de ahí. Al revés (alreves9btel, con el aviso de verdad en un proceso aparte). */
+  telefonoPruebaAvisaLlena() {
+    const G = "telefonoPruebaAvisaLlena", L = "pruebas/lib/telefono-libre.cjs", NN = "pruebas/lib/negocio-nuevo.cjs";
+    if (!existsSync(L)) return falla(G, L, 0, "falta el ayudante de los teléfonos de prueba");
+    const t = sinComent(L);
+    if (!/UMBRAL = 0\.9\b/.test(t) || !/if \(!\(ocupados >= TOTAL \* UMBRAL\)\) return false;/.test(t)) falla(G, L, 0, "el aviso salta al pasar del 90 % ocupado (UMBRAL = 0.9 sobre TOTAL)");
+    if (!/if \(revisado\) return false;\s*revisado = true;/.test(t)) falla(G, L, 0, "el aviso sale una sola vez por proceso (revisado)");
+    if ((t.match(/Recrea la base local: \$\{ordenRecrear\(\)\}/g) ?? []).length < 2) falla(G, L, 0, "el aviso y el error final dicen la misma orden (ordenRecrear()) para recrear la base local");
+    if (!/docker rm -f \$\{ENT\.DB\} && docker volume rm \$\{ENT\.DB\}-data && /.test(t) || !/bash pruebas\/servir\/base\.sh`;/.test(t)) falla(G, L, 0, "la orden recrea de verdad la base local: quita el contenedor y su volumen y corre pruebas/servir/base.sh");
+    if ((t.match(/if \(prefijo === PREFIJO\) avisarSiLlena\(/g) ?? []).length < 2) falla(G, L, 0, "telefonoLibre y telefonosLibres avisan al pasar del 90 %");
+    if (!/if \(!revisado\) avisarSiLlena\(/.test(t)) falla(G, L, 0, "telNuevo avisa al pasar del 90 %");
+    if (!/throw new Error\(mensajeSinLibres\(/.test(t)) falla(G, L, 0, "el error final de «no queda un teléfono libre» sale de mensajeSinLibres (con la orden)");
+    if (existsSync(NN) && !/^[^/\n]*TL\.avisarSiLlena\(/m.test(readFileSync(NN, "utf8"))) falla(G, NN, 0, "telLibre avisa al pasar del 90 % (avisarSiLlena de telefono-libre.cjs)");
+    for (const f of archivos.filter((x) => /^pruebas\/(e2e|lib)\/[^/]+\.(cjs|mjs)$/.test(x) && x !== L)) {
+      const s = sinComent(f);
+      if (/new Error\(\s*[`'"]no queda un teléfono/.test(s)) falla(G, f, 0, "lanza su propio «no queda un teléfono libre»: pide el número a telefono-libre.cjs (telNuevo(q1) o telefonoLibre), que avisa al pasar del 90 % y dice cómo recrear la base");
+      s.split("\n").forEach((l, i) => { if (/^\s*(const|let|var) telNuevo\s*=/.test(l) && !/telefono-libre\.cjs/.test(l)) falla(G, f, i + 1, "arma su propio telNuevo: usa require('../lib/telefono-libre.cjs').telNuevo(q1) (con el aviso y la orden que recrea la base)"); });
+    }
+  },
+
+  /* 29 nov · guardianLoteSePrepara: el modo en lote (`run.mjs --solo X --servir`, pruebas/lib/guardian-lote.cjs) deja un proceso por guardián. Si uno arrancara con un defecto
+     ya sembrado (la primera vez que un caso lo pide), se quedaría con el árbol roto en lo que run.mjs calcula una vez al cargar (CMS, SUBIR, BATERIA, módulos) y los
+     casos siguientes caerían por el defecto del primero: «cazados» en falso, un al revés en verde que no prueba nada. Por eso (1) `preparar(guardianes, cwd)` arranca los
+     procesos con el árbol limpio y exige una pasada en verde; (2) `pasada` nunca arranca un proceso (si no se preparó, error claro que no cuenta como cazado);
+     (3) toda suite que use guardian-lote llama a `.preparar(` antes de su primer `writeFileSync(` (el primer defecto); (4) `--servir` se niega con los
+     guardianes que cargan estado al arrancar. Al revés: alreves9blote (con un guardián de juguete con estado). */
+  guardianLoteSePrepara() {
+    const G = "guardianLoteSePrepara", L = "pruebas/lib/guardian-lote.cjs";
+    if (!existsSync(L)) return falla(G, L, 0, "falta guardian-lote.cjs");
+    const t = sinComent(L), ip = t.indexOf("function pasada("), cp = ip < 0 ? "" : t.slice(ip, t.indexOf("\n}\n", ip));
+    if (!cp || /\barrancar\(/.test(cp) || !/const w = trabajadores\.get\(g\);\s*if \(!w\) return \{ status: null/.test(cp)) falla(G, L, 0, "pasada no arranca procesos (ni perezosamente): si el guardián no se preparó devuelve un error claro (status null, sin renglón [X])");
+    const pr = t.indexOf("function preparar(");
+    if (pr < 0 || !/arrancar\(g, cwd\)/.test(t.slice(pr, pr + 400)) || !/if \(r\.status !== 0\) \{ cerrar\(\); throw new Error/.test(t.slice(pr, pr + 900))) falla(G, L, 0, "preparar arranca cada proceso y exige una pasada en verde con el árbol limpio");
+    const R = readFileSync("guardianes/run.mjs", "utf8");
+    if (!/if \(\/\^\(cadenaConLlave\|[^)]*subidaConHerramienta\|bateriaCompaFija\)\$\/\.test\(solo\)\) \{ console\.error\(`--servir no sirve a/.test(R)) falla(G, "guardianes/run.mjs", 0, "--servir se niega con los guardianes que cargan su estado al arrancar (CMS, SUBIR, BATERIA)");
+    for (const f of archivos.filter((x) => /^pruebas\/alreves\/[^/]+\.(cjs|mjs)$/.test(x))) {
+      const s = sinComent(f);
+      if (!/guardian-lote\.cjs/.test(s)) continue;
+      const ip2 = s.indexOf(".preparar("), iw = s.search(/writeFileSync\(/);
+      if (ip2 < 0 || (iw >= 0 && ip2 > iw)) falla(G, f, 0, "usa guardian-lote sin llamar a LOTE.preparar([...guardianes], R) ANTES de escribir su primer defecto (el primer writeFileSync)");
+    }
+  },
+
   /* 9t · platosGuardadosSinBorrar (decisiones del fundador del 19 nov: «Guardar un plato» en la hoja del plato y, después, el mismo corazón en la hoja
      del producto de Mercados y de Tiendas; LAUNCH «Platos guardados»). Lo que se teme: (1) borrar una fila de item_saves (nada se borra: quitar pone
      removed_at; volver a guardar crea otra fila; solo la purga de una cuenta borrada la saca, por el mapa de datos) o dos filas vivas de lo mismo; (2)
@@ -21673,13 +21722,55 @@ function noticiasComunReal(G, C) {
 
 
 const lista = solo ? { [solo]: guardianes[solo] } : guardianes;
-for (const [n, g] of Object.entries(lista)) {
-  if (!g) { console.error(`guardián desconocido: ${n}`); process.exit(2); }
-  g();
+/* 29 nov (LAUNCH 9b, herramientas) · Una pasada de los guardianes de `lista`: devuelve el código de salida y lo que sale por cada flujo. La corrida normal
+   la imprime y sale; con `--servir <carpeta>` (solo junto a `--solo X`) el MISMO proceso repite la pasada del guardián X las veces que se le pida
+   (pruebas/lib/guardian-lote.cjs): una suite al revés con 140 casos del mismo puñado de guardianes paga el arranque (~3 s, ~10 s con la máquina cargada)
+   una vez por guardián y no una por caso. Cada pasada es de verdad (vuelve a listar los archivos del árbol y a leer del disco, sin ningún veredicto
+   guardado): antes de ella se vacía todo lo que una pasada anterior dejó en memoria. */
+function pasada() {
+  const out = [], err = [];
+  for (const [n, g] of Object.entries(lista)) {
+    if (!g) { err.push(`guardián desconocido: ${n}`); return { codigo: 2, out, err }; }
+    g();
+  }
+  for (const a of avisos) err.push(`⚠ ${a}`);
+  if (fallos.length) {
+    err.push(`\n✗ ${fallos.length} fallo(s) de guardianes:\n` + fallos.map((x) => "  " + x).join("\n") + "\n");
+    return { codigo: 1, out, err };
+  }
+  out.push(`✓ guardianes: ${Object.keys(lista).join(", ")} — sin fallos (${archivos.length} archivos revisados)`);
+  return { codigo: 0, out, err };
 }
-for (const a of avisos) console.warn(`⚠ ${a}`);
-if (fallos.length) {
-  console.error(`\n✗ ${fallos.length} fallo(s) de guardianes:\n` + fallos.map((x) => "  " + x).join("\n") + "\n");
-  process.exit(1);
+const servir = process.argv.includes("--servir") ? process.argv[process.argv.indexOf("--servir") + 1] : null;
+if (servir) {
+  if (!solo) { console.error("--servir va junto a --solo X"); process.exit(2); }
+  // Estos guardianes cargan UNA vez, al arrancar, lo que usan (CMS, SUBIR, BATERIA: las líneas de arriba): un proceso servido se quedaría con ese estado
+  // aunque el árbol cambie entre pasadas. No se sirven en lote.
+  if (/^(cadenaConLlave|lineaFijaBloqueada|cmsConLimite|cuentaBorradaBilingue|idioma|e2PorElCms|subidaConHerramienta|bateriaCompaFija)$/.test(solo)) { console.error(`--servir no sirve a ${solo}: carga su estado una sola vez al arrancar (CMS, SUBIR o BATERIA)`); process.exit(2); }
+  const { openSync, readSync, writeSync, constants } = await import("node:fs");
+  const entrada = openSync(join(servir, "entrada"), constants.O_RDONLY), salida = openSync(join(servir, "salida"), constants.O_WRONLY);
+  const responder = (o) => { const b = Buffer.from(JSON.stringify(o) + "\n"); for (let k = 0; k < b.length;) k += writeSync(salida, b, k); };
+  const reiniciar = () => {
+    fallos.length = 0; avisos.length = 0; _L.clear(); _SC.clear(); _tipos = null; _cols = null; _sentIdx.clear(); _baseIdx.clear();
+    archivos.length = 0; archivos.push(...listarArchivos()); codigo.length = 0; codigo.push(...soloCodigo(archivos));
+  };
+  let resto = "";
+  const buf = Buffer.alloc(4096);
+  for (;;) {
+    const n = readSync(entrada, buf, 0, buf.length, null);
+    if (n === 0) break; // la suite cerró: se acabó
+    resto += buf.toString("utf8", 0, n);
+    for (let k; (k = resto.indexOf("\n")) >= 0;) {
+      const orden = resto.slice(0, k); resto = resto.slice(k + 1);
+      if (orden !== "correr") continue;
+      let r;
+      try { reiniciar(); r = pasada(); } catch (e) { r = { codigo: 1, out: [], err: [String(e?.stack ?? e)] }; }
+      responder({ codigo: r.codigo, out: r.out.join("\n"), err: r.err.join("\n").slice(0, 300000) });
+    }
+  }
+  process.exit(0);
 }
-console.log(`✓ guardianes: ${Object.keys(lista).join(", ")} — sin fallos (${archivos.length} archivos revisados)`);
+const r = pasada();
+for (const l of r.err) console.error(l);
+for (const l of r.out) console.log(l);
+if (r.codigo) process.exit(r.codigo);

@@ -38,7 +38,8 @@ const DI = cargar('apps/web/lib/disputas.ts', { './db': D, './pagos/pasarela': P
 const P = PS.pasarela;
 const RUN = hex().slice(0, 8);
 const { esFijo } = require('../lib/telefonos-fijos.cjs');
-const telNuevo = async () => { for (let i = 0; i < 400; i++) { const t = '570555' + String(Math.floor(Math.random() * 10000)).padStart(4, '0'); if (!esFijo(t) && !(await q1(`select 1 as x from users where phone = $1`, ['+1' + t]))) return '+1' + t; } throw new Error('no queda un teléfono 570-555 libre'); };
+// 29 nov · el generador vive en telefono-libre.cjs (con el aviso al pasar del 90 % ocupado y la orden que recrea la base local).
+const telNuevo = () => require('../lib/telefono-libre.cjs').telNuevo(q1);
 // Un cobro ya capturado en el «Stripe» del sandbox.
 const intento = async (cents) => { const pi = `pi_sim_s9b_${RUN}_${hex()}`; await db.query(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, captured_cents, refunded_cents, card) values ($1, $2, 0, $3, 'succeeded', $2, 0, 'pm_sim_visa_4242')`, [pi, cents, `acct_sim_s9b_${RUN}`]); return pi; };
 const devuelto = async (pi) => (await q1(`select refunded_cents::int as n from sim_intents where id = $1`, [pi])).n;
