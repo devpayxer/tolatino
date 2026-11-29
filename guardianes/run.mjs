@@ -8428,7 +8428,8 @@ const guardianes = {
       for (const x of t.matchAll(/(create\s+trigger\s+offsession_charges_fallo\s+before\s+insert\s+or\s+update\s+on\s+offsession_charges\b|drop\s+trigger\s+(?:if\s+exists\s+)?offsession_charges_fallo\b|alter\s+table\s+offsession_charges\s+disable\s+trigger\s+(?:all|offsession_charges_fallo)\b)/gi)) vivo = /^create/i.test(x[1]);
     }
     // 29 nov (revisión de Fable de 7e9b28f, 0251) · Y 'applied' (lo aplicado con sus avisos anotados, fail_notice, que solo entra ahí y no cambia) → done.
-    if (!vivo || !fn.includes("if tg_op = 'INSERT' then new.fail_step := null; new.fail_step_at := null; new.fail_notice := null; return new; end if;")
+    // 29 nov (0253) · La línea del INSERT suma los intentos de los avisos (los mira avisoFalloEspaciado): aquí, lo de fail_step y fail_notice.
+    if (!vivo || !fn.includes("if tg_op = 'INSERT' then new.fail_step := null; new.fail_step_at := null; new.fail_notice := null;")
       || !fn.includes("old.fail_step is null and new.fail_step = 'owed' and old.status = 'pending' and new.status = 'failed'")
       || !fn.includes("(new.kind = 'plan' or (new.kind = 'renta' and new.detail->>'que' in ('tarde', 'dia')))")
       || !fn.includes("or (old.fail_step = 'owed' and new.fail_step in ('applied', 'done', 'skipped'))") || !fn.includes("or (old.fail_step = 'applied' and new.fail_step = 'done')")
@@ -8463,10 +8464,11 @@ const guardianes = {
       falla(G, RE, 0, "terminarCobroRenta: lo de un «no» de los días tarde o de «un día más» (late_cents a 0, el renglón payment_failed, los avisos) va solo por falloRenta, después de rechazar la intención");
     // (4) El barrido, pasada la gracia.
     const bc = cuerpoFn(co, "barrerCobrosFuera");
-    if (!/where fail_step in \('owed', 'applied'\) and closed_at < now\(\) - make_interval\(mins => \$1::int\)\s+and \(fail_step = 'owed' or fail_step_at < now\(\) - make_interval\(mins => \$1::int\)\)/.test(bc)
+    // 29 nov (0253) · Lo aplicado, además, solo en su turno (lo mira avisoFalloEspaciado): aquí, la gracia.
+    if (!/where fail_step in \('owed', 'applied'\) and closed_at < now\(\) - make_interval\(mins => \$1::int\)\s+and \(fail_step = 'owed' or \(?fail_step_at < now\(\) - make_interval\(mins => \$1::int\)/.test(bc)
       || !/if \(x\.paso === "applied"\) await avisarFallo\(x\.id\);\s+else if \(x\.kind === "plan"\) await \(await import\("\.\/planes"\)\)\.falloPlan\(x\.id\); else if \(x\.kind === "renta"\) await \(await import\("\.\/rentas"\)\)\.falloRenta\(x\.id, true\);/.test(bc)
       || !/update offsession_charges set fail_step = 'applied', fail_notice = \$2::jsonb where id = \$1::bigint and fail_step = 'owed'`/.test(cuerpoFn(co, "aplicarFallo"))
-      || !/if \(!ok && !x\.viejo\) return false;/.test(cuerpoFn(co, "avisarFallo")) || !/update offsession_charges set fail_step = 'done' where id = \$1::bigint and fail_step = 'applied'`/.test(cuerpoFn(co, "avisarFallo")))
+      || !/\n  if \(!ok && !x\.viejo\) \{\n[\s\S]*?\n    return false;\n  \}\n/.test(cuerpoFn(co, "avisarFallo")) || !/update offsession_charges set fail_step = 'done' where id = \$1::bigint and fail_step = 'applied'`/.test(cuerpoFn(co, "avisarFallo")))
       falla(G, CO, 0, "barrerCobrosFuera no aplica, pasada la gracia, el «no» que su flujo no llegó a aplicar (fail_step 'owed') ni manda los avisos de lo aplicado ('applied', avisarFallo: 'done' solo cuando quedaron): si el proceso se corta, los días tarde se quedan sin renglón ni aviso, el plan que ya no toca sin su fallo y el aviso no sale");
   },
   /* 29 nov (LAUNCH 9q «El plan del Hogar cuenta "el negocio no tiene cuenta de cobro" como un "no" del banco», 0249; DECISIÓN TOMADA en docs/REVISION.md) ·
@@ -8490,14 +8492,14 @@ const guardianes = {
       || !ec.includes('if (pasarela.modo() === "apagado") return;') || !/\{ a: "u", quien: s\.uid, tpl: "plan_espera_negocio", [^\n]*unaVez: llave \}/.test(ec) || !/\{ a: "b", quien: s\.biz, tpl: "biz_plan_sin_cuenta", [^\n]*href: `\/panel\/\$\{s\.biz\}\/cobros`[^\n]*unaVez: llave \}/.test(ec)
       || !ec.includes("llave = `plan_sin_cuenta:${subId}:${s.next}`") || !/alerta: \{ sujeto: `cuenta:\$\{s\.biz\}:\$\{subId\}:\$\{s\.next\}`/.test(ec)
       || /\bavisar(?:Negocio)?\(|alertar\(/.test(ec) || !/\n  \}\);\n  if \(hecho\) await avisosPlan\(subId\);\n\}$/.test(ec)
-      || !/if \(!abierta\) await AL\.alertar\("account_missing", al\.sujeto,/.test(ap) || !/update plan_subscriptions set notice_owed = null where id = \$1::bigint and notice_owed = \$2::jsonb`/.test(ap) || !/if \(!ok && !viejo\) return;/.test(ap) || !ec.includes("cancel_reason = 'plan_sin_cuenta' where kind = 'appointment' and details->>'plan' = $1 and status = 'confirmed' and scheduled_at > now()`, [s.num]);"))
+      || !/if \(!abierta\) await AL\.alertar\("account_missing", al\.sujeto,/.test(ap) || !/update plan_subscriptions set notice_owed = null where id = \$1::bigint and notice_owed = \$2::jsonb`/.test(ap) || !/\n  if \(!ok && !x\.viejo\) \{\n[\s\S]*?\n    return;\n  \}\n/.test(ap) || !ec.includes("cancel_reason = 'plan_sin_cuenta' where kind = 'appointment' and details->>'plan' = $1 and status = 'confirmed' and scheduled_at > now()`, [s.num]);"))
       falla(G, PL, 0, "esperaCuenta: el plan espera la cuenta del negocio SIN contar un fallo (en pausa con account_wait_at, sin visitas), con el aviso al cliente y al negocio (una vez por plan y mes) y la alerta account_missing, anotados en la transacción que decide la espera y mandados DESPUÉS (avisosPlan); con la tarjeta de la plataforma apagada no hace nada");
     // 29 nov (revisión de Fable de 7e9b28f, 0251) · «Ya la tiene» en TOCA_PLAN es lo mismo que mira cuentaDe (el modo de la pasarela: $2), y TOCA_PLAN toma
     // también el plan con avisos debidos (notice_owed); unPlan los manda primero.
     if (!sc || !sc.includes("if (!w || !(await cuentaDe(db(), w.biz))) return;") || !/where id = \$1::bigint and status = 'paused' and account_wait_at is not null`/.test(sc) || !/unaVez: `plan_sigue:\$\{x\.id\}:\$\{w\.desde\}`/.test(sc)
       || /\bavisar\(/.test(sc) || !sc.includes("if (hecho) await avisosPlan(x.id);")
       || !cuerpoFn(pl, "unPlan").includes("await siguePorCuenta(x, hoy);") || !cuerpoFn(pl, "unPlan").includes("await avisosPlan(x.id);")
-      || !/or \(s\.status = 'paused' and s\.account_wait_at is not null and \$2::text <> 'apagado' and exists \(select 1 from stripe_accounts a where a\.business_id = s\.business_id and a\.charges_enabled\s+and \(left\(a\.stripe_account_id, 9\) = 'acct_sim_'\) = \(\$2::text = 'simulador'\)\)\)\s+or s\.notice_owed is not null/.test(pl)
+      || !/or \(s\.status = 'paused' and s\.account_wait_at is not null and \$2::text <> 'apagado' and exists \(select 1 from stripe_accounts a where a\.business_id = s\.business_id and a\.charges_enabled\s+and \(left\(a\.stripe_account_id, 9\) = 'acct_sim_'\) = \(\$2::text = 'simulador'\)\)\)\s+or \(?s\.notice_owed is not null/.test(pl)
       || !/union select id from plan_subscriptions where notice_owed is not null/.test(pl) || !pl.includes("(await db().query<P>(TOCA_PLAN, [vistos, pasarela.modo()])).rows")
       || !/return a && modo !== "apagado" && a\.startsWith\("acct_sim_"\) === \(modo === "simulador"\) \? a : null;/.test(cuerpoFn(pl, "cuentaDe")))
       falla(G, PL, 0, "el plan que espera la cuenta del negocio no sigue solo cuando el negocio la conecta (siguePorCuenta desde unPlan, una vez, con «tu plan sigue» anotado y mandado después; TOCA_PLAN lo toma con lo mismo que mira cuentaDe, y toma el plan con avisos debidos)");
@@ -8572,6 +8574,76 @@ const guardianes = {
     let usos = 0;
     for (const f of codigo.filter((x) => /^apps\/web\/.*\.tsx?$/.test(x))) usos += (sinComent(f).match(/\b(?:uuid_o_nulo|entero_o_nulo)\(/g) ?? []).length;
     if (usos < 40) falla(G, "apps/web", 0, `esperaba al menos 40 usos de uuid_o_nulo / entero_o_nulo en las consultas (Colas, Auditorías, línea de tiempo, fotos); hallé ${usos}: ¿se revirtió el cambio?`);
+  },
+  /* 29 nov (LAUNCH 9q «0249: lo que queda» (1), 0253) · avisoFalloEspaciado: la CLASE «un aviso debido que no queda se reintenta en cada vuelta del
+     barrido, sin espaciar» (la que la 0236 cerró en el «cambia la tarjeta» y la 0247 en el aviso de una verificación). Desde la 0251 los avisos de lo que dejó
+     un «no» (cobro-fuera › avisarFallo, offsession_charges 'applied') y los de la espera del plan por la cuenta de cobro del negocio (planes › avisosPlan,
+     plan_subscriptions.notice_owed) se mandaban otra vez en cada vuelta (cada minuto) durante 24 h: ~1 440 intentos a la misma persona, y el plan entraba en
+     cada vuelta del barrido central. Ahora (1) toda función de apps/web/lib que manda avisos debidos (mandarAvisos) mira su turno ANTES de mandar y, si no
+     quedaron, cuenta el intento con su próximo turno en la MISMA sentencia, una vez (con los intentos que leyó); (2) la espera crece (AVISO_FALLO_ESPERA_MIN:
+     al menos tres, creciente, la primera de 1 min o más; esperaAviso se queda en la última) y el turno nunca pasa de AVISO_FALLO_HORAS (la alerta sale a la
+     misma hora que antes); (3) el barrido de los cobros y TOCA_PLAN (las dos ramas) solo toman lo que está en su turno; (4) la base solo deja contar de uno
+     en uno, con su turno, mientras hay avisos debidos, y los deja en cero con avisos nuevos (offsession_charges_fallo y plan_subscriptions_aviso, vivos en la
+     última migración que los toca). Con la base: din9t4 (12). Al revés: alrevesFalloUnaVez. */
+  avisoFalloEspaciado() {
+    const G = "avisoFalloEspaciado", CO = "apps/web/lib/cobro-fuera.ts", PL = "apps/web/lib/planes.ts", DM = "packages/db/migrations";
+    const co = existsSync(CO) ? sinComent(CO) : "", pl = existsSync(PL) ? sinComent(PL) : "";
+    // (2) La espera, creciente, y su turno.
+    const esp = /\nexport const AVISO_FALLO_ESPERA_MIN = \[([\d, ]+)\];/.exec(co), E = esp ? esp[1].split(",").map(Number) : [];
+    if (E.length < 3 || !(E[0] >= 1) || E.some((x, i) => i > 0 && !(x > E[i - 1])))
+      falla(G, CO, 0, "AVISO_FALLO_ESPERA_MIN no es una espera creciente (al menos tres, la primera de 1 min o más): el aviso debido que no quedó vuelve en cada vuelta del barrido");
+    if (!co.includes("export const esperaAviso = (n: number) => AVISO_FALLO_ESPERA_MIN[Math.min(Math.max(0, n), AVISO_FALLO_ESPERA_MIN.length - 1)]!;"))
+      falla(G, CO, 0, "esperaAviso: el intento n.º n + 1 espera la n.º n de AVISO_FALLO_ESPERA_MIN y, pasada la lista, la última (nunca 0)");
+    if (!co.includes("const FALLO_TURNO_SQL = `(fail_notice_next_at is null or fail_notice_next_at <= now())`;"))
+      falla(G, CO, 0, "falta FALLO_TURNO_SQL (el turno del aviso de lo aplicado: nunca intentado, o pasado fail_notice_next_at)");
+    // (1) Cada función que manda avisos debidos: su turno antes de mandar, y el intento que no quedó contado con su próximo turno.
+    const TURNO = {
+      avisarFallo: { f: CO, lee: /where id = \$1::bigint and fail_step = 'applied' and \$\{FALLO_TURNO_SQL\}`, \[id, AVISO_FALLO_HORAS\]\)\)\.rows\[0\];/,
+        cuenta: /\n  if \(!ok && !x\.viejo\) \{\n    await db\(\)\.query\(`update offsession_charges set fail_notice_tries = fail_notice_tries \+ 1,\s+fail_notice_next_at = least\(now\(\) \+ make_interval\(mins => \$3::int\), fail_step_at \+ make_interval\(hours => \$4::int\)\)\s+where id = \$1::bigint and fail_step = 'applied' and fail_notice_tries = \$2::int`, \[id, x\.n, esperaAviso\(x\.n\), AVISO_FALLO_HORAS\]\);\n    return false;\n  \}\n/ },
+      avisosPlan: { f: PL, lee: /where id = \$1::bigint and notice_owed is not null and \(notice_next_at is null or notice_next_at <= now\(\)\)`, \[subId, CF\.AVISO_FALLO_HORAS\]\)\)\.rows\[0\];/,
+        cuenta: /\n  if \(!ok && !x\.viejo\) \{\n    await db\(\)\.query\(`update plan_subscriptions set notice_tries = notice_tries \+ 1,\s+notice_next_at = least\(now\(\) \+ make_interval\(mins => \$4::int\), \(notice_owed->>'desde'\)::timestamptz \+ make_interval\(hours => \$5::int\)\)\s+where id = \$1::bigint and notice_owed = \$2::jsonb and notice_tries = \$3::int`, \[subId, JSON\.stringify\(x\.n\), x\.t, CF\.esperaAviso\(x\.t\), CF\.AVISO_FALLO_HORAS\]\);\n    return;\n  \}\n/ },
+    };
+    const vistas = new Set();
+    for (const f of codigo.filter((x) => /^apps\/web\/lib\/.*\.ts$/.test(x))) {
+      const t = sinComent(f);
+      for (const m of t.matchAll(/\bmandarAvisos\(/g)) {
+        const ini = t.lastIndexOf("\nexport async function ", m.index) > t.lastIndexOf("\nasync function ", m.index) ? t.lastIndexOf("\nexport async function ", m.index) : t.lastIndexOf("\nasync function ", m.index);
+        const nombre = /function (\w+)\(/.exec(t.slice(ini, ini + 200))?.[1] ?? "";
+        if (nombre === "mandarAvisos") continue;
+        const r = TURNO[nombre], cu = cuerpoFn(t, nombre), lin = t.slice(0, m.index).split("\n").length;
+        if (!r || r.f !== f) { falla(G, f, lin, `${nombre || "una función"} manda avisos debidos (mandarAvisos) sin mirar su turno ni contar el intento que no quedó: si no quedan, vuelven en cada vuelta del barrido (añádela aquí con su turno, como avisarFallo y avisosPlan)`); continue; }
+        vistas.add(nombre);
+        const iL = cu.search(r.lee), iM = cu.indexOf("mandarAvisos("), iC = cu.search(r.cuenta);
+        if (iL < 0 || iM < iL || iC < iM)
+          falla(G, f, lin, `${nombre}: mira su turno ANTES de mandar (nunca intentado o pasado su próximo turno) y, si no quedó, cuenta el intento una vez (con los intentos que leyó) con su próximo turno en la MISMA sentencia (esperaAviso, nunca más allá de AVISO_FALLO_HORAS): si no, el aviso que no queda vuelve en cada vuelta`);
+      }
+    }
+    for (const n of Object.keys(TURNO)) if (!vistas.has(n)) falla(G, TURNO[n].f, 0, `${n} ya no manda sus avisos con mandarAvisos (el guardián no lo ve): o vuelve a mandarlos así, o el guardián se pone al día`);
+    // (3) El barrido de los cobros y el barrido central de los planes: solo lo que está en su turno.
+    if (!/and \(fail_step = 'owed' or \(fail_step_at < now\(\) - make_interval\(mins => \$1::int\) and \$\{FALLO_TURNO_SQL\}\)\)/.test(cuerpoFn(co, "barrerCobrosFuera")))
+      falla(G, CO, 0, "barrerCobrosFuera toma lo aplicado cuyo aviso no quedó fuera de su turno (FALLO_TURNO_SQL): vuelve en cada vuelta, cada minuto");
+    const toca = /const TOCA_PLAN = `[\s\S]*?`;/.exec(pl)?.[0] ?? "";
+    const ramas = [...toca.matchAll(/notice_owed is not null/g)].length;
+    if (ramas !== 2 || !toca.includes("union select id from plan_subscriptions where notice_owed is not null and (notice_next_at is null or notice_next_at <= now())")
+      || !toca.includes("or (s.notice_owed is not null and (s.notice_next_at is null or s.notice_next_at <= now()))"))
+      falla(G, PL, 0, "TOCA_PLAN toma el plan con avisos debidos fuera de su turno (notice_next_at): el plan entra en cada vuelta del barrido central, cada minuto");
+    // (4) La base, en la última migración que define cada disparador.
+    let fo = "", pa = "", vivo = false;
+    for (const x of existsSync(DM) ? readdirSync(DM).filter((y) => /^\d{4}_.*\.sql$/.test(y)).sort() : []) {
+      const t = readFileSync(`${DM}/${x}`, "utf8").replace(/--.*$/gm, "");
+      fo = /create or replace function offsession_charges_fallo\(\)[\s\S]*?end \$\$;/.exec(t)?.[0] ?? fo;
+      pa = /create or replace function plan_subscriptions_aviso\(\)[\s\S]*?end \$\$;/.exec(t)?.[0] ?? pa;
+      for (const m of t.matchAll(/(create\s+trigger\s+plan_subscriptions_aviso\s+before\s+insert\s+or\s+update\s+of\s+notice_owed,\s*notice_tries,\s*notice_next_at\s+on\s+plan_subscriptions\b|drop\s+trigger\s+(?:if\s+exists\s+)?plan_subscriptions_aviso\b|alter\s+table\s+plan_subscriptions\s+disable\s+trigger\s+(?:all|plan_subscriptions_aviso)\b)/gi)) vivo = /^create/i.test(m[1]);
+    }
+    if (!fo.includes("new.fail_notice := null; new.fail_notice_tries := 0; new.fail_notice_next_at := null; return new; end if;")
+      || !/if new\.fail_notice_tries is distinct from old\.fail_notice_tries then\s+if old\.fail_step is distinct from 'applied' or new\.fail_step is distinct from 'applied' or new\.fail_notice_tries is distinct from old\.fail_notice_tries \+ 1\s+or new\.fail_notice_next_at is null then/.test(fo)
+      || !/elsif new\.fail_notice_next_at is distinct from old\.fail_notice_next_at then\s+raise exception/.test(fo))
+      falla(G, DM, 0, "la base no impone los intentos del aviso de lo aplicado (offsession_charges_fallo, en la última migración que lo define): al insertar en cero; de uno en uno, solo mientras está 'applied' y con su turno; el turno no cambia sin un intento");
+    if (!vivo || !pa.includes("if tg_op = 'INSERT' then new.notice_tries := 0; new.notice_next_at := null; return new; end if;")
+      || !pa.includes("if new.notice_owed is distinct from old.notice_owed then new.notice_tries := 0; new.notice_next_at := null; return new; end if;")
+      || !/if old\.notice_owed is null or new\.notice_tries is distinct from old\.notice_tries \+ 1 or new\.notice_next_at is null then/.test(pa)
+      || !/elsif new\.notice_next_at is distinct from old\.notice_next_at then\s+raise exception/.test(pa))
+      falla(G, DM, 0, "la base no impone los intentos de los avisos debidos del plan (plan_subscriptions_aviso, vivo en la última migración que lo toca): al insertar y con avisos nuevos, en cero; de uno en uno, solo con avisos debidos y con su turno; el turno no cambia sin un intento");
   },
   /* 29 nov · resenaNoDelPropio: como Yelp y Google, quien es dueño o miembro activo del equipo de un negocio no escribe (ni edita) una reseña de ese
      negocio. Tres puntas: (1) el servidor: guardarResena (lib/resenas.ts) llama a esDelNegocio dentro de la transacción, ANTES de escribir, y devuelve

@@ -155,10 +155,25 @@ export async function cerrarFallo(c: PoolClient, id: string, aplicado: boolean):
    contaba nada y el aviso ya había prometido un reintento o una pausa. aplicarFallo, dentro de la transacción del flujo: lo aplicado con sus avisos
    anotados (fail_step 'applied' y fail_notice, tal cual se mandan, cada uno con su llave unaVez); sin avisos, 'done'. avisarFallo, después: los manda y
    deja 'done'. Si el proceso se corta entre confirmar y avisar, barrerCobrosFuera la toma pasada la gracia (sigue 'applied') y los manda una vez (la llave
-   no deja salir dos veces el que ya salió). Uno que no queda se reintenta en cada vuelta; pasadas AVISO_FALLO_HORAS, la alerta notice_stuck fallo:<id> y
-   'done'. Guardián falloUnaVez. */
+   no deja salir dos veces el que ya salió). Uno que no queda se reintenta en su turno (abajo); pasadas AVISO_FALLO_HORAS, la alerta notice_stuck fallo:<id>
+   y 'done'. Guardián falloUnaVez. */
 export type AvisoDebido = { a: "u" | "b"; quien: string; tpl: string; v: Record<string, string | number | Bi>; href?: string; ref?: [string, string]; unaVez: string };
 export const AVISO_FALLO_HORAS = 24;
+/* 29 nov (LAUNCH 9q «0249: lo que queda» (1), 0253) · El aviso que no queda ya no se reintenta en cada vuelta del barrido (cada minuto durante
+   AVISO_FALLO_HORAS: ~1 440 intentos a la misma persona). Como el «cambia la tarjeta» de la 0236 (TARJETA_ESPERA_MIN) y el aviso de una verificación de la
+   0247 (AVISO_VERIF_ESPERA_MIN): cada intento que no quedó se cuenta (fail_notice_tries; plan_subscriptions.notice_tries en los avisos de la espera del plan),
+   una vez por intento (solo si nadie lo contó desde que se leyó), y en la MISMA sentencia queda su próximo turno (fail_notice_next_at / notice_next_at): la
+   n.º <intentos> de esta lista desde ahora (1, 5, 15 y 30 minutos, y después cada 30), nunca más allá de AVISO_FALLO_HORAS desde que se aplicó (ese último
+   turno es el de la alerta: sale a la misma hora que antes). Fuera de su turno no se manda nada, lo llame quien lo llame (el barrido, el flujo que llega
+   tarde, abrir el plan). La base solo deja contar de uno en uno, con su turno, mientras hay avisos debidos (0253). Ojo (revisión de Fable de d842360):
+   en un «no» aplicado ('applied') el barrido además espera 10 min desde que se aplicó (fail_step_at, para no pisar al flujo que todavía avisa), así
+   que ahí el primer reintento sale a los 10 min y los turnos de 1 y 5 no se notan; en los avisos de la espera del plan (avisosPlan por TOCA_PLAN)
+   valen desde el primero. */
+export const AVISO_FALLO_ESPERA_MIN = [1, 5, 15, 30];
+/* Los minutos hasta el siguiente intento cuando el intento n.º n + 1 no quedó (n: los que ya se contaron). Pasada la lista, el último. */
+export const esperaAviso = (n: number) => AVISO_FALLO_ESPERA_MIN[Math.min(Math.max(0, n), AVISO_FALLO_ESPERA_MIN.length - 1)]!;
+/* ¿Le toca? Nunca intentado (o con avisos nuevos), o pasado su turno. El barrido lo mira en su selección y avisarFallo antes de mandar. */
+const FALLO_TURNO_SQL = `(fail_notice_next_at is null or fail_notice_next_at <= now())`;
 export async function aplicarFallo(c: PoolClient, id: string, avisos: AvisoDebido[]): Promise<void> {
   if (!avisos.length) { await cerrarFallo(c, id, true); return; }
   await c.query(`update offsession_charges set fail_step = 'applied', fail_notice = $2::jsonb where id = $1::bigint and fail_step = 'owed'`, [id, JSON.stringify(avisos)]);
@@ -175,12 +190,18 @@ export async function mandarAvisos(L: AvisoDebido[]): Promise<boolean> {
   return ok;
 }
 export async function avisarFallo(id: string): Promise<boolean> {
-  const x = (await db().query<{ avisos: AvisoDebido[]; viejo: boolean; monto: number; negocio: string | null; ciudad: string | null }>(
-    `select fail_notice as avisos, fail_step_at < now() - make_interval(hours => $2::int) as viejo, amount_cents as monto, business_id as negocio, city_id as ciudad
-       from offsession_charges where id = $1::bigint and fail_step = 'applied'`, [id, AVISO_FALLO_HORAS])).rows[0];
+  const x = (await db().query<{ avisos: AvisoDebido[]; n: number; viejo: boolean; monto: number; negocio: string | null; ciudad: string | null }>(
+    `select fail_notice as avisos, fail_notice_tries::int as n, fail_step_at < now() - make_interval(hours => $2::int) as viejo, amount_cents as monto, business_id as negocio, city_id as ciudad
+       from offsession_charges where id = $1::bigint and fail_step = 'applied' and ${FALLO_TURNO_SQL}`, [id, AVISO_FALLO_HORAS])).rows[0];
   if (!x) return false;
   const ok = await mandarAvisos(x.avisos ?? []);
-  if (!ok && !x.viejo) return false;
+  // 0253 · Este intento no quedó: se cuenta (una vez: solo si nadie lo contó desde que se leyó) con su próximo turno, y nada más hasta entonces.
+  if (!ok && !x.viejo) {
+    await db().query(`update offsession_charges set fail_notice_tries = fail_notice_tries + 1,
+                             fail_notice_next_at = least(now() + make_interval(mins => $3::int), fail_step_at + make_interval(hours => $4::int))
+                       where id = $1::bigint and fail_step = 'applied' and fail_notice_tries = $2::int`, [id, x.n, esperaAviso(x.n), AVISO_FALLO_HORAS]);
+    return false;
+  }
   if (!ok) await (await import("./dinero-alertas")).alertar("notice_stuck", `fallo:${id}`, { monto: x.monto, negocio: x.negocio, ciudad: x.ciudad, detalle: {
     es: `Un cobro de ${money(x.monto)} que no pasó (${x.avisos.map((n) => n.tpl).join(", ")}): su aviso no le llegó a quien lo esperaba después de ${AVISO_FALLO_HORAS} h de reintentos y el barrido ya no lo manda. Díselo tú.`,
     en: `A ${money(x.monto)} charge that did not go through (${x.avisos.map((n) => n.tpl).join(", ")}): its notice did not reach the person after ${AVISO_FALLO_HORAS} h of retries and the sweep no longer sends it. Tell them yourself.` } });
@@ -649,9 +670,11 @@ export async function barrerCobrosFuera(): Promise<number> {
   // minuto); aquí, el de las rentas y el del plan que ya no toca (pausado, cancelado). Una vez (planes › falloPlan, rentas › falloRenta).
   // 29 nov (revisión de Fable de 7e9b28f, 0251) · Y lo aplicado cuyos avisos no salieron ('applied': se cortó entre confirmar y avisar, o un aviso no quedó),
   // pasada la gracia desde que se aplicó: avisarFallo, una vez cada aviso (su llave).
+  // 29 nov (LAUNCH 9q «0249: lo que queda» (1), 0253) · Lo aplicado cuyo aviso ya no quedó, solo en su turno (FALLO_TURNO_SQL: 1, 5, 15 y 30 minutos desde el
+  // intento anterior, después cada 30, hasta AVISO_FALLO_HORAS): antes volvía en cada vuelta, cada minuto, durante 24 h.
   await U.porTandas(B, 50, async (vistos) => (await db().query<{ id: string; kind: TipoCobro; paso: string }>(
     `select id::text, kind, fail_step as paso from offsession_charges where fail_step in ('owed', 'applied') and closed_at < now() - make_interval(mins => $1::int)
-        and (fail_step = 'owed' or fail_step_at < now() - make_interval(mins => $1::int)) and not (id = any($2::bigint[]))
+        and (fail_step = 'owed' or (fail_step_at < now() - make_interval(mins => $1::int) and ${FALLO_TURNO_SQL})) and not (id = any($2::bigint[]))
       order by closed_at, offsession_charges.id limit 50`, [GRACIA_DEPOSITO_MIN, vistos])).rows,
   (x) => `fallo ${x.kind} ${x.id}`, async (x) => {
     if (x.paso === "applied") await avisarFallo(x.id);

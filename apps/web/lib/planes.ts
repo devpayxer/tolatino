@@ -175,14 +175,16 @@ async function crearVisita(c: PoolClient, numero: string, fecha: string, entorno
    (siguePorCuenta: sigue como «Reanudar»). Por el índice de los que esperan (plan_subs_espera_cuenta_idx), que son pocos.
    29 nov (revisión de Fable de 7e9b28f, 0251) · «Ya la tiene» es lo mismo que mira cuentaDe ($2: el modo de la pasarela): charges_enabled, la pasarela no
    apagada y una cuenta de ESE modo (acct_sim_ solo en el simulador). Antes bastaba charges_enabled: con una cuenta del modo equivocado, el plan entraba en
-   cada vuelta sin hacer nada. Y el plan con avisos debidos de su espera (notice_owed: el proceso se cortó entre decidir y avisar; plan_subs_aviso_debido_idx). */
+   cada vuelta sin hacer nada. Y el plan con avisos debidos de su espera (notice_owed: el proceso se cortó entre decidir y avisar; plan_subs_aviso_debido_idx).
+   29 nov (LAUNCH 9q «0249: lo que queda» (1), 0253) · Solo en su turno (notice_next_at: lo pone avisosPlan cuando un intento no queda, cada vez más
+   espaciado, cobro-fuera › AVISO_FALLO_ESPERA_MIN): antes un aviso que no quedaba metía el plan en cada vuelta, cada minuto, durante 24 h. */
 const TOCA_PLAN = `with h as (select max((now() at time zone timezone)::date) as tope from cities)
   select s.id::text, o.number as numero, s.city_id as city from plan_subscriptions s join operations o on o.id = s.operation_id join cities ci on ci.id = s.city_id
    where s.id = any(array(select id from plan_subscriptions, h where status = 'paused' and paused_until <= h.tope
                   union select w.id from plan_subscriptions w where w.status = 'paused' and w.account_wait_at is not null and $2::text <> 'apagado'
                                                               and exists (select 1 from stripe_accounts a where a.business_id = w.business_id and a.charges_enabled
                                                                                                           and (left(a.stripe_account_id, 9) = 'acct_sim_') = ($2::text = 'simulador'))
-                  union select id from plan_subscriptions where notice_owed is not null
+                  union select id from plan_subscriptions where notice_owed is not null and (notice_next_at is null or notice_next_at <= now())
                   union select id from plan_subscriptions, h where status = 'active' and next_visit_on < h.tope
                   union select id from plan_subscriptions, h where status = 'active' and next_charge_on <= h.tope
                   union select ref_id::bigint from offsession_charges where kind = 'plan' and status = 'pending' and ref_id ~ '^[0-9]{1,18}$'
@@ -191,7 +193,7 @@ const TOCA_PLAN = `with h as (select max((now() at time zone timezone)::date) as
      and ((s.status = 'paused' and s.paused_until <= (now() at time zone ci.timezone)::date)
        or (s.status = 'paused' and s.account_wait_at is not null and $2::text <> 'apagado' and exists (select 1 from stripe_accounts a where a.business_id = s.business_id and a.charges_enabled
                                                                                                           and (left(a.stripe_account_id, 9) = 'acct_sim_') = ($2::text = 'simulador')))
-       or s.notice_owed is not null
+       or (s.notice_owed is not null and (s.notice_next_at is null or s.notice_next_at <= now()))
        or (s.status = 'active' and s.next_visit_on < (now() at time zone ci.timezone)::date)
        or (((s.status = 'active' and s.next_charge_on <= (now() at time zone ci.timezone)::date and (s.retry_on is null or s.retry_on <= (now() at time zone ci.timezone)::date))
             or exists (select 1 from offsession_charges q where q.kind = 'plan' and q.ref_id = s.id::text and q.status = 'pending'))
@@ -475,12 +477,17 @@ async function esperaCuenta(subId: string, s: { op: string; num: string; biz: st
 }
 /* Los avisos que debe el plan por su espera (notice_owed): cada uno con su llave unaVez y la alerta del equipo, una por negocio mientras tenga planes
    esperando (con una abierta, este plan se suma a ella sin otro aviso al equipo); vaciados cuando quedaron (solo si nadie anotó otros mientras tanto).
-   Uno que no queda se reintenta en cada vuelta; pasadas AVISO_FALLO_HORAS, la alerta notice_stuck espera:<plan> y se vacían. Lo llaman quien decidió la
-   espera o el seguir, justo después, y unPlan (el barrido del plan, por TOCA_PLAN) si el proceso se cortó en medio. */
+   Uno que no queda se reintenta en su turno; pasadas AVISO_FALLO_HORAS, la alerta notice_stuck espera:<plan> y se vacían. Lo llaman quien decidió la
+   espera o el seguir, justo después, y unPlan (el barrido del plan, por TOCA_PLAN, y abrir el plan) si el proceso se cortó en medio.
+   29 nov (LAUNCH 9q «0249: lo que queda» (1), 0253) · Su turno: nunca intentados (avisos nuevos: la base deja los intentos en cero) o pasado notice_next_at.
+   El intento que no quedó se cuenta (una vez: solo si nadie lo contó ni cambió los avisos desde que se leyeron) con su próximo turno, como avisarFallo
+   (cobro-fuera › esperaAviso: 1, 5, 15 y 30 minutos, después cada 30, nunca más allá de AVISO_FALLO_HORAS desde `desde`). Antes, cada minuto. */
 export async function avisosPlan(subId: string): Promise<void> {
-  const x = (await db().query<{ n: AvisosPlan }>(`select notice_owed as n from plan_subscriptions where id = $1::bigint and notice_owed is not null`, [subId])).rows[0];
-  if (!x) return;
   const CF = await import("./cobro-fuera"), AL = await import("./dinero-alertas");
+  const x = (await db().query<{ n: AvisosPlan; t: number; viejo: boolean }>(
+    `select notice_owed as n, notice_tries::int as t, (notice_owed->>'desde')::timestamptz < now() - make_interval(hours => $2::int) as viejo
+       from plan_subscriptions where id = $1::bigint and notice_owed is not null and (notice_next_at is null or notice_next_at <= now())`, [subId, CF.AVISO_FALLO_HORAS])).rows[0];
+  if (!x) return;
   const ok = await CF.mandarAvisos(x.n.avisos ?? []);
   const al = x.n.alerta;
   if (al) {
@@ -488,8 +495,12 @@ export async function avisosPlan(subId: string): Promise<void> {
                                           and coalesce((select m.action from money_alert_notes m where m.alert_id = a.id order by m.at desc, m.id desc limit 1), '') not in ('resuelta_sola', 'resuelta', 'resuelta_a_mano') limit 1`, [al.negocio])).rowCount;
     if (!abierta) await AL.alertar("account_missing", al.sujeto, { monto: al.monto, negocio: al.negocio, ciudad: al.ciudad, detalle: al.detalle });
   }
-  const viejo = Date.now() - new Date(x.n.desde).getTime() > CF.AVISO_FALLO_HORAS * 3600000;
-  if (!ok && !viejo) return;
+  if (!ok && !x.viejo) {
+    await db().query(`update plan_subscriptions set notice_tries = notice_tries + 1,
+                             notice_next_at = least(now() + make_interval(mins => $4::int), (notice_owed->>'desde')::timestamptz + make_interval(hours => $5::int))
+                       where id = $1::bigint and notice_owed = $2::jsonb and notice_tries = $3::int`, [subId, JSON.stringify(x.n), x.t, CF.esperaAviso(x.t), CF.AVISO_FALLO_HORAS]);
+    return;
+  }
   if (!ok) await AL.alertar("notice_stuck", `espera:${subId}:${x.n.desde}`, { monto: al?.monto ?? 0, negocio: al?.negocio ?? null, ciudad: al?.ciudad ?? null, detalle: {
     es: `Plan del Hogar (${x.n.avisos.map((a) => a.tpl).join(", ")}): sus avisos no llegaron después de ${CF.AVISO_FALLO_HORAS} h de reintentos y el barrido ya no los manda. Díselo tú.`,
     en: `Home plan (${x.n.avisos.map((a) => a.tpl).join(", ")}): its notices did not arrive after ${CF.AVISO_FALLO_HORAS} h of retries and the sweep no longer sends them. Tell them yourself.` } });

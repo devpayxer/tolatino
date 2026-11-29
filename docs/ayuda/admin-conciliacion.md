@@ -77,6 +77,10 @@ preguntar a Stripe ahora, elegir cuál vale) con «Transacciones: aprobar». Ver
   la renovación sola de un patrocinio): se reintenta 5 veces, cada vez más espaciado (1, 5, 15 y 30 minutos), y si no llega la alerta dice cuánto y de qué
   es, y cuántas horas le quedan para confirmarlo: díselo tú (si no lo confirma a tiempo, no se cobra nada). También llega, una vez, si el aviso no se pudo
   armar porque lo que se paga ya no existe. Se cierra sola cuando esa confirmación se cierra (confirmada, rechazada o vencida).
+  Desde el 29 nov también el aviso de un cobro con la tarjeta guardada que no pasó (fallo:<intención>: el mes del plan del Hogar o los días tarde de una
+  renta) y los de un plan que espera la cuenta de cobro de su negocio (espera:<plan>): si no llega, se reintenta cada vez más espaciado (1, 5, 15 y 30
+  minutos, y después cada 30), nunca en cada vuelta, y si a las 24 h sigue sin llegar, la alerta dice de qué cobro o plan y qué aviso: díselo tú y
+  márcala resuelta con tu nota (no se cierra sola).
 - **Negocio con planes y sin cuenta de cobro** (desde el 29 nov): llegó el cobro del mes de un plan del Hogar y el negocio no tiene su cuenta de cobro
   conectada (o Stripe no la deja cobrar). Sus planes esperan sin visitas ni cobros (al cliente no se le cuenta como un rechazo de su banco) y al negocio y al
   cliente ya les llegó su aviso. Una por negocio mientras tenga planes esperando (los que empiezan a esperar después se suman a ella sin otro aviso): si no
@@ -305,6 +309,10 @@ Míralo en Stripe por el negocio y la fecha y anótalo con «Me hago cargo».
   and what for, and how many hours are left to confirm it: tell them yourself (if it is not confirmed in time, nothing is charged). It also arrives, once,
   if the notice could not be built because what is being paid for no longer exists. It closes by itself when that confirmation closes (confirmed,
   declined or expired).
+  Since 29 Nov also the notice of a saved-card charge that did not go through (fallo:<intent>: a Home plan month or a rental's late days) and those of a
+  plan waiting for its business's payout account (espera:<plan>): if it does not arrive, it is retried further apart each time (1, 5, 15 and 30 minutes,
+  then every 30), never on every sweep, and if it still has not arrived after 24 h, the alert says which charge or plan and which notice: tell them
+  yourself and mark it resolved with your note (it does not close by itself).
 - **Business with plans and no payout account** (since 29 Nov): a Home plan's monthly charge came due and the business has no payout account connected
   (or Stripe does not let it charge). Its plans wait with no visits or charges (it does not count against the customer as a decline from their bank) and the
   business and the customer already got their notice. One per business while it has plans waiting (plans that start waiting later join it without another
