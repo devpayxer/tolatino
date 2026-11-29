@@ -23,7 +23,7 @@ import { usd as money } from "./dinero-comun";
      depósito por el camino del daño, con la foto del odómetro: el cliente la ve antes. */
 type Bi = { es: string; en: string };
 /* 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · verificar: el banco pidió autenticar «un día más» y la hoja se abre en la app (la
-   pantalla vuelve a enviar lo mismo con la misma clave del toque); banco: el cobro de los días tarde espera que el cliente lo confirme con su banco (el aviso
+   pantalla, al confirmar, solo vuelve a leer la renta: NUNCA vuelve a mandar la acción, que con otra clave sería otro día); banco: el cobro de los días tarde espera que el cliente lo confirme con su banco (el aviso
    con el enlace ya salió). */
 type Res<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi; tarjeta?: boolean; enCamino?: boolean; verificar?: import("./pagos/pasarela").Verificar; banco?: true };
 const no = (es: string, en: string, x: { tarjeta?: boolean } = {}): { ok: false; msg: Bi; tarjeta?: boolean } => ({ ok: false, msg: { es, en }, ...x });
@@ -736,7 +736,7 @@ export async function terminarCobroRenta(a: Intencion, desdeBarrido: Origen = fa
     };
     // 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · «Un día más» lo toca el cliente en la app: si el banco pide autenticar el cobro,
     // la verificación queda a su nombre (con la operación y la base «-cobro», como la renta al recoger) y la hoja se abre ahí mismo (esperaDia: la pantalla
-    // vuelve a enviar lo mismo con la misma clave del toque); nunca «prueba con otra tarjeta». Otro toque, la hoja, el webhook y el barrido leen ESA
+    // solo vuelve a leer la renta al confirmar: NUNCA vuelve a mandar la acción, que con otra clave cobraría otro día); nunca «prueba con otra tarjeta». Otro toque, la hoja, el webhook y el barrido leen ESA
     // verificación (verifCobro) y lo que dice Stripe (cobroDelBanco) antes de volver a la pasarela; confirmada, el día se aplica por el MISMO cierre; si
     // no la confirma (rechazada o vencida, con su intento ya cancelado en Stripe), no se cobró nada y la fecha no se mueve, una vez (quien la rechaza).
     const VC = await verifCobro(a.idem);
@@ -814,7 +814,8 @@ export async function terminarCobroRenta(a: Intencion, desdeBarrido: Origen = fa
 }
 /* 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · «Un día más» que el banco pide autenticar: la hoja se abre en la app con ESTA
    verificación (la que acaba de quedar a nombre del cliente o la que ya esperaba: otro toque, la pantalla que se recargó). La pantalla, al confirmarla,
-   vuelve a enviar lo mismo con la misma clave del toque y lee lo que pasó; nada se cobra dos veces (la misma intención, la misma llave). */
+   solo vuelve a leer la renta (el día ya lo aplicó el cierre de la verificación): NUNCA vuelve a mandar la acción, que con otra clave (otro toque, la
+   pantalla recargada) cobraría otro día. Guardián diaMasConToque. */
 const DIA_SIN_VERIFICAR: Bi = { es: "Tu banco no confirmó el día de más: no se cobró nada y la fecha de devolver no cambia.", en: "Your bank did not confirm the extra day: nothing was charged and the return date does not change." };
 function esperaDia(a: Intencion, v: { pi: string; vence: string }, secreto: string | null | undefined): Res {
   return { ...no("Tu banco pide confirmar el día de más. Confírmalo y seguimos; no se cobró nada todavía.", "Your bank asks you to confirm the extra day. Confirm it and we continue; nothing was charged yet."),

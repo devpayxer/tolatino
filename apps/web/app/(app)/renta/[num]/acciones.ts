@@ -6,7 +6,8 @@ import { rentaCliente, type QueCliente } from "@/lib/rentas";
 type Bi = { es: string; en: string };
 const QUE = new Set<QueCliente>(["cancelar", "dia", "tarjeta", "dano_ok", "dano_no"]);
 /* 9t8 · clave: la del toque de «Un día más» (la misma si se repite el mismo intento; el servidor nunca cobra dos días por una clave).
-   29 nov (LAUNCH 9q) · verificar: el banco pide autenticar «un día más»: la pantalla abre la hoja y vuelve a enviar lo mismo con la misma clave. */
+   29 nov (LAUNCH 9q) · verificar: el banco pide autenticar «un día más»: la pantalla abre la hoja y, al confirmar, solo vuelve a leer
+   la renta: nunca vuelve a llamar esta acción (con otra clave cobraría otro día; guardián diaMasConToque). */
 export async function rentaAccion(numero: string, que: QueCliente, pm?: string, clave?: string): Promise<{ ok: true } | { ok: false; msg: Bi; verificar?: import("@/lib/pagos/pasarela").Verificar }> {
   if (!(await mismoOrigen())) return { ok: false, msg: { es: "No se pudo. Recarga la página.", en: "Could not do it. Reload the page." } };
   const u = await yo();

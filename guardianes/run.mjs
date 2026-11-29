@@ -17016,6 +17016,10 @@ const guardianes = {
     const ui = sinComent(UI);
     if (!/const clave = useRef\(uuid\(\)\);/.test(ui) || !/rentaAccion\(r\.numero, que, pm, que === "dia" \? clave\.current : undefined\)/.test(ui) || !/if \(que === "dia" && !red\) clave\.current = uuid\(\);/.test(ui))
       falla(G, UI, 0, "la pantalla manda la clave del toque y la cambia solo cuando el servidor contestó (si la red se corta, la misma)");
+    // 29 nov (revisión de Fable de 0243) · Al confirmar con el banco «un día más», la pantalla solo vuelve a leer la renta: el día ya lo aplicó el cierre de la
+    // verificación. Si volviera a llamar rentaAccion, con otra clave (otro toque, la pantalla recargada) cobraría otro día.
+    { const iP = ui.indexOf('que === "dia" && V.pide(x, () => {'), cb = iP < 0 ? "" : ui.slice(iP, ui.indexOf("});", iP));
+      if (iP < 0 || /rentaAccion\(/.test(cb) || !/router\.refresh\(\)/.test(cb)) falla(G, UI, 0, "al confirmar «un día más» con el banco la pantalla solo vuelve a leer la renta (router.refresh), nunca vuelve a mandar la acción: con otra clave sería otro día"); }
     const mig = readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).map((y) => readFileSync(`packages/db/migrations/${y}`, "utf8")).join("\n");
     if (!/create unique index if not exists offsession_charges_toque on offsession_charges \(kind, ref_id, \(detail->>'toque'\)\) where detail \? 'toque';/.test(mig)) falla(G, "packages/db/migrations", 0, "la base no deja dos cobros con la misma clave del toque");
   },

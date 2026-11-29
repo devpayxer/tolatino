@@ -37,6 +37,8 @@ const casos = [
   [D, RE, 'actor: userId, toque: clave } })', 'actor: userId } })', 'la clave del toque va con la intención'],
   [D, AC, ', typeof clave === "string" ? clave : undefined);', ');', 'la acción pasa la clave del toque'],
   [D, UI, '    if (que === "dia" && !red) clave.current = uuid();\n', '    clave.current = uuid();\n', 'la pantalla manda la clave del toque'],
+  // 29 nov · la hoja de «un día más» que, al confirmar, vuelve a mandar la acción (con otra clave cobraría otro día).
+  [D, UI, 'setTimeout(() => setFlash(null), 3200); router.refresh(); });', 'setTimeout(() => setFlash(null), 3200); void rentaAccion(r.numero, que, pm, uuid()); });', 'nunca vuelve a mandar la acción'],
   [D, MG, "create unique index if not exists offsession_charges_toque on offsession_charges (kind, ref_id, (detail->>'toque')) where detail ? 'toque';", "create index if not exists offsession_charges_toque on offsession_charges ((detail->>'toque'));", 'la base no deja dos cobros con la misma clave'],
 ];
 const soloTextos = !!process.env.ALREVES_SOLO_TEXTOS;
