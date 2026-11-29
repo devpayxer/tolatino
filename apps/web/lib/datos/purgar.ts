@@ -134,15 +134,35 @@ export async function fotosFuera(F: FotoFuera[], anotarAncho?: (w: number) => Pr
 /* 29 nov (0246) · La cola de lo anotado (media_deletions): cada foto sale del almacén por su cuenta (fotosFuera); la que sale queda hecha (done_at, un
    estado: nada se borra), la que falla queda con su error y su próximo intento (5 min por intento, hasta 1 h) y el barrido de la purga la reintenta.
    `ids`: las que anotó una purga recién confirmada (purgarCuenta, en el acto); null: las que esperan su intento (el barrido), de FOTOS_TANDA en
-   FOTOS_TANDA, las más atrasadas primero, por media_deletions_pendientes_idx. Un fallo de una foto no detiene a las demás. */
+   FOTOS_TANDA, las más atrasadas primero, por media_deletions_pendientes_idx. Un fallo de una foto no detiene a las demás.
+   29 nov (0250; revisión de Fable de 415550c) · Un archivo que otra fila VIVA usa no sale (archivoEnUso): la fila de la purga queda hecha con shared_at
+   (no se reintenta) y Privacidad la cuenta aparte. Pasaba: la foto de la galería del negocio copiada en una novedad (lib/novedades.ts: otra fila de
+   media, 'post', con la MISMA url y uploaded_by de quien la publicó) entraba en fotosDe de esa persona y su purga borraba el archivo de la galería
+   (otra cuenta, la fila del negocio viva). Se mira aquí, después del commit (la fila de la persona ya está vaciada: solo cuentan las demás), y no en la
+   transacción: así vale también para lo que anotó antes una versión anterior. Prueba huerf9b (2b); guardián purgaNoSacaLoCompartido. */
 export const FOTOS_TANDA = 200;
-export async function sacarAnotadas(ids: string[] | null, tanda = FOTOS_TANDA): Promise<{ hechas: number; fallidas: number }> {
+/* ¿Otra fila VIVA (sin purgar) usa este archivo? La de su nombre (la id del archivo, por su llave primaria) o una copia por url (media_url_ajena_idx,
+   con su mismo predicado), como el barrido de huérfanas. `url` es la de la fila ANTES de vaciarla (media_deletions.url). */
+const UUID_URL = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/;
+export async function archivoEnUso(url: string): Promise<boolean> {
+  const uuid = UUID_URL.exec(url)?.[0] ?? null;
+  return (await db().query<{ x: boolean }>(
+    `select exists (select 1 from media where id = $2::uuid and url = $1 and purged_at is null)
+         or exists (select 1 from media where url = $1 and url like '/medios/%' and strpos(url, id::text) = 0 and purged_at is null) as x`, [url, uuid])).rows[0]?.x === true;
+}
+export async function sacarAnotadas(ids: string[] | null, tanda = FOTOS_TANDA): Promise<{ hechas: number; fallidas: number; compartidas: number }> {
   const L = ids
     ? (await db().query<FotoFuera & { cola: string }>(`select id::text as cola, url, w, var_widths, rev_llave from media_deletions where id = any ($1::bigint[]) and done_at is null order by id`, [ids])).rows
     : (await db().query<FotoFuera & { cola: string }>(`select id::text as cola, url, w, var_widths, rev_llave from media_deletions where done_at is null and next_at <= now() order by next_at, id limit $1::int`, [tanda])).rows;
-  let hechas = 0, fallidas = 0;
+  let hechas = 0, fallidas = 0, compartidas = 0;
   for (const f of L) {
     try {
+      // 29 nov (0250) · Otra fila viva usa el archivo (una copia por url): no sale del almacén; la fila de la purga queda hecha y lo dice.
+      if (await archivoEnUso(f.url)) {
+        await db().query(`update media_deletions set shared_at = now(), done_at = now(), last_error = null where id = $1::bigint and done_at is null`, [f.cola]);
+        compartidas++;
+        continue;
+      }
       // 29 nov (0248, M1) · El ancho de la maestra queda en su fila antes de borrarla: el reintento lo tiene aunque la maestra ya no esté.
       await fotosFuera([f], async (w) => { await db().query(`update media_deletions set w = $2::int where id = $1::bigint and w is null and done_at is null`, [f.cola, w]); });
       await db().query(`update media_deletions set done_at = now(), last_error = null where id = $1::bigint and done_at is null`, [f.cola]);
@@ -153,7 +173,7 @@ export async function sacarAnotadas(ids: string[] | null, tanda = FOTOS_TANDA): 
                          where id = $1::bigint and done_at is null`, [f.cola, String((e as Error)?.message ?? e).slice(0, 300)]).catch(() => undefined);
     }
   }
-  return { hechas, fallidas };
+  return { hechas, fallidas, compartidas };
 }
 
 /* 29 nov (0248; LAUNCH 9b «Fusión 0246: lo que dejó la cuarta revisión de Fable», M2) · Las fotos que no salen del almacén. La purga queda completa
@@ -392,15 +412,16 @@ async function purgarUna(c: PoolClient, M: FilaMapa[], lote: number, cuenta: str
    corrida incompleta puede dejar una foto atascada y la siguiente salir limpia: el enlace del aviso llevaba a «0 esperan»; revisión de Fable de 0970db4),
    por purge_runs_user_id_purga_idx y media_deletions_corrida_idx: cuántas salieron, cuántas esperan y, de esas, las que ya están en una alerta al equipo
    (pasaron de purga_foto_alerta_intentos intentos: alertarFotosAtascadas), cuántas sin su aviso todavía, sus intentos y el texto completo del último
-   error del almacén (el aviso lleva solo su código). */
+   error del almacén (el aviso lleva solo su código). 29 nov (0250) · Y las que se quedaron porque otra foto viva usa su archivo (shared_at). */
 export async function purgaDe(cuenta: string) {
   const [r, f] = await Promise.all([
     db().query<{ id: string; at: string; ok: boolean; filas: number; tablas: number; pendientes: number; negocios: number }>(
       `select p.id::text, to_char(p.finished_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, p.ok, p.rows_n as filas, p.tables_n as tablas, p.pending_n as pendientes,
               p.businesses_n as negocios
          from purge_runs p where p.user_id = $1::uuid order by p.finished_at desc limit 1`, [cuenta]).then((x) => x.rows[0]),
-    db().query<{ fotos: number; fotosEsperan: number; fotosAlerta: number; fotosSinAviso: number; fotosIntentos: number | null; fotosError: string | null }>(
+    db().query<{ fotos: number; fotosEsperan: number; fotosAlerta: number; fotosSinAviso: number; fotosIntentos: number | null; fotosError: string | null; fotosCompartidas: number }>(
       `select (select coalesce(sum(q.media_n), 0)::int from purge_runs q where q.user_id = $1::uuid) as fotos, count(d.id)::int as "fotosEsperan",
+              (select count(*)::int from purge_runs q2 join media_deletions d2 on d2.run_id = q2.id where q2.user_id = $1::uuid and d2.shared_at is not null) as "fotosCompartidas",
               (count(d.id) filter (where d.alert_id is not null))::int as "fotosAlerta", (count(d.id) filter (where a.id is not null and a.notified_at is null))::int as "fotosSinAviso",
               (max(d.attempts) filter (where d.alert_id is not null))::int as "fotosIntentos",
               (array_agg(d.last_error order by d.attempts desc, d.id) filter (where d.alert_id is not null))[1] as "fotosError"

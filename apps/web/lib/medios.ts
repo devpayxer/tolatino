@@ -94,6 +94,9 @@ export async function listarObjetos(o: { prefijo: string; despuesDe?: string | n
   const texto = await textoDeRespuesta(r, RESPUESTA_LISTA_MAX);
   if (!r.ok) throw new Error(`almacenamiento ${r.status}: ${texto.slice(0, 200)}`);
   if (!/<ListBucketResult\b/.test(texto)) throw new Error("almacenamiento: la lista no es un ListBucketResult");
+  // Una respuesta cortada (la conexión se cayó a mitad) no es una página corta: sin su cierre ni su IsTruncated, se lanza. Si no, el barrido tomaría
+  // «sin más páginas» por el fin del prefijo y la pasada daría por «ya no está» lo que nunca llegó a ver (revisión de Fable de 415550c).
+  if (!/<\/ListBucketResult>\s*$/.test(texto) || !/<IsTruncated>(?:true|false)<\/IsTruncated>/.test(texto)) throw new Error("almacenamiento: la lista llegó cortada (sin su cierre)");
   const objetos: Listado["objetos"] = [];
   for (const m of texto.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
     const de = (k: string) => new RegExp(`<${k}>([\\s\\S]*?)</${k}>`).exec(m[1]!)?.[1] ?? null;

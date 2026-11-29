@@ -52,6 +52,15 @@ const H = 3600_000;
     let malo = 'no lanzó';
     try { await MR.listarObjetos({ prefijo: 'N/Mal Prefijo' }); } catch (e) { malo = e.message; }
     ok(malo === 'prefijo inválido', `un prefijo que no es de nuestras llaves no se pide (${malo})`);
+    // Una respuesta cortada (la conexión se cae a mitad) no es una página corta: sin su cierre o sin su IsTruncated, lanza (si no, el barrido daría el
+    // prefijo por terminado y marcaría «ya no está» lo que no llegó a ver; revisión de Fable de 415550c).
+    const fetchReal = globalThis.fetch, xmlL = (cuerpo) => `<?xml version="1.0" encoding="UTF-8"?><ListBucketResult><Name>medios</Name><Prefix>n/</Prefix>${cuerpo}`;
+    const conRespuesta = async (texto) => { globalThis.fetch = async () => new Response(texto, { status: 200 }); try { return await MR.listarObjetos({ prefijo: 'n/' }); } catch (e) { return e.message; } finally { globalThis.fetch = fetchReal; } };
+    const cortada = await conRespuesta(xmlL('<IsTruncated>false</IsTruncated><Contents><Key>n/a.jpg</Key><LastModified>2026-11-29T10:00:00.000Z</LastModified><Size>3</Size></Contents><Cont'));
+    const sinTrunc = await conRespuesta(xmlL('<Contents><Key>n/a.jpg</Key><LastModified>2026-11-29T10:00:00.000Z</LastModified><Size>3</Size></Contents></ListBucketResult>'));
+    const entera = await conRespuesta(xmlL('<IsTruncated>false</IsTruncated><Contents><Key>n/a.jpg</Key><LastModified>2026-11-29T10:00:00.000Z</LastModified><Size>3</Size></Contents></ListBucketResult>\n'));
+    ok(cortada === 'almacenamiento: la lista llegó cortada (sin su cierre)' && sinTrunc === cortada && entera?.objetos?.length === 1 && entera.truncada === false,
+      `una lista cortada (sin </ListBucketResult> o sin IsTruncated) lanza «${cortada}» en vez de pasar por una página corta; la entera sí se lee`);
   } catch (e) { ok(false, `el almacén de la corrida no contestó a ListObjectsV2: ${e.message}`); }
   finally { for (const k of llaves1) await MR.borrarObjeto(k).catch(() => undefined); }
 
@@ -103,7 +112,7 @@ const H = 3600_000;
       [RUNP, o.media ?? null, o.url, o.w ?? null, o.rev ?? null, !!o.hecha]);
     // Las fotos y sus archivos (todas las llaves empiezan por RUN8 salvo las de otros prefijos; el almacén de mentira solo tiene estas).
     const X = {};
-    for (const k of ['viva', 'orig', 'copia', 'a', 'b', 'q', 'p', 'm', 'o', 'r', 'rp', 'u1', 'u2', 'u3', 'otra', 'nueva', 'rota']) X[k] = uid();
+    for (const k of ['viva', 'orig', 'copia', 'a', 'b', 'q', 'p', 'm', 'o', 'r', 'rp', 'u1', 'u2', 'u3', 'otra', 'nueva', 'rota', 'oc', 'or', 'os']) X[k] = uid();
     await foto(X.viva, `/medios/n/${X.viva}.jpg`); pon(`n/${X.viva}.jpg`); pon(`n/${X.viva}.w640.webp`);
     await foto(X.orig, 'borrada', { purgada: true }); await foto(X.copia, `/medios/n/${X.orig}.jpg`); pon(`n/${X.orig}.jpg`); pon(`n/${X.orig}.w320.webp`);
     // (a) La cuenta purgada con el código de la 0246: la fila hecha y la variante del ancho de la maestra (900) todavía en el almacén.
@@ -121,6 +130,12 @@ const H = 3600_000;
     pon(`n/${RUN8}-no-es-una-foto.txt`);
     await foto(X.nueva, 'borrada', { purgada: true }); pon(`n/${X.nueva}.w640.webp`, nuevo);
     await foto(X.rota, 'borrada', { purgada: true }); pon(`n/${X.rota}.w640.webp`); ROTA.add(`n/${X.rota}.w640.webp`);
+    // Retenidas u ocultas por la revisión automática (su maestra, solo en privado/rev/) cuyo archivo público no salió (quitarDeLoPublico va con .catch):
+    // la maestra de una retenida; la variante de una rechazada (quitada) con una copia también oculta; y una sin su copia privada en el almacén.
+    await foto(X.oc, `/medios/n/${X.oc}.jpg`, { status: 'review', rev: `privado/rev/${X.oc}.jpg` }); pon(`n/${X.oc}.jpg`); pon(`privado/rev/${X.oc}.jpg`);
+    await foto(X.or, `/medios/n/${X.or}.jpg`, { status: 'removed', rev: `privado/rev/${X.or}.jpg` }); await foto(uid(), `/medios/n/${X.or}.jpg`, { status: 'review', rev: `privado/rev/${X.or}.jpg` });
+    pon(`n/${X.or}.w640.webp`); pon(`privado/rev/${X.or}.jpg`);
+    await foto(X.os, `/medios/n/${X.os}.jpg`, { status: 'review', rev: `privado/rev/${X.os}.jpg` }); pon(`n/${X.os}.jpg`);
     const total = G.size, enN = [...G.keys()].filter((k) => k.startsWith('n/')).sort();
 
     // ── 2 · Las ramas ──
@@ -162,13 +177,25 @@ const H = 3600_000;
     ok(await sinEx(`n/${X.u1}.jpg`, 'sin_fila') && await sinEx(`n/${X.u2}.w640.webp`, 'sin_fila'), 'desconocida (ninguna fila con su nombre): NO se borra; se anota «sin explicar»');
     ok(await sinEx(`n/${X.otra}.w640.webp`, 'otra_llave'), 'desconocida (su fila vive pero apunta a otro archivo: se movió a privado/o/): NO se borra');
     ok(await sinEx(`n/${RUN8}-no-es-una-foto.txt`, 'no_es_foto'), 'un nombre que no es el de una foto bajo n/: NO se borra');
+    // Lo público de una foto retenida u oculta: sale (su copia privada se queda); sin copia privada, no se borra la única que queda.
+    ok(await salio(`n/${X.oc}.jpg`, 'oculta') && G.has(`privado/rev/${X.oc}.jpg`),
+      'la maestra pública de una foto retenida por la revisión (su borrado al ocultarla falló) sale del almacén: ya no es descargable; su copia privada se queda');
+    ok(await salio(`n/${X.or}.w640.webp`, 'oculta') && G.has(`privado/rev/${X.or}.jpg`), 'la variante pública de una rechazada (y de su copia, también oculta) sale; su copia privada se queda');
+    ok(await sinEx(`n/${X.os}.jpg`, 'oculta_sin_copia'), 'una oculta cuya copia privada NO está en el almacén: su archivo público no se borra (sería la única) y queda «sin explicar» con aviso');
+    // sacarOculta, la que borra: si al tomar el candado alguna fila ya no está oculta (se aprobó mientras tanto), no saca nada.
+    pon(`n/${X.oc}.jpg`);
+    await q(`update media set status = 'visible', rev_llave = null where id = $1`, [X.oc]);
+    const cambio = await AH.sacarOculta(`n/${X.oc}.jpg`, AH.deLaFoto(`n/${X.oc}.jpg`));
+    ok(cambio === 'cambio' && G.has(`n/${X.oc}.jpg`), `sacarOculta vuelve a mirar sus filas bajo candado: la que se aprobó mientras tanto no pierde su archivo («${cambio}»)`);
+    G.delete(`n/${X.oc}.jpg`);
+    await q(`update media set status = 'review', rev_llave = $2 where id = $1`, [X.oc, `privado/rev/${X.oc}.jpg`]);
     // El almacén que no deja sacar.
     const ro = await anot(`n/${X.rota}.w640.webp`);
     ok(G.has(`n/${X.rota}.w640.webp`) && ro?.state === 'por_sacar' && ro.last_error === 'almacenamiento 503: se reintenta al volver a verlo' && !/SlowDown|Key/.test(ro.last_error),
       `un almacén que no deja sacar: queda «por sacar» con solo el código del error («${ro?.last_error}», nunca el texto del almacén) y la vuelta sale fallida`);
     ok(p3.failed_n === 1 && errores.length === 1 && new RegExp(`^almacenHuerfanas: 1 de \\d+ fallaron \\(n/${X.rota}\\.w640\\.webp\\)$`).test(errores[0]),
       `la vuelta lo cuenta como fallido y sale con error después de guardar su cursor (la tarea del barrido, en Sistema › Salud: «${String(errores[0]).slice(0, 70)}…»)`);
-    ok(p3.removed_n === 4 && p3.unexplained_n === 5 && p3.recent_n === 1 && p3.pending_n === 1 && p3.live_n === 7,
+    ok(p3.removed_n === 6 && p3.unexplained_n === 6 && p3.recent_n === 1 && p3.pending_n === 1 && p3.live_n === 9,
       `las cifras de la pasada: ${p3.removed_n} sacados, ${p3.unexplained_n} sin explicar, ${p3.recent_n} nueva, ${p3.pending_n} en su purga, ${p3.live_n} vivas`);
 
     // El aviso: una vez por pasada, solo si quedó a todos los Admins.
@@ -176,7 +203,7 @@ const H = 3600_000;
     // (Sale en la primera vuelta que encontró algo sin explicar, con lo que llevaba; lo que la pasada suma después no avisa otra vez.)
     const n1 = Number(/^(\d+) archivos?$/.exec(avisos[0]?.v.archivos.es ?? '')?.[1]);
     ok(ADM.length >= 1 && avisos.length === ADM.length && avisos.every((x) => x.tpl === 'almacen_sin_explicar' && x.v.archivos.es === avisos[0].v.archivos.es && /^\d+ files?$/.test(x.v.archivos.en)
-      && x.o.href === '/admin/sistema/salud' && x.o.unaVez === `almacen_sin_explicar:${p1.id}`) && p3.avisada && p3.alert_n === n1 && n1 >= 1 && n1 <= 5 && !JSON.stringify(avisos).includes(X.u1),
+      && x.o.href === '/admin/sistema/salud' && x.o.unaVez === `almacen_sin_explicar:${p1.id}`) && p3.avisada && p3.alert_n === n1 && n1 >= 1 && n1 <= 6 && !JSON.stringify(avisos).includes(X.u1),
       `el aviso a los Admins sale UNA vez por pasada aunque lo sin explicar aparezca en varias vueltas (${avisos.length} aviso(s) para ${ADM.length} Admin(s), «${avisos[0]?.v.archivos.es}», con el enlace a Sistema › Salud, sin ninguna llave) y la pasada queda avisada`);
     const antesAv = avisos.length;
     await AH.avisarSinExplicar();
@@ -202,7 +229,7 @@ const H = 3600_000;
 
     // Sistema › Salud (huerfanasAdmin): lo que sacó, lo sin explicar y la última vuelta.
     const S = await AH.huerfanasAdmin();
-    ok(S.sacados >= 4 && S.sinExplicar >= 5 && S.porSacar >= 1 && S.pasadaCompleta?.sacados === 4 && S.ultima?.pasada === p1.id && S.ultimas.some((x) => x.key === `n/${X.u1}.jpg` && x.reason === 'sin_fila'),
+    ok(S.sacados >= 6 && S.sinExplicar >= 6 && S.porSacar >= 1 && S.pasadaCompleta?.sacados === 6 && S.ultima?.pasada === p1.id && S.ultimas.some((x) => x.key === `n/${X.u1}.jpg` && x.reason === 'sin_fila'),
       `Sistema › Salud (huerfanasAdmin): ${S.sacados} sacados, ${S.sinExplicar} sin explicar, ${S.porSacar} por sacar, la última pasada completa y las últimas sin explicar con su llave`);
 
     // La pasada siguiente no empieza antes de una hora (PASADA_CADA_MIN): con un almacén chico una pasada cabe en una vuelta y, sin esto, habría una por
@@ -253,6 +280,49 @@ const H = 3600_000;
     await otraPasada();
     const v5 = await AH.barrerHuerfanas({ ahora: T0 + 100 * H });
     ok(v5.vistos > 0 && v5.vistos <= Number((await q1(`select cfg_int('huerfanas_tope_vuelta') as v`)).v), `sin pasarlos, el tope sale de Configuración (revisó ${v5.vistos})`);
+
+    // ── 2b · La purga de una cuenta no saca un archivo que otra fila viva usa (revisión de Fable de 415550c, punto 5) ──
+    // Una novedad del negocio con una foto de SU galería copia la fila (lib/novedades.ts: otra fila de media, owner_kind 'post', con la MISMA url y
+    // uploaded_by de quien la publicó). Al purgar a esa persona, fotosDe toma la copia (el mapa vacía las fotos 'post' que subió) y sacarAnotadas
+    // borraba el archivo: la foto de la galería del negocio (otra fila, viva, de otra cuenta) quedaba rota. purgar.ts real, almacén de mentira.
+    console.log('2b · La purga de una cuenta no saca del almacén un archivo que otra fila viva usa (la galería del negocio copiada en una novedad)');
+    {
+      await q('savepoint compartida');
+      const fsx = require('fs'), path = require('path');
+      const MAPA_JSON = JSON.parse(fsx.readFileSync(path.join(ENT.RAIZ, 'packages/db/mapa-de-datos.json'), 'utf8'));
+      const mapaTs = cargar('apps/web/lib/datos/mapa.ts', { '../db': baseP, '../../../../packages/db/mapa-de-datos.json': MAPA_JSON });
+      const V = cargar('apps/web/lib/fotos-variantes.ts', { './db': baseP, './medios': falso });
+      const PG = cargar('apps/web/lib/datos/purgar.ts', { '../db': baseP, './mapa': mapaTs, '../mensajes-vecinos': { MENSAJES_DE: (p) => `select x.id from dm_messages x where x.sender_user_id = ${p}` },
+        '../medios': falso, '../fotos-variantes': V, '../fotos-privadas': cargar('apps/web/lib/fotos-privadas.ts', { './db': baseP, './medios': falso, './fotos-variantes': V }) });
+      const tel = `+1${require('../lib/telefono-libre.cjs').telefonoLibre('570555', null)}`;
+      const P = (await q1(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test, delete_at, delete_reason) values ($1, now(), 'Purga', $2, 'hzl', true, now() - interval '1 minute', 'priv') returning id::text`, [tel, `h9b ${RUN8}`])).id;
+      const GAL = uid(), COPIA = uid(), SUYA = uid(), gal = `n/${GAL}.jpg`, suya = `n/${SUYA}.jpg`;
+      await q(`insert into media (id, owner_kind, owner_id, url, status, w) values ($1, 'business', 'sabor-dominicano', $2, 'visible', 900)`, [GAL, `/medios/${gal}`]);
+      await q(`insert into media (id, owner_kind, owner_id, url, status, uploaded_by, w) values ($1, 'post', '999999999', $2, 'visible', $3::uuid, 900)`, [COPIA, `/medios/${gal}`, P]);
+      await q(`insert into media (id, owner_kind, owner_id, url, status, uploaded_by, w) values ($1, 'user', $2::text, $3, 'visible', $2::uuid, 900)`, [SUYA, P, `/medios/${suya}`]);
+      const vari = (k) => V.clavesVariantes(k, 900, null);
+      for (const k of [gal, ...vari(gal), suya, ...vari(suya)]) pon(k);
+      const antes = borradas.length;
+      const r = await PG.purgarCuenta(P);
+      const fuera = borradas.slice(antes);
+      const galViva = (await q1(`select status, purged_at is null as viva, url from media where id = $1`, [GAL]));
+      ok(r.ok && galViva.viva && galViva.url === `/medios/${gal}` && G.has(gal) && vari(gal).every((k) => G.has(k)) && !fuera.some((k) => k.startsWith(`n/${GAL}`)),
+        `la purga de quien publicó la novedad NO saca del almacén la foto de la galería del negocio que la novedad copió: la fila del negocio vive y su archivo y sus variantes siguen (salieron: ${fuera.join(', ') || 'nada'})`);
+      const dq = (await q(`select media_id::text as m, done_at is not null as hecha, shared_at is not null as compartida from media_deletions where media_id = any ($1::uuid[]) order by id`, [[COPIA, SUYA]])).rows;
+      const dC = dq.find((x) => x.m === COPIA), dS = dq.find((x) => x.m === SUYA);
+      ok(dC?.hecha === true && dC.compartida === true && (await q1(`select url from media where id = $1`, [COPIA])).url === 'borrada',
+        'la copia de la persona se vacía igual («borrada») y su fila de media_deletions queda hecha con «otra foto viva usa el archivo» (shared_at): no se reintenta');
+      ok(dS?.hecha === true && dS.compartida === false && !G.has(suya) && vari(suya).every((k) => !G.has(k)), 'la foto propia de la persona (que nadie más usa) sí sale del almacén con sus variantes');
+      const pd = await PG.purgaDe(P);
+      ok(pd?.fotos === 2 && pd.fotosEsperan === 0 && pd.fotosCompartidas === 1,
+        `Privacidad lo cuenta aparte: de ${pd?.fotos} fotos de la purga, ${pd?.fotosCompartidas} se quedó porque otra foto viva usa su archivo (no cuenta como «fuera del almacén»)`);
+      // Y el barrido de huérfanas, después, tampoco la toca: su foto (la del negocio) vive.
+      const dec = AH.decidir({ clave: gal, fecha: viejo }, T0, H, [{ id: GAL, url: `/medios/${gal}`, purgada: false, rev_llave: null, status: 'visible' }, { id: COPIA, url: 'borrada', purgada: true, rev_llave: null, status: 'removed' }],
+        [{ media_id: COPIA, url: `/medios/${gal}`, rev_llave: null, hecha: true }]);
+      ok(dec.d === 'viva', `y el barrido de huérfanas la deja: la fila del negocio vive aunque la de la copia esté purgada y su media_deletions hecha (${dec.d})`);
+      for (const k of [gal, ...vari(gal)]) G.delete(k);
+      await q('rollback to savepoint compartida');
+    }
 
     // ── 3 · De punta a punta contra el Garage de verdad ──
     console.log('3 · Contra el almacén de verdad: la variante de una foto purgada sale; la de una viva se queda');

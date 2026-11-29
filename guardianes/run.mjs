@@ -14159,6 +14159,9 @@ const guardianes = {
     if (!/"list-type": "2"/.test(lo) || !/Math\.min\(1000, /.test(lo) || !/q\["start-after"\] = o\.despuesDe/.test(lo) || !/q\["continuation-token"\] = o\.token/.test(lo)
       || !/signal: AbortSignal\.timeout\(/.test(lo) || !/await textoDeRespuesta\(r, RESPUESTA_LISTA_MAX\)/.test(lo))
       falla(G, M, 0, "listarObjetos: ListObjectsV2 (list-type=2) con max-keys de 1000 como mucho, start-after y continuation-token, con señal y la respuesta leída con tope");
+    // Revisión de Fable de 415550c · Una respuesta cortada no pasa por una página corta (el barrido daría por «ya no está» lo que no llegó a ver).
+    if (!lo.includes("if (!/<\\/ListBucketResult>\\s*$/.test(texto) || !/<IsTruncated>(?:true|false)<\\/IsTruncated>/.test(texto)) throw new Error("))
+      falla(G, M, 0, "listarObjetos lanza si la lista llegó cortada (sin </ListBucketResult> al final o sin su IsTruncated): si no, el barrido toma el corte por el fin del prefijo");
     // (2) El barrido.
     const a = sinComent(A), de = cuerpoFn(a, "decidir"), bh = cuerpoFn(a, "barrerHuerfanas"), fd = cuerpoFn(a, "filasDe"), av = cuerpoFn(a, "avisarSinExplicar");
     const lp = /export const PREFIJOS: readonly string\[\] = \[([^\]]*)\]/.exec(a)?.[1] ?? "", pre = new Set([...lp.matchAll(/"([^"]+)"/g)].map((x) => x[1]));
@@ -14175,15 +14178,25 @@ const guardianes = {
     const iEdad = de.indexOf('if (ahora - o.fecha.getTime() < margenMs) return { d: "nueva" };'), iFoto = de.indexOf("const f = deLaFoto(o.clave);");
     if (iEdad < 0 || iFoto < 0 || iEdad > iFoto) falla(G, A, 0, "decidir mira la edad ANTES que nada: un archivo más nuevo que el margen nunca se toca (puede estar a mitad de una subida)");
     const iViva = de.indexOf('return { d: "viva" };'), iPurga = de.indexOf('return { d: "en_purga" };'), sacar = [...de.matchAll(/return \{ d: "sacar"/g)].map((x) => x.index);
-    if (!/if \(suyas\.some\(\(r\) => !r\.purgada && apunta\(r\)\)\) return \{ d: "viva" \};/.test(de) || sacar.some((i) => i < iViva))
+    if (!/if \(suyas\.some\(\(r\) => !r\.purgada && apunta\(r\) && \(f\.fam !== "n" \|\| !ocultaPorRevision\(r\)\)\)\) return \{ d: "viva" \};/.test(de) || sacar.some((i) => i < iViva))
       falla(G, A, 0, "decidir: una foto viva (cualquier fila sin purgar que apunta a ese archivo, también una copia que comparte su url) gana a todo: se queda");
+    // Revisión de Fable de 415550c · En n/, una fila retenida u oculta por la revisión no hace viva su copia pública (sigue descargable): «oculta», que
+    // saca sacarOculta bajo el candado de sus filas, si siguen todas ocultas y su copia privada está.
+    const so = cuerpoFn(a, "sacarOculta"), iOc = de.indexOf('if (f.fam === "n" && suyas.some((r) => !r.purgada && apunta(r))) return { d: "oculta" };');
+    if (!a.includes('export const ocultaPorRevision = (r: Pick<FilaFoto, "rev_llave" | "status">) => r.rev_llave != null && (r.status === "review" || r.status === "removed");')
+      || iOc < 0 || iOc < iPurga || sacar.some((i) => i < iOc) || !/status from media where id = any \(\$1::uuid\[\]\)/.test(fd))
+      falla(G, A, 0, "decidir: en n/, una fila retenida u oculta por la revisión (rev_llave, en revisión o quitada) no hace viva su copia pública: es «oculta» (sigue descargable) y la saca sacarOculta");
+    const iLk1 = so.indexOf("where id = $1::uuid for update"), iLk2 = so.indexOf("strpos(url, id::text) = 0 for update"), iRe = so.indexOf("if (!vivas.length || vivas.some((r) => !ocultaPorRevision(r))) return \"cambio\";"),
+      iEx = so.indexOf("if (!(await existeObjeto(k))) return \"sin_copia\";"), iBs = so.indexOf("await borrarObjeto(clave);");
+    if (!/return tx\(async \(c\) => \{/.test(so) || iLk1 < 0 || iLk2 < 0 || iRe < Math.max(iLk1, iLk2) || iEx < iRe || iBs < iEx)
+      falla(G, A, 0, "sacarOculta saca la copia pública solo bajo el candado de TODAS sus filas (for update), si siguen ocultas y su copia privada está: publicarla (aVisible) toma ese candado antes de volver a escribirla");
     if (!/if \(deLaCola\.some\(\(d\) => !d\.hecha\)\) return \{ d: "en_purga" \};/.test(de) || sacar.some((i) => i < iPurga))
       falla(G, A, 0, "decidir: lo que espera su purga (media_deletions sin hecha) lo saca su purga (sacarAnotadas, con sus intentos y su alerta), no este barrido");
     if (sacar.length !== 2 || !/if \(suyas\.some\(\(r\) => r\.purgada\)\) return \{ d: "sacar", motivo: "purgada" \};/.test(de) || !/if \(deLaCola\.some\(\(d\) => d\.hecha\)\) return \{ d: "sacar", motivo: "cola_hecha" \};/.test(de)
       || !/if \(!f\) return \{ d: "sin_explicar", motivo: "no_es_foto" \};/.test(de) || !/return \{ d: "sin_explicar", motivo: suyas\.length \? "otra_llave" : "sin_fila" \};\s*\}$/.test(de.trim()))
       falla(G, A, 0, "decidir: lo que ninguna fila explica (o un nombre que no es de una foto) NUNCA se saca: solo una foto purgada o su fila de media_deletions hecha sacan; borrar lo desconocido no tiene vuelta atrás");
     const iSin = bh.indexOf('else if (dec.d === "sin_explicar")'), iBo = bh.indexOf("await borrarObjeto(x.clave);");
-    if ((a.match(/\bborrarObjeto\(/g) ?? []).length !== 1 || iSin < 0 || iBo < iSin || !/if \(dec\.d === "nueva"\)/.test(bh) || !/else if \(dec\.d === "viva" \|\| dec\.d === "en_purga"\)/.test(bh))
+    if ((a.match(/\bborrarObjeto\(/g) ?? []).length !== 2 || iSin < 0 || iBo < iSin || !/if \(dec\.d === "nueva"\)/.test(bh) || !/else if \(dec\.d === "viva" \|\| dec\.d === "en_purga"\)/.test(bh))
       falla(G, A, 0, "barrerHuerfanas saca del almacén solo lo que decidir dio por «sacar» (nunca lo nuevo, lo vivo, lo que espera su purga ni lo sin explicar)");
     const iLazo = bh.indexOf("for (const x of L.objetos) {"), iTanda = bh.indexOf("if (sin.length) await db().query("), lazo = iLazo < 0 || iTanda < iLazo ? "" : bh.slice(iLazo, iTanda);
     if (!lazo || (lazo.match(/db\(\)\.query/g) ?? []).length !== 1 || !/db\(\)\.query\(\s*`insert into media_orphans/.test(lazo) || !/const \{ filas, cola \} = await filasDe\(L\.objetos\.map\(\(x\) => x\.clave\)\);/.test(bh))
@@ -14233,6 +14246,60 @@ const guardianes = {
     const d9 = existsSync("pruebas/e2e/datos9d.cjs") ? readFileSync("pruebas/e2e/datos9d.cjs", "utf8") : "";
     for (const k of ["Sistema › Salud: el barrido de huérfanas del almacén", "Barrido del almacén · edad mínima para sacar un archivo"])
       if (!d9.includes(k)) falla(G, "pruebas/e2e/datos9d.cjs", 0, `la prueba de punta a punta (servidor, 390/1360) no comprueba «${k}…»`);
+  },
+  /* 29 nov · purgaNoSacaLoCompartido (revisión de Fable de 415550c, punto 5; 0250). La purga de una cuenta sacaba del almacén un archivo COMPARTIDO: la
+     foto de la galería de un negocio copiada en una novedad (lib/novedades.ts: otra fila de media, 'post', con la MISMA url y uploaded_by de quien la
+     publicó) entraba en fotosDe de esa persona y sacarAnotadas borraba el archivo de la galería (otra cuenta, su fila viva). La clase: «borrar un archivo
+     del almacén por UNA fila cuando otras filas comparten su url». Lo que se vigila:
+     (1) purgar.ts › sacarAnotadas mira archivoEnUso ANTES de fotosFuera: si otra fila viva usa el archivo, no sale; la fila de la purga queda hecha con
+         shared_at (no se reintenta); archivoEnUso busca por la llave primaria (la id del nombre) y por las copias (media_url_ajena_idx, su mismo predicado);
+     (2) fotosFuera (borra la maestra, sus variantes y su copia de revisión) solo se llama desde sacarAnotadas;
+     (3) quien borra una foto con sus variantes (borrarObjeto con clavesVariantes, borrarConVariantes o llavesPrivadasDe) es uno de los que ya lo miran o
+         no tienen copias, cada uno con su porqué en BORRAN_FOTOS; uno nuevo cae aquí hasta que diga cómo no rompe una copia;
+     (4) la base: media_deletions.shared_at; Privacidad (purgaDe › fotosCompartidas, U360) no las cuenta como «fuera del almacén» y lo dice;
+     (5) huerf9b lo prueba con purgarCuenta real (la galería del negocio sigue; la foto propia sale; Privacidad la cuenta aparte). Al revés: alrevesCompartido. */
+  purgaNoSacaLoCompartido() {
+    const G = "purgaNoSacaLoCompartido", P = "apps/web/lib/datos/purgar.ts", U3 = "apps/web/app/admin/U360.tsx", DM = "packages/db/migrations";
+    if (!existsSync(P) || !existsSync(U3)) return falla(G, P, 0, "falta la purga o Usuarios 360°");
+    const p = sinComent(P), sa = cuerpoFn(p, "sacarAnotadas"), ae = cuerpoFn(p, "archivoEnUso");
+    // (1) Antes de borrar, ¿otra fila viva usa el archivo?
+    const iUso = sa.indexOf("if (await archivoEnUso(f.url)) {"), iSh = sa.indexOf("update media_deletions set shared_at = now(), done_at = now(), last_error = null where id = $1::bigint and done_at is null"),
+      iCo = sa.indexOf("continue;"), iFf = sa.indexOf("await fotosFuera([f], ");
+    if (iUso < 0 || iSh < iUso || iCo < iSh || iFf < iCo)
+      falla(G, P, 0, "sacarAnotadas mira archivoEnUso ANTES de sacar la foto: si otra fila viva usa el archivo (una copia por url), no sale y su fila queda hecha con shared_at");
+    if (!/select exists \(select 1 from media where id = \$2::uuid and url = \$1 and purged_at is null\)/.test(ae)
+      || !/or exists \(select 1 from media where url = \$1 and url like '\/medios\/%' and strpos\(url, id::text\) = 0 and purged_at is null\)/.test(ae))
+      falla(G, P, 0, "archivoEnUso busca otra fila viva por la llave primaria (la id del nombre del archivo) y por las copias (media_url_ajena_idx, con su mismo predicado)");
+    // (2) y (3) Quién borra fotos.
+    const BORRAN_FOTOS = {
+      "apps/web/lib/datos/purgar.ts": "mira archivoEnUso antes (sacarAnotadas)",
+      "apps/web/lib/almacen-huerfanas.ts": "decidir: una fila viva que apunta al archivo (también una copia) gana a todo",
+      "apps/web/lib/fotos-revision.ts": "oculta a la vez TODAS las filas que comparten el archivo (update … where url = $1): la copia se oculta con ella",
+      "apps/web/lib/fotos-variantes.ts": "solo las variantes que guardó en ese mismo pedido, cuando la maestra ya no está",
+      "apps/web/lib/fotos-privadas.ts": "fotos privadas: nunca tienen copias por url (las copias son de la galería y de los eventos, públicas)",
+      "apps/web/lib/repartidor-barrido.ts": "privadas (privado/e/): sin copias", "apps/web/lib/compa/purga.ts": "privadas (privado/a/): sin copias",
+      "apps/web/lib/mensajes-purga.ts": "privadas (privado/m/): sin copias", "apps/web/lib/ayuda-cita.ts": "privadas de una ayuda: sin copias",
+      "apps/web/lib/datos/retener.ts": "privadas (privado/r/): sin copias",
+    };
+    for (const x of codigo) {
+      if (!/^apps\/web\/.*\.tsx?$/.test(x)) continue;
+      const t = sinComent(x);
+      if (x !== P && /\bfotosFuera\(/.test(t)) falla(G, x, 0, "fotosFuera (borra la maestra, sus variantes y su copia de revisión) solo se llama desde sacarAnotadas, que antes mira si otra fila viva usa el archivo");
+      if (/\bborrarObjeto\(|\bborrarConVariantes\(/.test(t) && /\bclavesVariantes\(|\bborrarConVariantes\(|\bllavesPrivadasDe\(/.test(t) && !(x in BORRAN_FOTOS))
+        falla(G, x, 0, "borra una foto con sus variantes y no está en BORRAN_FOTOS (purgaNoSacaLoCompartido): antes de borrar el archivo de una fila, mira si otra fila viva lo usa (archivoEnUso) o di por qué no puede tener copias");
+    }
+    // (4) La base y Privacidad.
+    const md = readdirSync(DM).filter((y) => y.endsWith(".sql")).map((y) => readFileSync(`${DM}/${y}`, "utf8")).join("\n");
+    if (!/alter table media_deletions add column if not exists shared_at timestamptz;/.test(md)) falla(G, DM, 0, "media_deletions.shared_at: la foto de una purga cuyo archivo usa otra fila viva (no sale del almacén)");
+    const pd = cuerpoFn(p, "purgaDe"), u3 = sinComent(U3);
+    if (!/join media_deletions d2 on d2\.run_id = q2\.id where q2\.user_id = \$1::uuid and d2\.shared_at is not null\) as "fotosCompartidas"/.test(pd)
+      || !u3.includes("v: String(x.purga.fotos - x.purga.fotosEsperan - x.purga.fotosCompartidas)") || !/\{x\.purga\.fotosCompartidas > 0 \? <A\.AdminNote tone="info"/.test(u3))
+      falla(G, U3, 0, "Privacidad no cuenta como «fuera del almacén» la foto que se quedó porque otra foto viva usa su archivo, y lo dice (purgaDe › fotosCompartidas)");
+    // (5) La prueba.
+    const e = existsSync("pruebas/e2e/huerf9b.cjs") ? readFileSync("pruebas/e2e/huerf9b.cjs", "utf8") : "";
+    for (const k of ["la purga de quien publicó la novedad NO saca del almacén la foto de la galería del negocio", "la foto propia de la persona (que nadie más usa) sí sale del almacén",
+      "Privacidad lo cuenta aparte"])
+      if (!e.includes(k)) falla(G, "pruebas/e2e/huerf9b.cjs", 0, `la prueba no comprueba «${k}…»`);
   },
 
   /* 29 nov · telefonoDeLaFusionada (LAUNCH 9b «Fusión 0244: lo que dejó la tercera revisión de Fable», M4). Lo que se guarda por el teléfono de una

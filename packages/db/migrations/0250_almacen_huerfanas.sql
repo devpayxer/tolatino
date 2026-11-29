@@ -4,7 +4,9 @@
 -- variantes que guardarVariantes guarda en la carrera con la purga y no logra sacar (su borrado va con .catch). Lo cierra un barrido que LISTA el almacén
 -- por prefijo (ListObjectsV2: lib/medios.ts › listarObjetos) y decide cada archivo por las filas, por tandas de llaves contra índices
 -- (lib/almacen-huerfanas.ts › barrerHuerfanas, en el barrido central):
---   · su foto viva (una fila de media sin purgar que apunta a ese archivo: la suya o una copia) → se queda;
+--   · su foto viva (una fila de media sin purgar que apunta a ese archivo: la suya o una copia) → se queda; en n/, una fila retenida u oculta por
+--     la revisión (rev_llave, en revisión o quitada) no hace viva su copia pública: esa sale, bajo el candado de sus filas y solo si su copia privada
+--     está (si no, se anota sin explicar y se avisa);
 --   · su foto purgada (la fila de su nombre con purged_at, o su fila de media_deletions hecha) y ninguna viva → sale del almacén y se anota;
 --   · su fila de media_deletions todavía espera → la saca su purga (sacarAnotadas), no este barrido;
 --   · ninguna fila que lo explique → NO se borra (borrar lo desconocido no tiene vuelta atrás): se anota y se avisa a los Admins UNA vez por pasada;
@@ -21,13 +23,18 @@
 --       media_deletions por media_id y por url (la fila de la purga de la foto).
 --   (4) Configuración › Retención: huerfanas_tope_vuelta (archivos que revisa cada vuelta) y huerfanas_margen_min (la edad mínima para sacar un archivo).
 --   (5) El aviso a los Admins (almacen_sin_explicar), como purga_fotos_atascadas: sin SMS, una vez por pasada, con cuántos archivos.
+--   (6) media_deletions.shared_at (revisión de Fable de 415550c): la purga de una cuenta ya no saca del almacén un archivo que otra fila VIVA usa (una
+--       copia por url: la foto de la galería del negocio en una novedad de quien se purga); su fila queda hecha con shared_at y Privacidad la cuenta
+--       aparte (lib/datos/purgar.ts › archivoEnUso).
 -- Lo que esperan las lecturas y las escrituras: las dos tablas son nuevas. El índice parcial de media lee la tabla entera para construirse y toma SHARE
--- sobre media hasta el commit: las escrituras en media esperan su construcción (como las de 0195, 0197 y 0210: ~0,3 s con 2 M de filas; medido aquí en
--- la base de pruebas, ver LAUNCH). Va primero; los de media_deletions (tabla chica: solo las fotos de las purgas) y lo demás son de milisegundos.
+-- sobre media hasta el commit: las escrituras en media esperan su construcción. Medido este índice en la base de pruebas con 2 M de filas (98 % originales,
+-- 1 % copias): 1,07 s (las de 0195, 0197 y 0210 eran ~0,3 s). Va primero; los de media_deletions (tabla chica: solo las fotos de las purgas), su
+-- columna nula (no la reescribe) y lo demás son de milisegundos.
 -- Sin «concurrently» (migracionConTransaccion; la vía fuera de transacción es del fundador, LAUNCH 9o «Índices sobre tablas grandes en producción»).
--- compatible: las tablas, los índices (ninguno único sobre una tabla que la app anterior escribe ni con condición que valide algo), las dos claves de
--- Configuración y la plantilla son nuevos: la app anterior no los lee ni los escribe y sus INSERT y UPDATE de media y media_deletions siguen valiendo.
--- Durante el despliegue la app anterior no barre el almacén (como antes de esta migración).
+-- compatible: las tablas, los índices (ninguno único sobre una tabla que la app anterior escribe ni con condición que valide algo), la columna nula de
+-- media_deletions, las dos claves de Configuración y la plantilla son nuevos: la app anterior no los lee ni los escribe y sus INSERT y UPDATE de media y
+-- media_deletions siguen valiendo. Durante el despliegue la app anterior no barre el almacén y su purga todavía puede sacar un archivo compartido (como
+-- antes de esta migración).
 -- Idempotente; nada se borra.
 begin;
 set local lock_timeout = '5s';
@@ -37,6 +44,8 @@ set local statement_timeout = '1min';
 create index if not exists media_url_ajena_idx on media (url) where url like '/medios/%' and strpos(url, id::text) = 0;
 create index if not exists media_deletions_media_idx on media_deletions (media_id) where media_id is not null;
 create index if not exists media_deletions_url_idx on media_deletions (url);
+-- (6) El archivo de una foto purgada que otra fila viva usa: no sale (la fila queda hecha y lo dice).
+alter table media_deletions add column if not exists shared_at timestamptz;
 
 -- (1) Las pasadas del barrido, con su cursor.
 create table if not exists media_orphan_passes (
@@ -72,7 +81,7 @@ create table if not exists media_orphans (
   id            bigint generated always as identity primary key,
   key           text not null unique check (char_length(key) between 1 and 1024), -- la llave del almacén (un uuid: sin datos de la persona)
   state         text not null check (state in ('sin_explicar', 'explicada', 'ya_no_esta', 'por_sacar', 'sacada')),
-  reason        text not null check (reason in ('purgada', 'cola_hecha', 'sin_fila', 'otra_llave', 'no_es_foto')),
+  reason        text not null check (reason in ('purgada', 'cola_hecha', 'oculta', 'sin_fila', 'otra_llave', 'no_es_foto', 'oculta_sin_copia')),
   bytes         bigint check (bytes >= 0),
   object_at     timestamptz,                                              -- su fecha en el almacén (LastModified)
   first_pass_id bigint not null references media_orphan_passes (id),
@@ -84,8 +93,8 @@ create table if not exists media_orphans (
   last_error    text check (char_length(last_error) <= 300),              -- el último error del almacén al sacarlo
   check ((state = 'sacada') = (removed_at is not null)),
   check (state not in ('explicada', 'ya_no_esta') or resolved_at is not null),
-  check (state not in ('por_sacar', 'sacada') or reason in ('purgada', 'cola_hecha')),
-  check (state <> 'sin_explicar' or reason in ('sin_fila', 'otra_llave', 'no_es_foto'))
+  check (state not in ('por_sacar', 'sacada') or reason in ('purgada', 'cola_hecha', 'oculta')),
+  check (state <> 'sin_explicar' or reason in ('sin_fila', 'otra_llave', 'no_es_foto', 'oculta_sin_copia'))
 );
 -- Las sin explicar (Sistema › Salud: cuántas y las últimas; el cierre de la pasada marca las que ya no vio).
 create index if not exists media_orphans_sin_explicar_idx on media_orphans (seen_at desc, id) where state = 'sin_explicar';

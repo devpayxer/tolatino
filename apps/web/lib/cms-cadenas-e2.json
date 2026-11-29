@@ -4329,6 +4329,7 @@
   {"id":"ADM-SISTEMA-SALUD.e2-965bb1c863a2","es":"COMPLETO","en":"COMPLETE","max_len":40,"locked":false,"n":1,"donde":["app/admin/SistemaSalud.tsx"]},
   {"id":"ADM-SISTEMA-SALUD.e2-9bd7652d7db4","es":"Ninguna llave del llavero tiene fecha de vencimiento","en":"No keychain key has an expiry date","max_len":80,"locked":false,"n":1,"donde":["app/admin/SistemaSalud.tsx"]},
   {"id":"ADM-SISTEMA-SALUD.e2-9caef3b79b0b","es":"Todavía sin mediciones","en":"No measurements yet","max_len":40,"locked":false,"n":1,"donde":["app/admin/SistemaSalud.tsx"]},
+  {"id":"ADM-SISTEMA-SALUD.e2-9cf0673c4818","es":"una foto oculta por la revisión sigue en lo público y no está su copia privada","en":"a photo hidden by review is still public and its private copy is missing","max_len":120,"locked":false,"n":1,"donde":["app/admin/SistemaSalud.tsx"]},
   {"id":"ADM-SISTEMA-SALUD.e2-9d2a1533fb21","es":"PROVEEDORES · SUS LLAVES (SIN VALORES)","en":"PROVIDERS · THEIR KEYS (NO VALUES)","max_len":60,"locked":false,"n":1,"donde":["app/admin/SistemaSalud.tsx"]},
   {"id":"ADM-SISTEMA-SALUD.e2-9eee7b800bcf","es":"Se cambia de hora.","en":"Moved to another time.","max_len":40,"locked":false,"n":1,"donde":["app/admin/SistemaSalud.tsx"]},
   {"id":"ADM-SISTEMA-SALUD.e2-9f35b500bb9c","es":"SIN DATOS","en":"NO DATA","max_len":40,"locked":false,"n":4,"donde":["app/admin/SistemaRespaldos.tsx","app/admin/SistemaSalud.tsx"]},

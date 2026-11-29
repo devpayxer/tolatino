@@ -333,6 +333,19 @@ const enRollback = (cuerpo) => { try { sql(`do $$ declare r text; begin ${cuerpo
       ok(alertaDice(await texto(pt)), 'lo mismo en el teléfono (390)'); await shot(pt, 'u360-purga-foto-alerta-390'); await ct.close(); }
     sql(`update media_deletions set done_at = now() where run_id = ${RAL} and done_at is null`);
     sql(`update media_deletion_alerts set closed_at = now(), close_notified_at = now() where id = ${AAL} and closed_at is null`);
+    // 29 nov (0250 · revisión de Fable de 415550c) · La foto de una purga cuyo archivo usa otra foto viva (la galería del negocio copiada en una novedad)
+    // no sale del almacén: su fila de la purga queda hecha con shared_at y Privacidad no la cuenta como «fuera del almacén» y lo dice. Una corrida con dos
+    // fotos: una salió y la otra se quedó por compartida (lo prueba de verdad huerf9b con purgarCuenta).
+    const USH = sql(`insert into users (phone, first_name, home_city_id, status, is_test) values (null, 'Cuenta borrada', 'hzl', 'deleted', true) returning id`).split('\n')[0];
+    const RSH = sql(`insert into purge_runs (user_id, city_id, delete_at, started_at, tables_n, rows_n, pending_n, businesses_n, media_n, ok, is_test) values ('${USH}', 'hzl', now() - interval '1 day', now(), 10, 20, 0, 0, 2, true, true) returning id`).split('\n')[0];
+    sql(`insert into media_deletions (run_id, url, w, done_at) values (${RSH}, '/medios/n/prueba-d9d-g-${RUN}.jpg', 900, now())`);
+    sql(`insert into media_deletions (run_id, url, w, done_at, shared_at) values (${RSH}, '/medios/n/prueba-d9d-h-${RUN}.jpg', 900, now(), now())`);
+    const compartidaDice = (T) => /FOTOS FUERA DEL ALMACÉN\s+1\b/.test(T) && T.includes('1 foto se quedó en el almacén porque otra foto viva usa el mismo archivo (una copia: la foto de la galería de un negocio en una novedad). Su fila se vació: la persona ya no aparece en ella.');
+    await adm.goto(B + `/admin/usuarios/${USH}?tab=privacidad`); await adm.getByText('BORRADO A LOS 30 DÍAS').first().waitFor();
+    ok(compartidaDice(await texto(adm)), 'Privacidad: la foto que se quedó porque otra foto viva usa su archivo no cuenta como «fuera del almacén» y lo dice (1360)');
+    await shot(adm, 'u360-purga-foto-compartida-1360');
+    { const ct = await ctxTel(b), pt = await ct.newPage(); await entrarComo(pt, ADM); await pt.goto(B + `/admin/usuarios/${USH}?tab=privacidad`); await pt.getByText('BORRADO A LOS 30 DÍAS').first().waitFor();
+      ok(compartidaDice(await texto(pt)), 'lo mismo en el teléfono (390)'); await shot(pt, 'u360-purga-foto-compartida-390'); await ct.close(); }
     // Retención en Configuración (con sus límites).
     await adm.goto(B + '/admin/sistema/configuracion'); await adm.getByText('RETENCIÓN · CUÁNTO SE GUARDA').first().waitFor();
     { const T = await texto(adm); ok(['Escaneos de la puerta · meses con el detalle', 'Foto del documento de un reclamo', 'Búsquedas', 'Descargar mis datos · uno cada', 'Se guardan las conversaciones'].every((x) => T.includes(x)), 'Sistema › Configuración › Retención: las claves nuevas y las que ya corrían, con sus límites'); }

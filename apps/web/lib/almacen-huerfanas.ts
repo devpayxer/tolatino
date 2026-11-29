@@ -1,9 +1,9 @@
 import "server-only";
 import { valores } from "./config";
-import { db } from "./db";
+import { db, tx } from "./db";
 import { Fallos } from "./barrido-uno";
 import { llaveDeUrl, llavePrivada, urlPrivada } from "./fotos-privadas";
-import { borrarObjeto, listarObjetos, mediosListos } from "./medios";
+import { borrarObjeto, existeObjeto, listarObjetos, mediosListos } from "./medios";
 
 /* 29 nov (LAUNCH 9b «Purga 0248: la fila de una foto se da por hecha cuando su lista de llaves está completa, no comprobando el almacén»; 0250) ·
    El barrido de huérfanas: lee el almacén de fotos por prefijo (ListObjectsV2: lib/medios.ts › listarObjetos) y decide cada archivo por sus filas.
@@ -11,7 +11,10 @@ import { borrarObjeto, listarObjetos, mediosListos } from "./medios";
    sandbox) y (b) las variantes que guardarVariantes guarda en la carrera con la purga y no logra sacar (su borrado va con .catch). Por cada archivo:
    - más nuevo que huerfanas_margen_min (Configuración › Retención, una hora como mínimo) → no se toca: puede estar a mitad de una subida;
    - su foto viva (una fila de media SIN purgar que apunta a ese archivo: la fila de su nombre o una copia —«Repetir evento», la foto de la galería en
-     una novedad— que comparte su url) → se queda;
+     una novedad— que comparte su url) → se queda. En n/, una fila retenida u oculta por la revisión automática (rev_llave, en revisión o quitada:
+     fotos-revision.ts, su maestra vive solo en la llave privada) NO hace viva su copia pública: si todas las vivas están así, el archivo público
+     sobra (su borrado al ocultarla va con .catch) y sigue descargable → sale (sacarOculta, bajo el candado de sus filas y solo si su copia privada
+     está; si no hay copia privada, no se borra la única que queda: «sin explicar» y aviso) (revisión de Fable de 415550c);
    - su fila de media_deletions todavía espera → no se toca: la saca su purga (purgar.ts › sacarAnotadas, con sus intentos y su alerta);
    - su foto borrada o purgada (la fila de su nombre con purged_at, o su fila de media_deletions hecha) y ninguna viva → sale del almacén y se anota
      en media_orphans (la llave: un uuid, sin datos de la persona); cuenta en Sistema › Salud;
@@ -38,12 +41,15 @@ const FOTO = new RegExp(`^(n|privado/[oamer]|privado/rev)/(${UUID})(?:\\.jpg|\\.
 export const PRESUPUESTO_MS = 20_000;
 
 /* Lo que se sabe de una fila (media o media_deletions) para decidir. */
-export type FilaFoto = { id: string; url: string; purgada: boolean; rev_llave: string | null };
+export type FilaFoto = { id: string; url: string; purgada: boolean; rev_llave: string | null; status: string };
 export type FilaCola = { media_id: string | null; url: string; rev_llave: string | null; hecha: boolean };
 export type Decision =
-  | { d: "nueva" } | { d: "viva" } | { d: "en_purga" }
+  | { d: "nueva" } | { d: "viva" } | { d: "en_purga" } | { d: "oculta" }
   | { d: "sacar"; motivo: "purgada" | "cola_hecha" }
-  | { d: "sin_explicar"; motivo: "sin_fila" | "otra_llave" | "no_es_foto" };
+  | { d: "sin_explicar"; motivo: "sin_fila" | "otra_llave" | "no_es_foto" | "oculta_sin_copia" };
+
+/* La fila dice que su archivo NO va en lo público: retenida u oculta por la revisión automática (su maestra, solo en rev_llave). */
+export const ocultaPorRevision = (r: Pick<FilaFoto, "rev_llave" | "status">) => r.rev_llave != null && (r.status === "review" || r.status === "removed");
 
 /* La maestra de un archivo de foto (su variante y su copia de la revisión salen de ella) y las urls con que una fila puede apuntarle. */
 export function deLaFoto(clave: string): { fam: string; uuid: string; maestra: string; urls: string[] } | null {
@@ -65,12 +71,32 @@ export function decidir(o: { clave: string; fecha: Date }, ahora: number, margen
   if (!f) return { d: "sin_explicar", motivo: "no_es_foto" };
   const apunta = (r: FilaFoto) => (f.fam === "privado/rev" ? r.rev_llave === f.maestra : llaveDeUrl(r.url) === f.maestra);
   const suyas = filas.filter((r) => r.id === f.uuid || apunta(r));
-  if (suyas.some((r) => !r.purgada && apunta(r))) return { d: "viva" };
+  if (suyas.some((r) => !r.purgada && apunta(r) && (f.fam !== "n" || !ocultaPorRevision(r)))) return { d: "viva" };
   const deLaCola = cola.filter((d) => d.media_id === f.uuid || llaveDeUrl(d.url) === f.maestra || d.rev_llave === f.maestra);
   if (deLaCola.some((d) => !d.hecha)) return { d: "en_purga" };
+  // En n/: las filas vivas que apuntan a este archivo están todas retenidas u ocultas: lo público sobra (lo saca sacarOculta, con sus comprobaciones).
+  if (f.fam === "n" && suyas.some((r) => !r.purgada && apunta(r))) return { d: "oculta" };
   if (suyas.some((r) => r.purgada)) return { d: "sacar", motivo: "purgada" };
   if (deLaCola.some((d) => d.hecha)) return { d: "sacar", motivo: "cola_hecha" };
   return { d: "sin_explicar", motivo: suyas.length ? "otra_llave" : "sin_fila" };
+}
+
+/* La copia pública (n/) de una foto retenida u oculta por la revisión automática: sale SOLO bajo el candado de sus filas (la de su nombre y las copias
+   que comparten su url, «for update»), si TODAS las vivas siguen ocultas (ocultaPorRevision) y su copia privada (rev_llave) está en el almacén. Publicarla
+   (fotos-revision.ts › aVisible) toma el candado de su fila ANTES de volver a escribir la maestra pública: o espera a que esto termine (y la vuelve a
+   escribir de la copia privada, que aquí no se toca), o terminó antes (y aquí ya no está oculta: «cambio», no se saca). Sin copia privada no se borra la
+   única que queda: «sin_copia» (sin explicar, con aviso). La maestra y cada variante pasan por aquí por su cuenta. */
+export async function sacarOculta(clave: string, f: { uuid: string; urls: string[] }): Promise<"sacada" | "cambio" | "sin_copia"> {
+  const url = f.urls[0]!;
+  return tx(async (c) => {
+    const a = (await c.query<FilaFoto>(`select id::text, url, purged_at is not null as purgada, rev_llave, status from media where id = $1::uuid for update`, [f.uuid])).rows;
+    const b = (await c.query<FilaFoto>(`select id::text, url, purged_at is not null as purgada, rev_llave, status from media where url = $1 and url like '/medios/%' and strpos(url, id::text) = 0 for update`, [url])).rows;
+    const vivas = [...a, ...b].filter((r) => !r.purgada && r.url === url);
+    if (!vivas.length || vivas.some((r) => !ocultaPorRevision(r))) return "cambio";
+    for (const k of new Set(vivas.map((r) => r.rev_llave!))) if (!(await existeObjeto(k))) return "sin_copia";
+    await borrarObjeto(clave);
+    return "sacada";
+  });
 }
 
 /* Las filas de una página de archivos, por tandas contra índices: media por su llave primaria (la id del nombre), las copias públicas por su url
@@ -80,8 +106,8 @@ export async function filasDe(claves: string[]): Promise<{ filas: FilaFoto[]; co
   if (!fs.length) return { filas: [], cola: [] };
   const uuids = [...new Set(fs.map((x) => x.uuid))], urls = [...new Set(fs.flatMap((x) => x.urls))], publicas = urls.filter((u) => u.startsWith("/medios/"));
   // Una detrás de otra (son lecturas por índice de milisegundos): el barrido no toma cuatro conexiones del pool cada minuto.
-  const a = await db().query<FilaFoto>(`select id::text, url, purged_at is not null as purgada, rev_llave from media where id = any ($1::uuid[])`, [uuids]);
-  const b = await db().query<FilaFoto>(`select id::text, url, purged_at is not null as purgada, rev_llave from media where url = any ($1::text[]) and url like '/medios/%' and strpos(url, id::text) = 0`, [publicas]);
+  const a = await db().query<FilaFoto>(`select id::text, url, purged_at is not null as purgada, rev_llave, status from media where id = any ($1::uuid[])`, [uuids]);
+  const b = await db().query<FilaFoto>(`select id::text, url, purged_at is not null as purgada, rev_llave, status from media where url = any ($1::text[]) and url like '/medios/%' and strpos(url, id::text) = 0`, [publicas]);
   const c = await db().query<FilaCola>(`select media_id::text, url, rev_llave, done_at is not null as hecha from media_deletions where media_id = any ($1::uuid[]) and media_id is not null`, [uuids]);
   const d = await db().query<FilaCola>(`select media_id::text, url, rev_llave, done_at is not null as hecha from media_deletions where url = any ($1::text[])`, [urls]);
   return { filas: [...a.rows, ...b.rows], cola: [...c.rows, ...d.rows] };
@@ -142,11 +168,18 @@ export async function barrerHuerfanas(o: OpcionesHuerfanas = {}): Promise<ResHue
       else if (dec.d === "sin_explicar") { sin.push({ k: x.clave, r: dec.motivo, b: x.bytes, f: x.fecha }); if (antes !== "sin_explicar") n.sinExplicar++; }
       else {
         // Sale del almacén y queda anotada en el acto (una por una: si el proceso se corta, lo hecho ya está anotado). El almacén que no deja: «por sacar».
+        // «oculta»: la copia pública de una foto retenida u oculta, por sacarOculta (bajo el candado de sus filas; puede volver «cambio» o «sin_copia»).
         let codigo = "otro error";
-        const ok = await B.uno(x.clave, async () => {
-          try { await borrarObjeto(x.clave); } catch (e) { codigo = /^almacenamiento \d{3}\b/.exec(String((e as Error)?.message ?? e))?.[0] ?? codigo; throw e; }
-          return true;
+        const r = await B.uno(x.clave, async () => {
+          try {
+            if (dec.d === "oculta") return await sacarOculta(x.clave, f!);
+            await borrarObjeto(x.clave);
+            return "sacada" as const;
+          } catch (e) { codigo = /^almacenamiento \d{3}\b/.exec(String((e as Error)?.message ?? e))?.[0] ?? codigo; throw e; }
         });
+        if (r === "cambio") { n.vivos++; if (antes === "sin_explicar") explicadas.push(x.clave); ultima = x.clave; hechos++; continue; }
+        if (r === "sin_copia") { sin.push({ k: x.clave, r: "oculta_sin_copia", b: x.bytes, f: x.fecha }); if (antes !== "sin_explicar") n.sinExplicar++; ultima = x.clave; hechos++; continue; }
+        const ok = r === "sacada";
         if (ok) { n.sacados++; n.bytes += x.bytes; } else n.fallidos++;
         await db().query(
           `insert into media_orphans (key, state, reason, bytes, object_at, first_pass_id, last_pass_id, removed_at, last_error)
@@ -154,7 +187,7 @@ export async function barrerHuerfanas(o: OpcionesHuerfanas = {}): Promise<ResHue
            on conflict (key) do update set state = excluded.state, reason = excluded.reason, bytes = excluded.bytes, object_at = excluded.object_at, last_pass_id = excluded.last_pass_id,
              last_seen_at = now(), removed_at = excluded.removed_at, resolved_at = null, last_error = excluded.last_error`,
           // Del error, solo su código («almacenamiento 503»): el texto del almacén puede traer la llave y más.
-          [x.clave, ok ? "sacada" : "por_sacar", dec.motivo, x.bytes, x.fecha, p.id, ok ? null : `${codigo}: se reintenta al volver a verlo`]);
+          [x.clave, ok ? "sacada" : "por_sacar", dec.d === "oculta" ? "oculta" : dec.motivo, x.bytes, x.fecha, p.id, ok ? null : `${codigo}: se reintenta al volver a verlo`]);
       }
       ultima = x.clave; hechos++;
     }

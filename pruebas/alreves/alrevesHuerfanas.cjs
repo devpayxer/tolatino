@@ -15,6 +15,7 @@ const casos = [
   [M, '  const canon = [metodo, u.pathname, q, ', '  const canon = [metodo, u.pathname, "", ', 'firmar: la consulta va en la petición canónica de SigV4'],
   [M, '  if (q) u.search = q;', '  if (q) u.search = new URLSearchParams(consulta).toString();', 'firmar: la consulta va en la petición canónica de SigV4'],
   [M, "encodeURIComponent(s).replace(/[!'()*]/g, ", "encodeURIComponent(s).replace(/[!']/g, ", 'consultaCanonica codifica cada par como pide RFC 3986'],
+  [M, '  if (!/<\\/ListBucketResult>\\s*$/.test(texto) || !/<IsTruncated>(?:true|false)<\\/IsTruncated>/.test(texto)) throw new Error("almacenamiento: la lista llegó cortada (sin su cierre)");\n', '', 'listarObjetos lanza si la lista llegó cortada'],
   [M, '  if (o.token) { if (o.token.length > 1024 || /[\\u0000-\\u001f\\u007f]/.test(o.token)) throw new Error("token inválido"); q["continuation-token"] = o.token; }',
     '  if (o.token) { q["marker"] = o.token; }', 'listarObjetos: ListObjectsV2 (list-type=2)'],
   // (2) Cada prefijo de fotos: uno que falta, o una ruta nueva que guarda fotos donde el barrido no mira.
@@ -23,7 +24,12 @@ const casos = [
   [RC, 'clave = `privado/r/${id}.jpg`', 'clave = `privado/x/${id}.jpg`', 'una foto se guarda bajo «privado/x/»'],
   // decidir: la edad primero; lo vivo gana (también la copia); lo que espera su purga; lo desconocido nunca se saca.
   [A, '  if (ahora - o.fecha.getTime() < margenMs) return { d: "nueva" };\n  const f = deLaFoto(o.clave);', '  const f = deLaFoto(o.clave);\n  if (ahora - o.fecha.getTime() < margenMs) return { d: "nueva" };', 'decidir mira la edad ANTES que nada'],
-  [A, '  if (suyas.some((r) => !r.purgada && apunta(r))) return { d: "viva" };', '  if (suyas.some((r) => r.id === f.uuid && !r.purgada && apunta(r))) return { d: "viva" };', 'decidir: una foto viva'],
+  [A, '  if (suyas.some((r) => !r.purgada && apunta(r) && (f.fam !== "n" || !ocultaPorRevision(r)))) return { d: "viva" };', '  if (suyas.some((r) => r.id === f.uuid && !r.purgada && apunta(r) && (f.fam !== "n" || !ocultaPorRevision(r)))) return { d: "viva" };', 'decidir: una foto viva'],
+  // Revisión de Fable de 415550c · Una retenida u oculta no hace viva su copia pública; sacarOculta, bajo candado y con su copia privada.
+  [A, '  if (suyas.some((r) => !r.purgada && apunta(r) && (f.fam !== "n" || !ocultaPorRevision(r)))) return { d: "viva" };', '  if (suyas.some((r) => !r.purgada && apunta(r))) return { d: "viva" };', 'decidir: una foto viva'],
+  [A, '  if (f.fam === "n" && suyas.some((r) => !r.purgada && apunta(r))) return { d: "oculta" };\n', '', 'es «oculta» (sigue descargable) y la saca sacarOculta'],
+  [A, '    for (const k of new Set(vivas.map((r) => r.rev_llave!))) if (!(await existeObjeto(k))) return "sin_copia";\n', '', 'sacarOculta saca la copia pública solo bajo el candado'],
+  [A, 'from media where id = $1::uuid for update`', 'from media where id = $1::uuid`', 'sacarOculta saca la copia pública solo bajo el candado'],
   [A, '  if (deLaCola.some((d) => !d.hecha)) return { d: "en_purga" };\n', '', 'decidir: lo que espera su purga'],
   [A, '  return { d: "sin_explicar", motivo: suyas.length ? "otra_llave" : "sin_fila" };', '  return { d: "sacar", motivo: "purgada" };', 'decidir: lo que ninguna fila explica'],
   [A, '  if (!f) return { d: "sin_explicar", motivo: "no_es_foto" };', '  if (!f) return { d: "sacar", motivo: "purgada" };', 'decidir: lo que ninguna fila explica'],

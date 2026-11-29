@@ -65,7 +65,8 @@ export function SistemaSalud({ d, l, editar }: { d: DatosSalud; l: L; editar: bo
   const mb = (b: number) => (b < 1048576 ? `${Math.round(b / 1024).toLocaleString(loc)} KB` : `${(b / 1048576).toLocaleString(loc, { maximumFractionDigits: 1 })} MB`);
   const nRev = (n: number) => E2(`${n} ${n === 1 ? "revisado" : "revisados"}`, `${n} checked`), nSac = (n: number) => E2(`${n} ${n === 1 ? "sacado" : "sacados"}`, `${n} removed`);
   const MOT_H: Record<string, string> = { sin_fila: E2("ninguna fila con su nombre", "no row with its name"), otra_llave: E2("su fila vive pero apunta a otro archivo", "its row is live but points to another file"),
-    no_es_foto: E2("el nombre no es el de una foto", "the name is not a photo’s") };
+    no_es_foto: E2("el nombre no es el de una foto", "the name is not a photo’s"),
+    oculta_sin_copia: E2("una foto oculta por la revisión sigue en lo público y no está su copia privada", "a photo hidden by review is still public and its private copy is missing") };
   const pc = hu.pasadaCompleta, ul = hu.ultima;
   B.push({ type: "rows", k: E2("ALMACÉN DE FOTOS · ARCHIVOS SIN SU FOTO", "PHOTO STORAGE · FILES WITHOUT THEIR PHOTO"), cols: desk ? "repeat(auto-fill,minmax(320px,1fr))" : undefined, items: [
     { key: "huerf-sacados", icon: "trash", ibg: hu.porSacar ? "rgba(138,90,0,.12)" : "rgba(0,168,143,.12)", t: E2(`Sacados: ${hu.sacados}`, `Removed: ${hu.sacados}`),

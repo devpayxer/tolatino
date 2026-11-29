@@ -6735,3 +6735,11 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   hora). En el sandbox puede salir «Sin explicar» con archivos de pruebas viejas: es lo esperado (no se borran). Queda en LAUNCH: decidir si dos restos
   que hoy salen como «sin explicar» (la copia de revisión de una foto ya aprobada, y la versión pública de una foto que pasó a privada) se sacan solos, y
   si quieres un botón para sacar a mano lo sin explicar.
+- **Borrar una cuenta ya no rompe la foto de un negocio, y una foto oculta deja de poder bajarse (29 nov, hecho por Opus, revisado por Fable):** (1) si
+  alguien publicaba una novedad de un negocio con una foto de la galería del negocio y después se borraba su cuenta, a los 30 días se borraba también
+  el archivo de esa foto de la galería (la foto del negocio quedaba rota). Ahora, si otra foto viva usa el mismo archivo, el archivo se queda; la
+  persona igual desaparece de su fila. Usuarios 360° › Privacidad lo dice: «1 foto se quedó en el almacén porque otra foto viva usa el mismo archivo…».
+  (2) Si al ocultar una foto (retenida por la revisión o por reportes) el sistema no lograba quitar su archivo público, la foto seguía pudiéndose bajar
+  por su dirección; ahora el barrido del almacén la quita sola (solo si su copia privada está guardada; si no, avisa). **Qué mirar (teléfono y
+  computadora):** en pruebas, Usuarios 360° › Privacidad de una cuenta borrada con una foto compartida: la nota azul y «FOTOS FUERA DEL ALMACÉN» sin
+  contarla (van las capturas de la prueba).

@@ -4281,12 +4281,28 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       cae), al revés `alrevesHuerfanas`, prueba nueva `huerf9b` (las ramas, el cursor, el aviso, las mismas consultas con 200 archivos que con uno, y
       contra Garage de verdad) y `datos9d` (Salud y Retención en 390 y 1360). El índice parcial de media se construye dentro de la transacción de la
       0250: medido aquí con 2 M de filas, 1,07 s (las escrituras en media esperan eso, como 0195/0197/0210).
+      _Revisión de Fable de 415550c (29 nov, Opus):_ (1) una foto retenida u oculta por la revisión automática (rev_llave, en revisión o quitada) ya no
+      hace «viva» su copia pública en `n/`: esa copia sigue descargable si su borrado al ocultarla falló (`quitarDeLoPublico` va con `.catch`); sale por
+      `sacarOculta`, bajo el candado de todas sus filas (`for update`; `aVisible` toma el de su fila antes de volver a escribir la maestra pública) y solo
+      si su copia privada está en el almacén; sin copia privada no se borra (sería la única): «sin explicar» y aviso. (2) `listarObjetos` lanza si la
+      lista llegó cortada (sin `</ListBucketResult>` o sin IsTruncated): ya no se toma por el fin del prefijo. (4) El comentario de la 0250 cita el 1,07 s
+      medido. (5) **La purga de una cuenta borraba un archivo COMPARTIDO** (reproducido en huerf9b antes del arreglo): la foto de la galería de un negocio
+      copiada en una novedad de quien se purga (`lib/novedades.ts`: otra fila `post` con la MISMA url) entraba en `fotosDe` y `sacarAnotadas` borraba el
+      archivo de la galería (otra cuenta, fila viva). Ahora `sacarAnotadas` mira `archivoEnUso` (por la llave primaria y por las copias) antes de borrar;
+      la fila queda hecha con `media_deletions.shared_at` (0250) y Privacidad no la cuenta como «fuera del almacén» y lo dice. Guardián
+      `purgaNoSacaLoCompartido` (también: quien borra fotos con sus variantes dice por qué no rompe una copia), al revés `alrevesCompartido`. (3) La
+      copia de revisión que sobra tras aprobar no se saca sola: ver la línea de abajo.
 - [ ] **→ 9b** · **Barrido de huérfanas: lo que queda «sin explicar» con su fila viva (29 nov, Opus; de la línea de arriba):** el barrido no borra lo
       que ninguna fila explica, y en eso caen también dos restos que el código conoce: la copia de revisión `privado/rev/<uuid>.jpg` de una foto ya
-      publicada que `despuesDePublicar` no logró sacar (su borrado va con `.catch`; la fila vive con `rev_llave` nula) y los `n/<uuid>.*` de una foto
-      que `moverAPrivada` (F3) pasó a `privado/o/` y no terminó de sacar (la fila vive y apunta a la privada). Salen como «su fila vive pero apunta a otro
-      archivo» y avisan una vez por pasada. Decidir si esos dos casos se sacan (la fila los explica como restos) o se siguen dejando; y si el equipo
-      puede sacar a mano lo sin explicar desde Sistema › Salud (hoy no hay botón: borrar lo desconocido no tiene vuelta atrás).
+      publicada que `despuesDePublicar` / `despuesDePersona` no lograron sacar (su borrado va con `.catch`; la fila vive, visible, con `rev_llave` nula)
+      y los `n/<uuid>.*` de una foto que `moverAPrivada` (F3) pasó a `privado/o/` y no terminó de sacar (la fila vive y apunta a la privada). Salen como
+      «su fila vive pero apunta a otro archivo» y avisan una vez por pasada. **La copia de revisión NO se saca sola** (revisión de Fable de 415550c, punto
+      3): no es seguro. Ocultar una foto por reportes (`fotos-revision.ts`, capa 3) escribe `privado/rev/<uuid>.jpg` desde la maestra pública ANTES de
+      tomar ningún candado de sus filas; un barrido que la diera por sobrante (fila visible, `rev_llave` nula) podría borrarla justo después de que la
+      capa 3 la escribiera y antes de que marque las filas ocultas, y después la capa 3 saca la pública: la foto se quedaría sin ninguna copia. Para
+      sacarla sola haría falta que la capa 3 tome el candado de la fila (`for update`) antes de escribir la copia privada (como hace `aVisible` al
+      publicar) y que el barrido la saque bajo ese mismo candado. Decidir eso; si esos restos de `moverAPrivada` se sacan; y si el equipo puede sacar a
+      mano lo sin explicar desde Sistema › Salud (hoy no hay botón: borrar lo desconocido no tiene vuelta atrás).
 - [x] **→ 9q** · **Cobros 0245: lo que dejó la revisión de Fable (29 nov, de a6998cf; sube sin esto):** (2) si el proceso se corta entre crear la verificación y mandar su aviso (`verificacionNueva`), el aviso `plan_verify`/`renta_verify_tarde` tarda hasta 15 min (la primera pasada del barrido excluye la intención con verificación viva y la segunda la toma a los 15 min sin mirar): que la segunda pasada tome también las que no tienen evento `verify_requested` aunque estén dentro de los 15 min. Notas para decidir: el cliente que dejó la tarjeta equivocada en el plan queda hasta 12 h sin poder cambiarla (la hoja no tiene «no lo voy a confirmar»; al vencer cuenta un fallo): ¿dejarle rechazar la verificación?; el tope de 100 miradas por vuelta da ~1 500 verificaciones por ciclo de 15 min (con más, cada una se mira menos seguido; confirmar y vencer no dependen de esa mirada); el plan cuyo negocio no tiene cuenta de cobro sigue contando como «tu banco rechazó» (¿fallo del cliente o texto propio?). Hecho en la misma revisión: el cierre en el acto del cobro del mes al cancelar, pausar o saltar va con `catch` (la persona no ve un error si falla; el barrido lo retoma).
       _hecho (29 nov, Opus):_ (2) la segunda pasada de `barrerCobrosFuera` toma también, primero y sin esperar `MIRAR_BANCO_MIN`, la verificación viva que sigue
       sin su marca (`AVISADA_SQL`: el evento `verify_requested` o, sin operación, notif_once «pat_verifica:<pi>»); su flujo no le pregunta a Stripe por eso
