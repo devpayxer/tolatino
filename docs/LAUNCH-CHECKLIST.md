@@ -4345,7 +4345,7 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       que el barrido termina —purgarVencidas real—, la de antes de la marca, y que con la app nueva no queda ninguna señalada; 4b nueva: votar, reportar
       una reseña y una publicación de su fusionada con las funciones reales de la app, y quien aplicó la fusión reportando aparte). Ayuda:
       admin-privacidad, resenas, comunidad-comentar-votar-y-encuestas y comunidad-reportar-y-apelar (ES/EN).
-- [ ] **→ 9b** · **Fusión 0254: lo que dejó la revisión de Fable (29 nov, de 9440fc1; sube sin esto).** Hecho en la misma revisión: (M1)
+- [x] **→ 9b** · **Fusión 0254: lo que dejó la revisión de Fable (29 nov, de 9440fc1; sube sin esto).** Hecho en la misma revisión: (M1)
       `purgarFusionadasSueltas` lanza si `purgarFusionadasDe` no purgó ninguna (la señalada ya no queda para siempre ocupando el cupo sin que nada lo
       diga; la tarea sale fallida y dice cuál) y salta la que ya purgó su misma raíz en la vuelta (en cadena); (M2) `com_votos_fusion*` toman los
       candados `pts:<cuenta>` en orden de id, como `pts_revertir_objetivo` (sin el interbloqueo teórico con moderación); (f) `huerf9b` toma
@@ -4354,12 +4354,21 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       de la 0254): un tercero X vota la publicación de D, la fusión la pasa a H y X quita su voto: `puntos.ts:43` revierte en H (`t.autor`), no
       encuentra el asiento (está en D) y D conserva los puntos. Arreglo: revertir en la cuenta que recibió el asiento (buscarlo por su referencia en
       toda la persona), como ya hace `pts_revertir` con la persona en la fusión.
+      _hecho (29 nov, Opus, 0256):_ M3: `lib/puntos.ts › revertir` llama a `pts_revertir_persona(uid, rk, rid, porque)` (0256): `pts_revertir` en cada
+      cuenta de la persona del autor de ahora (`sus_cuentas(cuenta_que_queda(uid))`, en cadena), en orden de id (los candados `pts:<cuenta>` como
+      `pts_revertir_objetivo` y `com_votos_fusion`); cada cadena revierte solo su último asiento positivo, así que la referencia se revierte una vez.
+      Cubre quitar o cambiar el voto (`puntosDelVoto`) y cambiar la mejor respuesta (`puntosMejorRespuesta`, la misma clase: el comentario que pasó a
+      otra cuenta). Guardián `fusionSigueALaPersona` (y nadie de la app llama a `pts_revertir` de una sola cuenta); fusion9b 4b con `votar` y
+      `meSirvio` reales: X vota lo de E (fusionada en D) y lo de D y marca la respuesta de D; E → D → H; X quita sus votos y cambia de respuesta: se
+      revierte en E y en D (H sin asientos); X vuelve a votar (recibe H) y lo quita: se revierte en H y lo de D no se toca otra vez. Al revés en
+      `alreves9bfusion`.
 - [ ] **→ 9b** · **Fusión 0254: lo que queda (29 nov, Opus; sube sin esto):** (1) **La misma persona en otros sitios** (la clase de «lo propio» con la
       cuenta fusionada; hoy solo votar y reportar miran a toda la persona): la cuenta que queda puede seguir a su fusionada (`follows_antes` compara la
       misma cuenta), marcar como «me sirvió» un comentario que se quedó en su fusionada (`com_posts_mejor`) y marcar «útil» una reseña de su fusionada (no
       cuenta: `reviews_utiles`, pero la app lo deja). Y `CON_LA_OTRA` decide «queda» solo con la cuenta que queda (`$2`), no con sus fusionadas de antes:
       en cadena, la publicación de D que G (fusionada en H) reportó u ocultó pasa a H (su voto ya no cuenta: 0254), y queda «reportada» por la misma
-      persona. Decidir si se cierran con `cuenta_que_queda` (mensajes ES/EN) o se dejan así. (2) Los «coi» de antes de la 0254 (solo el sandbox) siguen a
+      persona. Decidir si se cierran con `cuenta_que_queda` (mensajes ES/EN) o se dejan así. _(1) hecho (29 nov, Opus, 0256; abajo «Fusión 0256: lo que
+      queda»)_: cerrado en todos los sitios con `cuenta_que_queda` (DECISIÓN TOMADA en REVISION). (2) Los «coi» de antes de la 0254 (solo el sandbox) siguen a
       nombre de quien aplicó la fusión: esa persona sigue viendo esa reseña «reportada» y no la puede reportar aparte (no se migraron: tocaría
       content_reports a mano). (3) La transacción de la purga es UNA para toda la persona (la cuenta y sus fusionadas): con 125 202 filas, 5–13 s
       (medido arriba), lo mismo que si estuvieran en una sola cuenta; la purga de una persona muy grande puede pasar de lo que aguanta una vuelta del
@@ -4367,6 +4376,21 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       fusionada en su transacción, la marca de la raíz al final). (4) Durante el despliegue, la app anterior deja votar lo de la otra cuenta hasta la
       base, que lo rechaza con un error genérico (no su mensaje): solo en esa ventana. (5) `alreves9bfusion` pasó de 165 s a ~303 s aquí (215 casos;
       los nuevos de la base corren fusion9b hasta la 2b o la 4b): volver a medirlo en el CI y regenerar `pruebas/reparto-alreves.json` (no se edita a mano).
+- [ ] **→ 9b** · **Fusión 0256: lo que queda (29 nov, Opus; sube sin esto):** hecho en la 0256 (la DECISIÓN TOMADA de REVISION): la persona entera al
+      seguir (`follows_antes` y `lib/vecinos.ts › seguir`), al bloquear y silenciar (solo la app: `user_blocks` no tiene disparador y su `check (user_id <>
+      target_user_id)` no puede mirar la persona), en la mejor respuesta (`com_posts_mejor` y `meSirvio`), en «útil» (solo la app: `review_helpful` no tiene
+      disparador; `reviews_utiles` ya no cuenta esa marca), en el autor nuevo de la fusión (`com_autor_antes`) y en `CON_LA_OTRA` (la que queda y sus
+      fusionadas de antes, la que se va y las suyas). Queda: (1) **Los sitios del equipo de la misma clase**, revisados y no cerrados: «nadie decide su
+      propia apelación» (`appeals_antes`), «nadie ajusta sus propios puntos / sus propias monedas / su propio rango» (0102, 0103) y «No puedes sancionar tu
+      propia cuenta» (`acciones-usuarios.ts`, `acciones-confianza.ts`) comparan la misma cuenta. Una cuenta del equipo no se fusiona (fusionar lo rechaza):
+      solo alcanza a quien entró al equipo DESPUÉS de que le juntaran una cuenta. Sancionar a su fusionada ya falla (`aplicarSancion`); los puntos, las
+      monedas y el rango de una fusionada no llegan a la cuenta que queda (no se mueven); la apelación de una fusionada (de algo oculto antes de juntarlas)
+      sí la podría decidir. Decidir si se cierran con `cuenta_que_queda` (base y app). (2) **Lo que ya estaba**: los seguimientos de la cuenta que queda a
+      su fusionada que dejaron las fusiones (0244: «salvo la que queda misma») y la mejor respuesta de su otra cuenta marcada antes de juntarlas siguen
+      ahí (nada se borra; la base solo rechaza lo nuevo). (3) **Durante el despliegue**, la fusión de la app anterior entre dos personas que ya tenían
+      cuentas juntadas y se relacionaban (G votó, reportó o respondió mejor algo de D, o D seguía a G) falla entera y limpia (`follows_antes` /
+      `com_autor_antes`) hasta la app nueva; su «Me sirvió» a la respuesta de su otra cuenta sale como un error sin texto. (4) **Medir** en el CI la
+      duración de `alreves9bfusion` con sus casos nuevos y regenerar `pruebas/reparto-alreves.json` (no se edita a mano).
 - [ ] **→ 9b** · **huerf9b salió 42/56 dos veces seguidas sin que se reprodujera (29 nov, Opus, al cerrar la 0254):** en la base propia del encargo,
       justo después de reconstruir el servidor y correr datos9d (18:29 UTC), las vueltas 1 y 2 de la sección 2 no abrieron su pasada (la última pasada
       que leyó la prueba era la de datos9d: «null…; 3 revisadas») y fallaron 14 comprobaciones encadenadas. Después, 56/56 cuatro veces: con el código de

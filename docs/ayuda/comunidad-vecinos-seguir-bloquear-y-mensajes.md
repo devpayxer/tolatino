@@ -64,6 +64,7 @@ nov 2026. Audiencia: vecino. Tema: comunidad._
 | Creas tu cuenta desde un pedido o una cita | Terminas en tu nombre y sigues con el pedido; la bienvenida la haces al entrar a la Comunidad. |
 | Abres el perfil de alguien que te bloqueó (o que no existe) | «No encontramos a este vecino» (lo mismo en los dos casos). |
 | Abres el perfil de alguien que bloqueaste | «Bloqueaste a {nombre}» con **Desbloquear**. |
+| Sigues, bloqueas o silencias a tu otra cuenta (la que To'Latino juntó con esta) | «Esa es tu otra cuenta, la que To'Latino juntó con esta: no se sigue.» (o «…: no se bloquea.» / «…: no se silencia.»). Es tu misma persona; no se guarda nada. |
 | Le escribes a alguien que no te sigue | «Solo le escribes a quien te sigue.» y no hay caja para escribir. |
 | Escribes un teléfono en un mensaje | «Por seguridad, sin teléfonos en los mensajes.»; no se envía. |
 | Empiezas la conversación 11 del día | «Ya empezaste 10 conversaciones hoy. Sigue mañana.» |
@@ -161,6 +162,7 @@ nov 2026. Audiencia: vecino. Tema: comunidad._
 | You create your account from an order or an appointment | You end on your name and continue with the order; you do the welcome when you enter the Community. |
 | You open the profile of someone who blocked you (or who does not exist) | «We could not find this neighbor» (the same in both cases). |
 | You open the profile of someone you blocked | «You blocked {name}» with **Unblock**. |
+| You follow, block or mute your other account (the one To'Latino merged into this one) | «That's your other account, the one To'Latino merged into this one: you can't follow it.» (or «…: you can't block it.» / «…: you can't mute it.»). It is you; nothing is saved. |
 | You write to someone who does not follow you | «You can only message people who follow you.» and there is no box to write in. |
 | You type a phone number in a message | «For your safety, no phone numbers in messages.»; it is not sent. |
 | You start conversation 11 of the day | «You already started 10 conversations today. Continue tomorrow.» |

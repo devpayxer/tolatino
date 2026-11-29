@@ -89,11 +89,18 @@ export async function publicacionesDe(viewer: string, autor: string, cursor: str
   return { pubs: await armar(filas, viewer), mas: L.length > 20 ? filas.at(-1)!.cur_pf : null };
 }
 
+/* 29 nov (0256 · LAUNCH 9b «Fusión 0254: lo que queda», (1)) · Su otra cuenta: la que To'Latino juntó con esta (en cadena: cuenta_que_queda de las dos
+   es la misma). No se sigue, ni se bloquea, ni se silencia: es ella misma (la base tampoco deja seguirla: follows_antes). Se mira ANTES de ver si la
+   persona es visible (una cuenta fusionada no se ve en la Comunidad) y solo dice algo de las cuentas de quien pide. Guardián fusionSigueALaPersona. */
+const suOtraCuenta = async (c: Pick<PoolClient, "query">, userId: string, target: string) =>
+  !!(await c.query<{ s: boolean | null }>(`select cuenta_que_queda($2::uuid) = cuenta_que_queda($1::uuid) as s`, [userId, target])).rows[0]?.s;
+
 /* ── Seguir ── */
 export async function seguir(userId: string, target: string): Promise<Res<{ sigues: boolean }>> {
   if (!UUID.test(target) || target === userId) return NO_ESTA();
   const r = await tx(async (c) => {
     if (!(await enComunidad(userId, c)).ok) return ENTRA_COM();
+    if (await suOtraCuenta(c, userId, target)) return no("Esa es tu otra cuenta, la que To'Latino juntó con esta: no se sigue.", "That's your other account, the one To'Latino merged into this one: you can't follow it.");
     const t = await personaVisible(c, userId, target);
     if (!t) return NO_ESTA();
     const ins = await c.query(`insert into follows (follower_user_id, target_kind, target_id) values ($1, 'user', $2) on conflict do nothing`, [userId, target]);
@@ -124,11 +131,15 @@ export async function bloquear(userId: string, target: string): Promise<Res> {
   if (!UUID.test(target) || target === userId) return NO_ESTA();
   const u = (await db().query(`select 1 from users where id = $1`, [target])).rowCount;
   if (!u) return NO_ESTA();
+  // 29 nov (0256) · Su otra cuenta no se bloquea (es ella misma: nadie se bloquea a sí mismo).
+  if (await suOtraCuenta(db(), userId, target)) return no("Esa es tu otra cuenta, la que To'Latino juntó con esta: no se bloquea.", "That's your other account, the one To'Latino merged into this one: you can't block it.");
   await db().query(`insert into user_blocks (user_id, target_user_id, kind) values ($1, $2, 'block') on conflict (user_id, target_user_id, kind) where removed_at is null do nothing`, [userId, target]);
   return { ok: true };
 }
 export async function silenciar(userId: string, target: string): Promise<Res> {
   if (!UUID.test(target) || target === userId) return NO_ESTA();
+  // 29 nov (0256) · Su otra cuenta no se silencia (antes de personaVisible: una cuenta fusionada no se ve y salía «No encontramos a este vecino»).
+  if (await suOtraCuenta(db(), userId, target)) return no("Esa es tu otra cuenta, la que To'Latino juntó con esta: no se silencia.", "That's your other account, the one To'Latino merged into this one: you can't mute it.");
   if (!(await personaVisible(db(), userId, target))) return NO_ESTA();
   await db().query(`insert into user_blocks (user_id, target_user_id, kind) values ($1, $2, 'mute') on conflict (user_id, target_user_id, kind) where removed_at is null do nothing`, [userId, target]);
   return { ok: true };

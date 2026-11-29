@@ -14152,7 +14152,8 @@ const guardianes = {
       ["com_comments.author_user_id", "content_reports", "reportar lo propio"], ["com_comments.author_user_id", "com_hidden_for", "ocultar lo propio"], ["recommendations.by_user_id", "business_id", "recomendar su propio negocio"]];
     for (const [k, n, que] of REGLAS) { const c = CL[k]?.columnas?.[n] ?? CL[k]?.encima?.[n]; if (!c || !("queda" in c)) falla(G, F, 0, `CON_LA_OTRA: ${k} → ${n} se queda en la fusionada (${que}); sin eso la fusión deja una fila que la app no permite`); }
     const fq = (CL["follows.follower_user_id"]?.columnas?.target_id?.queda ?? "").replace(/\s+/g, " ");
-    if (!/x\.target_id = \$2::text/.test(fq) || !/com_bloqueados\(\$2::uuid, x\.target_id::uuid\)/.test(fq)) falla(G, F, 0, "CON_LA_OTRA: un seguimiento se queda si sigue a la cuenta que queda (x.target_id = $2) o a alguien con quien ella tiene un bloqueo (com_bloqueados)");
+    // 29 nov (0256) · «la cuenta que queda» es la persona entera: la que queda y sus fusionadas de antes, y la que se va con las suyas (fusionSigueALaPersona).
+    if (!/x\.target_id = any \(sus_cuentas\(\$2::uuid\) \|\| sus_cuentas\(x\.follower_user_id\)\)/.test(fq) || !/com_bloqueados\(\$2::uuid, x\.target_id::uuid\)/.test(fq)) falla(G, F, 0, "CON_LA_OTRA: un seguimiento se queda si sigue a alguien de la persona (la cuenta que queda, la que se va y sus fusionadas de antes: x.target_id = any (sus_cuentas($2) || sus_cuentas(x.follower_user_id))) o a alguien con quien la que queda tiene un bloqueo (com_bloqueados)");
     for (const [k, v] of Object.entries(CL)) for (const [n, c] of [...Object.entries(v.columnas ?? {}), ...Object.entries(v.encima ?? {})]) {
       if ("queda" in c) {
         if (!/\$2::/.test(c.queda) || /\$1\b|\$[3-9]|;|--|\/\*/.test(c.queda) || !/\bx\./.test(c.queda)) falla(G, F, 0, `CON_LA_OTRA: ${k} → ${n}: la condición es sobre la fila (x) y la cuenta que queda ($2), sin otros parámetros, «;» ni comentarios`);
@@ -14225,7 +14226,12 @@ const guardianes = {
      (5) La exportación (datosDeCuenta) recorre fusionadas_en con las MISMAS consultas por persona, cada fusionada en su carpeta y sin sus partes
          vacías (siHay, que armarZip respeta); la purga (purgarCuenta) purga primero cada fusionada sin purgar, con candado y por purgarUna (sus fotos
          fuera antes), y lo que les quede pendiente cuenta en la corrida de la cuenta; marcarUtil cuenta con reviews_utiles.
-     (6) fusion9b y datos9d lo prueban contra la base. Al revés: alreves9bfusion. */
+     (6) fusion9b y datos9d lo prueban contra la base. Al revés: alreves9bfusion.
+     (7, 0254) votar y reportar lo de su otra cuenta se rechazan en la app con su mensaje.
+     (8, 0256 · LAUNCH 9b «Fusión 0254: lo que queda», (1), y M3) La misma persona en los demás sitios: la base (follows_antes, com_posts_mejor y
+         com_autor_antes con toda la persona; pts_revertir_persona en cada cuenta de la persona, en orden de id), CON_LA_OTRA con la persona entera (la que
+         queda y sus fusionadas de antes, la que se va y las suyas), la app (seguir, bloquear, silenciar, «Me sirvió», «útil» con su mensaje antes de
+         escribir; la pantalla de «útil» que lo dice) y revertir los puntos en la cuenta que los recibió (nadie llama a pts_revertir de una sola cuenta). */
   fusionSigueALaPersona() {
     const G = "fusionSigueALaPersona", DM = "packages/db/migrations", F = "apps/web/lib/datos/fusionar.ts", AP = "apps/web/lib/apelaciones.ts", X = "apps/web/lib/datos/exportar.ts", P = "apps/web/lib/datos/purgar.ts";
     for (const f of [F, AP, X, P]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
@@ -14357,6 +14363,63 @@ const guardianes = {
     if ((mo.match(/= cuenta_que_queda\(\$1::uuid\) as suyo/g) ?? []).length !== 3 || !/if \(t\.suyo\) return no\("Eso es de tu otra cuenta, la que To'Latino juntó con esta: no se reporta\.", "That's from your other account, the one To'Latino merged into this one: you can't report it\."\);/.test(mo)
       || mo.indexOf("if (t.suyo) return no(") > mo.indexOf("insert into content_reports"))
       falla(G, "apps/web/lib/moderacion.ts", 0, "reportar (Comunidad) rechaza la publicación, el comentario o la persona de su otra cuenta (cuenta_que_queda de las dos, en las tres consultas) antes de guardar el reporte, con su mensaje ES/EN");
+    // (8, 0256 · LAUNCH 9b «Fusión 0254: lo que queda», (1), y M3 de la revisión de Fable de la 0254) La misma persona en los demás sitios. La base (la
+    // última definición): seguir, la mejor respuesta y el autor nuevo miran a toda la persona; pts_revertir_persona revierte en cada cuenta de la persona,
+    // en orden de id.
+    const fa56 = sp(ultimaFn("follows_antes")), pm56 = sp(ultimaFn("com_posts_mejor")), aa56 = sp(ultimaFn("com_autor_antes")), pr56 = sp(ultimaFn("pts_revertir_persona"));
+    if (!fa56.includes("if cuenta_que_queda(new.target_id::uuid) = cuenta_que_queda(new.follower_user_id) then raise exception 'nadie se sigue a sí mismo'; end if;"))
+      falla(G, DM, 0, "follows_antes: «nadie se sigue a sí mismo» tampoco a su otra cuenta (cuenta_que_queda de quien sigue = la de a quien sigue): si no, la cuenta que queda sigue a su fusionada y la fusión puede dejarla siguiéndola");
+    if (!pm56.includes("if r.author_user_id is not distinct from new.author_user_id or cuenta_que_queda(r.author_user_id) = cuenta_que_queda(new.author_user_id) then raise exception 'la mejor respuesta es de otra persona'; end if;"))
+      falla(G, DM, 0, "com_posts_mejor: «la mejor respuesta es de otra persona» con toda la persona (cuenta_que_queda de quien la escribió = la de quien preguntó): si no, la que queda marca la de su fusionada y se da los +10 de «Me sirvió»");
+    if (!aa56.includes("p := array(select z::uuid from unnest(sus_cuentas(cuenta_que_queda(new.author_user_id))) z);") || (aa56.match(/ = any \(p\)\) then raise exception '(?:la mejor respuesta es de otra persona|lo propio no se vota)'/g) ?? []).length !== 4
+      || /= new\.author_user_id\)/.test(aa56))
+      falla(G, DM, 0, "com_autor_antes: con el autor nuevo (la fusión), la mejor respuesta y lo votado miran a toda su persona (p: la cuenta en que termina y sus fusionadas, leída una vez; las cuatro comprobaciones con «= any (p)», ninguna con la misma cuenta sola)");
+    if (!/^ ?declare z uuid; t int := 0; begin if uid is null then return 0; end if; for z in select x::uuid from unnest\(sus_cuentas\(cuenta_que_queda\(uid\)\)\) x order by 1 loop t := t \+ pts_revertir\(z, rk, rid, porque\); end loop; return t; end ?$/.test(pr56))
+      falla(G, DM, 0, "pts_revertir_persona(uid, rk, rid, porque): pts_revertir en cada cuenta de la persona de uid (cuenta_que_queda y sus fusionadas, en cadena), en orden de id (los candados pts:<cuenta> como pts_revertir_objetivo), y nada más");
+    // CON_LA_OTRA (el archivo real, transpilado): cada «queda» que mira lo que hizo una persona, con la persona entera (la que queda y sus fusionadas de
+    // antes, la que se va y las suyas), nunca con la cuenta que queda sola.
+    let CL56 = null;
+    try {
+      const ts = createRequire(import.meta.url)("typescript");
+      const js = ts.transpileModule(readFileSync(F, "utf8").replace(/^import "server-only";\n/m, ""), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+      const mod = { exports: {} };
+      new Function("module", "exports", "require", js)(mod, mod.exports, (m) => { if (m === "./mapa") return { ident: (x) => `"${x}"`, mapa: async () => [] }; throw new Error(`importa ${m}`); });
+      CL56 = mod.exports.CON_LA_OTRA;
+    } catch (e2) { falla(G, F, 0, `no pude leer CON_LA_OTRA: ${String(e2.message).slice(0, 100)}`); }
+    for (const [k, n, col] of [["follows.follower_user_id", "target_id", "follower_user_id"], ["com_hidden_for.user_id", "target_id", "user_id"], ["reviews.user_id", "review_helpful", "user_id"],
+      ["reviews.user_id", "content_reports", "user_id"], ["com_posts.author_user_id", "best_comment_id", "author_user_id"], ["com_posts.author_user_id", "com_votes", "author_user_id"],
+      ["com_posts.author_user_id", "content_reports", "author_user_id"], ["com_posts.author_user_id", "com_hidden_for", "author_user_id"], ["com_comments.author_user_id", "post_id", "author_user_id"],
+      ["com_comments.author_user_id", "com_votes", "author_user_id"], ["com_comments.author_user_id", "content_reports", "author_user_id"], ["com_comments.author_user_id", "com_hidden_for", "author_user_id"]]) {
+      if (!CL56) break;
+      const qd = String(CL56[k]?.columnas?.[n]?.queda ?? CL56[k]?.encima?.[n]?.queda ?? ""), lista = `(sus_cuentas($2::uuid) || sus_cuentas(x.${col}))`;
+      if (!(qd.includes(`= any ${lista}`) || qd.includes(`= any (${lista}::uuid[])`)) || /= \$2::(?:uuid|text)\b/.test(qd))
+        falla(G, F, 0, `CON_LA_OTRA: ${k} → ${n} se queda con la persona entera («= any ${lista}»: la que queda y sus fusionadas de antes, la que se va y las suyas), no con la cuenta que queda sola (= $2): en cadena, lo que su fusionada de antes hizo pasaría a ella`);
+    }
+    // La app: cada sitio lo dice con su mensaje (ES/EN) ANTES de escribir. Seguir, bloquear y silenciar (antes de ver si la persona es visible: una cuenta
+    // fusionada no se ve); «Me sirvió»; «útil» (una marca nueva; quitar la que ya tenía, sí) y su pantalla, que dice el mensaje; revertir los puntos en la
+    // persona (nadie de la app llama a pts_revertir de una sola cuenta).
+    const ve = sinComent("apps/web/lib/vecinos.ts");
+    if (!/const suOtraCuenta = async \(c: Pick<PoolClient, "query">, userId: string, target: string\) =>\s+!!\(await c\.query<\{ s: boolean \| null \}>\(`select cuenta_que_queda\(\$2::uuid\) = cuenta_que_queda\(\$1::uuid\) as s`, \[userId, target\]\)\)\.rows\[0\]\?\.s;/.test(ve))
+      falla(G, "apps/web/lib/vecinos.ts", 0, "suOtraCuenta: su otra cuenta es la que termina en la misma cuenta que la suya (cuenta_que_queda de las dos)");
+    for (const [fn, llama, msg, antes] of [["seguir", "suOtraCuenta(c, userId, target)", `"Esa es tu otra cuenta, la que To'Latino juntó con esta: no se sigue.", "That's your other account, the one To'Latino merged into this one: you can't follow it."`, ["personaVisible(", "insert into follows"]],
+      ["bloquear", "suOtraCuenta(db(), userId, target)", `"Esa es tu otra cuenta, la que To'Latino juntó con esta: no se bloquea.", "That's your other account, the one To'Latino merged into this one: you can't block it."`, ["insert into user_blocks"]],
+      ["silenciar", "suOtraCuenta(db(), userId, target)", `"Esa es tu otra cuenta, la que To'Latino juntó con esta: no se silencia.", "That's your other account, the one To'Latino merged into this one: you can't mute it."`, ["personaVisible(", "insert into user_blocks"]]]) {
+      const b = cuerpoFn(ve, fn), i = b.indexOf(`if (await ${llama}) return no(${msg});`);
+      if (i < 0 || antes.some((a) => b.indexOf(a) < i)) falla(G, "apps/web/lib/vecinos.ts", 0, `${fn}() rechaza a su otra cuenta (suOtraCuenta) con su mensaje ES/EN antes de ${antes.join(" y de ")}: es ella misma`);
+    }
+    const ms = cuerpoFn(sinComent("apps/web/lib/comunidad-hilo.ts"), "meSirvio"), iMs = ms.indexOf("`select cuenta_que_queda($1::uuid) = cuenta_que_queda($2::uuid) as s`, [cm.autor, userId]");
+    if (iMs < 0 || !ms.includes(`return no("Esa respuesta es de tu otra cuenta, la que To'Latino juntó con esta: marca la de un vecino.", "That answer is from your other account, the one To'Latino merged into this one: mark a neighbor's answer.");`) || ms.indexOf("update com_posts set best_comment_id") < iMs)
+      falla(G, "apps/web/lib/comunidad-hilo.ts", 0, "meSirvio() rechaza la respuesta de su otra cuenta (cuenta_que_queda de quien la escribió = la suya) con su mensaje ES/EN antes de marcarla");
+    const mu = cuerpoFn(sinComent("apps/web/lib/resenas.ts"), "marcarUtil"), iMu = mu.indexOf("if (r.suya && !r.ya) return { ok: false as const, msg: { es: \"Esa reseña es de tu otra cuenta, la que To'Latino juntó con esta: la marcan los demás.\", en: \"That review is from your other account, the one To'Latino merged into this one: others mark it.\" } };");
+    if (!mu.includes("cuenta_que_queda(r.user_id) = cuenta_que_queda($2::uuid) as suya") || iMu < 0 || mu.indexOf("insert into review_helpful") < iMu || mu.indexOf("delete from review_helpful") < iMu)
+      falla(G, "apps/web/lib/resenas.ts", 0, "marcarUtil() rechaza una marca NUEVA en la reseña de su otra cuenta (cuenta_que_queda de las dos) con su mensaje ES/EN antes de escribir; quitar la que ya tenía, sí");
+    const rz = sinComent("apps/web/app/(app)/n/[id]/Resenas.tsx");
+    if (!rz.includes("else if (x && !x.ok) avisar(es ? x.msg.es : x.msg.en);") || !/\{aviso && \(\s+<div role="status"/.test(rz))
+      falla(G, "apps/web/app/(app)/n/[id]/Resenas.tsx", 0, "«Útil» dice el mensaje del servidor cuando no entra (la reseña de su otra cuenta): el aviso de la ficha (role=\"status\"); si no, vuelve atrás sin decir por qué");
+    if (!cuerpoFn(sinComent("apps/web/lib/puntos.ts"), "revertir").includes("select pts_revertir_persona($1::uuid, $2, $3, $4) as n"))
+      falla(G, "apps/web/lib/puntos.ts", 0, "revertir() revierte en la cuenta de la persona que recibió el asiento (pts_revertir_persona): lo votado pudo pasar a otra cuenta suya con una fusión y el asiento sigue donde se dio");
+    for (const f of codigo) if (/^(apps|services|scripts)\/.*\.(tsx?|mjs|cjs)$/.test(f) && /\bpts_revertir\(/.test(sinComent(f)))
+      falla(G, f, 0, "llama a pts_revertir de una sola cuenta: revierte con pts_revertir_persona (lib/puntos.ts › revertir), que busca el asiento en toda la persona");
     // (6) Las pruebas contra la base.
     const e = existsSync("pruebas/e2e/fusion9b.cjs") ? readFileSync("pruebas/e2e/fusion9b.cjs", "utf8") : "";
     for (const k of ["X seguía a la cuenta que se va: ahora sigue a la que queda", "los votos de D a lo de H dejan de contar en sus cifras", "los puntos que el voto de D le dio a H se revierten",
@@ -14369,7 +14432,12 @@ const guardianes = {
       "en cadena, lo de E a lo de H y lo de H a lo de E dejan de contar", "en cadena, los puntos de cada voto de la persona se revierten una sola vez",
       "en cadena, el «útil» se recalcula en las reseñas de toda la cadena", "el voto quitado y vuelto a poner no cuenta", "el reporte a la propia fusionada se rechaza",
       "la purga de una cuenta cuya fusionada quedó sin purgar", "el barrido termina la purga de las fusionadas que quedaron", "con la app nueva no queda ninguna fusionada señalada",
-      "la purgada por la app de antes de la marca"])
+      "la purgada por la app de antes de la marca",
+      // 29 nov (0256)
+      "en cadena (0256), lo que alguien de la persona de la que queda", "en cadena (0256), lo de la que se va con su fusionada de antes", "en cadena (0256), lo de otra persona pasa como siempre",
+      "la base no deja seguir a su otra cuenta", "la base no deja marcar como mejor respuesta la de su otra cuenta", "el autor nuevo no se lleva lo que votó su otra cuenta",
+      "el comentario no pasa a la cuenta de la persona que preguntó", "la que queda no sigue, no bloquea ni silencia a su fusionada", "no marca como mejor respuesta la de su fusionada",
+      "no marca «útil» una reseña de su fusionada", "los puntos del tercero se revierten en la cuenta que los recibió", "los puntos del tercero se revierten una sola vez"])
       if (!e.includes(k)) falla(G, "pruebas/e2e/fusion9b.cjs", 0, `la prueba fila por fila de la fusión no comprueba «${k}…»`);
     const d = existsSync("pruebas/e2e/datos9d.cjs") ? readFileSync("pruebas/e2e/datos9d.cjs", "utf8") : "";
     for (const k of ["la purga de la cuenta que quedó purga también la fusionada", "lo que se quedó en la fusionada se borra con la cuenta que quedó"])

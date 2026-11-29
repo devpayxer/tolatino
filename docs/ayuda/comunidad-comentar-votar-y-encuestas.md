@@ -53,6 +53,8 @@ Nunca te avisamos de lo tuyo, y nunca de alguien con quien hay un bloqueo (en cu
 | Los comentarios están cerrados | «Los comentarios de esta publicación están cerrados.» Lo que ya estaba se queda. |
 | Votas lo tuyo | «Lo tuyo lo votan los demás.» |
 | Votas lo de tu otra cuenta (la que To'Latino juntó con esta) | «Eso es de tu otra cuenta, la que To'Latino juntó con esta: lo votan los demás.» El voto que ya tenías ahí no cuenta desde que se juntaron; lo puedes quitar, pero no volver a ponerlo. |
+| Marcas «Me sirvió» en la respuesta de tu otra cuenta (la que To'Latino juntó con esta) | «Esa respuesta es de tu otra cuenta, la que To'Latino juntó con esta: marca la de un vecino.» No se marca ni da puntos. |
+| Quitas tu voto (o cambias la respuesta que te sirvió) en algo que, con una fusión de cuentas, pasó a otra cuenta de esa persona | Los puntos que dio se restan una vez, en la cuenta que los recibió. |
 | Votas desde el mismo teléfono con otra cuenta | El voto queda como tuyo, pero no cuenta ni mueve el orden (un teléfono, un voto). |
 | Dos vecinos votan al mismo tiempo | Cuentan los dos, exacto. |
 | Votas una encuesta cerrada | «Esta encuesta ya cerró.» |
@@ -123,6 +125,8 @@ We never notify you about your own content, and never about someone you have a b
 | Comments are closed | "Comments on this post are closed." What was already there stays. |
 | You vote on your own content | "Others vote on yours." |
 | You vote on something from your other account (the one To'Latino merged into this one) | "That's from your other account, the one To'Latino merged into this one: others vote on it." The vote you already had there stopped counting when they were merged; you can remove it, but not cast it again. |
+| You mark "Helped me" on an answer from your other account (the one To'Latino merged into this one) | "That answer is from your other account, the one To'Latino merged into this one: mark a neighbor's answer." It is not marked and gives no points. |
+| You remove your vote (or change the answer that helped you) on something that, after an account merge, moved to another account of that person | The points it gave are taken back once, from the account that received them. |
 | You vote from the same phone with another account | The vote is saved as yours, but it does not count or move the order (one phone, one vote). |
 | Two neighbors vote at the same time | Both count, exactly. |
 | You vote on a closed poll | "This poll has already closed." |
