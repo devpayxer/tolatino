@@ -146,10 +146,10 @@ const casos = [
   // … gastados los reintentos, se cierra sin la alerta (nadie del equipo se entera)
   ['tresDSecureEnTodos', RE, '    if (ult) await alertarTarjeta(x, id, k.monto, k.n + 1, falta, k.cambiada);\n', ''],
   // … la alerta DESPUÉS de cerrar (si se corta en medio, queda «unsent» sin alerta)
-  ['tresDSecureEnTodos', RE, "    if (ult) await alertarTarjeta(x, id, k.monto, k.n + 1, falta, k.cambiada);\n    await db().query(`update offsession_charges set card_ask_tries = card_ask_tries + 1, card_ask = case when $3::boolean then 'unsent' else card_ask end\n                       where id = $1::bigint and card_ask = 'marked' and card_ask_tries = $2::int`, [id, k.n, ult]);\n",
-    "    await db().query(`update offsession_charges set card_ask_tries = card_ask_tries + 1, card_ask = case when $3::boolean then 'unsent' else card_ask end\n                       where id = $1::bigint and card_ask = 'marked' and card_ask_tries = $2::int`, [id, k.n, ult]);\n    if (ult) await alertarTarjeta(x, id, k.monto, k.n + 1, falta, k.cambiada);\n"],
+  ['tresDSecureEnTodos', RE, "    if (ult) await alertarTarjeta(x, id, k.monto, k.n + 1, falta, k.cambiada);\n    await db().query(`update offsession_charges set card_ask_tries = card_ask_tries + 1, card_ask = case when $3::boolean then 'unsent' else card_ask end, card_ask_biz_told = card_ask_biz_told or $4::boolean\n                       where id = $1::bigint and card_ask = 'marked' and card_ask_tries = $2::int`, [id, k.n, ult, lee]);\n",
+    "    await db().query(`update offsession_charges set card_ask_tries = card_ask_tries + 1, card_ask = case when $3::boolean then 'unsent' else card_ask end, card_ask_biz_told = card_ask_biz_told or $4::boolean\n                       where id = $1::bigint and card_ask = 'marked' and card_ask_tries = $2::int`, [id, k.n, ult, lee]);\n    if (ult) await alertarTarjeta(x, id, k.monto, k.n + 1, falta, k.cambiada);\n"],
   // … el intento se cuenta aunque otro ya lo contó (dos a la vez gastan dos reintentos con uno)
-  ['tresDSecureEnTodos', RE, " and card_ask_tries = $2::int`, [id, k.n, ult]", "`, [id, k.n, ult]"],
+  ['tresDSecureEnTodos', RE, " and card_ask_tries = $2::int`, [id, k.n, ult, lee]", "`, [id, k.n, ult, lee]"],
   // … la tarea sigue roja también con el último (la alerta ya lo dice)
   ['tresDSecureEnTodos', RE, 'if (barrido && !ult) throw new Error(', 'if (barrido) throw new Error('],
   // … la alerta sin su sujeto de la intención (otra renta de la misma intención no se distingue; dos alertas para la misma)
@@ -203,15 +203,41 @@ const casos = [
   // (c) Como estaba: el reintento del barrido le avisa al negocio aunque ya lo leyó en la respuesta de su toque
   ['tresDSecureEnTodos', RE, 'lee || k.sabe ? null', 'lee ? null'],
   // … no se anota que ya lo sabe
-  ['tresDSecureEnTodos', RE, "    if (lee) await db().query(`update offsession_charges set card_ask_biz_told = true where id = $1::bigint and card_ask = 'marked' and not card_ask_biz_told`, [id]);\n", ''],
+  ['tresDSecureEnTodos', RE, ", card_ask_biz_told = card_ask_biz_told or $4::boolean\n", "\n"],
+  // (revisión de 21392bd) … o se anota en su propia sentencia ANTES de contar (si el conteo lanza, queda «ya lo sabe» y nadie le avisa)
+  ['tresDSecureEnTodos', RE, '    const ESPERA = (await import("./cobro-fuera")).TARJETA_ESPERA_MIN, ult = k.n >= ESPERA.length;\n',
+    "    if (lee) await db().query(`update offsession_charges set card_ask_biz_told = true where id = $1::bigint and card_ask = 'marked'`, [id]);\n    const ESPERA = (await import(\"./cobro-fuera\")).TARJETA_ESPERA_MIN, ult = k.n >= ESPERA.length;\n"],
   // … o se anota también desde el barrido (nadie se lo dijo y ya no le llegaría)
   ['tresDSecureEnTodos', RE, 'const lee = !barrido && !o.neg,', 'const lee = !o.neg,'],
   // … la base deja volver atrás «el negocio ya lo sabe» (o anotarlo cuando no espera sus avisos)
-  ['tresDSecureEnTodos', MG41, "and not (old.card_ask_biz_told = false and new.card_ask_biz_told = true and old.card_ask = 'marked') then", "and not (old.card_ask = 'marked') then"],
+  ['tresDSecureEnTodos', MG41, "and not (old.card_ask_biz_told = false and new.card_ask_biz_told = true and old.card_ask = 'marked' and new.card_ask_tries = old.card_ask_tries + 1) then", "and not (old.card_ask = 'marked') then"],
+  // (revisión de 21392bd) … o deja anotarlo sin el intento que no quedó (sola, antes del conteo)
+  ['tresDSecureEnTodos', MG41, " and old.card_ask = 'marked' and new.card_ask_tries = old.card_ask_tries + 1) then", " and old.card_ask = 'marked') then"],
   // … o cambiar «ya tenía otra tarjeta» después de aplicarlo
   ['tresDSecureEnTodos', MG41, "and not (old.card_ask_changed is null and new.card_ask_changed is not null and old.card_ask = 'owed' and new.card_ask = 'marked') then", "and not (new.card_ask_changed is not null) then"],
   // … o una intención nace con algo «sabido»
   ['tresDSecureEnTodos', MG41, "if tg_op = 'INSERT' then new.card_ask_changed := null; new.card_ask_biz_told := false; return new; end if;", "if tg_op = 'INSERT' then return new; end if;"],
+  // (revisión de 21392bd) Como estaba: «marked» que llega tarde a una renta que ya no lo espera dice «pedida» (el negocio lee «ya le pedimos cambiarla»)
+  ['tresDSecureEnTodos', RE, 'hecho: Pedida = !k.espera ? "nada" : k.cambiada ? "cambiada" : "pedida";', 'hecho: Pedida = k.cambiada ? "cambiada" : "pedida";'],
+  // … o ya cerrado por otro
+  ['tresDSecureEnTodos', RE, 'return !espera ? "nada" : y.cambiada ? "cambiada" : "pedida";', 'return y.cambiada ? "cambiada" : "pedida";'],
+  // … el lado del barrido sin aviso de verdad (desdeBarrido ? null : null)
+  ['tresDSecureEnTodos', RE, 'desdeBarrido ? { es: "el depósito que quedó en camino no quedó retenido · no se cobró nada", en: "the deposit that was in progress was not held · nothing was charged" } : null', 'desdeBarrido ? null : null'],
+  // … o al revés (el barrido toma el null)
+  ['tresDSecureEnTodos', RE, '!desdeBarrido ? null : sd?.e === "liberada"', 'desdeBarrido ? null : sd?.e === "liberada"'],
+  // … el cambio de tarjeta fuera de la transacción que lee si no había pasado
+  ['tresDSecureEnTodos', RE, "      await c.query(`update rentals set payment_method = $2, card_failed = false, updated_at = now() where id = $1::bigint`, [x.rid, pm]);\n      return r.cf;\n    });\n",
+    "      return r.cf;\n    });\n    await db().query(`update rentals set payment_method = $2, card_failed = false, updated_at = now() where id = $1::bigint`, [x.rid, pm]);\n"],
+  // (revisión de 21392bd, dinero) Como estaba: se cambia la tarjeta con un cobro de la renta en camino (sale con la anterior)
+  ['tresDSecureEnTodos', RE, '      if (s.camino) return "camino";\n', ''],
+  // … o esperando al banco
+  ['tresDSecureEnTodos', RE, '      if (s.banco) return "banco";\n', ''],
+  // … sin el candado de los cobros de la renta (una intención nueva y el cambio se cruzan)
+  ['tresDSecureEnTodos', RE, "      await c.query(`select pg_advisory_xact_lock(hashtext('cobro-fuera:renta:' || $1))`, [x.rid]);\n", ''],
+  // … sin mirar la renovación del depósito en camino
+  ['tresDSecureEnTodos', RE, "\n                  or exists (select 1 from hold_renewals h join payments p on p.id = h.payment_id where p.operation_id = r.operation_id and h.status = 'pending') as camino", " as camino"],
+  // … la intención de una renta con la tarjeta que quien llama leyó antes (la que el cliente ya cambió)
+  ['tresDSecureEnTodos', 'apps/web/lib/cobro-fuera.ts', 'x.destino, pm, x.idem(n)', 'x.destino, x.pm, x.idem(n)'],
   // (C) Como estaba: el intento que el banco frenó en un cobro que no ofrece verificar (plan del Hogar, un día más, días tarde) queda abierto en Stripe
   ['tresDSecureEnTodos', CO, '    if (u.rowCount && codigo === "authentication_required" && r.pi) await soltarSuelta(r.pi, {', '    if (false) await soltarSuelta(r.pi, {'],
   // … lo suelta cualquiera que llegue, no solo quien marcó la intención rechazada
@@ -284,6 +310,12 @@ const casos = [
   ['recordatorioVisitaPlan', CF, "and not (o.details ? '${k}') and o.scheduled_at", "and o.total_cents > 0 and not (o.details ? '${k}') and o.scheduled_at"],
 ];
 const crear = [
+  // (revisión de 21392bd) tresDSecureEnTodos: una migración posterior quita el disparador de 0241
+  ['tresDSecureEnTodos', 'packages/db/migrations/0999_zz9n4_dicho.sql', 'begin;\ndrop trigger if exists offsession_charges_tarjeta_dicho on offsession_charges;\ncommit;\n'],
+  // … o lo apaga sin encenderlo
+  ['tresDSecureEnTodos', 'packages/db/migrations/0999_zz9n4_dicho.sql', 'begin;\nalter table offsession_charges disable trigger offsession_charges_tarjeta_dicho;\ncommit;\n'],
+  // … o los apaga todos
+  ['tresDSecureEnTodos', 'packages/db/migrations/0999_zz9n4_dicho.sql', 'begin;\nalter table offsession_charges disable trigger all;\nupdate offsession_charges set card_ask_biz_told = true;\ncommit;\n'],
   // tresDSecureEnTodos: un cobro nuevo con la persona en la app sin quien paga
   ['tresDSecureEnTodos', 'apps/web/lib/zz9n4.ts', 'import { pasarela } from "./pagos/pasarela";\nexport const x = () => pasarela.retener({ centavos: 100, comision: 0, destino: "acct_x", pm: "pm_x", idem: "zz9n4-x", meta: {} });\n'],
   // … un flujo nuevo que suelta el cobro cuando el banco pide verificar

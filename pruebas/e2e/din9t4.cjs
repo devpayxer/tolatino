@@ -41,7 +41,9 @@
 //      el «no» (pedirTarjeta espera la fila y ve la nueva) y al revés (rentaCliente espera la fila y avisa al negocio). (b) El depósito en camino que el
 //      banco rechaza al reintentarlo el barrido: el aviso al negocio (la pasarela de mentira sabe dejar sin respuesta y rechazar una retención: planRet). (2)
 //      El negocio que tocó no recibe otro aviso en el reintento; el barrido lee lo anotado con la intención tomada (dos transacciones). La base de 0241 y
-//      la app anterior con ella.
+//      la app anterior con ella. (Revisión de 21392bd) «Ya lo sabe» va con el conteo (si el conteo falla, no queda y el barrido avisa); «marked» con la renta
+//      que ya no lo espera dice «nada»; la tarjeta no se cambia mientras un cobro de la renta espera al banco o va en camino, y una intención de renta sale
+//      con la tarjeta que la renta tiene bajo el candado de sus cobros (dos transacciones, en los dos sentidos).
 // Uso: DATABASE_URL=… node pruebas/e2e/din9t4.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 const { RAIZ } = require('../lib/entorno.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
@@ -758,7 +760,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
         `la base: «unsent» solo con el intento que lo cierra, los intentos de uno en uno y su hora la pone ella (${e1} · ${e2} · ${e3})`);
       // 0241 · Y lo ya sabido: que el negocio lo sabe no vuelve atrás, y si ya tenía otra tarjeta se anota solo al aplicarlo.
       const [e4, e5] = [await err(`update offsession_charges set card_ask_biz_told = false where id = $1::bigint`), await err(`update offsession_charges set card_ask_changed = true where id = $1::bigint`)];
-      ok(/que el negocio ya lo sabe se anota una vez, mientras espera sus avisos/.test(e4 ?? '') && /si la renta ya tenía otra tarjeta se anota una vez, al aplicarlo/.test(e5 ?? ''),
+      ok(/que el negocio ya lo sabe se anota una vez, con el intento que no quedó, mientras espera sus avisos/.test(e4 ?? '') && /si la renta ya tenía otra tarjeta se anota una vez, al aplicarlo/.test(e5 ?? ''),
         `la base (0241): «el negocio ya lo sabe» no vuelve atrás y «ya tenía otra tarjeta» solo al aplicarlo (${e4} · ${e5})`);
       // Con el del negocio fallando: si el barrido lo intentara, no quedaría y la tarea saldría roja por esta intención.
       FALLA.delete(Q2.u); FALLA.add(DUENA);
@@ -1084,13 +1086,20 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
     return false;
   };
   {
-    // (a) El cliente cambia la tarjeta mientras su banco espera confirmar el cobro de la renta; vence y el negocio vuelve a tocar «La recogió». Antes:
-    // card_failed, «cambia la tarjeta» al cliente (con la tarjeta ya cambiada) y el negocio leía «ya le pedimos cambiarla».
+    // (a) El banco esperaba que el cliente confirmara el cobro de la renta; vence y el negocio vuelve a tocar «La recogió». Mientras el cobro sigue en camino
+    // el servidor no deja cambiar la tarjeta (revisión de 21392bd); el cliente la cambia en el instante entre el rechazo y pedirTarjeta (ya no hay nada en
+    // camino: la intención está rechazada), por la acción de verdad. Antes: card_failed, «cambia la tarjeta» al cliente con la tarjeta ya cambiada y el
+    // negocio leía «ya le pedimos cambiarla».
     const { T, I } = await sinConfirmar();
     const nueva = otraTarjeta();
-    const c = await RE.rentaCliente(Q.u, T.num, 'tarjeta', nueva);
-    ok(c.ok && negDe(T.num).length === 0, 'el cliente cambia la tarjeta mientras su banco espera (la de la renta no había fallado: al negocio nada)');
-    const r = await RE.rentaNegocio(Q.b, T.num, { que: 'recogio' }, Q.u);
+    const c0 = await RE.rentaCliente(Q.u, T.num, 'tarjeta', nueva);
+    ok(!c0.ok && c0.msg?.es === 'Hay otro cobro de esta renta en camino: se termina solo en unos minutos. Vuelve a intentarlo después.' && (await q1(`select payment_method as pm from rentals where id = $1::bigint`, [T.rid])).pm === Q.pm,
+      `con el cobro todavía en camino (su verificación ya venció) el servidor no deja cambiar la tarjeta («${c0.msg?.es}»)`);
+    const realSd = CF.soltarDepositoDe; let c = null;
+    CF.soltarDepositoDe = async (...y) => { c = await RE.rentaCliente(Q.u, T.num, 'tarjeta', nueva); return realSd(...y); };
+    let r;
+    try { r = await RE.rentaNegocio(Q.b, T.num, { que: 'recogio' }, Q.u); } finally { CF.soltarDepositoDe = realSd; }
+    ok(c?.ok && negDe(T.num).length === 0, 'rechazada la intención, el cliente sí puede cambiarla (la de la renta no había fallado: al negocio nada)');
     const J = await tarjeta(I.id), S = await dicho(I.id), x = await rnt(T.rid), f = await fallaTexto(T.op);
     ok(!r.ok && /^La tarjeta anterior de .+ no pasó: no se cobró nada\. Ya la había cambiado por otra: vuelve a tocar «La recogió» para cobrar con la nueva\.$/.test(r.msg.es)
       && /^.+'s previous card did not go through: nothing was charged\. They had already changed it: tap «Picked up» again to charge the new one\.$/.test(r.msg.en),
@@ -1110,8 +1119,8 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
     // (a) Lo mismo cuando lo aplica el barrido (el proceso se cortó después de rechazar): al negocio, que no tocó, su aviso dice que ya la cambió; si no
     // queda, el reintento dice lo mismo (card_ask_changed) y al cliente nada.
     const { T, I } = await sinConfirmar();
-    await RE.rentaCliente(Q.u, T.num, 'tarjeta', otraTarjeta());
     await seCorta(T);
+    ok((await RE.rentaCliente(Q.u, T.num, 'tarjeta', otraTarjeta())).ok, 'rechazada la intención (sin nada en camino), el cliente cambia la tarjeta');
     await atrasarCierre(I.id);
     const real = avisos.avisarNegocio; let veces = 0;
     avisos.avisarNegocio = async (b, t, v, o) => (t === 'biz_renta' && o?.ref?.[1] === T.num && o?.unaVez && ++veces === 1 ? false : real(b, t, v, o));
@@ -1135,8 +1144,8 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
   {
     // (a) Y si el del negocio no llega nunca: la alerta dice lo que pasó (ya la había cambiado: que el negocio vuelva a tocar), no «la tarjeta que no pasó».
     const { T, I } = await sinConfirmar();
-    await RE.rentaCliente(Q.u, T.num, 'tarjeta', otraTarjeta());
     await seCorta(T);
+    ok((await RE.rentaCliente(Q.u, T.num, 'tarjeta', otraTarjeta())).ok, 'rechazada la intención (sin nada en camino), el cliente cambia la tarjeta');
     await atrasarCierre(I.id);
     const real = avisos.avisarNegocio, N = CF.TARJETA_ESPERA_MIN.length;
     avisos.avisarNegocio = async (b, t, v, o) => (t === 'biz_renta' && o?.ref?.[1] === T.num && o?.unaVez ? false : real(b, t, v, o));
@@ -1259,13 +1268,127 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
     let p = null;
     try {
       await k.query('begin');
-      await k.query(`update offsession_charges set card_ask_biz_told = true where id = $1::bigint and card_ask = 'marked' and not card_ask_biz_told`, [I.id]);
+      await k.query(`update offsession_charges set card_ask_tries = card_ask_tries + 1, card_ask_biz_told = true where id = $1::bigint and card_ask = 'marked' and not card_ask_biz_told`, [I.id]);
       p = RE.pedirTarjeta(I.id, true);
       const espera = await esperaCandado(`%from offsession_charges c where c.id = $1::bigint and c.kind = 'renta' for update%`);
       await k.query('commit');
       const v = await p; p = null;
       ok(espera && v === 'pedida' && (await tarjeta(I.id)).ask === 'done' && avisosR(T.num, 'renta_tarjeta') === 1 && negDe(T.num).length === 0,
         `el barrido espera la intención (esperó: ${espera}), lee que el negocio ya lo sabe y le manda el suyo solo al cliente`);
+    } finally { await k.query('rollback').catch(() => undefined); k.release(); if (p) await p.catch(() => undefined); }
+  }
+  {
+    // (2, revisión de 21392bd) Que el negocio ya lo sabe va en la MISMA sentencia que cuenta el intento: si esa sentencia falla (el flujo no llega a
+    // contestarle al negocio), no queda anotado y el barrido sí le avisa. Antes iba en su propia sentencia antes de contar: quedaba «ya lo sabe» y nadie le
+    // avisaba.
+    const T = await renta(Q);
+    P.para = T.pref; P.plan = ['no'];
+    const realA = avisos.avisar, realDb = D.db; let e = null;
+    avisos.avisar = async (u, t, v, o) => (t === 'renta_tarjeta' && o?.ref?.[1] === T.num ? false : realA(u, t, v, o));
+    D.db = () => { const x = realDb(); return new Proxy(x, { get: (o, k) => (k === 'query' ? (q, a) => (/set card_ask_tries = card_ask_tries \+ 1/.test(String(q)) ? Promise.reject(new Error('la base no contestó')) : o.query(q, a))
+      : typeof o[k] === 'function' ? o[k].bind(o) : o[k]) }); };
+    try { await RE.rentaNegocio(Q.b, T.num, { que: 'recogio' }, Q.u); } catch (z) { e = z.message; } finally { avisos.avisar = realA; D.db = realDb; }
+    const I = await intR(T.rid);
+    let J = await intentos(I.id);
+    ok(e === 'la base no contestó' && J.ask === 'marked' && J.n === 0 && (await dicho(I.id)).sabe === false && negDe(T.num).length === 0,
+      `el aviso al cliente no quedó y la sentencia que cuenta el intento falla (el negocio recibe un error, no «ya le pedimos cambiarla»): sin anotar que ya lo sabe (${J.ask}, ${J.n})`);
+    await atrasarCierre(I.id);
+    const e2 = await barrer();
+    J = await intentos(I.id);
+    const q = negDe(T.num);
+    ok(J.ask === 'done' && !rojaPor(e2, I.id) && avisosR(T.num, 'renta_tarjeta') === 1 && q.length === 1 && q[0].es === 'la tarjeta no pasó al recogerla · no se cobró nada; ya le pedimos cambiar la tarjeta',
+      `el barrido le manda el suyo al cliente y al negocio, que no leyó nada («${q[0]?.es}»)`);
+  }
+  {
+    // (revisión de 21392bd) Ya aplicado («marked») y la renta ya no lo espera (la cancelaron): «nada» y sin avisos (antes «pedida»: el negocio que tocó
+    // leía «ya le pedimos cambiarla» de una renta que ya no estaba apartada); lo mismo una vez cerrado.
+    const { T, I } = await sinConfirmar();
+    const realA = avisos.avisar; let e = null;
+    avisos.avisar = async (u, t, v, o) => { if (t === 'renta_tarjeta' && o?.ref?.[1] === T.num) throw new Error('el proceso se cortó'); return realA(u, t, v, o); };
+    try { await RE.terminarCobroRenta(await CF.enCamino('renta', T.rid)); } catch (z) { e = z.message; } finally { avisos.avisar = realA; }
+    const c = await RE.rentaCliente(Q.u, T.num, 'cancelar');
+    const m = { es: 'x', en: 'x' }, v1 = await RE.pedirTarjeta(I.id, false, { m, neg: null }), v2 = await RE.pedirTarjeta(I.id, false, { m, neg: null });
+    ok(e === 'el proceso se cortó' && c.ok && v1 === 'nada' && v2 === 'nada' && (await tarjeta(I.id)).ask === 'done' && avisosR(T.num, 'renta_tarjeta') === 0 && !negDe(T.num).some((q) => /tarjeta/.test(q.es ?? '')),
+      `«marked» y la renta cancelada después: pedirTarjeta dice «${v1}» (y «${v2}» ya cerrado), «done» y sin aviso de tarjeta (al negocio solo el de la cancelación)`);
+  }
+  const pmDe = async (rid) => (await q1(`select payment_method as pm from rentals where id = $1::bigint`, [rid])).pm;
+  const CAMINO_OTRO_ES = 'Hay otro cobro de esta renta en camino: se termina solo en unos minutos. Vuelve a intentarlo después.';
+  {
+    // (revisión de 21392bd, dinero) Mientras un cobro de la renta espera al banco la tarjeta no se cambia (la pantalla ya esconde el botón; el servidor
+    // decide): ese cobro va con la tarjeta de su intención y la renta saldría pagada con la anterior. El mensaje dice qué pasa y qué hacer. Cuando ese cobro
+    // termina (no lo confirmó), sí, y el negocio recibe «cambió la tarjeta».
+    const T = await renta(Q);
+    P.para = T.pref; P.plan = ['3ds'];
+    await RE.rentaNegocio(Q.b, T.num, { que: 'recogio' }, Q.u);
+    const I = await intR(T.rid), nueva = otraTarjeta();
+    const c1 = await RE.rentaCliente(Q.u, T.num, 'tarjeta', nueva);
+    ok(!c1.ok && c1.msg?.es === 'Tu banco está esperando que confirmes un cobro de esta renta. Confírmalo con «Confirmar con mi banco»; si no lo confirmas, no se cobra nada y después puedes cambiar la tarjeta.'
+      && c1.msg?.en === 'Your bank is waiting for you to confirm a charge for this rental. Confirm it with «Confirm with my bank»; if you do not, nothing is charged and you can change the card afterwards.' && await pmDe(T.rid) === Q.pm,
+      `esperando al banco: el servidor no deja cambiar la tarjeta («${c1.msg?.es}»)`);
+    const PC = (await q1(`select pi from payment_actions where base_idem = $1`, [`${I.k}-cobro`]))?.pi;
+    await db.query(`update payment_actions set expires_at = now() - interval '1 minute' where pi = $1`, [PC]);
+    await RE.terminarCobroRenta(await CF.enCamino('renta', T.rid));
+    const c2 = await RE.rentaCliente(Q.u, T.num, 'tarjeta', nueva);
+    ok(c2.ok && await pmDe(T.rid) === nueva && !(await rnt(T.rid)).cf && negDe(T.num).some((q) => q.es === 'cambió la tarjeta · ya puedes entregarla'),
+      'no lo confirmó (vence): «cambia la tarjeta»; ahora sí la cambia y el negocio recibe «cambió la tarjeta»');
+  }
+  {
+    // (revisión de 21392bd, dinero) … ni mientras el cobro va en camino (Stripe no contestó): el barrido lo termina con la tarjeta de su intención y después
+    // sí se puede cambiar.
+    const T = await renta(Q);
+    P.para = T.pref; P.plan = ['red'];
+    await RE.rentaNegocio(Q.b, T.num, { que: 'recogio' }, Q.u);
+    const c1 = await RE.rentaCliente(Q.u, T.num, 'tarjeta', otraTarjeta());
+    ok(!c1.ok && c1.msg?.es === CAMINO_OTRO_ES && c1.msg?.en === 'Another charge for this rental is on its way: it finishes by itself in a few minutes. Try again afterwards.' && await pmDe(T.rid) === Q.pm,
+      `en camino: el servidor no deja cambiar la tarjeta («${c1.msg?.es}»)`);
+    P.plan = [];
+    await atrasar('renta', T.rid, 3);
+    await CF.barrerCobrosFuera();
+    const c2 = await RE.rentaCliente(Q.u, T.num, 'tarjeta', otraTarjeta());
+    ok((await rnt(T.rid)).st === 'out' && c2.ok, 'el barrido lo termina (la renta sale) y después sí se puede cambiar la tarjeta');
+  }
+  {
+    // (revisión de 21392bd, dinero) A la vez, al revés: «La recogió» está anotando su intención (su transacción tiene el candado de los cobros de la renta y
+    // la intención nueva, sin terminar) cuando el cliente cambia la tarjeta: el cambio espera ese candado, ve el cobro en camino y no cambia nada (sin el
+    // candado no la vería y la renta saldría cobrada con la anterior y la nueva anotada).
+    const T = await renta(Q), k = await db.connect();
+    let p = null, idI = null;
+    try {
+      await k.query('begin');
+      const a = await CF.anotarCobro({ kind: 'renta', ref: T.rid, para: 'recoger', op: T.op, negocio: Q.b, ciudad: 'hzl', payer: Q.u, monto: 5000, fee: 0, destino: `acct_sim_9t4_${Q.b}`, pm: Q.pm,
+        idem: (n) => `renta-${T.rid}-renta-i${n}`, detalle: { meta: { rental: T.num, business_id: Q.b }, que: 'recoger', dep: 5000, actor: Q.u } }, k);
+      idI = a.id;
+      p = RE.rentaCliente(Q.u, T.num, 'tarjeta', otraTarjeta());
+      const espera = await esperaCandado(`%pg_advisory_xact_lock(hashtext('cobro-fuera:renta:' || $1))%`);
+      await k.query('commit');
+      const c = await p; p = null;
+      ok(espera && !c.ok && c.msg?.es === CAMINO_OTRO_ES && await pmDe(T.rid) === Q.pm,
+        `el cambio de tarjeta espera el candado de los cobros de la renta (esperó: ${espera}), ve el cobro que se acaba de anotar y no cambia nada («${c.msg?.es ?? 'cambió'}»)`);
+    } finally {
+      await k.query('rollback').catch(() => undefined); k.release(); if (p) await p.catch(() => undefined);
+      // La intención de esta prueba no se manda: se suelta (nada salió), para que ningún barrido la cobre.
+      if (idI) await CF.soltarSinMandar(idI, 'prueba_din9t4');
+    }
+  }
+  {
+    // (revisión de 21392bd, dinero) A la vez: el cliente cambia la tarjeta (su transacción tiene la renta y el candado de los cobros de la renta, sin
+    // terminar) cuando el negocio toca «La recogió»: la intención espera ese candado y sale con la tarjeta nueva (antes, con la que «La recogió» leyó de
+    // antes y sin candado: la vieja).
+    const T = await renta(Q), nueva = otraTarjeta(), k = await db.connect();
+    P.para = T.pref; P.plan = [];
+    let p = null;
+    try {
+      await k.query('begin');
+      await k.query(`select 1 from rentals where id = $1::bigint for update`, [T.rid]);
+      await k.query(`select pg_advisory_xact_lock(hashtext('cobro-fuera:renta:' || $1))`, [T.rid]);
+      await k.query(`update rentals set payment_method = $2, card_failed = false, updated_at = now() where id = $1::bigint`, [T.rid, nueva]);
+      p = RE.rentaNegocio(Q.b, T.num, { que: 'recogio' }, Q.u);
+      const espera = await esperaCandado(`%pg_advisory_xact_lock(hashtext('cobro-fuera:' || $1 || ':' || $2))%`);
+      await k.query('commit');
+      const r = await p; p = null;
+      const K = await intR(T.rid), pmI = (await q1(`select pm from offsession_charges where id = $1::bigint`, [K.id])).pm, conNueva = P.pms.filter(([kk, pm]) => kk.startsWith(K.k) && pm === nueva).length;
+      ok(espera && r.ok && pmI === nueva && conNueva === 2 && (await rnt(T.rid)).st === 'out',
+        `el cambio de tarjeta y «La recogió» a la vez: la intención espera el candado (esperó: ${espera}) y sale con la nueva (el depósito y la renta: ${conNueva})`);
     } finally { await k.query('rollback').catch(() => undefined); k.release(); if (p) await p.catch(() => undefined); }
   }
   {
@@ -1282,6 +1405,9 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
     const { T, I } = await sinConfirmar();
     await seCorta(T);
     const e = await db.query(`update offsession_charges set card_ask = 'marked' where id = $1::bigint and card_ask = 'owed'`, [I.id]).then(() => null, (z) => z.message);
+    // (revisión de 21392bd) «El negocio ya lo sabe» solo con el intento que no quedó, en su misma sentencia: sola, la base no la deja.
+    const eSola = await db.query(`update offsession_charges set card_ask_biz_told = true where id = $1::bigint`, [I.id]).then(() => null, (z) => z.message);
+    ok(/que el negocio ya lo sabe se anota una vez, con el intento que no quedó, mientras espera sus avisos/.test(eSola ?? ''), `la base: «el negocio ya lo sabe» sin contar el intento, no (${eSola})`);
     const S = await dicho(I.id), v = await RE.pedirTarjeta(I.id, true);
     ok(e === null && S.cambiada === null && S.sabe === false && v === 'pedida' && (await tarjeta(I.id)).ask === 'done', `la app anterior pasa a «marked» sin anotarlo (${e ?? 'vale'}; queda ${S.cambiada}) y la nueva lo lee como «se le pidió» (${v})`);
   }

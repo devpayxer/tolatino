@@ -271,13 +271,14 @@ async function falloRecoger(x: Fila, a: Intencion, m: Bi, neg: Bi | null = null)
        iba en camino), la que el banco rechazó ya no es la suya: ni card_failed ni el aviso «cambia la tarjeta»; el «no pasó» dice que fue con la anterior y
        el negocio (si no tocó él) lee que ya la había cambiado y que vuelva a tocar «La recogió». Se compara con la renta tomada (for update: el cambio de
        tarjeta del cliente toma la misma fila) y se anota en la MISMA sentencia que «marked» (card_ask_changed), así el reintento del barrido dice lo mismo.
-   (2) Quien tocó «La recogió» lo lee en la respuesta (falloRecoger sin neg): si un aviso no quedó y el flujo va a contestar, se anota que el negocio ya lo
-       sabe (card_ask_biz_told) y el reintento del barrido ya no le manda el suyo. Si el proceso se corta antes de anotarlo, el negocio no leyó nada y el
-       barrido sí se lo manda. Se lee con la intención tomada.
+   (2) Quien tocó «La recogió» lo lee en la respuesta (falloRecoger sin neg): si un aviso no quedó, se anota que el negocio ya lo sabe (card_ask_biz_told)
+       en la MISMA sentencia que cuenta ese intento, y el reintento del barrido (que lo lee con la intención tomada) ya no le manda el suyo. Si esa sentencia
+       no queda o el proceso se corta antes, no queda anotado y el barrido sí se lo manda (de más, nunca de menos); la ventana que queda es solo entre esa
+       sentencia y la respuesta que recibe el negocio.
    Devuelve lo que se hizo (para la respuesta de falloRecoger): «pedida» (se le pidió cambiarla), «cambiada» (ya la había cambiado) o «nada» (la renta ya no
-   lo esperaba). */
+   lo esperaba: tampoco cuando ya estaba aplicado de antes, así el negocio no lee «ya le pedimos cambiarla» de una renta que ya no está apartada). */
 export type Pedida = "pedida" | "cambiada" | "nada";
-type PorAvisar = { x: Fila; err: string | null; n: number; monto: number; cliente: boolean; negocio: boolean; cambiada: boolean; sabe: boolean };
+type PorAvisar = { x: Fila; err: string | null; n: number; monto: number; cliente: boolean; negocio: boolean; cambiada: boolean; sabe: boolean; espera: boolean };
 export async function pedirTarjeta(id: string, barrido = false, o: { m?: Bi; neg?: Bi | null } = {}): Promise<Pedida> {
   if (!ID.test(String(id))) return "nada";
   const k = await tx(async (c): Promise<Pedida | PorAvisar> => {
@@ -285,9 +286,11 @@ export async function pedirTarjeta(id: string, barrido = false, o: { m?: Bi; neg
       `select c.card_ask as ask, c.last_error as err, c.ref_id as rid, c.card_ask_tries::int as n, c.amount_cents::int as monto, c.pm, c.card_ask_changed as cambiada, c.card_ask_biz_told as sabe,
               exists (select 1 from offsession_charges n where n.kind = 'renta' and n.ref_id = c.ref_id and n.id > c.id) as otro
          from offsession_charges c where c.id = $1::bigint and c.kind = 'renta' for update`, [id])).rows[0];
-    if (!y || (y.ask !== "owed" && y.ask !== "marked")) return !y?.ask || y.ask === "skipped" ? "nada" : y.cambiada ? "cambiada" : "pedida";
+    if (!y?.ask || y.ask === "skipped") return "nada";
     const r = (await c.query<{ st: string; cf: boolean; pm: string | null }>(`select status as st, card_failed as cf, payment_method as pm from rentals where id = $1::bigint for update`, [y.rid])).rows[0];
     const espera = !!r && r.st === "held" && !y.otro;
+    // Ya terminado por otro (done, unsent): lo que se hizo, si la renta todavía lo espera.
+    if (y.ask !== "owed" && y.ask !== "marked") return !espera ? "nada" : y.cambiada ? "cambiada" : "pedida";
     if (y.ask === "owed") {
       if (!espera) { await c.query(`update offsession_charges set card_ask = 'skipped' where id = $1::bigint and card_ask = 'owed'`, [id]); return "nada"; }
       const x = (await c.query<Fila>(`${SEL} where r.id = $1::bigint`, [y.rid])).rows[0]!, m = o.m ?? motivoTarjeta(y.err);
@@ -296,16 +299,17 @@ export async function pedirTarjeta(id: string, barrido = false, o: { m?: Bi; neg
       await ev(c, x.op, "payment_failed", "system", null, cambiada ? { es: `El banco no dejó cobrar al recoger con la tarjeta anterior (${m.es}); ya la había cambiado por otra`, en: `Declined at pickup with the previous card (${m.en}); they had already changed it` }
         : { es: `El banco no dejó cobrar al recoger (${m.es})`, en: `Declined at pickup (${m.en})` });
       await c.query(`update offsession_charges set card_ask = 'marked', card_ask_changed = $2::boolean where id = $1::bigint and card_ask = 'owed'`, [id, cambiada]);
-      return { x, err: y.err, n: y.n, monto: y.monto, cliente: !cambiada, negocio: true, cambiada, sabe: false };
+      return { x, err: y.err, n: y.n, monto: y.monto, cliente: !cambiada, negocio: true, cambiada, sabe: false, espera };
     }
     // Ya aplicado (marked): lo que falta, si la renta todavía lo espera. Pedida: solo si la tarjeta sigue siendo la que no pasó (si la cambió después, el
     // negocio ya recibió «cambió la tarjeta»). Cambiada: al cliente nada; al negocio, que vuelva a tocar.
     const cambiada = !!y.cambiada;
     return { x: (await c.query<Fila>(`${SEL} where r.id = $1::bigint`, [y.rid])).rows[0]!, err: y.err, n: y.n, monto: y.monto,
-      cliente: espera && !cambiada && !!r?.cf, negocio: espera && (cambiada || !!r?.cf), cambiada, sabe: y.sabe };
+      cliente: espera && !cambiada && !!r?.cf, negocio: espera && (cambiada || !!r?.cf), cambiada, sabe: y.sabe, espera };
   });
   if (typeof k === "string") return k;
-  const { x } = k, hecho: Pedida = k.cambiada ? "cambiada" : "pedida";
+  // revisión de 21392bd · Si la renta ya no lo espera (marked que llega tarde), «nada»: el negocio no lee «ya le pedimos cambiarla».
+  const { x } = k, hecho: Pedida = !k.espera ? "nada" : k.cambiada ? "cambiada" : "pedida";
   // El negocio que tocó lo lee en la respuesta (lee) o ya lo leyó (sabe): su aviso no va. Desde el barrido, lo de siempre por el motivo anotado.
   const lee = !barrido && !o.neg, que = !k.negocio || lee || k.sabe ? null : barrido ? negocioTarjeta(k.err) : o.neg!;
   const falta: Bi[] = [];
@@ -315,13 +319,14 @@ export async function pedirTarjeta(id: string, barrido = false, o: { m?: Bi; neg
     if (neg && (await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: neg, articulo: x.n }, { ...hrefNeg(x), unaVez: `renta_tarjeta_neg:${id}` })) === false) falta.push({ es: "al negocio", en: "the business" });
   }
   if (falta.length) {
-    // 0241 · El flujo va a contestar al negocio que tocó: queda anotado que ya lo sabe (antes de contar el intento, que puede cerrar «unsent»).
-    if (lee) await db().query(`update offsession_charges set card_ask_biz_told = true where id = $1::bigint and card_ask = 'marked' and not card_ask_biz_told`, [id]);
     // 0236 · Este intento no quedó: se cuenta (una vez) y, si era el último, primero la alerta y después «unsent» con él.
+    // 0241 (revisión de 21392bd) · Y en la MISMA sentencia, si quien tocó fue el negocio (lee: el flujo le va a contestar), que ya lo sabe. Antes iba en su
+    // propia sentencia ANTES de contar: si el conteo lanzaba o el proceso moría ahí, quedaba «ya lo sabe» sin que el negocio leyera nada y el barrido no le
+    // avisaba. Si otro contó este intento primero, no queda (y el barrido le avisa de más, nunca de menos). La base solo lo deja con el intento contado.
     const ESPERA = (await import("./cobro-fuera")).TARJETA_ESPERA_MIN, ult = k.n >= ESPERA.length;
     if (ult) await alertarTarjeta(x, id, k.monto, k.n + 1, falta, k.cambiada);
-    await db().query(`update offsession_charges set card_ask_tries = card_ask_tries + 1, card_ask = case when $3::boolean then 'unsent' else card_ask end
-                       where id = $1::bigint and card_ask = 'marked' and card_ask_tries = $2::int`, [id, k.n, ult]);
+    await db().query(`update offsession_charges set card_ask_tries = card_ask_tries + 1, card_ask = case when $3::boolean then 'unsent' else card_ask end, card_ask_biz_told = card_ask_biz_told or $4::boolean
+                       where id = $1::bigint and card_ask = 'marked' and card_ask_tries = $2::int`, [id, k.n, ult, lee]);
     if (barrido && !ult) throw new Error(`el aviso «cambia la tarjeta» de la renta ${x.numero} no quedó (${falta.map((f) => f.es).join(", ")}; intento ${k.n + 1}): se reintenta en ${ESPERA[k.n]} min`);
     return hecho;
   }
@@ -776,13 +781,29 @@ export async function rentaCliente(userId: string, numero: string, que: QueClien
     // 29 nov (LAUNCH 9q «dos detalles del "cambia la tarjeta"» (a)) · Si la tarjeta no había pasado se lee con la renta tomada, en la transacción que la
     // cambia (antes, de la lectura de arriba, sin candado): si pedirTarjeta la marcó en ese instante, el negocio, que leyó «cuando lo haga, te avisamos»,
     // recibe su aviso; y pedirTarjeta, que toma la misma fila, ve la tarjeta nueva si este cambio llegó antes (no le pide otra).
-    const antes = await tx(async (c) => {
+    // 29 nov (revisión de 21392bd, decisión de dinero) · Mientras un cobro o depósito de esta renta va en camino o espera al banco, la tarjeta no se cambia
+    // (la pantalla ya esconde el botón mientras espera al banco; el servidor decide): ese cobro va con la tarjeta de su intención (la confirmación del banco,
+    // el reintento, reanotar) y la renta saldría pagada con la anterior y la nueva anotada. Con la renta tomada primero y después el candado de los cobros
+    // de la renta (el mismo de cobro-fuera › anotarCobro, que lee la tarjeta de la renta bajo él): una intención nueva y el cambio no se cruzan, y el orden
+    // (renta, candado) es el mismo de «La devolvió» (sin bloqueo mutuo).
+    const antes = await tx(async (c): Promise<boolean | null | "banco" | "camino"> => {
       const r = (await c.query<{ cf: boolean }>(`select card_failed as cf from rentals where id = $1::bigint and status in ('held', 'out') for update`, [x.rid])).rows[0];
       if (!r) return null;
+      await c.query(`select pg_advisory_xact_lock(hashtext('cobro-fuera:renta:' || $1))`, [x.rid]);
+      const s = (await c.query<{ banco: boolean; camino: boolean }>(
+        `select exists (select 1 from payment_actions pa where pa.operation_id = r.operation_id and pa.kind = 'renta' and pa.status = 'pendiente' and pa.expires_at > now()) as banco,
+                exists (select 1 from offsession_charges q where q.kind = 'renta' and q.ref_id = r.id::text and q.status = 'pending')
+                  or exists (select 1 from hold_renewals h join payments p on p.id = h.payment_id where p.operation_id = r.operation_id and h.status = 'pending') as camino
+           from rentals r where r.id = $1::bigint`, [x.rid])).rows[0]!;
+      if (s.banco) return "banco";
+      if (s.camino) return "camino";
       await c.query(`update rentals set payment_method = $2, card_failed = false, updated_at = now() where id = $1::bigint`, [x.rid, pm]);
       return r.cf;
     });
     if (antes === null) return no("Esta renta ya cerró.", "This rental is closed.");
+    if (antes === "banco") return no("Tu banco está esperando que confirmes un cobro de esta renta. Confírmalo con «Confirmar con mi banco»; si no lo confirmas, no se cobra nada y después puedes cambiar la tarjeta.",
+      "Your bank is waiting for you to confirm a charge for this rental. Confirm it with «Confirm with my bank»; if you do not, nothing is charged and you can change the card afterwards.");
+    if (antes === "camino") return no(CAMINO_OTRO.es, CAMINO_OTRO.en);
     if (antes) await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: "cambió la tarjeta · ya puedes entregarla", en: "changed the card · you can hand it over now" }, articulo: x.n }, href);
     return { ok: true };
   }

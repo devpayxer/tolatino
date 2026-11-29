@@ -6,9 +6,10 @@
 --                      el banco rechazó ya no es la suya); el negocio lee «ya había cambiado la tarjeta: vuelve a tocar "La recogió"». true o false en la
 --                      MISMA sentencia que pasa a 'marked'; null antes de eso y en lo que aplicó la app anterior (= se le pidió cambiarla, como siempre).
 --   card_ask_biz_told  (2) el negocio ya lo sabe: tocó «La recogió» y lo leyó en la respuesta (falloRecoger), así que el reintento del barrido de un aviso
---                      al cliente que no quedó ya no le manda el suyo (antes siempre: «nadie más se lo dijo»). Solo de false a true y solo mientras la
---                      intención espera sus avisos ('marked'); lo anota el flujo después de intentar los avisos, cuando va a contestar (si el proceso se
---                      corta antes, no queda: el negocio no leyó nada y el barrido sí le avisa).
+--                      al cliente que no quedó ya no le manda el suyo (antes siempre: «nadie más se lo dijo»). Solo de false a true, solo mientras la
+--                      intención espera sus avisos ('marked') y solo en la MISMA sentencia que cuenta el intento que no quedó (card_ask_tries + 1): si esa
+--                      sentencia no queda o el proceso se corta antes, no queda anotado y el barrido sí le avisa (de más, nunca de menos). La ventana que
+--                      queda es solo entre esa sentencia y la respuesta que recibe el negocio.
 -- Idempotente; nada se borra.
 -- compatible: solo suma dos columnas que la app anterior no lee ni escribe (la que no admite nulos, con false por omisión) y un disparador aparte que solo mira esas dos; la app anterior pasa de 'owed' a 'marked' sin anotar card_ask_changed (queda null y vale: lo de siempre, se le pidió cambiarla) y nunca toca card_ask_biz_told, así que todo lo que escribe sigue valiendo igual.
 begin;
@@ -27,10 +28,10 @@ begin
      and not (old.card_ask_changed is null and new.card_ask_changed is not null and old.card_ask = 'owed' and new.card_ask = 'marked') then
     raise exception 'cobro_fuera_tarjeta: si la renta ya tenía otra tarjeta se anota una vez, al aplicarlo';
   end if;
-  -- (2) De false a true, una vez, mientras espera sus avisos. Nunca vuelve a false.
+  -- (2) De false a true, una vez, mientras espera sus avisos y con el intento que no quedó (en su misma sentencia). Nunca vuelve a false.
   if new.card_ask_biz_told is distinct from old.card_ask_biz_told
-     and not (old.card_ask_biz_told = false and new.card_ask_biz_told = true and old.card_ask = 'marked') then
-    raise exception 'cobro_fuera_tarjeta: que el negocio ya lo sabe se anota una vez, mientras espera sus avisos';
+     and not (old.card_ask_biz_told = false and new.card_ask_biz_told = true and old.card_ask = 'marked' and new.card_ask_tries = old.card_ask_tries + 1) then
+    raise exception 'cobro_fuera_tarjeta: que el negocio ya lo sabe se anota una vez, con el intento que no quedó, mientras espera sus avisos';
   end if;
   return new;
 end $$;

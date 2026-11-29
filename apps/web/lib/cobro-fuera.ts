@@ -58,10 +58,14 @@ export async function anotarCobro(x: Anotar, c?: PoolClient | null, alGuardar?: 
                                                          order by (status = 'pending') desc, id desc limit 1`, [x.kind, x.ref, x.para])).rows[0];
     if (ya) return { ...ya, nueva: false };
     const n = Number((await k.query<{ n: number }>(`select count(*)::int as n from offsession_charges where kind = $1 and ref_id = $2 and purpose = $3`, [x.kind, x.ref, x.para])).rows[0]!.n);
+    // 29 nov (revisión de 21392bd, LAUNCH 9q «dos detalles del "cambia la tarjeta"») · La de una renta va con la tarjeta que la renta tiene AHORA, leída bajo
+    // este candado (el cambio de tarjeta del cliente toma el mismo: rentas › rentaCliente): nunca una que el cliente ya cambió (quien llama la leyó antes y
+    // sin candado; reanotar copia la de la intención vieja).
+    const pm = x.kind === "renta" ? (await k.query<{ pm: string | null }>(`select payment_method as pm from rentals where id = $1::bigint`, [x.ref])).rows[0]?.pm ?? x.pm : x.pm;
     const a = (await k.query<Omit<Intencion, "nueva">>(
       `insert into offsession_charges (kind, ref_id, purpose, operation_id, business_id, city_id, payer_user_id, amount_cents, fee_cents, destination, pm, idem_key, detail)
        values ($1, $2, $3, $4::bigint, $5, coalesce($6, (select city_id from businesses where id = $5)), $7::uuid, $8, $9, $10, $11, $12, $13::jsonb) returning ${SEL}`,
-      [x.kind, x.ref, x.para, x.op ?? null, x.negocio, x.ciudad ?? null, x.payer, x.monto, Math.min(x.fee, x.monto), x.destino, x.pm, x.idem(n), JSON.stringify(x.detalle ?? {})])).rows[0]!;
+      [x.kind, x.ref, x.para, x.op ?? null, x.negocio, x.ciudad ?? null, x.payer, x.monto, Math.min(x.fee, x.monto), x.destino, pm, x.idem(n), JSON.stringify(x.detalle ?? {})])).rows[0]!;
     await alGuardar?.(k);
     return { ...a, nueva: true };
   };
