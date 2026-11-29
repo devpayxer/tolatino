@@ -26,12 +26,21 @@ try {
     ['el contenido de un archivo ignorado', () => esc('migraciones/salida.log', "('sal_recordatorio', '{negocio}')\n"), 'migraciones/salida.log'],
     ['el bit de ejecución', () => fs.chmodSync(path.join(T, 'lib/b.sh'), 0o755), 'lib/b.sh'],
     ['un archivo con seguimiento que falta', () => fs.unlinkSync(path.join(T, 'docs/c.md')), 'docs/c.md'],
-    ['origin/pruebas que se mueve', () => git('update-ref', 'refs/remotes/origin/pruebas', 'HEAD~1'), '(git) refs/remotes/origin/pruebas'],
   ];
   for (const [que, hacer, ruta] of casos) {
     hacer();
     const d = dif();
     ok(nombra(d, ruta), `la huella ve ${que} y lo nombra (${ruta})`);
+  }
+  // 29 nov · origin/pruebas y origin/produccion llevan su valor en `refs` pero NO en el digest ni en las diferencias: las comparten todas las copias de
+  // trabajo y las mueve cualquier sesión que suba (dos rojas en falso). Quién las movió lo dice refsCompartidas (suite refs9z).
+  {
+    const antes = A.huella(T), r0 = antes.refs['refs/remotes/origin/pruebas'];
+    git('update-ref', 'refs/remotes/origin/pruebas', 'HEAD~1');
+    const despues = A.huella(T), d2 = A.diferencias(antes, despues);
+    ok(despues.refs['refs/remotes/origin/pruebas'] !== r0 && despues.refs['refs/remotes/origin/pruebas'] === antes.refs['HEAD~1'], 'la huella sigue LLEVANDO origin/pruebas en refs (para refsCompartidas)');
+    ok(!nombra(d2, '(git) refs/remotes/origin/pruebas') && despues.digest === antes.digest && A.diferencias(h0, despues).every((x) => !x.ruta.startsWith('(git) refs/remotes/')), 'pero origin/pruebas movida por otra copia no cambia el digest ni sale en las diferencias');
+    git('update-ref', 'refs/remotes/origin/pruebas', r0);
   }
   // Restaurar: todo vuelve, lo nuevo se aparta (no se borra). La referencia de git no la toca la restauración (el corredor corta).
   git('update-ref', 'refs/remotes/origin/pruebas', h0.refs['refs/remotes/origin/pruebas']);

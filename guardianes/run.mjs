@@ -15481,6 +15481,61 @@ const guardianes = {
     if (!/# Historia completa: [^\n]*\n\s*- uses: actions\/checkout@v4\n\s*with: \{ fetch-depth: 0 \}/.test(/\n  alreves:\n[\s\S]*?(?=\n  [a-z]+:\n|$)/.exec(y)?.[0] ?? "")) falla(G, ".github/workflows/ci.yml", 0, "el carril «al revés» clona con toda la historia (fetch-depth: 0): sus pasadas reales miran HEAD~1");
   },
 
+  /* 29 nov · alrevesRefsAjenas: las referencias que comparten todas las copias de trabajo (refs/remotes/origin/pruebas y origin/produccion) las mueve
+     cualquier sesión que suba a mitad de una corrida (dos rojas en falso: alrevesDespliegue y alreves5d, ffd5c6c → 42b4ae2), y la huella del árbol las
+     comparaba. Ahora (pruebas/lib/arbol.cjs, pruebas/correr.mjs, pruebas/lib/guardia-refs/): no entran en el digest ni en las diferencias; cada suite
+     corre con dos ganchos de git en su entorno (pre-push y reference-transaction) que abortan un push o un cambio de esas referencias del repo real y
+     lo anotan; tras cada suite refsCompartidas() pone en rojo un intento o un cambio que no sea un AVANCE, y deja pasar (diciéndolo) el avance de otra
+     sesión. Lo que se teme: volver a meterlas en el digest (rojas en falso), quitar un gancho o dejarlo sin permiso de ejecución (el empuje de una
+     suite pasaría), que el gancho actúe fuera del repo real (rompería las suites de juguete) o no aborte, que el corredor no ponga el entorno de la
+     guardia ni lea los intentos, o que un cambio hacia atrás, un borrado o un intento se tome por otra sesión. Al revés: alrevesRefsAjenas (casos) y
+     refs9z (de verdad: otra sesión que sube no es roja; una suite que empuja, mueve o trae la referencia, sí). */
+  alrevesRefsAjenas() {
+    const G = "alrevesRefsAjenas", C = "pruebas/correr.mjs", A = "pruebas/lib/arbol.cjs", H = "pruebas/lib/guardia-refs";
+    for (const f of [C, A, `${H}/reference-transaction`, `${H}/pre-push`]) if (!existsSync(f)) return falla(G, f, 0, "falta la guardia de las referencias compartidas");
+    const a = sinComent(A), c = sinComent(C), v = /const vigia = \{[\s\S]*?\n\};/.exec(c)?.[0] ?? "";
+    if (!/const COMPARTIDAS = REFS\.filter\(\(r\) => r\.startsWith\('refs\/remotes\/'\)\);/.test(a) || !/const propias = Object\.fromEntries\(Object\.entries\(refs\)\.filter\(\(\[r\]\) => !COMPARTIDAS\.includes\(r\)\)\);/.test(a) || !/refs\\0\$\{JSON\.stringify\(propias\)\}/.test(a))
+      falla(G, A, 0, "origin/pruebas y origin/produccion (las compartidas entre copias de trabajo) quedan fuera del digest de la huella: una subida de otra sesión a mitad de la corrida no puede poner en rojo a la suite");
+    if (!/for \(const r of REFS\) if \(!COMPARTIDAS\.includes\(r\) && a\.refs\[r\] !== b\.refs\[r\]\) d\.push/.test(a)) falla(G, A, 0, "las diferencias de la huella no nombran las referencias compartidas (las juzga refsCompartidas)");
+    if (!/const refs = \{\};/.test(a) || !/refs\[r\] = git\(raiz/.test(a)) falla(G, A, 0, "la huella sigue guardando el valor de las referencias compartidas en refs (refsCompartidas lo compara)");
+    if (!/if \(antes !== '-' && ahora !== '-' && esAncestro\(raiz, antes, ahora\)\) \{ ajenas\.push/.test(a) || !/if \(i\.ref === 'push'\) \{ rojas\.push/.test(a) || !/if \(COMPARTIDAS\.includes\(i\.ref\) && !dicho\.has\(i\.ref\)\) \{ dicho\.add\(i\.ref\); rojas\.push/.test(a) || !/if \(!dicho\.has\(r\)\) rojas\.push/.test(a))
+      falla(G, A, 0, "refsCompartidas: un intento del gancho es roja; sin intentos solo un AVANCE (la anterior es ancestro de la nueva) es de otra sesión; un retroceso, un lado, un borrado o una creación son rojos");
+    if (!/\[`GIT_CONFIG_KEY_\$\{n\}`\]: 'core\.hooksPath', \[`GIT_CONFIG_VALUE_\$\{n\}`\]: GUARDIA, ALREVES_REFS_COMUN: gitComun\(raiz\), ALREVES_REFS_LOG: registro/.test(a) || !/GIT_CONFIG_COUNT: String\(n \+ 1\)/.test(a))
+      falla(G, A, 0, "entornoGuardia pone core.hooksPath hacia pruebas/lib/guardia-refs por GIT_CONFIG_* (sumando a los que hubiera), con el .git común y el registro de intentos");
+    if (!/\.\.\.ARBOL\.entornoGuardia\(RAIZ, vigia\.intentos, ENV\) \} : ENV\);/.test(c) || !/this\.intentos = join\(this\.dir, "refs-intentos\.log"\);/.test(v))
+      falla(G, C, 0, "cada suite al revés corre con el entorno de la guardia (ARBOL.entornoGuardia) y el corredor sabe dónde quedan sus intentos");
+    if (!/const c = ARBOL\.refsCompartidas\(RAIZ, this\.ini, ARBOL\.leerIntentos\(this\.intentos\)\);/.test(v) || !/d\.push\(\.\.\.c\.rojas\);/.test(v) || !/\} catch \(e\) \{ this\.cortado = `no se pudo comprobar las referencias compartidas/.test(v))
+      falla(G, C, 0, "tras cada suite el corredor juzga las referencias compartidas (refsCompartidas con los intentos de la suite), suma sus rojas a las de la huella y, si no puede comprobarlas, corta el carril");
+    // Los ganchos: sin comentarios, ejecutables, solo en el repo real, y abortan.
+    const sh = (f) => readFileSync(f, "utf8").split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
+    for (const f of [`${H}/reference-transaction`, `${H}/pre-push`]) {
+      if (!(statSync(f).mode & 0o111)) falla(G, f, 0, "el gancho no tiene permiso de ejecución: git lo ignoraría en silencio y la suite podría empujar");
+      const t = sh(f);
+      if (!/\[ "\$aqui" = "\$ALREVES_REFS_COMUN" \] \|\| exit 0/.test(t) || !/git rev-parse --git-common-dir/.test(t) || !/\[ -n "\$ALREVES_REFS_COMUN" \] && \[ -n "\$ALREVES_REFS_LOG" \] \|\| exit 0/.test(t)) falla(G, f, 0, "el gancho solo actúa en el repo real ($ALREVES_REFS_COMUN) y solo con el entorno de la guardia: en los repos de juguete de las suites y en las otras sesiones no hace nada");
+      if (!/>> "\$ALREVES_REFS_LOG"/.test(t) || !/\n\s*exit 1\s*(\n|$)/.test(t)) falla(G, f, 0, "el gancho anota el intento en $ALREVES_REFS_LOG y aborta con exit 1");
+    }
+    if (!/\[ "\$1" = "prepared" \] \|\| exit 0/.test(sh(`${H}/reference-transaction`)) || !/refs\/remotes\/origin\/produccion\|refs\/remotes\/origin\/pruebas\)/.test(sh(`${H}/reference-transaction`)))
+      falla(G, `${H}/reference-transaction`, 0, "reference-transaction aborta en el estado «prepared» (antes de cambiar nada) y mira refs/remotes/origin/produccion y refs/remotes/origin/pruebas");
+  },
+
+  /* 29 nov · alrevesSinCarpetasSueltas: una prueba al revés no deja carpetas en /tmp. alrevesSeguro dejaba 3 por pasada de guardianes (99 contadas, 162
+     al final del día, ~140 KB cada una): textos.cjs la corre con la precarga alreves-sin-guardian.cjs, que anula escribir y BORRAR pero deja crear
+     (mkdtempSync y git init corren), y su bloque de alParar usa carpetas de juguete. Ahora ese bloque no corre en el modo de solo textos, sus carpetas
+     llevan el pid de la suite y la suite cuenta al final que no quede ninguna. Lo que se teme: una suite que cree una carpeta temporal y no tenga con
+     qué quitarla, el bloque corriendo en el modo de textos, o el recuento final que se vaya. Al revés: alrevesSeguro (casos, con este guardián). */
+  alrevesSinCarpetasSueltas() {
+    const G = "alrevesSinCarpetasSueltas", S = "pruebas/alreves/alrevesSeguro.cjs";
+    for (const f of archivos.filter((x) => /^pruebas\/alreves\/[^/]+\.(cjs|mjs)$/.test(x))) {
+      const t = sinComent(f);
+      if (/\bmkdtempSync\(/.test(t) && !/\brmSync\(|\brmdirSync\(|rm -rf/.test(t)) falla(G, f, 0, "crea una carpeta temporal (mkdtempSync) y no la quita en ningún sitio (rmSync): se queda en /tmp en cada corrida");
+    }
+    if (!existsSync(S)) return falla(G, S, 0, "falta la prueba al revés de la seguridad del corredor");
+    const t = sinComent(S);
+    if (!/const soloTextos = !!process\.env\.ALREVES_SOLO_TEXTOS;/.test(t) || !/if \(soloTextos\) console\.log\([^\n]*\);\s*\n\s*else if \(!hacer\)/.test(t)) falla(G, S, 0, "el bloque de alParar (carpetas de juguete con git init) no corre en el modo de solo textos: ahí no se puede borrar (la precarga anula rmSync) y cada pasada de guardianes dejaba 3 carpetas");
+    if (!/const PREFIJO = `tolatino-alparar-\$\{process\.pid\}-`;/.test(t) || !/path\.join\(os\.tmpdir\(\), PREFIJO\)/.test(t) || !/const quedan = alparar\(\);/.test(t) || !/sin carpetas \/tmp\/tolatino-alparar-\* al terminar/.test(t))
+      falla(G, S, 0, "las carpetas de juguete llevan el pid de la suite y la suite cuenta al final que no queda ninguna (✓/✗ propio)");
+  },
+
   /* 22 nov · Revisión del CI (A1) · alrevesPasadaFinal: la pasada final de guardianes de cada suite al revés va por UN ayudante
      (pruebas/lib/alreves-fin.cjs). Lanzada por el corredor (ALREVES_CORREDOR=<pid>:<huella>, que el corredor pone SOLO en el proceso de la suite y
      que solo vale si ese pid es su padre) no repite la pasada completa: comprueba la huella inicial del carril y lo dice («pasada final a cargo del

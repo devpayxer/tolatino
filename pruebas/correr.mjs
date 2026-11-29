@@ -158,7 +158,7 @@ function cerrarVentanas() {
 
 /* 22 nov · Revisión del CI (A1) · Cada suite al revés, con el árbol ya vigilado, recibe ALREVES_CORREDOR=<pid>:<huella inicial> SOLO en su proceso:
    su pasada final (pruebas/lib/alreves-fin.cjs) no se repite, comprueba la huella y lo dice. Guardián alrevesPasadaFinal. */
-const envDe = (t) => (t.carril === "alreves" && vigia.ini ? { ...ENV, ALREVES_CORREDOR: `${process.pid}:${vigia.ini.digest}`, ALREVES_DIARIO: vigia.diario, ALREVES_RAIZ: RAIZ, NODE_OPTIONS: `${ENV.NODE_OPTIONS ?? ""} --require ${JSON.stringify(join(RAIZ, "pruebas/lib/alreves-corredor.cjs"))}`.trim() } : ENV);
+const envDe = (t) => (t.carril === "alreves" && vigia.ini ? { ...ENV, ALREVES_CORREDOR: `${process.pid}:${vigia.ini.digest}`, ALREVES_DIARIO: vigia.diario, ALREVES_RAIZ: RAIZ, NODE_OPTIONS: `${ENV.NODE_OPTIONS ?? ""} --require ${JSON.stringify(join(RAIZ, "pruebas/lib/alreves-corredor.cjs"))}`.trim(), ...ARBOL.entornoGuardia(RAIZ, vigia.intentos, ENV) } : ENV);
 /* 22 nov · Revisión del CI (A3) · Cada prueba corre en su propio grupo de procesos (detached): al pararla se para con lo que lanzó (su
    «node guardianes/run.mjs --solo» no queda huérfano), con SIGTERM primero y SIGKILL después. */
 const matarGrupo = (p, sen) => { try { process.kill(-p.pid, sen); } catch { try { p.kill(sen); } catch { /* ya no está */ } } };
@@ -198,7 +198,7 @@ const correrUna = (t) => new Promise((ok) => {
    - al terminar: otra pasada REAL y completa de guardianes.
    Por inducción: árbol inicial en verde y huella idéntica tras cada suite ⇒ cada suite dejó un árbol que ya se probó en verde. */
 const vigia = {
-  ini: null, dir: null, cortado: null, empezado: false, diario: null,
+  ini: null, dir: null, intentos: null, cortado: null, empezado: false, diario: null,
   /* El candado del árbol y el diario de una corrida anterior que murió (SIGKILL, la máquina): se recupera SIN restaurar a ciegas. */
   abrir() {
     this.diario = DIARIO.carpetaDe(RAIZ);
@@ -245,6 +245,7 @@ const vigia = {
       this.ini = ARBOL.huella(RAIZ);
       this.dir = mkdtempSync(join(tmpdir(), "tolatino-alreves-ref-"));
       ARBOL.copiar(RAIZ, this.ini, this.dir);
+      this.intentos = join(this.dir, "refs-intentos.log"); // lo que el gancho de git anota si una suite intenta mover origin/pruebas u origin/produccion
       console.log(`  árbol del carril: huella ${this.ini.digest.slice(0, 16)} (${this.ini.archivos.size} archivos, ${this.ini.vacias.length} carpetas vacías) · copia de referencia en ${this.dir}`);
     } catch (e) { this.cortado = `no se pudo tomar la huella del árbol: ${String(e?.message ?? e).slice(0, 200)}`; rs.push(rojaDelCarril("arbol-inicio", this.cortado)); }
   },
@@ -253,6 +254,13 @@ const vigia = {
     let d;
     try { d = ARBOL.diferencias(this.ini, ARBOL.huella(RAIZ)); }
     catch (e) { this.cortado = `no se pudo calcular la huella del árbol tras ${t.nombre}: ${String(e?.message ?? e).slice(0, 200)}`; return { ...r, ok: false, error: this.cortado }; }
+    // 29 nov · Las referencias compartidas (origin/pruebas, origin/produccion) no entran en la huella: las mueven otras sesiones que suben. Aquí se separa
+    // lo que hizo la suite (intentos que el gancho abortó, o un cambio que no es un avance) de lo que hizo otra sesión (un avance, que se dice y no es rojo).
+    try {
+      const c = ARBOL.refsCompartidas(RAIZ, this.ini, ARBOL.leerIntentos(this.intentos));
+      for (const a of c.ajenas) console.log(`  ${t.nombre}: ${a.ref.replace("refs/remotes/", "")} avanzó de ${a.de.slice(0, 12)} a ${a.a.slice(0, 12)} mientras corría: otra sesión subió; no es de la prueba`);
+      d.push(...c.rojas);
+    } catch (e) { this.cortado = `no se pudo comprobar las referencias compartidas tras ${t.nombre}: ${String(e?.message ?? e).slice(0, 200)}`; return { ...r, ok: false, error: this.cortado }; }
     if (!d.length) { DIARIO.vaciar(this.diario); return r; }
     const lista = d.slice(0, 30).map((x) => `${x.ruta} (${x.que})`).join(" · ") + (d.length > 30 ? ` · y ${d.length - 30} más` : "");
     console.log(`  ✗ ${t.nombre} es ROJA: dejó el árbol distinto del inicial: ${lista}`);
