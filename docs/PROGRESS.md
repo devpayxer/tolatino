@@ -20,6 +20,17 @@ _Actualizado: 28 nov 2026 (noche: ver el primer punto de «Estado»). Antes: 28 
   `claude/*` viejas siguen existiendo pero no se usan.
 
 ## Estado
+- **29 nov (madrugada) · `main` = `pruebas` = 04503ad, servido (0240–0242 migradas antes de recrear la app).** Subido hoy, cada paquete revisado por
+  un modelo distinto (Fable revisó dos veces lo de Opus; Opus lo de Sonnet): 0237–0239 (fusión con comentarios, barrido de purga con marca, «un aviso que
+  no llegó»); **0240 fusión sin filas imposibles** (lo que apuntaba a la otra cuenta se queda en la fusionada y se cuenta; bloqueos copiados en los dos
+  sentidos; no fusiona una cuenta dueña de un negocio ni una con sanción activa; cifras recalculadas por conjuntos: 9 000 filas de 25–39 s a 0,3–1,6 s;
+  prueba fila por fila `fusion9b` sacada del mapa); **0241 «cambia la tarjeta»** (no se pide a quien ya la cambió; el negocio sabe del depósito que el
+  barrido no retuvo y no recibe avisos de más; la tarjeta no se cambia con un cobro en camino, `anotarCobro` lee la tarjeta bajo su candado); **0242 nadie
+  reseña su propio negocio** (dueño ni equipo activo; servidor y base). Dos rojas del CI eran de las pruebas al revés (votoUnico lee la última
+  `com_votes_antes`; el reparto ejercita su cota con cualquier catálogo). **En curso (encargos Opus):** 3-D Secure en «un día más», días tarde y plan del
+  Hogar + candado de la renovación del depósito (0243); lo que queda de la fusión: purga y exportación que alcanzan lo fusionado, `deleted_pending`,
+  historial de sanciones, seguidores (0244). **Ambiente local:** cada encargo con su base (`pruebas/servir/base.sh` con `PRUEBAS_DB_CONT`/puertos
+  propios y `ln -s` de `recursos`), así no se pisan; borrar worktree y base al integrar.
 - **28 nov (noche) · `main` = `pruebas` = ca5f46c, servido, `main` en verde en cada subida (una roja de prov9v arreglada en la hora).** Subido desde la
   tarde, cada paquete revisado por un modelo distinto del que lo escribió (Fable revisó lo de Opus; Opus lo de Sonnet): Safari sin cortes al bajar
   (`bajarPorPost`); batería de El Compa por el camino real y «no corrió» en vez de «no lo notó»; avisos al vencer «otra salida» (0230) y la mesa de
