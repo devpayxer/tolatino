@@ -51,6 +51,8 @@ export async function purgarVencidas(max = 5): Promise<ResPurga[]> {
   // (users_purga_pendiente_idx: su «where» es el de la 0238, palabra por palabra); «not exists … p.ok» queda para las purgadas sin marca que esta
   // tanda todavía no alcanzó.
   await B.uno("marca", () => marcarPurgadas());
+  // 29 nov (0254) · Las fusionadas que la app anterior dejó sin purgar al purgar su cuenta (las señala la base; la tanda de arriba puede señalar más).
+  await B.uno("fusionadas", () => purgarFusionadasSueltas());
   // 29 nov (0246) · Las fotos de purgas ya confirmadas que no salieron del almacén al terminar (el almacén no contestó, o el proceso se cayó entre el
   // commit y el borrado): su reintento, las más atrasadas primero. Si alguna sigue sin salir, la tarea sale fallida (Sistema › Tareas) y se reintenta.
   await B.uno("fotos", async () => { const r = await sacarAnotadas(null); if (r.fallidas) throw new Error(`${r.fallidas} foto(s) no salieron del almacén: se reintentan solas`); return r.hechas; });
@@ -71,7 +73,9 @@ export async function purgarVencidas(max = 5): Promise<ResPurga[]> {
     const r = await purgarCuenta(x.id);
     out.push(r);
     if (r.ok && a?.tel) await (await import("../avisos")).avisarTelefono(a.tel, "cuenta_borrada", {}, { ref: ["user", x.id], city: a.city, en: a.lang === "en" }).catch(() => undefined);
-  });
+    // 29 nov (0254) · `clave`: lo visto es la id (va a $2::uuid[]). Sin ella, lo visto era «cuenta <id>»: con una tanda llena y una cuenta que lanzó, la
+    // tanda siguiente fallaba al leer («cuenta …» no es un uuid) y la vuelta entera salía con ese error. Guardián barridoUnoPorUno (porTandas con su clave).
+  }, { clave: (x) => x.id });
   B.fin();
   return out;
 }
@@ -432,4 +436,69 @@ export async function purgaDe(cuenta: string) {
   const items = (await db().query<{ tabla: string; columna: string; accion: string; filas: number }>(
     `select tabla, columna, accion, filas from purge_items where run_id = $1::bigint order by filas desc, tabla`, [r.id])).rows;
   return { ...r, ...f, items };
+}
+
+/* 29 nov (0254; LAUNCH 9b «Fusión 0246: lo que queda de la tercera revisión de Fable», M5) · Las fusionadas sin purgar de una cuenta ya purgada. Desde
+   la 0244 la purga de una cuenta purga también sus fusionadas, en la misma transacción y primero (purgarCuenta). La app de antes no: si purga una cuenta
+   durante el despliegue (o después de una vuelta atrás), le pone su marca (purged_at) sin purgar sus fusionadas, y purgarVencidas ya no la vuelve a leer.
+   La base las señala en la misma transacción que la marca (users_purgada_fusionadas, 0254: root_purged_at en cada fusionada sin purgar de una cuenta
+   que no es fusionada) y este barrido las encuentra por users_fusionada_sin_purgar_idx (solo las señaladas sin purgar: casi siempre ninguna; nunca lee
+   users) y las purga como la purga normal: purgarFusionadasDe(la cuenta en que terminaron). Una por una (lib/barrido-uno.ts: una que lanza no detiene a
+   las demás y la tarea sale fallida diciendo cuál), FUSIONADAS_TANDA por vuelta, sin repetir en la vuelta lo visto; una corrida incompleta espera una
+   hora, como la purga. Corre dentro del barrido de la purga (purgarVencidas), con su candado. Guardián fusionSigueALaPersona. */
+export const FUSIONADAS_TANDA = 5;
+export async function purgarFusionadasSueltas(tanda = FUSIONADAS_TANDA): Promise<number> {
+  const U = await import("../barrido-uno"), B = new U.Fallos("fusionadasSueltas");
+  let hechas = 0;
+  await U.porTandas(B, tanda, async (vistos) => hechas >= tanda ? [] : (await db().query<{ id: string; raiz: string }>(
+    `select u.id::text, cuenta_que_queda(u.id)::text as raiz from users u
+      where u.root_purged_at is not null and u.purged_at is null
+        and not exists (select 1 from purge_runs p where p.user_id = u.id and (p.ok or p.finished_at > now() - interval '1 hour'))
+        and not (u.id = any($2::uuid[]))
+      order by u.root_purged_at, u.id limit $1::int`, [tanda, vistos])).rows, (x) => `fusionada ${x.id}`, async (x) => {
+    if (hechas >= tanda) return;
+    // En cadena (E en D, D en H) las dos salen con la misma raíz: la primera las purga a las dos y la segunda ya no tiene nada que hacer.
+    if ((await db().query<{ p: boolean }>(`select purged_at is not null as p from users where id = $1::uuid`, [x.id])).rows[0]?.p) return;
+    // Una incompleta queda como en la purga normal: su corrida sin ok (purgarUna lo dice en el registro) y se repite pasada una hora.
+    const r = await purgarFusionadasDe(x.raiz);
+    /* Revisión de Fable de 9440fc1 (M1): si no purgó ninguna (la raíz no pasó su comprobación o la fusionada no sale en fusionadas_en), la fusionada
+       quedaría señalada para siempre, primera en cada vuelta y ocupando su cupo sin que nada lo diga. Así lanza: la tarea sale fallida y dice cuál
+       (lib/barrido-uno.ts), y no cuenta en el cupo de la vuelta. */
+    if (r.fusionadas === 0) throw new Error(`la fusionada ${x.id} está señalada (root_purged_at) y sin purgar, pero purgarFusionadasDe(${x.raiz}) no purgó ninguna: ¿la raíz no está purgada o ya no es su cuenta?`);
+    hechas++;
+  }, { clave: (x) => x.id });
+  B.fin();
+  return hechas;
+}
+
+/* La purga de las fusionadas sin purgar de una cuenta YA purgada (raiz): como purgarCuenta, pero sin purgar la raíz (ya lo está). En su transacción: el
+   candado de la purga de la raíz (el mismo de purgarCuenta: nunca dos purgas de la misma persona a la vez), la raíz con candado y todavía purgada y sin
+   fusionar (si no, no hace nada), y sus fusionadas sin purga completa con candado (fusionadas_en, en cadena, por users_fusionadas_idx), cada una por
+   purgarUna (el mapa, sus fotos anotadas, su corrida y su marca). El orden de los candados es el de purgarCuenta (el de la purga, la raíz, las
+   fusionadas por id). Sus fotos salen del almacén después del commit (sacarAnotadas), como en purgarCuenta. */
+export async function purgarFusionadasDe(raiz: string): Promise<{ raiz: string; fusionadas: number; pendientes: number; fotos: number }> {
+  const M = await mapa();
+  const inicio = new Date();
+  const r = await tx(async (c) => {
+    await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`purga:${raiz}`]);
+    const v = (await c.query(`select 1 from users where id = $1::uuid and purged_at is not null and merged_into is null for update`, [raiz])).rowCount;
+    if (!v) return { fusionadas: 0, pendientes: 0, fotos: 0, cola: [] as string[] };
+    await c.query(`select set_config('tl.purga', 'si', true)`);
+    const lote = (await c.query<{ n: number }>(`select cfg_int('purga_lote') as n`)).rows[0]!.n;
+    const F = (await c.query<{ id: string; city: string | null; is_test: boolean }>(
+      `select x.id::text, x.home_city_id as city, x.is_test from users x
+        where x.id = any (array(select f.id from fusionadas_en($1::uuid) f)) and x.purged_at is null
+          and not exists (select 1 from purge_runs p where p.user_id = x.id and p.ok)
+        order by x.id for update`, [raiz])).rows;
+    let pendientes = 0, fotos = 0;
+    const cola: string[] = [];
+    for (const f of F) {
+      const x = await purgarUna(c, M, lote, f.id, { phone: null, city: f.city, delete_at: null, is_test: f.is_test }, inicio);
+      pendientes += x.pendientes; fotos += x.fotos; cola.push(...x.cola);
+    }
+    return { fusionadas: F.length, pendientes, fotos, cola };
+  });
+  const { cola, ...res } = r;
+  if (cola.length) await sacarAnotadas(cola).catch((e) => console.error(`[purga] fusionadas de ${raiz}: sus fotos esperan al barrido (${String((e as Error)?.message ?? e).slice(0, 200)})`));
+  return { raiz, ...res };
 }

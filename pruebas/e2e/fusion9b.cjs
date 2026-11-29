@@ -23,26 +23,31 @@
 //      cuenta que se está borrando (la del equipo o la que pidió la persona) no se fusiona. En cadena (E se fusionó en D antes): el historial de
 //      sanciones de H (sus_cuentas) trae las de D y E; aplicarSancion a D falla claro con la cuenta que quedó y no deja nada; el archivo de H
 //      (datosDeCuenta + armarZip, los reales) trae cuenta-fusionada-1/ (D) y cuenta-fusionada-2/ (E), solo con sus partes que traen algo.
+//   7. (29 nov, 0254) En cadena (E5 → D5, G5 → H5 y después D5 → H5): lo que cualquier cuenta de la persona le dio a lo de otra deja de contar, con sus
+//      puntos revertidos una vez, y el «útil» se recalcula en toda la cadena; la que queda no vuelve a contar un voto a lo de su fusionada. La purga de
+//      una cuenta cuya fusionada quedó sin purgar (la app anterior): la base la señala y el barrido la termina (2b). En 4b, con las funciones de la app:
+//      votar, reportar una reseña o una publicación de su fusionada se rechazan con su mensaje (ES/EN), y quien aplicó la fusión reporta aparte la reseña
+//      de conflicto de interés.
 // Uso: node pruebas/e2e/fusion9b.cjs   (DATABASE_URL de $PRUEBAS_SECRETOS, como las demás; no necesita el servidor). Al revés: alreves9bfusion.
-// 29 nov · `--solo <sección>[,<sección>…]` (secciones: 0, 1, 2, 2b, 3, 4, 5, las de abajo): corre ESA sección y lo que necesita antes y se detiene (las
-//   secciones 0 a 4 comparten una transacción y su estado: cada una necesita las anteriores, que corren y comprueban como siempre; lo que viene
+// 29 nov · `--solo <sección>[,<sección>…]` (secciones: 0, 1, 2, 2b, 3, 4, 4b, 5, las de abajo): corre ESA sección y lo que necesita antes y se detiene (las
+//   secciones 0 a 4b comparten una transacción y su estado: cada una necesita las anteriores, que corren y comprueban como siempre; lo que viene
 //   DESPUÉS no corre). La 5 no necesita nada y solo corre si se pide. Para qué: la prueba al revés (alreves9bfusion) rompe una cosa y espera UNA
 //   comprobación; cada caso declara la sección donde sale y corre solo hasta ahí (de ~4,7 s a ~0,7-3,9 s por caso). Sin `--solo`, la prueba hace TODO,
 //   igual que siempre, y es la que corre el CI y la que cierra el al revés.
 const ENT = require('../lib/entorno.cjs');
 // 29 nov · Lo que una suite «al revés» cortada a mitad dejó roto en ESTA base, se devuelve antes de empezar y se dice (pruebas/lib/base-rota.cjs).
 require('../lib/base-rota.cjs').devolver();
-const { cargar } = require('../lib/ts-servidor.cjs');
+const { cargar, cargarApp } = require('../lib/ts-servidor.cjs');
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 if (!process.env.DATABASE_URL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
 
 let fallas = 0, checks = 0;
-// --solo: las secciones en el orden en que corren. 0 a 4 (índices 0 a 5) comparten transacción; la 5 es aparte.
-const SECCIONES = ['0', '1', '2', '2b', '3', '4', '5'];
+// --solo: las secciones en el orden en que corren. 0 a 4b (índices 0 a 6) comparten transacción; la 5 es aparte.
+const SECCIONES = ['0', '1', '2', '2b', '3', '4', '4b', '5'];
 const iSolo = process.argv.indexOf('--solo');
 const SOLO = iSolo < 0 ? null : String(process.argv[iSolo + 1] ?? '').split(',').filter(Boolean);
 if (SOLO && (!SOLO.length || SOLO.some((s) => !SECCIONES.includes(s)))) { console.error(`✗ --solo pide una o más secciones de ${SECCIONES.join(', ')} (separadas por coma); recibió «${process.argv[iSolo + 1] ?? ''}»`); process.exit(2); }
-const HASTA = SOLO ? Math.max(-1, ...SOLO.filter((s) => s !== '5').map((s) => SECCIONES.indexOf(s))) : 5; // última sección de la transacción que corre
+const HASTA = SOLO ? Math.max(-1, ...SOLO.filter((s) => s !== '5').map((s) => SECCIONES.indexOf(s))) : SECCIONES.indexOf('4b'); // última sección de la transacción que corre
 const PARAR = Symbol('fin de --solo');
 const parar = (s) => SOLO && SECCIONES.indexOf(s) >= HASTA; // al final de la sección s: ¿ya no hace falta seguir?
 const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}`); } };
@@ -356,7 +361,10 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
     const R2 = filas.find((f) => f.k === 'reviews.user_id' && f.queda === 'business_id').donde.replace(/\D/g, '');
     const coi = await q1(`select (select reason || '|' || status || '|' || reporter_user_id from content_reports where target_kind = 'review' and target_id = $1 and reason = 'coi') as rep,
         (select count(*)::int from queue_items where queue = 'rep' and subject_kind = 'review' and subject_id = $1 and status = 'open') as caso`, [R2]);
-    ok(coi.rep === `coi|open|${x.B}` && coi.caso === 1 && res.ok && res.coi === 1, `la reseña de conflicto de interés que se quedó abre un reporte «coi» a nombre de quien aplicó la fusión y un caso en Reportes de contenido (${coi.rep}, ${coi.caso} caso)`);
+    // 29 nov (0254) · A nombre de la cuenta fusionada (la autora; ya no entra), no de quien aplicó la fusión: no ocupa su lugar (content_reports_uno_idx).
+    ok(coi.rep === `coi|open|${x.D}` && coi.caso === 1 && res.ok && res.coi === 1, `la reseña de conflicto de interés que se quedó abre un reporte «coi» a nombre de la cuenta fusionada (no de quien aplicó la fusión) y un caso en Reportes de contenido (${coi.rep}, ${coi.caso} caso)`);
+    ok(!(await q1(`select 1 as x from content_reports where target_kind = 'review' and target_id = $1 and reporter_user_id = $2`, [R2, x.B])),
+      'quien aplicó la fusión no tiene la reseña como «reportada»: su lugar para reportarla está libre');
     const fus = (await q(`select id::text, nivel from fusionadas_en($1::uuid) order by nivel, id`, [x.H])).rows.map((r) => `${r.id === x.D ? 'D' : r.id === x.E ? 'E' : r.id}:${r.nivel}`).join(',');
     ok(fus === 'D:1,E:2', `fusionadas_en(H), en cadena: D en el nivel 1 y E en el 2 (${fus})`);
     const hist = (await q(`select target_id from sanctions where target_kind = 'user' and target_id = any (sus_cuentas($1::uuid)) order by starts_at`, [x.H])).rows.map((r) => r.target_id === x.D ? 'D' : r.target_id === x.E ? 'E' : 'H');
@@ -398,12 +406,20 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
     // en su cupo del día (reportarContenido real, con esta transacción por base).
     {
       ok((await q1(`select by_system::text as s, reporter_user_id::text as r from content_reports where target_kind = 'review' and target_id = $1 and reason = 'coi'`, [R2])).s === 'true',
-        "el reporte «coi» que abrió la fusión es de To'Latino (by_system), aunque lleve a quien la aplicó");
+        "el reporte «coi» que abrió la fusión es de To'Latino (by_system), aunque lleve a una cuenta");
+      // 29 nov (0254) · El «coi» va a nombre de la cuenta fusionada: no sale en el archivo de la persona (la carpeta de su fusionada tampoco lo trae).
+      {
+        const zh = leerZip((await X9.armarZip(await X9.datosDeCuenta(x.H, c), false, c)).zip), rd = zh['cuenta-fusionada-1/reportaste.json'];
+        ok(!rd || !JSON.parse(rd.toString('utf8')).some((r) => r.target_id === R2), "el archivo de la persona no trae el reporte «coi» de To'Latino en la carpeta de su fusionada (va a su nombre, pero no es suyo)");
+      }
       await q('savepoint m1');
+      // El de la app anterior (o de antes de la 0254) va a nombre de quien aplicó la fusión: se monta uno así sobre otra reseña para ver que no es suyo.
+      const RV = filas.find((f) => f.k === 'reviews.user_id' && f.queda === 'content_reports').donde.replace(/\D/g, '');
+      await q(`insert into content_reports (target_kind, target_id, business_id, city_id, reporter_user_id, reason, note, by_system) values ('review', $1, $2, 'hzl', $3, 'coi', 'Fusión de cuentas (app anterior)', true)`, [RV, x.biz3, x.B]);
       await q(`insert into content_reports (target_kind, target_id, business_id, city_id, reporter_user_id, reason) values ('review', $1, $2, 'hzl', $3, 'off')`, [String(x.RH), x.biz4, x.B]);
       const zb = leerZip((await X9.armarZip(await X9.datosDeCuenta(x.B, c), false, c)).zip), suyos = JSON.parse(zb['reportaste.json'].toString('utf8'));
-      ok(suyos.length === 1 && suyos[0].target_id === String(x.RH) && !suyos.some((r) => r.target_id === R2),
-        `el archivo de quien aplicó la fusión no trae el reporte «coi» de To'Latino; el suyo sí (${suyos.map((r) => r.target_id).join(', ') || 'ninguno'})`);
+      ok(suyos.length === 1 && suyos[0].target_id === String(x.RH) && !suyos.some((r) => r.target_id === RV),
+        `el archivo de quien aplicó la fusión no trae el reporte «coi» de To'Latino (el de la app anterior, a su nombre); el suyo sí (${suyos.map((r) => r.target_id).join(', ') || 'ninguno'})`);
       const RC = cargar('apps/web/lib/reportar-contenido.ts', { './db': { db: () => c } }), CUPO = /Ya reportaste mucho hoy/;
       for (let i = 0; i < 8; i++) await q(`insert into content_reports (target_kind, target_id, city_id, reporter_user_id, reason) values ('job', $1, 'hzl', $2, 'spam')`, [`f9b-${RUN}-${i}`, x.B]);
       const r9 = await RC.reportarContenido(x.B, 'job', String(x.job), 'spam', '');
@@ -612,6 +628,141 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
         `Privacidad cuenta las fotos de TODAS las corridas de la cuenta: la que espera en la primera (incompleta) sale aunque la última esté limpia (esperan ${pr3?.fotosEsperan}, fotos ${pr3?.fotos})`);
       await q('rollback to savepoint m4');
     }
+    // 29 nov (0254 · LAUNCH 9b «Fusión 0246: lo que queda de la tercera revisión de Fable») · En cadena: E5 se fusionó en D5 y G5 en H5; después D5 en H5.
+    // Lo que una cuenta de la persona le dio a lo de otra deja de contar con sus puntos revertidos UNA vez, en los dos sentidos: lo de E5 a lo de H5, lo de
+    // H5 a lo de E5 (que se quedó en E5), lo de G5 a la publicación de D5 (que pasa a H5 en esta fusión) y lo de E5 a lo de G5; el voto de otra persona
+    // sigue contando. El «útil» se recalcula en las reseñas de toda la cadena (una de H5 que E5 marcó; una de E5 que H5 marcó). Y la que queda no puede
+    // volver a contar su voto: quitarlo y volver a ponerlo, la base lo rechaza (lo propio no se vota, con toda la persona).
+    {
+      await q('savepoint m5');
+      const [E5, D5, G5, H5, X5] = [await cuenta('E5'), await cuenta('D5'), await cuenta('G5'), await cuenta('H5'), await cuenta('X5')];
+      const PE = await x.post(E5), PG = await x.post(G5), PD = await x.post(D5), PH = await x.post(H5);
+      // Lo que hace que se queden: D5 reportó la de E5 (se queda en E5) y H5 la de G5 (se queda en G5). La de D5 la votó G5: pasa a H5 con ese voto.
+      await q(`insert into content_reports (target_kind, target_id, city_id, reporter_user_id, reason) values ('com_post', $1, 'hzl', $2, 'spam'), ('com_post', $3, 'hzl', $4, 'spam')`, [String(PE), D5, String(PG), H5]);
+      const votos = [[PH, E5, H5], [PE, H5, E5], [PD, G5, D5], [PG, E5, G5], [PH, X5, H5]];
+      const pts = {};
+      for (const [p, u, autor] of votos) {
+        await q(`insert into com_votes (target_kind, target_id, user_id, v) values ('post', $1, $2, 1)`, [p, u]);
+        pts[`${p}:${u}`] = (await q1(`select pts_sumar($1::uuid, 'voto_post', 'com_vote', $2, 'com_post', $3, null) as n`, [autor, `post:${p}:${u}`, String(p)])).n;
+      }
+      const RE = (await q1(`insert into reviews (business_id, city_id, user_id, src, stars, body, lang) values ($1, 'hzl', $2, 'vis', 4, $3, 'es') returning id`, [x.biz4, E5, `Buen trato y buen precio siempre ${RUN}`])).id;
+      const RH5 = (await q1(`insert into reviews (business_id, city_id, user_id, src, stars, body, lang) values ($1, 'hzl', $2, 'vis', 5, $3, 'es') returning id`, [x.biz4, H5, `Todo muy rico y a tiempo siempre ${RUN}`])).id;
+      // D5 marca la de E5 (por esa marca se queda en E5), H5 y X5 también; E5 y X5 marcan la de H5.
+      await q(`insert into review_helpful (review_id, user_id) values ($1, $3), ($1, $4), ($1, $5), ($2, $6), ($2, $5)`, [RE, RH5, D5, H5, X5, E5]);
+      await q(`update reviews set helpful_count = reviews_utiles(id) where id = any ($1::bigint[])`, [[RE, RH5]]);
+      const rE = await F.fusionar(c, { desde: E5, hacia: D5, pidio: x.X, aprobo: x.B, motivo: `Prueba fusion9b E5 ${RUN}`, cambio: null });
+      const rG = await F.fusionar(c, { desde: G5, hacia: H5, pidio: x.X, aprobo: x.B, motivo: `Prueba fusion9b G5 ${RUN}`, cambio: null });
+      const antes5 = await q1(`select (select string_agg(p.id || ':' || p.author_user_id, ',' order by p.id) from com_posts p where p.id = any ($1::bigint[])) as autores,
+          (select string_agg(counted::text, ',' order by target_id, user_id) from com_votes where target_kind = 'post' and target_id = any ($1::bigint[])) as contados,
+          (select helpful_count from reviews where id = $2) as ue, (select helpful_count from reviews where id = $3) as uh`, [[PE, PG, PD, PH], RE, RH5]);
+      ok(rE.ok && rG.ok && antes5.autores === `${PE}:${E5},${PG}:${G5},${PD}:${D5},${PH}:${H5}` && !/false/.test(antes5.contados) && antes5.ue === 2 && antes5.uh === 2,
+        `en cadena, antes de juntar las dos personas: E5 ya está en D5 y G5 en H5 (lo de cada una se quedó en ella), los cinco votos cuentan y las dos reseñas tienen 2 «útil» (${antes5.contados}; ${antes5.ue}/${antes5.uh})`);
+      const r5 = await F.fusionar(c, { desde: D5, hacia: H5, pidio: x.X, aprobo: x.B, motivo: `Prueba fusion9b D5 ${RUN}`, cambio: null });
+      const de5 = async () => q1(`select (select author_user_id::text from com_posts where id = $1) as pd_autor,
+          (select json_object_agg(target_id || ':' || user_id, counted) from com_votes where target_kind = 'post' and target_id = any ($2::bigint[])) as contados,
+          (select json_object_agg(id, up_n) from com_posts where id = any ($2::bigint[])) as up,
+          (select helpful_count from reviews where id = $3) as ue, (select helpful_count from reviews where id = $4) as uh`, [PD, [PE, PG, PD, PH], RE, RH5]);
+      const d5 = await de5();
+      const cuenta5 = (p, u) => d5.contados[`${p}:${u}`];
+      ok(r5.ok && d5.pd_autor === H5 && cuenta5(PH, E5) === false && cuenta5(PE, H5) === false && cuenta5(PD, G5) === false && cuenta5(PG, E5) === false && cuenta5(PH, X5) === true,
+        `en cadena, lo de E a lo de H y lo de H a lo de E dejan de contar (también lo de G5 a la publicación de D5 que pasó a H5 y lo de E5 a lo de G5); el de otra persona sigue (${JSON.stringify(d5.contados)})`);
+      ok(d5.up[PH] === 1 && d5.up[PE] === 0 && d5.up[PD] === 0 && d5.up[PG] === 0 && r5.ok && r5.votos === 3 && r5.votosVuelta === 1,
+        `las cifras de cada publicación dejan de contar los votos de la persona (${JSON.stringify(d5.up)}); fusionar dice ${r5.ok ? `${r5.votos} a lo de la que queda y ${r5.votosVuelta} a lo de la que se va` : r5.msg}`);
+      const netos = [];
+      for (const [p, u, autor] of votos) netos.push((await q1(`select coalesce(sum(delta), 0)::int as n from points_entries where user_id = $1 and ref_kind = 'com_vote' and ref_id = $2`, [autor, `post:${p}:${u}`])).n);
+      const otra5 = [];
+      for (const [p, u] of votos.slice(0, 4)) otra5.push((await q1(`select coalesce(sum(pts_revertir(t.z, 'com_vote', $1, 'voto')), 0)::int as n from unnest($2::uuid[]) as t (z)`, [`post:${p}:${u}`, [E5, D5, G5, H5]])).n);
+      const sumados = votos.slice(0, 4).reduce((a, [p, u]) => a + pts[`${p}:${u}`], 0);
+      ok(Object.values(pts).every((n) => n > 0) && netos.slice(0, 4).every((n) => n === 0) && netos[4] === pts[`${PH}:${X5}`] && r5.ok && r5.puntos + r5.puntosVuelta === -sumados && otra5.every((n) => n === 0),
+        `en cadena, los puntos de cada voto de la persona se revierten una sola vez, en la cuenta que los recibió (neto ${netos.join('/')}; fusionar ${r5.ok ? r5.puntos + r5.puntosVuelta : '-'} de ${sumados}; otra vez ${otra5.join('/')}); los del voto de otra persona quedan`);
+      ok(d5.ue === 1 && d5.uh === 1 && r5.ok && r5.utiles === 1 && r5.utilesVuelta === 1,
+        `en cadena, el «útil» se recalcula en las reseñas de toda la cadena: la de H5 que E5 marcó y la de E5 que H5 marcó quedan con 1, el de otra persona (${d5.ue}/${d5.uh}; fusionar ${r5.ok ? `${r5.utiles} + ${r5.utilesVuelta}` : '-'})`);
+      // La que queda quita su voto a lo de su fusionada (se puede) y lo vuelve a poner: la base lo rechaza (antes contaba otra vez).
+      const quita = (await q1(`select com_votar('post', $1::bigint, $2::uuid, 1::smallint, null) as v`, [PE, H5])).v;
+      await q('savepoint m5v');
+      let msg5 = 'no lanzó';
+      try { await q(`select com_votar('post', $1::bigint, $2::uuid, 1::smallint, null)`, [PE, H5]); } catch (e) { msg5 = e.message; }
+      await q('rollback to savepoint m5v');
+      await q('savepoint m5w');
+      let msgG = 'no lanzó';
+      try { await q(`insert into com_votes (target_kind, target_id, user_id, v) values ('post', $1, $2, 1)`, [PE, G5]); } catch (e) { msgG = e.message; }
+      await q('rollback to savepoint m5w');
+      const upE = (await q1(`select up_n from com_posts where id = $1`, [PE])).up_n;
+      ok(quita === 0 && msg5 === 'lo propio no se vota' && msgG === 'lo propio no se vota' && upE === 0,
+        `el voto quitado y vuelto a poner no cuenta: la que queda quita su voto a lo de su fusionada y la base no la deja votarlo otra vez («${msg5}»; tampoco otra cuenta de la persona: «${msgG}»; votos ${upE})`);
+      await q('rollback to savepoint m5');
+    }
+    // 29 nov (0254, M5 · la ventana del despliegue) · La app anterior purga una cuenta sin purgar sus fusionadas y le pone su marca: la base las señala en
+    // la misma transacción (users_purgada_fusionadas → root_purged_at) y el barrido de la purga (purgarVencidas real, con purgarFusionadasSueltas) las
+    // encuentra por su índice y las purga como la purga normal (cada una con su corrida completa y su marca; sus fotos fuera del almacén después del
+    // commit). Con la app nueva no queda ninguna señalada (purga primero las fusionadas). Y la de antes de la 0238 (corrida completa sin marca): la tanda que
+    // marca del barrido la señala igual.
+    {
+      await q('savepoint m6');
+      const G6 = new Map(), medios6 = {
+        mediosListos: () => true, guardarObjeto: async (k, b) => { G6.set(k, b); }, existeObjeto: async (k) => G6.has(k),
+        leerObjeto: async (k) => { if (!G6.has(k)) throw new Error('almacenamiento 404'); return G6.get(k); }, borrarObjeto: async (k) => { G6.delete(k); },
+      };
+      let sp6 = 0;
+      const baseP = { db: () => c, tx: async (fn) => { const s = `pf${++sp6}`; await c.query(`savepoint ${s}`); try { const r = await fn(c); await c.query(`release savepoint ${s}`); return r; } catch (e) { await c.query(`rollback to savepoint ${s}`); throw e; } } };
+      const V = cargar('apps/web/lib/fotos-variantes.ts', { './db': baseP, './medios': medios6 });
+      const PG = cargar('apps/web/lib/datos/purgar.ts', { '../db': baseP, './mapa': mapaTs, '../mensajes-vecinos': { MENSAJES_DE: (p) => `select x.id from dm_messages x where x.sender_user_id = ${p}` },
+        '../medios': medios6, '../fotos-variantes': V, '../fotos-privadas': cargar('apps/web/lib/fotos-privadas.ts', { './db': baseP, './medios': medios6, './fotos-variantes': V }),
+        '../barrido-uno': cargar('apps/web/lib/barrido-uno.ts'), '../avisos': { avisar: async () => true, avisarTelefono: async () => true } });
+      const [E6, D6, H6, D7, H7] = [await cuenta('E6'), await cuenta('D6'), await cuenta('H6'), await cuenta('D7'), await cuenta('H7')];
+      const foto6 = async (u) => { const id = crypto.randomUUID(), llave = `n/${id}.jpg`; await q(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status, w) values ($1, 'user', $2::text, $3, $2::uuid, 'visible', 300)`, [id, u, `/medios/${llave}`]); G6.set(llave, Buffer.from('jpg')); return llave; };
+      // Lo que se queda en cada fusionada: H6 ocultó una publicación de D6 (se queda en D6) y D6 una de H6 (la marca se queda en D6); E6 ocultó la de D6 (su
+      // marca se queda en E6); y una foto de perfil de cada una (las fotos no se mueven).
+      const PD6 = await x.post(D6), PH6 = await x.post(H6);
+      await q(`insert into com_hidden_for (user_id, target_kind, target_id) values ($1, 'post', $2), ($3, 'post', $4), ($5, 'post', $4)`, [D6, PH6, H6, PD6, E6]);
+      const llE6 = await foto6(E6), llD6 = await foto6(D6);
+      const rE6 = await F.fusionar(c, { desde: E6, hacia: D6, pidio: x.X, aprobo: x.B, motivo: `Prueba fusion9b E6 ${RUN}`, cambio: null });
+      const rD6 = await F.fusionar(c, { desde: D6, hacia: H6, pidio: x.X, aprobo: x.B, motivo: `Prueba fusion9b D6 ${RUN}`, cambio: null });
+      // La app anterior purga H6: su corrida completa y su marca, sin tocar sus fusionadas (como hacía antes de la 0244).
+      await q(`update users set delete_at = now() - interval '1 day', status = 'deleted', phone = null where id = $1`, [H6]);
+      await q(`insert into purge_runs (user_id, city_id, delete_at, started_at, finished_at, tables_n, rows_n, pending_n, businesses_n, media_n, ok, is_test) values ($1, 'hzl', now() - interval '1 day', now(), now(), 1, 1, 0, 0, 0, true, true)`, [H6]);
+      await q(`update users set purged_at = now() where id = $1`, [H6]);
+      const marca6 = (await q(`select id::text, root_purged_at is not null as m from users where id = any ($1::uuid[]) order by id`, [[E6, D6]])).rows;
+      const plan6 = (await q(`explain select u.id from users u where u.root_purged_at is not null and u.purged_at is null order by u.root_purged_at, u.id limit 5`)).rows.map((r) => r['QUERY PLAN']).join(' ');
+      ok(rE6.ok && rD6.ok && marca6.length === 2 && marca6.every((r) => r.m) && /users_fusionada_sin_purgar_idx/.test(plan6),
+        `la purga de una cuenta cuya fusionada quedó sin purgar (la app anterior): la base señala sus dos fusionadas (en cadena) al ponerle su marca, y el barrido las lee por su índice (${/Index Scan using users_fusionada_sin_purgar_idx/.test(plan6) ? 'users_fusionada_sin_purgar_idx' : plan6.slice(0, 80)})`);
+      // El barrido de la purga (sin purgar vencidas: max = 0; la tanda de la marca, las fusionadas, el reintento de fotos y su alerta corren igual).
+      // Lo que se mira es lo de sus pasos (la tanda de la marca y las fusionadas); si otro paso falla por algo de la base que no es de esta prueba (una foto
+      // de otra corrida), sale en el texto, pero no tumba esta comprobación.
+      let fin6 = 'terminó';
+      try { await PG.purgarVencidas(0); } catch (e) { fin6 = e.message; }
+      const des6 = await q1(`select (select string_agg(u.id::text || ':' || (u.purged_at is not null) || ':' || u.status, ',' order by u.id) from users u where u.id = any ($1::uuid[])) as cuentas,
+          (select count(*)::int from purge_runs p where p.user_id = any ($1::uuid[]) and p.ok) as corridas,
+          (select count(*)::int from com_posts p where p.id = $2 and p.body = '') as vacia,
+          (select count(*)::int from users u where u.root_purged_at is not null and u.purged_at is null) as quedan,
+          (select count(*)::int from media_deletions d join purge_runs p on p.id = d.run_id where p.user_id = any ($1::uuid[]) and d.done_at is not null) as fotos`, [[E6, D6], PD6]);
+      ok(!/\b(marca|fusionadas)\b/.test(fin6) && des6.corridas === 2 && des6.cuentas.split(',').every((s) => s.endsWith(':true:deleted')) && des6.quedan === 0 && des6.fotos === 2 && !G6.has(llE6) && !G6.has(llD6),
+        `el barrido termina la purga de las fusionadas que quedaron: cada una con su corrida completa y su marca, y sus fotos fuera del almacén después del commit (${fin6}; ${des6.corridas} corridas, ${des6.fotos} fotos, quedan ${des6.quedan} señaladas)`);
+      const pd6 = await q1(`select body, author_user_id::text as a from com_posts where id = $1`, [PD6]);
+      ok(pd6.a === D6 && des6.vacia === 1, `lo que se quedó en la fusionada sale con la purga del barrido como con la purga normal (la publicación de D6 vacía: «${pd6.body}»)`);
+      // Otra vuelta no repite nada.
+      const otra6 = await PG.purgarFusionadasSueltas();
+      // Con la app nueva: purgarCuenta purga primero la fusionada y después pone la marca de la que quedó: nada queda señalado.
+      await q(`insert into favorites (user_id, kind, target_id) values ($1, 'business', $2)`, [D7, x.biz]);
+      await q(`insert into com_hidden_for (user_id, target_kind, target_id) values ($1, 'post', $2)`, [D7, await x.post(H7)]);
+      const rD7 = await F.fusionar(c, { desde: D7, hacia: H7, pidio: x.X, aprobo: x.B, motivo: `Prueba fusion9b D7 ${RUN}`, cambio: null });
+      await q(`update users set delete_at = now() - interval '1 minute', delete_reason = 'priv' where id = $1`, [H7]);
+      const p7 = await PG.purgarCuenta(H7);
+      const m7 = await q1(`select (select root_purged_at is null and purged_at is not null from users where id = $1) as d7, (select purged_at is not null from users where id = $2) as h7`, [D7, H7]);
+      ok(otra6 === 0 && rD7.ok && p7.ok && p7.fusionadas === 1 && m7.d7 && m7.h7, `con la app nueva no queda ninguna fusionada señalada (purga primero las fusionadas y después la marca de la que quedó); otra vuelta del barrido no repite nada (${otra6})`);
+      // La de antes de la 0238: la corrida completa sin la marca; la tanda que marca del barrido (marcarPurgadas) la marca y la base señala su fusionada.
+      const [D8, H8] = [await cuenta('D8'), await cuenta('H8')];
+      await q(`insert into com_hidden_for (user_id, target_kind, target_id) values ($1, 'post', $2)`, [D8, await x.post(H8)]);
+      const rD8 = await F.fusionar(c, { desde: D8, hacia: H8, pidio: x.X, aprobo: x.B, motivo: `Prueba fusion9b D8 ${RUN}`, cambio: null });
+      await q(`update users set delete_at = now() - interval '2 days', status = 'deleted', phone = null where id = $1`, [H8]);
+      await q(`insert into purge_runs (user_id, city_id, delete_at, started_at, finished_at, tables_n, rows_n, pending_n, businesses_n, media_n, ok, is_test) values ($1, 'hzl', now() - interval '2 days', now(), now(), 1, 1, 0, 0, 0, true, true)`, [H8]);
+      const sin8 = (await q1(`select root_purged_at is null as s from users where id = $1`, [D8])).s;
+      let fin8 = 'terminó';
+      try { await PG.purgarVencidas(0); } catch (e) { fin8 = e.message; }
+      const m8 = await q1(`select (select purged_at is not null from users where id = $1) as h8, (select purged_at is not null and root_purged_at is not null from users where id = $2) as d8`, [H8, D8]);
+      ok(rD8.ok && sin8 && !/\b(marca|fusionadas)\b/.test(fin8) && m8.h8 && m8.d8, `la purgada por la app de antes de la marca: la tanda del barrido le pone la marca, la base señala su fusionada y el mismo barrido la purga (${fin8})`);
+      await q('rollback to savepoint m6');
+    }
     if (parar('2b')) throw PARAR;
 
     // ── 3 · Las cifras ──
@@ -673,6 +824,55 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
       const [p3, q3] = [await cifra(P), await cifra(Q)];
       ok(p3.following_n === 0 && p3.posts_n === 0 && q3.following_n === 1 && q3.posts_n === 1, 'com_perfil_recalcular deja las cifras de las dos cuentas como sus filas');
     }
+    if (parar('4')) throw PARAR;
+
+    // ── 4b · Después de la fusión, con las funciones de la app (0254) ──
+    // 29 nov (0254 · LAUNCH 9b «Fusión 0246: lo que queda de la tercera revisión de Fable») · lib/comunidad-hilo.ts, lib/resenas.ts y lib/moderacion.ts
+    // REALES (cargarApp; la base es esta transacción, cada tx un punto de guardado; los avisos, de mentira). La cuenta que queda quita su voto a lo de su
+    // fusionada (se puede) y no puede volver a ponerlo (su mensaje ES/EN; antes contaba otra vez); no reporta la reseña ni la publicación de su
+    // fusionada (su mensaje ES/EN). Quien aplicó la fusión reporta aparte la reseña de conflicto de interés (el «coi» del sistema ya no ocupa su lugar).
+    console.log('4b · Después de la fusión: la que queda no vota ni reporta lo de su fusionada; quien aplicó la fusión reporta la reseña aparte (las funciones de la app)');
+    {
+      await q('savepoint m7');
+      let sp7 = 0;
+      const baseA = { db: () => c, tx: async (fn) => { const s = `pa${++sp7}`; await c.query(`savepoint ${s}`); try { const r = await fn(c); await c.query(`release savepoint ${s}`); return r; } catch (e) { await c.query(`rollback to savepoint ${s}`); throw e; } } };
+      const stubsA = { '../../mobile/apps.json': require(path.join(ENT.RAIZ, 'apps/mobile/apps.json')), 'apps/web/lib/db.ts': baseA,
+        'apps/web/lib/avisos.ts': { avisar: async () => true, avisarMuchos: async () => undefined } };
+      const HI = cargarApp('apps/web/lib/comunidad-hilo.ts', stubsA), RS = cargarApp('apps/web/lib/resenas.ts', stubsA), MO = cargarApp('apps/web/lib/moderacion.ts', stubsA);
+      const [D9, H9] = [await cuenta('D9'), await cuenta('H9')];
+      // Lo de D9 que se queda en D9 por H9: su publicación (H9 la votó) y su reseña (H9 la marcó «útil»).
+      const P9 = await x.post(D9), C9 = await x.coment(x.PX, D9);
+      await q(`insert into com_votes (target_kind, target_id, user_id, v) values ('post', $1, $2, 1), ('comment', $3, $2, 1)`, [P9, H9, C9]);
+      // Y su perfil de la Comunidad (para reportarla como persona).
+      await q(`insert into community_profiles (user_id) values ($1) on conflict do nothing`, [D9]);
+      const R9 = (await q1(`insert into reviews (business_id, city_id, user_id, src, stars, body, lang) values ($1, 'hzl', $2, 'vis', 4, $3, 'es') returning id`, [x.biz4, D9, `Me atendieron bien y rápido siempre ${RUN}`])).id;
+      await q(`insert into review_helpful (review_id, user_id) values ($1, $2)`, [R9, H9]);
+      const r9 = await F.fusionar(c, { desde: D9, hacia: H9, pidio: x.X, aprobo: x.B, motivo: `Prueba fusion9b D9 ${RUN}`, cambio: null });
+      const quedan9 = await q1(`select (select author_user_id::text from com_posts where id = $1) as p, (select user_id::text from reviews where id = $2) as r, (select up_n from com_posts where id = $1) as up`, [P9, R9]);
+      // Si una función lanza (la base rechaza lo que la app dejó pasar), su comprobación falla con lo que dijo, no la prueba entera.
+      const lanzo = (e) => ({ ok: false, msg: { es: `lanzó: ${e.message}`, en: `threw: ${e.message}` } });
+      const quita9 = await HI.votar(H9, 'post', String(P9), 1, null).catch(lanzo);
+      const vuelve9 = await HI.votar(H9, 'post', String(P9), 1, null).catch(lanzo);
+      const up9 = (await q1(`select up_n, (select count(*)::int from com_votes where target_kind = 'post' and target_id = $1) as n from com_posts where id = $1`, [P9]));
+      ok(r9.ok && quedan9.p === D9 && quedan9.r === D9 && quedan9.up === 0 && quita9.ok && quita9.miVoto === 0 && !vuelve9.ok
+        && vuelve9.msg?.es === "Eso es de tu otra cuenta, la que To'Latino juntó con esta: lo votan los demás." && vuelve9.msg?.en === "That's from your other account, the one To'Latino merged into this one: others vote on it."
+        && up9.up_n === 0 && up9.n === 0,
+        `el voto quitado y vuelto a poner no cuenta: la que queda quita su voto a lo de su fusionada y no puede volver a ponerlo («${vuelve9.ok ? 'votó' : vuelve9.msg?.es}»; votos ${up9.up_n})`);
+      const rep9 = await RS.reportarResena(H9, String(R9), 'fake', '').catch(lanzo);
+      const repP9 = await MO.reportar(H9, 'post', String(P9), 'spam', '', null).catch(lanzo);
+      const repC9 = await MO.reportar(H9, 'comment', String(C9), 'spam', '', null).catch(lanzo), repU9 = await MO.reportar(H9, 'user', D9, 'acoso', '', null).catch(lanzo);
+      const n9 = (await q1(`select (select count(*)::int from content_reports where reporter_user_id = $1) + (select count(*)::int from user_blocks where user_id = $1) as n`, [H9])).n;
+      const COM9 = "Eso es de tu otra cuenta, la que To'Latino juntó con esta: no se reporta.", COM9EN = "That's from your other account, the one To'Latino merged into this one: you can't report it.";
+      ok(!rep9.ok && rep9.msg?.es === "Esa reseña es de tu otra cuenta, la que To'Latino juntó con esta: no puedes reportarla." && rep9.msg?.en === "That review is from your other account, the one To'Latino merged into this one: you cannot report it."
+        && [repP9, repC9, repU9].every((r) => !r.ok && r.msg?.es === COM9 && r.msg?.en === COM9EN) && n9 === 0,
+        `el reporte a la propia fusionada se rechaza: la reseña («${rep9.ok ? 'reportó' : rep9.msg?.es}»), la publicación, el comentario y la persona de su fusionada («${[repP9, repC9, repU9].map((r) => (r.ok ? 'reportó' : r.msg?.es)).join(' / ')}»); nada se guarda`);
+      // Quien aplicó la fusión (B) reporta aparte la reseña de conflicto de interés (R2): su reporte y el «coi» del sistema, los dos.
+      const repB = await RS.reportarResena(x.B, R2, 'fake', '').catch(lanzo);
+      const deR2 = (await q(`select reporter_user_id::text as r, by_system from content_reports where target_kind = 'review' and target_id = $1 order by by_system desc`, [R2])).rows.map((r) => `${r.r === x.D ? 'D' : r.r === x.B ? 'B' : r.r}:${r.by_system}`).join(',');
+      ok(repB.ok && deR2 === 'D:true,B:false', `quien aplicó la fusión reporta aparte la reseña de conflicto de interés: su reporte y el «coi» del sistema, los dos (${repB.ok ? deR2 : repB.msg?.es})`);
+      await q('rollback to savepoint m7');
+    }
+    if (parar('4b')) throw PARAR;
   } catch (e) { if (e !== PARAR) ok(false, `excepción: ${e && e.stack || e}`); }
   finally { await c.query('rollback').catch(() => undefined); c.release(); }
 

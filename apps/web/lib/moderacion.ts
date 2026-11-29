@@ -209,15 +209,17 @@ export async function reportar(viewer: string, que: QueReporto, id: string, moti
     if (!lim.ok) return lim;
     const kind = que === "post" ? "com_post" : que === "comment" ? "com_comment" : "user";
     const t = que === "post"
-      ? (await c.query<{ autor: string; ciudad: string }>(`select p.author_user_id::text as autor, p.city_id as ciudad from com_posts p
+      ? (await c.query<{ autor: string; ciudad: string; suyo: boolean | null }>(`select p.author_user_id::text as autor, p.city_id as ciudad, cuenta_que_queda(p.author_user_id) = cuenta_que_queda($1::uuid) as suyo from com_posts p
           where p.id = $2::bigint and p.status = 'visible' and p.author_kind = 'user' and ${sinBloqueos("p.author_user_id", "$1")}`, [viewer, id])).rows[0]
       : que === "comment"
-        ? (await c.query<{ autor: string; ciudad: string }>(`select cm.author_user_id::text as autor, cm.city_id as ciudad from com_comments cm join com_posts p on p.id = cm.post_id
+        ? (await c.query<{ autor: string; ciudad: string; suyo: boolean | null }>(`select cm.author_user_id::text as autor, cm.city_id as ciudad, cuenta_que_queda(cm.author_user_id) = cuenta_que_queda($1::uuid) as suyo from com_comments cm join com_posts p on p.id = cm.post_id
             where cm.id = $2::bigint and cm.status = 'visible' and p.status = 'visible' and ${sinBloqueos("cm.author_user_id", "$1")} and ${sinBloqueos("p.author_user_id", "$1")}`, [viewer, id])).rows[0]
-        : (await c.query<{ autor: string; ciudad: string }>(`select u.id::text as autor, coalesce(u.home_city_id, 'hzl') as ciudad from users u join community_profiles cp on cp.user_id = u.id
+        : (await c.query<{ autor: string; ciudad: string; suyo: boolean | null }>(`select u.id::text as autor, coalesce(u.home_city_id, 'hzl') as ciudad, cuenta_que_queda(u.id) = cuenta_que_queda($1::uuid) as suyo from users u join community_profiles cp on cp.user_id = u.id
             where u.id = $2 and ${sinBloqueo("u.id", "$1")}`, [viewer, id])).rows[0];
     if (!t) return no("Eso ya no está.", "That is gone.");
     if (t.autor === viewer) return no("Lo tuyo no se reporta.", "You can't report your own.");
+    // 29 nov (0254) · Ni lo de su otra cuenta (la que To'Latino juntó con esta, en cadena: la misma cuenta en que terminan las dos).
+    if (t.suyo) return no("Eso es de tu otra cuenta, la que To'Latino juntó con esta: no se reporta.", "That's from your other account, the one To'Latino merged into this one: you can't report it.");
     const rango = (await c.query<{ r: number }>(`select coalesce((select rank_level from community_profiles where user_id = $1), 1) as r`, [viewer])).rows[0]!.r;
     const alta = motivo === "acoso" || motivo === "priv" || rango >= 8;
     // Una publicación o un comentario se reporta una vez por persona. Una persona sigue en el tiempo: si ya la habías reportado y ese

@@ -200,7 +200,8 @@ export async function campanasProgramadas(): Promise<number> {
     const k = await enviarLote(c.id);
     n += k;
     if (k > 0) lotes++;
-  });
+    // 29 nov · Lo visto es la id (va a $1::bigint[]): sin `clave` era «campaña <id>» y la segunda tanda fallaba al leer (guardián barridoUnoPorUno).
+  }, { clave: (c) => c.id });
   B.fin();
   return n;
 }

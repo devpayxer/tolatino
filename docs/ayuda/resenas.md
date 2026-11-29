@@ -43,6 +43,7 @@ recomiendas?» son de Comida (las demás categorías traen sus preguntas en su f
 | To'Latino la oculta | Sale de la página y de las estrellas; en «Tu reseña» ves OCULTA y el motivo. |
 | El negocio pide revisarla | Sigue publicada; ves «En revisión» y luego «Revisada» si cumple las reglas. |
 | Marcas «Útil» en la tuya | No se puede; en las de otros, se marca y se quita. |
+| Reportas una reseña de tu otra cuenta (la que To'Latino juntó con esta) | No se puede: «Esa reseña es de tu otra cuenta, la que To'Latino juntó con esta: no puedes reportarla.». Si quieres que se quite, escríbele a Soporte. Tu «Útil» en ella tampoco cuenta. |
 
 ## Preguntas frecuentes
 **¿El negocio puede borrar mi reseña?** No. Puede responder (si es Pro) o pedir que To'Latino la revise. Solo se oculta si
@@ -121,6 +122,7 @@ adelante).
 | To'Latino hides it | It leaves the page and the stars; in «Your review» you see HIDDEN and the reason. |
 | The business asks for it to be reviewed | It stays posted; you see «In review» and then «Reviewed» if it follows the rules. |
 | You mark «Helpful» on your own | It can't be done; on others' reviews, it is marked and unmarked. |
+| You report a review from your other account (the one To'Latino merged into this one) | It can't be done: «That review is from your other account, the one To'Latino merged into this one: you cannot report it.». If you want it removed, write to Support. Your «Helpful» on it doesn't count either. |
 
 ### FAQ
 **Can the business delete my review?** No. It can reply (if it is Pro) or ask To'Latino to review it. It is hidden only if it breaks the rules:

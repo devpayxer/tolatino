@@ -128,7 +128,8 @@ export async function barrerReportes(): Promise<number> {
     }
     await db().query(`update scheduled_reports set last_sent_at = now() where id = $1::bigint`, [r.id]);
     hechos++;
-  });
+    // 29 nov · Lo visto es la id (va a $1::bigint[]): sin `clave` era «reporte <id>» y la segunda tanda fallaba al leer (guardián barridoUnoPorUno).
+  }, { clave: (r) => r.id });
   B.fin();
   return n;
 }
