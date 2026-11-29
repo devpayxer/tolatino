@@ -20,6 +20,15 @@ _Actualizado: 28 nov 2026 (noche: ver el primer punto de «Estado»). Antes: 28 
   `claude/*` viejas siguen existiendo pero no se usan.
 
 ## Estado
+- **29 nov (mañana) · `main` = `pruebas` = 77e6497, servido; subiendo la tanda 0247 + 0248.** Subido: **0246** (lo que dejó la cuarta revisión de la
+  fusión) y **`subir.mjs`** (Sonnet, revisado por Opus): lo que no cabe en el tope local queda solo para el CI sin cancelar su corrida, la duración
+  local medida caduca (48 h, 12 h la cortada), y una migración que redefine una función elige las pruebas al revés que la nombran. En camino, cada
+  pieza revisada por un modelo distinto: **0247** (Opus, dos vueltas de Fable): la renovación sola de un patrocinio (negocio y evento) pide
+  verificación al banco en vez de contarla como un «no», guarda su puesto sin salir en la vitrina y se cierra con «no renovar»; el aviso de una
+  verificación cortada sale en la vuelta siguiente, con turno y alerta si no queda; un corte al cerrar ya no recobra. **0248** (Opus, dos vueltas
+  de Fable + dos menores hechos por Opus-orquestador): la foto de una cuenta borrada guarda el ancho antes de borrar la maestra y, si no sale del
+  almacén tras N intentos, una sola alerta por corrida a los Admins (que se cierra sola). Y la clase «la base que rompe un al revés cortado queda
+  rota» (`pruebas/lib/base-rota.cjs`, guardián `alrevesDevuelveLaBase`). La base local compartida se recreó (9 884 teléfonos 570555 ocupados).
 - **29 nov (madrugada) · `main` = `pruebas` = 04503ad, servido (0240–0242 migradas antes de recrear la app).** Subido hoy, cada paquete revisado por
   un modelo distinto (Fable revisó dos veces lo de Opus; Opus lo de Sonnet): 0237–0239 (fusión con comentarios, barrido de purga con marca, «un aviso que
   no llegó»); **0240 fusión sin filas imposibles** (lo que apuntaba a la otra cuenta se queda en la fusionada y se cuenta; bloqueos copiados en los dos
