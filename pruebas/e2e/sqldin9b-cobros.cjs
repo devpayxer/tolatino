@@ -49,7 +49,8 @@ async function cuenta(sufijo, x = {}) {
   return { b, a };
 }
 const { esFijo } = require('../lib/telefonos-fijos.cjs');
-const telNuevo = async () => { for (let i = 0; i < 400; i++) { const t = '570555' + String(Math.floor(Math.random() * 10000)).padStart(4, '0'); if (!esFijo(t) && !(await q1(`select 1 as x from users where phone = $1`, ['+1' + t]))) return '+1' + t; } throw new Error('no queda un teléfono 570-555 libre'); };
+// 29 nov · el generador vive en telefono-libre.cjs (con el aviso al pasar del 90 % ocupado y la orden que recrea la base local).
+const telNuevo = () => require('../lib/telefono-libre.cjs').telNuevo(q1);
 let NUM = Number(String(Date.now()).slice(-6)) * 10 + 7;
 // Una operación con su cobro (retenido o cobrado), de un negocio propio.
 async function cobro(x, st) {

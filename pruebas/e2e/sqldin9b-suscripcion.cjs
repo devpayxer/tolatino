@@ -34,7 +34,8 @@ const SU = cargar('apps/web/lib/suscripcion.ts', { './db': D, './pagos/pasarela'
 const db = D.db();
 const q1 = async (s, v = []) => (await db.query(s, v)).rows[0];
 const { esFijo } = require('../lib/telefonos-fijos.cjs');
-const telNuevo = async () => { for (let i = 0; i < 400; i++) { const t = '570555' + String(Math.floor(Math.random() * 10000)).padStart(4, '0'); if (!esFijo(t) && !(await q1(`select 1 as x from users where phone = $1`, ['+1' + t]))) return '+1' + t; } throw new Error('no queda un teléfono 570-555 libre'); };
+// 29 nov · el generador vive en telefono-libre.cjs (con el aviso al pasar del 90 % ocupado y la orden que recrea la base local).
+const telNuevo = () => require('../lib/telefono-libre.cjs').telNuevo(q1);
 const RUN = crypto.randomBytes(4).toString('hex');
 
 // Un negocio en Free (sin suscripción) con su dueño y una tarjeta guardada del modo simulador.

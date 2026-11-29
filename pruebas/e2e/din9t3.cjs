@@ -101,7 +101,8 @@ const q1 = async (s, v = []) => (await db.query(s, v)).rows[0];
 // 21 nov · Teléfonos de prueba SIEMPRE 570-555 (el repo es público) y con sus 10 dígitos. Antes salían de la hora: números que pueden ser de
 // alguien y, donde pasaban por Number(), uno de cada diez con un dígito de menos (users_phone_check; din9t4 roja en el CI 44884103116).
 const { esFijo } = require('../lib/telefonos-fijos.cjs');
-const telNuevo = async () => { for (let i = 0; i < 400; i++) { const t = '570555' + String(Math.floor(Math.random() * 10000)).padStart(4, '0'); if (!esFijo(t) && !(await q1(`select 1 as x from users where phone = $1`, ['+1' + t]))) return '+1' + t; } throw new Error('no queda un teléfono 570-555 libre'); };
+// 29 nov · el generador vive en telefono-libre.cjs (con el aviso al pasar del 90 % ocupado y la orden que recrea la base local).
+const telNuevo = () => require('../lib/telefono-libre.cjs').telNuevo(q1);
 const n1 = async (s, v = []) => Number((await q1(s, v)).n);
 const RUN = crypto.randomBytes(4).toString('hex');
 // Lo que la app nunca escribe así (filas «de otro día»): con los triggers apagados en ESTA conexión y vueltos a encender antes de soltarla.

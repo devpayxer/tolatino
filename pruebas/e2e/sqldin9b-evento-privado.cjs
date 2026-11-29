@@ -54,7 +54,8 @@ const EP = cargar('apps/web/lib/evento-privado.ts', { './citas': citas, './cobro
   './mensajes': { enviarCliente: async (...a) => { mensajes.push(a); return { ok: true }; } } });
 
 const { esFijo } = require('../lib/telefonos-fijos.cjs');
-const telNuevo = async () => { for (let i = 0; i < 400; i++) { const t = '570555' + String(Math.floor(Math.random() * 10000)).padStart(4, '0'); if (!esFijo(t) && !(await q1(`select 1 as x from users where phone = $1`, ['+1' + t]))) return '+1' + t; } throw new Error('no queda un teléfono 570-555 libre'); };
+// 29 nov · el generador vive en telefono-libre.cjs (con el aviso al pasar del 90 % ocupado y la orden que recrea la base local).
+const telNuevo = () => require('../lib/telefono-libre.cjs').telNuevo(q1);
 const RUN = hex().slice(0, 8);
 // Lo que la app nunca escribe así (acercar la fecha de un evento ya aceptado): con los triggers apagados en ESTA conexión y vueltos a encender antes de soltarla.
 async function crudo(fn) {

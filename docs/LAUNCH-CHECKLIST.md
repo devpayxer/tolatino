@@ -4379,10 +4379,33 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       SQL) y su pid; la quita al devolverla. Si muere, la propia suite al empezar y su prueba (`fusion9b`, `nota9u2`) la devuelven y lo dicen; no la de
       una suite viva (sería curar el defecto antes de mirarlo). En el modo de solo textos `psql` no hace nada. Probado: base rota sin marca → 134/137; con
       la marca → «la devolví» y 137/137. Guardián `alrevesDevuelveLaBase`; 11 casos al revés en `alrevesSeguro`.
-- [ ] **→ 9b** · **`alreves9bfusion` no termina en el tope local de 25 min del corredor con la máquina cargada (29 nov):** 133–135 casos cazados y ninguno
+- [x] **→ 9b** · **`alreves9bfusion` no termina en el tope local de 25 min del corredor con la máquina cargada (29 nov):** 133–135 casos cazados y ninguno
       sin cazar cuando se corta; la mayor parte del tiempo son ~140 casos de guardián, cada uno un `node guardianes/run.mjs --solo` (~10 s con carga). En el
       CI corre en su parte y pasa. Arreglo probable: correr los casos de guardián de la suite en un solo proceso (cargar el guardián una vez) o partirla.
-- [ ] **→ 9b** · **La base local compartida se llena de teléfonos 570555 (29 nov):** tras un día de corridas había 9 884 de 10 000 números ocupados y
+      _hecho (29 nov, Sonnet):_ `alreves9bfusion` 612 s → 165 s en la misma máquina, con otras sesiones usándola (la corrida con las dos pasadas reales de guardianes
+      del corredor, de 15 min 27 s a 7 min 35 s con las otras dos suites). Dos causas, no una. (1) Los ~125 casos de guardián pagaban el arranque de
+      `guardianes/run.mjs` cada uno: ahora cada guardián tiene UN proceso (`--solo X --servir <carpeta>`, solo para esto) que repite su pasada por dos tuberías
+      con nombre (`pruebas/lib/guardian-lote.cjs`; la suite sigue siendo quien escribe y quita el defecto, con el diario del corredor). Cada pasada es de verdad:
+      vuelve a listar el árbol, vacía la caché de lecturas y los índices de migraciones de la pasada anterior y no guarda veredicto; el caso cuenta como cazado solo
+      con el renglón `[X]` de su guardián, como antes. Medido: las 173 líneas ✓ de la suite salen idénticas a las de antes, caso por caso. En el modo de solo
+      textos (`textos.cjs`) y la base rota (`base-rota.cjs`) no cambia nada. (2) Lo más caro eran los ~48 casos de `fusion9b`: pedía una cuenta tras otra un teléfono
+      libre con un `docker exec` cada una (~50 por corrida); ahora `telefonosLibres` los saca de 50 en 50 con una sola consulta y por el `psql` del equipo (45 ms
+      en vez de 140; si no hay `psql`, el contenedor): `fusion9b --solo 2b` de ~6,5 s a ~4 s. En una máquina cargada el arranque de los guardianes pesaba hasta
+      10 s por caso: ahí la ganancia es mayor que la medida aquí (~40 s de ~125 casos sin carga).
+      Revisión de Fable: los procesos se arrancan ANTES de sembrar ningún defecto (`LOTE.preparar`, que exige verde con el árbol limpio; `correrGuardian` no arranca
+      nunca) y `--servir` se niega con los guardianes que cargan estado al arrancar (CMS, SUBIR, BATERIA); si no, un proceso arrancado con el defecto del primer caso daba
+      «cazados» en falso los siguientes. Guardián `guardianLoteSePrepara`; al revés `alreves9blote` (guardián de juguete: con preparar el segundo defecto sale «no cazado»).
+- [x] **→ 9b** · **La base local compartida se llena de teléfonos 570555 (29 nov):** tras un día de corridas había 9 884 de 10 000 números ocupados y
       `din9t4` («no queda un teléfono 570-555 libre») y `fusion9b` (llave única del teléfono) fallaban por eso, no por el código. Se recreó la base
       (`base.sh` con el contenedor y su volumen nuevos). Arreglo probable: que `telefonoLibre` avise al 90 % con la orden para recrearla, o que las pruebas
       que crean cuentas las dejen en estado y reusen números de cuentas de prueba borradas.
+      _hecho (29 nov, Sonnet):_ `pruebas/lib/telefono-libre.cjs` es ahora EL generador (las 10 pruebas y `alt-fin` que armaban su propio `telNuevo` con el mismo bucle de
+      400 intentos al azar lo piden de ahí; guardián `telefonoPruebaAvisaLlena` lo exige). (a) Al pasar del 90 % ocupado (9 000 de 10 000) avisa una vez por proceso
+      con la orden exacta que recrea la base (`docker rm -f <base> && docker volume rm <base>-data && <variables PRUEBAS_*> bash pruebas/servir/base.sh`; `negocio-nuevo.cjs`
+      también). (b) El error final «no queda un teléfono 570-555 libre» trae cuántos hay ocupados y la misma orden. (c) Ya no falla con la base casi llena: una
+      consulta saca los libres desde un punto al azar (antes 400 intentos al azar: con 9 884 ocupados fallaba el 0,8 % de las veces y din9t4/fusion9b cayeron);
+      solo falla cuando de verdad no queda ninguno. Probado con la base llena de 9 991 y de 10 000. Reusar números: **no hace falta tocar nada**: la purga
+      y la fusión dejan `users.phone` vacío (0134, D5) y la llave única (0006) solo cuenta los que hay, así que esos números ya salen libres; las cuentas con
+      el borrado pedido (30 días) y las vivas conservan el suyo y no se pueden reusar. No se borra ni se purga nada para liberar números (regla 12: nada se
+      borra). Al revés: `alreves9btel` (más de 20 casos: umbral, una sola vez, la orden en el aviso y en el error, el aviso de telefonoLibre/telefonosLibres/telNuevo/telLibre,
+      un generador propio en una prueba) más el aviso de verdad en un proceso aparte.
