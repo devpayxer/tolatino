@@ -27,7 +27,7 @@ try {
   const REF = 'refs/remotes/origin/pruebas', c2 = ref(T, REF);
   ok(ref(T2, REF) === c2, 'las dos copias de trabajo comparten origin/pruebas (como las de verdad)');
   const ini = A.huella(T), env = { ...ENV0, ...A.entornoGuardia(T, LOG, ENV0) };
-  const juzga = () => A.refsCompartidas(T, ini, A.leerIntentos(LOG));
+  const juzga = () => A.refsCompartidas(T, ini, A.leerIntentos(LOG), false); // modo local explícito: el runner del CI trae GITHUB_ACTIONS y allí no hay otra sesión
 
   // 1. Otra sesión sube a mitad (un push de verdad desde su copia, sin el entorno de la guardia).
   commit(T2, 'b.txt', 'tres de otra sesión'); git(T2, 'push', '-q', 'origin', 'HEAD:refs/heads/pruebas');

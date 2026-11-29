@@ -15723,6 +15723,23 @@ const guardianes = {
     partes.forEach((v, k) => { const esp = RP.parteAlReves?.(process.cwd(), todas, k + 1, 6); if (JSON.stringify(v) !== JSON.stringify(esp)) falla(G, C, 0, `--grupo alreves --parte ${k + 1}/6 no corre la parte ${k + 1} del reparto por tiempo (${AR}): corre ${v.slice(0, 5).join(" ")}…`); });
     const tot = todas.reduce((t, x) => t + segAl(x), 0), mayor = Math.max(...todas.map(segAl)), cota = Math.ceil((4 / 3) * Math.max(tot / 6, mayor)), cargas = partes.map((v) => v.reduce((t, x) => t + segAl(x), 0));
     if (Math.max(...cargas) > cota) falla(G, C, 0, `«al revés» no va por tiempo: la parte más larga suma ${Math.max(...cargas)} s y LPT nunca pasa de ${cota} s (4/3 de máx(media ${Math.round(tot / 6)} s, la suite más larga ${mayor} s)); partes: ${cargas.join(" ")}`);
+    // 29 nov · Y con un reparto de PRUEBA, fijo y con duraciones desiguales: la comprobación de arriba depende de las duraciones reales del día (con las de hoy,
+    // quitar el reparto por tiempo ya no deja una parte desbalanceada y no se cazaba). Aquí dos suites de 50 s caen juntas en la parte 1 si se reparte por
+    // posición (100 s contra una cota de 67), y por tiempo quedan separadas.
+    {
+      const nodeRequire = createRequire(import.meta.url), fsx = nodeRequire("node:fs"), osx = nodeRequire("node:os");
+      const sel = Array.from({ length: 24 }, (_, k) => `zz-sint-${String(k).padStart(2, "0")}`), seg = Object.fromEntries(sel.map((x, k) => [x, k % 6 === 0 && k < 12 ? 50 : 1]));
+      const dir = fsx.mkdtempSync(join(osx.tmpdir(), "reparto-sintetico-"));
+      try {
+        fsx.mkdirSync(join(dir, "pruebas"), { recursive: true }); fsx.writeFileSync(join(dir, AR), JSON.stringify({ seg }));
+        const tot2 = sel.reduce((t, x) => t + seg[x], 0), cota2 = Math.ceil((4 / 3) * Math.max(tot2 / 6, 50));
+        const porArchivo = [1, 2, 3, 4, 5, 6].map((i) => RP.parteAlReves(dir, sel, i, 6)), porFuncion = RP.repartirPorTiempo({ sel, n: 6, seg, orden: sel }).partes;
+        for (const [que, ps] of [["parteAlReves", porArchivo], ["repartirPorTiempo", porFuncion]]) {
+          const c2 = ps.map((v) => (v ?? []).reduce((t, x) => t + seg[x], 0));
+          if ((ps.flat().length !== sel.length) || Math.max(...c2) > cota2) falla(G, "pruebas/lib/reparto.cjs", 0, `«al revés» no va por tiempo: la parte más larga suma ${Math.max(...c2)} s y LPT nunca pasa de ${cota2} s con un reparto de prueba fijo (${que}; partes: ${c2.join(" ")})`);
+        }
+      } finally { fsx.rmSync(dir, { recursive: true, force: true }); }
+    }
   },
 
   /* 22 nov · Revisión del CI (B3) · repartoAsignado: la punta a punta va en partes por una ASIGNACIÓN guardada (pruebas/reparto.json, la escribe
