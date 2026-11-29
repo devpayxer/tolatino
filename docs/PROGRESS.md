@@ -20,6 +20,12 @@ _Actualizado: 28 nov 2026 (noche: ver el primer punto de «Estado»). Antes: 28 
   `claude/*` viejas siguen existiendo pero no se usan.
 
 ## Estado
+- **29 nov (tarde, 2) · `main` = `pruebas` = e9a7101 (0249–0251), servido y con `main` en verde; subiendo 0252 + 0253.** **0252** (encargo
+  de Sonnet, revisado por Opus + cuatro menores hechos por el orquestador): las uniones de una llave con una columna de texto (Auditoría, Colas,
+  línea de tiempo, fotos privadas) buscan por la llave primaria con `uuid_o_nulo` / `entero_o_nulo`, que aceptan exactamente la forma de `id::text`;
+  medido a 1M de cuentas: Auditoría 4 s → 1 ms, Colas 8–12 s → 100–170 ms; guardián `llaveSinTexto`. **0253** (Opus, revisado por Fable): el aviso
+  de un «no» o de la espera del plan que no queda ya no se reintenta cada minuto (1, 5, 15, 30 min); guardián `avisoFalloEspaciado`. En curso: los
+  restos de la fusión 0246 (Opus, 0254).
 - **29 nov (tarde) · `main` = `pruebas` = 1ac5c46, servido; subiendo la tanda 0249 + 0250 + 0251.** Subido: 0247 + 0248 (730472e) y las
   herramientas de pruebas (Sonnet, revisadas por Opus): `alreves9bfusion` de 612 s a 165 s (un proceso por guardián con `run.mjs --servir`, teléfonos de
   50 en 50), aviso al pasar del 90 % de los teléfonos 570-555 con la orden que recrea la base, y la base que un «al revés» cortado deja rota se
