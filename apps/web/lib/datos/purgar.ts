@@ -12,13 +12,15 @@ import { MENSAJES_DE } from "../mensajes-vecinos";
      mensajes, direcciones, sesiones, llaves, tokens de push, fotos);
    - seudonimizar: lo que la ley o el dinero piden guardar (pedidos, cobros, boletos, auditoría) queda ligado a la cuenta borrada: «Cuenta borrada»,
      sin nombre ni teléfono (el negocio ve «Cuenta borrada» en su panel);
-   - sus negocios sin otro dueño quedan «sin reclamar» (L188) y su Pro termina; sus fotos salen del almacenamiento (Garage); El Compa y Soporte se
-     vacían con compa_purgar de 7i (soporte_purgar_casos, compa_purgar_conversaciones); las traducciones derivadas salen (L680);
+   - sus negocios sin otro dueño quedan «sin reclamar» (L188) y su Pro termina; sus fotos salen del almacenamiento (Garage) después del commit
+     (anotadas en media_deletions en la transacción; 0246); El Compa y Soporte se vacían con compa_purgar de 7i (soporte_purgar_casos,
+     compa_purgar_conversaciones); las traducciones derivadas salen (L680);
    - users: teléfono vacío (el mismo número que vuelve es una cuenta nueva), status 'deleted'.
    Al final se comprueba con datos_purga_pendiente (lo que el mapa dice que se borra y todavía está) y purge_runs + purge_items lo anotan, tabla por
    tabla, sin el contenido. Lo corre el barrido (purgarVencidas) cada minuto. tl.purga = 'si' solo dentro de esta transacción. */
 
 export type ResPurga = { cuenta: string; ok: boolean; filas: number; tablas: number; pendientes: number; negocios: number; fotos: number; fusionadas?: number };
+type Q = Pick<PoolClient, "query">;
 
 /* 28 nov (0238) · La marca de la purga completa: users.purged_at. La pone purgarCuenta en la MISMA transacción que anota la corrida completa
    (purge_runs.ok); una cuenta purgada conserva su delete_at y, sin la marca, el barrido de cada minuto leía TODAS las cuentas borradas de la historia y
@@ -49,6 +51,9 @@ export async function purgarVencidas(max = 5): Promise<ResPurga[]> {
   // (users_purga_pendiente_idx: su «where» es el de la 0238, palabra por palabra); «not exists … p.ok» queda para las purgadas sin marca que esta
   // tanda todavía no alcanzó.
   await B.uno("marca", () => marcarPurgadas());
+  // 29 nov (0246) · Las fotos de purgas ya confirmadas que no salieron del almacén al terminar (el almacén no contestó, o el proceso se cayó entre el
+  // commit y el borrado): su reintento, las más atrasadas primero. Si alguna sigue sin salir, la tarea sale fallida (Sistema › Tareas) y se reintenta.
+  await B.uno("fotos", async () => { const r = await sacarAnotadas(null); if (r.fallidas) throw new Error(`${r.fallidas} foto(s) no salieron del almacén: se reintentan solas`); return r.hechas; });
   const out: ResPurga[] = [];
   await U.porTandas(B, max, async (vistos) => out.length >= max ? [] : (await db().query<{ id: string }>(
     `select u.id::text from users u
@@ -69,19 +74,31 @@ export async function purgarVencidas(max = 5): Promise<ResPurga[]> {
   return out;
 }
 
-/* Las fotos de la persona fuera del almacenamiento ANTES de la transacción (el archivo; la fila la vacía el mapa). Las del negocio no: el negocio
-   sigue (sin reclamar) con sus fotos. */
-export async function fotosFuera(cuenta: string, donde: string | null): Promise<number> {
-  const F = (await db().query<{ url: string; w: number | null; var_widths: number[] | null; rev_llave: string | null }>(
+/* Una foto que la purga saca del almacén: la url de su fila ANTES de vaciarla (de ella sale la llave), su ancho, sus variantes y la copia de la revisión. */
+export type FotoFuera = { url: string; w: number | null; var_widths: number[] | null; rev_llave: string | null };
+
+/* 29 nov (0246; LAUNCH 9b «Fusión 0244: lo que dejó la tercera revisión de Fable») · Las fotos de la persona que la purga saca del almacenamiento (el
+   archivo; la fila la vacía el mapa). Las del negocio no: el negocio sigue (sin reclamar) con sus fotos. Se leen DENTRO de la transacción de la purga,
+   bajo su candado y con la cuenta todavía vencida, antes de vaciar sus filas (purgarUna); se anotan en media_deletions con su corrida y salen del
+   almacén DESPUÉS del commit (sacarAnotadas › fotosFuera). Antes salían antes de la transacción: si la persona restauraba su cuenta entre la
+   comprobación previa y el candado, perdía sus fotos (y las de sus fusionadas) sin purga. Guardián fotosDespuesDelCommit. */
+export async function fotosDe(c: Q, cuenta: string, donde: string | null): Promise<(FotoFuera & { id: string })[]> {
+  return (await c.query<FotoFuera & { id: string }>(
     // nosemgrep: tolatino-sql-con-texto-interpolado — fragmentos de data_map: solo los escribe la semilla, validados por scripts/datos/mapa.mjs y mapa(); nombres por ident()
-    `select x.url, x.w, x.var_widths, x.rev_llave from media x
+    `select x.id::text, x.url, x.w, x.var_widths, x.rev_llave from media x
       where x.purged_at is null and x.url not in ('borrada', 'privado/borrada') and x.url !~ '^https?://'
         and ((x.uploaded_by = $1::uuid and (${donde ?? "true"}))
           or (x.owner_kind = 'com_post' and x.owner_id = any (array(select p.id::text from com_posts p where p.author_user_id = $1::uuid)))
-          or (x.owner_kind = 'user' and x.owner_id = $1::text))`, [cuenta])).rows;
+          or (x.owner_kind = 'user' and x.owner_id = $1::text))
+      order by x.id`, [cuenta])).rows;
+}
+
+/* Las fotos fuera del almacenamiento, DESPUÉS del commit de su purga (o en el reintento del barrido). Lanza al primer fallo: quien llama
+   (sacarAnotadas) lo anota en su fila y el barrido la reintenta. */
+export async function fotosFuera(F: FotoFuera[]): Promise<number> {
   if (!F.length) return 0;
   const { borrarObjeto, mediosListos } = await import("../medios");
-  if (!mediosListos()) throw new Error("purga: el almacenamiento de fotos no está configurado (las fotos tienen que salir antes)");
+  if (!mediosListos()) throw new Error("purga: el almacenamiento de fotos no está configurado (las fotos tienen que salir del almacén)");
   // Fotos a la medida: con la maestra salen sus variantes WebP (n/<uuid>.w<ancho>.webp), todas las que pueden existir. Primero la maestra y
   // después las variantes: si el barrido las está generando en ese momento, al terminar ve que la maestra ya no está y las saca él
   // (lib/fotos-variantes.ts guardarVariantes). Guardián fotosConVariantes.
@@ -102,6 +119,30 @@ export async function fotosFuera(cuenta: string, donde: string | null): Promise<
     if (f.rev_llave) await borrarObjeto(f.rev_llave);
   }
   return F.length;
+}
+
+/* 29 nov (0246) · La cola de lo anotado (media_deletions): cada foto sale del almacén por su cuenta (fotosFuera); la que sale queda hecha (done_at, un
+   estado: nada se borra), la que falla queda con su error y su próximo intento (5 min por intento, hasta 1 h) y el barrido de la purga la reintenta.
+   `ids`: las que anotó una purga recién confirmada (purgarCuenta, en el acto); null: las que esperan su intento (el barrido), de FOTOS_TANDA en
+   FOTOS_TANDA, las más atrasadas primero, por media_deletions_pendientes_idx. Un fallo de una foto no detiene a las demás. */
+export const FOTOS_TANDA = 200;
+export async function sacarAnotadas(ids: string[] | null, tanda = FOTOS_TANDA): Promise<{ hechas: number; fallidas: number }> {
+  const L = ids
+    ? (await db().query<FotoFuera & { cola: string }>(`select id::text as cola, url, w, var_widths, rev_llave from media_deletions where id = any ($1::bigint[]) and done_at is null order by id`, [ids])).rows
+    : (await db().query<FotoFuera & { cola: string }>(`select id::text as cola, url, w, var_widths, rev_llave from media_deletions where done_at is null and next_at <= now() order by next_at, id limit $1::int`, [tanda])).rows;
+  let hechas = 0, fallidas = 0;
+  for (const f of L) {
+    try {
+      await fotosFuera([f]);
+      await db().query(`update media_deletions set done_at = now(), last_error = null where id = $1::bigint and done_at is null`, [f.cola]);
+      hechas++;
+    } catch (e) {
+      fallidas++;
+      await db().query(`update media_deletions set attempts = least(attempts + 1, 30000), last_error = $2::text, next_at = now() + least(attempts + 1, 12) * interval '5 minutes'
+                         where id = $1::bigint and done_at is null`, [f.cola, String((e as Error)?.message ?? e).slice(0, 300)]).catch(() => undefined);
+    }
+  }
+  return { hechas, fallidas };
 }
 
 /* Un paso del mapa, por partes de purga_lote filas (ctid) hasta terminar. Devuelve cuántas filas tocó. */
@@ -142,27 +183,24 @@ async function negociosSinDueno(c: PoolClient, cuenta: string): Promise<number> 
 /* 29 nov (0244; LAUNCH 9b «Lo que se queda en la fusionada es contenido público vivo en una cuenta que ya no entra») · Con la cuenta se purgan sus
    cuentas fusionadas, en cadena (fusionadas_en, por users_fusionadas_idx): lo que se quedó en una fusionada (la reseña a su propio negocio, lo que
    apuntaba a la cuenta que quedó, lo que no se mueve: puntos, boletos, mensajes…) es de la misma persona y se borra con ella. Cada fusionada, por el
-   MISMO camino que la cuenta (purgarUna: el mapa, sus fotos fuera del almacén antes, su corrida y su marca), en la misma transacción y primero; una
-   ya purgada no se repite. Lo que quede pendiente en una fusionada cuenta en la corrida de la cuenta: sin todo completo, ninguna lleva la marca de la
-   cuenta y el barrido la repite. Guardián fusionSigueALaPersona. */
+   MISMO camino que la cuenta (purgarUna: el mapa, sus fotos anotadas, su corrida y su marca), en la misma transacción y primero; una ya purgada no se
+   repite. Lo que quede pendiente en una fusionada cuenta en la corrida de la cuenta: sin todo completo, ninguna lleva la marca de la cuenta y el
+   barrido la repite. Guardián fusionSigueALaPersona.
+   29 nov (0246) · Las fotos (de la cuenta y de sus fusionadas) ya no salen del almacén antes de la transacción: se leen bajo el candado, con la cuenta
+   todavía vencida, se anotan con su corrida (media_deletions) y salen DESPUÉS del commit. Si alguien la restauró en el último momento, la transacción
+   no hace nada y ninguna foto se pierde; si una foto no sale del almacén, queda anotada y el barrido la reintenta. Guardián fotosDespuesDelCommit. */
 export async function purgarCuenta(cuenta: string): Promise<ResPurga> {
   const u = (await db().query<{ phone: string | null; city: string | null; delete_at: string | null; is_test: boolean }>(
     `select phone, home_city_id as city, delete_at, is_test from users where id = $1::uuid`, [cuenta])).rows[0];
   if (!u?.delete_at || new Date(u.delete_at).getTime() > Date.now()) throw new Error("purga: esa cuenta no está vencida");
   const M = await mapa();
-  const donde = M.find((f) => f.tabla === "media" && f.rol === "persona")?.donde_sql ?? null;
-  const fotos = await fotosFuera(cuenta, donde);
-  // Las fotos de sus fusionadas sin purgar, también antes de la transacción (dentro se vuelven a leer con su candado).
-  const fotosF = new Map<string, number>();
-  for (const f of (await db().query<{ id: string }>(`select f.id::text from fusionadas_en($1::uuid) f join users x on x.id = f.id where x.purged_at is null order by f.id`, [cuenta])).rows)
-    fotosF.set(f.id, await fotosFuera(f.id, donde));
   const inicio = new Date();
-  return tx(async (c) => {
+  const r = await tx(async (c): Promise<ResPurga & { cola: string[] }> => {
     await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`purga:${cuenta}`]);
     // La cuenta sigue vencida (nadie la restauró en el último momento) y sin purga completa.
     const v = (await c.query(`select 1 from users where id = $1::uuid and delete_at <= now() and status <> 'merged'
                                 and not exists (select 1 from purge_runs p where p.user_id = $1::uuid and p.ok) for update`, [cuenta])).rowCount;
-    if (!v) return { cuenta, ok: false, filas: 0, tablas: 0, pendientes: 0, negocios: 0, fotos };
+    if (!v) return { cuenta, ok: false, filas: 0, tablas: 0, pendientes: 0, negocios: 0, fotos: 0, cola: [] };
     await c.query(`select set_config('tl.purga', 'si', true)`);
     const lote = (await c.query<{ n: number }>(`select cfg_int('purga_lote') as n`)).rows[0]!.n;
     // Sus fusionadas sin purga completa, con candado, primero (fusionar ya no fusiona en una cuenta que se está borrando: ninguna llega a mitad).
@@ -172,15 +210,30 @@ export async function purgarCuenta(cuenta: string): Promise<ResPurga> {
           and not exists (select 1 from purge_runs p where p.user_id = x.id and p.ok)
         order by x.id for update`, [cuenta])).rows;
     let otras = 0;
-    for (const f of F) otras += (await purgarUna(c, M, lote, f.id, { phone: null, city: f.city, delete_at: null, is_test: f.is_test }, fotosF.get(f.id) ?? 0, inicio)).pendientes;
-    return { ...(await purgarUna(c, M, lote, cuenta, u, fotos, inicio, otras)), fusionadas: F.length };
+    const cola: string[] = [];
+    for (const f of F) {
+      const x = await purgarUna(c, M, lote, f.id, { phone: null, city: f.city, delete_at: null, is_test: f.is_test }, inicio);
+      otras += x.pendientes; cola.push(...x.cola);
+    }
+    const x = await purgarUna(c, M, lote, cuenta, u, inicio, otras);
+    return { ...x, fusionadas: F.length, cola: [...cola, ...x.cola] };
   });
+  // 29 nov (0246) · Ya confirmada: sus fotos (y las de sus fusionadas) salen del almacén. La que no sale queda anotada con su error y el barrido la
+  // reintenta (sacarAnotadas nunca deja una a medias en silencio); si ni siquiera se pudo leer la cola, todas esperan al barrido.
+  const { cola, ...res } = r;
+  if (cola.length) await sacarAnotadas(cola).catch((e) => console.error(`[purga] ${cuenta}: sus fotos esperan al barrido (${String((e as Error)?.message ?? e).slice(0, 200)})`));
+  return res;
 }
 
 /* La purga de UNA cuenta (la vencida o una de sus fusionadas), dentro de la transacción de purgarCuenta (tl.purga ya encendida). `otras`: lo que quedó
-   pendiente en sus fusionadas (cuenta como pendiente suyo: sin todo completo, la corrida no queda completa ni lleva la marca). */
+   pendiente en sus fusionadas (cuenta como pendiente suyo: sin todo completo, la corrida no queda completa ni lleva la marca). Devuelve, además, las
+   fotos que anotó (media_deletions: salen del almacén después del commit). */
 async function purgarUna(c: PoolClient, M: FilaMapa[], lote: number, cuenta: string, u: { phone: string | null; city: string | null; delete_at: string | null; is_test: boolean },
-  fotos: number, inicio: Date, otras = 0): Promise<ResPurga> {
+  inicio: Date, otras = 0): Promise<ResPurga & { cola: string[] }> {
+  // 29 nov (0246) · Sus fotos, leídas aquí (bajo el candado de la purga y antes de vaciar sus filas): salen del almacén después del commit.
+  const fotosL = await fotosDe(c, cuenta, M.find((f) => f.tabla === "media" && f.rol === "persona")?.donde_sql ?? null);
+  if (fotosL.length && !(await import("../medios")).mediosListos()) throw new Error("purga: el almacenamiento de fotos no está configurado (las fotos tienen que salir del almacén)");
+  const fotos = fotosL.length;
   const items: { tabla: string; columna: string; accion: string; filas: number }[] = [];
   // 7i · El Compa y Soporte: lo que ya hace compa_purgar, para ESTA cuenta (sus casos y sus conversaciones cerradas; una abierta espera a
   // cerrarse —el barrido la cierra a las 24 h— y compa_purgar la vacía en la pasada siguiente, porque la cuenta ya venció).
@@ -240,18 +293,25 @@ async function purgarUna(c: PoolClient, M: FilaMapa[], lote: number, cuenta: str
     [cuenta, u.city, u.delete_at, inicio.toISOString(), new Set(items.map((x) => x.tabla)).size, filas, pendientes, negocios, fotos, pendientes === 0, u.is_test])).rows[0]!;
   for (const it of items)
     await c.query(`insert into purge_items (run_id, tabla, columna, accion, filas) values ($1::bigint, $2::text, $3::text, $4::text, $5::int) on conflict do nothing`, [run.id, it.tabla, it.columna, it.accion, it.filas]);
+  // 29 nov (0246) · Sus fotos, anotadas con su corrida en esta misma transacción: si se deshace, no queda nada anotado ni nada fuera del almacén.
+  const cola = fotosL.length ? (await c.query<{ id: string }>(
+    `insert into media_deletions (run_id, media_id, url, w, var_widths, rev_llave)
+     select $1::bigint, x.id, x.url, x.w, x.var_widths, x.rev_llave from jsonb_to_recordset($2::jsonb) as x (id uuid, url text, w integer, var_widths smallint[], rev_llave text)
+     order by x.id returning id::text`, [run.id, JSON.stringify(fotosL)])).rows.map((x) => x.id) : [];
   // 28 nov (0238) · La marca de la purga completa, en la misma transacción que su corrida: desde aquí el barrido ya no la lee. Solo si no quedó nada
   // (una incompleta sigue sin marca y el barrido la repite pasada una hora).
   if (pendientes === 0) await c.query(`update users set purged_at = now() where id = $1::uuid and purged_at is null`, [cuenta]);
   if (pendientes) console.error(`[purga] ${cuenta}: quedó ${pend.map((x) => `${x.tabla}.${x.columna} ${x.n}`).join(", ")}${otras ? ` y ${otras} en sus cuentas fusionadas` : ""}`);
-  return { cuenta, ok: pendientes === 0, filas, tablas: new Set(items.map((x) => x.tabla)).size, pendientes, negocios, fotos };
+  return { cuenta, ok: pendientes === 0, filas, tablas: new Set(items.map((x) => x.tabla)).size, pendientes, negocios, fotos, cola };
 }
 
-/* Lo que Usuarios 360° › Privacidad muestra de la purga de una cuenta: la corrida y cada tabla con sus filas. */
+/* Lo que Usuarios 360° › Privacidad muestra de la purga de una cuenta: la corrida y cada tabla con sus filas. 29 nov (0246) · Y cuántas de sus fotos
+   esperan todavía salir del almacén (anotadas y sin hecha: el barrido las reintenta), por media_deletions_corrida_idx. */
 export async function purgaDe(cuenta: string) {
-  const r = (await db().query<{ id: string; at: string; ok: boolean; filas: number; tablas: number; pendientes: number; negocios: number; fotos: number }>(
-    `select id::text, to_char(finished_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, ok, rows_n as filas, tables_n as tablas, pending_n as pendientes, businesses_n as negocios, media_n as fotos
-       from purge_runs where user_id = $1::uuid order by finished_at desc limit 1`, [cuenta])).rows[0];
+  const r = (await db().query<{ id: string; at: string; ok: boolean; filas: number; tablas: number; pendientes: number; negocios: number; fotos: number; fotosEsperan: number }>(
+    `select p.id::text, to_char(p.finished_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, p.ok, p.rows_n as filas, p.tables_n as tablas, p.pending_n as pendientes,
+            p.businesses_n as negocios, p.media_n as fotos, (select count(*)::int from media_deletions d where d.run_id = p.id and d.done_at is null) as "fotosEsperan"
+       from purge_runs p where p.user_id = $1::uuid order by p.finished_at desc limit 1`, [cuenta])).rows[0];
   if (!r) return null;
   const items = (await db().query<{ tabla: string; columna: string; accion: string; filas: number }>(
     `select tabla, columna, accion, filas from purge_items where run_id = $1::bigint order by filas desc, tabla`, [r.id])).rows;

@@ -398,11 +398,14 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
       if (r) cuerpoB.push({ type: "note", tone: "ink", icon: "quote", t: `${E2("RESEÑA", "REVIEW")} · ${"★".repeat(r.stars)}${"☆".repeat(5 - r.stars)} · ${r.autor} · «${r.body}»${r.reply ? E2(` — Respuesta del negocio: «${r.reply}»`, ` — Business reply: “${r.reply}”`) : ""}` });
       const r0 = reps[0];
       cuerpoB.push({ type: "kv", cols: 3, items: [
-        { k: E2("REPORTADO POR", "REPORTED BY"), v: r0 ? (r0.by_business ? E2("El negocio", "The business") : r0.quien ?? E2("Un vecino", "A neighbor")) : "—" },
+        { k: E2("REPORTADO POR", "REPORTED BY"), v: r0 ? (r0.by_system ? E2("To'Latino (automático)", "To'Latino (automatic)") : r0.by_business ? E2("El negocio", "The business") : r0.quien ?? E2("Un vecino", "A neighbor")) : "—" },
         { k: E2("REPORTES", "REPORTS"), v: String(reps.length) },
         { k: E2("HACE", "AGO"), v: r0 ? hace(r0.at) : "—" },
       ] });
-      reps.forEach((x) => cuerpoB.push({ type: "note", tone: x.by_business ? "info" : "warn", t: `${x.by_business ? E2("El negocio pidió revisarla", "The business asked for a review") : MOTIVO_RESENA_L(E2)[x.reason] ?? E2("Otro motivo", "Other reason")}${x.note ? ` · «${x.note}»` : ""}` }));
+      // 29 nov (0246) · El reporte que abre To'Latino solo (by_system: el «coi» de una fusión de cuentas): quién y por qué, sin el nombre de quien la aplicó.
+      reps.forEach((x) => cuerpoB.push(x.by_system
+        ? { type: "note", tone: "info", t: `${E2("To'Latino (automático)", "To'Latino (automatic)")} · ${MOTIVO_RESENA_L(E2)[x.reason] ?? E2("Otro motivo", "Other reason")} · ${E2("Fusión de cuentas: la reseña de la cuenta que se fusionó a un negocio de la cuenta que quedó (la misma persona).", "Account merge: the merged account's review of a business owned by the account that stayed (the same person).")}` }
+        : { type: "note", tone: x.by_business ? "info" : "warn", t: `${x.by_business ? E2("El negocio pidió revisarla", "The business asked for a review") : MOTIVO_RESENA_L(E2)[x.reason] ?? E2("Otro motivo", "Other reason")}${x.note ? ` · «${x.note}»` : ""}` }));
       cuerpoB.push({ type: "note", tone: "info", icon: "shield", t: E2("Sigue visible mientras decides (regla de 48 h). Ocultar avisa al autor con el motivo.", "It stays visible while you decide (48 h rule). Hiding notifies the author with the reason.") });
       const oculta = r?.status !== "visible";
       acts = [

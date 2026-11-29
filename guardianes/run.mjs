@@ -9718,7 +9718,8 @@ const guardianes = {
     if (!/insert into purge_runs/.test(pc) || !/insert into purge_items/.test(pc)) falla(G, P, 0, "la purga anota purge_runs y purge_items (cada tabla)");
     if (!/soporte_purgar_casos\(/.test(pc) || !/compa_purgar_conversaciones\(/.test(pc)) falla(G, P, 0, "la purga reusa la de 7i (soporte_purgar_casos, compa_purgar_conversaciones)");
     if (!/negociosSinDueno\(c, cuenta\)/.test(pc)) falla(G, P, 0, "sus negocios sin otro dueño quedan sin reclamar (L188)");
-    if (!/fotosFuera\(cuenta/.test(pc)) falla(G, P, 0, "sus fotos salen del almacenamiento antes de vaciar la fila");
+    // 29 nov (0246) · Se leen (y se anotan) antes de vaciar la fila, en la transacción; salen del almacén después del commit (fotosDespuesDelCommit).
+    if (!/await fotosDe\(c, cuenta, /.test(pc) || !/await sacarAnotadas\(cola\)/.test(pc)) falla(G, P, 0, "sus fotos se leen antes de vaciar la fila y salen del almacenamiento después del commit");
     // 28 nov · Lo derivado (dm_threads.last_text por last_from) se vacía DESPUÉS de los mensajes: al vaciar sus mensajes, dm_messages_despues vuelve a
     // escribir el último texto ('' si el último era suyo) y datos_purga_pendiente lo contaba: la purga de quien escribió el último mensaje de una
     // conversación nunca quedaba completa (la carga de la 0235). La prueba de punta a punta lo mira con una conversación donde el último mensaje es suyo.
@@ -13423,7 +13424,8 @@ const guardianes = {
   archivoPorPersonaConIndice() {
     const G = "archivoPorPersonaConIndice", X = "apps/web/lib/datos/exportar.ts", DM = "packages/db/migrations", MJ = "packages/db/mapa-de-datos.json";
     const dc = existsSync(X) ? cuerpoFn(sinComent(X), "datosDeCuenta") : "";
-    if (!/if \(!f\.exporta \|\| f\.rol !== "persona"\) continue;/.test(dc) || !/from \$\{ident\(f\.tabla\)\} where \$\{ident\(f\.columna\)\} = \$1::uuid order by /.test(dc))
+    // 29 nov (0246) · Con lo que NO_ES_SUYA estrecha («and not by_system»): el índice por la columna de la persona sigue sirviendo.
+    if (!/if \(!f\.exporta \|\| f\.rol !== "persona"\) continue;/.test(dc) || !/from \$\{ident\(f\.tabla\)\} where \$\{ident\(f\.columna\)\} = \$1::uuid(?:\$\{NO_ES_SUYA\[f\.tabla\] \?\? ""\})? order by /.test(dc))
       falla(G, X, 0, "datosDeCuenta lee cada tabla del mapa que exporta (exporta y rol «persona») con «where <columna de la persona> = $1»: este guardián exige el índice de ESA consulta; si la consulta cambia, el guardián cambia con ella");
     if (!/from sanctions where target_kind = 'user' and target_id = \$1::text order by /.test(dc)) falla(G, X, 0, "datosDeCuenta: sus sanciones se leen por target_kind y target_id (el índice que se exige aquí)");
     const usa = (l, col) => l.some((i) => i.metodo === "btree" && i.cols[0] === col && (i.pred === null || i.pred === `${col} is not null`));
@@ -13458,7 +13460,8 @@ const guardianes = {
     const G = "purgaYFusionConIndice", P = "apps/web/lib/datos/purgar.ts", F = "apps/web/lib/datos/fusionar.ts", DM = "packages/db/migrations", MJ = "packages/db/mapa-de-datos.json";
     for (const f of [P, F]) if (!existsSync(f)) return falla(G, f, 0, "falta la purga o la fusión de cuentas");
     // Las consultas que el guardián supone (si cambian, el guardián cambia con ellas).
-    const p = sinComent(P), ps = cuerpoFn(p, "paso"), pc = cuerpoFn(p, "purgarCuenta") + cuerpoFn(p, "purgarUna"), ff = cuerpoFn(p, "fotosFuera"), fu = cuerpoFn(sinComent(F), "fusionar");
+    // 29 nov (0246) · Las fotos que salen del almacén se leen en fotosDe (dentro de la transacción de la purga); fotosFuera solo las saca.
+    const p = sinComent(P), ps = cuerpoFn(p, "paso"), pc = cuerpoFn(p, "purgarCuenta") + cuerpoFn(p, "purgarUna"), ff = cuerpoFn(p, "fotosDe"), fu = cuerpoFn(sinComent(F), "fusionar");
     if ((ps.match(/where \$\{K\} = \$1::\$\{tipo\} and \(\$\{donde\}\)/g) ?? []).length !== 2) falla(G, P, 0, "paso() borra y vacía cada fila del mapa con «where <columna> = $1 and (…)»: este guardián exige el índice de ESA consulta; si la consulta cambia, el guardián cambia con ella");
     if (!/const pasos = M\.filter\(\(f\) => f\.rol !== "equipo" && f\.accion !== "guardar" && f\.fn !== "traducciones" && f\.fn !== "compa" && !\(f\.accion === "seudonimizar" && !f\.set_sql\)\);/.test(pc))
       falla(G, P, 0, "purgarCuenta: los pasos son las filas del mapa que no son del equipo ni se guardan (sin traducciones ni El Compa, que van aparte): el guardián mira esas mismas filas");
@@ -13686,13 +13689,15 @@ const guardianes = {
      cuenta que se va (status 'merged', merged_into = H), H = la que queda. Lo que se quedaba en D era contenido de la persona fuera de su alcance:
      (1) Base (la última definición): users_fusionadas_idx (merged_into) where merged_into is not null; fusionadas_en(uid) en cadena por ese índice, con
          tope de niveles; sus_cuentas(uid) = uid y sus fusionadas; follows_comunidad no suma por fila cuando, dentro de la fusión, cambia a QUIÉN se
-         sigue (de D a H); com_votes_antes deja que un voto deje de contar SOLO dentro de la fusión de quien votó en la autora de lo votado (y fuera,
-         como siempre, new.counted := old.counted); com_votos_fusion lanza fuera de esa fusión y revierte los puntos; reviews_utiles no cuenta las
-         marcas de las fusionadas en la autora.
+         sigue (de D a H); com_votes_antes deja que un voto deje de contar SOLO dentro de la fusión de quien votó en la autora de lo votado o de la
+         autora en quien votó (0246: el voto de H a lo de D que se quedó; y fuera, como siempre, new.counted := old.counted); com_votos_fusion y
+         com_votos_fusion_vuelta lanzan fuera de esa fusión y revierten los puntos; reviews_utiles no cuenta las marcas de la misma persona (0246: la
+         cuenta en que terminó la autora, cuenta_que_queda, y sus fusionadas).
      (2) fusionar: rechaza una cuenta que se está borrando (deleted_pending, o con su borrado pedido) en las dos puntas, antes de mover nada; dentro de
          la ventana de tl.fusion pasa los seguidores de D a H (salvo H misma, quien ya sigue a H, quien tiene un bloqueo con H y una cuenta fusionada) y
-         los anota (tables/stayed «follows.target_id»), y deja de contar los votos de D a lo de H (com_votos_fusion); la reseña de conflicto de interés
-         que se queda abre un reporte «coi» (con su llave) y un caso en la cola rep; ya fusionada, recalcula el «útil» con reviews_utiles.
+         los anota (tables/stayed «follows.target_id»), y deja de contar los votos de D a lo de H (com_votos_fusion) y los de H a lo de D que se quedó
+         (com_votos_fusion_vuelta, 0246); la reseña de conflicto de interés que se queda abre un reporte «coi» (con su llave) y un caso en la cola rep;
+         ya fusionada, recalcula el «útil» con reviews_utiles en los dos sentidos (las de H que D marcó y las de D que H marcó).
      (3) aplicarSancion toma el candado de la cuenta (for update) ANTES de insertar la sanción y, si está fusionada, lanza SancionNoAplica con la
          cuenta que quedó; cada acción que la llama convierte ese error en su texto (textoSiNoAplica) y la transacción se deshace entera.
      (4) El historial de sanciones (Colas: casoComunidad y casoPersona; Usuarios 360°; Apelaciones) lee sus_cuentas: fusionar no reinicia la escalera.
@@ -13715,14 +13720,20 @@ const guardianes = {
     if (!/if tg_op = 'UPDATE' and old\.follower_user_id = new\.follower_user_id and old\.target_kind = 'user' and new\.target_kind = 'user' then if fusion_en_curso\(old\.target_id::uuid, new\.target_id::uuid\) then return null; end if; end if;/.test(fc))
       falla(G, DM, 0, "follows_comunidad: dentro de la fusión, el seguimiento que pasa de seguir a la que se va a seguir a la que queda no suma por fila (fusionar recalcula al final; por fila es cuadrático), y el cast a uuid solo cuando las dos son cuentas");
     const va = sp(ultimaFn("com_votes_antes"));
-    const iExc = va.indexOf("if old.counted and not new.counted then"), iFus = va.indexOf("if fusion_en_curso(old.user_id, autor) then new.updated_at := now(); return new; end if;"), iKeep = va.indexOf("new.counted := old.counted;");
-    if (iExc < 0 || iFus < iExc || iKeep < iFus || (va.match(/fusion_en_curso\(/g) ?? []).length !== 1)
-      falla(G, DM, 0, "com_votes_antes: un voto deja de contar SOLO dentro de la fusión de quien votó en la autora de lo votado (fusion_en_curso(old.user_id, autor)); fuera de ella, cambiar el voto no cambia si cuenta (new.counted := old.counted)");
+    const iExc = va.indexOf("if old.counted and not new.counted then"), iFus = va.indexOf("if fusion_en_curso(old.user_id, autor) or fusion_en_curso(autor, old.user_id) then new.updated_at := now(); return new; end if;"), iKeep = va.indexOf("new.counted := old.counted;");
+    if (iExc < 0 || iFus < iExc || iKeep < iFus || (va.match(/fusion_en_curso\(/g) ?? []).length !== 2)
+      falla(G, DM, 0, "com_votes_antes: un voto deja de contar SOLO dentro de la fusión de quien votó en la autora de lo votado, o de la autora en quien votó (fusion_en_curso(old.user_id, autor) or fusion_en_curso(autor, old.user_id)); fuera de ella, cambiar el voto no cambia si cuenta (new.counted := old.counted)");
     const vf = sp(ultimaFn("com_votos_fusion"));
     if (!/if not fusion_en_curso\(de, a\) then raise exception/.test(vf) || !/update com_votes v set counted = false where v\.user_id = de and v\.counted/.test(vf) || !/cp\.author_user_id = a\)/.test(vf) || !/ck\.author_user_id = a\)/.test(vf) || !/pts_revertir\(a, 'com_vote', x\.target_kind \|\| ':' \|\| x\.target_id \|\| ':' \|\| de::text, 'voto'\)/.test(vf))
       falla(G, DM, 0, "com_votos_fusion(de, a): solo dentro de esa fusión (si no, lanza); deja de contar solo los votos de la que se va a lo de la que queda y revierte los puntos que dieron (la referencia de puntosDelVoto)");
-    if (!/not \(h\.user_id = any \(array\(select f\.id from reviews r cross join lateral fusionadas_en\(r\.user_id\) f where r\.id = rid\)\)\)/.test(sp(ultimaFn("reviews_utiles"))))
-      falla(G, DM, 0, "reviews_utiles(rid): las marcas «útil» sin las de las cuentas fusionadas en la autora de la reseña (la misma persona), leídas una vez por reseña");
+    const vv = sp(ultimaFn("com_votos_fusion_vuelta"));
+    if (!/if not fusion_en_curso\(de, a\) then raise exception/.test(vv) || !/update com_votes v set counted = false where v\.user_id = a and v\.counted/.test(vv) || !/cp\.author_user_id = de\)/.test(vv) || !/ck\.author_user_id = de\)/.test(vv) || !/pts_revertir\(de, 'com_vote', x\.target_kind \|\| ':' \|\| x\.target_id \|\| ':' \|\| a::text, 'voto'\)/.test(vv))
+      falla(G, DM, 0, "com_votos_fusion_vuelta(de, a): solo dentro de esa fusión (si no, lanza); deja de contar solo los votos de la que queda a lo de la que se va y revierte los puntos que le dieron (la referencia de puntosDelVoto)");
+    const cq = sp(ultimaFn("cuenta_que_queda"));
+    if (!/loop select u\.merged_into into s from users u where u\.id = x; exit when s is null or n >= \d+; x := s; n := n \+ 1; end loop; return x;/.test(cq) || /with recursive/.test(cq))
+      falla(G, DM, 0, "cuenta_que_queda(uid): la cuenta en que terminó uid siguiendo merged_into, un paso por la llave de users cada vez (no una consulta recursiva, que puede recorrer el índice de todas las fusionadas en cada paso) y con tope de niveles");
+    if (!/not \(h\.user_id = any \(array\(select p\.id from reviews r cross join lateral \(select cuenta_que_queda\(r\.user_id\) as raiz\) q cross join lateral \(select q\.raiz as id union all select f\.id from fusionadas_en\(q\.raiz\) f\) p where r\.id = rid\)\)\)/.test(sp(ultimaFn("reviews_utiles"))))
+      falla(G, DM, 0, "reviews_utiles(rid): las marcas «útil» sin las de la misma persona (la cuenta en que terminó la autora y sus fusionadas, en cadena), leídas una vez por reseña");
     // (2) fusionar.
     const fu = cuerpoFn(sinComent(F), "fusionar");
     const iOn = fu.indexOf("set_config('tl.fusion', $1::text, true)"), iOff = fu.indexOf("set_config('tl.fusion', '', true)"), iCuenta = fu.indexOf("update users set status = 'merged'");
@@ -13735,12 +13746,19 @@ const guardianes = {
       || !fu.includes("and not exists (select 1 from users m where m.id = x.follower_user_id and m.status = 'merged')") || !fu.includes('tablas["follows.target_id"] = seg') || !fu.includes('quedan["follows.target_id"] = segQ'))
       falla(G, F, 0, "fusionar pasa los seguidores de la que se va a la que queda dentro de la ventana de tl.fusion (salvo la que queda misma, quien ya la sigue, quien tiene un bloqueo con ella y una cuenta fusionada) y anota los que pasaron y los que se quedaron");
     if (iVot < iOn || iVot > iOff) falla(G, F, 0, "fusionar deja de contar los votos de la que se va a lo de la que queda (com_votos_fusion) dentro de la ventana de tl.fusion (fuera, la base no lo deja)");
-    if (!/insert into content_reports \(target_kind, target_id, business_id, city_id, reporter_user_id, reason, note\)\s+select 'review', x\.id::text, x\.business_id, x\.city_id, \$3::uuid, 'coi'/.test(fu) || !fu.includes('${SU_NEGOCIO("business_id")}')
+    const iVv = fu.indexOf("select n, p from com_votos_fusion_vuelta($1::uuid, $2::uuid)");
+    if (iVv < iOn || iVv > iOff || !fu.includes("votosVuelta: vv.n, puntosVuelta: vv.p"))
+      falla(G, F, 0, "fusionar deja de contar los votos de la que queda a lo de la que se va que se quedó en la fusionada (com_votos_fusion_vuelta) dentro de la ventana de tl.fusion, y lo devuelve");
+    if (!/insert into content_reports \(target_kind, target_id, business_id, city_id, reporter_user_id, reason, note(?:, by_system)?\)\s+select 'review', x\.id::text, x\.business_id, x\.city_id, \$3::uuid, 'coi'/.test(fu) || !fu.includes('${SU_NEGOCIO("business_id")}')
       || !fu.includes("insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('rep', 'review', $1, $2, $3) on conflict (queue, subject_kind, subject_id) where status = 'open' do nothing"))
       falla(G, F, 0, "fusionar abre un reporte «coi» (a nombre de quien la aplica) y un caso en Reportes de contenido por cada reseña de conflicto de interés que se queda publicada en la fusionada");
-    const iUt = fu.indexOf("update reviews r set helpful_count = reviews_utiles(r.id)");
-    if (iUt < iCuenta || !fu.includes("where r.id = any (array(select h.review_id from review_helpful h where h.user_id = $1::uuid)) and r.user_id = $2::uuid"))
+    // 29 nov (0246) · Las dos (la de las reseñas de H que D marcó y la de las de D que H marcó) empiezan igual: cada una se busca entera.
+    const iUt = fu.search(/update reviews r set helpful_count = reviews_utiles\(r\.id\)\s+where r\.id = any \(array\(select h\.review_id from review_helpful h where h\.user_id = \$1::uuid\)\) and r\.user_id = \$2::uuid and r\.helpful_count <> reviews_utiles\(r\.id\)/);
+    if (iUt < iCuenta)
       falla(G, F, 0, "fusionar recalcula, ya fusionada la cuenta, el «útil» de las reseñas de la que queda que la que se va marcó (reviews_utiles: antes de cerrar la cuenta no la vería como fusionada)");
+    const iUv = fu.search(/update reviews r set helpful_count = reviews_utiles\(r\.id\)\s+where r\.user_id = \$1::uuid and exists \(select 1 from review_helpful h where h\.review_id = r\.id and h\.user_id = \$2::uuid\) and r\.helpful_count <> reviews_utiles\(r\.id\)/);
+    if (iUv < iCuenta || !fu.includes("utilesVuelta };"))
+      falla(G, F, 0, "fusionar recalcula también, ya fusionada la cuenta, el «útil» de las reseñas de la que se va que la que queda marcó (se quedaron en la fusionada por esa marca; cuenta_que_queda solo la ve así después de cerrarla)");
     // (3) aplicarSancion y quienes la llaman.
     const ap = sinComent(AP), as = cuerpoFn(ap, "aplicarSancion");
     const iLock = as.indexOf("select status, merged_into::text as hacia from users where id = $1::uuid for update"), iIns = as.indexOf("insert into sanctions");
@@ -13763,22 +13781,145 @@ const guardianes = {
     if (!dc.includes("select f.id::text from fusionadas_en($1::uuid) f order by f.nivel, f.id") || !/for \(const \[i, k\] of \[cuenta, \.\.\.fusionadas\]\.entries\(\)\) \{/.test(dc) || !/const pre = i \? `\$\{FUSIONADA\}\$\{i\}\/` : "", siHay = i > 0;/.test(dc)
       || (dc.match(/args: \[k\]/g) ?? []).length !== 2 || /args: \[cuenta\]/.test(dc) || !/if \(q\.siHay && !s\.filas && !s\.fuera\) \{ p1 = null; actual = \[\]; continue; \}/.test(az))
       falla(G, X, 0, "datosDeCuenta: el archivo de la persona trae también lo de sus fusionadas (fusionadas_en), con las mismas consultas por persona, cada una en su carpeta y sin sus partes vacías (siHay, que armarZip respeta)");
+    // 29 nov (0246) · Sus fotos ya no salen antes de la transacción: purgarUna las lee y las anota (cola) y salen después del commit (fotosDespuesDelCommit).
     const p = sinComent(P), pc = cuerpoFn(p, "purgarCuenta"), pu = cuerpoFn(p, "purgarUna");
-    const iFot = pc.indexOf("fotosF.set(f.id, await fotosFuera(f.id, donde));"), iTx = pc.indexOf("return tx(async (c) => {"), iF = pc.indexOf("where x.id = any (array(select f.id from fusionadas_en($1::uuid) f)) and x.purged_at is null");
-    if (iFot < 0 || iFot > iTx || iF < iTx || !/order by x\.id for update`/.test(pc) || !/for \(const f of F\) otras \+= \(await purgarUna\(c, M, lote, f\.id, /.test(pc) || !/return \{ \.\.\.\(await purgarUna\(c, M, lote, cuenta, u, fotos, inicio, otras\)\), fusionadas: F\.length \};/.test(pc)
+    const iTx = pc.indexOf("const r = await tx(async (c)"), iF = pc.indexOf("where x.id = any (array(select f.id from fusionadas_en($1::uuid) f)) and x.purged_at is null");
+    if (iTx < 0 || iF < iTx || !/order by x\.id for update`/.test(pc) || !/for \(const f of F\) \{\s+const x = await purgarUna\(c, M, lote, f\.id, /.test(pc) || !/otras \+= x\.pendientes; cola\.push\(\.\.\.x\.cola\);/.test(pc)
+      || !/const x = await purgarUna\(c, M, lote, cuenta, u, inicio, otras\);\s+return \{ \.\.\.x, fusionadas: F\.length, cola: \[\.\.\.cola, \.\.\.x\.cola\] \};/.test(pc)
       || !/const pendientes = pend\.reduce\(\(a, x\) => a \+ Number\(x\.n\), 0\) \+ otras;/.test(pu))
-      falla(G, P, 0, "purgarCuenta purga también sus fusionadas sin purgar (fusionadas_en, con candado, por purgarUna y primero; sus fotos fuera antes de la transacción) y lo que les quede pendiente cuenta en la corrida de la cuenta");
+      falla(G, P, 0, "purgarCuenta purga también sus fusionadas sin purgar (fusionadas_en, con candado, por purgarUna y primero; sus fotos anotadas con las de la cuenta, fuera del almacén después del commit) y lo que les quede pendiente cuenta en la corrida de la cuenta");
     if (!/update reviews set helpful_count = reviews_utiles\(\$1::bigint\) where id = \$1::bigint/.test(cuerpoFn(sinComent("apps/web/lib/resenas.ts"), "marcarUtil"))) falla(G, "apps/web/lib/resenas.ts", 0, "marcarUtil cuenta el «útil» con reviews_utiles (la misma cuenta que la fusión)");
     // (6) Las pruebas contra la base.
     const e = existsSync("pruebas/e2e/fusion9b.cjs") ? readFileSync("pruebas/e2e/fusion9b.cjs", "utf8") : "";
     for (const k of ["X seguía a la cuenta que se va: ahora sigue a la que queda", "los votos de D a lo de H dejan de contar en sus cifras", "los puntos que el voto de D le dio a H se revierten",
       "el «útil» de D a la reseña de H deja de contar", "abre un reporte «coi»", "fusionadas_en(H), en cadena", "el historial de sanciones de la que queda trae las de sus fusionadas",
       "aplicarSancion a la fusionada falla claro", "el archivo de la que queda trae lo de sus fusionadas", "de las fusionadas solo salen las partes que traen algo",
-      "la cuenta que se va se está borrando (equipo)", "la cuenta que queda pidió su borrado", "fuera de la fusión un voto no deja de contar", "com_votos_fusion fuera de la fusión lanza"])
+      "la cuenta que se va se está borrando (equipo)", "la cuenta que queda pidió su borrado", "fuera de la fusión un voto no deja de contar", "com_votos_fusion fuera de la fusión lanza",
+      "los votos de la que queda a lo de la que se va que se quedó en la fusionada dejan de contar", "se revierten una sola vez", "el «útil» de la que queda (y de su otra fusionada) a la reseña de la que se va deja de contar",
+      "com_votos_fusion_vuelta fuera de la fusión lanza"])
       if (!e.includes(k)) falla(G, "pruebas/e2e/fusion9b.cjs", 0, `la prueba fila por fila de la fusión no comprueba «${k}…»`);
     const d = existsSync("pruebas/e2e/datos9d.cjs") ? readFileSync("pruebas/e2e/datos9d.cjs", "utf8") : "";
     for (const k of ["la purga de la cuenta que quedó purga también la fusionada", "lo que se quedó en la fusionada se borra con la cuenta que quedó"])
       if (!d.includes(k)) falla(G, "pruebas/e2e/datos9d.cjs", 0, `la prueba de punta a punta de la purga no comprueba «${k}…»`);
+  },
+
+  /* 29 nov · reporteDelSistema (LAUNCH 9b «Fusión 0244: lo que dejó la tercera revisión de Fable», M1; 0246). El reporte que abre To'Latino solo
+     (hoy, el «coi» de la reseña de la cuenta que se va a un negocio de la que queda, que se quedó en la fusionada) lleva reporter_user_id = quien
+     aplicó la fusión (la columna no puede quedar vacía) y content_reports.by_system = true. No es suyo: (1) la base tiene la columna (boolean not null
+     default false); (2) toda cuenta de los reportes de una persona (count(*) … from content_reports … reporter_user_id = $n: los cupos del día) lo
+     excluye («and not by_system»), en todo apps/web; (3) fusionar lo abre con by_system = true y nadie más abre uno; (4) el archivo de la persona no lo
+     trae (exportar.ts › NO_ES_SUYA, en la consulta de datosDeCuenta); (5) la cola (admin-colas.ts, reseña reportada) no manda el nombre ni la nota de
+     quien aplicó la fusión y Colas.tsx dice «To'Latino (automático)» / «To'Latino (automatic)»; (6) fusion9b lo prueba contra la base (by_system, el
+     archivo y el cupo con reportarContenido real). Al revés: alreves9bfusion. */
+  reporteDelSistema() {
+    const G = "reporteDelSistema", DM = "packages/db/migrations", F = "apps/web/lib/datos/fusionar.ts", X = "apps/web/lib/datos/exportar.ts", AC = "apps/web/lib/admin-colas.ts", CO = "apps/web/app/admin/Colas.tsx";
+    for (const f of [F, X, AC, CO]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    // (1) La marca.
+    if (!readdirSync(DM).filter((y) => y.endsWith(".sql")).some((y) => /alter table content_reports add column if not exists by_system boolean not null default false;/.test(readFileSync(`${DM}/${y}`, "utf8"))))
+      falla(G, DM, 0, "content_reports.by_system (boolean not null default false): la marca del reporte que abre To'Latino solo");
+    // (2) Cada cuenta de los reportes de una persona.
+    let vistas = 0;
+    for (const f of codigo.filter((y) => /^apps\/web\/.*\.tsx?$/.test(y))) {
+      const t = sinComent(f);
+      for (const m of t.matchAll(/\bcount\(\*\)(?:::int)?(?:\s+as\s+\w+)?\s+from content_reports(?:\s+(?!where\b)\w+)?\s+where\b([^`]*)`/g)) {
+        if (!/\breporter_user_id = \$\d/.test(m[1])) continue;
+        vistas++;
+        if (!/\band not (?:\w+\.)?by_system\b/.test(m[1])) falla(G, f, t.slice(0, m.index).split("\n").length, "cuenta los reportes de una persona sin «and not by_system»: el que abre To'Latino a nombre de quien aplicó una fusión le gasta su cupo del día");
+      }
+    }
+    if (vistas < 3) falla(G, "apps/web", 0, `esperaba al menos 3 cuentas de los reportes de una persona (reportar-contenido, moderacion, resenas); vi ${vistas}: ¿se leyó bien?`);
+    // (3) Solo fusionar lo abre, con la marca.
+    const fu = cuerpoFn(sinComent(F), "fusionar");
+    if (!/insert into content_reports \(target_kind, target_id, business_id, city_id, reporter_user_id, reason, note, by_system\)\s+select 'review', x\.id::text, x\.business_id, x\.city_id, \$3::uuid, 'coi', '[^']*', true/.test(fu))
+      falla(G, F, 0, "fusionar abre el reporte «coi» con by_system = true (es de To'Latino, no de quien aplica la fusión)");
+    for (const f of codigo.filter((y) => /^apps\/web\/.*\.tsx?$/.test(y) && y !== F)) if (/insert into content_reports[^`;]*\bby_system\b/.test(sinComent(f))) falla(G, f, 0, "solo fusionar abre reportes de To'Latino (by_system): una persona nunca marca el suyo como del sistema");
+    // (4) El archivo de la persona.
+    const x = sinComent(X), dc = cuerpoFn(x, "datosDeCuenta");
+    if (!/export const NO_ES_SUYA: Record<string, string> = \{ content_reports: " and not by_system" \};/.test(x) || !dc.includes('where ${ident(f.columna)} = $1::uuid${NO_ES_SUYA[f.tabla] ?? ""} order by'))
+      falla(G, X, 0, "el archivo de la persona no trae el reporte que abrió To'Latino a su nombre (NO_ES_SUYA: content_reports « and not by_system», en la consulta de datosDeCuenta)");
+    for (const [tb, c] of Object.entries(Object.fromEntries([...x.matchAll(/(\w+): " (and [^"]+)"/g)].map((m) => [m[1], m[2]])))) if (!/^and not \w+$|^and \w+ (?:is null|is not null|= '[a-z_]+')$/.test(c)) falla(G, X, 0, `NO_ES_SUYA.${tb}: solo estrecha con una condición simple sobre su misma fila («and not col», «and col is null», «and col = 'x'»)`);
+    // (5) La cola.
+    const ac = sinComent(AC), co = sinComent(CO);
+    if (!/case when cr\.by_system then null else cr\.note end as note, cr\.created_at as at, cr\.by_business, cr\.by_system,\s+case when cr\.by_system then null else nullif\(/.test(ac))
+      falla(G, AC, 0, "la cola (reseña reportada) no manda el nombre ni la nota de quien aplicó la fusión en el reporte de To'Latino (by_system)");
+    if ((co.match(/E2\("To'Latino \(automático\)", "To'Latino \(automatic\)"\)/g) ?? []).length < 2 || !/r0\.by_system \? E2\("To'Latino \(automático\)"/.test(co))
+      falla(G, CO, 0, "Colas dice «To'Latino (automático)» / «To'Latino (automatic)» en el reporte que abrió To'Latino (REPORTADO POR y su nota)");
+    // (6) La prueba contra la base.
+    const e = existsSync("pruebas/e2e/fusion9b.cjs") ? readFileSync("pruebas/e2e/fusion9b.cjs", "utf8") : "";
+    for (const k of ["el reporte «coi» que abrió la fusión es de To'Latino", "el archivo de quien aplicó la fusión no trae el reporte «coi»", "no cuenta en el cupo de 10 reportes al día de quien aplicó la fusión"])
+      if (!e.includes(k)) falla(G, "pruebas/e2e/fusion9b.cjs", 0, `la prueba de la fusión no comprueba «${k}…»`);
+  },
+
+  /* 29 nov · fotosDespuesDelCommit (LAUNCH 9b «Fusión 0244: lo que dejó la tercera revisión de Fable», M2; 0246). La purga a los 30 días sacaba del
+     almacén las fotos de la cuenta y de sus fusionadas ANTES de su transacción: si la persona restauraba su cuenta entre la comprobación previa y el
+     candado, perdía sus fotos sin purga. Ahora: (1) purgarCuenta no toca el almacén antes de su transacción (ni fotosDe, ni fotosFuera, ni
+     borrarObjeto) y, ya confirmada (fuera de tx), saca lo anotado (sacarAnotadas(cola)); (2) purgarUna lee las fotos (fotosDe con su transacción)
+     ANTES de vaciar sus filas (la primera escritura sobre media y los pasos del mapa), no sigue sin almacén, y las anota (insert into
+     media_deletions) con su corrida, después de anotarla; (3) sacarAnotadas saca cada foto por su cuenta (fotosFuera([f])): la que sale queda hecha
+     (done_at), la que falla queda con su error y su próximo intento (nunca en silencio); (4) el barrido de la purga reintenta las que esperan
+     (sacarAnotadas(null), por el índice de pendientes) antes de purgar y sale fallido si alguna sigue; (5) la base: media_deletions con su corrida
+     (purge_runs), done_at y el índice parcial (next_at, id) where done_at is null; (6) fusion9b lo prueba con purgar.ts real (una restauración a mitad
+     no pierde fotos; la que falla queda anotada; el reintento la saca). Al revés: alreves9bfusion. */
+  fotosDespuesDelCommit() {
+    const G = "fotosDespuesDelCommit", P = "apps/web/lib/datos/purgar.ts", DM = "packages/db/migrations";
+    if (!existsSync(P)) return falla(G, P, 0, "falta la purga (lib/datos/purgar.ts)");
+    const p = sinComent(P), pc = cuerpoFn(p, "purgarCuenta"), pu = cuerpoFn(p, "purgarUna"), sa = cuerpoFn(p, "sacarAnotadas"), pv = cuerpoFn(p, "purgarVencidas");
+    // (1) Nada del almacén antes de la transacción; lo anotado, después del commit.
+    const iTx = pc.indexOf("const r = await tx(async (c)"), iRes = pc.indexOf("const { cola, ...res } = r;"), iSac = pc.indexOf("if (cola.length) await sacarAnotadas(cola).catch(");
+    if (iTx < 0 || /fotosDe\(|fotosFuera\(|borrarObjeto\(|sacarAnotadas\(/.test(pc.slice(0, iTx)))
+      falla(G, P, 0, "purgarCuenta no toca el almacén antes de su transacción: si alguien restaura la cuenta entre la comprobación previa y el candado, sus fotos (y las de sus fusionadas) se perderían sin purga");
+    if (iRes < iTx || iSac < iRes || /fotosFuera\(|borrarObjeto\(|sacarAnotadas\(/.test(pc.slice(iTx, iRes)))
+      falla(G, P, 0, "purgarCuenta saca lo anotado del almacén después del commit (sacarAnotadas(cola), fuera de tx), nunca dentro de la transacción");
+    // (2) Leídas antes de vaciar sus filas, sin almacén no se sigue, anotadas con su corrida.
+    const iFd = pu.indexOf("const fotosL = await fotosDe(c, cuenta, "), iMl = pu.indexOf("mediosListos()"), iUp = pu.indexOf("update media set"), iPaso = pu.indexOf("await paso(c, f, cuenta, u.phone, lote)"),
+      iRun = pu.indexOf("insert into purge_runs"), iCola = pu.indexOf("insert into media_deletions (run_id, media_id, url, w, var_widths, rev_llave)");
+    if (iFd < 0 || iUp < iFd || iPaso < iFd || iMl < iFd || iMl > iUp)
+      falla(G, P, 0, "purgarUna lee sus fotos (fotosDe, con su transacción) antes de vaciar sus filas, y sin almacén configurado no sigue");
+    if (iCola < iRun || !/select \$1::bigint, x\.id, x\.url, x\.w, x\.var_widths, x\.rev_llave from jsonb_to_recordset\(\$2::jsonb\)/.test(pu) || !/\[run\.id, JSON\.stringify\(fotosL\)\]/.test(pu))
+      falla(G, P, 0, "purgarUna anota sus fotos en media_deletions con su corrida (después de anotarla), en la misma transacción: si se deshace, no queda nada anotado ni nada fuera del almacén");
+    // (3) Cada una por su cuenta: hecha o con su error y su próximo intento.
+    const iTry = sa.indexOf("try {"), iFf = sa.indexOf("await fotosFuera([f]);"), iDone = sa.indexOf("update media_deletions set done_at = now()"), iCatch = sa.indexOf("} catch (e) {"), iErr = sa.indexOf("update media_deletions set attempts = least(attempts + 1, 30000), last_error = $2::text, next_at = now() + ");
+    if (iTry < 0 || iFf < iTry || iDone < iFf || iCatch < iDone || iErr < iCatch || !/where done_at is null and next_at <= now\(\) order by next_at, id limit \$1::int/.test(sa))
+      falla(G, P, 0, "sacarAnotadas saca cada foto por su cuenta: la que sale queda hecha (done_at), la que falla queda con su error y su próximo intento; las que esperan, por el índice de pendientes");
+    // (4) El reintento en el barrido.
+    const iFo = pv.indexOf('await B.uno("fotos", async () => { const r = await sacarAnotadas(null); if (r.fallidas) throw new Error(');
+    if (iFo < 0 || iFo > pv.indexOf("U.porTandas(")) falla(G, P, 0, "el barrido de la purga reintenta las fotos que esperan (sacarAnotadas(null)) y sale fallido si alguna sigue sin salir");
+    // (5) La base.
+    const def = readdirSync(DM).filter((y) => y.endsWith(".sql")).map((y) => /create table if not exists media_deletions \(([\s\S]*?)\n\);/.exec(readFileSync(`${DM}/${y}`, "utf8"))?.[1]).find(Boolean) ?? "";
+    if (!/\n\s*run_id\s+bigint not null references purge_runs \(id\)/.test(def) || !/\n\s*done_at\s+timestamptz,/.test(def) || !/\n\s*url\s+text not null,/.test(def))
+      falla(G, DM, 0, "media_deletions: cada foto anotada con su corrida (run_id → purge_runs), la url de su fila y su estado (done_at)");
+    if (!(indicesMigraciones(DM).get("media_deletions") ?? []).some((i) => i.metodo === "btree" && i.cols.join(",") === "next_at,id" && i.pred === "done_at is null"))
+      falla(G, DM, 0, "media_deletions: el índice parcial de las que esperan (next_at, id) where done_at is null (el reintento del barrido cada minuto)");
+    // (6) La prueba contra la base.
+    const e = existsSync("pruebas/e2e/fusion9b.cjs") ? readFileSync("pruebas/e2e/fusion9b.cjs", "utf8") : "";
+    for (const k of ["la purga con una restauración a mitad no pierde fotos", "la foto que el almacén no dejó borrar queda anotada con su error", "el reintento del barrido saca la foto que había quedado"])
+      if (!e.includes(k)) falla(G, "pruebas/e2e/fusion9b.cjs", 0, `la prueba de la fusión y la purga no comprueba «${k}…»`);
+  },
+
+  /* 29 nov · telefonoDeLaFusionada (LAUNCH 9b «Fusión 0244: lo que dejó la tercera revisión de Fable», M4). Lo que se guarda por el teléfono de una
+     cuenta (otp_codes, rol «telefono» del mapa) la purga lo borra por su teléfono; la fusión vacía el de la cuenta que se va y no lo anota en ningún
+     sitio (guardarlo en account_merges, solo de inserción, lo dejaría para siempre; y el número pudo pasar a otra persona). Lo que la cubre es la
+     retención: (1) retener_codigos_dias no puede pasar de 30 días (su tope en config_keys); (2) el borrado de una cuenta (el de la persona y el del
+     equipo) da exactamente 30 días antes de purgar, y ningún otro plazo; (3) fusionar no fusiona una cuenta con su borrado pedido. Así, cuando la purga
+     llega, todo código de antes de la fusión ya tiene más de 30 días y la retención lo sacó. (4) otp_codes es la única tabla «telefono» que la purga
+     borra: si aparece otra, hay que decidir cómo se purga la de una fusionada; (5) la ayuda (ES/EN) lo dice. Al revés: alreves9bfusion. */
+  telefonoDeLaFusionada() {
+    const G = "telefonoDeLaFusionada", F = "apps/web/lib/datos/fusionar.ts";
+    const k = catalogoConfig().filter((x) => x.k === "retener_codigos_dias").pop();
+    if (!k || k.b > 30) falla(G, k?.f ?? "packages/db/migrations", 0, `retener_codigos_dias puede pasar de 30 días (tope ${k?.b ?? "sin catálogo"}): los códigos de entrada del teléfono de una cuenta fusionada (que la purga ya no conoce) seguirían ahí cuando se purga la cuenta que quedó`);
+    for (const [f, re] of [["apps/web/lib/perfil.ts", /update users set delete_at = now\(\) \+ interval '30 days'/], ["apps/web/app/admin/acciones-colas.ts", /update users set status = 'deleted_pending', delete_at = now\(\) \+ interval '30 days'/]])
+      if (!existsSync(f) || !re.test(sinComent(f))) falla(G, f, 0, "el borrado de una cuenta da 30 días antes de purgar (lo que necesita la retención de los códigos de entrada para cubrir a sus fusionadas)");
+    for (const f of codigo.filter((y) => /^apps\/web\/.*\.tsx?$/.test(y)))
+      for (const m of sinComent(f).matchAll(/\bdelete_at = (?:now\(\)|current_timestamp) \+ (?:interval '([^']*)'|make_interval\([^)]*\))/g))
+        if (m[1] !== "30 days") falla(G, f, 0, `un borrado de cuenta con otro plazo («${m[0]}»): con menos de 30 días, la retención de los códigos de entrada (hasta 30) ya no cubre a sus fusionadas`);
+    const fu = cuerpoFn(sinComent(F), "fusionar");
+    if (!fu.includes("u.delete_at is not null as borrar") || !fu.includes("if (x.borrar) return { ok: false")) falla(G, F, 0, "fusionar no fusiona una cuenta con su borrado pedido (si no, la purga llegaría antes que la retención de los códigos de entrada de la que se va)");
+    const tel = filasMapa(leerMapa()).filter((r) => r.rol === "telefono" && r.accion !== "guardar").map((r) => `${r.tabla}.${r.columna}`);
+    if (tel.join(",") !== "otp_codes.phone") falla(G, "packages/db/mapa-de-datos.json", 0, `la purga borra por el teléfono ${tel.join(", ") || "nada"}: solo otp_codes lo cubre la retención (retener_codigos_dias); decide cómo se purga lo nuevo en una cuenta fusionada (la fusión vacía su teléfono)`);
+    for (const f of ["docs/ayuda/admin-privacidad.md", "docs/ayuda/borrar-mi-cuenta.md"]) {
+      const t = existsSync(f) ? readFileSync(f, "utf8") : "";
+      if (!/códigos de entrada/.test(t) || !/fusion|junt/i.test(t) || !/sign-in codes/i.test(t) || !/merge/i.test(t)) falla(G, f, 0, "la ayuda (ES/EN) dice qué pasa con los códigos de entrada del teléfono de una cuenta fusionada (la retención los saca antes de la purga)");
+    }
   },
 
   /* 28 nov · purgaConMarca (LAUNCH 9b «El barrido de la purga lee cada minuto TODAS las cuentas borradas de la historia»): una cuenta purgada conserva

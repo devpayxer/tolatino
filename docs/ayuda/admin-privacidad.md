@@ -39,11 +39,14 @@ Audiencia: equipo. Tema: equipo._
   queda (si pide quitarlo, el equipo lo oculta desde Moderación). Pero **sigue siendo suyo**: sale en su archivo de «Descargar mis datos» (y en
   «Exportar sus datos»), en una carpeta por cada cuenta fusionada (`cuenta-fusionada-1/`…, solo con lo que tiene), y **se borra con la cuenta que
   queda** cuando esta se purga a los 30 días. La reseña que la que se va le dejó a un negocio de la que queda (conflicto de interés) **abre sola un
-  reporte «Conflicto de interés»** en Colas › Reportes de contenido, a nombre de quien aplicó la fusión: una persona decide si se oculta.
+  reporte «Conflicto de interés»** en Colas › Reportes de contenido, que dice **«To'Latino (automático)»**: una persona decide si se oculta. Ese
+  reporte no es de quien aplicó la fusión: no le gasta su cupo de reportes del día ni sale en su archivo.
   **Lo que otras personas tenían con la cuenta que se va**: quienes la seguían pasan a seguir a la que queda (salvo la que queda misma, quien ya la
   seguía, quien tiene un bloqueo con ella y otra cuenta fusionada; esos siguen a la fusionada, tal cual). **Lo que la que se va le dio a la que
   queda deja de contar**: sus votos a publicaciones y comentarios de la que queda quedan guardados pero ya no suman (y los puntos que le dieron se
-  revierten, con su asiento en el historial de puntos), y su «útil» a una reseña de la que queda deja de contar en esa reseña. Nada se borra.
+  revierten, con su asiento en el historial de puntos), y su «útil» a una reseña de la que queda deja de contar en esa reseña. **Y al revés**: lo
+  que la que queda le dio a lo de la que se va que se quedó en la fusionada (su voto a una publicación o un comentario, su «útil» a una reseña)
+  también deja de contar, y los puntos que ese voto le dio a la fusionada se revierten una sola vez. Nada se borra.
   **El historial de sanciones sigue a la persona**: Usuarios 360° › Confianza, Colas (Reportes de usuario y de la Comunidad) y Apelaciones muestran
   también las sanciones de sus cuentas fusionadas, marcadas «de una cuenta fusionada en esta»: fusionar no reinicia la escalera. **Una sanción a la
   cuenta fusionada no se aplica**: «Esa cuenta se fusionó con la de …: sanciona la que quedó (Usuarios 360°). No se guardó nada.» (si la decisión
@@ -62,8 +65,11 @@ Audiencia: equipo. Tema: equipo._
 - **Sistema › Configuración › Retención** junta todo lo que dice cuánto se guarda algo, cada valor con sus límites, su valor de fábrica y la
   auditoría al cambiarlo: el archivo (uno cada 7 días; el enlace vale 24 horas), las filas por pasada de la purga, los escaneos de la puerta (13
   meses con detalle, luego solo cifras), la foto del documento de un reclamo (90 días después de decidido), las sesiones viejas (400 días), las
-  búsquedas (90 días), los códigos de entrada (7 días), y las que ya corrían en su sección (El Compa, errores, la ruta del repartidor, la
-  analítica, notas privadas…).
+  búsquedas (90 días), los códigos de entrada (7 días; nunca más de 30), y las que ya corrían en su sección (El Compa, errores, la ruta del
+  repartidor, la analítica, notas privadas…).
+- **Las fotos de una cuenta que se purga** salen del almacén **después** de que la purga queda guardada: la purga comprueba, con la cuenta bloqueada,
+  que sigue vencida y solo entonces anota sus fotos (y las de sus cuentas fusionadas). Si alguien la restaura en el último momento, no se pierde
+  ninguna. Una foto que el almacén no deja borrar queda anotada y el barrido la reintenta sola; Privacidad dice cuántas esperan salir.
 
 ## Cómo se usa
 - Un pedido de datos por Soporte: Usuarios 360° de la persona › Privacidad › **Exportar sus datos**, motivo, «Descargar».
@@ -83,10 +89,11 @@ Audiencia: equipo. Tema: equipo._
 | La cuenta que se va seguía a la que queda, o a alguien con quien la que queda tiene un bloqueo (de cualquiera de las dos) | Ese seguimiento se queda en la fusionada: nadie se sigue a sí mismo ni sigue a alguien con quien hay un bloqueo. La fusionada sigue contando como seguidora; la que queda nunca se sigue a sí misma. |
 | Otras personas seguían a la cuenta que se va | Pasan a seguir a la que queda, sin que tengan que hacer nada. Si ya la seguían, si tienen un bloqueo con ella, o si son la misma cuenta que queda u otra cuenta fusionada, siguen a la fusionada tal cual (nada se borra). Privacidad lo cuenta en lo movido y en lo que se quedó. |
 | La cuenta que se va votó publicaciones o comentarios de la que queda, o marcó «útil» una reseña suya | Los votos quedan guardados pero dejan de contar (es la misma persona) y los puntos que dieron se revierten; el «útil» deja de contar en esa reseña. Lo que votó de otras personas sigue contando. |
-| La cuenta que se va le dejó una reseña a un negocio de la que queda | Se queda publicada en la fusionada y abre sola un reporte «Conflicto de interés» en Colas › Reportes de contenido, a nombre de quien aplicó la fusión. Ahí se decide si se oculta (con o sin sanción). |
+| La cuenta que se va le dejó una reseña a un negocio de la que queda | Se queda publicada en la fusionada y abre sola un reporte «Conflicto de interés» en Colas › Reportes de contenido, que dice «To'Latino (automático)» (no el nombre de quien aplicó la fusión). Ahí se decide si se oculta (con o sin sanción). |
+| Quien aplicó la fusión reporta cosas ese día | El reporte automático de la fusión no le cuenta en su cupo de reportes del día ni sale en su archivo de «Descargar mis datos»: no es suyo. |
 | La cuenta que se va reseñó o recomendó un negocio de la que queda | La reseña (o la recomendación, en la Comunidad o en «Recomienda un negocio») se queda en la fusionada: el dueño no reseña ni recomienda su propio negocio. |
 | Una mejor respuesta entre las dos cuentas | La publicación (o la respuesta) se queda en la fusionada: la mejor respuesta es siempre de otra persona. |
-| La cuenta que queda votó, marcó «útil», reportó u ocultó algo de la que se va | Eso se queda en la fusionada: lo propio no se vota ni se reporta, y la que queda dejaría de ver lo suyo. |
+| La cuenta que queda votó, marcó «útil», reportó u ocultó algo de la que se va | Eso se queda en la fusionada: lo propio no se vota ni se reporta, y la que queda dejaría de ver lo suyo. Su voto o su «útil» deja de contar (es la misma persona): queda guardado pero no suma, y los puntos que ese voto le dio a la fusionada se revierten (una sola vez). |
 | La cuenta que se va pidió, reservó, guardó o se postuló en el negocio de la que queda | Pasa como todo lo demás: la app lo deja con lo propio. |
 | La fusión dice «N filas se quedaron en la fusionada» | Son las de arriba (lo que era con la cuenta que quedó) y lo que la cuenta que quedó ya tenía igual (el mismo guardado, el mismo seguimiento). Nada se borró; siguen en la fusionada tal cual. |
 | La cuenta que se va bloqueó a alguien, o alguien la bloqueó | El bloqueo pasa también a la cuenta que queda, en el mismo sentido; el de la fusionada sigue. Se quitan los seguimientos entre la que queda y esa persona y se cierra su conversación, como al bloquear. Un bloqueo entre las dos cuentas no pasa. |
@@ -97,6 +104,9 @@ Audiencia: equipo. Tema: equipo._
 | La persona quiere borrar algo que se quedó en la fusionada | No puede desde su cuenta (la fusionada ya no entra). El equipo lo oculta desde Moderación; nada se borra. Si borra su cuenta, a los 30 días se borra también lo de sus cuentas fusionadas. |
 | La persona pide su archivo y tiene cuentas fusionadas | Su archivo trae, además, una carpeta por cada cuenta fusionada en la suya (`cuenta-fusionada-1/`, `-2/`…: también las que se fusionaron antes en esas), solo con las partes que traen algo. El LEEME lo explica. |
 | Se borra (a los 30 días) una cuenta con cuentas fusionadas | La purga borra también lo de sus fusionadas, por el mismo mapa, y cada una queda «Cuenta borrada» con su propia corrida en Privacidad. Si a una le queda algo, la purga de la cuenta no queda completa y se reintenta sola. |
+| La cuenta se restaura (o la persona cancela su borrado) justo cuando la purga empieza | No se pierde nada: la purga vuelve a mirar, con la cuenta bloqueada, que sigue vencida; si no, no hace nada y sus fotos (y las de sus fusionadas) siguen en el almacén. |
+| Una foto no sale del almacén después de la purga | La purga queda completa y la foto queda anotada: el barrido la reintenta sola (cada 5 minutos al principio, luego cada hora) y Sistema › Tareas marca la purga como fallida mientras alguna espere. Privacidad dice «N fotos esperan salir del almacén». |
+| Los códigos de entrada del teléfono de una cuenta fusionada | La fusión vacía su teléfono y no lo guarda en ningún sitio (ese número pudo pasar a otra persona), así que la purga no los puede buscar. Los saca la retención (Sistema › Configuración › Retención, códigos de entrada: 7 días, nunca más de 30): como no se fusiona una cuenta que se está borrando y la purga llega 30 días después de pedirla, cuando la cuenta que quedó se purga ya no queda ninguno de antes de la fusión. |
 | Sancionar una cuenta fusionada (o que se fusiona en ese momento) | No se aplica: «Esa cuenta se fusionó con la de …: sanciona la que quedó (Usuarios 360°). No se guardó nada.» Si la decisión también ocultaba algo, tampoco se ocultó: decide otra vez sin sanción. Una sanción que llega mientras la fusión se aplica espera a que termine y ve la cuenta ya fusionada; una fusión que llega después de una sanción ve la sanción y no fusiona. |
 | El historial de sanciones de una cuenta con fusionadas | Muestra también las de sus cuentas fusionadas, con «de una cuenta fusionada en esta». La escalera sigue a la persona: fusionar no la reinicia. «Levantar» levanta solo las de esta cuenta. |
 | Alguien quiere el archivo de otra persona | No existe para él: cada archivo lo baja solo quien lo pidió. |
@@ -117,8 +127,11 @@ Audiencia: equipo. Tema: equipo._
 - **¿Lo que se quedó en la fusionada sale en el archivo de la persona o se borra con su cuenta?** Sí, las dos cosas: sale en su archivo, en la carpeta
   de esa cuenta fusionada, y se borra con su cuenta a los 30 días. Mientras tanto sigue publicado en la fusionada; si la persona lo pide, el equipo lo
   oculta desde Moderación.
-- **¿Por qué bajó la cifra de una publicación (o el «útil» de una reseña) al fusionar?** Porque tenía un voto (o un «útil») de la cuenta que se fue:
-  era la misma persona votándose a sí misma. El voto queda guardado pero ya no cuenta, y los puntos que dio se revirtieron.
+- **¿Por qué bajó la cifra de una publicación (o el «útil» de una reseña) al fusionar?** Porque tenía un voto (o un «útil») de la cuenta que se fue,
+  o de la que quedó si era de la fusionada: era la misma persona votándose a sí misma. El voto queda guardado pero ya no cuenta, y los puntos que dio
+  se revirtieron.
+- **¿Por qué el reporte de conflicto de interés dice «To'Latino (automático)»?** Porque lo abrió la fusión sola, no una persona. Queda anotado quién
+  aplicó la fusión (en la fusión misma), pero el reporte no le cuenta como suyo.
 - **¿La persona puede gestionar lo que se quedó en la fusionada?** Todavía no desde su cuenta (no hay pantalla para eso): lo ve en su archivo y el
   equipo lo oculta si lo pide.
 
@@ -159,13 +172,16 @@ Audiencia: equipo. Tema: equipo._
   account (if they ask to remove it, the team hides it from Moderation). But **it is still theirs**: it is in their "Download my data" file (and in
   "Export their data"), in one folder per merged account (`cuenta-fusionada-1/`…, only with what it has), and **it is deleted with the remaining
   account** when that one is purged after 30 days. The review the account that went away left on a business of the one that stays (conflict of
-  interest) **opens a "Conflict of interest" report on its own** in Queues › Content reports, in the name of whoever applied the merge: a person
+  interest) **opens a "Conflict of interest" report on its own** in Queues › Content reports, shown as **"To'Latino (automatic)"** (it is not counted
+  in the daily report limit of whoever applied the merge, nor does it go into their file): a person
   decides whether to hide it.
   **What other people had with the account that goes away**: people who followed it now follow the remaining one (except the remaining account
   itself, people who already followed it, people with a block with it and another merged account; those keep following the merged one, as is).
   **What the account that goes away gave the remaining one stops counting**: its votes on the remaining account's posts and comments stay stored
   but no longer add up (and the points they gave are reversed, with their entry in the points history), and its "helpful" on a review of the
-  remaining account stops counting on that review. Nothing is deleted.
+  remaining account stops counting on that review. **And the other way around**: what the remaining account gave to what stayed on the merged one
+  (its vote on a post or a comment, its "helpful" on a review) stops counting too, and the points that vote gave the merged account are reversed
+  once. Nothing is deleted.
   **The sanction history follows the person**: Users 360° › Trust, Queues (User and Community reports) and Appeals also show the sanctions of
   their merged accounts, marked "from an account merged into this one": merging does not reset the ladder. **A sanction on the merged account is not
   applied**: «Esa cuenta se fusionó con la de …: sanciona la que quedó (Usuarios 360°). No se guardó nada.» (that account was merged into …'s:
@@ -184,8 +200,11 @@ Audiencia: equipo. Tema: equipo._
   requested it, they cancel it by signing in with that account. Or let it be deleted.
 - **System › Settings › Retention** gathers everything that says how long something is kept, each value with its limits, its factory value and the
   audit log on change: the file (one every 7 days; the link is valid for 24 hours), rows per purge pass, door scans (13 months with detail, then
-  numbers only), the photo of a claim document (90 days after the decision), old sessions (400 days), searches (90 days), sign-in codes (7 days),
-  and the ones that already ran in their own section (El Compa, errors, the driver's route, analytics, private notes…).
+  numbers only), the photo of a claim document (90 days after the decision), old sessions (400 days), searches (90 days), sign-in codes (7 days;
+  never more than 30), and the ones that already ran in their own section (El Compa, errors, the driver's route, analytics, private notes…).
+- **The photos of an account being purged** leave storage **after** the purge is saved: the purge checks, with the account locked, that it is still
+  due and only then records its photos (and those of its merged accounts). If someone restores it at the last moment, none is lost. A photo that
+  storage does not let us delete stays recorded and the sweep retries it on its own; Privacy says how many are waiting to leave.
 
 ### How to use it
 - A data request through Support: the person's Users 360° › Privacy › **Export their data**, reason, "Download".
@@ -205,10 +224,11 @@ Audiencia: equipo. Tema: equipo._
 | The account that goes away followed the one that stays, or someone the one that stays has a block with (set by either) | That follow stays on the merged account: nobody follows themselves or someone they have a block with. The merged account still counts as a follower; the remaining one never follows itself. |
 | Other people followed the account that goes away | They now follow the remaining one, without doing anything. If they already followed it, have a block with it, or are the remaining account itself or another merged account, they keep following the merged one as is (nothing is deleted). Privacy counts them in what moved and what stayed. |
 | The account that goes away voted on posts or comments of the one that stays, or marked one of its reviews "helpful" | The votes stay stored but stop counting (it is the same person) and the points they gave are reversed; the "helpful" stops counting on that review. What it voted of other people still counts. |
-| The account that goes away left a review on a business of the one that stays | It stays published on the merged account and opens a "Conflict of interest" report on its own in Queues › Content reports, in the name of whoever applied the merge. That is where it is decided whether to hide it (with or without a sanction). |
+| The account that goes away left a review on a business of the one that stays | It stays published on the merged account and opens a "Conflict of interest" report on its own in Queues › Content reports, shown as "To'Latino (automatic)" (not the name of whoever applied the merge). That is where it is decided whether to hide it (with or without a sanction). |
+| Whoever applied the merge reports things that day | The merge's automatic report does not count toward their daily report limit and does not go into their "Download my data" file: it is not theirs. |
 | The account that goes away reviewed or recommended a business of the one that stays | The review (or the recommendation, in the Community or in "Recommend a business") stays on the merged account: an owner does not review or recommend their own business. |
 | A best answer between the two accounts | The post (or the answer) stays on the merged account: the best answer is always someone else's. |
-| The account that stays voted, marked "helpful", reported or hid something of the one that goes away | That stays on the merged account: you do not vote on or report your own things, and the remaining account would stop seeing its own. |
+| The account that stays voted, marked "helpful", reported or hid something of the one that goes away | That stays on the merged account: you do not vote on or report your own things, and the remaining account would stop seeing its own. Its vote or its "helpful" stops counting (it is the same person): it stays stored but does not add up, and the points that vote gave the merged account are reversed (once). |
 | The account that goes away ordered, booked, saved or applied at a business of the one that stays | It moves like everything else: the app allows it with your own business. |
 | The merge says "N rows stayed on the merged account" | They are the ones above (what was with the account that remained) and what the remaining account already had the same (the same saved item, the same follow). Nothing was deleted; they stay on the merged account as they are. |
 | The account that goes away blocked someone, or someone blocked it | The block also moves to the remaining account, in the same direction; the merged account's stays. Follows between the remaining account and that person are removed and their conversation is closed, as when blocking. A block between the two accounts does not move. |
@@ -219,6 +239,9 @@ Audiencia: equipo. Tema: equipo._
 | The person wants to delete something that stayed on the merged account | They cannot from their account (the merged one can no longer sign in). The team hides it from Moderation; nothing is deleted. If they delete their account, after 30 days what is on their merged accounts is deleted too. |
 | The person requests their file and has merged accounts | Their file also has one folder per account merged into theirs (`cuenta-fusionada-1/`, `-2/`…: including the ones merged earlier into those), only with the parts that have something. The LEEME explains it. |
 | An account with merged accounts is deleted (after 30 days) | The purge also deletes what is on its merged accounts, by the same map, and each one becomes "Cuenta borrada" with its own run in Privacy. If something is left on one of them, the account's purge is not complete and it retries on its own. |
+| The account is restored (or the person cancels their deletion) just as the purge starts | Nothing is lost: the purge checks again, with the account locked, that it is still due; if not, it does nothing and its photos (and those of its merged accounts) stay in storage. |
+| A photo does not leave storage after the purge | The purge is complete and the photo stays recorded: the sweep retries it on its own (every 5 minutes at first, then every hour) and System › Jobs marks the purge as failed while any is waiting. Privacy says "N photos are waiting to leave storage". |
+| The sign-in codes of a merged account's phone | The merge empties its phone and does not keep it anywhere (that number may now belong to someone else), so the purge cannot look them up. Retention removes them (System › Settings › Retention, sign-in codes: 7 days, never more than 30): since an account being deleted is never merged and the purge comes 30 days after it is requested, by the time the remaining account is purged none from before the merge is left. |
 | Sanctioning a merged account (or one being merged at that moment) | It is not applied: «Esa cuenta se fusionó con la de …: sanciona la que quedó (Usuarios 360°). No se guardó nada.» If the decision also hid something, it was not hidden either: decide again without a sanction. A sanction that arrives while the merge is being applied waits for it to finish and sees the account already merged; a merge that arrives after a sanction sees the sanction and does not merge. |
 | The sanction history of an account with merged accounts | It also shows those of its merged accounts, with "from an account merged into this one". The ladder follows the person: merging does not reset it. "Lift" only lifts this account's. |
 | Someone wants another person's file | It does not exist for them: each file is downloaded only by whoever requested it. |
@@ -239,7 +262,10 @@ Audiencia: equipo. Tema: equipo._
 - **Is what stayed on the merged account in the person's file, or deleted with their account?** Yes, both: it is in their file, in that merged
   account's folder, and it is deleted with their account after 30 days. Meanwhile it stays published on the merged account; if the person asks, the
   team hides it from Moderation.
-- **Why did a post's score (or a review's "helpful") go down when merging?** Because it had a vote (or a "helpful") from the account that went away:
-  it was the same person voting for themselves. The vote stays stored but no longer counts, and the points it gave were reversed.
+- **Why did a post's score (or a review's "helpful") go down when merging?** Because it had a vote (or a "helpful") from the account that went away,
+  or from the remaining one if it was on the merged account: it was the same person voting for themselves. The vote stays stored but no longer
+  counts, and the points it gave were reversed.
+- **Why does the conflict of interest report say "To'Latino (automatic)"?** Because the merge opened it on its own, not a person. Who applied the
+  merge is recorded (in the merge itself), but the report does not count as theirs.
 - **Can the person manage what stayed on the merged account?** Not from their account yet (there is no screen for it): they see it in their file
   and the team hides it if they ask.

@@ -95,6 +95,12 @@ async function ordenDe(tabla: string, c?: PoolClient): Promise<string> {
   return k?.length ? k.map((x) => `${ident(tabla)}.${ident(x)}`).join(", ") : `${ident(tabla)}::text`;
 }
 
+/* 29 nov (0246; LAUNCH 9b «Fusión 0244: lo que dejó la tercera revisión de Fable») · Filas que llevan el id de la persona en su columna del mapa y NO
+   son suyas: el reporte que abre To'Latino solo (content_reports.by_system: el «coi» de una fusión de cuentas va a nombre de quien la aplicó, porque
+   reporter_user_id no puede quedar vacía). No salen en su archivo. Cada una solo estrecha la consulta (« and …» sobre columnas de la misma fila: el
+   índice por la columna de la persona sigue sirviendo). Guardián reporteDelSistema. */
+export const NO_ES_SUYA: Record<string, string> = { content_reports: " and not by_system" };
+
 /* El archivo de una persona, por el mapa: las consultas (nombre → SQL). Solo sus filas; sin las columnas de otra persona.
    29 nov (0244; LAUNCH 9b «Lo que se queda en la fusionada es contenido público vivo en una cuenta que ya no entra») · Y lo de sus cuentas fusionadas
    en ella, en cadena (fusionadas_en, por users_fusionadas_idx): lo que se quedó en una fusionada (la reseña a su propio negocio, lo que apuntaba a la
@@ -113,7 +119,7 @@ export async function datosDeCuenta(cuenta: string, c?: PoolClient): Promise<Con
       // Solo sus filas: la columna de la persona es su id. De OTRA persona no sale nada (sus columnas se quitan).
       const fuera = new Set([...(refs.get(f.tabla) ?? [])].filter((x) => x !== f.columna));
       if (f.tabla === "users") fuera.add("merged_into");
-      out.push({ nombre: pre + f.exporta, sql: `select *${banderasDeNotas(f.tabla)} from ${ident(f.tabla)} where ${ident(f.columna)} = $1::uuid order by ${await ordenDe(f.tabla, c)}`, args: [k], fuera, tabla: f.tabla, siHay });
+      out.push({ nombre: pre + f.exporta, sql: `select *${banderasDeNotas(f.tabla)} from ${ident(f.tabla)} where ${ident(f.columna)} = $1::uuid${NO_ES_SUYA[f.tabla] ?? ""} order by ${await ordenDe(f.tabla, c)}`, args: [k], fuera, tabla: f.tabla, siHay });
     }
     // Sus sanciones (el equipo las pone con target = su cuenta): qué, por qué y hasta cuándo; nunca quién del equipo ni sus notas.
     out.push({ nombre: pre + "sanciones", sql: `select kind as tipo, reason as motivo, starts_at as desde, ends_at as hasta, lifted_at as levantada from sanctions where target_kind = 'user' and target_id = $1::text order by starts_at, id`, args: [k], fuera: new Set(), siHay });

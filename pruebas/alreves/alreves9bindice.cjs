@@ -27,7 +27,7 @@ const casos = [
   [MJ, '{ "col": "ended_by", "accion": "guardar", "porque": "auditoria", "fusion": "no" }] },', '{ "col": "ended_by", "accion": "guardar", "porque": "auditoria", "exporta": "patrocinios_que_terminaste", "fusion": "no" }] },'],
   // datosDeCuenta cambia el filtro o la consulta y el guardián ya no mira lo que de verdad se lee.
   [X, 'if (!f.exporta || f.rol !== "persona") continue;', 'if (!f.exporta) continue;'],
-  [X, 'where ${ident(f.columna)} = $1::uuid order by', 'where ${ident(f.columna)}::text = $1 order by'],
+  [X, 'where ${ident(f.columna)} = $1::uuid${NO_ES_SUYA[f.tabla] ?? ""} order by', 'where ${ident(f.columna)}::text = $1${NO_ES_SUYA[f.tabla] ?? ""} order by'],
   [X, "from sanctions where target_kind = 'user' and target_id = $1::text order by", "from sanctions where target_id = $1::text and target_kind = 'user' order by"],
 ];
 let bien = 0, total = 0;

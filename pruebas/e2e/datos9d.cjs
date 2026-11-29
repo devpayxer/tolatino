@@ -285,6 +285,34 @@ const enRollback = (cuerpo) => { try { sql(`do $$ declare r text; begin ${cuerpo
     ok(sql(`select count(*) from follows where follower_user_id = '${U1}'`) === '0' && sql(`select status || '|' || (purged_at is not null) || '|' || merged_into || '|' || first_name from users where id = '${U1}'`) === `deleted|true|${U2}|Cuenta borrada`
       && sql(`select count(*) from datos_purga_pendiente('${U1}', null)`) === '0',
       'lo que se quedó en la fusionada se borra con la cuenta que quedó (su seguimiento); la fusionada queda «Cuenta borrada», con su marca y la fusión anotada (merged_into)');
+    // 29 nov (0246 · LAUNCH 9b «Fusión 0244: lo que dejó la tercera revisión de Fable») · El reporte «coi» que abre la fusión es de To'Latino
+    // (by_system): Colas lo dice «To'Latino (automático)», con su motivo en ES/EN, sin el nombre de quien aplicó la fusión ni la nota interna. La fila,
+    // tal cual la escribe fusionar (a nombre de Beto, quien aplica), sobre una reseña de X; escritorio y teléfono.
+    const RV = sql(`insert into reviews (business_id, city_id, user_id, src, stars, body, lang) values ('${BIZ}', 'hzl', '${UX}', 'vis', 5, 'Muy buena comida y buen trato siempre ${TAG}', 'es') returning id`).split('\n')[0];
+    sql(`insert into content_reports (target_kind, target_id, business_id, city_id, reporter_user_id, reason, note, by_system) values ('review', '${RV}', '${BIZ}', 'hzl', '${uid(BETO)}', 'coi', 'Fusión de cuentas: reseña de la cuenta fusionada a un negocio de la cuenta que quedó (la misma persona).', true)`);
+    const QR = sql(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('rep', 'review', '${RV}', '${BIZ}', 'hzl') returning id`).split('\n')[0];
+    const BN = sql(`select coalesce(nullif(trim(coalesce(first_name, '') || ' ' || coalesce(left(last_name, 1), '')), ''), 'Beto') from users where id = '${uid(BETO)}'`);
+    const coiDice = (T) => T.includes("To'Latino (automático)") && T.includes('Fusión de cuentas: la reseña de la cuenta que se fusionó a un negocio de la cuenta que quedó (la misma persona).')
+      && !T.includes('reseña de la cuenta fusionada a un negocio') && !T.includes(`Lo reportó ${BN}`) && !new RegExp(`REPORTADO POR\\s+${BN.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(T);
+    await adm.goto(B + `/admin/colas?caso=${QR}`); await adm.getByText('REPORTADO POR').first().waitFor();
+    ok(coiDice(await texto(adm)), "Colas › Reportes de contenido: el reporte «coi» de la fusión dice «To'Latino (automático)» y por qué, sin el nombre de quien la aplicó ni la nota interna (1360)");
+    await shot(adm, 'cola-coi-sistema-1360');
+    { const ct = await ctxTel(b), pt = await ct.newPage(); await entrarComo(pt, ADM); await pt.goto(B + `/admin/colas?caso=${QR}`); await pt.getByText('REPORTADO POR').first().waitFor();
+      ok(coiDice(await texto(pt)), 'lo mismo en el teléfono (390)'); await shot(pt, 'cola-coi-sistema-390'); await ct.close(); }
+    sql(`update queue_items set status = 'decided', decision = 'mantener', reason = 'Prueba ${TAG}', decided_at = now() where id = ${QR}`);
+    sql(`update content_reports set status = 'dismissed', decided_at = now() where target_kind = 'review' and target_id = '${RV}' and status = 'open'`);
+    // 29 nov (0246) · Las fotos de una purga salen del almacén después de su commit; la que no salió espera su reintento y Privacidad lo dice. Una corrida
+    // completa con dos fotos anotadas: una salió, la otra espera (su próximo intento, mañana: el barrido no la toca en esta prueba).
+    const UP = sql(`insert into users (phone, first_name, home_city_id, status, is_test) values (null, 'Cuenta borrada', 'hzl', 'deleted', true) returning id`).split('\n')[0];
+    const RP = sql(`insert into purge_runs (user_id, city_id, delete_at, started_at, tables_n, rows_n, pending_n, businesses_n, media_n, ok, is_test) values ('${UP}', 'hzl', now() - interval '1 day', now(), 10, 20, 0, 0, 2, true, true) returning id`).split('\n')[0];
+    sql(`insert into media_deletions (run_id, url, w, done_at) values (${RP}, '/medios/n/prueba-d9d-a-${RUN}.jpg', 900, now())`);
+    sql(`insert into media_deletions (run_id, url, w, attempts, last_error, next_at) values (${RP}, '/medios/n/prueba-d9d-b-${RUN}.jpg', 900, 1, 'almacenamiento 503: prueba d9d', now() + interval '1 day')`);
+    await adm.goto(B + `/admin/usuarios/${UP}?tab=privacidad`); await adm.getByText('BORRADO A LOS 30 DÍAS').first().waitFor();
+    { const T = await texto(adm); ok(/FOTOS FUERA DEL ALMACÉN\s+1\b/.test(T) && T.includes('1 foto espera salir del almacén: el barrido las reintenta solo.'), 'Privacidad: de las 2 fotos de la purga, 1 salió del almacén y 1 espera su reintento (lo dice) (1360)'); }
+    await shot(adm, 'u360-purga-fotos-esperan-1360');
+    { const ct = await ctxTel(b), pt = await ct.newPage(); await entrarComo(pt, ADM); await pt.goto(B + `/admin/usuarios/${UP}?tab=privacidad`); await pt.getByText('BORRADO A LOS 30 DÍAS').first().waitFor();
+      ok((await texto(pt)).includes('1 foto espera salir del almacén: el barrido las reintenta solo.'), 'lo mismo en el teléfono (390)'); await shot(pt, 'u360-purga-fotos-esperan-390'); await ct.close(); }
+    sql(`update media_deletions set done_at = now() where run_id = ${RP} and done_at is null`);
     // Retención en Configuración (con sus límites).
     await adm.goto(B + '/admin/sistema/configuracion'); await adm.getByText('RETENCIÓN · CUÁNTO SE GUARDA').first().waitFor();
     { const T = await texto(adm); ok(['Escaneos de la puerta · meses con el detalle', 'Foto del documento de un reclamo', 'Búsquedas', 'Descargar mis datos · uno cada', 'Se guardan las conversaciones'].every((x) => T.includes(x)), 'Sistema › Configuración › Retención: las claves nuevas y las que ya corrían, con sus límites'); }

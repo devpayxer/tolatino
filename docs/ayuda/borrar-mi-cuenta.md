@@ -37,6 +37,7 @@ Repartidor y Puerta). Teléfono y escritorio. Versión: 29 nov 2026. Audiencia: 
 | Tenías un archivo de tus datos sin bajar | Se va con la cuenta. |
 | Vuelves con tu número | Empiezas una cuenta nueva. |
 | Tenías otra cuenta que To'Latino juntó con esta | Lo que quedó en esa otra cuenta también se borra, a los mismos 30 días. Mientras tanto, si borras tu cuenta, ninguna de las dos se puede juntar con otra. |
+| Esa otra cuenta tenía otro número | Al juntarlas, To'Latino no guarda ese número (pudo pasar a otra persona). Los códigos de entrada que se mandaron a ese número se borran solos a los 7 días (nunca más de 30), así que cuando tu cuenta se borra ya no queda ninguno de antes. |
 | No tienes llave de acceso, o este dispositivo no puede usarla | Solo sale el código. |
 | La llave es de otra cuenta, la quitaste, o se acabó el tiempo | No se borra nada; inténtalo otra vez o usa el código. |
 | El equipo te pidió verificar tu número otra vez | Esa vez se confirma con el código. |
@@ -84,6 +85,7 @@ Repartidor y Puerta). Teléfono y escritorio. Versión: 29 nov 2026. Audiencia: 
 | You had a data file not yet downloaded | It goes with the account. |
 | You come back with your number | You start a new account. |
 | You had another account that To'Latino merged into this one | What stayed on that other account is deleted too, after the same 30 days. Meanwhile, if you delete your account, neither can be merged with another. |
+| That other account had another number | When merging, To'Latino does not keep that number (it may now belong to someone else). The sign-in codes sent to that number delete themselves after 7 days (never more than 30), so by the time your account is deleted none from before is left. |
 | You have no passkey, or this device can't use it | Only the code shows. |
 | The passkey belongs to another account, you removed it, or time ran out | Nothing is deleted; try again or use the code. |
 | The team asked you to verify your number again | That time you confirm with the code. |

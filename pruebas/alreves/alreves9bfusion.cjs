@@ -77,9 +77,9 @@ const casos = [
   [FP, M44, "create index if not exists users_fusionadas_idx on users (merged_into) where merged_into is not null;", ''],
   [FP, M44, 'join users u on u.merged_into = f.id where f.nivel < 20', 'join users u on u.merged_into = f.id'],
   [FP, M44, "    if fusion_en_curso(old.target_id::uuid, new.target_id::uuid) then return null; end if;\n", ''],
-  [FP, M44, '      if fusion_en_curso(old.user_id, autor) then', '      if autor is not null then'],
+  [FP, 'packages/db/migrations/0246_fusion_tercera_revision.sql', '      if fusion_en_curso(old.user_id, autor) or fusion_en_curso(autor, old.user_id) then', '      if autor is not null then'],
   [FP, M44, "  if not fusion_en_curso(de, a) then raise exception 'com_votos_fusion: solo dentro de la fusión de esa cuenta a esa otra'; end if;\n", ''],
-  [FP, M44, "\n     and not (h.user_id = any (array(select f.id from reviews r cross join lateral fusionadas_en(r.user_id) f where r.id = rid)))", ''],
+  [FP, 'packages/db/migrations/0246_fusion_tercera_revision.sql', "\n     and not (h.user_id = any (array(select p.id from reviews r cross join lateral (select cuenta_que_queda(r.user_id) as raiz) q\n                                       cross join lateral (select q.raiz as id union all select f.id from fusionadas_en(q.raiz) f) p where r.id = rid)))", ''],
   // fusionar: fusiona una cuenta que se está borrando; pasa a los seguidores con un bloqueo o fusionados; sin dejar de contar los votos; sin el «coi»;
   // el «útil» sin recalcular
   [FP, F, '    if (x.status === "deleted_pending") return { ok: false, msg: `La cuenta que ${cual} se está borrando (30 días de gracia, por el equipo): restáurala en Usuarios 360° antes de fusionar, o deja que se borre.` };\n', ''],
@@ -98,9 +98,9 @@ const casos = [
   // la exportación sin las fusionadas o con sus partes vacías; la purga sin las fusionadas o sin lo que les quedó pendiente; «útil» con todas las marcas
   [FP, X9, 'of [cuenta, ...fusionadas].entries()', 'of [cuenta].entries()'],
   [FP, X9, '      if (q.siHay && !s.filas && !s.fuera) { p1 = null; actual = []; continue; }\n', ''],
-  [FP, P, '    for (const f of F) otras += (await purgarUna(', '    for (const f of F.slice(0, 0)) otras += (await purgarUna('],
+  [FP, P, '    for (const f of F) {\n      const x = await purgarUna(', '    for (const f of F.slice(0, 0)) {\n      const x = await purgarUna('],
   [FP, P, 'pend.reduce((a, x) => a + Number(x.n), 0) + otras;', 'pend.reduce((a, x) => a + Number(x.n), 0);'],
-  [FP, P, '    fotosF.set(f.id, await fotosFuera(f.id, donde));', '    fotosF.set(f.id, 0);'],
+  [FP, P, 'otras += x.pendientes; cola.push(...x.cola);', 'otras += x.pendientes;'],
   [FP, RS, 'update reviews set helpful_count = reviews_utiles($1::bigint) where id = $1::bigint', 'update reviews set helpful_count = (select count(*) from review_helpful where review_id = $1::bigint) where id = $1::bigint'],
   // las pruebas contra la base sin su comprobación
   [FP, F9, "'X seguía a la cuenta que se va: ahora sigue a la que queda", "'X sigue"],
@@ -115,6 +115,38 @@ const casos = [
   [PM, M8, 'on users (delete_at, id) where', 'on users (delete_at) where'],
   // la prueba de punta a punta sin la marca
   [PM, E2E, "'users.purged_at: la purga completa deja su marca", "'la purga completa"],
+  // 29 nov (0246 · LAUNCH 9b «Fusión 0244: lo que dejó la tercera revisión de Fable») · reporteDelSistema: un cupo que vuelve a contar el reporte de
+  // To'Latino; fusionar sin la marca; el archivo con él; la cola con el nombre de quien aplicó la fusión; la prueba sin su comprobación
+  ['reporteDelSistema', 'apps/web/lib/reportar-contenido.ts', " and created_at > now() - interval '24 hours' and not by_system`", " and created_at > now() - interval '24 hours'`"],
+  ['reporteDelSistema', 'apps/web/lib/moderacion.ts', "created_at >= $2 and not by_system`", "created_at >= $2`"],
+  ['reporteDelSistema', RS, "interval '1 day' and not by_system`", "interval '1 day'`"],
+  ['reporteDelSistema', F, "'Fusión de cuentas: reseña de la cuenta fusionada a un negocio de la cuenta que quedó (la misma persona).', true", "'Fusión de cuentas: reseña de la cuenta fusionada a un negocio de la cuenta que quedó (la misma persona).', false"],
+  ['reporteDelSistema', X9, 'export const NO_ES_SUYA: Record<string, string> = { content_reports: " and not by_system" };', 'export const NO_ES_SUYA: Record<string, string> = {};'],
+  ['reporteDelSistema', 'apps/web/lib/admin-colas.ts', "case when cr.by_system then null else nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1), '')), '') end as quien", "nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1), '')), '') as quien"],
+  ['reporteDelSistema', 'apps/web/app/admin/Colas.tsx', `v: r0 ? (r0.by_system ? E2("To'Latino (automático)", "To'Latino (automatic)") : r0.by_business`, 'v: r0 ? (r0.by_business'],
+  ['reporteDelSistema', F9, 'el archivo de quien aplicó la fusión no trae el reporte «coi»', 'el archivo de quien aplicó la fusión'],
+  // fotosDespuesDelCommit: la purga vuelve a sacar fotos antes de su transacción, o dentro; sin almacén sigue; no las anota; un fallo sin su error;
+  // el barrido sin el reintento; la base sin el índice de pendientes; la prueba sin su comprobación
+  ['fotosDespuesDelCommit', P, '  const inicio = new Date();\n  const r = await tx(async (c)', '  const inicio = new Date();\n  await fotosFuera(await fotosDe(db(), cuenta, null));\n  const r = await tx(async (c)'],
+  ['fotosDespuesDelCommit', P, '    return { ...x, fusionadas: F.length, cola: [...cola, ...x.cola] };', '    await sacarAnotadas([...cola, ...x.cola]);\n    return { ...x, fusionadas: F.length, cola: [] };'],
+  ['fotosDespuesDelCommit', P, '  if (fotosL.length && !(await import("../medios")).mediosListos()) throw new Error("purga: el almacenamiento de fotos no está configurado (las fotos tienen que salir del almacén)");\n', ''],
+  ['fotosDespuesDelCommit', P, '[run.id, JSON.stringify(fotosL)]', '[run.id, JSON.stringify([])]'],
+  ['fotosDespuesDelCommit', P, 'update media_deletions set attempts = least(attempts + 1, 30000), last_error = $2::text', 'update media_deletions set last_error = $2::text'],
+  ['fotosDespuesDelCommit', P, '  await B.uno("fotos", async () => { const r = await sacarAnotadas(null); if (r.fallidas) throw new Error(`${r.fallidas} foto(s) no salieron del almacén: se reintentan solas`); return r.hechas; });\n', ''],
+  ['fotosDespuesDelCommit', 'packages/db/migrations/0246_fusion_tercera_revision.sql', 'on media_deletions (next_at, id) where done_at is null;', 'on media_deletions (next_at, id);'],
+  ['fotosDespuesDelCommit', F9, 'la purga con una restauración a mitad no pierde fotos', 'la purga no pierde fotos'],
+  // fusionSigueALaPersona (0246): sin dejar de contar lo que la que queda le dio a lo de la que se va; sin recalcular ese «útil»
+  [FP, F, 'select n, p from com_votos_fusion_vuelta($1::uuid, $2::uuid)', 'select 0 as n, 0 as p'],
+  [FP, F, '      where r.user_id = $1::uuid and exists (select 1 from review_helpful h where h.review_id = r.id and h.user_id = $2::uuid) and r.helpful_count <> reviews_utiles(r.id)`', '      where false`'],
+  [FP, 'packages/db/migrations/0246_fusion_tercera_revision.sql', "  if not fusion_en_curso(de, a) then raise exception 'com_votos_fusion_vuelta: solo dentro de la fusión de esa cuenta a esa otra'; end if;\n", ''],
+  [FP, 'packages/db/migrations/0246_fusion_tercera_revision.sql', '    exit when s is null or n >= 20;', '    exit when s is null;'],
+  // telefonoDeLaFusionada: la retención de los códigos puede pasar de 30 días; un borrado con otro plazo; fusionar una cuenta con su borrado pedido;
+  // otra tabla «telefono» que la purga borra; la ayuda sin decirlo
+  ['telefonoDeLaFusionada', 'packages/db/migrations/0134_mis_datos.sql', "('retener_codigos_dias', 1, 30, 7,", "('retener_codigos_dias', 1, 60, 7,"],
+  ['telefonoDeLaFusionada', 'apps/web/lib/perfil.ts', "delete_at = now() + interval '30 days', delete_reason = $2", "delete_at = now() + interval '20 days', delete_reason = $2"],
+  ['telefonoDeLaFusionada', F, "    if (x.borrar) return { ok: false, msg: `La cuenta que ${cual} tiene pedido su borrado (sus 30 días): la persona lo cancela entrando con esa cuenta antes de fusionar, o deja que se borre.` };\n", ''],
+  ['telefonoDeLaFusionada', 'packages/db/mapa-de-datos.json', '"phone_messages": { "reglas": [ { "col": "phone_hash", "accion": "guardar", "porque": "envios", "telefono": true, "fusion": "no" } ] },', '"phone_messages": { "reglas": [ { "col": "phone_hash", "accion": "borrar", "telefono": true, "fusion": "no" } ] },'],
+  ['telefonoDeLaFusionada', 'docs/ayuda/borrar-mi-cuenta.md', 'The sign-in codes sent to that number', 'The codes sent to that number'],
 ];
 const crear = [
   // fusionMueveLoQueDice: una migración nueva vuelve a la versión de la 0098 (sin la excepción); otra pone un disparador que no deja actualizar una
@@ -129,6 +161,11 @@ const crear = [
   [FP, 'apps/web/app/admin/zzsancion.ts', "\"use server\";\nimport { tx } from \"@/lib/db\";\nimport { aplicarSancion } from \"@/lib/apelaciones\";\nexport async function zz(id: string) { return tx((c) => aplicarSancion(c, { userId: id, ciudad: null, kind: \"adv\", motivo: \"x\", staffId: id })); }\n"],
   // purgaConMarca: otro archivo pone la marca
   [PM, 'apps/web/lib/zzpurga.ts', "import \"server-only\";\nimport type { PoolClient } from \"pg\";\nexport const marcar = (c: PoolClient, id: string) => c.query(\"update users set purged_at = now() where id = $1\", [id]);\n"],
+  // 29 nov (0246) · reporteDelSistema: otra cuenta de los reportes de una persona sin «and not by_system»; otro archivo abre un reporte de To'Latino.
+  // telefonoDeLaFusionada: un borrado de cuenta con otro plazo.
+  ['reporteDelSistema', 'apps/web/lib/zzreportes.ts', "import \"server-only\";\nimport { db } from \"./db\";\nexport const n = (u: string) => db().query(`select count(*)::int as n from content_reports where reporter_user_id = $1 and created_at > now() - interval '1 day'`, [u]);\n"],
+  ['reporteDelSistema', 'apps/web/lib/zzreportes.ts', "import \"server-only\";\nimport { db } from \"./db\";\nexport const r = (u: string, id: string) => db().query(`insert into content_reports (target_kind, target_id, reporter_user_id, reason, by_system) values ('review', $2, $1, 'otro', true)`, [u, id]);\n"],
+  ['telefonoDeLaFusionada', 'apps/web/lib/zzborrar.ts', "import \"server-only\";\nimport { db } from \"./db\";\nexport const b = (u: string) => db().query(`update users set delete_at = now() + interval '45 days' where id = $1`, [u]);\n"],
 ];
 // fusion9b contra la base: [archivo, texto, reemplazo, lo que fusion9b debe decir al fallar, sección de fusion9b donde sale esa comprobación]
 // 29 nov · LA SECCIÓN: el último elemento de cada caso («0», «1», «2», «2b», «3», «4» o «5»: los encabezados «N ·» que imprime fusion9b) es la sección
@@ -170,6 +207,15 @@ const casosBase = [
   [F, "                           and x.kind in ('mute7', 'nopub', 'susp14', 'ban'))) as sancion", "                           and false)) as sancion", '✗ la cuenta que queda con una sanción viva de la Comunidad no se fusiona', '2'],
   // sin recalcular user_stats_cache
   [F, "  await c.query(`select user_stats_refresh($1::uuid), user_stats_refresh($2::uuid)`, [o.desde, o.hacia]);\n", '', '✗ user_stats_cache de D y H ya es lo que calcula user_stats_refresh', '3'],
+  // 29 nov (0246) · el reporte «coi» sin la marca de To'Latino; el archivo con él; el cupo que lo cuenta; lo que H le dio a lo de D sigue contando
+  // (votos, «útil»); la purga que saca fotos antes de su transacción; la foto que no sale queda hecha en silencio
+  [F, "'Fusión de cuentas: reseña de la cuenta fusionada a un negocio de la cuenta que quedó (la misma persona).', true", "'Fusión de cuentas: reseña de la cuenta fusionada a un negocio de la cuenta que quedó (la misma persona).', false", "✗ el reporte «coi» que abrió la fusión es de To'Latino"],
+  [X9, 'export const NO_ES_SUYA: Record<string, string> = { content_reports: " and not by_system" };', 'export const NO_ES_SUYA: Record<string, string> = {};', '✗ el archivo de quien aplicó la fusión no trae el reporte «coi»'],
+  ['apps/web/lib/reportar-contenido.ts', " and created_at > now() - interval '24 hours' and not by_system`", " and created_at > now() - interval '24 hours'`", "✗ el reporte «coi» de To'Latino no cuenta en el cupo"],
+  [F, 'select n, p from com_votos_fusion_vuelta($1::uuid, $2::uuid)', 'select 0 as n, 0 as p where $1::uuid is not null and $2::uuid is not null', '✗ los votos de la que queda a lo de la que se va que se quedó en la fusionada dejan de contar'],
+  [F, '      where r.user_id = $1::uuid and exists (select 1 from review_helpful h where h.review_id = r.id and h.user_id = $2::uuid) and r.helpful_count <> reviews_utiles(r.id)`', '      where false and r.user_id = $1::uuid and exists (select 1 from review_helpful h where h.review_id = r.id and h.user_id = $2::uuid) and r.helpful_count <> reviews_utiles(r.id)`', '✗ el «útil» de la que queda (y de su otra fusionada) a la reseña de la que se va deja de contar'],
+  [P, '  const inicio = new Date();\n  const r = await tx(async (c)', '  const inicio = new Date();\n  await fotosFuera(await fotosDe(db(), cuenta, null));\n  const r = await tx(async (c)', '✗ la purga con una restauración a mitad no pierde fotos'],
+  [P, 'update media_deletions set attempts = least(attempts + 1, 30000), last_error = $2::text, next_at', 'update media_deletions set done_at = now(), last_error = $2::text, next_at', '✗ la foto que el almacén no dejó borrar queda anotada con su error para reintentar'],
 ];
 // fusion9b contra la base, con la base como antes de la 0240 (se restaura corriendo la 0240, idempotente): [lo que se rompe, el código que se cambia (o null), lo que fusion9b debe decir, su sección (ver arriba)]
 const SUMA_POR_FILA = "create or replace function follows_comunidad() returns trigger language plpgsql as $f$ begin if tg_op in ('UPDATE', 'DELETE') and old.target_kind = 'user' then perform com_perfil_suma(old.follower_user_id, 'following_n', -1); perform com_perfil_suma(old.target_id::uuid, 'followers_n', -1); end if; if tg_op in ('INSERT', 'UPDATE') and new.target_kind = 'user' then perform com_perfil_suma(new.follower_user_id, 'following_n', 1); perform com_perfil_suma(new.target_id::uuid, 'followers_n', 1); end if; return null; end $f$;";
@@ -192,6 +238,10 @@ const casosDeLaBase = [
   ['create or replace function reviews_utiles(rid bigint) returns integer language sql stable as $f$ select count(*)::integer from review_helpful h where h.review_id = rid $f$;', null, '✗ el «útil» de D a la reseña de H deja de contar', '2b'],
   ['create or replace function fusionadas_en(uid uuid) returns table (id uuid, nivel integer) language sql stable as $f$ select u.id, 1 from users u where u.merged_into = uid $f$;', null, '✗ fusionadas_en(H), en cadena', '2b'],
   [COMVOTOS_0240, null, '✗ los votos de D a lo de H dejan de contar en sus cifras', '2b'],
+  // 29 nov (0246) · com_votes_antes como en la 0244 (solo deja de contar el voto de la que se va a lo de la que queda); «útil» como en la 0244 (sin la
+  // cuenta que quedó ni sus otras fusionadas)
+  [(() => { const t = fs.readFileSync(path.join(R, M44), 'utf8'); const i = t.indexOf('create or replace function com_votes_antes()'); return t.slice(i, t.indexOf('end $$;', i) + 'end $$;'.length); })(), null, '✗ los votos de la que queda a lo de la que se va que se quedó en la fusionada dejan de contar'],
+  ['create or replace function reviews_utiles(rid bigint) returns integer language sql stable as $f$ select count(*)::integer from review_helpful h where h.review_id = rid and not (h.user_id = any (array(select f.id from reviews r cross join lateral fusionadas_en(r.user_id) f where r.id = rid))) $f$;', null, '✗ el «útil» de la que queda (y de su otra fusionada) a la reseña de la que se va deja de contar'],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {
@@ -233,7 +283,7 @@ const seccionMala = (sec, donde) => { if (sec === undefined || SECCIONES.include
 for (const [f, a, b, msg, sec] of casosBase) { if (seccionMala(sec, `${path.basename(f)} → «${msg}»`)) continue; decir(path.basename(f), msg, cambiar(f, a, b, () => base(sec))); }
 const psql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -v ON_ERROR_STOP=1 -qAt`, { input: q, stdio: ['pipe', 'pipe', 'pipe'] });
 // La base como la dejan las migraciones: la 0240 y, encima, la 0244 (que redefine follows_comunidad y com_votes_antes y suma lo de la persona).
-const restaurar = () => { psql(fs.readFileSync(path.join(R, M40), 'utf8')); psql(fs.readFileSync(path.join(R, M44), 'utf8')); };
+const restaurar = () => { psql(fs.readFileSync(path.join(R, M40), 'utf8')); psql(fs.readFileSync(path.join(R, M44), 'utf8')); psql(fs.readFileSync(path.join(R, 'packages/db/migrations/0246_fusion_tercera_revision.sql'), 'utf8')); };
 for (const [romper, codigo, msg, sec] of casosDeLaBase) {
   if (seccionMala(sec, `la base sin la 0240 → «${msg}»`)) continue;
   let r;

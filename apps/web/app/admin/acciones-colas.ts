@@ -441,7 +441,7 @@ export async function decidirCambio(id: string, aprobar: boolean, motivo: string
   if (!s) return no("Tu rol solo puede ver esta cola.");
   const m = motivoOk(motivo);
   if (!m) return no("Escribe el motivo.");
-  let avisosNeg: Array<import("@/lib/negocio-cambios").Aviso> = [], negocioCambiado: string | null = null, rangoDe: string | null = null;
+  let avisosNeg: Array<import("@/lib/negocio-cambios").Aviso> = [], negocioCambiado: string | null = null, rangoDe: string | null = null, rangoFusionada: string | null = null;
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
@@ -477,9 +477,11 @@ export async function decidirCambio(id: string, aprobar: boolean, motivo: string
       if (!f.ok) return f.msg;
       await auditar(c, { actor: s.id, action: "usuario.fusionar", targetKind: "user", targetId: sc.target_id, city: q.city_id, before: { estado: "activa" },
         after: { estado: "fusionada", hacia: p.into, pedido: sc.id, tablas: Object.keys(f.tablas).length, quedan: Object.values(f.quedan).reduce((a, n) => a + n, 0), bloqueos: f.bloqueos,
-          seguidores: f.tablas["follows.target_id"] ?? 0, votos: f.votos, utiles: f.utiles, coi: f.coi, ref: { quedan: f.quedan } }, reason: m });
-      // 29 nov · Los votos de la que se fue a lo de la que queda dejaron de contar y sus puntos se revirtieron: su rango, después de guardar.
+          seguidores: f.tablas["follows.target_id"] ?? 0, votos: f.votos, utiles: f.utiles, coi: f.coi, votosVuelta: f.votosVuelta, utilesVuelta: f.utilesVuelta, ref: { quedan: f.quedan } }, reason: m });
+      // 29 nov · Los votos de la que se fue a lo de la que queda dejaron de contar y sus puntos se revirtieron: su rango, después de guardar. 29 nov
+      // (0246) · Y al revés (los votos de la que queda a lo que se quedó en la fusionada): el rango de la fusionada.
       if (f.puntos < 0) rangoDe = p.into;
+      if (f.puntosVuelta < 0) rangoFusionada = sc.target_id;
     }
     if (sc.type === "deleteUser" && aprobar) {
       const u = (await c.query<{ status: string; staff: boolean }>(
@@ -501,6 +503,7 @@ export async function decidirCambio(id: string, aprobar: boolean, motivo: string
   if (negocioCambiado) { revalidatePath("/admin/negocios"); revalidatePath(`/admin/negocios/${negocioCambiado}`); }
   if (avisosNeg.length) { const { avisar } = await import("@/lib/avisos"); for (const a of avisosNeg) await avisar(a.uid, a.tpl, a.vars, { href: a.href, ref: a.ref }).catch(() => undefined); }
   if (rangoDe) await (await import("@/lib/puntos")).recalcularRango(rangoDe).catch(() => undefined);
+  if (rangoFusionada) await (await import("@/lib/puntos")).recalcularRango(rangoFusionada).catch(() => undefined);
   return { ok: true, mensaje: !aprobar ? "Rechazado. Queda en el historial." : r === "ok-fusion" ? "Aplicado. Las cuentas quedaron fusionadas; quedó en la auditoría." : r === "ok-negocio" ? "Aplicado. El dueño recibe su aviso; quedó en la auditoría." : "Aplicado. La cuenta tiene 30 días de gracia." };
 }
 

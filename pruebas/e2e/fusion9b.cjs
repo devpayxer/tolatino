@@ -390,6 +390,119 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
       ok(J('cuenta-fusionada-1/sanciones').length === 1 && J('cuenta-fusionada-2/sanciones').length === 1 && /cuenta-fusionada-1\/, cuenta-fusionada-2\/…: lo que quedó en tus otras cuentas/.test(z['LEEME.txt'].toString('utf8')),
         'sus sanciones van en su carpeta y el LEEME explica las carpetas de las cuentas fusionadas (ES/EN)');
     }
+    // 29 nov (0246 · LAUNCH 9b «Fusión 0244: lo que dejó la tercera revisión de Fable») · (M1) El reporte «coi» que abrió la fusión es de To'Latino
+    // (by_system): reporter_user_id sigue siendo quien la aplicó (B), pero no sale en su archivo (datosDeCuenta + armarZip reales; lo suyo sí) ni cuenta
+    // en su cupo del día (reportarContenido real, con esta transacción por base).
+    {
+      ok((await q1(`select by_system::text as s, reporter_user_id::text as r from content_reports where target_kind = 'review' and target_id = $1 and reason = 'coi'`, [R2])).s === 'true',
+        "el reporte «coi» que abrió la fusión es de To'Latino (by_system), aunque lleve a quien la aplicó");
+      await q('savepoint m1');
+      await q(`insert into content_reports (target_kind, target_id, business_id, city_id, reporter_user_id, reason) values ('review', $1, $2, 'hzl', $3, 'off')`, [String(x.RH), x.biz4, x.B]);
+      const zb = leerZip((await X9.armarZip(await X9.datosDeCuenta(x.B, c), false, c)).zip), suyos = JSON.parse(zb['reportaste.json'].toString('utf8'));
+      ok(suyos.length === 1 && suyos[0].target_id === String(x.RH) && !suyos.some((r) => r.target_id === R2),
+        `el archivo de quien aplicó la fusión no trae el reporte «coi» de To'Latino; el suyo sí (${suyos.map((r) => r.target_id).join(', ') || 'ninguno'})`);
+      const RC = cargar('apps/web/lib/reportar-contenido.ts', { './db': { db: () => c } }), CUPO = /Ya reportaste mucho hoy/;
+      for (let i = 0; i < 8; i++) await q(`insert into content_reports (target_kind, target_id, city_id, reporter_user_id, reason) values ('job', $1, 'hzl', $2, 'spam')`, [`f9b-${RUN}-${i}`, x.B]);
+      const r9 = await RC.reportarContenido(x.B, 'job', String(x.job), 'spam', '');
+      await q(`insert into content_reports (target_kind, target_id, city_id, reporter_user_id, reason) values ('job', $1, 'hzl', $2, 'spam')`, [`f9b-${RUN}-9`, x.B]);
+      const r10 = await RC.reportarContenido(x.B, 'job', String(x.job), 'spam', '');
+      await q('rollback to savepoint m1');
+      ok(!(r9.ok === false && CUPO.test(r9.msg.es)) && r10.ok === false && CUPO.test(r10.msg.es),
+        `el reporte «coi» de To'Latino no cuenta en el cupo de 10 reportes al día de quien aplicó la fusión: con 9 suyos todavía reporta (${r9.ok ? 'reportó' : r9.msg.es}); con 10 suyos, no`);
+    }
+    // (M3) Al revés: lo que la cuenta que queda le dio a lo de la que se va que se quedó en la fusionada (por ese voto o esa marca no se movió) deja de
+    // contar, con sus puntos revertidos una sola vez. Aparte (D2 se va, H2 queda; E2, otra cuenta de la misma persona, ya se había fusionado en H2), en un
+    // punto de guardado que se deshace.
+    {
+      await q('savepoint m3');
+      const [D2, H2, X2, E2] = [await cuenta('D2'), await cuenta('H2'), await cuenta('X2'), await cuenta('E2')];
+      const PD = await x.post(D2), CD = await x.coment(x.PX, D2);
+      await q(`insert into com_votes (target_kind, target_id, user_id, v) values ('post', $1, $3, 1), ('comment', $2, $3, 1), ('post', $1, $4, 1)`, [PD, CD, H2, X2]);
+      const ptsD = (await q1(`select pts_sumar($1::uuid, 'voto_post', 'com_vote', $2, 'com_post', $3, null) as n`, [D2, `post:${PD}:${H2}`, String(PD)])).n;
+      const RD = (await q1(`insert into reviews (business_id, city_id, user_id, src, stars, body, lang) values ($1, 'hzl', $2, 'vis', 4, $3, 'es') returning id`, [x.biz4, D2, `Buen servicio y buen precio siempre ${RUN}`])).id;
+      await q(`insert into review_helpful (review_id, user_id) values ($1, $2), ($1, $3), ($1, $4)`, [RD, H2, E2, X2]);
+      await q(`update reviews set helpful_count = 3 where id = $1`, [RD]);
+      const rE2 = await F.fusionar(c, { desde: E2, hacia: H2, pidio: x.X, aprobo: x.B, motivo: `Prueba fusion9b E2 ${RUN}`, cambio: null });
+      const r2 = await F.fusionar(c, { desde: D2, hacia: H2, pidio: x.X, aprobo: x.B, motivo: `Prueba fusion9b D2 ${RUN}`, cambio: null });
+      const v2 = await q1(`select (select author_user_id::text from com_posts where id = $1) as autor, (select up_n from com_posts where id = $1) as pd, (select up_n from com_comments where id = $2) as cd,
+          (select string_agg(case when user_id = $3 then 'H2' else 'X2' end || ':' || counted, ',' order by user_id = $3 desc) from com_votes where target_kind = 'post' and target_id = $1) as votos,
+          (select counted from com_votes where target_kind = 'comment' and target_id = $2 and user_id = $3) as vc,
+          (select coalesce(sum(delta), 0)::int from points_entries where user_id = $4 and ref_kind = 'com_vote' and ref_id = $5) as pts,
+          (select helpful_count from reviews where id = $6) as util, (select user_id::text from reviews where id = $6) as autora,
+          (select count(*)::int from review_helpful where review_id = $6) as marcas`, [PD, CD, H2, D2, `post:${PD}:${H2}`, RD]);
+      ok(rE2.ok && r2.ok && v2.autor === D2 && v2.autora === D2, `la publicación y la reseña de la que se va que la que queda votó y marcó se quedan en la fusionada (${r2.ok ? 'fusionada' : r2.msg})`);
+      ok(v2.pd === 1 && v2.cd === 0 && v2.votos === 'H2:false,X2:true' && v2.vc === false && r2.ok && r2.votosVuelta === 2,
+        `los votos de la que queda a lo de la que se va que se quedó en la fusionada dejan de contar (publicación ${v2.pd}, comentario ${v2.cd}: ${v2.votos}); el de otra persona sigue contando`);
+      const otra = (await q1(`select pts_revertir($1::uuid, 'com_vote', $2, 'voto') as n`, [D2, `post:${PD}:${H2}`])).n;
+      const neto = (await q1(`select coalesce(sum(delta), 0)::int as n from points_entries where user_id = $1 and ref_kind = 'com_vote' and ref_id = $2`, [D2, `post:${PD}:${H2}`])).n;
+      ok(ptsD > 0 && v2.pts === 0 && r2.ok && r2.puntosVuelta === -ptsD && otra === 0 && neto === 0,
+        `los puntos que el voto de la que queda le dio a la que se va se revierten una sola vez (+${ptsD}, fusionar ${r2.ok ? r2.puntosVuelta : '-'}, otra vez ${otra}, neto ${neto})`);
+      ok(v2.util === 1 && r2.ok && r2.utilesVuelta === 1 && (await q1(`select reviews_utiles($1) as n`, [RD])).n === 1 && v2.marcas === 3,
+        `el «útil» de la que queda (y de su otra fusionada) a la reseña de la que se va deja de contar; el de otra persona sí (helpful_count ${v2.util}; las marcas quedan)`);
+      await q('savepoint m3b');
+      let msgV = 'no lanzó';
+      try { await q(`select com_votos_fusion_vuelta($1::uuid, $2::uuid)`, [D2, H2]); } catch (e) { msgV = e.message; }
+      await q('rollback to savepoint m3b');
+      await q(`update com_votes set counted = false where target_kind = 'post' and target_id = $1 and user_id = $2`, [PD, X2]);
+      ok(msgV === 'com_votos_fusion_vuelta: solo dentro de la fusión de esa cuenta a esa otra' && (await q1(`select counted from com_votes where target_kind = 'post' and target_id = $1 and user_id = $2`, [PD, X2])).counted === true,
+        `com_votos_fusion_vuelta fuera de la fusión lanza («${msgV.slice(0, 80)}») y fuera de ella un voto no deja de contar`);
+      await q('rollback to savepoint m3');
+    }
+    // (M2) La purga saca las fotos del almacén DESPUÉS de su commit: lib/datos/purgar.ts real (su base: esta transacción, cada tx un punto de guardado) y
+    // un almacén de mentira. Si la persona restaura su cuenta justo antes del candado, la purga no hace nada y ninguna foto sale (ni la suya ni la de su
+    // fusionada); vencida otra vez, sale completa y sus fotos salen después del commit, la maestra primero; la que el almacén no deja borrar queda
+    // anotada con su error (media_deletions) y el reintento del barrido la saca.
+    {
+      await q('savepoint m2');
+      const G = new Map(), borradas = [], ROTA = new Set();
+      const medios = {
+        mediosListos: () => true, guardarObjeto: async (k, b) => { G.set(k, b); }, existeObjeto: async (k) => G.has(k),
+        leerObjeto: async (k) => { if (!G.has(k)) throw new Error('almacenamiento 404'); return G.get(k); },
+        borrarObjeto: async (k) => { if (ROTA.has(k)) { ROTA.delete(k); throw new Error('almacenamiento 503: prueba fusion9b'); } borradas.push(k); G.delete(k); },
+      };
+      let restaurar = null, sp = 0;
+      const cli = { query: async (t, p) => {
+        if (restaurar && /pg_advisory_xact_lock/.test(String(t)) && String(p?.[0] ?? '').startsWith('purga:')) { await c.query(`update users set delete_at = null, delete_reason = null where id = $1`, [restaurar]); restaurar = null; }
+        return c.query(t, p);
+      } };
+      const baseP = { db: () => cli, tx: async (fn) => { const s = `pz${++sp}`; await c.query(`savepoint ${s}`); try { const r = await fn(cli); await c.query(`release savepoint ${s}`); return r; } catch (e) { await c.query(`rollback to savepoint ${s}`); throw e; } } };
+      const V = cargar('apps/web/lib/fotos-variantes.ts', { './db': baseP, './medios': medios });
+      const PG = cargar('apps/web/lib/datos/purgar.ts', { '../db': baseP, './mapa': mapaTs, '../mensajes-vecinos': { MENSAJES_DE: (p) => `select x.id from dm_messages x where x.sender_user_id = ${p}` },
+        '../medios': medios, '../fotos-variantes': V, '../fotos-privadas': cargar('apps/web/lib/fotos-privadas.ts', { './db': baseP, './medios': medios, './fotos-variantes': V }) });
+      const [D3, H3] = [await cuenta('D3'), await cuenta('H3')];
+      const variantes = (k) => V.clavesVariantes(k, 900, null);
+      const foto = async (u) => {
+        const id = crypto.randomUUID(), llave = `n/${id}.jpg`;
+        await q(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status, w) values ($1, 'user', $2::text, $3, $2::uuid, 'visible', 900)`, [id, u, `/medios/${llave}`]);
+        G.set(llave, Buffer.from('jpg')); for (const k of variantes(llave)) G.set(k, Buffer.from('webp'));
+        return { id, llave };
+      };
+      const fH = await foto(H3), fD = await foto(D3), total = G.size;
+      const r3 = await F.fusionar(c, { desde: D3, hacia: H3, pidio: x.X, aprobo: x.B, motivo: `Prueba fusion9b D3 ${RUN}`, cambio: null });
+      await q(`update users set delete_at = now() - interval '1 minute', delete_reason = 'priv' where id = $1`, [H3]);
+      restaurar = H3;
+      const p1 = await PG.purgarCuenta(H3);
+      const nada = await q1(`select (select count(*)::int from purge_runs where user_id = any ($1::uuid[])) as runs,
+          (select count(*)::int from media_deletions d where d.media_id = any ($2::uuid[])) as cola,
+          (select count(*)::int from media where id = any ($2::uuid[]) and purged_at is null and url like '/medios/n/%') as vivas, (select delete_at is null from users where id = $3) as restaurada`, [[H3, D3], [fH.id, fD.id], H3]);
+      ok(r3.ok && !p1.ok && nada.restaurada && nada.runs === 0 && nada.cola === 0 && nada.vivas === 2 && G.size === total && !borradas.length,
+        `la purga con una restauración a mitad no pierde fotos: no hace nada y las dos fotos (la suya y la de su fusionada) siguen en el almacén con sus variantes (${G.size}/${total}; borradas: ${borradas.length})`);
+      await q(`update users set delete_at = now() - interval '1 minute', delete_reason = 'priv' where id = $1`, [H3]);
+      ROTA.add(fD.llave);
+      const p2 = await PG.purgarCuenta(H3);
+      const cola = (await q(`select media_id::text as m, done_at is not null as hecha, attempts, last_error from media_deletions where media_id = any ($1::uuid[]) order by id`, [[fH.id, fD.id]])).rows;
+      const cH = cola.find((r) => r.m === fH.id), cD = cola.find((r) => r.m === fD.id);
+      ok(p2.ok && p2.fusionadas === 1 && p2.fotos === 1 && cola.length === 2 && cH?.hecha === true && !G.has(fH.llave) && variantes(fH.llave).every((k) => !G.has(k))
+        && borradas.indexOf(fH.llave) >= 0 && borradas.indexOf(fH.llave) < Math.min(...variantes(fH.llave).map((k) => borradas.indexOf(k))),
+        `vencida otra vez: la purga sale completa (con su fusionada) y sus fotos salen del almacén después del commit, la maestra antes que sus variantes (${p2.ok ? 'completa' : `faltan ${p2.pendientes}`}, ${cola.length} anotadas)`);
+      ok(cD?.hecha === false && cD.attempts === 1 && /almacenamiento 503/.test(cD.last_error ?? '') && G.has(fD.llave),
+        `la foto que el almacén no dejó borrar queda anotada con su error para reintentar (no se pierde en silencio): ${cD ? `${cD.attempts} intento, «${cD.last_error}»` : 'sin anotar'}`);
+      await q(`update media_deletions set next_at = now() where media_id = $1`, [fD.id]);
+      const re = await PG.sacarAnotadas(null);
+      ok(re.hechas >= 1 && re.fallidas === 0 && !G.has(fD.llave) && variantes(fD.llave).every((k) => !G.has(k)) && (await q1(`select done_at is not null as h from media_deletions where media_id = $1`, [fD.id])).h,
+        `el reintento del barrido saca la foto que había quedado y la deja hecha (${re.hechas} hecha(s), ${re.fallidas} fallida(s))`);
+      await q('rollback to savepoint m2');
+    }
     if (parar('2b')) throw PARAR;
 
     // ── 3 · Las cifras ──

@@ -286,7 +286,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
       await foto({ id, kind: 'chat', owner: 'pendiente', url: llave, privada: true, sinC2: false, subio: quien });
       G.set(llave, JPG);
       for (const w of anchos) G.set(`privado/m/${id}.w${w}.webp`, Buffer.from('variante'));
-      const w0 = (await q1(`select w from media where id = $1::uuid`, [id])).w, n = await PG.fotosFuera(quien, null), quedan = anchos.filter((w) => G.has(`privado/m/${id}.w${w}.webp`));
+      const w0 = (await q1(`select w from media where id = $1::uuid`, [id])).w, n = await PG.fotosFuera(await PG.fotosDe(base.db(), quien, null)), quedan = anchos.filter((w) => G.has(`privado/m/${id}.w${w}.webp`));
       ok(w0 === null && anchos.includes(900) && n === 1 && !G.has(llave) && !quedan.length,
         `la purga de una cuenta con el ancho nulo no deja huérfana la variante que el barrido estaba guardando (anchos ${anchos.join(', ')}; quedan: ${quedan.join(', ') || 'ninguna'})`);
     }

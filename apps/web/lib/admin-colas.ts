@@ -430,8 +430,11 @@ export async function caso(s: Staff, id: string) {
       `select r.stars, r.body, r.src, r.status, r.review_state as estado, r.user_id::text as autor_id, r.reply, r.created_at as creada,
               coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1), '')), ''), 'Vecino') as autor
          from reviews r join users u on u.id = r.user_id where r.id = $1::bigint`, [q.subject_id])).rows[0];
-    const reps = (await db().query<{ reason: string; note: string | null; at: string; by_business: boolean; quien: string | null }>(
-      `select cr.reason, cr.note, cr.created_at as at, cr.by_business, nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1), '')), '') as quien
+    // 29 nov (0246) · El que abre To'Latino solo (by_system: el «coi» de una fusión de cuentas) no es de quien lo lleva en reporter_user_id (quien aplicó
+    // la fusión): sin su nombre ni la nota interna; la pantalla dice «To'Latino (automático)» y por qué, en ES/EN (guardián reporteDelSistema).
+    const reps = (await db().query<{ reason: string; note: string | null; at: string; by_business: boolean; by_system: boolean; quien: string | null }>(
+      `select cr.reason, case when cr.by_system then null else cr.note end as note, cr.created_at as at, cr.by_business, cr.by_system,
+              case when cr.by_system then null else nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1), '')), '') end as quien
          from content_reports cr join users u on u.id = cr.reporter_user_id where cr.target_kind = 'review' and cr.target_id = $1 and cr.status = 'open' order by cr.created_at`, [q.subject_id])).rows;
     return { ...base, negocio, resena: r ?? null, reportesR: reps };
   }

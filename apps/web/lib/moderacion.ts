@@ -45,12 +45,13 @@ export const reglasMod = (c: Q = db()): Promise<Reglas> => REGLAS.leer(c);
 export const olvidarReglas = () => { REGLAS.olvidar(); TERMINOS.olvidar(); };
 
 /* ── Límites del día ── */
+/* 29 nov (0246) · «reportes» sin los que abre To'Latino solo a nombre de quien aplicó una fusión (by_system): no son suyos (guardián reporteDelSistema). */
 const CONTAR: Record<Limite, string> = {
   publicaciones: `select count(*)::int as n from com_posts where author_user_id = $1 and created_at >= $2`,
   comentarios: `select count(*)::int as n from com_comments where author_user_id = $1 and created_at >= $2`,
   votos: `select count(*)::int as n from com_votes where user_id = $1 and created_at >= $2`,
   conversaciones: `select count(*)::int as n from dm_threads where started_by = $1 and created_at >= $2`,
-  reportes: `select count(*)::int as n from content_reports where reporter_user_id = $1 and created_at >= $2`,
+  reportes: `select count(*)::int as n from content_reports where reporter_user_id = $1 and created_at >= $2 and not by_system`,
 };
 export async function limiteDia(c: Q, userId: string, que: Limite): Promise<{ ok: true; tope: number } | { ok: false; msg: Bi }> {
   const L = LIMITES[que];
