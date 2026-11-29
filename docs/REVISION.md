@@ -6773,3 +6773,21 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   juntadas sin borrar y nadie volvía a mirarlas. Ahora la base las señala en ese momento y el barrido de la purga las termina en el minuto siguiente.
   Medí lo que tarda la purga de una persona grande con una cuenta juntada: lo mismo que si todo estuviera en una sola cuenta (unos 5–13 s con 125 000
   filas); queda en LAUNCH decidir un tope. **Qué mirar:** nada en pantalla.
+- **DECISIÓN TOMADA (la puedes cambiar) · Cuentas juntadas: tu otra cuenta eres tú también al seguir, bloquear, «Me sirvió», «Útil» y en lo que se queda
+  al juntarlas en cadena (29 nov, hecho por Opus):** después de juntar dos cuentas, la que queda ya no sigue, ni bloquea, ni silencia a su otra cuenta, ni
+  marca «Me sirvió» en una respuesta de su otra cuenta, ni «Útil» en una reseña de su otra cuenta (quitar una marca que ya tenía, sí; no la vuelve a poner).
+  Cada sitio dice por qué: «Esa es tu otra cuenta, la que To'Latino juntó con esta: no se sigue.» (o «…: no se bloquea.» / «…: no se silencia.»), «Esa
+  respuesta es de tu otra cuenta, la que To'Latino juntó con esta: marca la de un vecino.» y «Esa reseña es de tu otra cuenta, la que To'Latino juntó con
+  esta: la marcan los demás.». Y al juntar dos cuentas cuando una ya tenía otra juntada antes (en cadena), lo que esa otra cuenta votó, reportó, ocultó o
+  respondió mejor de la que se va se queda en la que se va, igual que si lo hubiera hecho la que queda (antes pasaba a la que queda: su publicación quedaba
+  «reportada» por ella misma). Elegí cerrarlo en todos los sitios: es lo más seguro y lo más fácil de volver atrás (nada se borra; lo que no pasa se queda
+  donde estaba). Una consecuencia que cambia algo de antes: una publicación de la cuenta que se va que tu otra cuenta votó ya no pasa a la que queda (se
+  queda en la juntada, como ya pasaba cuando la votaba la que queda misma). **La alternativa:** dejar solo votar y reportar con toda la persona, como hasta
+  hoy. **Qué mirar (teléfono y computadora):** las capturas de cada mensaje (fus2-seguir, fus2-bloquear, fus2-silenciar, fus2-mesirvio y fus2-util, en
+  390 y 1360). En «Útil» el mensaje sale en el aviso negro de la Comunidad, abajo en el teléfono y arriba en la computadora (antes «Útil» volvía atrás sin
+  decir nada). Solo pasa con cuentas que el equipo juntó. Ayuda al día (ES/EN): comunidad-vecinos-seguir-bloquear-y-mensajes,
+  comunidad-comentar-votar-y-encuestas, resenas y admin-privacidad.
+- **Puntos: si alguien quita su voto a algo que pasó a otra cuenta al juntarlas, los puntos se restan donde se dieron (29 nov, hecho por Opus):** nada que
+  ver en pantalla. Si un vecino votaba una publicación de una cuenta, el equipo la juntaba con otra (la publicación pasaba a la que queda) y el vecino
+  quitaba su voto, los puntos no se restaban a nadie: se buscaban en la cuenta que queda y estaban en la juntada. Ahora se buscan en las cuentas de toda
+  la persona y se restan una vez, en la que los recibió. Lo mismo al cambiar «Me sirvió» a otra respuesta.

@@ -4,7 +4,7 @@
    llegan calculadas del servidor (reseñas visibles); aquí solo se muestran. */
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import type { ResumenResenas, Tarjeta } from "@/lib/resenas";
 import { masResenas, reportarRes, utilResena } from "./acciones-resena";
 import { LineaTr, useTraducir, type Tr } from "../../Traducir";
@@ -167,7 +167,12 @@ export function useResenas(r: ResumenResenas | null, negocioId: string, sesion: 
   const [reportadas, setReportadas] = useState<Record<string, true>>({});
   const [rep, setRep] = useState<{ id: string; name: string; when: string; why: string; note: string; sent: boolean; err: string | null; busy: boolean } | null>(null);
   const [pv, setPv] = useState<{ c: Tarjeta; i: number } | null>(null);
+  // 29 nov (0256) · Lo que dice el servidor cuando «Útil» no entra (la reseña de tu otra cuenta, la que To'Latino juntó con esta): antes «Útil» volvía
+  // atrás sin decir por qué. El aviso de la Comunidad (Marco: tinta, abajo en el teléfono y arriba en la computadora), 3,2 s.
+  const [aviso, setAviso] = useState<string | null>(null);
+  const tAviso = useRef<number | undefined>(undefined);
   if (!r) return null;
+  const avisar = (t: string) => { setAviso(t); window.clearTimeout(tAviso.current); tAviso.current = window.setTimeout(() => setAviso(null), 3200); };
   const entrar = () => router.push(`/entrar?volver=${encodeURIComponent(`/n/${negocioId}?tab=rev`)}`);
   const help = async (c: Tarjeta) => {
     if (!sesion) return entrar();
@@ -175,7 +180,7 @@ export function useResenas(r: ResumenResenas | null, negocioId: string, sesion: 
     setUtil((u) => ({ ...u, [c.id]: { on: !cur.on, n: cur.n + (cur.on ? -1 : 1) } }));
     const x = await utilResena(c.id).catch(() => null);
     if (x?.ok) setUtil((u) => ({ ...u, [c.id]: { on: x.on, n: x.n } }));
-    else { setUtil((u) => ({ ...u, [c.id]: cur })); if (x && "entrar" in x && x.entrar) entrar(); }
+    else { setUtil((u) => ({ ...u, [c.id]: cur })); if (x && "entrar" in x && x.entrar) entrar(); else if (x && !x.ok) avisar(es ? x.msg.es : x.msg.en); }
   };
   const abrirRep = (c: Tarjeta) => { if (!sesion) return entrar(); setRep({ id: c.id, name: c.name, when: revWhen(c.d, es), why: "", note: "", sent: false, err: null, busy: false }); };
   const enviarRep = async () => {
@@ -190,7 +195,7 @@ export function useResenas(r: ResumenResenas | null, negocioId: string, sesion: 
     es, negocio: r.negocio.name, ...extra, helpOn: util[c.id]?.on, help: util[c.id]?.n, reported: reportadas[c.id] ?? c.reported,
     onHelp: () => help(c), onRep: () => abrirRep(c), onEdit: () => router.push(`/n/${negocioId}/resena/tuya`), onPhoto: (i) => setPv({ c, i }), tr,
   });
-  return { r, es, negocioId, card, escribir, rep, setRep, enviarRep, pv, setPv,
+  return { r, es, negocioId, card, escribir, rep, setRep, enviarRep, pv, setPv, aviso,
     porEstrellas: (n: number) => router.push(`/n/${negocioId}/resena?pedido=${encodeURIComponent(r.prompt?.numero ?? "")}&e=${n}`) };
 }
 export type CtlResenas = NonNullable<ReturnType<typeof useResenas>>;
@@ -587,13 +592,18 @@ export function ResTab({ v, desk, onMenu }: { v: CtlResenas; desk: boolean; onMe
 
 /* Capas: la hoja «Reportar reseña» y el visor de fotos. En escritorio la hoja va al centro. */
 export function ResCapas({ v }: { v: CtlResenas }) {
-  const { rep, setRep, pv, setPv, es } = v, E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const { rep, setRep, pv, setPv, es, aviso } = v, E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const WHY: [string, string][] = [["fake", E2("No fue cliente o es falsa", "Not a real customer, or fake")], ["off", E2("Ofensiva o discriminatoria", "Offensive or discriminatory")],
     ["pii", E2("Tiene datos personales", "Contains personal data")], ["spam", E2("Spam o publicidad", "Spam or advertising")],
     ["coi", E2("La escribió el dueño o la competencia", "Written by the owner or a competitor")], ["otro", E2("Otra cosa", "Something else")]];
   const n = pv ? pv.c.fotos.length : 0, i = pv ? ((pv.i % n) + n) % n : 0;
   return (
     <>
+      {aviso && (
+        <div role="status" data-screen-label="Reseñas · aviso" className="pointer-events-none fixed inset-x-4 bottom-[96px] z-[98] flex justify-center lg:bottom-auto lg:top-[90px]">
+          <div className="pointer-events-auto max-w-[440px] rounded-[14px] bg-ink px-4 py-3 text-[13px] font-semibold leading-[1.4] text-white shadow-[0_12px_30px_-12px_rgba(11,14,18,.5)]">{aviso}</div>
+        </div>
+      )}
       {rep && (
         <div data-screen-label="Reseñas · reportar" className="fixed inset-0 z-[60]">
           <div onClick={() => setRep(null)} className="absolute inset-0 animate-[tlFade_.2s_ease-out] bg-ink/50" />

@@ -641,13 +641,19 @@ export async function quitarResena(userId: string, negocio: string): Promise<Res
   });
 }
 
-/* «Útil»: una marca por persona; no en la propia. Devuelve el conteo nuevo. */
+/* «Útil»: una marca por persona; no en la propia ni en la de su otra cuenta (0256). Devuelve el conteo nuevo. */
 export async function marcarUtil(userId: string, id: string): Promise<{ ok: true; on: boolean; n: number } | { ok: false; msg: Bi }> {
   if (!/^\d{1,18}$/.test(id)) return { ok: false, msg: { es: "Esa reseña no existe.", en: "That review does not exist." } };
   return tx(async (c) => {
-    const r = (await c.query<{ user_id: string }>(`select user_id from reviews where id = $1::bigint and status = 'visible' for update`, [id])).rows[0];
+    // 29 nov (0256 · LAUNCH 9b «Fusión 0254: lo que queda», (1)) · «suya»: la reseña es de su otra cuenta (la que To'Latino juntó con esta, en cadena:
+    // cuenta_que_queda de las dos es la misma); «ya»: la marca que ya tenía (de antes de juntarlas).
+    const r = (await c.query<{ user_id: string; suya: boolean | null; ya: boolean }>(
+      `select r.user_id, cuenta_que_queda(r.user_id) = cuenta_que_queda($2::uuid) as suya, exists (select 1 from review_helpful h where h.review_id = r.id and h.user_id = $2::uuid) as ya
+         from reviews r where r.id = $1::bigint and r.status = 'visible' for update of r`, [id, userId])).rows[0];
     if (!r) return { ok: false as const, msg: { es: "Esa reseña ya no está.", en: "That review is gone." } };
     if (r.user_id === userId) return { ok: false as const, msg: { es: "No puedes marcar tu propia reseña.", en: "You cannot mark your own review." } };
+    // Una marca NUEVA en la de su otra cuenta no entra (no contaría: reviews_utiles); quitar la que ya tenía, sí.
+    if (r.suya && !r.ya) return { ok: false as const, msg: { es: "Esa reseña es de tu otra cuenta, la que To'Latino juntó con esta: la marcan los demás.", en: "That review is from your other account, the one To'Latino merged into this one: others mark it." } };
     const del = await c.query(`delete from review_helpful where review_id = $1::bigint and user_id = $2`, [id, userId]);
     if (!del.rowCount) await c.query(`insert into review_helpful (review_id, user_id) values ($1::bigint, $2)`, [id, userId]);
     // 29 nov (0244) · reviews_utiles: sin las marcas de las cuentas fusionadas en la autora (la misma persona; la fusión recalcula con la misma cuenta).

@@ -44,6 +44,7 @@ recomiendas?» son de Comida (las demás categorías traen sus preguntas en su f
 | El negocio pide revisarla | Sigue publicada; ves «En revisión» y luego «Revisada» si cumple las reglas. |
 | Marcas «Útil» en la tuya | No se puede; en las de otros, se marca y se quita. |
 | Reportas una reseña de tu otra cuenta (la que To'Latino juntó con esta) | No se puede: «Esa reseña es de tu otra cuenta, la que To'Latino juntó con esta: no puedes reportarla.». Si quieres que se quite, escríbele a Soporte. Tu «Útil» en ella tampoco cuenta. |
+| Marcas «Útil» en una reseña de tu otra cuenta (la que To'Latino juntó con esta) | No se puede: «Esa reseña es de tu otra cuenta, la que To'Latino juntó con esta: la marcan los demás.». Si ya la tenías marcada de antes, la puedes quitar, pero no volver a ponerla. |
 
 ## Preguntas frecuentes
 **¿El negocio puede borrar mi reseña?** No. Puede responder (si es Pro) o pedir que To'Latino la revise. Solo se oculta si
@@ -123,6 +124,7 @@ adelante).
 | The business asks for it to be reviewed | It stays posted; you see «In review» and then «Reviewed» if it follows the rules. |
 | You mark «Helpful» on your own | It can't be done; on others' reviews, it is marked and unmarked. |
 | You report a review from your other account (the one To'Latino merged into this one) | It can't be done: «That review is from your other account, the one To'Latino merged into this one: you cannot report it.». If you want it removed, write to Support. Your «Helpful» on it doesn't count either. |
+| You mark «Helpful» on a review from your other account (the one To'Latino merged into this one) | It can't be done: «That review is from your other account, the one To'Latino merged into this one: others mark it.». If you had already marked it before, you can remove the mark, but not put it back. |
 
 ### FAQ
 **Can the business delete my review?** No. It can reply (if it is Pro) or ask To'Latino to review it. It is hidden only if it breaks the rules:

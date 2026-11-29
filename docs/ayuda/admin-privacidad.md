@@ -51,7 +51,10 @@ Audiencia: equipo. Tema: equipo._
   ya se le había fusionado otra antes), todo eso vale para **toda la persona**: lo que cualquiera de sus cuentas le dio a lo de otra deja de contar,
   con sus puntos revertidos una vez, y el «útil» se recalcula en las reseñas de todas. Después, la cuenta que queda **no puede volver a votar** lo que
   se quedó en su otra cuenta (quitar el voto sí), **ni reportarlo** (la reseña, la publicación o el comentario): la app le dice «Eso es de tu otra
-  cuenta, la que To'Latino juntó con esta…».
+  cuenta, la que To'Latino juntó con esta…». Tampoco la sigue, la bloquea ni la silencia, ni marca «Me sirvió» o «útil» en lo suyo (cada sitio lo dice
+  con su mensaje). Y en cadena, lo que una fusionada de antes de la que queda votó, reportó, ocultó o respondió mejor de la que se va **se queda en la
+  fusionada**, igual que si lo hubiera hecho la que queda (y lo de la que se va con sus propias fusionadas de antes, también). Cuando otra persona
+  quita su voto a algo que pasó a la que queda con la fusión, los puntos se restan en la cuenta que los recibió, una vez.
   **El historial de sanciones sigue a la persona**: Usuarios 360° › Confianza, Colas (Reportes de usuario y de la Comunidad) y Apelaciones muestran
   también las sanciones de sus cuentas fusionadas, marcadas «de una cuenta fusionada en esta»: fusionar no reinicia la escalera. **Una sanción a la
   cuenta fusionada no se aplica**: «Esa cuenta se fusionó con la de …: sanciona la que quedó (Usuarios 360°). No se guardó nada.» (si la decisión
@@ -116,6 +119,9 @@ Audiencia: equipo. Tema: equipo._
 | Quien aplicó la fusión reporta cosas ese día | El reporte automático de la fusión no le cuenta en su cupo de reportes del día ni sale en su archivo de «Descargar mis datos»: no es suyo. Va a nombre de la cuenta fusionada, así que quien aplicó la fusión ve esa reseña como cualquier otra y la puede reportar aparte. (Los de antes del 29 nov iban a su nombre: esa reseña le sale «Reportada».) |
 | Una de las dos ya tenía otra cuenta fusionada (en cadena) | Lo de arriba vale para toda la persona: lo que cualquiera de sus cuentas le dio a lo de otra (votos y «útil») deja de contar, y los puntos se revierten una vez en la cuenta que los recibió. |
 | Después de fusionar, la cuenta que queda vota o reporta algo que se quedó en su otra cuenta | No se puede: «Eso es de tu otra cuenta, la que To'Latino juntó con esta: lo votan los demás.» (o «…: no se reporta.» / «Esa reseña es de tu otra cuenta…: no puedes reportarla.»). Quitar el voto que ya tenía sí se puede; no vuelve a contar. |
+| Después de fusionar, la cuenta que queda sigue, bloquea o silencia a su otra cuenta, o marca «Me sirvió» o «útil» en lo suyo | No se puede, cada uno con su mensaje: «Esa es tu otra cuenta, la que To'Latino juntó con esta: no se sigue.» (o «…: no se bloquea.» / «…: no se silencia.»), «Esa respuesta es de tu otra cuenta…: marca la de un vecino.», «Esa reseña es de tu otra cuenta…: la marcan los demás.» (quitar una marca «útil» que ya tenía, sí). |
+| En cadena, una fusionada de antes de la que queda votó, reportó u ocultó algo de la que se va (o es la mejor respuesta de una pregunta suya) | Eso se queda en la fusionada, como si lo hubiera hecho la que queda; lo mismo con lo de la que se va con sus propias fusionadas de antes. Se cuenta entre las filas que «se quedaron en la fusionada». |
+| Otra persona quita su voto (o cambia la respuesta que le sirvió) en algo que la fusión pasó a la que queda | Los puntos se restan una vez en la cuenta que los recibió (la fusionada), no en la que queda. |
 | La versión anterior de la app purgó la cuenta que quedó sin sus fusionadas | La base las señala y el barrido de la purga las purga en el minuto siguiente, como la purga normal. Cada fusionada tiene su corrida en su Privacidad. |
 | La cuenta que se va reseñó o recomendó un negocio de la que queda | La reseña (o la recomendación, en la Comunidad o en «Recomienda un negocio») se queda en la fusionada: el dueño no reseña ni recomienda su propio negocio. |
 | Una mejor respuesta entre las dos cuentas | La publicación (o la respuesta) se queda en la fusionada: la mejor respuesta es siempre de otra persona. |
@@ -225,7 +231,12 @@ Audiencia: equipo. Tema: equipo._
   once. Nothing is deleted. **In a chain** (if another account had already been merged into one of the two), all of this applies to **the whole
   person**: what any of their accounts gave to another's content stops counting, with its points reversed once, and "helpful" is recalculated on all
   their reviews. Afterwards, the remaining account **cannot vote again** on what stayed in its other account (removing the vote is allowed), **nor
-  report it** (the review, the post or the comment): the app says "That's from your other account, the one To'Latino merged into this one…".
+  report it** (the review, the post or the comment): the app says "That's from your other account, the one To'Latino merged into this one…". Nor
+  can it follow, block or mute it, or mark "Helped me" or "helpful" on its content (each place says so with its message). And in a chain, what an
+  earlier merged account of the remaining one voted on, reported, hid or answered best on the account that goes away **stays on the merged
+  account**, just as if the remaining account had done it (and so does what the account that goes away did with its own earlier merged accounts).
+  When someone else removes their vote on something the merge moved to the remaining account, the points are taken back once, from the account that
+  received them.
   **The sanction history follows the person**: Users 360° › Trust, Queues (User and Community reports) and Appeals also show the sanctions of
   their merged accounts, marked "from an account merged into this one": merging does not reset the ladder. **A sanction on the merged account is not
   applied**: «Esa cuenta se fusionó con la de …: sanciona la que quedó (Usuarios 360°). No se guardó nada.» (that account was merged into …'s:
@@ -290,6 +301,9 @@ Audiencia: equipo. Tema: equipo._
 | Whoever applied the merge reports things that day | The merge's automatic report does not count toward their daily report limit and does not go into their "Download my data" file: it is not theirs. It is filed under the merged account, so whoever applied the merge sees that review like any other and can report it separately. (Those from before Nov 29 were filed under them: that review shows as "Reported" to them.) |
 | One of the two already had another merged account (a chain) | All of the above applies to the whole person: what any of their accounts gave to another's content (votes and "helpful") stops counting, and the points are reversed once on the account that received them. |
 | After the merge, the remaining account votes on or reports something that stayed in its other account | It can't: "That's from your other account, the one To'Latino merged into this one: others vote on it." (or "…: you can't report it." / "That review is from your other account…: you cannot report it."). Removing the vote it already had is allowed; it doesn't count again. |
+| After the merge, the remaining account follows, blocks or mutes its other account, or marks "Helped me" or "helpful" on its content | It can't, each with its message: "That's your other account, the one To'Latino merged into this one: you can't follow it." (or "…: you can't block it." / "…: you can't mute it."), "That answer is from your other account…: mark a neighbor's answer.", "That review is from your other account…: others mark it." (removing a "helpful" mark it already had is allowed). |
+| In a chain, an earlier merged account of the remaining one voted on, reported or hid something of the account that goes away (or wrote the best answer to one of its questions) | That stays on the merged account, just as if the remaining account had done it; the same with what the account that goes away did with its own earlier merged accounts. It counts among the rows that "stayed on the merged account". |
+| Someone else removes their vote (or changes the answer that helped them) on something the merge moved to the remaining account | The points are taken back once from the account that received them (the merged one), not from the remaining one. |
 | The previous version of the app purged the remaining account without its merged ones | The database flags them and the purge sweep purges them in the next minute, like the normal purge. Each merged account has its run in its Privacy. |
 | The account that goes away reviewed or recommended a business of the one that stays | The review (or the recommendation, in the Community or in "Recommend a business") stays on the merged account: an owner does not review or recommend their own business. |
 | A best answer between the two accounts | The post (or the answer) stays on the merged account: the best answer is always someone else's. |

@@ -8,7 +8,8 @@ import { CUANDO_PATIO, UNIDAD, type MiRango, type Rango } from "./puntos-comun";
    base (migración 0102), que son las únicas que insertan en points_entries (solo inserción, tope del día, idempotente por persona +
    regla + referencia) y la única que escribe rank_level (pts_rango).
    - sumar(): una cadena por (persona, regla, referencia); si ya está en positivo no hace nada; lo que pasa del tope del día no se guarda.
-   - revertir(): asiento inverso de lo que dio una referencia (quitar el voto, cambiarlo a −, cambiar la mejor respuesta). Ocultar por las
+   - revertir(): asiento inverso de lo que dio una referencia (quitar el voto, cambiarlo a −, cambiar la mejor respuesta), en la cuenta de la
+     persona que lo recibió (0256: lo votado pudo pasar a otra cuenta suya con una fusión). Ocultar por las
      reglas, borrar y volver a verse lo hacen los triggers de la base para cualquier camino (equipo, auto-ocultar, autor, apelación).
    - Entre cuentas que usaron el mismo dispositivo no hay puntos (votos ni «Me sirvió»): pts_mismo_dispositivo.
    - La cuenta oficial no es una persona: lo suyo no tiene autor (author_user_id null) y aquí no se suma nada sin persona.
@@ -22,9 +23,13 @@ export async function sumar(c: Q, userId: string | null, regla: Regla, ref: [str
   if (!userId) return 0;
   return (await c.query<{ n: number }>(`select pts_sumar($1::uuid, $2, $3, $4, $5, $6, $7) as n`, [userId, regla, ref[0], ref[1], obj?.kind ?? null, obj?.id ?? null, tab])).rows[0]!.n;
 }
+/* 29 nov (0256, M3 de la revisión de Fable de la 0254) · En la cuenta que RECIBIÓ el asiento, no en el autor de ahora: lo votado o la respuesta pudo
+   pasar a otra cuenta de la misma persona con una fusión (X vota la publicación de D, la fusión la pasa a H, X quita su voto: el asiento está en D).
+   pts_revertir_persona lo busca por su referencia en toda la persona (la cuenta en que terminó el autor y sus fusionadas, en cadena, en orden de id)
+   y lo revierte UNA vez (pts_revertir solo revierte el último asiento positivo de cada cadena). Guardián fusionSigueALaPersona. */
 export async function revertir(c: Q, userId: string | null, ref: [string, string], porque: "voto" | "cambio"): Promise<number> {
   if (!userId) return 0;
-  return (await c.query<{ n: number }>(`select pts_revertir($1::uuid, $2, $3, $4) as n`, [userId, ref[0], ref[1], porque])).rows[0]!.n;
+  return (await c.query<{ n: number }>(`select pts_revertir_persona($1::uuid, $2, $3, $4) as n`, [userId, ref[0], ref[1], porque])).rows[0]!.n;
 }
 const mismoDispositivo = async (c: Q, a: string, b: string, dev: string | null) =>
   (await c.query<{ s: boolean }>(`select pts_mismo_dispositivo($1::uuid, $2::uuid, $3::uuid) as s`, [a, b, dev])).rows[0]!.s;

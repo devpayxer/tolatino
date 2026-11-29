@@ -307,6 +307,10 @@ export async function meSirvio(userId: string, postId: string, commentId: string
     const cm = await comentarioTocable(c, userId, commentId);
     if (!cm || cm.post !== p.id || cm.parent) return no("Ese comentario ya no está.", "That comment is gone.");
     if (cm.autor === userId) return no("Marca la respuesta de un vecino, no la tuya.", "Mark a neighbor's answer, not yours.");
+    // 29 nov (0256 · LAUNCH 9b «Fusión 0254: lo que queda», (1)) · Ni la de su otra cuenta (la que To'Latino juntó con esta, en cadena: cuenta_que_queda
+    // de las dos es la misma): sería su propia respuesta, con sus +10. La base tampoco la deja (com_posts_mejor).
+    if ((await c.query<{ s: boolean | null }>(`select cuenta_que_queda($1::uuid) = cuenta_que_queda($2::uuid) as s`, [cm.autor, userId])).rows[0]?.s)
+      return no("Esa respuesta es de tu otra cuenta, la que To'Latino juntó con esta: marca la de un vecino.", "That answer is from your other account, the one To'Latino merged into this one: mark a neighbor's answer.");
     const antes = (await c.query<{ b: string | null }>(`select best_comment_id::text as b from com_posts where id = $1::bigint`, [p.id])).rows[0]!.b;
     if (antes === cm.id) return { ok: true as const, mejor: cm.id, nuevo: false, autor: cm.autor, body: p.body };
     await c.query(`update com_posts set best_comment_id = $2::bigint where id = $1::bigint`, [p.id, cm.id]);
