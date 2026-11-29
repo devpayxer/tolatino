@@ -129,7 +129,7 @@ export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo |
     db().query<{ monto: number; quien: string | null; rol: string | null; status: string; at: string }>(
       `select r.amount_cents as monto, u.first_name as quien, r.staff_role as rol, r.status, ${ISO("r.created_at")} as at from support_refunds r left join users u on u.id = r.staff_id where r.case_id = $1 order by r.id`, [c.id]),
     db().query<{ quien: string | null; action: string; before: unknown; after: unknown; reason: string | null; at: string }>(
-      `select u.first_name as quien, a.action, a.before, a.after, a.reason, ${ISO("a.at")} as at from audit_entries a left join users u on u.id::text = a.actor_id
+      `select u.first_name as quien, a.action, a.before, a.after, a.reason, ${ISO("a.at")} as at from audit_entries a left join users u on u.id = uuid_o_nulo(a.actor_id)
         where a.target_kind = 'support_case' and a.target_id = $1 order by a.at desc limit 20`, [c.num]),
     listaMacros(s, true),
     db().query<{ num: string }>(`select number as num from support_cases where merged_into_id = $1 order by id`, [c.id]),

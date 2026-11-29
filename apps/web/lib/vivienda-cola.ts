@@ -43,7 +43,7 @@ export async function datosCasoVivienda(c: Pool | PoolClient, kind: string, subj
   const L = (await c.query<{ frase: string; propiedad: string; at: string; quien: string }>(
     `select a.after->>'frase' as frase, coalesce(a.after->>'propiedad', '') as propiedad, a.at::text as at,
             coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), 'Alguien del negocio') as quien
-       from audit_entries a left join users u on u.id::text = a.actor_id
+       from audit_entries a left join users u on u.id = uuid_o_nulo(a.actor_id)
       where a.action = 'inm.vivienda_justa.frenada' and a.target_id = $1 and a.at > now() - interval '30 days' order by a.at desc limit 12`, [negocio])).rows;
   const x = (await c.query<{ n: number; adv: number }>(
     `select (select count(*)::int from audit_entries a where a.action = 'inm.vivienda_justa.frenada' and a.target_id = $1 and a.at > now() - interval '30 days') as n,

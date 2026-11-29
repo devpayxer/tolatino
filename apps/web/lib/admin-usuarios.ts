@@ -88,7 +88,7 @@ export async function listaUsuarios(s: Staff, f: FiltrosUsr) {
       `select (select count(*)::int from users u where ${cab}) as n,
               (select count(distinct b.owner_user_id)::int from businesses b join users u on u.id = b.owner_user_id where b.status <> 'merged' and ${cab}) as duenos,
               (select count(*)::int from (select u.id from users u where u.status in ('muted', 'suspended', 'banned') and cuenta_estado(u.status, u.status_until) <> 'active' and ${cab}
-                                           union select u.id from users u join sanctions x on x.target_kind = 'user' and x.target_id = u.id::text and x.kind = 'adv' and x.lifted_at is null where ${cab}) z) as sanc`, [s.cities]),
+                                           union select u.id from users u join sanctions x on x.target_kind = 'user' and u.id = uuid_o_nulo(x.target_id) and x.kind = 'adv' and x.lifted_at is null where ${cab}) z) as sanc`, [s.cities]),
   ]);
   return { filas: filas.rows.map((x) => ({ ...x, phone: telefonoBonito(x.phone) })), total: (total ? total.rows[0]?.n : k.rows[0]?.n) ?? 0, cab: k.rows[0] ?? { n: 0, duenos: 0, sanc: 0 } };
 }
@@ -154,7 +154,7 @@ export async function usuario360(s: Staff, id: string) {
          from sensitive_changes c left join users a on a.id = c.requested_by where c.target_kind = 'user' and c.target_id = $1 order by c.created_at desc limit 10`, [id]),
     db().query<{ action: string; before: unknown; after: unknown; reason: string | null; at: string; quien: string | null }>(
       `select e.action, e.before, e.after, e.reason, e.at, nullif(trim(coalesce(a.first_name, '') || ' ' || coalesce(a.last_name, '')), '') as quien
-         from audit_entries e left join users a on a.id::text = e.actor_id
+         from audit_entries e left join users a on a.id = uuid_o_nulo(e.actor_id)
         where e.actor_kind = 'staff' and ((e.target_kind = 'user' and e.target_id = $1) or (e.target_kind = 'session' and e.after->>'user' = $1)) order by e.at desc limit 30`, [id]),
     db().query<{ id: string; name: string; status: string }>(`select id, name, status from cities where status <> 'off' order by (status = 'on') desc, name`),
   ]);

@@ -18,7 +18,7 @@ type H = { id: string; number: string; business_id: string; city_id: string; use
 export async function pausarPorAyuda(c: PoolClient, h: H, actor: { kind: "user" | "staff"; id: string }): Promise<string | null> {
   const o = (await c.query<{ kind: string; item: string | null; cat: string; nombre: string | null }>(
     `select o.kind, o.details->>'item_id' as item, b.category_id as cat, coalesce(o.details#>>'{item,es}', i.name->>'es') as nombre
-       from help_requests x join operations o on o.id = x.operation_id join businesses b on b.id = x.business_id left join items i on i.id::text = o.details->>'item_id'
+       from help_requests x join operations o on o.id = x.operation_id join businesses b on b.id = x.business_id left join items i on i.id = entero_o_nulo(o.details->>'item_id')
       where x.id = $1::bigint`, [h.id])).rows[0];
   if (!o) return null;
   const motivo = `${MARCA_PAUSA} (${h.number}): posible estafa.`;
@@ -49,7 +49,7 @@ export async function pausarPorAyuda(c: PoolClient, h: H, actor: { kind: "user" 
 export async function reanudarPausa(c: PoolClient, helpId: string, staffId: string, motivo: string): Promise<string | null> {
   const h = (await c.query<{ number: string; business_id: string; city_id: string; kind: string | null; ref: string | null; cat: string; nombre: string | null }>(
     `select h.number, h.business_id, h.city_id, h.paused_kind as kind, h.paused_ref as ref, b.category_id as cat,
-            case when h.paused_kind = 'item' then (select i.name->>'es' from items i where i.id::text = h.paused_ref) else 'Pedir fecha e inscripciones' end as nombre
+            case when h.paused_kind = 'item' then (select i.name->>'es' from items i where i.id = entero_o_nulo(h.paused_ref)) else 'Pedir fecha e inscripciones' end as nombre
        from help_requests h join businesses b on b.id = h.business_id where h.id = $1::bigint and h.paused_at is not null and h.unpaused_at is null for update of h`, [helpId])).rows[0];
   if (!h || !h.kind || !h.ref) return null;
   await c.query(`update help_requests set unpaused_at = now(), updated_at = now() where id = $1::bigint`, [helpId]);
@@ -75,7 +75,7 @@ export async function reanudarPausa(c: PoolClient, helpId: string, staffId: stri
 export async function sancionarPorAyuda(c: PoolClient, helpId: string, staffId: string, motivo: string): Promise<string | null> {
   const h = (await c.query<{ number: string; business_id: string; city_id: string; kind: string | null; ref: string | null; nombre: string | null }>(
     `select h.number, h.business_id, h.city_id, h.paused_kind as kind, h.paused_ref as ref,
-            case when h.paused_kind = 'item' then (select i.name->>'es' from items i where i.id::text = h.paused_ref) when h.paused_kind = 'svc' then 'Pedir fecha e inscripciones' end as nombre
+            case when h.paused_kind = 'item' then (select i.name->>'es' from items i where i.id = entero_o_nulo(h.paused_ref)) when h.paused_kind = 'svc' then 'Pedir fecha e inscripciones' end as nombre
        from help_requests h where h.id = $1::bigint for update`, [helpId])).rows[0];
   if (!h) return null;
   const razon = `Retirado por To'Latino (${h.number}): ${motivo}`.slice(0, 300);

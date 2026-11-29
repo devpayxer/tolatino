@@ -39,7 +39,7 @@ export const conEstimado = (rubro: string | null | undefined, k: string | null |
 type Op = { id: string; numero: string; biz: string; city: string; cat: string; uid: string; status: string; detail: string | null; det: { rubro?: string; svcId?: string } | null; sub: number; k: string | null; a: { cred?: boolean; free?: boolean } | null };
 const SEL = `select o.id::text, o.number as numero, o.business_id as biz, o.city_id as city, b.category_id as cat, o.user_id::text as uid, o.status, o.status_detail as detail, o.details as det,
                     o.subtotal_cents as sub, i.svc_kind as k, i.svc_attrs as a
-               from operations o join businesses b on b.id = o.business_id left join items i on i.id::text = o.details->>'svcId'
+               from operations o join businesses b on b.id = o.business_id left join items i on i.id = entero_o_nulo(o.details->>'svcId')
               where o.kind = 'appointment'`;
 
 /* Lo reservado que cuenta y lo que se descuenta si aprueba algo (diseño totals): diagnóstico y visita se cobran (y se

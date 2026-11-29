@@ -4177,6 +4177,72 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       la columna de texto es polimórfica (guarda uuid, bigint o texto según `*_kind`) y no se puede convertir sin perder filas; con cada lado indexado el
       plan de unión usa el índice de la columna de texto, pero `users`/`audit_entries` unidas por `u.id::text = a.actor_id` pueden elegir una unión hash que lee `users`
       entera: medir con `scripts/carga` a 1M de cuentas y, si pesa, cambiar la unión a `u.id = a.actor_id::uuid` solo donde el `actor_kind` garantiza uuid.
+      _hecho (29 nov, Sonnet):_ **(2) medido y cambiado: sí pesaba.** Medida en una base propia con 1 M de cuentas (`users`), 1,5 M de auditorías, 200 mil
+      publicaciones, 400 mil comentarios, 300 mil fotos, 200 mil casos de cola (3 400 abiertos) y 50 mil disputas (el disco de la máquina de pruebas no dio
+      para los 5 M de comentarios del generador de la Comunidad: lo que depende de la tabla grande es lineal y se dice abajo); `EXPLAIN (ANALYZE, BUFFERS)`
+      y el código real de `listaCasos` (jiti, como `scripts/carga`), antes y después, mismos datos. **Lo que midió el plan:** `u.id::text = a.actor_id` NO
+      puede buscar por la llave primaria de `users`: cuando la unión es de pocas filas elige un recorrido entero de `users` por cada búsqueda (155 ms con
+      1 M, en paralelo) y cuando es de muchas, un hash o merge que ordena `users` y `audit_entries` enteras. Por forma:
+      (A) auditoría ⟕ users (`Auditoría` del Super Admin, `order by at desc limit 50`): **4 054 ms → 0,9 ms** (merge join que ordenaba 1 M de cuentas y
+      1,5 M de auditorías; solo con la función bajaba a 2 817 ms porque `audit_entries` no tenía índice por fecha: 142 ms de recorrido entero SIN la unión);
+      la auditoría de un caso o de una cuenta (`target_id = …` + users): 250 ms (hash sobre `users` entera) → 0,26 ms.
+      (B) colas (`x.id::text = q.subject_id` en ~25 subconsultas de `lib/admin-colas.ts`, una por tipo de caso, cada una un recorrido entero de su tabla por
+      fila de la página; la de `users` y las de `com_posts`/`com_comments` las peores): `listaCasos` con 3 400 abiertos y 50 casos por página, p50 de 5 vueltas:
+      todas las colas **8 272 → 171 ms**, repUsr (usuarios) **12 070 → 108 ms**, rep (publicaciones y comentarios) **2 462 → 100 ms**, disputa **1 078 → 62 ms**.
+      El resto (100–170 ms) ya no es la llave: es ordenar los 3 400 abiertos por su plazo (`cfg_int` y la subconsulta del ticket por fila). Con una cola
+      abierta de cientos, el costo de la llave era el mismo (50 búsquedas por página), no se movía con la cola.
+      (C) el nombre de quien hizo cada cosa en la línea de tiempo de un pedido o de una reserva (`pedidos.ts:174`, `reservas.ts:662`; también el cliente ve
+      esa línea): 155 ms POR EVENTO (3 100 ms con 20 eventos) → **0,04 ms** cada uno (0,7 ms los 20).
+      (D) foto → su dueño (`media m join com_posts p on p.id::text = m.owner_id`; también las de `operations`, `help_requests`, `support_cases`, que son las
+      rutas de las fotos privadas y la purga): 55 ms con 200 mil publicaciones (lineal: ~270 ms con 1 M, más con `operations`) → **0,2 ms**.
+      (E) la llave que sale de un jsonb (`i.id::text = o.details->>'svcId'`, estimados, ayuda de estafa, inscripciones): 221 ms con 1 M de items (tabla de la
+      misma forma, no la real) → **2,1 ms**. (F) Usuarios › «con sanción» (`users u join sanctions x on x.target_id = u.id::text`): 143 → 75 ms con 20 mil
+      advertencias vigentes (ahora crece con las sanciones, no con las cuentas).
+      **Lo que se hizo, y en qué se aparta de lo pedido:** en vez de `u.id = a.actor_id::uuid` con el filtro de tipo, el texto se convierte con dos
+      funciones nuevas (migración **0252**: `uuid_o_nulo(text)` y `entero_o_nulo(text)`, `language sql immutable` sin `strict`: devuelven la llave o NULL, NUNCA
+      error; espejo de `uuidONulo` / `enteroONulo` de `lib/llave-sql.ts`) y la unión es `u.id = uuid_o_nulo(a.actor_id)`; Postgres las deja en línea y busca por
+      la llave primaria (comprobado en el plan: `Index Cond: (id = CASE WHEN (a.actor_id ~ …) THEN … END)`). Razón: el `actor_kind` no garantiza el formato
+      (la base no tiene un check que lo diga, y hay cientos de escritores) y un `::uuid` a pelo falla con «invalid input syntax» en la primera fila de
+      otro tipo si Postgres evalúa la conversión antes que el filtro; con la función una fila `system` con texto que no es uuid da NULL (probado). Y el índice
+      `audit_entries_at_idx (at desc)` (misma 0252, dentro de la transacción como la 0233 y la 0235: ~1 s con 1,5 M de filas; con la tabla grande de verdad,
+      la vía `concurrently` de 9o). 66 usos en 30 archivos: las auditorías de Super Admin (`Auditoria.tsx`, `admin-negocios`, `admin-catalogo`,
+      `compa/admin-compa`, `config`, `vivienda-cola`, `acciones-analitica`, `admin-usuarios`, `soporte-equipo`, `sistema/flags`), las colas (`admin-colas`,
+      `colas`, `acciones-colas`, `ninos-privado`, `fotos-privadas`, `sistema/vidrio`), la línea de tiempo (`pedidos`, `reservas`), las fotos y su dueño
+      (`moderacion`, `apelaciones`, `repartidor-barrido`, `api/entrega/foto`, `api/ayuda/foto`), el jsonb (`estimados`, `ayuda-estafa`, `inscripciones`,
+      `resenas`), `rsvp` (favoritos) y `admin-analitica` / `admin-confianza` (sanciones). **No se cambió** lo que RECORRE la llave y busca por el índice de la
+      columna de texto (`m.owner_id = e.id::text`, `x.target_id = p.id::text`, `q.ref_id = s.id::text`: unos 95 sitios; 25 publicaciones con su foto, 0,3 ms) ni
+      lo que la misma unión ya acota por otra llave (`ruta.ts`, `respuesta-auto.ts`, `resenas.ts`, `noche-publico.ts`: excepciones con su motivo en el guardián).
+      **Guardián `llaveSinTexto`** (`guardianes/run.mjs`): ninguna `alias.id::text = otra columna / ->> de un jsonb` en `apps/web` fuera de esas excepciones; las
+      dos funciones siguen `immutable`, sin `strict` y con su CASE de validación; `audit_entries_at_idx` existe; y al menos 40 usos (si no, se revirtió).
+      Al revés: `alrevesLlaveSinTexto` (16 casos, en `pruebas/reparto-alreves.json`). La forma «al revés» de escribirla (`col = x.id::text` donde x es la tabla
+      que se sondea, p. ej. `join users u … x.target_id = u.id::text` del conteo de Usuarios) la mira el guardián solo en cast-primero: esa se ve al medir.
+      Verificado sobre lo servido (base propia, :3480): tipos limpios, guardianes completos, textos, `alrevesLlaveSinTexto` 16/16 y `alrevesSinTextoEnLlave` 10/10,
+      26 pruebas de punta a punta de lo tocado en verde (1 500 comprobaciones: Colas, Auditoría, Usuarios, Soporte, fotos privadas, favoritos, patrocinio y
+      dinero), capturas de Colas, Sistema › Auditoría y Usuarios 360° en teléfono (390) y escritorio (1360); una fila de auditoría `system` con texto que no
+      es uuid y un caso de cola con `subject_id` que no es llave: salen NULL, sin error. No corrió la punta a punta entera ni el «al revés» entero.
+      Presupuesto: Colas, la línea de tiempo y las fotos privadas no tienen uno escrito (Contenido y Usuarios, 80 ms; Analítica, 300 ms): la línea de tiempo y
+      las fotos quedan en el orden de 1 ms; Colas queda sobre 80 ms por el orden por plazo (abajo). Sin `docs/ayuda/` nueva: no cambia lo que hace ninguna
+      función, solo cómo la busca la base. Sensible (auditoría, colas, fotos privadas): la revisa un modelo distinto del que lo escribió.
+- [ ] **→ 9b** · **Llaves de texto (0252): lo que dejó la revisión de Opus (29 nov, de 7fe2ab8; sube sin esto).** Hecho en la misma revisión: (M1)
+      `barrerRecordatoriosEvt` (`rsvp.ts`) vuelve a `f.target_id = e.id::text` (parte de las fechas de mañana y busca por `favorites_objetivo_idx`; con
+      `entero_o_nulo` leía todos los favoritos de eventos cada minuto); (M2) las dos funciones aceptan exactamente la forma de `id::text` (uuid en
+      minúsculas, entero sin signo ni ceros a la izquierda y con tope): solo une lo que la unión vieja unía; (M3) el motivo de no ser `strict`, corregido;
+      (M4) el guardián `llaveSinTexto` fija las dos expresiones (al revés: sin tope, con ceros, con mayúsculas, sin anclas). Queda (M5): (a) el guardián
+      exige `alias.id`; `pr.media_id::text = q.subject_id` y `pl.item_id::text = …->>'item_id'` (cinco sitios así se arreglaron aquí) pasan sin aviso, y
+      quedan `admin-contenido.ts:122` (`h.user_id::text = y.uid`, contra `com_hosts`, pequeña) y `viajes.ts:636` (`s.run_id::text = o.details->>'run'`,
+      acotada por `operation_id`); tampoco ve `cast(x.id as text)`, `::varchar`, `= lower(col)` ni la forma texto-primero con la tabla sondeada; (b) las
+      excepciones casan por archivo y trozo de texto, no por la condición que acota (una cuarta copia en `noche-publico.ts` sin `e.business_id = …`
+      pasaría); (c) en la base, fuera de `apps/web`: `content_reports_user_stats` (0159) hace `p.id::text = new.target_id` sin otra llave y recorre
+      `com_posts` entera en CADA reporte que entra (medir y pasarla a `entero_o_nulo` en una migración); `appeals_antes` (0196, acotada por autor o
+      por quien subió la foto) y la vista `evt_analitica_dia` (0137), a mirar.
+- [ ] **→ 9b** · **Llaves de texto, lo que quedó fuera del punto (2) (29 nov, Sonnet):** (a) Colas queda en 100–170 ms con 3 400 abiertos (presupuesto de
+      Super Admin: 80): ordenar los abiertos por plazo evalúa `cfg_int` por fila y la subconsulta del ticket; un plazo ya calculado por caso (o el orden
+      con el índice) lo baja; medir con `scripts/carga` cuando haya un generador de colas. (b) `notifications` no tiene índice por `(ref_kind, ref_id)` salvo
+      el de campañas: `evt-cambios.ts:416` (`not exists … n.ref_kind = 'evt_cambio' and n.ref_id = x.id::text`) recorre la tabla más grande de la base en
+      cada vuelta del barrido; visto, NO medido (no es el cast: es el índice que falta). (c) No se generaron los 5 M de comentarios ni 1 M de publicaciones
+      (disco): (D) y (B) con `com_comments` son lineales con la tabla; `scripts/carga/comunidad-1m.mjs` no crea auditorías ni colas: los generadores nuevos
+      de esta medida no quedaron en el repo (eran SQL de una vez); si se quiere repetir en el CI, un `colas-1m.mjs`. (d) El índice `audit_entries_at_idx`
+      va a la lista de 9o «Índices sobre tablas grandes en producción» (vía `concurrently` con la tabla llena).
 - [x] **→ 9b** · **Fusión 0244: lo que dejó la tercera revisión de Fable (29 nov, de 922ff2d; sube sin esto):** (M1) el reporte «coi» que abre sola la reseña del dueño a su negocio que se quedó en la fusionada va a nombre de quien aprobó la fusión: no da puntos ni avisa, pero cuenta en su cupo personal de 10 reportes al día (`reportar-contenido.ts:14`, `moderacion.ts:52`) y sale como suyo en su archivo y en la cola («reportó: …»): una marca de origen (`by_system`) que esos conteos excluyan. (M2) la purga borra del almacén las fotos de cada fusionada ANTES de la transacción (`purgar.ts` ~153-158), como ya hacía con la cuenta principal: si la persona restaura su cuenta entre la comprobación previa y el candado, pierde también las fotos de sus fusionadas sin purga: repetir «sigue vencida» justo antes de `fotosFuera` o borrar del almacén después del commit con lista guardada. (M3) se neutraliza lo que D le dio a lo de H (votos `counted = false`, «útil»), no lo que H le dio a lo de D que se quedó en la fusionada: el mismo tratamiento en sentido inverso. (M4) lo guardado por el teléfono de la fusionada (`otp_codes`) no entra en su purga (la fusión vacía su teléfono; no se puede purgar por un número que pudo quedar libre): depende de la retención propia (7 días); decirlo en la ayuda o purgar por el teléfono anotado en la fusión. (M5, ventana del despliegue) la app anterior que purga una cuenta durante el despliegue no purga sus fusionadas y la nueva ya no la vuelve a leer: un barrido de «purgadas con fusionadas sin purgar» lo cerraría (dicho en el `-- compatible:` de la 0244). Y la transacción de la purga ahora es (1 + fusionadas) cuentas: no se midió con una fusionada grande. M5 y la medida siguen en la línea de abajo.
       _hecho (29 nov, Opus):_ migración **0246**. (M1) `content_reports.by_system` (boolean, falso por omisión): el «coi» de la fusión lo lleva en
       verdadero (reporter_user_id sigue siendo quien la aplicó: no puede quedar vacía y deja rastro); los tres cupos que cuentan reportes de una persona

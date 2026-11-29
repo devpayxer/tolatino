@@ -184,7 +184,7 @@ export async function negocio360(s: Staff, id: string) {
       `select n.text, u.first_name as quien, n.at from admin_notes n left join users u on u.id = n.by_staff where n.target_kind = 'business' and n.target_id = $1 order by n.at desc limit 20`, [id]),
     db().query<{ action: string; before: unknown; after: unknown; reason: string | null; at: string; quien: string | null; actor_kind: string }>(
       `select a.action, a.before, a.after, a.reason, a.at, coalesce(nullif(trim(coalesce(u.first_name,'') || ' ' || coalesce(left(u.last_name,1),'')), ''), 'Sistema') as quien, a.actor_kind
-         from audit_entries a left join users u on u.id::text = a.actor_id
+         from audit_entries a left join users u on u.id = uuid_o_nulo(a.actor_id)
         where a.target_kind = 'business' and a.target_id = $1 and a.actor_kind = 'staff' order by a.at desc limit 6`, [id]),
     db().query<{ id: string; queue: string; opened_at: string; status: string }>(
       `select id::text, queue, opened_at, status from queue_items where business_id = $1 order by status = 'open' desc, opened_at desc limit 10`, [id]),

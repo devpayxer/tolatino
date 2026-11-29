@@ -88,7 +88,7 @@ export async function confianza(s: Staff) {
     db().query<{ id: string; uid: string; quien: string; kind: Sancion; reason: string; at: string; hasta: string | null; ciudad: string | null; apelada: string | null }>(
       `select s.id::text, u.id::text as uid, ${N("u")} as quien, s.kind, s.reason, s.starts_at as at, s.ends_at as hasta, ci.name as ciudad,
               (select a.number || ' · ' || a.status from appeals a where a.sanction_id = s.id) as apelada
-         from sanctions s join users u on u.id::text = s.target_id left join cities ci on ci.id = u.home_city_id
+         from sanctions s join users u on u.id = uuid_o_nulo(s.target_id) left join cities ci on ci.id = u.home_city_id
         where s.target_kind = 'user' and s.lifted_at is null and (s.ends_at is null or s.ends_at > now()) and ${CIUDAD("u.home_city_id", 1)}
         order by s.starts_at desc limit 50`, [c]),
     db().query<{ id: string; regla: string; detalle: string; at: string; uid: string | null; quien: string | null; caso: string | null; abierto: boolean }>(

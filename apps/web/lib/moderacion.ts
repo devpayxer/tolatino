@@ -179,7 +179,7 @@ export async function revisarTextoSuelto(c: Q, x: { texto: string; autor: string
 export async function revisarFotosCom(postId: string): Promise<{ revision: number }> {
   const R = await reglasMod();
   const F = (await db().query<{ id: string; url: string; autor: string | null; ciudad: string; veredicto: boolean }>(
-    `select m.id::text, m.url, m.uploaded_by::text as autor, p.city_id as ciudad, (m.rev_at is not null and m.rev_llave is null) as veredicto from media m join com_posts p on p.id::text = m.owner_id
+    `select m.id::text, m.url, m.uploaded_by::text as autor, p.city_id as ciudad, (m.rev_at is not null and m.rev_llave is null) as veredicto from media m join com_posts p on p.id = entero_o_nulo(m.owner_id)
       where m.owner_kind = 'com_post' and m.owner_id = $1 and m.status = 'review'
         and not exists (select 1 from mod_flags f where f.target_kind = 'media' and f.target_id = m.id::text)`, [postId])).rows;
   let revision = 0;

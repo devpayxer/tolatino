@@ -28,7 +28,7 @@ export async function abrirVidrio(s: Staff, x: { foto?: string; ayuda?: string }
   if (m.length < 10) return { ok: false, msg: { es: "Escribe por qué necesitas verla (al menos 10 letras).", en: "Write why you need to see it (at least 10 letters)." } };
   const fila = (x.foto && /^[0-9a-f-]{36}$/.test(x.foto)
     ? await db().query<{ id: string; city: string | null; salud: boolean }>(
-      `select h.id::text, h.city_id as city, b.category_id = 'NEG-SALUD' as salud from media m join help_requests h on m.owner_kind = 'help' and h.id::text = m.owner_id
+      `select h.id::text, h.city_id as city, b.category_id = 'NEG-SALUD' as salud from media m join help_requests h on m.owner_kind = 'help' and h.id = entero_o_nulo(m.owner_id)
          join businesses b on b.id = h.business_id where m.id = $1::uuid and m.private and m.status = 'visible'`, [x.foto])
     : x.ayuda && /^\d{1,18}$/.test(x.ayuda)
       ? await db().query<{ id: string; city: string | null; salud: boolean }>(`select h.id::text, h.city_id as city, b.category_id = 'NEG-SALUD' as salud from help_requests h join businesses b on b.id = h.business_id where h.id = $1::bigint`, [x.ayuda])

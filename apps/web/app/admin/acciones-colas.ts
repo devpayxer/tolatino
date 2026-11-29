@@ -842,7 +842,7 @@ export async function verNinoCaso(id: string, texto: string): Promise<ResAdm> {
   const m = motivoOk(texto);
   if (m.length < 10) return no("Escribe para qué necesitas verlos (10 letras o más).");
   const q = (await (await import("@/lib/db")).db().query<{ op: string; city: string }>(
-    `select h.operation_id::text as op, q.city_id as city from queue_items q join help_requests h on h.id::text = q.subject_id
+    `select h.operation_id::text as op, q.city_id as city from queue_items q join help_requests h on h.id = entero_o_nulo(q.subject_id)
       where q.id = $1::bigint and q.queue = 'cuidado' and q.status = 'open' and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[]))`, [String(id ?? ""), s.cities])).rows[0];
   if (!q) return no("Ese caso ya no está abierto.");
   const n = await (await import("@/lib/ninos-privado")).leerNino(q.op, { cola: String(id) });

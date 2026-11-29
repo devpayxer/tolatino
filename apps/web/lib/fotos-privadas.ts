@@ -148,7 +148,7 @@ export async function permisoFotoPrivada(q: Q, id: string, quien: { userId: stri
     `with ${LADOS}
      select q.queue as cola, q.city_id as ciudad, q.subject_kind as kind, q.subject_id as ref,
             (q.subject_kind = 'help_request' and exists (select 1 from help_requests h join businesses b on b.id = h.business_id
-                                                          where h.id::text = q.subject_id and b.category_id = 'NEG-SALUD')) as salud
+                                                          where h.id = entero_o_nulo(q.subject_id) and b.category_id = 'NEG-SALUD')) as salud
        from queue_items q
       where q.status = 'open' and (
             (q.queue = any($2::text[]) and q.subject_kind = 'help_request' and q.subject_id in (select h.id::text from help_requests h where h.operation_id in (select op from lado where op is not null)))
