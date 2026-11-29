@@ -5,6 +5,9 @@
      node pruebas/correr.mjs --grupo fase6         un grupo (fase1 … fase8, varios, alreves); --grupo fase6,fase7 varios
      node pruebas/correr.mjs --todas               todas (orden9a): primero las al revés, luego fase por fase
      node pruebas/correr.mjs --lista               los grupos y lo que tiene cada uno
+     node pruebas/correr.mjs --limpiar             29 nov · borra SOLO lo que seguro no se usa en el tmpdir (copias de referencia /tmp/tolatino-alreves-ref-*
+                                                   sin corredor vivo y carpetas /tmp/tolatino-alparar-* de hace más de 1 h) y dice lo que borró; nunca
+                                                   toca bases, volúmenes ni worktrees
    Opciones:
      --servir             antes, construye y sirve (bash pruebas/servir/servir.sh completo)
      --desde <nombre>     empieza en esa (para retomar una corrida larga)
@@ -40,6 +43,9 @@ const ARBOL = createRequire(import.meta.url)("./lib/arbol.cjs");
 /* 22 nov · Revisión del CI (A3) · El diario de restauración POR ÁRBOL (en la carpeta de git de esta copia, fuera del árbol): candado de la corrida
    al revés de este árbol y lo que cada suite escribe, anotado antes de escribirlo. Guardián alrevesSeguroSembrado. */
 const DIARIO = createRequire(import.meta.url)("./lib/diario.cjs");
+/* 29 nov · El disco se mira ANTES de empezar (pruebas/lib/disco.cjs: el mínimo medido y su porqué; el 29 nov la copia de referencia del árbol cayó con
+   ENOSPC tras 130 s de guardianes, con 900 MB libres y una copia de ~950 MB). Guardián discoLibreAntesDeEmpezar. */
+const DISCO = createRequire(import.meta.url)("./lib/disco.cjs");
 const SALIDA = resolve(process.env.PRUEBAS_SALIDA || join(tmpdir(), "tolatino-pruebas"));
 const RES = join(SALIDA, "res");
 const args = process.argv.slice(2);
@@ -66,6 +72,8 @@ if (flag("--cerrar-diario")) {
   for (const f of ["corrida.json", "diario.jsonl", "originales", "apartados"]) if (existsSync(join(d, f))) renameSync(join(d, f), join(c, f));
   console.log(`diario del árbol cerrado (guardado en ${c})`); process.exit(0);
 }
+/* 29 nov · --limpiar: lo único que este corredor borra a petición. Solo copias de referencia sin proceso vivo y carpetas «alparar» viejas del tmpdir. */
+if (flag("--limpiar")) { for (const l of DISCO.limpiar().lineas) console.log(l); process.exit(0); }
 if (flag("--lista") || !args.length) {
   for (const g of grupos) { const ts = catalogo.filter((t) => t.grupo === g); console.log(`${g} (${ts.length}): ${ts.map((t) => t.nombre).join(" ")}`); }
   console.log(`\n${catalogo.length} pruebas. Uso: node pruebas/correr.mjs <nombre…> | --grupo <g> | --todas`);
@@ -120,6 +128,14 @@ const TIEMPO = Number(opt("--tiempo") ?? 25) * 60_000;
 /* 22 nov · Revisión del CI (B2) · --comprobar: solo resuelve la selección (un nombre que no existe ya salió con 2 arriba) y sale, sin correr nada,
    sin servidor y sin candado. Lo usa «cambios» en el CI para parar una dirigida con un nombre mal escrito antes de arrancar los carriles. */
 if (flag("--comprobar")) { console.log(`✓ --comprobar: ${sel.length} prueba(s) existen: ${sel.map((t) => t.nombre).join(" ")}`); process.exit(sel.length ? 0 : 2); }
+
+/* 29 nov · El disco, ANTES de empezar nada (ni guardianes, ni la copia de referencia, ni servir): donde escribe el carril «al revés» (la copia del árbol
+   en el tmpdir) y $PRUEBAS_SALIDA. Si falta, se niega con qué ocupa espacio y cómo liberarlo; no borra nada solo (para eso, --limpiar). */
+{
+  const d = DISCO.comprobar({ raiz: RAIZ, conCopia: sel.some((t) => t.carril === "alreves"), salida: SALIDA });
+  if (!d.ok) { console.error(`✗ ${d.mensaje}`); process.exit(2); }
+  console.log(DISCO.linea(d));
+}
 
 /* Playwright: el del repo si lo hay; si no, el global (npm root -g). */
 let NODE_PATH = process.env.NODE_PATH ?? "";
@@ -233,6 +249,9 @@ const vigia = {
     } catch (e) { console.log(`  ✗ no se pudo restaurar al parar: ${String(e?.message ?? e).slice(0, 200)} (el diario queda abierto)`); }
     /* La copia de referencia se quita salvo que tenga apartados (archivos nuevos que alguien debe mirar) o que el árbol no haya vuelto (el próximo arranque la necesita). */
     if (this.dir && this.diario && !existsSync(join(this.dir, "apartados")) && !existsSync(join(this.diario, "corrida.json"))) try { rmSync(this.dir, { recursive: true, force: true }); } catch { /* nada */ }
+    else if (this.dir && existsSync(this.dir)) console.log(existsSync(join(this.dir, "apartados"))
+      ? `  copia de referencia conservada en ${this.dir} porque tiene «apartados» (archivos nuevos de una suite que alguien debe mirar); --limpiar NO la toca: mírala y quítala a mano: rm -rf ${JSON.stringify(this.dir)}`
+      : `  copia de referencia conservada en ${this.dir} (el diario sigue abierto); cuando este corredor haya salido: node pruebas/correr.mjs --limpiar`);
   },
   async empezar(rs) {
     this.empezado = true;
@@ -244,9 +263,13 @@ const vigia = {
     try {
       this.ini = ARBOL.huella(RAIZ);
       this.dir = mkdtempSync(join(tmpdir(), "tolatino-alreves-ref-"));
+      writeFileSync(join(this.dir, DISCO.ARCHIVO_PID), String(process.pid)); // de quién es: --limpiar solo borra la de un corredor que ya no corre
       ARBOL.copiar(RAIZ, this.ini, this.dir);
       console.log(`  árbol del carril: huella ${this.ini.digest.slice(0, 16)} (${this.ini.archivos.size} archivos, ${this.ini.vacias.length} carpetas vacías) · copia de referencia en ${this.dir}`);
-    } catch (e) { this.cortado = `no se pudo tomar la huella del árbol: ${String(e?.message ?? e).slice(0, 200)}`; rs.push(rojaDelCarril("arbol-inicio", this.cortado)); }
+    } catch (e) {
+      this.cortado = `no se pudo tomar la huella del árbol: ${String(e?.message ?? e).slice(0, 200)}`; rs.push(rojaDelCarril("arbol-inicio", this.cortado));
+      if (this.dir) try { rmSync(this.dir, { recursive: true, force: true }); } catch { /* nada */ } // una copia a medias en un disco lleno no sirve a nadie
+    }
   },
   /* Tras cada suite: la huella contra la inicial. */
   despues(t, r) {
@@ -269,7 +292,12 @@ const vigia = {
     if (!this.empezado) return;
     if (this.cortado) { console.log(`  ✗ carril «al revés» cortado: ${this.cortado}`); }
     else { rs.push(await pasadaReal("final")); this.cerrar(); }
-    if (this.dir && !existsSync(join(this.dir, "apartados"))) try { rmSync(this.dir, { recursive: true, force: true }); } catch { /* nada */ }
+    /* 29 nov · La copia de referencia (~950 MB) se quita SIEMPRE al terminar (bien o mal: lo nuevo que dejó una suite ya queda en «apartados», no hace
+       falta ella para diagnosticar, y dejarla llenaría más el disco que ya falló); solo se conserva si tiene «apartados», y entonces se dice la orden exacta. */
+    if (this.dir && existsSync(this.dir)) {
+      if (existsSync(join(this.dir, "apartados"))) console.log(`  copia de referencia CONSERVADA en ${this.dir} porque tiene «apartados» (archivos nuevos de una suite que alguien debe mirar); --limpiar NO la toca: mírala y quítala a mano: rm -rf ${JSON.stringify(this.dir)}`);
+      else try { rmSync(this.dir, { recursive: true, force: true }); } catch { /* nada */ }
+    }
   },
 };
 const rojaDelCarril = (nombre, error) => { console.log(`✗ ${nombre.padEnd(16)}    0 ✓     0 s  · ${error}`); return { nombre, grupo: "alreves", ok: false, codigo: null, checks: 0, malas: 1, seg: 0, error, salida: null }; };
