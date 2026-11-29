@@ -2,12 +2,13 @@
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const fs = require('fs'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
-// 29 nov · com_votes_antes: su última definición es la de la 0244 (antes la 0240; el guardián lee la última).
-const M8 = 'packages/db/migrations/0098_hilo_votos_encuestas.sql', M44 = 'packages/db/migrations/0244_fusion_sigue_a_la_persona.sql', H = 'apps/web/lib/comunidad-hilo.ts';
+// 29 nov · com_votes_antes: el guardián lee su última definición (0240 → 0244 → 0246…); el defecto se inyecta en el archivo que la tiene hoy.
+const { archivoUltimaFn } = require('../lib/ultima-fn.cjs');
+const M8 = 'packages/db/migrations/0098_hilo_votos_encuestas.sql', MV = archivoUltimaFn('com_votes_antes'), H = 'apps/web/lib/comunidad-hilo.ts';
 const casos = [
   ['votoUnico', 'packages/db/migrations/0097_comunidad_base.sql', '  primary key (target_kind, target_id, user_id)\n);', '  id bigint\n);'],
-  ['votoUnico', M44, "if autor = new.user_id then raise exception 'lo propio no se vota'; end if;", ''],
-  ['votoUnico', M44, "new.counted := not exists (select 1 from com_votes o where o.target_kind = new.target_kind and o.target_id = new.target_id and o.device = new.device and o.user_id <> new.user_id);", 'new.counted := true;'],
+  ['votoUnico', MV, "if autor = new.user_id then raise exception 'lo propio no se vota'; end if;", ''],
+  ['votoUnico', MV, "new.counted := not exists (select 1 from com_votes o where o.target_kind = new.target_kind and o.target_id = new.target_id and o.device = new.device and o.user_id <> new.user_id);", 'new.counted := true;'],
   ['votoUnico', M8, "  if tg_op in ('UPDATE', 'DELETE') and old.counted then", "  if tg_op in ('UPDATE', 'DELETE') then"],
   ['votoUnico', H, '    if (t.autor === userId) return no("Lo tuyo lo votan los demás.", "Others vote on your posts.");\n', ''],
   ['votoUnico', 'apps/web/app/admin/acciones-comunidad.ts', '"use server";', '"use server";\nconst q = `insert into com_votes (target_kind, target_id, user_id, v) values ($1, $2, $3, 1)`;'],
