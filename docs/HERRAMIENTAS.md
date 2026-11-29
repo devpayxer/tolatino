@@ -98,3 +98,8 @@ SMS · WhatsApp API · envío de correo (SES) · Stripe · tiendas Apple ($99/a�
   solo se declara éxito cuando terminaron las dos cosas. Ctrl-C/SIGTERM mientras corren las dos también la cancela; si la cancelación falla, se dice a
   gritos con la orden a mano. Antes de correr pruebas locales comprueba la base (`pg_isready` en `tlprueba-db-1`): si Docker o los contenedores estaban
   caídos arranca `dockerd` y hace `docker start` (nunca para ni recrea), y si no contesta para con «la base local de pruebas no contesta: …».
+  **Lo que no cabe en el tope local queda solo para el CI (29 nov):** en `--dirigida`, `--repaso` y `--local`, una prueba cuya duración estimada no cabe en lo
+  que queda del tope (25 pruebas y 10 min, ×1,5) no se arranca aquí: se dice en una línea, `SOLO EN EL CI (no cabe en el tope local: ~N s): <prueba>`, y
+  su corrida del CI sigue (nunca se cancela por eso). La estimación usa lo medido AQUÍ la última vez (`$PRUEBAS_SALIDA/duraciones-locales.json`, fuera
+  del repo; se anota tras cada corrida local) y, sin eso, `pruebas/reparto.json` y `pruebas/reparto-alreves.json`. Si una pasa del tope a mitad, se corta
+  como siempre (aviso honesto), se anota lo que llevaba y la próxima vez queda solo para el CI. Guardián `subidaConHerramienta`; al revés: `alrevesSubir`.

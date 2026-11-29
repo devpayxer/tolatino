@@ -64,6 +64,13 @@
                                    lo dice: «SALTADO: pruebas locales (--sin-local)». Las de punta a punta solo con un servidor de desarrollo de
                                    ESTE árbol con su base al día; sin él, «SALTADO: pruebas locales (sin servidor de desarrollo de este árbol)» y
                                    se lanza igual (las al revés corren: no usan el servidor).
+                                   29 nov · lo que no cabe en el tope local NO se arranca aquí (una prueba cuya duración estimada no cabe en lo que
+                                   queda: 25 pruebas, 10 min × 1,5 de margen): queda solo para el CI y se dice, una línea por prueba, «SOLO EN EL CI
+                                   (no cabe en el tope local: ~N s): <prueba>»; eso NO cancela la corrida del CI (allí sigue). La duración se estima con
+                                   lo medido AQUÍ la última vez ($PRUEBAS_SALIDA/duraciones-locales.json, fuera del repo, se anota tras cada corrida
+                                   local) y, sin eso, con pruebas/reparto.json y pruebas/reparto-alreves.json (60 s la que no está medida). Si una
+                                   prueba pasa del tope a mitad (estimación mala), se corta como siempre, el FALTA lo dice y se anota lo que llevaba
+                                   para que la próxima vez quede solo para el CI. --local aplica la misma regla.
                                    28 nov (AY) · la corrida del CI sale YA, a la vez que esas pruebas locales (no después): una roja aquí, o no poder
                                    correrlas, la CANCELA (gh run cancel; si no puede, «NO PUDE CANCELAR … cancélala a mano») y se reporta como siempre;
                                    en verde se espera al CI, y el éxito solo se declara con las dos terminadas. Ctrl-C/SIGTERM mientras corren las dos
@@ -105,7 +112,7 @@
    sola no vale: la conclusión de la corrida y de ese trabajo se leen de la API (como scripts/ci/corrida.mjs). Guardián subidaConHerramienta;
    al revés: alrevesSubir. */
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, writeFileSync, mkdirSync, openSync, readFileSync, readdirSync, readlinkSync, realpathSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync, mkdirSync, openSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync } from "node:fs";
 import { EventEmitter } from "node:events";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -501,9 +508,36 @@ export function recortarLocal(pruebas, seg = {}, { primero = [] } = {}, tope = T
   return { correr, soloCI, seg: total };
 }
 
+/** 29 nov · Una migración que redefine una función («create or replace function X(») cambia lo que miran las pruebas que la nombran, aunque no nombren
+    el archivo de la migración (alreves5b inyectaba su defecto en la 0244; la 0246 redefinió com_votes_antes y nadie lo vio). Por cada migración tocada
+    (packages/db/migrations/*.sql) y cada función X que define: (a) las pruebas «al revés» que nombran X; (b) las que nombran el archivo de la última
+    definición de X ANTES de esta migración. migr = { texto(f): el texto de la migración, antes(X, f): el archivo con la última definición de X anterior a f
+    (o null) }; buscar(aguja): las pruebas que contienen esa aguja. → [{ prueba, por }] (cada una con su motivo en una línea). */
+export const RE_MIGRACION = /^packages\/db\/migrations\/[^/]+\.sql$/;
+export function funcionesDe(texto) {
+  const out = new Set();
+  for (const m of String(texto ?? "").matchAll(/\bcreate\s+(?:or\s+replace\s+)?function\s+(?:"?[a-z_][\w]*"?\.)?"?([a-z_][\w]*)"?\s*\(/gi)) out.add(m[1].toLowerCase());
+  return [...out];
+}
+export function porMigracion({ archivos = [], catalogo = [], buscar = () => [], migr = null }) {
+  if (!migr) return [];
+  const porArchivo = new Map(catalogo.filter((t) => t.carril === "alreves").map((t) => [t.archivo, t])), out = [];
+  const hallar = (aguja) => { try { return buscar(aguja) ?? []; } catch { return []; } };
+  for (const f of archivos.filter((x) => RE_MIGRACION.test(x))) {
+    let texto = "";
+    try { texto = migr.texto(f) ?? ""; } catch { texto = ""; }
+    for (const x of funcionesDe(texto)) {
+      for (const r of hallar(x)) { const t = porArchivo.get(r); if (t) out.push({ prueba: t, por: `nombra la función ${x}, que redefine ${f.split("/").pop()}` }); }
+      let antes = null;
+      try { antes = migr.antes(x, f) ?? null; } catch { antes = null; }
+      if (antes) for (const r of hallar(antes)) { const t = porArchivo.get(r); if (t) out.push({ prueba: t, por: `nombra ${antes.split("/").pop()}, la última definición de ${x} antes de ${f.split("/").pop()}` }); }
+    }
+  }
+  return out;
+}
 /** La parte DIRECTA de la selección (antes de --dirigida y --repaso): las de «primero» (las rojas de R1, en el repaso), las pruebas cambiadas y las
     que nombran un archivo cambiado de apps/ o packages/. No el abanico que traen pruebas/lib, el corredor o los guardianes. */
-export function seleccionDirecta({ archivos = [], catalogo = [], buscar = () => [], primero = [] }) {
+export function seleccionDirecta({ archivos = [], catalogo = [], buscar = () => [], primero = [], migr = null }) {
   const porNombre = new Map(catalogo.map((t) => [t.nombre, t])), porArchivo = new Map(catalogo.map((t) => [t.archivo, t])), sel = new Map();
   const pon = (t, por) => { if (!sel.has(t.nombre)) sel.set(t.nombre, { ...t, por: [] }); if (!sel.get(t.nombre).por.includes(por)) sel.get(t.nombre).por.push(por); };
   for (const n of primero) { const t = porNombre.get(n); if (t) pon(t, "roja en R1"); }
@@ -513,6 +547,7 @@ export function seleccionDirecta({ archivos = [], catalogo = [], buscar = () => 
     try { rutas = buscar(agujaDe(f)) ?? []; } catch { rutas = []; }
     for (const r of rutas) { const t = porArchivo.get(r); if (t) pon(t, `nombra ${agujaDe(f)}`); }
   }
+  for (const { prueba, por } of porMigracion({ archivos, catalogo, buscar, migr })) pon(prueba, por);
   return [...sel.values()];
 }
 
@@ -601,7 +636,7 @@ export const agujaDe = (f) => { const p = String(f).split("/"); return p.length 
 
 /** La dirigida propuesta: las pruebas cambiadas o nuevas + las que nombran un archivo cambiado + --mas. Nunca resta.
     buscar(aguja) → rutas de pruebas que la contienen. validar(nombres) → { ok, motivo }. */
-export function dirigida({ archivos, catalogo, buscar = () => [], mas = [], validar = null }) {
+export function dirigida({ archivos, catalogo, buscar = () => [], mas = [], validar = null, migr = null }) {
   const porNombre = new Map(catalogo.map((t) => [t.nombre, t])), porArchivo = new Map(catalogo.map((t) => [t.archivo, t]));
   const sel = new Map(), errores = [];
   const pon = (t, por) => { if (!sel.has(t.nombre)) sel.set(t.nombre, { ...t, por: [] }); if (!sel.get(t.nombre).por.includes(por)) sel.get(t.nombre).por.push(por); };
@@ -614,6 +649,7 @@ export function dirigida({ archivos, catalogo, buscar = () => [], mas = [], vali
     const entero = casa(AL_REVES_ENTERO, f);
     for (const r of rutas) { const t = porArchivo.get(r); if (t && t.archivo !== f && !(entero && t.carril === "alreves")) pon(t, `nombra ${agujaDe(f)}`); }
   }
+  for (const { prueba, por } of porMigracion({ archivos, catalogo, buscar, migr })) pon(prueba, por);
   for (const n of mas) {
     if (!NOMBRE_PRUEBA.test(n)) { errores.push(`«${n}» no es un nombre de prueba`); continue; }
     const t = porNombre.get(n);
@@ -1152,6 +1188,15 @@ const buscarEn = (cabeza) => (aguja) => {
   try { return git("grep", "-l", "-F", "-e", aguja, cabeza, "--", "pruebas/e2e", "pruebas/alreves").split("\n").filter(Boolean).map((l) => l.slice(cabeza.length + 1)); }
   catch { return []; }
 };
+/** 29 nov · Lo que porMigracion lee de git: el texto de la migración en la cabeza y el archivo de la última definición de una función ANTES de ella. */
+const migrEn = (cabeza) => ({
+  texto: (f) => git("show", `${cabeza}:${f}`),
+  antes: (x, f) => {
+    let l = [];
+    try { l = git("grep", "-l", "-i", "-E", `create +(or +replace +)?function +("?[a-z_0-9]+"?\\.)?"?${x}"? *\\(`, cabeza, "--", "packages/db/migrations").split("\n").filter(Boolean).map((z) => z.slice(cabeza.length + 1)); } catch { l = []; }
+    return l.filter((z) => RE_MIGRACION.test(z) && z < f).sort().pop() ?? null;
+  },
+});
 // Los nombres, con el MISMO código que usa el CI en «cambios»: pruebas/correr.mjs --comprobar (sale con 2 si uno no existe).
 const validarConCorredor = (nombres) => {
   const p = spawnSync(process.execPath, [join(RAIZ, "pruebas/correr.mjs"), "--comprobar", ...nombres], { cwd: RAIZ, encoding: "utf8", timeout: 60_000 });
@@ -1181,6 +1226,7 @@ export function ioPlan() {
     diff: (base, head) => diffDe(base, head),
     catalogo: (head) => catalogoEn(head),
     buscar: (head) => buscarEn(head),
+    migr: (head) => migrEn(head),
     esHead: (head) => head === git("rev-parse", "HEAD").trim(),
     validar: validarConCorredor,
     deMain: () => deMain(),
@@ -1194,7 +1240,7 @@ export async function planear({ base, cabeza, mas, sinViaRapida = false, main = 
   const c0 = clases(archivos, renglones, info);
   const cat = io.catalogo(head), buscar = io.buscar(head);
   const esHead = io.esHead(head);
-  let d = dirigida({ archivos, catalogo: cat, buscar, mas, validar: esHead ? io.validar : null });
+  let d = dirigida({ archivos, catalogo: cat, buscar, mas, validar: esHead ? io.validar : null, migr: io.migr?.(head) ?? null });
   let m = null;
   try { m = await io.deMain(); } catch { m = null; }
   let c2 = null, sinMain = "origin/main no tiene esta herramienta, o no pude cargar la suya";
@@ -1252,10 +1298,51 @@ function imprimirPlan({ base, rama, p }) {
 }
 
 /* ── Las pruebas de lo tocado, aquí (decisión AV) ─────────────────────────────────────────────────────────────────────────────────────────── */
-/** Lo medido en el CI para el tope (pruebas/reparto.json › seg, de la cabeza); sin él, todas cuentan como sin medir (lo más estricto). */
+/** Lo medido en el CI para el tope (pruebas/reparto.json › seg y pruebas/reparto-alreves.json › seg, de la cabeza); sin ello, todas cuentan como sin
+    medir (lo más estricto). 29 nov · antes solo leía reparto.json: las pruebas «al revés» contaban 60 s aunque su reparto las tuviera medidas. */
 function duracionesEn(cabeza) {
-  try { return JSON.parse(git("show", `${cabeza}:pruebas/reparto.json`)).seg ?? {}; } catch { return {}; }
+  const de = (f) => { try { return JSON.parse(git("show", `${cabeza}:${f}`)).seg ?? {}; } catch { return {}; } };
+  return { ...de("pruebas/reparto-alreves.json"), ...de("pruebas/reparto.json") };
 }
+
+/* 29 nov · La duración LOCAL medida de cada prueba (lo que tardó AQUÍ en la última corrida local), guardada FUERA del repo, en la carpeta de salida de
+   las pruebas ($PRUEBAS_SALIDA/duraciones-locales.json, por nombre). Manda sobre lo medido en el CI al elegir qué cabe en el tope local: el CI tiene
+   otras máquinas (alreves9bfusion: 168 s en el reparto, 786 s aquí cuando se cortó). Una prueba cortada por el tope anota lo que llevaba (una cota
+   inferior: «al menos»). Nunca se escribe dentro del árbol (lo vigila el carril «al revés»). */
+export const ARCHIVO_DURACIONES_LOCALES = "duraciones-locales.json";
+export const rutaDuracionesLocales = (env = process.env) => join(resolve(env.PRUEBAS_SALIDA || join(tmpdir(), "tolatino-pruebas")), ARCHIVO_DURACIONES_LOCALES);
+const FS_DURACIONES = Object.freeze({
+  leer: (f) => readFileSync(f, "utf8"),
+  escribir: (f, t) => { mkdirSync(dirname(f), { recursive: true }); const tmp = `${f}.${process.pid}.tmp`; writeFileSync(tmp, t); renameSync(tmp, f); },
+});
+/** Lo guardado: { nombre: segundos }. Sin archivo, ilegible o con valores raros, lo que sirva (nunca falla). */
+export function leerDuracionesLocales({ ruta = rutaDuracionesLocales(), fsio = FS_DURACIONES } = {}) {
+  try {
+    const seg = JSON.parse(fsio.leer(ruta))?.seg ?? {};
+    return Object.fromEntries(Object.entries(seg).filter(([n, v]) => NOMBRE_PRUEBA.test(n) && Number.isFinite(v) && v >= 0));
+  } catch { return {}; }
+}
+/** Anota lo medido (pisa lo anterior de esas pruebas; las demás quedan). → true si lo guardó. Nunca lanza: sin poder escribir, lo dice quien llama. */
+export function anotarDuracionesLocales(medidas, { ruta = rutaDuracionesLocales(), fsio = FS_DURACIONES } = {}) {
+  const nuevas = Object.fromEntries(Object.entries(medidas ?? {}).filter(([n, v]) => NOMBRE_PRUEBA.test(n) && Number.isFinite(v) && v >= 0).map(([n, v]) => [n, Math.round(v)]));
+  if (!Object.keys(nuevas).length) return false;
+  try {
+    const seg = { ...leerDuracionesLocales({ ruta, fsio }), ...nuevas };
+    fsio.escribir(ruta, JSON.stringify({ nota: "Duraciones LOCALES medidas por scripts/ci/subir.mjs (s por prueba, la última corrida aquí); fuera del repo; las usa para decidir qué cabe en el tope local.", seg }, null, 1) + "\n");
+    return true;
+  } catch { return false; }
+}
+/** Las líneas «✓ <prueba>  <n> ✓  <s> s» (o «✗») que imprime pruebas/correr.mjs al terminar cada prueba, con o sin sangría u hora → { nombre: s }. */
+export function medidasDelCorredor(texto, nombres = null) {
+  const m = {};
+  for (const l of String(texto ?? "").split("\n")) {
+    const x = /^(?:\d{4}-\d\d-\d\dT[\d:.]+Z )?\s*[✓✗] (\S+)\s+\d+ ✓\s+(\d+) s(?:\s|$)/.exec(l);
+    if (x && (!nombres || nombres.includes(x[1]))) m[x[1]] = Number(x[2]);
+  }
+  return m;
+}
+/** Las duraciones con que se elige lo que cabe aquí: lo del CI y, encima, lo medido en local. */
+const duracionesParaLocal = (cabeza) => ({ ...duracionesEn(cabeza), ...leerDuracionesLocales() });
 
 /* El servidor de las pruebas locales: el de DESARROLLO que levanta la sesión (la herramienta nunca lo levanta), en PRUEBAS_URL (la única variable
    que manda, la de pruebas/lib/puertos.cjs) o, sin ella, en :3199. Las pruebas llegan a la app por ENT.B, que sale de PRUEBAS_URL; sus secretos, de
@@ -1336,15 +1423,23 @@ async function calentar(url, rutas) {
 /* Revisión de 31e2974 · El tope se hace cumplir: un reloj de TOPE_LOCAL.seg × 1,5 (lo calentado ya corrió antes); si salta, SIGINT (el corredor
    imprime su RESULTADOS con completa:false), pasado:true y FALTA (camino normal). lanzar inyectable (los casos le dan un hijo de mentira). */
 export const topeCorredorMs = (tope = TOPE_LOCAL) => Math.round(tope.seg * tope.factor * 1000);
-export function correrCorredor({ nombres, url, topeMs = topeCorredorMs(), lanzar = spawn, eco = (l) => console.log(`    ${l}`) }) {
+export function correrCorredor({ nombres, url, topeMs = topeCorredorMs(), lanzar = spawn, eco = (l) => console.log(`    ${l}`), ahora = Date.now }) {
   return new Promise((listo) => {
     const env = { ...process.env, PRUEBAS_URL: url };
     const ch = lanzar(process.execPath, [join(RAIZ, "pruebas/correr.mjs"), ...nombres, "--reintentar"], { cwd: RAIZ, env, stdio: ["ignore", "pipe", "pipe"] });
-    let salida = "", resto = "", pasado = false, fin = false;
-    const ver = (d) => { salida = (salida + d).slice(-8 * 1024 * 1024); const ls = (resto + d).split("\n"); resto = ls.pop(); for (const l of ls) eco(l); };
+    let salida = "", resto = "", pasado = false, fin = false, desde = ahora();
+    const ver = (d) => { salida = (salida + d).slice(-8 * 1024 * 1024); const ls = (resto + d).split("\n"); resto = ls.pop(); for (const l of ls) { eco(l); if (Object.keys(medidasDelCorredor(l)).length) desde = ahora(); } };
     ch.stdout?.on("data", ver); ch.stderr?.on("data", ver);
     const reloj = setTimeout(() => { pasado = true; ch.kill("SIGINT"); }, topeMs);
-    const termina = (x) => { if (fin) return; fin = true; clearTimeout(reloj); if (resto) eco(resto); listo({ ...x, pasado }); };
+    // 29 nov · Lo medido de cada prueba (para la próxima elección). Si el tope corta, la que iba corriendo es la primera de la lista sin línea de
+    // resultado (el corredor las lleva en el orden pedido, una a la vez): lo que llevaba desde que terminó la anterior es una COTA inferior, «cortada».
+    const termina = (x) => {
+      if (fin) return; fin = true; clearTimeout(reloj); if (resto) eco(resto);
+      const medidas = medidasDelCorredor(salida, nombres);
+      const cortada = pasado ? nombres.find((n) => !(n in medidas)) ?? null : null;
+      if (cortada) medidas[cortada] = Math.max(1, Math.round((ahora() - desde) / 1000));
+      listo({ ...x, pasado, medidas, cortada });
+    };
     ch.on("error", (e) => termina({ codigo: null, salida: `${salida}\n${String(e?.message ?? e)}` }));
     ch.on("close", (codigo) => termina({ codigo, salida }));
   });
@@ -1363,6 +1458,7 @@ export function ioPruebas() {
     texto: (archivo) => { try { return readFileSync(join(RAIZ, archivo), "utf8"); } catch { return ""; } },
     calentar: (url, rutas) => calentar(url, rutas),
     correr: (o) => correrCorredor(o),
+    anotar: (medidas) => anotarDuracionesLocales(medidas),
     base: () => asegurarBase(),
     eco: (l) => console.log(l),
     ahora: () => Date.now(),
@@ -1464,7 +1560,10 @@ export async function pruebasAqui({ pruebas, cabeza = "HEAD", archivos = [], dec
   io.eco(`  pruebas de lo tocado aquí: pruebas/correr.mjs ${nombres.join(" ")} --reintentar (PRUEBAS_URL=${url}; tope ${Math.round(topeMs / 60_000)} min)`);
   const r = await io.correr({ nombres, url, topeMs });
   const s = Math.round((io.ahora() - t0) / 1000);
-  if (r?.pasado) return di(false, `FALTA: pruebas de lo tocado aquí: pasaron del tope (${Math.round(topeMs / 60_000)} min, ${s} s en total con lo calentado): se pararon; esto va por el camino normal (--sin-via-rapida)`);
+  // 29 nov · Lo que tardó cada prueba AQUÍ se guarda (fuera del repo) para elegir mejor la próxima vez; también si el tope la cortó.
+  let anotadas = false;
+  try { anotadas = io.anotar?.(r?.medidas) === true; } catch { anotadas = false; }
+  if (r?.pasado) return di(false, `FALTA: pruebas de lo tocado aquí: pasaron del tope (${Math.round(topeMs / 60_000)} min, ${s} s en total con lo calentado): se pararon; esto va por el camino normal (--sin-via-rapida)${r.cortada ? ` · la que iba corriendo, ${r.cortada}, llevaba al menos ${r.medidas?.[r.cortada] ?? "?"} s: ${anotadas ? "lo anoté" : "NO pude anotarlo"} para que la próxima vez quede solo para el CI` : ""}`);
   const v = evaluarLocal({ salida: r?.salida, codigo: r?.codigo, nombres });
   if (!v.ok) return di(false, `FALTA: pruebas de lo tocado aquí (${nombres.length}) en verde: ${v.motivo} (${s} s)`);
   const inest = Array.isArray(v.inestables) ? v.inestables : [];
@@ -1493,12 +1592,18 @@ export function ioLanzar() {
   return {
     catalogo: (head) => catalogoEn(head),
     buscar: (head) => buscarEn(head),
-    duraciones: (head) => duracionesEn(head),
+    migr: (head) => migrEn(head),
+    duraciones: (head) => duracionesParaLocal(head),
     pruebas: ioPruebas(),
     limpio: () => !git("status", "--porcelain").trim(),
     decir: (l) => console.log(l),
   };
 }
+
+/** 29 nov · Lo que no cabe en el tope local NO se arranca aquí: queda solo para el CI y se dice, una línea por prueba. No cancela la corrida del CI
+    (allí sigue corriendo); lo que sí cabe corre como siempre y, si sale roja, cancela como siempre. s = la estimación (con el ×1,5 del servidor de desarrollo). */
+export const lineaSoloCI = (t) => `SOLO EN EL CI (no cabe en el tope local: ~${t.s} s): ${t.nombre}`;
+export function decirSoloCI(decir, soloCI) { for (const t of soloCI ?? []) decir(lineaSoloCI(t)); }
 
 /** Antes de lanzar una dirigida o un repaso (AU, AV): la parte DIRECTA de la selección corre aquí, dentro del tope (primero las rojas de R1, luego las
     cambiadas, luego las más cortas; las demás quedan para el CI y se dice). Revisión de 6eb4c17: las de punta a punta solo si hay un servidor de
@@ -1507,8 +1612,10 @@ export function ioLanzar() {
     --sin-local lo salta, y lo dice. → true si se puede lanzar. */
 export async function antesDeLanzar({ archivos, head, primero = [], sinLocal = false, io = ioLanzar(), ci = null }) {
   if (sinLocal) { io.decir("SALTADO: pruebas locales (--sin-local)"); return true; }
-  const sel = seleccionDirecta({ archivos, catalogo: io.catalogo(head), buscar: io.buscar(head), primero });
+  const sel = seleccionDirecta({ archivos, catalogo: io.catalogo(head), buscar: io.buscar(head), primero, migr: io.migr?.(head) ?? null });
   const r = recortarLocal(sel, io.duraciones(head), { primero });
+  decirSoloCI(io.decir, r.soloCI);
+  if (!r.correr.length && r.soloCI.length) { io.decir(`NO HAY: pruebas locales · ninguna cabe en el tope local (${TOPE_LOCAL.pruebas} pruebas y ${TOPE_LOCAL.seg / 60} min): todo queda para el CI (la corrida del CI sale igual)`); return true; }
   if (!r.correr.length) { io.decir(`NO HAY: pruebas locales · ninguna directa (ni cambiada, ni que nombre un archivo cambiado de apps/ o packages/${primero.length ? ", ni roja en R1" : ""}): todo queda para el CI`); return true; }
   let correr = r.correr;
   if (correr.some((t) => t.carril === "e2e")) {
@@ -1935,8 +2042,14 @@ async function cmdLocal({ mas, base = "origin/main" }) {
   if (p.d.errores.length) { for (const e of p.d.errores) console.log(`✗ ${e}`); return 1; }
   console.log(`pruebas de lo tocado (la selección de la dirigida desde ${base}): ${p.local.n}, ~${Math.ceil(p.local.seg / 60)} min · ${p.local.lista.map((t) => `${t.nombre} (~${t.s} s)`).join(" ") || "(ninguna)"}`);
   if (!p.local.n) { console.log("NO HAY: ninguna prueba nombra lo tocado (la vía rápida de código pediría el camino normal)"); return 0; }
-  if (!p.local.ok) { console.log(`FALTA: ${p.local.motivo}`); return 1; }
-  const ok = await pruebasAqui({ pruebas: p.d.pruebas, cabeza: p.head, archivos: p.archivos });
+  // 29 nov · Lo que no cabe en el tope no se arranca aquí: queda solo para el CI y se dice (con la duración LOCAL medida, si la hay).
+  const rec = recortarLocal(p.d.pruebas, duracionesParaLocal(p.head));
+  decirSoloCI((l) => console.log(l), rec.soloCI);
+  if (!rec.correr.length) { console.log("NO HAY: ninguna cabe en el tope local: todo queda para el CI"); return 0; }
+  const lo = estimarLocal(rec.correr, duracionesParaLocal(p.head), TOPE_LOCAL, p.archivos);
+  if (!lo.ok) { console.log(`FALTA: ${lo.motivo}`); return 1; }
+  console.log(`  corren aquí ${rec.correr.length} de ${p.local.n}, ~${Math.ceil(rec.seg / 60)} min`);
+  const ok = await pruebasAqui({ pruebas: rec.correr, cabeza: p.head, archivos: p.archivos });
   if (git("status", "--porcelain").trim()) { console.log("FALTA: las pruebas de lo tocado dejaron el árbol cambiado"); return 1; }
   return ok ? 0 : 1;
 }
@@ -2777,6 +2890,59 @@ async function casos() {
       ok(a.ok && f.llamadas.lanzar === 0, "AY: sin ninguna prueba local que correr → el CI se lanza después, como siempre");
       f = FCI({ demora: 1 }); a = await AC({ ci: f, pr: { correr: async () => { await new Promise((r) => setTimeout(r, 40)); return { codigo: 0, salida: RLV(), pasado: false }; } } });
       ok(a.ok && f.ci.run?.id === 9001 && a.dichas.some((l) => /CORRIÓ: pruebas de lo tocado aquí/.test(l)), "AY: el CI termina de lanzarse antes que las locales → igual se espera a las locales antes de seguir");
+    }
+    {
+      // 29 nov · Lo que no cabe en el tope local NO se arranca aquí: queda solo para el CI, se dice, y NO cancela la corrida del CI. La duración LOCAL
+      // medida se guarda (fuera del repo) y manda sobre la del CI; si el tope corta a una prueba, se anota lo que llevaba.
+      const LARGA = "pruebas/e2e/larga9x.cjs", catL = catalogoDe([PRU, LARGA]);
+      let R2 = recortarLocal([{ nombre: "larga9x", carril: "e2e", por: ["cambiada"] }], { larga9x: 700 });
+      ok(!R2.correr.length && R2.soloCI.length === 1 && R2.soloCI[0].s === 1050 && lineaSoloCI(R2.soloCI[0]) === "SOLO EN EL CI (no cabe en el tope local: ~1050 s): larga9x", "solo en el CI: una prueba que ella sola no cabe (700 s × 1,5 > 10 min) no se arranca, ni siendo la única ni la cambiada, y la línea dice «SOLO EN EL CI (no cabe en el tope local: ~N s): <prueba>»");
+      const AL2 = async ({ dur = { larga9x: 700, evt6c: 20 }, archivos = [PRU, LARGA], pr = {} } = {}) => {
+        const dichas = [], ev = { lanzar: 0, cancelar: [] }, q2 = ioQ(pr), corridas = [], correr = q2.io.correr;
+        q2.io.correr = (o) => { corridas.push(o.nombres.join(" ")); return correr(o); };
+        const ci = { lanzar: () => { ev.lanzar++; }, cancelar: async (m) => { ev.cancelar.push(m); return true; } };
+        const io = { catalogo: () => catL, buscar: () => () => [], duraciones: () => dur, pruebas: q2.io, limpio: () => true, decir: (l) => dichas.push(String(l)) };
+        return { ok: await antesDeLanzar({ archivos, head: s(3), io, ci }), dichas, ev, corridas };
+      };
+      let a2 = await AL2();
+      ok(a2.ok && a2.corridas.join() === "evt6c" && a2.dichas.includes("SOLO EN EL CI (no cabe en el tope local: ~1050 s): larga9x") && a2.ev.lanzar === 1 && !a2.ev.cancelar.length, "solo en el CI: la que no cabe no corre aquí y la que sí cabe corre; el CI sale y NO se cancela");
+      a2 = await AL2({ archivos: [LARGA] });
+      ok(a2.ok && !a2.corridas.length && a2.dichas.includes("SOLO EN EL CI (no cabe en el tope local: ~1050 s): larga9x") && a2.dichas.some((l) => /^NO HAY: pruebas locales · ninguna cabe en el tope local/.test(l)) && !a2.ev.cancelar.length, "solo en el CI: si ninguna cabe, no corre nada aquí, se dice y no se cancela nada (el CI se lanza después, como siempre)");
+      a2 = await AL2({ dur: { larga9x: 100, evt6c: 20 }, pr: { correr: async (o) => ({ codigo: 0, salida: `RESULTADOS ${JSON.stringify({ pedidas: o.nombres, verdes: o.nombres, rojas: [], inestables: [], completa: true })}`, pasado: false }) } });
+      ok(a2.ok && a2.corridas.join().split(" ").sort().join(" ") === "evt6c larga9x" && !a2.dichas.some((l) => /^SOLO EN EL CI/.test(l)), "cabe → corre: las dos caben (100 s × 1,5 + 20 s × 1,5) y corren aquí");
+      a2 = await AL2({ pr: { correr: async () => ({ codigo: 1, salida: RLV({ verdes: [], rojas: ["evt6c"] }), pasado: false }) } });
+      ok(!a2.ok && a2.ev.cancelar.length === 1 && a2.dichas.includes("SOLO EN EL CI (no cabe en el tope local: ~1050 s): larga9x"), "solo en el CI: lo que sí cabe y sale en rojo aquí cancela la corrida del CI como siempre");
+      // Las duraciones locales: archivo fuera del repo, por nombre, lo último gana; nunca falla.
+      const mem = {}, fsM = { leer: (f) => { if (!(f in mem)) throw new Error("ENOENT"); return mem[f]; }, escribir: (f, t) => { mem[f] = t; } };
+      const RUTA = rutaDuracionesLocales({ PRUEBAS_SALIDA: "/tmp/sal-x" });
+      ok(RUTA === "/tmp/sal-x/duraciones-locales.json" && !RUTA.startsWith(RAIZ) && JSON.stringify(leerDuracionesLocales({ ruta: RUTA, fsio: fsM })) === "{}", "duraciones locales: viven en $PRUEBAS_SALIDA (fuera del repo); sin archivo, nada");
+      ok(anotarDuracionesLocales({ a1x: 12.4, b1x: 700, "mala nombre": 3, c1x: -1, d1x: NaN }, { ruta: RUTA, fsio: fsM }) && JSON.stringify(leerDuracionesLocales({ ruta: RUTA, fsio: fsM })) === JSON.stringify({ a1x: 12, b1x: 700 }), "duraciones locales: se anotan por nombre y redondeadas (lo raro no)");
+      anotarDuracionesLocales({ b1x: 90, e1x: 5 }, { ruta: RUTA, fsio: fsM });
+      ok(JSON.stringify(leerDuracionesLocales({ ruta: RUTA, fsio: fsM })) === JSON.stringify({ a1x: 12, b1x: 90, e1x: 5 }) && !anotarDuracionesLocales({}, { ruta: RUTA, fsio: fsM }) && !anotarDuracionesLocales({ a1x: 1 }, { ruta: RUTA, fsio: { leer: fsM.leer, escribir: () => { throw new Error("disco lleno"); } } }), "duraciones locales: lo último medido gana y las demás quedan; sin nada que anotar o sin poder escribir, false (nunca lanza)");
+      mem[RUTA] = "{ no es json"; ok(JSON.stringify(leerDuracionesLocales({ ruta: RUTA, fsio: fsM })) === "{}", "duraciones locales: un archivo ilegible se ignora");
+      const cola = "  ✓ a1x     12 ✓    30 s\n2026-11-29T10:00:00.1Z ✗ b1x      3 ✓   700 s  · se cayó\n✓ guardianes-inicio  9 ✓  99 s\nnada\n";
+      ok(JSON.stringify(medidasDelCorredor(cola)) === JSON.stringify({ a1x: 30, b1x: 700, "guardianes-inicio": 99 }) && JSON.stringify(medidasDelCorredor(cola, ["a1x", "b1x"])) === JSON.stringify({ a1x: 30, b1x: 700 }), "medidas del corredor: lee «✓/✗ <prueba> <n> ✓ <s> s» (con sangría u hora) y solo las pedidas");
+      // Estimación mala: el tope corta a mitad → se corta como hoy y se anota lo que llevaba la que iba corriendo.
+      const hijo2 = () => { const h = new EventEmitter(); h.stdout = new EventEmitter(); h.stderr = new EventEmitter(); h.kill = (sig) => { h.matado = sig; setImmediate(() => h.emit("close", null)); }; return h; };
+      let reloj2 = 0, h3 = null;
+      const rc = await correrCorredor({ nombres: ["a1x", "b1x", "c1x"], url: "u", topeMs: 30, eco: () => {}, ahora: () => reloj2, lanzar: () => { h3 = hijo2(); setTimeout(() => { reloj2 = 30_000; h3.stdout.emit("data", "✓ a1x     12 ✓    30 s\n"); reloj2 = 800_000; }, 5); return h3; } });
+      ok(rc.pasado && h3.matado === "SIGINT" && rc.cortada === "b1x" && rc.medidas.a1x === 30 && rc.medidas.b1x === 770 && !("c1x" in rc.medidas), "estimación mala: el tope corta (SIGINT) como hoy; la que iba corriendo (b1x) llevaba 770 s desde que terminó a1x: se anota lo medido y la cortada");
+      const anot = []; q = await PA({ correr: async () => ({ codigo: 130, salida: RLV({ completa: false }), pasado: true, cortada: "b1x", medidas: { a1x: 30, b1x: 770 } }), anotar: (m) => { anot.push(m); return true; } });
+      ok(falto(q, /pasaron del tope.*b1x, llevaba al menos 770 s: lo anoté/) && anot.length === 1 && anot[0].b1x === 770, "estimación mala: sigue siendo el FALTA honesto de hoy (camino normal), con la duración real anotada para la próxima");
+      anot.length = 0; q = await PA({ correr: async (o) => ({ codigo: 0, salida: RLV(), pasado: false, medidas: { evt6c: 41 } }), anotar: (m) => { anot.push(m); return true; } });
+      ok(q.bien && anot.length === 1 && anot[0].evt6c === 41, "tras cada corrida local en verde también se anota lo que tardó cada prueba");
+    }
+    {
+      // 29 nov · Una migración que redefine una función elige las pruebas al revés que nombran la función y las que nombran el archivo de su última
+      // definición anterior (la 0246 redefinió com_votes_antes y alreves5b, que inyectaba su defecto en la 0244, no salió elegida).
+      const M46 = "packages/db/migrations/0246_x.sql", M44 = "packages/db/migrations/0244_votos.sql";
+      const catM = catalogoDe(["pruebas/alreves/alreves5b.cjs", "pruebas/alreves/alreves9z.cjs", "pruebas/e2e/com5g.cjs", "pruebas/alreves/alreves1a.cjs"]);
+      const busM = (a) => ({ com_votes_antes: ["pruebas/alreves/alreves5b.cjs", "pruebas/e2e/com5g.cjs"], [M44]: ["pruebas/alreves/alreves9z.cjs"] })[a] ?? [];
+      const migrM = { texto: (f) => (f === M46 ? "-- x\nCREATE OR REPLACE FUNCTION public.com_votes_antes(a uuid)\nreturns int as $$ select 1 $$;\ncreate function otra_cosa ()" : ""), antes: (x, f) => (x === "com_votes_antes" && f === M46 ? M44 : null) };
+      ok(funcionesDe("create or replace function public.a_b(x int)\ncreate function \"c_d\" (\nCREATE OR REPLACE FUNCTION e_f(").join() === "a_b,c_d,e_f" && funcionesDe("create or replace function sin_parentesis").length === 0 && !funcionesDe("select 1").length, "migración: funcionesDe lee «create [or replace] function X(» (con esquema, comillas o espacio)");
+      const dM = dirigida({ archivos: [M46], catalogo: catM, buscar: busM, migr: migrM }), sM = seleccionDirecta({ archivos: [M46], catalogo: catM, buscar: busM, migr: migrM });
+      ok(dM.pruebas.map((t) => t.nombre).sort().join() === "alreves5b,alreves9z" && dM.pruebas.find((t) => t.nombre === "alreves5b").por.some((x) => /nombra la función com_votes_antes, que redefine 0246_x\.sql/.test(x)) && dM.pruebas.find((t) => t.nombre === "alreves9z").por.some((x) => /nombra 0244_votos\.sql, la última definición de com_votes_antes antes de 0246_x\.sql/.test(x)), "migración: una nueva que redefine com_votes_antes elige alreves5b (nombra la función) y la que nombra su última definición anterior, cada una con su motivo; no la de punta a punta");
+      ok(sM.map((t) => t.nombre).sort().join() === "alreves5b,alreves9z" && !dirigida({ archivos: [M46], catalogo: catM, buscar: busM }).pruebas.length && !dirigida({ archivos: ["apps/web/lib/x.ts"], catalogo: catM, buscar: busM, migr: migrM }).pruebas.length, "migración: la parte directa (antes de lanzar) también las elige; sin migración (o sin migr) no elige nada");
     }
     // --vigilar.
     const sh = s(10), RV = (id, y = {}) => ({ id, path: ".github/workflows/ci.yml", head_branch: "main", head_sha: sh, status: "completed", conclusion: "success", run_attempt: 1, repository: { full_name: REP }, ...y, event: y.event ?? "push" });

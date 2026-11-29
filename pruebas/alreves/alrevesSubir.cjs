@@ -13,6 +13,7 @@
 // 24 nov (revisión de 31e2974: código sensible ganaba «codigo») · lib/ fuera salvo LIB_CODIGO, acciones, route, .sql, migraciones, public salvo
 //      imágenes y fuentes, enlaces, solo pruebas nuevas, las señales en el archivo entero, main en verde estricto, el tope con reloj, y el
 //      cableado con un io de mentira (pruebasAqui, correrCorredor, deMain, planear, decidirSubida, vigilar): cada mutación de la revisión, cazada.
+// 29 nov · Y el tope local: lo que no cabe queda solo para el CI (dicho, sin cancelar su corrida) y la duración local medida se guarda fuera del repo.
 // 24 nov (revisión de 6eb4c17) · La vía rápida de código APAGADA (encenderla, cazado), el servidor solo con alguna de punta a punta, sin servidor
 //      de este árbol SALTADO y se lanza, «corrieron aquí» solo en verde, y el push rojo + la programada verde del mismo commit no es verde.
 const ENT = require('../lib/entorno.cjs');
@@ -298,6 +299,25 @@ const casos = [
   [S, '  else if (rapida && deCodigo) io.decir(verdesAqui ? ', '  else if (rapida && deCodigo) io.decir(true ? ', '«las pruebas de lo tocado corrieron aquí» solo si corrieron en verde'],
   [S, '  if (roja) return { estado: "duda"', '  if (false) return { estado: "duda"', 'un push rojo con una programada verde más nueva del MISMO commit'],
   [S, '  for (const f of archivos.filter((x) => /^(apps|packages)\\//.test(x))) {', '  for (const f of archivos) {', 'la parte directa antes de lanzar'],
+  // 29 nov · Lo que no cabe en el tope local queda SOLO PARA EL CI, se dice, y no cancela la corrida del CI; la duración local medida se guarda fuera del repo.
+  [S, '  decirSoloCI(io.decir, r.soloCI);\n', '', 'lo que no cabe en el tope local queda solo para el CI'],
+  [S, 'total + mas <= tope.seg', 'total <= tope.seg', 'lo que no cabe en el tope local queda solo para el CI'],
+  [S, '    else soloCI.push(t);', '    else correr.push(t);', 'lo que no cabe en el tope local queda solo para el CI'],
+  [S, '`SOLO EN EL CI (no cabe en el tope local: ~${t.s} s): ${t.nombre}`', '`solo CI: ${t.nombre}`', 'lo que no cabe en el tope local queda solo para el CI'],
+  [S, '  const rec = recortarLocal(p.d.pruebas, duracionesParaLocal(p.head));', '  const rec = { correr: p.d.pruebas, soloCI: [], seg: 0 };', 'lo que no cabe en el tope local queda solo para el CI'],
+  [S, '  const r = recortarLocal(sel, io.duraciones(head), { primero });', '  const r = { correr: sel, soloCI: [], seg: 0 };', 'lo que no cabe en el tope local queda solo para el CI'],
+  [S, 'const duracionesParaLocal = (cabeza) => ({ ...duracionesEn(cabeza), ...leerDuracionesLocales() });', 'const duracionesParaLocal = (cabeza) => ({ ...duracionesEn(cabeza) });', 'la duración LOCAL medida de cada prueba se guarda'],
+  [S, '    anotar: (medidas) => anotarDuracionesLocales(medidas),\n', '    anotar: () => true,\n', 'la duración LOCAL medida de cada prueba se guarda'],
+  [S, 'try { anotadas = io.anotar?.(r?.medidas) === true; }', 'try { anotadas = false; }', 'la duración LOCAL medida de cada prueba se guarda'],
+  [S, 'const cortada = pasado ? nombres.find((n) => !(n in medidas)) ?? null : null;', 'const cortada = null;', 'la duración LOCAL medida de cada prueba se guarda'],
+  [S, 'join(resolve(env.PRUEBAS_SALIDA || join(tmpdir(), "tolatino-pruebas")), ARCHIVO_DURACIONES_LOCALES);', 'join(RAIZ, ARCHIVO_DURACIONES_LOCALES);', 'la duración LOCAL medida de cada prueba se guarda'],
+  [S, '  return { ...de("pruebas/reparto-alreves.json"), ...de("pruebas/reparto.json") };', '  return { ...de("pruebas/reparto.json") };', 'la duración LOCAL medida de cada prueba se guarda'],
+  // 29 nov · Una migración que redefine una función elige las pruebas que nombran la función y su última definición anterior.
+  [S, '      for (const r of hallar(x)) {', '      for (const r of []) {', 'una migración que redefine una función elige las pruebas al revés'],
+  [S, '      if (antes) for (const r of hallar(antes))', '      if (false) for (const r of hallar(antes))', 'una migración que redefine una función elige las pruebas al revés'],
+  [S, '  for (const { prueba, por } of porMigracion({ archivos, catalogo, buscar, migr })) pon(prueba, por);\n  return [...sel.values()];', '  return [...sel.values()];', 'una migración que redefine una función elige las pruebas al revés'],
+  [S, '  for (const { prueba, por } of porMigracion({ archivos, catalogo, buscar, migr })) pon(prueba, por);\n  for (const n of mas) {', '  for (const n of mas) {', 'una migración que redefine una función elige las pruebas al revés'],
+  [S, 'primero, migr: io.migr?.(head) ?? null });', 'primero });', 'una migración que redefine una función elige las pruebas al revés'],
   // --vigilar.
   [S, '  console.log(ordenVigilar(head));\n  return 0;\n}', '  return 0;\n}', '--subir termina imprimiendo la orden para vigilar la corrida de main'],
   [S, '    else if (flag("--vigilar")) {', '    else if (flag("--vigilar-no")) {', '--vigilar existe'],

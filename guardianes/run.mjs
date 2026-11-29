@@ -19076,6 +19076,26 @@ const guardianes = {
     if (!adl.includes("if (!r.correr.length) { io.decir(`NO HAY: pruebas locales")) falla(G, S, 0, "antes de lanzar, si no hay ninguna prueba directa se dice «NO HAY» (nunca «CORRIÓ» de algo que no corrió)");
     if (!s.includes("verdesAqui = bien === true && falta === antes;") || !s.includes('else if (rapida && deCodigo) io.decir(verdesAqui ? "NO SE EXIGE: evidencia del CI antes de subir (vía rápida de código, AV): las pruebas de lo tocado corrieron aquí en verde'))
       falla(G, S, 0, "«las pruebas de lo tocado corrieron aquí» solo si corrieron en verde");
+    // 29 nov · Lo que no cabe en el tope local queda SOLO PARA EL CI, y se dice (alreves9bfusion tardó 786 s aquí contra 168 s del reparto y cortó dos
+    // subidas, cancelando su corrida del CI). Lo que se teme: que la selección arranque una prueba que no cabe (o que recortarLocal deje de ser quien elige),
+    // que no se diga («SOLO EN EL CI (no cabe en el tope local: ~N s): <prueba>»), que el tope vuelva a cancelar la corrida del CI por algo que ni se arrancó,
+    // que la duración LOCAL medida deje de guardarse (fuera del repo) o de mandar sobre la del CI, y que una prueba cortada por el tope no anote lo que llevaba.
+    // Al revés: alrevesSubir.
+    const cl = /async function cmdLocal\([\s\S]*?\n\}/.exec(s)?.[0] ?? "", dpl = /const duracionesParaLocal = [^\n]*/.exec(s)?.[0] ?? "", rcl = /export function recortarLocal\([\s\S]*?\n\}/.exec(s)?.[0] ?? "";
+    if (!adl.includes("const r = recortarLocal(sel, io.duraciones(head), { primero });") || !adl.includes("decirSoloCI(io.decir, r.soloCI);") || !adl.includes("let correr = r.correr;") || !cl.includes("recortarLocal(p.d.pruebas, duracionesParaLocal(p.head))") || !cl.includes("decirSoloCI((l) => console.log(l), rec.soloCI);") || !cl.includes("pruebas: rec.correr")
+      || !rcl.includes("total + mas <= tope.seg") || !rcl.includes("else soloCI.push(t);") || !s.includes("`SOLO EN EL CI (no cabe en el tope local: ~${t.s} s): ${t.nombre}`"))
+      falla(G, S, 0, "lo que no cabe en el tope local queda solo para el CI y se dice: antesDeLanzar y --local eligen con recortarLocal (nunca arrancan lo que no cabe), dicen «SOLO EN EL CI (no cabe en el tope local: ~N s): <prueba>» y no cancelan la corrida del CI por ello");
+    // 29 nov · Una migración tocada que redefine una función («create or replace function X(») elige las pruebas al revés que nombran X y las que nombran el
+    // archivo de su última definición anterior (la 0246 redefinió com_votes_antes y alreves5b, que inyectaba su defecto en la 0244, no salió elegida).
+    // Lo que se teme: que la regla deje de estar en la dirigida o en la parte directa (antes de lanzar), o que pierda una de sus dos mitades.
+    const pm = /export function porMigracion\([\s\S]*?\n\}/.exec(s)?.[0] ?? "", ddg = /export function dirigida\([\s\S]*?\n\}/.exec(s)?.[0] ?? "", sdr = /export function seleccionDirecta\([\s\S]*?\n\}/.exec(s)?.[0] ?? "";
+    if (!pm.includes("migr.antes(x, f)") || !pm.includes("hallar(x)") || !pm.includes("hallar(antes)") || !pm.includes("RE_MIGRACION.test(x)") || !ddg.includes("porMigracion({ archivos, catalogo, buscar, migr })") || !sdr.includes("porMigracion({ archivos, catalogo, buscar, migr })")
+      || !s.includes("validar: esHead ? io.validar : null, migr: io.migr?.(head) ?? null });") || !s.includes("primero, migr: io.migr?.(head) ?? null });") || !s.includes("    migr: (head) => migrEn(head),\n"))
+      falla(G, S, 0, "una migración que redefine una función elige las pruebas al revés que nombran la función y las que nombran el archivo de su última definición anterior (porMigracion, en la dirigida y en la parte directa)");
+    if (!/\.\.\.duracionesEn\(cabeza\), \.\.\.leerDuracionesLocales\(\)/.test(dpl) || !s.includes("    duraciones: (head) => duracionesParaLocal(head),\n") || !s.includes("anotar: (medidas) => anotarDuracionesLocales(medidas),")
+      || !s.includes("try { anotadas = io.anotar?.(r?.medidas) === true; }") || !s.includes("const cortada = pasado ? nombres.find((n) => !(n in medidas)) ?? null : null;") || !s.includes("listo({ ...x, pasado, medidas, cortada });")
+      || !s.includes('export const rutaDuracionesLocales = (env = process.env) => join(resolve(env.PRUEBAS_SALIDA || join(tmpdir(), "tolatino-pruebas")), ARCHIVO_DURACIONES_LOCALES);') || !s.includes("pruebas/reparto-alreves.json"))
+      falla(G, S, 0, "la duración LOCAL medida de cada prueba se guarda tras cada corrida local (fuera del repo, en $PRUEBAS_SALIDA/duraciones-locales.json), manda sobre la del CI al elegir qué cabe, y una prueba cortada por el tope anota lo que llevaba");
     if (!/console\.log\(ordenVigilar\(head\)\);\n\s+return 0;\n\}$/.test(cuerpoSub) || !String(SUBIR.ordenVigilar?.("x") ?? "").startsWith("vigila la corrida de main: node scripts/ci/subir.mjs --vigilar x"))
       falla(G, S, 0, "--subir termina imprimiendo la orden para vigilar la corrida de main («vigila la corrida de main: node scripts/ci/subir.mjs --vigilar <sha>»)");
     const cv = /async function cmdVigilar\([\s\S]*?\n\}/.exec(s)?.[0] ?? "";
