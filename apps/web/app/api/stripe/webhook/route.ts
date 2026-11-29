@@ -64,10 +64,13 @@ async function aplicar(ev: Ev) {
         // cobro (una vez: solo quien la pasa a verificada; la hoja que llega después, otro evento o el barrido la encuentran hecha).
         // 29 nov (LAUNCH 9q) · «Un día más» y los días tarde (kind 'renta', base «-cobro») siguen por el mismo camino; el mes del plan del Hogar (kind 'plan'),
         // por el suyo (planes › trasVerificacionPlan), una vez.
-        const a = (await db().query<{ biz: string; kind: string }>(`update payment_actions set status = 'verificada' where pi = $1::text and status = 'pendiente' and kind in ('renovacion', 'renta', 'plan') returning business_id as biz, kind`, [String(o.id)])).rows[0];
+        // 29 nov (LAUNCH 9q «La renovación sola de un patrocinio», 0247) · Y la renovación sola de un patrocinio (kind 'patrocinio'): se renueva con ese cobro por
+        // su vencimiento (patrocinio › trasVerificacionPat), una vez.
+        const a = (await db().query<{ biz: string; kind: string }>(`update payment_actions set status = 'verificada' where pi = $1::text and status = 'pendiente' and kind in ('renovacion', 'renta', 'plan', 'patrocinio') returning business_id as biz, kind`, [String(o.id)])).rows[0];
         if (a?.kind === "renovacion") await (await import("@/lib/suscripcion")).completarRenovacion(a.biz, String(o.id));
         if (a?.kind === "renta") await (await import("@/lib/rentas")).trasVerificacionRenta(String(o.id));
         if (a?.kind === "plan") await (await import("@/lib/planes")).trasVerificacionPlan(String(o.id));
+        if (a?.kind === "patrocinio") await (await import("@/lib/patrocinio")).trasVerificacionPat(String(o.id));
       }
       await tx(async (c) => {
         const p = (await c.query<{ op: string }>(`update payments set status = 'captured', captured_at = coalesce(captured_at, now()), updated_at = now() where stripe_payment_intent = $1 and status = 'held' returning operation_id::text as op`, [String(o.id)])).rows[0];

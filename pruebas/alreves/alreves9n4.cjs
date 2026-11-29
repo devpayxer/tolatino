@@ -26,6 +26,15 @@
 // su marca también sin respuesta, su tope de minutos, quién pide espaciar, el barrido que toma primero lo de verdad y con tope por vuelta, TOCA_PLAN sin el
 // cobro que espera al banco); la que nace tarde no va a la consulta ni alerta; el plan no cambia la tarjeta mientras espera o va en camino y su intención
 // sale con la tarjeta leída bajo el candado; el panel lo dice. Con la base: din9t4 (9).
+// 29 nov (LAUNCH 9q «Cobros 0245: lo que dejó la revisión de Fable» (2) y «La renovación sola de un patrocinio sigue siendo un "no"», 0247) · Y: el aviso
+// con el enlace antes de su marca y con su llave, la vuelta siguiente que toma la verificación viva sin su aviso; la renovación sola de un patrocinio con la
+// verificación de quien la paga (leída antes de la pasarela, espaciada, su «no» dicho como pasó, el aviso a quien paga una vez, su período que guarda el
+// puesto, el barrido que no la toma, lo que la cierra en el acto, nadie compra esas fechas dos veces; la hoja, el webhook y el vencimiento la siguen; el panel,
+// el del evento y el Super Admin lo dicen). Con la base: din9t4 (10).
+// 29 nov (revisión de Fable de 61f4aba) · Y: el corte justo después de rechazar la renovación sin cobro (el vencimiento termina con ESE motivo, nunca otra
+// intención); el porqué de dejar de esperar (apagada, dejó de estar publicado); el aviso que no queda con su turno, su tope, su alerta y lo que no se puede
+// armar; la pasada de los avisos aparte y con tope; la base cuida el contador; la alerta se cierra sola; el patrocinio de un evento oculto con la renovación
+// esperando no se pausa y la confirmada no es un error en cada vuelta. Con la base: din9t4 (12, 13) y sqldin9b-patrocinio (3).
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
@@ -65,9 +74,11 @@ const casos = [
   // … otro toque o el barrido vuelven a la pasarela sin leer la verificación de ESTE depósito (otro depósito, otro aviso)
   ['tresDSecureEnTodos', RE, 'const V = await verifDeposito(`${a.idem}-dep`);', 'const V = null as Awaited<ReturnType<typeof verifDeposito>>;'],
   // … el aviso sin el enlace a la hoja
-  ['tresDSecureEnTodos', RE, '{ href: `/pago/verificar?pi=${encodeURIComponent(v.pi)}`, ref: ["renta", x.numero] }', '{ href: `/renta/${x.numero}`, ref: ["renta", x.numero] }'],
-  // … el aviso en cada toque (sin su evento ni su candado)
-  ['tresDSecureEnTodos', RE, "      if ((await c.query(`select 1 from operation_events where operation_id = $1::bigint and kind = 'verify_requested' and note->>'pi' = $2::text`, [x.op, v.pi])).rowCount) return false;\n", ''],
+  ['tresDSecureEnTodos', RE, '{ href: `/pago/verificar?pi=${encodeURIComponent(v.pi)}`, ref: ["renta", x.numero], unaVez: `renta_verify:${v.pi}` }', '{ href: `/renta/${x.numero}`, ref: ["renta", x.numero], unaVez: `renta_verify:${v.pi}` }'],
+  // … el aviso en cada toque (sin su evento ni su candado: fuera de verificacionNueva), o sin su llave (29 nov: si se corta después del aviso, lo repite)
+  ['tresDSecureEnTodos', RE, 'await CF.verificacionNueva(x.op, v.pi, cobro ?', 'void CF.verificacionNueva; ((..._x: unknown[]) => undefined)(x.op, v.pi, cobro ?'],
+  ['tresDSecureEnTodos', RE, ', ref: ["renta", x.numero], unaVez: `renta_verify:${v.pi}` })', ', ref: ["renta", x.numero] })'],
+  ['tresDSecureEnTodos', RE, '{ ...hrefNeg(x), unaVez: `renta_verify_neg:${v.pi}` }) : true;', 'hrefNeg(x)) : true;'],
   // … confirmar la verificación no sigue la renta
   ['tresDSecureEnTodos', VE, '    if (u.rowCount && a.kind === "renta") await sigueRenta(pi);\n', ''],
   // … la verificación vencida no aplica el fallo de la renta (se queda apartada esperando para siempre)
@@ -98,7 +109,7 @@ const casos = [
   // … la verificación vencida del cobro se suelta a ciegas como la del depósito (sin mirar si ya se cobró ni aplicar el fallo de la renta)
   ['tresDSecureEnTodos', VE, '    if (x.cobro) { await sigueRenta(x.pi); if ((await fila(x.pi))?.status !== "pendiente") n++; return; }\n', ''],
   // … el webhook que confirma el cobro de la renta (payment_intent.succeeded) no la sigue
-  ['tresDSecureEnTodos', WH, "kind in ('renovacion', 'renta', 'plan') returning business_id as biz, kind", "kind = 'renovacion' returning business_id as biz, kind"],
+  ['tresDSecureEnTodos', WH, "kind in ('renovacion', 'renta', 'plan', 'patrocinio') returning business_id as biz, kind", "kind = 'renovacion' returning business_id as biz, kind"],
   // 28 nov (LAUNCH 9q «Rentas 3-D Secure: dos detalles», (B)) · Como estaba: el cobro de la renta se marca rechazado y DESPUÉS se suelta el depósito a secas
   // (si el proceso se corta entre los dos, nadie lo vuelve a soltar)
   ['tresDSecureEnTodos', RE, 'const sd = a.hold ? await CF.soltarDepositoDe(a.id, a.hold, depSuelto(', 'const sd = a.hold ? await soltarSuelta(a.hold, depSuelto('],
@@ -188,7 +199,7 @@ const casos = [
   // … o cierra también la «unsent» (el aviso nunca salió: el equipo tiene que decírselo)
   ['tresDSecureEnTodos', DA, "z.card_ask = 'done' then 'tarjeta_hecha'", "z.card_ask in ('done', 'unsent') then 'tarjeta_hecha'"],
   // … o la de otro cobro que no es de una renta
-  ['tresDSecureEnTodos', DA, "z.id = split_part(a.subject_id, ':', 2)::bigint and z.kind = 'renta') o on true", "z.id = split_part(a.subject_id, ':', 2)::bigint) o on true"],
+  ['tresDSecureEnTodos', DA, "z.id = split_part(a.subject_id, ':', 2)::bigint and z.kind = 'renta'\n", "z.id = split_part(a.subject_id, ':', 2)::bigint\n"],
   // … el barrido no toma las notice_stuck
   ['tresDSecureEnTodos', DA, "'transfer_reversal_stuck', 'refund_failed', 'notice_stuck')\n        and o.st", "'transfer_reversal_stuck', 'refund_failed')\n        and o.st"],
   // … con otra nota que la de cerrarTarjeta
@@ -333,8 +344,12 @@ const casos = [
   ['tresDSecureEnTodos', RE, 'que: "tarde", minutos: CF.VERIFICAR_FUERA_MIN } });', 'que: "tarde" } });'],
   // … el aviso de los días tarde sin el enlace a la hoja
   ['tresDSecureEnTodos', RE, '"renta_verify_tarde", { articulo: x.n, negocio: x.bname, monto: money(a.monto), horas: CF.horasDe(v.vence) }, { href: `/pago/verificar?pi=${encodeURIComponent(v.pi)}`', '"renta_verify_tarde", { articulo: x.n, negocio: x.bname, monto: money(a.monto), horas: CF.horasDe(v.vence) }, { href: `/renta/${x.numero}`'],
-  // … el aviso de los días tarde en cada vuelta del barrido (sin su evento ni su candado)
-  ['tresDSecureEnTodos', RE, 'if (await CF.verificacionNueva(x.op, v.pi, {', 'if (true || await CF.verificacionNueva(x.op, v.pi, {'],
+  // … el aviso de los días tarde fuera de verificacionNueva (en cada vuelta del barrido, sin su evento ni su candado)
+  ['tresDSecureEnTodos', RE, 'await CF.verificacionNueva(x.op, v.pi, {', 'void CF.verificacionNueva; ((..._x: unknown[]) => undefined)(x.op, v.pi, {'],
+  // 29 nov (revisión de Fable de 0245 (2)) · … o sin su llave (si se corta después del aviso, la siguiente vuelta lo repite)
+  ['tresDSecureEnTodos', RE, ', ref: ["renta", x.numero], unaVez: `renta_verify_tarde:${v.pi}` });', ', ref: ["renta", x.numero] });'],
+  ['tresDSecureEnTodos', RE, '{ ...hrefNeg(x), unaVez: `renta_verify_tarde_neg:${v.pi}` }', 'hrefNeg(x)'],
+  ['tresDSecureEnTodos', PL9q, ', ref: ["plan", p.num], unaVez: `plan_verify:${v.pi}` }));', ', ref: ["plan", p.num] }));'],
   // … el «no confirmó» de los días tarde en cada llegada
   ['tresDSecureEnTodos', RE, 'if (!(await CF.rechazarSinCobro(a.id, "tarde_sin_verificar"))) return no("Ya no espera la confirmación del banco.", "It is no longer waiting for the bank confirmation.");', 'await CF.rechazarSinCobro(a.id, "tarde_sin_verificar");'],
   // … el plan del Hogar sin la verificación a nombre de quien paga
@@ -419,6 +434,85 @@ const casos = [
   ['tresDSecureEnTodos', W + 'app/panel/Citas.tsx', 'x.banco ? E2("COBRO · ESPERA SU BANCO", "CHARGE · AWAITING THEIR BANK") : ', ''],
   // … cancelar el plan con el mes esperando al banco deja el intento abierto hasta la siguiente mirada (el cliente lo puede confirmar)
   ['tresDSecureEnTodos', PL9q, '    if (a) await terminarCobroPlan(a);\n', ''],
+  // 29 nov (LAUNCH 9q «Cobros 0245: lo que dejó la revisión de Fable» (2)) · Como estaba: la marca de verificacionNueva antes del aviso (si se cortaba en medio,
+  // el aviso no salía nunca), o sin mirar la marca (cada vuelta lo vuelve a intentar), o la segunda pasada sin las vivas que siguen sin su aviso (tardaba 15 min)
+  ['tresDSecureEnTodos', CO, '    if (r === false) {\n', '    if (false) {\n'],
+  ['tresDSecureEnTodos', CO, '      : (await c.query(`select 1 from notif_once where key = $1::text`, [marca])).rowCount) return false;', '      : (await c.query(`select 1 from notif_once where key = $1::text`, [marca])).rowCount) void 0;'],
+  ['tresDSecureEnTodos', CO, '\n          and not ${AVISADA_SQL}\n', '\n'],
+  ['tresDSecureEnTodos', CO, "else exists (select 1 from operation_events e where e.operation_id = c.operation_id and e.kind = 'verify_requested' and e.note->>'pi' = v.pi) end)`;", "else true end)`;"],
+  // 29 nov (LAUNCH 9q «La renovación sola de un patrocinio», 0247) · Como estaba: la renovación sola de un patrocinio sin verificación (el banco que pide
+  // autenticar es un «no» y el patrocinio termina)
+  ['tresDSecureEnTodos', PT, 'const r = await CF.terminarCobro(a, undefined, { verif: { usuario: { id: x.payer, negocio: x.negocio, ciudad: x.ciudad }, base: `${a.idem}-cobro`, kind: "patrocinio", que: "patrocinio", minutos: CF.VERIFICAR_FUERA_MIN } });', 'const r = await CF.terminarCobro(a);'],
+  ['tresDSecureEnTodos', CO, '        ...(o.verif && vk === "patrocinio" ? { usuario: o.verif.usuario, verif: { kind: vk, base: o.verif.base, que: o.verif.que, minutos: o.verif.minutos } } : {}) }).catch(() => caida);', ' }).catch(() => caida);'],
+  ['tresDSecureEnTodos', PA, '      if (ya) return ya.status === "succeeded" ? { ok: true, id } : ya.status === "requires_action" ? pideBanco(id, secretoSim(id))', '      if (ya) return ya.status === "succeeded" ? { ok: true, id } : ya.status === "requires_action" ? { ok: false, codigo: "authentication_required", mensaje: VERIFICAR_MSG, pi: id, secreto: secretoSim(id) }'],
+  // … o vuelve a la pasarela sin leer la verificación de la renovación, o le pregunta a Stripe en cada vuelta, o dice «no se confirmó a tiempo» de todo
+  ['tresDSecureEnTodos', PT, '  const VC = await CF.verifCobro(a.idem);\n  if (VC) {', '  const VC = null as import("./cobro-fuera").VerifC | null;\n  if (VC) {'],
+  ['tresDSecureEnTodos', PT, '}, !!x.forzar, true);', '}, !!x.forzar);'],
+  ['tresDSecureEnTodos', PT, 'await CF.rechazarSinCobro(a.id, x.forzar === "no_sigue" ? "patrocinio_no_sigue" : x.forzar ? "patrocinio_no_renueva" : VC.st === "fallo" ? "patrocinio_banco_no" : "patrocinio_sin_verificar");', 'await CF.rechazarSinCobro(a.id, "patrocinio_sin_verificar");'],
+  ['tresDSecureEnTodos', CO, " or c.kind in ('patrocinio_negocio', 'patrocinio_evento'))`;", ")`;"],
+  ['tresDSecureEnTodos', CO, "kind in ('renta', 'plan', 'patrocinio') order by created_at desc limit 1", "kind in ('renta', 'plan') order by created_at desc limit 1"],
+  // … la intención sin su período (la renovación en camino no guarda su puesto), o los puestos que no la cuentan
+  ['tresDSecureEnTodos', PT, '...(x.periodo ? { desde: x.periodo.desde, hasta: x.periodo.hasta } : {})', '...{}'],
+  ['tresDSecureEnTodos', 'packages/db/migrations/0247_patrocinio_renovacion_3ds.sql', "join public.offsession_charges q on q.kind = 'patrocinio_negocio'", "join public.offsession_charges q on q.kind = 'nada'"],
+  ['tresDSecureEnTodos', 'packages/db/migrations/0247_patrocinio_renovacion_3ds.sql', "check (kind in ('en_sesion', 'renovacion', 'renta', 'plan', 'patrocinio'))", "check (kind in ('en_sesion', 'renovacion', 'renta', 'plan'))"],
+  // … el aviso a otra persona que la que paga, o sin su llave
+  ['tresDSecureEnTodos', PT, 'avisar(x.payer, kind === "evento"', 'avisar(x.negocio, kind === "evento"'],
+  ['tresDSecureEnTodos', PT, ', unaVez: `pat_verify:${e.pi}` });', ' });'],
+  // … el vencimiento termina el patrocinio cuando el banco pide confirmar (sin esperar con el aviso), o sin su período
+  ['tresDSecureEnTodos', PT, '      if (!p.ok && p.espera) { await esperaRenovacion("negocio", { id, negocio: s.business_id, ciudad: s.city_id, payer: s.payer_user_id }, { ...p.espera, hasta: f.b }); return null; }\n', ''],
+  ['tresDSecureEnTodos', L + 'patrocinio-evento.ts', 'const p = await cobrar({ ...cobro, periodo: { desde: f.a, hasta: f.b }, forzar: !s.auto_renew ? "apagada" : !e || !vivoEvt(e) ? "no_sigue" : false });', 'const p = await cobrar(cobro);'],
+  // … la renovación sola cobra aunque el mismo ya tenga otro en esas fechas (cobrado y sin aplicar), o lo que la base no deja aplicar es un error en cada vuelta
+  ['tresDSecureEnTodos', PT, '    if (otro?.n) motivo = YA_TIENE;\n', ''],
+  ['tresDSecureEnTodos', L + 'patrocinio-evento.ts', '          if (!noCabe(er)) throw er;', '          if (!errorDePuestos(er)) throw er;'],
+  // … el barrido de los patrocinios vuelve a tomar los que esperan al banco
+  ['tresDSecureEnTodos', PT, ' and not ${RENOV_BANCO_SQL("patrocinio_negocio", "sponsorships")}', ''],
+  // … o la de un patrocinio que terminó por tandas (negocio sin publicar) se queda esperando hasta la siguiente mirada
+  ['tresDSecureEnTodos', PT, '    await B.cada(await renovSueltasEnEspera("patrocinio_negocio"), (x) => `renovación ${x.id}`, async (x) => { const a = await CF.intencion(x.id); if (a?.st === "pending") await terminarRenovacionSuelta(a); }); }', '    void 0; }'],
+  // … la renovación que espera de un patrocinio vivo no la sigue nadie (el barrido de los cobros la toma y no hace nada)
+  ['tresDSecureEnTodos', PT, '    if (ev) await (await import("./patrocinio-evento")).renovacionConsultadaEvt(a.ref); else await renovacionConsultada(a.ref);\n', ''],
+  // … apagar «Renovar» o terminar el patrocinio la deja esperando (todavía la podrían confirmar)
+  ['tresDSecureEnTodos', PT, '  if (!on) return { ok: true, ...(await renovEnEsperaDice(await cerrarRenovEnEspera("negocio", id))) };\n', ''],
+  ['tresDSecureEnTodos', L + 'patrocinio-evento.ts', '  await cerrarRenovEnEspera("evento", id);\n', ''],
+  // … se compra otro en las fechas que ya cubre la renovación en camino (dos cobros)
+  ['tresDSecureEnTodos', PT, '      if (ren) return ren.banco ? no(RENOV_BANCO_COMPRA.es, RENOV_BANCO_COMPRA.en) : no(RENOV_CAMINO_COMPRA.es, RENOV_CAMINO_COMPRA.en);\n', ''],
+  // … la hoja, el webhook o el vencimiento no la siguen
+  ['tresDSecureEnTodos', VE, '    if (u.rowCount && a.kind === "patrocinio") await siguePat(pi);\n', ''],
+  ['tresDSecureEnTodos', VE, '    if (x.kind === "patrocinio") { await siguePat(x.pi); if ((await fila(x.pi))?.status !== "pendiente") n++; return; }\n', ''],
+  ['tresDSecureEnTodos', WH, '        if (a?.kind === "patrocinio") await (await import("@/lib/patrocinio")).trasVerificacionPat(String(o.id));\n', ''],
+  // … el panel no lo dice (o «Confirmar con mi banco» no abre la hoja de ESA verificación), ni el del evento, ni el Super Admin
+  ['tresDSecureEnTodos', W + 'app/panel/Patrocinio.tsx', 'onClick: () => c.nav(`/pago/verificar?pi=${encodeURIComponent(b.pi)}`)', 'onClick: () => c.go("pay", "patrocinio")'],
+  ['tresDSecureEnTodos', W + 'app/panel/PatrocinioEvento.tsx', '      out.push(...renovBanco(c, { id: v.id, banco: v.banco }, tz, () => pevRenovarSolo(d.id, eventoId, v.id, false)));\n', ''],
+  // 29 nov (revisión de Fable de 61f4aba (1)) · Como estaba: si el proceso se cortaba justo después de rechazar la renovación sin cobro, el vencimiento anotaba
+  // otra intención y la cobraba (de negocio y de evento); o la última renovación rechazada no dice su motivo
+  ['tresDSecureEnTodos', PT, '    const rechazo = camino ? null : await renovRechazada(c, "negocio", id);\n', '    const rechazo = null as Bi | null;\n'],
+  ['tresDSecureEnTodos', L + 'patrocinio-evento.ts', '    const rechazo = camino ? null : await renovRechazada(c, "evento", id);\n', '    const rechazo = null as Bi | null;\n'],
+  ['tresDSecureEnTodos', PT, 'return u?.st === "failed" ? motivoRechazo(u.err, kind) : null;', 'return null;'],
+  ['tresDSecureEnTodos', PT, ' : err === "patrocinio_no_sigue" ? (kind === "evento" ? RENOV_EVT_NO_SIGUE : RENOV_NEG_NO_SIGUE) : null;', ' : null;'],
+  // … el negocio o el evento que dejó de estar publicado dice «apagaste la renovación»
+  ['tresDSecureEnTodos', PT, 'forzar: !s.auto_renew ? "apagada" : !s.b_on ? "no_sigue" : false });', 'forzar: !s.auto_renew || !s.b_on ? "apagada" : false });'],
+  ['tresDSecureEnTodos', PT, 'return { ok: false, sinVerificar: true, msg: motivoRechazo(b?.err, x.kind) ?? RENOV_VENCIDA };', 'return { ok: false, sinVerificar: true, msg: RENOV_VENCIDA };'],
+  // (2) … el aviso que no queda vuelve en cada vuelta (sin su turno), sin tope ni alerta, o sin contar el intento
+  ['tresDSecureEnTodos', CO, 'if (t && (t.fin || !t.turno)) return false;', 'if (t && t.fin) return false;'],
+  ['tresDSecureEnTodos', CO, '      if (ultimo) await alertaAviso(pi, t, false);\n', ''],
+  ['tresDSecureEnTodos', CO, '${ultimo ? ", notice_unsent_at = now()" : ""}', ''],
+  ['tresDSecureEnTodos', CO, 'notice_try_at is null or notice_try_at < now() - make_interval(mins => coalesce(($2::int[])[notice_tries], 0)) as turno', 'true as turno'],
+  ['tresDSecureEnTodos', CO, '    if (sinObjeto && t) await alertaAviso(pi, t, true);\n', ''],
+  ['tresDSecureEnTodos', PT, 'if (!d) return "sin_objeto" as const;', 'if (!d) return false;'],
+  // … la pasada de los avisos sin su turno, sin tope, o delante de las que tocan por tiempo sin límite
+  ['tresDSecureEnTodos', CO, "          and v.notice_unsent_at is null and (v.notice_try_at is null or v.notice_try_at < now() - make_interval(mins => coalesce(($2::int[])[v.notice_tries], 0)))\n", ''],
+  ['tresDSecureEnTodos', CO, '(x) => `aviso ${x.kind} ${x.id}`, uno, { clave: (x) => x.id, tandas: 1 });', '(x) => `aviso ${x.kind} ${x.id}`, uno, { clave: (x) => x.id });'],
+  ['tresDSecureEnTodos', CO, '  const restan = MIRAR_BANCO_TANDAS * 50 - avisadas;\n', '  const restan = MIRAR_BANCO_TANDAS * 50;\n'],
+  ['tresDSecureEnTodos', CO, '      order by v.ult, c.id limit $3::int`', '      order by ${AVISADA_SQL}, v.ult, c.id limit $3::int`'],
+  // … la base deja el contador a mano (sin su hora, de dos en dos, al nacer con intentos) o el disparador no mira al insertar
+  ['tresDSecureEnTodos', 'packages/db/migrations/0247_patrocinio_renovacion_3ds.sql', "  if tg_op = 'INSERT' then new.notice_tries := 0; new.notice_try_at := null; new.notice_unsent_at := null; return new; end if;\n", "  if tg_op = 'INSERT' then return new; end if;\n"],
+  ['tresDSecureEnTodos', 'packages/db/migrations/0247_patrocinio_renovacion_3ds.sql', '    if old.notice_unsent_at is not null or new.notice_tries is distinct from old.notice_tries + 1 then\n', '    if false then\n'],
+  ['tresDSecureEnTodos', 'packages/db/migrations/0247_patrocinio_renovacion_3ds.sql', 'create trigger payment_actions_antes before insert or update or delete on payment_actions', 'create trigger payment_actions_antes before update or delete on payment_actions'],
+  // … la alerta del aviso que no llegó no se cierra al cerrarse la verificación
+  ['tresDSecureEnTodos', DA, "from payment_actions z where a.kind = 'notice_stuck' and left(a.subject_id, 9) = 'verifica:' and z.pi = substr(a.subject_id, 10)", "from payment_actions z where false"],
+  // (3) … el barrido pausa un patrocinio de evento ya vencido con su renovación en camino, o la confirmada con el evento oculto es un error en cada vuelta
+  ['tresDSecureEnTodos', L + 'patrocinio-evento.ts', "        and not exists (select 1 from offsession_charges q where q.kind = 'patrocinio_evento' and q.ref_id = s.id::text and q.status = 'pending')\n", ''],
+  ['tresDSecureEnTodos', PT, '/_una_renovacion|patrocinio_evt_evento/', '/_una_renovacion/'],
+  ['tresDSecureEnTodos', W + 'app/admin/Crecimiento.tsx', 'pendiente: E2("renovación del patrocinio: espera que quien lo pagó la confirme con su banco', 'pendiente: E2("renovación pendiente'],
 ];
 const crear = [
   // (revisión de 21392bd) tresDSecureEnTodos: una migración posterior quita el disparador de 0241

@@ -306,11 +306,13 @@ export async function terminarCobroPlan(a: import("./cobro-fuera").Intencion): P
 }
 /* 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · El cobro del mes que el banco pide autenticar: el aviso plan_verify con el enlace a la
    hoja sale UNA vez por verificación (su evento verify_requested en la operación del plan, con el candado por intento: cobro-fuera › verificacionNueva); si
-   el primero se cortó antes de avisar, el siguiente barrido lo manda (el candado y el evento lo dejan en uno). */
+   el primero se cortó antes de avisar, el siguiente barrido lo manda (el candado y el evento lo dejan en uno).
+   29 nov (LAUNCH 9q «Cobros 0245: lo que dejó la revisión de Fable» (2)) · El aviso va dentro de verificacionNueva, antes del evento y con su llave (unaVez):
+   si el proceso se corta en medio, el barrido de los cobros lo ve sin evento y lo vuelve a pedir en la siguiente vuelta, y la llave no lo deja salir dos veces. */
 async function esperaPlan(a: import("./cobro-fuera").Intencion, p: { num: string; uid: string; plan: Bi }, v: { pi: string; vence: string }): Promise<void> {
   const CF = await import("./cobro-fuera");
-  if (await CF.verificacionNueva(a.op!, v.pi, { es: `El banco pidió que el cliente confirme el cobro del plan de ${money(a.monto)}: se le mandó el aviso con el enlace`, en: `The bank asked the customer to confirm the ${money(a.monto)} plan charge: the notice with the link was sent` }))
-    await (await import("./avisos")).avisar(p.uid, "plan_verify", { plan: p.plan, monto: money(a.monto), horas: CF.horasDe(v.vence) }, { href: `/pago/verificar?pi=${encodeURIComponent(v.pi)}`, ref: ["plan", p.num] });
+  await CF.verificacionNueva(a.op!, v.pi, { es: `El banco pidió que el cliente confirme el cobro del plan de ${money(a.monto)}: se le mandó el aviso con el enlace`, en: `The bank asked the customer to confirm the ${money(a.monto)} plan charge: the notice with the link was sent` },
+    async () => (await import("./avisos")).avisar(p.uid, "plan_verify", { plan: p.plan, monto: money(a.monto), horas: CF.horasDe(v.vence) }, { href: `/pago/verificar?pi=${encodeURIComponent(v.pi)}`, ref: ["plan", p.num], unaVez: `plan_verify:${v.pi}` }));
 }
 /* 29 nov (LAUNCH 9q) · Después de la verificación del cobro del mes (confirmada, rechazada o vencida; desde la hoja, el webhook o el barrido): el plan sigue
    por su mismo cierre (terminarCobroPlan), que lee la verificación y no la repite. Quien llega segundo encuentra la intención ya cerrada. Si su intención ya

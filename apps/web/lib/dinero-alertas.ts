@@ -362,7 +362,11 @@ export async function cerrarAlertasResueltas(): Promise<number> {
                      -- mandó después (la intención quedó 'done'; rentas › cerrarTarjeta la cierra en el acto y, si eso falla, aquí). La que quedó 'unsent' no: el
                      -- barrido ya no lo manda; quien se lo dijo la marca resuelta.
                      union all select case when z.card_ask = 'done' then 'tarjeta_hecha' else 'pending' end
-                       from offsession_charges z where a.kind in ('notice_stuck', 'hold_stuck') and a.subject_id ~ '^tarjeta:[0-9]{1,18}$' and z.id = split_part(a.subject_id, ':', 2)::bigint and z.kind = 'renta') o on true
+                       from offsession_charges z where a.kind in ('notice_stuck', 'hold_stuck') and a.subject_id ~ '^tarjeta:[0-9]{1,18}$' and z.id = split_part(a.subject_id, ':', 2)::bigint and z.kind = 'renta'
+                     -- 29 nov (revisión de Fable de 61f4aba (2)) · El aviso con el enlace de una verificación que no llegó (verifica:<pi>, cobro-fuera › alertaAviso): cuando
+                     -- la verificación se cierra (confirmada, rechazada o vencida), ya no hay nada que decirle a quien paga. Por la llave de la verificación (pi).
+                     union all select case when z.status = 'pendiente' and z.expires_at > now() then 'pending' else 'verif_cerrada' end
+                       from payment_actions z where a.kind = 'notice_stuck' and left(a.subject_id, 9) = 'verifica:' and z.pi = substr(a.subject_id, 10)) o on true
       where a.kind in ('charge_stuck', 'offsession_stuck', 'transfer_stuck', 'hold_stuck', 'extra_refund_stuck', 'gateway_review', 'refund_stuck', 'transfer_reversal_stuck', 'refund_failed', 'notice_stuck')
         and o.st not in ('pending', 'paying')
         and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') not in ('resuelta_sola', 'resuelta', 'resuelta_a_mano')
@@ -463,6 +467,9 @@ const CERRADA: Record<string, Bi> = {
     en: "Closed by itself: the notice with what was applied reached the payer and the business (a sweep retry sent it)." },
   // 0239 · tarjeta: de una renta: la misma nota que pone rentas › cerrarTarjeta en el acto.
   tarjeta_hecha: CERRADA_TARJETA,
+  // 29 nov (revisión de Fable de 61f4aba (2)) · verifica:<pi>.
+  verif_cerrada: { es: "Cerrada sola: la verificación del banco ya se cerró (confirmada, rechazada o vencida); el cobro siguió por su flujo.",
+    en: "Closed by itself: the bank verification is already closed (confirmed, declined or expired); the charge went on through its flow." },
 };
 
 /* ── 9t6 · gateway_review: lo que se puede elegir. lib/revision-pasarela.ts decide con esta regla y con la pasarela OTRA VEZ; la pantalla la usa solo para

@@ -73,6 +73,10 @@ preguntar a Stripe ahora, elegir cuál vale) con «Transacciones: aprobar». Ver
   de lo aplicado en una cancelación tarde (aviso:<cobro>) y el «cambia la tarjeta» de una renta (tarjeta:<intención>). Dice a quién no le llegó: díselo tú
   y márcala resuelta con tu nota. Se cierra sola si un reintento llega a mandarlo después. Antes del 28 nov estas llegaban como «retención atascada»: las
   que ya estaban resueltas siguen con ese nombre y las abiertas pasaron a «un aviso que no llegó». Cada aviso tiene una sola alerta, con un nombre o el otro.
+  Desde el 29 nov también el del enlace para confirmar un cobro con el banco (verifica:<intento>: el mes del plan del Hogar, los días tarde de una renta o
+  la renovación sola de un patrocinio): se reintenta 5 veces, cada vez más espaciado (1, 5, 15 y 30 minutos), y si no llega la alerta dice cuánto y de qué
+  es, y cuántas horas le quedan para confirmarlo: díselo tú (si no lo confirma a tiempo, no se cobra nada). También llega, una vez, si el aviso no se pudo
+  armar porque lo que se paga ya no existe. Se cierra sola cuando esa confirmación se cierra (confirmada, rechazada o vencida).
 - **Devolución de boletos que Stripe dio por fallida**: la alerta dice la orden, quién pagó y los códigos de los boletos. Los boletos siguen devueltos
   (no entran: no se reponen solos), el cobro vuelve a tener ese saldo y la cancelación del evento deja de contarlo como devuelto. Decide con la persona si
   se le devuelve otra vez o se le repone el boleto (hoy, por fuera de la app: la acción todavía no existe).
@@ -291,6 +295,11 @@ Míralo en Stripe por el negocio y la fecha y anótalo con «Me hago cargo».
   applied to a late cancellation (aviso:<charge>) and a rental's «change your card» (tarjeta:<intent>). It says who did not get it: tell them yourself and
   mark it resolved with your note. It closes by itself if a retry manages to send it later. Before 28 Nov these arrived as «stuck hold»: the ones already
   resolved keep that name and the open ones became «a notice that didn’t arrive». Each notice has only one alert, under one name or the other.
+  Since 29 Nov also the one with the link to confirm a charge with the bank (verifica:<attempt>: a Home plan month, a rental's late days or a
+  sponsorship's auto-renewal): it is retried 5 times, further apart each time (1, 5, 15 and 30 minutes), and if it does not arrive the alert says how much
+  and what for, and how many hours are left to confirm it: tell them yourself (if it is not confirmed in time, nothing is charged). It also arrives, once,
+  if the notice could not be built because what is being paid for no longer exists. It closes by itself when that confirmation closes (confirmed,
+  declined or expired).
 - **Ticket refund Stripe marked as failed**: the alert names the order, who paid and the ticket codes. The tickets stay refunded (no entry: they are not
   reissued by themselves), the charge has that balance again and the event cancellation stops counting it as refunded. Decide with the person whether to
   refund again or reissue the ticket (for now, outside the app: the action does not exist yet).

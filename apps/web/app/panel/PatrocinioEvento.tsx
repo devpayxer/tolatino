@@ -11,7 +11,7 @@ import type { PanelBloqueT as Bloque, PanelFila as Fila } from "@tolatino/ui";
 import type { ConsultaE, DurE, FilaPatE, PatEvtPanel } from "@/lib/patrocinio-evento";
 import { TarjetaPatEvt } from "../(app)/eventos/PatrocinadosEventos";
 import { pevAvisame, pevComprar, pevPuestos, pevPuestosRenovar, pevRenovarSolo, pevTerminar } from "./acciones-patrocinio-evento";
-import { Hasta, Puestos, dia, diaDe, rango } from "./Patrocinio";
+import { Hasta, Puestos, dia, diaDe, rango, renovBanco, renovNoTxt } from "./Patrocinio";
 import type { Ctx } from "./Panel";
 import type { Res } from "./acciones";
 import { uuid } from "@/lib/uuid";
@@ -36,13 +36,15 @@ export function patEvtBloques(c: Ctx, eventoId: string, x: PatEvtPanel | null | 
       : { key: String(i), icon: "card", t: `${E2("Patrocinio", "Sponsorship")} · ${$(r.monto)}`, s: `${dia(diaDe(r.at, tz), es)} · ${r.tarjeta}${r.razon === "renovacion" ? E2(" · renovación", " · renewal") : ""}`, chev: false, compact: true }))
     : [{ icon: "card", t: E2("Todavía no hay recibos.", "No receipts yet."), chev: false, compact: true }] });
   const pasados = (): Bloque | null => x.pasados.length ? { type: "rows", k: E2("ANTES", "BEFORE"), items: x.pasados.slice(0, 5).map((p): Fila => ({ key: p.id, icon: "star", t: `${rango(diaDe(p.desde, tz), diaDe(p.hasta, tz), es)} · ${$(p.precio)}`,
-    s: `${p.vistas} ${p.vistas === 1 ? E2("vista", "view") : E2("vistas", "views")} · ${p.entraron} ${p.entraron === 1 ? E2("entró", "visit") : E2("entraron", "visits")} · ${p.boletos} ${boletosL.toLowerCase()}${p.finKind === "admin" && p.finMotivo ? ` · ${E2("terminado por To’Latino", "ended by To’Latino")}: ${p.finMotivo}` : p.finKind === "evento_cancelado" ? E2(" · el evento se canceló", " · the event was cancelled") : ""}${p.devuelto ? ` · ${E2("devuelto", "refunded")} ${$(p.devuelto)}` : ""}`,
+    s: `${p.vistas} ${p.vistas === 1 ? E2("vista", "view") : E2("vistas", "views")} · ${p.entraron} ${p.entraron === 1 ? E2("entró", "visit") : E2("entraron", "visits")} · ${p.boletos} ${boletosL.toLowerCase()}${p.finKind === "admin" && p.finMotivo ? ` · ${E2("terminado por To’Latino", "ended by To’Latino")}: ${p.finMotivo}` : p.finKind === "evento_cancelado" ? E2(" · el evento se canceló", " · the event was cancelled") : ""}${p.devuelto ? ` · ${E2("devuelto", "refunded")} ${$(p.devuelto)}` : ""}${renovNoTxt(E2, p.renovNo) ? ` · ${renovNoTxt(E2, p.renovNo)}` : ""}`,
     tag: p.estado === "cancelado" ? E2("CANCELADO", "CANCELED") : E2("TERMINADO", "ENDED"), tone: "neutral", chev: false, dim: true, compact: true })) } : null;
 
   /* ── Dentro de las apps: solo el estado (sin precio ni compra) ── */
   if (!c.compraPro) {
     out.push(head(E2("Patrocinio", "Sponsorship")));
     const v = x.vivo ?? x.siguiente;
+    // 0247 · Sin precio ni compra dentro de las apps: solo el estado de la renovación que espera al banco.
+    if (v?.banco) out.push({ type: "note", tone: "warn", icon: "card", t: E2("La renovación del patrocinio de tu evento espera la confirmación del banco de quien lo pagó. Mientras tanto no sale en Patrocinados.", "Your event sponsorship renewal is waiting for the bank of whoever paid for it to confirm. Until then it does not show in Sponsored.") });
     if (v) out.push({ type: "pieza", el: <Hasta t={v.estado === "activo" ? E2(`Hasta el ${dia(diaDe(v.hasta, tz), es)}`, `Until ${dia(diaDe(v.hasta, tz), es)}`) : E2(`Empieza el ${dia(diaDe(v.desde, tz), es)}`, `Starts ${dia(diaDe(v.desde, tz), es)}`)} m={v.estado === "activo" ? E2(`DÍA ${v.dia} DE ${v.dias}`, `DAY ${v.dia} OF ${v.dias}`) : E2("RESERVADO", "BOOKED")} pct={v.estado === "activo" ? (v.dia / v.dias) * 100 : 0} /> }, kpis(v));
     else out.push({ type: "empty", icon: "star", t: E2("Sin patrocinio ahora", "No sponsorship now"), s: E2("El patrocinio de un evento se compra en To’Latino desde la web.", "An event sponsorship is bought on To’Latino from the web.") });
     return out;
@@ -53,6 +55,16 @@ export function patEvtBloques(c: Ctx, eventoId: string, x: PatEvtPanel | null | 
   if ((vivo || sig) && !ui.pePaso) {
     const v = (vivo ?? sig)!, act = v.estado === "activo", hastaEv = v.dur === "until_event", hasta = dia(hastaEv && Ev.dia ? Ev.dia : diaDe(v.hasta, tz), es), desde = dia(diaDe(v.desde, tz), es);
     out.push(head(E2("Patrocinio", "Sponsorship")));
+    // 0247 · El período terminó y la renovación espera al banco de quien la paga (como el de un negocio: Patrocinio › renovBanco).
+    if (act && v.banco) {
+      out.push({ type: "rows", items: [{ icon: "star", t: E2("La renovación espera al banco", "The renewal is waiting for the bank"), s: donde, tag: E2("ESPERA AL BANCO", "AWAITING THE BANK"), tone: "action", chev: false }] });
+      out.push({ type: "pieza", el: <Hasta t={E2(`Terminó el ${hasta}`, `Ended ${hasta}`)} m={E2(`${v.dias} DÍAS · RENOVACIÓN POR CONFIRMAR`, `${v.dias} DAYS · RENEWAL TO CONFIRM`)} pct={100} /> });
+      out.push(...renovBanco(c, { id: v.id, banco: v.banco }, tz, () => pevRenovarSolo(d.id, eventoId, v.id, false)));
+      out.push(kpis(v));
+      if (ui.peRecibo) out.push(recibos());
+      out.push({ type: "acts", items: [{ l: ui.peRecibo ? E2("Ocultar recibo", "Hide receipt") : E2("Ver recibo", "See receipt"), v: "secondary", onClick: () => setUi({ peRecibo: !ui.peRecibo }) }] });
+      return out;
+    }
     const pz = act && v.pausado;
     out.push({ type: "rows", items: [{ icon: "star", t: pz ? E2("En pausa: tu evento no se ve", "Paused: your event is not showing") : act ? E2("Tu evento sale en Patrocinados", "Your event shows in Sponsored") : E2(`Reservado desde el ${desde}`, `Booked from ${desde}`), s: donde,
       tag: pz ? E2("EN PAUSA", "PAUSED") : act ? E2("ACTIVO", "ACTIVE") : E2("RESERVADO", "BOOKED"), tone: pz ? "neutral" : act ? "signal" : "action", chev: false }] });

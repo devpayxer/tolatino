@@ -265,14 +265,20 @@ function Patrocinios({ d, tr: E2, setConf, ir, l }: { d: DatosCrec; tr: EFn; set
   const X = d.pat!, $ = (c: number) => `$${(c / 100).toFixed(2)}`;
   const dia = (iso: string) => new Intl.DateTimeFormat(l === "es" ? "es-US" : "en-US", { timeZone: "America/New_York", day: "numeric", month: "short" }).format(new Date(iso)).split(".").join("");
   const EST: Record<string, [string, string]> = { activo: [E2("ACTIVO", "ACTIVE"), "signal"], reservado: [E2("RESERVADO", "BOOKED"), "action"], terminado: [E2("TERMINADO", "ENDED"), "neutral"], cancelado: [E2("CANCELADO", "CANCELED"), "neutral"],
-    pausa: [E2("EN PAUSA", "PAUSED"), "neutral"] };
+    pausa: [E2("EN PAUSA", "PAUSED"), "neutral"], banco: [E2("ESPERA AL BANCO", "AWAITING THE BANK"), "action"] };
   const FIN: Record<string, string> = { vencio: E2("venció", "expired"), dueno: E2("lo terminó el negocio", "ended by the business"), admin: E2("lo terminó To’Latino", "ended by To’Latino"), sin_negocio: E2("el negocio ya no está publicado", "the business is no longer live"),
     evento_cancelado: E2("el evento se canceló", "the event was cancelled"), evento_paso: E2("el evento ya pasó", "the event is over") };
+  // 0247 · La renovación sola y el banco de quien la paga (lo decide el servidor: patrocinio › RENOV_ADMIN_SQL), espejo del panel del negocio.
+  const BANCO: Record<string, string> = { pendiente: E2("renovación del patrocinio: espera que quien lo pagó la confirme con su banco (mientras tanto no sale)", "sponsorship renewal: waiting for whoever paid for it to confirm it with their bank (it does not show meanwhile)"),
+    vencida: E2("renovación del patrocinio: no la confirmó con su banco a tiempo (no se renovó, no se cobró nada)", "sponsorship renewal: not confirmed with their bank in time (it did not renew, nothing was charged)"),
+    banco_no: E2("renovación del patrocinio: su banco no la confirmó (no se renovó, no se cobró nada)", "sponsorship renewal: their bank did not confirm it (it did not renew, nothing was charged)"),
+    apagada: E2("renovación del patrocinio: se apagó antes de confirmarla con su banco (no se renovó, no se cobró nada)", "sponsorship renewal: turned off before confirming it with their bank (it did not renew, nothing was charged)"),
+    no_sigue: E2("renovación del patrocinio: dejó de estar publicado antes de confirmarla con su banco (no se renovó, no se cobró nada)", "sponsorship renewal: it stopped being published before it was confirmed with their bank (it did not renew, nothing was charged)") };
   const fila = (x: PatAdm): Fila => {
-    const vivo = x.estado === "activo" || x.estado === "reservado", e = (x.pausado ? EST.pausa : EST[x.estado]) ?? EST.terminado!, fin = x.finKind ? FIN[x.finKind] : null, ev = x.kind === "evento";
+    const vivo = x.estado === "activo" || x.estado === "reservado", e = (x.banco === "pendiente" && x.estado === "activo" ? EST.banco : x.pausado ? EST.pausa : EST[x.estado]) ?? EST.terminado!, fin = x.finKind ? FIN[x.finKind] : null, ev = x.kind === "evento";
     const nombre = ev ? (x.evento ?? x.nombre) : x.nombre;
     return { key: `${x.kind}${x.id}`, icon: ev ? "ticket" : "star", t: nombre, dim: !vivo,
-      s: `${ev ? `${x.nombre} · ` : ""}${x.donde} · ${dia(x.desde)} – ${dia(x.hasta)} · ${$(x.pagado || x.precio)}${x.devuelto ? ` · ${E2("devuelto", "refunded")} ${$(x.devuelto)}` : ""}${x.renovar ? ` · ${E2("renueva solo", "auto-renews")}` : ""}${x.pausado ? ` · ${E2("el evento no se ve: en pausa, se alarga al volver", "the event is not showing: paused, extended when it is back")}` : ""}${!vivo && fin ? ` · ${fin}${x.finMotivo ? `: ${x.finMotivo}` : ""}` : ""}`,
+      s: `${ev ? `${x.nombre} · ` : ""}${x.donde} · ${dia(x.desde)} – ${dia(x.hasta)} · ${$(x.pagado || x.precio)}${x.devuelto ? ` · ${E2("devuelto", "refunded")} ${$(x.devuelto)}` : ""}${x.renovar ? ` · ${E2("renueva solo", "auto-renews")}` : ""}${x.pausado ? ` · ${E2("el evento no se ve: en pausa, se alarga al volver", "the event is not showing: paused, extended when it is back")}` : ""}${!vivo && fin ? ` · ${fin}${x.finMotivo ? `: ${x.finMotivo}` : ""}` : ""}${x.banco && BANCO[x.banco] ? ` · ${BANCO[x.banco]}` : ""}`,
       m: `${x.vistas} ${E2("VISTAS", "VIEWS")} · ${x.entraron} ${E2("ENTRARON", "VISITS")} · ${x.pedidos} ${ev ? E2("BOLETOS", "TICKETS") : E2("PEDIDOS", "ORDERS")}`,
       tag: e[0], tone: e[1],
       acts: d.puede.editar && vivo ? [{ l: E2("Terminar", "End"), v: "danger", icon: "close", onClick: () => setConf({ titulo: ev ? E2(`Terminar el patrocinio del evento ${nombre}`, `End the sponsorship of the event ${nombre}`) : E2(`Terminar el patrocinio de ${nombre}`, `End the ${nombre} sponsorship`), cta: E2("Terminar", "End"), peligro: true,

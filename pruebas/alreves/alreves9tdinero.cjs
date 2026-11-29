@@ -204,7 +204,7 @@ const casos = [
   // Como estaba: el plan, la renta y el patrocinio llaman a la pasarela sin intención anotada (por clase: en cualquier archivo).
   [FA, PLN, "  await terminarCobroPlan(a);\n}", "  await pasarela.cobrarFuera({ centavos: s.cents, comision: fee, destino, pm: s.pm, idem: `plan-${subId}-a1`, meta: {} });\n  await terminarCobroPlan(a);\n}"],
   [FA, REN, "    if (x.st !== \"out\") return no(\"Solo mientras la tienes.\", \"Only while you have it.\");\n", "    if (x.st !== \"out\") return no(\"Solo mientras la tienes.\", \"Only while you have it.\");\n    await pasarela.cobrarFuera({ centavos: x.p, comision: 0, destino: \"x\", pm: x.pm, idem: `renta-${x.rid}-dia${x.dias}-a1`, meta: {} });\n"],
-  [FA, PA, "  const r = await CF.terminarCobro(a);\n  if (!r.ok) {\n    if (r.enCamino)", "  await pasarela.cobrarDirecto({ centavos: x.centavos, pm: x.pm, idem: x.idem, meta });\n  const r = await CF.terminarCobro(a);\n  if (!r.ok) {\n    if (r.enCamino)"],
+  [FA, PA, "  const r = await CF.terminarCobro(a, undefined, { verif:", "  await pasarela.cobrarDirecto({ centavos: x.centavos, pm: x.pm, idem: x.idem, meta });\n  const r = await CF.terminarCobro(a, undefined, { verif:"],
   // La intención: sin respuesta = «no»; una llave de más de un día; «mandada» después de la llamada; el cierre sin «una vez»; otra intención mientras una
   // va en camino; lo mandado se suelta sin preguntar; el barrido sin tope o sin correr; otras horas que las de lib/cobros.
   [FA, CFU, "      await db().query(`update offsession_charges set attempts = least(10000, attempts + 1), last_error = left($2, 120) where id = $1::bigint and status = 'pending'`, [a.id, codigo]);\n      return { ok: false, enCamino: true, msg: EN_CAMINO };",
@@ -226,7 +226,7 @@ const casos = [
   [FA, REN, 'idem: `${a.idem}-dep`', 'idem: `${a.idem}-dep-${Date.now()}`'],
   [FA, REN, " and status = 'held' and expires_at < now() and not exists (select 1 from offsession_charges q where q.kind = 'renta' and q.ref_id = rentals.id::text and q.status = 'pending')`", " and status = 'held' and expires_at < now()`"],
   // Patrocinios: en camino termina el patrocinio; la intención no se cierra con el patrocinio nuevo; la renovación sin su intención (sin ref).
-  [FA, PA, "      if (!p.ok && p.enCamino) return null;\n      if (p.ok) {", "      if (p.ok) {"],
+  [FA, PA, "      if (!p.ok && p.enCamino) return null;\n", ""],
   [FA, PEV, "        if (!(await CF.marcarHecho(c, p.intencion!, p.pi))) {\n", "        if (false) {\n"],
   [FA, PEV, ', duration: s.duration }, ref: id };', ', duration: s.duration } };'],
   // La base sin su tope de una en camino; una alerta nueva sin su rótulo en el Super Admin.

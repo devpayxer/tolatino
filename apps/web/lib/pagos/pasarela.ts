@@ -34,8 +34,10 @@ export type Verificar = { pi: string; secreto: string; monto: number; pm: string
   cobro?: boolean;
   /* 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · De qué es el cobro que el banco pidió autenticar cuando no es la renta al recoger:
      «un día más» (con renta y cobro, en sesión), los días tarde (con renta y cobro, por el aviso) o el mes del plan del Hogar (kind 'plan', por el aviso).
-     La hoja lo dice y lo vuelve a confirmar con la tarjeta guardada, como la renovación. */
-  que?: "dia" | "tarde" | "plan" };
+     La hoja lo dice y lo vuelve a confirmar con la tarjeta guardada, como la renovación.
+     29 nov (LAUNCH 9q «La renovación sola de un patrocinio», 0247) · «patrocinio»: la renovación sola de un patrocinio de negocio o de evento (kind
+     'patrocinio', por el aviso a quien lo pagó), igual. */
+  que?: "dia" | "tarde" | "plan" | "patrocinio" };
 /* Quién paga (para guardar la verificación pendiente a su nombre: solo esa persona la completa). Sin esto, un «requires_action» sigue como antes. */
 export type Quien = { id: string; negocio?: string | null; ciudad?: string | null };
 export type EstadoCuenta = { cargos: boolean; pagos: boolean; pide: string[]; banco: string | null };
@@ -90,8 +92,9 @@ async function accionPrevia(base: string) {
 }
 /* 27 nov (LAUNCH 9q) · kind 'renta' (el depósito de una renta al recogerla, fuera de sesión) lleva su operación (op): al confirmarla la renta sigue sola y,
    si vence, se aplica el fallo de siempre (lib/pagos/verificacion.ts). */
-/* 29 nov (LAUNCH 9q) · kind 'plan' (el mes del plan del Hogar, fuera de sesión) también lleva su operación; que: de qué es el cobro (Verificar › que). */
-async function registrarAccion(x: { pi: string; base: string; idem: string; quien: Quien; kind: "en_sesion" | "renovacion" | "renta" | "plan"; monto: number; pm: string | null; secreto: string; minutos?: number; op?: string | null; que?: Verificar["que"] }): Promise<Verificar> {
+/* 29 nov (LAUNCH 9q) · kind 'plan' (el mes del plan del Hogar, fuera de sesión) también lleva su operación; que: de qué es el cobro (Verificar › que).
+   29 nov (0247) · kind 'patrocinio' (la renovación sola de un patrocinio): sin operación (el cobro es de To'Latino), con el negocio que paga y su tarjeta. */
+async function registrarAccion(x: { pi: string; base: string; idem: string; quien: Quien; kind: "en_sesion" | "renovacion" | "renta" | "plan" | "patrocinio"; monto: number; pm: string | null; secreto: string; minutos?: number; op?: string | null; que?: Verificar["que"] }): Promise<Verificar> {
   const r = (await db().query<{ vence: string }>(
     `insert into payment_actions (pi, base_idem, idem, user_id, business_id, city_id, kind, amount_cents, pm, expires_at, operation_id)
      values ($1::text, $2::text, $3::text, $4::uuid, $5::text, $6::text, $7::text, $8::int, $9::text, now() + make_interval(mins => coalesce($10::int, cfg_int('verificacion_min'))), $11::bigint)
@@ -270,14 +273,22 @@ export const pasarela = {
   },
 
   /* Cobro directo a To'Latino (suscripción Pro): sin negocio de destino, con la tarjeta guardada del que paga, fuera de
-     sesión. Idempotente por `idem` (un cobro por período). */
-  async cobrarDirecto(x: { centavos: number; pm: string; cliente?: string | null; idem: string; meta: Record<string, string> }): Promise<{ ok: true; id: string } | { ok: false; codigo: string; mensaje: { es: string; en: string }; pi?: string; secreto?: string }> {
+     sesión. Idempotente por `idem` (un cobro por período).
+     29 nov (LAUNCH 9q «La renovación sola de un patrocinio», 0247) · Con quien paga y de qué es (`usuario` y `verif`: la renovación sola de un patrocinio,
+     kind 'patrocinio'), el banco que pide autenticar deja la verificación a su nombre (payment_actions, base `verif.base`, la que vive `verif.minutos`) y
+     vuelve en `verificar`, como cobrarFuera: la hoja la vuelve a confirmar con la tarjeta guardada. Sin ellos (Pro registra la suya), como siempre. */
+  async cobrarDirecto(x: { centavos: number; pm: string; cliente?: string | null; idem: string; meta: Record<string, string>; usuario?: Quien; verif?: { kind: "patrocinio"; base: string; que?: Verificar["que"]; minutos?: number } }): Promise<{ ok: true; id: string } | { ok: false; codigo: string; mensaje: { es: string; en: string }; pi?: string; secreto?: string; verificar?: Verificar }> {
     { const rv = await pagoRevision(); if (rv) return { ok: false, codigo: "revision", mensaje: rv }; }
+    // El banco pidió autenticar (fuera de sesión): con quien paga y de qué es, su verificación (ya con ella, la misma: registrarAccion por su intento).
+    const pideBanco = async (pi: string, secreto: string) => {
+      const verificar = x.usuario && x.verif ? await registrarAccion({ pi, base: x.verif.base, idem: x.idem, quien: x.usuario, kind: x.verif.kind, op: null, monto: x.centavos, pm: x.pm, secreto, que: x.verif.que, minutos: x.verif.minutos }) : undefined;
+      return { ok: false as const, codigo: "authentication_required", mensaje: VERIFICAR_MSG, pi, secreto, ...(verificar ? { verificar } : {}) };
+    };
     if (modoPago() === "simulador") {
       const m = SIM_PM.exec(x.pm);
       if (!m) return { ok: false, codigo: "card_declined", mensaje: traducir("card_declined") };
       const id = `pi_sim_${x.idem}`, ya = (await db().query<{ status: string }>(`select status from sim_intents where id = $1`, [id])).rows[0];
-      if (ya) return ya.status === "succeeded" ? { ok: true, id } : ya.status === "requires_action" ? { ok: false, codigo: "authentication_required", mensaje: VERIFICAR_MSG, pi: id, secreto: secretoSim(id) } : { ok: false, codigo: "card_declined", mensaje: traducir("card_declined") };
+      if (ya) return ya.status === "succeeded" ? { ok: true, id } : ya.status === "requires_action" ? pideBanco(id, secretoSim(id)) : { ok: false, codigo: "card_declined", mensaje: traducir("card_declined") };
       // 9t5 · «Sin respuesta» del sandbox: nada sale (0404) o sale y la respuesta se pierde (0408).
       if (m[2] === SIM_CALLA) return { ok: false, codigo: "red", mensaje: SIN_RESPUESTA_SIM };
       // 9k · Fuera de sesión con 3-D Secure: el banco pide al dueño confirmar (la renovación lo avisa con un enlace a la hoja).
@@ -285,19 +296,19 @@ export const pasarela = {
       await db().query(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, captured_cents, card, capture_method, metadata) values ($1, $2, 0, 'tolatino', $3, $4, $5, 'automatic', $6::jsonb)`,
         [id, x.centavos, r ? "failed" : pide ? "requires_action" : "succeeded", r || pide ? 0 : x.centavos, x.pm, JSON.stringify(x.meta)]);
       if (m[2] === SIM_COBRA_Y_CALLA) return { ok: false, codigo: "red", mensaje: SIN_RESPUESTA_SIM };
-      return r ? { ok: false, codigo: r, mensaje: traducir(r) } : pide ? { ok: false, codigo: "authentication_required", mensaje: VERIFICAR_MSG, pi: id, secreto: secretoSim(id) } : { ok: true, id };
+      return r ? { ok: false, codigo: r, mensaje: traducir(r) } : pide ? pideBanco(id, secretoSim(id)) : { ok: true, id };
     }
     if (modoPago() === "apagado") return { ok: false, codigo: "apagado", mensaje: { es: "El cobro con tarjeta no está disponible.", en: "Card charging is not available." } };
     try {
       const pi = await stripe<{ id: string; status: string; client_secret?: string }>("POST", "/v1/payment_intents", {
         amount: x.centavos, currency: "usd", customer: x.cliente ?? undefined, payment_method: x.pm, off_session: true, confirm: true, metadata: x.meta,
       }, { idem: `dir-${x.idem}` });
-      if (pi.status === "requires_action") return { ok: false, codigo: "authentication_required", mensaje: VERIFICAR_MSG, pi: pi.id, secreto: pi.client_secret };
+      if (pi.status === "requires_action") return pideBanco(pi.id, pi.client_secret ?? "");
       return pi.status === "succeeded" ? { ok: true, id: pi.id } : { ok: false, codigo: pi.status, mensaje: traducir(null) };
     } catch (e) {
       const err = e instanceof ErrorStripe ? e : null;
       // Fuera de sesión, el banco que pide autenticar responde «authentication_required» con el PaymentIntent: el dueño lo confirma con su tarjeta.
-      if (err?.codigo === "authentication_required" && err.intento?.id) return { ok: false, codigo: "authentication_required", mensaje: VERIFICAR_MSG, pi: err.intento.id, secreto: err.intento.client_secret };
+      if (err?.codigo === "authentication_required" && err.intento?.id) return pideBanco(err.intento.id, err.intento.client_secret ?? "");
       return { ok: false, codigo: err?.rechazo ?? err?.codigo ?? "error", mensaje: traducir(err?.rechazo ?? err?.codigo ?? null) };
     }
   },
