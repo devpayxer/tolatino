@@ -503,6 +503,75 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
         `el reintento del barrido saca la foto que había quedado y la deja hecha (${re.hechas} hecha(s), ${re.fallidas} fallida(s))`);
       await q('rollback to savepoint m2');
     }
+    // 29 nov (0248 · LAUNCH 9b «Fusión 0246: lo que dejó la cuarta revisión de Fable») · (M1) El reintento con el ancho nulo: la fila de la foto no sabe
+    // su ancho (w nulo; la maestra mide 900 y tiene su variante de 900) y el almacén no deja borrar una variante después de la maestra: el ancho leído
+    // queda en su fila ANTES de borrar la maestra y el reintento, que ya no la encuentra, saca también la de 900 (la fila queda hecha sin nada de la
+    // persona en el almacén). Un almacén que no contesta al leer la maestra no borra nada en ese intento. (M2) La foto que pasa de los intentos de
+    // Configuración (purga_foto_alerta_intentos) avisa a los Admins UNA vez, Privacidad (purgaDe) la cuenta aparte, y su alerta se cierra sola cuando
+    // sale (otro aviso, una vez). purgar.ts y fotos-variantes.ts reales (con sharp), un almacén de mentira que falla a mitad y avisos de mentira.
+    {
+      await q('savepoint m4');
+      const sharp = require(path.join(ENT.RAIZ, 'apps/web/node_modules/sharp'));
+      const JPG = await sharp({ create: { width: 900, height: 600, channels: 3, background: { r: 30, g: 110, b: 150 } } }).jpeg({ quality: 80 }).toBuffer();
+      const G = new Map(), ROTA = new Set(), SIEMPRE = new Set(), LEER_ROTA = new Set(), avisos = [];
+      const medios = {
+        mediosListos: () => true, guardarObjeto: async (k, b) => { G.set(k, b); }, existeObjeto: async (k) => G.has(k),
+        leerObjeto: async (k) => { if (LEER_ROTA.has(k)) throw new Error('almacenamiento 503: prueba fusion9b (leer)'); if (!G.has(k)) throw new Error('almacenamiento 404'); return G.get(k); },
+        borrarObjeto: async (k) => { if (SIEMPRE.has(k)) throw new Error('almacenamiento 503: prueba fusion9b (siempre)'); if (ROTA.has(k)) { ROTA.delete(k); throw new Error('almacenamiento 503: prueba fusion9b'); } G.delete(k); },
+      };
+      let sp4 = 0;
+      const baseP = { db: () => c, tx: async (fn) => { const s = `pw${++sp4}`; await c.query(`savepoint ${s}`); try { const r = await fn(c); await c.query(`release savepoint ${s}`); return r; } catch (e) { await c.query(`rollback to savepoint ${s}`); throw e; } } };
+      const V = cargar('apps/web/lib/fotos-variantes.ts', { './db': baseP, './medios': medios });
+      const PG = cargar('apps/web/lib/datos/purgar.ts', { '../db': baseP, './mapa': mapaTs, '../mensajes-vecinos': { MENSAJES_DE: (p) => `select x.id from dm_messages x where x.sender_user_id = ${p}` },
+        '../medios': medios, '../fotos-variantes': V, '../fotos-privadas': cargar('apps/web/lib/fotos-privadas.ts', { './db': baseP, './medios': medios, './fotos-variantes': V }),
+        '../barrido-uno': cargar('apps/web/lib/barrido-uno.ts'), '../avisos': { avisar: async (u, tpl, v, o) => { avisos.push({ u, tpl, v, o }); return true; } } });
+      const D4 = await cuenta('D4'), anchos = V.anchosDe(900);
+      const foto = async () => {
+        const id = crypto.randomUUID(), llave = `n/${id}.jpg`;
+        await q(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status) values ($1, 'user', $2::text, $3, $2::uuid, 'visible')`, [id, D4, `/medios/${llave}`]);
+        G.set(llave, JPG); for (const w of anchos) G.set(V.claveVariante(id, w), Buffer.from('webp'));
+        return { id, llave, suyas: () => [...G.keys()].filter((k) => k.includes(id)) };
+      };
+      const fA = await foto(), fB = await foto(), fC = await foto();
+      ROTA.add(V.claveVariante(fA.id, 320)); LEER_ROTA.add(fB.llave); SIEMPRE.add(fC.llave);
+      await q(`update users set delete_at = now() - interval '1 minute', delete_reason = 'priv' where id = $1`, [D4]);
+      const p4 = await PG.purgarCuenta(D4);
+      const fila = async (m) => q1(`select id::text, w, attempts, last_error, done_at is not null as hecha, alerted_at is not null as alertada, alert_closed_at is not null as cerrada from media_deletions where media_id = $1`, [m]);
+      const [a1, b1] = [await fila(fA.id), await fila(fB.id)];
+      ok(p4.ok && anchos.includes(900) && a1?.w === 900 && a1.attempts === 1 && !a1.hecha && !G.has(fA.llave) && G.has(V.claveVariante(fA.id, 900)),
+        `el primer intento guarda el ancho de la maestra (900) en su fila antes de borrarla, aunque falle después con una variante (w ${a1?.w ?? 'nulo'}, ${a1?.attempts} intento; quedan ${fA.suyas().length} variantes)`);
+      ok(b1?.attempts === 1 && b1.w === null && !b1.hecha && /almacenamiento 503/.test(b1.last_error ?? '') && fB.suyas().length === 1 + anchos.length,
+        `un almacén que no contesta al leer la maestra no borra nada en ese intento: la foto y sus variantes siguen y el barrido la reintenta (${fB.suyas().length}/${1 + anchos.length}, «${b1?.last_error ?? ''}»)`);
+      LEER_ROTA.clear();
+      const re4 = await PG.sacarAnotadas([a1.id, b1.id]);
+      const [a2, b2] = [await fila(fA.id), await fila(fB.id)];
+      ok(re4.hechas === 2 && re4.fallidas === 0 && a2.hecha && b2.hecha && b2.w === 900 && !fA.suyas().length && !fB.suyas().length,
+        `el reintento con el ancho nulo saca también la variante del ancho de la maestra: la fila queda hecha sin nada de la persona en el almacén (quedan: ${[...fA.suyas(), ...fB.suyas()].join(', ') || 'nada'})`);
+      // (M2) La que no sale: por debajo de los intentos de Configuración no avisa; al llegar, una vez a cada Admin, y Privacidad la cuenta aparte.
+      const N = (await q1(`select cfg_int('purga_foto_alerta_intentos') as n`)).n, adm = (await q1(`select count(*)::int as n from staff_members where role = 'admin' and status = 'active'`)).n;
+      const c1 = await fila(fC.id);
+      await q(`update media_deletions set attempts = $2 - 1 where id = $1`, [c1.id, N]);
+      // (Las cuentas son por ESTA foto: otra que la base tuviera pendiente no cambia lo que se mira.)
+      const deC = (tpl) => avisos.filter((x) => x.tpl === tpl && x.o?.ref?.[1] === c1.id);
+      await PG.alertarFotosAtascadas();
+      const sinAviso = deC('purga_foto_atascada').length, c1b = await fila(fC.id);
+      await q(`update media_deletions set attempts = $2 where id = $1`, [c1.id, N]);
+      const al1 = await PG.alertarFotosAtascadas(), una = deC('purga_foto_atascada').length;
+      await PG.alertarFotosAtascadas();
+      const ab = deC('purga_foto_atascada'), c2 = await fila(fC.id), pr = await PG.purgaDe(D4);
+      ok(N >= 3 && adm >= 1 && sinAviso === 0 && !c1b.alertada && al1.abiertas >= 1 && una === adm && ab.length === adm && new Set(ab.map((x) => x.u)).size === adm && c2.alertada && !c2.hecha
+        && ab.every((x) => x.v.intentos === String(N) && /almacenamiento 503/.test(x.v.error) && x.o.href === `/admin/usuarios/${D4}?tab=privacidad` && x.o.unaVez === `purga_foto:${c1.id}`),
+        `la foto que pasa de ${N} intentos avisa a los Admins una vez, con el enlace a su Privacidad (${ab.length} aviso(s) a ${adm} Admin(s); por debajo: ${sinAviso})`);
+      ok(pr?.fotosEsperan === 1 && pr.fotosAlerta === 1 && pr.fotosIntentos === N && /almacenamiento 503/.test(pr.fotosError ?? ''),
+        `Privacidad cuenta aparte la foto que ya avisó al equipo, con sus intentos y el último error (esperan ${pr?.fotosEsperan}, alertadas ${pr?.fotosAlerta})`);
+      SIEMPRE.clear();
+      const re5 = await PG.sacarAnotadas([c1.id]), cl1 = await PG.alertarFotosAtascadas(), cerro = deC('purga_foto_salio').length;
+      await PG.alertarFotosAtascadas();
+      const ce = deC('purga_foto_salio'), c3 = await fila(fC.id), pr2 = await PG.purgaDe(D4);
+      ok(re5.hechas === 1 && !fC.suyas().length && cl1.cerradas >= 1 && cerro === adm && ce.length === adm && c3.hecha && c3.cerrada && deC('purga_foto_atascada').length === adm && pr2?.fotosEsperan === 0 && pr2.fotosAlerta === 0,
+        `la alerta de la foto se cierra sola cuando sale: un aviso a cada Admin, una vez, y Privacidad ya no la cuenta (${ce.length} aviso(s) de cierre a ${adm} Admin(s))`);
+      await q('rollback to savepoint m4');
+    }
     if (parar('2b')) throw PARAR;
 
     // ── 3 · Las cifras ──

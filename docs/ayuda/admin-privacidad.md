@@ -63,13 +63,17 @@ Audiencia: equipo. Tema: equipo._
   saltaría el borrado que se pidió. Si la borró el equipo, primero se restaura (Usuarios 360°, «Restaurar»); si lo pidió la persona, lo cancela
   entrando con esa cuenta. O se deja que se borre.
 - **Sistema › Configuración › Retención** junta todo lo que dice cuánto se guarda algo, cada valor con sus límites, su valor de fábrica y la
-  auditoría al cambiarlo: el archivo (uno cada 7 días; el enlace vale 24 horas), las filas por pasada de la purga, los escaneos de la puerta (13
+  auditoría al cambiarlo: el archivo (uno cada 7 días; el enlace vale 24 horas), las filas por pasada de la purga, los intentos tras los que una foto que no sale del almacén avisa al equipo (10), los escaneos de la puerta (13
   meses con detalle, luego solo cifras), la foto del documento de un reclamo (90 días después de decidido), las sesiones viejas (400 días), las
   búsquedas (90 días), los códigos de entrada (7 días; nunca más de 30), y las que ya corrían en su sección (El Compa, errores, la ruta del
   repartidor, la analítica, notas privadas…).
 - **Las fotos de una cuenta que se purga** salen del almacén **después** de que la purga queda guardada: la purga comprueba, con la cuenta bloqueada,
   que sigue vencida y solo entonces anota sus fotos (y las de sus cuentas fusionadas). Si alguien la restaura en el último momento, no se pierde
-  ninguna. Una foto que el almacén no deja borrar queda anotada y el barrido la reintenta sola; Privacidad dice cuántas esperan salir.
+  ninguna. Una foto que el almacén no deja borrar queda anotada y el barrido la reintenta sola; Privacidad dice cuántas esperan salir. Si a medio
+  intento ya salió la foto original y faltan sus tamaños, el reintento los saca todos (la purga anota el ancho de la foto antes de borrarla); si el
+  almacén no contesta al leerla, ese intento no borra nada. Cuando una foto pasa de los intentos de Configuración › Retención (10 de fábrica), se
+  avisa a los Admins **una vez** («Una foto de una cuenta borrada no sale del almacén», con el enlace a su Privacidad) y, cuando por fin sale, la
+  alerta se cierra sola con otro aviso («La foto que no salía ya salió del almacén»).
 
 ## Cómo se usa
 - Un pedido de datos por Soporte: Usuarios 360° de la persona › Privacidad › **Exportar sus datos**, motivo, «Descargar».
@@ -106,6 +110,8 @@ Audiencia: equipo. Tema: equipo._
 | Se borra (a los 30 días) una cuenta con cuentas fusionadas | La purga borra también lo de sus fusionadas, por el mismo mapa, y cada una queda «Cuenta borrada» con su propia corrida en Privacidad. Si a una le queda algo, la purga de la cuenta no queda completa y se reintenta sola. |
 | La cuenta se restaura (o la persona cancela su borrado) justo cuando la purga empieza | No se pierde nada: la purga vuelve a mirar, con la cuenta bloqueada, que sigue vencida; si no, no hace nada y sus fotos (y las de sus fusionadas) siguen en el almacén. |
 | Una foto no sale del almacén después de la purga | La purga queda completa y la foto queda anotada: el barrido la reintenta sola (cada 5 minutos al principio, luego cada hora) y Sistema › Tareas marca la purga como fallida mientras alguna espere. Privacidad dice «N fotos esperan salir del almacén». |
+| Una foto lleva 10 intentos sin salir (o los que diga Configuración › Retención) | Los Admins reciben un aviso, una sola vez por foto, con el enlace a Usuarios 360° › Privacidad de esa cuenta. Privacidad la pone aparte, en rojo: «N fotos no salen del almacén después de X intentos: se avisó a los Admins…», con el último error del almacén. El barrido la sigue reintentando; nadie tiene que tocar nada para que se cierre. Si el error no cambia (el almacén caído o una llave sin permiso), revísalo en Sistema › Salud. |
+| Esa foto por fin sale | La alerta se cierra sola: los Admins reciben «La foto que no salía ya salió del almacén» (una vez) y Privacidad deja de contarla. |
 | Los códigos de entrada del teléfono de una cuenta fusionada | La fusión vacía su teléfono y no lo guarda en ningún sitio (ese número pudo pasar a otra persona), así que la purga no los puede buscar. Los saca la retención (Sistema › Configuración › Retención, códigos de entrada: 7 días, nunca más de 30): como no se fusiona una cuenta que se está borrando y la purga llega 30 días después de pedirla, cuando la cuenta que quedó se purga ya no queda ninguno de antes de la fusión. |
 | Sancionar una cuenta fusionada (o que se fusiona en ese momento) | No se aplica: «Esa cuenta se fusionó con la de …: sanciona la que quedó (Usuarios 360°). No se guardó nada.» Si la decisión también ocultaba algo, tampoco se ocultó: decide otra vez sin sanción. Una sanción que llega mientras la fusión se aplica espera a que termine y ve la cuenta ya fusionada; una fusión que llega después de una sanción ve la sanción y no fusiona. |
 | El historial de sanciones de una cuenta con fusionadas | Muestra también las de sus cuentas fusionadas, con «de una cuenta fusionada en esta». La escalera sigue a la persona: fusionar no la reinicia. «Levantar» levanta solo las de esta cuenta. |
@@ -199,12 +205,16 @@ Audiencia: equipo. Tema: equipo._
   that goes away, it would skip the deletion that was requested. If the team deleted it, restore it first (Users 360°, "Restore"); if the person
   requested it, they cancel it by signing in with that account. Or let it be deleted.
 - **System › Settings › Retention** gathers everything that says how long something is kept, each value with its limits, its factory value and the
-  audit log on change: the file (one every 7 days; the link is valid for 24 hours), rows per purge pass, door scans (13 months with detail, then
+  audit log on change: the file (one every 7 days; the link is valid for 24 hours), rows per purge pass, the attempts after which a photo that won’t leave storage alerts the team (10), door scans (13 months with detail, then
   numbers only), the photo of a claim document (90 days after the decision), old sessions (400 days), searches (90 days), sign-in codes (7 days;
   never more than 30), and the ones that already ran in their own section (El Compa, errors, the driver's route, analytics, private notes…).
 - **The photos of an account being purged** leave storage **after** the purge is saved: the purge checks, with the account locked, that it is still
   due and only then records its photos (and those of its merged accounts). If someone restores it at the last moment, none is lost. A photo that
-  storage does not let us delete stays recorded and the sweep retries it on its own; Privacy says how many are waiting to leave.
+  storage does not let us delete stays recorded and the sweep retries it on its own; Privacy says how many are waiting to leave. If an attempt
+  already removed the original photo and some of its sizes are left, the retry removes them all (the purge records the photo’s width before
+  deleting it); if storage does not answer when reading it, that attempt deletes nothing. When a photo goes past the attempts in System ›
+  Settings › Retention (10 by default), the Admins get **one** alert («A photo from a deleted account won’t leave storage», with the link to its
+  Privacy) and, when it finally leaves, the alert closes on its own with another notice («The photo that wouldn’t leave storage is gone»).
 
 ### How to use it
 - A data request through Support: the person's Users 360° › Privacy › **Export their data**, reason, "Download".
@@ -241,6 +251,8 @@ Audiencia: equipo. Tema: equipo._
 | An account with merged accounts is deleted (after 30 days) | The purge also deletes what is on its merged accounts, by the same map, and each one becomes "Cuenta borrada" with its own run in Privacy. If something is left on one of them, the account's purge is not complete and it retries on its own. |
 | The account is restored (or the person cancels their deletion) just as the purge starts | Nothing is lost: the purge checks again, with the account locked, that it is still due; if not, it does nothing and its photos (and those of its merged accounts) stay in storage. |
 | A photo does not leave storage after the purge | The purge is complete and the photo stays recorded: the sweep retries it on its own (every 5 minutes at first, then every hour) and System › Jobs marks the purge as failed while any is waiting. Privacy says "N photos are waiting to leave storage". |
+| A photo has failed 10 times (or what System › Settings › Retention says) | The Admins get a notice, only once per photo, with the link to that account’s Users 360° › Privacy. Privacy shows it apart, in red: "N photos won’t leave storage after X attempts: the Admins were alerted…", with the last storage error. The sweep keeps retrying; nobody has to do anything for it to close. If the error doesn’t change (storage down or a key without permission), check System › Health. |
+| That photo finally leaves | The alert closes on its own: the Admins get "The photo that wouldn’t leave storage is gone" (once) and Privacy stops counting it. |
 | The sign-in codes of a merged account's phone | The merge empties its phone and does not keep it anywhere (that number may now belong to someone else), so the purge cannot look them up. Retention removes them (System › Settings › Retention, sign-in codes: 7 days, never more than 30): since an account being deleted is never merged and the purge comes 30 days after it is requested, by the time the remaining account is purged none from before the merge is left. |
 | Sanctioning a merged account (or one being merged at that moment) | It is not applied: «Esa cuenta se fusionó con la de …: sanciona la que quedó (Usuarios 360°). No se guardó nada.» If the decision also hid something, it was not hidden either: decide again without a sanction. A sanction that arrives while the merge is being applied waits for it to finish and sees the account already merged; a merge that arrives after a sanction sees the sanction and does not merge. |
 | The sanction history of an account with merged accounts | It also shows those of its merged accounts, with "from an account merged into this one". The ladder follows the person: merging does not reset it. "Lift" only lifts this account's. |

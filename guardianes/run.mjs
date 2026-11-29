@@ -5592,11 +5592,13 @@ const guardianes = {
     if (!/if \(!a \|\| a\.estado !== 200\) return \{ ok: false, status: 410 \};/.test(ex)) falla(G, "apps/web/lib/datos/exportar.ts", 0, "bajarExportacion: el archivo que ya no está en el almacén contesta 410 sin gastar el uso (nunca 500)");
     // (4) La carrera de la purga de una cuenta.
     const PU = "apps/web/lib/datos/purgar.ts", ff = cuerpoFn(sinComent(PU), "fotosFuera");
-    const ic = ff.indexOf("if (!clave) continue;"), iw = ff.indexOf("if (f.w == null && clavesVariantes(clave).length) f.w = await anchoDeMaestra(clave);"), ib = ff.indexOf("await borrarObjeto(clave);");
+    // 29 nov (0248) · El ancho leído, además, se guarda en su fila antes de borrar la maestra (fotosDespuesDelCommit (7)).
+    const ic = ff.indexOf("if (!clave) continue;"), iw = ff.indexOf("if (f.w == null && clavesVariantes(clave).length) {\n      f.w = await anchoDeMaestra(clave);"), ib = ff.indexOf("await borrarObjeto(clave);");
     if (ic < 0 || iw < ic || ib < iw || !ff.includes("for (const v of clavesVariantes(clave, f.w, f.var_widths)) await borrarObjeto(v);"))
       falla(G, PU, 0, "fotosFuera: con el ancho nulo, lee el ancho de la maestra ANTES de borrarla y saca también la variante de ese ancho (si no, la que el barrido guarda en ese momento queda huérfana)");
+    // 29 nov (0248) · Sin maestra (404) o ilegible: null; otro fallo del almacén lanza (con null la purga borraba la maestra sin saber su ancho).
     const av = cuerpoFn(sinComent("apps/web/lib/fotos-variantes.ts"), "anchoDeMaestra");
-    if (!/try \{ return \(await sharp\(await leerObjeto\(clave\), \{ limitInputPixels: 50_000_000 \}\)\.metadata\(\)\)\.width \?\? null; \} catch \{ return null; \}/.test(av)) falla(G, "apps/web/lib/fotos-variantes.ts", 0, "anchoDeMaestra lee el ancho real de la maestra y nunca lanza (sin maestra o ilegible: null)");
+    if (!/const b = await leerSiHay\(clave\);\s*if \(!b\) return null;\s*try \{ return \(await sharp\(b, \{ limitInputPixels: 50_000_000 \}\)\.metadata\(\)\)\.width \?\? null; \} catch \{ return null; \}/.test(av)) falla(G, "apps/web/lib/fotos-variantes.ts", 0, "anchoDeMaestra lee el ancho real de la maestra (sin maestra o ilegible: null; otro fallo del almacén lanza: leerSiHay)");
     // (5) Las pruebas.
     for (const [p, k] of [["pruebas/e2e/msg9t.cjs", "archivo ausente: el 404 es privado y sin caché"], ["pruebas/e2e/ayu4m.cjs", "archivo ausente: el 404 es privado y sin caché"], ["pruebas/e2e/neg9n.cjs", "archivo ausente: el 404 es privado y sin caché"],
       ["pruebas/e2e/rec1j.cjs", "archivo ausente: el 404 es privado y sin caché"], ["pruebas/e2e/rev9u.cjs", "F3 · archivo ausente con la fila viva"], ["pruebas/e2e/fot9uprivadas.cjs", "la purga de una cuenta con el ancho nulo no deja huérfana la variante que el barrido estaba guardando"]])
@@ -13859,7 +13861,15 @@ const guardianes = {
      (done_at), la que falla queda con su error y su próximo intento (nunca en silencio); (4) el barrido de la purga reintenta las que esperan
      (sacarAnotadas(null), por el índice de pendientes) antes de purgar y sale fallido si alguna sigue; (5) la base: media_deletions con su corrida
      (purge_runs), done_at y el índice parcial (next_at, id) where done_at is null; (6) fusion9b lo prueba con purgar.ts real (una restauración a mitad
-     no pierde fotos; la que falla queda anotada; el reintento la saca). Al revés: alreves9bfusion. */
+     no pierde fotos; la que falla queda anotada; el reintento la saca).
+     29 nov (0248; LAUNCH 9b «Fusión 0246: lo que dejó la cuarta revisión de Fable») · La clase «una fila de media_deletions hecha con un archivo de la
+     persona todavía en el almacén» y «una foto que no sale se reintenta sin que nadie se entere»: (7, M1) fotosFuera, con el ancho nulo, guarda el ancho
+     leído de la maestra (anotarAncho) ANTES de borrarla, y sacarAnotadas lo escribe en su fila (media_deletions.w) dentro de ese intento: el reintento,
+     que ya no encuentra la maestra, saca también la variante de ese ancho (anchoDeMaestra lanza con un almacén que no contesta: no se borra nada sin
+     saberlo; almacenPrivadoSinQuinientos); (8, M2) el barrido de la purga corre alertarFotosAtascadas después del reintento: la que pasa de
+     purga_foto_alerta_intentos (Configuración) avisa a los Admins una vez (alerted_at, solo si el aviso quedó; unaVez) y su alerta se cierra sola cuando
+     sale (alert_closed_at, otro aviso una vez); la base con sus dos columnas, su check y el índice parcial de las alertadas sin cerrar; Privacidad
+     (purgaDe → U360) cuenta aparte las alertadas; fusion9b lo prueba con un almacén que falla a mitad. Al revés: alreves9bfusion. */
   fotosDespuesDelCommit() {
     const G = "fotosDespuesDelCommit", P = "apps/web/lib/datos/purgar.ts", DM = "packages/db/migrations";
     if (!existsSync(P)) return falla(G, P, 0, "falta la purga (lib/datos/purgar.ts)");
@@ -13878,7 +13888,7 @@ const guardianes = {
     if (iCola < iRun || !/select \$1::bigint, x\.id, x\.url, x\.w, x\.var_widths, x\.rev_llave from jsonb_to_recordset\(\$2::jsonb\)/.test(pu) || !/\[run\.id, JSON\.stringify\(fotosL\)\]/.test(pu))
       falla(G, P, 0, "purgarUna anota sus fotos en media_deletions con su corrida (después de anotarla), en la misma transacción: si se deshace, no queda nada anotado ni nada fuera del almacén");
     // (3) Cada una por su cuenta: hecha o con su error y su próximo intento.
-    const iTry = sa.indexOf("try {"), iFf = sa.indexOf("await fotosFuera([f]);"), iDone = sa.indexOf("update media_deletions set done_at = now()"), iCatch = sa.indexOf("} catch (e) {"), iErr = sa.indexOf("update media_deletions set attempts = least(attempts + 1, 30000), last_error = $2::text, next_at = now() + ");
+    const iTry = sa.indexOf("try {"), iFf = sa.indexOf("await fotosFuera([f], async (w) => {"), iDone = sa.indexOf("update media_deletions set done_at = now()"), iCatch = sa.indexOf("} catch (e) {"), iErr = sa.indexOf("update media_deletions set attempts = least(attempts + 1, 30000), last_error = $2::text, next_at = now() + ");
     if (iTry < 0 || iFf < iTry || iDone < iFf || iCatch < iDone || iErr < iCatch || !/where done_at is null and next_at <= now\(\) order by next_at, id limit \$1::int/.test(sa))
       falla(G, P, 0, "sacarAnotadas saca cada foto por su cuenta: la que sale queda hecha (done_at), la que falla queda con su error y su próximo intento; las que esperan, por el índice de pendientes");
     // (4) El reintento en el barrido.
@@ -13890,10 +13900,43 @@ const guardianes = {
       falla(G, DM, 0, "media_deletions: cada foto anotada con su corrida (run_id → purge_runs), la url de su fila y su estado (done_at)");
     if (!(indicesMigraciones(DM).get("media_deletions") ?? []).some((i) => i.metodo === "btree" && i.cols.join(",") === "next_at,id" && i.pred === "done_at is null"))
       falla(G, DM, 0, "media_deletions: el índice parcial de las que esperan (next_at, id) where done_at is null (el reintento del barrido cada minuto)");
+    // (7, 0248 · M1) El ancho de la maestra en su fila ANTES de borrarla.
+    const ff = cuerpoFn(p, "fotosFuera"), iAw = ff.indexOf("if (f.w != null && anotarAncho) await anotarAncho(f.w);"), iLee = ff.indexOf("f.w = await anchoDeMaestra(clave);"), iBm = ff.indexOf("await borrarObjeto(clave);");
+    if (!/export async function fotosFuera\(F: FotoFuera\[\], anotarAncho\?: \(w: number\) => Promise<void>\)/.test(p) || iLee < 0 || iAw < iLee || iBm < iAw)
+      falla(G, P, 0, "fotosFuera guarda el ancho leído de la maestra (anotarAncho) ANTES de borrarla: si el intento falla después, el reintento ya no la encuentra y la variante de ese ancho quedaría en el almacén con la fila hecha");
+    const iW = sa.indexOf("update media_deletions set w = $2::int where id = $1::bigint and w is null and done_at is null");
+    if (iW < iFf || iW > iDone) falla(G, P, 0, "sacarAnotadas escribe el ancho de la maestra en su fila (media_deletions.w) dentro de su intento, antes de darla por hecha");
+    // (8, 0248 · M2) La foto que no sale avisa al equipo una vez y su alerta se cierra sola.
+    const al = cuerpoFn(p, "alertarFotosAtascadas"), iAl = pv.indexOf('await B.uno("fotosAlerta", () => alertarFotosAtascadas());');
+    if (iAl < 0 || iAl < iFo || iAl > pv.indexOf("U.porTandas(")) falla(G, P, 0, "el barrido de la purga corre alertarFotosAtascadas después del reintento de las fotos (sin eso, una foto que no sale se reintenta sin que nadie se entere)");
+    const iAb = al.indexOf('"purga_foto_atascada"'), iMa = al.indexOf("update media_deletions set alerted_at = now() where id = $1::bigint and alerted_at is null"),
+      iCe = al.indexOf('"purga_foto_salio"'), iMc = al.indexOf("update media_deletions set alert_closed_at = now() where id = $1::bigint and alert_closed_at is null and alerted_at is not null and done_at is not null");
+    if (!/where d\.done_at is null and d\.alerted_at is null and d\.attempts >= cfg_int\('purga_foto_alerta_intentos'\) order by d\.next_at, d\.id limit \$1::int/.test(al) || iAb < 0 || iMa < iAb)
+      falla(G, P, 0, "alertarFotosAtascadas avisa a los Admins (purga_foto_atascada) de la foto que pasa de purga_foto_alerta_intentos intentos, una vez: marca alerted_at después del aviso y solo si no estaba");
+    if (!/where d\.alerted_at is not null and d\.alert_closed_at is null and d\.done_at is not null order by d\.id limit \$1::int/.test(al) || iCe < 0 || iMc < iCe)
+      falla(G, P, 0, "alertarFotosAtascadas cierra sola la alerta de la foto que salió (purga_foto_salio, una vez: alert_closed_at)");
+    if (!/=== false\) malos\+\+;/.test(al) || !/if \(malos\) throw new Error\(/.test(al) || !/unaVez \}\)/.test(al) || !/purga_foto:\$\{x\.cola\}/.test(al) || !/purga_foto_salio:\$\{x\.cola\}/.test(al))
+      falla(G, P, 0, "alertarFotosAtascadas no marca una alerta cuyo aviso no quedó (se reintenta en la vuelta siguiente; unaVez no repite a quien ya lo tiene)");
+    const md = readdirSync(DM).filter((y) => y.endsWith(".sql")).map((y) => readFileSync(`${DM}/${y}`, "utf8")).join("\n");
+    if (!/alter table media_deletions add column if not exists alerted_at timestamptz;/.test(md) || !/alter table media_deletions add column if not exists alert_closed_at timestamptz;/.test(md)
+      || !/add constraint media_deletions_alerta_check check \(alert_closed_at is null or \(alerted_at is not null and done_at is not null\)\)/.test(md))
+      falla(G, DM, 0, "media_deletions: la alerta de la foto en su fila (alerted_at, alert_closed_at) y su check (una alerta se cierra solo si se abrió y la foto salió)");
+    if (!(indicesMigraciones(DM).get("media_deletions") ?? []).some((i) => i.metodo === "btree" && i.cols.join(",") === "id" && i.pred === "alerted_at is not null and alert_closed_at is null"))
+      falla(G, DM, 0, "media_deletions: el índice parcial de las alertadas sin cerrar (id) where alerted_at is not null and alert_closed_at is null (sin él, el barrido leería toda la tabla cada minuto)");
+    if (!catalogoConfig().some((x) => x.k === "purga_foto_alerta_intentos")) falla(G, DM, 0, "purga_foto_alerta_intentos: los intentos que avisan al equipo son una clave de Configuración (config_keys)");
+    const pd = cuerpoFn(p, "purgaDe"), U3 = "apps/web/app/admin/U360.tsx", u3 = existsSync(U3) ? sinComent(U3) : "";
+    if (!/\(count\(\*\) filter \(where d\.alerted_at is not null\)\)::int as alerta/.test(pd) || !/e\.alerta as "fotosAlerta"/.test(pd) || !/\{x\.purga\.fotosAlerta > 0 \? <A\.AdminNote tone="bad"/.test(u3))
+      falla(G, U3, 0, "Usuarios 360° › Privacidad cuenta aparte las fotos que ya avisaron al equipo (purgaDe › fotosAlerta)");
     // (6) La prueba contra la base.
     const e = existsSync("pruebas/e2e/fusion9b.cjs") ? readFileSync("pruebas/e2e/fusion9b.cjs", "utf8") : "";
-    for (const k of ["la purga con una restauración a mitad no pierde fotos", "la foto que el almacén no dejó borrar queda anotada con su error", "el reintento del barrido saca la foto que había quedado"])
+    for (const k of ["la purga con una restauración a mitad no pierde fotos", "la foto que el almacén no dejó borrar queda anotada con su error", "el reintento del barrido saca la foto que había quedado",
+      "el primer intento guarda el ancho de la maestra (900) en su fila antes de borrarla", "un almacén que no contesta al leer la maestra no borra nada en ese intento",
+      "el reintento con el ancho nulo saca también la variante del ancho de la maestra", "intentos avisa a los Admins una vez, con el enlace a su Privacidad",
+      "Privacidad cuenta aparte la foto que ya avisó al equipo", "la alerta de la foto se cierra sola cuando sale"])
       if (!e.includes(k)) falla(G, "pruebas/e2e/fusion9b.cjs", 0, `la prueba de la fusión y la purga no comprueba «${k}…»`);
+    const d9 = existsSync("pruebas/e2e/datos9d.cjs") ? readFileSync("pruebas/e2e/datos9d.cjs", "utf8") : "";
+    for (const k of ["Privacidad: la foto que ya avisó a los Admins va aparte", "los intentos tras los que una foto que no sale del almacén avisa al equipo"])
+      if (!d9.includes(k)) falla(G, "pruebas/e2e/datos9d.cjs", 0, `la prueba de punta a punta (servidor, 390/1360) no comprueba «${k}…»`);
   },
 
   /* 29 nov · telefonoDeLaFusionada (LAUNCH 9b «Fusión 0244: lo que dejó la tercera revisión de Fable», M4). Lo que se guarda por el teléfono de una

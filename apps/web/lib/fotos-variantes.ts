@@ -55,9 +55,14 @@ export function clavesVariantes(claveMaestra: string, ancho?: number | null, hec
 }
 
 /* 23 nov · El ancho REAL de una maestra (pública o privada), para la purga de una cuenta cuando la fila no lo tiene (w nulo): la variante de ese
-   ancho (anchosDe) solo se conoce leyendo la foto. Nunca lanza: sin maestra o ilegible, null. Guardián almacenPrivadoSinQuinientos. */
+   ancho (anchosDe) solo se conoce leyendo la foto. Sin maestra (el almacén dice 404) o ilegible (de ella no salió ninguna variante), null.
+   29 nov (0248; LAUNCH 9b «Fusión 0246: lo que dejó la cuarta revisión de Fable», M1) · Cualquier otro fallo del almacén LANZA (leerSiHay): antes
+   daba null y la purga borraba la maestra sin saber su ancho, y la variante de ese ancho quedaba en el almacén con la fila de la foto hecha. Quien la
+   llama (purgar.ts › fotosFuera) no borra nada en ese intento y el barrido lo reintenta. Guardianes almacenPrivadoSinQuinientos y fotosDespuesDelCommit. */
 export async function anchoDeMaestra(clave: string): Promise<number | null> {
-  try { return (await sharp(await leerObjeto(clave), { limitInputPixels: 50_000_000 }).metadata()).width ?? null; } catch { return null; }
+  const b = await leerSiHay(clave);
+  if (!b) return null;
+  try { return (await sharp(b, { limitInputPixels: 50_000_000 }).metadata()).width ?? null; } catch { return null; }
 }
 
 type Resultado = "ok" | "ilegible" | "sin_maestra" | "fallo";

@@ -54,6 +54,8 @@ export async function purgarVencidas(max = 5): Promise<ResPurga[]> {
   // 29 nov (0246) · Las fotos de purgas ya confirmadas que no salieron del almacén al terminar (el almacén no contestó, o el proceso se cayó entre el
   // commit y el borrado): su reintento, las más atrasadas primero. Si alguna sigue sin salir, la tarea sale fallida (Sistema › Tareas) y se reintenta.
   await B.uno("fotos", async () => { const r = await sacarAnotadas(null); if (r.fallidas) throw new Error(`${r.fallidas} foto(s) no salieron del almacén: se reintentan solas`); return r.hechas; });
+  // 29 nov (0248) · La que pasa de purga_foto_alerta_intentos intentos avisa al equipo (una vez por foto) y su alerta se cierra sola cuando sale.
+  await B.uno("fotosAlerta", () => alertarFotosAtascadas());
   const out: ResPurga[] = [];
   await U.porTandas(B, max, async (vistos) => out.length >= max ? [] : (await db().query<{ id: string }>(
     `select u.id::text from users u
@@ -94,8 +96,9 @@ export async function fotosDe(c: Q, cuenta: string, donde: string | null): Promi
 }
 
 /* Las fotos fuera del almacenamiento, DESPUÉS del commit de su purga (o en el reintento del barrido). Lanza al primer fallo: quien llama
-   (sacarAnotadas) lo anota en su fila y el barrido la reintenta. */
-export async function fotosFuera(F: FotoFuera[]): Promise<number> {
+   (sacarAnotadas) lo anota en su fila y el barrido la reintenta. `anotarAncho`: guarda el ancho de la maestra leído aquí (media_deletions.w) ANTES de
+   borrarla; si lanza, no se borra nada en este intento. */
+export async function fotosFuera(F: FotoFuera[], anotarAncho?: (w: number) => Promise<void>): Promise<number> {
   if (!F.length) return 0;
   const { borrarObjeto, mediosListos } = await import("../medios");
   if (!mediosListos()) throw new Error("purga: el almacenamiento de fotos no está configurado (las fotos tienen que salir del almacén)");
@@ -105,6 +108,10 @@ export async function fotosFuera(F: FotoFuera[]): Promise<number> {
   // 23 nov · La carrera con el barrido: si la fila no sabe el ancho de la maestra (w nulo) y el barrido está guardando sus variantes en este momento
   // (ya miró que la maestra sigue), la del ancho de la maestra no estaba en la lista y quedaba huérfana. Se lee el ancho ANTES de borrar la maestra
   // (anchoDeMaestra; sin maestra, null y quedan las fijas). Guardián almacenPrivadoSinQuinientos; prueba fot9uprivadas.
+  // 29 nov (0248; LAUNCH 9b «Fusión 0246: lo que dejó la cuarta revisión de Fable», M1) · Y el reintento: si este intento borra la maestra y falla
+  // antes de terminar con sus variantes, el siguiente ya no la encuentra y sin su ancho la variante de ese ancho quedaba en el almacén con la fila
+  // hecha. El ancho leído se guarda en su fila (anotarAncho → media_deletions.w) ANTES de borrar la maestra; un almacén que no contesta al leerla
+  // lanza (anchoDeMaestra) y no se borra nada. Guardián fotosDespuesDelCommit; prueba fusion9b.
   const { clavesVariantes, anchoDeMaestra } = await import("../fotos-variantes");
   // F3 · media.url puede ser /medios/<llave>, una llave privado/… o la ruta con permiso de una foto de destino privado (/api/medios/privada/<uuid> →
   // privado/o/<uuid>.jpg, con sus variantes privadas): llaveDeUrl da la llave de cada una.
@@ -112,7 +119,10 @@ export async function fotosFuera(F: FotoFuera[]): Promise<number> {
   for (const f of F) {
     const clave = llaveDeUrl(f.url);
     if (!clave) continue;
-    if (f.w == null && clavesVariantes(clave).length) f.w = await anchoDeMaestra(clave);
+    if (f.w == null && clavesVariantes(clave).length) {
+      f.w = await anchoDeMaestra(clave);
+      if (f.w != null && anotarAncho) await anotarAncho(f.w);
+    }
     await borrarObjeto(clave);
     for (const v of clavesVariantes(clave, f.w, f.var_widths)) await borrarObjeto(v);
     // Revisión automática (decisión AJ): una foto retenida, rechazada u oculta vive en la llave privada (privado/rev/<uuid>.jpg): sale también.
@@ -133,7 +143,8 @@ export async function sacarAnotadas(ids: string[] | null, tanda = FOTOS_TANDA): 
   let hechas = 0, fallidas = 0;
   for (const f of L) {
     try {
-      await fotosFuera([f]);
+      // 29 nov (0248, M1) · El ancho de la maestra queda en su fila antes de borrarla: el reintento lo tiene aunque la maestra ya no esté.
+      await fotosFuera([f], async (w) => { await db().query(`update media_deletions set w = $2::int where id = $1::bigint and w is null and done_at is null`, [f.cola, w]); });
       await db().query(`update media_deletions set done_at = now(), last_error = null where id = $1::bigint and done_at is null`, [f.cola]);
       hechas++;
     } catch (e) {
@@ -143,6 +154,47 @@ export async function sacarAnotadas(ids: string[] | null, tanda = FOTOS_TANDA): 
     }
   }
   return { hechas, fallidas };
+}
+
+/* 29 nov (0248; LAUNCH 9b «Fusión 0246: lo que dejó la cuarta revisión de Fable», M2) · La foto que no sale del almacén. La purga queda completa
+   (purge_runs.ok, users.purged_at) aunque una foto anotada no haya salido todavía: lo que el mapa borra ya se borró y la foto se reintenta sola. Pero
+   una que falla siempre se reintentaba sin fin (cada hora) y solo lo decía Sistema › Tareas. Ahora, cuando pasa de purga_foto_alerta_intentos
+   intentos (Configuración › Retención; 10 de fábrica, unas 4 h 35 min de reintentos), se avisa a los Admins UNA vez por foto (alerted_at en su fila;
+   el aviso con unaVez por si el proceso se cae entre el aviso y la marca) con el enlace a Usuarios 360° › Privacidad de su cuenta, que dice cuántas
+   siguen alertadas; cuando sale (done_at), la alerta se cierra sola y se les avisa una vez (alert_closed_at). Un aviso que no quedó no marca: se reintenta en la
+   vuelta siguiente (a quien ya lo tiene, unaVez no se lo repite). Las que abrir, por media_deletions_pendientes_idx; las que cerrar, por
+   media_deletions_alerta_idx (solo las alertadas sin cerrar). Cada foto por su cuenta (lib/barrido-uno.ts). Guardián fotosDespuesDelCommit. */
+export const ALERTA_TANDA = 50;
+export async function alertarFotosAtascadas(tanda = ALERTA_TANDA): Promise<{ abiertas: number; cerradas: number }> {
+  const [A, C] = await Promise.all([
+    db().query<{ cola: string; intentos: number; error: string | null; cuenta: string }>(
+      `select d.id::text as cola, d.attempts as intentos, d.last_error as error, p.user_id::text as cuenta from media_deletions d join purge_runs p on p.id = d.run_id
+        where d.done_at is null and d.alerted_at is null and d.attempts >= cfg_int('purga_foto_alerta_intentos') order by d.next_at, d.id limit $1::int`, [tanda]),
+    db().query<{ cola: string; intentos: number; cuenta: string }>(
+      `select d.id::text as cola, d.attempts as intentos, p.user_id::text as cuenta from media_deletions d join purge_runs p on p.id = d.run_id
+        where d.alerted_at is not null and d.alert_closed_at is null and d.done_at is not null order by d.id limit $1::int`, [tanda]),
+  ]);
+  if (!A.rows.length && !C.rows.length) return { abiertas: 0, cerradas: 0 };
+  const equipo = (await db().query<{ id: string }>(`select user_id::text as id from staff_members where role = 'admin' and status = 'active' order by user_id`)).rows;
+  const { avisar } = await import("../avisos");
+  const U = await import("../barrido-uno"), B = new U.Fallos("fotosAlerta");
+  const aTodos = async (tpl: string, v: Record<string, string>, href: string, ref: string, unaVez: string) => {
+    let malos = 0;
+    for (const u of equipo) if ((await avisar(u.id, tpl, v, { href, ref: ["media_deletion", ref], unaVez })) === false) malos++;
+    if (malos) throw new Error(`${tpl}: ${malos} de ${equipo.length} avisos al equipo no quedaron (se reintenta en la vuelta siguiente)`);
+  };
+  let abiertas = 0, cerradas = 0;
+  await B.cada(A.rows, (x) => `abrir ${x.cola}`, async (x) => {
+    await aTodos("purga_foto_atascada", { intentos: String(x.intentos), error: (x.error ?? "—").slice(0, 160) }, `/admin/usuarios/${x.cuenta}?tab=privacidad`, x.cola, `purga_foto:${x.cola}`);
+    // Sin «done_at is null»: si salió mientras tanto, queda alertada y hecha, y la vuelta siguiente la cierra (y lo avisa).
+    if ((await db().query(`update media_deletions set alerted_at = now() where id = $1::bigint and alerted_at is null`, [x.cola])).rowCount) abiertas++;
+  });
+  await B.cada(C.rows, (x) => `cerrar ${x.cola}`, async (x) => {
+    await aTodos("purga_foto_salio", { intentos: String(x.intentos) }, `/admin/usuarios/${x.cuenta}?tab=privacidad`, x.cola, `purga_foto_salio:${x.cola}`);
+    if ((await db().query(`update media_deletions set alert_closed_at = now() where id = $1::bigint and alert_closed_at is null and alerted_at is not null and done_at is not null`, [x.cola])).rowCount) cerradas++;
+  });
+  B.fin();
+  return { abiertas, cerradas };
 }
 
 /* Un paso del mapa, por partes de purga_lote filas (ctid) hasta terminar. Devuelve cuántas filas tocó. */
@@ -306,12 +358,18 @@ async function purgarUna(c: PoolClient, M: FilaMapa[], lote: number, cuenta: str
 }
 
 /* Lo que Usuarios 360° › Privacidad muestra de la purga de una cuenta: la corrida y cada tabla con sus filas. 29 nov (0246) · Y cuántas de sus fotos
-   esperan todavía salir del almacén (anotadas y sin hecha: el barrido las reintenta), por media_deletions_corrida_idx. */
+   esperan todavía salir del almacén (anotadas y sin hecha: el barrido las reintenta), por media_deletions_corrida_idx. 29 nov (0248) · Y de esas, las
+   que ya avisaron al equipo (pasaron de purga_foto_alerta_intentos intentos: alertarFotosAtascadas), con sus intentos y el último error del almacén. */
 export async function purgaDe(cuenta: string) {
-  const r = (await db().query<{ id: string; at: string; ok: boolean; filas: number; tablas: number; pendientes: number; negocios: number; fotos: number; fotosEsperan: number }>(
+  const r = (await db().query<{ id: string; at: string; ok: boolean; filas: number; tablas: number; pendientes: number; negocios: number; fotos: number; fotosEsperan: number;
+    fotosAlerta: number; fotosIntentos: number | null; fotosError: string | null }>(
     `select p.id::text, to_char(p.finished_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, p.ok, p.rows_n as filas, p.tables_n as tablas, p.pending_n as pendientes,
-            p.businesses_n as negocios, p.media_n as fotos, (select count(*)::int from media_deletions d where d.run_id = p.id and d.done_at is null) as "fotosEsperan"
-       from purge_runs p where p.user_id = $1::uuid order by p.finished_at desc limit 1`, [cuenta])).rows[0];
+            p.businesses_n as negocios, p.media_n as fotos, e.n as "fotosEsperan", e.alerta as "fotosAlerta", e.intentos as "fotosIntentos", e.error as "fotosError"
+       from purge_runs p
+       cross join lateral (select count(*)::int as n, (count(*) filter (where d.alerted_at is not null))::int as alerta, (max(d.attempts) filter (where d.alerted_at is not null))::int as intentos,
+                                  (array_agg(d.last_error order by d.attempts desc, d.id) filter (where d.alerted_at is not null))[1] as error
+                             from media_deletions d where d.run_id = p.id and d.done_at is null) e
+      where p.user_id = $1::uuid order by p.finished_at desc limit 1`, [cuenta])).rows[0];
   if (!r) return null;
   const items = (await db().query<{ tabla: string; columna: string; accion: string; filas: number }>(
     `select tabla, columna, accion, filas from purge_items where run_id = $1::bigint order by filas desc, tabla`, [r.id])).rows;

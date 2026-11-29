@@ -10,7 +10,8 @@ const MSG = 'apps/web/app/api/mensajes/foto/[id]/route.ts', AY = 'apps/web/app/a
   PRIV = 'apps/web/app/api/medios/privada/[id]/route.ts', REV = 'apps/web/app/api/medios/revision/[id]/route.ts', TI = 'apps/web/app/api/tiendas/archivo/route.ts',
   RP = 'apps/web/app/api/repartidor/foto/route.ts', EX = 'apps/web/lib/datos/exportar.ts', EP = 'apps/web/lib/entrega-privada.ts', PU = 'apps/web/lib/datos/purgar.ts',
   FV = 'apps/web/lib/fotos-variantes.ts';
-const W = '    if (f.w == null && clavesVariantes(clave).length) f.w = await anchoDeMaestra(clave);\n';
+// 29 nov (0248) · El ancho leído ahora también se guarda en su fila antes de borrar la maestra (fotosDespuesDelCommit): el bloque entero.
+const W = '    if (f.w == null && clavesVariantes(clave).length) {\n      f.w = await anchoDeMaestra(clave);\n      if (f.w != null && anotarAncho) await anotarAncho(f.w);\n    }\n';
 let bien = 0, total = 0;
 const caso = (ok, que, extra = '') => { total++; if (ok) bien++; console.log(`  ${ok ? '✓' : '✗'} ${que}${extra ? ' → ' + extra : ''}`); };
 const casos = [
@@ -33,7 +34,9 @@ const casos = [
   // La carrera de la purga: sin leer el ancho, o leyéndolo cuando la maestra ya salió.
   [PU, W, '', 'fotosFuera: con el ancho nulo'],
   [PU, W + '    await borrarObjeto(clave);\n', '    await borrarObjeto(clave);\n' + W, 'fotosFuera: con el ancho nulo'],
-  [FV, '  try { return (await sharp(await leerObjeto(clave), { limitInputPixels: 50_000_000 }).metadata()).width ?? null; } catch { return null; }', '  return (await sharp(await leerObjeto(clave), { limitInputPixels: 50_000_000 }).metadata()).width ?? null;', 'anchoDeMaestra lee el ancho real'],
+  [FV, '  try { return (await sharp(b, { limitInputPixels: 50_000_000 }).metadata()).width ?? null; } catch { return null; }', '  return (await sharp(b, { limitInputPixels: 50_000_000 }).metadata()).width ?? null;', 'anchoDeMaestra lee el ancho real'],
+  // 29 nov (0248) · y con cualquier fallo del almacén da null (la purga borraría la maestra sin saber su ancho) en vez de lanzar.
+  [FV, '  const b = await leerSiHay(clave);\n', '  const b = await leerObjeto(clave).catch(() => null);\n', 'anchoDeMaestra lee el ancho real'],
   // Las pruebas de punta a punta dejan de mirarlo.
   ['pruebas/e2e/msg9t.cjs', '`archivo ausente: el 404 es privado y sin caché (', '`archivo ausente (', 'dejó de revisar «archivo ausente: el 404 es privado y sin caché»'],
   ['pruebas/e2e/fot9uprivadas.cjs', '`la purga de una cuenta con el ancho nulo no deja huérfana', '`la purga de una cuenta no deja huérfana', 'dejó de revisar «la purga de una cuenta con el ancho nulo'],

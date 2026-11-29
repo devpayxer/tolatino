@@ -313,9 +313,26 @@ const enRollback = (cuerpo) => { try { sql(`do $$ declare r text; begin ${cuerpo
     { const ct = await ctxTel(b), pt = await ct.newPage(); await entrarComo(pt, ADM); await pt.goto(B + `/admin/usuarios/${UP}?tab=privacidad`); await pt.getByText('BORRADO A LOS 30 DÍAS').first().waitFor();
       ok((await texto(pt)).includes('1 foto espera salir del almacén: el barrido las reintenta solo.'), 'lo mismo en el teléfono (390)'); await shot(pt, 'u360-purga-fotos-esperan-390'); await ct.close(); }
     sql(`update media_deletions set done_at = now() where run_id = ${RP} and done_at is null`);
+    // 29 nov (0248 · LAUNCH 9b «Fusión 0246: lo que dejó la cuarta revisión de Fable») · La foto que pasó de los intentos de Configuración › Retención ya
+    // avisó a los Admins (alerted_at): Privacidad la pone aparte, en rojo, con sus intentos y el último error del almacén; la que solo espera sigue en su
+    // nota. Una corrida con tres fotos: una salió, una espera y una avisó (su próximo intento, mañana: el barrido no la toca). Escritorio y teléfono.
+    const UAL = sql(`insert into users (phone, first_name, home_city_id, status, is_test) values (null, 'Cuenta borrada', 'hzl', 'deleted', true) returning id`).split('\n')[0];
+    const RAL = sql(`insert into purge_runs (user_id, city_id, delete_at, started_at, tables_n, rows_n, pending_n, businesses_n, media_n, ok, is_test) values ('${UAL}', 'hzl', now() - interval '1 day', now(), 10, 20, 0, 0, 3, true, true) returning id`).split('\n')[0];
+    sql(`insert into media_deletions (run_id, url, w, done_at) values (${RAL}, '/medios/n/prueba-d9d-c-${RUN}.jpg', 900, now())`);
+    sql(`insert into media_deletions (run_id, url, w, attempts, last_error, next_at) values (${RAL}, '/medios/n/prueba-d9d-d-${RUN}.jpg', 900, 2, 'almacenamiento 503: prueba d9d', now() + interval '1 day')`);
+    sql(`insert into media_deletions (run_id, url, w, attempts, last_error, next_at, alerted_at) values (${RAL}, '/medios/n/prueba-d9d-e-${RUN}.jpg', 900, 12, 'almacenamiento 403: AccessDenied (prueba d9d)', now() + interval '1 day', now())`);
+    const alertaDice = (T) => /FOTOS FUERA DEL ALMACÉN\s+1\b/.test(T) && T.includes('1 foto espera salir del almacén: el barrido las reintenta solo.')
+      && T.includes('1 foto no sale del almacén después de 12 intentos: se avisó a los Admins. El barrido la sigue reintentando y la alerta se cierra sola cuando salga. Último error: almacenamiento 403: AccessDenied (prueba d9d)');
+    await adm.goto(B + `/admin/usuarios/${UAL}?tab=privacidad`); await adm.getByText('BORRADO A LOS 30 DÍAS').first().waitFor();
+    ok(alertaDice(await texto(adm)), 'Privacidad: la foto que ya avisó a los Admins va aparte, con sus intentos y el último error; la que solo espera sigue en su nota (1360)');
+    await shot(adm, 'u360-purga-foto-alerta-1360');
+    { const ct = await ctxTel(b), pt = await ct.newPage(); await entrarComo(pt, ADM); await pt.goto(B + `/admin/usuarios/${UAL}?tab=privacidad`); await pt.getByText('BORRADO A LOS 30 DÍAS').first().waitFor();
+      ok(alertaDice(await texto(pt)), 'lo mismo en el teléfono (390)'); await shot(pt, 'u360-purga-foto-alerta-390'); await ct.close(); }
+    sql(`update media_deletions set done_at = now(), alert_closed_at = case when alerted_at is not null then now() end where run_id = ${RAL} and done_at is null`);
     // Retención en Configuración (con sus límites).
     await adm.goto(B + '/admin/sistema/configuracion'); await adm.getByText('RETENCIÓN · CUÁNTO SE GUARDA').first().waitFor();
     { const T = await texto(adm); ok(['Escaneos de la puerta · meses con el detalle', 'Foto del documento de un reclamo', 'Búsquedas', 'Descargar mis datos · uno cada', 'Se guardan las conversaciones'].every((x) => T.includes(x)), 'Sistema › Configuración › Retención: las claves nuevas y las que ya corrían, con sus límites'); }
+    ok((await texto(adm)).includes('Borrado a los 30 días · alerta por una foto que no sale del almacén'), 'Sistema › Configuración › Retención: los intentos tras los que una foto que no sale del almacén avisa al equipo (0248)');
     await shot(adm, 'configuracion-retencion-1360');
     await cad2.close(); await cbt.close();
     console.log(`\n✓ datos9d: ${n} comprobaciones`);
