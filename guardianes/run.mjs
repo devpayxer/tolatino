@@ -10956,14 +10956,14 @@ const guardianes = {
       if (!nc.includes('CF.rechazarSinCobro(a.id, "renta_sin_verificar", true)') || !nv.includes('CF.soltarSinMandar(a.id, "deposito_sin_verificar", true)') || !tr.includes('CF.soltarSinMandar(a.id, "deposito_rechazado", true)'))
         falla(G, RE, 0, "el cliente que no confirmó con su banco y el depósito rechazado rechazan la intención con lo que se debe («cambia la tarjeta», tarjeta = true): si el proceso se corta después, el barrido lo aplica");
       const pt = cuerpoFn(re, "pedirTarjeta"), fr = cuerpoFn(re, "falloRecoger"), fuera = re.replace(pt, "");
-      if (!/^\s*await pedirTarjeta\(a\.id, false, \{ m, neg \}\);$/m.test(fr) || /card_failed = true/.test(fuera) || /avisar\(x\.uid, "renta_tarjeta"/.test(fuera))
+      if (!/^\s*const v = await pedirTarjeta\(a\.id, false, \{ m, neg \}\);$/m.test(fr) || /card_failed = true/.test(fuera) || /avisar\(x\.uid, "renta_tarjeta"/.test(fuera))
         falla(G, RE, 0, "lo de un «no» del banco al recoger (card_failed, el «no pasó», el aviso «cambia la tarjeta») se aplica solo por pedirTarjeta (una vez por intención), nunca directo");
       const iT = pt.search(/from offsession_charges c where c\.id = \$1::bigint and c\.kind = 'renta' for update`/), iR = pt.search(/from rentals where id = \$1::bigint for update`/);
       const iSk = pt.indexOf("set card_ask = 'skipped' where id = $1::bigint and card_ask = 'owed'"), iCf = pt.indexOf("update rentals set card_failed = true"), iEv = pt.indexOf('await ev(c, x.op, "payment_failed"');
-      const iM = pt.indexOf("set card_ask = 'marked' where id = $1::bigint and card_ask = 'owed'"), iTx = pt.indexOf("\n  });"), iAv = pt.indexOf("av.avisar("), iQ = pt.indexOf("if (falta.length) {"), iD = pt.indexOf("set card_ask = 'done' where id = $1::bigint and card_ask = 'marked'");
+      const iM = pt.indexOf("set card_ask = 'marked', card_ask_changed = $2::boolean where id = $1::bigint and card_ask = 'owed'"), iTx = pt.indexOf("\n  });"), iAv = pt.indexOf("av.avisar("), iQ = pt.indexOf("if (falta.length) {"), iD = pt.indexOf("set card_ask = 'done' where id = $1::bigint and card_ask = 'marked'");
       if (iT < 0 || iR < iT || iSk < iR || iCf < iSk || iEv < iCf || iM < iEv || iTx < iM || iAv < iTx || iQ < iAv || iD < iQ
         || !pt.includes('const espera = !!r && r.st === "held" && !y.otro;') || !pt.includes("exists (select 1 from offsession_charges n where n.kind = 'renta' and n.ref_id = c.ref_id and n.id > c.id) as otro")
-        || !pt.includes("if (!espera) { await c.query(`update offsession_charges set card_ask = 'skipped'") || !pt.includes("avisa: espera && !!r?.cf"))
+        || !pt.includes("if (!espera) { await c.query(`update offsession_charges set card_ask = 'skipped'") || !pt.includes("cliente: espera && !cambiada && !!r?.cf, negocio: espera && (cambiada || !!r?.cf)"))
         falla(G, RE, 0, "pedirTarjeta: la intención tomada (for update) y después la renta; si la renta ya no está apartada o hubo otro cobro después, «skipped» sin tocarla; card_failed, el «no pasó» y «marked» en una transacción; los avisos después; «done» solo si quedaron");
       if (!/av\.avisar\(x\.uid, "renta_tarjeta",[^\n]*unaVez: `renta_tarjeta:\$\{id\}`/.test(pt) || !/av\.avisarNegocio\(x\.biz, "biz_renta",[^\n]*unaVez: `renta_tarjeta_neg:\$\{id\}`/.test(pt))
         falla(G, RE, 0, "los avisos de «cambia la tarjeta» (cliente y negocio) van con su llave (unaVez): si el proceso se corta y se reintenta, nunca dos");
@@ -11001,6 +11001,52 @@ const guardianes = {
         || !mu.includes("if old.card_ask is distinct from 'marked' or new.card_ask_tries is distinct from old.card_ask_tries + 1 then") || !mu.includes("new.card_ask_try_at := now();")
         || !mu.includes("raise exception 'cobro_fuera_tarjeta: card_ask_try_at lo pone la base'") || !mu.includes("new.card_ask_tries := 0; new.card_ask_try_at := null;"))
         falla(G, MU, 0, "la base: «unsent» solo desde «marked» con el intento que lo cierra (y final); los intentos que no quedaron, de uno en uno y solo mientras espera sus avisos; cuándo, lo pone ella");
+    }
+    // 29 nov (LAUNCH 9q «Rentas: dos detalles del "cambia la tarjeta" que no son del corte» y «el reintento desde el barrido le avisa al negocio aunque él
+    // tocó», 0241) · Tres clases de «lo que se dice no es lo que pasó» en el «cambia la tarjeta»:
+    //   (a) pedirle cambiar la tarjeta a quien ya la cambió (mientras su banco esperaba confirmar, o el cobro iba en camino): card_failed, el aviso al cliente
+    //       y «ya le pedimos cambiarla» al negocio con la tarjeta nueva en la renta. pedirTarjeta compara la tarjeta de la renta (tomada: for update; el
+    //       cambio del cliente toma la misma fila) con la de la intención; si ya es otra, ni card_failed ni aviso al cliente, y se anota en la MISMA sentencia
+    //       que «marked» (card_ask_changed) para que el reintento diga lo mismo; falloRecoger contesta lo que se hizo. Y el cambio de tarjeta del cliente lee
+    //       si no había pasado con la renta tomada, en la transacción que la cambia (antes, de una lectura sin candado: el negocio podía quedarse sin el «cambió
+    //       la tarjeta» que se le prometió).
+    //   (b) un «no» del banco que llega desde el barrido o el banco sin aviso al negocio (el depósito rechazado al reintentarlo: el negocio había leído «te
+    //       avisamos cuando se cobre»): toda llamada a falloRecoger dice qué se le avisa al negocio cuando no tocó él (desdeBarrido ? … : null).
+    //   (c) un aviso de más al negocio que ya lo leyó en la respuesta de su toque: si un aviso no quedó y el flujo va a contestar, se anota que el negocio ya
+    //       lo sabe (card_ask_biz_told, antes de contar el intento) y el reintento del barrido no le manda el suyo; se lee con la intención tomada.
+    // La base (0241): «ya tenía otra tarjeta» solo al aplicarlo (owed → marked) y una vez; «el negocio ya lo sabe» solo de false a true mientras espera sus
+    // avisos; al nacer, nada sabido. Con la base: din9t4 (5 y 6, con dos transacciones). Al revés: alreves9n4.
+    {
+      const DMG = "packages/db/migrations", M41 = `${DMG}/0241_cambia_la_tarjeta_lo_que_ya_se_sabe.sql`;
+      const defs = existsSync(DMG) ? readdirSync(DMG).filter((f) => /^\d{4}_.*\.sql$/.test(f)).sort().map((f) => `${DMG}/${f}`).filter((f) => /create or replace function offsession_charges_tarjeta_dicho\(\)/.test(readFileSync(f, "utf8"))) : [];
+      const MD = defs.at(-1) ?? M41, md = existsSync(MD) ? readFileSync(MD, "utf8") : "", re = existsSync(RE) ? sinComent(RE) : "";
+      const pt = cuerpoFn(re, "pedirTarjeta"), fr = cuerpoFn(re, "falloRecoger"), rc = cuerpoFn(re, "rentaCliente");
+      const iSel = pt.indexOf("c.card_ask_changed as cambiada, c.card_ask_biz_told as sabe"), iFor = pt.search(/from offsession_charges c where c\.id = \$1::bigint and c\.kind = 'renta' for update`/);
+      const iR = pt.indexOf("select status as st, card_failed as cf, payment_method as pm from rentals where id = $1::bigint for update"), iCa = pt.indexOf("const cambiada = !!r.pm && r.pm !== y.pm;");
+      const iCf = pt.indexOf("if (!cambiada) await c.query(`update rentals set card_failed = true"), iM = pt.indexOf("set card_ask = 'marked', card_ask_changed = $2::boolean where id = $1::bigint and card_ask = 'owed'`, [id, cambiada]");
+      if (iSel < 0 || iFor < iSel || iR < iFor || iCa < iR || iCf < iCa || iM < iCf || !pt.includes("cliente: !cambiada, negocio: true, cambiada")
+        || !pt.includes("const cambiada = !!y.cambiada;") || !pt.includes("cliente: espera && !cambiada && !!r?.cf, negocio: espera && (cambiada || !!r?.cf), cambiada, sabe: y.sabe")
+        || !/if \(v === "cambiada"\) return no\(`La tarjeta anterior de [^`]+vuelve a tocar «La recogió» para cobrar con la nueva\.`, `[^`]+tap «Picked up» again to charge the new one\.`\);/.test(fr)
+        || !/if \(v === "nada"\) return no\(/.test(fr))
+        falla(G, RE, 0, "(a) pedirTarjeta compara la tarjeta de la renta (tomada) con la de la intención: si ya es otra, ni card_failed ni «cambia la tarjeta» al cliente, anotado en la misma sentencia que «marked» (card_ask_changed) y el reintento dice lo mismo; falloRecoger contesta lo que se hizo");
+      if (!rc.includes("select card_failed as cf from rentals where id = $1::bigint and status in ('held', 'out') for update") || !rc.includes("if (antes) await av.avisarNegocio(") || /if \(x\.cardFailed\)/.test(rc))
+        falla(G, RE, 0, "(a) el cambio de tarjeta del cliente lee si no había pasado con la renta tomada (for update), en la transacción que la cambia: si pedirTarjeta la marcó en ese instante, el negocio recibe el «cambió la tarjeta» que se le prometió");
+      // (b) Cada llamada a falloRecoger (fuera de su definición): cuatro argumentos y el cuarto dice qué se le avisa al negocio cuando no tocó él.
+      const args = (t, i) => { const out = []; let n = 0, q = null, a = i + 1; for (let j = i; j < t.length; j++) { const ch = t[j]; if (q) { if (ch === "\\") { j++; continue; } if (ch === q) q = null; continue; }
+        if (ch === '"' || ch === "'" || ch === "`") { q = ch; continue; } if ("([{".includes(ch)) n++; else if (")]}".includes(ch)) { n--; if (n === 0) { out.push(t.slice(a, j).trim()); return out; } } else if (ch === "," && n === 1) { out.push(t.slice(a, j).trim()); a = j + 1; } } return out; };
+      const llamadas = [...re.matchAll(/(?<!function )\bfalloRecoger\(/g)].map((m) => args(re, m.index + m[0].length - 1));
+      if (llamadas.length < 4 || llamadas.some((a) => a.length !== 4 || !/^desdeBarrido \?|^!desdeBarrido \?/.test(a[3])))
+        falla(G, RE, 0, `(b) cada «no» del banco al recoger (falloRecoger) dice qué se le avisa al negocio cuando no tocó él (desdeBarrido ? … : null): ${llamadas.filter((a) => a.length !== 4 || !/^!?desdeBarrido \?/.test(a[3])).length} sin eso`);
+      const iQ = pt.indexOf("if (falta.length) {"), iT = pt.indexOf("if (lee) await db().query(`update offsession_charges set card_ask_biz_told = true where id = $1::bigint and card_ask = 'marked' and not card_ask_biz_told`, [id]);");
+      const iCu = pt.indexOf("set card_ask_tries = card_ask_tries + 1, card_ask = case when $3::boolean then 'unsent' else card_ask end");
+      if (!pt.includes("const lee = !barrido && !o.neg, que = !k.negocio || lee || k.sabe ? null : barrido ? negocioTarjeta(k.err) : o.neg!;") || iQ < 0 || iT < iQ || iCu < iT
+        || !/av\.avisarNegocio\(x\.biz, "biz_renta", \{ cliente: [^\n]*que: neg, /.test(pt) || !pt.includes("neg = que ? negocioDice(que, k.cambiada) : null"))
+        falla(G, RE, 0, "(c) el negocio que tocó «La recogió» lo lee en la respuesta: si un aviso no quedó, se anota que ya lo sabe (card_ask_biz_told) antes de contar el intento, y el reintento del barrido no le manda el suyo (lo lee con la intención tomada)");
+      if (!md.includes("if tg_op = 'INSERT' then new.card_ask_changed := null; new.card_ask_biz_told := false; return new; end if;")
+        || !md.includes("and not (old.card_ask_changed is null and new.card_ask_changed is not null and old.card_ask = 'owed' and new.card_ask = 'marked') then")
+        || !md.includes("and not (old.card_ask_biz_told = false and new.card_ask_biz_told = true and old.card_ask = 'marked') then")
+        || !(existsSync(M41) && readFileSync(M41, "utf8").includes("create trigger offsession_charges_tarjeta_dicho before insert or update on offsession_charges for each row execute function offsession_charges_tarjeta_dicho();")))
+        falla(G, MD, 0, "la base: «ya tenía otra tarjeta» (card_ask_changed) solo al aplicarlo (owed → marked) y una vez; «el negocio ya lo sabe» (card_ask_biz_told) solo de false a true mientras espera sus avisos; al nacer, nada sabido");
     }
     if (!/if \(x\.cobro\) \{ await sigueRenta\(x\.pi\);/.test(cuerpoFn(v, "vencerVerificaciones"))) falla(G, V, 0, "la verificación vencida del cobro de una renta la resuelve su renta (mira en Stripe, cancela el intento y aplica su fallo una vez), no un soltar a ciegas");
     { const cs = caso("payment_intent.succeeded");

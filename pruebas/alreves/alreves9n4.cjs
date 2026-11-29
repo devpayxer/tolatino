@@ -13,6 +13,10 @@
 // 28 nov (0239, LAUNCH 9q «Las alertas de un aviso que no llegó…» y «si cerrar la alerta falla, solo queda en el registro») · La alerta tarjeta:<intención>
 // es notice_stuck («un aviso que no llegó»), cerrarTarjeta la busca en los dos tipos con la nota del barrido, y el barrido de las alertas cierra la de una
 // intención «done» (nunca la «unsent»), una vez y con esa nota.
+// 29 nov (0241, LAUNCH 9q «dos detalles del "cambia la tarjeta"» y «el reintento desde el barrido le avisa al negocio aunque él tocó») · Y lo que se dice:
+// no se le pide cambiar la tarjeta a quien ya la cambió (comparada con la renta tomada, anotada con «marked», el reintento y la respuesta lo dicen; el
+// cambio del cliente lee card_failed con la renta tomada); todo «no» del banco al recoger dice qué se le avisa al negocio cuando no tocó; y al negocio que
+// ya lo leyó en la respuesta no le llega otro en el reintento; la base lo impone. Con la base: din9t4 (5 y 6).
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
@@ -21,7 +25,8 @@ const CI = L + 'citas.ts', NO = L + 'noche-reservas.ts', PA = L + 'pagos/pasarel
   AC = L + 'ayuda-cita.ts', VI = L + 'visitas.ts', RA = L + 'repartidor-auto.ts', CF = L + 'citas-flujo.ts', BA = L + 'barrido.ts',
   FI = W + 'app/(app)/n/[id]/fiesta/Booking.tsx', VS = W + 'app/(app)/n/[id]/visita/Visita.tsx', ES = W + 'app/(app)/cita/[num]/EstimadoCliente.tsx', PN = W + 'app/panel/Panel.tsx',
   RE = L + 'rentas.ts', VE = L + 'pagos/verificacion.ts', WH = W + 'app/api/stripe/webhook/route.ts', CO = L + 'cobro-fuera.ts', DA = L + 'dinero-alertas.ts',
-  PT = L + 'patrocinio.ts', MG31 = 'packages/db/migrations/0231_deposito_de_la_intencion.sql', MG36 = 'packages/db/migrations/0236_cambia_la_tarjeta_con_tope.sql';
+  PT = L + 'patrocinio.ts', MG31 = 'packages/db/migrations/0231_deposito_de_la_intencion.sql', MG36 = 'packages/db/migrations/0236_cambia_la_tarjeta_con_tope.sql',
+  MG41 = 'packages/db/migrations/0241_cambia_la_tarjeta_lo_que_ya_se_sabe.sql';
 const casos = [
   // tresDSecureEnTodos: el depósito de la cita sin quien paga (la verificación no queda a su nombre)
   ['tresDSecureEnTodos', CI, 'usuario: { id: userId, negocio: P.x.id, ciudad: P.x.city }, ', ''],
@@ -120,8 +125,8 @@ const casos = [
   // … ni el depósito que no confirmó
   ['tresDSecureEnTodos', RE, 'CF.soltarSinMandar(a.id, "deposito_sin_verificar", true)', 'CF.soltarSinMandar(a.id, "deposito_sin_verificar")'],
   // … falloRecoger otra vez directo (sin marca: dos que llegan con el mismo «no» lo aplican dos veces, y un corte lo pierde)
-  ['tresDSecureEnTodos', RE, '  await pedirTarjeta(a.id, false, { m, neg });\n',
-    '  await db().query(`update rentals set card_failed = true, updated_at = now() where id = $1::bigint`, [x.rid]);\n  await (await import("./avisos")).avisar(x.uid, "renta_tarjeta", { articulo: x.n, negocio: x.bname }, { href: `/renta/${x.numero}`, ref: ["renta", x.numero] });\n'],
+  ['tresDSecureEnTodos', RE, '  const v = await pedirTarjeta(a.id, false, { m, neg });\n',
+    '  await db().query(`update rentals set card_failed = true, updated_at = now() where id = $1::bigint`, [x.rid]);\n  await (await import("./avisos")).avisar(x.uid, "renta_tarjeta", { articulo: x.n, negocio: x.bname }, { href: `/renta/${x.numero}`, ref: ["renta", x.numero] });\n  const v = "pedida" as Pedida;\n'],
   // … sin tomar la intención (dos a la vez aplican dos «no pasó»)
   ['tresDSecureEnTodos', RE, "from offsession_charges c where c.id = $1::bigint and c.kind = 'renta' for update`", "from offsession_charges c where c.id = $1::bigint and c.kind = 'renta'`"],
   // … a una renta que ya no lo espera (se canceló, salió, o hubo otro cobro después)
@@ -139,10 +144,10 @@ const casos = [
   // 28 nov (0236) · Como estaba: sin tope (un aviso que no queda nunca deja la intención «marked» y la tarea roja en cada vuelta, para siempre)
   ['tresDSecureEnTodos', RE, 'ult = k.n >= ESPERA.length;', 'ult = false;'],
   // … gastados los reintentos, se cierra sin la alerta (nadie del equipo se entera)
-  ['tresDSecureEnTodos', RE, '    if (ult) await alertarTarjeta(x, id, k.monto, k.n + 1, falta);\n', ''],
+  ['tresDSecureEnTodos', RE, '    if (ult) await alertarTarjeta(x, id, k.monto, k.n + 1, falta, k.cambiada);\n', ''],
   // … la alerta DESPUÉS de cerrar (si se corta en medio, queda «unsent» sin alerta)
-  ['tresDSecureEnTodos', RE, "    if (ult) await alertarTarjeta(x, id, k.monto, k.n + 1, falta);\n    await db().query(`update offsession_charges set card_ask_tries = card_ask_tries + 1, card_ask = case when $3::boolean then 'unsent' else card_ask end\n                       where id = $1::bigint and card_ask = 'marked' and card_ask_tries = $2::int`, [id, k.n, ult]);\n",
-    "    await db().query(`update offsession_charges set card_ask_tries = card_ask_tries + 1, card_ask = case when $3::boolean then 'unsent' else card_ask end\n                       where id = $1::bigint and card_ask = 'marked' and card_ask_tries = $2::int`, [id, k.n, ult]);\n    if (ult) await alertarTarjeta(x, id, k.monto, k.n + 1, falta);\n"],
+  ['tresDSecureEnTodos', RE, "    if (ult) await alertarTarjeta(x, id, k.monto, k.n + 1, falta, k.cambiada);\n    await db().query(`update offsession_charges set card_ask_tries = card_ask_tries + 1, card_ask = case when $3::boolean then 'unsent' else card_ask end\n                       where id = $1::bigint and card_ask = 'marked' and card_ask_tries = $2::int`, [id, k.n, ult]);\n",
+    "    await db().query(`update offsession_charges set card_ask_tries = card_ask_tries + 1, card_ask = case when $3::boolean then 'unsent' else card_ask end\n                       where id = $1::bigint and card_ask = 'marked' and card_ask_tries = $2::int`, [id, k.n, ult]);\n    if (ult) await alertarTarjeta(x, id, k.monto, k.n + 1, falta, k.cambiada);\n"],
   // … el intento se cuenta aunque otro ya lo contó (dos a la vez gastan dos reintentos con uno)
   ['tresDSecureEnTodos', RE, " and card_ask_tries = $2::int`, [id, k.n, ult]", "`, [id, k.n, ult]"],
   // … la tarea sigue roja también con el último (la alerta ya lo dice)
@@ -177,6 +182,36 @@ const casos = [
   ['tresDSecureEnTodos', DA, "'transfer_reversal_stuck', 'refund_failed', 'notice_stuck')\n        and o.st", "'transfer_reversal_stuck', 'refund_failed')\n        and o.st"],
   // … con otra nota que la de cerrarTarjeta
   ['tresDSecureEnTodos', DA, '  tarjeta_hecha: CERRADA_TARJETA,', '  tarjeta_hecha: { es: "Cerrada sola: el aviso salió.", en: "Closed by itself: the notice went out." },'],
+  // 29 nov (0241, LAUNCH 9q «dos detalles del "cambia la tarjeta"» (a)) · Como estaba: se le pide cambiar la tarjeta aunque ya la cambió (sin comparar)
+  ['tresDSecureEnTodos', RE, 'const cambiada = !!r.pm && r.pm !== y.pm;', 'const cambiada = false;'],
+  // … card_failed aunque la tarjeta de la renta ya es otra
+  ['tresDSecureEnTodos', RE, "if (!cambiada) await c.query(`update rentals set card_failed = true", "await c.query(`update rentals set card_failed = true"],
+  // … la tarjeta de la renta leída sin tomarla (el cambio del cliente a la vez no se ve)
+  ['tresDSecureEnTodos', RE, 'select status as st, card_failed as cf, payment_method as pm from rentals where id = $1::bigint for update', 'select status as st, card_failed as cf, payment_method as pm from rentals where id = $1::bigint'],
+  // … sin anotarlo con «marked» (el reintento del barrido le dice al negocio «ya le pedimos cambiarla»)
+  ['tresDSecureEnTodos', RE, "set card_ask = 'marked', card_ask_changed = $2::boolean where id = $1::bigint and card_ask = 'owed'`, [id, cambiada]", "set card_ask = 'marked', card_ask_changed = false where id = $1::bigint and card_ask = 'owed'`, [id]"],
+  // … el reintento no mira lo anotado (al cliente «cambia la tarjeta»; al negocio nada)
+  ['tresDSecureEnTodos', RE, 'cliente: espera && !cambiada && !!r?.cf, negocio: espera && (cambiada || !!r?.cf)', 'cliente: espera && !!r?.cf, negocio: espera && !!r?.cf'],
+  // … el negocio lee «ya le pedimos cambiarla» aunque ya la había cambiado
+  ['tresDSecureEnTodos', RE, 'if (v === "cambiada") return no(', 'if (false) return no('],
+  // … el cambio de tarjeta del cliente lee card_failed de antes, sin tomar la renta (el «cambió la tarjeta» prometido no sale)
+  ['tresDSecureEnTodos', RE, 'if (antes) await av.avisarNegocio(', 'if (x.cardFailed) await av.avisarNegocio('],
+  // (b) Como estaba: el depósito que el barrido no logra retener, sin aviso al negocio (había leído «te avisamos cuando se cobre»)
+  ['tresDSecureEnTodos', RE, 'dep.mensaje,\n          desdeBarrido ? {', 'dep.mensaje,\n          false ? {'],
+  // … o sin el cuarto argumento
+  ['tresDSecureEnTodos', RE, 'return falloRecoger(x, a, r.msg, desdeBarrido ? {', 'return falloRecoger(x, a, r.msg); void (desdeBarrido ? {'],
+  // (c) Como estaba: el reintento del barrido le avisa al negocio aunque ya lo leyó en la respuesta de su toque
+  ['tresDSecureEnTodos', RE, 'lee || k.sabe ? null', 'lee ? null'],
+  // … no se anota que ya lo sabe
+  ['tresDSecureEnTodos', RE, "    if (lee) await db().query(`update offsession_charges set card_ask_biz_told = true where id = $1::bigint and card_ask = 'marked' and not card_ask_biz_told`, [id]);\n", ''],
+  // … o se anota también desde el barrido (nadie se lo dijo y ya no le llegaría)
+  ['tresDSecureEnTodos', RE, 'const lee = !barrido && !o.neg,', 'const lee = !o.neg,'],
+  // … la base deja volver atrás «el negocio ya lo sabe» (o anotarlo cuando no espera sus avisos)
+  ['tresDSecureEnTodos', MG41, "and not (old.card_ask_biz_told = false and new.card_ask_biz_told = true and old.card_ask = 'marked') then", "and not (old.card_ask = 'marked') then"],
+  // … o cambiar «ya tenía otra tarjeta» después de aplicarlo
+  ['tresDSecureEnTodos', MG41, "and not (old.card_ask_changed is null and new.card_ask_changed is not null and old.card_ask = 'owed' and new.card_ask = 'marked') then", "and not (new.card_ask_changed is not null) then"],
+  // … o una intención nace con algo «sabido»
+  ['tresDSecureEnTodos', MG41, "if tg_op = 'INSERT' then new.card_ask_changed := null; new.card_ask_biz_told := false; return new; end if;", "if tg_op = 'INSERT' then return new; end if;"],
   // (C) Como estaba: el intento que el banco frenó en un cobro que no ofrece verificar (plan del Hogar, un día más, días tarde) queda abierto en Stripe
   ['tresDSecureEnTodos', CO, '    if (u.rowCount && codigo === "authentication_required" && r.pi) await soltarSuelta(r.pi, {', '    if (false) await soltarSuelta(r.pi, {'],
   // … lo suelta cualquiera que llegue, no solo quien marcó la intención rechazada

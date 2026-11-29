@@ -236,10 +236,16 @@ async function pagoRenta(c: PoolClient, a: Intencion, pi: string, marca: string 
     [a.op, a.payer, a.negocio, a.ciudad, await seqDe(c, a.op!, "rental"), pi, a.monto, a.fee, marca, l4, pi.startsWith("pi_sim_"), a.pm]);
 }
 /* Un «no» del banco al recoger: la renta sigue apartada, se le pide a la persona cambiar la tarjeta. 28 nov (LAUNCH 9q, 0232) · Por pedirTarjeta, una vez por
-   intención (la que el banco rechazó, ya con su card_ask 'owed'). neg: lo que se le dice al negocio cuando no fue él quien tocó (la hoja, el webhook, el
-   barrido): va con el aviso al cliente, una vez. */
+   intención (la que el banco rechazó, ya con su card_ask 'owed'). neg: lo que pasó, para el aviso al negocio cuando no fue él quien tocó (la hoja, el
+   webhook, el barrido); pedirTarjeta le suma lo que se hizo («ya le pedimos cambiar la tarjeta» o «ya la había cambiado»). Sin neg, quien tocó fue el
+   negocio y lo lee aquí.
+   29 nov (LAUNCH 9q «dos detalles del "cambia la tarjeta"» (a), 0241) · Lo que lee el negocio es lo que pedirTarjeta hizo: si el cliente ya había cambiado la
+   tarjeta mientras su banco esperaba (no se le pide otra), que vuelva a tocar «La recogió» para cobrar con la nueva; si la renta ya no lo esperaba, solo
+   que no se cobró nada (nada de «ya le pedimos cambiarla»). */
 async function falloRecoger(x: Fila, a: Intencion, m: Bi, neg: Bi | null = null): Promise<{ ok: false; msg: Bi }> {
-  await pedirTarjeta(a.id, false, { m, neg });
+  const v = await pedirTarjeta(a.id, false, { m, neg });
+  if (v === "cambiada") return no(`La tarjeta anterior de ${x.cliente ?? "Cliente"} no pasó: no se cobró nada. Ya la había cambiado por otra: vuelve a tocar «La recogió» para cobrar con la nueva.`, `${x.cliente ?? "Customer"}'s previous card did not go through: nothing was charged. They had already changed it: tap «Picked up» again to charge the new one.`);
+  if (v === "nada") return no(`La tarjeta de ${x.cliente ?? "Cliente"} no pasó: no se cobró nada.`, `${x.cliente ?? "Customer"}'s card did not go through: nothing was charged.`);
   return no(`La tarjeta de ${x.cliente ?? "Cliente"} no pasó: no se cobró nada. Ya le pedimos cambiarla; cuando lo haga, te avisamos.`, `${x.cliente ?? "Customer"}'s card did not go through: nothing was charged. We asked them to change it and will let you know.`);
 }
 /* 28 nov (LAUNCH 9q «Rentas: el "cambia la tarjeta" de un cobro de renta no confirmado cuando el proceso se cortó», 0232) · Lo de un «no» del banco al recoger
@@ -259,57 +265,83 @@ async function falloRecoger(x: Fila, a: Intencion, m: Bi, neg: Bi | null = null)
    tarjeta:<intención> (notice_stuck, «un aviso que no llegó», desde 0239; una vez; ANTES de cerrar: si se corta en medio, el siguiente no abre otra) y deja
    la intención en «unsent» (final, en la misma sentencia que cuenta ese intento): el barrido ya no la toma y la tarea no sale roja por ella. Lo que ya quedó
    de un aviso (su marca unaVez) no se repite en ningún reintento. Si el que abrió la alerta se cortó antes de «unsent» y un reintento después sí queda, la
-   alerta se cierra sola (cerrarTarjeta; si eso falla, el barrido de las alertas: dinero-alertas › cerrarAlertasResueltas). */
-export async function pedirTarjeta(id: string, barrido = false, o: { m?: Bi; neg?: Bi | null } = {}): Promise<void> {
-  if (!ID.test(String(id))) return;
-  const k = await tx(async (c) => {
-    const y = (await c.query<{ ask: string | null; err: string | null; rid: string; otro: boolean; n: number; monto: number }>(
-      `select c.card_ask as ask, c.last_error as err, c.ref_id as rid, c.card_ask_tries::int as n, c.amount_cents::int as monto,
+   alerta se cierra sola (cerrarTarjeta; si eso falla, el barrido de las alertas: dinero-alertas › cerrarAlertasResueltas).
+   29 nov (LAUNCH 9q «dos detalles del "cambia la tarjeta" que no son del corte» (a) y «el reintento desde el barrido le avisa al negocio aunque él tocó», 0241):
+   (a) Si al aplicarlo la renta ya tiene OTRA tarjeta que la de la intención (el cliente la cambió mientras su banco esperaba confirmar, o mientras el cobro
+       iba en camino), la que el banco rechazó ya no es la suya: ni card_failed ni el aviso «cambia la tarjeta»; el «no pasó» dice que fue con la anterior y
+       el negocio (si no tocó él) lee que ya la había cambiado y que vuelva a tocar «La recogió». Se compara con la renta tomada (for update: el cambio de
+       tarjeta del cliente toma la misma fila) y se anota en la MISMA sentencia que «marked» (card_ask_changed), así el reintento del barrido dice lo mismo.
+   (2) Quien tocó «La recogió» lo lee en la respuesta (falloRecoger sin neg): si un aviso no quedó y el flujo va a contestar, se anota que el negocio ya lo
+       sabe (card_ask_biz_told) y el reintento del barrido ya no le manda el suyo. Si el proceso se corta antes de anotarlo, el negocio no leyó nada y el
+       barrido sí se lo manda. Se lee con la intención tomada.
+   Devuelve lo que se hizo (para la respuesta de falloRecoger): «pedida» (se le pidió cambiarla), «cambiada» (ya la había cambiado) o «nada» (la renta ya no
+   lo esperaba). */
+export type Pedida = "pedida" | "cambiada" | "nada";
+type PorAvisar = { x: Fila; err: string | null; n: number; monto: number; cliente: boolean; negocio: boolean; cambiada: boolean; sabe: boolean };
+export async function pedirTarjeta(id: string, barrido = false, o: { m?: Bi; neg?: Bi | null } = {}): Promise<Pedida> {
+  if (!ID.test(String(id))) return "nada";
+  const k = await tx(async (c): Promise<Pedida | PorAvisar> => {
+    const y = (await c.query<{ ask: string | null; err: string | null; rid: string; otro: boolean; n: number; monto: number; pm: string; cambiada: boolean | null; sabe: boolean }>(
+      `select c.card_ask as ask, c.last_error as err, c.ref_id as rid, c.card_ask_tries::int as n, c.amount_cents::int as monto, c.pm, c.card_ask_changed as cambiada, c.card_ask_biz_told as sabe,
               exists (select 1 from offsession_charges n where n.kind = 'renta' and n.ref_id = c.ref_id and n.id > c.id) as otro
          from offsession_charges c where c.id = $1::bigint and c.kind = 'renta' for update`, [id])).rows[0];
-    if (!y || (y.ask !== "owed" && y.ask !== "marked")) return null;
-    const r = (await c.query<{ st: string; cf: boolean }>(`select status as st, card_failed as cf from rentals where id = $1::bigint for update`, [y.rid])).rows[0];
+    if (!y || (y.ask !== "owed" && y.ask !== "marked")) return !y?.ask || y.ask === "skipped" ? "nada" : y.cambiada ? "cambiada" : "pedida";
+    const r = (await c.query<{ st: string; cf: boolean; pm: string | null }>(`select status as st, card_failed as cf, payment_method as pm from rentals where id = $1::bigint for update`, [y.rid])).rows[0];
     const espera = !!r && r.st === "held" && !y.otro;
     if (y.ask === "owed") {
-      if (!espera) { await c.query(`update offsession_charges set card_ask = 'skipped' where id = $1::bigint and card_ask = 'owed'`, [id]); return null; }
+      if (!espera) { await c.query(`update offsession_charges set card_ask = 'skipped' where id = $1::bigint and card_ask = 'owed'`, [id]); return "nada"; }
       const x = (await c.query<Fila>(`${SEL} where r.id = $1::bigint`, [y.rid])).rows[0]!, m = o.m ?? motivoTarjeta(y.err);
-      await c.query(`update rentals set card_failed = true, updated_at = now() where id = $1::bigint and status = 'held'`, [y.rid]);
-      await ev(c, x.op, "payment_failed", "system", null, { es: `El banco no dejó cobrar al recoger (${m.es})`, en: `Declined at pickup (${m.en})` });
-      await c.query(`update offsession_charges set card_ask = 'marked' where id = $1::bigint and card_ask = 'owed'`, [id]);
-      return { x, err: y.err, avisa: true, n: y.n, monto: y.monto };
+      const cambiada = !!r.pm && r.pm !== y.pm;
+      if (!cambiada) await c.query(`update rentals set card_failed = true, updated_at = now() where id = $1::bigint and status = 'held'`, [y.rid]);
+      await ev(c, x.op, "payment_failed", "system", null, cambiada ? { es: `El banco no dejó cobrar al recoger con la tarjeta anterior (${m.es}); ya la había cambiado por otra`, en: `Declined at pickup with the previous card (${m.en}); they had already changed it` }
+        : { es: `El banco no dejó cobrar al recoger (${m.es})`, en: `Declined at pickup (${m.en})` });
+      await c.query(`update offsession_charges set card_ask = 'marked', card_ask_changed = $2::boolean where id = $1::bigint and card_ask = 'owed'`, [id, cambiada]);
+      return { x, err: y.err, n: y.n, monto: y.monto, cliente: !cambiada, negocio: true, cambiada, sabe: false };
     }
-    return { x: (await c.query<Fila>(`${SEL} where r.id = $1::bigint`, [y.rid])).rows[0]!, err: y.err, avisa: espera && !!r?.cf, n: y.n, monto: y.monto };
+    // Ya aplicado (marked): lo que falta, si la renta todavía lo espera. Pedida: solo si la tarjeta sigue siendo la que no pasó (si la cambió después, el
+    // negocio ya recibió «cambió la tarjeta»). Cambiada: al cliente nada; al negocio, que vuelva a tocar.
+    const cambiada = !!y.cambiada;
+    return { x: (await c.query<Fila>(`${SEL} where r.id = $1::bigint`, [y.rid])).rows[0]!, err: y.err, n: y.n, monto: y.monto,
+      cliente: espera && !cambiada && !!r?.cf, negocio: espera && (cambiada || !!r?.cf), cambiada, sabe: y.sabe };
   });
-  if (!k) return;
-  const { x } = k;
+  if (typeof k === "string") return k;
+  const { x } = k, hecho: Pedida = k.cambiada ? "cambiada" : "pedida";
+  // El negocio que tocó lo lee en la respuesta (lee) o ya lo leyó (sabe): su aviso no va. Desde el barrido, lo de siempre por el motivo anotado.
+  const lee = !barrido && !o.neg, que = !k.negocio || lee || k.sabe ? null : barrido ? negocioTarjeta(k.err) : o.neg!;
   const falta: Bi[] = [];
-  if (k.avisa) {
-    const av = await import("./avisos"), neg = barrido ? negocioTarjeta(k.err) : o.neg ?? null;
-    if ((await av.avisar(x.uid, "renta_tarjeta", { articulo: x.n, negocio: x.bname }, { href: `/renta/${x.numero}`, ref: ["renta", x.numero], unaVez: `renta_tarjeta:${id}` })) === false) falta.push({ es: "al cliente", en: "the customer" });
+  if (k.cliente || que) {
+    const av = await import("./avisos"), neg = que ? negocioDice(que, k.cambiada) : null;
+    if (k.cliente && (await av.avisar(x.uid, "renta_tarjeta", { articulo: x.n, negocio: x.bname }, { href: `/renta/${x.numero}`, ref: ["renta", x.numero], unaVez: `renta_tarjeta:${id}` })) === false) falta.push({ es: "al cliente", en: "the customer" });
     if (neg && (await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: neg, articulo: x.n }, { ...hrefNeg(x), unaVez: `renta_tarjeta_neg:${id}` })) === false) falta.push({ es: "al negocio", en: "the business" });
   }
   if (falta.length) {
+    // 0241 · El flujo va a contestar al negocio que tocó: queda anotado que ya lo sabe (antes de contar el intento, que puede cerrar «unsent»).
+    if (lee) await db().query(`update offsession_charges set card_ask_biz_told = true where id = $1::bigint and card_ask = 'marked' and not card_ask_biz_told`, [id]);
     // 0236 · Este intento no quedó: se cuenta (una vez) y, si era el último, primero la alerta y después «unsent» con él.
     const ESPERA = (await import("./cobro-fuera")).TARJETA_ESPERA_MIN, ult = k.n >= ESPERA.length;
-    if (ult) await alertarTarjeta(x, id, k.monto, k.n + 1, falta);
+    if (ult) await alertarTarjeta(x, id, k.monto, k.n + 1, falta, k.cambiada);
     await db().query(`update offsession_charges set card_ask_tries = card_ask_tries + 1, card_ask = case when $3::boolean then 'unsent' else card_ask end
                        where id = $1::bigint and card_ask = 'marked' and card_ask_tries = $2::int`, [id, k.n, ult]);
     if (barrido && !ult) throw new Error(`el aviso «cambia la tarjeta» de la renta ${x.numero} no quedó (${falta.map((f) => f.es).join(", ")}; intento ${k.n + 1}): se reintenta en ${ESPERA[k.n]} min`);
-    return;
+    return hecho;
   }
   const u = await db().query(`update offsession_charges set card_ask = 'done' where id = $1::bigint and card_ask = 'marked'`, [id]);
   // 0236 (revisión de 6efa1e5) · Un intento anterior abrió la alerta tarjeta:<id> y se cortó antes de «unsent», y este sí quedó: su alerta (si sigue abierta)
   // se cierra sola. Si no se puede cerrar aquí, al registro, y la cierra el barrido de las alertas (cerrarAlertasResueltas mira la intención en «done»; 0239).
   if (u.rowCount && k.n > 0) await cerrarTarjeta(id).catch((e) => console.error(`[rentas] la alerta tarjeta:${id} no se cerró sola: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
+  return hecho;
 }
 /* 28 nov (0236) · La alerta del «cambia la tarjeta» que no quedó con todos sus reintentos (tarjeta:<intención>, una vez por intención; como cobros ›
    alertarAvisoTarde con aviso:<cobro>): la renta sigue apartada con la tarjeta que no pasó y el cliente (o el negocio) no lo sabe por la app. Con la
    intención en «unsent» no se cierra sola (el barrido ya no lo manda): quien se lo dijo la marca resuelta con su nota (docs/ayuda/admin-conciliacion.md).
    Si no se anota, lanza: la intención sigue «marked» con ese intento sin contar y el barrido la retoma.
-   28 nov (0239) · Su tipo es notice_stuck («un aviso que no llegó»; antes hold_stuck, «una retención atascada», que no decía lo que pasó). */
-async function alertarTarjeta(x: Fila, id: string, monto: number, n: number, falta: Bi[]) {
+   28 nov (0239) · Su tipo es notice_stuck («un aviso que no llegó»; antes hold_stuck, «una retención atascada», que no decía lo que pasó).
+   29 nov (0241) · cambiada: el cliente ya había cambiado la tarjeta (no se le pidió nada); el que no llegó es el del negocio: que vuelva a tocar «La recogió». */
+async function alertarTarjeta(x: Fila, id: string, monto: number, n: number, falta: Bi[], cambiada = false) {
   const a: Bi = falta.length > 1 ? { es: "ni al cliente ni al negocio", en: "the customer or the business" } : falta[0]!;
-  await (await import("./dinero-alertas")).alertar("notice_stuck", `tarjeta:${id}`, { monto, negocio: x.biz, ciudad: x.city, detalle: {
+  await (await import("./dinero-alertas")).alertar("notice_stuck", `tarjeta:${id}`, { monto, negocio: x.biz, ciudad: x.city, detalle: cambiada ? {
+    es: `${x.numero}: el banco no dejó cobrar al recogerla con la tarjeta anterior (el cliente ya la había cambiado) y el aviso no le llegó ${a.es} después de ${n} intentos; el barrido ya no lo manda. La renta sigue apartada con la tarjeta nueva: dile al negocio que vuelva a tocar «La recogió».`,
+    en: `${x.numero}: the bank declined at pickup with the previous card (the customer had already changed it) and the notice did not reach ${a.en} after ${n} attempts; the sweep no longer sends it. The rental is still on hold with the new card: tell the business to tap «Picked up» again.` } : {
     es: `${x.numero}: el banco no dejó cobrar al recogerla y el aviso «cambia la tarjeta» no le llegó ${a.es} después de ${n} intentos; el barrido ya no lo manda. La renta sigue apartada con la tarjeta que no pasó: díselo tú.`,
     en: `${x.numero}: the bank declined at pickup and the «change your card» notice did not reach ${a.en} after ${n} attempts; the sweep no longer sends it. The rental is still on hold with the card that did not go through: tell them yourself.` } });
 }
@@ -330,10 +362,18 @@ const motivoTarjeta = (err: string | null): Bi => err === "renta_sin_verificar" 
   : err === "deposito_sin_verificar" ? { es: "no confirmó el depósito con su banco", en: "the deposit was not confirmed with the bank" }
   : err === "deposito_rechazado" ? { es: "el depósito no quedó retenido", en: "the deposit was not held" }
   : { es: "la tarjeta no pasó", en: "the card did not go through" };
+/* Lo que pasó, para el aviso al negocio (biz_renta {que}); negocioDice le suma lo que se hizo. 29 nov (0241) · El depósito rechazado tiene el suyo (antes
+   caía en «la tarjeta no pasó»). */
 const negocioTarjeta = (err: string | null): Bi => err === "renta_sin_verificar"
-  ? { es: "no confirmó el cobro de la renta con su banco · no se cobró la renta; ya le pedimos cambiar la tarjeta", en: "did not confirm the rent charge with their bank · the rent was not charged; we asked them to change the card" }
-  : err === "deposito_sin_verificar" ? { es: "no confirmó el depósito con su banco · no se cobró nada; ya le pedimos cambiar la tarjeta", en: "did not confirm the deposit with their bank · nothing was charged; we asked them to change the card" }
-  : { es: "la tarjeta no pasó al recogerla · no se cobró nada; ya le pedimos cambiar la tarjeta", en: "the card did not go through at pickup · nothing was charged; we asked them to change the card" };
+  ? { es: "no confirmó el cobro de la renta con su banco · no se cobró la renta", en: "did not confirm the rent charge with their bank · the rent was not charged" }
+  : err === "deposito_sin_verificar" ? { es: "no confirmó el depósito con su banco · no se cobró nada", en: "did not confirm the deposit with their bank · nothing was charged" }
+  : err === "deposito_rechazado" ? { es: "el depósito no quedó retenido al recogerla · no se cobró nada", en: "the deposit was not held at pickup · nothing was charged" }
+  : { es: "la tarjeta no pasó al recogerla · no se cobró nada", en: "the card did not go through at pickup · nothing was charged" };
+/* 29 nov (LAUNCH 9q «dos detalles del "cambia la tarjeta"» (a), 0241) · Lo que se hizo, después de lo que pasó: se le pidió cambiar la tarjeta, o ya la había
+   cambiado (no se le pide otra: el negocio vuelve a tocar «La recogió» y se cobra con la nueva). */
+const negocioDice = (que: Bi, cambiada: boolean): Bi => cambiada
+  ? { es: `${que.es}; ya había cambiado la tarjeta: vuelve a tocar «La recogió» para cobrar con la nueva`, en: `${que.en}; they had already changed the card: tap «Picked up» again to charge the new one` }
+  : { es: `${que.es}; ya le pedimos cambiar la tarjeta`, en: `${que.en}; we asked them to change the card` };
 /* 27 nov (LAUNCH 9q «Rentas: 3-D Secure al recogerlas») · La verificación del banco del depósito de ESTA intención (su base es la llave del depósito).
    Una por intento: la última manda. */
 const verifDeposito = async (base: string) => (await db().query<{ pi: string; st: string; viva: boolean; vence: string }>(
@@ -446,7 +486,7 @@ async function noConfirmoCobro(x: Fila, a: Intencion, pi: string, desdeBarrido: 
   const sd = a.hold ? await CF.soltarDepositoDe(a.id, a.hold, depSuelto(x, Number(a.detalle.dep ?? 0), { es: "el cliente no confirmó el cobro de la renta con su banco", en: "the customer did not confirm the rent charge with their bank" })) : null;
   // 28 nov (LAUNCH 9q, 0232) · «Cambia la tarjeta» (y lo del negocio) una vez: lo que se debe entró con el rechazo; si el proceso se corta antes, el barrido.
   return falloRecoger(x, a, { es: "no confirmó el cobro de la renta con su banco", en: "the rent charge was not confirmed with the bank" }, !desdeBarrido ? null : sd?.e === "liberada"
-    ? { es: "no confirmó el cobro de la renta con su banco · no se cobró nada y se soltó el depósito; ya le pedimos cambiar la tarjeta", en: "did not confirm the rent charge with their bank · nothing was charged and the deposit was released; we asked them to change the card" }
+    ? { es: "no confirmó el cobro de la renta con su banco · no se cobró nada y se soltó el depósito", en: "did not confirm the rent charge with their bank · nothing was charged and the deposit was released" }
     : negocioTarjeta("renta_sin_verificar"));
 }
 /* 28 nov (LAUNCH 9q) · Una verificación del cobro de la renta pendiente cuya intención ya no espera (otra la cerró): no debería pasar (el cierre la anota
@@ -609,7 +649,10 @@ export async function terminarCobroRenta(a: Intencion, desdeBarrido: Origen = fa
         // La renta nunca se mandó: la intención se suelta (nada salió).
         // Si ya se había mandado (otro toque o el barrido), la renta pudo salir: sigue en camino y la termina quien la mandó.
         if (!(await CF.soltarSinMandar(a.id, "deposito_rechazado", true))) { await CF.anotarIntento(a.id, "deposito_rechazado"); return { ...no(CAMINO_RENTA.es, CAMINO_RENTA.en), enCamino: true }; }
-        return falloRecoger(x, a, dep.ok ? { es: "el depósito no quedó retenido", en: "the deposit was not held" } : dep.mensaje);
+        // 29 nov (LAUNCH 9q «dos detalles del "cambia la tarjeta"» (b)) · Desde el barrido (el primer intento quedó en camino: el negocio leyó «te avisamos
+        // cuando se cobre») el negocio recibe su aviso, como en noVerifico y trasRecoger.
+        return falloRecoger(x, a, dep.ok ? { es: "el depósito no quedó retenido", en: "the deposit was not held" } : dep.mensaje,
+          desdeBarrido ? { es: "el depósito que quedó en camino no quedó retenido · no se cobró nada", en: "the deposit that was in progress was not held · nothing was charged" } : null);
       }
       hold = dep;
       await CF.anotarRetencion(a.id, dep.pi);
@@ -730,9 +773,17 @@ export async function rentaCliente(userId: string, numero: string, que: QueClien
     if (!/^pm_[A-Za-z0-9_]{3,200}$/.test(String(pm))) return no("Elige la tarjeta.", "Choose the card.", { tarjeta: true });
     const own = (await db().query(`select 1 from payment_methods where user_id = $1 and stripe_pm_id = $2 and status = 'active'`, [userId, pm])).rowCount;
     if (!own && pasarela.modo() !== "simulador") return no("Esa tarjeta no es tuya.", "That card is not yours.", { tarjeta: true });
-    const u = await db().query(`update rentals set payment_method = $2, card_failed = false, updated_at = now() where id = $1::bigint and status in ('held', 'out')`, [x.rid, pm]);
-    if (!u.rowCount) return no("Esta renta ya cerró.", "This rental is closed.");
-    if (x.cardFailed) await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: "cambió la tarjeta · ya puedes entregarla", en: "changed the card · you can hand it over now" }, articulo: x.n }, href);
+    // 29 nov (LAUNCH 9q «dos detalles del "cambia la tarjeta"» (a)) · Si la tarjeta no había pasado se lee con la renta tomada, en la transacción que la
+    // cambia (antes, de la lectura de arriba, sin candado): si pedirTarjeta la marcó en ese instante, el negocio, que leyó «cuando lo haga, te avisamos»,
+    // recibe su aviso; y pedirTarjeta, que toma la misma fila, ve la tarjeta nueva si este cambio llegó antes (no le pide otra).
+    const antes = await tx(async (c) => {
+      const r = (await c.query<{ cf: boolean }>(`select card_failed as cf from rentals where id = $1::bigint and status in ('held', 'out') for update`, [x.rid])).rows[0];
+      if (!r) return null;
+      await c.query(`update rentals set payment_method = $2, card_failed = false, updated_at = now() where id = $1::bigint`, [x.rid, pm]);
+      return r.cf;
+    });
+    if (antes === null) return no("Esta renta ya cerró.", "This rental is closed.");
+    if (antes) await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: "cambió la tarjeta · ya puedes entregarla", en: "changed the card · you can hand it over now" }, articulo: x.n }, href);
     return { ok: true };
   }
   if (que === "dia") {

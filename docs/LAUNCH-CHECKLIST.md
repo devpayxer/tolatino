@@ -1806,13 +1806,32 @@ en el momento. Se marca solo cuando está hecho de verdad.
       rechazar, sin mirar la renta, sin mirar otro cobro, falloRecoger directo, sin candado, «done» antes de los avisos) cae donde debe. Guardián
       tresDSecureEnTodos ampliado (alreves9n4 89/89, 13 casos nuevos); alreves9tdinero 161/161 (un caso al día con la firma de `soltarSinMandar`);
       renta4f 124 ✓ dos veces contra el build servido (avisos de verdad con su llave en notif_once).
-- [ ] **→ 9q** · **Rentas: dos detalles del «cambia la tarjeta» que no son del corte (28 nov, Opus).** (a) Si el cliente cambia la tarjeta de la renta
+- [x] **→ 9q** · **Rentas: dos detalles del «cambia la tarjeta» que no son del corte (28 nov, Opus).** (a) Si el cliente cambia la tarjeta de la renta
       mientras su banco espera confirmar (el depósito o el cobro) y después vence o lo rechaza, igual se le pide cambiarla (card_failed otra vez y el aviso,
       aunque la tarjeta de la renta ya no es la que el banco rechazó) y el negocio lee «ya le pedimos cambiarla». Ya pasaba en el flujo; desde 0232 también
       cuando lo aplica el barrido. Decidir: no pedirla si `rentals.payment_method` ya no es la de la intención, y qué lee el negocio. (b) El depósito que el
       banco rechaza cuando lo reintenta el barrido (el primero quedó «en camino»: el negocio leyó «te avisamos cuando se cobre») aplica `falloRecoger` sin
       aviso al negocio (`noVerifico` y `trasRecoger` sí lo mandan); con 0232, si el proceso se corta ahí, el barrido sí se lo manda. Pasarle su `neg`
       cuando no tocó el negocio, con su prueba (la pasarela de mentira de din9t4 no sabe rechazar una retención todavía). (28 nov)
+      _hecho (29 nov, Opus):_ (a) `rentas › pedirTarjeta` compara la tarjeta de la renta (tomada for update: el cambio del cliente toma la misma fila) con la
+      de la intención. Si ya es otra: ni card_failed ni «cambia la tarjeta» al cliente; el «no pasó» de la línea de tiempo dice «con la tarjeta anterior (…);
+      ya la había cambiado por otra»; el negocio que tocó lee «La tarjeta anterior de X no pasó: no se cobró nada. Ya la había cambiado por otra: vuelve a
+      tocar «La recogió» para cobrar con la nueva.» · «X's previous card did not go through: nothing was charged. They had already changed it: tap «Picked
+      up» again to charge the new one.», y el que no tocó recibe «…; ya había cambiado la tarjeta: vuelve a tocar «La recogió» para cobrar con la nueva» ·
+      «…; they had already changed the card: tap «Picked up» again to charge the new one». Se anota en la misma sentencia que «marked» (migración 0241:
+      `card_ask_changed`) y el reintento del barrido y su alerta (si el del negocio nunca llega) dicen lo mismo. El cliente no ve nada nuevo que hacer: la
+      renta sigue apartada con su tarjeta nueva. Si la renta ya no lo esperaba, la respuesta ya no dice «ya le pedimos cambiarla» (solo «no se cobró nada»).
+      Misma clase, a la vez: `rentaCliente › tarjeta` leía card_failed antes y sin candado; si pedirTarjeta la marcaba en ese instante, el «cambió la tarjeta»
+      prometido al negocio no salía. Ahora se lee con la renta tomada, en la transacción que la cambia. (b) Desde el barrido el depósito rechazado le avisa
+      al negocio («el depósito que quedó en camino no quedó retenido · no se cobró nada; ya le pedimos cambiar la tarjeta» · «the deposit that was in progress
+      was not held · nothing was charged; we asked them to change the card»), y el barrido de «cambia la tarjeta» tiene su motivo propio para el depósito
+      rechazado (antes caía en «la tarjeta no pasó»). Lo que se le dice al negocio va ahora en dos partes (lo que pasó + lo que se hizo: «ya le pedimos
+      cambiar la tarjeta» o «ya había cambiado la tarjeta…»), así `trasRecoger` también lo dice. La pasarela de mentira de din9t4 sabe dejar sin respuesta y
+      rechazar una retención (`planRet`) y anota con qué tarjeta se pidió cada cosa. Guardián tresDSecureEnTodos con tres clases nuevas (alreves9n4 124/124,
+      15 casos nuevos). din9t4 sección 6 y la de 0236 rehecha (171/171, dos veces), con dos transacciones (pg_stat_activity): el cliente cambia la tarjeta
+      mientras se aplica el «no» (pedirTarjeta espera la fila y ve la nueva) y pedirTarjeta marca mientras el cliente la cambia (rentaCliente espera y avisa);
+      con 12 defectos inyectados, din9t4 cae donde debe. Queda (inofensivo): si el cliente cambia la tarjeta en el mismo instante en que se aplica el «no» (después
+      de que pedirTarjeta suelta la fila), el aviso «cambia la tarjeta» puede llegarle un momento después de cambiarla; su renta ya no muestra nada que hacer.
 - [ ] **→ 9q** · **3-D Secure en los demás cobros fuera de sesión con `cobrarFuera` (un día más, los días tarde de una renta, el plan del Hogar).** Siguen contando el banco que pide autenticar como un «no» (ahora lo dicen: «Tu banco pide una verificación extra. Prueba con otra tarjeta»), y desde el 28 nov el sandbox lo ensaya con ···· 3184. «Un día más» lo toca el cliente en la app: podría abrir la hoja en sesión (useVerificacion) en vez de pedir otra tarjeta; los días tarde y el plan del Hogar, el aviso con el enlace como la renta al recoger. (28 nov)
 - [x] **→ 9b** · **`alreves7b` con 2 casos que ya no cazan:** «soporteCasoConSla» (0117_soporte.sql) y «compaTapaSecretos» (0122_compa_copiloto.sql) cambian la definición VIEJA de una función que 0144 (9n) volvió a definir; el guardián mira la última. Apuntar esos dos casos a 0144 (como 7g hizo con los suyos). No es de 9n-4: salió al correr las suites al revés vecinas. (9n-4, 14 nov) — **✓ (comprobado 15 nov):** `alreves7b` 45/45 (los casos ya apuntan a 0144).
 - [x] **→ 9n** · **«Volver a Pro» en el panel con 3-D Secure:** si el banco pide confirmar al volver a Pro desde Free (en sesión), hoy el dueño recibe el aviso con el enlace a la hoja; abrir la
@@ -3826,10 +3845,18 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       mover (la sentencia de la 0239 tal cual, en una transacción que se deshace) y la base con la app anterior y dos a la vez. La base local tiene la 0239
       (anotada como migrar.sh). din9t4 138/138 dos veces, din9x 125, alreves9k 52/52, alreves9n4 109/109, alrevesDineroDiceLoQuePaso 261/261,
       alreves9tdinero 161/161; capturas de Planes › Ingresos en 390 y 1360.
-- [ ] **→ 9q** · **«Cambia la tarjeta»: el reintento desde el barrido le avisa al negocio aunque él tocó «La recogió» (28 nov, Opus):** `pedirTarjeta` desde el
+- [x] **→ 9q** · **«Cambia la tarjeta»: el reintento desde el barrido le avisa al negocio aunque él tocó «La recogió» (28 nov, Opus):** `pedirTarjeta` desde el
       barrido siempre manda `biz_renta` («nadie más se lo dijo», 0232). Si quien tocó fue el negocio y solo el aviso al cliente no quedó, el reintento le
       manda además el suyo, cuando ya lo leyó en la respuesta («Ya le pedimos cambiarla»). No es dinero ni sobra nada grave, pero es un aviso de más: anotar
       en la intención si el negocio ya lo sabe (quién tocó) y no mandarlo en el reintento.
+      _hecho (29 nov, Opus):_ no basta «quién tocó»: si el proceso se corta antes de contestarle, el negocio no leyó nada. Se anota que ya lo sabe cuando un
+      aviso no quedó y el flujo del toque va a contestar (migración 0241: `card_ask_biz_told`, antes de contar el intento; la base solo lo deja de false a
+      true mientras espera sus avisos y en una intención nueva nace false); el reintento del barrido lo lee con la intención tomada y no le manda el suyo.
+      Si se cortó antes, el barrido sí le avisa (como hasta hoy). Lo que queda: si el barrido toma la intención antes de que el flujo lo anote (el flujo
+      tardó más de los 10 min de gracia), el negocio recibe el aviso y la respuesta, que dicen lo mismo. din9t4: la prueba de 0236 rehecha en dos (el negocio
+      que tocó: el reintento solo al cliente, con el del negocio fallando para ver que ni lo intenta; nadie se lo dijo: los dos, y el que falta se reintenta),
+      el toque por «La recogió» con el aviso al cliente que no queda, y el barrido que espera la fila mientras el flujo lo anota (pg_stat_activity: lo lee
+      y no le avisa); la app anterior sigue pasando a «marked» con la base nueva. Guardián tresDSecureEnTodos (clase (c)), alreves9n4.
 - [x] **→ 9q** · **«Cambia la tarjeta» (0236): si cerrar la alerta falla, solo queda en el registro del servidor (28 nov, revisión de Fable de 80b2682):**
       `rentas.ts › pedirTarjeta` cierra la alerta `hold_stuck tarjeta:<id>` al pasar a `done`; si ese cierre falla va a `console.error` y nadie lo reintenta
       (la intención ya quedó `done`): la alerta sigue abierta diciendo «no le llegó» cuando sí llegó. Arreglo: que el barrido `cerrarAlertasResueltas`
