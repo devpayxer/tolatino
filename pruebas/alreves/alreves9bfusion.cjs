@@ -312,7 +312,8 @@ const casosBase = [
   [F, '  const utiles = (await c.query(UTIL, [P.todo, ladoQueda])).rowCount ?? 0;', '  const utiles = (await c.query(UTIL, [[o.desde], [o.hacia]])).rowCount ?? 0;', '✗ en cadena, el «útil» se recalcula en las reseñas de toda la cadena', '2b'],
   [F, "x.city_id, $1::uuid, 'coi',", "x.city_id, $2::uuid, 'coi',", '✗ la reseña de conflicto de interés que se quedó abre un reporte «coi» a nombre de la cuenta fusionada', '2b'],
   [P, '  await B.uno("fusionadas", () => purgarFusionadasSueltas());\n', '', '✗ el barrido termina la purga de las fusionadas que quedaron', '2b'],
-  [P, '    for (const f of F) {\n      const x = await purgarUna(c, M, lote, f.id, { phone: null, city: f.city, delete_at: null, is_test: f.is_test }, inicio);\n      pendientes', '    for (const f of F.slice(0, 1)) {\n      const x = await purgarUna(c, M, lote, f.id, { phone: null, city: f.city, delete_at: null, is_test: f.is_test }, inicio);\n      pendientes', '✗ el barrido termina la purga de las fusionadas que quedaron', '2b'],
+  // (solo las fusionadas directas de la raíz: la de la cadena, E6, se queda sin purgar aunque esté señalada)
+  [P, "f)) and x.purged_at is null\n          and not exists (select 1 from purge_runs p where p.user_id = x.id and p.ok)\n        order by x.id for update`, [raiz])", "f where f.nivel = 1)) and x.purged_at is null\n          and not exists (select 1 from purge_runs p where p.user_id = x.id and p.ok)\n        order by x.id for update`, [raiz])", '✗ el barrido termina la purga de las fusionadas que quedaron', '2b'],
   [HI, VOTA, '', '✗ el voto quitado y vuelto a poner no cuenta: la que queda quita su voto a lo de su fusionada y no puede volver a ponerlo', '4b'],
   [RS, RESE, '', '✗ el reporte a la propia fusionada se rechaza', '4b'],
   [MO, MODE, '', '✗ el reporte a la propia fusionada se rechaza', '4b'],

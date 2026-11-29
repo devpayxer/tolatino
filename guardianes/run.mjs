@@ -14120,7 +14120,8 @@ const guardianes = {
     const iL5 = pf5.indexOf("select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`purga:${raiz}`]"), iR5 = pf5.indexOf("select 1 from users where id = $1::uuid and purged_at is not null and merged_into is null for update"),
       iF5 = pf5.indexOf("where x.id = any (array(select f.id from fusionadas_en($1::uuid) f)) and x.purged_at is null"), iU5 = pf5.search(/const x = await purgarUna\(c, M, lote, f\.id, \{ phone: null, city: f\.city, delete_at: null, is_test: f\.is_test \}, inicio\);/),
       iRes5 = pf5.indexOf("const { cola, ...res } = r;"), iSac5 = pf5.indexOf("if (cola.length) await sacarAnotadas(cola).catch(");
-    if (iL5 < 0 || iR5 < iL5 || iF5 < iR5 || !/order by x\.id for update`/.test(pf5) || iU5 < iF5 || iRes5 < iU5 || iSac5 < iRes5 || /fotosDe\(|fotosFuera\(|borrarObjeto\(/.test(pf5))
+    if (iL5 < 0 || iR5 < iL5 || iF5 < iR5 || !/order by x\.id for update`, \[raiz\]\)\)\.rows;\s+let pendientes = 0, fotos = 0;\s+const cola: string\[\] = \[\];\s+for \(const f of F\) \{\s+const x = await purgarUna\(/.test(pf5)
+      || iU5 < iF5 || iRes5 < iU5 || iSac5 < iRes5 || /fotosDe\(|fotosFuera\(|borrarObjeto\(/.test(pf5))
       falla(G, P, 0, "purgarFusionadasDe purga las fusionadas de una raíz YA purgada como la purga normal: el candado de la purga de la raíz, la raíz con candado (purgada y sin fusionar), sus fusionadas sin purgar con candado por id, cada una por purgarUna, y sus fotos fuera del almacén después del commit (sacarAnotadas)");
     for (const f of codigo) if (/^(apps|services|scripts)\/.*\.(tsx?|mjs|cjs)$/.test(f) && /\broot_purged_at\s*=/.test(sinComent(f)))
       falla(G, f, 0, "solo la base (users_purgada_fusionadas) pone users.root_purged_at: la app solo la lee");
