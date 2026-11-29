@@ -4380,7 +4380,8 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       seguir (`follows_antes` y `lib/vecinos.ts › seguir`), al bloquear y silenciar (solo la app: `user_blocks` no tiene disparador y su `check (user_id <>
       target_user_id)` no puede mirar la persona), en la mejor respuesta (`com_posts_mejor` y `meSirvio`), en «útil» (solo la app: `review_helpful` no tiene
       disparador; `reviews_utiles` ya no cuenta esa marca), en el autor nuevo de la fusión (`com_autor_antes`) y en `CON_LA_OTRA` (la que queda y sus
-      fusionadas de antes, la que se va y las suyas). Queda: (1) **Los sitios del equipo de la misma clase**, revisados y no cerrados: «nadie decide su
+      fusionadas de antes, la que se va y las suyas: `fusion_persona`, leída una vez por sentencia; medido: la fusión de 6 808 filas tarda lo mismo
+      que antes, 2,6–4,1 s con la máquina cargada). Queda: (1) **Los sitios del equipo de la misma clase**, revisados y no cerrados: «nadie decide su
       propia apelación» (`appeals_antes`), «nadie ajusta sus propios puntos / sus propias monedas / su propio rango» (0102, 0103) y «No puedes sancionar tu
       propia cuenta» (`acciones-usuarios.ts`, `acciones-confianza.ts`) comparan la misma cuenta. Una cuenta del equipo no se fusiona (fusionar lo rechaza):
       solo alcanza a quien entró al equipo DESPUÉS de que le juntaran una cuenta. Sancionar a su fusionada ya falla (`aplicarSancion`); los puntos, las
