@@ -307,8 +307,11 @@ const ADM = '5705550199';
 
     // ── 4 · La pausa de un módulo en la página pública ──
     console.log('4 · modules_off con su motivo, en la página pública de un negocio de cada categoría');
-    const neg = sql(`select distinct on (category_id) id from businesses where status = 'active' and is_demo is not true order by category_id, id`).split('\n').filter(Boolean);
-    const todosNeg = neg.length >= 10 ? neg : sql(`select distinct on (category_id) id from businesses where status = 'active' order by category_id, id`).split('\n').filter(Boolean);
+    // 29 nov · Solo negocios con página pública (la ficha necesita su fila de business_stats_cache): otras pruebas crean negocios «activos» por SQL sin
+    // ella (din9t4: «Prueba 9t4») y, en una base donde corrieron antes, el primero de su categoría daba 404 y esta sección salía roja sin motivo.
+    const conPagina = `status = 'active' and exists (select 1 from business_stats_cache s where s.business_id = businesses.id)`;
+    const neg = sql(`select distinct on (category_id) id from businesses where ${conPagina} and is_demo is not true order by category_id, id`).split('\n').filter(Boolean);
+    const todosNeg = neg.length >= 10 ? neg : sql(`select distinct on (category_id) id from businesses where ${conPagina} order by category_id, id`).split('\n').filter(Boolean);
     T.pausa = tag('PAU');
     const llaves = ['svc', 'citas', 'cot', 'rsv', 'pedidos', 'delivery', 'staff', 'jobs', 'nov', 'eventos', 'shop', 'renta', 'menu'];
     const anon = await b.newContext(), pn = await anon.newPage();
