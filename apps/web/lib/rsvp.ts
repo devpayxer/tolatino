@@ -133,9 +133,12 @@ export async function barrerRecordatoriosEvt() {
        select x.id from rsvps x join event_dates d on d.id = x.event_date_id join cities ci on ci.id = d.city_id
         where x.status = 'going' and x.reminded_at is null and d.listable and x.created_at < now() - interval '1 hour' and ${MANANA} limit 500)
      returning r.user_id::text as user, r.event_date_id::text as fid, (select u.lang = 'en' from users u where u.id = r.user_id) as en`)).rows;
+  // 29 nov (revisión de 7fe2ab8, M1) · Aquí NO va entero_o_nulo: el barrido parte de las fechas de mañana y busca sus favoritos por
+  // favorites_objetivo_idx (kind, target_id) con `f.target_id = e.id::text` (recorre la llave y busca por la columna de texto indexada). Con
+  // `e.id = entero_o_nulo(f.target_id)` ese camino se pierde y lee todos los favoritos de eventos cada minuto (crecen con cada evento pasado).
   const G = (await db().query<{ user: string; fid: string; en: boolean }>(
     `insert into event_save_reminders (user_id, event_date_id)
-     select f.user_id, d.id from favorites f join events e on f.kind = 'event' and e.id = entero_o_nulo(f.target_id) join event_dates d on d.event_id = e.id join cities ci on ci.id = d.city_id
+     select f.user_id, d.id from favorites f join events e on f.kind = 'event' and f.target_id = e.id::text join event_dates d on d.event_id = e.id join cities ci on ci.id = d.city_id
       where d.listable and ${MANANA} and f.created_at < now() - interval '1 hour'
         and not exists (select 1 from rsvps r where r.user_id = f.user_id and r.event_date_id = d.id and r.status = 'going')
       limit 500

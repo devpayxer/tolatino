@@ -28,7 +28,12 @@ const casos = [
   // La base: las dos funciones tienen que quedar en línea (sin strict), validar con un CASE y el índice de la Auditoría tiene que existir.
   [MIG, 'returns bigint language sql immutable parallel safe', 'returns bigint language sql immutable strict parallel safe', 'no puede ser strict', 'entero_o_nulo strict (Postgres no la deja en línea)'],
   [MIG, 'returns uuid language sql immutable parallel safe', 'returns uuid language sql immutable strict parallel safe', 'no puede ser strict', 'uuid_o_nulo strict'],
-  [MIG, "case when t ~ '^[0-9]{1,18}$' then t::bigint end", 't::bigint', 'tiene que validar el texto', 'entero_o_nulo sin su CASE (lanzaría «invalid input syntax»)'],
+  [MIG, "case when t ~ '^(0|[1-9][0-9]{0,17})$' then t::bigint end", 't::bigint', 'tiene que validar el texto', 'entero_o_nulo sin su CASE (lanzaría «invalid input syntax»)'],
+  // Revisión de 7fe2ab8 (M2, M4): la expresión es exactamente la forma de id::text; otra acepta más que la unión vieja o deja fallar el cast.
+  [MIG, "t ~ '^(0|[1-9][0-9]{0,17})$'", "t ~ '^[0-9]+$'", 'la forma exacta de id::text', 'entero_o_nulo sin tope de dígitos (20 dígitos tumbarían Colas y Auditoría)'],
+  [MIG, "t ~ '^(0|[1-9][0-9]{0,17})$'", "t ~ '^[0-9]{1,18}$'", 'la forma exacta de id::text', 'entero_o_nulo que acepta ceros a la izquierda («007» se uniría con el 7)'],
+  [MIG, "t ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'", "t ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'", 'la forma exacta de id::text', 'uuid_o_nulo que acepta mayúsculas (más de lo que casaba id::text)'],
+  [MIG, "t ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'", "t ~ '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'", 'la forma exacta de id::text', 'uuid_o_nulo sin anclas (un texto con más cosas haría fallar el cast)'],
   [MIG, "create index if not exists audit_entries_at_idx on audit_entries (at desc);", '', 'falta audit_entries_at_idx', 'sin el índice por fecha de la Auditoría'],
   [MIG, 'create or replace function uuid_o_nulo(t text) returns uuid', 'create or replace function uuid_o_nulo_x(t text) returns uuid', 'ninguna migración define uuid_o_nulo', 'la función uuid_o_nulo ya no existe'],
   // Controles: lo que NO es esta clase no se toca. Un comentario que cuenta el defecto, la forma de quien RECORRE la llave y busca por la columna de

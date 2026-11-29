@@ -4206,6 +4206,18 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       Presupuesto: Colas, la línea de tiempo y las fotos privadas no tienen uno escrito (Contenido y Usuarios, 80 ms; Analítica, 300 ms): la línea de tiempo y
       las fotos quedan en el orden de 1 ms; Colas queda sobre 80 ms por el orden por plazo (abajo). Sin `docs/ayuda/` nueva: no cambia lo que hace ninguna
       función, solo cómo la busca la base. Sensible (auditoría, colas, fotos privadas): la revisa un modelo distinto del que lo escribió.
+- [ ] **→ 9b** · **Llaves de texto (0252): lo que dejó la revisión de Opus (29 nov, de 7fe2ab8; sube sin esto).** Hecho en la misma revisión: (M1)
+      `barrerRecordatoriosEvt` (`rsvp.ts`) vuelve a `f.target_id = e.id::text` (parte de las fechas de mañana y busca por `favorites_objetivo_idx`; con
+      `entero_o_nulo` leía todos los favoritos de eventos cada minuto); (M2) las dos funciones aceptan exactamente la forma de `id::text` (uuid en
+      minúsculas, entero sin signo ni ceros a la izquierda y con tope): solo une lo que la unión vieja unía; (M3) el motivo de no ser `strict`, corregido;
+      (M4) el guardián `llaveSinTexto` fija las dos expresiones (al revés: sin tope, con ceros, con mayúsculas, sin anclas). Queda (M5): (a) el guardián
+      exige `alias.id`; `pr.media_id::text = q.subject_id` y `pl.item_id::text = …->>'item_id'` (cinco sitios así se arreglaron aquí) pasan sin aviso, y
+      quedan `admin-contenido.ts:122` (`h.user_id::text = y.uid`, contra `com_hosts`, pequeña) y `viajes.ts:636` (`s.run_id::text = o.details->>'run'`,
+      acotada por `operation_id`); tampoco ve `cast(x.id as text)`, `::varchar`, `= lower(col)` ni la forma texto-primero con la tabla sondeada; (b) las
+      excepciones casan por archivo y trozo de texto, no por la condición que acota (una cuarta copia en `noche-publico.ts` sin `e.business_id = …`
+      pasaría); (c) en la base, fuera de `apps/web`: `content_reports_user_stats` (0159) hace `p.id::text = new.target_id` sin otra llave y recorre
+      `com_posts` entera en CADA reporte que entra (medir y pasarla a `entero_o_nulo` en una migración); `appeals_antes` (0196, acotada por autor o
+      por quien subió la foto) y la vista `evt_analitica_dia` (0137), a mirar.
 - [ ] **→ 9b** · **Llaves de texto, lo que quedó fuera del punto (2) (29 nov, Sonnet):** (a) Colas queda en 100–170 ms con 3 400 abiertos (presupuesto de
       Super Admin: 80): ordenar los abiertos por plazo evalúa `cfg_int` por fila y la subconsulta del ticket; un plazo ya calculado por caso (o el orden
       con el índice) lo baja; medir con `scripts/carga` cuando haya un generador de colas. (b) `notifications` no tiene índice por `(ref_kind, ref_id)` salvo

@@ -8431,8 +8431,13 @@ const guardianes = {
       for (const [, t] of migs) for (const m of t.matchAll(new RegExp(`create\\s+(?:or\\s+replace\\s+)?function\\s+${nombre}\\s*\\([^)]*\\)[\\s\\S]*?\\$\\$[\\s\\S]*?\\$\\$\\s*;`, "gi"))) def = m[0];
       if (!def) { falla(G, D, 0, `ninguna migración define ${nombre}(text): sin ella las uniones que la usan fallan`); continue; }
       if (!new RegExp(`returns\\s+${devuelve}\\b`, "i").test(def) || !/language\s+sql\b/i.test(def) || !/\bimmutable\b/i.test(def)) falla(G, D, 0, `${nombre} tiene que ser «returns ${devuelve} language sql immutable» (en línea dentro de la consulta, para buscar por la llave primaria)`);
-      if (/\bstrict\b|returns\s+null\s+on\s+null\s+input/i.test(def)) falla(G, D, 0, `${nombre} no puede ser strict: Postgres no deja en línea una función strict con un CASE, y la unión pierde la búsqueda por la llave primaria`);
+      if (/\bstrict\b|returns\s+null\s+on\s+null\s+input/i.test(def)) falla(G, D, 0, `${nombre} no puede ser strict: Postgres no deja en línea una función strict con un CASE (sigue buscando por la llave primaria, pero paga la llamada por fila y estima peor; revisión de 7fe2ab8, M3)`);
       if (!/\bcase\s+when\b[\s\S]*?\bthen\b[\s\S]*?\bend\b/i.test(def) || !/~/.test(def)) falla(G, D, 0, `${nombre} tiene que validar el texto con una expresión regular dentro de un CASE (si no, una fila de otro tipo lanza «invalid input syntax»)`);
+      /* Revisión de 7fe2ab8 (M2, M4): la expresión es EXACTAMENTE la forma que escribe id::text (uuid en minúsculas con guiones; entero sin signo ni
+         ceros a la izquierda y con tope de dígitos): así solo se une lo que la forma vieja `id::text = t` también unía (deciden quién ve fotos privadas y
+         datos de un niño), y un texto largo no hace fallar el cast (un `+` sin tope en el entero tumbaría Colas y Auditoría con 20 dígitos). */
+      const RE_EXACTA = { uuid_o_nulo: "'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'", entero_o_nulo: "'^(0|[1-9][0-9]{0,17})$'" }[nombre];
+      if (!def.includes(`t ~ ${RE_EXACTA}`)) falla(G, D, 0, `${nombre} valida con ${RE_EXACTA}, la forma exacta de id::text (anclada, sin mayúsculas ni ceros a la izquierda, con tope de dígitos): otra acepta más de lo que la unión vieja casaba o deja que un texto haga fallar el cast`);
     }
     let indice = false;
     for (const [, t] of migs) for (const m of t.matchAll(/(create\s+index\s+(?:if\s+not\s+exists\s+)?audit_entries_at_idx\s+on\s+audit_entries\s*\(\s*at\s+desc\s*\)|drop\s+index\s+(?:if\s+exists\s+)?audit_entries_at_idx\b)/gi)) indice = /^create/i.test(m[1]);
