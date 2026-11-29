@@ -286,9 +286,18 @@ const casosDeLaBase = [
   ['create or replace function reviews_utiles(rid bigint) returns integer language sql stable as $f$ select count(*)::integer from review_helpful h where h.review_id = rid and not (h.user_id = any (array(select f.id from reviews r cross join lateral fusionadas_en(r.user_id) f where r.id = rid))) $f$;', null, '✗ el «útil» de la que queda (y de su otra fusionada) a la reseña de la que se va deja de contar'],
 ];
 let bien = 0, total = 0;
+// 29 nov · LAUNCH 9b (herramientas) · Los ~140 casos son de siete guardianes: cada uno tiene UN proceso de run.mjs (`--solo X --servir`) que repite su pasada
+// por cada caso (pruebas/lib/guardian-lote.cjs); antes cada caso pagaba el arranque de los guardianes (~3 s sin carga, ~10 s con ella: ~25 min con la máquina
+// cargada). La pasada es la misma (relee el árbol del disco cada vez) y un caso sigue contando como cazado solo con el renglón [X] de su guardián. En el
+// modo de solo textos (ALREVES_SOLO_TEXTOS) sigue siendo el `node guardianes/run.mjs --solo X` de siempre: la precarga de textos.cjs lo contesta.
+const LOTE = require('../lib/guardian-lote.cjs');
 const correr = (g) => {
-  try { execSync(`node guardianes/run.mjs --solo ${g}`, { cwd: R, stdio: 'pipe' }); return [false, '']; }
-  catch (e) { const l = String(e.stderr).split('\n').find((x) => x.trim().startsWith(`[${g}]`)) ?? ''; return [!!l, l]; }
+  try { if (process.env.ALREVES_SOLO_TEXTOS) execSync(`node guardianes/run.mjs --solo ${g}`, { cwd: R, stdio: 'pipe' }); else LOTE.correrGuardian(g, R); return [false, '']; }
+  catch (e) {
+    const err = String(e.stderr);
+    if (err.startsWith('guardian-lote:')) console.log(`  ✗ ${err.trim()}`);
+    const l = err.split('\n').find((x) => x.trim().startsWith(`[${g}]`)) ?? ''; return [!!l, l];
+  }
 };
 const informe = (g, que, [falla, out]) => { total++; console.log(`  ${falla ? '✓' : '✗'} ${g} al revés (${que})${out ? ' → ' + out.trim().slice(0, 170) : ''}`); if (falla) bien++; };
 for (const [g, f, a, b] of casos) {
@@ -306,6 +315,7 @@ for (const [g, f, c] of crear) {
   let r; try { r = correr(g); } finally { fs.unlinkSync(ruta); if (nuevo) try { fs.rmdirSync(dir); } catch { /* no vacía */ } }
   informe(g, `crear ${f.split('/').pop()}`, r);
 }
+LOTE.cerrar();
 // ── fusion9b contra la base ──
 // Con ALREVES_SOLO_TEXTOS (pruebas/alreves/textos.cjs, el guardián alrevesConSuTexto) solo se mira que cada texto a cambiar siga ahí: fusion9b no corre
 // contra la base ni se toca la base (si no, esta suite pasa de los 120 s de esa pasada y sus resultados no valen: la precarga anula las escrituras).

@@ -60,9 +60,10 @@ const { leerZip } = require('../lib/zip.cjs');
 const db = D.db();
 const RUN = crypto.randomBytes(3).toString('hex');
 // Teléfonos de prueba (570555 y cuatro libres: sin cuenta en la base), distintos entre sí aunque las cuentas solo vivan dentro de la transacción.
-const { telefonoLibre } = require('../lib/telefono-libre.cjs');
-let ultimo = null;
-const tel = () => { ultimo = telefonoLibre('570555', ultimo === null ? null : (Number(ultimo.slice(6)) + 1) % 10000); return `+1${ultimo}`; };
+// 29 nov · de 50 en 50 (una consulta, no una por cuenta: ~50 consultas de ~70 ms eran la mitad de cada corrida de --solo); distintos entre sí.
+const { telefonosLibres } = require('../lib/telefono-libre.cjs');
+let pila = [];
+const tel = () => { if (!pila.length) pila = telefonosLibres('570555', 50); return `+1${pila.shift()}`; };
 
 /* Los casos, uno por fila «mover» del mapa (tabla.columna). Cada uno escribe lo suyo para D (y lo de otras personas encima) y devuelve las filas a
    mirar: { donde } se mueve a H; { donde, queda: '<columna o tabla de CON_LA_OTRA>' } se queda en D por apuntar a H; { donde, choque: true } se queda

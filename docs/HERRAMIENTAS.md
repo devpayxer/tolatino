@@ -104,3 +104,15 @@ SMS · WhatsApp API · envío de correo (SES) · Stripe · tiendas Apple ($99/a�
   del repo; se anota tras cada corrida local) y, sin eso, `pruebas/reparto.json` y `pruebas/reparto-alreves.json`. Si una pasa del tope a mitad, se corta
   como siempre (aviso honesto), se anota lo que llevaba y la próxima vez queda solo para el CI. Guardián `subidaConHerramienta`; al revés: `alrevesSubir`.
   Una medida local **caduca**: cada una guarda cuándo se tomó y se ignora a las 48 h (la «cortada», una cota inferior, a las 12 h; el formato viejo cuenta como caducado), para que una medida tomada con la máquina cargada no deje una prueba fuera de lo local para siempre.
+
+## Pruebas al revés y teléfonos de prueba (29 nov)
+- **Un guardián varias veces, un solo arranque.** `node guardianes/run.mjs --solo X --servir <carpeta>` deja el proceso del guardián X esperando órdenes por dos
+  tuberías con nombre (`entrada`, `salida`) y repite su pasada cada vez que le llega `correr` (vuelve a listar el árbol, vacía las cachés y no guarda ningún
+  veredicto: cada pasada es de verdad). Sale solo cuando la suite cierra la tubería. No se usa a mano: lo usa `pruebas/lib/guardian-lote.cjs`
+  (`correrGuardian(g, R)` devuelve lo mismo que `execSync('node guardianes/run.mjs --solo g')`; `cerrar()` al terminar). Hoy lo usan `alreves9bfusion` y
+  `alreves9btel`; otra suite al revés con muchos casos del mismo guardián lo adopta con una línea (en el modo de solo textos, `ALREVES_SOLO_TEXTOS`, sigue
+  llamando al `--solo` de siempre: la precarga de `textos.cjs` lo contesta). Una suite nueva debe pasar sus casos por el mismo `correr` con el renglón `[X]`.
+- **Teléfonos 570-555 de las pruebas.** Solo hay 10 000 y la base local los ocupa. `pruebas/lib/telefono-libre.cjs` (`telefonoLibre`, `telefonosLibres`,
+  `telNuevo(q1)`) es el único generador: saca los libres con una consulta, avisa al pasar del 90 % ocupado (una vez por proceso) y su error final dice la orden
+  que recrea la base local: `docker rm -f <base> && docker volume rm <base>-data && <variables PRUEBAS_*> bash pruebas/servir/base.sh`. Los números de
+  cuentas purgadas o fusionadas ya salen libres (su `users.phone` queda vacío). Guardián `telefonoPruebaAvisaLlena`; al revés: `alreves9btel`.

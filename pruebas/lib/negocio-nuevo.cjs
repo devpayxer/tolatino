@@ -34,11 +34,13 @@ const medios = (ctx) => ctx.route('**/medios/**', async (r) => {
 });
 // Un teléfono 570-555-XXXX sin cuenta y sin un negocio «barberia-XXXX» (el nombre del negocio sale de los últimos 4).
 const telLibre = (pre = '570555') => {
+  const TL = require('./telefono-libre.cjs'); // 29 nov · el aviso al pasar del 90 % ocupado (una vez por proceso) y la orden que recrea la base local
+  if (pre === '570555' && !TL.yaRevisado()) TL.avisarSiLlena(Number(sql(`select count(*) from users where phone like '+1570555____'`)));
   for (let i = 0; i < 200; i++) {
     const t = pre + String(Math.floor(Math.random() * 10000)).padStart(4, '0');
     if (!esFijo(t) && sql(`select count(*) from users where phone = '+1${t}'`) === '0' && sql(`select count(*) from businesses where id like 'barberia-${t.slice(-4)}%'`) === '0') return t;
   }
-  throw new Error('no hay un teléfono 555 libre');
+  throw new Error(TL.mensajeSinLibres(Number(sql(`select count(*) from users where phone like '+1570555____'`))));
 };
 /* Publica una barbería con el flujo de /publica (como publica.cjs) y devuelve { id, tel, nombre, uid }. */
 // 9h · promo: un código (HZL30 o el de un promotor) que se aplica en el último paso («¿Tienes un código de promotor?»).
