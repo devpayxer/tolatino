@@ -48,6 +48,15 @@ for (const [f, a, b, g = G] of casos) {
   let r; try { r = correr(g); } finally { fs.writeFileSync(ruta, orig); }
   informe(`${g === G ? '' : g + ' · '}${f.split('/').pop()}: ${a.slice(0, 40).replace(/\n/g, ' ')}`, r);
 }
+// 29 nov · Las carpetas de juguete de este bloque (/tmp/tolatino-alparar-*) no se quedan: antes quedaban 3 por corrida (162 acumuladas, 140 KB
+// cada una). Causa: textos.cjs corre esta suite con la precarga alreves-sin-guardian.cjs, que anula escribir y BORRAR (fs.rmSync no hace nada) pero deja
+// crear (mkdtempSync y «git init» sí corren): cada pasada de guardianes dejaba 3 carpetas con solo un .git. Este bloque no prueba textos (es la
+// prueba de alParar con escrituras de verdad), así que en ese modo no corre, como alreves9bfusion; y en cualquier modo se cuenta al final que no
+// queden carpetas nuevas con ese prefijo.
+const soloTextos = !!process.env.ALREVES_SOLO_TEXTOS;
+// El prefijo lleva el pid de esta suite: otra corrida a la vez (otra sesión) no cuenta como carpeta nuestra.
+const PREFIJO = `tolatino-alparar-${process.pid}-`;
+const alparar = () => fs.readdirSync(require('os').tmpdir()).filter((x) => x.startsWith(PREFIJO));
 // 26 nov · Lo que hace alParar() de verdad (el bloque `vigia` de correr.mjs, en un repo de juguete): tras una parada la copia de referencia
 // (/tmp/tolatino-alreves-ref-*) se quita si no hay apartados, y se conserva si los hay.
 {
@@ -59,7 +68,7 @@ for (const [f, a, b, g = G] of casos) {
   const informe2 = (que, ok, extra) => { console.log(`  ${ok ? '✓' : '✗'} alParar (${que}) → ${extra}`); if (ok) bien++; };
   const escenario = (que, preparar, esperaDir) => {
     total++;
-    const t = fs.mkdtempSync(path.join(os.tmpdir(), 'tolatino-alparar-'));
+    const t = fs.mkdtempSync(path.join(os.tmpdir(), PREFIJO));
     let dir = null;
     try {
       const g = (...a) => execFileSync('git', a, { cwd: t, stdio: 'pipe' });
@@ -74,12 +83,19 @@ for (const [f, a, b, g = G] of casos) {
     } catch (e) { informe2(que, false, String(e?.message ?? e).slice(0, 150)); }
     finally { if (dir) fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(t, { recursive: true, force: true }); }
   };
-  if (!hacer) { total++; console.log('  ✗ alParar: no encontré el bloque vigia en pruebas/correr.mjs'); }
+  if (soloTextos) console.log('  alParar: solo textos (sin escrituras): el bloque de juguete no corre');
+  else if (!hacer) { total++; console.log('  ✗ alParar: no encontré el bloque vigia en pruebas/correr.mjs'); }
   else {
     escenario('árbol intacto, sin apartados: se quita la copia', () => {}, false);
     escenario('un archivo cambiado y restaurado, sin apartados: se quita la copia', (t) => fs.writeFileSync(path.join(t, 'a.txt'), 'dos\n'), false);
     escenario('con apartados: se conserva la copia', (t, v) => { fs.writeFileSync(path.join(t, 'nuevo.txt'), 'n\n'); fs.mkdirSync(path.join(v.dir, 'apartados')); }, true);
   }
+}
+{
+  total++;
+  const quedan = alparar();
+  const bueno = quedan.length === 0; console.log(`  ${bueno ? '✓' : '✗'} sin carpetas /tmp/tolatino-alparar-* al terminar (${quedan.length}${quedan.length ? ': ' + quedan.slice(0, 3).join(', ') : ''})`); if (bueno) bien++;
+  for (const x of quedan) fs.rmSync(path.join(require('os').tmpdir(), x), { recursive: true, force: true });
 }
 let limpio = require('../lib/alreves-fin.cjs')(R, { mostrar: true });
 console.log(`\n${bien}/${total} defectos cazados · guardianes limpios después: ${limpio ? 'sí' : 'NO'}`);

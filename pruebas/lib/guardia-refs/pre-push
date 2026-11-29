@@ -1,0 +1,12 @@
+#!/bin/sh
+# 29 nov · Guardia de las referencias compartidas, la otra mitad (ver reference-transaction en esta carpeta y pruebas/lib/arbol.cjs).
+# «git push» primero actualiza el remoto y solo después la referencia local (refs/remotes/origin/...): el gancho de transacción llegaría tarde, con el
+# empuje ya hecho. Este, que git corre ANTES de enviar nada, aborta cualquier «git push» que haga una suite al revés desde el repo real
+# ($ALREVES_REFS_COMUN: su .git común; en los repos de juguete de las suites no actúa) y lo deja en $ALREVES_REFS_LOG.
+[ -n "$ALREVES_REFS_COMUN" ] && [ -n "$ALREVES_REFS_LOG" ] || exit 0
+aqui=$(git rev-parse --git-common-dir 2>/dev/null) && aqui=$(cd "$aqui" 2>/dev/null && pwd -P) || exit 0
+[ "$aqui" = "$ALREVES_REFS_COMUN" ] || exit 0
+url=$(printf '%s' "$2" | sed 's#//[^/@]*@#//#')
+printf 'push %s %s\n' "$1" "$url" >> "$ALREVES_REFS_LOG"
+echo "guardia-refs: una prueba al revés no puede empujar desde el repo real: operación abortada" >&2
+exit 1

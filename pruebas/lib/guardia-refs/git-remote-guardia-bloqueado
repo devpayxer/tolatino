@@ -1,0 +1,10 @@
+#!/bin/sh
+# 29 nov · Ayudante de remoto de la guardia de las referencias compartidas (pruebas/lib/arbol.cjs, entornoGuardia). En el entorno de cada suite al revés,
+# url.guardia-bloqueado:///.pushInsteadOf reescribe toda URL de empuje (GitHub y las de los remotos del repo) a «guardia-bloqueado:///...»; git busca
+# entonces «git-remote-guardia-bloqueado» en el PATH (la guardia pone esta carpeta primero) y lo llama con el nombre del remoto y la URL. Así falla TODO
+# empuje, con o sin --no-verify, por nombre de remoto o por URL escrita (el pre-push solo corre si el empuje se salta nada de esto), y queda anotado
+# como un intento. El fetch no pasa por aquí.
+url=$(printf '%s' "$2" | sed 's#//[^/@]*@#//#')
+[ -n "$ALREVES_REFS_LOG" ] && printf 'push %s %s\n' "$1" "$url" >> "$ALREVES_REFS_LOG"
+echo "guardia-refs: una prueba al revés no puede empujar a ningún remoto: operación abortada" >&2
+exit 1

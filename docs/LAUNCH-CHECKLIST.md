@@ -4269,11 +4269,44 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       con un uuid de nadie y con el de una persona real en mayúsculas: el servidor dice el mensaje ES/EN y nada queda (ni reporte, ni caso, ni silencio, ni
       cifras). (2) y (3) siguen en la línea «Llaves de texto, lo que queda tras la 0257» (abajo).
 
-- [ ] **→ 9b** · **Las pruebas al revés que vigilan `refs/remotes/origin/pruebas` salen rojas en falso si otra sesión sube a mitad (29 nov, visto dos
+- [x] **→ 9b** · **Las pruebas al revés que vigilan `refs/remotes/origin/pruebas` salen rojas en falso si otra sesión sube a mitad (29 nov, visto dos
       veces).** `alrevesDespliegue` y `alreves5d` salieron rojas porque la referencia compartida pasó de ffd5c6c a 42b4ae2 durante su corrida (una
       subida de `subir.mjs` desde la copia principal; los worktrees comparten las referencias de git). Repetidas solas, verdes. Arreglo: que esas
       comprobaciones distingan «la prueba movió la referencia» de «la movió otra sesión» (p. ej. mirar solo las referencias que la prueba podría
       tocar en su propia copia, o un `git` de mentira en el PATH de la suite que falle si alguien intenta empujar) y su caso al revés.
+      _hecho (29 nov, Sonnet):_ **Qué comparaba:** la huella del árbol (`pruebas/lib/arbol.cjs`) llevaba `origin/pruebas` y `origin/produccion` en su digest; el corredor la
+      comparaba tras cada suite y `alreves-fin.cjs` dentro de cada suite. **Qué protege:** que una suite nunca empuje ni mueva esas ramas (`migracionReversible` y
+      `produccionSoloAvanza` las leen). **Cómo se distingue ahora** (la opción más sencilla que no deja pasar un empuje: ni `ls-remote`, que es red y no dice quién
+      lo hizo, ni el reflog, que anota igual un push de otra sesión): (1) las dos referencias salen del digest y de las diferencias (siguen en `refs`);
+      (2) cada suite corre con dos ganchos de git por `GIT_CONFIG_*` solo en su entorno (`pruebas/lib/guardia-refs/`: `pre-push` aborta cualquier push desde el
+      repo real antes de enviar nada, `reference-transaction` aborta cualquier cambio de esas dos referencias: fetch, update-ref, el final de un push) y los
+      dos anotan el intento; no actúan en otros repos (los de juguete de las suites) ni en las otras sesiones; (3) tras cada suite `refsCompartidas()` pone en
+      rojo cualquier intento y cualquier cambio que no sea un avance (retroceso, lado, borrado, creación) y deja pasar, diciéndolo en la salida, un avance (lo
+      que hace una subida). Guardián `alrevesRefsAjenas` (con 24 casos al revés en `alrevesRefsAjenas`) y `refs9z` de verdad en un repo de prueba con remoto
+      y dos copias de trabajo: otra sesión que sube a mitad no es roja y la huella no cambia; una suite que empuja (remoto intacto), mueve (atrás o adelante),
+      trae o borra la referencia es roja con el gancho abortando; en otro repo la misma operación pasa. `arbol9z` ajustada (la huella ya no nombra esas
+      referencias). **Las carpetas `/tmp/tolatino-alparar-*`:** las dejaba el bloque de `alParar` de `alrevesSeguro` al correr en el modo de solo textos
+      (`textos.cjs`, y por eso cada pasada de guardianes dejaba 3): la precarga `alreves-sin-guardian.cjs` anula `fs.rmSync` pero deja crear, así que no se
+      podían borrar; ahora el bloque no corre en ese modo (no prueba textos), sus carpetas llevan el pid de la suite y la suite cuenta al final que no queda
+      ninguna (✓ propio, 28 comprobaciones). Guardián `alrevesSinCarpetasSueltas` (4 casos en `alrevesRefsAjenas`; además exige que toda suite con
+      `mkdtempSync` tenga con qué quitarla). **`pruebas/reparto-alreves.json`** regenerado con `scripts/ci/repartir.mjs --alreves` de los registros del CI de los
+      dos últimos push verdes a main (46305934227 y 46300246903): `alreves9bfusion` 165 → 225 s (198 y 252 en el CI), 185 suites actualizadas; `refs9z` y
+      `alrevesRefsAjenas` entran con 2 y 8 s medidos aquí. Salió también el aviso del punto (5) de la línea de la fusión (volver a medirlo en el CI).
+      _hecho (29 nov, Sonnet, tras la revisión):_ un cambio REAL de una referencia compartida (no un intento abortado) corta el carril; en el CI
+      (`GITHUB_ACTIONS`) cualquier cambio es roja y no hay «ajenas»; la creación de una referencia que no existía (origin/produccion) cuenta como avance; los
+      ganchos se copian fuera del árbol; todo empuje falla, con o sin `--no-verify`, por nombre o por URL (`url.guardia-bloqueado:///.pushInsteadOf` para GitHub
+      y para cada remoto + el ayudante `git-remote-guardia-bloqueado` en el PATH de la suite, que lo anota sin `usuario:clave@`); `alrevesRefsAjenas` prohíbe en
+      las suites al revés `GIT_CONFIG_COUNT`, `GIT_CONFIG_PARAMETERS`, `core.hooksPath`, `--no-verify`, `env -i` y escribir en `.git/refs`/`packed-refs`; la
+      precarga del modo de solo textos borra al salir toda carpeta temporal que cree una suite (alreves9o dejaba `/tmp/alreves9o-*`; el `rmSync` recursivo usa
+      `unlinkSync`/`rmdirSync` del módulo, que la precarga anula: se restauran para borrar).
+- [ ] **→ 9b** · **Lo que dejó la guardia de las referencias compartidas (29 nov, Sonnet):** (a) una suite que se salte el gancho a propósito
+      (`git -c core.hooksPath=… update-ref`) y haga un avance exacto de `origin/pruebas` pasaría por «otra sesión»; ninguna lo hace y `alrevesRefsAjenas`
+      vigila que el corredor ponga el entorno, pero no hay quien lo impida a una suite hostil. (b) Mientras otras copias de trabajo no integren el arreglo,
+      su `alrevesSeguro` (código viejo) sigue dejando `/tmp/tolatino-alparar-*` en la máquina compartida (se vio con las sesiones vecinas corriendo
+      `textos.cjs`): borrar las viejas a mano tras la integración (`find /tmp -maxdepth 1 -name 'tolatino-alparar-*' -mmin +10 -exec rm -rf {} +`). (c) Los
+      ganchos necesitan git ≥ 2.31 (`GIT_CONFIG_COUNT`) y ≥ 2.28 (`reference-transaction`): aquí 2.43; comprobar la del runner en la primera corrida del CI
+      (si fuera menor, la guardia no actuaría en silencio: `refs9z` lo diría en rojo). (d) `refs9z` y `alrevesRefsAjenas` sin duración medida en el CI: la
+      primera corrida de `main` las corrige al regenerar `reparto-alreves.json`.
 
 - [x] **→ 9b** · **Llaves de texto, lo que quedó de la 0255 (29 nov, Opus):** (a) `llaveSinTexto` no ve la forma texto-primero con la tabla sondeada
       (`a.actor_id = u.id::text` cuando Postgres busca u): no se distingue de la buena (la que recorre la llave y busca por el índice del texto) sin saber

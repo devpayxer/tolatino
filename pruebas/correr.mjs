@@ -174,7 +174,7 @@ function cerrarVentanas() {
 
 /* 22 nov · Revisión del CI (A1) · Cada suite al revés, con el árbol ya vigilado, recibe ALREVES_CORREDOR=<pid>:<huella inicial> SOLO en su proceso:
    su pasada final (pruebas/lib/alreves-fin.cjs) no se repite, comprueba la huella y lo dice. Guardián alrevesPasadaFinal. */
-const envDe = (t) => (t.carril === "alreves" && vigia.ini ? { ...ENV, ALREVES_CORREDOR: `${process.pid}:${vigia.ini.digest}`, ALREVES_DIARIO: vigia.diario, ALREVES_RAIZ: RAIZ, NODE_OPTIONS: `${ENV.NODE_OPTIONS ?? ""} --require ${JSON.stringify(join(RAIZ, "pruebas/lib/alreves-corredor.cjs"))}`.trim() } : ENV);
+const envDe = (t) => (t.carril === "alreves" && vigia.ini ? { ...ENV, ALREVES_CORREDOR: `${process.pid}:${vigia.ini.digest}`, ALREVES_DIARIO: vigia.diario, ALREVES_RAIZ: RAIZ, NODE_OPTIONS: `${ENV.NODE_OPTIONS ?? ""} --require ${JSON.stringify(join(RAIZ, "pruebas/lib/alreves-corredor.cjs"))}`.trim(), ...ARBOL.entornoGuardia(RAIZ, vigia.intentos, ENV, vigia.guardia) } : ENV);
 /* 22 nov · Revisión del CI (A3) · Cada prueba corre en su propio grupo de procesos (detached): al pararla se para con lo que lanzó (su
    «node guardianes/run.mjs --solo» no queda huérfano), con SIGTERM primero y SIGKILL después. */
 const matarGrupo = (p, sen) => { try { process.kill(-p.pid, sen); } catch { try { p.kill(sen); } catch { /* ya no está */ } } };
@@ -214,7 +214,7 @@ const correrUna = (t) => new Promise((ok) => {
    - al terminar: otra pasada REAL y completa de guardianes.
    Por inducción: árbol inicial en verde y huella idéntica tras cada suite ⇒ cada suite dejó un árbol que ya se probó en verde. */
 const vigia = {
-  ini: null, dir: null, cortado: null, empezado: false, diario: null,
+  ini: null, dir: null, intentos: null, guardia: null, cortado: null, empezado: false, diario: null,
   /* El candado del árbol y el diario de una corrida anterior que murió (SIGKILL, la máquina): se recupera SIN restaurar a ciegas. */
   abrir() {
     this.diario = DIARIO.carpetaDe(RAIZ);
@@ -265,6 +265,8 @@ const vigia = {
       this.dir = mkdtempSync(join(tmpdir(), "tolatino-alreves-ref-"));
       writeFileSync(join(this.dir, DISCO.ARCHIVO_PID), String(process.pid)); // de quién es: --limpiar solo borra la de un corredor que ya no corre
       ARBOL.copiar(RAIZ, this.ini, this.dir);
+      this.guardia = ARBOL.copiarGuardia(this.dir); // los ganchos de git, copiados fuera del árbol que las suites cambian
+      this.intentos = join(this.dir, "refs-intentos.log"); // lo que el gancho de git anota si una suite intenta mover origin/pruebas u origin/produccion
       console.log(`  árbol del carril: huella ${this.ini.digest.slice(0, 16)} (${this.ini.archivos.size} archivos, ${this.ini.vacias.length} carpetas vacías) · copia de referencia en ${this.dir}`);
     } catch (e) {
       this.cortado = `no se pudo tomar la huella del árbol: ${String(e?.message ?? e).slice(0, 200)}`; rs.push(rojaDelCarril("arbol-inicio", this.cortado));
@@ -276,6 +278,16 @@ const vigia = {
     let d;
     try { d = ARBOL.diferencias(this.ini, ARBOL.huella(RAIZ)); }
     catch (e) { this.cortado = `no se pudo calcular la huella del árbol tras ${t.nombre}: ${String(e?.message ?? e).slice(0, 200)}`; return { ...r, ok: false, error: this.cortado }; }
+    // 29 nov · Las referencias compartidas (origin/pruebas, origin/produccion) no entran en la huella: las mueven otras sesiones que suben. Aquí se separa
+    // lo que hizo la suite (intentos que el gancho abortó, o un cambio que no es un avance) de lo que hizo otra sesión (un avance, que se dice y no es rojo).
+    try {
+      const c = ARBOL.refsCompartidas(RAIZ, this.ini, ARBOL.leerIntentos(this.intentos));
+      for (const a of c.ajenas) console.log(`  ${t.nombre}: ${a.ref.replace("refs/remotes/", "")} avanzó de ${a.de.slice(0, 12)} a ${a.a.slice(0, 12)} mientras corría: otra sesión subió; no es de la prueba`);
+      d.push(...c.rojas);
+      // Un cambio REAL de una referencia compartida (no un intento abortado) corta el carril: las suites siguientes correrían sobre otra historia.
+      const real = c.rojas.filter((x) => x.corta);
+      if (real.length) this.cortado = `tras ${t.nombre} ${real.map((x) => `${x.ruta} ${x.que}`).join(" · ")}: el carril se corta (las suites siguientes correrían sobre otra historia)`.slice(0, 600);
+    } catch (e) { this.cortado = `no se pudo comprobar las referencias compartidas tras ${t.nombre}: ${String(e?.message ?? e).slice(0, 200)}`; return { ...r, ok: false, error: this.cortado }; }
     if (!d.length) { DIARIO.vaciar(this.diario); return r; }
     const lista = d.slice(0, 30).map((x) => `${x.ruta} (${x.que})`).join(" · ") + (d.length > 30 ? ` · y ${d.length - 30} más` : "");
     console.log(`  ✗ ${t.nombre} es ROJA: dejó el árbol distinto del inicial: ${lista}`);
@@ -285,6 +297,7 @@ const vigia = {
       if (otra.length) { this.cortado = `tras ${t.nombre} el árbol no volvió a la huella inicial (${otra.slice(0, 10).map((x) => `${x.ruta} (${x.que})`).join(" · ")}): el carril se corta`; nota = this.cortado; }
       else { DIARIO.vaciar(this.diario); nota = `restaurado desde la copia de referencia (${o.restaurados.length} archivo(s) devueltos${o.apartados.length ? `; ${o.apartados.length} nuevo(s) apartado(s) en ${join(this.dir, "apartados")}` : ""}${o.carpetas.length ? `; carpetas: ${o.carpetas.join(", ")}` : ""}): huella idéntica otra vez`; }
     } catch (e) { this.cortado = `no se pudo restaurar el árbol tras ${t.nombre}: ${String(e?.message ?? e).slice(0, 200)}`; nota = this.cortado; }
+    if (this.cortado && !/el carril se corta/.test(nota)) nota = `${nota} · ${this.cortado}`;
     console.log(`    ${nota}`);
     return { ...r, ok: false, error: `dejó el árbol distinto del inicial: ${lista} · ${nota}`.slice(0, 1500) };
   },

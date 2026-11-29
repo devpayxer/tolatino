@@ -6,7 +6,10 @@
 // - cada archivo que hay en el disco, con sus bytes y su modo normalizado como git (644, 755 o enlace con su destino), sea con seguimiento, nuevo
 //   o ignorado, y los que enumera «git ls-files -z --cached --others --exclude-standard» (también los que faltan, como «falta»);
 // - las carpetas vacías (git no las ve; privacidadSalud revienta con una en packages/db/migrations);
-// - HEAD, HEAD~1, origin/produccion y origin/pruebas resueltos (migracionReversible y produccionSoloAvanza los leen);
+// - HEAD, HEAD~1, origin/produccion y origin/pruebas resueltos (migracionReversible y produccionSoloAvanza los leen). Las dos de origin son
+//   COMPARTIDAS entre todas las copias de trabajo (git guarda las referencias una sola vez): las mueve cualquier sesión que suba (subir.mjs) a mitad
+//   de una corrida. Entran en `refs` pero NO en el digest (29 nov: dos rojas en falso, ffd5c6c → 42b4ae2); la protección de que una suite no las
+//   mueve la hacen dos cosas aparte, ver «Referencias compartidas» más abajo (el gancho de git que se lo impide y refsCompartidas()).
 // - el entorno que leen los guardianes y lo que lanzan, la versión de Node (la del proceso y la del PATH) y la de TypeScript que resuelve.
 // Fuera: node_modules, .git, .next, .turbo y .pnpm-store (dependencias y builds: ningún guardián los lee), y cualquier carpeta con su propio .git
 // dentro (otra copia de trabajo, como .claude/worktrees/). Cualquier error al calcularla = no hay huella (quien llama lo trata como rojo).
@@ -15,6 +18,8 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto'), { 
 
 const SALTAR = new Set(['node_modules', '.git', '.next', '.turbo', '.pnpm-store']);
 const REFS = ['HEAD', 'HEAD~1', 'refs/remotes/origin/produccion', 'refs/remotes/origin/pruebas'];
+// Las referencias que comparte esta copia con las demás (y con quien suba desde ellas): ver refsCompartidas().
+const COMPARTIDAS = REFS.filter((r) => r.startsWith('refs/remotes/'));
 const VARIABLES = ['TOLATINO_FASE', 'GUARDIANES_SIN_TEXTOS', 'SABOR', 'TL_BUILD', 'TL_PRODUCCION', 'TOLATINO_URL', 'NODE_OPTIONS', 'NODE_PATH', 'GIT_DIR', 'GIT_INDEX_FILE', 'GIT_WORK_TREE'];
 // Sin tomar el candado del índice (un «git add» de otra copia no cae por esto).
 const GIT_ENV = () => ({ ...process.env, GIT_OPTIONAL_LOCKS: '0' });
@@ -80,7 +85,8 @@ function huella(raiz) {
   const otros = { ...entornoFijo(), typescript: versionTs(raiz) };
   const h = crypto.createHash('sha256');
   for (const k of [...archivos.keys()].sort()) h.update(`${k}\0${archivos.get(k)}\n`);
-  h.update(`vacias\0${vacias.join('\0')}\nrefs\0${JSON.stringify(refs)}\notros\0${JSON.stringify(otros)}`);
+  const propias = Object.fromEntries(Object.entries(refs).filter(([r]) => !COMPARTIDAS.includes(r)));
+  h.update(`vacias\0${vacias.join('\0')}\nrefs\0${JSON.stringify(propias)}\notros\0${JSON.stringify(otros)}`);
   return { archivos, vacias, refs, otros, digest: h.digest('hex') };
 }
 
@@ -92,9 +98,74 @@ function diferencias(a, b) {
   const va = new Set(a.vacias), vb = new Set(b.vacias);
   for (const k of vb) if (!va.has(k)) d.push({ ruta: `${k}/`, que: 'carpeta vacía nueva' });
   for (const k of va) if (!vb.has(k)) d.push({ ruta: `${k}/`, que: 'carpeta vacía que ya no está vacía o no está' });
-  for (const r of REFS) if (a.refs[r] !== b.refs[r]) d.push({ ruta: `(git) ${r}`, que: `${a.refs[r].slice(0, 12)} → ${b.refs[r].slice(0, 12)}` });
+  for (const r of REFS) if (!COMPARTIDAS.includes(r) && a.refs[r] !== b.refs[r]) d.push({ ruta: `(git) ${r}`, que: `${a.refs[r].slice(0, 12)} → ${b.refs[r].slice(0, 12)}` });
   if (JSON.stringify(a.otros) !== JSON.stringify(b.otros)) d.push({ ruta: '(entorno)', que: `${JSON.stringify(a.otros)} → ${JSON.stringify(b.otros)}`.slice(0, 300) });
   return d.sort((x, y) => x.ruta.localeCompare(y.ruta));
+}
+
+/* ── Referencias compartidas (29 nov) ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
+   Qué protege: que una SUITE nunca empuje ni mueva refs/remotes/origin/pruebas ni origin/produccion (migracionReversible y produccionSoloAvanza las leen;
+   una prueba que las moviera dejaría a los guardianes siguientes mirando otra historia). Por qué ya no va en la huella: todas las copias de trabajo
+   comparten esas referencias, y una subida de otra sesión a mitad de la corrida las movía y ponía en rojo a la suite que tocara (falsa).
+   Cómo se distingue «la movió la suite» de «la movió otra sesión», sin dejar pasar un empuje de la suite:
+   1. La suite corre con dos ganchos de git (pruebas/lib/guardia-refs/, por GIT_CONFIG_* solo en su entorno): pre-push aborta cualquier «git push» desde
+      el repo real antes de enviar nada, y reference-transaction aborta cualquier cambio de esas dos referencias —fetch, update-ref, el final de un
+      push—; los dos dejan una línea en un registro. Una suite que lo intenta no mueve nada, y es roja igual (intentos, aunque no cambie la referencia).
+   2. Si, sin intentos, la referencia es otra al terminar la suite, solo se acepta como de otra sesión un AVANCE (la anterior es ancestro de la
+      nueva: lo que hace una subida; o la creación de una que no existía) y solo fuera del CI (en GITHUB_ACTIONS no hay otra sesión). Un retroceso, un lado o
+      un borrado son rojos, y cortan el carril (las suites siguientes correrían sobre otra historia); un intento abortado es roja, pero no corta.
+   Lo que no cubre (dicho, no escondido): una suite que se salte el gancho a propósito (git -c core.hooksPath=…) y haga un avance exacto de la
+   referencia sería tomada por otra sesión; ninguna suite lo hace y el guardián alrevesRefsAjenas vigila que el corredor lo ponga. */
+const GUARDIA = path.join(__dirname, 'guardia-refs');
+const resolverRef = (raiz, r) => { try { return git(raiz, ['rev-parse', '--verify', '-q', `${r}^{commit}`]).trim(); } catch (e) { if (e.status === 1) return '-'; throw e; } };
+const esAncestro = (raiz, a, b) => { try { git(raiz, ['merge-base', '--is-ancestor', a, b]); return true; } catch (e) { if (e.status === 1) return false; throw e; } };
+/* La carpeta .git común de esta copia (la misma para todas las copias de trabajo), absoluta y sin enlaces. */
+const gitComun = (raiz) => fs.realpathSync(path.resolve(raiz, git(raiz, ['rev-parse', '--git-common-dir']).trim()));
+/* Los ganchos viven en el árbol que las suites cambian: el corredor los copia a su carpeta temporal al empezar el carril y apunta hooksPath allí. */
+function copiarGuardia(dir) {
+  const dst = path.join(dir, 'guardia-refs');
+  fs.mkdirSync(dst, { recursive: true });
+  for (const f of fs.readdirSync(GUARDIA)) { fs.copyFileSync(path.join(GUARDIA, f), path.join(dst, f)); fs.chmodSync(path.join(dst, f), 0o755); }
+  return dst;
+}
+/* Las URL de empuje que se bloquean: las de GitHub y las de cada remoto de este repo (pushInsteadOf las reescribe a un protocolo que no existe: falla
+   todo empuje, con o sin --no-verify y con el remoto por nombre o por su URL; el fetch no se toca). */
+function urlsDeEmpuje(raiz) {
+  const u = new Set(['https://github.com/', 'git@github.com:']);
+  try { for (const l of git(raiz, ['remote', '-v']).split('\n')) { const m = /^\S+\s+(\S+)\s+\(push\)$/.exec(l); if (m) u.add(m[1]); } } catch { /* sin remotos */ }
+  return [...u];
+}
+/* Lo que se suma al entorno de una suite para que el gancho la vigile: core.hooksPath y pushInsteadOf por GIT_CONFIG_* (sin tocar la configuración de nadie). */
+function entornoGuardia(raiz, registro, base = process.env, ganchos = GUARDIA) {
+  const n = Number(base.GIT_CONFIG_COUNT ?? 0) || 0;
+  const pares = [['core.hooksPath', ganchos], ...urlsDeEmpuje(raiz).map((u) => ['url.guardia-bloqueado:///.pushInsteadOf', u])];
+  const e = { GIT_CONFIG_COUNT: String(n + pares.length), ALREVES_REFS_COMUN: gitComun(raiz), ALREVES_REFS_LOG: registro, PATH: `${ganchos}${path.delimiter}${base.PATH ?? ''}` };
+  pares.forEach(([k, v], i) => { e[`GIT_CONFIG_KEY_${n + i}`] = k; e[`GIT_CONFIG_VALUE_${n + i}`] = v; });
+  return e;
+}
+/* Los intentos que dejó el gancho (y vacía el registro: cada suite se juzga por los suyos). */
+function leerIntentos(registro) {
+  let t = ''; try { t = fs.readFileSync(registro, 'utf8'); fs.unlinkSync(registro); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  return t.split('\n').filter(Boolean).map((l) => { const [ref, de, a] = l.split(' '); return { ref, de, a }; });
+}
+/* Tras una suite: { rojas: [{ruta, que}], ajenas: [{ref, de, a}] }. «ini.refs» se pone al día con lo que movieron otras sesiones. */
+function refsCompartidas(raiz, ini, intentos = [], enCI = !!process.env.GITHUB_ACTIONS) {
+  const rojas = [], ajenas = [], dicho = new Set();
+  for (const i of intentos) {
+    if (i.ref === 'push') { rojas.push({ ruta: '(git) push', que: `la prueba intentó empujar a ${i.de} ${i.a}: el gancho pre-push lo abortó antes de enviar nada` }); continue; }
+    if (COMPARTIDAS.includes(i.ref) && !dicho.has(i.ref)) { dicho.add(i.ref); rojas.push({ ruta: `(git) ${i.ref}`, que: `la prueba intentó moverla (${String(i.de).slice(0, 12)} → ${String(i.a).slice(0, 12)}): el gancho de git lo abortó` }); }
+  }
+  for (const r of COMPARTIDAS) {
+    const antes = ini.refs[r] ?? '-', ahora = resolverRef(raiz, r);
+    if (antes === ahora) continue;
+    // Un avance (o la creación de una referencia que no existía: origin/produccion no existe hasta la fase 9) es lo que hace una subida o un fetch de otra
+    // sesión. En el CI no hay otras sesiones: ahí cualquier cambio es de la suite.
+    if (!enCI && ahora !== '-' && (antes === '-' || esAncestro(raiz, antes, ahora))) { ajenas.push({ ref: r, de: antes, a: ahora }); ini.refs[r] = ahora; continue; }
+    // «corta»: un cambio REAL de la referencia (no un intento abortado): las suites siguientes correrían sobre otra historia, el carril se corta.
+    if (!dicho.has(r)) rojas.push({ ruta: `(git) ${r}`, corta: true, que: enCI ? `${antes.slice(0, 12)} → ${ahora.slice(0, 12)}: en el CI no hay otra sesión que suba: la movió la suite` : `${antes.slice(0, 12)} → ${ahora.slice(0, 12)}: no es un avance, no lo hizo una subida de otra sesión` });
+    else rojas.find((x) => x.ruta === `(git) ${r}`).corta = true;
+  }
+  return { rojas, ajenas };
 }
 
 /* La copia de referencia: cada archivo de la huella (no los que faltan) en <dir>/arbol, con su modo. Fuera del árbol. */
@@ -153,4 +224,4 @@ function restaurar(raiz, ini, dir) {
   return out;
 }
 
-module.exports = { huella, diferencias, copiar, leerCopia, restaurar, entrada, sha, REFS, SALTAR };
+module.exports = { copiarGuardia, urlsDeEmpuje, huella, diferencias, copiar, leerCopia, restaurar, entrada, sha, REFS, COMPARTIDAS, SALTAR, entornoGuardia, leerIntentos, refsCompartidas, gitComun, GUARDIA };

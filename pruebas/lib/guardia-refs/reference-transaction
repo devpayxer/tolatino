@@ -1,0 +1,25 @@
+#!/bin/sh
+# 29 nov · Guardia de las referencias compartidas (pruebas/lib/arbol.cjs, guardián alrevesRefsAjenas). Gancho «reference-transaction» de git que el
+# corredor (pruebas/correr.mjs) pone SOLO en el entorno de cada suite al revés (GIT_CONFIG_COUNT/KEY/VALUE: core.hooksPath hacia esta carpeta). Una suite
+# no puede empujar, traer ni mover refs/remotes/origin/pruebas ni refs/remotes/origin/produccion del repo real: git aborta la operación aquí, antes de
+# cambiar nada, y deja una línea en $ALREVES_REFS_LOG (que el corredor lee tras la suite: un intento es roja aunque no llegara a mover nada).
+# Las otras sesiones (subir.mjs desde otra copia de trabajo) no llevan este entorno: sus subidas pasan, y el corredor las distingue por eso.
+# Solo actúa si el repo es el real ($ALREVES_REFS_COMUN: su carpeta .git común): los repos de juguete de las suites (arbol9z, fin9z...) usan las mismas
+# referencias sin problema.
+[ "$1" = "prepared" ] || exit 0
+[ -n "$ALREVES_REFS_COMUN" ] && [ -n "$ALREVES_REFS_LOG" ] || exit 0
+aqui=$(git rev-parse --git-common-dir 2>/dev/null) && aqui=$(cd "$aqui" 2>/dev/null && pwd -P) || exit 0
+[ "$aqui" = "$ALREVES_REFS_COMUN" ] || exit 0
+hubo=0
+while read -r viejo nuevo ref; do
+  case "$ref" in
+    refs/remotes/origin/produccion|refs/remotes/origin/pruebas)
+      hubo=1
+      printf '%s %s %s\n' "$ref" "$viejo" "$nuevo" >> "$ALREVES_REFS_LOG" ;;
+  esac
+done
+if [ "$hubo" = 1 ]; then
+  echo "guardia-refs: una prueba al revés no puede mover refs/remotes/origin/pruebas ni origin/produccion (push, fetch, update-ref): operación abortada" >&2
+  exit 1
+fi
+exit 0
