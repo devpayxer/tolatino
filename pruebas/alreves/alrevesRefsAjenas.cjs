@@ -5,18 +5,27 @@
 const { execSync } = require('child_process');
 const fs = require('fs'), path = require('path');
 const R = path.resolve(__dirname, '..', '..');
-const G = 'alrevesRefsAjenas', C = 'pruebas/correr.mjs', A = 'pruebas/lib/arbol.cjs', H = 'pruebas/lib/guardia-refs/', RT = H + 'reference-transaction', PP = H + 'pre-push', S = 'pruebas/alreves/alrevesSeguro.cjs';
+const G = 'alrevesRefsAjenas', C = 'pruebas/correr.mjs', A = 'pruebas/lib/arbol.cjs', H = 'pruebas/lib/guardia-refs/', RT = H + 'reference-transaction', PP = H + 'pre-push', S = 'pruebas/alreves/alrevesSeguro.cjs', RB = H + 'git-remote-guardia-bloqueado';
 const casos = [
   [A, "const COMPARTIDAS = REFS.filter((r) => r.startsWith('refs/remotes/'));", 'const COMPARTIDAS = [];'],
   [A, 'Object.entries(refs).filter(([r]) => !COMPARTIDAS.includes(r)));', 'Object.entries(refs));'],
   [A, 'if (!COMPARTIDAS.includes(r) && a.refs[r] !== b.refs[r]) d.push', 'if (a.refs[r] !== b.refs[r]) d.push'],
-  [A, "ahora !== '-' && esAncestro(raiz, antes, ahora)) { ajenas.push", "ahora !== '-') { ajenas.push"],
+  [A, "(antes === '-' || esAncestro(raiz, antes, ahora))", "(antes === '-' || true)"],
   [A, "if (i.ref === 'push') { rojas.push(", "if (i.ref === 'push') { [].push("],
   [A, 'if (!dicho.has(r)) rojas.push(', 'if (!dicho.has(r)) [].push('],
-  [A, "[`GIT_CONFIG_KEY_${n}`]: 'core.hooksPath'", "[`GIT_CONFIG_KEY_${n}`]: 'core.hooksPathX'"],
-  [A, 'GIT_CONFIG_COUNT: String(n + 1)', 'GIT_CONFIG_COUNT: String(1)'],
+  [A, "['core.hooksPath', ganchos]", "['core.hooksPathX', ganchos]"],
+  [A, 'GIT_CONFIG_COUNT: String(n + pares.length)', 'GIT_CONFIG_COUNT: String(1)'],
+  [A, 'ALREVES_REFS_LOG: registro, PATH: ', 'ALREVES_REFS_LOG: registro, PATHX: '],
+  [A, "['url.guardia-bloqueado:///.pushInsteadOf', u]", "['url.guardia-bloqueado:///.pushInsteadX', u]"],
+  [A, "new Set(['https://github.com/', 'git@github.com:'])", "new Set(['https://github.com/'])"],
+  [A, 'enCI = !!process.env.GITHUB_ACTIONS', 'enCI = false'],
+  [A, '(antes === \'-\' || esAncestro(raiz, antes, ahora))', 'esAncestro(raiz, antes, ahora)'],
+  [A, 'corta: true, que: enCI', 'que: enCI'],
+  [A, "fs.copyFileSync(path.join(GUARDIA, f), path.join(dst, f))", "void 0"],
   [A, 'ALREVES_REFS_COMUN: gitComun(raiz)', "ALREVES_REFS_COMUN: ''"],
-  [C, ', ...ARBOL.entornoGuardia(RAIZ, vigia.intentos, ENV) } : ENV);', ' } : ENV);'],
+  [C, ', ...ARBOL.entornoGuardia(RAIZ, vigia.intentos, ENV, vigia.guardia) } : ENV);', ' } : ENV);'],
+  [C, 'this.guardia = ARBOL.copiarGuardia(this.dir);', ''],
+  [C, 'if (real.length) this.cortado = ', 'if (real.length) void ('],
   [C, 'd.push(...c.rojas);', 'void c.rojas;'],
   [C, 'this.intentos = join(this.dir, "refs-intentos.log");', ''],
   [C, 'ARBOL.refsCompartidas(RAIZ, this.ini, ARBOL.leerIntentos(this.intentos));', 'ARBOL.refsCompartidas(RAIZ, this.ini, []);'],
@@ -28,13 +37,19 @@ const casos = [
   [RT, '>> "$ALREVES_REFS_LOG"', '>> /dev/null'],
   [RT, '', '', G, 'chmod'],
   [PP, '>&2\nexit 1\n', '>&2\nexit 0\n'],
-  [PP, 'printf \'push %s %s\\n\' "$1" "$2" >> "$ALREVES_REFS_LOG"\n', ''],
+  [PP, "url=$(printf '%s' \"$2\" | sed 's#//[^/@]*@#//#')", 'url="$2"'],
+  [PP, 'printf \'push %s %s\\n\' "$1" "$url" >> "$ALREVES_REFS_LOG"\n', ''],
   [PP, '[ "$aqui" = "$ALREVES_REFS_COMUN" ] || exit 0', 'true'],
   [PP, '', '', G, 'chmod'],
+  [RB, '', '', G, 'chmod'],
+  [RB, 'exit 1\n', 'exit 0\n'],
+  [RB, ">> \"$ALREVES_REFS_LOG\"", '>> /dev/null'],
+  ['pruebas/alreves/alreves9blote.cjs', "const fs = require('fs'), os = require('os')", "process.env.GIT_CONFIG_COUNT = '0'; const fs = require('fs'), os = require('os')"],
   // Las carpetas sueltas (guardián alrevesSinCarpetasSueltas).
   [S, 'const soloTextos = !!process.env.ALREVES_SOLO_TEXTOS;', 'const soloTextos = false;', 'alrevesSinCarpetasSueltas'],
   [S, 'const PREFIJO = `tolatino-alparar-${process.pid}-`;', "const PREFIJO = 'tolatino-alparar-';", 'alrevesSinCarpetasSueltas'],
   [S, 'const quedan = alparar();', 'const quedan = [];', 'alrevesSinCarpetasSueltas'],
+  ['pruebas/lib/alreves-sin-guardian.cjs', "Object.assign(fs, originales);", "", 'alrevesSinCarpetasSueltas'],
   ['pruebas/alreves/alreves9blote.cjs', 'fs.rmSync(tmp, { recursive: true, force: true });', 'void 0;', 'alrevesSinCarpetasSueltas'],
 ];
 let bien = 0, total = 0;

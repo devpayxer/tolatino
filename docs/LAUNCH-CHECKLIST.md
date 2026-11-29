@@ -4282,6 +4282,13 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       `mkdtempSync` tenga con qué quitarla). **`pruebas/reparto-alreves.json`** regenerado con `scripts/ci/repartir.mjs --alreves` de los registros del CI de los
       dos últimos push verdes a main (46305934227 y 46300246903): `alreves9bfusion` 165 → 225 s (198 y 252 en el CI), 185 suites actualizadas; `refs9z` y
       `alrevesRefsAjenas` entran con 2 y 8 s medidos aquí. Salió también el aviso del punto (5) de la línea de la fusión (volver a medirlo en el CI).
+      _hecho (29 nov, Sonnet, tras la revisión):_ un cambio REAL de una referencia compartida (no un intento abortado) corta el carril; en el CI
+      (`GITHUB_ACTIONS`) cualquier cambio es roja y no hay «ajenas»; la creación de una referencia que no existía (origin/produccion) cuenta como avance; los
+      ganchos se copian fuera del árbol; todo empuje falla, con o sin `--no-verify`, por nombre o por URL (`url.guardia-bloqueado:///.pushInsteadOf` para GitHub
+      y para cada remoto + el ayudante `git-remote-guardia-bloqueado` en el PATH de la suite, que lo anota sin `usuario:clave@`); `alrevesRefsAjenas` prohíbe en
+      las suites al revés `GIT_CONFIG_COUNT`, `GIT_CONFIG_PARAMETERS`, `core.hooksPath`, `--no-verify`, `env -i` y escribir en `.git/refs`/`packed-refs`; la
+      precarga del modo de solo textos borra al salir toda carpeta temporal que cree una suite (alreves9o dejaba `/tmp/alreves9o-*`; el `rmSync` recursivo usa
+      `unlinkSync`/`rmdirSync` del módulo, que la precarga anula: se restauran para borrar).
 - [ ] **→ 9b** · **Lo que dejó la guardia de las referencias compartidas (29 nov, Sonnet):** (a) una suite que se salte el gancho a propósito
       (`git -c core.hooksPath=… update-ref`) y haga un avance exacto de `origin/pruebas` pasaría por «otra sesión»; ninguna lo hace y `alrevesRefsAjenas`
       vigila que el corredor ponga el entorno, pero no hay quien lo impida a una suite hostil. (b) Mientras otras copias de trabajo no integren el arreglo,

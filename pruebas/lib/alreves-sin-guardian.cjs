@@ -14,7 +14,13 @@ const existe = (g) => {
   if (!definidos) { try { definidos = new Set([...fs.readFileSync(path.join(process.cwd(), 'guardianes', 'run.mjs'), 'utf8').matchAll(/^ {2}([a-zA-Z0-9_]+)\(\) \{$/gm)].map((m) => m[1])); } catch { definidos = new Set(); } }
   return definidos.has(g);
 };
-for (const f of ['writeFileSync', 'unlinkSync', 'mkdirSync', 'rmdirSync', 'rmSync', 'renameSync', 'copyFileSync', 'appendFileSync']) fs[f] = () => undefined;
+// 29 nov · mkdtempSync SÍ crea (la prueba necesita su carpeta) pero rmSync no borra: cada carpeta temporal que cree una suite en este modo se anota y se
+// borra al salir con el rmSync original (alreves9o dejaba /tmp/alreves9o-*: 3930 del 20 al 29 nov). Guardián alrevesSinCarpetasSueltas.
+const ANULADAS = ['writeFileSync', 'unlinkSync', 'mkdirSync', 'rmdirSync', 'rmSync', 'renameSync', 'copyFileSync', 'appendFileSync'];
+const originales = Object.fromEntries(ANULADAS.map((f) => [f, fs[f]])), rmOriginal = fs.rmSync, creadas = [], mkdtempOriginal = fs.mkdtempSync;
+fs.mkdtempSync = function (...a) { const d = mkdtempOriginal.apply(this, a); if (path.resolve(d).startsWith(require('os').tmpdir() + path.sep)) creadas.push(d); return d; };
+process.on('exit', () => { Object.assign(fs, originales); /* el rmSync recursivo usa unlinkSync y rmdirSync del módulo: con las anuladas no borraría */ for (const d of creadas) { try { rmOriginal.call(fs, d, { recursive: true, force: true }); } catch { /* ya no está */ } } });
+for (const f of ANULADAS) fs[f] = () => undefined;
 const cp = require('child_process');
 const orig = cp.execSync;
 cp.execSync = function (cmd, ...resto) {

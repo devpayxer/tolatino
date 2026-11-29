@@ -6,6 +6,7 @@
 [ -n "$ALREVES_REFS_COMUN" ] && [ -n "$ALREVES_REFS_LOG" ] || exit 0
 aqui=$(git rev-parse --git-common-dir 2>/dev/null) && aqui=$(cd "$aqui" 2>/dev/null && pwd -P) || exit 0
 [ "$aqui" = "$ALREVES_REFS_COMUN" ] || exit 0
-printf 'push %s %s\n' "$1" "$2" >> "$ALREVES_REFS_LOG"
+url=$(printf '%s' "$2" | sed 's#//[^/@]*@#//#')
+printf 'push %s %s\n' "$1" "$url" >> "$ALREVES_REFS_LOG"
 echo "guardia-refs: una prueba al revés no puede empujar desde el repo real: operación abortada" >&2
 exit 1

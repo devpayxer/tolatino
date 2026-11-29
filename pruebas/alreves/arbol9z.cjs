@@ -42,7 +42,7 @@ try {
     ok(!nombra(d2, '(git) refs/remotes/origin/pruebas') && despues.digest === antes.digest && A.diferencias(h0, despues).every((x) => !x.ruta.startsWith('(git) refs/remotes/')), 'pero origin/pruebas movida por otra copia no cambia el digest ni sale en las diferencias');
     git('update-ref', 'refs/remotes/origin/pruebas', r0);
   }
-  // Restaurar: todo vuelve, lo nuevo se aparta (no se borra). La referencia de git no la toca la restauración (el corredor corta).
+  // Restaurar: todo vuelve, lo nuevo se aparta (no se borra). La restauración no toca las referencias de git: las compartidas (origin/*) las juzga refsCompartidas y un cambio real de una corta el carril en el corredor; HEAD y HEAD~1 siguen en el digest.
   git('update-ref', 'refs/remotes/origin/pruebas', h0.refs['refs/remotes/origin/pruebas']);
   // La copia se toma del árbol inicial: se vuelve a él a mano, se copia, se ensucia otra vez y se restaura.
   esc('lib/a.ts', '// un comentario\nexport const a = 1;\n'); fs.unlinkSync(path.join(T, 'lib/zz-nuevo.ts')); fs.rmdirSync(path.join(T, 'migraciones/zz-vacia'));
