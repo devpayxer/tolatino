@@ -503,6 +503,112 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
         `el reintento del barrido saca la foto que había quedado y la deja hecha (${re.hechas} hecha(s), ${re.fallidas} fallida(s))`);
       await q('rollback to savepoint m2');
     }
+    // 29 nov (0248 · LAUNCH 9b «Fusión 0246: lo que dejó la cuarta revisión de Fable») · (M1) El reintento con el ancho nulo: la fila de la foto no sabe
+    // su ancho (w nulo; la maestra mide 900 y tiene su variante de 900) y el almacén no deja borrar una variante después de la maestra: el ancho leído
+    // queda en su fila ANTES de borrar la maestra y el reintento, que ya no la encuentra, saca también la de 900 (la fila queda hecha sin nada de la
+    // persona en el almacén). Un almacén que no contesta al leer la maestra no borra nada en ese intento. (M2) Las fotos que pasan de los intentos de
+    // Configuración (purga_foto_alerta_intentos) van en UNA alerta de su corrida (un aviso por Admin con «2 fotos», no uno por foto, y solo el código del
+    // último error); sin ningún Admin activo, o con un aviso que no quedó, la alerta no se marca y la vuelta siguiente no repite a quien ya lo tiene;
+    // Privacidad (purgaDe) las cuenta aparte, de TODAS las corridas de la cuenta; la alerta se cierra sola cuando sale la última (un aviso, una vez).
+    // purgar.ts y fotos-variantes.ts reales (con sharp), un almacén de mentira que falla a mitad y avisos de mentira con su «unaVez» (como avisos.ts).
+    {
+      await q('savepoint m4');
+      const sharp = require(path.join(ENT.RAIZ, 'apps/web/node_modules/sharp'));
+      const JPG = await sharp({ create: { width: 900, height: 600, channels: 3, background: { r: 30, g: 110, b: 150 } } }).jpeg({ quality: 80 }).toBuffer();
+      const G = new Map(), ROTA = new Set(), SIEMPRE = new Set(), LEER_ROTA = new Set(), avisos = [], tiene = new Set(), FALLA = new Set();
+      const medios = {
+        mediosListos: () => true, guardarObjeto: async (k, b) => { G.set(k, b); }, existeObjeto: async (k) => G.has(k),
+        leerObjeto: async (k) => { if (LEER_ROTA.has(k)) throw new Error('almacenamiento 503: prueba fusion9b (leer)'); if (!G.has(k)) throw new Error('almacenamiento 404'); return G.get(k); },
+        borrarObjeto: async (k) => { if (SIEMPRE.has(k)) throw new Error(`almacenamiento 503: <Error><Code>SlowDown</Code><Key>${k}</Key></Error>`); if (ROTA.has(k)) { ROTA.delete(k); throw new Error('almacenamiento 503: prueba fusion9b'); } G.delete(k); },
+      };
+      let sp4 = 0;
+      const baseP = { db: () => c, tx: async (fn) => { const s = `pw${++sp4}`; await c.query(`savepoint ${s}`); try { const r = await fn(c); await c.query(`release savepoint ${s}`); return r; } catch (e) { await c.query(`rollback to savepoint ${s}`); throw e; } } };
+      const V = cargar('apps/web/lib/fotos-variantes.ts', { './db': baseP, './medios': medios });
+      const PG = cargar('apps/web/lib/datos/purgar.ts', { '../db': baseP, './mapa': mapaTs, '../mensajes-vecinos': { MENSAJES_DE: (p) => `select x.id from dm_messages x where x.sender_user_id = ${p}` },
+        '../medios': medios, '../fotos-variantes': V, '../fotos-privadas': cargar('apps/web/lib/fotos-privadas.ts', { './db': baseP, './medios': medios, './fotos-variantes': V }),
+        '../barrido-uno': cargar('apps/web/lib/barrido-uno.ts'), '../avisos': { avisar: async (u, tpl, v, o) => {
+          // Como avisos.ts: el de un Admin en FALLA no queda (false, una vez); con unaVez, a quien ya lo tiene no se le repite (true sin otro aviso).
+          if (FALLA.has(u)) { FALLA.delete(u); return false; }
+          const k = o?.unaVez ? `${o.unaVez}:${u}` : null;
+          if (k && tiene.has(k)) return true;
+          if (k) tiene.add(k);
+          avisos.push({ u, tpl, v, o }); return true;
+        } } });
+      const D4 = await cuenta('D4'), anchos = V.anchosDe(900);
+      const foto = async () => {
+        const id = crypto.randomUUID(), llave = `n/${id}.jpg`;
+        await q(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status) values ($1, 'user', $2::text, $3, $2::uuid, 'visible')`, [id, D4, `/medios/${llave}`]);
+        G.set(llave, JPG); for (const w of anchos) G.set(V.claveVariante(id, w), Buffer.from('webp'));
+        return { id, llave, suyas: () => [...G.keys()].filter((k) => k.includes(id)) };
+      };
+      const fA = await foto(), fB = await foto(), fC = await foto(), fD = await foto();
+      ROTA.add(V.claveVariante(fA.id, 320)); LEER_ROTA.add(fB.llave); SIEMPRE.add(fC.llave); SIEMPRE.add(fD.llave);
+      await q(`update users set delete_at = now() - interval '1 minute', delete_reason = 'priv' where id = $1`, [D4]);
+      const p4 = await PG.purgarCuenta(D4);
+      const fila = async (m) => q1(`select id::text, run_id::text as run, w, attempts, last_error, done_at is not null as hecha from media_deletions where media_id = $1`, [m]);
+      const [a1, b1] = [await fila(fA.id), await fila(fB.id)];
+      ok(p4.ok && anchos.includes(900) && a1?.w === 900 && a1.attempts === 1 && !a1.hecha && !G.has(fA.llave) && G.has(V.claveVariante(fA.id, 900)),
+        `el primer intento guarda el ancho de la maestra (900) en su fila antes de borrarla, aunque falle después con una variante (w ${a1?.w ?? 'nulo'}, ${a1?.attempts} intento; quedan ${fA.suyas().length} variantes)`);
+      ok(b1?.attempts === 1 && b1.w === null && !b1.hecha && /almacenamiento 503/.test(b1.last_error ?? '') && fB.suyas().length === 1 + anchos.length,
+        `un almacén que no contesta al leer la maestra no borra nada en ese intento: la foto y sus variantes siguen y el barrido la reintenta (${fB.suyas().length}/${1 + anchos.length}, «${b1?.last_error ?? ''}»)`);
+      LEER_ROTA.clear();
+      const re4 = await PG.sacarAnotadas([a1.id, b1.id]);
+      const [a2, b2] = [await fila(fA.id), await fila(fB.id)];
+      ok(re4.hechas === 2 && re4.fallidas === 0 && a2.hecha && b2.hecha && b2.w === 900 && !fA.suyas().length && !fB.suyas().length,
+        `el reintento con el ancho nulo saca también la variante del ancho de la maestra: la fila queda hecha sin nada de la persona en el almacén (quedan: ${[...fA.suyas(), ...fB.suyas()].join(', ') || 'nada'})`);
+      // (M2) Las que no salen (C y D, el almacén no las deja borrar). Un segundo Admin (en esta transacción) para ver lo de «a cada uno».
+      const N = (await q1(`select cfg_int('purga_foto_alerta_intentos') as n`)).n, ADM2 = await cuenta('ADM2');
+      await q(`insert into staff_members (user_id, role, status) values ($1, 'admin', 'active')`, [ADM2]);
+      const adm = (await q1(`select count(*)::int as n from staff_members where role = 'admin' and status = 'active'`)).n;
+      const [c1, d1] = [await fila(fC.id), await fila(fD.id)];
+      const alertaDe = async () => q1(`select a.id::text, a.notified_at is not null as avisada, a.closed_at is not null as cerrada, a.close_notified_at is not null as cierre, a.media_n as n,
+          (select count(*)::int from media_deletions d where d.alert_id = a.id) as fotos from media_deletion_alerts a where a.run_id = $1::bigint order by a.id desc limit 1`, [c1.run]);
+      // Una vuelta de alertarFotosAtascadas con lo que deja en el registro (console.error) y su error, si lanza.
+      const vuelta = async () => { const log = [], ce = console.error; console.error = (...a) => log.push(a.join(' '));
+        try { return { ...(await PG.alertarFotosAtascadas()), log }; } catch (e) { return { error: String(e.message), log }; } finally { console.error = ce; } };
+      const deA = (tpl, id) => avisos.filter((x) => x.tpl === tpl && x.o?.ref?.[1] === id);
+      await q(`update media_deletions set attempts = $2 - 1 where id = any ($1::bigint[])`, [[c1.id, d1.id], N]);
+      await vuelta();
+      const a0 = await alertaDe();
+      await q(`update media_deletions set attempts = $2 where id = any ($1::bigint[])`, [[c1.id, d1.id], N]);
+      await q('savepoint m4z');
+      await q(`update staff_members set status = 'paused' where role = 'admin' and status = 'active'`);
+      const vz = await vuelta(), az = await alertaDe();
+      await q('rollback to savepoint m4z');
+      ok(c1.run === d1.run && !a0 && az?.fotos === 2 && !az.avisada && !!vz.error && vz.log.some((l) => /no hay ningún Admin activo a quien avisar/.test(l)) && !deA('purga_fotos_atascadas', az.id).length,
+        `sin ningún Admin activo, la alerta no se marca como avisada y el registro lo dice (por debajo de ${N} intentos, ninguna alerta; «${(vz.log.find((l) => /Admin activo/.test(l)) ?? vz.error ?? 'no lanzó').slice(0, 90)}»)`);
+      FALLA.add(ADM2);
+      const v1 = await vuelta(), a1x = await alertaDe(), tras1 = deA('purga_fotos_atascadas', a1x?.id).length;
+      const v2 = await vuelta(), a2x = await alertaDe(), tras2 = deA('purga_fotos_atascadas', a1x?.id);
+      ok(adm >= 2 && !!v1.error && v1.log.some((l) => /1 de \d+ avisos al equipo no quedaron/.test(l)) && !a1x.avisada && tras1 === adm - 1 && !v2.error && a2x.id === a1x.id && a2x.avisada
+        && tras2.length === adm && new Set(tras2.map((x) => x.u)).size === adm && tras2.filter((x) => x.u === ADM2).length === 1,
+        `un Admin cuyo aviso no quedó: la alerta no se marca; la vuelta siguiente se lo manda solo a él, sin repetirlo a quien ya lo tenía (${tras1} y luego ${tras2.length} aviso(s) a ${adm} Admin(s))`);
+      ok(a2x.fotos === 2 && a2x.n === 2 && tras2.every((x) => x.v.fotos?.es === '2 fotos' && x.v.fotos?.en === '2 photos' && x.v.error === 'almacenamiento 503' && !JSON.stringify(x.v).includes(fC.id) && !JSON.stringify(x.v).includes(fD.id)
+          && x.v.intentos === String(N) && x.o.href === `/admin/usuarios/${D4}?tab=privacidad` && x.o.unaVez === `purga_fotos:${a2x.id}`),
+        `las dos fotos que no salen van en UNA alerta de su purga (un aviso por Admin con «${tras2[0]?.v.fotos?.es}», no uno por foto), con el enlace a su Privacidad y solo el código del último error («${tras2[0]?.v.error}», sin el texto del almacén)`);
+      await vuelta();
+      const pr = await PG.purgaDe(D4);
+      ok(deA('purga_fotos_atascadas', a2x.id).length === adm && pr?.fotosEsperan === 2 && pr.fotosAlerta === 2 && pr.fotosSinAviso === 0 && pr.fotosIntentos === N && /<Key>n\//.test(pr.fotosError ?? ''),
+        `Privacidad cuenta aparte las fotos de la alerta, con el texto completo del último error (solo ahí); otra vuelta no repite el aviso (esperan ${pr?.fotosEsperan}, en la alerta ${pr?.fotosAlerta})`);
+      SIEMPRE.delete(fC.llave);
+      await PG.sacarAnotadas([c1.id]); await vuelta();
+      const am = await alertaDe(), cierreAntes = deA('purga_fotos_salieron', am.id).length;
+      SIEMPRE.clear();
+      await PG.sacarAnotadas([d1.id]);
+      const vc = await vuelta(); await vuelta();
+      const ac = await alertaDe(), ce = deA('purga_fotos_salieron', ac.id), pr2 = await PG.purgaDe(D4);
+      ok(!am.cerrada && cierreAntes === 0 && ac.id === am.id && ac.cerrada && ac.cierre && vc.cerradas === 1 && ce.length === adm && new Set(ce.map((x) => x.u)).size === adm && ce.every((x) => x.v.fotos?.es === '2 fotos')
+        && deA('purga_fotos_atascadas', ac.id).length === adm && pr2?.fotosEsperan === 0 && pr2.fotosAlerta === 0 && !fC.suyas().length && !fD.suyas().length,
+        `la alerta sigue abierta mientras quede una foto y se cierra sola cuando sale la última: un solo aviso por Admin, y Privacidad ya no las cuenta (${ce.length} aviso(s) de cierre a ${adm} Admin(s))`);
+      // Dos corridas: una anterior, incompleta, con una foto que todavía espera (ok = false; la purga se repitió y la siguiente salió limpia).
+      const R0 = (await q1(`insert into purge_runs (user_id, city_id, delete_at, started_at, finished_at, tables_n, rows_n, pending_n, businesses_n, media_n, ok, is_test)
+          values ($1, 'hzl', now() - interval '2 hours', now() - interval '1 hour', now() - interval '1 hour', 1, 1, 1, 0, 1, false, true) returning id::text`, [D4])).id;
+      await q(`insert into media_deletions (run_id, url, w, attempts, last_error, next_at) values ($1, $2, 900, 2, 'almacenamiento 503: prueba fusion9b (la primera corrida)', now() + interval '1 day')`, [R0, `/medios/n/${crypto.randomUUID()}.jpg`]);
+      const pr3 = await PG.purgaDe(D4);
+      ok(pr3?.ok === true && pr3.fotosEsperan === 1 && pr3.fotosAlerta === 0 && pr3.fotos === p4.fotos + 1,
+        `Privacidad cuenta las fotos de TODAS las corridas de la cuenta: la que espera en la primera (incompleta) sale aunque la última esté limpia (esperan ${pr3?.fotosEsperan}, fotos ${pr3?.fotos})`);
+      await q('rollback to savepoint m4');
+    }
     if (parar('2b')) throw PARAR;
 
     // ── 3 · Las cifras ──
