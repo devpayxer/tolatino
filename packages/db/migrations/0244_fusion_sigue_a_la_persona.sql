@@ -26,6 +26,8 @@
 -- com_votes_antes con la misma firma: la app anterior no cambia a quién se sigue ni counted (su fusión no mueve seguidores ni toca los votos), así que
 -- con ella dan exactamente lo mismo que con la 0240. Su marcarUtil cuenta todas las marcas, como antes: una reseña de H que D marcó vuelve a contar
 -- la de D si alguien la marca con la app anterior, hasta la siguiente marca con la app nueva (solo durante el despliegue).
+-- Y la purga: si la app anterior purga una cuenta durante el despliegue, pone purged_at sin purgar sus fusionadas, y la app nueva ya no vuelve a
+-- leer esa cuenta: lo de sus fusionadas queda sin purgar (solo en esa ventana; LAUNCH «Fusión 0244: lo que dejó la tercera revisión de Fable»).
 -- Idempotente; nada se borra.
 begin;
 set local lock_timeout = '5s';
