@@ -8666,6 +8666,140 @@ const guardianes = {
     for (const f of codigo.filter((x) => /^apps\/web\/.*\.tsx?$/.test(x))) usos += (sinComent(f).match(/\b(?:uuid_o_nulo|entero_o_nulo)\(/g) ?? []).length;
     if (usos < 40) falla(G, "apps/web", 0, `esperaba al menos 40 usos de uuid_o_nulo / entero_o_nulo en las consultas (Colas, Auditorías, línea de tiempo, fotos); hallé ${usos}: ¿se revirtió el cambio?`);
   },
+  /* 29 nov (0257, LAUNCH 9b «Llaves de texto, lo que quedó fuera del punto (2)» (b)) · avisoPorReferenciaConIndice: la CLASE «una lectura de
+     notifications por su referencia (ref_kind, ref_id) sin un índice que la sirva». notifications es la tabla más grande de la base y solo tenía
+     índices por persona, por fecha y el de las campañas abiertas: el barrido de las cancelaciones (lib/evt-cambios.ts, «¿se cortó el aviso de este
+     cambio de fecha?» en CADA vuelta) y cada «¿ya se mandó el aviso de esto?» (yaAvisados, boletos, liquidación, certificado, despliegues, salud) la
+     recorrían entera: 102–107 ms y 92–100 ms con 2 M de avisos, lineal con la tabla (medido; con el índice, 0,5 ms y 0,03–0,05 ms). (1) Existe un
+     índice btree que empieza por (ref_kind, ref_id), sin «where» o con «where ref_kind is not null» (lo cumple `ref_kind = …` aunque el tipo llegue
+     como parámetro, también en el plan genérico), y ninguna migración posterior lo borra (indicesMigraciones). (2) Toda consulta de apps/web y de las
+     funciones VIVAS de la base (la última definición de cada una) que lee notifications (from / join; no un insert) y filtra por ref_kind o ref_id,
+     filtra por los DOS con «=» (solo por el tipo recorre todos los avisos de ese tipo), o es la de las campañas abiertas (`ref_kind = 'campaign'`
+     con `read_at is not null`: su índice de la 0138), o va acotada por la persona (`user_id =`: su índice). Al revés: alrevesAvisoPorReferencia. */
+  avisoPorReferenciaConIndice() {
+    const G = "avisoPorReferenciaConIndice", DM = "packages/db/migrations";
+    const idx = indicesMigraciones(DM).get("notifications") ?? [];
+    if (!idx.some((i) => i.metodo === "btree" && i.cols[0] === "ref_kind" && i.cols[1] === "ref_id" && (i.pred === null || i.pred === "ref_kind is not null")))
+      falla(G, DM, 0, "notifications no tiene un índice btree por (ref_kind, ref_id) (sin «where» o con «where ref_kind is not null»): cada «¿ya se mandó el aviso de esto?» y el barrido de los cambios de fecha recorren la tabla entera (92–107 ms con 2 M de avisos, lineal; 0257)");
+    const CLAVE = /^(where|join|left|right|inner|full|cross|on|order|group|limit|offset|union|for|returning|set|using|natural|lateral|as|and|or)$/i;
+    let vistas = 0;
+    // Una consulta (o una sentencia de una función): si lee notifications y la filtra por su referencia, ¿la sirve un índice?
+    const mirar = (f, t, base, donde) => {
+      for (const m of t.matchAll(/\b(from|join)\s+(?:public\.)?notifications\b(?:\s+(?:as\s+)?([a-z_]\w*))?/gi)) {
+        const al = m[2] && !CLAVE.test(m[2]) ? m[2] : null, p = al ? `\\b${al}\\.` : String.raw`(?<![\w.])`;
+        const col = (c, resto) => new RegExp(`${p}${c}\\s*${resto}`, "i");
+        const porTipo = col("ref_kind", "="), porId = col("ref_id", "=");
+        if (!porTipo.test(t) && !porId.test(t)) continue;
+        vistas++;
+        const lin = base + t.slice(0, m.index).split("\n").length - 1;
+        if (col("user_id", "=").test(t)) continue; // acotada por la persona: notifications_user_idx
+        if (col("ref_kind", String.raw`=\s*'campaign'`).test(t)) { if (!col("read_at", String.raw`is\s+not\s+null`).test(t)) falla(G, f, lin, `lee los avisos de una campaña sin «read_at is not null»${donde}: su índice (0138) es solo el de las abiertas; con «ref_kind = 'campaign'» sin él recorre los avisos de la campaña uno por uno en la tabla`); continue; }
+        if (!porTipo.test(t) || !porId.test(t)) falla(G, f, lin, `lee notifications por ${porTipo.test(t) ? "ref_kind sin ref_id" : "ref_id sin ref_kind"}${donde}: el índice es (ref_kind, ref_id) (0257); con una sola de las dos recorre todos los avisos de ese tipo o la tabla entera. Filtra por las dos con «=»`);
+      }
+    };
+    for (const f of codigo.filter((x) => /^apps\/web\/.*\.tsx?$/.test(x))) {
+      const t = sinComent(f);
+      for (const m of t.matchAll(/`[^`]*`/g)) if (/\bnotifications\b/i.test(m[0])) mirar(f, m[0], t.slice(0, m.index).split("\n").length, "");
+    }
+    // Las funciones vivas de la base: la última definición de cada una (por nombre); cada sentencia de su cuerpo, por separado.
+    const vivas = new Map();
+    for (const x of readdirSync(DM).filter((y) => /^\d{4}_.*\.sql$/.test(y)).sort()) {
+      const t = readFileSync(`${DM}/${x}`, "utf8").replace(/--.*$/gm, (c) => " ".repeat(c.length));
+      for (const m of t.matchAll(/\bcreate\s+(?:or\s+replace\s+)?function\s+(?:public\.)?(\w+)\s*\([\s\S]*?\$(\w*)\$([\s\S]*?)\$\2\$|\bdrop\s+function\s+(?:if\s+exists\s+)?(?:public\.)?(\w+)/gi)) {
+        if (m[4]) { vivas.delete(m[4].toLowerCase()); continue; }
+        vivas.set(m[1].toLowerCase(), { f: `${DM}/${x}`, cuerpo: m[3], lin: t.slice(0, m.index + m[0].length - m[3].length).split("\n").length });
+      }
+    }
+    for (const [n, v] of vivas) {
+      let ini = 0;
+      for (const s of v.cuerpo.split(";")) { if (/\bnotifications\b/i.test(s)) mirar(v.f, s, v.lin + v.cuerpo.slice(0, ini).split("\n").length - 1, `, en ${n}(…), su definición viva`); ini += s.length + 1; }
+    }
+    if (vistas < 8) falla(G, "apps/web", 0, `esperaba al menos 8 lecturas de notifications por su referencia (evt-cambios, boletos, liquidación, certificado, despliegues, salud, campañas…); vi ${vistas}: ¿se rompió la lectura de las consultas?`);
+  },
+  /* 29 nov (LAUNCH 9b «Llaves de texto, lo que quedó fuera del punto (2)» (a)) · plazoUnaVezPorConsulta: la CLASE «un valor de Configuración
+     (cfg_int) evaluado en cada fila de una lista que se ordena o se cuenta». cfg_int es plpgsql con un bloque de excepción (una subtransacción por
+     llamada); el plazo de Colas (slaCase) lo evaluaba una vez por caso abierto y por sitio (la columna, «Vencidos», el orden y las cuentas): con 3 400
+     abiertos la lista tardaba 100–158 ms (presupuesto de Super Admin: 80), el contador de la barra 42 ms en CADA página del Super Admin y «Tomar
+     siguiente» 44 ms; ahora 39–46, 6 y 5 ms, mismo orden y mismas cifras (medido). (1) slaCase (lib/colas.ts) pone cada valor de Configuración dentro
+     de «(select …)» (Postgres lo lee UNA vez por consulta) y, con `unido`, la cola «ticket» mide contra la columna h de esa unión; uneTicket une su
+     caso de Soporte por la llave primaria SOLO en una fila de esa cola («lateral … limit 1»: no se aplana en una unión por hash que leería
+     support_cases entera). (2) La lista de Colas (listaCasos: cuentas, total y página) y el contador de la barra (casosAbiertos) usan el plazo unido
+     con su unión en la MISMA consulta, nunca SLA_SQL (la subconsulta de slaSql por fila y sitio). (3) En apps/web, ningún «order by» lleva cfg_int /
+     cfgSql(…) fuera de «(select …)». Al revés: alrevesPlazoUnaVez. */
+  plazoUnaVezPorConsulta() {
+    const G = "plazoUnaVezPorConsulta", C = "apps/web/lib/colas.ts", A = "apps/web/lib/admin-colas.ts";
+    for (const f of [C, A]) if (!existsSync(f)) return falla(G, f, 0, "faltan las colas del Super Admin");
+    const c = sinComent(C), sl = (/export const slaCase = [\s\S]*?;\n/.exec(c) ?? [""])[0], un = (/export const uneTicket = [\s\S]*?;\n/.exec(c) ?? [""])[0];
+    if (!sl.includes("(v.slaCfg ? `(select ${cfg(v.slaCfg)})` : v.sla)") || sl.replace("`(select ${cfg(v.slaCfg)})`", "").includes("cfg(v.slaCfg)"))
+      falla(G, C, 0, "slaCase pone cada valor de Configuración dentro de «(select …)»: sin eso cfg_int (plpgsql con un bloque de excepción) corre una vez por caso abierto y por sitio (lista de Colas 100–158 ms con 3 400 abiertos; contador de la barra 42 ms)");
+    if (!sl.includes('k === "ticket" && unido ? `${unido}.h`')) falla(G, C, 0, "slaCase(cfg, unido): la cola «ticket» mide contra la columna h de la unión (uneTicket), no con la subconsulta de slaSql");
+    if (!un.includes("left join lateral (select greatest(extract(epoch from sct.sla_due_at - q.opened_at) / 3600.0, 0.1) as h from support_cases sct where q.queue = 'ticket' and sct.id = entero_o_nulo(q.subject_id) limit 1) ${a} on true"))
+      falla(G, C, 0, "uneTicket une el caso de Soporte de una fila de la cola «ticket» por su llave primaria, «lateral … limit 1», con la misma cuenta que slaSql (sla_due_at en horas, al menos 0,1): sin «q.queue = 'ticket'» busca en cada caso abierto; sin «lateral … limit 1» Postgres puede unir por hash y leer support_cases entera");
+    const a = sinComent(A);
+    if (!a.includes('const TK = "sla_tk", SLA_UNIDO = slaCase(cfgSql, TK), UNE_TICKET = uneTicket(TK);')) falla(G, A, 0, "admin-colas: SLA_UNIDO = slaCase(cfgSql, TK) y UNE_TICKET = uneTicket(TK) con el mismo alias");
+    for (const [fn, min] of [["listaCasos", 3], ["casosAbiertos", 1]]) {
+      const b = cuerpoFn(a, fn);
+      if (!b) { falla(G, A, 0, `falta ${fn}`); continue; }
+      if (/\$\{SLA_SQL\}/.test(b)) falla(G, A, 0, `${fn} usa SLA_SQL: la subconsulta del caso de Soporte corre en cada fila y en cada sitio del plazo; usa SLA_UNIDO con UNE_TICKET en la misma consulta`);
+      const qs = [...b.matchAll(/`[^`]*`/g)].map((m) => m[0]).filter((q) => q.includes("${SLA_UNIDO}"));
+      if (qs.length < min) falla(G, A, 0, `${fn}: esperaba ${min} consulta(s) con el plazo unido (SLA_UNIDO); hallé ${qs.length}`);
+      for (const q of qs) if (!/\bfrom queue_items q \$\{UNE_TICKET\}/.test(q)) falla(G, A, 0, `${fn}: una consulta con SLA_UNIDO sin «from queue_items q \${UNE_TICKET}» (sin la unión, sla_tk.h no existe o no es de esa fila)`);
+    }
+    // (3) Ningún «order by» de apps/web con cfg_int por fila.
+    for (const f of codigo.filter((x) => /^apps\/web\/.*\.tsx?$/.test(x))) {
+      const t = sinComent(f);
+      for (const m of t.matchAll(/`[^`]*`/g)) {
+        for (const o of m[0].matchAll(/\border\s+by\b/gi)) {
+          // El «order by» hasta su limit / offset / for update, o hasta el paréntesis que cierra la consulta donde está (una subconsulta), o el final.
+          const resto = m[0].slice(o.index);
+          let fin = resto.length;
+          for (let k = 0, d = 0; k < resto.length; k++) {
+            if (resto[k] === "(") d++;
+            else if (resto[k] === ")") { if (!d) { fin = k; break; } d--; }
+            else if (!d && /^(?:limit|offset|for\s+update|for\s+share)\b/i.test(resto.slice(k)) && !/\w/.test(resto[k - 1] ?? " ")) { fin = k; break; }
+          }
+          const seg = resto.slice(0, fin);
+          for (const x of seg.matchAll(/\bcfg_int\s*\(|\$\{\s*cfgSql\s*\(/g)) {
+            if (/\(\s*select\s+$/i.test(seg.slice(0, x.index))) continue;
+            falla(G, f, t.slice(0, m.index + o.index + x.index).split("\n").length, `«order by» con un valor de Configuración por fila («${seg.slice(x.index, x.index + 40).replace(/\s+/g, " ")}…»): cfg_int corre una vez por fila que se ordena; ponlo dentro de «(select …)» (una vez por consulta)`);
+          }
+        }
+      }
+    }
+  },
+  /* 29 nov (LAUNCH 9b «Llaves de texto 0255: lo que dejó la revisión de Fable», (1)) · reporteAPersonaQueExiste: la CLASE «un reporte a una persona
+     que no existe llega al insert». content_reports.target_id es texto (sin llave foránea), pero el disparador de las cifras de la persona
+     (content_reports_user_stats → user_stats_refresh) escribe user_stats_cache, cuya llave foránea a users tumba el insert con un uuid bien escrito que
+     no es de nadie (desde la 0159): quien reporta vería un error en vez de un mensaje. (1) El único sitio que reporta a una persona es
+     lib/moderacion.ts › reportar: valida la forma exacta (uuid en minúsculas, la de id::text) y, DENTRO de su transacción y ANTES del insert, busca a
+     la persona (users con su perfil de la Comunidad); si no está, «Eso ya no está.» / «That is gone.». (2) Ningún otro insert en content_reports de
+     apps/web puede llevar target_kind 'user': escribe un tipo literal que no es 'user', o lo recibe validado (reportar-contenido: «post» o «job», que su
+     acción comprueba). com5d lo prueba contra el servidor (un uuid de nadie y el de una persona real en mayúsculas: el mensaje, y nada queda). Al
+     revés: alrevesReportePersona. */
+  reporteAPersonaQueExiste() {
+    const G = "reporteAPersonaQueExiste", M = "apps/web/lib/moderacion.ts", RC = "apps/web/lib/reportar-contenido.ts", RA = "apps/web/app/(app)/n/[id]/acciones-reportar.ts";
+    if (!existsSync(M)) return falla(G, M, 0, "falta lib/moderacion.ts (reportar)");
+    const t = sinComent(M), b = cuerpoFn(t, "reportar"), NO = 'no("Eso ya no está.", "That is gone.")';
+    if (!/\bUUID = \/\^\[0-9a-f\]\{8\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{12\}\$\/(?![a-z])/.test(t)) falla(G, M, 0, "UUID valida la forma exacta de id::text (minúsculas, con guiones, anclada): otra forma deja pasar un uuid que no casa con las cifras ni con el nombre de la persona");
+    if (!b.includes(`if (que === "user" ? !UUID.test(id) : !ID.test(id)) return ${NO};`)) falla(G, M, 0, "reportar valida el id antes de nada (una persona: UUID; lo demás: un número) y si no, «Eso ya no está.»");
+    const busca = b.search(/from users u join community_profiles cp on cp\.user_id = u\.id\s+where u\.id = \$2\b/), sin = b.indexOf(`if (!t) return ${NO};`), ins = b.indexOf("insert into content_reports"), abre = b.indexOf("await tx(");
+    if (busca < 0 || sin < 0 || ins < 0 || abre < 0 || !(abre < busca && busca < sin && sin < ins))
+      falla(G, M, 0, "reportar busca a la persona (users con su perfil, «where u.id = $2») dentro de su transacción y, si no está, devuelve «Eso ya no está.» ANTES del insert: un uuid de nadie llega al disparador de las cifras y la llave foránea de user_stats_cache tumba el reporte con un error");
+    // (2) Los demás inserts: un tipo literal que no es 'user', o el de reportar-contenido (post / job, validado en su acción).
+    let vistos = 0;
+    for (const f of codigo.filter((x) => /^apps\/web\/.*\.tsx?$/.test(x))) {
+      const s = sinComent(f);
+      for (const m of s.matchAll(/insert into content_reports\s*\(\s*target_kind\b[^)]*\)\s*(?:values\s*\(|select\s+)\s*([^,\s]+)/gi)) {
+        vistos++;
+        const v = m[1], lin = s.slice(0, m.index).split("\n").length;
+        if (/^'[a-z_]+'$/.test(v)) { if (v === "'user'") falla(G, f, lin, "un reporte a una persona fuera de lib/moderacion.ts › reportar: solo ahí se comprueba que la persona existe antes de guardar"); continue; }
+        if (f === M) continue;
+        if (f === RC && existsSync(RA) && /if \(kind !== "post" && kind !== "job"\) return/.test(sinComent(RA))) continue;
+        falla(G, f, lin, `un insert en content_reports con el tipo de objetivo de fuera (${v}): si puede ser 'user', una persona que no existe tumba el reporte (llave foránea de user_stats_cache); escribe el tipo literal o valídalo antes`);
+      }
+    }
+    if (vistos < 6) falla(G, "apps/web", 0, `esperaba al menos 6 inserts en content_reports (reportar, reseñas, chats, mensajes, vacantes, la fusión); vi ${vistos}: ¿se rompió la lectura?`);
+  },
   /* 29 nov (LAUNCH 9q «0249: lo que queda» (1), 0253) · avisoFalloEspaciado: la CLASE «un aviso debido que no queda se reintenta en cada vuelta del
      barrido, sin espaciar» (la que la 0236 cerró en el «cambia la tarjeta» y la 0247 en el aviso de una verificación). Desde la 0251 los avisos de lo que dejó
      un «no» (cobro-fuera › avisarFallo, offsession_charges 'applied') y los de la espera del plan por la cuenta de cobro del negocio (planes › avisosPlan,

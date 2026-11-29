@@ -3098,6 +3098,9 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       decisión del fundador).
       **22 nov, avance (sigue abierta):** la 0211 lleva `set local lock_timeout = '3s'`: con 2 M de filas de `contact_taps` la tabla queda tomada 125–150 ms (en caché); con otra sesión leyendo falla a los 3 s sin aplicar nada. Falta la medida en frío, qué hace `deploy.sh` cuando una migración falla por ese tope, y la decisión sobre la vía fuera de transacción.
       **26 nov, hecho por Opus (sigue abierta por la decisión del fundador y la medida en frío):** guardián `migracionConTope`: desde la 0227, toda migración que toca una tabla grande (21, con la carga de 1M, las dos medidas con 2 M y los libros de pedidos, cobros y auditoría; la lista en fase9-apertura.md §3.5) lleva después de `begin;` `set local lock_timeout` (≤ 10 s) y `set local statement_timeout` (≤ 5 min). Qué hace el despliegue cuando choca: `migrar.sh` reintenta 3 veces cada 20 s (solo `lock_timeout` y solo un archivo con su transacción; nada queda aplicado), y si sigue ocupada se detiene diciendo el archivo y «lock_timeout»: en el sandbox la app no se cambia y `tolatino-sync` lo reintenta a los 15 min; en producción el azul/verde anota «fallo» con ese motivo, abre `migracion-mala` y sigue la versión anterior. Probado contra Postgres 16 (`migrar.test.sh` 24/24: tabla ocupada 30 s → falla en segundos en 2 intentos sin aplicar nada; ocupada 1,5 s → entra al reintento; `statement_timeout` → no se reintenta). `migracionConTransaccion` sin tocar. **Queda:** la decisión del fundador sobre `create index concurrently` fuera de transacción (REVISION, con recomendación) y la medida en frío.
+      **29 nov (0252 y 0257):** con la tabla llena, en producción van con `create index concurrently` (fuera de la transacción), no como las
+      migraciones los crean aquí: `notifications_ref_idx` (0257: 2,8 s con 2 M de avisos, que es lo que esperan las escrituras de avisos) y
+      `audit_entries_at_idx` (0252: ~1 s con 1,5 M de auditorías). En la fase 9 las dos tablas nacen vacías.
 - [x] **→ 9u** · **(Hecho el 23 nov: la carrera de la purga cerrada —`fotosFuera` lee el ancho de la maestra con `anchoDeMaestra` antes de borrarla, así la variante de ese ancho que el barrido guarda en ese momento también sale; `fot9uprivadas` la ve roja sin el arreglo («quedan: 900»)—; el 404 único de las seis rutas del almacén privado (Mensajes, ayuda, entrega, reclamo, destino privado, revisión) va con «private, no-store» y el reclamo ya no arma 404 a mano; guardián `almacenPrivadoSinQuinientos` (cada ruta que lee del almacén privado anotada con su respuesta sin archivo, ninguna lo lee por su cuenta, cada `abrirObjeto` mira su null), al revés `alrevesAlmacenPrivado` 17/17; punta a punta `msg9t`, `ayu4m`, `neg9n`, `rec1j` y ahora `rev9u` (destino privado): 404 privado al dueño y lo mismo de siempre al ajeno.)** **Un archivo que falta en el almacén con la fila viva da 500** en las rutas de fotos privadas (Mensajes, ayuda, entrega, reclamo): que dé
       404. Y una carrera estrecha: si una cuenta se purga mientras el barrido genera una variante de ancho nulo, puede quedar un archivo privado huérfano
       que nadie sirve (cerrarla pide tocar `datos/purgar.ts`).
@@ -4251,13 +4254,20 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       nunca bajo un «or», y sobre la tabla sondeada (tipo «llave») o sobre la ventana de una consulta que agrupa (tipo «ventana»); una copia sin ella
       falla. Y `user_stats_refresh` sin «or» entre tipos, fijado; `apelacionOtraPersona` mira la `appeals_antes` viva (leía la de la 0100, reemplazada
       tres veces). Al revés: alrevesLlaveSinTexto, 35/35 (y alreves5d / alreves6a rompen ahora la 0255).
-- [ ] **→ 9b** · **Llaves de texto 0255: lo que dejó la revisión de Fable (29 nov; aprobada, sube sin esto).** Comparada la versión vieja
+- [x] **→ 9b** · **Llaves de texto 0255: lo que dejó la revisión de Fable (29 nov; aprobada, sube sin esto).** Comparada la versión vieja
       contra la nueva en una base con estados fabricados: 19 057 intentos de apelación (0 distintas), 388 personas en sus cifras (0 distintas). Hecho:
       el `-- compatible:` de la 0255 nombra el uuid escrito de otra forma. Queda: (1) un reporte a persona con un uuid canónico que no es de nadie
       tumba el insert por la llave foránea de `user_stats_cache` (ya pasaba con la 0159): mirar si la app valida ese id antes de reportar y, si no,
       validarlo; (2) `llaveSinTexto` no caza `::varchar(36)`, `(p.id)::text`, `= coalesce(…)` / `nullif(…)` / `(x.t)`, `is not distinct from`, `like`
       ni `p.id || ''` (ninguno existe hoy; ampliar la expresión con su caso al revés); (3) la lectura de definiciones de la base toma mal una función
       cuyo cuerpo va entre comillas simples (solo afecta a qué se mira).
+      _hecho (29 nov, Opus) (1):_ la app ya lo validaba, y ahora queda fijado. El único sitio que reporta a una persona es `lib/moderacion.ts › reportar`:
+      exige la forma exacta del uuid (minúsculas, la de `id::text`; uno en mayúsculas no casaría con sus cifras ni con su nombre en Colas) y, dentro de su
+      transacción y antes del insert, busca a la persona (users con su perfil de la Comunidad); si no está, «Eso ya no está.» / «That is gone.». Los demás
+      inserts en `content_reports` escriben un tipo literal que no es 'user' o lo reciben validado (novedades y vacantes: «post» o «job»). Sin cambio en la
+      app ni en la base. Guardián `reporteAPersonaQueExiste` (al revés `alrevesReportePersona`, 9/9); `com5d` repite la llamada real de «Enviar reporte»
+      con un uuid de nadie y con el de una persona real en mayúsculas: el servidor dice el mensaje ES/EN y nada queda (ni reporte, ni caso, ni silencio, ni
+      cifras). (2) y (3) siguen en la línea «Llaves de texto, lo que queda tras la 0257» (abajo).
 
 - [x] **→ 9b** · **Las pruebas al revés que vigilan `refs/remotes/origin/pruebas` salen rojas en falso si otra sesión sube a mitad (29 nov, visto dos
       veces).** `alrevesDespliegue` y `alreves5d` salieron rojas porque la referencia compartida pasó de ffd5c6c a 42b4ae2 durante su corrida (una
@@ -4298,13 +4308,18 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       (si fuera menor, la guardia no actuaría en silencio: `refs9z` lo diría en rojo). (d) `refs9z` y `alrevesRefsAjenas` sin duración medida en el CI: la
       primera corrida de `main` las corrige al regenerar `reparto-alreves.json`.
 
-- [ ] **→ 9b** · **Llaves de texto, lo que quedó de la 0255 (29 nov, Opus):** (a) `llaveSinTexto` no ve la forma texto-primero con la tabla sondeada
+- [x] **→ 9b** · **Llaves de texto, lo que quedó de la 0255 (29 nov, Opus):** (a) `llaveSinTexto` no ve la forma texto-primero con la tabla sondeada
       (`a.actor_id = u.id::text` cuando Postgres busca u): no se distingue de la buena (la que recorre la llave y busca por el índice del texto) sin saber
       qué lado recorre; se ve al medir. Tampoco mira SQL dinámico (`execute format(…)`) ni los `do $$` de las migraciones (corren una vez). (b) El «or»
       entre tipos de objetivo sobre una columna polimórfica (lo que pesaba en `user_stats_refresh`) solo lo fija el guardián en esa función:
       `datos_purga_pendiente` (0235) tiene la misma forma; visto, NO medido (corre en la purga de una persona). (c) No se sembraron los 5 M de comentarios
       (disco): antes el costo era lineal con la tabla; después no depende de ella.
-- [ ] **→ 9b** · **Llaves de texto, lo que quedó fuera del punto (2) (29 nov, Sonnet):** (a) Colas queda en 100–170 ms con 3 400 abiertos (presupuesto de
+      _hecho (29 nov, Opus) (b):_ medido, NO pesa. Con 1 M de traducciones y 400 mil fotos (base desechable, EXPLAIN ANALYZE, BUFFERS), las dos consultas con
+      «or» de `datos_purga_pendiente` ya van por índice desde la 0235 («= any (array(…))»: un BitmapOr, una búsqueda por tipo): traducciones 0,25 ms (124
+      páginas), fotos 1,7 ms (1 170 páginas: las 1 087 de la persona); con el plan genérico, igual (0,2 ms). La función entera, 9 ms en caliente. Lo que pesaba
+      en `user_stats_refresh` era «in (select …)» dentro del «or» (subplan con hash: no entra en el índice), que `purgaYFusionConIndice` ya prohíbe en esta
+      función. Sin cambio, así que no hubo versión nueva que comparar fila por fila. (a) y (c) siguen en la línea «Llaves de texto, lo que queda tras la 0257».
+- [x] **→ 9b** · **Llaves de texto, lo que quedó fuera del punto (2) (29 nov, Sonnet):** (a) Colas queda en 100–170 ms con 3 400 abiertos (presupuesto de
       Super Admin: 80): ordenar los abiertos por plazo evalúa `cfg_int` por fila y la subconsulta del ticket; un plazo ya calculado por caso (o el orden
       con el índice) lo baja; medir con `scripts/carga` cuando haya un generador de colas. (b) `notifications` no tiene índice por `(ref_kind, ref_id)` salvo
       el de campañas: `evt-cambios.ts:416` (`not exists … n.ref_kind = 'evt_cambio' and n.ref_id = x.id::text`) recorre la tabla más grande de la base en
@@ -4312,6 +4327,35 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       (disco): (D) y (B) con `com_comments` son lineales con la tabla; `scripts/carga/comunidad-1m.mjs` no crea auditorías ni colas: los generadores nuevos
       de esta medida no quedaron en el repo (eran SQL de una vez); si se quiere repetir en el CI, un `colas-1m.mjs`. (d) El índice `audit_entries_at_idx`
       va a la lista de 9o «Índices sobre tablas grandes en producción» (vía `concurrently` con la tabla llena).
+      _hecho (29 nov, Opus) (a), (b) y (d):_ (a) medido con el código real (`listaCasos` de HEAD y del árbol, cargados con `cargarApp` contra una base
+      desechable con 3 419 casos abiertos, 400 de Soporte; mediana de 6): la lista (cuentas + total + página) 95–100 → 40–46 ms; con «Vencidos» 151–158 → 40
+      ms; página 3, 108–122 → 39 ms; solo «ticket», 51–76 → 24 ms; el contador de la barra (`casosAbiertos`, en CADA página del Super Admin) 42 → 6 ms;
+      «Tomar siguiente» 44 → 5 ms. Mismo orden, mismo estado de cada caso y mismas cifras (las 4 vistas comparadas caso por caso; total 3 419 y vencidos 2 453
+      antes y después). La causa era cfg_int (plpgsql con un bloque de excepción: una subtransacción por llamada) en cada caso y en cada sitio del plazo: solo
+      las cuentas, 37 ms; la subconsulta del ticket pesaba 1,2 ms (408 búsquedas por la llave). `slaCase` pone cada valor de Configuración dentro de
+      «(select …)» (una vez por consulta; también lo aprovechan Confianza, «Tomar siguiente», la Analítica y el reporte diario) y la lista, sus cuentas y el
+      contador miden «ticket» con `uneTicket` (lateral por la llave primaria, solo en una fila de esa cola, una vez por fila). Guardián
+      `plazoUnaVezPorConsulta` (al revés `alrevesPlazoUnaVez`, 14/14). (b) migración **0257**: `notifications_ref_idx (ref_kind, ref_id) where ref_kind is
+      not null`. Con 2 M de avisos: el barrido de los cambios de fecha, 102–107 ms (43 mil páginas: todos los avisos, en paralelo) → 0,5 ms (140 páginas);
+      cada «¿ya se mandó?» (yaAvisados, boletos, liquidación, certificado, despliegues, salud), 92–100 ms → 0,03–0,07 ms; 29 MB, 2,8 s en construirse. Un
+      «where ref_kind <> 'campaign'» medía 24 MB, pero con el tipo como parámetro (yaAvisados) el plan genérico no lo usa. Guardián
+      `avisoPorReferenciaConIndice` (apps/web y las funciones vivas de la base; al revés `alrevesAvisoPorReferencia`, 14/14). (d) `audit_entries_at_idx`
+      (0252) y `notifications_ref_idx` (0257) quedan en 9o «Índices sobre tablas grandes en producción». Corrieron aquí `adm9n3`, `sop7b`, `adm5i`,
+      `evt6e`, `evt6f`, `datos9d` y `com5d` (en verde; com5d con el caso nuevo de la revisión de Fable, las demás sin tocar). (c) sigue en la línea de abajo.
+- [ ] **→ 9b** · **0257: lo que dejó la revisión de Fable (29 nov; aprobada, sube sin esto).** Comparadas las colas vieja y nueva en 72
+      combinaciones (48 712 filas, idénticas byte a byte) y los planes de todas las lecturas por referencia con plan genérico (todas por
+      `notifications_ref_idx`). Queda: (1) `avisoPorReferenciaConIndice` exime una consulta con `user_id =` en cualquier sitio de la consulta (si
+      `notifications` va sin alias, el de otra tabla la exime) y no ve `ref_kind in (…)`; (2) `plazoUnaVezPorConsulta` (3) no caza un `cfgSql('k')`
+      guardado en una constante e interpolado en el `order by`; (3) un ticket sin caso tiene plazo NULL y sale primero en su nivel (heredado).
+
+- [ ] **→ 9b** · **Llaves de texto, lo que queda tras la 0257 (29 nov, Opus):** (1) de la revisión de Fable de la 0255: `llaveSinTexto` no caza
+      `::varchar(36)`, `(p.id)::text`, `= coalesce(…)` / `nullif(…)` / `(x.t)`, `is not distinct from`, `like` ni `p.id || ''` (ninguno existe hoy), y la
+      lectura de definiciones de la base toma mal una función cuyo cuerpo va entre comillas simples; (2) de la 0255: la forma texto-primero con la tabla
+      sondeada (se ve al medir), el SQL dinámico (`execute format(…)`) y los `do $$` (tampoco los mira `avisoPorReferenciaConIndice`), y los 5 M de
+      comentarios sin sembrar; (3) los generadores de esta medida no quedaron en el repo (SQL de una vez, como los de antes): un `colas-1m.mjs` si se quiere en
+      el CI; (4) Colas: la página sigue en 15–30 ms porque une negocios, personas, recomendaciones y cambios sensibles de TODOS los casos abiertos antes de
+      ordenar (pedir primero los 50 ids de la página y unir solo esos la bajaría); no se midió con 1 M de personas (con 388, la unión con users de los
+      cambios sensibles va por hash); (5) con este cambio, las 9 vistas de dispositivos y la punta a punta entera solo corren en el CI.
 - [x] **→ 9b** · **Fusión 0244: lo que dejó la tercera revisión de Fable (29 nov, de 922ff2d; sube sin esto):** (M1) el reporte «coi» que abre sola la reseña del dueño a su negocio que se quedó en la fusionada va a nombre de quien aprobó la fusión: no da puntos ni avisa, pero cuenta en su cupo personal de 10 reportes al día (`reportar-contenido.ts:14`, `moderacion.ts:52`) y sale como suyo en su archivo y en la cola («reportó: …»): una marca de origen (`by_system`) que esos conteos excluyan. (M2) la purga borra del almacén las fotos de cada fusionada ANTES de la transacción (`purgar.ts` ~153-158), como ya hacía con la cuenta principal: si la persona restaura su cuenta entre la comprobación previa y el candado, pierde también las fotos de sus fusionadas sin purga: repetir «sigue vencida» justo antes de `fotosFuera` o borrar del almacén después del commit con lista guardada. (M3) se neutraliza lo que D le dio a lo de H (votos `counted = false`, «útil»), no lo que H le dio a lo de D que se quedó en la fusionada: el mismo tratamiento en sentido inverso. (M4) lo guardado por el teléfono de la fusionada (`otp_codes`) no entra en su purga (la fusión vacía su teléfono; no se puede purgar por un número que pudo quedar libre): depende de la retención propia (7 días); decirlo en la ayuda o purgar por el teléfono anotado en la fusión. (M5, ventana del despliegue) la app anterior que purga una cuenta durante el despliegue no purga sus fusionadas y la nueva ya no la vuelve a leer: un barrido de «purgadas con fusionadas sin purgar» lo cerraría (dicho en el `-- compatible:` de la 0244). Y la transacción de la purga ahora es (1 + fusionadas) cuentas: no se midió con una fusionada grande. M5 y la medida siguen en la línea de abajo.
       _hecho (29 nov, Opus):_ migración **0246**. (M1) `content_reports.by_system` (boolean, falso por omisión): el «coi» de la fusión lo lleva en
       verdadero (reporter_user_id sigue siendo quien la aplicó: no puede quedar vacía y deja rastro); los tres cupos que cuentan reportes de una persona

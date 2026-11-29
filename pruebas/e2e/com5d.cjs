@@ -260,6 +260,9 @@ const saludImg = () => { try { return JSON.parse(execSync(`curl -s -m 3 localhos
 
   // ── 12 · Reportar a una persona → el admin B la silencia → Publicar dice hasta cuándo y por qué ──
   const r6 = rp[5].p;
+  // 29 nov (0257) · La llamada de «Enviar reporte» se guarda para repetirla con una persona que no existe (abajo).
+  const acciones = [];
+  r6.on('request', (r) => { const a = r.headers()['next-action']; if (a && r.method() === 'POST') acciones.push({ url: r.url(), a, body: r.postData() || '' }); });
   await r6.goto(B + '/comunidad/v/' + RM); await r6.locator('[data-screen-label="APP-COM-VECINO · perfil"]').waitFor();
   await clic(r6.getByRole('button', { name: 'Opciones' })); await clic(dlg(r6).getByText('Reportar a Moisés', { exact: true }));
   await clic(dlg(r6).getByText('Insulto o acoso', { exact: true })); await r6.screenshot({ path: OUT + 'c5d-reportar-persona-m.png' });
@@ -268,6 +271,26 @@ const saludImg = () => { try { return JSON.parse(execSync(`curl -s -m 3 localhos
   ok(sql(`select count(*) from user_blocks where user_id = '${rp[5].id}' and target_user_id = '${RM}' and kind = 'mute' and removed_at is null`) === '1', 'queda silenciada para quien reporta');
   const QU = sql(`select id from queue_items where queue = 'repUsr' and subject_kind = 'user' and subject_id = '${RM}' and status = 'open'`);
   ok(!!QU && sql(`select priority from queue_items where id = ${QU}`) === 'alta', 'caso en «Reportes de usuario» (acoso con prioridad)');
+  // 29 nov (LAUNCH 9b «Llaves de texto 0255: lo que dejó la revisión de Fable», (1)) · Un reporte a una persona con un uuid bien escrito que no es de
+  // nadie: el servidor lo rechaza ANTES de guardar (lib/moderacion.ts › reportar busca a la persona; sin eso el disparador de las cifras de la persona
+  // tumbaba el insert por la llave de user_stats_cache) y dice «Eso ya no está.» ES/EN. Y el de un uuid real escrito en mayúsculas, igual (no es la
+  // forma de id::text: no casaría con sus cifras ni con su nombre en Colas). Nada queda: ni reporte, ni caso, ni cifras, ni silencio.
+  {
+    const cap = [...acciones].reverse().find((x) => x.body.includes(RM) && x.body.includes('"user"'));
+    ok(!!cap, 'se guardó la llamada de «Enviar reporte» a una persona');
+    const NADIE = require('crypto').randomUUID(), MAYUS = RM.toUpperCase();
+    const antes = sql(`select count(*) from content_reports where reporter_user_id = '${rp[5].id}'`);
+    // Lo que hay de esa persona (sin distinguir mayúsculas): reportes, casos, el silencio de quien reporta y su fila de cifras.
+    const huella = (id) => sql(`select (select count(*) from content_reports where lower(target_id) = lower('${id}')) || '|' || (select count(*) from queue_items where subject_kind = 'user' and lower(subject_id) = lower('${id}'))
+      || '|' || (select count(*) from user_blocks where user_id = '${rp[5].id}' and target_user_id::text = lower('${id}')) || '|' || (select count(*) || ':' || coalesce(max(reportes), -1) from user_stats_cache where user_id::text = lower('${id}'))`);
+    for (const [id, que] of [[NADIE, 'un uuid que no es de nadie'], [MAYUS, 'el uuid de una persona real en mayúsculas']]) {
+      const h0 = huella(id);
+      const r = await (await r6.context().request.post(cap.url, { headers: { 'next-action': cap.a, 'content-type': 'text/plain;charset=UTF-8', origin: B, accept: 'text/x-component' }, data: cap.body.split(RM).join(id) })).text();
+      ok(/"ok":false/.test(r) && /Eso ya no está\./.test(r) && /That is gone\./.test(r), `reportar ${que}: el servidor dice «Eso ya no está.» / «That is gone.» (no un error)`);
+      ok(huella(id) === h0 && (id !== NADIE || h0 === '0|0|0|0:-1'), `reportar ${que}: no queda nada nuevo (ni reporte, ni caso, ni silencio, ni cifras: ${h0} → ${huella(id)})`);
+    }
+    ok(sql(`select count(*) from content_reports where reporter_user_id = '${rp[5].id}'`) === antes, 'quien reporta no suma reportes por esos dos intentos');
+  }
   await adB.goto(B + '/admin/colas?caso=' + QU); await adB.getByText('REPORTES DE VECINOS').waitFor();
   await adB.screenshot({ path: OUT + 'c5d-colas-repusr-d.png', fullPage: true });
   await clic(adB.getByRole('button', { name: 'Sancionar' })); await clic(adB.getByText(/^Silencio 7 días · /)); await clic(adB.getByText('Primera vez', { exact: true }));

@@ -5,7 +5,7 @@ const MOTIVO_CHAT: Record<string, string> = { spam: "Spam o publicidad", off: "O
 export const MOTIVO_DM: Record<string, string> = { acoso: "Acoso o amenazas", spam: "Spam o ventas", priv: "Pide o comparte datos privados", otro: "Otra cosa" };
 import type { Staff } from "./admin";
 import { INCIDENTE_SQL, UMBRAL_NOCHE } from "./noche-vigilar";
-import { AYUDA_DE, COLAS, MOTIVO_RESENA, ORDEN_COLAS, espera, slaCase, type ClaveCola, type Cola } from "./colas";
+import { AYUDA_DE, COLAS, MOTIVO_RESENA, ORDEN_COLAS, espera, slaCase, uneTicket, type ClaveCola, type Cola } from "./colas";
 import { cfgSql, valor, valores } from "./config";
 import { APELABLE, MOTIVO_REP, REGLA_L, type Apelable } from "./moderacion-comun";
 import { db } from "./db";
@@ -21,6 +21,9 @@ export function colasVisibles(s: Staff): Cola[] {
   return s.puede("colas", "ver") ? ORDEN_COLAS.filter((k) => s.colas.includes(k)) : [];
 }
 export const SLA_SQL = slaCase(cfgSql);
+/* 29 nov · La lista, sus cuentas y el contador de la barra recorren TODOS los casos abiertos: el plazo de «ticket» va por la unión (uneTicket, una vez
+   por fila) y no por la subconsulta de SLA_SQL en cada sitio donde se evalúa (la columna, «Vencidos», el orden). Guardián plazoUnaVezPorConsulta. */
+const TK = "sla_tk", SLA_UNIDO = slaCase(cfgSql, TK), UNE_TICKET = uneTicket(TK);
 /* El plazo de cada cola en horas (Configuración › Colas, 9n), para lo que se dice en pantalla. */
 export async function slasColas(): Promise<Record<Cola, number>> {
   const claves = [...new Set(Object.values(COLAS).map((x) => x.slaCfg).filter((k): k is ClaveCola => !!k))];
@@ -42,16 +45,16 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
   const colas = f.cola && vis.includes(f.cola) ? [f.cola] : vis;
   if (!colas.length) return { casos: [] as CasoLista[], conteo: {} as Record<string, number>, vencidos: 0, total: 0, hay: 0, pag: 1, porPagina: CASOS_POR_PAGINA };
   const cuentas = (await db().query<{ queue: Cola; n: number; late: number }>(
-    `select q.queue, count(*)::int as n, count(*) filter (where extract(epoch from now() - q.opened_at) / (${SLA_SQL} * 3600) >= 1)::int as late
-       from queue_items q where q.status = 'open' and q.queue = any($1::text[]) and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[])) group by q.queue`,
+    `select q.queue, count(*)::int as n, count(*) filter (where extract(epoch from now() - q.opened_at) / (${SLA_UNIDO} * 3600) >= 1)::int as late
+       from queue_items q ${UNE_TICKET} where q.status = 'open' and q.queue = any($1::text[]) and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[])) group by q.queue`,
     [vis, s.cities])).rows;
   const conteo: Record<string, number> = {};
   let vencidos = 0, total = 0;
   for (const c of cuentas) { conteo[c.queue] = c.n; vencidos += c.late; total += c.n; }
   const hay = await db().query<{ n: number }>(
-    `select count(*)::int as n from queue_items q
+    `select count(*)::int as n from queue_items q ${UNE_TICKET}
       where q.status = 'open' and q.queue = any($1::text[]) and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[]))
-        and (not $3::boolean or q.assigned_to = $5) and (not $4::boolean or q.assigned_to is null) and (not $6::boolean or extract(epoch from now() - q.opened_at) / (${SLA_SQL} * 3600) >= 1)`,
+        and (not $3::boolean or q.assigned_to = $5) and (not $4::boolean or q.assigned_to is null) and (not $6::boolean or extract(epoch from now() - q.opened_at) / (${SLA_UNIDO} * 3600) >= 1)`,
     [colas, s.cities, !!f.mios, !!f.sinAsignar, s.id, !!f.vencidos]);
   const nHay = hay.rows[0]?.n ?? 0;
   const pag = Math.min(Math.max(1, Math.floor(f.pag ?? 1) || 1), Math.max(1, Math.ceil(nHay / CASOS_POR_PAGINA)));
@@ -101,9 +104,9 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
             (select case when e.pending_status = 'review' then 'cambio' else 'nuevo' end || '|' || (e.title->>'es') from events e where q.queue = 'evt' and e.id = entero_o_nulo(q.subject_id)) as evt,
             (select sc.number || '|' || sc.topic || '|' || coalesce((select left(m.body, 80) from support_messages m where m.case_id = sc.id and m.sender = 'user' and m.hidden_at is null order by m.at, m.id limit 1), '')
                from support_cases sc where q.queue = 'ticket' and sc.id = entero_o_nulo(q.subject_id)) as tk,
-            ${SLA_SQL} as sla_h,
+            ${SLA_UNIDO} as sla_h,
             (select i.kind || '|' || coalesce(o.number, '') || '|' || (i.note->>'es') from delivery_incidents i left join operations o on o.id = i.operation_id where q.queue = 'entrega' and i.id = entero_o_nulo(q.subject_id)) as dinc
-       from queue_items q
+       from queue_items q ${UNE_TICKET}
        left join businesses b on b.id = q.business_id
        left join users u on u.id = q.assigned_to
        left join recommendations rc on q.queue = 'rec' and rc.id = entero_o_nulo(q.subject_id)
@@ -111,8 +114,8 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
        left join sensitive_changes sc on q.subject_kind = 'sensitive_change' and sc.id = q.subject_id
        left join users su on sc.target_kind = 'user' and su.id = uuid_o_nulo(sc.target_id)
       where q.status = 'open' and q.queue = any($1::text[]) and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[]))
-        and (not $3::boolean or q.assigned_to = $5) and (not $4::boolean or q.assigned_to is null) and (not $6::boolean or extract(epoch from now() - q.opened_at) / (${SLA_SQL} * 3600) >= 1)
-      order by (q.queue = 'cuidado') desc, (q.queue = 'estafa') desc, (q.queue = 'sop' and q.priority = 'alta') desc, extract(epoch from now() - q.opened_at) / (${SLA_SQL} * 3600) desc, q.id
+        and (not $3::boolean or q.assigned_to = $5) and (not $4::boolean or q.assigned_to is null) and (not $6::boolean or extract(epoch from now() - q.opened_at) / (${SLA_UNIDO} * 3600) >= 1)
+      order by (q.queue = 'cuidado') desc, (q.queue = 'estafa') desc, (q.queue = 'sop' and q.priority = 'alta') desc, extract(epoch from now() - q.opened_at) / (${SLA_UNIDO} * 3600) desc, q.id
       limit ${CASOS_POR_PAGINA} offset ${(pag - 1) * CASOS_POR_PAGINA}`,
     [colas, s.cities, !!f.mios, !!f.sinAsignar, s.id, !!f.vencidos]);
   const casos = r.rows.map((x): CasoLista => {
@@ -190,8 +193,8 @@ export async function casosAbiertos(s: Staff) {
   const vis = colasVisibles(s);
   if (!vis.length) return { n: 0, late: false };
   const r = await db().query<{ n: number; late: number }>(
-    `select count(*)::int as n, count(*) filter (where extract(epoch from now() - q.opened_at) / (${SLA_SQL} * 3600) >= 1)::int as late
-       from queue_items q where q.status = 'open' and q.queue = any($1::text[]) and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[]))`,
+    `select count(*)::int as n, count(*) filter (where extract(epoch from now() - q.opened_at) / (${SLA_UNIDO} * 3600) >= 1)::int as late
+       from queue_items q ${UNE_TICKET} where q.status = 'open' and q.queue = any($1::text[]) and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[]))`,
     [vis, s.cities]);
   return { n: r.rows[0]?.n ?? 0, late: (r.rows[0]?.late ?? 0) > 0 };
 }
