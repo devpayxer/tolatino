@@ -14758,6 +14758,36 @@ const guardianes = {
      corrida (con una viva en el mismo árbol, otra no arranca) y lo que cada suite escribe, anotado ANTES (precarga pruebas/lib/alreves-corredor.cjs,
      con fsync). Al arrancar tras una corrida muerta, devuelve un archivo SOLO si sigue con el defecto anotado; lo que alguien cambió no lo toca.
      Al revés: alrevesSeguro (casos) y seguro9z (SIGKILL a medio caso y la recuperación de verdad, en un repo de prueba). */
+  /* 29 nov · alrevesDevuelveLaBase: una prueba «al revés» que rompe la BASE compartida (una función, un check) para ver que la prueba de punta a punta
+     lo caza la devolvía con un «finally», que no corre si el proceso muere por una señal (el tope de subir.mjs manda SIGINT; un kill, SIGTERM o
+     SIGKILL); y un manejador de señales no sirve en una suite sincrónica (Node lo corre al final y la suite no se para). Pasó: el corte de
+     alreves9bfusion dejó follows_comunidad sin la 0244 y fusion9b salió 134/137 después sin decir por qué. Cada suite que escribe en la base: psql no
+     hace nada en el modo de solo textos (textos.cjs), deja la marca de pruebas/lib/base-rota.cjs ANTES de romper y la quita al devolverla, al
+     empezar devuelve lo que dejó roto una corrida anterior, no registra manejadores de señales, y su prueba de punta a punta devuelve la base antes de
+     empezar. Al revés: alrevesSeguro. */
+  alrevesDevuelveLaBase() {
+    const G = "alrevesDevuelveLaBase", BRF = "pruebas/lib/base-rota.cjs";
+    const SUYA = { alreves9bfusion: "pruebas/e2e/fusion9b.cjs", alreves9u2: "pruebas/e2e/nota9u2.cjs" }; // la prueba de punta a punta que cada suite rompe
+    if (!existsSync(BRF)) return falla(G, BRF, 0, "falta pruebas/lib/base-rota.cjs (la marca de la base rota)");
+    const br = sinComent(BRF);
+    if (!/const DIR = path\.join\(ENT\.S, 'base-rota'\);/.test(br) || !/for \(const r of m\.migraciones\) aplicar\(/.test(br) || !/if \(m\.sql\) aplicar\(m\.sql\);/.test(br) || !/fs\.unlinkSync\(path\.join\(DIR, f\)\);\s*decir\(/.test(br))
+      falla(G, BRF, 0, "la marca de la base rota vive fuera del repo ($PRUEBAS_SALIDA/base-rota) y devolver() aplica sus migraciones y su SQL, la quita y lo dice");
+    let n = 0;
+    for (const f of archivos.filter((x) => /^pruebas\/alreves\/[^/]+\.cjs$/.test(x))) {
+      const t = sinComent(f);
+      if (!/execSync\(`docker exec -i \$\{ENT\.DB\} psql /.test(t)) continue;
+      n++;
+      const suite = f.split("/").pop().replace(/\.cjs$/, "");
+      if (!/\bpsql = \(q\) => \(soloTextos \? '' : execSync\(`docker exec -i \$\{ENT\.DB\} psql /.test(t)) falla(G, f, 0, "una suite al revés que escribe en la base no la toca en el modo de solo textos (psql no hace nada con ALREVES_SOLO_TEXTOS)");
+      if (!/require\('\.\.\/lib\/base-rota\.cjs'\)/.test(t) || !/^if \(!soloTextos\) \{ BR\.devolver\(\); restaurar\(\); \}$/m.test(t)) falla(G, f, 0, "una suite al revés que escribe en la base devuelve al EMPEZAR lo que dejó roto una corrida anterior cortada (BR.devolver(); restaurar(); antes de los casos)");
+      if (!/BR\.marcar\(SUITE, [^\n]*?psql\((?:romper|`begin; \$\{romper\})[^\n]*\} finally \{ restaurar\(\); BR\.quitar\(SUITE\); \}/.test(t)) falla(G, f, 0, "una suite al revés deja la marca de la base rota ANTES de romperla (BR.marcar) y la quita después de devolverla (finally { restaurar(); BR.quitar(SUITE); }): si muere a mitad, quien use la base después la devuelve");
+      if (/process\.on\(\s*(?:sen|['"]SIG)/.test(t)) falla(G, f, 0, "una suite al revés sincrónica no registra manejadores de señales: Node los correría al final y la suite seguiría sin pararse (la marca de base-rota.cjs es lo que devuelve la base)");
+      const e = SUYA[suite];
+      if (!e) falla(G, f, 0, `${suite} escribe en la base y no está en el mapa de este guardián con la prueba de punta a punta que rompe (que devuelve la base antes de empezar)`);
+      else if (!existsSync(e) || !/^require\('\.\.\/lib\/base-rota\.cjs'\)\.devolver\(\);$/m.test(sinComent(e))) falla(G, e, 0, `la prueba de punta a punta que rompe ${suite} devuelve antes de empezar lo que una corrida cortada dejó roto en la base (require('../lib/base-rota.cjs').devolver())`);
+    }
+    if (n < 2) falla(G, "pruebas/alreves", 0, `solo ${n} suite(s) al revés escriben en la base (alreves9bfusion y alreves9u2 lo hacen): ¿este guardián dejó de verlas?`);
+  },
   alrevesSeguroSembrado() {
     const G = "alrevesSeguroSembrado", C = "pruebas/correr.mjs", D = "pruebas/lib/diario.cjs", P = "pruebas/lib/alreves-corredor.cjs";
     for (const f of [C, D, P]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del seguro contra el defecto sembrado");

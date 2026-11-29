@@ -91,7 +91,13 @@ for (const [f, a, b, msg] of casosBase) {
 }
 // 0211 · La base sin el check de Soporte (un mensaje del equipo con la cuenta de la persona), o con él sin validar: nota9u2 (la base) lo caza. Se
 // cambia la base y se deja como estaba (not valid + validate, como la 0211).
-const CK = 'support_messages_equipo_sin_persona', psql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -v ON_ERROR_STOP=1 -qAt`, { input: q, stdio: ['pipe', 'pipe', 'pipe'] });
+// 29 nov · En el modo de solo textos (pruebas/alreves/textos.cjs) la base no se toca: antes cada pasada de textos quitaba y volvía a poner el check.
+const CK = 'support_messages_equipo_sin_persona', psql = (q) => (soloTextos ? '' : execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -v ON_ERROR_STOP=1 -qAt`, { input: q, stdio: ['pipe', 'pipe', 'pipe'] }));
+const restaurar = () => psql(VOLVER);
+// 29 nov · Antes de romper la base, la marca de pruebas/lib/base-rota.cjs con lo que la devuelve (un corte a mitad —el tope de subir.mjs, un kill—
+// no corre el «finally»); al empezar, lo que dejó roto una corrida anterior se devuelve. Guardián alrevesDevuelveLaBase.
+const BR = require('../lib/base-rota.cjs'), SUITE = 'alreves9u2', VOLVER = `alter table support_messages drop constraint if exists ${CK}; alter table support_messages add constraint ${CK} check (sender = 'user' or user_id is null) not valid; alter table support_messages validate constraint ${CK};`;
+if (!soloTextos) { BR.devolver(); restaurar(); }
 const casosDeLaBase = [
   [`alter table support_messages drop constraint ${CK};`, 'Soporte: la base rechaza una respuesta del equipo con la cuenta de la persona', 'la base sin el check'],
   [`alter table support_messages drop constraint ${CK}; alter table support_messages add constraint ${CK} check (sender = 'user' or user_id is null) not valid;`, '… y el check está validado sobre lo que ya había', 'el check sin validar'],
@@ -99,7 +105,7 @@ const casosDeLaBase = [
 for (const [romper, msg, que] of casosDeLaBase) {
   total++;
   let r;
-  try { psql(romper); r = base(); } finally { psql(`alter table support_messages drop constraint if exists ${CK}; alter table support_messages add constraint ${CK} check (sender = 'user' or user_id is null) not valid; alter table support_messages validate constraint ${CK};`); }
+  try { if (!soloTextos) BR.marcar(SUITE, { sql: VOLVER }); psql(romper); r = base(); } finally { restaurar(); BR.quitar(SUITE); }
   const cazo = r.st !== 0 && (soloTextos || r.txt.includes(`ASSERT ${msg}`));
   console.log(`  ${cazo ? '✓' : '✗'} nota9u2 al revés (la base: ${que} → «${msg}»)${cazo ? '' : r.st === 0 ? ' → nota9u2 no falló' : ' → falló con otra cosa: ' + (r.txt.match(/✗ .*/) || [r.txt.slice(-200)])[0].slice(0, 200)}`);
   if (cazo) bien++;

@@ -30,6 +30,8 @@
 //   comprobación; cada caso declara la sección donde sale y corre solo hasta ahí (de ~4,7 s a ~0,7-3,9 s por caso). Sin `--solo`, la prueba hace TODO,
 //   igual que siempre, y es la que corre el CI y la que cierra el al revés.
 const ENT = require('../lib/entorno.cjs');
+// 29 nov · Lo que una suite «al revés» cortada a mitad dejó roto en ESTA base, se devuelve antes de empezar y se dice (pruebas/lib/base-rota.cjs).
+require('../lib/base-rota.cjs').devolver();
 const { cargar } = require('../lib/ts-servidor.cjs');
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 if (!process.env.DATABASE_URL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }

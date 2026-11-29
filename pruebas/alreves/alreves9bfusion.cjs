@@ -322,15 +322,20 @@ const cazo = (r, msg) => r && r.st !== 0 && r.txt.includes(msg);
 const decir = (que, msg, r) => { total++; const si = cazo(r, msg); if (si) bien++; console.log(`  ${si ? '✓' : '✗'} fusion9b al revés (${que} → «${msg}»)${si ? '' : !r ? ' → no encontré el texto a cambiar' : r.st === 0 ? ' → fusion9b no falló' : ' → falló con otra cosa: ' + (r.txt.match(/✗ .*/) || [r.txt.slice(-200)])[0].slice(0, 200)}`); };
 // Una sección que no es de fusion9b se dice (en el modo de solo textos también: ahí no corre nada contra la base).
 const seccionMala = (sec, donde) => { if (sec === undefined || SECCIONES.includes(sec)) return false; total++; console.log(`  ✗ fusion9b al revés (${donde}): la sección «${sec}» no existe (hay ${SECCIONES.join(', ')})`); return true; };
-for (const [f, a, b, msg, sec] of casosBase) { if (seccionMala(sec, `${path.basename(f)} → «${msg}»`)) continue; decir(path.basename(f), msg, cambiar(f, a, b, () => base(sec))); }
-const psql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -v ON_ERROR_STOP=1 -qAt`, { input: q, stdio: ['pipe', 'pipe', 'pipe'] });
+const psql = (q) => (soloTextos ? '' : execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -v ON_ERROR_STOP=1 -qAt`, { input: q, stdio: ['pipe', 'pipe', 'pipe'] }));
 // La base como la dejan las migraciones: la 0240 y, encima, la 0244 (que redefine follows_comunidad y com_votes_antes y suma lo de la persona).
 const restaurar = () => { psql(fs.readFileSync(path.join(R, M40), 'utf8')); psql(fs.readFileSync(path.join(R, M44), 'utf8')); psql(fs.readFileSync(path.join(R, 'packages/db/migrations/0246_fusion_tercera_revision.sql'), 'utf8')); };
+// 29 nov · Antes de romper la base, la marca de pruebas/lib/base-rota.cjs con lo que la devuelve (un corte a mitad de un caso —el tope de subir.mjs,
+// un kill— no corre el «finally»); al empezar, lo que dejó roto una corrida anterior se devuelve y la base queda como la dejan las migraciones.
+// Guardián alrevesDevuelveLaBase.
+const BR = require('../lib/base-rota.cjs'), SUITE = 'alreves9bfusion', MIGR = [M40, M44, 'packages/db/migrations/0246_fusion_tercera_revision.sql'];
+if (!soloTextos) { BR.devolver(); restaurar(); }
+for (const [f, a, b, msg, sec] of casosBase) { if (seccionMala(sec, `${path.basename(f)} → «${msg}»`)) continue; decir(path.basename(f), msg, cambiar(f, a, b, () => base(sec))); }
 for (const [romper, codigo, msg, sec] of casosDeLaBase) {
   if (seccionMala(sec, `la base sin la 0240 → «${msg}»`)) continue;
   let r;
   if (soloTextos) r = codigo ? cambiar(codigo[0], codigo[1], codigo[2], () => base(sec)) : base(sec);
-  else try { psql(`begin; ${romper} commit;`); r = codigo ? cambiar(codigo[0], codigo[1], codigo[2], () => base(sec)) : base(sec); } finally { restaurar(); }
+  else try { BR.marcar(SUITE, { migraciones: MIGR }); psql(`begin; ${romper} commit;`); r = codigo ? cambiar(codigo[0], codigo[1], codigo[2], () => base(sec)) : base(sec); } finally { restaurar(); BR.quitar(SUITE); }
   decir(`la base sin la 0240: ${romper.slice(0, 60)}…${codigo ? ' y fusionar.ts sin la condición' : ''}`, msg, r);
 }
 let limpio = require('../lib/alreves-fin.cjs')(R, { mostrar: true });

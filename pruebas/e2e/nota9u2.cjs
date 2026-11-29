@@ -19,6 +19,8 @@
 //   4 · La pausa de un módulo (modules_off con su motivo) en la página pública de un negocio de cada categoría: el motivo no llega.
 // Teléfono de prueba nuevo (570555 + 4 al azar). Lo que toma prestado de la semilla (modules_off) se devuelve al final.
 const ENT = require('../lib/entorno.cjs');
+// 29 nov · Lo que una suite «al revés» cortada a mitad dejó roto en ESTA base, se devuelve antes de empezar y se dice (pruebas/lib/base-rota.cjs).
+require('../lib/base-rota.cjs').devolver();
 const { chromium } = require('playwright'); const { execSync } = require('child_process'); const fs = require('fs'), path = require('path');
 const { leerZip } = require('../lib/zip.cjs');
 const { entrarComo, telLibre, negocioSinDueno } = require('../lib/negocio-nuevo.cjs');
