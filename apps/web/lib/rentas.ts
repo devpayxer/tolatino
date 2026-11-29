@@ -849,7 +849,7 @@ async function esperaTarde(x: Fila, a: Intencion, v: { pi: string; vence: string
    diciendo lo que no se cobró); dos que llegan a la vez (el toque y el barrido, otro toque), uno solo. Los días tarde de un «no» del banco: el aviso al
    cliente solo desde el barrido (quien tocó «La devolvió» se lo dice en su aviso de la devolución); los de no confirmarlo con su banco, al cliente y al
    negocio siempre. Si ya hubo otro cobro de los días tarde después (otra intención), se salta ('skipped').
-   29 nov (revisión de Fable de 7e9b28f, 0250) · Los avisos salen DESPUÉS de la transacción que lo decide: quedan anotados en ella (cobro-fuera ›
+   29 nov (revisión de Fable de 7e9b28f, 0251) · Los avisos salen DESPUÉS de la transacción que lo decide: quedan anotados en ella (cobro-fuera ›
    aplicarFallo, 'applied', cada uno con la llave de la intención) y los manda avisarFallo; si el proceso se corta entre confirmar y avisar, barrerCobrosFuera.
    Antes salían primero, con lo leído sin candado. Guardián falloUnaVez; al revés alrevesFalloUnaVez; din9t4 (11). */
 const TARDE_SIN_VERIFICAR: Bi = { es: "Tu banco no confirmó el cobro de los días tarde: no se cobró nada y se arregla en el local.", en: "Your bank did not confirm the late-days charge: nothing was charged and it is settled in person." };

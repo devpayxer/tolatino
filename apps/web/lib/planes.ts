@@ -173,7 +173,7 @@ async function crearVisita(c: PoolClient, numero: string, fecha: string, entorno
    plan son pocas); lo demás del plan (la pausa que terminó, la visita) sigue tocando.
    29 nov (LAUNCH 9q «el negocio sin cuenta de cobro», 0249) · Y el plan que espera la cuenta de cobro de su negocio cuando el negocio ya la tiene
    (siguePorCuenta: sigue como «Reanudar»). Por el índice de los que esperan (plan_subs_espera_cuenta_idx), que son pocos.
-   29 nov (revisión de Fable de 7e9b28f, 0250) · «Ya la tiene» es lo mismo que mira cuentaDe ($2: el modo de la pasarela): charges_enabled, la pasarela no
+   29 nov (revisión de Fable de 7e9b28f, 0251) · «Ya la tiene» es lo mismo que mira cuentaDe ($2: el modo de la pasarela): charges_enabled, la pasarela no
    apagada y una cuenta de ESE modo (acct_sim_ solo en el simulador). Antes bastaba charges_enabled: con una cuenta del modo equivocado, el plan entraba en
    cada vuelta sin hacer nada. Y el plan con avisos debidos de su espera (notice_owed: el proceso se cortó entre decidir y avisar; plan_subs_aviso_debido_idx). */
 const TOCA_PLAN = `with h as (select max((now() at time zone timezone)::date) as tope from cities)
@@ -218,7 +218,7 @@ export async function barrerPlanes(f: { negocio?: string; userId?: string; numer
 }
 async function unPlan(x: { id: string; numero: string; city: string }, entorno: string): Promise<void> {
   const hoy = await hoyDe(db(), x.city);
-  // 0. 29 nov (0250) · Los avisos que el plan debe de su espera (el proceso se cortó entre decidirla y avisar).
+  // 0. 29 nov (0251) · Los avisos que el plan debe de su espera (el proceso se cortó entre decidirla y avisar).
   await avisosPlan(x.id);
   // 1. Pausa que terminó. 29 nov (0249) · O la espera por la cuenta de cobro del negocio, si ya la tiene.
   await db().query(`update plan_subscriptions set status = 'active', paused_until = null, updated_at = now() where id = $1::bigint and status = 'paused' and paused_until is not null and paused_until <= $2::date`, [x.id, hoy]);
@@ -394,7 +394,7 @@ async function pagoDelPlan(c: PoolClient, a: import("./cobro-fuera").Intencion, 
    de mes, se pausó o se canceló) o el cliente ya cambió la tarjeta (la de la intención no es la del plan: el cambio reintenta hoy con la nueva), se salta
    ('skipped') sin contar nada. Antes rechazoPlan iba aparte, después de rechazar en otra conexión: cortado en medio, el plan seguía activo y el barrido
    anotaba OTRA intención del mismo mes y la cobraba en el acto, sin el fallo ni el aviso.
-   29 nov (revisión de Fable de 7e9b28f, 0250) · El aviso sale DESPUÉS de la transacción y dice lo que de verdad se aplicó (el día del reintento o la pausa, de
+   29 nov (revisión de Fable de 7e9b28f, 0251) · El aviso sale DESPUÉS de la transacción y dice lo que de verdad se aplicó (el día del reintento o la pausa, de
    lo que devolvió el update): se decide dentro, con el plan tomado, y queda anotado en la misma transacción (cobro-fuera › aplicarFallo, 'applied'); antes
    salía primero, con lo leído sin candado, y si el cliente cambiaba la tarjeta, pausaba o cancelaba en medio, prometía un reintento o una pausa que no se
    aplicaba. Si el proceso se corta entre confirmar y avisar, lo manda barrerCobrosFuera (avisarFallo), una vez. Guardián falloUnaVez; al revés
@@ -443,7 +443,7 @@ export async function falloPlan(id: string): Promise<void> {
    equipo (account_missing, una por negocio mientras tenga planes esperando). Cuando el negocio conecta su cuenta, el plan sigue solo (siguePorCuenta). Con
    la tarjeta de la plataforma apagada (pasarela.modo() «apagado») no se cobra a nadie: no es del negocio y nada cambia. La pantalla del plan, el panel y el
    Super Admin lo dicen con su texto.
-   29 nov (revisión de Fable de 7e9b28f, 0250) · La espera se decide en UNA transacción (solo si el plan seguía activo en ese mes) y los avisos salen DESPUÉS:
+   29 nov (revisión de Fable de 7e9b28f, 0251) · La espera se decide en UNA transacción (solo si el plan seguía activo en ese mes) y los avisos salen DESPUÉS:
    quedan anotados en la misma transacción (plan_subscriptions.notice_owed) y los manda avisosPlan (una vez cada uno, su llave: el plan y el mes); si el
    proceso se corta entre confirmar y avisar, los manda el barrido del plan (TOCA_PLAN toma el plan con avisos debidos). Antes salían primero y, si el cliente
    cancelaba o pausaba en medio, decían una espera que no pasó. Guardián planSinCuentaNoEsDelBanco; al revés alrevesFalloUnaVez; din9t4 (11). */

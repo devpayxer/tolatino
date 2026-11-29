@@ -1,4 +1,4 @@
--- 0250 · Lo que dejó la revisión de Fable de la 0249 (29 nov, LAUNCH 9q «0249: lo que queda»): el aviso de un «no» (y el de la espera por la cuenta de
+-- 0251 · Lo que dejó la revisión de Fable de la 0249 (29 nov, LAUNCH 9q «0249: lo que queda»): el aviso de un «no» (y el de la espera por la cuenta de
 -- cobro del negocio) salía ANTES de la transacción que decide si se aplica, con lo leído sin candado: si entre el aviso y la transacción el cliente cambiaba
 -- la tarjeta, pausaba o cancelaba, la transacción no contaba nada y el aviso ya había prometido un reintento, una pausa o una espera. Ahora se decide DENTRO
 -- de la transacción, con el plan tomado, y el aviso sale DESPUÉS, con lo que de verdad se aplicó; lo que se debe avisar queda anotado en la MISMA

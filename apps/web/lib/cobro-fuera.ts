@@ -150,7 +150,7 @@ export async function tomarFallo(c: PoolClient, id: string): Promise<Intencion |
 export async function cerrarFallo(c: PoolClient, id: string, aplicado: boolean): Promise<void> {
   await c.query(`update offsession_charges set fail_step = $2 where id = $1::bigint and fail_step = 'owed'`, [id, aplicado ? "done" : "skipped"]);
 }
-/* 29 nov (revisión de Fable de 7e9b28f, 0250) · Los avisos de lo que un «no» dejó aplicado salen DESPUÉS de la transacción que lo decide (con el objeto tomado),
+/* 29 nov (revisión de Fable de 7e9b28f, 0251) · Los avisos de lo que un «no» dejó aplicado salen DESPUÉS de la transacción que lo decide (con el objeto tomado),
    nunca antes con lo leído sin candado: antes, si el cliente cambiaba la tarjeta, pausaba o cancelaba entre el aviso y la transacción, la transacción no
    contaba nada y el aviso ya había prometido un reintento o una pausa. aplicarFallo, dentro de la transacción del flujo: lo aplicado con sus avisos
    anotados (fail_step 'applied' y fail_notice, tal cual se mandan, cada uno con su llave unaVez); sin avisos, 'done'. avisarFallo, después: los manda y
@@ -647,7 +647,7 @@ export async function barrerCobrosFuera(): Promise<number> {
   // 29 nov (LAUNCH 9q «La misma clase del corte (1) en el plan del Hogar», 0249) · El «no» que su flujo no llegó a aplicar (fail_step 'owed') de las
   // intenciones rechazadas hace más de la gracia: quien la rechazó se cortó antes. El del plan lo aplica también el propio plan antes de anotar otra (al
   // minuto); aquí, el de las rentas y el del plan que ya no toca (pausado, cancelado). Una vez (planes › falloPlan, rentas › falloRenta).
-  // 29 nov (revisión de Fable de 7e9b28f, 0250) · Y lo aplicado cuyos avisos no salieron ('applied': se cortó entre confirmar y avisar, o un aviso no quedó),
+  // 29 nov (revisión de Fable de 7e9b28f, 0251) · Y lo aplicado cuyos avisos no salieron ('applied': se cortó entre confirmar y avisar, o un aviso no quedó),
   // pasada la gracia desde que se aplicó: avisarFallo, una vez cada aviso (su llave).
   await U.porTandas(B, 50, async (vistos) => (await db().query<{ id: string; kind: TipoCobro; paso: string }>(
     `select id::text, kind, fail_step as paso from offsession_charges where fail_step in ('owed', 'applied') and closed_at < now() - make_interval(mins => $1::int)

@@ -68,7 +68,7 @@
 //      salta y se cobra con la nueva. Los días tarde («sin cobrar», renglón y avisos) y «un día más» (renglón), igual. La base: fail_step solo con el
 //      rechazo, después solo done o skipped. El negocio sin cuenta de cobro: el plan espera sin contar un fallo, sin visitas ni cobros, con sus avisos y
 //      UNA alerta al equipo por negocio; el plan, el panel y el Super Admin lo dicen; con la cuenta, sigue solo y la alerta se cierra.
-//      (Revisión de Fable de 7e9b28f, 0250) El aviso sale después de decidir con el plan tomado: si el cliente cambia la tarjeta mientras se aplica, no sale;
+//      (Revisión de Fable de 7e9b28f, 0251) El aviso sale después de decidir con el plan tomado: si el cliente cambia la tarjeta mientras se aplica, no sale;
 //      cortado entre confirmar y avisar, el barrido lo manda una vez (el «no» y la espera). TOCA_PLAN toma el plan que espera solo con una cuenta del modo de
 //      la pasarela (lo mismo que cuentaDe).
 // Uso: DATABASE_URL=… node pruebas/e2e/din9t4.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
@@ -90,7 +90,7 @@ const avisados = [];
 const marcas = new Set(), primera = (o, quien) => { if (!o?.unaVez) return true; const k = `${o.unaVez}:${quien}`; if (marcas.has(k)) return false; marcas.add(k); return true; };
 // 0239 · avisarMuchos anota el aviso al equipo de dinero (din_alerta: qué alerta y su detalle) para mirar cómo se nombra.
 const alEquipo = [];
-// 29 nov (revisión de Fable de 7e9b28f, 0250) · NO_QUEDA: a quien esté aquí, el aviso no le queda (avisar dice false, sin anotar nada), como cuando el proceso se
+// 29 nov (revisión de Fable de 7e9b28f, 0251) · NO_QUEDA: a quien esté aquí, el aviso no le queda (avisar dice false, sin anotar nada), como cuando el proceso se
 // corta entre confirmar y avisar (sección 11).
 const NO_QUEDA = new Set();
 const avisos = { avisar: async (u, t, v, o) => { if (NO_QUEDA.has(u)) return false; if (primera(o, u)) avisados.push(['u', u, t, v, o]); return true; }, avisarMuchos: async (us, t, v) => { alEquipo.push([t, v]); },
@@ -2443,7 +2443,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       for (const x of [L, L2]) await db.query(`update plan_subscriptions set status = 'cancelled', cancelled_at = now(), next_charge_on = null where id = $1::bigint`, [x.id]);
     }
     {
-      // (10) Revisión de Fable de 7e9b28f (0250) · El aviso sale DESPUÉS de decidir, con el plan tomado. El cliente cambia la tarjeta mientras el «no» se
+      // (10) Revisión de Fable de 7e9b28f (0251) · El aviso sale DESPUÉS de decidir, con el plan tomado. El cliente cambia la tarjeta mientras el «no» se
       // está aplicando (su transacción tiene el plan): falloPlan espera el candado, ve la tarjeta nueva y se salta; el aviso no sale (antes salía primero,
       // con lo leído sin candado, y prometía un reintento que no se aplicaba).
       const L = await plan(S11), h = await hoy();

@@ -1885,7 +1885,7 @@ en el momento. Se marca solo cuando está hecho de verdad.
       {plan} en la app porque no ha conectado su cuenta de cobro: no se cobró nada y no hay visitas hasta que la conecte. No tienes que hacer nada; te
       avisamos cuando siga.»), al negocio `biz_plan_sin_cuenta` («Conecta tu cuenta de cobro», con el enlace a Cobros y plan) y al equipo UNA alerta del
       dinero `account_missing` («Un negocio con planes y sin su cuenta de cobro») por negocio mientras tenga planes esperando (se cierra sola cuando ninguno
-      espera). La espera, su renglón (`plan_on_hold`), las visitas y los avisos debidos (`notice_owed`, 0250), en una transacción, una vez; los avisos salen
+      espera). La espera, su renglón (`plan_on_hold`), las visitas y los avisos debidos (`notice_owed`, 0251), en una transacción, una vez; los avisos salen
       después (`avisosPlan`, su llave: el plan y el mes) y, si se corta en medio, los manda el barrido del plan. Con la tarjeta de la plataforma apagada (`pasarela.modo()` «apagado») no hace nada (no es del negocio). Cuando el negocio conecta su cuenta,
       `siguePorCuenta` (desde `unPlan`; `TOCA_PLAN` lo toma por `plan_subs_espera_cuenta_idx`) lo sigue como «Reanudar»: la próxima visita después de hoy y
       su cobro ese día, sin fallos; al cliente `plan_sigue`, una vez. El cliente no lo reanuda a mano («Tu plan espera a que el negocio conecte su cuenta de
@@ -4344,7 +4344,7 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       los días tarde / «un día más» de una renta; lo soltado sin mandar, lo devuelto y lo que nunca llegó no deben nada) y la base lo impone
       (`offsession_charges_fallo`: solo con pending → failed, después solo done o skipped, su hora la pone ella). Lo aplica UNA vez su flujo, con la intención
       tomada (`tomarFallo`, for update) en la transacción de lo que hace (`cerrarFallo`): `planes › falloPlan` (reemplaza a `rechazoPlan`; el plan y después la
-      intención; el fallo, el reintento o la pausa, el renglón con la intención, las visitas que se quitan y el aviso anotado (0250: `aplicarFallo`, con la
+      intención; el fallo, el reintento o la pausa, el renglón con la intención, las visitas que se quitan y el aviso anotado (0251: `aplicarFallo`, con la
       llave `plan_fallo:<intención>`, mandado después por `avisarFallo`; si se corta en medio, `barrerCobrosFuera`); si el plan ya no esperaba ese mes o la tarjeta de la intención ya no es la del plan, se salta) y `rentas › falloRenta` (reemplaza a
       `tardeSinCobrar`: los días tarde «sin cobrar» con late_cents a 0, su renglón y sus avisos con la llave `renta_tarde_fallo:<intención>`; el renglón de
       «un día más»). Quien rechazó la intención lo aplica justo después; si el proceso se corta en medio, `cobrarPeriodo` lo aplica ANTES de anotar otra
@@ -4354,7 +4354,7 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       que no se confirmó, tres a la vez, el tercero con la pausa, la tarjeta ya cambiada, los días tarde de los dos «no», «un día más» y la base; sin el
       arreglo de `cobrarPeriodo`, din9t4 sale roja (el plan anota otra intención y cobra). Nada que ver en la app.
 - [ ] **→ 9q** · **0249: lo que queda (29 nov, Opus, al hacer «la misma clase del corte (1)» y el negocio sin cuenta de cobro; sube sin esto).** (1) _Hecho
-      (29 nov, Opus, revisión de Fable de 7e9b28f, migración **0250**): el aviso del «no» (`falloPlan`, `falloRenta`) y los de la espera y el seguir
+      (29 nov, Opus, revisión de Fable de 7e9b28f, migración **0251**): el aviso del «no» (`falloPlan`, `falloRenta`) y los de la espera y el seguir
       (`esperaCuenta`, `siguePorCuenta`) ya no salen antes de decidir con lo leído sin candado: se decide dentro de la transacción, con el plan (o la
       intención) tomado, y los avisos, anotados en ella (`offsession_charges` 'applied' + `fail_notice`; `plan_subscriptions.notice_owed`), salen después con
       lo que de verdad se aplicó; si el proceso se corta entre confirmar y avisar, los manda el barrido una vez (`barrerCobrosFuera › avisarFallo`; el del

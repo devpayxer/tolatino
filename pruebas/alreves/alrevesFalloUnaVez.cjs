@@ -24,7 +24,7 @@ const casos = [
   [F1, CO, 'pideTarjeta(a), motivo === "consulta_fallido"]', 'pideTarjeta(a), true]', 'terminarVieja: solo «consulta_fallido»', '«nunca llegó a Stripe» contado como un «no»'],
   [F1, CO, "detail->>'que' in ('tarde', 'dia')))`;", "detail->>'que' in ('tarde')))`;", 'falta DEBE_FALLO_SQL', 'el criterio deja fuera «un día más»'],
   // … la base
-  // … la base (el disparador de la última migración que lo define: desde la 0250, con 'applied' y sus avisos)
+  // … la base (el disparador de la última migración que lo define: desde la 0251, con 'applied' y sus avisos)
   [F1, M50, "old.fail_step is null and new.fail_step = 'owed' and old.status = 'pending' and new.status = 'failed'", "old.fail_step is null and new.fail_step = 'owed'", DB, "la base deja 'owed' sin el rechazo (pending → failed)"],
   [F1, M50, 'create index if not exists offsession_charges_fallo2_idx', 'drop trigger if exists offsession_charges_fallo on offsession_charges;\ncreate index if not exists offsession_charges_fallo2_idx', DB, 'una migración quita el disparador'],
   [F1, M50, "and old.fail_notice is null and new.fail_notice is not null", "and new.fail_notice is not null", DB, 'los avisos anotados de lo aplicado se pueden cambiar después'],
@@ -33,7 +33,7 @@ const casos = [
   [F1, PL, 'if (!y || !esperaFallo(y)) { await CF.cerrarFallo(c, id, false); return; }', 'if (!y) return;', FP, 'falloPlan cuenta el «no» aunque el plan ya no espere ese mes (o el cliente cambió la tarjeta)'],
   [F1, PL, '    await c.query(`select 1 from plan_subscriptions where id = $1::bigint for update`, [ref]);\n', '', FP, 'falloPlan sin el plan bloqueado antes de la intención'],
   [F1, PL, 'ref: ["plan", y.num], unaVez: `plan_fallo:${id}` }]);', 'ref: ["plan", y.num] }]);', FP, 'el aviso del «no» sin la llave de la intención (quien lo retoma lo repite)'],
-  // 29 nov (revisión de Fable de 7e9b28f, 0250) · Como estaba en 7e9b28f: el aviso ANTES de decidir, con lo leído sin candado; o sin mandarlo después.
+  // 29 nov (revisión de Fable de 7e9b28f, 0251) · Como estaba en 7e9b28f: el aviso ANTES de decidir, con lo leído sin candado; o sin mandarlo después.
   [F1, PL, '  if (ref) await tx(async (c) => {', '  await (await import("./avisos")).avisar(String(ref), "plan_rechazo", {}, { unaVez: `plan_fallo:${id}` });\n  if (ref) await tx(async (c) => {', FP, 'el aviso del «no» antes de decidir (prometía un reintento que no se aplicaba)'],
   [F1, PL, '\n  });\n  await CF.avisarFallo(id);\n}', '\n  });\n}', FP, 'lo aplicado sin mandar su aviso después'],
   [F1, PL, 'const sigue = u.pausa || !u.retry ? SIGUE_PAUSA : sigueReintento(u.retry);', 'const sigue = sigueReintento(String(y.next));', FP, 'el aviso dice otra cosa que lo que se aplicó'],
@@ -56,7 +56,7 @@ const casos = [
   // ── planSinCuentaNoEsDelBanco: el negocio sin cuenta de cobro no es un «no» del banco del cliente ──
   [F2, PL, 'if (!destino) { await esperaCuenta(subId, s); return; }', 'if (!destino) { await db().query(`update plan_subscriptions set fail_count = fail_count + 1 where id = $1::bigint`, [subId]); return; }', 'cobrarPeriodo cuenta el negocio sin cuenta de cobro', 'como estaba: sin cuenta del negocio, un intento fallido del cliente'],
   [F2, PL, "account_wait_at = now(), notice_owed = $3::jsonb, updated_at = now() where id = $1::bigint and status = 'active'", "account_wait_at = now(), notice_owed = $3::jsonb, fail_count = fail_count + 1, updated_at = now() where id = $1::bigint and status = 'active'", 'esperaCuenta: el plan espera la cuenta del negocio SIN contar un fallo', 'la espera cuenta un fallo (al tercero, «cambia la tarjeta»)'],
-  // 29 nov (revisión de Fable de 7e9b28f, 0250) · Como estaba en 7e9b28f: los avisos de la espera antes de decidirla; el barrido que no los retoma; TOCA_PLAN
+  // 29 nov (revisión de Fable de 7e9b28f, 0251) · Como estaba en 7e9b28f: los avisos de la espera antes de decidirla; el barrido que no los retoma; TOCA_PLAN
   // que toma una cuenta que cuentaDe no acepta; los avisos vaciados aunque otros se anotaran en medio.
   [F2, PL, '  const hecho = await tx(async (c) => {\n    const n =', '  await (await import("./avisos")).avisar(s.uid, "plan_espera_negocio", {}, { unaVez: `plan_sin_cuenta:${subId}:${s.next}` });\n  const hecho = await tx(async (c) => {\n    const n =', 'esperaCuenta: el plan espera la cuenta del negocio SIN contar un fallo', 'el aviso de la espera antes de decidirla'],
   [F2, PL, '  await avisosPlan(x.id);\n  // 1. Pausa', '  // 1. Pausa', 'no sigue solo cuando el negocio la conecta', 'el barrido del plan no manda los avisos debidos de su espera'],
