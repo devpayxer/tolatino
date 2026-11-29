@@ -29,6 +29,8 @@
 -- la app anterior no las llama. com_votes_antes con la misma firma: la app anterior nunca pone counted = false (com_votos_fusion es de la base y no
 -- cambia), así que el sentido inverso no la alcanza. reviews_utiles con la misma firma cuenta MENOS marcas solo para reseñas de una cuenta fusionada
 -- o con fusionadas (las de la misma persona): con la app anterior, su marcarUtil ya la llama y obtiene la cifra correcta; nada falla.
+-- Y el «coi» que la app anterior abre durante el despliegue queda con by_system = false para siempre (una fila por fusión con conflicto de interés en esa
+-- ventana): sale a nombre de quien aprobó y cuenta en su cupo, como antes de esta migración (revisión de Fable de bcde3fe).
 -- Idempotente; nada se borra.
 begin;
 set local lock_timeout = '5s';
