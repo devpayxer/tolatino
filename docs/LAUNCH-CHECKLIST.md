@@ -3977,11 +3977,12 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       fusionada le dio (un estado, nunca un borrado). Y el límite de la prueba: `fusion9b` exige una decisión para cada columna de las tablas «mover» (de la base, sola),
       pero lo que OTRA tabla le pone encima a una fila (`encima`: votos, «útil», reportes, ocultos) está escrito a mano: una tabla nueva de ese tipo no
       la pone en rojo por sí sola.
-- [ ] **→ 9b** · **Un dueño puede reseñar su propio negocio sin fusionar nada (29 nov, Opus, al cerrar la fusión):** `guardarResena` (lib/resenas.ts) no
+- [x] **→ 9b** · **Un dueño puede reseñar su propio negocio sin fusionar nada (29 nov, Opus, al cerrar la fusión):** `guardarResena` (lib/resenas.ts) no
       mira si quien escribe es dueño o del equipo activo del negocio (la Comunidad sí lo impide al recomendar: esSuNegocio, «No puedes recomendar tu
       propio negocio»). La fusión ya no le pasa una reseña así a la cuenta del dueño (se queda en la fusionada), pero la app la deja escribir
       directamente. Decidir si se bloquea igual (mensaje ES/EN; y qué pasa con las que ya existen: un estado, nunca un borrado) o queda para «Reportar ·
       conflicto de interés».
+      _Cerrada (29 nov) por la 0242 del mismo día (hecho por Sonnet, revisado por Opus): `guardarResena` rechaza al dueño y al equipo activo y el disparador `reviews_no_del_propio` lo respalda al insertar; ver la línea «El dueño y su equipo no reseñan su propio negocio»._
 - [ ] **→ 9b** · **La fusión con lo que se queda, sin medir a escala (29 nov, Opus):** `fusion-cuenta` de `scripts/carga` (con la 0237: p50 38 / p95 49
       ms, presupuesto 100) no se volvió a medir con `CON_LA_OTRA` y la 0240: un «and not (…)» con subconsultas en 8 tablas, un conteo más en cada una,
       los disparadores nuevos por fila (com_autor_antes, com_autor_cifras, follows_comunidad al mover) y `user_stats_refresh` de las dos cuentas. Todo
@@ -4016,3 +4017,4 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       apunta a un pedido de la que queda mientras `reviews.user_id` es la fusionada. Arreglarlo no es de pocas líneas: dejar el pedido con su reseña
       arrastra a sus cobros, ayudas y rentas (que apuntan al pedido). Decidir: que una reseña que se queda deje también su pedido (y lo que cuelga de
       él) en la fusionada, o que la reseña pierda su sello de verificada (un estado).
+- [ ] **→ 9b** · **Fusión de cuentas: lo que dejó la segunda revisión de Fable (29 nov, de b6cef3f..627f631; sube sin esto):** (a) el historial de moderación no sigue a la persona: las advertencias y las sanciones vencidas o levantadas de la cuenta que se va siguen en `sanctions.target_id` de ella; si la escalera de sanciones cuenta reincidencias por cuenta, fusionar la reinicia (mirar cómo cuenta la escalera y decidir si pasan o si la escalera mira también `merged_into`); (b) una sanción a la cuenta que se va que arranca cuando la fusión ya tiene el candado entra en `sanctions` pero el `update users` se salta por `status = 'merged'`: queda una sanción sobre una cuenta fusionada con su contenido ya en la que queda (milisegundos entre dos acciones del equipo); (c) una cuenta en `deleted_pending` (sus 30 días antes de borrarse) se puede fusionar: si la que queda está en sus 30 días, lo fusionado se purga con ella. Decidir si `fusionar` rechaza `deleted_pending` como ya rechaza `deleted` y `merged`. Hecho en la misma revisión: `com_perfil_recalcular` toma el candado del perfil antes de contar (no pierde un «seguir» o una publicación que llega a la vez).

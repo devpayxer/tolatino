@@ -68,6 +68,9 @@ begin
   if uid is null then return; end if;
   prev := com_derivados_entrar();
   insert into community_profiles (user_id) values (uid) on conflict (user_id) do nothing;
+  -- Candado del perfil ANTES de contar (segunda revisión de Fable): si alguien sigue a uid o uid publica a la vez, su com_perfil_suma ya tiene la
+  -- fila; esperamos aquí y el update de abajo cuenta con una instantánea nueva que ya ve su fila (si no, escribiría el conteo viejo y pisaría su +1).
+  perform 1 from community_profiles where user_id = uid for update;
   update community_profiles set
       following_n = (select count(*)::int from follows f where f.follower_user_id = uid and f.target_kind = 'user'),
       followers_n = (select count(*)::int from follows f where f.target_kind = 'user' and f.target_id = uid::text),

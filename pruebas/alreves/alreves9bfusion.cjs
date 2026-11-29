@@ -150,7 +150,10 @@ for (const [g, f, c] of crear) {
   informe(g, `crear ${f.split('/').pop()}`, r);
 }
 // ── fusion9b contra la base ──
-const base = () => { const r = spawnSync('node', [F9], { cwd: R, encoding: 'utf8' }); return { st: r.status, txt: `${r.stdout || ''}\n${r.stderr || ''}` }; };
+// Con ALREVES_SOLO_TEXTOS (pruebas/alreves/textos.cjs, el guardián alrevesConSuTexto) solo se mira que cada texto a cambiar siga ahí: fusion9b no corre
+// contra la base ni se toca la base (si no, esta suite pasa de los 120 s de esa pasada y sus resultados no valen: la precarga anula las escrituras).
+const soloTextos = !!process.env.ALREVES_SOLO_TEXTOS;
+const base = () => { if (soloTextos) return { st: 1, txt: '(solo textos)' }; const r = spawnSync('node', [F9], { cwd: R, encoding: 'utf8' }); return { st: r.status, txt: `${r.stdout || ''}\n${r.stderr || ''}` }; };
 const cambiar = (f, a, b, fn) => {
   const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8');
   if (!orig.includes(a)) return null;
@@ -164,10 +167,11 @@ const psql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolat
 const restaurar = () => psql(fs.readFileSync(path.join(R, M40), 'utf8'));
 for (const [romper, codigo, msg] of casosDeLaBase) {
   let r;
-  try { psql(`begin; ${romper} commit;`); r = codigo ? cambiar(codigo[0], codigo[1], codigo[2], base) : base(); } finally { restaurar(); }
+  if (soloTextos) r = codigo ? cambiar(codigo[0], codigo[1], codigo[2], base) : base();
+  else try { psql(`begin; ${romper} commit;`); r = codigo ? cambiar(codigo[0], codigo[1], codigo[2], base) : base(); } finally { restaurar(); }
   decir(`la base sin la 0240: ${romper.slice(0, 60)}…${codigo ? ' y fusionar.ts sin la condición' : ''}`, msg, r);
 }
 let limpio = require('../lib/alreves-fin.cjs')(R, { mostrar: true });
-const fin = base();
+const fin = soloTextos ? { st: 0 } : base();
 console.log(`\n${bien}/${total} defectos cazados · guardianes limpios después: ${limpio ? 'sí' : 'NO'} · fusion9b (la base) limpia después: ${fin.st === 0 ? 'sí' : 'NO'}`);
 if (bien !== total || !limpio || fin.st !== 0) process.exit(1);
