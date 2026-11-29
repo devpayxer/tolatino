@@ -20,6 +20,15 @@ _Actualizado: 28 nov 2026 (noche: ver el primer punto de «Estado»). Antes: 28 
   `claude/*` viejas siguen existiendo pero no se usan.
 
 ## Estado
+- **29 nov (tarde) · `main` = `pruebas` = 1ac5c46, servido; subiendo la tanda 0249 + 0250 + 0251.** Subido: 0247 + 0248 (730472e) y las
+  herramientas de pruebas (Sonnet, revisadas por Opus): `alreves9bfusion` de 612 s a 165 s (un proceso por guardián con `run.mjs --servir`, teléfonos de
+  50 en 50), aviso al pasar del 90 % de los teléfonos 570-555 con la orden que recrea la base, y la base que un «al revés» cortado deja rota se
+  devuelve sola (`pruebas/lib/base-rota.cjs`). En camino, cada pieza revisada por un modelo distinto: **0249 + 0251** (Opus, dos vueltas de Fable): el
+  «no» del banco en el plan del Hogar se aplica una vez por intención, el negocio sin cuenta de cobro ya no es un «no» del banco (el plan espera sin
+  cobrar ni dar visitas), y los avisos salen después de decidir con lo tomado (si el proceso se corta, el barrido los manda una vez). **0250** (Opus, dos
+  vueltas de Fable): el barrido de huérfanas del almacén de fotos (saca lo de fotos borradas, nunca lo desconocido) y la purga ya no borra un archivo
+  que otra foto viva usa. Guardián nuevo `migracionRenumerada` (la renumeración 0250 → 0251 dejó una prueba con el nombre viejo; lo cazó Fable).
+  En curso: medir a 1M las uniones de llave con texto en Super Admin (Sonnet).
 - **29 nov (mañana) · `main` = `pruebas` = 77e6497, servido; subiendo la tanda 0247 + 0248.** Subido: **0246** (lo que dejó la cuarta revisión de la
   fusión) y **`subir.mjs`** (Sonnet, revisado por Opus): lo que no cabe en el tope local queda solo para el CI sin cancelar su corrida, la duración
   local medida caduca (48 h, 12 h la cortada), y una migración que redefine una función elige las pruebas al revés que la nombran. En camino, cada
