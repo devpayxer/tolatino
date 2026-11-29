@@ -199,7 +199,13 @@ const casos = [
   [FP, P, '  await B.uno("fusionadas", () => purgarFusionadasSueltas());\n', ''],
   [FP, P, "    `select u.id::text, cuenta_que_queda(u.id)::text as raiz from users u\n      where u.root_purged_at is not null and u.purged_at is null", "    `select u.id::text, cuenta_que_queda(u.id)::text as raiz from users u\n      where u.status = 'merged' and u.purged_at is null"],
   [FP, P, 'select 1 from users where id = $1::uuid and purged_at is not null and merged_into is null for update', 'select 1 from users where id = $1::uuid for update'],
-  [FP, P, '    await purgarFusionadasDe(x.raiz);\n', '    await marcarPurgadas(1);\n'],
+  [FP, P, '    const r = await purgarFusionadasDe(x.raiz);\n', '    const r = { fusionadas: 1 }; await marcarPurgadas(1);\n'],
+  // revisión de Fable de 9440fc1 (M1): la señalada que no se purga, contada y callada (quedaría para siempre ocupando el cupo); y sin saltar la que ya
+  // purgó su misma raíz (en cadena, la segunda lanzaría)
+  [FP, P, '    if (r.fusionadas === 0) throw new Error(', '    if (r.fusionadas === 0 && false) throw new Error('],
+  [FP, P, "    if ((await db().query<{ p: boolean }>(`select purged_at is not null as p from users where id = $1::uuid`, [x.id])).rows[0]?.p) return;\n", ''],
+  // revisión de Fable (M2): los candados pts:<cuenta> de la persona sin su orden
+  [FP, M54, "\n  persona := array(select z from unnest(persona) z order by 1); -- revisión de Fable (M2): los candados pts:<cuenta> en orden de id, como pts_revertir_objetivo\n  return query", '\n  return query'],
   // fusionar: el «útil» de la cadena otra vez solo entre las dos cuentas
   [FP, F, '  const utiles = (await c.query(UTIL, [P.todo, ladoQueda])).rowCount ?? 0;', '  const utiles = (await c.query(UTIL, [[o.desde], [o.hacia]])).rowCount ?? 0;'],
   // la app: votar, reportar una reseña o reportar lo de la Comunidad de su otra cuenta

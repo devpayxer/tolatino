@@ -457,8 +457,14 @@ export async function purgarFusionadasSueltas(tanda = FUSIONADAS_TANDA): Promise
         and not (u.id = any($2::uuid[]))
       order by u.root_purged_at, u.id limit $1::int`, [tanda, vistos])).rows, (x) => `fusionada ${x.id}`, async (x) => {
     if (hechas >= tanda) return;
+    // En cadena (E en D, D en H) las dos salen con la misma raíz: la primera las purga a las dos y la segunda ya no tiene nada que hacer.
+    if ((await db().query<{ p: boolean }>(`select purged_at is not null as p from users where id = $1::uuid`, [x.id])).rows[0]?.p) return;
     // Una incompleta queda como en la purga normal: su corrida sin ok (purgarUna lo dice en el registro) y se repite pasada una hora.
-    await purgarFusionadasDe(x.raiz);
+    const r = await purgarFusionadasDe(x.raiz);
+    /* Revisión de Fable de 9440fc1 (M1): si no purgó ninguna (la raíz no pasó su comprobación o la fusionada no sale en fusionadas_en), la fusionada
+       quedaría señalada para siempre, primera en cada vuelta y ocupando su cupo sin que nada lo diga. Así lanza: la tarea sale fallida y dice cuál
+       (lib/barrido-uno.ts), y no cuenta en el cupo de la vuelta. */
+    if (r.fusionadas === 0) throw new Error(`la fusionada ${x.id} está señalada (root_purged_at) y sin purgar, pero purgarFusionadasDe(${x.raiz}) no purgó ninguna: ¿la raíz no está purgada o ya no es su cuenta?`);
     hechas++;
   }, { clave: (x) => x.id });
   B.fin();

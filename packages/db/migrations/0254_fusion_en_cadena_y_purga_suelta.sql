@@ -124,6 +124,7 @@ begin
   if not fusion_en_curso(de, a) then raise exception 'com_votos_fusion: solo dentro de la fusión de esa cuenta a esa otra'; end if;
   lado := array(select a union all select f.id from fusionadas_en(a) f);
   persona := array(select de union all select f.id from fusionadas_en(de) f) || lado;
+  persona := array(select z from unnest(persona) z order by 1); -- revisión de Fable (M2): los candados pts:<cuenta> en orden de id, como pts_revertir_objetivo
   return query
     with x as (
       update com_votes v set counted = false
@@ -140,6 +141,7 @@ begin
   if not fusion_en_curso(de, a) then raise exception 'com_votos_fusion_vuelta: solo dentro de la fusión de esa cuenta a esa otra'; end if;
   lado := array(select de union all select f.id from fusionadas_en(de) f);
   persona := lado || array(select a union all select f.id from fusionadas_en(a) f);
+  persona := array(select z from unnest(persona) z order by 1); -- revisión de Fable (M2): los candados pts:<cuenta> en orden de id, como pts_revertir_objetivo
   return query
     with x as (
       update com_votes v set counted = false

@@ -4243,6 +4243,15 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       que el barrido termina —purgarVencidas real—, la de antes de la marca, y que con la app nueva no queda ninguna señalada; 4b nueva: votar, reportar
       una reseña y una publicación de su fusionada con las funciones reales de la app, y quien aplicó la fusión reportando aparte). Ayuda:
       admin-privacidad, resenas, comunidad-comentar-votar-y-encuestas y comunidad-reportar-y-apelar (ES/EN).
+- [ ] **→ 9b** · **Fusión 0254: lo que dejó la revisión de Fable (29 nov, de 9440fc1; sube sin esto).** Hecho en la misma revisión: (M1)
+      `purgarFusionadasSueltas` lanza si `purgarFusionadasDe` no purgó ninguna (la señalada ya no queda para siempre ocupando el cupo sin que nada lo
+      diga; la tarea sale fallida y dice cuál) y salta la que ya purgó su misma raíz en la vuelta (en cadena); (M2) `com_votos_fusion*` toman los
+      candados `pts:<cuenta>` en orden de id, como `pts_revertir_objetivo` (sin el interbloqueo teórico con moderación); (f) `huerf9b` toma
+      `media_orphan_passes` en su transacción y lee la pasada que devolvió su vuelta (el 42/56 que no se reprodujo: una pasada confirmada por el
+      barrido del servidor entre `otraPasada()` y la vuelta 1 la tapaba; si vuelve a pasar, la prueba vuelca las pasadas). Queda (M3, ya existía antes
+      de la 0254): un tercero X vota la publicación de D, la fusión la pasa a H y X quita su voto: `puntos.ts:43` revierte en H (`t.autor`), no
+      encuentra el asiento (está en D) y D conserva los puntos. Arreglo: revertir en la cuenta que recibió el asiento (buscarlo por su referencia en
+      toda la persona), como ya hace `pts_revertir` con la persona en la fusión.
 - [ ] **→ 9b** · **Fusión 0254: lo que queda (29 nov, Opus; sube sin esto):** (1) **La misma persona en otros sitios** (la clase de «lo propio» con la
       cuenta fusionada; hoy solo votar y reportar miran a toda la persona): la cuenta que queda puede seguir a su fusionada (`follows_antes` compara la
       misma cuenta), marcar como «me sirvió» un comentario que se quedó en su fusionada (`com_posts_mejor`) y marcar «útil» una reseña de su fusionada (no
