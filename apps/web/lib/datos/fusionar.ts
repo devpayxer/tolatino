@@ -21,7 +21,12 @@ import { ident, mapa } from "./mapa";
    29 nov (0246, tercera revisión de Fable) · Y en sentido inverso: lo que la que queda le dio a lo de la que se va que se quedó en la fusionada deja de
    contar también (sus votos, con sus puntos revertidos: com_votos_fusion_vuelta; su «útil»: reviews_utiles cuenta sin las marcas de la misma persona).
    El reporte «coi» es de To'Latino (by_system): no cuenta en el cupo de quien aplicó la fusión ni sale en su archivo, y la cola dice «To'Latino
-   (automático)». */
+   (automático)».
+   29 nov (0254, lo que quedaba de la tercera revisión de Fable) · Toda la persona, en cadena (E se fusionó antes en D, G en H): los votos de cualquier
+   cuenta de la persona a lo de cualquier otra dejan de contar con sus puntos revertidos una vez (com_votos_fusion y com_votos_fusion_vuelta), y el
+   «útil» se recalcula en las reseñas de toda la persona. El reporte «coi» va a nombre de la cuenta fusionada (la autora de la reseña: ya no entra, nadie
+   necesita su lugar en content_reports_uno_idx), no de quien aplicó la fusión: antes ocupaba su lugar y esa persona veía la reseña como «reportada» sin
+   poder reportarla aparte. Quién aplicó la fusión queda en account_merges (approved_by). */
 export type ResFusion = { ok: true; tablas: Record<string, number>; quedan: Record<string, number>; bloqueos: number; votos: number; puntos: number; utiles: number; coi: number;
   votosVuelta: number; puntosVuelta: number; utilesVuelta: number } | { ok: false; msg: string };
 
@@ -230,10 +235,13 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
   // vota»): counted = false, un estado (el voto queda; com_votes_despues resta su cifra; com_votes_antes solo lo deja dentro de esta fusión), y los
   // puntos que dieron a la que queda se revierten (pts_revertir: asiento inverso; el rango se recalcula después de guardar). Lo hace la base
   // (com_votos_fusion, 0244; la app no escribe com_votes: guardián votoUnico), por com_votes_persona_idx.
+  // 29 nov (0254) · En cadena: los de CUALQUIER cuenta de las dos personas (la que se va y sus fusionadas, la que queda y las suyas) a lo de la que
+  // queda y sus fusionadas (lo que acaba de pasar a ella incluido), con los puntos revertidos una vez en la cuenta que los recibió.
   const vt = (await c.query<{ n: number; p: number }>(`select n, p from com_votos_fusion($1::uuid, $2::uuid)`, [o.desde, o.hacia])).rows[0] ?? { n: 0, p: 0 };
   // 29 nov (0246) · Y al revés: los votos de la que queda a publicaciones y comentarios de la que se va que se quedaron en la fusionada (por ese mismo
   // voto no se movieron: «lo propio no se vota») dejan de contar, y los puntos que le dieron a la que se va se revierten. Solo dentro de esta fusión
   // (com_votes_antes lo deja con fusion_en_curso(autora, quien votó)); pts_revertir solo revierte el último asiento positivo: no resta dos veces.
+  // 29 nov (0254) · En cadena: los de cualquier cuenta de las dos personas a lo de la que se va y sus fusionadas (lo que H le dio a lo de E incluido).
   const vv = (await c.query<{ n: number; p: number }>(`select n, p from com_votos_fusion_vuelta($1::uuid, $2::uuid)`, [o.desde, o.hacia])).rows[0] ?? { n: 0, p: 0 };
   await c.query(`select set_config('tl.fusion', '', true)`);
   // 29 nov · La reseña de la que se va a un negocio de la que queda (conflicto de interés) se quedó en la fusionada (CON_LA_OTRA) y sigue publicada:
@@ -241,13 +249,16 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
   // oculta. Uno por reseña (on conflict) y un caso abierto por reseña (como abrirCaso de lib/resenas.ts). 29 nov (0246) · Es de To'Latino (by_system):
   // reporter_user_id es quien aplica la fusión (no puede quedar vacía y deja rastro), pero no cuenta en su cupo del día, no sale en su archivo y la
   // cola dice «To'Latino (automático)».
-  // nosemgrep: tolatino-sql-con-texto-interpolado — SU_NEGOCIO es una constante de este archivo con la columna fija; los valores van como $1/$2/$3
+  // 29 nov (0254) · A nombre de la cuenta fusionada (la autora de la reseña), no de quien aplica la fusión: el reporte ocupaba su lugar en
+  // content_reports_uno_idx (una vez por reseña y persona) y esa persona veía la reseña como «reportada» sin poder reportarla aparte. La fusionada ya no
+  // entra: nadie necesita su lugar. Quién aplicó la fusión queda en account_merges (approved_by). La app anterior lo abre a nombre de quien la aplica.
+  // nosemgrep: tolatino-sql-con-texto-interpolado — SU_NEGOCIO es una constante de este archivo con la columna fija; los valores van como $1/$2
   const coi = (await c.query<{ id: string; negocio: string; ciudad: string }>(
     `insert into content_reports (target_kind, target_id, business_id, city_id, reporter_user_id, reason, note, by_system)
-       select 'review', x.id::text, x.business_id, x.city_id, $3::uuid, 'coi', 'Fusión de cuentas: reseña de la cuenta fusionada a un negocio de la cuenta que quedó (la misma persona).', true
+       select 'review', x.id::text, x.business_id, x.city_id, $1::uuid, 'coi', 'Fusión de cuentas: reseña de la cuenta fusionada a un negocio de la cuenta que quedó (la misma persona).', true
          from reviews x where x.user_id = $1::uuid and x.status = 'visible' and ${SU_NEGOCIO("business_id")}
      on conflict (target_kind, target_id, reporter_user_id) do nothing
-     returning target_id as id, business_id as negocio, city_id as ciudad`, [o.desde, o.hacia, o.aprobo])).rows;
+     returning target_id as id, business_id as negocio, city_id as ciudad`, [o.desde, o.hacia])).rows;
   for (const r of coi)
     await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('rep', 'review', $1, $2, $3) on conflict (queue, subject_kind, subject_id) where status = 'open' do nothing`, [r.id, r.negocio, r.ciudad]);
   // 29 nov · Las cifras de las dos cuentas, recalculadas una vez y por conjuntos después de mover: las de la Comunidad (following_n, followers_n,
@@ -257,18 +268,20 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
   await c.query(`update sessions set signed_out_at = now() where user_id = $1::uuid and signed_out_at is null`, [o.desde]);
   await c.query(`update users set status = 'merged', merged_into = $2::uuid, phone = null, status_reason = 'Fusionada con otra cuenta' where id = $1::uuid`, [o.desde, o.hacia]);
   // 29 nov (0244) · Ya fusionada: el «útil» de la que se va a reseñas de la que queda deja de contar (reviews_utiles no cuenta las marcas de las
-  // fusionadas en la autora, igual que marcarUtil). Solo las reseñas de la que queda que la que se va marcó (review_helpful_user_id_purga_idx).
-  const utiles = (await c.query(
-    `update reviews r set helpful_count = reviews_utiles(r.id)
-      where r.id = any (array(select h.review_id from review_helpful h where h.user_id = $1::uuid)) and r.user_id = $2::uuid and r.helpful_count <> reviews_utiles(r.id)`,
-    [o.desde, o.hacia])).rowCount ?? 0;
-  // 29 nov (0246) · Y al revés: el «útil» de la que queda a reseñas de la que se va que se quedaron en la fusionada (por esa marca no se movieron: «No
-  // puedes marcar tu propia reseña») deja de contar: reviews_utiles no cuenta las marcas de la cuenta en que terminó la autora ni de sus fusionadas. Solo
-  // las reseñas de la que se va (reviews_usuario_idx) que la que queda marcó (la llave de review_helpful).
-  const utilesVuelta = (await c.query(
-    `update reviews r set helpful_count = reviews_utiles(r.id)
-      where r.user_id = $1::uuid and exists (select 1 from review_helpful h where h.review_id = r.id and h.user_id = $2::uuid) and r.helpful_count <> reviews_utiles(r.id)`,
-    [o.desde, o.hacia])).rowCount ?? 0;
+  // fusionadas en la autora, igual que marcarUtil). 29 nov (0246) · Y al revés: el «útil» de la que queda a reseñas de la que se va que se quedaron en la
+  // fusionada (por esa marca no se movieron: «No puedes marcar tu propia reseña») deja de contar: reviews_utiles no cuenta las marcas de la cuenta en que
+  // terminó la autora ni de sus fusionadas.
+  // 29 nov (0254) · De toda la persona, en cadena (antes solo las marcas entre la que se va y la que queda: lo de E a una reseña de H, o de H a una de E,
+  // seguía contando hasta que alguien volviera a marcar). Ya cerrada la cuenta, sus_cuentas(la que queda) es la persona entera; sus_cuentas(la que se
+  // va), su lado. Se recalculan las reseñas de cada lado que alguien de la persona marcó: «utiles», las de la que queda y sus fusionadas de antes (lo que
+  // pasó a ella en esta fusión incluido); «utilesVuelta», las de la que se va y sus fusionadas (se quedaron en ellas). Por reviews_usuario_idx
+  // (user_id = any) y la llave de review_helpful (review_id, user_id = any): cuentas de una persona, no la tabla.
+  const P = (await c.query<{ va: string[]; todo: string[] }>(`select sus_cuentas($1::uuid) as va, sus_cuentas($2::uuid) as todo`, [o.desde, o.hacia])).rows[0]!;
+  const ladoQueda = P.todo.filter((x) => !P.va.includes(x));
+  const UTIL = `update reviews r set helpful_count = reviews_utiles(r.id)
+      where r.user_id = any ($2::uuid[]) and exists (select 1 from review_helpful h where h.review_id = r.id and h.user_id = any ($1::uuid[])) and r.helpful_count <> reviews_utiles(r.id)`;
+  const utiles = (await c.query(UTIL, [P.todo, ladoQueda])).rowCount ?? 0;
+  const utilesVuelta = (await c.query(UTIL, [P.todo, P.va])).rowCount ?? 0;
   await c.query(`insert into account_merges (from_user_id, to_user_id, requested_by, approved_by, change_id, reason, tables, stayed) values ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::text, $6::text, $7::jsonb, $8::jsonb)`,
     [o.desde, o.hacia, o.pidio, o.aprobo, o.cambio, o.motivo.slice(0, 500), JSON.stringify(tablas), JSON.stringify(quedan)]);
   return { ok: true, tablas, quedan, bloqueos, votos: vt.n, puntos: vt.p, utiles, coi: coi.length, votosVuelta: vv.n, puntosVuelta: vv.p, utilesVuelta };

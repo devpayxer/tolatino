@@ -13787,6 +13787,18 @@ const guardianes = {
     if (!usa("compa_drafts", "conversation_id")) falla(G, DM, 0, "compa_drafts: ningún índice por conversation_id: compa_purgar_conversaciones (la purga de una cuenta) recorre los borradores");
     if (!(idx.get("ugc_translations") ?? []).some((i) => i.metodo === "btree" && i.pred === null && i.cols[0] === "target_kind" && i.cols[1] === "target_id")) falla(G, DM, 0, "ugc_translations: ningún índice por (target_kind, target_id) sin «where»: la purga recorre las traducciones");
     if (!(idx.get("media") ?? []).some((i) => i.metodo === "btree" && i.pred === null && i.cols[0] === "owner_kind" && i.cols[1] === "owner_id")) falla(G, DM, 0, "media: ningún índice por (owner_kind, owner_id) sin «where»: la purga recorre las fotos de las publicaciones");
+    // 29 nov (0254) · El barrido de las fusionadas que la app anterior dejó sin purgar lee users cada minuto: SOLO por su índice parcial (las señaladas sin
+    // purgar), con su «where» y su orden palabra por palabra; y la fusión en cadena lee los votos de toda la persona (com_votos_fusion: user_id = any) y el
+    // «útil» de sus reseñas (reviews por user_id = any; review_helpful por su llave).
+    const fs5 = cuerpoFn(p, "purgarFusionadasSueltas");
+    if (!(idx.get("users") ?? []).some((i) => i.metodo === "btree" && i.cols.join(",") === "root_purged_at,id" && i.pred === "root_purged_at is not null and purged_at is null")
+      || !/where u\.root_purged_at is not null and u\.purged_at is null\b/.test(fs5) || !/order by u\.root_purged_at, u\.id limit \$1::int/.test(fs5))
+      falla(G, P, 0, "purgarFusionadasSueltas (cada minuto, en el barrido de la purga) lee users SOLO por users_fusionada_sin_purgar_idx (root_purged_at, id) where root_purged_at is not null and purged_at is null, con ese «where» y ese orden: si no, recorre users entera");
+    if (!usa("com_votes", "user_id")) falla(G, DM, 0, "com_votes: ningún índice btree que empiece por user_id: com_votos_fusion (los votos de toda la persona, user_id = any) recorre los votos");
+    if (!usa("reviews", "user_id") || !(idx.get("review_helpful") ?? []).some((i) => i.metodo === "btree" && i.cols[0] === "review_id" && i.cols[1] === "user_id" && i.pred === null))
+      falla(G, DM, 0, "reviews por user_id y review_helpful por (review_id, user_id): fusionar recalcula el «útil» de las reseñas de toda la persona (user_id = any) mirando sus marcas por la llave");
+    if (!/const UTIL = `update reviews r set helpful_count = reviews_utiles\(r\.id\)\s+where r\.user_id = any \(\$2::uuid\[\]\) and exists \(select 1 from review_helpful h where h\.review_id = r\.id and h\.user_id = any \(\$1::uuid\[\]\)\)/.test(fu))
+      falla(G, F, 0, "fusionar recalcula el «útil» de la persona por las reseñas de cada lado (r.user_id = any, su índice) y sus marcas por la llave de review_helpful (review_id, user_id = any)");
   },
 
   /* 28 nov · fusionMueveLoQueDice (LAUNCH 9b «La fusión de cuentas falla entera si la cuenta comentó en la Comunidad»): lo que el mapa de datos dice
@@ -14008,16 +14020,25 @@ const guardianes = {
     const fc = sp(ultimaFn("follows_comunidad"));
     if (!/if tg_op = 'UPDATE' and old\.follower_user_id = new\.follower_user_id and old\.target_kind = 'user' and new\.target_kind = 'user' then if fusion_en_curso\(old\.target_id::uuid, new\.target_id::uuid\) then return null; end if; end if;/.test(fc))
       falla(G, DM, 0, "follows_comunidad: dentro de la fusión, el seguimiento que pasa de seguir a la que se va a seguir a la que queda no suma por fila (fusionar recalcula al final; por fila es cuadrático), y el cast a uuid solo cuando las dos son cuentas");
+    // 29 nov (0254) · Con toda la persona, en cadena: la cuenta en que terminó quien votó (rv) y la de la autora (ra).
     const va = sp(ultimaFn("com_votes_antes"));
-    const iExc = va.indexOf("if old.counted and not new.counted then"), iFus = va.indexOf("if fusion_en_curso(old.user_id, autor) or fusion_en_curso(autor, old.user_id) then new.updated_at := now(); return new; end if;"), iKeep = va.indexOf("new.counted := old.counted;");
-    if (iExc < 0 || iFus < iExc || iKeep < iFus || (va.match(/fusion_en_curso\(/g) ?? []).length !== 2)
-      falla(G, DM, 0, "com_votes_antes: un voto deja de contar SOLO dentro de la fusión de quien votó en la autora de lo votado, o de la autora en quien votó (fusion_en_curso(old.user_id, autor) or fusion_en_curso(autor, old.user_id)); fuera de ella, cambiar el voto no cambia si cuenta (new.counted := old.counted)");
+    const iExc = va.indexOf("if old.counted and not new.counted then"), iRv = va.indexOf("rv := cuenta_que_queda(old.user_id); ra := cuenta_que_queda(autor);"),
+      iFus = va.indexOf("if fusion_en_curso(rv, ra) or fusion_en_curso(ra, rv) or rv = ra then new.updated_at := now(); return new; end if;"), iKeep = va.indexOf("new.counted := old.counted;");
+    if (iExc < 0 || iRv < iExc || iFus < iRv || iKeep < iFus || (va.match(/fusion_en_curso\(/g) ?? []).length !== 2)
+      falla(G, DM, 0, "com_votes_antes: un voto deja de contar SOLO entre cuentas de la misma persona o de las dos que se están fusionando (la cuenta en que terminó cada una: cuenta_que_queda; fusion_en_curso(rv, ra) or fusion_en_curso(ra, rv) or rv = ra); fuera de eso, cambiar el voto no cambia si cuenta (new.counted := old.counted)");
+    const iPropio = va.indexOf("if autor = new.user_id then raise exception 'lo propio no se vota'; end if;"), iPersona = va.indexOf("if cuenta_que_queda(autor) = cuenta_que_queda(new.user_id) then raise exception 'lo propio no se vota'; end if;");
+    if (iPropio < 0 || iPersona < iPropio || iPersona > va.indexOf("if new.device is null then"))
+      falla(G, DM, 0, "com_votes_antes: al votar, «lo propio no se vota» mira a toda la persona (cuenta_que_queda de la autora = la de quien vota): si no, la cuenta que queda quita su voto a lo de su fusionada y al volver a ponerlo cuenta otra vez");
     const vf = sp(ultimaFn("com_votos_fusion"));
-    if (!/if not fusion_en_curso\(de, a\) then raise exception/.test(vf) || !/update com_votes v set counted = false where v\.user_id = de and v\.counted/.test(vf) || !/cp\.author_user_id = a\)/.test(vf) || !/ck\.author_user_id = a\)/.test(vf) || !/pts_revertir\(a, 'com_vote', x\.target_kind \|\| ':' \|\| x\.target_id \|\| ':' \|\| de::text, 'voto'\)/.test(vf))
-      falla(G, DM, 0, "com_votos_fusion(de, a): solo dentro de esa fusión (si no, lanza); deja de contar solo los votos de la que se va a lo de la que queda y revierte los puntos que dieron (la referencia de puntosDelVoto)");
+    if (!/if not fusion_en_curso\(de, a\) then raise exception/.test(vf) || !vf.includes("lado := array(select a union all select f.id from fusionadas_en(a) f); persona := array(select de union all select f.id from fusionadas_en(de) f) || lado;")
+      || !/update com_votes v set counted = false where v\.user_id = any \(persona\) and v\.counted/.test(vf) || !/cp\.author_user_id = any \(lado\)\)/.test(vf) || !/ck\.author_user_id = any \(lado\)\)/.test(vf)
+      || !/\(select coalesce\(sum\(pts_revertir\(z\.id, 'com_vote', x\.target_kind \|\| ':' \|\| x\.target_id \|\| ':' \|\| x\.user_id::text, 'voto'\)\), 0\) from unnest\(persona\) z \(id\)\)/.test(vf))
+      falla(G, DM, 0, "com_votos_fusion(de, a): solo dentro de esa fusión (si no, lanza); deja de contar los votos de toda la persona (las dos y sus fusionadas, en cadena) a lo de la que queda y sus fusionadas, y revierte sus puntos en la cuenta de la persona que los recibió (la referencia de puntosDelVoto, con quien votó)");
     const vv = sp(ultimaFn("com_votos_fusion_vuelta"));
-    if (!/if not fusion_en_curso\(de, a\) then raise exception/.test(vv) || !/update com_votes v set counted = false where v\.user_id = a and v\.counted/.test(vv) || !/cp\.author_user_id = de\)/.test(vv) || !/ck\.author_user_id = de\)/.test(vv) || !/pts_revertir\(de, 'com_vote', x\.target_kind \|\| ':' \|\| x\.target_id \|\| ':' \|\| a::text, 'voto'\)/.test(vv))
-      falla(G, DM, 0, "com_votos_fusion_vuelta(de, a): solo dentro de esa fusión (si no, lanza); deja de contar solo los votos de la que queda a lo de la que se va y revierte los puntos que le dieron (la referencia de puntosDelVoto)");
+    if (!/if not fusion_en_curso\(de, a\) then raise exception/.test(vv) || !vv.includes("lado := array(select de union all select f.id from fusionadas_en(de) f); persona := lado || array(select a union all select f.id from fusionadas_en(a) f);")
+      || !/update com_votes v set counted = false where v\.user_id = any \(persona\) and v\.counted/.test(vv) || !/cp\.author_user_id = any \(lado\)\)/.test(vv) || !/ck\.author_user_id = any \(lado\)\)/.test(vv)
+      || !/\(select coalesce\(sum\(pts_revertir\(z\.id, 'com_vote', x\.target_kind \|\| ':' \|\| x\.target_id \|\| ':' \|\| x\.user_id::text, 'voto'\)\), 0\) from unnest\(persona\) z \(id\)\)/.test(vv))
+      falla(G, DM, 0, "com_votos_fusion_vuelta(de, a): solo dentro de esa fusión (si no, lanza); deja de contar los votos de toda la persona (en cadena) a lo de la que se va y sus fusionadas, y revierte sus puntos en la cuenta de la persona que los recibió (la referencia de puntosDelVoto, con quien votó)");
     const cq = sp(ultimaFn("cuenta_que_queda"));
     if (!/loop select u\.merged_into into s from users u where u\.id = x; exit when s is null or n >= \d+; x := s; n := n \+ 1; end loop; return x;/.test(cq) || /with recursive/.test(cq))
       falla(G, DM, 0, "cuenta_que_queda(uid): la cuenta en que terminó uid siguiendo merged_into, un paso por la llave de users cada vez (no una consulta recursiva, que puede recorrer el índice de todas las fusionadas en cada paso) y con tope de niveles");
@@ -14038,16 +14059,17 @@ const guardianes = {
     const iVv = fu.indexOf("select n, p from com_votos_fusion_vuelta($1::uuid, $2::uuid)");
     if (iVv < iOn || iVv > iOff || !fu.includes("votosVuelta: vv.n, puntosVuelta: vv.p"))
       falla(G, F, 0, "fusionar deja de contar los votos de la que queda a lo de la que se va que se quedó en la fusionada (com_votos_fusion_vuelta) dentro de la ventana de tl.fusion, y lo devuelve");
-    if (!/insert into content_reports \(target_kind, target_id, business_id, city_id, reporter_user_id, reason, note(?:, by_system)?\)\s+select 'review', x\.id::text, x\.business_id, x\.city_id, \$3::uuid, 'coi'/.test(fu) || !fu.includes('${SU_NEGOCIO("business_id")}')
+    if (!/insert into content_reports \(target_kind, target_id, business_id, city_id, reporter_user_id, reason, note(?:, by_system)?\)\s+select 'review', x\.id::text, x\.business_id, x\.city_id, \$1::uuid, 'coi'/.test(fu) || !fu.includes('${SU_NEGOCIO("business_id")}')
       || !fu.includes("insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('rep', 'review', $1, $2, $3) on conflict (queue, subject_kind, subject_id) where status = 'open' do nothing"))
-      falla(G, F, 0, "fusionar abre un reporte «coi» (a nombre de quien la aplica) y un caso en Reportes de contenido por cada reseña de conflicto de interés que se queda publicada en la fusionada");
-    // 29 nov (0246) · Las dos (la de las reseñas de H que D marcó y la de las de D que H marcó) empiezan igual: cada una se busca entera.
-    const iUt = fu.search(/update reviews r set helpful_count = reviews_utiles\(r\.id\)\s+where r\.id = any \(array\(select h\.review_id from review_helpful h where h\.user_id = \$1::uuid\)\) and r\.user_id = \$2::uuid and r\.helpful_count <> reviews_utiles\(r\.id\)/);
-    if (iUt < iCuenta)
-      falla(G, F, 0, "fusionar recalcula, ya fusionada la cuenta, el «útil» de las reseñas de la que queda que la que se va marcó (reviews_utiles: antes de cerrar la cuenta no la vería como fusionada)");
-    const iUv = fu.search(/update reviews r set helpful_count = reviews_utiles\(r\.id\)\s+where r\.user_id = \$1::uuid and exists \(select 1 from review_helpful h where h\.review_id = r\.id and h\.user_id = \$2::uuid\) and r\.helpful_count <> reviews_utiles\(r\.id\)/);
-    if (iUv < iCuenta || !fu.includes("utilesVuelta };"))
-      falla(G, F, 0, "fusionar recalcula también, ya fusionada la cuenta, el «útil» de las reseñas de la que se va que la que queda marcó (se quedaron en la fusionada por esa marca; cuenta_que_queda solo la ve así después de cerrarla)");
+      falla(G, F, 0, "fusionar abre un reporte «coi» (a nombre de la cuenta fusionada, la autora: desde la 0254 no ocupa el lugar de quien aplica la fusión) y un caso en Reportes de contenido por cada reseña de conflicto de interés que se queda publicada en la fusionada");
+    // 29 nov (0254) · El «útil» de toda la persona, en cadena, ya cerrada la cuenta: sus_cuentas(la que queda) es la persona entera y sus_cuentas(la que se
+    // va), su lado. Las reseñas de cada lado que alguien de la persona marcó, con la misma consulta (UTIL).
+    const iP = fu.indexOf("const P = (await c.query<{ va: string[]; todo: string[] }>(`select sus_cuentas($1::uuid) as va, sus_cuentas($2::uuid) as todo`, [o.desde, o.hacia])).rows[0]!;");
+    const iUt = fu.indexOf("const utiles = (await c.query(UTIL, [P.todo, ladoQueda])).rowCount ?? 0;"), iUv = fu.indexOf("const utilesVuelta = (await c.query(UTIL, [P.todo, P.va])).rowCount ?? 0;");
+    if (iP < iCuenta || !fu.includes("const ladoQueda = P.todo.filter((x) => !P.va.includes(x));")
+      || !/const UTIL = `update reviews r set helpful_count = reviews_utiles\(r\.id\)\s+where r\.user_id = any \(\$2::uuid\[\]\) and exists \(select 1 from review_helpful h where h\.review_id = r\.id and h\.user_id = any \(\$1::uuid\[\]\)\) and r\.helpful_count <> reviews_utiles\(r\.id\)`;/.test(fu)
+      || iUt < iP || iUv < iP || !fu.includes("utilesVuelta };"))
+      falla(G, F, 0, "fusionar recalcula, ya fusionada la cuenta, el «útil» de las reseñas de TODA la persona (en cadena: sus_cuentas de la que queda) que alguien de la persona marcó, las de cada lado (la que queda y la que se va, con sus fusionadas): si no, lo de E a una reseña de H (o de H a una de E) sigue contando");
     // (3) aplicarSancion y quienes la llaman.
     const ap = sinComent(AP), as = cuerpoFn(ap, "aplicarSancion");
     const iLock = as.indexOf("select status, merged_into::text as hacia from users where id = $1::uuid for update"), iIns = as.indexOf("insert into sanctions");
@@ -14078,6 +14100,42 @@ const guardianes = {
       || !/const pendientes = pend\.reduce\(\(a, x\) => a \+ Number\(x\.n\), 0\) \+ otras;/.test(pu))
       falla(G, P, 0, "purgarCuenta purga también sus fusionadas sin purgar (fusionadas_en, con candado, por purgarUna y primero; sus fotos anotadas con las de la cuenta, fuera del almacén después del commit) y lo que les quede pendiente cuenta en la corrida de la cuenta");
     if (!/update reviews set helpful_count = reviews_utiles\(\$1::bigint\) where id = \$1::bigint/.test(cuerpoFn(sinComent("apps/web/lib/resenas.ts"), "marcarUtil"))) falla(G, "apps/web/lib/resenas.ts", 0, "marcarUtil cuenta el «útil» con reviews_utiles (la misma cuenta que la fusión)");
+    // (5b, 0254 · M5) Las fusionadas que la app anterior dejó sin purgar al purgar su cuenta. La base las señala en la misma transacción que la marca de la
+    // raíz (users_purgada_fusionadas: solo al pasar purged_at de nula a una fecha en una cuenta que no es fusionada; solo escribe root_purged_at de sus
+    // fusionadas sin purgar); el barrido de la purga las lee por su índice parcial (el «where» y el orden, palabra por palabra) y las purga como la purga
+    // normal (purgarFusionadasDe: el candado de la purga de la raíz, la raíz con candado y purgada, sus fusionadas con candado y por purgarUna, sus fotos
+    // después del commit). Nadie de la app escribe root_purged_at.
+    const fn54 = sp(ultimaFn("users_purgada_fusionadas")), mig = readdirSync(DM).filter((y) => y.endsWith(".sql")).map((y) => readFileSync(`${DM}/${y}`, "utf8")).join("\n").replace(/\s+/g, " ");
+    if (!/update users x set root_purged_at = new\.purged_at where x\.id = any \(array\(select f\.id from fusionadas_en\(new\.id\) f\)\) and x\.purged_at is null and x\.root_purged_at is null;/.test(fn54)
+      || !mig.includes("create trigger users_purgada_fusionadas after update of purged_at on users for each row when (old.purged_at is null and new.purged_at is not null and new.merged_into is null) execute function users_purgada_fusionadas();")
+      || !mig.includes("alter table users add column if not exists root_purged_at timestamptz;"))
+      falla(G, DM, 0, "users_purgada_fusionadas: al quedar purgada una cuenta que no es fusionada (purged_at de nula a una fecha), la base señala sus fusionadas sin purgar (root_purged_at), en la misma transacción: si no, las que la app anterior deja sin purgar no las encuentra nadie");
+    if (!(indicesMigraciones(DM).get("users") ?? []).some((i) => i.metodo === "btree" && i.cols.join(",") === "root_purged_at,id" && i.pred === "root_purged_at is not null and purged_at is null"))
+      falla(G, DM, 0, "users: falta el índice parcial de las fusionadas señaladas sin purgar (root_purged_at, id) where root_purged_at is not null and purged_at is null: el barrido leería users entera");
+    const pv5 = cuerpoFn(p, "purgarVencidas"), ps5 = cuerpoFn(p, "purgarFusionadasSueltas"), pf5 = cuerpoFn(p, "purgarFusionadasDe");
+    if (!pv5.includes('await B.uno("fusionadas", () => purgarFusionadasSueltas());') || pv5.indexOf('B.uno("fusionadas"') > pv5.indexOf("U.porTandas(")
+      || !/where u\.root_purged_at is not null and u\.purged_at is null\s+and not exists \(select 1 from purge_runs p where p\.user_id = u\.id and \(p\.ok or p\.finished_at > now\(\) - interval '1 hour'\)\)/.test(ps5)
+      || !/order by u\.root_purged_at, u\.id limit \$1::int/.test(ps5) || !/await purgarFusionadasDe\(x\.raiz\);/.test(ps5) || !/\}, \{ clave: \(x\) => x\.id \}\);\s+B\.fin\(\);/.test(ps5))
+      falla(G, P, 0, "el barrido de la purga corre purgarFusionadasSueltas (antes de purgar las vencidas): lee las fusionadas señaladas por su índice (el «where» y el orden de users_fusionada_sin_purgar_idx), una por una con tope por vuelta, y purga las de su raíz con purgarFusionadasDe");
+    const iL5 = pf5.indexOf("select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`purga:${raiz}`]"), iR5 = pf5.indexOf("select 1 from users where id = $1::uuid and purged_at is not null and merged_into is null for update"),
+      iF5 = pf5.indexOf("where x.id = any (array(select f.id from fusionadas_en($1::uuid) f)) and x.purged_at is null"), iU5 = pf5.search(/const x = await purgarUna\(c, M, lote, f\.id, \{ phone: null, city: f\.city, delete_at: null, is_test: f\.is_test \}, inicio\);/),
+      iRes5 = pf5.indexOf("const { cola, ...res } = r;"), iSac5 = pf5.indexOf("if (cola.length) await sacarAnotadas(cola).catch(");
+    if (iL5 < 0 || iR5 < iL5 || iF5 < iR5 || !/order by x\.id for update`/.test(pf5) || iU5 < iF5 || iRes5 < iU5 || iSac5 < iRes5 || /fotosDe\(|fotosFuera\(|borrarObjeto\(/.test(pf5))
+      falla(G, P, 0, "purgarFusionadasDe purga las fusionadas de una raíz YA purgada como la purga normal: el candado de la purga de la raíz, la raíz con candado (purgada y sin fusionar), sus fusionadas sin purgar con candado por id, cada una por purgarUna, y sus fotos fuera del almacén después del commit (sacarAnotadas)");
+    for (const f of codigo) if (/^(apps|services|scripts)\/.*\.(tsx?|mjs|cjs)$/.test(f) && /\broot_purged_at\s*=/.test(sinComent(f)))
+      falla(G, f, 0, "solo la base (users_purgada_fusionadas) pone users.root_purged_at: la app solo la lee");
+    // (7, 0254) «Lo propio» con toda la persona en la app: votar (un voto NUEVO a lo de su otra cuenta), reportar una reseña o lo de la Comunidad de su
+    // otra cuenta. Cada uno mira cuenta_que_queda de las dos ANTES de escribir y lo dice con su mensaje (ES/EN).
+    const hi = cuerpoFn(sinComent("apps/web/lib/comunidad-hilo.ts"), "votar"), rr = cuerpoFn(sinComent("apps/web/lib/resenas.ts"), "reportarResena"), mo = cuerpoFn(sinComent("apps/web/lib/moderacion.ts"), "reportar");
+    if (!hi.includes("cuenta_que_queda($4::uuid) = cuenta_que_queda($3::uuid) as suyo") || !/if \(!ya\.ya && ya\.suyo\) return no\("Eso es de tu otra cuenta, la que To'Latino juntó con esta: lo votan los demás\.", "That's from your other account, the one To'Latino merged into this one: others vote on it\."\);/.test(hi)
+      || hi.indexOf("if (!ya.ya && ya.suyo) return no(") > hi.indexOf("com_votar("))
+      falla(G, "apps/web/lib/comunidad-hilo.ts", 0, "votar() rechaza un voto NUEVO a lo de su otra cuenta (cuenta_que_queda de la autora = la suya) antes de com_votar, con su mensaje ES/EN (quitar o cambiar el que ya tenía sí: no vuelve a contar)");
+    if (!rr.includes("cuenta_que_queda(user_id) = cuenta_que_queda($2::uuid) as suya") || !/if \(r\.suya\) return no\("Esa reseña es de tu otra cuenta, la que To'Latino juntó con esta: no puedes reportarla\.", "That review is from your other account, the one To'Latino merged into this one: you cannot report it\."\);/.test(rr)
+      || rr.indexOf("if (r.suya) return no(") > rr.indexOf("insert into content_reports"))
+      falla(G, "apps/web/lib/resenas.ts", 0, "reportarResena rechaza la reseña de su otra cuenta (cuenta_que_queda de las dos) antes de guardar el reporte, con su mensaje ES/EN");
+    if ((mo.match(/= cuenta_que_queda\(\$1::uuid\) as suyo/g) ?? []).length !== 3 || !/if \(t\.suyo\) return no\("Eso es de tu otra cuenta, la que To'Latino juntó con esta: no se reporta\.", "That's from your other account, the one To'Latino merged into this one: you can't report it\."\);/.test(mo)
+      || mo.indexOf("if (t.suyo) return no(") > mo.indexOf("insert into content_reports"))
+      falla(G, "apps/web/lib/moderacion.ts", 0, "reportar (Comunidad) rechaza la publicación, el comentario o la persona de su otra cuenta (cuenta_que_queda de las dos, en las tres consultas) antes de guardar el reporte, con su mensaje ES/EN");
     // (6) Las pruebas contra la base.
     const e = existsSync("pruebas/e2e/fusion9b.cjs") ? readFileSync("pruebas/e2e/fusion9b.cjs", "utf8") : "";
     for (const k of ["X seguía a la cuenta que se va: ahora sigue a la que queda", "los votos de D a lo de H dejan de contar en sus cifras", "los puntos que el voto de D le dio a H se revierten",
@@ -14085,7 +14143,12 @@ const guardianes = {
       "aplicarSancion a la fusionada falla claro", "el archivo de la que queda trae lo de sus fusionadas", "de las fusionadas solo salen las partes que traen algo",
       "la cuenta que se va se está borrando (equipo)", "la cuenta que queda pidió su borrado", "fuera de la fusión un voto no deja de contar", "com_votos_fusion fuera de la fusión lanza",
       "los votos de la que queda a lo de la que se va que se quedó en la fusionada dejan de contar", "se revierten una sola vez", "el «útil» de la que queda (y de su otra fusionada) a la reseña de la que se va deja de contar",
-      "com_votos_fusion_vuelta fuera de la fusión lanza"])
+      "com_votos_fusion_vuelta fuera de la fusión lanza",
+      // 29 nov (0254)
+      "en cadena, lo de E a lo de H y lo de H a lo de E dejan de contar", "en cadena, los puntos de cada voto de la persona se revierten una sola vez",
+      "en cadena, el «útil» se recalcula en las reseñas de toda la cadena", "el voto quitado y vuelto a poner no cuenta", "el reporte a la propia fusionada se rechaza",
+      "la purga de una cuenta cuya fusionada quedó sin purgar", "el barrido termina la purga de las fusionadas que quedaron", "con la app nueva no queda ninguna fusionada señalada",
+      "la purgada por la app de antes de la marca"])
       if (!e.includes(k)) falla(G, "pruebas/e2e/fusion9b.cjs", 0, `la prueba fila por fila de la fusión no comprueba «${k}…»`);
     const d = existsSync("pruebas/e2e/datos9d.cjs") ? readFileSync("pruebas/e2e/datos9d.cjs", "utf8") : "";
     for (const k of ["la purga de la cuenta que quedó purga también la fusionada", "lo que se quedó en la fusionada se borra con la cuenta que quedó"])
@@ -14119,8 +14182,10 @@ const guardianes = {
     if (vistas < 3) falla(G, "apps/web", 0, `esperaba al menos 3 cuentas de los reportes de una persona (reportar-contenido, moderacion, resenas); vi ${vistas}: ¿se leyó bien?`);
     // (3) Solo fusionar lo abre, con la marca.
     const fu = cuerpoFn(sinComent(F), "fusionar");
-    if (!/insert into content_reports \(target_kind, target_id, business_id, city_id, reporter_user_id, reason, note, by_system\)\s+select 'review', x\.id::text, x\.business_id, x\.city_id, \$3::uuid, 'coi', '[^']*', true/.test(fu))
-      falla(G, F, 0, "fusionar abre el reporte «coi» con by_system = true (es de To'Latino, no de quien aplica la fusión)");
+    // 29 nov (0254) · A nombre de la cuenta fusionada (la autora de la reseña: $1, la misma del «from reviews x where x.user_id = $1»), no de quien aplica la
+    // fusión: el reporte ocupaba su lugar en content_reports_uno_idx y esa persona veía la reseña «reportada» sin poder reportarla aparte.
+    if (!/insert into content_reports \(target_kind, target_id, business_id, city_id, reporter_user_id, reason, note, by_system\)\s+select 'review', x\.id::text, x\.business_id, x\.city_id, \$1::uuid, 'coi', '[^']*', true\s+from reviews x where x\.user_id = \$1::uuid/.test(fu))
+      falla(G, F, 0, "fusionar abre el reporte «coi» con by_system = true (es de To'Latino, no de quien aplica la fusión) y a nombre de la cuenta fusionada (la autora), no de quien la aplica: si no, ocupa su lugar y no puede reportar la reseña aparte");
     for (const f of codigo.filter((y) => /^apps\/web\/.*\.tsx?$/.test(y) && y !== F)) if (/insert into content_reports[^`;]*\bby_system\b/.test(sinComent(f))) falla(G, f, 0, "solo fusionar abre reportes de To'Latino (by_system): una persona nunca marca el suyo como del sistema");
     // (4) El archivo de la persona.
     const x = sinComent(X), dc = cuerpoFn(x, "datosDeCuenta");
@@ -14135,7 +14200,8 @@ const guardianes = {
       falla(G, CO, 0, "Colas dice «To'Latino (automático)» / «To'Latino (automatic)» en el reporte que abrió To'Latino (REPORTADO POR y su nota)");
     // (6) La prueba contra la base.
     const e = existsSync("pruebas/e2e/fusion9b.cjs") ? readFileSync("pruebas/e2e/fusion9b.cjs", "utf8") : "";
-    for (const k of ["el reporte «coi» que abrió la fusión es de To'Latino", "el archivo de quien aplicó la fusión no trae el reporte «coi»", "no cuenta en el cupo de 10 reportes al día de quien aplicó la fusión"])
+    for (const k of ["el reporte «coi» que abrió la fusión es de To'Latino", "el archivo de quien aplicó la fusión no trae el reporte «coi»", "no cuenta en el cupo de 10 reportes al día de quien aplicó la fusión",
+      "a nombre de la cuenta fusionada (no de quien aplicó la fusión)", "quien aplicó la fusión reporta aparte la reseña de conflicto de interés", "el archivo de la persona no trae el reporte «coi» de To'Latino en la carpeta de su fusionada"])
       if (!e.includes(k)) falla(G, "pruebas/e2e/fusion9b.cjs", 0, `la prueba de la fusión no comprueba «${k}…»`);
   },
 
@@ -14170,6 +14236,10 @@ const guardianes = {
       falla(G, P, 0, "purgarCuenta no toca el almacén antes de su transacción: si alguien restaura la cuenta entre la comprobación previa y el candado, sus fotos (y las de sus fusionadas) se perderían sin purga");
     if (iRes < iTx || iSac < iRes || /fotosFuera\(|borrarObjeto\(|sacarAnotadas\(/.test(pc.slice(iTx, iRes)))
       falla(G, P, 0, "purgarCuenta saca lo anotado del almacén después del commit (sacarAnotadas(cola), fuera de tx), nunca dentro de la transacción");
+    // 29 nov (0254) · La purga de las fusionadas que la app anterior dejó sin purgar (purgarFusionadasDe, desde el barrido): el mismo camino de las fotos.
+    const pf = cuerpoFn(p, "purgarFusionadasDe"), jTx = pf.indexOf("const r = await tx(async (c)"), jRes = pf.indexOf("const { cola, ...res } = r;"), jSac = pf.indexOf("if (cola.length) await sacarAnotadas(cola).catch(");
+    if (jTx < 0 || jRes < jTx || jSac < jRes || /fotosDe\(|fotosFuera\(|borrarObjeto\(|sacarAnotadas\(/.test(pf.slice(0, jRes)) || !/cola\.push\(\.\.\.x\.cola\);/.test(pf))
+      falla(G, P, 0, "purgarFusionadasDe no toca el almacén antes ni dentro de su transacción: las fotos que anota purgarUna (cola) salen después del commit (sacarAnotadas(cola), fuera de tx)");
     // (2) Leídas antes de vaciar sus filas, sin almacén no se sigue, anotadas con su corrida.
     const iFd = pu.indexOf("const fotosL = await fotosDe(c, cuenta, "), iMl = pu.indexOf("mediosListos()"), iUp = pu.indexOf("update media set"), iPaso = pu.indexOf("await paso(c, f, cuenta, u.phone, lote)"),
       iRun = pu.indexOf("insert into purge_runs"), iCola = pu.indexOf("insert into media_deletions (run_id, media_id, url, w, var_widths, rev_llave)");
@@ -19072,6 +19142,35 @@ const guardianes = {
     const fnG = (n) => { const i = h.search(new RegExp(`\\nexport async function ${n}<`)); return i < 0 ? "" : h.slice(i, h.indexOf("\n}", i + 1) + 2); };
     if (!/b\.fin\(\);/.test(fnG("cadaUno"))) falla(G, H, 0, "cadaUno termina con fin() (nunca traga el error)");
     if (!/vistos\.push\(\.\.\.L\.map\(clave\)\);/.test(fnG("porTandas")) || !/const L = await traer\(vistos\);/.test(fnG("porTandas"))) falla(G, H, 0, "porTandas no repite en la corrida lo que ya recorrió");
+    // 29 nov (0254) · (D) Lo visto que va a la base como llaves: porTandas guarda en `vistos` la `clave` de cada elemento (sin ella, lo que da idDe, el
+    // nombre del registro: «cuenta <id>»). Una lectura que pasa `vistos` como $N::uuid[] o $N::bigint[] con un idDe que no es la id misma y sin `clave`
+    // fallaba en la segunda tanda («cuenta …» no es un uuid): con la primera tanda llena y un elemento que lanzó, la vuelta entera salía con ese error
+    // (purgarVencidas, reportes, campañas). Cada llamada a porTandas en apps/web/lib: sus argumentos de primer nivel (traer, idDe y las opciones).
+    const argsLlamada = (t, i) => { // i: el «(» de la llamada → sus argumentos de primer nivel (cadenas, plantillas con ${…} y paréntesis anidados)
+      const args = []; let d = 0, ini = i + 1, q = null; const plant = [];
+      for (let k = i; k < t.length; k++) {
+        const ch = t[k];
+        if (q) { if (ch === "\\") { k++; continue; } if (q === "`" && ch === "$" && t[k + 1] === "{") { plant.push(d); d++; k++; q = null; continue; } if (ch === q) q = null; continue; }
+        if (ch === '"' || ch === "'" || ch === "`") { q = ch; continue; }
+        if ("([{".includes(ch)) { d++; continue; }
+        if (")]}".includes(ch)) { d--; if (ch === "}" && plant.length && plant[plant.length - 1] === d) { plant.pop(); q = "`"; continue; } if (d === 0) { args.push(t.slice(ini, k).trim()); return args; } continue; }
+        if (ch === "," && d === 1) { args.push(t.slice(ini, k).trim()); ini = k + 1; }
+      }
+      return args;
+    };
+    let llamadas = 0;
+    for (const f of codigo.filter((y) => /^apps\/web\/lib\/.*\.ts$/.test(y) && y !== H)) {
+      const t = sinComent(f);
+      for (const m of t.matchAll(/\bporTandas\(/g)) {
+        const a = argsLlamada(t, m.index + m[0].length - 1);
+        if (a.length < 5) continue;
+        llamadas++;
+        const [, , traer, idDe, , o = ""] = a;
+        if (/\$\d+::(uuid|bigint)\[\]/.test(traer) && /vistos/.test(traer) && !/^\(?(\w+)\)?\s*=>\s*\1\.\w+$/.test(idDe) && !/\bclave:/.test(o))
+          falla(G, f, t.slice(0, m.index).split("\n").length, `porTandas pasa lo visto a la base como llaves (::uuid[] / ::bigint[]) con un idDe que no es la id («${idDe.slice(0, 50)}») y sin { clave: (x) => x.id }: con la primera tanda llena y un elemento que lanzó, la segunda tanda falla al leer y la vuelta entera sale con ese error`);
+      }
+    }
+    if (llamadas < 15) falla(G, "apps/web/lib", 0, `esperaba al menos 15 llamadas a porTandas en apps/web/lib; vi ${llamadas}: ¿se leyeron bien sus argumentos?`);
     // Las funciones de barrido de dinero que llama barrido.ts (directa o por otra de la lista).
     const F = [["planes", "barrerPlanes"], ["layaway", "barrerPlanes"], ["layaway", "repararPlanes"], ["rentas", "barrerRentas"], ["apartados", "barrerApartados"], ["apartados", "repararApartados"],
       ["patrocinio", "barrerPatrocinios"], ["patrocinio", "barrerDevolucionesPat"], ["patrocinio-evento", "barrerPatrociniosEventos"], ["cobro-fuera", "barrerCobrosFuera"],

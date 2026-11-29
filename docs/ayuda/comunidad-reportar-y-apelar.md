@@ -45,6 +45,8 @@ Versión: 23 nov 2026. Audiencia: vecino. Tema: comunidad._
   texto**. Si vuelves a «Entrar» antes, ves cómo va (no se apela dos veces). Si se te pasó el tiempo de la pantalla (30 minutos
   después del código), pide otro código.
 - **Apelé y se mantiene:** la segunda revisión es final.
+- **Es de mi otra cuenta (la que To'Latino juntó con esta):** lo tuyo no se reporta, tampoco lo que se quedó en tu otra cuenta: «Eso es de tu otra cuenta, la
+  que To'Latino juntó con esta: no se reporta.». Si quieres que se quite, escríbele a Soporte.
 
 ## Preguntas frecuentes
 - **¿Sabe la persona que la reporté?** No. Nunca.
@@ -101,6 +103,8 @@ Versión: 23 nov 2026. Audiencia: vecino. Tema: comunidad._
   reviews it within 72 h. Since you cannot open the app, **the answer reaches you by text message**. If you go back to «Enter» earlier, you see how it is going
   (you cannot appeal twice). If the screen's time ran out (30 minutes after the code), ask for another code.
 - **I appealed and it stands:** the second review is final.
+- **It is from my other account (the one To'Latino merged into this one):** your own content cannot be reported, and neither can what stayed in your other
+  account: «That's from your other account, the one To'Latino merged into this one: you can't report it.». If you want it removed, write to Support.
 
 ### FAQ
 - **Does the person know I reported them?** No. Never.

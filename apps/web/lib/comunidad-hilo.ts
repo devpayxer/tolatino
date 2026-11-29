@@ -263,10 +263,16 @@ export async function votar(userId: string, kind: "post" | "comment", id: string
     const t = kind === "post" ? await tocable(c, userId, id) : await comentarioTocable(c, userId, id);
     if (!t) return kind === "post" ? no("Esa publicación ya no está.", "That post is gone.") : no("Ese comentario ya no está.", "That comment is gone.");
     if (t.autor === userId) return no("Lo tuyo lo votan los demás.", "Others vote on your posts.");
+    // 29 nov (0254) · Lo de su otra cuenta (la que To'Latino juntó con esta, en cadena) también es suyo: un voto NUEVO no entra (la base tampoco lo deja:
+    // com_votes_antes compara la cuenta en que terminó cada una). Quitar o cambiar el que ya tenía, sí: la fusión lo dejó sin contar y así sigue (cambiar
+    // de signo no cambia si cuenta); antes, quitarlo y volver a ponerlo lo hacía contar otra vez.
+    const ya = (await c.query<{ ya: boolean; suyo: boolean | null }>(`select exists (select 1 from com_votes where target_kind = $1 and target_id = $2::bigint and user_id = $3) as ya,
+        cuenta_que_queda($4::uuid) = cuenta_que_queda($3::uuid) as suyo`, [kind, id, userId, t.autor])).rows[0]!;
+    if (!ya.ya && ya.suyo) return no("Eso es de tu otra cuenta, la que To'Latino juntó con esta: lo votan los demás.", "That's from your other account, the one To'Latino merged into this one: others vote on it.");
     // 5d · Sanción y límite del día: solo un voto nuevo cuenta para el límite (quitar o cambiar el tuyo siempre se puede).
     const ef = await efectoSancion(c, userId);
     if (!ef.votar) return noPuede(ef, { es: "votar", en: "vote" });
-    if (!(await c.query(`select 1 from com_votes where target_kind = $1 and target_id = $2::bigint and user_id = $3`, [kind, id, userId])).rowCount) {
+    if (!ya.ya) {
       const lim = await limiteDia(c, userId, "votos");
       if (!lim.ok) return lim;
     }

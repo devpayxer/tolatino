@@ -4198,7 +4198,7 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       0246); `fusion9b` lo prueba contra la base (el «coi» del sistema, el archivo y el cupo con `reportarContenido` real; lo de H a lo de D con sus
       puntos una sola vez y el «útil» con otra fusionada; la purga real con una restauración a mitad que no pierde fotos, la foto que falla anotada y su
       reintento) y `datos9d`, la cola y Privacidad en el navegador (1360 y 390).
-- [ ] **→ 9b** · **Fusión 0246: lo que queda de la tercera revisión de Fable (29 nov, Opus; sube sin esto):** (M5, ventana del despliegue) la app
+- [x] **→ 9b** · **Fusión 0246: lo que queda de la tercera revisión de Fable (29 nov, Opus; sube sin esto):** (M5, ventana del despliegue) la app
       anterior que purga una cuenta durante el despliegue no purga sus fusionadas y la nueva ya no la vuelve a leer: un barrido de «purgadas con
       fusionadas sin purgar» lo cerraría. La transacción de la purga es (1 + fusionadas) cuentas: no se midió con una fusionada grande. **En cadena**
       (E se fusionó en D y después D en H): la fusión D → H neutraliza lo que D y H se dieron, no lo que E le dio a lo de H ni lo que H le dio a lo de E
@@ -4208,6 +4208,53 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       «útil» ya no cuenta. Quien aplicó la fusión ve esa reseña como «reportada» en la página del negocio (el reporte del sistema ocupa su lugar en el
       índice único) y no puede reportarla aparte. Entre el commit de la purga y su borrado (segundos; más si el almacén no contesta) las fotos siguen en el
       almacén con su llave de uuid, sin ninguna página que las nombre.
+      _hecho (29 nov, Opus):_ migración **0254**. (M5) La base señala las fusionadas que quedaron sin purgar: `users.root_purged_at` (nula) la pone SOLO
+      el disparador `users_purgada_fusionadas` (after update of purged_at, when de nula a fecha y la cuenta no es fusionada: la raíz), en la misma
+      transacción que la marca, a sus fusionadas en cadena sin purgar; con la app nueva no hay ninguna (purga primero las fusionadas). Índice parcial
+      `users_fusionada_sin_purgar_idx (root_purged_at, id) where root_purged_at is not null and purged_at is null`; la migración señala una vez las que
+      ya estaban así (por `users_fusionadas_idx`). El barrido de la purga (`purgarVencidas`, en el barrido central) corre `purgarFusionadasSueltas`
+      después de la tanda de la marca: las lee por ese índice (el «where» y el orden, palabra por palabra), una por una con `porTandas` (5 por vuelta, sin
+      repetir lo visto; una incompleta espera una hora, como la purga) y purga las de su raíz con `purgarFusionadasDe`: candado `purga:<raíz>` (el de
+      `purgarCuenta`), la raíz `for update` (purgada y sin fusionar; si no, nada), sus fusionadas sin purga completa `for update` por id, cada una por
+      `purgarUna` (el mapa, sus fotos anotadas, su corrida y su marca); las fotos salen después del commit. Orden de candados: el mismo de `purgarCuenta`.
+      **Medido** (1) la 0254, dos veces en una transacción deshecha sobre una copia de la base local con 1 000 438 cuentas (10 000 fusionadas, 1 000 raíces
+      purgadas sin purgar la fusionada): add column 2,6 ms, índice 175 / 126 ms, relleno 224 / 181 ms, la transacción ~0,4 / ~0,3 s; la lectura del barrido
+      0,13 / 0,17 ms (Index Only Scan users_fusionada_sin_purgar_idx); el disparador en una tanda de 1 000 marcas sin fusionadas 66–78 → 92–107 ms, con una
+      fusionada cada una 223–268 ms. (2) La transacción de la purga con una fusionada grande (`purgarCuenta` real, base local, datos sembrados: 100 000
+      avisos, 20 000 búsquedas, 3 000 votos, 2 000 publicaciones y 200 sesiones en la fusionada, 125 202 filas): 4,6 / 6,0 / 7,6 / 12,7 s en cuatro corridas;
+      con la fusionada vacía, 0,20–0,24 s; LAS MISMAS filas en una cuenta sin fusionar, 9,4 / 9,8 s: la transacción cuesta lo que pesa la persona entera,
+      no por ser fusionada (dicho en la línea nueva de abajo). Y de paso, la misma clase en `porTandas`: `purgarVencidas`, `reportes.ts` y `campanas.ts`
+      guardaban en lo visto «cuenta <id>» (sin `clave`) y lo pasaban a `$N::uuid[]` / `::bigint[]`: con la primera tanda llena y un elemento que lanzó, la
+      segunda tanda fallaba al leer y la vuelta entera salía con ese error; ahora llevan `{ clave: (x) => x.id }` y el guardián `barridoUnoPorUno` (D) lo
+      exige en toda llamada que pasa lo visto como llaves. **En cadena** (E en D, G en H y después D en H): `com_votos_fusion` y `com_votos_fusion_vuelta`
+      (misma firma) dejan de contar los votos de cualquier cuenta de las dos personas a lo de cada lado (lo que pasó a H en esta fusión incluido: el voto
+      de G a la publicación de D) y revierten sus puntos una vez en la cuenta de la persona que los recibió (`pts_revertir` en cada cuenta: solo el último
+      asiento positivo); `com_votes_antes` deja que un voto deje de contar entre cuentas de la misma persona o de las dos que se fusionan
+      (`cuenta_que_queda` de cada una y `fusion_en_curso`; nunca vuelve a contar). `fusionar` recalcula el «útil» de las reseñas de toda la persona
+      (`sus_cuentas`, ya cerrada la cuenta; por `reviews_usuario_idx` y la llave de `review_helpful`). **Después de la fusión**: al votar, «lo propio no se
+      vota» mira a toda la persona (la base: `cuenta_que_queda(autor) = cuenta_que_queda(quien vota)`; la app, `votar()`, con su mensaje ES/EN antes de
+      `com_votar`: «Eso es de tu otra cuenta, la que To'Latino juntó con esta: lo votan los demás.»; quitar o cambiar el voto que ya tenía sí, y no vuelve
+      a contar); `reportarResena` y `reportar` (Comunidad: publicación, comentario o persona) rechazan lo de su otra cuenta con su mensaje ES/EN. **Reporte
+      del sistema**: el «coi» va a nombre de la cuenta fusionada (la autora; ya no entra, nadie necesita su lugar), no de quien aplicó la fusión: ya no
+      ocupa su lugar en `content_reports_uno_idx` y puede reportar la reseña aparte (quién la aplicó sigue en `account_merges`). Guardianes
+      `fusionSigueALaPersona` (la base, el barrido, la app y la prueba), `reporteDelSistema`, `fotosDespuesDelCommit`, `purgaYFusionConIndice` y
+      `barridoUnoPorUno`; al revés en `alreves9bfusion` (y `restaurar()` vuelve a correr la 0254, en MIGR de base-rota). `fusion9b` (2b: la cadena con
+      votos cruzados y su puntaje una vez, el «útil» de la cadena, el voto quitado y vuelto a poner que la base rechaza, la purga que dejó la app anterior y
+      que el barrido termina —purgarVencidas real—, la de antes de la marca, y que con la app nueva no queda ninguna señalada; 4b nueva: votar, reportar
+      una reseña y una publicación de su fusionada con las funciones reales de la app, y quien aplicó la fusión reportando aparte). Ayuda:
+      admin-privacidad, resenas, comunidad-comentar-votar-y-encuestas y comunidad-reportar-y-apelar (ES/EN).
+- [ ] **→ 9b** · **Fusión 0254: lo que queda (29 nov, Opus; sube sin esto):** (1) **La misma persona en otros sitios** (la clase de «lo propio» con la
+      cuenta fusionada; hoy solo votar y reportar miran a toda la persona): la cuenta que queda puede seguir a su fusionada (`follows_antes` compara la
+      misma cuenta), marcar como «me sirvió» un comentario que se quedó en su fusionada (`com_posts_mejor`) y marcar «útil» una reseña de su fusionada (no
+      cuenta: `reviews_utiles`, pero la app lo deja). Y `CON_LA_OTRA` decide «queda» solo con la cuenta que queda (`$2`), no con sus fusionadas de antes:
+      en cadena, la publicación de D que G (fusionada en H) reportó u ocultó pasa a H (su voto ya no cuenta: 0254), y queda «reportada» por la misma
+      persona. Decidir si se cierran con `cuenta_que_queda` (mensajes ES/EN) o se dejan así. (2) Los «coi» de antes de la 0254 (solo el sandbox) siguen a
+      nombre de quien aplicó la fusión: esa persona sigue viendo esa reseña «reportada» y no la puede reportar aparte (no se migraron: tocaría
+      content_reports a mano). (3) La transacción de la purga es UNA para toda la persona (la cuenta y sus fusionadas): con 125 202 filas, 5–13 s
+      (medido arriba), lo mismo que si estuvieran en una sola cuenta; la purga de una persona muy grande puede pasar de lo que aguanta una vuelta del
+      barrido. Medirlo con `scripts/carga` (no hay generador de una persona con fusionadas) y decidir un presupuesto o partirla por cuenta (cada
+      fusionada en su transacción, la marca de la raíz al final). (4) Durante el despliegue, la app anterior deja votar lo de la otra cuenta hasta la
+      base, que lo rechaza con un error genérico (no su mensaje): solo en esa ventana.
 - [ ] **→ 9q** · **Cobros fuera de sesión 0243: lo que dejó la revisión de Fable (29 nov, de 1abdb63; sube sin esto):** (1, escala, antes de producción) cada verificación pendiente le pregunta a Stripe en cada vuelta del barrido hasta 12 h (`cobro-fuera.ts › cobroDelBanco`, desde `barrerCobrosFuera` y, para el plan, también `planes.ts › cobrarPeriodo`): unas 720 consultas por verificación de días tarde y el doble por una de plan; el barrido va en serie de 50 en 50 por `created_at`, y unos cientos de verificaciones esperando hacen que una vuelta pase del minuto y tapen los reintentos de verdad. Mientras la verificación esté pendiente y viva, mirar Stripe solo cada N minutos (patrón `gateway_checks`/`CADA_MIN` o una marca de última mirada); la hoja, el webhook y `vencerVerificaciones` ya cubren confirmar y vencer. (3) una verificación de 12 h que nace tarde (Stripe sin contestar más de 11 h y luego pide autenticar) vence después de las 23 h de su intención: la intención entra a la consulta y abre `offsession_stuck` sin motivo real (sin riesgo de dinero): acotar sus minutos a lo que le queda a la llave o no alertar con verificación viva. Notas para decidir: el plan del Hogar no bloquea el cambio de tarjeta con una verificación pendiente (la renta sí, desde 0241); y si el plan se cancela o pausa con la hoja abierta y el cliente confirma, Stripe cobra y queda `offsession_unapplied` para el equipo (la hoja podría negarse si el plan ya no lo espera). Hecho en la misma revisión: los comentarios decían que la pantalla de «un día más» reenvía la acción al confirmar (no lo hace y no debe: con otra clave sería otro día) y el guardián `diaMasConToque` ahora lo fija (al revés en `alreves9t8`).
 - [x] **→ 9b** · **`alreves9bfusion` tarda ~11 min (29 nov):** con 103 casos, cada caso de la base corre `fusion9b` entero (644 s aquí con dos encargos en la máquina): llenó solo el tope de 15 min de las pruebas de lo tocado de `subir.mjs --dirigida`, que canceló la corrida del CI (las cinco pruebas habían salido en verde; se lanzó con `--sin-local` y lo dice su registro). Acelerarlo sin perder casos: que `fusion9b` acepte correr solo la sección que el caso rompe (p. ej. `--solo <tabla|bloque>`) o agrupar los casos de la base que se pueden comprobar en una sola pasada; y medir su duración en `pruebas/reparto-alreves.json`.
       _hecho (29 nov, Sonnet):_ `fusion9b` acepta `--solo <sección>[,<sección>…]` (las del encabezado «N ·» que imprime: 0, 1, 2, 2b, 3, 4, 5): corre esa sección

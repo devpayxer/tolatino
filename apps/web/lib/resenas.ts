@@ -663,9 +663,12 @@ export async function reportarResena(userId: string, id: string, motivo: string,
   if (!(MOTIVOS as readonly string[]).includes(motivo)) return no("Elige qué pasa con esta reseña.", "Pick what is wrong with it.");
   const n = String(nota ?? "").trim().slice(0, 300) || null;
   return tx(async (c) => {
-    const r = (await c.query<{ user_id: string; business_id: string; city_id: string }>(`select user_id, business_id, city_id from reviews where id = $1::bigint and status = 'visible'`, [id])).rows[0];
+    // 29 nov (0254) · «suya»: la reseña es de su otra cuenta (la que To'Latino juntó con esta, en cadena: cuenta_que_queda de las dos es la misma).
+    const r = (await c.query<{ user_id: string; business_id: string; city_id: string; suya: boolean }>(
+      `select user_id, business_id, city_id, cuenta_que_queda(user_id) = cuenta_que_queda($2::uuid) as suya from reviews where id = $1::bigint and status = 'visible'`, [id, userId])).rows[0];
     if (!r) return no("Esa reseña ya no está.", "That review is gone.");
     if (r.user_id === userId) return no("No puedes reportar tu propia reseña.", "You cannot report your own review.");
+    if (r.suya) return no("Esa reseña es de tu otra cuenta, la que To'Latino juntó con esta: no puedes reportarla.", "That review is from your other account, the one To'Latino merged into this one: you cannot report it.");
     // 29 nov (0246) · Sin los que abre To'Latino solo a nombre de quien aplicó una fusión (by_system): no son suyos (guardián reporteDelSistema).
     const hoy = (await c.query<{ n: number }>(`select count(*)::int as n from content_reports where reporter_user_id = $1 and created_at > now() - interval '1 day' and not by_system`, [userId])).rows[0]!.n;
     if (hoy >= 20) return no("Mandaste muchos reportes hoy. Prueba mañana.", "You sent many reports today. Try tomorrow.");
