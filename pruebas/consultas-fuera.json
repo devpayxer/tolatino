@@ -38,7 +38,7 @@
     "apps/web/lib/crecimiento/campanas.ts": 3,
     "apps/web/lib/cupones.ts": 1,
     "apps/web/lib/datos/exportar.ts": 5,
-    "apps/web/lib/datos/fusionar.ts": 1,
+    "apps/web/lib/datos/fusionar.ts": 2,
     "apps/web/lib/datos/purgar.ts": 4,
     "apps/web/lib/deporte.ts": 1,
     "apps/web/lib/directorio.ts": 1,

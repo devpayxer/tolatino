@@ -1,0 +1,268 @@
+// 9b (29 nov, LAUNCH «La fusión de cuentas sin una prueba permanente fila por fila» y «La fusión de dos cuentas que se relacionaban entre sí deja filas
+// que la app no permite») · La fusión de cuentas fila por fila, contra la base de pruebas, con el lib/datos/fusionar.ts REAL (pruebas/lib/ts-servidor.cjs)
+// y TODO dentro de una transacción que se deshace al final (nada queda: corre dos veces seguidas):
+//   0. La lista sale del mapa, no de aquí: cada fila de data_map con fusion = 'mover' (rol persona) tiene su caso en CASOS y ningún caso sobra (una
+//      tabla nueva en el mapa sin su caso pone esto en rojo). Cada columna de relación de cada tabla «mover» (llave foránea que no es la ciudad, target_id
+//      y las columnas del mapa) tiene su decisión en CON_LA_OTRA de fusionar.ts, y cada «queda» de ahí tiene aquí al menos una fila que lo prueba.
+//   1. Dos cuentas: D (se va) y H (queda), y otras personas (X, B, a quien H bloqueó). Por cada fila del mapa, una fila de D que se mueve; por cada
+//      «queda», una fila de D que apunta a H y que, movida, la app no permite (seguirse a sí misma o a alguien bloqueado, la mejor respuesta propia, lo
+//      propio votado, reportado u oculto, reseñar o recomendar su propio negocio). Y un choque (el mismo guardado en las dos).
+//   2. fusionar(D → H). Tabla por tabla: lo que se mueve es de H; lo que queda y el choque, de D. account_merges anota lo movido y lo que quedó.
+//   3. Las cifras: followers_n, following_n, posts_n y answers_best_n (community_profiles) de cada persona = lo que dicen las filas; user_stats_cache
+//      de D y H = lo que calcula user_stats_refresh.
+//   4. La base tampoco lo deja (0240): un seguimiento a sí misma no entra cambiando la persona; el autor nuevo no se lleva la mejor respuesta propia
+//      ni lo propio votado (ni dentro de la fusión).
+//   5. Fuera de una transacción, fusionar lanza un error claro antes de nada.
+// Uso: node pruebas/e2e/fusion9b.cjs   (DATABASE_URL de $PRUEBAS_SECRETOS, como las demás; no necesita el servidor). Al revés: alreves9bfusion.
+const ENT = require('../lib/entorno.cjs');
+const { cargar } = require('../lib/ts-servidor.cjs');
+const fs = require('fs'), path = require('path'), crypto = require('crypto');
+if (!process.env.DATABASE_URL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
+
+let fallas = 0, checks = 0;
+const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}`); } };
+
+// ── Los módulos reales: la base, el mapa (con su JSON) y la fusión ──
+const D = cargar('apps/web/lib/db.ts');
+const MAPA_JSON = JSON.parse(fs.readFileSync(path.join(ENT.RAIZ, 'packages/db/mapa-de-datos.json'), 'utf8'));
+const mapaTs = cargar('apps/web/lib/datos/mapa.ts', { '../db': D, '../../../../packages/db/mapa-de-datos.json': MAPA_JSON });
+const F = cargar('apps/web/lib/datos/fusionar.ts', { './mapa': mapaTs });
+const db = D.db();
+const RUN = crypto.randomBytes(3).toString('hex');
+// Teléfonos de prueba (570555 y cuatro libres: sin cuenta en la base), distintos entre sí aunque las cuentas solo vivan dentro de la transacción.
+const { telefonoLibre } = require('../lib/telefono-libre.cjs');
+let ultimo = null;
+const tel = () => { ultimo = telefonoLibre('570555', ultimo === null ? null : (Number(ultimo.slice(6)) + 1) % 10000); return `+1${ultimo}`; };
+
+/* Los casos, uno por fila «mover» del mapa (tabla.columna). Cada uno escribe lo suyo para D (y lo de otras personas encima) y devuelve las filas a
+   mirar: { donde } se mueve a H; { donde, queda: '<columna o tabla de CON_LA_OTRA>' } se queda en D por apuntar a H; { donde, choque: true } se queda
+   por chocar con lo que H ya tiene. `x` es el ayudante: q1 (una fila), y lo de la base común (cuentas, negocios, publicaciones). */
+const CASOS = {
+  'user_addresses.user_id': async (x) => [{ donde: `id = '${x.dir}'` }],
+  'user_homes.user_id': async (x) => [{ donde: `id = '${(await x.q1(`insert into user_homes (user_id, address_id) values ($1, $2) returning id`, [x.D, x.dir])).id}'` }],
+  'user_vehicles.user_id': async (x) => [{ donde: `id = '${x.carro}'` }],
+  'user_insurances.user_id': async (x) => [{ donde: `id = '${(await x.q1(`insert into user_insurances (user_id, kind) values ($1, 'medicaid') returning id`, [x.D])).id}'` }],
+  'favorites.user_id': async (x) => {
+    await x.q(`insert into favorites (user_id, kind, target_id) values ($1, 'business', $2), ($1, 'business', $3), ($4, 'business', $3)`, [x.D, x.biz, x.biz2, x.H]);
+    return [{ donde: `user_id in ('${x.D}', '${x.H}') and kind = 'business' and target_id = '${x.biz}'` }, { donde: `user_id = '${x.D}' and kind = 'business' and target_id = '${x.biz2}'`, choque: true }];
+  },
+  'follows.follower_user_id': async (x) => {
+    await x.q(`insert into follows (follower_user_id, target_kind, target_id) values ($1, 'user', $2), ($1, 'business', $3), ($1, 'user', $4), ($1, 'user', $5)`, [x.D, x.X, x.bizH, x.H, x.B]);
+    const f = (k, t) => `follower_user_id = '${x.D}' and target_kind = '${k}' and target_id = '${t}'`, h = (k, t) => `follower_user_id = '${x.H}' and target_kind = '${k}' and target_id = '${t}'`;
+    // H bloquea a B después de que D lo siguiera (el bloqueo es entre H y B: D sí podía seguirlo).
+    await x.q(`insert into user_blocks (user_id, target_user_id, kind) values ($1, $2, 'block')`, [x.H, x.B]);
+    return [{ donde: h('user', x.X) }, { donde: h('business', x.bizH) }, { donde: f('user', x.H), queda: 'target_id', que: 'seguía a la cuenta que queda' },
+      { donde: f('user', x.B), queda: 'target_id', que: 'seguía a alguien que la cuenta que queda bloqueó' }];
+  },
+  'search_alerts.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into search_alerts (user_id, city_id, query) values ($1, 'hzl', $2) returning id`, [x.D, `mangu ${RUN}`])).id}` }],
+  'appointment_alerts.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into appointment_alerts (user_id, business_id, day) values ($1, $2, current_date + 3) returning id`, [x.D, x.biz])).id}` }],
+  'job_saves.user_id': async (x) => { await x.q(`insert into job_saves (job_id, user_id) values ($1, $2)`, [x.job, x.D]); return [{ donde: `job_id = ${x.job} and user_id = '${x.H}'` }]; },
+  'post_saves.user_id': async (x) => { await x.q(`insert into post_saves (post_id, user_id) values ($1, $2)`, [x.bpost, x.D]); return [{ donde: `post_id = ${x.bpost} and user_id = '${x.H}'` }]; },
+  'item_saves.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into item_saves (user_id, item_id, city_id) values ($1, $2, 'hzl') returning id`, [x.D, x.item])).id}` }],
+  'com_saves.user_id': async (x) => { await x.q(`insert into com_saves (post_id, user_id) values ($1, $2)`, [x.PX, x.D]); return [{ donde: `post_id = ${x.PX} and user_id = '${x.H}'` }]; },
+  'com_hidden_for.user_id': async (x) => {
+    await x.q(`insert into com_hidden_for (user_id, target_kind, target_id) values ($1, 'post', $2), ($1, 'post', $3), ($1, 'comment', $4)`, [x.D, x.PX, x.PH, x.CH]);
+    return [{ donde: `user_id = '${x.H}' and target_kind = 'post' and target_id = ${x.PX}` },
+      { donde: `user_id = '${x.D}' and target_kind = 'post' and target_id = ${x.PH}`, queda: 'target_id', que: 'ocultaba una publicación de la cuenta que queda' },
+      { donde: `user_id = '${x.D}' and target_kind = 'comment' and target_id = ${x.CH}`, queda: 'target_id', que: 'ocultaba un comentario de la cuenta que queda' }];
+  },
+  'city_waitlist.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into city_waitlist (user_id, source, city_name) values ($1, 'city', 'Pottsville') returning id`, [x.D])).id}` }],
+  'operations.user_id': async (x) => [{ donde: `id = ${x.op}` }, { donde: `id = ${x.opH}`, que: 'un pedido en el negocio de la cuenta que queda (la app lo deja)' }],
+  'payments.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into payments (operation_id, user_id, business_id, amount_cents) values ($1, $2, $3, 1200) returning id`, [x.op, x.D, x.biz])).id}` }],
+  'rentals.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into rentals (operation_id, business_id, user_id, city_id, item_id, item_name, price_cents, deposit_cents, days, rent_cents, pick_on, due_on, expires_at, payment_method)
+      values ($1, $2, $3, 'hzl', $4, '{"es":"Carro","en":"Car"}', 5000, 0, 2, 10000, current_date + 1, current_date + 3, now() + interval '1 day', 'pm_prueba_f9b') returning id`, [x.op, x.biz, x.D, x.item])).id}` }],
+  'plan_subscriptions.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into plan_subscriptions (operation_id, business_id, user_id, city_id, item_id, price_cents, dow, nth, window_m, charge_day, first_visit_on, payment_method)
+      values ($1, $2, $3, 'hzl', $4, 3000, 2, 1, 600, 5, current_date + 7, 'pm_prueba_f9b') returning id`, [x.op, x.biz, x.D, x.item])).id}` }],
+  'service_requests.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into service_requests (number, mode, user_id, city_id, category_id, rubro, form, respond_by, vehicle_id)
+      values ($1, 'pre', $2, 'hzl', 'NEG-AUTO', 'auto', '{}'::jsonb, now() + interval '1 day', $3) returning id`, [`P-9${crypto.randomInt(1e8, 1e9)}`, x.D, x.carro])).id}` }],
+  'waitlist_entries.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into waitlist_entries (business_id, city_id, item_id, user_id) values ($1, 'hzl', $2, $3) returning id`, [x.biz, x.item, x.D])).id}` }],
+  'help_requests.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason) values ($1, $2, $3, 'hzl', $4, 'falta') returning id`,
+    [`H-f9b${RUN}`, x.op, x.biz, x.D])).id}` }],
+  'job_applications.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into job_applications (number, job_id, business_id, city_id, user_id, name, phone, experience, days)
+      values ($1, $2, $3, 'hzl', $4, 'Fusion Prueba', '+15705550123', 1, '{1}') returning id`, [`J-f9b${RUN}`, x.job, x.jobBiz, x.D])).id}` }],
+  'reviews.user_id': async (x) => {
+    const r = async (b, src) => (await x.q1(`insert into reviews (business_id, city_id, user_id, src, stars, body, lang) values ($1, 'hzl', $2, $3, 5, $4, 'es') returning id`, [b, x.D, src, `Muy buena atención y todo llegó a tiempo ${RUN}`])).id;
+    const R1 = await r(x.biz, 'vis'), R2 = await r(x.bizH, 'vis'), R3 = await r(x.biz2, 'vis'), R4 = await r(x.biz3, 'vis');
+    await x.q(`insert into review_helpful (review_id, user_id) values ($1, $2)`, [R3, x.H]);
+    await x.q(`insert into content_reports (target_kind, target_id, business_id, city_id, reporter_user_id, reason) values ('review', $1, $2, 'hzl', $3, 'off')`, [String(R4), x.biz3, x.H]);
+    return [{ donde: `id = ${R1}` }, { donde: `id = ${R2}`, queda: 'business_id', que: 'reseña del negocio de la cuenta que queda' },
+      { donde: `id = ${R3}`, queda: 'review_helpful', que: 'la cuenta que queda la marcó útil' }, { donde: `id = ${R4}`, queda: 'content_reports', que: 'la cuenta que queda la reportó' }];
+  },
+  'post_comments.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into post_comments (post_id, user_id, body) values ($1, $2, $3) returning id`, [x.bpost, x.D, `Qué rico ${RUN}`])).id}` }],
+  'com_posts.author_user_id': async (x) => {
+    const P1 = await x.post(x.D), P2 = await x.post(x.D, { kind: 'recomendacion', business: x.bizH }), P3 = await x.post(x.D), P4 = await x.post(x.D), P5 = await x.post(x.D), P6 = await x.post(x.D), P7 = await x.post(x.D);
+    await x.mejor(P3, await x.coment(P3, x.H)); await x.mejor(P7, await x.coment(P7, x.X));
+    await x.q(`insert into com_votes (target_kind, target_id, user_id, v) values ('post', $1, $2, 1)`, [P4, x.H]);
+    await x.q(`insert into content_reports (target_kind, target_id, city_id, reporter_user_id, reason) values ('com_post', $1, 'hzl', $2, 'spam'), ('com_post', $3, 'hzl', $4, 'spam')`, [String(P5), x.H, String(P1), x.X]);
+    await x.q(`insert into com_hidden_for (user_id, target_kind, target_id) values ($1, 'post', $2)`, [x.H, P6]);
+    x.P1 = P1;
+    return [{ donde: `id = ${P1}` }, { donde: `id = ${P7}`, que: 'con la mejor respuesta de otra persona' },
+      { donde: `id = ${P2}`, queda: 'business_id', que: 'recomienda el negocio de la cuenta que queda' }, { donde: `id = ${P3}`, queda: 'best_comment_id', que: 'su mejor respuesta es de la cuenta que queda' },
+      { donde: `id = ${P4}`, queda: 'com_votes', que: 'la cuenta que queda la votó' }, { donde: `id = ${P5}`, queda: 'content_reports', que: 'la cuenta que queda la reportó' },
+      { donde: `id = ${P6}`, queda: 'com_hidden_for', que: 'la cuenta que queda la tiene oculta' }];
+  },
+  'com_comments.author_user_id': async (x) => {
+    const C1 = await x.coment(x.PX, x.D), C2 = await x.coment(x.PH, x.D), C3 = await x.coment(x.PX, x.D, x.bizH), C4 = await x.coment(x.PX, x.D), C5 = await x.coment(x.PX, x.D), C6 = await x.coment(x.PX, x.D), C7 = await x.coment(x.PX, x.D);
+    await x.mejor(x.PH, C2); await x.mejor(x.PX, C7);
+    await x.q(`insert into com_votes (target_kind, target_id, user_id, v) values ('comment', $1, $2, 1)`, [C4, x.H]);
+    await x.q(`insert into content_reports (target_kind, target_id, city_id, reporter_user_id, reason) values ('com_comment', $1, 'hzl', $2, 'spam')`, [String(C5), x.H]);
+    await x.q(`insert into com_hidden_for (user_id, target_kind, target_id) values ($1, 'comment', $2)`, [x.H, C6]);
+    return [{ donde: `id = ${C1}` }, { donde: `id = ${C7}`, que: 'la mejor respuesta de una publicación de otra persona' },
+      { donde: `id = ${C2}`, queda: 'post_id', que: 'es la mejor respuesta de una publicación de la cuenta que queda' }, { donde: `id = ${C3}`, queda: 'business_id', que: 'recomienda el negocio de la cuenta que queda' },
+      { donde: `id = ${C4}`, queda: 'com_votes', que: 'la cuenta que queda lo votó' }, { donde: `id = ${C5}`, queda: 'content_reports', que: 'la cuenta que queda lo reportó' },
+      { donde: `id = ${C6}`, queda: 'com_hidden_for', que: 'la cuenta que queda lo tiene oculto' }];
+  },
+  'recommendations.by_user_id': async (x) => {
+    const a = (await x.q1(`insert into recommendations (by_user_id, city_id, business_name) values ($1, 'hzl', 'Colmado Uno') returning id`, [x.D])).id;
+    const b = (await x.q1(`insert into recommendations (by_user_id, city_id, business_name, business_id, status) values ($1, 'hzl', 'Prueba fusion9b', $2, 'joined') returning id`, [x.D, x.bizH])).id;
+    return [{ donde: `id = ${a}` }, { donde: `id = ${b}`, queda: 'business_id', que: 'recomendó el negocio de la cuenta que queda' }];
+  },
+  'sponsorship_waits.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into sponsorship_waits (kind, business_id, city_id, user_id) values ('negocio', $1, 'hzl', $2) returning id`, [x.bizH, x.D])).id}` }],
+  'early_access.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into early_access (user_id, zip, asked_city, lang, is_test) values ($1, '19020', 'CP 19020', 'es', true) returning id`, [x.D])).id}` }],
+};
+
+// Las cifras de la Comunidad según las filas (lo que mantienen follows_comunidad, com_posts_despues y, al cambiar el autor, com_autor_cifras).
+const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.following_n, 0) as following_n, coalesce(cp.posts_n, 0) as posts_n, coalesce(cp.answers_best_n, 0) as answers_best_n,
+    (select count(*)::int from follows f where f.target_kind = 'user' and f.target_id = u.id::text) as followers_real,
+    (select count(*)::int from follows f where f.follower_user_id = u.id and f.target_kind = 'user') as following_real,
+    (select count(*)::int from com_posts p where p.author_user_id = u.id and p.status = 'visible') as posts_real,
+    (select count(*)::int from com_posts p join com_comments k on k.id = p.best_comment_id where k.author_user_id = u.id) as answers_best_real
+  from users u left join community_profiles cp on cp.user_id = u.id where u.id = $1`;
+
+(async () => {
+  const c = await db.connect();
+  try {
+    await c.query('begin');
+    const q = (s, v = []) => c.query(s, v), q1 = async (s, v = []) => (await c.query(s, v)).rows[0];
+
+    // ── 0 · La lista sale del mapa; cada columna de relación tiene su decisión ──
+    console.log('0 · Lo que la fusión mueve sale del mapa (data_map), y cada relación tiene su decisión (CON_LA_OTRA)');
+    const mover = (await q(`select tabla, columna from data_map where fusion = 'mover' and rol = 'persona' order by orden`)).rows.map((r) => `${r.tabla}.${r.columna}`);
+    ok(mover.length >= 25, `el mapa dice ${mover.length} filas «mover» (al menos 25)`);
+    const sinCaso = mover.filter((k) => !CASOS[k]), sobran = Object.keys(CASOS).filter((k) => !mover.includes(k));
+    ok(!sinCaso.length, `cada fila «mover» del mapa tiene su caso en esta prueba${sinCaso.length ? `; faltan: ${sinCaso.join(', ')}` : ''}`);
+    ok(!sobran.length, `ningún caso de esta prueba sobra (todos están en el mapa)${sobran.length ? `; sobran: ${sobran.join(', ')}` : ''}`);
+    const COL = F.CON_LA_OTRA;
+    const faltan = [], viejas = [];
+    for (const k of mover) {
+      const [t, col] = k.split('.');
+      const rel = new Set((await q(`select a.attname as c from pg_constraint k join pg_attribute a on a.attrelid = k.conrelid and a.attnum = any (k.conkey)
+          where k.conrelid = $1::regclass and k.contype = 'f' and k.confrelid <> 'cities'::regclass
+        union select column_name from information_schema.columns where table_schema = 'public' and table_name = $2 and column_name = 'target_id'
+        union select columna from data_map where tabla = $2`, [t, t])).rows.map((r) => r.c).filter((x) => x !== col));
+      const dec = COL[k]?.columnas ?? {};
+      for (const r of rel) if (!dec[r]) faltan.push(`${k} → ${r}`);
+      const cols = new Set((await q(`select column_name as c from information_schema.columns where table_schema = 'public' and table_name = $1`, [t])).rows.map((r) => r.c));
+      for (const r of Object.keys(dec)) if (!cols.has(r)) viejas.push(`${k} → ${r} (no existe)`);
+      for (const r of Object.keys(COL[k]?.encima ?? {})) if (!(await q1(`select to_regclass($1) is not null as si`, [`public.${r}`])).si) viejas.push(`${k} → encima ${r} (no existe)`);
+    }
+    for (const k of Object.keys(COL)) if (!mover.includes(k)) viejas.push(`${k} (no es una fila «mover» del mapa)`);
+    ok(!faltan.length, `cada columna de relación de una tabla «mover» dice qué pasa cuando apunta a la cuenta que queda${faltan.length ? `; sin decidir: ${faltan.join(', ')}` : ''}`);
+    ok(!viejas.length, `CON_LA_OTRA no nombra columnas ni tablas que no existen${viejas.length ? `: ${viejas.join(', ')}` : ''}`);
+
+    // ── 1 · Las cuentas y lo de cada tabla ──
+    console.log('1 · Dos cuentas (D se va, H queda) y lo de D en cada tabla del mapa');
+    const cuenta = async (n) => (await q1(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ($1, now(), 'Fusion', $2, 'hzl', true) returning id::text`, [tel(), `${n} ${RUN}`])).id;
+    const x = { q, q1, D: await cuenta('D'), H: await cuenta('H'), X: await cuenta('X'), B: await cuenta('B') };
+    const otros = (await q(`select id from businesses where status = 'active' and id <> 'sabor-dominicano' order by id limit 2`)).rows.map((r) => r.id);
+    Object.assign(x, { biz: 'sabor-dominicano', biz2: otros[0], biz3: otros[1], bizH: `f9b-${RUN}` });
+    await q(`insert into businesses (id, city_id, category_id, name, owner_user_id) values ($1, 'hzl', 'NEG-FOOD', $2, $3)`, [x.bizH, `Prueba fusion9b ${RUN}`, x.H]);
+    x.item = (await q1(`select id from items where business_id = $1 order by id limit 1`, [x.biz])).id;
+    const job = await q1(`select id, business_id from job_postings order by id limit 1`); x.job = job.id; x.jobBiz = job.business_id;
+    x.bpost = (await q1(`select id from business_posts order by id limit 1`)).id;
+    x.dir = (await q1(`insert into user_addresses (user_id, label, street, zip, city_id) values ($1, 'casa', '12 E Diamond Ave', '18201', 'hzl') returning id`, [x.D])).id;
+    x.carro = (await q1(`insert into user_vehicles (user_id, year, make, model) values ($1, 2015, 'Toyota', 'Corolla') returning id`, [x.D])).id;
+    const pedido = async (b) => (await q1(`insert into operations (number, kind, city_id, business_id, user_id, status, mode, pay_mode, client_key, subtotal_cents, total_cents, is_test, sent_at)
+      values ($1, 'order', 'hzl', $2, $3, 'done', 'pickup', 'none', gen_random_uuid(), 1200, 1200, true, now()) returning id`, [String(900000000 + crypto.randomInt(0, 99999999)), b, x.D])).id;
+    x.op = await pedido(x.biz); x.opH = await pedido(x.bizH);
+    x.post = async (autor, o = {}) => (await q1(`insert into com_posts (city_id, author_kind, author_user_id, kind, topic, body, lang, business_id) values ('hzl', 'user', $1, $2, 'comida', $3, 'es', $4) returning id`,
+      [autor, o.kind ?? 'pregunta', `Dónde venden un buen mangú cerca ${crypto.randomBytes(3).toString('hex')}`, o.business ?? null])).id;
+    x.coment = async (post, autor, negocio = null) => (await q1(`insert into com_comments (post_id, city_id, author_user_id, body, lang, business_id) values ($1, 'hzl', $2, $3, 'es', $4) returning id`,
+      [post, autor, `En la Broad hay uno bueno ${crypto.randomBytes(3).toString('hex')}`, negocio])).id;
+    x.mejor = (post, comentario) => q(`update com_posts set best_comment_id = $2 where id = $1`, [post, comentario]);
+    x.PX = await x.post(x.X); x.PH = await x.post(x.H); x.CH = await x.coment(x.PX, x.H);
+    const filas = [];
+    for (const k of mover) {
+      if (!CASOS[k]) continue;
+      await q('savepoint caso');
+      try { for (const f of await CASOS[k](x)) filas.push({ k, ...f }); await q('release savepoint caso'); }
+      catch (e) { await q('rollback to savepoint caso'); ok(false, `${k}: no se pudo escribir su caso (${String(e.message).slice(0, 160)})`); }
+    }
+    const quedaDe = (k) => { const z = COL[k]; return z ? [...Object.entries(z.columnas), ...Object.entries(z.encima ?? {})].filter(([, v]) => 'queda' in v).map(([n]) => n) : []; };
+    const sinFila = mover.flatMap((k) => quedaDe(k).filter((n) => !filas.some((f) => f.k === k && f.queda === n)).map((n) => `${k} → ${n}`));
+    ok(!sinFila.length, `cada «queda» de CON_LA_OTRA tiene aquí una fila que lo prueba${sinFila.length ? `; sin fila: ${sinFila.join(', ')}` : ''}`);
+    const antes = {};
+    for (const u of ['D', 'H', 'X', 'B']) antes[u] = await q1(CIFRAS, [x[u]]);
+    ok(['D', 'H', 'X', 'B'].every((u) => antes[u].followers_n === antes[u].followers_real && antes[u].following_n === antes[u].following_real && antes[u].posts_n === antes[u].posts_real && antes[u].answers_best_n === antes[u].answers_best_real),
+      `antes de fusionar, las cifras de la Comunidad de cada persona son las de sus filas (D sigue a ${antes.D.following_n}, publicó ${antes.D.posts_n}, ${antes.D.answers_best_n} mejores respuestas)`);
+
+    // ── 2 · Fusionar D → H, en esta transacción ──
+    console.log('2 · fusionar(D → H) y tabla por tabla');
+    // Quién la pide y quién la aprueba: dos personas distintas (account_merges lo exige); aquí, dos cuentas de la prueba.
+    const res = await F.fusionar(c, { desde: x.D, hacia: x.H, pidio: x.X, aprobo: x.B, motivo: `Prueba fusion9b ${RUN}`, cambio: null });
+    ok(res.ok, `la fusión se aplica (${res.ok ? `${Object.keys(res.tablas).length} tablas movidas, ${Object.keys(res.quedan).length} con filas que se quedaron` : res.msg})`);
+    for (const k of mover) {
+      const [t, col] = k.split('.'), mias = filas.filter((f) => f.k === k);
+      if (!mias.length) continue;
+      for (const f of mias) {
+        const rs = (await q(`select ${col}::text as p from ${t} where ${f.donde}`)).rows;
+        const espera = f.queda || f.choque ? x.D : x.H;
+        const que = f.queda ? `se queda en la fusionada: ${f.que} (${f.queda})` : f.choque ? 'se queda en la fusionada: H ya tenía la misma' : `pasa a la cuenta que queda${f.que ? ` (${f.que})` : ''}`;
+        ok(rs.length === 1 && rs[0].p === espera, `${k}: ${que}`);
+      }
+    }
+    const am = await q1(`select tables, stayed from account_merges where from_user_id = $1`, [x.D]);
+    const quedanEsp = {};
+    for (const f of filas) if (f.queda) quedanEsp[f.k] = (quedanEsp[f.k] ?? 0) + 1;
+    ok(am && JSON.stringify(Object.keys(am.stayed).sort()) === JSON.stringify(Object.keys(quedanEsp).sort()) && Object.entries(quedanEsp).every(([k, n]) => am.stayed[k] === n),
+      `account_merges.stayed anota lo que se quedó por apuntar a la otra cuenta, por tabla (${JSON.stringify(am?.stayed)})`);
+    ok(am && mover.every((k) => !filas.some((f) => f.k === k && !f.queda && !f.choque) || am.tables[k] >= 1), 'account_merges.tables anota cada tabla que se movió');
+
+    // ── 3 · Las cifras ──
+    console.log('3 · Las cifras de cada persona después');
+    for (const u of ['D', 'H', 'X', 'B']) {
+      const z = await q1(CIFRAS, [x[u]]);
+      ok(z.followers_n === z.followers_real && z.following_n === z.following_real && z.posts_n === z.posts_real && z.answers_best_n === z.answers_best_real,
+        `${u}: seguidores ${z.followers_n}/${z.followers_real}, sigue ${z.following_n}/${z.following_real}, publicaciones ${z.posts_n}/${z.posts_real}, mejores respuestas ${z.answers_best_n}/${z.answers_best_real} (cifra/filas)`);
+    }
+    const dH = await q1(CIFRAS, [x.H]), dD = await q1(CIFRAS, [x.D]);
+    ok(antes.D.following_n === 3 && dD.following_n === 2 && dH.following_n === antes.H.following_n + 1 && dH.followers_n === antes.H.followers_n,
+      `a quien D seguía (una persona) pasa a H: H sigue a una más; D sigue a 2 (a H y a quien H bloqueó: se quedaron); los seguidores de H no cambian (el de la fusionada sigue contando) y H nunca se sigue a sí misma`);
+    ok(dH.posts_n === antes.H.posts_n + 2 && dD.posts_n === antes.D.posts_n - 2 && dH.answers_best_n === antes.H.answers_best_n + 1, 'las publicaciones visibles y la mejor respuesta que pasaron cuentan para H y dejan de contar para D');
+    const st = {};
+    for (const u of ['D', 'H']) st[u] = await q1(`select pedidos, citas, reportes from user_stats_cache where user_id = $1`, [x[u]]);
+    await q(`select user_stats_refresh($1::uuid), user_stats_refresh($2::uuid)`, [x.D, x.H]);
+    const st2 = {};
+    for (const u of ['D', 'H']) st2[u] = await q1(`select pedidos, citas, reportes from user_stats_cache where user_id = $1`, [x[u]]);
+    ok(JSON.stringify(st) === JSON.stringify(st2) && st.H.pedidos === 2 && st.H.reportes === 1 && st.D.pedidos === 0,
+      `user_stats_cache de D y H ya es lo que calcula user_stats_refresh: H con sus 2 pedidos y el reporte de lo que pasó; D sin pedidos (${JSON.stringify(st)})`);
+
+    // ── 4 · La base tampoco lo deja ──
+    console.log('4 · La base tampoco lo deja (0240), ni dentro de la fusión');
+    const rechaza = async (sql, v) => { await q('savepoint r'); try { await q(sql, v); await q('rollback to savepoint r'); return 'pasó'; } catch (e) { await q('rollback to savepoint r'); return e.message; } };
+    await q(`select set_config('tl.fusion', $1::text, true)`, [`${x.D}>${x.H}`]);
+    const debe = async (sql, v, msg, que) => { const r = await rechaza(sql, v); ok(r === msg, `${que}: «${msg}»${r === msg ? '' : ` (dijo: ${r})`}`); };
+    const fila = (k, n) => filas.find((f) => f.k === k && f.queda === n).donde;
+    await debe(`update follows set follower_user_id = $2 where follower_user_id = $1 and target_kind = 'user' and target_id = $3`, [x.D, x.H, x.H], 'nadie se sigue a sí mismo', 'un seguimiento no se vuelve a sí mismo cambiando la persona');
+    await debe(`update follows set follower_user_id = $2 where follower_user_id = $1 and target_kind = 'user' and target_id = $3`, [x.D, x.H, x.B], 'hay un bloqueo entre las dos personas', 'ni hacia alguien con quien hay un bloqueo');
+    await debe(`update com_posts set author_user_id = $1 where ${fila('com_posts.author_user_id', 'best_comment_id')}`, [x.H], 'la mejor respuesta es de otra persona', 'la publicación no pasa a quien escribió su mejor respuesta');
+    await debe(`update com_posts set author_user_id = $1 where ${fila('com_posts.author_user_id', 'com_votes')}`, [x.H], 'lo propio no se vota', 'ni a quien la votó');
+    await debe(`update com_comments set author_user_id = $1 where ${fila('com_comments.author_user_id', 'post_id')}`, [x.H], 'la mejor respuesta es de otra persona', 'el comentario no pasa a quien publicó lo que él responde mejor');
+    await debe(`update com_comments set author_user_id = $1 where ${fila('com_comments.author_user_id', 'com_votes')}`, [x.H], 'lo propio no se vota', 'ni a quien lo votó');
+    await q(`select set_config('tl.fusion', '', true)`);
+  } catch (e) { ok(false, `excepción: ${e && e.stack || e}`); }
+  finally { await c.query('rollback').catch(() => undefined); c.release(); }
+
+  // ── 5 · Fuera de una transacción: lanza antes de nada ──
+  console.log('5 · Fuera de una transacción');
+  const s = await db.connect();
+  try {
+    let msg = 'no lanzó';
+    try { const r = await F.fusionar(s, { desde: crypto.randomUUID(), hacia: crypto.randomUUID(), pidio: crypto.randomUUID(), aprobo: crypto.randomUUID(), motivo: 'Prueba fusion9b', cambio: null }); msg = `devolvió ${JSON.stringify(r)}`; }
+    catch (e) { msg = e.message; }
+    ok(/va dentro de una transacción/.test(msg) && /No se movió nada/.test(msg), `fusionar sin transacción lanza un error claro antes de nada (${msg.slice(0, 90)})`);
+  } finally { s.release(); }
+  await db.end().catch(() => undefined);
+  console.log(`\n${fallas ? '✗' : '✓'} fusion9b: ${checks - fallas}/${checks}`);
+  process.exit(fallas ? 1 : 0);
+})();

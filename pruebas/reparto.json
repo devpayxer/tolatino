@@ -1,6 +1,6 @@
 {
  "nota": "Generado por scripts/ci/repartir.mjs (no se edita a mano). Lo usa pruebas/correr.mjs --parte i/n cuando n coincide; guardián repartoAsignado.",
- "fuente": "regenerado el 28 nov sin rebalancear: las de antes conservan su parte y su duración (corrida 45923655073 de main, f74c8bb); asigna las siete sqldin9b-… (duraciones medidas en local, 1–3 s)",
+ "fuente": "regenerado el 29 nov sin rebalancear: las de antes conservan su parte y su duración (corrida 45923655073 de main, f74c8bb); asigna fusion9b (duración medida en local, 1 s)",
  "dinamicos": [
   "compa7d"
  ],
@@ -107,6 +107,7 @@
    "din9t9",
    "din9v3",
    "expeq9t",
+   "fusion9b",
    "sis9j",
    "sqldin9b-cobros",
    "sqldin9b-mercado",
@@ -488,6 +489,7 @@
   "fot9uadmin": 10,
   "fot9uprivadas": 1,
   "fot9utexto": 1,
+  "fusion9b": 2,
   "leg9e": 18,
   "llave9t": 38,
   "merc9n": 46,

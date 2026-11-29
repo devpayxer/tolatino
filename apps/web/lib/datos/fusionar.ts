@@ -6,9 +6,118 @@ import { ident, mapa } from "./mapa";
    lo pide una persona del equipo en Usuarios 360° › Privacidad (Cambios sensibles, tipo mergeUser) y lo aplica OTRA (decidirCambio; la base lo
    exige también: account_merges.approved_by <> requested_by). Lo que se mueve lo dice el mapa (fusion = 'mover'): pedidos, cobros, direcciones,
    guardados, reseñas, publicaciones… Lo que no se mueve (puntos, monedas, boletos, mensajes, sesiones) queda en la cuenta fusionada con su
-   porqué. Una fila que chocaría con una que la otra cuenta ya tiene (el mismo guardado dos veces) se queda donde estaba. La cuenta de origen
-   queda «fusionada» (no entra; su teléfono queda vacío) y apunta a la otra (merged_into). account_merges lo anota (solo inserción). */
-export type ResFusion = { ok: true; tablas: Record<string, number> } | { ok: false; msg: string };
+   porqué. Una fila que chocaría con una que la otra cuenta ya tiene (el mismo guardado dos veces) se queda donde estaba. Una fila que, movida,
+   relacionaría a la cuenta que queda consigo misma de una forma que la app no permite (CON_LA_OTRA, abajo) también se queda donde estaba. La
+   cuenta de origen queda «fusionada» (no entra; su teléfono queda vacío) y apunta a la otra (merged_into). account_merges lo anota (solo
+   inserción): lo movido por tabla (tables) y lo que se quedó por apuntar a la otra cuenta (stayed). */
+export type ResFusion = { ok: true; tablas: Record<string, number>; quedan: Record<string, number> } | { ok: false; msg: string };
+
+/* 29 nov · Lo que la fila tiene con la cuenta que QUEDA (LAUNCH 9b «La fusión de dos cuentas que se relacionaban entre sí deja filas que la app no
+   permite»). La fusión movía cada fila «mover» tal cual: si la cuenta que se va seguía a la que queda, la que queda terminaba siguiéndose a sí misma;
+   si reseñó un negocio de la otra, quedaba la reseña del dueño a su propio negocio; la mejor respuesta de una publicación propia, lo propio votado…
+   Por cada fila «mover» del mapa (tabla.columna), cada columna de la tabla que apunta a otra persona, a un negocio o a algo que alguien publicó
+   (`columnas`), y lo que otra tabla le pone encima a la fila (`encima`: un voto, «útil», un reporte), dice qué pasa cuando apunta a la cuenta que
+   queda:
+     queda  la fila NO se mueve: sigue en la fusionada, tal cual (nada se borra ni cambia de estado: es lo más reversible). Moverla dejaría algo que la
+            app no permite (`regla`, con el texto que la app o la base dicen). `queda` es la condición SQL sobre la fila (alias x; $2 = la cuenta que queda).
+     pasa   la app lo deja con lo propio (pedir en su propio negocio, guardarlo, responderse en un hilo…) o la columna es del equipo o de la misma
+            persona: se mueve como todo lo demás. Dice por qué.
+   La prueba pruebas/e2e/fusion9b.cjs (contra la base, en una transacción que se deshace) falla si una columna de relación de una tabla «mover» no
+   está aquí, si una tabla «mover» no tiene su caso, o si una fila de estas se mueve. Lo que la base ya rechaza al seguir, elegir la mejor respuesta
+   o votar también lo rechaza al cambiar la persona (0240: follows_antes, com_autor_antes): sin esta lista, la fusión fallaría entera. Guardián
+   fusionSinFilasImposibles; al revés alreves9bfusion. */
+export type Caso = { queda: string; regla: string } | { pasa: string };
+export type ConLaOtra = { columnas: Record<string, Caso>; encima?: Record<string, Caso> };
+// Un negocio de la cuenta que queda: su dueña o alguien de su equipo activo (la regla «propio» de la Comunidad, esSuNegocio en lib/comunidad.ts).
+const SU_NEGOCIO = (col: string) =>
+  `exists (select 1 from businesses b where b.id = x.${col} and (b.owner_user_id = $2::uuid or exists (select 1 from business_members m where m.business_id = b.id and m.user_id = $2::uuid and m.status = 'active')))`;
+// La cuenta que queda votó, reportó u ocultó para sí lo que la fila es (target_kind de com_votes, content_reports y com_hidden_for).
+const VOTO = (k: string) => `exists (select 1 from com_votes v where v.target_kind = '${k}' and v.target_id = x.id and v.user_id = $2::uuid)`;
+const REPORTE = (k: string) => `exists (select 1 from content_reports r where r.target_kind = '${k}' and r.target_id = x.id::text and r.reporter_user_id = $2::uuid)`;
+const OCULTO = (k: string) => `exists (select 1 from com_hidden_for h where h.target_kind = '${k}' and h.target_id = x.id and h.user_id = $2::uuid)`;
+const EQUIPO: Caso = { pasa: "lo hizo alguien del equipo de To'Latino o del negocio; no es de la persona" };
+const SUYO: Caso = { pasa: "es de la misma persona (su pedido, su casa, su carro, su dirección): se mueve con ella" };
+const NEGOCIO_PASA: Caso = { pasa: "la app deja hacerlo con su propio negocio (pedir, reservar, guardar, postularse, esperar un cupo)" };
+const NADIE: Caso = { pasa: "no es de ninguna persona (catálogo, categoría, aseguradora, enlace del equipo, foto del negocio)" };
+export const CON_LA_OTRA: Record<string, ConLaOtra> = {
+  "follows.follower_user_id": { columnas: {
+    target_id: { queda: `case when x.target_kind = 'user' then x.target_id = $2::text or com_bloqueados($2::uuid, x.target_id::uuid) else false end`,
+      regla: "«nadie se sigue a sí mismo» y «hay un bloqueo entre las dos personas» (follows_antes; bloquear quita los seguimientos). Seguir su propio negocio sí se puede" },
+  } },
+  "favorites.user_id": { columnas: { target_id: { pasa: "guardar su propio negocio, plato o evento se puede" } } },
+  "appointment_alerts.user_id": { columnas: { business_id: NEGOCIO_PASA, member_id: NEGOCIO_PASA } },
+  "job_saves.user_id": { columnas: { job_id: NEGOCIO_PASA } },
+  "post_saves.user_id": { columnas: { post_id: NEGOCIO_PASA } },
+  "item_saves.user_id": { columnas: { item_id: NEGOCIO_PASA } },
+  "com_saves.user_id": { columnas: { post_id: { pasa: "guardar su propia publicación se puede" } } },
+  "com_hidden_for.user_id": { columnas: {
+    target_id: { queda: `case x.target_kind when 'post' then exists (select 1 from com_posts p where p.id = x.target_id and p.author_user_id = $2::uuid) else exists (select 1 from com_comments k where k.id = x.target_id and k.author_user_id = $2::uuid) end`,
+      regla: "«Lo tuyo no se reporta» (moderacion.ts; reportar oculta lo reportado para quien reporta): la cuenta que queda dejaría de ver lo suyo" },
+  } },
+  "city_waitlist.user_id": { columnas: { notice_launch_id: NADIE } },
+  "user_homes.user_id": { columnas: { address_id: SUYO } },
+  "user_insurances.user_id": { columnas: { insurer: NADIE } },
+  "operations.user_id": { columnas: { business_id: NEGOCIO_PASA, member_id: NEGOCIO_PASA, driver_id: EQUIPO, coupon_post_id: NEGOCIO_PASA } },
+  "payments.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, renewed_from: SUYO } },
+  "rentals.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, item_id: NEGOCIO_PASA, damage_photo: NADIE, license_checked_by: EQUIPO } },
+  "plan_subscriptions.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, item_id: NEGOCIO_PASA, home_id: SUYO } },
+  "service_requests.user_id": { columnas: { vehicle_id: SUYO, home_id: SUYO, accepted_business_id: NEGOCIO_PASA, operation_id: SUYO, category_id: NADIE } },
+  "waitlist_entries.user_id": { columnas: { business_id: NEGOCIO_PASA, item_id: NEGOCIO_PASA, group_id: NEGOCIO_PASA, band_id: NEGOCIO_PASA, operation_id: SUYO, offered_by: EQUIPO } },
+  "help_requests.user_id": { columnas: { operation_id: SUYO, business_id: NEGOCIO_PASA, reply_by: EQUIPO, resolved_by: EQUIPO, replacement_op_id: SUYO, warranty_op_id: SUYO } },
+  "job_applications.user_id": { columnas: { job_id: NEGOCIO_PASA, business_id: NEGOCIO_PASA } },
+  "reviews.user_id": {
+    columnas: {
+      business_id: { queda: SU_NEGOCIO("business_id"), regla: "la reseña del dueño (o de su equipo) a su propio negocio: conflicto de interés (motivo «coi» de Reportar una reseña)" },
+      operation_id: SUYO, reply_by: EQUIPO, hidden_by: EQUIPO,
+    },
+    encima: {
+      review_helpful: { queda: `exists (select 1 from review_helpful u where u.review_id = x.id and u.user_id = $2::uuid)`, regla: "«No puedes marcar tu propia reseña» (marcarUtil)" },
+      content_reports: { queda: REPORTE("review"), regla: "«No puedes reportar tu propia reseña» (reportarResena)" },
+    },
+  },
+  "post_comments.user_id": { columnas: { post_id: NEGOCIO_PASA, reply_by: EQUIPO }, encima: { post_comment_votes: { pasa: "dar «me gusta» a su propio comentario de una novedad se puede" } } },
+  "com_posts.author_user_id": {
+    columnas: {
+      business_id: { queda: SU_NEGOCIO("business_id"), regla: "«No puedes recomendar tu propio negocio. Tu negocio publica en sus Novedades.» (regla «propio» de la Comunidad)" },
+      best_comment_id: { queda: `exists (select 1 from com_comments k where k.id = x.best_comment_id and k.author_user_id = $2::uuid)`, regla: "«la mejor respuesta es de otra persona» (com_posts_mejor)" },
+      staff_id: EQUIPO, hidden_staff_id: EQUIPO,
+    },
+    encima: {
+      com_votes: { queda: VOTO("post"), regla: "«lo propio no se vota» (com_votes_antes)" },
+      content_reports: { queda: REPORTE("com_post"), regla: "«Lo tuyo no se reporta» (moderacion.ts)" },
+      com_hidden_for: { queda: OCULTO("post"), regla: "la cuenta que queda la reportó y la tiene oculta para sí: dejaría de ver lo suyo («Lo tuyo no se reporta»)" },
+      com_comments: { pasa: "comentar su propia publicación se puede" },
+      com_saves: { pasa: "guardar su propia publicación se puede" },
+      com_poll_votes: { pasa: "votar en su propia encuesta se puede" },
+    },
+  },
+  "com_comments.author_user_id": {
+    columnas: {
+      post_id: { queda: `exists (select 1 from com_posts p where p.id = x.post_id and p.best_comment_id = x.id and p.author_user_id = $2::uuid)`,
+        regla: "«la mejor respuesta es de otra persona» (com_posts_mejor): es la mejor respuesta de una publicación de la cuenta que queda. Comentar en una publicación suya sí pasa" },
+      parent_id: { pasa: "responderse a sí misma en un hilo se puede" }, reply_to_id: { pasa: "responderse a sí misma en un hilo se puede" },
+      business_id: { queda: SU_NEGOCIO("business_id"), regla: "«No puedes recomendar tu propio negocio. Tu negocio publica en sus Novedades.» (regla «propio» de la Comunidad)" },
+      hidden_staff_id: EQUIPO,
+    },
+    encima: {
+      com_votes: { queda: VOTO("comment"), regla: "«lo propio no se vota» (com_votes_antes)" },
+      content_reports: { queda: REPORTE("com_comment"), regla: "«Lo tuyo no se reporta» (moderacion.ts)" },
+      com_hidden_for: { queda: OCULTO("comment"), regla: "la cuenta que queda lo reportó y lo tiene oculto para sí: dejaría de ver lo suyo («Lo tuyo no se reporta»)" },
+      com_mentions: { pasa: "una mención es un aviso que ya se mandó; no cuenta nada" },
+    },
+  },
+  "recommendations.by_user_id": { columnas: {
+    business_id: { queda: SU_NEGOCIO("business_id"), regla: "recomendar como de otra persona su propio negocio (se recomienda a sí mismo; la recomendación dice is_mine)" },
+    category_id: NADIE, decided_by: EQUIPO, seed_id: NADIE,
+  } },
+  "sponsorship_waits.user_id": { columnas: { business_id: NEGOCIO_PASA, category_id: NADIE } },
+  "early_access.user_id": { columnas: { source_code: NADIE } },
+};
+/* Las condiciones «queda» de una fila del mapa (vacío si no tiene). */
+export const condicionesQueda = (tabla: string, columna: string): string[] => {
+  const k = CON_LA_OTRA[`${tabla}.${columna}`];
+  return k ? [...Object.values(k.columnas), ...Object.values(k.encima ?? {})].flatMap((x) => ("queda" in x ? [`(${x.queda})`] : [])) : [];
+};
 
 /* Las columnas de cada índice único de la tabla que incluye la columna de la persona (para no chocar con lo que la otra cuenta ya tiene). */
 async function unicos(c: PoolClient, tabla: string, col: string): Promise<string[][]> {
@@ -20,6 +129,11 @@ async function unicos(c: PoolClient, tabla: string, col: string): Promise<string
 }
 
 export async function fusionar(c: PoolClient, o: { desde: string; hacia: string; pidio: string; aprobo: string; motivo: string; cambio: string | null }): Promise<ResFusion> {
+  // 29 nov · Solo dentro de una transacción (la de quien llama: decidirCambio abre tx()). Fuera de una, cada sentencia se confirma sola: lo movido
+  // quedaría aunque algo falle después (la cuenta sin cerrar, sin su anotación) y tl.fusion, local, se perdería entre sentencias. Se mira ANTES de
+  // nada: la misma transacción en dos sentencias seguidas (fuera de una, cada sentencia es su propia transacción).
+  const xa = (await c.query<{ x: string }>(`select pg_current_xact_id()::text as x`)).rows[0]?.x, xb = (await c.query<{ x: string }>(`select pg_current_xact_id()::text as x`)).rows[0]?.x;
+  if (!xa || xa !== xb) throw new Error("fusionar: va dentro de una transacción (tx); fuera de una, cada paso se confirmaría solo y la fusión podría quedar a medias. No se movió nada.");
   if (o.pidio === o.aprobo) return { ok: false, msg: "Lo pidió esa misma persona: lo aprueba otra persona del equipo." };
   if (o.desde === o.hacia) return { ok: false, msg: "Es la misma cuenta." };
   const U = (await c.query<{ id: string; status: string; staff: boolean }>(
@@ -29,7 +143,7 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
   if (!d || !h) return { ok: false, msg: "Una de las dos cuentas no existe." };
   if (["deleted", "merged"].includes(d.status) || ["deleted", "merged"].includes(h.status)) return { ok: false, msg: "Una de las dos cuentas ya está borrada o fusionada." };
   if (d.staff || h.staff) return { ok: false, msg: "Una de las dos es del equipo de To’Latino: se revisa desde Sistema › Equipo." };
-  const tablas: Record<string, number> = {};
+  const tablas: Record<string, number> = {}, quedan: Record<string, number> = {};
   // 28 nov (0237) · Los comentarios de la Comunidad y la lista de acceso anticipado se mueven (el mapa lo dice), pero sus disparadores no dejan cambiar
   // a la persona de la fila (com_comments_forma, early_access_reglas) salvo dentro de ESTA transacción y de ESTA cuenta a ESA otra (fusion_en_curso:
   // tl.fusion = '<de>><a>', local con set_config(…, true)); se apaga al terminar de mover. Solo este archivo la enciende (guardián fusionMueveLoQueDice).
@@ -38,14 +152,25 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
     const T = ident(f.tabla), K = ident(f.columna);
     const choque = (await unicos(c, f.tabla, f.columna)).map((resto) =>
       `not exists (select 1 from ${T} y where y.${K} = $2::uuid${resto.map((x) => ` and y.${ident(x)} is not distinct from x.${ident(x)}`).join("")})`);
-    // nosemgrep: tolatino-sql-con-texto-interpolado — tabla y columnas de data_map (solo la semilla) pasan por ident(); los valores van como $1/$2
-    const r = await c.query(`update ${T} x set ${K} = $2::uuid where x.${K} = $1::uuid${choque.length ? ` and ${choque.join(" and ")}` : ""}`, [o.desde, o.hacia]);
+    // 29 nov · Lo que apunta a la cuenta que queda de una forma que la app no permite se queda en la fusionada (CON_LA_OTRA).
+    const queda = condicionesQueda(f.tabla, f.columna);
+    const fuera = queda.length ? ` and not (${queda.join(" or ")})` : "";
+    // nosemgrep: tolatino-sql-con-texto-interpolado — tabla y columnas de data_map (solo la semilla) pasan por ident(); las condiciones son constantes de CON_LA_OTRA; los valores van como $1/$2
+    const r = await c.query(`update ${T} x set ${K} = $2::uuid where x.${K} = $1::uuid${choque.length ? ` and ${choque.join(" and ")}` : ""}${fuera}`, [o.desde, o.hacia]);
     if (r.rowCount) tablas[`${f.tabla}.${f.columna}`] = r.rowCount;
+    if (queda.length) {
+      // nosemgrep: tolatino-sql-con-texto-interpolado — lo mismo: ident() y las constantes de CON_LA_OTRA; los valores como $1/$2
+      const n = (await c.query<{ n: number }>(`select count(*)::int as n from ${T} x where x.${K} = $1::uuid and (${queda.join(" or ")})`, [o.desde, o.hacia])).rows[0]?.n ?? 0;
+      if (n) quedan[`${f.tabla}.${f.columna}`] = n;
+    }
   }
   await c.query(`select set_config('tl.fusion', '', true)`);
+  // 29 nov · Las cifras de la persona que no son de la Comunidad (user_stats_cache: pedidos, citas y reportes de lo suyo) se recalculan para las dos
+  // con su función (los de la Comunidad los mueven sus disparadores con cada fila, 0240).
+  await c.query(`select user_stats_refresh($1::uuid), user_stats_refresh($2::uuid)`, [o.desde, o.hacia]);
   await c.query(`update sessions set signed_out_at = now() where user_id = $1::uuid and signed_out_at is null`, [o.desde]);
   await c.query(`update users set status = 'merged', merged_into = $2::uuid, phone = null, status_reason = 'Fusionada con otra cuenta' where id = $1::uuid`, [o.desde, o.hacia]);
-  await c.query(`insert into account_merges (from_user_id, to_user_id, requested_by, approved_by, change_id, reason, tables) values ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::text, $6::text, $7::jsonb)`,
-    [o.desde, o.hacia, o.pidio, o.aprobo, o.cambio, o.motivo.slice(0, 500), JSON.stringify(tablas)]);
-  return { ok: true, tablas };
+  await c.query(`insert into account_merges (from_user_id, to_user_id, requested_by, approved_by, change_id, reason, tables, stayed) values ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::text, $6::text, $7::jsonb, $8::jsonb)`,
+    [o.desde, o.hacia, o.pidio, o.aprobo, o.cambio, o.motivo.slice(0, 500), JSON.stringify(tablas), JSON.stringify(quedan)]);
+  return { ok: true, tablas, quedan };
 }

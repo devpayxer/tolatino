@@ -3811,13 +3811,34 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       ~200 ms (estimado, lineal; sin medir). `purga-cuenta` sigue igual (p50 159 / p95 225 ms; otra, 142 / 166). Guardián **`purgaConMarca`** (la consulta del barrido,
       la tanda, la marca solo con la purga completa y solo desde `purgar.ts`, el índice con ese «where»); `datos9d` mira la marca y que una purgada sin
       marca la recibe de la tanda con la fecha de su corrida sin purgarse otra vez. Al revés `alreves9bfusion`.
-- [ ] **→ 9b** · **La fusión de dos cuentas que se relacionaban entre sí deja filas que la app no permite (28 nov, Opus, al hacer la 0237):** la fusión
+- [x] **→ 9b** · **La fusión de dos cuentas que se relacionaban entre sí deja filas que la app no permite (28 nov, Opus, al hacer la 0237):** la fusión
       mueve cada fila «mover» tal cual, sin mirar a quién apunta. Si la cuenta que se va seguía a la que queda, `follows` termina con la que queda
       siguiéndose a sí misma (`follows_antes` lo rechaza solo al insertar: «nadie se sigue a sí mismo»), y los contadores de seguidores no cambian
       (`follows_comunidad` corre al insertar y al borrar); si reseñó un negocio de la otra, queda una reseña del dueño a su propio negocio; lo mismo
       con lo que cuenta «de otra persona» (la mejor respuesta de una publicación propia, una recomendación). No falla (no se ve en la carga ni en
       `datos9d`): queda mal en silencio. Arreglo propuesto: una fila por clase en el mapa con lo que pasa al fusionar cuando apunta a la otra cuenta
       (no se mueve y queda en la fusionada, o se quita con su estado), y la prueba fila por fila de la 0237 con dos cuentas que se siguen y se reseñan.
+      _hecho (29 nov, Opus):_ buscado por clase, no por pantalla: de cada una de las 29 filas «mover» del mapa, cada columna que apunta a otra persona,
+      a un negocio o a lo que alguien publicó (llaves foráneas que no son la ciudad, target_id y las del mapa: 69 columnas en 26 tablas) y lo que otra
+      tabla le pone encima a la fila (votos, «útil», reportes, ocultos: 13). **Decisión** (la más segura y reversible; en REVISION): lo que apunta a la
+      cuenta que queda de una forma que la app no permite NO se mueve y se queda en la fusionada tal cual (nada se borra ni cambia de estado). Son 16
+      reglas: seguirla o seguir a alguien que ella bloqueó (`follows`, «nadie se sigue a sí mismo», «hay un bloqueo»); ocultar algo suyo
+      (`com_hidden_for`); la reseña de un negocio suyo —dueña o equipo activo— o que ella marcó «útil» o reportó (`reviews`); la publicación cuya mejor
+      respuesta es suya, que recomienda un negocio suyo o que ella votó, reportó u ocultó (`com_posts`); el comentario que es la mejor respuesta de una
+      publicación suya, que recomienda un negocio suyo o que ella votó, reportó u ocultó (`com_comments`); la recomendación de un negocio suyo
+      (`recommendations`). Lo que la app sí deja hacer con lo propio (pedir, reservar, guardar o postularse en su negocio, comentar su publicación,
+      responderse en un hilo, votar su encuesta) pasa, y cada columna lo dice. `CON_LA_OTRA` en `lib/datos/fusionar.ts`: por fila del mapa y columna,
+      «queda» con su SQL sobre la fila y la regla de la app que lo pide, o «pasa» con su porqué; el update de cada fila lleva «and not (…)»; lo que se
+      quedó se cuenta y va a `account_merges.stayed` (Usuarios 360° › Privacidad: «N filas se quedaron en la fusionada: apuntaban a la cuenta que quedó»).
+      **No eran solo las filas:** las cifras de la Comunidad se quedaban atrás en TODA fusión (sus disparadores corrían solo al insertar): `following_n`
+      del que sigue, `posts_n` y `answers_best_n`. Migración **0240**: `follows_antes` corre también al cambiar la persona o a quién sigue (un
+      autoseguimiento o un seguimiento a través de un bloqueo no puede quedar, ni por la fusión); `follows_comunidad` resta en la fila de antes y suma
+      en la de ahora; `com_autor_cifras` pasa `posts_n` (si era visible) y `answers_best_n` (si es la mejor respuesta) con el autor; `com_autor_antes`
+      repite «la mejor respuesta es de otra persona» y «lo propio no se vota» con el autor nuevo; `account_merges.stayed`. `fusionar` recalcula
+      `user_stats_cache` (pedidos, citas, reportes de lo suyo) de las dos con `user_stats_refresh`. Guardián **`fusionSinFilasImposibles`**; al revés
+      `alreves9bfusion`; la prueba `fusion9b` (línea «sin una prueba permanente fila por fila»); `datos9d` fusiona una cuenta que sigue a la otra y mira
+      que el seguimiento se queda y que Privacidad lo dice (teléfono y computadora). Ayuda admin-privacidad (ES/EN). Lo que sigue abierto, en sus líneas
+      de abajo (lo que otras personas tienen con la fusionada; un dueño que reseña su propio negocio sin fusión; la medida a escala).
 - [x] **→ 9b** · **Pruebas que cambian la Configuración global en la base compartida (28 nov):** `compa7g` pone `compa_tope_mes_cents = 0` y cambia los límites
       de El Compa mientras corre; si a la vez corre la batería de El Compa (el guardián `bateriaCompaFija` con base, o `alrevesBateriaCompa`) en otro encargo,
       las preguntas se cortan antes de `detectar` y el caso «SIN tapar» sale «no lo notó» (pasó el 28 nov en un repaso local; la repetición pasó 39/39). En el
@@ -3903,7 +3924,7 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       el barrido de las alertas la cierra con esa nota, una vez, y otra pasada no anota más; la `unsent` no se cierra; y el equipo la resuelve mientras
       `cerrarAlertaSola` espera el candado (otra transacción lo tiene, comprobado en pg_stat_activity): no anota detrás. Guardianes tresDSecureEnTodos y
       alertasDelDinero, con su al revés (alreves9n4, alreves9k).
-- [ ] **→ 9b** · **La fusión de cuentas sin una prueba permanente fila por fila (28 nov, revisión de Fable de d366622):** lo que encontró `early_access` fue
+- [x] **→ 9b** · **La fusión de cuentas sin una prueba permanente fila por fila (28 nov, revisión de Fable de d366622):** lo que encontró `early_access` fue
       mover, fila por fila y en una transacción que se deshace, cada una de las 29 tablas que la fusión dice mover; esa prueba no quedó en el repo. `datos9d`
       cubre solo el comentario y la lista, y el guardián `fusionMueveLoQueDice` reconoce una sola forma de rechazo (`if … new.col … old.col … then raise`):
       un disparador futuro que rechace de otra forma (case, variable intermedia, check, regla en la función de otra tabla) pasa en verde y la fusión vuelve
@@ -3913,3 +3934,39 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
 - [x] **→ 9b** · **El dueño y su equipo no reseñan su propio negocio (29 nov):** `guardarResena` rechaza con «No puedes reseñar tu propio negocio.» al dueño o miembro activo del equipo, un disparador before insert en `reviews` (0242) lo respalda en la base, y la ficha esconde «Escribir reseña». _hecho (29 nov, Sonnet):_ guardián `resenaNoDelPropio` con su al revés `alrevesResenaNoDelPropio`, casos nuevos en `rev2g` (dueño y equipo en el servidor y la base, vecino sí) y ayuda ES/EN en `resenas.md` y `panel-resenas.md`.
 - [ ] **→ 9q** · **«Se termina solo en unos minutos» cuando el cobro de la renta está atascado (29 nov, segunda revisión de Fable de 10bd5c9):** desde la 0241 el cliente no puede cambiar la tarjeta mientras un cobro o una renovación del depósito de su renta sigue `pending` y lee la cadena de siempre «Hay otro cobro de esta renta en camino: se termina solo en unos minutos» (`rentas.ts` ~796/805). Si Stripe no contesta, la intención queda `pending` con su alerta al equipo hasta que alguien decide, y el texto deja de ser cierto. No es un callejón sin salida (alerta al equipo; un «no» del banco libera el cambio; la verificación del banco tiene tope por `expires_at`). Afinar: pasada la gracia, otro texto («lo revisa To'Latino»), como ya hace `VIEJO` en `cobro-fuera.ts`. La misma cadena se usa igual al cancelar.
 - [ ] **→ 9q** · **La renovación del depósito de una renta no toma el candado de los cobros (29 nov, Opus y Fable, al hacer 10bd5c9):** `renovar-retencion.ts` (~46-70) lee la tarjeta de la renta (`rentas.ts` ~1045) sin el candado `cobro-fuera:renta:<id>` que ahora comparten `anotarCobro` y el cambio de tarjeta: una renovación que arranque en el mismo instante que el cambio puede salir con la tarjeta anterior (una retención sobre una tarjeta que era válida, que se liquida por su propio intento). Y el bloqueo del cambio por una renovación pendiente no tiene caso propio en `din9t4` (lo sostienen el guardián `tresDSecureEnTodos` y `alreves9n4`): sumar el caso y que la renovación tome el mismo candado.
+      _hecho (29 nov, Opus):_ `pruebas/e2e/fusion9b.cjs`, de nodo, contra la base de pruebas, con el `fusionar.ts` real (`pruebas/lib/ts-servidor.cjs`) y
+      todo dentro de una transacción que se deshace (no necesita el servidor; ~1 s). La lista sale de `data_map` (fusion = 'mover'), no de la prueba:
+      cada fila del mapa tiene su caso (falta uno o sobra uno → rojo), y cada columna de relación de cada tabla «mover», leída de la base, tiene su
+      decisión en `CON_LA_OTRA` (una sin decidir o una que no existe → rojo). Dos cuentas con una fila en cada una de las 29 tablas que se mueven, una
+      fila por cada «queda» (seguirse, seguir a un bloqueado, reseñar el negocio propio, la mejor respuesta, votos, «útil», reportes, ocultos,
+      recomendaciones) y un choque; fusiona y mira tabla por tabla, `account_merges` (tables y stayed), las cifras de la Comunidad de cada persona contra
+      sus filas y `user_stats_cache` contra `user_stats_refresh`; la base rechaza un autoseguimiento, la mejor respuesta propia y lo propio votado al
+      cambiar la persona; y `fusionar` fuera de una transacción lanza antes de nada. **76/76, dos veces seguidas** con el código final. En
+      `pruebas/reparto.json` (sin rebalancear, junto a las sqldin9b). **Falla** (al revés `alreves9bfusion`, contra la base) si a una fila del mapa le
+      falta su caso, si una relación queda sin decidir, si vuelve el autoseguimiento (con la 0240 la fusión falla entera; con la base de antes la fila
+      se mueve en silencio y la prueba lo ve), si la reseña del propio negocio pasa, si `fusionar` no mira la transacción, si no recalcula
+      `user_stats_cache` o si las cifras no pasan con la fila. Esto cubre también lo que el guardián `fusionMueveLoQueDice` no ve (un rechazo escrito de
+      otra forma): la cuenta de prueba tiene una fila en cada tabla y la fusión entera tendría que pasar. **Lo menor:** `fusionar` mira, antes de nada,
+      que la misma `pg_current_xact_id()` salga en dos sentencias seguidas; si no, lanza «fusionar: va dentro de una transacción (tx)… No se movió
+      nada.» (guardián `fusionSinFilasImposibles`).
+- [ ] **→ 9b** · **Lo que otras personas tienen con la cuenta fusionada sigue apuntando a ella (29 nov, Opus, al cerrar la fusión de dos cuentas que se
+      relacionaban):** la fusión mueve solo las filas «mover» DE la cuenta que se va; lo que otras tablas guardan de ella se queda. (a) **Los bloqueos**
+      (`user_blocks`, «guardar», no se mueven): si X bloqueó a la cuenta que se va, después de fusionar X no tiene bloqueada a la que queda (la misma
+      persona), que puede seguirla, escribirle y ver lo suyo; si la que se va bloqueó a X, la que queda pierde esa protección. Es de seguridad. (b)
+      Quienes la seguían (`follows` con target_id = la fusionada) siguen a una cuenta que ya no entra y no ven a la que queda. (c) Lo que la que se va
+      le dio a la que queda (sus votos, su «útil», un seguimiento que se quedó) sigue contando: un voto a lo propio que nadie quita. Decidir: copiar
+      los bloqueos de las dos maneras a la cuenta que queda (lo más seguro), pasar los seguidores, y dejar de contar lo que la fusionada le dio (un
+      estado, nunca un borrado). Y el límite de la prueba: `fusion9b` exige una decisión para cada columna de las tablas «mover» (de la base, sola),
+      pero lo que OTRA tabla le pone encima a una fila (`encima`: votos, «útil», reportes, ocultos) está escrito a mano: una tabla nueva de ese tipo no
+      la pone en rojo por sí sola.
+- [ ] **→ 9b** · **Un dueño puede reseñar su propio negocio sin fusionar nada (29 nov, Opus, al cerrar la fusión):** `guardarResena` (lib/resenas.ts) no
+      mira si quien escribe es dueño o del equipo activo del negocio (la Comunidad sí lo impide al recomendar: esSuNegocio, «No puedes recomendar tu
+      propio negocio»). La fusión ya no le pasa una reseña así a la cuenta del dueño (se queda en la fusionada), pero la app la deja escribir
+      directamente. Decidir si se bloquea igual (mensaje ES/EN; y qué pasa con las que ya existen: un estado, nunca un borrado) o queda para «Reportar ·
+      conflicto de interés».
+- [ ] **→ 9b** · **La fusión con lo que se queda, sin medir a escala (29 nov, Opus):** `fusion-cuenta` de `scripts/carga` (con la 0237: p50 38 / p95 49
+      ms, presupuesto 100) no se volvió a medir con `CON_LA_OTRA` y la 0240: un «and not (…)» con subconsultas en 8 tablas, un conteo más en cada una,
+      los disparadores nuevos por fila (com_autor_antes, com_autor_cifras, follows_comunidad al mover) y `user_stats_refresh` de las dos cuentas. Todo
+      va por índices (llave primaria de com_votes, review_helpful y com_hidden_for, content_reports_uno_idx, businesses, business_members_biz_idx, y
+      el índice de la persona de cada tabla, guardián purgaYFusionConIndice), pero no se midió con la base de 1 M: medirlo y, si pasa, fijar el
+      presupuesto con lo medido.

@@ -13397,6 +13397,97 @@ const guardianes = {
       if (!e.includes(k)) falla(G, E, 0, `la prueba de punta a punta de la fusión no comprueba «${k}…»`);
   },
 
+  /* 29 nov · fusionSinFilasImposibles (LAUNCH 9b «La fusión de dos cuentas que se relacionaban entre sí deja filas que la app no permite» y «La fusión
+     de cuentas sin una prueba permanente fila por fila»): la fusión movía cada fila «mover» tal cual. Si la cuenta que se va seguía a la que queda, la
+     que queda terminaba siguiéndose a sí misma; lo mismo con la mejor respuesta de su propia publicación, lo propio votado, reportado u oculto, la
+     reseña o la recomendación de su propio negocio. Y las cifras de la Comunidad (following_n, posts_n, answers_best_n) se quedaban en la fusionada:
+     sus disparadores corrían solo al insertar. Ahora: (1) fusionar mira que va dentro de una transacción ANTES de nada (dos lecturas de
+     pg_current_xact_id y un error claro). (2) Cada fila «mover» se mueve sin lo que CON_LA_OTRA dice que se queda (condicionesQueda en el MISMO
+     update), cuenta lo que se quedó y lo anota en account_merges.stayed; recalcula user_stats_cache de las dos con user_stats_refresh. (3) CON_LA_OTRA
+     (el archivo real, transpilado) trae cada regla conocida: seguirse a sí misma o a alguien bloqueado, la mejor respuesta, el voto, el reporte, lo
+     oculto, «útil», el negocio propio en reseñas, recomendaciones, publicaciones y comentarios; cada «queda» con su SQL sobre la fila (x, $2: nunca $1,
+     ni «;» ni comentarios) y su regla; cada «pasa» con su porqué. (4) La ÚLTIMA definición en las migraciones: follows_antes corre también al cambiar
+     la persona o a quién sigue; follows_comunidad resta y suma al cambiar; com_autor_cifras pasa posts_n y answers_best_n con el autor; com_autor_antes
+     repite «la mejor respuesta es de otra persona» y «lo propio no se vota» con el autor nuevo. (5) La prueba fusion9b (contra la base, en una
+     transacción que se deshace) existe, saca la lista del mapa y está en el reparto. Al revés: alreves9bfusion. */
+  fusionSinFilasImposibles() {
+    const G = "fusionSinFilasImposibles", F = "apps/web/lib/datos/fusionar.ts", DM = "packages/db/migrations", E = "pruebas/e2e/fusion9b.cjs";
+    if (!existsSync(F)) return falla(G, F, 0, "falta la fusión de cuentas (lib/datos/fusionar.ts)");
+    // (1) La transacción, antes de nada.
+    const fu = cuerpoFn(sinComent(F), "fusionar");
+    const LEE = "await c.query<{ x: string }>(`select pg_current_xact_id()::text as x`)).rows[0]?.x";
+    const iTx = fu.indexOf('if (!xa || xa !== xb) throw new Error("fusionar: va dentro de una transacción'), iPrimera = fu.indexOf("await c.query");
+    if (fu.split(LEE).length !== 3 || iTx < 0 || fu.indexOf(LEE) !== iPrimera || fu.indexOf("await c.query", fu.lastIndexOf(LEE) + LEE.length) < iTx || iTx > fu.indexOf("o.pidio === o.aprobo"))
+      falla(G, F, 0, "fusionar mira ANTES de nada que va dentro de una transacción (la misma pg_current_xact_id en dos sentencias seguidas) y, si no, lanza un error claro: fuera de una, lo movido quedaría confirmado aunque algo falle después");
+    // (2) El update de cada fila «mover» sin lo que se queda; lo que se queda, contado y anotado; las cifras de las dos.
+    if (!/const queda = condicionesQueda\(f\.tabla, f\.columna\);\n\s*const fuera = queda\.length \? ` and not \(\$\{queda\.join\(" or "\)\}\)` : "";/.test(fu)
+      || !/update \$\{T\} x set \$\{K\} = \$2::uuid where x\.\$\{K\} = \$1::uuid\$\{choque\.length \? ` and \$\{choque\.join\(" and "\)\}` : ""\}\$\{fuera\}`/.test(fu))
+      falla(G, F, 0, "fusionar mueve cada fila «mover» SIN lo que CON_LA_OTRA dice que se queda (condicionesQueda, «and not (…)» en el mismo update): si no, la cuenta que queda termina relacionada consigo misma");
+    if (!/select count\(\*\)::int as n from \$\{T\} x where x\.\$\{K\} = \$1::uuid and \(\$\{queda\.join\(" or "\)\}\)/.test(fu) || !/stayed\) values \([^)]*\$8::jsonb\)/.test(fu) || !/JSON\.stringify\(quedan\)\]/.test(fu))
+      falla(G, F, 0, "fusionar cuenta lo que se quedó en la fusionada por apuntar a la otra cuenta y lo anota en account_merges.stayed (Usuarios 360° › Privacidad lo dice)");
+    if (!/select user_stats_refresh\(\$1::uuid\), user_stats_refresh\(\$2::uuid\)/.test(fu) || fu.indexOf("user_stats_refresh") < fu.indexOf("for (const f of (await mapa(c))"))
+      falla(G, F, 0, "fusionar recalcula user_stats_cache (pedidos, citas, reportes de lo suyo) de las dos cuentas con user_stats_refresh, después de mover");
+    // (3) CON_LA_OTRA, el archivo real.
+    let CL = null;
+    try {
+      const ts = createRequire(import.meta.url)("typescript");
+      const js = ts.transpileModule(readFileSync(F, "utf8").replace(/^import "server-only";\n/m, ""), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
+      const mod = { exports: {} };
+      new Function("module", "exports", "require", js)(mod, mod.exports, (m) => { if (m === "./mapa") return { ident: (x) => `"${x}"`, mapa: async () => [] }; throw new Error(`importa ${m}`); });
+      CL = mod.exports.CON_LA_OTRA;
+    } catch (e) { return falla(G, F, 0, `no pude leer CON_LA_OTRA: ${String(e.message).slice(0, 100)}`); }
+    if (!CL || typeof CL !== "object") return falla(G, F, 0, "falta CON_LA_OTRA (lo que pasa con cada fila que apunta a la cuenta que queda)");
+    const REGLAS = [["follows.follower_user_id", "target_id", "seguirse a sí misma o a alguien bloqueado"], ["com_hidden_for.user_id", "target_id", "ocultar lo propio"],
+      ["reviews.user_id", "business_id", "la reseña de su propio negocio"], ["reviews.user_id", "review_helpful", "«útil» a lo propio"], ["reviews.user_id", "content_reports", "reportar lo propio"],
+      ["com_posts.author_user_id", "best_comment_id", "la mejor respuesta propia"], ["com_posts.author_user_id", "business_id", "recomendar su propio negocio"], ["com_posts.author_user_id", "com_votes", "votar lo propio"],
+      ["com_posts.author_user_id", "content_reports", "reportar lo propio"], ["com_posts.author_user_id", "com_hidden_for", "ocultar lo propio"],
+      ["com_comments.author_user_id", "post_id", "la mejor respuesta propia"], ["com_comments.author_user_id", "business_id", "recomendar su propio negocio"], ["com_comments.author_user_id", "com_votes", "votar lo propio"],
+      ["com_comments.author_user_id", "content_reports", "reportar lo propio"], ["com_comments.author_user_id", "com_hidden_for", "ocultar lo propio"], ["recommendations.by_user_id", "business_id", "recomendar su propio negocio"]];
+    for (const [k, n, que] of REGLAS) { const c = CL[k]?.columnas?.[n] ?? CL[k]?.encima?.[n]; if (!c || !("queda" in c)) falla(G, F, 0, `CON_LA_OTRA: ${k} → ${n} se queda en la fusionada (${que}); sin eso la fusión deja una fila que la app no permite`); }
+    const fq = (CL["follows.follower_user_id"]?.columnas?.target_id?.queda ?? "").replace(/\s+/g, " ");
+    if (!/x\.target_id = \$2::text/.test(fq) || !/com_bloqueados\(\$2::uuid, x\.target_id::uuid\)/.test(fq)) falla(G, F, 0, "CON_LA_OTRA: un seguimiento se queda si sigue a la cuenta que queda (x.target_id = $2) o a alguien con quien ella tiene un bloqueo (com_bloqueados)");
+    for (const [k, v] of Object.entries(CL)) for (const [n, c] of [...Object.entries(v.columnas ?? {}), ...Object.entries(v.encima ?? {})]) {
+      if ("queda" in c) {
+        if (!/\$2::/.test(c.queda) || /\$1\b|\$[3-9]|;|--|\/\*/.test(c.queda) || !/\bx\./.test(c.queda)) falla(G, F, 0, `CON_LA_OTRA: ${k} → ${n}: la condición es sobre la fila (x) y la cuenta que queda ($2), sin otros parámetros, «;» ni comentarios`);
+        if (String(c.regla ?? "").length < 15) falla(G, F, 0, `CON_LA_OTRA: ${k} → ${n} se queda sin decir qué regla de la app lo pide`);
+      } else if (String(c.pasa ?? "").length < 15) falla(G, F, 0, `CON_LA_OTRA: ${k} → ${n} pasa sin decir por qué la app lo deja`);
+    }
+    // (4) La última definición de cada disparador y su función, en las migraciones.
+    const trig = new Map(), fns = new Map();
+    for (const x of readdirSync(DM).filter((y) => /^\d{4}_.*\.sql$/.test(y)).sort()) {
+      const crudo = readFileSync(`${DM}/${x}`, "utf8"), t = crudo.replace(/--.*$/gm, "");
+      for (const m of t.matchAll(/\bdrop trigger (?:if exists )?(\w+) on (?:public\.)?(\w+)|\bcreate (?:or replace )?trigger (\w+)\s+(before|after)\s+([\s\S]*?)\s+on\s+(?:public\.)?(\w+)\b[\s\S]*?\bexecute (?:function|procedure) (\w+)\s*\(/gi)) {
+        if (m[1]) { trig.delete(`${m[2]}.${m[1]}`.toLowerCase()); continue; }
+        trig.set(`${m[6]}.${m[3]}`.toLowerCase(), { cuando: m[4].toLowerCase(), eventos: m[5].toLowerCase().replace(/\s+/g, " "), fn: m[7].toLowerCase() });
+      }
+      for (const m of crudo.matchAll(/\bcreate or replace function (\w+)\s*\([\s\S]*?\$\$([\s\S]*?)\$\$/gi)) fns.set(m[1].toLowerCase(), m[2].replace(/--.*$/gm, "").replace(/\s+/g, " "));
+    }
+    const pide = (k, cuando, eventos, fn, que) => { const z = trig.get(k); if (!z || z.cuando !== cuando || !eventos.every((e) => z.eventos.includes(e)) || z.fn !== fn) falla(G, DM, 0, `${k}: ${que}`); return fns.get(fn) ?? ""; };
+    const fa = pide("follows.follows_antes", "before", ["insert", "update of follower_user_id, target_kind, target_id"], "follows_antes", "corre al seguir Y al cambiar la persona o a quién sigue (before insert or update of follower_user_id, target_kind, target_id): nadie se sigue a sí mismo ni sigue a alguien con quien hay un bloqueo, ni por la fusión");
+    if (!/raise exception 'nadie se sigue a sí mismo'/.test(fa) || !/com_bloqueados\(new\.follower_user_id, new\.target_id::uuid\) then raise exception 'hay un bloqueo entre las dos personas'/.test(fa)) falla(G, DM, 0, "follows_antes: «nadie se sigue a sí mismo» y «hay un bloqueo entre las dos personas»");
+    const fc = pide("follows.follows_comunidad", "after", ["insert", "update of follower_user_id, target_kind, target_id", "delete"], "follows_comunidad", "corre al insertar, al borrar Y al cambiar la persona (after insert or update of follower_user_id, target_kind, target_id or delete): la fila movida lleva su cifra");
+    if (!/if tg_op in \('UPDATE', 'DELETE'\) and old\.target_kind = 'user' then perform com_perfil_suma\(old\.follower_user_id, 'following_n', -1\); perform com_perfil_suma\(old\.target_id::uuid, 'followers_n', -1\);/.test(fc)
+      || !/if tg_op in \('INSERT', 'UPDATE'\) and new\.target_kind = 'user' then perform com_perfil_suma\(new\.follower_user_id, 'following_n', 1\); perform com_perfil_suma\(new\.target_id::uuid, 'followers_n', 1\);/.test(fc))
+      falla(G, DM, 0, "follows_comunidad resta en la fila de antes y suma en la de ahora (también al cambiar la persona): following_n y followers_n son los de las filas");
+    for (const t of ["com_posts", "com_comments"]) {
+      const cc = pide(`${t}.${t}_autor_cifras`, "after", ["update of author_user_id"], "com_autor_cifras", "las cifras de la Comunidad pasan con el autor (after update of author_user_id … com_autor_cifras)");
+      if (!/if old\.status = 'visible' then perform com_perfil_suma\(old\.author_user_id, 'posts_n', -1\); perform com_perfil_suma\(new\.author_user_id, 'posts_n', 1\);/.test(cc)
+        || !/elsif exists \(select 1 from com_posts p where p\.id = new\.post_id and p\.best_comment_id = new\.id\) then perform com_perfil_suma\(old\.author_user_id, 'answers_best_n', -1\); perform com_perfil_suma\(new\.author_user_id, 'answers_best_n', 1\);/.test(cc))
+        falla(G, DM, 0, "com_autor_cifras pasa posts_n (si la publicación era visible) y answers_best_n (si el comentario es la mejor respuesta) de la cuenta de antes a la de ahora");
+      const ca = pide(`${t}.${t}_autor_antes`, "before", ["update of author_user_id"], "com_autor_antes", "lo que la base exige al elegir la mejor respuesta y al votar vale con el autor nuevo (before update of author_user_id … com_autor_antes)");
+      if ((ca.match(/raise exception 'la mejor respuesta es de otra persona'/g) ?? []).length !== 2 || (ca.match(/raise exception 'lo propio no se vota'/g) ?? []).length !== 2)
+        falla(G, DM, 0, "com_autor_antes: con el autor nuevo, «la mejor respuesta es de otra persona» y «lo propio no se vota» (publicación y comentario)");
+    }
+    // (5) La prueba fila por fila, contra la base.
+    const e = existsSync(E) ? readFileSync(E, "utf8") : "";
+    for (const k of ["from data_map where fusion = 'mover' and rol = 'persona'", "cada fila «mover» del mapa tiene su caso en esta prueba", "cada columna de relación de una tabla «mover» dice qué pasa",
+      "cada «queda» de CON_LA_OTRA tiene aquí una fila que lo prueba", "await c.query('begin')", "await c.query('rollback')", "fusionar sin transacción lanza un error claro antes de nada", "cifra/filas"])
+      if (!e.includes(k)) falla(G, E, 0, `la prueba fila por fila de la fusión no tiene «${k}»`);
+    let enParte = false;
+    try { enParte = JSON.parse(readFileSync("pruebas/reparto.json", "utf8")).partes.some((p) => Array.isArray(p) && p.includes("fusion9b")); } catch { /* sin reparto legible: no está */ }
+    if (!enParte) falla(G, "pruebas/reparto.json", 0, "la prueba fusion9b no está en ninguna parte del reparto (no correría en el CI)");
+  },
+
   /* 28 nov · purgaConMarca (LAUNCH 9b «El barrido de la purga lee cada minuto TODAS las cuentas borradas de la historia»): una cuenta purgada conserva
      su delete_at y el barrido de cada minuto (purgarVencidas) leía todas las borradas de la historia y descartaba cada una contra purge_runs (medido con
      la carga: 100 000 purgadas y ninguna pendiente, p50 205 / p95 327 ms por vuelta; crece con los años). Ahora (0238): (1) purgarCuenta pone

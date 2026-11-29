@@ -219,6 +219,8 @@ const enRollback = (cuerpo) => { try { sql(`do $$ declare r text; begin ${cuerpo
     sql(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ('+1${F1}', now(), 'Fusion', 'Uno', 'hzl', true), ('+1${F2}', now(), 'Fusion', 'Dos', 'hzl', true)`);
     const U1 = uid(F1), U2 = uid(F2);
     sql(`insert into favorites (user_id, kind, target_id) values ('${U1}', 'business', '${BIZ}')`);
+    // 29 nov (0240) · Fusion Uno sigue a Fusion Dos: al fusionar, ese seguimiento se queda en la fusionada (nadie se sigue a sí mismo) y Privacidad lo dice.
+    sql(`insert into follows (follower_user_id, target_kind, target_id) values ('${U1}', 'user', '${U2}')`);
     // 28 nov (0237) · Un comentario de la Comunidad (en una publicación de X) y su lugar en la lista de acceso anticipado: el mapa dice que la fusión los
     // mueve, y antes la base no dejaba cambiar el autor de un comentario ni la persona de la lista (la fusión de quien comentó fallaba ENTERA). La
     // lista, de una ciudad que todavía no está (sin número de fundador: ese número es de la ciudad y no se gasta aquí).
@@ -246,6 +248,8 @@ const enRollback = (cuerpo) => { try { sql(`do $$ declare r text; begin ${cuerpo
     ok(sql(`select author_user_id from com_comments where id = ${CM}`) === U2, 'la fusión movió su comentario de la Comunidad a la otra cuenta (com_comments.author_user_id)');
     ok(sql(`select user_id from early_access where id = ${EA}`) === U2, 'la fusión movió su lugar en la lista de acceso anticipado (early_access.user_id)');
     ok(sql(`select (tables ? 'com_comments.author_user_id')::text || '|' || (tables ? 'early_access.user_id')::text from account_merges where from_user_id = '${U1}'`) === 'true|true', 'account_merges anota las dos tablas');
+    ok(sql(`select string_agg(follower_user_id::text, ',') from follows where target_kind = 'user' and target_id = '${U2}'`) === U1 && sql(`select stayed->>'follows.follower_user_id' from account_merges where from_user_id = '${U1}'`) === '1',
+      'el seguimiento a la cuenta que queda se queda en la fusionada (nadie se sigue a sí mismo) y account_merges.stayed lo anota');
     // Al revés, en la base (se deshace): fuera de una fusión el autor de un comentario y la persona de la lista no cambian; con la variable de OTRO par
     // tampoco; con la de la fusión, el comentario sigue sin cambiar de publicación. Y lo de la fusión de verdad sí cambia (la comprobación corrió), con
     // la insignia Fundadores para la cuenta que queda cuando la lista con su número pasa a ella.
@@ -269,6 +273,9 @@ const enRollback = (cuerpo) => { try { sql(`do $$ declare r text; begin ${cuerpo
     ok(rev === 'sin: un comentario no cambia de publicación, de hilo ni de autor | otro par: un comentario no cambia de publicación, de hilo ni de autor | lista: la lista no cambia de persona ni de fecha | publicación: un comentario no cambia de publicación, de hilo ni de autor | ese par: true | insignia: true',
       `sin la fusión (o con la de otro par) la base no deja cambiar el autor de un comentario ni la persona de la lista; la publicación nunca; la fusión sí, con la insignia (${rev})`);
     await adm.goto(B + `/admin/usuarios/${U2}?tab=privacidad`); await adm.getByText('Otra cuenta se fusionó en esta').first().waitFor(); ok(true, 'Usuarios 360° › Privacidad muestra la fusión');
+    ok((await texto(adm)).includes('1 fila se quedó en la fusionada: apuntaba a la cuenta que quedó'), 'Privacidad dice cuántas filas se quedaron en la fusionada por apuntar a la cuenta que quedó'); await shot(adm, 'u360-fusion-quedan-1360');
+    { const ct = await ctxTel(b), pt = await ct.newPage(); await entrarComo(pt, ADM); await pt.goto(B + `/admin/usuarios/${U2}?tab=privacidad`); await pt.getByText('Otra cuenta se fusionó en esta').first().waitFor();
+      ok((await texto(pt)).includes('1 fila se quedó en la fusionada: apuntaba a la cuenta que quedó'), 'lo mismo en el teléfono (390)'); await shot(pt, 'u360-fusion-quedan-390'); await ct.close(); }
     // Retención en Configuración (con sus límites).
     await adm.goto(B + '/admin/sistema/configuracion'); await adm.getByText('RETENCIÓN · CUÁNTO SE GUARDA').first().waitFor();
     { const T = await texto(adm); ok(['Escaneos de la puerta · meses con el detalle', 'Foto del documento de un reclamo', 'Búsquedas', 'Descargar mis datos · uno cada', 'Se guardan las conversaciones'].every((x) => T.includes(x)), 'Sistema › Configuración › Retención: las claves nuevas y las que ya corrían, con sus límites'); }

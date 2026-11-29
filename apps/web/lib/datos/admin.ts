@@ -17,9 +17,9 @@ export async function privacidad360(id: string) {
     archivosDe(id), purgaDe(id), terminosAceptados(id),
     db().query<{ prefs: Record<string, boolean>; delete_at: string | null; reason: string | null; status: string; merged_into: string | null }>(
       `select notif_prefs as prefs, to_char(delete_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as delete_at, delete_reason as reason, status, merged_into::text from users where id = $1::uuid`, [id]),
-    db().query<{ desde: string; hacia: string; pidio: string | null; aprobo: string | null; at: string; tablas: Record<string, number> }>(
+    db().query<{ desde: string; hacia: string; pidio: string | null; aprobo: string | null; at: string; tablas: Record<string, number>; quedan: Record<string, number> }>(
       `select m.from_user_id::text as desde, m.to_user_id::text as hacia, nullif(trim(coalesce(a.first_name, '') || ' ' || left(coalesce(a.last_name, ''), 1)), '') as pidio,
-              nullif(trim(coalesce(b.first_name, '') || ' ' || left(coalesce(b.last_name, ''), 1)), '') as aprobo, to_char(m.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, m.tables as tablas
+              nullif(trim(coalesce(b.first_name, '') || ' ' || left(coalesce(b.last_name, ''), 1)), '') as aprobo, to_char(m.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, m.tables as tablas, m.stayed as quedan
          from account_merges m left join users a on a.id = m.requested_by left join users b on b.id = m.approved_by
         where m.from_user_id = $1::uuid or m.to_user_id = $1::uuid order by m.at desc limit 10`, [id]),
     db().query<{ id: string; hacia: string | null; pidio: string | null; caso: string | null }>(
