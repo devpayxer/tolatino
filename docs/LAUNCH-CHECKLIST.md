@@ -3835,13 +3835,6 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       (la intención ya quedó `done`): la alerta sigue abierta diciendo «no le llegó» cuando sí llegó. Arreglo: que el barrido `cerrarAlertasResueltas`
       (dinero-alertas.ts) cierre también las `tarjeta:<id>` cuya intención está en `done`. Y menor: `cerrarAlertaSola` mira «resuelta» antes de su candado
       (ventana de milisegundos: una nota `resuelta_sola` detrás de la del equipo, sin borrar nada).
-- [ ] **→ 9b** · **La fusión de cuentas sin una prueba permanente fila por fila (28 nov, revisión de Fable de d366622):** lo que encontró `early_access` fue
-      mover, fila por fila y en una transacción que se deshace, cada una de las 29 tablas que la fusión dice mover; esa prueba no quedó en el repo. `datos9d`
-      cubre solo el comentario y la lista, y el guardián `fusionMueveLoQueDice` reconoce una sola forma de rechazo (`if … new.col … old.col … then raise`):
-      un disparador futuro que rechace de otra forma (case, variable intermedia, check, regla en la función de otra tabla) pasa en verde y la fusión vuelve
-      a fallar entera. Arreglo: dejar esa prueba fila por fila corriendo (de nodo, contra la base de pruebas, una cuenta con una fila en cada tabla del mapa
-      que se mueve). Y menor: `datos/fusionar.ts` no comprueba que la llamen dentro de una transacción (fuera de una, la variable local se pierde y la
-      fusión fallaría a medias con lo movido ya confirmado); hoy su único llamador cumple: que lo compruebe y lance.
       _hecho (28 nov, Opus):_ `cerrarAlertasResueltas` cierra la `tarjeta:<intención>` (notice_stuck, o una de antes de 0239 reabierta) de una renta cuya
       intención está `done`, nunca la `unsent` (el aviso no salió), con la MISMA nota que pone `cerrarTarjeta` (`dinero-alertas › CERRADA_TARJETA`) y una vez.
       `cerrarAlertaSola` mira `resuelta_sola`, `resuelta` y `resuelta_a_mano` BAJO el candado de la alerta, antes de anotar (para todas las alertas que se
@@ -3849,3 +3842,10 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       el barrido de las alertas la cierra con esa nota, una vez, y otra pasada no anota más; la `unsent` no se cierra; y el equipo la resuelve mientras
       `cerrarAlertaSola` espera el candado (otra transacción lo tiene, comprobado en pg_stat_activity): no anota detrás. Guardianes tresDSecureEnTodos y
       alertasDelDinero, con su al revés (alreves9n4, alreves9k).
+- [ ] **→ 9b** · **La fusión de cuentas sin una prueba permanente fila por fila (28 nov, revisión de Fable de d366622):** lo que encontró `early_access` fue
+      mover, fila por fila y en una transacción que se deshace, cada una de las 29 tablas que la fusión dice mover; esa prueba no quedó en el repo. `datos9d`
+      cubre solo el comentario y la lista, y el guardián `fusionMueveLoQueDice` reconoce una sola forma de rechazo (`if … new.col … old.col … then raise`):
+      un disparador futuro que rechace de otra forma (case, variable intermedia, check, regla en la función de otra tabla) pasa en verde y la fusión vuelve
+      a fallar entera. Arreglo: dejar esa prueba fila por fila corriendo (de nodo, contra la base de pruebas, una cuenta con una fila en cada tabla del mapa
+      que se mueve). Y menor: `datos/fusionar.ts` no comprueba que la llamen dentro de una transacción (fuera de una, la variable local se pierde y la
+      fusión fallaría a medias con lo movido ya confirmado); hoy su único llamador cumple: que lo compruebe y lance.
