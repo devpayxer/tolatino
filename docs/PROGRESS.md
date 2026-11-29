@@ -20,6 +20,12 @@ _Actualizado: 28 nov 2026 (noche: ver el primer punto de «Estado»). Antes: 28 
   `claude/*` viejas siguen existiendo pero no se usan.
 
 ## Estado
+- **29 nov (noche, 2) · `main` = `pruebas` = 077c4f8 (0257 + herramientas), servido; subiendo 0256.** **0256** (Opus, revisado por Fable +
+  su arreglo): tras fusionar dos cuentas, la persona ya no puede seguir, bloquear, silenciar, marcar «me sirvió» o «útil» en lo de su otra cuenta
+  (mensajes ES/EN), la fusión en cadena no le copia bloqueos consigo misma y los puntos de un voto que un tercero quita se revierten en la cuenta
+  que los recibió. Herramientas (Sonnet, revisadas por Opus): ninguna prueba al revés puede empujar ni mover las ramas compartidas (ganchos de git
+  en su entorno; la subida de otra sesión a mitad ya no da roja falsa), ninguna deja carpetas en /tmp, y el reparto del carril al revés se midió
+  en el CI.
 - **29 nov (noche) · `main` = `pruebas` = de8c5e5 (0255 + el aviso de poco disco), servido y con `main` en verde; subiendo 0257.**
   **0257** (Opus, revisado por Fable, que comparó las colas vieja y nueva en 48 712 filas idénticas): índice de los avisos por referencia (el
   barrido de cambios de eventos: 100 ms → 0,5 ms por vuelta), Colas de Super Admin de 95–158 ms a ~40 ms (cada plazo de Configuración se lee una
