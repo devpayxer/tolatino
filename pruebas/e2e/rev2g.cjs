@@ -12,6 +12,7 @@ const espera = async (f, v) => { for (let i = 0; i < 40; i++) { if (f() === v) r
 const MARISOL = "(select id from users where phone='+15705550122')";
 const rev = (who) => `(select r.id from reviews r join users u on u.id = r.user_id where r.business_id='${BIZ}' and u.first_name='${who}' and r.status <> 'removed' limit 1)`;
 const limpiar = () => {
+  sql(`delete from business_members where business_id = '${BIZ}' and display_name = 'Marisol prueba 0242'`); // 0242: el miembro de prueba, si una corrida anterior cayó a medias
   sql(`update reviews set status = 'removed' where user_id = ${MARISOL} and status <> 'removed'`);
   sql(`update reviews set status = 'visible', hidden_reason = null, hidden_by = null, review_state = null where business_id = '${BIZ}' and status = 'hidden'`);
   sql(`update reviews set review_state = null, reply = case when user_id in (select id from users where phone like '+157055502%') then reply else null end where business_id = '${BIZ}'`);
@@ -148,6 +149,47 @@ const limpiar = () => {
   await m.waitForURL(new RegExp(`/n/${BIZ}$`));
   ok(sql(`select status from reviews where user_id = ${MARISOL} and business_id = '${BIZ}' order by id desc limit 1`) === 'removed', 'borrar: queda quitada por el autor (nada se borra)');
   ok(Number(sql(`select review_count from business_stats_cache where business_id = '${BIZ}'`)) === n0, 'el conteo vuelve');
+
+  // 9 · Nadie reseña su propio negocio (0242): ni el dueño ni el equipo activo; un vecino sí. Servidor (guardarResena) y base (disparador).
+  const PEDRO = "(select id from users where phone='+15705550133')", ROSA = "(select id from users where phone='+15705550691')";
+  const base = (quien) => { try { sql(`insert into reviews (business_id, city_id, user_id, src, stars, body) values ('${BIZ}', 'hzl', ${quien}, 'vis', 5, 'Todo muy bueno en mi propio negocio.')`); return 'entró'; } catch (e) { return /resena_propia/.test(String(e.stderr || e.message)) ? 'resena_propia' : 'otro: ' + String(e.stderr || e.message).slice(0, 120); } };
+  ok(base(PEDRO) === 'resena_propia', 'base: el dueño no puede insertar una reseña de su negocio (resena_propia)');
+  ok(base(ROSA) === 'resena_propia', 'base: una persona del equipo activo no puede insertarla');
+  ok(sql(`select count(*) from reviews where business_id = '${BIZ}' and user_id in (${PEDRO}, ${ROSA})`) === '0', 'base: no quedó ninguna fila del dueño ni del equipo');
+  // Servidor: Marisol (vecina) llena el formulario y, antes de publicar, entra al equipo del negocio; el servidor rechaza con su frase.
+  await m.goto(B + `/n/${BIZ}/resena`); await m.getByText("Fui sin pedir por To'Latino").first().waitFor();
+  await clic(m.getByRole('button', { name: '4 ★' }));
+  await (await vis(m.getByRole('textbox', { name: 'Tu reseña' }))).fill('Muy buena la comida y el trato, volvería con mi familia.');
+  sql(`insert into business_members (business_id, user_id, kind, display_name, status) values ('${BIZ}', ${MARISOL}, 'staff', 'Marisol prueba 0242', 'active')`);
+  await clic(m.getByText('Publicar reseña'));
+  await m.getByText('No puedes reseñar tu propio negocio.').first().waitFor();
+  ok(sql(`select count(*) from reviews where business_id = '${BIZ}' and user_id = ${MARISOL} and status <> 'removed'`) === '0', 'servidor: del equipo activo, no se guarda (No puedes reseñar tu propio negocio.)');
+  // Del equipo: la ficha no le ofrece «Escribir una reseña» y la pantalla de escribir lo devuelve a la ficha.
+  await m.goto(B + `/n/${BIZ}?tab=rev`); await m.locator('[data-screen-label="Ficha · reseñas"]').first().waitFor(); await m.waitForTimeout(600);
+  ok(!(await vis(m.getByText('Escribir una reseña'))) && !(await vis(m.getByText('Ver tu reseña'))), 'equipo: la ficha no ofrece escribir reseña');
+  await m.goto(B + `/n/${BIZ}/resena`); await m.waitForURL(new RegExp(`/n/${BIZ}$`)); ok(true, 'equipo: /resena lo devuelve a la ficha');
+  // El dueño, en teléfono y en computadora.
+  const pm = await (await b.newContext({ ...devices['iPhone 13'] })).newPage(); watch(pm, 'dueño'); globalThis.__pages.push(pm);
+  await entrar(pm, '5705550133'); await pm.goto(B + `/n/${BIZ}?tab=rev`); await pm.locator('[data-screen-label="Ficha · reseñas"]').first().waitFor(); await pm.waitForTimeout(600);
+  ok(!(await vis(pm.getByText('Escribir una reseña'))) && !(await vis(pm.getByText('Ver tu reseña'))), 'dueño (390): la ficha no ofrece escribir reseña');
+  await shot(pm, 'r8-dueno-390.png', true);
+  const pd = await (await b.newContext({ viewport: { width: 1360, height: 900 } })).newPage(); watch(pd, 'dueño-pc'); globalThis.__pages.push(pd);
+  await entrar(pd, '5705550133'); await pd.goto(B + `/n/${BIZ}`); await pd.getByText('Reseñas', { exact: true }).first().waitFor(); await pd.waitForTimeout(1200);
+  ok(!(await vis(pd.getByText('Escribir reseña', { exact: true }))) && !(await vis(pd.getByText('Escribir una reseña'))) && !(await vis(pd.getByText('Ver tu reseña'))), 'dueño (1360): la ficha no ofrece escribir reseña');
+  await shot(pd, 'r8-dueno-1360.png', true);
+  await pd.goto(B + `/n/${BIZ}/resena`); await pd.waitForURL(new RegExp(`/n/${BIZ}$`)); ok(true, 'dueño: /resena lo devuelve a la ficha');
+  // Un vecino sí (Lucía, sin pedido ni equipo): ve «Escribir una reseña» en teléfono y en computadora, y la base le deja insertar. Marisol sale del equipo.
+  sql(`delete from business_members where business_id = '${BIZ}' and user_id = ${MARISOL}`);
+  const LUCIA = "(select id from users where phone='+15705550155')";
+  const vm = await (await b.newContext({ ...devices['iPhone 13'] })).newPage(); watch(vm, 'vecino'); globalThis.__pages.push(vm);
+  await entrar(vm, '5705550155'); await vm.goto(B + `/n/${BIZ}?tab=rev`); await vm.getByText('Escribir una reseña').first().waitFor();
+  ok(!!(await vis(vm.getByText('Escribir una reseña'))), 'vecino (390): la ficha ofrece «Escribir una reseña»');
+  await shot(vm, 'r8-vecino-390.png', true);
+  const vd = await (await b.newContext({ viewport: { width: 1360, height: 900 } })).newPage(); watch(vd, 'vecino-pc'); globalThis.__pages.push(vd);
+  await entrar(vd, '5705550155'); await vd.goto(B + `/n/${BIZ}`); await vd.getByText('Escribir reseña', { exact: true }).first().waitFor();
+  ok(!!(await vis(vd.getByText('Escribir reseña', { exact: true }))), 'vecino (1360): la ficha ofrece «Escribir reseña»');
+  await shot(vd, 'r8-vecino-1360.png', true);
+  ok(base(LUCIA) === 'entró', 'base: un vecino sí inserta su reseña'); sql(`update reviews set status = 'removed' where user_id = ${LUCIA} and status <> 'removed'; select reviews_stats('${BIZ}')`);
 
   ok(err.length === 0, 'sin errores en consola: ' + err.join(' | '));
   limpiar(); await b.close(); console.log('OK');

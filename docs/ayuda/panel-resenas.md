@@ -33,6 +33,8 @@ calma; si rompe las reglas, pide revisión.
 
 **¿La respuesta se puede editar?** No en esta versión: piénsala antes de publicar.
 
+**¿Yo o mi equipo podemos reseñar nuestro propio negocio?** No. Como en Yelp y Google, el dueño y quien esté activo en el equipo no pueden escribir (ni editar) una reseña de ese negocio: la página no les ofrece «Escribir reseña». Una reseña que alguien escribió antes de entrar al equipo se queda.
+
 ## English
 
 ### What it does
@@ -63,3 +65,5 @@ calma; si rompe las reglas, pide revisión.
 review.
 
 **Can the reply be edited?** Not in this version: think it through before you post.
+
+**Can I or my team review our own business?** No. As on Yelp and Google, the owner and anyone active on the team can't write (or edit) a review of that business: the page doesn't offer them «Write a review». A review someone wrote before joining the team stays.

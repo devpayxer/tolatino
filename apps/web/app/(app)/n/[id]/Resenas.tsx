@@ -385,7 +385,7 @@ export function ResResumen({ v, desk, onAll }: { v: CtlResenas; desk: boolean; o
       )}
     </div>
   );
-  const boton = <div className="flex"><Button variant="secondary" icon={r.tengo ? "star" : "edit"} block onClick={v.escribir}>{ctaL(v)}</Button></div>;
+  const boton = r.propio ? null : <div className="flex"><Button variant="secondary" icon={r.tengo ? "star" : "edit"} block onClick={v.escribir}>{ctaL(v)}</Button></div>;
   const tarjetas = r.destacadas.map((c) => <ReviewCard key={c.id} {...v.card(c, desk ? { summary: true, padding: 18, bodySize: 14 } : { summary: true })} />);
   if (desk) return (
     <div data-screen-label="Resumen desktop · reseñas">
@@ -500,7 +500,7 @@ export function ResTab({ v, desk, onMenu }: { v: CtlResenas; desk: boolean; onMe
       <div className="mt-3 text-pretty text-[11.5px] font-medium leading-[1.5] text-ink/60">{aspNota(v)}</div>
     </div>
   ));
-  const cta = r.prompt ? <Prompt v={v} /> : <div className="flex"><Button variant="secondary" icon={r.tengo ? "star" : "edit"} block onClick={v.escribir}>{ctaL(v)}</Button></div>;
+  const cta = r.prompt ? <Prompt v={v} /> : r.propio ? null : <div className="flex"><Button variant="secondary" icon={r.tengo ? "star" : "edit"} block onClick={v.escribir}>{ctaL(v)}</Button></div>;
   const top = r.top.length > 0 && (
     <div>
       <div className={K}>{E2("LOS MÁS RECOMENDADOS", "MOST RECOMMENDED")}</div>

@@ -8357,6 +8357,33 @@ const guardianes = {
       });
     }
   },
+  /* 29 nov · resenaNoDelPropio: como Yelp y Google, quien es dueño o miembro activo del equipo de un negocio no escribe (ni edita) una reseña de ese
+     negocio. Tres puntas: (1) el servidor: guardarResena (lib/resenas.ts) llama a esDelNegocio dentro de la transacción, ANTES de escribir, y devuelve
+     «No puedes reseñar tu propio negocio.» / «You can't review your own business.»; (2) la base: un disparador before insert en reviews (0242) que
+     rechaza al dueño y al equipo activo, y que ninguna migración posterior deja caído; (3) la pantalla: la ficha no ofrece «Escribir reseña» a quien es
+     del negocio (r.propio). Al revés: alrevesResenaNoDelPropio. */
+  resenaNoDelPropio() {
+    const G = "resenaNoDelPropio", L = "apps/web/lib/resenas.ts", D = "packages/db/migrations", V = "apps/web/app/(app)/n/[id]/Resenas.tsx", F = "apps/web/app/(app)/n/[id]/FichaNueva.tsx";
+    const t = readFileSync(L, "utf8");
+    const ini = t.indexOf("export async function guardarResena("), fin = t.indexOf("\nexport async function quitarResena(");
+    const g = ini >= 0 && fin > ini ? t.slice(ini, fin) : "";
+    if (!g) return falla(G, L, 0, "no encontré guardarResena en lib/resenas.ts: el guardián ya no lo lee");
+    const iCh = g.search(/esDelNegocio\(\s*c\s*,/), iEs = g.search(/\b(insert into reviews|update reviews)\b/), iTx = g.indexOf("await tx(");
+    if (iCh < 0 || iTx < 0 || iCh < iTx) falla(G, L, 0, "guardarResena no mira esDelNegocio(c, …) dentro de la transacción: el dueño o el equipo activo podrían reseñar su propio negocio");
+    else if (iEs >= 0 && iCh > iEs) falla(G, L, 0, "guardarResena mira esDelNegocio DESPUÉS de escribir: el chequeo va antes de insertar o editar");
+    if (!g.includes("No puedes reseñar tu propio negocio.") || !g.includes("You can't review your own business.")) falla(G, L, 0, "guardarResena no rechaza con «No puedes reseñar tu propio negocio.» / «You can't review your own business.»");
+    const fn = /export async function esDelNegocio\([\s\S]*?\n\}/.exec(t)?.[0] ?? "";
+    if (!/owner_user_id/.test(fn) || !/business_members/.test(fn) || !/status\s*=\s*'active'/.test(fn)) falla(G, L, 0, "esDelNegocio tiene que mirar el dueño (businesses.owner_user_id) y el equipo activo (business_members, status = 'active')");
+    let vivo = false, cuerpo = "";
+    for (const f of readdirSync(D).filter((x) => /^\d{4}_.*\.sql$/.test(x)).sort()) {
+      const m = readFileSync(`${D}/${f}`, "utf8").replace(/--.*$/gm, "");
+      for (const x of m.matchAll(/(create\s+trigger\s+reviews_no_del_propio\s+before\s+insert\s+on\s+reviews\b|drop\s+trigger\s+(?:if\s+exists\s+)?reviews_no_del_propio\b|alter\s+table\s+reviews\s+disable\s+trigger\s+(?:all|reviews_no_del_propio)\b)/gi)) vivo = /^create/i.test(x[1]);
+      const fm = /create\s+or\s+replace\s+function\s+reviews_no_del_propio\s*\(\)[\s\S]*?end\s*\$\$/i.exec(m); if (fm) cuerpo = fm[0];
+    }
+    if (!vivo) falla(G, D, 0, "ninguna migración deja puesto el disparador reviews_no_del_propio (before insert on reviews): la base no respalda que el dueño no reseñe su negocio");
+    else if (!/owner_user_id/.test(cuerpo) || !/business_members/.test(cuerpo) || !/status\s*=\s*'active'/.test(cuerpo) || !/raise\s+exception/i.test(cuerpo)) falla(G, D, 0, "la función reviews_no_del_propio tiene que rechazar (raise exception) al dueño (owner_user_id) y al equipo activo (business_members, status = 'active')");
+    if ((readFileSync(V, "utf8").match(/r\.propio\s*\?\s*null/g) ?? []).length < 2 || !/rs\.r\.propio\s*\?\s*undefined/.test(readFileSync(F, "utf8"))) falla(G, V, 0, "la ficha ofrece «Escribir reseña» a quien es del negocio: el botón se esconde con r.propio (Resenas.tsx y FichaNueva.tsx)");
+  },
   pruebaQueComprueba() {
     const G = "pruebaQueComprueba", CO = "pruebas/correr.mjs";
     if (!existsSync(CO) || !/const sinNada = codigo === 0 && checks === 0;/.test(readFileSync(CO, "utf8")) || !/ok: codigo === 0 && !sinNada/.test(readFileSync(CO, "utf8")))

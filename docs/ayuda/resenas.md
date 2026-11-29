@@ -31,6 +31,7 @@ recomiendas?» son de Comida (las demás categorías traen sus preguntas en su f
 | Caso | Qué pasa |
 |---|---|
 | Sin sesión | Leer, sí. Útil, Reportar y Escribir llevan a Entra y vuelven. |
+| Eres el dueño o del equipo activo de ese negocio | No puedes reseñar tu propio negocio: la ficha no ofrece «Escribir reseña» y, si se intenta, dice «No puedes reseñar tu propio negocio.». |
 | Ya tienes una reseña de ese negocio | Una por negocio: «Escribir» abre «Tu reseña» (para editarla o borrarla). |
 | Texto con teléfono o correo | Aviso en rojo y no deja publicar («FALTA: QUITAR TELÉFONOS O CORREOS»). |
 | Menos de 20 letras o sin estrellas | El botón dice qué falta. |
@@ -108,6 +109,7 @@ adelante).
 | Case | What happens |
 |---|---|
 | Not signed in | You can read. Helpful, Report and Write lead to Sign in and come back. |
+| You are the owner or on the active team of that business | You can't review your own business: the page doesn't offer «Write a review» and, if tried, says «You can't review your own business.». |
 | You already have a review for that business | One per business: «Write» opens «Your review» (to edit or delete it). |
 | Text with a phone number or email | Red notice and it can't be posted («MISSING: REMOVE PHONE NUMBERS OR EMAILS»). |
 | Fewer than 20 characters or no stars | The button says what is missing. |

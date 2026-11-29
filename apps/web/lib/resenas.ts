@@ -265,12 +265,13 @@ export async function resumenResenas(negocio: string, userId: string | null, mie
          from reviews where business_id = $1 and status = 'visible' and created_at > now() - interval '365 days'${fm}`, [negocio]) : null,
   ]);
   const c = cifras.rows[0]!, a = asp.rows[0]!, m0 = mia?.rows[0], mine = m0?.visible ? tarjeta(m0) : null, tengo = !!m0;
+  const propio = await esDelNegocio(db(), negocio, userId); // del negocio: la ficha no le ofrece escribir reseña
   const n = c.n, pct = (k: number) => (n ? Math.round((100 * k) / n) : 0);
   const destacadas = (mine && mine.stars ? [mine] : []).concat(dest.rows.map(tarjeta)).slice(0, b.pro ? 2 : 3);
   return {
     // verL: el rótulo de las verificadas por rubro (4id: «VERIFICADAS POR VISITA O CITA»…); lo pone la ficha, que sabe el tipo. ok null = nunca se cuentan.
     negocio: { id: b.id, name: b.name, pro: b.pro, food: b.food, dlv: b.dlv, verL: null as { ok: string | null; no: string } | null },
-    n, avg: c.avg, ver: c.ver, bars: [[5, pct(c.s5)], [4, pct(c.s4)], [3, pct(c.s3)], [2, pct(c.s2)], [1, pct(c.s1)]] as [number, number][],
+    n, avg: c.avg, ver: c.ver, propio, bars: [[5, pct(c.s5)], [4, pct(c.s4)], [3, pct(c.s3)], [2, pct(c.s2)], [1, pct(c.s1)]] as [number, number][],
     asp: b.food && a.orders > 0 ? { orders: a.orders, hot: a.hot, time: a.time, val: a.val, taste: a.taste } : null,
     aspSP: sp && aspSP?.rows[0] && Number(aspSP.rows[0].n) > 0 ? { rub: sp as "salud" | "pro" | "merc" | "tienda" | "fiesta" | "trans" | "noche" | "edu" | "ninos" | "dep" | "fe" | "inm" | "dealer", n: Number(aspSP.rows[0].n), v: aspSP.rows[0] as Record<string, number | null> } : null,
     top: top.rows.map((x) => ({ id: x.id, name: x.name, ph: x.ph, n: x.n })),
@@ -278,7 +279,7 @@ export async function resumenResenas(negocio: string, userId: string | null, mie
     temas: fm ? [] : await (await import("./temas")).temasDe(negocio).catch(() => []),
     mine: fm ? null : mine, tengo, destacadas, miembro: fm ? miembro! : null,
     // «TU PEDIDO DE HOY · ¿Cómo estuvo?»: solo si terminó hoy y aún no tiene reseña.
-    prompt: !tengo && op?.hoy ? { numero: op.numero, kind: op.kind } : null,
+    prompt: !tengo && !propio && op?.hoy ? { numero: op.numero, kind: op.kind } : null,
   };
 }
 export type ResumenResenas = NonNullable<Awaited<ReturnType<typeof resumenResenas>>>;
@@ -536,6 +537,15 @@ export type ResenaIn = { negocio: string; numero?: string | null; visitante?: bo
 type Res = { ok: true; id: string } | { ok: false; msg: Bi };
 const no = (es: string, en: string): Res => ({ ok: false, msg: { es, en } });
 
+/* Como Yelp y Google: quien es dueño del negocio o miembro ACTIVO de su equipo (dueño, equipo o silla) no reseña ese negocio.
+   Lo mismo que respalda el disparador reviews_no_del_propio (0242). */
+export async function esDelNegocio(c: Pool | PoolClient, negocio: string, userId: string | null): Promise<boolean> {
+  if (!userId) return false;
+  return !!(await c.query(
+    `select 1 where exists (select 1 from businesses b where b.id = $1 and b.owner_user_id = $2::uuid)
+                 or exists (select 1 from business_members m where m.business_id = $1 and m.user_id = $2::uuid and m.status = 'active')`, [negocio, userId])).rowCount;
+}
+
 /* Publicar o guardar cambios. Una por negocio; editar solo 48 h (estrellas, lo que importa, recomienda, texto, fotos;
    la visita no cambia). Fotos: solo las que subió la persona (o ya eran de su reseña). */
 export async function guardarResena(userId: string, p: ResenaIn): Promise<Res> {
@@ -554,6 +564,8 @@ export async function guardarResena(userId: string, p: ResenaIn): Promise<Res> {
   const res = await tx(async (c) => {
     const b = (await c.query<{ id: string; city_id: string; cat: string }>(`select id, city_id, category_id as cat from businesses where id = $1 and status = 'active' for share`, [p.negocio])).rows[0];
     if (!b) return no("Ese negocio no existe.", "That business does not exist.");
+    // Ni escribir ni editar la reseña de tu propio negocio (dueño o equipo activo); la base lo respalda al insertar (0242).
+    if (await esDelNegocio(c, b.id, userId)) return no("No puedes reseñar tu propio negocio.", "You can't review your own business.");
     const rubro: Rubro = rubroRes(b.cat);
     // 4ef · Niños: la reseña no lleva fotos (nunca la cara de un niño) ni el nombre de pila de tu niño.
     if (rubro === "ninos" && fotos.length) return no("Las reseñas de lugares de niños no llevan fotos.", "Reviews of kids places do not include photos.");

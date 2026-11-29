@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { yo } from "@/lib/cuenta";
+import { db } from "@/lib/db";
 import { idioma } from "@/lib/idioma";
-import { paraEscribir } from "@/lib/resenas";
+import { esDelNegocio, paraEscribir } from "@/lib/resenas";
 import { Escribir } from "./Escribir";
 
 export const dynamic = "force-dynamic";
@@ -15,6 +16,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const aqui = `/n/${id}/resena${sp.pedido || sp.e ? `?${new URLSearchParams({ ...(sp.pedido ? { pedido: sp.pedido } : {}), ...(sp.e ? { e: sp.e } : {}) })}` : ""}`;
   if (!u?.first_name) redirect(`/entrar?volver=${encodeURIComponent(aqui)}`);
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) notFound();
+  if (await esDelNegocio(db(), id, u.id)) redirect(`/n/${id}`); // dueño o equipo activo: no reseña su propio negocio
   const numero = typeof sp.pedido === "string" && /^[A-Z0-9-]{1,20}$/i.test(sp.pedido) ? sp.pedido : null;
   const d = await paraEscribir(id, u.id, numero);
   if (!d) notFound();
