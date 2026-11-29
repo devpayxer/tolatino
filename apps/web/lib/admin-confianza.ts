@@ -39,7 +39,8 @@ export async function casoComunidad(kind: "com_post" | "com_comment", id: string
         where cr.target_kind = $1 and cr.target_id = $2 and cr.status = 'open' order by cr.priority desc, cr.created_at limit 30`, [kind, id]),
     db().query<{ regla: string; detalle: string; at: string }>(`select rule_key as regla, detail as detalle, created_at as at from mod_flags where target_kind = $1 and target_id = $2 order by id desc limit 10`, [kind, id]),
     db().query<{ sanciones: number; ocultas: number }>(
-      `select (select count(*)::int from sanctions where target_kind = 'user' and target_id = $1) as sanciones,
+      // 29 nov · Sus sanciones con las de sus cuentas fusionadas (sus_cuentas, 0244): fusionar no reinicia la escalera.
+      `select (select count(*)::int from sanctions where target_kind = 'user' and target_id = any (sus_cuentas($1::uuid))) as sanciones,
               (select count(*)::int from com_posts where author_user_id = $1::uuid and status = 'hidden') + (select count(*)::int from com_comments where author_user_id = $1::uuid and status = 'hidden') as ocultas`, [x.autor]),
   ]);
   return { ...x, kind, reportes: R.rows, marcas: F.rows, historial: H.rows[0]! };
@@ -66,8 +67,10 @@ export async function casoPersona(userId: string) {
               (select count(*)::int from reviews where user_id = $1::uuid and operation_id is null and created_at > now() - interval '24 hours') as resenas24,
               (select count(distinct device)::int from sessions where user_id = $1::uuid and device is not null) as dispositivos,
               (select count(distinct s2.user_id)::int from sessions s1 join sessions s2 on s2.device = s1.device and s2.user_id <> s1.user_id where s1.user_id = $1::uuid and s1.device is not null) as otras`, [userId]),
-    db().query<{ kind: Sancion; at: string; reason: string; vigente: boolean }>(
-      `select kind, starts_at as at, reason, lifted_at is null and (ends_at is null or ends_at > now()) as vigente from sanctions where target_kind = 'user' and target_id = $1 order by starts_at desc limit 10`, [userId]),
+    // 29 nov · Con las de sus cuentas fusionadas (sus_cuentas, 0244): fusionar no reinicia la escalera; «fusionada» lo dice en la fila.
+    db().query<{ kind: Sancion; at: string; reason: string; vigente: boolean; fusionada: boolean }>(
+      `select kind, starts_at as at, reason, lifted_at is null and (ends_at is null or ends_at > now()) as vigente, target_id <> $1::text as fusionada from sanctions
+        where target_kind = 'user' and target_id = any (sus_cuentas($1::uuid)) order by starts_at desc, id desc limit 10`, [userId]),
   ]);
   return { ...u, reportes: R.rows, marcas: F.rows, cifras: C.rows[0]!, sanciones: S.rows };
 }

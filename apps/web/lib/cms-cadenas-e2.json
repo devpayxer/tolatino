@@ -978,6 +978,7 @@
   {"id":"ADM-CIUDADES.e2-f753d74d47b6","es":"NEGOCIOS LISTOS (MÍNIMO)","en":"BUSINESSES READY (MINIMUM)","max_len":40,"locked":false,"n":1,"donde":["app/admin/Ciudades.tsx"]},
   {"id":"ADM-CIUDADES.e2-fbbe676ca771","es":"TOCA AHORA","en":"UP NOW","max_len":40,"locked":false,"n":1,"donde":["app/admin/Ciudades.tsx"]},
   {"id":"ADM-CIUDADES.e2-fd624ad207ed","es":"Pasar a beta (solo invitados)","en":"Move to beta (invited only)","max_len":50,"locked":false,"n":1,"donde":["app/admin/Ciudades.tsx"]},
+  {"id":"ADM-COLAS-COMUNIDAD.e2-058a3880c1ce","es":" · de una cuenta fusionada en esta","en":" · from an account merged into this one","max_len":60,"locked":false,"n":3,"donde":["app/admin/ColasComunidad.tsx","app/admin/U360.tsx"]},
   {"id":"ADM-COLAS-COMUNIDAD.e2-0aad0fdb4d6e","es":"Ver la publicación","en":"See the post","max_len":40,"locked":false,"n":1,"donde":["app/admin/ColasComunidad.tsx"]},
   {"id":"ADM-COLAS-COMUNIDAD.e2-116d00c44723","es":"Violencia","en":"Violence","max_len":40,"locked":false,"n":1,"donde":["app/admin/ColasComunidad.tsx"]},
   {"id":"ADM-COLAS-COMUNIDAD.e2-11bf7d2d1a2f","es":"activa","en":"active","max_len":40,"locked":false,"n":1,"donde":["app/admin/ColasComunidad.tsx"]},

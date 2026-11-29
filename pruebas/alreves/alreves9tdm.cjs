@@ -38,7 +38,7 @@ const casos = [
   [G, CH, 'tr("dm_message", m.id, m.lang, m.t, m.mio)', '({ body: m.t, translate: undefined as undefined | ReturnType<typeof tr>["translate"] })'],
   [G, CH, 'subirFotoMensaje(f, "dm")', 'subirFotoMensaje(f)'],
   // · la purga de la cuenta sin las traducciones de sus mensajes entre vecinos
-  [G, PU, "\n           or (t.target_kind = 'dm_message' and t.target_id = any (array(${MENSAJES_DE(\"$1::uuid\")})))", ''],
+  [G, PU, "\n         or (t.target_kind = 'dm_message' and t.target_id = any (array(${MENSAJES_DE(\"$1::uuid\")})))", ''],
   // · la base: sin media_dm_privada, sin el índice único, el mensaje que cambia su foto, la foto de otro, body '' que vuelve a chocar con la purga
   [G, MIG, "alter table media add constraint media_dm_privada check (owner_kind <> 'dm' or (private and (url like 'privado/m/%' or url = 'privado/borrada')));", ''],
   [G, MIG, 'create unique index if not exists dm_messages_media_uidx on dm_messages (media_id) where media_id is not null;', 'create index if not exists dm_messages_media_idx on dm_messages (media_id);'],

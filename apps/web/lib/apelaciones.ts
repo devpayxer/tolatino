@@ -34,9 +34,33 @@ export async function avisarSancion(userId: string, sancionId: string, kind: San
   await avisar(userId, "mod_sancion", { sancion: { es: SANCIONES[kind].es, en: SANCIONES[kind].en }, motivo: motivo.slice(0, 160) }, { href: RUTA_AVISO("sanction", sancionId), ref: ["sanction", sancionId], sinSms: kind === "adv" }).catch(() => undefined);
 }
 
+/* 29 nov · Una sanción que no se aplica (lanza dentro de la transacción de quien decide: se deshace entera, nada a medias). Quien llama la convierte en
+   el texto que ve el equipo con textoSiNoAplica (cualquier otro error sigue subiendo). */
+export class SancionNoAplica extends Error {
+  constructor(msg: string) { super(msg); this.name = "SancionNoAplica"; }
+}
+export const textoSiNoAplica = (e: unknown): string => { if (e instanceof SancionNoAplica) return e.message; throw e; };
+
 /* Aplicar una sanción a una persona (dentro de la transacción de quien decide). El efecto en la Comunidad lo lee efectoSancion().
-   Quien llama avisa después con avisarSancion() (guardián ocultarAvisaYApela). */
+   Quien llama avisa después con avisarSancion() (guardián ocultarAvisaYApela).
+   29 nov (LAUNCH 9b «Fusión de cuentas: lo que dejó la segunda revisión de Fable») · Primero el candado de la cuenta, el mismo que toma la fusión
+   (select … for update): una sanción que llega mientras la fusión tiene la cuenta espera y la ve ya fusionada; una fusión que llega después espera y
+   ve la sanción (cuenta_estado) y no fusiona. A una cuenta fusionada no se le aplica nada (no entra; lo suyo ya pasó a la que quedó: la sanción
+   quedaría muda): lanza SancionNoAplica con la cuenta que quedó (siguiendo la cadena de fusiones), para sancionar esa. */
 export async function aplicarSancion(c: Q, s: { userId: string; ciudad: string | null; kind: Sancion; motivo: string; staffId: string; ref?: [string, string] | null }) {
+  const u = (await c.query<{ status: string; hacia: string | null }>(`select status, merged_into::text as hacia from users where id = $1::uuid for update`, [s.userId])).rows[0];
+  if (u?.status === "merged") {
+    let h = u.hacia, nombre: string | null = null;
+    for (let i = 0; h && i < 20; i++) {
+      const x = (await c.query<{ status: string; hacia: string | null; nombre: string | null }>(
+        `select status, merged_into::text as hacia, nullif(trim(coalesce(first_name, '') || ' ' || left(coalesce(last_name, ''), 1)), '') as nombre from users where id = $1::uuid`, [h])).rows[0];
+      if (!x) break;
+      nombre = x.nombre;
+      if (x.status !== "merged" || !x.hacia) break;
+      h = x.hacia;
+    }
+    throw new SancionNoAplica(`Esa cuenta se fusionó con ${nombre ? `la de ${nombre}` : "otra cuenta"}: sanciona la que quedó (Usuarios 360°). No se guardó nada.`);
+  }
   const k = SANCIONES[s.kind], fin = k.dias ? `now() + interval '${k.dias} days'` : "null";
   const id = (await c.query<{ id: string }>(
     `insert into sanctions (target_kind, target_id, city_id, kind, reason, by_staff, ends_at, ref_kind, ref_id) values ('user', $1, $2, $3, $4, $5, ${fin}, $6, $7) returning id::text`,
@@ -191,8 +215,10 @@ export async function apelacionDeCaso(appealId: string) {
        from events e join businesses b on b.id = e.business_id where e.id = $1::bigint`, [a.tid])).rows[0] ?? contenido;
   if (a.k === "evt_org") contenido = (await db().query<{ texto: string; href: string }>(`select 'Bloqueo de eventos · ' || name as texto, '/admin/eventos?tab=org' as href, null as foto from businesses where id = $1`, [a.tid])).rows[0] as typeof contenido ?? contenido;
   const [hist] = await Promise.all([
-    db().query<{ kind: Sancion; at: string; reason: string; lifted: boolean }>(
-      `select kind, starts_at as at, reason, lifted_at is not null as lifted from sanctions where target_kind = 'user' and target_id = $1 order by starts_at desc limit 10`, [a.uid]),
+    // 29 nov · Con las de sus cuentas fusionadas (sus_cuentas, 0244): fusionar no reinicia la escalera; «fusionada» lo dice en la fila.
+    db().query<{ kind: Sancion; at: string; reason: string; lifted: boolean; fusionada: boolean }>(
+      `select kind, starts_at as at, reason, lifted_at is not null as lifted, target_id <> $1::text as fusionada from sanctions
+        where target_kind = 'user' and target_id = any (sus_cuentas($1::uuid)) order by starts_at desc, id desc limit 10`, [a.uid]),
   ]);
   return { ...a, contenido, historial: hist.rows };
 }

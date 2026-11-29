@@ -35,9 +35,19 @@ Audiencia: equipo. Tema: equipo._
   reservar, guardar o postularse en su negocio, comentar en sus publicaciones) pasa como todo lo demás. A quién seguía, las publicaciones y las
   mejores respuestas que pasan cuentan para la cuenta que queda. En Privacidad, la fusión dice cuántas filas se movieron y cuántas se quedaron
   en la fusionada (por apuntar a la cuenta que quedó, o porque esa cuenta ya tenía lo mismo, como el mismo guardado).
-  Lo que se queda en la fusionada **sigue publicado** con el nombre de esa cuenta: la persona ya no lo puede editar ni borrar desde la cuenta que
-  queda, no sale en su archivo de «Descargar mis datos» y la purga de la cuenta que queda no lo alcanza. Si la persona pide quitarlo, el equipo lo
-  oculta desde Moderación.
+  Lo que se queda en la fusionada **sigue publicado** con el nombre de esa cuenta y la persona ya no lo puede editar ni borrar desde la cuenta que
+  queda (si pide quitarlo, el equipo lo oculta desde Moderación). Pero **sigue siendo suyo**: sale en su archivo de «Descargar mis datos» (y en
+  «Exportar sus datos»), en una carpeta por cada cuenta fusionada (`cuenta-fusionada-1/`…, solo con lo que tiene), y **se borra con la cuenta que
+  queda** cuando esta se purga a los 30 días. La reseña que la que se va le dejó a un negocio de la que queda (conflicto de interés) **abre sola un
+  reporte «Conflicto de interés»** en Colas › Reportes de contenido, a nombre de quien aplicó la fusión: una persona decide si se oculta.
+  **Lo que otras personas tenían con la cuenta que se va**: quienes la seguían pasan a seguir a la que queda (salvo la que queda misma, quien ya la
+  seguía, quien tiene un bloqueo con ella y otra cuenta fusionada; esos siguen a la fusionada, tal cual). **Lo que la que se va le dio a la que
+  queda deja de contar**: sus votos a publicaciones y comentarios de la que queda quedan guardados pero ya no suman (y los puntos que le dieron se
+  revierten, con su asiento en el historial de puntos), y su «útil» a una reseña de la que queda deja de contar en esa reseña. Nada se borra.
+  **El historial de sanciones sigue a la persona**: Usuarios 360° › Confianza, Colas (Reportes de usuario y de la Comunidad) y Apelaciones muestran
+  también las sanciones de sus cuentas fusionadas, marcadas «de una cuenta fusionada en esta»: fusionar no reinicia la escalera. **Una sanción a la
+  cuenta fusionada no se aplica**: «Esa cuenta se fusionó con la de …: sanciona la que quedó (Usuarios 360°). No se guardó nada.» (si la decisión
+  también ocultaba algo, tampoco se ocultó: decide otra vez sin sanción y sanciona la que quedó).
   **Los bloqueos** de la cuenta que se va (los que hizo y los que otras personas le hicieron) pasan también a la que queda, salvo el que haya entre
   las dos: quien bloqueó a la cuenta vieja sigue sin ver a la persona en la nueva. Como al bloquear, se quitan los seguimientos entre la que queda y
   esa persona y se cierra su conversación.
@@ -46,6 +56,9 @@ Audiencia: equipo. Tema: equipo._
   **Tampoco se fusiona si cualquiera de las dos tiene una sanción activa** (silenciada, suspendida o baneada, o una sanción de la Comunidad sin
   levantar ni vencer): una cuenta sancionada no se lava en una limpia. Primero se levanta (Usuarios 360°, «Levantar» en el aviso de la sanción) o
   se espera a que venza.
+  **Ni si cualquiera de las dos se está borrando** (sus 30 días): si es la que queda, lo fusionado se borraría con ella; si es la que se va, se
+  saltaría el borrado que se pidió. Si la borró el equipo, primero se restaura (Usuarios 360°, «Restaurar»); si lo pidió la persona, lo cancela
+  entrando con esa cuenta. O se deja que se borre.
 - **Sistema › Configuración › Retención** junta todo lo que dice cuánto se guarda algo, cada valor con sus límites, su valor de fábrica y la
   auditoría al cambiarlo: el archivo (uno cada 7 días; el enlace vale 24 horas), las filas por pasada de la purga, los escaneos de la puerta (13
   meses con detalle, luego solo cifras), la foto del documento de un reclamo (90 días después de decidido), las sesiones viejas (400 días), las
@@ -68,6 +81,9 @@ Audiencia: equipo. Tema: equipo._
 | Fusionar una cuenta del equipo | No se puede: primero se le quita el rol en Sistema › Equipo. |
 | Fusionar una cuenta que comentó en la Comunidad o se anotó en la lista de acceso anticipado | Sus comentarios pasan a la otra cuenta, en la misma publicación y el mismo hilo. Su lugar en la lista también, con su número de Fundador y la insignia; si la otra cuenta ya estaba en la lista, se queda con el suyo y el de la fusionada no se mueve. |
 | La cuenta que se va seguía a la que queda, o a alguien con quien la que queda tiene un bloqueo (de cualquiera de las dos) | Ese seguimiento se queda en la fusionada: nadie se sigue a sí mismo ni sigue a alguien con quien hay un bloqueo. La fusionada sigue contando como seguidora; la que queda nunca se sigue a sí misma. |
+| Otras personas seguían a la cuenta que se va | Pasan a seguir a la que queda, sin que tengan que hacer nada. Si ya la seguían, si tienen un bloqueo con ella, o si son la misma cuenta que queda u otra cuenta fusionada, siguen a la fusionada tal cual (nada se borra). Privacidad lo cuenta en lo movido y en lo que se quedó. |
+| La cuenta que se va votó publicaciones o comentarios de la que queda, o marcó «útil» una reseña suya | Los votos quedan guardados pero dejan de contar (es la misma persona) y los puntos que dieron se revierten; el «útil» deja de contar en esa reseña. Lo que votó de otras personas sigue contando. |
+| La cuenta que se va le dejó una reseña a un negocio de la que queda | Se queda publicada en la fusionada y abre sola un reporte «Conflicto de interés» en Colas › Reportes de contenido, a nombre de quien aplicó la fusión. Ahí se decide si se oculta (con o sin sanción). |
 | La cuenta que se va reseñó o recomendó un negocio de la que queda | La reseña (o la recomendación, en la Comunidad o en «Recomienda un negocio») se queda en la fusionada: el dueño no reseña ni recomienda su propio negocio. |
 | Una mejor respuesta entre las dos cuentas | La publicación (o la respuesta) se queda en la fusionada: la mejor respuesta es siempre de otra persona. |
 | La cuenta que queda votó, marcó «útil», reportó u ocultó algo de la que se va | Eso se queda en la fusionada: lo propio no se vota ni se reporta, y la que queda dejaría de ver lo suyo. |
@@ -76,7 +92,13 @@ Audiencia: equipo. Tema: equipo._
 | La cuenta que se va bloqueó a alguien, o alguien la bloqueó | El bloqueo pasa también a la cuenta que queda, en el mismo sentido; el de la fusionada sigue. Se quitan los seguimientos entre la que queda y esa persona y se cierra su conversación, como al bloquear. Un bloqueo entre las dos cuentas no pasa. |
 | La cuenta que se va es dueña de un negocio o está en su equipo activo | No se fusiona: «La cuenta que se va es dueña o del equipo de “…”: transfiere el negocio (o quítale el acceso en Equipo) antes de fusionar.» |
 | Una de las dos cuentas tiene una sanción activa | No se fusiona: «La cuenta que se va (o que queda) tiene una sanción activa: resuélvela (o espera a que venza) antes de fusionar.» Una advertencia no cuenta; una sanción que ya venció, tampoco. |
-| La persona quiere borrar algo que se quedó en la fusionada | No puede desde su cuenta (la fusionada ya no entra). El equipo lo oculta desde Moderación; nada se borra. |
+| Una de las dos se está borrando (por el equipo) | No se fusiona: «La cuenta que se va (o que queda) se está borrando (30 días de gracia, por el equipo): restáurala en Usuarios 360° antes de fusionar, o deja que se borre.» |
+| Una de las dos pidió borrar su cuenta (sus 30 días) | No se fusiona: «La cuenta que se va (o que queda) tiene pedido su borrado (sus 30 días): la persona lo cancela entrando con esa cuenta antes de fusionar, o deja que se borre.» |
+| La persona quiere borrar algo que se quedó en la fusionada | No puede desde su cuenta (la fusionada ya no entra). El equipo lo oculta desde Moderación; nada se borra. Si borra su cuenta, a los 30 días se borra también lo de sus cuentas fusionadas. |
+| La persona pide su archivo y tiene cuentas fusionadas | Su archivo trae, además, una carpeta por cada cuenta fusionada en la suya (`cuenta-fusionada-1/`, `-2/`…: también las que se fusionaron antes en esas), solo con las partes que traen algo. El LEEME lo explica. |
+| Se borra (a los 30 días) una cuenta con cuentas fusionadas | La purga borra también lo de sus fusionadas, por el mismo mapa, y cada una queda «Cuenta borrada» con su propia corrida en Privacidad. Si a una le queda algo, la purga de la cuenta no queda completa y se reintenta sola. |
+| Sancionar una cuenta fusionada (o que se fusiona en ese momento) | No se aplica: «Esa cuenta se fusionó con la de …: sanciona la que quedó (Usuarios 360°). No se guardó nada.» Si la decisión también ocultaba algo, tampoco se ocultó: decide otra vez sin sanción. Una sanción que llega mientras la fusión se aplica espera a que termine y ve la cuenta ya fusionada; una fusión que llega después de una sanción ve la sanción y no fusiona. |
+| El historial de sanciones de una cuenta con fusionadas | Muestra también las de sus cuentas fusionadas, con «de una cuenta fusionada en esta». La escalera sigue a la persona: fusionar no la reinicia. «Levantar» levanta solo las de esta cuenta. |
 | Alguien quiere el archivo de otra persona | No existe para él: cada archivo lo baja solo quien lo pidió. |
 | «Exportar sus datos» y la descarga no empezó | Vuelve a tocar «Exportar sus datos»: arma uno nuevo. El anterior vence solo a los 10 minutos y sale del almacén. |
 | Otra persona del equipo (o alguien sin el permiso «exportar», o de otra ciudad) usa el enlace | No existe para ella: el enlace es solo de quien lo armó, con su permiso y su ciudad revisados al bajarlo. |
@@ -92,8 +114,13 @@ Audiencia: equipo. Tema: equipo._
   terminar; el archivo llega entero. Lo que pesa sale en «Sus archivos» y en Mi cuenta de la persona.
 - **¿Por qué una reseña o un seguimiento no pasó al fusionar?** Porque era con la cuenta que quedó (la reseña de su propio negocio, seguirse a
   sí misma…): pasarlo dejaría algo que la app no permite. Se queda en la fusionada, sin borrarse; Privacidad dice cuántas filas fueron.
-- **¿Lo que se quedó en la fusionada sale en el archivo de la persona o se borra con su cuenta?** No: sigue publicado en la fusionada, fuera de su
-  archivo y de la purga de la cuenta que queda. Si la persona lo pide, el equipo lo oculta desde Moderación.
+- **¿Lo que se quedó en la fusionada sale en el archivo de la persona o se borra con su cuenta?** Sí, las dos cosas: sale en su archivo, en la carpeta
+  de esa cuenta fusionada, y se borra con su cuenta a los 30 días. Mientras tanto sigue publicado en la fusionada; si la persona lo pide, el equipo lo
+  oculta desde Moderación.
+- **¿Por qué bajó la cifra de una publicación (o el «útil» de una reseña) al fusionar?** Porque tenía un voto (o un «útil») de la cuenta que se fue:
+  era la misma persona votándose a sí misma. El voto queda guardado pero ya no cuenta, y los puntos que dio se revirtieron.
+- **¿La persona puede gestionar lo que se quedó en la fusionada?** Todavía no desde su cuenta (no hay pantalla para eso): lo ve en su archivo y el
+  equipo lo oculta si lo pide.
 
 ## English
 ### What it does
@@ -128,9 +155,22 @@ Audiencia: equipo. Tema: equipo._
   commenting on your own posts) moves like everything else. Who it followed, posts and best answers that move count for the account that stays. In
   Privacy, the merge says how many rows moved and how many stayed on the merged account (because they pointed to the account that remained, or
   because that account already had the same thing, like the same saved item).
-  What stays on the merged account **stays published** under that account's name: the person can no longer edit or delete it from the remaining
-  account, it is not in their "Download my data" file and the purge of the remaining account does not reach it. If the person asks to remove it,
-  the team hides it from Moderation.
+  What stays on the merged account **stays published** under that account's name and the person can no longer edit or delete it from the remaining
+  account (if they ask to remove it, the team hides it from Moderation). But **it is still theirs**: it is in their "Download my data" file (and in
+  "Export their data"), in one folder per merged account (`cuenta-fusionada-1/`…, only with what it has), and **it is deleted with the remaining
+  account** when that one is purged after 30 days. The review the account that went away left on a business of the one that stays (conflict of
+  interest) **opens a "Conflict of interest" report on its own** in Queues › Content reports, in the name of whoever applied the merge: a person
+  decides whether to hide it.
+  **What other people had with the account that goes away**: people who followed it now follow the remaining one (except the remaining account
+  itself, people who already followed it, people with a block with it and another merged account; those keep following the merged one, as is).
+  **What the account that goes away gave the remaining one stops counting**: its votes on the remaining account's posts and comments stay stored
+  but no longer add up (and the points they gave are reversed, with their entry in the points history), and its "helpful" on a review of the
+  remaining account stops counting on that review. Nothing is deleted.
+  **The sanction history follows the person**: Users 360° › Trust, Queues (User and Community reports) and Appeals also show the sanctions of
+  their merged accounts, marked "from an account merged into this one": merging does not reset the ladder. **A sanction on the merged account is not
+  applied**: «Esa cuenta se fusionó con la de …: sanciona la que quedó (Usuarios 360°). No se guardó nada.» (that account was merged into …'s:
+  sanction the one that remained; nothing was saved). If the decision also hid something, it was not hidden either: decide again without a sanction
+  and sanction the remaining account.
   **Blocks** of the account that goes away (the ones it made and the ones other people made on it) also move to the remaining account, except one
   between the two: whoever blocked the old account still does not see the person on the new one. As when blocking, follows between the remaining
   account and that person are removed and their conversation is closed.
@@ -139,6 +179,9 @@ Audiencia: equipo. Tema: equipo._
   **Nor is it merged if either account has an active sanction** (muted, suspended or banned, or a Community sanction not lifted or expired): a
   sanctioned account is not laundered into a clean one. First it is lifted (Users 360°, "Lift" on the sanction notice), or you wait for it to
   expire.
+  **Nor if either account is being deleted** (its 30 days): if it is the remaining one, what is merged would be deleted with it; if it is the one
+  that goes away, it would skip the deletion that was requested. If the team deleted it, restore it first (Users 360°, "Restore"); if the person
+  requested it, they cancel it by signing in with that account. Or let it be deleted.
 - **System › Settings › Retention** gathers everything that says how long something is kept, each value with its limits, its factory value and the
   audit log on change: the file (one every 7 days; the link is valid for 24 hours), rows per purge pass, door scans (13 months with detail, then
   numbers only), the photo of a claim document (90 days after the decision), old sessions (400 days), searches (90 days), sign-in codes (7 days),
@@ -160,6 +203,9 @@ Audiencia: equipo. Tema: equipo._
 | Merging a team account | Not allowed: first remove their role in System › Team. |
 | Merging an account that commented in the Community or joined the early access list | Their comments move to the other account, on the same post and in the same thread. Their spot on the list moves too, with its Founder number and badge; if the other account was already on the list, it keeps its own and the merged one's does not move. |
 | The account that goes away followed the one that stays, or someone the one that stays has a block with (set by either) | That follow stays on the merged account: nobody follows themselves or someone they have a block with. The merged account still counts as a follower; the remaining one never follows itself. |
+| Other people followed the account that goes away | They now follow the remaining one, without doing anything. If they already followed it, have a block with it, or are the remaining account itself or another merged account, they keep following the merged one as is (nothing is deleted). Privacy counts them in what moved and what stayed. |
+| The account that goes away voted on posts or comments of the one that stays, or marked one of its reviews "helpful" | The votes stay stored but stop counting (it is the same person) and the points they gave are reversed; the "helpful" stops counting on that review. What it voted of other people still counts. |
+| The account that goes away left a review on a business of the one that stays | It stays published on the merged account and opens a "Conflict of interest" report on its own in Queues › Content reports, in the name of whoever applied the merge. That is where it is decided whether to hide it (with or without a sanction). |
 | The account that goes away reviewed or recommended a business of the one that stays | The review (or the recommendation, in the Community or in "Recommend a business") stays on the merged account: an owner does not review or recommend their own business. |
 | A best answer between the two accounts | The post (or the answer) stays on the merged account: the best answer is always someone else's. |
 | The account that stays voted, marked "helpful", reported or hid something of the one that goes away | That stays on the merged account: you do not vote on or report your own things, and the remaining account would stop seeing its own. |
@@ -168,7 +214,13 @@ Audiencia: equipo. Tema: equipo._
 | The account that goes away blocked someone, or someone blocked it | The block also moves to the remaining account, in the same direction; the merged account's stays. Follows between the remaining account and that person are removed and their conversation is closed, as when blocking. A block between the two accounts does not move. |
 | The account that goes away owns a business or is on its active team | It is not merged: «La cuenta que se va es dueña o del equipo de “…”: transfiere el negocio (o quítale el acceso en Equipo) antes de fusionar.» (the account that goes away owns or is on the team of "…": transfer the business, or remove its access in Team, before merging). |
 | One of the two accounts has an active sanction | It is not merged: «La cuenta que se va (o que queda) tiene una sanción activa: resuélvela (o espera a que venza) antes de fusionar.» (the account that goes away, or stays, has an active sanction: resolve it, or wait for it to expire, before merging). A warning does not count; an expired sanction does not either. |
-| The person wants to delete something that stayed on the merged account | They cannot from their account (the merged one can no longer sign in). The team hides it from Moderation; nothing is deleted. |
+| One of the two is being deleted (by the team) | It is not merged: «La cuenta que se va (o que queda) se está borrando (30 días de gracia, por el equipo): restáurala en Usuarios 360° antes de fusionar, o deja que se borre.» (being deleted by the team: restore it in Users 360° before merging, or let it be deleted). |
+| One of the two asked to delete its account (its 30 days) | It is not merged: «La cuenta que se va (o que queda) tiene pedido su borrado (sus 30 días): la persona lo cancela entrando con esa cuenta antes de fusionar, o deja que se borre.» (deletion requested: the person cancels it by signing in with that account before merging, or let it be deleted). |
+| The person wants to delete something that stayed on the merged account | They cannot from their account (the merged one can no longer sign in). The team hides it from Moderation; nothing is deleted. If they delete their account, after 30 days what is on their merged accounts is deleted too. |
+| The person requests their file and has merged accounts | Their file also has one folder per account merged into theirs (`cuenta-fusionada-1/`, `-2/`…: including the ones merged earlier into those), only with the parts that have something. The LEEME explains it. |
+| An account with merged accounts is deleted (after 30 days) | The purge also deletes what is on its merged accounts, by the same map, and each one becomes "Cuenta borrada" with its own run in Privacy. If something is left on one of them, the account's purge is not complete and it retries on its own. |
+| Sanctioning a merged account (or one being merged at that moment) | It is not applied: «Esa cuenta se fusionó con la de …: sanciona la que quedó (Usuarios 360°). No se guardó nada.» If the decision also hid something, it was not hidden either: decide again without a sanction. A sanction that arrives while the merge is being applied waits for it to finish and sees the account already merged; a merge that arrives after a sanction sees the sanction and does not merge. |
+| The sanction history of an account with merged accounts | It also shows those of its merged accounts, with "from an account merged into this one". The ladder follows the person: merging does not reset it. "Lift" only lifts this account's. |
 | Someone wants another person's file | It does not exist for them: each file is downloaded only by whoever requested it. |
 | "Export their data" and the download did not start | Tap "Export their data" again: it builds a new one. The previous one expires on its own after 10 minutes and leaves storage. |
 | Another team member (or someone without the "export" permission, or from another city) uses the link | It does not exist for them: the link belongs to whoever built it, with their permission and city checked when downloading. |
@@ -184,5 +236,10 @@ Audiencia: equipo. Tema: equipo._
   total until it finishes; the file arrives whole. Its size shows in "Their files" and in the person's My account.
 - **Why did a review or a follow not move when merging?** Because it was with the account that remained (a review of its own business, following
   itself…): moving it would leave something the app does not allow. It stays on the merged account, not deleted; Privacy says how many rows.
-- **Is what stayed on the merged account in the person's file, or deleted with their account?** No: it stays published on the merged account,
-  outside their file and the purge of the remaining account. If the person asks, the team hides it from Moderation.
+- **Is what stayed on the merged account in the person's file, or deleted with their account?** Yes, both: it is in their file, in that merged
+  account's folder, and it is deleted with their account after 30 days. Meanwhile it stays published on the merged account; if the person asks, the
+  team hides it from Moderation.
+- **Why did a post's score (or a review's "helpful") go down when merging?** Because it had a vote (or a "helpful") from the account that went away:
+  it was the same person voting for themselves. The vote stays stored but no longer counts, and the points it gave were reversed.
+- **Can the person manage what stayed on the merged account?** Not from their account yet (there is no screen for it): they see it in their file
+  and the team hides it if they ask.

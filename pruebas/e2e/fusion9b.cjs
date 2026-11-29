@@ -17,6 +17,12 @@
 //      ni lo propio votado (ni dentro de la fusión). Y dentro de la fusión los disparadores NO suman por fila (fusionar recalcula al final por
 //      conjuntos: con 9 000 filas sumar por fila tardaba 25-40 s) ni tocan el perfil de a quien se sigue; fuera de una fusión sí suman.
 //   5. Fuera de una transacción, fusionar lanza un error claro antes de nada.
+//   6. (29 nov, 0244 · lo que sigue a la persona) Quienes seguían a D pasan a seguir a H (salvo H misma, quien ya la sigue, quien tiene un bloqueo con H
+//      y una cuenta fusionada); los votos de D a lo de H dejan de contar (counted = false, el voto queda) y sus puntos se revierten; el «útil» de D a
+//      una reseña de H deja de contar (reviews_utiles); la reseña de conflicto de interés que se queda abre un reporte «coi» en la cola rep. Una
+//      cuenta que se está borrando (la del equipo o la que pidió la persona) no se fusiona. En cadena (E se fusionó en D antes): el historial de
+//      sanciones de H (sus_cuentas) trae las de D y E; aplicarSancion a D falla claro con la cuenta que quedó y no deja nada; el archivo de H
+//      (datosDeCuenta + armarZip, los reales) trae cuenta-fusionada-1/ (D) y cuenta-fusionada-2/ (E), solo con sus partes que traen algo.
 // Uso: node pruebas/e2e/fusion9b.cjs   (DATABASE_URL de $PRUEBAS_SECRETOS, como las demás; no necesita el servidor). Al revés: alreves9bfusion.
 const ENT = require('../lib/entorno.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
@@ -31,6 +37,11 @@ const D = cargar('apps/web/lib/db.ts');
 const MAPA_JSON = JSON.parse(fs.readFileSync(path.join(ENT.RAIZ, 'packages/db/mapa-de-datos.json'), 'utf8'));
 const mapaTs = cargar('apps/web/lib/datos/mapa.ts', { '../db': D, '../../../../packages/db/mapa-de-datos.json': MAPA_JSON });
 const F = cargar('apps/web/lib/datos/fusionar.ts', { './mapa': mapaTs });
+// 29 nov · La exportación y la sanción reales (con sus importaciones de la app: las que no tocan la base, las reales; avisos y config, dobles).
+const X9 = cargar('apps/web/lib/datos/exportar.ts', { '../db': D, './mapa': mapaTs, '../csv': cargar('apps/web/lib/csv.ts'), '../pases/zip': cargar('apps/web/lib/pases/zip.ts') });
+const AP = cargar('apps/web/lib/apelaciones.ts', { './db': D, './avisos': { avisar: async () => undefined }, './config': { cfgSql: (k) => `cfg_int('${k}')` },
+  './fotos-decision': cargar('apps/web/lib/fotos-decision.ts'), './moderacion-comun': cargar('apps/web/lib/moderacion-comun.ts'), './sanciones': cargar('apps/web/lib/sanciones.ts') });
+const { leerZip } = require('../lib/zip.cjs');
 const db = D.db();
 const RUN = crypto.randomBytes(3).toString('hex');
 // Teléfonos de prueba (570555 y cuatro libres: sin cuenta en la base), distintos entre sí aunque las cuentas solo vivan dentro de la transacción.
@@ -167,9 +178,16 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
     // ── 1 · Las cuentas y lo de cada tabla ──
     console.log('1 · Dos cuentas (D se va, H queda) y lo de D en cada tabla del mapa');
     const cuenta = async (n) => (await q1(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ($1, now(), 'Fusion', $2, 'hzl', true) returning id::text`, [tel(), `${n} ${RUN}`])).id;
-    const x = { q, q1, D: await cuenta('D'), H: await cuenta('H'), X: await cuenta('X'), B: await cuenta('B') };
-    const otros = (await q(`select id from businesses where status = 'active' and id <> 'sabor-dominicano' order by id limit 2`)).rows.map((r) => r.id);
-    Object.assign(x, { biz: 'sabor-dominicano', biz2: otros[0], biz3: otros[1], bizH: `f9b-${RUN}` });
+    const x = { q, q1, D: await cuenta('D'), H: await cuenta('H'), X: await cuenta('X'), B: await cuenta('B'), W: await cuenta('W'), E: await cuenta('E') };
+    // 29 nov · En cadena: E (otra cuenta de la misma persona) ya se había fusionado en D. E seguía a D (se queda en E: era con la cuenta que quedó) y
+    // tiene una advertencia en su historial (no impide fusionar); D, una sanción ya vencida.
+    await q(`insert into follows (follower_user_id, target_kind, target_id) values ($1, 'user', $2)`, [x.E, x.D]);
+    await q(`insert into sanctions (target_kind, target_id, kind, reason, by_staff) values ('user', $1, 'adv', 'Prueba fusion9b E', $2)`, [x.E, x.X]);
+    await q(`insert into sanctions (target_kind, target_id, kind, reason, by_staff, starts_at, ends_at) values ('user', $1, 'mute7', 'Prueba fusion9b D', $2, now() - interval '9 days', now() - interval '2 days')`, [x.D, x.X]);
+    const rE = await F.fusionar(c, { desde: x.E, hacia: x.D, pidio: x.X, aprobo: x.B, motivo: `Prueba fusion9b E ${RUN}`, cambio: null });
+    ok(rE.ok && (await q1(`select status || '|' || merged_into as v from users where id = $1`, [x.E])).v === `merged|${x.D}`, `en cadena: E se fusiona primero en D (${rE.ok ? 'fusionada' : rE.msg})`);
+    const otros = (await q(`select id from businesses where status = 'active' and id <> 'sabor-dominicano' order by id limit 3`)).rows.map((r) => r.id);
+    Object.assign(x, { biz: 'sabor-dominicano', biz2: otros[0], biz3: otros[1], biz4: otros[2], bizH: `f9b-${RUN}` });
     await q(`insert into businesses (id, city_id, category_id, name, owner_user_id) values ($1, 'hzl', 'NEG-FOOD', $2, $3)`, [x.bizH, `Prueba fusion9b ${RUN}`, x.H]);
     x.item = (await q1(`select id from items where business_id = $1 order by id limit 1`, [x.biz])).id;
     const job = await q1(`select id, business_id from job_postings order by id limit 1`); x.job = job.id; x.jobBiz = job.business_id;
@@ -199,6 +217,18 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
     const quedaDe = (k) => { const z = COL[k]; return z ? [...Object.entries(z.columnas), ...Object.entries(z.encima ?? {})].filter(([, v]) => 'queda' in v).map(([n]) => n) : []; };
     const sinFila = mover.flatMap((k) => quedaDe(k).filter((n) => !filas.some((f) => f.k === k && f.queda === n)).map((n) => `${k} → ${n}`));
     ok(!sinFila.length, `cada «queda» de CON_LA_OTRA tiene aquí una fila que lo prueba${sinFila.length ? `; sin fila: ${sinFila.join(', ')}` : ''}`);
+    // 29 nov (0244) · Quienes siguen a D: X (pasa a H), H misma (se queda), W (ya sigue a H: se queda), B (H lo bloqueó: se queda) y E (fusionada: se queda).
+    await q(`insert into follows (follower_user_id, target_kind, target_id) values ($1, 'user', $5), ($2, 'user', $5), ($3, 'user', $5), ($3, 'user', $6), ($4, 'user', $5)`, [x.X, x.H, x.W, x.B, x.D, x.H]);
+    // Lo que D le dio a lo de H: un voto + a una publicación de H (con sus puntos, como puntosDelVoto) y otro a un comentario de H; un voto de D a lo
+    // de X sigue contando. El «útil» de D y de X a una reseña de H (helpful_count = 2, como lo deja marcarUtil).
+    x.PV = await x.post(x.H); x.CV = await x.coment(x.PX, x.H);
+    await q(`insert into com_votes (target_kind, target_id, user_id, v) values ('post', $1, $3, 1), ('comment', $2, $3, 1), ('post', $4, $3, 1)`, [x.PV, x.CV, x.D, x.PX]);
+    const ptsAntes = (await q1(`select pts_sumar($1::uuid, 'voto_post', 'com_vote', $2, 'com_post', $3, null) as n`, [x.H, `post:${x.PV}:${x.D}`, String(x.PV)])).n;
+    x.RH = (await q1(`insert into reviews (business_id, city_id, user_id, src, stars, body, lang) values ($1, 'hzl', $2, 'vis', 4, $3, 'es') returning id`, [x.biz4, x.H, `Buena comida y buen trato siempre ${RUN}`])).id;
+    await q(`insert into review_helpful (review_id, user_id) values ($1, $2), ($1, $3)`, [x.RH, x.D, x.X]);
+    await q(`update reviews set helpful_count = (select count(*) from review_helpful where review_id = $1) where id = $1`, [x.RH]);
+    const vAntes = await q1(`select (select up_n || '|' || score from com_posts where id = $1) as pv, (select up_n || '|' || score from com_comments where id = $2) as cv, (select up_n from com_posts where id = $3) as px, (select helpful_count from reviews where id = $4) as util`, [x.PV, x.CV, x.PX, x.RH]);
+    ok(vAntes.pv === '1|1' && vAntes.cv === '1|1' && vAntes.util === 2 && ptsAntes > 0, `antes: la publicación y el comentario de H con el voto de D (${vAntes.pv}, ${vAntes.cv}), +${ptsAntes} puntos para H por ese voto, la reseña de H con 2 «útil»`);
     const antes = {};
     for (const u of ['D', 'H', 'X', 'B']) antes[u] = await q1(CIFRAS, [x[u]]);
     ok(['D', 'H', 'X', 'B'].every((u) => antes[u].followers_n === antes[u].followers_real && antes[u].following_n === antes[u].following_real && antes[u].posts_n === antes[u].posts_real && antes[u].answers_best_n === antes[u].answers_best_real),
@@ -240,6 +270,22 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
       await q('rollback to savepoint s');
       ok(r3.ok && paso === 1, `una sanción ya vencida no cuenta: la fusión se aplica (${r3.ok ? 'movió su guardado' : r3.msg})`);
     }
+    // 29 nov · Una cuenta que se está borrando no se fusiona (la que queda: lo fusionado se borraría con ella; la que se va: escaparía de su borrado):
+    // la del equipo (deleted_pending) y la que pidió la persona (delete_at), en las dos puntas; nada se mueve.
+    {
+      const P1 = await cuenta('P1'), P2 = await cuenta('P2'), P3 = await cuenta('P3');
+      await q(`update users set status = 'deleted_pending', delete_at = now() + interval '30 days' where id = $1`, [P1]);
+      await q(`update users set delete_at = now() + interval '20 days', delete_reason = 'priv' where id = $1`, [P2]);
+      await q(`insert into favorites (user_id, kind, target_id) values ($1, 'business', $3), ($2, 'business', $3)`, [P1, P3, x.biz]);
+      for (const [de, a, que, msg] of [[P1, P3, 'la cuenta que se va se está borrando (equipo)', 'La cuenta que se va se está borrando'], [P3, P1, 'la cuenta que queda se está borrando (equipo)', 'La cuenta que queda se está borrando'],
+        [P2, P3, 'la cuenta que se va pidió su borrado', 'La cuenta que se va tiene pedido su borrado'], [P3, P2, 'la cuenta que queda pidió su borrado', 'La cuenta que queda tiene pedido su borrado']]) {
+        await q('savepoint b');
+        const r = await F.fusionar(c, { desde: de, hacia: a, pidio: x.X, aprobo: x.B, motivo: 'Prueba fusion9b', cambio: null });
+        const nada = await q1(`select (select status from users where id = $1) as st, (select count(*)::int from account_merges where from_user_id = $1) as am, (select count(*)::int from favorites where user_id = $2) as fav`, [de, a]);
+        await q('rollback to savepoint b');
+        ok(!r.ok && r.msg.startsWith(msg) && nada.st !== 'merged' && nada.am === 0 && nada.fav <= 1, `${que}: no se fusiona y nada se movió («${r.ok ? 'se fusionó' : r.msg}»)`);
+      }
+    }
     // Quién la pide y quién la aprueba: dos personas distintas (account_merges lo exige); aquí, dos cuentas de la prueba.
     const res = await F.fusionar(c, { desde: x.D, hacia: x.H, pidio: x.X, aprobo: x.B, motivo: `Prueba fusion9b ${RUN}`, cambio: null });
     ok(res.ok, `la fusión se aplica (${res.ok ? `${Object.keys(res.tablas).length} tablas movidas, ${Object.keys(res.quedan).length} con filas que se quedaron` : res.msg})`);
@@ -256,6 +302,7 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
     const am = await q1(`select tables, stayed from account_merges where from_user_id = $1`, [x.D]);
     const quedanEsp = {};
     for (const f of filas) if (f.queda || f.choque) quedanEsp[f.k] = (quedanEsp[f.k] ?? 0) + 1;
+    quedanEsp['follows.target_id'] = 4; // H misma, W (ya seguía a H), B (bloqueo con H) y E (fusionada) siguen a D
     ok(am && JSON.stringify(Object.keys(am.stayed).sort()) === JSON.stringify(Object.keys(quedanEsp).sort()) && Object.entries(quedanEsp).every(([k, n]) => am.stayed[k] === n),
       `account_merges.stayed anota lo que se quedó en la fusionada (por apuntar a la otra cuenta o por chocar), por tabla (${JSON.stringify(am?.stayed)})`);
     // Los bloqueos (seguridad).
@@ -269,6 +316,64 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
     ok(await bq(x.D, x.H, 'mute') === 1 && !(await q1(`select 1 as x from user_blocks where user_id = $1 and target_user_id = $1`, [x.H])), 'el silencio entre las dos cuentas no se copia (nadie se silencia a sí mismo)');
     ok(am && mover.every((k) => !filas.some((f) => f.k === k && !f.queda && !f.choque) || am.tables[k] >= 1), 'account_merges.tables anota cada tabla que se movió');
 
+    // ── 2b · Lo que sigue a la persona (0244) ──
+    console.log('2b · Lo que otras personas tienen con D, lo que D le dio a H, la reseña de conflicto de interés, la cadena, la sanción y el archivo');
+    const sigue = async (a, b) => !!(await q1(`select 1 as x from follows where follower_user_id = $1 and target_kind = 'user' and target_id = $2`, [a, b]));
+    ok(await sigue(x.X, x.H) && !(await sigue(x.X, x.D)), 'X seguía a la cuenta que se va: ahora sigue a la que queda (la misma fila, cambió a quién sigue)');
+    const asiMismo = (await q1(`select count(*)::int as n from follows where target_kind = 'user' and target_id = follower_user_id::text and follower_user_id = any ($1::uuid[])`, [[x.H, x.D, x.E]])).n;
+    ok(asiMismo === 0, `después de las dos fusiones nadie de la persona se sigue a sí mismo (ni H, ni D, ni E): ${asiMismo}`);
+    ok(await sigue(x.H, x.D) && await sigue(x.W, x.D) && await sigue(x.W, x.H) && await sigue(x.B, x.D) && !(await sigue(x.B, x.H)) && await sigue(x.E, x.D) && !(await sigue(x.E, x.H)),
+      'quien no pasa sigue a la fusionada, tal cual: la que queda misma (nadie se sigue a sí mismo), W (ya seguía a la que queda), B (hay un bloqueo con la que queda) y E (fusionada)');
+    ok(am?.tables['follows.target_id'] === 1 && am?.stayed['follows.target_id'] === 4, `account_merges: 1 seguidor pasó y 4 se quedaron siguiendo a la fusionada (${am?.tables['follows.target_id']} / ${am?.stayed['follows.target_id']})`);
+    const vDesp = await q1(`select (select up_n || '|' || score from com_posts where id = $1) as pv, (select up_n || '|' || score from com_comments where id = $2) as cv, (select up_n from com_posts where id = $3) as px, (select helpful_count from reviews where id = $4) as util,
+        (select string_agg(case when target_kind = 'post' and target_id = $3 then 'X' else 'H' end || ':' || target_kind || ':' || counted, ',' order by target_kind = 'post' and target_id = $3, target_kind) from com_votes where user_id = $5) as votos,
+        (select coalesce(sum(delta), 0)::int from points_entries where user_id = $6 and ref_kind = 'com_vote' and ref_id = $7) as pts`, [x.PV, x.CV, x.PX, x.RH, x.D, x.H, `post:${x.PV}:${x.D}`]);
+    ok(vDesp.pv === '0|0' && vDesp.cv === '0|0' && vDesp.px === vAntes.px, `los votos de D a lo de H dejan de contar en sus cifras (publicación ${vDesp.pv}, comentario ${vDesp.cv}); el de D a lo de X sigue contando (${vDesp.px})`);
+    ok(vDesp.votos === 'H:comment:false,H:post:false,X:post:true' && res.ok && res.votos === 2, `los votos quedan (un estado, nada se borra): counted = false los dos de lo de H, true el de lo de X (${vDesp.votos})`);
+    ok(vDesp.pts === 0 && res.ok && res.puntos === -ptsAntes, `los puntos que el voto de D le dio a H se revierten con su asiento inverso (neto ${vDesp.pts}; fusionar dice ${res.ok ? res.puntos : '-'})`);
+    ok(vDesp.util === 1 && res.ok && res.utiles === 1 && (await q1(`select reviews_utiles($1) as n`, [x.RH])).n === 1 && !!(await q1(`select 1 as x from review_helpful where review_id = $1 and user_id = $2`, [x.RH, x.D])),
+      `el «útil» de D a la reseña de H deja de contar (helpful_count ${vDesp.util}, el de X sí; la marca queda)`);
+    const R2 = filas.find((f) => f.k === 'reviews.user_id' && f.queda === 'business_id').donde.replace(/\D/g, '');
+    const coi = await q1(`select (select reason || '|' || status || '|' || reporter_user_id from content_reports where target_kind = 'review' and target_id = $1 and reason = 'coi') as rep,
+        (select count(*)::int from queue_items where queue = 'rep' and subject_kind = 'review' and subject_id = $1 and status = 'open') as caso`, [R2]);
+    ok(coi.rep === `coi|open|${x.B}` && coi.caso === 1 && res.ok && res.coi === 1, `la reseña de conflicto de interés que se quedó abre un reporte «coi» a nombre de quien aplicó la fusión y un caso en Reportes de contenido (${coi.rep}, ${coi.caso} caso)`);
+    const fus = (await q(`select id::text, nivel from fusionadas_en($1::uuid) order by nivel, id`, [x.H])).rows.map((r) => `${r.id === x.D ? 'D' : r.id === x.E ? 'E' : r.id}:${r.nivel}`).join(',');
+    ok(fus === 'D:1,E:2', `fusionadas_en(H), en cadena: D en el nivel 1 y E en el 2 (${fus})`);
+    const hist = (await q(`select target_id from sanctions where target_kind = 'user' and target_id = any (sus_cuentas($1::uuid)) order by starts_at`, [x.H])).rows.map((r) => r.target_id === x.D ? 'D' : r.target_id === x.E ? 'E' : 'H');
+    ok(hist.join(',') === 'D,E', `el historial de sanciones de la que queda trae las de sus fusionadas, en cadena (la escalera no se reinicia): ${hist.join(',') || 'ninguna'}`);
+    {
+      await q('savepoint s');
+      let msg = 'no lanzó';
+      try { await AP.aplicarSancion(c, { userId: x.D, ciudad: 'hzl', kind: 'mute7', motivo: 'Prueba fusion9b', staffId: x.X }); }
+      catch (e) { msg = e instanceof AP.SancionNoAplica ? e.message : `otro error: ${e.message}`; }
+      const n = (await q1(`select count(*)::int as n from sanctions where target_kind = 'user' and target_id = $1`, [x.D])).n;
+      await q('rollback to savepoint s');
+      ok(/^Esa cuenta se fusionó con la de Fusion H: sanciona la que quedó/.test(msg) && n === 1, `aplicarSancion a la fusionada falla claro con la cuenta que quedó y no deja una sanción muda («${msg.slice(0, 90)}»; sanciones de D: ${n})`);
+      await q('savepoint s');
+      let msgE = 'no lanzó';
+      try { await AP.aplicarSancion(c, { userId: x.E, ciudad: 'hzl', kind: 'adv', motivo: 'Prueba fusion9b', staffId: x.X }); } catch (e) { msgE = e.message; }
+      await q('rollback to savepoint s');
+      ok(/^Esa cuenta se fusionó con la de Fusion H: /.test(msgE), `en cadena, la cuenta que quedó al final (E → D → H): «${msgE.slice(0, 60)}»`);
+      await q('savepoint s');
+      const sid = await AP.aplicarSancion(c, { userId: x.H, ciudad: 'hzl', kind: 'adv', motivo: 'Prueba fusion9b', staffId: x.X }).catch((e) => `error: ${e.message}`);
+      await q('rollback to savepoint s');
+      ok(/^\d+$/.test(String(sid)), `a la que quedó sí se le aplica (${sid})`);
+    }
+    {
+      const consultas = await X9.datosDeCuenta(x.H, c);
+      const { zip } = await X9.armarZip(consultas, false, c);
+      const z = leerZip(zip), J = (k) => (z[`${k}.json`] ? JSON.parse(z[`${k}.json`].toString("utf8")) : []);
+      const nombres = Object.keys(z);
+      ok(J('cuenta-fusionada-1/perfil')[0]?.id === x.D && J('cuenta-fusionada-2/perfil')[0]?.id === x.E && !('merged_into' in (J('cuenta-fusionada-1/perfil')[0] ?? {})),
+        'el archivo de la que queda trae lo de sus fusionadas, cada una en su carpeta (cuenta-fusionada-1/ es D, cuenta-fusionada-2/ es E), sin merged_into');
+      ok(J('cuenta-fusionada-1/resenas').some((r) => String(r.id) === R2) && J('cuenta-fusionada-1/sigues').length === 2 && J('cuenta-fusionada-2/sigues').length === 1,
+        'lo que se quedó en la fusionada sale en el archivo: la reseña de conflicto de interés, lo que D seguía (la que queda y alguien bloqueado) y lo que E seguía');
+      ok(nombres.filter((k) => k.startsWith('cuenta-fusionada-')).every((k) => z[k].length > 2) && !nombres.includes('cuenta-fusionada-1/pedidos_citas_y_reservas.json') && nombres.includes('sanciones.json'),
+        'de las fusionadas solo salen las partes que traen algo (sus pedidos pasaron a la que queda: no sale el archivo vacío); las de la persona salen siempre');
+      ok(J('cuenta-fusionada-1/sanciones').length === 1 && J('cuenta-fusionada-2/sanciones').length === 1 && /cuenta-fusionada-1\/, cuenta-fusionada-2\/…: lo que quedó en tus otras cuentas/.test(z['LEEME.txt'].toString('utf8')),
+        'sus sanciones van en su carpeta y el LEEME explica las carpetas de las cuentas fusionadas (ES/EN)');
+    }
+
     // ── 3 · Las cifras ──
     console.log('3 · Las cifras de cada persona después');
     for (const u of ['D', 'H', 'X', 'B']) {
@@ -277,8 +382,8 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
         `${u}: seguidores ${z.followers_n}/${z.followers_real}, sigue ${z.following_n}/${z.following_real}, publicaciones ${z.posts_n}/${z.posts_real}, mejores respuestas ${z.answers_best_n}/${z.answers_best_real} (cifra/filas)`);
     }
     const dH = await q1(CIFRAS, [x.H]), dD = await q1(CIFRAS, [x.D]);
-    ok(antes.D.following_n === 3 && antes.H.following_n === 1 && dD.following_n === 2 && dH.following_n === 1 && dH.followers_n === antes.H.followers_n,
-      `a quien D seguía (una persona) pasa a H y el seguimiento de H a Z se cae con el bloqueo copiado: H sigue a 1; D sigue a 2 (a H y a alguien con un bloqueo con H: se quedaron); los seguidores de H no cambian (el de la fusionada sigue contando) y H nunca se sigue a sí misma`);
+    ok(antes.D.following_n === 3 && antes.H.following_n === 2 && dD.following_n === 2 && dH.following_n === 2 && dH.followers_n === antes.H.followers_n + 1 && antes.D.followers_n === 5 && dD.followers_n === 4,
+      `a quien D seguía (una persona) pasa a H y el seguimiento de H a Z se cae con el bloqueo copiado: H sigue a 2 (a esa persona y a D, que se quedó); D sigue a 2 (a H y a alguien con un bloqueo con H: se quedaron); H gana el seguidor de D que pasó (el de la fusionada sigue contando) y nunca se sigue a sí misma; D pasa de 5 seguidores a 4`);
     ok(dH.posts_n === antes.H.posts_n + 2 && dD.posts_n === antes.D.posts_n - 2 && dH.answers_best_n === antes.H.answers_best_n + 1, 'las publicaciones visibles y la mejor respuesta que pasaron cuentan para H y dejan de contar para D');
     const st = {};
     for (const u of ['D', 'H']) st[u] = await q1(`select pedidos, citas, reportes from user_stats_cache where user_id = $1`, [x[u]]);
@@ -301,6 +406,10 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
     await debe(`update com_comments set author_user_id = $1 where ${fila('com_comments.author_user_id', 'post_id')}`, [x.H], 'la mejor respuesta es de otra persona', 'el comentario no pasa a quien publicó lo que él responde mejor');
     await debe(`update com_comments set author_user_id = $1 where ${fila('com_comments.author_user_id', 'com_votes')}`, [x.H], 'lo propio no se vota', 'ni a quien lo votó');
     await q(`select set_config('tl.fusion', '', true)`);
+    // 29 nov (0244) · Fuera de la fusión, un voto no deja de contar por un update (com_votes_antes): cambiar de signo no cambia si cuenta.
+    await q(`update com_votes set counted = false where target_kind = 'post' and target_id = $1 and user_id = $2`, [x.PX, x.D]);
+    ok((await q1(`select counted from com_votes where target_kind = 'post' and target_id = $1 and user_id = $2`, [x.PX, x.D])).counted === true, 'fuera de la fusión un voto no deja de contar por un update (com_votes_antes lo devuelve como estaba)');
+    await debe(`select com_votos_fusion($1::uuid, $2::uuid)`, [x.D, x.H], 'com_votos_fusion: solo dentro de la fusión de esa cuenta a esa otra', 'com_votos_fusion fuera de la fusión lanza (no deja votos a medias)');
     // Dentro de la fusión los disparadores no suman por fila ni tocan el perfil de a quien se sigue (sin candado sobre él); fuera de una fusión, sí
     // suman (y tampoco tocan a quien se sigue si no cambió). Después, com_perfil_recalcular deja las cifras de las dos cuentas como sus filas.
     {

@@ -18,7 +18,7 @@ import { MENSAJES_DE } from "../mensajes-vecinos";
    Al final se comprueba con datos_purga_pendiente (lo que el mapa dice que se borra y todavía está) y purge_runs + purge_items lo anotan, tabla por
    tabla, sin el contenido. Lo corre el barrido (purgarVencidas) cada minuto. tl.purga = 'si' solo dentro de esta transacción. */
 
-export type ResPurga = { cuenta: string; ok: boolean; filas: number; tablas: number; pendientes: number; negocios: number; fotos: number };
+export type ResPurga = { cuenta: string; ok: boolean; filas: number; tablas: number; pendientes: number; negocios: number; fotos: number; fusionadas?: number };
 
 /* 28 nov (0238) · La marca de la purga completa: users.purged_at. La pone purgarCuenta en la MISMA transacción que anota la corrida completa
    (purge_runs.ok); una cuenta purgada conserva su delete_at y, sin la marca, el barrido de cada minuto leía TODAS las cuentas borradas de la historia y
@@ -139,12 +139,23 @@ async function negociosSinDueno(c: PoolClient, cuenta: string): Promise<number> 
   return B.length;
 }
 
+/* 29 nov (0244; LAUNCH 9b «Lo que se queda en la fusionada es contenido público vivo en una cuenta que ya no entra») · Con la cuenta se purgan sus
+   cuentas fusionadas, en cadena (fusionadas_en, por users_fusionadas_idx): lo que se quedó en una fusionada (la reseña a su propio negocio, lo que
+   apuntaba a la cuenta que quedó, lo que no se mueve: puntos, boletos, mensajes…) es de la misma persona y se borra con ella. Cada fusionada, por el
+   MISMO camino que la cuenta (purgarUna: el mapa, sus fotos fuera del almacén antes, su corrida y su marca), en la misma transacción y primero; una
+   ya purgada no se repite. Lo que quede pendiente en una fusionada cuenta en la corrida de la cuenta: sin todo completo, ninguna lleva la marca de la
+   cuenta y el barrido la repite. Guardián fusionSigueALaPersona. */
 export async function purgarCuenta(cuenta: string): Promise<ResPurga> {
   const u = (await db().query<{ phone: string | null; city: string | null; delete_at: string | null; is_test: boolean }>(
     `select phone, home_city_id as city, delete_at, is_test from users where id = $1::uuid`, [cuenta])).rows[0];
   if (!u?.delete_at || new Date(u.delete_at).getTime() > Date.now()) throw new Error("purga: esa cuenta no está vencida");
   const M = await mapa();
-  const fotos = await fotosFuera(cuenta, M.find((f) => f.tabla === "media" && f.rol === "persona")?.donde_sql ?? null);
+  const donde = M.find((f) => f.tabla === "media" && f.rol === "persona")?.donde_sql ?? null;
+  const fotos = await fotosFuera(cuenta, donde);
+  // Las fotos de sus fusionadas sin purgar, también antes de la transacción (dentro se vuelven a leer con su candado).
+  const fotosF = new Map<string, number>();
+  for (const f of (await db().query<{ id: string }>(`select f.id::text from fusionadas_en($1::uuid) f join users x on x.id = f.id where x.purged_at is null order by f.id`, [cuenta])).rows)
+    fotosF.set(f.id, await fotosFuera(f.id, donde));
   const inicio = new Date();
   return tx(async (c) => {
     await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`purga:${cuenta}`]);
@@ -154,71 +165,86 @@ export async function purgarCuenta(cuenta: string): Promise<ResPurga> {
     if (!v) return { cuenta, ok: false, filas: 0, tablas: 0, pendientes: 0, negocios: 0, fotos };
     await c.query(`select set_config('tl.purga', 'si', true)`);
     const lote = (await c.query<{ n: number }>(`select cfg_int('purga_lote') as n`)).rows[0]!.n;
-    const items: { tabla: string; columna: string; accion: string; filas: number }[] = [];
-    // 7i · El Compa y Soporte: lo que ya hace compa_purgar, para ESTA cuenta (sus casos y sus conversaciones cerradas; una abierta espera a
-    // cerrarse —el barrido la cierra a las 24 h— y compa_purgar la vacía en la pasada siguiente, porque la cuenta ya venció).
-    const sop = (await c.query<{ n: number }>(`select soporte_purgar_casos(coalesce((select array_agg(id) from support_cases where user_id = $1::uuid and purged_at is null), '{}')) as n`, [cuenta])).rows[0]!.n;
-    const cpa = (await c.query<{ n: number }>(`select compa_purgar_conversaciones(coalesce((select array_agg(id) from compa_conversations where user_id = $1::uuid and purged_at is null and closed_at is not null), '{}')) as n`, [cuenta])).rows[0]!.n;
-    const hecho = new Map<string, number>([["support_cases.user_id", sop], ["compa_conversations.user_id", cpa]]);
-    const negocios = await negociosSinDueno(c, cuenta);
-    // L680 · Las traducciones derivadas de lo que escribió. 28 nov (0235) · «= any (array(…))», no «in (…)»: dentro del «or», un «in (select …)» es un
-    // subplan con hash y no entra en el índice (target_kind, target_id): leía todas las traducciones de cada tipo por cada cuenta. Guardián purgaYFusionConIndice.
-    const tr = await c.query(
-      `delete from ugc_translations t
-        where (t.target_kind = 'com_post' and t.target_id = any (array(select p.id from com_posts p where p.author_user_id = $1::uuid)))
-           or (t.target_kind = 'com_comment' and t.target_id = any (array(select x.id from com_comments x where x.author_user_id = $1::uuid)))
-           or (t.target_kind in ('review', 'review_reply') and t.target_id = any (array(select r.id from reviews r where r.user_id = $1::uuid)))
-           or (t.target_kind = 'post_comment' and t.target_id = any (array(select x.id from post_comments x where x.user_id = $1::uuid)))
-           or (t.target_kind = 'chat_message' and t.target_id = any (array(select x.id from chat_messages x where x.sender_user_id = $1::uuid)))
-           or (t.target_kind = 'dm_message' and t.target_id = any (array(${MENSAJES_DE("$1::uuid")})))`, [cuenta]); /* 9t · Mensajes (cliente ↔ negocio y entre vecinos) */
-    items.push({ tabla: "ugc_translations", columna: "target_id", accion: "borrar", filas: tr.rowCount ?? 0 });
-    // Las fotos de sus publicaciones y de su perfil (las que subió van por el mapa). Las de sus publicaciones, por el índice (owner_kind, owner_id).
-    const fx = await c.query(
-      `update media set status = 'removed', removed_reason = coalesce(removed_reason, 'Borrada con la cuenta (30 días)'), url = case when private then 'privado/borrada' else 'borrada' end, rev_llave = null, purged_at = now()
-        where purged_at is null and ((owner_kind = 'com_post' and owner_id = any (array(select p.id::text from com_posts p where p.author_user_id = $1::uuid))) or (owner_kind = 'user' and owner_id = $1::text))`, [cuenta]);
-    // Los avisos que esperan salir por push a sus teléfonos: sin el texto (cifrado) y sin salir.
-    const po = await c.query(
-      `update push_outbox set payload_enc = null, status = case when status in ('hecho', 'fallo') then status else 'fallo' end, last_error = coalesce(last_error, 'Cuenta borrada')
-        where payload_enc is not null and notification_id in (select n.id from notifications n where n.user_id = $1::uuid)`, [cuenta]);
-    items.push({ tabla: "push_outbox", columna: "notification_id", accion: "vaciar", filas: po.rowCount ?? 0 });
-    let filas = (tr.rowCount ?? 0) + (fx.rowCount ?? 0) + (po.rowCount ?? 0);
-    // El mapa, en su orden; lo derivado después de lo demás y la cuenta al final.
-    // Lo de El Compa y Soporte ya lo hicieron sus funciones (arriba): su paso solo cuenta.
-    // 28 nov · Lo derivado (el último texto de una conversación entre vecinos, dm_threads.last_text) va DESPUÉS de los mensajes: al vaciar sus
-    // mensajes, dm_messages_despues vuelve a escribir el último texto ('' si el último era suyo); vaciado antes, quedaba '' y datos_purga_pendiente
-    // lo contaba: la purga de quien escribió el último mensaje de una conversación nunca quedaba completa (medido con la carga). Guardián purgaCompleta.
-    const pasos = M.filter((f) => f.rol !== "equipo" && f.accion !== "guardar" && f.fn !== "traducciones" && f.fn !== "compa" && !(f.accion === "seudonimizar" && !f.set_sql));
-    for (const f of [...pasos.filter((x) => x.fn !== "usuario" && !x.derivados), ...pasos.filter((x) => x.derivados && x.fn !== "usuario"), ...pasos.filter((x) => x.fn === "usuario")]) {
-      const n = await paso(c, f, cuenta, u.phone, lote);
-      const antes = (hecho.get(`${f.tabla}.${f.columna}`) ?? 0) + (f.tabla === "media" ? fx.rowCount ?? 0 : 0);
-      items.push({ tabla: f.tabla, columna: f.columna, accion: f.accion, filas: n + antes });
-      filas += n + antes;
-    }
-    for (const f of M.filter((x) => x.fn === "compa" && x.rol === "persona" && x.accion !== "guardar")) {
-      const n = hecho.get(`${f.tabla}.${f.columna}`) ?? 0;
-      items.push({ tabla: f.tabla, columna: f.columna, accion: f.accion, filas: n });
-      filas += n;
-    }
-    // Lo seudonimizado sin nada que escribir (cobros, suscripciones): queda ligado a la cuenta borrada; se anota cuántas filas.
-    for (const f of M.filter((x) => x.rol === "persona" && x.accion === "seudonimizar" && !x.set_sql)) {
-      const n = (await c.query<{ n: number }>(`select count(*)::int as n from ${ident(f.tabla)} where ${ident(f.columna)} = $1::uuid`, [cuenta])).rows[0]!.n;
-      items.push({ tabla: f.tabla, columna: f.columna, accion: "seudonimizar", filas: n });
-    }
-    // Comprobación: lo que el mapa dice que se borra o se vacía y todavía está (con su teléfono de antes).
-    const pend = (await c.query<{ tabla: string; columna: string; n: string }>(`select tabla, columna, n::text from datos_purga_pendiente($1::uuid, $2::text)`, [cuenta, u.phone])).rows;
-    const pendientes = pend.reduce((a, x) => a + Number(x.n), 0);
-    const run = (await c.query<{ id: string }>(
-      `insert into purge_runs (user_id, city_id, delete_at, started_at, tables_n, rows_n, pending_n, businesses_n, media_n, ok, is_test)
-       values ($1::uuid, $2::text, $3::timestamptz, $4::timestamptz, $5::int, $6::int, $7::int, $8::int, $9::int, $10::boolean, $11::boolean) returning id::text`,
-      [cuenta, u.city, u.delete_at, inicio.toISOString(), new Set(items.map((x) => x.tabla)).size, filas, pendientes, negocios, fotos, pendientes === 0, u.is_test])).rows[0]!;
-    for (const it of items)
-      await c.query(`insert into purge_items (run_id, tabla, columna, accion, filas) values ($1::bigint, $2::text, $3::text, $4::text, $5::int) on conflict do nothing`, [run.id, it.tabla, it.columna, it.accion, it.filas]);
-    // 28 nov (0238) · La marca de la purga completa, en la misma transacción que su corrida: desde aquí el barrido ya no la lee. Solo si no quedó nada
-    // (una incompleta sigue sin marca y el barrido la repite pasada una hora).
-    if (pendientes === 0) await c.query(`update users set purged_at = now() where id = $1::uuid and purged_at is null`, [cuenta]);
-    if (pendientes) console.error(`[purga] ${cuenta}: quedó ${pend.map((x) => `${x.tabla}.${x.columna} ${x.n}`).join(", ")}`);
-    return { cuenta, ok: pendientes === 0, filas, tablas: new Set(items.map((x) => x.tabla)).size, pendientes, negocios, fotos };
+    // Sus fusionadas sin purga completa, con candado, primero (fusionar ya no fusiona en una cuenta que se está borrando: ninguna llega a mitad).
+    const F = (await c.query<{ id: string; city: string | null; is_test: boolean }>(
+      `select x.id::text, x.home_city_id as city, x.is_test from users x
+        where x.id = any (array(select f.id from fusionadas_en($1::uuid) f)) and x.purged_at is null
+          and not exists (select 1 from purge_runs p where p.user_id = x.id and p.ok)
+        order by x.id for update`, [cuenta])).rows;
+    let otras = 0;
+    for (const f of F) otras += (await purgarUna(c, M, lote, f.id, { phone: null, city: f.city, delete_at: null, is_test: f.is_test }, fotosF.get(f.id) ?? 0, inicio)).pendientes;
+    return { ...(await purgarUna(c, M, lote, cuenta, u, fotos, inicio, otras)), fusionadas: F.length };
   });
+}
+
+/* La purga de UNA cuenta (la vencida o una de sus fusionadas), dentro de la transacción de purgarCuenta (tl.purga ya encendida). `otras`: lo que quedó
+   pendiente en sus fusionadas (cuenta como pendiente suyo: sin todo completo, la corrida no queda completa ni lleva la marca). */
+async function purgarUna(c: PoolClient, M: FilaMapa[], lote: number, cuenta: string, u: { phone: string | null; city: string | null; delete_at: string | null; is_test: boolean },
+  fotos: number, inicio: Date, otras = 0): Promise<ResPurga> {
+  const items: { tabla: string; columna: string; accion: string; filas: number }[] = [];
+  // 7i · El Compa y Soporte: lo que ya hace compa_purgar, para ESTA cuenta (sus casos y sus conversaciones cerradas; una abierta espera a
+  // cerrarse —el barrido la cierra a las 24 h— y compa_purgar la vacía en la pasada siguiente, porque la cuenta ya venció).
+  const sop = (await c.query<{ n: number }>(`select soporte_purgar_casos(coalesce((select array_agg(id) from support_cases where user_id = $1::uuid and purged_at is null), '{}')) as n`, [cuenta])).rows[0]!.n;
+  const cpa = (await c.query<{ n: number }>(`select compa_purgar_conversaciones(coalesce((select array_agg(id) from compa_conversations where user_id = $1::uuid and purged_at is null and closed_at is not null), '{}')) as n`, [cuenta])).rows[0]!.n;
+  const hecho = new Map<string, number>([["support_cases.user_id", sop], ["compa_conversations.user_id", cpa]]);
+  const negocios = await negociosSinDueno(c, cuenta);
+  // L680 · Las traducciones derivadas de lo que escribió. 28 nov (0235) · «= any (array(…))», no «in (…)»: dentro del «or», un «in (select …)» es un
+  // subplan con hash y no entra en el índice (target_kind, target_id): leía todas las traducciones de cada tipo por cada cuenta. Guardián purgaYFusionConIndice.
+  const tr = await c.query(
+    `delete from ugc_translations t
+      where (t.target_kind = 'com_post' and t.target_id = any (array(select p.id from com_posts p where p.author_user_id = $1::uuid)))
+         or (t.target_kind = 'com_comment' and t.target_id = any (array(select x.id from com_comments x where x.author_user_id = $1::uuid)))
+         or (t.target_kind in ('review', 'review_reply') and t.target_id = any (array(select r.id from reviews r where r.user_id = $1::uuid)))
+         or (t.target_kind = 'post_comment' and t.target_id = any (array(select x.id from post_comments x where x.user_id = $1::uuid)))
+         or (t.target_kind = 'chat_message' and t.target_id = any (array(select x.id from chat_messages x where x.sender_user_id = $1::uuid)))
+         or (t.target_kind = 'dm_message' and t.target_id = any (array(${MENSAJES_DE("$1::uuid")})))`, [cuenta]); /* 9t · Mensajes (cliente ↔ negocio y entre vecinos) */
+  items.push({ tabla: "ugc_translations", columna: "target_id", accion: "borrar", filas: tr.rowCount ?? 0 });
+  // Las fotos de sus publicaciones y de su perfil (las que subió van por el mapa). Las de sus publicaciones, por el índice (owner_kind, owner_id).
+  const fx = await c.query(
+    `update media set status = 'removed', removed_reason = coalesce(removed_reason, 'Borrada con la cuenta (30 días)'), url = case when private then 'privado/borrada' else 'borrada' end, rev_llave = null, purged_at = now()
+      where purged_at is null and ((owner_kind = 'com_post' and owner_id = any (array(select p.id::text from com_posts p where p.author_user_id = $1::uuid))) or (owner_kind = 'user' and owner_id = $1::text))`, [cuenta]);
+  // Los avisos que esperan salir por push a sus teléfonos: sin el texto (cifrado) y sin salir.
+  const po = await c.query(
+    `update push_outbox set payload_enc = null, status = case when status in ('hecho', 'fallo') then status else 'fallo' end, last_error = coalesce(last_error, 'Cuenta borrada')
+      where payload_enc is not null and notification_id in (select n.id from notifications n where n.user_id = $1::uuid)`, [cuenta]);
+  items.push({ tabla: "push_outbox", columna: "notification_id", accion: "vaciar", filas: po.rowCount ?? 0 });
+  let filas = (tr.rowCount ?? 0) + (fx.rowCount ?? 0) + (po.rowCount ?? 0);
+  // El mapa, en su orden; lo derivado después de lo demás y la cuenta al final.
+  // Lo de El Compa y Soporte ya lo hicieron sus funciones (arriba): su paso solo cuenta.
+  // 28 nov · Lo derivado (el último texto de una conversación entre vecinos, dm_threads.last_text) va DESPUÉS de los mensajes: al vaciar sus
+  // mensajes, dm_messages_despues vuelve a escribir el último texto ('' si el último era suyo); vaciado antes, quedaba '' y datos_purga_pendiente
+  // lo contaba: la purga de quien escribió el último mensaje de una conversación nunca quedaba completa (medido con la carga). Guardián purgaCompleta.
+  const pasos = M.filter((f) => f.rol !== "equipo" && f.accion !== "guardar" && f.fn !== "traducciones" && f.fn !== "compa" && !(f.accion === "seudonimizar" && !f.set_sql));
+  for (const f of [...pasos.filter((x) => x.fn !== "usuario" && !x.derivados), ...pasos.filter((x) => x.derivados && x.fn !== "usuario"), ...pasos.filter((x) => x.fn === "usuario")]) {
+    const n = await paso(c, f, cuenta, u.phone, lote);
+    const antes = (hecho.get(`${f.tabla}.${f.columna}`) ?? 0) + (f.tabla === "media" ? fx.rowCount ?? 0 : 0);
+    items.push({ tabla: f.tabla, columna: f.columna, accion: f.accion, filas: n + antes });
+    filas += n + antes;
+  }
+  for (const f of M.filter((x) => x.fn === "compa" && x.rol === "persona" && x.accion !== "guardar")) {
+    const n = hecho.get(`${f.tabla}.${f.columna}`) ?? 0;
+    items.push({ tabla: f.tabla, columna: f.columna, accion: f.accion, filas: n });
+    filas += n;
+  }
+  // Lo seudonimizado sin nada que escribir (cobros, suscripciones): queda ligado a la cuenta borrada; se anota cuántas filas.
+  for (const f of M.filter((x) => x.rol === "persona" && x.accion === "seudonimizar" && !x.set_sql)) {
+    const n = (await c.query<{ n: number }>(`select count(*)::int as n from ${ident(f.tabla)} where ${ident(f.columna)} = $1::uuid`, [cuenta])).rows[0]!.n;
+    items.push({ tabla: f.tabla, columna: f.columna, accion: "seudonimizar", filas: n });
+  }
+  // Comprobación: lo que el mapa dice que se borra o se vacía y todavía está (con su teléfono de antes).
+  const pend = (await c.query<{ tabla: string; columna: string; n: string }>(`select tabla, columna, n::text from datos_purga_pendiente($1::uuid, $2::text)`, [cuenta, u.phone])).rows;
+  const pendientes = pend.reduce((a, x) => a + Number(x.n), 0) + otras;
+  const run = (await c.query<{ id: string }>(
+    `insert into purge_runs (user_id, city_id, delete_at, started_at, tables_n, rows_n, pending_n, businesses_n, media_n, ok, is_test)
+     values ($1::uuid, $2::text, $3::timestamptz, $4::timestamptz, $5::int, $6::int, $7::int, $8::int, $9::int, $10::boolean, $11::boolean) returning id::text`,
+    [cuenta, u.city, u.delete_at, inicio.toISOString(), new Set(items.map((x) => x.tabla)).size, filas, pendientes, negocios, fotos, pendientes === 0, u.is_test])).rows[0]!;
+  for (const it of items)
+    await c.query(`insert into purge_items (run_id, tabla, columna, accion, filas) values ($1::bigint, $2::text, $3::text, $4::text, $5::int) on conflict do nothing`, [run.id, it.tabla, it.columna, it.accion, it.filas]);
+  // 28 nov (0238) · La marca de la purga completa, en la misma transacción que su corrida: desde aquí el barrido ya no la lee. Solo si no quedó nada
+  // (una incompleta sigue sin marca y el barrido la repite pasada una hora).
+  if (pendientes === 0) await c.query(`update users set purged_at = now() where id = $1::uuid and purged_at is null`, [cuenta]);
+  if (pendientes) console.error(`[purga] ${cuenta}: quedó ${pend.map((x) => `${x.tabla}.${x.columna} ${x.n}`).join(", ")}${otras ? ` y ${otras} en sus cuentas fusionadas` : ""}`);
+  return { cuenta, ok: pendientes === 0, filas, tablas: new Set(items.map((x) => x.tabla)).size, pendientes, negocios, fotos };
 }
 
 /* Lo que Usuarios 360° › Privacidad muestra de la purga de una cuenta: la corrida y cada tabla con sus filas. */

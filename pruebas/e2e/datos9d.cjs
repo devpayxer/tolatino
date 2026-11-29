@@ -276,6 +276,15 @@ const enRollback = (cuerpo) => { try { sql(`do $$ declare r text; begin ${cuerpo
     ok((await texto(adm)).includes('1 fila se quedó en la fusionada: apuntaba a la cuenta que quedó o esa cuenta ya la tenía'), 'Privacidad dice cuántas filas se quedaron en la fusionada por apuntar a la cuenta que quedó'); await shot(adm, 'u360-fusion-quedan-1360');
     { const ct = await ctxTel(b), pt = await ct.newPage(); await entrarComo(pt, ADM); await pt.goto(B + `/admin/usuarios/${U2}?tab=privacidad`); await pt.getByText('Otra cuenta se fusionó en esta').first().waitFor();
       ok((await texto(pt)).includes('1 fila se quedó en la fusionada: apuntaba a la cuenta que quedó o esa cuenta ya la tenía'), 'lo mismo en el teléfono (390)'); await shot(pt, 'u360-fusion-quedan-390'); await ct.close(); }
+    // 29 nov (0244) · La purga de la cuenta que quedó (sus 30 días, reloj movido) purga también la fusionada (fusionadas_en): lo que se quedó en ella (su
+    // seguimiento a la cuenta que quedó) se borra con la cuenta, y cada una deja su corrida completa y su marca; la fusionada queda borrada con su fusión anotada.
+    sql(`update users set delete_at = now() - interval '1 minute', delete_reason = 'priv' where id = '${U2}'`);
+    barrido();
+    ok(sql(`select string_agg((r.user_id = '${U2}')::text || ':' || r.ok || ':' || r.pending_n, ',' order by r.user_id = '${U2}') from purge_runs r where r.user_id in ('${U1}', '${U2}')`) === 'false:true:0,true:true:0',
+      'la purga de la cuenta que quedó purga también la fusionada: las dos con su corrida completa, sin nada pendiente');
+    ok(sql(`select count(*) from follows where follower_user_id = '${U1}'`) === '0' && sql(`select status || '|' || (purged_at is not null) || '|' || merged_into || '|' || first_name from users where id = '${U1}'`) === `deleted|true|${U2}|Cuenta borrada`
+      && sql(`select count(*) from datos_purga_pendiente('${U1}', null)`) === '0',
+      'lo que se quedó en la fusionada se borra con la cuenta que quedó (su seguimiento); la fusionada queda «Cuenta borrada», con su marca y la fusión anotada (merged_into)');
     // Retención en Configuración (con sus límites).
     await adm.goto(B + '/admin/sistema/configuracion'); await adm.getByText('RETENCIÓN · CUÁNTO SE GUARDA').first().waitFor();
     { const T = await texto(adm); ok(['Escaneos de la puerta · meses con el detalle', 'Foto del documento de un reclamo', 'Búsquedas', 'Descargar mis datos · uno cada', 'Se guardan las conversaciones'].every((x) => T.includes(x)), 'Sistema › Configuración › Retención: las claves nuevas y las que ya corrían, con sus límites'); }

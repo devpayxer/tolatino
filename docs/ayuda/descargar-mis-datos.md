@@ -1,7 +1,7 @@
 # Descargar mis datos · Download my data
 
 _Pantallas: **Mi cuenta › Ajustes › Privacidad y seguridad › Descargar mis datos** (`/cuenta/ajustes/privacidad/datos`) y **Términos que aceptaste**
-(`/cuenta/ajustes/privacidad/terminos`), en la web y en las cuatro apps. Teléfono y escritorio. Versión: 21 nov 2026. Audiencia: vecino. Tema: cuenta._
+(`/cuenta/ajustes/privacidad/terminos`), en la web y en las cuatro apps. Teléfono y escritorio. Versión: 29 nov 2026. Audiencia: vecino. Tema: cuenta._
 
 ## Qué hace
 - Te armamos **un archivo con lo tuyo**: tu perfil, tus pedidos, citas y reservas, tus pagos, tus boletos, tus reseñas, tus publicaciones y
@@ -11,6 +11,8 @@ _Pantallas: **Mi cuenta › Ajustes › Privacidad y seguridad › Descargar mis
 - **Un archivo grande va en partes:** si algo tiene más de 20 000 filas (por ejemplo, muchos avisos), viene completo en varias partes
   numeradas (avisos-1.csv, avisos-2.csv…), en orden. El LEEME dice cuántas filas y en cuántas partes va cada cosa. No se corta nada.
 - **Lo de otras personas no viene**: ni sus nombres, ni sus teléfonos, ni sus mensajes. Tampoco claves, códigos ni la ubicación exacta.
+- **Si tenías otra cuenta y To'Latino la juntó con esta** (por ejemplo, cuando cambiaste de número), lo que quedó en esa otra cuenta también viene:
+  en una carpeta aparte, **cuenta-fusionada-1** (y -2, -3… si había más), solo con lo que tiene algo. El LEEME lo dice.
 - **Las notas que el equipo de To'Latino escribe para sí no vienen** (por ejemplo, la nota de una revisión de fotos o la de un reclamo aprobado).
   **Sí vienen los motivos que ya te dimos** en la app o en un aviso: por qué ocultamos algo tuyo, por qué no se aprobó un reclamo, el motivo de
   una sanción o de un ajuste de puntos.
@@ -41,6 +43,7 @@ _Pantallas: **Mi cuenta › Ajustes › Privacidad y seguridad › Descargar mis
 | El equipo te pidió verificar tu número otra vez | Esa vez pides el archivo con el código. |
 | Muchos intentos fallidos con la llave | «Demasiados intentos»: espera una hora o usa el código. |
 | Borraste tu cuenta | Si la borras, tu archivo también se va con ella. Bájalo antes si lo quieres. |
+| Tenías otra cuenta que To'Latino juntó con esta | Lo que quedó en ella viene en la carpeta cuenta-fusionada-1 (y -2… si hay más). Si no quedó nada, la carpeta no viene. |
 
 ## Preguntas frecuentes
 - **¿Qué hago con el archivo?** Es tuyo: guárdalo, ábrelo en Excel o Google Sheets, o llévalo a otro servicio.
@@ -60,6 +63,8 @@ _Pantallas: **Mi cuenta › Ajustes › Privacidad y seguridad › Descargar mis
 - **A large file comes in parts:** if something has more than 20,000 rows (for example, many notices), it comes complete in several
   numbered parts (avisos-1.csv, avisos-2.csv…), in order. The LEEME says how many rows and in how many parts. Nothing is cut.
 - **Other people's data is not included**: not their names, phones or messages. No passwords, codes or exact location either.
+- **If you had another account and To'Latino merged it into this one** (for example, when you changed your number), what stayed on that other
+  account comes too: in a separate folder, **cuenta-fusionada-1** (and -2, -3… if there were more), only with what has something. The LEEME says so.
 - **Notes the To'Latino team writes for itself are not included** (for example, the note from a photo review or from an approved claim).
   **The reasons we already gave you** in the app or in a notification **are included**: why we hid something of yours, why a claim was not
   approved, the reason for a sanction or a points adjustment.
@@ -91,6 +96,7 @@ _Pantallas: **Mi cuenta › Ajustes › Privacidad y seguridad › Descargar mis
 | The team asked you to verify your number again | That time you request the file with the code. |
 | Many failed passkey attempts | "Too many tries": wait an hour or use the code. |
 | You deleted your account | If you delete it, your file goes with it. Download it first if you want it. |
+| You had another account that To'Latino merged into this one | What stayed on it comes in the cuenta-fusionada-1 folder (and -2… if there are more). If nothing stayed, the folder is not included. |
 
 ### FAQ
 - **What do I do with the file?** It is yours: keep it, open it in Excel or Google Sheets, or take it to another service.

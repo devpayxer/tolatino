@@ -7,7 +7,7 @@ import { revalidatePath } from "next/cache";
 import type { PoolClient } from "pg";
 import { auditar, staff, type Staff } from "@/lib/admin";
 import { colasVisibles } from "@/lib/admin-colas";
-import { aplicarSancion, avisarDecision, avisarOculto, avisarSancion, decidirApelacion } from "@/lib/apelaciones";
+import { aplicarSancion, avisarDecision, avisarOculto, avisarSancion, decidirApelacion, textoSiNoAplica } from "@/lib/apelaciones";
 import { avisarMuchos, avisar } from "@/lib/avisos";
 import type { Cola } from "@/lib/colas";
 import { tx } from "@/lib/db";
@@ -75,7 +75,7 @@ export async function decidirRepCom(id: string, accion: "ocultar" | "mantener", 
       before: { texto: x.body.slice(0, 80), estado: x.status === "hidden" ? (x.hidden_by === "auto" ? "oculta por reportes" : "oculta") : "visible" },
       after: { estado: accion === "ocultar" ? "oculta" : "visible", ...(sk ? { sancion: SANCIONES[sk as Sancion].es } : {}) }, reason: m });
     return { autor: x.autor, sid, restaurada, rep, kind: q.subject_kind as "com_post" | "com_comment", tid: q.subject_id };
-  });
+  }).catch(textoSiNoAplica); // 29 nov · La sanción a una cuenta fusionada: el texto claro y la transacción entera se deshace (nada a medias).
   if (typeof r === "string") return no(r);
   if (accion === "ocultar") {
     await avisarOculto(r.autor, r.kind, r.tid, m);
@@ -113,7 +113,7 @@ export async function decidirRepUsr(id: string, accion: "sin_accion" | "sanciona
     await auditar(c, { actor: s.id, action: accion === "sancionar" ? "usuario.sancionar" : "usuario.reporte.sin_accion", targetKind: "user", targetId: q.subject_id, city: u.ciudad,
       before: { reportes: "abiertos" }, after: accion === "sancionar" ? { sancion: SANCIONES[sk as Sancion].es, por: "reportes de la Comunidad" } : { decision: "sin acción" }, reason: m });
     return { sid, uid: q.subject_id };
-  });
+  }).catch(textoSiNoAplica); // 29 nov · La sanción a una cuenta fusionada: el texto claro y la transacción entera se deshace (nada a medias).
   if (typeof r === "string") return no(r);
   if (r.sid) await avisarSancion(r.uid, r.sid, sk as Sancion, m);
   listo();

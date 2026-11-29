@@ -11,8 +11,14 @@ import { ident, mapa } from "./mapa";
    cuenta de origen queda «fusionada» (no entra; su teléfono queda vacío) y apunta a la otra (merged_into). account_merges lo anota (solo
    inserción): lo movido por tabla (tables) y lo que se quedó en la fusionada, por apuntar a la otra cuenta o por chocar (stayed). Los bloqueos y
    silencios de la cuenta que se va pasan también a la que queda (copiados, en los dos sentidos). Una cuenta dueña o del equipo de un negocio no se
-   fusiona: primero se transfiere el negocio. Tampoco si cualquiera de las dos tiene una sanción activa: primero se resuelve o vence. */
-export type ResFusion = { ok: true; tablas: Record<string, number>; quedan: Record<string, number>; bloqueos: number } | { ok: false; msg: string };
+   fusiona: primero se transfiere el negocio. Tampoco si cualquiera de las dos tiene una sanción activa: primero se resuelve o vence. Ni si
+   cualquiera de las dos se está borrando (sus 30 días): lo fusionado se borraría con ella.
+   29 nov (0244) · Lo que otras personas tienen con la cuenta que se va: quienes la seguían pasan a seguir a la que queda (salvo la que queda misma,
+   quien ya la sigue, quien tiene un bloqueo con ella y otra cuenta fusionada). Lo que la que se va le dio a lo de la que queda deja de contar (sus votos: counted = false,
+   y los puntos que dieron se revierten; su «útil»: reviews_utiles). La reseña de conflicto de interés que se queda (la de la que se va a un negocio
+   de la que queda) abre sola un reporte «coi» en Reportes de contenido. Después, la exportación y la purga de la que queda recorren también las
+   fusionadas (fusionadas_en), y una sanción a la fusionada falla clara (aplicarSancion). */
+export type ResFusion = { ok: true; tablas: Record<string, number>; quedan: Record<string, number>; bloqueos: number; votos: number; puntos: number; utiles: number; coi: number } | { ok: false; msg: string };
 
 /* 29 nov · Lo que la fila tiene con la cuenta que QUEDA (LAUNCH 9b «La fusión de dos cuentas que se relacionaban entre sí deja filas que la app no
    permite»). La fusión movía cada fila «mover» tal cual: si la cuenta que se va seguía a la que queda, la que queda terminaba siguiéndose a sí misma;
@@ -141,8 +147,8 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
   // 29 nov · «sancion»: una sanción activa, con el criterio que ya usa la app: el estado de la cuenta (cuenta_estado, como Usuarios 360° y
   // efectoSancion de la Comunidad: silenciada, suspendida o baneada y sin vencer) o una sanción viva de la Comunidad que quita algo (sanctions sin
   // levantar ni vencer, como apelaciones.ts: mute7, nopub, susp14, ban; la advertencia no quita nada).
-  const U = (await c.query<{ id: string; status: string; staff: boolean; sancion: boolean }>(
-    `select u.id::text, u.status, exists (select 1 from staff_members s where s.user_id = u.id and s.status = 'active') as staff,
+  const U = (await c.query<{ id: string; status: string; borrar: boolean; staff: boolean; sancion: boolean }>(
+    `select u.id::text, u.status, u.delete_at is not null as borrar, exists (select 1 from staff_members s where s.user_id = u.id and s.status = 'active') as staff,
             (cuenta_estado(u.status, u.status_until) in ('muted', 'suspended', 'banned')
               or exists (select 1 from sanctions x where x.target_kind = 'user' and x.target_id = u.id::text and x.lifted_at is null and (x.ends_at is null or x.ends_at > now())
                            and x.kind in ('mute7', 'nopub', 'susp14', 'ban'))) as sancion
@@ -151,6 +157,13 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
   const d = U.find((x) => x.id === o.desde), h = U.find((x) => x.id === o.hacia);
   if (!d || !h) return { ok: false, msg: "Una de las dos cuentas no existe." };
   if (["deleted", "merged"].includes(d.status) || ["deleted", "merged"].includes(h.status)) return { ok: false, msg: "Una de las dos cuentas ya está borrada o fusionada." };
+  // 29 nov · Una cuenta en sus 30 días antes de borrarse: si es la que queda, lo fusionado se purgaría con ella (la purga recorre sus fusionadas); si
+  // es la que se va, su contenido escaparía del borrado que se pidió. Primero se restaura (Usuarios 360°, el borrado del equipo) o la persona cancela
+  // el suyo entrando con esa cuenta (el borrado que pidió ella); o se deja que se borre.
+  for (const [x, cual] of [[d, "se va"], [h, "queda"]] as const) {
+    if (x.status === "deleted_pending") return { ok: false, msg: `La cuenta que ${cual} se está borrando (30 días de gracia, por el equipo): restáurala en Usuarios 360° antes de fusionar, o deja que se borre.` };
+    if (x.borrar) return { ok: false, msg: `La cuenta que ${cual} tiene pedido su borrado (sus 30 días): la persona lo cancela entrando con esa cuenta antes de fusionar, o deja que se borre.` };
+  }
   if (d.staff || h.staff) return { ok: false, msg: "Una de las dos es del equipo de To’Latino: se revisa desde Sistema › Equipo." };
   // 29 nov · Seguridad: fusionar una cuenta sancionada en una limpia dejaría su contenido publicado desde una cuenta sin la sanción (y al revés, la
   // sanción de la que queda alcanzaría lo que pasa). Primero se levanta (Usuarios 360°, «Levantar») o se espera a que venza.
@@ -193,14 +206,52 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
     const n = (await c.query<{ n: number }>(`select count(*)::int as n from ${T} x where x.${K} = $1::uuid`, [o.desde])).rows[0]?.n ?? 0;
     if (n) quedan[`${f.tabla}.${f.columna}`] = n;
   }
+  // 29 nov (0244) · Quienes seguían a la cuenta que se va pasan a seguir a la que queda (es la misma persona): la fila cambia a quién sigue, salvo la
+  // que queda misma (nadie se sigue a sí mismo), quien ya sigue a la que queda (sería el mismo seguimiento dos veces) y quien tiene un bloqueo con
+  // ella (follows_antes lo rechaza; los bloqueos de la que se va ya se copiaron arriba) y una cuenta fusionada (ya no entra: una fusionada en la que
+  // se va que la seguía es la misma persona; lo suyo queda como estaba). Esas se quedan siguiendo a la fusionada, tal cual. Por follows_target_idx.
+  // Dentro de la fusión follows_comunidad no suma por fila (0244): las cifras de las dos se recalculan abajo; quien sigue sigue a una cuenta (su
+  // following_n no cambia).
+  const seg = (await c.query(
+    `update follows x set target_id = $2::text
+      where x.target_kind = 'user' and x.target_id = $1::text and x.follower_user_id <> $2::uuid
+        and not exists (select 1 from follows y where y.follower_user_id = x.follower_user_id and y.target_kind = 'user' and y.target_id = $2::text)
+        and not com_bloqueados(x.follower_user_id, $2::uuid)
+        and not exists (select 1 from users m where m.id = x.follower_user_id and m.status = 'merged')`, [o.desde, o.hacia])).rowCount ?? 0;
+  if (seg) tablas["follows.target_id"] = seg;
+  const segQ = (await c.query<{ n: number }>(`select count(*)::int as n from follows x where x.target_kind = 'user' and x.target_id = $1::text`, [o.desde])).rows[0]?.n ?? 0;
+  if (segQ) quedan["follows.target_id"] = segQ;
+  // 29 nov (0244) · Los votos de la que se va a publicaciones y comentarios de la que queda dejan de contar (es la misma persona: «lo propio no se
+  // vota»): counted = false, un estado (el voto queda; com_votes_despues resta su cifra; com_votes_antes solo lo deja dentro de esta fusión), y los
+  // puntos que dieron a la que queda se revierten (pts_revertir: asiento inverso; el rango se recalcula después de guardar). Lo hace la base
+  // (com_votos_fusion, 0244; la app no escribe com_votes: guardián votoUnico), por com_votes_persona_idx.
+  const vt = (await c.query<{ n: number; p: number }>(`select n, p from com_votos_fusion($1::uuid, $2::uuid)`, [o.desde, o.hacia])).rows[0] ?? { n: 0, p: 0 };
   await c.query(`select set_config('tl.fusion', '', true)`);
+  // 29 nov · La reseña de la que se va a un negocio de la que queda (conflicto de interés) se quedó en la fusionada (CON_LA_OTRA) y sigue publicada:
+  // abre sola un reporte «coi» (el motivo de Reportar una reseña) en la cola de siempre, Reportes de contenido (rep), a nombre de quien aplica la
+  // fusión, para que una persona decida si se oculta. Uno por reseña (on conflict) y un caso abierto por reseña (como abrirCaso de lib/resenas.ts).
+  // nosemgrep: tolatino-sql-con-texto-interpolado — SU_NEGOCIO es una constante de este archivo con la columna fija; los valores van como $1/$2/$3
+  const coi = (await c.query<{ id: string; negocio: string; ciudad: string }>(
+    `insert into content_reports (target_kind, target_id, business_id, city_id, reporter_user_id, reason, note)
+       select 'review', x.id::text, x.business_id, x.city_id, $3::uuid, 'coi', 'Fusión de cuentas: reseña de la cuenta fusionada a un negocio de la cuenta que quedó (la misma persona).'
+         from reviews x where x.user_id = $1::uuid and x.status = 'visible' and ${SU_NEGOCIO("business_id")}
+     on conflict (target_kind, target_id, reporter_user_id) do nothing
+     returning target_id as id, business_id as negocio, city_id as ciudad`, [o.desde, o.hacia, o.aprobo])).rows;
+  for (const r of coi)
+    await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('rep', 'review', $1, $2, $3) on conflict (queue, subject_kind, subject_id) where status = 'open' do nothing`, [r.id, r.negocio, r.ciudad]);
   // 29 nov · Las cifras de las dos cuentas, recalculadas una vez y por conjuntos después de mover: las de la Comunidad (following_n, followers_n,
   // posts_n, answers_best_n: dentro de la fusión sus disparadores no suman por fila, 0240) y user_stats_cache (pedidos, citas y reportes de lo suyo).
   await c.query(`select com_perfil_recalcular($1::uuid), com_perfil_recalcular($2::uuid)`, [o.desde, o.hacia]);
   await c.query(`select user_stats_refresh($1::uuid), user_stats_refresh($2::uuid)`, [o.desde, o.hacia]);
   await c.query(`update sessions set signed_out_at = now() where user_id = $1::uuid and signed_out_at is null`, [o.desde]);
   await c.query(`update users set status = 'merged', merged_into = $2::uuid, phone = null, status_reason = 'Fusionada con otra cuenta' where id = $1::uuid`, [o.desde, o.hacia]);
+  // 29 nov (0244) · Ya fusionada: el «útil» de la que se va a reseñas de la que queda deja de contar (reviews_utiles no cuenta las marcas de las
+  // fusionadas en la autora, igual que marcarUtil). Solo las reseñas de la que queda que la que se va marcó (review_helpful_user_id_purga_idx).
+  const utiles = (await c.query(
+    `update reviews r set helpful_count = reviews_utiles(r.id)
+      where r.id = any (array(select h.review_id from review_helpful h where h.user_id = $1::uuid)) and r.user_id = $2::uuid and r.helpful_count <> reviews_utiles(r.id)`,
+    [o.desde, o.hacia])).rowCount ?? 0;
   await c.query(`insert into account_merges (from_user_id, to_user_id, requested_by, approved_by, change_id, reason, tables, stayed) values ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::text, $6::text, $7::jsonb, $8::jsonb)`,
     [o.desde, o.hacia, o.pidio, o.aprobo, o.cambio, o.motivo.slice(0, 500), JSON.stringify(tablas), JSON.stringify(quedan)]);
-  return { ok: true, tablas, quedan, bloqueos };
+  return { ok: true, tablas, quedan, bloqueos, votos: vt.n, puntos: vt.p, utiles, coi: coi.length };
 }

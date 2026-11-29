@@ -93,7 +93,7 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
   };
   const P = u.puede, ir = (t: string) => router.push(`/admin/usuarios/${u.id}${t === "resumen" ? "" : `?tab=${t}`}`, { scroll: false });
   const nombre = u.nombre ?? E2("(sin nombre todavía)", "(no name yet)"), corto = u.nombre?.split(" ")[0] ?? u.phone_b;
-  const borrada = u.estado === "del", vigentes = u.sanciones.filter((x) => !x.lifted_at && (!x.ends_at || new Date(x.ends_at).getTime() > Date.now()));
+  const borrada = u.estado === "del", vigentes = u.sanciones.filter((x) => !x.fusionada && !x.lifted_at && (!x.ends_at || new Date(x.ends_at).getTime() > Date.now()));
   const intocable = u.yoMismo || !!u.staff;
   const stL = borrada ? E2("BORRADA", "DELETED") : u.estado === "ok" ? E2("ACTIVO", "ACTIVE") : EU[u.estado] ?? u.estado.toUpperCase();
   const lugar = [u.zona, u.ciudad].filter(Boolean).join(" · ") || E2("Sin ciudad", "No city");
@@ -205,7 +205,7 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
         ] }, { type: "group", k: E2("SANCIONES", "SANCTIONS") }]} />
         {u.sanciones.length ? <PanelBloques bloques={[{ type: "rows", items: u.sanciones.flatMap((x) => {
           const k = SANCIONES[x.kind as Sancion], vence = x.ends_at && new Date(x.ends_at).getTime() <= Date.now();
-          const fila = { icon: "warning", t: `${k ? bi(k) : x.kind} · ${x.reason}`, s: `${x.quien ?? E2("Equipo", "Team")} · ${fecha(x.starts_at)}${x.ends_at ? ` · ${E2("hasta el", "until")} ${fecha(x.ends_at)}` : ""}`, tag: x.lifted_at ? E2("LEVANTADA", "LIFTED") : vence ? E2("TERMINÓ", "ENDED") : E2("VIGENTE", "ACTIVE"), tone: x.lifted_at || vence ? "neutral" : "danger" };
+          const fila = { icon: "warning", t: `${k ? bi(k) : x.kind} · ${x.reason}`, s: `${x.quien ?? E2("Equipo", "Team")} · ${fecha(x.starts_at)}${x.ends_at ? ` · ${E2("hasta el", "until")} ${fecha(x.ends_at)}` : ""}${x.fusionada ? E2(" · de una cuenta fusionada en esta", " · from an account merged into this one") : ""}`, tag: x.lifted_at ? E2("LEVANTADA", "LIFTED") : vence ? E2("TERMINÓ", "ENDED") : E2("VIGENTE", "ACTIVE"), tone: x.lifted_at || vence ? "neutral" : "danger" };
           return x.lifted_at ? [{ icon: "check", t: x.lift_reason ? `${E2("Levantada", "Lifted")} · ${x.lift_reason}` : E2("Levantada", "Lifted"), s: `${x.quien_levanto ?? E2("Equipo", "Team")} · ${fecha(x.lifted_at)}` }, fila] : [fila];
         }) }]} /> : <A.AdminNote tone="ok" icon="check">{E2("Nunca ha tenido una sanción.", "Has never had a sanction.")}</A.AdminNote>}
         <PanelBloques bloques={[{ type: "group", k: `${E2("REPORTES QUE HIZO", "REPORTS THEY MADE")} · ${u.reportes.length}` }]} />

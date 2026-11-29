@@ -650,7 +650,8 @@ export async function marcarUtil(userId: string, id: string): Promise<{ ok: true
     if (r.user_id === userId) return { ok: false as const, msg: { es: "No puedes marcar tu propia reseña.", en: "You cannot mark your own review." } };
     const del = await c.query(`delete from review_helpful where review_id = $1::bigint and user_id = $2`, [id, userId]);
     if (!del.rowCount) await c.query(`insert into review_helpful (review_id, user_id) values ($1::bigint, $2)`, [id, userId]);
-    const n = (await c.query<{ n: number }>(`update reviews set helpful_count = (select count(*) from review_helpful where review_id = $1::bigint) where id = $1::bigint returning helpful_count as n`, [id])).rows[0]!.n;
+    // 29 nov (0244) · reviews_utiles: sin las marcas de las cuentas fusionadas en la autora (la misma persona; la fusión recalcula con la misma cuenta).
+    const n = (await c.query<{ n: number }>(`update reviews set helpful_count = reviews_utiles($1::bigint) where id = $1::bigint returning helpful_count as n`, [id])).rows[0]!.n;
     return { ok: true as const, on: !del.rowCount, n };
   });
 }

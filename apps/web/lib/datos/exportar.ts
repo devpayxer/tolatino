@@ -22,7 +22,8 @@ import type { PruebaLlave } from "../llaves/llaves";
      (guardarArchivo), y se entrega del almacén a quien lo baja por partes (abrirObjeto), nunca entero en la memoria del proceso (antes: el ZIP
      entero al armarlo, y al bajarlo leerObjeto + una copia; 51,6 MB pedían ~240 MB). Guardián exportacionEnFlujo.
    - La persona: lo que el MAPA dice que se exporta (exporta), solo sus filas (la columna de la persona = su id) y sin las columnas de OTRA persona
-     ni huellas, cifrados, tokens o ubicación exacta (guardián exportaSoloLoSuyo).
+     ni huellas, cifrados, tokens o ubicación exacta (guardián exportaSoloLoSuyo). 29 nov · Y lo de sus cuentas fusionadas en ella, cada una en su
+     carpeta (cuenta-fusionada-1/…; guardián fusionSigueALaPersona).
    - El negocio: lo que su panel ya muestra (su página, catálogo, equipo, operaciones, cobros, clientes y reseñas con el nombre y la inicial),
      nunca un teléfono ni una dirección de un cliente. */
 
@@ -37,8 +38,11 @@ const PARTE = 20_000, TOPE_PARTES = 100;
 /* 22 nov · Del cursor se lee de TANDA en TANDA (las partes siguen siendo de PARTE): la base no entrega 20 000 filas crudas de una vez. */
 const TANDA = 2_000;
 type Fila = Record<string, unknown>;
-/* tabla: la de un «select *» (las notas y motivos de esa tabla salen según NOTAS de lib/datos/mapa.ts; 9u-2). */
-export type Consulta = { nombre: string; sql: string; args: unknown[]; fuera: Set<string>; tabla?: string };
+/* tabla: la de un «select *» (las notas y motivos de esa tabla salen según NOTAS de lib/datos/mapa.ts; 9u-2). siHay: la parte sale solo si trae algo
+   (las de una cuenta fusionada; las de la persona salen siempre, aunque vengan vacías). */
+export type Consulta = { nombre: string; sql: string; args: unknown[]; fuera: Set<string>; tabla?: string; siHay?: boolean };
+/* 29 nov · La carpeta de lo de cada cuenta fusionada en la persona, dentro del ZIP: cuenta-fusionada-1/, -2/… */
+export const FUSIONADA = "cuenta-fusionada-";
 
 /* Una fila legible: fechas en ISO, sin binarios, sin lo que nunca sale ni lo de otra persona, y sin las notas internas del equipo (9u-2: una nota
    «interna» o sin clasificar no sale; una que sale solo en ciertas filas va vacía en las demás: la bandera «__sale__<col>» la pone la consulta). */
@@ -91,19 +95,29 @@ async function ordenDe(tabla: string, c?: PoolClient): Promise<string> {
   return k?.length ? k.map((x) => `${ident(tabla)}.${ident(x)}`).join(", ") : `${ident(tabla)}::text`;
 }
 
-/* El archivo de una persona, por el mapa: las consultas (nombre → SQL). Solo sus filas; sin las columnas de otra persona. */
+/* El archivo de una persona, por el mapa: las consultas (nombre → SQL). Solo sus filas; sin las columnas de otra persona.
+   29 nov (0244; LAUNCH 9b «Lo que se queda en la fusionada es contenido público vivo en una cuenta que ya no entra») · Y lo de sus cuentas fusionadas
+   en ella, en cadena (fusionadas_en, por users_fusionadas_idx): lo que se quedó en una fusionada (la reseña a su propio negocio, lo que apuntaba a la
+   cuenta que quedó, lo que no se mueve: puntos, boletos, mensajes…) es de la misma persona. Cada fusionada en su carpeta (FUSIONADA + 1, 2… por
+   nivel y id), con las MISMAS consultas por persona (el índice de cada tabla por la columna de la persona: guardián archivoPorPersonaConIndice) y sin
+   sus partes vacías (siHay). Guardián fusionSigueALaPersona. */
 export async function datosDeCuenta(cuenta: string, c?: PoolClient): Promise<Consulta[]> {
   const M = await mapa(c), refs = await columnasDePersona(c);
+  const qf = `select f.id::text from fusionadas_en($1::uuid) f order by f.nivel, f.id`;
+  const fusionadas = (c ? await c.query<{ id: string }>(qf, [cuenta]) : await db().query<{ id: string }>(qf, [cuenta])).rows.map((x) => x.id);
   const out: Consulta[] = [];
-  for (const f of M) {
-    if (!f.exporta || f.rol !== "persona") continue;
-    // Solo sus filas: la columna de la persona es su id. De OTRA persona no sale nada (sus columnas se quitan).
-    const fuera = new Set([...(refs.get(f.tabla) ?? [])].filter((x) => x !== f.columna));
-    if (f.tabla === "users") fuera.add("merged_into");
-    out.push({ nombre: f.exporta, sql: `select *${banderasDeNotas(f.tabla)} from ${ident(f.tabla)} where ${ident(f.columna)} = $1::uuid order by ${await ordenDe(f.tabla, c)}`, args: [cuenta], fuera, tabla: f.tabla });
+  for (const [i, k] of [cuenta, ...fusionadas].entries()) {
+    const pre = i ? `${FUSIONADA}${i}/` : "", siHay = i > 0;
+    for (const f of M) {
+      if (!f.exporta || f.rol !== "persona") continue;
+      // Solo sus filas: la columna de la persona es su id. De OTRA persona no sale nada (sus columnas se quitan).
+      const fuera = new Set([...(refs.get(f.tabla) ?? [])].filter((x) => x !== f.columna));
+      if (f.tabla === "users") fuera.add("merged_into");
+      out.push({ nombre: pre + f.exporta, sql: `select *${banderasDeNotas(f.tabla)} from ${ident(f.tabla)} where ${ident(f.columna)} = $1::uuid order by ${await ordenDe(f.tabla, c)}`, args: [k], fuera, tabla: f.tabla, siHay });
+    }
+    // Sus sanciones (el equipo las pone con target = su cuenta): qué, por qué y hasta cuándo; nunca quién del equipo ni sus notas.
+    out.push({ nombre: pre + "sanciones", sql: `select kind as tipo, reason as motivo, starts_at as desde, ends_at as hasta, lifted_at as levantada from sanctions where target_kind = 'user' and target_id = $1::text order by starts_at, id`, args: [k], fuera: new Set(), siHay });
   }
-  // Sus sanciones (el equipo las pone con target = su cuenta): qué, por qué y hasta cuándo; nunca quién del equipo ni sus notas.
-  out.push({ nombre: "sanciones", sql: `select kind as tipo, reason as motivo, starts_at as desde, ends_at as hasta, lifted_at as levantada from sanctions where target_kind = 'user' and target_id = $1::text order by starts_at, id`, args: [cuenta], fuera: new Set() });
   return out;
 }
 
@@ -183,6 +197,11 @@ const LEEME = (negocio: boolean, archivos: Map<string, Seccion>) => [
   `ES · Cada parte trae hasta ${PARTE.toLocaleString("en-US")} filas: si un archivo tiene más, va en varias (operaciones-1.csv, operaciones-2.csv…), en orden.`,
   `EN · Each part holds up to ${PARTE.toLocaleString("en-US")} rows: a file with more comes in several (operaciones-1.csv, operaciones-2.csv…), in order.`,
   "",
+  // 29 nov · Lo de las cuentas fusionadas en la persona, cada una en su carpeta (solo si hay alguna).
+  ...([...archivos.keys()].some((k) => k.startsWith(FUSIONADA)) ? [
+    `ES · ${FUSIONADA}1/, ${FUSIONADA}2/…: lo que quedó en tus otras cuentas, las que To'Latino fusionó en esta (por ejemplo, cuando cambiaste de número). Solo vienen las partes que traen algo.`,
+    `EN · ${FUSIONADA}1/, ${FUSIONADA}2/…: what stayed on your other accounts, the ones To'Latino merged into this one (for example, when you changed your number). Only the parts with something in them are included.`,
+    ""] : []),
   ...[...archivos].map(([k, v]) => `${k}: ${v.filas}${v.partes > 1 ? ` (${v.partes} partes / parts)` : ""}${v.fuera ? ` · ${v.fuera} más no caben: pídelas a Soporte / ${v.fuera} more did not fit: ask Support` : ""}`),
   "",
 ].join("\r\n");
@@ -221,6 +240,8 @@ export async function armarZip(consultas: Consulta[], negocio: boolean, c?: Pool
         }
       }
       if (actual.length) await cerrar(actual);
+      // 29 nov · Una parte de una cuenta fusionada sin nada: ni archivo ni línea en el LEEME (siHay).
+      if (q.siHay && !s.filas && !s.fuera) { p1 = null; actual = []; continue; }
       if (s.partes <= 1) await poner(`${q.nombre}.json`, `${q.nombre}.csv`, (p1 as Fila[] | null) ?? []);
       p1 = null; actual = [];
       secciones.set(q.nombre, s);

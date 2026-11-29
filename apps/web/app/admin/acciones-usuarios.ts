@@ -9,7 +9,7 @@ import { auditar, staff, type Accion, type Staff } from "@/lib/admin";
 import { dispositivo } from "@/lib/cuenta";
 import { tx } from "@/lib/db";
 import { ORDEN_SANCIONES, SANCIONES, type Sancion } from "@/lib/sanciones";
-import { aplicarSancion, avisarSancion } from "@/lib/apelaciones";
+import { aplicarSancion, avisarSancion, textoSiNoAplica } from "@/lib/apelaciones";
 import type { ResAdm } from "./acciones-colas";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
@@ -41,9 +41,11 @@ async function hacer(id: unknown, permisos: Accion[], motivo: unknown, fn: (c: P
   const r = await tx(async (c) => {
     const u = await persona(c, s, id);
     if (!u) return "Esa persona no existe.";
+    // 29 nov · Una cuenta fusionada (con el candado de persona(): una fusión a la vez espera o ya se ve): lo de aquí se hace en la que quedó.
+    if (!opc.borrada && u.status === "merged") return "Esta cuenta se fusionó con otra: hazlo en la que quedó (Privacidad › Fusionar cuentas la enlaza).";
     if (!opc.borrada && BORRADA.includes(u.status)) return "Esta cuenta está borrada.";
     return fn(c, s, u, m);
-  });
+  }).catch(textoSiNoAplica); // 29 nov · aplicarSancion sobre una cuenta fusionada: el texto claro y la transacción entera se deshace.
   if (r) return no(r);
   if (!opc.sinRevalidar) listo(id);
   return { ok: true, mensaje: ok };
