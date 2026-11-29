@@ -247,19 +247,43 @@ export async function terminarCobroPlan(a: import("./cobro-fuera").Intencion): P
     `select o.number as num, s.user_id::text as uid, o.details#>>'{svc,es}' as plan, coalesce(nullif(o.details#>>'{svc,en}', ''), o.details#>>'{svc,es}') as plan_en, s.status as st, s.next_charge_on::text as next from plan_subscriptions s join operations o on o.id = s.operation_id where s.id = $1::bigint`, [a.ref])).rows[0];
   if (!p0) return false;
   const p = { ...p0, plan: { es: p0.plan, en: p0.plan_en } as Bi };
-  // El plan se canceló, se pausó o su período se movió mientras el cobro iba en camino: si nunca se mandó, se suelta; si se mandó y Stripe cobró, el pago
-  // queda en el libro y el equipo de dinero decide si se devuelve (offsession_unapplied). Nunca se aplica a otro período.
-  if (p.st !== "active" || p.next !== d.next) {
-    return CF.noAplica(a, "plan_cambio", { es: `el plan ${p.num} ya no esperaba ese cobro (${p.st}, próximo cobro ${p.next ?? "ninguno"}).`, en: `plan ${p.num} no longer expected that charge (${p.st}, next charge ${p.next ?? "none"}).` },
-      (c, r) => pagoDelPlan(c, a, r.pi, null, null, false));
-  }
+  const espera = p.st === "active" && p.next === d.next;
   let aplicado = false;
-  const r = await CF.terminarCobro(a, async (c, h) => {
+  const cierre = async (c: PoolClient, h: { pi: string; marca: string | null; l4: string | null }) => {
     const u = await c.query(`update plan_subscriptions set charges_ok = charges_ok + 1, next_charge_on = $2::date, fail_count = 0, retry_on = null, updated_at = now() where id = $1::bigint and next_charge_on = $3::date and status = 'active'`,
       [a.ref, mesSiguiente(d.next, d.day), d.next]);
     aplicado = !!u.rowCount;
     await pagoDelPlan(c, a, h.pi, h.marca, h.l4, aplicado);
-  });
+  };
+  // 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · Si el banco pide autenticar el cobro del mes, la verificación queda a nombre de
+  // quien paga (kind 'plan' con la operación del plan; VERIFICAR_FUERA_MIN: nadie está delante) y le llega plan_verify con el enlace a la hoja, una vez por
+  // verificación (esperaPlan); el cobro sigue en camino mientras tanto (el plan no cambia: ni fallo ni reintento). Antes contaba como un «no» del banco. El
+  // siguiente barrido, la hoja, el webhook y el vencimiento leen ESA verificación (verifCobro) y lo que dice Stripe (cobroDelBanco) antes de volver a la
+  // pasarela: confirmada, el mes se cierra por el MISMO cierre; si no la confirma (rechazada o vencida, su intento ya cancelado en Stripe), cuenta como un
+  // cobro que no pasó (reintento a los 2 y 4 días; al tercero, pausa), una vez (quien rechaza la intención), con el aviso que dice eso (plan_sin_verificar).
+  const VC = await CF.verifCobro(a.idem);
+  let r: import("./cobro-fuera").Cobrado;
+  if (VC) {
+    const q = await CF.cobroDelBanco(VC, { que: { es: `Cobro del plan ${p.num} que el cliente no confirmó con su banco`, en: `Plan ${p.num} charge the customer did not confirm with their bank` }, monto: a.monto, persona: a.payer, negocio: a.negocio, ciudad: a.ciudad,
+      cerrada: { es: "Cerrada sola: el cliente confirmó el cobro del plan con su banco en ese momento; el plan siguió con ese cobro.", en: "Closed by itself: the customer confirmed the plan charge with their bank at that moment; the plan continued with that charge." } }, !espera);
+    if (q.e === "espera") { await esperaPlan(a, p, VC); return false; }
+    if (q.e === "calla") return false;
+    await CF.cerrarVerif(VC.pi, q.e === "hecho");
+    if (q.e === "no") {
+      if ((await CF.rechazarSinCobro(a.id, "plan_sin_verificar")) && espera) await rechazoPlan(a.ref, a.op!, p.num, p.uid, true);
+      return false;
+    }
+    r = await CF.cerrarConfirmado(a, q, cierre);
+  } else {
+    // El plan se canceló, se pausó o su período se movió mientras el cobro iba en camino: si nunca se mandó, se suelta; si se mandó y Stripe cobró, el pago
+    // queda en el libro y el equipo de dinero decide si se devuelve (offsession_unapplied). Nunca se aplica a otro período.
+    if (!espera) {
+      return CF.noAplica(a, "plan_cambio", { es: `el plan ${p.num} ya no esperaba ese cobro (${p.st}, próximo cobro ${p.next ?? "ninguno"}).`, en: `plan ${p.num} no longer expected that charge (${p.st}, next charge ${p.next ?? "none"}).` },
+        (c, h) => pagoDelPlan(c, a, h.pi, null, null, false));
+    }
+    r = await CF.terminarCobro(a, cierre, { verif: { usuario: { id: a.payer, negocio: a.negocio, ciudad: a.ciudad }, op: a.op!, base: `${a.idem}-cobro`, kind: "plan", que: "plan", minutos: CF.VERIFICAR_FUERA_MIN } });
+    if (!r.ok && !r.enCamino && r.verificar) { await esperaPlan(a, p, r.verificar); return false; }
+  }
   if (r.ok) {
     // 9t5 · «Ya cobrado»: si el plan TODAVÍA espera ese mismo período, se pone al día (ver periodoYaPagado); nunca se cobra otra vez.
     if (r.ya) { await periodoYaPagado(a); return true; }
@@ -270,6 +294,28 @@ export async function terminarCobroPlan(a: import("./cobro-fuera").Intencion): P
   if (r.enCamino) return false;
   await rechazoPlan(a.ref, a.op!, p.num, p.uid);
   return false;
+}
+/* 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · El cobro del mes que el banco pide autenticar: el aviso plan_verify con el enlace a la
+   hoja sale UNA vez por verificación (su evento verify_requested en la operación del plan, con el candado por intento: cobro-fuera › verificacionNueva); si
+   el primero se cortó antes de avisar, el siguiente barrido lo manda (el candado y el evento lo dejan en uno). */
+async function esperaPlan(a: import("./cobro-fuera").Intencion, p: { num: string; uid: string; plan: Bi }, v: { pi: string; vence: string }): Promise<void> {
+  const CF = await import("./cobro-fuera");
+  if (await CF.verificacionNueva(a.op!, v.pi, { es: `El banco pidió que el cliente confirme el cobro del plan de ${money(a.monto)}: se le mandó el aviso con el enlace`, en: `The bank asked the customer to confirm the ${money(a.monto)} plan charge: the notice with the link was sent` }))
+    await (await import("./avisos")).avisar(p.uid, "plan_verify", { plan: p.plan, monto: money(a.monto), horas: CF.horasDe(v.vence) }, { href: `/pago/verificar?pi=${encodeURIComponent(v.pi)}`, ref: ["plan", p.num] });
+}
+/* 29 nov (LAUNCH 9q) · Después de la verificación del cobro del mes (confirmada, rechazada o vencida; desde la hoja, el webhook o el barrido): el plan sigue
+   por su mismo cierre (terminarCobroPlan), que lee la verificación y no la repite. Quien llega segundo encuentra la intención ya cerrada. Si su intención ya
+   no espera y la verificación sigue pendiente (no pasa: el cierre la anota antes), se cierra sola mirando a Stripe (cobro-fuera › verificacionHuerfana). */
+export async function trasVerificacionPlan(pi: string): Promise<void> {
+  const v = (await db().query<{ base: string; st: string }>(`select base_idem as base, status as st from payment_actions where pi = $1::text and kind = 'plan'`, [pi])).rows[0];
+  if (!v || !v.base.endsWith("-cobro")) return;
+  const idem = v.base.slice(0, -"-cobro".length), CF = await import("./cobro-fuera");
+  const id = (await db().query<{ id: string }>(`select id::text from offsession_charges where kind = 'plan' and idem_key = $1 and status = 'pending'`, [idem])).rows[0]?.id;
+  const a = id ? await CF.intencion(id) : null;
+  if (a?.st === "pending") await terminarCobroPlan(a);
+  else if (v.st === "pendiente") await CF.verificacionHuerfana(pi, idem, (b) => ({ que: { es: `Cobro del plan (${b.idem}) que el cliente confirmó cuando ya no se esperaba`, en: `Plan charge (${b.idem}) the customer confirmed when it was no longer expected` },
+    monto: b.monto, persona: b.payer, negocio: b.negocio, ciudad: b.ciudad, cerrada: { es: "Cerrada sola: el cliente confirmó el cobro del plan con su banco en ese momento.", en: "Closed by itself: the customer confirmed the plan charge with their bank at that moment." },
+    detalle: { es: `el cliente confirmó con su banco el cobro del plan cuando ese cobro ya no se esperaba (${b.st}).`, en: `the customer confirmed the plan charge with their bank when that charge was no longer expected (${b.st}).` } }));
 }
 /* 9t5 · El cobro de ESTE período ya está hecho (la intención de su propósito, 'done') y el plan sigue esperándolo (activo, el mismo next_charge_on): en el
    flujo normal no pasa (el cierre marca hecho y avanza en la misma transacción); si pasa (un arreglo a mano, un fallo), antes era mudo y el plan quedaba
@@ -300,18 +346,27 @@ async function pagoDelPlan(c: PoolClient, a: import("./cobro-fuera").Intencion, 
     ? { es: `Cobro ${seq} del plan: ${money(a.monto)}`, en: `Plan charge ${seq}: ${money(a.monto)}` }
     : { es: `Cobro del plan de ${money(a.monto)} que llegó cuando el plan ya había cambiado: lo revisa To'Latino`, en: `Plan charge of ${money(a.monto)} that arrived after the plan changed: To'Latino reviews it` })]);
 }
-/* Un «no» del banco: reintento a los 2 y 4 días; al tercero, el plan queda en pausa (sin visita) hasta que cambie la tarjeta. */
-async function rechazoPlan(subId: string, op: string, num: string, uid: string) {
+/* Un «no» del banco: reintento a los 2 y 4 días; al tercero, el plan queda en pausa (sin visita) hasta que cambie la tarjeta.
+   29 nov (LAUNCH 9q) · sinVerificar: el cobro no pasó porque el cliente no lo confirmó con su banco (la verificación venció o la rechazó): cuenta igual que
+   un «no» (el calendario de reintentos y la pausa), pero la línea de tiempo y el aviso dicen eso (plan_sin_verificar, con lo que sigue: el día del
+   reintento o la pausa), no «tu banco rechazó». */
+async function rechazoPlan(subId: string, op: string, num: string, uid: string, sinVerificar = false) {
   const p0 = (await db().query<{ plan: string; plan_en: string }>(`select o.details#>>'{svc,es}' as plan, coalesce(nullif(o.details#>>'{svc,en}', ''), o.details#>>'{svc,es}') as plan_en from operations o where o.id = $1::bigint`, [op])).rows[0];
   const p = p0 ? { plan: { es: p0.plan, en: p0.plan_en } as Bi } : undefined;
-  const u = (await db().query<{ fails: number; pausa: boolean }>(
+  const u = (await db().query<{ fails: number; pausa: boolean; retry: string | null }>(
     `update plan_subscriptions s set fail_count = s.fail_count + 1, retry_on = case when s.fail_count + 1 >= 3 then null else (now() at time zone ci.timezone)::date + 2 end,
             status = case when s.fail_count + 1 >= 3 then 'paused' else s.status end, paused_until = null, updated_at = now()
-       from cities ci where ci.id = s.city_id and s.id = $1::bigint and s.status = 'active' returning s.fail_count as fails, s.status = 'paused' as pausa`, [subId])).rows[0];
+       from cities ci where ci.id = s.city_id and s.id = $1::bigint and s.status = 'active' returning s.fail_count as fails, s.status = 'paused' as pausa, s.retry_on::text as retry`, [subId])).rows[0];
   if (!u) return;
-  await db().query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'payment_failed', 'system', $2::jsonb)`, [op, JSON.stringify(u.pausa ? { es: "El banco rechazó el cobro 3 veces: plan en pausa", en: "The bank declined 3 times: plan paused" } : { es: `El banco rechazó el cobro (intento ${u.fails})`, en: `The bank declined the charge (attempt ${u.fails})` })]);
+  await db().query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'payment_failed', 'system', $2::jsonb)`, [op, JSON.stringify(sinVerificar
+    ? (u.pausa ? { es: "El cliente no confirmó el cobro con su banco: tercer cobro que no pasa, plan en pausa", en: "The customer did not confirm the charge with their bank: third charge that did not go through, plan paused" }
+      : { es: `El cliente no confirmó el cobro con su banco (intento ${u.fails})`, en: `The customer did not confirm the charge with their bank (attempt ${u.fails})` })
+    : u.pausa ? { es: "El banco rechazó el cobro 3 veces: plan en pausa", en: "The bank declined 3 times: plan paused" } : { es: `El banco rechazó el cobro (intento ${u.fails})`, en: `The bank declined the charge (attempt ${u.fails})` })]);
   if (u.pausa) await db().query(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now(), cancel_reason = 'plan_pausa' where kind = 'appointment' and details->>'plan' = $1 and status = 'confirmed' and scheduled_at > now()`, [num]);
-  await (await import("./avisos")).avisar(uid, "plan_fallo", { plan: p?.plan ?? "" }, { href: `/plan/${num}`, ref: ["plan", num] });
+  if (sinVerificar) await (await import("./avisos")).avisar(uid, "plan_sin_verificar", { plan: p?.plan ?? "", sigue: u.pausa || !u.retry
+    ? { es: "Tu plan quedó en pausa: cambia la tarjeta en tu plan para seguir.", en: "Your plan is paused: change the card in your plan to continue." }
+    : { es: `Lo intentamos otra vez el ${diaMes(u.retry).es}; si quieres, cambia la tarjeta en tu plan.`, en: `We try again on ${diaMes(u.retry).en}; if you want, change the card in your plan.` } }, { href: `/plan/${num}`, ref: ["plan", num] });
+  else await (await import("./avisos")).avisar(uid, "plan_fallo", { plan: p?.plan ?? "" }, { href: `/plan/${num}`, ref: ["plan", num] });
 }
 
 /* ── La persona: saltar la próxima, pausar un mes, reanudar, cancelar, cambiar la tarjeta ── */
@@ -375,6 +430,12 @@ export type PlanVista = {
   svc: Bi; precio: number; inc: Bi[]; dow: number; nth: number; win: number; meses: number[] | null; casa: string | null; nota: string | null; acceso: string | null;
   proximas: { fecha: string; cita: string | null }[]; cobros: { seq: number; monto: number; at: string }[]; proxCobro: string | null; fallos: number; reintento: string | null;
   tarjeta: string | null; empezo: string; visitas: number; cancelado: string | null;
+  /* 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · El cobro del mes esperando que confirme con su banco: el intento (solo quien paga ve
+     su plan), los minutos que le quedan y cuánto es. */
+  banco: { pi: string; min: number; monto: number } | null;
+  /* 29 nov (LAUNCH 9q) · Por qué no pasó el último cobro que no pasó: el cliente no lo confirmó con su banco (sinVerificar) o el banco lo rechazó (lo demás).
+     La pantalla lo dice como pasó. */
+  sinVerificar: boolean;
 };
 export async function planVista(userId: string, numero: string): Promise<PlanVista | null> {
   if (!NUM.test(numero)) return null;
@@ -385,7 +446,10 @@ export async function planVista(userId: string, numero: string): Promise<PlanVis
             i.name as svc, s.price_cents as precio, coalesce(i.svc_attrs->'inc', '[]'::jsonb) as inc, s.dow, s.nth, s.window_m as win, s.visit_months as meses, o.details#>>'{casa,dir}' as casa,
             s.note as nota, s.access as acceso, s.next_visit_on::text as next, s.next_charge_on::text as "proxCobro", s.fail_count as fallos, s.retry_on::text as reintento,
             (select upper(coalesce(pm.brand, '')) || ' ·· ' || pm.last4 from payment_methods pm where pm.stripe_pm_id = s.payment_method limit 1) as tarjeta,
-            to_char(s.created_at at time zone ci.timezone, 'FMHH12:MI AM') as empezo, (select count(*)::int from operations v where v.kind = 'appointment' and v.details->>'plan' = o.number and v.status = 'done') as visitas, s.cancelled_at::text as cancelado, ci.timezone as tz
+            to_char(s.created_at at time zone ci.timezone, 'FMHH12:MI AM') as empezo, (select count(*)::int from operations v where v.kind = 'appointment' and v.details->>'plan' = o.number and v.status = 'done') as visitas, s.cancelled_at::text as cancelado, ci.timezone as tz,
+            (select jsonb_build_object('pi', pa.pi, 'min', greatest(1, ceil(extract(epoch from pa.expires_at - now()) / 60))::int, 'monto', pa.amount_cents) from payment_actions pa
+              where pa.operation_id = s.operation_id and pa.kind = 'plan' and pa.status = 'pendiente' and pa.expires_at > now() order by pa.created_at desc limit 1) as banco,
+            coalesce((select q.last_error = 'plan_sin_verificar' from offsession_charges q where q.kind = 'plan' and q.ref_id = s.id::text and q.status = 'failed' order by q.id desc limit 1), false) as "sinVerificar"
        from plan_subscriptions s join operations o on o.id = s.operation_id join businesses b on b.id = s.business_id join items i on i.id = s.item_id join cities ci on ci.id = s.city_id
       where s.user_id = $1 and o.number = $2`, [userId, numero])).rows[0];
   if (!p) return null;

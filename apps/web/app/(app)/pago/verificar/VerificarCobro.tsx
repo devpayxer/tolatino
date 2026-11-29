@@ -4,7 +4,10 @@
    27 nov (LAUNCH 9q) · También el depósito de una renta al recogerla (rentaNum): hecho → la renta sigue sola; vencida o rechazada → no se cobró nada y en
    tu renta se cambia la tarjeta. El botón lleva a tu renta.
    28 nov (LAUNCH 9q) · Y el COBRO de la renta (v.cobro): hecho → la renta quedó cobrada y te la entregan. Si al confirmar el depósito el banco pide también el
-   cobro de la renta, la hoja sigue con esa verificación (la misma página con su enlace: siguiente). */
+   cobro de la renta, la hoja sigue con esa verificación (la misma página con su enlace: siguiente).
+   29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · v.que: «un día más» (si el cliente cerró la hoja y abre la renta), los días tarde (el
+   aviso renta_verify_tarde) y el mes del plan del Hogar (el aviso plan_verify; planNum: el botón lleva a tu plan). Cada uno dice lo que pasa si no lo
+   confirma: «un día más», la fecha no cambia; los días tarde, se arreglan en el local; el plan, te avisamos lo que sigue. */
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType } from "react";
@@ -14,12 +17,21 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const { Button } = UI as unknown as Record<"Button", ComponentType<any>>;
-export function VerificarCobro({ es, v, estado, negocio, rentaNum, modo, pk }: { es: boolean; v: VerificarT; estado: string; negocio: string | null; rentaNum: string | null; modo: ModoTarjeta; pk: string | null }) {
+export function VerificarCobro({ es, v, estado, negocio, rentaNum, planNum, modo, pk }: { es: boolean; v: VerificarT; estado: string; negocio: string | null; rentaNum: string | null; planNum: string | null; modo: ModoTarjeta; pk: string | null }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [abierta, setAbierta] = useState(estado === "pendiente"), [listo, setListo] = useState(estado === "verificada");
-  const plan = rentaNum ? `/renta/${rentaNum}` : negocio ? `/panel/${negocio}/cobros/plan` : "/cuenta";
-  const t = rentaNum && v.cobro ? (listo ? [E2("Listo: tu banco lo confirmó", "Done: your bank confirmed it"), E2("La renta quedó cobrada: ya te la pueden entregar. Te llega el aviso.", "The rent is charged: they can hand it to you now. You will get the notice.")]
+  const plan = rentaNum ? `/renta/${rentaNum}` : planNum ? `/plan/${planNum}` : negocio ? `/panel/${negocio}/cobros/plan` : "/cuenta";
+  const t = rentaNum && v.que === "dia" ? (listo ? [E2("Listo: tu banco lo confirmó", "Done: your bank confirmed it"), E2("Te la quedas un día más: la nueva fecha para devolverla está en tu renta.", "You keep it one more day: the new return date is in your rental.")]
+    : estado === "pendiente" ? [E2("Tu banco pide confirmar el día de más", "Your bank asks you to confirm the extra day"), E2("Para quedarte la renta un día más, confírmalo con tu banco. Si no lo confirmas, no se cobra nada y la fecha de devolver no cambia.", "To keep the rental one more day, confirm it with your bank. If you do not, nothing is charged and the return date does not change.")]
+    : [E2("Esta confirmación ya no sirve", "This confirmation is no longer valid"), E2("Venció o tu banco la rechazó. No se cobró nada y la fecha de devolver no cambia: si la quieres un día más, vuelve a pedirlo en tu renta.", "It expired or your bank declined it. Nothing was charged and the return date does not change: if you want it one more day, ask again in your rental.")])
+    : rentaNum && v.que === "tarde" ? (listo ? [E2("Listo: tu banco lo confirmó", "Done: your bank confirmed it"), E2("El cobro de los días tarde quedó hecho. Te llega el aviso.", "The late-days charge went through. You will get the notice.")]
+    : estado === "pendiente" ? [E2("Tu banco pide confirmar el cobro de los días tarde", "Your bank asks you to confirm the late-days charge"), E2("Devolviste la renta después del día de devolver y el negocio cobra los días tarde en tu tarjeta. Confírmalo con tu banco; si no, no se cobra nada y se arregla en el local.", "You returned the rental after the return day and the business charges the late days to your card. Confirm it with your bank; otherwise nothing is charged and it is settled in person.")]
+    : [E2("Esta confirmación ya no sirve", "This confirmation is no longer valid"), E2("Venció o tu banco la rechazó. No se cobró nada: los días tarde se arreglan en el local.", "It expired or your bank declined it. Nothing was charged: the late days are settled in person.")])
+    : planNum ? (listo ? [E2("Listo: tu banco lo confirmó", "Done: your bank confirmed it"), E2("El cobro de tu plan quedó hecho y tu plan sigue. Te llega el aviso.", "Your plan charge went through and your plan continues. You will get the notice.")]
+    : estado === "pendiente" ? [E2("Tu banco pide confirmar el cobro de tu plan", "Your bank asks you to confirm your plan charge"), E2("Confírmalo con tu banco para que el cobro del mes quede hecho. Si no lo confirmas, no se cobra nada y te avisamos lo que sigue con tu plan.", "Confirm it with your bank so this month's charge goes through. If you do not, nothing is charged and we let you know what happens next with your plan.")]
+    : [E2("Esta confirmación ya no sirve", "This confirmation is no longer valid"), E2("Venció o tu banco la rechazó. No se cobró nada; en tu plan ves lo que sigue y puedes cambiar la tarjeta.", "It expired or your bank declined it. Nothing was charged; your plan shows what happens next and you can change the card.")])
+    : rentaNum && v.cobro ? (listo ? [E2("Listo: tu banco lo confirmó", "Done: your bank confirmed it"), E2("La renta quedó cobrada: ya te la pueden entregar. Te llega el aviso.", "The rent is charged: they can hand it to you now. You will get the notice.")]
     : estado === "pendiente" ? [E2("Tu banco pide confirmar el cobro de la renta", "Your bank asks you to confirm the rent charge"), E2("Para entregarte la renta, el negocio cobra la renta en tu tarjeta. Confírmalo con tu banco para que quede cobrada.", "To hand you the rental, the business charges the rent to your card. Confirm it with your bank so it goes through.")]
     : [E2("Esta confirmación ya no sirve", "This confirmation is no longer valid"), E2("Venció o tu banco la rechazó. No se cobró nada y la renta sigue apartada: cambia la tarjeta en tu renta y avísale al negocio.", "It expired or your bank declined it. Nothing was charged and the rental stays on hold: change the card in your rental and let the business know.")])
     : rentaNum ? (listo ? [E2("Listo: tu banco lo confirmó", "Done: your bank confirmed it"), E2("El depósito quedó retenido y seguimos con tu renta: te avisamos en cuanto quede cobrada y te la puedan entregar.", "The deposit is held and we continue with your rental: we will let you know as soon as it is charged and they can hand it to you.")]
@@ -36,7 +48,7 @@ export function VerificarCobro({ es, v, estado, negocio, rentaNum, modo, pk }: {
       <p className="text-pretty text-[14px] font-medium leading-[1.55] text-ink/70">{t[1]}</p>
       <div className="flex flex-col gap-2.5">
         {!listo && !abierta && estado === "pendiente" && <Button variant="primary" block onClick={() => setAbierta(true)}>{E2("Confirmar con mi banco", "Confirm with my bank")}</Button>}
-        <Button variant="secondary" block onClick={() => router.push(plan)}>{rentaNum ? E2("Ir a mi renta", "Go to my rental") : negocio ? E2("Ir a mi plan", "Go to my plan") : E2("Ir a mi cuenta", "Go to my account")}</Button>
+        <Button variant="secondary" block onClick={() => router.push(plan)}>{rentaNum ? E2("Ir a mi renta", "Go to my rental") : planNum || negocio ? E2("Ir a mi plan", "Go to my plan") : E2("Ir a mi cuenta", "Go to my account")}</Button>
       </div>
     </main>
     {abierta && !listo && <Verificacion es={es} v={v} modo={modo} pk={pk} onCerrar={() => setAbierta(false)} onListo={(sig) => { setAbierta(false); if (sig) { router.push(`/pago/verificar?pi=${encodeURIComponent(sig)}`); return; } setListo(true); router.refresh(); }} />}

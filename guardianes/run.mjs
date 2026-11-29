@@ -10903,7 +10903,9 @@ const guardianes = {
     { const iV = cft.search(/if \("verificar" in r && r\.verificar && r\.pi\) \{/), iF = cft.search(/set status = 'failed', attempts/);
       if (iV < 0 || iF < iV || !/cobrarFuera\(\{[^\n]*\n[^\n]*\.\.\.\(o\.verif \? \{ usuario: o\.verif\.usuario,/.test(cft)) falla(G, CFU, 0, "un cobro fuera de sesión que el banco pide autenticar, con la verificación a nombre de quien paga, sigue en camino: no se marca rechazado"); }
     if (existsSync(RE)) {
-      const re = sinComent(RE), tr = cuerpoFn(re, "terminarCobroRenta"), eb = cuerpoFn(re, "esperaBanco"), cb = cuerpoFn(re, "cobroDelBanco"), nc = cuerpoFn(re, "noConfirmoCobro");
+      // 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · cobroDelBanco vive en cobro-fuera (lo comparten la renta al recoger, «un día
+      // más», los días tarde y el plan del Hogar); el de rentas solo lo llama con su texto.
+      const re = sinComent(RE), tr = cuerpoFn(re, "terminarCobroRenta"), eb = cuerpoFn(re, "esperaBanco"), cb = cuerpoFn(existsSync(CFU) ? sinComent(CFU) : "", "cobroDelBanco"), nc = cuerpoFn(re, "noConfirmoCobro");
       const iVC = tr.search(/const VC = await verifCobro\(a\.idem\);/), iT = tr.search(/await CF\.terminarCobro\(a, cierreRecoger\(/), iDep = tr.search(/const V = await verifDeposito\(/);
       if (iVC < 0 || iT < iVC || iDep < iVC || !/if \(VC\) \{\s*const q = await cobroDelBanco\(x, a\.monto, VC\);\s*if \(q\.e === "espera"\) return esperaBanco\(x, a, VC, true, desdeBarrido, "renta"\);/.test(tr))
         falla(G, RE, 0, "otro toque, el barrido, la hoja o el webhook leen la verificación del cobro de ESTA renta (verifCobro) antes de volver a la pasarela: Stripe contestaría lo mismo aunque el cliente ya lo hubiera confirmado");
@@ -10912,7 +10914,7 @@ const guardianes = {
       if (!/if \(!r\.ok && !r\.enCamino && r\.verificar\) return esperaBanco\(x, a, r\.verificar, true, desdeBarrido, "renta"\);\s*return trasRecoger\(/.test(tr)) falla(G, RE, 0, "cuando el banco pide autenticar el cobro de la renta, se espera la verificación del cliente con el aviso (esperaBanco «renta») ANTES de soltar el depósito o pedir otra tarjeta");
       if (!/else await av\.avisar\(x\.uid, "renta_verify_cobro",[^\n]*href: `\/pago\/verificar\?pi=\$\{encodeURIComponent\(v\.pi\)\}`/.test(eb)) falla(G, RE, 0, "el aviso renta_verify_cobro lleva el enlace a la hoja (una vez por verificación del cobro de la renta, con su evento y su candado)");
       if (!/const s = await pasarela\.intento\(V\.pi\);/.test(cb) || !/if \(s\.estado === "succeeded"\) return \{ e: "hecho"/.test(cb) || !/const sd = await soltarSuelta\(V\.pi,/.test(cb) || !/if \(sd\.e === "cobrada"\) \{/.test(cb) || !/if \(sd\.e !== "liberada"\) return \{ e: "calla" \};/.test(cb))
-        falla(G, RE, 0, "lo que pasó con el cobro de la renta se mira en Stripe (cobrado = la renta sigue) y su intento se cancela ANTES de decir que no (si al cancelarlo ya estaba cobrado, es un sí)");
+        falla(G, CFU, 0, "lo que pasó con el cobro de la renta se mira en Stripe (cobrado = la renta sigue) y su intento se cancela ANTES de decir que no (si al cancelarlo ya estaba cobrado, es un sí)");
       const iR = nc.search(/if \(!\(await CF\.rechazarSinCobro\(a\.id, [^)]*\)\)\) return no\(/), iSD = nc.search(/CF\.soltarDepositoDe\(a\.id, a\.hold,/), iF = nc.search(/falloRecoger\(/);
       if (iR < 0 || iSD < iR || iF < iR) falla(G, RE, 0, "el depósito de la renta cuyo cobro no se confirmó se suelta UNA vez: solo quien cierra la intención (rechazarSinCobro) lo suelta y aplica falloRecoger");
     }
@@ -11074,7 +11076,7 @@ const guardianes = {
       const iUp = rc.indexOf("await c.query(`update rentals set payment_method = $2, card_failed = false, updated_at = now() where id = $1::bigint`, [x.rid, pm]);"), iFin = iUp < 0 ? -1 : rc.indexOf("\n    });", iUp);
       if (iTx < 0 || iRl < iTx || !rc.includes("if (antes) await av.avisarNegocio(") || /if \(x\.cardFailed\)/.test(rc) || iUp < iRl || iFin < iUp || (rc.match(/update rentals set payment_method/g) ?? []).length !== 1)
         falla(G, RE, 0, "(a) el cambio de tarjeta del cliente lee si no había pasado con la renta tomada (for update) y la cambia en ESA transacción: si pedirTarjeta la marcó en ese instante, el negocio recibe el «cambió la tarjeta» que se le prometió");
-      if (iAd < iRl || iPe < iAd || iOc < iAd || iHr < iAd || iBa < iPe || iCm < iBa || iUp < iCm || !rc.includes('if (antes === "banco") return no(') || !rc.includes('if (antes === "camino") return no(CAMINO_OTRO.es, CAMINO_OTRO.en);'))
+      if (iAd < iRl || iPe < iAd || iOc < iAd || iHr < iAd || iBa < iPe || iCm < iBa || iUp < iCm || !rc.includes('if (antes === "banco") return no(') || !rc.includes('if (antes === "camino") return caminoOtro(x.rid);'))
         falla(G, RE, 0, "(dinero) mientras un cobro o depósito de la renta va en camino o espera al banco, el servidor no deja cambiar la tarjeta (la renta tomada, el candado de los cobros de la renta y después lo que va en camino, en la misma transacción que la cambia): ese cobro saldría con la tarjeta anterior");
       const CO = "apps/web/lib/cobro-fuera.ts", an = cuerpoFn(existsSync(CO) ? sinComent(CO) : "", "anotarCobro");
       const iLk = an.indexOf("pg_advisory_xact_lock(hashtext('cobro-fuera:' || $1 || ':' || $2))"), iPm = an.indexOf('const pm = x.kind === "renta" ? (await k.query<{ pm: string | null }>(`select payment_method as pm from rentals where id = $1::bigint`, [x.ref])).rows[0]?.pm ?? x.pm : x.pm;');
@@ -11099,11 +11101,11 @@ const guardianes = {
         return null;
       };
       const llamadas = [...re.matchAll(/(?<!function )\bfalloRecoger\(/g)].map((m) => args(re, m.index + m[0].length - 1));
-      const sinAviso = llamadas.filter((a) => { const l = a.length === 4 ? ladoBarrido(a[3]) : null; return l === null || /^(null|undefined|void 0)$/.test(l); });
+      const sinAviso = llamadas.filter((a) => { const l = a.length >= 4 ? ladoBarrido(a[3]) : null; return l === null || /^(null|undefined|void 0)$/.test(l); });
       if (llamadas.length < 4 || sinAviso.length)
         falla(G, RE, 0, `(b) cada «no» del banco al recoger (falloRecoger) le dice al negocio lo que pasó cuando no tocó él (desdeBarrido ? <aviso> : null, nunca null del lado del barrido): ${sinAviso.length} sin eso`);
       const iQ = pt.indexOf("if (falta.length) {"), iCu = pt.indexOf("set card_ask_tries = card_ask_tries + 1, card_ask = case when $3::boolean then 'unsent' else card_ask end, card_ask_biz_told = card_ask_biz_told or $4::boolean");
-      if (!pt.includes("const lee = !barrido && !o.neg, que = !k.negocio || lee || k.sabe ? null : barrido ? negocioTarjeta(k.err) : o.neg!;") || iQ < 0 || iCu < iQ
+      if (!pt.includes("const lee = !barrido && !o.neg, que = !k.negocio || lee || k.sabe ? null : barrido ? negocioTarjeta(k.err, k.dep) : o.neg!;") || iQ < 0 || iCu < iQ
         || !pt.includes("where id = $1::bigint and card_ask = 'marked' and card_ask_tries = $2::int`, [id, k.n, ult, lee]") || (pt.match(/card_ask_biz_told =/g) ?? []).length !== 1
         || !/av\.avisarNegocio\(x\.biz, "biz_renta", \{ cliente: [^\n]*que: neg, /.test(pt) || !pt.includes("neg = que ? negocioDice(que, k.cambiada) : null"))
         falla(G, RE, 0, "(c) el negocio que tocó «La recogió» lo lee en la respuesta: si un aviso no quedó, que ya lo sabe (card_ask_biz_told) se anota en la MISMA sentencia que cuenta el intento (nunca sola ni antes), y el reintento del barrido no le manda el suyo (lo lee con la intención tomada)");
@@ -11126,9 +11128,87 @@ const guardianes = {
       }
       if (!vivo) falla(G, mata || M41, 0, "el disparador offsession_charges_tarjeta_dicho (0241) ya no está: una migración lo quita o lo apaga sin volver a crearlo o encenderlo en ella misma; sin él, «ya lo sabe» y «ya tenía otra tarjeta» quedan a mano");
     }
+    // 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión con cobrarFuera») · La CLASE «un cobro fuera de sesión de una persona que cuenta el
+    // banco que pide autenticar como un "no"» («Tu banco pide una verificación extra. Prueba con otra tarjeta»): «un día más», los días tarde de una renta y
+    // el mes del plan del Hogar seguían ahí después de la renta al recoger. Ahora todo cobrarFuera de rentas y planes va con quien paga y la base de su
+    // verificación (terminarCobro con `verif`), y cada flujo, antes de volver a la pasarela, lee ESA verificación (verifCobro) y lo que dice Stripe
+    // (cobroDelBanco, en cobro-fuera): «un día más» abre la hoja en la app (esperaDia → verificar; la pantalla vuelve a enviar con la MISMA clave); los
+    // días tarde y el plan mandan el aviso con el enlace una vez por verificación (verificacionNueva: el evento y el candado por intento); si no se confirma,
+    // su «no» una vez (quien rechaza la intención: rechazarSinCobro) y dicho como pasó. La verificación de quien no está vive VERIFICAR_FUERA_MIN, menos que
+    // HORAS_LLAVE (si no, la consulta a la pasarela la tomaría por «Stripe no contesta» y alertaría al equipo). Con la base: din9t4 (7). Al revés: alreves9n4.
+    {
+      const PLx = "apps/web/lib/planes.ts", RRx = "apps/web/lib/renovar-retencion.ts", UIx = "apps/web/app/(app)/renta/[num]/RentaEstado.tsx", HJ = "apps/web/app/(app)/pago/Verificacion.tsx", M43 = "packages/db/migrations/0243_3ds_en_los_demas_cobros_fuera.sql";
+      const re = existsSync(RE) ? sinComent(RE) : "", pl = existsSync(PLx) ? sinComent(PLx) : "", co = existsSync(CFU) ? sinComent(CFU) : "", tr = cuerpoFn(re, "terminarCobroRenta"), tp = cuerpoFn(pl, "terminarCobroPlan");
+      // Todo terminarCobro de una renta o del plan (nunca el de noAplica, que vive en cobro-fuera) ofrece verificar: con quien paga y la base «-cobro».
+      for (const [f, t] of [[RE, re], [PLx, pl]]) for (const m of t.matchAll(/CF\.terminarCobro\(/g)) {
+        const linea = t.slice(m.index, t.indexOf("\n", m.index));
+        if (!/\{ verif: \{ usuario: \{ id: [^}]*\}, op: [^,]+, base: `\$\{a\.idem\}-cobro`/.test(linea)) falla(G, f, t.slice(0, m.index).split("\n").length, "un cobro fuera de sesión de una persona va con quien paga y la base de su verificación (terminarCobro con verif): si el banco pide autenticarlo no es un «no» (prueba con otra tarjeta)");
+      }
+      // «Un día más»: la verificación de ESTA intención antes de la pasarela; la hoja en la app con la verificación (en sesión); el «no confirmó», una vez.
+      const iD = tr.indexOf('if (d.que === "dia") {'), dia = iD < 0 ? "" : tr.slice(iD, tr.indexOf("\n  }\n", iD)), iDV = dia.indexOf("const VC = await verifCobro(a.idem);"), iDT = dia.indexOf("CF.terminarCobro(a, cierre, { verif:");
+      if (iDV < 0 || iDT < iDV || !/que: "dia" \} \}\);\s*if \(!r\.ok && !r\.enCamino && r\.verificar\) return esperaDia\(a, r\.verificar, r\.verificar\.secreto\);/.test(dia) || !dia.includes('if (q.e === "espera") return esperaDia(a, VC, q.secreto);')
+        || !/if \(!\(await CF\.rechazarSinCobro\(a\.id, "dia_sin_verificar"\)\)\) return no\(/.test(dia) || !dia.includes("r = await CF.cerrarConfirmado(a, q, cierre);") || !/verificar: \{ pi: v\.pi, [^}]*renta: true, cobro: true, que: "dia" \}/.test(cuerpoFn(re, "esperaDia")))
+        falla(G, RE, 0, "«un día más» que el banco pide autenticar abre la hoja en la app (verificar, con la misma clave del toque) y otro toque, la hoja, el webhook y el barrido leen ESA verificación antes de volver a la pasarela; si no la confirma, no se cobró nada, una vez");
+      // Los días tarde: lo mismo, con el aviso y el enlace (nadie está mirando); la verificación vive VERIFICAR_FUERA_MIN.
+      const iT = tr.indexOf("const VT = await verifCobro(a.idem);"), iTT = tr.indexOf("CF.terminarCobro(a, cierreT, { verif:"), et = cuerpoFn(re, "esperaTarde");
+      if (iT < 0 || iTT < iT || !/que: "tarde", minutos: CF\.VERIFICAR_FUERA_MIN \} \}\);\s*if \(!r\.ok && !r\.enCamino && r\.verificar\) return esperaTarde\(x, a, r\.verificar, desdeBarrido\);/.test(tr)
+        || !tr.includes('if (q.e === "espera") return esperaTarde(x, a, VT, desdeBarrido);') || !/if \(!\(await CF\.rechazarSinCobro\(a\.id, "tarde_sin_verificar"\)\)\) return no\([^\n]*\n\s*return tardeSinCobrar\(x, a\);/.test(tr)
+        || !/if \(await CF\.verificacionNueva\(x\.op, v\.pi,/.test(et) || !/avisar\(x\.uid, "renta_verify_tarde", [^\n]*href: `\/pago\/verificar\?pi=\$\{encodeURIComponent\(v\.pi\)\}`/.test(et))
+        falla(G, RE, 0, "los días tarde que el banco pide autenticar esperan al cliente con el aviso renta_verify_tarde y el enlace a la hoja (una vez por verificación) y se leen antes de volver a la pasarela; si no la confirma, no se cobró nada y se arregla en el local, una vez");
+      // El plan del Hogar: igual, con plan_verify; si no la confirma, cuenta como un cobro que no pasó (una vez) y lo dice así (plan_sin_verificar).
+      const iPV = tp.indexOf("const VC = await CF.verifCobro(a.idem);"), iPT = tp.indexOf("CF.terminarCobro(a, cierre, { verif:"), ep = cuerpoFn(pl, "esperaPlan"), rp = cuerpoFn(pl, "rechazoPlan");
+      if (iPV < 0 || iPT < iPV || !/kind: "plan", que: "plan", minutos: CF\.VERIFICAR_FUERA_MIN \} \}\);\s*if \(!r\.ok && !r\.enCamino && r\.verificar\) \{ await esperaPlan\(a, p, r\.verificar\); return false; \}/.test(tp)
+        || !tp.includes('if (q.e === "espera") { await esperaPlan(a, p, VC); return false; }') || !tp.includes('if ((await CF.rechazarSinCobro(a.id, "plan_sin_verificar")) && espera) await rechazoPlan(a.ref, a.op!, p.num, p.uid, true);')
+        || !/if \(await CF\.verificacionNueva\(a\.op!, v\.pi,/.test(ep) || !/avisar\(p\.uid, "plan_verify", [^\n]*href: `\/pago\/verificar\?pi=\$\{encodeURIComponent\(v\.pi\)\}`/.test(ep)
+        || !/if \(sinVerificar\) await \(await import\("\.\/avisos"\)\)\.avisar\(uid, "plan_sin_verificar",/.test(rp) || !/export async function trasVerificacionPlan\(/.test(pl))
+        falla(G, PLx, 0, "el cobro del mes del plan del Hogar que el banco pide autenticar espera al cliente con el aviso plan_verify y el enlace (una vez por verificación) y se lee antes de volver a la pasarela; si no lo confirma, cuenta como un cobro que no pasó, una vez, y el aviso lo dice así");
+      // La verificación (hoja, webhook, vencimiento) sigue el plan; la de quien no está vive menos que HORAS_LLAVE.
+      if (!/if \(u\.rowCount && a\.kind === "plan"\) await siguePlan\(pi\);/.test(cuerpoFn(v, "confirmarVerificacion")) || !/if \(f\.rowCount && a\.kind === "plan"\) await siguePlan\(pi\);/.test(cuerpoFn(v, "confirmarVerificacion"))
+        || !/if \(x\.kind === "plan"\) \{ await siguePlan\(x\.pi\);/.test(cuerpoFn(v, "vencerVerificaciones"))) falla(G, V, 0, "la verificación del cobro del plan del Hogar (confirmada, rechazada o vencida) sigue el plan por su cierre, una vez");
+      const vf = /export const VERIFICAR_FUERA_MIN = (\d+)(?: \* (\d+))?;/.exec(co), hl = /\nconst HORAS_LLAVE = (\d+);/.exec(existsSync("apps/web/lib/cobros.ts") ? readFileSync("apps/web/lib/cobros.ts", "utf8") : "");
+      if (!vf || !hl || Number(vf[1]) * Number(vf[2] ?? 1) >= Number(hl[1]) * 60) falla(G, CFU, 0, "la verificación de quien no está (VERIFICAR_FUERA_MIN) vive menos que HORAS_LLAVE: si no, la intención en camino iría a la consulta y alertaría al equipo como si Stripe no contestara");
+      if (!/kind in \('renta', 'plan'\)/.test(cuerpoFn(co, "verifCobro") || (co.match(/export const verifCobro = [\s\S]*?\n\S/) ?? [""])[0])) falla(G, CFU, 0, "la verificación del cobro de una intención se lee para las rentas y el plan del Hogar (verifCobro)");
+      const m43 = existsSync(M43) ? readFileSync(M43, "utf8") : "";
+      if (!m43.includes("check (kind in ('en_sesion', 'renovacion', 'renta', 'plan'))") || !m43.includes("check (kind <> 'plan' or operation_id is not null)") || !/\('renta_verify_tarde', /.test(m43) || !/\('plan_verify', /.test(m43) || !/\('plan_sin_verificar', /.test(m43))
+        falla(G, M43, 0, "la base acepta la verificación del plan del Hogar (con su operación) y tiene los avisos renta_verify_tarde, plan_verify y plan_sin_verificar");
+      // La pantalla de la renta abre la hoja con «un día más» y la vuelve a confirmar con la tarjeta guardada.
+      const ui = existsSync(UIx) ? sinComent(UIx) : "", hj = existsSync(HJ) ? sinComent(HJ) : "";
+      // Al confirmar, la pantalla solo vuelve a leer la renta (el servidor ya aplicó el día): nunca vuelve a pedir «un día más» (con otra clave sería OTRO día).
+      const pd = (ui.match(/const pide = !x\.ok && que === "dia" && V\.pide\(x, \(\) => \{[^\n]*\}\);/) ?? [""])[0];
+      if (!/useVerificacion\(es, pago\?\.modo, pago\?\.pk\)/.test(ui) || !/\{V\.hoja\}/.test(ui) || !/router\.refresh\(\); \}\);$/.test(pd) || /hacer\(/.test(pd)
+        || !/\(r\.st === "out" && r\.banco\?\.que === "dia"\)[^\n]*router\.push\(`\/pago\/verificar\?pi=/.test(ui)
+        || !/\(v\.renovacion \|\| v\.renta \|\| v\.que === "plan"\) && v\.pm \? await s\.confirmCardPayment\(/.test(hj)) falla(G, UIx, 0, "«un día más» abre la hoja del banco en la renta y, al confirmar, vuelve a enviar lo mismo con la misma clave; la hoja confirma con la tarjeta guardada");
+      // Super Admin › Transacciones dice de qué cobro es la verificación pendiente: el de la renta al recoger, «un día más», los días tarde o el mes del plan.
+      const ATX = "apps/web/lib/admin-tx.ts", ATU = "apps/web/app/admin/Transacciones.tsx", atx = existsSync(ATX) ? sinComent(ATX) : "", atu = existsSync(ATU) ? sinComent(ATU) : "";
+      if (!atx.includes("q.detail->>'que' in ('dia', 'tarde')), 'cobro') || ':'") || !/when o\.kind = 'plan' then \(select 'plan:' \|\|/.test(atx) || !["dia:pendiente", "tarde:pendiente", "plan:pendiente", "plan:vencida"].every((k) => atu.includes(`"${k}": E2(`)))
+        falla(G, ATX, 0, "Super Admin › Transacciones dice de qué cobro es la verificación del banco pendiente (la renta al recoger, «un día más», los días tarde, el mes del plan del Hogar)");
+      // 29 nov (LAUNCH 9q «La renovación del depósito de una renta no toma el candado de los cobros») · La renovación se anota con la renta tomada y el candado
+      // de sus cobros, en ese orden (el del cambio de tarjeta y «La devolvió»), y sale con la tarjeta leída bajo él. Con la base: din9t4 (7), dos transacciones.
+      const rr = existsSync(RRx) ? sinComent(RRx) : "", an = cuerpoFn(rr, "anotar"), rv = cuerpoFn(rr, "renovarRetencion");
+      const iFu = an.indexOf("select payment_method as pm from rentals where id = $1::bigint for update"), iLk = an.indexOf("pg_advisory_xact_lock(hashtext('cobro-fuera:renta:' || $1))"), iIn = an.indexOf("insert into hold_renewals");
+      if (!/return tx\(async \(c\) =>/.test(an) || iFu < 0 || iLk < iFu || iIn < iLk || !rv.includes("const pm = f.pm;") || /pm: x\.pm!/.test(rv) || !rv.includes("pm: pm!,") || !/kind: "renta", [^\n]*renta: p\.rid,/.test(cuerpoFn(re, "renovacionDeposito")))
+        falla(G, RRx, 0, "(dinero) la renovación del depósito de una renta se anota con la renta tomada y el candado de sus cobros (el orden del cambio de tarjeta) y sale con la tarjeta leída bajo él: nunca con una que el cliente ya cambió");
+      // 29 nov (LAUNCH 9q «"Se termina solo en unos minutos" cuando el cobro de la renta está atascado») · Quien encuentra otro cobro de la renta en camino lee
+      // lo que pasa de verdad (caminoOtro): «unos minutos» solo dentro de la gracia; después, que Stripe no contesta y se sigue intentando, o que lo revisa
+      // To'Latino (con su alerta, o pasado HORAS_LLAVE). Nunca CAMINO_OTRO directo.
+      const ca = cuerpoFn(re, "caminoOtro");
+      if (/no\(CAMINO_OTRO\.es, CAMINO_OTRO\.en\)/.test(re) || !ca.includes("m.kind = 'offsession_stuck' and m.subject_id = q.idem_key") || !ca.includes("m.kind = 'hold_stuck' and m.subject_id = h.id::text")
+        || !ca.includes("q.created_at <= now() - make_interval(hours => $3::int)") || !ca.includes("const m = s?.revisa ? CAMINO_REVISA : s?.lento ? CAMINO_LENTO : CAMINO_OTRO;") || !/CAMINO_REVISA: Bi = \{ es: "[^"]*lo revisa To'Latino/.test(re))
+        falla(G, RE, 0, "quien encuentra otro cobro de la renta en camino lee lo que pasa de verdad: «se termina solo en unos minutos» solo dentro de la gracia; después, que se sigue intentando o que lo revisa To'Latino (caminoOtro)");
+      // 29 nov (LAUNCH 9q «Rentas: "no se cobró nada" al negocio que tocó aunque el depósito no se haya podido soltar») · Lo que se le dice al negocio cuando el
+      // cobro de la renta no se hizo mira lo que pasó con el depósito de la intención (nadaDe: soltado · todavía en su tarjeta · ya cobrado · lo suelta otro),
+      // en la respuesta de su toque (trasRecoger, noConfirmoCobro) y en los avisos del barrido (negocioTarjeta con lo anotado); nunca «no se cobró nada» a ciegas.
+      const fr = cuerpoFn(re, "falloRecoger"), nd = cuerpoFn(re, "nadaDe"), trr = cuerpoFn(re, "trasRecoger"), ncc = cuerpoFn(re, "noConfirmoCobro");
+      if (/no se cobró nada/.test(fr) || !fr.includes("const n = nadaDe(dep);") || !/s\.e === "liberada"/.test(nd) || !/s\.e === "cobrada"/.test(nd) || !/s\.alertada/.test(nd) || !/if \(!s\) return/.test(nd)
+        || !/const sd = hold \? await CF\.soltarDepositoDe\(/.test(trr) || !/falloRecoger\(x, a, r\.msg, desdeBarrido \? [^\n]*\$\{n\.es\}[^\n]*: null, dp\);/.test(trr)
+        || !/const dep: DepFallo \| undefined = a\.hold \? \{ s: sd, monto: Number\(a\.detalle\.dep \?\? 0\) \} : undefined, n = nadaDe\(dep\);/.test(ncc) || !/\$\{n\.es\}[^\n]*\}, dep\);/.test(ncc)
+        || !/case when c\.hold_pi is not null then jsonb_build_object\('fin', c\.hold_end,/.test(cuerpoFn(re, "pedirTarjeta")))
+        falla(G, RE, 0, "lo que se le dice al negocio cuando el cobro de la renta no se hizo dice lo que pasó con el depósito (soltado, todavía en su tarjeta o ya cobrado), en la respuesta y en los avisos: nunca «no se cobró nada» sin mirarlo");
+    }
     if (!/if \(x\.cobro\) \{ await sigueRenta\(x\.pi\);/.test(cuerpoFn(v, "vencerVerificaciones"))) falla(G, V, 0, "la verificación vencida del cobro de una renta la resuelve su renta (mira en Stripe, cancela el intento y aplica su fallo una vez), no un soltar a ciegas");
     { const cs = caso("payment_intent.succeeded");
-      if (existsSync(WH) && (!/kind in \('renovacion', 'renta'\) returning/.test(cs) || !/if \(a\?\.kind === "renta"\) await \(await import\("@\/lib\/rentas"\)\)\.trasVerificacionRenta\(String\(o\.id\)\);/.test(cs))) falla(G, WH, 0, "el webhook que confirma el cobro de una renta (payment_intent.succeeded) la sigue (una vez: solo quien la pasa a verificada)"); }
+      if (existsSync(WH) && (!/kind in \('renovacion', 'renta', 'plan'\) returning/.test(cs) || !/if \(a\?\.kind === "renta"\) await \(await import\("@\/lib\/rentas"\)\)\.trasVerificacionRenta\(String\(o\.id\)\);/.test(cs)
+        || !/if \(a\?\.kind === "plan"\) await \(await import\("@\/lib\/planes"\)\)\.trasVerificacionPlan\(String\(o\.id\)\);/.test(cs))) falla(G, WH, 0, "el webhook que confirma el cobro de una renta (payment_intent.succeeded) la sigue (una vez: solo quien la pasa a verificada)"); }
   },
 
   /* 9n-4 · okPorMas (L487, L490): el mercado nunca cobra más de lo retenido sin el OK del cliente. Si el peso real pasa lo retenido, «mandar» no sale
@@ -16549,7 +16629,7 @@ const guardianes = {
     // Planes: la intención antes; en camino no es rechazo.
     const pl = sinComent(PL), cp = cuerpoFn(pl, "cobrarPeriodo"), tp = cuerpoFn(pl, "terminarCobroPlan");
     if (!antes(cp, "CF.anotarCobro(", "terminarCobroPlan(a)") || !antes(cp, 'CF.enCamino("plan", subId)', "CF.anotarCobro(") || /pasarela\.cobrar/.test(pl)) falla(G, PL, 0, "cobrarPeriodo: primero termina la que va en camino, después anota la intención y solo entonces la pasarela");
-    if (!antes(tp, "if (r.enCamino) return false;", "await rechazoPlan(") || !/next_charge_on = \$3::date and status = 'active'/.test(tp)) falla(G, PL, 0, "terminarCobroPlan: un cobro en camino no cuenta como rechazo y el período avanza solo si el plan lo sigue esperando");
+    if (!antes(tp, "if (r.enCamino) return false;", "await rechazoPlan(a.ref, a.op!, p.num, p.uid);") || !/next_charge_on = \$3::date and status = 'active'/.test(tp)) falla(G, PL, 0, "terminarCobroPlan: un cobro en camino no cuenta como rechazo y el período avanza solo si el plan lo sigue esperando");
     // Rentas: los tres cobros por su intención; los días tarde en la transacción de la devolución; el depósito con la llave de la intención; en camino
     // no se cancela ni vence el apartado.
     const re = sinComent(RE), rn = cuerpoFn(re, "rentaNegocio"), rc = cuerpoFn(re, "rentaCliente"), tr = cuerpoFn(re, "terminarCobroRenta");

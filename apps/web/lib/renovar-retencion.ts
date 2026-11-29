@@ -27,8 +27,12 @@ export type Motivo = "banco" | "nunca_llego" | "devuelto" | "sin_tarjeta";
 export type Renovar = {
   kind: "renta" | "estimado"; pago: string; pi: string; op: string; negocio: string; ciudad: string | null; uid: string; monto: number; fee: number;
   destino: string | null; pm: string | null; idem: string; meta: Record<string, string>;
-  /* En la transacción que la cierra: la fila de la retención nueva (y su evento). Devuelve el id del pago nuevo. */
-  nueva: (c: PoolClient, r: { pi: string; marca: string | null; l4: string | null }) => Promise<string>;
+  /* 29 nov (LAUNCH 9q «La renovación del depósito de una renta no toma el candado de los cobros») · La renta del depósito (rentals.id): la renovación se
+     anota con la renta tomada y el candado de sus cobros, y la tarjeta se lee bajo él (anotar). Sin ella (un estimado), pm es la del flujo. */
+  renta?: string;
+  /* En la transacción que la cierra: la fila de la retención nueva (y su evento). Devuelve el id del pago nuevo. pm: la tarjeta con la que se mandó (la que
+     se leyó bajo el candado); cerrada por la consulta no la trae. */
+  nueva: (c: PoolClient, r: { pi: string; marca: string | null; l4: string | null; pm?: string | null }) => Promise<string>;
   /* En la transacción que la cierra sin nueva: el evento con el motivo verdadero. */
   fallo: (c: PoolClient, m: Motivo) => Promise<void>;
   /* Después: el aviso (al negocio, y en un estimado también a la persona), con el motivo verdadero y lo que de verdad pasó con la vieja (s: soltarVieja):
@@ -41,13 +45,27 @@ import { usd as money } from "./dinero-comun";
 const SEL = `id::text, status as st, sent_at is not null as enviada, coalesce(sent_at > now() - make_interval(hours => ${HORAS_LLAVE}), true) as llave,
              old_held_at + make_interval(hours => ${HORAS_VIVE}) > now() as viva, attempts as n, last_error as err, city_id as ciudad`;
 
-/* Paso 1 (idempotente): la intención de renovar ESTA retención (o la que ya estaba). */
-async function anotar(x: Renovar): Promise<Fila> {
-  await db().query(
-    `insert into hold_renewals (payment_id, kind, operation_id, business_id, city_id, amount_cents, fee_cents, idem_key, old_held_at)
-     select p.id, $2, $3::bigint, $4, $5, $6, $7, $8, p.held_at from payments p where p.id = $1::bigint on conflict (payment_id) do nothing`,
-    [x.pago, x.kind, x.op, x.negocio, x.ciudad, x.monto, Math.min(x.fee, x.monto), x.idem]);
-  return (await db().query<Fila>(`select ${SEL} from hold_renewals where payment_id = $1::bigint`, [x.pago])).rows[0]!;
+/* Paso 1 (idempotente): la intención de renovar ESTA retención (o la que ya estaba).
+   29 nov (LAUNCH 9q «La renovación del depósito de una renta no toma el candado de los cobros», Opus y Fable al hacer 10bd5c9) · La de una renta se anota
+   con la renta tomada (for update) y el candado de los cobros de la renta (cobro-fuera:renta:<id>), en ese orden, el mismo del cambio de tarjeta del cliente
+   (rentas › rentaCliente) y de «La devolvió» (sin bloqueo mutuo), y lee la tarjeta de la renta bajo ellos: un cambio de tarjeta que llegó antes ya está en la
+   renta (la renovación sale con la nueva) y uno que llega después encuentra esta renovación en camino y no cambia la tarjeta (rentaCliente › «camino»).
+   Antes la tarjeta se leía sin candado (rentas › renovacionDeposito) y una renovación que arrancaba en el mismo instante que el cambio podía salir con la
+   anterior. pm: la tarjeta con la que se manda (la de la renta, leída bajo el candado; sin renta, la del flujo). */
+async function anotar(x: Renovar): Promise<Fila & { pm: string | null }> {
+  return tx(async (c) => {
+    let pm = x.pm;
+    if (x.renta) {
+      const r = (await c.query<{ pm: string | null }>(`select payment_method as pm from rentals where id = $1::bigint for update`, [x.renta])).rows[0];
+      await c.query(`select pg_advisory_xact_lock(hashtext('cobro-fuera:renta:' || $1))`, [x.renta]);
+      pm = r ? r.pm : null;
+    }
+    await c.query(
+      `insert into hold_renewals (payment_id, kind, operation_id, business_id, city_id, amount_cents, fee_cents, idem_key, old_held_at)
+       select p.id, $2, $3::bigint, $4, $5, $6, $7, $8, p.held_at from payments p where p.id = $1::bigint on conflict (payment_id) do nothing`,
+      [x.pago, x.kind, x.op, x.negocio, x.ciudad, x.monto, Math.min(x.fee, x.monto), x.idem]);
+    return { ...(await c.query<Fila>(`select ${SEL} from hold_renewals where payment_id = $1::bigint`, [x.pago])).rows[0]!, pm };
+  });
 }
 
 /* Renovar (lo llaman los barridos de rentas y estimados por cada retención vieja todavía retenida en el libro). */
@@ -60,15 +78,17 @@ export async function renovarRetencion(x: Renovar): Promise<Quedo> {
     return "ya_no_estaba";
   }
   // Sin tarjeta, sin cuenta de cobro o con la tarjeta apagada: nada se manda (y nunca se mandó): no hay nueva.
-  if (!f.enviada && (!x.destino || !x.pm)) return cerrarSin(x, f.id, "sin_tarjeta", false);
+  // 29 nov · La tarjeta es la que anotar leyó bajo el candado de los cobros de la renta (f.pm), no la que el flujo leyó antes.
+  const pm = f.pm;
+  if (!f.enviada && (!x.destino || !pm)) return cerrarSin(x, f.id, "sin_tarjeta", false);
   // (2) Se manda (o se reintenta con la MISMA llave) solo si nunca se mandó, o si Stripe todavía la recuerda Y la vieja sigue viva.
   if (!f.enviada || (f.llave && f.viva)) {
     const m = (await db().query<{ gref: string | null }>(`update hold_renewals set gateway_ref = case when sent_at is null then 'hold_renewals:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()) where id = $1::bigint and status = 'pending' returning gateway_ref as gref`, [f.id])).rows[0];
     if (!m) return "ya_no_estaba";
     const cliente = await pasarela.cliente(x.uid).catch(() => null);
-    const r = await pasarela.retener({ centavos: x.monto, comision: x.fee, destino: x.destino!, pm: x.pm!, cliente, idem: x.idem, meta: { ...x.meta, renews: x.pi, ...(m.gref ? { tl_intencion: m.gref } : {}) }, fuera: true })
+    const r = await pasarela.retener({ centavos: x.monto, comision: x.fee, destino: x.destino!, pm: pm!, cliente, idem: x.idem, meta: { ...x.meta, renews: x.pi, ...(m.gref ? { tl_intencion: m.gref } : {}) }, fuera: true })
       .catch(() => ({ ok: false as const, codigo: "error", mensaje: { es: "", en: "" } }));
-    if (r.ok && r.estado === "retenido") return cerrarNueva(x, f.id, { pi: r.pi, marca: r.marca, l4: r.ultimos4 }, false);
+    if (r.ok && r.estado === "retenido") return cerrarNueva(x, f.id, { pi: r.pi, marca: r.marca, l4: r.ultimos4, pm }, false);
     if (!r.ok && SIN_RESPUESTA.has(String(r.codigo))) {
       // Sin respuesta: NO es un «no». Nada se suelta ni se avisa; sigue en camino con la misma llave.
       await db().query(`update hold_renewals set attempts = least(10000, attempts + 1), last_error = left($2, 120) where id = $1::bigint and status = 'pending'`, [f.id, String(r.codigo).slice(0, 60)]);
@@ -114,7 +134,7 @@ export async function resolverRenovacion(id: string, o: import("./consulta-pasar
    la dice soltada solo con lo que contestó Stripe (soltarVieja). Mientras tanto (y si Stripe no la suelta) sigue 'held' en el libro, pero ya no cuenta como
    la retención de la renta o la cita: su renovación está cerrada (hold_renewals done/failed) y las consultas que eligen la retención con la que se cobra o
    que se renueva la dejan fuera (rentas › liquidarDeposito y barrerRentas, estimados › planLiquidar, vivoRetenido y renovarRetenciones). */
-async function cerrarNueva(x: Renovar, id: string, r: { pi: string; marca: string | null; l4: string | null }, porConsulta: boolean): Promise<Quedo> {
+async function cerrarNueva(x: Renovar, id: string, r: { pi: string; marca: string | null; l4: string | null; pm?: string | null }, porConsulta: boolean): Promise<Quedo> {
   const h = await tx(async (c) => {
     const f = (await c.query<{ ciudad: string | null }>(`select city_id as ciudad from hold_renewals where id = $1::bigint and status = 'pending' for update`, [id])).rows[0];
     if (!f) return null;

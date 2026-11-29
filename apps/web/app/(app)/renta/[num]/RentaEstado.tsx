@@ -2,12 +2,17 @@
 /* APP-NEG-RENTAR-ESTADO (diseño neg-hogar-plan.js › rentStatus, sobre la vista del estado del pre-estimado): apartada ·
    la tienes · devuelta · cancelada · vencida; los pasos, tu renta (herramienta, días, renta, depósito, devolver, dónde) y
    Cómo llegar · Ya no la necesito · Un día más · Llamar. Si el negocio enseña un daño, la foto y el monto con «Está bien» o
-   «No estoy de acuerdo» (compuesto como «algo más» del estimado, 4d). */
+   «No estoy de acuerdo» (compuesto como «algo más» del estimado, 4d).
+   29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · Si el banco pide confirmar «Un día más», la hoja del banco se abre aquí mismo
+   (useVerificacion). Al confirmarla, el servidor ya aplicó el día (la verificación sigue la renta por su cierre, una vez): la pantalla solo vuelve a leer la
+   renta y nunca vuelve a pedir otro día (como «Volver a Pro» en el panel). Si la cierra, la renta lo dice con «Confirmar con mi banco», que lleva a la hoja
+   de ESA verificación (/pago/verificar), como los días tarde que esperan al banco (ya devuelta): ningún botón viejo pide otro día. */
 import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type ComponentType } from "react";
 import type { RentaVista } from "@/lib/rentas";
 import { MetodoPago, tarjetaL, type ModoTarjeta, type Tarjeta } from "../../pago/MetodoPago";
+import { useVerificacion } from "../../pago/Verificacion";
 import { rentaAccion } from "./acciones";
 import { abrirComoLlegar } from "@/lib/como-llegar";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -30,14 +35,17 @@ export function RentaEstado({ r, es, pago }: { r: RentaVista; es: boolean; pago:
   const [tarjetas, setTarjetas] = useState<Tarjeta[]>(pago?.tarjetas ?? []);
   // 9t8 · La clave del toque de «Un día más»: la misma mientras no llegue una respuesta del servidor (si la red se corta, repetir no cobra otro día); otra después.
   const clave = useRef(uuid());
+  const V = useVerificacion(es, pago?.modo, pago?.pk);
   const fL = (f: string) => { const d = new Date(`${f}T12:00:00Z`); return es ? `${DL(es)[d.getUTCDay()]} ${d.getUTCDate()} de ${MO(es)[d.getUTCMonth()]}` : `${DL(es)[d.getUTCDay()]}, ${MO(es)[d.getUTCMonth()]} ${d.getUTCDate()}`; };
   const hacer = async (que: "cancelar" | "dia" | "tarjeta" | "dano_ok" | "dano_no", ok: string, pm?: string) => {
     if (ocupado) return; setOcupado(true); setError(null);
     let red = false;
     const x = await rentaAccion(r.numero, que, pm, que === "dia" ? clave.current : undefined).catch(() => { red = true; return { ok: false as const, msg: { es: "No se pudo. Revisa tu conexión.", en: "Could not. Check your connection." } }; });
+    // 29 nov (LAUNCH 9q) · El banco pide confirmar «Un día más»: la hoja aquí mismo. Al confirmarla, el servidor ya aplicó el día: solo se vuelve a leer la renta.
+    const pide = !x.ok && que === "dia" && V.pide(x, () => { setFlash(E2("Listo: tu banco lo confirmó", "Done: your bank confirmed it")); setTimeout(() => setFlash(null), 3200); router.refresh(); });
     if (que === "dia" && !red) clave.current = uuid();
     setOcupado(false); setConfirmar(false);
-    if (x.ok) { setFlash(ok); setTimeout(() => setFlash(null), 3200); router.refresh(); } else setError(es ? x.msg.es : x.msg.en);
+    if (x.ok) { setFlash(ok); setTimeout(() => setFlash(null), 3200); router.refresh(); } else if (pide) router.refresh(); else setError(es ? x.msg.es : x.msg.en);
   };
   const pickRel = r.pick === r.hoy ? E2("hoy", "today") : r.pick > r.hoy && new Date(`${r.pick}T12:00:00Z`).getTime() - new Date(`${r.hoy}T12:00:00Z`).getTime() === 86400000 ? E2("mañana", "tomorrow") : `${E2("el ", "on ")}${fL(r.pick)}`;
   const card = r.tarjeta ?? E2("tu tarjeta", "your card");
@@ -45,7 +53,9 @@ export function RentaEstado({ r, es, pago }: { r: RentaVista; es: boolean; pago:
   const backS = (() => {
     if (r.dmgSt === "asked") return E2(`${r.bname} pide descontar ${dinero(r.dmgC ?? 0)} del depósito por un daño. Mira la foto y decide.`, `${r.bname} asks to take ${dinero(r.dmgC ?? 0)} from the deposit for damage. See the photo and decide.`);
     if (r.dmgSt === "disputed") return E2("No estás de acuerdo con el daño: To'Latino lo revisa con los dos. El depósito sigue retenido hasta entonces.", "You disagree with the damage: To'Latino reviews it with both of you. The deposit stays held until then.");
-    const tarde = r.lateD ? E2(` Llegó ${r.lateD} ${r.lateD === 1 ? "día" : "días"} tarde: se cobraron ${dinero(r.lateC)} más.`, ` ${r.lateD} ${r.lateD === 1 ? "day" : "days"} late: ${dinero(r.lateC)} more charged.`) : "";
+    // 29 nov (LAUNCH 9q) · Sin nada cobrado por los días tarde (esperan al banco, no pasaron o se arreglan en el local), no se dice «se cobraron $0».
+    const tarde = r.lateD ? (r.lateC > 0 ? E2(` Llegó ${r.lateD} ${r.lateD === 1 ? "día" : "días"} tarde: se cobraron ${dinero(r.lateC)} más.`, ` ${r.lateD} ${r.lateD === 1 ? "day" : "days"} late: ${dinero(r.lateC)} more charged.`)
+      : E2(` Llegó ${r.lateD} ${r.lateD === 1 ? "día" : "días"} tarde.`, ` ${r.lateD} ${r.lateD === 1 ? "day" : "days"} late.`)) : "";
     const dn = r.dmgSt === "charged" ? E2(` Se descontaron ${dinero(r.dmgC ?? 0)} por el daño.`, ` ${dinero(r.dmgC ?? 0)} deducted for the damage.`) : r.dmgSt === "waived" ? E2(" To'Latino decidió no descontar el daño.", " To'Latino decided not to deduct the damage.") : "";
     if (!r.dep) return `${E2("Gracias por devolverla.", "Thanks for returning it.")}${tarde}`;
     const lib = r.depSt === "liberado" ? r.dep : Math.max(0, r.dep - r.depCobrado);
@@ -60,10 +70,17 @@ export function RentaEstado({ r, es, pago }: { r: RentaVista; es: boolean; pago:
       : r.banco ? ["card", "bg-action/10", "var(--tl-action)", E2("CONFIRMA CON TU BANCO", "CONFIRM WITH YOUR BANK"), E2("Tu banco pide confirmar el depósito", "Your bank asks you to confirm the deposit"),
       E2(`Para entregártela, ${r.bname} retiene un depósito de ${dinero(r.dep)}. Confírmalo con tu banco en los próximos ${r.banco.min} min; si no, no se cobra nada y sigue apartada.`, `To hand it to you, ${r.bname} holds a ${dinero(r.dep)} deposit. Confirm it with your bank within the next ${r.banco.min} min; otherwise nothing is charged and it stays on hold.`)]
       : ["bag", "bg-action/10", "var(--tl-action)", E2("APARTADA", "ON HOLD"), `${E2("Recógela ", "Pick it up ")}${pickRel}`, r.cardFailed ? E2("Tu banco no dejó cobrar al recoger. Cambia la tarjeta y avísale al negocio.", "Your bank declined at pickup. Change the card and let the business know.") : E2("Te la guardan 48 horas. Hoy no se cobró nada.", "Held 48 hours. Nothing charged today.")],
-    out: ["wrench", "bg-pro/20", "var(--tl-pro-ink)", r.tardeHoy ? E2("SE PASÓ EL DÍA", "PAST DUE") : E2("LA TIENES", "YOU HAVE IT"), `${E2("Devuélvela el ", "Return it on ")}${fL(r.due)}`,
+    // 29 nov (LAUNCH 9q) · «Un día más» esperando que lo confirmes con tu banco (cerraste la hoja): «Confirmar con mi banco» la vuelve a abrir.
+    out: r.banco?.que === "dia" ? ["card", "bg-action/10", "var(--tl-action)", E2("CONFIRMA CON TU BANCO", "CONFIRM WITH YOUR BANK"), E2("Tu banco pide confirmar el día de más", "Your bank asks you to confirm the extra day"),
+      E2(`Para quedártela un día más se cobran ${dinero(r.p)}. Confírmalo con tu banco en los próximos ${r.banco.min} min; si no, no se cobra nada y la devuelves el ${fL(r.due)}.`, `To keep it one more day, ${dinero(r.p)} is charged. Confirm it with your bank within the next ${r.banco.min} min; otherwise nothing is charged and you return it on ${fL(r.due)}.`)]
+      : ["wrench", "bg-pro/20", "var(--tl-pro-ink)", r.tardeHoy ? E2("SE PASÓ EL DÍA", "PAST DUE") : E2("LA TIENES", "YOU HAVE IT"), `${E2("Devuélvela el ", "Return it on ")}${fL(r.due)}`,
       r.tardeHoy ? E2(`Se tenía que devolver el ${fL(r.due)}. Cada día tarde se descuentan ${dinero(r.p)} del depósito.`, `It was due on ${fL(r.due)}. Each late day takes ${dinero(r.p)} from the deposit.`)
         : r.dep ? E2(`Cobrado ${dinero(r.rent)} de renta. Depósito de ${dinero(r.dep)} retenido en ${card}.`, `${dinero(r.rent)} rent charged. ${dinero(r.dep)} deposit held on ${card}.`) : E2(`Cobrado ${dinero(r.rent)} de renta.`, `${dinero(r.rent)} rent charged.`)],
-    back: dano ? ["warning", "bg-pro/20", "var(--tl-pro-ink)", r.dmgSt === "asked" ? E2("TE ENSEÑAN UN DAÑO", "DAMAGE SHOWN") : E2("EN REVISIÓN", "UNDER REVIEW"), E2("Devuelta", "Returned"), backS]
+    // 29 nov (LAUNCH 9q) · Ya devuelta, con el cobro de los días tarde esperando que lo confirmes con tu banco (el aviso con el enlace).
+    back: r.banco?.que === "tarde" ? ["card", "bg-action/10", "var(--tl-action)", E2("CONFIRMA CON TU BANCO", "CONFIRM WITH YOUR BANK"), E2("Tu banco pide confirmar el cobro de los días tarde", "Your bank asks you to confirm the late-days charge"),
+      E2(`La devolviste ${r.lateD} ${r.lateD === 1 ? "día" : "días"} tarde: ${r.bname} cobra ${dinero(r.lateD * r.p)}. Confírmalo con tu banco en las próximas ${Math.max(1, Math.round(r.banco.min / 60))} h; si no, no se cobra nada y se arregla en el local.`,
+        `You returned it ${r.lateD} ${r.lateD === 1 ? "day" : "days"} late: ${r.bname} charges ${dinero(r.lateD * r.p)}. Confirm it with your bank within the next ${Math.max(1, Math.round(r.banco.min / 60))} h; otherwise nothing is charged and it is settled in person.`)]
+      : dano ? ["warning", "bg-pro/20", "var(--tl-pro-ink)", r.dmgSt === "asked" ? E2("TE ENSEÑAN UN DAÑO", "DAMAGE SHOWN") : E2("EN REVISIÓN", "UNDER REVIEW"), E2("Devuelta", "Returned"), backS]
       : ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("DEVUELTA", "RETURNED"), E2("Gracias", "Thanks"), backS],
     cancelled: ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("CANCELADA", "CANCELLED"), r.cxBy === "business" ? E2(`${r.bname} canceló el apartado`, `${r.bname} cancelled the hold`) : E2("Ya no la necesitas", "No longer needed"), E2("No se cobró nada.", "Nothing was charged.")],
     expired: ["clock", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("VENCIDA", "EXPIRED"), E2("Pasaron las 48 horas", "The 48 hours passed"), E2("Volvió a la tienda. No se cobró nada.", "It went back on the shelf. Nothing was charged.")],
@@ -95,7 +112,7 @@ export function RentaEstado({ r, es, pago }: { r: RentaVista; es: boolean; pago:
           <h1 className="m-0 mt-2 font-display text-[22px] font-extrabold leading-[1.15] tracking-[-0.04em]">{cap(h[4])}</h1>
           <p className="m-0 mt-[9px] text-pretty text-[13px] leading-[1.55] text-ink/[.62]">{h[5]}</p>
         </div>
-        {r.st === "held" && r.banco?.pi && <div className="grid"><Button block icon="card" onClick={() => router.push(`/pago/verificar?pi=${encodeURIComponent(r.banco!.pi)}`)}>{E2("Confirmar con mi banco", "Confirm with my bank")}</Button></div>}
+        {(r.st === "held" || (r.st === "out" && r.banco?.que === "dia") || (r.st === "back" && r.banco?.que === "tarde")) && r.banco?.pi && <div className="grid"><Button block icon="card" onClick={() => router.push(`/pago/verificar?pi=${encodeURIComponent(r.banco!.pi)}`)}>{E2("Confirmar con mi banco", "Confirm with my bank")}</Button></div>}
         {r.cardFailed && !r.banco && (r.st === "held" || r.st === "out") && pago &&<div className="grid"><Button block icon="card" onClick={() => setHoja(true)}>{E2("Cambiar la tarjeta", "Change the card")}</Button></div>}
         {r.dmgSt === "asked" && (
           <div data-screen-label="Renta · daño" className="rounded-[18px] border-[1.5px] border-pro bg-white p-4">
@@ -134,6 +151,7 @@ export function RentaEstado({ r, es, pago }: { r: RentaVista; es: boolean; pago:
           </div>
         </div>
       )}
+      {V.hoja}
       {hoja && pago && (
         <MetodoPago es={es} tarjetas={tarjetas} sel={null} declinada={null} modo={pago.modo} pk={pago.pk} guardarSiempre nota={E2("La renta se cobra con esta tarjeta al recogerla.", "The rental is charged to this card at pickup.")}
           onClose={() => setHoja(false)} onUsar={(t, nueva) => { if (nueva && !tarjetas.some((x) => x.pm === nueva.pm)) setTarjetas((L) => [nueva, ...L]); setHoja(false); void hacer("tarjeta", E2(`Listo: se cobra con ${tarjetaL(t)}`, `Done: charged to ${tarjetaL(t)}`), t.pm); }} />

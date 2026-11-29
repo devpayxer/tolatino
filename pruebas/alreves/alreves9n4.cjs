@@ -17,6 +17,11 @@
 // no se le pide cambiar la tarjeta a quien ya la cambió (comparada con la renta tomada, anotada con «marked», el reintento y la respuesta lo dicen; el
 // cambio del cliente lee card_failed con la renta tomada); todo «no» del banco al recoger dice qué se le avisa al negocio cuando no tocó; y al negocio que
 // ya lo leyó en la respuesta no le llega otro en el reintento; la base lo impone. Con la base: din9t4 (5 y 6).
+// 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión», «la renovación no toma el candado», «"se termina solo en unos minutos"» y «"no se cobró
+// nada" aunque el depósito no se haya podido soltar») · Y: «un día más», los días tarde y el plan del Hogar ofrecen verificar (con quien paga, la verificación
+// leída antes de la pasarela, el aviso una vez, su «no» una vez y dicho como pasó, la verificación de quien no está menos que HORAS_LLAVE; la pantalla no
+// vuelve a pedir otro día; Super Admin lo dice); la renovación del depósito con la renta tomada y el candado; «otro cobro en camino» según el tiempo y la
+// alerta; el depósito dicho al negocio. Con la base: din9t4 (7).
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
@@ -27,6 +32,8 @@ const CI = L + 'citas.ts', NO = L + 'noche-reservas.ts', PA = L + 'pagos/pasarel
   RE = L + 'rentas.ts', VE = L + 'pagos/verificacion.ts', WH = W + 'app/api/stripe/webhook/route.ts', CO = L + 'cobro-fuera.ts', DA = L + 'dinero-alertas.ts',
   PT = L + 'patrocinio.ts', MG31 = 'packages/db/migrations/0231_deposito_de_la_intencion.sql', MG36 = 'packages/db/migrations/0236_cambia_la_tarjeta_con_tope.sql',
   MG41 = 'packages/db/migrations/0241_cambia_la_tarjeta_lo_que_ya_se_sabe.sql';
+// 29 nov (LAUNCH 9q) · 3-D Secure en los demás cobros fuera de sesión, el candado de la renovación, «unos minutos» y el depósito dicho al negocio.
+const PL9q = L + 'planes.ts', RR9q = L + 'renovar-retencion.ts', UI9q = W + 'app/(app)/renta/[num]/RentaEstado.tsx', M43 = 'packages/db/migrations/0243_3ds_en_los_demas_cobros_fuera.sql';
 const casos = [
   // tresDSecureEnTodos: el depósito de la cita sin quien paga (la verificación no queda a su nombre)
   ['tresDSecureEnTodos', CI, 'usuario: { id: userId, negocio: P.x.id, ciudad: P.x.city }, ', ''],
@@ -79,7 +86,7 @@ const casos = [
   // … otro toque o el barrido vuelven a la pasarela sin leer la verificación del cobro de ESTA renta
   ['tresDSecureEnTodos', RE, 'const VC = await verifCobro(a.idem);', 'const VC = null as VerifC | null;'],
   // … se da por «no» sin mirar en Stripe si el cliente ya lo confirmó (cobrado a última hora)
-  ['tresDSecureEnTodos', RE, '  if (s.estado === "succeeded") return { e: "hecho", pi: V.pi, marca: s.marca, l4: s.ultimos4 };\n', ''],
+  ['tresDSecureEnTodos', CO, '  if (s.estado === "succeeded") return { e: "hecho", pi: V.pi, marca: s.marca, l4: s.ultimos4 };\n', ''],
   // … el depósito se suelta (y falloRecoger) en cada llegada, no una vez
   ['tresDSecureEnTodos', RE, 'if (!(await CF.rechazarSinCobro(a.id, "renta_sin_verificar", true))) return no("Ya no espera la confirmación del banco.", "It is no longer waiting for the bank confirmation.");', 'await CF.rechazarSinCobro(a.id, "renta_sin_verificar", true);'],
   // … el aviso del cobro sin el enlace a la hoja
@@ -87,12 +94,12 @@ const casos = [
   // … la verificación vencida del cobro se suelta a ciegas como la del depósito (sin mirar si ya se cobró ni aplicar el fallo de la renta)
   ['tresDSecureEnTodos', VE, '    if (x.cobro) { await sigueRenta(x.pi); if ((await fila(x.pi))?.status !== "pendiente") n++; return; }\n', ''],
   // … el webhook que confirma el cobro de la renta (payment_intent.succeeded) no la sigue
-  ['tresDSecureEnTodos', WH, "kind in ('renovacion', 'renta') returning business_id as biz, kind", "kind = 'renovacion' returning business_id as biz, kind"],
+  ['tresDSecureEnTodos', WH, "kind in ('renovacion', 'renta', 'plan') returning business_id as biz, kind", "kind = 'renovacion' returning business_id as biz, kind"],
   // 28 nov (LAUNCH 9q «Rentas 3-D Secure: dos detalles», (B)) · Como estaba: el cobro de la renta se marca rechazado y DESPUÉS se suelta el depósito a secas
   // (si el proceso se corta entre los dos, nadie lo vuelve a soltar)
   ['tresDSecureEnTodos', RE, 'const sd = a.hold ? await CF.soltarDepositoDe(a.id, a.hold, depSuelto(', 'const sd = a.hold ? await soltarSuelta(a.hold, depSuelto('],
   // … lo mismo en el «no» del banco al recoger
-  ['tresDSecureEnTodos', RE, 'if (hold) await CF.soltarDepositoDe(a.id, hold.pi, depSuelto(x, dep, { es: "la renta no se cobró"', 'if (hold) await soltarSuelta(hold.pi, depSuelto(x, dep, { es: "la renta no se cobró"'],
+  ['tresDSecureEnTodos', RE, 'const sd = hold ? await CF.soltarDepositoDe(a.id, hold.pi, depSuelto(x, dep, { es: "la renta no se cobró"', 'const sd = hold ? await soltarSuelta(hold.pi, depSuelto(x, dep, { es: "la renta no se cobró"'],
   // … el barrido no suelta los depósitos que nadie soltó
   ['tresDSecureEnTodos', CO, '(x) => `deposito ${x.id}`, (x) => depositoSinSoltar(x.id), { clave: (x) => x.id });', '(x) => `deposito ${x.id}`, async () => undefined, { clave: (x) => x.id });'],
   // … el barrido lo toma sin respetar la toma de otro (quien lo tomó podría estar soltándolo)
@@ -224,7 +231,7 @@ const casos = [
   // … el lado del barrido sin aviso de verdad (desdeBarrido ? null : null)
   ['tresDSecureEnTodos', RE, 'desdeBarrido ? { es: "el depósito que quedó en camino no quedó retenido · no se cobró nada", en: "the deposit that was in progress was not held · nothing was charged" } : null', 'desdeBarrido ? null : null'],
   // … o al revés (el barrido toma el null)
-  ['tresDSecureEnTodos', RE, '!desdeBarrido ? null : sd?.e === "liberada"', 'desdeBarrido ? null : sd?.e === "liberada"'],
+  ['tresDSecureEnTodos', RE, 'en: "the rent charge was not confirmed with the bank" }, !desdeBarrido ? null', 'en: "the rent charge was not confirmed with the bank" }, desdeBarrido ? null'],
   // … el cambio de tarjeta fuera de la transacción que lee si no había pasado
   ['tresDSecureEnTodos', RE, "      await c.query(`update rentals set payment_method = $2, card_failed = false, updated_at = now() where id = $1::bigint`, [x.rid, pm]);\n      return r.cf;\n    });\n",
     "      return r.cf;\n    });\n    await db().query(`update rentals set payment_method = $2, card_failed = false, updated_at = now() where id = $1::bigint`, [x.rid, pm]);\n"],
@@ -308,6 +315,76 @@ const casos = [
   ['recordatorioVisitaPlan', CF, 'if (k === "rec24" && x.plan && x.h1) await avisarCliente(x.number, "plan_visita", { franja: { es: `${x.h1} y las ${x.h2}`, en: `${x.h1} and ${x.h2}` } });', 'if (false) await avisarCliente(x.number, "plan_visita2", {});'],
   // … el recordatorio deja fuera las citas de $0
   ['recordatorioVisitaPlan', CF, "and not (o.details ? '${k}') and o.scheduled_at", "and o.total_cents > 0 and not (o.details ? '${k}') and o.scheduled_at"],
+  // 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión con cobrarFuera») · Como estaba: «un día más», los días tarde y el plan del Hogar
+  // cuentan el banco que pide autenticar como un «no». Con la base: din9t4 (7).
+  // … «un día más» sin la verificación a nombre del cliente (vuelve a «prueba con otra tarjeta»)
+  ['tresDSecureEnTodos', RE, 'r = await CF.terminarCobro(a, cierre, { verif: { usuario: { id: x.uid, negocio: x.biz, ciudad: x.city }, op: x.op, base: `${a.idem}-cobro`, que: "dia" } });', 'r = await CF.terminarCobro(a, cierre);'],
+  // … otro toque, la hoja o el barrido vuelven a la pasarela sin leer la verificación de «un día más»
+  ['tresDSecureEnTodos', RE, 'const VC = await verifCobro(a.idem);\n    let r: import("./cobro-fuera").Cobrado;', 'const VC = null as VerifC | null;\n    let r: import("./cobro-fuera").Cobrado;'],
+  // … el «no confirmó» de «un día más» se aplica en cada llegada (dos renglones «no se confirmó»)
+  ['tresDSecureEnTodos', RE, 'if (!(await CF.rechazarSinCobro(a.id, "dia_sin_verificar"))) return no("Ya no espera la confirmación del banco.", "It is no longer waiting for the bank confirmation.");', 'await CF.rechazarSinCobro(a.id, "dia_sin_verificar");'],
+  // … la hoja de «un día más» no dice de qué es (la pantalla la abriría como el cobro de la renta)
+  ['tresDSecureEnTodos', RE, 'renta: true, cobro: true, que: "dia" } };', 'renta: true, cobro: true } };'],
+  // … los días tarde con la verificación de minutos (nadie está mirando: vencería antes de que vea el aviso)
+  ['tresDSecureEnTodos', RE, 'que: "tarde", minutos: CF.VERIFICAR_FUERA_MIN } });', 'que: "tarde" } });'],
+  // … el aviso de los días tarde sin el enlace a la hoja
+  ['tresDSecureEnTodos', RE, '"renta_verify_tarde", { articulo: x.n, negocio: x.bname, monto: money(a.monto), horas: CF.horasDe(v.vence) }, { href: `/pago/verificar?pi=${encodeURIComponent(v.pi)}`', '"renta_verify_tarde", { articulo: x.n, negocio: x.bname, monto: money(a.monto), horas: CF.horasDe(v.vence) }, { href: `/renta/${x.numero}`'],
+  // … el aviso de los días tarde en cada vuelta del barrido (sin su evento ni su candado)
+  ['tresDSecureEnTodos', RE, 'if (await CF.verificacionNueva(x.op, v.pi, {', 'if (true || await CF.verificacionNueva(x.op, v.pi, {'],
+  // … el «no confirmó» de los días tarde en cada llegada
+  ['tresDSecureEnTodos', RE, 'if (!(await CF.rechazarSinCobro(a.id, "tarde_sin_verificar"))) return no("Ya no espera la confirmación del banco.", "It is no longer waiting for the bank confirmation.");', 'await CF.rechazarSinCobro(a.id, "tarde_sin_verificar");'],
+  // … el plan del Hogar sin la verificación a nombre de quien paga
+  ['tresDSecureEnTodos', PL9q, '{ verif: { usuario: { id: a.payer, negocio: a.negocio, ciudad: a.ciudad }, op: a.op!, base: `${a.idem}-cobro`, kind: "plan", que: "plan", minutos: CF.VERIFICAR_FUERA_MIN } }', '{}'],
+  // … el «no confirmó» del plan cuenta en cada llegada (dos intentos por uno)
+  ['tresDSecureEnTodos', PL9q, 'if ((await CF.rechazarSinCobro(a.id, "plan_sin_verificar")) && espera) await rechazoPlan(a.ref, a.op!, p.num, p.uid, true);', 'await CF.rechazarSinCobro(a.id, "plan_sin_verificar"); if (espera) await rechazoPlan(a.ref, a.op!, p.num, p.uid, true);'],
+  // … y dice «tu banco rechazó» (plan_fallo) cuando lo que pasó es que no se confirmó
+  ['tresDSecureEnTodos', PL9q, 'if (sinVerificar) await (await import("./avisos")).avisar(uid, "plan_sin_verificar",', 'if (sinVerificar) await (await import("./avisos")).avisar(uid, "plan_fallo",'],
+  // … el aviso del plan sin el enlace a la hoja
+  ['tresDSecureEnTodos', PL9q, '"plan_verify", { plan: p.plan, monto: money(a.monto), horas: CF.horasDe(v.vence) }, { href: `/pago/verificar?pi=${encodeURIComponent(v.pi)}`', '"plan_verify", { plan: p.plan, monto: money(a.monto), horas: CF.horasDe(v.vence) }, { href: `/plan/${p.num}`'],
+  // … la hoja que confirma el cobro del plan no lo sigue
+  ['tresDSecureEnTodos', VE, '    if (u.rowCount && a.kind === "plan") await siguePlan(pi);\n', ''],
+  // … ni su vencimiento (quedaría en camino para siempre)
+  ['tresDSecureEnTodos', VE, '    if (x.kind === "plan") { await siguePlan(x.pi); if ((await fila(x.pi))?.status !== "pendiente") n++; return; }\n', ''],
+  // … el webhook que confirma el cobro del plan no lo sigue
+  ['tresDSecureEnTodos', WH, '        if (a?.kind === "plan") await (await import("@/lib/planes")).trasVerificacionPlan(String(o.id));\n', ''],
+  // … la verificación de quien no está vive más que la llave de Stripe (la consulta la tomaría por «no contesta» y alertaría)
+  ['tresDSecureEnTodos', CO, 'export const VERIFICAR_FUERA_MIN = 12 * 60;', 'export const VERIFICAR_FUERA_MIN = 2 * 1440;'],
+  // … la base sin la clase 'plan' de verificación
+  ['tresDSecureEnTodos', M43, "check (kind in ('en_sesion', 'renovacion', 'renta', 'plan'))", "check (kind in ('en_sesion', 'renovacion', 'renta'))"],
+  // … la renta no abre la hoja con «un día más» (vuelve a mostrar «prueba con otra tarjeta»)
+  ['tresDSecureEnTodos', UI9q, 'const pide = !x.ok && que === "dia" && V.pide(x, () => { setFlash(', 'const pide = false && V.pide(x, () => { setFlash('],
+  // … o, al confirmar, vuelve a pedir «un día más» (con otra clave sería otro día cobrado)
+  ['tresDSecureEnTodos', UI9q, 'setTimeout(() => setFlash(null), 3200); router.refresh(); });\n    if (que === "dia" && !red)', 'void hacer("dia", ok); });\n    if (que === "dia" && !red)'],
+  // … o «Confirmar con mi banco» de «un día más» pide otro día en vez de abrir la hoja de ESA verificación
+  ['tresDSecureEnTodos', UI9q, '(r.st === "out" && r.banco?.que === "dia") || ', ''],
+  // … Super Admin › Transacciones no muestra la verificación del plan del Hogar
+  ['tresDSecureEnTodos', W + 'app/admin/Transacciones.tsx', '"plan:pendiente": E2(', '"plan_pendiente": E2('],
+  // … ni distingue «un día más» y los días tarde del cobro de la renta al recoger
+  ['tresDSecureEnTodos', L + 'admin-tx.ts', "q.detail->>'que' in ('dia', 'tarde')), 'cobro') || ':'", "'x'), 'cobro') || ':'"],
+  // 29 nov (LAUNCH 9q «La renovación del depósito de una renta no toma el candado de los cobros») · Como estaba: sin el candado de los cobros de la renta
+  ['tresDSecureEnTodos', RR9q, "      await c.query(`select pg_advisory_xact_lock(hashtext('cobro-fuera:renta:' || $1))`, [x.renta]);\n", ''],
+  // … o con la tarjeta que el flujo leyó antes (sin candado)
+  ['tresDSecureEnTodos', RR9q, 'pm: pm!, cliente', 'pm: x.pm!, cliente'],
+  // … o sin la renta tomada (el cambio de tarjeta y la renovación se cruzan)
+  ['tresDSecureEnTodos', RR9q, 'select payment_method as pm from rentals where id = $1::bigint for update', 'select payment_method as pm from rentals where id = $1::bigint'],
+  // … o sin decir de qué renta es (nunca toma el candado)
+  ['tresDSecureEnTodos', RE, 'idem: `renta-renov-${p.id}`, renta: p.rid,', 'idem: `renta-renov-${p.id}`,'],
+  // 29 nov (LAUNCH 9q «"Se termina solo en unos minutos" cuando el cobro de la renta está atascado») · Como estaba: la misma cadena siempre
+  ['tresDSecureEnTodos', RE, 'if (antes === "camino") return caminoOtro(x.rid);', 'if (antes === "camino") return no(CAMINO_OTRO.es, CAMINO_OTRO.en);'],
+  // … o «unos minutos» aunque el equipo ya tenga la alerta
+  ['tresDSecureEnTodos', RE, 'const m = s?.revisa ? CAMINO_REVISA : s?.lento ? CAMINO_LENTO : CAMINO_OTRO;', 'const m = s?.lento ? CAMINO_LENTO : CAMINO_OTRO;'],
+  // … o sin mirar la renovación del depósito atascada
+  ['tresDSecureEnTodos', RE, "m.kind = 'hold_stuck' and m.subject_id = h.id::text", "false"],
+  // 29 nov (LAUNCH 9q «Rentas: "no se cobró nada" al negocio que tocó aunque el depósito no se haya podido soltar») · Como estaba: «no se cobró nada» a ciegas
+  ['tresDSecureEnTodos', RE, '  const n = nadaDe(dep);\n', '  const n = { es: "no se cobró nada", en: "nothing was charged" };\n'],
+  // … trasRecoger sin decir lo que contestó Stripe al soltar el depósito
+  ['tresDSecureEnTodos', RE, ' : null, dp);', ' : null);'],
+  // … noConfirmoCobro tampoco
+  ['tresDSecureEnTodos', RE, 'en: `did not confirm the rent charge with their bank · ${n.en}` }, dep);', 'en: `did not confirm the rent charge with their bank · ${n.en}` });'],
+  // … nadaDe sin la retención que Stripe ya había cobrado
+  ['tresDSecureEnTodos', RE, '  if (s.e === "cobrada") return {', '  if (s.e === "cobrada_no") return {'],
+  // … el aviso del barrido sin lo anotado del depósito
+  ['tresDSecureEnTodos', RE, "case when c.hold_pi is not null then jsonb_build_object('fin', c.hold_end,", "case when false then jsonb_build_object('fin', c.hold_end,"],
 ];
 const crear = [
   // (revisión de 21392bd) tresDSecureEnTodos: una migración posterior quita el disparador de 0241

@@ -5,6 +5,8 @@
 // 28 nov (LAUNCH 9q) · 3-D Secure en el COBRO de la renta (8b y 8c): con ···· 3184 el banco pide autenticar también la renta (como Stripe en todo cobro):
 // la hoja sigue con su verificación; confirmada (la hoja o el webhook) → cobrada con ESE intento; «No fui yo» o vence → intento cancelado, el depósito se
 // suelta UNA vez y cambia la tarjeta; dos toques, el barrido y el webhook a la vez no cobran ni sueltan dos veces.
+// 29 nov (LAUNCH 9q) · 3-D Secure en «Un día más» (8d): con ···· 3184 la hoja se abre en la renta (escritorio y teléfono), cerrarla deja «Confirmar con mi
+// banco» (la hoja de ESA verificación); confirmada, un día más con ESE intento, una vez, y la pantalla no vuelve a pedir otro.
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const { chromium, devices } = require('playwright'); const { execSync } = require('child_process');
 const OUT = ENT.S + '/cap/', B = ENT.B, D = 'hermanos-diaz-multiservicios';
@@ -338,6 +340,50 @@ const limpiar = () => {
   await barrido();
   ok(AV(T11, 'renta_tarjeta') === '1' && FALLOS(T11) === '1' && VA(T11) === 'renta:verificada:10000,renta:vencida:5500', 'otro barrido no repite nada');
   await panelDet(T11); await clic(h.getByRole('button', { name: 'Cancelar el apartado' })); await h.getByText(/Apartado cancelado/).first().waitFor();
+  // ── 8d. 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · «Un día más» con la tarjeta cuyo banco pide autenticar (···· 3184): la hoja se
+  //        abre en la renta (escritorio y teléfono), nunca «prueba con otra tarjeta»; cerrarla deja «Confirmar con mi banco» (la hoja de ESA verificación);
+  //        confirmada, el día se aplica una vez y la pantalla solo vuelve a leer la renta (nunca pide otro día). ──
+  sql(`update payment_methods set is_default = (stripe_pm_id = '${PM_OK}') where user_id = ${MARISOL}`);
+  await apartar('Lavadora a presión'); const T12 = await confirmarApartar();
+  await panelDet(T12); await clic(h.getByRole('button', { name: 'La recogió' })); await h.getByText(/la tiene. Renta cobrada/).first().waitFor();
+  sql(`update rentals set payment_method = '${PM_3DS}' where operation_id = (select id from operations where number = '${T12}')`);
+  const due12 = R(T12, 'r.due_on'), d12 = Number(R(T12, 'r.days')), cobros12 = () => sql(`select count(*) from payments p join operations o on o.id = p.operation_id where o.number = '${T12}' and p.kind = 'rental' and p.status = 'captured'`);
+  const md = await (await b.newContext({ viewport: { width: 1360, height: 900 } })).newPage(); md.on('pageerror', e => err.push(e.message)); await entrar(md, '5705550122');
+  await md.goto(B + `/renta/${T12}`); await md.getByText('LA TIENES').first().waitFor();
+  await clic(md.getByRole('button', { name: /^Un día más · \$55/ }));
+  const hojaD = md.locator('[data-screen-label="Verificación del banco · desktop"] [data-pantalla="PAGO-3DS"]');
+  await hojaD.getByText(/Para quedarte la renta un día más se cobran \$55/).waitFor();
+  ok(!(await vis(md.getByText(/otra tarjeta/))) && !!(await vis(hojaD.getByText(/la fecha de devolver no cambia/))), 'escritorio: «Un día más» abre la hoja del banco en la renta (sin «prueba con otra tarjeta»)');
+  await md.screenshot({ path: OUT + 'r20-dia-3ds-d.png' });
+  const PI12 = PIV(T12);
+  ok(VA(T12) === 'renta:pendiente:5500' && SIM(PI12) === 'requires_action' && R(T12, "r.days || '|' || r.due_on") === `${d12}|${due12}` && cobros12() === '1',
+    'la verificación del día de más ($55) a nombre del cliente; el intento espera al banco; la fecha no se mueve y nada se cobró todavía');
+  await clic(hojaD.getByRole('button', { name: 'Cerrar' }));
+  await md.getByText('Tu banco pide confirmar el día de más').first().waitFor(); await md.screenshot({ path: OUT + 'r21-dia-confirma-d.png', fullPage: true });
+  // El teléfono: la renta lo dice; «Confirmar con mi banco» lleva a la hoja de ESA verificación (nunca pide otro día).
+  await m.goto(B + `/renta/${T12}`); await m.getByText('CONFIRMA CON TU BANCO').first().waitFor();
+  ok(!!(await vis(m.getByText(/Para quedártela un día más se cobran \$55. Confírmalo con tu banco en los próximos \d+ min/))), 'teléfono: CONFIRMA CON TU BANCO con el día de más y el plazo');
+  await m.screenshot({ path: OUT + 'r21-dia-confirma-m.png', fullPage: true });
+  await clic(m.getByRole('button', { name: 'Confirmar con mi banco' })); await m.waitForURL(/\/pago\/verificar\?pi=/);
+  ok(m.url().endsWith(`/pago/verificar?pi=${encodeURIComponent(PI12)}`), 'lleva a la hoja de ESA verificación');
+  const hojaM = m.locator('[data-pantalla="PAGO-3DS"]');
+  await m.getByText(/Para quedarte la renta un día más se cobran \$55/).first().waitFor(); await m.screenshot({ path: OUT + 'r22-hoja-dia-m.png' });
+  await clic(hojaM.getByRole('button', { name: 'Confirmar con mi banco' })); await m.getByText('Listo: tu banco lo confirmó').first().waitFor();
+  await espera(() => R(T12, 'r.days') === String(d12 + 1), 'confirmada: un día más');
+  ok(R(T12, `r.due_on - '${due12}'::date`) === '1' && cobros12() === '2' && VA(T12) === 'renta:verificada:5500' && SIM(PI12) === 'succeeded', 'devolver +1 y un solo cobro del día con ESE intento');
+  await m.screenshot({ path: OUT + 'r22b-dia-listo-m.png', fullPage: true });
+  // En la app del teléfono: «Un día más» otra vez → la hoja aquí mismo → confirmar → la renta se vuelve a leer: un día más, una vez.
+  await m.goto(B + `/renta/${T12}`); await m.getByText('LA TIENES').first().waitFor();
+  await clic(m.getByRole('button', { name: /^Un día más · \$55/ }));
+  const hojaM2 = m.locator('[data-screen-label="Verificación del banco"] [data-pantalla="PAGO-3DS"]');
+  await hojaM2.getByText(/Para quedarte la renta un día más se cobran \$55/).waitFor(); await m.screenshot({ path: OUT + 'r23-dia-3ds-m.png' });
+  const PI12b = PIV(T12);
+  await clic(hojaM2.getByRole('button', { name: 'Confirmar con mi banco' })); await m.getByText('Listo: tu banco lo confirmó').first().waitFor();
+  await espera(() => R(T12, 'r.days') === String(d12 + 2), 'en la app: confirmada en la hoja, otro día');
+  await new Promise((r) => setTimeout(r, 1500));
+  ok(PI12b !== PI12 && R(T12, 'r.days') === String(d12 + 2) && cobros12() === '3' && VA(T12) === 'renta:verificada:5500,renta:verificada:5500', 'un solo cobro por cada día pedido: la pantalla no vuelve a pedir otro al confirmar');
+  await md.close();
+  await panelDet(T12); await clic(h.getByRole('button', { name: 'La devolvió' })); await h.getByText(/Listo: devuelta/).first().waitFor();
   // La semilla como estaba: la tarjeta 3184 de Marisol fuera (la pone tarjeta() cada vez), la de siempre predeterminada.
   sql(`update payment_methods set status = 'removed', is_default = false where user_id = ${MARISOL} and stripe_pm_id = '${PM_3DS}'`);
   sql(`update payment_methods set is_default = (stripe_pm_id = '${PM_OK}') where user_id = ${MARISOL}`);

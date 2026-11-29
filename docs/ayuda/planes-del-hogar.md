@@ -1,7 +1,7 @@
 # Planes del hogar · Home plans
 
-_Pantallas: la hoja de un servicio «plan» («Empezar el plan · $149/mes»), `/n/{negocio}/plan`, tu plan `/plan/{PL-…}` y Panel › Hoy › «Tus planes».
-Versión: 21 nov 2026. Audiencia: vecino. Tema: citas._
+_Pantallas: la hoja de un servicio «plan» («Empezar el plan · $149/mes»), `/n/{negocio}/plan`, tu plan `/plan/{PL-…}`, la hoja «Tu banco pide confirmar»
+(`/pago/verificar?pi=…`) y Panel › Hoy › «Tus planes». Versión: 29 nov 2026. Audiencia: vecino. Tema: citas._
 
 ## Qué hace
 Un plan es una visita fija cada mes (mantenimiento de la casa, plan para landlords…) o en meses fijos (Plan de confort:
@@ -23,6 +23,7 @@ calefacción en octubre y aire en abril), cobrada cada mes con tu tarjeta.
 | Caso | Qué pasa |
 |---|---|
 | Tu banco rechaza el cobro | Te avisamos y lo intentamos otra vez a los 2 días y a los 4. Al tercer rechazo, el plan queda en pausa (sin visitas) hasta que cambies la tarjeta en tu plan; al cambiarla se cobra lo pendiente y sigue. |
+| Tu banco pide confirmar el cobro del mes (3-D Secure) | No es un rechazo y no se te pide otra tarjeta: te llega el aviso **«Tu banco pide confirmar el cobro de tu plan»** con el enlace a la hoja (también **Confirmar con mi banco** en tu plan). Tienes 12 horas porque el cobro sale solo, sin que estés en la app. Mientras tanto el plan sigue igual (no cuenta como intento fallido). Confírmalo y el mes queda cobrado (ese mismo cobro, nunca dos) y te llega el aviso del cobro. Si no lo confirmas a tiempo o tu banco dice que no, no se cobra nada y cuenta como un cobro que no pasó: te llega **«No se confirmó el cobro de tu plan»** con lo que sigue (el día en que lo intentamos otra vez o, al tercero, que el plan queda en pausa hasta que cambies la tarjeta). Desde el 29 nov. |
 | Stripe no contesta al cobrar (una falla de la red) | No cuenta como rechazo: el plan sigue igual y no te llega «tu banco rechazó el cobro». El cobro queda en camino y se termina solo en unos minutos; nunca se cobra dos veces el mismo mes. |
 | Pasa un día y Stripe sigue sin contestar | To'Latino le pregunta a Stripe qué pasó: si se cobró, el mes queda pagado (una vez); si el cobro nunca llegó, no se cobró nada y el plan se vuelve a cobrar solo, sin contarlo como rechazo. |
 | Saltas la próxima | Esa visita se quita y ese mes no se cobra. |
@@ -32,6 +33,7 @@ calefacción en octubre y aire en abril), cobrada cada mes con tu tarjeta.
 | Ya tienes ese plan | No deja empezarlo dos veces. |
 
 ## Preguntas frecuentes
+**¿Me llegó «Tu banco pide confirmar el cobro de tu plan»: me cobraron?** Todavía no: confírmalo desde el aviso o tu plan y el mes queda cobrado; si no, no se cobra nada y te decimos lo que sigue.
 **¿Cuándo me cobran?** El día de tu primera visita y después cada mes ese mismo día del mes. **¿Cobran si no hay visita?**
 Si saltas o pausas, no. **¿Puedo cambiar el día?** Cancela y empieza otra vez con el día nuevo (o escríbele al negocio).
 
@@ -63,6 +65,7 @@ conditioning in April), charged every month to your card.
 | Case | What happens |
 |---|---|
 | Your bank declines the charge | We notify you and try again after 2 days and after 4. On the third decline, the plan is paused (no visits) until you change the card in your plan; when you change it, what is pending is charged and it continues. |
+| Your bank asks you to confirm the monthly charge (3D Secure) | It is not a decline and you are not asked for another card: you get the **«Your bank asks you to confirm your plan charge»** notice with the link to the sheet (also **Confirm with my bank** in your plan). You have 12 hours because the charge runs on its own, without you in the app. Meanwhile the plan stays the same (it does not count as a failed attempt). Confirm it and the month is charged (that same charge, never two) and you get the charge notice. If you do not confirm in time or your bank says no, nothing is charged and it counts as a charge that did not go through: you get **«Your plan charge was not confirmed»** with what comes next (the day we try again or, on the third, that the plan is paused until you change the card). Since Nov 29. |
 | Stripe does not answer when charging (a network failure) | It does not count as a decline: the plan stays the same and you do not get «your bank declined the charge». The charge is on its way and finishes by itself in a few minutes; the same month is never charged twice. |
 | A day passes and Stripe still has not answered | To'Latino asks Stripe what happened: if it was charged, the month is paid (once); if the charge never arrived, nothing was charged and the plan is charged again by itself, without counting it as a decline. |
 | You skip the next one | That visit is removed and that month is not charged. |
@@ -72,6 +75,7 @@ conditioning in April), charged every month to your card.
 | You already have that plan | It does not let you start it twice. |
 
 ### FAQ
+**I got «Your bank asks you to confirm your plan charge»: was I charged?** Not yet: confirm it from the notice or your plan and the month is charged; otherwise nothing is charged and we tell you what comes next.
 **When am I charged?** On the day of your first visit and then every month on that same day of the month. **Do they charge if there is no visit?**
 If you skip or pause, no. **Can I change the day?** Cancel and start again with the new day (or write to the business).
 

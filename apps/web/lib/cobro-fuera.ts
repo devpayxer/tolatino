@@ -113,8 +113,10 @@ export async function marcarHecho(c: PoolClient, id: string, pi: string): Promis
 export type Cobrado = { ok: true; pi: string; marca: string | null; l4: string | null; ya?: true }
   | { ok: false; enCamino: true; msg: Bi; noLlego?: true; devuelto?: true } | { ok: false; enCamino?: undefined; codigo: string; msg: Bi; pi?: string; verificar?: import("./pagos/pasarela").Verificar };
 /* 28 nov (LAUNCH 9q) · De quién es la verificación si el banco pide autenticar el cobro (el de la renta al recogerla): quien paga, la operación y la base
-   de la verificación. Sin esto, el banco que pide autenticar es un «no» (el plan del Hogar, un día más, los días tarde). */
-export type VerifCobro = { usuario: import("./pagos/pasarela").Quien; op: string; base: string };
+   de la verificación. Sin esto, el banco que pide autenticar es un «no» (hoy, solo la renovación sola de un patrocinio).
+   29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · También «un día más» y los días tarde (kind 'renta' con `que`) y el mes del plan del
+   Hogar (kind 'plan'); `minutos`: cuánto vive la verificación cuando quien paga no está delante (VERIFICAR_FUERA_MIN; sin él, verificacion_min). */
+export type VerifCobro = { usuario: import("./pagos/pasarela").Quien; op: string; base: string; kind?: "renta" | "plan"; que?: "dia" | "tarde" | "plan"; minutos?: number };
 /* 28 nov (LAUNCH 9q, 0232) · Un «no» del banco a ESTA intención pide cambiar la tarjeta (rentas › falloRecoger): el cobro de una renta al recogerla. Si la
    renta ya no lo esperaba (salió, se canceló, hubo otro cobro después), pedirTarjeta lo deja «skipped» sin tocarla. */
 const pideTarjeta = (a: Intencion) => a.kind === "renta" && a.detalle.que === "recoger";
@@ -139,7 +141,7 @@ export async function terminarCobro(a: Intencion, cerrar?: (c: PoolClient, r: { 
   const caida = { ok: false as const, codigo: "error", mensaje: EN_CAMINO };
   const r: R = a.destino
     ? await pasarela.cobrarFuera({ centavos: a.monto, comision: a.fee, destino: a.destino, pm: a.pm, cliente, idem: a.idem, meta,
-        ...(o.verif ? { usuario: o.verif.usuario, verif: { kind: "renta" as const, op: o.verif.op, base: o.verif.base } } : {}) }).catch(() => caida)
+        ...(o.verif ? { usuario: o.verif.usuario, verif: { kind: o.verif.kind ?? "renta", op: o.verif.op, base: o.verif.base, que: o.verif.que, minutos: o.verif.minutos } } : {}) }).catch(() => caida)
     : await pasarela.cobrarDirecto({ centavos: a.monto, pm: a.pm, cliente, idem: a.idem, meta }).catch(() => caida);
   if (!r.ok) {
     const codigo = String(r.codigo ?? "error").slice(0, 60);
@@ -157,9 +159,10 @@ export async function terminarCobro(a: Intencion, cerrar?: (c: PoolClient, r: { 
     // intención queda rechazada. 28 nov (LAUNCH 9q, 0232) · Si es el cobro de una renta al recogerla, con lo que se debe (card_ask 'owed', pideTarjeta) en
     // la MISMA sentencia: «cambia la tarjeta» lo aplica quien llama (rentas › falloRecoger) o, si el proceso se corta, el barrido; una vez.
     const u = await db().query(`update offsession_charges set status = 'failed', attempts = least(10000, attempts + 1), last_error = left($2, 120), card_ask = case when $3::boolean then 'owed' end where id = $1::bigint and status = 'pending'`, [a.id, codigo, pideTarjeta(a)]);
-    // 28 nov (LAUNCH 9q «Rentas 3-D Secure: dos detalles» (C)) · El banco pidió autenticar un cobro que no ofrece verificar (el plan del Hogar, «Un día más»,
-    // los días tarde, la renovación sola de un patrocinio): es un «no», pero su intento quedaba abierto en Stripe esperando una confirmación que nadie puede
-    // dar. Se suelta aquí, por cobros › soltarSuelta (si Stripe no lo suelta, el equipo de dinero tiene su alerta), UNA vez: solo quien lo marcó rechazado.
+    // 28 nov (LAUNCH 9q «Rentas 3-D Secure: dos detalles» (C)) · El banco pidió autenticar un cobro que no ofrece verificar (29 nov: ya solo la renovación sola
+    // de un patrocinio; el plan del Hogar, «Un día más» y los días tarde ofrecen verificar): es un «no», pero su intento quedaba abierto en Stripe esperando
+    // una confirmación que nadie puede dar. Se suelta aquí, por cobros › soltarSuelta (si Stripe no lo suelta, el equipo de dinero tiene su alerta), UNA vez:
+    // solo quien lo marcó rechazado.
     if (u.rowCount && codigo === "authentication_required" && r.pi) await soltarSuelta(r.pi, { que: { es: `Cobro ${a.idem} (${QUE[a.kind].es}): el banco pidió autenticarlo fuera de sesión y nadie lo puede confirmar`,
       en: `Charge ${a.idem} (${QUE[a.kind].en}): the bank asked to authenticate it off-session and nobody can confirm it` }, monto: a.monto, persona: a.payer, negocio: a.negocio, ciudad: a.ciudad });
     return { ok: false, codigo, msg: r.mensaje, ...(r.pi ? { pi: r.pi } : {}) };
@@ -176,6 +179,74 @@ export const cerrarConfirmado = (a: Intencion, hecho: { pi: string; marca: strin
    en la MISMA sentencia que la rechaza (si el proceso se corta después, lo aplica el barrido, una vez). */
 export async function rechazarSinCobro(id: string, porque: string, tarjeta = false): Promise<boolean> {
   return !!(await db().query(`update offsession_charges set status = 'failed', last_error = left($2, 120), card_ask = case when $3::boolean then 'owed' end where id = $1::bigint and status = 'pending'`, [id, porque, tarjeta])).rowCount;
+}
+/* 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · Lo que el cobro de la renta al recogerla ya hacía con la verificación de su cobro
+   (rentas, 28 nov), aquí para todos los cobros fuera de sesión que la ofrecen: la renta al recoger, «un día más», los días tarde y el mes del plan del
+   Hogar. Cada flujo, antes de volver a la pasarela con la llave de su intención, lee ESA verificación (verifCobro) y lo que dice Stripe (cobroDelBanco):
+   Stripe contestaría lo mismo con la misma llave aunque quien paga ya la hubiera confirmado.
+   VERIFICAR_FUERA_MIN · Cuánto vive la verificación cuando quien paga no está delante y se le manda el aviso con el enlace (los días tarde, el plan del
+   Hogar): horas, no los minutos de verificacion_min (hecha para quien está en la tienda o en la app). Menos que HORAS_LLAVE: una intención en camino de
+   más de HORAS_LLAVE va a la consulta a la pasarela y alerta al equipo (offsession_stuck) como si Stripe no contestara; la verificación vence antes y el
+   flujo la cierra con lo que dice Stripe. Guardián tresDSecureEnTodos. */
+export const VERIFICAR_FUERA_MIN = 12 * 60;
+export type VerifC = { pi: string; st: string; viva: boolean; vence: string; ultimo: boolean };
+/* La verificación del cobro de ESTA intención (base: su llave + «-cobro»; el cobro va siempre con la llave de la intención, así que hay una sola).
+   ultimo: venció hace más de la gracia de soltarSuelta (su alerta, si Stripe no cancela el intento). */
+export const verifCobro = async (idem: string): Promise<VerifC | null> => (await db().query<VerifC>(
+  `select pi, status as st, expires_at > now() as viva, to_char(expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as vence, expires_at < now() - make_interval(mins => $2::int) as ultimo
+     from payment_actions where base_idem = $1::text and kind in ('renta', 'plan') order by created_at desc limit 1`, [`${idem}-cobro`, SUELTA_ESPERA_MIN])).rows[0] ?? null;
+/* Qué pasó con el cobro que el banco pidió autenticar, MIRADO en Stripe (nunca supuesto por la verificación ni la pantalla): «hecho» (quien paga lo confirmó,
+   en la hoja, fuera de ella o a última hora: Stripe lo cobró) · «espera» (su verificación sigue viva y el intento espera al banco; real:
+   requires_payment_method hasta que la hoja lo vuelve a confirmar; con el secreto, para volver a abrir la hoja en sesión) · «calla» (Stripe no contestó, el
+   intento sigue en proceso o no se dejó cancelar: no se decide nada, el siguiente toque o el barrido vuelven a mirar) · «no» (rechazada o vencida, y su
+   intento YA cancelado en Stripe: después de decirlo, nadie lo puede confirmar). Si al cancelarlo Stripe dice que ya estaba cobrado (lo confirmó en ese
+   instante), es «hecho» y la alerta que abrió soltarSuelta se cierra sola con `cerrada`. forzar: el objeto ya no lo espera (no se queda esperando). */
+export type CobroBanco = { e: "hecho"; pi: string; marca: string | null; l4: string | null } | { e: "espera"; secreto: string | null } | { e: "calla" } | { e: "no" };
+const ESPERA_BANCO = new Set(["requires_action", "requires_payment_method", "requires_confirmation"]);
+export type DelBanco = { que: Bi; monto: number; persona?: string | null; negocio?: string | null; ciudad?: string | null; cerrada: Bi };
+export async function cobroDelBanco(V: VerifC, x: DelBanco, forzar = false): Promise<CobroBanco> {
+  const s = await pasarela.intento(V.pi);
+  if (!s || s.estado === "processing") return { e: "calla" };
+  if (s.estado === "succeeded") return { e: "hecho", pi: V.pi, marca: s.marca, l4: s.ultimos4 };
+  if (!forzar && V.st === "pendiente" && V.viva && ESPERA_BANCO.has(s.estado)) return { e: "espera", secreto: s.secreto };
+  if (s.estado !== "canceled") {
+    const sd = await soltarSuelta(V.pi, { que: x.que, monto: x.monto, persona: x.persona, negocio: x.negocio, ciudad: x.ciudad, luego: "deja", ultimo: V.ultimo });
+    if (sd.e === "cobrada") {
+      await (await import("./dinero-alertas")).cerrarAlertaSola("hold_stuck", `suelta:${V.pi}`, x.cerrada).catch(() => undefined);
+      return { e: "hecho", pi: V.pi, marca: s.marca, l4: s.ultimos4 };
+    }
+    if (sd.e !== "liberada") return { e: "calla" };
+  }
+  return { e: "no" };
+}
+/* La verificación que se cierra ANTES que su intención (si algo se corta en medio, el barrido vuelve a leerla y termina igual). */
+export const cerrarVerif = async (pi: string, confirmada: boolean) => db().query(confirmada ? `update payment_actions set status = 'verificada' where pi = $1::text and status = 'pendiente'`
+  : `update payment_actions set status = case when expires_at < now() then 'vencida' else 'fallo' end where pi = $1::text and status = 'pendiente'`, [pi]);
+/* La primera vez que se ve esta verificación: su evento verify_requested en la operación, con el candado por intento (el mismo de la renta al recoger:
+   rentas › esperaBanco), una vez; true = es la primera (toca mandar el aviso con el enlace). El barrido que llega después (el proceso se cortó antes del
+   aviso) lo vuelve a intentar: el candado y el evento lo dejan en uno. */
+export async function verificacionNueva(op: string, pi: string, nota: Bi): Promise<boolean> {
+  return tx(async (c) => {
+    await c.query(`select pg_advisory_xact_lock(hashtext('renta-verifica:' || $1))`, [pi]);
+    if ((await c.query(`select 1 from operation_events where operation_id = $1::bigint and kind = 'verify_requested' and note->>'pi' = $2::text`, [op, pi])).rowCount) return false;
+    await c.query(`insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'verify_requested', 'system', null, $2::jsonb)`, [op, JSON.stringify({ ...nota, pi })]);
+    return true;
+  });
+}
+/* Las horas que le quedan a una verificación (para el aviso con el enlace: «en las próximas {horas} horas»), al menos 1. */
+export const horasDe = (vence: string) => String(Math.max(1, Math.round((new Date(vence).getTime() - Date.now()) / 3600000)));
+/* Una verificación de cobro pendiente cuya intención ya no espera (otra la cerró): no debería pasar (el cierre la anota antes). Se cierra mirando a Stripe:
+   si no se cobró, el intento se cancela (nadie lo puede confirmar ya); si se cobró y su intención no quedó hecha con ESE intento, el equipo de dinero
+   decide (offsession_unapplied, una vez). */
+export async function verificacionHuerfana(pi: string, idem: string, ctx: (a: Intencion) => DelBanco & { detalle: Bi }): Promise<void> {
+  const id = (await db().query<{ id: string }>(`select id::text from offsession_charges where idem_key = $1`, [idem])).rows[0]?.id;
+  const a = id ? await intencion(id) : null;
+  const V = await verifCobro(idem);
+  if (!a || !V || V.pi !== pi) return;
+  const x = ctx(a), q = await cobroDelBanco(V, x, true);
+  if (q.e === "calla" || q.e === "espera") return;
+  await cerrarVerif(pi, q.e === "hecho");
+  if (q.e === "hecho" && !(a.st === "done" && a.pi === pi)) await alertaSinAplicar(a, x.detalle);
 }
 /* El cierre de un cobro hecho, el mismo para la respuesta de la pasarela y para lo que encontró la consulta: 'done' una vez y lo del flujo en la MISMA
    transacción. Sin `cerrar`, quien llama cierra en su propia transacción con marcarHecho. */

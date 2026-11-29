@@ -35,10 +35,15 @@ export function PlanEstado({ p, es, pago }: { p: PlanVista; es: boolean; pago: {
     if (r.ok) { setFlash(ok); setTimeout(() => setFlash(null), 3200); router.refresh(); } else setError(es ? r.msg.es : r.msg.en);
   };
   const banco = p.st === "paused" && p.fallos >= 3;
+  // 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · El cobro del mes esperando que lo confirmes con tu banco: «Confirmar con mi banco»
+  // lleva a la hoja (la del aviso). Y lo que no pasó lo dice como pasó: el banco lo rechazó, o no se confirmó con tu banco (sinVerificar).
   const H: Record<PlanVista["st"], [string, string, string, string, string, string]> = {
-    active: ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("PLAN ACTIVO", "PLAN ACTIVE"), nx ? `${E2("Próxima visita: ", "Next visit: ")}${fL(nx)}` : "",
-      `${win} · ${E2(`${dinero(p.precio)} al mes, el mismo día.`, `${dinero(p.precio)} a month, same day.`)} ${p.cobros.length ? "" : E2("Hoy no se cobró nada.", "Nothing charged today.")}${p.fallos ? E2(` Tu banco rechazó el último cobro: lo intentamos otra vez el ${p.reintento ? fL(p.reintento) : ""}.`, ` Your bank declined the last charge: we retry on ${p.reintento ? fL(p.reintento) : ""}.`) : ""}`],
-    paused: ["clock", "bg-pro/20", "var(--tl-pro-ink)", E2("EN PAUSA", "PAUSED"), banco ? E2("Tu banco rechazó el cobro", "Your bank declined the charge") : nx ? `${E2("Vuelve el ", "Resumes ")}${fL(nx)}` : "",
+    active: p.banco ? ["card", "bg-action/10", "var(--tl-action)", E2("CONFIRMA CON TU BANCO", "CONFIRM WITH YOUR BANK"), E2("Tu banco pide confirmar el cobro de tu plan", "Your bank asks you to confirm your plan charge"),
+      E2(`Para cobrar ${dinero(p.banco.monto)} de este mes, confírmalo con tu banco en las próximas ${Math.max(1, Math.round(p.banco.min / 60))} h; si no, no se cobra nada y te avisamos lo que sigue con tu plan.`, `To charge ${dinero(p.banco.monto)} for this month, confirm it with your bank within the next ${Math.max(1, Math.round(p.banco.min / 60))} h; otherwise nothing is charged and we let you know what happens next with your plan.`)]
+      : ["check", "bg-signal/[.18]", "var(--tl-open-text)", E2("PLAN ACTIVO", "PLAN ACTIVE"), nx ? `${E2("Próxima visita: ", "Next visit: ")}${fL(nx)}` : "",
+      `${win} · ${E2(`${dinero(p.precio)} al mes, el mismo día.`, `${dinero(p.precio)} a month, same day.`)} ${p.cobros.length ? "" : E2("Hoy no se cobró nada.", "Nothing charged today.")}${!p.fallos ? "" : p.sinVerificar ? E2(` El último cobro no se confirmó con tu banco: lo intentamos otra vez el ${p.reintento ? fL(p.reintento) : ""}.`, ` The last charge was not confirmed with your bank: we retry on ${p.reintento ? fL(p.reintento) : ""}.`)
+        : E2(` Tu banco rechazó el último cobro: lo intentamos otra vez el ${p.reintento ? fL(p.reintento) : ""}.`, ` Your bank declined the last charge: we retry on ${p.reintento ? fL(p.reintento) : ""}.`)}`],
+    paused: ["clock", "bg-pro/20", "var(--tl-pro-ink)", E2("EN PAUSA", "PAUSED"), banco ? (p.sinVerificar ? E2("El cobro no se confirmó con tu banco", "The charge was not confirmed with your bank") : E2("Tu banco rechazó el cobro", "Your bank declined the charge")) : nx ? `${E2("Vuelve el ", "Resumes ")}${fL(nx)}` : "",
       banco ? E2("Cambia la tarjeta y el plan sigue. Mientras, no hay visitas ni cobros.", "Change the card and the plan continues. Meanwhile, no visits or charges.") : E2("Este mes no se cobra ni hay visita.", "No charge and no visit this month.")],
     cancelled: ["close", "bg-ink/[.06]", "rgba(11,14,18,.6)", E2("CANCELADO", "CANCELLED"), E2("Ya no tienes este plan", "You no longer have this plan"), `${E2("No se cobra el mes siguiente.", "Next month is not charged.")}${p.cobros.length ? E2(` Cobrado en total: ${dinero(p.cobros.reduce((n, c) => n + c.monto, 0))}.`, ` Total charged: ${dinero(p.cobros.reduce((n, c) => n + c.monto, 0))}.`) : ""}`],
   };
@@ -65,7 +70,8 @@ export function PlanEstado({ p, es, pago }: { p: PlanVista; es: boolean; pago: {
           <h1 className="m-0 mt-2 font-display text-[22px] font-extrabold leading-[1.15] tracking-[-0.04em]">{cap(h[4])}</h1>
           <p className="m-0 mt-[9px] text-pretty text-[13px] leading-[1.55] text-ink/[.62]">{h[5]}</p>
         </div>
-        {(banco || p.fallos > 0) && p.st !== "cancelled" && pago && <div className="grid"><Button block icon="card" onClick={() => setHoja(true)}>{E2("Cambiar la tarjeta", "Change the card")}</Button></div>}
+        {p.banco && p.st === "active" && <div className="grid"><Button block icon="card" onClick={() => router.push(`/pago/verificar?pi=${encodeURIComponent(p.banco!.pi)}`)}>{E2("Confirmar con mi banco", "Confirm with my bank")}</Button></div>}
+        {(banco || p.fallos > 0) && !p.banco && p.st !== "cancelled" && pago && <div className="grid"><Button block icon="card" onClick={() => setHoja(true)}>{E2("Cambiar la tarjeta", "Change the card")}</Button></div>}
         <div className="grid"><OrderTracker steps={steps} /></div>
         {p.proximas.length > 0 && (
           <div className="rounded-[18px] border border-ink/[.07] bg-white p-4">

@@ -2,7 +2,7 @@ import "server-only";
 import { diasEspeciales, rangosDia } from "./dias-especiales";
 import type { PoolClient } from "pg";
 import { db, tx, type AlGuardar } from "./db";
-import { comision, soltarSuelta, SUELTA_ESPERA_MIN, type ContextoSuelta, type Suelta } from "./cobros";
+import { comision, soltarSuelta, type ContextoSuelta, type Suelta } from "./cobros";
 import { esCobroRenta, pasarela } from "./pagos/pasarela";
 import { usd as money } from "./dinero-comun";
 
@@ -22,7 +22,10 @@ import { usd as money } from "./dinero-comun";
      millas al salir; al volver anota las millas (nunca menos). Las millas de más (sobre las incluidas por día) se descuentan del
      depósito por el camino del daño, con la foto del odómetro: el cliente la ve antes. */
 type Bi = { es: string; en: string };
-type Res<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi; tarjeta?: boolean; enCamino?: boolean };
+/* 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · verificar: el banco pidió autenticar «un día más» y la hoja se abre en la app (la
+   pantalla vuelve a enviar lo mismo con la misma clave del toque); banco: el cobro de los días tarde espera que el cliente lo confirme con su banco (el aviso
+   con el enlace ya salió). */
+type Res<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi; tarjeta?: boolean; enCamino?: boolean; verificar?: import("./pagos/pasarela").Verificar; banco?: true };
 const no = (es: string, en: string, x: { tarjeta?: boolean } = {}): { ok: false; msg: Bi; tarjeta?: boolean } => ({ ok: false, msg: { es, en }, ...x });
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, YMD = /^\d{4}-\d{2}-\d{2}$/, NUM = /^T-\d{1,10}$/, ID = /^\d{1,18}$/;
 export const DIAS_RENTA = [1, 2, 3, 7] as const;
@@ -151,7 +154,8 @@ type Fila = { rid: string; op: string; numero: string; biz: string; uid: string;
   vehiculo: boolean; mpd: number | null; mi: number | null; lic: boolean; odoOut: number | null; odoIn: number | null;
   // 27 nov (LAUNCH 9q) · Apartada y esperando que el cliente confirme el depósito con su banco (3-D Secure al recoger): el intento y los minutos que le quedan.
   // 28 nov (LAUNCH 9q) · que: qué confirma, el depósito o el COBRO de la renta (el banco pidió autenticarlo después de retener el depósito).
-  banco: { pi: string; min: number; que: "deposito" | "renta" } | null };
+  // 29 nov (LAUNCH 9q) · O «un día más» (la tiene: la hoja se abre en la app) o los días tarde (ya volvió: el aviso con el enlace).
+  banco: { pi: string; min: number; que: "deposito" | "renta" | "dia" | "tarde" } | null };
 const SEL = `select r.id::text as rid, r.operation_id::text as op, o.number as numero, r.business_id as biz, r.user_id::text as uid, r.city_id as city, r.status as st, r.item_name as n, r.price_cents as p, r.deposit_cents as dep,
     r.days as dias, r.week, r.rent_cents as rent, r.pick_on::text as pick, r.due_on::text as due, r.expires_at as exp, r.payment_method as pm, r.card_failed as "cardFailed", r.late_days as "lateD", r.late_cents as "lateC",
     r.damage_cents as "dmgC", r.damage_note as "dmgNota", m.url as "dmgFoto", r.damage_status as "dmgSt", r.damage_asked_at as "dmgAt", r.out_at as "outAt", r.back_at as "backAt", r.created_at as at, r.cancelled_by as "cxBy",
@@ -159,8 +163,9 @@ const SEL = `select r.id::text as rid, r.operation_id::text as op, o.number as n
     (select h.ranges->-1->>1 from business_hours h where h.business_id = r.business_id and h.module = '' and h.weekday = extract(dow from r.due_on)::int and h.open) as close,
     nullif(u.first_name, '') || coalesce(' ' || left(nullif(u.last_name, ''), 1) || '.', '') as cliente,
     b.category_id = 'NEG-TRANS' as vehiculo, (i.svc_attrs->>'mpd')::int as mpd, (i.svc_attrs->>'mi')::int as mi, r.license_checked_at is not null as lic, r.odometer_out as "odoOut", r.odometer_in as "odoIn",
-    (select jsonb_build_object('pi', pa.pi, 'min', greatest(1, ceil(extract(epoch from pa.expires_at - now()) / 60))::int, 'que', case when pa.base_idem like '%-cobro' then 'renta' else 'deposito' end) from payment_actions pa
-      where r.status = 'held' and pa.operation_id = r.operation_id and pa.kind = 'renta' and pa.status = 'pendiente' and pa.expires_at > now() order by pa.created_at desc limit 1) as banco
+    (select jsonb_build_object('pi', pa.pi, 'min', greatest(1, ceil(extract(epoch from pa.expires_at - now()) / 60))::int, 'que', case when pa.base_idem not like '%-cobro' then 'deposito'
+              else coalesce((select q.detail->>'que' from offsession_charges q where q.idem_key = left(pa.base_idem, -6) and q.detail->>'que' in ('dia', 'tarde')), 'renta') end) from payment_actions pa
+      where r.status in ('held', 'out', 'back') and pa.operation_id = r.operation_id and pa.kind = 'renta' and pa.status = 'pendiente' and pa.expires_at > now() order by pa.created_at desc limit 1) as banco
   from rentals r join operations o on o.id = r.operation_id join items i on i.id = r.item_id join businesses b on b.id = r.business_id join cities ci on ci.id = r.city_id join users u on u.id = r.user_id
   left join media m on m.id = r.damage_photo and m.status = 'visible'`;
 
@@ -226,6 +231,33 @@ const seqDe = async (c: PoolClient | ReturnType<typeof db>, op: string, kind: st
    terminarCobroRenta: pasos 2 y 3, desde el toque o desde el barrido (barrerCobrosFuera). Sin respuesta de Stripe, el estado de la renta no cambia y quien
    tocó lee «quedó en camino, no lo repitas»; un «no» del banco deja la intención rechazada (el siguiente toque es otra llave). ── */
 const CAMINO_OTRO: Bi = { es: "Hay otro cobro de esta renta en camino: se termina solo en unos minutos. Vuelve a intentarlo después.", en: "Another charge for this rental is on its way: it finishes by itself in a few minutes. Try again afterwards." };
+/* 29 nov (LAUNCH 9q «"Se termina solo en unos minutos" cuando el cobro de la renta está atascado», segunda revisión de Fable de 10bd5c9) · CAMINO_OTRO es
+   cierto solo los primeros minutos: si Stripe no contesta, el cobro (o la renovación del depósito) sigue en camino con el barrido reintentando con su llave
+   y, pasado el día, con su alerta al equipo de dinero hasta que alguien decide (cobro-fuera › VIEJO). Pasada la gracia (CAMINO_GRACIA_MIN desde que se
+   anotó), quien quiere cambiar la tarjeta, cancelar, «un día más» o tocar «La recogió» lee lo que pasa de verdad: Stripe todavía no contesta y se sigue
+   intentando solo (CAMINO_LENTO), o el equipo ya tiene la alerta y lo revisa (CAMINO_REVISA). Nunca se cobra dos veces (una intención por llave). */
+export const CAMINO_GRACIA_MIN = 10;
+const CAMINO_LENTO: Bi = { es: "Hay otro cobro de esta renta que Stripe todavía no contesta. Se sigue intentando solo, sin cobrar dos veces, y si no se resuelve lo revisa To'Latino. Vuelve a intentarlo más tarde.",
+  en: "Another charge for this rental has not been answered by Stripe yet. It keeps being retried by itself, never charged twice, and if it does not resolve, To'Latino reviews it. Try again later." };
+const CAMINO_REVISA: Bi = { es: "Hay otro cobro de esta renta sin respuesta de Stripe: lo revisa To'Latino. No se cobra dos veces; vuelve a intentarlo cuando se resuelva.",
+  en: "Another charge for this rental has no answer from Stripe: To'Latino reviews it. Nothing is charged twice; try again once it is resolved." };
+/* Lo que lee quien encuentra otro cobro de la renta en camino (la intención de un cobro o la renovación del depósito, 'pending'): CAMINO_OTRO dentro de la
+   gracia; pasada, CAMINO_REVISA si el equipo ya tiene su alerta (offsession_stuck por la llave de la intención, hold_stuck por la renovación) o la intención
+   pasó HORAS_LLAVE (la alerta se abre en ese barrido), y si no CAMINO_LENTO. Lo más avanzado de lo que haya en camino manda. */
+async function caminoOtro(rid: string): Promise<{ ok: false; msg: Bi }> {
+  const HL = (await import("./cobros")).HORAS_LLAVE_STRIPE;
+  const s = (await db().query<{ lento: boolean | null; revisa: boolean | null }>(
+    `select bool_or(x.lento) as lento, bool_or(x.revisa) as revisa from (
+       select q.created_at < now() - make_interval(mins => $2::int) as lento,
+              q.created_at <= now() - make_interval(hours => $3::int) or exists (select 1 from money_alerts m where m.kind = 'offsession_stuck' and m.subject_id = q.idem_key) as revisa
+         from offsession_charges q where q.kind = 'renta' and q.ref_id = $1::text and q.status = 'pending'
+       union all
+       select h.created_at < now() - make_interval(mins => $2::int), exists (select 1 from money_alerts m where m.kind = 'hold_stuck' and m.subject_id = h.id::text)
+         from hold_renewals h join payments p on p.id = h.payment_id join rentals r on r.operation_id = p.operation_id where r.id = $1::bigint and h.status = 'pending') x`,
+    [rid, CAMINO_GRACIA_MIN, HL])).rows[0];
+  const m = s?.revisa ? CAMINO_REVISA : s?.lento ? CAMINO_LENTO : CAMINO_OTRO;
+  return no(m.es, m.en);
+}
 const CAMINO_RENTA: Bi = { es: "Stripe no contestó. El cobro de la renta quedó en camino y se termina solo en unos minutos: no lo repitas. Te avisamos cuando se cobre.", en: "Stripe did not answer. The rental charge is on its way and finishes by itself in a few minutes: do not repeat it. We will let you know once it is charged." };
 const CAMINO_DIA: Bi = { es: "Stripe no contestó. El cobro del día de más quedó en camino y se termina solo en unos minutos: no lo repitas.", en: "Stripe did not answer. The extra day charge is on its way and finishes by itself in a few minutes: do not repeat it." };
 type Intencion = import("./cobro-fuera").Intencion;
@@ -242,11 +274,29 @@ async function pagoRenta(c: PoolClient, a: Intencion, pi: string, marca: string 
    29 nov (LAUNCH 9q «dos detalles del "cambia la tarjeta"» (a), 0241) · Lo que lee el negocio es lo que pedirTarjeta hizo: si el cliente ya había cambiado la
    tarjeta mientras su banco esperaba (no se le pide otra), que vuelva a tocar «La recogió» para cobrar con la nueva; si la renta ya no lo esperaba, solo
    que no se cobró nada (nada de «ya le pedimos cambiarla»). */
-async function falloRecoger(x: Fila, a: Intencion, m: Bi, neg: Bi | null = null): Promise<{ ok: false; msg: Bi }> {
+/* 29 nov (LAUNCH 9q «Rentas: "no se cobró nada" al negocio que tocó aunque el depósito no se haya podido soltar», revisión de Fable de 21392bd) · dep: el
+   depósito que quedó retenido para ESTA intención y lo que contestó Stripe al soltarlo (cobro-fuera › soltarDepositoDe; s null = lo tomó otro antes: el
+   flujo de otra pestaña o el barrido). Sin dep, no se retuvo ninguno. La respuesta dice lo que pasó con el dinero (nadaDe), no «no se cobró nada» a ciegas. */
+async function falloRecoger(x: Fila, a: Intencion, m: Bi, neg: Bi | null = null, dep?: DepFallo): Promise<{ ok: false; msg: Bi }> {
   const v = await pedirTarjeta(a.id, false, { m, neg });
-  if (v === "cambiada") return no(`La tarjeta anterior de ${x.cliente ?? "Cliente"} no pasó: no se cobró nada. Ya la había cambiado por otra: vuelve a tocar «La recogió» para cobrar con la nueva.`, `${x.cliente ?? "Customer"}'s previous card did not go through: nothing was charged. They had already changed it: tap «Picked up» again to charge the new one.`);
-  if (v === "nada") return no(`La tarjeta de ${x.cliente ?? "Cliente"} no pasó: no se cobró nada.`, `${x.cliente ?? "Customer"}'s card did not go through: nothing was charged.`);
-  return no(`La tarjeta de ${x.cliente ?? "Cliente"} no pasó: no se cobró nada. Ya le pedimos cambiarla; cuando lo haga, te avisamos.`, `${x.cliente ?? "Customer"}'s card did not go through: nothing was charged. We asked them to change it and will let you know.`);
+  const n = nadaDe(dep);
+  if (v === "cambiada") return no(`La tarjeta anterior de ${x.cliente ?? "Cliente"} no pasó: ${n.es}. Ya la había cambiado por otra: vuelve a tocar «La recogió» para cobrar con la nueva.`, `${x.cliente ?? "Customer"}'s previous card did not go through: ${n.en}. They had already changed it: tap «Picked up» again to charge the new one.`);
+  if (v === "nada") return no(`La tarjeta de ${x.cliente ?? "Cliente"} no pasó: ${n.es}.`, `${x.cliente ?? "Customer"}'s card did not go through: ${n.en}.`);
+  return no(`La tarjeta de ${x.cliente ?? "Cliente"} no pasó: ${n.es}. Ya le pedimos cambiarla; cuando lo haga, te avisamos.`, `${x.cliente ?? "Customer"}'s card did not go through: ${n.en}. We asked them to change it and will let you know.`);
+}
+/* 29 nov (LAUNCH 9q) · Lo que pasó con el dinero cuando el cobro de la renta al recogerla no se hizo, para el negocio (la respuesta de su toque y los avisos
+   que le llegan después): sin depósito retenido, «no se cobró nada»; con él, como depDicho en la alerta: soltado · todavía en su tarjeta (con la alerta al
+   equipo, o se vuelve a intentar solo) · ya cobrado por Stripe (con lo que capturó) · lo suelta otro. Guardián tresDSecureEnTodos. */
+type DepFallo = { s: Suelta | null; monto: number };
+function nadaDe(dep: DepFallo | undefined): Bi {
+  if (!dep) return { es: "no se cobró nada", en: "nothing was charged" };
+  const m = money(dep.monto), s = dep.s;
+  if (!s) return { es: `no se cobró la renta; el depósito de ${m} que quedó retenido se está soltando aparte`, en: `the rent was not charged; the ${m} deposit that was held is being released separately` };
+  if (s.e === "liberada") return { es: `no se cobró nada y se soltó el depósito de ${m}`, en: `nothing was charged and the ${m} deposit was released` };
+  if (s.e === "cobrada") return { es: `no se cobró la renta, pero al soltar el depósito Stripe ya lo había cobrado${s.cobrado > 0 ? ` (${money(s.cobrado)})` : ""}: el equipo de To'Latino ya tiene el aviso y lo revisa`,
+    en: `the rent was not charged, but when releasing the deposit Stripe had already charged it${s.cobrado > 0 ? ` (${money(s.cobrado)})` : ""}: the To'Latino team already has the alert and reviews it` };
+  return s.alertada ? { es: `no se cobró la renta; el depósito de ${m} todavía no se soltó de su tarjeta: el equipo de To'Latino ya tiene el aviso`, en: `the rent was not charged; the ${m} deposit has not come off their card yet: the To'Latino team already has the alert` }
+    : { es: `no se cobró la renta; el depósito de ${m} todavía no se soltó de su tarjeta y se vuelve a intentar solo`, en: `the rent was not charged; the ${m} deposit has not come off their card yet and it is retried automatically` };
 }
 /* 28 nov (LAUNCH 9q «Rentas: el "cambia la tarjeta" de un cobro de renta no confirmado cuando el proceso se cortó», 0232) · Lo de un «no» del banco al recoger
    (card_failed, el «no pasó» en la línea de tiempo, el aviso «cambia la tarjeta» al cliente y, si no tocó él, al negocio) lo aplicaba quien rechazaba la
@@ -278,12 +328,16 @@ async function falloRecoger(x: Fila, a: Intencion, m: Bi, neg: Bi | null = null)
    Devuelve lo que se hizo (para la respuesta de falloRecoger): «pedida» (se le pidió cambiarla), «cambiada» (ya la había cambiado) o «nada» (la renta ya no
    lo esperaba: tampoco cuando ya estaba aplicado de antes, así el negocio no lee «ya le pedimos cambiarla» de una renta que ya no está apartada). */
 export type Pedida = "pedida" | "cambiada" | "nada";
-type PorAvisar = { x: Fila; err: string | null; n: number; monto: number; cliente: boolean; negocio: boolean; cambiada: boolean; sabe: boolean; espera: boolean };
+type PorAvisar = { x: Fila; err: string | null; n: number; monto: number; cliente: boolean; negocio: boolean; cambiada: boolean; sabe: boolean; espera: boolean; dep: DepBarrido };
+/* 29 nov (LAUNCH 9q) · El depósito retenido para la intención y lo que se anotó al soltarlo (hold_end: released, alert, booked o null si todavía no), para
+   lo que dice el aviso al negocio desde el barrido. null = la intención no retuvo depósito. */
+type DepBarrido = { fin: string | null; monto: number } | null;
 export async function pedirTarjeta(id: string, barrido = false, o: { m?: Bi; neg?: Bi | null } = {}): Promise<Pedida> {
   if (!ID.test(String(id))) return "nada";
   const k = await tx(async (c): Promise<Pedida | PorAvisar> => {
-    const y = (await c.query<{ ask: string | null; err: string | null; rid: string; otro: boolean; n: number; monto: number; pm: string; cambiada: boolean | null; sabe: boolean }>(
+    const y = (await c.query<{ ask: string | null; err: string | null; rid: string; otro: boolean; n: number; monto: number; pm: string; cambiada: boolean | null; sabe: boolean; dep: DepBarrido }>(
       `select c.card_ask as ask, c.last_error as err, c.ref_id as rid, c.card_ask_tries::int as n, c.amount_cents::int as monto, c.pm, c.card_ask_changed as cambiada, c.card_ask_biz_told as sabe,
+              case when c.hold_pi is not null then jsonb_build_object('fin', c.hold_end, 'monto', coalesce((c.detail->>'dep')::int, 0)) end as dep,
               exists (select 1 from offsession_charges n where n.kind = 'renta' and n.ref_id = c.ref_id and n.id > c.id) as otro
          from offsession_charges c where c.id = $1::bigint and c.kind = 'renta' for update`, [id])).rows[0];
     if (!y?.ask || y.ask === "skipped") return "nada";
@@ -299,19 +353,19 @@ export async function pedirTarjeta(id: string, barrido = false, o: { m?: Bi; neg
       await ev(c, x.op, "payment_failed", "system", null, cambiada ? { es: `El banco no dejó cobrar al recoger con la tarjeta anterior (${m.es}); ya la había cambiado por otra`, en: `Declined at pickup with the previous card (${m.en}); they had already changed it` }
         : { es: `El banco no dejó cobrar al recoger (${m.es})`, en: `Declined at pickup (${m.en})` });
       await c.query(`update offsession_charges set card_ask = 'marked', card_ask_changed = $2::boolean where id = $1::bigint and card_ask = 'owed'`, [id, cambiada]);
-      return { x, err: y.err, n: y.n, monto: y.monto, cliente: !cambiada, negocio: true, cambiada, sabe: false, espera };
+      return { x, err: y.err, n: y.n, monto: y.monto, cliente: !cambiada, negocio: true, cambiada, sabe: false, espera, dep: y.dep };
     }
     // Ya aplicado (marked): lo que falta, si la renta todavía lo espera. Pedida: solo si la tarjeta sigue siendo la que no pasó (si la cambió después, el
     // negocio ya recibió «cambió la tarjeta»). Cambiada: al cliente nada; al negocio, que vuelva a tocar.
     const cambiada = !!y.cambiada;
     return { x: (await c.query<Fila>(`${SEL} where r.id = $1::bigint`, [y.rid])).rows[0]!, err: y.err, n: y.n, monto: y.monto,
-      cliente: espera && !cambiada && !!r?.cf, negocio: espera && (cambiada || !!r?.cf), cambiada, sabe: y.sabe, espera };
+      cliente: espera && !cambiada && !!r?.cf, negocio: espera && (cambiada || !!r?.cf), cambiada, sabe: y.sabe, espera, dep: y.dep };
   });
   if (typeof k === "string") return k;
   // revisión de 21392bd · Si la renta ya no lo espera (marked que llega tarde), «nada»: el negocio no lee «ya le pedimos cambiarla».
   const { x } = k, hecho: Pedida = !k.espera ? "nada" : k.cambiada ? "cambiada" : "pedida";
   // El negocio que tocó lo lee en la respuesta (lee) o ya lo leyó (sabe): su aviso no va. Desde el barrido, lo de siempre por el motivo anotado.
-  const lee = !barrido && !o.neg, que = !k.negocio || lee || k.sabe ? null : barrido ? negocioTarjeta(k.err) : o.neg!;
+  const lee = !barrido && !o.neg, que = !k.negocio || lee || k.sabe ? null : barrido ? negocioTarjeta(k.err, k.dep) : o.neg!;
   const falta: Bi[] = [];
   if (k.cliente || que) {
     const av = await import("./avisos"), neg = que ? negocioDice(que, k.cambiada) : null;
@@ -368,12 +422,18 @@ const motivoTarjeta = (err: string | null): Bi => err === "renta_sin_verificar" 
   : err === "deposito_rechazado" ? { es: "el depósito no quedó retenido", en: "the deposit was not held" }
   : { es: "la tarjeta no pasó", en: "the card did not go through" };
 /* Lo que pasó, para el aviso al negocio (biz_renta {que}); negocioDice le suma lo que se hizo. 29 nov (0241) · El depósito rechazado tiene el suyo (antes
-   caía en «la tarjeta no pasó»). */
-const negocioTarjeta = (err: string | null): Bi => err === "renta_sin_verificar"
-  ? { es: "no confirmó el cobro de la renta con su banco · no se cobró la renta", en: "did not confirm the rent charge with their bank · the rent was not charged" }
+   caía en «la tarjeta no pasó»). 29 nov (LAUNCH 9q «"no se cobró nada" aunque el depósito no se haya podido soltar») · Con el depósito que la intención
+   retuvo (dep), lo que se anotó al soltarlo (depNegocio), nunca «no se cobró nada» a ciegas; sin él (el depósito que nunca se retuvo), «no se cobró nada». */
+const negocioTarjeta = (err: string | null, dep: DepBarrido = null): Bi => err === "renta_sin_verificar"
+  ? { es: `no confirmó el cobro de la renta con su banco · ${dep ? depNegocio(dep).es : "no se cobró la renta"}`, en: `did not confirm the rent charge with their bank · ${dep ? depNegocio(dep).en : "the rent was not charged"}` }
   : err === "deposito_sin_verificar" ? { es: "no confirmó el depósito con su banco · no se cobró nada", en: "did not confirm the deposit with their bank · nothing was charged" }
   : err === "deposito_rechazado" ? { es: "el depósito no quedó retenido al recogerla · no se cobró nada", en: "the deposit was not held at pickup · nothing was charged" }
-  : { es: "la tarjeta no pasó al recogerla · no se cobró nada", en: "the card did not go through at pickup · nothing was charged" };
+  : { es: `la tarjeta no pasó al recogerla · ${depNegocio(dep).es}`, en: `the card did not go through at pickup · ${depNegocio(dep).en}` };
+/* Lo anotado del depósito (hold_end) en palabras, para el aviso al negocio desde el barrido. */
+const depNegocio = (dep: DepBarrido): Bi => !dep ? { es: "no se cobró nada", en: "nothing was charged" }
+  : dep.fin === "released" ? { es: `no se cobró nada y se soltó el depósito de ${money(dep.monto)}`, en: `nothing was charged and the ${money(dep.monto)} deposit was released` }
+  : dep.fin === "alert" ? { es: `no se cobró la renta; el depósito de ${money(dep.monto)} no se pudo soltar y el equipo de To'Latino ya tiene el aviso`, en: `the rent was not charged; the ${money(dep.monto)} deposit could not be released and the To'Latino team already has the alert` }
+  : { es: `no se cobró la renta; el depósito de ${money(dep.monto)} que quedó retenido se está soltando aparte`, en: `the rent was not charged; the ${money(dep.monto)} deposit that was held is being released separately` };
 /* 29 nov (LAUNCH 9q «dos detalles del "cambia la tarjeta"» (a), 0241) · Lo que se hizo, después de lo que pasó: se le pidió cambiar la tarjeta, o ya la había
    cambiado (no se le pide otra: el negocio vuelve a tocar «La recogió» y se cobra con la nueva). */
 const negocioDice = (que: Bi, cambiada: boolean): Bi => cambiada
@@ -446,39 +506,26 @@ export async function trasVerificacionRenta(pi: string): Promise<void> {
   if (a?.st === "pending") await terminarCobroRenta(a, "banco");
   else if (esCobroRenta(v.base) && v.st === "pendiente") await cobroHuerfano(pi, idem);
 }
-/* 28 nov (LAUNCH 9q) · La verificación del cobro de la renta de ESTA intención (base: su llave + «-cobro»; el cobro va siempre con la llave de la intención,
-   así que hay una sola). ultimo: venció hace más de la gracia de soltarSuelta (su alerta, si Stripe no cancela el intento). */
-type VerifC = { pi: string; st: string; viva: boolean; vence: string; ultimo: boolean };
-const verifCobro = async (idem: string): Promise<VerifC | null> => (await db().query<VerifC>(
-  `select pi, status as st, expires_at > now() as viva, to_char(expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as vence, expires_at < now() - make_interval(mins => $2::int) as ultimo
-     from payment_actions where base_idem = $1::text and kind = 'renta' order by created_at desc limit 1`, [`${idem}-cobro`, SUELTA_ESPERA_MIN])).rows[0] ?? null;
-/* 28 nov (LAUNCH 9q) · Qué pasó con el cobro de la renta que el banco pidió autenticar, MIRADO en Stripe (nunca supuesto por la verificación ni la pantalla):
-   «hecho» (el cliente lo confirmó, en la hoja, fuera de ella o a última hora: Stripe lo cobró) · «espera» (su verificación sigue viva y el intento espera al
-   banco; real: requires_payment_method hasta que la hoja lo vuelve a confirmar) · «calla» (Stripe no contestó, el intento sigue en proceso o no se dejó
-   cancelar: no se decide nada, el siguiente toque o el barrido vuelven a mirar) · «no» (rechazada o vencida, y su intento YA cancelado en Stripe: después de
-   decirlo, nadie lo puede confirmar). Si al cancelarlo Stripe dice que ya estaba cobrado (lo confirmó en ese instante), es «hecho» y la alerta que abrió
-   soltarSuelta se cierra sola con lo que pasó. forzar: la renta ya no lo espera (no se queda esperando). */
-type CobroBanco = { e: "hecho"; pi: string; marca: string | null; l4: string | null } | { e: "espera" } | { e: "calla" } | { e: "no" };
-const ESPERA_BANCO = new Set(["requires_action", "requires_payment_method", "requires_confirmation"]);
-async function cobroDelBanco(x: { numero: string; uid: string; biz: string; city: string }, monto: number, V: VerifC, forzar = false): Promise<CobroBanco> {
-  const s = await pasarela.intento(V.pi);
-  if (!s || s.estado === "processing") return { e: "calla" };
-  if (s.estado === "succeeded") return { e: "hecho", pi: V.pi, marca: s.marca, l4: s.ultimos4 };
-  if (!forzar && V.st === "pendiente" && V.viva && ESPERA_BANCO.has(s.estado)) return { e: "espera" };
-  if (s.estado !== "canceled") {
-    const sd = await soltarSuelta(V.pi, { que: { es: `Cobro de la renta ${x.numero} que el cliente no confirmó con su banco`, en: `Rent charge of rental ${x.numero} the customer did not confirm with their bank` },
-      monto, persona: x.uid, negocio: x.biz, ciudad: x.city, luego: "deja", ultimo: V.ultimo });
-    if (sd.e === "cobrada") {
-      await (await import("./dinero-alertas")).cerrarAlertaSola("hold_stuck", `suelta:${V.pi}`, { es: "Cerrada sola: el cliente confirmó el cobro de la renta con su banco en ese momento; la renta siguió con ese cobro.", en: "Closed by itself: the customer confirmed the rent charge with their bank at that moment; the rental continued with that charge." }).catch(() => undefined);
-      return { e: "hecho", pi: V.pi, marca: s.marca, l4: s.ultimos4 };
-    }
-    if (sd.e !== "liberada") return { e: "calla" };
-  }
-  return { e: "no" };
+/* 28 nov (LAUNCH 9q) · La verificación del cobro de la renta de ESTA intención (base: su llave + «-cobro»). 29 nov (LAUNCH 9q «3-D Secure en los demás
+   cobros fuera de sesión») · La misma para «un día más» y los días tarde, y para el mes del plan del Hogar: vive en cobro-fuera (verifCobro, cobroDelBanco,
+   cerrarVerif) y aquí la llama cada cobro de la renta con lo que dice su alerta si Stripe no suelta el intento. */
+type VerifC = import("./cobro-fuera").VerifC;
+const verifCobro = async (idem: string): Promise<VerifC | null> => (await import("./cobro-fuera")).verifCobro(idem);
+/* 28 nov (LAUNCH 9q) · Qué pasó con el cobro de la renta que el banco pidió autenticar, MIRADO en Stripe (cobro-fuera › cobroDelBanco: hecho · espera ·
+   calla · no). 29 nov · que: de qué cobro de la renta es (al recogerla, un día más, los días tarde), para la alerta si Stripe no suelta su intento y para la
+   nota con la que se cierra sola si al soltarlo ya estaba cobrado. forzar: la renta ya no lo espera (no se queda esperando). */
+type CobroBanco = import("./cobro-fuera").CobroBanco;
+const QUE_COBRO: Record<"renta" | "dia" | "tarde", (n: string) => Bi> = {
+  renta: (n) => ({ es: `Cobro de la renta ${n}`, en: `Rent charge of rental ${n}` }), dia: (n) => ({ es: `Cobro del día de más de la renta ${n}`, en: `Extra day charge of rental ${n}` }),
+  tarde: (n) => ({ es: `Cobro de los días tarde de la renta ${n}`, en: `Late days charge of rental ${n}` }),
+};
+async function cobroDelBanco(x: { numero: string; uid: string; biz: string; city: string }, monto: number, V: VerifC, forzar = false, que: "renta" | "dia" | "tarde" = "renta"): Promise<CobroBanco> {
+  const q = QUE_COBRO[que](x.numero);
+  return (await import("./cobro-fuera")).cobroDelBanco(V, { que: { es: `${q.es} que el cliente no confirmó con su banco`, en: `${q.en} the customer did not confirm with their bank` }, monto, persona: x.uid, negocio: x.biz, ciudad: x.city,
+    cerrada: { es: `Cerrada sola: el cliente confirmó con su banco en ese momento (${q.es}); la renta siguió con ese cobro.`, en: `Closed by itself: the customer confirmed with their bank at that moment (${q.en}); the rental continued with that charge.` } }, forzar);
 }
-/* 28 nov (LAUNCH 9q) · La verificación que se cierra ANTES que su intención (si algo se corta en medio, el barrido vuelve a leerla y termina igual). */
-const cerrarVerif = async (pi: string, confirmada: boolean) => db().query(confirmada ? `update payment_actions set status = 'verificada' where pi = $1::text and status = 'pendiente'`
-  : `update payment_actions set status = case when expires_at < now() then 'vencida' else 'fallo' end where pi = $1::text and status = 'pendiente'`, [pi]);
+/* 28 nov (LAUNCH 9q) · La verificación que se cierra ANTES que su intención (cobro-fuera › cerrarVerif). */
+const cerrarVerif = async (pi: string, confirmada: boolean) => (await import("./cobro-fuera")).cerrarVerif(pi, confirmada);
 /* 28 nov (LAUNCH 9q) · El cliente no confirmó el cobro de la renta con su banco y su intento ya está cancelado en Stripe (cobroDelBanco «no»): lo de siempre
    cuando el banco no deja (falloRecoger: cambia la tarjeta), y el depósito retenido para ESTA intención se suelta UNA vez: solo quien cierra la intención
    (rechazarSinCobro, where pending) lo suelta y avisa; quien llega segundo (la hoja, el webhook, el barrido, otro toque) lee que ya no espera. */
@@ -490,9 +537,10 @@ async function noConfirmoCobro(x: Fila, a: Intencion, pi: string, desdeBarrido: 
   // (la intención ya rechazada, el depósito todavía retenido), el barrido lo suelta pasada la gracia (barrerCobrosFuera › depositoSinSoltar).
   const sd = a.hold ? await CF.soltarDepositoDe(a.id, a.hold, depSuelto(x, Number(a.detalle.dep ?? 0), { es: "el cliente no confirmó el cobro de la renta con su banco", en: "the customer did not confirm the rent charge with their bank" })) : null;
   // 28 nov (LAUNCH 9q, 0232) · «Cambia la tarjeta» (y lo del negocio) una vez: lo que se debe entró con el rechazo; si el proceso se corta antes, el barrido.
-  return falloRecoger(x, a, { es: "no confirmó el cobro de la renta con su banco", en: "the rent charge was not confirmed with the bank" }, !desdeBarrido ? null : sd?.e === "liberada"
-    ? { es: "no confirmó el cobro de la renta con su banco · no se cobró nada y se soltó el depósito", en: "did not confirm the rent charge with their bank · nothing was charged and the deposit was released" }
-    : negocioTarjeta("renta_sin_verificar"));
+  // 29 nov (LAUNCH 9q) · Al negocio que tocó y al que no, lo que pasó con el depósito (nadaDe): soltado, todavía en su tarjeta o ya cobrado por Stripe.
+  const dep: DepFallo | undefined = a.hold ? { s: sd, monto: Number(a.detalle.dep ?? 0) } : undefined, n = nadaDe(dep);
+  return falloRecoger(x, a, { es: "no confirmó el cobro de la renta con su banco", en: "the rent charge was not confirmed with the bank" }, !desdeBarrido ? null
+    : { es: `no confirmó el cobro de la renta con su banco · ${n.es}`, en: `did not confirm the rent charge with their bank · ${n.en}` }, dep);
 }
 /* 28 nov (LAUNCH 9q) · Una verificación del cobro de la renta pendiente cuya intención ya no espera (otra la cerró): no debería pasar (el cierre la anota
    antes). Se cierra mirando a Stripe: si no se cobró, el intento se cancela (nadie lo puede confirmar ya); si se cobró y su intención no quedó hecha con
@@ -568,12 +616,16 @@ async function trasRecoger(x: Fila, a: Intencion, hold: Retenido, r: import("./c
     return { ...no(r.msg === CF.EN_CAMINO ? CAMINO_RENTA.es : r.msg.es, r.msg === CF.EN_CAMINO ? CAMINO_RENTA.en : r.msg.en), enCamino: true };
   }
   // 28 nov (LAUNCH 9q (B)) · Una vez, quien lo toma (si el proceso se corta antes, lo suelta el barrido).
-  if (hold) await CF.soltarDepositoDe(a.id, hold.pi, depSuelto(x, dep, { es: "la renta no se cobró", en: "the rent was not charged" }));
-  return falloRecoger(x, a, r.msg, desdeBarrido ? { es: "la tarjeta no pasó al terminar el cobro en camino · no se cobró nada", en: "the card did not go through when finishing the in-progress charge · nothing was charged" } : null);
+  // 29 nov (LAUNCH 9q «"no se cobró nada" al negocio que tocó aunque el depósito no se haya podido soltar») · Lo que contestó Stripe va en la respuesta y en el
+  // aviso al negocio (nadaDe), nunca «no se cobró nada» sin mirarlo.
+  const sd = hold ? await CF.soltarDepositoDe(a.id, hold.pi, depSuelto(x, dep, { es: "la renta no se cobró", en: "the rent was not charged" })) : null;
+  const dp: DepFallo | undefined = hold ? { s: sd, monto: dep } : undefined, n = nadaDe(dp);
+  return falloRecoger(x, a, r.msg, desdeBarrido ? { es: `la tarjeta no pasó al terminar el cobro en camino · ${n.es}`, en: `the card did not go through when finishing the in-progress charge · ${n.en}` } : null, dp);
 }
 export async function terminarCobroRenta(a: Intencion, desdeBarrido: Origen = false): Promise<Res> {
   const CF = await import("./cobro-fuera");
-  if (a.st === "failed") return no(CF.YA_RECHAZADO.es, CF.YA_RECHAZADO.en, { tarjeta: true });
+  // 29 nov (LAUNCH 9q) · El mismo toque de «un día más» que su banco no confirmó lee eso (no «tu banco ya rechazó»: no lo rechazó, no se confirmó).
+  if (a.st === "failed") return a.err === "dia_sin_verificar" ? no(DIA_SIN_VERIFICAR.es, DIA_SIN_VERIFICAR.en) : no(CF.YA_RECHAZADO.es, CF.YA_RECHAZADO.en, { tarjeta: true });
   const x = (await db().query<Fila>(`${SEL} where r.id = $1::bigint`, [a.ref])).rows[0];
   if (!x) return no("Esa renta no existe.", "That rental does not exist.");
   const d = a.detalle as { que: "recoger" | "dia" | "tarde"; dias?: number; dep?: number; actor?: string; lic?: boolean; odo?: number | null };
@@ -672,19 +724,42 @@ export async function terminarCobroRenta(a: Intencion, desdeBarrido: Origen = fa
   }
 
   if (d.que === "dia") {
-    if (x.st !== "out" || x.dias !== d.dias) {
-      const r = await CF.noAplica(a, "renta_cambio", { es: `la renta ${x.numero} ya no esperaba ese día de más (${x.st}, ${x.dias} días).`, en: `rental ${x.numero} no longer expected that extra day (${x.st}, ${x.dias} days).` }, (c, h) => pagoRenta(c, a, h.pi, null, null));
-      return r ? { ok: true } : no("Solo mientras la tienes.", "Only while you have it.");
-    }
+    const espera = x.st === "out" && x.dias === d.dias;
     let aplicado = false;
-    const r = await CF.terminarCobro(a, async (c, h) => {
+    const cierre = async (c: PoolClient, h: { pi: string; marca: string | null; l4: string | null }) => {
       const u = await c.query(`update rentals set days = days + 1, due_on = due_on + 1, rent_cents = rent_cents + price_cents, late_noticed_on = null, updated_at = now() where id = $1::bigint and status = 'out' and days = $2`, [x.rid, d.dias]);
       aplicado = !!u.rowCount;
       await pagoRenta(c, a, h.pi, h.marca, h.l4);
       if (!aplicado) { await ev(c, x.op, "payment_captured", "system", null, { es: `Un día más de ${money(a.monto)} cobrado cuando la renta ya había cambiado: lo revisa To'Latino`, en: `Extra day of ${money(a.monto)} charged after the rental changed: To'Latino reviews it` }); return; }
       await c.query(`update operations set subtotal_cents = subtotal_cents + $2, total_cents = total_cents + $2, details = jsonb_set(jsonb_set(details, '{dias}', to_jsonb($3::int)), '{devolver}', to_jsonb($4::text)), updated_at = now() where id = $1::bigint`, [x.op, a.monto, d.dias! + 1, addD(x.due, 1)]);
       await ev(c, x.op, "payment_captured", "user", d.actor ?? null, { es: `Un día más: ${money(a.monto)}`, en: `One more day: ${money(a.monto)}` });
-    });
+    };
+    // 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · «Un día más» lo toca el cliente en la app: si el banco pide autenticar el cobro,
+    // la verificación queda a su nombre (con la operación y la base «-cobro», como la renta al recoger) y la hoja se abre ahí mismo (esperaDia: la pantalla
+    // vuelve a enviar lo mismo con la misma clave del toque); nunca «prueba con otra tarjeta». Otro toque, la hoja, el webhook y el barrido leen ESA
+    // verificación (verifCobro) y lo que dice Stripe (cobroDelBanco) antes de volver a la pasarela; confirmada, el día se aplica por el MISMO cierre; si
+    // no la confirma (rechazada o vencida, con su intento ya cancelado en Stripe), no se cobró nada y la fecha no se mueve, una vez (quien la rechaza).
+    const VC = await verifCobro(a.idem);
+    let r: import("./cobro-fuera").Cobrado;
+    if (VC) {
+      const q = await cobroDelBanco(x, a.monto, VC, !espera, "dia");
+      if (q.e === "espera") return esperaDia(a, VC, q.secreto);
+      if (q.e === "calla") return { ...no(CAMINO_DIA.es, CAMINO_DIA.en), enCamino: true };
+      await cerrarVerif(VC.pi, q.e === "hecho");
+      if (q.e === "no") {
+        if (!(await CF.rechazarSinCobro(a.id, "dia_sin_verificar"))) return no("Ya no espera la confirmación del banco.", "It is no longer waiting for the bank confirmation.");
+        await ev(db(), x.op, "payment_failed", "system", null, { es: `Un día más: no se confirmó con el banco (${money(a.monto)}); no se cobró nada`, en: `One more day: not confirmed with the bank (${money(a.monto)}); nothing was charged` });
+        return no(DIA_SIN_VERIFICAR.es, DIA_SIN_VERIFICAR.en);
+      }
+      r = await CF.cerrarConfirmado(a, q, cierre);
+    } else {
+      if (!espera) {
+        const z = await CF.noAplica(a, "renta_cambio", { es: `la renta ${x.numero} ya no esperaba ese día de más (${x.st}, ${x.dias} días).`, en: `rental ${x.numero} no longer expected that extra day (${x.st}, ${x.dias} days).` }, (c, h) => pagoRenta(c, a, h.pi, null, null));
+        return z ? { ok: true } : no("Solo mientras la tienes.", "Only while you have it.");
+      }
+      r = await CF.terminarCobro(a, cierre, { verif: { usuario: { id: x.uid, negocio: x.biz, ciudad: x.city }, op: x.op, base: `${a.idem}-cobro`, que: "dia" } });
+      if (!r.ok && !r.enCamino && r.verificar) return esperaDia(a, r.verificar, r.verificar.secreto);
+    }
     if (r.ok) {
       if (r.ya) return { ok: true };
       if (!aplicado) { await CF.alertaSinAplicar(a, { es: `la renta ${x.numero} cambió en ese momento.`, en: `rental ${x.numero} changed at that moment.` }); return no("Solo mientras la tienes.", "Only while you have it."); }
@@ -697,11 +772,34 @@ export async function terminarCobroRenta(a: Intencion, desdeBarrido: Origen = fa
   }
 
   // Los días tarde (sin depósito): la renta ya volvió; el cierre anota lo cobrado.
-  const r = await CF.terminarCobro(a, async (c, h) => {
+  const cierreT = async (c: PoolClient, h: { pi: string; marca: string | null; l4: string | null }) => {
     await pagoRenta(c, a, h.pi, h.marca, h.l4);
     await c.query(`update rentals set late_cents = $2, updated_at = now() where id = $1::bigint`, [x.rid, a.monto]);
     await ev(c, x.op, "payment_captured", "system", null, { es: `Días tarde: ${money(a.monto)}`, en: `Late days: ${money(a.monto)}` });
-  });
+  };
+  // 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · Los días tarde se cobran sin el cliente delante (el negocio tocó «La devolvió»): si
+  // el banco pide autenticar, la verificación queda a su nombre (VERIFICAR_FUERA_MIN: horas, se le manda el aviso) y le llega renta_verify_tarde con el
+  // enlace a la hoja, una vez por verificación (esperaTarde); nunca «prueba con otra tarjeta» ni «se arregla en el local» mientras espera. Confirmada, se
+  // cobra por el MISMO cierre (cliente y negocio lo saben); si no la confirma, no se cobró nada y se arregla en el local, una vez (quien la rechaza).
+  const VT = await verifCobro(a.idem);
+  if (VT) {
+    const q = await cobroDelBanco(x, a.monto, VT, false, "tarde");
+    if (q.e === "espera") return esperaTarde(x, a, VT, desdeBarrido);
+    if (q.e === "calla") return { ...no(CF.EN_CAMINO.es, CF.EN_CAMINO.en), enCamino: true };
+    await cerrarVerif(VT.pi, q.e === "hecho");
+    if (q.e === "no") {
+      if (!(await CF.rechazarSinCobro(a.id, "tarde_sin_verificar"))) return no("Ya no espera la confirmación del banco.", "It is no longer waiting for the bank confirmation.");
+      return tardeSinCobrar(x, a);
+    }
+    const h = await CF.cerrarConfirmado(a, q, cierreT);
+    if (h.ok && !h.ya) {
+      await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `Confirmaste el cobro con tu banco: se cobraron ${money(a.monto)} por los días tarde.`, en: `You confirmed the charge with your bank: ${money(a.monto)} was charged for the late days.` } }, hrefC);
+      await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: `confirmó con su banco el cobro de los días tarde · se cobraron ${money(a.monto)}`, en: `confirmed the late-days charge with their bank · ${money(a.monto)} was charged` }, articulo: x.n }, hrefN);
+    }
+    return { ok: true };
+  }
+  const r = await CF.terminarCobro(a, cierreT, { verif: { usuario: { id: x.uid, negocio: x.biz, ciudad: x.city }, op: x.op, base: `${a.idem}-cobro`, que: "tarde", minutos: CF.VERIFICAR_FUERA_MIN } });
+  if (!r.ok && !r.enCamino && r.verificar) return esperaTarde(x, a, r.verificar, desdeBarrido);
   if (r.ok) {
     if (!r.ya && desdeBarrido) await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `Se cobraron ${money(a.monto)} por los días tarde.`, en: `${money(a.monto)} was charged for the late days.` } }, hrefC);
     return { ok: true };
@@ -713,6 +811,39 @@ export async function terminarCobroRenta(a: Intencion, desdeBarrido: Origen = fa
   await ev(db(), x.op, "payment_failed", "system", null, { es: `Días tarde sin cobrar (${money(a.monto)}): se arregla en el local`, en: `Late days not charged (${money(a.monto)}): settled in person` });
   if (desdeBarrido) await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `No se pudo cobrar ${money(a.monto)} por los días tarde: se arregla en el local.`, en: `${money(a.monto)} for the late days could not be charged: it is settled in person.` } }, hrefC);
   return no(r.msg.es, r.msg.en);
+}
+/* 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · «Un día más» que el banco pide autenticar: la hoja se abre en la app con ESTA
+   verificación (la que acaba de quedar a nombre del cliente o la que ya esperaba: otro toque, la pantalla que se recargó). La pantalla, al confirmarla,
+   vuelve a enviar lo mismo con la misma clave del toque y lee lo que pasó; nada se cobra dos veces (la misma intención, la misma llave). */
+const DIA_SIN_VERIFICAR: Bi = { es: "Tu banco no confirmó el día de más: no se cobró nada y la fecha de devolver no cambia.", en: "Your bank did not confirm the extra day: nothing was charged and the return date does not change." };
+function esperaDia(a: Intencion, v: { pi: string; vence: string }, secreto: string | null | undefined): Res {
+  return { ...no("Tu banco pide confirmar el día de más. Confírmalo y seguimos; no se cobró nada todavía.", "Your bank asks you to confirm the extra day. Confirm it and we continue; nothing was charged yet."),
+    verificar: { pi: v.pi, secreto: secreto ?? "", monto: a.monto, pm: a.pm, vence: v.vence, renovacion: false, renta: true, cobro: true, que: "dia" } };
+}
+/* 29 nov (LAUNCH 9q) · Los días tarde que el banco pide autenticar: el aviso renta_verify_tarde con el enlace a la hoja sale UNA vez por verificación (su
+   evento verify_requested en la operación, con el candado por intento: cobro-fuera › verificacionNueva); si el primero se cortó antes de avisar, el
+   barrido lo manda (el candado y el evento lo dejan en uno). Desde el barrido el negocio también lo sabe (cuando tocó «La devolvió» no se lo dijo nadie:
+   su pantalla lo lee en la renta). La renta ya volvió: no hay nada que entregar ni esperar en el local. */
+async function esperaTarde(x: Fila, a: Intencion, v: { pi: string; vence: string }, desdeBarrido: Origen): Promise<Res> {
+  const CF = await import("./cobro-fuera");
+  if (await CF.verificacionNueva(x.op, v.pi, { es: `El banco pidió que el cliente confirme el cobro de los días tarde (${money(a.monto)}): se le mandó el aviso con el enlace`, en: `The bank asked the customer to confirm the late-days charge (${money(a.monto)}): the notice with the link was sent` })) {
+    const av = await import("./avisos");
+    await av.avisar(x.uid, "renta_verify_tarde", { articulo: x.n, negocio: x.bname, monto: money(a.monto), horas: CF.horasDe(v.vence) }, { href: `/pago/verificar?pi=${encodeURIComponent(v.pi)}`, ref: ["renta", x.numero] });
+    if (desdeBarrido) await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: `su banco pide que confirme el cobro de los días tarde (${money(a.monto)}) · le mandamos el aviso con el enlace`, en: `their bank asks them to confirm the late-days charge (${money(a.monto)}) · we sent them the notice with the link` }, articulo: x.n }, hrefNeg(x));
+  }
+  return { ...no(`El banco de ${x.cliente ?? "Cliente"} pide que confirme el cobro de los días tarde (${money(a.monto)}). Le mandamos el aviso con el enlace: si lo confirma, queda cobrado; si no, se arregla en el local.`,
+    `${x.cliente ?? "Customer"}'s bank asks them to confirm the late-days charge (${money(a.monto)}). We sent them the notice with the link: if they confirm, it is charged; otherwise it is settled in person.`), banco: true };
+}
+/* 29 nov (LAUNCH 9q) · El cliente no confirmó con su banco el cobro de los días tarde (rechazada o vencida, con su intento ya cancelado en Stripe): no se
+   cobró nada y se arregla en el local, con su renglón en la línea de tiempo; el cliente y el negocio lo saben (nadie estaba mirando). Solo quien rechazó la
+   intención (rechazarSinCobro, una vez). */
+async function tardeSinCobrar(x: Fila, a: Intencion): Promise<Res> {
+  const av = await import("./avisos"), hrefC = { href: `/renta/${x.numero}`, ref: ["renta", x.numero] as [string, string] };
+  await db().query(`update rentals set late_cents = 0, updated_at = now() where id = $1::bigint`, [x.rid]);
+  await ev(db(), x.op, "payment_failed", "system", null, { es: `Días tarde sin cobrar (${money(a.monto)}): el cliente no confirmó el cobro con su banco; se arregla en el local`, en: `Late days not charged (${money(a.monto)}): the customer did not confirm the charge with their bank; settled in person` });
+  await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `Tu banco no confirmó el cobro de ${money(a.monto)} por los días tarde: no se cobró nada y se arregla en el local.`, en: `Your bank did not confirm the ${money(a.monto)} charge for the late days: nothing was charged and it is settled in person.` } }, hrefC);
+  await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: `no confirmó con su banco el cobro de los días tarde (${money(a.monto)}) · no se cobró nada: se arregla en el local`, en: `did not confirm the late-days charge (${money(a.monto)}) with their bank · nothing was charged: settle it in person` }, articulo: x.n }, hrefNeg(x));
+  return no("Tu banco no confirmó el cobro de los días tarde: no se cobró nada y se arregla en el local.", "Your bank did not confirm the late-days charge: nothing was charged and it is settled in person.");
 }
 
 /* Lo que se descuenta del depósito al cerrar: los días tarde (hasta el depósito) y el daño si se aceptó o lo decidió To'Latino. */
@@ -770,7 +901,7 @@ export async function rentaCliente(userId: string, numero: string, que: QueClien
       await ev(c, x.op, "cancelled", "user", userId, { es: "Ya no la necesita", en: "No longer needed" });
       return true;
     });
-    if (!ok) return (await cobroEnCamino(x.rid)) ? no(CAMINO_OTRO.es, CAMINO_OTRO.en) : no("Ya la recogiste o ya no está apartada.", "You already picked it up or it is no longer on hold.");
+    if (!ok) return (await cobroEnCamino(x.rid)) ? caminoOtro(x.rid) : no("Ya la recogiste o ya no está apartada.", "You already picked it up or it is no longer on hold.");
     await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: "ya no la necesita · volvió a la tienda", en: "no longer needs it · it is back at the shop" }, articulo: x.n }, href);
     return { ok: true };
   }
@@ -803,7 +934,7 @@ export async function rentaCliente(userId: string, numero: string, que: QueClien
     if (antes === null) return no("Esta renta ya cerró.", "This rental is closed.");
     if (antes === "banco") return no("Tu banco está esperando que confirmes un cobro de esta renta. Confírmalo con «Confirmar con mi banco»; si no lo confirmas, no se cobra nada y después puedes cambiar la tarjeta.",
       "Your bank is waiting for you to confirm a charge for this rental. Confirm it with «Confirm with my bank»; if you do not, nothing is charged and you can change the card afterwards.");
-    if (antes === "camino") return no(CAMINO_OTRO.es, CAMINO_OTRO.en);
+    if (antes === "camino") return caminoOtro(x.rid);
     if (antes) await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: "cambió la tarjeta · ya puedes entregarla", en: "changed the card · you can hand it over now" }, articulo: x.n }, href);
     return { ok: true };
   }
@@ -825,7 +956,7 @@ export async function rentaCliente(userId: string, numero: string, que: QueClien
     const a = await CF.anotarCobro({ kind: "renta", ref: x.rid, para: `dia-${x.dias}`, op: x.op, negocio: x.biz, ciudad: x.city, payer: x.uid, monto: x.p, fee, destino, pm: x.pm,
       idem: (k) => `renta-${x.rid}-dia${x.dias}-i${k}`, detalle: { meta: { rental: numero, business_id: x.biz }, que: "dia", dias: x.dias, actor: userId, toque: clave } })
       .catch(async (e) => { const b = (e as { code?: string })?.code === "23505" ? await toque() : null; if (!b) throw e; return (await CF.intencion(b.id))!; });
-    if (a.para !== `dia-${x.dias}`) { await terminarCobroRenta(a); return no(CAMINO_OTRO.es, CAMINO_OTRO.en); }
+    if (a.para !== `dia-${x.dias}`) { await terminarCobroRenta(a); return caminoOtro(x.rid); }
     return terminarCobroRenta(a);
   }
   if (que === "dano_ok" || que === "dano_no") {
@@ -858,7 +989,7 @@ export async function rentaNegocio(negocio: string, numero: string, a: QueNegoci
       await alGuardar?.(c);
       return true;
     });
-    if (!ok) return (await cobroEnCamino(x.rid)) ? no(CAMINO_OTRO.es, CAMINO_OTRO.en) : no("Ya no está apartada.", "It is no longer on hold.");
+    if (!ok) return (await cobroEnCamino(x.rid)) ? caminoOtro(x.rid) : no("Ya no está apartada.", "It is no longer on hold.");
     await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `${x.bname} canceló el apartado. No se cobró nada.`, en: `${x.bname} canceled the hold. Nothing was charged.` } }, href);
     return { ok: true };
   }
@@ -876,7 +1007,7 @@ export async function rentaNegocio(negocio: string, numero: string, a: QueNegoci
     const fee = Math.min(await comision(db(), "renta", x.rent), x.rent);
     const ia = await (await import("./cobro-fuera")).anotarCobro({ kind: "renta", ref: x.rid, para: "recoger", op: x.op, negocio, ciudad: x.city, payer: x.uid, monto: x.rent, fee, destino, pm: x.pm,
       idem: (k) => `renta-${x.rid}-renta-i${k}`, detalle: { meta: { rental: numero, business_id: negocio }, que: "recoger", dep: x.dep, actor: actorId, lic: x.vehiculo, odo: odoOut } }, null, alGuardar);
-    if (ia.para !== "recoger") { await terminarCobroRenta(ia); return no(CAMINO_OTRO.es, CAMINO_OTRO.en); }
+    if (ia.para !== "recoger") { await terminarCobroRenta(ia); return caminoOtro(x.rid); }
     return terminarCobroRenta(ia);
   }
   if (a.que === "devolvio" || a.que === "dano") {
@@ -916,12 +1047,12 @@ export async function rentaNegocio(negocio: string, numero: string, a: QueNegoci
     });
     if (!ok) return no("Ya volvió.", "It is already back.");
     // El cobro de los días tarde (sin depósito): sin cuenta de cobro, no se intenta (se arregla en el local, como siempre).
-    let tardeSt: "cobrado" | "camino" | "no" | null = null;
+    let tardeSt: "cobrado" | "camino" | "banco" | "no" | null = null;
     if (!x.dep && tarde > 0) {
       let t = tardeA as import("./cobro-fuera").Intencion | null;
       // Otro cobro de esta renta iba en camino (un día más): se termina ese; los días tarde no se cobran a la vez (se arreglan en el local).
       if (t && t.para !== "tarde") { await terminarCobroRenta(t); t = null; }
-      if (t) { const r = await terminarCobroRenta(t); tardeSt = r.ok ? "cobrado" : r.enCamino ? "camino" : "no"; }
+      if (t) { const r = await terminarCobroRenta(t); tardeSt = r.ok ? "cobrado" : r.banco ? "banco" : r.enCamino ? "camino" : "no"; }
       else { tardeSt = "no"; await ev(db(), x.op, "payment_failed", "system", null, { es: `Días tarde sin cobrar (${money(montoT)}): se arregla en el local`, en: `Late days not charged (${money(montoT)}): settled in person` }); }
     }
     await liquidarDeposito(x.rid);
@@ -931,7 +1062,9 @@ export async function rentaNegocio(negocio: string, numero: string, a: QueNegoci
       : tarde ? { es: `Llegó ${tarde} ${tarde === 1 ? "día" : "días"} tarde: se ${x.dep ? "descontaron del depósito" : "cobraron"} ${money(x.dep ? lateC : tarde * x.p)}${x.dep && x.dep > lateC ? `; se liberó el resto (${money(x.dep - lateC)})` : ""}.`,
           en: `It came back ${tarde} ${tarde === 1 ? "day" : "days"} late: ${money(x.dep ? lateC : tarde * x.p)} was ${x.dep ? "deducted from the deposit" : "charged"}${x.dep && x.dep > lateC ? `; the rest (${money(x.dep - lateC)}) was released` : ""}.` }
       : x.dep ? { es: `Se liberó el depósito de ${money(x.dep)}.`, en: `The ${money(x.dep)} deposit was released.` } : { es: "Gracias por devolverla.", en: "Thanks for returning it." };
-    await av.avisar(x.uid, dano ? "renta_dano" : "renta_devuelta", dano ? { articulo: x.n, negocio: x.bname, monto: money(dano.cents) } : { articulo: x.n, que }, href);
+    // 29 nov (LAUNCH 9q) · Con los días tarde esperando que confirme con su banco, el aviso renta_verify_tarde (con el enlace) ya le dijo que la devolvió y lo
+    // que se cobra: no va otro a la vez.
+    if (tardeSt !== "banco") await av.avisar(x.uid, dano ? "renta_dano" : "renta_devuelta", dano ? { articulo: x.n, negocio: x.bname, monto: money(dano.cents) } : { articulo: x.n, que }, href);
     return { ok: true };
   }
   return no("Eso no se puede.", "That cannot be done.");
@@ -1041,8 +1174,8 @@ function renovQue(m: import("./renovar-retencion").Motivo, s: Suelta, held: numb
    renovar (Stripe no la tiene, o se soltó la que salió de más). Mientras va en camino no se le avisa nada a nadie. */
 export async function renovacionDeposito(pago: string): Promise<import("./renovar-retencion").Renovar | null> {
   if (!ID.test(String(pago))) return null;
-  const p = (await db().query<{ id: string; op: string; pi: string; held: number; pm: string | null; uid: string; biz: string; city: string; numero: string; n: Bi; cliente: string | null }>(
-    `select p.id::text, p.operation_id::text as op, p.stripe_payment_intent as pi, coalesce(p.held_cents, p.amount_cents) as held, r.payment_method as pm, r.user_id::text as uid, r.business_id as biz,
+  const p = (await db().query<{ id: string; op: string; pi: string; held: number; pm: string | null; uid: string; biz: string; city: string; numero: string; n: Bi; cliente: string | null; rid: string }>(
+    `select p.id::text, p.operation_id::text as op, p.stripe_payment_intent as pi, coalesce(p.held_cents, p.amount_cents) as held, r.payment_method as pm, r.user_id::text as uid, r.business_id as biz, r.id::text as rid,
             r.city_id as city, o.number as numero, r.item_name as n, nullif(u.first_name, '') as cliente
        from payments p join rentals r on r.operation_id = p.operation_id join operations o on o.id = r.operation_id join users u on u.id = r.user_id
       where p.id = $1::bigint and p.kind = 'security'`, [pago])).rows[0];
@@ -1050,7 +1183,9 @@ export async function renovacionDeposito(pago: string): Promise<import("./renova
   const destino = await cuentaDe(db(), p.biz);
   const href = { href: `/panel/${p.biz}/hoy?det=renta:${p.numero}`, ref: ["renta", p.numero] as [string, string] };
   return {
-    kind: "renta", pago: p.id, pi: p.pi, op: p.op, negocio: p.biz, ciudad: p.city, uid: p.uid, monto: p.held, fee: 0, destino, pm: p.pm, idem: `renta-renov-${p.id}`,
+    // 29 nov (LAUNCH 9q «La renovación del depósito de una renta no toma el candado de los cobros») · renta: la renovación se anota con la renta tomada y el
+    // candado de sus cobros, y lee la tarjeta bajo él (renovar-retencion › anotar), como el cambio de tarjeta y «La devolvió»: pm aquí es solo lo leído antes.
+    kind: "renta", pago: p.id, pi: p.pi, op: p.op, negocio: p.biz, ciudad: p.city, uid: p.uid, monto: p.held, fee: 0, destino, pm: p.pm, idem: `renta-renov-${p.id}`, renta: p.rid,
     meta: { rental: p.numero, business_id: p.biz, kind: "security" },
     nueva: async (c, r) => {
       const id = (await c.query<{ id: string }>(
@@ -1058,7 +1193,9 @@ export async function renovacionDeposito(pago: string): Promise<import("./renova
          values ($1::bigint, $2, $3, $4, 'security', $5, 'card', $6, $7, $7, 0, 'held', coalesce($8, (select v.card_brand from payments v where v.id = $12::bigint)),
                  coalesce($9, (select v.card_last4 from payments v where v.id = $12::bigint)), now(), $10, $11, $12::bigint) returning id::text`,
         // La marca y los últimos 4: los que dio la pasarela; cerrada por la consulta no los trae, y es la misma tarjeta que el depósito viejo.
-        [p.op, p.uid, p.biz, p.city, await seqDe(c, p.op, "security"), r.pi, p.held, r.marca, r.l4, r.pi.startsWith("pi_sim_"), p.pm, p.id])).rows[0]!.id;
+        // 29 nov · La tarjeta con la que se renovó: la que se leyó bajo el candado (r.pm); cerrada por la consulta no la trae, y es la de la renta (no cambia
+        // mientras la renovación va en camino: rentaCliente › «camino»).
+        [p.op, p.uid, p.biz, p.city, await seqDe(c, p.op, "security"), r.pi, p.held, r.marca, r.l4, r.pi.startsWith("pi_sim_"), r.pm ?? (await c.query<{ pm: string | null }>(`select payment_method as pm from rentals where id = $1::bigint`, [p.rid])).rows[0]?.pm ?? p.pm, p.id])).rows[0]!.id;
       await ev(c, p.op, "hold_renewed", "system", null, { es: `Se renovó el depósito de ${money(p.held)}`, en: `The ${money(p.held)} deposit was renewed` });
       return id;
     },

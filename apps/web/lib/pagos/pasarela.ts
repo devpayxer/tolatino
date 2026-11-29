@@ -31,7 +31,11 @@ export type Verificar = { pi: string; secreto: string; monto: number; pm: string
   /* 27 nov (LAUNCH 9q) · El depósito de una renta al recogerla (fuera de sesión): la hoja vuelve a confirmar con la tarjeta guardada, como la renovación. */
   renta?: boolean;
   /* 28 nov (LAUNCH 9q) · Con renta: es el COBRO de la renta (captura automática), no el depósito. La hoja lo dice; se confirma igual. */
-  cobro?: boolean };
+  cobro?: boolean;
+  /* 29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · De qué es el cobro que el banco pidió autenticar cuando no es la renta al recoger:
+     «un día más» (con renta y cobro, en sesión), los días tarde (con renta y cobro, por el aviso) o el mes del plan del Hogar (kind 'plan', por el aviso).
+     La hoja lo dice y lo vuelve a confirmar con la tarjeta guardada, como la renovación. */
+  que?: "dia" | "tarde" | "plan" };
 /* Quién paga (para guardar la verificación pendiente a su nombre: solo esa persona la completa). Sin esto, un «requires_action» sigue como antes. */
 export type Quien = { id: string; negocio?: string | null; ciudad?: string | null };
 export type EstadoCuenta = { cargos: boolean; pagos: boolean; pide: string[]; banco: string | null };
@@ -86,14 +90,16 @@ async function accionPrevia(base: string) {
 }
 /* 27 nov (LAUNCH 9q) · kind 'renta' (el depósito de una renta al recogerla, fuera de sesión) lleva su operación (op): al confirmarla la renta sigue sola y,
    si vence, se aplica el fallo de siempre (lib/pagos/verificacion.ts). */
-async function registrarAccion(x: { pi: string; base: string; idem: string; quien: Quien; kind: "en_sesion" | "renovacion" | "renta"; monto: number; pm: string | null; secreto: string; minutos?: number; op?: string | null }): Promise<Verificar> {
+/* 29 nov (LAUNCH 9q) · kind 'plan' (el mes del plan del Hogar, fuera de sesión) también lleva su operación; que: de qué es el cobro (Verificar › que). */
+async function registrarAccion(x: { pi: string; base: string; idem: string; quien: Quien; kind: "en_sesion" | "renovacion" | "renta" | "plan"; monto: number; pm: string | null; secreto: string; minutos?: number; op?: string | null; que?: Verificar["que"] }): Promise<Verificar> {
   const r = (await db().query<{ vence: string }>(
     `insert into payment_actions (pi, base_idem, idem, user_id, business_id, city_id, kind, amount_cents, pm, expires_at, operation_id)
      values ($1::text, $2::text, $3::text, $4::uuid, $5::text, $6::text, $7::text, $8::int, $9::text, now() + make_interval(mins => coalesce($10::int, cfg_int('verificacion_min'))), $11::bigint)
      on conflict (pi) do update set pi = excluded.pi
      returning to_char(expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as vence`,
     [x.pi, x.base, x.idem, x.quien.id, x.quien.negocio ?? null, x.quien.ciudad ?? null, x.kind, x.monto, x.pm && /^pm_[A-Za-z0-9_]{3,200}$/.test(x.pm) ? x.pm : null, x.minutos ?? null, x.op ?? null])).rows[0]!;
-  return { pi: x.pi, secreto: x.secreto, monto: x.monto, pm: x.pm, vence: r.vence, renovacion: x.kind === "renovacion", ...(x.kind === "renta" ? { renta: true, ...(esCobroRenta(x.base) ? { cobro: true } : {}) } : {}) };
+  return { pi: x.pi, secreto: x.secreto, monto: x.monto, pm: x.pm, vence: r.vence, renovacion: x.kind === "renovacion", ...(x.kind === "renta" ? { renta: true, ...(esCobroRenta(x.base) ? { cobro: true } : {}) } : {}),
+    ...(x.que ? { que: x.que } : {}) };
 }
 export { registrarAccion };
 /* 28 nov (LAUNCH 9q) · De una verificación 'renta': la del COBRO de la renta lleva la base `<llave de la intención>-cobro`; la del depósito, `<llave>-dep`. */
@@ -301,13 +307,15 @@ export const pasarela = {
      28 nov (LAUNCH 9q «3-D Secure en el cobro de la RENTA al recoger») · El banco que pide autenticar este cobro (Stripe: «authentication_required» con su
      PaymentIntent, o «requires_action») contesta `authentication_required` con su intento (`pi`), nunca un «no» a secas. Con quien paga y de qué es (`usuario`
      y `verif`: el cobro de la renta al recogerla, con su operación), la verificación queda a su nombre (payment_actions kind 'renta', base `verif.base`) y
-     vuelve en `verificar`: la hoja la vuelve a confirmar con la tarjeta guardada. Sin ellos (el plan del Hogar, un día más, los días tarde) sigue siendo un
-     «no» del banco para quien llama. En el sandbox, ···· 3184 pide 3-D Secure también aquí, como la tarjeta de prueba de Stripe (en todo cobro). */
-  async cobrarFuera(x: { centavos: number; comision: number; destino: string; pm: string; cliente?: string | null; idem: string; meta: Record<string, string>; usuario?: Quien; verif?: { kind: "renta"; op: string; base: string } }): Promise<{ ok: true; id: string; marca: string | null; ultimos4: string | null } | { ok: false; codigo: string; mensaje: { es: string; en: string }; pi?: string; verificar?: Verificar }> {
+     vuelve en `verificar`: la hoja la vuelve a confirmar con la tarjeta guardada. Sin ellos (la renovación sola de un patrocinio) sigue siendo un «no» del
+     banco para quien llama. En el sandbox, ···· 3184 pide 3-D Secure también aquí, como la tarjeta de prueba de Stripe (en todo cobro).
+     29 nov (LAUNCH 9q «3-D Secure en los demás cobros fuera de sesión») · También «un día más» y los días tarde (kind 'renta', `que`) y el mes del plan del
+     Hogar (kind 'plan'); `minutos`: lo que vive la verificación cuando quien paga no está (el aviso con el enlace: cobro-fuera › VERIFICAR_FUERA_MIN). */
+  async cobrarFuera(x: { centavos: number; comision: number; destino: string; pm: string; cliente?: string | null; idem: string; meta: Record<string, string>; usuario?: Quien; verif?: { kind: "renta" | "plan"; op: string; base: string; que?: Verificar["que"]; minutos?: number } }): Promise<{ ok: true; id: string; marca: string | null; ultimos4: string | null } | { ok: false; codigo: string; mensaje: { es: string; en: string }; pi?: string; verificar?: Verificar }> {
     { const rv = await pagoRevision(); if (rv) return { ok: false, codigo: "revision", mensaje: rv }; }
     // El banco pidió autenticar (fuera de sesión): con quien paga, su verificación; sin él, un «no» que dice por qué.
     const pideBanco = async (pi: string, secreto: string) => {
-      const verificar = x.usuario && x.verif ? await registrarAccion({ pi, base: x.verif.base, idem: x.idem, quien: x.usuario, kind: x.verif.kind, op: x.verif.op, monto: x.centavos, pm: x.pm, secreto }) : undefined;
+      const verificar = x.usuario && x.verif ? await registrarAccion({ pi, base: x.verif.base, idem: x.idem, quien: x.usuario, kind: x.verif.kind, op: x.verif.op, monto: x.centavos, pm: x.pm, secreto, que: x.verif.que, minutos: x.verif.minutos }) : undefined;
       return { ok: false as const, codigo: "authentication_required", mensaje: verificar ? VERIFICAR_MSG : traducir("authentication_required"), pi, ...(verificar ? { verificar } : {}) };
     };
     if (modoPago() === "simulador") {
