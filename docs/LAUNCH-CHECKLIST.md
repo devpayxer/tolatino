@@ -1868,6 +1868,9 @@ en el momento. Se marca solo cuando está hecho de verdad.
       El «no se confirmó con tu banco» ya va por `plan_sin_verificar` con lo que sigue ({sigue}: el día o la pausa); hacer lo mismo con el «no» del banco
       (otra plantilla o un {sigue} en plan_fallo, migración nueva) y su guardián en `alrevesDineroDiceLoQuePaso`. Tampoco dice «tu banco rechazó» bien cuando
       el negocio no tiene cuenta de cobro (cuenta como intento fallido sin banco de por medio).
+- [ ] **→ 9q** · **El panel del negocio no dice que el cobro del mes de un plan del Hogar espera al banco del cliente (29 nov, Opus).** El cliente lo ve en su
+      plan («Tu banco pide confirmar el cobro de tu plan») y el Super Admin en Transacciones («cobro del mes: …»), pero Panel › Hoy › «Tus planes» no lo
+      dice (sí los fallos). Espejo y triángulo: sumar la nota en la fila o el detalle del plan del panel. Las rentas sí lo dicen en el panel (días tarde).
 - [ ] **→ 9q** · **Los barridos miran en Stripe cada minuto las verificaciones de quien no está (29 nov, Opus, al hacer el 3-D Secure de los días tarde y el
       plan del Hogar).** Mientras una verificación de 12 h espera, `barrerCobrosFuera` (y el barrido central de los planes, que también recorre los que tienen
       un cobro en camino) terminan la intención en cada vuelta: `cobroDelBanco` hace un `pasarela.intento` (un GET a Stripe) por intención y por minuto, hasta
