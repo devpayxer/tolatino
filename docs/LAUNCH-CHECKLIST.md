@@ -4391,7 +4391,14 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       ahí (nada se borra; la base solo rechaza lo nuevo). (3) **Durante el despliegue**, la fusión de la app anterior entre dos personas que ya tenían
       cuentas juntadas y se relacionaban (G votó, reportó o respondió mejor algo de D, o D seguía a G) falla entera y limpia (`follows_antes` /
       `com_autor_antes`) hasta la app nueva; su «Me sirvió» a la respuesta de su otra cuenta sale como un error sin texto. (4) **Medir** en el CI la
-      duración de `alreves9bfusion` con sus casos nuevos y regenerar `pruebas/reparto-alreves.json` (no se edita a mano).
+      duración de `alreves9bfusion` con sus casos nuevos y regenerar `pruebas/reparto-alreves.json` (no se edita a mano): aquí, 412–455 s con 247 casos y la
+      máquina cargada (antes ~303 s con 215). (5) **com5b en rojo por el índice hinchado, no por el código** (en la base del encargo): «las raíces del hilo
+      salen de com_comments_hilo_idx sin ordenar aparte» falló después de medir la fusión (unas 40 000 publicaciones y comentarios insertados y deshechos
+      en transacciones): com_comments_hilo_idx quedó en 3,5 MB de entradas muertas y el plan eligió com_comments_hilo_new_idx con un Sort; ni VACUUM
+      ANALYZE lo arregló, REINDEX sí (16 kB) y com5b salió 67 ✓. fusion9b (y alreves9bfusion, que la corre ~100 veces) también inserta y deshace
+      comentarios raíz: en una base compartida que corre mucho alreves9bfusion, com5b puede caer igual. Que la comprobación del plan no dependa del
+      hinchado (p. ej. REINDEX antes, o mirar el plan con su propia publicación recién sembrada en una base limpia) o que fusion9b siembre menos
+      comentarios raíz visibles.
 - [ ] **→ 9b** · **huerf9b salió 42/56 dos veces seguidas sin que se reprodujera (29 nov, Opus, al cerrar la 0254):** en la base propia del encargo,
       justo después de reconstruir el servidor y correr datos9d (18:29 UTC), las vueltas 1 y 2 de la sección 2 no abrieron su pasada (la última pasada
       que leyó la prueba era la de datos9d: «null…; 3 revisadas») y fallaron 14 comprobaciones encadenadas. Después, 56/56 cuatro veces: con el código de
