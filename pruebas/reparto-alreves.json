@@ -1,6 +1,6 @@
 {
  "nota": "Generado por scripts/ci/repartir.mjs --alreves (no se edita a mano). Duraciones del carril «al revés» (s): pruebas/correr.mjs --grupo alreves --parte i/n reparte por tiempo con ellas; guardián dirigidaEnPartes.",
- "fuente": "alreves9bfusion medida el 29 nov (corredor local, base propia, con otras sesiones usando la máquina: 173 casos, 165 s la suite sola tras agrupar los casos de guardián en un proceso por guardián y pedir los teléfonos de fusion9b de 50 en 50; antes 612 s en la misma máquina); alreves9btel, 5 s; el resto, de la medición anterior",
+ "fuente": "alreves9bfusion medida el 29 nov (corredor local, base propia, con otras sesiones usando la máquina: 173 casos, 165 s la suite sola tras agrupar los casos de guardián en un proceso por guardián y pedir los teléfonos de fusion9b de 50 en 50; antes 612 s en la misma máquina); alreves9btel, 5 s; el resto, de la medición anterior; alrevesAvisoPorReferencia, alrevesPlazoUnaVez y alrevesReportePersona medidas el 29 nov (corredor local, base propia, 9, 6 y 4 s)",
  "seg": {
   "alreves19caben": 2,
   "alreves5a": 2,
@@ -130,6 +130,7 @@
   "alrevesArbol": 2,
   "alrevesArrastre": 1,
   "alrevesAvisaAlCache": 159,
+  "alrevesAvisoPorReferencia": 9,
   "alrevesBateriaCompa": 283,
   "alrevesBuscarAlMomento": 3,
   "alrevesBuscarCumple": 1,
@@ -166,9 +167,11 @@
   "alrevesPatrocinioRenovar": 3,
   "alrevesPeriodoPro": 7,
   "alrevesPierdeParcial": 0,
+  "alrevesPlazoUnaVez": 6,
   "alrevesPortadaCategoria": 9,
   "alrevesRenglon": 1,
   "alrevesReparto": 16,
+  "alrevesReportePersona": 4,
   "alrevesResenaNoDelPropio": 120,
   "alrevesSeguro": 2,
   "alrevesSinFotosAjenas": 9,
