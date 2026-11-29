@@ -4249,7 +4249,8 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       definición de cada una; `new.`/`old.` a la izquierda no cuentan); arreglados `admin-contenido.ts:122` (`h.user_id = uuid_o_nulo(y.uid)`) y
       `viajes.ts:636` (`s.run_id = entero_o_nulo(o.details->>'run')`). (b) Cada excepción casa con su condición: en la misma consulta, unida con «and»,
       nunca bajo un «or», y sobre la tabla sondeada (tipo «llave») o sobre la ventana de una consulta que agrupa (tipo «ventana»); una copia sin ella
-      falla. Y `user_stats_refresh` sin «or» entre tipos, fijado. Al revés: alrevesLlaveSinTexto, 35/35.
+      falla. Y `user_stats_refresh` sin «or» entre tipos, fijado; `apelacionOtraPersona` mira la `appeals_antes` viva (leía la de la 0100, reemplazada
+      tres veces). Al revés: alrevesLlaveSinTexto, 35/35 (y alreves5d / alreves6a rompen ahora la 0255).
 - [ ] **→ 9b** · **Llaves de texto, lo que quedó de la 0255 (29 nov, Opus):** (a) `llaveSinTexto` no ve la forma texto-primero con la tabla sondeada
       (`a.actor_id = u.id::text` cuando Postgres busca u): no se distingue de la buena (la que recorre la llave y busca por el índice del texto) sin saber
       qué lado recorre; se ve al medir. Tampoco mira SQL dinámico (`execute format(…)`) ni los `do $$` de las migraciones (corren una vez). (b) El «or»
