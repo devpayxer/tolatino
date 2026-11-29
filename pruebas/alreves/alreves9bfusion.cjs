@@ -149,21 +149,28 @@ const casos = [
   ['telefonoDeLaFusionada', 'packages/db/mapa-de-datos.json', '"phone_messages": { "reglas": [ { "col": "phone_hash", "accion": "guardar", "porque": "envios", "telefono": true, "fusion": "no" } ] },', '"phone_messages": { "reglas": [ { "col": "phone_hash", "accion": "borrar", "telefono": true, "fusion": "no" } ] },'],
   ['telefonoDeLaFusionada', 'docs/ayuda/borrar-mi-cuenta.md', 'The sign-in codes sent to that number', 'The codes sent to that number'],
   // 29 nov (0248) · fotosDespuesDelCommit: el ancho de la maestra sin guardar, guardado después de borrarla o sin escribirlo en su fila; el barrido sin la
-  // alerta; la alerta sin el tope de Configuración, repetida, marcada aunque el aviso no quedó o sin cerrarse; la base sin sus columnas, su check o su
-  // índice; Privacidad sin contarlas; la prueba sin su comprobación
+  // alerta; la alerta sin el tope de Configuración, una por foto, marcada aunque el aviso no quedó o sin ningún Admin, con el texto del almacén en el
+  // aviso, o sin cerrarse; la base sin su tabla por corrida, con una columna a la persona o sin sus índices; Privacidad solo con la última corrida o sin
+  // contarlas aparte; la prueba sin su comprobación
   ['fotosDespuesDelCommit', P, '      if (f.w != null && anotarAncho) await anotarAncho(f.w);\n', ''],
   ['fotosDespuesDelCommit', P, '      if (f.w != null && anotarAncho) await anotarAncho(f.w);\n    }\n    await borrarObjeto(clave);\n', '    }\n    await borrarObjeto(clave);\n    if (f.w != null && anotarAncho) await anotarAncho(f.w);\n'],
   ['fotosDespuesDelCommit', P, 'await fotosFuera([f], async (w) => { await db().query(`update media_deletions set w = $2::int where id = $1::bigint and w is null and done_at is null`, [f.cola, w]); });', 'await fotosFuera([f], async () => undefined);'],
   ['fotosDespuesDelCommit', P, '  await B.uno("fotosAlerta", () => alertarFotosAtascadas());\n', ''],
-  ['fotosDespuesDelCommit', P, "d.attempts >= cfg_int('purga_foto_alerta_intentos')", 'd.attempts >= 10'],
-  ['fotosDespuesDelCommit', P, 'update media_deletions set alerted_at = now() where id = $1::bigint and alerted_at is null', 'update media_deletions set alerted_at = now() where id = $1::bigint'],
+  ['fotosDespuesDelCommit', P, "where d.done_at is null and d.alert_id is null and d.attempts >= cfg_int('purga_foto_alerta_intentos')", 'where d.done_at is null and d.alert_id is null and d.attempts >= 10'],
+  ['fotosDespuesDelCommit', P, 'group by a.id, p.user_id order by a.id limit $1::int', 'group by a.id, p.user_id, d.id order by a.id limit $1::int'],
   ['fotosDespuesDelCommit', P, '    if (malos) throw new Error(`${tpl}: ${malos} de ${equipo.length} avisos al equipo no quedaron (se reintenta en la vuelta siguiente)`);\n', ''],
-  ['fotosDespuesDelCommit', P, 'where d.alerted_at is not null and d.alert_closed_at is null and d.done_at is not null order by d.id limit $1::int', 'where false order by d.id limit $1::int'],
-  ['fotosDespuesDelCommit', M48, 'on media_deletions (id) where alerted_at is not null and alert_closed_at is null;', 'on media_deletions (id);'],
-  ['fotosDespuesDelCommit', M48, 'add constraint media_deletions_alerta_check check (alert_closed_at is null or (alerted_at is not null and done_at is not null));', 'add constraint media_deletions_alerta_check check (true);'],
+  ['fotosDespuesDelCommit', P, '      if (!equipo.length) throw new Error(`${tpl}: no hay ningún Admin activo a quien avisar; la alerta queda sin aviso y se reintenta en la vuelta siguiente`);\n', ''],
+  ['fotosDespuesDelCommit', P, 'error: codigoDeError(x.error) }', 'error: x.error ?? "—" }'],
+  ['fotosDespuesDelCommit', P, 'where a.closed_at is null and not exists (select 1 from media_deletions d where d.alert_id = a.id and d.done_at is null)', 'where false'],
+  ['fotosDespuesDelCommit', M48, 'on media_deletion_alerts (run_id) where closed_at is null;', 'on media_deletion_alerts (run_id);'],
+  ['fotosDespuesDelCommit', M48, '  run_id            bigint not null references purge_runs (id),   -- la corrida de la purga (su cuenta: la vencida o una fusionada)\n', '  run_id            bigint not null references purge_runs (id),   -- la corrida de la purga (su cuenta: la vencida o una fusionada)\n  user_id           uuid references users (id),\n'],
+  ['fotosDespuesDelCommit', M48, 'on media_deletions (alert_id) where done_at is null;', 'on media_deletions (alert_id);'],
   ['fotosDespuesDelCommit', M48, "  ('purga_foto_alerta_intentos', 3, 100, 10,", "  ('purga_foto_alerta_veces', 3, 100, 10,"],
-  ['fotosDespuesDelCommit', U3, '{x.purga.fotosAlerta > 0 ? <A.AdminNote tone="bad"', '{false ? <A.AdminNote tone="bad"'],
-  ['fotosDespuesDelCommit', F9, 'la alerta de la foto se cierra sola cuando sale', 'la alerta se cierra'],
+  ['fotosDespuesDelCommit', P, '        where q.user_id = $1::uuid`, [cuenta]).then((x) => x.rows[0]!),', '        where q.id = $2::bigint`, [cuenta]).then((x) => x.rows[0]!),'],
+  ['fotosDespuesDelCommit', U3, '{fAlerta > 0 ? <A.AdminNote tone="bad"', '{false ? <A.AdminNote tone="bad"'],
+  ['fotosDespuesDelCommit', U3, '"foto espera salir del almacén: el barrido la reintenta solo."', '"foto espera salir del almacén: el barrido las reintenta solo."'],
+  ['fotosDespuesDelCommit', F9, 'las dos fotos que no salen van en UNA alerta de su purga', 'las dos fotos que no salen'],
+  ['fotosDespuesDelCommit', F9, 'Privacidad cuenta las fotos de TODAS las corridas de la cuenta', 'Privacidad cuenta las fotos'],
 ];
 const crear = [
   // fusionMueveLoQueDice: una migración nueva vuelve a la versión de la 0098 (sin la excepción); otra pone un disparador que no deja actualizar una
@@ -234,12 +241,18 @@ const casosBase = [
   [P, '  const inicio = new Date();\n  const r = await tx(async (c)', '  const inicio = new Date();\n  await fotosFuera(await fotosDe(db(), cuenta, null));\n  const r = await tx(async (c)', '✗ la purga con una restauración a mitad no pierde fotos'],
   [P, 'update media_deletions set attempts = least(attempts + 1, 30000), last_error = $2::text, next_at', 'update media_deletions set done_at = now(), last_error = $2::text, next_at', '✗ la foto que el almacén no dejó borrar queda anotada con su error para reintentar'],
   // 29 nov (0248) · el ancho de la maestra sin guardar antes de borrarla (el reintento deja la variante de ese ancho); con un almacén que no contesta al
-  // leerla, el ancho nulo y la maestra fuera; la alerta repetida en cada vuelta; la que no se cierra; Privacidad sin contarla aparte
+  // leerla, el ancho nulo y la maestra fuera; sin ningún Admin, la alerta marcada; un aviso que no quedó, marcado; unaVez por vuelta (repite a quien ya lo
+  // tiene); un aviso por foto; el texto del almacén en el aviso; la que no se cierra; Privacidad solo con la última corrida o sin contarlas aparte
   [P, '      if (f.w != null && anotarAncho) await anotarAncho(f.w);\n', '', '✗ el reintento con el ancho nulo saca también la variante del ancho de la maestra', '2b'],
   [FV, '  const b = await leerSiHay(clave);\n', '  const b = await leerObjeto(clave).catch(() => null);\n', '✗ un almacén que no contesta al leer la maestra no borra nada en ese intento', '2b'],
-  [P, 'where d.done_at is null and d.alerted_at is null and d.attempts', 'where d.done_at is null and d.attempts', '✗ la foto que pasa de', '2b'],
-  [P, 'update media_deletions set alert_closed_at = now() where id', 'update media_deletions set alert_closed_at = alert_closed_at where id', '✗ la alerta de la foto se cierra sola cuando sale', '2b'],
-  [P, '(count(*) filter (where d.alerted_at is not null))::int as alerta', '0 as alerta', '✗ Privacidad cuenta aparte la foto que ya avisó al equipo', '2b'],
+  [P, '      if (!equipo.length) throw new Error(`${tpl}: no hay ningún Admin activo a quien avisar; la alerta queda sin aviso y se reintenta en la vuelta siguiente`);\n', '', '✗ sin ningún Admin activo, la alerta no se marca como avisada', '2b'],
+  [P, '    if (malos) throw new Error(`${tpl}: ${malos} de ${equipo.length} avisos al equipo no quedaron (se reintenta en la vuelta siguiente)`);\n', '', '✗ un Admin cuyo aviso no quedó: la alerta no se marca', '2b'],
+  [P, '`purga_fotos:${x.id}`);', '`purga_fotos:${x.id}:${Date.now()}`);', '✗ un Admin cuyo aviso no quedó: la alerta no se marca', '2b'],
+  [P, 'group by a.id, p.user_id order by a.id limit $1::int', 'group by a.id, p.user_id, d.id order by a.id limit $1::int', '✗ las dos fotos que no salen van en UNA alerta de su purga', '2b'],
+  [P, 'error: codigoDeError(x.error) }', 'error: x.error ?? "—" }', '✗ las dos fotos que no salen van en UNA alerta de su purga', '2b'],
+  [P, 'update media_deletion_alerts a set closed_at = now(), close_notified_at', 'update media_deletion_alerts a set closed_at = null, close_notified_at', '✗ la alerta sigue abierta mientras quede una foto y se cierra sola cuando sale la última', '2b'],
+  [P, '        where q.user_id = $1::uuid`, [cuenta]).then((x) => x.rows[0]!),', '        where q.id = (select z.id from purge_runs z where z.user_id = $1::uuid order by z.finished_at desc limit 1)`, [cuenta]).then((x) => x.rows[0]!),', '✗ Privacidad cuenta las fotos de TODAS las corridas de la cuenta', '2b'],
+  [P, '(count(d.id) filter (where d.alert_id is not null))::int as "fotosAlerta"', '0 as "fotosAlerta"', '✗ Privacidad cuenta aparte las fotos de la alerta', '2b'],
 ];
 // fusion9b contra la base, con la base como antes de la 0240 (se restaura corriendo la 0240, idempotente): [lo que se rompe, el código que se cambia (o null), lo que fusion9b debe decir, su sección (ver arriba)]
 const SUMA_POR_FILA = "create or replace function follows_comunidad() returns trigger language plpgsql as $f$ begin if tg_op in ('UPDATE', 'DELETE') and old.target_kind = 'user' then perform com_perfil_suma(old.follower_user_id, 'following_n', -1); perform com_perfil_suma(old.target_id::uuid, 'followers_n', -1); end if; if tg_op in ('INSERT', 'UPDATE') and new.target_kind = 'user' then perform com_perfil_suma(new.follower_user_id, 'following_n', 1); perform com_perfil_suma(new.target_id::uuid, 'followers_n', 1); end if; return null; end $f$;";

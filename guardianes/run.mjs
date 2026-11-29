@@ -13866,10 +13866,13 @@ const guardianes = {
      persona todavía en el almacén» y «una foto que no sale se reintenta sin que nadie se entere»: (7, M1) fotosFuera, con el ancho nulo, guarda el ancho
      leído de la maestra (anotarAncho) ANTES de borrarla, y sacarAnotadas lo escribe en su fila (media_deletions.w) dentro de ese intento: el reintento,
      que ya no encuentra la maestra, saca también la variante de ese ancho (anchoDeMaestra lanza con un almacén que no contesta: no se borra nada sin
-     saberlo; almacenPrivadoSinQuinientos); (8, M2) el barrido de la purga corre alertarFotosAtascadas después del reintento: la que pasa de
-     purga_foto_alerta_intentos (Configuración) avisa a los Admins una vez (alerted_at, solo si el aviso quedó; unaVez) y su alerta se cierra sola cuando
-     sale (alert_closed_at, otro aviso una vez); la base con sus dos columnas, su check y el índice parcial de las alertadas sin cerrar; Privacidad
-     (purgaDe → U360) cuenta aparte las alertadas; fusion9b lo prueba con un almacén que falla a mitad. Al revés: alreves9bfusion. */
+     saberlo; almacenPrivadoSinQuinientos); (8, M2) el barrido de la purga corre alertarFotosAtascadas después del reintento: la foto que pasa de
+     purga_foto_alerta_intentos (Configuración) se liga a la alerta ABIERTA de su corrida (media_deletion_alerts, una por corrida: revisión de Fable de
+     0970db4, con el almacén caído y 800 fotos un aviso y no 800), que avisa a los Admins UNA vez por alerta con cuántas fotos y solo el código del último
+     error (notified_at solo si quedó a todos; sin ningún Admin activo, lanza; unaVez por alerta) y se cierra sola cuando sale la última (un aviso de
+     cierre, una vez); la base con la tabla (por corrida, sin otra columna que apunte a una persona), alert_id y sus índices parciales; Privacidad (purgaDe →
+     U360) cuenta las fotos de TODAS las corridas de la cuenta, las de la alerta aparte; fusion9b lo prueba con un almacén que falla a mitad, un aviso que
+     no queda y cero Admins. Al revés: alreves9bfusion. */
   fotosDespuesDelCommit() {
     const G = "fotosDespuesDelCommit", P = "apps/web/lib/datos/purgar.ts", DM = "packages/db/migrations";
     if (!existsSync(P)) return falla(G, P, 0, "falta la purga (lib/datos/purgar.ts)");
@@ -13906,36 +13909,55 @@ const guardianes = {
       falla(G, P, 0, "fotosFuera guarda el ancho leído de la maestra (anotarAncho) ANTES de borrarla: si el intento falla después, el reintento ya no la encuentra y la variante de ese ancho quedaría en el almacén con la fila hecha");
     const iW = sa.indexOf("update media_deletions set w = $2::int where id = $1::bigint and w is null and done_at is null");
     if (iW < iFf || iW > iDone) falla(G, P, 0, "sacarAnotadas escribe el ancho de la maestra en su fila (media_deletions.w) dentro de su intento, antes de darla por hecha");
-    // (8, 0248 · M2) La foto que no sale avisa al equipo una vez y su alerta se cierra sola.
+    // (8, 0248 · M2) Las fotos que no salen: UNA alerta por corrida (no por foto), avisada una vez y solo si quedó a todos, que se cierra sola.
     const al = cuerpoFn(p, "alertarFotosAtascadas"), iAl = pv.indexOf('await B.uno("fotosAlerta", () => alertarFotosAtascadas());');
     if (iAl < 0 || iAl < iFo || iAl > pv.indexOf("U.porTandas(")) falla(G, P, 0, "el barrido de la purga corre alertarFotosAtascadas después del reintento de las fotos (sin eso, una foto que no sale se reintenta sin que nadie se entere)");
-    const iAb = al.indexOf('"purga_foto_atascada"'), iMa = al.indexOf("update media_deletions set alerted_at = now() where id = $1::bigint and alerted_at is null"),
-      iCe = al.indexOf('"purga_foto_salio"'), iMc = al.indexOf("update media_deletions set alert_closed_at = now() where id = $1::bigint and alert_closed_at is null and alerted_at is not null and done_at is not null");
-    if (!/where d\.done_at is null and d\.alerted_at is null and d\.attempts >= cfg_int\('purga_foto_alerta_intentos'\) order by d\.next_at, d\.id limit \$1::int/.test(al) || iAb < 0 || iMa < iAb)
-      falla(G, P, 0, "alertarFotosAtascadas avisa a los Admins (purga_foto_atascada) de la foto que pasa de purga_foto_alerta_intentos intentos, una vez: marca alerted_at después del aviso y solo si no estaba");
-    if (!/where d\.alerted_at is not null and d\.alert_closed_at is null and d\.done_at is not null order by d\.id limit \$1::int/.test(al) || iCe < 0 || iMc < iCe)
-      falla(G, P, 0, "alertarFotosAtascadas cierra sola la alerta de la foto que salió (purga_foto_salio, una vez: alert_closed_at)");
-    if (!/=== false\) malos\+\+;/.test(al) || !/if \(malos\) throw new Error\(/.test(al) || !/unaVez \}\)/.test(al) || !/purga_foto:\$\{x\.cola\}/.test(al) || !/purga_foto_salio:\$\{x\.cola\}/.test(al))
-      falla(G, P, 0, "alertarFotosAtascadas no marca una alerta cuyo aviso no quedó (se reintenta en la vuelta siguiente; unaVez no repite a quien ya lo tiene)");
+    if (!/where d\.done_at is null and d\.alert_id is null and d\.attempts >= cfg_int\('purga_foto_alerta_intentos'\)/.test(al)
+      || !al.includes("insert into media_deletion_alerts (run_id) values ($1::bigint) on conflict (run_id) where closed_at is null do nothing")
+      || !/update media_deletions set alert_id = \(select a\.id from media_deletion_alerts a where a\.run_id = \$1::bigint and a\.closed_at is null\)/.test(al))
+      falla(G, P, 0, "alertarFotosAtascadas liga cada foto que pasa de purga_foto_alerta_intentos a la alerta ABIERTA de su corrida (una por corrida: con el almacén caído y 800 fotos, un aviso y no 800)");
+    const iAv = al.indexOf('aTodos("purga_fotos_atascadas", { fotos: cuantasFotos(x.n), intentos: String(x.intentos), error: codigoDeError(x.error) }'),
+      iMa = al.indexOf("update media_deletion_alerts set notified_at = now(), media_n = $2::int where id = $1::bigint and notified_at is null"),
+      iCe = al.indexOf('aTodos("purga_fotos_salieron"'), iMc = al.indexOf("update media_deletion_alerts set close_notified_at = now() where id = $1::bigint and close_notified_at is null");
+    if (!/group by a\.id, p\.user_id order by a\.id limit \$1::int/.test(al) || !/where a\.closed_at is null and a\.notified_at is null/.test(al) || iAv < 0 || iMa < iAv)
+      falla(G, P, 0, "alertarFotosAtascadas avisa UNA vez por alerta (purga_fotos_atascadas, con cuántas fotos), no por foto, y marca notified_at después del aviso");
+    if (!/update media_deletion_alerts a set closed_at = now\(\), close_notified_at = case when a\.notified_at is null then now\(\) end\s+where a\.closed_at is null and not exists \(select 1 from media_deletions d where d\.alert_id = a\.id and d\.done_at is null\)/.test(al)
+      || iCe < 0 || iMc < iCe || !/where a\.closed_at is not null and a\.close_notified_at is null/.test(al))
+      falla(G, P, 0, "alertarFotosAtascadas cierra sola la alerta cuando sale la última foto y avisa una vez (purga_fotos_salieron, close_notified_at)");
+    if (!/if \(!equipo\.length\) throw new Error\(/.test(al) || !/=== false\) malos\+\+;/.test(al) || !/if \(malos\) throw new Error\(/.test(al) || !/unaVez \}\)\) === false/.test(al)
+      || !/`purga_fotos:\$\{x\.id\}`/.test(al) || !/`purga_fotos_salieron:\$\{x\.id\}`/.test(al))
+      falla(G, P, 0, "alertarFotosAtascadas no marca una alerta cuyo aviso no quedó a todos los Admins, ni sin ningún Admin activo (lanza: el registro lo dice y se reintenta; unaVez por alerta no repite a quien ya lo tiene)");
+    if (!/export const codigoDeError = \(e: string \| null\) => \/\^almacenamiento \\d\{3\}\\b\/\.exec\(e \?\? ""\)\?\.\[0\] \?\?/.test(p) || /error: (?:x\.error|\(x\.error)/.test(al))
+      falla(G, P, 0, "el aviso al equipo lleva solo el código del último error («almacenamiento 503»: codigoDeError), nunca el texto del almacén (puede traer la llave del objeto)");
     const md = readdirSync(DM).filter((y) => y.endsWith(".sql")).map((y) => readFileSync(`${DM}/${y}`, "utf8")).join("\n");
-    if (!/alter table media_deletions add column if not exists alerted_at timestamptz;/.test(md) || !/alter table media_deletions add column if not exists alert_closed_at timestamptz;/.test(md)
-      || !/add constraint media_deletions_alerta_check check \(alert_closed_at is null or \(alerted_at is not null and done_at is not null\)\)/.test(md))
-      falla(G, DM, 0, "media_deletions: la alerta de la foto en su fila (alerted_at, alert_closed_at) y su check (una alerta se cierra solo si se abrió y la foto salió)");
-    if (!(indicesMigraciones(DM).get("media_deletions") ?? []).some((i) => i.metodo === "btree" && i.cols.join(",") === "id" && i.pred === "alerted_at is not null and alert_closed_at is null"))
-      falla(G, DM, 0, "media_deletions: el índice parcial de las alertadas sin cerrar (id) where alerted_at is not null and alert_closed_at is null (sin él, el barrido leería toda la tabla cada minuto)");
+    const defA = /create table if not exists media_deletion_alerts \(([\s\S]*?)\n\);/.exec(md)?.[1] ?? "";
+    if (!/\n\s*run_id\s+bigint not null references purge_runs \(id\)/.test(defA) || /references users/.test(defA) || !/\n\s*notified_at\s+timestamptz,/.test(defA) || !/\n\s*closed_at\s+timestamptz,/.test(defA)
+      || !/check \(close_notified_at is null or closed_at is not null\)/.test(defA) || !/alter table media_deletions add column if not exists alert_id bigint references media_deletion_alerts \(id\);/.test(md))
+      falla(G, DM, 0, "media_deletion_alerts: la alerta de cada corrida (run_id → purge_runs, sin otra columna que apunte a una persona) con su aviso, su cierre y su aviso de cierre; media_deletions.alert_id");
+    const ixA = indicesMigraciones(DM).get("media_deletion_alerts") ?? [], ixD = indicesMigraciones(DM).get("media_deletions") ?? [];
+    if (!/create unique index if not exists media_deletion_alerts_abierta_idx on media_deletion_alerts \(run_id\) where closed_at is null;/.test(md) || !ixA.some((i) => i.cols.join(",") === "run_id" && i.pred === "closed_at is null"))
+      falla(G, DM, 0, "media_deletion_alerts: una sola abierta por corrida (índice único parcial (run_id) where closed_at is null)");
+    if (!ixA.some((i) => i.metodo === "btree" && i.cols.join(",") === "id" && i.pred === "closed_at is not null and close_notified_at is null")
+      || !ixD.some((i) => i.metodo === "btree" && i.cols.join(",") === "alert_id" && i.pred === "done_at is null"))
+      falla(G, DM, 0, "los índices parciales de la alerta: las cerradas sin su aviso de cierre y las fotos pendientes de cada alerta (sin ellos, el barrido leería las tablas enteras cada minuto)");
     if (!catalogoConfig().some((x) => x.k === "purga_foto_alerta_intentos")) falla(G, DM, 0, "purga_foto_alerta_intentos: los intentos que avisan al equipo son una clave de Configuración (config_keys)");
+    // Privacidad: de TODAS las corridas de la cuenta (no solo de la última), con las de la alerta aparte.
     const pd = cuerpoFn(p, "purgaDe"), U3 = "apps/web/app/admin/U360.tsx", u3 = existsSync(U3) ? sinComent(U3) : "";
-    if (!/\(count\(\*\) filter \(where d\.alerted_at is not null\)\)::int as alerta/.test(pd) || !/e\.alerta as "fotosAlerta"/.test(pd) || !/\{x\.purga\.fotosAlerta > 0 \? <A\.AdminNote tone="bad"/.test(u3))
-      falla(G, U3, 0, "Usuarios 360° › Privacidad cuenta aparte las fotos que ya avisaron al equipo (purgaDe › fotosAlerta)");
+    if (!/from purge_runs q join media_deletions d on d\.run_id = q\.id and d\.done_at is null left join media_deletion_alerts a on a\.id = d\.alert_id\s+where q\.user_id = \$1::uuid`/.test(pd)
+      || !/\(select coalesce\(sum\(q\.media_n\), 0\)::int from purge_runs q where q\.user_id = \$1::uuid\) as fotos/.test(pd))
+      falla(G, P, 0, "purgaDe cuenta las fotos de TODAS las corridas de la cuenta: una corrida incompleta puede dejar una atascada y la siguiente salir limpia (el enlace del aviso diría «0 esperan»)");
+    if (!/\(count\(d\.id\) filter \(where d\.alert_id is not null\)\)::int as "fotosAlerta"/.test(pd) || !/\{fAlerta > 0 \? <A\.AdminNote tone="bad"/.test(u3) || !/fEspera === 1 \? "foto espera salir del almacén: el barrido la reintenta solo\." : "fotos esperan salir del almacén: el barrido las reintenta solo\."/.test(u3))
+      falla(G, U3, 0, "Usuarios 360° › Privacidad cuenta aparte las fotos de una alerta al equipo (purgaDe › fotosAlerta) y dice «la reintenta» con una");
     // (6) La prueba contra la base.
     const e = existsSync("pruebas/e2e/fusion9b.cjs") ? readFileSync("pruebas/e2e/fusion9b.cjs", "utf8") : "";
     for (const k of ["la purga con una restauración a mitad no pierde fotos", "la foto que el almacén no dejó borrar queda anotada con su error", "el reintento del barrido saca la foto que había quedado",
       "el primer intento guarda el ancho de la maestra (900) en su fila antes de borrarla", "un almacén que no contesta al leer la maestra no borra nada en ese intento",
-      "el reintento con el ancho nulo saca también la variante del ancho de la maestra", "intentos avisa a los Admins una vez, con el enlace a su Privacidad",
-      "Privacidad cuenta aparte la foto que ya avisó al equipo", "la alerta de la foto se cierra sola cuando sale"])
+      "el reintento con el ancho nulo saca también la variante del ancho de la maestra", "sin ningún Admin activo, la alerta no se marca como avisada",
+      "un Admin cuyo aviso no quedó: la alerta no se marca", "las dos fotos que no salen van en UNA alerta de su purga", "Privacidad cuenta aparte las fotos de la alerta",
+      "la alerta sigue abierta mientras quede una foto y se cierra sola cuando sale la última", "Privacidad cuenta las fotos de TODAS las corridas de la cuenta"])
       if (!e.includes(k)) falla(G, "pruebas/e2e/fusion9b.cjs", 0, `la prueba de la fusión y la purga no comprueba «${k}…»`);
     const d9 = existsSync("pruebas/e2e/datos9d.cjs") ? readFileSync("pruebas/e2e/datos9d.cjs", "utf8") : "";
-    for (const k of ["Privacidad: la foto que ya avisó a los Admins va aparte", "los intentos tras los que una foto que no sale del almacén avisa al equipo"])
+    for (const k of ["Privacidad: las fotos de una alerta al equipo van aparte", "los intentos tras los que una foto que no sale del almacén avisa al equipo"])
       if (!d9.includes(k)) falla(G, "pruebas/e2e/datos9d.cjs", 0, `la prueba de punta a punta (servidor, 390/1360) no comprueba «${k}…»`);
   },
 

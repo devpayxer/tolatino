@@ -4223,15 +4223,23 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       el reintento, que ya no encuentra la maestra, saca también la variante de ese ancho. Y por la misma clase («la fila hecha con un archivo de la
       persona en el almacén»): `anchoDeMaestra` ya no da null ante CUALQUIER fallo del almacén, solo con 404 (no hay maestra) o foto ilegible; otro
       fallo lanza (`leerSiHay`) y ese intento no borra nada (antes borraba la maestra sin saber su ancho). (M2) `alertarFotosAtascadas`, en el barrido
-      de la purga después del reintento: la foto que pasa de `purga_foto_alerta_intentos` (Configuración › Retención, 3–100, 10 de fábrica ≈ 4 h 35 min
-      de reintentos) avisa a los Admins activos UNA vez (`purga_foto_atascada`, grupo `mod`, sin SMS, con el enlace a Usuarios 360° › Privacidad;
-      `alerted_at` solo si el aviso quedó, `unaVez` por si el proceso se cae entre los dos) y, cuando sale, la alerta se cierra sola con otro aviso una
-      vez (`purga_foto_salio`, `alert_closed_at`). La base: las dos columnas, un check (una alerta solo se cierra si se abrió y la foto salió) y el
-      índice parcial de las alertadas sin cerrar. Privacidad (`purgaDe` → U360) pone aparte, en rojo, las que ya avisaron, con sus intentos y el último
-      error. `purge_runs.ok` y `users.purged_at` siguen poniéndose (lo que el mapa borra ya se borró; la foto se reintenta sola). Ayuda:
-      `admin-privacidad.md` (ES/EN). Guardianes `fotosDespuesDelCommit` (7, 8) y `almacenPrivadoSinQuinientos` (4) ampliados; al revés en
-      `alreves9bfusion` (13 de guardián + 5 de `fusion9b`, al final de sus listas) y `alrevesAlmacenPrivado`; `fusion9b` 2b con un almacén que falla a
-      mitad (sharp real, maestra de 900); `datos9d` mira la nota de Privacidad y la clave de Configuración en el servidor (390/1360).
+      de la purga después del reintento. Tras la revisión de Fable de 0970db4, UNA alerta por corrida y no por foto (con el almacén caído y una cuenta de
+      800 fotos eran 800 avisos por Admin, y otros 800 al volver): la foto que pasa de `purga_foto_alerta_intentos` (Configuración › Retención, 3–100, 10
+      de fábrica ≈ 4 h 35 min de reintentos) se liga a la alerta ABIERTA de su corrida (`media_deletion_alerts`, nueva, una abierta por corrida;
+      `media_deletions.alert_id`; por corrida para no sumar otra columna que apunte a una persona) y la alerta avisa a los Admins activos UNA vez
+      (`purga_fotos_atascadas`, «Alerta: N fotos sin salir del almacén», grupo `mod`, sin SMS, con el enlace a Usuarios 360° › Privacidad y SOLO el
+      código del último error, «almacenamiento 503»: el texto del almacén puede traer la llave del objeto y solo lo ve Privacidad); `notified_at` solo si
+      el aviso quedó a TODOS: si a uno no le quedó, o no hay ningún Admin activo, lanza (el registro y Sistema › Tareas lo dicen) y la vuelta siguiente
+      lo reintenta sin repetirlo a quien ya lo tiene (`unaVez` por alerta). Las que se atascan después se suman a la alerta abierta sin otro aviso. Cuando
+      sale la última, la alerta se cierra sola (`closed_at`) con un aviso de cierre, una vez (`purga_fotos_salieron`, `close_notified_at`; sin él si
+      nunca se pudo avisar). Índices parciales: la abierta de cada corrida (único), las cerradas sin su aviso y las fotos pendientes de cada alerta.
+      Privacidad (`purgaDe` → U360) cuenta las fotos de TODAS las corridas de la cuenta (antes solo la última: una corrida incompleta con una foto
+      atascada y la siguiente limpia daban «0 esperan»), las de la alerta aparte en rojo con sus intentos y el texto completo del último error, y dice si
+      el aviso todavía no salió; la nota amarilla dice «la reintenta» con una. `purge_runs.ok` y `users.purged_at` siguen poniéndose (lo que el mapa borra
+      ya se borró; la foto se reintenta sola). Ayuda: `admin-privacidad.md` (ES/EN). Guardianes `fotosDespuesDelCommit` (7, 8) y
+      `almacenPrivadoSinQuinientos` (4) ampliados; al revés en `alreves9bfusion` (19 de guardián + 10 de `fusion9b`, al final de sus listas) y
+      `alrevesAlmacenPrivado`; `fusion9b` 2b con un almacén que falla a mitad (sharp real, maestra de 900), dos Admins (a uno no le queda el aviso), cero
+      Admins y dos corridas; `datos9d` mira la nota de Privacidad y la clave de Configuración en el servidor (390/1360).
 - [ ] **→ 9b** · **Purga 0248: la fila de una foto se da por hecha cuando su lista de llaves está completa, no comprobando el almacén (29 nov, Opus;
       sube sin esto):** desde la 0248 la lista es completa (el ancho de la maestra queda en su fila antes de borrarla y un almacén que no contesta no
       deja borrar nada), pero dos casos quedan fuera de lo que una fila puede ver: (a) las filas que el código de la 0246 dio por hechas con la variante
