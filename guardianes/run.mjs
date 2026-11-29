@@ -13405,7 +13405,8 @@ const guardianes = {
      pg_current_xact_id y un error claro). (2) Cada fila «mover» se mueve sin lo que CON_LA_OTRA dice que se queda (condicionesQueda en el MISMO
      update), cuenta lo que se quedó (también lo que choca) y lo anota en account_merges.stayed; recalcula al final, por conjuntos, las cifras de la
      Comunidad (com_perfil_recalcular) y user_stats_cache (user_stats_refresh) de las dos cuentas; antes de mover copia a la que queda los bloqueos
-     de la que se va en los dos sentidos (seguridad), salvo el que haya entre las dos; y no fusiona a la dueña o al equipo activo de un negocio. (3) CON_LA_OTRA
+     de la que se va en los dos sentidos (seguridad), salvo el que haya entre las dos; y no fusiona a la dueña o al equipo activo de un negocio, ni si
+     cualquiera de las dos tiene una sanción activa (seguridad: el mismo criterio que cuenta_estado y sanctions en la app). (3) CON_LA_OTRA
      (el archivo real, transpilado) trae cada regla conocida: seguirse a sí misma o a alguien bloqueado, la mejor respuesta, el voto, el reporte, lo
      oculto, «útil», el negocio propio en reseñas, recomendaciones, publicaciones y comentarios; cada «queda» con su SQL sobre la fila (x, $2: nunca $1,
      ni «;» ni comentarios) y su regla; cada «pasa» con su porqué. (4) La ÚLTIMA definición en las migraciones: follows_antes corre también al cambiar
@@ -13438,6 +13439,10 @@ const guardianes = {
     if (iBloq < 0 || iBloq > iLoopF || !fu.includes("select $2::uuid, b.target_user_id, b.kind from user_blocks b where b.user_id = $1::uuid and b.removed_at is null and b.target_user_id <> $2::uuid")
       || !fu.includes("select b.user_id, $2::uuid, b.kind from user_blocks b where b.target_user_id = $1::uuid and b.removed_at is null and b.user_id <> $2::uuid") || !/b\.user_id <> \$2::uuid\n\s*on conflict do nothing`/.test(fu))
       falla(G, F, 0, "fusionar copia a la cuenta que queda, ANTES de mover, los bloqueos vivos de la que se va en los dos sentidos (los que hizo y los que le hicieron), salvo el que haya entre las dos (seguridad: si no, quien la bloqueó deja de tenerla bloqueada)");
+    const iSd = fu.indexOf("if (d.sancion) return { ok: false"), iSh = fu.indexOf("if (h.sancion) return { ok: false"), iTl = fu.indexOf("set_config('tl.fusion'");
+    if (iSd < 0 || iSh < 0 || iSd > iTl || iSh > iTl || !fu.includes("(cuenta_estado(u.status, u.status_until) in ('muted', 'suspended', 'banned')")
+      || !fu.includes("from sanctions x where x.target_kind = 'user' and x.target_id = u.id::text and x.lifted_at is null and (x.ends_at is null or x.ends_at > now())") || !fu.includes("and x.kind in ('mute7', 'nopub', 'susp14', 'ban'))) as sancion"))
+      falla(G, F, 0, "fusionar no fusiona si CUALQUIERA de las dos cuentas tiene una sanción activa (cuenta_estado silenciada, suspendida o baneada, o una sanción viva de la Comunidad que quita algo), y lo dice antes de mover nada (seguridad: si no, una cuenta sancionada se lava en una limpia)");
     const iNeg = fu.indexOf("if (neg) return { ok: false");
     if (iNeg < 0 || iNeg > fu.indexOf("set_config('tl.fusion'") || !fu.includes("from businesses b where b.owner_user_id = $1::uuid and b.status <> 'merged'") || !fu.includes("where m.user_id = $1::uuid and m.status = 'active' and b.status <> 'merged'"))
       falla(G, F, 0, "fusionar no fusiona a la dueña o al equipo activo de un negocio (el negocio quedaría con una cuenta que ya no entra): lo dice antes de mover nada");
@@ -13504,7 +13509,8 @@ const guardianes = {
     const e = existsSync(E) ? readFileSync(E, "utf8") : "";
     for (const k of ["from data_map where fusion = 'mover' and rol = 'persona'", "cada fila «mover» del mapa tiene su caso en esta prueba", "cada columna de relación de una tabla «mover» dice qué pasa",
       "cada «queda» de CON_LA_OTRA tiene aquí una fila que lo prueba", "await c.query('begin')", "await c.query('rollback')", "fusionar sin transacción lanza un error claro antes de nada", "cifra/filas",
-      "dentro de la fusión no se suma por fila", "dentro de la fusión el perfil de a quien se sigue no se toca", "Y bloqueó a la cuenta que se va: ahora bloquea también a la que queda", "[E1, 'la dueña de un negocio'], [E2, 'alguien del equipo activo de un negocio']"])
+      "dentro de la fusión no se suma por fila", "dentro de la fusión el perfil de a quien se sigue no se toca", "Y bloqueó a la cuenta que se va: ahora bloquea también a la que queda",
+      "no se fusiona y nada se movió", "una sanción ya vencida no cuenta", "[E1, 'la dueña de un negocio'], [E2, 'alguien del equipo activo de un negocio']"])
       if (!e.includes(k)) falla(G, E, 0, `la prueba fila por fila de la fusión no tiene «${k}»`);
     let enParte = false;
     try { enParte = JSON.parse(readFileSync("pruebas/reparto.json", "utf8")).partes.some((p) => Array.isArray(p) && p.includes("fusion9b")); } catch { /* sin reparto legible: no está */ }

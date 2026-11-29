@@ -5,8 +5,8 @@
 // cambio de su columna sin fusion_en_curso(old, new), que nunca es nula, y solo lib/datos/fusionar.ts pone tl.fusion (local, con el par, antes de
 // mover; vacía después). Lo que apunta a la cuenta que queda de una forma que la app no permite (CON_LA_OTRA) se queda en la fusionada, la base lo
 // rechaza también al cambiar la persona, dentro de la fusión los disparadores no suman por fila (fusionar recalcula al final por conjuntos: por fila
-// era cuadrático), los bloqueos de la que se va pasan a la que queda, la dueña de un negocio no se fusiona y fusionar solo corre dentro de una
-// transacción. La purga
+// era cuadrático), los bloqueos de la que se va pasan a la que queda, la dueña de un negocio no se fusiona, ninguna de las dos con una sanción
+// activa tampoco, y fusionar solo corre dentro de una transacción. La purga
 // completa deja users.purged_at (solo si no quedó nada, en su transacción), el barrido lee solo las vencidas sin marca por su índice parcial y cada
 // vuelta marca una tanda de las purgadas sin marca.
 //   - guardianes: se inyecta el defecto, el guardián debe fallar con SU mensaje ([nombre]); se restaura. «crear»: se crea el archivo, se corre y se borra.
@@ -63,6 +63,10 @@ const casos = [
   [FS, F, "\n       union\n       select b.user_id, $2::uuid, b.kind from user_blocks b where b.target_user_id = $1::uuid and b.removed_at is null and b.user_id <> $2::uuid", ''],
   [FS, F, "  if (neg) return { ok: false, msg: `La cuenta que se va es dueña o del equipo de «${neg}»: transfiere el negocio (o quítale el acceso en Equipo) antes de fusionar.` };\n", ''],
   [FS, F, "select count(*)::int as n from ${T} x where x.${K} = $1::uuid`, [o.desde])", "select count(*)::int as n from ${T} x where x.${K} = $1::uuid and (${queda.join(\" or \") || 'false'})`, [o.desde])"],
+  // seguridad: fusionar una cuenta sancionada (la que se va o la que queda), o con un criterio de «sanción activa» que no mira las de la Comunidad
+  [FS, F, '  if (d.sancion) return { ok: false, msg: "La cuenta que se va tiene una sanción activa: resuélvela (o espera a que venza) antes de fusionar." };\n', ''],
+  [FS, F, '  if (h.sancion) return { ok: false, msg: "La cuenta que queda tiene una sanción activa: resuélvela (o espera a que venza) antes de fusionar." };\n', ''],
+  [FS, F, "and x.kind in ('mute7', 'nopub', 'susp14', 'ban'))) as sancion", "and false)) as sancion"],
   // la prueba fila por fila sin su comprobación de los «queda», sin el reparto
   [FS, F9, "cada «queda» de CON_LA_OTRA tiene aquí una fila que lo prueba", "cada regla tiene su fila"],
   [FS, 'pruebas/reparto.json', '   "fusion9b",\n', ''],
@@ -104,6 +108,9 @@ const casosBase = [
   [F, "  await c.query(`select com_perfil_recalcular($1::uuid), com_perfil_recalcular($2::uuid)`, [o.desde, o.hacia]);\n", '', '✗ H: seguidores'],
   [F, "[o.desde, o.hacia])).rowCount ?? 0;", "[o.hacia, o.hacia])).rowCount ?? 0;", '✗ fusionar copia 2 bloqueos de D a H'],
   [F, "  if (neg) return { ok: false, msg: `La cuenta que se va es dueña o del equipo de «${neg}»: transfiere el negocio (o quítale el acceso en Equipo) antes de fusionar.` };\n", '', '✗ la dueña de un negocio no se fusiona'],
+  // seguridad: la cuenta sancionada se fusiona (la que se va; la que queda con una sanción de la Comunidad que el estado de la cuenta no dice)
+  [F, '  if (d.sancion) return { ok: false, msg: "La cuenta que se va tiene una sanción activa: resuélvela (o espera a que venza) antes de fusionar." };\n', '', '✗ la cuenta que se va silenciada no se fusiona y nada se movió'],
+  [F, "                           and x.kind in ('mute7', 'nopub', 'susp14', 'ban'))) as sancion", "                           and false)) as sancion", '✗ la cuenta que queda con una sanción viva de la Comunidad no se fusiona'],
   // sin recalcular user_stats_cache
   [F, "  await c.query(`select user_stats_refresh($1::uuid), user_stats_refresh($2::uuid)`, [o.desde, o.hacia]);\n", '', '✗ user_stats_cache de D y H ya es lo que calcula user_stats_refresh'],
 ];

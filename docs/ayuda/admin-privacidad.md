@@ -43,6 +43,9 @@ Audiencia: equipo. Tema: equipo._
   esa persona y se cierra su conversación.
   **Una cuenta dueña de un negocio, o en su equipo activo, no se fusiona**: el negocio quedaría con una cuenta que ya no entra. Primero se transfiere
   el negocio (Negocios 360° › Transferir dueño) o se le quita el acceso en Equipo.
+  **Tampoco se fusiona si cualquiera de las dos tiene una sanción activa** (silenciada, suspendida o baneada, o una sanción de la Comunidad sin
+  levantar ni vencer): una cuenta sancionada no se lava en una limpia. Primero se levanta (Usuarios 360°, «Levantar» en el aviso de la sanción) o
+  se espera a que venza.
 - **Sistema › Configuración › Retención** junta todo lo que dice cuánto se guarda algo, cada valor con sus límites, su valor de fábrica y la
   auditoría al cambiarlo: el archivo (uno cada 7 días; el enlace vale 24 horas), las filas por pasada de la purga, los escaneos de la puerta (13
   meses con detalle, luego solo cifras), la foto del documento de un reclamo (90 días después de decidido), las sesiones viejas (400 días), las
@@ -72,6 +75,7 @@ Audiencia: equipo. Tema: equipo._
 | La fusión dice «N filas se quedaron en la fusionada» | Son las de arriba (lo que era con la cuenta que quedó) y lo que la cuenta que quedó ya tenía igual (el mismo guardado, el mismo seguimiento). Nada se borró; siguen en la fusionada tal cual. |
 | La cuenta que se va bloqueó a alguien, o alguien la bloqueó | El bloqueo pasa también a la cuenta que queda, en el mismo sentido; el de la fusionada sigue. Se quitan los seguimientos entre la que queda y esa persona y se cierra su conversación, como al bloquear. Un bloqueo entre las dos cuentas no pasa. |
 | La cuenta que se va es dueña de un negocio o está en su equipo activo | No se fusiona: «La cuenta que se va es dueña o del equipo de “…”: transfiere el negocio (o quítale el acceso en Equipo) antes de fusionar.» |
+| Una de las dos cuentas tiene una sanción activa | No se fusiona: «La cuenta que se va (o que queda) tiene una sanción activa: resuélvela (o espera a que venza) antes de fusionar.» Una advertencia no cuenta; una sanción que ya venció, tampoco. |
 | La persona quiere borrar algo que se quedó en la fusionada | No puede desde su cuenta (la fusionada ya no entra). El equipo lo oculta desde Moderación; nada se borra. |
 | Alguien quiere el archivo de otra persona | No existe para él: cada archivo lo baja solo quien lo pidió. |
 | «Exportar sus datos» y la descarga no empezó | Vuelve a tocar «Exportar sus datos»: arma uno nuevo. El anterior vence solo a los 10 minutos y sale del almacén. |
@@ -132,6 +136,9 @@ Audiencia: equipo. Tema: equipo._
   account and that person are removed and their conversation is closed.
   **An account that owns a business, or is on its active team, is not merged**: the business would be left with an account that can no longer sign
   in. First the business is transferred (Businesses 360° › Transfer owner) or its access is removed in Team.
+  **Nor is it merged if either account has an active sanction** (muted, suspended or banned, or a Community sanction not lifted or expired): a
+  sanctioned account is not laundered into a clean one. First it is lifted (Users 360°, "Lift" on the sanction notice), or you wait for it to
+  expire.
 - **System › Settings › Retention** gathers everything that says how long something is kept, each value with its limits, its factory value and the
   audit log on change: the file (one every 7 days; the link is valid for 24 hours), rows per purge pass, door scans (13 months with detail, then
   numbers only), the photo of a claim document (90 days after the decision), old sessions (400 days), searches (90 days), sign-in codes (7 days),
@@ -160,6 +167,7 @@ Audiencia: equipo. Tema: equipo._
 | The merge says "N rows stayed on the merged account" | They are the ones above (what was with the account that remained) and what the remaining account already had the same (the same saved item, the same follow). Nothing was deleted; they stay on the merged account as they are. |
 | The account that goes away blocked someone, or someone blocked it | The block also moves to the remaining account, in the same direction; the merged account's stays. Follows between the remaining account and that person are removed and their conversation is closed, as when blocking. A block between the two accounts does not move. |
 | The account that goes away owns a business or is on its active team | It is not merged: «La cuenta que se va es dueña o del equipo de “…”: transfiere el negocio (o quítale el acceso en Equipo) antes de fusionar.» (the account that goes away owns or is on the team of "…": transfer the business, or remove its access in Team, before merging). |
+| One of the two accounts has an active sanction | It is not merged: «La cuenta que se va (o que queda) tiene una sanción activa: resuélvela (o espera a que venza) antes de fusionar.» (the account that goes away, or stays, has an active sanction: resolve it, or wait for it to expire, before merging). A warning does not count; an expired sanction does not either. |
 | The person wants to delete something that stayed on the merged account | They cannot from their account (the merged one can no longer sign in). The team hides it from Moderation; nothing is deleted. |
 | Someone wants another person's file | It does not exist for them: each file is downloaded only by whoever requested it. |
 | "Export their data" and the download did not start | Tap "Export their data" again: it builds a new one. The previous one expires on its own after 10 minutes and leaves storage. |

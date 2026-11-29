@@ -89,10 +89,13 @@ await medir("purga-cuenta", { linea: "9b", presupuesto: 500 /* fijado a escala 0
 // comentaron en la Comunidad (todos lo hicieron): antes la base no dejaba cambiar el autor de un comentario (com_comments_forma) y la fusión de quien
 // comentó fallaba entera, así que medía con dos cuentas nuevas y vacías (LAUNCH 9b «La fusión de cuentas falla entera si la cuenta comentó»). Ahora
 // la fusión mueve sus comentarios (tl.fusion) y la medida comprueba que los movió. Fuera de las que miden las otras partes.
-// 29 nov · fusionar no fusiona a la dueña o al equipo de un negocio (primero se transfiere): la medida, con dos vecinos sin negocio.
+// 29 nov · fusionar no fusiona a la dueña o al equipo de un negocio (primero se transfiere) ni a una cuenta con una sanción activa: la medida, con
+// dos vecinos sin negocio y sin sanción.
 const VF = (await q(`select v.id::text from carga_v v join users u on u.id = v.id where v.k between 1001 and 1200 and u.status = 'active' and u.delete_at is null
                        and exists (select 1 from com_comments c where c.author_user_id = v.id) and not (v.id = any($1::uuid[]))
                        and not exists (select 1 from businesses b where b.owner_user_id = v.id) and not exists (select 1 from business_members m where m.user_id = v.id and m.status = 'active')
+                       and cuenta_estado(u.status, u.status_until) = 'active' and not exists (select 1 from sanctions x where x.target_kind = 'user' and x.target_id = v.id::text
+                         and x.lifted_at is null and (x.ends_at is null or x.ends_at > now()) and x.kind in ('mute7', 'nopub', 'susp14', 'ban'))
                      order by v.k limit 2`, [[...VS, ...VP]])).map((x) => x.id);
 const EQ = (await q(`select user_id::text as id from staff_members where status = 'active' order by user_id limit 2`)).map((x) => x.id);
 // Escala 0,2, con dos cuentas NUEVAS (sin comentarios: la de antes de la 0237): p50 26 / p95 43 ms sin la 0235 y p50 22 / p95 43 con ella (otra, 20 / 27;

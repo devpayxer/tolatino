@@ -3994,9 +3994,14 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       `com_posts_antes`, que rehace la ubicación y el índice de búsqueda de cada publicación); el recálculo de las dos cuentas, 13 ms con 9 000 de cada
       una. Sigue abierto: `fusion-cuenta` de `scripts/carga` con la base de 1 M (no corrido) y fijar el presupuesto.
 - [ ] **→ 9b** · **Seguridad · Lo que queda de bloqueos y sanciones al fusionar (29 nov, Opus, tras la revisión de Fable):** los bloqueos y silencios de
-      la cuenta que se va ya pasan a la que queda en los dos sentidos. Queda: (1) **una sanción no pasa**: `fusionar` solo rechaza una cuenta borrada o
-      fusionada; una cuenta silenciada, suspendida o baneada (`users.status` muted / suspended / banned, y lo de `sanctions` de la Comunidad) se puede
-      fusionar en una limpia y su contenido sigue publicado desde ella. Decidir: no fusionar una cuenta sancionada (lo más seguro) o pasar la sanción.
+      la cuenta que se va ya pasan a la que queda en los dos sentidos. Queda: (1) **una sanción no pasa**: `fusionar` solo rechazaba una cuenta borrada
+      o fusionada; una cuenta silenciada, suspendida o baneada se podía fusionar en una limpia y su contenido seguía publicado desde ella.
+      _hecho (29 nov, Opus):_ lo más seguro y reversible: `fusionar` devuelve «La cuenta que se va (o que queda) tiene una sanción activa: resuélvela
+      (o espera a que venza) antes de fusionar.» antes de mover nada si CUALQUIERA de las dos tiene una sanción activa, con el criterio que ya usa la
+      app: el estado de la cuenta (`cuenta_estado` silenciada, suspendida o baneada y sin vencer, como Usuarios 360° y `efectoSancion`) o una sanción
+      viva de la Comunidad que quita algo (`sanctions` sin levantar ni vencer: mute7, nopub, susp14, ban, como apelaciones.ts; la advertencia no
+      cuenta). `fusion9b`: silenciada → no fusiona y nada se movió; con una sanción viva de la Comunidad (la que queda) → no fusiona; vencida → fusiona.
+      Guardián `fusionSinFilasImposibles` y al revés `alreves9bfusion`; ayuda admin-privacidad (ES/EN); la medida de la carga elige vecinos sin sanción.
       (2) Un bloqueo copiado es una fila nueva: si quien bloqueó a la cuenta vieja la desbloquea después, el de la nueva sigue (tiene que quitarlo
       aparte; desde la nueva lo ve). (3) Un bloqueo entre las dos cuentas no pasa (sería consigo misma): las dos son la misma persona.
 - [ ] **→ 9b** · **Lo que se queda en la fusionada es contenido público vivo en una cuenta que ya no entra (29 nov, Opus, revisión de Fable de b6cef3f):**

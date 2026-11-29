@@ -9,7 +9,8 @@
 //      propio votado, reportado u oculto, reseñar o recomendar su propio negocio). Y un choque (el mismo guardado en las dos).
 //   2. fusionar(D → H). Tabla por tabla: lo que se mueve es de H; lo que queda y el choque, de D. account_merges anota lo movido y lo que quedó.
 //      Los bloqueos de D (los que hizo y los que le hicieron) pasan a H, salvo el que haya entre las dos; el bloqueo copiado quita el seguimiento de H
-//      a esa persona, como al bloquear. Una cuenta dueña o del equipo de un negocio no se fusiona (primero se transfiere).
+//      a esa persona, como al bloquear. Una cuenta dueña o del equipo de un negocio no se fusiona (primero se transfiere), ni una de las dos con una
+//      sanción activa (primero se resuelve o vence).
 //   3. Las cifras: followers_n, following_n, posts_n y answers_best_n (community_profiles) de cada persona = lo que dicen las filas; user_stats_cache
 //      de D y H = lo que calcula user_stats_refresh.
 //   4. La base tampoco lo deja (0240): un seguimiento a sí misma no entra cambiando la persona; el autor nuevo no se lleva la mejor respuesta propia
@@ -217,6 +218,27 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
         await q('rollback to savepoint e');
         ok(!r.ok && /transfiere el negocio/.test(r.msg) && sigue === 'active', `${que} no se fusiona: «${r.ok ? 'se fusionó' : r.msg}»`);
       }
+    }
+    // Seguridad: una sanción activa en cualquiera de las dos (el estado de la cuenta, o una sanción viva de la Comunidad) no deja fusionar, y nada se
+    // mueve; una sanción vencida ya no cuenta (la fusión se aplica, y se deshace aquí mismo).
+    {
+      const S1 = await cuenta('S1'), S2 = await cuenta('S2'), S3 = await cuenta('S3'), S4 = await cuenta('S4');
+      await q(`update users set status = 'muted', status_until = now() + interval '7 days', status_reason = 'Prueba fusion9b' where id = $1`, [S1]);
+      await q(`insert into sanctions (target_kind, target_id, kind, reason, by_staff, ends_at) values ('user', $1, 'nopub', 'Prueba fusion9b', $2, now() + interval '7 days')`, [S2, x.X]);
+      await q(`update users set status = 'muted', status_until = now() - interval '1 day', status_reason = 'Prueba fusion9b' where id = $1`, [S3]);
+      await q(`insert into favorites (user_id, kind, target_id) values ($1, 'business', $3), ($2, 'business', $3)`, [S1, S3, x.biz]);
+      for (const [de, a, que, msg] of [[S1, S4, 'la cuenta que se va silenciada', 'La cuenta que se va tiene una sanción activa'], [S4, S2, 'la cuenta que queda con una sanción viva de la Comunidad', 'La cuenta que queda tiene una sanción activa']]) {
+        await q('savepoint s');
+        const r = await F.fusionar(c, { desde: de, hacia: a, pidio: x.X, aprobo: x.B, motivo: 'Prueba fusion9b', cambio: null });
+        const nada = (await q1(`select (select status from users where id = $1) as st, (select count(*)::int from account_merges where from_user_id = $1) as am, (select count(*)::int from favorites where user_id = $2) as fav`, [de, S4]));
+        await q('rollback to savepoint s');
+        ok(!r.ok && r.msg.startsWith(msg) && /resuélvela \(o espera a que venza\) antes de fusionar/.test(r.msg) && nada.st !== 'merged' && nada.am === 0 && nada.fav === 0, `${que} no se fusiona y nada se movió: «${r.ok ? 'se fusionó' : r.msg}»`);
+      }
+      await q('savepoint s');
+      const r3 = await F.fusionar(c, { desde: S3, hacia: S4, pidio: x.X, aprobo: x.B, motivo: 'Prueba fusion9b', cambio: null });
+      const paso = (await q1(`select count(*)::int as n from favorites where user_id = $1`, [S4])).n;
+      await q('rollback to savepoint s');
+      ok(r3.ok && paso === 1, `una sanción ya vencida no cuenta: la fusión se aplica (${r3.ok ? 'movió su guardado' : r3.msg})`);
     }
     // Quién la pide y quién la aprueba: dos personas distintas (account_merges lo exige); aquí, dos cuentas de la prueba.
     const res = await F.fusionar(c, { desde: x.D, hacia: x.H, pidio: x.X, aprobo: x.B, motivo: `Prueba fusion9b ${RUN}`, cambio: null });

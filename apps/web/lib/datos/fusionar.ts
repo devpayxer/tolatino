@@ -11,7 +11,7 @@ import { ident, mapa } from "./mapa";
    cuenta de origen queda «fusionada» (no entra; su teléfono queda vacío) y apunta a la otra (merged_into). account_merges lo anota (solo
    inserción): lo movido por tabla (tables) y lo que se quedó en la fusionada, por apuntar a la otra cuenta o por chocar (stayed). Los bloqueos y
    silencios de la cuenta que se va pasan también a la que queda (copiados, en los dos sentidos). Una cuenta dueña o del equipo de un negocio no se
-   fusiona: primero se transfiere el negocio. */
+   fusiona: primero se transfiere el negocio. Tampoco si cualquiera de las dos tiene una sanción activa: primero se resuelve o vence. */
 export type ResFusion = { ok: true; tablas: Record<string, number>; quedan: Record<string, number>; bloqueos: number } | { ok: false; msg: string };
 
 /* 29 nov · Lo que la fila tiene con la cuenta que QUEDA (LAUNCH 9b «La fusión de dos cuentas que se relacionaban entre sí deja filas que la app no
@@ -138,13 +138,24 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
   if (!xa || xa !== xb) throw new Error("fusionar: va dentro de una transacción (tx); fuera de una, cada paso se confirmaría solo y la fusión podría quedar a medias. No se movió nada.");
   if (o.pidio === o.aprobo) return { ok: false, msg: "Lo pidió esa misma persona: lo aprueba otra persona del equipo." };
   if (o.desde === o.hacia) return { ok: false, msg: "Es la misma cuenta." };
-  const U = (await c.query<{ id: string; status: string; staff: boolean }>(
-    `select u.id::text, u.status, exists (select 1 from staff_members s where s.user_id = u.id and s.status = 'active') as staff from users u where u.id = any ($1::uuid[]) for update`,
+  // 29 nov · «sancion»: una sanción activa, con el criterio que ya usa la app: el estado de la cuenta (cuenta_estado, como Usuarios 360° y
+  // efectoSancion de la Comunidad: silenciada, suspendida o baneada y sin vencer) o una sanción viva de la Comunidad que quita algo (sanctions sin
+  // levantar ni vencer, como apelaciones.ts: mute7, nopub, susp14, ban; la advertencia no quita nada).
+  const U = (await c.query<{ id: string; status: string; staff: boolean; sancion: boolean }>(
+    `select u.id::text, u.status, exists (select 1 from staff_members s where s.user_id = u.id and s.status = 'active') as staff,
+            (cuenta_estado(u.status, u.status_until) in ('muted', 'suspended', 'banned')
+              or exists (select 1 from sanctions x where x.target_kind = 'user' and x.target_id = u.id::text and x.lifted_at is null and (x.ends_at is null or x.ends_at > now())
+                           and x.kind in ('mute7', 'nopub', 'susp14', 'ban'))) as sancion
+       from users u where u.id = any ($1::uuid[]) for update of u`,
     [[o.desde, o.hacia]])).rows;
   const d = U.find((x) => x.id === o.desde), h = U.find((x) => x.id === o.hacia);
   if (!d || !h) return { ok: false, msg: "Una de las dos cuentas no existe." };
   if (["deleted", "merged"].includes(d.status) || ["deleted", "merged"].includes(h.status)) return { ok: false, msg: "Una de las dos cuentas ya está borrada o fusionada." };
   if (d.staff || h.staff) return { ok: false, msg: "Una de las dos es del equipo de To’Latino: se revisa desde Sistema › Equipo." };
+  // 29 nov · Seguridad: fusionar una cuenta sancionada en una limpia dejaría su contenido publicado desde una cuenta sin la sanción (y al revés, la
+  // sanción de la que queda alcanzaría lo que pasa). Primero se levanta (Usuarios 360°, «Levantar») o se espera a que venza.
+  if (d.sancion) return { ok: false, msg: "La cuenta que se va tiene una sanción activa: resuélvela (o espera a que venza) antes de fusionar." };
+  if (h.sancion) return { ok: false, msg: "La cuenta que queda tiene una sanción activa: resuélvela (o espera a que venza) antes de fusionar." };
   // 29 nov · Un negocio de la cuenta que se va (dueña, o en su equipo activo) quedaría en manos de una cuenta que ya no entra: primero se transfiere
   // (Negocios 360° › Transferir dueño) o se le quita el acceso en Equipo. businesses.owner_user_id y business_members no se mueven (mapa: «no»).
   const neg = (await c.query<{ n: string | null }>(
