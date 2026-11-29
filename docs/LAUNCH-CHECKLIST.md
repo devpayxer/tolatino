@@ -4557,3 +4557,26 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       el borrado pedido (30 días) y las vivas conservan el suyo y no se pueden reusar. No se borra ni se purga nada para liberar números (regla 12: nada se
       borra). Al revés: `alreves9btel` (más de 20 casos: umbral, una sola vez, la orden en el aviso y en el error, el aviso de telefonoLibre/telefonosLibres/telNuevo/telLibre,
       un generador propio en una prueba) más el aviso de verdad en un proceso aparte.
+- [x] **→ 9b** · **El corredor y la subida no miraban el disco: ENOSPC tras 130 s de guardianes y con la corrida del CI ya lanzada (29 nov):** `subir.mjs --dirigida`
+      lanzó `pruebas/correr.mjs`, que hizo su pasada de guardianes y cayó con «arbol-inicio: ENOSPC … copyfile» al copiar el árbol de referencia a
+      `/tmp/tolatino-alreves-ref-*` (900 MB libres; la copia de la copia principal ocupa ~950 MB por `infra/pruebas/demos`, que está fuera de git pero dentro de la
+      huella). Ninguna prueba corrió y `subir.mjs` canceló la corrida del CI: ~5 min perdidos sin saber antes que faltaba disco.
+      _hecho (29 nov, Sonnet):_ `pruebas/lib/disco.cjs`. (a) Antes de lanzar nada, `pruebas/correr.mjs` (antes de crear la salida, el candado, la primera pasada de guardianes
+      y servir; sale con 2) y la parte local de `subir.mjs` (`antesDeLanzar`, antes de lanzar la corrida del CI y de correr nada; `decidirSubida`, antes de tipos,
+      guardianes y textos; `--local`) miran el libre del tmpdir y de `$PRUEBAS_SALIDA` con `fs.statfsSync` (Node ≥ 18.15) y, si no hay, `df -Pk`; si falta, se
+      niegan. El mínimo es medido: tmpdir = lo que ocupa la copia del árbol (estimado en cada corrida con la misma lista que la huella, bloques de 4 KiB: 949 MB en la
+      copia principal, 76 MB en un worktree limpio) + 512 MB de margen (huella.json ~1 MB, diario, carpetas temporales de las suites, salida de las pasadas de
+      guardianes, y lo que otras sesiones gastan en la misma máquina mientras corre); salida = 256 MB (una corrida completa deja ~3 MB en `res/`; lo que crece al lado,
+      `consultas-ejecutadas.jsonl` ~100 MB, `build.log`, capturas, cabe con el doble); en el mismo disco se suman (1 717 MB en la copia principal con el carril al
+      revés; 768 MB sin copia). (b) El mensaje dice qué ocupa espacio y las órdenes exactas, sin borrar nada: las copias viejas de `/tmp/tolatino-alreves-ref-*` y
+      `/tmp/tolatino-alparar-*` (con su tamaño y si hay proceso vivo), `docker rm -v <nombre> && docker volume rm <nombre>-data` de los `tlprueba-*` parados que
+      encuentra, y `git worktree remove <carpeta> && git branch -d <rama>` de los worktrees de `.claude/worktrees` ya unidos a `origin/main`. (c) `node pruebas/correr.mjs
+      --limpiar` borra SOLO copias de referencia sin corredor vivo (cada copia lleva ahora el pid de su corredor; sin pid, solo si tiene más de 12 h; las que tienen
+      «apartados» no) y carpetas «alparar» de hace más de 1 h, con nombre exacto y solo carpetas reales; dice lo que borró y lo que dejó, y nunca toca bases, volúmenes ni
+      worktrees. (d) El corredor ya quitaba la copia de referencia al terminar; ahora la quita al terminar BIEN y, si el carril se cortó o algo del carril quedó en rojo, la
+      deja y lo dice con su ruta y cómo quitarla (antes la quitaba también al cortarse con el diario abierto). Para probarlo sin llenar el disco:
+      `PRUEBAS_DISCO_LIBRE_SIMULADO_MB=<n>` (el mensaje dice que es simulado) o `libre` inyectable. Guardián `discoLibreAntesDeEmpezar` (el libre se mide con statfs y df; el
+      mínimo no baja de 512 + 256 MB; la copia se estima, no es una cifra; `--limpiar` no lanza programas; el mensaje trae las órdenes; el orden en el corredor y en la
+      subida); al revés `alreves9bdisco` (29 defectos, cada uno con su renglón, y cinco comprobaciones de verdad que también caen con el defecto que les toca: el límite
+      exacto, el corredor con poco disco simulado sin crear la salida, `--limpiar` en un tmpdir de juguete, el cierre de la copia, y `subir` con poco disco). 9 casos nuevos
+      en `subir.mjs --casos`.

@@ -16947,6 +16947,52 @@ const guardianes = {
     }
   },
 
+  /* 29 nov · discoLibreAntesDeEmpezar (LAUNCH 9b «El disco se mira antes de empezar»): el 29 nov `subir.mjs --dirigida` lanzó el corredor, que hizo su pasada de
+     guardianes (130 s) y cayó con «arbol-inicio: ENOSPC» al copiar el árbol de referencia a /tmp/tolatino-alreves-ref-* (900 MB libres, copia de ~950 MB);
+     ninguna prueba corrió y subir.mjs canceló la corrida del CI que ya había lanzado. La clase: una herramienta que va a escribir mucho en el disco y no mira
+     antes cuánto hay. Hoy: (1) pruebas/lib/disco.cjs mide el libre (fs.statfsSync y, si no, `df -Pk`), estima lo que ocupa la copia del árbol (no una cifra
+     fija) y suma un margen que no baja de 512 MB (y 256 MB para la salida); se puede simular el espacio sin llenar el disco (PRUEBAS_DISCO_LIBRE_SIMULADO_MB);
+     (2) el mensaje dice qué ocupa y las órdenes exactas (--limpiar, docker rm -v / docker volume rm, git worktree remove); (3) `--limpiar` solo borra copias
+     de referencia sin proceso vivo y carpetas «alparar» viejas, con nombres exactos, y NUNCA toca Docker, bases, volúmenes ni worktrees; (4) pruebas/correr.mjs
+     comprueba ANTES de la primera pasada, de crear nada y de servir, y se niega con 2; (5) subir.mjs comprueba antes de lanzar la corrida del CI
+     (antesDeLanzar), antes de los pasos locales de --subir (decidirSubida) y antes de --local; (6) el corredor quita la copia de referencia al terminar bien y la
+     deja, diciéndolo, al terminar mal. Al revés: alreves9bdisco (con la comprobación de verdad con poco espacio simulado). */
+  discoLibreAntesDeEmpezar() {
+    const G = "discoLibreAntesDeEmpezar", L = "pruebas/lib/disco.cjs", C = "pruebas/correr.mjs", S = "scripts/ci/subir.mjs";
+    for (const f of [L, C, S]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo de la comprobación del disco");
+    const t = sinComent(L), cuerpo = (x, ini) => { const i = x.indexOf(ini); return i < 0 ? "" : x.slice(i, x.indexOf("\n}\n", i)); };
+    if (!/typeof fs\.statfsSync === 'function'/.test(t) || !/fs\.statfsSync\(d\)/.test(t) || !/execFileSync\('df', \['-Pk'/.test(t)) falla(G, L, 0, "mide el espacio libre con fs.statfsSync y, si no hay, con `df -Pk`");
+    const mg = /const MARGEN_MB = (\d+);/.exec(t)?.[1], ms = /const MIN_SALIDA_MB = (\d+);/.exec(t)?.[1];
+    if (!(Number(mg) >= 512) || !(Number(ms) >= 256)) falla(G, L, 0, "el margen del tmpdir no baja de 512 MB (MARGEN_MB) ni el de la salida de 256 MB (MIN_SALIDA_MB): son lo medido el 29 nov; aflojarlos es decisión del fundador");
+    const cm = cuerpo(t, "function comprobar(");
+    if (!/estimarCopiaMB\(raiz\)/.test(cm) || !/MARGEN_MB/.test(cm) || !/MIN_SALIDA_MB/.test(cm) || !/PRUEBAS_DISCO_LIBRE_SIMULADO_MB/.test(t)) falla(G, L, 0, "comprobar suma lo que ocupa la copia del árbol (estimarCopiaMB, medido, no una cifra fija) + el margen + la salida, y deja simular el espacio (PRUEBAS_DISCO_LIBRE_SIMULADO_MB) para probarlo sin llenar el disco");
+    const lm = cuerpo(t, "function limpiar(");
+    if (!lm || /execFileSync|execSync|spawn|cp\.|ejecutar\(|contenedoresParados|worktreesUnidos|docker rm|volume rm|worktree remove/.test(lm) || !/copiasViejas\(/.test(lm) || !/if \(!c\.borrable\)/.test(lm)) falla(G, L, 0, "limpiar borra SOLO lo que copiasViejas marca como borrable y nunca toca Docker, bases, volúmenes ni worktrees (ni lanza otros programas)");
+    const cv = cuerpo(t, "function copiasViejas(");
+    if (!/NOMBRE_REF\.test\(n\)/.test(cv) || !/NOMBRE_PARAR\.test\(n\)/.test(cv) || !/lstatSync/.test(cv) || !/isDirectory\(\)/.test(cv) || !/\^tolatino-alreves-ref-\[A-Za-z0-9\]\{6\}\$/.test(t) || !/\^tolatino-alparar-\[A-Za-z0-9\]\{6\}\$/.test(t)) falla(G, L, 0, "copiasViejas solo mira nombres EXACTOS (prefijo + 6 letras de mkdtemp) y carpetas reales (no enlaces)");
+    if (!/vivoCorredor\(pid\)/.test(cv) || !/'apartados'/.test(cv)) falla(G, L, 0, "una copia de referencia con su corredor vivo, o con «apartados», no es borrable");
+    const mf = cuerpo(t, "function mensajeFalta(");
+    for (const [txt, que] of [["node pruebas/correr.mjs --limpiar", "la orden --limpiar"], ["docker rm -v", "docker rm -v (contenedores parados)"], ["docker volume rm", "docker volume rm (sus volúmenes)"], ["docker rm -v ${n} && docker volume rm ${n}-data", "docker rm -v y docker volume rm de cada contenedor parado que encuentra"], ["docker rm -v <nombre> && docker volume rm <nombre>-data", "la orden de docker rm -v / docker volume rm con <nombre>"], ["git worktree remove", "git worktree remove (ramas ya unidas)"], ["git worktree remove ${w.ruta}", "git worktree remove de cada worktree unido que encuentra"], ["git worktree remove <carpeta> && git branch -d <rama>", "la orden de git worktree remove con <carpeta>"], ["tolatino-alreves-ref-", "las copias de referencia"], ["tolatino-alparar-", "las carpetas alparar"], ["tlprueba-", "los contenedores tlprueba-*"]]) if (!mf.includes(txt)) falla(G, L, 0, `el mensaje de «poco disco» dice ${que} (órdenes exactas): falta «${txt}»`);
+    // correr.mjs
+    const c = sinComent(C), ic = c.indexOf("DISCO.comprobar(");
+    const primeros = ["mkdirSync(RES", "const vigia = {", "const candados = []", "pruebas/servir/servir.sh"].map((x) => c.indexOf(x)).filter((i) => i >= 0);
+    if (ic < 0 || !/DISCO\.comprobar\(\{ raiz: RAIZ, conCopia: sel\.some\(\(t\) => t\.carril === "alreves"\), salida: SALIDA \}\);\s*if \(!d\.ok\) \{ console\.error\([^\n]*process\.exit\(2\); \}/.test(c)) falla(G, C, 0, "el corredor comprueba el disco (DISCO.comprobar con la copia si hay pruebas al revés y la salida) y se niega con exit(2)");
+    else if (primeros.some((i) => i < ic)) falla(G, C, 0, "el corredor comprueba el disco ANTES de crear la salida, el candado, la pasada de guardianes y servir (no a medias)");
+    if (!/if \(flag\("--limpiar"\)\) \{[^\n]*DISCO\.limpiar\(\)/.test(c)) falla(G, C, 0, "--limpiar llama a DISCO.limpiar() y sale (lo único que el corredor borra a petición)");
+    if (!/writeFileSync\(join\(this\.dir, DISCO\.ARCHIVO_PID\), String\(process\.pid\)\)/.test(c)) falla(G, C, 0, "la copia de referencia lleva el pid de su corredor (DISCO.ARCHIVO_PID): --limpiar solo borra la de un corredor que ya no corre");
+    if (!/const mal = !!this\.cortado \|\| rs\.some\(\(r\) => r\.grupo === "alreves" && !r\.ok\);[\s\S]*?if \(mal\) console\.log\([^\n]*DEJADA[^\n]*\);\s*else try \{ rmSync\(this\.dir/.test(c)) falla(G, C, 0, "la copia de referencia se quita al terminar BIEN y se deja, diciéndolo (DEJADA en …), al terminar mal (carril cortado o alguna en rojo)");
+    // subir.mjs
+    const u = sinComent(S);
+    if (!/comprobar = \(o\) => DISCO\.comprobar\(o\)/.test(u) || !/export function comprobarDisco\(/.test(u)) falla(G, S, 0, "subir.mjs tiene comprobarDisco (la misma cuenta y el mismo mensaje que el corredor, de pruebas/lib/disco.cjs)");
+    if ((u.match(/disco: \(o\) => comprobarDisco\(o\)/g) ?? []).length < 2) falla(G, S, 0, "ioLanzar y cmdSubir pasan disco: (o) => comprobarDisco(o)");
+    const al = cuerpo(u, "export async function antesDeLanzar("), idk = al.indexOf("io.disco("), ici = al.indexOf("ci.lanzar()"), isv = al.indexOf("servidorListo(");
+    if (idk < 0 || ici < 0 || idk > ici || idk > isv || !/if \(!dk\.ok\) \{[^\n]*return false; \}/.test(al)) falla(G, S, 0, "antesDeLanzar mira el disco ANTES de lanzar la corrida del CI y de correr nada, y si falta devuelve false (nada que cancelar)");
+    const ds = cuerpo(u, "export async function decidirSubida("), idd = ds.indexOf("io.disco("), il = ds.indexOf("await io.locales(");
+    if (idd < 0 || il < 0 || idd > il || !/if \(disco && !disco\.ok\)/.test(ds)) falla(G, S, 0, "decidirSubida mira el disco ANTES de los pasos locales (tipos, guardianes, textos) y, si falta, no corre ninguno");
+    const lo = u.indexOf("comprobarDisco({ conCopia: rec.correr"), ip = u.indexOf("await pruebasAqui({ pruebas: rec.correr");
+    if (lo < 0 || ip < 0 || lo > ip) falla(G, S, 0, "--local mira el disco antes de correr las pruebas de lo tocado");
+  },
+
   /* 9t · platosGuardadosSinBorrar (decisiones del fundador del 19 nov: «Guardar un plato» en la hoja del plato y, después, el mismo corazón en la hoja
      del producto de Mercados y de Tiendas; LAUNCH «Platos guardados»). Lo que se teme: (1) borrar una fila de item_saves (nada se borra: quitar pone
      removed_at; volver a guardar crea otra fila; solo la purga de una cuenta borrada la saca, por el mapa de datos) o dos filas vivas de lo mismo; (2)
