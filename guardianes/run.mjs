@@ -14153,7 +14153,7 @@ const guardianes = {
     for (const [k, n, que] of REGLAS) { const c = CL[k]?.columnas?.[n] ?? CL[k]?.encima?.[n]; if (!c || !("queda" in c)) falla(G, F, 0, `CON_LA_OTRA: ${k} → ${n} se queda en la fusionada (${que}); sin eso la fusión deja una fila que la app no permite`); }
     const fq = (CL["follows.follower_user_id"]?.columnas?.target_id?.queda ?? "").replace(/\s+/g, " ");
     // 29 nov (0256) · «la cuenta que queda» es la persona entera: la que queda y sus fusionadas de antes, y la que se va con las suyas (fusionSigueALaPersona).
-    if (!/x\.target_id = any \(\(select fusion_persona\(\$2::uuid\)\)::text\[\]\)/.test(fq) || !/com_bloqueados\(\$2::uuid, x\.target_id::uuid\)/.test(fq)) falla(G, F, 0, "CON_LA_OTRA: un seguimiento se queda si sigue a alguien de la persona (la cuenta que queda, la que se va y sus fusionadas de antes: x.target_id = any ((select fusion_persona($2::uuid))::text[])) o a alguien con quien la que queda tiene un bloqueo (com_bloqueados)");
+    if (!/x\.target_id = any \(\(select sus_cuentas\(\$2::uuid\)\) \|\| sus_cuentas\(x\.follower_user_id\)\)/.test(fq) || !/com_bloqueados\(\$2::uuid, x\.target_id::uuid\)/.test(fq)) falla(G, F, 0, "CON_LA_OTRA: un seguimiento se queda si sigue a alguien de la persona (la cuenta que queda, la que se va y sus fusionadas de antes: x.target_id = any ((select sus_cuentas($2::uuid)) || sus_cuentas(x.follower_user_id))) o a alguien con quien la que queda tiene un bloqueo (com_bloqueados)");
     for (const [k, v] of Object.entries(CL)) for (const [n, c] of [...Object.entries(v.columnas ?? {}), ...Object.entries(v.encima ?? {})]) {
       if ("queda" in c) {
         if (!/\$2::/.test(c.queda) || /\$1\b|\$[3-9]|;|--|\/\*/.test(c.queda) || !/\bx\./.test(c.queda)) falla(G, F, 0, `CON_LA_OTRA: ${k} → ${n}: la condición es sobre la fila (x) y la cuenta que queda ($2), sin otros parámetros, «;» ni comentarios`);
@@ -14229,7 +14229,7 @@ const guardianes = {
      (6) fusion9b y datos9d lo prueban contra la base. Al revés: alreves9bfusion.
      (7, 0254) votar y reportar lo de su otra cuenta se rechazan en la app con su mensaje.
      (8, 0256 · LAUNCH 9b «Fusión 0254: lo que queda», (1), y M3) La misma persona en los demás sitios: la base (follows_antes, com_posts_mejor y
-         com_autor_antes con toda la persona; pts_revertir_persona en cada cuenta de la persona, en orden de id; fusion_persona), CON_LA_OTRA con la persona entera (la que
+         com_autor_antes con toda la persona; pts_revertir_persona en cada cuenta de la persona, en orden de id), CON_LA_OTRA con la persona entera (la que
          queda y sus fusionadas de antes, la que se va y las suyas), la app (seguir, bloquear, silenciar, «Me sirvió», «útil» con su mensaje antes de
          escribir; la pantalla de «útil» que lo dice) y revertir los puntos en la cuenta que los recibió (nadie llama a pts_revertir de una sola cuenta). */
   fusionSigueALaPersona() {
@@ -14366,7 +14366,7 @@ const guardianes = {
     // (8, 0256 · LAUNCH 9b «Fusión 0254: lo que queda», (1), y M3 de la revisión de Fable de la 0254) La misma persona en los demás sitios. La base (la
     // última definición): seguir, la mejor respuesta y el autor nuevo miran a toda la persona; pts_revertir_persona revierte en cada cuenta de la persona,
     // en orden de id.
-    const fa56 = sp(ultimaFn("follows_antes")), pm56 = sp(ultimaFn("com_posts_mejor")), aa56 = sp(ultimaFn("com_autor_antes")), pr56 = sp(ultimaFn("pts_revertir_persona")), fp56 = sp(ultimaFn("fusion_persona"));
+    const fa56 = sp(ultimaFn("follows_antes")), pm56 = sp(ultimaFn("com_posts_mejor")), aa56 = sp(ultimaFn("com_autor_antes")), pr56 = sp(ultimaFn("pts_revertir_persona"));
     if (!fa56.includes("if cuenta_que_queda(new.target_id::uuid) = cuenta_que_queda(new.follower_user_id) then raise exception 'nadie se sigue a sí mismo'; end if;"))
       falla(G, DM, 0, "follows_antes: «nadie se sigue a sí mismo» tampoco a su otra cuenta (cuenta_que_queda de quien sigue = la de a quien sigue): si no, la cuenta que queda sigue a su fusionada y la fusión puede dejarla siguiéndola");
     if (!pm56.includes("if r.author_user_id is not distinct from new.author_user_id or cuenta_que_queda(r.author_user_id) = cuenta_que_queda(new.author_user_id) then raise exception 'la mejor respuesta es de otra persona'; end if;"))
@@ -14374,8 +14374,6 @@ const guardianes = {
     if (!aa56.includes("declare r uuid := cuenta_que_queda(new.author_user_id); p uuid[]; begin p := array(select r union all select f.id from fusionadas_en(r) f);") || (aa56.match(/ = any \(p\)\) then raise exception '(?:la mejor respuesta es de otra persona|lo propio no se vota)'/g) ?? []).length !== 4
       || /= new\.author_user_id\)/.test(aa56))
       falla(G, DM, 0, "com_autor_antes: con el autor nuevo (la fusión), la mejor respuesta y lo votado miran a toda su persona (p: la cuenta en que termina y sus fusionadas, fusionadas_en, leída una vez por fila; las cuatro comprobaciones con «= any (p)», ninguna con la misma cuenta sola)");
-    if (!/^ ?declare f text := coalesce\(current_setting\('tl\.fusion', true\), ''\); begin if a is null or split_part\(f, '>', 2\) is distinct from a::text or split_part\(f, '>', 1\) = '' then raise exception '[^']+'; end if; return array\(select z::uuid from unnest\(sus_cuentas\(split_part\(f, '>', 1\)::uuid\) \|\| sus_cuentas\(a\)\) z\); end ?$/.test(fp56))
-      falla(G, DM, 0, "fusion_persona(a): solo dentro de la fusión hacia «a» (tl.fusion; si no, lanza) y las cuentas de las dos personas, la que se va y la que queda, cada una con sus fusionadas de antes (sus_cuentas)");
     if (!/^ ?declare z uuid; t int := 0; begin if uid is null then return 0; end if; for z in select x::uuid from unnest\(sus_cuentas\(cuenta_que_queda\(uid\)\)\) x order by 1 loop t := t \+ pts_revertir\(z, rk, rid, porque\); end loop; return t; end ?$/.test(pr56))
       falla(G, DM, 0, "pts_revertir_persona(uid, rk, rid, porque): pts_revertir en cada cuenta de la persona de uid (cuenta_que_queda y sus fusionadas, en cadena), en orden de id (los candados pts:<cuenta> como pts_revertir_objetivo), y nada más");
     // CON_LA_OTRA (el archivo real, transpilado): cada «queda» que mira lo que hizo una persona, con la persona entera (la que queda y sus fusionadas de
@@ -14393,9 +14391,9 @@ const guardianes = {
       ["com_posts.author_user_id", "content_reports", "author_user_id"], ["com_posts.author_user_id", "com_hidden_for", "author_user_id"], ["com_comments.author_user_id", "post_id", "author_user_id"],
       ["com_comments.author_user_id", "com_votes", "author_user_id"], ["com_comments.author_user_id", "content_reports", "author_user_id"], ["com_comments.author_user_id", "com_hidden_for", "author_user_id"]]) {
       if (!CL56) break;
-      const qd = String(CL56[k]?.columnas?.[n]?.queda ?? CL56[k]?.encima?.[n]?.queda ?? ""), lista = n === "target_id" && col === "follower_user_id" ? "= any ((select fusion_persona($2::uuid))::text[])" : "= any (((select fusion_persona($2::uuid))::uuid[]))";
+      const qd = String(CL56[k]?.columnas?.[n]?.queda ?? CL56[k]?.encima?.[n]?.queda ?? ""), lista = n === "target_id" && col === "follower_user_id" ? "= any ((select sus_cuentas($2::uuid)) || sus_cuentas(x.follower_user_id))" : `= any (((select sus_cuentas($2::uuid)) || sus_cuentas(x.${col}))::uuid[])`;
       if (!qd.includes(lista) || /= \$2::(?:uuid|text)\b/.test(qd))
-        falla(G, F, 0, `CON_LA_OTRA: ${k} → ${n} se queda con la persona entera («${lista}»: la que queda y sus fusionadas de antes, la que se va y las suyas, leídas una vez por sentencia), no con la cuenta que queda sola (= $2): en cadena, lo que su fusionada de antes hizo pasaría a ella`);
+        falla(G, F, 0, `CON_LA_OTRA: ${k} → ${n} se queda con la persona entera («${lista}»: la que queda y sus fusionadas de antes, una vez por sentencia; la que se va y las suyas), no con la cuenta que queda sola (= $2): en cadena, lo que su fusionada de antes hizo pasaría a ella`);
     }
     // La app: cada sitio lo dice con su mensaje (ES/EN) ANTES de escribir. Seguir, bloquear y silenciar (antes de ver si la persona es visible: una cuenta
     // fusionada no se ve); «Me sirvió»; «útil» (una marca nueva; quitar la que ya tenía, sí) y su pantalla, que dice el mensaje; revertir los puntos en la

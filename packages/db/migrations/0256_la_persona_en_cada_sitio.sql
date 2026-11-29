@@ -12,12 +12,11 @@
 --       ella lo votó. lib/datos/fusionar.ts (CON_LA_OTRA) los deja en la fusionada con la persona entera: sin eso, esa fusión fallaría entera. La persona
 --       del autor nuevo se lee una vez por fila (cuenta_que_queda y fusionadas_en, por users_fusionadas_idx) y cada «existe» va por su llave
 --       (com_votes_pkey con user_id = any; la llave de com_comments y de com_posts).
---   (3b) fusion_persona(a): las cuentas de la fusión en curso hacia «a» (tl.fusion), la que se va y la que queda, cada una con sus fusionadas de antes.
---       Solo dentro de esa fusión (si no, lanza). Las condiciones «queda» de CON_LA_OTRA la leen en una subconsulta que no mira la fila: una vez por
---       sentencia. Medido (una persona con 3 000 publicaciones y 3 000 comentarios, cada uno votado por otra persona, y 808 seguimientos: 6 808 filas
---       movidas, en una transacción deshecha; cuatro corridas alternadas con la máquina cargada por otras pruebas): la fusión de antes (0255) 2,65–3,20 s,
---       la de ahora 2,63–4,09 s (el mínimo, el mismo). Una primera versión que armaba la lista con sus_cuentas en cada fila (en CON_LA_OTRA y en
---       com_autor_antes) daba 5,3 s, y una com_autor_antes que unía users y miraba cuenta_que_queda de cada voto, 5,3–5,9 s: se descartaron.
+--       Medido con CON_LA_OTRA de la persona entera (lib/datos/fusionar.ts): una persona con 3 000 publicaciones y 3 000 comentarios, cada uno votado
+--       por otra persona, y 883 seguimientos (6 883 filas movidas, en una transacción deshecha; cuatro corridas alternadas con la máquina cargada por
+--       otras pruebas): la fusión de antes (0255) 2,73–2,76 s; la de ahora 2,88–3,11 s (y una de 4,5 s con la máquina más cargada): ~+0,2 s, lineal en
+--       las filas. Una com_autor_antes que armaba la persona con sus_cuentas en cada fila, o que unía users y miraba cuenta_que_queda de cada voto, llevaba
+--       la fusión a ~5,3 s: se descartaron.
 --   (4) pts_revertir_persona(uid, rk, rid, porque): pts_revertir en cada cuenta de la persona de uid (la cuenta en que terminó y sus fusionadas, en cadena),
 --       en orden de id (los candados pts:<cuenta> en el mismo orden que pts_revertir_objetivo y com_votos_fusion). M3: un tercero X vota la publicación
 --       de D (el asiento queda en D), la fusión la pasa a H y X quita su voto: lib/puntos.ts › revertir revertía solo en H (el autor de ahora), no
@@ -25,8 +24,8 @@
 --       pts_revertir solo revierte el último asiento positivo de cada cadena (por cuenta), así que la referencia se revierte UNA vez: donde no hay
 --       asiento, o ya se revirtió, no resta nada. Lo mismo al cambiar la mejor respuesta («Me sirvió») de un comentario que pasó a otra cuenta.
 -- Lo que esperan las lecturas y las escrituras: solo «create or replace function» (un instante cada una; ningún candado de tabla).
--- compatible: follows_antes, com_posts_mejor y com_autor_antes con la misma firma y los mismos mensajes (fusion_persona y pts_revertir_persona son
--- nuevas); con la app anterior dan lo mismo salvo entre
+-- compatible: follows_antes, com_posts_mejor y com_autor_antes con la misma firma y los mismos mensajes (pts_revertir_persona es
+-- nueva); con la app anterior dan lo mismo salvo entre
 -- cuentas de la misma persona: su «seguir» a la otra cuenta (no tiene camino en pantalla: el perfil de una cuenta fusionada no se ve) sale como «No
 -- encontramos a este vecino» (su catch de 'nadie se sigue a sí mismo'), y su «Me sirvió» a un comentario de su otra cuenta, como un error sin su texto
 -- (solo durante el despliegue). Su fusión mueve con CON_LA_OTRA de la cuenta que queda sola: entre dos personas que ya tenían cuentas fusionadas y se
@@ -81,16 +80,6 @@ begin
     if exists (select 1 from com_votes v where v.target_kind = 'comment' and v.target_id = new.id and v.user_id = any (p)) then raise exception 'lo propio no se vota'; end if;
   end if;
   return new;
-end $$;
-
--- (3b) La persona entera de la fusión en curso hacia «a» (tl.fusion = '<de>><a>', 0237): las cuentas de la que se va y de la que queda, cada una con
--- sus fusionadas de antes (en cadena). Solo dentro de esa fusión (si no, lanza). La usan las condiciones «queda» de lib/datos/fusionar.ts (CON_LA_OTRA)
--- como «(select fusion_persona($2::uuid))»: una subconsulta que no mira la fila, que Postgres calcula UNA vez por sentencia (el plan: InitPlan).
-create or replace function fusion_persona(a uuid) returns uuid[] language plpgsql stable as $$
-declare f text := coalesce(current_setting('tl.fusion', true), '');
-begin
-  if a is null or split_part(f, '>', 2) is distinct from a::text or split_part(f, '>', 1) = '' then raise exception 'fusion_persona: solo dentro de la fusión de una cuenta en esa'; end if;
-  return array(select z::uuid from unnest(sus_cuentas(split_part(f, '>', 1)::uuid) || sus_cuentas(a)) z);
 end $$;
 
 -- (4) Revertir lo de una referencia en la cuenta de la persona que lo recibió (M3): cada cuenta de la persona, en orden de id; pts_revertir solo

@@ -59,23 +59,23 @@ const SU_NEGOCIO = (col: string) =>
    a H y quedaba «de la misma persona» (la publicación «reportada» por ella misma), y H terminaba siguiendo a G si D la seguía; con la base de la 0256
    (follows_antes y com_autor_antes miran la persona) esa fusión fallaría entera. Lo de la que se va con sus fusionadas (D seguía a E, la mejor respuesta
    de E en una publicación de D…) tampoco pasa a la que queda: ya era de la misma persona y movido sería algo que la app no deja hacer a la que entra.
-   La lista es fusion_persona($2) (0256: las cuentas de la fusión en curso hacia la que queda, de tl.fusion, cada una con sus fusionadas de antes) en una
-   subconsulta que no mira la fila: Postgres la calcula UNA vez por sentencia, y cada condición busca por la llave de su tabla (user_id = any). La fusión
-   tarda lo mismo que antes (medido en la 0256). Como texto para follows.target_id; como uuid[] para lo
-   demás. */
-const PERSONA_TXT = "((select fusion_persona($2::uuid))::text[])";
-const PERSONA = "((select fusion_persona($2::uuid))::uuid[])";
-// Alguien de la persona votó, reportó u ocultó para sí lo que la fila es (target_kind de com_votes, content_reports y com_hidden_for).
-const VOTO = (k: string) => `exists (select 1 from com_votes v where v.target_kind = '${k}' and v.target_id = x.id and v.user_id = any (${PERSONA}))`;
-const REPORTE = (k: string) => `exists (select 1 from content_reports r where r.target_kind = '${k}' and r.target_id = x.id::text and r.reporter_user_id = any (${PERSONA}))`;
-const OCULTO = (k: string) => `exists (select 1 from com_hidden_for h where h.target_kind = '${k}' and h.target_id = x.id and h.user_id = any (${PERSONA}))`;
+   La lista: sus_cuentas de la que queda ($2, en una subconsulta que no mira la fila: una vez por sentencia) y sus_cuentas de la columna de la persona
+   de la fila (en este update, la que se va); cada condición busca por la llave de su tabla (user_id = any). Medido en la 0256: la fusión de 6 883 filas, de
+   ~2,75 s a ~2,9–3,1 s. Como texto para follows.target_id; como uuid[] para lo demás. */
+const PERSONA_TXT = (col: string) => `((select sus_cuentas($2::uuid)) || sus_cuentas(x.${col}))`;
+const PERSONA = (col: string) => `(${PERSONA_TXT(col)}::uuid[])`;
+// Alguien de la persona votó, reportó u ocultó para sí lo que la fila es (target_kind de com_votes, content_reports y com_hidden_for); `col`, la columna
+// de la persona de la fila (su autora).
+const VOTO = (k: string, col: string) => `exists (select 1 from com_votes v where v.target_kind = '${k}' and v.target_id = x.id and v.user_id = any ${PERSONA(col)})`;
+const REPORTE = (k: string, col: string) => `exists (select 1 from content_reports r where r.target_kind = '${k}' and r.target_id = x.id::text and r.reporter_user_id = any ${PERSONA(col)})`;
+const OCULTO = (k: string, col: string) => `exists (select 1 from com_hidden_for h where h.target_kind = '${k}' and h.target_id = x.id and h.user_id = any ${PERSONA(col)})`;
 const EQUIPO: Caso = { pasa: "lo hizo alguien del equipo de To'Latino o del negocio; no es de la persona" };
 const SUYO: Caso = { pasa: "es de la misma persona (su pedido, su casa, su carro, su dirección): se mueve con ella" };
 const NEGOCIO_PASA: Caso = { pasa: "la app deja hacerlo con su propio negocio (pedir, reservar, guardar, postularse, esperar un cupo)" };
 const NADIE: Caso = { pasa: "no es de ninguna persona (catálogo, categoría, aseguradora, enlace del equipo, foto del negocio)" };
 export const CON_LA_OTRA: Record<string, ConLaOtra> = {
   "follows.follower_user_id": { columnas: {
-    target_id: { queda: `case when x.target_kind = 'user' then x.target_id = any ${PERSONA_TXT} or com_bloqueados($2::uuid, x.target_id::uuid) else false end`,
+    target_id: { queda: `case when x.target_kind = 'user' then x.target_id = any ${PERSONA_TXT("follower_user_id")} or com_bloqueados($2::uuid, x.target_id::uuid) else false end`,
       regla: "«nadie se sigue a sí mismo» (ni a su otra cuenta: 0256) y «hay un bloqueo entre las dos personas», de cualquiera de las dos (follows_antes; bloquear quita los seguimientos). Seguir su propio negocio sí se puede" },
   } },
   "favorites.user_id": { columnas: { target_id: { pasa: "guardar su propio negocio, plato o evento se puede" } } },
@@ -85,7 +85,7 @@ export const CON_LA_OTRA: Record<string, ConLaOtra> = {
   "item_saves.user_id": { columnas: { item_id: NEGOCIO_PASA } },
   "com_saves.user_id": { columnas: { post_id: { pasa: "guardar su propia publicación se puede" } } },
   "com_hidden_for.user_id": { columnas: {
-    target_id: { queda: `case x.target_kind when 'post' then exists (select 1 from com_posts p where p.id = x.target_id and p.author_user_id = any (${PERSONA})) else exists (select 1 from com_comments k where k.id = x.target_id and k.author_user_id = any (${PERSONA})) end`,
+    target_id: { queda: `case x.target_kind when 'post' then exists (select 1 from com_posts p where p.id = x.target_id and p.author_user_id = any ${PERSONA("user_id")}) else exists (select 1 from com_comments k where k.id = x.target_id and k.author_user_id = any ${PERSONA("user_id")}) end`,
       regla: "«Lo tuyo no se reporta» (moderacion.ts; reportar oculta lo reportado para quien reporta): la cuenta que queda dejaría de ver lo suyo" },
   } },
   "city_waitlist.user_id": { columnas: { notice_launch_id: NADIE } },
@@ -105,21 +105,21 @@ export const CON_LA_OTRA: Record<string, ConLaOtra> = {
       operation_id: SUYO, reply_by: EQUIPO, hidden_by: EQUIPO,
     },
     encima: {
-      review_helpful: { queda: `exists (select 1 from review_helpful u where u.review_id = x.id and u.user_id = any (${PERSONA}))`, regla: "«No puedes marcar tu propia reseña» (marcarUtil; la de tu otra cuenta tampoco: 0256)" },
-      content_reports: { queda: REPORTE("review"), regla: "«No puedes reportar tu propia reseña» (reportarResena)" },
+      review_helpful: { queda: `exists (select 1 from review_helpful u where u.review_id = x.id and u.user_id = any ${PERSONA("user_id")})`, regla: "«No puedes marcar tu propia reseña» (marcarUtil; la de tu otra cuenta tampoco: 0256)" },
+      content_reports: { queda: REPORTE("review", "user_id"), regla: "«No puedes reportar tu propia reseña» (reportarResena)" },
     },
   },
   "post_comments.user_id": { columnas: { post_id: NEGOCIO_PASA, reply_by: EQUIPO }, encima: { post_comment_votes: { pasa: "dar «me gusta» a su propio comentario de una novedad se puede" } } },
   "com_posts.author_user_id": {
     columnas: {
       business_id: { queda: SU_NEGOCIO("business_id"), regla: "«No puedes recomendar tu propio negocio. Tu negocio publica en sus Novedades.» (regla «propio» de la Comunidad)" },
-      best_comment_id: { queda: `exists (select 1 from com_comments k where k.id = x.best_comment_id and k.author_user_id = any (${PERSONA}))`, regla: "«la mejor respuesta es de otra persona» (com_posts_mejor, con toda la persona desde la 0256)" },
+      best_comment_id: { queda: `exists (select 1 from com_comments k where k.id = x.best_comment_id and k.author_user_id = any ${PERSONA("author_user_id")})`, regla: "«la mejor respuesta es de otra persona» (com_posts_mejor, con toda la persona desde la 0256)" },
       staff_id: EQUIPO, hidden_staff_id: EQUIPO,
     },
     encima: {
-      com_votes: { queda: VOTO("post"), regla: "«lo propio no se vota» (com_votes_antes)" },
-      content_reports: { queda: REPORTE("com_post"), regla: "«Lo tuyo no se reporta» (moderacion.ts)" },
-      com_hidden_for: { queda: OCULTO("post"), regla: "la cuenta que queda la reportó y la tiene oculta para sí: dejaría de ver lo suyo («Lo tuyo no se reporta»)" },
+      com_votes: { queda: VOTO("post", "author_user_id"), regla: "«lo propio no se vota» (com_votes_antes)" },
+      content_reports: { queda: REPORTE("com_post", "author_user_id"), regla: "«Lo tuyo no se reporta» (moderacion.ts)" },
+      com_hidden_for: { queda: OCULTO("post", "author_user_id"), regla: "la cuenta que queda la reportó y la tiene oculta para sí: dejaría de ver lo suyo («Lo tuyo no se reporta»)" },
       com_comments: { pasa: "comentar su propia publicación se puede" },
       com_saves: { pasa: "guardar su propia publicación se puede" },
       com_poll_votes: { pasa: "votar en su propia encuesta se puede" },
@@ -127,16 +127,16 @@ export const CON_LA_OTRA: Record<string, ConLaOtra> = {
   },
   "com_comments.author_user_id": {
     columnas: {
-      post_id: { queda: `exists (select 1 from com_posts p where p.id = x.post_id and p.best_comment_id = x.id and p.author_user_id = any (${PERSONA}))`,
+      post_id: { queda: `exists (select 1 from com_posts p where p.id = x.post_id and p.best_comment_id = x.id and p.author_user_id = any ${PERSONA("author_user_id")})`,
         regla: "«la mejor respuesta es de otra persona» (com_posts_mejor): es la mejor respuesta de una publicación de la cuenta que queda. Comentar en una publicación suya sí pasa" },
       parent_id: { pasa: "responderse a sí misma en un hilo se puede" }, reply_to_id: { pasa: "responderse a sí misma en un hilo se puede" },
       business_id: { queda: SU_NEGOCIO("business_id"), regla: "«No puedes recomendar tu propio negocio. Tu negocio publica en sus Novedades.» (regla «propio» de la Comunidad)" },
       hidden_staff_id: EQUIPO,
     },
     encima: {
-      com_votes: { queda: VOTO("comment"), regla: "«lo propio no se vota» (com_votes_antes)" },
-      content_reports: { queda: REPORTE("com_comment"), regla: "«Lo tuyo no se reporta» (moderacion.ts)" },
-      com_hidden_for: { queda: OCULTO("comment"), regla: "la cuenta que queda lo reportó y lo tiene oculto para sí: dejaría de ver lo suyo («Lo tuyo no se reporta»)" },
+      com_votes: { queda: VOTO("comment", "author_user_id"), regla: "«lo propio no se vota» (com_votes_antes)" },
+      content_reports: { queda: REPORTE("com_comment", "author_user_id"), regla: "«Lo tuyo no se reporta» (moderacion.ts)" },
+      com_hidden_for: { queda: OCULTO("comment", "author_user_id"), regla: "la cuenta que queda lo reportó y lo tiene oculto para sí: dejaría de ver lo suyo («Lo tuyo no se reporta»)" },
       com_mentions: { pasa: "una mención es un aviso que ya se mandó; no cuenta nada" },
     },
   },
