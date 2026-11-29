@@ -1,0 +1,252 @@
+import "server-only";
+import { valores } from "./config";
+import { db } from "./db";
+import { Fallos } from "./barrido-uno";
+import { llaveDeUrl, llavePrivada, urlPrivada } from "./fotos-privadas";
+import { borrarObjeto, listarObjetos, mediosListos } from "./medios";
+
+/* 29 nov (LAUNCH 9b «Purga 0248: la fila de una foto se da por hecha cuando su lista de llaves está completa, no comprobando el almacén»; 0250) ·
+   El barrido de huérfanas: lee el almacén de fotos por prefijo (ListObjectsV2: lib/medios.ts › listarObjetos) y decide cada archivo por sus filas.
+   Cierra lo que una fila no puede ver: (a) las filas que el código de la 0246 dio por hechas con la variante del ancho todavía en el almacén (solo el
+   sandbox) y (b) las variantes que guardarVariantes guarda en la carrera con la purga y no logra sacar (su borrado va con .catch). Por cada archivo:
+   - más nuevo que huerfanas_margen_min (Configuración › Retención, una hora como mínimo) → no se toca: puede estar a mitad de una subida;
+   - su foto viva (una fila de media SIN purgar que apunta a ese archivo: la fila de su nombre o una copia —«Repetir evento», la foto de la galería en
+     una novedad— que comparte su url) → se queda;
+   - su fila de media_deletions todavía espera → no se toca: la saca su purga (purgar.ts › sacarAnotadas, con sus intentos y su alerta);
+   - su foto borrada o purgada (la fila de su nombre con purged_at, o su fila de media_deletions hecha) y ninguna viva → sale del almacén y se anota
+     en media_orphans (la llave: un uuid, sin datos de la persona); cuenta en Sistema › Salud;
+   - ninguna fila que lo explique (sin fila, una fila viva que apunta a OTRO archivo, o un nombre que no es de una foto) → NO se borra: borrar lo
+     desconocido no tiene vuelta atrás. Se anota y se avisa a los Admins UNA vez por pasada (almacen_sin_explicar, con cuántos).
+   Por tandas: cada página de hasta 1000 llaves se decide con cuatro consultas por arrays contra índices (media por su llave primaria, las copias por
+   media_url_ajena_idx, media_deletions por media_id y por url: 0250), nunca una tabla entera ni una consulta por archivo. Hasta huerfanas_tope_vuelta
+   archivos y PRESUPUESTO_MS por vuelta; el cursor (el prefijo y la última llave decidida: start-after) queda en la pasada abierta
+   (media_orphan_passes) y la vuelta siguiente sigue desde ahí. Al terminar el último prefijo la pasada se cierra (lo sin explicar que no volvió a ver
+   ya no está) y una vuelta posterior empieza otra (como mucho una cada PASADA_CADA_MIN). Corre SOLO dentro del barrido central (lib/barrido.ts, con
+   su candado: nunca dos vueltas a la vez).
+   Un archivo que el almacén no deja sacar queda «por sacar» con su error, la tarea sale fallida (Sistema › Salud) y se reintenta al volver a verlo.
+   Guardián almacenSinHuerfanas; pruebas huerf9b (las ramas, el cursor y el almacén de verdad) y datos9d (Sistema › Salud, 390 y 1360). */
+
+/* Los prefijos de las fotos, en el orden en que se recorren (lib/fotos-variantes.ts: n/ y sus variantes; lib/fotos-privadas.ts: privado/o/ de destino
+   privado y las rutas privado/a/ ayuda, privado/m/ Mensajes, privado/e/ entrega, privado/r/ reclamo; lib/fotos-revision.ts: privado/rev/ la copia de
+   la revisión). Lo demás del almacén (v/ videos, privado/exportes/, privado/apk/…) tiene su propia vida y no se mira aquí. */
+// La carpeta de destino privado sale de SU llave (lib/fotos-privadas.ts › llavePrivada: nadie más escribe esa carpeta; guardián fotosPrivadasConPermiso).
+const PRIVADA_O = llavePrivada("").replace(/\.jpg$/, "");
+export const PREFIJOS: readonly string[] = ["n/", PRIVADA_O, "privado/a/", "privado/m/", "privado/e/", "privado/r/", "privado/rev/"];
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const FOTO = new RegExp(`^(n|privado/[oamer]|privado/rev)/(${UUID})(?:\\.jpg|\\.w[1-9][0-9]{0,4}\\.webp)$`);
+// Una vuelta no pasa de esto aunque le quede tope (el barrido central corre cada minuto con muchas tareas).
+export const PRESUPUESTO_MS = 20_000;
+
+/* Lo que se sabe de una fila (media o media_deletions) para decidir. */
+export type FilaFoto = { id: string; url: string; purgada: boolean; rev_llave: string | null };
+export type FilaCola = { media_id: string | null; url: string; rev_llave: string | null; hecha: boolean };
+export type Decision =
+  | { d: "nueva" } | { d: "viva" } | { d: "en_purga" }
+  | { d: "sacar"; motivo: "purgada" | "cola_hecha" }
+  | { d: "sin_explicar"; motivo: "sin_fila" | "otra_llave" | "no_es_foto" };
+
+/* La maestra de un archivo de foto (su variante y su copia de la revisión salen de ella) y las urls con que una fila puede apuntarle. */
+export function deLaFoto(clave: string): { fam: string; uuid: string; maestra: string; urls: string[] } | null {
+  const m = FOTO.exec(clave);
+  if (!m) return null;
+  const fam = m[1]!, uuid = m[2]!, maestra = `${fam}/${uuid}.jpg`;
+  // privado/rev/: la fila de la foto retenida conserva su url (pública, o la de destino privado) y la copia está en rev_llave.
+  const urls = fam === "n" ? [`/medios/n/${uuid}.jpg`]
+    : fam === "privado/o" ? [urlPrivada(uuid), maestra]
+    : fam === "privado/rev" ? [`/medios/n/${uuid}.jpg`, urlPrivada(uuid)]
+    : [maestra];
+  return { fam, uuid, maestra, urls };
+}
+
+/* PURA: la decisión de un archivo con sus filas (la de su nombre, las copias que comparten su url y sus filas de media_deletions). */
+export function decidir(o: { clave: string; fecha: Date }, ahora: number, margenMs: number, filas: FilaFoto[], cola: FilaCola[]): Decision {
+  if (ahora - o.fecha.getTime() < margenMs) return { d: "nueva" };
+  const f = deLaFoto(o.clave);
+  if (!f) return { d: "sin_explicar", motivo: "no_es_foto" };
+  const apunta = (r: FilaFoto) => (f.fam === "privado/rev" ? r.rev_llave === f.maestra : llaveDeUrl(r.url) === f.maestra);
+  const suyas = filas.filter((r) => r.id === f.uuid || apunta(r));
+  if (suyas.some((r) => !r.purgada && apunta(r))) return { d: "viva" };
+  const deLaCola = cola.filter((d) => d.media_id === f.uuid || llaveDeUrl(d.url) === f.maestra || d.rev_llave === f.maestra);
+  if (deLaCola.some((d) => !d.hecha)) return { d: "en_purga" };
+  if (suyas.some((r) => r.purgada)) return { d: "sacar", motivo: "purgada" };
+  if (deLaCola.some((d) => d.hecha)) return { d: "sacar", motivo: "cola_hecha" };
+  return { d: "sin_explicar", motivo: suyas.length ? "otra_llave" : "sin_fila" };
+}
+
+/* Las filas de una página de archivos, por tandas contra índices: media por su llave primaria (la id del nombre), las copias públicas por su url
+   (media_url_ajena_idx: solo las filas cuya url no lleva su propia id) y media_deletions por media_id y por url (0250). Cuatro consultas por página. */
+export async function filasDe(claves: string[]): Promise<{ filas: FilaFoto[]; cola: FilaCola[] }> {
+  const fs = claves.map(deLaFoto).filter((x): x is NonNullable<ReturnType<typeof deLaFoto>> => !!x);
+  if (!fs.length) return { filas: [], cola: [] };
+  const uuids = [...new Set(fs.map((x) => x.uuid))], urls = [...new Set(fs.flatMap((x) => x.urls))], publicas = urls.filter((u) => u.startsWith("/medios/"));
+  // Una detrás de otra (son lecturas por índice de milisegundos): el barrido no toma cuatro conexiones del pool cada minuto.
+  const a = await db().query<FilaFoto>(`select id::text, url, purged_at is not null as purgada, rev_llave from media where id = any ($1::uuid[])`, [uuids]);
+  const b = await db().query<FilaFoto>(`select id::text, url, purged_at is not null as purgada, rev_llave from media where url = any ($1::text[]) and url like '/medios/%' and strpos(url, id::text) = 0`, [publicas]);
+  const c = await db().query<FilaCola>(`select media_id::text, url, rev_llave, done_at is not null as hecha from media_deletions where media_id = any ($1::uuid[]) and media_id is not null`, [uuids]);
+  const d = await db().query<FilaCola>(`select media_id::text, url, rev_llave, done_at is not null as hecha from media_deletions where url = any ($1::text[])`, [urls]);
+  return { filas: [...a.rows, ...b.rows], cola: [...c.rows, ...d.rows] };
+}
+
+type Pasada = { id: string; prefix: string; after_key: string | null };
+/* Una pasada nueva empieza como mucho cada PASADA_CADA_MIN desde que empezó la anterior: con un almacén chico (el sandbox) una pasada entera cabe en una
+   vuelta y, sin esto, quedaría una fila de media_orphan_passes por minuto (y lo sin explicar se volvería a mirar cada minuto). Con un almacén grande
+   una pasada dura días y esto no frena nada. */
+export const PASADA_CADA_MIN = 60;
+/* La pasada abierta (una sola: media_orphan_passes_abierta_idx); si no hay, empieza una en el primer prefijo, salvo que la última haya empezado hace
+   menos de PASADA_CADA_MIN (null: esta vuelta no recorre nada). Las horas, de la base (now()), como las de la pasada. */
+async function pasadaAbierta(primero: string): Promise<Pasada | null> {
+  const leer = async () => (await db().query<Pasada>(`select id::text, prefix, after_key from media_orphan_passes where finished_at is null`)).rows[0];
+  const p = await leer();
+  if (p) return p;
+  await db().query(
+    `insert into media_orphan_passes (prefix) select $1
+      where not exists (select 1 from (select started_at from media_orphan_passes order by id desc limit 1) q where q.started_at > now() - make_interval(mins => $2::int))
+     on conflict ((true)) where finished_at is null do nothing`, [primero, PASADA_CADA_MIN]);
+  return (await leer()) ?? null;
+}
+
+export type ResHuerfanas = { vistos: number; vivos: number; nuevos: number; enPurga: number; sacados: number; sinExplicar: number; fallidos: number; pasada: string | null; termino: boolean };
+/* Para la prueba: los prefijos (los de una corrida), el reloj (la edad de los archivos), el tope y el margen sin pasar por Configuración. */
+export type OpcionesHuerfanas = { prefijos?: readonly string[]; ahora?: number; tope?: number; margenMin?: number };
+
+/* Una vuelta del barrido (cada minuto, desde lib/barrido.ts). */
+export async function barrerHuerfanas(o: OpcionesHuerfanas = {}): Promise<ResHuerfanas> {
+  const out: ResHuerfanas = { vistos: 0, vivos: 0, nuevos: 0, enPurga: 0, sacados: 0, sinExplicar: 0, fallidos: 0, pasada: null, termino: false };
+  if (!mediosListos()) return out;
+  const t0 = Date.now(), ahora = o.ahora ?? Date.now(), PRE: readonly string[] = o.prefijos ?? PREFIJOS;
+  const cfg = o.tope != null && o.margenMin != null ? null : await valores("huerfanas_tope_vuelta", "huerfanas_margen_min");
+  const tope = o.tope ?? cfg!.huerfanas_tope_vuelta, margenMs = (o.margenMin ?? cfg!.huerfanas_margen_min) * 60_000;
+  const B = new Fallos("almacenHuerfanas");
+  let p = await pasadaAbierta(PRE[0]!);
+  // Una pasada que empezó con otros prefijos (otra versión de esta lista): sigue por el primero de la lista de ahora.
+  if (p && !PRE.includes(p.prefix)) p = { ...p, prefix: PRE[0]!, after_key: null };
+  out.pasada = p?.id ?? null;
+  while (p && out.vistos < tope && Date.now() - t0 < PRESUPUESTO_MS) {
+    const L = await listarObjetos({ prefijo: p.prefix, despuesDe: p.after_key, max: Math.min(1000, tope - out.vistos) });
+    const { filas, cola } = await filasDe(L.objetos.map((x) => x.clave));
+    const porUuid = new Map<string, FilaFoto[]>(), porUrl = new Map<string, FilaFoto[]>();
+    for (const r of filas) { porUuid.set(r.id, [...(porUuid.get(r.id) ?? []), r]); porUrl.set(r.url, [...(porUrl.get(r.url) ?? []), r]); }
+    const yaAnotadas = new Map((await db().query<{ key: string; state: string }>(`select key, state from media_orphans where key = any ($1::text[])`, [L.objetos.map((x) => x.clave)])).rows.map((x) => [x.key, x.state]));
+    const n = { vistos: 0, vivos: 0, nuevos: 0, enPurga: 0, sacados: 0, bytes: 0, sinExplicar: 0, fallidos: 0 };
+    const explicadas: string[] = [], vistasSin: string[] = [], sin: { k: string; r: string; b: number; f: Date }[] = [];
+    let ultima: string | null = null, hechos = 0;
+    for (const x of L.objetos) {
+      if (Date.now() - t0 > PRESUPUESTO_MS) break;
+      const f = deLaFoto(x.clave);
+      const suyas = f ? [...new Map([...(porUuid.get(f.uuid) ?? []), ...f.urls.flatMap((u) => porUrl.get(u) ?? [])].map((r) => [r.id, r])).values()] : [];
+      const dec = decidir(x, ahora, margenMs, suyas, f ? cola.filter((d) => d.media_id === f.uuid || f.urls.includes(d.url)) : []);
+      const antes = yaAnotadas.get(x.clave);
+      n.vistos++;
+      if (dec.d === "nueva") { n.nuevos++; if (antes === "sin_explicar") vistasSin.push(x.clave); }
+      else if (dec.d === "viva" || dec.d === "en_purga") { if (dec.d === "viva") n.vivos++; else n.enPurga++; if (antes === "sin_explicar") explicadas.push(x.clave); }
+      else if (dec.d === "sin_explicar") { sin.push({ k: x.clave, r: dec.motivo, b: x.bytes, f: x.fecha }); if (antes !== "sin_explicar") n.sinExplicar++; }
+      else {
+        // Sale del almacén y queda anotada en el acto (una por una: si el proceso se corta, lo hecho ya está anotado). El almacén que no deja: «por sacar».
+        let codigo = "otro error";
+        const ok = await B.uno(x.clave, async () => {
+          try { await borrarObjeto(x.clave); } catch (e) { codigo = /^almacenamiento \d{3}\b/.exec(String((e as Error)?.message ?? e))?.[0] ?? codigo; throw e; }
+          return true;
+        });
+        if (ok) { n.sacados++; n.bytes += x.bytes; } else n.fallidos++;
+        await db().query(
+          `insert into media_orphans (key, state, reason, bytes, object_at, first_pass_id, last_pass_id, removed_at, last_error)
+           values ($1, $2, $3, $4, $5, $6, $6, case when $2 = 'sacada' then now() end, $7)
+           on conflict (key) do update set state = excluded.state, reason = excluded.reason, bytes = excluded.bytes, object_at = excluded.object_at, last_pass_id = excluded.last_pass_id,
+             last_seen_at = now(), removed_at = excluded.removed_at, resolved_at = null, last_error = excluded.last_error`,
+          // Del error, solo su código («almacenamiento 503»): el texto del almacén puede traer la llave y más.
+          [x.clave, ok ? "sacada" : "por_sacar", dec.motivo, x.bytes, x.fecha, p.id, ok ? null : `${codigo}: se reintenta al volver a verlo`]);
+      }
+      ultima = x.clave; hechos++;
+    }
+    // Lo que no se borra se anota en tanda: las sin explicar (nuevas o vistas otra vez), las que ya tienen su fila y las demasiado nuevas que ya estaban.
+    if (sin.length) await db().query(
+      `insert into media_orphans (key, state, reason, bytes, object_at, first_pass_id, last_pass_id)
+       select x.k, 'sin_explicar', x.r, x.b, x.f, $1, $1 from unnest ($2::text[], $3::text[], $4::bigint[], $5::timestamptz[]) as x (k, r, b, f)
+       on conflict (key) do update set state = 'sin_explicar', reason = excluded.reason, bytes = excluded.bytes, object_at = excluded.object_at, last_pass_id = excluded.last_pass_id,
+         last_seen_at = now(), removed_at = null, resolved_at = null, last_error = null`,
+      [p.id, sin.map((x) => x.k), sin.map((x) => x.r), sin.map((x) => x.b), sin.map((x) => x.f.toISOString())]);
+    if (explicadas.length) await db().query(`update media_orphans set state = 'explicada', resolved_at = now(), last_seen_at = now(), last_pass_id = $1 where key = any ($2::text[]) and state = 'sin_explicar'`, [p.id, explicadas]);
+    if (vistasSin.length) await db().query(`update media_orphans set last_seen_at = now(), last_pass_id = $1 where key = any ($2::text[]) and state = 'sin_explicar'`, [p.id, vistasSin]);
+    // El cursor: la última llave decidida; el prefijo que se acabó pasa al siguiente y el último cierra la pasada.
+    // (Una página vacía que dice «hay más» —un almacén raro— cuenta como el fin del prefijo: nunca se pide la misma página sin fin.)
+    const acabo = (hechos === L.objetos.length && !L.truncada) || !L.objetos.length, i = PRE.indexOf(p.prefix), siguiente = acabo ? PRE[i + 1] ?? null : p.prefix, termina = acabo && siguiente === null;
+    const sig: Pasada = { id: p.id, prefix: siguiente ?? p.prefix, after_key: acabo ? null : ultima ?? p.after_key };
+    await db().query(
+      `update media_orphan_passes set prefix = $2, after_key = $3, seen_n = seen_n + $4, live_n = live_n + $5, recent_n = recent_n + $6, pending_n = pending_n + $7,
+              removed_n = removed_n + $8, removed_bytes = removed_bytes + $9, unexplained_n = unexplained_n + $10, failed_n = failed_n + $11, finished_at = case when $12 then now() end
+        where id = $1 and finished_at is null`,
+      [p.id, sig.prefix, sig.after_key, n.vistos, n.vivos, n.nuevos, n.enPurga, n.sacados, n.bytes, n.sinExplicar, n.fallidos, termina]);
+    out.vistos += n.vistos; out.vivos += n.vivos; out.nuevos += n.nuevos; out.enPurga += n.enPurga; out.sacados += n.sacados; out.sinExplicar += n.sinExplicar; out.fallidos += n.fallidos;
+    if (termina) {
+      // Lo sin explicar (o por sacar) que esta pasada entera no volvió a ver ya no está en el almacén.
+      await db().query(`update media_orphans set state = 'ya_no_esta', resolved_at = now() where state = 'sin_explicar' and last_pass_id < $1`, [p.id]);
+      await db().query(`update media_orphans set state = 'ya_no_esta', resolved_at = now() where state = 'por_sacar' and last_pass_id < $1`, [p.id]);
+      out.termino = true;
+      break;
+    }
+    p = sig;
+    if (hechos < L.objetos.length) break; // el presupuesto de tiempo
+  }
+  if (out.pasada) await db().query(`update media_orphan_passes set run_at = now(), run_seen_n = $2, run_removed_n = $3, run_unexplained_n = $4, run_ms = $5 where id = $1`,
+    [out.pasada, out.vistos, out.sacados, out.sinExplicar, Date.now() - t0]);
+  // El aviso se reintenta en cada vuelta, también en las que esperan a la pasada siguiente.
+  await B.uno("aviso", () => avisarSinExplicar());
+  B.fin();
+  return out;
+}
+
+const cuantos = (n: number) => ({ es: n === 1 ? "1 archivo" : `${n} archivos`, en: n === 1 ? "1 file" : `${n} files` });
+/* El aviso a los Admins: UNA vez por pasada con algo sin explicar (almacen_sin_explicar, con cuántos y el enlace a Sistema › Salud), por
+   media_orphan_passes_aviso_idx. alert_at solo si quedó a TODOS los Admins activos; sin ninguno, o si a uno no le quedó, lanza (la tarea sale fallida)
+   y la vuelta siguiente lo reintenta sin repetirlo a quien ya lo tiene (unaVez por pasada). Lo que se suma después en la misma pasada no avisa otra vez:
+   lo dice Sistema › Salud. */
+export async function avisarSinExplicar(): Promise<number> {
+  const P = (await db().query<{ id: string; n: number }>(`select p.id::text, p.unexplained_n as n from media_orphan_passes p where p.unexplained_n > 0 and p.alert_at is null order by p.id limit 10`)).rows;
+  if (!P.length) return 0;
+  const equipo = (await db().query<{ id: string }>(`select user_id::text as id from staff_members where role = 'admin' and status = 'active' order by user_id`)).rows;
+  if (!equipo.length) throw new Error("almacen_sin_explicar: no hay ningún Admin activo a quien avisar; se reintenta en la vuelta siguiente");
+  const { avisar } = await import("./avisos");
+  let avisadas = 0;
+  for (const x of P) {
+    let malos = 0;
+    for (const u of equipo) if ((await avisar(u.id, "almacen_sin_explicar", { archivos: cuantos(x.n) }, { href: "/admin/sistema/salud", ref: ["media_orphan_pass", x.id], unaVez: `almacen_sin_explicar:${x.id}` })) === false) malos++;
+    if (malos) throw new Error(`almacen_sin_explicar: ${malos} de ${equipo.length} avisos al equipo no quedaron (se reintenta en la vuelta siguiente)`);
+    if ((await db().query(`update media_orphan_passes set alert_at = now(), alert_n = $2 where id = $1::bigint and alert_at is null`, [x.id, x.n])).rowCount) avisadas++;
+  }
+  return avisadas;
+}
+
+/* Sistema › Salud: cuántos sacó (todas las pasadas y la última completa), cuántos quedan sin explicar o por sacar, la última vuelta y las últimas
+   sin explicar (su llave: un uuid del almacén, sin datos de la persona). Unas pocas filas: sumas de media_orphan_passes y las sin explicar por su
+   índice parcial; nunca media_orphans entera. */
+export type HuerfanasAdmin = {
+  sacados: number; sacadosBytes: number; sinExplicar: number; porSacar: number; proxima: string | null;
+  ultima: { at: string; vistos: number; sacados: number; sinExplicar: number; ms: number; prefijo: string; despuesDe: string | null; pasada: string; desde: string; vistosPasada: number; avisada: string | null } | null;
+  pasadaCompleta: { fin: string; vistos: number; sacados: number; sinExplicar: number } | null;
+  ultimas: { key: string; reason: string; at: string; bytes: number | null }[];
+};
+export async function huerfanasAdmin(): Promise<HuerfanasAdmin> {
+  const ISO = (c: string) => `to_char(${c} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+  const [s, u, c, l, q] = await Promise.all([
+    db().query<{ sacados: number; bytes: number }>(`select coalesce(sum(removed_n), 0)::int as sacados, coalesce(sum(removed_bytes), 0)::float8 as bytes from media_orphan_passes`),
+    db().query<{ at: string; vistos: number; sacados: number; sin: number; ms: number; prefijo: string; despues: string | null; pasada: string; desde: string; vistos_p: number; avisada: string | null }>(
+      `select ${ISO("run_at")} as at, run_seen_n as vistos, run_removed_n as sacados, run_unexplained_n as sin, run_ms as ms, prefix as prefijo, after_key as despues, id::text as pasada,
+              ${ISO("started_at")} as desde, seen_n as vistos_p, ${ISO("alert_at")} as avisada
+         from media_orphan_passes where run_at is not null order by id desc limit 1`),
+    db().query<{ fin: string; vistos: number; sacados: number; sin: number }>(
+      `select ${ISO("finished_at")} as fin, seen_n as vistos, removed_n as sacados, unexplained_n as sin from media_orphan_passes where finished_at is not null order by id desc limit 1`),
+    db().query<{ key: string; reason: string; at: string; bytes: number | null }>(
+      `select key, reason, ${ISO("seen_at")} as at, bytes::float8 as bytes from media_orphans where state = 'sin_explicar' order by seen_at desc, id limit 10`),
+    db().query<{ sin: number; por: number; proxima: string | null }>(
+      `select (select count(*)::int from media_orphans where state = 'sin_explicar') as sin, (select count(*)::int from media_orphans where state = 'por_sacar') as por,
+              case when not exists (select 1 from media_orphan_passes where finished_at is null)
+                   then (select ${ISO(`(started_at + make_interval(mins => ${PASADA_CADA_MIN}))`)} from media_orphan_passes order by id desc limit 1) end as proxima`),
+  ]);
+  const x = u.rows[0], y = c.rows[0];
+  return {
+    sacados: s.rows[0]?.sacados ?? 0, sacadosBytes: s.rows[0]?.bytes ?? 0, sinExplicar: q.rows[0]?.sin ?? 0, porSacar: q.rows[0]?.por ?? 0, proxima: q.rows[0]?.proxima ?? null,
+    ultima: x ? { at: x.at, vistos: x.vistos, sacados: x.sacados, sinExplicar: x.sin, ms: x.ms, prefijo: x.prefijo, despuesDe: x.despues, pasada: x.pasada, desde: x.desde, vistosPasada: x.vistos_p, avisada: x.avisada } : null,
+    pasadaCompleta: y ? { fin: y.fin, vistos: y.vistos, sacados: y.sacados, sinExplicar: y.sin } : null,
+    ultimas: l.rows,
+  };
+}

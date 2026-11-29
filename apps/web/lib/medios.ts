@@ -36,19 +36,28 @@ export async function borrarObjeto(clave: string) {
 export async function existeObjeto(clave: string): Promise<boolean> {
   return (await pedir("HEAD", clave)) === true;
 }
-/* La petición firmada (SigV4) a <url>/<bucket>/<clave>. `hp` es el sha256 del cuerpo (hex); `extra` son cabeceras que no se firman (If-None-Match). */
-function firmar(metodo: "PUT" | "GET" | "DELETE" | "HEAD", clave: string, hp: string, tipo?: string): { u: URL; headers: Record<string, string> } {
+/* La petición firmada (SigV4) a <url>/<bucket>/<clave>. `hp` es el sha256 del cuerpo (hex); `extra` son cabeceras que no se firman (If-None-Match).
+   29 nov (LAUNCH 9b «Purga 0248: la fila de una foto se da por hecha cuando su lista de llaves está completa») · Con `consulta` (y la clave null) firma
+   un pedido al BUCKET con su consulta (ListObjectsV2: listarObjetos): la consulta canónica de SigV4 es cada par codificado como pide RFC 3986 (todo
+   menos A-Z a-z 0-9 - _ . ~), ordenado por nombre, y la URL lleva EXACTAMENTE esa misma cadena (el almacén la vuelve a armar de lo que recibe). */
+const rfc3986 = (s: string) => encodeURIComponent(s).replace(/[!'()*]/g, (x) => `%${x.charCodeAt(0).toString(16).toUpperCase()}`);
+export function consultaCanonica(q: Record<string, string>): string {
+  return Object.entries(q).map(([k, v]) => [rfc3986(k), rfc3986(v)] as const).sort(([a, x], [b, y]) => (a < b ? -1 : a > b ? 1 : x < y ? -1 : x > y ? 1 : 0)).map(([k, v]) => `${k}=${v}`).join("&");
+}
+function firmar(metodo: "PUT" | "GET" | "DELETE" | "HEAD", clave: string | null, hp: string, tipo?: string, consulta?: Record<string, string>): { u: URL; headers: Record<string, string> } {
   const c = C();
   if (!mediosListos()) throw new Error("almacenamiento sin configurar");
-  if (!/^[a-z0-9][a-z0-9/._-]{2,120}$/.test(clave)) throw new Error("clave inválida");
-  const u = new URL(`${c.url.replace(/\/$/, "")}/${c.bucket}/${clave}`);
+  if (clave === null ? !consulta || metodo !== "GET" : !/^[a-z0-9][a-z0-9/._-]{2,120}$/.test(clave)) throw new Error("clave inválida");
+  const u = new URL(`${c.url.replace(/\/$/, "")}/${c.bucket}${clave === null ? "" : `/${clave}`}`);
+  const q = consulta ? consultaCanonica(consulta) : "";
+  if (q) u.search = q;
   const ahora = new Date(), fecha = ahora.toISOString().replace(/[-:]|\.\d{3}/g, ""), dia = fecha.slice(0, 8);
-  const privado = clave.startsWith("privado/");
+  const privado = (clave ?? "").startsWith("privado/");
   const cab: Record<string, string> = metodo === "PUT"
     ? { host: u.host, "content-type": tipo ?? "application/octet-stream", "x-amz-content-sha256": hp, "x-amz-date": fecha, "cache-control": privado ? "private, no-store" : "public, max-age=31536000, immutable" }
     : { host: u.host, "x-amz-content-sha256": hp, "x-amz-date": fecha };
   const nombres = Object.keys(cab).sort();
-  const canon = [metodo, u.pathname, "", nombres.map((n) => `${n}:${cab[n]}`).join("\n") + "\n", nombres.join(";"), hp].join("\n");
+  const canon = [metodo, u.pathname, q, nombres.map((n) => `${n}:${cab[n]}`).join("\n") + "\n", nombres.join(";"), hp].join("\n");
   const alcance = `${dia}/${c.region}/s3/aws4_request`;
   const aFirmar = ["AWS4-HMAC-SHA256", fecha, alcance, h(canon)].join("\n");
   const kFirma = hmac(hmac(hmac(hmac(`AWS4${c.secret}`, dia), c.region), "s3"), "aws4_request");
@@ -62,6 +71,52 @@ async function pedir(metodo: "PUT" | "GET" | "DELETE" | "HEAD", clave: string, c
   if (metodo === "HEAD" && (r.ok || r.status === 404)) return r.ok;
   if (!r.ok && !(metodo === "DELETE" && r.status === 404)) throw new Error(`almacenamiento ${r.status}: ${(await r.text()).slice(0, 200)}`);
   if (metodo === "GET") return Buffer.from(await r.arrayBuffer());
+}
+
+/* 29 nov (LAUNCH 9b «Purga 0248…») · ListObjectsV2: una página de las llaves de `prefijo`, en orden, de hasta `max` (1–1000, lo que el almacén da por
+   página). Se sigue desde una llave (`despuesDe`: start-after, la que el barrido guarda como cursor: sirve igual en otro proceso, después de un
+   despliegue o de un día) o con el `token` de la página anterior (continuation-token, opaco: solo vale para la lista que lo dio). Devuelve cada
+   llave con su tamaño y su fecha (LastModified: el barrido de huérfanas nunca saca algo más nuevo que su margen), si quedan más (`truncada`) y el
+   token de la siguiente. El fetch lleva `signal` (Next parte el cuerpo de un GET sin señal) y la respuesta se lee con tope: 1000 llaves son ~250 KB.
+   Solo el servidor (lib/almacen-huerfanas.ts); un error del almacén lanza con su código, como pedir(). */
+export type Listado = { objetos: { clave: string; bytes: number; fecha: Date }[]; truncada: boolean; siguiente: string | null };
+const RESPUESTA_LISTA_MAX = 4 << 20;
+const xml = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+export async function listarObjetos(o: { prefijo: string; despuesDe?: string | null; token?: string | null; max?: number }): Promise<Listado> {
+  if (!/^[a-z0-9/._-]{0,120}$/.test(o.prefijo)) throw new Error("prefijo inválido");
+  const max = Math.max(1, Math.min(1000, Math.floor(o.max ?? 1000)));
+  const q: Record<string, string> = { "list-type": "2", prefix: o.prefijo, "max-keys": String(max) };
+  // La llave del cursor la escribió el almacén (puede no ser una de las nuestras): solo se pide que sea texto corto sin controles (va codificada).
+  if (o.despuesDe) { if (o.despuesDe.length > 1024 || /[\u0000-\u001f\u007f]/.test(o.despuesDe)) throw new Error("cursor inválido"); q["start-after"] = o.despuesDe; }
+  if (o.token) { if (o.token.length > 1024 || /[\u0000-\u001f\u007f]/.test(o.token)) throw new Error("token inválido"); q["continuation-token"] = o.token; }
+  const { u, headers } = firmar("GET", null, h(""), undefined, q);
+  const r = await fetch(u, { method: "GET", headers, signal: AbortSignal.timeout(ESPERA_CABECERAS_MS) });
+  const texto = await textoDeRespuesta(r, RESPUESTA_LISTA_MAX);
+  if (!r.ok) throw new Error(`almacenamiento ${r.status}: ${texto.slice(0, 200)}`);
+  if (!/<ListBucketResult\b/.test(texto)) throw new Error("almacenamiento: la lista no es un ListBucketResult");
+  const objetos: Listado["objetos"] = [];
+  for (const m of texto.matchAll(/<Contents>([\s\S]*?)<\/Contents>/g)) {
+    const de = (k: string) => new RegExp(`<${k}>([\\s\\S]*?)</${k}>`).exec(m[1]!)?.[1] ?? null;
+    const clave = de("Key"), fecha = new Date(de("LastModified") ?? ""), bytes = Number(de("Size") ?? "");
+    if (clave === null || Number.isNaN(fecha.getTime())) throw new Error("almacenamiento: una llave de la lista sin nombre o sin fecha");
+    objetos.push({ clave: xml(clave), bytes: Number.isFinite(bytes) ? bytes : 0, fecha });
+  }
+  const truncada = /<IsTruncated>true<\/IsTruncated>/.test(texto), sig = /<NextContinuationToken>([\s\S]*?)<\/NextContinuationToken>/.exec(texto)?.[1];
+  return { objetos, truncada, siguiente: truncada && sig ? xml(sig) : null };
+}
+/* El cuerpo de una respuesta de fetch como texto, con tope (sin juntar más de `tope` bytes en memoria). */
+async function textoDeRespuesta(r: Response, tope: number): Promise<string> {
+  if (!r.body) return "";
+  const lector = r.body.getReader(), partes: Uint8Array[] = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await lector.read();
+    if (done) break;
+    n += value.length;
+    if (n > tope) { void lector.cancel().catch(() => undefined); throw new Error(`almacenamiento: la respuesta pasa de ${tope} bytes`); }
+    partes.push(value);
+  }
+  return Buffer.concat(partes).toString("utf8");
 }
 
 /* 9t · Medios en flujo · PUT de un ARCHIVO del disco sin cargarlo en memoria (el video procesado: hasta decenas de MB). El sha256 que firma la

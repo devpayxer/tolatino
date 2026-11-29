@@ -18,6 +18,11 @@ _Pantallas: **Super Admin › Sistema** con sus pestañas **Flags** (`/admin/sis
 - **Subidas de fotos (Salud):** cuántas fotos está preparando este proceso del servidor, cuántas esperan turno, el tope vigente (de Configuración ›
   Apps) y cuántas se rechazaron en los últimos 10 minutos y en la última hora. Dice REVISAR si hubo algún rechazo en los últimos 10 minutos: alguien
   vio «Estamos preparando otras fotos en este momento. Prueba en un momento.». Es solo de este proceso; con varios servidores, cada uno cuenta las suyas.
+- **Almacén de fotos · archivos sin su foto (Salud):** el barrido que revisa el almacén de fotos mismo (por partes, cada minuto). **Sacados:** archivos
+  de fotos borradas o purgadas que quedaron en el almacén y salieron (y, si el almacén no dejó sacar alguno, cuántos esperan: REVISAR). **Sin explicar:**
+  archivos que ninguna fila explica; no se borran nunca y se avisa a los Admins una vez por pasada (REVISAR si hay alguno; debajo, los últimos con su
+  nombre en el almacén y por qué). **Última vuelta:** cuántos revisó, por qué carpeta va la pasada o, si terminó, cuándo empieza la siguiente. El tope
+  por vuelta y la edad mínima están en Configuración › Retención. Más detalle en «Privacidad y datos».
 - **Cambios al instante (Salud):** si este servidor está escuchando los cambios que se guardan en el Super Admin (Configuración, interruptores,
   ciudades, textos), desde cuándo, el último aviso que recibió y cuántos. **VIVA:** lo que cambias se ve al momento. **REVISAR:** el servidor se
   está reconectando (cada 5 segundos) y un cambio puede tardar hasta 15 segundos en verse (60 las ciudades).
@@ -84,6 +89,11 @@ producción (9t). Simbolizar los cierres nativos con los dSYM queda para cuando 
 - **Photo uploads (Health):** how many photos this server process is preparing, how many wait their turn, the current cap (from Settings › Apps) and
   how many were rejected in the last 10 minutes and the last hour. It says CHECK if any were rejected in the last 10 minutes: someone saw «We are
   processing other photos right now. Try again in a moment.». It covers this process only; with several servers, each counts its own.
+- **Photo storage · files without their photo (Health):** the sweep that checks the photo storage itself (in parts, every minute). **Removed:** files of
+  deleted or purged photos that were left in storage and went (and, if storage would not let some go, how many are waiting: CHECK). **Unexplained:**
+  files no row explains; they are never deleted and the Admins are alerted once per pass (CHECK if there is any; below, the latest with their name in
+  storage and why). **Last run:** how many it checked, which folder the pass is at or, if it finished, when the next one starts. The cap per run and
+  the minimum age are in Settings › Retention. More in «Privacy and data».
 - **Instant changes (Health):** whether this server is listening for changes saved in the Super Admin (Settings, flags, cities, texts), since when,
   the last notice it received and how many. **LIVE:** what you change shows at once. **CHECK:** the server is reconnecting (every 5 seconds) and a
   change can take up to 15 seconds to show (60 for cities).

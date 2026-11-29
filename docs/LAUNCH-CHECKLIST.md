@@ -4257,13 +4257,36 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       `almacenPrivadoSinQuinientos` (4) ampliados; al revés en `alreves9bfusion` (19 de guardián + 10 de `fusion9b`, al final de sus listas) y
       `alrevesAlmacenPrivado`; `fusion9b` 2b con un almacén que falla a mitad (sharp real, maestra de 900), dos Admins (a uno no le queda el aviso), cero
       Admins y dos corridas; `datos9d` mira la nota de Privacidad y la clave de Configuración en el servidor (390/1360).
-- [ ] **→ 9b** · **Purga 0248: la fila de una foto se da por hecha cuando su lista de llaves está completa, no comprobando el almacén (29 nov, Opus;
+- [x] **→ 9b** · **Purga 0248: la fila de una foto se da por hecha cuando su lista de llaves está completa, no comprobando el almacén (29 nov, Opus;
       sube sin esto):** desde la 0248 la lista es completa (el ancho de la maestra queda en su fila antes de borrarla y un almacén que no contesta no
       deja borrar nada), pero dos casos quedan fuera de lo que una fila puede ver: (a) las filas que el código de la 0246 dio por hechas con la variante
       del ancho en el almacén (solo el sandbox: producción no corrió la 0246) y (b) las variantes que `guardarVariantes` guarda en la carrera con la purga
       y no logra sacar al ver que la maestra ya no está (su borrado va con `.catch`). Lo que lo cerraría del todo: un barrido de huérfanas que liste el
       almacén por prefijo (`n/<uuid>.`, `privado/?/<uuid>.`; ListObjectsV2, que `lib/medios.ts` no firma hoy: firma sin consulta) y saque lo que no tenga
       fila viva en `media`.
+      _hecho (29 nov, Opus):_ `lib/medios.ts` firma ListObjectsV2 (`listarObjetos`: la consulta canónica RFC 3986 ordenada en la petición canónica de
+      SigV4 y la misma cadena en la URL; list-type=2, prefix, start-after, continuation-token, max-keys ≤ 1000; con señal y la respuesta leída con tope),
+      probado contra el Garage local (no hay simulador de S3). El barrido de huérfanas (`lib/almacen-huerfanas.ts`, tarea `almacenHuerfanas` del barrido
+      central; 0250) recorre `n/`, `privado/o|a|m|e|r/` y `privado/rev/` por páginas, con su cursor guardado en la pasada abierta
+      (`media_orphan_passes`: prefijo + última llave, start-after) y su tope por vuelta, y decide cada archivo por sus filas con cuatro consultas por
+      página contra índices (media por su llave primaria; las copias por `media_url_ajena_idx`, solo las filas cuya url no lleva su id; media_deletions
+      por media_id y por url): más nuevo que el margen → no se toca; foto viva (la suya o una copia) → se queda; su media_deletions espera → la saca su
+      purga; foto purgada o su media_deletions hecha → sale y se anota en `media_orphans` (la llave, sin datos de la persona); ninguna fila que lo
+      explique → NO se borra, se anota y se avisa a los Admins UNA vez por pasada (`almacen_sin_explicar`; «tanda» = pasada: con una vez por vuelta, el
+      sandbox con su almacén de antes avisaría cada minuto). Lo que el almacén no deja sacar queda «por sacar» (solo el código del error) y la pasada
+      siguiente lo reintenta; lo sin explicar que una pasada entera no vuelve a ver queda «ya_no_esta». Una pasada nueva empieza como mucho cada hora
+      (`PASADA_CADA_MIN`: con un almacén chico, el sandbox, una pasada cabe en una vuelta y sin eso quedaría una fila de pasada por minuto). Sistema ›
+      Salud: sacados, sin explicar (las últimas 10 con su llave y por qué), la última vuelta y, entre pasadas, cuándo empieza la siguiente. Configuración › Retención: `huerfanas_tope_vuelta` (100–5000, 1000) y `huerfanas_margen_min`
+      (60–10080, 60). Guardián `almacenSinHuerfanas` (con la clase: una ruta nueva que guarde fotos bajo otro `privado/<x>/` sin su prefijo en el barrido
+      cae), al revés `alrevesHuerfanas`, prueba nueva `huerf9b` (las ramas, el cursor, el aviso, las mismas consultas con 200 archivos que con uno, y
+      contra Garage de verdad) y `datos9d` (Salud y Retención en 390 y 1360). El índice parcial de media se construye dentro de la transacción de la
+      0250: medido aquí con 2 M de filas, 1,07 s (las escrituras en media esperan eso, como 0195/0197/0210).
+- [ ] **→ 9b** · **Barrido de huérfanas: lo que queda «sin explicar» con su fila viva (29 nov, Opus; de la línea de arriba):** el barrido no borra lo
+      que ninguna fila explica, y en eso caen también dos restos que el código conoce: la copia de revisión `privado/rev/<uuid>.jpg` de una foto ya
+      publicada que `despuesDePublicar` no logró sacar (su borrado va con `.catch`; la fila vive con `rev_llave` nula) y los `n/<uuid>.*` de una foto
+      que `moverAPrivada` (F3) pasó a `privado/o/` y no terminó de sacar (la fila vive y apunta a la privada). Salen como «su fila vive pero apunta a otro
+      archivo» y avisan una vez por pasada. Decidir si esos dos casos se sacan (la fila los explica como restos) o se siguen dejando; y si el equipo
+      puede sacar a mano lo sin explicar desde Sistema › Salud (hoy no hay botón: borrar lo desconocido no tiene vuelta atrás).
 - [x] **→ 9q** · **Cobros 0245: lo que dejó la revisión de Fable (29 nov, de a6998cf; sube sin esto):** (2) si el proceso se corta entre crear la verificación y mandar su aviso (`verificacionNueva`), el aviso `plan_verify`/`renta_verify_tarde` tarda hasta 15 min (la primera pasada del barrido excluye la intención con verificación viva y la segunda la toma a los 15 min sin mirar): que la segunda pasada tome también las que no tienen evento `verify_requested` aunque estén dentro de los 15 min. Notas para decidir: el cliente que dejó la tarjeta equivocada en el plan queda hasta 12 h sin poder cambiarla (la hoja no tiene «no lo voy a confirmar»; al vencer cuenta un fallo): ¿dejarle rechazar la verificación?; el tope de 100 miradas por vuelta da ~1 500 verificaciones por ciclo de 15 min (con más, cada una se mira menos seguido; confirmar y vencer no dependen de esa mirada); el plan cuyo negocio no tiene cuenta de cobro sigue contando como «tu banco rechazó» (¿fallo del cliente o texto propio?). Hecho en la misma revisión: el cierre en el acto del cobro del mes al cancelar, pausar o saltar va con `catch` (la persona no ve un error si falla; el barrido lo retoma).
       _hecho (29 nov, Opus):_ (2) la segunda pasada de `barrerCobrosFuera` toma también, primero y sin esperar `MIRAR_BANCO_MIN`, la verificación viva que sigue
       sin su marca (`AVISADA_SQL`: el evento `verify_requested` o, sin operación, notif_once «pat_verifica:<pi>»); su flujo no le pregunta a Stripe por eso

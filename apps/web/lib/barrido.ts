@@ -227,6 +227,9 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // se rehacen si tienen más de 10 minutos (la pantalla nunca recorre media). Guardianes fotosPrivadasConPermiso y fotosCifrasEnElAdmin.
         ["fotosVariantesRuta", async () => (await import("./fotos-privadas")).barrerVariantesDeRuta()],
         ["fotosCifras", async () => { await db().query(`select fotos_cifras_al_dia()`); }],
+        // 29 nov (0250) · El barrido de huérfanas: lee el almacén de fotos por partes (con su cursor y su tope por vuelta) y saca lo que quedó de una foto
+        // borrada o purgada; lo que ninguna fila explica no se borra y se avisa al equipo (lib/almacen-huerfanas.ts; Sistema › Salud). Guardián almacenSinHuerfanas.
+        ["almacenHuerfanas", async () => (await import("./almacen-huerfanas")).barrerHuerfanas()],
         // 9n-4 · «Me lo devolvieron» sin respuesta: recordatorio a la mitad y cierre a los ayuda_devuelto_dias (4if). El Repartidor: la oferta sola a los que
         // están en línea (rep_auto_intentos) y el recordatorio de los programados (rep_programado_min antes de estar listos).
         ["ayudaDevuelto", async () => (await import("./ayuda-cita")).cerrarDevueltosSinRespuesta()], ["repartoSolo", async () => (await import("./repartidor-auto")).asignarSolos()],

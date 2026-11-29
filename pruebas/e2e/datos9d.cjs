@@ -337,7 +337,35 @@ const enRollback = (cuerpo) => { try { sql(`do $$ declare r text; begin ${cuerpo
     await adm.goto(B + '/admin/sistema/configuracion'); await adm.getByText('RETENCIÓN · CUÁNTO SE GUARDA').first().waitFor();
     { const T = await texto(adm); ok(['Escaneos de la puerta · meses con el detalle', 'Foto del documento de un reclamo', 'Búsquedas', 'Descargar mis datos · uno cada', 'Se guardan las conversaciones'].every((x) => T.includes(x)), 'Sistema › Configuración › Retención: las claves nuevas y las que ya corrían, con sus límites'); }
     ok((await texto(adm)).includes('Borrado a los 30 días · alerta por una foto que no sale del almacén'), 'Sistema › Configuración › Retención: los intentos tras los que una foto que no sale del almacén avisa al equipo (0248)');
+    { const T = await texto(adm); ok(T.includes('Barrido del almacén · archivos que revisa en cada vuelta') && T.includes('Barrido del almacén · edad mínima para sacar un archivo'),
+      'Sistema › Configuración › Retención: el tope por vuelta y la edad mínima del barrido de huérfanas del almacén (0250)'); }
     await shot(adm, 'configuracion-retencion-1360');
+    // 29 nov (0250 · LAUNCH 9b «Purga 0248: la fila de una foto se da por hecha cuando su lista de llaves está completa») · Sistema › Salud: el barrido de
+    // huérfanas del almacén de fotos (lib/almacen-huerfanas.ts): cuántos sacó, cuántos quedan sin explicar (con su llave y por qué) y la última vuelta. El
+    // barrido real corre primero (su vuelta, contra el Garage de la corrida); después una pasada ya cerrada y ya avisada (sin aviso nuevo) con un archivo
+    // sacado y uno sin explicar de esta prueba (las ramas y el almacén de verdad los prueba huerf9b). Las cifras de la pantalla, las de la base.
+    barrido();
+    const PH = sql(`insert into media_orphan_passes (started_at, finished_at, prefix, seen_n, live_n, removed_n, removed_bytes, unexplained_n, alert_at, alert_n)
+                    values (now() - interval '1 minute', now(), 'privado/rev/', 3, 1, 1, 52000, 1, now(), 1) returning id`).split('\n')[0];
+    const { randomUUID } = require('crypto'), KH = `n/${randomUUID()}.jpg`, KS = `n/${randomUUID()}.w640.webp`;
+    sql(`insert into media_orphans (key, state, reason, bytes, object_at, first_pass_id, last_pass_id) values ('${KH}', 'sin_explicar', 'sin_fila', 48000, now() - interval '3 hours', ${PH}, ${PH})`);
+    sql(`insert into media_orphans (key, state, reason, bytes, object_at, first_pass_id, last_pass_id, removed_at) values ('${KS}', 'sacada', 'purgada', 52000, now() - interval '3 hours', ${PH}, ${PH}, now() - interval '1 hour')`);
+    const saludDice = (T) => {
+      const sac = sql(`select coalesce(sum(removed_n), 0) from media_orphan_passes`), sin = sql(`select count(*) from media_orphans where state = 'sin_explicar'`);
+      return T.includes('ALMACÉN DE FOTOS · ARCHIVOS SIN SU FOTO') && T.includes(`Sacados: ${sac}`) && T.includes(`Sin explicar: ${sin}`) && /Última vuelta: /.test(T)
+        && T.includes('Ninguna fila los explica: no se borran (borrar lo desconocido no tiene vuelta atrás). Se avisa a los Admins una vez por pasada.')
+        && T.includes('SIN EXPLICAR · LOS ÚLTIMOS (NO SE BORRAN)') && T.includes(KH) && T.includes('ninguna fila con su nombre') && !T.includes(KS);
+    };
+    await adm.goto(B + '/admin/sistema/salud'); await adm.getByText('ALMACÉN DE FOTOS · ARCHIVOS SIN SU FOTO').first().waitFor();
+    ok(saludDice(await texto(adm)), 'Sistema › Salud: el barrido de huérfanas del almacén (cuántos sacó, cuántos quedan sin explicar con su llave y por qué, y la última vuelta) (1360)');
+    await shot(adm, 'salud-huerfanas-1360');
+    { const ct = await ctxTel(b), pt = await ct.newPage(); await entrarComo(pt, ADM); await pt.goto(B + '/admin/sistema/salud'); await pt.getByText('ALMACÉN DE FOTOS · ARCHIVOS SIN SU FOTO').first().waitFor();
+      ok(saludDice(await texto(pt)), 'lo mismo en el teléfono (390)'); await shot(pt, 'salud-huerfanas-390');
+      // Y el bloque, a la vista del teléfono (lo que el fundador mira), sin la página entera.
+      await pt.getByText('ALMACÉN DE FOTOS · ARCHIVOS SIN SU FOTO').first().evaluate((e) => { e.scrollIntoView({ block: 'start' }); window.scrollBy(0, -140); }); // la barra fija de arriba
+      await pt.screenshot({ path: OUT + 'd9d-salud-huerfanas-390-bloque.png' }); await ct.close(); }
+    // Nada se borra: la de la prueba queda resuelta (ya no la cuenta Salud).
+    sql(`update media_orphans set state = 'ya_no_esta', resolved_at = now() where key = '${KH}' and state = 'sin_explicar'`);
     await cad2.close(); await cbt.close();
     console.log(`\n✓ datos9d: ${n} comprobaciones`);
   } finally {

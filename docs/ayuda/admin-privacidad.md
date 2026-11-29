@@ -76,6 +76,15 @@ Audiencia: equipo. Tema: equipo._
   el código del último error, como «almacenamiento 503»: el texto completo está en Privacidad) y, cuando sale la última, la alerta se cierra sola
   con otro aviso («Alerta cerrada: 800 fotos ya fuera del almacén»). Privacidad cuenta las fotos de **todas** las purgas de la cuenta (si una quedó
   incompleta y se repitió).
+- **El barrido de huérfanas del almacén** mira el almacén de fotos mismo, no solo las filas: cada minuto lee una parte (los archivos de fotos, sus
+  tamaños y las copias de revisión, por carpeta y en orden) y decide cada archivo por su foto. Si la foto vive (la suya o una copia, como la de
+  «Repetir evento»), el archivo se queda. Si la foto se borró o se purgó, el archivo sale del almacén y se anota: así sale lo que una purga dio por
+  hecho y quedó (un tamaño de la foto que guardó el sistema justo mientras se borraba). Si su purga todavía lo está sacando, lo deja a ella. Si
+  **ninguna fila lo explica**, no lo borra nunca (borrar lo desconocido no tiene vuelta atrás): lo anota y avisa a los Admins una vez por pasada
+  («Alerta: N archivos del almacén sin ninguna fila»). Nunca toca un archivo más nuevo que la edad mínima (una hora de fábrica: puede estar a mitad
+  de una subida). Sigue donde quedó en la vuelta anterior y, al terminar todas las carpetas, empieza otra pasada (como mucho una por hora). **Sistema › Salud** dice cuántos
+  sacó, cuántos quedan sin explicar (con su nombre en el almacén, nunca una persona) y la última vuelta; el tope por vuelta y la edad mínima están en
+  Sistema › Configuración › Retención.
 
 ## Cómo se usa
 - Un pedido de datos por Soporte: Usuarios 360° de la persona › Privacidad › **Exportar sus datos**, motivo, «Descargar».
@@ -115,6 +124,10 @@ Audiencia: equipo. Tema: equipo._
 | Una foto lleva 10 intentos sin salir (o los que diga Configuración › Retención) | Entra en la alerta de su purga: los Admins reciben **un** aviso por purga (no uno por foto: con el almacén caído y una cuenta de 800 fotos, es un aviso), con cuántas fotos, el código del último error y el enlace a Usuarios 360° › Privacidad de esa cuenta. Las que se atascan después se suman a esa alerta sin otro aviso. Privacidad las pone aparte, en rojo: «N fotos no salen del almacén después de X intentos: se avisó a los Admins…», con el texto completo del último error. El barrido las sigue reintentando; nadie tiene que tocar nada para que se cierre. Si el error no cambia (el almacén caído o una llave sin permiso), revísalo en Sistema › Salud. |
 | No hay ningún Admin activo, o a uno no le llegó el aviso | La alerta no se da por avisada: el barrido lo vuelve a intentar en cada vuelta (Sistema › Tareas lo marca y el registro dice por qué) y a quien ya lo tiene no se le repite. Privacidad dice «el aviso a los Admins todavía no salió». |
 | Sale la última foto de la alerta | La alerta se cierra sola: los Admins reciben «Alerta cerrada: N fotos ya fuera del almacén» (una vez) y Privacidad deja de contarlas. |
+| En el almacén quedó un tamaño de una foto ya purgada (la purga lo dio por hecho) | El barrido de huérfanas lo saca en su pasada y lo cuenta en Sistema › Salud («Sacados»). Nadie tiene que hacer nada. |
+| Un archivo del almacén que ninguna fila explica | No se borra. Sale en Sistema › Salud en «Sin explicar» con su nombre y por qué (ninguna fila con su nombre, su fila vive pero apunta a otro archivo, o el nombre no es el de una foto) y los Admins reciben un aviso por pasada. Si después aparece su fila, queda «explicado»; si el archivo ya no está en la pasada siguiente, deja de contarse. Borrarlo a mano es una decisión del equipo: hoy la pantalla no lo hace. |
+| El almacén no deja sacar un archivo de una foto purgada | Queda «por sacar» con el código del error (Sistema › Salud lo dice) y la tarea del barrido sale con error; la pasada siguiente lo vuelve a intentar sola. |
+| Una foto se está subiendo justo cuando pasa el barrido | No se toca: el barrido nunca saca un archivo más nuevo que la edad mínima de Configuración › Retención (una hora de fábrica; nunca menos). |
 | Los códigos de entrada del teléfono de una cuenta fusionada | La fusión vacía su teléfono y no lo guarda en ningún sitio (ese número pudo pasar a otra persona), así que la purga no los puede buscar. Los saca la retención (Sistema › Configuración › Retención, códigos de entrada: 7 días, nunca más de 30): como no se fusiona una cuenta que se está borrando y la purga llega 30 días después de pedirla, cuando la cuenta que quedó se purga ya no queda ninguno de antes de la fusión. |
 | Sancionar una cuenta fusionada (o que se fusiona en ese momento) | No se aplica: «Esa cuenta se fusionó con la de …: sanciona la que quedó (Usuarios 360°). No se guardó nada.» Si la decisión también ocultaba algo, tampoco se ocultó: decide otra vez sin sanción. Una sanción que llega mientras la fusión se aplica espera a que termine y ve la cuenta ya fusionada; una fusión que llega después de una sanción ve la sanción y no fusiona. |
 | El historial de sanciones de una cuenta con fusionadas | Muestra también las de sus cuentas fusionadas, con «de una cuenta fusionada en esta». La escalera sigue a la persona: fusionar no la reinicia. «Levantar» levanta solo las de esta cuenta. |
@@ -141,6 +154,11 @@ Audiencia: equipo. Tema: equipo._
   se revirtieron.
 - **¿Por qué el reporte de conflicto de interés dice «To'Latino (automático)»?** Porque lo abrió la fusión sola, no una persona. Queda anotado quién
   aplicó la fusión (en la fusión misma), pero el reporte no le cuenta como suyo.
+- **¿Por qué el barrido del almacén no borra lo que dice «sin explicar»?** Porque ninguna fila dice qué es: podría ser algo que todavía se usa (una
+  subida que no terminó de guardarse, una copia de una base anterior). Borrarlo no tiene vuelta atrás; por eso solo se avisa y se cuenta.
+- **¿Cuánto tarda el barrido en recorrer todo el almacén?** Depende de cuántos archivos hay: revisa los de Configuración › Retención por vuelta (1 000
+  de fábrica, cada minuto). Sistema › Salud dice por qué carpeta va y cuántos lleva la pasada; si ya terminó, cuándo empieza la siguiente (una pasada
+  nueva empieza como mucho una vez por hora).
 - **¿La persona puede gestionar lo que se quedó en la fusionada?** Todavía no desde su cuenta (no hay pantalla para eso): lo ve en su archivo y el
   equipo lo oculta si lo pide.
 
@@ -220,6 +238,15 @@ Audiencia: equipo. Tema: equipo._
   Privacy and only the code of the last error, like «almacenamiento 503»: the full text is in Privacy) and, when the last one leaves, the alert closes
   on its own with another notice («Alert closed: 800 photos out of storage»). Privacy counts the photos of **all** of the account’s purges (if one was
   left incomplete and ran again).
+- **The storage orphan sweep** looks at the photo storage itself, not just the rows: every minute it reads a part (photo files, their sizes and the
+  review copies, folder by folder and in order) and decides each file by its photo. If the photo is live (its own row or a copy, like the one from
+  "Repeat event"), the file stays. If the photo was deleted or purged, the file leaves storage and is recorded: this removes what a purge took as done
+  and was left behind (a size of the photo the system saved right while it was being deleted). If its purge is still removing it, it leaves it to the
+  purge. If **no row explains it**, it never deletes it (deleting the unknown can’t be undone): it records it and alerts the Admins once per pass
+  ("Alert: N files in storage with no row"). It never touches a file newer than the minimum age (one hour by default: it may be in the middle of an
+  upload). It picks up where the previous run stopped and, after every folder, starts a new pass (at most one per hour). **System › Health** says how many it removed, how
+  many are still unexplained (with their name in storage, never a person) and the last run; the cap per run and the minimum age are in
+  System › Settings › Retention.
 
 ### How to use it
 - A data request through Support: the person's Users 360° › Privacy › **Export their data**, reason, "Download".
@@ -259,6 +286,10 @@ Audiencia: equipo. Tema: equipo._
 | A photo has failed 10 times (or what System › Settings › Retention says) | It joins its purge’s alert: the Admins get **one** notice per purge (not one per photo: with storage down and an 800-photo account, it is one notice), with how many photos, the code of the last error and the link to that account’s Users 360° › Privacy. Photos that get stuck later join that alert without another notice. Privacy shows them apart, in red: "N photos won’t leave storage after X attempts: the Admins were alerted…", with the full text of the last error. The sweep keeps retrying; nobody has to do anything for it to close. If the error doesn’t change (storage down or a key without permission), check System › Health. |
 | There is no active Admin, or one didn’t get the notice | The alert is not marked as sent: the sweep tries again on every pass (System › Jobs flags it and the log says why) and whoever already has it doesn’t get it again. Privacy says "the notice to the Admins hasn’t gone out yet". |
 | The alert’s last photo leaves | The alert closes on its own: the Admins get "Alert closed: N photos out of storage" (once) and Privacy stops counting them. |
+| A size of an already purged photo was left in storage (the purge took it as done) | The orphan sweep removes it in its pass and counts it in System › Health ("Removed"). Nobody has to do anything. |
+| A file in storage that no row explains | It is not deleted. It shows in System › Health under "Unexplained" with its name and why (no row with its name, its row is live but points to another file, or the name is not a photo’s) and the Admins get one notice per pass. If its row shows up later, it becomes "explained"; if the file is gone in the next pass, it stops counting. Deleting it by hand is a team decision: the screen does not do it today. |
+| Storage won’t let a file of a purged photo go | It stays "to remove" with the error code (System › Health says so) and the sweep job fails; the next pass tries again on its own. |
+| A photo is being uploaded right when the sweep runs | It is not touched: the sweep never removes a file newer than the minimum age in Settings › Retention (one hour by default; never less). |
 | The sign-in codes of a merged account's phone | The merge empties its phone and does not keep it anywhere (that number may now belong to someone else), so the purge cannot look them up. Retention removes them (System › Settings › Retention, sign-in codes: 7 days, never more than 30): since an account being deleted is never merged and the purge comes 30 days after it is requested, by the time the remaining account is purged none from before the merge is left. |
 | Sanctioning a merged account (or one being merged at that moment) | It is not applied: «Esa cuenta se fusionó con la de …: sanciona la que quedó (Usuarios 360°). No se guardó nada.» If the decision also hid something, it was not hidden either: decide again without a sanction. A sanction that arrives while the merge is being applied waits for it to finish and sees the account already merged; a merge that arrives after a sanction sees the sanction and does not merge. |
 | The sanction history of an account with merged accounts | It also shows those of its merged accounts, with "from an account merged into this one". The ladder follows the person: merging does not reset it. "Lift" only lifts this account's. |
@@ -285,5 +316,10 @@ Audiencia: equipo. Tema: equipo._
   counts, and the points it gave were reversed.
 - **Why does the conflict of interest report say "To'Latino (automatic)"?** Because the merge opened it on its own, not a person. Who applied the
   merge is recorded (in the merge itself), but the report does not count as theirs.
+- **Why doesn't the storage sweep delete what it calls "unexplained"?** Because no row says what it is: it could be something still in use (an
+  upload that didn't finish saving, a copy from an earlier database). Deleting it can't be undone; that is why it only alerts and counts.
+- **How long does the sweep take to cover all of storage?** It depends on how many files there are: it checks the number in Settings › Retention per
+  run (1,000 by default, every minute). System › Health says which folder it is at and how many the pass has covered; if it is done, when the next one
+  starts (a new pass starts at most once per hour).
 - **Can the person manage what stayed on the merged account?** Not from their account yet (there is no screen for it): they see it in their file
   and the team hides it if they ask.

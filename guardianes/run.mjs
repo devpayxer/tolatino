@@ -14129,6 +14129,112 @@ const guardianes = {
       if (!d9.includes(k)) falla(G, "pruebas/e2e/datos9d.cjs", 0, `la prueba de punta a punta (servidor, 390/1360) no comprueba «${k}…»`);
   },
 
+  /* 29 nov · almacenSinHuerfanas (LAUNCH 9b «Purga 0248: la fila de una foto se da por hecha cuando su lista de llaves está completa, no comprobando el
+     almacén»; 0250). Una fila de media_deletions hecha no prueba que el almacén quedó limpio: (a) las filas que el código de la 0246 dio por hechas con
+     la variante del ancho en el almacén y (b) las variantes que guardarVariantes guarda en la carrera con la purga y no logra sacar. La clase: «lo que
+     una fila da por hecho sin mirar el almacén». Lo cierra el barrido de huérfanas, y esto vigila que siga cerrado:
+     (1) lib/medios.ts firma ListObjectsV2: la consulta canónica (RFC 3986, ordenada) va en la petición canónica de SigV4 y la URL lleva esa MISMA
+         cadena; listarObjetos con list-type=2, max-keys de 1000 como mucho, start-after y continuation-token, con señal y la respuesta leída con tope;
+     (2) lib/almacen-huerfanas.ts recorre CADA prefijo donde el código guarda una foto (una ruta nueva bajo privado/<x>/ sin su prefijo aquí dejaría sus
+         restos para siempre); decidir mira la edad antes que nada (nunca toca algo más nuevo que el margen), una foto viva gana a todo (también una
+         copia), lo que espera su purga es de su purga y lo que ninguna fila explica NUNCA se saca (solo «purgada» o «cola hecha» sacan); barrerHuerfanas
+         solo borra lo que decidir dio por «sacar», decide cada página por tandas contra índices (filasDe; dentro del recorrido de archivos solo se anota lo
+         que sale), guarda su cursor en la pasada y sigue desde ahí, lee el tope y el margen de Configuración, anota del error solo su código y avisa a los
+         Admins una vez por pasada (unaVez; marcado solo si quedó a todos; sin Admins lanza); corre solo desde el barrido central (su candado);
+     (3) la base (0250): la pasada abierta única, el registro por llave sin nada que apunte a una persona, los índices de las tandas (las copias con el
+         MISMO predicado que su consulta, media_deletions por media_id y por url), las dos claves de Retención (el margen, una hora como mínimo) y la
+         plantilla sin SMS;
+     (4) Sistema › Salud lo muestra (sacados, sin explicar, la última vuelta);
+     (5) las pruebas: huerf9b (las ramas, el cursor, el aviso, Garage de verdad) y datos9d (Salud y Retención en 390 y 1360). Al revés: alrevesHuerfanas. */
+  almacenSinHuerfanas() {
+    const G = "almacenSinHuerfanas", M = "apps/web/lib/medios.ts", A = "apps/web/lib/almacen-huerfanas.ts", BR = "apps/web/lib/barrido.ts", DM = "packages/db/migrations",
+      SL = "apps/web/lib/sistema/salud.ts", SS = "apps/web/app/admin/SistemaSalud.tsx";
+    for (const f of [M, A, BR, SL, SS]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza del barrido de huérfanas del almacén");
+    // (1) ListObjectsV2 firmado con su consulta.
+    const m = sinComent(M), fi = cuerpoFn(m, "firmar"), cc = cuerpoFn(m, "consultaCanonica"), lo = cuerpoFn(m, "listarObjetos");
+    if (!/const canon = \[metodo, u\.pathname, q, /.test(fi) || !/if \(q\) u\.search = q;/.test(fi))
+      falla(G, M, 0, "firmar: la consulta va en la petición canónica de SigV4 y la URL lleva exactamente esa misma cadena (si no, ListObjectsV2 contesta 403)");
+    if (!/const rfc3986 = \(s: string\) => encodeURIComponent\(s\)\.replace\(\/\[!'\(\)\*\]\/g/.test(m) || !/\.map\(\(\[k, v\]\) => \[rfc3986\(k\), rfc3986\(v\)\] as const\)\.sort\(/.test(cc))
+      falla(G, M, 0, "consultaCanonica codifica cada par como pide RFC 3986 (también ! ' ( ) *) y los ordena por nombre: si no, el almacén calcula otra firma");
+    if (!/"list-type": "2"/.test(lo) || !/Math\.min\(1000, /.test(lo) || !/q\["start-after"\] = o\.despuesDe/.test(lo) || !/q\["continuation-token"\] = o\.token/.test(lo)
+      || !/signal: AbortSignal\.timeout\(/.test(lo) || !/await textoDeRespuesta\(r, RESPUESTA_LISTA_MAX\)/.test(lo))
+      falla(G, M, 0, "listarObjetos: ListObjectsV2 (list-type=2) con max-keys de 1000 como mucho, start-after y continuation-token, con señal y la respuesta leída con tope");
+    // (2) El barrido.
+    const a = sinComent(A), de = cuerpoFn(a, "decidir"), bh = cuerpoFn(a, "barrerHuerfanas"), fd = cuerpoFn(a, "filasDe"), av = cuerpoFn(a, "avisarSinExplicar");
+    const lp = /export const PREFIJOS: readonly string\[\] = \[([^\]]*)\]/.exec(a)?.[1] ?? "", pre = new Set([...lp.matchAll(/"([^"]+)"/g)].map((x) => x[1]));
+    // La carpeta de destino privado sale de su llave (lib/fotos-privadas.ts › llavePrivada; fotosPrivadasConPermiso no deja escribirla aquí).
+    if (/\bPRIVADA_O\b/.test(lp) && a.includes('const PRIVADA_O = llavePrivada("").replace(/\\.jpg$/, "");')) pre.add("privado/o/");
+    for (const x of codigo) {
+      if (!/^apps\/web\/.*\.tsx?$/.test(x) || x === A) continue;
+      const t = sinComent(x);
+      for (const k of t.matchAll(/`(n|privado\/[a-z]+)\/\$\{[^`]*?\.(?:jpg|webp)`/g)) if (!pre.has(`${k[1]}/`)) falla(G, x, t.slice(0, k.index).split("\n").length, `una foto se guarda bajo «${k[1]}/» y el barrido de huérfanas no recorre ese prefijo (PREFIJOS en lib/almacen-huerfanas.ts): lo que quede ahí de una foto borrada no sale nunca`);
+      if (/\bbarrerHuerfanas\(/.test(t) && x !== BR) falla(G, x, 0, "barrerHuerfanas corre solo desde el barrido central (lib/barrido.ts, con su candado: nunca dos vueltas a la vez)");
+    }
+    for (const p of ["n/", "privado/o/", "privado/a/", "privado/m/", "privado/e/", "privado/r/", "privado/rev/"]) if (!pre.has(p)) falla(G, A, 0, `PREFIJOS no recorre «${p}» (fotos y sus variantes): lo que quede ahí de una foto borrada no sale nunca`);
+    if (!/\.barrerHuerfanas\(\)/.test(readFileSync(BR, "utf8"))) falla(G, BR, 0, "el barrido central no corre el barrido de huérfanas (barrerHuerfanas)");
+    const iEdad = de.indexOf('if (ahora - o.fecha.getTime() < margenMs) return { d: "nueva" };'), iFoto = de.indexOf("const f = deLaFoto(o.clave);");
+    if (iEdad < 0 || iFoto < 0 || iEdad > iFoto) falla(G, A, 0, "decidir mira la edad ANTES que nada: un archivo más nuevo que el margen nunca se toca (puede estar a mitad de una subida)");
+    const iViva = de.indexOf('return { d: "viva" };'), iPurga = de.indexOf('return { d: "en_purga" };'), sacar = [...de.matchAll(/return \{ d: "sacar"/g)].map((x) => x.index);
+    if (!/if \(suyas\.some\(\(r\) => !r\.purgada && apunta\(r\)\)\) return \{ d: "viva" \};/.test(de) || sacar.some((i) => i < iViva))
+      falla(G, A, 0, "decidir: una foto viva (cualquier fila sin purgar que apunta a ese archivo, también una copia que comparte su url) gana a todo: se queda");
+    if (!/if \(deLaCola\.some\(\(d\) => !d\.hecha\)\) return \{ d: "en_purga" \};/.test(de) || sacar.some((i) => i < iPurga))
+      falla(G, A, 0, "decidir: lo que espera su purga (media_deletions sin hecha) lo saca su purga (sacarAnotadas, con sus intentos y su alerta), no este barrido");
+    if (sacar.length !== 2 || !/if \(suyas\.some\(\(r\) => r\.purgada\)\) return \{ d: "sacar", motivo: "purgada" \};/.test(de) || !/if \(deLaCola\.some\(\(d\) => d\.hecha\)\) return \{ d: "sacar", motivo: "cola_hecha" \};/.test(de)
+      || !/if \(!f\) return \{ d: "sin_explicar", motivo: "no_es_foto" \};/.test(de) || !/return \{ d: "sin_explicar", motivo: suyas\.length \? "otra_llave" : "sin_fila" \};\s*\}$/.test(de.trim()))
+      falla(G, A, 0, "decidir: lo que ninguna fila explica (o un nombre que no es de una foto) NUNCA se saca: solo una foto purgada o su fila de media_deletions hecha sacan; borrar lo desconocido no tiene vuelta atrás");
+    const iSin = bh.indexOf('else if (dec.d === "sin_explicar")'), iBo = bh.indexOf("await borrarObjeto(x.clave);");
+    if ((a.match(/\bborrarObjeto\(/g) ?? []).length !== 1 || iSin < 0 || iBo < iSin || !/if \(dec\.d === "nueva"\)/.test(bh) || !/else if \(dec\.d === "viva" \|\| dec\.d === "en_purga"\)/.test(bh))
+      falla(G, A, 0, "barrerHuerfanas saca del almacén solo lo que decidir dio por «sacar» (nunca lo nuevo, lo vivo, lo que espera su purga ni lo sin explicar)");
+    const iLazo = bh.indexOf("for (const x of L.objetos) {"), iTanda = bh.indexOf("if (sin.length) await db().query("), lazo = iLazo < 0 || iTanda < iLazo ? "" : bh.slice(iLazo, iTanda);
+    if (!lazo || (lazo.match(/db\(\)\.query/g) ?? []).length !== 1 || !/db\(\)\.query\(\s*`insert into media_orphans/.test(lazo) || !/const \{ filas, cola \} = await filasDe\(L\.objetos\.map\(\(x\) => x\.clave\)\);/.test(bh))
+      falla(G, A, 0, "barrerHuerfanas decide cada página por tandas (filasDe, por arrays contra índices): dentro del recorrido de archivos solo se anota lo que sale (nunca una consulta por archivo)");
+    if (!/where id = any \(\$1::uuid\[\]\)/.test(fd) || !/where url = any \(\$1::text\[\]\) and url like '\/medios\/%' and strpos\(url, id::text\) = 0/.test(fd)
+      || !/from media_deletions where media_id = any \(\$1::uuid\[\]\) and media_id is not null/.test(fd) || !/from media_deletions where url = any \(\$1::text\[\]\)/.test(fd))
+      falla(G, A, 0, "filasDe: las filas por tandas contra índices: media por su llave primaria, las copias por media_url_ajena_idx (con su mismo predicado), media_deletions por media_id y por url");
+    if (!/listarObjetos\(\{ prefijo: p\.prefix, despuesDe: p\.after_key, /.test(bh) || !/update media_orphan_passes set prefix = \$2, after_key = \$3, /.test(bh))
+      falla(G, A, 0, "el cursor (el prefijo y la última llave decidida) se guarda en la pasada abierta y la vuelta siguiente sigue desde ahí (start-after)");
+    if (!/where not exists \(select 1 from \(select started_at from media_orphan_passes order by id desc limit 1\) q where q\.started_at > now\(\) - make_interval\(mins => \$2::int\)\)/.test(cuerpoFn(a, "pasadaAbierta")))
+      falla(G, A, 0, "una pasada nueva empieza como mucho cada PASADA_CADA_MIN (con un almacén chico, sin eso, quedaría una pasada por minuto)");
+    if (!/await valores\("huerfanas_tope_vuelta", "huerfanas_margen_min"\)/.test(bh) || !/huerfanas_margen_min\) \* 60_000/.test(bh) || !/Date\.now\(\) - t0 < PRESUPUESTO_MS/.test(bh))
+      falla(G, A, 0, "el tope por vuelta y el margen salen de Configuración (huerfanas_tope_vuelta, huerfanas_margen_min) y cada vuelta tiene su presupuesto de tiempo");
+    if (!/ok \? null : `\$\{codigo\}: se reintenta al volver a verlo`/.test(bh) || !/codigo = \/\^almacenamiento \\d\{3\}\\b\/\.exec\(/.test(bh))
+      falla(G, A, 0, "lo anotado de un archivo que el almacén no dejó sacar es solo el código del error («almacenamiento 503»): el texto del almacén puede traer la llave y más");
+    if (!/await B\.uno\("aviso", \(\) => avisarSinExplicar\(\)\);\s*B\.fin\(\);/.test(bh) || !/unaVez: `almacen_sin_explicar:\$\{x\.id\}`/.test(av) || !/if \(!equipo\.length\) throw new Error\(/.test(av)
+      || !/if \(malos\) throw new Error\(/.test(av) || av.indexOf("if (malos) throw") > av.indexOf("set alert_at = now()") || !/where p\.unexplained_n > 0 and p\.alert_at is null/.test(av))
+      falla(G, A, 0, "el aviso a los Admins por lo sin explicar: una vez por pasada (unaVez), marcado solo si quedó a todos; sin ningún Admin activo, lanza y se reintenta");
+    // (3) La base.
+    const md = readdirSync(DM).filter((y) => y.endsWith(".sql")).map((y) => readFileSync(`${DM}/${y}`, "utf8")).join("\n");
+    const defP = /create table if not exists media_orphan_passes \(([\s\S]*?)\n\);/.exec(md)?.[1] ?? "", defO = /create table if not exists media_orphans \(([\s\S]*?)\n\);/.exec(md)?.[1] ?? "";
+    if (!defP || !/\n\s*after_key\s+text/.test(defP) || !/\n\s*prefix\s+text not null/.test(defP) || !/create unique index if not exists media_orphan_passes_abierta_idx on media_orphan_passes \(\(true\)\) where finished_at is null;/.test(md))
+      falla(G, DM, 0, "media_orphan_passes: la pasada con su cursor (prefix, after_key) y una sola abierta (índice único parcial)");
+    if (!defO || !/\n\s*key\s+text not null unique/.test(defO) || /references users|\buser_id\b|\brun_id\b|\bmedia_id\b/.test(defO.replace(/--.*$/gm, "")))
+      falla(G, DM, 0, "media_orphans: un registro por llave del almacén, sin nada que apunte a una persona (ni users, ni su corrida, ni su foto)");
+    const ixM = indicesMigraciones(DM).get("media") ?? [], ixD = indicesMigraciones(DM).get("media_deletions") ?? [];
+    if (!ixM.some((i) => i.cols.join(",") === "url" && i.pred === "url like '/medios/%' and strpos(url, id::text) = 0"))
+      falla(G, DM, 0, "media: el índice de las copias por su url (where url like '/medios/%' and strpos(url, id::text) = 0, el MISMO predicado de filasDe): sin él, cada página leería media entera");
+    if (!ixD.some((i) => i.cols.join(",") === "media_id" && i.pred === "media_id is not null") || !ixD.some((i) => i.cols.join(",") === "url" && i.pred === null))
+      falla(G, DM, 0, "media_deletions: los índices por media_id y por url (las tandas del barrido de huérfanas)");
+    const cfg = catalogoConfig(), mg = cfg.find((x) => x.k === "huerfanas_margen_min");
+    if (!cfg.some((x) => x.k === "huerfanas_tope_vuelta") || !mg || mg.a < 60)
+      falla(G, DM, 0, "Configuración › Retención: huerfanas_tope_vuelta y huerfanas_margen_min (el margen, una hora como mínimo: un archivo a mitad de una subida no tiene fila todavía)");
+    if (!/\('almacen_sin_explicar', 'mod', null, false, 'nunca',/.test(md)) falla(G, DM, 0, "la plantilla del aviso al equipo (almacen_sin_explicar), sin SMS");
+    // (4) Sistema › Salud.
+    if (!/import\("\.\.\/almacen-huerfanas"\)\.then\(\(x\) => x\.huerfanasAdmin\(\)\)/.test(sinComent(SL)) || !/huerfanas: hu,/.test(sinComent(SL)))
+      falla(G, SL, 0, "saludAdmin lee el barrido de huérfanas (huerfanasAdmin) para Sistema › Salud");
+    const ss = sinComent(SS);
+    if (!ss.includes('E2("ALMACÉN DE FOTOS · ARCHIVOS SIN SU FOTO", "PHOTO STORAGE · FILES WITHOUT THEIR PHOTO")') || !['key: "huerf-sacados"', 'key: "huerf-sin"', 'key: "huerf-vuelta"'].every((k) => ss.includes(k)))
+      falla(G, SS, 0, "Sistema › Salud muestra el barrido de huérfanas: cuántos sacó, cuántos quedan sin explicar y la última vuelta");
+    // (5) Las pruebas.
+    const e = existsSync("pruebas/e2e/huerf9b.cjs") ? readFileSync("pruebas/e2e/huerf9b.cjs", "utf8") : "";
+    for (const k of ["ListObjectsV2 por páginas con continuation-token", "desde una llave con start-after", "viva por su copia", "caso (a): la variante del ancho", "caso (b): la variante que guardarVariantes dejó",
+      "la que espera su purga (media_deletions sin hecha) no la toca", "demasiado nueva (10 min, margen 60): no se toca", "desconocida (ninguna fila con su nombre): NO se borra", "el cursor sigue en la vuelta siguiente",
+      "el aviso a los Admins sale UNA vez por pasada", "por tandas contra índices: una vuelta con 200 archivos vivos", "contra Garage: listó", "la pasada siguiente no empieza antes de una hora"])
+      if (!e.includes(k)) falla(G, "pruebas/e2e/huerf9b.cjs", 0, `la prueba del barrido de huérfanas no comprueba «${k}…»`);
+    const d9 = existsSync("pruebas/e2e/datos9d.cjs") ? readFileSync("pruebas/e2e/datos9d.cjs", "utf8") : "";
+    for (const k of ["Sistema › Salud: el barrido de huérfanas del almacén", "Barrido del almacén · edad mínima para sacar un archivo"])
+      if (!d9.includes(k)) falla(G, "pruebas/e2e/datos9d.cjs", 0, `la prueba de punta a punta (servidor, 390/1360) no comprueba «${k}…»`);
+  },
+
   /* 29 nov · telefonoDeLaFusionada (LAUNCH 9b «Fusión 0244: lo que dejó la tercera revisión de Fable», M4). Lo que se guarda por el teléfono de una
      cuenta (otp_codes, rol «telefono» del mapa) la purga lo borra por su teléfono; la fusión vacía el de la cuenta que se va y no lo anota en ningún
      sitio (guardarlo en account_merges, solo de inserción, lo dejaría para siempre; y el número pudo pasar a otra persona). Lo que la cubre es la
