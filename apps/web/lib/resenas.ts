@@ -142,7 +142,7 @@ export async function resumenResenas(negocio: string, userId: string | null, mie
       where b.id = $1 and b.status = 'active'`, [negocio])).rows[0];
   if (!b) return null;
   const sp = b.cat === "NEG-SALUD" ? "salud" : b.cat === "NEG-PRO" ? "pro" : b.cat === "NEG-MERC" ? "merc" : b.cat === "NEG-TIENDA" ? "tienda" : b.cat === "NEG-FIESTA" ? "fiesta" : b.cat === "NEG-TRANS" ? "trans" : b.cat === "NEG-NOCHE" ? "noche" : b.cat === "NEG-EDU" ? "edu" : b.cat === "NEG-NINOS" ? "ninos" : b.cat === "NEG-DEPORTE" ? "dep" : b.cat === "NEG-FE" ? "fe" : b.cat === "NEG-INMUEBLE" ? "inm" : b.cat === "NEG-DEALER" ? "dealer" : null;
-  const [cifras, asp, top, mia, dest, op, aspSP] = await Promise.all([
+  const [cifras, asp, top, mia, dest, op, aspSP, propio] = await Promise.all([
     db().query<{ n: number; avg: number | null; s5: number; s4: number; s3: number; s2: number; s1: number; ver: number }>(
       // nosemgrep: tolatino-sql-con-texto-interpolado — fm = DE_MIEMBRO(): solo un uuid que pasó /^[0-9a-f-]{36}$/ (no cabe una comilla)
       `select count(*)::int as n, round(avg(stars)::numeric, 1)::float as avg, count(*) filter (where stars = 5)::int as s5, count(*) filter (where stars = 4)::int as s4,
@@ -263,9 +263,9 @@ export async function resumenResenas(negocio: string, userId: string | null, mie
               ${PCT("fecha", "answers->>'fecha' = 'a'", "answers ? 'fecha'")},
               ${PCT("trato", "(answers->>'trato')::int = 1", "answers ? 'trato'")}
          from reviews where business_id = $1 and status = 'visible' and created_at > now() - interval '365 days'${fm}`, [negocio]) : null,
+    esDelNegocio(db(), negocio, userId), // del negocio: la ficha no le ofrece escribir reseña (a la vez que lo demás, sin otra vuelta a la base)
   ]);
   const c = cifras.rows[0]!, a = asp.rows[0]!, m0 = mia?.rows[0], mine = m0?.visible ? tarjeta(m0) : null, tengo = !!m0;
-  const propio = await esDelNegocio(db(), negocio, userId); // del negocio: la ficha no le ofrece escribir reseña
   const n = c.n, pct = (k: number) => (n ? Math.round((100 * k) / n) : 0);
   const destacadas = (mine && mine.stars ? [mine] : []).concat(dest.rows.map(tarjeta)).slice(0, b.pro ? 2 : 3);
   return {
