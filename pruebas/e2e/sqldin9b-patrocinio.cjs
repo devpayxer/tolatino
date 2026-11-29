@@ -119,6 +119,10 @@ const auditadas = (accion, e) => n1(`select count(*)::int as n from audit_entrie
   try {
     const u = (await q1(`insert into users (phone, first_name, last_name) values ($1, 'Prueba', 'Sql9b') returning id::text`, [await tel()])).id;
     const neg = async (s) => (await q1(`insert into businesses (id, city_id, category_id, name, status) values ($1, $2, 'NEG-FOOD', $3, 'active') returning id`, [`p9b-${hex()}-${s}`, CI, `Prueba sql9b pat ${s}`])).id;
+    // 29 nov · Lo que dejó vivo una corrida anterior que se cortó (p. ej. la renovación que el flujo creó, renewed_from, sin llegar a anotarse para limpiar)
+    // ocupa puestos de Eventos en la ciudad de la prueba en las fechas de las renovaciones de esta: se termina antes de empezar (solo negocios de esta prueba).
+    await db.query(`update event_sponsorships set status = 'terminado', end_kind = 'admin', end_reason = 'Prueba sql9b (de una corrida anterior)', ended_at = now(), auto_renew = false
+                     where business_id like 'p9b-%' and status in ('activo', 'reservado')`);
     const b = await neg('a'), otro = await neg('b');
     const pm = `pm_fake_s9bp_${hex()}`;
     await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp, is_default, simulated) values ($1, $2, 'visa', '4242', '12/30', true, true)`, [u, pm]);
@@ -185,6 +189,8 @@ const auditadas = (accion, e) => n1(`select count(*)::int as n from audit_entrie
     // ── 3 · 3-D Secure en la renovación sola (29 nov, LAUNCH 9q «La renovación sola de un patrocinio», 0247) ──
     console.log('3 · La renovación sola de un patrocinio de evento que el banco pide autenticar: espera a quien la paga, con su aviso; confirmada se renueva; vencida no');
     {
+      // Los de las secciones 1 y 2 que siguen vivos ya no hacen falta y ocupan puestos de Eventos en la ciudad (también en las fechas de las renovaciones).
+      await db.query(`update event_sponsorships set status = 'terminado', end_kind = 'admin', end_reason = 'Prueba sql9b', ended_at = now(), auto_renew = false where id = any($1::bigint[]) and status in ('activo', 'reservado')`, [vivos]);
       const verif = (pi) => q1(`select kind, status as st, business_id as biz, user_id::text as uid, base_idem as base, operation_id as op from payment_actions where pi = $1`, [pi]);
       const intE = (id) => q1(`select status as st, last_error as err, stripe_pi as pi, detail from offsession_charges where kind = 'patrocinio_evento' and ref_id = $1 order by id desc limit 1`, [String(id)]);
       const aLaVez = (ci, id) => n1(`select patrocinio_evt_a_la_vez($1, now(), now() + interval '1 day', null) - patrocinio_evt_a_la_vez($1, now(), now() + interval '1 day', $2::bigint) as n`, [ci, id]);
@@ -231,6 +237,56 @@ const auditadas = (accion, e) => n1(`select count(*)::int as n from audit_entrie
         const r = await PE.renovarSoloEvento(b, T.e, u, T.id, false), I = await intE(T.id);
         ok(r.ok && /no se cobró nada/.test(r.msg?.es ?? '') && (await pat(T.id)).st === 'terminado' && (await pat(T.id)).nota === PA.RENOV_APAGADA.es && I.err === 'patrocinio_no_renueva' && P.liberadas.includes(pi) && await aLaVez('hzl', T.id) === 0,
           `«No renovar» la cierra en el acto: no se cobró nada y el puesto de Hazleton queda libre («${r.msg?.es}»)`);
+      }
+      // ── Revisión de Fable de 61f4aba (29 nov) ──
+      const ints = (id) => n1(`select count(*)::int as n from offsession_charges where kind = 'patrocinio_evento' and ref_id = $1`, [String(id)]);
+      {
+        // (1) El proceso se corta justo después de rechazar la renovación (vencida) y antes de terminar el patrocinio: la vuelta siguiente del barrido lo termina con
+        // ESE motivo y su aviso; nunca anota otra intención ni cobra (antes la cobraba fuera de sesión).
+        const T = await patEvento(b, u, pm, { vencido: true }), pi = await espera(T), idem = `pat-evento-renov-${T.id}`;
+        await db.query(`update payment_actions set expires_at = now() - interval '1 minute' where pi = $1`, [pi]);
+        const rs = CF.rechazarSinCobro;
+        CF.rechazarSinCobro = async (...a) => { const r = await rs(...a); if (r) throw new Error('el proceso se cortó antes de terminar el patrocinio'); return r; };
+        try { await PA.trasVerificacionPat(pi); } catch { /* se cortó */ } finally { CF.rechazarSinCobro = rs; }
+        const t0 = await pat(T.id), I0 = await intE(T.id);
+        ok(t0.st === 'activo' && I0.st === 'failed' && I0.err === 'patrocinio_sin_verificar' && await ints(T.id) === 1, 'evento · corte: la renovación quedó rechazada sin cobro y el patrocinio sigue vivo y vencido');
+        const n0 = avisados.length, c0 = P.cobrosCon(idem);
+        P.para = idem; P.plan = ['ok', 'ok'];
+        await PE.barrerPatrociniosEventos(); await PE.barrerPatrociniosEventos();
+        P.plan = [];
+        const t = await pat(T.id), av = avisados.slice(n0).filter((a) => a[2] === 'biz_patevt_no_renovo' && a[1] === b);
+        ok(t.st === 'terminado' && t.nota === PA.RENOV_VENCIDA.es && await ints(T.id) === 1 && P.cobrosCon(idem) === c0 && av.length === 1 && av[0][3].motivo.es === PA.RENOV_VENCIDA.es && av[0][3].motivo.en === PA.RENOV_VENCIDA.en,
+          `… la vuelta siguiente lo termina con ese motivo y su aviso, una vez («${PA.RENOV_VENCIDA.es}»): ni otra intención ni cobro`);
+      }
+      {
+        // (3) El evento deja de verse mientras la renovación espera al banco: antes el barrido pausaba un patrocinio ya vencido (aviso «en pausa») y la siguiente mirada
+        // cerraba la renovación diciendo «apagaste la renovación». Ahora no se pausa y se cierra sin cobrar, con su motivo.
+        const T = await patEvento(b, u, pm, { vencido: true }), pi = await espera(T);
+        await db.query(`update event_dates set listable = false where event_id = $1::bigint`, [T.e]);
+        const n0 = avisados.length;
+        await PE.barrerPatrociniosEventos();
+        const pz = await q1(`select paused_at is not null as p from event_sponsorships where id = $1::bigint`, [T.id]);
+        ok(!pz.p && !avisados.slice(n0).some((a) => a[2] === 'biz_patevt_pausa' && a[1] === b) && (await intE(T.id)).st === 'pending', 'evento oculto con la renovación esperando al banco: el barrido no lo pausa (ni avisa «en pausa»); la renovación sigue en camino');
+        await PE.renovacionConsultadaEvt(T.id);
+        const t = await pat(T.id), I = await intE(T.id), av = avisados.slice(n0).filter((a) => a[2] === 'biz_patevt_no_renovo' && a[1] === b), f = await fila(T.id), A = await adm(T.id);
+        ok(t.st === 'terminado' && t.nota === PA.RENOV_EVT_NO_SIGUE.es && I.err === 'patrocinio_no_sigue' && P.liberadas.includes(pi) && av.length === 1 && av[0][3].motivo.en === PA.RENOV_EVT_NO_SIGUE.en
+          && f.renovNo === 'no_sigue' && A?.banco === 'no_sigue' && !(await q1(`select 1 as x from event_sponsorships where renewed_from = $1::bigint`, [T.id])),
+          `… la siguiente mirada la cierra sin cobrar (su intento cancelado) y lo dice así: «${PA.RENOV_EVT_NO_SIGUE.es}» (ES/EN; el panel y el Super Admin también)`);
+      }
+      {
+        // (3) Confirmada justo cuando el evento dejó de verse: el cobro salió y la base no deja aplicarlo (patrocinio_evt_evento): antes el error volvía en cada
+        // vuelta con el cobro hecho; ahora termina con su motivo y el equipo de dinero decide (offsession_unapplied, una vez).
+        const T = await patEvento(b, u, pm, { vencido: true }), pi = await espera(T);
+        await db.query(`update event_dates set listable = false where event_id = $1::bigint`, [T.e]);
+        P.abiertos.set(pi, 'succeeded');
+        await db.query(`update payment_actions set status = 'verificada' where pi = $1 and status = 'pendiente'`, [pi]);
+        const n0 = avisados.length;
+        await PA.trasVerificacionPat(pi); await PA.trasVerificacionPat(pi); await PE.renovacionConsultadaEvt(T.id);
+        const t = await pat(T.id), I = await intE(T.id), av = avisados.slice(n0).filter((a) => a[2] === 'biz_patevt_no_renovo' && a[1] === b);
+        const al = await q1(`select count(*)::int as n, min(detail->>'es') as es from money_alerts where kind = 'offsession_unapplied' and subject_id = $1`, [`pat-evento-renov-${T.id}`]);
+        ok(t.st === 'terminado' && t.nota === PA.EVT_NO_APLICA.es && I.st === 'done' && I.pi === pi && al.n === 1 && al.es.includes('el evento ya no estaba publicado') && av.length === 1 && av[0][3].motivo.en === PA.EVT_NO_APLICA.en
+          && !(await q1(`select 1 as x from event_sponsorships where renewed_from = $1::bigint`, [T.id])) && await n1(`select count(*)::int as n from sponsorship_payments where pi = $1`, [pi]) === 0,
+          `confirmada con el evento ya oculto: no se aplica, termina con su motivo («${PA.EVT_NO_APLICA.es}») y UNA alerta sin aplicar; otra pasada no hace nada más`);
       }
     }
   } catch (e) { fallas++; console.log('  ✗ excepción:', e && e.stack || e); }

@@ -90,9 +90,11 @@ export async function tarjetaDe(userId: string, pm: string) {
 
 /* `ref`: fuera de sesión, el patrocinio que se renueva (la intención del cobro es suya: offsession_charges, lib/cobro-fuera.ts).
    29 nov (0247) · periodo: fuera de sesión, el período que cobra la renovación (va en el detalle de la intención: con él, la renovación en camino guarda su
-   puesto en esas fechas, patrocinio_a_la_vez). forzar: el patrocinio ya no la espera (la renovación se apagó): si espera al banco, no se sigue esperando. */
+   puesto en esas fechas, patrocinio_a_la_vez). forzar: el patrocinio ya no la espera (la renovación se apagó): si espera al banco, no se sigue esperando.
+   29 nov (revisión de Fable de 61f4aba) · forzar dice por qué: «apagada» (se apagó «Renovar») o «no_sigue» (el negocio o el evento dejó de estar publicado):
+   cada uno con su motivo (antes los dos decían «apagaste la renovación»). */
 export type Cobro = { kind: "negocio" | "evento"; negocio: string; ciudad: string; payer: string; pm: string; centavos: number; idem: string; razon: "compra" | "renovacion"; meta: Record<string, string>; enSesion?: boolean; ref?: string;
-  periodo?: { desde: string; hasta: string }; forzar?: boolean };
+  periodo?: { desde: string; hasta: string }; forzar?: false | "apagada" | "no_sigue" };
 /* intencion/idem/centavos: fuera de sesión, la intención anotada (quien llama la cierra con marcarHecho en su transacción y anota el pago con ESA llave y
    ESE monto). enCamino: Stripe no contestó; nada cambia (ni se termina el patrocinio ni se avisa) y el barrido la termina con la misma llave.
    29 nov (0247) · espera: el banco pide que quien pagó el patrocinio confirme la renovación (su verificación, viva): nada cambia todavía (ni termina ni «no se
@@ -105,6 +107,26 @@ export type Cobrado = { ok: true; pi: string; marca: string | null; l4: string |
 export const RENOV_VENCIDA: Bi = { es: "no se confirmó con tu banco a tiempo y no se cobró nada", en: "it was not confirmed with your bank in time and nothing was charged" };
 export const RENOV_BANCO_NO: Bi = { es: "tu banco no confirmó el cobro y no se cobró nada", en: "your bank did not confirm the charge and nothing was charged" };
 export const RENOV_APAGADA: Bi = { es: "apagaste la renovación antes de confirmarla con tu banco y no se cobró nada", en: "you turned off the renewal before confirming it with your bank and nothing was charged" };
+/* 29 nov (revisión de Fable de 61f4aba) · Cuando lo que se renovaba dejó de estar publicado mientras esperaba al banco (el patrocinio de un evento no se puede
+   aplicar a un evento que no se ve: la base no lo deja). */
+export const RENOV_NEG_NO_SIGUE: Bi = { es: "tu negocio dejó de estar publicado antes de que se confirmara con tu banco y no se cobró nada", en: "your business stopped being published before it was confirmed with your bank and nothing was charged" };
+export const RENOV_EVT_NO_SIGUE: Bi = { es: "tu evento dejó de estar publicado antes de que se confirmara con tu banco y no se cobró nada", en: "your event stopped being published before it was confirmed with your bank and nothing was charged" };
+/* 29 nov (revisión de Fable de 61f4aba (1)) · Lo que dice «no se renovó» por el motivo con que se rechazó la intención de la renovación (sin cobro). Lo usan cobrar
+   (en el acto) y el vencimiento que llega después de un corte (renovRechazada). */
+export const RENOV_RECHAZO = ["patrocinio_sin_verificar", "patrocinio_banco_no", "patrocinio_no_renueva", "patrocinio_no_sigue"] as const;
+export const motivoRechazo = (err: string | null | undefined, kind: "negocio" | "evento"): Bi | null => err === "patrocinio_sin_verificar" ? RENOV_VENCIDA : err === "patrocinio_banco_no" ? RENOV_BANCO_NO
+  : err === "patrocinio_no_renueva" ? RENOV_APAGADA : err === "patrocinio_no_sigue" ? (kind === "evento" ? RENOV_EVT_NO_SIGUE : RENOV_NEG_NO_SIGUE) : null;
+/* 29 nov (revisión de Fable de 61f4aba (1)) · La última renovación de este patrocinio ya quedó rechazada sin cobro (no se confirmó con el banco, el banco no la
+   confirmó, se apagó «Renovar» o dejó de estar publicado mientras esperaba): su motivo; si no, null. cobrar cierra la verificación y rechaza la intención en
+   sus propias conexiones y el patrocinio termina después, en la transacción del vencimiento: si el proceso se cortaba en medio, el patrocinio seguía vivo y
+   vencido sin intención en camino, y la vuelta siguiente anotaba OTRA y cobraba fuera de sesión (sin preguntar, si esta vez el banco no pedía autenticar) lo
+   que el dueño dejó vencer, y el «no se renovó» no salía nunca. Ahora el vencimiento termina con ESE motivo y su aviso. Por la llave de las intenciones del
+   objeto (offsession_charges_objeto_idx). */
+export async function renovRechazada(c: PoolClient, kind: "negocio" | "evento", id: string): Promise<Bi | null> {
+  const u = (await c.query<{ st: string; err: string | null }>(`select status as st, last_error as err from offsession_charges where kind = $1 and ref_id = $2 order by id desc limit 1`,
+    [kind === "evento" ? "patrocinio_evento" : "patrocinio_negocio", id])).rows[0];
+  return u?.st === "failed" ? motivoRechazo(u.err, kind) : null;
+}
 const RENOV_ESPERA: Bi = { es: "Tu banco pide confirmar la renovación: se le mandó el aviso con el enlace a quien pagó el patrocinio.", en: "Your bank asks to confirm the renewal: whoever paid for the sponsorship got the notice with the link." };
 /* 0247 · Comprar otro en las fechas que ya cubre la renovación en camino del mismo patrocinio sería cobrar dos veces: el servidor no deja, y dice por qué. */
 export const RENOV_BANCO_COMPRA: Bi = { es: "Tu patrocinio se está renovando en esas fechas y el banco espera que quien lo pagó confirme el cobro. Confírmalo con «Confirmar con mi banco», o apaga «Renovar» para que no se cobre y después compra otro.",
@@ -160,10 +182,10 @@ export async function cobrar(x: Cobro): Promise<Cobrado> {
     await CF.cerrarVerif(VC.pi, q.e === "hecho");
     if (q.e === "no") {
       // Una vez: quien rechaza la intención (where status = 'pending'). Si otra llegada la cerró, lo que dejó: hecha (se renueva con ese cobro) o rechazada.
-      await CF.rechazarSinCobro(a.id, x.forzar ? "patrocinio_no_renueva" : VC.st === "fallo" ? "patrocinio_banco_no" : "patrocinio_sin_verificar");
+      await CF.rechazarSinCobro(a.id, x.forzar === "no_sigue" ? "patrocinio_no_sigue" : x.forzar ? "patrocinio_no_renueva" : VC.st === "fallo" ? "patrocinio_banco_no" : "patrocinio_sin_verificar");
       const b = await CF.intencion(a.id);
       if (b?.st === "done" && b.pi) return { ok: true, pi: b.pi, marca: t?.marca ?? null, l4: t?.l4 ?? null, retenido: false, intencion: a.id, idem: a.idem, centavos: a.monto };
-      return { ok: false, sinVerificar: true, msg: b?.err === "patrocinio_no_renueva" ? RENOV_APAGADA : b?.err === "patrocinio_banco_no" ? RENOV_BANCO_NO : RENOV_VENCIDA };
+      return { ok: false, sinVerificar: true, msg: motivoRechazo(b?.err, x.kind) ?? RENOV_VENCIDA };
     }
     return { ok: true, pi: q.pi, marca: q.marca ?? t?.marca ?? null, l4: q.l4 ?? t?.l4 ?? null, retenido: false, intencion: a.id, idem: a.idem, centavos: a.monto };
   }
@@ -194,7 +216,8 @@ export async function esperaRenovacion(kind: "negocio" | "evento", x: { id: stri
         : (await db().query<{ negocio: string; donde: string; donde_en: string; tz: string }>(
           `select b.name as negocio, (c.name->>'es') || ' · ' || ci.name as donde, coalesce(nullif(c.name->>'en', ''), c.name->>'es') || ' · ' || ci.name as donde_en, ci.timezone as tz
              from businesses b join categories c on c.id = b.category_id join cities ci on ci.id = b.city_id where b.id = $1`, [x.negocio])).rows[0];
-      if (!d) return false;
+      // 29 nov (revisión de Fable de 61f4aba (2)) · Sin el negocio o el evento no se puede armar: no es un intento (nunca quedaría); su marca y la alerta.
+      if (!d) return "sin_objeto" as const;
       const fh = (l: string) => new Intl.DateTimeFormat(l, { timeZone: d.tz, day: "numeric", month: "short" }).format(new Date(e.hasta)).replace(/\./g, "");
       const v = { monto: money(e.monto), horas: CF.horasDe(e.vence), hasta: { es: fh("es-US"), en: fh("en-US") },
         ...("titulo" in d ? { evento: d.titulo } : { negocio: d.negocio, donde: { es: d.donde, en: d.donde_en } }) };
@@ -781,10 +804,12 @@ export type FilaPat = { id: string; estado: "reservado" | "activo" | "terminado"
    confirme con su banco (su verificación viva: el enlace, cuánto, hasta cuándo puede, el período que cobra y si es la persona del panel); renovNo = no se
    renovó porque no se confirmó («vencida»: a tiempo; «banco_no»: su banco no la confirmó; «apagada»: se apagó «Renovar» mientras esperaba). Lo mismo en el
    Super Admin (RENOV_ADMIN_SQL). */
-export type RenovPanel = { banco: { pi: string; monto: number; vence: string; hasta: string | null; mio: boolean } | null; renovNo: "vencida" | "banco_no" | "apagada" | null };
-const RENOV_NO_SQL = (kind: "patrocinio_negocio" | "patrocinio_evento") => `(select case q.last_error when 'patrocinio_sin_verificar' then 'vencida' when 'patrocinio_banco_no' then 'banco_no' when 'patrocinio_no_renueva' then 'apagada' end
+/* 29 nov (revisión de Fable de 61f4aba) · Y «no_sigue»: dejó de estar publicado mientras esperaba al banco. */
+export type RenovPanel = { banco: { pi: string; monto: number; vence: string; hasta: string | null; mio: boolean } | null; renovNo: "vencida" | "banco_no" | "apagada" | "no_sigue" | null };
+const RENOV_NO_SQL = (kind: "patrocinio_negocio" | "patrocinio_evento") => `(select case q.last_error when 'patrocinio_sin_verificar' then 'vencida' when 'patrocinio_banco_no' then 'banco_no' when 'patrocinio_no_renueva' then 'apagada'
+                                                                                                    when 'patrocinio_no_sigue' then 'no_sigue' end
      from offsession_charges q where q.payer_user_id = s.payer_user_id and q.kind = '${kind}' and q.ref_id = s.id::text and q.status = 'failed'
-      and q.last_error in ('patrocinio_sin_verificar', 'patrocinio_banco_no', 'patrocinio_no_renueva') order by q.id desc limit 1)`;
+      and q.last_error in ('patrocinio_sin_verificar', 'patrocinio_banco_no', 'patrocinio_no_renueva', 'patrocinio_no_sigue') order by q.id desc limit 1)`;
 export const RENOV_PANEL_SQL = (kind: "patrocinio_negocio" | "patrocinio_evento", uid: string) => `(select json_build_object('pi', pa.pi, 'monto', pa.amount_cents,
       'vence', to_char(pa.expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'hasta', q.detail->>'hasta', 'mio', pa.user_id = ${uid})
      from offsession_charges q join payment_actions pa on pa.base_idem = q.idem_key || '-cobro'
@@ -915,7 +940,10 @@ const YA_COBRADA: Bi = { es: "la renovación ya estaba cobrada y no se aplicó: 
 export const YA_TIENE: Bi = { es: "ya tenías otro patrocinio en esas fechas y no se cobró nada", en: "you already had another sponsorship on those dates and nothing was charged" };
 /* 0247 · La base no dejó la renovación: no cabe, se cruza con otro del mismo, o ya hay una renovación de este (sponsorships_una_renovacion): el cobro ya salió y
    no se aplica (lo decide el equipo de dinero), nunca un error en cada vuelta. */
-export const noCabe = (e: unknown) => !!errorDePuestos(e) || /_una_renovacion/.test(String((e as Error)?.message ?? ""));
+/* 29 nov (revisión de Fable de 61f4aba (3)) · También el evento que ya no está publicado (patrocinio_evt_evento: la base no deja un patrocinio de evento sobre un
+   evento que no se ve): la renovación confirmada mientras el evento estaba oculto no se aplica; antes el error volvía en cada vuelta con el cobro hecho. */
+export const noCabe = (e: unknown) => !!errorDePuestos(e) || /_una_renovacion|patrocinio_evt_evento/.test(String((e as Error)?.message ?? ""));
+export const EVT_NO_APLICA: Bi = { es: "tu evento dejó de estar publicado y lo cobrado no se aplicó: lo revisa To'Latino", en: "your event stopped being published and what was charged was not applied: To'Latino reviews it" };
 type Vencido = { r: "renovado" | "termino"; negocio: string; tpl: string; v: { hasta?: string; monto?: string; tarjeta?: string; motivo?: string | Bi }; /* 0247 · sin aviso (su renovación ya estaba comprada) */ callar?: true };
 async function vencerUno(id: string): Promise<Vencido | null> {
   return tx(async (c) => {
@@ -932,6 +960,10 @@ async function vencerUno(id: string): Promise<Vencido | null> {
     // puesto ni la tarjeta (Stripe pudo cobrarla); una anotada que nunca salió se suelta si ya no aplica.
     const CF = await import("./cobro-fuera");
     const camino = await CF.enCamino("patrocinio_negocio", id), mandada = !!camino?.enviada;
+    // 29 nov (revisión de Fable de 61f4aba (1)) · Su renovación ya se rechazó sin cobro y el proceso se cortó antes de terminarlo: termina con ESE motivo y su
+    // aviso; nunca otra intención (sería cobrar sin preguntar lo que el dueño dejó vencer).
+    const rechazo = camino ? null : await renovRechazada(c, "negocio", id);
+    if (rechazo) { await terminar(rechazo); return { r: "termino", negocio: s.business_id, tpl: "biz_patrocinio_no_renovo", v: { motivo: rechazo } }; }
     if (!s.auto_renew || !s.card_pm || !s.b_on) {
       if (!mandada) {
         if (camino) await CF.soltarSinMandar(camino.id, "no_renueva");
@@ -966,7 +998,7 @@ async function vencerUno(id: string): Promise<Vencido | null> {
       const cobro: Cobro = { kind: "negocio", negocio: s.business_id, ciudad: s.city_id, payer: s.payer_user_id, pm: tarjeta!.pm, centavos: aCobrar, idem, razon: "renovacion", meta: { business_id: s.business_id, category_id: s.category_id }, ref: id };
       // 0247 · Con su período (la renovación en camino guarda su puesto) y, si la renovación se apagó o el negocio ya no está publicado mientras esperaba al
       // banco, sin seguir esperando (forzar: su intento se cancela; si ya la habían confirmado, se renueva con ese cobro).
-      const p = await cobrar({ ...cobro, periodo: { desde: f.a, hasta: f.b }, forzar: !s.auto_renew || !s.b_on });
+      const p = await cobrar({ ...cobro, periodo: { desde: f.a, hasta: f.b }, forzar: !s.auto_renew ? "apagada" : !s.b_on ? "no_sigue" : false });
       // Stripe no contestó: nada cambia (el patrocinio no termina ni se avisa); el próximo paso del barrido la termina con la misma llave.
       if (!p.ok && p.enCamino) return null;
       // 0247 · El banco pide que quien pagó el patrocinio confirme la renovación: nada cambia todavía (ni termina ni «no se renovó»: no cuenta como fallo y la
@@ -1023,7 +1055,7 @@ export type PatAdm = { id: string; kind: "negocio" | "evento"; negocio: string; 
   devuelto: number; aDevolver: number; pausado: boolean;
   /* 0247 · Su renovación y el banco de quien la paga (RENOV_ADMIN_SQL): «pendiente» (espera que la confirme), «vencida», «banco_no» o «apagada» (no se
      renovó porque no se confirmó; no se cobró nada). */
-  banco: "pendiente" | "vencida" | "banco_no" | "apagada" | null };
+  banco: "pendiente" | "vencida" | "banco_no" | "apagada" | "no_sigue" | null };
 export async function patrociniosAdmin(ciudades: string[], ciudad: string | null, lang: "es" | "en", desde: string | null, estado: "vivos" | "terminados" | "todos" = "vivos"): Promise<{ filas: PatAdm[]; mas: string | null; activos: number; reservados: number }> {
   const cur = desde && /^\d{1,18}$/.test(desde) ? desde : null;
   const v: unknown[] = [ciudades, ciudad, lang];

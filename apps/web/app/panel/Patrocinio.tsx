@@ -80,7 +80,8 @@ export function renovBanco(c: Ctx, v: { id: string; banco: NonNullable<FilaPat["
 /* «No se renovó» con lo que pasó cuando esperaba al banco (renovNo, lo decide el servidor): para la lista de los que ya pasaron. */
 export const renovNoTxt = (E2: Ctx["E2"], k: FilaPat["renovNo"]) => k === "vencida" ? E2("no se renovó: no se confirmó con el banco a tiempo, no se cobró nada", "did not renew: not confirmed with the bank in time, nothing was charged")
   : k === "banco_no" ? E2("no se renovó: el banco no confirmó el cobro, no se cobró nada", "did not renew: the bank did not confirm the charge, nothing was charged")
-  : k === "apagada" ? E2("no se renovó: se apagó la renovación antes de confirmarla, no se cobró nada", "did not renew: the renewal was turned off before confirming it, nothing was charged") : null;
+  : k === "apagada" ? E2("no se renovó: se apagó la renovación antes de confirmarla, no se cobró nada", "did not renew: the renewal was turned off before confirming it, nothing was charged")
+  : k === "no_sigue" ? E2("no se renovó: dejó de estar publicado antes de confirmarla, no se cobró nada", "did not renew: it stopped being published before it was confirmed, nothing was charged") : null;
 
 export function patBloques(c: Ctx, x: PatData | undefined): Bloque[] {
   const { E2, es, ui, setUi, d } = c;

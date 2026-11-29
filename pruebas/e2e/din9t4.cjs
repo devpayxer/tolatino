@@ -2087,6 +2087,136 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
         `otro suyo en esas fechas: no se cobra y «no se renovó: ${PA.YA_TIENE.es}» (ES/EN)`);
       await db.query(`update sponsorships set status = 'terminado', end_kind = 'admin', end_reason = 'Prueba 9t4', ended_at = now(), auto_renew = false where id = $1::bigint`, [O]);
     }
+    // ── Revisión de Fable de 61f4aba (29 nov) ──
+    const intsZ = (id) => n1(`select count(*)::int as n from offsession_charges where kind = 'patrocinio_negocio' and ref_id = $1`, [String(id)]);
+    {
+      // (12) El proceso se corta justo después de rechazar la renovación sin cobro (cerrarVerif y rechazarSinCobro van en sus propias conexiones) y antes de que el
+      // vencimiento termine el patrocinio: quedaba vivo y vencido sin intención en camino, y la vuelta siguiente anotaba OTRA y la cobraba fuera de sesión (si el
+      // banco esta vez no pedía autenticar, se cobraba lo que el dueño dejó vencer) y el «no se renovó» no salía. Ahora termina con ESE motivo y su aviso.
+      for (const [cual, antes, err, M] of [
+        ['vencida', (S, pi) => vence(pi), 'patrocinio_sin_verificar', PA.RENOV_VENCIDA],
+        ['su banco no la confirmó', (S, pi) => db.query(`update payment_actions set status = 'fallo' where pi = $1 and status = 'pendiente'`, [pi]), 'patrocinio_banco_no', PA.RENOV_BANCO_NO],
+        ['«No renovar»', null, 'patrocinio_no_renueva', PA.RENOV_APAGADA]]) {
+        const S = await patZ(); const pi = await espera3ds(S);
+        const rs = CF.rechazarSinCobro;
+        CF.rechazarSinCobro = async (...a) => { const r = await rs(...a); if (a[0] && r) throw new Error('el proceso se cortó antes de terminar el patrocinio'); return r; };
+        try { if (antes) { await antes(S, pi); await PA.trasVerificacionPat(pi); } else await PA.renovarSolo(PZ.b, PZ.u, S.id, false); } catch { /* se cortó */ } finally { CF.rechazarSinCobro = rs; }
+        const s0 = await patS(S.id), I0 = await intZ(S.id);
+        ok(s0.st === 'activo' && !s0.nota && I0.st === 'failed' && I0.err === err && await intsZ(S.id) === 1, `corte (${cual}): la renovación quedó rechazada sin cobro y el patrocinio sigue vivo y vencido (lo que deja el corte)`);
+        const n0 = P.llamadas, a0 = avisados.length;
+        P.para = S.idem; P.plan = ['ok', 'ok'];
+        await PA.barrerPatrocinios(); await PA.barrerPatrocinios();
+        P.plan = [];
+        const s = await patS(S.id), av = avisados.slice(a0).filter((a) => a[1] === PZ.b && a[2] === 'biz_patrocinio_no_renovo');
+        ok(s.st === 'terminado' && s.nota === M.es && P.llamadas === n0 && await intsZ(S.id) === 1 && (await libroZ(S.idem)).n === 0 && !(await nuevosZ(S.id)).length && av.length === 1 && av[0][3].motivo.es === M.es && av[0][3].motivo.en === M.en,
+          `… la vuelta siguiente lo termina con ese motivo y su aviso, una vez («${M.es}»): ni otra intención ni cobro`);
+      }
+    }
+    // Un negocio y quien lo paga para cada caso de los avisos (no se cruzan con los de arriba).
+    const patNuevo = async () => {
+      const X = await datos('NEG-BELL');
+      await db.query(`update businesses set status = 'active' where id = $1`, [X.b]);
+      await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp) values ($1, $2, 'visa', '3184', '12/30')`, [X.u, X.pm]);
+      const id = (await crudo((k) => k.query(`insert into sponsorships (business_id, category_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id, card_pm, auto_renew)
+                                               values ($1, 'NEG-BELL', 'hzl', now() - interval '7 days 1 minute', now() - interval '1 minute', 'week', 'activo', 1500, $2, $3, true) returning id::text`, [X.b, X.u, X.pm]))).rows[0].id;
+      vivos.push(id);
+      return { ...X, id, idem: `pat-negocio-renov-${id}` };
+    };
+    const pa = (pi) => q1(`select notice_tries as n, notice_try_at is not null as at, notice_unsent_at is not null as fin, status as st from payment_actions where pi = $1`, [pi]);
+    const turno = (pi, min) => crudo((k) => k.query(`update payment_actions set notice_try_at = notice_try_at - make_interval(mins => $2::int) where pi = $1`, [pi, min]));
+    const alertaV = (pi) => q1(`select count(*)::int as n, min(detail->>'es') as es, min(detail->>'en') as en, min(id)::text as id from money_alerts where kind = 'notice_stuck' and subject_id = $1`, [`verifica:${pi}`]);
+    const marca = (pi) => n1(`select count(*)::int as n from notif_once where key = $1`, [`pat_verifica:${pi}`]);
+    {
+      // (13) El aviso con el enlace que no queda (avisar dice false): antes volvía en cada vuelta, delante de todo, las 12 h de la verificación. Ahora cada intento se
+      // cuenta, el siguiente espera su turno (AVISO_VERIF_ESPERA_MIN) y, gastados los reintentos, «ya no se manda» con UNA alerta del dinero; mientras tanto, la
+      // verificación se sigue mirando en Stripe por tiempo (no se queda atrás) y el patrocinio sigue esperando.
+      const X = await patNuevo();
+      const av0 = avisos.avisar; let intentos = 0;
+      avisos.avisar = async (u, t, v, o) => { if (u === X.u && t === 'biz_patrocinio_verify') { intentos++; return false; } return av0(u, t, v, o); };
+      try {
+        const pi = await espera3ds(X);
+        const p1 = await pa(pi);
+        ok(intentos === 1 && p1.n === 1 && p1.at && !p1.fin && await marca(pi) === 0 && (await patS(X.id)).st === 'activo', 'aviso que no queda: el intento se cuenta en la verificación (1, con su hora), sin marca; el patrocinio sigue esperando');
+        await atrasar('patrocinio_negocio', X.id, 3);
+        await CF.barrerCobrosFuera(); await CF.barrerCobrosFuera();
+        ok(intentos === 1, `las vueltas dentro de su espera (${CF.AVISO_VERIF_ESPERA_MIN[0]} min) no lo vuelven a intentar`);
+        // Le toca mirarla en Stripe por tiempo (su flujo pasa por verificacionNueva) y todavía no es su turno de aviso: se mira, el aviso no se intenta.
+        const mT = miradas(pi);
+        await db.query(`update payment_actions set stripe_checked_at = now() - make_interval(mins => $2::int) where pi = $1`, [pi, CF.MIRAR_BANCO_MIN + 1]);
+        await CF.barrerCobrosFuera();
+        ok(intentos === 1 && miradas(pi) === mT + 1 && (await pa(pi)).n === 1, 'le toca mirarla en Stripe por tiempo dentro de la espera del aviso: se mira una vez y el aviso no se intenta (verificacionNueva mira su turno)');
+        const esperas = CF.AVISO_VERIF_ESPERA_MIN;
+        for (let k = 0; k < esperas.length; k++) {
+          await turno(pi, esperas[k] + 1);
+          await CF.barrerCobrosFuera();
+        }
+        const p5 = await pa(pi), A = await alertaV(pi);
+        ok(intentos === esperas.length + 1 && p5.n === esperas.length + 1 && p5.fin && A.n === 1 && A.es.includes(`después de ${esperas.length + 1} intentos`) && A.es.includes('díselo tú') && A.en.includes(`after ${esperas.length + 1} attempts`),
+          `pasada cada espera, otro intento; el ${esperas.length + 1}.º que no queda: «ya no se manda» con UNA alerta notice_stuck verifica:<pi> (ES/EN: «${A.es?.slice(0, 70)}…»)`);
+        await turno(pi, 120);
+        const m0 = miradas(pi);
+        await db.query(`update payment_actions set stripe_checked_at = now() - make_interval(mins => $2::int) where pi = $1`, [pi, CF.MIRAR_BANCO_MIN + 1]);
+        await CF.barrerCobrosFuera(); await CF.barrerCobrosFuera();
+        ok(intentos === esperas.length + 1 && (await alertaV(pi)).n === 1 && miradas(pi) === m0 + 1 && (await pa(pi)).st === 'pendiente' && (await patS(X.id)).st === 'activo',
+          'después ya nadie lo intenta ni abre otra alerta; la verificación se sigue mirando en Stripe cuando le toca por tiempo (una vez) y el patrocinio sigue esperando');
+        await confirma(pi); await PA.trasVerificacionPat(pi);
+        const N = await nuevosZ(X.id); vivos.push(...N.map((x) => x.id));
+        await alertas.cerrarAlertasResueltas();
+        const nota = await q1(`select n.action, n.note from money_alert_notes n where n.alert_id = $1::bigint order by n.id desc limit 1`, [(await alertaV(pi)).id]);
+        ok(N.length === 1 && nota?.action === 'resuelta_sola' && /la verificación del banco ya se cerró/.test(nota.note), `confirmada después: se renueva y la alerta se cierra sola («${nota?.note?.slice(0, 60)}…»)`);
+        if (N.length) await db.query(`update sponsorships set status = 'terminado', end_kind = 'admin', end_reason = 'Prueba 9t4', ended_at = now(), auto_renew = false where id = any($1::bigint[])`, [N.map((x) => x.id)]);
+      } finally { avisos.avisar = av0; }
+      {
+        // El que no quedó una vez y en su turno sí: UN aviso, su marca, el intento contado se queda en 1 y ninguna alerta.
+        const Y = await patNuevo();
+        let falla = true;
+        avisos.avisar = async (u, t, v, o) => (u === Y.u && t === 'biz_patrocinio_verify' && falla ? false : av0(u, t, v, o));
+        try {
+          const pi = await espera3ds(Y);
+          falla = false;
+          await atrasar('patrocinio_negocio', Y.id, 3); await turno(pi, CF.AVISO_VERIF_ESPERA_MIN[0] + 1);
+          await CF.barrerCobrosFuera(); await CF.barrerCobrosFuera();
+          const p = await pa(pi);
+          ok(avU('biz_patrocinio_verify', Y.u).filter((a) => a[4].unaVez === `pat_verify:${pi}`).length === 1 && await marca(pi) === 1 && p.n === 1 && !p.fin && (await alertaV(pi)).n === 0,
+            'el que no quedó una vez y en su turno sí: UN aviso, su marca, el intento contado se queda en 1 y ninguna alerta');
+          await PA.renovarSolo(Y.b, Y.u, Y.id, false);
+        } finally { avisos.avisar = av0; }
+      }
+      {
+        // Lo que no se puede armar (el negocio o el evento ya no existe): no es un intento; deja su marca (sin decir que se mandó) y la alerta, una vez.
+        const Z = await patNuevo();
+        const vn = CF.verificacionNueva;
+        CF.verificacionNueva = async () => { throw new Error('el proceso se cortó antes del aviso'); };
+        let pi;
+        try { pi = await espera3ds(Z); } catch { pi = P.ult3ds; } finally { CF.verificacionNueva = vn; }
+        const V = await q1(`select to_char(expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as vence from payment_actions where pi = $1`, [pi]);
+        const a0 = avisados.length;
+        await PA.esperaRenovacion('evento', { id: Z.id, negocio: Z.b, ciudad: 'hzl', payer: Z.u, evento: '0' }, { pi, vence: V.vence, monto: 1500, hasta: new Date(Date.now() + 7 * 864e5).toISOString() });
+        await PA.esperaRenovacion('evento', { id: Z.id, negocio: Z.b, ciudad: 'hzl', payer: Z.u, evento: '0' }, { pi, vence: V.vence, monto: 1500, hasta: new Date(Date.now() + 7 * 864e5).toISOString() });
+        const A = await alertaV(pi), au = await q1(`select count(*)::int as n, bool_and((after->>'sin_aviso')::boolean) as sin, min(after->>'es') as es from audit_entries where action = 'patrocinio.verificacion_pedida' and after->>'pi' = $1`, [pi]);
+        ok(avisados.length === a0 && await marca(pi) === 1 && (await pa(pi)).n === 0 && A.n === 1 && A.es.includes('no se pudo armar') && A.en.includes('could not be built') && au.n === 1 && au.sin === true && /no se pudo armar/.test(au.es),
+          `el aviso que no se puede armar: sin aviso, su marca y su renglón en la auditoría (que dice que no se pudo armar), UNA alerta («${A.es?.slice(0, 60)}…»), ningún intento contado`);
+        await PA.renovarSolo(Z.b, Z.u, Z.id, false);
+      }
+      {
+        // La base: los intentos de uno en uno y su hora la pone ella; «ya no se manda» solo con el intento que lo cierra y una vez; al nacer, en cero.
+        const W = await patNuevo();
+        const pi = `pi_fake_9t4n_${crypto.randomBytes(6).toString('hex')}`;
+        const ins = await q1(`insert into payment_actions (pi, base_idem, idem, user_id, business_id, city_id, kind, amount_cents, pm, expires_at, notice_tries, notice_try_at, notice_unsent_at)
+          values ($1, $2, $3, $4::uuid, $5, 'hzl', 'patrocinio', 1500, $6, now() + interval '1 hour', 3, now(), now()) returning notice_tries as n, notice_try_at as at, notice_unsent_at as fin`, [pi, `p9t4n-${W.id}-cobro`, `p9t4n-${W.id}-${pi}`, W.u, W.b, W.pm]);
+        const falla = async (s) => { try { await db.query(s, [pi]); return null; } catch (e) { return String(e.message); } };
+        const e1 = await falla(`update payment_actions set notice_tries = notice_tries + 2 where pi = $1`), e2 = await falla(`update payment_actions set notice_try_at = now() - interval '1 day' where pi = $1`);
+        const e3 = await falla(`update payment_actions set notice_unsent_at = now() where pi = $1`);
+        await db.query(`update payment_actions set notice_tries = notice_tries + 1 where pi = $1`, [pi]);
+        await db.query(`update payment_actions set notice_tries = notice_tries + 1, notice_unsent_at = now() - interval '1 day' where pi = $1`, [pi]);
+        const p = await q1(`select notice_tries as n, notice_unsent_at > now() - interval '1 minute' as hoy from payment_actions where pi = $1`, [pi]);
+        const e4 = await falla(`update payment_actions set notice_tries = notice_tries + 1 where pi = $1`), e5 = await falla(`update payment_actions set notice_unsent_at = null where pi = $1`);
+        ok(ins.n === 0 && ins.at === null && ins.fin === null && /verificacion_aviso/.test(e1 ?? '') && /verificacion_aviso/.test(e2 ?? '') && /verificacion_aviso/.test(e3 ?? '') && p.n === 2 && p.hoy && /verificacion_aviso/.test(e4 ?? '') && /verificacion_aviso/.test(e5 ?? ''),
+          'la base: al nacer en cero; los intentos de uno en uno y su hora la pone ella; «ya no se manda» solo con el intento que lo cierra (con la hora de la base), una vez y final');
+        await db.query(`update payment_actions set status = 'fallo' where pi = $1`, [pi]);
+        await PA.renovarSolo(W.b, W.u, W.id, false);
+      }
+    }
   }
 
   // Los patrocinios de esta corrida dejan libre su puesto (la siguiente corrida cabe).

@@ -11060,7 +11060,7 @@ const guardianes = {
       // alerta seguía diciendo «no le llegó». El barrido de las alertas (cerrarAlertasResueltas) cierra también la tarjeta:<intención> de una renta cuya
       // intención está «done» (nunca la «unsent»: esa no salió), con la misma nota, una vez.
       const DA = "apps/web/lib/dinero-alertas.ts", da = existsSync(DA) ? sinComent(DA) : "", car = cuerpoFn(da, "cerrarAlertasResueltas");
-      if (!/union all select case when z\.card_ask = 'done' then 'tarjeta_hecha' else 'pending' end\s+from offsession_charges z where a\.kind in \('notice_stuck', 'hold_stuck'\) and a\.subject_id ~ '\^tarjeta:\[0-9\]\{1,18\}\$' and z\.id = split_part\(a\.subject_id, ':', 2\)::bigint and z\.kind = 'renta'\) o on true/.test(car)
+      if (!/union all select case when z\.card_ask = 'done' then 'tarjeta_hecha' else 'pending' end\s+from offsession_charges z where a\.kind in \('notice_stuck', 'hold_stuck'\) and a\.subject_id ~ '\^tarjeta:\[0-9\]\{1,18\}\$' and z\.id = split_part\(a\.subject_id, ':', 2\)::bigint and z\.kind = 'renta'(?:(?:\s+--[^\n]*)*\s+union all select [^\n]+\s+from payment_actions z where a\.kind = 'notice_stuck' [^\n]+?)?\) o on true/.test(car)
         || !/where a\.kind in \([^)]*'notice_stuck'\)/.test(car) || !/\n  tarjeta_hecha: CERRADA_TARJETA,\n/.test(da)
         || !/export const CERRADA_TARJETA: Bi = \{\n  es: "Cerrada sola: [^"]+",\n  en: "Closed by itself: [^"]+" \};/.test(da))
         falla(G, DA, 0, "cerrarAlertasResueltas no cierra la alerta tarjeta:<intención> de una renta cuya intención quedó «done» (si rentas › cerrarTarjeta falló, seguiría diciendo que no llegó), o la cierra sin que haya salido, o con otra nota");
@@ -11270,8 +11270,11 @@ const guardianes = {
       // 29 nov (0247) · Quien no está también es quien pagó un patrocinio que se renueva solo. (Revisión de Fable de 0245 (2)) · Y la verificación viva sin su
       // aviso (sin la marca de verificacionNueva: AVISADA_SQL) se toma en la siguiente vuelta, primero, sin esperar MIRAR_BANCO_MIN.
       const LARGA = "(c.kind = 'plan' or (c.kind = 'renta' and c.detail->>'que' = 'tarde') or c.kind in ('patrocinio_negocio', 'patrocinio_evento'))", i1 = bc.indexOf("and not (${ESPERA_LARGA_SQL} and exists (select 1 from payment_actions pa where pa.base_idem = c.idem_key || '-cobro' and pa.status = 'pendiente' and pa.expires_at > now()))");
-      const i2 = bc.indexOf("and (v.ult <= now() - make_interval(mins => $2::int) or not ${AVISADA_SQL})"), iT = bc.indexOf("{ clave: (x) => x.id, tandas: MIRAR_BANCO_TANDAS }");
-      if (!co.includes(`const ESPERA_LARGA_SQL = \`${LARGA}\`;`) || i1 < 0 || i2 < i1 || iT < i2 || !bc.includes("order by ${AVISADA_SQL}, v.ult, c.id limit 50`, [vistos, MIRAR_BANCO_MIN])"))
+      // (Revisión de Fable de 61f4aba (2)) · Las que siguen sin su aviso van en su propia pasada (en su turno, una tanda, dentro del tope de la vuelta) y las que
+      // tocan por tiempo, aparte y sin que aquellas se les pongan delante.
+      const i2 = bc.indexOf("and v.ult <= now() - make_interval(mins => $2::int)\n"), iT = bc.indexOf("{ clave: (x) => x.id, tandas: MIRAR_BANCO_TANDAS }");
+      if (!co.includes(`const ESPERA_LARGA_SQL = \`${LARGA}\`;`) || i1 < 0 || i2 < i1 || iT < i2 || !bc.includes("order by v.ult, c.id limit $3::int`, [vistos, MIRAR_BANCO_MIN, Math.max(0, Math.min(50, restan - vistos.length))])")
+        || !bc.includes("const restan = MIRAR_BANCO_TANDAS * 50 - avisadas;"))
         falla(G, CFx, 0, "(escala) barrerCobrosFuera termina primero lo de verdad (sin las verificaciones vivas de quien no está) y después mira solo las que llevan MIRAR_BANCO_MIN sin mirar (y, primero, las que siguen sin su aviso), la más vieja primero y con tope por vuelta (MIRAR_BANCO_TANDAS): unos cientos esperando al banco no atrasan la vuelta ni tapan los reintentos");
       const toca = /const TOCA_PLAN = `[\s\S]*?`;/.exec(pl)?.[0] ?? "";
       if (!toca.includes("and not (s.id = any(array(select q.ref_id::bigint from offsession_charges q join payment_actions pa on pa.base_idem = q.idem_key || '-cobro'")
@@ -11311,13 +11314,13 @@ const guardianes = {
     // «pat_verifica:<pi>»). Con la base: din9t4 (10). Al revés: alreves9n4.
     {
       const co = existsSync(CFU) ? sinComent(CFU) : "", vn = cuerpoFn(co, "verificacionNueva"), bc = cuerpoFn(co, "barrerCobrosFuera");
-      const iL = vn.indexOf("pg_advisory_xact_lock(hashtext('renta-verifica:' || $1))"), iY = vn.indexOf(") return false;"), iA = vn.indexOf("if (avisar && (await avisar()) === false) return false;"), iE = vn.indexOf("insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'verify_requested'");
+      const iL = vn.indexOf("pg_advisory_xact_lock(hashtext('renta-verifica:' || $1))"), iY = vn.indexOf("[marca])).rowCount) return false;"), iA = vn.indexOf("const r: Avisado = avisar ? await avisar() : true;"), iE = vn.indexOf("insert into operation_events (operation_id, kind, actor, actor_id, note) values ($1::bigint, 'verify_requested'");
       const iN = vn.indexOf("insert into notif_once (key) values ($1::text) on conflict do nothing");
       if (iL < 0 || iY < iL || iA < iY || iE < iA || iN < iA || !vn.includes("select 1 from notif_once where key = $1::text") || !vn.includes("'patrocinio.verificacion_pedida'"))
         falla(G, CFU, 0, "verificacionNueva: con su candado por intento, si ya está su marca no hace nada; si no, el aviso primero (con su llave unaVez) y la marca solo si el aviso quedó: si el proceso se corta en medio, la siguiente vuelta lo vuelve a pedir sin repetirlo");
       if (!co.includes("const AVISADA_SQL = `(case when c.kind in ('patrocinio_negocio', 'patrocinio_evento') then exists (select 1 from notif_once o where o.key = 'pat_verifica:' || v.pi)")
         || !co.includes("else exists (select 1 from operation_events e where e.operation_id = c.operation_id and e.kind = 'verify_requested' and e.note->>'pi' = v.pi) end)`;")
-        || !bc.includes("select coalesce(pa.stripe_checked_at, pa.created_at) as ult, pa.pi from payment_actions pa"))
+        || !bc.includes("join lateral (select pa.pi, pa.notice_tries, pa.notice_try_at, pa.notice_unsent_at from payment_actions pa") || !/\n\s*and not \$\{AVISADA_SQL\}\n/.test(bc))
         falla(G, CFU, 0, "barrerCobrosFuera toma en la siguiente vuelta, sin esperar MIRAR_BANCO_MIN, la verificación viva que sigue sin su aviso (AVISADA_SQL: su evento verify_requested o, sin operación, su marca de notif_once)");
     }
     // 29 nov (LAUNCH 9q «La renovación sola de un patrocinio sigue siendo un "no" cuando el banco pide autenticar», 0247) · La CLASE «un cobro fuera de sesión
@@ -11335,14 +11338,14 @@ const guardianes = {
       const cb = cuerpoFn(pt, "cobrar"), er = cuerpoFn(pt, "esperaRenovacion"), tr = cuerpoFn(pt, "terminarRenovacionSuelta"), cr = cuerpoFn(pt, "cerrarRenovEnEspera");
       const iVC = cb.indexOf("const VC = await CF.verifCobro(a.idem);"), iT = cb.indexOf("const r = await CF.terminarCobro(a, undefined, { verif: { usuario: { id: x.payer, negocio: x.negocio, ciudad: x.ciudad }, base: `${a.idem}-cobro`, kind: \"patrocinio\", que: \"patrocinio\", minutos: CF.VERIFICAR_FUERA_MIN } });");
       if (iVC < 0 || iT < iVC || !cb.includes("}, !!x.forzar, true);") || !cb.includes('if (q.e === "espera") return { ok: false, msg: RENOV_ESPERA, espera: { pi: VC.pi, vence: VC.vence, monto: a.monto } };')
-        || !cb.includes('await CF.rechazarSinCobro(a.id, x.forzar ? "patrocinio_no_renueva" : VC.st === "fallo" ? "patrocinio_banco_no" : "patrocinio_sin_verificar");')
+        || !cb.includes('await CF.rechazarSinCobro(a.id, x.forzar === "no_sigue" ? "patrocinio_no_sigue" : x.forzar ? "patrocinio_no_renueva" : VC.st === "fallo" ? "patrocinio_banco_no" : "patrocinio_sin_verificar");')
         || !cb.includes("if (r.verificar) return { ok: false, msg: RENOV_ESPERA, espera: { pi: r.verificar.pi, vence: r.verificar.vence, monto: a.monto } };") || !cb.includes("...(x.periodo ? { desde: x.periodo.desde, hasta: x.periodo.hasta } : {})"))
         falla(G, PTx, 0, "la renovación sola de un patrocinio que el banco pide autenticar espera a quien la paga (la verificación a su nombre, leída antes de volver a la pasarela y mirada en Stripe espaciada; si no se confirma, su «no» una vez con lo que pasó) y su intención lleva el período (guarda su puesto)");
       if (!/await CF\.verificacionNueva\(\{ pat: \{ negocio: x\.negocio, ciudad: x\.ciudad, ref: x\.id, kind: /.test(er) || !/avisar\(x\.payer, kind === "evento" \? "biz_patevt_verify" : "biz_patrocinio_verify", v,\s*\{ href: `\/pago\/verificar\?pi=\$\{encodeURIComponent\(e\.pi\)\}`, ref: \["business", x\.negocio\], unaVez: `pat_verify:\$\{e\.pi\}` \}\)/.test(er))
         falla(G, PTx, 0, "el aviso de la renovación que espera al banco va a quien pagó el patrocinio, con el enlace a la hoja, una vez por verificación (verificacionNueva con su marca y la llave unaVez)");
       for (const [f, t, fn, kind, tabla] of [[PTx, pt, "vencerUno", "negocio", "sponsorships"], [PEx, pe, "vencerUnoEvt", "evento", "event_sponsorships"]]) {
         const v = cuerpoFn(t, fn), iE = v.indexOf(`if (!p.ok && p.espera) { await esperaRenovacion("${kind}", `), iC = v.indexOf("if (!p.ok && p.enCamino) return null;"), iTm = v.indexOf("await terminar(motivo);");
-        if (iC < 0 || iE < iC || iTm < iE || !/const p = await cobrar\(\{ \.\.\.cobro, periodo: \{ desde: f\.a, hasta: f\.b \}, forzar: !s\.auto_renew \|\|/.test(v) || !v.includes(`insert into ${tabla} (`) || !/\$11[^\n]*\n[^\n]*\n?[^\n]*s\.auto_renew\]\)\)\.rows\[0\]!\.id;/.test(v))
+        if (iC < 0 || iE < iC || iTm < iE || !/const p = await cobrar\(\{ \.\.\.cobro, periodo: \{ desde: f\.a, hasta: f\.b \}, forzar: !s\.auto_renew \? "apagada" : /.test(v) || !v.includes(`insert into ${tabla} (`) || !/\$11[^\n]*\n[^\n]*\n?[^\n]*s\.auto_renew\]\)\)\.rows\[0\]!\.id;/.test(v))
           falla(G, f, 0, `${fn}: el banco que pide confirmar la renovación no la termina ni dice «no se renovó» (espera con el aviso), cobra con su período y, si se apagó «Renovar», no sigue esperando; la renovada lleva lo último que eligió el dueño`);
         // 0247 · (dinero) Si el mismo ya tiene otro en esas fechas (su «Renovar otra semana» u otro), la renovación sola no cobra: lo que no se puede aplicar.
         const iO = v.indexOf("coalesce(bool_or(renewed_from = $"), iY = v.indexOf("if (otro?.n) motivo = YA_TIENE;"), iCb = v.indexOf("const p = await cobrar({ ...cobro");
@@ -11386,6 +11389,66 @@ const guardianes = {
         || !/out\.push\(\.\.\.renovBanco\(c, \{ id: v\.id, banco: v\.banco \}, tz, \(\) => pevRenovarSolo\(d\.id, eventoId, v\.id, false\)\)\);/.test(pne) || !/\$\{RENOV_PANEL_SQL\("patrocinio_negocio", "\$2::uuid"\)\}/.test(pt) || !/\$\{RENOV_PANEL_SQL\("patrocinio_evento", "\$3::uuid"\)\}/.test(pe)
         || !/pendiente: E2\("renovación del patrocinio: espera que quien lo pagó la confirme con su banco/.test(crx) || !/\$\{RENOV_ADMIN_SQL\("patrocinio_negocio"\)\}/.test(pt) || !/\$\{RENOV_ADMIN_SQL\("patrocinio_evento"\)\}/.test(pe))
         falla(G, PNx, 0, "el panel del negocio (y el del evento) dice que la renovación espera al banco, con «Confirmar con mi banco» para quien la paga y «No renovar», y el Super Admin › Crecimiento › Patrocinios lo dice también (espejo)");
+    }
+    // 29 nov (revisión de Fable de 61f4aba) · Tres CLASES más del cobro fuera de sesión que espera al banco:
+    //   (1) «un corte justo después de cerrar sin cobro lo que el banco esperaba lleva a un cobro nuevo sin preguntar»: cobrar cierra la verificación y rechaza la
+    //       intención en sus propias conexiones; si el proceso moría antes de que el vencimiento terminara el patrocinio, la vuelta siguiente anotaba OTRA
+    //       intención y cobraba. El vencimiento (de negocio y de evento) mira primero si su última renovación ya se rechazó sin cobro y termina con ESE motivo.
+    //   (2) «un aviso que nunca queda vuelve en cada vuelta, delante de todo»: cada intento se cuenta en la verificación y espera su turno; gastados los
+    //       reintentos, «ya no se manda» con UNA alerta (antes de anotarlo); lo que no se puede armar deja su marca y la alerta; la pasada de los avisos va
+    //       aparte, en su turno y con tope dentro del de la vuelta; la base cuida el contador; la alerta se cierra sola al cerrarse la verificación.
+    //   (3) «el patrocinio de un evento que deja de verse con la renovación esperando»: el barrido no pausa uno vencido con su renovación en camino; la
+    //       renovación se cierra sin cobrar con su motivo (no «apagaste la renovación»); la confirmada cuando el evento ya no se ve no se aplica (su alerta),
+    //       nunca un error en cada vuelta. Con la base: din9t4 (12, 13) y sqldin9b-patrocinio (3). Al revés: alreves9n4.
+    {
+      const PTx = "apps/web/lib/patrocinio.ts", PEx = "apps/web/lib/patrocinio-evento.ts", M47 = "packages/db/migrations/0247_patrocinio_renovacion_3ds.sql", DAx = "apps/web/lib/dinero-alertas.ts";
+      const pt = existsSync(PTx) ? sinComent(PTx) : "", pe = existsSync(PEx) ? sinComent(PEx) : "", co = existsSync(CFU) ? sinComent(CFU) : "", da = existsSync(DAx) ? sinComent(DAx) : "";
+      // (1)
+      const rr = cuerpoFn(pt, "renovRechazada");
+      if (!rr.includes("select status as st, last_error as err from offsession_charges where kind = $1 and ref_id = $2 order by id desc limit 1") || !rr.includes('return u?.st === "failed" ? motivoRechazo(u.err, kind) : null;')
+        || !/export const RENOV_RECHAZO = \["patrocinio_sin_verificar", "patrocinio_banco_no", "patrocinio_no_renueva", "patrocinio_no_sigue"\] as const;/.test(pt)
+        || !/err === "patrocinio_sin_verificar" \? RENOV_VENCIDA : err === "patrocinio_banco_no" \? RENOV_BANCO_NO\s*: err === "patrocinio_no_renueva" \? RENOV_APAGADA : err === "patrocinio_no_sigue" \?/.test(pt))
+        falla(G, PTx, 0, "(dinero) renovRechazada: la última renovación del patrocinio (por la llave de sus intenciones) rechazada sin cobro dice su motivo (vencida, su banco no, apagada, dejó de estar publicado)");
+      for (const [f, t, fn, kind, tpl, ini] of [[PTx, pt, "vencerUno", "negocio", "biz_patrocinio_no_renovo", "if (!s.auto_renew || !s.card_pm || !s.b_on) {"], [PEx, pe, "vencerUnoEvt", "evento", "biz_patevt_no_renovo", "if (!mandada && (!s.auto_renew"]]) {
+        const v = cuerpoFn(t, fn), iC = v.indexOf(`const camino = await CF.enCamino("patrocinio_${kind}", id)`), iR = v.indexOf(`const rechazo = camino ? null : await renovRechazada(c, "${kind}", id);`);
+        const iT = v.indexOf(`if (rechazo) { await terminar(rechazo); return { r: "termino", ${kind === "evento" ? "evento: s.event_id" : "negocio: s.business_id"}, tpl: "${tpl}", v: { motivo: rechazo } }; }`), iI = v.indexOf(ini), iCb = v.indexOf("const p = await cobrar(");
+        if (iC < 0 || iR < iC || iT < iR || iI < iT || iCb < iT)
+          falla(G, f, 0, `${fn}: (dinero) si la última renovación ya se rechazó sin cobro (el proceso se cortó antes de terminar el patrocinio), termina con ESE motivo y su aviso antes de nada: nunca anota otra intención ni cobra lo que el dueño dejó vencer`);
+      }
+      // forzar dice por qué (el negocio o el evento que dejó de estar publicado no es «apagaste la renovación»)
+      if (!cuerpoFn(pt, "vencerUno").includes('forzar: !s.auto_renew ? "apagada" : !s.b_on ? "no_sigue" : false });') || !cuerpoFn(pe, "vencerUnoEvt").includes('forzar: !s.auto_renew ? "apagada" : !e || !vivoEvt(e) ? "no_sigue" : false });')
+        || !cuerpoFn(pt, "cobrar").includes("return { ok: false, sinVerificar: true, msg: motivoRechazo(b?.err, x.kind) ?? RENOV_VENCIDA };"))
+        falla(G, PTx, 0, "la renovación que se deja de esperar dice por qué: se apagó «Renovar» (apagada) o el negocio o el evento dejó de estar publicado (no_sigue), cada uno con su motivo");
+      // (2)
+      const vn = cuerpoFn(co, "verificacionNueva"), aa = cuerpoFn(co, "alertaAviso");
+      const iTu = vn.indexOf("if (t && (t.fin || !t.turno)) return false;"), iAv = vn.indexOf("const r: Avisado = avisar ? await avisar() : true;"), iF = vn.indexOf("if (r === false) {");
+      const iU = vn.indexOf("const ultimo = t.n >= AVISO_VERIF_ESPERA_MIN.length;"), iAl = vn.indexOf("if (ultimo) await alertaAviso(pi, t, false);"), iUp = vn.indexOf('update payment_actions set notice_tries = notice_tries + 1${ultimo ? ", notice_unsent_at = now()" : ""} where pi = $1::text and notice_unsent_at is null');
+      if (!/export const AVISO_VERIF_ESPERA_MIN = \[\d+(, \d+)*\];/.test(co) || iTu < 0 || iAv < iTu || iF < iAv || iU < iF || iAl < iU || iUp < iAl
+        || !vn.includes("notice_try_at is null or notice_try_at < now() - make_interval(mins => coalesce(($2::int[])[notice_tries], 0)) as turno")
+        || !/if \(sinObjeto && t\) await alertaAviso\(pi, t, true\);/.test(vn) || !aa.includes('alertar("notice_stuck", `verifica:${pi}`'))
+        falla(G, CFU, 0, "(aviso) verificacionNueva: el aviso que no queda cuenta su intento y el siguiente espera su turno (AVISO_VERIF_ESPERA_MIN); gastados los reintentos, la alerta notice_stuck verifica:<pi> ANTES de «ya no se manda»; lo que no se puede armar deja su marca y la alerta");
+      if (!/if \(!d\) return "sin_objeto" as const;/.test(cuerpoFn(pt, "esperaRenovacion")))
+        falla(G, PTx, 0, "(aviso) esperaRenovacion: sin el negocio o el evento el aviso no se puede armar («sin_objeto»: su marca y la alerta), no un intento que vuelve en cada vuelta");
+      const bc = cuerpoFn(co, "barrerCobrosFuera"), iAp = bc.indexOf("let avisadas = 0;"), iAt = bc.indexOf("(x) => `aviso ${x.kind} ${x.id}`, uno, { clave: (x) => x.id, tandas: 1 });"), iRs = bc.indexOf("const restan = MIRAR_BANCO_TANDAS * 50 - avisadas;");
+      if (iAp < 0 || iAt < iAp || iRs < iAt || !bc.includes("and v.notice_unsent_at is null and (v.notice_try_at is null or v.notice_try_at < now() - make_interval(mins => coalesce(($2::int[])[v.notice_tries], 0)))")
+        || !bc.includes("avisadas += L.length;") || /order by \$\{AVISADA_SQL\}/.test(bc))
+        falla(G, CFU, 0, "(escala) barrerCobrosFuera: las verificaciones sin su aviso van en su propia pasada, solo en su turno y sin las que ya no se mandan, una tanda que cuenta dentro del tope de la vuelta; las que tocan por tiempo no quedan detrás de ellas");
+      const DMG = "packages/db/migrations", ultM = (re) => (existsSync(DMG) ? readdirSync(DMG).filter((x) => /^\d{4}_.*\.sql$/.test(x)).sort().map((x) => `${DMG}/${x}`).filter((x) => re.test(readFileSync(x, "utf8"))).at(-1) : null) ?? "";
+      const fT = ultM(/create or replace function payment_actions_antes\(/), fG = ultM(/create trigger payment_actions_antes /), tf = ((fT ? readFileSync(fT, "utf8") : "").match(/create or replace function payment_actions_antes\(\)[\s\S]*?\nend \$\$;/) ?? [""])[0];
+      if (!tf.includes("if tg_op = 'INSERT' then new.notice_tries := 0; new.notice_try_at := null; new.notice_unsent_at := null; return new; end if;")
+        || !tf.includes("if old.notice_unsent_at is not null or new.notice_tries is distinct from old.notice_tries + 1 then") || !tf.includes("new.notice_try_at := now();") || !tf.includes("new.notice_unsent_at := now();")
+        || !(fG ? readFileSync(fG, "utf8") : "").includes("create trigger payment_actions_antes before insert or update or delete on payment_actions for each row execute function payment_actions_antes();"))
+        falla(G, M47, 0, "(aviso) la base cuida los intentos del aviso de una verificación: al nacer en cero, de uno en uno mientras todavía se manda, su hora y «ya no se manda» los pone ella (una vez, con el intento que lo cierra)");
+      if (!da.includes("from payment_actions z where a.kind = 'notice_stuck' and left(a.subject_id, 9) = 'verifica:' and z.pi = substr(a.subject_id, 10)") || !/verif_cerrada: \{ es: "Cerrada sola: la verificación del banco ya se cerró/.test(da))
+        falla(G, DAx, 0, "(aviso) la alerta del aviso de una verificación que no llegó (verifica:<pi>) se cierra sola cuando la verificación se cierra");
+      // (3)
+      const bz = cuerpoFn(pe, "barrerPatrociniosEventos"), iPz = bz.indexOf("update event_sponsorships s set paused_at = now()"), iEx = bz.indexOf("and not exists (select 1 from offsession_charges q where q.kind = 'patrocinio_evento' and q.ref_id = s.id::text and q.status = 'pending')");
+      if (iPz < 0 || iEx < iPz || iEx > bz.indexOf("returning s.event_id::text as evento", iPz))
+        falla(G, PEx, 0, "barrerPatrociniosEventos no pausa un patrocinio ya vencido con su renovación en camino (lo cierra su renovación; antes: el aviso «en pausa», «sigue hasta» una fecha pasada y un vencido que no se vencía)");
+      const ve = cuerpoFn(pe, "vencerUnoEvt");
+      if (!/export const noCabe = \(e: unknown\) => !!errorDePuestos\(e\) \|\| \/_una_renovacion\|patrocinio_evt_evento\/\.test\(/.test(pt)
+        || !ve.includes('const oculto = /patrocinio_evt_evento/.test(String((er as Error)?.message ?? "")), m = oculto ? EVT_NO_APLICA : { es: "no quedaba puesto", en: "there was no slot left" };'))
+        falla(G, PEx, 0, "(dinero) la renovación de un evento confirmada cuando el evento ya no se ve no se aplica (la base no deja): termina con su motivo y el equipo de dinero decide; nunca un error en cada vuelta con el cobro hecho");
     }
   },
 

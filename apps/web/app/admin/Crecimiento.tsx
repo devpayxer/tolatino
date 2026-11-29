@@ -272,7 +272,8 @@ function Patrocinios({ d, tr: E2, setConf, ir, l }: { d: DatosCrec; tr: EFn; set
   const BANCO: Record<string, string> = { pendiente: E2("renovación del patrocinio: espera que quien lo pagó la confirme con su banco (mientras tanto no sale)", "sponsorship renewal: waiting for whoever paid for it to confirm it with their bank (it does not show meanwhile)"),
     vencida: E2("renovación del patrocinio: no la confirmó con su banco a tiempo (no se renovó, no se cobró nada)", "sponsorship renewal: not confirmed with their bank in time (it did not renew, nothing was charged)"),
     banco_no: E2("renovación del patrocinio: su banco no la confirmó (no se renovó, no se cobró nada)", "sponsorship renewal: their bank did not confirm it (it did not renew, nothing was charged)"),
-    apagada: E2("renovación del patrocinio: se apagó antes de confirmarla con su banco (no se renovó, no se cobró nada)", "sponsorship renewal: turned off before confirming it with their bank (it did not renew, nothing was charged)") };
+    apagada: E2("renovación del patrocinio: se apagó antes de confirmarla con su banco (no se renovó, no se cobró nada)", "sponsorship renewal: turned off before confirming it with their bank (it did not renew, nothing was charged)"),
+    no_sigue: E2("renovación del patrocinio: dejó de estar publicado antes de confirmarla con su banco (no se renovó, no se cobró nada)", "sponsorship renewal: it stopped being published before it was confirmed with their bank (it did not renew, nothing was charged)") };
   const fila = (x: PatAdm): Fila => {
     const vivo = x.estado === "activo" || x.estado === "reservado", e = (x.banco === "pendiente" && x.estado === "activo" ? EST.banco : x.pausado ? EST.pausa : EST[x.estado]) ?? EST.terminado!, fin = x.finKind ? FIN[x.finKind] : null, ev = x.kind === "evento";
     const nombre = ev ? (x.evento ?? x.nombre) : x.nombre;

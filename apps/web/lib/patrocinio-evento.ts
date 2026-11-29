@@ -3,7 +3,7 @@ import type { PoolClient } from "pg";
 import { valores } from "./config";
 import { db, tx } from "./db";
 import { pasarela } from "./pagos/pasarela";
-import { CLAVE, DEVOLUCION, RENOV_ADMIN_SQL, RENOV_BANCO_COMPRA, RENOV_BANCO_SQL, RENOV_CAMINO_COMPRA, RENOV_PANEL_SQL, anotarPago, capturarCobro, cerrarRenovEnEspera, cobrar, devolucionEstado, devolverPatrocinio, devolverPendientes, devolverYDecir, errorDePuestos, esperaRenovacion, fechasPeriodo, money, noCabe, YA_TIENE, renovEnCaminoSql, renovEnEsperaDice, renovSueltasEnEspera, soltarRetenido, tarjetaDe, terminarRenovacionSuelta, type Bi, type Cobro, type PatAdm, type Recibo, type RenovPanel, type ResPat } from "./patrocinio";
+import { CLAVE, DEVOLUCION, RENOV_ADMIN_SQL, RENOV_BANCO_COMPRA, RENOV_BANCO_SQL, RENOV_CAMINO_COMPRA, RENOV_PANEL_SQL, anotarPago, capturarCobro, cerrarRenovEnEspera, cobrar, devolucionEstado, devolverPatrocinio, devolverPendientes, devolverYDecir, errorDePuestos, esperaRenovacion, EVT_NO_APLICA, fechasPeriodo, money, noCabe, renovRechazada, YA_TIENE, renovEnCaminoSql, renovEnEsperaDice, renovSueltasEnEspera, soltarRetenido, tarjetaDe, terminarRenovacionSuelta, type Bi, type Cobro, type PatAdm, type Recibo, type RenovPanel, type ResPat } from "./patrocinio";
 import type { TarjetaEvt } from "./evt-publico";
 import { llave } from "./llaves-proveedores";
 
@@ -340,9 +340,13 @@ export async function barrerPatrociniosEventos(): Promise<{ terminaron: number; 
   for (const x of emp.rows) { empezaron++; await avisoEvt(x.evento, "biz_patevt_activo", { hasta: x.hasta, monto: money(x.precio) }).catch(() => undefined); }
   // Pausa: el evento sigue por venir y no está cancelado, pero ninguna fecha se ve (oculto, en revisión, sin aprobar o con Eventos apagado en su
   // negocio). No sale en la vitrina ni cuenta vistas; guarda su puesto.
+  // 29 nov (revisión de Fable de 61f4aba (3)) · Nunca el que ya venció con su renovación en camino (esperando al banco de quien la paga o a Stripe): no sale en
+  // la vitrina igual y lo cierra su renovación (si el evento ya no se ve, sin cobrar: vencerUnoEvt con «no_sigue»). Antes se pausaba un patrocinio ya vencido:
+  // el aviso «en pausa», al volver «sigue hasta» una fecha pasada, y el barrido ya no lo vencía mientras siguiera en pausa.
   const pz = await db().query<{ evento: string }>(
     `update event_sponsorships s set paused_at = now()
       where s.status = 'activo' and s.paused_at is null
+        and not exists (select 1 from offsession_charges q where q.kind = 'patrocinio_evento' and q.ref_id = s.id::text and q.status = 'pending')
         and exists (select 1 from events e where e.id = s.event_id and e.status <> 'cancelled')
         and exists (select 1 from event_dates d where d.event_id = s.event_id and d.status = 'scheduled' and d.ends_at > now())
         and not exists (select 1 from event_dates d where d.event_id = s.event_id and d.listable and d.ends_at > now())
@@ -444,6 +448,10 @@ async function vencerUnoEvt(id: string): Promise<VencidoE | null> {
     // puesto, la tarjeta ni el evento (Stripe pudo cobrarla); una anotada que nunca salió se suelta si ya no aplica (lib/patrocinio.ts › vencerUno).
     const CF = await import("./cobro-fuera");
     const camino = await CF.enCamino("patrocinio_evento", id), mandada = !!camino?.enviada;
+    // 29 nov (revisión de Fable de 61f4aba (1)) · Su renovación ya se rechazó sin cobro y el proceso se cortó antes de terminarlo: termina con ESE motivo y su
+    // aviso; nunca otra intención (lib/patrocinio.ts › renovRechazada).
+    const rechazo = camino ? null : await renovRechazada(c, "evento", id);
+    if (rechazo) { await terminar(rechazo); return { r: "termino", evento: s.event_id, tpl: "biz_patevt_no_renovo", v: { motivo: rechazo } }; }
     if (!mandada && (!s.auto_renew || !s.card_pm || s.duration === "until_event" || !e)) {
       if (camino) await CF.soltarSinMandar(camino.id, "no_renueva");
       await terminar(null); return { r: "termino", evento: s.event_id, tpl: "biz_patevt_termino", v: {} };
@@ -474,7 +482,9 @@ async function vencerUnoEvt(id: string): Promise<VencidoE | null> {
       const cobro: Cobro = { kind: "evento", negocio: s.business_id, ciudad: s.city_id, payer: s.payer_user_id, pm: tarjeta.pm, centavos: aCobrar, idem, razon: "renovacion", meta: { business_id: s.business_id, event_id: s.event_id, duration: s.duration }, ref: id };
       // 0247 · Con su período (la renovación en camino guarda su puesto) y, si la renovación se apagó o el evento ya no sigue mientras esperaba al banco, sin
       // seguir esperando (forzar: su intento se cancela; si ya la habían confirmado, se renueva con ese cobro). lib/patrocinio.ts › vencerUno.
-      const p = await cobrar({ ...cobro, periodo: { desde: f.a, hasta: f.b }, forzar: !s.auto_renew || !e || !vivoEvt(e) });
+      // 29 nov (revisión de Fable de 61f4aba (3)) · El evento que dejó de verse (oculto, en revisión, cancelado o ya pasado) también: la renovación no se puede
+      // aplicar a un evento que no se ve (la base no lo deja); su motivo lo dice así («no_sigue»), no «apagaste la renovación».
+      const p = await cobrar({ ...cobro, periodo: { desde: f.a, hasta: f.b }, forzar: !s.auto_renew ? "apagada" : !e || !vivoEvt(e) ? "no_sigue" : false });
       // Stripe no contestó: nada cambia (el patrocinio no termina ni se avisa); el próximo paso del barrido la termina con la misma llave.
       if (!p.ok && p.enCamino) return null;
       // 0247 · El banco pide que quien pagó el patrocinio confirme la renovación: nada cambia todavía; el aviso con el enlace, una vez por verificación.
@@ -503,12 +513,15 @@ async function vencerUnoEvt(id: string): Promise<VencidoE | null> {
             [s.event_id, s.business_id, s.city_id, f.a, f.b, s.duration, monto, s.payer_user_id, tarjeta.pm, id, s.auto_renew])).rows[0]!.id;
         } catch (er) {
           // Ya mandada y sin puesto (otro lo tomó mientras Stripe no contestaba): el cobro salió y no se aplica; lo decide el equipo de dinero.
+          // 29 nov (revisión de Fable de 61f4aba (3)) · O el evento ya no se ve (confirmada justo cuando se ocultó): tampoco se aplica, dicho así.
           if (!noCabe(er)) throw er;
           await c.query("rollback to savepoint renueva");
-          await c.query(`update event_sponsorships set renew_note = $2 where id = $1::bigint`, [id, "no quedaba puesto"]);
+          const oculto = /patrocinio_evt_evento/.test(String((er as Error)?.message ?? "")), m = oculto ? EVT_NO_APLICA : { es: "no quedaba puesto", en: "there was no slot left" };
+          await c.query(`update event_sponsorships set renew_note = $2 where id = $1::bigint`, [id, m.es]);
           const ia = await CF.intencion(p.intencion!);
-          if (ia) await CF.alertaSinAplicar(ia, { es: `al renovar el patrocinio de evento ${id} ya no quedaba puesto.`, en: `when renewing event sponsorship ${id} there was no slot left.` });
-          return { r: "termino", evento: s.event_id, tpl: "biz_patevt_no_renovo", v: { motivo: { es: "no quedaba puesto", en: "there was no slot left" } } };
+          if (ia) await CF.alertaSinAplicar(ia, oculto ? { es: `al renovar el patrocinio de evento ${id} el evento ya no estaba publicado.`, en: `when renewing event sponsorship ${id} the event was no longer published.` }
+            : { es: `al renovar el patrocinio de evento ${id} ya no quedaba puesto.`, en: `when renewing event sponsorship ${id} there was no slot left.` });
+          return { r: "termino", evento: s.event_id, tpl: "biz_patevt_no_renovo", v: { motivo: m } };
         }
         await anotarPago(c, { ...cobro, centavos: monto, idem: p.idem ?? idem, ref: nid!, pi: p.pi, marca: p.marca, l4: p.l4 });
         await auditarEvento(c, s.payer_user_id, s.event_id, s.city_id, "patrocinio_evento.renovado_solo", { patrocinio: nid, de: id, monto: money(monto), hasta: f.b });

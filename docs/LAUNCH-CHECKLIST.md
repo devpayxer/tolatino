@@ -4256,7 +4256,38 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       espera al banco (hasta 12 h) el patrocinio no sale en la vitrina y, si la confirma, conserva sus fechas (empieza cuando terminó el anterior): el negocio
       pierde esas horas. Si el fundador prefiere seguir mostrándolo mientras espera (como Pro) o alargarle el período lo que esperó, es la vitrina
       (`vitrinaCategoria`, `PatrocinadosEventos`) y la fecha del período renovado (`vencerUno` / `vencerUnoEvt`).
-- [ ] **→ 9q** · **pat9q3ds sin su parte en pruebas/reparto.json (29 nov, Opus).** La prueba nueva del navegador va a la parte más vacía (aviso de
+- [x] **→ 9q** · **pat9q3ds sin su parte en pruebas/reparto.json (29 nov, Opus).** La prueba nueva del navegador va a la parte más vacía (aviso de
       repartoAsignado) hasta que `scripts/ci/repartir.mjs --regenerar` la asigne con su duración medida (otro encargo tenía scripts/ci).
+      _hecho (29 nov, Opus):_ `node scripts/ci/repartir.mjs --regenerar --partes 8 --duraciones` con su duración medida (30 s, contra el build servido):
+      va a la parte 3; ninguna otra prueba cambió de parte (el JSON no se tocó a mano); `--comprobar` y repartoAsignado limpios.
+- [x] **→ 9q** · **Patrocinio 3-D Secure (0247): lo que dejó la revisión de Fable de 61f4aba (29 nov; «sube», arreglar antes de integrar).** (1) Un corte
+      justo al cerrar una renovación no confirmada (cerrarVerif y rechazarSinCobro se confirman en sus conexiones y el proceso muere antes de que el
+      vencimiento termine el patrocinio) dejaba el patrocinio vivo y vencido sin intención en camino: la vuelta siguiente anotaba otra y la cobraba fuera de
+      sesión sin preguntar, y el «no se renovó» no salía. (2) Un aviso con el enlace que nunca queda volvía en cada vuelta, delante de todo, hasta 12 h
+      (segunda pasada `or not AVISADA_SQL` / `order by AVISADA_SQL`; `esperaRenovacion` con `if (!d) return false`). (3) Mirar el patrocinio de un evento en
+      pausa con la renovación esperando. (4) Asignar pat9q3ds en el reparto.
+      _hecho (29 nov, Opus):_ (1) `patrocinio › renovRechazada`: el vencimiento (`vencerUno` y `vencerUnoEvt`), antes de nada, mira la última intención del
+      patrocinio (offsession_charges_objeto_idx); si quedó rechazada con patrocinio_sin_verificar, patrocinio_banco_no, patrocinio_no_renueva o
+      patrocinio_no_sigue, termina con ESE motivo y su aviso; nunca anota otra. (2) En la verificación (0247, payment_actions): `notice_tries`,
+      `notice_try_at` y `notice_unsent_at`, cuidados por la base (al nacer en cero, de uno en uno, sus horas las pone ella, «ya no se manda» una vez con el
+      intento que lo cierra; el disparador ahora también al insertar). `verificacionNueva` mira su turno (`AVISO_VERIF_ESPERA_MIN` = 1, 5, 15, 30 min) antes
+      de mandar; el que no queda cuenta su intento; el quinto que no queda abre UNA alerta notice_stuck `verifica:<pi>` (antes de anotarlo) y ya no se manda;
+      lo que no se puede armar (`esperaRenovacion` → «sin_objeto») deja su marca, sin decir que se mandó, y la misma alerta. La alerta se cierra sola al
+      cerrarse la verificación (`cerrarAlertasResueltas`, verif_cerrada). `barrerCobrosFuera`: las que siguen sin su aviso van en su propia pasada, solo en su
+      turno, una tanda por vuelta que cuenta dentro de `MIRAR_BANCO_TANDAS`; las que tocan por tiempo, aparte y sin nadie delante. (3) Había hueco: el
+      barrido de eventos pausaba un patrocinio ya vencido con su renovación esperando (aviso «en pausa», al volver «sigue hasta» una fecha pasada) y la
+      siguiente mirada cerraba la renovación diciendo «apagaste la renovación»; y si se confirmaba con el evento ya oculto, la base no dejaba crear el nuevo
+      (`patrocinio_evt_evento`) y el error volvía en cada vuelta con el cobro hecho. Ahora no se pausa el que tiene su renovación en camino; dejar de esperar
+      dice por qué (`forzar` «apagada» o «no_sigue»: «tu negocio/evento dejó de estar publicado antes de que se confirmara con tu banco y no se cobró
+      nada», también en el panel y en el Super Admin); la confirmada con el evento oculto no se aplica (`noCabe` con patrocinio_evt_evento,
+      `EVT_NO_APLICA`, offsession_unapplied una vez). (4) Arriba. Guardián tresDSecureEnTodos (bloque nuevo), alreves9n4 250/250; din9t4 (12, 13) y
+      sqldin9b-patrocinio (3), comprobados también al revés (sin cada arreglo, su caso sale rojo).
+- [ ] **→ 9q** · **La misma clase del corte (1) en el plan del Hogar (29 nov, Opus, al cerrar la revisión de 61f4aba; sube sin esto).** En
+      `planes › terminarCobroPlan`, el «no» del banco de un mes que esperaba al cliente va en dos pasos sin transacción común: `rechazarSinCobro` (su
+      conexión) y después `rechazoPlan` (cuenta el fallo, pone el día del reintento y avisa plan_sin_verificar). Si el proceso se corta entre los dos, el plan
+      sigue activo sin el fallo contado ni el reintento: el siguiente barrido anota otra intención para el mismo mes y la cobra fuera de sesión en el acto (no
+      a los 2 días), y el aviso no sale. Como el plan reintenta por diseño, es de tiempo y de aviso más que de cobrar lo que no se debía; arreglo probable:
+      que `rechazoPlan` se aplique una vez por intención (por su evento payment_failed con la intención) y el barrido lo aplique si falta. Revisar también los
+      días tarde (`tardeSinCobrar` después de `rechazarSinCobro`): ahí no se vuelve a anotar, pero el aviso y el renglón se pierden.
 - [ ] **→ 9b** · **Fusión 0246: lo que dejó la cuarta revisión de Fable (29 nov, de bcde3fe; sube sin esto):** (M1) un reintento de borrar del almacén puede dejar huérfana la variante del ancho de la maestra: si la fila de la foto no sabe su ancho (`w` nulo), el primer intento borra la maestra y falla antes de las variantes; en el reintento `anchoDeMaestra` ya no la encuentra, esa variante no entra en la lista y la fila queda `done_at` con un archivo de la persona en el almacén (`purgar.ts › fotosFuera`/`sacarAnotadas`): guardar en `media_deletions.w` el ancho leído antes de borrar la maestra. (M2) `purge_runs.ok` y `users.purged_at` se ponen aunque queden fotos en `media_deletions` sin `done_at` (se ve en Usuarios 360° y la tarea sale fallida, y se reintenta sin fin con tope de una hora): una alerta al equipo cuando una foto pase de N intentos. Dicho en el `-- compatible:` de la 0246: el «coi» de la app anterior durante el despliegue queda con `by_system = false`.
 

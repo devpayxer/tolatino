@@ -55,6 +55,8 @@ panel._
 | La confirmas | Se renueva con ese cobro, una sola vez, con las fechas de siempre (empieza cuando terminó el anterior). Te llega «Tu patrocinio se renovó» y sale en tus recibos. |
 | No la confirmas a tiempo, o tu banco no la confirma | No se cobra nada y el patrocinio **no se renueva**: te llega «Tu patrocinio no se renovó» con lo que pasó («no se confirmó con tu banco a tiempo y no se cobró nada», o «tu banco no confirmó el cobro…»). En «Antes» lo ves igual. Puedes comprar otro. |
 | Tocas **No renovar** mientras espera | Se cierra en el acto: no se cobra nada y el patrocinio termina. Si tu banco ya lo había confirmado, se renovó con ese cobro y el nuevo ya no se renueva solo (la pantalla te dice cuál de las dos pasó). |
+| Tu negocio deja de estar publicado mientras espera | La renovación se cierra sin cobrar y el patrocinio termina: te llega «Tu patrocinio no se renovó» con «tu negocio dejó de estar publicado antes de que se confirmara con tu banco y no se cobró nada». |
+| El aviso con el enlace no te llega | Se vuelve a intentar, cada vez más espaciado (1, 5, 15 y 30 minutos). Si al quinto intento sigue sin llegar, ya no se manda y el equipo de To'Latino recibe la alerta para decírtelo; mientras tanto puedes confirmarla desde tu panel con **Confirmar con mi banco**. |
 | Quieres comprar otro mientras la renovación espera | No deja comprar en esas fechas (serían dos cobros): confírmala, o toca **No renovar** y después compra otro. |
 | Lo pagó otra persona del equipo | Solo esa persona puede confirmarla (el aviso le llega a ella); los demás con «Cobros» ven que espera y pueden tocar **No renovar**. |
 | Stripe no contesta en la **renovación sola** (una falla de la red) | No termina ni te llega nada: el cobro queda en camino y la renovación se termina sola en unos minutos, con un solo cobro. |
@@ -119,6 +121,7 @@ panel._
 | Ya tiene un patrocinio en esas fechas | No deja comprar otro que se cruce para ese evento. |
 | Renovar solo (1 semana o 1 mes) | Al terminar se cobra el mismo plazo, si hay puesto y el evento sigue por venir. |
 | El banco pide confirmar la renovación sola | Como la de un negocio: no termina, a quien lo pagó le llega el aviso con el enlace (12 horas), el evento no sale mientras tanto y guarda su puesto; confirmada, se renueva con ese cobro; si no, no se renueva y no se cobra nada. **No renovar** la cierra en el acto. |
+| El evento deja de verse mientras la renovación espera (lo ocultas o queda en revisión) | No se pausa ni se cobra: la renovación se cierra y te llega «El patrocinio de tu evento no se renovó» con «tu evento dejó de estar publicado antes de que se confirmara con tu banco y no se cobró nada». Si tu banco ya la había confirmado justo en ese momento, no se aplica (el evento no se ve) y To'Latino revisa ese cobro para devolverlo. |
 | To'Latino lo termina | Te llega el aviso con el motivo y te devolvemos los días enteros que no se usaron (sin contar la pausa como usada). |
 | Terminar antes (uno activo) | Dejas de salir al momento. **Lo pagado no se devuelve.** |
 | El banco pide confirmar al pagar | La ventana de tu banco se abre ahí mismo; al confirmar queda pagado, una sola vez. |
@@ -136,6 +139,9 @@ panel._
   confirme desde el aviso o desde el panel («Confirmar con mi banco»). Mientras espera no sale en la fila y su puesto queda guardado. Si
   alguien pregunta por qué no sale, dile que confirme la renovación con su banco o toque «No renovar». Nunca digas que se cobró si no
   la confirmó: si venció, no se cobró nada. En el Super Admin la fila dice «ESPERA AL BANCO» y «renovación del patrocinio: …».
+- Si el aviso con el enlace no le llega a quien pagó, se reintenta 5 veces cada vez más espaciado; después el equipo de dinero tiene «un aviso
+  que no llegó» (verifica:<intento>) y se lo dice. Si el negocio o el evento dejó de estar publicado mientras esperaba, no se renovó y no se
+  cobró nada (lo dice «no se renovó»); si justo se confirmó en ese momento, To'Latino revisa el cobro.
 
 ## English
 
@@ -189,6 +195,8 @@ panel._
 | You confirm it | It renews with that charge, only once, with the usual dates (it starts when the previous one ended). You get «Your sponsorship renewed» and it shows in your receipts. |
 | You do not confirm it in time, or your bank does not confirm it | Nothing is charged and the sponsorship **does not renew**: you get «Your sponsorship did not renew» with what happened («it was not confirmed with your bank in time and nothing was charged», or «your bank did not confirm the charge…»). «Before» shows it too. You can buy another. |
 | You tap **Do not renew** while it waits | It closes right away: nothing is charged and the sponsorship ends. If your bank had already confirmed it, it renewed with that charge and the new one no longer renews by itself (the screen tells you which of the two happened). |
+| Your business stops being published while it waits | The renewal closes without charging and the sponsorship ends: you get «Your sponsorship did not renew» with «your business stopped being published before it was confirmed with your bank and nothing was charged». |
+| The notice with the link does not reach you | It is tried again, further apart each time (1, 5, 15 and 30 minutes). If it still has not arrived on the fifth attempt, it is no longer sent and To'Latino's team gets the alert to tell you; meanwhile you can confirm it from your dashboard with **Confirm with my bank**. |
 | You want to buy another while the renewal waits | It does not let you buy those dates (it would be two charges): confirm it, or tap **Do not renew** and then buy another. |
 | Someone else on the team paid for it | Only that person can confirm it (the notice goes to them); others with «Payouts» see that it is waiting and can tap **Do not renew**. |
 | Stripe does not answer on the **auto-renewal** (a network failure) | Nothing ends and you get no notice: the charge is on its way and the renewal finishes by itself in a few minutes with a single charge. |
@@ -253,6 +261,7 @@ panel._
 | It already has a sponsorship on those dates | It does not let you buy another overlapping one for that event. |
 | Auto-renew (1 week or 1 month) | When it ends, the same length is charged, if there is a slot and the event is still ahead. |
 | The bank asks to confirm the auto-renewal | Like a business one: it does not end, whoever paid gets the notice with the link (12 hours), the event does not show meanwhile and keeps its slot; confirmed, it renews with that charge; if not, it does not renew and nothing is charged. **Do not renew** closes it right away. |
+| The event stops showing while the renewal waits (you hide it or it goes under review) | It is not paused or charged: the renewal closes and you get «Your event sponsorship did not renew» with «your event stopped being published before it was confirmed with your bank and nothing was charged». If your bank had confirmed it at that very moment, it is not applied (the event does not show) and To'Latino reviews that charge to refund it. |
 | To'Latino ends it | You get the notice with the reason and we refund the whole days that were not used (the pause does not count as used). |
 | End early (an active one) | You stop showing right away. **What you paid is not refunded.** |
 | The bank asks to confirm when you pay | Your bank's window opens right there; once you confirm it is paid, only once. |
@@ -271,3 +280,6 @@ panel._
   kept. If someone asks why it does not show, tell them to confirm the renewal with their bank or tap «Do not renew». Never say it was
   charged if they did not confirm it: if it expired, nothing was charged. In Super Admin the row says «AWAITING THE BANK» and «sponsorship
   renewal: …».
+- If the notice with the link does not reach whoever paid, it is retried 5 times, further apart each time; then the money team has «a notice
+  that didn't arrive» (verifica:<attempt>) and tells them. If the business or the event stopped being published while it waited, it did not
+  renew and nothing was charged («did not renew» says so); if it was confirmed at that very moment, To'Latino reviews the charge.

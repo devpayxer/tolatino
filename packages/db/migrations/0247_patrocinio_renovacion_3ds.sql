@@ -11,8 +11,15 @@
 --     sin aplicarse (offsession_unapplied). La propia renovación no se cuenta a sí misma (`fuera`: el patrocinio que se renueva).
 -- (3) Las plantillas biz_patrocinio_verify y biz_patevt_verify (a quien pagó el patrocinio, app del negocio; SMS si no hay push, como plan_verify): para
 --     renovar se cobra {monto}, su banco pide confirmar, cuántas horas tiene, hasta cuándo sale si lo confirma, y que si no, no se cobra nada y no se renueva.
+-- (4) Los avisos con el enlace de una verificación que no quedaron (revisión de Fable, 29 nov: «un aviso que nunca queda vuelve en cada vuelta, delante de
+--     todo, hasta 12 h»). Como el «cambia la tarjeta» de la 0236, en la verificación (payment_actions):
+--       notice_tries      cuántos intentos de mandar su aviso no quedaron (0 al nacer; solo sube, de uno en uno, mientras todavía se manda).
+--       notice_try_at     cuándo fue el último que no quedó (lo pone la base al subir notice_tries): el siguiente espera su turno desde ahí.
+--       notice_unsent_at  «ya no se manda» (final): el intento que no quedó con todos los reintentos gastados (lo pone la base, con ese intento). El equipo de
+--                         dinero tiene su alerta (notice_stuck verifica:<pi>).
+--     El disparador payment_actions_antes ahora también al insertar (deja las tres en su valor de nacimiento) y las cuida al cambiar.
 -- Idempotente; nada se borra.
--- compatible: el check de kind solo amplía lo permitido (la app anterior escribe en_sesion, renovacion, renta y plan, que siguen valiendo); el check nuevo solo mira 'patrocinio' (que la app anterior nunca escribe); las dos funciones de puestos conservan su firma y solo cuentan además las renovaciones cuya intención lleva desde y hasta en detail, que la app anterior nunca escribe (para ella cuentan lo mismo que antes); las plantillas son nuevas.
+-- compatible: el check de kind solo amplía lo permitido (la app anterior escribe en_sesion, renovacion, renta y plan, que siguen valiendo); el check nuevo solo mira 'patrocinio' (que la app anterior nunca escribe); las dos funciones de puestos conservan su firma y solo cuentan además las renovaciones cuya intención lleva desde y hasta en detail, que la app anterior nunca escribe (para ella cuentan lo mismo que antes); las plantillas son nuevas; las tres columnas de payment_actions son nuevas y la app anterior no las lee ni las escribe (la que no admite nulos, con 0 por omisión), y el disparador sigue dejando exactamente lo que dejaba (al insertar solo pone esas tres en su valor de nacimiento, que es el que la app anterior deja; al cambiar solo cuida esas tres).
 begin;
 set local lock_timeout = '5s';
 set local statement_timeout = '60s';
@@ -56,4 +63,42 @@ insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, 
   ('biz_patevt_verify', 'tx', null, true, 'sin_push', true, false, 'negocio', null, '{"es": "Tu banco pide confirmar la renovación del patrocinio de tu evento", "en": "Your bank asks you to confirm your event sponsorship renewal"}',
    '{"es": "Para renovar el patrocinio de {evento} se cobran {monto} y tu banco pide que confirmes que eres tú. Confírmalo en las próximas {horas} horas y sale en Patrocinados hasta el {hasta}; mientras tanto no sale. Si no lo confirmas, no se cobra nada y el patrocinio no se renueva.", "en": "To renew the {evento} sponsorship, {monto} is charged and your bank asks you to confirm it is you. Confirm it within the next {horas} hours and it shows in Sponsored until {hasta}; until then it does not show. If you do not confirm, nothing is charged and the sponsorship does not renew."}')
 on conflict (key) do nothing;
+
+-- (4) Los intentos del aviso de una verificación. payment_actions es chica (una fila por verificación del banco): las columnas nuevas no reescriben la tabla
+-- (la que no admite nulos lleva un valor fijo por omisión).
+alter table payment_actions add column if not exists notice_tries smallint not null default 0;
+alter table payment_actions add column if not exists notice_try_at timestamptz;
+alter table payment_actions add column if not exists notice_unsent_at timestamptz;
+create or replace function payment_actions_antes() returns trigger language plpgsql as $$
+begin
+  if tg_op = 'DELETE' then raise exception 'una verificación del banco no se borra (estados)'; end if;
+  if tg_op = 'INSERT' then new.notice_tries := 0; new.notice_try_at := null; new.notice_unsent_at := null; return new; end if;
+  if (new.pi, new.base_idem, new.idem, new.user_id, new.business_id, new.kind, new.amount_cents, new.pm, new.created_at, new.operation_id) is distinct from
+     (old.pi, old.base_idem, old.idem, old.user_id, old.business_id, old.kind, old.amount_cents, old.pm, old.created_at, old.operation_id) then
+    raise exception 'de una verificación solo cambia su estado';
+  end if;
+  if new.status <> old.status and not ((old.status = 'pendiente' and new.status in ('verificada', 'fallo', 'vencida')) or (old.status = 'verificada' and new.status = 'vencida')) then
+    raise exception 'verificacion_estado: de % no se pasa a %', old.status, new.status;
+  end if;
+  if new.status <> old.status then new.done_at := now(); end if;
+  -- Los intentos del aviso que no quedaron: de uno en uno y solo mientras todavía se manda; su hora la pone la base.
+  if new.notice_tries is distinct from old.notice_tries then
+    if old.notice_unsent_at is not null or new.notice_tries is distinct from old.notice_tries + 1 then
+      raise exception 'verificacion_aviso: los intentos no pasan de % a %', old.notice_tries, new.notice_tries;
+    end if;
+    new.notice_try_at := now();
+  elsif new.notice_try_at is distinct from old.notice_try_at then
+    raise exception 'verificacion_aviso: notice_try_at lo pone la base';
+  end if;
+  -- «Ya no se manda»: una vez, solo con el intento que lo cierra; su hora la pone la base.
+  if new.notice_unsent_at is distinct from old.notice_unsent_at then
+    if old.notice_unsent_at is not null or new.notice_unsent_at is null or new.notice_tries is distinct from old.notice_tries + 1 then
+      raise exception 'verificacion_aviso: «ya no se manda» solo con el intento que lo cierra, una vez';
+    end if;
+    new.notice_unsent_at := now();
+  end if;
+  return new;
+end $$;
+drop trigger if exists payment_actions_antes on payment_actions;
+create trigger payment_actions_antes before insert or update or delete on payment_actions for each row execute function payment_actions_antes();
 commit;
