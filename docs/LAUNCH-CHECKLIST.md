@@ -4223,7 +4223,7 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       Presupuesto: Colas, la línea de tiempo y las fotos privadas no tienen uno escrito (Contenido y Usuarios, 80 ms; Analítica, 300 ms): la línea de tiempo y
       las fotos quedan en el orden de 1 ms; Colas queda sobre 80 ms por el orden por plazo (abajo). Sin `docs/ayuda/` nueva: no cambia lo que hace ninguna
       función, solo cómo la busca la base. Sensible (auditoría, colas, fotos privadas): la revisa un modelo distinto del que lo escribió.
-- [ ] **→ 9b** · **Llaves de texto (0252): lo que dejó la revisión de Opus (29 nov, de 7fe2ab8; sube sin esto).** Hecho en la misma revisión: (M1)
+- [x] **→ 9b** · **Llaves de texto (0252): lo que dejó la revisión de Opus (29 nov, de 7fe2ab8; sube sin esto).** Hecho en la misma revisión: (M1)
       `barrerRecordatoriosEvt` (`rsvp.ts`) vuelve a `f.target_id = e.id::text` (parte de las fechas de mañana y busca por `favorites_objetivo_idx`; con
       `entero_o_nulo` leía todos los favoritos de eventos cada minuto); (M2) las dos funciones aceptan exactamente la forma de `id::text` (uuid en
       minúsculas, entero sin signo ni ceros a la izquierda y con tope): solo une lo que la unión vieja unía; (M3) el motivo de no ser `strict`, corregido;
@@ -4235,6 +4235,42 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       pasaría); (c) en la base, fuera de `apps/web`: `content_reports_user_stats` (0159) hace `p.id::text = new.target_id` sin otra llave y recorre
       `com_posts` entera en CADA reporte que entra (medir y pasarla a `entero_o_nulo` en una migración); `appeals_antes` (0196, acotada por autor o
       por quien subió la foto) y la vista `evt_analitica_dia` (0137), a mirar.
+      _hecho (29 nov, Opus):_ migración **0255** y el guardián. Medido con EXPLAIN (ANALYZE, BUFFERS) sobre 300 mil cuentas, 1 M de publicaciones, 1 M
+      de comentarios, 200 mil reportes, 20 mil eventos, 2 M de «ver_evento» y 300 mil favoritos de eventos (sembrados con SQL en una base desechable,
+      borrada al terminar). (c) `content_reports_user_stats`: cada reporte que entra, 220 ms (publicación) y 189 ms (comentario) → 2–5 ms (dentro del
+      disparador no hay trabajadores en paralelo: com_posts o com_comments entera → búsqueda por la llave, 0,05 ms); lo que quedaba era
+      `user_stats_refresh` (la corre también CADA operación enviada): 38 ms → 1,2–1,9 ms (el «or» entre tipos de objetivo recorría content_reports; ahora
+      cada tipo por su índice y se suman: misma cuenta, comparadas 2 971 personas, 0 distintas); la rama de una persona usa `uuid_o_nulo` (la expresión
+      vieja dejaba pasar 36 guiones y el `::uuid` tumbaba el reporte). `appeals_antes`: la rama de la foto de la Comunidad que quitó el equipo, 110 ms (su
+      publicación, de Hazleton a medio año) y 255 ms (la más vieja de Wilkes-Barre) → 0,4–1 ms; las demás ramas ya iban acotadas por quien apela (~1 ms) y
+      pasan a la llave igual. La vista `evt_analitica_dia` se queda: agrupa la ventana y une por hash, y con `entero_o_nulo` es el doble de lenta (41 días,
+      684 mil vistas: 1,6–1,8 s → 3,4–3,7 s; toda la historia: 3,7–4,3 s → 9,0–13,5 s): excepción «ventana» con su condición. (a) `llaveSinTexto` ve
+      `alias.algo_id::text`, `cast(… as text)`, `::varchar` y `= lower/upper/trim(col)`, y las 566 funciones y vistas VIVAS de la base (la última
+      definición de cada una; `new.`/`old.` a la izquierda no cuentan); arreglados `admin-contenido.ts:122` (`h.user_id = uuid_o_nulo(y.uid)`) y
+      `viajes.ts:636` (`s.run_id = entero_o_nulo(o.details->>'run')`). (b) Cada excepción casa con su condición: en la misma consulta, unida con «and»,
+      nunca bajo un «or», y sobre la tabla sondeada (tipo «llave») o sobre la ventana de una consulta que agrupa (tipo «ventana»); una copia sin ella
+      falla. Y `user_stats_refresh` sin «or» entre tipos, fijado; `apelacionOtraPersona` mira la `appeals_antes` viva (leía la de la 0100, reemplazada
+      tres veces). Al revés: alrevesLlaveSinTexto, 35/35 (y alreves5d / alreves6a rompen ahora la 0255).
+- [ ] **→ 9b** · **Llaves de texto 0255: lo que dejó la revisión de Fable (29 nov; aprobada, sube sin esto).** Comparada la versión vieja
+      contra la nueva en una base con estados fabricados: 19 057 intentos de apelación (0 distintas), 388 personas en sus cifras (0 distintas). Hecho:
+      el `-- compatible:` de la 0255 nombra el uuid escrito de otra forma. Queda: (1) un reporte a persona con un uuid canónico que no es de nadie
+      tumba el insert por la llave foránea de `user_stats_cache` (ya pasaba con la 0159): mirar si la app valida ese id antes de reportar y, si no,
+      validarlo; (2) `llaveSinTexto` no caza `::varchar(36)`, `(p.id)::text`, `= coalesce(…)` / `nullif(…)` / `(x.t)`, `is not distinct from`, `like`
+      ni `p.id || ''` (ninguno existe hoy; ampliar la expresión con su caso al revés); (3) la lectura de definiciones de la base toma mal una función
+      cuyo cuerpo va entre comillas simples (solo afecta a qué se mira).
+
+- [ ] **→ 9b** · **Las pruebas al revés que vigilan `refs/remotes/origin/pruebas` salen rojas en falso si otra sesión sube a mitad (29 nov, visto dos
+      veces).** `alrevesDespliegue` y `alreves5d` salieron rojas porque la referencia compartida pasó de ffd5c6c a 42b4ae2 durante su corrida (una
+      subida de `subir.mjs` desde la copia principal; los worktrees comparten las referencias de git). Repetidas solas, verdes. Arreglo: que esas
+      comprobaciones distingan «la prueba movió la referencia» de «la movió otra sesión» (p. ej. mirar solo las referencias que la prueba podría
+      tocar en su propia copia, o un `git` de mentira en el PATH de la suite que falle si alguien intenta empujar) y su caso al revés.
+
+- [ ] **→ 9b** · **Llaves de texto, lo que quedó de la 0255 (29 nov, Opus):** (a) `llaveSinTexto` no ve la forma texto-primero con la tabla sondeada
+      (`a.actor_id = u.id::text` cuando Postgres busca u): no se distingue de la buena (la que recorre la llave y busca por el índice del texto) sin saber
+      qué lado recorre; se ve al medir. Tampoco mira SQL dinámico (`execute format(…)`) ni los `do $$` de las migraciones (corren una vez). (b) El «or»
+      entre tipos de objetivo sobre una columna polimórfica (lo que pesaba en `user_stats_refresh`) solo lo fija el guardián en esa función:
+      `datos_purga_pendiente` (0235) tiene la misma forma; visto, NO medido (corre en la purga de una persona). (c) No se sembraron los 5 M de comentarios
+      (disco): antes el costo era lineal con la tabla; después no depende de ella.
 - [ ] **→ 9b** · **Llaves de texto, lo que quedó fuera del punto (2) (29 nov, Sonnet):** (a) Colas queda en 100–170 ms con 3 400 abiertos (presupuesto de
       Super Admin: 80): ordenar los abiertos por plazo evalúa `cfg_int` por fila y la subconsulta del ticket; un plazo ya calculado por caso (o el orden
       con el índice) lo baja; medir con `scripts/carga` cuando haya un generador de colas. (b) `notifications` no tiene índice por `(ref_kind, ref_id)` salvo

@@ -1,5 +1,6 @@
 // Prueba al revés de llaveSinTexto (29 nov, LAUNCH 9b «Lo que queda de las llaves convertidas a texto», punto 2: `u.id::text = a.actor_id` y sus
-// parientes sondeaban la tabla de la llave por texto y Postgres la leía entera). Cada caso rompe el código real a propósito y el guardián tiene que
+// parientes sondeaban la tabla de la llave por texto y Postgres la leía entera; 29 nov, revisión de Opus de la 0252, M5: la llave de otra columna, las
+// funciones y vistas vivas de la base y las excepciones que casan con su condición, 0255). Cada caso rompe el código real a propósito y el guardián tiene que
 // fallar con SU mensaje (o, en los de control, NO fallar); después se restaura y los guardianes quedan limpios. No toca la base: solo escribe
 // archivos y los devuelve.
 const ENT = require('../lib/entorno.cjs');
@@ -12,7 +13,7 @@ const correr = () => {
   catch (e) { return String(e.stderr).split('\n').filter((x) => x.trim().startsWith(`[${G}]`)); }
 };
 const MSG = 'sondea una tabla por su llave convertida a texto';
-const MIG = 'packages/db/migrations/0252_llaves_desde_texto.sql';
+const MIG = 'packages/db/migrations/0252_llaves_desde_texto.sql', M255 = 'packages/db/migrations/0255_llaves_desde_texto_en_la_base.sql', M137 = 'packages/db/migrations/0137_analitica.sql';
 // [archivo, texto bueno que se cambia, el defecto, mensaje que debe salir (null = el guardián NO debe fallar), qué es]
 const casos = [
   // La forma original, en cada familia de sitios: la cola, la auditoría, la línea de tiempo, el jsonb, los favoritos.
@@ -36,8 +37,26 @@ const casos = [
   [MIG, "t ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'", "t ~ '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'", 'la forma exacta de id::text', 'uuid_o_nulo sin anclas (un texto con más cosas haría fallar el cast)'],
   [MIG, "create index if not exists audit_entries_at_idx on audit_entries (at desc);", '', 'falta audit_entries_at_idx', 'sin el índice por fecha de la Auditoría'],
   [MIG, 'create or replace function uuid_o_nulo(t text) returns uuid', 'create or replace function uuid_o_nulo_x(t text) returns uuid', 'ninguna migración define uuid_o_nulo', 'la función uuid_o_nulo ya no existe'],
+  // Revisión de Opus de la 0252 (M5 (a), 0255): la llave de OTRA columna (`alias.algo_id::text`), `cast(… as text)`, `::varchar` y `= lower(col)`.
+  ['apps/web/lib/admin-contenido.ts', 'where h.user_id = uuid_o_nulo(y.uid)', 'where h.user_id::text = y.uid', MSG, 'Contenido: com_hosts h where h.user_id::text = y.uid (la llave de otra columna)'],
+  ['apps/web/lib/viajes.ts', "s.run_id = entero_o_nulo(o.details->>'run')", "s.run_id::text = o.details->>'run'", MSG, "viajes: s.run_id::text = o.details->>'run'"],
+  ['apps/web/lib/rsvp.ts', 'join events e on e.id = entero_o_nulo(f.target_id)', 'join events e on cast(e.id as text) = f.target_id', MSG, 'favoritos: cast(e.id as text) = f.target_id'],
+  ['apps/web/lib/rsvp.ts', 'join events e on e.id = entero_o_nulo(f.target_id)', 'join events e on e.id::varchar = f.target_id', MSG, 'favoritos: e.id::varchar = f.target_id'],
+  ['apps/web/lib/admin-colas.ts', 'from users x where q.subject_kind = \'user\' and x.id = uuid_o_nulo(q.subject_id)', 'from users x where q.subject_kind = \'user\' and x.id::text = lower(q.subject_id)', MSG, 'Colas: x.id::text = lower(q.subject_id)'],
+  // M5 (c): la base. Las funciones y vistas VIVAS (la última definición en las migraciones) se miran igual; la que otra posterior reemplaza, no.
+  [M255, 'from com_posts p where p.id = entero_o_nulo(new.target_id))', 'from com_posts p where p.id::text = new.target_id)', MSG, 'base: content_reports_user_stats vuelve a recorrer com_posts en cada reporte'],
+  [M255, "join com_posts p on m.owner_kind = 'com_post' and p.id = entero_o_nulo(m.owner_id)", "join com_posts p on m.owner_kind = 'com_post' and p.id::text = m.owner_id", MSG, 'base: appeals_antes, la foto de la Comunidad (com_posts por texto)'],
+  [M255, 'create or replace function content_reports_user_stats() returns trigger', 'create or replace function content_reports_user_stats_x() returns trigger', 'sondea una tabla por su llave convertida a texto («p.id::text = new.target_id», en función content_reports_user_stats()', 'base: sin la 0255, la viva vuelve a ser la de la 0159 (y se ve)'],
+  [M255, 'create or replace function user_stats_refresh(uid uuid) returns void', 'create or replace function user_stats_refresh_x(uid uuid) returns void', 'user_stats_refresh cuenta los reportes de una persona con un «or»', 'base: sin la 0255, user_stats_refresh vuelve a recorrer content_reports (el «or» de la 0159)'],
+  // M5 (b): la excepción casa con la condición que acota, en la misma consulta y unida con «and»; no con el trozo de texto.
+  [M137, "where a.name = 'ver_evento' and a.at >= analitica_desde() group by 1, 2, 3", "where a.name = 'ver_evento' group by 1, 2, 3", 'no la acota con', 'excepción «ventana»: la vista sin su ventana (toda la historia en cada vuelta)'],
+  [M137, "where f.created_at >= analitica_desde() group by 1, 2, 3", "where f.created_at >= analitica_desde()", 'no la acota con', 'excepción «ventana»: una consulta que no agrupa no es una ventana'],
+  ['apps/web/lib/noche-publico.ts', "e.id::text = i.svc_attrs->>'event_id' and e.business_id = i.business_id and d.listable", "e.id::text = i.svc_attrs->>'event_id' and d.listable", 'no la acota con', 'excepción: una copia en noche-publico.ts sin e.business_id = i.business_id'],
+  ['apps/web/lib/ruta.ts', "a.id::text = o.details->'to'->>'addressId' and a.user_id = o.user_id", "a.id::text = o.details->'to'->>'addressId' or a.user_id = o.user_id", 'no la acota con', 'excepción: la condición bajo un «or» no acota'],
+  ['apps/web/lib/compa/respuesta-auto.ts', "r.reason = 'compa' and t.business_id = b.id", "r.reason = 'compa' and exists (select 1 from businesses z where t.business_id = b.id)", 'no la acota con', 'excepción: la condición en otra consulta (un exists) no acota'],
   // Controles: lo que NO es esta clase no se toca. Un comentario que cuenta el defecto, la forma de quien RECORRE la llave y busca por la columna de
-  // texto indexada, un parámetro, una lista (otro guardián) y un literal.
+  // texto indexada, un parámetro, una lista (otro guardián), un literal y la fila del disparador (`new.`) a la izquierda.
+  [M255, 's.target_id = new.user_id::text', 'new.user_id::text = s.target_id', null, 'control: new.user_id::text = s.target_id (la fila del disparador, no una tabla)'],
   ['apps/web/lib/admin-colas.ts', 'from com_posts p where p.id = entero_o_nulo(q.subject_id)', 'from com_posts p where p.id = entero_o_nulo(q.subject_id) /* antes: p.id::text = q.subject_id */', null, 'control: un comentario que dice el defecto no es el defecto'],
   ['apps/web/lib/rsvp.ts', 'join events e on e.id = entero_o_nulo(f.target_id)', 'join events e on e.id = entero_o_nulo(f.target_id) and not exists (select 1 from media m where m.owner_kind = \'event\' and m.owner_id = e.id::text)', null, 'control: m.owner_id = e.id::text (se recorre la llave y se busca por el índice del texto)'],
   ['apps/web/lib/rsvp.ts', 'join events e on e.id = entero_o_nulo(f.target_id)', "join events e on e.id = entero_o_nulo(f.target_id) and e.id::text <> 'x' and e.id::text = $9", null, 'control: contra un parámetro lo mira sinTextoEnLlave, no éste'],

@@ -3022,10 +3022,11 @@ const guardianes = {
   apelacionOtraPersona() {
     const G = "apelacionOtraPersona", M = "packages/db/migrations/0100_moderacion_apelaciones.sql", AP = "apps/web/lib/apelaciones.ts";
     if (!existsSync(M) || !existsSync(AP)) return;
-    const m = readFileSync(M, "utf8");
-    if (!/if old\.sanctioned_by is not null and new\.decided_by = old\.sanctioned_by then raise exception/.test(m)) falla(G, M, 0, "appeals_antes debe rechazar que decida quien sancionó");
-    if (!/if new\.decided_by = old\.user_id then raise exception/.test(m)) falla(G, M, 0, "appeals_antes debe rechazar que decida quien apela");
-    if (!/new\.sanctioned_by := x\.por;/.test(m)) falla(G, M, 0, "appeals_antes debe poner sanctioned_by desde la fuente (no la app)");
+    // 29 nov (0255) · Lo del disparador, en su definición VIVA (la última que lo reemplaza: 0100 → 0106 → 0196 → 0255), no en la de la 0100.
+    const m = readFileSync(M, "utf8"), an = ultimaFn("appeals_antes"), MV = "packages/db/migrations (la última appeals_antes)";
+    if (!/if old\.sanctioned_by is not null and new\.decided_by = old\.sanctioned_by then raise exception/.test(an)) falla(G, MV, 0, "appeals_antes debe rechazar que decida quien sancionó");
+    if (!/if new\.decided_by = old\.user_id then raise exception/.test(an)) falla(G, MV, 0, "appeals_antes debe rechazar que decida quien apela");
+    if (!/new\.sanctioned_by := x\.por;/.test(an)) falla(G, MV, 0, "appeals_antes debe poner sanctioned_by desde la fuente (no la app)");
     if (!/check \(decided_by is null or sanctioned_by is null or decided_by <> sanctioned_by\)/.test(m)) falla(G, M, 0, "appeals sin el check decided_by <> sanctioned_by");
     const b = cuerpoFn(sinComent(AP), "decidirApelacion"), iC = b.search(/if \(a\.por === staffId\) return \{ err:/), iU = b.search(/update appeals set status/);
     if (iC < 0 || iU < 0 || iC > iU) falla(G, AP, 0, "decidirApelacion debe rechazar a quien sancionó antes de decidir");
@@ -8531,28 +8532,118 @@ const guardianes = {
      columna de texto (`m.owner_id = e.id::text`, `x.target_id = p.id::text`: usa el índice de la columna de texto, y es la mayoría); si una de esas
      pesa, se ve al medir (scripts/carga) y se cambia a esta forma; (2) la base: la última definición de las dos funciones es `language sql immutable` y
      SIN `strict` (con strict Postgres no las deja en línea y la búsqueda por índice se pierde), y existe audit_entries_at_idx (la Auditoría ordena por
-     fecha). Al revés: alrevesLlaveSinTexto. */
+     fecha). Al revés: alrevesLlaveSinTexto.
+     29 nov (revisión de Opus de la 0252, M5; 0255) · (a) La regla miraba solo `alias.id` y solo apps/web. Ahora ve también la llave de OTRA columna
+     (`alias.algo_id::text = …`: `h.user_id::text = y.uid` sondeaba com_hosts por su llave primaria tapada), `cast(x.id as text)`, `::varchar` y
+     `= lower(col)` / `upper` / `trim`; y la base: las funciones y vistas VIVAS (la última definición de cada una en las migraciones; la que una migración
+     posterior reemplazó o borró ya no corre y no cuenta) se miran con la misma regla (`content_reports_user_stats` recorría com_posts entera en cada
+     reporte que entraba; `appeals_antes` sondeaba com_posts por texto en la rama de las fotos). `new.`/`old.` a la izquierda son la fila del disparador,
+     no una tabla. (b) Una excepción casa con la CONDICIÓN que acota, no con un trozo de texto: en la misma consulta (el paréntesis, la cadena o la
+     sentencia que la encierra, a su nivel) la unión por texto y la condición de la excepción son trozos de un on / where unidos con «and» (ninguno bajo un
+     «or», que no acota nada), y la condición nombra la misma tabla (su alias; tipo «llave»), o, en una consulta que agrupa toda una ventana, la otra
+     (tipo «ventana»: la vista evt_analitica_dia, donde la llave convertida es más lenta, medido). Una copia de la unión sin esa condición falla aunque
+     el texto sea el mismo. (c) Lo que la medida de la 0255 cazó en el mismo disparador: user_stats_refresh (lo corren cada reporte y cada operación
+     enviada) contaba los reportes de una persona con un «or» entre tipos de objetivo y Postgres recorría content_reports entera (38 ms con 200 mil
+     reportes); su definición viva cuenta cada tipo por su índice y los suma. NO mira aún la forma texto-primero con la tabla sondeada (`a.actor_id =
+     u.id::text` cuando se busca u): no se distingue de la buena sin saber qué lado recorre Postgres (LAUNCH). */
   llaveSinTexto() {
     const G = "llaveSinTexto";
-    // [archivo, el trozo que casa (espacios sueltos), motivo]
+    // [archivo, la unión por texto, la condición que la acota (en la misma consulta y unida con «and»), tipo, motivo]. Tipo «llave»: la condición es otra
+    // llave de la tabla SONDEADA (la nombra por su alias). Tipo «ventana»: la consulta agrupa (group by a su nivel) una ventana de la OTRA tabla (la
+    // condición la nombra) y lee la sondeada una vez, por hash: ahí convertir el texto cuesta una expresión por fila de la ventana (medido, más lento).
     const EXCEPCIONES = [
-      ["apps/web/lib/ruta.ts", "a.id::text = o.details->'to'->>'addressId'", "motivo: la unión trae a.user_id = o.user_id (índice por persona): acota las direcciones a las de esa persona"],
-      ["apps/web/lib/compa/respuesta-auto.ts", "t.id::text = r.target_id", "motivo: acota por t.business_id = b.id (índice por negocio)"],
-      ["apps/web/lib/resenas.ts", "i.id::text = k", "motivo: acota por i.business_id = r.business_id (índice por negocio); la otra forma de ese archivo («= any(r.rec)») la deja pasar la regla: compara con una lista"],
-      ["apps/web/lib/noche-publico.ts", "e.id::text = i.svc_attrs->>'event_id'", "motivo: acota por e.business_id = i.business_id (índice por negocio); son tres sitios"],
+      ["apps/web/lib/ruta.ts", "a.id::text = o.details->'to'->>'addressId'", "a.user_id = o.user_id", "llave", "motivo: acota las direcciones a las de esa persona (índice por persona)"],
+      ["apps/web/lib/compa/respuesta-auto.ts", "t.id::text = r.target_id", "t.business_id = b.id", "llave", "motivo: acota los chats a los del negocio (índice por negocio)"],
+      ["apps/web/lib/resenas.ts", "i.id::text = k", "i.business_id = r.business_id", "llave", "motivo: acota los servicios a los del negocio de la reseña (índice por negocio); la otra forma de ese archivo («= any(r.rec)») la deja pasar la regla: compara con una lista"],
+      ["apps/web/lib/noche-publico.ts", "e.id::text = i.svc_attrs->>'event_id'", "e.business_id = i.business_id", "llave", "motivo: acota los eventos a los del negocio (índice por negocio); son tres sitios, cada uno con la suya"],
+      ["packages/db/migrations/0137_analitica.sql", "e.id::text = a.ref", "a.at >= analitica_desde()", "ventana", "motivo (vista evt_analitica_dia, 29 nov, 0255): cuenta TODAS las vistas de la ventana por evento; Postgres une por hash y lee events una vez (id::text por evento). Con entero_o_nulo(a.ref) evalúa la expresión en cada vista: 684 mil vistas en 41 días y 20 mil eventos, 1,6–1,8 s así contra 3,4–3,7 s con la llave; toda la historia (2 M), 3,7–4,3 s contra 9,0–13,5 s"],
+      ["packages/db/migrations/0137_analitica.sql", "e.id::text = f.target_id", "f.created_at >= analitica_desde()", "ventana", "motivo: la misma vista, los guardados de la ventana (300 mil favoritos de eventos), medida con la de arriba"],
     ];
-    const RE = /\b[a-z]\w*\.id\s*::\s*text\s*=\s*(?![$'(\d]|any\b|all\b)(?:[a-z_]\w*\.\w+(?:->>?'\w+')*|[a-z_]\w*\b(?!\s*\())/gi;
+    const COL = String.raw`[a-z_]\w*\.\w+(?:\s*->>?\s*'\w+')*`;
+    const DER = String.raw`(?![$'(\d]|any\b|all\b|null\b|true\b|false\b)(?:(?:lower|upper|btrim|trim)\s*\(\s*${COL}\s*\)|${COL}|[a-z_]\w*\b(?!\s*\())`;
+    const RE = new RegExp(String.raw`(?:\b(?!new\.|old\.)([a-z]\w*)\.(?:\w+_)?id\s*::\s*(?:text|varchar|character\s+varying)\b|\bcast\s*\(\s*(?!new\.|old\.)([a-z]\w*)\.(?:\w+_)?id\s+as\s+(?:text|varchar)\s*\))\s*=\s*${DER}`, "gi");
+    const sinEsp = (s) => s.replace(/\s+/g, "").toLowerCase();
+    // Los trozos de on / where / having unidos con «and» en la consulta que encierra la posición i (a su nivel: lo de dentro de otro paréntesis o de
+    // unas comillas no corta); una cláusula con un «or» a su nivel no aporta ninguno.
+    const CLAVE = /^(and|or|on|where|having|join|from|select|group|order|limit|offset|union|except|intersect|when|then|else|end|left|right|inner|cross|full|lateral|returning|set|into|using|elsif|if|loop|values|window)$/i;
+    const unidos = (t, i) => {
+      let a = i, z = i, d = 0, q = false;
+      for (; a > 0; a--) { const ch = t[a - 1]; if (ch === "'") q = !q; if (q) continue; if (ch === ")") d++; else if (ch === "(") { if (!d) break; d--; } else if (!d && (ch === "`" || ch === ";")) break; }
+      for (d = 0, q = false; z < t.length; z++) { const ch = t[z]; if (ch === "'") q = !q; if (q) continue; if (ch === "(") d++; else if (ch === ")") { if (!d) break; d--; } else if (!d && (ch === "`" || ch === ";")) break; }
+      const s = t.slice(a, z), trozos = []; let pre = "", cur = "";
+      for (let k = 0, dd = 0, qq = false; k < s.length; k++) {
+        const ch = s[k];
+        if (qq) { cur += ch; if (ch === "'") qq = false; continue; }
+        if (ch === "'") { qq = true; cur += ch; continue; }
+        if (ch === "(") dd++; else if (ch === ")") dd--;
+        if (!dd && /[a-z]/i.test(ch) && !/[\w.$]/.test(s[k - 1] ?? " ")) {
+          const w = /^[a-z]+/i.exec(s.slice(k))[0];
+          if (CLAVE.test(w) && !/[\w.]/.test(s[k + w.length] ?? " ")) { trozos.push([pre, cur]); pre = w.toLowerCase(); cur = ""; k += w.length - 1; continue; }
+        }
+        cur += ch;
+      }
+      trozos.push([pre, cur]);
+      const out = new Set();
+      for (let k = 0; k < trozos.length; k++) {
+        if (!["on", "where", "having"].includes(trozos[k][0])) continue;
+        let j = k + 1; while (j < trozos.length && ["and", "or"].includes(trozos[j][0])) j++;
+        const cl = trozos.slice(k, j);
+        if (!cl.some(([p]) => p === "or")) for (const [, c] of cl) out.add(sinEsp(c));
+      }
+      out.agrupa = trozos.some(([p, c]) => p === "group" && /^\s*by\b/i.test(c));
+      return out;
+    };
     const usadas = new Set();
-    for (const f of codigo.filter((x) => /^apps\/web\/.*\.tsx?$/.test(x))) {
-      const t = sinComent(f);
-      for (const m of t.matchAll(RE)) {
-        const trozo = m[0].replace(/\s+/g, " "), ex = EXCEPCIONES.findIndex(([a, z]) => a === f && trozo.replace(/\s+/g, "").includes(z.replace(/\s+/g, "")));
-        if (ex >= 0) { usadas.add(ex); continue; }
-        falla(G, f, t.slice(0, m.index).split("\n").length, `sondea una tabla por su llave convertida a texto («${trozo}»): la llave primaria no sirve y Postgres lee la tabla entera (a 1 M de cuentas, cientos de ms por fila de la página); convierte el TEXTO, no la llave: «x.id = uuid_o_nulo(col)» (llave uuid) o «x.id = entero_o_nulo(col)» (bigint) (0252: devuelven NULL, sin error, si el texto no es una llave); si la misma unión ya trae otra llave que acota la tabla, va en EXCEPCIONES con su motivo`);
+    // Un sitio: el archivo, el texto (sin comentarios, con las posiciones del archivo), dónde empieza lo que se mira y cómo se nombra.
+    const mirar = (f, t, desde, hasta, donde) => {
+      for (const m of t.slice(desde, hasta).matchAll(RE)) {
+        const at = desde + m.index, trozo = m[0].replace(/\s+/g, " "), alias = (m[1] ?? m[2]).toLowerCase(), lin = t.slice(0, at).split("\n").length;
+        const ex = EXCEPCIONES.findIndex(([a, z]) => a === f && sinEsp(z) === sinEsp(m[0]));
+        if (ex >= 0) {
+          const [, z, acota, tipo] = EXCEPCIONES[ex], u = unidos(t, at), otro = (/=\s*(?:(?:lower|upper|btrim|trim)\s*\(\s*)?([a-z_]\w*)\./i.exec(m[0]) ?? [])[1]?.toLowerCase();
+          const nombra = (x) => !!x && new RegExp(`(^|[^\\w.])${x}\\.`, "i").test(acota);
+          const sobre = tipo === "llave" ? nombra(alias) : tipo === "ventana" ? nombra(otro) && u.agrupa : false;
+          if (u.has(sinEsp(z)) && u.has(sinEsp(acota)) && sobre) { usadas.add(ex); continue; }
+          falla(G, f, lin, `«${trozo}»${donde} casa con la excepción por el texto, pero esta consulta no la acota con «${acota}» (en la misma consulta, unida con «and», ${tipo === "ventana" ? `sobre ${otro ?? "la otra tabla"} y agrupando` : `sobre ${alias}`}): sin esa condición Postgres lee la tabla entera por cada fila; conviértela con uuid_o_nulo / entero_o_nulo o pon la condición`);
+          continue;
+        }
+        falla(G, f, lin, `sondea una tabla por su llave convertida a texto («${trozo}»${donde}): la llave primaria no sirve y Postgres lee la tabla entera (a 1 M de cuentas, cientos de ms por fila de la página); convierte el TEXTO, no la llave: «x.id = uuid_o_nulo(col)» (llave uuid) o «x.id = entero_o_nulo(col)» (bigint) (0252: devuelven NULL, sin error, si el texto no es una llave); si la misma consulta ya trae otra llave que acota la tabla, va en EXCEPCIONES con esa condición y su motivo medido`);
+      }
+    };
+    for (const f of codigo.filter((x) => /^apps\/web\/.*\.tsx?$/.test(x))) { const t = sinComent(f); mirar(f, t, 0, t.length, ""); }
+    // La base: la última definición de cada función (por nombre y tipos de sus argumentos) y de cada vista; la que una migración posterior borra, fuera.
+    const D = "packages/db/migrations";
+    const firma = (args) => args.split(/,(?![^(]*\))/).map((p) => { let w = p.replace(/\b(default\b|=)[\s\S]*$/i, "").trim().toLowerCase().replace(/^(in|out|inout|variadic)\s+/, "").split(/\s+/).filter(Boolean); if (w.length > 1 && !/^(timestamp|timestamptz|double|character|time|bit|interval)$/.test(w[0])) w = w.slice(1); return w.join(" "); }).join(",");
+    const cierra = (t, i) => { for (let j = i, d = 0; j < t.length; j++) { if (t[j] === "(") d++; else if (t[j] === ")" && --d === 0) return j; } return -1; };
+    const finSent = (t, i) => { for (let j = i, d = 0, q = false; j < t.length; j++) { const ch = t[j]; if (ch === "'") q = !q; else if (!q && ch === "(") d++; else if (!q && ch === ")") d--; else if (!q && !d && ch === ";") return j; } return t.length; };
+    const DEF = /\b(create\s+(?:or\s+replace\s+)?function\s+(?:public\.)?(\w+)\s*\(|drop\s+function\s+(?:if\s+exists\s+)?(?:public\.)?(\w+)\s*(\()?|create\s+(?:or\s+replace\s+)?(?:materialized\s+)?view\s+(?:if\s+not\s+exists\s+)?(?:public\.)?(\w+)\b[^;]*?\bas\b|drop\s+(?:materialized\s+)?view\s+(?:if\s+exists\s+)?((?:(?:public\.)?\w+\s*,\s*)*(?:public\.)?\w+))/gi;
+    const vivas = new Map();
+    for (const x of readdirSync(D).filter((y) => /^\d{4}_.*\.sql$/.test(y)).sort()) {
+      const f = `${D}/${x}`, t = readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " ")).replace(/--.*$/gm, (c) => " ".repeat(c.length));
+      for (const m of t.matchAll(DEF)) {
+        if (m[2]) {
+          const a = m.index + m[0].length - 1, b = cierra(t, a), o = b < 0 ? null : /\$(\w*)\$/.exec(t.slice(b));
+          if (!o) continue;
+          const ini = b + o.index + o[0].length, fin = t.indexOf(o[0], ini);
+          if (fin > 0) vivas.set(`función ${m[2].toLowerCase()}(${firma(t.slice(a + 1, b))})`, { f, t, ini, fin });
+        } else if (m[3]) {
+          const n = m[3].toLowerCase(), a = m.index + m[0].length - 1;
+          if (m[4]) vivas.delete(`función ${n}(${firma(t.slice(a + 1, cierra(t, a)))})`); else for (const k of [...vivas.keys()]) if (k.startsWith(`función ${n}(`)) vivas.delete(k);
+        } else if (m[5]) { const ini = m.index + m[0].length; vivas.set(`vista ${m[5].toLowerCase()}`, { f, t, ini, fin: finSent(t, ini) }); }
+        else for (const n of m[6].split(",")) vivas.delete(`vista ${n.trim().replace(/^public\./i, "").toLowerCase()}`);
       }
     }
-    EXCEPCIONES.forEach(([a, z], i) => { if (!usadas.has(i)) falla(G, a, 0, `la excepción «${z}» ya no encuentra su texto: quítala de EXCEPCIONES (no se acumulan)`); });
-    const D = "packages/db/migrations";
+    if (vivas.size < 400) falla(G, D, 0, `esperaba cientos de funciones y vistas vivas en las migraciones; hallé ${vivas.size}: ¿se rompió la lectura de las definiciones?`);
+    for (const [k, v] of vivas) mirar(v.f, v.t, v.ini, v.fin, `, en ${k}, su definición viva`);
+    // (c) user_stats_refresh: los reportes de una persona, cada tipo por su índice (sin «or» entre tipos de objetivo: con él, content_reports entera).
+    const us = vivas.get("función user_stats_refresh(uuid)");
+    if (!us) falla(G, D, 0, "ninguna migración define user_stats_refresh(uuid) (las cifras de cada persona en Super Admin › Usuarios)");
+    else {
+      const c = us.t.slice(us.ini, us.fin);
+      if (/\bor\s*\(\s*\w+\.target_kind\s*=/i.test(c) || (c.match(/\bjoin\s+content_reports\s+x\s+on\s+x\.target_kind\s*=\s*'com_(?:post|comment)'\s+and\s+x\.target_id\s*=\s*[pc]\.id::text\s+where\s+[pc]\.author_user_id\s*=\s*uid\b/gi) ?? []).length !== 2)
+        falla(G, us.f, us.t.slice(0, us.ini).split("\n").length, "user_stats_refresh cuenta los reportes de una persona con un «or» entre tipos de objetivo: Postgres recorre content_reports entera en cada reporte y en cada operación enviada (38 ms con 200 mil reportes, lineal); cuenta cada tipo por su índice (sus publicaciones y comentarios por autor, el reporte por objetivo) y súmalos");
+    }
+    EXCEPCIONES.forEach(([a, z], i) => { if (!usadas.has(i)) falla(G, a, 0, `la excepción «${z}» ya no encuentra su texto acotado: quítala de EXCEPCIONES (no se acumulan)`); });
     const migs = readdirSync(D).filter((x) => /^\d{4}_.*\.sql$/.test(x)).sort().map((x) => [x, readFileSync(`${D}/${x}`, "utf8").replace(/--.*$/gm, "")]);
     for (const [nombre, devuelve] of [["uuid_o_nulo", "uuid"], ["entero_o_nulo", "bigint"]]) {
       let def = "";
@@ -20490,7 +20581,7 @@ const guardianes = {
     if (!/left join com_hosts h on h\.user_id = u\.id and u\.kind = 'host'/.test(au) || !/anfitrion: x\.anf \?\? null/.test(au)) falla(G, C, 0, "autores() trae la marca de la base (com_hosts) con cada autor");
     // Lo que arma un autor en el servidor trae la marca de la base.
     const LIB = { "apps/web/lib/comunidad-hilo.ts": /anfitrion: a\.anfitrion \?\? null/, "apps/web/lib/vecinos.ts": /from com_hosts h where h\.user_id = \$\{u\}\.id and \$\{u\}\.kind = 'host'\) as anf/,
-      "apps/web/lib/comunidad-portada.ts": /anfitrion: a\?\.anfitrion \?\? null/, "apps/web/lib/admin-contenido.ts": /select h\.gender from com_hosts h where h\.user_id::text = y\.uid\) as anf/,
+      "apps/web/lib/comunidad-portada.ts": /anfitrion: a\?\.anfitrion \?\? null/, "apps/web/lib/admin-contenido.ts": /select h\.gender from com_hosts h where h\.user_id = uuid_o_nulo\(y\.uid\)\) as anf/,
       "apps/web/lib/admin-confianza.ts": /\$\{NA\("u"\)\} as quien/ };
     for (const [f, re] of Object.entries(LIB)) if (!existsSync(f) || !re.test(sinComent(f))) falla(G, f, 0, "este sitio arma un autor de la Comunidad sin su marca de anfitrión (com_hosts)");
     // Los avisos llevan la marca junto al nombre de quien los provoca (en el idioma de quien los recibe).

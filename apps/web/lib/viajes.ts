@@ -633,7 +633,7 @@ export async function viajesHoy(negocio: string): Promise<{ esperan: FilaViaje[]
             (o.scheduled_at at time zone c.timezone)::date::text as ymd, (extract(hour from o.scheduled_at at time zone c.timezone) * 60 + extract(minute from o.scheduled_at at time zone c.timezone))::int as m,
             coalesce((o.details->>'adults')::int, 1) as adults, coalesce((o.details->>'kids')::int, 0) as kids, coalesce((o.details->>'childSeat')::boolean, false) as "childSeat",
             coalesce((o.details->>'bagsExtra')::int, 0) as "bagsExtra", o.total_cents as tot, (extract(epoch from o.respond_by) * 1000)::float8 as resp, o.status_detail as detalle, o.details->>'run' as run,
-            (select s.status from run_seats s where s.operation_id = o.id and s.run_id::text = o.details->>'run') as abordo
+            (select s.status from run_seats s where s.operation_id = o.id and s.run_id = entero_o_nulo(o.details->>'run')) as abordo
        from operations o join users u on u.id = o.user_id join cities c on c.id = o.city_id
       where o.business_id = $1 and o.kind = 'trip' and (o.status in ('pending', 'change_proposed') or (o.status = 'confirmed' and o.scheduled_at < now() + interval '2 days'))
       order by o.scheduled_at limit 120`, [negocio])).rows;
