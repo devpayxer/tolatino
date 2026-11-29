@@ -13,7 +13,7 @@ const correr = (G) => {
   try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return []; }
   catch (e) { return String(e.stderr).split('\n').filter((x) => x.trim().startsWith(`[${G}]`)); }
 };
-const CO = 'apps/web/lib/cobro-fuera.ts', PL = 'apps/web/lib/planes.ts', RE = 'apps/web/lib/rentas.ts', M = 'packages/db/migrations/0249_plan_fallo_una_vez_y_sin_cuenta.sql', M50 = 'packages/db/migrations/0250_fallo_avisa_despues.sql';
+const CO = 'apps/web/lib/cobro-fuera.ts', PL = 'apps/web/lib/planes.ts', RE = 'apps/web/lib/rentas.ts', M = 'packages/db/migrations/0249_plan_fallo_una_vez_y_sin_cuenta.sql', M50 = 'packages/db/migrations/0251_fallo_avisa_despues.sql';
 const UI = 'apps/web/app/(app)/plan/[num]/PlanEstado.tsx', PN = 'apps/web/app/panel/Citas.tsx', AT = 'apps/web/lib/admin-tx.ts', DA = 'apps/web/lib/dinero-alertas.ts';
 const NO = 'rechaza una intención por un «no» sin dejar lo que se debe', DB = 'la base no impone lo debido de un «no»', FP = 'falloPlan: el fallo del mes se cuenta UNA vez';
 // [guardián, archivo, texto bueno que se cambia, el defecto, mensaje que debe salir (null = el guardián NO debe fallar), qué es]
