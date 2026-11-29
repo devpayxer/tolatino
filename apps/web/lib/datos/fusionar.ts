@@ -9,8 +9,10 @@ import { ident, mapa } from "./mapa";
    porqué. Una fila que chocaría con una que la otra cuenta ya tiene (el mismo guardado dos veces) se queda donde estaba. Una fila que, movida,
    relacionaría a la cuenta que queda consigo misma de una forma que la app no permite (CON_LA_OTRA, abajo) también se queda donde estaba. La
    cuenta de origen queda «fusionada» (no entra; su teléfono queda vacío) y apunta a la otra (merged_into). account_merges lo anota (solo
-   inserción): lo movido por tabla (tables) y lo que se quedó por apuntar a la otra cuenta (stayed). */
-export type ResFusion = { ok: true; tablas: Record<string, number>; quedan: Record<string, number> } | { ok: false; msg: string };
+   inserción): lo movido por tabla (tables) y lo que se quedó en la fusionada, por apuntar a la otra cuenta o por chocar (stayed). Los bloqueos y
+   silencios de la cuenta que se va pasan también a la que queda (copiados, en los dos sentidos). Una cuenta dueña o del equipo de un negocio no se
+   fusiona: primero se transfiere el negocio. */
+export type ResFusion = { ok: true; tablas: Record<string, number>; quedan: Record<string, number>; bloqueos: number } | { ok: false; msg: string };
 
 /* 29 nov · Lo que la fila tiene con la cuenta que QUEDA (LAUNCH 9b «La fusión de dos cuentas que se relacionaban entre sí deja filas que la app no
    permite»). La fusión movía cada fila «mover» tal cual: si la cuenta que se va seguía a la que queda, la que queda terminaba siguiéndose a sí misma;
@@ -42,7 +44,7 @@ const NADIE: Caso = { pasa: "no es de ninguna persona (catálogo, categoría, as
 export const CON_LA_OTRA: Record<string, ConLaOtra> = {
   "follows.follower_user_id": { columnas: {
     target_id: { queda: `case when x.target_kind = 'user' then x.target_id = $2::text or com_bloqueados($2::uuid, x.target_id::uuid) else false end`,
-      regla: "«nadie se sigue a sí mismo» y «hay un bloqueo entre las dos personas» (follows_antes; bloquear quita los seguimientos). Seguir su propio negocio sí se puede" },
+      regla: "«nadie se sigue a sí mismo» y «hay un bloqueo entre las dos personas», de cualquiera de las dos (follows_antes; bloquear quita los seguimientos). Seguir su propio negocio sí se puede" },
   } },
   "favorites.user_id": { columnas: { target_id: { pasa: "guardar su propio negocio, plato o evento se puede" } } },
   "appointment_alerts.user_id": { columnas: { business_id: NEGOCIO_PASA, member_id: NEGOCIO_PASA } },
@@ -143,7 +145,24 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
   if (!d || !h) return { ok: false, msg: "Una de las dos cuentas no existe." };
   if (["deleted", "merged"].includes(d.status) || ["deleted", "merged"].includes(h.status)) return { ok: false, msg: "Una de las dos cuentas ya está borrada o fusionada." };
   if (d.staff || h.staff) return { ok: false, msg: "Una de las dos es del equipo de To’Latino: se revisa desde Sistema › Equipo." };
+  // 29 nov · Un negocio de la cuenta que se va (dueña, o en su equipo activo) quedaría en manos de una cuenta que ya no entra: primero se transfiere
+  // (Negocios 360° › Transferir dueño) o se le quita el acceso en Equipo. businesses.owner_user_id y business_members no se mueven (mapa: «no»).
+  const neg = (await c.query<{ n: string | null }>(
+    `select coalesce((select b.name from businesses b where b.owner_user_id = $1::uuid and b.status <> 'merged' order by b.id limit 1),
+                     (select b.name from business_members m join businesses b on b.id = m.business_id where m.user_id = $1::uuid and m.status = 'active' and b.status <> 'merged' order by b.id limit 1)) as n`,
+    [o.desde])).rows[0]?.n;
+  if (neg) return { ok: false, msg: `La cuenta que se va es dueña o del equipo de «${neg}»: transfiere el negocio (o quítale el acceso en Equipo) antes de fusionar.` };
   const tablas: Record<string, number> = {}, quedan: Record<string, number> = {};
+  // 29 nov · Seguridad: los bloqueos y silencios vivos de la cuenta que se va —los que hizo y los que otras personas le hicieron— pasan también a la que
+  // queda (es la misma persona), salvo el que haya entre las dos. Antes de mover: el disparador del bloqueo (user_blocks_despues, 0099) quita los
+  // seguimientos entre la que queda y esa persona y cierra su conversación, como al bloquear; y la condición «queda» de follows (com_bloqueados) ve
+  // el bloqueo nuevo, así que un seguimiento de la que se va hacia esa persona se queda en la fusionada. Lo de la que se va no se toca.
+  const bloqueos = (await c.query(
+    `insert into user_blocks (user_id, target_user_id, kind)
+       select $2::uuid, b.target_user_id, b.kind from user_blocks b where b.user_id = $1::uuid and b.removed_at is null and b.target_user_id <> $2::uuid
+       union
+       select b.user_id, $2::uuid, b.kind from user_blocks b where b.target_user_id = $1::uuid and b.removed_at is null and b.user_id <> $2::uuid
+     on conflict do nothing`, [o.desde, o.hacia])).rowCount ?? 0;
   // 28 nov (0237) · Los comentarios de la Comunidad y la lista de acceso anticipado se mueven (el mapa lo dice), pero sus disparadores no dejan cambiar
   // a la persona de la fila (com_comments_forma, early_access_reglas) salvo dentro de ESTA transacción y de ESTA cuenta a ESA otra (fusion_en_curso:
   // tl.fusion = '<de>><a>', local con set_config(…, true)); se apaga al terminar de mover. Solo este archivo la enciende (guardián fusionMueveLoQueDice).
@@ -158,19 +177,19 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
     // nosemgrep: tolatino-sql-con-texto-interpolado — tabla y columnas de data_map (solo la semilla) pasan por ident(); las condiciones son constantes de CON_LA_OTRA; los valores van como $1/$2
     const r = await c.query(`update ${T} x set ${K} = $2::uuid where x.${K} = $1::uuid${choque.length ? ` and ${choque.join(" and ")}` : ""}${fuera}`, [o.desde, o.hacia]);
     if (r.rowCount) tablas[`${f.tabla}.${f.columna}`] = r.rowCount;
-    if (queda.length) {
-      // nosemgrep: tolatino-sql-con-texto-interpolado — lo mismo: ident() y las constantes de CON_LA_OTRA; los valores como $1/$2
-      const n = (await c.query<{ n: number }>(`select count(*)::int as n from ${T} x where x.${K} = $1::uuid and (${queda.join(" or ")})`, [o.desde, o.hacia])).rows[0]?.n ?? 0;
-      if (n) quedan[`${f.tabla}.${f.columna}`] = n;
-    }
+    // Lo que se quedó en la fusionada: por apuntar a la cuenta que queda (CON_LA_OTRA) o porque la otra ya lo tenía (el choque del índice único).
+    // nosemgrep: tolatino-sql-con-texto-interpolado — tabla y columna de data_map pasan por ident(); el valor va como $1
+    const n = (await c.query<{ n: number }>(`select count(*)::int as n from ${T} x where x.${K} = $1::uuid`, [o.desde])).rows[0]?.n ?? 0;
+    if (n) quedan[`${f.tabla}.${f.columna}`] = n;
   }
   await c.query(`select set_config('tl.fusion', '', true)`);
-  // 29 nov · Las cifras de la persona que no son de la Comunidad (user_stats_cache: pedidos, citas y reportes de lo suyo) se recalculan para las dos
-  // con su función (los de la Comunidad los mueven sus disparadores con cada fila, 0240).
+  // 29 nov · Las cifras de las dos cuentas, recalculadas una vez y por conjuntos después de mover: las de la Comunidad (following_n, followers_n,
+  // posts_n, answers_best_n: dentro de la fusión sus disparadores no suman por fila, 0240) y user_stats_cache (pedidos, citas y reportes de lo suyo).
+  await c.query(`select com_perfil_recalcular($1::uuid), com_perfil_recalcular($2::uuid)`, [o.desde, o.hacia]);
   await c.query(`select user_stats_refresh($1::uuid), user_stats_refresh($2::uuid)`, [o.desde, o.hacia]);
   await c.query(`update sessions set signed_out_at = now() where user_id = $1::uuid and signed_out_at is null`, [o.desde]);
   await c.query(`update users set status = 'merged', merged_into = $2::uuid, phone = null, status_reason = 'Fusionada con otra cuenta' where id = $1::uuid`, [o.desde, o.hacia]);
   await c.query(`insert into account_merges (from_user_id, to_user_id, requested_by, approved_by, change_id, reason, tables, stayed) values ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::text, $6::text, $7::jsonb, $8::jsonb)`,
     [o.desde, o.hacia, o.pidio, o.aprobo, o.cambio, o.motivo.slice(0, 500), JSON.stringify(tablas), JSON.stringify(quedan)]);
-  return { ok: true, tablas, quedan };
+  return { ok: true, tablas, quedan, bloqueos };
 }

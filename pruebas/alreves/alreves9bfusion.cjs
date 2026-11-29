@@ -4,7 +4,9 @@
 // prueba permanente fila por fila»; 0237, 0238, 0240). La fusión mueve lo que el mapa dice que mueve: ningún disparador de una tabla «mover» rechaza el
 // cambio de su columna sin fusion_en_curso(old, new), que nunca es nula, y solo lib/datos/fusionar.ts pone tl.fusion (local, con el par, antes de
 // mover; vacía después). Lo que apunta a la cuenta que queda de una forma que la app no permite (CON_LA_OTRA) se queda en la fusionada, la base lo
-// rechaza también al cambiar la persona, las cifras de la Comunidad pasan con la fila y fusionar solo corre dentro de una transacción. La purga
+// rechaza también al cambiar la persona, dentro de la fusión los disparadores no suman por fila (fusionar recalcula al final por conjuntos: por fila
+// era cuadrático), los bloqueos de la que se va pasan a la que queda, la dueña de un negocio no se fusiona y fusionar solo corre dentro de una
+// transacción. La purga
 // completa deja users.purged_at (solo si no quedó nada, en su transacción), el barrido lee solo las vencidas sin marca por su índice parcial y cada
 // vuelta marca una tanda de las purgadas sin marca.
 //   - guardianes: se inyecta el defecto, el guardián debe fallar con SU mensaje ([nombre]); se restaura. «crear»: se crea el archivo, se corre y se borra.
@@ -50,6 +52,17 @@ const casos = [
   [FS, M40, 'create trigger follows_comunidad after insert or update of follower_user_id, target_kind, target_id or delete on follows', 'create trigger follows_comunidad after insert or delete on follows'],
   [FS, M40, "  elsif exists (select 1 from com_posts p where p.id = new.post_id and p.best_comment_id = new.id) then\n    perform com_perfil_suma(old.author_user_id, 'answers_best_n', -1);\n    perform com_perfil_suma(new.author_user_id, 'answers_best_n', 1);\n", ''],
   [FS, M40, "    if exists (select 1 from com_votes v where v.target_kind = 'comment' and v.target_id = new.id and v.user_id = new.author_user_id) then raise exception 'lo propio no se vota'; end if;\n", ''],
+  // 29 nov (revisión de Fable) · dentro de la fusión los disparadores vuelven a sumar por fila; followers_n de a quien se sigue aunque no cambió;
+  // com_perfil_recalcular que cuenta otra cosa; fusionar sin recalcular, sin copiar los bloqueos en los dos sentidos, fusionando a la dueña de un
+  // negocio o contando solo lo que «queda» (sin el choque)
+  [FS, M40, "  if tg_op = 'UPDATE' and fusion_en_curso(old.follower_user_id, new.follower_user_id) then return null; end if;\n", ''],
+  [FS, M40, "  if fusion_en_curso(old.author_user_id, new.author_user_id) then return null; end if;\n", ''],
+  [FS, M40, "    if tg_op = 'DELETE' or new.target_kind <> 'user' or new.target_id <> old.target_id then perform com_perfil_suma(old.target_id::uuid, 'followers_n', -1); end if;", "    perform com_perfil_suma(old.target_id::uuid, 'followers_n', -1);"],
+  [FS, M40, "posts_n = (select count(*)::int from com_posts p where p.author_user_id = uid and p.status = 'visible'),", "posts_n = (select count(*)::int from com_posts p where p.author_user_id = uid),"],
+  [FS, F, "  await c.query(`select com_perfil_recalcular($1::uuid), com_perfil_recalcular($2::uuid)`, [o.desde, o.hacia]);\n", ''],
+  [FS, F, "\n       union\n       select b.user_id, $2::uuid, b.kind from user_blocks b where b.target_user_id = $1::uuid and b.removed_at is null and b.user_id <> $2::uuid", ''],
+  [FS, F, "  if (neg) return { ok: false, msg: `La cuenta que se va es dueña o del equipo de «${neg}»: transfiere el negocio (o quítale el acceso en Equipo) antes de fusionar.` };\n", ''],
+  [FS, F, "select count(*)::int as n from ${T} x where x.${K} = $1::uuid`, [o.desde])", "select count(*)::int as n from ${T} x where x.${K} = $1::uuid and (${queda.join(\" or \") || 'false'})`, [o.desde])"],
   // la prueba fila por fila sin su comprobación de los «queda», sin el reparto
   [FS, F9, "cada «queda» de CON_LA_OTRA tiene aquí una fila que lo prueba", "cada regla tiene su fila"],
   [FS, 'pruebas/reparto.json', '   "fusion9b",\n', ''],
@@ -87,17 +100,26 @@ const casosBase = [
   [F, 'business_id: { queda: SU_NEGOCIO("business_id"), regla: "la reseña del dueño (o de su equipo) a su propio negocio: conflicto de interés (motivo «coi» de Reportar una reseña)" },', 'business_id: NEGOCIO_PASA,', '✗ reviews.user_id: se queda en la fusionada: reseña del negocio de la cuenta que queda'],
   // fusionar fuera de una transacción no lo mira
   [F, '  if (!xa || xa !== xb) throw new Error("fusionar: va dentro de una transacción (tx); fuera de una, cada paso se confirmaría solo y la fusión podría quedar a medias. No se movió nada.");\n', '', '✗ fusionar sin transacción lanza un error claro antes de nada'],
+  // 29 nov · sin recalcular las cifras de la Comunidad al final (dentro de la fusión no se suman por fila); sin copiar los bloqueos; fusionando a la dueña
+  [F, "  await c.query(`select com_perfil_recalcular($1::uuid), com_perfil_recalcular($2::uuid)`, [o.desde, o.hacia]);\n", '', '✗ H: seguidores'],
+  [F, "[o.desde, o.hacia])).rowCount ?? 0;", "[o.hacia, o.hacia])).rowCount ?? 0;", '✗ fusionar copia 2 bloqueos de D a H'],
+  [F, "  if (neg) return { ok: false, msg: `La cuenta que se va es dueña o del equipo de «${neg}»: transfiere el negocio (o quítale el acceso en Equipo) antes de fusionar.` };\n", '', '✗ la dueña de un negocio no se fusiona'],
   // sin recalcular user_stats_cache
   [F, "  await c.query(`select user_stats_refresh($1::uuid), user_stats_refresh($2::uuid)`, [o.desde, o.hacia]);\n", '', '✗ user_stats_cache de D y H ya es lo que calcula user_stats_refresh'],
 ];
 // fusion9b contra la base, con la base como antes de la 0240 (se restaura corriendo la 0240, idempotente): [lo que se rompe, el código que se cambia (o null), lo que fusion9b debe decir]
+const SUMA_POR_FILA = "create or replace function follows_comunidad() returns trigger language plpgsql as $f$ begin if tg_op in ('UPDATE', 'DELETE') and old.target_kind = 'user' then perform com_perfil_suma(old.follower_user_id, 'following_n', -1); perform com_perfil_suma(old.target_id::uuid, 'followers_n', -1); end if; if tg_op in ('INSERT', 'UPDATE') and new.target_kind = 'user' then perform com_perfil_suma(new.follower_user_id, 'following_n', 1); perform com_perfil_suma(new.target_id::uuid, 'followers_n', 1); end if; return null; end $f$;";
+const AUTOR_POR_FILA = "create or replace function com_autor_cifras() returns trigger language plpgsql as $f$ begin if tg_table_name = 'com_posts' and old.status = 'visible' then perform com_perfil_suma(old.author_user_id, 'posts_n', -1); perform com_perfil_suma(new.author_user_id, 'posts_n', 1); end if; return null; end $f$;";
 const casosDeLaBase = [
-  // las cifras de quien sigue, solo al insertar y al borrar: following_n se queda en la fusionada
-  ['drop trigger if exists follows_comunidad on follows; create trigger follows_comunidad after insert or delete on follows for each row execute function follows_comunidad();', null, '✗ D: seguidores'],
+  // 29 nov (revisión de Fable) · dentro de la fusión follows_comunidad vuelve a sumar por fila (y a tocar el perfil de cada seguido): cuadrático y con candado
+  [SUMA_POR_FILA, null, '✗ dentro de la fusión no se suma por fila'],
+  [SUMA_POR_FILA, null, '✗ dentro de la fusión el perfil de a quien se sigue no se toca'],
+  // com_autor_cifras vuelve a sumar por fila dentro de la fusión
+  [AUTOR_POR_FILA, null, '✗ dentro de la fusión no se suma por fila'],
+  // las cifras de quien sigue, solo al insertar y al borrar: fuera de una fusión, el seguimiento que cambia de persona deja su cifra atrás
+  ['drop trigger if exists follows_comunidad on follows; create trigger follows_comunidad after insert or delete on follows for each row execute function follows_comunidad();', null, '✗ fuera de una fusión el seguimiento que cambia de persona sí mueve su cifra'],
   // el autoseguimiento con la base de antes (sin mirar al cambiar la persona) y fusionar sin esa condición: la fila se mueve en silencio
   ['drop trigger if exists follows_antes on follows; create trigger follows_antes before insert on follows for each row execute function follows_antes();', [F, "then x.target_id = $2::text or com_bloqueados(", "then com_bloqueados("], '✗ follows.follower_user_id: se queda en la fusionada: seguía a la cuenta que queda'],
-  // posts_n y answers_best_n sin pasar con el autor
-  ['drop trigger if exists com_posts_autor_cifras on com_posts; drop trigger if exists com_comments_autor_cifras on com_comments;', null, '✗ H: seguidores'],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {

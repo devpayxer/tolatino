@@ -13403,11 +13403,15 @@ const guardianes = {
      reseña o la recomendación de su propio negocio. Y las cifras de la Comunidad (following_n, posts_n, answers_best_n) se quedaban en la fusionada:
      sus disparadores corrían solo al insertar. Ahora: (1) fusionar mira que va dentro de una transacción ANTES de nada (dos lecturas de
      pg_current_xact_id y un error claro). (2) Cada fila «mover» se mueve sin lo que CON_LA_OTRA dice que se queda (condicionesQueda en el MISMO
-     update), cuenta lo que se quedó y lo anota en account_merges.stayed; recalcula user_stats_cache de las dos con user_stats_refresh. (3) CON_LA_OTRA
+     update), cuenta lo que se quedó (también lo que choca) y lo anota en account_merges.stayed; recalcula al final, por conjuntos, las cifras de la
+     Comunidad (com_perfil_recalcular) y user_stats_cache (user_stats_refresh) de las dos cuentas; antes de mover copia a la que queda los bloqueos
+     de la que se va en los dos sentidos (seguridad), salvo el que haya entre las dos; y no fusiona a la dueña o al equipo activo de un negocio. (3) CON_LA_OTRA
      (el archivo real, transpilado) trae cada regla conocida: seguirse a sí misma o a alguien bloqueado, la mejor respuesta, el voto, el reporte, lo
      oculto, «útil», el negocio propio en reseñas, recomendaciones, publicaciones y comentarios; cada «queda» con su SQL sobre la fila (x, $2: nunca $1,
      ni «;» ni comentarios) y su regla; cada «pasa» con su porqué. (4) La ÚLTIMA definición en las migraciones: follows_antes corre también al cambiar
-     la persona o a quién sigue; follows_comunidad resta y suma al cambiar; com_autor_cifras pasa posts_n y answers_best_n con el autor; com_autor_antes
+     la persona o a quién sigue; follows_comunidad resta y suma al cambiar, pero DENTRO de la fusión (fusion_en_curso) no suma por fila (con 9 000
+     filas eso eran 25-40 s, cuadrático: revisión de Fable) y nunca toca followers_n si a quien se sigue no cambió; com_autor_cifras igual (fuera de
+     la fusión pasa posts_n y answers_best_n con el autor; dentro, nada); com_perfil_recalcular cuenta las cuatro cifras desde las filas; com_autor_antes
      repite «la mejor respuesta es de otra persona» y «lo propio no se vota» con el autor nuevo. (5) La prueba fusion9b (contra la base, en una
      transacción que se deshace) existe, saca la lista del mapa y está en el reparto. Al revés: alreves9bfusion. */
   fusionSinFilasImposibles() {
@@ -13423,10 +13427,20 @@ const guardianes = {
     if (!/const queda = condicionesQueda\(f\.tabla, f\.columna\);\n\s*const fuera = queda\.length \? ` and not \(\$\{queda\.join\(" or "\)\}\)` : "";/.test(fu)
       || !/update \$\{T\} x set \$\{K\} = \$2::uuid where x\.\$\{K\} = \$1::uuid\$\{choque\.length \? ` and \$\{choque\.join\(" and "\)\}` : ""\}\$\{fuera\}`/.test(fu))
       falla(G, F, 0, "fusionar mueve cada fila «mover» SIN lo que CON_LA_OTRA dice que se queda (condicionesQueda, «and not (…)» en el mismo update): si no, la cuenta que queda termina relacionada consigo misma");
-    if (!/select count\(\*\)::int as n from \$\{T\} x where x\.\$\{K\} = \$1::uuid and \(\$\{queda\.join\(" or "\)\}\)/.test(fu) || !/stayed\) values \([^)]*\$8::jsonb\)/.test(fu) || !/JSON\.stringify\(quedan\)\]/.test(fu))
-      falla(G, F, 0, "fusionar cuenta lo que se quedó en la fusionada por apuntar a la otra cuenta y lo anota en account_merges.stayed (Usuarios 360° › Privacidad lo dice)");
-    if (!/select user_stats_refresh\(\$1::uuid\), user_stats_refresh\(\$2::uuid\)/.test(fu) || fu.indexOf("user_stats_refresh") < fu.indexOf("for (const f of (await mapa(c))"))
+    if (!/select count\(\*\)::int as n from \$\{T\} x where x\.\$\{K\} = \$1::uuid`, \[o\.desde\]\)/.test(fu) || !/stayed\) values \([^)]*\$8::jsonb\)/.test(fu) || !/JSON\.stringify\(quedan\)\]/.test(fu))
+      falla(G, F, 0, "fusionar cuenta TODO lo que se quedó en la fusionada (por apuntar a la otra cuenta o por chocar con lo que ella ya tenía) y lo anota en account_merges.stayed (Usuarios 360° › Privacidad lo dice)");
+    const iLoopF = fu.indexOf("for (const f of (await mapa(c))");
+    if (!/select user_stats_refresh\(\$1::uuid\), user_stats_refresh\(\$2::uuid\)/.test(fu) || fu.indexOf("user_stats_refresh") < iLoopF)
       falla(G, F, 0, "fusionar recalcula user_stats_cache (pedidos, citas, reportes de lo suyo) de las dos cuentas con user_stats_refresh, después de mover");
+    if (!/select com_perfil_recalcular\(\$1::uuid\), com_perfil_recalcular\(\$2::uuid\)/.test(fu) || fu.indexOf("com_perfil_recalcular") < iLoopF)
+      falla(G, F, 0, "fusionar recalcula las cifras de la Comunidad de las dos cuentas (com_perfil_recalcular), una vez y después de mover: dentro de la fusión los disparadores no suman por fila");
+    const iBloq = fu.indexOf("insert into user_blocks (user_id, target_user_id, kind)");
+    if (iBloq < 0 || iBloq > iLoopF || !fu.includes("select $2::uuid, b.target_user_id, b.kind from user_blocks b where b.user_id = $1::uuid and b.removed_at is null and b.target_user_id <> $2::uuid")
+      || !fu.includes("select b.user_id, $2::uuid, b.kind from user_blocks b where b.target_user_id = $1::uuid and b.removed_at is null and b.user_id <> $2::uuid") || !/b\.user_id <> \$2::uuid\n\s*on conflict do nothing`/.test(fu))
+      falla(G, F, 0, "fusionar copia a la cuenta que queda, ANTES de mover, los bloqueos vivos de la que se va en los dos sentidos (los que hizo y los que le hicieron), salvo el que haya entre las dos (seguridad: si no, quien la bloqueó deja de tenerla bloqueada)");
+    const iNeg = fu.indexOf("if (neg) return { ok: false");
+    if (iNeg < 0 || iNeg > fu.indexOf("set_config('tl.fusion'") || !fu.includes("from businesses b where b.owner_user_id = $1::uuid and b.status <> 'merged'") || !fu.includes("where m.user_id = $1::uuid and m.status = 'active' and b.status <> 'merged'"))
+      falla(G, F, 0, "fusionar no fusiona a la dueña o al equipo activo de un negocio (el negocio quedaría con una cuenta que ya no entra): lo dice antes de mover nada");
     // (3) CON_LA_OTRA, el archivo real.
     let CL = null;
     try {
@@ -13466,11 +13480,19 @@ const guardianes = {
     const fa = pide("follows.follows_antes", "before", ["insert", "update of follower_user_id, target_kind, target_id"], "follows_antes", "corre al seguir Y al cambiar la persona o a quién sigue (before insert or update of follower_user_id, target_kind, target_id): nadie se sigue a sí mismo ni sigue a alguien con quien hay un bloqueo, ni por la fusión");
     if (!/raise exception 'nadie se sigue a sí mismo'/.test(fa) || !/com_bloqueados\(new\.follower_user_id, new\.target_id::uuid\) then raise exception 'hay un bloqueo entre las dos personas'/.test(fa)) falla(G, DM, 0, "follows_antes: «nadie se sigue a sí mismo» y «hay un bloqueo entre las dos personas»");
     const fc = pide("follows.follows_comunidad", "after", ["insert", "update of follower_user_id, target_kind, target_id", "delete"], "follows_comunidad", "corre al insertar, al borrar Y al cambiar la persona (after insert or update of follower_user_id, target_kind, target_id or delete): la fila movida lleva su cifra");
-    if (!/if tg_op in \('UPDATE', 'DELETE'\) and old\.target_kind = 'user' then perform com_perfil_suma\(old\.follower_user_id, 'following_n', -1\); perform com_perfil_suma\(old\.target_id::uuid, 'followers_n', -1\);/.test(fc)
-      || !/if tg_op in \('INSERT', 'UPDATE'\) and new\.target_kind = 'user' then perform com_perfil_suma\(new\.follower_user_id, 'following_n', 1\); perform com_perfil_suma\(new\.target_id::uuid, 'followers_n', 1\);/.test(fc))
-      falla(G, DM, 0, "follows_comunidad resta en la fila de antes y suma en la de ahora (también al cambiar la persona): following_n y followers_n son los de las filas");
+    if (!/if tg_op in \('UPDATE', 'DELETE'\) and old\.target_kind = 'user' then perform com_perfil_suma\(old\.follower_user_id, 'following_n', -1\); if tg_op = 'DELETE' or new\.target_kind <> 'user' or new\.target_id <> old\.target_id then perform com_perfil_suma\(old\.target_id::uuid, 'followers_n', -1\); end if;/.test(fc)
+      || !/if tg_op in \('INSERT', 'UPDATE'\) and new\.target_kind = 'user' then perform com_perfil_suma\(new\.follower_user_id, 'following_n', 1\); if tg_op = 'INSERT' or old\.target_kind <> 'user' or old\.target_id <> new\.target_id then perform com_perfil_suma\(new\.target_id::uuid, 'followers_n', 1\); end if;/.test(fc))
+      falla(G, DM, 0, "follows_comunidad resta en la fila de antes y suma en la de ahora (también al cambiar la persona), y followers_n solo si cambió a quién se sigue (si no, un candado sobre el perfil de cada seguido hasta el commit)");
+    if (!/^\s*begin if tg_op = 'UPDATE' and fusion_en_curso\(old\.follower_user_id, new\.follower_user_id\) then return null; end if;/.test(fc))
+      falla(G, DM, 0, "follows_comunidad NO suma por fila dentro de la fusión (lo primero: if tg_op = 'UPDATE' and fusion_en_curso(old.follower_user_id, new.follower_user_id) then return null): fusionar recalcula al final; por fila, la fusión es cuadrática (9 000 seguimientos: 24,6 s)");
+    const pr = fns.get("com_perfil_recalcular") ?? "";
+    for (const [k, re] of [["following_n", /following_n = \(select count\(\*\)::int from follows f where f\.follower_user_id = uid and f\.target_kind = 'user'\)/], ["followers_n", /followers_n = \(select count\(\*\)::int from follows f where f\.target_kind = 'user' and f\.target_id = uid::text\)/],
+      ["posts_n", /posts_n = \(select count\(\*\)::int from com_posts p where p\.author_user_id = uid and p\.status = 'visible'\)/], ["answers_best_n", /answers_best_n = \(select count\(\*\)::int from com_comments k where k\.author_user_id = uid and exists \(select 1 from com_posts p where p\.id = k\.post_id and p\.best_comment_id = k\.id\)\)/]])
+      if (!re.test(pr)) falla(G, DM, 0, `com_perfil_recalcular cuenta ${k} desde las filas, como lo mantienen sus disparadores (y por su índice)`);
     for (const t of ["com_posts", "com_comments"]) {
       const cc = pide(`${t}.${t}_autor_cifras`, "after", ["update of author_user_id"], "com_autor_cifras", "las cifras de la Comunidad pasan con el autor (after update of author_user_id … com_autor_cifras)");
+      if (!/^\s*begin if fusion_en_curso\(old\.author_user_id, new\.author_user_id\) then return null; end if;/.test(cc))
+        falla(G, DM, 0, "com_autor_cifras NO suma por fila dentro de la fusión (lo primero: if fusion_en_curso(old.author_user_id, new.author_user_id) then return null): fusionar recalcula al final; por fila, 9 000 publicaciones eran 38,7 s");
       if (!/if old\.status = 'visible' then perform com_perfil_suma\(old\.author_user_id, 'posts_n', -1\); perform com_perfil_suma\(new\.author_user_id, 'posts_n', 1\);/.test(cc)
         || !/elsif exists \(select 1 from com_posts p where p\.id = new\.post_id and p\.best_comment_id = new\.id\) then perform com_perfil_suma\(old\.author_user_id, 'answers_best_n', -1\); perform com_perfil_suma\(new\.author_user_id, 'answers_best_n', 1\);/.test(cc))
         falla(G, DM, 0, "com_autor_cifras pasa posts_n (si la publicación era visible) y answers_best_n (si el comentario es la mejor respuesta) de la cuenta de antes a la de ahora");
@@ -13481,7 +13503,8 @@ const guardianes = {
     // (5) La prueba fila por fila, contra la base.
     const e = existsSync(E) ? readFileSync(E, "utf8") : "";
     for (const k of ["from data_map where fusion = 'mover' and rol = 'persona'", "cada fila «mover» del mapa tiene su caso en esta prueba", "cada columna de relación de una tabla «mover» dice qué pasa",
-      "cada «queda» de CON_LA_OTRA tiene aquí una fila que lo prueba", "await c.query('begin')", "await c.query('rollback')", "fusionar sin transacción lanza un error claro antes de nada", "cifra/filas"])
+      "cada «queda» de CON_LA_OTRA tiene aquí una fila que lo prueba", "await c.query('begin')", "await c.query('rollback')", "fusionar sin transacción lanza un error claro antes de nada", "cifra/filas",
+      "dentro de la fusión no se suma por fila", "dentro de la fusión el perfil de a quien se sigue no se toca", "Y bloqueó a la cuenta que se va: ahora bloquea también a la que queda", "[E1, 'la dueña de un negocio'], [E2, 'alguien del equipo activo de un negocio']"])
       if (!e.includes(k)) falla(G, E, 0, `la prueba fila por fila de la fusión no tiene «${k}»`);
     let enParte = false;
     try { enParte = JSON.parse(readFileSync("pruebas/reparto.json", "utf8")).partes.some((p) => Array.isArray(p) && p.includes("fusion9b")); } catch { /* sin reparto legible: no está */ }

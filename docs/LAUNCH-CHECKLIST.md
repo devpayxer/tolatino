@@ -3822,7 +3822,8 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       a un negocio o a lo que alguien publicó (llaves foráneas que no son la ciudad, target_id y las del mapa: 69 columnas en 26 tablas) y lo que otra
       tabla le pone encima a la fila (votos, «útil», reportes, ocultos: 13). **Decisión** (la más segura y reversible; en REVISION): lo que apunta a la
       cuenta que queda de una forma que la app no permite NO se mueve y se queda en la fusionada tal cual (nada se borra ni cambia de estado). Son 16
-      reglas: seguirla o seguir a alguien que ella bloqueó (`follows`, «nadie se sigue a sí mismo», «hay un bloqueo»); ocultar algo suyo
+      reglas: seguirla o seguir a alguien con quien ella tiene un bloqueo, de cualquiera de las dos (`follows`, «nadie se sigue a sí mismo», «hay un
+      bloqueo»); ocultar algo suyo
       (`com_hidden_for`); la reseña de un negocio suyo —dueña o equipo activo— o que ella marcó «útil» o reportó (`reviews`); la publicación cuya mejor
       respuesta es suya, que recomienda un negocio suyo o que ella votó, reportó u ocultó (`com_posts`); el comentario que es la mejor respuesta de una
       publicación suya, que recomienda un negocio suyo o que ella votó, reportó u ocultó (`com_comments`); la recomendación de un negocio suyo
@@ -3839,6 +3840,24 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       `alreves9bfusion`; la prueba `fusion9b` (línea «sin una prueba permanente fila por fila»); `datos9d` fusiona una cuenta que sigue a la otra y mira
       que el seguimiento se queda y que Privacidad lo dice (teléfono y computadora). Ayuda admin-privacidad (ES/EN). Lo que sigue abierto, en sus líneas
       de abajo (lo que otras personas tienen con la fusionada; un dueño que reseña su propio negocio sin fusión; la medida a escala).
+      **Tras la revisión de Fable (29 nov, Opus; la 0240 aún no salía de bases locales, se corrigió en su lugar):** (A1) los contadores por fila hacían
+      la fusión cuadrática: cada fila llamaba a `com_perfil_suma` sobre el MISMO perfil de las dos cuentas (y `follows_comunidad` restaba y sumaba
+      `followers_n` de cada seguido aunque a quién se sigue no cambiaba: un candado sobre el perfil de cada seguido hasta el commit, con riesgo de
+      interbloqueo). Ahora, dentro de la fusión (`fusion_en_curso(old, new)`) `follows_comunidad` y `com_autor_cifras` no suman por fila, `followers_n`
+      no se toca nunca si a quién se sigue no cambió, y `fusionar` recalcula al final las cuatro cifras de las dos cuentas por conjuntos
+      (`com_perfil_recalcular`, nueva). Medido con el script de Fable (el mismo update de la fusión, en transacción deshecha): ver la línea «sin medir a
+      escala». (A2) El «compatible» de la 0240 dice ahora la verdad: la fusión de la app anterior entre cuentas relacionadas falla entera, limpia, en
+      vez de dejar la fila; se reintenta con la app nueva. (Seguridad) Antes de mover, `fusionar` copia a la que queda los bloqueos y silencios vivos de
+      la que se va en los dos sentidos, salvo el que haya entre las dos (`on conflict do nothing`); el disparador del bloqueo (0099) quita los
+      seguimientos entre la que queda y esa persona y cierra su conversación, y la condición «queda» de follows ve el bloqueo nuevo. (M1) No se fusiona
+      la dueña ni el equipo activo de un negocio: «…transfiere el negocio (o quítale el acceso en Equipo) antes de fusionar» (la medida de la carga
+      elige dos vecinos sin negocio). (M3) La auditoría de la fusión lleva lo que se quedó y los bloqueos copiados. (M4) `stayed` cuenta también lo que
+      se queda por chocar (Privacidad: «…o esa cuenta ya la tenía»). (M5) La ayuda dice «un bloqueo, de cualquiera de las dos». (La carrera de
+      `com_votes_antes`) lee al autor de lo votado con candado (`for no key update`, el mismo que toma después al sumar el voto: dos votos a lo mismo
+      siguen en fila sin interbloquearse); comprobado a mano con dos sesiones: el voto espera al cambio de autor. `fusion9b` 87/87 (bloqueos, la dueña
+      que no se fusiona, dentro de la fusión no se suma por fila ni se toca el perfil del seguido, fuera sí, `com_perfil_recalcular`); `alreves9bfusion`
+      cae si vuelven a sumar por fila dentro de la fusión (en el código de la migración y en la base). Lo que queda abierto, en sus líneas: lo que se
+      queda es contenido vivo en una cuenta que ya no entra; la reseña verificada partida; lo que queda de bloqueos y sanciones (seguridad).
 - [x] **→ 9b** · **Pruebas que cambian la Configuración global en la base compartida (28 nov):** `compa7g` pone `compa_tope_mes_cents = 0` y cambia los límites
       de El Compa mientras corre; si a la vez corre la batería de El Compa (el guardián `bateriaCompaFija` con base, o `alrevesBateriaCompa`) en otro encargo,
       las preguntas se cortan antes de `detectar` y el caso «SIN tapar» sale «no lo notó» (pasó el 28 nov en un repaso local; la repetición pasó 39/39). En el
@@ -3950,13 +3969,12 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       que la misma `pg_current_xact_id()` salga en dos sentencias seguidas; si no, lanza «fusionar: va dentro de una transacción (tx)… No se movió
       nada.» (guardián `fusionSinFilasImposibles`).
 - [ ] **→ 9b** · **Lo que otras personas tienen con la cuenta fusionada sigue apuntando a ella (29 nov, Opus, al cerrar la fusión de dos cuentas que se
-      relacionaban):** la fusión mueve solo las filas «mover» DE la cuenta que se va; lo que otras tablas guardan de ella se queda. (a) **Los bloqueos**
-      (`user_blocks`, «guardar», no se mueven): si X bloqueó a la cuenta que se va, después de fusionar X no tiene bloqueada a la que queda (la misma
-      persona), que puede seguirla, escribirle y ver lo suyo; si la que se va bloqueó a X, la que queda pierde esa protección. Es de seguridad. (b)
-      Quienes la seguían (`follows` con target_id = la fusionada) siguen a una cuenta que ya no entra y no ven a la que queda. (c) Lo que la que se va
-      le dio a la que queda (sus votos, su «útil», un seguimiento que se quedó) sigue contando: un voto a lo propio que nadie quita. Decidir: copiar
-      los bloqueos de las dos maneras a la cuenta que queda (lo más seguro), pasar los seguidores, y dejar de contar lo que la fusionada le dio (un
-      estado, nunca un borrado). Y el límite de la prueba: `fusion9b` exige una decisión para cada columna de las tablas «mover» (de la base, sola),
+      relacionaban):** la fusión mueve solo las filas «mover» DE la cuenta que se va; lo que otras tablas guardan de ella se queda. (a) Los bloqueos:
+      _hecho (29 nov, Opus, tras la revisión de Fable):_ se copian a la cuenta que queda en los dos sentidos (línea «La fusión de dos cuentas que se
+      relacionaban»); lo que queda de bloqueos y sanciones va en su línea de seguridad, abajo. (b) Quienes la seguían (`follows` con target_id = la
+      fusionada) siguen a una cuenta que ya no entra y no ven a la que queda. (c) Lo que la que se va le dio a la que queda (sus votos, su «útil», un
+      seguimiento que se quedó) sigue contando: un voto a lo propio que nadie quita. Decidir: pasar los seguidores y dejar de contar lo que la
+      fusionada le dio (un estado, nunca un borrado). Y el límite de la prueba: `fusion9b` exige una decisión para cada columna de las tablas «mover» (de la base, sola),
       pero lo que OTRA tabla le pone encima a una fila (`encima`: votos, «útil», reportes, ocultos) está escrito a mano: una tabla nueva de ese tipo no
       la pone en rojo por sí sola.
 - [ ] **→ 9b** · **Un dueño puede reseñar su propio negocio sin fusionar nada (29 nov, Opus, al cerrar la fusión):** `guardarResena` (lib/resenas.ts) no
@@ -3969,4 +3987,27 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       los disparadores nuevos por fila (com_autor_antes, com_autor_cifras, follows_comunidad al mover) y `user_stats_refresh` de las dos cuentas. Todo
       va por índices (llave primaria de com_votes, review_helpful y com_hidden_for, content_reports_uno_idx, businesses, business_members_biz_idx, y
       el índice de la persona de cada tabla, guardián purgaYFusionConIndice), pero no se midió con la base de 1 M: medirlo y, si pasa, fijar el
-      presupuesto con lo medido.
+      presupuesto con lo medido. **Medido (29 nov, Opus, revisión de Fable)** con su script (`update follows / com_posts` de una cuenta con N filas a
+      otra, con tl.fusion, en una transacción deshecha; base local de pruebas): **antes** (contadores por fila) follows 1 000 → 1,07 s · 4 000 → 6,35
+      s · 9 000 → 24,6 s; com_posts 1 000 → 0,87 s · 4 000 → 7,85 s · 9 000 → 38,7 s (cuadrático). **Después** (sin sumar por fila dentro de la
+      fusión y `com_perfil_recalcular` al final): follows 26 ms · 151 ms · 342 ms; com_posts 182 ms · 593 ms · 1,57 s (lineal: lo que cuesta es
+      `com_posts_antes`, que rehace la ubicación y el índice de búsqueda de cada publicación); el recálculo de las dos cuentas, 13 ms con 9 000 de cada
+      una. Sigue abierto: `fusion-cuenta` de `scripts/carga` con la base de 1 M (no corrido) y fijar el presupuesto.
+- [ ] **→ 9b** · **Seguridad · Lo que queda de bloqueos y sanciones al fusionar (29 nov, Opus, tras la revisión de Fable):** los bloqueos y silencios de
+      la cuenta que se va ya pasan a la que queda en los dos sentidos. Queda: (1) **una sanción no pasa**: `fusionar` solo rechaza una cuenta borrada o
+      fusionada; una cuenta silenciada, suspendida o baneada (`users.status` muted / suspended / banned, y lo de `sanctions` de la Comunidad) se puede
+      fusionar en una limpia y su contenido sigue publicado desde ella. Decidir: no fusionar una cuenta sancionada (lo más seguro) o pasar la sanción.
+      (2) Un bloqueo copiado es una fila nueva: si quien bloqueó a la cuenta vieja la desbloquea después, el de la nueva sigue (tiene que quitarlo
+      aparte; desde la nueva lo ve). (3) Un bloqueo entre las dos cuentas no pasa (sería consigo misma): las dos son la misma persona.
+- [ ] **→ 9b** · **Lo que se queda en la fusionada es contenido público vivo en una cuenta que ya no entra (29 nov, Opus, revisión de Fable de b6cef3f):**
+      la reseña del dueño a su propio negocio, la publicación con la mejor respuesta cruzada, lo que la que queda votó o reportó… siguen publicados con
+      el nombre de la fusionada: la persona no los puede editar ni borrar, no salen en su «Descargar mis datos» (`exportar.ts` lee solo su id) y la
+      purga de la cuenta que queda no los alcanza (`purgar.ts` filtra `status <> 'merged'`). La reseña de conflicto de interés sigue visible y contando en
+      la nota del negocio. Hoy: la ayuda lo dice y el equipo los oculta desde Moderación si la persona lo pide. Arreglo real: la exportación y la purga
+      de la que queda recorren también `users where merged_into = <la que queda>`; la reseña de conflicto de interés que se queda podría abrir sola un
+      reporte «coi» (otro encargo, en paralelo, agrega la 0242: el dueño o su equipo no podrá escribirla).
+- [ ] **→ 9b** · **La reseña verificada partida por la fusión (29 nov, Opus, revisión de Fable de b6cef3f):** un pedido de la cuenta que se va en el
+      negocio de la que queda pasa (la app deja pedir en el propio negocio), pero su reseña se queda (conflicto de interés): `reviews.operation_id`
+      apunta a un pedido de la que queda mientras `reviews.user_id` es la fusionada. Arreglarlo no es de pocas líneas: dejar el pedido con su reseña
+      arrastra a sus cobros, ayudas y rentas (que apuntan al pedido). Decidir: que una reseña que se queda deje también su pedido (y lo que cuelga de
+      él) en la fusionada, o que la reseña pierda su sello de verificada (un estado).
