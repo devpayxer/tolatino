@@ -16461,6 +16461,29 @@ const guardianes = {
     }
   },
 
+  /* 29 nov · guardianLoteSePrepara: el modo en lote (`run.mjs --solo X --servir`, pruebas/lib/guardian-lote.cjs) deja un proceso por guardián. Si uno arrancara con un defecto
+     ya sembrado (la primera vez que un caso lo pide), se quedaría con el árbol roto en lo que run.mjs calcula una vez al cargar (CMS, SUBIR, BATERIA, módulos) y los
+     casos siguientes caerían por el defecto del primero: «cazados» en falso, un al revés en verde que no prueba nada. Por eso (1) `preparar(guardianes, cwd)` arranca los
+     procesos con el árbol limpio y exige una pasada en verde; (2) `pasada` nunca arranca un proceso (si no se preparó, error claro que no cuenta como cazado);
+     (3) toda suite que use guardian-lote llama a `.preparar(` antes de su primer `writeFileSync(` (el primer defecto); (4) `--servir` se niega con los
+     guardianes que cargan estado al arrancar. Al revés: alreves9blote (con un guardián de juguete con estado). */
+  guardianLoteSePrepara() {
+    const G = "guardianLoteSePrepara", L = "pruebas/lib/guardian-lote.cjs";
+    if (!existsSync(L)) return falla(G, L, 0, "falta guardian-lote.cjs");
+    const t = sinComent(L), ip = t.indexOf("function pasada("), cp = ip < 0 ? "" : t.slice(ip, t.indexOf("\n}\n", ip));
+    if (!cp || /\barrancar\(/.test(cp) || !/const w = trabajadores\.get\(g\);\s*if \(!w\) return \{ status: null/.test(cp)) falla(G, L, 0, "pasada no arranca procesos (ni perezosamente): si el guardián no se preparó devuelve un error claro (status null, sin renglón [X])");
+    const pr = t.indexOf("function preparar(");
+    if (pr < 0 || !/arrancar\(g, cwd\)/.test(t.slice(pr, pr + 400)) || !/if \(r\.status !== 0\) \{ cerrar\(\); throw new Error/.test(t.slice(pr, pr + 900))) falla(G, L, 0, "preparar arranca cada proceso y exige una pasada en verde con el árbol limpio");
+    const R = readFileSync("guardianes/run.mjs", "utf8");
+    if (!/if \(\/\^\(cadenaConLlave\|[^)]*subidaConHerramienta\|bateriaCompaFija\)\$\/\.test\(solo\)\) \{ console\.error\(`--servir no sirve a/.test(R)) falla(G, "guardianes/run.mjs", 0, "--servir se niega con los guardianes que cargan su estado al arrancar (CMS, SUBIR, BATERIA)");
+    for (const f of archivos.filter((x) => /^pruebas\/alreves\/[^/]+\.(cjs|mjs)$/.test(x))) {
+      const s = sinComent(f);
+      if (!/guardian-lote\.cjs/.test(s)) continue;
+      const ip2 = s.indexOf(".preparar("), iw = s.search(/writeFileSync\(/);
+      if (ip2 < 0 || (iw >= 0 && ip2 > iw)) falla(G, f, 0, "usa guardian-lote sin llamar a LOTE.preparar([...guardianes], R) ANTES de escribir su primer defecto (el primer writeFileSync)");
+    }
+  },
+
   /* 9t · platosGuardadosSinBorrar (decisiones del fundador del 19 nov: «Guardar un plato» en la hoja del plato y, después, el mismo corazón en la hoja
      del producto de Mercados y de Tiendas; LAUNCH «Platos guardados»). Lo que se teme: (1) borrar una fila de item_saves (nada se borra: quitar pone
      removed_at; volver a guardar crea otra fila; solo la purga de una cuenta borrada la saca, por el mapa de datos) o dos filas vivas de lo mismo; (2)
@@ -21543,6 +21566,9 @@ function pasada() {
 const servir = process.argv.includes("--servir") ? process.argv[process.argv.indexOf("--servir") + 1] : null;
 if (servir) {
   if (!solo) { console.error("--servir va junto a --solo X"); process.exit(2); }
+  // Estos guardianes cargan UNA vez, al arrancar, lo que usan (CMS, SUBIR, BATERIA: las líneas de arriba): un proceso servido se quedaría con ese estado
+  // aunque el árbol cambie entre pasadas. No se sirven en lote.
+  if (/^(cadenaConLlave|lineaFijaBloqueada|cmsConLimite|cuentaBorradaBilingue|idioma|e2PorElCms|subidaConHerramienta|bateriaCompaFija)$/.test(solo)) { console.error(`--servir no sirve a ${solo}: carga su estado una sola vez al arrancar (CMS, SUBIR o BATERIA)`); process.exit(2); }
   const { openSync, readSync, writeSync, constants } = await import("node:fs");
   const entrada = openSync(join(servir, "entrada"), constants.O_RDONLY), salida = openSync(join(servir, "salida"), constants.O_WRONLY);
   const responder = (o) => { const b = Buffer.from(JSON.stringify(o) + "\n"); for (let k = 0; k < b.length;) k += writeSync(salida, b, k); };

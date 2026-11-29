@@ -4345,6 +4345,9 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       libre con un `docker exec` cada una (~50 por corrida); ahora `telefonosLibres` los saca de 50 en 50 con una sola consulta y por el `psql` del equipo (45 ms
       en vez de 140; si no hay `psql`, el contenedor): `fusion9b --solo 2b` de ~6,5 s a ~4 s. En una máquina cargada el arranque de los guardianes pesaba hasta
       10 s por caso: ahí la ganancia es mayor que la medida aquí (~40 s de ~125 casos sin carga).
+      Revisión de Fable: los procesos se arrancan ANTES de sembrar ningún defecto (`LOTE.preparar`, que exige verde con el árbol limpio; `correrGuardian` no arranca
+      nunca) y `--servir` se niega con los guardianes que cargan estado al arrancar (CMS, SUBIR, BATERIA); si no, un proceso arrancado con el defecto del primer caso daba
+      «cazados» en falso los siguientes. Guardián `guardianLoteSePrepara`; al revés `alreves9blote` (guardián de juguete: con preparar el segundo defecto sale «no cazado»).
 - [x] **→ 9b** · **La base local compartida se llena de teléfonos 570555 (29 nov):** tras un día de corridas había 9 884 de 10 000 números ocupados y
       `din9t4` («no queda un teléfono 570-555 libre») y `fusion9b` (llave única del teléfono) fallaban por eso, no por el código. Se recreó la base
       (`base.sh` con el contenedor y su volumen nuevos). Arreglo probable: que `telefonoLibre` avise al 90 % con la orden para recrearla, o que las pruebas

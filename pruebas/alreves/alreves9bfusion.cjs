@@ -300,6 +300,9 @@ const correr = (g) => {
   }
 };
 const informe = (g, que, [falla, out]) => { total++; console.log(`  ${falla ? '✓' : '✗'} ${g} al revés (${que})${out ? ' → ' + out.trim().slice(0, 170) : ''}`); if (falla) bien++; };
+// Los procesos de los guardianes arrancan AHORA, con el árbol limpio y antes del primer defecto (guardian-lote.cjs: uno que arrancara con un defecto sembrado
+// daría por cazados los casos siguientes).
+if (!process.env.ALREVES_SOLO_TEXTOS) LOTE.preparar([...casos, ...crear].map((c) => c[0]), R);
 for (const [g, f, a, b] of casos) {
   const ruta = path.join(R, f);
   if (!fs.existsSync(ruta)) { total++; console.log(`  ✗ ${g}: no existe ${f}`); continue; }

@@ -39,7 +39,10 @@ process.on('exit', cerrar);
 
 // Una pasada del guardián g en cwd. Devuelve { status, stdout, stderr } o lanza lo mismo que execSync (con .status, .stderr, .stdout) si el guardián falla.
 function pasada(g, cwd) {
-  const w = trabajadores.get(g) ?? arrancar(g, cwd);
+  // Nunca arranca un proceso aquí: el de un guardián que arranca con un defecto ya sembrado se queda con el árbol roto en lo que run.mjs calcula una vez al
+  // cargar y daría por «cazados» los casos siguientes. Los procesos se preparan ANTES de cualquier defecto (preparar).
+  const w = trabajadores.get(g);
+  if (!w) return { status: null, stdout: '', stderr: `guardian-lote: el proceso de ${g} no se preparó: llama a preparar([...], cwd) con el árbol limpio, antes del primer defecto\n` };
   const roto = (que) => {
     let log = ''; try { log = fs.readFileSync(path.join(w.dir, 'error.log'), 'utf8').trim().split('\n').slice(-3).join(' | '); } catch { /* nada */ }
     cerrarUno(w);
@@ -66,6 +69,15 @@ function pasada(g, cwd) {
     pausa(2);
   }
 }
+// Arranca los procesos de `guardianes` con el árbol LIMPIO y espera a que cada uno conteste una pasada en verde (un árbol limpio da 0). La suite lo llama una vez,
+// al principio y antes de escribir el primer defecto. Lanza un error si un guardián no se puede servir en lote (run.mjs lo rechaza) o no da verde limpio.
+function preparar(guardianes, cwd) {
+  for (const g of new Set(guardianes)) {
+    if (!trabajadores.has(g)) arrancar(g, cwd);
+    const r = pasada(g, cwd);
+    if (r.status !== 0) { cerrar(); throw new Error(`guardian-lote: ${g} no dio verde con el árbol limpio (código ${r.status}): ${String(r.stderr).trim().split('\n').slice(0, 3).join(' | ').slice(0, 300)}`); }
+  }
+}
 // Como execSync(`node guardianes/run.mjs --solo ${g}`): devuelve la salida si pasa y lanza un error con status/stderr/stdout si falla.
 function correrGuardian(g, cwd) {
   const r = pasada(g, cwd);
@@ -74,4 +86,4 @@ function correrGuardian(g, cwd) {
   e.status = r.status; e.stdout = Buffer.from(r.stdout); e.stderr = Buffer.from(r.stderr);
   throw e;
 }
-module.exports = { correrGuardian, cerrar };
+module.exports = { preparar, correrGuardian, cerrar, _arrancar: arrancar }; // _arrancar: solo para la prueba al revés de la clase (alreves9blote)

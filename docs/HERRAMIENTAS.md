@@ -112,6 +112,10 @@ SMS · WhatsApp API · envío de correo (SES) · Stripe · tiendas Apple ($99/a�
   (`correrGuardian(g, R)` devuelve lo mismo que `execSync('node guardianes/run.mjs --solo g')`; `cerrar()` al terminar). Hoy lo usan `alreves9bfusion` y
   `alreves9btel`; otra suite al revés con muchos casos del mismo guardián lo adopta con una línea (en el modo de solo textos, `ALREVES_SOLO_TEXTOS`, sigue
   llamando al `--solo` de siempre: la precarga de `textos.cjs` lo contesta). Una suite nueva debe pasar sus casos por el mismo `correr` con el renglón `[X]`.
+  **Se prepara antes de sembrar defectos (revisión de Fable):** `LOTE.preparar([guardianes], R)` arranca los procesos con el árbol limpio y exige una pasada en verde;
+  `correrGuardian` nunca arranca uno (si no se preparó, error claro que no cuenta como cazado). Si arrancara con un defecto ya sembrado, el estado que run.mjs carga
+  una vez (CMS, SUBIR, BATERIA) quedaría roto y los casos siguientes saldrían «cazados» en falso; por eso `--servir` se niega con esos guardianes. Guardián
+  `guardianLoteSePrepara`; al revés: `alreves9blote` (con un guardián de juguete con estado).
 - **Teléfonos 570-555 de las pruebas.** Solo hay 10 000 y la base local los ocupa. `pruebas/lib/telefono-libre.cjs` (`telefonoLibre`, `telefonosLibres`,
   `telNuevo(q1)`) es el único generador: saca los libres con una consulta, avisa al pasar del 90 % ocupado (una vez por proceso) y su error final dice la orden
   que recrea la base local: `docker rm -f <base> && docker volume rm <base>-data && <variables PRUEBAS_*> bash pruebas/servir/base.sh`. Los números de

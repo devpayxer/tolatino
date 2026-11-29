@@ -59,6 +59,7 @@ const correr = () => {
   catch (e) { const err = String(e.stderr); const l = err.split('\n').find((x) => x.trim().startsWith(`[${G}]`)) ?? ''; return [!!l, l]; }
 };
 const informe = (que, [falla, out]) => { total++; console.log(`  ${falla ? '✓' : '✗'} ${G} al revés (${que})${out ? ' → ' + out.trim().slice(0, 170) : ''}`); if (falla) bien++; };
+if (!soloTextos) LOTE.preparar([G], R); // con el árbol limpio, antes del primer defecto (guardian-lote.cjs)
 { total++; const f = avisoDeVerdad(); if (!f.length) { bien++; console.log('  ✓ el aviso de verdad: sin avisar a 8 999, con la orden a 9 000, una sola vez y el error trae la misma orden'); } else console.log(`  ✗ el aviso de verdad falla sin defecto: ${f.join('; ')}`); }
 for (const [f, a, b, verdad] of casos) {
   const ruta = path.join(R, f);
