@@ -127,8 +127,8 @@ const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
    disco. Mismo mensaje y misma cuenta que pruebas/correr.mjs; nada se borra solo (para eso, node pruebas/correr.mjs --limpiar). Guardián discoLibreAntesDeEmpezar. */
 const DISCO = createRequire(import.meta.url)("../../pruebas/lib/disco.cjs");
 /** → { ok, linea }: «CORRIÓ: disco: …» o «FALTA: poco disco libre …» (con qué ocupa espacio y cómo liberarlo). conCopia: va a correr alguna prueba al revés. */
-export function comprobarDisco({ conCopia = false, env = process.env, comprobar = (o) => DISCO.comprobar(o) } = {}) {
-  const d = comprobar({ raiz: RAIZ, conCopia, env });
+export function comprobarDisco({ conCopia = false, conSalida = true, env = process.env, comprobar = (o) => DISCO.comprobar(o) } = {}) {
+  const d = comprobar({ raiz: RAIZ, conCopia, conSalida, env });
   return d.ok ? { ok: true, linea: `CORRIÓ: ${DISCO.linea(d)}` } : { ok: false, linea: `FALTA: ${d.mensaje}` };
 }
 export const REPO = "devpayxer/tolatino";
@@ -1643,12 +1643,6 @@ export async function antesDeLanzar({ archivos, head, primero = [], sinLocal = f
   if (!r.correr.length && r.soloCI.length) { io.decir(`NO HAY: pruebas locales · ninguna cabe en el tope local (${TOPE_LOCAL.pruebas} pruebas y ${TOPE_LOCAL.seg / 60} min): todo queda para el CI (la corrida del CI sale igual)`); return true; }
   if (!r.correr.length) { io.decir(`NO HAY: pruebas locales · ninguna directa (ni cambiada, ni que nombre un archivo cambiado de apps/ o packages/${primero.length ? ", ni roja en R1" : ""}): todo queda para el CI`); return true; }
   let correr = r.correr;
-  // 29 nov · El disco, ANTES de nada (ni guardianes del corredor, ni la corrida del CI, ni el servidor): si falta, no se lanza nada y se dice qué ocupa y cómo liberarlo.
-  if (io.disco) {
-    const dk = io.disco({ conCopia: correr.some((t) => t.carril === "alreves") });
-    io.decir(dk.linea);
-    if (!dk.ok) { io.decir("no se lanzó nada: ni las pruebas locales ni la corrida del CI (sin disco no corren las pruebas locales; libera sitio y repite la misma orden)"); return false; }
-  }
   if (correr.some((t) => t.carril === "e2e")) {
     const sl = await servidorListo({ cabeza: head, io: io.pruebas });
     if (!sl.ok) {
@@ -1657,6 +1651,13 @@ export async function antesDeLanzar({ archivos, head, primero = [], sinLocal = f
       io.decir(`SALTADO: pruebas locales (sin servidor de desarrollo de este árbol): ${e2e.join(" ")} · ${sl.motivo}; se lanza igual y las corre el CI`);
       if (!correr.length) return true;
     }
+  }
+  // 29 nov · El disco, ya con lo que de verdad corre aquí (las de punta a punta sin servidor ya quedaron fuera: si no queda nada, no hay disco que mirar) y ANTES de
+  // lanzar la corrida del CI: si falta, no se lanza nada y se dice qué ocupa y cómo liberarlo.
+  if (io.disco) {
+    const dk = io.disco({ conCopia: correr.some((t) => t.carril === "alreves"), conSalida: true });
+    io.decir(dk.linea);
+    if (!dk.ok) { io.decir("no se lanzó nada: ni las pruebas locales ni la corrida del CI (sin disco no corren las pruebas locales; libera sitio y repite la misma orden)"); return false; }
   }
   io.decir(`pruebas locales antes de lanzar (AV): ${correr.length} de ${sel.length}, ~${Math.ceil(r.seg / 60)} min${r.soloCI.length ? ` · quedan solo para el CI (tope ${TOPE_LOCAL.pruebas} pruebas y ${TOPE_LOCAL.seg / 60} min): ${r.soloCI.map((t) => t.nombre).join(" ")}` : ""}`);
   // AY (28 nov) · La corrida del CI sale YA, a la vez que las pruebas locales (antes: primero ellas, ~5-10 min, y luego el CI). Una roja aquí, o sin
@@ -1947,7 +1948,7 @@ export async function decidirSubida({ io, ensayo = false, sinViaRapida = false, 
   // Cinturón (AV apagada): una propuesta que pida la vía rápida de código con ella apagada no sube.
   if (deCodigo && viaRapidaCodigo !== true) linea({ ok: false, linea: `FALTA: ${APAGADA_CODIGO} (la propuesta pedía la vía rápida de código)` });
   // b. (29 nov: antes, el disco; sin él ni tipos ni guardianes ni textos arrancan)
-  const disco = base.every((x) => x.ok) && io.disco ? io.disco({ conCopia: deCodigo && (p.d.pruebas ?? []).some((t) => t.carril === "alreves") }) : null;
+  const disco = base.every((x) => x.ok) && io.disco ? io.disco({ conCopia: deCodigo && (p.d.pruebas ?? []).some((t) => t.carril === "alreves"), conSalida: deCodigo }) : null;
   if (disco) linea({ ok: disco.ok, linea: disco.linea });
   if (disco && !disco.ok) linea({ ok: false, linea: `NO CORRIÓ: ${p.ex.locales.join(", ")}${deCodigo ? " y las pruebas de lo tocado" : ""} (antes falta disco)` });
   else if (base.every((x) => x.ok)) {
@@ -2830,6 +2831,9 @@ async function casos() {
       ok(d.r.empujar && d.corrio === 1 && d.discos.length === 1 && d.discos[0].conCopia === false && d.dichas.some((l) => /^CORRIÓ: disco: 9000 MB libres/.test(l)), "decidirSubida: con disco → lo dice y sigue (sin copia de referencia si ninguna prueba es al revés)");
       d = await DS({ p: { ...pCod, d: { ...pCod.d, pruebas: [{ nombre: "alrevesX", carril: "alreves", archivo: "pruebas/alreves/alrevesX.cjs" }] } }, disco: { ok: true, linea: "CORRIÓ: disco" } });
       ok(d.discos.length === 1 && d.discos[0].conCopia === true, "decidirSubida: con una prueba al revés entre las de lo tocado → el disco se mide con la copia del árbol");
+      d = await DS({ p: pDir, disco: { ok: true, linea: "CORRIÓ: disco" } });
+      ok(d.discos.length === 1 && d.discos[0].conSalida === false && d.discos[0].conCopia === false, "decidirSubida: solo tipos, guardianes y textos (camino normal) → no se le pide sitio a la salida de las pruebas");
+      ok((await DS({ disco: { ok: true, linea: "CORRIÓ: disco" } })).discos[0].conSalida === true, "decidirSubida: con las pruebas de lo tocado aquí (vía rápida de código) → sí se le pide a la salida");
       d = await DS({ base: [{ ok: false, linea: "FALTA: ponerse al día" }], disco: { ok: true, linea: "CORRIÓ: disco" } });
       ok(d.discos.length === 0, "decidirSubida: a. en rojo → el disco ni se mira");
       d = await DS({ p: pDir });
@@ -2946,6 +2950,9 @@ async function casos() {
       ok(a.ok && tiempo.join() === "lanzar,correr" && a.discos.length === 1 && a.discos[0].conCopia === false && a.dichas.some((l) => /^CORRIÓ: disco/.test(l)), "disco: con sitio → se dice y el CI y las pruebas siguen a la vez, como siempre (sin copia de árbol si no hay una al revés)");
       const ALRX = "pruebas/alreves/alrevesX.cjs"; f = FCI(); a = await AC({ ci: f, archivos: [ALRX], cat: catalogoDe([PRU, ALRX]), disco: { ok: true, linea: "CORRIÓ: disco" }, pr: { correr: async (o) => ({ codigo: 0, salida: RLV({ pedidas: o.nombres, verdes: o.nombres }), pasado: false }) } });
       ok(a.ok && a.discos.length === 1 && a.discos[0].conCopia === true, "disco: con una prueba al revés entre las locales → se mide también la copia de referencia del árbol");
+      // Si todo lo local era de punta a punta y no hay servidor de este árbol, aquí no corre nada: el disco ni se mira y el CI se lanza después, como antes.
+      f = FCI(); a = await AC({ ci: f, disco: { ok: false, linea: "FALTA: poco disco libre" }, pr: { servidor: () => ({ ok: true, pid: 9, cwd: "/otra/copia/apps/web", nodeEnv: "development", cadena: DEV }) } });
+      ok(a.ok && !a.discos.length && f.llamadas.lanzar === 0 && a.dichas.some((l) => /^SALTADO: pruebas locales \(sin servidor/.test(l)), "disco: lo local era solo punta a punta sin servidor → SALTADO como antes (el disco no se mira y el CI se lanza después)");
       f = FCI(); a = await AC({ ci: f, sinLocal: true, disco: { ok: false, linea: "FALTA: poco disco libre" } });
       ok(a.ok && !a.discos.length, "disco: --sin-local no corre nada aquí → no hay disco que mirar");
       {

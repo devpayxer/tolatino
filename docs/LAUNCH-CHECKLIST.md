@@ -4573,10 +4573,12 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       encuentra, y `git worktree remove <carpeta> && git branch -d <rama>` de los worktrees de `.claude/worktrees` ya unidos a `origin/main`. (c) `node pruebas/correr.mjs
       --limpiar` borra SOLO copias de referencia sin corredor vivo (cada copia lleva ahora el pid de su corredor; sin pid, solo si tiene más de 12 h; las que tienen
       «apartados» no) y carpetas «alparar» de hace más de 1 h, con nombre exacto y solo carpetas reales; dice lo que borró y lo que dejó, y nunca toca bases, volúmenes ni
-      worktrees. (d) El corredor ya quitaba la copia de referencia al terminar; ahora la quita al terminar BIEN y, si el carril se cortó o algo del carril quedó en rojo, la
-      deja y lo dice con su ruta y cómo quitarla (antes la quitaba también al cortarse con el diario abierto). Para probarlo sin llenar el disco:
+      worktrees. (d) La copia de referencia se quita SIEMPRE al terminar (bien o mal; también la copia a medias si `ARBOL.copiar` cae con ENOSPC): dejarla llenaría más un disco que ya falló y lo nuevo
+      de una suite ya queda en «apartados». Solo si tiene «apartados» se conserva, y entonces dice que `--limpiar` NO la toca y la orden exacta con la ruta entre comillas.
+      El espacio simulado solo puede quitar (el menor entre lo real y lo simulado) y la línea dice «(simulado)»; tipos, guardianes y textos de la subida no piden el sitio de la salida;
+      en `antesDeLanzar` el disco se mira tras quitar las de punta a punta sin servidor y antes de lanzar el CI; no se sugiere quitar un worktree con la cabeza de `origin/main`. Para probarlo sin llenar el disco:
       `PRUEBAS_DISCO_LIBRE_SIMULADO_MB=<n>` (el mensaje dice que es simulado) o `libre` inyectable. Guardián `discoLibreAntesDeEmpezar` (el libre se mide con statfs y df; el
       mínimo no baja de 512 + 256 MB; la copia se estima, no es una cifra; `--limpiar` no lanza programas; el mensaje trae las órdenes; el orden en el corredor y en la
-      subida); al revés `alreves9bdisco` (29 defectos, cada uno con su renglón, y cinco comprobaciones de verdad que también caen con el defecto que les toca: el límite
-      exacto, el corredor con poco disco simulado sin crear la salida, `--limpiar` en un tmpdir de juguete, el cierre de la copia, y `subir` con poco disco). 9 casos nuevos
+      subida); al revés `alreves9bdisco` (37 defectos, cada uno con su renglón, y seis comprobaciones de verdad que también caen con el defecto que les toca: el límite
+      exacto, el corredor con poco disco simulado sin crear la salida, `--limpiar` en un tmpdir de juguete, el cierre de la copia, y `subir` con poco disco). 12 casos nuevos
       en `subir.mjs --casos`.

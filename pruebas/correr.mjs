@@ -249,7 +249,9 @@ const vigia = {
     } catch (e) { console.log(`  ✗ no se pudo restaurar al parar: ${String(e?.message ?? e).slice(0, 200)} (el diario queda abierto)`); }
     /* La copia de referencia se quita salvo que tenga apartados (archivos nuevos que alguien debe mirar) o que el árbol no haya vuelto (el próximo arranque la necesita). */
     if (this.dir && this.diario && !existsSync(join(this.dir, "apartados")) && !existsSync(join(this.diario, "corrida.json"))) try { rmSync(this.dir, { recursive: true, force: true }); } catch { /* nada */ }
-    else if (this.dir && existsSync(this.dir)) console.log(`  copia de referencia conservada en ${this.dir} (apartados o diario abierto); se borra con: node pruebas/correr.mjs --limpiar`);
+    else if (this.dir && existsSync(this.dir)) console.log(existsSync(join(this.dir, "apartados"))
+      ? `  copia de referencia conservada en ${this.dir} porque tiene «apartados» (archivos nuevos de una suite que alguien debe mirar); --limpiar NO la toca: mírala y quítala a mano: rm -rf ${JSON.stringify(this.dir)}`
+      : `  copia de referencia conservada en ${this.dir} (el diario sigue abierto); cuando este corredor haya salido: node pruebas/correr.mjs --limpiar`);
   },
   async empezar(rs) {
     this.empezado = true;
@@ -264,7 +266,10 @@ const vigia = {
       writeFileSync(join(this.dir, DISCO.ARCHIVO_PID), String(process.pid)); // de quién es: --limpiar solo borra la de un corredor que ya no corre
       ARBOL.copiar(RAIZ, this.ini, this.dir);
       console.log(`  árbol del carril: huella ${this.ini.digest.slice(0, 16)} (${this.ini.archivos.size} archivos, ${this.ini.vacias.length} carpetas vacías) · copia de referencia en ${this.dir}`);
-    } catch (e) { this.cortado = `no se pudo tomar la huella del árbol: ${String(e?.message ?? e).slice(0, 200)}`; rs.push(rojaDelCarril("arbol-inicio", this.cortado)); }
+    } catch (e) {
+      this.cortado = `no se pudo tomar la huella del árbol: ${String(e?.message ?? e).slice(0, 200)}`; rs.push(rojaDelCarril("arbol-inicio", this.cortado));
+      if (this.dir) try { rmSync(this.dir, { recursive: true, force: true }); } catch { /* nada */ } // una copia a medias en un disco lleno no sirve a nadie
+    }
   },
   /* Tras cada suite: la huella contra la inicial. */
   despues(t, r) {
@@ -287,11 +292,10 @@ const vigia = {
     if (!this.empezado) return;
     if (this.cortado) { console.log(`  ✗ carril «al revés» cortado: ${this.cortado}`); }
     else { rs.push(await pasadaReal("final")); this.cerrar(); }
-    /* 29 nov · La copia de referencia (~950 MB) se quita al terminar BIEN. Al terminar mal (carril cortado o alguna del carril en rojo) se deja para
-       diagnosticar y se dice dónde está y cómo se quita; sin apartados (esos ya se conservan siempre). */
-    const mal = !!this.cortado || rs.some((r) => r.grupo === "alreves" && !r.ok);
-    if (this.dir && !existsSync(join(this.dir, "apartados"))) {
-      if (mal) console.log(`  copia de referencia DEJADA en ${this.dir} para diagnosticar (el carril «al revés» terminó mal); quítala con: node pruebas/correr.mjs --limpiar (o rm -rf ${this.dir})`);
+    /* 29 nov · La copia de referencia (~950 MB) se quita SIEMPRE al terminar (bien o mal: lo nuevo que dejó una suite ya queda en «apartados», no hace
+       falta ella para diagnosticar, y dejarla llenaría más el disco que ya falló); solo se conserva si tiene «apartados», y entonces se dice la orden exacta. */
+    if (this.dir && existsSync(this.dir)) {
+      if (existsSync(join(this.dir, "apartados"))) console.log(`  copia de referencia CONSERVADA en ${this.dir} porque tiene «apartados» (archivos nuevos de una suite que alguien debe mirar); --limpiar NO la toca: mírala y quítala a mano: rm -rf ${JSON.stringify(this.dir)}`);
       else try { rmSync(this.dir, { recursive: true, force: true }); } catch { /* nada */ }
     }
   },

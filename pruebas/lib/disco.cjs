@@ -36,8 +36,13 @@ const dirDe = (d) => { let x = path.resolve(d); while (!fs.existsSync(x) && path
 /* MB libres en el disco donde se escribe `dir` (o en su carpeta existente más cercana). fs.statfsSync (Node >= 18.15) y, si no hay, `df -Pk`.
    → { mb, como } o { mb: null, como } si no se pudo saber (quien llama NO se niega por eso: dice que no pudo mirar). */
 function libreMB(dir, { env = process.env } = {}) {
-  const sim = env[SIMULADO];
-  if (sim !== undefined && sim !== '' && Number.isFinite(Number(sim))) return { mb: Number(sim), como: 'simulado' };
+  const sim = env[SIMULADO] !== undefined && env[SIMULADO] !== '' && Number.isFinite(Number(env[SIMULADO])) ? Number(env[SIMULADO]) : null;
+  const real = medirReal(dir);
+  // Lo simulado solo puede QUITAR espacio (el menor entre lo real y lo simulado): nunca da más del que hay.
+  if (sim !== null) return { mb: real.mb === null ? sim : Math.min(real.mb, sim), como: 'simulado' };
+  return real;
+}
+function medirReal(dir) {
   const d = dirDe(dir);
   if (typeof fs.statfsSync === 'function') {
     try { const s = fs.statfsSync(d); return { mb: Math.floor((Number(s.bavail) * Number(s.bsize)) / MB), como: 'statfs' }; } catch { /* sigue con df */ }
@@ -142,10 +147,13 @@ function contenedoresParados(cwd) {
 function worktreesUnidos(raiz) {
   const o = ejecutar('git', ['worktree', 'list', '--porcelain'], raiz);
   if (o === null) return null;
+  const principal = ejecutar('git', ['rev-parse', 'origin/main'], raiz)?.trim();
+  if (!principal) return null;
   const hechos = [];
   for (const bloque of o.split('\n\n')) {
     const w = /^worktree (.+)$/m.exec(bloque)?.[1], cab = /^HEAD ([0-9a-f]{40})$/m.exec(bloque)?.[1], rama = /^branch refs\/heads\/(.+)$/m.exec(bloque)?.[1] ?? null;
     if (!w || !cab || !/[\\/]\.claude[\\/]worktrees[\\/]/.test(w) || path.resolve(w) === path.resolve(raiz)) continue;
+    if (cab === principal) continue; // sin trabajo propio (recién creado desde main, de otra sesión): no se sugiere quitarlo
     if (ejecutar('git', ['merge-base', '--is-ancestor', cab, 'origin/main'], raiz) === null) continue; // no unida (o no se pudo saber): no se sugiere
     hechos.push({ ruta: w, rama });
   }
@@ -157,7 +165,7 @@ function mensajeFalta({ raiz, comprobados, copiaMB, conCopia, simulado }) {
   const L = [];
   const mal = comprobados.filter((c) => !c.ok);
   L.push(`poco disco libre: no lancé nada (ni guardianes ni la corrida del CI)${simulado ? ' [espacio SIMULADO con ' + SIMULADO + ']' : ''}`);
-  for (const c of comprobados) L.push(`  ${c.ok ? 'bien ' : 'FALTA'} ${c.dirs.join(' + ')}: ${c.libreMB === null ? 'no pude medirlo' : `${c.libreMB} MB libres`}, hacen falta ${c.necesitaMB} MB (${c.porque})`);
+  for (const c of comprobados) L.push(`  ${c.ok ? 'bien ' : 'FALTA'} ${c.dirs.join(' + ')}: ${c.libreMB === null ? 'no pude medirlo' : `${c.libreMB} MB libres${c.simulado ? ' (simulado)' : ''}`}, hacen falta ${c.necesitaMB} MB (${c.porque})`);
   if (conCopia) L.push(`  la copia de referencia del árbol ocupa ~${copiaMB} MB: son los archivos de la huella (lo de git y lo que no, como infra/pruebas/demos) más un margen de ${MARGEN_MB} MB`);
   L.push('Qué ocupa espacio y cómo liberarlo (esto solo lo dice; nada se borra solo):');
   const viejas = copiasViejas({ medir: true });
@@ -191,6 +199,7 @@ function mensajeFalta({ raiz, comprobados, copiaMB, conCopia, simulado }) {
 
 /* La comprobación. opciones:
      raiz      la copia de trabajo (para estimar lo que ocupa la copia de referencia)
+     conSalida false si lo que corre no escribe en $PRUEBAS_SALIDA (tipos, guardianes y textos de la subida): no se le pide su sitio
      conCopia  true si va a correr el carril «al revés» (copia de referencia en el tmpdir) — false: solo el margen
      salida    $PRUEBAS_SALIDA (por defecto <tmpdir>/tolatino-pruebas, como el corredor)
      tmp       el tmpdir (por defecto os.tmpdir())
@@ -198,7 +207,7 @@ function mensajeFalta({ raiz, comprobados, copiaMB, conCopia, simulado }) {
      copiaMB   inyectable: lo que ocupa la copia (los casos)
      env       el entorno (PRUEBAS_DISCO_LIBRE_SIMULADO_MB)
    → { ok, comprobados: [{ dirs, libreMB, necesitaMB, ok, porque }], copiaMB, mensaje }. Si no se puede medir un disco, NO se niega (no se sabe): dice que no pudo. */
-function comprobar({ raiz, conCopia = false, salida, tmp = os.tmpdir(), libre, copiaMB, env = process.env } = {}) {
+function comprobar({ raiz, conCopia = false, conSalida = true, salida, tmp = os.tmpdir(), libre, copiaMB, env = process.env } = {}) {
   const sal = path.resolve(salida || env.PRUEBAS_SALIDA || path.join(tmp, 'tolatino-pruebas'));
   const copia = conCopia ? (copiaMB ?? estimarCopiaMB(raiz)) : 0;
   const mide = (d) => { const m = libre ? libre(d) : libreMB(d, { env }).mb; return Number.isFinite(m) ? m : null; };
@@ -206,14 +215,15 @@ function comprobar({ raiz, conCopia = false, salida, tmp = os.tmpdir(), libre, c
   const pedidos = [];
   const delTmp = { dirs: [tmp], necesitaMB: copia + MARGEN_MB, porque: conCopia ? `copia del árbol ${copia} + margen ${MARGEN_MB}` : `margen ${MARGEN_MB}` };
   const delSal = { dirs: [sal], necesitaMB: MIN_SALIDA_MB, porque: `salida de las pruebas ${MIN_SALIDA_MB}` };
-  if (mismoDisco(tmp, sal)) pedidos.push({ dirs: [tmp, sal], necesitaMB: delTmp.necesitaMB + delSal.necesitaMB, porque: `${delTmp.porque} + ${delSal.porque}; mismo disco` });
+  if (!conSalida) pedidos.push(delTmp); // solo tipos, guardianes y textos: no escriben en la salida de las pruebas
+  else if (mismoDisco(tmp, sal)) pedidos.push({ dirs: [tmp, sal], necesitaMB: delTmp.necesitaMB + delSal.necesitaMB, porque: `${delTmp.porque} + ${delSal.porque}; mismo disco` });
   else pedidos.push(delTmp, delSal);
-  const comprobados = pedidos.map((p) => { const l = mide(p.dirs[0]); return { ...p, libreMB: l, ok: l === null || l >= p.necesitaMB }; });
+  const comprobados = pedidos.map((p) => { const l = mide(p.dirs[0]); return { ...p, libreMB: l, simulado, ok: l === null || l >= p.necesitaMB }; });
   const ok = comprobados.every((c) => c.ok);
   return { ok, comprobados, copiaMB: copia, mensaje: ok ? '' : mensajeFalta({ raiz, comprobados, copiaMB: copia, conCopia, simulado }) };
 }
 
 /* La línea de una comprobación en verde (para decirlo en la salida). */
-const linea = (r) => `disco: ${r.comprobados.map((c) => `${c.libreMB === null ? '?' : c.libreMB} MB libres de ${c.necesitaMB} necesarios en ${c.dirs[0]}`).join(' · ')}`;
+const linea = (r) => `disco: ${r.comprobados.map((c) => `${c.libreMB === null ? '?' : c.libreMB} MB libres${c.simulado ? ' (simulado)' : ''} de ${c.necesitaMB} necesarios en ${c.dirs[0]}`).join(' · ')}`;
 
-module.exports = { comprobar, limpiar, copiasViejas, estimarCopiaMB, libreMB, linea, MARGEN_MB, MIN_SALIDA_MB, SIMULADO, ARCHIVO_PID, REF, PARAR };
+module.exports = { comprobar, limpiar, copiasViejas, worktreesUnidos, estimarCopiaMB, libreMB, linea, MARGEN_MB, MIN_SALIDA_MB, SIMULADO, ARCHIVO_PID, REF, PARAR };

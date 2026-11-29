@@ -41,8 +41,16 @@ const casos = [
   [C, '{\n  const d = DISCO.comprobar({ raiz: RAIZ', 'mkdirSync(RES, { recursive: true });\n{\n  const d = DISCO.comprobar({ raiz: RAIZ', 'correr'],
   [C, 'for (const l of DISCO.limpiar().lineas) console.log(l);', 'for (const l of []) console.log(l);', 'limpiar'],
   [C, 'writeFileSync(join(this.dir, DISCO.ARCHIVO_PID), String(process.pid));', '', null],
-  [C, 'const mal = !!this.cortado || rs.some((r) => r.grupo === "alreves" && !r.ok);', 'const mal = !!this.cortado;', 'terminar'],
-  [C, 'if (mal) console.log(`  copia de referencia DEJADA', 'if (false) console.log(`  copia de referencia DEJADA', 'terminar'],
+  [C, '      else try { rmSync(this.dir, { recursive: true, force: true }); } catch { /* nada */ }\n    }\n  },\n};', '      else { /* la deja */ }\n    }\n  },\n};', 'terminar'],
+  [C, 'rm -rf ${JSON.stringify(this.dir)}`);\n      else try', 'rm -rf ${this.dir}`);\n      else try', 'terminar'],
+  [C, 'quítala a mano: rm -rf ${JSON.stringify(this.dir)}`\n      : `', 'quítala a mano: rm -rf ${this.dir}`\n      : `', null],
+  [C, '      if (this.dir) try { rmSync(this.dir, { recursive: true, force: true }); } catch { /* nada */ } // una copia a medias', '      // una copia a medias', null],
+  [L, 'Math.min(real.mb, sim)', 'sim', 'limite'],
+  [L, " MB libres${c.simulado ? ' (simulado)' : ''} de ${c.necesitaMB}", ' MB libres de ${c.necesitaMB}', 'subir'],
+  [L, 'if (!conSalida) pedidos.push(delTmp); // solo tipos, guardianes y textos: no escriben en la salida de las pruebas\n  else if (mismoDisco', 'if (mismoDisco', 'limite'],
+  [L, 'if (cab === principal) continue;', 'if (false) continue;', 'worktrees'],
+  [S, '  let correr = r.correr;\n', '  let correr = r.correr;\n  if (io.disco) { const dk0 = io.disco({ conCopia: false }); if (!dk0.ok) return false; }\n', null],
+  [S, ', conSalida: deCodigo })', ' })', null],
   [S, '(sin disco no corren las pruebas locales; libera sitio y repite la misma orden)"); return false; }', '(sin disco no corren las pruebas locales; libera sitio y repite la misma orden)"); }', 'subir'],
   [S, '  if (io.disco) {\n    const dk = io.disco({ conCopia', '  if (ci) ci.lanzar();\n  if (io.disco) {\n    const dk = io.disco({ conCopia', 'subir'],
   [S, '    decir: (l) => console.log(l),\n    disco: (o) => comprobarDisco(o),\n  };', '    decir: (l) => console.log(l),\n  };', 'subir'],
@@ -79,6 +87,11 @@ if (r.ok || !/poco disco libre: no lancé nada \\(ni guardianes ni la corrida de
 const sim = D.comprobar({ raiz: R, conCopia: false, tmp, salida, env: { PRUEBAS_DISCO_LIBRE_SIMULADO_MB: '10' } });
 if (sim.ok || !/SIMULADO/.test(sim.mensaje)) mal('PRUEBAS_DISCO_LIBRE_SIMULADO_MB=10 no hace que se niegue (o no dice que es simulado)');
 if (!D.comprobar({ raiz: R, conCopia: false, tmp, salida, env: { PRUEBAS_DISCO_LIBRE_SIMULADO_MB: '1000000' } }).ok) mal('PRUEBAS_DISCO_LIBRE_SIMULADO_MB=1000000 se niega');
+const sol = (libre) => D.comprobar({ raiz: R, conCopia: false, conSalida: false, tmp, salida, libre: () => libre });
+if (sol(511).ok) mal('sin salida (tipos, guardianes y textos): con 512 menos 1 MB sigue adelante');
+if (!sol(512).ok) mal('sin salida: con 512 exactos se niega (no tiene que pedir los 256 MB de la salida)');
+const grande = D.comprobar({ raiz: R, conCopia: false, tmp, salida, env: { PRUEBAS_DISCO_LIBRE_SIMULADO_MB: '999999999' } });
+if (grande.comprobados[0].libreMB >= 999999999 || !D.linea(grande).includes('(simulado)')) mal('lo simulado DA más espacio del que hay, o la línea no dice (simulado): ' + D.linea(grande).slice(0, 120));
 const real = D.libreMB(tmp, { env: {} });
 if (!(real.mb > 0) || real.como !== 'statfs') mal('libreMB de verdad no mide con statfs: ' + JSON.stringify(real));
 delete fs.statfsSync;
@@ -147,20 +160,39 @@ const deTerminar = () => {
     v.terminar(rs).then(() => {
       const hay = fs.existsSync(dir);
       if (hay !== queda) f.push(`${que}: la copia ${hay ? 'sigue' : 'ya no está'} y tenía que ${queda ? 'quedar' : 'quitarse'}`);
-      if (dice && !logs.some((l) => l.includes('DEJADA') && l.includes(dir) && l.includes('--limpiar'))) f.push(`${que}: no dice que la dejó, dónde está ni cómo se quita`);
-      if (!dice && logs.some((l) => l.includes('DEJADA'))) f.push(`${que}: dice que la dejó y se tenía que quitar`);
+      if (dice && !logs.some((l) => l.includes('CONSERVADA') && l.includes(dir) && l.includes('NO la toca') && l.includes(`rm -rf ${JSON.stringify(dir)}`))) f.push(`${que}: no dice que la conserva, dónde está, que --limpiar no la toca ni la orden con la ruta entre comillas`);
+      if (!dice && logs.some((l) => /CONSERVADA|DEJADA/.test(l))) f.push(`${que}: dice que la dejó y se tenía que quitar`);
       fs.rmSync(dir, { recursive: true, force: true }); ok();
     }, (e) => { f.push(`${que}: ${String(e?.message ?? e).slice(0, 120)}`); fs.rmSync(dir, { recursive: true, force: true }); ok(); });
   });
   return (async () => {
     await escenario('todo en verde', { rs: [{ grupo: 'alreves', ok: true }], queda: false, dice: false });
-    await escenario('una suite al revés en rojo', { rs: [{ grupo: 'alreves', ok: false }], queda: true, dice: true });
-    await escenario('la pasada final de guardianes en rojo', { final: { grupo: 'alreves', ok: false }, queda: true, dice: true });
-    await escenario('el carril cortado', { cortado: 'el árbol no volvió a la huella inicial', queda: true, dice: true });
+    await escenario('una suite al revés en rojo', { rs: [{ grupo: 'alreves', ok: false }], queda: false, dice: false });
+    await escenario('la pasada final de guardianes en rojo', { final: { grupo: 'alreves', ok: false }, queda: false, dice: false });
+    await escenario('el carril cortado', { cortado: 'el árbol no volvió a la huella inicial', queda: false, dice: false });
     await escenario('una de punta a punta en rojo (no es del carril)', { rs: [{ grupo: 'fase6', ok: false }], queda: false, dice: false });
-    await escenario('con apartados', { apartados: true, queda: true, dice: false });
+    await escenario('en rojo y con apartados', { rs: [{ grupo: 'alreves', ok: false }], apartados: true, queda: true, dice: true });
     return f;
   })();
+};
+
+const deWorktrees = () => {
+  const f = [], base = fs.mkdtempSync(path.join(os.tmpdir(), 'alreves9bdisco-'));
+  try {
+    const repo = path.join(base, 'repo'); fs.mkdirSync(repo);
+    const g = (cwd, ...a) => { const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd, encoding: 'utf8' }); if (r.status !== 0) throw new Error(`git ${a.join(' ')}: ${String(r.stderr).slice(0, 120)}`); return String(r.stdout).trim(); };
+    g(repo, 'init', '-q', '-b', 'main'); fs.writeFileSync(path.join(repo, 'a'), '1'); g(repo, 'add', '.'); g(repo, 'commit', '-qm', 'A'); const A = g(repo, 'rev-parse', 'HEAD');
+    fs.writeFileSync(path.join(repo, 'a'), '2'); g(repo, 'commit', '-qam', 'B'); const B = g(repo, 'rev-parse', 'HEAD');
+    g(repo, 'update-ref', 'refs/remotes/origin/main', B);
+    const w = (n, c) => { const d = path.join(repo, '.claude', 'worktrees', n); g(repo, 'worktree', 'add', '-q', d, '-b', `w-${n}`, c); return d; };
+    w('igual', B); w('viejo', A); const propio = w('propio', B);
+    fs.writeFileSync(path.join(propio, 'b'), 'x'); g(propio, 'add', '.'); g(propio, 'commit', '-qm', 'C');
+    delete require.cache[require.resolve('../lib/disco.cjs')]; // con el defecto sembrado, el archivo de ahora
+    const hay = require('../lib/disco.cjs').worktreesUnidos(repo) ?? [];
+    const rutas = hay.map((x) => path.basename(x.ruta));
+    if (rutas.join() !== 'viejo') f.push(`sugiere ${JSON.stringify(rutas)} y solo tenía que sugerir «viejo» (unido a main y con la cabeza antigua); «igual» no tiene trabajo propio y «propio» no está unido`);
+  } catch (e) { f.push(`no corrió: ${String(e?.message ?? e).slice(0, 160)}`); } finally { fs.rmSync(base, { recursive: true, force: true }); }
+  return f;
 };
 
 const SUBIR = `
@@ -169,10 +201,11 @@ const m = await import(pathToFileURL(${JSON.stringify(path.join(R, S))}).href);
 const f = [], mal = (x) => f.push(x);
 const poco = m.comprobarDisco({ conCopia: true, env: { ...process.env, PRUEBAS_DISCO_LIBRE_SIMULADO_MB: '10' } });
 if (poco.ok || !/^FALTA: poco disco libre: no lancé nada/.test(poco.linea) || !/node pruebas\\/correr\\.mjs --limpiar/.test(poco.linea)) mal('comprobarDisco con poco espacio no da FALTA con el mensaje y las órdenes');
-if (!m.comprobarDisco({ conCopia: false, env: { ...process.env, PRUEBAS_DISCO_LIBRE_SIMULADO_MB: '1000000' } }).ok) mal('comprobarDisco con mucho espacio no da CORRIÓ');
+const mucho = m.comprobarDisco({ conCopia: false, env: { ...process.env, PRUEBAS_DISCO_LIBRE_SIMULADO_MB: '1000000' } });
+if (!mucho.ok || !/\\(simulado\\)/.test(mucho.linea)) mal('comprobarDisco con mucho espacio no da CORRIÓ con «(simulado)»');
 if (typeof m.ioLanzar().disco !== 'function') mal('ioLanzar no trae disco');
 process.env.PRUEBAS_DISCO_LIBRE_SIMULADO_MB = '10';
-const E2E = 'pruebas/e2e/evt6c.cjs';
+const E2E = 'pruebas/alreves/alrevesX.cjs'; // al revés: no mira el servidor de desarrollo, así que el disco es lo primero que se pregunta
 let lanzadas = 0; const dichas = [];
 const io = { catalogo: () => m.catalogoDe([E2E]), buscar: () => () => [], duraciones: () => ({}), pruebas: {}, limpio: () => true, decir: (l) => dichas.push(String(l)), disco: m.ioLanzar().disco };
 let ok = null;
@@ -180,19 +213,20 @@ try { ok = await m.antesDeLanzar({ archivos: [E2E], head: 'a'.repeat(40), io, ci
 if (ok !== false || lanzadas) mal('antesDeLanzar con poco disco: devolvió ' + ok + ' y lanzó la corrida del CI ' + lanzadas + ' vez/veces');
 if (!dichas.some((l) => /^FALTA: poco disco libre/.test(l))) mal('antesDeLanzar no dijo el FALTA de poco disco');
 let locales = 0; const dd = [];
-const p = { head: 'a'.repeat(40), archivos: [E2E], c: { clases: [], soloDocumentos: false, noDiseno: 'x', diseno: false }, d: { pruebas: [{ nombre: 'evt6c', carril: 'e2e', archivo: E2E }], errores: [], alrevesEntero: false }, local: { n: 1, seg: 30, lista: [{ nombre: 'evt6c' }] }, ex: { locales: ['tipos', 'guardianes', 'textos'], corrida: 'dirigida' } };
+const p = { head: 'a'.repeat(40), archivos: [E2E], c: { clases: [], soloDocumentos: false, noDiseno: 'x', diseno: false }, d: { pruebas: [{ nombre: 'alrevesX', carril: 'alreves', archivo: E2E }], errores: [], alrevesEntero: false }, local: { n: 1, seg: 30, lista: [{ nombre: 'evt6c' }] }, ex: { locales: ['tipos', 'guardianes', 'textos'], corrida: 'dirigida' } };
 const io2 = { rama: 'x', decir: (l) => dd.push(String(l)), base: () => [{ ok: true, linea: 'CORRIÓ: a.' }], main: async () => ({ estado: 'verde' }), planear: async () => p, locales: async () => { locales++; return []; }, limpio: () => true, pruebas: {}, evidencia: async () => ({ hallada: null, cadena: null, motivos: [], motivosCadena: [] }), disco: m.ioLanzar().disco };
 try { const r = await m.decidirSubida({ io: io2 }); if (locales || r.empujar || r.falta < 1) mal('decidirSubida con poco disco: corrió ' + locales + ' paso(s) local(es) o dejó empujar'); } catch (e) { mal('decidirSubida lanzó un error: ' + String(e?.message ?? e).slice(0, 100)); }
 console.log(JSON.stringify(f));
 `;
 const deSubir = () => ultimaLineaJson(spawnSync('node', ['--input-type=module', '-e', SUBIR], { cwd: R, encoding: 'utf8', env: entornoLimpio(), timeout: 120000 }));
 
-const VERDAD = { limite: deLimite, correr: deCorrer, limpiar: deLimpiar, terminar: deTerminar, subir: deSubir };
+const VERDAD = { limite: deLimite, correr: deCorrer, limpiar: deLimpiar, terminar: deTerminar, subir: deSubir, worktrees: deWorktrees };
 const textos = {
   limite: 'el límite: la copia medida + 512 MB + 256 MB; 1 MB menos se niega y lo exacto sigue; el espacio simulado manda; sin statfs, df',
   correr: 'el corredor con poco disco simulado sale con 2, con el mensaje y las órdenes, sin crear la salida ni lanzar nada',
   limpiar: '--limpiar en un tmpdir de juguete borra solo copias sin corredor vivo y alparar viejas, y dice lo que borró',
-  terminar: 'terminar: la copia de referencia se quita al terminar bien y se deja, diciéndolo, al terminar mal',
+  terminar: 'terminar: la copia de referencia se quita siempre (bien o mal) salvo con apartados, y entonces dice la orden exacta con la ruta entre comillas',
+  worktrees: 'worktrees: no sugiere quitar el recién creado (cabeza de main) ni el que tiene trabajo propio, sí el unido y antiguo',
   subir: 'subir con poco disco simulado: comprobarDisco da FALTA, antesDeLanzar no lanza el CI y decidirSubida no corre nada',
 };
 
