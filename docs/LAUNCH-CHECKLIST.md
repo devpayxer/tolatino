@@ -4386,9 +4386,11 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       propia cuenta» (`acciones-usuarios.ts`, `acciones-confianza.ts`) comparan la misma cuenta. Una cuenta del equipo no se fusiona (fusionar lo rechaza):
       solo alcanza a quien entró al equipo DESPUÉS de que le juntaran una cuenta. Sancionar a su fusionada ya falla (`aplicarSancion`); los puntos, las
       monedas y el rango de una fusionada no llegan a la cuenta que queda (no se mueven); la apelación de una fusionada (de algo oculto antes de juntarlas)
-      sí la podría decidir. Decidir si se cierran con `cuenta_que_queda` (base y app). (2) **Lo que ya estaba**: los seguimientos de la cuenta que queda a
-      su fusionada que dejaron las fusiones (0244: «salvo la que queda misma») y la mejor respuesta de su otra cuenta marcada antes de juntarlas siguen
-      ahí (nada se borra; la base solo rechaza lo nuevo). (3) **Durante el despliegue**, la fusión de la app anterior entre dos personas que ya tenían
+      sí la podría decidir. Decidir si se cierran con `cuenta_que_queda` (base y app). (2) **Lo que ya estaba (revisión de la 0256)**: la 0256 no limpia las
+      filas que dejaron las fusiones de antes: la cuenta que queda siguiendo a su fusionada (H siguiendo a G; 0244: «salvo la que queda misma»), la mejor
+      respuesta de G en una pregunta de H marcada antes de juntarlas, y el bloqueo que una fusión anterior copió entre dos cuentas que después se juntaron
+      (G bloqueó a D, G se fusionó en H y el bloqueo pasó a H → D; después D en H). Siguen ahí (nada se borra; la base solo rechaza lo nuevo). Hoy solo hay
+      datos de prueba: decidir si se dejan, se cambian de estado o se limpian antes de producción. (3) **Durante el despliegue**, la fusión de la app anterior entre dos personas que ya tenían
       cuentas juntadas y se relacionaban (G votó, reportó o respondió mejor algo de D, o D seguía a G) falla entera y limpia (`follows_antes` /
       `com_autor_antes`) hasta la app nueva; su «Me sirvió» a la respuesta de su otra cuenta sale como un error sin texto. (4) **Medir** en el CI la
       duración de `alreves9bfusion` con sus casos nuevos y regenerar `pruebas/reparto-alreves.json` (no se edita a mano): aquí, 412–455 s con 247 casos y la
@@ -4398,7 +4400,14 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       ANALYZE lo arregló, REINDEX sí (16 kB) y com5b salió 67 ✓. fusion9b (y alreves9bfusion, que la corre ~100 veces) también inserta y deshace
       comentarios raíz: en una base compartida que corre mucho alreves9bfusion, com5b puede caer igual. Que la comprobación del plan no dependa del
       hinchado (p. ej. REINDEX antes, o mirar el plan con su propia publicación recién sembrada en una base limpia) o que fusion9b siembre menos
-      comentarios raíz visibles.
+      comentarios raíz visibles. (6) **Interbloqueo posible en «Me sirvió» (revisión de la 0256; ya pasaba antes):** `puntos.ts › puntosMejorRespuesta`
+      revierte en la persona del autor de la respuesta anterior y después suma en el autor nuevo, sin orden entre las dos personas: dos cambios cruzados en
+      publicaciones distintas (A → B en una y B → A en otra, a la vez) pueden tomar `pts:<A>` y `pts:<B>` en orden contrario; Postgres corta uno con error
+      de interbloqueo (no queda nada a medias, pero esa persona ve un error). Arreglo posible: tomar los candados de las dos personas en orden de id antes
+      de revertir y sumar. _Hecho en la misma revisión:_ la copia de los bloqueos y silencios de la fusión (`fusionar.ts`) ya no pasa a la que queda los
+      que había con el resto de la persona (la otra punta que termina en la que se va o en la que queda: D silenció a E o bloqueó a G, o G bloqueó a D);
+      antes la que queda terminaba bloqueando a su propia fusionada sin pasar por `suOtraCuenta`. Guardián `fusionSigueALaPersona`, fusion9b (2b) y su al
+      revés en `alreves9bfusion`.
 - [ ] **→ 9b** · **huerf9b salió 42/56 dos veces seguidas sin que se reprodujera (29 nov, Opus, al cerrar la 0254):** en la base propia del encargo,
       justo después de reconstruir el servidor y correr datos9d (18:29 UTC), las vueltas 1 y 2 de la sección 2 no abrieron su pasada (la última pasada
       que leyó la prueba era la de datos9d: «null…; 3 revisadas») y fallaron 14 comprobaciones encadenadas. Después, 56/56 cuatro veces: con el código de

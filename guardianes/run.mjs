@@ -14125,7 +14125,7 @@ const guardianes = {
       falla(G, F, 0, "fusionar recalcula las cifras de la Comunidad de las dos cuentas (com_perfil_recalcular), una vez y después de mover: dentro de la fusión los disparadores no suman por fila");
     const iBloq = fu.indexOf("insert into user_blocks (user_id, target_user_id, kind)");
     if (iBloq < 0 || iBloq > iLoopF || !fu.includes("select $2::uuid, b.target_user_id, b.kind from user_blocks b where b.user_id = $1::uuid and b.removed_at is null and b.target_user_id <> $2::uuid")
-      || !fu.includes("select b.user_id, $2::uuid, b.kind from user_blocks b where b.target_user_id = $1::uuid and b.removed_at is null and b.user_id <> $2::uuid") || !/b\.user_id <> \$2::uuid\n\s*on conflict do nothing`/.test(fu))
+      || !fu.includes("select b.user_id, $2::uuid, b.kind from user_blocks b where b.target_user_id = $1::uuid and b.removed_at is null and b.user_id <> $2::uuid") || !/b\.user_id <> \$2::uuid\n(?:\s*and cuenta_que_queda\(b\.user_id\) not in \(\$1::uuid, \$2::uuid\)\n)?\s*on conflict do nothing`/.test(fu))
       falla(G, F, 0, "fusionar copia a la cuenta que queda, ANTES de mover, los bloqueos vivos de la que se va en los dos sentidos (los que hizo y los que le hicieron), salvo el que haya entre las dos (seguridad: si no, quien la bloqueó deja de tenerla bloqueada)");
     const iSd = fu.indexOf("if (d.sancion) return { ok: false"), iSh = fu.indexOf("if (h.sancion) return { ok: false"), iTl = fu.indexOf("set_config('tl.fusion'");
     if (iSd < 0 || iSh < 0 || iSd > iTl || iSh > iTl || !fu.includes("(cuenta_estado(u.status, u.status_until) in ('muted', 'suspended', 'banned')")
@@ -14398,6 +14398,12 @@ const guardianes = {
     // La app: cada sitio lo dice con su mensaje (ES/EN) ANTES de escribir. Seguir, bloquear y silenciar (antes de ver si la persona es visible: una cuenta
     // fusionada no se ve); «Me sirvió»; «útil» (una marca nueva; quitar la que ya tenía, sí) y su pantalla, que dice el mensaje; revertir los puntos en la
     // persona (nadie de la app llama a pts_revertir de una sola cuenta).
+    // La copia de los bloqueos en la fusión (revisión de la 0256): ni el que haya con el resto de la persona (la otra punta que termina en la que se va
+    // o en la que queda), en las dos mitades; si no, la que queda termina bloqueando o silenciando a su propia fusionada sin pasar por suOtraCuenta.
+    const fb = cuerpoFn(sinComent(F), "fusionar");
+    if (!fb.includes("b.target_user_id <> $2::uuid\n         and cuenta_que_queda(b.target_user_id) not in ($1::uuid, $2::uuid)\n       union")
+      || !fb.includes("b.user_id <> $2::uuid\n         and cuenta_que_queda(b.user_id) not in ($1::uuid, $2::uuid)\n     on conflict do nothing`"))
+      falla(G, F, 0, "fusionar no copia a la que queda el bloqueo o silencio con el resto de la persona (cuenta_que_queda de la otra punta en ($1, $2): E fusionada en D, G en H), en las dos mitades: si no, la que queda bloquea a su propia fusionada");
     const ve = sinComent("apps/web/lib/vecinos.ts");
     if (!/const suOtraCuenta = async \(c: Pick<PoolClient, "query">, userId: string, target: string\) =>\s+!!\(await c\.query<\{ s: boolean \| null \}>\(`select cuenta_que_queda\(\$2::uuid\) = cuenta_que_queda\(\$1::uuid\) as s`, \[userId, target\]\)\)\.rows\[0\]\?\.s;/.test(ve))
       falla(G, "apps/web/lib/vecinos.ts", 0, "suOtraCuenta: su otra cuenta es la que termina en la misma cuenta que la suya (cuenta_que_queda de las dos)");
@@ -14437,7 +14443,8 @@ const guardianes = {
       "en cadena (0256), lo que alguien de la persona de la que queda", "en cadena (0256), lo de la que se va con su fusionada de antes", "en cadena (0256), lo de otra persona pasa como siempre",
       "la base no deja seguir a su otra cuenta", "la base no deja marcar como mejor respuesta la de su otra cuenta", "el autor nuevo no se lleva lo que votó su otra cuenta",
       "el comentario no pasa a la cuenta de la persona que preguntó", "la que queda no sigue, no bloquea ni silencia a su fusionada", "no marca como mejor respuesta la de su fusionada",
-      "no marca «útil» una reseña de su fusionada", "los puntos del tercero se revierten en la cuenta que los recibió", "los puntos del tercero se revierten una sola vez"])
+      "no marca «útil» una reseña de su fusionada", "los puntos del tercero se revierten en la cuenta que los recibió", "los puntos del tercero se revierten una sola vez",
+      "en cadena (0256), la copia de los bloqueos no deja a la que queda bloqueando ni silenciando a su persona"])
       if (!e.includes(k)) falla(G, "pruebas/e2e/fusion9b.cjs", 0, `la prueba fila por fila de la fusión no comprueba «${k}…»`);
     const d = existsSync("pruebas/e2e/datos9d.cjs") ? readFileSync("pruebas/e2e/datos9d.cjs", "utf8") : "";
     for (const k of ["la purga de la cuenta que quedó purga también la fusionada", "lo que se quedó en la fusionada se borra con la cuenta que quedó"])

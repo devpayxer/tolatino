@@ -688,6 +688,24 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
         `en cadena (0256), lo de otra persona pasa como siempre (publicación ${n8.posts}, comentario ${n8.coms}, seguir a X8 ${n8.sigue}) y la que queda no termina siguiendo a ninguna cuenta de su persona (${n8.suya})`);
       await q('rollback to savepoint m8');
     }
+    // 29 nov (0256, revisión) · La copia de los bloqueos con la persona entera, en cadena: cuando eran cuatro personas, D11 silenció a E11 y bloqueó a G11
+    // y a Y11, y G11 bloqueó a D11. E11 se fusiona en D11, G11 en H11 y después D11 en H11. Ni el silencio a E11 ni el bloqueo a G11 pasan a H11 (sería
+    // silenciar o bloquear a su propia persona, con com_bloqueados(H11, G11) verdadero), ni el de G11 a D11 pasa a G11 → H11 (su fusionada bloqueándola);
+    // el de otra persona (Y11) sí.
+    {
+      await q('savepoint m9');
+      const [E11, D11, G11, H11, Y11] = [await cuenta('E11'), await cuenta('D11'), await cuenta('G11'), await cuenta('H11'), await cuenta('Y11')];
+      await q(`insert into user_blocks (user_id, target_user_id, kind) values ($1, $2, 'mute'), ($1, $3, 'block'), ($1, $4, 'block'), ($3, $1, 'block')`, [D11, E11, G11, Y11]);
+      const rE11 = await F.fusionar(c, { desde: E11, hacia: D11, pidio: x.X, aprobo: x.B, motivo: `Prueba fusion9b E11 ${RUN}`, cambio: null });
+      const rG11 = await F.fusionar(c, { desde: G11, hacia: H11, pidio: x.X, aprobo: x.B, motivo: `Prueba fusion9b G11 ${RUN}`, cambio: null });
+      const rD11 = await F.fusionar(c, { desde: D11, hacia: H11, pidio: x.X, aprobo: x.B, motivo: `Prueba fusion9b D11 ${RUN}`, cambio: null });
+      const b11 = await q1(`select (select count(*)::int from user_blocks where removed_at is null and ((user_id = $1 and target_user_id = any ($2::uuid[])) or (user_id = any ($2::uuid[]) and target_user_id = $1))) as suya,
+          (select count(*)::int from user_blocks where removed_at is null and user_id = $1 and target_user_id = $3 and kind = 'block') as otra,
+          (select bool_or(com_bloqueados($1, z)) from unnest($2::uuid[]) z) as bloq`, [H11, [E11, G11], Y11]);
+      ok(rE11.ok && rG11.ok && rD11.ok && rD11.bloqueos === 1 && b11.suya === 0 && b11.otra === 1 && b11.bloq === false,
+        `en cadena (0256), la copia de los bloqueos no deja a la que queda bloqueando ni silenciando a su persona (E11, G11), ni a su fusionada bloqueándola: ${b11.suya}; el de otra persona sí pasa (${b11.otra}; fusionar copió ${rD11.ok ? rD11.bloqueos : rD11.msg})`);
+      await q('rollback to savepoint m9');
+    }
     // 29 nov (0254 · LAUNCH 9b «Fusión 0246: lo que queda de la tercera revisión de Fable») · En cadena: E5 se fusionó en D5 y G5 en H5; después D5 en H5.
     // Lo que una cuenta de la persona le dio a lo de otra deja de contar con sus puntos revertidos UNA vez, en los dos sentidos: lo de E5 a lo de H5, lo de
     // H5 a lo de E5 (que se quedó en E5), lo de G5 a la publicación de D5 (0256: se queda en D5, como lo que votó H5 misma) y lo de E5 a lo de G5; el voto de otra persona

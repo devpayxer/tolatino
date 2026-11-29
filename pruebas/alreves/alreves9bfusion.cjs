@@ -255,6 +255,10 @@ const casos = [
   [FP, PU, 'select pts_revertir_persona($1::uuid, $2, $3, $4) as n', 'select pts_revertir($1::uuid, $2, $3, $4) as n'],
   [FP, F9, "en cadena (0256), lo que alguien de la persona de la que queda", "en cadena, lo de la persona"],
   [FP, F9, "los puntos del tercero se revierten en la cuenta que los recibió", "los puntos del tercero"],
+  // (revisión de la 0256) la copia de los bloqueos sin el resto de la persona, en cada mitad; la prueba sin su comprobación
+  [FP, F, '\n         and cuenta_que_queda(b.target_user_id) not in ($1::uuid, $2::uuid)\n       union', '\n       union'],
+  [FP, F, '\n         and cuenta_que_queda(b.user_id) not in ($1::uuid, $2::uuid)\n     on conflict do nothing', '\n     on conflict do nothing'],
+  [FP, F9, "en cadena (0256), la copia de los bloqueos no deja a la que queda bloqueando ni silenciando a su persona", "en cadena, los bloqueos"],
 ];
 const crear = [
   // fusionMueveLoQueDice: una migración nueva vuelve a la versión de la 0098 (sin la excepción); otra pone un disparador que no deja actualizar una
@@ -363,6 +367,10 @@ const casosBase = [
   [HI, "    if ((await c.query<{ s: boolean | null }>(`select cuenta_que_queda($1::uuid) = cuenta_que_queda($2::uuid) as s`, [cm.autor, userId])).rows[0]?.s)\n      return no(\"Esa respuesta es de tu otra cuenta, la que To'Latino juntó con esta: marca la de un vecino.\", \"That answer is from your other account, the one To'Latino merged into this one: mark a neighbor's answer.\");\n", '', '✗ no marca como mejor respuesta la de su fusionada', '4b'],
   [RS, "    if (r.suya && !r.ya) return { ok: false as const, msg: { es: \"Esa reseña es de tu otra cuenta, la que To'Latino juntó con esta: la marcan los demás.\", en: \"That review is from your other account, the one To'Latino merged into this one: others mark it.\" } };\n", '', '✗ no marca «útil» una reseña de su fusionada', '4b'],
   [PU, 'select pts_revertir_persona($1::uuid, $2, $3, $4) as n', 'select pts_revertir($1::uuid, $2, $3, $4) as n', '✗ los puntos del tercero se revierten en la cuenta que los recibió', '4b'],
+  // (revisión de la 0256) la copia de los bloqueos vuelve a pasar a la que queda los de su persona: los que hizo la que se va (H11 → E11, H11 → G11) o los
+  // que le hizo una fusionada de la que queda (G11 → H11)
+  [F, '\n         and cuenta_que_queda(b.target_user_id) not in ($1::uuid, $2::uuid)\n       union', '\n       union', '✗ en cadena (0256), la copia de los bloqueos no deja a la que queda bloqueando ni silenciando a su persona', '2b'],
+  [F, '\n         and cuenta_que_queda(b.user_id) not in ($1::uuid, $2::uuid)\n     on conflict do nothing', '\n     on conflict do nothing', '✗ en cadena (0256), la copia de los bloqueos no deja a la que queda bloqueando ni silenciando a su persona', '2b'],
 ];
 // fusion9b contra la base, con la base como antes de la 0240 (se restaura corriendo la 0240, idempotente): [lo que se rompe, el código que se cambia (o null), lo que fusion9b debe decir, su sección (ver arriba)]
 const SUMA_POR_FILA = "create or replace function follows_comunidad() returns trigger language plpgsql as $f$ begin if tg_op in ('UPDATE', 'DELETE') and old.target_kind = 'user' then perform com_perfil_suma(old.follower_user_id, 'following_n', -1); perform com_perfil_suma(old.target_id::uuid, 'followers_n', -1); end if; if tg_op in ('INSERT', 'UPDATE') and new.target_kind = 'user' then perform com_perfil_suma(new.follower_user_id, 'following_n', 1); perform com_perfil_suma(new.target_id::uuid, 'followers_n', 1); end if; return null; end $f$;";

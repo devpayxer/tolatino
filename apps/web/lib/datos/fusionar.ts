@@ -207,11 +207,16 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
   // queda (es la misma persona), salvo el que haya entre las dos. Antes de mover: el disparador del bloqueo (user_blocks_despues, 0099) quita los
   // seguimientos entre la que queda y esa persona y cierra su conversación, como al bloquear; y la condición «queda» de follows (com_bloqueados) ve
   // el bloqueo nuevo, así que un seguimiento de la que se va hacia esa persona se queda en la fusionada. Lo de la que se va no se toca.
+  // 29 nov (0256, revisión) · Ni el que haya con el resto de la persona, en cadena: la otra punta que termina en la que se va o en la que queda
+  // (cuenta_que_queda: E fusionada en D, G fusionada en H) es la misma persona. Si no, D que bloqueó o silenció a G cuando parecían dos personas dejaba a
+  // H bloqueando a su propia fusionada (com_bloqueados(H, G) verdadero), sin pasar por suOtraCuenta. Una lectura de cuenta_que_queda por bloqueo de la que se va.
   const bloqueos = (await c.query(
     `insert into user_blocks (user_id, target_user_id, kind)
        select $2::uuid, b.target_user_id, b.kind from user_blocks b where b.user_id = $1::uuid and b.removed_at is null and b.target_user_id <> $2::uuid
+         and cuenta_que_queda(b.target_user_id) not in ($1::uuid, $2::uuid)
        union
        select b.user_id, $2::uuid, b.kind from user_blocks b where b.target_user_id = $1::uuid and b.removed_at is null and b.user_id <> $2::uuid
+         and cuenta_que_queda(b.user_id) not in ($1::uuid, $2::uuid)
      on conflict do nothing`, [o.desde, o.hacia])).rowCount ?? 0;
   // 28 nov (0237) · Los comentarios de la Comunidad y la lista de acceso anticipado se mueven (el mapa lo dice), pero sus disparadores no dejan cambiar
   // a la persona de la fila (com_comments_forma, early_access_reglas) salvo dentro de ESTA transacción y de ESTA cuenta a ESA otra (fusion_en_curso:
