@@ -465,10 +465,14 @@ export async function planCliente(userId: string, numero: string, que: "saltar" 
   // (terminarCobroPlan: forzar, mira a Stripe y cancela el intento; la hoja ya no lo puede confirmar), no cuando le toque al barrido (las verificaciones de
   // quien no está se miran cada MIRAR_BANCO_MIN). Si el cliente lo confirmó en ese mismo instante, queda en el libro sin aplicarse y el equipo de dinero
   // decide (offsession_unapplied), como siempre.
+  // Revisión de Fable de a6998cf: el cambio del plan ya quedó y se avisó; si este cierre falla, la persona no ve un error (su plan sí cambió) y la
+  // segunda pasada del barrido de cobros fuera lo cierra forzando la mirada a Stripe.
   if (r.ok && (que === "saltar" || que === "pausar" || que === "cancelar")) {
-    const CF = await import("./cobro-fuera"), id = (await db().query<{ id: string }>(`select s.id::text from plan_subscriptions s join operations o on o.id = s.operation_id where o.number = $1`, [numero])).rows[0]?.id;
-    const a = id ? await CF.enCamino("plan", id) : null;
-    if (a) await terminarCobroPlan(a);
+    try {
+      const CF = await import("./cobro-fuera"), id = (await db().query<{ id: string }>(`select s.id::text from plan_subscriptions s join operations o on o.id = s.operation_id where o.number = $1`, [numero])).rows[0]?.id;
+      const a = id ? await CF.enCamino("plan", id) : null;
+      if (a) await terminarCobroPlan(a);
+    } catch (e) { console.error(`[planes] cerrar el cobro en camino del plan ${numero} tras «${que}»: lo retoma el barrido`, e); }
   }
   return r;
 }
