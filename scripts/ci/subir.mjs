@@ -1315,20 +1315,35 @@ const FS_DURACIONES = Object.freeze({
   leer: (f) => readFileSync(f, "utf8"),
   escribir: (f, t) => { mkdirSync(dirname(f), { recursive: true }); const tmp = `${f}.${process.pid}.tmp`; writeFileSync(tmp, t); renameSync(tmp, f); },
 });
-/** Lo guardado: { nombre: segundos }. Sin archivo, ilegible o con valores raros, lo que sirva (nunca falla). */
-export function leerDuracionesLocales({ ruta = rutaDuracionesLocales(), fsio = FS_DURACIONES } = {}) {
+/** 29 nov · Una medida local CADUCA: cada una guarda cuándo se tomó ({ s, en: ISO }) y se ignora a las 48 h; una «cortada» (cota inferior: el tope la paró)
+    a las 12 h. Sin esto, una medida tomada con la máquina cargada dejaba la prueba fuera de lo local para siempre (ya no corre aquí, nunca se vuelve a medir).
+    El formato viejo ({ nombre: número }) cuenta como caducado. */
+export const CADUCA_MEDIDA_MS = 48 * 3_600_000, CADUCA_CORTADA_MS = 12 * 3_600_000;
+function medidasVigentes({ ruta, fsio, ahora }) {
   try {
-    const seg = JSON.parse(fsio.leer(ruta))?.seg ?? {};
-    return Object.fromEntries(Object.entries(seg).filter(([n, v]) => NOMBRE_PRUEBA.test(n) && Number.isFinite(v) && v >= 0));
+    const seg = JSON.parse(fsio.leer(ruta))?.seg ?? {}, out = {};
+    for (const [n, v] of Object.entries(seg)) {
+      const t = Date.parse(v?.en);
+      if (!NOMBRE_PRUEBA.test(n) || !Number.isFinite(v?.s) || v.s < 0 || !Number.isFinite(t)) continue;
+      if (ahora() - t > (v.cortada === true ? CADUCA_CORTADA_MS : CADUCA_MEDIDA_MS)) continue;
+      out[n] = v;
+    }
+    return out;
   } catch { return {}; }
 }
-/** Anota lo medido (pisa lo anterior de esas pruebas; las demás quedan). → true si lo guardó. Nunca lanza: sin poder escribir, lo dice quien llama. */
-export function anotarDuracionesLocales(medidas, { ruta = rutaDuracionesLocales(), fsio = FS_DURACIONES } = {}) {
-  const nuevas = Object.fromEntries(Object.entries(medidas ?? {}).filter(([n, v]) => NOMBRE_PRUEBA.test(n) && Number.isFinite(v) && v >= 0).map(([n, v]) => [n, Math.round(v)]));
+/** Lo guardado y vigente: { nombre: segundos }. Sin archivo, ilegible, en el formato viejo o caducado, no cuenta (nunca falla). */
+export function leerDuracionesLocales({ ruta = rutaDuracionesLocales(), fsio = FS_DURACIONES, ahora = Date.now } = {}) {
+  return Object.fromEntries(Object.entries(medidasVigentes({ ruta, fsio, ahora })).map(([n, v]) => [n, v.s]));
+}
+/** Anota lo medido con su hora (pisa lo anterior de esas pruebas; las vigentes de las demás quedan, las caducadas se van); cortada = la que el tope paró
+    (su medida es una cota inferior y caduca antes). → true si lo guardó. Nunca lanza: sin poder escribir, lo dice quien llama. */
+export function anotarDuracionesLocales(medidas, { ruta = rutaDuracionesLocales(), fsio = FS_DURACIONES, ahora = Date.now, cortada = null } = {}) {
+  const en = new Date(ahora()).toISOString();
+  const nuevas = Object.fromEntries(Object.entries(medidas ?? {}).filter(([n, v]) => NOMBRE_PRUEBA.test(n) && Number.isFinite(v) && v >= 0).map(([n, v]) => [n, { s: Math.round(v), en, ...(n === cortada ? { cortada: true } : {}) }]));
   if (!Object.keys(nuevas).length) return false;
   try {
-    const seg = { ...leerDuracionesLocales({ ruta, fsio }), ...nuevas };
-    fsio.escribir(ruta, JSON.stringify({ nota: "Duraciones LOCALES medidas por scripts/ci/subir.mjs (s por prueba, la última corrida aquí); fuera del repo; las usa para decidir qué cabe en el tope local.", seg }, null, 1) + "\n");
+    const seg = { ...medidasVigentes({ ruta, fsio, ahora }), ...nuevas };
+    fsio.escribir(ruta, JSON.stringify({ nota: "Duraciones LOCALES medidas por scripts/ci/subir.mjs (s por prueba y cuándo; caducan a las 48 h, las cortadas a las 12 h); fuera del repo; las usa para decidir qué cabe en el tope local.", seg }, null, 1) + "\n");
     return true;
   } catch { return false; }
 }
@@ -1458,7 +1473,7 @@ export function ioPruebas() {
     texto: (archivo) => { try { return readFileSync(join(RAIZ, archivo), "utf8"); } catch { return ""; } },
     calentar: (url, rutas) => calentar(url, rutas),
     correr: (o) => correrCorredor(o),
-    anotar: (medidas) => anotarDuracionesLocales(medidas),
+    anotar: (medidas, cortada) => anotarDuracionesLocales(medidas, { cortada }),
     base: () => asegurarBase(),
     eco: (l) => console.log(l),
     ahora: () => Date.now(),
@@ -1562,7 +1577,7 @@ export async function pruebasAqui({ pruebas, cabeza = "HEAD", archivos = [], dec
   const s = Math.round((io.ahora() - t0) / 1000);
   // 29 nov · Lo que tardó cada prueba AQUÍ se guarda (fuera del repo) para elegir mejor la próxima vez; también si el tope la cortó.
   let anotadas = false;
-  try { anotadas = io.anotar?.(r?.medidas) === true; } catch { anotadas = false; }
+  try { anotadas = io.anotar?.(r?.medidas, r?.cortada ?? null) === true; } catch { anotadas = false; }
   if (r?.pasado) return di(false, `FALTA: pruebas de lo tocado aquí: pasaron del tope (${Math.round(topeMs / 60_000)} min, ${s} s en total con lo calentado): se pararon; esto va por el camino normal (--sin-via-rapida)${r.cortada ? ` · la que iba corriendo, ${r.cortada}, llevaba al menos ${r.medidas?.[r.cortada] ?? "?"} s: ${anotadas ? "lo anoté" : "NO pude anotarlo"} para que la próxima vez quede solo para el CI` : ""}`);
   const v = evaluarLocal({ salida: r?.salida, codigo: r?.codigo, nombres });
   if (!v.ok) return di(false, `FALTA: pruebas de lo tocado aquí (${nombres.length}) en verde: ${v.motivo} (${s} s)`);
@@ -2920,6 +2935,20 @@ async function casos() {
       anotarDuracionesLocales({ b1x: 90, e1x: 5 }, { ruta: RUTA, fsio: fsM });
       ok(JSON.stringify(leerDuracionesLocales({ ruta: RUTA, fsio: fsM })) === JSON.stringify({ a1x: 12, b1x: 90, e1x: 5 }) && !anotarDuracionesLocales({}, { ruta: RUTA, fsio: fsM }) && !anotarDuracionesLocales({ a1x: 1 }, { ruta: RUTA, fsio: { leer: fsM.leer, escribir: () => { throw new Error("disco lleno"); } } }), "duraciones locales: lo último medido gana y las demás quedan; sin nada que anotar o sin poder escribir, false (nunca lanza)");
       mem[RUTA] = "{ no es json"; ok(JSON.stringify(leerDuracionesLocales({ ruta: RUTA, fsio: fsM })) === "{}", "duraciones locales: un archivo ilegible se ignora");
+      {
+        // Caducidad: 48 h (12 h la cortada); el formato viejo cuenta como caducado.
+        let t = Date.parse("2026-11-29T10:00:00Z"); const hora = () => t, h = (n) => n * 3_600_000, L = () => leerDuracionesLocales({ ruta: RUTA, fsio: fsM, ahora: hora });
+        mem[RUTA] = "";
+        anotarDuracionesLocales({ a1x: 30, b1x: 770 }, { ruta: RUTA, fsio: fsM, ahora: hora, cortada: "b1x" });
+        ok(L().a1x === 30 && L().b1x === 770, "caducidad: una medida reciente manda");
+        t += h(13); ok(L().a1x === 30 && !("b1x" in L()), "caducidad: la cortada (cota inferior) caduca a las 12 h; la normal sigue");
+        t += h(35); ok(L().a1x === 30, "caducidad: a las 48 h justas todavía vale");
+        t += h(1) + 1; ok(!("a1x" in L()) && JSON.stringify(L()) === "{}", "caducidad: pasadas 48 h la medida se ignora (manda la del CI)");
+        anotarDuracionesLocales({ c1x: 5 }, { ruta: RUTA, fsio: fsM, ahora: hora });
+        ok(JSON.stringify(Object.keys(JSON.parse(mem[RUTA]).seg)) === '["c1x"]', "caducidad: al anotar, las caducadas se van del archivo");
+        mem[RUTA] = JSON.stringify({ seg: { a1x: 12, b1x: 700 } });
+        ok(JSON.stringify(L()) === "{}" && anotarDuracionesLocales({ a1x: 9 }, { ruta: RUTA, fsio: fsM, ahora: hora }) && JSON.stringify(L()) === '{"a1x":9}', "caducidad: el formato viejo ({ nombre: número }) se ignora sin lanzar y el archivo se renueva al anotar");
+      }
       const cola = "  ✓ a1x     12 ✓    30 s\n2026-11-29T10:00:00.1Z ✗ b1x      3 ✓   700 s  · se cayó\n✓ guardianes-inicio  9 ✓  99 s\nnada\n";
       ok(JSON.stringify(medidasDelCorredor(cola)) === JSON.stringify({ a1x: 30, b1x: 700, "guardianes-inicio": 99 }) && JSON.stringify(medidasDelCorredor(cola, ["a1x", "b1x"])) === JSON.stringify({ a1x: 30, b1x: 700 }), "medidas del corredor: lee «✓/✗ <prueba> <n> ✓ <s> s» (con sangría u hora) y solo las pedidas");
       // Estimación mala: el tope corta a mitad → se corta como hoy y se anota lo que llevaba la que iba corriendo.

@@ -318,6 +318,12 @@ const casos = [
   [S, '  for (const { prueba, por } of porMigracion({ archivos, catalogo, buscar, migr })) pon(prueba, por);\n  return [...sel.values()];', '  return [...sel.values()];', 'una migración que redefine una función elige las pruebas al revés'],
   [S, '  for (const { prueba, por } of porMigracion({ archivos, catalogo, buscar, migr })) pon(prueba, por);\n  for (const n of mas) {', '  for (const n of mas) {', 'una migración que redefine una función elige las pruebas al revés'],
   [S, 'primero, migr: io.migr?.(head) ?? null });', 'primero });', 'una migración que redefine una función elige las pruebas al revés'],
+  // 29 nov · Una medida local caduca (48 h; la cortada, 12 h; el formato viejo, caducado).
+  [S, '      if (ahora() - t > (v.cortada === true ? CADUCA_CORTADA_MS : CADUCA_MEDIDA_MS)) continue;', '', 'una medida local caduca'],
+  [S, '(v.cortada === true ? CADUCA_CORTADA_MS : CADUCA_MEDIDA_MS)', '(v.cortada === true ? CADUCA_MEDIDA_MS : CADUCA_MEDIDA_MS)', 'una medida local caduca'],
+  [S, 'CADUCA_MEDIDA_MS = 48 * 3_600_000', 'CADUCA_MEDIDA_MS = 48 * 3_600_000_000', 'una medida local caduca'],
+  [S, ' || !Number.isFinite(t)) continue;', ') continue;', 'una medida local caduca'],
+  [S, '{ s: Math.round(v), en, ...(n === cortada ? { cortada: true } : {}) }', '{ s: Math.round(v), en: "2999-01-01T00:00:00Z" }', 'una medida local caduca'],
   // --vigilar.
   [S, '  console.log(ordenVigilar(head));\n  return 0;\n}', '  return 0;\n}', '--subir termina imprimiendo la orden para vigilar la corrida de main'],
   [S, '    else if (flag("--vigilar")) {', '    else if (flag("--vigilar-no")) {', '--vigilar existe'],

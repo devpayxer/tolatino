@@ -19092,6 +19092,12 @@ const guardianes = {
     if (!pm.includes("migr.antes(x, f)") || !pm.includes("hallar(x)") || !pm.includes("if (antes) for (const r of hallar(antes))") || !pm.includes("for (const r of hallar(x))") || !pm.includes("RE_MIGRACION.test(x)") || !ddg.includes("porMigracion({ archivos, catalogo, buscar, migr })") || !sdr.includes("porMigracion({ archivos, catalogo, buscar, migr })")
       || !s.includes("validar: esHead ? io.validar : null, migr: io.migr?.(head) ?? null });") || !s.includes("primero, migr: io.migr?.(head) ?? null });") || !s.includes("    migr: (head) => migrEn(head),\n"))
       falla(G, S, 0, "una migración que redefine una función elige las pruebas al revés que nombran la función y las que nombran el archivo de su última definición anterior (porMigracion, en la dirigida y en la parte directa)");
+    // 29 nov · Una medida local CADUCA (48 h; la cortada, 12 h; el formato viejo, caducado): si no, una medida tomada con la máquina cargada dejaba la prueba fuera
+    // de lo local para siempre (ya no corre aquí, nunca se vuelve a medir).
+    const mv = /function medidasVigentes\([\s\S]*?\n\}/.exec(s)?.[0] ?? "";
+    if (!s.includes("export const CADUCA_MEDIDA_MS = 48 * 3_600_000, CADUCA_CORTADA_MS = 12 * 3_600_000;") || !mv.includes("if (ahora() - t > (v.cortada === true ? CADUCA_CORTADA_MS : CADUCA_MEDIDA_MS)) continue;") || !mv.includes("!Number.isFinite(t)")
+      || !/leerDuracionesLocales\([^\n]*\) \{\n  return Object\.fromEntries\(Object\.entries\(medidasVigentes\(/.test(s) || !s.includes("{ s: Math.round(v), en, ...(n === cortada ? { cortada: true } : {}) }") || !s.includes("anotarDuracionesLocales(medidas, { cortada })"))
+      falla(G, S, 0, "una medida local caduca: a las 48 h (la cortada, a las 12 h) se ignora, el formato viejo cuenta como caducado y cada medida guarda cuándo se tomó");
     if (!/\.\.\.duracionesEn\(cabeza\), \.\.\.leerDuracionesLocales\(\)/.test(dpl) || !s.includes("    duraciones: (head) => duracionesParaLocal(head),\n") || !s.includes("anotar: (medidas) => anotarDuracionesLocales(medidas),")
       || !s.includes("try { anotadas = io.anotar?.(r?.medidas) === true; }") || !s.includes("const cortada = pasado ? nombres.find((n) => !(n in medidas)) ?? null : null;") || !s.includes("listo({ ...x, pasado, medidas, cortada });")
       || !s.includes('export const rutaDuracionesLocales = (env = process.env) => join(resolve(env.PRUEBAS_SALIDA || join(tmpdir(), "tolatino-pruebas")), ARCHIVO_DURACIONES_LOCALES);') || !s.includes("pruebas/reparto-alreves.json"))

@@ -103,3 +103,4 @@ SMS · WhatsApp API · envío de correo (SES) · Stripe · tiendas Apple ($99/a�
   su corrida del CI sigue (nunca se cancela por eso). La estimación usa lo medido AQUÍ la última vez (`$PRUEBAS_SALIDA/duraciones-locales.json`, fuera
   del repo; se anota tras cada corrida local) y, sin eso, `pruebas/reparto.json` y `pruebas/reparto-alreves.json`. Si una pasa del tope a mitad, se corta
   como siempre (aviso honesto), se anota lo que llevaba y la próxima vez queda solo para el CI. Guardián `subidaConHerramienta`; al revés: `alrevesSubir`.
+  Una medida local **caduca**: cada una guarda cuándo se tomó y se ignora a las 48 h (la «cortada», una cota inferior, a las 12 h; el formato viejo cuenta como caducado), para que una medida tomada con la máquina cargada no deje una prueba fuera de lo local para siempre.
