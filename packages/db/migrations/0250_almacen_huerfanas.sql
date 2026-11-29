@@ -5,8 +5,8 @@
 -- por prefijo (ListObjectsV2: lib/medios.ts › listarObjetos) y decide cada archivo por las filas, por tandas de llaves contra índices
 -- (lib/almacen-huerfanas.ts › barrerHuerfanas, en el barrido central):
 --   · su foto viva (una fila de media sin purgar que apunta a ese archivo: la suya o una copia) → se queda; en n/, una fila retenida u oculta por
---     la revisión (rev_llave, en revisión o quitada) no hace viva su copia pública: esa sale, bajo el candado de sus filas y solo si su copia privada
---     está (si no, se anota sin explicar y se avisa);
+--     la revisión (rev_llave, en revisión o quitada) no hace viva su copia pública: esa sale, bajo el candado de sus filas (sin esperar: una fila que
+--     otro tiene tomada se deja para la pasada siguiente) y solo si su copia privada está entera, del tamaño de la maestra (si no, sin explicar y aviso);
 --   · su foto purgada (la fila de su nombre con purged_at, o su fila de media_deletions hecha) y ninguna viva → sale del almacén y se anota;
 --   · su fila de media_deletions todavía espera → la saca su purga (sacarAnotadas), no este barrido;
 --   · ninguna fila que lo explique → NO se borra (borrar lo desconocido no tiene vuelta atrás): se anota y se avisa a los Admins UNA vez por pasada;

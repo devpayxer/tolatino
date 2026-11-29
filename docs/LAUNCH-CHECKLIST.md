@@ -4286,12 +4286,21 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       `sacarOculta`, bajo el candado de todas sus filas (`for update`; `aVisible` toma el de su fila antes de volver a escribir la maestra pública) y solo
       si su copia privada está en el almacén; sin copia privada no se borra (sería la única): «sin explicar» y aviso. (2) `listarObjetos` lanza si la
       lista llegó cortada (sin `</ListBucketResult>` o sin IsTruncated): ya no se toma por el fin del prefijo. (4) El comentario de la 0250 cita el 1,07 s
-      medido. (5) **La purga de una cuenta borraba un archivo COMPARTIDO** (reproducido en huerf9b antes del arreglo): la foto de la galería de un negocio
+      medido. Segunda revisión (6cb921f): `sacarOculta` toma sus candados con `for update skip locked` (una fila que otro tiene, `aVisible` con la
+      copia, es «cambio» al momento: sin interbloqueo) y compara el tamaño de la copia privada (HEAD, `tamanoObjeto`) con el de la maestra; 0 bytes,
+      distinto o sin saberlo es «sin_copia». (5) **La purga de una cuenta borraba un archivo COMPARTIDO** (reproducido en huerf9b antes del arreglo): la foto de la galería de un negocio
       copiada en una novedad de quien se purga (`lib/novedades.ts`: otra fila `post` con la MISMA url) entraba en `fotosDe` y `sacarAnotadas` borraba el
       archivo de la galería (otra cuenta, fila viva). Ahora `sacarAnotadas` mira `archivoEnUso` (por la llave primaria y por las copias) antes de borrar;
       la fila queda hecha con `media_deletions.shared_at` (0250) y Privacidad no la cuenta como «fuera del almacén» y lo dice. Guardián
       `purgaNoSacaLoCompartido` (también: quien borra fotos con sus variantes dice por qué no rompe una copia), al revés `alrevesCompartido`. (3) La
       copia de revisión que sobra tras aprobar no se saca sola: ver la línea de abajo.
+- [ ] **→ 9b** · **Revisión de fotos: publicar y volver a ocultar a la vez puede perder la foto (29 nov, revisión de Fable de 6cb921f; ya existía, no
+      se arregló aquí):** después de publicar una foto retenida, `despuesDePublicar` / `despuesDePersona` (`fotos-revision.ts`) borran su copia privada
+      (`privado/rev/<uuid>.jpg`) DESPUÉS del commit y sin candado. Si en ese instante la misma foto se vuelve a ocultar por reportes (capa 3), la capa 3
+      escribe esa misma llave privada, el borrado tardío se la lleva y después `quitarDeLoPublico` saca la pública: la foto queda sin ninguna copia.
+      Arreglo probable: que la capa 3 tome el candado de la fila (`for update`) antes de escribir la copia privada, y que despuesDePublicar compruebe
+      bajo ese candado que la fila sigue publicada (rev_llave nula, visible) antes de borrar la copia privada. Con eso también se podría sacar sola la
+      copia de revisión que sobra (la línea de abajo).
 - [ ] **→ 9b** · **Barrido de huérfanas: lo que queda «sin explicar» con su fila viva (29 nov, Opus; de la línea de arriba):** el barrido no borra lo
       que ninguna fila explica, y en eso caen también dos restos que el código conoce: la copia de revisión `privado/rev/<uuid>.jpg` de una foto ya
       publicada que `despuesDePublicar` / `despuesDePersona` no lograron sacar (su borrado va con `.catch`; la fila vive, visible, con `rev_llave` nula)

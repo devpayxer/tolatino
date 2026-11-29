@@ -14186,10 +14186,15 @@ const guardianes = {
     if (!a.includes('export const ocultaPorRevision = (r: Pick<FilaFoto, "rev_llave" | "status">) => r.rev_llave != null && (r.status === "review" || r.status === "removed");')
       || iOc < 0 || iOc < iPurga || sacar.some((i) => i < iOc) || !/status from media where id = any \(\$1::uuid\[\]\)/.test(fd))
       falla(G, A, 0, "decidir: en n/, una fila retenida u oculta por la revisión (rev_llave, en revisión o quitada) no hace viva su copia pública: es «oculta» (sigue descargable) y la saca sacarOculta");
-    const iLk1 = so.indexOf("where id = $1::uuid for update"), iLk2 = so.indexOf("strpos(url, id::text) = 0 for update"), iRe = so.indexOf("if (!vivas.length || vivas.some((r) => !ocultaPorRevision(r))) return \"cambio\";"),
-      iEx = so.indexOf("if (!(await existeObjeto(k))) return \"sin_copia\";"), iBs = so.indexOf("await borrarObjeto(clave);");
-    if (!/return tx\(async \(c\) => \{/.test(so) || iLk1 < 0 || iLk2 < 0 || iRe < Math.max(iLk1, iLk2) || iEx < iRe || iBs < iEx)
-      falla(G, A, 0, "sacarOculta saca la copia pública solo bajo el candado de TODAS sus filas (for update), si siguen ocultas y su copia privada está: publicarla (aVisible) toma ese candado antes de volver a escribirla");
+    // Revisión de Fable de 6cb921f · Sin esperar ninguna fila (skip locked: aVisible puede tener la copia y querer la original; esperar es un
+    // interbloqueo): una fila tomada por otro es «cambio». Y la copia privada medida: del tamaño de la maestra, nunca 0 ni sin saberlo.
+    const iLk1 = so.indexOf("where id = $1::uuid for update skip locked"), iLk2 = so.indexOf("strpos(url, id::text) = 0 for update skip locked"), iTo = so.indexOf("if (a.length + b.length < todas) return \"cambio\";"),
+      iRe = so.indexOf("if (!vivas.length || vivas.some((r) => !ocultaPorRevision(r))) return \"cambio\";"), iTm = so.indexOf("const t = await tamanoObjeto(k), esperado = clave === f.maestra ? bytes : "),
+      iEx = so.indexOf("if (!t || esperado == null || t !== esperado) return \"sin_copia\";"), iBs = so.indexOf("await borrarObjeto(clave);");
+    if (!/return tx\(async \(c\) => \{/.test(so) || iLk1 < 0 || iLk2 < 0 || iTo < Math.max(iLk1, iLk2) || iRe < iTo || /for update(?! skip locked)/.test(so))
+      falla(G, A, 0, "sacarOculta toma el candado de TODAS sus filas sin esperar ninguna (for update skip locked: una tomada por otro es «cambio»), y solo saca si siguen ocultas");
+    if (iTm < iRe || iEx < iTm || iBs < iEx)
+      falla(G, A, 0, "sacarOculta saca la copia pública solo si su copia privada mide lo que su maestra (HEAD: tamanoObjeto); 0 bytes, distinta o sin saberlo es «sin_copia»: no se borra la única que queda");
     if (!/if \(deLaCola\.some\(\(d\) => !d\.hecha\)\) return \{ d: "en_purga" \};/.test(de) || sacar.some((i) => i < iPurga))
       falla(G, A, 0, "decidir: lo que espera su purga (media_deletions sin hecha) lo saca su purga (sacarAnotadas, con sus intentos y su alerta), no este barrido");
     if (sacar.length !== 2 || !/if \(suyas\.some\(\(r\) => r\.purgada\)\) return \{ d: "sacar", motivo: "purgada" \};/.test(de) || !/if \(deLaCola\.some\(\(d\) => d\.hecha\)\) return \{ d: "sacar", motivo: "cola_hecha" \};/.test(de)
@@ -14241,7 +14246,7 @@ const guardianes = {
     const e = existsSync("pruebas/e2e/huerf9b.cjs") ? readFileSync("pruebas/e2e/huerf9b.cjs", "utf8") : "";
     for (const k of ["ListObjectsV2 por páginas con continuation-token", "desde una llave con start-after", "viva por su copia", "caso (a): la variante del ancho", "caso (b): la variante que guardarVariantes dejó",
       "la que espera su purga (media_deletions sin hecha) no la toca", "demasiado nueva (10 min, margen 60): no se toca", "desconocida (ninguna fila con su nombre): NO se borra", "el cursor sigue en la vuelta siguiente",
-      "el aviso a los Admins sale UNA vez por pasada", "por tandas contra índices: una vuelta con 200 archivos vivos", "contra Garage: listó", "la pasada siguiente no empieza antes de una hora"])
+      "el aviso a los Admins sale UNA vez por pasada", "por tandas contra índices: una vuelta con 200 archivos vivos", "contra Garage: listó", "la pasada siguiente no empieza antes de una hora", "con la copia tomada por otra conexión", "no mide lo que su maestra pública"])
       if (!e.includes(k)) falla(G, "pruebas/e2e/huerf9b.cjs", 0, `la prueba del barrido de huérfanas no comprueba «${k}…»`);
     const d9 = existsSync("pruebas/e2e/datos9d.cjs") ? readFileSync("pruebas/e2e/datos9d.cjs", "utf8") : "";
     for (const k of ["Sistema › Salud: el barrido de huérfanas del almacén", "Barrido del almacén · edad mínima para sacar un archivo"])

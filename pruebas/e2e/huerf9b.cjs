@@ -49,6 +49,8 @@ const H = 3600_000;
     const t = a.objetos[0];
     ok(t.bytes === 10 && t.fecha instanceof Date && Math.abs(Date.now() - t.fecha.getTime()) < 10 * 60_000, `cada llave con su tamaño (${t.bytes} bytes) y su fecha del almacén (LastModified: ${t.fecha.toISOString()})`);
     ok(v.objetos.length === 0 && !v.truncada, 'un prefijo sin nada: lista vacía, sin más páginas');
+    const t10 = await MR.tamanoObjeto(llaves1[0]), tNo = await MR.tamanoObjeto(`n/${uid()}.jpg`);
+    ok(t10 === 10 && tNo === null, `tamanoObjeto (HEAD): el tamaño de un archivo (${t10} bytes) y null si no está (${tNo})`);
     let malo = 'no lanzó';
     try { await MR.listarObjetos({ prefijo: 'N/Mal Prefijo' }); } catch (e) { malo = e.message; }
     ok(malo === 'prefijo inválido', `un prefijo que no es de nuestras llaves no se pide (${malo})`);
@@ -77,7 +79,7 @@ const H = 3600_000;
     // El almacén de mentira: llave → { bytes, fecha }, en orden; ListObjectsV2 como el de verdad (prefijo, start-after, token, max).
     const G = new Map(), ROTA = new Set(), borradas = [];
     const falso = {
-      mediosListos: () => true, guardarObjeto: async () => undefined, existeObjeto: async (k) => G.has(k), leerObjeto: async () => { throw new Error('almacenamiento 404'); },
+      mediosListos: () => true, guardarObjeto: async () => undefined, existeObjeto: async (k) => G.has(k), tamanoObjeto: async (k) => (G.has(k) ? G.get(k).bytes : null), leerObjeto: async () => { throw new Error('almacenamiento 404'); },
       borrarObjeto: async (k) => { if (ROTA.has(k)) throw new Error(`almacenamiento 503: <Error><Code>SlowDown</Code><Key>${k}</Key></Error>`); borradas.push(k); G.delete(k); },
       listarObjetos: async ({ prefijo, despuesDe, token, max = 1000 }) => {
         const desde = token ?? despuesDe ?? '';
@@ -89,10 +91,10 @@ const H = 3600_000;
     const avisos = [], NO_QUEDA = new Set();
     const avisosF = { avisar: async (u, tpl, v, o) => { if (NO_QUEDA.has(u)) return false; if (!avisos.some((x) => x.u === u && x.o?.unaVez === o?.unaVez)) avisos.push({ u, tpl, v, o }); return true; } };
     const config = { valores: async (...ks) => Object.fromEntries(await Promise.all(ks.map(async (k) => [k, (await q1('select cfg_int($1) as v', [k])).v]))) };
-    const mod = (medios) => {
-      const V = cargar('apps/web/lib/fotos-variantes.ts', { './db': baseP, './medios': medios });
-      const FP = cargar('apps/web/lib/fotos-privadas.ts', { './db': baseP, './medios': medios, './fotos-variantes': V });
-      return cargar('apps/web/lib/almacen-huerfanas.ts', { './config': config, './db': baseP, './fotos-privadas': FP, './medios': medios, './avisos': avisosF });
+    const mod = (medios, base = baseP) => {
+      const V = cargar('apps/web/lib/fotos-variantes.ts', { './db': base, './medios': medios });
+      const FP = cargar('apps/web/lib/fotos-privadas.ts', { './db': base, './medios': medios, './fotos-variantes': V });
+      return cargar('apps/web/lib/almacen-huerfanas.ts', { './config': config, './db': base, './fotos-privadas': FP, './medios': medios, './avisos': avisosF });
     };
     const AH = mod(falso);
 
@@ -106,13 +108,13 @@ const H = 3600_000;
                             values ($1, 'hzl', now() - interval '1 day', now(), 10, 20, 0, 0, 4, true, true) returning id::text`, [U])).id;
     const T0 = Date.now(), viejo = new Date(T0 - 2 * H), nuevo = new Date(T0 - 10 * 60_000);
     const pon = (k, fecha = viejo, bytes = 1000) => G.set(k, { bytes, fecha });
-    const foto = async (id, url, o = {}) => q(`insert into media (id, owner_kind, owner_id, url, status, uploaded_by, private, rev_llave, purged_at, w)
-      values ($1, 'user', $2::text, $3, $4, $2::uuid, $5, $6, case when $7 then now() end, $8)`, [id, U, url, o.status ?? (o.purgada ? 'removed' : 'visible'), !!o.privada, o.rev ?? null, !!o.purgada, o.w ?? null]);
+    const foto = async (id, url, o = {}) => q(`insert into media (id, owner_kind, owner_id, url, status, uploaded_by, private, rev_llave, purged_at, w, bytes)
+      values ($1, 'user', $2::text, $3, $4, $2::uuid, $5, $6, case when $7 then now() end, $8, $9)`, [id, U, url, o.status ?? (o.purgada ? 'removed' : 'visible'), !!o.privada, o.rev ?? null, !!o.purgada, o.w ?? null, o.bytes ?? null]);
     const cola = async (o) => q(`insert into media_deletions (run_id, media_id, url, w, rev_llave, done_at, next_at) values ($1, $2, $3, $4, $5, case when $6 then now() end, now() + interval '1 day')`,
       [RUNP, o.media ?? null, o.url, o.w ?? null, o.rev ?? null, !!o.hecha]);
     // Las fotos y sus archivos (todas las llaves empiezan por RUN8 salvo las de otros prefijos; el almacén de mentira solo tiene estas).
     const X = {};
-    for (const k of ['viva', 'orig', 'copia', 'a', 'b', 'q', 'p', 'm', 'o', 'r', 'rp', 'u1', 'u2', 'u3', 'otra', 'nueva', 'rota', 'oc', 'or', 'os']) X[k] = uid();
+    for (const k of ['viva', 'orig', 'copia', 'a', 'b', 'q', 'p', 'm', 'o', 'r', 'rp', 'u1', 'u2', 'u3', 'otra', 'nueva', 'rota', 'oc', 'or', 'os', 'ob', 'oz']) X[k] = uid();
     await foto(X.viva, `/medios/n/${X.viva}.jpg`); pon(`n/${X.viva}.jpg`); pon(`n/${X.viva}.w640.webp`);
     await foto(X.orig, 'borrada', { purgada: true }); await foto(X.copia, `/medios/n/${X.orig}.jpg`); pon(`n/${X.orig}.jpg`); pon(`n/${X.orig}.w320.webp`);
     // (a) La cuenta purgada con el código de la 0246: la fila hecha y la variante del ancho de la maestra (900) todavía en el almacén.
@@ -133,9 +135,12 @@ const H = 3600_000;
     // Retenidas u ocultas por la revisión automática (su maestra, solo en privado/rev/) cuyo archivo público no salió (quitarDeLoPublico va con .catch):
     // la maestra de una retenida; la variante de una rechazada (quitada) con una copia también oculta; y una sin su copia privada en el almacén.
     await foto(X.oc, `/medios/n/${X.oc}.jpg`, { status: 'review', rev: `privado/rev/${X.oc}.jpg` }); pon(`n/${X.oc}.jpg`); pon(`privado/rev/${X.oc}.jpg`);
-    await foto(X.or, `/medios/n/${X.or}.jpg`, { status: 'removed', rev: `privado/rev/${X.or}.jpg` }); await foto(uid(), `/medios/n/${X.or}.jpg`, { status: 'review', rev: `privado/rev/${X.or}.jpg` });
+    await foto(X.or, `/medios/n/${X.or}.jpg`, { status: 'removed', rev: `privado/rev/${X.or}.jpg`, bytes: 1000 }); await foto(uid(), `/medios/n/${X.or}.jpg`, { status: 'review', rev: `privado/rev/${X.or}.jpg`, bytes: 1000 });
     pon(`n/${X.or}.w640.webp`); pon(`privado/rev/${X.or}.jpg`);
     await foto(X.os, `/medios/n/${X.os}.jpg`, { status: 'review', rev: `privado/rev/${X.os}.jpg` }); pon(`n/${X.os}.jpg`);
+    // Revisión de Fable de 6cb921f · La copia privada no basta con que exista: una de otro tamaño que la maestra pública, o de 0 bytes, no la reemplaza.
+    await foto(X.ob, `/medios/n/${X.ob}.jpg`, { status: 'review', rev: `privado/rev/${X.ob}.jpg` }); pon(`n/${X.ob}.jpg`, viejo, 1000); pon(`privado/rev/${X.ob}.jpg`, viejo, 10);
+    await foto(X.oz, `/medios/n/${X.oz}.jpg`, { status: 'review', rev: `privado/rev/${X.oz}.jpg` }); pon(`n/${X.oz}.jpg`, viejo, 1000); pon(`privado/rev/${X.oz}.jpg`, viejo, 0);
     const total = G.size, enN = [...G.keys()].filter((k) => k.startsWith('n/')).sort();
 
     // ── 2 · Las ramas ──
@@ -182,10 +187,12 @@ const H = 3600_000;
       'la maestra pública de una foto retenida por la revisión (su borrado al ocultarla falló) sale del almacén: ya no es descargable; su copia privada se queda');
     ok(await salio(`n/${X.or}.w640.webp`, 'oculta') && G.has(`privado/rev/${X.or}.jpg`), 'la variante pública de una rechazada (y de su copia, también oculta) sale; su copia privada se queda');
     ok(await sinEx(`n/${X.os}.jpg`, 'oculta_sin_copia'), 'una oculta cuya copia privada NO está en el almacén: su archivo público no se borra (sería la única) y queda «sin explicar» con aviso');
+    ok(await sinEx(`n/${X.ob}.jpg`, 'oculta_sin_copia') && await sinEx(`n/${X.oz}.jpg`, 'oculta_sin_copia'),
+      'una oculta cuya copia privada no mide lo que su maestra pública (10 bytes contra 1000) o mide 0 bytes: su archivo público no se borra y queda «sin explicar» con aviso');
     // sacarOculta, la que borra: si al tomar el candado alguna fila ya no está oculta (se aprobó mientras tanto), no saca nada.
     pon(`n/${X.oc}.jpg`);
     await q(`update media set status = 'visible', rev_llave = null where id = $1`, [X.oc]);
-    const cambio = await AH.sacarOculta(`n/${X.oc}.jpg`, AH.deLaFoto(`n/${X.oc}.jpg`));
+    const cambio = await AH.sacarOculta(`n/${X.oc}.jpg`, AH.deLaFoto(`n/${X.oc}.jpg`), 1000);
     ok(cambio === 'cambio' && G.has(`n/${X.oc}.jpg`), `sacarOculta vuelve a mirar sus filas bajo candado: la que se aprobó mientras tanto no pierde su archivo («${cambio}»)`);
     G.delete(`n/${X.oc}.jpg`);
     await q(`update media set status = 'review', rev_llave = $2 where id = $1`, [X.oc, `privado/rev/${X.oc}.jpg`]);
@@ -195,7 +202,7 @@ const H = 3600_000;
       `un almacén que no deja sacar: queda «por sacar» con solo el código del error («${ro?.last_error}», nunca el texto del almacén) y la vuelta sale fallida`);
     ok(p3.failed_n === 1 && errores.length === 1 && new RegExp(`^almacenHuerfanas: 1 de \\d+ fallaron \\(n/${X.rota}\\.w640\\.webp\\)$`).test(errores[0]),
       `la vuelta lo cuenta como fallido y sale con error después de guardar su cursor (la tarea del barrido, en Sistema › Salud: «${String(errores[0]).slice(0, 70)}…»)`);
-    ok(p3.removed_n === 6 && p3.unexplained_n === 6 && p3.recent_n === 1 && p3.pending_n === 1 && p3.live_n === 9,
+    ok(p3.removed_n === 6 && p3.unexplained_n === 8 && p3.recent_n === 1 && p3.pending_n === 1 && p3.live_n === 11,
       `las cifras de la pasada: ${p3.removed_n} sacados, ${p3.unexplained_n} sin explicar, ${p3.recent_n} nueva, ${p3.pending_n} en su purga, ${p3.live_n} vivas`);
 
     // El aviso: una vez por pasada, solo si quedó a todos los Admins.
@@ -203,7 +210,7 @@ const H = 3600_000;
     // (Sale en la primera vuelta que encontró algo sin explicar, con lo que llevaba; lo que la pasada suma después no avisa otra vez.)
     const n1 = Number(/^(\d+) archivos?$/.exec(avisos[0]?.v.archivos.es ?? '')?.[1]);
     ok(ADM.length >= 1 && avisos.length === ADM.length && avisos.every((x) => x.tpl === 'almacen_sin_explicar' && x.v.archivos.es === avisos[0].v.archivos.es && /^\d+ files?$/.test(x.v.archivos.en)
-      && x.o.href === '/admin/sistema/salud' && x.o.unaVez === `almacen_sin_explicar:${p1.id}`) && p3.avisada && p3.alert_n === n1 && n1 >= 1 && n1 <= 6 && !JSON.stringify(avisos).includes(X.u1),
+      && x.o.href === '/admin/sistema/salud' && x.o.unaVez === `almacen_sin_explicar:${p1.id}`) && p3.avisada && p3.alert_n === n1 && n1 >= 1 && n1 <= 8 && !JSON.stringify(avisos).includes(X.u1),
       `el aviso a los Admins sale UNA vez por pasada aunque lo sin explicar aparezca en varias vueltas (${avisos.length} aviso(s) para ${ADM.length} Admin(s), «${avisos[0]?.v.archivos.es}», con el enlace a Sistema › Salud, sin ninguna llave) y la pasada queda avisada`);
     const antesAv = avisos.length;
     await AH.avisarSinExplicar();
@@ -229,7 +236,7 @@ const H = 3600_000;
 
     // Sistema › Salud (huerfanasAdmin): lo que sacó, lo sin explicar y la última vuelta.
     const S = await AH.huerfanasAdmin();
-    ok(S.sacados >= 6 && S.sinExplicar >= 6 && S.porSacar >= 1 && S.pasadaCompleta?.sacados === 6 && S.ultima?.pasada === p1.id && S.ultimas.some((x) => x.key === `n/${X.u1}.jpg` && x.reason === 'sin_fila'),
+    ok(S.sacados >= 6 && S.sinExplicar >= 8 && S.porSacar >= 1 && S.pasadaCompleta?.sacados === 6 && S.ultima?.pasada === p1.id && S.ultimas.some((x) => x.key === `n/${X.u1}.jpg` && x.reason === 'sin_fila'),
       `Sistema › Salud (huerfanasAdmin): ${S.sacados} sacados, ${S.sinExplicar} sin explicar, ${S.porSacar} por sacar, la última pasada completa y las últimas sin explicar con su llave`);
 
     // La pasada siguiente no empieza antes de una hora (PASADA_CADA_MIN): con un almacén chico una pasada cabe en una vuelta y, sin esto, habría una por
@@ -322,6 +329,33 @@ const H = 3600_000;
       ok(dec.d === 'viva', `y el barrido de huérfanas la deja: la fila del negocio vive aunque la de la copia esté purgada y su media_deletions hecha (${dec.d})`);
       for (const k of [gal, ...vari(gal)]) G.delete(k);
       await q('rollback to savepoint compartida');
+    }
+
+    // ── 2c · sacarOculta no espera una fila que otra conexión tiene tomada (revisión de Fable de 6cb921f) ──
+    // aVisible toma la COPIA (filaRev for update) y su update alcanza a la original; sacarOculta tomaba la original y esperaba la copia: interbloqueo.
+    // Con «skip locked», una fila tomada por otro es «cambio» al momento (se mira en la pasada siguiente). Filas de verdad, en otra conexión, porque una
+    // misma transacción no se bloquea a sí misma; al final quedan purgadas (nada se borra).
+    console.log('2c · sacarOculta con una fila tomada por otra conexión: «cambio», sin esperar y sin error');
+    {
+      const c2 = await db.connect(), c3 = await db.connect(), ido = uid(), idc = uid(), urlo = `/medios/n/${ido}.jpg`, rev = `privado/rev/${ido}.jpg`;
+      const b3 = { db: () => c3, tx: async (fn) => { await c3.query('begin'); try { await c3.query("set local lock_timeout = '3s'"); const r = await fn(c3); await c3.query('commit'); return r; } catch (e) { await c3.query('rollback').catch(() => undefined); throw e; } } };
+      const AH3 = mod(falso, b3);
+      try {
+        await c2.query(`insert into media (id, owner_kind, owner_id, url, status, rev_llave, bytes) values ($1, 'user', 'huerf9b', $2, 'review', $3, 1000), ($4, 'user', 'huerf9b', $2, 'review', $3, 1000)`, [ido, urlo, rev, idc]);
+        pon(`n/${ido}.jpg`, viejo, 1000); pon(rev, viejo, 1000);
+        await c2.query('begin'); await c2.query(`select 1 from media where id = $1 for update`, [idc]); // «aVisible» tiene la copia
+        const t0 = Date.now(); let r = null, err = null;
+        try { r = await AH3.sacarOculta(`n/${ido}.jpg`, AH3.deLaFoto(`n/${ido}.jpg`), 1000); } catch (e) { err = e.message; }
+        const ms = Date.now() - t0;
+        await c2.query('rollback');
+        ok(r === 'cambio' && !err && ms < 2000 && G.has(`n/${ido}.jpg`), `con la copia tomada por otra conexión: «${r ?? err}» en ${ms} ms, sin esperar ni error, y el archivo público no se toca (se mira en la pasada siguiente)`);
+        const r2 = await AH3.sacarOculta(`n/${ido}.jpg`, AH3.deLaFoto(`n/${ido}.jpg`), 1000);
+        ok(r2 === 'sacada' && !G.has(`n/${ido}.jpg`) && G.has(rev), `suelta la fila, la vuelta siguiente sí la saca («${r2}») y la copia privada se queda`);
+      } finally {
+        await c2.query('rollback').catch(() => undefined);
+        await c3.query(`update media set status = 'removed', url = 'borrada', rev_llave = null, purged_at = now() where id = any ($1::uuid[])`, [[ido, idc]]).catch(() => undefined);
+        G.delete(rev); c2.release(); c3.release();
+      }
     }
 
     // ── 3 · De punta a punta contra el Garage de verdad ──

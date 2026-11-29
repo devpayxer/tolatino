@@ -36,6 +36,16 @@ export async function borrarObjeto(clave: string) {
 export async function existeObjeto(clave: string): Promise<boolean> {
   return (await pedir("HEAD", clave)) === true;
 }
+/* HEAD de un objeto: su tamaño (content-length), o null si no está (404); otro error, se lanza. El barrido de huérfanas compara con él la copia privada
+   de una foto oculta antes de sacar su copia pública (lib/almacen-huerfanas.ts › sacarOculta). Con señal, como todo fetch del servidor. */
+export async function tamanoObjeto(clave: string): Promise<number | null> {
+  const { u, headers } = firmar("HEAD", clave, h(""));
+  const r = await fetch(u, { method: "HEAD", headers, signal: AbortSignal.timeout(30_000) });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`almacenamiento ${r.status}`);
+  const n = Number(r.headers.get("content-length") ?? "");
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
 /* La petición firmada (SigV4) a <url>/<bucket>/<clave>. `hp` es el sha256 del cuerpo (hex); `extra` son cabeceras que no se firman (If-None-Match).
    29 nov (LAUNCH 9b «Purga 0248: la fila de una foto se da por hecha cuando su lista de llaves está completa») · Con `consulta` (y la clave null) firma
    un pedido al BUCKET con su consulta (ListObjectsV2: listarObjetos): la consulta canónica de SigV4 es cada par codificado como pide RFC 3986 (todo

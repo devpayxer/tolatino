@@ -3,7 +3,7 @@ import { valores } from "./config";
 import { db, tx } from "./db";
 import { Fallos } from "./barrido-uno";
 import { llaveDeUrl, llavePrivada, urlPrivada } from "./fotos-privadas";
-import { borrarObjeto, existeObjeto, listarObjetos, mediosListos } from "./medios";
+import { borrarObjeto, listarObjetos, mediosListos, tamanoObjeto } from "./medios";
 
 /* 29 nov (LAUNCH 9b «Purga 0248: la fila de una foto se da por hecha cuando su lista de llaves está completa, no comprobando el almacén»; 0250) ·
    El barrido de huérfanas: lee el almacén de fotos por prefijo (ListObjectsV2: lib/medios.ts › listarObjetos) y decide cada archivo por sus filas.
@@ -82,18 +82,31 @@ export function decidir(o: { clave: string; fecha: Date }, ahora: number, margen
 }
 
 /* La copia pública (n/) de una foto retenida u oculta por la revisión automática: sale SOLO bajo el candado de sus filas (la de su nombre y las copias
-   que comparten su url, «for update»), si TODAS las vivas siguen ocultas (ocultaPorRevision) y su copia privada (rev_llave) está en el almacén. Publicarla
-   (fotos-revision.ts › aVisible) toma el candado de su fila ANTES de volver a escribir la maestra pública: o espera a que esto termine (y la vuelve a
-   escribir de la copia privada, que aquí no se toca), o terminó antes (y aquí ya no está oculta: «cambio», no se saca). Sin copia privada no se borra la
-   única que queda: «sin_copia» (sin explicar, con aviso). La maestra y cada variante pasan por aquí por su cuenta. */
-export async function sacarOculta(clave: string, f: { uuid: string; urls: string[] }): Promise<"sacada" | "cambio" | "sin_copia"> {
+   que comparten su url), si TODAS las vivas siguen ocultas (ocultaPorRevision) y su copia privada (rev_llave) está en el almacén ENTERA. Publicarla
+   (fotos-revision.ts › aVisible) toma el candado de su fila ANTES de volver a escribir la maestra pública: o terminó antes (y aquí ya no está oculta:
+   «cambio», no se saca), o la toma después (y la vuelve a escribir de la copia privada, que aquí no se toca).
+   Revisión de Fable de 6cb921f · (1) Los candados con «skip locked»: aVisible puede tener la COPIA (filaRev de esa fila) y querer la original con su
+   update, mientras esto tomaba la original y esperaba la copia: un interbloqueo. Ahora una fila que otro tiene tomada no se espera: alguien la está
+   tocando, «cambio», y se mira en la pasada siguiente. (2) La copia privada no basta con que exista: su tamaño (HEAD) tiene que ser el de la maestra
+   (la del archivo que se saca si es la maestra; el de su fila, bytes, si es una variante); 0 bytes, distinto o sin saberlo es «sin_copia» (sin explicar,
+   con aviso): no se borra la única que queda. La maestra y cada variante pasan por aquí por su cuenta. */
+type FilaOculta = FilaFoto & { bytes: number | null };
+export async function sacarOculta(clave: string, f: { uuid: string; urls: string[]; maestra: string }, bytes: number): Promise<"sacada" | "cambio" | "sin_copia"> {
   const url = f.urls[0]!;
   return tx(async (c) => {
-    const a = (await c.query<FilaFoto>(`select id::text, url, purged_at is not null as purgada, rev_llave, status from media where id = $1::uuid for update`, [f.uuid])).rows;
-    const b = (await c.query<FilaFoto>(`select id::text, url, purged_at is not null as purgada, rev_llave, status from media where url = $1 and url like '/medios/%' and strpos(url, id::text) = 0 for update`, [url])).rows;
+    // Las filas de esa url, sin candado (cuántas son) y con candado sin esperar (las que no tiene nadie más).
+    const todas = (await c.query<{ n: number }>(
+      `select (select count(*)::int from media where id = $1::uuid) + (select count(*)::int from media where url = $2 and url like '/medios/%' and strpos(url, id::text) = 0) as n`, [f.uuid, url])).rows[0]?.n ?? 0;
+    const a = (await c.query<FilaOculta>(`select id::text, url, purged_at is not null as purgada, rev_llave, status, bytes from media where id = $1::uuid for update skip locked`, [f.uuid])).rows;
+    const b = (await c.query<FilaOculta>(
+      `select id::text, url, purged_at is not null as purgada, rev_llave, status, bytes from media where url = $1 and url like '/medios/%' and strpos(url, id::text) = 0 for update skip locked`, [url])).rows;
+    if (a.length + b.length < todas) return "cambio";
     const vivas = [...a, ...b].filter((r) => !r.purgada && r.url === url);
     if (!vivas.length || vivas.some((r) => !ocultaPorRevision(r))) return "cambio";
-    for (const k of new Set(vivas.map((r) => r.rev_llave!))) if (!(await existeObjeto(k))) return "sin_copia";
+    for (const k of new Set(vivas.map((r) => r.rev_llave!))) {
+      const t = await tamanoObjeto(k), esperado = clave === f.maestra ? bytes : vivas.find((r) => r.rev_llave === k && r.bytes != null)?.bytes ?? null;
+      if (!t || esperado == null || t !== esperado) return "sin_copia";
+    }
     await borrarObjeto(clave);
     return "sacada";
   });
@@ -172,7 +185,7 @@ export async function barrerHuerfanas(o: OpcionesHuerfanas = {}): Promise<ResHue
         let codigo = "otro error";
         const r = await B.uno(x.clave, async () => {
           try {
-            if (dec.d === "oculta") return await sacarOculta(x.clave, f!);
+            if (dec.d === "oculta") return await sacarOculta(x.clave, f!, x.bytes);
             await borrarObjeto(x.clave);
             return "sacada" as const;
           } catch (e) { codigo = /^almacenamiento \d{3}\b/.exec(String((e as Error)?.message ?? e))?.[0] ?? codigo; throw e; }

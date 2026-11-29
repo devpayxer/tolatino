@@ -6743,3 +6743,10 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   por su dirección; ahora el barrido del almacén la quita sola (solo si su copia privada está guardada; si no, avisa). **Qué mirar (teléfono y
   computadora):** en pruebas, Usuarios 360° › Privacidad de una cuenta borrada con una foto compartida: la nota azul y «FOTOS FUERA DEL ALMACÉN» sin
   contarla (van las capturas de la prueba).
+- **DECISIÓN TOMADA (la puedes cambiar) · Las fotos propias de una novedad de un negocio se borran con la cuenta de quien la publicó (29 nov, anotado por
+  Opus en la revisión de Fable):** el mapa de datos borra, con la cuenta personal de alguien, las fotos que esa persona subió a una novedad («post»).
+  Si una persona del equipo de un negocio publica una novedad con fotos nuevas (no de la galería) y después borra su cuenta personal, a los 30 días la
+  novedad del negocio se queda sin esas fotos. Las que venían de la galería del negocio sí se quedan (el archivo es del negocio). Lo dejé como está
+  (no cambié el mapa): es lo que hoy dice el mapa y protege lo que la persona subió. **La alternativa:** que las fotos de una novedad de negocio sean del
+  negocio y no de la persona (no se borran con su cuenta: solo deja de figurar quién las subió). **Qué mirar:** nada en pantalla; dime si prefieres la
+  alternativa y la hago.
