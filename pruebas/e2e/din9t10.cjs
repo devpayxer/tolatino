@@ -66,7 +66,7 @@ Object.assign(BO, cargar('apps/web/lib/boletos-despues.ts', { './config': { cfgS
   './pagos/pasarela': { pasarela: P }, './pases/pronto': { pasesPronto: () => undefined }, './cobros': cobros, './devolucion-consulta': DC, './consulta-pasarela': K, './dinero-alertas': alertas }));
 Object.assign(DC, cargar('apps/web/lib/devolucion-consulta.ts', { './db': D, './cobros': cobros, './consulta-pasarela': K, './boletos-despues': BO, './evt-liquidacion': {}, './revision-pasarela': RV,
   './admin': { auditar: auditarStaff }, './patrocinio': PA }));
-Object.assign(CF, cargar('apps/web/lib/cobro-fuera.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas, './planes': {}, './rentas': {}, './patrocinio': PA,
+Object.assign(CF, cargar('apps/web/lib/cobro-fuera.ts', { './db': D, './avisos': avisos, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas, './planes': {}, './rentas': {}, './patrocinio': PA,
   './patrocinio-evento': PE, './consulta-pasarela': K }));
 Object.assign(RV, cargar('apps/web/lib/revision-pasarela.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './cobro-fuera': CF, './dinero-alertas': alertas, './admin': { auditar: auditarStaff },
   './consulta-pasarela': K, './suscripcion': {}, './evt-liquidacion': {}, './renovar-retencion': {}, './devolucion-consulta': DC, './patrocinio': PA }));

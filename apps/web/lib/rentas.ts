@@ -843,31 +843,25 @@ async function esperaTarde(x: Fila, a: Intencion, v: { pi: string; vence: string
 /* 29 nov (LAUNCH 9q) · El cliente no confirmó con su banco el cobro de los días tarde (rechazada o vencida, con su intento ya cancelado en Stripe): no se
    cobró nada y se arregla en el local, con su renglón en la línea de tiempo; el cliente y el negocio lo saben (nadie estaba mirando).
    29 nov (LAUNCH 9q «La misma clase del corte (1) en el plan del Hogar», 0249) · falloRenta: lo que el «no» de los días tarde o de «un día más» deja en la
-   renta, UNA vez por intención. El rechazo deja lo que se debe (fail_step 'owed', cobro-fuera › DEBE_FALLO_SQL) en su misma sentencia; aquí: los avisos
-   primero (su llave es la intención: el que lo retoma no los repite) y después, en una transacción con la intención tomada, los días tarde «sin cobrar»
-   (late_cents a 0) y su renglón, o el renglón de «un día más», con la intención marcada 'done'. Lo aplica quien la rechazó, justo después, o
-   barrerCobrosFuera pasada la gracia si el proceso se cortó en medio (antes se perdían el renglón y los avisos, y late_cents seguía diciendo lo que no se
-   cobró); dos que llegan a la vez (el toque y el barrido, otro toque), uno solo. Los días tarde de un «no» del banco: el aviso al cliente solo desde el
-   barrido (quien tocó «La devolvió» se lo dice en su aviso de la devolución); los de no confirmarlo con su banco, al cliente y al negocio siempre. Si ya
-   hubo otro cobro de los días tarde después (otra intención), se salta ('skipped'). Guardián falloUnaVez; al revés alrevesFalloUnaVez; din9t4 (11). */
+   renta, UNA vez por intención. El rechazo deja lo que se debe (fail_step 'owed', cobro-fuera › DEBE_FALLO_SQL) en su misma sentencia; aquí, en una
+   transacción con la intención tomada: los días tarde «sin cobrar» (late_cents a 0) y su renglón, o el renglón de «un día más». Lo aplica quien la rechazó,
+   justo después, o barrerCobrosFuera pasada la gracia si el proceso se cortó en medio (antes se perdían el renglón y los avisos, y late_cents seguía
+   diciendo lo que no se cobró); dos que llegan a la vez (el toque y el barrido, otro toque), uno solo. Los días tarde de un «no» del banco: el aviso al
+   cliente solo desde el barrido (quien tocó «La devolvió» se lo dice en su aviso de la devolución); los de no confirmarlo con su banco, al cliente y al
+   negocio siempre. Si ya hubo otro cobro de los días tarde después (otra intención), se salta ('skipped').
+   29 nov (revisión de Fable de 7e9b28f, 0250) · Los avisos salen DESPUÉS de la transacción que lo decide: quedan anotados en ella (cobro-fuera ›
+   aplicarFallo, 'applied', cada uno con la llave de la intención) y los manda avisarFallo; si el proceso se corta entre confirmar y avisar, barrerCobrosFuera.
+   Antes salían primero, con lo leído sin candado. Guardián falloUnaVez; al revés alrevesFalloUnaVez; din9t4 (11). */
 const TARDE_SIN_VERIFICAR: Bi = { es: "Tu banco no confirmó el cobro de los días tarde: no se cobró nada y se arregla en el local.", en: "Your bank did not confirm the late-days charge: nothing was charged and it is settled in person." };
 export async function falloRenta(id: string, desdeBarrido: Origen = false): Promise<void> {
   const CF = await import("./cobro-fuera");
   const a = await CF.intencion(id);
-  if (!a || a.kind !== "renta" || a.st !== "failed" || !(await db().query(`select 1 from offsession_charges where id = $1::bigint and fail_step = 'owed'`, [id])).rowCount) return;
-  const x = (await db().query<Fila>(`${SEL} where r.id = $1::bigint`, [a.ref])).rows[0];
-  const d = a.detalle as { que?: string };
-  if (!x || (d.que !== "tarde" && d.que !== "dia")) return;
-  const sinVerificar = a.err === "tarde_sin_verificar" || a.err === "dia_sin_verificar";
-  if (d.que === "tarde") {
-    const av = await import("./avisos"), hrefC = { href: `/renta/${x.numero}`, ref: ["renta", x.numero] as [string, string] }, llave = `renta_tarde_fallo:${id}`;
-    if (sinVerificar) {
-      await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `Tu banco no confirmó el cobro de ${money(a.monto)} por los días tarde: no se cobró nada y se arregla en el local.`, en: `Your bank did not confirm the ${money(a.monto)} charge for the late days: nothing was charged and it is settled in person.` } }, { ...hrefC, unaVez: llave });
-      await av.avisarNegocio(x.biz, "biz_renta", { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: `no confirmó con su banco el cobro de los días tarde (${money(a.monto)}) · no se cobró nada: se arregla en el local`, en: `did not confirm the late-days charge (${money(a.monto)}) with their bank · nothing was charged: settle it in person` }, articulo: x.n }, { ...hrefNeg(x), unaVez: llave });
-    } else if (desdeBarrido) await av.avisar(x.uid, "renta_devuelta", { articulo: x.n, que: { es: `No se pudo cobrar ${money(a.monto)} por los días tarde: se arregla en el local.`, en: `${money(a.monto)} for the late days could not be charged: it is settled in person.` } }, { ...hrefC, unaVez: llave });
-  }
-  await tx(async (c) => {
+  const d = (a?.detalle ?? {}) as { que?: string };
+  if (a?.kind === "renta" && (d.que === "tarde" || d.que === "dia")) await tx(async (c) => {
     if (!(await CF.tomarFallo(c, id))) return;
+    const x = (await c.query<Fila>(`${SEL} where r.id = $1::bigint`, [a.ref])).rows[0];
+    if (!x) { await CF.cerrarFallo(c, id, false); return; }
+    const sinVerificar = a.err === "tarde_sin_verificar" || a.err === "dia_sin_verificar";
     if (d.que === "dia") {
       await ev(c, x.op, "payment_failed", "system", null, sinVerificar ? { es: `Un día más: no se confirmó con el banco (${money(a.monto)}); no se cobró nada`, en: `One more day: not confirmed with the bank (${money(a.monto)}); nothing was charged` }
         : { es: `Un día más: el banco no dejó (${money(a.monto)})`, en: `One more day: declined (${money(a.monto)})` });
@@ -879,8 +873,14 @@ export async function falloRenta(id: string, desdeBarrido: Origen = false): Prom
     await c.query(`update rentals set late_cents = 0, updated_at = now() where id = $1::bigint`, [x.rid]);
     await ev(c, x.op, "payment_failed", "system", null, sinVerificar ? { es: `Días tarde sin cobrar (${money(a.monto)}): el cliente no confirmó el cobro con su banco; se arregla en el local`, en: `Late days not charged (${money(a.monto)}): the customer did not confirm the charge with their bank; settled in person` }
       : { es: `Días tarde sin cobrar (${money(a.monto)}): se arregla en el local`, en: `Late days not charged (${money(a.monto)}): settled in person` });
-    await CF.cerrarFallo(c, id, true);
+    const llave = `renta_tarde_fallo:${id}`, hrefC = `/renta/${x.numero}`, hn = hrefNeg(x), ref: [string, string] = ["renta", x.numero];
+    const cliente: import("./cobro-fuera").AvisoDebido = sinVerificar
+      ? { a: "u", quien: x.uid, tpl: "renta_devuelta", v: { articulo: x.n, que: { es: `Tu banco no confirmó el cobro de ${money(a.monto)} por los días tarde: no se cobró nada y se arregla en el local.`, en: `Your bank did not confirm the ${money(a.monto)} charge for the late days: nothing was charged and it is settled in person.` } }, href: hrefC, ref, unaVez: llave }
+      : { a: "u", quien: x.uid, tpl: "renta_devuelta", v: { articulo: x.n, que: { es: `No se pudo cobrar ${money(a.monto)} por los días tarde: se arregla en el local.`, en: `${money(a.monto)} for the late days could not be charged: it is settled in person.` } }, href: hrefC, ref, unaVez: llave };
+    const negocio: import("./cobro-fuera").AvisoDebido = { a: "b", quien: x.biz, tpl: "biz_renta", v: { cliente: x.cliente ?? { es: "Cliente", en: "Customer" }, que: { es: `no confirmó con su banco el cobro de los días tarde (${money(a.monto)}) · no se cobró nada: se arregla en el local`, en: `did not confirm the late-days charge (${money(a.monto)}) with their bank · nothing was charged: settle it in person` }, articulo: x.n }, href: hn.href, ref: hn.ref, unaVez: llave };
+    await CF.aplicarFallo(c, id, sinVerificar ? [cliente, negocio] : desdeBarrido ? [cliente] : []);
   });
+  await CF.avisarFallo(id);
 }
 
 /* Lo que se descuenta del depósito al cerrar: los días tarde (hasta el depósito) y el daño si se aceptó o lo decidió To'Latino. */

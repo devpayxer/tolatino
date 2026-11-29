@@ -376,8 +376,8 @@ const casos = [
   // (a) de efe56b9 · El barrido vuelve a no encolar el aviso «pendiente» que nunca llegó a la cola; o lo cuenta sin encolarlo.
   ['pushQueNoSeEncolo', 'barrerPush no encola lo que no llegó a la cola', 'apps/web/lib/push/cola.ts', '        and not exists (select 1 from push_outbox o where o.notification_id = n.id)\n', ''],
   // ── 29 nov (LAUNCH 9q «plan_fallo dice "lo intentamos otra vez en 2 días" también al tercer rechazo», 0245): el «no» del banco al plan dice lo que sigue ──
-  ['tresDSecureEnTodos', 'plan: el «no» del banco vuelve a plan_fallo («en 2 días» también con el plan en pausa)', 'apps/web/lib/planes.ts', 'avisar(x.uid, sinVerificar ? "plan_sin_verificar" : "plan_rechazo", { plan, sigue }', 'avisar(x.uid, sinVerificar ? "plan_sin_verificar" : "plan_fallo", { plan }'],
-  ['tresDSecureEnTodos', 'plan: al tercero dice el día del reintento aunque quede en pausa', 'apps/web/lib/planes.ts', 'const sigue = x.fails + 1 >= 3 ? SIGUE_PAUSA : sigueReintento(x.retry);', 'const sigue = sigueReintento(x.retry);'],
+  ['tresDSecureEnTodos', 'plan: el «no» del banco vuelve a plan_fallo («en 2 días» también con el plan en pausa)', 'apps/web/lib/planes.ts', 'tpl: sinVerificar ? "plan_sin_verificar" : "plan_rechazo", v: { plan, sigue }', 'tpl: sinVerificar ? "plan_sin_verificar" : "plan_fallo", v: { plan }'],
+  ['tresDSecureEnTodos', 'plan: al tercero dice el día del reintento aunque quede en pausa', 'apps/web/lib/planes.ts', 'const sigue = u.pausa || !u.retry ? SIGUE_PAUSA : sigueReintento(u.retry);', 'const sigue = sigueReintento(u.retry ?? "");'],
   ['tresDSecureEnTodos', 'plan: la plantilla sin lo que sigue', 'packages/db/migrations/0245_verificacion_espaciada_y_plan_rechazo.sql', 'Tu banco rechazó el cobro de {plan}: no se cobró nada. {sigue}', 'Tu banco rechazó el cobro de {plan}. Lo intentamos otra vez en 2 días.'],
   ['pushQueNoSeEncolo', 'barrerPush lo cuenta sin encolarlo', 'apps/web/lib/push/cola.ts', '  const reencolados = SC.length ? await encolar(SC.map((x) => x.id)) : 0;', '  const reencolados = SC.length;'],
 ];

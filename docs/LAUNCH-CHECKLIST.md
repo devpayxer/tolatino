@@ -1885,8 +1885,8 @@ en el momento. Se marca solo cuando está hecho de verdad.
       {plan} en la app porque no ha conectado su cuenta de cobro: no se cobró nada y no hay visitas hasta que la conecte. No tienes que hacer nada; te
       avisamos cuando siga.»), al negocio `biz_plan_sin_cuenta` («Conecta tu cuenta de cobro», con el enlace a Cobros y plan) y al equipo UNA alerta del
       dinero `account_missing` («Un negocio con planes y sin su cuenta de cobro») por negocio mientras tenga planes esperando (se cierra sola cuando ninguno
-      espera). Los avisos van antes de la espera con su llave (el plan y el mes); la espera, su renglón (`plan_on_hold`) y las visitas, en una transacción,
-      una vez. Con la tarjeta de la plataforma apagada (`pasarela.modo()` «apagado») no hace nada (no es del negocio). Cuando el negocio conecta su cuenta,
+      espera). La espera, su renglón (`plan_on_hold`), las visitas y los avisos debidos (`notice_owed`, 0250), en una transacción, una vez; los avisos salen
+      después (`avisosPlan`, su llave: el plan y el mes) y, si se corta en medio, los manda el barrido del plan. Con la tarjeta de la plataforma apagada (`pasarela.modo()` «apagado») no hace nada (no es del negocio). Cuando el negocio conecta su cuenta,
       `siguePorCuenta` (desde `unPlan`; `TOCA_PLAN` lo toma por `plan_subs_espera_cuenta_idx`) lo sigue como «Reanudar»: la próxima visita después de hoy y
       su cobro ese día, sin fallos; al cliente `plan_sigue`, una vez. El cliente no lo reanuda a mano («Tu plan espera a que el negocio conecte su cuenta de
       cobro: sigue solo cuando la conecte y te avisamos.») ni lo saca cambiar la tarjeta. Espejo: su plan dice «EN ESPERA · El negocio todavía no puede cobrar
@@ -4344,8 +4344,8 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       los días tarde / «un día más» de una renta; lo soltado sin mandar, lo devuelto y lo que nunca llegó no deben nada) y la base lo impone
       (`offsession_charges_fallo`: solo con pending → failed, después solo done o skipped, su hora la pone ella). Lo aplica UNA vez su flujo, con la intención
       tomada (`tomarFallo`, for update) en la transacción de lo que hace (`cerrarFallo`): `planes › falloPlan` (reemplaza a `rechazoPlan`; el plan y después la
-      intención; el aviso antes con la llave `plan_fallo:<intención>`; el fallo, el reintento o la pausa, el renglón con la intención y las visitas que se
-      quitan; si el plan ya no esperaba ese mes o la tarjeta de la intención ya no es la del plan, se salta) y `rentas › falloRenta` (reemplaza a
+      intención; el fallo, el reintento o la pausa, el renglón con la intención, las visitas que se quitan y el aviso anotado (0250: `aplicarFallo`, con la
+      llave `plan_fallo:<intención>`, mandado después por `avisarFallo`; si se corta en medio, `barrerCobrosFuera`); si el plan ya no esperaba ese mes o la tarjeta de la intención ya no es la del plan, se salta) y `rentas › falloRenta` (reemplaza a
       `tardeSinCobrar`: los días tarde «sin cobrar» con late_cents a 0, su renglón y sus avisos con la llave `renta_tarde_fallo:<intención>`; el renglón de
       «un día más»). Quien rechazó la intención lo aplica justo después; si el proceso se corta en medio, `cobrarPeriodo` lo aplica ANTES de anotar otra
       (`fallosDebidos`: nunca cobra el mes en el acto) y `barrerCobrosFuera`, pasada la gracia (`GRACIA_DEPOSITO_MIN`), lo de todos. De paso se cerró el
@@ -4353,10 +4353,15 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       carrera. Guardián `falloUnaVez`; al revés `alrevesFalloUnaVez` (19 casos de esta clase); din9t4 (11.1–11.8): cortado después del «no» del banco y del
       que no se confirmó, tres a la vez, el tercero con la pausa, la tarjeta ya cambiada, los días tarde de los dos «no», «un día más» y la base; sin el
       arreglo de `cobrarPeriodo`, din9t4 sale roja (el plan anota otra intención y cobra). Nada que ver en la app.
-- [ ] **→ 9q** · **0249: lo que queda (29 nov, Opus, al hacer «la misma clase del corte (1)» y el negocio sin cuenta de cobro; sube sin esto).** (1) Los
-      avisos van ANTES de la transacción que aplica (su llave los deja en uno si el proceso se corta después): si en ese mismo instante el cliente cambia la
-      tarjeta o cancela, falloPlan se salta y el aviso «tu banco rechazó… lo intentamos el …» ya salió (o el de «tu plan está en espera» de esperaCuenta).
-      Milisegundos; dice algo que sí pasó (el banco rechazó) con un día que ya no aplica. (2) La ventana del despliegue: la app anterior sigue aplicando el
+- [ ] **→ 9q** · **0249: lo que queda (29 nov, Opus, al hacer «la misma clase del corte (1)» y el negocio sin cuenta de cobro; sube sin esto).** (1) _Hecho
+      (29 nov, Opus, revisión de Fable de 7e9b28f, migración **0250**): el aviso del «no» (`falloPlan`, `falloRenta`) y los de la espera y el seguir
+      (`esperaCuenta`, `siguePorCuenta`) ya no salen antes de decidir con lo leído sin candado: se decide dentro de la transacción, con el plan (o la
+      intención) tomado, y los avisos, anotados en ella (`offsession_charges` 'applied' + `fail_notice`; `plan_subscriptions.notice_owed`), salen después con
+      lo que de verdad se aplicó; si el proceso se corta entre confirmar y avisar, los manda el barrido una vez (`barrerCobrosFuera › avisarFallo`; el del
+      plan, `TOCA_PLAN` + `avisosPlan`); uno que no queda se reintenta en cada vuelta y, pasadas 24 h, la alerta `notice_stuck` (`fallo:<intención>`,
+      `espera:<plan>`). Y `TOCA_PLAN` toma el plan que espera solo con lo que acepta `cuentaDe` (el modo de la pasarela: no apagada y una cuenta de ese modo).
+      din9t4 (11.10–11.12), guardianes `falloUnaVez` y `planSinCuentaNoEsDelBanco`, alrevesFalloUnaVez._ Queda: el aviso que no queda se reintenta cada minuto
+      hasta las 24 h (sin espaciar, como sí hacen los de la 0236). (2) La ventana del despliegue: la app anterior sigue aplicando el
       «no» en dos pasos (sus intenciones quedan sin fail_step y la nueva no las toca) y sigue contando el negocio sin cuenta como un «no»; si reanuda o
       cambia la tarjeta de un plan que espera, vuelve a activo y la nueva lo vuelve a poner a esperar sin repetir avisos. (3) La alerta account_missing es una
       por negocio mientras haya planes esperando: si el equipo la marca resuelta y el negocio sigue sin cuenta, el siguiente plan que empieza a esperar abre

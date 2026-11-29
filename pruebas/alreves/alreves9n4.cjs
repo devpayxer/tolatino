@@ -357,7 +357,7 @@ const casos = [
   // … el «no confirmó» del plan cuenta en cada llegada (dos intentos por uno)
   ['tresDSecureEnTodos', PL9q, 'await CF.rechazarSinCobro(a.id, "plan_sin_verificar");\n      await falloPlan(a.id);', 'await CF.rechazarSinCobro(a.id, "plan_sin_verificar");'],
   // … y dice «tu banco rechazó» (plan_fallo) cuando lo que pasó es que no se confirmó
-  ['tresDSecureEnTodos', PL9q, 'avisar(x.uid, sinVerificar ? "plan_sin_verificar" : "plan_rechazo", { plan, sigue }', 'avisar(x.uid, sinVerificar ? "plan_fallo" : "plan_rechazo", { plan, sigue }'],
+  ['tresDSecureEnTodos', PL9q, 'tpl: sinVerificar ? "plan_sin_verificar" : "plan_rechazo", v: { plan, sigue }', 'tpl: sinVerificar ? "plan_fallo" : "plan_rechazo", v: { plan, sigue }'],
   // … el aviso del plan sin el enlace a la hoja
   ['tresDSecureEnTodos', PL9q, '"plan_verify", { plan: p.plan, monto: money(a.monto), horas: CF.horasDe(v.vence) }, { href: `/pago/verificar?pi=${encodeURIComponent(v.pi)}`', '"plan_verify", { plan: p.plan, monto: money(a.monto), horas: CF.horasDe(v.vence) }, { href: `/plan/${p.num}`'],
   // … la hoja que confirma el cobro del plan no lo sigue

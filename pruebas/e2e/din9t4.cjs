@@ -68,6 +68,9 @@
 //      salta y se cobra con la nueva. Los días tarde («sin cobrar», renglón y avisos) y «un día más» (renglón), igual. La base: fail_step solo con el
 //      rechazo, después solo done o skipped. El negocio sin cuenta de cobro: el plan espera sin contar un fallo, sin visitas ni cobros, con sus avisos y
 //      UNA alerta al equipo por negocio; el plan, el panel y el Super Admin lo dicen; con la cuenta, sigue solo y la alerta se cierra.
+//      (Revisión de Fable de 7e9b28f, 0250) El aviso sale después de decidir con el plan tomado: si el cliente cambia la tarjeta mientras se aplica, no sale;
+//      cortado entre confirmar y avisar, el barrido lo manda una vez (el «no» y la espera). TOCA_PLAN toma el plan que espera solo con una cuenta del modo de
+//      la pasarela (lo mismo que cuentaDe).
 // Uso: DATABASE_URL=… node pruebas/e2e/din9t4.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 const { RAIZ } = require('../lib/entorno.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
@@ -87,8 +90,11 @@ const avisados = [];
 const marcas = new Set(), primera = (o, quien) => { if (!o?.unaVez) return true; const k = `${o.unaVez}:${quien}`; if (marcas.has(k)) return false; marcas.add(k); return true; };
 // 0239 · avisarMuchos anota el aviso al equipo de dinero (din_alerta: qué alerta y su detalle) para mirar cómo se nombra.
 const alEquipo = [];
-const avisos = { avisar: async (u, t, v, o) => { if (primera(o, u)) avisados.push(['u', u, t, v, o]); return true; }, avisarMuchos: async (us, t, v) => { alEquipo.push([t, v]); },
-  avisarNegocio: async (b, t, v, o) => { if (primera(o, b)) avisados.push(['b', b, t, v, o]); return true; } };
+// 29 nov (revisión de Fable de 7e9b28f, 0250) · NO_QUEDA: a quien esté aquí, el aviso no le queda (avisar dice false, sin anotar nada), como cuando el proceso se
+// corta entre confirmar y avisar (sección 11).
+const NO_QUEDA = new Set();
+const avisos = { avisar: async (u, t, v, o) => { if (NO_QUEDA.has(u)) return false; if (primera(o, u)) avisados.push(['u', u, t, v, o]); return true; }, avisarMuchos: async (us, t, v) => { alEquipo.push([t, v]); },
+  avisarNegocio: async (b, t, v, o) => { if (NO_QUEDA.has(b)) return false; if (primera(o, b)) avisados.push(['b', b, t, v, o]); return true; } };
 const alertas = cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar: async () => undefined } });
 // 28 nov (0236) · lib/avisos.ts REAL para el «cambia la tarjeta» que no quedó una vez: la marca unaVez (notif_once) y la fila del aviso (notifications) en la
 // misma sentencia, de verdad. La base de verdad, salvo esa sentencia para quien esté en FALLA (la base no la anotó: avisar dice false, como cuando falla);
@@ -180,7 +186,7 @@ const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela':
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined } });
 const PL = {}, RE = {}, PA = {}, RR = {};
 const K = cargar('apps/web/lib/consulta-pasarela.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas });
-const CF = cargar('apps/web/lib/cobro-fuera.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas, './planes': PL, './rentas': RE, './patrocinio': PA,
+const CF = cargar('apps/web/lib/cobro-fuera.ts', { './db': D, './avisos': avisos, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas, './planes': PL, './rentas': RE, './patrocinio': PA,
   './patrocinio-evento': {}, './consulta-pasarela': K });
 Object.assign(PL, cargar('apps/web/lib/planes.ts', { './dias-especiales': { cerradoElDia: () => false, diasEspeciales: async () => [] }, './fecha-local': { hoyEn: (z, d) => hoyCiudad(z, d) },
   './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './cobro-fuera': CF, './avisos': avisos, './dinero-alertas': alertas }));
@@ -1694,7 +1700,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       PL.terminarCobroPlan = (a, ...r) => { if (ids.has(a.idem)) mias.add(a.idem); return tp(a, ...r); };
       RE.terminarCobroRenta = (a, ...r) => { if (ids.has(a.id)) mias.add(a.id); return tr(a, ...r); };
       const TOCA = /const TOCA_PLAN = `([\s\S]*?)`;/.exec(fs.readFileSync(path.join(RAIZ, 'apps/web/lib/planes.ts'), 'utf8'))[1];
-      const toca = async () => { const L = new Set((await db.query(TOCA, [[]])).rows.map((x) => x.id)); return planes.filter((x) => L.has(x.id)).length; };
+      const toca = async () => { const L = new Set((await db.query(TOCA, [[], 'simulador'])).rows.map((x) => x.id)); return planes.filter((x) => L.has(x.id)).length; };
       try {
         const t0 = await toca();
         await vuelta();
@@ -2234,6 +2240,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
     // Pasada la gracia del barrido (GRACIA_DEPOSITO_MIN): closed_at lo pone la base; aquí, con sus disparadores apagados en esta conexión.
     const envejecer = (id) => crudo((k) => k.query(`update offsession_charges set closed_at = now() - make_interval(mins => $2::int) where id = $1::bigint`, [id, CF.GRACIA_DEPOSITO_MIN + 1]));
     const idDe = async (kind, ref) => (await q1(`select id::text from offsession_charges where kind = $1 and ref_id = $2 order by id desc limit 1`, [kind, String(ref)])).id;
+    const esperaCandado11 = async (patron) => { for (let i = 0; i < 100; i++) { await new Promise((r) => setTimeout(r, 50)); if (await n1(`select count(*)::int as n from pg_stat_activity where wait_event_type = 'Lock' and query like $1`, [patron]) > 0) return true; } return false; };
     {
       // (1) El proceso se corta entre rechazar la intención del mes («no» del banco) y contar el fallo: el siguiente barrido del plan lo aplica ANTES de
       // anotar otra (una vez: el fallo, el reintento, el renglón y el aviso) y no vuelve a cobrar el mes en el acto.
@@ -2419,7 +2426,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       // El negocio conecta su cuenta: el barrido central lo toma (TOCA_PLAN) y el plan sigue solo, como «Reanudar»; la alerta se cierra sola.
       await db.query(`update stripe_accounts set charges_enabled = true where business_id = $1`, [SC.b]);
       const TOCA = /const TOCA_PLAN = `([\s\S]*?)`;/.exec(fs.readFileSync(path.join(RAIZ, 'apps/web/lib/planes.ts'), 'utf8'))[1];
-      const toca = new Set((await db.query(TOCA, [[]])).rows.map((x) => x.id));
+      const toca = new Set((await db.query(TOCA, [[], 'simulador'])).rows.map((x) => x.id));
       ok(toca.has(L.id) && toca.has(L2.id), 'con la cuenta conectada, el barrido central los toma');
       await PL.barrerPlanes({ negocio: SC.b });
       s = await sub(L.id);
@@ -2434,6 +2441,87 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       ok(avisosA('plan_sigue', 'u', L.num).length === 1 && nota?.ult === 'resuelta_sola' && alEquipo.some((x) => x[0] === 'din_alerta' && /sin su cuenta de cobro/.test(x[1].es.que)),
         'mirar otra vez no repite «tu plan sigue»; la alerta del equipo («un negocio con planes y sin su cuenta de cobro») se cierra sola cuando ningún plan espera');
       for (const x of [L, L2]) await db.query(`update plan_subscriptions set status = 'cancelled', cancelled_at = now(), next_charge_on = null where id = $1::bigint`, [x.id]);
+    }
+    {
+      // (10) Revisión de Fable de 7e9b28f (0250) · El aviso sale DESPUÉS de decidir, con el plan tomado. El cliente cambia la tarjeta mientras el «no» se
+      // está aplicando (su transacción tiene el plan): falloPlan espera el candado, ve la tarjeta nueva y se salta; el aviso no sale (antes salía primero,
+      // con lo leído sin candado, y prometía un reintento que no se aplicaba).
+      const L = await plan(S11), h = await hoy();
+      P.para = L.pref; P.plan = ['no'];
+      const a = await CF.anotarCobro({ kind: 'plan', ref: L.id, para: `periodo-${h}`, op: L.op, negocio: S11.b, ciudad: 'hzl', payer: S11.u, monto: 14900, fee: 1192, destino: `acct_sim_9t4_${S11.b}`, pm: S11.pm,
+        idem: (n) => `${L.pref}${h}-i${n}`, detalle: { next: h, day: 5 } });
+      await CF.terminarCobro(a);
+      P.plan = [];
+      const k = await db.connect(), nueva = `pm_sim_visa_4242_${crypto.randomBytes(4).toString('hex')}`;
+      let p = null;
+      try {
+        await k.query('begin');
+        await k.query(`select 1 from plan_subscriptions where id = $1::bigint for update`, [L.id]);
+        p = PL.falloPlan(a.id);
+        const espera = await esperaCandado11(`%from plan_subscriptions where id = $1::bigint for update%`);
+        ok(espera && avisosA('plan_rechazo', 'u', L.num).length === 0, `falloPlan espera el plan tomado (esperó: ${espera}) y no avisa nada antes de decidir`);
+        await k.query(`update plan_subscriptions set payment_method = $2, retry_on = null, fail_count = 0 where id = $1::bigint`, [L.id, nueva]);
+        await k.query('commit');
+        await p; p = null;
+      } finally { await k.query('rollback').catch(() => undefined); k.release(); if (p) await p.catch(() => undefined); }
+      const s = await sub(L.id);
+      ok(s.fails === 0 && (await paso('plan', L.id))[0].f === 'skipped' && avisosA('plan_rechazo', 'u', L.num).length === 0 && await eventos(L.op, 'payment_failed') === 0,
+        'el cliente cambió la tarjeta mientras se aplicaba el «no»: se salta y el aviso no sale (ni fallo ni renglón)');
+    }
+    {
+      // (11) Cortado entre confirmar y avisar (el aviso no quedó): lo aplicado queda 'applied' con su aviso anotado; barrerCobrosFuera lo manda en la vuelta
+      // siguiente pasada la gracia, una sola vez, y deja 'done'.
+      const S = await datos('NEG-HOGAR');
+      const L = await plan(S);
+      P.para = L.pref; P.plan = ['no'];
+      NO_QUEDA.add(S.u);
+      await PL.barrerPlanes({ numero: L.num });
+      NO_QUEDA.delete(S.u);
+      P.plan = [];
+      const id = await idDe('plan', L.id);
+      let s = await sub(L.id);
+      const f0 = await q1(`select fail_step as f, fail_notice->0->>'tpl' as tpl, fail_notice->0->>'unaVez' as llave from offsession_charges where id = $1::bigint`, [id]);
+      ok(s.fails === 1 && f0.f === 'applied' && f0.tpl === 'plan_rechazo' && f0.llave === `plan_fallo:${id}` && avisosA('plan_rechazo', 'u', L.num).length === 0,
+        `confirmado y sin aviso: el fallo contado y su aviso anotado en la misma transacción (${f0.f}, ${f0.tpl})`);
+      await CF.barrerCobrosFuera();
+      ok(avisosA('plan_rechazo', 'u', L.num).length === 0, 'dentro de la gracia el barrido no lo manda (puede estar mandándolo quien lo aplicó)');
+      await crudo((k) => k.query(`update offsession_charges set closed_at = now() - make_interval(mins => $2::int), fail_step_at = now() - make_interval(mins => $2::int) where id = $1::bigint`, [id, CF.GRACIA_DEPOSITO_MIN + 1]));
+      await CF.barrerCobrosFuera(); await CF.barrerCobrosFuera();
+      s = await sub(L.id);
+      const av = avisosA('plan_rechazo', 'u', L.num);
+      ok(av.length === 1 && /Lo intentamos otra vez el/.test(av[0][3].sigue.es) && (await paso('plan', L.id))[0].f === 'done' && s.fails === 1 && await eventos(L.op, 'payment_failed') === 1,
+        `la vuelta siguiente manda el aviso una sola vez, con lo que se aplicó («${av[0]?.[3]?.sigue?.es}»), y deja 'done' sin contar otro fallo`);
+      // Lo mismo en la espera por la cuenta del negocio: decidida y sin avisos, los manda el barrido del plan una vez.
+      await db.query(`update stripe_accounts set charges_enabled = false where business_id = $1`, [S.b]);
+      const L2 = await plan(S);
+      NO_QUEDA.add(S.u);
+      await PL.barrerPlanes({ numero: L2.num });
+      NO_QUEDA.delete(S.u);
+      const w = await q1(`select status as st, notice_owed is not null as debe from plan_subscriptions where id = $1::bigint`, [L2.id]);
+      ok(w.st === 'paused' && w.debe && avisosA('plan_espera_negocio', 'u', L2.num).length === 0 && avisosA('biz_plan_sin_cuenta', 'b', L2.num).length === 1,
+        'la espera decidida y el aviso al cliente sin quedar: quedan debidos en el plan (notice_owed); el del negocio sí salió');
+      const TOCA = /const TOCA_PLAN = `([\s\S]*?)`;/.exec(fs.readFileSync(path.join(RAIZ, 'apps/web/lib/planes.ts'), 'utf8'))[1];
+      ok(new Set((await db.query(TOCA, [[], 'simulador'])).rows.map((x) => x.id)).has(L2.id), 'el barrido central toma el plan con avisos debidos');
+      await PL.barrerPlanes({ numero: L2.num }); await PL.barrerPlanes({ numero: L2.num });
+      ok(avisosA('plan_espera_negocio', 'u', L2.num).length === 1 && avisosA('biz_plan_sin_cuenta', 'b', L2.num).length === 1 && (await q1(`select notice_owed is null as vacio from plan_subscriptions where id = $1::bigint`, [L2.id])).vacio,
+        'y los manda una vez cada uno (el del negocio no se repite) y los vacía');
+      await db.query(`update plan_subscriptions set status = 'cancelled', cancelled_at = now(), next_charge_on = null where id = any($1::bigint[])`, [[L.id, L2.id]]);
+    }
+    {
+      // (12) «Ya tiene su cuenta» es lo mismo que mira cuentaDe: con una cuenta de otro modo (no simulada en el simulador) o con la tarjeta de la plataforma
+      // apagada, el barrido central no toma el plan que espera (antes entraba en cada vuelta sin hacer nada).
+      const S = await datos('NEG-HOGAR');
+      await db.query(`update stripe_accounts set charges_enabled = false where business_id = $1`, [S.b]);
+      const L = await plan(S);
+      await PL.barrerPlanes({ numero: L.num });
+      await db.query(`update stripe_accounts set charges_enabled = true, stripe_account_id = $2 where business_id = $1`, [S.b, `acct_live9q_${S.b}`]);
+      const TOCA = /const TOCA_PLAN = `([\s\S]*?)`;/.exec(fs.readFileSync(path.join(RAIZ, 'apps/web/lib/planes.ts'), 'utf8'))[1];
+      const toma = async (modo) => new Set((await db.query(TOCA, [[], modo])).rows.map((x) => x.id)).has(L.id);
+      const [sim, real, apagado] = [await toma('simulador'), await toma('stripe'), await toma('apagado')];
+      await PL.barrerPlanes({ numero: L.num });
+      ok((await sub(L.id)).st === 'paused' && !sim && real && !apagado,
+        `el plan que espera con una cuenta de otro modo: en el simulador no lo toma (${sim}); con Stripe sí (${real}); con la tarjeta apagada no (${apagado}); y sigue esperando`);
+      await db.query(`update plan_subscriptions set status = 'cancelled', cancelled_at = now(), next_charge_on = null where id = $1::bigint`, [L.id]);
     }
   }
 

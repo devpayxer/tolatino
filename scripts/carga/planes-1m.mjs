@@ -50,7 +50,7 @@ const TOCA = /const TOCA_PLAN = `([\s\S]*?)`;/.exec(fuente)?.[1];
 if (!TOCA) { anotar("toca-plan", { linea: "9t9 (4)", que: "TOCA_PLAN no está en lib/planes.ts", valor: 1, tope: 0, unidad: "error" }); process.exit((await fin()) ? 1 : 0); }
 const planes = Number((await uno(`select count(*)::int as n from plan_subscriptions`)).n), mil = planes.toLocaleString("es-US");
 async function medirToca(id, que, presupuesto) {
-  const plan = (await q(`explain (analyze, buffers, format json) ${TOCA}`, [[]]))[0]["QUERY PLAN"][0];
+  const plan = (await q(`explain (analyze, buffers, format json) ${TOCA}`, [[], "simulador"]))[0]["QUERY PLAN"][0];
   const nodos = [];
   const recorrer = (x) => { nodos.push(x); for (const h of x.Plans ?? []) recorrer(h); };
   recorrer(plan.Plan);
@@ -61,7 +61,7 @@ async function medirToca(id, que, presupuesto) {
   anotar(`${id}-secuencial`, { linea: "9t9 (4)", que: `${que}: recorridos secuenciales sobre plan_subscriptions, operations u offsession_charges`, valor: seq.length, tope: 0, unidad: "recorridos" });
   // El p95 de la consulta (cada tanda del barrido central es una).
   const xs = [];
-  for (let i = 0; i < 23; i++) { const t = performance.now(); await q(TOCA, [[]]); if (i >= 3) xs.push(performance.now() - t); }
+  for (let i = 0; i < 23; i++) { const t = performance.now(); await q(TOCA, [[], "simulador"]); if (i >= 3) xs.push(performance.now() - t); }
   xs.sort((a, b) => a - b);
   anotar(id, { linea: "9t9 (4)", que: `${que}, p95 de una tanda`, valor: +xs[Math.ceil(0.95 * xs.length) - 1].toFixed(1), tope: presupuesto, unidad: "ms" });
 }

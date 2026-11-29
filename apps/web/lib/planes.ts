@@ -172,19 +172,26 @@ async function crearVisita(c: PoolClient, numero: string, fecha: string, entorno
    vencerVerificaciones y al confirmar la hoja o el webhook. Esos planes salen de una lista que se arma una vez por consulta (las verificaciones vivas de
    plan son pocas); lo demás del plan (la pausa que terminó, la visita) sigue tocando.
    29 nov (LAUNCH 9q «el negocio sin cuenta de cobro», 0249) · Y el plan que espera la cuenta de cobro de su negocio cuando el negocio ya la tiene
-   (siguePorCuenta: sigue como «Reanudar»). Por el índice de los que esperan (plan_subs_espera_cuenta_idx), que son pocos. */
+   (siguePorCuenta: sigue como «Reanudar»). Por el índice de los que esperan (plan_subs_espera_cuenta_idx), que son pocos.
+   29 nov (revisión de Fable de 7e9b28f, 0250) · «Ya la tiene» es lo mismo que mira cuentaDe ($2: el modo de la pasarela): charges_enabled, la pasarela no
+   apagada y una cuenta de ESE modo (acct_sim_ solo en el simulador). Antes bastaba charges_enabled: con una cuenta del modo equivocado, el plan entraba en
+   cada vuelta sin hacer nada. Y el plan con avisos debidos de su espera (notice_owed: el proceso se cortó entre decidir y avisar; plan_subs_aviso_debido_idx). */
 const TOCA_PLAN = `with h as (select max((now() at time zone timezone)::date) as tope from cities)
   select s.id::text, o.number as numero, s.city_id as city from plan_subscriptions s join operations o on o.id = s.operation_id join cities ci on ci.id = s.city_id
    where s.id = any(array(select id from plan_subscriptions, h where status = 'paused' and paused_until <= h.tope
-                  union select w.id from plan_subscriptions w where w.status = 'paused' and w.account_wait_at is not null
-                                                              and exists (select 1 from stripe_accounts a where a.business_id = w.business_id and a.charges_enabled)
+                  union select w.id from plan_subscriptions w where w.status = 'paused' and w.account_wait_at is not null and $2::text <> 'apagado'
+                                                              and exists (select 1 from stripe_accounts a where a.business_id = w.business_id and a.charges_enabled
+                                                                                                          and (left(a.stripe_account_id, 9) = 'acct_sim_') = ($2::text = 'simulador'))
+                  union select id from plan_subscriptions where notice_owed is not null
                   union select id from plan_subscriptions, h where status = 'active' and next_visit_on < h.tope
                   union select id from plan_subscriptions, h where status = 'active' and next_charge_on <= h.tope
                   union select ref_id::bigint from offsession_charges where kind = 'plan' and status = 'pending' and ref_id ~ '^[0-9]{1,18}$'
                   union select id from plan_subscriptions where status = 'active' and updated_at > now() - interval '1 day'))
      and s.status <> 'cancelled' and not (s.id = any($1::bigint[]))
      and ((s.status = 'paused' and s.paused_until <= (now() at time zone ci.timezone)::date)
-       or (s.status = 'paused' and s.account_wait_at is not null and exists (select 1 from stripe_accounts a where a.business_id = s.business_id and a.charges_enabled))
+       or (s.status = 'paused' and s.account_wait_at is not null and $2::text <> 'apagado' and exists (select 1 from stripe_accounts a where a.business_id = s.business_id and a.charges_enabled
+                                                                                                          and (left(a.stripe_account_id, 9) = 'acct_sim_') = ($2::text = 'simulador')))
+       or s.notice_owed is not null
        or (s.status = 'active' and s.next_visit_on < (now() at time zone ci.timezone)::date)
        or (((s.status = 'active' and s.next_charge_on <= (now() at time zone ci.timezone)::date and (s.retry_on is null or s.retry_on <= (now() at time zone ci.timezone)::date))
             or exists (select 1 from offsession_charges q where q.kind = 'plan' and q.ref_id = s.id::text and q.status = 'pending'))
@@ -205,12 +212,14 @@ export async function barrerPlanes(f: { negocio?: string; userId?: string; numer
       [f.numero ?? f.negocio ?? f.userId])).rows;
     await B.cada(L, (x) => x.numero, (x) => unPlan(x, entorno));
   } else {
-    await U.porTandas(B, 50, async (vistos) => (await db().query<P>(TOCA_PLAN, [vistos])).rows, (x) => x.numero, (x) => unPlan(x, entorno), { clave: (x) => x.id });
+    await U.porTandas(B, 50, async (vistos) => (await db().query<P>(TOCA_PLAN, [vistos, pasarela.modo()])).rows, (x) => x.numero, (x) => unPlan(x, entorno), { clave: (x) => x.id });
   }
   B.fin();
 }
 async function unPlan(x: { id: string; numero: string; city: string }, entorno: string): Promise<void> {
   const hoy = await hoyDe(db(), x.city);
+  // 0. 29 nov (0250) · Los avisos que el plan debe de su espera (el proceso se cortó entre decidirla y avisar).
+  await avisosPlan(x.id);
   // 1. Pausa que terminó. 29 nov (0249) · O la espera por la cuenta de cobro del negocio, si ya la tiene.
   await db().query(`update plan_subscriptions set status = 'active', paused_until = null, updated_at = now() where id = $1::bigint and status = 'paused' and paused_until is not null and paused_until <= $2::date`, [x.id, hoy]);
   await siguePorCuenta(x, hoy);
@@ -379,39 +388,37 @@ async function pagoDelPlan(c: PoolClient, a: import("./cobro-fuera").Intencion, 
    (plan_rechazo con {sigue}, el mismo de plan_sin_verificar): el día del reintento, o que el plan quedó en pausa y qué hacer. plan_fallo lo decía en 2 días
    también cuando el plan quedaba en pausa sin reintento. Guardián alrevesDineroDiceLoQuePaso (planRechazoDiceLoQueSigue).
    29 nov (LAUNCH 9q «La misma clase del corte (1) en el plan del Hogar», 0249) · falloPlan: UNA vez por intención. El rechazo de la intención deja lo que se
-   debe (fail_step 'owed', cobro-fuera › DEBE_FALLO_SQL) en su misma sentencia; aquí se aplica: el aviso primero (su llave es la intención: si el proceso
-   se corta después, el que lo retoma no lo repite) y después, en UNA transacción, el fallo contado, el reintento o la pausa, el renglón y las visitas que
-   se quitan, con la intención marcada 'done'. Lo toman, con el plan y la intención bloqueados (en ese orden), quien rechazó la intención (terminarCobroPlan),
-   el plan antes de anotar otra (cobrarPeriodo) o barrerCobrosFuera pasada la gracia; quien llega segundo ya no la ve. Si el plan ya no esperaba ese mes
-   (cambió de mes, se pausó o se canceló) o el cliente ya cambió la tarjeta (la de la intención no es la del plan: el cambio reintenta hoy con la nueva), se
-   salta ('skipped') sin contar nada. Antes rechazoPlan iba aparte, después de rechazar en otra conexión: cortado en medio, el plan seguía activo y el
-   barrido anotaba OTRA intención del mismo mes y la cobraba en el acto, sin el fallo ni el aviso. Guardián falloUnaVez; al revés alrevesFalloUnaVez. */
+   debe (fail_step 'owed', cobro-fuera › DEBE_FALLO_SQL) en su misma sentencia; aquí se aplica en UNA transacción, con el plan y la intención bloqueados (en
+   ese orden): el fallo contado, el reintento o la pausa, el renglón y las visitas que se quitan. Lo toman quien rechazó la intención (terminarCobroPlan), el
+   plan antes de anotar otra (cobrarPeriodo) o barrerCobrosFuera pasada la gracia; quien llega segundo ya no la ve. Si el plan ya no esperaba ese mes (cambió
+   de mes, se pausó o se canceló) o el cliente ya cambió la tarjeta (la de la intención no es la del plan: el cambio reintenta hoy con la nueva), se salta
+   ('skipped') sin contar nada. Antes rechazoPlan iba aparte, después de rechazar en otra conexión: cortado en medio, el plan seguía activo y el barrido
+   anotaba OTRA intención del mismo mes y la cobraba en el acto, sin el fallo ni el aviso.
+   29 nov (revisión de Fable de 7e9b28f, 0250) · El aviso sale DESPUÉS de la transacción y dice lo que de verdad se aplicó (el día del reintento o la pausa, de
+   lo que devolvió el update): se decide dentro, con el plan tomado, y queda anotado en la misma transacción (cobro-fuera › aplicarFallo, 'applied'); antes
+   salía primero, con lo leído sin candado, y si el cliente cambiaba la tarjeta, pausaba o cancelaba en medio, prometía un reintento o una pausa que no se
+   aplicaba. Si el proceso se corta entre confirmar y avisar, lo manda barrerCobrosFuera (avisarFallo), una vez. Guardián falloUnaVez; al revés
+   alrevesFalloUnaVez. */
 const SIGUE_PAUSA: Bi = { es: "Tu plan quedó en pausa: no hay visitas ni cobros hasta que cambies la tarjeta en tu plan.", en: "Your plan is paused: no visits or charges until you change the card in your plan." };
 const sigueReintento = (retry: string): Bi => ({ es: `Lo intentamos otra vez el ${diaMes(retry).es}; si quieres, cambia la tarjeta en tu plan.`, en: `We try again on ${diaMes(retry).en}; if you want, change the card in your plan.` });
-type FalloLeido = { paso: string | null; ref: string; para: string; pm: string; err: string | null; op: string; st: string; next: string | null; spm: string; fails: number; uid: string; num: string; plan: string; plan_en: string; retry: string };
-const LEER_FALLO = `select q.fail_step as paso, q.ref_id as ref, q.purpose as para, q.pm, q.last_error as err, s.operation_id::text as op, s.status as st, s.next_charge_on::text as next,
-                          s.payment_method as spm, s.fail_count::int as fails, s.user_id::text as uid, o.number as num, o.details#>>'{svc,es}' as plan,
-                          coalesce(nullif(o.details#>>'{svc,en}', ''), o.details#>>'{svc,es}') as plan_en, ((now() at time zone ci.timezone)::date + 2)::text as retry
-                     from offsession_charges q join plan_subscriptions s on s.id = q.ref_id::bigint join operations o on o.id = s.operation_id join cities ci on ci.id = s.city_id
+type FalloLeido = { ref: string; para: string; pm: string; err: string | null; op: string; st: string; next: string | null; spm: string; uid: string; num: string; plan: string; plan_en: string };
+const LEER_FALLO = `select q.ref_id as ref, q.purpose as para, q.pm, q.last_error as err, s.operation_id::text as op, s.status as st, s.next_charge_on::text as next,
+                          s.payment_method as spm, s.user_id::text as uid, o.number as num, o.details#>>'{svc,es}' as plan,
+                          coalesce(nullif(o.details#>>'{svc,en}', ''), o.details#>>'{svc,es}') as plan_en
+                     from offsession_charges q join plan_subscriptions s on s.id = q.ref_id::bigint join operations o on o.id = s.operation_id
                     where q.id = $1::bigint and q.kind = 'plan'`;
-/* ¿El plan todavía espera ESE mes con ESA tarjeta? (activo, el mismo período y la misma tarjeta de la intención). */
+/* ¿El plan todavía espera ESE mes con ESA tarjeta? (activo, el mismo período y la misma tarjeta de la intención). Se mira dentro de la transacción. */
 const esperaFallo = (x: FalloLeido) => x.st === "active" && x.para === `periodo-${x.next}` && x.spm === x.pm;
 export async function falloPlan(id: string): Promise<void> {
-  const x = (await db().query<FalloLeido>(LEER_FALLO, [id])).rows[0];
-  if (!x || x.paso !== "owed") return;
-  const sinVerificar = x.err === "plan_sin_verificar", plan: Bi = { es: x.plan, en: x.plan_en };
-  // El aviso primero (una vez por intención): lo que va a pasar, con lo que el plan tiene ahora (el fallo n.º fails + 1).
-  if (esperaFallo(x)) {
-    const sigue = x.fails + 1 >= 3 ? SIGUE_PAUSA : sigueReintento(x.retry);
-    await (await import("./avisos")).avisar(x.uid, sinVerificar ? "plan_sin_verificar" : "plan_rechazo", { plan, sigue }, { href: `/plan/${x.num}`, ref: ["plan", x.num], unaVez: `plan_fallo:${id}` });
-  }
   const CF = await import("./cobro-fuera");
-  await tx(async (c) => {
-    // El plan y después la intención (el orden de los dos candados es siempre ese aquí).
-    await c.query(`select 1 from plan_subscriptions where id = $1::bigint for update`, [x.ref]);
+  const ref = (await db().query<{ ref: string }>(`select ref_id as ref from offsession_charges where id = $1::bigint and kind = 'plan' and fail_step = 'owed'`, [id])).rows[0]?.ref;
+  if (ref) await tx(async (c) => {
+    // El plan y después la intención (el orden de los dos candados es siempre ese aquí); lo que se decide, con los dos tomados.
+    await c.query(`select 1 from plan_subscriptions where id = $1::bigint for update`, [ref]);
     if (!(await CF.tomarFallo(c, id))) return;
     const y = (await c.query<FalloLeido>(LEER_FALLO, [id])).rows[0];
     if (!y || !esperaFallo(y)) { await CF.cerrarFallo(c, id, false); return; }
+    const sinVerificar = y.err === "plan_sin_verificar", plan: Bi = { es: y.plan, en: y.plan_en };
     const u = (await c.query<{ fails: number; pausa: boolean; retry: string | null }>(
       `update plan_subscriptions s set fail_count = s.fail_count + 1, retry_on = case when s.fail_count + 1 >= 3 then null else (now() at time zone ci.timezone)::date + 2 end,
               status = case when s.fail_count + 1 >= 3 then 'paused' else s.status end, paused_until = null, updated_at = now()
@@ -421,8 +428,11 @@ export async function falloPlan(id: string): Promise<void> {
         : { es: `El cliente no confirmó el cobro con su banco (intento ${u.fails})`, en: `The customer did not confirm the charge with their bank (attempt ${u.fails})` })
       : u.pausa ? { es: "El banco rechazó el cobro 3 veces: plan en pausa", en: "The bank declined 3 times: plan paused" } : { es: `El banco rechazó el cobro (intento ${u.fails})`, en: `The bank declined the charge (attempt ${u.fails})` }), cobro: id })]);
     if (u.pausa) await c.query(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now(), cancel_reason = 'plan_pausa' where kind = 'appointment' and details->>'plan' = $1 and status = 'confirmed' and scheduled_at > now()`, [y.num]);
-    await CF.cerrarFallo(c, id, true);
+    // Lo que dice el aviso es lo que se acaba de aplicar.
+    const sigue = u.pausa || !u.retry ? SIGUE_PAUSA : sigueReintento(u.retry);
+    await CF.aplicarFallo(c, id, [{ a: "u", quien: y.uid, tpl: sinVerificar ? "plan_sin_verificar" : "plan_rechazo", v: { plan, sigue }, href: `/plan/${y.num}`, ref: ["plan", y.num], unaVez: `plan_fallo:${id}` }]);
   });
+  await CF.avisarFallo(id);
 }
 
 /* 29 nov (LAUNCH 9q «El plan del Hogar cuenta "el negocio no tiene cuenta de cobro" como un "no" del banco», 0249; DECISIÓN TOMADA en docs/REVISION.md) ·
@@ -430,37 +440,64 @@ export async function falloPlan(id: string): Promise<void> {
    cliente leía «Tu banco rechazó el cobro» y, al tercero, que cambiara la tarjeta, cuando el problema era del negocio. Ahora el plan ESPERA la cuenta del
    negocio: en pausa sin contar un fallo (status 'paused', paused_until nulo y account_wait_at), sin visitas (las que vienen se quitan) ni cobros, con el
    aviso al cliente (plan_espera_negocio: no tiene que hacer nada), al negocio (biz_plan_sin_cuenta: que conecte su cuenta en Cobros y plan) y una alerta al
-   equipo (account_missing, una por negocio mientras tenga planes esperando). Los avisos van primero y su llave es el plan y el mes (si el proceso se corta
-   antes de la espera, el que la retoma no los repite); la espera, el renglón y las visitas que se quitan, en una transacción, una vez (solo si el plan
-   seguía activo en ese mes). Cuando el negocio conecta su cuenta, el plan sigue solo (siguePorCuenta). Con la tarjeta de la plataforma apagada
-   (pasarela.modo() «apagado») no se cobra a nadie: no es del negocio y nada cambia. La pantalla del plan, el panel y el Super Admin lo dicen con su texto.
-   Guardián planSinCuentaNoEsDelBanco; al revés alrevesFalloUnaVez; din9t4 (11). */
+   equipo (account_missing, una por negocio mientras tenga planes esperando). Cuando el negocio conecta su cuenta, el plan sigue solo (siguePorCuenta). Con
+   la tarjeta de la plataforma apagada (pasarela.modo() «apagado») no se cobra a nadie: no es del negocio y nada cambia. La pantalla del plan, el panel y el
+   Super Admin lo dicen con su texto.
+   29 nov (revisión de Fable de 7e9b28f, 0250) · La espera se decide en UNA transacción (solo si el plan seguía activo en ese mes) y los avisos salen DESPUÉS:
+   quedan anotados en la misma transacción (plan_subscriptions.notice_owed) y los manda avisosPlan (una vez cada uno, su llave: el plan y el mes); si el
+   proceso se corta entre confirmar y avisar, los manda el barrido del plan (TOCA_PLAN toma el plan con avisos debidos). Antes salían primero y, si el cliente
+   cancelaba o pausaba en medio, decían una espera que no pasó. Guardián planSinCuentaNoEsDelBanco; al revés alrevesFalloUnaVez; din9t4 (11). */
 export const PLAN_ESPERA_REANUDAR: Bi = { es: "Tu plan espera a que el negocio conecte su cuenta de cobro: sigue solo cuando la conecte y te avisamos.", en: "Your plan is waiting for the business to connect its payout account: it continues by itself once they do, and we will let you know." };
+type AvisosPlan = { avisos: Array<import("./cobro-fuera").AvisoDebido>; alerta?: { sujeto: string; negocio: string; ciudad: string; monto: number; detalle: Bi }; desde: string };
 async function esperaCuenta(subId: string, s: { op: string; num: string; biz: string; uid: string; city: string; cents: number; next: string }): Promise<void> {
   if (pasarela.modo() === "apagado") return;
-  const n = (await db().query<{ plan: string; plan_en: string; negocio: string; cl: string | null }>(
-    `select o.details#>>'{svc,es}' as plan, coalesce(nullif(o.details#>>'{svc,en}', ''), o.details#>>'{svc,es}') as plan_en, b.name as negocio, nullif(u.first_name, '') as cl
-       from operations o join businesses b on b.id = o.business_id join users u on u.id = o.user_id where o.id = $1::bigint`, [s.op])).rows[0];
-  if (!n) return;
-  const plan: Bi = { es: n.plan, en: n.plan_en }, llave = `plan_sin_cuenta:${subId}:${s.next}`, av = await import("./avisos");
-  await av.avisar(s.uid, "plan_espera_negocio", { plan, negocio: n.negocio }, { href: `/plan/${s.num}`, ref: ["plan", s.num], unaVez: llave });
-  await av.avisarNegocio(s.biz, "biz_plan_sin_cuenta", { cliente: n.cl ?? { es: "un cliente", en: "a customer" }, plan }, { href: `/panel/${s.biz}/cobros`, ref: ["plan", s.num], unaVez: llave });
-  // La alerta del equipo: una por negocio mientras tenga planes esperando (con una abierta, este plan se suma a ella sin otro aviso al equipo).
-  const abierta = (await db().query(`select 1 from money_alerts a where a.kind = 'account_missing' and a.business_id = $1
-                                        and coalesce((select m.action from money_alert_notes m where m.alert_id = a.id order by m.at desc, m.id desc limit 1), '') not in ('resuelta_sola', 'resuelta', 'resuelta_a_mano') limit 1`, [s.biz])).rowCount;
-  if (!abierta) await (await import("./dinero-alertas")).alertar("account_missing", `cuenta:${s.biz}:${subId}:${s.next}`, { monto: s.cents, negocio: s.biz, ciudad: s.city, detalle: {
-    es: `${n.negocio} tiene planes del Hogar y no tiene su cuenta de cobro conectada (Stripe): el cobro del mes del plan ${s.num} (${money(s.cents)}) no se pudo hacer. Sus planes esperan sin visitas ni cobros hasta que la conecte (Cobros y plan); al negocio y al cliente ya se les avisó. Si no la conecta, llámalo.`,
-    en: `${n.negocio} has Home plans and no payout account connected (Stripe): the monthly charge of plan ${s.num} (${money(s.cents)}) could not be made. Its plans wait with no visits or charges until it connects it (Payouts and plan); the business and the customer were notified. If it does not connect it, call them.` } });
-  await tx(async (c) => {
-    const u = await c.query(`update plan_subscriptions set status = 'paused', paused_until = null, account_wait_at = now(), updated_at = now() where id = $1::bigint and status = 'active' and next_charge_on = $2::date`, [subId, s.next]);
-    if (!u.rowCount) return;
+  const hecho = await tx(async (c) => {
+    const n = (await c.query<{ plan: string; plan_en: string; negocio: string; cl: string | null }>(
+      `select o.details#>>'{svc,es}' as plan, coalesce(nullif(o.details#>>'{svc,en}', ''), o.details#>>'{svc,es}') as plan_en, b.name as negocio, nullif(u.first_name, '') as cl
+         from operations o join businesses b on b.id = o.business_id join users u on u.id = o.user_id where o.id = $1::bigint`, [s.op])).rows[0];
+    if (!n) return false;
+    const plan: Bi = { es: n.plan, en: n.plan_en }, llave = `plan_sin_cuenta:${subId}:${s.next}`;
+    const debe: AvisosPlan = { desde: new Date().toISOString(), avisos: [
+      { a: "u", quien: s.uid, tpl: "plan_espera_negocio", v: { plan, negocio: n.negocio }, href: `/plan/${s.num}`, ref: ["plan", s.num], unaVez: llave },
+      { a: "b", quien: s.biz, tpl: "biz_plan_sin_cuenta", v: { cliente: n.cl ?? { es: "un cliente", en: "a customer" }, plan }, href: `/panel/${s.biz}/cobros`, ref: ["plan", s.num], unaVez: llave }],
+      alerta: { sujeto: `cuenta:${s.biz}:${subId}:${s.next}`, negocio: s.biz, ciudad: s.city, monto: s.cents, detalle: {
+        es: `${n.negocio} tiene planes del Hogar y no tiene su cuenta de cobro conectada (Stripe): el cobro del mes del plan ${s.num} (${money(s.cents)}) no se pudo hacer. Sus planes esperan sin visitas ni cobros hasta que la conecte (Cobros y plan); al negocio y al cliente ya se les avisó. Si no la conecta, llámalo.`,
+        en: `${n.negocio} has Home plans and no payout account connected (Stripe): the monthly charge of plan ${s.num} (${money(s.cents)}) could not be made. Its plans wait with no visits or charges until it connects it (Payouts and plan); the business and the customer were notified. If it does not connect it, call them.` } } };
+    const u = await c.query(`update plan_subscriptions set status = 'paused', paused_until = null, account_wait_at = now(), notice_owed = $3::jsonb, updated_at = now() where id = $1::bigint and status = 'active' and next_charge_on = $2::date`,
+      [subId, s.next, JSON.stringify(debe)]);
+    if (!u.rowCount) return false;
     await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'plan_on_hold', 'system', $2::jsonb)`, [s.op, JSON.stringify(
       { es: `El negocio no tiene su cuenta de cobro conectada: el cobro de ${money(s.cents)} no se hizo y el plan espera sin visitas ni cobros`, en: `The business has no payout account connected: the ${money(s.cents)} charge was not made and the plan waits with no visits or charges` })]);
     await c.query(`update operations set status = 'cancelled', cancelled_by = 'system', cancelled_at = now(), cancel_reason = 'plan_sin_cuenta' where kind = 'appointment' and details->>'plan' = $1 and status = 'confirmed' and scheduled_at > now()`, [s.num]);
+    return true;
   });
+  if (hecho) await avisosPlan(subId);
+}
+/* Los avisos que debe el plan por su espera (notice_owed): cada uno con su llave unaVez y la alerta del equipo, una por negocio mientras tenga planes
+   esperando (con una abierta, este plan se suma a ella sin otro aviso al equipo); vaciados cuando quedaron (solo si nadie anotó otros mientras tanto).
+   Uno que no queda se reintenta en cada vuelta; pasadas AVISO_FALLO_HORAS, la alerta notice_stuck espera:<plan> y se vacían. Lo llaman quien decidió la
+   espera o el seguir, justo después, y unPlan (el barrido del plan, por TOCA_PLAN) si el proceso se cortó en medio. */
+export async function avisosPlan(subId: string): Promise<void> {
+  const x = (await db().query<{ n: AvisosPlan }>(`select notice_owed as n from plan_subscriptions where id = $1::bigint and notice_owed is not null`, [subId])).rows[0];
+  if (!x) return;
+  const CF = await import("./cobro-fuera"), AL = await import("./dinero-alertas");
+  const ok = await CF.mandarAvisos(x.n.avisos ?? []);
+  const al = x.n.alerta;
+  if (al) {
+    const abierta = (await db().query(`select 1 from money_alerts a where a.kind = 'account_missing' and a.business_id = $1
+                                          and coalesce((select m.action from money_alert_notes m where m.alert_id = a.id order by m.at desc, m.id desc limit 1), '') not in ('resuelta_sola', 'resuelta', 'resuelta_a_mano') limit 1`, [al.negocio])).rowCount;
+    if (!abierta) await AL.alertar("account_missing", al.sujeto, { monto: al.monto, negocio: al.negocio, ciudad: al.ciudad, detalle: al.detalle });
+  }
+  const viejo = Date.now() - new Date(x.n.desde).getTime() > CF.AVISO_FALLO_HORAS * 3600000;
+  if (!ok && !viejo) return;
+  if (!ok) await AL.alertar("notice_stuck", `espera:${subId}:${x.n.desde}`, { monto: al?.monto ?? 0, negocio: al?.negocio ?? null, ciudad: al?.ciudad ?? null, detalle: {
+    es: `Plan del Hogar (${x.n.avisos.map((a) => a.tpl).join(", ")}): sus avisos no llegaron después de ${CF.AVISO_FALLO_HORAS} h de reintentos y el barrido ya no los manda. Díselo tú.`,
+    en: `Home plan (${x.n.avisos.map((a) => a.tpl).join(", ")}): its notices did not arrive after ${CF.AVISO_FALLO_HORAS} h of retries and the sweep no longer sends them. Tell them yourself.` } });
+  await db().query(`update plan_subscriptions set notice_owed = null where id = $1::bigint and notice_owed = $2::jsonb`, [subId, JSON.stringify(x.n)]);
 }
 /* La espera termina sola cuando el negocio ya tiene su cuenta de cobro: el plan sigue como «Reanudar» (la próxima visita después de hoy y su cobro ese día;
-   sin fallos ni reintento) y al cliente le llega plan_sigue (antes, con su llave: la espera). Una vez (where status = 'paused' and account_wait_at). */
+   sin fallos ni reintento; los meses que esperó no se cobran ni se dan) y al cliente le llega plan_sigue (anotado en la misma transacción, mandado después;
+   su llave: la espera). Una vez (where status = 'paused' and account_wait_at). */
 async function siguePorCuenta(x: { id: string; numero: string }, hoy: string): Promise<void> {
   const w = (await db().query<{ biz: string; dow: number; nth: number; meses: number[] | null; desde: string; uid: string; op: string; plan: string; plan_en: string; negocio: string }>(
     `select s.business_id as biz, s.dow, s.nth, s.visit_months as meses, extract(epoch from s.account_wait_at)::bigint::text as desde, s.user_id::text as uid, s.operation_id::text as op,
@@ -468,14 +505,17 @@ async function siguePorCuenta(x: { id: string; numero: string }, hoy: string): P
        from plan_subscriptions s join operations o on o.id = s.operation_id join businesses b on b.id = s.business_id where s.id = $1::bigint and s.status = 'paused' and s.account_wait_at is not null`, [x.id])).rows[0];
   if (!w || !(await cuentaDe(db(), w.biz))) return;
   const next = siguienteVisita(hoy, w.dow, w.nth, w.meses);
-  await (await import("./avisos")).avisar(w.uid, "plan_sigue", { plan: { es: w.plan, en: w.plan_en }, negocio: w.negocio, dia: diaMes(next) }, { href: `/plan/${x.numero}`, ref: ["plan", x.numero], unaVez: `plan_sigue:${x.id}:${w.desde}` });
-  await tx(async (c) => {
+  const debe: AvisosPlan = { desde: new Date().toISOString(), avisos: [{ a: "u", quien: w.uid, tpl: "plan_sigue", v: { plan: { es: w.plan, en: w.plan_en }, negocio: w.negocio, dia: diaMes(next) },
+    href: `/plan/${x.numero}`, ref: ["plan", x.numero], unaVez: `plan_sigue:${x.id}:${w.desde}` }] };
+  const hecho = await tx(async (c) => {
     const u = await c.query(`update plan_subscriptions set status = 'active', account_wait_at = null, paused_until = null, next_visit_on = $2::date, next_charge_on = greatest(coalesce(next_charge_on, $2::date), $2::date),
-                                    retry_on = null, fail_count = 0, updated_at = now() where id = $1::bigint and status = 'paused' and account_wait_at is not null`, [x.id, next]);
-    if (!u.rowCount) return;
+                                    retry_on = null, fail_count = 0, notice_owed = $3::jsonb, updated_at = now() where id = $1::bigint and status = 'paused' and account_wait_at is not null`, [x.id, next, JSON.stringify(debe)]);
+    if (!u.rowCount) return false;
     await c.query(`insert into operation_events (operation_id, kind, actor, note) values ($1::bigint, 'plan_resumed', 'system', $2::jsonb)`, [w.op, JSON.stringify(
       { es: `El negocio ya tiene su cuenta de cobro: el plan sigue (próxima visita el ${next}; ese día se cobra)`, en: `The business now has its payout account: the plan continues (next visit on ${next}; charged that day)` })]);
+    return true;
   });
+  if (hecho) await avisosPlan(x.id);
 }
 
 /* ── La persona: saltar la próxima, pausar un mes, reanudar, cancelar, cambiar la tarjeta ── */
