@@ -6837,6 +6837,11 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   la pantalla sale con el candado y sin esos botones. **La alternativa:** dejar que cada uno decida lo suyo con el motivo en la auditoría. **Qué mirar
   (teléfono y computadora):** las capturas eq9b-disputa-propia, eq9b-renta-propia y eq9b-alertas-propias, en 390 y 1360. Ayuda al día (ES/EN):
   admin-disputas, admin-conciliacion, admin-colas y renta-de-herramienta.
+- **DECISIÓN TOMADA (la puedes cambiar) · Nadie del equipo se nombra promotor (30 nov, hecho por Opus, después de la revisión final de Fable):** en
+  Crecimiento › Promotores, alguien con permiso de marketing podía escribir su propio teléfono, recibir un código de promotor y cobrar sus recompensas.
+  Elegí cerrarlo como lo demás: dice «Ese teléfono es de tu cuenta, o de una que se juntó con la tuya: como promotor te nombra otra persona del equipo.»
+  (ES/EN). **La alternativa:** dejarlo, con el motivo en la auditoría. **Qué mirar:** nada nuevo en pantalla (el formulario es el mismo; la respuesta es
+  ese mensaje). Ayuda al día (ES/EN): admin-crecimiento.
 - **Decide tú:**
   1. *Moderar lo tuyo:* hoy alguien del equipo puede decidir el reporte de una publicación, una foto, una reseña o un mensaje SUYO (ocultarlo o dejarlo),
      y fijar o mover lo suyo en Contenido. No tenía regla antes ni la puse ahora, porque es otra cosa: no es la cuenta de la persona sino lo que publicó.

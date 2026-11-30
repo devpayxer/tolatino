@@ -188,6 +188,7 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
       const ACO = cargarApp('apps/web/app/admin/acciones-colas.ts', STUBS), ARP = cargarApp('apps/web/app/admin/acciones-repartidores.ts', STUBS);
       const ATX = cargarApp('apps/web/app/admin/acciones-tx.ts', STUBS), ASO = cargarApp('apps/web/app/admin/acciones-soporte.ts', STUBS);
       const AK = cargarApp('apps/web/app/admin/acciones-conciliacion.ts', STUBS), RN = cargarApp('apps/web/lib/rentas.ts', STUBS);
+      const ACR = cargarApp('apps/web/app/admin/acciones-crecimiento.ts', STUBS);
       SESION.staff = equipo(H); SESION.lang = 'es';
       const cuantas = async () => (await q1(`select (select count(*)::int from sanctions where by_staff = $1) as s, (select count(*)::int from audit_entries where actor_id = $1::text) as a,
         (select count(*)::int from points_entries where by_staff = $1) as p, (select count(*)::int from coin_entries where by_staff = $1) as m, (select count(*)::int from admin_notes where by_staff = $1) as n,
@@ -197,7 +198,8 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
         (select count(*)::int from money_alert_notes where staff_id = $1) as an, (select count(*)::int from help_requests where id = any($3::bigint[]) and status <> 'escalated') as hr,
         (select count(*)::int from help_requests where id = any($3::bigint[]) and paused_at is not null) as hp, (select count(*)::int from operations where user_id = any($4::uuid[])) as op,
         (select count(*)::int from disputes where id = any($5::bigint[]) and status <> 'needs_response') as dpz, (select count(*)::int from rentals where id = any($6::bigint[]) and damage_status <> 'disputed') as rz,
-        (select count(*)::int from gateway_reviews where staff_id = $1) as gr, (select count(*)::int from gateway_checks where staff_id = $1) as gc`,
+        (select count(*)::int from gateway_reviews where staff_id = $1) as gr, (select count(*)::int from gateway_checks where staff_id = $1) as gc,
+        (select count(*)::int from promo_codes where created_by = $1 or promoter_user_id = $1) as pc`,
         [H, [AY.H.p, AY.G.p], [AY.H.h, AY.G.h], [H, G], [AY.H.dp, AY.G.dp], [AY.H.rid, AY.G.rid]]));
       const antes = await cuantas();
       const SUYA = 'Es tu cuenta, o una que se juntó con la tuya: lo hace otra persona del equipo.';
@@ -269,6 +271,9 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
       const rd = await RN.resolverDano(AY.H.rnum, false, H);
       ok(!rd.ok && rd.msg?.es === RENTA && rd.msg?.en === 'That rental is yours (from your account or one merged with yours): another team member decides the damage.',
         `rentas.ts › resolverDano tampoco libera el depósito de su propia renta (la segunda capa, antes del update)${rd.ok || rd.msg?.es !== RENTA ? ` (${JSON.stringify(rd)})` : ''}`);
+      // 30 nov (revisión final de Fable, I1) · Crecimiento › Promotores: nadie del equipo se nombra promotor (el código le daría las recompensas).
+      const PROM = 'Ese teléfono es de tu cuenta, o de una que se juntó con la tuya: como promotor te nombra otra persona del equipo.';
+      ok((await ACR.promotorNombrar(`+1${await telDe(H)}`, 'hzl', 'Prueba equipo9b')).mensaje === PROM, 'Crecimiento › Promotores no la nombra promotora a sí misma (su propio teléfono)');
       // En inglés (cookie tl_lang=en).
       SESION.lang = 'en';
       ok((await AU.sancionar(G, 'adv', 'Prueba equipo9b')).mensaje === 'It’s your account, or one merged with yours: another team member does it.'
@@ -279,7 +284,8 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
         && (await ATX.devolverOtraVezTx(AY.G.al, 'Prueba equipo9b')).mensaje === 'That money goes to your account, or one merged with yours: another team member makes the refund.'
         && (await ACO.decidirDisputa(AY.H.disp, 'aceptar', 'Prueba equipo9b: el pedido no llegó')).mensaje === 'That dispute is about a charge of yours (from your account or one merged with yours): another team member decides it.'
         && (await ACO.decidirRenta(AY.G.renta, false, 'Prueba equipo9b')).mensaje === 'That rental is yours (from your account or one merged with yours): another team member decides the damage.'
-        && (await AK.alertaDecidir(AY.H.rev, 'ninguno', 'Prueba equipo9b')).mensaje === 'That money belongs to your account, or one merged with yours: another team member decides which one counts.', 'los mensajes en inglés');
+        && (await AK.alertaDecidir(AY.H.rev, 'ninguno', 'Prueba equipo9b')).mensaje === 'That money belongs to your account, or one merged with yours: another team member decides which one counts.'
+        && (await ACR.promotorNombrar(`+1${await telDe(H)}`, 'hzl', 'Prueba equipo9b')).mensaje === 'That phone belongs to your account, or one merged with yours: another team member names you as a promoter.', 'los mensajes en inglés');
       SESION.lang = 'es';
       const despues = await cuantas();
       ok(JSON.stringify(antes) === JSON.stringify(despues), `nada se guardó: ni sanciones, auditoría, puntos, monedas, notas, pedidos, mensajes, devoluciones, notas de alertas, ayudas ni pedidos repuestos de Hilda (${JSON.stringify(despues)})`);
@@ -291,6 +297,8 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
       // Control: con otra persona sí se hace (y Karla sí decide el reporte sobre Gabi; se vuelve a abrir para la pantalla).
       const rv = await AG.usrAjustarPuntos(V, 'c', '1', 'Prueba equipo9b (control)');
       ok(rv.ok, `control: Hilda ajusta los puntos de Vero (${rv.mensaje})`);
+      const rp = await ACR.promotorNombrar(`+1${await telDe(V)}`, 'hzl', 'Prueba equipo9b (control)');
+      ok(rp.ok && /^Listo: su código es [A-Z]+\d{2}\.$/.test(rp.mensaje), `control: Hilda sí nombra promotora a Vero (${rp.mensaje})`);
     }
 
     // ── 3 · «Me sirvió» cruzado con dos conexiones ──
@@ -448,6 +456,8 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
     await q(`update delivery_drivers set status = 'removed', removed_at = now(), removed_reason = 'equipo9b' where user_id = $1 and status <> 'removed'`, [H]).catch(() => undefined);
     await q(`update support_cases set status = 'resolved', resolved_by = 'staff', resolved_at = now() where number = $1 and status <> 'resolved'`, [TKH]).catch(() => undefined);
     await q(`update businesses set status = 'closed' where id = any($1::text[]) and status <> 'closed'`, [[NH, NG, NV]]).catch(() => undefined);
+    await q(`update promo_codes set retired_at = now(), retired_by = $1, retired_reason = 'equipo9b' where promoter_user_id = $2 and retired_at is null`, [K, V]).catch(() => undefined);
+    await q(`update users set is_promoter = false where id = $1`, [V]).catch(() => undefined);
     await q(`update staff_members set status = 'removed' where user_id = any($1::uuid[])`, [[H, K]]).catch(() => undefined);
     await q(`update sessions set signed_out_at = now() where user_id = any($1::uuid[]) and signed_out_at is null`, [[H, K]]).catch(() => undefined);
     await db.end().catch(() => undefined);

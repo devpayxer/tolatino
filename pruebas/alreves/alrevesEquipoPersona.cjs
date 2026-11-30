@@ -34,6 +34,8 @@ const DA = 'apps/web/lib/dinero-alertas.ts', AT = 'apps/web/lib/admin-tx.ts', TR
   SU = 'apps/web/lib/suscripcion.ts', ACC = 'apps/web/app/admin/acciones.ts', ARE = 'apps/web/app/admin/acciones-repartidores.ts';
 // Cuarta revisión de Fable: disputas, daños de rentas, «Elegir cuál vale», las funciones que deciden dinero, mon_asentar y las escrituras directas.
 const RNT = 'apps/web/lib/rentas.ts', RV = 'apps/web/lib/revision-pasarela.ts', PL = 'apps/web/app/admin/Planes.tsx', BD = 'apps/web/lib/boletos-despues.ts';
+// Revisión final de Fable: nadie del equipo se nombra promotor; liquidarDeposito y el código de promotor en la lista de lo que decide dinero.
+const PRO = 'apps/web/lib/crecimiento/promotores.ts';
 // [archivo, texto bueno que se cambia (o una lista de [bueno, defecto]), el defecto, mensaje que debe salir (null = el guardián NO debe fallar), qué es]
 const casos = [
   // ── La base (la definición viva) ──
@@ -172,6 +174,13 @@ const casos = [
   [DA, 'suya: suyas.has(x.id)', 'suya: false', 'las alertas del dinero: lo de su propia persona', 'las alertas sin «suya»'],
   [E, '`Disputas: ni «Responder» ni «Aceptar» la de un cobro de ${quien}', '`Disputas sin mirar a ${quien}', 'la prueba de punta a punta no comprueba', 'equipo9b sin las disputas'],
   [E, '`«Elegir cuál vale» no decide el dinero de ${quien}', '`«Elegir cuál vale» sin mirar a ${quien}', 'la prueba de punta a punta no comprueba', 'equipo9b sin «Elegir cuál vale»'],
+  // ── Revisión final de Fable: el código de promotor (sus recompensas) y liquidarDeposito ──
+  [PRO, 'if (await esSuPersona(c, s.id, u.id)) return mal(', 'if (false) return mal(', 'nombrarPromotor: su propia persona se rechaza', 'como estaba: nombrarse promotor con su propio teléfono'],
+  [PRO, 'export async function retirarCodigo(', 'export async function codigoPara(s: Staff, uid: string) {\n  await db().query(`insert into promo_codes (code, kind, city_id, promoter_user_id, trial_days, created_by) values ($1, \'promotor\', null, $2, 30, $3)`, ["XTL10", uid, s.id]);\n}\nexport async function retirarCodigo(',
+    'codigoPara: «insert into promo_codes … promoter_user_id» (un código de promotor, con sus recompensas) decide dinero', 'un código de promotor creado en otra función sin mirar su persona'],
+  [RNT, 'export async function numeroDeRenta(', 'export async function soltarDeposito(rid: string) {\n  await liquidarDeposito(rid);\n}\nexport async function numeroDeRenta(', 'soltarDeposito: liquidarDeposito(…) decide dinero de una persona', 'soltar un depósito desde otra función sin mirar su persona'],
+  [RNT, '(x) => liquidarDeposito(x.rid));', '(x) => Promise.resolve(x.rid));', 'barrerRentas está en la lista DINERO_SIN_PERSONA y ya no tiene', 'la lista del dinero sin persona no se acumula (por sitio, también con DECIDEN)'],
+  [E, "'Crecimiento › Promotores no la nombra promotora a sí misma", "'Crecimiento › Promotores sin mirar", 'la prueba de punta a punta no comprueba', 'equipo9b sin el promotor'],
   // Controles: un comentario que cuenta el defecto no es el defecto; la regla de cuatro ojos (quien pidió no decide) no es de esta clase.
   [AU, 'async function hacer(', '// antes: if (u.id === s.id) return "No puedes sancionar tu propia cuenta.";\nasync function hacer(', null, 'control: un comentario con el defecto no es el defecto'],
   ['apps/web/lib/crecimiento/campanas.ts', 'if (x.by === s.id) return mal(', 'if (x.by === s.id) return mal(', null, 'control: «la aprueba otra persona del equipo, no quien la creó» está en la lista con su motivo'],

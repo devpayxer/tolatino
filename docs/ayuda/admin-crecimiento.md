@@ -50,7 +50,8 @@ de las ciudades de quien mira. Terminar un patrocinio: Crecimiento · editar. Es
    ahora). «Programar la campaña» y el motivo.
 4. **Fijar o quitar un destacado**: busca el negocio por su nombre y toca «Fijar» o «Quitar», con el motivo. **Un evento**: en EVENTOS, escribe desde
    y hasta (AAAA-MM-DD), busca el evento por su nombre, toca «Fijar» y escribe el motivo.
-5. **Nombrar promotor**: su teléfono (tiene que tener cuenta) y su ciudad.
+5. **Nombrar promotor**: su teléfono (tiene que tener cuenta) y su ciudad. Tu propio teléfono (o el de una cuenta que To'Latino juntó con la tuya) no:
+   «Ese teléfono es de tu cuenta, o de una que se juntó con la tuya: como promotor te nombra otra persona del equipo.» (el código da recompensas).
 6. Todo se **retira** con motivo; nada se borra y todo queda en la auditoría.
 
 ## Qué pasa en cada caso
@@ -125,7 +126,8 @@ de las ciudades de quien mira. Terminar un patrocinio: Crecimiento · editar. Es
    "Schedule the campaign" and the reason.
 4. **Pin or remove a featured business**: search the business by name and tap "Pin" or "Remove", with the reason. **An event**: in EVENTS, write from
    and until (YYYY-MM-DD), search the event by name, tap «Pin» and write the reason.
-5. **Name a promoter**: their phone (they must have an account) and their city.
+5. **Name a promoter**: their phone (they must have an account) and their city. Not your own phone (or one from an account To'Latino merged into yours):
+   «That phone belongs to your account, or one merged with yours: another team member names you as a promoter.» (the code earns rewards).
 6. Everything is **retired** with a reason; nothing is deleted and everything stays in the audit trail.
 
 ### What happens in each case

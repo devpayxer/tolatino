@@ -14619,8 +14619,10 @@ const guardianes = {
          Super Admin (app/admin) es «admin». Y un solo camino para driver_sanctions, como el de sanctions: solo lib/repartidor-admin.ts la escribe
          (sancionar y levantarSancion, con su persona).
          Cuarta revisión de Fable: las funciones que deciden dinero de una persona sin «por: "admin"» (aceptarDisputa, responderDisputa, resolverDano,
-         decidirRevision, mon_asentar) se llaman con su persona preguntada ANTES en la misma función (decidirRevision lo pregunta ella misma), o van en
-         DINERO_SIN_PERSONA; en la base, toda función viva que llama a mon_asentar con alguien del equipo (su 7.º argumento) pregunta antes por su persona;
+         decidirRevision, mon_asentar, liquidarDeposito y, en SQL, «insert into promo_codes … promoter_user_id»: el código de promotor que da recompensas)
+         se llaman con su persona preguntada ANTES en la misma función (decidirRevision lo pregunta ella misma), o van en DINERO_SIN_PERSONA con su motivo.
+         Es una LISTA DE FUNCIONES (DECIDEN), no la clase deducida: cada función nueva que decida dinero de una persona (o le dé algo que lo vale) se suma
+         a mano a DECIDEN, y cada sitio que no es del equipo, a DINERO_SIN_PERSONA con su motivo; en la base, toda función viva que llama a mon_asentar con alguien del equipo (su 7.º argumento) pregunta antes por su persona;
          y las escrituras directas que el guardián devolucionEnDosPasos no caza (una devolución 'pending' fuera de anotarDevolucionPago, poner
          payments.refunded_cents a mano) solo en sus sitios (las de «refunded_cents + …», una devolución que nace 'done' y pasarela.devolver ya las caza él).
          La pantalla: Colas › Disputas y Daños de rentas con el candado; las alertas del dinero sin «Elegir cuál vale» ni «Devolver otra vez» sobre lo suyo.
@@ -14682,6 +14684,8 @@ const guardianes = {
       // Cuarta revisión de Fable (I1, I2, M2): disputas, daños de rentas y «Elegir cuál vale».
       [ACO, "decidirDisputa", String.raw`db\(\), s\.id, dp\?\.quien, dp\?\.cliente`, /responderDisputa\(|aceptarDisputa\(/], [ACO, "decidirRenta", String.raw`db\(\), s\.id, x\?\.uid, x\?\.cliente`, /resolverDano\(/],
       [RNT, "resolverDano", String.raw`db\(\), adminId, x\.uid`, /update rentals/], [RV, "decidirRevision", String.raw`db\(\), s\.id, \.\.\.quienes`, /K\.consultar\(|insert into gateway_reviews/],
+      // Revisión final de Fable (I1): nadie del equipo se nombra promotor (el código da recompensas).
+      ["apps/web/lib/crecimiento/promotores.ts", "nombrarPromotor", String.raw`c, s\.id, u\.id`, /insert into promo_codes|update users set is_promoter/],
     ];
     for (const [f, fn, args, escribe] of SITIOS) {
       const b = cuerpoFn(sinComent(f), fn), m = new RegExp(String.raw`\n\s*if \(await esSuPersona\(${args}\)\) return [^\n]*`).exec(b);
@@ -14806,6 +14810,10 @@ const guardianes = {
     // con su motivo (por sitio: archivo y función; la lista no se acumula).
     const DINERO_SIN_PERSONA = [
       ["apps/web/lib/suscripcion.ts", "anularSuscripcion", "no sale dinero: es la nota «por: admin» del evento «ended» (anular la suscripción de un negocio no devuelve nada; el negocio suyo es «lo de su negocio», LAUNCH)"],
+      // liquidarDeposito (rentas.ts, privada): la llaman la persona misma, el negocio y el barrido; el equipo solo por resolverDano, que pregunta antes.
+      ["apps/web/lib/rentas.ts", "rentaCliente", "liquidarDeposito: la persona misma acepta el daño de su renta (no es el equipo)"],
+      ["apps/web/lib/rentas.ts", "rentaNegocio", "liquidarDeposito: el negocio decide sobre su renta desde su panel (no es el equipo; lo de su negocio, LAUNCH)"],
+      ["apps/web/lib/rentas.ts", "barrerRentas", "liquidarDeposito: el barrido, sin nadie del equipo (los plazos de la renta)"],
     ], dUsadas = new Set(), DINERO = /\b(anotarDevolucionPago|anotarDevolucionOperacion|devolverOperacion|devolverPago|reponerEn)\(/g, CB = "apps/web/lib/cobros.ts";
     let porAdmin = 0;
     for (const f of codigo) {
@@ -14828,11 +14836,11 @@ const guardianes = {
         else if (/^apps\/web\/app\/admin\//.test(f) && por[1] !== "admin") falla(G, f, lin, `${m[1]}(…) desde el Super Admin con «por: "${por[1]}"»: el dinero que saca el equipo va con «por: "admin"» (y su persona antes)`);
       }
     }
-    DINERO_SIN_PERSONA.forEach(([a, g], k) => { if (!dUsadas.has(k)) falla(G, a, 0, `${g} está en la lista DINERO_SIN_PERSONA y ya no tiene «por: "admin"»: quítala (la lista no se acumula)`); });
     if (porAdmin < 5) falla(G, "apps/web", 0, `esperaba al menos 5 sitios con «por: "admin"» (devolverTx, decidirSop, reponerSop, resolverYDevolver, devolverOtraVez); vi ${porAdmin}: ¿se leyó bien?`);
     // (3c) Cuarta revisión de Fable · Las funciones que deciden dinero de una persona sin «por: "admin"»: cada llamada pregunta ANTES por su persona en la misma
     // función (la forma exacta), o la función misma lo pregunta antes de escribir (SOLAS; está en SITIOS), o va en DINERO_SIN_PERSONA con su motivo.
-    const DECIDEN = /\b(aceptarDisputa|responderDisputa|resolverDano|decidirRevision|mon_asentar)\(/g, SOLAS = new Set(["decidirRevision"]);
+    // Revisión final de Fable: liquidarDeposito (suelta o descuenta el depósito de una renta) y el código de promotor (sus recompensas). La lista se amplía a mano.
+    const DECIDEN = /\b(aceptarDisputa|responderDisputa|resolverDano|decidirRevision|mon_asentar|liquidarDeposito)\(|\b(insert into promo_codes) \([^)]*\bpromoter_user_id\b/g, SOLAS = new Set(["decidirRevision"]);
     let deciden = 0;
     for (const f of codigo) {
       if (!/^apps\/web\/(app|lib)\/.*\.tsx?$/.test(f)) continue;
@@ -14840,15 +14848,17 @@ const guardianes = {
       for (const m of t.matchAll(DECIDEN)) {
         if (/function\s+$/.test(t.slice(Math.max(0, m.index - 12), m.index))) continue;
         deciden++;
+        const que = m[1] ? `${m[1]}(…)` : "«insert into promo_codes … promoter_user_id» (un código de promotor, con sus recompensas)";
         if (SOLAS.has(m[1])) continue;
         const fn = funcionDe(t, m.index), lin = t.slice(0, m.index).split("\n").length, k = DINERO_SIN_PERSONA.findIndex(([a, g]) => a === f && g === fn);
         if (k >= 0) { dUsadas.add(k); continue; }
         const b = fn ? cuerpoFn(t, fn) : "", i0 = b ? t.indexOf(b) : -1, chk = b ? /\n\s*if \(await esSuPersona\([^\n]*\)\) return [^\n]*/.exec(b) : null;
         if (!chk || i0 < 0 || m.index > i0 + b.length || i0 + chk.index > m.index)
-          falla(G, f, lin, `${fn ?? "fuera de una función"}: ${m[1]}(…) decide dinero de una persona sin preguntar ANTES, en la misma función, por su persona («if (await esSuPersona(…)) return …»), o a la lista DINERO_SIN_PERSONA con su motivo`);
+          falla(G, f, lin, `${fn ?? "fuera de una función"}: ${que} decide dinero de una persona sin preguntar ANTES, en la misma función, por su persona («if (await esSuPersona(…)) return …»), o a la lista DINERO_SIN_PERSONA con su motivo`);
       }
     }
-    if (deciden < 4) falla(G, "apps/web", 0, `esperaba al menos 4 llamadas que deciden dinero de una persona (responder y aceptar una disputa, el daño de una renta, «Elegir cuál vale»); vi ${deciden}: ¿se leyó bien?`);
+    if (deciden < 9) falla(G, "apps/web", 0, `esperaba al menos 9 sitios que deciden dinero de una persona (responder y aceptar una disputa, el daño de una renta, «Elegir cuál vale», los cuatro de liquidarDeposito, el código de promotor); vi ${deciden}: ¿se leyó bien?`);
+    DINERO_SIN_PERSONA.forEach(([a, g], k) => { if (!dUsadas.has(k)) falla(G, a, 0, `${g} está en la lista DINERO_SIN_PERSONA y ya no tiene «por: "admin"» ni una de las funciones de DECIDEN: quítala (la lista no se acumula)`); });
     // En la base: toda función viva que llama a mon_asentar con alguien del equipo (su 7.º argumento no es null) pregunta antes por su persona.
     const vivas = new Map();
     for (const x of readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).sort())
@@ -14905,7 +14915,7 @@ const guardianes = {
       "no se devuelve dinero a sí misma", "dos «Me sirvió» cruzados a la vez no se interbloquean", "Colas › Ayuda no resuelve la ayuda de ${quien}", "Colas › Ayuda no le devuelve dinero a ${quien}",
       "Colas › Ayuda no repone el pedido de ${quien}", "Posible estafa: ni decide ni pausa la ayuda de ${quien}", "«Devolver otra vez» no le devuelve a ${quien}", "Colas › la ayuda de su persona: el candado y sin botones",
       "Disputas: ni «Responder» ni «Aceptar» la de un cobro de ${quien}", "Daño de renta: ni «Descontar» ni «No descontar» la renta de ${quien}", "«Elegir cuál vale» no decide el dinero de ${quien}",
-      "Colas › la disputa de un cobro suyo: el candado y sin botones", "Colas › el daño de su renta: el candado y sin botones", "las alertas del dinero: lo suyo sin «Elegir cuál vale» ni «Devolver otra vez»"])
+      "Colas › la disputa de un cobro suyo: el candado y sin botones", "Crecimiento › Promotores no la nombra promotora a sí misma", "Colas › el daño de su renta: el candado y sin botones", "las alertas del dinero: lo suyo sin «Elegir cuál vale» ni «Devolver otra vez»"])
       if (!e.includes(k)) falla(G, E, 0, `la prueba de punta a punta no comprueba «${k}…»`);
   },
 

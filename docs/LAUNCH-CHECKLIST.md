@@ -4514,7 +4514,11 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       funciones que deciden dinero de una persona sin `por: "admin"` (`aceptarDisputa`, `responderDisputa`, `resolverDano`, `decidirRevision`,
       `mon_asentar`; en la base, toda función que llama a `mon_asentar` con alguien del equipo) y las escrituras directas que `devolucionEnDosPasos` no
       cazaba (una devolución 'pending' escrita fuera de `anotarDevolucionPago` y poner `payments.refunded_cents` a mano; comprobado con una pasada: «refunded_cents
-      + …», una devolución que nace 'done' y `pasarela.devolver` sí las caza él). Queda: (1) **Moderar lo suyo** (otra clase, para el fundador: «Decide tú» en REVISION;
+      + …», una devolución que nace 'done' y `pasarela.devolver` sí las caza él). _Revisión final de Fable (30 nov), hecho encima:_ nadie del equipo se
+      nombra promotor (`promotores.ts › nombrarPromotor`: el código le daría las recompensas), y el guardián suma a su lista `liquidarDeposito` y el
+      código de promotor (`insert into promo_codes … promoter_user_id`). Esa lista (DECIDEN) es de funciones, no la clase deducida: cada función nueva
+      que decida dinero de una persona se suma a mano, con su motivo. La pantalla de Crecimiento › Promotores no se cambió: el teléfono se escribe a mano
+      y el servidor responde con su mensaje. Queda: (1) **Moderar lo suyo** (otra clase, para el fundador: «Decide tú» en REVISION;
       sin regla antes ni ahora): un caso de Colas sobre CONTENIDO de su persona (su publicación o comentario reportado, `decidirRepCom` «Ocultar» / «Se
       queda»; su foto, `decidirFotoCom` y `decidirMedios`; su reseña reportada, `decidirRep`; su mensaje reportado, `chatOcultarMensaje` / `decidirChat`;
       Contenido › ocultar, fijar, cerrar comentarios o mover de ciudad lo suyo, `acciones-comunidad.ts` y `acciones-contenido.ts`) lo puede decidir ella
@@ -4534,8 +4538,8 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       se pudo cambiar el rango.» y la Tabla como «No se pudo cambiar.» (nada se guarda); y sin `pts_candados_personas`, el choque de «Me sirvió» sigue
       posible en esa ventana. (5) `lib/tabla.ts › excluir` dice «No se pudo cambiar.» si la base rechaza por su persona (solo con una fusión en medio:
       `gamExcluir` lo dice antes con su mensaje). (6) **Medir** en el CI `equipo9b` y `alrevesEquipoPersona`: entraron a
-      `pruebas/reparto.json` y `pruebas/reparto-alreves.json` con lo medido en el corredor local (tras la cuarta revisión de Fable: 21 s y 249 s,
-      112 casos; alrevesEquipoPersona pasa a ser la suite más larga del carril «al revés»: si estorba, agrupar los casos que solo leen el código) y se corrigen con su primera corrida del CI (scripts/ci/repartir.mjs; no se editan a mano). (7) Con el `puntos.ts` de antes,
+      `pruebas/reparto.json` y `pruebas/reparto-alreves.json` con lo medido en el corredor local (tras la revisión final de Fable: 15 s y 259 s,
+      117 casos; alrevesEquipoPersona pasa a ser la suite más larga del carril «al revés»: si estorba, agrupar los casos que solo leen el código) y se corrigen con su primera corrida del CI (scripts/ci/repartir.mjs; no se editan a mano). (7) Con el `puntos.ts` de antes,
       la segunda transacción ya esperaba una FILA de la primera («transactionid») antes de sumar: los puntos de dos personas en la misma ciudad y mes tocan filas
       compartidas (el histograma de la Tabla, `monthly_board_hist`: una fila por ciudad, mes, pestaña y valor); hoy lo ordenan los candados de persona, pero cualquier camino nuevo que toque los puntos de dos personas tiene que
       tomar `pts_candados_personas` primero. (8) **Los candados de «Me sirvió» con una fusión en medio** (revisión de Fable, M4): `pts_candados_personas` calcula

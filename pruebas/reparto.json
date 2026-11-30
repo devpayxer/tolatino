@@ -1,6 +1,6 @@
 {
  "nota": "Generado por scripts/ci/repartir.mjs (no se edita a mano). Lo usa pruebas/correr.mjs --parte i/n cuando n coincide; guardián repartoAsignado.",
- "fuente": "regenerado el 29 nov sin rebalancear: las de antes conservan su parte y su duración (corrida 45923655073 de main, f74c8bb); asigna fusion9b (duración medida en local, 1 s) y huerf9b (medida en local, 1,2 s); asigna equipo9b (medida en local, 21 s, 30 nov, tras la cuarta revisión de Fable)",
+ "fuente": "regenerado el 29 nov sin rebalancear: las de antes conservan su parte y su duración (corrida 45923655073 de main, f74c8bb); asigna fusion9b (duración medida en local, 1 s) y huerf9b (medida en local, 1,2 s); asigna equipo9b (medida en local, 15 s, 30 nov, tras la revisión final de Fable)",
  "dinamicos": [
   "compa7d"
  ],
@@ -484,7 +484,7 @@
   "dir9m": 20,
   "disp9b": 6,
   "dm9t": 31,
-  "equipo9b": 21,
+  "equipo9b": 15,
   "evt9t": 16,
   "exp9t": 7,
   "expeq9t": 10,
