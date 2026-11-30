@@ -20984,9 +20984,12 @@ const guardianes = {
     // todavía (otro encargo la está cambiando: sale de la lista con el suyo); (2) el total de sin ejecutar es exactamente el tope de aquí: si una medida nueva
     // trae más, cada una nueva necesita su prueba; si trae menos, se baja el tope (como pruebas/consultas-fuera.json); (3) las pruebas de Node que las
     // ejecutan (sqldin9b-…) existen y cargan el archivo REAL que cubren (ts-servidor.cjs). Al revés: alreves9usql.
-    const NE = "pruebas/consultas-no-ejecutadas.txt", TOPE_NO_EJECUTADAS = 523;
+    const NE = "pruebas/consultas-no-ejecutadas.txt", TOPE_NO_EJECUTADAS = 469;
     const DINERO = ["boletos", "boletos-despues", "revision-pasarela", "suscripcion", "cobros", "evt-liquidacion", "evento-privado", "mercado", "apartados", "dinero-alertas",
       "patrocinio-evento", "viajes", "patrocinio", "planes", "pagos/pasarela"].map((f) => `apps/web/lib/${f}.ts`);
+    // 30 nov · El panel del negocio (lo que el dueño cambia: menú, servicios, equipo, Tu página) también en 0: sus cuatro archivos de acciones no pueden volver
+    // a la lista, y las dos pruebas sqlpanel9b-… tienen que cargar las acciones REALES por pruebas/lib/panel-acciones.cjs (sesión y permisos de verdad).
+    const PANEL = ["acciones", "acciones-menu", "acciones-servicios", "acciones-equipo"].map((f) => `apps/web/app/panel/${f}.ts`);
     const SQLDIN = { "sqldin9b-suscripcion": ["suscripcion"], "sqldin9b-cobros": ["cobros"], "sqldin9b-evento-privado": ["evento-privado"], "sqldin9b-mercado": ["mercado", "apartados", "dinero-alertas"],
       "sqldin9b-patrocinio": ["patrocinio-evento", "patrocinio"], "sqldin9b-viajes-planes": ["viajes", "planes"], "sqldin9b-pasarela": ["pagos/pasarela", "disputas"] };
     if (!existsSync(NE)) falla(G, NE, 0, "falta la lista de las consultas que ninguna prueba ejecuta (node pruebas/lib/consultas-medir.cjs <corridas anotadas…>)");
@@ -21003,8 +21006,9 @@ const guardianes = {
       const nCliente = ini >= 0 && fin > ini ? pas.slice(ini, fin + 1).join("\n").split(".query").length - 1 : 0;
       const pasL = [];
       for (const m of ne.matchAll(/^ {2}(apps\/web\/\S+\.ts) \((\d+)\): ([\d, ]+)/gm)) {
-        if (!DINERO.includes(m[1])) continue;
+        if (!DINERO.includes(m[1]) && !PANEL.includes(m[1])) continue;
         const ls = m[3].split(",").map((x) => Number(x.trim())).filter(Boolean);
+        if (PANEL.includes(m[1])) { if (ls.length) falla(G, NE, 0, `${m[1]} (panel del negocio) tiene ${ls.length} consulta(s) que ninguna prueba ejecuta (líneas ${ls.join(", ")}): escribe la prueba que la recorre (como las sqlpanel9b-…) y vuelve a medir`); continue; }
         if (m[1] === "apps/web/lib/pagos/pasarela.ts") { pasL.push(...ls); continue; }
         if (ls.length) falla(G, NE, 0, `${m[1]} (dinero) tiene ${ls.length} consulta(s) que ninguna prueba ejecuta (líneas ${ls.join(", ")}): escribe la prueba que la recorre (como las sqldin9b-…) y vuelve a medir`);
       }
@@ -21013,6 +21017,14 @@ const guardianes = {
         const f = `pruebas/e2e/${t}.cjs`, s = existsSync(f) ? readFileSync(f, "utf8") : "";
         if (!s) { falla(G, f, 0, "falta: es la prueba que ejecuta consultas del dinero que ninguna otra ejecutaba"); continue; }
         for (const x of fs) if (!s.includes(`cargar('apps/web/lib/${x}.ts'`)) falla(G, f, 0, `no carga el archivo REAL apps/web/lib/${x}.ts (cargar de ts-servidor.cjs): sus consultas dejarían de ejecutarse`);
+      }
+      const PA = "pruebas/lib/panel-acciones.cjs", pa = existsSync(PA) ? readFileSync(PA, "utf8") : "";
+      for (const f of ["acciones", "acciones-menu", "acciones-servicios", "acciones-equipo"]) if (!pa.includes(`acc('${f}')`)) falla(G, PA, 0, `no carga la acción REAL apps/web/app/panel/${f}.ts (cargarApp de ts-servidor.cjs): las consultas del panel dejarían de ejecutarse`);
+      if (!/const acc = \(f\) => cargarApp\(`apps\/web\/app\/panel\/\$\{f\}\.ts`, stubs\);/.test(pa) || /'apps\/web\/lib\/(panel|cuenta)\.ts':/.test(pa)) falla(G, PA, 0, "las acciones del panel se cargan con cargarApp y SIN doble de lib/panel.ts ni de lib/cuenta.ts: la sesión y los permisos tienen que ser los de verdad (accesoPanel → yo)");
+      for (const t of ["sqlpanel9b-menu", "sqlpanel9b-panel"]) {
+        const f = `pruebas/e2e/${t}.cjs`, c = existsSync(f) ? readFileSync(f, "utf8") : "";
+        if (!c) falla(G, f, 0, "falta: es la prueba que ejecuta las consultas del panel del negocio que ninguna otra ejecutaba");
+        else if (!c.includes("require('../lib/panel-acciones.cjs')")) falla(G, f, 0, "no usa pruebas/lib/panel-acciones.cjs: sus consultas dejarían de ejecutarse por el camino real de las acciones");
       }
     }
   },
