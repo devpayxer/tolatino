@@ -4506,8 +4506,9 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       0258: decidir la apelación de su otra cuenta sale como «Tú ocultaste o sancionaste esto…», un ajuste como «No se pudo ajustar.», el rango como «No
       se pudo cambiar el rango.» y la Tabla como «No se pudo cambiar.» (nada se guarda); y sin `pts_candados_personas`, el choque de «Me sirvió» sigue
       posible en esa ventana. (5) `lib/tabla.ts › excluir` dice «No se pudo cambiar.» si la base rechaza por su persona (solo con una fusión en medio:
-      `gamExcluir` lo dice antes con su mensaje). (6) **Medir** en el CI `equipo9b` y `alrevesEquipoPersona` (aquí: `alrevesEquipoPersona` 154 s con 42
-      casos) y regenerar `pruebas/reparto.json` y `pruebas/reparto-alreves.json` con lo medido (no se editan a mano). (7) Con el `puntos.ts` de antes,
+      `gamExcluir` lo dice antes con su mensaje). (6) **Medir** en el CI `equipo9b` y `alrevesEquipoPersona`: entraron a
+      `pruebas/reparto.json` y `pruebas/reparto-alreves.json` con lo medido en el corredor local (13 s y 21 s, 40 casos; sin el corredor, la suite sola
+      tarda ~154 s) y se corrigen con su primera corrida del CI (scripts/ci/repartir.mjs; no se editan a mano). (7) Con el `puntos.ts` de antes,
       la segunda transacción ya esperaba una FILA de la primera («transactionid») antes de sumar: los puntos de dos personas en la misma ciudad y mes tocan filas
       compartidas (el histograma de la Tabla, `monthly_board_hist`: una fila por ciudad, mes, pestaña y valor); hoy lo ordenan los candados de persona, pero cualquier camino nuevo que toque los puntos de dos personas tiene que
       tomar `pts_candados_personas` primero.

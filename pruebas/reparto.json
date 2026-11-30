@@ -1,6 +1,6 @@
 {
  "nota": "Generado por scripts/ci/repartir.mjs (no se edita a mano). Lo usa pruebas/correr.mjs --parte i/n cuando n coincide; guardián repartoAsignado.",
- "fuente": "regenerado el 29 nov sin rebalancear: las de antes conservan su parte y su duración (corrida 45923655073 de main, f74c8bb); asigna fusion9b (duración medida en local, 1 s) y huerf9b (medida en local, 1,2 s)",
+ "fuente": "regenerado el 29 nov sin rebalancear: las de antes conservan su parte y su duración (corrida 45923655073 de main, f74c8bb); asigna fusion9b (duración medida en local, 1 s) y huerf9b (medida en local, 1,2 s); asigna equipo9b (medida en local, 13 s, 30 nov)",
  "dinamicos": [
   "compa7d"
  ],
@@ -63,6 +63,7 @@
    "din9v4",
    "din9z",
    "disp9b",
+   "equipo9b",
    "fot9uprivadas",
    "leg9e",
    "neg9n",
@@ -483,6 +484,7 @@
   "dir9m": 20,
   "disp9b": 6,
   "dm9t": 31,
+  "equipo9b": 13,
   "evt9t": 16,
   "exp9t": 7,
   "expeq9t": 10,
