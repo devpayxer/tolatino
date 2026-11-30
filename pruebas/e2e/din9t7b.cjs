@@ -216,8 +216,9 @@ const cambios = (L) => [devDe(L), notas(L, 'resuelta_a_mano'), notas(L, 'resuelt
     await arriba(e); await shot(e, 'hoja-en');
     await nota(e, 'A check was sent to the customer.');
     await clic(e.getByRole('button', { name: 'Resolve manually', exact: true }));
-    await aviso(e, /Resuelta fuera de Stripe/);
-    ok(devDe(L5) === `pending|true|${stf}|A check was sent to the customer.|` && consultasEquipo(L5) === '1|no_hallado', 'en inglés se resuelve igual (el mensaje del servidor sigue en español): marcada a mano, con su nota, tras preguntar a Stripe');
+    // 30 nov · el mensaje del servidor ya sale en el idioma de quien lo pide (guardián mensajesAdminEnDosIdiomas): antes se esperaba en español.
+    await aviso(e, /Resolved outside Stripe/);
+    ok(devDe(L5) === `pending|true|${stf}|A check was sent to the customer.|` && consultasEquipo(L5) === '1|no_hallado', 'en inglés se resuelve igual y el mensaje del servidor sale en inglés («Resolved outside Stripe…»): marcada a mano, con su nota, tras preguntar a Stripe');
 
     // ── 6 · Teléfono 390 ──
     console.log('6 · Teléfono 390: el recorrido de «Resolver a mano» con clics de verdad, sin pasarse del ancho');
