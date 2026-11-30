@@ -22,6 +22,11 @@ El código está construido y probado contra simuladores. Lo que falta para abri
 7. **Paquete 9-5 · Esta lista** (lo de abajo, paso a paso) y tus tres OK: encender producción, mandar las apps a revisión y abrir las cinco ciudades.
 
 ## Decisiones pendientes (no se inventaron: se esperan aquí)
+0. **El sandbox cerrado a quien no está en la lista (30 nov, tu pregunta).** DECISIÓN TOMADA (lo más seguro y reversible): con el Paquete 8-0,
+   `pruebas.tolatino.com` pide tu correo y te manda un código antes de mostrar nada (Cloudflare Access, gratis hasta 50 personas); solo entran los
+   correos que digas, y la IP del servidor deja de responder (solo acepta lo que llega por Cloudflare). Quedan abiertas solo las rutas de los avisos
+   de Stripe, SMS y WhatsApp, que verifican su propia firma. **La alternativa:** dejarlo abierto como hoy (sin datos reales ni dinero, y sin salir en
+   Google). **Qué mirar:** al llegar el 8-0, abre `pruebas.tolatino.com` en el teléfono: debe pedirte el correo; con otro correo, no entra.
 1. **Alergias en el menú del cliente.** El panel las guarda por plato (picante, vegetariano, sin gluten…); el prototipo
    del cliente no las muestra. ¿Salen en la hoja del plato, como etiquetas, o no salen?
 2. **Pantalla para aceptar una invitación al equipo** (`/e/{código}`): no existe en el diseño.
