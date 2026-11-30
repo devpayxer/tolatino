@@ -32,6 +32,9 @@ function panelAcciones() {
   const P = {
     D, db, q1, jar, cabeceras,
     acciones: acc('acciones'), menu: acc('acciones-menu'), servicios: acc('acciones-servicios'), equipo: acc('acciones-equipo'),
+    // 30 nov (2.ª tanda, sqlsq2-…) · CUALQUIER otro archivo de acciones de la app (panel, puerta, repartidor, inscripciones…) por el mismo camino y con los MISMOS
+    // dobles de arriba (nunca uno más: el guardián consultasSinComprobar lee esta línea): P.accion('app/panel/acciones-puerta').
+    accion: (rel) => cargarApp(`apps/web/${rel}.ts`, stubs),
     // Una sesión REAL para esta persona: la misma fila y la misma huella (sha256 del token) que abre lib/cuenta.ts.
     async sesion(userId) {
       const token = crypto.randomBytes(32).toString('base64url');

@@ -8,7 +8,8 @@
 //   real cargada por ts-servidor.cjs sin el entorno de pruebas (la medida de consultas dejaría de contar las pruebas de Node); y (28 nov) la lista de las
 //   consultas que ninguna prueba ejecuta con un archivo del dinero, con una de pagos/pasarela.ts fuera de cliente(), con más (o menos) que el tope, y una
 //   prueba sqldin9b-… que deja de cargar el archivo real que cubre; y (30 nov) lo mismo del panel del negocio: un archivo de acciones del panel en la lista,
-//   una acción que deja de cargarse por el camino real, un doble de lib/panel.ts y una sqlpanel9b-… que deja de usar el cargador.
+//   una acción que deja de cargarse por el camino real, un doble de lib/panel.ts y una sqlpanel9b-… que deja de usar el cargador;
+//   y (30 nov, 2.ª tanda) lo mismo de inscripciones, novedades, puerta, autos y repartidor: un archivo de esos en la lista, un doble de más en P.accion() y una sqlsq2-… que deja de usar su cargador.
 // Necesita la base de pruebas arriba (pruebas/servir/base.sh) para los casos de sql9u: no necesita el servidor. Los del guardián no necesitan base.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { spawnSync } = require('child_process');
@@ -52,6 +53,12 @@ const casos = [
   ['pruebas/lib/panel-acciones.cjs', "const stubs = { 'next/headers': nextHeaders,", "const stubs = { '@/lib/panel': { accesoPanel: async () => ({}) }, 'next/headers': nextHeaders,", 'SIN doble de lib/panel.ts ni de lib/cuenta.ts', null, 'guardian'],
   ['pruebas/lib/panel-acciones.cjs', "  const acc = (f) =>", "  stubs['./cuenta'] = {};\n  const acc = (f) =>", 'SIN doble de lib/panel.ts ni de lib/cuenta.ts', null, 'guardian'],
   ['pruebas/e2e/sqlpanel9b-menu.cjs', "require('../lib/panel-acciones.cjs')", "require('../lib/panel-acciones-copia.cjs')", 'no usa pruebas/lib/panel-acciones.cjs', null, 'guardian'],
+  // 30 nov (2.ª tanda) · Inscripciones, Novedades, Puerta, Autos y Repartidor también en 0: un archivo de esos en la lista, el cargador general P.accion() con un doble de más
+  // (la sesión y los permisos dejarían de ser los de verdad), y las sqlsq2-… que dejan de salir de sq2-comun.cjs → panel-acciones.cjs.
+  [NE, '## Resto, por archivo\n', '## Resto, por archivo\n  apps/web/lib/autos.ts (1): 133\n', 'apps/web/lib/autos.ts (inscripciones, novedades, puerta, autos o repartidor) tiene 1 consulta(s) que ninguna prueba ejecuta', null, 'guardian'],
+  ['pruebas/lib/panel-acciones.cjs', "accion: (rel) => cargarApp(`apps/web/${rel}.ts`, stubs),", "accion: (rel) => cargarApp(`apps/web/${rel}.ts`, { ...stubs, 'apps/web/lib/cuenta.ts': { yo: async () => null } }),", 'P.accion(rel) carga cualquier acción o lib de la app con cargarApp y SOLO los dobles', null, 'guardian'],
+  ['pruebas/lib/sq2-comun.cjs', "require('./panel-acciones.cjs')", "require('./panel-acciones-copia.cjs')", 'no usa pruebas/lib/panel-acciones.cjs: las pruebas sqlsq2', null, 'guardian'],
+  ['pruebas/e2e/sqlsq2-puerta.cjs', "require('../lib/sq2-comun.cjs')", "require('../lib/sq2-comun-copia.cjs')", 'no usa pruebas/lib/sq2-comun.cjs ni P.accion', null, 'guardian'],
 ];
 const soloTextos = !!process.env.ALREVES_SOLO_TEXTOS;
 const correr = (g) => {

@@ -21414,12 +21414,15 @@ const guardianes = {
     // todavía (otro encargo la está cambiando: sale de la lista con el suyo); (2) el total de sin ejecutar es exactamente el tope de aquí: si una medida nueva
     // trae más, cada una nueva necesita su prueba; si trae menos, se baja el tope (como pruebas/consultas-fuera.json); (3) las pruebas de Node que las
     // ejecutan (sqldin9b-…) existen y cargan el archivo REAL que cubren (ts-servidor.cjs). Al revés: alreves9usql.
-    const NE = "pruebas/consultas-no-ejecutadas.txt", TOPE_NO_EJECUTADAS = 467;
+    const NE = "pruebas/consultas-no-ejecutadas.txt", TOPE_NO_EJECUTADAS = 416;
     const DINERO = ["boletos", "boletos-despues", "revision-pasarela", "suscripcion", "cobros", "evt-liquidacion", "evento-privado", "mercado", "apartados", "dinero-alertas",
       "patrocinio-evento", "viajes", "patrocinio", "planes", "pagos/pasarela"].map((f) => `apps/web/lib/${f}.ts`);
     // 30 nov · El panel del negocio (lo que el dueño cambia: menú, servicios, equipo, Tu página) también en 0: sus cuatro archivos de acciones no pueden volver
     // a la lista, y las dos pruebas sqlpanel9b-… tienen que cargar las acciones REALES por pruebas/lib/panel-acciones.cjs (sesión y permisos de verdad).
     const PANEL = ["acciones", "acciones-menu", "acciones-servicios", "acciones-equipo"].map((f) => `apps/web/app/panel/${f}.ts`);
+    // 30 nov (2.ª tanda) · Inscripciones, Novedades, Puerta (porteros), Venta de Autos y Repartidor también en 0: sus cinco archivos de lib no vuelven a la lista, y las cinco
+    // pruebas sqlsq2-… ejercen las acciones y la lib REALES por pruebas/lib/sq2-comun.cjs → panel-acciones.cjs (sesión y permisos de verdad; P.accion() con los MISMOS dobles).
+    const SQ2 = ["inscripciones", "novedades", "puerta-equipo", "autos", "repartidor"].map((f) => `apps/web/lib/${f}.ts`);
     const SQLDIN = { "sqldin9b-suscripcion": ["suscripcion"], "sqldin9b-cobros": ["cobros"], "sqldin9b-evento-privado": ["evento-privado"], "sqldin9b-mercado": ["mercado", "apartados", "dinero-alertas"],
       "sqldin9b-patrocinio": ["patrocinio-evento", "patrocinio"], "sqldin9b-viajes-planes": ["viajes", "planes"], "sqldin9b-pasarela": ["pagos/pasarela", "disputas"] };
     if (!existsSync(NE)) falla(G, NE, 0, "falta la lista de las consultas que ninguna prueba ejecuta (node pruebas/lib/consultas-medir.cjs <corridas anotadas…>)");
@@ -21436,8 +21439,9 @@ const guardianes = {
       const nCliente = ini >= 0 && fin > ini ? pas.slice(ini, fin + 1).join("\n").split(".query").length - 1 : 0;
       const pasL = [];
       for (const m of ne.matchAll(/^ {2}(apps\/web\/\S+\.ts) \((\d+)\): ([\d, ]+)/gm)) {
-        if (!DINERO.includes(m[1]) && !PANEL.includes(m[1])) continue;
+        if (!DINERO.includes(m[1]) && !PANEL.includes(m[1]) && !SQ2.includes(m[1])) continue;
         const ls = m[3].split(",").map((x) => Number(x.trim())).filter(Boolean);
+        if (SQ2.includes(m[1])) { if (ls.length) falla(G, NE, 0, `${m[1]} (inscripciones, novedades, puerta, autos o repartidor) tiene ${ls.length} consulta(s) que ninguna prueba ejecuta (líneas ${ls.join(", ")}): escribe la prueba que la recorre (como las sqlsq2-…) y vuelve a medir`); continue; }
         if (PANEL.includes(m[1])) { if (ls.length) falla(G, NE, 0, `${m[1]} (panel del negocio) tiene ${ls.length} consulta(s) que ninguna prueba ejecuta (líneas ${ls.join(", ")}): escribe la prueba que la recorre (como las sqlpanel9b-…) y vuelve a medir`); continue; }
         if (m[1] === "apps/web/lib/pagos/pasarela.ts") { pasL.push(...ls); continue; }
         if (ls.length) falla(G, NE, 0, `${m[1]} (dinero) tiene ${ls.length} consulta(s) que ninguna prueba ejecuta (líneas ${ls.join(", ")}): escribe la prueba que la recorre (como las sqldin9b-…) y vuelve a medir`);
@@ -21454,6 +21458,15 @@ const guardianes = {
       const mS = /const stubs = \{([\s\S]*?)\};/.exec(pa), clavesS = mS ? [...mS[1].matchAll(/'([^']+)':/g)].map((x) => x[1]) : null, BLANCA = ["next/headers", "apps/web/lib/db.ts", "apps/web/lib/avisos.ts", "apps/web/lib/app-nativa-comun.ts"];
       if (!/const acc = \(f\) => cargarApp\(`apps\/web\/app\/panel\/\$\{f\}\.ts`, stubs\);/.test(pa) || !clavesS || clavesS.some((k) => !BLANCA.includes(k)) || BLANCA.some((k) => !clavesS.includes(k)) || /stubs\s*\[|Object\.assign\(\s*stubs|\.\.\.\s*stubs/.test(pa.replace(mS?.[0] ?? "", "")))
         falla(G, PA, 0, `las acciones del panel se cargan con cargarApp y solo estos dobles: ${BLANCA.join(", ")} (ninguno de lib/panel.ts ni de lib/cuenta.ts, ni claves nuevas, ni stubs[…] =): la sesión y los permisos tienen que ser los de verdad (accesoPanel → yo). SIN doble de lib/panel.ts ni de lib/cuenta.ts`);
+      // 30 nov (2.ª tanda) · El cargador general de acciones (P.accion) lleva SOLO los dobles de arriba, y las cinco sqlsq2-… salen de pruebas/lib/sq2-comun.cjs (que usa panel-acciones.cjs).
+      if (!pa.includes("accion: (rel) => cargarApp(`apps/web/${rel}.ts`, stubs),")) falla(G, PA, 0, "P.accion(rel) carga cualquier acción o lib de la app con cargarApp y SOLO los dobles de la lista blanca (sin claves nuevas): la sesión y los permisos tienen que ser los de verdad");
+      const SC = "pruebas/lib/sq2-comun.cjs", sc = existsSync(SC) ? readFileSync(SC, "utf8") : "";
+      if (!sc.includes("require('./panel-acciones.cjs')") || !sc.includes("panelAcciones()")) falla(G, SC, 0, "no usa pruebas/lib/panel-acciones.cjs: las pruebas sqlsq2-… dejarían de ejercer las acciones por el camino real");
+      for (const t of ["sqlsq2-insc", "sqlsq2-novedades", "sqlsq2-puerta", "sqlsq2-autos", "sqlsq2-repartidor"]) {
+        const f = `pruebas/e2e/${t}.cjs`, c = existsSync(f) ? readFileSync(f, "utf8") : "";
+        if (!c) falla(G, f, 0, "falta: es la prueba que ejecuta consultas de inscripciones, novedades, puerta, autos o repartidor que ninguna otra ejecutaba");
+        else if (!c.includes("require('../lib/sq2-comun.cjs')") || !c.includes("P.accion(")) falla(G, f, 0, "no usa pruebas/lib/sq2-comun.cjs ni P.accion(…): sus consultas dejarían de ejecutarse por el camino real de las acciones");
+      }
       for (const t of ["sqlpanel9b-menu", "sqlpanel9b-panel"]) {
         const f = `pruebas/e2e/${t}.cjs`, c = existsSync(f) ? readFileSync(f, "utf8") : "";
         if (!c) falla(G, f, 0, "falta: es la prueba que ejecuta las consultas del panel del negocio que ninguna otra ejecutaba");
