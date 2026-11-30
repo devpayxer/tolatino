@@ -23,7 +23,7 @@ export async function cuponDe(c: Q, negocio: string, codigo: string, userId: str
   const p = (await c.query<{ id: string; off: number; min: number; uses: number; usados: number; sigue: boolean; mio: boolean }>(
     `select p.id::text, p.coupon_off_cents as off, p.coupon_min_cents as min, p.coupon_uses as uses,
             (select count(*)::int from follower_coupon_uses u where u.post_id = p.id and u.status = 'usado') as usados,
-            exists (select 1 from follows f where f.follower_user_id = $3 and f.target_kind = 'business' and f.target_id = p.business_id) as sigue,
+            exists (select 1 from follows f where f.follower_user_id = $3 and f.target_kind = 'business' and f.target_id = p.business_id and f.ended_at is null) as sigue,
             exists (select 1 from follower_coupon_uses u where u.post_id = p.id and u.user_id = $3 and u.status = 'usado') as mio
        from business_posts p
       where p.business_id = $1 and p.kind = 'cupon' and p.coupon_code = $2 and p.status = 'live' and p.hidden_at is null

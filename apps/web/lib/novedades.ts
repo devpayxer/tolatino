@@ -41,8 +41,8 @@ export type Post = {
 export async function novedadesFicha(negocio: string, userId: string | null) {
   const b = (await db().query<{ name: string; cat: string; pro: boolean; on: boolean; tel: string | null; chat: boolean; fol: boolean; seguidores: number }>(
     `select b.name, b.category_id as cat, coalesce(s.plan, 'free') = 'pro' as pro, ('nov' = any(b.modules_on) and not (b.modules_off ? 'nov')) as on, b.phone as tel, exists (select 1 from business_members m where m.business_id = b.id and m.kind = 'owner' and m.status = 'active') as chat,
-            coalesce($2::uuid is not null and exists (select 1 from follows f where f.follower_user_id = $2::uuid and f.target_kind = 'business' and f.target_id = b.id), false) as fol,
-            (select count(*)::int from follows f where f.target_kind = 'business' and f.target_id = b.id) as seguidores
+            coalesce($2::uuid is not null and exists (select 1 from follows f where f.follower_user_id = $2::uuid and f.target_kind = 'business' and f.target_id = b.id and f.ended_at is null), false) as fol,
+            (select count(*)::int from follows f where f.target_kind = 'business' and f.target_id = b.id and f.ended_at is null) as seguidores
        from businesses b left join business_stats_cache s on s.business_id = b.id where b.id = $1 and b.status = 'active'`, [negocio, userId])).rows[0];
   if (!b || !b.pro || !b.on) return null;
   const r = await db().query<{
@@ -65,12 +65,12 @@ export async function novedadesFicha(negocio: string, userId: string | null) {
                                                    where e.id = p.event_id and d.listable and d.ends_at > now() order by d.starts_at limit 1) end as ev,
             case when p.kind = 'cupon' then json_build_object('off', p.coupon_off_cents, 'min', p.coupon_min_cents,
                    'quedan', greatest(0, p.coupon_uses - (select count(*)::int from follower_coupon_uses u where u.post_id = p.id and u.status = 'usado')),
-                   'code', case when $2::uuid is not null and exists (select 1 from follows f where f.follower_user_id = $2::uuid and f.target_kind = 'business' and f.target_id = p.business_id) then p.coupon_code end,
+                   'code', case when $2::uuid is not null and exists (select 1 from follows f where f.follower_user_id = $2::uuid and f.target_kind = 'business' and f.target_id = p.business_id and f.ended_at is null) then p.coupon_code end,
                    'usado', coalesce($2::uuid is not null and exists (select 1 from follower_coupon_uses u where u.post_id = p.id and u.user_id = $2::uuid and u.status = 'usado'), false)) end as cup,
             case when p.link_kind = 'job' then (select json_build_object('href', '/n/' || p.business_id || '/empleo/' || j.id, 't', j.title) from job_postings j where j.id = p.job_id and j.business_id = p.business_id and vacante_en_vivo(j)) end as vac
        from business_posts p left join items i on i.id = p.item_id and i.removed_at is null and i.status = 'live'
       where p.business_id = $1 and post_en_vivo(p)
-        and (p.audience = 'all' or exists (select 1 from follows f where f.follower_user_id = $2::uuid and f.target_kind = 'business' and f.target_id = p.business_id))
+        and (p.audience = 'all' or exists (select 1 from follows f where f.follower_user_id = $2::uuid and f.target_kind = 'business' and f.target_id = p.business_id and f.ended_at is null))
       order by p.pinned desc, p.publish_at desc limit 50`, [negocio, userId]);
   const ids = r.rows.map((x) => x.id), enHoy = ids.length ? await quedanEnHoy(negocio) : new Map<string, number>();
   const cms = ids.length ? (await db().query<{ id: string; post: string; first_name: string | null; last_name: string | null; h: number; body: string; lang: "es" | "en"; up: number; mine: boolean; reply: string | null; propio: boolean }>(
@@ -103,7 +103,7 @@ async function visible(c: PoolClient, id: string, userId: string) {
   if (!/^\d{1,18}$/.test(id)) return null;
   return (await c.query<{ id: string; kind: Tipo; poll: string[] | null; business_id: string }>(
     `select p.id::text, p.kind, p.poll, p.business_id from business_posts p where p.id = $1::bigint and post_en_vivo(p)
-        and (p.audience = 'all' or exists (select 1 from follows f where f.follower_user_id = $2 and f.target_kind = 'business' and f.target_id = p.business_id)) for share`, [id, userId])).rows[0] ?? null;
+        and (p.audience = 'all' or exists (select 1 from follows f where f.follower_user_id = $2 and f.target_kind = 'business' and f.target_id = p.business_id and f.ended_at is null)) for share`, [id, userId])).rows[0] ?? null;
 }
 const NO_ESTA = () => no("Esta publicación ya no está.", "This post is no longer available.");
 
@@ -188,7 +188,7 @@ export async function novedadesPanel(negocio: string) {
     db().query<FilaNov>(`select ${FILA_NOV} from business_posts p join cities ci on ci.id = p.city_id where p.business_id = $1 and p.status <> 'removed'
       order by case ${ESTADO_SQL} when 'live' then 0 when 'prog' then 1 when 'adm' then 2 else 3 end, p.publish_at desc limit 100`, [negocio]),
     db().query<{ on: boolean; off: { reason: string } | null; seguidores: number }>(
-      `select 'nov' = any(modules_on) as on, modules_off->'nov' as off, (select count(*)::int from follows f where f.target_kind = 'business' and f.target_id = b.id) as seguidores from businesses b where b.id = $1`, [negocio]),
+      `select 'nov' = any(modules_on) as on, modules_off->'nov' as off, (select count(*)::int from follows f where f.target_kind = 'business' and f.target_id = b.id and f.ended_at is null) as seguidores from businesses b where b.id = $1`, [negocio]),
   ]);
   return { filas: L.rows, on: m.rows[0]?.on ?? false, pausa: m.rows[0]?.off?.reason ?? null, seguidores: m.rows[0]?.seguidores ?? 0 };
 }
@@ -480,7 +480,7 @@ export async function avisarSeguidores(negocio: string, id: string, actorId: str
     await c.query(`update business_posts set followers_notified_at = now() where id = $1::bigint`, [id]);
     const L = (await c.query<{ id: string }>(
       `select f.follower_user_id::text as id from follows f join users u on u.id = f.follower_user_id and u.status = 'active'
-        where f.target_kind = 'business' and f.target_id = $1 and f.follower_user_id <> $2::uuid and coalesce(u.notif_prefs->>(case when $3::text = 'oferta' then 'of' else 'hoy' end), '') <> 'false'
+        where f.target_kind = 'business' and f.target_id = $1 and f.ended_at is null and f.follower_user_id <> $2::uuid and coalesce(u.notif_prefs->>(case when $3::text = 'oferta' then 'of' else 'hoy' end), '') <> 'false'
           and ($3::text <> 'oferta' or not exists (select 1 from notifications n where n.user_id = f.follower_user_id and n.tpl = 'nov_oferta_seguidores' and n.created_at > now() - interval '1 day'))
         order by f.follower_user_id limit ${MAX_SEGUIDORES_AVISO}`, [negocio, actorId, p.kind])).rows.map((x) => x.id);
     return { ok: true as const, L, kind: p.kind, title: p.title, name: p.name };

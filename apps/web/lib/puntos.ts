@@ -53,11 +53,20 @@ export async function puntosDelVoto(c: Q, o: { kind: "post" | "comment"; id: str
 }
 
 /* +50 una sola vez por negocio y ciudad: a la primera recomendación de ese negocio en la ciudad (publicación o comentario) cuando junta 3
-   votos + que cuentan, de cuentas que no comparten dispositivo con quien recomendó. */
+   votos + que cuentan, de cuentas que no comparten dispositivo con quien recomendó.
+   30 nov (0264 · LAUNCH 9b «Lo que la fusión todavía no deja de contar», (4)) · La fusión de cuentas devuelve la que abrió un voto de la misma persona
+   (pts_primera_rec_revisar: su asiento inverso con motivo «fusion»). Esa vuelve a darse a la misma cuenta cuando junta 3 votos que sí cuentan (pts_sumar la
+   encadena a ese reverso); cualquier otra que ya se dio, no. Por sus índices: la que se dio (points_entries_primera_rec, sin reverso) y la cadena de quien
+   recomendó (points_entries_cadena_idx); antes leía points_entries entera. */
 async function primeraRecomendacion(c: Q, autor: string, ciudad: string, negocio: string, obj: Objetivo): Promise<number> {
   const ref: [string, string] = ["primera_rec", `${ciudad}:${negocio}`];
   await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`pts:${ref[1]}`]);
-  if ((await c.query(`select 1 from points_entries where rule_key = 'primera_rec' and ref_kind = $1 and ref_id = $2 limit 1`, ref)).rowCount) return 0;
+  const ya = (await c.query<{ dada: boolean; fusion: boolean }>(
+    `select exists (select 1 from points_entries where rule_key = 'primera_rec' and ref_kind = $1 and ref_id = $2 and reverses_id is null) as dada,
+            coalesce((select e.motive = 'reverso' and e.reason = 'fusion' from points_entries e join users u on u.id = e.user_id
+                       where e.user_id = $3::uuid and e.ref_kind = $1 and e.ref_id = $2 and e.rule_key = 'primera_rec' order by e.id desc limit 1), false) as fusion`,
+    [...ref, autor])).rows[0]!;
+  if (ya.dada && !ya.fusion) return 0;
   const p = (await c.query<{ k: string; id: string }>(
     `select k, id from (
        (select 'com_post' as k, p.id::text as id, p.created_at as at, p.id as o from com_posts p

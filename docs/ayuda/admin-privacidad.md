@@ -55,6 +55,15 @@ Audiencia: equipo. Tema: equipo._
   con su mensaje). Y en cadena, lo que una fusionada de antes de la que queda votó, reportó, ocultó o respondió mejor de la que se va **se queda en la
   fusionada**, igual que si lo hubiera hecho la que queda (y lo de la que se va con sus propias fusionadas de antes, también). Cuando otra persona
   quita su voto a algo que pasó a la que queda con la fusión, los puntos se restan en la cuenta que los recibió, una vez.
+  **Nada cuenta a la persona dos veces**: el seguimiento entre sus cuentas (la que se va seguía a la que queda, o al revés, o una fusionada de antes)
+  queda **terminado por la fusión**: la fila sigue guardada, pero ya no cuenta como seguidor ni como seguido. Lo mismo si otra persona seguía a dos
+  cuentas suyas (la sigue una vez: a la que queda) o si dos cuentas suyas seguían a la misma persona o al mismo negocio (lo sigue una vez, desde la que
+  queda); las cifras de seguidores y seguidos, las listas y los avisos lo dicen. Si dos cuentas suyas votaron lo mismo de otra persona, cuenta **un
+  solo voto**: el de la que queda (si no votó, el más viejo); el otro queda guardado sin contar y los puntos que dio se devuelven. Su «útil» a una misma
+  reseña cuenta uno. Si la **primera recomendación** (+50) de alguien se abrió con un voto que deja de contar por esto, se devuelve con su asiento en
+  el historial de puntos («Se restó · Primera recomendación»), y vuelve a darse si después junta 3 votos que sí cuentan. Después de fusionar, si la
+  cuenta que queda vota algo que su fusionada ya había votado, cuenta el suyo (el que la persona puede cambiar o quitar) y el de la fusionada deja de
+  contar. Nada se borra: todo cambia de estado.
   **El historial de sanciones sigue a la persona**: Usuarios 360° › Confianza, Colas (Reportes de usuario y de la Comunidad) y Apelaciones muestran
   también las sanciones de sus cuentas fusionadas, marcadas «de una cuenta fusionada en esta»: fusionar no reinicia la escalera. **Una sanción a la
   cuenta fusionada no se aplica**: «Esa cuenta se fusionó con la de …: sanciona la que quedó (Usuarios 360°). No se guardó nada.» (si la decisión
@@ -114,8 +123,12 @@ Audiencia: equipo. Tema: equipo._
 | Quien pidió la fusión intenta aplicarla | No puede: «Lo pediste tú: lo aplica otra persona del equipo.» |
 | Fusionar una cuenta del equipo | No se puede: primero se le quita el rol en Sistema › Equipo. |
 | Fusionar una cuenta que comentó en la Comunidad o se anotó en la lista de acceso anticipado | Sus comentarios pasan a la otra cuenta, en la misma publicación y el mismo hilo. Su lugar en la lista también, con su número de Fundador y la insignia; si la otra cuenta ya estaba en la lista, se queda con el suyo y el de la fusionada no se mueve. |
-| La cuenta que se va seguía a la que queda, o a alguien con quien la que queda tiene un bloqueo (de cualquiera de las dos) | Ese seguimiento se queda en la fusionada: nadie se sigue a sí mismo ni sigue a alguien con quien hay un bloqueo. La fusionada sigue contando como seguidora; la que queda nunca se sigue a sí misma. |
-| Otras personas seguían a la cuenta que se va | Pasan a seguir a la que queda, sin que tengan que hacer nada. Si ya la seguían, si tienen un bloqueo con ella, o si son la misma cuenta que queda u otra cuenta fusionada, siguen a la fusionada tal cual (nada se borra). Privacidad lo cuenta en lo movido y en lo que se quedó. |
+| La cuenta que se va seguía a la que queda, o a alguien con quien la que queda tiene un bloqueo (de cualquiera de las dos) | Ese seguimiento se queda en la fusionada: nadie se sigue a sí mismo ni sigue a alguien con quien hay un bloqueo. El que había entre las dos cuentas (en cualquier sentido, también con una fusionada de antes) queda además terminado por la fusión: guardado, pero ya no cuenta como seguidor ni como seguido. |
+| Otras personas seguían a la cuenta que se va | Pasan a seguir a la que queda, sin que tengan que hacer nada. Si ya la seguían, si tienen un bloqueo con ella, o si son la misma cuenta que queda u otra cuenta fusionada, siguen a la fusionada tal cual (nada se borra). Privacidad lo cuenta en lo movido y en lo que se quedó. Quien ya seguía a la que queda la sigue una vez: su seguimiento a la fusionada queda terminado por la fusión y deja de contar. |
+| Las dos cuentas seguían a la misma persona o al mismo negocio | La persona lo sigue una vez, desde la cuenta que queda: el de la fusionada queda terminado (guardado, sin contar). Esa persona o ese negocio tiene un seguidor menos. |
+| Las dos cuentas votaron lo mismo de otra persona, o marcaron «útil» la misma reseña | Cuenta uno: el voto de la que queda (si no votó, el más viejo). El otro queda guardado sin contar y los puntos que dio se devuelven. El «útil» cuenta una vez por persona. |
+| Después de fusionar, la cuenta que queda vota algo que su fusionada ya había votado | Cuenta el suyo y el de la fusionada deja de contar, con sus puntos devueltos: la persona lo puede cambiar o quitar desde su cuenta. Si lo quita, ya no tiene voto ahí. |
+| La «primera recomendación» (+50) se abrió con un voto que deja de contar por la fusión | Se devuelve con su asiento en el historial de puntos («Se restó · Primera recomendación»). Si después junta 3 votos que sí cuentan, vuelve a darse. Si se abrió con 3 votos de otras personas, se queda. |
 | La cuenta que se va votó publicaciones o comentarios de la que queda, o marcó «útil» una reseña suya | Los votos quedan guardados pero dejan de contar (es la misma persona) y los puntos que dieron se revierten; el «útil» deja de contar en esa reseña. Lo que votó de otras personas sigue contando. |
 | La cuenta que se va le dejó una reseña a un negocio de la que queda | Se queda publicada en la fusionada y abre sola un reporte «Conflicto de interés» en Colas › Reportes de contenido, que dice «To'Latino (automático)» (no el nombre de quien aplicó la fusión). Ahí se decide si se oculta (con o sin sanción). |
 | Quien aplicó la fusión reporta cosas ese día | El reporte automático de la fusión no le cuenta en su cupo de reportes del día ni sale en su archivo de «Descargar mis datos»: no es suyo. Va a nombre de la cuenta fusionada, así que quien aplicó la fusión ve esa reseña como cualquier otra y la puede reportar aparte. (Los de antes del 29 nov iban a su nombre: esa reseña le sale «Reportada».) |
@@ -175,8 +188,11 @@ Audiencia: equipo. Tema: equipo._
   de esa cuenta fusionada, y se borra con su cuenta a los 30 días. Mientras tanto sigue publicado en la fusionada; si la persona lo pide, el equipo lo
   oculta desde Moderación.
 - **¿Por qué bajó la cifra de una publicación (o el «útil» de una reseña) al fusionar?** Porque tenía un voto (o un «útil») de la cuenta que se fue,
-  o de la que quedó si era de la fusionada: era la misma persona votándose a sí misma. El voto queda guardado pero ya no cuenta, y los puntos que dio
-  se revirtieron.
+  o de la que quedó si era de la fusionada: era la misma persona votándose a sí misma. O porque las dos cuentas la habían votado: cuenta un voto por
+  persona. El voto queda guardado pero ya no cuenta, y los puntos que dio se revirtieron.
+- **¿Por qué bajaron los seguidores (o los seguidos) al fusionar?** Porque la persona se contaba dos veces: sus dos cuentas se seguían, alguien seguía
+  a las dos, o las dos seguían a la misma persona o negocio. Cada seguimiento doble queda terminado por la fusión (guardado, sin contar) y la cifra
+  cuenta a la persona una vez.
 - **¿Por qué el reporte de conflicto de interés dice «To'Latino (automático)»?** Porque lo abrió la fusión sola, no una persona. Queda anotado quién
   aplicó la fusión (en la fusión misma), pero el reporte no le cuenta como suyo: va a nombre de la cuenta fusionada, que ya no entra.
 - **¿Por qué el barrido del almacén no borra lo que dice «sin explicar»?** Porque ninguna fila dice qué es: podría ser algo que todavía se usa (una
@@ -243,6 +259,16 @@ Audiencia: equipo. Tema: equipo._
   account**, just as if the remaining account had done it (and so does what the account that goes away did with its own earlier merged accounts).
   When someone else removes their vote on something the merge moved to the remaining account, the points are taken back once, from the account that
   received them.
+  **Nothing counts the person twice**: a follow between their accounts (the account that goes away followed the one that stays, or the other way
+  around, or an earlier merged account) is **ended by the merge**: the row stays stored but no longer counts as a follower or as following. The same if
+  someone else followed two of their accounts (they follow the person once: the remaining account) or if two of their accounts followed the same
+  person or business (followed once, from the remaining account); follower and following counts, lists and notifications reflect it. If two of their
+  accounts voted on the same thing of someone else, **only one vote counts**: the remaining account's (if it did not vote, the oldest); the other stays
+  stored without counting and the points it gave are returned. Their "helpful" on the same review counts once. If someone's **first recommendation**
+  (+50) was unlocked by a vote that stops counting because of this, it is returned with its entry in the points history ("Taken back · First
+  recommendation"), and it is given again if it later gets 3 votes that do count. After the merge, if the remaining account votes on something its
+  merged account had already voted on, its own vote counts (the one the person can change or remove) and the merged account's stops counting. Nothing
+  is deleted: everything changes state.
   **The sanction history follows the person**: Users 360° › Trust, Queues (User and Community reports) and Appeals also show the sanctions of
   their merged accounts, marked "from an account merged into this one": merging does not reset the ladder. **A sanction on the merged account is not
   applied**: «Esa cuenta se fusionó con la de …: sanciona la que quedó (Usuarios 360°). No se guardó nada.» (that account was merged into …'s:
@@ -302,8 +328,12 @@ Audiencia: equipo. Tema: equipo._
 | The requester tries to apply the merge | They cannot: "You requested it: another team member applies it." |
 | Merging a team account | Not allowed: first remove their role in System › Team. |
 | Merging an account that commented in the Community or joined the early access list | Their comments move to the other account, on the same post and in the same thread. Their spot on the list moves too, with its Founder number and badge; if the other account was already on the list, it keeps its own and the merged one's does not move. |
-| The account that goes away followed the one that stays, or someone the one that stays has a block with (set by either) | That follow stays on the merged account: nobody follows themselves or someone they have a block with. The merged account still counts as a follower; the remaining one never follows itself. |
-| Other people followed the account that goes away | They now follow the remaining one, without doing anything. If they already followed it, have a block with it, or are the remaining account itself or another merged account, they keep following the merged one as is (nothing is deleted). Privacy counts them in what moved and what stayed. |
+| The account that goes away followed the one that stays, or someone the one that stays has a block with (set by either) | That follow stays on the merged account: nobody follows themselves or someone they have a block with. The one between the two accounts (either way, also with an earlier merged account) is also ended by the merge: stored, but it no longer counts as a follower or as following. |
+| Other people followed the account that goes away | They now follow the remaining one, without doing anything. If they already followed it, have a block with it, or are the remaining account itself or another merged account, they keep following the merged one as is (nothing is deleted). Privacy counts them in what moved and what stayed. Someone who already followed the remaining account follows the person once: their follow of the merged account is ended by the merge and stops counting. |
+| Both accounts followed the same person or business | The person follows it once, from the remaining account: the merged account's follow is ended (stored, not counted). That person or business has one follower less. |
+| Both accounts voted on the same thing of someone else, or marked the same review "helpful" | One counts: the remaining account's vote (if it did not vote, the oldest). The other stays stored without counting and the points it gave are returned. "Helpful" counts once per person. |
+| After the merge, the remaining account votes on something its merged account had already voted on | Its own vote counts and the merged account's stops counting, with its points returned: the person can change or remove it from their account. If they remove it, they no longer have a vote there. |
+| The "first recommendation" (+50) was unlocked by a vote that stops counting because of the merge | It is returned with its entry in the points history ("Taken back · First recommendation"). If it later gets 3 votes that do count, it is given again. If it was unlocked by 3 votes from other people, it stays. |
 | The account that goes away voted on posts or comments of the one that stays, or marked one of its reviews "helpful" | The votes stay stored but stop counting (it is the same person) and the points they gave are reversed; the "helpful" stops counting on that review. What it voted of other people still counts. |
 | The account that goes away left a review on a business of the one that stays | It stays published on the merged account and opens a "Conflict of interest" report on its own in Queues › Content reports, shown as "To'Latino (automatic)" (not the name of whoever applied the merge). That is where it is decided whether to hide it (with or without a sanction). |
 | Whoever applied the merge reports things that day | The merge's automatic report does not count toward their daily report limit and does not go into their "Download my data" file: it is not theirs. It is filed under the merged account, so whoever applied the merge sees that review like any other and can report it separately. (Those from before Nov 29 were filed under them: that review shows as "Reported" to them.) |
@@ -363,8 +393,11 @@ Audiencia: equipo. Tema: equipo._
   account's folder, and it is deleted with their account after 30 days. Meanwhile it stays published on the merged account; if the person asks, the
   team hides it from Moderation.
 - **Why did a post's score (or a review's "helpful") go down when merging?** Because it had a vote (or a "helpful") from the account that went away,
-  or from the remaining one if it was on the merged account: it was the same person voting for themselves. The vote stays stored but no longer
-  counts, and the points it gave were reversed.
+  or from the remaining one if it was on the merged account: it was the same person voting for themselves. Or because both accounts had voted on it:
+  one vote counts per person. The vote stays stored but no longer counts, and the points it gave were reversed.
+- **Why did followers (or following) go down when merging?** Because the person was counted twice: their two accounts followed each other, someone
+  followed both, or both followed the same person or business. Each double follow is ended by the merge (stored, not counted) and the count counts the
+  person once.
 - **Why does the conflict of interest report say "To'Latino (automatic)"?** Because the merge opened it on its own, not a person. Who applied the
   merge is recorded (in the merge itself), but the report does not count as theirs: it is filed under the merged account, which can no longer sign in.
 - **Why doesn't the storage sweep delete what it calls "unexplained"?** Because no row says what it is: it could be something still in use (an

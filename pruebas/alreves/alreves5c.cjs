@@ -9,7 +9,7 @@ const casos = [
   [G, C, "or (ub.user_id = ${persona} and ub.target_user_id = ${viewer})))`;", "or (ub.user_id = ${viewer} and ub.target_user_id = ${persona})))`;"], // fragmento de un solo sentido
   [G, V, "  and ${sinBloqueo(`${u}.id`, viewer)}`;", "  and true`;"], // perfil · listas · sugerencias
   [G, V, "      where u.id = $2 and ${VISIBLE(\"u\", \"$1\")}`, [viewer, quien])).rows[0];", "      where u.id = $2`, [viewer, quien])).rows[0];"], // perfil
-  [G, V, "      where f.follower_user_id = $1 and f.target_kind = 'user' and ${VISIBLE(\"u\", \"$1\")}", "      where f.follower_user_id = $1 and f.target_kind = 'user'"], // Siguiendo
+  [G, V, "      where f.follower_user_id = $1 and f.target_kind = 'user' and f.ended_at is null and ${VISIBLE(\"u\", \"$1\")}", "      where f.follower_user_id = $1 and f.target_kind = 'user' and f.ended_at is null"], // Siguiendo (30 nov, 0264: sin los seguimientos que terminó una fusión)
   [G, V, "\"p.publish_at <= now()\", sinBloqueos(\"p.author_user_id\", \"$1\"),", "\"p.publish_at <= now()\","], // publicaciones del perfil
   [G, MV, "      where u.id = $2 and ${sinBloqueo(\"u.id\", \"$1\")}`, [viewer, otro])).rows[0] ?? null;", "      where u.id = $2`, [viewer, otro])).rows[0] ?? null;"], // mensajes: la otra persona
   [G, MV, "t.last_at is not null and t.closed_at is null and ${sinBloqueo(`t.${otro}_user_id`, \"$1\")}", "t.last_at is not null"], // lista de mensajes

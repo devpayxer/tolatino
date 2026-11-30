@@ -64,6 +64,7 @@ nov 2026. Audiencia: vecino. Tema: comunidad._
 | Creas tu cuenta desde un pedido o una cita | Terminas en tu nombre y sigues con el pedido; la bienvenida la haces al entrar a la Comunidad. |
 | Abres el perfil de alguien que te bloqueó (o que no existe) | «No encontramos a este vecino» (lo mismo en los dos casos). |
 | Abres el perfil de alguien que bloqueaste | «Bloqueaste a {nombre}» con **Desbloquear**. |
+| Tus dos cuentas se seguían, o seguían a la misma persona o negocio, y To'Latino las juntó | Ese seguimiento doble deja de contar (queda guardado): sigues una vez, desde esta cuenta, y nadie te cuenta dos veces como seguidor. |
 | Sigues, bloqueas o silencias a tu otra cuenta (la que To'Latino juntó con esta) | «Esa es tu otra cuenta, la que To'Latino juntó con esta: no se sigue.» (o «…: no se bloquea.» / «…: no se silencia.»). Es tu misma persona; no se guarda nada. |
 | Le escribes a alguien que no te sigue | «Solo le escribes a quien te sigue.» y no hay caja para escribir. |
 | Escribes un teléfono en un mensaje | «Por seguridad, sin teléfonos en los mensajes.»; no se envía. |
@@ -162,6 +163,7 @@ nov 2026. Audiencia: vecino. Tema: comunidad._
 | You create your account from an order or an appointment | You end on your name and continue with the order; you do the welcome when you enter the Community. |
 | You open the profile of someone who blocked you (or who does not exist) | «We could not find this neighbor» (the same in both cases). |
 | You open the profile of someone you blocked | «You blocked {name}» with **Unblock**. |
+| Your two accounts followed each other, or followed the same person or business, and To'Latino merged them | That double follow stops counting (it stays stored): you follow once, from this account, and nobody counts you twice as a follower. |
 | You follow, block or mute your other account (the one To'Latino merged into this one) | «That's your other account, the one To'Latino merged into this one: you can't follow it.» (or «…: you can't block it.» / «…: you can't mute it.»). It is you; nothing is saved. |
 | You write to someone who does not follow you | «You can only message people who follow you.» and there is no box to write in. |
 | You type a phone number in a message | «For your safety, no phone numbers in messages.»; it is not sent. |

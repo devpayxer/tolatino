@@ -201,7 +201,7 @@ export async function hoyAdmin(s: Staff) {
             greatest(1, ceil(extract(epoch from least(p.publish_at + interval '24 hours', coalesce(p.ends_at, 'infinity'::timestamptz)) - now()) / 3600))::int as quedan,
             post_en_hoy(p) as "enHoy", p.hoy_off_reason as off, to_char(p.hoy_off_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as "offAt",
             coalesce(nullif(trim(coalesce(o.first_name, '') || ' ' || left(coalesce(o.last_name, ''), 1)), ''), null) as "offBy", p.city_id,
-            (select count(*)::int from follows f where f.target_kind = 'business' and f.target_id = p.business_id) as seguidores
+            (select count(*)::int from follows f where f.target_kind = 'business' and f.target_id = p.business_id and f.ended_at is null) as seguidores
        from business_posts p join businesses b on b.id = p.business_id left join users u on u.id = p.created_by left join users o on o.id = p.hoy_off_by
       where p.status = 'live' and p.publish_at > now() - interval '24 hours' and p.publish_at <= now() and (cardinality($1::text[]) = 0 or p.city_id = any($1::text[]))
         and (post_en_hoy(p) or p.hoy_off_at is not null)

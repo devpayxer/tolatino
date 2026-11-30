@@ -174,7 +174,7 @@ export async function muro(viewer: string, ciudad: string, punto: Punto, f: Filt
   const v: unknown[] = [viewer], w: string[] = ["p.status = 'visible'", "p.publish_at <= now()", sinBloqueos("p.author_user_id", "$1"),
     "not exists (select 1 from com_hidden_for h where h.user_id = $1 and h.target_kind = 'post' and h.target_id = p.id)"];
   const centro = f.dist ? centroSQL(punto) : null;
-  if (f.tab === "sig") w.push("p.author_user_id in (select f.target_id::uuid from follows f where f.follower_user_id = $1 and f.target_kind = 'user')");
+  if (f.tab === "sig") w.push("p.author_user_id in (select f.target_id::uuid from follows f where f.follower_user_id = $1 and f.target_kind = 'user' and f.ended_at is null)");
   else { v.push(ciudad); w.push(`p.city_id = $${v.length}`); }
   if (f.kind) { v.push(f.kind); w.push(`p.kind = $${v.length}`); }
   // 9b-3 · El radio no va al WHERE: con él, Postgres creía que quedaban pocas y juntaba y ordenaba todas las del radio (93 ms con 100 mil

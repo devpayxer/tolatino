@@ -8,7 +8,8 @@ const M8 = 'packages/db/migrations/0098_hilo_votos_encuestas.sql', MV = archivoU
 const casos = [
   ['votoUnico', 'packages/db/migrations/0097_comunidad_base.sql', '  primary key (target_kind, target_id, user_id)\n);', '  id bigint\n);'],
   ['votoUnico', MV, "if autor = new.user_id then raise exception 'lo propio no se vota'; end if;", ''],
-  ['votoUnico', MV, "new.counted := not exists (select 1 from com_votes o where o.target_kind = new.target_kind and o.target_id = new.target_id and o.device = new.device and o.user_id <> new.user_id);", 'new.counted := true;'],
+  // 30 nov (0264) · la regla del mismo dispositivo no mira a las otras cuentas de la misma persona (su primera condición): el defecto, sobre la regla entera.
+  ['votoUnico', MV, "new.counted := not exists (select 1 from com_votes o where cuenta_que_queda(o.user_id) <> rv\n                                 and o.target_kind = new.target_kind and o.target_id = new.target_id and o.device = new.device and o.user_id <> new.user_id);", 'new.counted := true;'],
   ['votoUnico', M8, "  if tg_op in ('UPDATE', 'DELETE') and old.counted then", "  if tg_op in ('UPDATE', 'DELETE') then"],
   ['votoUnico', H, '    if (t.autor === userId) return no("Lo tuyo lo votan los demás.", "Others vote on your posts.");\n', ''],
   ['votoUnico', 'apps/web/app/admin/acciones-comunidad.ts', '"use server";', '"use server";\nconst q = `insert into com_votes (target_kind, target_id, user_id, v) values ($1, $2, $3, 1)`;'],

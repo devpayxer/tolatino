@@ -4132,6 +4132,10 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       fusión y `com_perfil_recalcular` al final): follows 26 ms · 151 ms · 342 ms; com_posts 182 ms · 593 ms · 1,57 s (lineal: lo que cuesta es
       `com_posts_antes`, que rehace la ubicación y el índice de búsqueda de cada publicación); el recálculo de las dos cuentas, 13 ms con 9 000 de cada
       una. Sigue abierto: `fusion-cuenta` de `scripts/carga` con la base de 1 M (no corrido) y fijar el presupuesto.
+      **Medido con la 0264 (30 nov, Opus):** una persona con 4 500 dobles (3 000 seguidores y 3 000 seguidos de D, la mitad también de H; 3 000 votos de D y 1
+      500 de H a lo mismo; 1 000 «útil»), con las cifras de las tablas al día: la fusión de antes ~0,6 s, con lo que deja de contar 2,6–3,8 s (detalle en
+      «Lo que la fusión todavía no deja de contar»). Dos vecinos sin nada doble no pasan por esos pasos (cada uno lee lo de la fusionada por su índice y
+      termina). Sigue sin correr `fusion-cuenta` a escala 1.
 - [ ] **→ 9b** · **Seguridad · Lo que queda de bloqueos y sanciones al fusionar (29 nov, Opus, tras la revisión de Fable):** los bloqueos y silencios de
       la cuenta que se va ya pasan a la que queda en los dos sentidos. Queda: (1) **una sanción no pasa**: `fusionar` solo rechazaba una cuenta borrada
       o fusionada; una cuenta silenciada, suspendida o baneada se podía fusionar en una limpia y su contenido seguía publicado desde ella.
@@ -4179,7 +4183,7 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       su cuenta, pero sigue publicado con el nombre de la fusionada y la persona no lo puede editar, borrar ni ver desde su cuenta. Necesita una
       pantalla nueva en Mi cuenta («Lo de tu otra cuenta»): no existe en el sistema de diseño ni en el prototipo; no se inventó. Hoy el equipo lo
       oculta desde Moderación si la persona lo pide (la ayuda lo dice). Decidir la pantalla.
-- [ ] **→ 9b** · **Lo que la fusión todavía no deja de contar (29 nov, Opus, al cerrar la fusión):** (1) El seguimiento entre las dos cuentas (la que
+- [x] **→ 9b** · **Lo que la fusión todavía no deja de contar (29 nov, Opus, al cerrar la fusión):** (1) El seguimiento entre las dos cuentas (la que
       se va seguía a la que queda, o al revés) se queda y sigue sumando un seguidor (o un seguido) a la que queda: borrarlo sería «dejar de
       seguir» (un borrado) y no contarlo desde las cifras rompería los contadores por fila (follows_comunidad) cuando la purga borre esa fila.
       DECISIÓN TOMADA en REVISION (lo más seguro y reversible: se queda y cuenta). Arreglo real: un estado en follows. (2) La misma persona votó dos
@@ -4189,6 +4193,57 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       esa reseña (reviews_utiles ya no lo cuenta; el recálculo de la fusión mira solo las marcas de la que se va directa). (4) Si el voto de la que se va ayudó a abrir la «primera recomendación» (+50) de la
       que queda, esos 50 no se revierten. (5) Lo que la fusionada tenía por su teléfono de antes (códigos de entrada, SMS) no lo alcanza la purga de
       la que queda (fusionar vacía su teléfono); lo saca la retención (7 días los códigos, retener_sms_dias los SMS).
+      _hecho (30 nov, Opus):_ (1)–(4) con la migración **0264** (`0264_fusion_una_persona_una_vez.sql`), lo más seguro y reversible: nada se borra, lo que
+      contaba a la persona dos veces cambia de estado (DECISIÓN TOMADA en REVISION «Fusionar cuentas: una persona, una vez»; la de «lo que era entre ellas…»
+      pasa a hecha con su texto). (1) `follows.ended_at` / `ended_reason = 'fusion'` (check «not valid»): el seguimiento entre cuentas de la persona (en
+      cualquier sentido, también con una fusionada de antes) queda terminado y no cuenta. **La misma clase, buscada aparte** («¿dónde más cuenta dos veces a la
+      persona?»): un tercero que seguía a dos cuentas suyas la sigue una vez (a la que queda; si no la sigue, a la primera) y lo que dos cuentas suyas seguían
+      (una persona o un negocio) lo sigue una vez (desde la que queda): antes el tercero contaba dos seguidos y el negocio dos seguidores. `follows_fin_antes`
+      (nace vivo; termina solo si es de la misma persona o doble, mirado en la fila por la llave de follows; nunca vuelve); `follows_comunidad` y
+      `com_perfil_recalcular` no cuentan lo terminado, y la purga (que borra las filas de la persona) sigue cuadrando: borrar una terminada no resta. Las 29
+      lecturas de follows de la app leen `ended_at is null` (listas y «sigues» de Mi cuenta, perfiles, sugeridos, el muro «Siguiendo», los seguidores de
+      un negocio en Novedades, Hoy y Contenido, sus avisos, el cupón para seguidores, la traducción, la copia al juntar negocios, la red de seguidores de
+      Moderación y Usuarios 360°); el guardián lo exige en cada consulta nueva. (2) Un voto por persona: `persona_una_vez` deja contando uno de los votos de
+      la persona a lo mismo de un tercero (el de la que queda; si no votó, el más viejo) y los otros `counted = false` con sus puntos devueltos en la persona
+      del autor; `com_votes_antes` lo deja (otra cuenta de la persona votó lo mismo, por la llave de com_votes) y la regla del mismo dispositivo no mira a la
+      persona; `com_votar`: un voto NUEVO de la que queda a lo que su fusionada ya votó cuenta y deja sin contar el de la fusionada (con sus puntos
+      devueltos), así la persona lo puede cambiar o quitar (lo que la REVISION de la 0246 dejaba en LAUNCH: «volver a votar después de fusionar»); «útil»:
+      `reviews_utiles` cuenta una marca por persona. (3) Lo de la 0254 ya lo cerraba (com_votos_fusion y _vuelta con toda la persona; el «útil» de toda la
+      cadena, recalculado al fusionar): comprobado en fusion9b (2b, E5 → D5, G5 → H5); lo nuevo de (1), (2) y (4) mira también la persona entera
+      (`sus_cuentas` de la que queda; `persona_de`, plpgsql, por fila). (4) `pts_primera_rec_revisar`: la +50 que abrió un voto que deja de contar por ser de
+      la misma persona se devuelve con su asiento inverso (motivo `fusion`; el libro sigue siendo solo inserción) si sin él no junta 3 que cuentan y con él
+      sí; la llaman `com_votos_fusion`, `com_votos_fusion_vuelta` (redefinidas enteras, lo de la 0254 igual) y `persona_una_vez`. `lib/puntos.ts ›
+      primeraRecomendacion` la vuelve a dar a esa cuenta cuando junta 3 votos que cuentan (encadenada a su reverso; cualquier otra ya dada, no) y lee por
+      índices (antes recorría points_entries: Seq Scan). `users_fusionada_una_vez`: `persona_una_vez` corre en el mismo update que cierra la cuenta (también
+      con la fusión de la app anterior) y recalcula ahí las cifras de cada cuenta de la persona (`fusionar` ya no lo hace aparte). Relleno de una vez para
+      las personas que ya tenían cuentas juntadas. Guardián `fusionSigueALaPersona` (9) y `fusionSinFilasImposibles` / `votoUnico` al día; al revés
+      `alreves9bfusion` (casos nuevos de guardián y de la base, uno por regla; los que mutaban follows_comunidad, com_perfil_recalcular, com_votes_antes,
+      com_votos_fusion, _vuelta y reviews_utiles apuntan ahora a su última definición, `archivoUltimaFn`), `alreves5b`, `alreves5c`, `alreves9n21`; fusion9b
+      (183 comprobaciones) con los cuatro casos y sus cifras antes y después, en cadena, con `votar` real y la primera recomendación que vuelve. Ayuda
+      (ES/EN): admin-privacidad, comunidad-vecinos-seguir-bloquear-y-mensajes, comunidad-comentar-votar-y-encuestas, resenas y comunidad-puntos-rangos-y-tabla.
+      **Medido** (base local, en una transacción que se deshace, con las cifras de las tablas al día): una persona con D de 3 000 seguidores y 3 000 seguidos
+      y H con la mitad de cada uno, 3 000 votos de D y 1 500 de H a lo mismo y 1 000 «útil»: la fusión de antes ~0,6 s; con la 0264, 2,6–3,8 s (los 4 500 dobles
+      que deja de contar: ~0,3 s los seguimientos, ~1 s los votos con sus disparadores, ~0,5 s sus puntos). Con «= any» por fila (la primera versión) eran
+      16–24 s: el plan podía leer todos los seguimientos o votos de cada cuenta por cada fila; ahora cada «existe» de los disparadores va por la llave entera,
+      una búsqueda por cuenta de la persona. «Útil» de una reseña con 5 000 marcas: 5,8 ms (antes 3,8). `com_votar` sin cuentas juntadas: 1,38 ms por voto
+      (antes 1,46). Lo que queda, en «Fusión 0264: lo que queda», abajo.
+- [ ] **→ 9b** · **Fusión 0264: lo que queda (30 nov, Opus; sube sin esto):** (1) **El «útil» de la fusionada en la reseña de un tercero no se puede quitar**:
+      si la que queda no la marcó, cuenta la de la fusionada (una por persona) y la persona no la quita desde su cuenta (su marca entra y sale; la de la
+      fusionada sigue). Con los votos sí se puede (un voto nuevo deja sin contar el de la fusionada y después se quita). Decidir: que quitar «útil» quite
+      también la de su fusionada (hoy quitar una marca la borra: sería borrar la de la otra cuenta) o un estado en review_helpful (como counted en los
+      votos). (2) **Candados**: `persona_una_vez` toma los `pts:<autor>` de terceros (en orden de autor) después de los de la persona (`com_votos_fusion`) y
+      los perfiles de los terceros (en orden de cuenta) antes de recalcular los de la persona: dos fusiones a la vez de personas que se votaron o se siguen
+      entre sí, o un «seguir» que cruza en ese momento, pueden tomarlos en otro orden; Postgres corta una con 40P01 (nada a medias; esa fusión se reintenta).
+      (3) **Durante el despliegue**, la app anterior lee follows sin `ended_at is null` (cuenta los terminados en «sigues», los seguidores de un negocio y
+      sus listas en vivo) y su primeraRecomendacion no vuelve a dar la +50 devuelta; su fusión recalcula las cifras antes de cerrar la cuenta (sin efecto:
+      el disparador recalcula después). (4) **Funciones de la base que leen follows sin el estado** (los mensajes solo de quien te sigue, 0187; lo que ve
+      quien sigue a un negocio en Novedades, 0028/0178): un seguimiento terminado siempre tiene una cuenta fusionada en una punta (que no entra ni escribe),
+      así que no cambian nada hoy; si un día una fila terminada tuviera dos cuentas vivas, filtrarlas también. (5) `account_merges` no anota cuántos
+      seguimientos, votos y «útil» dejaron de contar (el estado está en cada fila; la auditoría de Cambios sensibles, en `acciones-colas.ts`, de otro
+      encargo, tampoco). (6) **Medir en el CI** `alreves9bfusion` (casos nuevos) y regenerar `pruebas/reparto-alreves.json` (no se edita a mano); y la
+      medida de la fusión arriba es con las cifras al día: en una base con las cifras de las tablas viejas (p. ej. una transacción que inserta miles de filas
+      sin analyze), la consulta de una vez de `persona_una_vez` puede elegir otro plan (medido así: 15–23 s); `fusion-cuenta` de `scripts/carga` a escala 1
+      sigue sin correr (línea «La fusión con lo que se queda, sin medir a escala»).
 - [x] **→ 9b** · **Consultas que comparan una llave convertida a texto (sin índice) (29 nov):** `decidirRepUsr`, el borrado de `decidirCambio` y otras
       consultas leían con `<col>::text = $N`: convertir la columna a texto tapa el índice de la llave primaria y Postgres recorre la tabla entera (a 1M
       de filas, cientos de ms por consulta y un candado más largo). _hecho (29 nov, Sonnet):_ 22 comparaciones en 12 archivos pasan a `col = $N::uuid` o
