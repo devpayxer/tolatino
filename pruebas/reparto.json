@@ -1,6 +1,6 @@
 {
  "nota": "Generado por scripts/ci/repartir.mjs (no se edita a mano). Lo usa pruebas/correr.mjs --parte i/n cuando n coincide; guardián repartoAsignado.",
- "fuente": "regenerado el 29 nov sin rebalancear: las de antes conservan su parte y su duración (corrida 45923655073 de main, f74c8bb); asigna fusion9b (duración medida en local, 1 s) y huerf9b (medida en local, 1,2 s); asigna revcopia9b (30 nov, medida en local con el corredor, 12 s)",
+ "fuente": "regenerado el 29 nov sin rebalancear: las de antes conservan su parte y su duración (corrida 45923655073 de main, f74c8bb); asigna fusion9b (duración medida en local, 1 s) y huerf9b (medida en local, 1,2 s); asigna revcopia9b (30 nov, medida en local con el corredor, 12 s); asigna sqlpanel9b-menu y sqlpanel9b-panel (30 nov, medidas en local, 5 s)",
  "dinamicos": [
   "compa7d"
  ],
@@ -151,6 +151,8 @@
    "huerf9b",
    "nota9u",
    "rsv9t",
+   "sqlpanel9b-menu",
+   "sqlpanel9b-panel",
    "vec9m",
    "ciudad3",
    "pat002",
@@ -525,6 +527,8 @@
   "sqldin9b-patrocinio": 2,
   "sqldin9b-suscripcion": 1,
   "sqldin9b-viajes-planes": 3,
+  "sqlpanel9b-menu": 5,
+  "sqlpanel9b-panel": 5,
   "sub9t": 2,
   "sub9t2": 28,
   "toque9t": 20,

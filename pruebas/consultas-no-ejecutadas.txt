@@ -1,15 +1,16 @@
-consultas anotadas por la corrida: 6430 textos distintos (de 6 archivo(s))
+consultas anotadas por la corrida: 6483 textos distintos (de 7 archivo(s))
+(AJUSTADO A MANO el 30 nov: totales y denominadores de la medida del 28 nov, sin regenerar con la regresión entera; el código tiene hoy más sitios)
 sitios .query del código: 6271 · de datos con texto conocido: 5724 · armados en ejecución (sin texto fijo): 220 · que no son de datos o de Postgres: 327
-de los 5724 sitios con texto conocido, la corrida ejecutó 5201 (91 %) y NO ejecutó 523; por textos: 5249 de 5875
-NO ejecutadas del Super Admin: 232 de 523
+de los 5724 sitios con texto conocido, la corrida ejecutó 5257 (92 %) y NO ejecutó 467; por textos: 5305 de 5875
+NO ejecutadas del Super Admin: 230 de 467
 
 ## Super Admin (consulta no ejecutada → pantallas del admin que la usan)
   apps/web/app/admin/acciones-analitica.ts (2): 51, 57  →  admin
   apps/web/app/admin/acciones-catalogo.ts (2): 486, 490  →  admin
-  apps/web/app/admin/acciones-colas.ts (19): 57, 82, 110, 126, 129, 147, 148, 161, 232, 271, 272, 417, 423, 456, 458, 598, 628, 635, 893  →  admin
+  apps/web/app/admin/acciones-colas.ts (18): 57, 82, 110, 126, 129, 147, 148, 161, 232, 271, 417, 423, 456, 458, 598, 628, 635, 893  →  admin
   apps/web/app/admin/acciones-confianza.ts (8): 68, 214, 217, 235, 237, 238, 253, 256  →  admin
   apps/web/app/admin/acciones-gam.ts (9): 87, 90, 171, 174, 193, 196, 273, 295, 334  →  admin
-  apps/web/app/admin/acciones-negocios.ts (23): 114, 142, 145, 146, 147, 148, 168, 170, 174, 175, 178, 179, 194, 197, 200, 210, 222, 268, 503, 507, 519, 536, 564  →  admin
+  apps/web/app/admin/acciones-negocios.ts (22): 114, 142, 145, 146, 147, 148, 168, 170, 174, 175, 178, 179, 194, 197, 210, 222, 268, 503, 507, 519, 536, 564  →  admin
   apps/web/app/admin/acciones-notif.ts (2): 52, 60  →  admin
   apps/web/app/admin/acciones-usuarios.ts (4): 98, 124, 135, 151  →  admin
   apps/web/app/admin/acciones.ts (6): 28, 46, 48, 50, 51, 90  →  admin
@@ -63,16 +64,12 @@ NO ejecutadas del Super Admin: 232 de 523
   apps/web/app/api/negocio/video/route.ts (1): 66
   apps/web/app/api/salud/route.ts (2): 26, 41
   apps/web/app/api/stripe/webhook/route.ts (3): 33, 63, 75
-  apps/web/app/panel/acciones-equipo.ts (6): 85, 88, 111, 125, 183, 184
   apps/web/app/panel/acciones-fiesta.ts (1): 34
   apps/web/app/panel/acciones-mensajes.ts (1): 46
-  apps/web/app/panel/acciones-menu.ts (26): 99, 159, 171, 181, 185, 194, 213, 248, 257, 265, 269, 277, 279, 281, 283, 302, 303, 306, 307, 325, 335, 336, 351, 356, 357, 358
   apps/web/app/panel/acciones-oficios.ts (2): 62, 105
   apps/web/app/panel/acciones-pedidos.ts (1): 71
   apps/web/app/panel/acciones-reservas.ts (1): 54
   apps/web/app/panel/acciones-retail.ts (1): 123
-  apps/web/app/panel/acciones-servicios.ts (6): 67, 124, 131, 138, 151, 176
-  apps/web/app/panel/acciones.ts (16): 33, 114, 135, 196, 200, 203, 227, 229, 284, 285, 302, 303, 366, 368, 370, 372
   apps/web/lib/autos.ts (8): 133, 135, 190, 248, 284, 289, 363, 365
   apps/web/lib/ayuda-cita.ts (1): 255
   apps/web/lib/ayuda-estafa.ts (4): 30, 34, 65, 82

@@ -7,7 +7,8 @@
 //   (`F_PED[f]`: se preparan todos sus valores) · en una consulta con un comentario entre el paréntesis y el texto; y del guardián: una consulta nueva armada con push/join, un número de la lista aceptada que ya no es, y la db.ts
 //   real cargada por ts-servidor.cjs sin el entorno de pruebas (la medida de consultas dejaría de contar las pruebas de Node); y (28 nov) la lista de las
 //   consultas que ninguna prueba ejecuta con un archivo del dinero, con una de pagos/pasarela.ts fuera de cliente(), con más (o menos) que el tope, y una
-//   prueba sqldin9b-… que deja de cargar el archivo real que cubre.
+//   prueba sqldin9b-… que deja de cargar el archivo real que cubre; y (30 nov) lo mismo del panel del negocio: un archivo de acciones del panel en la lista,
+//   una acción que deja de cargarse por el camino real, un doble de lib/panel.ts y una sqlpanel9b-… que deja de usar el cargador.
 // Necesita la base de pruebas arriba (pruebas/servir/base.sh) para los casos de sql9u: no necesita el servidor. Los del guardián no necesitan base.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { spawnSync } = require('child_process');
@@ -43,6 +44,14 @@ const casos = [
   [NE, `NO ejecutó ${NTOT};`, `NO ejecutó ${NTOT + 1};`, `la medida trae ${NTOT + 1} consultas que ninguna prueba ejecuta y el tope es ${NTOT}`, null, 'guardian'],
   [NE, `NO ejecutó ${NTOT};`, `NO ejecutó ${NTOT - 1};`, `baja TOPE_NO_EJECUTADAS a ${NTOT - 1}`, null, 'guardian'],
   ['pruebas/e2e/sqldin9b-viajes-planes.cjs', "cargar('apps/web/lib/viajes.ts'", "cargar('apps/web/lib/viajes-copia.ts'", 'no carga el archivo REAL apps/web/lib/viajes.ts', null, 'guardian'],
+  // 30 nov · El panel del negocio también en 0: un archivo de acciones del panel en la lista, las acciones que dejan de cargarse por el camino real, un doble de
+  // lib/panel.ts (la sesión y los permisos dejarían de ser los de verdad) y una sqlpanel9b-… que deja de usar el cargador.
+  [NE, '## Resto, por archivo\n', '## Resto, por archivo\n  apps/web/app/panel/acciones-menu.ts (1): 99\n', 'apps/web/app/panel/acciones-menu.ts (panel del negocio) tiene 1 consulta(s) que ninguna prueba ejecuta', null, 'guardian'],
+  ['pruebas/lib/panel-acciones.cjs', "equipo: acc('acciones-equipo')", "equipo: acc('acciones-equipo-copia')", 'no carga la acción REAL apps/web/app/panel/acciones-equipo.ts', null, 'guardian'],
+  ['pruebas/lib/panel-acciones.cjs', "'apps/web/lib/avisos.ts': av,", "'apps/web/lib/avisos.ts': av, 'apps/web/lib/panel.ts': { accesoPanel: async () => null },", 'SIN doble de lib/panel.ts ni de lib/cuenta.ts', null, 'guardian'],
+  ['pruebas/lib/panel-acciones.cjs', "const stubs = { 'next/headers': nextHeaders,", "const stubs = { '@/lib/panel': { accesoPanel: async () => ({}) }, 'next/headers': nextHeaders,", 'SIN doble de lib/panel.ts ni de lib/cuenta.ts', null, 'guardian'],
+  ['pruebas/lib/panel-acciones.cjs', "  const acc = (f) =>", "  stubs['./cuenta'] = {};\n  const acc = (f) =>", 'SIN doble de lib/panel.ts ni de lib/cuenta.ts', null, 'guardian'],
+  ['pruebas/e2e/sqlpanel9b-menu.cjs', "require('../lib/panel-acciones.cjs')", "require('../lib/panel-acciones-copia.cjs')", 'no usa pruebas/lib/panel-acciones.cjs', null, 'guardian'],
 ];
 const soloTextos = !!process.env.ALREVES_SOLO_TEXTOS;
 const correr = (g) => {
