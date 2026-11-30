@@ -20,6 +20,13 @@ _Actualizado: 28 nov 2026 (noche: ver el primer punto de «Estado»). Antes: 28 
   `claude/*` viejas siguen existiendo pero no se usan.
 
 ## Estado
+- **30 nov (madrugada) · `main` = `pruebas` = 43bead3 (guardianes), servido y en verde (corrida 46337296474); 0256 en verde (46326911359).**
+  Guardianes (Sonnet, revisados por Opus, con su segunda ronda): `llaveSinTexto`, `sinTextoEnLlave`, `avisoPorReferenciaConIndice` y
+  `plazoUnaVezPorConsulta` cazan las formas que dejaron las revisiones de la 0252/0255/0257 (varchar/char, `is distinct from`, `like`, concatenación,
+  nombres por archivo, la consulta a su nivel); nuevo `funcionConCuerpoEnDolares`. En segunda ronda tras su revisión, sin subir aún: **0258** (Opus;
+  Fable pidió cerrar también Cambios sensibles/Reclamos, sanciones de repartidor y devoluciones propias), **Colas por ids** (Sonnet; Opus: misma
+  salida en 8 500 combinaciones, 21 → 5 ms; falta su guardián y el script de comparación) y **fotos: ocultar y publicar a la vez** (Opus, 0259;
+  Fable cazó que una copia hermana quitada a mano dejaba servida la foto oculta: se arregla antes de subir).
 - **29 nov (noche, 2) · `main` = `pruebas` = 077c4f8 (0257 + herramientas), servido; subiendo 0256.** **0256** (Opus, revisado por Fable +
   su arreglo): tras fusionar dos cuentas, la persona ya no puede seguir, bloquear, silenciar, marcar «me sirvió» o «útil» en lo de su otra cuenta
   (mensajes ES/EN), la fusión en cadena no le copia bloqueos consigo misma y los puntos de un voto que un tercero quita se revierten en la cuenta
