@@ -14225,6 +14225,11 @@ const guardianes = {
      contenido UNA vez, materializado, por sha256 (sin «order by id desc limit 1» ni «exists» sobre photo_reviews: con un contenido que mucha gente sube,
      la llave hacia atrás o la tabla entera, 208 ms); la fila reportada por su llave. Sus índices: photo_reviews (media_id, id), (sha256, id), y
      media_deletions (url).
+     30 nov (0261, LAUNCH 9b «Fotos: la lectura por contenido de `bloqueo` sin tope») · Lo del contenido lee SOLO lo que bloqueo usa (PRED_BLOQUEO: de
+     una persona, todo; de las capas 1, 2 y 3, sus rechazos y sus «ocultar»), con ese predicado en la CTE (exacto, tras sus dos condiciones de siempre)
+     y el índice parcial photo_reviews (sha256, id) con el MISMO predicado (sin él el plan no lo puede usar). Los «publicar» de los modelos (uno por
+     subida de un contenido aprobado) y lo de la memoria (uno por cada vez que se vuelve a subir uno rechazado) ya no se leen: con 1 M de cada uno,
+     cifras en la 0261.
      30 nov (LAUNCH «Fotos: memoria() a escala») · Y la memoria por contenido de CADA subida (lib/fotos-revision.ts › memoria): por su índice parcial
      photo_reviews_memoria_idx (0262), en su orden y con el contenido como subconsulta; ninguna consulta de la app lee photo_reviews por sha256 con
      «order by id desc» (con 1 M de «rechazar» de la memoria para un contenido, la llave hacia atrás: 1–2,4 s por subida; ahora 0,06 ms). */
@@ -14262,7 +14267,12 @@ const guardianes = {
     if (!bqi.includes("where media_id = any($1::uuid[] || array(select d.media_id from media_deletions d where d.url = $3 and d.media_id is not null))")
       || !/`with v as materialized \(\s*select id, media_id, capa, decision from photo_reviews\s+where sha256 = any\(\$2::text\[\]\)/.test(bqi)
       || (bqs.match(/\bsha256\b/g) ?? []).length !== 1 || (bqs.match(/\bfrom photo_reviews\b/g) ?? []).length !== 2 || !/from media m where m\.id = v\.media_id\)/.test(bqs))
-      falla(G, FRC, 0, "bloqueo lee lo propio con «media_id = any ($1 || array(select … from media_deletions …))» (photo_reviews_foto_idx) y lo del contenido UNA vez, materializado, por sha256 (photo_reviews_contenido_idx): sin «order by id desc limit 1» ni «exists» sobre photo_reviews por sha256, que con un contenido que mucha gente sube recorren la tabla; la fila reportada, por su llave");
+      falla(G, FRC, 0, "bloqueo lee lo propio con «media_id = any ($1 || array(select … from media_deletions …))» (photo_reviews_foto_idx) y lo del contenido UNA vez, materializado, por sha256 (photo_reviews_bloqueo_idx, 0261): sin «order by id desc limit 1» ni «exists» sobre photo_reviews por sha256, que con un contenido que mucha gente sube recorren la tabla; la fila reportada, por su llave");
+    // 30 nov (0261) · Lo del contenido, SOLO lo que bloqueo usa: su «where» entero, palabra por palabra (sus dos condiciones de siempre y PRED_BLOQUEO).
+    const PRED_BLOQUEO = "capa = 'persona' or (capa in ('c1', 'c2', 'c3') and decision in ('rechazar', 'ocultar'))";
+    const cteW = (/`with v as materialized \(\s*select id, media_id, capa, decision from photo_reviews\s+where ([\s\S]*?)\)\n\s*select \(select decision from photo_reviews\b/.exec(bqs) ?? [])[1]?.replace(/\s+/g, " ").trim();
+    if (cteW !== `sha256 = any($2::text[]) and capa in ('persona', 'c1', 'c2', 'c3') and decision in ('publicar', 'rechazar', 'ocultar') and (${PRED_BLOQUEO})`)
+      falla(G, FRC, 0, `bloqueo lee del contenido SOLO lo que usa: la CTE con «and (${PRED_BLOQUEO})» tras sus dos condiciones (y nada más), que es el predicado de photo_reviews_bloqueo_idx (0261): sin él lee todos los «publicar» de los modelos (uno por subida de un contenido aprobado: 1 M de veredictos); con otro, el plan no usa el índice o cambia lo que decide${cteW ? ` (hoy: «${cteW.slice(0, 160)}»)` : ""}`);
 
     for (const [que, t, re] of [["las traducciones", pc, /t\.target_kind = 'com_post' and t\.target_id = any \(array\(select p\.id from com_posts p where p\.author_user_id = \$1::uuid\)\)/],
       ["las fotos de sus publicaciones", pc, /owner_kind = 'com_post' and owner_id = any \(array\(select p\.id::text from com_posts p where p\.author_user_id = \$1::uuid\)\)/],
@@ -14283,6 +14293,8 @@ const guardianes = {
       || !prx.some((i) => i.metodo === "btree" && i.cols[0] === "sha256" && i.cols[1] === "id" && (i.pred === null || i.pred === "sha256 is not null"))
       || !(idx.get("media_deletions") ?? []).some((i) => i.metodo === "btree" && i.pred === null && i.cols[0] === "url"))
       falla(G, DM, 0, "photo_reviews (media_id, id) y (sha256, id), y media_deletions (url): lo decidido de una foto (bloqueo) los lee al restaurar y al sacar una copia de revisión");
+    if (!prx.some((i) => i.metodo === "btree" && i.cols.length === 2 && i.cols[0] === "sha256" && i.cols[1] === "id" && i.pred === PRED_BLOQUEO))
+      falla(G, DM, 0, `photo_reviews: ningún índice btree (sha256, id) «where ${PRED_BLOQUEO}» (0261): lo del contenido de bloqueo lo lee por ese índice parcial; sin él (u otro predicado, que la CTE no implica) recorre todos los veredictos de ese contenido`);
     // 30 nov (LAUNCH «Fotos: memoria() a escala») · La memoria por contenido (fotos-revision.ts › memoria, en CADA subida y en cada retenida del barrido):
     // SOLO por photo_reviews_memoria_idx (0262: (sha256, id) con los veredictos que cuentan; el «where» de la consulta lo implica: mismas listas, mismo
     // orden), en su orden («order by sha256, id desc» con un rango, que la llave no da), con el contenido como subconsulta (el plan no lo estima: el índice
@@ -15513,7 +15525,7 @@ const guardianes = {
     const iPr = bq.indexOf('if (rechazada(r.propia)) return "propia";'), iPe = bq.indexOf('if (r.persona !== null) { if (rechazada(r.persona)) return "persona"; }'),
       iMo = bq.indexOf('else if (r.modelo) return "modelo";'), iC3 = bq.indexOf('return r.c3 ? "c3" : null;');
     if (!bq || !c.includes('type Bloqueo = "propia" | "persona" | "modelo" | "c3";')
-      || !bq.includes("where sha256 = any($2::text[]) and capa in ('persona', 'c1', 'c2', 'c3') and decision in ('publicar', 'rechazar', 'ocultar'))")
+      || !bq.includes("where sha256 = any($2::text[]) and capa in ('persona', 'c1', 'c2', 'c3') and decision in ('publicar', 'rechazar', 'ocultar')\n")
       || !bq.includes("where media_id = any($1::uuid[] || array(select d.media_id from media_deletions d where d.url = $3 and d.media_id is not null))")
       || !bq.includes("and decision in ('publicar', 'rechazar', 'ocultar') order by id desc limit 1) as propia,")
       || !bq.includes("(select decision from v where capa = 'persona' order by id desc limit 1) as persona,")
@@ -21440,12 +21452,15 @@ const guardianes = {
     // todavía (otro encargo la está cambiando: sale de la lista con el suyo); (2) el total de sin ejecutar es exactamente el tope de aquí: si una medida nueva
     // trae más, cada una nueva necesita su prueba; si trae menos, se baja el tope (como pruebas/consultas-fuera.json); (3) las pruebas de Node que las
     // ejecutan (sqldin9b-…) existen y cargan el archivo REAL que cubren (ts-servidor.cjs). Al revés: alreves9usql.
-    const NE = "pruebas/consultas-no-ejecutadas.txt", TOPE_NO_EJECUTADAS = 467;
+    const NE = "pruebas/consultas-no-ejecutadas.txt", TOPE_NO_EJECUTADAS = 416;
     const DINERO = ["boletos", "boletos-despues", "revision-pasarela", "suscripcion", "cobros", "evt-liquidacion", "evento-privado", "mercado", "apartados", "dinero-alertas",
       "patrocinio-evento", "viajes", "patrocinio", "planes", "pagos/pasarela"].map((f) => `apps/web/lib/${f}.ts`);
     // 30 nov · El panel del negocio (lo que el dueño cambia: menú, servicios, equipo, Tu página) también en 0: sus cuatro archivos de acciones no pueden volver
     // a la lista, y las dos pruebas sqlpanel9b-… tienen que cargar las acciones REALES por pruebas/lib/panel-acciones.cjs (sesión y permisos de verdad).
     const PANEL = ["acciones", "acciones-menu", "acciones-servicios", "acciones-equipo"].map((f) => `apps/web/app/panel/${f}.ts`);
+    // 30 nov (2.ª tanda) · Inscripciones, Novedades, Puerta (porteros), Venta de Autos y Repartidor también en 0: sus cinco archivos de lib no vuelven a la lista, y las cinco
+    // pruebas sqlsq2-… ejercen las acciones y la lib REALES por pruebas/lib/sq2-comun.cjs → panel-acciones.cjs (sesión y permisos de verdad; P.accion() con los MISMOS dobles).
+    const SQ2 = ["inscripciones", "novedades", "puerta-equipo", "autos", "repartidor"].map((f) => `apps/web/lib/${f}.ts`);
     const SQLDIN = { "sqldin9b-suscripcion": ["suscripcion"], "sqldin9b-cobros": ["cobros"], "sqldin9b-evento-privado": ["evento-privado"], "sqldin9b-mercado": ["mercado", "apartados", "dinero-alertas"],
       "sqldin9b-patrocinio": ["patrocinio-evento", "patrocinio"], "sqldin9b-viajes-planes": ["viajes", "planes"], "sqldin9b-pasarela": ["pagos/pasarela", "disputas"] };
     if (!existsSync(NE)) falla(G, NE, 0, "falta la lista de las consultas que ninguna prueba ejecuta (node pruebas/lib/consultas-medir.cjs <corridas anotadas…>)");
@@ -21462,8 +21477,9 @@ const guardianes = {
       const nCliente = ini >= 0 && fin > ini ? pas.slice(ini, fin + 1).join("\n").split(".query").length - 1 : 0;
       const pasL = [];
       for (const m of ne.matchAll(/^ {2}(apps\/web\/\S+\.ts) \((\d+)\): ([\d, ]+)/gm)) {
-        if (!DINERO.includes(m[1]) && !PANEL.includes(m[1])) continue;
+        if (!DINERO.includes(m[1]) && !PANEL.includes(m[1]) && !SQ2.includes(m[1])) continue;
         const ls = m[3].split(",").map((x) => Number(x.trim())).filter(Boolean);
+        if (SQ2.includes(m[1])) { if (ls.length) falla(G, NE, 0, `${m[1]} (inscripciones, novedades, puerta, autos o repartidor) tiene ${ls.length} consulta(s) que ninguna prueba ejecuta (líneas ${ls.join(", ")}): escribe la prueba que la recorre (como las sqlsq2-…) y vuelve a medir`); continue; }
         if (PANEL.includes(m[1])) { if (ls.length) falla(G, NE, 0, `${m[1]} (panel del negocio) tiene ${ls.length} consulta(s) que ninguna prueba ejecuta (líneas ${ls.join(", ")}): escribe la prueba que la recorre (como las sqlpanel9b-…) y vuelve a medir`); continue; }
         if (m[1] === "apps/web/lib/pagos/pasarela.ts") { pasL.push(...ls); continue; }
         if (ls.length) falla(G, NE, 0, `${m[1]} (dinero) tiene ${ls.length} consulta(s) que ninguna prueba ejecuta (líneas ${ls.join(", ")}): escribe la prueba que la recorre (como las sqldin9b-…) y vuelve a medir`);
@@ -21480,6 +21496,26 @@ const guardianes = {
       const mS = /const stubs = \{([\s\S]*?)\};/.exec(pa), clavesS = mS ? [...mS[1].matchAll(/'([^']+)':/g)].map((x) => x[1]) : null, BLANCA = ["next/headers", "apps/web/lib/db.ts", "apps/web/lib/avisos.ts", "apps/web/lib/app-nativa-comun.ts"];
       if (!/const acc = \(f\) => cargarApp\(`apps\/web\/app\/panel\/\$\{f\}\.ts`, stubs\);/.test(pa) || !clavesS || clavesS.some((k) => !BLANCA.includes(k)) || BLANCA.some((k) => !clavesS.includes(k)) || /stubs\s*\[|Object\.assign\(\s*stubs|\.\.\.\s*stubs/.test(pa.replace(mS?.[0] ?? "", "")))
         falla(G, PA, 0, `las acciones del panel se cargan con cargarApp y solo estos dobles: ${BLANCA.join(", ")} (ninguno de lib/panel.ts ni de lib/cuenta.ts, ni claves nuevas, ni stubs[…] =): la sesión y los permisos tienen que ser los de verdad (accesoPanel → yo). SIN doble de lib/panel.ts ni de lib/cuenta.ts`);
+      // 30 nov (2.ª tanda) · El cargador general de acciones (P.accion) lleva SOLO los dobles de arriba, y las cinco sqlsq2-… salen de pruebas/lib/sq2-comun.cjs (que usa panel-acciones.cjs).
+      if (!pa.includes("accion: (rel) => cargarApp(`apps/web/${rel}.ts`, stubs),")) falla(G, PA, 0, "P.accion(rel) carga cualquier acción o lib de la app con cargarApp y SOLO los dobles de la lista blanca (sin claves nuevas): la sesión y los permisos tienen que ser los de verdad");
+      const SC = "pruebas/lib/sq2-comun.cjs", sc = existsSync(SC) ? readFileSync(SC, "utf8") : "";
+      if (!sc.includes("require('./panel-acciones.cjs')") || !sc.includes("panelAcciones()")) falla(G, SC, 0, "no usa pruebas/lib/panel-acciones.cjs: las pruebas sqlsq2-… dejarían de ejercer las acciones por el camino real");
+      // Los avisos reales de panel-acciones.cjs: solo el SMS de mentira (y la base, el entorno y el rótulo de la app); lib/cifrado.ts va REAL (el teléfono de phone_messages se cifra y la huella de «baja de SMS» es la de verdad).
+      const iAv = pa.indexOf("const av = cargarApp('apps/web/lib/avisos.ts'"), trozoAv = iAv < 0 ? "" : pa.slice(iAv, pa.indexOf("\n  //", iAv)), clavesAv = [...trozoAv.matchAll(/'([^']+)':/g)].map((x) => x[1]);
+      if (iAv < 0 || clavesAv.some((k) => !["apps/web/lib/db.ts", "apps/web/lib/app-nativa-comun.ts", "apps/web/lib/sms.ts", "apps/web/lib/entorno.ts"].includes(k))) falla(G, PA, 0, "los avisos de panel-acciones.cjs (lib/avisos.ts real) llevan solo estos dobles: db, app-nativa-comun, sms y entorno; ninguno de lib/cifrado.ts (el teléfono se guardaría en claro y la huella de baja de SMS no sería la real)");
+      // Las pruebas sqlsq2-… y sqlpanel9b-… cargan SOLO por P.accion()/panelAcciones(): ningún cargarApp( propio, y cargar( solo de lo que está en la lista blanca (módulos puros sin dobles).
+      const CARGAR_OK = ["apps/web/lib/autos-comun.ts"];
+      for (const f of readdirSync("pruebas/e2e").filter((x) => /^(sqlsq2|sqlpanel9b)-.*\.cjs$/.test(x))) {
+        const c = readFileSync(`pruebas/e2e/${f}`, "utf8").split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n");
+        if (/\bcargarApp\(/.test(c)) falla(G, `pruebas/e2e/${f}`, 0, "usa cargarApp( propio: las acciones y la lib se cargan solo por P.accion() de pruebas/lib/panel-acciones.cjs (con los dobles de la lista blanca)");
+        for (const m of c.matchAll(/\bcargar\(\s*['"]([^'"]+)['"]/g)) if (!CARGAR_OK.includes(m[1])) falla(G, `pruebas/e2e/${f}`, 0, `usa cargar('${m[1]}') fuera de la lista blanca: solo ${CARGAR_OK.join(", ")} (un módulo puro) o P.accion()`);
+        if (/\bcargar\(\s*[^'"\s]/.test(c)) falla(G, `pruebas/e2e/${f}`, 0, "usa cargar( con una ruta que no es un texto fijo: no se puede comprobar la lista blanca");
+      }
+      for (const t of ["sqlsq2-insc", "sqlsq2-novedades", "sqlsq2-puerta", "sqlsq2-autos", "sqlsq2-repartidor"]) {
+        const f = `pruebas/e2e/${t}.cjs`, c = existsSync(f) ? readFileSync(f, "utf8") : "";
+        if (!c) falla(G, f, 0, "falta: es la prueba que ejecuta consultas de inscripciones, novedades, puerta, autos o repartidor que ninguna otra ejecutaba");
+        else if (!c.includes("require('../lib/sq2-comun.cjs')") || !c.includes("P.accion(")) falla(G, f, 0, "no usa pruebas/lib/sq2-comun.cjs ni P.accion(…): sus consultas dejarían de ejecutarse por el camino real de las acciones");
+      }
       for (const t of ["sqlpanel9b-menu", "sqlpanel9b-panel"]) {
         const f = `pruebas/e2e/${t}.cjs`, c = existsSync(f) ? readFileSync(f, "utf8") : "";
         if (!c) falla(G, f, 0, "falta: es la prueba que ejecuta las consultas del panel del negocio que ninguna otra ejecutaba");

@@ -1,0 +1,140 @@
+// 2.ª tanda de «Consultas que ninguna prueba ejecuta» (30 nov, Sonnet) · lib/autos.ts (Venta de Autos): las 8 consultas que ninguna prueba ejecutaba (la medida de
+// pruebas/lib/consultas-medir.cjs), por el camino REAL de cada acción (app/panel/acciones-autos.ts: accesoPanel(«cat») y yo() de verdad, sesión real; sin servidor) y
+// su EFECTO en la base:
+//   1. Editar un vehículo que ya está (VIN con su dígito, año, precio, descripción): el ítem y la ficha del vehículo cambian y el total en la puerta se rehace; uno que ya no está,
+//      uno de otro negocio o un VIN repetido se rechazan.
+//   2. «Carros en el lote» y el cargo del dealer se corrigen solos al recalcular: un cargo que pasó el tope de PA baja al tope; un lote menor que los carros a la vista sube a ellos.
+//   3. Estado: vender baja «Carros en el lote»; volver al lote lo sube; con el mismo VIN ya en el inventario (otro carro vivo) no vuelve.
+//   4. Tu herramienta · precio de un carro: el total en la puerta (impuesto, placas, cargo) se rehace con la misma fórmula y se borran los pagos de ejemplo viejos; un vendido o un precio
+//      mal puesto se rechazan.
+//   5. Permisos: sin sesión, de otro sitio, sin la parte «cat» y el dueño de otro negocio: nada cambia.
+// Precondiciones propias (corre dos veces seguidas): su dueño, su negocio y sus vehículos nuevos en cada corrida (VIN nuevo cada vez).
+// Uso: node pruebas/e2e/sqlsq2-autos.cjs   (la base y DATABASE_URL, como las demás: $PRUEBAS_SECRETOS). Cada comprobación escribe «✓ …» o «✗ …» (pruebas/lib/sq2-comun.cjs › ok) y el total al final.
+const { arnes } = require('../lib/sq2-comun.cjs');
+const { cargar } = require('../lib/ts-servidor.cjs');
+
+(async () => {
+  const H = arnes(), { P, q1, db, ok, igual, noOk, sinAcceso, n1, filas } = H;
+  const A = P.accion('app/panel/acciones-autos');
+  const C = cargar('apps/web/lib/autos-comun.ts');
+  // Un VIN válido (17 caracteres, dígito verificador) del año `anio`: la 10.ª letra la da el ciclo de 30 años de la propia lib.
+  const LET = 'ABCDEFGHJKLMNPRSTVWXY123456789';
+  const vin = (anio) => {
+    const serie = String(Math.floor(Math.random() * 1e6)).padStart(6, '0'), base = `1HGCM8260${LET[(((anio - 1980) % 30) + 30) % 30]}A${serie}`;
+    for (const d of '0123456789X') { const v = base.slice(0, 8) + d + base.slice(9); if (C.vinValido(v) && C.anioCoincide(v, anio)) return v; }
+    throw new Error('no armé un VIN válido');
+  };
+  const carro = (v, o = {}) => ({ vin: v, year: 2015, make: 'Honda', model: 'Civic', trim: 'LX', body: 'carro', miles: 82000, hours: null, trans: 'automatica', fuel: 'gasolina', drive: 'fwd', title: 'limpio', history: false, historySrc: '',
+    inspeccion: false, warranty: 'como_esta', wMonths: null, wMiles: null, street: true, cdl: false, price: 1500000, desc: { es: 'Un solo dueño', en: 'One owner' }, fotos: [], ...o });
+  try {
+    const dueno = await H.persona('Duena'), otro = await H.persona('Otro'), sinCat = await H.persona('SinCat');
+    const N = await H.negocio('NEG-DEALER', dueno, null, 'pro'), B = N.id, N2 = await H.negocio('NEG-DEALER', otro, null, 'pro'), B2 = N2.id;
+    await P.equipoCon(B, sinCat, ['evt'], 'Sin catálogo');
+    const ds = async () => q1(`select doc_fee_cents, lot_total from dealer_settings where business_id = $1`, [B]);
+    const car = async (id) => q1(`select v.status, v.vin, v.price_cents, v.tax_cents, v.tags_cents, v.doc_fee_cents, v.otd_cents, v.est_payment_cents, i.price_cents as ip, i.name->>'es' as nombre, i.descr->>'es' as d, i.updated_at > now() - interval '1 minute' as fresco
+      from vehicle_listings v join items i on i.id = v.item_id where v.item_id = $1::bigint`, [id]);
+    await P.sesion(dueno);
+
+    console.log('1 · Editar un vehículo que ya está');
+    const v1 = vin(2015), v2 = vin(2016), v3 = vin(2017);
+    const c1 = await A.autosGuardar(B, 'new', carro(v1)), c2 = await A.autosGuardar(B, 'new', carro(v2, { year: 2016, model: 'Accord', price: 1800000 })), c3 = await A.autosGuardar(B, 'new', carro(v3, { year: 2017, model: 'Fit', price: 1200000 }));
+    ok(c1.ok && c2.ok && c3.ok && c1.id && c2.id && c3.id, `crear tres vehículos (${v1}, ${v2}, ${v3})`);
+    igual((await car(c1.id)).price_cents, 1500000, 'el primero cuesta $15,000');
+    const e1 = await A.autosGuardar(B, c1.id, carro(v1, { price: 1650000, model: 'Civic EX', desc: { es: 'Dos llaves', en: 'Two keys' } }));
+    ok(e1.ok && e1.id === c1.id, 'editar el primero (precio, modelo y descripción)');
+    const a1 = await car(c1.id);
+    igual([a1.price_cents, a1.ip, a1.nombre, a1.d], [1650000, 1650000, '2015 Honda Civic EX LX', 'Dos llaves'], 'el ítem y la ficha tienen el precio, el nombre y la descripción nuevos');
+    igual(a1.otd_cents, 1650000 + a1.tax_cents + a1.tags_cents + a1.doc_fee_cents, 'el total en la puerta es precio + impuesto + placas + cargo (la misma fórmula)');
+    igual(await n1(`select count(*)::int as n from vehicle_listings where business_id = $1`, [B]), 3, 'editar no crea otro vehículo');
+    ok(await n1(`select count(*)::int as n from audit_entries where target_id = $1 and action = 'autos.carro.editar'`, [B]) === 1, 'la auditoría anota «editar»');
+    noOk(await A.autosGuardar(B, '999999999', carro(v1)), 'editar uno que ya no está');
+    noOk(await A.autosGuardar(B, c1.id, carro(v2)), 'poner a este carro el VIN de otro del inventario');
+    igual((await car(c1.id)).vin, v1, 'el VIN no cambió');
+    noOk(await A.autosGuardar(B, c1.id, carro(v1, { price: 5 })), 'un precio que no es de dólares');
+    igual((await car(c1.id)).price_cents, 1650000, 'el precio no cambió');
+    // El carro de otro negocio: ni se ve ni se edita.
+    await P.sinSesion(); await P.sesion(otro);
+    const o1 = await A.autosGuardar(B2, 'new', carro(vin(2014), { year: 2014 }));
+    ok(o1.ok, 'el otro dueño crea el suyo');
+    noOk(await A.autosGuardar(B2, c1.id, carro(v1, { price: 100000 })), 'el otro dueño no edita un carro de este negocio (por su sitio: «ya no está»)');
+    noOk(await A.autosGuardar(B, c1.id, carro(v1, { price: 100000 })), 'ni entrando con el id de este negocio (no es miembro)');
+    igual((await car(c1.id)).price_cents, 1650000, 'el precio sigue igual');
+    await P.sinSesion(); await P.sesion(dueno);
+
+    console.log('2 · El cargo y «Carros en el lote» se corrigen al recalcular');
+    const tope = Number((await q1(`select cfg_int('dealer_doc_fee_cap_cents') as v`)).v);
+    await db.query(`update dealer_settings set doc_fee_cents = $2, lot_total = 0 where business_id = $1`, [B, tope]);
+    // El tope de PA baja (Configuración): el cargo guardado ya lo pasa. Se pone por la base y se restaura al final.
+    const antes = await q1(`select value::text as v from platform_config where key = 'dealer_doc_fee_cap_cents'`);
+    await db.query(`insert into platform_config (key, value) values ('dealer_doc_fee_cap_cents', to_jsonb($1::int)) on conflict (key) do update set value = excluded.value`, [tope - 10000]);
+    try {
+      ok((await A.autosHerramienta(B, { trade: true })).ok, 'un toque cualquiera en Tu herramienta recalcula todo');
+      const d = await ds();
+      igual(d.doc_fee_cents, tope - 10000, 'el cargo del dealer que pasaba el tope de PA baja al tope nuevo');
+      igual(d.lot_total, 3, '«Carros en el lote» sube a los 3 que están a la vista (nunca menos)');
+      igual((await car(c1.id)).doc_fee_cents, tope - 10000, 'y cada carro lleva el cargo corregido');
+    } finally {
+      if (antes) await db.query(`update platform_config set value = $1::jsonb where key = 'dealer_doc_fee_cap_cents'`, [antes.v]);
+      else await db.query(`delete from platform_config where key = 'dealer_doc_fee_cap_cents'`);
+    }
+
+    console.log('3 · Estado: vender y volver al lote');
+    ok((await A.autosEstado(B, c2.id, 'sold')).ok, 'marcar el segundo como vendido');
+    igual([(await car(c2.id)).status, (await ds()).lot_total], ['sold', 2], 'queda vendido y «Carros en el lote» baja a 2');
+    ok((await A.autosEstado(B, c3.id, 'sold')).ok && (await ds()).lot_total === 1, 'vender el tercero: el lote baja a 1');
+    ok((await A.autosEstado(B, c3.id, 'lot')).ok, 'volver el tercero al lote (no hay otro con su VIN)');
+    igual([(await car(c3.id)).status, (await ds()).lot_total], ['lot', 2], 'está en el lote y «Carros en el lote» sube a 2');
+    // Con el mismo VIN ya en el inventario (otro carro vivo), el vendido no vuelve.
+    const c4 = await A.autosGuardar(B, 'new', carro(v2, { year: 2016, model: 'Accord', price: 1700000 }));
+    ok(c4.ok, 'otro vehículo con el VIN del vendido (se permite: el otro está vendido)');
+    noOk(await A.autosEstado(B, c2.id, 'lot'), 'el vendido no vuelve al lote: ese VIN ya está en el inventario');
+    igual((await car(c2.id)).status, 'sold', 'sigue vendido');
+    noOk(await A.autosEstado(B, c2.id, 'raro'), 'un estado que no existe');
+    noOk(await A.autosEstado(B, '999999999', 'lot'), 'un vehículo que no existe');
+    ok(await n1(`select count(*)::int as n from audit_entries where target_id = $1 and action = 'autos.carro.estado'`, [B]) === 3, 'la auditoría anota los tres cambios de estado');
+
+    console.log('4 · Tu herramienta: el precio de un carro');
+    ok((await A.autosHerramienta(B, { fin: true })).ok && (await A.autosHerramienta(B, { pago: { aprBp: 900, meses: 36 } })).ok, 'el dealer financia: tasa 9 % a 36 meses (pago de ejemplo en cada carro)');
+    const ant = await car(c1.id);
+    ok((await A.autosHerramienta(B, { precio: { item: c1.id, cents: 1800000 } })).ok, 'cambiar el precio del primero a $18,000');
+    const n = await car(c1.id);
+    igual([n.price_cents, n.ip], [1800000, 1800000], 'la ficha y el ítem tienen el precio nuevo');
+    igual(n.otd_cents, 1800000 + n.tax_cents + n.tags_cents + n.doc_fee_cents, 'el total en la puerta se rehace con la misma fórmula');
+    ok(n.tax_cents > ant.tax_cents, 'y el impuesto sube con el precio');
+    ok(ant.est_payment_cents > 0 && n.est_payment_cents > ant.est_payment_cents, `y el pago de ejemplo se rehace con el total nuevo (${ant.est_payment_cents} → ${n.est_payment_cents}), no queda el viejo`);
+    noOk(await A.autosHerramienta(B, { precio: { item: c2.id, cents: 1800000 } }), 'el vendido no cambia de precio');
+    noOk(await A.autosHerramienta(B, { precio: { item: c1.id, cents: 5000 } }), 'un precio menor a $100');
+    noOk(await A.autosHerramienta(B, { precio: { item: c1.id, cents: 1800050 } }), 'un precio con centavos');
+    noOk(await A.autosHerramienta(B, { precio: { item: '999999999', cents: 1800000 } }), 'un vehículo que no existe');
+    igual((await car(c1.id)).price_cents, 1800000, 'el precio quedó en el último bueno');
+
+    console.log('5 · Permisos');
+    const antes5 = await car(c1.id);
+    await P.sinSesion();
+    sinAcceso(await A.autosGuardar(B, c1.id, carro(v1, { price: 900000 })), 'sin sesión no se edita');
+    sinAcceso(await A.autosEstado(B, c1.id, 'hidden'), 'sin sesión no se cambia el estado');
+    sinAcceso(await A.autosHerramienta(B, { precio: { item: c1.id, cents: 900000 } }), 'sin sesión no se cambia el precio');
+    await P.sesion(sinCat);
+    sinAcceso(await A.autosGuardar(B, c1.id, carro(v1, { price: 900000 })), 'el equipo sin la parte «cat» no edita');
+    sinAcceso(await A.autosHerramienta(B, { precio: { item: c1.id, cents: 900000 } }), 'ni cambia el precio');
+    P.otroOrigen(true);
+    await P.sinSesion(); await P.sesion(dueno);
+    sinAcceso(await A.autosHerramienta(B, { precio: { item: c1.id, cents: 900000 } }), 'una petición de otro sitio no cambia el precio');
+    sinAcceso(await A.autosEstado(B, c1.id, 'hidden'), 'ni el estado');
+    P.otroOrigen(false);
+    // El dueño de OTRO negocio por el SUYO (tiene acceso) con el id de un carro de este: lo frena el filtro «business_id» de cada consulta.
+    await P.sinSesion(); await P.sesion(otro);
+    noOk(await A.autosEstado(B2, c1.id, 'hidden'), 'por su negocio no cambia el estado de un carro de este');
+    noOk(await A.autosHerramienta(B2, { precio: { item: c1.id, cents: 900000 } }), 'ni le cambia el precio');
+    noOk(await A.autosGuardar(B2, c1.id, carro(v1, { price: 900000 })), 'ni lo edita');
+    noOk(await A.autosHerramienta(B2, { estado: { item: c1.id, status: 'hidden' } }), 'ni lo oculta por Tu herramienta');
+    igual(await car(c1.id), antes5, 'nada del primer vehículo cambió');
+  } catch (e) { H.cae(e); }
+  finally {
+    // Lo que queda a la vista: los vehículos de prueba se ocultan (nada se borra) y el negocio sigue; idempotente.
+    try {
+      await db.query(`update vehicle_listings set status = 'hidden', status_at = now() where business_id like 'sq2-%' and status in ('lot', 'pending')`);
+    } catch (e) { console.log('  (limpieza)', String(e.message).slice(0, 200)); }
+    await H.fin();
+  }
+})();

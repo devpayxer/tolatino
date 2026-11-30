@@ -4,13 +4,14 @@
 // null» (0235); purge_runs y compa_drafts, los suyos; y las traducciones y las fotos de sus publicaciones se leen con «= any (array(…))», no con
 // «in (select …)» dentro de un «or». Se inyecta el defecto, el guardián debe fallar con SU mensaje ([purgaYFusionConIndice]); se restaura.
 // 30 nov (cuarta revisión de Fable, de 86d197b, 1) · Lo mismo en lo decidido de una foto con filas purgadas (fotos-revision-copia.ts › bloqueo).
+// 30 nov (0261) · Y de su contenido, solo lo que usa: el predicado en la CTE, palabra por palabra, y su índice parcial.
 // 30 nov (LAUNCH «Fotos: memoria() a escala») · Y en la memoria por contenido de cada subida (fotos-revision.ts › memoria, índice de la 0262).
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
 const G = 'purgaYFusionConIndice', M = 'packages/db/migrations/0235_purga_y_fusion_por_persona.sql', P = 'apps/web/lib/datos/purgar.ts', F = 'apps/web/lib/datos/fusionar.ts',
   MJ = 'packages/db/mapa-de-datos.json', FRC = 'apps/web/lib/fotos-revision-copia.ts', M196 = 'packages/db/migrations/0196_fotos_revision.sql',
-  FR = 'apps/web/lib/fotos-revision.ts', M262 = 'packages/db/migrations/0262_memoria_por_indice.sql';
+  M261 = 'packages/db/migrations/0261_bloqueo_lee_lo_que_usa.sql', FR = 'apps/web/lib/fotos-revision.ts', M262 = 'packages/db/migrations/0262_memoria_por_indice.sql';
 const casos = [
   // Falta el índice de los avisos por quien los provocó (el que recorría 5 M de avisos por cuenta).
   [M, 'create index if not exists notifications_actor_user_id_purga_idx on notifications (actor_user_id) where actor_user_id is not null;\n', ''],
@@ -52,6 +53,17 @@ const casos = [
   [FRC, "exists (select 1 from v where capa in ('c1', 'c2') and decision = 'rechazar') as modelo,", "exists (select 1 from photo_reviews where sha256 = any($2::text[]) and capa in ('c1', 'c2') and decision = 'rechazar') as modelo,"],
   [FRC, "`with v as materialized (", "`with v as ("],
   [M196, "create index if not exists photo_reviews_foto_idx on photo_reviews (media_id, id desc);\n", ""],
+  // 30 nov (0261, LAUNCH 9b «Fotos: la lectura por contenido de `bloqueo` sin tope») · Lo del contenido, SOLO lo que bloqueo usa: sin el predicado (lo
+  // de antes: 1 M de «publicar» de la capa 1, 1,0–1,6 s); con el del punto (lee también los «rechazar» de la memoria); más estrecho (sin los «publicar»
+  // de una persona: cambia lo que decide); más ancho por un «or»; y el índice parcial: sin él, con otro predicado, por otra columna, o borrado después.
+  [FRC, "\n          and (capa = 'persona' or (capa in ('c1', 'c2', 'c3') and decision in ('rechazar', 'ocultar'))))\n", ")\n"],
+  [FRC, "and (capa = 'persona' or (capa in ('c1', 'c2', 'c3') and decision in ('rechazar', 'ocultar'))))", "and (capa = 'persona' or decision in ('rechazar', 'ocultar')))"],
+  [FRC, "and (capa = 'persona' or (capa in ('c1', 'c2', 'c3') and decision in ('rechazar', 'ocultar'))))", "and decision in ('rechazar', 'ocultar'))"],
+  [FRC, "and (capa = 'persona' or (capa in ('c1', 'c2', 'c3') and decision in ('rechazar', 'ocultar'))))", "and (capa = 'persona' or (capa in ('c1', 'c2', 'c3') and decision in ('rechazar', 'ocultar')) or decision = 'publicar'))"],
+  [M261, "create index if not exists photo_reviews_bloqueo_idx on photo_reviews (sha256, id desc)\n  where capa = 'persona' or (capa in ('c1', 'c2', 'c3') and decision in ('rechazar', 'ocultar'));\n", ""],
+  [M261, "  where capa = 'persona' or (capa in ('c1', 'c2', 'c3') and decision in ('rechazar', 'ocultar'));", "  where capa = 'persona' or decision in ('rechazar', 'ocultar');"],
+  [M261, "on photo_reviews (sha256, id desc)\n", "on photo_reviews (sha256)\n"],
+  [M261, "\ncommit;\n", "\ndrop index if exists photo_reviews_bloqueo_idx;\ncommit;\n"],
   // 30 nov (LAUNCH «Fotos: memoria() a escala») · La memoria de cada subida: otra vez «sha256 = $1 … order by id desc» (la llave hacia atrás, 1–2,4 s con
   // 1 M de «rechazar» de la memoria detrás); el contenido a la vista (sin la subconsulta); otras listas que ya no implican el índice; sin el límite; sin
   // su índice o con otro «where»; y la clase: otra lectura de photo_reviews por sha256 con «order by id desc» en cualquier archivo de la app.

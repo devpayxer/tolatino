@@ -2676,6 +2676,17 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       confirma. `TOPE_NO_EJECUTADAS` 523 → **467**. Guardián `consultasSinComprobar` ampliado: los cuatro archivos del panel no vuelven a la lista, el cargador
       carga las cuatro acciones reales sin doble de `panel.ts` ni de `cuenta.ts`, y las dos `sqlpanel9b-…` lo usan; `alreves9usql` +4 casos. `pruebas/reparto.json`
       regenerado sin rebalancear (asigna las dos). Sigue abierta: el Super Admin (230), el resto (237) y la regresión de una sola corrida.
+      _hecho en parte (30 nov, Sonnet):_ **inscripciones.ts 15, novedades.ts 10, puerta-equipo.ts 9, autos.ts 8 y repartidor.ts 8 → 0** (50) **más `ninos-privado.ts:71`**
+      (la lectura de la nota de consejería, que la prueba de inscripciones ejecuta de paso): 467 → **416 sin ejecutar**; `TOPE_NO_EJECUTADAS` 467 → **416**. Cinco e2e
+      de Node nuevas, `sqlsq2-insc` (123 ✓), `-novedades` (70), `-puerta` (83), `-autos` (54) y `-repartidor` (95), verdes dos veces seguidas sobre la misma base,
+      sin servidor: cargan las acciones y la lib REALES por `P.accion(…)` de `pruebas/lib/panel-acciones.cjs` (mismos dobles, sesión y permisos de verdad) y comprueban
+      el efecto en la base más los rechazos (sin sesión, otro sitio, sin la parte del panel, negocio o persona ajenos). Rompiendo a propósito una columna de una consulta
+      de cada archivo (y una condición en tres) las pruebas fallan. **SQL roto: ninguno.** Código muerto: ninguno. Hallado en la herramienta: `ts-servidor.cjs › cargarApp`
+      leía todo `.ts` como `.tsx` y no podía cargar `lib/ninos-privado.ts` (un genérico se volvía JSX): ahora pasa el `fileName`. La lista traía cinco números viejos de
+      `inscripciones.ts` (725, 733, 741, 753, 859 = hoy 730, 738, 746, 758, 864) y uno de `novedades.ts` (441 = hoy 446); `inscripciones.ts` 727 y 742 ya son consultas armadas
+      en ejecución (no cuentan por texto) pero se ejercen igual. Ninguna otra línea de la lista tiene el mismo texto que lo que ejecutan estas pruebas. Encabezado ajustado **a
+      mano** (denominadores de la medida del 28 nov; 5.308 de 5.724, 93 %; por textos 5.357). Revisión de Opus: cada rechazo de permiso va sobre un objeto que con acceso sí cambiaría y compara el texto exacto de «sin acceso»; el dueño de otro negocio entra también por SU negocio con ids de este (lo frena el filtro `business_id`: ningún fallo de seguridad); `panel-acciones.cjs` carga `cifrado.ts` REAL; las `sqlsq2-`/`sqlpanel9b-` no usan `cargarApp(` propio. Guardián `consultasSinComprobar`: los cinco archivos no vuelven a la lista, `P.accion` sin dobles
+      de más, las cinco pruebas usan `sq2-comun.cjs`; `alreves9usql` +4 casos (30/30). `pruebas/reparto.json` regenerado sin rebalancear (asigna las cinco, 5-6 s).
 - [x] **→ 9t** · **Cuando el cliente no contesta a «otra salida / otra hora», nadie se entera (visto por Opus el 28 nov al probar las consultas).** Viajes,
       Noche, Fiestas, clases y visitas de propiedades cancelan en silencio al vencer la propuesta; solo las citas avisan (`cita_alt_fin`). Revisar si cada
       uno debe avisar al cliente y al negocio (con su plantilla ES/EN) como las citas, o dejarlo escrito como regla.
@@ -4650,11 +4661,38 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       toma 50 teléfonos libres de golpe y el `telLibre` de negocio-nuevo.cjs podía dar uno de esa pila. _hecho (30 nov, Fable):_ `cerrarVentanas` borra los
       códigos de la última HORA (guardián `pruebasIndependientes`, al revés alreves9b3); todos los asignadores de teléfonos de un proceso comparten lo ya
       entregado (`entregar`/`yaEntregado` en telefono-libre.cjs; guardián `telefonoPruebaAvisaLlena`, al revés alreves9btel 27 casos, 5 nuevos).
-- [ ] **→ 9b** · **Fotos: la lectura por contenido de `bloqueo` sin tope (30 nov, última revisión de Fable de 80731e7; sube sin esto):** la CTE
+- [x] **→ 9b** · **Fotos: la lectura por contenido de `bloqueo` sin tope (30 nov, última revisión de Fable de 80731e7; sube sin esto):** la CTE
       materializada por `sha256` (`fotos-revision-copia.ts:76-78`) lee todos los veredictos publicar/rechazar/ocultar de ese contenido; uno aprobado que
       suben muchas cuentas deja un `publicar` de la capa 1 por subida (20 000 filas = 8,3 ms; 1 M ≈ 0,4 s dentro de la transacción de restaurar). Solo
       corre al restaurar (acción humana) y en el barrido de copias que nadie ve. Acotarlo con un índice parcial `(sha256, id desc) where capa = 'persona'
       or decision in ('rechazar','ocultar')` y el mismo predicado en la CTE (los `publicar` de modelo no le sirven a `bloqueo`); medir antes a escala.
+      _hecho (30 nov, Opus):_ 0261 `photo_reviews_bloqueo_idx (sha256, id desc) where capa = 'persona' or (capa in ('c1', 'c2', 'c3') and decision in
+      ('rechazar', 'ocultar'))` y el MISMO predicado como último «and (…)» de la CTE (`fotos-revision-copia.ts:82`; sin él en la consulta el plan no
+      puede usar el índice). No el predicado del punto: deja dentro los «rechazar» de la memoria (capa `memoria`, uno por cada vez que se vuelve a subir
+      un contenido rechazado), que `bloqueo` tampoco usa. El resultado no cambia (cada parte de `bloqueo` ya filtraba un subconjunto del predicado):
+      comparada con la versión de antes en 29 583 casos sembrados (9 861 fotos de 4 000 contenidos, sin y con la copia de revisión; todas las capas y
+      decisiones, también las que hoy no se escriben; copias, purgadas con y sin su fila de `media_deletions`, sha256 nulo o de otro contenido; decide
+      «propia» 13 056, «persona» 5 281, «modelo» 1 834, «c3» 344, nada 9 068): idénticos, y en los tres contenidos de 1 M de abajo también. Medido con
+      EXPLAIN (ANALYZE, BUFFERS) en una base desechable con 5 M de veredictos (jit = off, como la base de la app; caché caliente): 1 M de «publicar» de
+      la capa 1 sin persona, 1,0–1,6 s (la tabla entera: 1 M de filas en la CTE, ~81 700 páginas y 5 616 de disco temporal) → 0,07–0,09 ms (0 filas,
+      9 páginas); con persona, ~1,03 s → 0,09 ms (2 filas, 10 páginas); un contenido rechazado que se volvió a subir 1 M de veces (1 M de «rechazar» de
+      la memoria), 756 ms → 8 ms (1 fila, 10 páginas: los 8 ms son el arranque de dos procesos en paralelo que el plan pide porque estima 1 M × 5 %;
+      con el predicado del punto, 261 ms y 34 889 páginas). El índice: 28 MB con 5 M (el del punto, 130 MB), 1,2–1,6 s. Guardián
+      `purgaYFusionConIndice`: el «where» de la CTE palabra por palabra (sus dos condiciones de siempre y el predicado) y el índice parcial btree
+      (sha256, id) con ese predicado en las migraciones (`copiaRevisionBajoCandado` al día); al revés alreves9bpurga 33/33 (8 nuevos: sin el
+      predicado, el del punto, más estrecho, más ancho por un «or»; sin el índice, con otro predicado, por otra columna, borrado después). revcopia9b,
+      caso O: los bordes del predicado con 300 «publicar» de la capa 1 después de lo que decide (el «publicar» viejo de una persona manda; un rechazo
+      viejo de un modelo vale sin persona; la memoria, la capa 4 y «retener» no cuentan; lo oculto ahora por la capa 3 no vuelve) y, en la base
+      servida, la CTE lee 2 filas de 302 por `photo_reviews_bloqueo_idx`.
+- [x] **→ 9b** · **Fotos: la memoria de cada SUBIDA lee sin tope un contenido popular (30 nov, Opus, al medir la 0261; la misma clase, otra consulta):**
+      `memoria()` (`fotos-revision.ts:78-82`, en cada subida pública) pide `where sha256 = $1 and decision in ('publicar', 'rechazar') and capa in ('c1',
+      'c2', 'persona') order by id desc limit 50`. Con un contenido que el plan estima popular (con el sha256 como literal, como lo manda node-pg) elige
+      `photo_reviews_pkey` hacia atrás con filtro: cree que encontrará 50 enseguida. En uno rechazado que se vuelve a subir, casi todo lo suyo es de la
+      memoria (no cuenta): medido con 5 M de veredictos y 1 M de «rechazar» de la memoria de un contenido, 1,2–1,3 s POR SUBIDA de ese contenido (131 mil
+      páginas, las 5 M de filas); uno aprobado con 1 M de «publicar», cuando ese millón de la memoria es más nuevo, 263 ms. Un índice parcial con el mismo
+      predicado NO basta (medido: el plan sigue eligiendo la llave hacia atrás, 1,2 s). Rehacer la consulta para que solo pueda ir por el índice del
+      contenido (materializada como `bloqueo`, o un orden que la llave no da, p. ej. `order by sha256, id desc`), medir a escala y su guardián.
+      _hecho (30 nov, Opus): en «Fotos: memoria() a escala», justo debajo (0262 y la consulta por su índice, en su orden)._
 - [x] **→ 9b** · **Fotos: memoria() a escala (30 nov):** `memoria()` (`fotos-revision.ts`) corre en CADA subida (y en cada retenida del barrido); con
       `sha256 = $1 … order by id desc limit 50` el plan recorría la llave primaria hacia atrás con el filtro, y con 1 M de «rechazar» de la memoria para un
       contenido (alguien que vuelve a subir lo rechazado) cada subida de ese contenido leía la tabla entera. Un índice parcial solo no bastaba.

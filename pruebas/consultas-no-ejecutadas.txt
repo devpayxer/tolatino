@@ -1,8 +1,8 @@
-consultas anotadas por la corrida: 6483 textos distintos (de 7 archivo(s))
-(AJUSTADO A MANO el 30 nov: totales y denominadores de la medida del 28 nov, sin regenerar con la regresión entera; el código tiene hoy más sitios)
+(medida del 28 nov) consultas anotadas por la corrida: 6483 textos distintos (de 7 archivo(s))
+(AJUSTADO A MANO el 30 nov, dos veces (panel del negocio; luego inscripciones, novedades, puerta-equipo, autos y repartidor: -51, con ninos-privado.ts:71, que la consejería de Iglesias ejecuta de paso): totales y denominadores de la medida del 28 nov, sin regenerar con la regresión entera; el código tiene hoy más sitios)
 sitios .query del código: 6271 · de datos con texto conocido: 5724 · armados en ejecución (sin texto fijo): 220 · que no son de datos o de Postgres: 327
-de los 5724 sitios con texto conocido, la corrida ejecutó 5257 (92 %) y NO ejecutó 467; por textos: 5305 de 5875
-NO ejecutadas del Super Admin: 230 de 467
+de los 5724 sitios con texto conocido, la corrida ejecutó 5308 (93 %) y NO ejecutó 416; por textos: 5357 de 5875
+NO ejecutadas del Super Admin: 230 de 416
 
 ## Super Admin (consulta no ejecutada → pantallas del admin que la usan)
   apps/web/app/admin/acciones-analitica.ts (2): 51, 57  →  admin
@@ -70,7 +70,6 @@ NO ejecutadas del Super Admin: 230 de 467
   apps/web/app/panel/acciones-pedidos.ts (1): 71
   apps/web/app/panel/acciones-reservas.ts (1): 54
   apps/web/app/panel/acciones-retail.ts (1): 123
-  apps/web/lib/autos.ts (8): 133, 135, 190, 248, 284, 289, 363, 365
   apps/web/lib/ayuda-cita.ts (1): 255
   apps/web/lib/ayuda-estafa.ts (4): 30, 34, 65, 82
   apps/web/lib/canales/barrido.ts (3): 61, 119, 120
@@ -97,23 +96,19 @@ NO ejecutadas del Super Admin: 230 de 467
   apps/web/lib/fotos-privadas.ts (1): 195
   apps/web/lib/fotos-variantes.ts (1): 160
   apps/web/lib/inmuebles.ts (3): 321, 325, 328
-  apps/web/lib/inscripciones.ts (15): 108, 367, 613, 618, 628, 632, 634, 657, 665, 679, 725, 733, 741, 753, 859
   apps/web/lib/jobs.ts (3): 210, 296, 302
   apps/web/lib/layaway.ts (1): 286
   apps/web/lib/llaves/llaves.ts (2): 415, 418
   apps/web/lib/mensajes.ts (5): 81, 264, 319, 322, 365
   apps/web/lib/mesa-espera.ts (2): 142, 153
   apps/web/lib/negocio-cambios.ts (17): 13, 18, 20, 24, 30, 37, 39, 41, 47, 50, 55, 57, 66, 69, 71, 81, 84
-  apps/web/lib/ninos-privado.ts (1): 71
   apps/web/lib/noche-reservas.ts (1): 511
-  apps/web/lib/novedades.ts (10): 115, 132, 133, 153, 155, 156, 310, 354, 363, 441
   apps/web/lib/oficios-publico.ts (4): 103, 105, 151, 152
   apps/web/lib/pagos-banco.ts (2): 42, 53
   apps/web/lib/pases/pases.ts (3): 274, 297, 300
   apps/web/lib/pedidos.ts (3): 277, 280, 281
   apps/web/lib/pedir.ts (1): 573
   apps/web/lib/perfil.ts (4): 47, 48, 56, 57
-  apps/web/lib/puerta-equipo.ts (9): 87, 89, 91, 93, 103, 107, 136, 183, 197
   apps/web/lib/puerta-paquete.ts (1): 117
   apps/web/lib/puerta-sync.ts (2): 66, 67
   apps/web/lib/puerta.ts (2): 237, 406
@@ -123,7 +118,6 @@ NO ejecutadas del Super Admin: 230 de 467
   apps/web/lib/rentas.ts (2): 213, 449
   apps/web/lib/repartidor-barrido.ts (2): 26, 40
   apps/web/lib/repartidor-ofertas.ts (3): 62, 117, 118
-  apps/web/lib/repartidor.ts (8): 67, 70, 72, 93, 94, 267, 334, 336
   apps/web/lib/resenas.ts (2): 423, 571
   apps/web/lib/reservas.ts (3): 491, 492, 549
   apps/web/lib/seo/mapa.ts (4): 22, 39, 42, 58
