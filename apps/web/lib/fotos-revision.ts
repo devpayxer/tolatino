@@ -5,7 +5,7 @@ import { avisar } from "./avisos";
 import { db, tx } from "./db";
 import { DE_URL_PRIVADA, guardarVariantesPrivadas, llavePrivada, urlPrivada } from "./fotos-privadas";
 import { clavesVariantes, guardarVariantes } from "./fotos-variantes";
-import { decidir, memoriaDe, MOTIVO_TEXTO, umbralesDe, type Capa, type Decision, type EntradaDecision, type Memoria, type Motivo, type MotivoRechazo, type Umbrales, type VeredictoGuardado } from "./fotos-decision";
+import { decidir, memoriaDe, MOTIVO_TEXTO, umbralesDe, type Capa, type Decision, type EntradaDecision, type Memoria, type Motivo, type MotivoRechazo, type PersonaGuardada, type Umbrales, type VeredictoGuardado } from "./fotos-decision";
 import { segundaOpinion, type ResultadoSegunda } from "./fotos-segunda-opinion";
 import { candadoCopia, llaveRevision, sacarCopiaRevision, sirveLoPublico } from "./fotos-revision-copia";
 import { borrarObjeto, guardarObjeto, leerObjeto, mediosListos, tamanoObjeto } from "./medios";
@@ -85,13 +85,43 @@ export function topeQueFrena(t: TopeSubidas, privada: boolean): "general" | "nue
      así que, con el límite, recorrer el índice en orden gana a juntar todas las filas del contenido y ordenarlas sea cual sea el contenido (con 1 M de
      veredictos, 186 contra 12 827; ya con 63 mil elige el índice). Con el valor a la vista, un contenido que las estadísticas no conocen (estimado en
      3 filas, con 5 000) empataba los dos caminos (16,62 contra 16,58), y con 63 mil veredictos se elegía juntar y ordenar.
-   Mismo resultado que antes para cualquier entrada (scripts/carga/fotos-memoria-comparar.mjs; cifras en LAUNCH). Guardián purgaYFusionConIndice. ── */
+   Mismo resultado que antes para cualquier entrada (scripts/carga/fotos-memoria-comparar.mjs; cifras en LAUNCH). Guardián purgaYFusionConIndice.
+   30 nov (0263, LAUNCH «Fotos: la aprobación de una persona se pierde detrás de 50 veredictos de modelos») · Lo de una PERSONA, sin ventana. Antes
+   una persona que aprobó para A detrás de 50 rechazos de los modelos (50 cuentas que suben ese contenido) salía de la ventana y A volvía a recibir
+   «rechazada», mientras bloqueo (fotos-revision-copia.ts, toda la historia) veía a la persona. Ahora, en UNA ida a la base:
+   - «modelos»: la ventana de 50 de siempre, con el «where» exacto de la 0262 (por photo_reviews_memoria_idx, sin filtro): las de una persona que
+     caen en ella se descartan DESPUÉS del límite, así que lee a lo sumo 50 entradas aunque el contenido tenga miles de decisiones de personas (con
+     «capa in ('c1', 'c2')» el índice las saltaba una por una: 5 001 de personas, 197 páginas, 1,8–2,0 ms). A memoriaDe solo le llegan los modelos:
+     con alguna persona en la historia manda ella; sin ninguna, la ventana es la de los 50 modelos más nuevos (la misma foto de la base, una consulta);
+   - «persona»: su última decisión (publicar o rechazar) de TODA la historia por photo_reviews_memoria_persona_idx, y en «mio» si alguna persona lo
+     aprobó para quien lo sube, por photo_reviews_memoria_persona_quien_idx (sha256, uploader_id); los dos con el MISMO «where» (solo lo de una
+     persona: chicos) y la técnica de arriba (rango con el contenido como subconsulta, «order by sha256, id desc», «limit»);
+   - el «order by id desc» de fuera ordena esas ≤ 51 filas (el orden de lo que sale de un «with» no está garantizado sin él; el motivo de un rechazo
+     es el del más nuevo).
+   Cambia el resultado SOLO cuando lo de una persona queda detrás de la ventana: scripts/carga/fotos-memoria-comparar.mjs --cambio persona; EXPLAIN
+   y cifras en LAUNCH. Guardián purgaYFusionConIndice. ── */
+type FilaMemoria = { decision: "publicar" | "rechazar"; capa: "c1" | "c2" | "persona"; mio: boolean; motivo: string | null };
 export async function memoria(sha: string, userId: string | null, c: Q = db()): Promise<Memoria> {
-  const V = (await c.query<VeredictoGuardado>(
-    `select decision, capa, coalesce(uploader_id = $2::uuid, false) as mio, motivo from photo_reviews
-      where sha256 >= (select $1::text) and sha256 <= (select $1::text) and decision in ('publicar', 'rechazar') and capa in ('c1', 'c2', 'persona')
-      order by sha256, id desc limit 50`, [sha, userId])).rows;
-  return memoriaDe(V);
+  const F = (await c.query<FilaMemoria>(
+    `with modelos as (
+       select id, decision, capa, coalesce(uploader_id = $2::uuid, false) as mio, motivo from photo_reviews
+        where sha256 >= (select $1::text) and sha256 <= (select $1::text) and decision in ('publicar', 'rechazar') and capa in ('c1', 'c2', 'persona')
+        order by sha256, id desc limit 50),
+     persona as (
+       select id, decision, capa, exists (select 1 from photo_reviews
+                where sha256 >= (select $1::text) and sha256 <= (select $1::text) and capa = 'persona' and decision in ('publicar', 'rechazar')
+                  and uploader_id = $2::uuid and decision = 'publicar') as mio, motivo from photo_reviews
+        where sha256 >= (select $1::text) and sha256 <= (select $1::text) and capa = 'persona' and decision in ('publicar', 'rechazar')
+        order by sha256, id desc limit 1)
+     select id, decision, capa, mio, motivo from modelos where capa <> 'persona'
+     union all select id, decision, capa, mio, motivo from persona order by id desc`, [sha, userId])).rows;
+  const modelos: VeredictoGuardado[] = [];
+  let persona: PersonaGuardada | null = null;
+  for (const x of F) {
+    if (x.capa === "persona") persona = { decision: x.decision, motivo: x.motivo, aproboParaMi: x.mio };
+    else modelos.push({ decision: x.decision, capa: x.capa, mio: x.mio, motivo: x.motivo });
+  }
+  return memoriaDe(modelos, persona);
 }
 
 /* ── Capa 4 · Confianza ganada: quien sube es dueño o equipo activo de un negocio verificado (sello, reclamo aprobado o licencia válida) con ≥ N

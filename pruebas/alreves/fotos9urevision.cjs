@@ -91,17 +91,25 @@ const es = (d, estado, capa, motivo) => d.estado === estado && (capa === undefin
   const u3 = D.umbralesDe({ duda_pct: 'x', rechazo_pct: null }); ok(u3.duda === 0.6 && u3.rechazo === 0.85, 'valores que no son número → los de fábrica');
 
   console.log('memoriaDe');
+  // 30 nov (0263) · Entra en dos partes: los veredictos de los modelos (capa 1 y 2, del más nuevo al más viejo, hasta 50) y lo de una persona de
+  // TODA la historia (su última decisión y si alguna persona lo aprobó para quien lo sube), que ya no se pierde detrás de la ventana.
   const V = (decision, capa, mio, motivo = null) => ({ decision, capa, mio, motivo });
-  ok(D.memoriaDe([]) === null, 'sin veredictos → sin memoria');
-  ok(D.memoriaDe([V('publicar', 'c1', true)]) === null, 'publicada por la capa 1 → no es memoria (se vuelve a mirar, da lo mismo)');
-  ok(D.memoriaDe([V('publicar', 'c2', true)])?.estado === 'aprobada', 'aprobada por la capa 2 a esta persona → entra directo');
-  ok(D.memoriaDe([V('publicar', 'c2', false)]) === null, 'aprobada por la capa 2 a OTRA persona → no vale para mí');
-  ok(D.memoriaDe([V('rechazar', 'c1', false, 'desnudez')])?.estado === 'rechazada', 'rechazada por la capa 1 a otra persona → rechazada para cualquiera');
-  ok(D.memoriaDe([V('publicar', 'c2', true), V('rechazar', 'c2', false, 'captura')])?.motivo === 'captura', 'un rechazo de un modelo vale aunque haya una aprobación (sin persona)');
-  ok(D.memoriaDe([V('publicar', 'persona', true), V('rechazar', 'c2', true, 'documento')])?.estado === 'aprobada', 'apelación ganada (persona publica) → el rechazo ya no vale; entra directo para quien la subió');
-  ok(D.memoriaDe([V('publicar', 'persona', false), V('rechazar', 'c1', false)]) === null, 'apelación ganada por otra persona → para mí, revisión normal (ni rechazo ni entrada directa)');
-  ok(D.memoriaDe([V('rechazar', 'persona', false, null), V('publicar', 'persona', true)])?.estado === 'rechazada', 'la decisión MÁS NUEVA de una persona manda (rechazó después) → rechazada');
-  ok(D.memoriaDe([V('rechazar', 'persona', true, null)])?.motivo === 'reglas', 'una persona rechazó con su motivo → «no cumple las reglas»');
+  const P = (decision, aproboParaMi, motivo = null) => ({ decision, motivo, aproboParaMi });
+  ok(D.memoriaDe([], null) === null, 'sin veredictos → sin memoria');
+  ok(D.memoriaDe([V('publicar', 'c1', true)], null) === null, 'publicada por la capa 1 → no es memoria (se vuelve a mirar, da lo mismo)');
+  ok(D.memoriaDe([V('publicar', 'c2', true)], null)?.estado === 'aprobada', 'aprobada por la capa 2 a esta persona → entra directo');
+  ok(D.memoriaDe([V('publicar', 'c2', false)], null) === null, 'aprobada por la capa 2 a OTRA persona → no vale para mí');
+  ok(D.memoriaDe([V('rechazar', 'c1', false, 'desnudez')], null)?.estado === 'rechazada', 'rechazada por la capa 1 a otra persona → rechazada para cualquiera');
+  ok(D.memoriaDe([V('publicar', 'c2', true), V('rechazar', 'c2', false, 'captura')], null)?.motivo === 'captura', 'un rechazo de un modelo vale aunque haya una aprobación (sin persona)');
+  ok(D.memoriaDe([V('rechazar', 'c2', true, 'documento')], P('publicar', true))?.estado === 'aprobada', 'apelación ganada (persona publica) → el rechazo ya no vale; entra directo para quien la subió');
+  ok(D.memoriaDe([V('rechazar', 'c1', false)], P('publicar', false)) === null, 'apelación ganada por otra persona → para mí, revisión normal (ni rechazo ni entrada directa)');
+  ok(D.memoriaDe([], P('rechazar', true, null))?.estado === 'rechazada', 'la decisión MÁS NUEVA de una persona manda (rechazó después de aprobarla para mí) → rechazada');
+  ok(D.memoriaDe([], P('rechazar', true, null))?.motivo === 'reglas', 'una persona rechazó sin motivo de la pauta → «no cumple las reglas»');
+  ok(D.memoriaDe([], P('rechazar', false, 'documento'))?.motivo === 'documento', 'una persona rechazó con su motivo → ese motivo');
+  const cincuenta = (d, capa, m) => Array.from({ length: 50 }, (_, i) => V(d, i % 2 ? capa : 'c1', i % 3 === 0, m));
+  ok(D.memoriaDe(cincuenta('rechazar', 'c2', 'desnudez'), P('publicar', true))?.estado === 'aprobada', 'una persona aprobó para mí detrás de 50 rechazos de los modelos → sigue entrando directo');
+  ok(D.memoriaDe(cincuenta('rechazar', 'c2', 'desnudez'), P('publicar', false)) === null, 'una persona aprobó para otra cuenta detrás de 50 rechazos de los modelos → para mí, revisión normal (no «rechazada»)');
+  ok(D.memoriaDe(cincuenta('publicar', 'c2', null).map((x) => ({ ...x, mio: true })), P('rechazar', true, 'violencia'))?.motivo === 'violencia', 'una persona rechazó detrás de 50 aprobaciones de los modelos (también para mí) → rechazada, con el motivo de la persona');
 
   console.log('mensajeSubida y códigos');
   const mr = D.mensajeSubida({ estado: 'rechazada', capa: 'c2', motivo: 'documento', puntaje: null });

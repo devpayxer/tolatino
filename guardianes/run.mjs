@@ -14232,7 +14232,9 @@ const guardianes = {
      cifras en la 0261.
      30 nov (LAUNCH «Fotos: memoria() a escala») · Y la memoria por contenido de CADA subida (lib/fotos-revision.ts › memoria): por su índice parcial
      photo_reviews_memoria_idx (0262), en su orden y con el contenido como subconsulta; ninguna consulta de la app lee photo_reviews por sha256 con
-     «order by id desc» (con 1 M de «rechazar» de la memoria para un contenido, la llave hacia atrás: 1–2,4 s por subida; ahora 0,06 ms). */
+     «order by id desc» (con 1 M de «rechazar» de la memoria para un contenido, la llave hacia atrás: 1–2,4 s por subida; ahora 0,06 ms).
+     30 nov (0263, LAUNCH «Fotos: la aprobación de una persona se pierde detrás de 50 veredictos de modelos») · Y lo de una persona, sin ventana: la
+     consulta entera de memoria palabra por palabra, y sus dos índices parciales (sha256, id) y (sha256, uploader_id) con el mismo «where». */
   purgaYFusionConIndice() {
     const G = "purgaYFusionConIndice", P = "apps/web/lib/datos/purgar.ts", F = "apps/web/lib/datos/fusionar.ts", DM = "packages/db/migrations", MJ = "packages/db/mapa-de-datos.json";
     for (const f of [P, F]) if (!existsSync(f)) return falla(G, f, 0, "falta la purga o la fusión de cuentas");
@@ -14302,10 +14304,25 @@ const guardianes = {
     // sha256 con «order by id desc» (la llave hacia atrás: con 1 M de «rechazar» de la memoria para un contenido, la tabla entera en cada subida, 1–2,4 s).
     const FR = "apps/web/lib/fotos-revision.ts", fr = existsSync(FR) ? sinComent(FR) : "", mems = ((cuerpoFn(fr, "memoria").match(/`[^`]*`/) ?? [""])[0]).replace(/\s+/g, " ");
     const PRED_MEM = "decision in ('publicar', 'rechazar') and capa in ('c1', 'c2', 'persona')";
-    if (!mems.endsWith(` from photo_reviews where sha256 >= (select $1::text) and sha256 <= (select $1::text) and ${PRED_MEM} order by sha256, id desc limit 50\``) || (mems.match(/\bfrom\b/g) ?? []).length !== 1)
-      falla(G, FR, 0, `memoria (en CADA subida) lee photo_reviews con «where sha256 >= (select $1::text) and sha256 <= (select $1::text) and ${PRED_MEM} order by sha256, id desc limit 50», por photo_reviews_memoria_idx y en su orden: con «sha256 = $1 … order by id desc» el plan va por la llave hacia atrás y recorre la tabla; con el contenido a la vista, un contenido que las estadísticas no conocen junta y ordena todas sus filas`);
+    /* 30 nov (0263, LAUNCH «Fotos: la aprobación de una persona se pierde detrás de 50 veredictos de modelos») · Lo de una PERSONA se lee aparte y sin
+       ventana, en la misma consulta (una ida a la base): «modelos», la ventana de 50 de siempre con el «where» exacto de photo_reviews_memoria_idx (las de
+       una persona que caen en ella se descartan DESPUÉS del límite: lee a lo sumo 50 entradas; con «capa in ('c1', 'c2')» el índice salta una por una las
+       de personas: 5 001, 197 páginas); «persona», su última decisión por photo_reviews_memoria_persona_idx (sha256, id) y si alguna aprobó para quien lo
+       sube por photo_reviews_memoria_persona_quien_idx (sha256, uploader_id), los dos con «where sha256 is not null and PRED_PER» (el de la consulta lo
+       implica: la misma lista, en el mismo orden); y el orden de fuera. La forma ENTERA, palabra por palabra: con la persona dentro de la ventana, una
+       aprobación detrás de 50 rechazos de los modelos se perdía (y bloqueo, que mira toda la historia, decía otra cosa). */
+    const PRED_PER = "capa = 'persona' and decision in ('publicar', 'rechazar')", RANGO = "sha256 >= (select $1::text) and sha256 <= (select $1::text)";
+    const MEM_SQL = `\`with modelos as ( select id, decision, capa, coalesce(uploader_id = $2::uuid, false) as mio, motivo from photo_reviews where ${RANGO} and ${PRED_MEM}`
+      + ` order by sha256, id desc limit 50), persona as ( select id, decision, capa, exists (select 1 from photo_reviews where ${RANGO} and ${PRED_PER}`
+      + ` and uploader_id = $2::uuid and decision = 'publicar') as mio, motivo from photo_reviews where ${RANGO} and ${PRED_PER} order by sha256, id desc limit 1)`
+      + ` select id, decision, capa, mio, motivo from modelos where capa <> 'persona' union all select id, decision, capa, mio, motivo from persona order by id desc\``;
+    if (mems !== MEM_SQL)
+      falla(G, FR, 0, `memoria (en CADA subida) lee photo_reviews con la forma exacta de la 0263: la ventana de 50 «where ${RANGO} and ${PRED_MEM} order by sha256, id desc limit 50» (photo_reviews_memoria_idx, en su orden; las de una persona se descartan después del límite) y lo de una persona sin ventana («where ${RANGO} and ${PRED_PER} order by sha256, id desc limit 1» y su «exists … and uploader_id = $2::uuid and decision = 'publicar'», por los dos índices de la 0263), con «order by id desc» fuera: con «sha256 = $1 … order by id desc» el plan va por la llave hacia atrás y recorre la tabla; con el contenido a la vista, un contenido que las estadísticas no conocen junta y ordena todas sus filas; con lo de la persona dentro de la ventana, su aprobación se pierde detrás de 50 rechazos de los modelos${mems ? ` (hoy: «${mems.slice(0, 200)}…»)` : ""}`);
     if (!prx.some((i) => i.metodo === "btree" && i.cols.join(",") === "sha256,id" && i.pred === `sha256 is not null and ${PRED_MEM}`))
       falla(G, DM, 0, `photo_reviews: ningún índice btree por (sha256, id) con «where sha256 is not null and ${PRED_MEM}» (photo_reviews_memoria_idx, 0262): la memoria de cada subida pasa por las filas que no cuentan`);
+    for (const [cols, nombre, que] of [["sha256,id", "photo_reviews_memoria_persona_idx", "la última decisión de una persona"], ["sha256,uploader_id", "photo_reviews_memoria_persona_quien_idx", "si una persona lo aprobó para quien lo sube"]])
+      if (!prx.some((i) => i.metodo === "btree" && i.cols.join(",") === cols && i.pred === `sha256 is not null and ${PRED_PER}`))
+        falla(G, DM, 0, `photo_reviews: ningún índice btree por (${cols.replace(",", ", ")}) con «where sha256 is not null and ${PRED_PER}» (${nombre}, 0263): la memoria de cada subida lee ${que} sin ventana por ese índice parcial; sin él (u otro «where», que la consulta no implica) pasa por todos los veredictos de ese contenido o por la llave`);
     /* La clase (revisión de Fable de fcf1795, M3): ninguna lectura de photo_reviews por contenido (sha256 en sus condiciones) (1) con un orden que no
        empiece por sha256 («order by id desc», «order by 1 desc», «order by created_at desc, id desc»…: la llave hacia atrás), (2) con un orden y el
        contenido por igualdad («sha256 = …», «= any», «in (…)»: con la igualdad, «order by sha256, id» es solo «id» para el plan) ni (3) con max(id) o

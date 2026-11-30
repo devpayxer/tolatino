@@ -6,13 +6,14 @@
 // 30 nov (cuarta revisión de Fable, de 86d197b, 1) · Lo mismo en lo decidido de una foto con filas purgadas (fotos-revision-copia.ts › bloqueo).
 // 30 nov (0261) · Y de su contenido, solo lo que usa: el predicado en la CTE, palabra por palabra, y su índice parcial.
 // 30 nov (LAUNCH «Fotos: memoria() a escala») · Y en la memoria por contenido de cada subida (fotos-revision.ts › memoria, índice de la 0262).
+// 30 nov (0263) · Y lo de una persona, sin ventana, en la misma consulta: su forma entera y sus dos índices parciales.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
 const G = 'purgaYFusionConIndice', M = 'packages/db/migrations/0235_purga_y_fusion_por_persona.sql', P = 'apps/web/lib/datos/purgar.ts', F = 'apps/web/lib/datos/fusionar.ts',
   MJ = 'packages/db/mapa-de-datos.json', FRC = 'apps/web/lib/fotos-revision-copia.ts', M196 = 'packages/db/migrations/0196_fotos_revision.sql',
   M261 = 'packages/db/migrations/0261_bloqueo_lee_lo_que_usa.sql', FR = 'apps/web/lib/fotos-revision.ts', M262 = 'packages/db/migrations/0262_memoria_por_indice.sql',
-  SC = 'scripts/carga/fotos-memoria-comparar.mjs';
+  SC = 'scripts/carga/fotos-memoria-comparar.mjs', M263 = 'packages/db/migrations/0263_memoria_persona_sin_ventana.sql';
 const casos = [
   // Falta el índice de los avisos por quien los provocó (el que recorría 5 M de avisos por cuenta).
   [M, 'create index if not exists notifications_actor_user_id_purga_idx on notifications (actor_user_id) where actor_user_id is not null;\n', ''],
@@ -68,11 +69,37 @@ const casos = [
   // 30 nov (LAUNCH «Fotos: memoria() a escala») · La memoria de cada subida: otra vez «sha256 = $1 … order by id desc» (la llave hacia atrás, 1–2,4 s con
   // 1 M de «rechazar» de la memoria detrás); el contenido a la vista (sin la subconsulta); otras listas que ya no implican el índice; sin el límite; sin
   // su índice o con otro «where»; y la clase: otra lectura de photo_reviews por sha256 con «order by id desc» en cualquier archivo de la app.
-  [FR, "where sha256 >= (select $1::text) and sha256 <= (select $1::text) and decision in ('publicar', 'rechazar') and capa in ('c1', 'c2', 'persona')\n      order by sha256, id desc limit 50`",
-    "where sha256 = $1 and decision in ('publicar', 'rechazar') and capa in ('c1', 'c2', 'persona') order by id desc limit 50`"],
-  [FR, "where sha256 >= (select $1::text) and sha256 <= (select $1::text) and", "where sha256 >= $1 and sha256 <= $1 and"],
-  [FR, "and decision in ('publicar', 'rechazar') and capa in ('c1', 'c2', 'persona')\n      order by sha256, id desc limit 50`", "and decision in ('rechazar', 'publicar') and capa in ('c1', 'c2', 'persona')\n      order by sha256, id desc limit 50`"],
-  [FR, "order by sha256, id desc limit 50`", "order by sha256, id desc`"],
+  [FR, "where sha256 >= (select $1::text) and sha256 <= (select $1::text) and decision in ('publicar', 'rechazar') and capa in ('c1', 'c2', 'persona')\n        order by sha256, id desc limit 50),",
+    "where sha256 = $1 and decision in ('publicar', 'rechazar') and capa in ('c1', 'c2', 'persona') order by id desc limit 50),"],
+  [FR, "where sha256 >= (select $1::text) and sha256 <= (select $1::text) and decision", "where sha256 >= $1 and sha256 <= $1 and decision"],
+  [FR, "and decision in ('publicar', 'rechazar') and capa in ('c1', 'c2', 'persona')\n        order by sha256, id desc limit 50),", "and decision in ('rechazar', 'publicar') and capa in ('c1', 'c2', 'persona')\n        order by sha256, id desc limit 50),"],
+  [FR, "order by sha256, id desc limit 50),", "order by sha256, id desc),"],
+  // 30 nov (0263, LAUNCH «Fotos: la aprobación de una persona se pierde detrás de 50 veredictos de modelos») · Lo de una persona: otra vez solo dentro de la
+  // ventana (sin su parte: la aprobación se pierde detrás de 50 rechazos de los modelos; o acotada a la ventana); por la llave («sha256 = $1 … order by id
+  // desc»), con el contenido a la vista, con otra lista (que su índice no tiene), sin límite; «mio» sin mirar quién lo subió o el «exists» por la llave;
+  // la ventana solo con las capas 1 y 2 (salta una por una las de personas: 5 001, 197 páginas), sin descartar las de una persona de la ventana, sin el
+  // orden de fuera; y sus índices: sin ellos, con otro «where», por otras columnas o en otro orden, o borrados después.
+  [FR, "from modelos where capa <> 'persona'\n     union all select id, decision, capa, mio, motivo from persona order by id desc`", "from modelos order by id desc`"],
+  [FR, "order by sha256, id desc limit 1)", "and id >= (select min(m.id) from modelos m) order by sha256, id desc limit 1)"],
+  [FR, "where sha256 >= (select $1::text) and sha256 <= (select $1::text) and capa = 'persona' and decision in ('publicar', 'rechazar')\n        order by sha256, id desc limit 1)",
+    "where sha256 = $1 and capa = 'persona' and decision in ('publicar', 'rechazar') order by id desc limit 1)"],
+  [FR, "where sha256 >= (select $1::text) and sha256 <= (select $1::text) and capa = 'persona' and decision in ('publicar', 'rechazar')\n        order by sha256, id desc limit 1)",
+    "where sha256 >= $1 and sha256 <= $1 and capa = 'persona' and decision in ('publicar', 'rechazar')\n        order by sha256, id desc limit 1)"],
+  [FR, "and capa = 'persona' and decision in ('publicar', 'rechazar')\n        order by sha256, id desc limit 1)", "and capa = 'persona' and decision in ('publicar', 'rechazar', 'ocultar')\n        order by sha256, id desc limit 1)"],
+  [FR, "order by sha256, id desc limit 1)", "order by sha256, id desc)"],
+  [FR, "and uploader_id = $2::uuid and decision = 'publicar') as mio", "and decision = 'publicar') as mio"],
+  [FR, "exists (select 1 from photo_reviews\n                where sha256 >= (select $1::text) and sha256 <= (select $1::text) and capa = 'persona'", "exists (select 1 from photo_reviews\n                where sha256 = $1 and capa = 'persona'"],
+  [FR, "and capa in ('c1', 'c2', 'persona')\n        order by sha256, id desc limit 50),", "and capa in ('c1', 'c2')\n        order by sha256, id desc limit 50),"],
+  [FR, "from modelos where capa <> 'persona'\n", "from modelos\n"],
+  [FR, "from persona order by id desc`", "from persona`"],
+  [M263, "create index if not exists photo_reviews_memoria_persona_idx on photo_reviews (sha256, id desc)\n  where sha256 is not null and capa = 'persona' and decision in ('publicar', 'rechazar');\n", ""],
+  [M263, "create index if not exists photo_reviews_memoria_persona_quien_idx on photo_reviews (sha256, uploader_id)\n  where sha256 is not null and capa = 'persona' and decision in ('publicar', 'rechazar');\n", ""],
+  [M263, "photo_reviews_memoria_persona_idx on photo_reviews (sha256, id desc)\n  where sha256 is not null and capa = 'persona' and decision in ('publicar', 'rechazar');", "photo_reviews_memoria_persona_idx on photo_reviews (sha256, id desc)\n  where sha256 is not null and capa = 'persona';"],
+  [M263, "photo_reviews_memoria_persona_quien_idx on photo_reviews (sha256, uploader_id)\n  where sha256 is not null and capa = 'persona' and decision in ('publicar', 'rechazar');", "photo_reviews_memoria_persona_quien_idx on photo_reviews (sha256, uploader_id)\n  where sha256 is not null and decision in ('publicar', 'rechazar') and capa = 'persona';"],
+  [M263, "photo_reviews_memoria_persona_idx on photo_reviews (sha256, id desc)", "photo_reviews_memoria_persona_idx on photo_reviews (sha256)"],
+  [M263, "on photo_reviews (sha256, uploader_id)", "on photo_reviews (uploader_id, sha256)"],
+  [M263, "\ncommit;\n", "\ndrop index if exists photo_reviews_memoria_persona_quien_idx;\ncommit;\n"],
+  [M263, "\ncommit;\n", "\ndrop index if exists photo_reviews_memoria_persona_idx;\ncommit;\n"],
   [M262, "create index if not exists photo_reviews_memoria_idx on photo_reviews (sha256, id desc)\n  where sha256 is not null and decision in ('publicar', 'rechazar') and capa in ('c1', 'c2', 'persona');\n", ""],
   [M262, "where sha256 is not null and decision in ('publicar', 'rechazar') and capa in ('c1', 'c2', 'persona');", "where sha256 is not null and capa in ('c1', 'c2', 'persona');"],
   // La clase (revisión de Fable de fcf1795, M3), cada forma de leer photo_reviews por contenido que deja la llave al plan: «order by id desc», en

@@ -111,21 +111,25 @@ export function decidir(e: EntradaDecision): Decision {
   return { estado: "retenida", capa: "c2", motivo: "no_segura", puntaje: p };
 }
 
-/* La memoria por contenido, a partir de los veredictos guardados de ese mismo contenido (sha256), del más nuevo al más viejo. Solo cuentan los
-   veredictos que miraron la foto (capa 1, capa 2 o una persona). Una persona manda sobre los modelos (una apelación ganada levanta el rechazo);
-   un rechazo vale para cualquiera; una aprobación vale solo para quien la subió. */
-export type VeredictoGuardado = { decision: "publicar" | "rechazar"; capa: "c1" | "c2" | "persona"; mio: boolean; motivo: string | null };
-export function memoriaDe(V: VeredictoGuardado[]): Memoria {
+/* La memoria por contenido, a partir de los veredictos guardados de ese mismo contenido (sha256). Solo cuentan los veredictos que miraron la foto
+   (capa 1, capa 2 o una persona). Una persona manda sobre los modelos (una apelación ganada levanta el rechazo); un rechazo vale para cualquiera;
+   una aprobación vale solo para quien la subió. Entra en dos partes (30 nov, LAUNCH «Fotos: la aprobación de una persona se pierde detrás de 50
+   veredictos de modelos»): los de los modelos (capa 1 y 2), del más nuevo al más viejo, hasta 50; y lo de una persona, de TODA la historia
+   (`persona`: su última decisión y si alguna persona lo aprobó para quien lo sube; null si ninguna persona lo miró). Antes las dos iban en la misma
+   ventana de 50 y la aprobación de una persona salía de ella detrás de 50 rechazos de los modelos (lo que bloqueo, en fotos-revision-copia.ts, sí
+   veía): la precedencia es la misma, solo que lo de la persona ya no se pierde. */
+export type VeredictoGuardado = { decision: "publicar" | "rechazar"; capa: "c1" | "c2"; mio: boolean; motivo: string | null };
+export type PersonaGuardada = { decision: "publicar" | "rechazar"; motivo: string | null; aproboParaMi: boolean };
+export function memoriaDe(modelos: VeredictoGuardado[], persona: PersonaGuardada | null): Memoria {
   const motivo = (m: string | null): MotivoRechazo => (m && m in MOTIVO_TEXTO ? (m as MotivoRechazo) : "reglas");
-  const persona = V.find((x) => x.capa === "persona");
   if (persona) {
     if (persona.decision === "rechazar") return { estado: "rechazada", motivo: motivo(persona.motivo) };
     // Una persona la aprobó: ningún rechazo de un modelo vale ya para ese contenido; entra directo solo para quien la subió y la persona la aprobó.
-    return V.some((x) => x.capa === "persona" && x.decision === "publicar" && x.mio) ? { estado: "aprobada" } : null;
+    return persona.aproboParaMi ? { estado: "aprobada" } : null;
   }
-  const r = V.find((x) => x.decision === "rechazar");
+  const r = modelos.find((x) => x.decision === "rechazar");
   if (r) return { estado: "rechazada", motivo: motivo(r.motivo) };
-  if (V.some((x) => x.decision === "publicar" && x.capa === "c2" && x.mio)) return { estado: "aprobada" };
+  if (modelos.some((x) => x.decision === "publicar" && x.capa === "c2" && x.mio)) return { estado: "aprobada" };
   return null;
 }
 
