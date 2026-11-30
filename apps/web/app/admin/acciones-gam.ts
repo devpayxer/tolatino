@@ -28,8 +28,8 @@ async function quien(accion: "editar" | "aprobar" = "editar") { const s = await 
 const enSusCiudades = (s: { cities: string[] }, ciudad: string | null) => !s.cities.length || (!!ciudad && s.cities.includes(ciudad));
 /* 30 nov (0258 · LAUNCH 9b «Fusión 0256: lo que queda», (1)) · Nadie del equipo ajusta los puntos, las monedas o el rango de su propia persona, ni la
    excluye o incluye en la Tabla: su cuenta, sus fusionadas en cadena y la cuenta en que terminó (lib/su-persona.ts; antes, solo la misma cuenta y la
-   Tabla sin regla). Cada acción lo dice antes de tocar nada, en el idioma de quien la usa; la base lo vuelve a exigir (pts_ajustar, mon_ajustar,
-   pts_piso, tabla_excluir). El texto, en el idioma de quien usa el Super Admin (cookie tl_lang). Guardián equipoNoActuaSobreSuPersona. */
+   Tabla sin regla). Cada acción lo dice antes de tocar nada, en el idioma de quien usa el Super Admin (cookie tl_lang); la base lo vuelve a exigir
+   (pts_ajustar, mon_ajustar, pts_piso, tabla_excluir). Guardián equipoNoActuaSobreSuPersona. */
 
 /* Rangos · renombrar ES/EN (la Comunidad lo muestra al instante). */
 export async function gamRenombrar(nivel: number, es: string, en: string, motivo: string): Promise<ResAdm> {
