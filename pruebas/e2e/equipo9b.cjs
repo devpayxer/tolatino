@@ -88,8 +88,11 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
   // 30 nov (revisión de Fable, I1/I2) · Negocios (ocultos: no salen en ninguna parte) de Hilda, de Gabi y de Vero; cambios sensibles y reclamos que pidió
   // Karla o Vero sobre la persona de Hilda; Hilda reparte para el negocio de Vero (con una suspensión que le puso Karla); un pedido y un caso de Soporte suyos.
   const NH = `eq9b-h-${RUN}`, NG = `eq9b-g-${RUN}`, NV = `eq9b-v-${RUN}`;
+  // Nombres al azar y distintos entre sí: un negocio oculto entra a «Posibles duplicados» (biz_dup_probe) si su nombre se parece al de otro de la ciudad, y
+  // «Negocio de Hilda [eq9b …]» y los de otras corridas llenaban esa lista (neg9n8 no encontraba su par). Al final se cierran.
+  const nombre = () => Array.from({ length: 2 }, () => Array.from({ length: 7 }, (_, i) => (i % 2 ? 'aeiou' : 'bcdfgjklmnprstvz')[crypto.randomInt(0, i % 2 ? 5 : 16)]).join('')).join(' ');
   await q(`insert into businesses (id, city_id, category_id, name, owner_user_id, status) values ($1, 'hzl', 'NEG-FOOD', $2, $3, 'hidden'), ($4, 'hzl', 'NEG-FOOD', $5, $6, 'hidden'), ($7, 'hzl', 'NEG-FOOD', $8, $9, 'hidden')`,
-    [NH, `Negocio de Hilda ${TAG}`, H, NG, `Negocio de Gabi ${TAG}`, G, NV, `Negocio de Vero ${TAG}`, V]);
+    [NH, nombre(), H, NG, nombre(), G, NV, nombre(), V]);
   const cambio = async (type, kind, target, payload, quien = K) => {
     const id = (await q1(`insert into sensitive_changes (type, target_kind, target_id, city_id, payload, reason, requested_by) values ($1, $2, $3, 'hzl', $4::jsonb, $5, $6) returning id::text`, [type, kind, target, JSON.stringify(payload), `Prueba ${TAG}`, quien])).id;
     return (await q1(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('cambio', 'sensitive_change', $1, $2, 'hzl') returning id::text`, [id, kind === 'business' ? target : null])).id;
@@ -328,6 +331,7 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
     await q(`update driver_sanctions set lifted_at = now(), lifted_by = $1, lift_reason = 'equipo9b' where id = $2::bigint and lifted_at is null`, [K, DSH]).catch(() => undefined);
     await q(`update delivery_drivers set status = 'removed', removed_at = now(), removed_reason = 'equipo9b' where user_id = $1 and status <> 'removed'`, [H]).catch(() => undefined);
     await q(`update support_cases set status = 'resolved', resolved_by = 'staff', resolved_at = now() where number = $1 and status <> 'resolved'`, [TKH]).catch(() => undefined);
+    await q(`update businesses set status = 'closed' where id = any($1::text[]) and status <> 'closed'`, [[NH, NG, NV]]).catch(() => undefined);
     await q(`update staff_members set status = 'removed' where user_id = any($1::uuid[])`, [[H, K]]).catch(() => undefined);
     await q(`update sessions set signed_out_at = now() where user_id = any($1::uuid[]) and signed_out_at is null`, [[H, K]]).catch(() => undefined);
     await db.end().catch(() => undefined);
