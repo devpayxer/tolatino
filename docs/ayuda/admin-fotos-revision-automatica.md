@@ -1,6 +1,6 @@
 # Super Admin: revisión automática de las fotos públicas · Super Admin: automatic review of public photos
 
-_Pantallas: Super Admin › **Contenido › Auto-moderación** (`/admin/contenido?tab=auto`, bloque «Fotos públicas · revisión automática»), **Colas › Medios marcados** y **Colas › Apelaciones** (una foto), **Analítica › Reportes** (el bloque «Fotos» del reporte diario) y el reporte diario al fundador (correo y push). Escritorio y teléfono. Versión: 23 nov 2026. Audiencia: equipo. Tema: equipo._
+_Pantallas: Super Admin › **Contenido › Auto-moderación** (`/admin/contenido?tab=auto`, bloque «Fotos públicas · revisión automática»), **Colas › Medios marcados** y **Colas › Apelaciones** (una foto), **Analítica › Reportes** (el bloque «Fotos» del reporte diario) y el reporte diario al fundador (correo y push). Escritorio y teléfono. Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
 - **Toda foto que se va a ver en público se revisa sola, en cuatro capas, antes de verse.** A una persona del equipo solo le llegan las
@@ -53,6 +53,7 @@ _Pantallas: Super Admin › **Contenido › Auto-moderación** (`/admin/contenid
 | El modelo propio no responde | La capa 2 decide; nunca se publica sin un «publicar». |
 | 3 reportes de cuentas distintas | La foto se oculta, su archivo sale de lo público, aviso al dueño, capa 2. |
 | Reportes de cuentas nuevas o del mismo dispositivo | No suman de más. |
+| Se aprueba (la capa 2, o una persona en Medios marcados o en una apelación) justo cuando vuelve a juntar reportes | Nunca se queda sin ninguna copia: o queda publicada con su archivo, o queda oculta con su copia privada. Si las dos cosas llegan a la vez, una espera a la otra un momento; si la foto estaba ocupada, la capa 3 lo vuelve a mirar sola en un minuto (los reportes siguen abiertos). |
 | Apelación levantada | Se publica y se recuerda su contenido. |
 | Apelación mantenida | Queda rechazada; el contenido se rechaza para cualquiera. |
 | El almacén de fotos no responde al decidir | La acción dice «No se pudo mover la foto…» y no cambia nada; se repite. |
@@ -119,6 +120,7 @@ _Pantallas: Super Admin › **Contenido › Auto-moderación** (`/admin/contenid
 | The own model does not answer | Layer 2 decides; nothing is ever published without a “publish”. |
 | 3 reports from different accounts | The photo hides, its file leaves public storage, the owner is notified, layer 2. |
 | Reports from new accounts or the same device | They do not add up extra. |
+| It is approved (by layer 2, or by a person in Flagged media or in an appeal) right when it gathers reports again | It is never left without any copy: it ends up either published with its file, or hidden with its private copy. If both happen at once, one waits a moment for the other; if the photo was busy, layer 3 checks it again on its own within a minute (the reports stay open). |
 | Appeal lifted | Published and its content is remembered. |
 | Appeal kept | Stays rejected; the content is rejected for anyone. |
 | The photo store does not answer when deciding | The action says “Could not move the photo…” and nothing changes; try again. |

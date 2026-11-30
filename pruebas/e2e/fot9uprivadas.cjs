@@ -47,6 +47,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     guardarObjeto: async (k, b) => { G.set(k, b); if (AL_GUARDAR.has(k)) await AL_GUARDAR.get(k)(); }, existeObjeto: async (k) => G.has(k),
     leerObjeto: async (k) => { if (ROTAS.has(k)) throw new Error('almacenamiento 503: no contesta'); if (!G.has(k)) throw new Error('almacenamiento 404: NoSuchKey'); return G.get(k); },
     borrarObjeto: async (k) => { borradas.push(k); G.delete(k); }, mediosListos: () => listos,
+    tamanoObjeto: async (k) => (G.has(k) ? G.get(k).length : null),   // 30 nov · HEAD: la copia de revisión mira tamaños antes de borrar
   };
   const V = cargar('apps/web/lib/fotos-variantes.ts', { './db': base, './medios': medios });
   const F = cargar('apps/web/lib/fotos-privadas.ts', { './db': base, './medios': medios, './fotos-variantes': V });
@@ -54,7 +55,8 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
   const AY = cargar('apps/web/lib/ayuda-cita.ts', { './config': { cfgSql: (k) => `cfg_int('${k}')`, valor: async () => 0 }, './plazo-txt': { horasTxt: () => '' }, './colas': { COLA_AYUDA_SQL: "'sop'" },
     './db': base, './cobros': {}, './ayuda': {}, './ayuda-estafa': {}, './medios': medios, './fotos-privadas': F });
   const REV = cargar('apps/web/lib/fotos-revision.ts', { './db': base, './medios': medios, './fotos-privadas': F, './fotos-variantes': V, './avisos': {}, './fotos-decision': {},
-    './fotos-segunda-opinion': {}, './moderacion': {}, './moderacion-img': {} });
+    './fotos-segunda-opinion': {}, './moderacion': {}, './moderacion-img': {},
+    './fotos-revision-copia': cargar('apps/web/lib/fotos-revision-copia.ts', { './db': base, './medios': medios, './fotos-privadas': F }) });
   const q1 = async (sql, p) => (await c.query(sql, p)).rows[0];
   // F3b · Una maestra de verdad (900 px) para las variantes de las privadas de las otras rutas.
   const JPG = await sharp({ create: { width: 900, height: 600, channels: 3, background: { r: 30, g: 110, b: 150 } } }).jpeg({ quality: 82 }).toBuffer();

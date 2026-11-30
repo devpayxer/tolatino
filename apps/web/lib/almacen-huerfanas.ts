@@ -3,6 +3,7 @@ import { valores } from "./config";
 import { db, tx } from "./db";
 import { Fallos } from "./barrido-uno";
 import { llaveDeUrl, llavePrivada, urlPrivada } from "./fotos-privadas";
+import { sacarCopiaRevision } from "./fotos-revision-copia";
 import { borrarObjeto, listarObjetos, mediosListos, tamanoObjeto } from "./medios";
 
 /* 29 nov (LAUNCH 9b «Purga 0248: la fila de una foto se da por hecha cuando su lista de llaves está completa, no comprobando el almacén»; 0250) ·
@@ -18,6 +19,13 @@ import { borrarObjeto, listarObjetos, mediosListos, tamanoObjeto } from "./medio
    - su fila de media_deletions todavía espera → no se toca: la saca su purga (purgar.ts › sacarAnotadas, con sus intentos y su alerta);
    - su foto borrada o purgada (la fila de su nombre con purged_at, o su fila de media_deletions hecha) y ninguna viva → sale del almacén y se anota
      en media_orphans (la llave: un uuid, sin datos de la persona); cuenta en Sistema › Salud;
+   - en privado/rev/, la copia de revisión de una foto que ya se publicó (una fila viva visible con su dirección y ninguna que la nombre: su borrado al
+     publicar falló) → sobra y sale («revision_sobra»), por sacarCopiaRevision (lib/fotos-revision-copia.ts): bajo el candado de la copia, el que la
+     capa 3 toma antes de escribirla (si lo tiene otro, «cambio»: se mira en la pasada siguiente), mirando otra vez sus filas y solo si la maestra
+     publicada está entera (del tamaño de la copia; si no, la copia es la única que queda: «sin explicar», «revision_sin_maestra», con aviso). Toda copia
+     de revisión que este barrido saca (también la de una foto purgada) pasa por ahí: sin ese candado, la capa 3 podía escribirla justo después de que
+     el barrido la diera por sobrante y antes de nombrarla en sus filas, y después sacar la pública (30 nov; LAUNCH 9b «Barrido de huérfanas: lo que
+     queda «sin explicar» con su fila viva»);
    - ninguna fila que lo explique (sin fila, una fila viva que apunta a OTRO archivo, o un nombre que no es de una foto) → NO se borra: borrar lo
      desconocido no tiene vuelta atrás. Se anota y se avisa a los Admins UNA vez por pasada (almacen_sin_explicar, con cuántos).
    Por tandas: cada página de hasta 1000 llaves se decide con cuatro consultas por arrays contra índices (media por su llave primaria, las copias por
@@ -45,8 +53,8 @@ export type FilaFoto = { id: string; url: string; purgada: boolean; rev_llave: s
 export type FilaCola = { media_id: string | null; url: string; rev_llave: string | null; hecha: boolean };
 export type Decision =
   | { d: "nueva" } | { d: "viva" } | { d: "en_purga" } | { d: "oculta" }
-  | { d: "sacar"; motivo: "purgada" | "cola_hecha" }
-  | { d: "sin_explicar"; motivo: "sin_fila" | "otra_llave" | "no_es_foto" | "oculta_sin_copia" };
+  | { d: "sacar"; motivo: "purgada" | "cola_hecha" } | { d: "sobra" }
+  | { d: "sin_explicar"; motivo: "sin_fila" | "otra_llave" | "no_es_foto" | "oculta_sin_copia" | "revision_sin_maestra" };
 
 /* La fila dice que su archivo NO va en lo público: retenida u oculta por la revisión automática (su maestra, solo en rev_llave). */
 export const ocultaPorRevision = (r: Pick<FilaFoto, "rev_llave" | "status">) => r.rev_llave != null && (r.status === "review" || r.status === "removed");
@@ -76,6 +84,9 @@ export function decidir(o: { clave: string; fecha: Date }, ahora: number, margen
   if (deLaCola.some((d) => !d.hecha)) return { d: "en_purga" };
   // En n/: las filas vivas que apuntan a este archivo están todas retenidas u ocultas: lo público sobra (lo saca sacarOculta, con sus comprobaciones).
   if (f.fam === "n" && suyas.some((r) => !r.purgada && apunta(r))) return { d: "oculta" };
+  // En privado/rev/: ninguna fila viva la nombra y una viva la muestra (visible, con su dirección pública o la de destino privado): la foto ya se publicó
+  // y su copia de revisión sobra (la saca sacarCopiaRevision, bajo su candado y con sus comprobaciones).
+  if (f.fam === "privado/rev" && o.clave === f.maestra && suyas.some((r) => !r.purgada && r.status === "visible" && f.urls.includes(r.url))) return { d: "sobra" };
   if (suyas.some((r) => r.purgada)) return { d: "sacar", motivo: "purgada" };
   if (deLaCola.some((d) => d.hecha)) return { d: "sacar", motivo: "cola_hecha" };
   return { d: "sin_explicar", motivo: suyas.length ? "otra_llave" : "sin_fila" };
@@ -125,6 +136,12 @@ export async function filasDe(claves: string[]): Promise<{ filas: FilaFoto[]; co
   const d = await db().query<FilaCola>(`select media_id::text, url, rev_llave, done_at is not null as hecha from media_deletions where url = any ($1::text[])`, [urls]);
   return { filas: [...a.rows, ...b.rows], cola: [...c.rows, ...d.rows] };
 }
+
+/* Lo que dijo sacarCopiaRevision, en lo que el barrido anota: «ocupada» (otro tiene su candado), «en_uso» (una fila la volvió a nombrar) y «no_esta» son
+   «cambio» (se mira en la pasada siguiente); «sin_maestra» (la copia es la única que queda) y «sin_publicar» (su fila viva no está publicada) son
+   «sin explicar»: no se borra. */
+const copiaDecidida = (r: Awaited<ReturnType<typeof sacarCopiaRevision>>) =>
+  r === "sacada" ? ("sacada" as const) : r === "sin_maestra" || r === "sin_publicar" ? r : ("cambio" as const);
 
 type Pasada = { id: string; prefix: string; after_key: string | null };
 /* Una pasada nueva empieza como mucho cada PASADA_CADA_MIN desde que empezó la anterior: con un almacén chico (el sandbox) una pasada entera cabe en una
@@ -182,16 +199,20 @@ export async function barrerHuerfanas(o: OpcionesHuerfanas = {}): Promise<ResHue
       else {
         // Sale del almacén y queda anotada en el acto (una por una: si el proceso se corta, lo hecho ya está anotado). El almacén que no deja: «por sacar».
         // «oculta»: la copia pública de una foto retenida u oculta, por sacarOculta (bajo el candado de sus filas; puede volver «cambio» o «sin_copia»).
+        // La copia de revisión (privado/rev/<uuid>.jpg, «sobra» o de una foto purgada), por sacarCopiaRevision (bajo el candado de la copia).
         let codigo = "otro error";
         const r = await B.uno(x.clave, async () => {
           try {
             if (dec.d === "oculta") return await sacarOculta(x.clave, f!, x.bytes);
+            if (f!.fam === "privado/rev" && x.clave === f!.maestra) return copiaDecidida(await sacarCopiaRevision(f!.uuid, { sinFilaViva: dec.d === "sacar" }));
+            if (dec.d === "sobra") return "sin_publicar" as const;
             await borrarObjeto(x.clave);
             return "sacada" as const;
           } catch (e) { codigo = /^almacenamiento \d{3}\b/.exec(String((e as Error)?.message ?? e))?.[0] ?? codigo; throw e; }
         });
         if (r === "cambio") { n.vivos++; if (antes === "sin_explicar") explicadas.push(x.clave); ultima = x.clave; hechos++; continue; }
-        if (r === "sin_copia") { sin.push({ k: x.clave, r: "oculta_sin_copia", b: x.bytes, f: x.fecha }); if (antes !== "sin_explicar") n.sinExplicar++; ultima = x.clave; hechos++; continue; }
+        const sinCopia = r === "sin_copia" ? "oculta_sin_copia" : r === "sin_maestra" ? "revision_sin_maestra" : r === "sin_publicar" ? "otra_llave" : null;
+        if (sinCopia) { sin.push({ k: x.clave, r: sinCopia, b: x.bytes, f: x.fecha }); if (antes !== "sin_explicar") n.sinExplicar++; ultima = x.clave; hechos++; continue; }
         const ok = r === "sacada";
         if (ok) { n.sacados++; n.bytes += x.bytes; } else n.fallidos++;
         await db().query(
@@ -200,7 +221,7 @@ export async function barrerHuerfanas(o: OpcionesHuerfanas = {}): Promise<ResHue
            on conflict (key) do update set state = excluded.state, reason = excluded.reason, bytes = excluded.bytes, object_at = excluded.object_at, last_pass_id = excluded.last_pass_id,
              last_seen_at = now(), removed_at = excluded.removed_at, resolved_at = null, last_error = excluded.last_error`,
           // Del error, solo su código («almacenamiento 503»): el texto del almacén puede traer la llave y más.
-          [x.clave, ok ? "sacada" : "por_sacar", dec.d === "oculta" ? "oculta" : dec.motivo, x.bytes, x.fecha, p.id, ok ? null : `${codigo}: se reintenta al volver a verlo`]);
+          [x.clave, ok ? "sacada" : "por_sacar", dec.d === "oculta" ? "oculta" : dec.d === "sobra" ? "revision_sobra" : dec.motivo, x.bytes, x.fecha, p.id, ok ? null : `${codigo}: se reintenta al volver a verlo`]);
       }
       ultima = x.clave; hechos++;
     }

@@ -7,7 +7,8 @@ import { DE_URL_PRIVADA, guardarVariantesPrivadas, llavePrivada, urlPrivada } fr
 import { clavesVariantes, guardarVariantes } from "./fotos-variantes";
 import { decidir, memoriaDe, MOTIVO_TEXTO, umbralesDe, type Capa, type Decision, type EntradaDecision, type Memoria, type Motivo, type MotivoRechazo, type Umbrales, type VeredictoGuardado } from "./fotos-decision";
 import { segundaOpinion, type ResultadoSegunda } from "./fotos-segunda-opinion";
-import { borrarObjeto, guardarObjeto, leerObjeto, mediosListos } from "./medios";
+import { candadoCopia, llaveRevision, sacarCopiaRevision } from "./fotos-revision-copia";
+import { borrarObjeto, guardarObjeto, leerObjeto, mediosListos, tamanoObjeto } from "./medios";
 import { reglasMod } from "./moderacion";
 import { revisarImagen } from "./moderacion-img";
 
@@ -22,12 +23,15 @@ import { revisarImagen } from "./moderacion-img";
    Capa 3 (reportarFoto): con N reportes de cuentas distintas la foto (y sus copias, que comparten el archivo) deja de verse por el mismo camino
    con que una persona la quita en «Medios marcados» (status fuera de 'visible' y la cuenta de fotos del negocio), su archivo sale de n/ a la
    llave privada (las variantes se quitan: se rehacen al volver) y pasa a la capa 2 en el momento; si la capa 2 la aprueba, vuelve.
-   El barrido (barrerRevision, cada minuto) reintenta las retenidas por tandas, con tope de intentos y el tope de gasto de la capa 2. */
+   El barrido (barrerRevision, cada minuto) reintenta las retenidas por tandas, con tope de intentos y el tope de gasto de la capa 2.
+   30 nov (LAUNCH 9b «Revisión de fotos: publicar y volver a ocultar a la vez puede perder la foto») · Los borrados que llegan DESPUÉS de un cambio de
+   estado vuelven a mirar la base bajo candado antes de borrar: la copia de revisión que sobra al publicar sale por sacarCopiaRevision (el candado de la
+   copia, que la capa 3 toma antes de escribirla: lib/fotos-revision-copia.ts) y la pública de una foto oculta por quitarDeLoPublico (el candado de sus
+   filas, el que aVisible toma antes de volver a escribirla). Prueba revcopia9b; guardián copiaRevisionBajoCandado. */
 type Q = Pick<PoolClient, "query">;
 type Bi = { es: string; en: string };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const DE_URL = /^\/medios\/n\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.jpg$/;
-export const llaveRevision = (uuid: string) => `privado/rev/${uuid}.jpg`;
 export const huella = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 
 /* ── Las reglas de las cuatro capas (Contenido › Auto-moderación: foto1…foto4), acotadas a sus límites ── */
@@ -218,12 +222,14 @@ async function aRechazada(c: Q, f: Fila, v: Omit<Veredicto, "mediaId" | "sha" | 
   await anotarVeredicto(c, { ...v, mediaId: f.id, sha: f.sha256, uploader: f.uploaded_by });
   if (f.rev_capa === "c3") await c.query(`update photo_reports set status = 'removed', decided_at = now(), decision_reason = $2 where media_id = any($1::uuid[]) and status = 'open'`, [filas.map((x) => x.id), nota.slice(0, 300)]);
 }
-/* Después de publicar: la copia privada sale (el contenido ya está en n/), se rehacen las variantes y se avisa. Nunca lanza. */
+/* Después de publicar: se rehacen las variantes, la copia privada sale (el contenido ya está en n/) y se avisa. Nunca lanza.
+   30 nov · La copia sale por sacarCopiaRevision: bajo su candado y solo si ninguna fila la volvió a nombrar entretanto (la capa 3 la pudo ocultar otra
+   vez y escribir esa misma llave) y la maestra publicada está entera. Si no sale ahora, la saca el barrido de huérfanas. */
 async function despuesDePublicar(f: Fila): Promise<void> {
   const p = f.private ? DE_URL_PRIVADA.exec(f.url) : null;
   if (p) {
     try { await guardarVariantesPrivadas(p[1]!, await leerObjeto(llavePrivada(p[1]!)), f.w ?? null); } catch { /* el barrido de privadas las completa */ }
-    await borrarObjeto(f.rev_llave).catch(() => undefined);
+    if (f.rev_llave === llaveRevision(p[1]!)) await sacarCopiaRevision(p[1]!).catch(() => undefined);
     if (f.uploaded_by) await avisarFoto(f.uploaded_by, "foto_aprobada", f.id, null);
     return;
   }
@@ -233,7 +239,7 @@ async function despuesDePublicar(f: Fila): Promise<void> {
     const maestra = await leerObjeto(`n/${u[1]}.jpg`);
     await guardarVariantes(u[1]!, maestra, f.w ?? null, [f.id, ...(f.id !== u[1] ? [u[1]!] : [])]);
   } catch { /* el barrido de variantes las completa */ }
-  await borrarObjeto(f.rev_llave).catch(() => undefined);
+  if (f.rev_llave === llaveRevision(u[1]!)) await sacarCopiaRevision(u[1]!).catch(() => undefined);
   if (f.uploaded_by) await avisarFoto(f.uploaded_by, f.rev_capa === "c3" ? "foto_vuelve" : "foto_aprobada", f.id, null);
 }
 
@@ -248,7 +254,7 @@ export async function revisarRetenida(id: string, R?: ReglasFotos): Promise<"pub
   let datos: Buffer;
   try { datos = await leerObjeto(f.rev_llave); } catch { return "nada"; }
   const reportada = f.rev_capa === "c3";
-  if (reportada) await quitarDeLoPublico(f).catch(() => undefined);   // por si el borrado de n/ no terminó cuando se ocultó
+  if (reportada) await quitarDeLoPublico(f, null).catch(() => undefined);   // por si el borrado de n/ no terminó cuando se ocultó
   // Una foto reportada va directo a la segunda opinión (ya pasó la capa 1 al subir; los reportes son información nueva: sin memoria ni confianza).
   const mem = reportada ? null : await memoria(f.sha256 ?? "", f.uploaded_by);
   let puntaje: number | null = null;
@@ -364,33 +370,70 @@ export async function revisarReportes(mediaId: string): Promise<"oculta" | "nada
     `select id::text, url, uploaded_by::text, rev_llave, rev_capa, rev_motivo, sha256, owner_kind, owner_id, w, var_widths, status, rev_sin_c2 from media where id = $1::uuid and purged_at is null`, [mediaId])).rows[0];
   const u = f ? DE_URL.exec(f.url) : null;
   if (!f || f.status !== "visible" || !u) return "nada";
-  const llave = llaveRevision(u[1]!);
-  // 1) La maestra a la llave privada (copia). 2) En una transacción: todas las filas de ese archivo dejan de verse, la cuenta de fotos del negocio,
-  // el veredicto. 3) Después, el archivo y sus variantes salen de n/.
-  await guardarObjeto(llave, await leerObjeto(`n/${u[1]}.jpg`), "image/jpeg");
+  const uuid = u[1]!, llave = llaveRevision(uuid);
+  // 1) La maestra se lee antes, fuera de la transacción (su contenido no cambia: el mismo nombre es el mismo archivo). 2) En UNA transacción, con el
+  // candado de la copia (candadoCopia, primero y esperando: quien la está sacando suelta en un momento) y el de las filas de ese archivo (sin esperar
+  // ninguna: una que otro tiene tomada es «nada» ahora y el barrido de la capa 3 la vuelve a mirar en un minuto): la copia privada se escribe SOLO si
+  // siguen visibles, y todas dejan de verse con ella, la cuenta de fotos del negocio y el veredicto. Quien saque la copia después (sacarCopiaRevision)
+  // la ve nombrada por sus filas. 3) Después, el archivo y sus variantes salen de n/ (quitarDeLoPublico, bajo el candado de sus filas).
+  // 30 nov · Antes la copia se escribía sin candado: un borrado tardío de esa misma llave (despuesDePublicar) se la llevaba (revcopia9b A y B).
+  const datos = await leerObjeto(`n/${uuid}.jpg`);
   const hecho = await tx(async (c) => {
+    await candadoCopia(c, uuid);
+    // Las filas de ese archivo: la de su nombre (llave primaria) y sus copias (media_url_ajena_idx, su mismo predicado); cuántas son y las que se toman.
+    const todas = (await c.query<{ n: number }>(
+      `select (select count(*)::int from media where id = $1::uuid and url = $2 and status = 'visible' and purged_at is null)
+            + (select count(*)::int from media where url = $2 and url like '/medios/%' and strpos(url, id::text) = 0 and status = 'visible' and purged_at is null) as n`, [uuid, f.url])).rows[0]?.n ?? 0;
+    const a = (await c.query<{ id: string }>(`select id::text from media where id = $1::uuid and url = $2 and status = 'visible' and purged_at is null for update skip locked`, [uuid, f.url])).rows;
+    const b = (await c.query<{ id: string }>(
+      `select id::text from media where url = $1 and url like '/medios/%' and strpos(url, id::text) = 0 and status = 'visible' and purged_at is null order by media.id for update skip locked`, [f.url])).rows;
+    const ids = [...a, ...b].map((x) => x.id);
+    if (ids.length < todas || !ids.includes(f.id)) return false;
+    await guardarObjeto(llave, datos, "image/jpeg");
     const filas = (await c.query<{ id: string; owner_kind: string; owner_id: string }>(
       `update media set status = 'review', rev_at = now(), rev_capa = 'c3', rev_motivo = 'reportes', rev_nota = $3, rev_llave = $2, rev_intentos = 0, rev_siguiente = now(),
               var_widths = null, var_bytes = null, var_at = null
-        where url = $1 and status = 'visible' and purged_at is null returning id::text, owner_kind, owner_id`, [f.url, llave, notaDe({ estado: "retenida", motivo: "reportes" })])).rows;
-    if (!filas.some((x) => x.id === f.id)) return false;
+        where id = any($1::uuid[]) and status = 'visible' and purged_at is null returning id::text, owner_kind, owner_id`, [ids, llave, notaDe({ estado: "retenida", motivo: "reportes" })])).rows;
     await recontar(c, [...new Set(filas.filter((x) => x.owner_kind === "business").map((x) => x.owner_id))]);
     await anotarVeredicto(c, { mediaId: f.id, sha: f.sha256, uploader: f.uploaded_by, capa: "c3", decision: "ocultar", motivo: "reportes" });
     return true;
   });
   if (!hecho) return "nada";
-  await quitarDeLoPublico({ ...f, rev_llave: llave }, f.var_widths).catch(() => undefined);
+  await quitarDeLoPublico(f, f.var_widths).catch(() => undefined);
   if (f.uploaded_by) await avisarFoto(f.uploaded_by, "foto_oculta", f.id, "reportes");
   await revisarRetenida(f.id, R).catch(() => undefined);
   return "oculta";
 }
-/* La maestra y todas sus variantes salen de n/ (DELETE es idempotente: lo que ya no está, no falla). */
-async function quitarDeLoPublico(f: Fila, hechos?: number[] | null) {
+/* La maestra y todas sus variantes salen de n/ (DELETE es idempotente: lo que ya no está, no falla) SOLO si, bajo el candado de las filas de ese archivo
+   (la de su nombre y sus copias; sin esperar ninguna, como sacarOculta del barrido de huérfanas: aVisible puede tener una y querer otra, y esperar sería
+   un interbloqueo), TODAS las vivas siguen ocultas por la revisión (rev_llave, en revisión o quitada) y su copia privada está entera (del tamaño de la
+   maestra, si la maestra sigue). Si no, «cambio» (alguien la publicó o la está tocando: lo público se queda) o «sin_copia» (no se borra la única que
+   queda); lo que quede lo saca el barrido de huérfanas (sacarOculta).
+   30 nov · Antes borraba sin mirar: si la segunda opinión (u otra persona) la volvía a publicar entre ocultarla y este borrado, la foto publicada
+   quedaba sin su maestra y, con su copia de revisión ya fuera, sin ninguna (revcopia9b F). aVisible toma el candado de su fila ANTES de volver a escribir
+   la maestra: o esto termina antes (y la vuelve a escribir de la copia privada) o la encuentra publicada y no saca nada. */
+async function quitarDeLoPublico(f: Pick<Fila, "url" | "w">, hechos: number[] | null): Promise<"sacada" | "cambio" | "sin_copia"> {
   const u = DE_URL.exec(f.url);
-  if (!u) return;
+  if (!u) return "cambio";
   const clave = `n/${u[1]}.jpg`;
-  await borrarObjeto(clave);
-  for (const v of clavesVariantes(clave, f.w, hechos ?? null)) await borrarObjeto(v);
+  return tx(async (c) => {
+    const todas = (await c.query<{ n: number }>(
+      `select (select count(*)::int from media where id = $1::uuid) + (select count(*)::int from media where url = $2 and url like '/medios/%' and strpos(url, id::text) = 0) as n`, [u[1], f.url])).rows[0]?.n ?? 0;
+    type F = { url: string; status: string; rev_llave: string | null; purgada: boolean };
+    const a = (await c.query<F>(`select url, status, rev_llave, purged_at is not null as purgada from media where id = $1::uuid for update skip locked`, [u[1]])).rows;
+    const b = (await c.query<F>(`select url, status, rev_llave, purged_at is not null as purgada from media where url = $1 and url like '/medios/%' and strpos(url, id::text) = 0 for update skip locked`, [f.url])).rows;
+    if (a.length + b.length < todas) return "cambio";
+    const vivas = [...a, ...b].filter((r) => !r.purgada && r.url === f.url);
+    if (!vivas.length || vivas.some((r) => !(r.rev_llave != null && (r.status === "review" || r.status === "removed")))) return "cambio";
+    const m = await tamanoObjeto(clave);
+    for (const k of new Set(vivas.map((r) => r.rev_llave!))) {
+      const t = await tamanoObjeto(k);
+      if (!t || (m !== null && t !== m)) return "sin_copia";
+    }
+    await borrarObjeto(clave);
+    for (const v of clavesVariantes(clave, f.w, hechos)) await borrarObjeto(v);
+    return "sacada";
+  });
 }
 
 /* ── Una persona del equipo decide la apelación de una foto de la revisión (lib/apelaciones.ts decidirApelacion, dentro de su transacción).
@@ -404,7 +447,9 @@ export async function decidirFotoPorPersona(c: Q, mediaId: string, staffId: stri
     `Se mantiene: ${motivo}`);
   return true;
 }
-/* Después de guardar la decisión de una persona: variantes y la copia privada fuera (si se publicó). Nunca lanza. */
+/* Después de guardar la decisión de una persona: variantes y la copia privada fuera (si se publicó). Nunca lanza.
+   30 nov · La copia sale por sacarCopiaRevision (bajo su candado, mirando otra vez la base): que la fila estuviera visible al leerla aquí no impide que
+   la capa 3 la vuelva a ocultar y escriba esa misma llave antes del borrado. */
 export async function despuesDePersona(mediaId: string): Promise<void> {
   if (!UUID.test(mediaId)) return;
   const f = (await db().query<Fila & { status: string }>(`select id::text, url, uploaded_by::text, rev_capa, owner_kind, owner_id, w, status, private from media where id = $1::uuid`, [mediaId]).catch(() => ({ rows: [] as (Fila & { status: string })[] }))).rows[0];
@@ -412,13 +457,13 @@ export async function despuesDePersona(mediaId: string): Promise<void> {
   const p = f.private ? DE_URL_PRIVADA.exec(f.url) : null;
   if (p) {
     try { await guardarVariantesPrivadas(p[1]!, await leerObjeto(llavePrivada(p[1]!)), f.w ?? null); } catch { /* el barrido de privadas */ }
-    await borrarObjeto(llaveRevision(p[1]!)).catch(() => undefined);
+    await sacarCopiaRevision(p[1]!).catch(() => undefined);
     return;
   }
   const u = DE_URL.exec(f.url);
   if (!u) return;
   try { await guardarVariantes(u[1]!, await leerObjeto(`n/${u[1]}.jpg`), f.w ?? null, [f.id, ...(f.id !== u[1] ? [u[1]!] : [])]); } catch { /* el barrido de variantes */ }
-  await borrarObjeto(llaveRevision(u[1]!)).catch(() => undefined);
+  await sacarCopiaRevision(u[1]!).catch(() => undefined);
 }
 
 /* ── Cifras para el Super Admin y el reporte diario (la pantalla es de R3): por capa, publicadas / retenidas / rechazadas / ocultas, el gasto de la

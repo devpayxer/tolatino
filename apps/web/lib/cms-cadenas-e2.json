@@ -4286,6 +4286,7 @@
   {"id":"ADM-SISTEMA-SALUD.e2-0a18f01c16a4","es":"REVISAR","en":"CHECK","max_len":7,"locked":true,"n":10,"donde":["app/admin/IntegracionesProveedores.tsx","app/admin/SistemaSalud.tsx"]},
   {"id":"ADM-SISTEMA-SALUD.e2-0a1fca19dbe8","es":"Anthropic (El Compa)","en":"Anthropic (El Compa)","max_len":40,"locked":false,"n":1,"donde":["app/admin/SistemaSalud.tsx"]},
   {"id":"ADM-SISTEMA-SALUD.e2-0af4a83b0ae9","es":"la base, últimos 30 días","en":"the database, last 30 days","max_len":40,"locked":false,"n":1,"donde":["app/admin/SistemaSalud.tsx"]},
+  {"id":"ADM-SISTEMA-SALUD.e2-0dec756e2968","es":"la copia de revisión de una foto publicada cuyo archivo falta o no está entero: es la única que queda","en":"the review copy of a published photo whose file is missing or incomplete: it is the only one left","max_len":160,"locked":false,"n":1,"donde":["app/admin/SistemaSalud.tsx"]},
   {"id":"ADM-SISTEMA-SALUD.e2-11e7e9eb18b5","es":"visitas","en":"visits","max_len":40,"locked":false,"n":1,"donde":["app/admin/SistemaSalud.tsx"]},
   {"id":"ADM-SISTEMA-SALUD.e2-167d1221878d","es":"ALMACÉN DE FOTOS · ARCHIVOS SIN SU FOTO","en":"PHOTO STORAGE · FILES WITHOUT THEIR PHOTO","max_len":41,"locked":true,"n":1,"donde":["app/admin/SistemaSalud.tsx"]},
   {"id":"ADM-SISTEMA-SALUD.e2-1c7ed53d87cb","es":"SIN LLAVES","en":"NO KEYS","max_len":40,"locked":false,"n":1,"donde":["app/admin/SistemaSalud.tsx"]},

@@ -1,7 +1,7 @@
 # Super Admin: Privacidad y datos · Super Admin: Privacy and data
 
 _Pantallas: **Usuarios 360° › Privacidad** (`/admin/usuarios/{id}?tab=privacidad`), **Colas › Cambios sensibles** (Fusionar cuentas) y **Sistema ›
-Configuración › Retención**. Teléfono y escritorio. Para el equipo de To'Latino (y El Compa como copiloto del equipo). Versión: 29 nov 2026.
+Configuración › Retención**. Teléfono y escritorio. Para el equipo de To'Latino (y El Compa como copiloto del equipo). Versión: 30 nov 2026.
 Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
@@ -90,8 +90,10 @@ Audiencia: equipo. Tema: equipo._
 - **El barrido de huérfanas del almacén** mira el almacén de fotos mismo, no solo las filas: cada minuto lee una parte (los archivos de fotos, sus
   tamaños y las copias de revisión, por carpeta y en orden) y decide cada archivo por su foto. Si la foto vive (la suya o una copia, como la de
   «Repetir evento»), el archivo se queda. Si la foto se borró o se purgó, el archivo sale del almacén y se anota: así sale lo que una purga dio por
-  hecho y quedó (un tamaño de la foto que guardó el sistema justo mientras se borraba). Si su purga todavía lo está sacando, lo deja a ella. Si
-  **ninguna fila lo explica**, no lo borra nunca (borrar lo desconocido no tiene vuelta atrás): lo anota y avisa a los Admins una vez por pasada
+  hecho y quedó (un tamaño de la foto que guardó el sistema justo mientras se borraba). También saca la **copia de revisión que sobra** de una foto
+  que ya se publicó (la que se guarda mientras una foto espera revisión; al publicarse ya no hace falta y, si el almacén no dejó borrarla en ese
+  momento, quedaba ahí): solo si la foto publicada tiene su archivo entero; si no, esa copia es la única que queda y no la toca («Sin explicar»). Si
+  su purga todavía lo está sacando, lo deja a ella. Si **ninguna fila lo explica**, no lo borra nunca (borrar lo desconocido no tiene vuelta atrás): lo anota y avisa a los Admins una vez por pasada
   («Alerta: N archivos del almacén sin ninguna fila»). Nunca toca un archivo más nuevo que la edad mínima (una hora de fábrica: puede estar a mitad
   de una subida). Sigue donde quedó en la vuelta anterior y, al terminar todas las carpetas, empieza otra pasada (como mucho una por hora). **Sistema › Salud** dice cuántos
   sacó, cuántos quedan sin explicar (con su nombre en el almacén, nunca una persona) y la última vuelta; el tope por vuelta y la edad mínima están en
@@ -145,6 +147,8 @@ Audiencia: equipo. Tema: equipo._
 | Un archivo del almacén que ninguna fila explica | No se borra. Sale en Sistema › Salud en «Sin explicar» con su nombre y por qué (ninguna fila con su nombre, su fila vive pero apunta a otro archivo, o el nombre no es el de una foto) y los Admins reciben un aviso por pasada. Si después aparece su fila, queda «explicado»; si el archivo ya no está en la pasada siguiente, deja de contarse. Borrarlo a mano es una decisión del equipo: hoy la pantalla no lo hace. |
 | La persona que se borra publicó una novedad de un negocio con una foto de la galería del negocio | La copia de la novedad se vacía (la persona ya no aparece), pero el archivo **no** sale del almacén: lo sigue usando la foto de la galería del negocio. Privacidad no la cuenta como «fuera del almacén» y lo dice: «1 foto se quedó en el almacén porque otra foto viva usa el mismo archivo…». |
 | Una foto oculta (retenida por la revisión o por reportes) sigue pudiéndose bajar por su dirección | Pasa si al ocultarla el almacén no dejó quitar su archivo público. El barrido del almacén lo quita solo, siempre que su copia privada (la que se usa si se aprueba o se apela) esté guardada y entera (del tamaño de la foto); si no está, o no está entera, no lo borra (sería la única copia): sale en «Sin explicar» y avisa. Si en ese momento alguien la está aprobando, el barrido no espera: la vuelve a mirar en la pasada siguiente. |
+| Una foto publicada dejó su copia de revisión en el almacén | El barrido la saca sola y la cuenta en «Sacados», siempre que la foto publicada tenga su archivo entero. Si en ese momento la foto se está volviendo a ocultar por reportes, no la toca: la vuelve a mirar en la pasada siguiente. |
+| Una foto publicada no tiene su archivo (o no está entero) y sí su copia de revisión | No se borra la copia: es la única que queda. Sale en «Sin explicar» («la copia de revisión de una foto publicada cuyo archivo falta o no está entero») y avisa a los Admins. |
 | El almacén no deja sacar un archivo de una foto purgada | Queda «por sacar» con el código del error (Sistema › Salud lo dice) y la tarea del barrido sale con error; la pasada siguiente lo vuelve a intentar sola. |
 | Una foto se está subiendo justo cuando pasa el barrido | No se toca: el barrido nunca saca un archivo más nuevo que la edad mínima de Configuración › Retención (una hora de fábrica; nunca menos). |
 | Los códigos de entrada del teléfono de una cuenta fusionada | La fusión vacía su teléfono y no lo guarda en ningún sitio (ese número pudo pasar a otra persona), así que la purga no los puede buscar. Los saca la retención (Sistema › Configuración › Retención, códigos de entrada: 7 días, nunca más de 30): como no se fusiona una cuenta que se está borrando y la purga llega 30 días después de pedirla, cuando la cuenta que quedó se purga ya no queda ninguno de antes de la fusión. |
@@ -272,8 +276,10 @@ Audiencia: equipo. Tema: equipo._
 - **The storage orphan sweep** looks at the photo storage itself, not just the rows: every minute it reads a part (photo files, their sizes and the
   review copies, folder by folder and in order) and decides each file by its photo. If the photo is live (its own row or a copy, like the one from
   "Repeat event"), the file stays. If the photo was deleted or purged, the file leaves storage and is recorded: this removes what a purge took as done
-  and was left behind (a size of the photo the system saved right while it was being deleted). If its purge is still removing it, it leaves it to the
-  purge. If **no row explains it**, it never deletes it (deleting the unknown can’t be undone): it records it and alerts the Admins once per pass
+  and was left behind (a size of the photo the system saved right while it was being deleted). It also removes the **leftover review copy** of a photo
+  that was already published (the copy kept while a photo waits for review; once published it is no longer needed and, if storage did not let it go
+  at that moment, it stayed): only if the published photo has its file whole; if not, that copy is the only one left and it leaves it ("Unexplained").
+  If its purge is still removing it, it leaves it to the purge. If **no row explains it**, it never deletes it (deleting the unknown can’t be undone): it records it and alerts the Admins once per pass
   ("Alert: N files in storage with no row"). It never touches a file newer than the minimum age (one hour by default: it may be in the middle of an
   upload). It picks up where the previous run stopped and, after every folder, starts a new pass (at most one per hour). **System › Health** says how many it removed, how
   many are still unexplained (with their name in storage, never a person) and the last run; the cap per run and the minimum age are in
@@ -327,6 +333,8 @@ Audiencia: equipo. Tema: equipo._
 | A file in storage that no row explains | It is not deleted. It shows in System › Health under "Unexplained" with its name and why (no row with its name, its row is live but points to another file, or the name is not a photo’s) and the Admins get one notice per pass. If its row shows up later, it becomes "explained"; if the file is gone in the next pass, it stops counting. Deleting it by hand is a team decision: the screen does not do it today. |
 | The person being deleted posted a business update with a photo from the business gallery | The update’s copy is emptied (the person no longer shows), but the file does **not** leave storage: the business gallery photo still uses it. Privacy does not count it as "removed from storage" and says so: "1 photo stayed in storage because another live photo uses the same file…". |
 | A hidden photo (held by review or by reports) can still be downloaded by its address | It happens if storage would not let its public file go when it was hidden. The storage sweep removes it on its own, as long as its private copy (the one used if it is approved or appealed) is saved and whole (the photo’s size); if it is missing or not whole, it does not delete it (it would be the only copy): it shows under "Unexplained" and alerts. If someone is approving it at that moment, the sweep does not wait: it checks again in the next pass. |
+| A published photo left its review copy in storage | The sweep removes it on its own and counts it under "Removed", as long as the published photo has its file whole. If the photo is being hidden again by reports at that moment, it leaves it: it checks again in the next pass. |
+| A published photo is missing its file (or it is not whole) but its review copy is there | The copy is not deleted: it is the only one left. It shows under "Unexplained" ("the review copy of a published photo whose file is missing or incomplete") and alerts the Admins. |
 | Storage won’t let a file of a purged photo go | It stays "to remove" with the error code (System › Health says so) and the sweep job fails; the next pass tries again on its own. |
 | A photo is being uploaded right when the sweep runs | It is not touched: the sweep never removes a file newer than the minimum age in Settings › Retention (one hour by default; never less). |
 | The sign-in codes of a merged account's phone | The merge empties its phone and does not keep it anywhere (that number may now belong to someone else), so the purge cannot look them up. Retention removes them (System › Settings › Retention, sign-in codes: 7 days, never more than 30): since an account being deleted is never merged and the purge comes 30 days after it is requested, by the time the remaining account is purged none from before the merge is left. |

@@ -4599,13 +4599,36 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       la fila queda hecha con `media_deletions.shared_at` (0250) y Privacidad no la cuenta como «fuera del almacén» y lo dice. Guardián
       `purgaNoSacaLoCompartido` (también: quien borra fotos con sus variantes dice por qué no rompe una copia), al revés `alrevesCompartido`. (3) La
       copia de revisión que sobra tras aprobar no se saca sola: ver la línea de abajo.
-- [ ] **→ 9b** · **Revisión de fotos: publicar y volver a ocultar a la vez puede perder la foto (29 nov, revisión de Fable de 6cb921f; ya existía, no
+- [x] **→ 9b** · **Revisión de fotos: publicar y volver a ocultar a la vez puede perder la foto (29 nov, revisión de Fable de 6cb921f; ya existía, no
       se arregló aquí):** después de publicar una foto retenida, `despuesDePublicar` / `despuesDePersona` (`fotos-revision.ts`) borran su copia privada
       (`privado/rev/<uuid>.jpg`) DESPUÉS del commit y sin candado. Si en ese instante la misma foto se vuelve a ocultar por reportes (capa 3), la capa 3
       escribe esa misma llave privada, el borrado tardío se la lleva y después `quitarDeLoPublico` saca la pública: la foto queda sin ninguna copia.
       Arreglo probable: que la capa 3 tome el candado de la fila (`for update`) antes de escribir la copia privada, y que despuesDePublicar compruebe
       bajo ese candado que la fila sigue publicada (rev_llave nula, visible) antes de borrar la copia privada. Con eso también se podría sacar sola la
       copia de revisión que sobra (la línea de abajo).
+      _hecho (30 nov, Opus):_ reproducido de verdad (prueba nueva `revcopia9b`: dos procesos con su propio pool contra la base y Garage, y puntos de
+      espera en el almacén; con el código de antes, A, B y F terminan con la foto sin ninguna copia). En vez del candado de la fila, un candado POR FOTO
+      de transacción (`pg_advisory_xact_lock` de «foto-rev:<uuid>»: las filas de una foto son varias —la de su nombre y sus copias— y no hay una que
+      todas tomen; un conjunto de filas no sirve de candado si una copia aparece entre la lectura y el borrado), en un archivo nuevo,
+      `lib/fotos-revision-copia.ts` (la llave, `candadoCopia` y `sacarCopiaRevision`, el único que saca la copia fuera de la purga). (1) La capa 3
+      (`revisarReportes`) lee la maestra ANTES (fuera de la transacción) y, en UNA transacción, toma el candado de la copia lo primero (esperando:
+      quien lo tiene lo suelta en un momento), sus filas sin esperar (`for update skip locked` sobre la de su nombre y sus copias por
+      `media_url_ajena_idx`: ya no recorre media entera con `where url = $1`), escribe la copia y oculta sus filas; una fila tomada por otro es «nada» y
+      el barrido de la capa 3 la vuelve a mirar en un minuto. (2) `despuesDePublicar` / `despuesDePersona` sacan la copia por `sacarCopiaRevision`:
+      candado SIN esperar (`pg_try_advisory_xact_lock`: si lo tiene la capa 3, «ocupada» y no toca nada), y con él tomado mira otra vez la base: no
+      saca la que una fila viva nombra (`rev_llave`), y solo con la foto publicada y su maestra entera (HEAD de las dos, del mismo tamaño); si no,
+      la copia es la única que queda. (3) La otra mitad de la misma clase, que la revisión no había visto (revcopia9b F): la capa 3 sacaba la pública
+      DESPUÉS de su commit y sin mirar; si la segunda opinión la volvía a publicar entretanto (y su copia salía), la foto publicada quedaba sin maestra y
+      sin copia. Ahora `quitarDeLoPublico` (también desde `revisarRetenida`) toma las filas de ese archivo sin esperar y saca lo público solo si siguen
+      TODAS ocultas y su copia privada está entera (como `sacarOculta` del barrido); `aVisible` ya tomaba el candado de su fila antes de volver a
+      escribir la maestra. Orden de candados (no interbloquea): el de la copia SIEMPRE primero, en una transacción que no tomó nada; lo esperan solo
+      la capa 3, y solo de quien nunca espera otra cosa (`sacarCopiaRevision` no toma filas); toda fila de la capa 3 y de `quitarDeLoPublico` se toma
+      sin esperar, así que ninguno de los dos entra en un ciclo con `aVisible`, la purga, la fusión, `moverAPrivada` o el barrido de huérfanas (ninguno
+      toma el candado de la copia). La capa 3 tiene la transacción abierta durante UN PUT (la copia; el GET va antes): lo mismo que ya hace `aVisible`
+      (GET + PUT) y solo frena a quien toque las filas de esa foto; una marca de estado en la fila habría sido un estado nuevo que cada lectura de
+      `status = 'visible'` tendría que conocer y que, con el proceso cortado a mitad, alguien tendría que recoger. Guardián `copiaRevisionBajoCandado`
+      (también: nadie más borra o escribe una copia de revisión ni nombra ese candado), al revés `alrevesCopiaRevision` (28 casos). Ayuda:
+      admin-fotos-revision-automatica (el caso «se aprueba justo cuando vuelve a juntar reportes»).
 - [ ] **→ 9b** · **Barrido de huérfanas: lo que queda «sin explicar» con su fila viva (29 nov, Opus; de la línea de arriba):** el barrido no borra lo
       que ninguna fila explica, y en eso caen también dos restos que el código conoce: la copia de revisión `privado/rev/<uuid>.jpg` de una foto ya
       publicada que `despuesDePublicar` / `despuesDePersona` no lograron sacar (su borrado va con `.catch`; la fila vive, visible, con `rev_llave` nula)
@@ -4617,6 +4640,17 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       sacarla sola haría falta que la capa 3 tome el candado de la fila (`for update`) antes de escribir la copia privada (como hace `aVisible` al
       publicar) y que el barrido la saque bajo ese mismo candado. Decidir eso; si esos restos de `moverAPrivada` se sacan; y si el equipo puede sacar a
       mano lo sin explicar desde Sistema › Salud (hoy no hay botón: borrar lo desconocido no tiene vuelta atrás).
+      _hecho (30 nov, Opus):_ la copia de revisión que sobra SÍ se saca sola: con el candado de la línea de arriba ya es seguro. `decidir` da «sobra» a la
+      maestra de `privado/rev/` cuando ninguna fila viva la nombra y una viva visible muestra la foto, y TODA copia de revisión que el barrido saca (la
+      que sobra y la de una foto purgada) pasa por `sacarCopiaRevision`: el candado de la copia sin esperar (si la capa 3 lo tiene, «cambio»: se mira en
+      la pasada siguiente), mirando otra vez sus filas, y solo con la maestra publicada entera; si la maestra no está o es de otro tamaño, la copia es la
+      única que queda: «sin explicar» con su motivo nuevo («revision_sin_maestra», con aviso). La 0259 suma a media_orphans «revision_sobra» y
+      «revision_sin_maestra» (los dos checks de la 0250 sin nombre se buscan por lo que dicen y pasan a tener nombre propio). Sistema › Salud lo dice y
+      la ayuda de Privacidad lo cuenta. huerf9b lo prueba con el barrido; revcopia9b G con la base y el almacén de verdad (y C: el barrido no espera a la
+      capa 3 ni le quita la copia). **Sigue abierto:** (a) los `n/<uuid>.*` que `moverAPrivada` (F3) no terminó de sacar: no se tocó (no es de esta
+      clase: ningún camino vuelve a escribir esa llave pública; se podría sacar con la misma regla —la fila privada con su `privado/o/` entero, ninguna
+      copia viva con esa url—, pero es una decisión aparte); (b) sacar a mano lo sin explicar desde Sistema › Salud: sin botón, como estaba (borrar lo
+      desconocido no tiene vuelta atrás; decisión del fundador).
 - [x] **→ 9q** · **Cobros 0245: lo que dejó la revisión de Fable (29 nov, de a6998cf; sube sin esto):** (2) si el proceso se corta entre crear la verificación y mandar su aviso (`verificacionNueva`), el aviso `plan_verify`/`renta_verify_tarde` tarda hasta 15 min (la primera pasada del barrido excluye la intención con verificación viva y la segunda la toma a los 15 min sin mirar): que la segunda pasada tome también las que no tienen evento `verify_requested` aunque estén dentro de los 15 min. Notas para decidir: el cliente que dejó la tarjeta equivocada en el plan queda hasta 12 h sin poder cambiarla (la hoja no tiene «no lo voy a confirmar»; al vencer cuenta un fallo): ¿dejarle rechazar la verificación?; el tope de 100 miradas por vuelta da ~1 500 verificaciones por ciclo de 15 min (con más, cada una se mira menos seguido; confirmar y vencer no dependen de esa mirada); el plan cuyo negocio no tiene cuenta de cobro sigue contando como «tu banco rechazó» (¿fallo del cliente o texto propio?). Hecho en la misma revisión: el cierre en el acto del cobro del mes al cancelar, pausar o saltar va con `catch` (la persona no ve un error si falla; el barrido lo retoma).
       _hecho (29 nov, Opus):_ (2) la segunda pasada de `barrerCobrosFuera` toma también, primero y sin esperar `MIRAR_BANCO_MIN`, la verificación viva que sigue
       sin su marca (`AVISADA_SQL`: el evento `verify_requested` o, sin operación, notif_once «pat_verifica:<pi>»); su flujo no le pregunta a Stripe por eso

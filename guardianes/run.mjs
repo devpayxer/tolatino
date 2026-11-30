@@ -14909,7 +14909,7 @@ const guardianes = {
     const BORRAN_FOTOS = {
       "apps/web/lib/datos/purgar.ts": "mira archivoEnUso antes (sacarAnotadas)",
       "apps/web/lib/almacen-huerfanas.ts": "decidir: una fila viva que apunta al archivo (también una copia) gana a todo",
-      "apps/web/lib/fotos-revision.ts": "oculta a la vez TODAS las filas que comparten el archivo (update … where url = $1): la copia se oculta con ella",
+      "apps/web/lib/fotos-revision.ts": "oculta a la vez TODAS las filas que comparten el archivo (la de su nombre y sus copias, bajo candado): la copia se oculta con ella; y quitarDeLoPublico saca lo público solo si todas siguen ocultas",
       "apps/web/lib/fotos-variantes.ts": "solo las variantes que guardó en ese mismo pedido, cuando la maestra ya no está",
       "apps/web/lib/fotos-privadas.ts": "fotos privadas: nunca tienen copias por url (las copias son de la galería y de los eventos, públicas)",
       "apps/web/lib/repartidor-barrido.ts": "privadas (privado/e/): sin copias", "apps/web/lib/compa/purga.ts": "privadas (privado/a/): sin copias",
@@ -14935,6 +14935,109 @@ const guardianes = {
     for (const k of ["la purga de quien publicó la novedad NO saca del almacén la foto de la galería del negocio", "la foto propia de la persona (que nadie más usa) sí sale del almacén",
       "Privacidad lo cuenta aparte"])
       if (!e.includes(k)) falla(G, "pruebas/e2e/huerf9b.cjs", 0, `la prueba no comprueba «${k}…»`);
+  },
+
+  /* 30 nov · copiaRevisionBajoCandado (LAUNCH 9b «Revisión de fotos: publicar y volver a ocultar a la vez puede perder la foto» y «Barrido de
+     huérfanas: lo que queda «sin explicar» con su fila viva»; 0259). La clase: «un borrado que llega DESPUÉS de un cambio de estado de una foto (la
+     copia de revisión al publicarla, la pública al ocultarla) sin volver a mirar la base bajo el candado que comparte con quien escribe ese archivo».
+     Pasaba: despuesDePublicar / despuesDePersona borraban privado/rev/<uuid>.jpg después del commit y sin candado; la capa 3 escribía esa misma llave
+     para volver a ocultarla, el borrado se la llevaba y la capa 3 sacaba después la pública: la foto sin ninguna copia (revcopia9b A y B). Y su otra
+     mitad: la capa 3 sacaba la pública sin mirar, aunque la segunda opinión la hubiera vuelto a publicar entretanto (revcopia9b F). Lo que se vigila:
+     (1) lib/fotos-revision-copia.ts: la llave, el candado de la copia (de transacción, uno por foto) y sacarCopiaRevision, el único que la saca fuera de
+         la purga: toma el candado SIN esperar antes de mirar nada, no saca la que una fila viva nombra y solo saca con la maestra publicada entera;
+     (2) la capa 3 (revisarReportes) toma el candado de la copia lo primero, sus filas sin esperar (skip locked), y escribe la copia DENTRO de esa
+         transacción antes de nombrarla en sus filas; despuesDePublicar y despuesDePersona la sacan por sacarCopiaRevision; quitarDeLoPublico saca lo
+         público bajo el candado de sus filas (sin esperar) y solo si siguen todas ocultas y su copia está entera;
+     (3) nadie más en apps/web borra una copia de revisión (fuera de sacarCopiaRevision y de la purga, que saca la de sus filas ya purgadas), la escribe
+         (fuera de la revisión) ni nombra ese candado;
+     (4) el barrido de huérfanas saca la copia de revisión SOLO por sacarCopiaRevision (la que sobra de una foto publicada, «sobra», y la de una foto
+         purgada), con sus motivos en la base (0259) y en Sistema › Salud;
+     (5) las pruebas: revcopia9b (la carrera de verdad: dos procesos, puntos de espera) y huerf9b (el barrido). Al revés: alrevesCopiaRevision. */
+  copiaRevisionBajoCandado() {
+    const G = "copiaRevisionBajoCandado", C = "apps/web/lib/fotos-revision-copia.ts", F = "apps/web/lib/fotos-revision.ts", A = "apps/web/lib/almacen-huerfanas.ts",
+      P = "apps/web/lib/datos/purgar.ts", SS = "apps/web/app/admin/SistemaSalud.tsx", DM = "packages/db/migrations", T = "pruebas/e2e/revcopia9b.cjs", H = "pruebas/e2e/huerf9b.cjs";
+    for (const x of [C, F, A, SS]) if (!existsSync(x)) return falla(G, x, 0, "falta una pieza de la copia de revisión bajo candado");
+    const c = sinComent(C), f = sinComent(F), a = sinComent(A);
+    // (1) La llave, el candado y quien la saca.
+    if (!/export const llaveRevision = \(uuid: string\) => `privado\/rev\/\$\{uuid\}\.jpg`;/.test(c) || !/const CANDADO = \(uuid: string\) => `foto-rev:\$\{uuid\}`;/.test(c))
+      falla(G, C, 0, "la llave de la copia de revisión (privado/rev/<uuid>.jpg) y su candado (foto-rev:<uuid>) viven en lib/fotos-revision-copia.ts");
+    if (!/export async function candadoCopia\(c: Q, uuid: string\): Promise<void> \{\s*await c\.query\(`select pg_advisory_xact_lock\(hashtextextended\(\$1, 0\)\)`, \[CANDADO\(uuid\)\]\);\s*\}/.test(c))
+      falla(G, C, 0, "candadoCopia toma el candado de la copia de transacción (pg_advisory_xact_lock: se suelta solo con el commit o el rollback)");
+    const sc = cuerpoFn(c, "sacarCopiaRevision"), iTx = sc.indexOf("return tx(async (c) => {"),
+      iTry = sc.indexOf("c.query<{ ok: boolean }>(`select pg_try_advisory_xact_lock(hashtextextended($1, 0)) as ok`, [CANDADO(uuid)])).rows[0]?.ok) return \"ocupada\";"),
+      iFilas = sc.indexOf("from media where url = $2 and url like '/medios/%' and strpos(url, id::text) = 0"), iUso = sc.indexOf('if (vivas.some((r) => r.rev_llave === llave)) return "en_uso";'),
+      iPub = sc.indexOf('const pub = vivas.filter((r) => r.status === "visible" && (r.url === publica || r.url === privada));'), iSinPub = sc.indexOf('if (!pub.length) return "sin_publicar";'),
+      iTam = sc.indexOf('if (!m || m !== copia) return "sin_maestra";'), iBo = sc.indexOf("await borrarObjeto(llave);");
+    if (iTx < 0 || iTry < iTx || sc.indexOf("c.query", iTx) !== iTry || /pg_advisory_xact_lock\(/.test(sc))
+      falla(G, C, 0, "sacarCopiaRevision toma el candado de la copia SIN esperar (pg_try_advisory_xact_lock) antes de mirar nada: si otro lo tiene (la capa 3 escribiéndola), «ocupada» y no toca nada");
+    if (iFilas < iTry || iUso < iFilas || iBo < iUso)
+      falla(G, C, 0, "sacarCopiaRevision no saca la copia que una fila viva nombra (rev_llave: una retenida, rechazada u oculta vive solo ahí), mirando sus filas con el candado tomado");
+    if (iPub < iUso || iSinPub < iPub || iTam < iSinPub || iBo < iTam || !/const copia = await tamanoObjeto\(llave\);/.test(sc) || !/const m = await tamanoObjeto\(maestra\);/.test(sc))
+      falla(G, C, 0, "sacarCopiaRevision saca la copia solo con la foto publicada y su maestra entera (del tamaño de la copia): si no, la copia es la única que queda");
+    if ((c.match(/\bborrarObjeto\(/g) ?? []).length !== 1 || /\bguardarObjeto\(/.test(c))
+      falla(G, C, 0, "en lib/fotos-revision-copia.ts solo sacarCopiaRevision borra (y nada escribe)");
+    // (2) La revisión.
+    if (!/import \{[^}]*\bcandadoCopia\b[^}]*\bllaveRevision\b[^}]*\bsacarCopiaRevision\b[^}]*\} from "\.\/fotos-revision-copia";/.test(f) || /\bconst llaveRevision\b/.test(f))
+      falla(G, F, 0, "la revisión usa la llave, el candado y sacarCopiaRevision de lib/fotos-revision-copia.ts (una sola definición)");
+    const rr = cuerpoFn(f, "revisarReportes"), iTxR = rr.indexOf("const hecho = await tx(async (c) => {"), iCand = rr.indexOf("await candadoCopia(c, uuid);"),
+      iLkA = rr.indexOf("and status = 'visible' and purged_at is null for update skip locked`, [uuid, f.url]"), iLkB = rr.indexOf("order by media.id for update skip locked`, [f.url]"),
+      iTodas = rr.indexOf("if (ids.length < todas || !ids.includes(f.id)) return false;"), iG = rr.indexOf('await guardarObjeto(llave, datos, "image/jpeg");'),
+      iUpd = rr.indexOf("update media set status = 'review'"), iFin = rr.indexOf('if (!hecho) return "nada";');
+    if (iTxR < 0 || iCand < iTxR || rr.indexOf("c.query", iTxR) < iCand)
+      falla(G, F, 0, "la capa 3 toma el candado de la copia (candadoCopia) lo PRIMERO de su transacción, antes de tomar sus filas y de escribir la copia");
+    if (iLkA < iCand || iLkB < iCand || iTodas < Math.max(iLkA, iLkB) || /for update(?! skip locked)/.test(rr))
+      falla(G, F, 0, "la capa 3 toma las filas de ese archivo sin esperar ninguna (for update skip locked) y no escribe nada si alguna está tomada por otro");
+    if (iG < iTodas || iUpd < iG || iFin < iUpd || (rr.match(/\bguardarObjeto\(/g) ?? []).length !== 1)
+      falla(G, F, 0, "la capa 3 escribe la copia de revisión DENTRO de su transacción, con los candados tomados y antes de nombrarla en sus filas (un borrado tardío la vería sin nombrar)");
+    for (const fn of ["despuesDePublicar", "despuesDePersona"]) {
+      const b = cuerpoFn(f, fn);
+      if (!b || !/await sacarCopiaRevision\(/.test(b) || /\bborrarObjeto\(/.test(b))
+        falla(G, F, 0, `${fn} saca la copia de revisión por sacarCopiaRevision (bajo su candado, mirando otra vez la base), nunca con borrarObjeto`);
+    }
+    const qp = cuerpoFn(f, "quitarDeLoPublico"), iTxQ = qp.indexOf("return tx(async (c) => {"), iCuenta = qp.indexOf('if (a.length + b.length < todas) return "cambio";'),
+      iOcul = qp.indexOf('if (!vivas.length || vivas.some((r) => !(r.rev_llave != null && (r.status === "review" || r.status === "removed")))) return "cambio";'),
+      iCop = qp.indexOf('if (!t || (m !== null && t !== m)) return "sin_copia";'), iBoQ = qp.indexOf("await borrarObjeto(clave);");
+    if (iTxQ < 0 || (qp.match(/for update skip locked/g) ?? []).length !== 2 || /for update(?! skip locked)/.test(qp) || iCuenta < iTxQ || iOcul < iCuenta || iBoQ < iOcul)
+      falla(G, F, 0, "quitarDeLoPublico toma las filas de ese archivo sin esperar ninguna (skip locked: aVisible puede tener una y querer otra) y saca lo público solo si siguen todas ocultas");
+    if (iCop < iOcul || iBoQ < iCop) falla(G, F, 0, "quitarDeLoPublico saca lo público solo si su copia privada está entera (del tamaño de la maestra): no se borra la única que queda");
+    if ((f.match(/\bborrarObjeto\(/g) ?? []).length !== (qp.match(/\bborrarObjeto\(/g) ?? []).length)
+      falla(G, F, 0, "en la revisión solo quitarDeLoPublico borra del almacén (bajo el candado de sus filas); la copia de revisión sale por sacarCopiaRevision");
+    // (3) Nadie más.
+    const BORRA_COPIA = /\bborrarObjeto\(\s*(?:[^)]*\brev_llave\b|llaveRevision\(|[`'"]privado\/rev\/)/, ESCRIBE_COPIA = /\bguardarObjeto\(\s*(?:llaveRevision\(|[`'"]privado\/rev\/|[^,()]*\brev_llave\b)/;
+    for (const x of codigo) {
+      if (!/^apps\/web\/.*\.tsx?$/.test(x)) continue;
+      const t = sinComent(x);
+      if (x !== C && x !== P && BORRA_COPIA.test(t)) falla(G, x, t.slice(0, t.search(BORRA_COPIA)).split("\n").length, "borra una copia de revisión (privado/rev/) fuera de sacarCopiaRevision (bajo su candado): la capa 3 la puede estar escribiendo para volver a ocultar la foto");
+      if (x !== F && ESCRIBE_COPIA.test(t)) falla(G, x, t.slice(0, t.search(ESCRIBE_COPIA)).split("\n").length, "escribe una copia de revisión (privado/rev/) fuera de la revisión (guardarNoPublicada y la capa 3, bajo el candado de la copia)");
+      if (x !== C && /foto-rev:/.test(t)) falla(G, x, 0, "solo lib/fotos-revision-copia.ts nombra el candado de la copia (candadoCopia, sacarCopiaRevision)");
+    }
+    // (4) El barrido de huérfanas.
+    const bh = cuerpoFn(a, "barrerHuerfanas"), de = cuerpoFn(a, "decidir"),
+      iCopia = bh.indexOf('if (f!.fam === "privado/rev" && x.clave === f!.maestra) return copiaDecidida(await sacarCopiaRevision(f!.uuid, { sinFilaViva: dec.d === "sacar" }));'),
+      iSobra = bh.indexOf('if (dec.d === "sobra") return "sin_publicar" as const;'), iBoA = bh.indexOf("await borrarObjeto(x.clave);");
+    if (!/import \{ sacarCopiaRevision \} from "\.\/fotos-revision-copia";/.test(a) || iCopia < 0 || iSobra < iCopia || iBoA < iSobra)
+      falla(G, A, 0, "el barrido saca la copia de revisión solo por sacarCopiaRevision (bajo el candado de la copia, mirando otra vez sus filas), nunca con su borrado de siempre");
+    const iViva = de.indexOf('return { d: "viva" };'), iPurga = de.indexOf('return { d: "en_purga" };'),
+      iDeS = de.indexOf('if (f.fam === "privado/rev" && o.clave === f.maestra && suyas.some((r) => !r.purgada && r.status === "visible" && f.urls.includes(r.url))) return { d: "sobra" };');
+    if (iDeS < 0 || iDeS < iViva || iDeS < iPurga || (de.match(/return \{ d: "sobra" \}/g) ?? []).length !== 1)
+      falla(G, A, 0, "decidir: «sobra» es solo la copia de revisión (la maestra de privado/rev/) de una foto que una fila viva y visible muestra, después de «viva» (ninguna fila viva la nombra) y de «en_purga»");
+    if (!a.includes('r === "sacada" ? ("sacada" as const) : r === "sin_maestra" || r === "sin_publicar" ? r : ("cambio" as const)')
+      || !a.includes('r === "sin_maestra" ? "revision_sin_maestra" : r === "sin_publicar" ? "otra_llave"') || !a.includes('dec.d === "sobra" ? "revision_sobra"'))
+      falla(G, A, 0, "lo que dice sacarCopiaRevision se anota con su motivo: sacada «revision_sobra»; sin maestra entera, «sin explicar» (revision_sin_maestra); ocupada o en uso, «cambio»");
+    const md = readdirSync(DM).filter((y) => y.endsWith(".sql")).map((y) => readFileSync(`${DM}/${y}`, "utf8")).join("\n");
+    if (!/add constraint media_orphans_sacada_motivo\s+check \(state not in \('por_sacar', 'sacada'\) or reason in \([^)]*'revision_sobra'[^)]*\)\)/.test(md)
+      || !/add constraint media_orphans_sin_explicar_motivo\s+check \(state <> 'sin_explicar' or reason in \([^)]*'revision_sin_maestra'[^)]*\)\)/.test(md))
+      falla(G, DM, 0, "la base (0259): media_orphans acepta «revision_sobra» (sacada o por sacar) y «revision_sin_maestra» (sin explicar)");
+    if (!/\brevision_sin_maestra: E2\("/.test(sinComent(SS))) falla(G, SS, 0, "Sistema › Salud dice por qué una copia de revisión queda sin explicar (revision_sin_maestra)");
+    // (5) Las pruebas.
+    const e = existsSync(T) ? readFileSync(T, "utf8") : "", h = existsSync(H) ? readFileSync(H, "utf8") : "";
+    if (!/const P1 = proceso\(\);/.test(e) || !/const P2 = proceso\(\);/.test(e) || !/const D = cargar\('apps\/web\/lib\/db\.ts'\);/.test(e))
+      falla(G, T, 0, "la prueba de la carrera corre en dos procesos de mentira, cada uno con su db.ts (su pool: otras conexiones)");
+    for (const k of ["A: el borrado tardío de la copia de revisión ya no se lleva", "mientras el borrado tiene el candado de la copia, la capa 3 espera", "B: el borrado sale primero",
+      "F: el borrado tardío de la pública no deja sin maestra", "C: el borrado no espera a la capa 3", "la copia que sobra sale", "es la única que queda y no se borra"])
+      if (!e.includes(k)) falla(G, T, 0, `la prueba de la carrera no comprueba «${k}…»`);
+    for (const k of ["la copia de revisión que sobra de una foto ya publicada (su borrado al publicar falló) sale del almacén", "cuya maestra no mide lo que la copia: es la única entera"])
+      if (!h.includes(k)) falla(G, H, 0, `la prueba del barrido de huérfanas no comprueba «${k}…»`);
   },
 
   /* 29 nov · telefonoDeLaFusionada (LAUNCH 9b «Fusión 0244: lo que dejó la tercera revisión de Fable», M4). Lo que se guarda por el teléfono de una
@@ -18767,7 +18870,10 @@ const guardianes = {
     // F3 · Con destino «privado», la llave es la privada (privado/o/<uuid>.jpg) y la dirección la de la ruta con permiso: nunca n/ (guardián fotosPrivadasConPermiso).
     if (!/const id = v\.id, clave = sinC2 \? llavePrivada\(id\) : `n\/\$\{id\}\.jpg`, url = sinC2 \? urlPrivada\(id\) : urlPublica\(clave\);/.test(r)) falla(G, R, 0, "la llave pública sale del id de la foto que se revisó (y una de destino «privado» va a su llave privada)");
     // La llave privada y las únicas escrituras en n/ de la revisión.
-    if (!/export const llaveRevision = \(uuid: string\) => `privado\/rev\/\$\{uuid\}\.jpg`;/.test(f)) falla(G, F, 0, "la llave de una foto no publicada es privado/rev/<uuid>.jpg (nginx nunca sirve /medios/privado/)");
+    // 30 nov · La llave vive con su candado (lib/fotos-revision-copia.ts; guardián copiaRevisionBajoCandado) y la revisión la importa de ahí.
+    const fc = existsSync("apps/web/lib/fotos-revision-copia.ts") ? sinComent("apps/web/lib/fotos-revision-copia.ts") : "";
+    if (!/export const llaveRevision = \(uuid: string\) => `privado\/rev\/\$\{uuid\}\.jpg`;/.test(fc) || !/import \{[^}]*\bllaveRevision\b[^}]*\} from "\.\/fotos-revision-copia";/.test(f))
+      falla(G, F, 0, "la llave de una foto no publicada es privado/rev/<uuid>.jpg (nginx nunca sirve /medios/privado/)");
     const gnp = cuerpoFn(f, "guardarNoPublicada");
     if (!/const \{ r \} = x, llave = llaveRevision\(r\.id\)/.test(gnp) || !/await guardarObjeto\(llave, x\.datos, "image\/jpeg"\);/.test(gnp) || (gnp.match(/guardarObjeto\(/g) ?? []).length !== 1) falla(G, F, 0, "guardarNoPublicada guarda SOLO en la llave privada");
     const nN = (f.match(/guardarObjeto\(`n\//g) ?? []).length, enAVisible = (cuerpoFn(f, "aVisible").match(/guardarObjeto\(`n\//g) ?? []).length;
