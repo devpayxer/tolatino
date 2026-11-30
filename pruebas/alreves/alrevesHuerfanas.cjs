@@ -24,14 +24,15 @@ const casos = [
   [RC, 'clave = `privado/r/${id}.jpg`', 'clave = `privado/x/${id}.jpg`', 'una foto se guarda bajo «privado/x/»'],
   // decidir: la edad primero; lo vivo gana (también la copia); lo que espera su purga; lo desconocido nunca se saca.
   [A, '  if (ahora - o.fecha.getTime() < margenMs) return { d: "nueva" };\n  const f = deLaFoto(o.clave);', '  const f = deLaFoto(o.clave);\n  if (ahora - o.fecha.getTime() < margenMs) return { d: "nueva" };', 'decidir mira la edad ANTES que nada'],
-  [A, '  if (suyas.some((r) => !r.purgada && apunta(r) && (f.fam !== "n" || !ocultaPorRevision(r)))) return { d: "viva" };', '  if (suyas.some((r) => r.id === f.uuid && !r.purgada && apunta(r) && (f.fam !== "n" || !ocultaPorRevision(r)))) return { d: "viva" };', 'decidir: una foto viva'],
+  [A, '  const vivas = suyas.filter((r) => !r.purgada && apunta(r));', '  const vivas = suyas.filter((r) => r.id === f.uuid && !r.purgada && apunta(r));', 'decidir: una foto viva'],
   // Revisión de Fable de 415550c · Una retenida u oculta no hace viva su copia pública; sacarOculta, bajo candado y con su copia privada.
-  [A, '  if (suyas.some((r) => !r.purgada && apunta(r) && (f.fam !== "n" || !ocultaPorRevision(r)))) return { d: "viva" };', '  if (suyas.some((r) => !r.purgada && apunta(r))) return { d: "viva" };', 'decidir: una foto viva'],
-  [A, '  if (f.fam === "n" && suyas.some((r) => !r.purgada && apunta(r))) return { d: "oculta" };\n', '', 'es «oculta» (sigue descargable) y la saca sacarOculta'],
+  [A, 'if (vivas.some((r) => f.fam !== "n" || sirveLoPublico(r)) ||', 'if (vivas.some((r) => f.fam !== "n" || !ocultaPorRevision(r)) ||', 'decidir: una foto viva'],
+  [A, '  if (f.fam === "n" && vivas.some(ocultaPorRevision)) return { d: "oculta" };\n', '', 'es «oculta» (sigue descargable) y la saca sacarOculta'],
   [A, '      if (!t || esperado == null || t !== esperado) return "sin_copia";\n', '', 'sacarOculta saca la copia pública solo si su copia privada mide lo que su maestra'],
   [A, ' || t !== esperado) return "sin_copia";', ') return "sin_copia";', 'sacarOculta saca la copia pública solo si su copia privada mide lo que su maestra'],
   [A, 'from media where id = $1::uuid for update skip locked`', 'from media where id = $1::uuid for update`', 'sacarOculta toma el candado de TODAS sus filas sin esperar ninguna'],
   [A, '    if (a.length + b.length < todas) return "cambio";\n', '', 'sacarOculta toma el candado de TODAS sus filas sin esperar ninguna'],
+  [A, '    if (!ocultas.length || vivas.some(sirveLoPublico)) return "cambio";\n', '', 'sacarOculta toma el candado de TODAS sus filas sin esperar ninguna'],
   [A, '  if (deLaCola.some((d) => !d.hecha)) return { d: "en_purga" };\n', '', 'decidir: lo que espera su purga'],
   [A, '  return { d: "sin_explicar", motivo: suyas.length ? "otra_llave" : "sin_fila" };', '  return { d: "sacar", motivo: "purgada" };', 'decidir: lo que ninguna fila explica'],
   [A, '  if (!f) return { d: "sin_explicar", motivo: "no_es_foto" };', '  if (!f) return { d: "sacar", motivo: "purgada" };', 'decidir: lo que ninguna fila explica'],

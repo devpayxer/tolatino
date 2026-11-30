@@ -89,7 +89,7 @@ const casos = [
   [L2("fotos-variantes.ts"), "    const maestra = await leerSiHay(clave);", "    const maestra = await leerSiHay(clave).catch(() => null);", "barrerVariantes: un .catch que traga el error"],
   [L2("fotos-revision.ts"), "    const r = await revisarRetenida(x.id, R);", "    const r = await revisarRetenida(x.id, R).catch(() => \"nada\" as const);", "barrerRevision: un .catch que traga el error"],
   [L2("fotos-revision.ts"), "having count(*) >= $1 order by min(pr.created_at), pr.media_id limit", "having count(*) >= $1 limit", "barrerRevision: una selección con tope sin orden"],
-  [L2("fotos-privadas.ts"), "    out[(await moverAPrivada(f)) ? \"movidas\" : \"sinArchivo\"]++;", "    try { out[(await moverAPrivada(f)) ? \"movidas\" : \"sinArchivo\"]++; } catch { out.fallos++; }", "barrerPrivadas: un try/catch que traga el error"],
+  [L2("fotos-privadas.ts"), "    const r = await moverAPrivada(f);", "    let r: boolean | null = null; try { r = await moverAPrivada(f); } catch { out.fallos++; }", "barrerPrivadas: un try/catch que traga el error"],
   [L2("ayuda-cita.ts"), "  B.fin();\n  return L.length;", "  return L.length;", "cerrarDevueltosSinRespuesta junta sus fallos y nunca llama fin()"],
   [L2("repartidor-auto.ts"), "    const r = await ofrecer(x.biz, x.numero, null, null);", "    const r = await ofrecer(x.biz, x.numero, null, null).catch(() => ({ ok: false as const, msg: { es: \"\", en: \"\" } }));", "asignarSolos: un .catch que traga el error"],
   // La base

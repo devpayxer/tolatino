@@ -138,7 +138,9 @@ export async function decidirFotoCom(id: string, accion: "mantener" | "quitar", 
     if (!f || (f.owner !== "com_post" && f.owner !== "chat" && f.owner !== "dm")) return "Esa foto no es de la Comunidad ni de Mensajes.";
     const chat = f.owner === "chat" || f.owner === "dm";
     if (accion === "quitar") await c.query(`update media set status = 'removed', removed_reason = 'admin', removed_note = $2, removed_by = $3, removed_at = now() where id = $1::uuid and status in ('visible', 'review')`, [uuidONulo(q.subject_id), m, s.id]);
-    else await c.query(`update media set status = 'visible' where id = $1::uuid and status = 'review'`, [uuidONulo(q.subject_id)]);
+    // 30 nov (revisión de Fable de 377d59e, 3) · Solo la que espera esta moderación (review SIN rev_llave): una oculta por la revisión automática (rev_llave)
+    // no tiene su archivo público y se decide en Medios marcados (guardián copiaRevisionBajoCandado).
+    else await c.query(`update media set status = 'visible' where id = $1::uuid and status = 'review' and rev_llave is null`, [uuidONulo(q.subject_id)]);
     await cerrar(c, q, s, accion, m);
     await auditar(c, { actor: s.id, action: chat ? (accion === "quitar" ? "mensajes.foto.quitar" : "mensajes.foto.aprobar") : accion === "quitar" ? "com.foto.quitar" : "com.foto.aprobar", targetKind: "media", targetId: q.subject_id, city: q.city_id, before: { foto: f.status === "review" ? "en revisión" : "visible" }, after: { foto: accion === "quitar" ? "quitada" : "visible" }, reason: m });
     // 9t · De Mensajes: el aviso con el motivo (mod_hide, como un mensaje oculto) a quien la mandó; la apelación es de la Comunidad (autor).

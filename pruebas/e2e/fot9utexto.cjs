@@ -38,6 +38,9 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     guardarObjeto: async (k, b) => { G.set(k, b); }, existeObjeto: async (k) => G.has(k),
     leerObjeto: async (k) => { if (!G.has(k)) throw new Error('almacenamiento 404: NoSuchKey'); return G.get(k); },
     borrarObjeto: async (k) => { G.delete(k); }, mediosListos: () => true,
+    // 30 nov · HEAD (su tamaño, o null): la capa 3 y la copia de revisión miran el tamaño de la copia y de la maestra antes de borrar (lib/fotos-revision-copia.ts).
+    tamanoObjeto: async (k) => (G.has(k) ? G.get(k).length : null),
+    infoObjeto: async (k) => (G.has(k) ? { bytes: G.get(k).length, etag: require('crypto').createHash('md5').update(G.get(k)).digest('hex') } : null),
   };
   // Las reglas de las capas (Contenido › Auto-moderación): la capa 2 se enciende o apaga en cada caso.
   const reglas = { foto1: { on: true, p: {} }, foto2: { on: false, p: {} }, foto3: { on: true, p: { reportes: 3, edad_h: 72 } }, foto4: { on: true, p: {} } };
@@ -45,11 +48,14 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
   const DEC = cargar('apps/web/lib/fotos-decision.ts', {});
   const V = cargar('apps/web/lib/fotos-variantes.ts', { './db': base, './medios': medios });
   const F = cargar('apps/web/lib/fotos-privadas.ts', { './db': base, './medios': medios, './fotos-variantes': V });
+  const COPIA = cargar('apps/web/lib/fotos-revision-copia.ts', { './db': base, './medios': medios, './fotos-privadas': F, './fotos-variantes': V });
   const REV = cargar('apps/web/lib/fotos-revision.ts', { './db': base, './medios': medios, './fotos-privadas': F, './fotos-variantes': V, './avisos': { avisar: async () => undefined },
     './fotos-decision': DEC, './fotos-segunda-opinion': { segundaOpinion: async () => ({ ...segunda, modelo: 'simulador', costo: 0, tokens: { entrada: 0, salida: 0 }, ms: 1 }) },
-    './moderacion': { reglasMod: async () => reglas }, './moderacion-img': { revisarImagen: async () => ({ estado: 'ok', desnudez: 0.05, ms: 1 }) } });
+    './moderacion': { reglasMod: async () => reglas }, './moderacion-img': { revisarImagen: async () => ({ estado: 'ok', desnudez: 0.05, ms: 1 }) },
+    './fotos-revision-copia': COPIA });
   const AP = cargar('apps/web/lib/apelaciones.ts', { './config': { cfgSql: (k) => `cfg_int('${k}')` }, './avisos': { avisar: async () => undefined }, './db': base, './fotos-decision': DEC,
-    './moderacion-comun': cargar('apps/web/lib/moderacion-comun.ts', {}), './sanciones': cargar('apps/web/lib/sanciones.ts', {}), './fotos-revision': REV });
+    './moderacion-comun': cargar('apps/web/lib/moderacion-comun.ts', {}), './sanciones': cargar('apps/web/lib/sanciones.ts', {}), './fotos-revision': REV,
+    './fotos-revision-copia': COPIA });
   const MENU = cargar('apps/web/lib/menu.ts', { './db': base, './menu-ventas': cargar('apps/web/lib/menu-ventas.ts', {}) });
   const q1 = async (sql, p) => (await c.query(sql, p)).rows[0];
   try {
