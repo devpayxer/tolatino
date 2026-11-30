@@ -59,8 +59,8 @@ const casos = [
   [PB, 'class FotoNoAdjunta extends Error {}', 'async function pasarFotos(c: import("pg").PoolClient, slug: string, f: string[], u: string) {\n  await c.query(`update media set owner_kind = \'business\', owner_id = $1 where id = $2::uuid and owner_kind = \'user\' and status = \'visible\' and not rev_sin_c2 and not private`, [slug, f[0], u]);\n}\nclass FotoNoAdjunta extends Error {}'],
   // Portada de una categoría (Catálogo): no lanzar, decir ok, otro texto, adjuntar sin leer el resultado, adjuntar una que no es suya, ya no pública o no visible.
   [CT, '      if (!f) throw new FotoNoAdjunta();\n', ''],
-  [CT, 'if (e instanceof FotoNoAdjunta) return no("Esa foto no existe."); throw e; }', 'if (e instanceof FotoNoAdjunta) return { ok: true }; throw e; }'],
-  [CT, 'if (e instanceof FotoNoAdjunta) return no("Esa foto no existe."); throw e; }', 'if (e instanceof FotoNoAdjunta) return no("Una de las fotos ya no está. Súbela otra vez."); throw e; }'],
+  [CT, 'if (e instanceof FotoNoAdjunta) return no(E2("Esa foto no existe.", "That photo does not exist.")); throw e; }', 'if (e instanceof FotoNoAdjunta) return { ok: true }; throw e; }'],
+  [CT, 'if (e instanceof FotoNoAdjunta) return no(E2("Esa foto no existe.", "That photo does not exist.")); throw e; }', 'if (e instanceof FotoNoAdjunta) return no("Una de las fotos ya no está. Súbela otra vez."); throw e; }'],
   [CT, "      const f = (await c.query<{ url: string }>(\n        `update media set owner_kind = 'category'", "      await c.query(\n        `update media set owner_kind = 'category'"],
   [CT, "and uploaded_by = $3 and owner_id = $3::text\n            and status = 'visible' and not rev_sin_c2 and not private and purged_at is null", "and uploaded_by = $3 and owner_id = $3::text\n            and status = 'visible' and not rev_sin_c2 and purged_at is null"],
   [CT, "where id = $2::uuid and owner_kind = 'user' and uploaded_by = $3 and owner_id = $3::text\n            and status = 'visible'", "where id = $2::uuid and owner_kind = 'user'\n            and status = 'visible'"],

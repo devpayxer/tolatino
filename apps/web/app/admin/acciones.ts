@@ -53,13 +53,13 @@ export async function agregarMiembro(_: Resultado | null, f: FormData): Promise<
   if (!motivo) return { ok: false, mensaje: E2("Escribe el motivo.", "Write the reason.") };
   const res = await tx(async (c) => {
     const u = await c.query<{ id: string; first_name: string | null }>("select id, first_name from users where phone = $1", [tel]);
-    if (!u.rows[0]) return "La persona tiene que crear su cuenta primero (entrar con su teléfono).";
+    if (!u.rows[0]) return E2("La persona tiene que crear su cuenta primero (entrar con su teléfono).", "The person has to create their account first (sign in with their phone).");
     // 30 nov (0260 · LAUNCH 9b «Fusión 0258: lo que queda», Sistema › Equipo) · Con el teléfono de su propia persona (su cuenta, una que se juntó con la
     // suya o la cuenta en que terminó), «on conflict do update» le cambiaba el rol a quien lo usa: su rol lo cambia otra persona del equipo. Antes del
     // insert. Guardián equipoNoActuaSobreSuNegocio.
     if (await esSuPersona(c, s.id, u.rows[0].id)) return E2("Ese teléfono es de tu cuenta, o de una que se juntó con la tuya: tu rol lo cambia otra persona del equipo.", "That phone belongs to your account, or one merged with yours: another team member changes your role.");
     const ok = await c.query("select 1 from staff_roles where key = $1", [role]);
-    if (!ok.rowCount) return "Rol no válido.";
+    if (!ok.rowCount) return E2("Rol no válido.", "Invalid role.");
     const antes = await c.query<{ role: string; status: string }>("select role, status from staff_members where user_id = $1", [u.rows[0].id]);
     await c.query(
       `insert into staff_members (user_id, role, added_by) values ($1, $2, $3)

@@ -25,52 +25,54 @@ const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const motivoOk = (m: unknown) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 500) : "");
 type Caso = { id: string; queue: Cola; subject_kind: string; subject_id: string; city_id: string | null; status: string };
 async function abrir(c: PoolClient, s: Staff, id: string, cola: Cola): Promise<Caso | string> {
-  if (!/^\d{1,18}$/.test(String(id))) return "Ese caso no existe.";
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  if (!/^\d{1,18}$/.test(String(id))) return E2("Ese caso no existe.", "That case does not exist.");
   const q = (await c.query<Caso>(`select id::text, queue, subject_kind, subject_id, city_id, status from queue_items where id = $1::bigint for update`, [id])).rows[0];
-  if (!q || q.queue !== cola || !colasVisibles(s).includes(q.queue) || (s.cities.length && (!q.city_id || !s.cities.includes(q.city_id)))) return "Ese caso no existe.";
-  if (q.status !== "open") return "Este caso ya se decidió.";
+  if (!q || q.queue !== cola || !colasVisibles(s).includes(q.queue) || (s.cities.length && (!q.city_id || !s.cities.includes(q.city_id)))) return E2("Ese caso no existe.", "That case does not exist.");
+  if (q.status !== "open") return E2("Este caso ya se decidió.", "This case has already been decided.");
   return q;
 }
 const cerrar = (c: PoolClient, q: Caso, s: Staff, decision: string, motivo: string) =>
   c.query(`update queue_items set status = 'decided', decision = $2, reason = $3, decided_by = $4, decided_at = now() where id = $1::bigint`, [q.id, decision, motivo, s.id]);
 async function quien(): Promise<Staff | null> { const s = await staff(); return s && s.puede("colas", "aprobar") ? s : null; }
 const listo = () => { revalidatePath("/admin/colas"); revalidatePath("/admin/confianza"); revalidatePath("/admin/contenido"); revalidatePath("/admin"); };
-const sancionValida = (k: unknown, s: Staff): Sancion | string | null => {
+const sancionValida = (k: unknown, s: Staff, E2: (a: string, b: string) => string): Sancion | string | null => {
   if (!k) return null;
-  if (!ORDEN_SANCIONES.includes(k as Sancion)) return "Esa sanción no existe.";
-  if (SANCIONES[k as Sancion].admin && s.role !== "admin") return "Solo un Admin banea una cuenta.";
+  if (!ORDEN_SANCIONES.includes(k as Sancion)) return E2("Esa sanción no existe.", "That sanction does not exist.");
+  if (SANCIONES[k as Sancion].admin && s.role !== "admin") return E2("Solo un Admin banea una cuenta.", "Only an Admin bans an account.");
   return k as Sancion;
 };
 
 /* ── Publicación o comentario de la Comunidad (cola rep): ocultar (con sanción opcional) o «se queda» (si estaba auto-oculta, vuelve) ── */
 export async function decidirRepCom(id: string, accion: "ocultar" | "mantener", motivo: string, sancion?: string | null): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
-  if (!s) return no("Tu rol solo puede ver esta cola.");
+  if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
   const m = motivoOk(motivo);
-  if (!m) return no("Escribe el motivo.");
-  const sk = accion === "ocultar" ? sancionValida(sancion, s) : null;
+  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
+  const sk = accion === "ocultar" ? sancionValida(sancion, s, E2) : null;
   if (typeof sk === "string" && !ORDEN_SANCIONES.includes(sk as Sancion)) return no(sk);
-  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b); // 30 nov (0258) · los mensajes de su propia persona, en su idioma
+  // 30 nov (0258) · los mensajes de su propia persona, en su idioma
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id, "rep");
     if (typeof q === "string") return q;
-    if (q.subject_kind !== "com_post" && q.subject_kind !== "com_comment") return "Ese caso no es de la Comunidad.";
+    if (q.subject_kind !== "com_post" && q.subject_kind !== "com_comment") return E2("Ese caso no es de la Comunidad.", "That case is not from Community.");
     const tabla = q.subject_kind === "com_post" ? "com_posts" : "com_comments";
     const x = (await c.query<{ autor: string; negocio: string | null; status: string; hidden_by: string | null; ciudad: string; body: string; staff: boolean }>(
       `select t.author_user_id::text as autor, t.business_id as negocio, t.status, t.hidden_by, t.city_id as ciudad, t.body, exists (select 1 from staff_members m where m.user_id = t.author_user_id and m.status = 'active') as staff
          from ${tabla} t where t.id = $1::bigint for update`, [q.subject_id])).rows[0];
-    if (!x) return "Eso ya no existe.";
+    if (!x) return E2("Eso ya no existe.", "That no longer exists.");
     // 30 nov (0260 · la DECISIÓN TOMADA «Moderar lo tuyo») · Lo que escribió su persona, o lo que recomienda un negocio suyo, lo decide otra persona del
     // equipo: ni «Ocultar» ni «Se queda» (antes solo no se sancionaba a sí misma). Guardián equipoNoActuaSobreSuNegocio.
     if (await esSuPersona(c, s.id, x.autor)) return E2("Es tuyo (lo escribió tu cuenta, o una que se juntó con la tuya): lo decide otra persona del equipo.", "It’s yours (your account, or one merged with yours, wrote it): another team member decides it.");
     if (await esSuNegocio(c, s.id, x.negocio)) return E2("Recomienda un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "It recommends a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
     let sid: string | null = null, restaurada = false;
     if (accion === "ocultar") {
-      if (x.status === "deleted") return "Su autor ya lo borró.";
+      if (x.status === "deleted") return E2("Su autor ya lo borró.", "Its author already deleted it.");
       // Ocultar con el motivo de una persona (también si ya estaba auto-oculta: ahora lo decidió alguien; la apelación la ve otra persona).
       await c.query(`update ${tabla} set status = 'hidden', hidden_by = 'admin', hidden_staff_id = $2, hidden_reason = $3, hidden_at = now() where id = $1::bigint`, [q.subject_id, s.id, m]);
       if (sk) {
-        if (x.staff) return "El autor es del equipo de To’Latino: sanciónalo desde Sistema › Equipo.";
+        if (x.staff) return E2("El autor es del equipo de To’Latino: sanciónalo desde Sistema › Equipo.", "The author is on the To’Latino team: sanction them from System › Team.");
         sid = await aplicarSancion(c, { userId: x.autor, ciudad: x.ciudad, kind: sk as Sancion, motivo: m, staffId: s.id, ref: [q.subject_kind, q.subject_id], E2 });
       }
     } else if (x.status === "hidden" && x.hidden_by === "auto") {
@@ -98,13 +100,14 @@ export async function decidirRepCom(id: string, accion: "ocultar" | "mantener", 
 
 /* ── Una persona (cola repUsr): sin acción o sancionar (el efecto en la Comunidad lo aplica efectoSancion) ── */
 export async function decidirRepUsr(id: string, accion: "sin_accion" | "sancionar", motivo: string, sancion?: string | null): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
-  if (!s) return no("Tu rol solo puede ver esta cola.");
+  if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
   const m = motivoOk(motivo);
-  if (!m) return no("Escribe el motivo.");
-  const sk = accion === "sancionar" ? sancionValida(sancion, s) : null;
-  if (accion === "sancionar" && (!sk || !ORDEN_SANCIONES.includes(sk as Sancion))) return no(typeof sk === "string" ? sk : "Elige la sanción.");
-  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b); // 30 nov (0258) · los mensajes de su propia persona, en su idioma
+  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
+  const sk = accion === "sancionar" ? sancionValida(sancion, s, E2) : null;
+  if (accion === "sancionar" && (!sk || !ORDEN_SANCIONES.includes(sk as Sancion))) return no(typeof sk === "string" ? sk : E2("Elige la sanción.", "Pick the sanction."));
+  // 30 nov (0258) · los mensajes de su propia persona, en su idioma
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id, "repUsr");
     if (typeof q === "string") return q;
@@ -113,11 +116,11 @@ export async function decidirRepUsr(id: string, accion: "sin_accion" | "sanciona
     if (await esSuPersona(c, s.id, q.subject_id)) return E2("Es un reporte sobre ti (tu cuenta o una que se juntó con la tuya): lo decide otra persona del equipo.", "It’s a report about you (your account or one merged with yours): another team member decides it.");
     const u = (await c.query<{ ciudad: string | null; staff: boolean; estado: string }>(
       `select u.home_city_id as ciudad, exists (select 1 from staff_members m where m.user_id = u.id and m.status = 'active') as staff, cuenta_estado(u.status, u.status_until) as estado from users u where u.id = $1::uuid for update`, [uuidONulo(q.subject_id)])).rows[0];
-    if (!u) return "Esa persona ya no existe.";
+    if (!u) return E2("Esa persona ya no existe.", "That person no longer exists.");
     let sid: string | null = null;
     if (accion === "sancionar") {
-      if (u.staff) return "Es del equipo de To’Latino: quítale el rol en Sistema › Equipo antes.";
-      if (u.estado === "banned") return "La cuenta ya está baneada.";
+      if (u.staff) return E2("Es del equipo de To’Latino: quítale el rol en Sistema › Equipo antes.", "It belongs to the To’Latino team: remove the role in System › Team first.");
+      if (u.estado === "banned") return E2("La cuenta ya está baneada.", "The account is already banned.");
       sid = await aplicarSancion(c, { userId: q.subject_id, ciudad: u.ciudad, kind: sk as Sancion, motivo: m, staffId: s.id, ref: ["user", q.subject_id], E2 });
     }
     await c.query(`update content_reports set status = $2, decided_by = $3, decided_at = now() where target_kind = 'user' and target_id = $1 and status = 'open'`, [q.subject_id, accion === "sancionar" ? "actioned" : "dismissed", s.id]);
@@ -138,16 +141,17 @@ export async function decidirRepUsr(id: string, accion: "sin_accion" | "sanciona
    9t (19 nov) · Y la de un mensaje entre vecinos (owner_kind 'dm'): lo mismo (media_dm_vivo avisa en vivo a las dos pantallas).
    9t · Aprobada: además, la otra parte recibe el aviso de la foto (avisarFotoAprobada / avisarFotoDmAprobada), una vez. */
 export async function decidirFotoCom(id: string, accion: "mantener" | "quitar", motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
-  if (!s) return no("Tu rol solo puede ver esta cola.");
+  if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
   const m = accion === "mantener" ? "La foto está bien" : motivoOk(motivo);
-  if (!m) return no("Escribe el motivo.");
-  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b); // 30 nov (0260) · los mensajes de lo suyo, en su idioma
+  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
+  // 30 nov (0260) · los mensajes de lo suyo, en su idioma
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id, "medios");
     if (typeof q === "string") return q;
     const f = (await c.query<{ autor: string | null; status: string; owner: string }>(`select uploaded_by::text as autor, status, owner_kind as owner from media where id = $1::uuid for update`, [uuidONulo(q.subject_id)])).rows[0];
-    if (!f || (f.owner !== "com_post" && f.owner !== "chat" && f.owner !== "dm")) return "Esa foto no es de la Comunidad ni de Mensajes.";
+    if (!f || (f.owner !== "com_post" && f.owner !== "chat" && f.owner !== "dm")) return E2("Esa foto no es de la Comunidad ni de Mensajes.", "That photo is not from Community or Messages.");
     // 30 nov (0260 · la DECISIÓN TOMADA «Moderar lo tuyo») · Una foto que subió su persona la decide otra persona del equipo; y la de una conversación suya
     // o de su negocio (caso_partes: la del mensaje con su cliente y su negocio, la de vecinos con las dos personas; revisión de Fable, M5). Guardián
     // equipoNoActuaSobreSuNegocio.
@@ -177,11 +181,12 @@ export async function decidirFotoCom(id: string, accion: "mantener" | "quitar", 
 
 /* ── Apelación (cola apel): segunda revisión. Nunca quien ocultó o sancionó (la base también lo impide). ── */
 export async function decidirApel(id: string, accion: "lifted" | "upheld", motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien();
-  if (!s) return no("Tu rol solo puede ver esta cola.");
+  if (!s) return no(E2("Tu rol solo puede ver esta cola.", "Your role can only view this queue."));
   const m = motivoOk(motivo);
-  if (!m) return no("Escribe el motivo: la persona lo recibe.");
-  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b); // 30 nov (0258) · los mensajes de su propia persona, en su idioma
+  if (!m) return no(E2("Escribe el motivo: la persona lo recibe.", "Write the reason: the person receives it."));
+  // 30 nov (0258) · los mensajes de su propia persona, en su idioma
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id, "apel");
     if (typeof q === "string") return q;
@@ -190,7 +195,7 @@ export async function decidirApel(id: string, accion: "lifted" | "upheld", motiv
     const k = await partesDelCaso(c, q.id);
     if (await esSuNegocio(c, s.id, ...k.negocios)) return E2("Esta apelación es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): la decide otra persona del equipo.", "This appeal is about a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
     const d = await decidirApelacion(c, s.id, q.subject_id, accion, m, E2);
-    if (d.err || !d.a) return d.err ?? "Esa apelación no existe.";
+    if (d.err || !d.a) return d.err ?? E2("Esa apelación no existe.", "That appeal does not exist.");
     await cerrar(c, q, s, accion, m);
     await auditar(c, { actor: s.id, action: accion === "lifted" ? "apelacion.levantar" : "apelacion.mantener", targetKind: "appeal", targetId: d.a.numero, city: d.a.ciudad,
       before: { apelacion: "abierta", que: d.a.k }, after: { apelacion: accion === "lifted" ? "levantada" : "se mantiene", ref: { [d.a.k]: d.a.tid } }, reason: m });
@@ -199,7 +204,7 @@ export async function decidirApel(id: string, accion: "lifted" | "upheld", motiv
     // 30 nov (0258) · La base (appeals_antes) con toda la persona: cada regla con su mensaje (antes, «su propia apelación» salía como «Tú ocultaste…»).
     if (/propia apelación/.test(String(e?.message))) return E2("Es tu apelación (de tu cuenta o de una que se juntó con la tuya): la decide otra persona del equipo.", "It’s your appeal (from your account or one merged with yours): another team member decides it.");
     if (/otra persona/.test(String(e?.message))) return E2("Tú ocultaste o sancionaste esto: la apelación la decide otra persona del equipo.", "You hid or sanctioned this: another team member decides the appeal.");
-    if (/almacenamiento|revisión:|ECONN|timeout/i.test(String(e?.message))) return "No se pudo mover la foto en el almacén de fotos. No cambió nada: prueba otra vez en un momento.";
+    if (/almacenamiento|revisión:|ECONN|timeout/i.test(String(e?.message))) return E2("No se pudo mover la foto en el almacén de fotos. No cambió nada: prueba otra vez en un momento.", "The photo could not be moved in the photo store. Nothing changed: try again in a moment.");
     throw e;
   });
   if (typeof r === "string") return no(r);
@@ -214,15 +219,15 @@ const edita = (s: Staff | null): s is Staff => !!s && s.puede("cont", "editar");
 export async function reglaCambiar(k: string, on: boolean, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
-  if (!edita(s)) return no("Tu rol no edita reglas.");
-  if (!(k in REGLAS)) return no("Esa regla no existe.");
-  if (REGLAS[k as ReglaKey].fija && !on) return no("Esta regla no se apaga: la base la impone siempre.");
+  if (!edita(s)) return no(E2("Tu rol no edita reglas.", "Your role can’t edit rules."));
+  if (!(k in REGLAS)) return no(E2("Esa regla no existe.", "That rule does not exist."));
+  if (REGLAS[k as ReglaKey].fija && !on) return no(E2("Esta regla no se apaga: la base la impone siempre.", "This rule is not turned off: the database always enforces it."));
   const m = motivoOk(motivo);
-  if (!m) return no("Escribe el motivo.");
+  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   const r = await tx(async (c) => {
     const x = (await c.query<{ enabled: boolean }>(`select enabled from mod_rules where key = $1 for update`, [k])).rows[0];
-    if (!x) return "Esa regla no existe.";
-    if (x.enabled === on) return on ? "Ya está encendida." : "Ya está apagada.";
+    if (!x) return E2("Esa regla no existe.", "That rule does not exist.");
+    if (x.enabled === on) return on ? E2("Ya está encendida.", "It is already on.") : E2("Ya está apagada.", "It is already off.");
     await c.query(`update mod_rules set enabled = $2, updated_by = $3, updated_at = now() where key = $1`, [k, on, s.id]);
     await auditar(c, { actor: s.id, action: "moderacion.regla", targetKind: "mod_rule", targetId: k, before: { regla: REGLAS[k as ReglaKey].t, estado: x.enabled ? "encendida" : "apagada" }, after: { estado: on ? "encendida" : "apagada" }, reason: m });
     return null;
@@ -234,11 +239,11 @@ export async function reglaCambiar(k: string, on: boolean, motivo: string): Prom
 export async function reglaParams(k: string, p: Record<string, string>, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
-  if (!edita(s)) return no("Tu rol no edita reglas.");
+  if (!edita(s)) return no(E2("Tu rol no edita reglas.", "Your role can’t edit rules."));
   const def = PARAMS[k as ReglaKey];
-  if (!def) return no("Esta regla no tiene valores que cambiar.");
+  if (!def) return no(E2("Esta regla no tiene valores que cambiar.", "This rule has no values to change."));
   const m = motivoOk(motivo);
-  if (!m) return no("Escribe el motivo.");
+  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   const nuevo: Record<string, number> = {};
   for (const [key, label, min, max] of def) {
     const v = Number(String(p?.[key] ?? "").replace(",", "."));
@@ -247,7 +252,7 @@ export async function reglaParams(k: string, p: Record<string, string>, motivo: 
   }
   const r = await tx(async (c) => {
     const x = (await c.query<{ params: Record<string, number> }>(`select params from mod_rules where key = $1 for update`, [k])).rows[0];
-    if (!x) return "Esa regla no existe.";
+    if (!x) return E2("Esa regla no existe.", "That rule does not exist.");
     const despues = { ...x.params, ...nuevo };
     await c.query(`update mod_rules set params = $2, updated_by = $3, updated_at = now() where key = $1`, [k, despues, s.id]);
     await auditar(c, { actor: s.id, action: "moderacion.regla.valores", targetKind: "mod_rule", targetId: k, before: x.params, after: despues, reason: m });
@@ -260,16 +265,16 @@ export async function reglaParams(k: string, p: Record<string, string>, motivo: 
 export async function terminoAgregar(lang: string, kind: string, term: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
-  if (!edita(s)) return no("Tu rol no edita las listas.");
-  if (lang !== "es" && lang !== "en") return no("Elige el idioma.");
-  if (!TIPOS_TERMINO.some(([k]) => k === kind)) return no("Elige la lista.");
+  if (!edita(s)) return no(E2("Tu rol no edita las listas.", "Your role does not edit the lists."));
+  if (lang !== "es" && lang !== "en") return no(E2("Elige el idioma.", "Pick the language."));
+  if (!TIPOS_TERMINO.some(([k]) => k === kind)) return no(E2("Elige la lista.", "Pick the list."));
   const t = String(term ?? "").replace(/[\u0000-\u001F\u007F]/g, "").trim().toLowerCase().replace(/\s+/g, " ");
-  if (t.length < 2 || t.length > 60) return no("El término va de 2 a 60 letras.");
+  if (t.length < 2 || t.length > 60) return no(E2("El término va de 2 a 60 letras.", "The term has 2 to 60 letters."));
   const m = motivoOk(motivo);
-  if (!m) return no("Escribe el motivo.");
+  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   const r = await tx(async (c) => {
     const x = (await c.query<{ id: string; enabled: boolean }>(`select id::text, enabled from mod_terms where lang = $1 and kind = $2 and term = $3 for update`, [lang, kind, t])).rows[0];
-    if (x?.enabled) return "Ese término ya está en la lista.";
+    if (x?.enabled) return E2("Ese término ya está en la lista.", "That term is already in the list.");
     if (x) await c.query(`update mod_terms set enabled = true, updated_at = now() where id = $1::bigint`, [x.id]);
     else await c.query(`insert into mod_terms (lang, kind, term, created_by) values ($1, $2, $3, $4)`, [lang, kind, t, s.id]);
     await auditar(c, { actor: s.id, action: "moderacion.termino.agregar", targetKind: "mod_term", targetId: `${kind}:${lang}:${t}`, before: null, after: { lista: kind, idioma: lang, termino: t }, reason: m });
@@ -282,14 +287,14 @@ export async function terminoAgregar(lang: string, kind: string, term: string, m
 export async function terminoApagar(id: string, on: boolean, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
-  if (!edita(s)) return no("Tu rol no edita las listas.");
-  if (!/^\d{1,18}$/.test(String(id))) return no("Ese término no existe.");
+  if (!edita(s)) return no(E2("Tu rol no edita las listas.", "Your role does not edit the lists."));
+  if (!/^\d{1,18}$/.test(String(id))) return no(E2("Ese término no existe.", "That term does not exist."));
   const m = motivoOk(motivo);
-  if (!m) return no("Escribe el motivo.");
+  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   const r = await tx(async (c) => {
     const x = (await c.query<{ term: string; kind: string; lang: string; enabled: boolean }>(`select term, kind, lang, enabled from mod_terms where id = $1::bigint for update`, [id])).rows[0];
-    if (!x) return "Ese término no existe.";
-    if (x.enabled === on) return on ? "Ya está encendido." : "Ya está apagado.";
+    if (!x) return E2("Ese término no existe.", "That term does not exist.");
+    if (x.enabled === on) return on ? E2("Ya está encendido.", "It is already on.") : E2("Ya está apagado.", "It is already off.");
     await c.query(`update mod_terms set enabled = $2, updated_at = now() where id = $1::bigint`, [id, on]);
     await auditar(c, { actor: s.id, action: on ? "moderacion.termino.encender" : "moderacion.termino.apagar", targetKind: "mod_term", targetId: `${x.kind}:${x.lang}:${x.term}`, before: { estado: x.enabled ? "encendido" : "apagado" }, after: { estado: on ? "encendido" : "apagado" }, reason: m });
     return null;
@@ -301,8 +306,8 @@ export async function terminoApagar(id: string, on: boolean, motivo: string): Pr
 export async function limiteCambiar(k: string, valor: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
-  if (!edita(s)) return no("Tu rol no edita los límites.");
-  if (!(k in LIMITES)) return no("Ese límite no existe.");
+  if (!edita(s)) return no(E2("Tu rol no edita los límites.", "Your role does not edit the limits."));
+  if (!(k in LIMITES)) return no(E2("Ese límite no existe.", "That limit does not exist."));
   // 5i · Un solo camino para escribir un valor de Configuración: límites, auditoría antes → después y caché (lib/config.ts).
   const r = await cambiarConfig(s.id, LIMITES[k as Limite].key, valor, motivoOk(motivo));
   if (!r.ok) return no(r.msg);
@@ -314,7 +319,7 @@ export async function limiteCambiar(k: string, valor: string, motivo: string): P
 export async function traduccionTope(valor: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
-  if (!edita(s)) return no("Tu rol no edita los límites.");
+  if (!edita(s)) return no(E2("Tu rol no edita los límites.", "Your role does not edit the limits."));
   const r = await cambiarConfig(s.id, "com_traduccion_hora", valor, motivoOk(motivo));
   if (!r.ok) return no(r.msg);
   listo();

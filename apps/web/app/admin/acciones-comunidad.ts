@@ -19,12 +19,12 @@ const TIPO: Record<string, string> = { pregunta: "pregunta", recomendacion: "rec
 type P = { city_id: string; status: string; kind: string; autor: string | null; negocio: string | null; body: string; fijada: boolean; cerrados: boolean };
 
 async function hacer(id: unknown, accion: "retirar" | "editar", motivo: unknown, fn: (c: import("pg").PoolClient, s: NonNullable<Awaited<ReturnType<typeof staff>>>, p: P, m: string) => Promise<string | null>, ok: string) {
-  const s = await staff();
-  if (!s || !s.puede("cont", accion)) return { r: no("Tu rol no puede hacer esto.") };
-  if (typeof id !== "string" || !/^\d{1,18}$/.test(id)) return { r: no("Esa publicación no existe.") };
-  const m = motivoOk(motivo);
-  if (!m) return { r: no("Escribe el motivo.") };
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s || !s.puede("cont", accion)) return { r: no(E2("Tu rol no puede hacer esto.", "Your role can't do this.")) };
+  if (typeof id !== "string" || !/^\d{1,18}$/.test(id)) return { r: no(E2("Esa publicación no existe.", "That post does not exist.")) };
+  const m = motivoOk(motivo);
+  if (!m) return { r: no(E2("Escribe el motivo.", "Write the reason.")) };
   const e = await tx(async (c) => {
     const p = (await c.query<P>(
       `select city_id, status, kind, author_user_id::text as autor, business_id as negocio, body, coalesce(pinned_until > now(), false) as fijada, comments_locked_at is not null as cerrados
@@ -43,8 +43,9 @@ async function hacer(id: unknown, accion: "retirar" | "editar", motivo: unknown,
 
 /* Ocultar (sale del muro y de la publicación para todos menos su autor, que ve el motivo) o restaurar. */
 export async function pubOcultar(id: string, ocultar: boolean, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const h = await hacer(id, "retirar", motivo, async (c, s, p, m) => {
-    if ((p.status === "hidden") === ocultar) return ocultar ? "Ya está oculta." : "Ya se ve.";
+    if ((p.status === "hidden") === ocultar) return ocultar ? E2("Ya está oculta.", "It is already hidden.") : E2("Ya se ve.", "It is already visible.");
     await c.query(
       `update com_posts set status = $2, hidden_by = $3, hidden_staff_id = $4, hidden_reason = $5, hidden_at = $6,
               pinned_until = case when $2 = 'hidden' then null else pinned_until end where id = $1::bigint`,
@@ -52,7 +53,7 @@ export async function pubOcultar(id: string, ocultar: boolean, motivo: string): 
     await auditar(c, { actor: s.id, action: ocultar ? "com.publicacion.ocultar" : "com.publicacion.restaurar", targetKind: "com_post", targetId: id, city: p.city_id,
       before: { publicacion: `${TIPO[p.kind] ?? "publicación"}: ${p.body.slice(0, 80)}`, estado: ocultar ? "visible" : "oculta" }, after: { estado: ocultar ? "oculta" : "visible" }, reason: m });
     return null;
-  }, ocultar ? "Publicación oculta. El autor ve el motivo." : "La publicación se ve otra vez.");
+  }, ocultar ? E2("Publicación oculta. El autor ve el motivo.", "Post hidden. The author sees the reason.") : E2("La publicación se ve otra vez.", "The post shows again."));
   // 5d · Ocultar avisa con el motivo y lleva a «Apelar» (guardián ocultarAvisaYApela); restaurar avisa que se ve otra vez.
   if (h.r.ok && h.p?.autor) {
     if (ocultar) await avisarOculto(h.p.autor, "com_post", id, String(h.m));
@@ -63,36 +64,38 @@ export async function pubOcultar(id: string, ocultar: boolean, motivo: string): 
 
 /* Fijar arriba de su ciudad (7 días; una a la vez: la anterior se desfija) o desfijar. No cambia votos ni orden de las demás. */
 export async function pubFijar(id: string, fijar: boolean, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   return (await hacer(id, "editar", motivo, async (c, s, p, m) => {
-    if (p.status !== "visible") return "Solo se fija una publicación que se ve.";
-    if (p.fijada === fijar) return fijar ? "Ya está fijada." : "No está fijada.";
+    if (p.status !== "visible") return E2("Solo se fija una publicación que se ve.", "Only a visible post can be pinned.");
+    if (p.fijada === fijar) return fijar ? E2("Ya está fijada.", "It is already pinned.") : E2("No está fijada.", "It is not pinned.");
     if (fijar) await c.query(`update com_posts set pinned_until = null where city_id = $1 and pinned_until > now() and id <> $2::bigint`, [p.city_id, id]);
     await c.query(`update com_posts set pinned_until = $2 where id = $1::bigint`, [id, fijar ? new Date(Date.now() + 7 * 86_400_000) : null]);
     await auditar(c, { actor: s.id, action: fijar ? "com.publicacion.fijar" : "com.publicacion.desfijar", targetKind: "com_post", targetId: id, city: p.city_id,
       before: { publicacion: p.body.slice(0, 80), fijada: fijar ? "no" : "sí" }, after: { fijada: fijar ? "sí, 7 días" : "no" }, reason: m });
     return null;
-  }, fijar ? "Fijada arriba de su ciudad por 7 días." : "Ya no está fijada.")).r;
+  }, fijar ? E2("Fijada arriba de su ciudad por 7 días.", "Pinned at the top of its city for 7 days.") : E2("Ya no está fijada.", "Unpinned."))).r;
 }
 
 /* Bloquear o abrir los comentarios (el hilo lo respeta desde 5b). */
 export async function pubComentarios(id: string, bloquear: boolean, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   return (await hacer(id, "editar", motivo, async (c, s, p, m) => {
-    if (p.cerrados === bloquear) return bloquear ? "Los comentarios ya están bloqueados." : "Los comentarios ya están abiertos.";
+    if (p.cerrados === bloquear) return bloquear ? E2("Los comentarios ya están bloqueados.", "Comments are already locked.") : E2("Los comentarios ya están abiertos.", "Comments are already open.");
     await c.query(`update com_posts set comments_locked_at = $2 where id = $1::bigint`, [id, bloquear ? new Date() : null]);
     await auditar(c, { actor: s.id, action: bloquear ? "com.publicacion.comentarios_bloquear" : "com.publicacion.comentarios_abrir", targetKind: "com_post", targetId: id, city: p.city_id,
       before: { publicacion: p.body.slice(0, 80), comentarios: bloquear ? "abiertos" : "bloqueados" }, after: { comentarios: bloquear ? "bloqueados" : "abiertos" }, reason: m });
     return null;
-  }, bloquear ? "Comentarios bloqueados." : "Comentarios abiertos otra vez.")).r;
+  }, bloquear ? E2("Comentarios bloqueados.", "Comments locked.") : E2("Comentarios abiertos otra vez.", "Comments open again."))).r;
 }
 
 /* Comentarios de vecinos (5b): ocultar (sale del hilo para todos; si tiene respuestas queda «Comentario oculto por las reglas») o restaurar. */
 export async function cmComOcultar(id: string, ocultar: boolean, motivo: string): Promise<ResAdm> {
-  const s = await staff();
-  if (!s || !s.puede("cont", "retirar")) return no("Tu rol no puede hacer esto.");
-  if (typeof id !== "string" || !/^\d{1,18}$/.test(id)) return no("Ese comentario no existe.");
-  const m = motivoOk(motivo);
-  if (!m) return no("Escribe el motivo.");
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s || !s.puede("cont", "retirar")) return no(E2("Tu rol no puede hacer esto.", "Your role can't do this."));
+  if (typeof id !== "string" || !/^\d{1,18}$/.test(id)) return no(E2("Ese comentario no existe.", "That comment does not exist."));
+  const m = motivoOk(motivo);
+  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   const e = await tx(async (c) => {
     const x = (await c.query<{ city_id: string; status: string; autor: string; negocio: string | null; body: string; post: string }>(
       `select city_id, status, author_user_id::text as autor, business_id as negocio, body, post_id::text as post from com_comments
@@ -108,7 +111,7 @@ export async function cmComOcultar(id: string, ocultar: boolean, motivo: string)
       before: { comentario: x.body.slice(0, 80), estado: ocultar ? "visible" : "oculto" }, after: { estado: ocultar ? "oculto" : "visible" }, reason: m });
     return { err: null, x };
   });
-  if (e.err || !e.x) return no(e.err ?? "Ese comentario ya no está.");
+  if (e.err || !e.x) return no(e.err ?? E2("Ese comentario ya no está.", "That comment is no longer there."));
   revalidatePath("/admin/contenido");
   if (ocultar) await avisarOculto(e.x.autor, "com_comment", id, m);
   else await avisar(e.x.autor, "com_cm_restore", { motivo: m.slice(0, 140) }, { href: `/comunidad/p/${e.x.post}`, ref: ["com_comment", id], sinSms: true }).catch(() => undefined);

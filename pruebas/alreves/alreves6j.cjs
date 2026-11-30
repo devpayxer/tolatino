@@ -22,7 +22,7 @@ const casos = [
   ['ajusteAdminConRegla', M, " where v.n > s.quantity or s.sold_n + s.held_n > s.quantity\nunion all", " where s.sold_n + s.held_n > s.quantity\nunion all"],
   ['ajusteAdminConRegla', EA, '      if (n < x.usado) return no(`No baja de lo vendido y apartado: ${x.usado}.`);\n', ''],
   ['ajusteAdminConRegla', EA, "    await auditar(c, { actor: s.id, action: \"evento.venta.extender\"", "    void ({ actor: s.id, action: \"evento.venta.extender\""],
-  ['ajusteAdminConRegla', AC, 'export async function evtCupo(fecha: string, kind: string, ref: string | null, cantidad: string, motivo: string): Promise<ResAdm> {\n  const s = await requerir("evt", "editar");', 'export async function evtCupo(fecha: string, kind: string, ref: string | null, cantidad: string, motivo: string): Promise<ResAdm> {\n  const s = await requerir("evt", "ver");'],
+  ['ajusteAdminConRegla', AC, 'export async function evtCupo(fecha: string, kind: string, ref: string | null, cantidad: string, motivo: string): Promise<ResAdm> {\n  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);\n  const s = await requerir("evt", "editar");', 'export async function evtCupo(fecha: string, kind: string, ref: string | null, cantidad: string, motivo: string): Promise<ResAdm> {\n  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);\n  const s = await requerir("evt", "ver");'],
   ['ajusteAdminConRegla', IN, 'await (await import("@/lib/evt-admin")).sobreventa(s)', '[] as never[]'],
   ['ajusteAdminConRegla', EV, ' kpiBoletosAdmin(s), sobreventa(s),', ' kpiBoletosAdmin(s), Promise.resolve([]),'],
   // analiticaSinPersonas (Eventos)

@@ -21,7 +21,7 @@ const negocioDelEvento = async (id: string) => (/^\d{1,18}$/.test(id) ? (await d
 export async function evtDecidir(id: string, d: Decision, razon: string | null, nota: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await requerir("evt", "aprobar");
-  if (d !== "aprobar" && d !== "cambios" && d !== "rechazar") return no("Esa decisión no existe.");
+  if (d !== "aprobar" && d !== "cambios" && d !== "rechazar") return no(E2("Esa decisión no existe.", "That decision does not exist."));
   const r = await decidirEvento(s, String(id), d, typeof razon === "string" ? razon : null, motivoOk(nota));
   if (r.err) return no(r.err);
   listo();
@@ -40,7 +40,7 @@ export async function evtOcultar(id: string, ocultar: boolean, motivo: string): 
 export async function evtOrganizador(negocio: string, paso: "verificar" | "quitar_verificado" | "bloquear" | "desbloquear", motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await requerir("evt", paso === "bloquear" || paso === "desbloquear" ? "retirar" : "aprobar");
-  if (!["verificar", "quitar_verificado", "bloquear", "desbloquear"].includes(paso)) return no("Ese paso no existe.");
+  if (!["verificar", "quitar_verificado", "bloquear", "desbloquear"].includes(paso)) return no(E2("Ese paso no existe.", "That step does not exist."));
   const r = await organizadorPaso(s, String(negocio), paso, motivoOk(motivo));
   if (r.err) return no(r.err);
   listo();
@@ -52,7 +52,7 @@ export async function evtOrganizador(negocio: string, paso: "verificar" | "quita
 export async function evtBoleto(code: string, paso: "reenviar" | "reemitir" | "anular", motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await requerir("evt", paso === "anular" ? "retirar" : "editar");
-  if (!["reenviar", "reemitir", "anular"].includes(paso)) return no("Ese paso no existe.");
+  if (!["reenviar", "reemitir", "anular"].includes(paso)) return no(E2("Ese paso no existe.", "That step does not exist."));
   const r = await (await import("@/lib/boletos-admin")).accionBoletoAdmin(s, String(code), paso, motivoOk(motivo));
   if (r.err) return no(r.err);
   revalidatePath("/admin/eventos");
@@ -66,12 +66,12 @@ export async function evtBoleto(code: string, paso: "reenviar" | "reemitir" | "a
    las devoluciones y los avisos (hasta 20 s); en ese hueco la cancelación ya se veía sin su renglón y, si el servidor caía ahí, quedaba sin
    auditoría. Lo devuelto y lo pendiente quedan en la cancelación misma (event_cancellations). Guardián auditoriaDelAdminConElCambio. */
 export async function evtCancelarAdmin(id: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await requerir("evt", "retirar");
   const m = motivoOk(motivo);
-  if (m.length < 4) return no("Escribe el motivo: lo ven los que iban.");
+  if (m.length < 4) return no(E2("Escribe el motivo: lo ven los que iban.", "Write the reason: the people who were going see it."));
   // 30 nov (0260 · LAUNCH 9b «Fusión 0258: lo que queda», (3)) · Ni cancelar un evento de su propio negocio (cancelarEvento es también la del panel, donde
   // el dueño cancela lo suyo: la regla va aquí, en la acción del Super Admin). Guardián equipoNoActuaSobreSuNegocio.
-  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   if (await esSuNegocio(db(), s.id, await negocioDelEvento(String(id)))) return no(E2("Este evento es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This event is from a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member does it."));
   const r = await (await import("@/lib/evt-cambios")).cancelarEvento({ tipo: "admin", userId: s.id, cities: s.cities }, String(id), "event", null, "admin", m,
     (c, g) => auditar(c, { actor: s.id, action: "evento.cancelar", targetKind: "event", targetId: String(id), after: { por_devolver: g.porDevolver, regla: "cancela el evento → devolución total" }, reason: m }));
@@ -121,15 +121,15 @@ export async function liqCsv(st: string | null, q: string): Promise<ResAdm & { a
 /* 6e · Colas › «Organizadores que cancelan»: bloquear la publicación (evt:retirar; avisa con el motivo y se puede apelar) o cerrar como
    revisado. Decide quien puede decidir colas (colas:aprobar) en sus ciudades. */
 export async function evtCasoCancela(caso: string, bloquear: boolean, motivo: string): Promise<ResAdm> {
-  const s = await requerir("colas", "aprobar");
-  if (bloquear && !s.puede("evt", "retirar")) return no("Tu rol no bloquea organizadores.");
-  const m = motivoOk(motivo);
-  if (m.length < 4) return no("Escribe el motivo.");
-  const q = (await db().query<{ biz: string | null; city: string | null; st: string }>(`select business_id as biz, city_id as city, status as st from queue_items where id = $1::bigint and queue = 'evtcx'`, [String(caso)])).rows[0];
-  if (!q || !q.biz || (s.cities.length && (!q.city || !s.cities.includes(q.city)))) return no("Ese caso no existe.");
-  if (q.st !== "open") return no("Este caso ya se decidió.");
-  // 30 nov (0260) · Ni el caso de un organizador que es su propio negocio (bloquearlo o cerrarlo como revisado). Guardián equipoNoActuaSobreSuNegocio.
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await requerir("colas", "aprobar");
+  if (bloquear && !s.puede("evt", "retirar")) return no(E2("Tu rol no bloquea organizadores.", "Your role does not block organizers."));
+  const m = motivoOk(motivo);
+  if (m.length < 4) return no(E2("Escribe el motivo.", "Write the reason."));
+  const q = (await db().query<{ biz: string | null; city: string | null; st: string }>(`select business_id as biz, city_id as city, status as st from queue_items where id = $1::bigint and queue = 'evtcx'`, [String(caso)])).rows[0];
+  if (!q || !q.biz || (s.cities.length && (!q.city || !s.cities.includes(q.city)))) return no(E2("Ese caso no existe.", "That case does not exist."));
+  if (q.st !== "open") return no(E2("Este caso ya se decidió.", "This case has already been decided."));
+  // 30 nov (0260) · Ni el caso de un organizador que es su propio negocio (bloquearlo o cerrarlo como revisado). Guardián equipoNoActuaSobreSuNegocio.
   if (await esSuNegocio(db(), s.id, q.biz)) return no(E2("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): another team member does it."));
   if (bloquear) { const r = await organizadorPaso(s, q.biz, "bloquear", m); if (r.err) return no(r.err); }
   await tx(async (c) => {
@@ -144,16 +144,18 @@ export async function evtCasoCancela(caso: string, bloquear: boolean, motivo: st
    ventas» (la venta en línea de esa fecha cierra a las puertas o al empezar; nunca después: en la puerta no se vende). evt:editar, con
    motivo, aviso al organizador, event_changes y auditoría (lib/evt-admin.ts). */
 export async function evtCupo(fecha: string, kind: string, ref: string | null, cantidad: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await requerir("evt", "editar");
-  if (kind !== "tipo" && kind !== "mesa" && kind !== "dia" && kind !== "rsvp") return no("Ese cupo no existe.");
+  if (kind !== "tipo" && kind !== "mesa" && kind !== "dia" && kind !== "rsvp") return no(E2("Ese cupo no existe.", "That slot does not exist."));
   const r = await (await import("@/lib/evt-admin")).ajustarCupo(s, String(fecha), kind, ref == null ? null : String(ref), String(cantidad ?? ""), motivoOk(motivo));
   if (!r.ok) return no(r.msg);
   listo();
   return { ok: true, mensaje: r.msg };
 }
 export async function evtExtenderVenta(fecha: string, hasta: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await requerir("evt", "editar");
-  if (hasta !== "doors" && hasta !== "start") return no("Elige hasta cuándo.");
+  if (hasta !== "doors" && hasta !== "start") return no(E2("Elige hasta cuándo.", "Pick until when."));
   const r = await (await import("@/lib/evt-admin")).extenderVenta(s, String(fecha), hasta, motivoOk(motivo));
   if (!r.ok) return no(r.msg);
   listo();

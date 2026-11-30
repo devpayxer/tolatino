@@ -65,7 +65,7 @@ const casos = [
   // licenciasVuelvenTodas (9n-7): el barrido vuelve a devolver a revisión solo las licencias de Iglesias, Bienes Raíces y Autos
   ['licenciasVuelvenTodas', 'apps/web/lib/licencias.ts', "      where l.status = 'valid' and l.next_review", "      where l.business_id in (select id from businesses where category_id = any(array['NEG-FE','NEG-INMUEBLE','NEG-DEALER'])) and l.status = 'valid' and l.next_review"],
   // cambioNegocioOtraPersona (9n-8): quien lo pidió también lo aplica; el 360° aplica la fusión sin la cola; la ficha fusionada sin redirigir; la decisión editable
-  ['cambioNegocioOtraPersona', 'apps/web/app/admin/acciones-colas.ts', '    if (sc.requested_by === s.id) return "Lo pediste tú: lo aplica otra persona del equipo.";\n', ''],
+  ['cambioNegocioOtraPersona', 'apps/web/app/admin/acciones-colas.ts', '    if (sc.requested_by === s.id) return E2("Lo pediste tú: lo aplica otra persona del equipo.", "You requested it: another team member applies it.");\n', ''],
   ['cambioNegocioOtraPersona', 'apps/web/app/admin/acciones-negocios.ts', '    const cs = await encolarCambio(c, { tipo: "mergeBiz", negocio: b.id, ciudad: b.city_id, payload: { dup: o.id }, motivo: m, quien: s.id });',
     '    const cs = "x"; await c.query(`update businesses set status = \'merged\', merged_into = $1 where id = $2`, [b.id, o.id]);'],
   ['cambioNegocioOtraPersona', 'apps/web/app/(app)/n/[id]/page.tsx', '    if (into) permanentRedirect(`/n/${into}`);\n', ''],

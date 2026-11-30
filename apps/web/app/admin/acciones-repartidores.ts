@@ -13,32 +13,36 @@ const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const listo = () => { revalidatePath("/admin/repartidores"); revalidatePath("/admin/colas"); };
 
 export async function dlvResolver(id: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
-  if (!s || !s.puede("dlv", "editar")) return no("Tu rol solo puede ver Repartidores.");
-  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b); // 30 nov (0260) · el texto de lo suyo, en su idioma
+  if (!s || !s.puede("dlv", "editar")) return no(E2("Tu rol solo puede ver Repartidores.", "Your role can only view Couriers."));
+  // 30 nov (0260) · el texto de lo suyo, en su idioma
   const r = await resolverIncidencia(s, String(id ?? ""), String(motivo ?? ""), E2);
   if (r.ok) listo();
   return r;
 }
 export async function dlvAbrir(uid: string, numero: string, nota: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
-  if (!s || !s.puede("dlv", "editar")) return no("Tu rol solo puede ver Repartidores.");
+  if (!s || !s.puede("dlv", "editar")) return no(E2("Tu rol solo puede ver Repartidores.", "Your role can only view Couriers."));
   const r = await abrirIncidencia(s, String(uid ?? ""), String(numero ?? ""), String(nota ?? ""));
   if (r.ok) listo();
   return r;
 }
 export async function dlvSancionar(uid: string, kind: string, dias: string, motivo: string, incidente: string | null): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
-  if (!s || !s.puede("dlv", "retirar")) return no("Tu rol no sanciona repartidores.");
-  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b); // 30 nov (0258) · el texto de «su propia persona», en su idioma
+  if (!s || !s.puede("dlv", "retirar")) return no(E2("Tu rol no sanciona repartidores.", "Your role does not sanction couriers."));
+  // 30 nov (0258) · el texto de «su propia persona», en su idioma
   const r = await sancionar(s, String(uid ?? ""), String(kind ?? ""), Number(String(dias ?? "").replace(/\D/g, "") || 0), String(motivo ?? ""), incidente ? String(incidente) : null, E2);
   if (r.ok) listo();
   return r;
 }
 export async function dlvLevantar(id: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
-  if (!s || !s.puede("dlv", "retirar")) return no("Tu rol no sanciona repartidores.");
-  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b); // 30 nov (0258) · el texto de «su propia persona», en su idioma
+  if (!s || !s.puede("dlv", "retirar")) return no(E2("Tu rol no sanciona repartidores.", "Your role does not sanction couriers."));
+  // 30 nov (0258) · el texto de «su propia persona», en su idioma
   const r = await levantarSancion(s, String(id ?? ""), String(motivo ?? ""), E2);
   if (r.ok) listo();
   return r;

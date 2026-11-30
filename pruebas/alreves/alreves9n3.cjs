@@ -32,7 +32,7 @@ const casos = [
   // negociosPorCursor
   ['negociosPorCursor', AN, 'limit ${POR_PAGINA + 1}', 'limit ${POR_PAGINA} offset 0'],
   ['negociosPorCursor', AN, '${llave} > $${pc.length}', '${llave} >= $${pc.length}'],
-  ['negociosPorCursor', AG, 'if (!s || !s.puede("neg", "exportar")) return no("Tu rol no exporta la lista.");', 'if (!s) return no("Tu rol no exporta la lista.");'],
+  ['negociosPorCursor', AG, 'if (!s || !s.puede("neg", "exportar")) return no(E2("Tu rol no exporta la lista.", "Your role does not export the list."));', 'if (!s) return no(E2("Tu rol no exporta la lista.", "Your role does not export the list."));'],
   ['negociosPorCursor', AG, 'if (n >= 5) return null;', 'if (false) return null;'],
   ['negociosPorCursor', AG, 'action: "negocios.exportar"', 'action: "negocios.exportado"'],
   // dosPasosPropios
