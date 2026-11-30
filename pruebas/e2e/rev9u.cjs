@@ -18,7 +18,9 @@
 //     el libro como c1 · sin_servicio) y la pública sigue retenida
 //  10 memoria por contenido, los bordes de la precedencia (30 nov, LAUNCH «Fotos: memoria() a escala»): la persona más nueva manda (también sobre un
 //     rechazo de un modelo posterior); sin persona, un rechazo vale aunque haya una aprobación más nueva; la memoria, la capa 3, la 4, «retener» y
-//     «ocultar» no cuentan; la persona como la 50.ª más nueva que cuenta todavía manda; un rechazo viejo detrás de miles de filas que no cuentan vale
+//     «ocultar» no cuentan; un rechazo viejo detrás de miles de filas que no cuentan vale; y (0263, LAUNCH «Fotos: la aprobación de una persona se
+//     pierde detrás de 50 veredictos de modelos») lo de una persona no tiene ventana: aprobó para A y después 60 rechazos de los modelos → A sigue
+//     entrando y otra cuenta pasa por la capa 1; rechazó y después 60 aprobaciones de los modelos (también de la capa 2 para A) → rechazada para todos
 // Necesita el almacén de fotos (el CI lo tiene): sin él /api/medios contesta 503 y la prueba FALLA, salvo con REV9U_SIN_ALMACEN=1 (local).
 // Deja todo como estaba: las reglas foto1…foto4 y el servicio propio de imágenes (si estaba encendido, lo vuelve a encender como com5d).
 // Guardianes fotosRevisionAntesDePublicar, fotosRevisionPrivacidad, fotosRevisionFalloCerrado, fotosRevisionAuditada, fotosRevisionSinReintento.
@@ -261,7 +263,7 @@ const saludImg = () => { try { return JSON.parse(execSync(`curl -s -m 3 localhos
     const ids9 = sql(`select id from media where id = '${r9e.json.id}'`);
     ok(ids9 === r9e.json.id && sql(`select rev_sin_c2 from media where id = '${r9e.json.id}'`) === 't', 'la que entró sin mirar queda marcada como privada (no se puede adjuntar a algo público)');
     // ── 10 · Memoria por contenido: los bordes de la precedencia (LAUNCH «Fotos: memoria() a escala»: la consulta va por photo_reviews_memoria_idx, 0262;
-    // guardián purgaYFusionConIndice). Por la subida de verdad. Cada contenido es nuevo en cada vuelta (la confirmación corre dos veces sobre la misma
+    // y lo de una persona, sin ventana, por los dos índices de la 0263; guardián purgaYFusionConIndice). Por la subida de verdad. Cada contenido es nuevo en cada vuelta (la confirmación corre dos veces sobre la misma
     // base): se sube una vez para saber su sha256 y se le anotan veredictos en el libro (solo inserción), del más viejo al más nuevo. 401 = limpia y
     // 403 = clara para el modelo de mentira: lo que pasa sin memoria se distingue de lo que decide la memoria.
     {
@@ -291,11 +293,12 @@ const saludImg = () => { try { return JSON.parse(execSync(`curl -s -m 3 localhos
       anotar(d10, [['memoria', 'rechazar', BB, 'desnudez'], ['c3', 'ocultar', BB, 'reportes'], ['c4', 'publicar', A, null], ['c1', 'retener', A, null], ['c2', 'retener', BB, null], ['c2', 'ocultar', BB, 'documento'], ['persona', 'ocultar', BB, 'reglas'], ['persona', 'retener', A, null]]);
       const d10A = await de(cA, d10);
       ok(d10A === '200:c1', `10d · la memoria, la capa 3, la 4, «retener» y «ocultar» no cuentan: decide la capa 1 (${d10A})`);
-      // (e) El corte de las 50 más nuevas que cuentan: la aprobación de una persona con 49 rechazos de modelos más nuevos todavía manda.
-      const e10 = await nuevo10(403);
-      anotar(e10, [['persona', 'publicar', A, null], ...Array.from({ length: 49 }, () => ['c1', 'rechazar', BB, 'desnudez'])]);
-      const e10A = await de(cA, e10);
-      ok(e10A === '200:memoria', `10e · la persona es la 50.ª más nueva que cuenta (49 rechazos de la capa 1 después): todavía manda (${e10A})`);
+      // (e) Lo de una persona no tiene ventana (0263): la aprobación de una persona para A con 60 rechazos de los modelos más nuevos (60 cuentas que suben
+      // ese contenido; antes, con la ventana de 50, A volvía a recibir «rechazada» por la memoria): A sigue entrando, y otra cuenta pasa por la capa 1.
+      const e10 = await nuevo10(403); ok(e10.r.status === 422 && fila(e10.id).capa === 'c1', '10e · clara, rechazada por la capa 1');
+      anotar(e10, [['persona', 'publicar', A, null], ...Array.from({ length: 60 }, (_, i) => [i % 2 ? 'c2' : 'c1', 'rechazar', i % 3 ? BB : null, i % 2 ? 'captura' : 'desnudez'])]);
+      const e10A = await de(cA, e10), e10B = await de(cB, e10);
+      ok(e10A === '200:memoria' && e10B === '422:c1:desnudez', `10e · 60 rechazos de modelos detrás de una persona: la persona sigue mandando (A entra por la memoria; otra cuenta, la capa 1) (${e10A} · ${e10B})`);
       // (f) La forma del caso a escala: un rechazo viejo de la capa 1 detrás de miles de «rechazar» de la memoria (alguien que vuelve a subir lo rechazado)
       // y de «ocultar» de la capa 3: sigue rechazada para cualquiera, con el motivo del rechazo.
       const f10 = await nuevo10(403); ok(f10.r.status === 422 && fila(f10.id).capa === 'c1', '10f · clara, rechazada por la capa 1');
@@ -303,6 +306,12 @@ const saludImg = () => { try { return JSON.parse(execSync(`curl -s -m 3 localhos
              case when g % 10 = 0 then 'ocultar' else 'rechazar' end, case when g % 10 = 0 then 'reportes' else 'desnudez' end from generate_series(1, 3000) g`);
       const f10B = await de(cB, f10);
       ok(f10B === '422:memoria:desnudez', `10f · detrás de 3 000 veredictos que no cuentan, el rechazo de la capa 1 sigue valiendo para otra persona (${f10B})`);
+      // (g) Al revés (0263): una persona lo rechazó (documento) y después 60 aprobaciones de los modelos, también de la capa 2 para A (antes, con la ventana
+      // de 50, A entraba por la memoria y otra cuenta pasaba por la capa 1): rechazada por la memoria, con el motivo de la persona, para A y para otra cuenta.
+      const g10 = await nuevo10(401); ok(g10.r.status === 200 && fila(g10.id).capa === 'c1', '10g · limpia, publicada por la capa 1');
+      anotar(g10, [['persona', 'rechazar', BB, 'documento'], ...Array.from({ length: 60 }, (_, i) => [i % 2 ? 'c2' : 'c1', 'publicar', i % 2 ? A : BB, null])]);
+      const g10A = await de(cA, g10), g10B = await de(cB, g10);
+      ok(g10A === '422:memoria:documento' && g10B === '422:memoria:documento', `10g · una persona rechazó y después 60 modelos aprobaron (también la capa 2 para A): la persona sigue mandando (${g10A} · ${g10B})`);
     }
     const todo = JSON.stringify(vistas);
     ok(vistas.length > 0 && !todo.includes('Yolotzin') && !todo.includes('Quetzal') && !todo.includes(TA) && !todo.includes(NEG) && !todo.includes('hzl') && vistas.every((x) => x.imagen.ancho <= 640 && x.imagen.alto <= 640),

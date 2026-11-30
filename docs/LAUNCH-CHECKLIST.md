@@ -4788,13 +4788,58 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       las funciones de la base lee `photo_reviews` por sha256). Sigue costando una escritura por veredicto y ~760 MB con 5 M; el comentario de la 0261
       («se queda: lo lee la memoria») y `purgaYFusionConIndice` (que aún lo exige para `bloqueo`) quedaron viejos. Quitarlo es decisión aparte (nada se
       borra sin ella).
-- [ ] **→ 9b** · **Fotos: la aprobación de una persona se pierde detrás de 50 veredictos de modelos (30 nov, visto al medir `memoria()`; ya existía; no
+- [x] **→ 9b** · **Fotos: la aprobación de una persona se pierde detrás de 50 veredictos de modelos (30 nov, visto al medir `memoria()`; ya existía; no
       se cambió porque el encargo pedía el mismo resultado):** `memoriaDe` mira solo los 50 veredictos más nuevos que cuentan. Si una persona aprueba un
       contenido para A (apelación ganada) y después 50 cuentas suben ese contenido y la capa 1 o 2 lo rechaza (cada una deja su «rechazar»), la aprobación
       sale de la ventana y A vuelve a recibir «rechazada» por la memoria; `bloqueo` (`fotos-revision-copia.ts`) mira toda la historia y sí ve a la persona:
       las dos dicen distinto. Propuesta: la última decisión de persona aparte, sin ventana, por un índice chico `(sha256, id desc) where capa = 'persona' and
       decision in ('publicar', 'rechazar')` (y «aprobó para quien la subió» por `(sha256, uploader_id)` en ese mismo conjunto), y la ventana solo para los
       modelos; cambia el resultado en ese caso (decisión de Fable), y rev9u §10 (e) pasaría a 60 rechazos.
+      _hecho (30 nov, Opus):_ migración **0263** (`photo_reviews_memoria_persona_idx (sha256, id desc)` y `photo_reviews_memoria_persona_quien_idx
+      (sha256, uploader_id)`, los dos `where sha256 is not null and capa = 'persona' and decision in ('publicar', 'rechazar')`: solo lo de una persona;
+      5,7 MB y 6,1 MB, 0,28 s cada uno con 2,3 M de veredictos y 55 mil de personas; sin `concurrently`, con su tope). `memoria()` (`fotos-revision.ts`)
+      sigue siendo UNA ida a la base y lee a lo sumo 51 filas: «modelos», la ventana de 50 con el `where` EXACTO de la 0262 (las de una persona que caen
+      en ella se descartan después del límite); «persona», su última decisión de TODA la historia (rango con el contenido como subconsulta, `order by
+      sha256, id desc limit 1`) y en `mio` si alguna persona lo aprobó para quien lo sube (`exists … and uploader_id = $2::uuid and decision =
+      'publicar'`); y `order by id desc` fuera (≤ 51 filas). `memoriaDe(modelos, persona)` (`fotos-decision.ts`) aplica la MISMA precedencia (la persona
+      manda; sin persona, cualquier rechazo de un modelo de la ventana; la capa 2 solo aprueba para quien subió). Por qué la ventana no pasó a `capa in
+      ('c1', 'c2')`: el índice de la 0262 tiene también lo de las personas y las saltaba una por una (un contenido con 5 001 decisiones de personas:
+      1,8–2,0 ms, 197 páginas) y con alguna persona en la historia los modelos ya no deciden: el resultado es el mismo y lee ≤ 50 entradas.
+      EXPLAIN (ANALYZE, BUFFERS), jit apagado, plan a la medida (como el cliente de la app), base desechable con 2,3 M de veredictos (1 M de «rechazar»
+      de la capa 1 para X detrás de una persona que lo aprobó para A; 300 mil «publicar» de la capa 2 para A en Y detrás de una persona que lo rechazó;
+      5 001 decisiones de personas en W con la de A la más vieja; 1 M normales en 200 mil contenidos): X 0,10–0,25 ms y 17 páginas (antes 0,05–0,13 ms y
+      9, pero «rechazada (desnudez)» para A y para B; ahora «aprobada» para A y sin memoria para B); Y 0,09–0,12 ms y 22 (antes 0,10 y 15, «aprobada» para
+      A; ahora «rechazada (documento)»); W 0,08–0,10 ms y 15 (sin el índice `(sha256, uploader_id)`: 1,4–1,8 ms y 206, el `exists` salta 5 000);
+      un contenido normal 0,06–0,10 ms y 12 (antes 0,07 y 9); uno que nadie subió 0,03–0,08 ms y 7. Siempre `photo_reviews_memoria_idx`,
+      `…_persona_idx` y `…_persona_quien_idx`; nunca la llave ni la tabla. Solo cambia ese caso: `scripts/carga/fotos-memoria-comparar.mjs --ref
+      fe0d894 --cambio persona` (la `memoria` real de las dos versiones sobre la copia en su esquema, con sus defensas) compara contra un oráculo escrito
+      aparte (de las filas de la copia): con las semillas 1 y 2, **35 624 preguntas (8 906 contenidos × 4), la nueva lee y da lo del oráculo en todas;
+      idéntica a la vieja en las 34 100 / 34 168 sin una decisión de una persona detrás de la ventana; en las 1 524 / 1 456 con alguna detrás, dice lo de
+      la persona y cambia en 682 / 687** (p. ej. «rechazada → aprobada» 60 / 64, «rechazada → sin memoria» 152 / 160, «aprobada → rechazada»); antes ve
+      5 defectos inyectados en la nueva («limit 49», la persona más vieja, la persona solo dentro de la ventana —lo de antes—, «mio» sin quién, sin
+      descartar las de la ventana); el juego suma 9 × 3 × 7 contenidos con una o dos decisiones de personas detrás de 48 a 130 modelos y el corte de los
+      modelos sin persona. Guardián `purgaYFusionConIndice`: la consulta entera palabra por palabra y los dos índices con ese `where` (al revés
+      alreves9bpurga: 69 casos, 19 nuevos). Prueba pura fotos9urevision (memoriaDe en dos partes, 3 casos nuevos). rev9u §10: (e) 60 rechazos de
+      modelos detrás de una persona que aprobó para A → A entra por la memoria, otra cuenta por la capa 1; (g) una persona rechazó y después 60
+      aprobaciones de modelos (también de la capa 2 para A) → rechazada por la memoria con el motivo de la persona, para A y para otra cuenta. Ayuda
+      ES/EN (`admin-fotos-revision-automatica.md`: lo de una persona manda por muchas veces que se suba después). Corrida con base propia:
+      `correr.mjs --servir alreves9bpurga rev9u rev9u2 revcopia9b com5d --reintentar`, 7/7 en verde (327 ✓, 0 rojas, 0 inestables); la memoria de
+      fe0d894 sobre los contenidos que deja rev9u da lo de antes (10e: «rechazada (desnudez)» para A y para otra cuenta; 10g: «aprobada» para A).
+      Donde `memoria` y `bloqueo` todavía pueden decir distinto (no se cambió `bloqueo`; no es la misma clase o es a propósito): (1) un rechazo de un
+      modelo detrás de ≥ 50 aprobaciones de modelos MÁS NUEVAS, sin persona: la memoria lo olvida (la ventana de los modelos queda, por decisión) y
+      `bloqueo` dice «modelo». Casi no se alcanza: tras un rechazo, cada subida de ese contenido se rechaza por la memoria (capa «memoria», no cuenta)
+      y no deja aprobaciones de modelos; solo las de la capa 2 sobre fotos REPORTADAS (el barrido no mira la memoria) o subidas a la vez. (2) Un
+      «ocultar» de una persona: `bloqueo` lo cuenta como su última decisión y la memoria no (solo publicar/rechazar); hoy ningún código lo escribe
+      (`decidirFotoPorPersona` solo anota publicar o rechazar): latente. (3) La capa 3: `bloqueo` no devuelve una foto mientras la capa 3 tiene oculto
+      ese contenido en otra foto; la memoria no mira la capa 3 (a propósito, rev9u §10 (d)): una subida nueva de ese contenido pasa por las capas 1 y 2.
+- [ ] **→ 9b** · **0263: lo que dejó la revisión de Fable (30 nov, de 08a32bd; no bloquea):** _(M1) hecho (30 nov, orquestador):_ el guardián
+      `purgaYFusionConIndice` fija también lo que `memoria` le pasa a `memoriaDe` (`aproboParaMi: x.mio` y `memoriaDe(modelos, persona)`), 2 casos al revés
+      (alreves9bpurga 71/71). Queda: (M2) el oráculo de `fotos-memoria-comparar.mjs --cambio persona` es independiente del código pero no de la lectura de la
+      regla (lo escribió el mismo autor): cubre errores de la consulta, no un malentendido de la regla. (M3) la parte «persona» depende de que el plan elija
+      el índice chico de la 0263 y no el de la 0262 con filtro (con 1 M de modelos y ninguna persona lo recorrería en cada subida): dejar ese EXPLAIN como
+      caso fijo de la herramienta, que ya mira qué índices usa el plan. (M4) decisión de producto, no de este commit: la memoria nunca cuenta la capa 3, así
+      que un contenido oculto por reportes y aún sin decidir se puede volver a subir y pasa la capa 1 como la primera vez (importa solo con la segunda
+      opinión apagada o sin presupuesto).
 - [x] **→ 9b** · **Fotos 0259: lo que dejó la tercera revisión de Fable (30 nov, de efc63cf; sube sin esto, todo del lado prudente):** (1) el «último
       veredicto» por contenido (`ultimoVeredicto`, `fotos-revision-copia.ts:59-63`) toma el de `id` más alto entre todas las fotos con ese sha256 sin mirar
       la capa: si una persona aprobó la foto A y otra cuenta sube el mismo contenido (foto C) que la capa 1 rechaza, restaurar A da «oculta»; aplicar la

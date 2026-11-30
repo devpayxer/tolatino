@@ -25,7 +25,8 @@ _Pantallas: Super Admin › **Contenido › Auto-moderación** (`/admin/contenid
   foto tampoco se puede poner en algo público (menú, catálogos, galería): el servidor la rechaza.
 - **Una foto retenida o rechazada** no se ve en ninguna pantalla y su archivo deja de ser público (vive en una llave privada). Si se
   aprueba, vuelve. Se recuerda por su contenido: lo rechazado se rechaza para cualquiera; lo aprobado por una persona entra directo para
-  quien la subió.
+  quien la subió. Lo que decidió una persona del equipo manda siempre sobre la revisión automática, por muchas veces que se haya subido
+  esa imagen después.
 
 ## Cómo se usa
 1. **Contenido › Auto-moderación** (el bloque «Fotos públicas · revisión automática (4 capas)»):
@@ -58,6 +59,7 @@ _Pantallas: Super Admin › **Contenido › Auto-moderación** (`/admin/contenid
 | El negocio elige para una novedad una foto de su galería justo cuando la capa 3 la oculta | No se copia: «Una de las fotos de tu galería está en revisión y no se puede usar ahora. Elige otra.». Si la copia llegó primero, la capa 3 la oculta junto con la original en el minuto siguiente. |
 | Se aprueba (la capa 2, o una persona en Medios marcados o en una apelación) justo cuando vuelve a juntar reportes | Nunca se queda sin ninguna copia: o queda publicada con su archivo, o queda oculta con su copia privada. Si las dos cosas llegan a la vez, una espera a la otra un momento; si la foto estaba ocupada, la capa 3 lo vuelve a mirar sola en un minuto (los reportes siguen abiertos). |
 | Apelación levantada | Se publica y se recuerda su contenido. |
+| Una persona aprobó una imagen y después muchas cuentas la suben y la revisión automática la rechaza cada vez | Quien ganó la apelación la sigue subiendo directo, aunque después la hayan rechazado cientos de veces: lo que decidió una persona manda. Las demás cuentas pasan por la revisión de siempre. Y al revés: si lo último que decidió una persona fue rechazarla, se rechaza para cualquiera aunque después la revisión automática la apruebe. |
 | Apelación mantenida | Queda rechazada; el contenido se rechaza para cualquiera. |
 | El almacén de fotos no responde al decidir | La acción dice «No se pudo mover la foto…» y no cambia nada; se repite. |
 | La foto oculta o quitada estaba también en un plato o servicio, era un logo, una foto de perfil o la de alguien del equipo | En el mismo paso (capa 3, **Quitar foto** de Medios marcados o de Negocio 360, rechazo de la revisión, cuenta purgada) sale también de ahí: nadie ve una foto rota. Queda anotado de dónde salió. Las fotos de afuera (las de la semilla) y lo que el dueño quita él mismo no se tocan. |
@@ -96,6 +98,7 @@ _Pantallas: Super Admin › **Contenido › Auto-moderación** (`/admin/contenid
   cannot be put on anything public either (menu, catalogs, gallery): the server rejects it.
 - **A held or rejected photo** shows on no screen and its file stops being public (it lives under a private key). If approved, it comes
   back. It is remembered by its content: what was rejected is rejected for anyone; what a person approved goes straight in for whoever uploaded it.
+  What a team member decided always overrides automatic review, no matter how many times that image is uploaded afterwards.
 
 ### How to use it
 1. **Content › Auto-moderation** (the “Public photos · automatic review (4 layers)” block):
@@ -128,6 +131,7 @@ _Pantallas: Super Admin › **Contenido › Auto-moderación** (`/admin/contenid
 | The business picks a gallery photo for an update right when layer 3 hides it | It is not copied: "One of your gallery photos is under review and can’t be used right now. Choose another.". If the copy got there first, layer 3 hides it together with the original within the next minute. |
 | It is approved (by layer 2, or by a person in Flagged media or in an appeal) right when it gathers reports again | It is never left without any copy: it ends up either published with its file, or hidden with its private copy. If both happen at once, one waits a moment for the other; if the photo was busy, layer 3 checks it again on its own within a minute (the reports stay open). |
 | Appeal lifted | Published and its content is remembered. |
+| A person approved an image and then many accounts upload it and automatic review rejects it each time | Whoever won the appeal still uploads it straight in, even if it was rejected hundreds of times afterwards: what a person decided wins. Other accounts go through the usual review. And the other way around: if the last thing a person decided was to reject it, it is rejected for anyone even if automatic review approves it later. |
 | Appeal kept | Stays rejected; the content is rejected for anyone. |
 | The photo store does not answer when deciding | The action says “Could not move the photo…” and nothing changes; try again. |
 | The hidden or removed photo was also on a dish or service, was a logo, a profile photo or a team member's photo | In the same step (layer 3, **Remove photo** in Flagged media or Business 360, a rejection by the review, a purged account) it comes off there too: nobody sees a broken photo. Where it came off is recorded. Outside photos (the seed's) and what the owner removes themselves are not touched. |
