@@ -13,20 +13,22 @@ import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 export async function exportarTx(filtros: Record<string, string>): Promise<ResAdm & { archivo?: string; nombre?: string }> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
-  if (!s || !s.puede("tx", "exportar")) return { ok: false, mensaje: "Tu rol no exporta datos." };
+  if (!s || !s.puede("tx", "exportar")) return { ok: false, mensaje: E2("Tu rol no exporta datos.", "Your role cannot export data.") };
   const f = leerFiltrosTx(filtros && typeof filtros === "object" ? filtros : {});
   const filas = await filasExportTx(s, f);
   await tx((c) => auditar(c, { actor: s.id, action: "transacciones.exportar", targetKind: "report", targetId: "tx", after: { reporte: "Transacciones", filas: filas.length, formato: "CSV" }, reason: "Exportar desde Transacciones" }));
-  return { ok: true, mensaje: "Descargado. Quedó en la auditoría.", archivo: csv(["#", "Fecha", "Tipo", "Negocio", "Cliente", "Total", "Estado"], filas), nombre: `tolatino-transacciones-${hoyEn()}.csv` };
+  return { ok: true, mensaje: E2("Descargado. Quedó en la auditoría.", "Downloaded. It's in the audit log."), archivo: csv(["#", "Fecha", "Tipo", "Negocio", "Cliente", "Total", "Estado"], filas), nombre: `tolatino-transacciones-${hoyEn()}.csv` };
 }
 
 /* ADM-TX · Devolver dinero de un pedido pagado con tarjeta (total o parcial). Permiso tx:aprobar, en tus ciudades; el
    motivo lo ve el cliente y queda en la auditoría. La comisión de To'Latino baja en proporción. */
 export async function devolverTx(numero: string, monto: string, motivo: string, clave: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
-  if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: "Tu rol no devuelve dinero." };
-  if (!/^([CFVNIT]-|EP-|PL-)?\d{1,12}$/.test(String(numero ?? "")) || !/^[0-9a-f-]{36}$/.test(String(clave ?? ""))) return { ok: false, mensaje: "Ese pedido no existe." };
+  if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: E2("Tu rol no devuelve dinero.", "Your role does not refund money.") };
+  if (!/^([CFVNIT]-|EP-|PL-)?\d{1,12}$/.test(String(numero ?? "")) || !/^[0-9a-f-]{36}$/.test(String(clave ?? ""))) return { ok: false, mensaje: E2("Ese pedido no existe.", "That order does not exist.") };
   const cents = Math.round((parseFloat(String(monto ?? "").replace(/[^0-9.]/g, "")) || 0) * 100);
   // 9k · La operación (de tus ciudades) y los cobros que se devuelven desde aquí según su tipo: el pedido y el viaje (el cobro completo), los depósitos
   // (en una cita, también el estimado, «algo más» y la visita: L448), los planes (un cobro por período) y las rentas (la renta; el depósito de seguridad
@@ -35,16 +37,15 @@ export async function devolverTx(numero: string, monto: string, motivo: string, 
     `select o.id::text, o.kind, o.city_id as city, o.user_id::text as quien, o.business_id as negocio from operations o where o.number = $1 and o.kind in ('order', 'trip', 'appointment', 'party', 'night', 'enrollment', 'private_event', 'plan', 'rental')
         and (cardinality($2::text[]) = 0 or o.city_id = any($2::text[]))`, [String(numero), s.cities])).rows[0];
   const KINDS: Record<string, string[]> = { order: ["full"], trip: ["full"], appointment: ["deposit", "estimate", "extra", "visit"], party: ["deposit"], night: ["deposit"], enrollment: ["deposit"], private_event: ["deposit"], plan: ["plan"], rental: ["rental"] };
-  if (!o) return { ok: false, mensaje: "Ese pedido no se pagó con tarjeta (o no es de tus ciudades)." };
+  if (!o) return { ok: false, mensaje: E2("Ese pedido no se pagó con tarjeta (o no es de tus ciudades).", "That order was not paid by card (or it is not in your cities).") };
   // 30 nov (0258 · LAUNCH 9b «Fusión 0258: lo que queda», revisión de Fable, I2) · Nadie del equipo se devuelve dinero a sí mismo: un pedido de su propia
   // persona (su cuenta, una fusionada o la cuenta en que terminó) lo devuelve otra persona del equipo (DECISIÓN TOMADA en REVISION). Guardián equipoNoActuaSobreSuPersona.
-  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   if (await esSuPersona(db(), s.id, o.quien)) return { ok: false, mensaje: E2("Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.", "That money goes to your account, or one merged with yours: another team member makes the refund.") };
   // 30 nov (0260 · la DECISIÓN TOMADA «El dinero hacia tu negocio») · Ni devolver desde un pedido de su propio negocio (el dinero sale de su negocio:
   // lo suyo, desde su panel). Guardián equipoNoActuaSobreSuNegocio.
   if (await esSuNegocio(db(), s.id, o.negocio)) return { ok: false, mensaje: E2("Ese dinero es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "That money belongs to a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.") };
   const hay = (await db().query(`select 1 from payments where operation_id = $1::bigint and kind = any($2::text[]) and status in ('captured', 'partially_refunded')`, [o.id, KINDS[o.kind] ?? []])).rowCount;
-  if (!hay) return { ok: false, mensaje: "Ese pedido no se pagó con tarjeta (o no es de tus ciudades)." };
+  if (!hay) return { ok: false, mensaje: E2("Ese pedido no se pagó con tarjeta (o no es de tus ciudades).", "That order was not paid by card (or it is not in your cities).") };
   // 20 nov · La auditoría entra con CADA parte devuelta, en la transacción que la anota (devolverOperacion → devolverPago, alGuardar): antes se
   // escribía aparte, después de todas las partes; si el proceso moría en ese hueco quedaba dinero devuelto sin auditoría. Guardián auditoriaDelAdminConElCambio.
   const tipo = String(numero).startsWith("EP-") ? "evento_privado" : o.kind === "plan" ? "plan" : o.kind === "rental" ? "renta" : ({ C: "cita", F: "fiesta", V: "viaje", N: "noche", I: "inscripcion" } as Record<string, string>)[String(numero)[0]!] ?? "pedido";
@@ -52,16 +53,16 @@ export async function devolverTx(numero: string, monto: string, motivo: string, 
   const r = await devolverOperacion({ opId: o.id, centavos: cents, kinds: KINDS[o.kind]!, por: "admin", actorId: s.id, motivo: String(motivo ?? "").trim(), idem: `adm-${clave}` },
     (c, x) => auditar(c, { actor: s.id, action: "transacciones.devolver", targetKind: "operation", targetId: o.id, city: o.city, after: { [tipo]: ref, monto: usd(x.centavos), ...(x.centavos !== cents ? { de: usd(cents) } : {}), cobro: `${x.parte} · pago ${x.pago}` }, reason: String(motivo ?? "").trim() }));
   if (!r.ok) return { ok: false, mensaje: r.msg.es };
-  return { ok: true, mensaje: `Devueltos $${(cents / 100).toFixed(2)}. El cliente ya lo sabe.` }; /* dinero fijo: super admin */
+  return { ok: true, mensaje: E2(`Devueltos $${(cents / 100).toFixed(2)}. El cliente ya lo sabe.`, `Refunded $${(cents / 100).toFixed(2)}. The customer already knows.`) }; /* dinero fijo: super admin */
 }
 
 /* 22 nov (0209) · «Devolver otra vez» unos boletos desde su alerta refund_failed (Planes › Ingresos › Alertas). El mismo permiso que «Devolver»
    (tx:aprobar, tus ciudades), con nota (queda en la auditoría y la lee la persona como motivo). Aquí no entra ningún monto: lo de la devolución fallida,
    y la base no deja pasar de lo cobrado menos lo devuelto o en camino; una sola por devolución fallida (lib/dinero-alertas.ts › devolverOtraVez). */
 export async function devolverOtraVezTx(alerta: string, nota: string): Promise<ResAdm> {
-  const s = await staff();
-  if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: "Tu rol no devuelve dinero." };
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b); // 30 nov (0258) · el texto de «su propia persona», en su idioma
+  const s = await staff();
+  if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: E2("Tu rol no devuelve dinero.", "Your role does not refund money.") };
   const r = await (await import("@/lib/dinero-alertas")).devolverOtraVez(s, String(alerta ?? ""), String(nota ?? ""), E2);
   return r.ok ? { ok: true, mensaje: r.msg } : { ok: false, mensaje: r.msg };
 }
@@ -71,27 +72,30 @@ export async function devolverOtraVezTx(alerta: string, nota: string): Promise<R
 /* 9u · Las dos simulaciones (solo en el sandbox) dejan su línea en la auditoría con la nota de la hoja: antes se pedía y no se guardaba. */
 const notaSim = (x: unknown) => (typeof x === "string" ? x.trim().slice(0, 500) || null : null);
 export async function disputaSimular(pago: string, motivo: string, nota?: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
-  if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: "Tu rol no toca dinero." };
+  if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: E2("Tu rol no toca dinero.", "Your role does not handle money.") };
   const r = await (await import("@/lib/disputas")).simularDisputa(String(pago ?? "").replace(/\D/g, "") || "0", String(motivo ?? ""));
   if (r.ok) await tx((c) => auditar(c, { actor: s.id, action: "disputa.simular", targetKind: "payment", targetId: String(pago ?? "").replace(/\D/g, "") || "0", after: { disputa: "simulada (sandbox)" }, reason: notaSim(nota) })).catch(() => undefined);
-  return r.ok ? { ok: true, mensaje: "Disputa simulada: está en Colas › Disputas con el banco." } : { ok: false, mensaje: r.msg };
+  return r.ok ? { ok: true, mensaje: E2("Disputa simulada: está en Colas › Disputas con el banco.", "Simulated dispute: it is in Queues › Bank disputes.") } : { ok: false, mensaje: r.msg };
 }
 export async function disputaSimularResultado(pago: string, gana: boolean, nota?: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
-  if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: "Tu rol no toca dinero." };
+  if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: E2("Tu rol no toca dinero.", "Your role does not handle money.") };
   const r = await (await import("@/lib/disputas")).simularResultado(String(pago ?? "").replace(/\D/g, "") || "0", !!gana);
   if (r.ok) await tx((c) => auditar(c, { actor: s.id, action: "disputa.simular_resultado", targetKind: "payment", targetId: String(pago ?? "").replace(/\D/g, "") || "0", after: { resultado: gana ? "gana el negocio (sandbox)" : "gana el cliente (sandbox)" }, reason: notaSim(nota) })).catch(() => undefined);
-  return r.ok ? { ok: true, mensaje: gana ? "El banco dio la razón: el dinero se queda." : "El banco dio la razón al cliente." } : { ok: false, mensaje: r.msg };
+  return r.ok ? { ok: true, mensaje: gana ? E2("El banco dio la razón: el dinero se queda.", "The bank ruled in our favor: the money stays.") : E2("El banco dio la razón al cliente.", "The bank ruled for the customer.") } : { ok: false, mensaje: r.msg };
 }
 
 /* 8e · Transacciones › entrega › «Ver recorrido»: la ruta del repartidor (mientras no se purgue). Permiso tx:ver, en tus ciudades, con motivo que
    queda en la auditoría ANTES de ver nada (lib/ruta.ts › rutaAdmin). */
 export async function verRutaTx(numero: string, motivo: string): Promise<ResAdm & { ruta?: RutaAdmin }> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
-  if (!s || !s.puede("tx", "ver")) return { ok: false, mensaje: "Tu rol no ve transacciones." };
+  if (!s || !s.puede("tx", "ver")) return { ok: false, mensaje: E2("Tu rol no ve transacciones.", "Your role does not view transactions.") };
   const r = await rutaAdmin(s, String(numero ?? ""), String(motivo ?? ""));
   if (!r.ok) return { ok: false, mensaje: r.msg };
-  return { ok: true, mensaje: "Recorrido abierto. Quedó en la auditoría con tu motivo.", ruta: r.r };
+  return { ok: true, mensaje: E2("Recorrido abierto. Quedó en la auditoría con tu motivo.", "Walkthrough opened. It's in the audit log with your reason."), ruta: r.r };
 }
 

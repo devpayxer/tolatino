@@ -8,6 +8,7 @@ import { tx } from "@/lib/db";
 import type { ResAdm } from "./acciones-colas";
 import { hoyEn } from "../../lib/fecha-local";
 import { idioma } from "@/lib/idioma";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 import { programarReporte } from "@/lib/reportes";
 import { mandarmeElReporte } from "@/lib/reporte-diario";
 
@@ -16,7 +17,8 @@ import { mandarmeElReporte } from "@/lib/reporte-diario";
 export async function programar(tab: string, cada: string | null): Promise<ResAdm> {
   const s = await staff();
   const es = (await idioma()) === "es";
-  if (!s || !s.puede("analit", "exportar")) return { ok: false, mensaje: es ? "Tu rol no programa reportes." : "Your role cannot schedule reports." };
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  if (!s || !s.puede("analit", "exportar")) return { ok: false, mensaje: E2("Tu rol no programa reportes.", "Your role cannot schedule reports.") };
   const r = await programarReporte(s, String(tab ?? ""), cada === null ? null : String(cada ?? ""));
   return r.ok ? { ok: true, mensaje: es ? r.mensaje.es : r.mensaje.en } : { ok: false, mensaje: es ? r.mensaje.es : r.mensaje.en };
 }
@@ -25,7 +27,8 @@ export async function programar(tab: string, cada: string | null): Promise<ResAd
 export async function reporteAhora(): Promise<ResAdm> {
   const s = await staff();
   const es = (await idioma()) === "es";
-  if (!s || s.role !== "admin") return { ok: false, mensaje: es ? "El reporte diario es de los Admins." : "The daily report is for Admins." };
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  if (!s || s.role !== "admin") return { ok: false, mensaje: E2("El reporte diario es de los Admins.", "The daily report is for Admins.") };
   const r = await mandarmeElReporte(s);
   return r.ok ? { ok: true, mensaje: es ? r.mensaje.es : r.mensaje.en } : { ok: false, mensaje: es ? r.mensaje.es : r.mensaje.en };
 }
@@ -34,9 +37,10 @@ const TOPE = 50_000;
 const NOMBRES: Record<string, string> = { biz: "Negocios", audit: "Historial", nosup: "Búsquedas sin oferta" };
 
 export async function exportar(tipo: "biz" | "audit" | "nosup"): Promise<ResAdm & { archivo?: string; nombre?: string }> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
-  if (!s || !s.puede("analit", "exportar")) return { ok: false, mensaje: "Tu rol no exporta datos." };
-  if (!NOMBRES[tipo]) return { ok: false, mensaje: "Ese reporte no existe." };
+  if (!s || !s.puede("analit", "exportar")) return { ok: false, mensaje: E2("Tu rol no exporta datos.", "Your role cannot export data.") };
+  if (!NOMBRES[tipo]) return { ok: false, mensaje: E2("Ese reporte no existe.", "That report does not exist.") };
   const archivo = await tx(async (c) => {
     let out: string;
     if (tipo === "biz") {
@@ -63,5 +67,5 @@ export async function exportar(tipo: "biz" | "audit" | "nosup"): Promise<ResAdm 
     await auditar(c, { actor: s.id, action: "analitica.exportar", targetKind: "report", targetId: tipo, after: { reporte: NOMBRES[tipo], formato: "CSV" }, reason: "Exportar desde Analítica" });
     return out;
   });
-  return { ok: true, mensaje: "Descargado. Quedó en la auditoría.", archivo, nombre: `tolatino-${tipo}-${hoyEn()}.csv` };
+  return { ok: true, mensaje: E2("Descargado. Quedó en la auditoría.", "Downloaded. It's in the audit log."), archivo, nombre: `tolatino-${tipo}-${hoyEn()}.csv` };
 }

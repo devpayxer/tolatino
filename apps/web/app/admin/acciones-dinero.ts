@@ -12,18 +12,18 @@ import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
 export async function pagosPausar(negocio: string, pausar: boolean, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
-  if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: "Tu rol no pausa pagos." };
+  if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: E2("Tu rol no pausa pagos.", "Your role does not pause payouts.") };
   const m = String(motivo ?? "").trim().slice(0, 300), id = String(negocio ?? "");
-  if (m.length < 3) return { ok: false, mensaje: "Escribe el motivo: queda en la auditoría." };
+  if (m.length < 3) return { ok: false, mensaje: E2("Escribe el motivo: queda en la auditoría.", "Write the reason: it goes in the audit log.") };
   const a = (await db().query<{ acct: string; paused: boolean; sync: boolean; city: string; name: string }>(
     `select a.stripe_account_id as acct, a.payouts_paused as paused, a.payouts_sync_at is not null as sync, b.city_id as city, b.name from stripe_accounts a join businesses b on b.id = a.business_id
       where a.business_id = $1 and (cardinality($2::text[]) = 0 or b.city_id = any($2::text[]))`, [id, s.cities])).rows[0];
-  if (!a) return { ok: false, mensaje: "Ese negocio no tiene cuenta de cobro en tus ciudades." };
+  if (!a) return { ok: false, mensaje: E2("Ese negocio no tiene cuenta de cobro en tus ciudades.", "That business has no payout account in your cities.") };
   // 30 nov (0260 · la DECISIÓN TOMADA «El dinero hacia tu negocio») · Ni pausar ni reanudar los pagos de su propio negocio. Guardián equipoNoActuaSobreSuNegocio.
-  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   if (await esSuNegocio(db(), s.id, id)) return { ok: false, mensaje: E2("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") };
-  if (a.paused === !!pausar && !a.sync) return { ok: true, mensaje: pausar ? "Los pagos ya estaban en pausa." : "Los pagos ya estaban activos." };
+  if (a.paused === !!pausar && !a.sync) return { ok: true, mensaje: pausar ? E2("Los pagos ya estaban en pausa.", "Payouts were already paused.") : E2("Los pagos ya estaban activos.", "Payouts were already active.") };
   // 21 nov (9t2) · (1) La decisión, ANTES de Stripe: el estado (con el anterior en el where), la marca «Stripe todavía no lo confirmó» y la
   // auditoría, en una transacción. Desde aquí lo nuestro ya respeta la pausa (las liquidaciones de eventos y el simulador miran payouts_paused).
   let hecho = false;
@@ -36,12 +36,12 @@ export async function pagosPausar(negocio: string, pausar: boolean, motivo: stri
         before: { pagos: pausar ? "activos" : "en pausa" }, after: { pagos: pausar ? "en pausa" : "activos" }, reason: m });
       return true;
     });
-    if (!hecho) return { ok: true, mensaje: "Ya estaba así." };
+    if (!hecho) return { ok: true, mensaje: E2("Ya estaba así.", "It was already like that.") };
   }
   // (2) Stripe, con lo que dice la base. Si no contesta (o el proceso muere aquí), el barrido se lo vuelve a pedir hasta que quede igual.
   const igual = await (await import("@/lib/pagos-banco")).aplicarPausaEnStripe(id);
   if (hecho) await avisarNegocio(id, pausar ? "pay_hold" : "pay_resume", { negocio: a.name }, { href: `/panel/${id}/cobros` }).catch(() => undefined);
-  if (!igual) return { ok: true, mensaje: pausar ? "Pagos en pausa aquí. Stripe no respondió: se le vuelve a pedir solo en unos minutos." : "Pagos reanudados aquí. Stripe no respondió: se le vuelve a pedir solo en unos minutos." };
-  if (!hecho) return { ok: true, mensaje: "Listo: Stripe ya quedó igual." };
-  return { ok: true, mensaje: pausar ? "Pagos en pausa. El dueño recibió el aviso." : "Pagos reanudados: salen el próximo martes." };
+  if (!igual) return { ok: true, mensaje: pausar ? E2("Pagos en pausa aquí. Stripe no respondió: se le vuelve a pedir solo en unos minutos.", "Payouts paused here. Stripe did not respond: we will ask it again in a few minutes on our own.") : E2("Pagos reanudados aquí. Stripe no respondió: se le vuelve a pedir solo en unos minutos.", "Payouts resumed here. Stripe did not respond: we will ask it again in a few minutes on our own.") };
+  if (!hecho) return { ok: true, mensaje: E2("Listo: Stripe ya quedó igual.", "Done: Stripe now matches.") };
+  return { ok: true, mensaje: pausar ? E2("Pagos en pausa. El dueño recibió el aviso.", "Payouts paused. The owner got the notice.") : E2("Pagos reanudados: salen el próximo martes.", "Payouts resumed: they go out next Tuesday.") };
 }

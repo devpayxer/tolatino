@@ -22,8 +22,9 @@ const motivoOk = (m: unknown) => (typeof m === "string" ? m.replace(/[\u0000-\u0
 export type ItemLote = { k: "pub" | "ccm"; id: string; texto: string; oficial: boolean };
 
 export async function loteReportados(): Promise<{ ok: boolean; items: ItemLote[]; mensaje?: string }> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
-  if (!s || !s.puede("cont", "retirar")) return { ok: false, items: [], mensaje: "Tu rol no puede ocultar contenido." };
+  if (!s || !s.puede("cont", "retirar")) return { ok: false, items: [], mensaje: E2("Tu rol no puede ocultar contenido.", "Your role can't hide content.") };
   const r = await db().query<ItemLote>(
     `(select 'pub' as k, p.id::text, left(p.body, 80) as texto, p.author_kind = 'official' as oficial from com_posts p
        where p.status = 'visible' and (cardinality($1::text[]) = 0 or p.city_id = any($1::text[]))
@@ -70,7 +71,7 @@ export async function loteOcultarUno(k: string, id: string, motivo: string): Pro
   await avisarOculto(r.autor, kind, id, m);
   await avisarMuchos(r.rep, "com_rep_ok", { es: {}, en: {} }, { ref: [kind, id] }).catch(() => undefined);
   revalidatePath("/admin/contenido");
-  return { ok: true, mensaje: "Oculto." };
+  return { ok: true, mensaje: E2("Oculto.", "Hidden.") };
 }
 
 export async function pubMoverCiudad(id: string, ciudad: string, motivo: string): Promise<ResAdm> {
@@ -101,5 +102,5 @@ export async function pubMoverCiudad(id: string, ciudad: string, motivo: string)
   });
   if (r) return no(r);
   revalidatePath("/admin/contenido");
-  return { ok: true, mensaje: "Movida. Sale en el muro de la otra ciudad; quedó en la auditoría." };
+  return { ok: true, mensaje: E2("Movida. Sale en el muro de la otra ciudad; quedó en la auditoría.", "Moved. It shows on the other city's wall; it's in the audit log.") };
 }

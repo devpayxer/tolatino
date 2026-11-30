@@ -10958,6 +10958,65 @@ const guardianes = {
     if (!/tl\.cms_por/.test(t) || !/tl\.cms_motivo/.test(t)) falla(G, AD, 0, "un cambio de texto lleva autor y motivo");
   },
 
+  /* 30 nov (LAUNCH 9b, «mensajes de las acciones del Super Admin en dos idiomas») · mensajesAdminEnDosIdiomas: las acciones de servidor del Super Admin
+     (los .ts de apps/web/app/admin) devolvían ~156 mensajes solo en español (`{ ok: false, mensaje: "Tu rol no decide sobre dinero." }`); la pantalla los muestra
+     tal cual (setToast(r.mensaje)) y con el Super Admin en inglés salían en español. Regla: en esos archivos (sin comentarios) una propiedad `mensaje`, `msg`, `error`
+     o `err` no lleva un literal de texto para personas (empieza en mayúscula o en «¿»/«¡»: "…", '…' o `…${x}…`, suelto o en un ternario) fuera de E2(…) / dosIdiomas(…).
+     El texto va en E2("español", "English") con `const es = (await idioma()) !== "en", E2 = (a, b) => dosIdiomas(es, a, b)` una vez por función (el mismo par en todo el
+     Super Admin es UNA cadena del CMS, lib/cms-cadenas-e2.json). Los mensajes que vienen de lib/ (`r.msg`) son otra capa y no entran aquí. Al revés: alrevesMensajesAdmin. */
+  mensajesAdminEnDosIdiomas() {
+    const G = "mensajesAdminEnDosIdiomas";
+    const PROP = /(?<![\w.$])(mensaje|msg|error|err)\s*:(?!:)/g, TEXTO = /^[A-ZÁÉÍÓÚÑ¿¡]/;
+    let mirados = 0, e2s = 0;
+    for (const f of archivos.filter((x) => /^apps\/web\/app\/admin\/.+\.ts$/.test(x))) {
+      const t = sinComent(f);
+      mirados++;
+      e2s += (t.match(/\bE2\(/g) ?? []).length;
+      const vistas = new Set();
+      const linea = (i) => t.slice(0, i).split("\n").length;
+      // Lee un literal que empieza en t[i] (comilla o acento grave); devuelve [índice del siguiente, texto fijo hasta el cierre].
+      const literal = (i) => {
+        const q = t[i]; let j = i + 1, nivel = 0, texto = "";
+        for (; j < t.length; j++) {
+          const c = t[j];
+          if (c === "\\") { if (nivel === 0) texto += t[j + 1] ?? ""; j++; continue; }
+          if (q === "`" && nivel === 0 && c === "$" && t[j + 1] === "{") { nivel++; j++; continue; }
+          if (nivel > 0) { if (c === "{") nivel++; else if (c === "}") nivel--; else if (c === '"' || c === "'" || c === "`") j = literal(j)[0] - 1; continue; }
+          if (c === q) return [j + 1, texto];
+          texto += c;
+        }
+        return [j, texto];
+      };
+      for (const m of t.matchAll(PROP)) {
+        // Recorre la expresión del valor hasta la coma o el cierre de su nivel; salta los E2(…)/dosIdiomas(…) enteros.
+        let i = m.index + m[0].length, nivel = 0;
+        if (/^\s*\{\s*es\s*:/.test(t.slice(i, i + 40))) continue; // { es: "…", en: "…" } ya trae los dos idiomas
+        for (; i < t.length; i++) {
+          const c = t[i];
+          if (c === '"' || c === "'" || c === "`") {
+            const [sig, texto] = literal(i);
+            if (TEXTO.test(texto.trimStart()) && !vistas.has(i)) { vistas.add(i); falla(G, f, linea(i), `${m[1]}: ${t.slice(i, Math.min(sig, i + 60)).replace(/\s+/g, " ")} sale solo en español: va en E2("español", "English") (const es = (await idioma()) !== "en", E2 = (a, b) => dosIdiomas(es, a, b)) para que el Super Admin en inglés lo lea en inglés`); }
+            i = sig - 1; continue;
+          }
+          if (/[A-Za-z_$]/.test(c) && !/[\w$.]/.test(t[i - 1] ?? "")) {
+            const w = /^[\w$]+/.exec(t.slice(i, i + 40))[0];
+            if ((w === "E2" || w === "dosIdiomas") && t[i + w.length] === "(") { // salta la llamada entera
+              let p = 0, k = i + w.length;
+              for (; k < t.length; k++) { const d = t[k]; if (d === '"' || d === "'" || d === "`") { k = literal(k)[0] - 1; continue; } if (d === "(") p++; else if (d === ")" && --p === 0) break; }
+              i = k; continue;
+            }
+            i += w.length - 1; continue;
+          }
+          if (c === "(" || c === "[" || c === "{") nivel++;
+          else if (c === ")" || c === "]" || c === "}") { if (nivel === 0) break; nivel--; }
+          else if ((c === "," || c === ";") && nivel === 0) break;
+        }
+      }
+    }
+    if (mirados < 20) falla(G, "apps/web/app/admin", 0, `esperaba al menos 20 archivos .ts del Super Admin; vi ${mirados}`);
+    if (e2s < 100) falla(G, "apps/web/app/admin", 0, `esperaba al menos 100 E2(…) en las acciones del Super Admin; hallé ${e2s}: ¿el guardián dejó de ver los mensajes en dos idiomas?`);
+  },
+
   /* 9f-3 · e2PorElCms (LAUNCH «9f-3 · Más cadenas por el CMS»; REVISION «Todas las pantallas por el CMS (18 nov)»): todas las pantallas leen lo editado
      en el Super Admin por su E2, sin parpadeo y sin que nada cambie hasta que alguien edita. (1) lib/dos-idiomas.ts: sin imports (lo usan servidor,
      navegador y borde), sin ediciones devuelve `es ? a : b` sin buscar nada, busca el par exacto del código, y nadie más toca su mapa (globalThis);
@@ -22294,7 +22353,7 @@ const guardianes = {
     if (!llamadasA || llamadasA !== enProbar) falla(G, AF, 0, "leerFuente() solo dentro de probarFuente()");
     if (!/if \(!deTodas\(s\)\) return no\(/.test(cuerpoFn(af, "probarFuente"))) falla(G, AF, 0, "«Probar» exige cont:editar con todas las ciudades");
     if (!/\["anfitrionesFuentes", async \(\) => \(await import\("\.\/compa\/noticias"\)\)\.barrerFuentes\(\)\]/.test(sinComent(BR))) falla(G, BR, 0, "el barrido central corre las fuentes como una tarea aparte");
-    if (!/const s = await staff\(\);\n\s+if \(!s\) return sinRol;\n\s+return fin\(await probarFuente\(s,/.test(sinComent(AC))) falla(G, AC, 0, "la acción de «Probar» pide la sesión del equipo antes de leer");
+    if (!/const s = await staff\(\);\n\s+if \(!s\) return sinRol(\(\))?;\n\s+return fin\(await probarFuente\(s,/.test(sinComent(AC))) falla(G, AC, 0, "la acción de «Probar» pide la sesión del equipo antes de leer");
   },
 
   /* AO 5b. Las reglas del lector, en el código y EJECUTADAS contra el código real (lib/noticias-comun.ts no importa nada): solo https y el servidor de la

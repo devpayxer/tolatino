@@ -19,40 +19,44 @@ const listo = () => { revalidatePath("/admin/eventos"); revalidatePath("/admin/c
 const negocioDelEvento = async (id: string) => (/^\d{1,18}$/.test(id) ? (await db().query<{ b: string }>(`select business_id as b from events where id = $1::bigint`, [id])).rows[0]?.b ?? null : null);
 
 export async function evtDecidir(id: string, d: Decision, razon: string | null, nota: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await requerir("evt", "aprobar");
   if (d !== "aprobar" && d !== "cambios" && d !== "rechazar") return no("Esa decisión no existe.");
   const r = await decidirEvento(s, String(id), d, typeof razon === "string" ? razon : null, motivoOk(nota));
   if (r.err) return no(r.err);
   listo();
-  return { ok: true, mensaje: d === "aprobar" ? "Publicado. El negocio recibe el aviso." : d === "cambios" ? "Cambios pedidos. El negocio recibe el motivo." : "No aprobado. El negocio recibe el motivo y puede apelar." };
+  return { ok: true, mensaje: d === "aprobar" ? E2("Publicado. El negocio recibe el aviso.", "Published. The business gets the notice.") : d === "cambios" ? E2("Cambios pedidos. El negocio recibe el motivo.", "Changes requested. The business gets the reason.") : E2("No aprobado. El negocio recibe el motivo y puede apelar.", "Not approved. The business gets the reason and can appeal.") };
 }
 
 export async function evtOcultar(id: string, ocultar: boolean, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await requerir("evt", "retirar");
   const r = await ocultarEvento(s, String(id), !!ocultar, motivoOk(motivo));
   if (r.err) return no(r.err);
   listo();
-  return { ok: true, mensaje: ocultar ? "Oculto del módulo. El organizador recibe el motivo y puede apelar." : "Visible otra vez." };
+  return { ok: true, mensaje: ocultar ? E2("Oculto del módulo. El organizador recibe el motivo y puede apelar.", "Hidden from the module. The organizer gets the reason and can appeal.") : E2("Visible otra vez.", "Visible again.") };
 }
 
 export async function evtOrganizador(negocio: string, paso: "verificar" | "quitar_verificado" | "bloquear" | "desbloquear", motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await requerir("evt", paso === "bloquear" || paso === "desbloquear" ? "retirar" : "aprobar");
   if (!["verificar", "quitar_verificado", "bloquear", "desbloquear"].includes(paso)) return no("Ese paso no existe.");
   const r = await organizadorPaso(s, String(negocio), paso, motivoOk(motivo));
   if (r.err) return no(r.err);
   listo();
   revalidatePath(`/admin/negocios/${negocio}`);
-  return { ok: true, mensaje: paso === "verificar" ? "Verificado: sus eventos se publican al enviarlos." : paso === "quitar_verificado" ? "Sus eventos vuelven a pasar por revisión." : paso === "bloquear" ? "Bloqueado. El negocio recibe el motivo y puede apelar." : "Puede publicar otra vez." };
+  return { ok: true, mensaje: paso === "verificar" ? E2("Verificado: sus eventos se publican al enviarlos.", "Verified: their events are published as soon as they send them.") : paso === "quitar_verificado" ? E2("Sus eventos vuelven a pasar por revisión.", "Their events go through review again.") : paso === "bloquear" ? E2("Bloqueado. El negocio recibe el motivo y puede apelar.", "Blocked. The business gets the reason and can appeal.") : E2("Puede publicar otra vez.", "They can publish again.") };
 }
 
 /* 6c · Buscar boleto: Reenviar (evt:editar) · Reemitir (evt:editar; sube la versión del QR) · Anular con motivo (evt:retirar). */
 export async function evtBoleto(code: string, paso: "reenviar" | "reemitir" | "anular", motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await requerir("evt", paso === "anular" ? "retirar" : "editar");
   if (!["reenviar", "reemitir", "anular"].includes(paso)) return no("Ese paso no existe.");
   const r = await (await import("@/lib/boletos-admin")).accionBoletoAdmin(s, String(code), paso, motivoOk(motivo));
   if (r.err) return no(r.err);
   revalidatePath("/admin/eventos");
-  return { ok: true, mensaje: paso === "reenviar" ? "Le llegó un aviso con sus boletos." : paso === "reemitir" ? "QR nuevo. El anterior ya no entra; le avisamos." : "Boleto anulado. Le avisamos con el motivo." };
+  return { ok: true, mensaje: paso === "reenviar" ? E2("Le llegó un aviso con sus boletos.", "They got a notice with their tickets.") : paso === "reemitir" ? E2("QR nuevo. El anterior ya no entra; le avisamos.", "New QR. The old one no longer works; we let them know.") : E2("Boleto anulado. Le avisamos con el motivo.", "Ticket voided. We let them know, with the reason.") };
 }
 
 /* 6e · La ficha del evento: «Cancelar y devolver todo» (regla del módulo: cancela el evento → devolución total; evt:retirar, Admin) y
@@ -73,7 +77,7 @@ export async function evtCancelarAdmin(id: string, motivo: string): Promise<ResA
     (c, g) => auditar(c, { actor: s.id, action: "evento.cancelar", targetKind: "event", targetId: String(id), after: { por_devolver: g.porDevolver, regla: "cancela el evento → devolución total" }, reason: m }));
   if (!r.ok) return no(r.msg.es);
   listo();
-  return { ok: true, mensaje: r.pendientes ? `Cancelado. ${r.devueltas} órdenes devueltas; las ${r.pendientes} que faltan las sigue el barrido.` : `Cancelado. ${r.devueltas} órdenes devueltas al 100 %; avisamos a cada persona en To'Latino.` };
+  return { ok: true, mensaje: r.pendientes ? E2(`Cancelado. ${r.devueltas} órdenes devueltas; las ${r.pendientes} que faltan las sigue el barrido.`, `Canceled. ${r.devueltas} orders refunded; the sweep follows the remaining ${r.pendientes}.`) : E2(`Cancelado. ${r.devueltas} órdenes devueltas al 100 %; avisamos a cada persona en To'Latino.`, `Canceled. ${r.devueltas} orders refunded in full; we notify each person in To'Latino.`) };
 }
 export async function evtCongelar(id: string, congelar: boolean, motivo: string): Promise<ResAdm> {
   const s = await requerir("evt", "editar");
@@ -85,30 +89,33 @@ export async function evtCongelar(id: string, congelar: boolean, motivo: string)
     (c) => auditar(c, { actor: s.id, action: congelar ? "evento.venta.congelar" : "evento.venta.descongelar", targetKind: "event", targetId: String(id), after: { venta: congelar ? "congelada" : "abierta" }, reason: m }));
   if (!r.ok) return no(r.msg.es);
   listo();
-  return { ok: true, mensaje: congelar ? "Venta congelada. El organizador recibe el motivo y no la puede reabrir." : "Venta abierta otra vez." };
+  return { ok: true, mensaje: congelar ? E2("Venta congelada. El organizador recibe el motivo y no la puede reabrir.", "Sale frozen. The organizer gets the reason and cannot reopen it.") : E2("Venta abierta otra vez.", "Sales open again.") };
 }
 
 /* 6e · Liquidaciones de eventos (Finanzas: tx:aprobar retiene o suelta; tx:exportar baja el CSV). */
 export async function liqRetener(id: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await requerir("tx", "aprobar");
   const r = await (await import("@/lib/evt-liquidacion")).retenerLiquidacion(s, String(id), motivoOk(motivo));
   if (!r.ok) return no(r.msg);
   revalidatePath("/admin/eventos/liquidaciones");
-  return { ok: true, mensaje: "Retenida. El organizador ve el motivo en Cobros." };
+  return { ok: true, mensaje: E2("Retenida. El organizador ve el motivo en Cobros.", "On hold. The organizer sees the reason in Payments.") };
 }
 export async function liqSoltar(id: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await requerir("tx", "aprobar");
   const r = await (await import("@/lib/evt-liquidacion")).soltarLiquidacion(s, String(id), motivoOk(motivo));
   if (!r.ok) return no(r.msg);
   revalidatePath("/admin/eventos/liquidaciones"); revalidatePath("/admin/colas");
-  return { ok: true, mensaje: "Soltada: se paga en el siguiente barrido si la fecha ya llegó a su día de pago." };
+  return { ok: true, mensaje: E2("Soltada: se paga en el siguiente barrido si la fecha ya llegó a su día de pago.", "Released: it is paid in the next sweep if the date has reached its payout day.") };
 }
 export async function liqCsv(st: string | null, q: string): Promise<ResAdm & { archivo?: string; nombre?: string }> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await requerir("tx", "exportar");
   const L = await import("@/lib/evt-liquidacion"), { csv } = await import("@/lib/csv");
   const d = await L.liquidacionesAdmin(s, st, String(q ?? ""));
   await tx((c) => auditar(c, { actor: s.id, action: "evento.liquidaciones_exportar", targetKind: "report", targetId: "liquidaciones", after: { filas: d.filas.length }, reason: "Exportar liquidaciones de eventos" }));
-  return { ok: true, mensaje: "Descargado. Quedó en la auditoría.", archivo: csv(L.CSV_LIQ, L.liquidacionesCsv(d.filas)), nombre: `tolatino-liquidaciones-eventos-${hoyEn()}.csv` };
+  return { ok: true, mensaje: E2("Descargado. Quedó en la auditoría.", "Downloaded. It's in the audit log."), archivo: csv(L.CSV_LIQ, L.liquidacionesCsv(d.filas)), nombre: `tolatino-liquidaciones-eventos-${hoyEn()}.csv` };
 }
 
 /* 6e · Colas › «Organizadores que cancelan»: bloquear la publicación (evt:retirar; avisa con el motivo y se puede apelar) o cerrar como
@@ -130,7 +137,7 @@ export async function evtCasoCancela(caso: string, bloquear: boolean, motivo: st
     await auditar(c, { actor: s.id, action: bloquear ? "evento.cola_cancela.bloquear" : "evento.cola_cancela.revisado", targetKind: "case", targetId: String(caso), city: q.city, before: { caso: "abierto" }, after: { caso: bloquear ? "organizador bloqueado" : "revisado, sin cambios" }, reason: m });
   });
   listo();
-  return { ok: true, mensaje: bloquear ? "Bloqueado. El organizador recibe el motivo y puede apelar." : "Caso cerrado como revisado." };
+  return { ok: true, mensaje: bloquear ? E2("Bloqueado. El organizador recibe el motivo y puede apelar.", "Blocked. The organizer gets the reason and can appeal.") : E2("Caso cerrado como revisado.", "Case closed as reviewed.") };
 }
 
 /* 6j · La ficha del evento: «Ajustar cupo» (un tipo, una mesa o el aforo del día de UNA fecha; nunca por debajo de lo vendido) y «Extender

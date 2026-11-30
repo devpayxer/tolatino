@@ -35,7 +35,7 @@ const casos = [
   ['rutaSoloDeLosTres', L, '  if (m.length < 10) return { ok: false, msg: "Escribe el motivo (al menos 10 letras): ver la ruta de una persona queda en la auditoría." };\n', ''],
   ['rutaSoloDeLosTres', VI, '? async () => ((await accesoPanel(negocio, "ord")) ? rutaNegocio(negocio, pedido) : null)', '? async () => rutaNegocio(negocio, pedido)'],
   ['rutaSoloDeLosTres', VI, 'const NO = () => new Response("", { status: 404, headers: { "cache-control": "no-store" } });', 'const NO = () => new Response("", { status: 403, headers: { "cache-control": "no-store" } });'],
-  ['rutaSoloDeLosTres', TX, '  if (!s || !s.puede("tx", "ver")) return { ok: false, mensaje: "Tu rol no ve transacciones." };\n  const r = await rutaAdmin(', '  if (!s) return { ok: false, mensaje: "Entra." };\n  const r = await rutaAdmin('],
+  ['rutaSoloDeLosTres', TX, '  if (!s || !s.puede("tx", "ver")) return { ok: false, mensaje: E2("Tu rol no ve transacciones.", "Your role does not view transactions.") };\n  const r = await rutaAdmin(', '  if (!s) return { ok: false, mensaje: "Entra." };\n  const r = await rutaAdmin('],
   // posicionesConPurga
   ['posicionesConPurga', M, "('ubic_retener_dias', 1, 90, 14,", "('ubic_retener_dias', 1, 3650, 14,"],
   ['posicionesConPurga', M, "    if old.received_at >= now() - make_interval(days => cfg_int('ubic_retener_dias')) then\n      raise exception 'delivery_positions: solo se purga lo vencido (ubic_retener_dias)';\n    end if;\n", ''],

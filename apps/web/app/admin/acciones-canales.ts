@@ -4,12 +4,15 @@
 import { staff } from "@/lib/admin";
 import { mandarAMeta, simularMeta } from "@/lib/canales/plantillas-wa";
 import { idioma } from "@/lib/idioma";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { ResAdm } from "./acciones-colas";
 
 async function quien(): Promise<{ s: NonNullable<Awaited<ReturnType<typeof staff>>>; es: boolean } | ResAdm> {
   const [s, l] = await Promise.all([staff(), idioma()]);
-  if (!s || !s.puede("notif", "editar")) return { ok: false, mensaje: l === "en" ? "Your role does not manage templates." : "Tu rol no maneja plantillas." };
-  return { s, es: l !== "en" };
+  const es = l !== "en";
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  if (!s || !s.puede("notif", "editar")) return { ok: false, mensaje: E2("Tu rol no maneja plantillas.", "Your role does not manage templates.") };
+  return { s, es };
 }
 export async function waMandar(id: string, motivo: string): Promise<ResAdm> {
   const p = await quien();

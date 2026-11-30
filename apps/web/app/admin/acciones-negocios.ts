@@ -23,11 +23,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 type B = { id: string; city_id: string; status: string; name: string; temp_closed_until: string | null };
 
 async function entrar(id: unknown, accion: "editar" | "retirar", motivo: unknown, sinMotivo = false) {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
-  if (!s || !s.puede("neg", accion)) return { error: "Tu rol no puede hacer esto." } as const;
-  if (typeof id !== "string" || !ID.test(id)) return { error: "Ese negocio no existe." } as const;
+  if (!s || !s.puede("neg", accion)) return { error: E2("Tu rol no puede hacer esto.", "Your role can't do this.") } as const;
+  if (typeof id !== "string" || !ID.test(id)) return { error: E2("Ese negocio no existe.", "That business does not exist.") } as const;
   const m = motivoOk(motivo);
-  if (!m && !sinMotivo) return { error: "Escribe el motivo." } as const;
+  if (!m && !sinMotivo) return { error: E2("Escribe el motivo.", "Write the reason.") } as const;
   return { s, m } as const;
 }
 async function negocio(c: PoolClient, s: Staff, id: string): Promise<B | null> {
@@ -470,6 +471,7 @@ export async function puntoCorregir(id: string, lat: number, lng: number, motivo
 /* 9n-3 · «Exportar CSV» de la lista de Negocios (neg:exportar: solo el Admin): lo que ve la persona con sus filtros, hasta 20,000 filas. Pide motivo, deja la
    auditoría (cuántas filas y con qué filtros) y no pasa más de 5 exportaciones por hora por persona. El archivo se arma aquí; la pantalla solo lo baja. */
 export async function exportarNegocios(filtros: Record<string, string | undefined>, motivo: string): Promise<ResAdm & { nombre?: string; csv?: string }> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || !s.puede("neg", "exportar")) return no("Tu rol no exporta la lista.");
   const m = motivoOk(motivo);
@@ -485,7 +487,7 @@ export async function exportarNegocios(filtros: Record<string, string | undefine
     return r;
   });
   if (!hecho) return no("Ya exportaste 5 veces en la última hora. Espera un rato.");
-  return { ok: true, mensaje: `Exportadas ${hecho.n} ${hecho.n === 1 ? "fila" : "filas"}. Quedó en la auditoría.`, nombre: `negocios-${hoyEn()}.csv`, csv: hecho.csv };
+  return { ok: true, mensaje: E2(`Exportadas ${hecho.n} ${hecho.n === 1 ? "fila" : "filas"}. Quedó en la auditoría.`, `Exported ${hecho.n} ${hecho.n === 1 ? "row" : "rows"}. It's in the audit log.`), nombre: `negocios-${hoyEn()}.csv`, csv: hecho.csv };
 }
 
 /* 9n-8 · Cambios sensibles de un negocio (prototipo: «Fusionar», «Cambiar categoría», «Transferir dueño» → cola Cambios sensibles). Aquí solo se

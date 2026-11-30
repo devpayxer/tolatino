@@ -384,13 +384,14 @@ export async function catMosaicoOriginal(cat: string, clave: string, motivo: str
 /* Límites Free/Pro por módulo: son valores de Configuración (lib/config.ts, cambiarConfig: límites, auditoría antes → después en la misma
    transacción). Solo un Admin, como en Configuración. Los leen la ficha, los pedidos, el panel y Publica tu negocio. */
 export async function limiteCambiar(key: string, valorTxt: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || s.role !== "admin" || !s.puede("cat", "editar")) return no("Solo un Admin cambia los límites del plan.");
   if (!LIMITES_PLAN.some((l) => l.key === key)) return no("Ese límite no existe.");
   const r = await cambiarConfig(s.id, key, String(valorTxt ?? ""), limpio(motivo, 300), { desde: "/admin/catalogo?tab=mod" });
   if (!r.ok) return no(r.msg);
   listo();
-  return { ok: true, mensaje: `Guardado: ${r.v}. Aplica desde ahora en todas las ciudades.` };
+  return { ok: true, mensaje: E2(`Guardado: ${r.v}. Aplica desde ahora en todas las ciudades.`, `Saved: ${r.v}. It applies from now on in every city.`) };
 }
 
 /* Sinónimo nuevo: «palabra → sinónimo1, sinónimo2». Sin acentos, en minúsculas. */
@@ -512,6 +513,7 @@ export async function fraseActiva(id: string, encender: boolean, motivo: string)
 /* Catálogo › Cargo del dealer (4ic): el tope de PA. Solo un Admin, con motivo y auditoría. Los cargos que pasan bajan al tope en la misma
    transacción (cada dealer queda en la auditoría); después los totales en la puerta de todos los carros se recalculan por lotes. */
 export async function topeCargoDealer(dolares: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || s.role !== "admin") return no("Solo un Admin cambia el tope del cargo del dealer.");
   const v = Math.round(Number(String(dolares ?? "").replace(/[^0-9.]/g, "")));
@@ -531,5 +533,5 @@ export async function topeCargoDealer(dolares: string, motivo: string): Promise<
   if (!r.ok) return no(r.msg);
   const n = await A.recalcularTodosPorLotes();
   revalidatePath("/admin/catalogo");
-  return { ok: true, mensaje: `Tope guardado: $${v}. ${bajados.length} dealers bajaron su cargo; ${n} negocios recalculados.` };
+  return { ok: true, mensaje: E2(`Tope guardado: $${v}. ${bajados.length} dealers bajaron su cargo; ${n} negocios recalculados.`, `Cap saved: $${v}. ${bajados.length} dealers lowered their charge; ${n} businesses recalculated.`) };
 }

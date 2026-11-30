@@ -69,7 +69,7 @@ const casos6 = [
   [RV6, RVF, "    await db().query(`update gateway_refunds set attempts = least(10000, attempts + 1), last_error = left($2, 120) where id = $1::bigint and status = 'pending'`, [id, codigo]);\n    return \"pending\";", "    return fallar(g, codigo, false);"],
   [RV6, RVF, "  if (g.enviada && g.vieja) return (await resolverDevolucionSobra(id, { origen: \"barrido\" })).st;\n", ""],
   // (5) Sin el permiso; el botón siempre; «Resuelta» deja la intención en camino; la base deja cambiar la decisión.
-  [RV6, ACO, "  if (!s || !s.puede(\"tx\", \"aprobar\")) return { ok: false, mensaje: \"Tu rol no decide sobre dinero.\" };\n  const es = (await idioma()) !== \"en\"", "  if (!s) return { ok: false, mensaje: \"Entra otra vez.\" };\n  const es = (await idioma()) !== \"en\""],
+  [RV6, ACO, "  if (!s || !s.puede(\"tx\", \"aprobar\")) return { ok: false, mensaje: E2(\"Tu rol no decide sobre dinero.\", \"Your role doesn't decide on money.\") };\n  const r = await (await import(\"@/lib/revision-pasarela\")).decidirRevision(", "  if (!s) return { ok: false, mensaje: \"Entra otra vez.\" };\n  const r = await (await import(\"@/lib/revision-pasarela\")).decidirRevision("],
   [RV6, PLT, '...(a.revisar && !a.suya ? [{ l: E2("Elegir cuál vale", "Choose which counts")', '...(true ? [{ l: E2("Elegir cuál vale", "Choose which counts")'],
   [RV6, DA, "  if (accion === \"resuelta\" && a.kind === \"gateway_review\" && (await opcionesDeAlertas([{ id, sujeto: a.sujeto }])).has(id))", "  if (false)"],
   [RV6, MG4, "create trigger gateway_reviews_no_cambia before update or delete on gateway_reviews for each row execute function dinero_solo_insercion();\n", ""],
@@ -259,7 +259,7 @@ const casos = [
   [PG, LQ, "  if (v?.resultado === \"hecho\" && v.stripe) return cerrarPagada(s, v.stripe, true);", "  if (v?.resultado === \"hecho\" && v.stripe) { await db().query(`update event_settlements set status = 'paid', transfer_id = $2 where id = $1::bigint`, [s.id, v.stripe]); return true; }"],
   [FA, CFU, 'resolverCobroFuera(x.id, { origen: "barrido" })', 'intencion(x.id)'],
   // (5) «Preguntar a Stripe ahora» sin el permiso, sobre algo que ya no está en camino, o el botón siempre; la alerta que no se cierra sola.
-  [PG, ACO, '  if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: "Tu rol no decide sobre dinero." };\n  const r = await (await import("@/lib/dinero-alertas")).preguntarPorAlerta(', '  if (!s) return { ok: false, mensaje: "Entra otra vez." };\n  const r = await (await import("@/lib/dinero-alertas")).preguntarPorAlerta('],
+  [PG, ACO, '  if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: E2("Tu rol no decide sobre dinero.", "Your role doesn\'t decide on money.") };\n  const r = await (await import("@/lib/dinero-alertas")).preguntarPorAlerta(', '  if (!s) return { ok: false, mensaje: "Entra otra vez." };\n  const r = await (await import("@/lib/dinero-alertas")).preguntarPorAlerta('],
   [PG, DA, '  if (!a.vivo) return { ok: false, msg: "Ya no está en camino: se cerró." };\n', ''],
   [PG, PLT, '...(a.preguntar ? [{ l: E2("Preguntar a Stripe ahora"', '...(true ? [{ l: E2("Preguntar a Stripe ahora"'],
   [PG, DA, '  await cerrarAlertasResueltas();\n', ''],
