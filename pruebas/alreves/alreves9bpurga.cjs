@@ -3,11 +3,12 @@
 // (lib/datos/fusionar.ts) lee con «where <columna> = $1» lleva un índice btree que EMPIEZA por esa columna, sin «where» o con «where <columna> is not
 // null» (0235); purge_runs y compa_drafts, los suyos; y las traducciones y las fotos de sus publicaciones se leen con «= any (array(…))», no con
 // «in (select …)» dentro de un «or». Se inyecta el defecto, el guardián debe fallar con SU mensaje ([purgaYFusionConIndice]); se restaura.
+// 30 nov (cuarta revisión de Fable, de 86d197b, 1) · Lo mismo en lo decidido de una foto con filas purgadas (fotos-revision-copia.ts › bloqueo).
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
 const G = 'purgaYFusionConIndice', M = 'packages/db/migrations/0235_purga_y_fusion_por_persona.sql', P = 'apps/web/lib/datos/purgar.ts', F = 'apps/web/lib/datos/fusionar.ts',
-  MJ = 'packages/db/mapa-de-datos.json';
+  MJ = 'packages/db/mapa-de-datos.json', FRC = 'apps/web/lib/fotos-revision-copia.ts', M196 = 'packages/db/migrations/0196_fotos_revision.sql';
 const casos = [
   // Falta el índice de los avisos por quien los provocó (el que recorría 5 M de avisos por cuenta).
   [M, 'create index if not exists notifications_actor_user_id_purga_idx on notifications (actor_user_id) where actor_user_id is not null;\n', ''],
@@ -40,6 +41,15 @@ const casos = [
   [P, "or (t.target_kind = 'dm_message' and t.target_id = any (array(${MENSAJES_DE(\"$1::uuid\")})))", "or (t.target_kind = 'dm_message' and t.target_id in (${MENSAJES_DE(\"$1::uuid\")}))"],
   [P, "x.owner_kind = 'com_post' and x.owner_id = any (array(select p.id::text from com_posts p where p.author_user_id = $1::uuid))", "x.owner_kind = 'com_post' and x.owner_id in (select p.id::text from com_posts p where p.author_user_id = $1::uuid)"],
   [M, "t.target_kind = 'dm_message' and t.target_id = any (array(select x.id from dm_messages x where x.sender_user_id = cuenta))", "t.target_kind = 'dm_message' and t.target_id in (select x.id from dm_messages x where x.sender_user_id = cuenta)"],
+  // Lo decidido de una foto (bloqueo): lo propio con el «or» y el «in (select …)» de 86d197b (photo_reviews entera hacia atrás por la llave); lo del
+  // contenido con «order by id desc limit 1» o «exists» sobre photo_reviews por sha256 (la tabla entera con un contenido que mucha gente sube); sin
+  // materializar; y sin el índice de la foto.
+  [FRC, "where media_id = any($1::uuid[] || array(select d.media_id from media_deletions d where d.url = $3 and d.media_id is not null))",
+    "where (media_id = any($1::uuid[]) or media_id in (select d.media_id from media_deletions d where d.url = $3 and d.media_id is not null))"],
+  [FRC, "(select decision from v where capa = 'persona' order by id desc limit 1) as persona,", "(select decision from photo_reviews where sha256 = any($2::text[]) and capa = 'persona' order by id desc limit 1) as persona,"],
+  [FRC, "exists (select 1 from v where capa in ('c1', 'c2') and decision = 'rechazar') as modelo,", "exists (select 1 from photo_reviews where sha256 = any($2::text[]) and capa in ('c1', 'c2') and decision = 'rechazar') as modelo,"],
+  [FRC, "`with v as materialized (", "`with v as ("],
+  [M196, "create index if not exists photo_reviews_foto_idx on photo_reviews (media_id, id desc);\n", ""],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {

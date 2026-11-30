@@ -199,10 +199,11 @@ export async function foto(id: string, mediaId: string, quitar: boolean, motivo:
       // 30 nov (revisiones de Fable de 8f52880 y 377d59e) · La vuelve devolverQuitada (lib/fotos-revision-copia.ts): toma la fila con su predicado completo
       // (de este negocio, quitada por el equipo) y solo entonces mira que su maestra esté (o vuelve de su copia de revisión) y que la revisión automática no
       // la tenga oculta ni rechazada; si no, no la devuelve y dice por qué. «rechazada» (tercera revisión de Fable, de efc63cf, 2): lo bloquea una fila ya
-      // purgada u otra foto con el mismo contenido, sin caso en Medios marcados ni apelación de esta: se pide otra foto.
+      // purgada u otra foto con el mismo contenido, sin caso en Medios marcados ni apelación de esta: se pide otra foto. «en_revision»: otra foto con ese
+      // contenido está oculta ahora por reportes (temporal).
       const v = await devolverQuitada(c, { id: mediaId, negocio: b.id });
       if (v === "no_esta") return "Esa foto no se puede restaurar.";
-      if (v === "oculta" || v === "rechazada" || v === "sin_maestra") {
+      if (v === "oculta" || v === "rechazada" || v === "en_revision" || v === "sin_maestra") {
         const lang = await (await import("@/lib/idioma")).idioma(), E2 = (a: string, b: string) => dosIdiomas(!(lang === "en"), a, b);
         return textoVuelta(v, E2);
       }

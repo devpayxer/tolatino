@@ -24,9 +24,11 @@
 //   M · (2) restaurar con el id de una foto que quitó su dueño, o de otro negocio: «no_esta» y nada se escribe en el almacén;
 //   N · (tercera revisión de Fable, de efc63cf, 1 y 2) lo decidido de OTRA foto con el mismo contenido, con la precedencia de memoriaDe: una persona aprobó A
 //       y la capa 1 rechaza después la copia que sube otra cuenta (C): A vuelve y su copia de revisión se guarda (antes, «oculta» y la copia salía); mientras la
-//       capa 3 tiene oculta por reportes otra foto con ese contenido, no vuelve («rechazada») y vuelve cuando la segunda opinión la publica; lo que una
-//       PERSONA rechazó no vuelve por otra foto con ese contenido: «rechazada», con su porqué en español y en inglés (antes, «oculta» y su texto mandaba a
-//       Medios marcados o a la apelación, que no existen para esa foto);
+//       capa 3 tiene oculta por reportes otra foto con ese contenido, no vuelve («en_revision», cuarta revisión: temporal) y vuelve cuando la segunda
+//       opinión la publica; lo que una PERSONA rechazó no vuelve por otra foto con ese contenido: «rechazada», con su porqué en español y en inglés (antes,
+//       «oculta» y su texto mandaba a Medios marcados o a la apelación, que no existen para esa foto), y la copia de revisión de esa otra foto se guarda
+//       (cuarta revisión, 3: lo de OTRA foto se puede levantar); (cuarta revisión, 2) la capa 3 oculta la reportada y su copia, y una persona levanta la
+//       apelación de la COPIA: antes, el «ocultar» de la reportada sin veredicto después sobre ella bloqueaba ese contenido para siempre;
 //   H · (M3) moverAPrivada (F3) lee una retenida; antes de su update una persona la publica: antes la movía con lo viejo y borraba n/ (la foto publicada
 //       sin ningún archivo); ahora vuelve a leer la fila bajo candado y no toca nada;
 //   K · Negocios 360° › Restaurar foto, la acción de verdad en el navegador (servidor de la corrida, 1360): una quitada sin su archivo no vuelve y lo dice
@@ -352,13 +354,32 @@ const dice = (e) => `fila ${e.fila.status}${e.fila.rev_llave ? ' con su copia pr
         await reportes(E.id);
         const r3E = await conTope(P2.FR.revisarReportes(E.id), 20_000, 'la capa 3');
         const vA3 = await vuelta(A.id);
-        ok(rE === 'publicada' && r3E === 'oculta' && vA3 === 'rechazada' && (await estadoDe(A.id)) === 'removed',
+        ok(rE === 'publicada' && r3E === 'oculta' && vA3 === 'en_revision' && (await estadoDe(A.id)) === 'removed',
           `N1: mientras la capa 3 tiene oculta por reportes otra foto con el mismo contenido, A no vuelve aunque la aprobó una persona («${rE}», «${r3E}» → «${vA3}»)`);
         SEGUNDA = PUBLICAR;
         const r2E = await conTope(P1.FR.revisarRetenida(E.id, RC2), 20_000, 'la segunda opinión');
         const vA4 = await vuelta(A.id);
         ok(r2E === 'publicada' && (vA4 === 'lista' || vA4 === 'repuesta') && (await estadoDe(A.id)) === 'visible',
           `N1: cuando la segunda opinión revisa esa foto y la publica, A vuelve («${r2E}» → «${vA4}»)`);
+        // N3 · (cuarta revisión de Fable, de 86d197b, 2) La capa 3 oculta X (la reportada) y su copia P; una persona levanta la apelación de la COPIA:
+        // aVisible publica las dos, pero anota «publicar» con el id de P. El «ocultar» de X ya no tiene un veredicto después sobre X: se mira su fila.
+        await quitarOtraVez(A.id);
+        const X = await retenida({ datos: A.datos, de: U1 });
+        const rX = await conTope(P1.FR.revisarRetenida(X.id), 20_000, 'publicar');
+        const PC = crypto.randomUUID(); creadas.push(PC);
+        await q(`insert into media (id, owner_kind, owner_id, url, w, h, uploaded_by, status, bytes, sha256) values ($1, 'post', '999999999', $2, 400, 300, $3::uuid, 'visible', $4, $5)`,
+          [PC, X.url, U1, X.bytes, sha(A.datos)]);
+        await reportes(X.id);
+        const r3X = await conTope(P2.FR.revisarReportes(X.id), 20_000, 'la capa 3');
+        const eP = await q1(`select status, rev_capa from media where id = $1`, [PC]);
+        const vA5 = await vuelta(A.id);
+        const pP = await porPersona(PC, 'lifted');
+        const eX = await q1(`select status from media where id = $1`, [X.id]), uX = await ultimo(X.id), uP = await ultimo(PC);
+        const vA6 = await vuelta(A.id);
+        ok(rX === 'publicada' && r3X === 'oculta' && eP.status === 'review' && eP.rev_capa === 'c3' && vA5 === 'en_revision',
+          `N3: la capa 3 oculta la reportada (X) y su copia (P): mientras, A no vuelve («${vA5}»)`);
+        ok(pP && eX.status === 'visible' && uX.capa === 'c3' && uX.decision === 'ocultar' && uP.capa === 'persona' && uP.decision === 'publicar' && (vA6 === 'lista' || vA6 === 'repuesta') && (await estadoDe(A.id)) === 'visible',
+          `N3: una persona levanta la apelación de la COPIA y las dos vuelven (X ${eX.status}; su último veredicto sigue siendo ${uX.capa} ${uX.decision}, el «publicar» quedó en P): A vuelve, ya no queda bloqueada para siempre («${vA6}»)`);
         // N2 · Una persona rechaza el contenido de B (apelación que se mantiene). D, otra foto de un negocio con ese contenido, quitada por el equipo, no vuelve.
         const B = await retenida();
         const pB = await porPersona(B.id, 'upheld');
@@ -370,10 +391,18 @@ const dice = (e) => `fila ${e.fila.status}${e.fila.rev_llave ? ' con su copia pr
         const vD = await vuelta(D, 'sabor-dominicano');
         ok(pB && uB.capa === 'persona' && uB.decision === 'rechazar' && vD === 'rechazada' && (await estadoDe(D)) === 'removed',
           `N2: el contenido que una PERSONA rechazó (en otra foto, ${uB.capa} ${uB.decision}) no vuelve por otra foto suya quitada por el equipo: «${vD}» (no «oculta»: esa foto no tiene caso en Medios marcados ni apelación)`);
+        // (cuarta revisión, 3) Lo que una persona decidió de OTRA foto se puede levantar después (su apelación): la copia de revisión de D se guarda.
+        llaves.add(`privado/rev/${D}.jpg`);
+        await MR.guardarObjeto(`privado/rev/${D}.jpg`, B.datos, 'image/jpeg');
+        const sD = await P1.FC.sacarCopiaRevision(D);
+        ok(sD === 'sin_publicar' && (await MR.tamanoObjeto(`privado/rev/${D}.jpg`)) === B.datos.length,
+          `N2: la copia de revisión de una foto cuyo contenido rechazó una persona en OTRA foto se guarda: solo lo decidido de la foto misma la saca («${sD}»)`);
         RECH = B;
         const TR = P1.FC.textoVuelta;
         ok(!!TR && TR('rechazada', ES) === 'Ese contenido fue rechazado u ocultado: pídele al negocio otra foto.' && TR('rechazada', EN) === 'That content was rejected or hidden: ask the business for another photo.',
           `N2: el porqué de «rechazada», en español y en inglés (${TR ? `«${TR('rechazada', ES)}» / «${TR('rechazada', EN)}»` : 'sin textoVuelta'})`);
+        ok(!!TR && TR('en_revision', ES) === 'Esa foto está en revisión: inténtalo cuando se decida.' && TR('en_revision', EN) === 'That photo is under review: try again once it is decided.',
+          `N3: el porqué de «en_revision», en español y en inglés (${TR ? `«${TR('en_revision', ES)}» / «${TR('en_revision', EN)}»` : 'sin textoVuelta'})`);
       }
     }
 

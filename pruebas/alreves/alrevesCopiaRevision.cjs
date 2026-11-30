@@ -3,7 +3,8 @@
 // bajo su candado, mirando otra vez la base; lo público de una foto oculta sale solo bajo el candado de sus filas y si siguen ocultas; el barrido de
 // huérfanas saca la copia de revisión solo por sacarCopiaRevision; la base de la 0259; Sistema › Salud; y sus pruebas (revcopia9b, huerf9b).
 // 30 nov (tercera revisión de Fable, de efc63cf) · (1) lo decidido por contenido con la precedencia de memoriaDe (bloqueo); (2) «rechazada» con su texto por
-// E2 en los dos que devuelven; (3) el estado de una foto por parámetro (set status = $n), con alias o en un case, fuera de VISIBLE_EN.
+// E2 en los dos que devuelven; (3) el estado de una foto por parámetro (set status = $n), con alias o en un case, fuera de VISIBLE_EN. Cuarta revisión
+// (de 86d197b): la capa 3 por el estado de la fila reportada; solo «propia» saca la copia; «en_revision»; la columna entre comillas y el «on conflict».
 // Cada caso mete el defecto (el de antes del arreglo, o uno de la misma clase) y el guardián tiene que fallar con SU mensaje; después se restaura y
 // los guardianes quedan limpios.
 const ENT = require('../lib/entorno.cjs');
@@ -28,29 +29,36 @@ const casos = [
   [C, '=> r.status === "visible" || (r.status === "review" && r.rev_llave == null);', '=> r.rev_llave == null;', 'sirveLoPublico: solo la fila visible y la que espera la moderación de la Comunidad'],
   [C, '  if (filas.some((r) => !r.purgada && oculta(r))) return "oculta";\n', '', 'prepararVuelta (solo desde devolverQuitada'],
   // (revisión de Fable de 377d59e, 1) Lo último que se decidió de la foto: antes de devolverla y antes de guardar una copia que nadie ve.
-  [C, '  if (await bloqueo(c, uuid, filas)) return "rechazada";\n', '', 'prepararVuelta (solo desde devolverQuitada'],
-  [C, '  if (await bloqueo(c, uuid, filas, createHash("sha256").update(datos).digest("hex"))) return "rechazada";\n', '', 'prepararVuelta (solo desde devolverQuitada'],
+  [C, '  const b1 = await bloqueo(c, uuid, filas);\n  if (b1) return porBloqueo(b1);\n', '', 'prepararVuelta (solo desde devolverQuitada'],
+  [C, '  const b2 = await bloqueo(c, uuid, filas, createHash("sha256").update(datos).digest("hex"));\n  if (b2) return porBloqueo(b2);\n', '', 'prepararVuelta (solo desde devolverQuitada'],
   [C, '        if (!definitivo(await bloqueo(c, uuid, filas))) return "sin_publicar";', '        return "sin_publicar";', 'sacarCopiaRevision saca la copia solo con la foto publicada y su maestra entera'],
-  [C, " or media_id in (select d.media_id from media_deletions d where d.url = $3 and d.media_id is not null)", "", 'bloqueo: lo último a secas de la foto misma'],
+  [C, "$1::uuid[] || array(select d.media_id from media_deletions d where d.url = $3 and d.media_id is not null)", "$1::uuid[]", 'bloqueo: lo último a secas de la foto misma'],
   // (tercera revisión de Fable, de efc63cf, 1) El defecto de antes: el último veredicto de cualquier foto con ese contenido, sin mirar la capa (una persona aprobó A,
   // la capa 1 rechaza la copia de otra cuenta y A ya no vuelve); una persona que no manda sobre los modelos; la capa 3 que ya se decidió, o que no cuenta.
-  [C, "(select decision from photo_reviews where sha256 = any($2::text[]) and capa = 'persona' and decision in", "(select decision from photo_reviews where sha256 = any($2::text[]) and decision in", 'bloqueo: lo último a secas de la foto misma'],
+  [C, "(select decision from v where capa = 'persona' order by id desc limit 1) as persona,", "(select decision from v order by id desc limit 1) as persona,", 'bloqueo: lo último a secas de la foto misma'],
   [C, '  if (r.persona !== null) { if (rechazada(r.persona)) return "persona"; }', '  if (r.persona !== null && rechazada(r.persona)) return "persona";', 'bloqueo: lo último a secas de la foto misma'],
   [C, '  else if (r.modelo) return "modelo";', '  if (r.modelo) return "modelo";', 'bloqueo: lo último a secas de la foto misma'],
   [C, '  return r.c3 ? "c3" : null;', '  return null;', 'bloqueo: lo último a secas de la foto misma'],
-  [C, "\n                       and not exists (select 1 from photo_reviews p where p.media_id = o.media_id and p.id > o.id and p.decision in ('publicar', 'rechazar', 'ocultar'))) as c3`", ") as c3`", 'bloqueo: lo último a secas de la foto misma'],
-  [C, "and capa in ('c1', 'c2') and decision = 'rechazar') as modelo,", "and capa in ('c1', 'c2') and decision = 'rechazar' limit 50) as modelo,", 'bloqueo: lo último a secas de la foto misma'],
-  [C, 'const definitivo = (b: Bloqueo | null) => b !== null && b !== "c3";', 'const definitivo = (b: Bloqueo | null) => b !== null;', 'bloqueo: lo último a secas de la foto misma'],
+  // (cuarta revisión de Fable, de 86d197b) La capa 3 por la falta de un veredicto después (el defecto: la apelación de la copia lo anota en la copia), o sin
+  // mirar nada; lo decidido de OTRA foto como definitivo para sacar la copia (el defecto de 86d197b), o cualquiera; la capa 3 dicha «rechazada».
+  [C, "\n                       and (select m.status = 'review' and m.rev_capa = 'c3' and m.rev_llave is not null and m.purged_at is null from media m where m.id = v.media_id)) as c3`",
+    "\n                       and not exists (select 1 from photo_reviews p where p.media_id = v.media_id and p.id > v.id and p.decision in ('publicar', 'rechazar', 'ocultar'))) as c3`", 'bloqueo: lo último a secas de la foto misma'],
+  [C, "\n                       and (select m.status = 'review' and m.rev_capa = 'c3' and m.rev_llave is not null and m.purged_at is null from media m where m.id = v.media_id)) as c3`", ") as c3`", 'bloqueo: lo último a secas de la foto misma'],
+  [C, "exists (select 1 from v where capa in ('c1', 'c2') and decision = 'rechazar') as modelo,", "exists (select 1 from v where capa in ('c1', 'c2') and decision = 'rechazar' limit 50) as modelo,", 'bloqueo: lo último a secas de la foto misma'],
+  [C, 'const definitivo = (b: Bloqueo | null) => b === "propia";', 'const definitivo = (b: Bloqueo | null) => b !== null && b !== "c3";', 'bloqueo: lo último a secas de la foto misma'],
+  [C, 'const definitivo = (b: Bloqueo | null) => b === "propia";', 'const definitivo = (b: Bloqueo | null) => b !== null;', 'bloqueo: lo último a secas de la foto misma'],
+  [C, '(b === "c3" ? "en_revision" : "rechazada");', '(b === "c3" ? "rechazada" : "rechazada");', 'bloqueo: lo último a secas de la foto misma'],
   // (2) Lo bloqueado por lo decidido no es «oculta» (manda a un caso que no existe); su porqué por E2, sin tabla { es, en }.
-  [C, '  if (await bloqueo(c, uuid, filas)) return "rechazada";', '  if (await bloqueo(c, uuid, filas)) return "oculta";', 'prepararVuelta (solo desde devolverQuitada'],
+  [C, '  if (b1) return porBloqueo(b1);', '  if (b1) return "oculta";', 'prepararVuelta (solo desde devolverQuitada'],
   [C, '  : v === "rechazada" ? E2("Ese contenido fue rechazado u ocultado: pídele al negocio otra foto.", "That content was rejected or hidden: ask the business for another photo.")',
     '  : v === "rechazada" ? "Ese contenido fue rechazado u ocultado: pídele al negocio otra foto."', 'textoVuelta «rechazada»'],
-  [C, 'export type Vuelta = "lista" | "repuesta" | "oculta" | "rechazada" | "sin_maestra";', 'export type Vuelta = "lista" | "repuesta" | "oculta" | "rechazada" | "sin_maestra";\nexport const TEXTO_VUELTA = { rechazada: { es: "Ese contenido fue rechazado.", en: "That content was rejected." } };',
+  [C, '  : v === "en_revision" ? E2("Esa foto está en revisión: inténtalo cuando se decida.", "That photo is under review: try again once it is decided.")\n', '', 'textoVuelta «en_revision»'],
+  [C, 'export type Vuelta = "lista" | "repuesta" | "oculta" | "rechazada" | "en_revision" | "sin_maestra";', 'export type Vuelta = "lista" | "repuesta" | "oculta" | "rechazada" | "en_revision" | "sin_maestra";\nexport const TEXTO_VUELTA = { rechazada: { es: "Ese contenido fue rechazado.", en: "That content was rejected." } };',
     'el porqué de no devolver la foto va por textoVuelta'],
   // (2) devolverQuitada: la fila con su predicado completo antes de prepararVuelta; lo que dice prepararVuelta, usado.
   [C, "where id = $1::uuid and status = 'removed' and removed_reason = 'admin' and purged_at is null", "where id = $1::uuid and status = 'removed' and purged_at is null", 'devolverQuitada toma primero la fila con su predicado completo'],
   [C, "        and ($2::text is null or (owner_kind = 'business' and owner_id = $2::text)) for update`", "        for update`", 'devolverQuitada toma primero la fila con su predicado completo'],
-  [C, '  if (v === "oculta" || v === "rechazada" || v === "sin_maestra") return v;\n', '','devolverQuitada toma primero la fila con su predicado completo'],
+  [C, '  if (v === "oculta" || v === "rechazada" || v === "en_revision" || v === "sin_maestra") return v;\n', '','devolverQuitada toma primero la fila con su predicado completo'],
   [C, '  const uuid = u[1]!;\n  await candadoCopia(c, uuid);\n', '  const uuid = u[1]!;\n', 'prepararVuelta (solo desde devolverQuitada'],
   [C, '  if (!k || !k.bytes) return "sin_maestra";\n', '', 'prepararVuelta (solo desde devolverQuitada'],
   [C, "export async function candadoCopia(c: Q, uuid: string): Promise<void> {\n  await c.query(`select pg_advisory_xact_lock(", "export async function candadoCopia(c: Q, uuid: string): Promise<void> {\n  await c.query(`select pg_advisory_lock(",
@@ -87,10 +95,10 @@ const casos = [
   [FP, '    if (ahora && (ahora.status !== f.status || ahora.url !== f.url)) { await c.query("rollback"); return null; }\n', '', 'moverAPrivada vuelve a leer su fila bajo candado'],
   // Una quitada que vuelve a visible sin prepararVuelta; una copia sin «for share».
   [AN, '      if (v === "no_esta") return "Esa foto no se puede restaurar.";\n', '', 'devuelve una foto quitada sin usar lo que dice devolverQuitada'],
-  [AN, '      if (v === "oculta" || v === "rechazada" || v === "sin_maestra") {', '      if (v === "oculta" || v === "sin_maestra") {', 'devuelve una foto quitada sin usar lo que dice devolverQuitada'],
+  [AN, '      if (v === "oculta" || v === "rechazada" || v === "en_revision" || v === "sin_maestra") {', '      if (v === "oculta" || v === "rechazada" || v === "sin_maestra") {', 'devuelve una foto quitada sin usar lo que dice devolverQuitada'],
   [AN, 'E2 = (a: string, b: string) => dosIdiomas(!(lang === "en"), a, b);', 'E2 = (a: string, b: string) => (lang === "en" ? b : a);', 'devuelve una foto quitada sin usar lo que dice devolverQuitada'],
-  [AP, '        if (v === "oculta" || v === "rechazada" || v === "sin_maestra") return { err: C.textoVuelta(v, E2) };\n', '', 'devuelve una foto quitada sin usar lo que dice devolverQuitada'],
-  [AP, '        if (v === "oculta" || v === "rechazada" || v === "sin_maestra") return', '        if (v === "oculta" || v === "sin_maestra") return', 'devuelve una foto quitada sin usar lo que dice devolverQuitada'],
+  [AP, '        if (v === "oculta" || v === "rechazada" || v === "en_revision" || v === "sin_maestra") return { err: C.textoVuelta(v, E2) };\n', '', 'devuelve una foto quitada sin usar lo que dice devolverQuitada'],
+  [AP, '        if (v === "oculta" || v === "rechazada" || v === "en_revision" || v === "sin_maestra") return', '        if (v === "oculta" || v === "rechazada" || v === "sin_maestra") return', 'devuelve una foto quitada sin usar lo que dice devolverQuitada'],
   // (3b) Quién pone status = 'visible' en media: la lista cerrada; la moderación de la Comunidad, solo sin rev_llave.
   [AC, "and status = 'review' and rev_llave is null`, [uuidONulo(q.subject_id)]);", "and status = 'review'`, [uuidONulo(q.subject_id)]);", 'la moderación de la Comunidad publica solo la que la espera'],
   [MOD, "    if (f.veredicto || !R.img.on) { await db().query(`update media set status = 'visible' where id = $1::uuid and status = 'review' and rev_llave is null`", "    if (f.veredicto || !R.img.on) { await db().query(`update media set status = 'visible' where id = $1::uuid and status = 'review'`", 'la moderación de la Comunidad publica solo la que la espera'],
@@ -104,6 +112,11 @@ const casos = [
   [NOV, "    await c.query(`update media set status = 'removed', removed_reason = 'autor', removed_at = now() where owner_kind = 'post'", "    await c.query(`update media m set status = 'visible', removed_reason = null, removed_at = null where owner_kind = 'post'", 'pone una foto en visible fuera de la lista cerrada'],
   [NOV, "    await c.query(`update media set status = 'removed', removed_reason = 'autor', removed_at = now() where owner_kind = 'post'", "    await c.query(`update media set status = case when owner_kind = 'post' then 'visible' else status end, removed_reason = 'autor', removed_at = now() where owner_kind = 'post'", 'pone una foto en visible fuera de la lista cerrada'],
   [MOD, "    if (f.veredicto || !R.img.on) { await db().query(`update media set status = 'visible' where id = $1::uuid and status = 'review' and rev_llave is null`", "    if (f.veredicto || !R.img.on) { await db().query(`update media set status = $2 where id = $1::uuid and status = 'review'`", 'la moderación de la Comunidad publica solo la que la espera'],
+  // (cuarta revisión de Fable, de 86d197b, 4) La columna (o la tabla) entre comillas, y el «do update set» de un «insert into media … on conflict».
+  [AP, "        const v = await C.devolverQuitada(c, { id: a.tid, negocio: null });", "        const v = await C.devolverQuitada(c, { id: a.tid, negocio: null }); await c.query(`update media set \"status\" = $2 where id = $1::uuid`, [a.tid, \"visible\"]);", 'pone el estado de una foto por parámetro'],
+  [AP, "        const v = await C.devolverQuitada(c, { id: a.tid, negocio: null });", "        const v = await C.devolverQuitada(c, { id: a.tid, negocio: null }); await c.query(`update \"media\" set \"status\" = 'visible' where id = $1::uuid`, [a.tid]);", 'pone una foto en visible fuera de la lista cerrada'],
+  [AP, "        const v = await C.devolverQuitada(c, { id: a.tid, negocio: null });", "        const v = await C.devolverQuitada(c, { id: a.tid, negocio: null }); await c.query(`insert into media (id, owner_kind, owner_id, url, status) values ($1::uuid, 'post', '1', 'x', 'removed') on conflict (id) do update set status = $2`, [a.tid, \"visible\"]);", 'pone el estado de una foto por parámetro'],
+  [AP, "        const v = await C.devolverQuitada(c, { id: a.tid, negocio: null });", "        const v = await C.devolverQuitada(c, { id: a.tid, negocio: null }); await c.query(`insert into media (id, owner_kind, owner_id, url) values ($1::uuid, 'post', '1', 'x') on conflict (id) do update set removed_at = null, status = 'visible' returning id`, [a.tid]);", 'pone una foto en visible fuera de la lista cerrada'],
   // (1) La purga saca la copia de revisión que la fila que comparte el archivo no usa; (4) la guardada no cuenta ni avisa.
   ['apps/web/lib/datos/purgar.ts', '        if (rev) await (await import("../fotos-revision-copia")).sacarCopiaRevision(rev[1]!);\n', '', 'la purga, cuando otra fila usa el archivo público'],
   [A, 'if (antes !== "sin_explicar" && sinCopia !== "revision_sin_publicar") n.sinExplicar++;', 'if (antes !== "sin_explicar") n.sinExplicar++;', 'lo que dice sacarCopiaRevision se anota con su motivo'],
@@ -134,6 +147,7 @@ const casos = [
   ['pruebas/e2e/revcopia9b.cjs', '`M: con el id de una quitada de otro negocio', '`M: con otro negocio', 'la prueba de la carrera no comprueba «M: con el id de una quitada de otro negocio'],
   ['pruebas/e2e/revcopia9b.cjs', '`N1: restaurar A, aprobada por una persona, la devuelve aunque la capa 1 rechazó', '`N1: restaurar A', 'la prueba de la carrera no comprueba «N1: restaurar A, aprobada por una persona'],
   ['pruebas/e2e/revcopia9b.cjs', '`N2: el contenido que una PERSONA rechazó', '`N2: el contenido rechazado', 'la prueba de la carrera no comprueba «N2: el contenido que una PERSONA rechazó'],
+  ['pruebas/e2e/revcopia9b.cjs', '`N3: una persona levanta la apelación de la COPIA y las dos vuelven', '`N3: las dos vuelven', 'la prueba de la carrera no comprueba «N3: una persona levanta la apelación de la COPIA'],
   ['pruebas/e2e/huerf9b.cjs', 'aunque otra fila suya esté quitada sin rev_llave', 'aunque otra fila suya esté quitada', 'la prueba del barrido de huérfanas no comprueba «aunque otra fila suya'],
   ['pruebas/e2e/huerf9b.cjs', "'la copia de revisión que sobra de una foto ya publicada", "'la copia de revisión de una publicada", 'la prueba del barrido de huérfanas no comprueba «la copia de revisión que sobra'],
 ];

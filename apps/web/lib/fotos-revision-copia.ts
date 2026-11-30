@@ -61,20 +61,28 @@ const filasDeLaFoto = async (c: Q, uuid: string): Promise<FilaFoto[]> => (await 
      miró y un modelo (capa 1 o 2) lo rechazó (un rechazo vale para cualquiera). Tercera revisión de Fable (de efc63cf, 1): antes valía el último veredicto
      de CUALQUIER foto con ese contenido sin mirar la capa; si una persona aprobó la foto A y otra cuenta subía el mismo contenido (C) que la capa 1
      rechazaba, A ya no se podía restaurar y su copia de revisión salía;
-   - «c3»: una foto con ese contenido está oculta por reportes AHORA (su último veredicto es el «ocultar» de la capa 3, sin la segunda opinión ni una
-     persona después): no vuelve mientras se revisa, aunque una persona lo haya aprobado. No es definitivo: sacarCopiaRevision no saca la copia por esto.
-   Sin límite de filas: cada parte va por su índice (photo_reviews_foto_idx, photo_reviews_contenido_idx, media_deletions_url_idx) y para en la primera. */
+   - «c3»: la fila que reportaron (la del «ocultar» de la capa 3 con ese contenido) sigue oculta AHORA por la capa 3 (en revisión, con su marca y su
+     copia): no vuelve mientras se revisa, aunque una persona lo haya aprobado. Cuarta revisión de Fable (de 86d197b, 2): se mira el estado de esa fila y
+     no la falta de un veredicto después sobre ella; la apelación levantada de una COPIA (aVisible publica la reportada y sus copias, pero anota
+     «publicar» con el id de la copia) la dejaba bloqueando para siempre. No es definitivo.
+   Cómo lee (cuarta revisión de Fable, de 86d197b, 1; medido con EXPLAIN en LAUNCH): lo propio con «= any (ids || array(select …))» por
+   photo_reviews_foto_idx (un «in (select …)» dentro de un «or» es un subplan y no entra en el índice: el plan recorría photo_reviews entera hacia atrás
+   por la llave); lo del contenido UNA vez (v, materializada) por photo_reviews_contenido_idx, sin «order by id desc limit 1» sobre photo_reviews (con un
+   contenido que mucha gente sube, el plan elegía la llave hacia atrás o la tabla entera y, sin veredicto de persona, la recorría completa); la fila
+   reportada por su llave primaria. Guardián purgaYFusionConIndice. */
 type Bloqueo = "propia" | "persona" | "modelo" | "c3";
 const bloqueo = async (c: Q, uuid: string, filas: FilaFoto[], otroSha: string | null = null): Promise<Bloqueo | null> => {
   const r = (await c.query<{ propia: string | null; persona: string | null; modelo: boolean; c3: boolean }>(
-    `select (select decision from photo_reviews
-              where (media_id = any($1::uuid[]) or media_id in (select d.media_id from media_deletions d where d.url = $3 and d.media_id is not null))
+    `with v as materialized (
+       select id, media_id, capa, decision from photo_reviews
+        where sha256 = any($2::text[]) and capa in ('persona', 'c1', 'c2', 'c3') and decision in ('publicar', 'rechazar', 'ocultar'))
+     select (select decision from photo_reviews
+              where media_id = any($1::uuid[] || array(select d.media_id from media_deletions d where d.url = $3 and d.media_id is not null))
                 and decision in ('publicar', 'rechazar', 'ocultar') order by id desc limit 1) as propia,
-            (select decision from photo_reviews where sha256 = any($2::text[]) and capa = 'persona' and decision in ('publicar', 'rechazar', 'ocultar')
-              order by id desc limit 1) as persona,
-            exists (select 1 from photo_reviews where sha256 = any($2::text[]) and capa in ('c1', 'c2') and decision = 'rechazar') as modelo,
-            exists (select 1 from photo_reviews o where o.sha256 = any($2::text[]) and o.capa = 'c3' and o.decision = 'ocultar'
-                       and not exists (select 1 from photo_reviews p where p.media_id = o.media_id and p.id > o.id and p.decision in ('publicar', 'rechazar', 'ocultar'))) as c3`,
+            (select decision from v where capa = 'persona' order by id desc limit 1) as persona,
+            exists (select 1 from v where capa in ('c1', 'c2') and decision = 'rechazar') as modelo,
+            exists (select 1 from v where capa = 'c3' and decision = 'ocultar'
+                       and (select m.status = 'review' and m.rev_capa = 'c3' and m.rev_llave is not null and m.purged_at is null from media m where m.id = v.media_id)) as c3`,
     [filas.map((x) => x.id), [...new Set([...filas.map((x) => x.sha256), otroSha].filter((x): x is string => !!x))], `/medios/n/${uuid}.jpg`])).rows[0]!;
   if (rechazada(r.propia)) return "propia";
   if (r.persona !== null) { if (rechazada(r.persona)) return "persona"; }   // una persona lo miró: lo suyo manda sobre los modelos
@@ -82,16 +90,20 @@ const bloqueo = async (c: Q, uuid: string, filas: FilaFoto[], otroSha: string | 
   return r.c3 ? "c3" : null;
 };
 const rechazada = (d: string | null) => d === "rechazar" || d === "ocultar";
-/* Contenido que nadie puede devolver ya (sacarCopiaRevision saca su copia): todo bloqueo menos el de la capa 3, que se decide después. */
-const definitivo = (b: Bloqueo | null) => b !== null && b !== "c3";
+/* Contenido que nadie puede devolver ya (sacarCopiaRevision saca su copia): solo lo decidido de la foto MISMA. Cuarta revisión de Fable (de 86d197b, 3):
+   un rechazo de una persona o de un modelo sobre OTRA foto con ese contenido se puede levantar después (su apelación), y la capa 3 se decide después. */
+const definitivo = (b: Bloqueo | null) => b === "propia";
+/* Lo que dice quien la devuelve: lo de la capa 3 se decide pronto («en_revision»); lo demás, que se pida otra foto («rechazada»). */
+const porBloqueo = (b: Bloqueo): "rechazada" | "en_revision" => (b === "c3" ? "en_revision" : "rechazada");
 
 /* ── La copia de revisión que sobra sale SOLO bajo su candado y si, mirando la base CON el candado tomado (lo que la capa 3 confirmó, se ve):
    - ninguna fila viva de la foto la nombra (rev_llave): una retenida, rechazada u oculta vive solo ahí → «en_uso»;
    - y la foto está publicada (una fila viva visible con su dirección pública o la de destino privado) con su maestra entera: el mismo tamaño y el mismo
      ETag que la copia (HEAD de las dos). Sin maestra, o distinta, la copia es la única que queda → «sin_maestra». Una foto que nadie ve ahora (quitada
-     por su dueño o por el equipo) → «sin_publicar»: la copia se guarda por si se restaura (prepararVuelta la usa), SALVO que lo decidido de esa foto o
-     de su contenido la bloquee para siempre (bloqueo, definitivo; revisión de Fable de 377d59e, 1): entonces es contenido rechazado que nadie puede
-     devolver (prepararVuelta tampoco lo repone) y sale. Lo que la capa 3 tiene oculto ahora en otra foto no la saca (se decide después). Así la purga de quien la subió no la deja viva aunque otra fila quitada comparta su dirección (purgar.ts › sacarAnotadas).
+     por su dueño o por el equipo) → «sin_publicar»: la copia se guarda por si se restaura (prepararVuelta la usa), SALVO que lo último que se decidió de
+     esa foto MISMA sea rechazarla u ocultarla (bloqueo «propia», definitivo; revisión de Fable de 377d59e, 1): entonces es contenido rechazado que nadie
+     puede devolver (prepararVuelta tampoco lo repone) y sale. Lo decidido de otra foto con ese contenido no la saca (se puede levantar después).
+     Así la purga de quien la subió no la deja viva aunque otra fila quitada comparta su dirección (purgar.ts › sacarAnotadas).
    Con `sinFilaViva` (solo el barrido de huérfanas, que ya decidió por una foto purgada o por su fila de media_deletions hecha): si no queda ninguna fila
    viva de la foto, sale sin buscar maestra; si apareció una viva, valen las reglas de arriba. ── */
 export type CopiaSale = "sacada" | "ocupada" | "en_uso" | "sin_publicar" | "sin_maestra" | "no_esta";
@@ -124,21 +136,23 @@ export async function sacarCopiaRevision(uuid: string, o: { sinFilaViva?: boolea
    1) la fila con SU predicado completo, tomada (for update): quitada por el equipo (removed_reason 'admin'), sin purgar y, desde Negocios 360°, de ese
       negocio. Si no está así → «no_esta» y no se toca nada (revisión de Fable de 377d59e, 2: antes se reponía el archivo público de cualquier quitada por
       su id —la de otro negocio, la que quitó su dueño— y el update después no la cambiaba: el archivo quedaba servido);
-   2) prepararVuelta con esa fila; «oculta», «rechazada» o «sin_maestra» → no vuelve (el porqué, textoVuelta);
+   2) prepararVuelta con esa fila; «oculta», «rechazada», «en_revision» o «sin_maestra» → no vuelve (el porqué, textoVuelta);
    3) recién entonces, visible.
    Una fila visible nunca apunta a un archivo que no está, y una foto oculta o rechazada por la revisión nunca vuelve a servirse por otra de sus filas.
    El candado de la copia se toma con la fila ya tomada: quien tiene ese candado nunca espera esta fila (la capa 3 toma solo visibles, sin esperar;
    quitarDeLoPublico y sacarOculta, sin esperar; sacarCopiaRevision no toma filas). ── */
-export type Vuelta = "lista" | "repuesta" | "oculta" | "rechazada" | "sin_maestra";
+export type Vuelta = "lista" | "repuesta" | "oculta" | "rechazada" | "en_revision" | "sin_maestra";
 /* El porqué de no devolverla, en el idioma de quien la devuelve: E2 es el de quien llama (Negocios 360° con dosIdiomas; la apelación, el suyo), y cada
    par va escrito aquí, fijo, para que salga al catálogo de cadenas (cms-cadenas-e2.json) y se edite en el Super Admin.
    - «oculta»: una fila de ESTA foto está oculta o rechazada por la revisión: tiene su caso en Medios marcados o su apelación;
    - «rechazada» (tercera revisión de Fable, de efc63cf, 2): la bloquea lo decidido de una fila ya purgada o de otra foto con el mismo contenido: no hay
      caso ni apelación de esta foto que lo decida, así que se pide otra;
+   - «en_revision» (cuarta revisión, de 86d197b, 5): otra foto con ese contenido está oculta ahora por reportes: es temporal, se intenta cuando se decida;
    - «sin_maestra»: no están ni su archivo ni su copia. */
-export const textoVuelta = (v: "oculta" | "rechazada" | "sin_maestra", E2: (a: string, b: string) => string): string =>
+export const textoVuelta = (v: "oculta" | "rechazada" | "en_revision" | "sin_maestra", E2: (a: string, b: string) => string): string =>
   v === "oculta" ? E2("Esa foto está oculta o rechazada por la revisión automática: no vuelve por aquí (se decide en Medios marcados o en su apelación).", "That photo is hidden or rejected by automatic review: it can’t come back from here (it is decided in Flagged media or in its appeal).")
   : v === "rechazada" ? E2("Ese contenido fue rechazado u ocultado: pídele al negocio otra foto.", "That content was rejected or hidden: ask the business for another photo.")
+  : v === "en_revision" ? E2("Esa foto está en revisión: inténtalo cuando se decida.", "That photo is under review: try again once it is decided.")
   : E2("La foto ya no está en el almacén: pídele al negocio que la vuelva a subir.", "The photo is no longer in storage: ask the business to upload it again.");
 export async function devolverQuitada(c: Q, x: { id: string; negocio: string | null }): Promise<Vuelta | "no_esta"> {
   if (!UUID.test(x.id)) return "no_esta";
@@ -147,7 +161,7 @@ export async function devolverQuitada(c: Q, x: { id: string; negocio: string | n
         and ($2::text is null or (owner_kind = 'business' and owner_id = $2::text)) for update`, [x.id, x.negocio])).rows[0];
   if (!f) return "no_esta";
   const v = await prepararVuelta(c, f);
-  if (v === "oculta" || v === "rechazada" || v === "sin_maestra") return v;
+  if (v === "oculta" || v === "rechazada" || v === "en_revision" || v === "sin_maestra") return v;
   await c.query(`update media set status = 'visible', removed_reason = null, removed_note = null, removed_by = null, removed_at = null where id = $1::uuid and status = 'removed' and removed_reason = 'admin'`, [f.id]);
   return v;
 }
@@ -155,9 +169,9 @@ export async function devolverQuitada(c: Q, x: { id: string; negocio: string | n
 /* La fila ya tomada (devolverQuitada). Con el candado de la copia (esperando: la capa 3 no la oculta a medias mientras tanto):
    - si alguna fila viva de la foto está oculta o rechazada por la revisión → «oculta» (se decide en Medios marcados o en su apelación);
    - si lo decidido de esa foto (por cualquiera de sus filas, también las purgadas) o de su contenido la bloquea (bloqueo: una persona lo rechazó, un modelo
-     y ninguna persona, o la capa 3 lo tiene oculto ahora en otra foto) → «rechazada» (revisión de Fable de 377d59e, 1: la copia quitada por el equipo de
-     una foto que después se rechazó y se purgó con la cuenta de quien la subió repondría el contenido rechazado desde su copia de revisión; tercera
-     revisión, de efc63cf, 2: no es «oculta», que manda a un caso que no existe);
+     y ninguna persona) → «rechazada» (revisión de Fable de 377d59e, 1: la copia quitada por el equipo de una foto que después se rechazó y se purgó con la
+     cuenta de quien la subió repondría el contenido rechazado desde su copia de revisión; tercera revisión, de efc63cf, 2: no es «oculta», que manda a un
+     caso que no existe); si la capa 3 lo tiene oculto ahora en otra foto → «en_revision» (temporal);
    - si la maestra pública está → «lista»; si no está pero sí su copia de revisión (la misma imagen; su veredicto mirado también por su contenido), la
      maestra vuelve de ella con sus variantes (la fila queda sin lo anotado de ellas: lo anota el barrido de variantes) → «repuesta»;
      si no está ninguna → «sin_maestra» (no se devuelve: que el negocio la vuelva a subir).
@@ -169,13 +183,15 @@ async function prepararVuelta(c: Q, f: { id: string; url: string }): Promise<Vue
   await candadoCopia(c, uuid);
   const filas = await filasDeLaFoto(c, uuid);
   if (filas.some((r) => !r.purgada && oculta(r))) return "oculta";
-  if (await bloqueo(c, uuid, filas)) return "rechazada";
+  const b1 = await bloqueo(c, uuid, filas);
+  if (b1) return porBloqueo(b1);
   const m = await infoObjeto(`n/${uuid}.jpg`);
   if (m && m.bytes > 0) return "lista";
   const k = await infoObjeto(llaveRevision(uuid));
   if (!k || !k.bytes) return "sin_maestra";
   const datos = await leerObjeto(llaveRevision(uuid));
-  if (await bloqueo(c, uuid, filas, createHash("sha256").update(datos).digest("hex"))) return "rechazada";
+  const b2 = await bloqueo(c, uuid, filas, createHash("sha256").update(datos).digest("hex"));
+  if (b2) return porBloqueo(b2);
   await guardarObjeto(`n/${uuid}.jpg`, datos, "image/jpeg");
   // Sus variantes (WebP) se guardan ya, sin tocar filas (la de esta foto la tiene tomada quien la devuelve: guardarVariantes la actualizaría desde otra
   // conexión y se esperarían para siempre); la fila queda sin lo anotado de ellas y el barrido de variantes lo anota en su vuelta.

@@ -46,13 +46,14 @@ Toda acción pide motivo (salvo las aprobaciones, que guardan uno fijo) y queda 
 después, motivo y cuándo. Nada se borra.
 
 ## Preguntas frecuentes
-**¿Por qué «Restaurar foto» dice que no se puede?** Tres casos, con su motivo en pantalla: (1) «La foto ya no está en el almacén: pídele al negocio que
+**¿Por qué «Restaurar foto» dice que no se puede?** Cuatro casos, con su motivo en pantalla: (1) «La foto ya no está en el almacén: pídele al negocio que
 la vuelva a subir.»: su archivo ya no existe (si queda su copia de la revisión automática, la foto vuelve de ella sola y no ves este mensaje); (2) «Esa
 foto está oculta o rechazada por la revisión automática…»: la misma foto está oculta o rechazada por reportes en otro lugar (otra copia, como la de una novedad);
 se decide en Medios marcados o en su apelación, no aquí; (3) «Ese contenido fue rechazado u ocultado: pídele al negocio otra foto.»: esa foto no tiene un
 caso que decidir, pero su imagen sí se decidió en otro lugar: la foto rechazada ya no existe (se borró con la cuenta de quien la subió), una persona del
-equipo rechazó la misma imagen en otra foto, la revisión automática la rechazó sin que ninguna persona la mirara, o la capa 3 tiene oculta ahora por
-reportes otra foto con la misma imagen (cuando esa se decide, puedes volver a intentarlo). Lo mismo dice su apelación. Si una persona del equipo aprobó
+equipo rechazó la misma imagen en otra foto, o la revisión automática la rechazó sin que ninguna persona la mirara; (4) «Esa foto está en revisión:
+inténtalo cuando se decida.»: otra foto con la misma imagen está oculta ahora por reportes (capa 3); cuando esa se decide (la segunda opinión o una
+persona en Medios marcados o en su apelación), puedes volver a intentarlo. Lo mismo dice su apelación. Si una persona del equipo aprobó
 esa imagen, que la revisión automática rechace después la misma imagen subida por otra cuenta no impide restaurarla: una persona manda sobre los
 modelos. Una foto oculta o rechazada nunca vuelve a verse por otra de sus copias.
 
@@ -190,13 +191,14 @@ Every action asks for a reason (except approvals, which store a fixed one) and g
 Nothing is deleted.
 
 ### FAQ
-**Why does «Restore photo» say it can't?** Three cases, with the reason on screen: (1) "The photo is no longer in storage: ask the business to upload it
+**Why does «Restore photo» say it can't?** Four cases, with the reason on screen: (1) "The photo is no longer in storage: ask the business to upload it
 again.": its file no longer exists (if its automatic-review copy is still there, the photo comes back from it on its own and you don't see this
 message); (2) "That photo is hidden or rejected by automatic review…": the same photo is hidden or rejected by reports somewhere else (another copy, like the one
 in an update); it is decided in Flagged media or in its appeal, not here; (3) "That content was rejected or hidden: ask the business for another photo.": that
 photo has no case to decide, but its image was decided somewhere else: the rejected photo no longer exists (it was deleted with the account of whoever
-uploaded it), a team member rejected the same image in another photo, automatic review rejected it without any person looking at it, or layer 3 is
-hiding another photo with the same image right now because of reports (once that one is decided, you can try again). Its appeal says the same. If a team
+uploaded it), a team member rejected the same image in another photo, or automatic review rejected it without any person looking at it; (4) "That
+photo is under review: try again once it is decided.": another photo with the same image is hidden right now because of reports (layer 3); once that
+one is decided (by the second opinion, or by a person in Flagged media or in its appeal), you can try again. Its appeal says the same. If a team
 member approved that image, automatic review rejecting the same image uploaded later by another account does not stop you from restoring it: a person
 overrides the models. A hidden or rejected photo never shows again through another of its copies.
 

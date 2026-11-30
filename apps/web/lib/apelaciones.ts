@@ -250,7 +250,7 @@ export async function decidirApelacion(c: PoolClient, staffId: string, appealId:
         // revisión automática no la tiene oculta ni rechazada. Si no está así, la apelación sigue como antes (no cambia la foto).
         const C = await import("./fotos-revision-copia");
         const v = await C.devolverQuitada(c, { id: a.tid, negocio: null });
-        if (v === "oculta" || v === "rechazada" || v === "sin_maestra") return { err: C.textoVuelta(v, E2) };
+        if (v === "oculta" || v === "rechazada" || v === "en_revision" || v === "sin_maestra") return { err: C.textoVuelta(v, E2) };
       }
     } else if (a.k === "event") {
       // 6a · Tenía razón: el evento vuelve a verse; si no se había aprobado, queda aprobado por quien decide la apelación.
