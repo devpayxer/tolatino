@@ -20,6 +20,17 @@ _Actualizado: 28 nov 2026 (noche: ver el primer punto de «Estado»). Antes: 28 
   `claude/*` viejas siguen existiendo pero no se usan.
 
 ## Estado
+- **30 nov (mañana) · `main` = `pruebas` = 66ec529 (0258), servido; vigilando su corrida. Antes, en verde: Colas (199ed0b), fotos 0259
+  (ee88583), pruebas del panel (6cbbc1c, que dejó main en rojo) y el arreglo (2d9f7eb, verde 46371400177).** **0258** (Opus, revisado por Fable en
+  cinco rondas): nadie del equipo actúa sobre su propia persona (su cuenta, sus fusionadas, la cuenta en que terminó): apelaciones, sanciones (también
+  de repartidor), Usuarios 360°, puntos/monedas/rango/Tabla, cambios sensibles y reclamos, devolver o reponer dinero (Ayuda, Transacciones, Soporte,
+  «Devolver otra vez», disputas, daño de rentas, «Elegir cuál vale»), nombrarse promotor; guardián `equipoNoActuaSobreSuPersona` (117 al revés).
+  **Colas** (Sonnet, revisado por Opus): la página pide primero sus ids (1 292 → 163 ms con 61 000 abiertos), guardián `colasIdsPrimero`. **Fotos 0259**
+  (Opus, revisado por Fable en cuatro rondas): publicar y volver a ocultar a la vez ya no pierde la foto; una oculta nunca queda servida; restaurar mira
+  la maestra y el último veredicto (persona manda), «rechazada»/«en revisión»; consulta por índice (153 → 0,17 ms). **Pruebas del panel** (Sonnet,
+  revisado por Opus): 56 consultas que nadie ejecutaba, cubiertas; tope 523 → 467. **main en rojo** (Fable lo arregló): el corredor solo cerraba el
+  último minuto de códigos de entrar (el tope por IP de 20/hora se llenaba) y dos asignadores de teléfonos podían dar el mismo número; subió junto con los
+  menores de las fotos (ya en la rama), no solo como pide AM. Queda para la próxima tanda: «lo de su negocio» y «moderar lo suyo» (REVISION).
 - **30 nov (madrugada) · `main` = `pruebas` = 43bead3 (guardianes), servido y en verde (corrida 46337296474); 0256 en verde (46326911359).**
   Guardianes (Sonnet, revisados por Opus, con su segunda ronda): `llaveSinTexto`, `sinTextoEnLlave`, `avisoPorReferenciaConIndice` y
   `plazoUnaVezPorConsulta` cazan las formas que dejaron las revisiones de la 0252/0255/0257 (varchar/char, `is distinct from`, `like`, concatenación,
