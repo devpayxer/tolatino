@@ -24,7 +24,8 @@ const casos = [
   ['mensajeDelEquipo', AU, 'if (d >= MSG_DIA_DESTINO) return', 'if (false) return'],
   ['mensajeDelEquipo', AU, 'if (h >= MSG_HORA) return', 'if (false) return'],
   ['mensajeDelEquipo', AU, 'if (canal === "sms" && !u.phone_ok) return', 'if (false) return'],
-  ['mensajeDelEquipo', AU, 'hacer(id, ["editar"], motivo, async (c, s, u, m) => {\n    if (u.id === s.id) return "Eso no', 'hacer(id, ["editar", "retirar"], motivo, async (c, s, u, m) => {\n    if (u.id === s.id) return "Eso no'],
+  // 30 nov (0258) · «Eso no se manda a uno mismo» salió de enviarMensaje: hacer() cierra antes toda la persona (guardián equipoNoActuaSobreSuPersona).
+  ['mensajeDelEquipo', AU, 'hacer(id, ["editar"], motivo, async (c, s, u, m) => {\n    if (canal === "sms"', 'hacer(id, ["editar", "retirar"], motivo, async (c, s, u, m) => {\n    if (canal === "sms"'],
   ['mensajeDelEquipo', AU, 'https?:\\/\\/|www\\.|', 'www\\.|'],
   ['mensajeDelEquipo', M, 'create trigger admin_messages_no_cambia before update or delete on admin_messages', 'create trigger admin_messages_no_cambia before delete on admin_messages'],
   ['mensajeDelEquipo', M, "where key = 'mod_sancion' and (not sms or sms_mode <> 'sin_push')", "where key = 'mod_sancion_x' and (not sms or sms_mode <> 'sin_push')"],

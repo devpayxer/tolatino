@@ -99,13 +99,14 @@ export async function usuario360(s: Staff, id: string) {
   const u = (await db().query<{
     id: string; nombre: string | null; nick: string | null; phone: string; phone_ok: string | null; email: string | null; email_ok: boolean; photo: string | null; lang: string;
     city_id: string | null; ciudad: string | null; zona: string | null; city_changed: string | null; status: string; estado: string; until: string | null; delete_at: string | null;
-    creado: string; visto: string | null; founder: boolean; is_test: boolean; status_reason: string | null;
+    creado: string; visto: string | null; founder: boolean; is_test: boolean; status_reason: string | null; suya: boolean | null;
   }>(
     `select u.id, ${NOMBRE} as nombre, u.nick, u.phone, u.phone_verified_at as phone_ok, u.email::text as email, u.email_verified as email_ok, u.photo_url as photo, u.lang,
             u.home_city_id as city_id, c.name as ciudad, z.name->>'es' as zona, u.home_city_changed_at as city_changed, u.status, ${ESTADO_USR} as estado, u.status_until as until,
-            u.delete_at, u.created_at as creado, u.last_seen_at as visto, u.founder, u.is_test, u.status_reason
+            u.delete_at, u.created_at as creado, u.last_seen_at as visto, u.founder, u.is_test, u.status_reason,
+            cuenta_que_queda(u.id) = cuenta_que_queda($3::uuid) as suya
        from users u left join cities c on c.id = u.home_city_id left join zones z on z.city_id = u.home_city_id and z.id = u.zone_id
-      where u.id = $1 and (cardinality($2::text[]) = 0 or u.home_city_id = any($2::text[]))`, [id, s.cities])).rows[0];
+      where u.id = $1 and (cardinality($2::text[]) = 0 or u.home_city_id = any($2::text[]))`, [id, s.cities, s.id])).rows[0];
   if (!u) return null;
   const [neg, staff, notas, ses, compartidos, cambios, sanc, rec, reps, cl, cs, hist, ciudades] = await Promise.all([
     db().query<{ id: string; name: string; kind: string; cat: string; plan: string; status: string }>(
@@ -162,8 +163,12 @@ export async function usuario360(s: Staff, id: string) {
   const NAV = (ua: string | null) => !ua ? "" : /Edg\//.test(ua) ? "Edge" : /CriOS|Chrome\//.test(ua) ? "Chrome" : /FxiOS|Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "";
   return {
     ...u, phone_b: telefonoBonito(u.phone),
-    puede: { editar: s.puede("usr", "editar"), retirar: s.puede("usr", "retirar"), exportar: s.puede("usr", "exportar"), admin: s.role === "admin" },
-    yoMismo: u.id === s.id,
+    // 30 nov (0258 · LAUNCH 9b «Fusión 0256: lo que queda», (1)) · «yoMismo» es su propia persona: su cuenta, sus fusionadas en cadena o la cuenta en
+    // que terminó (cuenta_que_queda). Sobre ella no puede nada desde aquí (acciones-usuarios.ts › hacer y acciones-gam.ts lo vuelven a exigir): sin
+    // ningún permiso, la pantalla no ofrece ninguna acción y dice por qué. Guardián equipoNoActuaSobreSuPersona.
+    puede: u.suya ? { editar: false, retirar: false, exportar: false, admin: false }
+      : { editar: s.puede("usr", "editar"), retirar: s.puede("usr", "retirar"), exportar: s.puede("usr", "exportar"), admin: s.role === "admin" },
+    yoMismo: !!u.suya,
     negocios: neg.rows, staff: staff.rows[0]?.role ?? null, notas: notas.rows,
     // 8a · Una sesión de una de las cuatro apps dice cuál y qué versión (rótulo TLApp, informativo): «To'Latino Puerta 1.0.0 (12) · iOS 17.5».
     dispositivos: ses.rows.map((d) => ({ ...d, nombre: UA(d.ua), nav: d.plat === "web" ? NAV(d.ua) : null,

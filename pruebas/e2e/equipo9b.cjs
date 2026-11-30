@@ -1,0 +1,267 @@
+// 9b (30 nov, LAUNCH «Fusión 0256: lo que queda», (1) y (6); 0258) · El equipo no actúa sobre su propia persona, y dos «Me sirvió» cruzados no se
+// interbloquean. La persona de una cuenta es toda su cadena de fusiones (cuenta_que_queda de las dos es la misma). Hilda (H) entró al equipo DESPUÉS de
+// que To'Latino le juntara dos cuentas en cadena: Elsa (E) se fusionó en Gabi (G) y Gabi en Hilda. Karla (K) es otra Admin; Vero (V), una vecina.
+//   1. La base (una transacción que se deshace): H no decide la apelación de su fusionada ni la suya, ni la de algo que ocultó su fusionada cuando era del
+//      equipo; no ajusta puntos, monedas ni rango de su fusionada (ni de la fusionada de su fusionada) ni la excluye de la Tabla. K sí (controles).
+//   2. La app: las acciones REALES del Super Admin (app/admin/acciones-*.ts y lib/apelaciones.ts, cargadas con pruebas/lib/ts-servidor.cjs; la sesión del
+//      equipo, el idioma, los avisos y la caché de Next son dobles): cada sitio dice su mensaje ES/EN y no guarda nada, con la cuenta misma y con su
+//      fusionada; con V, la misma acción sí se hace (control).
+//   3. «Me sirvió» con dos conexiones (lib/puntos.ts › puntosMejorRespuesta, el real): en una publicación la mejor respuesta pasa de A a B y en otra de B a
+//      A, a la vez. Cada una se detiene antes de sumar hasta que la otra llegó a lo mismo o espera un candado: con los candados de las dos personas en
+//      orden (pts_candados_personas) una espera a la otra y las dos terminan; sin orden (la de antes) se interbloqueaban. `--puntos-de <commit>` carga el
+//      puntos.ts de ese commit (para ver la de antes caer).
+//   4. La pantalla (teléfono 390 y escritorio 1360): Usuarios 360° de su fusionada y de su cuenta, y Colas › la apelación y el reporte de su fusionada,
+//      con el candado y sin botones. Capturas eq9b-*.
+// Uso: node pruebas/e2e/equipo9b.cjs [--solo 1,2,3,4]   (las secciones 1 a 3 no necesitan el servidor; la 4 sí). Al revés: alrevesEquipoPersona.
+const ENT = require('../lib/entorno.cjs');
+require('../lib/base-rota.cjs').devolver();
+const { cargar, cargarApp } = require('../lib/ts-servidor.cjs');
+const { telefonosLibres } = require('../lib/telefono-libre.cjs');
+const crypto = require('crypto');
+const { Client } = require(require.resolve('pg', { paths: [ENT.RAIZ + '/apps/web'] }));
+if (!process.env.DATABASE_URL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
+const iSolo = process.argv.indexOf('--solo');
+const SOLO = iSolo < 0 ? null : String(process.argv[iSolo + 1] ?? '').split(',').filter(Boolean);
+const corre = (k) => !SOLO || SOLO.includes(k);
+const iRef = process.argv.indexOf('--puntos-de'), REF = iRef < 0 ? null : process.argv[iRef + 1];
+let fallas = 0, checks = 0;
+const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}`); } };
+const RUN = crypto.randomBytes(3).toString('hex'), TAG = `[eq9b ${RUN}]`;
+let pila = [];
+const tel = () => { if (!pila.length) pila = telefonosLibres('570555', 20); return pila.shift(); };
+const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
+const espera = async (f, ms = 15000) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f()) return true; await dormir(100); } return false; };
+
+// ── Los módulos reales, con sus dobles: una sola base (la db.ts real), el equipo de la sesión, el idioma, los avisos y la caché de Next ──
+const D = cargar('apps/web/lib/db.ts');
+const db = D.db();
+const q = (s, p) => db.query(s, p);
+const q1 = async (s, p) => (await db.query(s, p)).rows[0];
+const SESION = { staff: null, lang: 'es' };
+const AUDITAR = async (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('staff', $1, $2, $3, $4, $5, $6, $7, $8)`,
+  [a.actor, a.action, a.targetKind, a.targetId ?? null, a.city ?? null, a.before === undefined ? null : JSON.stringify(a.before), a.after === undefined ? null : JSON.stringify(a.after), a.reason ?? null]);
+const nada = async () => undefined;
+const STUBS = {
+  'apps/web/lib/db.ts': D,
+  'apps/web/lib/admin.ts': { staff: async () => SESION.staff, auditar: AUDITAR, requerir: async () => SESION.staff },
+  'apps/web/lib/idioma.ts': { idioma: async () => SESION.lang },
+  'apps/web/lib/avisos.ts': { avisar: nada, avisarMuchos: nada, avisarNegocio: nada, avisarTelefono: nada },
+  'apps/web/lib/cuenta.ts': { dispositivo: async () => null, normalizarTelefono: (t) => t, mismoOrigen: async () => true },
+  'next/cache': { revalidatePath: () => undefined, revalidateTag: () => undefined },
+};
+const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciudadesRol: [], ciudadVista: null, colas: ['rep', 'repUsr', 'apel', 'medios', 'cambio'], puede: () => true });
+
+(async () => {
+  // ── Las cuentas (se guardan: la pantalla de la sección 4 las necesita) ──
+  const cuenta = async (n, a) => (await q1(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, lang, is_test) values ($1, now(), $2, $3, 'hzl', 'es', true) returning id::text`, [`+1${tel()}`, n, `${a} ${RUN}`])).id;
+  const telDe = async (id) => (await q1(`select phone from users where id = $1`, [id])).phone.replace(/^\+1/, '');
+  const H = await cuenta('Hilda', 'Equipo'), G = await cuenta('Gabi', 'Equipo'), E = await cuenta('Elsa', 'Equipo'), K = await cuenta('Karla', 'Equipo'), V = await cuenta('Vero', 'Vecina');
+  const post = async (autor) => (await q1(`insert into com_posts (city_id, author_kind, author_user_id, kind, topic, body, lang) values ('hzl', 'user', $1, 'pregunta', 'comida', $2, 'es') returning id::text`,
+    [autor, `Dónde venden un buen mangú cerca ${crypto.randomBytes(3).toString('hex')}`])).id;
+  const coment = async (p, autor) => (await q1(`insert into com_comments (post_id, city_id, author_user_id, body, lang) values ($1, 'hzl', $2, $3, 'es') returning id::text`, [p, autor, `En la Broad hay uno bueno ${crypto.randomBytes(3).toString('hex')}`])).id;
+  // Antes de juntarlas: Karla (aún sin rol) oculta una publicación de Gabi y Gabi la apela; hay un reporte sobre Gabi en Reportes de usuario.
+  const PG = await post(G);
+  await q(`update com_posts set status = 'hidden', hidden_by = 'admin', hidden_staff_id = $2, hidden_reason = 'Venta o spam ${TAG}', hidden_at = now() where id = $1::bigint`, [PG, K]);
+  const APG = (await q1(`insert into appeals (user_id, target_kind, target_id, text) values ($1, 'com_post', $2, 'No es venta: es una pregunta de comida del barrio') returning id::text`, [G, PG])).id;
+  const QAG = (await q1(`insert into queue_items (queue, subject_kind, subject_id, city_id, priority) values ('apel', 'appeal', $1, 'hzl', 'normal') returning id::text`, [APG])).id;
+  await q(`insert into content_reports (target_kind, target_id, city_id, reporter_user_id, by_business, reason, note) values ('user', $1, 'hzl', $2, false, 'acoso', $3)`, [G, V, TAG]);
+  const QRG = (await q1(`insert into queue_items (queue, subject_kind, subject_id, city_id, priority) values ('repUsr', 'user', $1, 'hzl', 'normal') returning id::text`, [G])).id;
+  // Las dos fusiones (la real, lib/datos/fusionar.ts): E → G y después G → H. Las pide V y las aprueba K (nadie del equipo todavía).
+  const mapaTs = cargar('apps/web/lib/datos/mapa.ts', { '../db': D, '../../../../packages/db/mapa-de-datos.json': require(ENT.RAIZ + '/packages/db/mapa-de-datos.json') });
+  const F = cargar('apps/web/lib/datos/fusionar.ts', { './mapa': mapaTs });
+  for (const [de, a] of [[E, G], [G, H]]) {
+    const r = await D.tx((c) => F.fusionar(c, { desde: de, hacia: a, pidio: V, aprobo: K, motivo: `Prueba equipo9b ${RUN}`, cambio: null }));
+    if (!r.ok) throw new Error(`la fusión de la prueba no se hizo: ${r.msg}`);
+  }
+  const est = await q1(`select (select status from users where id = $1) as g, (select status from users where id = $2) as e, cuenta_que_queda($2::uuid)::text as raiz`, [G, E]);
+  ok(est.g === 'merged' && est.e === 'merged' && est.raiz === H, 'en cadena: Elsa se fusionó en Gabi y Gabi en Hilda (la cuenta que queda de las dos es Hilda)');
+  // Después: Karla advierte a Hilda y Hilda apela; luego Hilda y Karla entran al equipo (Admin), con el segundo factor de las pruebas.
+  const SH = (await q1(`insert into sanctions (target_kind, target_id, city_id, kind, reason, by_staff) values ('user', $1, 'hzl', 'adv', $2, $3) returning id::text`, [H, `Advertencia ${TAG}`, K])).id;
+  const APH = (await q1(`insert into appeals (user_id, target_kind, target_id, text) values ($1, 'sanction', $2, 'Fue un malentendido con un vecino, ya lo hablamos') returning id::text`, [H, SH])).id;
+  const QAH = (await q1(`insert into queue_items (queue, subject_kind, subject_id, city_id, priority) values ('apel', 'appeal', $1, 'hzl', 'normal') returning id::text`, [APH])).id;
+  await q(`insert into staff_members (user_id, role, cities, status, added_by) values ($1, 'admin', '{}', 'active', $2), ($2, 'admin', '{}', 'active', $2)
+           on conflict (user_id) do update set role = 'admin', status = 'active'`, [H, K]);
+  await q(`insert into staff_mfa_pruebas (phone, note) values ($1, 'equipo9b · Hilda'), ($2, 'equipo9b · Karla') on conflict do nothing`, [`+1${await telDe(H)}`, `+1${await telDe(K)}`]);
+  const MES = (await q1(`select to_char(date_trunc('month', now() at time zone 'America/New_York'), 'YYYY-MM-DD') as m`)).m;
+
+  try {
+    // ── 1 · La base ──
+    if (corre('1')) {
+      console.log('1 · La base (0258): con toda la persona; nada se guarda');
+      const c = await db.connect();
+      const err = async (s, p) => { await c.query('savepoint x'); try { await c.query(s, p); await c.query('release savepoint x'); return ''; } catch (e) { await c.query('rollback to savepoint x'); return String(e.message); } };
+      try {
+        await c.query('begin');
+        const decidir = (ap, quien) => err(`update appeals set status = 'lifted', decided_by = $2, decision_reason = 'prueba equipo9b' where id = $1::bigint`, [ap, quien]);
+        ok(/nadie decide su propia apelación/.test(await decidir(APG, H)), 'la base no deja decidir la apelación de su fusionada (la de Gabi, por Hilda)');
+        ok(/nadie decide su propia apelación/.test(await decidir(APH, H)), 'la base no deja decidir su propia apelación (la cuenta misma)');
+        // (Karla ocultó la publicación de Gabi: la decide una tercera persona; aquí, la cuenta de Vero.)
+        ok(await decidir(APG, V) === '', 'control: otra persona sí la decide');
+        // Quien sancionó, con su persona: Gabi (antes de juntarla) ocultó una publicación de Vero; Hilda no decide la apelación de Vero.
+        const PV = (await c.query(`insert into com_posts (city_id, author_kind, author_user_id, kind, topic, body, lang) values ('hzl', 'user', $1, 'pregunta', 'comida', 'Alguien sabe de un buen taller cerca', 'es') returning id::text`, [V])).rows[0].id;
+        await c.query(`update com_posts set status = 'hidden', hidden_by = 'admin', hidden_staff_id = $2, hidden_reason = 'prueba', hidden_at = now() where id = $1::bigint`, [PV, G]);
+        const APV = (await c.query(`insert into appeals (user_id, target_kind, target_id, text) values ($1, 'com_post', $2, 'Es una pregunta del barrio, no rompe nada') returning id::text, sanctioned_by::text as por`, [V, PV])).rows[0];
+        ok(APV.por === G, 'la apelación de Vero anota quién ocultó (Gabi, hoy fusionada en Hilda)');
+        ok(/otra persona, no quien sancionó/.test(await decidir(APV.id, H)), 'la base no deja decidir a la persona de quien sancionó (Hilda, por lo que ocultó su fusionada)');
+        ok(await decidir(APV.id, K) === '', 'control: Karla sí decide la de Vero');
+        const aj = (fn, uid, staff) => err(fn === 'pts_piso' ? `select pts_piso($1::uuid, 3::smallint, $2::uuid, 'prueba equipo9b')` : `select ${fn}($1::uuid, 10, $2::uuid, 'prueba equipo9b')`, [uid, staff]);
+        ok(/nadie ajusta sus propios puntos/.test(await aj('pts_ajustar', G, H)), 'la base no deja ajustar los puntos de su fusionada');
+        ok(/nadie ajusta sus propios puntos/.test(await aj('pts_ajustar', E, H)), 'ni los de la fusionada de su fusionada (en cadena)');
+        ok(/nadie ajusta sus propios puntos/.test(await aj('pts_ajustar', H, H)), 'ni los suyos (la cuenta misma)');
+        ok(/nadie ajusta sus propias monedas/.test(await aj('mon_ajustar', G, H)), 'la base no deja ajustar las monedas de su fusionada');
+        ok(/nadie cambia su propio rango/.test(await aj('pts_piso', G, H)), 'la base no deja cambiar el rango de su fusionada');
+        ok(/nadie se excluye ni se incluye a sí mismo/.test(await err(`select tabla_excluir('hzl', $1::date, $2::uuid, true, $3::uuid, 'prueba equipo9b')`, [MES, G, H])), 'la base no deja excluir a su fusionada de la Tabla');
+        ok(/nadie se excluye ni se incluye a sí mismo/.test(await err(`select tabla_excluir('hzl', $1::date, $2::uuid, false, $2::uuid, 'prueba equipo9b')`, [MES, H])), 'ni a sí misma (la cuenta misma)');
+        ok(await aj('pts_ajustar', V, H) === '' && await aj('mon_ajustar', V, H) === '' && await aj('pts_ajustar', G, K) === '', 'control: Hilda ajusta a Vero y Karla a Gabi');
+      } finally { await c.query('rollback').catch(() => undefined); c.release(); }
+    }
+
+    // ── 2 · La app: las acciones reales del Super Admin ──
+    if (corre('2')) {
+      console.log('2 · La app: cada sitio lo dice antes de tocar nada (ES/EN), con la cuenta misma y con su fusionada');
+      const AU = cargarApp('apps/web/app/admin/acciones-usuarios.ts', STUBS), AG = cargarApp('apps/web/app/admin/acciones-gam.ts', STUBS);
+      const AC = cargarApp('apps/web/app/admin/acciones-confianza.ts', STUBS), AN = cargarApp('apps/web/app/admin/acciones-negocios.ts', STUBS);
+      const AP = cargarApp('apps/web/lib/apelaciones.ts', STUBS);
+      SESION.staff = equipo(H); SESION.lang = 'es';
+      const cuantas = async () => (await q1(`select (select count(*)::int from sanctions where by_staff = $1) as s, (select count(*)::int from audit_entries where actor_id = $1::text) as a,
+        (select count(*)::int from points_entries where by_staff = $1) as p, (select count(*)::int from coin_entries where by_staff = $1) as m, (select count(*)::int from admin_notes where by_staff = $1) as n,
+        (select count(*)::int from sensitive_changes where requested_by = $1) as c, (select count(*)::int from admin_messages where by_staff = $1) as x`, [H]));
+      const antes = await cuantas();
+      const SUYA = 'Es tu cuenta, o una que se juntó con la tuya: lo hace otra persona del equipo.';
+      for (const [quien, id] of [['su fusionada', G], ['su propia cuenta', H], ['la fusionada de su fusionada', E]]) {
+        const r = [await AU.sancionar(id, 'adv', 'Prueba equipo9b'), await AU.levantar(id, 'Prueba equipo9b'), await AU.notaUsuario(id, 'Prueba equipo9b'),
+          await AU.cerrarSesiones(id, 'Prueba equipo9b'), await AU.pedirBorrado(id, 'Prueba equipo9b'), await AU.usrCasoRed(id, 'Prueba equipo9b')];
+        ok(r.every((x) => !x.ok && x.mensaje === SUYA), `Usuarios 360° no hace nada sobre ${quien} (sancionar, levantar, nota, sesiones, borrado, caso de red): «${SUYA}»`);
+      }
+      ok((await AU.pedirFusion(V, await telDe(H), 'Prueba equipo9b')).mensaje === 'Ese teléfono es de tu cuenta, o de una que se juntó con la tuya: lo pide otra persona del equipo.', 'Usuarios 360° no junta otra cuenta con la suya (pedir la fusión hacia Hilda)');
+      ok((await AG.usrAjustarPuntos(G, 'c', '10', 'Prueba equipo9b')).mensaje === 'Nadie ajusta sus propios puntos (ni los de una cuenta que se juntó con la suya).', 'no ajusta los puntos de su fusionada');
+      ok((await AG.usrAjustarPuntos(H, 'c', '10', 'Prueba equipo9b')).mensaje === 'Nadie ajusta sus propios puntos (ni los de una cuenta que se juntó con la suya).', 'no ajusta sus propios puntos (la cuenta misma)');
+      ok((await AG.usrAjustarMonedas(G, 'c', '10', 'Prueba equipo9b')).mensaje === 'Nadie ajusta sus propias monedas (ni las de una cuenta que se juntó con la suya).', 'no ajusta las monedas de su fusionada');
+      ok((await AG.usrPisoRango(G, '3', 'Prueba equipo9b')).mensaje === 'Nadie cambia su propio rango (ni el de una cuenta que se juntó con la suya).', 'no cambia el rango de su fusionada');
+      ok((await AG.gamExcluir('hzl', MES, G, true, 'Prueba equipo9b')).mensaje === 'Nadie se excluye ni se vuelve a incluir en la Tabla (ni a una cuenta que se juntó con la suya).', 'no excluye a su fusionada de la Tabla');
+      const APEL = 'Es tu apelación (de tu cuenta o de una que se juntó con la tuya): la decide otra persona del equipo.';
+      ok((await AC.decidirApel(QAG, 'lifted', 'Prueba equipo9b')).mensaje === APEL, 'decidirApelacion no decide la de su fusionada (Colas › Apelaciones)');
+      ok((await AC.decidirApel(QAH, 'upheld', 'Prueba equipo9b')).mensaje === APEL, 'ni la suya (la cuenta misma)');
+      const REP = 'Es un reporte sobre ti (tu cuenta o una que se juntó con la tuya): lo decide otra persona del equipo.';
+      ok((await AC.decidirRepUsr(QRG, 'sin_accion', 'Prueba equipo9b')).mensaje === REP && (await AC.decidirRepUsr(QRG, 'sancionar', 'Prueba equipo9b', 'adv')).mensaje === REP,
+        'no decide un reporte sobre su fusionada (ni «Sin acción» ni «Sancionar»)');
+      // El dueño de un negocio (borrador, no se ve en ninguna parte): Hilda no se manda el mensaje del equipo a sí misma, ni a su fusionada.
+      const NH = `eq9b-h-${RUN}`, NG = `eq9b-g-${RUN}`;
+      await q(`insert into businesses (id, city_id, category_id, name, owner_user_id) values ($1, 'hzl', 'NEG-FOOD', $2, $3), ($4, 'hzl', 'NEG-FOOD', $5, $6)`, [NH, `Negocio de Hilda ${TAG}`, H, NG, `Negocio de Gabi ${TAG}`, G]);
+      const DUE = 'El dueño eres tú (tu cuenta o una que se juntó con la tuya): este mensaje no se manda a uno mismo.';
+      ok((await AN.mensajeAlDueno(NH, 'push', 'Hola, revisa tu horario', 'Prueba equipo9b')).mensaje === DUE && (await AN.mensajeAlDueno(NG, 'push', 'Hola, revisa tu horario', 'Prueba equipo9b')).mensaje === DUE,
+        'el mensaje al dueño no se manda a su propia persona (su negocio y el de su fusionada)');
+      // aplicarSancion (el único camino que sanciona a una persona): ni a su fusionada ni a sí misma, aunque la llame otro sitio.
+      for (const [quien, id] of [['su fusionada', G], ['su propia cuenta', H]]) {
+        const m = await D.tx(async (c) => { try { await AP.aplicarSancion(c, { userId: id, ciudad: 'hzl', kind: 'adv', motivo: 'Prueba equipo9b', staffId: H }); return 'se aplicó'; } catch (e) { return String(e.message); } });
+        ok(m === 'No te sancionas a ti: esa cuenta es tuya o se juntó con la tuya. Lo decide otra persona del equipo.', `aplicarSancion no sanciona a ${quien}`);
+      }
+      // En inglés (cookie tl_lang=en).
+      SESION.lang = 'en';
+      ok((await AU.sancionar(G, 'adv', 'Prueba equipo9b')).mensaje === 'It’s your account, or one merged with yours: another team member does it.'
+        && (await AG.usrAjustarPuntos(G, 'c', '10', 'Prueba equipo9b')).mensaje === 'Nobody adjusts their own points (or those of an account merged with theirs).'
+        && (await AC.decidirApel(QAG, 'lifted', 'Prueba equipo9b')).mensaje === 'It’s your appeal (from your account or one merged with yours): another team member decides it.'
+        && (await AC.decidirRepUsr(QRG, 'sin_accion', 'Prueba equipo9b')).mensaje === 'It’s a report about you (your account or one merged with yours): another team member decides it.', 'los mensajes en inglés');
+      SESION.lang = 'es';
+      const despues = await cuantas();
+      ok(JSON.stringify(antes) === JSON.stringify(despues), `nada se guardó: ni sanciones, auditoría, puntos, monedas, notas, pedidos ni mensajes de Hilda (${JSON.stringify(despues)})`);
+      ok((await q1(`select status from appeals where id = $1::bigint`, [APG])).status === 'open' && (await q1(`select status from queue_items where id = $1::bigint`, [QRG])).status === 'open', 'la apelación y el reporte siguen abiertos para otra persona del equipo');
+      // Control: con otra persona sí se hace (y Karla sí decide el reporte sobre Gabi; se vuelve a abrir para la pantalla).
+      const rv = await AG.usrAjustarPuntos(V, 'c', '1', 'Prueba equipo9b (control)');
+      ok(rv.ok, `control: Hilda ajusta los puntos de Vero (${rv.mensaje})`);
+    }
+
+    // ── 3 · «Me sirvió» cruzado con dos conexiones ──
+    if (corre('3')) {
+      console.log(`3 · Dos «Me sirvió» cruzados a la vez (lib/puntos.ts${REF ? ` de ${REF}` : ''})`);
+      const P = REF ? cargarApp('apps/web/lib/puntos.ts', { 'apps/web/lib/db.ts': D, 'apps/web/lib/avisos.ts': STUBS['apps/web/lib/avisos.ts'] }, { ref: REF })
+        : cargarApp('apps/web/lib/puntos.ts', { 'apps/web/lib/db.ts': D, 'apps/web/lib/avisos.ts': STUBS['apps/web/lib/avisos.ts'] });
+      const A = await cuenta('Ana', 'Responde'), B = await cuenta('Beto', 'Responde'), X = await cuenta('Ximena', 'Pregunta'), Y = await cuenta('Yoel', 'Pregunta');
+      const P1 = await post(X), P2 = await post(Y);
+      const cA1 = await coment(P1, A), cB1 = await coment(P1, B), cA2 = await coment(P2, A), cB2 = await coment(P2, B);
+      // Lo de antes: la mejor respuesta de P1 es la de Ana; la de P2, la de Beto (con sus puntos).
+      await D.tx((c) => P.puntosMejorRespuesta(c, { post: P1, asker: X, antes: null, ahora: cA1, autor: A }));
+      await D.tx((c) => P.puntosMejorRespuesta(c, { post: P2, asker: Y, antes: null, ahora: cB2, autor: B }));
+      const pts = async (u, ref) => Number((await q1(`select coalesce(sum(delta), 0)::int as n from points_entries where user_id = $1 and ref_kind = 'com_best' and ref_id = $2`, [u, ref])).n);
+      ok(await pts(A, `${P1}:${cA1}`) === 10 && await pts(B, `${P2}:${cB2}`) === 10, 'antes: Ana tiene los 10 de P1 y Beto los 10 de P2');
+      // Dos conexiones: T1 cambia P1 de Ana a Beto; T2 cambia P2 de Beto a Ana. Cada una se detiene antes de sumar (pts_sumar).
+      const ca = new Client({ connectionString: process.env.DATABASE_URL }), cb = new Client({ connectionString: process.env.DATABASE_URL });
+      await ca.connect(); await cb.connect();
+      const llego = [false, false], suelta = [], puerta = [new Promise((r) => { suelta[0] = r; }), new Promise((r) => { suelta[1] = r; })];
+      const conPuerta = (cl, i) => ({ query: async (s, p) => { if (/pts_sumar/.test(s)) { llego[i] = true; await puerta[i]; } return cl.query(s, p); } });
+      const correr = async (cl, i, o) => {
+        try { await cl.query('begin'); await P.puntosMejorRespuesta(conPuerta(cl, i), o); await cl.query('commit'); return ''; }
+        catch (e) { await cl.query('rollback').catch(() => undefined); return `${e.code ?? ''} ${e.message}`; }
+      };
+      // Lo que espera cada una (pg_stat_activity: «Lock» y su tipo, p. ej. «advisory» = un candado pts:<cuenta>), para decirlo en la salida.
+      const vistos = new Set();
+      // (Con el puntos.ts de antes, la segunda espera «transactionid»: una fila que la primera ya escribió al revertir, con pts:<su persona> tomado.)
+      const esperaCandado = async (pid) => { const r = await q1(`select wait_event_type as t, wait_event as e from pg_stat_activity where pid = $1`, [pid]); if (r?.t === 'Lock') vistos.add(r.e); return r?.t === 'Lock'; };
+      const t1 = correr(ca, 0, { post: P1, asker: X, antes: cA1, ahora: cB1, autor: B }), t2 = correr(cb, 1, { post: P2, asker: Y, antes: cB2, ahora: cA2, autor: A });
+      const listos = await (async () => { const t = Date.now(); while (Date.now() - t < 15000) { if ((llego[0] || await esperaCandado(ca.processID)) && (llego[1] || await esperaCandado(cb.processID))) return true; await dormir(50); } return false; })();
+      const ambas = llego[0] && llego[1];
+      suelta[0](); suelta[1]();
+      const [e1, e2] = await Promise.all([t1, t2]);
+      await ca.end(); await cb.end();
+      ok(listos, `las dos llegaron a sumar o una espera el candado de la otra (${ambas ? 'las dos llegaron a sumar: cada una con el candado de su primera persona' : `una esperó a la otra (${[...vistos].join(', ') || '?'})`})`);
+      ok(!e1 && !e2, `dos «Me sirvió» cruzados a la vez no se interbloquean${e1 || e2 ? ` (${(e1 || e2).trim()})` : ''}`);
+      ok(await pts(A, `${P1}:${cA1}`) === 0 && await pts(B, `${P1}:${cB1}`) === 10 && await pts(B, `${P2}:${cB2}`) === 0 && await pts(A, `${P2}:${cA2}`) === 10,
+        'después: lo de P1 pasó de Ana a Beto y lo de P2 de Beto a Ana, una vez cada uno');
+    }
+
+    // ── 4 · La pantalla ──
+    if (corre('4')) {
+      console.log('4 · La pantalla: Usuarios 360° y Colas, con el candado y sin botones (teléfono 390 y escritorio 1360)');
+      const { chromium } = require('playwright');
+      const B = ENT.B, OUT = ENT.OUT;
+      const br = await chromium.launch(), errores = [];
+      const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'es-US' }, DK = { viewport: { width: 1360, height: 900 }, locale: 'es-US' };
+      const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(), [u, b]);
+      const entrar = async (p, t) => { await p.goto(B + '/entrar'); await q(`delete from otp_codes where phone = $1`, [`+1${t}`]); const a = await api(p, '/api/cuenta/codigo', { telefono: t }); await api(p, '/api/cuenta/verificar', { telefono: t, codigo: a.codigoPrueba }); };
+      const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
+      const contiene = (p, t) => espera(async () => (await texto(p)).includes(t));
+      const boton = async (p, n) => { const l = p.getByRole('button', { name: n, exact: true }); for (let i = 0; i < await l.count(); i++) if (await l.nth(i).isVisible()) return true; return false; };
+      try {
+        for (const [cfg, w] of [[M, 390], [DK, 1360]]) {
+          const ctx = await br.newContext(cfg), p = await ctx.newPage();
+          p.on('pageerror', (e) => errores.push(e.message));
+          await entrar(p, await telDe(H));
+          await p.goto(B + `/admin/usuarios/${G}`);
+          ok(await contiene(p, 'Es tu cuenta, o una que se juntó con la tuya: desde aquí no cambias nada de ella.') && !(await boton(p, 'Sancionar')) && !(await boton(p, 'Agregar nota')),
+            `${w} · Usuarios 360° de su fusionada: el candado arriba y ninguna acción`);
+          await p.screenshot({ path: `${OUT}eq9b-u360-fusionada-${w}.png`, fullPage: true });
+          await p.goto(B + `/admin/usuarios/${H}`);
+          ok(await contiene(p, 'Es tu cuenta, o una que se juntó con la tuya: desde aquí no cambias nada de ella.') && !(await boton(p, 'Sancionar')) && !(await boton(p, 'Borrar datos')),
+            `${w} · Usuarios 360° de su propia cuenta: el mismo candado y ninguna acción`);
+          await p.screenshot({ path: `${OUT}eq9b-u360-propia-${w}.png`, fullPage: true });
+          await p.goto(B + `/admin/usuarios/${H}?tab=comunidad&sub=pym`);
+          ok(await contiene(p, 'PUNTOS Y RANGO') && !(await boton(p, 'Ajustar puntos')) && !(await boton(p, 'Ajustar monedas')), `${w} · Comunidad › Puntos y monedas de su cuenta: sin ajustar`);
+          await p.goto(B + `/admin/colas?caso=${QAG}`); await p.getByText('LO QUE ESCRIBIÓ').first().waitFor();
+          ok(await contiene(p, 'Es tu apelación (de tu cuenta o de una que se juntó con la tuya): la decide otra persona del equipo.') && !(await boton(p, 'Levantar')) && !(await boton(p, 'Mantener')),
+            `${w} · Colas › la apelación de su fusionada: el candado y sin «Levantar» ni «Mantener»`);
+          await p.screenshot({ path: `${OUT}eq9b-apel-fusionada-${w}.png`, fullPage: true });
+          await p.goto(B + `/admin/colas?caso=${QRG}`);
+          ok(await contiene(p, 'Es un reporte sobre ti (tu cuenta o una que se juntó con la tuya): lo decide otra persona del equipo.') && !(await boton(p, 'Sancionar')) && !(await boton(p, 'Sin acción')),
+            `${w} · Colas › el reporte sobre su fusionada: el candado y sin «Sin acción» ni «Sancionar»`);
+          await p.screenshot({ path: `${OUT}eq9b-repusr-fusionada-${w}.png`, fullPage: true });
+          await ctx.close();
+        }
+        // Control: Karla ve los botones en el reporte sobre Gabi (no es de su persona).
+        const ctx = await br.newContext(DK), p = await ctx.newPage();
+        await entrar(p, await telDe(K));
+        await p.goto(B + `/admin/colas?caso=${QRG}`);
+        ok(await espera(() => boton(p, 'Sancionar')) && await boton(p, 'Sin acción') && !(await texto(p)).includes('Es un reporte sobre ti'), 'control: Karla ve «Sin acción» y «Sancionar» en el reporte sobre Gabi');
+        await ctx.close();
+        ok(!errores.length, `sin errores en la página${errores.length ? `: ${errores.slice(0, 3).join(' | ')}` : ''}`);
+      } finally { await br.close(); }
+    }
+  } finally {
+    // Lo abierto de la prueba se cierra (nada se borra): la apelación, el reporte y el rol de las dos.
+    await q(`update queue_items set status = 'decided', decision = 'prueba', reason = 'equipo9b', decided_at = now() where id = any($1::bigint[]) and status = 'open'`, [[QAG, QRG, QAH]]).catch(() => undefined);
+    await q(`update staff_members set status = 'removed' where user_id = any($1::uuid[])`, [[H, K]]).catch(() => undefined);
+    await q(`update sessions set signed_out_at = now() where user_id = any($1::uuid[]) and signed_out_at is null`, [[H, K]]).catch(() => undefined);
+    await db.end().catch(() => undefined);
+  }
+  console.log(`\n${fallas ? '✗' : '✓'} equipo9b: ${checks - fallas}/${checks}`);
+  process.exit(fallas ? 1 : 0);
+})().catch((e) => { console.error('✗', e.stack || e); process.exit(1); });

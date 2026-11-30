@@ -11,6 +11,9 @@ import { avisar, avisarTelefono } from "@/lib/avisos";
 import { db, tx } from "@/lib/db";
 import { hoyEn } from "@/lib/fecha-local";
 import type { ResAdm } from "./acciones-colas";
+import { esSuPersona } from "@/lib/su-persona";
+import { idioma } from "@/lib/idioma";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const motivoOk = (m: unknown) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 500) : "");
@@ -54,10 +57,13 @@ export async function mensajeAlDueno(id: string, canal: string, texto: string, m
   if (t.length > 280) return no("El mensaje es de hasta 280 letras.");
   if (/https?:\/\/|www\.|[a-z0-9-]+\.(com|net|org|co|io|us|app|link)\b/i.test(t)) return no("El mensaje no lleva enlaces: el dueño lo ve en su panel.");
   let dueno: string | null = null;
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const r = await hacer(id, "editar", motivo, async (c, s, b, m) => {
     const o = (await c.query<{ uid: string | null; ok: boolean }>(`select u.id::text as uid, (u.phone_verified_at is not null) as ok from businesses x left join users u on u.id = x.owner_user_id where x.id = $1`, [b.id])).rows[0];
     if (!o?.uid) return "Este negocio no tiene dueño todavía: invítalo a reclamarlo.";
-    if (o.uid === s.id) return "Eso no se manda a uno mismo.";
+    // 30 nov (0258 · LAUNCH 9b «Fusión 0256: lo que queda», (1)) · Ni a su propia persona (su cuenta, sus fusionadas en cadena o la cuenta en que terminó;
+    // antes, solo la misma cuenta). Guardián equipoNoActuaSobreSuPersona.
+    if (await esSuPersona(c, s.id, o.uid)) return E2("El dueño eres tú (tu cuenta o una que se juntó con la tuya): este mensaje no se manda a uno mismo.", "You’re the owner (your account or one merged with yours): this message isn’t sent to yourself.");
     if (canal === "sms" && !o.ok) return "El teléfono del dueño no está verificado: manda el mensaje por la app.";
     await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`msg-equipo:${s.id}`]);
     const h = (await c.query<{ n: number }>(`select count(*)::int as n from admin_messages where by_staff = $1 and at > now() - interval '1 hour'`, [s.id])).rows[0]!.n;

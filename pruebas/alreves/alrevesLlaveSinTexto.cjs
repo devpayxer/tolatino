@@ -14,6 +14,7 @@ const correr = () => {
 };
 const MSG = 'sondea una tabla por su llave convertida a texto';
 const MIG = 'packages/db/migrations/0252_llaves_desde_texto.sql', M255 = 'packages/db/migrations/0255_llaves_desde_texto_en_la_base.sql', M137 = 'packages/db/migrations/0137_analitica.sql';
+const MAA = require('../lib/ultima-fn.cjs').archivoUltimaFn('appeals_antes');
 // [archivo, texto bueno que se cambia, el defecto, mensaje que debe salir (null = el guardián NO debe fallar), qué es]
 const casos = [
   // La forma original, en cada familia de sitios: la cola, la auditoría, la línea de tiempo, el jsonb, los favoritos.
@@ -45,7 +46,8 @@ const casos = [
   ['apps/web/lib/admin-colas.ts', 'from users x where q.subject_kind = \'user\' and x.id = uuid_o_nulo(q.subject_id)', 'from users x where q.subject_kind = \'user\' and x.id::text = lower(q.subject_id)', MSG, 'Colas: x.id::text = lower(q.subject_id)'],
   // M5 (c): la base. Las funciones y vistas VIVAS (la última definición en las migraciones) se miran igual; la que otra posterior reemplaza, no.
   [M255, 'from com_posts p where p.id = entero_o_nulo(new.target_id))', 'from com_posts p where p.id::text = new.target_id)', MSG, 'base: content_reports_user_stats vuelve a recorrer com_posts en cada reporte'],
-  [M255, "join com_posts p on m.owner_kind = 'com_post' and p.id = entero_o_nulo(m.owner_id)", "join com_posts p on m.owner_kind = 'com_post' and p.id::text = m.owner_id", MSG, 'base: appeals_antes, la foto de la Comunidad (com_posts por texto)'],
+  // 30 nov (0258) · appeals_antes vive en la última migración que la define (pruebas/lib/ultima-fn.cjs): la rama de las fotos se rompe ahí.
+  [MAA, "join com_posts p on m.owner_kind = 'com_post' and p.id = entero_o_nulo(m.owner_id)", "join com_posts p on m.owner_kind = 'com_post' and p.id::text = m.owner_id", MSG, 'base: appeals_antes, la foto de la Comunidad (com_posts por texto)'],
   [M255, 'create or replace function content_reports_user_stats() returns trigger', 'create or replace function content_reports_user_stats_x() returns trigger', 'sondea una tabla por su llave convertida a texto («p.id::text = new.target_id», en función content_reports_user_stats()', 'base: sin la 0255, la viva vuelve a ser la de la 0159 (y se ve)'],
   [M255, 'create or replace function user_stats_refresh(uid uuid) returns void', 'create or replace function user_stats_refresh_x(uid uuid) returns void', 'user_stats_refresh cuenta los reportes de una persona con un «or»', 'base: sin la 0255, user_stats_refresh vuelve a recorrer content_reports (el «or» de la 0159)'],
   // M5 (b): la excepción casa con la condición que acota, en la misma consulta y unida con «and»; no con el trozo de texto.

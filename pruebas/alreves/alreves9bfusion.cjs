@@ -103,7 +103,7 @@ const casos = [
   [FP, F, "x.city_id, $1::uuid, 'coi',", "x.city_id, $1::uuid, 'otro',"],
   [FP, F, 'update reviews r set helpful_count = reviews_utiles(r.id)', 'update reviews r set helpful_count = r.helpful_count'],
   // aplicarSancion sin el candado o sin mirar la fusionada; una acción que no convierte su error; el historial por cuenta otra vez
-  [FP, AP, 'from users where id = $1::uuid for update`, [s.userId]', 'from users where id = $1::uuid`, [s.userId]'],
+  [FP, AP, 'from users where id = $1::uuid for update`, [s.userId, s.staffId]', 'from users where id = $1::uuid`, [s.userId, s.staffId]'],
   [FP, AP, '  if (u?.status === "merged") {', '  if (u?.status === "fusionada") {'],
   [FP, AC, '    return { sid, uid: q.subject_id };\n  }).catch(textoSiNoAplica);', '    return { sid, uid: q.subject_id };\n  });'],
   [FP, AU, "where x.target_kind = 'user' and x.target_id = any (sus_cuentas($1::uuid)) order by", "where x.target_kind = 'user' and x.target_id = $1::text order by"],

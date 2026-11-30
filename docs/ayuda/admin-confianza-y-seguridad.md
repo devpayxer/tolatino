@@ -3,7 +3,7 @@
 _Pantallas: **Confianza y seguridad** (`/admin/confianza`: Resumen · Catálogo de sanciones · Sancionados · Apelaciones · Fraude y bloqueos ·
 Privacidad), **Contenido › Auto-moderación** (`/admin/contenido?tab=auto`) y **Colas** (Reportes de contenido, Reportes de usuario, Mensajes
 reportados, Medios marcados, Apelaciones). Permisos: Colas pide colas:aprobar; Auto-moderación pide cont:editar; Confianza pide conf:ver; banear, solo
-un Admin. Versión: 7 nov 2026. Audiencia: equipo. Tema: equipo._
+un Admin. Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
 - **Resumen:** reportes abiertos, apelaciones, sanciones activas y fraude de 30 días; lo que espera en cada cola (con lo que va fuera de
@@ -53,11 +53,15 @@ un Admin. Versión: 7 nov 2026. Audiencia: equipo. Tema: equipo._
 - **Inmigración:** prioridad. Los avisos de operativos se permiten sin fotos de personas, placas ni direcciones; señalar el estatus de
   alguien se oculta.
 - **Una sanción a alguien del equipo:** no se aplica desde aquí (Sistema › Equipo).
+- **Algo sobre tu propia persona** (tu cuenta, una que To'Latino juntó con la tuya o la cuenta en que terminó la tuya): tu apelación, un reporte
+  sobre ti o la apelación de algo que ocultó o sancionó una cuenta tuya salen sin botones y con el candado; lo decide otra persona del equipo. Nadie
+  se sanciona a sí mismo por ningún camino.
 
 ## Preguntas frecuentes
 - **¿Puedo leer los mensajes de dos vecinos?** Solo con un reporte abierto de esa conversación, o el mensaje apelado mientras la apelación
   está abierta.
-- **¿Por qué no puedo decidir una apelación?** Porque tú ocultaste o sancionaste eso; la decide otra persona.
+- **¿Por qué no puedo decidir una apelación?** Porque tú (o una cuenta tuya que To'Latino juntó con la tuya) ocultaste o sancionaste eso, o
+  porque la apelación es tuya o de una cuenta tuya; la decide otra persona. Lo mismo con un reporte sobre ti.
 - **¿Se puede borrar una marca o una apelación?** No: son de solo inserción.
 
 ## Para El Compa
@@ -130,11 +134,15 @@ case** sends it to Queues › User reports.
 - **Immigration:** priority. Warnings about enforcement operations are allowed without photos of people, license plates or addresses;
   pointing out someone's status gets hidden.
 - **A sanction on someone on the team:** it is not applied from here (System › Team).
+- **Something about your own person** (your account, one To'Latino merged into yours or the account yours ended up in): your appeal, a report
+  about you or the appeal of something an account of yours hid or sanctioned show no buttons and a lock; another team member decides it. Nobody
+  sanctions themselves through any path.
 
 ### FAQ
 - **Can I read the messages between two neighbors?** Only with an open report on that conversation, or the appealed message while the appeal
   is open.
-- **Why can't I decide an appeal?** Because you hid or sanctioned that item; another person decides it.
+- **Why can't I decide an appeal?** Because you (or an account To'Latino merged into yours) hid or sanctioned that item, or because the appeal
+  is yours or from an account of yours; another person decides it. The same goes for a report about you.
 - **Can a flag or an appeal be deleted?** No: they are insert-only.
 
 ### For El Compa

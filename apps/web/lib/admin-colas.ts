@@ -13,6 +13,7 @@ import { MOTIVO, evidenciaDe } from "./disputas";
 import { telefonoBonito } from "./panel";
 import { TEMAS, type Tema } from "./soporte-comun";
 import { enteroONulo, uuidONulo } from "./llave-sql";
+import { esSuPersona } from "./su-persona";
 
 /* ADM-COLAS: lo que espera una decisión. El servidor decide qué ve cada persona: las colas de su rol (lib/colas.ts),
    la matriz (colas:ver) y sus ciudades (staff_members.cities; vacío = todas). La más vieja contra su plazo va primero. */
@@ -298,7 +299,9 @@ export async function caso(s: Staff, id: string) {
   if (q.queue === "rep" && (q.subject_kind === "com_post" || q.subject_kind === "com_comment")) {
     return { ...base, negocio: null, com: await (await import("./admin-confianza")).casoComunidad(q.subject_kind, q.subject_id) };
   }
-  if (q.queue === "repUsr") return { ...base, negocio: null, persona: await (await import("./admin-confianza")).casoPersona(q.subject_id), banea: s.role === "admin" };
+  // 30 nov (0258 · LAUNCH 9b «Fusión 0256: lo que queda», (1)) · «suya»: el reporte es sobre su propia persona (su cuenta, sus fusionadas en cadena o la cuenta
+  // en que terminó): sin botones y con el candado; lo decide otra persona del equipo (decidirRepUsr lo vuelve a exigir). Guardián equipoNoActuaSobreSuPersona.
+  if (q.queue === "repUsr") return { ...base, negocio: null, persona: await (await import("./admin-confianza")).casoPersona(q.subject_id), banea: s.role === "admin", suya: await esSuPersona(db(), s.id, q.subject_id) };
   // 6a · Eventos a revisar: el evento (o el cambio que espera) con todo lo que hace falta para decidir.
   if (q.queue === "evt") return { ...base, negocio, evt: await (await import("./evt-revision")).eventoAdmin(s, q.subject_id), puedeEvt: s.puede("evt", "aprobar") };
   // 6e · Organizadores que cancelan: sus cancelaciones del plazo (qué, cuándo, motivo, órdenes y lo devuelto, el costo de la tarjeta que
@@ -313,7 +316,10 @@ export async function caso(s: Staff, id: string) {
   if (q.queue === "evtpago") return { ...base, negocio, evtpago: await (await import("./evt-liquidacion")).casoLiquidacion(q.subject_id), puedeSoltar: s.puede("tx", "aprobar") };
   if (q.queue === "apel") {
     const ap = q.status === "open" ? await (await import("./apelaciones")).apelacionDeCaso(q.subject_id) : null;
-    return { ...base, negocio: null, apel: ap ? { ...ap, mia: ap.por === s.id } : null };
+    // 30 nov (0258) · Con toda su persona (su cuenta, sus fusionadas en cadena o la cuenta en que terminó): «mia», lo ocultó o sancionó ella; «suya», la
+    // apelación es de ella. Las dos, sin botones y con su candado (decidirApelacion y la base lo vuelven a exigir). Guardián equipoNoActuaSobreSuPersona.
+    const [mia, suya] = ap ? await Promise.all([esSuPersona(db(), s.id, ap.por), esSuPersona(db(), s.id, ap.uid)]) : [false, false];
+    return { ...base, negocio: null, apel: ap ? { ...ap, mia, suya } : null };
   }
   if (q.queue === "medios" && q.subject_kind === "business_video") {
     // C-001 · El video de presentación: se ve con controles; aprobar o no aprobar con motivo.

@@ -4463,7 +4463,8 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       propia cuenta» (`acciones-usuarios.ts`, `acciones-confianza.ts`) comparan la misma cuenta. Una cuenta del equipo no se fusiona (fusionar lo rechaza):
       solo alcanza a quien entró al equipo DESPUÉS de que le juntaran una cuenta. Sancionar a su fusionada ya falla (`aplicarSancion`); los puntos, las
       monedas y el rango de una fusionada no llegan a la cuenta que queda (no se mueven); la apelación de una fusionada (de algo oculto antes de juntarlas)
-      sí la podría decidir. Decidir si se cierran con `cuenta_que_queda` (base y app). (2) **Lo que ya estaba (revisión de la 0256)**: la 0256 no limpia las
+      sí la podría decidir. Decidir si se cierran con `cuenta_que_queda` (base y app). _(1) hecho (30 nov, Opus, 0258; abajo «Fusión 0258: lo que queda»):_
+      cerrados con `cuenta_que_queda` en la base y la app (DECISIÓN TOMADA en REVISION). (2) **Lo que ya estaba (revisión de la 0256)**: la 0256 no limpia las
       filas que dejaron las fusiones de antes: la cuenta que queda siguiendo a su fusionada (H siguiendo a G; 0244: «salvo la que queda misma»), la mejor
       respuesta de G en una pregunta de H marcada antes de juntarlas, y el bloqueo que una fusión anterior copió entre dos cuentas que después se juntaron
       (G bloqueó a D, G se fusionó en H y el bloqueo pasó a H → D; después D en H). Siguen ahí (nada se borra; la base solo rechaza lo nuevo). Hoy solo hay
@@ -4481,10 +4482,35 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       revierte en la persona del autor de la respuesta anterior y después suma en el autor nuevo, sin orden entre las dos personas: dos cambios cruzados en
       publicaciones distintas (A → B en una y B → A en otra, a la vez) pueden tomar `pts:<A>` y `pts:<B>` en orden contrario; Postgres corta uno con error
       de interbloqueo (no queda nada a medias, pero esa persona ve un error). Arreglo posible: tomar los candados de las dos personas en orden de id antes
-      de revertir y sumar. _Hecho en la misma revisión:_ la copia de los bloqueos y silencios de la fusión (`fusionar.ts`) ya no pasa a la que queda los
+      de revertir y sumar. _(6) hecho (30 nov, Opus, 0258): `pts_candados_personas` en orden de id antes de revertir y sumar; probado con dos conexiones
+      (equipo9b, sección 3; con el `puntos.ts` de antes cae con 40P01)._ _Hecho en la misma revisión:_ la copia de los bloqueos y silencios de la fusión (`fusionar.ts`) ya no pasa a la que queda los
       que había con el resto de la persona (la otra punta que termina en la que se va o en la que queda: D silenció a E o bloqueó a G, o G bloqueó a D);
       antes la que queda terminaba bloqueando a su propia fusionada sin pasar por `suOtraCuenta`. Guardián `fusionSigueALaPersona`, fusion9b (2b) y su al
       revés en `alreves9bfusion`.
+- [ ] **→ 9b** · **Fusión 0258: lo que queda (30 nov, Opus; sube sin esto):** hecho en la 0258 (la DECISIÓN TOMADA de REVISION): nadie del equipo actúa
+      sobre su propia persona (su cuenta, sus fusionadas en cadena y la cuenta en que terminó; `lib/su-persona.ts › esSuPersona` y `cuenta_que_queda` en la
+      base): Usuarios 360° entero (`hacer()`: toda acción, con su pantalla sin permisos y el aviso arriba), pedir una fusión hacia su cuenta, los ajustes de
+      puntos, monedas y rango y la Tabla (`acciones-gam.ts`; base: `pts_ajustar`, `mon_ajustar`, `pts_piso`, `tabla_excluir`), las apelaciones
+      (`decidirApelacion` y `appeals_antes`: de su persona y de lo que ocultó o sancionó su persona), los reportes de usuario (`decidirRepUsr`: también
+      «Sin acción»), toda sanción (`aplicarSancion`) y el mensaje al dueño de su negocio. Guardián `equipoNoActuaSobreSuPersona` (al revés
+      `alrevesEquipoPersona`), prueba `equipo9b`. Y los candados de «Me sirvió» en orden (punto (6) de arriba). Queda: (1) **Moderar lo suyo** (otra clase,
+      sin regla antes ni ahora): un caso de Colas sobre CONTENIDO de su persona (su publicación o comentario reportado, `decidirRepCom` «Ocultar» / «Se
+      queda»; su foto, `decidirFotoCom` y `decidirMedios`; su reseña reportada, `decidirRep`; su mensaje reportado, `chatOcultarMensaje` / `decidirChat`;
+      Contenido › ocultar, fijar, cerrar comentarios o mover de ciudad lo suyo, `acciones-comunidad.ts` y `acciones-contenido.ts`) lo puede decidir ella
+      (si pide sanción, `aplicarSancion` la rechaza y no se guarda nada). Decidir si «nadie modera lo suyo» y, si sí, cerrarlo igual (unos 12 sitios, con
+      su pantalla). (2) **Sistema › Equipo** (fuera de esta clase, visto al revisarla): `agregarMiembro` con el teléfono propio cambia el rol de quien lo
+      usa (on conflict do update); solo lo puede `sys:editar` (que ya cambia los permisos de cada rol), pero un Admin podría bajarse o un Ciudad con
+      `sys:editar` subirse. `restablecerDosPasos` y `quitarMiembro` comparan la misma cuenta: una cuenta del equipo no se fusiona y una fusionada no
+      entra, así que no se alcanza con otra cuenta. (3) **Las sanciones de un NEGOCIO** suyo (`decidirEstafa` «Sanción», `decidirVivienda` «Advertir»)
+      no miran a la persona del dueño: es la clase «lo de su negocio», no la de su persona. (4) **Durante el despliegue**, la app anterior contra la
+      0258: decidir la apelación de su otra cuenta sale como «Tú ocultaste o sancionaste esto…», un ajuste como «No se pudo ajustar.», el rango como «No
+      se pudo cambiar el rango.» y la Tabla como «No se pudo cambiar.» (nada se guarda); y sin `pts_candados_personas`, el choque de «Me sirvió» sigue
+      posible en esa ventana. (5) `lib/tabla.ts › excluir` dice «No se pudo cambiar.» si la base rechaza por su persona (solo con una fusión en medio:
+      `gamExcluir` lo dice antes con su mensaje). (6) **Medir** en el CI `equipo9b` y `alrevesEquipoPersona` (aquí: `alrevesEquipoPersona` 154 s con 42
+      casos) y regenerar `pruebas/reparto.json` y `pruebas/reparto-alreves.json` con lo medido (no se editan a mano). (7) Con el `puntos.ts` de antes,
+      la segunda transacción ya esperaba una FILA de la primera («transactionid») antes de sumar: los puntos de dos personas en la misma ciudad y mes tocan filas
+      compartidas (el histograma de la Tabla, `monthly_board_hist`: una fila por ciudad, mes, pestaña y valor); hoy lo ordenan los candados de persona, pero cualquier camino nuevo que toque los puntos de dos personas tiene que
+      tomar `pts_candados_personas` primero.
 - [ ] **→ 9b** · **huerf9b salió 42/56 dos veces seguidas sin que se reprodujera (29 nov, Opus, al cerrar la 0254):** en la base propia del encargo,
       justo después de reconstruir el servidor y correr datos9d (18:29 UTC), las vueltas 1 y 2 de la sección 2 no abrieron su pasada (la última pasada
       que leyó la prueba era la de datos9d: «null…; 3 revisadas») y fallaron 14 comprobaciones encadenadas. Después, 56/56 cuatro veces: con el código de

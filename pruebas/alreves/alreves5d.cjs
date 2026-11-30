@@ -2,7 +2,9 @@
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const fs = require('fs'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
-const MO = 'apps/web/lib/moderacion.ts', AP = 'apps/web/lib/apelaciones.ts', M = 'packages/db/migrations/0100_moderacion_apelaciones.sql', MV = 'packages/db/migrations/0255_llaves_desde_texto_en_la_base.sql', AC = 'apps/web/app/admin/acciones-comunidad.ts';
+// 30 nov (0258) · MV: el archivo de la ÚLTIMA appeals_antes (pruebas/lib/ultima-fn.cjs), la que mira el guardián; ya no una migración fija.
+const MV = require('../lib/ultima-fn.cjs').archivoUltimaFn('appeals_antes');
+const MO = 'apps/web/lib/moderacion.ts', AP = 'apps/web/lib/apelaciones.ts', M = 'packages/db/migrations/0100_moderacion_apelaciones.sql', AC = 'apps/web/app/admin/acciones-comunidad.ts';
 const ACO = 'apps/web/app/admin/acciones-colas.ts', ACF = 'apps/web/app/admin/acciones-confianza.ts', AU = 'apps/web/app/admin/acciones-usuarios.ts', ADM = 'apps/web/lib/admin-dm.ts';
 const casos = [
   // ocultarAvisaYApela: cada camino que oculta o sanciona avisa con motivo y apelación.
@@ -17,10 +19,10 @@ const casos = [
   ['ocultarAvisaYApela', AP, '{ href: RUTA_AVISO(k, id), ref: [k, id], sinSms: true }', '{ href: "/comunidad", ref: [k, id], sinSms: true }'],
   // apelacionOtraPersona: la base y la app impiden que decida quien sancionó.
   // 29 nov (0255): lo del disparador se mira en su definición viva (la última appeals_antes), no en la de la 0100.
-  ['apelacionOtraPersona', MV, "    if old.sanctioned_by is not null and new.decided_by = old.sanctioned_by then raise exception 'la apelación la decide otra persona, no quien sancionó'; end if;\n", ''],
+  ['apelacionOtraPersona', MV, "    if old.sanctioned_by is not null and cuenta_que_queda(new.decided_by) = cuenta_que_queda(old.sanctioned_by) then raise exception 'la apelación la decide otra persona, no quien sancionó'; end if;\n", ''],
   ['apelacionOtraPersona', M, '  check (decided_by is null or sanctioned_by is null or decided_by <> sanctioned_by),\n', ''],
   ['apelacionOtraPersona', MV, '  new.sanctioned_by := x.por;', '  new.sanctioned_by := coalesce(new.sanctioned_by, x.por);'],
-  ['apelacionOtraPersona', AP, '  if (a.por === staffId) return { err: "Tú ocultaste o sancionaste esto: la apelación la decide otra persona del equipo." };\n', ''],
+  ['apelacionOtraPersona', AP, '  if (a.por_suya) return { err: E2("Tú ocultaste o sancionaste esto: la apelación la decide otra persona del equipo.", "You hid or sanctioned this: another team member decides the appeal.") };\n', ''],
   ['apelacionOtraPersona', ACF, 'import type { ResAdm } from "./acciones-colas";', 'import type { ResAdm } from "./acciones-colas";\nexport async function forzar(id: string) { const s = await quien(); if (!s) return; await tx((c) => c.query(`update appeals set status = \'lifted\', decided_by = $2 where id = $1`, [id, s.id])); }'],
   // libroSoloInsercion
   ['libroSoloInsercion', M, 'create trigger mod_flags_no_cambia before update or delete on mod_flags for each row execute function mod_flags_inmutable();', ''],

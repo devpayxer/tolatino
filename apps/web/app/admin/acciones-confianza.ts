@@ -17,6 +17,9 @@ import { LIMITES, PARAMS, REGLAS, TIPOS_TERMINO, type Limite, type ReglaKey } fr
 import { ORDEN_SANCIONES, SANCIONES, type Sancion } from "@/lib/sanciones";
 import type { ResAdm } from "./acciones-colas";
 import { uuidONulo } from "@/lib/llave-sql";
+import { esSuPersona } from "@/lib/su-persona";
+import { idioma } from "@/lib/idioma";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const motivoOk = (m: unknown) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 500) : "");
@@ -47,6 +50,7 @@ export async function decidirRepCom(id: string, accion: "ocultar" | "mantener", 
   if (!m) return no("Escribe el motivo.");
   const sk = accion === "ocultar" ? sancionValida(sancion, s) : null;
   if (typeof sk === "string" && !ORDEN_SANCIONES.includes(sk as Sancion)) return no(sk);
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b); // 30 nov (0258) · los mensajes de su propia persona, en su idioma
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id, "rep");
     if (typeof q === "string") return q;
@@ -63,7 +67,7 @@ export async function decidirRepCom(id: string, accion: "ocultar" | "mantener", 
       await c.query(`update ${tabla} set status = 'hidden', hidden_by = 'admin', hidden_staff_id = $2, hidden_reason = $3, hidden_at = now() where id = $1::bigint`, [q.subject_id, s.id, m]);
       if (sk) {
         if (x.staff) return "El autor es del equipo de To’Latino: sanciónalo desde Sistema › Equipo.";
-        sid = await aplicarSancion(c, { userId: x.autor, ciudad: x.ciudad, kind: sk as Sancion, motivo: m, staffId: s.id, ref: [q.subject_kind, q.subject_id] });
+        sid = await aplicarSancion(c, { userId: x.autor, ciudad: x.ciudad, kind: sk as Sancion, motivo: m, staffId: s.id, ref: [q.subject_kind, q.subject_id], E2 });
       }
     } else if (x.status === "hidden" && x.hidden_by === "auto") {
       await c.query(`update ${tabla} set status = 'visible', hidden_by = null, hidden_staff_id = null, hidden_reason = null, hidden_at = null where id = $1::bigint`, [q.subject_id]);
@@ -96,18 +100,21 @@ export async function decidirRepUsr(id: string, accion: "sin_accion" | "sanciona
   if (!m) return no("Escribe el motivo.");
   const sk = accion === "sancionar" ? sancionValida(sancion, s) : null;
   if (accion === "sancionar" && (!sk || !ORDEN_SANCIONES.includes(sk as Sancion))) return no(typeof sk === "string" ? sk : "Elige la sanción.");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b); // 30 nov (0258) · los mensajes de su propia persona, en su idioma
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id, "repUsr");
     if (typeof q === "string") return q;
+    // 30 nov (0258 · LAUNCH 9b «Fusión 0256: lo que queda», (1)) · Un reporte sobre su propia persona (su cuenta, sus fusionadas en cadena o la cuenta en
+    // que terminó) lo decide otra persona del equipo: ni «Sin acción» ni «Sancionar» (antes solo sancionar, y solo la misma cuenta). Guardián equipoNoActuaSobreSuPersona.
+    if (await esSuPersona(c, s.id, q.subject_id)) return E2("Es un reporte sobre ti (tu cuenta o una que se juntó con la tuya): lo decide otra persona del equipo.", "It’s a report about you (your account or one merged with yours): another team member decides it.");
     const u = (await c.query<{ ciudad: string | null; staff: boolean; estado: string }>(
       `select u.home_city_id as ciudad, exists (select 1 from staff_members m where m.user_id = u.id and m.status = 'active') as staff, cuenta_estado(u.status, u.status_until) as estado from users u where u.id = $1::uuid for update`, [uuidONulo(q.subject_id)])).rows[0];
     if (!u) return "Esa persona ya no existe.";
     let sid: string | null = null;
     if (accion === "sancionar") {
-      if (q.subject_id === s.id) return "No puedes sancionar tu propia cuenta.";
       if (u.staff) return "Es del equipo de To’Latino: quítale el rol en Sistema › Equipo antes.";
       if (u.estado === "banned") return "La cuenta ya está baneada.";
-      sid = await aplicarSancion(c, { userId: q.subject_id, ciudad: u.ciudad, kind: sk as Sancion, motivo: m, staffId: s.id, ref: ["user", q.subject_id] });
+      sid = await aplicarSancion(c, { userId: q.subject_id, ciudad: u.ciudad, kind: sk as Sancion, motivo: m, staffId: s.id, ref: ["user", q.subject_id], E2 });
     }
     await c.query(`update content_reports set status = $2, decided_by = $3, decided_at = now() where target_kind = 'user' and target_id = $1 and status = 'open'`, [q.subject_id, accion === "sancionar" ? "actioned" : "dismissed", s.id]);
     await cerrar(c, q, s, accion, m);
@@ -160,16 +167,23 @@ export async function decidirApel(id: string, accion: "lifted" | "upheld", motiv
   if (!s) return no("Tu rol solo puede ver esta cola.");
   const m = motivoOk(motivo);
   if (!m) return no("Escribe el motivo: la persona lo recibe.");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b); // 30 nov (0258) · los mensajes de su propia persona, en su idioma
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id, "apel");
     if (typeof q === "string") return q;
-    const d = await decidirApelacion(c, s.id, q.subject_id, accion, m);
+    const d = await decidirApelacion(c, s.id, q.subject_id, accion, m, E2);
     if (d.err || !d.a) return d.err ?? "Esa apelación no existe.";
     await cerrar(c, q, s, accion, m);
     await auditar(c, { actor: s.id, action: accion === "lifted" ? "apelacion.levantar" : "apelacion.mantener", targetKind: "appeal", targetId: d.a.numero, city: d.a.ciudad,
       before: { apelacion: "abierta", que: d.a.k }, after: { apelacion: accion === "lifted" ? "levantada" : "se mantiene", ref: { [d.a.k]: d.a.tid } }, reason: m });
     return d.a;
-  }).catch((e) => { if (/otra persona|propia apelación/.test(String(e?.message))) return "Tú ocultaste o sancionaste esto: la apelación la decide otra persona del equipo."; if (/almacenamiento|revisión:|ECONN|timeout/i.test(String(e?.message))) return "No se pudo mover la foto en el almacén de fotos. No cambió nada: prueba otra vez en un momento."; throw e; });
+  }).catch((e) => {
+    // 30 nov (0258) · La base (appeals_antes) con toda la persona: cada regla con su mensaje (antes, «su propia apelación» salía como «Tú ocultaste…»).
+    if (/propia apelación/.test(String(e?.message))) return E2("Es tu apelación (de tu cuenta o de una que se juntó con la tuya): la decide otra persona del equipo.", "It’s your appeal (from your account or one merged with yours): another team member decides it.");
+    if (/otra persona/.test(String(e?.message))) return E2("Tú ocultaste o sancionaste esto: la apelación la decide otra persona del equipo.", "You hid or sanctioned this: another team member decides the appeal.");
+    if (/almacenamiento|revisión:|ECONN|timeout/i.test(String(e?.message))) return "No se pudo mover la foto en el almacén de fotos. No cambió nada: prueba otra vez en un momento.";
+    throw e;
+  });
   if (typeof r === "string") return no(r);
   await avisarDecision(r, accion, m);
   listo();

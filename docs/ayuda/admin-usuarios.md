@@ -1,7 +1,7 @@
 # Super Admin: Usuarios · Super Admin: Users
 
 _Pantallas: ADM-USR (`/admin/usuarios` y `/admin/usuarios/{id}`), teléfono y escritorio. Para el equipo de To'Latino (y El Compa como copiloto del
-equipo). Versión: 19 nov 2026. Audiencia: equipo. Tema: equipo._
+equipo). Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
 - **Lista:** todas las cuentas de tus ciudades (Mi ciudad de la persona; una cuenta sin ciudad solo la ve quien
@@ -59,8 +59,10 @@ equipo). Versión: 19 nov 2026. Audiencia: equipo. Tema: equipo._
 | Borrar datos | usr · editar | Entra a Cambios sensibles. **Otra persona** lo aplica: la cuenta no puede entrar y tiene 30 días de gracia; un Admin la puede restaurar. |
 | Exportar sus datos | usr · exportar | Descarga el archivo (el enlace sirve una vez, 10 minutos, solo para quien lo armó). Queda en la auditoría y en «Sus archivos». |
 
-Nadie se sanciona ni se borra a sí mismo, y a alguien del equipo de To'Latino primero se le quita el rol (Sistema ›
-Equipo). Toda acción pide motivo y queda en la auditoría. Nada se borra: estados.
+Nadie del equipo hace nada aquí sobre su propia persona: su cuenta, una cuenta que To'Latino juntó con la suya (también en cadena) o la cuenta en
+que terminó la suya. En esas no sale ninguna acción y arriba dice «Es tu cuenta, o una que se juntó con la tuya: desde aquí no cambias nada de ella.
+Lo hace otra persona del equipo; lo tuyo, en Mi cuenta.»; si se intenta igual, el servidor lo rechaza con ese mensaje y no se guarda nada. Pedir
+una fusión hacia tu propia cuenta tampoco se puede. A alguien del equipo de To'Latino primero se le quita el rol (Sistema › Equipo). Toda acción pide motivo y queda en la auditoría. Nada se borra: estados.
 
 ## Preguntas frecuentes
 **¿Le llega un SMS cuando lo sancionan?** No: los avisos de moderación no salen por SMS. Lo ve en la campana y en Mi cuenta ›
@@ -170,7 +172,10 @@ Solo lectura ve las cifras. Si el texto ya se borró por la retención, la fila 
 | Delete data | usr · edit | It enters Sensitive changes. **Another person** applies it: the account cannot sign in and has a 30-day grace period; an Admin can restore it. |
 | Export their data | usr · export | Downloads the file (the link works once, for 10 minutes, only for whoever built it). It is logged in the audit and in "Their files". |
 
-Nobody sanctions or deletes themselves, and a To'Latino team member first has the role removed (System › Team). Every action asks for a reason and
+No team member does anything here to their own person: their account, an account To'Latino merged into theirs (also in a chain) or the account
+theirs ended up in. Those show no actions, and at the top it says «It’s your account, or one merged with yours: you can’t change anything on it from
+here. Another team member does it; your own, in My account.»; if someone tries anyway, the server rejects it with that message and nothing is saved.
+Requesting a merge into your own account isn't possible either. A To'Latino team member first has the role removed (System › Team). Every action asks for a reason and
 is logged in the audit. Nothing is deleted: statuses.
 
 ### FAQ

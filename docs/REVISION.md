@@ -6791,3 +6791,20 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   ver en pantalla. Si un vecino votaba una publicación de una cuenta, el equipo la juntaba con otra (la publicación pasaba a la que queda) y el vecino
   quitaba su voto, los puntos no se restaban a nadie: se buscaban en la cuenta que queda y estaban en la juntada. Ahora se buscan en las cuentas de toda
   la persona y se restan una vez, en la que los recibió. Lo mismo al cambiar «Me sirvió» a otra respuesta.
+- **DECISIÓN TOMADA (la puedes cambiar) · Nadie del equipo actúa sobre su propia persona, tampoco sobre una cuenta suya que To'Latino juntó con otra (30 nov,
+  hecho por Opus):** las reglas de «lo propio» del equipo miraban solo la misma cuenta: alguien que entró al equipo después de que le juntaran dos cuentas
+  podía decidir la apelación de su otra cuenta, ajustarle puntos, monedas o rango, sacarla o volverla a meter en la Tabla del Barrio o decidir un reporte
+  sobre ella. Elegí cerrarlo en todos los sitios: ningún miembro del equipo actúa sobre su cuenta, sobre las cuentas que se juntaron con ella (en cadena) ni
+  sobre la cuenta en que terminó la suya. En Usuarios 360° de una cuenta tuya (la tuya o una juntada) no sale ninguna acción y arriba dice «Es tu cuenta, o
+  una que se juntó con la tuya: desde aquí no cambias nada de ella. Lo hace otra persona del equipo; lo tuyo, en Mi cuenta.»; en Colas, tu apelación y un
+  reporte sobre ti salen sin botones, con «Es tu apelación (de tu cuenta o de una que se juntó con la tuya): la decide otra persona del equipo.» y «Es un
+  reporte sobre ti (tu cuenta o una que se juntó con la tuya): lo decide otra persona del equipo.». Los ajustes dicen «Nadie ajusta sus propios puntos (ni
+  los de una cuenta que se juntó con la suya).» (igual con monedas, rango y la Tabla), y el mensaje al dueño de tu propio negocio, «El dueño eres tú…».
+  Todo en español e inglés; la base lo vuelve a exigir donde ya tenía la regla. Dos cosas que cambian algo de antes: un reporte sobre ti ya no lo puedes
+  cerrar con «Sin acción» (antes solo no podías sancionarte), y la Tabla del Barrio no tenía regla (ahora nadie se saca ni se mete a sí mismo). **La
+  alternativa:** dejarlo como estaba (solo la misma cuenta). **Qué mirar (teléfono y computadora):** las capturas eq9b-u360-fusionada, eq9b-u360-propia,
+  eq9b-apel-fusionada y eq9b-repusr-fusionada, en 390 y 1360. Solo pasa con alguien del equipo que tenía cuentas juntadas. Ayuda al día (ES/EN):
+  admin-usuarios, admin-gamificacion y admin-confianza-y-seguridad.
+- **Puntos: dos «Me sirvió» cambiados a la vez ya no chocan (30 nov, hecho por Opus):** nada que ver en pantalla. Si en una pregunta la mejor respuesta
+  pasaba de Ana a Beto y, en el mismo instante, en otra pasaba de Beto a Ana, la base cortaba uno de los dos con un error (la persona veía un error y tenía
+  que volver a tocar). Ahora se esperan uno al otro y los dos se guardan. Probado con dos conexiones a la vez (con lo de antes, uno de los dos caía).
