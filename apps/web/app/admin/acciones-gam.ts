@@ -33,6 +33,7 @@ const enSusCiudades = (s: { cities: string[] }, ciudad: string | null) => !s.cit
 
 /* Rangos · renombrar ES/EN (la Comunidad lo muestra al instante). */
 export async function gamRenombrar(nivel: number, es: string, en: string, motivo: string): Promise<ResAdm> {
+  const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien(); if (!s) return no("Tu rol no edita rangos.");
   const m = motivoOk(motivo), a = String(es ?? "").replace(/\s+/g, " ").trim().slice(0, 30), b = String(en ?? "").replace(/\s+/g, " ").trim().slice(0, 30) || a;
   if (!Number.isInteger(nivel) || nivel < 1 || nivel > 10) return no("Ese rango no existe.");
@@ -48,7 +49,7 @@ export async function gamRenombrar(nivel: number, es: string, en: string, motivo
   });
   if (r) return no(r);
   olvidarRangos(); listo();
-  return { ok: true, mensaje: "Listo. La Comunidad ya lo muestra." };
+  return { ok: true, mensaje: E2("Listo. La Comunidad ya lo muestra.", "Done. Community now shows it.") };
 }
 
 /* 9n-7 · Rangos · lo que pide un rango (LAUNCH «5f · Condiciones de los rangos editables»): los puntos mínimos y el número de su condición
@@ -56,6 +57,7 @@ export async function gamRenombrar(nivel: number, es: string, en: string, motivo
    nuevo (reqDeCond). Los puntos mínimos quedan entre los del rango de abajo y los del de arriba (el orden de los rangos no se rompe). Cuenta
    desde ahora: el rango solo sube, así que quien ya lo tiene lo conserva. Recluta (1), Coronel (9) y General (10) no se editan aquí. */
 export async function gamCondicion(nivel: number, puntos: string, n: string, dias: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien(); if (!s) return no("Tu rol no edita rangos.");
   const m = motivoOk(motivo), p = Number(String(puntos ?? "").replace(/[^\d]/g, "")), k = Number(String(n ?? "").replace(/[^\d]/g, "")), d = Number(String(dias ?? "").replace(/[^\d]/g, ""));
   if (!Number.isInteger(nivel) || nivel < 2 || nivel > 8) return no("Lo que pide ese rango no se cambia aquí.");
@@ -81,11 +83,12 @@ export async function gamCondicion(nivel: number, puntos: string, n: string, dia
   });
   if (r) return no(r);
   olvidarRangos(); listo();
-  return { ok: true, mensaje: "Listo. Cuenta desde ahora; quien ya tiene el rango lo conserva." };
+  return { ok: true, mensaje: E2("Listo. Cuenta desde ahora; quien ya tiene el rango lo conserva.", "Done. It counts from now on; anyone who already has the rank keeps it.") };
 }
 
 /* Puntos · el valor de una regla (0–100) o apagarla. */
 export async function gamRegla(key: string, puntos: string, on: boolean, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien(); if (!s) return no("Tu rol no edita puntos.");
   const m = motivoOk(motivo), v = Number(String(puntos ?? "").replace(/[^\d]/g, ""));
   if (!m) return no("Escribe el motivo.");
@@ -100,11 +103,12 @@ export async function gamRegla(key: string, puntos: string, on: boolean, motivo:
   });
   if (r) return no(r);
   listo();
-  return { ok: true, mensaje: "Listo. Cuenta desde ahora; lo ya ganado no cambia." };
+  return { ok: true, mensaje: E2("Listo. Cuenta desde ahora; lo ya ganado no cambia.", "Done. It counts from now on; what was already earned does not change.") };
 }
 
 /* Puntos · el tope del día (50 · 100 · 150 · 200). */
 export async function gamTope(v: number, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien(); if (!s) return no("Tu rol no edita puntos.");
   const m = motivoOk(motivo);
   if (![50, 100, 150, 200].includes(Number(v))) return no("Elige 50, 100, 150 o 200.");
@@ -113,7 +117,7 @@ export async function gamTope(v: number, motivo: string): Promise<ResAdm> {
   const r = await cambiarConfig(s.id, "pts_tope_dia", Number(v), m);
   if (!r.ok) return no(r.msg);
   listo();
-  return { ok: true, mensaje: "Listo. El tope nuevo cuenta desde ahora." };
+  return { ok: true, mensaje: E2("Listo. El tope nuevo cuenta desde ahora.", "Done. The new cap counts from now on.") };
 }
 
 /* Tabla del Barrio · excluir (o volver a incluir) con motivo; la persona recibe el aviso. */
@@ -128,11 +132,12 @@ export async function gamExcluir(ciudad: string, mes: string, uid: string, fuera
   const r = await excluir(s.id, ciudad, mes, uid, !!fuera, m);
   if (!r.ok) return no(r.mensaje);
   listo();
-  return { ok: true, mensaje: fuera ? "Excluido de la tabla de ese mes. Le avisamos el motivo." : "Vuelve a la tabla." };
+  return { ok: true, mensaje: fuera ? E2("Excluido de la tabla de ese mes. Le avisamos el motivo.", "Excluded from that month's table. We tell them the reason.") : E2("Vuelve a la tabla.", "Back on the table.") };
 }
 
 /* Tabla del Barrio · «Cerrar el mes» (solo Admin): los 4 pasos; no se deshace. */
 export async function gamCerrarMes(ciudad: string, mes: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien(); if (!s || s.role !== "admin") return no("Solo un Admin cierra el mes.");
   const m = motivoOk(motivo);
   if (!m) return no("Escribe el motivo.");
@@ -140,7 +145,7 @@ export async function gamCerrarMes(ciudad: string, mes: string, motivo: string):
   const r = await cerrarMes(ciudad, String(mes), s.id, m);
   if (!r.ok) return no(r.mensaje);
   listo();
-  return { ok: true, mensaje: `Mes cerrado. Avisamos a ${r.top.length === 1 ? "la persona" : `los ${r.top.length}`} del podio.` };
+  return { ok: true, mensaje: E2(`Mes cerrado. Avisamos a ${r.top.length === 1 ? "la persona" : `los ${r.top.length}`} del podio.`, `Month closed. We notified ${r.top.length === 1 ? "the person" : `the ${r.top.length}`} on the podium.`) };
 }
 
 /* Usuarios 360° › Comunidad › Puntos · ajustar ± con motivo y tope por rol. La persona ve el ajuste y el motivo. */
@@ -167,7 +172,7 @@ export async function usrAjustarPuntos(uid: string, signo: string | null, cantid
   await avisar(uid, "gam_ajuste", { delta: d > 0 ? `+${d}` : `−${-d}`, motivo: m.slice(0, 160) }, { href: "/comunidad/rango", ref: ["gam_ajuste", `${uid}:${Date.now()}`], sinSms: true });
   await recalcularRango(uid).catch(() => undefined);
   listo();
-  return { ok: true, mensaje: "Aplicado. La persona ve el ajuste y el motivo." };
+  return { ok: true, mensaje: E2("Aplicado. La persona ve el ajuste y el motivo.", "Applied. The person sees the adjustment and the reason.") };
 }
 
 /* Usuarios 360° › Comunidad › Puntos · el piso del rango (solo Admin): Coronel (9) por invitación, o bajar por fraude. Con motivo y aviso. */
@@ -191,12 +196,13 @@ export async function usrPisoRango(uid: string, nivel: string | null, motivo: st
   const R = (await rangos()).find((x) => x.n === r);
   await avisarMuchos([uid], "gam_rango_equipo", { es: { rango: R?.name.es ?? String(r), motivo: m.slice(0, 160) }, en: { rango: R?.name.en ?? String(r), motivo: m.slice(0, 160) } }, { href: "/comunidad/rango", ref: ["gam_rango_equipo", `${uid}:${Date.now()}`] });
   listo();
-  return { ok: true, mensaje: "Listo. La persona ve su rango nuevo y el motivo." };
+  return { ok: true, mensaje: E2("Listo. La persona ve su rango nuevo y el motivo.", "Done. The person sees their new rank and the reason.") };
 }
 
 /* ── 5g · Monedas ── */
 /* Las reglas de ganancia (bienvenida y premio del mes): el valor (0–1,000) o apagarla. Cuenta desde ahora; lo ya acreditado no cambia. */
 export async function gamMonedaRegla(key: string, valor: string, on: boolean, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await quien(); if (!s) return no("Tu rol no edita monedas.");
   const m = motivoOk(motivo), v = Number(String(valor ?? "").replace(/[^\d]/g, ""));
   if (!m) return no("Escribe el motivo.");
@@ -211,7 +217,7 @@ export async function gamMonedaRegla(key: string, valor: string, on: boolean, mo
   });
   if (r) return no(r);
   listo();
-  return { ok: true, mensaje: "Listo. Cuenta desde ahora; lo ya acreditado no cambia." };
+  return { ok: true, mensaje: E2("Listo. Cuenta desde ahora; lo ya acreditado no cambia.", "Done. It counts from now on; what was already credited does not change.") };
 }
 
 /* Tope de un ajuste de monedas por rol (prototipo coinAdj: 500): Admin hasta 1,000. */
@@ -239,7 +245,7 @@ export async function usrAjustarMonedas(uid: string, signo: string | null, canti
   if (r) return no(r);
   await avisar(uid, "gam_monedas_ajuste", { delta: d > 0 ? `+${d}` : `−${-d}`, motivo: m.slice(0, 160) }, { href: "/comunidad/monedas", ref: ["gam_monedas_ajuste", `${uid}:${Date.now()}`], sinSms: true });
   listo();
-  return { ok: true, mensaje: "Aplicado. La persona ve el ajuste y el motivo." };
+  return { ok: true, mensaje: E2("Aplicado. La persona ve el ajuste y el motivo.", "Applied. The person sees the adjustment and the reason.") };
 }
 
 /* ── 5g · Cupones ── */
@@ -273,7 +279,7 @@ export async function gamCuponAprobar(id: string, costo: string, motivo: string)
   if (typeof r === "string") return no(r);
   await avisarNegocio(r.bid, "biz_cupon_ok", { cupon: r.title, costo: v }, { href: `/panel/${r.bid}/pagina/cup`, ref: ["coupon", id] });
   listo();
-  return { ok: true, mensaje: `Aprobado a ${v} monedas. Ya sale en la Comunidad; avisamos al negocio.` };
+  return { ok: true, mensaje: E2(`Aprobado a ${v} monedas. Ya sale en la Comunidad; avisamos al negocio.`, `Approved at ${v} coins. It now shows in Community; we notify the business.`) };
 }
 
 /* Rechazar uno por aprobar (termina con motivo; el negocio recibe el aviso). */
@@ -296,7 +302,7 @@ export async function gamCuponRechazar(id: string, motivo: string): Promise<ResA
   if (typeof r === "string") return no(r);
   await avisarNegocio(r.bid, "biz_cupon_no", { cupon: r.title, motivo: m.slice(0, 160) }, { href: `/panel/${r.bid}/pagina/cup`, ref: ["coupon", id] });
   listo();
-  return { ok: true, mensaje: "No sale. Le avisamos al negocio el motivo." };
+  return { ok: true, mensaje: E2("No sale. Le avisamos al negocio el motivo.", "It does not show. We tell the business the reason.") };
 }
 
 /* Cambiar el costo (de aquí en adelante; los códigos ya canjeados guardan lo que costaron). */
@@ -320,7 +326,7 @@ export async function gamCuponCosto(id: string, costo: string, motivo: string): 
   });
   if (r) return no(r);
   listo();
-  return { ok: true, mensaje: "Costo cambiado. Cuenta para los canjes de aquí en adelante." };
+  return { ok: true, mensaje: E2("Costo cambiado. Cuenta para los canjes de aquí en adelante.", "Cost changed. It applies to redemptions from now on.") };
 }
 
 /* Pausar con motivo: sale de la Comunidad al instante (los códigos ya canjeados siguen valiendo); el negocio recibe el aviso. */
@@ -343,7 +349,7 @@ export async function gamCuponPausar(id: string, motivo: string): Promise<ResAdm
   if (typeof r === "string") return no(r);
   await avisarNegocio(r.bid, "biz_cupon_pausa", { cupon: r.title, motivo: m.slice(0, 160) }, { href: `/panel/${r.bid}/pagina/cup`, ref: ["coupon", id] });
   listo();
-  return { ok: true, mensaje: "Pausado. Ya no sale en la Comunidad; avisamos al negocio el motivo." };
+  return { ok: true, mensaje: E2("Pausado. Ya no sale en la Comunidad; avisamos al negocio el motivo.", "Paused. It no longer shows in Community; we tell the business the reason.") };
 }
 
 /* Activar uno que pausó el equipo. */
@@ -366,5 +372,5 @@ export async function gamCuponActivar(id: string, motivo: string): Promise<ResAd
   if (typeof r === "string") return no(r);
   await avisarNegocio(r.bid, "biz_cupon_ok", { cupon: r.title, costo: r.cost ?? 0 }, { href: `/panel/${r.bid}/pagina/cup`, ref: ["coupon", id] });
   listo();
-  return { ok: true, mensaje: "Otra vez en la Comunidad. Avisamos al negocio." };
+  return { ok: true, mensaje: E2("Otra vez en la Comunidad. Avisamos al negocio.", "Back in Community. We let the business know.") };
 }

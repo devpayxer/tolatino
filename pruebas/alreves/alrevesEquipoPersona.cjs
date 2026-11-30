@@ -132,7 +132,7 @@ const casos = [
     'devolverPlan: dinero que sale por el equipo', 'la excepción del dinero va por sitio: otra función del mismo archivo cae'],
   // ── La lista de comparaciones permitidas va por sitio (archivo + función + expresión) ──
   [ACC, 'export async function quitarMiembro(', 'export async function notaMiembro(id: string, nota: string) {\n  const s = await staff(); if (!s || id === s.id) return { ok: false, nota };\n  return { ok: true, nota };\n}\nexport async function quitarMiembro(', MISMA, 'la excepción «id === s.id» va por sitio: en otra función de acciones.ts cae'],
-  [ACC, '  if (id === s.id) return { ok: false, mensaje: "No puedes quitarte a ti mismo." };\n', '', '«id === s.id» (en quitarMiembro) está en la lista de comparaciones permitidas y ya no está', 'una excepción que ya no está, por sitio'],
+  [ACC, '  if (id === s.id) return { ok: false, mensaje: E2("No puedes quitarte a ti mismo.", "You can\'t remove yourself.") };\n', '', '«id === s.id» (en quitarMiembro) está en la lista de comparaciones permitidas y ya no está', 'una excepción que ya no está, por sitio'],
   // ── Un solo camino para driver_sanctions (como el de sanctions) ──
   [ARE, 'export async function dlvResolver(', 'export async function dlvQuitar(id: string) {\n  await tx(async (c) => { await c.query(`update driver_sanctions set lifted_at = now() where id = $1::bigint`, [id]); });\n}\nexport async function dlvResolver(',
     'una sanción de repartidor se aplica o se levanta solo en lib/repartidor-admin.ts', 'levantar una sanción de repartidor fuera de repartidor-admin.ts'],

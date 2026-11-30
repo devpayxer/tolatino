@@ -93,7 +93,7 @@ export async function decidirRepCom(id: string, accion: "ocultar" | "mantener", 
   // Quienes reportaron: el resultado (sin decir quién más reportó ni a quién se sancionó).
   await avisarMuchos(r.rep, accion === "ocultar" ? "com_rep_ok" : "com_rep_no", { es: {}, en: {} }, { ref: [r.kind, r.tid] }).catch(() => undefined);
   listo();
-  return { ok: true, mensaje: accion === "ocultar" ? (r.sid ? "Oculto y sanción aplicada. El autor ve el motivo y puede apelar." : "Oculto. El autor ve el motivo y puede apelar.") : r.restaurada ? "Se ve otra vez. El autor recibe el aviso." : "Se queda. Quedó en la auditoría." };
+  return { ok: true, mensaje: accion === "ocultar" ? (r.sid ? E2("Oculto y sanción aplicada. El autor ve el motivo y puede apelar.", "Hidden and penalty applied. The author sees the reason and can appeal.") : E2("Oculto. El autor ve el motivo y puede apelar.", "Hidden. The author sees the reason and can appeal.")) : r.restaurada ? E2("Se ve otra vez. El autor recibe el aviso.", "It shows again. The author gets the notice.") : E2("Se queda. Quedó en la auditoría.", "It stays. It's in the audit log.") };
 }
 
 /* ── Una persona (cola repUsr): sin acción o sancionar (el efecto en la Comunidad lo aplica efectoSancion) ── */
@@ -129,7 +129,7 @@ export async function decidirRepUsr(id: string, accion: "sin_accion" | "sanciona
   if (typeof r === "string") return no(r);
   if (r.sid) await avisarSancion(r.uid, r.sid, sk as Sancion, m);
   listo();
-  return { ok: true, mensaje: accion === "sancionar" ? "Sanción aplicada. La persona ve el motivo y puede apelar." : "Sin acción. Quedó en la auditoría." };
+  return { ok: true, mensaje: accion === "sancionar" ? E2("Sanción aplicada. La persona ve el motivo y puede apelar.", "Penalty applied. The person sees the reason and can appeal.") : E2("Sin acción. Quedó en la auditoría.", "No action. It's in the audit log.") };
 }
 
 /* ── Foto de la Comunidad (cola medios, sin negocio): está bien (se ve) o quitar con motivo (aviso y apelación) ──
@@ -172,7 +172,7 @@ export async function decidirFotoCom(id: string, accion: "mantener" | "quitar", 
   if (accion === "quitar" && r.deChat) await (await import("@/lib/avisos")).avisar(r.deChat, "mod_hide", { tipo: { es: "foto", en: "photo" }, motivo: motivoOk(motivo) }).catch(() => undefined);
   if (accion === "quitar" && r.autor) await avisarOculto(r.autor, "media", r.tid, m);
   listo();
-  return { ok: true, mensaje: r.chat ? (accion === "quitar" ? "Foto quitada. Quien la mandó ve el motivo." : "Aprobada: ya se ve en la conversación.") : accion === "quitar" ? "Foto quitada. Su autor ve el motivo y puede apelar." : "Aprobada: ya se ve en la publicación." };
+  return { ok: true, mensaje: r.chat ? (accion === "quitar" ? E2("Foto quitada. Quien la mandó ve el motivo.", "Photo removed. Whoever sent it sees the reason.") : E2("Aprobada: ya se ve en la conversación.", "Approved: it now shows in the conversation.")) : accion === "quitar" ? E2("Foto quitada. Su autor ve el motivo y puede apelar.", "Photo removed. Its author sees the reason and can appeal.") : E2("Aprobada: ya se ve en la publicación.", "Approved: it now shows in the post.") };
 }
 
 /* ── Apelación (cola apel): segunda revisión. Nunca quien ocultó o sancionó (la base también lo impide). ── */
@@ -205,13 +205,14 @@ export async function decidirApel(id: string, accion: "lifted" | "upheld", motiv
   if (typeof r === "string") return no(r);
   await avisarDecision(r, accion, m);
   listo();
-  return { ok: true, mensaje: accion === "lifted" ? "Levantada: el contenido volvió (o la sanción terminó). La persona recibe el aviso." : "Se mantiene. La persona recibe el motivo; es final." };
+  return { ok: true, mensaje: accion === "lifted" ? E2("Levantada: el contenido volvió (o la sanción terminó). La persona recibe el aviso.", "Lifted: the content is back (or the penalty ended). The person gets the notice.") : E2("Se mantiene. La persona recibe el motivo; es final.", "It stands. The person gets the reason; it is final.") };
 }
 
 /* ── Contenido › Auto-moderación (cont:editar): reglas, parámetros, términos y límites; cada cambio con motivo y auditoría ── */
 /* Contenido › Auto-moderación: cont:editar (como el prototipo, can('cont','E')). */
 const edita = (s: Staff | null): s is Staff => !!s && s.puede("cont", "editar");
 export async function reglaCambiar(k: string, on: boolean, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!edita(s)) return no("Tu rol no edita reglas.");
   if (!(k in REGLAS)) return no("Esa regla no existe.");
@@ -228,9 +229,10 @@ export async function reglaCambiar(k: string, on: boolean, motivo: string): Prom
   });
   if (r) return no(r);
   olvidarReglas(); listo();
-  return { ok: true, mensaje: on ? "Regla encendida." : "Regla apagada. Quedó en la auditoría." };
+  return { ok: true, mensaje: on ? E2("Regla encendida.", "Rule turned on.") : E2("Regla apagada. Quedó en la auditoría.", "Rule turned off. It's in the audit log.") };
 }
 export async function reglaParams(k: string, p: Record<string, string>, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!edita(s)) return no("Tu rol no edita reglas.");
   const def = PARAMS[k as ReglaKey];
@@ -253,9 +255,10 @@ export async function reglaParams(k: string, p: Record<string, string>, motivo: 
   });
   if (r) return no(r);
   olvidarReglas(); listo();
-  return { ok: true, mensaje: "Valores guardados. Quedó en la auditoría." };
+  return { ok: true, mensaje: E2("Valores guardados. Quedó en la auditoría.", "Values saved. It's in the audit log.") };
 }
 export async function terminoAgregar(lang: string, kind: string, term: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!edita(s)) return no("Tu rol no edita las listas.");
   if (lang !== "es" && lang !== "en") return no("Elige el idioma.");
@@ -274,9 +277,10 @@ export async function terminoAgregar(lang: string, kind: string, term: string, m
   });
   if (r) return no(r);
   olvidarReglas(); listo();
-  return { ok: true, mensaje: "Término agregado. Quedó en la auditoría." };
+  return { ok: true, mensaje: E2("Término agregado. Quedó en la auditoría.", "Term added. It's in the audit log.") };
 }
 export async function terminoApagar(id: string, on: boolean, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!edita(s)) return no("Tu rol no edita las listas.");
   if (!/^\d{1,18}$/.test(String(id))) return no("Ese término no existe.");
@@ -292,9 +296,10 @@ export async function terminoApagar(id: string, on: boolean, motivo: string): Pr
   });
   if (r) return no(r);
   olvidarReglas(); listo();
-  return { ok: true, mensaje: on ? "Término encendido." : "Término apagado (no se borra)." };
+  return { ok: true, mensaje: on ? E2("Término encendido.", "Term turned on.") : E2("Término apagado (no se borra).", "Term turned off (it is not deleted).") };
 }
 export async function limiteCambiar(k: string, valor: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!edita(s)) return no("Tu rol no edita los límites.");
   if (!(k in LIMITES)) return no("Ese límite no existe.");
@@ -302,15 +307,16 @@ export async function limiteCambiar(k: string, valor: string, motivo: string): P
   const r = await cambiarConfig(s.id, LIMITES[k as Limite].key, valor, motivoOk(motivo));
   if (!r.ok) return no(r.msg);
   listo();
-  return { ok: true, mensaje: "Límite guardado. Quedó en la auditoría." };
+  return { ok: true, mensaje: E2("Límite guardado. Quedó en la auditoría.", "Limit saved. It's in the audit log.") };
 }
 
 /* 5h · «Ver traducción»: cuántas por persona en una hora. El traductor es propio; el tope lo protege. Valor de Configuración. */
 export async function traduccionTope(valor: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!edita(s)) return no("Tu rol no edita los límites.");
   const r = await cambiarConfig(s.id, "com_traduccion_hora", valor, motivoOk(motivo));
   if (!r.ok) return no(r.msg);
   listo();
-  return { ok: true, mensaje: "Límite guardado. Quedó en la auditoría." };
+  return { ok: true, mensaje: E2("Límite guardado. Quedó en la auditoría.", "Limit saved. It's in the audit log.") };
 }

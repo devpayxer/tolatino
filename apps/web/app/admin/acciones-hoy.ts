@@ -28,11 +28,11 @@ export async function hoyRetirar(id: string, retirar: boolean, motivo: string): 
     const p = (await c.query<{ biz: string; title: string; city_id: string; off: boolean; reciente: boolean }>(
       `select business_id as biz, title, city_id, hoy_off_at is not null as off, publish_at > now() - interval '24 hours' as reciente from business_posts
         where id = $1::bigint and status <> 'removed' and (cardinality($2::text[]) = 0 or city_id = any($2::text[])) for update`, [id, s.cities])).rows[0];
-    if (!p) return { err: "Esa novedad ya no está." };
+    if (!p) return { err: E2("Esa novedad ya no está.", "That update is no longer there.") };
     // 30 nov (0260 · «Moderar lo tuyo») · Ni sacar de Hoy ni devolver a Hoy la novedad de su propio negocio. Guardián equipoNoActuaSobreSuNegocio.
     if (await esSuNegocio(c, s.id, p.biz)) return { err: E2("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") };
-    if (p.off === retirar) return { err: retirar ? "Ya está fuera de Hoy." : "Ya sale en Hoy." };
-    if (!retirar && !p.reciente) return { err: "Ya pasaron sus 24 horas: no vuelve a Hoy." };
+    if (p.off === retirar) return { err: retirar ? E2("Ya está fuera de Hoy.", "It is already out of Today.") : E2("Ya sale en Hoy.", "It already shows in Today.") };
+    if (!retirar && !p.reciente) return { err: E2("Ya pasaron sus 24 horas: no vuelve a Hoy.", "Its 24 hours have passed: it does not go back to Today.") };
     await c.query(`update business_posts set hoy_off_at = $2, hoy_off_by = $3, hoy_off_reason = $4, updated_at = now() where id = $1::bigint`,
       [id, retirar ? new Date() : null, retirar ? s.id : null, retirar ? m : null]);
     await auditar(c, { actor: s.id, action: retirar ? "hoy.retirar" : "hoy.devolver", targetKind: "business", targetId: p.biz, city: p.city_id,
@@ -42,7 +42,7 @@ export async function hoyRetirar(id: string, retirar: boolean, motivo: string): 
   if (e.err || !e.p) return no(e.err ?? "Esa novedad ya no está.");
   if (retirar) await avisarNegocio(e.p.biz, "hoy_retirada", { titulo: e.p.title.slice(0, 60), motivo: m.slice(0, 140) }, { href: `/panel/${e.p.biz}/pagina/nov`, ref: ["business_post", id] }).catch(() => undefined);
   revalidatePath("/admin/contenido");
-  return { ok: true, mensaje: retirar ? "Fuera de Hoy en el barrio. El negocio recibió el motivo; sigue en su página." : "Sale otra vez en Hoy en el barrio." };
+  return { ok: true, mensaje: retirar ? E2("Fuera de Hoy en el barrio. El negocio recibió el motivo; sigue en su página.", "Out of Today in the neighborhood. The business got the reason; it stays on their page.") : E2("Sale otra vez en Hoy en el barrio.", "It shows again in Today in the neighborhood.") };
 }
 
 export async function oficialPublicar(ciudad: string, p: EntradaOficial): Promise<ResAdm> {

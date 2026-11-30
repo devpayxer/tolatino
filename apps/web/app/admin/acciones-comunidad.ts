@@ -29,7 +29,7 @@ async function hacer(id: unknown, accion: "retirar" | "editar", motivo: unknown,
     const p = (await c.query<P>(
       `select city_id, status, kind, author_user_id::text as autor, business_id as negocio, body, coalesce(pinned_until > now(), false) as fijada, comments_locked_at is not null as cerrados
          from com_posts where id = $1::bigint and status <> 'deleted' and (cardinality($2::text[]) = 0 or city_id = any($2::text[])) for update`, [id, s.cities])).rows[0];
-    if (!p) return { err: "Esa publicación ya no está.", p: null };
+    if (!p) return { err: E2("Esa publicación ya no está.", "That post is no longer there."), p: null };
     // 30 nov (0260 · la DECISIÓN TOMADA «Moderar lo tuyo») · Lo que publicó su persona, o lo que recomienda un negocio suyo, lo modera otra persona del
     // equipo: ni ocultarlo o restaurarlo, ni fijarlo, ni cerrar sus comentarios. Guardián equipoNoActuaSobreSuNegocio.
     if (await esSuPersona(c, s.id, p.autor)) return { err: E2("Es tuyo (lo escribió tu cuenta, o una que se juntó con la tuya): lo decide otra persona del equipo.", "It’s yours (your account, or one merged with yours, wrote it): another team member decides it."), p: null };
@@ -97,11 +97,11 @@ export async function cmComOcultar(id: string, ocultar: boolean, motivo: string)
     const x = (await c.query<{ city_id: string; status: string; autor: string; negocio: string | null; body: string; post: string }>(
       `select city_id, status, author_user_id::text as autor, business_id as negocio, body, post_id::text as post from com_comments
         where id = $1::bigint and status <> 'deleted' and (cardinality($2::text[]) = 0 or city_id = any($2::text[])) for update`, [id, s.cities])).rows[0];
-    if (!x) return { err: "Ese comentario ya no está." };
+    if (!x) return { err: E2("Ese comentario ya no está.", "That comment is no longer there.") };
     // 30 nov (0260 · la DECISIÓN TOMADA «Moderar lo tuyo») · Ni su comentario ni el que recomienda un negocio suyo. Guardián equipoNoActuaSobreSuNegocio.
     if (await esSuPersona(c, s.id, x.autor)) return { err: E2("Es tuyo (lo escribió tu cuenta, o una que se juntó con la tuya): lo decide otra persona del equipo.", "It’s yours (your account, or one merged with yours, wrote it): another team member decides it.") };
     if (await esSuNegocio(c, s.id, x.negocio)) return { err: E2("Recomienda un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "It recommends a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.") };
-    if ((x.status === "hidden") === ocultar) return { err: ocultar ? "Ya está oculto." : "Ya se ve." };
+    if ((x.status === "hidden") === ocultar) return { err: ocultar ? E2("Ya está oculto.", "It is already hidden.") : E2("Ya se ve.", "It is already visible.") };
     await c.query(`update com_comments set status = $2, hidden_by = $3, hidden_staff_id = $4, hidden_reason = $5, hidden_at = $6 where id = $1::bigint`,
       [id, ocultar ? "hidden" : "visible", ocultar ? "admin" : null, ocultar ? s.id : null, ocultar ? m : null, ocultar ? new Date() : null]);
     await auditar(c, { actor: s.id, action: ocultar ? "com.comentario.ocultar" : "com.comentario.restaurar", targetKind: "com_comment", targetId: id, city: x.city_id,
@@ -112,5 +112,5 @@ export async function cmComOcultar(id: string, ocultar: boolean, motivo: string)
   revalidatePath("/admin/contenido");
   if (ocultar) await avisarOculto(e.x.autor, "com_comment", id, m);
   else await avisar(e.x.autor, "com_cm_restore", { motivo: m.slice(0, 140) }, { href: `/comunidad/p/${e.x.post}`, ref: ["com_comment", id], sinSms: true }).catch(() => undefined);
-  return { ok: true, mensaje: ocultar ? "Comentario oculto. El autor ve el motivo." : "El comentario se ve otra vez." };
+  return { ok: true, mensaje: ocultar ? E2("Comentario oculto. El autor ve el motivo.", "Comment hidden. The author sees the reason.") : E2("El comentario se ve otra vez.", "The comment shows again.") };
 }

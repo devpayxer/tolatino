@@ -9,11 +9,12 @@ import { crearEnlace, escaneosDe, retirarEnlace } from "@/lib/crecimiento/enlace
 import { nombrarPromotor, retirarCodigo } from "@/lib/crecimiento/promotores";
 import { ponerFechaLanding } from "@/lib/crecimiento/admin";
 import { idioma } from "@/lib/idioma";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 import type { ResAdm } from "./acciones-colas";
 
 const S = (x: unknown, n = 300) => String(x ?? "").slice(0, n);
 const sal = async (r: Res): Promise<ResAdm> => { const l = await idioma(); return r.ok ? { ok: true, mensaje: r.msg[l] } : { ok: false, mensaje: r.msg[l] }; };
-const sin = async (): Promise<ResAdm> => ({ ok: false, mensaje: (await idioma()) === "en" ? "No team session." : "Sin sesión del equipo." });
+const sin = async (): Promise<ResAdm> => { const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { ok: false, mensaje: E2("Sin sesión del equipo.", "No team session.") }; };
 
 export async function enlaceCrear(p: { label?: unknown; target?: unknown; ciudad?: unknown; tipo?: unknown; campana?: unknown }, motivo: string): Promise<ResAdm> {
   const s = await staff(); if (!s) return sin();
@@ -92,9 +93,10 @@ export async function landingFecha(visible: boolean, fecha: string, motivo: stri
 /* C-002 · Terminar un patrocinio (mkt:editar), con motivo: queda en la auditoría y se avisa al negocio. `devolver` (encendido de entrada en la
    pantalla): la parte que no se usó vuelve a su tarjeta; el monto lo decide la base, nunca la pantalla. */
 export async function patrocinioTerminar(id: string, motivo: string, devolver: boolean): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff(); if (!s) return sin();
   const l = await idioma();
-  if (!s.puede("mkt", "editar")) return { ok: false, mensaje: l === "en" ? "You can’t change Growth." : "No puedes cambiar Crecimiento." };
+  if (!s.puede("mkt", "editar")) return { ok: false, mensaje: E2("No puedes cambiar Crecimiento.", "You can’t change Growth.") };
   const { terminarPorAdmin } = await import("@/lib/patrocinio");
   const r = await terminarPorAdmin(s.id, s.cities, S(id, 18), S(motivo), devolver === true);
   return r.ok ? { ok: true, mensaje: r.msg?.[l] } : { ok: false, mensaje: r.msg[l] };
@@ -102,9 +104,10 @@ export async function patrocinioTerminar(id: string, motivo: string, devolver: b
 
 /* C-003 · Terminar el patrocinio de un evento (mkt:editar), con motivo: queda en la auditoría y se avisa al organizador. `devolver`: como arriba. */
 export async function patrocinioEventoTerminar(id: string, motivo: string, devolver: boolean): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff(); if (!s) return sin();
   const l = await idioma();
-  if (!s.puede("mkt", "editar")) return { ok: false, mensaje: l === "en" ? "You can’t change Growth." : "No puedes cambiar Crecimiento." };
+  if (!s.puede("mkt", "editar")) return { ok: false, mensaje: E2("No puedes cambiar Crecimiento.", "You can’t change Growth.") };
   const { terminarPorAdminEvento } = await import("@/lib/patrocinio-evento");
   const r = await terminarPorAdminEvento(s.id, s.cities, S(id, 18), S(motivo), devolver === true);
   return r.ok ? { ok: true, mensaje: r.msg?.[l] } : { ok: false, mensaje: r.msg[l] };
