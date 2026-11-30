@@ -32,7 +32,7 @@ import { useE2 } from "./idioma-admin";
 import { marcaAnfitrion } from "@/lib/comunidad-comun";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const A = UI as unknown as Record<"AdminList" | "Pager" | "Icon" | "BatchProgress", ComponentType<any>>;
+const A = UI as unknown as Record<"AdminList" | "AdminNote" | "Pager" | "Icon" | "BatchProgress", ComponentType<any>>;
 
 type EF = (es: string, en: string) => string;
 const TIPO_T = (E2: EF): Record<FilaCont["k"], [string, string]> => ({
@@ -138,6 +138,8 @@ export function Contenido({ d, f, porPagina, puede, puedeCom, editaCom, auto = n
         summary={lote.fallos.length ? E2(`${lote.total - lote.fallos.length} ocultos. No se pudieron ${lote.fallos.length}: `, `${lote.total - lote.fallos.length} hidden. ${lote.fallos.length} failed: `) + lote.fallos.map((x) => `«${x.texto.slice(0, 40)}» (${x.motivo})`).join(" · ") : E2(`${lote.total} ocultos. Cada autor recibió el motivo y puede apelar.`, `${lote.total} hidden. Each author got the reason and can appeal.`)}
         runningLabel={E2("Ocultando…", "Hiding…")} doneLabel={E2("Terminado", "Done")} onClose={() => setLote(null)} closeLabel={E2("Cerrar", "Close")} /> : null}
       {desk && puedeCom && c.lote > 0 && !lote ? <PanelBloques bloques={[{ type: "acts", pt: "0", items: [{ l: E2(`Ocultar los ${c.lote} reportados`, `Hide the ${c.lote} reported`), v: "danger", icon: "ban", onClick: enLote }] }]} /> : null}
+      {/* 30 nov (0260 · la DECISIÓN TOMADA «Moderar lo tuyo») · Lo tuyo sale sin acciones y lo dice una vez. Guardián equipoNoActuaSobreSuNegocio. */}
+      {d.filas.some((x) => x.suya) ? <A.AdminNote tone="warn" icon="lock">{E2("Lo que escribió tu cuenta (o una que se juntó con la tuya) y lo de un negocio tuyo sale sin acciones: lo decide otra persona del equipo.", "What your account (or one merged with yours) wrote and what belongs to a business of yours show without actions: another team member decides.")}</A.AdminNote> : null}
       {!d.filas.length ? <PanelBloques bloques={[{ type: "empty", icon: "chat", t: E2("Nada aquí", "Nothing here"), s: E2("Nada coincide con ese filtro.", "Nothing matches that filter.") }]} />
         : <A.AdminList rows={d.filas.map((x) => ({
           icon: TIPO[x.k][1], title: x.text || E2("(sin texto)", "(no text)"),
@@ -145,7 +147,8 @@ export function Contenido({ d, f, porPagina, puede, puedeCom, editaCom, auto = n
             : x.k === "pub" ? `${PB[x.extra ?? ""] ?? PB.publicacion} · ${quien(x)}${x.oficial || x.anf ? "" : x.rango && x.rango >= 4 ? ` · ${E2("rango", "rank")} ${x.rango}` : ""}${x.inv ? E2(" · invitado", " · guest") : ""}${x.bname ? ` · ${E2("recomienda", "recommends")} ${x.bname}` : ""} · ${x.ciudad} · +${x.up}${x.dn ? ` / −${x.dn}` : ""} · ${hace(x.at, ahora, E2)}${x.pin ? E2(" · Fijada", " · Pinned") : ""}${x.lock ? E2(" · Comentarios bloqueados", " · Comments locked") : ""}${x.hidden && x.why ? ` · ${E2("Oculta", "Hidden")}: ${x.why}` : ""}`
             : `${TIPO[x.k][0]} · ${x.who}${x.who !== x.bname ? ` · ${x.bname}` : ""}${x.k === "rev" && x.extra ? ` · ${x.extra} ★` : x.k === "vac" && x.extra ? ` · ${x.extra}` : x.k === "cm" && x.extra ? ` · ${E2("en", "on")} «${x.extra}»` : ""} · ${x.ciudad} · ${x.k === "vac" ? E2(`${x.up} solicitudes`, `${x.up} applications`) : `+${x.up}${x.dn ? ` / −${x.dn}` : ""}`} · ${hace(x.at, ahora, E2)}${x.hidden && x.why ? ` · ${E2("Oculto", "Hidden")}: ${x.why}` : ""}`,
           tag: x.hidden ? E2("OCULTO", "HIDDEN") : x.anf ? marcaAnfitrion(x.anf, !EN)!.toUpperCase() : x.oficial ? E2("CUENTA OFICIAL", "OFFICIAL ACCOUNT") : x.rep ? E2(`REPORTADO · ${x.rep}`, `REPORTED · ${x.rep}`) : undefined, tone: x.hidden ? "danger" : "action",
-          actions: x.k === "ccm" ? [
+          actions: x.suya ? [x.k === "ccm" || x.k === "pub" ? { label: E2("Ver hilo", "View thread"), variant: "secondary", onClick: () => verHilo(x) } : { label: E2("Ver negocio", "View business"), variant: "secondary", onClick: () => router.push(`/admin/negocios/${x.biz}?tab=cont`) }]
+            : x.k === "ccm" ? [
             ...(puedeCom ? [x.hidden ? { label: E2("Restaurar", "Restore"), variant: "secondary", onClick: () => void accion(x, false) } : { label: E2("Ocultar", "Hide"), variant: "danger", onClick: () => void accion(x, true) }] : []),
             { label: E2("Ver hilo", "View thread"), variant: "secondary", onClick: () => verHilo(x) },
           ] : x.k === "pub" ? [

@@ -2,6 +2,9 @@ import "server-only";
 import { auditar, type Staff } from "./admin";
 import { avisarNegocio } from "./avisos";
 import { db, tx } from "./db";
+import { esSuNegocio } from "./su-persona";
+import { idioma } from "./idioma";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 import { cuandoBi, SENAL_L_UI, type Bi } from "./evt-comun";
 
 /* 6j · Super Admin › Eventos y boletos completo (fase6-eventos.md §4 6j; admin-dashboard ADM-EVT L174–186, L74, L291):
@@ -88,10 +91,13 @@ export async function ajustarCupo(s: Staff, fechaId: string, kind: "tipo" | "mes
   if (!["tipo", "mesa", "dia", "rsvp"].includes(kind) || (kind !== "dia" && kind !== "rsvp" && !ID.test(String(ref ?? "")))) return no("Ese cupo no existe.");
   const n = Number(String(cantidadTxt ?? "").replace(/[,\s]/g, ""));
   if (!Number.isInteger(n) || n < 0 || n > (kind === "rsvp" ? 20000 : 100000)) return no(`Escribe un número entero (de 0 a ${kind === "rsvp" ? "20,000" : "100,000"}).`);
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   try {
     const r = await tx(async (c): Promise<R & { aviso?: { biz: string; v: Record<string, string | Bi> } }> => {
       const f = await fechaAdm(c, s, fechaId);
       if (!f) return no("Esa fecha no existe en tus ciudades.");
+      // 30 nov (0260) · Ni el cupo de un evento de su propio negocio. Guardián equipoNoActuaSobreSuNegocio.
+      if (await esSuNegocio(c, s.id, f.biz)) return no(E2("Este evento es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This event is from a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member does it."));
       if (f.st !== "scheduled" || !["live", "paused"].includes(f.est) || f.empezo) return no("Solo una fecha que no ha empezado de un evento publicado.");
       if (kind === "rsvp") {
         // 9n-3 · El cupo de un RSVP es del EVENTO (events.rsvp_capacity; 0 = sin límite). No baja de los lugares que ya se guardaron en ninguna fecha; el trigger
@@ -141,9 +147,12 @@ export async function extenderVenta(s: Staff, fechaId: string, hasta: "doors" | 
   const m = String(motivo ?? "").trim().slice(0, 500);
   if (m.length < 4) return no("Escribe el motivo: lo ve el organizador.");
   if (hasta !== "doors" && hasta !== "start") return no("Elige hasta cuándo.");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const r = await tx(async (c): Promise<R & { aviso?: { biz: string; v: Record<string, string | Bi> } }> => {
     const f = await fechaAdm(c, s, fechaId);
     if (!f) return no("Esa fecha no existe en tus ciudades.");
+    // 30 nov (0260) · Ni extender la venta de un evento de su propio negocio. Guardián equipoNoActuaSobreSuNegocio.
+    if (await esSuNegocio(c, s.id, f.biz)) return no(E2("Este evento es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This event is from a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member does it."));
     if (f.st !== "scheduled" || !["live", "paused"].includes(f.est) || f.empezo) return no("Solo una fecha que no ha empezado de un evento publicado.");
     const x = (await c.query<{ antes: string; nueva: string; mas: boolean; antesH: string; nuevaH: string }>(
       `select bol_venta_hasta(e, d)::text as antes, (case $2 when 'doors' then d.doors_at else d.starts_at end)::text as nueva,

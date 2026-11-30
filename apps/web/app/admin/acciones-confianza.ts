@@ -17,7 +17,7 @@ import { LIMITES, PARAMS, REGLAS, TIPOS_TERMINO, type Limite, type ReglaKey } fr
 import { ORDEN_SANCIONES, SANCIONES, type Sancion } from "@/lib/sanciones";
 import type { ResAdm } from "./acciones-colas";
 import { uuidONulo } from "@/lib/llave-sql";
-import { esSuPersona } from "@/lib/su-persona";
+import { esSuNegocio, esSuPersona } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
@@ -56,10 +56,14 @@ export async function decidirRepCom(id: string, accion: "ocultar" | "mantener", 
     if (typeof q === "string") return q;
     if (q.subject_kind !== "com_post" && q.subject_kind !== "com_comment") return "Ese caso no es de la Comunidad.";
     const tabla = q.subject_kind === "com_post" ? "com_posts" : "com_comments";
-    const x = (await c.query<{ autor: string; status: string; hidden_by: string | null; ciudad: string; body: string; staff: boolean }>(
-      `select t.author_user_id::text as autor, t.status, t.hidden_by, t.city_id as ciudad, t.body, exists (select 1 from staff_members m where m.user_id = t.author_user_id and m.status = 'active') as staff
+    const x = (await c.query<{ autor: string; negocio: string | null; status: string; hidden_by: string | null; ciudad: string; body: string; staff: boolean }>(
+      `select t.author_user_id::text as autor, t.business_id as negocio, t.status, t.hidden_by, t.city_id as ciudad, t.body, exists (select 1 from staff_members m where m.user_id = t.author_user_id and m.status = 'active') as staff
          from ${tabla} t where t.id = $1::bigint for update`, [q.subject_id])).rows[0];
     if (!x) return "Eso ya no existe.";
+    // 30 nov (0260 · la DECISIÓN TOMADA «Moderar lo tuyo») · Lo que escribió su persona, o lo que recomienda un negocio suyo, lo decide otra persona del
+    // equipo: ni «Ocultar» ni «Se queda» (antes solo no se sancionaba a sí misma). Guardián equipoNoActuaSobreSuNegocio.
+    if (await esSuPersona(c, s.id, x.autor)) return E2("Es tuyo (lo escribió tu cuenta, o una que se juntó con la tuya): lo decide otra persona del equipo.", "It’s yours (your account, or one merged with yours, wrote it): another team member decides it.");
+    if (await esSuNegocio(c, s.id, x.negocio)) return E2("Recomienda un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "It recommends a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
     let sid: string | null = null, restaurada = false;
     if (accion === "ocultar") {
       if (x.status === "deleted") return "Su autor ya lo borró.";
@@ -138,11 +142,14 @@ export async function decidirFotoCom(id: string, accion: "mantener" | "quitar", 
   if (!s) return no("Tu rol solo puede ver esta cola.");
   const m = accion === "mantener" ? "La foto está bien" : motivoOk(motivo);
   if (!m) return no("Escribe el motivo.");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b); // 30 nov (0260) · los mensajes de lo suyo, en su idioma
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id, "medios");
     if (typeof q === "string") return q;
     const f = (await c.query<{ autor: string | null; status: string; owner: string }>(`select uploaded_by::text as autor, status, owner_kind as owner from media where id = $1::uuid for update`, [uuidONulo(q.subject_id)])).rows[0];
     if (!f || (f.owner !== "com_post" && f.owner !== "chat" && f.owner !== "dm")) return "Esa foto no es de la Comunidad ni de Mensajes.";
+    // 30 nov (0260 · la DECISIÓN TOMADA «Moderar lo tuyo») · Una foto que subió su persona la decide otra persona del equipo. Guardián equipoNoActuaSobreSuNegocio.
+    if (await esSuPersona(c, s.id, f.autor)) return E2("Es tuyo (lo subió tu cuenta, o una que se juntó con la tuya): lo decide otra persona del equipo.", "It’s yours (your account, or one merged with yours, uploaded it): another team member decides it.");
     const chat = f.owner === "chat" || f.owner === "dm";
     if (accion === "quitar") await c.query(`update media set status = 'removed', removed_reason = 'admin', removed_note = $2, removed_by = $3, removed_at = now() where id = $1::uuid and status in ('visible', 'review')`, [uuidONulo(q.subject_id), m, s.id]);
     // 30 nov (revisión de Fable de 377d59e, 3) · Solo la que espera esta moderación (review SIN rev_llave): una oculta por la revisión automática (rev_llave)

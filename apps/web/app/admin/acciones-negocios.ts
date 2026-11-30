@@ -13,7 +13,7 @@ import { devolverQuitada, textoVuelta } from "@/lib/fotos-revision-copia";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { hoyEn } from "@/lib/fecha-local";
 import type { ResAdm } from "./acciones-colas";
-import { esSuPersona } from "@/lib/su-persona";
+import { esSuNegocio, esSuPersona } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
@@ -38,9 +38,14 @@ const listo = (id: string) => { revalidatePath(`/admin/negocios/${id}`); revalid
 async function hacer(id: string, accion: "editar" | "retirar", motivo: unknown, fn: (c: PoolClient, s: Staff, b: B, m: string) => Promise<string | null>, ok: string, sinMotivo = false): Promise<ResAdm> {
   const e = await entrar(id, accion, motivo, sinMotivo);
   if ("error" in e) return no(e.error!);
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const r = await tx(async (c) => {
     const b = await negocio(c, e.s, id);
     if (!b) return "Ese negocio no existe.";
+    // 30 nov (0260 · LAUNCH 9b «Fusión 0258: lo que queda», (3)) · Nada del 360° sobre su propio negocio (su persona es la dueña o es de su equipo con
+    // algo del panel): ni su estado, ni su ficha, ni lo que vende o publica, ni pedir que se fusione, cambie de categoría o de dueño. Con el negocio
+    // bloqueado, antes de la acción. Guardián equipoNoActuaSobreSuNegocio.
+    if (await esSuNegocio(c, e.s.id, b.id)) return E2("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): desde aquí no cambias nada de él. Lo hace otra persona del equipo; lo tuyo, en tu panel.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): you can’t change anything on it from here. Another team member does it; your own, in your dashboard.");
     return fn(c, e.s, b, e.m);
   });
   if (r) return no(r);
@@ -280,10 +285,13 @@ export async function platoOcultar(id: string, itemId: string, ocultar: boolean,
 /* Contenido · ocultar o restaurar una reseña con motivo (neg:retirar). Sale de la página y de las ★; el autor ve el motivo. */
 export async function resenaOcultar(id: string, resena: string, ocultar: boolean, motivo: string): Promise<ResAdm> {
   if (!/^\d{1,18}$/.test(String(resena))) return no("Esa reseña no existe.");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const res = await hacer(id, "retirar", motivo, async (c, s, b, m) => {
-    const r = (await c.query<{ status: string; quien: string }>(
-      `select /* pantalla */ r.status, coalesce(u.first_name, 'Vecino') as quien from reviews r join users u on u.id = r.user_id where r.id = $1::bigint and r.business_id = $2 and r.status <> 'removed' for update of r`, [resena, b.id])).rows[0];
+    const r = (await c.query<{ status: string; quien: string; autor: string }>(
+      `select /* pantalla */ r.status, coalesce(u.first_name, 'Vecino') as quien, r.user_id::text as autor from reviews r join users u on u.id = r.user_id where r.id = $1::bigint and r.business_id = $2 and r.status <> 'removed' for update of r`, [resena, b.id])).rows[0];
     if (!r) return "Esa reseña ya no está.";
+    // 30 nov (0260 · «Moderar lo tuyo») · Ni ocultar ni restaurar una reseña que escribió su persona. Guardián equipoNoActuaSobreSuNegocio.
+    if (await esSuPersona(c, s.id, r.autor)) return E2("Es tuyo (lo escribió tu cuenta, o una que se juntó con la tuya): lo decide otra persona del equipo.", "It’s yours (your account, or one merged with yours, wrote it): another team member decides it.");
     if ((r.status === "hidden") === ocultar) return ocultar ? "Ya está oculta." : "Ya se ve.";
     await c.query(`update reviews set status = $2, hidden_reason = $3, hidden_by = $4, hidden_at = $5 where id = $1::bigint`, [resena, ocultar ? "hidden" : "visible", ocultar ? m : null, ocultar ? s.id : null, ocultar ? new Date() : null]);
     await c.query(`select reviews_stats($1)`, [b.id]);
@@ -330,10 +338,13 @@ export async function vacanteOcultar(id: string, job: string, ocultar: boolean, 
 /* Contenido · ocultar o mostrar un comentario de una novedad con motivo (neg:retirar). Sale de la novedad; queda en la auditoría. */
 export async function comentarioOcultar(id: string, comentario: string, ocultar: boolean, motivo: string): Promise<ResAdm> {
   if (!/^\d{1,18}$/.test(String(comentario))) return no("Ese comentario no existe.");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const res = await hacer(id, "retirar", motivo, async (c, s, b, m) => {
-    const x = (await c.query<{ status: string; body: string }>(
-      `select c.status, c.body from post_comments c join business_posts p on p.id = c.post_id where c.id = $1::bigint and p.business_id = $2 and c.status <> 'removed' for update of c`, [comentario, b.id])).rows[0];
+    const x = (await c.query<{ status: string; body: string; autor: string | null }>(
+      `select c.status, c.body, c.user_id::text as autor from post_comments c join business_posts p on p.id = c.post_id where c.id = $1::bigint and p.business_id = $2 and c.status <> 'removed' for update of c`, [comentario, b.id])).rows[0];
     if (!x) return "Ese comentario ya no está.";
+    // 30 nov (0260 · «Moderar lo tuyo») · Ni el comentario que escribió su persona. Guardián equipoNoActuaSobreSuNegocio.
+    if (await esSuPersona(c, s.id, x.autor)) return E2("Es tuyo (lo escribió tu cuenta, o una que se juntó con la tuya): lo decide otra persona del equipo.", "It’s yours (your account, or one merged with yours, wrote it): another team member decides it.");
     if ((x.status === "hidden") === ocultar) return ocultar ? "Ya está oculto." : "Ya se ve.";
     await c.query(`update post_comments set status = $2 where id = $1::bigint`, [comentario, ocultar ? "hidden" : "visible"]);
     await auditar(c, { actor: s.id, action: ocultar ? "comentario.ocultar" : "comentario.mostrar", targetKind: "business", targetId: b.id, city: b.city_id, before: { comentario: x.body.slice(0, 80), estado: ocultar ? "visible" : "oculto" }, after: { estado: ocultar ? "oculto" : "visible" }, reason: m });
@@ -494,10 +505,13 @@ const yaPendiente = async (c: PoolClient, tipo: string, id: string) =>
 /* «Fusionar»: desde un par de «Posibles duplicados» (el par tiene que existir y estar por revisar). `queda` es el que se queda. */
 export async function pedirFusion(queda: string, otro: string, motivo: string): Promise<ResAdm> {
   if (typeof otro !== "string" || !ID.test(otro) || otro === queda) return no("Elige cuál queda.");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   return hacer(queda, "editar", motivo, async (c, s, b, m) => {
     const o = (await c.query<{ id: string; name: string; status: string; city_id: string; owner: string | null }>(
       `select id, name, status, city_id, owner_user_id::text as owner from businesses where id = $1 and (cardinality($2::text[]) = 0 or city_id = any($2::text[])) for update`, [otro, s.cities])).rows[0];
     if (!o) return "Ese negocio no existe.";
+    // 30 nov (0260) · Ni el otro negocio del par si es suyo (hacer() ya miró el que queda). Guardián equipoNoActuaSobreSuNegocio.
+    if (await esSuNegocio(c, s.id, o.id)) return E2("El otro negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo pide otra persona del equipo.", "The other business is yours (you’re its owner or on its team, or an account merged with yours is): another team member requests it.");
     if (!VIVO_NEG.includes(b.status) || !VIVO_NEG.includes(o.status)) return "Uno de los dos ya está cerrado o fusionado.";
     const [a1, b1] = [b.id, o.id].sort();
     if (!(await c.query(`select 1 from business_dup_pairs where a_id = $1 and b_id = $2`, [a1, b1])).rowCount) return "Estos dos no salen como posibles duplicados.";
@@ -515,9 +529,12 @@ export async function pedirFusion(queda: string, otro: string, motivo: string): 
 /* «No es duplicado»: queda para siempre (business_dup_decisions, solo inserción) y el par sale de «por revisar». */
 export async function noEsDuplicado(a: string, b: string, motivo: string): Promise<ResAdm> {
   if (typeof b !== "string" || !ID.test(b) || a === b) return no("Ese par no existe.");
+  const es = (await idioma()) !== "en", E2 = (x: string, y: string) => dosIdiomas(es, x, y);
   return hacer(a, "editar", motivo, async (c, s, x, m) => {
     const o = (await c.query<{ name: string }>(`select name from businesses where id = $1 and (cardinality($2::text[]) = 0 or city_id = any($2::text[]))`, [b, s.cities])).rows[0];
     if (!o) return "Ese negocio no existe.";
+    // 30 nov (0260) · Ni el otro negocio del par si es suyo. Guardián equipoNoActuaSobreSuNegocio.
+    if (await esSuNegocio(c, s.id, b)) return E2("El otro negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "The other business is yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
     const [a1, b1] = [x.id, b].sort();
     if (!(await c.query(`select 1 from business_dup_pairs where a_id = $1 and b_id = $2`, [a1, b1])).rowCount) return "Estos dos no salen como posibles duplicados.";
     const n = (await c.query(`insert into business_dup_decisions (a_id, b_id, city_id, reason, decided_by) values ($1, $2, $3, $4, $5) on conflict do nothing`, [a1, b1, x.city_id, m, s.id])).rowCount;

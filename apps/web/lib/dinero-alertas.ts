@@ -1,7 +1,7 @@
 import "server-only";
 import type { Staff } from "./admin";
 import { db, tx } from "./db";
-import { esSuPersona } from "./su-persona";
+import { esSuNegocio, esSuPersona } from "./su-persona";
 
 /* 9k · Las alertas del dinero que Stripe nunca hace (L800, L821, L357, L393; fase9-apertura.md §4 9k):
    - refund_stuck: una devolución que Stripe sigue rechazando (tarjeta cerrada, cuenta con disputa) pasado dinero_alerta_intentos;
@@ -136,6 +136,7 @@ export type FilaAlerta = { id: string; kind: TipoAlerta; sujeto: string; negocio
   /* 30 nov (0258 · cuarta revisión de Fable, M2) · El dinero de la alerta es de su propia persona («Elegir cuál vale», «Devolver otra vez»): la pantalla no lo
      ofrece y lo dice; decidirRevision y devolverOtraVez lo exigen. */
   suya: boolean;
+  suyoNeg: boolean;
   /* 22 nov (0209) · «Devolver otra vez» unos boletos desde su refund_failed: cuánto devolvería (lo de la fallida) si el servidor lo ofrece (fallida, sin resolver a
      mano, sin otra vez, sin disputa y con saldo en el cobro). La base lo vuelve a imponer al anotarla (refunds_otra_vez, refunds_tope). */
   otraVez: number | null;
@@ -215,8 +216,12 @@ export async function alertasDinero(s: Staff, abiertas: boolean, antes: string |
   const deQuien = pares.length ? await personasDeIntenciones(pares) : new Map<string, string[]>();
   const mias = pares.length ? new Set((await db().query<{ c: string[] }>(`select sus_cuentas(cuenta_que_queda($1::uuid)) as c`, [s.id])).rows[0]?.c ?? []) : new Set<string>();
   const suyas = new Set(pares.filter((p) => (deQuien.get(`${p.t}:${p.id}`) ?? []).some((u) => mias.has(u))).map((p) => p.a));
+  // 30 nov (0260 · la DECISIÓN TOMADA «El dinero hacia tu negocio») · «suyoNeg»: la alerta es de un negocio suyo (una consulta para todas): sin «Elegir cuál
+  // vale» ni «Devolver otra vez» (revisar y otraVez en null) y lo dice (decidirRevision y devolverOtraVez lo exigen). Guardián equipoNoActuaSobreSuNegocio.
+  const negs = [...new Set(r.rows.slice(0, n).map((x) => x.negocio).filter((x): x is string => !!x))];
+  const negSuyos = new Set(negs.length ? (await db().query<{ c: string[] }>(`select array(select x from unnest($2::text[]) x where es_su_negocio($1::uuid, array[x])) as c`, [s.id, negs])).rows[0]?.c ?? [] : []);
   const filas = r.rows.slice(0, n).map(({ ult, mano, vivo, reciente, ...x }) => ({ ...x, monto: Number(x.monto), estado: (ult === "resuelta" || ult === "resuelta_a_mano" || ult === "resuelta_sola" ? "resuelta" : ult === "me_hago_cargo" ? "con_dueno" : "abierta") as FilaAlerta["estado"],
-    aMano: mano && ult !== "resuelta_a_mano" && !reciente, otraVez: x.otraVez == null || ult === "resuelta" || ult === "resuelta_sola" ? null : Number(x.otraVez), preguntar: vivo === true, revisar: rev.get(x.id) ?? null, suya: suyas.has(x.id) }));
+    aMano: mano && ult !== "resuelta_a_mano" && !reciente, otraVez: x.otraVez == null || ult === "resuelta" || ult === "resuelta_sola" || negSuyos.has(x.negocio ?? "") ? null : Number(x.otraVez), preguntar: vivo === true, revisar: negSuyos.has(x.negocio ?? "") ? null : rev.get(x.id) ?? null, suya: suyas.has(x.id), suyoNeg: negSuyos.has(x.negocio ?? "") }));
   return { filas, sigue: r.rows.length > n ? filas[filas.length - 1]!.id : null };
 }
 /* 9t5 · «Preguntar a Stripe ahora» (Super Admin, tx:aprobar, tus ciudades, con nota): la MISMA función del barrido (resolverCobroPro, resolverCobroFuera,
@@ -423,14 +428,16 @@ export async function devolverOtraVez(s: Staff, id: string, nota: string, E2: (a
   const n = nota.trim().slice(0, 300);
   if (n.length < 4) return { ok: false, msg: "Escribe la nota (mínimo 4 letras)." };
   if (!/^\d{1,18}$/.test(id)) return { ok: false, msg: "Esa alerta no existe." };
-  const a = (await db().query<{ sujeto: string; city: string | null; op: string | null; num: string | null; pid: string | null; amt: number | null; raiz: string | null; quien: string | null; cliente: string | null }>(
-    `select a.subject_id as sujeto, a.city_id as city, p.operation_id::text as op, o.number as num, f.payment_id::text as pid, f.amount_cents as amt, p.user_id::text as quien, o.user_id::text as cliente,
+  const a = (await db().query<{ sujeto: string; city: string | null; op: string | null; num: string | null; pid: string | null; amt: number | null; raiz: string | null; quien: string | null; cliente: string | null; negocio: string | null }>(
+    `select a.subject_id as sujeto, a.city_id as city, p.operation_id::text as op, o.number as num, f.payment_id::text as pid, f.amount_cents as amt, p.user_id::text as quien, o.user_id::text as cliente, coalesce(a.business_id, p.business_id) as negocio,
             (select split_part(x.idem_key, '~fallida-', 1) from refunds x where x.id = coalesce(f.lines_of, f.id)) as raiz
        from money_alerts a left join refunds f on a.subject_id ~ '^[0-9]{1,18}$' and f.id = a.subject_id::bigint left join payments p on p.id = f.payment_id left join operations o on o.id = p.operation_id
       where a.id = $2::bigint and a.kind = 'refund_failed' and ${CIUD}`, [s.cities, id])).rows[0];
   if (!a) return { ok: false, msg: "Esa alerta no existe (o no es de tus ciudades)." };
   if (!a.pid || !a.amt || !a.op) return { ok: false, msg: "Esta alerta no es de unos boletos que se puedan devolver otra vez." };
   if (await esSuPersona(db(), s.id, a.quien, a.cliente)) return { ok: false, msg: E2("Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.", "That money goes to your account, or one merged with yours: another team member makes the refund.") };
+  // 30 nov (0260) · Ni devolver otra vez los boletos de un evento de su propio negocio (el dinero sale de su negocio). Guardián equipoNoActuaSobreSuNegocio.
+  if (await esSuNegocio(db(), s.id, a.negocio)) return { ok: false, msg: E2("Ese dinero es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "That money belongs to a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.") };
   const { anotarDevolucionPago, ejecutarDevolucionPago } = await import("./cobros");
   const { auditar } = await import("./admin");
   const usd = money(a.amt);

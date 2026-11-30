@@ -146,6 +146,14 @@ contactos (toques en su ficha: Llamar, WhatsApp, Cómo llegar…), pedidos o cit
 tocan en su ficha y, si es Free, cuántos pedidos o citas en línea le quedan este mes. Abajo, sus operaciones de 90 días por tipo (Pedidos,
 Citas, Mesas, Boletos, Apartados), de 8 en 8; tocar una abre Transacciones con su número. Solo la ve quien ve Transacciones (como Dinero).
 
+## Tu propio negocio (30 nov)
+Si eres su dueño, estás en su equipo con algo del panel en tus manos (pedidos, menú, mensajes, página, pagos, eventos o reparto), o lo es una cuenta que To'Latino juntó con la tuya, su 360° sale con el candado arriba, en cada pestaña: «Este negocio es tuyo (…): desde aquí no cambias nada de él. Lo hace otra
+persona del equipo; lo tuyo, en tu panel.» No sale ninguna acción y el servidor rechaza cada una con ese mensaje: ni su estado (ocultar, suspender,
+cerrar, cierre temporal), ni su ficha, sus fotos, lo que vende o publica, su sello o sus licencias, ni su plan, sus pagos, sus eventos o El Compa, ni
+pedir que se fusione (tampoco con otro negocio tuyo como pareja de «Posibles duplicados»), que cambie de categoría o de dueño, ni el mensaje al dueño.
+Quien solo sale en la página del negocio (sin panel) no cuenta; si To'Latino te quitó el acceso al panel, sigue contando (lo vuelve a dar el mismo
+Super Admin). Tampoco ocultas ni restauras desde aquí una reseña o un comentario que escribiste tú en otro negocio.
+
 ## English
 
 ### What it does
@@ -292,3 +300,10 @@ contacts (taps on its page: Call, WhatsApp, Directions…), orders or bookings a
 page and, if it is Free, how many online orders or bookings it has left this month. Below, its operations from the last 90 days by type (Orders,
 Bookings, Tables, Tickets, Holds), 8 at a time; tapping one opens Transactions with its number. Only people who can see Transactions see it
 (like Money).
+
+### Your own business (Nov 30)
+If you're its owner, you're on its team with part of the dashboard in your hands (orders, menu, messages, page, payouts, events or delivery), or an account To'Latino merged with yours is, its 360° shows the lock at the top, on every tab: «This business is yours (…): you can't change anything on it from here.
+Another team member does it; your own, in your dashboard.» No action shows and the server rejects each one with that message: not its status, page,
+photos, what it sells or posts, badge or licenses, plan, payouts, events or El Compa, nor asking to merge it (also with another business of yours as a
+«Possible duplicates» pair), change its category or owner, nor the message to the owner. Someone who only shows on the business page (no dashboard)
+doesn't count; if To'Latino removed your dashboard access, it still counts. You also can't hide or restore here a review or comment you wrote.

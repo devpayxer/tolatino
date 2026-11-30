@@ -5,7 +5,7 @@ import { HORAS_LLAVE_STRIPE as HORAS_LLAVE, soltarSuelta } from "./cobros";
 import { pasarela } from "./pagos/pasarela";
 import { SIN_RESPUESTA } from "./cobro-fuera";
 import { elegibles, personasDeIntenciones, type T4 } from "./dinero-alertas";
-import { esSuPersona } from "./su-persona";
+import { esSuNegocio, esSuPersona } from "./su-persona";
 
 /* 9t6 (21 nov, 0204) · Cerrar una alerta gateway_review: la consulta a la pasarela halló algo que no se cierra solo (varios objetos para una sola intención,
    uno con otro monto, o un cobro de Pro de un período que ya estaba cobrado con otro). Antes la intención quedaba en camino y bloqueaba al objeto para
@@ -93,8 +93,8 @@ export async function decidirRevision(s: Staff, alerta: string, eleccion: string
   if (n.length < 4) return { ok: false, msg: "Escribe la nota (mínimo 4 letras)." };
   if (!/^\d{1,18}$/.test(alerta)) return { ok: false, msg: "Esa alerta no existe." };
   if (eleccion !== "ninguno" && !STRIPE_ID.test(eleccion)) return { ok: false, msg: "Elige cuál vale (o ninguno)." };
-  const a = (await db().query<{ sujeto: string; city: string | null }>(
-    `select a.subject_id as sujeto, a.city_id as city from money_alerts a where a.id = $2::bigint and a.kind = 'gateway_review' and (cardinality($1::text[]) = 0 or a.city_id = any($1::text[]))`, [s.cities, alerta])).rows[0];
+  const a = (await db().query<{ sujeto: string; city: string | null; negocio: string | null }>(
+    `select a.subject_id as sujeto, a.city_id as city, a.business_id as negocio from money_alerts a where a.id = $2::bigint and a.kind = 'gateway_review' and (cardinality($1::text[]) = 0 or a.city_id = any($1::text[]))`, [s.cities, alerta])).rows[0];
   if (!a) return { ok: false, msg: "Esa alerta no existe (o no es de tus ciudades)." };
   const m = REF.exec(a.sujeto);
   if (!m) return { ok: false, msg: "Esta alerta no se decide aquí." };
@@ -104,6 +104,9 @@ export async function decidirRevision(s: Staff, alerta: string, eleccion: string
   const K = await import("./consulta-pasarela");
   if (await K.revisada(t, id)) return { ok: false, msg: "Ya lo decidió otra persona del equipo." };
   const x = await intencionDe(t, id);
+  // 30 nov (0260 · la DECISIÓN TOMADA «El dinero hacia tu negocio») · Ni el dinero de un negocio suyo (un cobro de Pro, la liquidación de un evento, su
+  // reversión, un patrocinio o un pedido): el negocio de la alerta y el de la intención, antes de preguntar a la pasarela. Guardián equipoNoActuaSobreSuNegocio.
+  if (await esSuNegocio(db(), s.id, a.negocio, x?.negocio)) return { ok: false, msg: E2("Ese dinero es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "That money belongs to a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.") };
   if (!x || !x.vivo) return { ok: false, msg: "Ya no está en camino: se cerró." };
   if (!x.vieja) return { ok: false, msg: "Todavía no pasa la ventana de la llave: se cierra sola." };
   // (1) La pasarela otra vez (fuera de cualquier transacción, anotada con quien la pidió): se decide con ESTO, no con la pantalla.

@@ -8,6 +8,9 @@ import { arrancar, auditar, COOKIE_CIUDAD, requerir, staff, type Accion } from "
 import { normalizarTelefono } from "@/lib/cuenta";
 import { db, tx } from "@/lib/db";
 import { cookieSegura } from "@/lib/cookie-segura";
+import { esSuPersona } from "@/lib/su-persona";
+import { idioma } from "@/lib/idioma";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 
 export type Resultado = { ok: boolean; mensaje?: string };
 const motivoOk = (m: unknown) => (typeof m === "string" ? m.trim().slice(0, 500) : "");
@@ -24,6 +27,9 @@ export async function cambiarPermiso(_: Resultado | null, f: FormData): Promise<
   const motivo = motivoOk(f.get("motivo"));
   if (!motivo) return { ok: false, mensaje: "Escribe el motivo." };
   if (role === "admin" && section === "sys") return { ok: false, mensaje: "El Admin no puede perder Sistema: te quedarías sin poder deshacerlo." };
+  // 30 nov (0260 · LAUNCH 9b «Fusión 0258: lo que queda», Sistema › Equipo) · Nadie se da más permisos a sí mismo por la matriz: los de su propio rol los
+  // cambia un Admin (el Admin ya los tiene todos y no pierde Sistema). Guardián equipoNoActuaSobreSuNegocio.
+  if (role === s.role && s.role !== "admin") return { ok: false, mensaje: dosIdiomas((await idioma()) !== "en", "Los permisos de tu propio rol los cambia un Admin.", "Your own role’s permissions are changed by an Admin.") };
   await tx(async (c) => {
     const r = await c.query<{ allowed: boolean }>(
       `update role_permissions set allowed = not allowed, updated_at = now(), updated_by = $4
@@ -42,9 +48,14 @@ export async function agregarMiembro(_: Resultado | null, f: FormData): Promise<
   const tel = normalizarTelefono(String(f.get("telefono") ?? "")), role = String(f.get("rol") ?? ""), motivo = motivoOk(f.get("motivo"));
   if (!tel) return { ok: false, mensaje: "Revisa el teléfono (10 dígitos)." };
   if (!motivo) return { ok: false, mensaje: "Escribe el motivo." };
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const res = await tx(async (c) => {
     const u = await c.query<{ id: string; first_name: string | null }>("select id, first_name from users where phone = $1", [tel]);
     if (!u.rows[0]) return "La persona tiene que crear su cuenta primero (entrar con su teléfono).";
+    // 30 nov (0260 · LAUNCH 9b «Fusión 0258: lo que queda», Sistema › Equipo) · Con el teléfono de su propia persona (su cuenta, una que se juntó con la
+    // suya o la cuenta en que terminó), «on conflict do update» le cambiaba el rol a quien lo usa: su rol lo cambia otra persona del equipo. Antes del
+    // insert. Guardián equipoNoActuaSobreSuNegocio.
+    if (await esSuPersona(c, s.id, u.rows[0].id)) return E2("Ese teléfono es de tu cuenta, o de una que se juntó con la tuya: tu rol lo cambia otra persona del equipo.", "That phone belongs to your account, or one merged with yours: another team member changes your role.");
     const ok = await c.query("select 1 from staff_roles where key = $1", [role]);
     if (!ok.rowCount) return "Rol no válido.";
     const antes = await c.query<{ role: string; status: string }>("select role, status from staff_members where user_id = $1", [u.rows[0].id]);

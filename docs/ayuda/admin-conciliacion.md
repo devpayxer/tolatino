@@ -97,6 +97,7 @@ preguntar a Stripe ahora, elegir cuál vale) con «Transacciones: aprobar». Ver
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
+| La alerta es de un negocio tuyo (eres su dueño, estás en su equipo con algo del panel en tus manos (pedidos, menú, mensajes, página, pagos, eventos o reparto), o lo es una cuenta que To'Latino juntó con la tuya): un cobro de Pro, la liquidación de un evento o su reversión, un patrocinio, unos boletos | Sin «Elegir cuál vale» ni «Devolver otra vez», y lo dice en la alerta: «Ese dinero es de un negocio tuyo (…): lo decide otra persona del equipo.» El servidor también lo rechaza. |
 | Stripe no responde a la hora de conciliar | El día queda FALLÓ, llega la alerta y puedes «Conciliar otra vez». |
 | Pasaron dos horas de la hora y no corrió | Llega «la conciliación no corrió» (el barrido podría estar caído). |
 | Un cobro cruzó la medianoche | Se empareja: se leen el día anterior y el siguiente; solo se informa lo del día. |
@@ -332,6 +333,7 @@ Míralo en Stripe por el negocio y la fecha y anótalo con «Me hago cargo».
 ### What happens in each case
 | Case | What happens |
 |---|---|
+| The alert belongs to a business of yours (you're its owner, you're on its team with part of the dashboard in your hands (orders, menu, messages, page, payouts, events or delivery), or an account To'Latino merged with yours is): a Pro charge, an event payout or its reversal, a sponsorship, tickets | No «Choose which counts» or «Refund again», and the alert says: «That money belongs to a business of yours (…): another team member decides it.» The server also rejects it. |
 | Stripe does not answer at reconciliation time | The day is left as FAILED, the alert arrives and you can «Reconcile again». |
 | Two hours have passed since the set hour and it did not run | You get «Reconciliation didn’t run» (the sweep may be down). |
 | A charge crossed midnight | It is matched: the previous and the next day are read; only what belongs to the day is reported. |

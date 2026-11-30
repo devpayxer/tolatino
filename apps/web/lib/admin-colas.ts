@@ -13,7 +13,7 @@ import { MOTIVO, evidenciaDe } from "./disputas";
 import { telefonoBonito } from "./panel";
 import { TEMAS, type Tema } from "./soporte-comun";
 import { enteroONulo, uuidONulo } from "./llave-sql";
-import { esSuPersona } from "./su-persona";
+import { esSuNegocio, esSuPersona, partesDelCaso } from "./su-persona";
 
 /* ADM-COLAS: lo que espera una decisión. El servidor decide qué ve cada persona: las colas de su rol (lib/colas.ts),
    la matriz (colas:ver) y sus ciudades (staff_members.cities; vacío = todas). La más vieja contra su plazo va primero. */
@@ -212,7 +212,12 @@ export async function caso(s: Staff, id: string) {
   if (!q || !colasVisibles(s).includes(q.queue) || (s.cities.length && (!q.city_id || !s.cities.includes(q.city_id)))) return null;
   const sc = COLAS[q.queue].slaCfg, sla = sc ? await valor(sc) : COLAS[q.queue].sla;
 
-  const base = { ...q, esp: espera(q.opened_at, sla), sla, mine: q.assigned_to === s.id, puedeDecidir: s.puede("colas", "aprobar") };
+  // 30 nov (0260 · LAUNCH 9b «Fusión 0258: lo que queda», (2) y (3)) · De quién es el caso (caso_partes): «suyoP», de su persona (quien lo pidió, de quien
+  // trata, quien lo escribió o lo subió, la conversación…); «suyoN», de un negocio suyo. La pantalla no ofrece decidirlo ni «Tomar» (sí «Asignar a…», a
+  // otra persona) y lo dice; las acciones lo exigen. Guardián equipoNoActuaSobreSuNegocio.
+  const pk = await partesDelCaso(db(), q.id);
+  const [suyoP, suyoN] = await Promise.all([esSuPersona(db(), s.id, ...pk.cuentas), esSuNegocio(db(), s.id, ...pk.negocios)]);
+  const base = { ...q, esp: espera(q.opened_at, sla), sla, mine: q.assigned_to === s.id, puedeDecidir: s.puede("colas", "aprobar"), suyoP, suyoN };
   const negocio = q.business_id ? await negocioCorto(q.business_id) : null;
   // 7b · Un caso de Soporte se trabaja en Super Admin › Soporte (su ficha con el hilo, macros y notas).
   if (q.queue === "ticket") {

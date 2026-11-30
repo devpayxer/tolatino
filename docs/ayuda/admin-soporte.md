@@ -46,6 +46,7 @@ Audiencia: equipo. Tema: equipo._
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
+| Un caso de un negocio tuyo (lo abrió desde su panel, o el pedido es de tu negocio; eres su dueño, estás en su equipo con algo del panel en tus manos (pedidos, menú, mensajes, página, pagos, eventos o reparto), o lo es una cuenta que To'Latino juntó con la tuya) | Sin «Resolver y devolver», con el candado: «Ese dinero es de un negocio tuyo (…): lo decide otra persona del equipo.» |
 | Soporte devuelve más de su tope | «Tu rol devuelve hasta $50 por caso…»: no se llama a la pasarela. Pásalo a Finanzas o a un Admin. |
 | Se pide devolver más de lo cobrado | «Puedes devolver hasta $…»: no se mueve nada ni queda nada anotado. |
 | Resolver y devolver: Stripe no contesta | La devolución queda en camino y el caso sigue abierto. Cuando termina (sola, en unos minutos), el caso se cierra solo: la persona ve tu respuesta y «Te devolvimos», una vez. No la repitas. |
@@ -125,6 +126,7 @@ que To'Latino juntó con la tuya, o el pedido es tuyo) sale sin botones: la resu
 ### What happens in each case
 | Case | What happens |
 |---|---|
+| A case of a business of yours (opened from its dashboard, or the order is your business's; you're its owner, you're on its team with part of the dashboard in your hands (orders, menu, messages, page, payouts, events or delivery), or an account To'Latino merged with yours is) | No «Resolve and refund», with the lock: «That money belongs to a business of yours (…): another team member decides it.» |
 | Support refunds more than its cap | "Your role refunds up to $50 per case…": the payment gateway is not called. Pass it to Finance or an Admin. |
 | A refund larger than what was charged is requested | "You can refund up to $…": nothing moves and nothing is recorded. |
 | Resolve and refund: Stripe does not answer | The refund stays on its way and the case stays open. When it finishes (by itself, in a few minutes), the case closes by itself: the person sees your reply and «We refunded you», once. Do not repeat it. |

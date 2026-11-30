@@ -5,6 +5,9 @@ import { RUTA_AVISO } from "./apelaciones";
 import { avisarNegocio } from "./avisos";
 import { cfgSql, valor } from "./config";
 import { db, tx } from "./db";
+import { esSuNegocio } from "./su-persona";
+import { idioma } from "./idioma";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 import { aBorrador, aplicarPendiente, filaEvento, registrar } from "./evt";
 import { EVT_NO, cambiosQueImportan, type Bi, type BorradorEvt, type EstadoEvt, type FormatoKey } from "./evt-comun";
 
@@ -40,9 +43,12 @@ export async function decidirEvento(s: Staff, id: string, d: Decision, razon: st
   const motivo = motivoDe(razon, nota);
   if (d !== "aprobar" && motivo.length < 3) return { err: "Escribe el motivo: el negocio lo recibe tal cual." };
   if (razon && !EVT_NO.some((x) => x.k === razon)) return { err: "Ese motivo no existe." };
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const r = await tx(async (c): Promise<R & { aviso?: [string, string, string, string, string] }> => {
     const e = await filaEvento(c, id, null, true);
     if (!e || (s.cities.length && !s.cities.includes(e.city_id))) return { err: "Ese evento no existe." };
+    // 30 nov (0260 · LAUNCH 9b «Fusión 0258: lo que queda», (3)) · Ni aprobar, pedir cambios o rechazar un evento de su propio negocio. Guardián equipoNoActuaSobreSuNegocio.
+    if (await esSuNegocio(c, s.id, e.business_id)) return { err: E2("Este evento es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This event is from a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") };
     const nuevo = e.status === "review", cambio = e.pending_status === "review";
     if (!nuevo && !cambio) return { err: "Este evento ya se decidió." };
     const antes = { estado: nuevo ? "En revisión" : "Cambio en revisión" };
@@ -77,9 +83,12 @@ export async function ocultarEvento(s: Staff, id: string, ocultar: boolean, moti
   if (!ID.test(id)) return { err: "Ese evento no existe." };
   const m = motivo.trim().slice(0, 500);
   if (m.length < 3) return { err: "Escribe el motivo." };
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const r = await tx(async (c): Promise<R & { neg?: string; t?: string }> => {
     const e = await filaEvento(c, id, null, true);
     if (!e || (s.cities.length && !s.cities.includes(e.city_id))) return { err: "Ese evento no existe." };
+    // 30 nov (0260) · Ni ocultar ni volver a mostrar un evento de su propio negocio. Guardián equipoNoActuaSobreSuNegocio.
+    if (await esSuNegocio(c, s.id, e.business_id)) return { err: E2("Este evento es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This event is from a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") };
     if (ocultar === !!e.hidden_at) return { err: ocultar ? "Ya está oculto." : "Ya se ve." };
     if (ocultar) await c.query(`update events set hidden_at = now(), hidden_by = $2, hidden_reason = $3 where id = $1::bigint`, [id, s.id, m]);
     else await c.query(`update events set hidden_at = null, hidden_by = null, hidden_reason = null where id = $1::bigint`, [id]);
@@ -98,9 +107,12 @@ export async function organizadorPaso(s: Staff, negocio: string, paso: "verifica
   if (!NEG.test(negocio)) return { err: "Ese negocio no existe." };
   const m = motivo.trim().slice(0, 500);
   if (m.length < 3) return { err: "Escribe el motivo." };
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const r = await tx(async (c): Promise<R & { nombre?: string }> => {
     const b = (await c.query<{ name: string; city_id: string }>(`select name, city_id from businesses where id = $1`, [negocio])).rows[0];
     if (!b || (s.cities.length && !s.cities.includes(b.city_id))) return { err: "Ese negocio no existe." };
+    // 30 nov (0260) · Ni verificar ni bloquear como organizador a su propio negocio. Guardián equipoNoActuaSobreSuNegocio.
+    if (await esSuNegocio(c, s.id, negocio)) return { err: E2("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") };
     await c.query(`insert into event_organizers (business_id, city_id) values ($1, $2) on conflict (business_id) do nothing`, [negocio, b.city_id]);
     const o = (await c.query<{ v: boolean; bl: boolean }>(`select verified_at is not null as v, blocked_at is not null as bl from event_organizers where business_id = $1 for update`, [negocio])).rows[0]!;
     if (paso === "verificar" && (o.v || o.bl)) return { err: o.bl ? "Está bloqueado: primero permite que publique." : "Ya está verificado." };

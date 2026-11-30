@@ -5,6 +5,7 @@ import { db, tx } from "./db";
 import { pasarela } from "./pagos/pasarela";
 import { CLAVE, DEVOLUCION, RENOV_ADMIN_SQL, RENOV_BANCO_COMPRA, RENOV_BANCO_SQL, RENOV_CAMINO_COMPRA, RENOV_PANEL_SQL, anotarPago, capturarCobro, cerrarRenovEnEspera, cobrar, devolucionEstado, devolverPatrocinio, devolverPendientes, devolverYDecir, errorDePuestos, esperaRenovacion, EVT_NO_APLICA, fechasPeriodo, money, noCabe, renovRechazada, YA_TIENE, renovEnCaminoSql, renovEnEsperaDice, renovSueltasEnEspera, soltarRetenido, tarjetaDe, terminarRenovacionSuelta, type Bi, type Cobro, type PatAdm, type Recibo, type RenovPanel, type ResPat } from "./patrocinio";
 import type { TarjetaEvt } from "./evt-publico";
+import { esSuNegocio } from "./su-persona";
 import { llave } from "./llaves-proveedores";
 
 /* C-003 · Patrocinados de la página de Eventos (canvas tolatino-master+, entrega/cambios.md C-003; migración 0174). Usa la misma caja que el
@@ -568,9 +569,12 @@ export async function terminarPorAdminEvento(staffId: string, ciudades: string[]
   if (!ID.test(String(id))) return no("Ese patrocinio no existe.", "That sponsorship does not exist.");
   if (m.length < 3) return no("Escribe el motivo.", "Write the reason.");
   const r = await tx(async (c) => {
-    const s = (await c.query<{ evento: string; ciudad: string; estado: string }>(`select event_id::text as evento, city_id as ciudad, status as estado from event_sponsorships where id = $1::bigint for update`, [id])).rows[0];
+    const s = (await c.query<{ evento: string; ciudad: string; estado: string; negocio: string | null }>(`select event_id::text as evento, city_id as ciudad, status as estado,
+      (select e.business_id from events e where e.id = event_sponsorships.event_id) as negocio from event_sponsorships where id = $1::bigint for update`, [id])).rows[0];
     if (!s) return no("Ese patrocinio no existe.", "That sponsorship does not exist.");
     if (ciudades.length && !ciudades.includes(s.ciudad)) return no("Esa ciudad no es tuya.", "That city is not yours.");
+    // 30 nov (0260) · Ni el patrocinio de un evento de su propio negocio. Guardián equipoNoActuaSobreSuNegocio.
+    if (await esSuNegocio(c, staffId, s.negocio)) return no("Este patrocinio es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo termina otra persona del equipo.", "This sponsorship is for a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member ends it.");
     if (s.estado !== "activo" && s.estado !== "reservado") return no("Ya terminó.", "It is already over.");
     const d = (await c.query<{ cents: number | null }>(
       `update event_sponsorships set status = case when status = 'reservado' then 'cancelado' else 'terminado' end, end_kind = 'admin', end_reason = $2, ended_at = now(), ended_by = $3, auto_renew = false,

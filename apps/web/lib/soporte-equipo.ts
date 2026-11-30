@@ -22,7 +22,7 @@ const ISO = (x: string) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH2
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const limpio = (t: unknown, max: number) => String(t ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, max);
 import { usd as __usd_money } from "./dinero-comun";
-import { esSuPersona } from "./su-persona";
+import { esSuNegocio, esSuPersona } from "./su-persona";
 export const money = __usd_money;
 const CIUDAD = (p: string) => `(cardinality(${p}::text[]) = 0 or c.city_id = any(${p}::text[]))`;
 const puedeVer = (s: Staff) => s.puede("sop", "ver");
@@ -90,7 +90,7 @@ export type CasoEquipo = {
   negocio: { id: string; name: string } | null; device: string | null; version: string | null; summary: string | null;
   op: { num: string; kind: string; status: string; total: number; biz: string } | null; ayuda: { num: string; status: string; opnum: string } | null;
   pago: { id: string; status: string; amount: number; devuelto: number; tarjeta: string | null } | null;
-  tope: number | null; devueltoCaso: number; puedeDevolver: boolean; suya: boolean; devoluciones: { monto: number; quien: string | null; rol: string | null; status: string; at: string }[];
+  tope: number | null; devueltoCaso: number; puedeDevolver: boolean; suya: boolean; suyoNeg: boolean; devoluciones: { monto: number; quien: string | null; rol: string | null; status: string; at: string }[];
   unidoA: string | null; unidos: string[]; enlazado: string | null; msjs: MsjEquipo[]; historial: { quien: string | null; action: string; before: unknown; after: unknown; reason: string | null; at: string }[];
   macros: Macro[]; horas: number;
   registro: RegistroEquipo;   // 8f · «Reportar un problema»: el registro técnico y de dónde salió la captura (support_case_logs)
@@ -101,13 +101,13 @@ export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo |
   if (!puedeVer(s) || !NUM_TK.test(numero)) return null;
   const c = (await db().query<Omit<CasoEquipo, "persona" | "op" | "ayuda" | "pago" | "msjs" | "historial" | "macros" | "tope" | "devoluciones" | "unidos" | "puedeDevolver" | "horas" | "asignado"> & {
     aid: string | null; anom: string | null; uid: string; unom: string; utel: string; uciudad: string | null; ulang: string; udesde: string; ucasos: number; uest: string;
-    opnum: string | null; opk: string | null; opst: string | null; optot: number | null; opbiz: string | null; hnum: string | null; hst: string | null; hop: string | null; bid: string | null; bname: string | null }>(
+    opnum: string | null; opk: string | null; opst: string | null; optot: number | null; opbiz: string | null; opbid: string | null; hnum: string | null; hst: string | null; hop: string | null; bid: string | null; bname: string | null }>(
     `select /* pantalla */ c.id::text, c.number as num, c.topic as tema, c.status, c.priority, c.origin, c.escalated_to as escalado, ${ISO("c.created_at")} as at, ${ISO("c.sla_due_at")} as due, c.city_id as ciudad,
             soporte_toca_equipo(c.status) as equipo, soporte_toca_equipo(c.status) and c.sla_due_at < now() as vencido, c.assigned_staff_id::text as aid, a.first_name as anom,
             coalesce(c.assigned_staff_id = $3, false) as mio, ${ISO("c.first_reply_at")} as "primeraRespuesta", jsonb_build_object('por', c.resolved_by, 'at', ${ISO("c.resolved_at")}) as resuelto, c.csat,
             u.id::text as uid, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), 'Vecino') as unom, u.phone as utel, ci.name as uciudad,
             coalesce(u.lang, 'es') as ulang, ${ISO("u.created_at")} as udesde, (select count(*)::int from support_cases x where x.user_id = u.id) as ucasos, u.status as uest,
-            o.number as opnum, o.kind as opk, o.status as opst, o.total_cents as optot, ob.name as opbiz,
+            o.number as opnum, o.kind as opk, o.status as opst, o.total_cents as optot, ob.name as opbiz, o.business_id as opbid,
             h.number as hnum, h.status as hst, ho.number as hop, b.id as bid, b.name as bname, c.device, c.app_version as version, c.summary,
             (select x.number from support_cases x where x.id = c.merged_into_id) as "unidoA", (select x.number from support_cases x where x.id = c.linked_case_id) as enlazado
        from support_cases c join users u on u.id = c.user_id left join cities ci on ci.id = u.home_city_id left join users a on a.id = c.assigned_staff_id
@@ -142,6 +142,9 @@ export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo |
   const devueltoCaso = R.rows.filter((x) => x.status !== "failed").reduce((a, x) => a + x.monto, 0);
   // null = sin tope del rol (hasta lo cobrado); 0 = su rol no devuelve. Nunca se confunden.
   const t = tope.rows.length ? tope.rows[0]!.t : 0;
+  // 30 nov (0260 · la DECISIÓN TOMADA «El dinero hacia tu negocio») · «suyoNeg»: el caso es de un negocio suyo (lo abrió desde su panel, o el pedido es de
+  // su negocio): sin «Resolver y devolver» y lo dice (resolverYDevolver lo exige). Guardián equipoNoActuaSobreSuNegocio.
+  const suyoNeg = await esSuNegocio(db(), s.id, c.bid, c.opbid);
   return {
     id: c.id, num: c.num, tema: c.tema, status: c.status, priority: c.priority, origin: c.origin, escalado: c.escalado, at: c.at, due: c.due, equipo: c.equipo, vencido: c.vencido, ciudad: c.ciudad,
     asignado: c.aid ? { id: c.aid, nombre: c.anom ?? "Equipo" } : null, mio: c.mio, primeraRespuesta: c.primeraRespuesta, resuelto: c.resuelto, csat: c.csat,
@@ -151,7 +154,7 @@ export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo |
     ayuda: c.hnum ? { num: c.hnum, status: c.hst ?? "", opnum: c.hop ?? "" } : null,
     pago: p ? { id: p.id, status: p.status, amount: p.amount, devuelto: p.devuelto, tarjeta: p.brand && p.l4 ? `${p.brand.toUpperCase()} ·· ${p.l4}` : null } : null,
     // 30 nov (0258 · segunda revisión de Fable) · «suya»: el caso es de su propia persona; la pantalla no ofrece «Resolver y devolver» (resolverYDevolver lo exige).
-    tope: t, devueltoCaso, puedeDevolver: puedeDevolverRol(s) && t !== 0, suya: await esSuPersona(db(), s.id, c.uid), devoluciones: R.rows,
+    tope: t, devueltoCaso, puedeDevolver: puedeDevolverRol(s) && t !== 0 && !suyoNeg, suya: await esSuPersona(db(), s.id, c.uid), suyoNeg, devoluciones: R.rows,
     unidoA: c.unidoA, unidos: U.rows.map((x) => x.num), enlazado: c.enlazado, msjs: M.rows, historial: H.rows, macros: mac, horas: hs.rows[0]?.h ?? 8, registro,
   };
 }
@@ -316,6 +319,10 @@ export async function resolverYDevolver(s: Staff, numero: string, monto: string,
       const k = await abrir(c, s, numero);
       if (typeof k === "string") return k;
       if (await esSuPersona(c, s.id, k.user_id)) return E2("Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.", "That money goes to your account, or one merged with yours: another team member makes the refund.");
+      // 30 nov (0260 · la DECISIÓN TOMADA «El dinero hacia tu negocio») · Ni devolver desde un caso de su propio negocio (el que lo abrió desde su panel o el
+      // del pedido). Guardián equipoNoActuaSobreSuNegocio.
+      const negOp = k.operation_id ? (await c.query<{ b: string | null }>(`select business_id as b from operations where id = $1::bigint`, [k.operation_id])).rows[0]?.b ?? null : null;
+      if (await esSuNegocio(c, s.id, k.business_id, negOp)) return E2("Ese dinero es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "That money belongs to a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
       if (cerrado(k)) return cerrado(k)!;
       let r = previa ? { id: previa.id, pid: previa.pid, amount: previa.amount } : null;
       if (!r) {

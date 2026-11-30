@@ -16,3 +16,24 @@ export async function esSuPersona(c: Pick<PoolClient, "query">, staffId: string,
   return !!(await c.query<{ s: boolean | null }>(
     `select cuenta_que_queda($1::uuid) = any (array(select cuenta_que_queda(x) from unnest($2::uuid[]) x)) as s`, [a, b])).rows[0]?.s;
 }
+
+/* 30 nov (0260 · LAUNCH 9b «Fusión 0258: lo que queda», (3); la DECISIÓN TOMADA de REVISION «El dinero hacia tu negocio») · Ningún miembro del equipo
+   actúa sobre su propio negocio en el Super Admin: su estado, su dinero, su visibilidad ni lo que publica. Un negocio es suyo si su persona (la misma
+   comparación de esSuPersona: cuenta_que_queda) es la dueña o es miembro activo con algo del panel en sus manos (kind 'owner' o alguna parte del panel);
+   el acceso que To'Latino le quitó no lo saca. La regla vive en la base (es_su_negocio, 0260) y aquí solo se pregunta, con la forma exacta
+   `if (await esSuNegocio(…)) return …` antes de escribir, o como el valor de una pantalla («suyo: await esSuNegocio(…)»). `negocios`: los del caso
+   (el negocio, el otro de una fusión…); basta uno suyo. Guardián equipoNoActuaSobreSuNegocio. */
+const NEGOCIO = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export async function esSuNegocio(c: Pick<PoolClient, "query">, staffId: string, ...negocios: (string | null | undefined)[]): Promise<boolean> {
+  const a = uuidONulo(staffId), b = negocios.flatMap((x) => (x && x.length <= 120 && NEGOCIO.test(x) ? [x] : []));
+  if (!a || !b.length) return false;
+  return !!(await c.query<{ s: boolean | null }>(`select es_su_negocio($1::uuid, $2::text[]) as s`, [a, b])).rows[0]?.s;
+}
+
+/* De quién es un caso de Colas (caso_partes, 0260): las cuentas y los negocios que toca, según lo que es. «Tomar», «Asignar a…» y la ficha del caso
+   preguntan con ellas por esSuPersona y esSuNegocio (no se toma ni se asigna a quien es el caso). */
+export async function partesDelCaso(c: Pick<PoolClient, "query">, casoId: string): Promise<{ cuentas: string[]; negocios: string[] }> {
+  if (!/^\d{1,18}$/.test(String(casoId))) return { cuentas: [], negocios: [] };
+  const r = (await c.query<{ cuentas: string[] | null; negocios: string[] | null }>(`select cuentas::text[] as cuentas, negocios from caso_partes($1::bigint)`, [String(casoId)])).rows[0];
+  return { cuentas: r?.cuentas ?? [], negocios: r?.negocios ?? [] };
+}

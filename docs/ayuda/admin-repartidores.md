@@ -23,6 +23,7 @@ equipo de To'Latino. Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
+| Una incidencia de una entrega tuya (eres el repartidor) o de un negocio tuyo (eres su dueño, estás en su equipo con algo del panel en tus manos (pedidos, menú, mensajes, página, pagos, eventos o reparto), o lo es una cuenta que To'Latino juntó con la tuya) | No se resuelve: «Esa entrega es tuya (…)» o «Este negocio es tuyo (…): la resuelve otra persona del equipo.» |
 | Tu rol es Soporte | Ves y resuelves incidencias; no sancionas. |
 | Tu rol es Moderador | Ves y sancionas (sin banear). |
 | Banear | Solo un Admin. Levantar un baneo lo hace otra persona (no quien lo puso). Para volver a repartir, el negocio lo invita de nuevo. |
@@ -62,6 +63,7 @@ Las entregas de los **envíos del mercado** (M-…) salen igual en Repartidores 
 ### What happens in each case
 | Case | What happens |
 |---|---|
+| An incident on a delivery of yours (you're the driver) or of a business of yours (you're its owner, you're on its team with part of the dashboard in your hands (orders, menu, messages, page, payouts, events or delivery), or an account To'Latino merged with yours is) | It isn't resolved: «That delivery is yours (…)» or «This business is yours (…): another team member resolves it.» |
 | Your role is Support | You see and resolve incidents; you do not sanction. |
 | Your role is Moderator | You see and sanction (no bans). |
 | Ban | Only an Admin. Lifting a ban is done by someone else (not who placed it). To deliver again, the business invites them again. |

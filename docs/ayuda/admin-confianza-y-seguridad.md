@@ -85,6 +85,12 @@ tarjeta en varias cuentas necesita la huella de la tarjeta de Stripe (LAUNCH-CHE
 **English:** Fraud › EVENTS AND TICKETS lists burst orders from one device, chain transfers, duplicate door entries and ticket chargebacks; **Open
 case** sends it to Queues › User reports.
 
+## Moderar lo tuyo (30 nov)
+El reporte de algo que escribió o subió tu cuenta (o una que To'Latino juntó con la tuya): tu publicación, tu comentario, tu foto, tu reseña, tu
+mensaje o una conversación tuya, o lo que recomienda un negocio tuyo, lo decide otra persona del equipo: ni «Ocultar» ni «Se queda». En Colas sale sin
+botones y con el candado («Es tuyo (…): lo decide otra persona del equipo. No lo tomas.») y el servidor lo rechaza. Antes solo no podías sancionarte;
+ahora tampoco decides lo tuyo.
+
 ## English
 
 ### What it does
@@ -165,3 +171,8 @@ tickets received by transfer and passed on to someone else (chain transfers: pos
 door staff) and ticket chargebacks (90 days). The signal does not sanction on its own: **Open case** (whoever edits people) sends it to
 Queues › User reports with the «Events signal» flag; a person decides it with the sanction ladder, the notice and the appeal. The same card on
 several accounts needs the Stripe card fingerprint (LAUNCH-CHECKLIST).
+
+### Moderating your own (Nov 30)
+A report about something written or uploaded by your account (or one To'Latino merged with yours): your post, comment, photo, review, message or
+conversation, or what a business of yours recommends, is decided by another team member: neither «Hide» nor «Keep». In Queues it shows without buttons
+and with the lock («It's yours (…): another team member decides it. You don't take it.») and the server rejects it.

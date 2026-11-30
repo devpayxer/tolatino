@@ -83,6 +83,13 @@ nov 2026. Audiencia: equipo. Tema: equipo._
   `tx:aprobar`) devuelve hasta lo cobrado menos lo devuelto, con motivo y auditoría. Las ayudas van a Colas › Soporte y las disputas del banco a
   Colas › Disputas, como el resto.
 
+## Lo tuyo lo decide otra persona del equipo (30 nov)
+Una publicación o un comentario que escribió tu cuenta (o una que To'Latino juntó con la tuya), lo que recomienda un negocio tuyo, y las reseñas,
+novedades, vacantes y comentarios de un negocio tuyo salen sin acciones, y arriba lo dice: «Lo que escribió tu cuenta (…) y lo de un negocio tuyo sale
+sin acciones: lo decide otra persona del equipo.» El servidor rechaza ocultarlo o restaurarlo, fijarlo, cerrar sus comentarios o moverlo de ciudad,
+también en «Ocultar los N reportados» (sale como un fallo con su motivo). En Hoy en el barrio, la novedad de un negocio tuyo sale sin «Retirar de Hoy»
+ni «Devolver a Hoy». Transacciones: una operación de un negocio tuyo sale sin «Devolver».
+
 ## English
 
 ### Content
@@ -161,3 +168,10 @@ nov 2026. Audiencia: equipo. Tema: equipo._
   its status (held · charged · refunded), whether it stayed with the restaurant, the commission and how it closed. **Refund** (permission `tx:aprobar`) returns
   up to what was charged minus what was refunded, with a reason and audit. Help requests go to Queues › Support and bank disputes to Queues › Disputes, like
   the rest.
+
+### Your own is decided by another team member (Nov 30)
+A post or comment written by your account (or one To'Latino merged with yours), what a business of yours recommends, and the reviews, updates,
+jobs and comments of a business of yours show without actions, and the top says so. The server rejects hiding or restoring it, pinning it, locking its
+comments or moving it to another city, also in «Hide the N reported» (it counts as a failure with its reason). In Today in the neighborhood, an update
+from a business of yours shows without «Remove from Today» or «Put back on Today». Transactions: an operation of a business of yours shows without
+«Refund».
