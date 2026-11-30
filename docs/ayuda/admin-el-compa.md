@@ -82,7 +82,7 @@ Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
-| Pausar El Compa (o levantar su pausa) en un negocio tuyo, conectar o retirar su número, o apagarlo en una conversación de tu negocio (eres su dueño, estás en su equipo con algo del panel, o lo es una cuenta que se juntó con la tuya) | No se hace: «Este negocio es tuyo (…): lo hace otra persona del equipo.» No se guarda nada. Las pausas de una ciudad y los números de To'Latino, igual que siempre. |
+| Pausar El Compa (o levantar su pausa) en un negocio tuyo, conectar o retirar su número, o apagarlo en una conversación de tu negocio (eres su dueño, estás en su equipo con algo del panel, o lo es una cuenta que se juntó con la tuya) | No se hace: «Este negocio es tuyo (…): lo hace otra persona del equipo.» No se guarda nada. En «Interruptores y tope › POR NEGOCIO» la pausa de tu negocio sale sin «Levantar», y en «Canales» su número sale sin «Retirar»; un aviso con candado lo dice. Lo que escribes a mano («Pausar en un negocio», «Conectar un número» con su negocio) lo rechaza el servidor con ese mensaje. Las pausas de una ciudad y los números de To'Latino, igual que siempre. |
 | El gasto pasa el aviso (80 %) | Aviso al equipo Admin (una vez al mes) y la alerta en Super Admin › Inicio. |
 | Llega al tope | Aviso «llegó al tope» al equipo Admin (una vez) y alerta roja en Inicio. Hasta el mes siguiente (o hasta subir el tope) contestan las reglas fijas. |
 | La IA tarda más que la espera máxima (8 s) o falla | Contestan las reglas fijas; la conversación queda «contestó sin IA». Un tiempo agotado cuenta lo reservado. |
@@ -199,7 +199,7 @@ Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| Pausing El Compa (or lifting its pause) at a business of yours, connecting or retiring its number, or turning it off in a conversation of your business (you're its owner, on its team with part of the dashboard, or an account merged with yours is) | It isn't done: «This business is yours (…): another team member does it.» Nothing is saved. City pauses and To'Latino's numbers, as always. |
+| Pausing El Compa (or lifting its pause) at a business of yours, connecting or retiring its number, or turning it off in a conversation of your business (you're its owner, on its team with part of the dashboard, or an account merged with yours is) | It isn't done: «This business is yours (…): another team member does it.» Nothing is saved. In «Switches and cap › BY BUSINESS» your business's pause shows without «Lift», and in «Channels» its number shows without «Remove»; a lock notice says so. What you type by hand («Pause for a business», «Connect a number» with its business) is rejected by the server with that message. City pauses and To'Latino's numbers, as always. |
 | Spend passes the warning (80 %) | Notice to the Admin team (once a month) and the alert in Super Admin › Home. |
 | It reaches the cap | «Reached the cap» notice to the Admin team (once) and a red alert in Home. Until next month (or until the cap is raised) the fixed rules answer. |
 | The AI takes longer than the maximum wait (8 s) or fails | The fixed rules answer; the conversation is marked «replied without AI». A timeout counts what was reserved. |

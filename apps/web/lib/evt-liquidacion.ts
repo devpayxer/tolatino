@@ -3,7 +3,7 @@ import type { PoolClient } from "pg";
 import type { Staff } from "./admin";
 import { cfgSql, valor } from "./config";
 import { db, tx } from "./db";
-import { esSuNegocio } from "./su-persona";
+import { esSuNegocio, susNegocios } from "./su-persona";
 import { idioma } from "./idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { bi, cuandoBi, diaCorto, dinero, hora, type Bi } from "./evt-comun";
@@ -454,10 +454,12 @@ export async function liquidacionesPanel(negocio: string, eventoId: string | nul
 }
 
 /* ── Super Admin › Liquidaciones de eventos ── */
-export type FilaLiqAdm = { id: string; negocio: string; bizId: string; evento: string; eid: string; dia: string; ciudad: string; st: string; hk: string | null; hn: string | null; payOn: string; bruto: number; comision: number; devuelto: number; disputa: number; neto: number; base: number; descontado: number; transfer: string | null; pagada: string | null; intentos: number; error: string | null };
+export type FilaLiqAdm = { id: string; negocio: string; bizId: string; evento: string; eid: string; dia: string; ciudad: string; st: string; hk: string | null; hn: string | null; payOn: string; bruto: number; comision: number; devuelto: number; disputa: number; neto: number; base: number; descontado: number; transfer: string | null; pagada: string | null; intentos: number; error: string | null;
+  /* 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (1)) · Es de un negocio suyo: la pantalla no ofrece «Retener» ni «Soltar» (las dos lo exigen). */
+  suyo?: boolean };
 export async function liquidacionesAdmin(s: Staff, st: string | null, q: string) {
   const est = st && ["pending", "held", "paying", "paid", "reversed"].includes(st) ? st : null, qq = String(q ?? "").trim().slice(0, 60);
-  const [L, K] = await Promise.all([
+  const [L, K, mios] = await Promise.all([
     db().query<FilaLiqAdm>(
       `select s.id::text, b.name as negocio, b.id as "bizId", e.title->>'es' as evento, e.id::text as eid, d.local_date::text as dia, ci.name as ciudad, s.status as st, s.hold_kind as hk, s.hold_note as hn,
               s.pay_on::text as "payOn", case when s.status in ('paying', 'paid', 'reversed') then s.gross_cents else k.gross end as bruto, case when s.status in ('paying', 'paid', 'reversed') then s.fee_cents else k.fee end as comision,
@@ -475,8 +477,10 @@ export async function liquidacionesAdmin(s: Staff, st: string | null, q: string)
               count(*) filter (where s.status in ('paid', 'reversed') and s.paid_at > now() - interval '30 days')::int as "nP",
               coalesce((select sum(evt_liq_deuda(z.business_id)) from (select distinct business_id from event_settlements y where (cardinality($1::text[]) = 0 or y.city_id = any($1::text[])) and y.status in ('paid', 'reversed')) z), 0)::int as deuda
          from event_settlements s where (cardinality($1::text[]) = 0 or s.city_id = any($1::text[]))`, [s.cities]),
+    // 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (1)) · Sus negocios, una vez por página: «suyo» por fila. Guardián equipoNoActuaSobreSuNegocio.
+    susNegocios(db(), s.id),
   ]);
-  return { filas: L.rows, kpi: K.rows[0]!, pagoDia: await valor("evt_pago_dia") };
+  return { filas: L.rows.map((x) => ({ ...x, suyo: mios.has(x.bizId) })), kpi: K.rows[0]!, pagoDia: await valor("evt_pago_dia") };
 }
 export type LiqAdmin = Awaited<ReturnType<typeof liquidacionesAdmin>>;
 /* CSV (como Ingresos, 2s): una fila por liquidación, montos en dólares; lo escribe lib/csv.ts. */

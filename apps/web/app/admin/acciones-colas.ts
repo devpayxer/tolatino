@@ -32,12 +32,15 @@ async function abrirCaso(c: PoolClient, s: Staff, id: string): Promise<Fila | st
 /* 30 nov (0260 · LAUNCH 9b «Fusión 0258: lo que queda», (3)) · Para decidirlo o tomarlo: el caso de un negocio suyo (el del caso, el que se fusiona, el
    recomendado…: caso_partes) lo decide otra persona del equipo; sin botones en la pantalla (caso().suyoN). Con el caso bloqueado, antes de cualquier
    cambio. Lo de su persona lo dice cada decisión con su mensaje (0258), o «Tomar». Guardián equipoNoActuaSobreSuNegocio. */
+/* (Revisión de Fable de 0260, M5 y N5) Lo que se dice de un caso que caso_partes no conoce: el mismo texto en abrir() (decidir y «Tomar») y en repartir
+   («Asignar a…» y el lote): no es «de esa persona», es que el tipo de caso todavía no dice de quién es. */
+const DESCONOCIDO = (E2: (a: string, b: string) => string) => E2("Este tipo de caso todavía no dice de quién es: nadie lo decide desde aquí hasta que lo tenga. Avisa al equipo técnico.", "This kind of case doesn’t say yet whose it is: no one decides it from here until it does. Tell the tech team.");
 async function abrir(c: PoolClient, s: Staff, id: string): Promise<Fila | string> {
   const q = await abrirCaso(c, s, id);
   if (typeof q === "string") return q;
   const k = await partesDelCaso(c, q.id), es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   // (Revisión de Fable, M5) Un tipo de caso que caso_partes no conoce falla cerrado: no se decide hasta tener su rama.
-  if (k.desconocido) return E2("Este tipo de caso todavía no dice de quién es: nadie lo decide desde aquí hasta que lo tenga. Avisa al equipo técnico.", "This kind of case doesn’t say yet whose it is: no one decides it from here until it does. Tell the tech team.");
+  if (k.desconocido) return DESCONOCIDO(E2);
   if (await esSuNegocio(c, s.id, ...k.negocios)) return E2("Este caso es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "This case is about a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
   return q;
 }
@@ -101,7 +104,7 @@ async function repartir(s: Staff, ids: string[], uid: string | null, nota: strin
   const L = (Array.isArray(ids) ? ids : []).map(String).filter((x) => /^\d{1,18}$/.test(x)).slice(0, 100);
   if (!L.length) return no(E2("Elige al menos un caso.", "Pick at least one case."));
   if (uid !== null && !/^[0-9a-f-]{36}$/.test(String(uid))) return no(E2("Elige a alguien del equipo.", "Pick a team member."));
-  let hechos = 0, saltados = 0, suyos = 0, nombre = "";
+  let hechos = 0, saltados = 0, suyos = 0, desconocidos = 0, nombre = "";
   for (const id of L) {
     const r = await tx(async (c) => {
       const q = await abrirCaso(c, s, id);
@@ -117,7 +120,7 @@ async function repartir(s: Staff, ids: string[], uid: string | null, nota: strin
       // (tampoco «Tomar» en lote, que se lo asigna a sí misma); un tipo de caso que caso_partes no conoce, a nadie. Se salta y se cuenta. Guardián
       // equipoNoActuaSobreSuNegocio.
       const k = await partesDelCaso(c, q.id);
-      if (k.desconocido) return "suyo";
+      if (k.desconocido) return "desconocido";
       if (await esSuPersona(c, uid, ...k.cuentas)) return "suyo";
       if (await esSuNegocio(c, uid, ...k.negocios)) return "suyo";
       const n = await puedeTrabajar(c, uid, q);
@@ -127,20 +130,23 @@ async function repartir(s: Staff, ids: string[], uid: string | null, nota: strin
       await auditar(c, { actor: s.id, action: "cola.asignar", targetKind: "case", targetId: q.id, city: q.city_id, before: { asignado: q.assignee ?? null }, after: { asignado: n }, reason: nota });
       return true;
     });
-    if (r === "suyo") suyos++; else if (r) hechos++; else saltados++;
+    if (r === "suyo") suyos++; else if (r === "desconocido") desconocidos++; else if (r) hechos++; else saltados++;
   }
+  // (N5, 30 nov) Un caso que caso_partes no conoce no se asigna a nadie y lo dice con el texto de abrir(), no con «es de esa persona».
+  const otro = desconocidos ? ` ${DESCONOCIDO(E2)}` : "";
+  if (!hechos && desconocidos && !suyos && !saltados) return no(DESCONOCIDO(E2));
   // (Revisión de Fable, M10) Cada mensaje entero en los dos idiomas: nada de piezas en español pegadas a otras traducidas.
-  if (!hechos && suyos && !saltados) return no(propio ? TOMAR_SUYO(E2) : E2("Ese caso es de esa persona, o de un negocio suyo: asígnalo a otra persona del equipo.", "That case is about that person, or a business of theirs: assign it to another team member."));
+  if (!hechos && suyos && !saltados) return no((propio ? TOMAR_SUYO(E2) : E2("Ese caso es de esa persona, o de un negocio suyo: asígnalo a otra persona del equipo.", "That case is about that person, or a business of theirs: assign it to another team member.")) + otro);
   if (!hechos) return no(uid === null ? E2("Ninguno estaba asignado (o no a ti).", "None was assigned (or not to you).")
     : E2(`Esa persona no trabaja esa cola o esa ciudad, o el caso ya se decidió.${suyos ? ` ${suyos === 1 ? "Uno es" : `${suyos} son`} de esa persona o de un negocio suyo: lo decide otra persona del equipo.` : ""}`,
-      `That person doesn’t work that queue or city, or the case was already decided.${suyos ? ` ${suyos === 1 ? "One is" : `${suyos} are`} about that person or a business of theirs: another team member decides it.` : ""}`));
+      `That person doesn’t work that queue or city, or the case was already decided.${suyos ? ` ${suyos === 1 ? "One is" : `${suyos} are`} about that person or a business of theirs: another team member decides it.` : ""}`) + otro);
   listo();
   if (uid === null) return { ok: true, mensaje: E2(`Sueltos: ${hechos}.${saltados ? ` ${saltados} no se ${saltados === 1 ? "pudo" : "pudieron"} (otra cola, otra ciudad o ya decidido).` : ""}`,
     `Released: ${hechos}.${saltados ? ` ${saltados} could not be (another queue, another city or already decided).` : ""}`) };
   if (propio) return { ok: true, mensaje: E2(`${hechos === 1 ? "Tomado" : `${hechos} tomados`}: nadie más los trabaja mientras tanto.${saltados ? ` ${saltados} no se ${saltados === 1 ? "pudo" : "pudieron"} (otra cola, otra ciudad o ya decidido).` : ""}${suyos ? ` ${suyos === 1 ? "Uno es tuyo" : `${suyos} son tuyos`} o de un negocio tuyo: lo decide otra persona del equipo.` : ""}`,
-    `${hechos === 1 ? "Taken" : `${hechos} taken`}: no one else works on them meanwhile.${saltados ? ` ${saltados} could not be (another queue, another city or already decided).` : ""}${suyos ? ` ${suyos === 1 ? "One is yours" : `${suyos} are yours`} or about a business of yours: another team member decides it.` : ""}`) };
+    `${hechos === 1 ? "Taken" : `${hechos} taken`}: no one else works on them meanwhile.${saltados ? ` ${saltados} could not be (another queue, another city or already decided).` : ""}${suyos ? ` ${suyos === 1 ? "One is yours" : `${suyos} are yours`} or about a business of yours: another team member decides it.` : ""}`) + otro };
   return { ok: true, mensaje: E2(`${hechos === 1 ? "Asignado" : `${hechos} asignados`} a ${nombre}. Queda en la auditoría.${saltados ? ` ${saltados} no se ${saltados === 1 ? "pudo" : "pudieron"} (otra cola, otra ciudad o ya decidido).` : ""}${suyos ? ` ${suyos === 1 ? "Uno es" : `${suyos} son`} de esa persona o de un negocio suyo: lo decide otra persona del equipo.` : ""}`,
-    `${hechos === 1 ? "Assigned" : `${hechos} assigned`} to ${nombre}. It’s in the audit log.${saltados ? ` ${saltados} could not be (another queue, another city or already decided).` : ""}${suyos ? ` ${suyos === 1 ? "One is" : `${suyos} are`} about that person or a business of theirs: another team member decides it.` : ""}`) };
+    `${hechos === 1 ? "Assigned" : `${hechos} assigned`} to ${nombre}. It’s in the audit log.${saltados ? ` ${saltados} could not be (another queue, another city or already decided).` : ""}${suyos ? ` ${suyos === 1 ? "One is" : `${suyos} are`} about that person or a business of theirs: another team member decides it.` : ""}`) + otro };
 }
 /* Tomar varios a la vez (lote en escritorio). */
 export async function tomarLote(ids: string[]): Promise<ResAdm> {

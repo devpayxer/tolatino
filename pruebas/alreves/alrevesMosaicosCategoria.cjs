@@ -53,7 +53,7 @@ const casos = [
   [AC, '${MOSAICOS_EQUIPO(\"k\")} as tiles_equipo', "coalesce(k.page_admin->'tiles', '{}'::jsonb) as tiles_equipo"],
   // 5 · La pantalla: sube por la ruta de las fotos públicas y manda el id; «Volver a la original».
   [UI, 'hacer: (m) => catMosaico(c.id, x.key, nv.id, m)', 'hacer: (m) => catMosaico(c.id, x.key, nv.url, m)'],
-  [UI, '    const r = await subirFoto(f);\n    setSubeMos(null);', '    const r = await subirFotoPrivada(f);\n    setSubeMos(null);'],
+  [UI, '    const r = await subirFoto(f);\n    const suya = r.ok && r.id ? await catFotoSuya(r.id).catch(() => false) : false;\n    setSubeMos(null);', '    const r = await subirFotoPrivada(f);\n    const suya = r.ok && r.id ? await catFotoSuya(r.id).catch(() => false) : false;\n    setSubeMos(null);'],
   [UI, 'hacer: (m) => catMosaicoOriginal(c.id, x.key, m)', 'hacer: (m) => Promise.resolve({ ok: false, mensaje: m })'],
   // 6 · La ayuda (ES/EN).
   [AY, '  - **Page tiles:**', '  - **Tiles:**'],

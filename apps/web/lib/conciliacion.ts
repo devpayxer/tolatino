@@ -1,6 +1,7 @@
 import "server-only";
 import type { Staff } from "./admin";
 import { db, tx, type AlGuardar } from "./db";
+import { aSuNombre, esSuNegocio, susNegocios } from "./su-persona";
 import { pasarela, type LadoStripe } from "./pagos/pasarela";
 
 /* 9k · El guardián del dinero (HERRAMIENTAS #20; fase9-apertura.md §4 9k): la conciliación diaria Stripe ↔ libro propio.
@@ -262,7 +263,10 @@ export async function diasConciliacion(n = 14): Promise<DiaConc[]> {
   return Promise.all(dias.map((x) => conciliacionDelDia(x.d)));
 }
 export type FilaDif = { id: string; key: string; kind: Kind; problem: Problema; stripeId: string | null; ledgerRef: string | null; negocio: string | null; nombre: string | null; ciudad: string | null;
-  stripeCents: number | null; ledgerCents: number | null; diffCents: number; stripeStatus: string | null; ledgerStatus: string | null; dueno: { accion: string; quien: string; nota: string; at: string } | null };
+  stripeCents: number | null; ledgerCents: number | null; diffCents: number; stripeStatus: string | null; ledgerStatus: string | null;
+  /* (Revisión de Fable de 33cd4d9, P2) mia: la última nota es de quien mira; suyo: la diferencia es de un negocio suyo (sus negocios, una vez por página): sin
+     «Me hago cargo», «Resuelta» ni «Reabrir» (notaDiferencia lo exige), salvo «Reabrir» para soltar la que tiene a su nombre. Guardián equipoNoActuaSobreSuNegocio. */
+  dueno: { accion: string; quien: string; nota: string; at: string; mia: boolean } | null; suyo: boolean };
 /* Las diferencias de la última corrida de un día, en las ciudades de quien mira (paginadas por id: «antes de»). */
 export async function diferenciasDelDia(s: Staff, dia: string, antes: string | null = null, n = 50): Promise<{ filas: FilaDif[]; sigue: string | null }> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dia)) return { filas: [], sigue: null };
@@ -270,20 +274,27 @@ export async function diferenciasDelDia(s: Staff, dia: string, antes: string | n
     `select d.id::text, d.diff_key as key, d.kind, d.problem, d.stripe_id as "stripeId", d.ledger_ref as "ledgerRef", d.business_id as negocio, b.name as nombre, d.city_id as ciudad,
             d.stripe_cents::text, d.ledger_cents::text, d.diff_cents::text, d.stripe_status as "stripeStatus", d.ledger_status as "ledgerStatus",
             (select json_build_object('accion', n.action, 'quien', coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Equipo'), 'nota', n.note,
-                                      'at', to_char(n.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+                                      'at', to_char(n.at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'mia', n.staff_id = $5::uuid)
                from recon_diff_notes n left join users u on u.id = n.staff_id where n.diff_key = d.diff_key order by n.at desc, n.id desc limit 1) as dueno
        from recon_diffs d left join businesses b on b.id = d.business_id
       where d.run_id = (select id from recon_runs where day = $2::date order by finished_at desc, id desc limit 1) and ${CIUD} and ($3::bigint is null or d.id < $3::bigint)
-      order by d.id desc limit $4::int`, [s.cities, dia, antes, n + 1]);
-  const filas = r.rows.slice(0, n).map((x) => ({ ...x, stripeCents: x.stripe_cents == null ? null : Number(x.stripe_cents), ledgerCents: x.ledger_cents == null ? null : Number(x.ledger_cents), diffCents: Number(x.diff_cents) }));
+      order by d.id desc limit $4::int`, [s.cities, dia, antes, n + 1, s.id]);
+  const mios = r.rows.length ? await susNegocios(db(), s.id) : new Set<string>();
+  const filas = r.rows.slice(0, n).map((x) => ({ ...x, stripeCents: x.stripe_cents == null ? null : Number(x.stripe_cents), ledgerCents: x.ledger_cents == null ? null : Number(x.ledger_cents), diffCents: Number(x.diff_cents),
+    suyo: !!x.negocio && mios.has(x.negocio) }));
   return { filas, sigue: r.rows.length > n ? filas[filas.length - 1]!.id : null };
 }
-/* «Me hago cargo», «Resuelta» (con su nota) o «Reabrir»: solo inserción; queda en la auditoría. Lo llama la acción con permiso (plan:editar). */
-export async function notaDiferencia(s: Staff, key: string, accion: "me_hago_cargo" | "resuelta" | "reabierta", nota: string): Promise<{ ok: true } | { ok: false; msg: string }> {
+/* «Me hago cargo», «Resuelta» (con su nota) o «Reabrir»: solo inserción; queda en la auditoría. Lo llama la acción con permiso (tx:aprobar).
+   (Revisión de Fable de 33cd4d9, P2) Ninguna sobre la diferencia de un negocio suyo (recon_diffs.business_id), salvo «Reabrir» para soltar la que tiene a su
+   nombre (P1). Guardián equipoNoActuaSobreSuNegocio. */
+export async function notaDiferencia(s: Staff, key: string, accion: "me_hago_cargo" | "resuelta" | "reabierta", nota: string, E2: (a: string, b: string) => string = (a) => a): Promise<{ ok: true } | { ok: false; msg: string }> {
   const n = nota.trim().slice(0, 500);
   if (n.length < 4) return { ok: false, msg: "Escribe la nota (mínimo 4 letras)." };
-  const d = (await db().query<{ city: string | null; day: string }>(`select city_id as city, to_char(day, 'YYYY-MM-DD') as day from recon_diffs d where diff_key = $2::text and ${CIUD} order by id desc limit 1`, [s.cities, key])).rows[0];
+  const d = (await db().query<{ city: string | null; day: string; negocio: string | null }>(`select city_id as city, to_char(day, 'YYYY-MM-DD') as day, business_id as negocio from recon_diffs d where diff_key = $2::text and ${CIUD} order by id desc limit 1`, [s.cities, key])).rows[0];
   if (!d) return { ok: false, msg: "Esa diferencia no existe (o no es de tus ciudades)." };
+  if (accion !== "reabierta" || !(await aSuNombre(db(), "diferencia", key, s.id))) {
+    if (await esSuNegocio(db(), s.id, d.negocio)) return { ok: false, msg: E2("Ese dinero es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "That money belongs to a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.") };
+  }
   const { auditar } = await import("./admin");
   await tx(async (c) => {
     await c.query(`insert into recon_diff_notes (diff_key, action, staff_id, note) values ($1::text, $2::text, $3::uuid, $4::text)`, [key, accion, s.id, n]);

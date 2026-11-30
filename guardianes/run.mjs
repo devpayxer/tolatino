@@ -15167,10 +15167,10 @@ const guardianes = {
       ATX = A + "acciones-tx.ts", AEV = A + "acciones-eventos.ts", ACO = A + "acciones-colas.ts", ACF = A + "acciones-confianza.ts", ACM = A + "acciones-comunidad.ts", ACT = A + "acciones-contenido.ts",
       ACC = A + "acciones.ts", SE = L + "soporte-equipo.ts", ER = L + "evt-revision.ts", EA = L + "evt-admin.ts", EL = L + "evt-liquidacion.ts", DS = L + "crecimiento/destacados.ts",
       PA = L + "patrocinio.ts", PE = L + "patrocinio-evento.ts", RA = L + "repartidor-admin.ts", RV = L + "revision-pasarela.ts", DA = L + "dinero-alertas.ts", E = "pruebas/e2e/equipo9b2.cjs",
-      CI = L + "compa/interruptores.ts", CN = L + "compa/canales.ts", ACG = A + "acciones-catalogo.ts";
+      CI = L + "compa/interruptores.ts", CN = L + "compa/canales.ts", CO = L + "conciliacion.ts", ACG = A + "acciones-catalogo.ts";
     const sp = (t) => t.replace(/--.*$/gm, "").replace(/\s+/g, " ");
     const antes = (t, a, b) => { const i = typeof a === "string" ? t.indexOf(a) : t.search(a), j = t.search(b); return i >= 0 && j >= 0 && i < j; };
-    for (const f of [SP, AN, PL, AD, ACP, AGM, AH, ATX, AEV, ACO, ACF, ACM, ACT, ACC, SE, ER, EA, EL, DS, PA, PE, RA, RV, DA, E, CI, CN, ACG]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    for (const f of [SP, CO, AN, PL, AD, ACP, AGM, AH, ATX, AEV, ACO, ACF, ACM, ACT, ACC, SE, ER, EA, EL, DS, PA, PE, RA, RV, DA, E, CI, CN, ACG]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
     // (1) La base.
     const sn = sp(ultimaFn("sus_negocios")), en = sp(ultimaFn("es_su_negocio"));
     if (!sn.includes("select b.id from businesses b where b.owner_user_id in (select x::uuid from unnest(sus_cuentas(cuenta_que_queda(staff))) x)")
@@ -15191,7 +15191,23 @@ const guardianes = {
       falla(G, DM, 0, "caso_es_de(qid, staff): su persona (cuenta_que_queda, como esSuPersona) o un negocio suyo (es_su_negocio), con caso_partes");
     // (Revisión de Fable, M5) Una rama en caso_partes por cada subject_kind escrito a mano en un «insert into queue_items» (app y migraciones): el que no la
     // tiene sale «desconocido» (cerrado) y se nota aquí antes.
-    const ramas = new Set([...cp.matchAll(/when '([a-z_]+)' then/g)].map((m) => m[1])), insertados = new Map();
+    // (N2, 30 nov) Solo las ramas del «case q.subject_kind» de primer nivel: un «case» anidado (el de lo apelado en «appeal»: event, media, com_post,
+    // com_comment) no cuenta como la rama de ese tipo de caso. Se recorre por palabras (sin lo que va entre comillas) contando «case»/«begin» y su «end».
+    const ramasPrimerNivel = (x) => {
+      const i = x.search(/\bcase q\.subject_kind\b/), out = new Set();
+      if (i < 0) return out;
+      let d = 0, prev = "";
+      for (const m of x.slice(i).replace(/\bend\s+(if|loop)\b/gi, "end_$1").replace(/\bend\s+case\b/gi, "end").matchAll(/'(?:[^']|'')*'|[a-z_]+(?:\.[a-z_]+)?/gi)) {
+        const w = m[0].toLowerCase();
+        if (w === "case" || w === "begin") d++;
+        else if (w === "end" && --d === 0) break;
+        else if (d === 1 && prev === "when" && /^'[a-z_]+'$/.test(w)) out.add(w.slice(1, -1));
+        prev = w;
+      }
+      return out;
+    };
+    const ramas = ramasPrimerNivel(cp), insertados = new Map();
+    if (ramas.size < 20) falla(G, DM, 0, `caso_partes: esperaba al menos 20 ramas en el «case q.subject_kind» de primer nivel; vi ${ramas.size}: ¿se leyó bien?`);
     const deInserts = (f, t) => {
       for (const m of t.matchAll(/insert into queue_items\s*\(([^)]*)\)\s*(values\s*\(|select\s)/gi)) {
         const cols = m[1].split(",").map((x) => x.trim()), k = cols.indexOf("subject_kind");
@@ -15224,9 +15240,18 @@ const guardianes = {
     if (/[!=]==?/.test(cs.replace(/=>/g, "")) || (cs.match(/\breturn\b/g) ?? []).length !== 2 || !/if \(!a \|\| !b\.length\) return false;/.test(cs) || /\btrue\b|owner|business_members/.test(cs))
       falla(G, SP, 0, "esSuNegocio sin atajos: ni comparaciones propias ni otro return que el de lo vacío (la respuesta es siempre la de la base)");
     if (!pd.includes("from caso_partes($1::bigint)") || !pd.includes("desconocido: r?.desconocido !== false")) falla(G, SP, 0, "partesDelCaso lee caso_partes (la misma regla que «Tomar siguiente» y «Asignar a…») y, lo que no conoce, cerrado");
+    // (30 nov, «Fusión 0260: lo que queda», (1)) susNegocios: los negocios de su persona, una vez por página, de la base sin atajos (la misma regla que es_su_negocio).
+    const sn2 = cuerpoFn(s, "susNegocios");
+    if (!/export async function susNegocios\(c: Pick<PoolClient, "query">, staffId: string\): Promise<Set<string>> \{/.test(sn2) || !sn2.includes("select sus_negocios($1::uuid) as n")
+      || (sn2.match(/\breturn\b/g) ?? []).length !== 2 || /owner|business_members|\btrue\b|\.add\(|\.delete\(|filter\(/.test(sn2))
+      falla(G, SP, 0, "susNegocios lee sus_negocios de la base, sin atajos ni filtros propios (la misma regla que es_su_negocio)");
     // (Revisión de Fable, M5) abrir() y repartir no dejan pasar un caso «desconocido».
-    if (!/\n\s*if \(k\.desconocido\) return E2\(/.test(cuerpoFn(sinComent(ACO), "abrir")) || !/\n\s*if \(k\.desconocido\) return "suyo";/.test(cuerpoFn(sinComent(ACO), "repartir")))
+    if (!/\n\s*if \(k\.desconocido\) return DESCONOCIDO\(E2\);/.test(cuerpoFn(sinComent(ACO), "abrir")) || !/\n\s*if \(k\.desconocido\) return "desconocido";/.test(cuerpoFn(sinComent(ACO), "repartir")))
       falla(G, ACO, 0, "abrir() y repartir: un caso que caso_partes no conoce no se decide, ni se toma, ni se asigna (falla cerrado)");
+    // (N5, 30 nov) Y lo dice con el MISMO texto en los dos («este tipo de caso todavía no dice de quién es»), no con «es de esa persona».
+    if (!/\nconst DESCONOCIDO = \(E2: \(a: string, b: string\) => string\) => E2\("Este tipo de caso todavía no dice de quién es: nadie lo decide desde aquí hasta que lo tenga\. Avisa al equipo técnico\.", "This kind of case doesn’t say yet whose it is: no one decides it from here until it does\. Tell the tech team\."\);/.test(sinComent(ACO))
+      || !/else if \(r === "desconocido"\) desconocidos\+\+;/.test(cuerpoFn(sinComent(ACO), "repartir")) || !/if \(!hechos && desconocidos && !suyos && !saltados\) return no\(DESCONOCIDO\(E2\)\);/.test(cuerpoFn(sinComent(ACO), "repartir")))
+      falla(G, ACO, 0, "«Asignar a…» con un caso que caso_partes no conoce lo dice con el texto de abrir() (DESCONOCIDO), no con «es de esa persona o de un negocio suyo»");
     // (3) La forma exacta en cada sitio, antes de escribir. [archivo, función, función de la regla, argumentos (regex), lo primero que escribe (regex)]
     const N = "esSuNegocio", P = "esSuPersona";
     const SITIOS = [
@@ -15241,7 +15266,7 @@ const guardianes = {
       [CI, "pausarEn", N, String.raw`c, s\.id, neg`, /insert into compa_pauses/], [CI, "levantarPausa", N, String.raw`c, s\.id, p\.negocio`, /update compa_pauses/],
       [CI, "apagarEnHilo", N, String.raw`c, s\.id, t\.bid`, /update chat_threads/], [CN, "agregarNumero", N, String.raw`c, s\.id, b\?\.id`, /insert into compa_channel_numbers/],
       [CN, "retirarNumero", N, String.raw`c, s\.id, n\.negocio`, /update compa_channel_numbers/],
-      [DA, "notaAlerta", N, String.raw`db\(\), s\.id, \.\.\.decide`, /antesDeAMano\(|update \$\{t\}|insert into money_alert_notes/],
+      [DA, "notaAlerta", N, String.raw`db\(\), s\.id, a\.negocio, a\.negocio_dinero`, /antesDeAMano\(|update \$\{t\}|insert into money_alert_notes/],
       [ACF, "decidirApel", N, String.raw`c, s\.id, \.\.\.k\.negocios`, /decidirApelacion\(/],
       [ACG, "catPortada", N, String.raw`c, s\.id, \.\.\.suya`, /update media set owner_kind = 'category'/], [ACG, "catMosaico", N, String.raw`c, s\.id, \.\.\.suya`, /update media set owner_kind = 'category'/],
       [SE, "resolverYDevolver", N, String.raw`c, s\.id, k\.business_id, negOp`, /insert into support_refunds/],
@@ -15252,7 +15277,9 @@ const guardianes = {
       [EA, "extenderVenta", N, String.raw`c, s\.id, f\.biz`, /update event_dates set/], [EL, "retenerLiquidacion", N, String.raw`c, s\.id, x\.biz`, /update event_settlements/],
       [EL, "soltarLiquidacion", N, String.raw`c, s\.id, x\.biz`, /update event_settlements/], [DS, "fijarDestacado", N, String.raw`c, s\.id, p\.negocio`, /insert into featured/],
       [DS, "retirarDestacado", N, String.raw`c, s\.id, f\.negocio`, /update featured/], [DS, "fijarDestacadoEvento", N, String.raw`c, s\.id, e\.biz`, /insert into featured/],
-      [PA, "terminarPorAdmin", N, String.raw`c, staffId, s\.negocio`, /update sponsorships/], [PE, "terminarPorAdminEvento", N, String.raw`c, staffId, s\.negocio`, /update event_sponsorships/],
+      [PA, "terminarPorAdmin", N, String.raw`c, staffId, s\.negocio`, /update sponsorships/], [PE, "terminarPorAdminEvento", N, String.raw`c, staffId, s\.negocio, s\.negocio_pat`, /update event_sponsorships/],
+      // (Revisión de Fable de 33cd4d9, P2) La diferencia de la conciliación de un negocio suyo («Me hago cargo», «Resuelta», «Reabrir»).
+      [CO, "notaDiferencia", N, String.raw`db\(\), s\.id, d\.negocio`, /insert into recon_diff_notes/],
       [RA, "resolverIncidencia", P, String.raw`c, s\.id, i\.rep`, /update delivery_incidents/], [RA, "resolverIncidencia", N, String.raw`c, s\.id, i\.negocio`, /update delivery_incidents/],
       [RV, "decidirRevision", N, String.raw`db\(\), s\.id, a\.negocio, x\?\.negocio`, /K\.consultar\(|insert into gateway_reviews/], [DA, "devolverOtraVez", N, String.raw`db\(\), s\.id, a\.negocio, a\.negocio_pago`, /anotarDevolucionPago\(/],
       // Colas: abrir() (todas las decisiones), «Tomar» y «Asignar a…», la ayuda, lo suyo al moderar.
@@ -15281,14 +15308,33 @@ const guardianes = {
       [ACO, "repartir", /const k = await partesDelCaso\(c, q\.id\)/, "caso_partes"], [ACO, "decidirSop", /const k = await partesDelCaso\(c, id\)/, "el negocio del caso (caso_partes)"], [ACO, "reponerSop", /const k = await partesDelCaso\(c, id\)/, "el negocio del caso (caso_partes)"],
       [ACF, "decidirApel", /const k = await partesDelCaso\(c, q\.id\)/, "lo apelado (caso_partes)"], [ACF, "decidirFotoCom", /const k = await partesDelCaso\(c, q\.id\)/, "la conversación de la foto (caso_partes)"],
       [DA, "devolverOtraVez", /a\.business_id as negocio, p\.business_id as negocio_pago,/, "el negocio de la alerta y el del pago, los dos"],
-      [DA, "notaAlerta", /const decide = accion === "resuelta" \|\| accion === "resuelta_a_mano" \? \[a\.negocio, a\.negocio_dinero\] : \[\];/, "el negocio de la alerta y el del dinero detrás, al resolver"],
+      [DA, "notaAlerta", /a\.business_id as negocio, \$\{NEGOCIO_DEL_DINERO\} as negocio_dinero\s+from money_alerts a where a\.id = \$2::bigint/, "el negocio de la alerta y el del dinero detrás"],
       [CI, "levantarPausa", /p\.business_id as negocio/, "el negocio de la pausa"], [CN, "retirarNumero", /business_id as negocio from compa_channel_numbers/, "el negocio del número"],
       [ACG, "catPortada", /x\.owner_id = any\(sus_negocios\(\$2::uuid\)\)\s+and x\.sha256 = \(select y\.sha256 from media y where y\.id = \$1::uuid\)/, "sus negocios con la misma foto (sha256)"],
       [ACF, "decidirRepCom", /t\.author_user_id::text as autor, t\.business_id as negocio/, "el autor y el negocio que recomienda"], [ACM, "hacer", /author_user_id::text as autor, business_id as negocio/, "el autor y el negocio que recomienda"],
       [ATX, "devolverTx", /o\.business_id as negocio from operations o/, "el negocio del pedido"], [RV, "decidirRevision", /a\.business_id as negocio from money_alerts a/, "el negocio de la alerta"],
       [DS, "retirarDestacado", /coalesce\(business_id, \(select e\.business_id from events e where e\.id = featured\.event_id\)\) as negocio/, "el negocio del destacado o el de su evento"],
-      [PE, "terminarPorAdminEvento", /\(select e\.business_id from events e where e\.id = event_sponsorships\.event_id\) as negocio/, "el negocio del evento"]])
+      [PE, "terminarPorAdminEvento", /\(select e\.business_id from events e where e\.id = event_sponsorships\.event_id\) as negocio, business_id as negocio_pat from event_sponsorships/, "el negocio del evento y el que lo pagó (a quien vuelve lo no usado)"],
+      [CO, "notaDiferencia", /business_id as negocio from recon_diffs d where diff_key = \$2::text/, "el negocio de la diferencia"]])
       if (!re.test(cuerpoFn(sinComent(f), fn))) falla(G, f, 0, `${fn}: lo que mira esSuNegocio / esSuPersona sale de ${que}`);
+    // (N3, 30 nov) notaAlerta pregunta con TODA acción («Me hago cargo», «Resuelta», «Reabrir», «Resolver a mano»): nada antes de su regla mira la acción
+    // (un «Me hago cargo» de lo suyo la dejaba «con dueño» a su nombre y el resto del equipo dejaba de mirarla).
+    // (Revisión de Fable de 33cd4d9, P1 y P2) La única salida, en la línea exacta que envuelve la regla: «Reabrir» de lo que tiene a su nombre (aSuNombre: la
+    // última nota es su «Me hago cargo»), para soltarlo como en Colas. Lo mismo en la diferencia de la conciliación (notaDiferencia).
+    for (const [f, fn, regla, suelta, que] of [
+      [DA, "notaAlerta", /\n\s*if \(await esSuNegocio\(db\(\), s\.id, a\.negocio, a\.negocio_dinero\)\) return/, /\n\s*if \(accion !== "reabierta" \|\| !\(await aSuNombre\(db\(\), "alerta", id, s\.id\)\)\) \{$/, "notaAlerta: el negocio de la alerta y el del dinero"],
+      [CO, "notaDiferencia", /\n\s*if \(await esSuNegocio\(db\(\), s\.id, d\.negocio\)\) return/, /\n\s*if \(accion !== "reabierta" \|\| !\(await aSuNombre\(db\(\), "diferencia", key, s\.id\)\)\) \{$/, "notaDiferencia: el negocio de la diferencia"]]) {
+      const b = cuerpoFn(sinComent(f), fn), ia = b.indexOf("{\n"), ib = b.search(regla);
+      if (ia < 0 || ib < 0 || /\baccion\b/.test(b.slice(ia, ib).replace(suelta, "\n")))
+        falla(G, f, 0, `${que}, con TODA acción («Me hago cargo», «Resuelta», «Reabrir»${fn === "notaAlerta" ? ", «Resolver a mano»" : ""}): nada antes de la regla la deja pasar según la acción, salvo soltar lo suyo («Reabrir» con aSuNombre)`);
+    }
+    {
+      const sn3 = cuerpoFn(sinComent(SP), "aSuNombre");
+      if (!sn3.includes("select n.action = 'me_hago_cargo' and n.staff_id = $2::uuid as x from money_alert_notes n where n.alert_id = $1::bigint order by n.at desc, n.id desc limit 1")
+        || !sn3.includes("select n.action = 'me_hago_cargo' and n.staff_id = $2::uuid as x from recon_diff_notes n where n.diff_key = $1::text order by n.at desc, n.id desc limit 1")
+        || !/return r\.rows\[0\]\?\.x === true;/.test(sn3) || (sn3.match(/\breturn\b/g) ?? []).length !== 2 || /\btrue\b(?!;)/.test(sn3.replace("=== true;", "")))
+        falla(G, SP, 0, "aSuNombre: solo si la ÚLTIMA nota (por at, id) de esa alerta o diferencia es un «Me hago cargo» de ESTA cuenta del equipo; sin atajos");
+    }
     // Ninguna otra forma de esSuNegocio: «if (await esSuNegocio(…)) return …» o el valor de una pantalla.
     for (const f of codigo) {
       if (!/^apps\/web\/.*\.tsx?$/.test(f) || f === SP) continue;
@@ -15317,7 +15363,7 @@ const guardianes = {
         liqSoltar: ["soltarLiquidacion"], evtCupo: ["ajustarCupo"], evtExtenderVenta: ["extenderVenta"] },
       [A + "acciones-crecimiento.ts"]: { destacadoFijar: ["fijarDestacado"], destacadoRetirar: ["retirarDestacado"], destacadoEvtFijar: ["fijarDestacadoEvento"], patrocinioTerminar: ["terminarPorAdmin"],
         patrocinioEventoTerminar: ["terminarPorAdminEvento"] },
-      [A + "acciones-conciliacion.ts"]: { alertaDecidir: ["decidirRevision"], alertaNota: ["notaAlerta"] }, [A + "acciones-repartidores.ts"]: { dlvResolver: ["resolverIncidencia"] },
+      [A + "acciones-conciliacion.ts"]: { alertaDecidir: ["decidirRevision"], alertaNota: ["notaAlerta"], conciliacionNota: ["notaDiferencia"] }, [A + "acciones-repartidores.ts"]: { dlvResolver: ["resolverIncidencia"] },
       [ACO]: { tomarCaso: ["abrir"], asignarCaso: ["repartir"], tomarLote: ["repartir"], equipoDeCola: [], tomarSiguiente: [],
         ...Object.fromEntries(["decidirSello", "decidirNuevo", "decidirLicencia", "decidirReclamo", "decidirCambio", "decidirDisputa", "decidirNoche", "decidirRenta", "decidirEstafa", "pausaEstafa", "decidirVivienda",
           "decidirMedios", "decidirVideo", "decidirRec", "decidirRep", "chatOcultarMensaje", "decidirChat", "crearSemilla"].map((x) => [x, ["abrir"]])),
@@ -15337,7 +15383,7 @@ const guardianes = {
       [AEV, ["evtBoleto", "liqCsv", "evtFormato", "evtFormatoCategoria", "evtGenero", "evtCasoSenal"], "el boleto es de quien lo compró (reenviar, reemitir o anular no mueve dinero), un CSV, el catálogo de formatos y géneros, o abrir un caso de una persona"],
       [A + "acciones-crecimiento.ts", ["enlaceCrear", "enlaceRetirar", "enlaceEscaneos", "campanaCrear", "campanaContar", "campanaAprobar", "campanaRetirar", "destacadoBuscar", "destacadoEvtBuscar", "promotorNombrar", "codigoRetirar", "landingFecha"],
         "enlaces, campañas, búsquedas, promotores (su persona: equipoNoActuaSobreSuPersona) y la fecha de la portada: no son de un negocio"],
-      [A + "acciones-conciliacion.ts", ["conciliacionNota", "conciliarOtraVez", "alertaPreguntar"], "una nota de la conciliación del día, conciliarla otra vez o preguntar a la pasarela (la misma consulta del barrido, sin elegir nada)"],
+      [A + "acciones-conciliacion.ts", ["conciliarOtraVez", "alertaPreguntar"], "conciliar otra vez un día entero o preguntar a la pasarela (la misma consulta del barrido, sin elegir nada); la nota de una diferencia pasa por notaDiferencia"],
       [A + "acciones-repartidores.ts", ["dlvAbrir", "dlvSancionar", "dlvLevantar"], "lo de una persona repartidora (su persona: equipoNoActuaSobreSuPersona); abrir una incidencia no decide nada"],
       [ACO, ["colaVisibilidad", "feriadoEquipo", "quitarFeriadoEquipo"], "quién ve cada cola y los feriados del equipo: no son de un caso"],
       [ACF, ["decidirRepUsr", "reglaCambiar", "reglaParams", "terminoAgregar", "terminoApagar", "limiteCambiar", "traduccionTope"], "una persona (su persona: equipoNoActuaSobreSuPersona) o las reglas de la auto-moderación"],
@@ -15351,7 +15397,7 @@ const guardianes = {
       [A + "acciones-beta.ts", ["testerInvitar", "testerQuitar", "testerEnPlay", "testerEnlace", "errorEstado", "buildPedir"], "la beta de las apps"],
       [A + "acciones-canales.ts", ["waMandar", "waSimular"], "plantillas de WhatsApp"],
       [A + "acciones-catalogo.ts", ["subAgregar", "subEstado", "subNombre", "subMover", "subFusionar", "subSeparar", "catCiudad", "modCiudad", "catHorario", "catEjemplo", "catPortadaFabrica",
-        "catMosaicoOriginal", "limiteCambiar", "sinAgregar", "sinActivo", "filtroActivo", "filtrosTodos", "seguroVisible", "fraseAgregar", "fraseActiva", "topeCargoDealer"], "el catálogo de categorías, filtros y frases: de todos los negocios, no de uno (volver a la foto de fábrica no pone la de nadie)"],
+        "catMosaicoOriginal", "limiteCambiar", "sinAgregar", "sinActivo", "filtroActivo", "filtrosTodos", "seguroVisible", "fraseAgregar", "fraseActiva", "topeCargoDealer", "catFotoSuya"], "el catálogo de categorías, filtros y frases: de todos los negocios, no de uno (volver a la foto de fábrica no pone la de nadie); catFotoSuya solo lee si la foto es de un negocio suyo (la misma consulta de catPortada) y no escribe nada"],
       [A + "dos-pasos/acciones.ts", ["accionEmpezarAlta", "accionConfirmarAlta", "accionCodigo", "accionRecuperacion", "accionSalirParaLlave"], "el segundo factor de quien entra al Super Admin: lo suyo, no un negocio ni un caso"],
       [A + "seguridad/acciones.ts", ["accionCodigosNuevos", "accionEmpezarCambio", "accionConfirmarCambio"], "el segundo factor de quien entra al Super Admin: lo suyo, no un negocio ni un caso"],
       [A + "acciones-ciudades.ts", ["ciudadPaso", "ciudadCancelarAsistente", "ciudadBeta", "ciudadInvitar", "ciudadQuitarInvitacion", "ciudadPedirCierre", "ciudadDecidirCierre", "ciudadRetirarCierre", "ciudadRegla", "ciudadAjuste",
@@ -15432,6 +15478,50 @@ const guardianes = {
       falla(G, A + "Transacciones.tsx", 0, "Transacciones: una operación de su negocio sin «Devolver»");
     if (!/puedeDevolver: puedeDevolverRol\(s\) && t !== 0 && !suyoNeg/.test(cuerpoFn(sinComent(SE), "casoEquipo")) || !/const suyoNeg = await esSuNegocio\(db\(\), s\.id, c\.bid, c\.opbid\);/.test(cuerpoFn(sinComent(SE), "casoEquipo")))
       falla(G, SE, 0, "Soporte: un caso de su negocio sin «Resolver y devolver»");
+    // (30 nov · LAUNCH 9b «Fusión 0260: lo que queda», (1)) Las pantallas que todavía ofrecían el botón sobre lo suyo: cada una lee si es suyo con la MISMA regla
+    // (esSuNegocio, o sus negocios una vez por página con susNegocios y «suyo» por fila en memoria), no ofrece la acción y lo dice con su candado.
+    // [archivo, función (o null: el archivo), las formas que deben estar, qué es]
+    const PANTALLAS = [
+      [A + "eventos/[id]/page.tsx", null, [/const suyo = await esSuNegocio\(db\(\), s\.id, e\.org\.id\);/, /puede=\{suyo \? \{ aprobar: false, retirar: false, editar: false, dinero: s\.puede\("tx", "ver"\), destacar: false \}/], "la ficha del evento de su negocio sin decidir, ocultar, el organizador, cupos, venta, congelar, cancelar ni destacar"],
+      [A + "EventosAdmin.tsx", null, [/\.\.\.\(suyo \? \[\{ type: "note", tone: "warn", icon: "lock", t: E2\("Este evento es de un negocio tuyo/, /actions: \(o\.suyo \? \[\] : accionesOrg\(o, \{ setConf, puede, E2 \}\)\)/, /L\.some\(\(o\) => o\.suyo\) \? <A\.AdminNote tone="warn" icon="lock">/], "Eventos: la ficha de un evento suyo con su candado, y un organizador que es un negocio suyo sin «Verificar» ni «Bloquear publicación», y lo dicen"],
+      [L + "evt-revision.ts", "organizadoresAdmin", [/susNegocios\(db\(\), s\.id\)/, /return r\.rows\.map\(\(x\) => \(\{ \.\.\.x, suyo: mios\.has\(x\.id\) \}\)\);/], "Eventos › Organizadores: «suyo» por fila con sus negocios"],
+      [L + "evt-liquidacion.ts", "liquidacionesAdmin", [/susNegocios\(db\(\), s\.id\)/, /filas: L\.rows\.map\(\(x\) => \(\{ \.\.\.x, suyo: mios\.has\(x\.bizId\) \}\)\)/], "Liquidaciones: «suyo» por fila con sus negocios"],
+      [A + "Liquidaciones.tsx", null, [/\.\.\.\(puede\.decidir && !x\.suyo && \(x\.st === "pending"/, /\.\.\.\(puede\.decidir && !x\.suyo && x\.st === "held"/, /puede\.decidir && d\.filas\.some\(\(x\) => x\.suyo\) \? <A\.AdminNote tone="warn" icon="lock">/], "Liquidaciones: la de su negocio sin «Retener» ni «Soltar», y lo dice"],
+      [DS, "destacadosAdmin", [/susNegocios\(db\(\), s\.id\)/, /lista: lista\.rows\.map\(\(x\) => \(\{ \.\.\.x, suyo: mios\.has\(x\.negocio\) \}\)\)/, /abierto: b\.open, suyo: mios\.has\(b\.id\)/, /ev: \{ lista: ev\.rows\.map\(\(x\) => \(\{ \.\.\.x, suyo: mios\.has\(x\.negocio\) \}\)\)/, /e\.business_id as negocio, f\.reason as motivo/], "Destacados: «suyo» en la vitrina, la lista y los eventos fijados (el negocio del evento)"],
+      [DS, "buscarNegocio", [/susNegocios\(db\(\), s\.id\)/, /return r\.rows\.map\(\(x\) => \(\{ \.\.\.x, suyo: mios\.has\(x\.id\) \}\)\);/], "Destacados › buscar un negocio: «suyo» por resultado"],
+      [DS, "buscarEventoDestacar", [/susNegocios\(db\(\), s\.id\)/, /e\.business_id as negocio, x\.dia/, /return r\.rows\.map\(\(\{ negocio, \.\.\.x \}\) => \(\{ \.\.\.x, suyo: mios\.has\(negocio\) \}\)\);/], "Destacados › buscar un evento: «suyo» por resultado (el negocio del evento)"],
+      [A + "Crecimiento.tsx", null, [/acts: d\.puede\.editar && !b\.suyo && !F\.lista\.some/, /acts: d\.puede\.editar && x\.vivo && !x\.suyo \? \[\{ l: E2\("Retirar"/, /acts: b\.suyo \? undefined : \[\{ l: E2\("Fijar", "Pin"\)/, /acts: d\.puede\.editar && abierto && !x\.suyo \? \[\{ l: E2\("Retirar"/, /acts: x\.fijado \|\| x\.suyo \? undefined : \[\{ l: E2\("Fijar", "Pin"\)/, /acts: d\.puede\.editar && vivo && !x\.suyo \? \[\{ l: E2\("Terminar"/,
+        /res\.some\(\(b\) => b\.suyo\)\) \? \[\{ type: "note" as const, tone: "warn" as const, icon: "lock"/, /res\.some\(\(x\) => x\.suyo\)\) \? \[\{ type: "note" as const, tone: "warn" as const, icon: "lock"/, /\[\.\.\.X\.filas, \.\.\.V\.filas\]\.some\(\(x\) => x\.suyo && /], "Crecimiento: lo de su negocio sin «Fijar», «Quitar», «Retirar» ni «Terminar», y lo dice"],
+      [A + "crecimiento/page.tsx", null, [/const mios = t === "pat" \? await susNegocios\(db\(\), s\.id\) : null;/, /suyo: !!mios && \(mios\.has\(x\.negocio\) \|\| \(x\.kind === "evento" && mios\.has\(x\.negEvento \?\? ""\)\)\)/, /\.\.\.conSuyo\(await \(await import\("@\/lib\/patrocinio"\)\)\.patrociniosAdmin\(/, /ev: conSuyo\(await \(await import\("@\/lib\/patrocinio-evento"\)\)\.patrociniosEventosAdmin\(/], "Patrocinios: «suyo» por fila con los negocios que mira «Terminar» (en un evento, el del evento y el que lo pagó)"],
+      [PE, "patrociniosEventosAdmin", [/e\.business_id as "negEvento"/], "Patrocinios de eventos: el negocio del evento (el que mira terminarPorAdminEvento)"],
+      [L + "admin-gam.ts", "cuponesAdm", [/susNegocios\(db\(\), s\.id\)/, /suyo: mios\.has\(x\.bid\)/], "Cupones: «suyo» por cupón con sus negocios"],
+      [A + "Gamificacion.tsx", null, [/ed = edita && !x\.suyo;/, /if \(ed && x\.estado === "pending"\) acts\.push/, /if \(ed && \(x\.estado === "live" \|\| x\.estado === "paused"\)\) acts\.push/, /if \(ed && \(x\.estado === "live" \|\| \(x\.estado === "paused" && x\.pausaPor === "business"\)\)\) acts\.push/, /if \(ed && x\.estado === "paused" && x\.pausaPor === "admin"\) acts\.push/, /if \(edita && C\.filas\.some\(\(x\) => x\.suyo && x\.estado !== "ended"\)\) B\.push\(\{ type: "note", tone: "warn", icon: "lock"/], "Cupones: el de su negocio sin aprobar, rechazar, costo, pausar ni activar, y lo dice"],
+      [RA, "marcarIncidencias", [/select sus_cuentas\(cuenta_que_queda\(\$1::uuid\)\) as c/, /susNegocios\(db\(\), s\.id\)/, /suya: mias\.has\(x\.repId\), suyoNeg: !!x\.negocioId && mios\.has\(x\.negocioId\)/], "Repartidores › incidencias: de su persona (el repartidor) o de su negocio, por fila"],
+      [RA, "incidencias", [/return marcarIncidencias\(s, /], "Repartidores › Incidencias pasa por marcarIncidencias"],
+      [RA, "rep360", [/incid: await marcarIncidencias\(s, inc\.rows\)/], "el 360° del repartidor pasa por marcarIncidencias"],
+      [A + "Repartidores.tsx", null, [/acts: i\.status === "open" && puede\.editar && !i\.suya && !i\.suyoNeg \? \[\{ l: E2\("Resolver"/, /incid\.some\(\(i\) => i\.status === "open" && i\.suyoNeg\)\) B\.push\(\{ type: "note", tone: "warn", icon: "lock"/], "Repartidores › Incidencias: la de su entrega o de su negocio sin «Resolver», y lo dice"],
+      [A + "Repartidor360.tsx", null, [/\.\.\.\(i\.status === "open" && puede\.editar && !i\.suya && !i\.suyoNeg \? \[\{ l: E2\("Resolver"/, /r\.incid\.some\(\(i\) => i\.status === "open" && i\.suyoNeg\)\) B\.push\(\{ type: "note", tone: "warn", icon: "lock"/], "el 360° del repartidor: la incidencia de su negocio sin «Resolver», y lo dice"],
+      [A + "compa/page.tsx", null, [/const mios = tab === "ctl" \|\| tab === "can" \? await susNegocios\(db\(\), s\.id\) : null;/, /\.filter\(\(x\) => mios\.has\(x\)\);/, /<ElCompaAdmin suyos=\{suyos\}/], "El Compa: sus negocios una vez por página (las pausas y los números de esta página)"],
+      [A + "ElCompaAdmin.tsx", null, [/acts: cambiar && !suyos\.includes\(z\.donde\) \? \[\{ l: E2\("Levantar"/, /acts: cambiar && !\(x\.negocio && suyos\.includes\(x\.negocio\.id\)\) \? \[\{ l: E2\("Retirar"/, /cambiar && I\.pausas\.some\(\(z\) => z\.scope === "business" && suyos\.includes\(z\.donde\)\) \? \[\{ type: "note" as const, tone: "warn" as const, icon: "lock"/, /cambiar && C2\.numeros\.some\(\(x\) => !!x\.negocio && suyos\.includes\(x\.negocio\.id\)\) \? \[\{ type: "note" as const, tone: "warn" as const, icon: "lock"/], "El Compa: la pausa de su negocio sin «Levantar» y su número sin «Retirar», y lo dice"],
+      [ACG, "catFotoSuya", [/x\.owner_id = any\(sus_negocios\(\$2::uuid\)\)\s+and x\.sha256 = \(select y\.sha256 from media y where y\.id = \$1::uuid\)/, /const suya = await esSuNegocio\(db\(\), s\.id, \.\.\.n\);/, /if \(!s \|\| !s\.puede\("cat", "editar"\)\) return false;/], "Catálogo: si la foto es de un negocio suyo, con la MISMA consulta de catPortada y catMosaico"],
+      [A + "Catalogo.tsx", null, [/\.\.\.\(nueva\.suya \? \[\] : \[\{ l: E2\("Poner de portada"/, /\.\.\.\(nv\.suya \? \[\] : \[\{ l: E2\("Poner en el mosaico"/, /nueva\?\.suya && d\.puede \? \{ type: "note", tone: "warn", icon: "lock"/, /nuevaMos\?\.suya && d\.puede \? \[\{ type: "note", tone: "warn", icon: "lock"/], "Catálogo: la foto de su negocio sin «Poner de portada» ni «Poner en el mosaico», y lo dice"],
+      // (Revisión de Fable de 33cd4d9, P1 y P2) Planes › Ingresos: la diferencia de la conciliación de un negocio suyo sin acciones, y la alerta o la diferencia
+      // que tiene a su nombre, solo con «Reabrir» para soltarla.
+      [L + "conciliacion.ts", "diferenciasDelDia", [/susNegocios\(db\(\), s\.id\)/, /suyo: !!x\.negocio && mios\.has\(x\.negocio\)/, /'mia', n\.staff_id = \$5::uuid\)/], "Conciliación: «suyo» por diferencia con sus negocios, y si la última nota es de quien mira"],
+      [DA, "alertasDinero", [/coalesce\(x\.action = 'me_hago_cargo' and x\.staff_id = \$5::uuid, false\) as "miCargo"/], "las alertas del dinero: si la tiene «con dueño» a su nombre"],
+      [A + "Planes.tsx", null, [/\.\.\.\(!f\.suyo && \(!f\.dueno \|\| f\.dueno\.accion === "reabierta"\) \? \[\{ l: E2\("Me hago cargo"/, /\.\.\.\(!f\.suyo && f\.dueno\?\.accion !== "resuelta" \? \[\{ l: E2\("Resuelta"/,
+        /\.\.\.\(!f\.suyo && f\.dueno && f\.dueno\.accion !== "reabierta" \? \[\{ l: E2\("Reabrir"/, /\.\.\.\(f\.suyo && f\.dueno\?\.accion === "me_hago_cargo" && f\.dueno\.mia \? \[\{ l: E2\("Reabrir", "Reopen"\)/,
+        /\$\{f\.suyo \? ` · \$\{E2\("Ese dinero es de un negocio tuyo/, /\.\.\.\(a\.suyoNeg && a\.miCargo \? \[\{ l: E2\("Reabrir", "Reopen"\)/, /\$\{a\.suyoNeg && a\.miCargo \? ` · \$\{E2\("La tienes a tu nombre, pero no la decides tú/],
+        "Planes › Ingresos: la diferencia de su negocio sin acciones (y lo dice), y lo que tiene a su nombre solo con «Reabrir»"],
+    ];
+    for (const [f, fn, res, que] of PANTALLAS) {
+      if (!existsSync(f)) { falla(G, f, 0, "falta el archivo"); continue; }
+      const b = fn ? cuerpoFn(sinComent(f), fn) : sinComent(f);
+      for (const re of res) if (!re.test(b)) { falla(G, f, 0, `${que} (falta ${String(re).slice(1, 90)}…)`); break; }
+    }
+    // Catálogo: la pantalla pregunta por la foto recién subida (portada y mosaico) antes de ofrecer ponerla.
+    if ((sinComent(A + "Catalogo.tsx").match(/const suya = r\.ok && r\.id \? await catFotoSuya\(r\.id\)\.catch\(\(\) => false\) : false;/g) ?? []).length !== 2)
+      falla(G, A + "Catalogo.tsx", 0, "Catálogo: la portada y el mosaico preguntan con catFotoSuya si la foto recién subida es de un negocio suyo");
     const al = cuerpoFn(sinComent(DA), "alertasDinero");
     // (Revisión de Fable, M3) El negocio de la alerta Y el del dinero detrás (NEGOCIO_DEL_DINERO, el mismo que exige notaAlerta): sin «Elegir cuál vale»,
     // «Devolver otra vez», «Resolver a mano» ni «Resuelta».
@@ -15444,6 +15534,8 @@ const guardianes = {
       || !/revisar: deSuNeg\.has\(x\.id\) \? null :/.test(al) || !/suyoNeg: deSuNeg\.has\(x\.id\)/.test(al)
       || !/\$\{a\.suyoNeg \? ` · \$\{E2\("Ese dinero es de un negocio tuyo/.test(sinComent(A + "Planes.tsx")) || !/\.\.\.\(a\.revisar \|\| a\.suyoNeg \? \[\] : \[\{ l: E2\("Resuelta", "Resolved"\)/.test(sinComent(A + "Planes.tsx")))
       falla(G, DA, 0, "las alertas del dinero: lo de su negocio (el de la alerta o el del dinero) sin «Elegir cuál vale», «Devolver otra vez», «Resolver a mano» ni «Resuelta», y lo dicen");
+    if (!/\.\.\.\(a\.estado === "abierta" && !a\.suyoNeg \? \[\{ l: E2\("Me hago cargo", "I’ll take it"\)/.test(sinComent(A + "Planes.tsx")))
+      falla(G, A + "Planes.tsx", 0, "las alertas del dinero: lo de su negocio sin «Me hago cargo» (notaAlerta lo exige con toda acción)");
     // (7) La prueba de punta a punta.
     const e = readFileSync(E, "utf8");
     for (const k of ["es_su_negocio: la dueña y el miembro con panel", "Negocio 360° no hace nada sobre su negocio", "ni sobre el de su fusionada", "Planes no toca el plan de su negocio", "pagosPausar no pausa ni reanuda",
@@ -15455,7 +15547,17 @@ const guardianes = {
       "El Compa no se pausa, ni se levanta su pausa, ni se retira su número, ni se apaga en una conversación de su negocio", "Apelaciones: no decide la de un evento del negocio donde está en el equipo",
       "«Resuelta» y «Resolver a mano» no cierran la alerta del dinero de su negocio", "Catálogo: la portada de una categoría no lleva la foto de su negocio", "es_su_negocio: invitada o que pidió entrar",
       "«Soltar»: Hilda suelta el caso de su negocio que tenía asignado aunque no reparta casos", "${w} · Colas › el caso de su negocio que tenía asignado: lo dice y ofrece «Soltar»",
-      "${w} · las alertas del dinero: la de su negocio (por el pago) sin «Resuelta» ni «Resolver a mano»"])
+      "${w} · las alertas del dinero: la de su negocio (por el pago) sin «Resuelta» ni «Resolver a mano»",
+      // (30 nov · «Fusión 0260: lo que queda», (1), y N3, N5) Las pantallas que todavía ofrecían el botón; «Me hago cargo» y «Reabrir»; lo desconocido al repartir.
+      "«Me hago cargo» y «Reabrir» no se hacen sobre la alerta del dinero de su negocio", "Catálogo: catFotoSuya dice si la foto es de un negocio suyo", "«Asignar a…» con un caso que no conoce dice el texto de abrir()",
+      "${w} · Eventos › la ficha de un evento de su negocio: el candado y ninguna acción", "${w} · Eventos › Organizadores: su negocio sin «Verificar» ni «Bloquear publicación»",
+      "${w} · Liquidaciones: la de su negocio sin «Retener» ni «Soltar»", "${w} · Crecimiento › Destacados: su negocio sin «Retirar»", "${w} · Crecimiento › Patrocinios: el de su negocio sin «Terminar»",
+      "${w} · Gamificación › Cupones: el de su negocio sin acciones", "${w} · Repartidores › Incidencias: la de su negocio sin «Resolver»", "${w} · El Compa: la pausa de su negocio sin «Levantar»",
+      "${w} · El Compa › Canales: el número de su negocio sin «Retirar»", "${w} · Catálogo: la foto de su negocio sin «Poner de portada»",
+      // (Revisión de Fable de 33cd4d9, P1-P3) Soltar lo suyo, la conciliación y el patrocinio de un evento que pagó su negocio.
+      "«Reabrir» suelta la alerta de su negocio que tenía a su nombre, y nada más", "Conciliación: no toma, resuelve ni reabre la diferencia de su negocio", "«Reabrir» suelta la diferencia de su negocio que tenía a su nombre",
+      "Patrocinios: no termina el de un evento que pagó su negocio", "${w} · Conciliación: la diferencia de su negocio sin acciones", "${w} · las alertas del dinero: la de su negocio a su nombre, solo «Reabrir»",
+      "${w} · Crecimiento › Patrocinios: el de un evento que pagó su negocio sin «Terminar»"])
       if (!e.includes(k)) falla(G, E, 0, `la prueba de punta a punta no comprueba «${k}…»`);
   },
 
@@ -20144,7 +20246,8 @@ const guardianes = {
     if (!/\$\{MOSAICOS_EQUIPO\("k"\)\} as tiles_equipo/.test(sinComent(AC))) falla(G, AC, 0, "el Super Admin muestra la misma foto que pinta la página (MOSAICOS_EQUIPO)");
     // 5 · La pantalla: sube por la ruta de las fotos públicas y manda solo el id; «Volver a la original» con motivo.
     const ui = sinComent(UI);
-    if (!/const r = await subirFoto\(f\);\n\s*setSubeMos\(null\);\n\s*if \(r\.ok && r\.id && r\.url\) setNuevaMos\(\{ key, id: r\.id, url: r\.url \}\);/.test(ui)) falla(G, UI, 0, "la foto del mosaico se sube por subirFoto (la ruta de las fotos públicas, con su revisión)");
+    // (30 nov · «Fusión 0260: lo que queda», (1)) Entre subirla y ofrecerla, la pantalla pregunta si es la de un negocio suyo (catFotoSuya: equipoNoActuaSobreSuNegocio).
+    if (!/const r = await subirFoto\(f\);\n\s*const suya = r\.ok && r\.id \? await catFotoSuya\(r\.id\)\.catch\(\(\) => false\) : false;\n\s*setSubeMos\(null\);\n\s*if \(r\.ok && r\.id && r\.url\) setNuevaMos\(\{ key, id: r\.id, url: r\.url, suya \}\);/.test(ui)) falla(G, UI, 0, "la foto del mosaico se sube por subirFoto (la ruta de las fotos públicas, con su revisión)");
     if (!/hacer: \(m\) => catMosaico\(c\.id, x\.key, nv\.id, m\)/.test(ui) || /catMosaico\([^)]*(?:url|valor|\bv\b)/.test(ui)) falla(G, UI, 0, "la pantalla manda a catMosaico el ID de la foto subida (nunca una dirección ni un texto escrito)");
     if (!/hacer: \(m\) => catMosaicoOriginal\(c\.id, x\.key, m\)/.test(ui)) falla(G, UI, 0, "la pantalla ofrece «Volver a la original» con su motivo");
     // 6 · La ayuda de El Compa (regla 9).

@@ -6,7 +6,7 @@ import { cambiarConfig } from "@/lib/config";
 import { revalidatePath } from "next/cache";
 import type { PoolClient } from "pg";
 import { auditar, staff, type Staff } from "@/lib/admin";
-import { tx } from "@/lib/db";
+import { db, tx } from "@/lib/db";
 import { mismoOrigen } from "@/lib/cuenta";
 import { LIMITES_PLAN, MODULOS_POR_CIUDAD, type DiaPlantilla } from "@/lib/admin-catalogo";
 import { recalcularFiltrosSP } from "@/lib/salud-pro";
@@ -300,6 +300,19 @@ export async function catPortada(cat: string, mediaId: string, motivo: string): 
 }
 
 /* Volver a la portada de fábrica: quita la clave «hero» de page_admin (la página vuelve a categories.page) y deja la foto del equipo «removed/replaced». */
+/* 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (1)) · Solo lectura: si la foto recién subida es la de un negocio suyo (el mismo contenido, sha256, que una
+   foto de un negocio suyo), con la MISMA consulta y la misma regla que catPortada y catMosaico. La pantalla no ofrece «Poner de portada» ni «Poner en el
+   mosaico» y lo dice; las dos lo vuelven a exigir al guardar. No escribe nada. Guardián equipoNoActuaSobreSuNegocio. */
+export async function catFotoSuya(mediaId: string): Promise<boolean> {
+  if (typeof mediaId !== "string" || !UUID.test(mediaId)) return false;
+  const s = await staff();
+  if (!s || !s.puede("cat", "editar")) return false;
+  const n = (await db().query<{ n: string[] }>(`select array(select distinct x.owner_id from media x where x.owner_kind = 'business' and x.owner_id = any(sus_negocios($2::uuid))
+      and x.sha256 = (select y.sha256 from media y where y.id = $1::uuid)) as n`, [mediaId, s.id])).rows[0]?.n ?? [];
+  const suya = await esSuNegocio(db(), s.id, ...n);
+  return suya;
+}
+
 export async function catPortadaFabrica(cat: string, motivo: string): Promise<ResAdm> {
   if (typeof cat !== "string" || !CAT.test(cat)) return no("Esa categoría no existe.");
   const m = limpio(motivo);

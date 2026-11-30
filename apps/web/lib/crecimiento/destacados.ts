@@ -8,7 +8,7 @@ import { sumarDias } from "../evt-comun";
 import { hoyEn } from "../fecha-local";
 import { destacadosEventos } from "../evt-publico";
 import { bien, mal, type Bi, type Res } from "./comun";
-import { esSuNegocio } from "../su-persona";
+import { esSuNegocio, susNegocios } from "../su-persona";
 
 /* 9h · Super Admin › Crecimiento › Destacados (prototipo secMkt «Destacados»: «los Pro de la portada; rotación diaria automática; aquí fijas o quitas a
    mano por 7 días con motivo»). Fijar = sale primero en Negocios › Destacados de su ciudad; quitar = no entra a la rotación. Dura destacados_dias (7) y
@@ -126,18 +126,20 @@ export async function fijarDestacadoEvento(s: Staff, p: { evento: string; desde:
   }
 }
 
-export type DestacadoAdm = { id: string; negocio: string; nombre: string; modo: "fijar" | "quitar"; hasta: string; quien: string | null; motivo: string; vivo: boolean; razon: string | null };
+/* 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (1)) · «suyo»: el negocio (o el del evento) es suyo: la pantalla no ofrece fijar, quitar ni retirar (lo exigen
+   fijarDestacado, retirarDestacado, fijarDestacadoEvento y featured_reglas). Sus negocios se leen una vez (susNegocios). Guardián equipoNoActuaSobreSuNegocio. */
+export type DestacadoAdm = { id: string; negocio: string; nombre: string; modo: "fijar" | "quitar"; hasta: string; quien: string | null; motivo: string; vivo: boolean; razon: string | null; suyo?: boolean };
 /* 9t · Un evento fijado (o que lo estuvo) en la lista del Super Admin. estado: vivo (sale ahora) · programado (empieza después) · no_sale (vivo, pero el
    evento ya no se ve: se canceló, se ocultó o pasó; se cae solo) · termino · retirado. */
 export type DestacadoEvtAdm = { id: string; evento: string; titulo: Bi; org: string; desde: string; hasta: string; quien: string | null; motivo: string; razon: string | null;
-  estado: "vivo" | "programado" | "no_sale" | "termino" | "retirado" };
+  estado: "vivo" | "programado" | "no_sale" | "termino" | "retirado"; negocio: string; suyo?: boolean };
 /* Lo vivo y lo reciente de una ciudad, y la vitrina de hoy tal como la ve el vecino (los 6 de Negocios › Destacados, desde el centro). 9t: lo mismo de
    Eventos (los fijados, programados y recientes, y lo que sale hoy arriba de Eventos desde el centro). */
 export async function destacadosAdmin(s: Staff, ciudad: string, es = true) {
   if (!enCiudad(s, ciudad)) return null;
   const cs = await ciudades(), ci = cs.find((x) => x.id === ciudad);
   if (!ci) return null;
-  const [lista, cfg, ev, hoyC] = await Promise.all([
+  const [lista, cfg, ev, hoyC, mios] = await Promise.all([
     db().query<DestacadoAdm>(
       `select f.id::text, f.business_id as negocio, b.name as nombre, f.mode as modo, to_char(f.to_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as hasta, f.reason as motivo,
               f.retired_at is null and f.to_at > now() as vivo, f.retired_reason as razon,
@@ -147,7 +149,7 @@ export async function destacadosAdmin(s: Staff, ciudad: string, es = true) {
         order by (f.retired_at is null and f.to_at > now()) desc, f.created_at desc limit 50`, [ciudad]),
     valores("destacados_por_ciudad", "destacados_dias", "destacados_evt_por_ciudad"),
     db().query<DestacadoEvtAdm>(
-      `select f.id::text, f.event_id::text as evento, e.title as titulo, b.name as org, f.reason as motivo, f.retired_reason as razon,
+      `select f.id::text, f.event_id::text as evento, e.title as titulo, b.name as org, e.business_id as negocio, f.reason as motivo, f.retired_reason as razon,
               to_char(f.from_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as desde, to_char(f.to_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as hasta,
               nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), '') as quien,
               case when f.retired_at is not null then 'retirado' when f.to_at <= now() then 'termino'
@@ -157,13 +159,14 @@ export async function destacadosAdmin(s: Staff, ciudad: string, es = true) {
         where f.city_id = $1 and f.placement = 'eventos' and (f.retired_at is null and f.to_at > now() or f.created_at > now() - interval '30 days')
         order by (f.retired_at is null and f.to_at > now()) desc, f.from_at, f.id desc limit 50`, [ciudad]),
     db().query<{ hoy: string }>(`select to_char(now() at time zone timezone, 'YYYY-MM-DD') as hoy from cities where id = $1`, [ciudad]),
+    susNegocios(db(), s.id),
   ]);
   const P = resolver(cs, { c: ciudad });
   const [hoy, hoyEv] = ci.status === "on" ? await Promise.all([destacados(P, 6), destacadosEventos(P, null, es)]) : [[], []];
   const hoyCiudad = hoyC.rows[0]?.hoy ?? hoyEn();
-  return { lista: lista.rows, hoy: hoy.map((b) => ({ id: b.id, nombre: b.name, abierto: b.open })), tope: cfg.destacados_por_ciudad, dias: cfg.destacados_dias,
+  return { lista: lista.rows.map((x) => ({ ...x, suyo: mios.has(x.negocio) })), hoy: hoy.map((b) => ({ id: b.id, nombre: b.name, abierto: b.open, suyo: mios.has(b.id) })), tope: cfg.destacados_por_ciudad, dias: cfg.destacados_dias,
     fijados: lista.rows.filter((x) => x.vivo && x.modo === "fijar").length,
-    ev: { lista: ev.rows, hoy: hoyEv.map((x) => ({ id: x.id, titulo: x.title, cuando: x.cuando })), tope: cfg.destacados_evt_por_ciudad,
+    ev: { lista: ev.rows.map((x) => ({ ...x, suyo: mios.has(x.negocio) })), hoy: hoyEv.map((x) => ({ id: x.id, titulo: x.title, cuando: x.cuando })), tope: cfg.destacados_evt_por_ciudad,
       fijados: ev.rows.filter((x) => x.estado === "vivo").length, hoyCiudad, hastaDef: sumarDias(hoyCiudad, 6) } };
 }
 
@@ -172,9 +175,10 @@ export async function buscarNegocio(s: Staff, ciudad: string, q: string) {
   if (!enCiudad(s, ciudad)) return [];
   const t = String(q ?? "").trim().toLowerCase().slice(0, 40);
   if (t.length < 2) return [];
-  return (await db().query<{ id: string; nombre: string; pro: boolean }>(
+  const [r, mios] = await Promise.all([db().query<{ id: string; nombre: string; pro: boolean }>(
     `select b.id, b.name as nombre, coalesce(st.plan = 'pro', false) as pro from businesses b left join business_stats_cache st on st.business_id = b.id
-      where b.city_id = $1 and b.status = 'active' and lower(unaccent(b.name)) like '%' || unaccent($2::text) || '%' order by (st.plan = 'pro') desc, b.name limit 8`, [ciudad, t])).rows;
+      where b.city_id = $1 and b.status = 'active' and lower(unaccent(b.name)) like '%' || unaccent($2::text) || '%' order by (st.plan = 'pro') desc, b.name limit 8`, [ciudad, t]), susNegocios(db(), s.id)]);
+  return r.rows.map((x) => ({ ...x, suyo: mios.has(x.id) }));
 }
 
 /* 9t · Buscar un evento publicado de la ciudad para fijarlo (por nombre, sobre el índice GIN de events.tsv; los más próximos primero). */
@@ -182,11 +186,12 @@ export async function buscarEventoDestacar(s: Staff, ciudad: string, q: string) 
   if (!enCiudad(s, ciudad)) return [];
   const pal = String(q ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").trim().split(/\s+/).filter(Boolean).slice(0, 5);
   if (!pal.length || pal.join("").length < 2) return [];
-  return (await db().query<{ id: string; titulo: Bi; org: string; dia: string; fijado: boolean }>(
-    `select e.id::text, e.title as titulo, b.name as org, x.dia,
+  const [r, mios] = await Promise.all([db().query<{ id: string; titulo: Bi; org: string; negocio: string; dia: string; fijado: boolean }>(
+    `select e.id::text, e.title as titulo, b.name as org, e.business_id as negocio, x.dia,
             exists (select 1 from featured f where f.event_id = e.id and f.retired_at is null and f.to_at > now()) as fijado
        from events e join businesses b on b.id = e.business_id
        cross join lateral (select d.local_date::text as dia from event_dates d where d.event_id = e.id and d.listable and d.ends_at > now() order by d.starts_at, d.id limit 1) x
       where e.city_id = $1 and e.status <> 'cancelled' and e.tsv @@ to_tsquery('simple', $2)
-      order by x.dia, e.id limit 8`, [ciudad, pal.map((w) => `${w}:*`).join(" & ")])).rows;
+      order by x.dia, e.id limit 8`, [ciudad, pal.map((w) => `${w}:*`).join(" & ")]), susNegocios(db(), s.id)]);
+  return r.rows.map(({ negocio, ...x }) => ({ ...x, suyo: mios.has(negocio) }));
 }

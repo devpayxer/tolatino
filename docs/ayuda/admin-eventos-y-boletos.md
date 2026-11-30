@@ -4,7 +4,7 @@ _Pantallas: **Super Admin › Eventos y boletos** (`/admin/eventos`: pestañas E
 revisar** (`/admin/colas?cola=evt`) y **Negocios 360° › Contenido › Eventos**. Ver: todos los roles con Eventos; **decidir y verificar**: Admin y
 Ciudad (evt:aprobar); **ocultar y bloquear**: Admin (evt:retirar). Pestaña **Buscar boleto** y la ficha del boleto
 (`/admin/eventos/boleto/{código}`); Reenviar y Reemitir: Admin y Ciudad (evt:editar); Anular: Admin (evt:retirar). «Modo puerta»: ver
-`admin-puerta-auditoria`. Wallet: la ficha del boleto › **WALLET** y **Sistema › Integraciones › Wallet** (`/admin/sistema/integraciones?tab=wallet`). Versión: 11 nov 2026. Audiencia: equipo. Tema: equipo._
+`admin-puerta-auditoria`. Wallet: la ficha del boleto › **WALLET** y **Sistema › Integraciones › Wallet** (`/admin/sistema/integraciones?tab=wallet`). Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
 - **Series y varios días:** la lista dice «Cada jueves · N por delante» o «3 días»; la ficha muestra **FECHAS** (cada fecha con lo vendido, movida, saltada, cancelada o con artista solo esa fecha) o **DÍAS** (con boleto o pase y el aforo de cada día). El cambio de la regla de una serie de un organizador sin verificar llega a la cola como «LO QUE CAMBIA · Se repite».
@@ -75,7 +75,7 @@ Ciudad (evt:aprobar); **ocultar y bloquear**: Admin (evt:retirar). Pestaña **Bu
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
-| Un evento o una liquidación de un negocio tuyo (eres su dueño, estás en su equipo con algo del panel en tus manos (pedidos, menú, mensajes, página, pagos, eventos o reparto), o lo es una cuenta que To'Latino juntó con la tuya) | Ni aprobarlo, pedir cambios, rechazarlo, ocultarlo, cancelarlo, congelar la venta, ajustar el cupo o extender la venta, ni verificar o bloquear a tu negocio como organizador, ni retener o soltar su liquidación: «Este evento es de un negocio tuyo (…)» / «Esta liquidación es de un negocio tuyo (…): la decide otra persona del equipo.» |
+| Un evento o una liquidación de un negocio tuyo (eres su dueño, estás en su equipo con algo del panel en tus manos (pedidos, menú, mensajes, página, pagos, eventos o reparto), o lo es una cuenta que To'Latino juntó con la tuya) | Ni aprobarlo, pedir cambios, rechazarlo, ocultarlo, cancelarlo, congelar la venta, ajustar el cupo o extender la venta, ni verificar o bloquear a tu negocio como organizador, ni retener o soltar su liquidación: «Este evento es de un negocio tuyo (…)» / «Esta liquidación es de un negocio tuyo (…): la decide otra persona del equipo.» La ficha del evento de tu negocio lo dice arriba con un candado y no trae esos botones (ves todo lo demás, también el dinero por fecha). En Organizadores y en Liquidaciones, tu negocio sale sin botones y un aviso con candado lo dice una vez arriba. |
 | Apruebas un cambio que importa | El cambio pasa a la versión publicada (sube la versión) y la fecha pública se mueve. |
 | Pides cambios o no apruebas un cambio | Sigue en vivo la versión anterior; el negocio recibe el motivo en su panel. |
 | El negocio apela un evento oculto o no aprobado, o un bloqueo | Caso en **Colas › Apelaciones** (72 h); lo decide **otra persona**, nunca quien ocultó, no aprobó o bloqueó (la base lo impide). Levantar: el evento se ve otra vez (o queda aprobado), o el organizador vuelve a publicar. |
@@ -229,7 +229,7 @@ adds payouts by status and cancellations.
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| An event or payout of a business of yours (you're its owner, you're on its team with part of the dashboard in your hands (orders, menu, messages, page, payouts, events or delivery), or an account To'Latino merged with yours is) | You can't approve, ask for changes, reject, hide, cancel, freeze sales, adjust capacity or extend sales, verify or block your business as organizer, or hold or release its payout: «This event is from a business of yours (…)» / «This payout is for a business of yours (…): another team member decides it.» |
+| An event or payout of a business of yours (you're its owner, you're on its team with part of the dashboard in your hands (orders, menu, messages, page, payouts, events or delivery), or an account To'Latino merged with yours is) | You can't approve, ask for changes, reject, hide, cancel, freeze sales, adjust capacity or extend sales, verify or block your business as organizer, or hold or release its payout: «This event is from a business of yours (…)» / «This payout is for a business of yours (…): another team member decides it.» The event page of your business says so at the top with a lock and doesn’t show those buttons (you still see everything else, including the money by date). In Organizers and Payouts, your business shows without buttons and a lock notice says so once at the top. |
 | You approve a change that matters | The change goes into the published version (the version goes up) and the public date moves. |
 | You ask for changes or do not approve a change | The previous version stays live; the business gets the reason in its panel. |
 | The business appeals a hidden or unapproved event, or a block | Case in **Queues › Appeals** (72 h); **another person** decides, never whoever hid, did not approve or blocked (the database prevents it). Lifting: the event shows again (or is approved), or the organizer can publish again. |

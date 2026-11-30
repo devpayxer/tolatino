@@ -26,7 +26,7 @@ export type DatosCrec = {
   seed: { recs: { id: string; nombre: string; cat: string | null; donde: string | null; at: string }[]; seeds: { id: string; nombre: string; cat: string | null; estado: string; at: string }[]; sinOferta: { q: string; cat: string | null; n: number }[] } | null;
   promo: PromotorAdm[] | null;
   camp: { filas: CampanaAdm[]; mas: string | null } | null;
-  feat: { lista: DestacadoAdm[]; hoy: { id: string; nombre: string; abierto: boolean }[]; tope: number; dias: number; fijados: number;
+  feat: { lista: DestacadoAdm[]; hoy: { id: string; nombre: string; abierto: boolean; suyo?: boolean }[]; tope: number; dias: number; fijados: number;
     /* 9t · Destacados de Eventos (featured 'eventos', 0183): los fijados de la ciudad, lo que sale hoy arriba de Eventos, el tope y las fechas de fábrica. */
     ev: { lista: DestacadoEvtAdm[]; hoy: { id: string; titulo: string; cuando: string }[]; tope: number; fijados: number; hoyCiudad: string; hastaDef: string } } | null;
   links: { filas: EnlaceAdm[]; mas: string | null } | null;
@@ -191,26 +191,29 @@ function Campanas({ d, tr: E2, cuando, setConf, ir, nombreCiudad, l }: { d: Dato
 
 function Destacados({ d, tr: E2, cuando, setConf }: { d: DatosCrec; tr: EFn; cuando: (iso: string | null) => string; setConf: SetConf }) {
   const F = d.feat!, ciudad = d.ciudadForm;
-  const [q, setQ] = useState(""), [res, setRes] = useState<{ id: string; nombre: string; pro: boolean }[]>([]);
+  const [q, setQ] = useState(""), [res, setRes] = useState<{ id: string; nombre: string; pro: boolean; suyo?: boolean }[]>([]);
   useEffect(() => { let vivo = true; if (q.trim().length < 2) { setRes([]); return; } const x = setTimeout(() => { void destacadoBuscar(ciudad, q).then((r) => { if (vivo) setRes(r); }); }, 250); return () => { vivo = false; clearTimeout(x); }; }, [q, ciudad]);
   const accion = (id: string, nombre: string, modo: "fijar" | "quitar") => setConf({ titulo: modo === "fijar" ? E2(`Fijar ${nombre}`, `Pin ${nombre}`) : E2(`Quitar ${nombre} de la rotación`, `Remove ${nombre} from rotation`), cta: modo === "fijar" ? E2("Fijar", "Pin") : E2("Quitar", "Remove"),
     sub: E2(`Dura ${F.dias} días y vuelve solo a la rotación. Queda en la auditoría.`, `It lasts ${F.dias} days and returns to the rotation on its own. It goes in the audit trail.`), plantillas: modo === "fijar" ? [E2("Negocio nuevo de la campaña.", "New business from the campaign."), E2("Temporada.", "Season.")] : [E2("Queja abierta.", "Open complaint."), E2("Pidió no salir.", "Asked not to show.")],
     nota: "interna", hacer: (m) => destacadoFijar(ciudad, id, modo, m) });
   return <>{/* 9t · Dos grupos, como Patrocinios: NEGOCIOS (la vitrina de Negocios) y EVENTOS (arriba de Eventos de la ciudad). */}<PanelBloques bloques={[
     { type: "group", k: E2("NEGOCIOS", "BUSINESSES") },
+    // 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (1)) · Lo de un negocio suyo (en la vitrina, en la lista o al buscar): sin «Fijar», «Quitar» ni «Retirar»
+    // (fijarDestacado, retirarDestacado y la base lo exigen) y lo dice una vez. Guardián equipoNoActuaSobreSuNegocio.
+    ...(d.puede.editar && (F.hoy.some((b) => b.suyo) || F.lista.some((x) => x.vivo && x.suyo) || res.some((b) => b.suyo)) ? [{ type: "note" as const, tone: "warn" as const, icon: "lock", t: E2("Lo de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya) sale sin «Fijar», «Quitar» ni «Retirar»: lo hace otra persona del equipo.", "Anything from a business of yours (you’re its owner or on its team, or an account merged with yours is) shows without “Pin”, “Remove” or “Retire”: another team member does it.") }] : []),
     { type: "note", tone: "info", icon: "star", t: E2(`Destacados = los Pro de la portada de Negocios. Rotación diaria automática; aquí fijas o quitas a mano por ${F.dias} días con motivo. Fijados a la vez: ${F.fijados} de ${F.tope}.`, `Featured = the Pro on the Businesses cover. Automatic daily rotation; here you pin or remove manually for ${F.dias} days with a reason. Pinned at once: ${F.fijados} of ${F.tope}.`) },
     { type: "rows", k: E2("HOY EN LA VITRINA (LO QUE VE EL VECINO)", "TODAY IN THE SHOWCASE (WHAT NEIGHBORS SEE)"), items: F.hoy.length ? F.hoy.map((b, i) => ({ key: b.id, icon: "store", t: `${i + 1}. ${b.nombre}`, s: b.abierto ? E2("abierto ahora", "open now") : E2("cerrado ahora", "closed now"),
       tag: F.lista.some((x) => x.vivo && x.modo === "fijar" && x.negocio === b.id) ? E2("FIJADO", "PINNED") : E2("ROTACIÓN", "ROTATION"), tone: F.lista.some((x) => x.vivo && x.modo === "fijar" && x.negocio === b.id) ? "action" : "neutral",
-      acts: d.puede.editar && !F.lista.some((x) => x.vivo && x.negocio === b.id) ? [{ l: E2("Quitar", "Remove"), v: "secondary", onClick: () => accion(b.id, b.nombre, "quitar") }] : undefined })) : [{ t: E2("La ciudad todavía no abre o no hay Pro abiertos ahora.", "The city is not open yet or no Pro is open right now."), icon: "info" }] },
+      acts: d.puede.editar && !b.suyo && !F.lista.some((x) => x.vivo && x.negocio === b.id) ? [{ l: E2("Quitar", "Remove"), v: "secondary", onClick: () => accion(b.id, b.nombre, "quitar") }] : undefined })) : [{ t: E2("La ciudad todavía no abre o no hay Pro abiertos ahora.", "The city is not open yet or no Pro is open right now."), icon: "info" }] },
     F.lista.length ? { type: "rows", k: E2("FIJADOS Y QUITADOS", "PINNED AND REMOVED"), items: F.lista.map((x) => ({ key: x.id, icon: x.modo === "fijar" ? "star" : "ban", t: x.nombre,
       s: `${x.modo === "fijar" ? E2("Fijado", "Pinned") : E2("Quitado de la rotación", "Removed from rotation")} · ${E2("hasta", "until")} ${cuando(x.hasta)} · ${x.motivo}${x.quien ? ` · ${x.quien}` : ""}${x.razon ? ` · ${E2("retirado", "retired")}: ${x.razon}` : ""}`,
       tag: x.vivo ? E2("VIVO", "LIVE") : E2("TERMINÓ", "ENDED"), tone: x.vivo ? "signal" : "neutral", dim: !x.vivo,
-      acts: d.puede.editar && x.vivo ? [{ l: E2("Retirar", "Retire"), v: "secondary", onClick: () => setConf({ titulo: E2(`Retirar: ${x.nombre}`, `Retire: ${x.nombre}`), cta: E2("Retirar", "Retire"), peligro: true,
+      acts: d.puede.editar && x.vivo && !x.suyo ? [{ l: E2("Retirar", "Retire"), v: "secondary", onClick: () => setConf({ titulo: E2(`Retirar: ${x.nombre}`, `Retire: ${x.nombre}`), cta: E2("Retirar", "Retire"), peligro: true,
         sub: E2("Vuelve a la rotación de siempre. Nada se borra.", "It returns to the usual rotation. Nothing is deleted."), plantillas: [E2("Ya no hace falta.", "No longer needed.")], nota: "interna", hacer: (m) => destacadoRetirar(x.id, m) }) }] : undefined })) } : { type: "empty", icon: "star", t: E2("Nada fijado ni quitado", "Nothing pinned or removed"), s: E2("La vitrina rota sola entre los Pro abiertos con foto.", "The showcase rotates on its own among open Pro with a photo.") },
     ...(d.puede.editar ? [
       { type: "group" as const, k: E2("FIJAR UN NEGOCIO", "PIN A BUSINESS") },
       { type: "search" as const, val: q, ph: E2("Nombre del negocio", "Business name"), onChange: setQ, onClear: () => setQ("") },
-      ...(res.length ? [{ type: "rows" as const, items: res.map((b) => ({ key: b.id, icon: "store", t: b.nombre, s: b.pro ? "Pro" : "Free", acts: [{ l: E2("Fijar", "Pin"), v: "action", onClick: () => accion(b.id, b.nombre, "fijar") }, { l: E2("Quitar", "Remove"), v: "secondary", onClick: () => accion(b.id, b.nombre, "quitar") }] })) }] : []),
+      ...(res.length ? [{ type: "rows" as const, items: res.map((b) => ({ key: b.id, icon: "store", t: b.nombre, s: b.pro ? "Pro" : "Free", acts: b.suyo ? undefined : [{ l: E2("Fijar", "Pin"), v: "action", onClick: () => accion(b.id, b.nombre, "fijar") }, { l: E2("Quitar", "Remove"), v: "secondary", onClick: () => accion(b.id, b.nombre, "quitar") }] })) }] : []),
     ] : []),
   ]} /><DestacadosEventos d={d} tr={E2} cuando={cuando} setConf={setConf} /></>;
 }
@@ -221,7 +224,7 @@ function Destacados({ d, tr: E2, cuando, setConf }: { d: DatosCrec; tr: EFn; cua
    vez es de Configuración › Crecimiento; lo decide la base (lib/crecimiento/destacados.ts · fijarDestacadoEvento). */
 function DestacadosEventos({ d, tr: E2, cuando, setConf }: { d: DatosCrec; tr: EFn; cuando: (iso: string | null) => string; setConf: SetConf }) {
   const V = d.feat!.ev, ciudad = d.ciudadForm, nombreCiudad = d.ciudades.find((c) => c.id === ciudad)?.name ?? ciudad;
-  const [q, setQ] = useState(""), [res, setRes] = useState<{ id: string; titulo: { es: string; en: string }; org: string; dia: string; fijado: boolean }[]>([]);
+  const [q, setQ] = useState(""), [res, setRes] = useState<{ id: string; titulo: { es: string; en: string }; org: string; dia: string; fijado: boolean; suyo?: boolean }[]>([]);
   const [desde, setDesde] = useState(V.hoyCiudad), [hasta, setHasta] = useState(V.hastaDef), ref = useRef({ desde, hasta }); ref.current = { desde, hasta };
   useEffect(() => { let vivo = true; if (q.trim().length < 2) { setRes([]); return; } const x = setTimeout(() => { void destacadoEvtBuscar(ciudad, q).then((r) => { if (vivo) setRes(r); }); }, 250); return () => { vivo = false; clearTimeout(x); }; }, [q, ciudad]);
   const tit = (t: { es: string; en: string }) => E2(t.es || t.en, t.en || t.es);
@@ -234,6 +237,8 @@ function DestacadosEventos({ d, tr: E2, cuando, setConf }: { d: DatosCrec; tr: E
     nota: "interna", hacer: (m) => destacadoEvtFijar(id, ref.current.desde, ref.current.hasta, m) });
   return <PanelBloques bloques={[
     { type: "group", k: E2("EVENTOS", "EVENTS") },
+    // 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (1)) · Un evento de un negocio suyo (en la lista o al buscar): sin «Fijar» ni «Retirar» y lo dice una vez.
+    ...(d.puede.editar && (V.lista.some((x) => x.suyo && (x.estado === "vivo" || x.estado === "programado" || x.estado === "no_sale")) || res.some((x) => x.suyo)) ? [{ type: "note" as const, tone: "warn" as const, icon: "lock", t: E2("Los eventos de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya) salen sin «Fijar» ni «Retirar»: lo hace otra persona del equipo.", "Events from a business of yours (you’re its owner or on its team, or an account merged with yours is) show without “Pin” or “Retire”: another team member does it.") }] : []),
     { type: "note", tone: "info", icon: "ticket", t: E2(`Destacados de Eventos = los que fija el equipo arriba de Eventos de la ciudad (sin cobro). Patrocinado es lo que paga el organizador (Patrocinios › EVENTOS). Fijados a la vez: ${V.fijados} de ${V.tope}.`,
       `Featured events = what the team pins at the top of Events in the city (no charge). Sponsored is what the organizer pays for (Sponsorships › EVENTS). Pinned at once: ${V.fijados} of ${V.tope}.`) },
     { type: "rows", k: E2("HOY ARRIBA DE EVENTOS (LO QUE VE EL VECINO)", "TODAY AT THE TOP OF EVENTS (WHAT NEIGHBORS SEE)"), items: V.hoy.length ? V.hoy.map((x, i) => ({ key: x.id, icon: "ticket", t: `${i + 1}. ${x.titulo}`, s: x.cuando, tag: E2("FIJADO", "PINNED"), tone: "action" }))
@@ -243,7 +248,7 @@ function DestacadosEventos({ d, tr: E2, cuando, setConf }: { d: DatosCrec; tr: E
       return { key: x.id, icon: x.estado === "no_sale" ? "ban" : "ticket", t: tit(x.titulo),
         s: `${x.org} · ${E2("del", "from")} ${cuando(x.desde)} ${E2("al", "to")} ${cuando(x.hasta)} · ${x.motivo}${x.quien ? ` · ${x.quien}` : ""}${x.estado === "no_sale" ? ` · ${E2("el evento ya no se ve (cancelado, oculto o pasado): no sale ni ocupa puesto", "the event no longer shows (cancelled, hidden or over): it does not show or take a slot")}` : ""}${x.razon ? ` · ${E2("retirado", "retired")}: ${x.razon}` : ""}`,
         tag: tg, tone: tn, dim: !abierto,
-        acts: d.puede.editar && abierto ? [{ l: E2("Retirar", "Retire"), v: "secondary", onClick: () => setConf({ titulo: E2(`Retirar: ${tit(x.titulo)}`, `Retire: ${tit(x.titulo)}`), cta: E2("Retirar", "Retire"), peligro: true,
+        acts: d.puede.editar && abierto && !x.suyo ? [{ l: E2("Retirar", "Retire"), v: "secondary", onClick: () => setConf({ titulo: E2(`Retirar: ${tit(x.titulo)}`, `Retire: ${tit(x.titulo)}`), cta: E2("Retirar", "Retire"), peligro: true,
           sub: E2("Deja de salir en Destacados de Eventos al momento. Nada se borra.", "It stops showing in Featured events right away. Nothing is deleted."), plantillas: [E2("Ya no hace falta.", "No longer needed."), E2("Queja abierta de los vecinos.", "Open complaint from neighbors.")], nota: "interna", hacer: (m) => destacadoRetirar(x.id, m) }) }] : undefined };
     }) } : { type: "empty", icon: "ticket", t: E2("Ningún evento fijado", "No pinned events"), s: E2("Eventos sale por días, como siempre; aquí fijas uno arriba por unas fechas.", "Events shows by day, as always; here you pin one at the top for some dates.") },
     ...(d.puede.editar ? [
@@ -253,7 +258,7 @@ function DestacadosEventos({ d, tr: E2, cuando, setConf }: { d: DatosCrec; tr: E
       { type: "search" as const, val: q, ph: E2("Nombre del evento", "Event name"), onChange: setQ, onClear: () => setQ("") },
       ...(res.length ? [{ type: "rows" as const, items: res.map((x) => ({ key: x.id, icon: "ticket", t: tit(x.titulo), s: `${x.org} · ${E2("próxima fecha", "next date")} ${x.dia}`,
         ...(x.fijado ? { tag: E2("YA FIJADO", "ALREADY PINNED"), tone: "neutral" } : {}),
-        acts: x.fijado ? undefined : [{ l: E2("Fijar", "Pin"), v: "action", onClick: () => fijar(x.id, tit(x.titulo)) }] })) }] : []),
+        acts: x.fijado || x.suyo ? undefined : [{ l: E2("Fijar", "Pin"), v: "action", onClick: () => fijar(x.id, tit(x.titulo)) }] })) }] : []),
     ] : []),
   ]} />;
 }
@@ -281,7 +286,7 @@ function Patrocinios({ d, tr: E2, setConf, ir, l }: { d: DatosCrec; tr: EFn; set
       s: `${ev ? `${x.nombre} · ` : ""}${x.donde} · ${dia(x.desde)} – ${dia(x.hasta)} · ${$(x.pagado || x.precio)}${x.devuelto ? ` · ${E2("devuelto", "refunded")} ${$(x.devuelto)}` : ""}${x.renovar ? ` · ${E2("renueva solo", "auto-renews")}` : ""}${x.pausado ? ` · ${E2("el evento no se ve: en pausa, se alarga al volver", "the event is not showing: paused, extended when it is back")}` : ""}${!vivo && fin ? ` · ${fin}${x.finMotivo ? `: ${x.finMotivo}` : ""}` : ""}${x.banco && BANCO[x.banco] ? ` · ${BANCO[x.banco]}` : ""}`,
       m: `${x.vistas} ${E2("VISTAS", "VIEWS")} · ${x.entraron} ${E2("ENTRARON", "VISITS")} · ${x.pedidos} ${ev ? E2("BOLETOS", "TICKETS") : E2("PEDIDOS", "ORDERS")}`,
       tag: e[0], tone: e[1],
-      acts: d.puede.editar && vivo ? [{ l: E2("Terminar", "End"), v: "danger", icon: "close", onClick: () => setConf({ titulo: ev ? E2(`Terminar el patrocinio del evento ${nombre}`, `End the sponsorship of the event ${nombre}`) : E2(`Terminar el patrocinio de ${nombre}`, `End the ${nombre} sponsorship`), cta: E2("Terminar", "End"), peligro: true,
+      acts: d.puede.editar && vivo && !x.suyo ? [{ l: E2("Terminar", "End"), v: "danger", icon: "close", onClick: () => setConf({ titulo: ev ? E2(`Terminar el patrocinio del evento ${nombre}`, `End the sponsorship of the event ${nombre}`) : E2(`Terminar el patrocinio de ${nombre}`, `End the ${nombre} sponsorship`), cta: E2("Terminar", "End"), peligro: true,
         sub: ev ? E2("Deja de salir en Patrocinados al momento y se le avisa al organizador con el motivo. Con «Devolver», lo que no se usó (los días enteros que faltan; una reserva que no empezó, todo) vuelve a su tarjeta. Queda en la auditoría.", "It stops showing in Sponsored right away and the organizer is told the reason. With «Refund», the unused part (the whole days left; a booking that has not started, all of it) goes back to their card. It goes in the audit trail.")
           : E2("Deja de salir en Patrocinados al momento y se le avisa al negocio con el motivo. Con «Devolver», lo que no se usó (los días enteros que faltan; una reserva que no empezó, todo) vuelve a su tarjeta. Queda en la auditoría.", "It stops showing in Sponsored right away and the business is told the reason. With «Refund», the unused part (the whole days left; a booking that has not started, all of it) goes back to their card. It goes in the audit trail."),
         // Lo que se devolvería ahora lo calcula la base (aDevolver); al confirmar, la base lo vuelve a calcular: la pantalla solo dice sí o no.
@@ -299,6 +304,9 @@ function Patrocinios({ d, tr: E2, setConf, ir, l }: { d: DatosCrec; tr: EFn; set
       { k: E2("ACTIVOS", "ACTIVE"), v: `${X.activos + V.activos}${X.reservados + V.reservados ? E2(` · ${X.reservados + V.reservados} reservados`, ` · ${X.reservados + V.reservados} booked`) : ""}` },
       { k: E2("PRECIO", "PRICE"), v: E2(`${$(X.precios.week)} semana · ${$(X.precios.month)} mes`, `${$(X.precios.week)} week · ${$(X.precios.month)} month`) }] },
     { type: "chips", k: E2("ESTADO", "STATUS"), items: filtros.map(([k, t]) => ({ l: t, v: X.e === k ? "selected" : "filter", onClick: () => ir({ e: k === "vivos" ? null : k, desde: null, desdeE: null }) })) },
+    // 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (1)) · Los de un negocio suyo, sin «Terminar» (terminarPorAdmin y terminarPorAdminEvento lo exigen), y lo dice
+    // una vez. Guardián equipoNoActuaSobreSuNegocio.
+    ...(d.puede.editar && [...X.filas, ...V.filas].some((x) => x.suyo && (x.estado === "activo" || x.estado === "reservado")) ? [{ type: "note" as const, tone: "warn" as const, icon: "lock", t: E2("Los patrocinios de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya) salen sin «Terminar»: lo termina otra persona del equipo.", "Sponsorships for a business of yours (you’re its owner or on its team, or an account merged with yours is) show without “End”: another team member ends it.") }] : []),
     X.filas.length ? { type: "rows", k: `${E2("NEGOCIOS", "BUSINESSES")} · ${X.filas.length}${X.mas ? "+" : ""}`, items: X.filas.map(fila) }
       : { type: "empty", icon: "star", t: E2("Ningún negocio aquí", "No business here"), s: E2("Los negocios los compran desde su panel (Cobros y plan › Patrocinio).", "Businesses buy them from their dashboard (Payouts and plan › Sponsorship).") },
     ...(X.mas ? [{ type: "acts" as const, items: [{ l: E2("Ver más negocios", "See more businesses"), v: "secondary", onClick: () => ir({ desde: X.mas, e }) }] }] : []),

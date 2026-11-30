@@ -2,6 +2,8 @@ import { requerir } from "@/lib/admin";
 import { datosCompaAdmin, fichaConversacion, resumenCompa } from "@/lib/compa/admin-compa";
 import { autoNegocios } from "@/lib/compa/respuesta-auto";
 import { datosCanales } from "@/lib/compa/canales";
+import { db } from "@/lib/db";
+import { susNegocios } from "@/lib/su-persona";
 import { ElCompaAdmin } from "../ElCompaAdmin";
 
 /* 7c · Super Admin › El Compa (ADM-COMPA; Super Admin.dc.html secCompa): «Interruptores y tope» (POR NIVEL, POR CANAL, por ciudad y por
@@ -30,6 +32,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     tab === "can" ? datosCanales(sp.antes ?? null) : Promise.resolve(null),
     tab === "res" ? resumenCompa(s, { estado: ns }) : Promise.resolve(null),
   ]);
-  return <ElCompaAdmin d={d} tab={tab} uso={sp.uso ?? null} res={sp.res ?? null} canal={sp.canal ?? null} buscar={sp.buscar ?? null} antes={sp.antes ?? null} cambiar={s.puede("compa", "aprobar")}
+  // 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (1)) · Sus negocios, una vez por página: los de esta página que son suyos (su pausa sin «Levantar», su número
+  // sin «Retirar»). Guardián equipoNoActuaSobreSuNegocio.
+  const mios = tab === "ctl" || tab === "can" ? await susNegocios(db(), s.id) : null;
+  const suyos = !mios ? [] : [...d.interruptores.pausas.filter((z) => z.scope === "business").map((z) => z.donde), ...(canales?.numeros ?? []).flatMap((x) => (x.negocio ? [x.negocio.id] : []))].filter((x) => mios.has(x));
+  return <ElCompaAdmin suyos={suyos} d={d} tab={tab} uso={sp.uso ?? null} res={sp.res ?? null} canal={sp.canal ?? null} buscar={sp.buscar ?? null} antes={sp.antes ?? null} cambiar={s.puede("compa", "aprobar")}
     cp={sp.cp ?? null} ficha={ficha} leer={s.puede("compa", "editar")} negocios={negocios} canales={canales} resumen={resumen} ns={ns} />;
 }

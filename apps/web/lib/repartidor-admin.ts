@@ -3,7 +3,7 @@ import { auditar, type Staff } from "./admin";
 import { db, tx } from "./db";
 import { KIND_REPARTO } from "./reparto-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { esSuNegocio, esSuPersona } from "./su-persona";
+import { esSuNegocio, esSuPersona, susNegocios } from "./su-persona";
 
 /* 9n · Super Admin › Repartidores (ADM-DLV; apps-delivery-checkin.md §1.5): la lista de las personas que reparten para un negocio (por
    persona, no por equipo: una puede repartir para varios), su 360° (equipos, entregas, pruebas, incidencias, sanciones), las incidencias
@@ -68,7 +68,15 @@ export async function listaRepartidores(s: Staff, f: FiltroDlv): Promise<{ filas
 
 /* ── Incidencias (la pestaña y la cola) ── */
 export type Incidencia = { id: string; kind: string; nota: Bi; status: string; numero: string | null; negocio: string | null; negocioId: string | null; rep: string; repId: string;
-  at: string; resolucion: string | null; quien: string | null; foto: string | null; prueba: string | null };
+  at: string; resolucion: string | null; quien: string | null; foto: string | null; prueba: string | null;
+  /* 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (1)) · La entrega es de su persona (el repartidor) o de un negocio suyo: la pantalla no ofrece «Resolver»
+     (resolverIncidencia lo exige) y lo dice. Una lectura de sus cuentas y otra de sus negocios por página. Guardián equipoNoActuaSobreSuNegocio. */
+  suya?: boolean; suyoNeg?: boolean };
+async function marcarIncidencias(s: Staff, filas: Incidencia[]): Promise<Incidencia[]> {
+  if (!filas.length) return filas;
+  const [mias, mios] = await Promise.all([db().query<{ c: string[] | null }>(`select sus_cuentas(cuenta_que_queda($1::uuid)) as c`, [s.id]).then((r) => new Set(r.rows[0]?.c ?? [])), susNegocios(db(), s.id)]);
+  return filas.map((x) => ({ ...x, suya: mias.has(x.repId), suyoNeg: !!x.negocioId && mios.has(x.negocioId) }));
+}
 const INC_SQL = `select /* pantalla */ i.id::text, i.kind, i.note as nota, i.status, o.number as numero, b.name as negocio, b.id as "negocioId",
             coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), 'Repartidor') as rep, u.id::text as "repId",
             to_char(i.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at, i.resolution as resolucion,
@@ -78,8 +86,8 @@ const INC_SQL = `select /* pantalla */ i.id::text, i.kind, i.note as nota, i.sta
        from delivery_incidents i join users u on u.id = i.driver_user left join operations o on o.id = i.operation_id left join businesses b on b.id = i.business_id
        left join users r on r.id = i.resolved_by`;
 export async function incidencias(s: Staff, soloAbiertas = true): Promise<Incidencia[]> {
-  return (await db().query<Incidencia>(`${INC_SQL} where ($1::text[] is null or i.city_id = any($1::text[])) and (not $2 or i.status = 'open') order by i.status = 'open' desc, i.created_at desc limit 100`,
-    [ciudades(s), soloAbiertas])).rows;
+  return marcarIncidencias(s, (await db().query<Incidencia>(`${INC_SQL} where ($1::text[] is null or i.city_id = any($1::text[])) and (not $2 or i.status = 'open') order by i.status = 'open' desc, i.created_at desc limit 100`,
+    [ciudades(s), soloAbiertas])).rows);
 }
 export async function incidencia(s: Staff, id: string): Promise<Incidencia | null> {
   if (!/^\d{1,18}$/.test(id)) return null;
@@ -126,7 +134,7 @@ export async function rep360(s: Staff, uid: string): Promise<Rep360 | null> {
         s.lifted_at is null and s.kind <> 'aviso' and (s.until is null or s.until > now()) as vigente
         from driver_sanctions s left join users p on p.id = s.by_user where s.user_id = $1 order by s.at desc`, [uid]),
   ]);
-  return { ...u, equipos: eq.rows, kpi: k.rows[0]!, entregas: en.rows, incid: inc.rows, sanciones: sa.rows, suya: await esSuPersona(db(), s.id, u.id) };
+  return { ...u, equipos: eq.rows, kpi: k.rows[0]!, entregas: en.rows, incid: await marcarIncidencias(s, inc.rows), sanciones: sa.rows, suya: await esSuPersona(db(), s.id, u.id) };
 }
 
 /* ── Acciones (las llama app/admin/acciones-repartidores.ts después de revisar el permiso) ── */

@@ -9,6 +9,9 @@
 //   · lo que mira cada sitio (el negocio del dinero, el de la pausa, lo apelado…), una acción nueva sin clasificar (también en dos-pasos/), una exportada
 //     de otra forma («export const», «export { }»), una que escribe antes de pasar por su sitio, las listas que se acumulan;
 //   · «Tomar siguiente», «Asignar a…» y «Soltar»; la pantalla que ofrece lo que el servidor rechaza, y la prueba de punta a punta sin un sitio.
+//   · (30 nov · «Fusión 0260: lo que queda», (1); N2, N3, N5) CADA FORMA de cada fila de PANTALLAS del guardián (leída del guardián: la forma quitada de
+//     su archivo), susNegocios con atajos, catFotoSuya fuera de la lista, la rama de «event» de primer nivel borrada (el «case» anidado de la apelación
+//     no la cubre), «Me hago cargo» y «Reabrir» sobre lo suyo, y lo desconocido al repartir con otro texto que el de abrir().
 // Cada caso rompe el código real a propósito UNA vez (dentro de la función que se nombra; si el texto no está exactamente una vez, el caso sale en rojo)
 // y el guardián tiene que fallar con SU mensaje (o, en los de control, NO fallar); después se restaura y los guardianes quedan limpios. No toca la base:
 // solo escribe archivos y los devuelve. Lo de la base se rompe en la ÚLTIMA definición de cada función (pruebas/lib/ultima-fn.cjs).
@@ -59,6 +62,10 @@ const fuente = leer('guardianes/run.mjs'), ini = fuente.indexOf(`\n  ${G}() {`),
 const cons = /const G = "equipoNoActuaSobreSuNegocio",[\s\S]*?ACG = A \+ "acciones-catalogo\.ts";/.exec(gq), blq = /const N = "esSuNegocio", P = "esSuPersona";\s*const SITIOS = (\[[\s\S]*?\n {4}\]);/.exec(gq);
 if (ini < 0 || !cons || !blq) { console.log(`✗ no pude leer SITIOS de ${G} en guardianes/run.mjs (¿cambió su forma?)`); process.exit(1); }
 const SITIOS = new Function(`${cons[0]}\nconst N = "esSuNegocio", P = "esSuPersona";\nreturn ${blq[1]};`)();
+// (Fusión 0260: lo que queda, (1)) Las pantallas: cada forma de cada fila, quitada de su archivo (dentro de su función, si la tiene).
+const blqP = /const PANTALLAS = (\[[\s\S]*?\n {4}\]);/.exec(gq);
+if (!blqP) { console.log(`✗ no pude leer PANTALLAS de ${G} en guardianes/run.mjs (¿cambió su forma?)`); process.exit(1); }
+const PANTALLAS = new Function(`${cons[0]}\nreturn ${blqP[1]};`)();
 const plano = (a) => a.replace(/\\/g, '');
 const forma = (regla, args) => new RegExp(String.raw`(\n[ \t]*)if \(await ${regla}\(${args}\)\) return`);
 const SITIO = (fn, regla, args) => `${fn}: lo suyo se rechaza con la forma exacta «if (await ${regla}(${plano(args)})) return …»`;
@@ -67,6 +74,7 @@ const DEBEN = [['reponerSop', 'esSuNegocio'], ['verNinoCaso', 'esSuNegocio'], ['
   ['resolverIncidencia', 'esSuPersona'], ['resolverIncidencia', 'esSuNegocio'], ['hacer', 'esSuPersona', 'c, s\\.id, p\\.autor'], ['hacer', 'esSuNegocio', 'c, s\\.id, p\\.negocio'], ['loteOcultarUno', 'esSuPersona'],
   ['loteOcultarUno', 'esSuNegocio'], ['cmComOcultar', 'esSuPersona'], ['cmComOcultar', 'esSuNegocio'], ['pausarEn', 'esSuNegocio'], ['levantarPausa', 'esSuNegocio'], ['apagarEnHilo', 'esSuNegocio'],
   ['agregarNumero', 'esSuNegocio'], ['retirarNumero', 'esSuNegocio'], ['notaAlerta', 'esSuNegocio'], ['decidirApel', 'esSuNegocio'], ['catPortada', 'esSuNegocio'], ['catMosaico', 'esSuNegocio'],
+  ['notaDiferencia', 'esSuNegocio', 'db\\(\\), s\\.id, d\\.negocio'], ['terminarPorAdminEvento', 'esSuNegocio', 'c, staffId, s\\.negocio, s\\.negocio_pat'],
   ['decidirSop', 'esSuNegocio', 'c, s\\.id, \\.\\.\\.k\\.negocios'], ['reponerSop', 'esSuNegocio', 'c, s\\.id, \\.\\.\\.k\\.negocios'], ['devolverOtraVez', 'esSuNegocio', 'db\\(\\), s\\.id, a\\.negocio, a\\.negocio_pago']];
 for (const [fn, regla, args] of DEBEN) caso(SITIOS.some(([, x, r, a]) => x === fn && r === regla && (!args || a === args)), `SITIOS tiene la fila de ${fn} (${regla}${args ? `: ${plano(args)}` : ''})`);
 caso(SITIOS.length >= 72, `SITIOS tiene ${SITIOS.length} filas (al menos 72: no se achica)`);
@@ -77,6 +85,9 @@ const mover = (regla, args, escribe) => (cuerpo) => {
   const w = escribe.exec(sin); if (!w) return cuerpo;
   const k = sin.indexOf(';\n', w.index); return k < 0 ? cuerpo : sin.slice(0, k + 1) + linea + sin.slice(k + 1);
 };
+// Cada forma de PANTALLAS: el texto que casa con ella en el archivo tal cual (con comentarios) se quita; el guardián debe decir esa pantalla y esa forma.
+const pantallas = PANTALLAS.flatMap(([f, fn, res, que]) => res.map((re) => [f, fn, new RegExp(re.source, re.flags.replace('g', '')), '', `${que} (falta ${String(re).slice(1, 90)}`, `${que.slice(0, 70)}… sin ${String(re).slice(1, 50)}`]));
+caso(PANTALLAS.length >= 21 && pantallas.length >= 60, `PANTALLAS tiene ${PANTALLAS.length} filas y ${pantallas.length} formas (al menos 21 y 60: no se achica)`);
 const movidas = [['pausarEn', 'insert into compa_pauses'], ['notaAlerta', 'insert into money_alert_notes'], ['decidirApel', 'decidirApelacion('], ['catPortada', "update media set owner_kind = 'category'"]].map(([fn, w]) => {
   const [f, , regla, args] = SITIOS.find(([, x]) => x === fn);
   return [f, fn, forma(regla, args), mover(regla, args, new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))), SITIO(fn, regla, args), `${fn}: la regla movida después de escribir (${w})`];
@@ -85,12 +96,15 @@ const movidas = [['pausarEn', 'insert into compa_pauses'], ['notaAlerta', 'inser
 // ── Lo demás: [archivo, función (o null: el archivo), texto bueno (o RegExp), el defecto, mensaje que debe salir (null = el guardián NO debe fallar), qué es] ──
 const SN = archivoUltimaFn('sus_negocios'), EN = archivoUltimaFn('es_su_negocio'), CP = archivoUltimaFn('caso_partes'), CE = archivoUltimaFn('caso_es_de'), FR = archivoUltimaFn('featured_reglas');
 const A = 'apps/web/app/admin/', L = 'apps/web/lib/';
+const CO = L + 'conciliacion.ts', PE = L + 'patrocinio-evento.ts', AK = A + 'acciones-conciliacion.ts';
 const SP = L + 'su-persona.ts', AN = A + 'acciones-negocios.ts', PL = A + 'acciones-planes.ts', ACP = A + 'acciones-compa.ts', AH = A + 'acciones-hoy.ts', ACO = A + 'acciones-colas.ts',
   ACF = A + 'acciones-confianza.ts', ACC = A + 'acciones.ts', SE = L + 'soporte-equipo.ts', DA = L + 'dinero-alertas.ts', CI = L + 'compa/interruptores.ts', ACG = A + 'acciones-catalogo.ts',
   CL = A + 'Colas.tsx', PN = A + 'Planes.tsx', E = 'pruebas/e2e/equipo9b2.cjs';
 const FORMA = 'esSuNegocio fuera de su forma', SNM = 'sus_negocios: los de su persona', DE = (fn) => `${fn}: lo que mira esSuNegocio / esSuPersona sale de`;
 const SUELTA = '«Soltar»: quien trabaja la cola suelta lo que tiene asignado', ALERTAS = 'las alertas del dinero: lo de su negocio (el de la alerta o el del dinero)', COL = 'Colas: lo suyo sin decidir ni «Tomar»';
 const NUEVA = 'export async function exportarNegocios(';
+const N5 = '«Asignar a…» con un caso que caso_partes no conoce lo dice con el texto de abrir()', N3 = 'notaAlerta: el negocio de la alerta y el del dinero, con TODA acción';
+const SOLTAR_A = 'notaAlerta: el negocio de la alerta y el del dinero, con TODA acción', SOLTAR_D = 'notaDiferencia: el negocio de la diferencia, con TODA acción';
 const casos = [
   // ── La base (la definición viva) ──
   [SN, 'sus_negocios', " and (m.kind = 'owner' or cardinality(m.panel_access) > 0)", " and m.kind = 'owner'", SNM, 'sin el miembro del equipo del negocio con panel'],
@@ -118,17 +132,53 @@ const casos = [
   [SP, 'partesDelCaso', 'from caso_partes($1::bigint)', 'from (select array[]::uuid[] as cuentas, array[]::text[] as negocios, false as desconocido) x', 'partesDelCaso lee caso_partes', 'partesDelCaso sin caso_partes'],
   [SP, 'partesDelCaso', 'desconocido: r?.desconocido !== false', 'desconocido: r?.desconocido === true', 'partesDelCaso lee caso_partes', 'partesDelCaso abierto cuando no sabe (M5)'],
   // ── Lo que mira cada sitio sale de donde debe ──
-  [DA, 'notaAlerta', '[a.negocio, a.negocio_dinero]', '[a.negocio]', DE('notaAlerta'), '«Resuelta» sin el negocio del dinero detrás de la alerta (M3)'],
+  [DA, 'notaAlerta', 'a.business_id as negocio, ${NEGOCIO_DEL_DINERO}', 'null::text as negocio, ${NEGOCIO_DEL_DINERO}', DE('notaAlerta'), 'notaAlerta sin el negocio de la alerta (M3)'],
   [DA, 'notaAlerta', '${NEGOCIO_DEL_DINERO} as negocio_dinero', 'null::text as negocio_dinero', 'notaAlerta y alertasDinero leen el negocio del dinero detrás de la alerta con el mismo NEGOCIO_DEL_DINERO', 'notaAlerta sin el negocio del dinero (M3)'],
   [DA, 'devolverOtraVez', 'a.business_id as negocio, p.business_id as negocio_pago,', 'coalesce(a.business_id, p.business_id) as negocio, null::text as negocio_pago,', DE('devolverOtraVez'), 'como estaba: «Devolver otra vez» con coalesce (M11)'],
   [ACO, 'decidirSop', 'const k = await partesDelCaso(c, id);', 'const k = { negocios: [] as string[] };', DE('decidirSop'), 'la ayuda sin caso_partes (M11)'],
   [ACO, 'reponerSop', 'const k = await partesDelCaso(c, id);', 'const k = { negocios: [] as string[] };', DE('reponerSop'), 'reponer sin caso_partes (M11)'],
   [ACF, 'decidirApel', 'const k = await partesDelCaso(c, q.id);', 'const k = { negocios: [] as string[] };', DE('decidirApel'), 'la apelación sin lo apelado (M2)'],
   [CI, 'levantarPausa', 'p.business_id as negocio', 'null::text as negocio', DE('levantarPausa'), 'la pausa sin su negocio (M1)'],
+  // (Revisión de Fable de 33cd4d9, P2 y P3) La diferencia sin su negocio; el patrocinio de un evento sin el negocio que lo pagó.
+  [CO, 'notaDiferencia', 'business_id as negocio from recon_diffs d', 'null::text as negocio from recon_diffs d', DE('notaDiferencia'), 'la diferencia sin su negocio (P2)'],
+  [PE, 'terminarPorAdminEvento', ', business_id as negocio_pat from event_sponsorships', ' from event_sponsorships', DE('terminarPorAdminEvento'), 'el patrocinio de un evento sin el negocio que lo pagó (P3)'],
   [ACG, 'catPortada', 'x.owner_id = any(sus_negocios($2::uuid))', 'x.owner_id = $2', DE('catPortada'), 'la portada sin sus negocios (M12b)'],
   // ── Colas: lo que no conoce, «Tomar siguiente», «Asignar a…», «Soltar» ──
-  [ACO, 'abrir', /\n[ \t]*if \(k\.desconocido\) return E2\(/, '\n  if (false) return E2(', 'abrir() y repartir: un caso que caso_partes no conoce', 'abrir() deja decidir lo que no conoce (M5)'],
-  [ACO, 'repartir', '      if (k.desconocido) return "suyo";\n', '', 'abrir() y repartir: un caso que caso_partes no conoce', 'repartir asigna lo que no conoce (M5)'],
+  [ACO, 'abrir', /\n[ \t]*if \(k\.desconocido\) return DESCONOCIDO\(E2\);/, '\n  if (false) return DESCONOCIDO(E2);', 'abrir() y repartir: un caso que caso_partes no conoce', 'abrir() deja decidir lo que no conoce (M5)'],
+  [ACO, 'repartir', '      if (k.desconocido) return "desconocido";\n', '', 'abrir() y repartir: un caso que caso_partes no conoce', 'repartir asigna lo que no conoce (M5)'],
+  // (N5) Lo desconocido al repartir dice el texto de abrir(), no «es de esa persona».
+  [ACO, 'repartir', '  if (!hechos && desconocidos && !suyos && !saltados) return no(DESCONOCIDO(E2));\n', '', N5, 'como estaba: «Asignar a…» con lo desconocido dice «es de esa persona» (N5)'],
+  [ACO, 'repartir', 'else if (r === "desconocido") desconocidos++; ', '', N5, 'lo desconocido se cuenta como «suyo» (N5)'],
+  [ACO, null, 'const DESCONOCIDO = (E2: (a: string, b: string) => string) => E2("Este tipo de caso todavía no dice de quién es', 'const DESCONOCIDO = (E2: (a: string, b: string) => string) => E2("Ese caso es de esa persona; este tipo de caso todavía no dice de quién es', N5, 'lo desconocido con otro texto (N5)'],
+  // (N2) Solo cuentan las ramas del «case q.subject_kind» de primer nivel: el «case» anidado de lo apelado (event, media…) no cubre la suya.
+  [CP, 'caso_partes', "    when 'event' then negocios := negocios || (select e.business_id from events e where e.id = entero_o_nulo(q.subject_id));\n", '', 'caso_partes no tiene rama para el subject_kind «event»', 'la rama de «event» borrada: el «case» anidado de la apelación no la cubre (N2)'],
+  [CP, 'caso_partes', "    when 'media' then\n      select md.id, md.owner_kind, md.owner_id, md.uploaded_by into x from media md where md.id = uuid_o_nulo(q.subject_id);", "    when 'media_borrada' then\n      select md.id, md.owner_kind, md.owner_id, md.uploaded_by into x from media md where md.id = uuid_o_nulo(q.subject_id);",
+    'caso_partes no tiene rama para el subject_kind «media»', 'la rama de «media» con otro nombre: el «case» anidado de la apelación no la cubre (N2)'],
+  // (N3) «Me hago cargo» y «Reabrir» sobre el dinero de su negocio: la regla con TODA acción, y la pantalla sin «Me hago cargo».
+  [DA, 'notaAlerta', '  if (await esSuNegocio(db(), s.id, a.negocio, a.negocio_dinero)) return', '  if (accion === "me_hago_cargo" || accion === "reabierta") return { ok: true };\n  if (await esSuNegocio(db(), s.id, a.negocio, a.negocio_dinero)) return', N3, '«Me hago cargo» y «Reabrir» se saltan la regla (N3)'],
+  [DA, 'notaAlerta', '  if (await esSuNegocio(db(), s.id, a.negocio, a.negocio_dinero)) return', '  const decide = accion === "resuelta" || accion === "resuelta_a_mano" ? [a.negocio, a.negocio_dinero] : [];\n  if (await esSuNegocio(db(), s.id, ...decide)) return', N3, 'como estaba: la regla solo al resolver (N3)'],
+  // (Revisión de Fable de 33cd4d9, P1 y P2) Soltar lo suyo: la salida solo es «Reabrir» de lo que tiene a su nombre (aSuNombre), con la última nota y de ESA cuenta.
+  [DA, 'notaAlerta', 'if (accion !== "reabierta" || !(await aSuNombre(db(), "alerta", id, s.id))) {', 'if (accion !== "reabierta") {', SOLTAR_A, '«Reabrir» sobre lo suyo sin mirar si lo tiene a su nombre (P1)'],
+  [DA, 'notaAlerta', 'if (accion !== "reabierta" || !(await aSuNombre(db(), "alerta", id, s.id))) {', 'if (accion === "resuelta" || !(await aSuNombre(db(), "alerta", id, s.id))) {', SOLTAR_A, 'la salida abre otra acción que «Reabrir» (P1)'],
+  [CO, 'notaDiferencia', 'if (accion !== "reabierta" || !(await aSuNombre(db(), "diferencia", key, s.id))) {', 'if (accion !== "reabierta") {', SOLTAR_D, 'la diferencia: «Reabrir» sin mirar si la tiene a su nombre (P2)'],
+  [CO, 'notaDiferencia', '  if (accion !== "reabierta" || !(await aSuNombre(db(), "diferencia", key, s.id))) {\n    if (await esSuNegocio(db(), s.id, d.negocio)) return', '  if (accion === "me_hago_cargo") return { ok: true };\n  if (accion !== "reabierta" || !(await aSuNombre(db(), "diferencia", key, s.id))) {\n    if (await esSuNegocio(db(), s.id, d.negocio)) return', SOLTAR_D, 'la diferencia: «Me hago cargo» se salta la regla (P2)'],
+  [SP, 'aSuNombre', "from money_alert_notes n where n.alert_id = $1::bigint order by n.at desc, n.id desc limit 1", "from money_alert_notes n where n.alert_id = $1::bigint and n.staff_id = $2::uuid order by n.at desc, n.id desc limit 1", 'aSuNombre: solo si la ÚLTIMA nota', 'aSuNombre con su última nota, no la de todos (P1)'],
+  [SP, 'aSuNombre', "select n.action = 'me_hago_cargo' and n.staff_id = $2::uuid as x from recon_diff_notes", "select n.action = 'me_hago_cargo' as x from recon_diff_notes", 'aSuNombre: solo si la ÚLTIMA nota', 'aSuNombre sin mirar de quién es la nota (P2)'],
+  [SP, 'aSuNombre', '  return r.rows[0]?.x === true;', '  return r.rows[0]?.x !== false;', 'aSuNombre: solo si la ÚLTIMA nota', 'aSuNombre da por suya una alerta sin notas (P1)'],
+  [AK, 'conciliacionNota', '(await import("@/lib/conciliacion")).notaDiferencia(s, String(llave)', '(await import("@/lib/conciliacion")).notaDiferenciaSinRegla(s, String(llave)', 'conciliacionNota: no pasa por notaDiferencia()', 'la nota de la conciliación sin pasar por su sitio (P2)'],
+  [A + 'crecimiento/page.tsx', null, 'mios.has(x.negocio) || (x.kind === "evento" && ', '(x.kind === "evento" && ', 'Patrocinios: «suyo» por fila con los negocios que mira «Terminar»', 'Patrocinios de eventos sin el negocio que lo pagó (P3)'],
+  [PN, null, '...(a.estado === "abierta" && !a.suyoNeg ? [{ l: E2("Me hago cargo"', '...(a.estado === "abierta" ? [{ l: E2("Me hago cargo"', 'las alertas del dinero: lo de su negocio sin «Me hago cargo»', 'Planes ofrece «Me hago cargo» en lo de su negocio (N3)'],
+  // (Fusión 0260: lo que queda, (1)) susNegocios sin atajos; catFotoSuya, en la lista; la pantalla de Catálogo pregunta en las dos subidas; casos de la vida real.
+  [SP, 'susNegocios', 'select sus_negocios($1::uuid) as n', 'select array(select b.id from businesses b where b.owner_user_id = $1::uuid) as n', 'susNegocios lee sus_negocios', 'susNegocios con su propia consulta (solo la dueña)'],
+  [SP, 'susNegocios', '  if (!a) return new Set();\n', '  if (!a) return new Set();\n  if (staffId.length > 40) return new Set();\n', 'susNegocios lee sus_negocios', 'susNegocios con un atajo antes de la base'],
+  [ACG, null, 'export async function catFotoSuya(', 'export async function catFotoDeNegocio(', 'catFotoDeNegocio: acción nueva del Super Admin sin clasificar', 'catFotoSuya con otro nombre: sin clasificar'],
+  [A + 'Catalogo.tsx', null, '    const r = await subirFoto(f);\n    const suya = r.ok && r.id ? await catFotoSuya(r.id).catch(() => false) : false;\n    setSube(false);', '    const r = await subirFoto(f);\n    const suya = false;\n    setSube(false);',
+    'Catálogo: la portada y el mosaico preguntan con catFotoSuya', 'la portada no pregunta si la foto es de su negocio'],
+  [A + 'Liquidaciones.tsx', null, '...(puede.decidir && !x.suyo && x.st === "held"', '...(puede.decidir && x.st === "held"', 'Liquidaciones: la de su negocio sin «Retener» ni «Soltar»', 'Liquidaciones ofrece «Soltar» en su negocio'],
+  [A + 'Crecimiento.tsx', null, 'acts: d.puede.editar && vivo && !x.suyo ? [{ l: E2("Terminar"', 'acts: d.puede.editar && vivo ? [{ l: E2("Terminar"', 'Crecimiento: lo de su negocio sin', 'Patrocinios ofrece «Terminar» en su negocio'],
+  [A + 'Gamificacion.tsx', null, 'ed = edita && !x.suyo;', 'ed = edita;', 'Cupones: el de su negocio sin aprobar', 'Cupones ofrece aprobar el de su negocio'],
+  [A + 'ElCompaAdmin.tsx', null, 'acts: cambiar && !suyos.includes(z.donde) ? [{ l: E2("Levantar"', 'acts: cambiar ? [{ l: E2("Levantar"', 'El Compa: la pausa de su negocio sin «Levantar»', 'El Compa ofrece «Levantar» la pausa de su negocio'],
+  [A + 'eventos/[id]/page.tsx', null, 'puede={suyo ? { aprobar: false', 'puede={false ? { aprobar: false', 'la ficha del evento de su negocio sin decidir', 'la ficha del evento ofrece las acciones en su negocio'],
   [ACO, 'tomarSiguiente', ' and not caso_es_de(q.id, $3::uuid)', '', 'tomarSiguiente salta lo suyo', '«Tomar siguiente» le da un caso suyo'],
   [ACO, 'tomarSiguiente', 'with top as materialized (', 'with top as (', 'tomarSiguiente salta lo suyo', '«Tomar siguiente» sin materializar los 25 (caso_partes por cada fila: M8)'],
   [ACO, 'equipoDeCola', 'and not caso_es_de(q.id, m.user_id) ', '', 'equipoDeCola no ofrece el caso a quien es el caso', '«Asignar a…» ofrece a quien es el caso'],
@@ -174,12 +224,18 @@ const casos = [
   [E, null, "'Planes no toca el plan de su negocio", "'Planes sin mirar", 'la prueba de punta a punta no comprueba', 'equipo9b2 sin Planes'],
   [E, null, 'El Compa no se pausa, ni se levanta su pausa', 'El Compa sin mirar', 'la prueba de punta a punta no comprueba', 'equipo9b2 sin El Compa (M1)'],
   [E, null, '«Soltar»: Hilda suelta el caso de su negocio', '«Soltar» sin mirar', 'la prueba de punta a punta no comprueba', 'equipo9b2 sin «Soltar» (M9)'],
+  [E, null, '«Me hago cargo» y «Reabrir» no se hacen sobre', '«Me hago cargo» sin mirar', 'la prueba de punta a punta no comprueba', 'equipo9b2 sin «Me hago cargo» ni «Reabrir» (N3)'],
+  [E, null, 'Liquidaciones: la de su negocio sin «Retener» ni «Soltar»', 'Liquidaciones sin mirar', 'la prueba de punta a punta no comprueba', 'equipo9b2 sin la pantalla de Liquidaciones'],
+  [E, null, '«Reabrir» suelta la alerta de su negocio que tenía a su nombre', '«Reabrir» sin mirar', 'la prueba de punta a punta no comprueba', 'equipo9b2 sin soltar lo suyo (P1)'],
+  [E, null, 'Conciliación: no toma, resuelve ni reabre la diferencia de su negocio', 'Conciliación sin mirar', 'la prueba de punta a punta no comprueba', 'equipo9b2 sin la conciliación (P2)'],
+  [E, null, 'Patrocinios: no termina el de un evento que pagó su negocio', 'Patrocinios sin mirar', 'la prueba de punta a punta no comprueba', 'equipo9b2 sin el patrocinio que pagó (P3)'],
+  [E, null, 'Catálogo: la foto de su negocio sin «Poner de portada»', 'Catálogo sin mirar', 'la prueba de punta a punta no comprueba', 'equipo9b2 sin la pantalla de Catálogo'],
   // Controles: un comentario que cuenta el defecto no es el defecto; la regla repetida en un comentario después de escribir no es la regla movida.
   [AN, null, 'async function hacer(', '// antes: if (false && await esSuNegocio(c, e.s.id, b.id)) return x;\nasync function hacer(', null, 'control: un comentario con el defecto no es el defecto'],
   [CI, 'pausarEn', 'insert into compa_pauses', 'insert into compa_pauses /* if (await esSuNegocio(c, s.id, neg)) return */', null, 'control: la regla en un comentario dentro de lo que escribe no cuenta'],
 ];
-console.log(`${G} al revés: ${sitios.length} filas de SITIOS, ${movidas.length} reglas movidas y ${casos.length} casos más${SECO ? ' (en seco)' : ''}`);
-for (const [f, fn, a, b, msg, que] of [...sitios, ...movidas, ...casos]) probar(f, fn, a, b, msg, que);
+console.log(`${G} al revés: ${sitios.length} filas de SITIOS, ${movidas.length} reglas movidas, ${pantallas.length} formas de PANTALLAS y ${casos.length} casos más${SECO ? ' (en seco)' : ''}`);
+for (const [f, fn, a, b, msg, que] of [...sitios, ...movidas, ...pantallas, ...casos]) probar(f, fn, a, b, msg, que);
 let limpio = true;
 if (!SECO && !require('../lib/alreves-fin.cjs')(R, { mostrar: true })) limpio = false;
 console.log(`\n${bien}/${total} defectos cazados · guardianes limpios después: ${SECO ? 'no se corrió (en seco)' : limpio ? 'sí' : 'NO'}`);
