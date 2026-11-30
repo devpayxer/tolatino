@@ -76,7 +76,9 @@ function cargarApp(rel, stubs = {}, o = {}) {
     const mod = { exports: {} };
     cache.set(r, mod);
     const fuente = leer(r).replace(/^import "server-only";\n/m, '');
-    const js = ts.transpileModule(fuente, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+    // 30 nov (sqlsq2-…) · Con el nombre del archivo (fileName) un .ts se lee como TypeScript y solo un .tsx como JSX: sin él, todo se leía como .tsx y un genérico
+    // «R<DatosNino>» de lib/ninos-privado.ts salía convertido en JSX («Unexpected token ','»), así que ese archivo no se podía cargar de verdad.
+    const js = ts.transpileModule(fuente, { fileName: r, compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true, jsx: ts.JsxEmit.ReactJSX } }).outputText;
     const req = (m) => {
       if (m in stubs) return stubs[m];
       if (m === 'server-only') return {};

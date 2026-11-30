@@ -2676,6 +2676,17 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       confirma. `TOPE_NO_EJECUTADAS` 523 → **467**. Guardián `consultasSinComprobar` ampliado: los cuatro archivos del panel no vuelven a la lista, el cargador
       carga las cuatro acciones reales sin doble de `panel.ts` ni de `cuenta.ts`, y las dos `sqlpanel9b-…` lo usan; `alreves9usql` +4 casos. `pruebas/reparto.json`
       regenerado sin rebalancear (asigna las dos). Sigue abierta: el Super Admin (230), el resto (237) y la regresión de una sola corrida.
+      _hecho en parte (30 nov, Sonnet):_ **inscripciones.ts 15, novedades.ts 10, puerta-equipo.ts 9, autos.ts 8 y repartidor.ts 8 → 0** (50) **más `ninos-privado.ts:71`**
+      (la lectura de la nota de consejería, que la prueba de inscripciones ejecuta de paso): 467 → **416 sin ejecutar**; `TOPE_NO_EJECUTADAS` 467 → **416**. Cinco e2e
+      de Node nuevas, `sqlsq2-insc` (123 ✓), `-novedades` (70), `-puerta` (83), `-autos` (54) y `-repartidor` (95), verdes dos veces seguidas sobre la misma base,
+      sin servidor: cargan las acciones y la lib REALES por `P.accion(…)` de `pruebas/lib/panel-acciones.cjs` (mismos dobles, sesión y permisos de verdad) y comprueban
+      el efecto en la base más los rechazos (sin sesión, otro sitio, sin la parte del panel, negocio o persona ajenos). Rompiendo a propósito una columna de una consulta
+      de cada archivo (y una condición en tres) las pruebas fallan. **SQL roto: ninguno.** Código muerto: ninguno. Hallado en la herramienta: `ts-servidor.cjs › cargarApp`
+      leía todo `.ts` como `.tsx` y no podía cargar `lib/ninos-privado.ts` (un genérico se volvía JSX): ahora pasa el `fileName`. La lista traía cinco números viejos de
+      `inscripciones.ts` (725, 733, 741, 753, 859 = hoy 730, 738, 746, 758, 864) y uno de `novedades.ts` (441 = hoy 446); `inscripciones.ts` 727 y 742 ya son consultas armadas
+      en ejecución (no cuentan por texto) pero se ejercen igual. Ninguna otra línea de la lista tiene el mismo texto que lo que ejecutan estas pruebas. Encabezado ajustado **a
+      mano** (denominadores de la medida del 28 nov; 5.308 de 5.724, 93 %; por textos 5.357). Revisión de Opus: cada rechazo de permiso va sobre un objeto que con acceso sí cambiaría y compara el texto exacto de «sin acceso»; el dueño de otro negocio entra también por SU negocio con ids de este (lo frena el filtro `business_id`: ningún fallo de seguridad); `panel-acciones.cjs` carga `cifrado.ts` REAL; las `sqlsq2-`/`sqlpanel9b-` no usan `cargarApp(` propio. Guardián `consultasSinComprobar`: los cinco archivos no vuelven a la lista, `P.accion` sin dobles
+      de más, las cinco pruebas usan `sq2-comun.cjs`; `alreves9usql` +4 casos (30/30). `pruebas/reparto.json` regenerado sin rebalancear (asigna las cinco, 5-6 s).
 - [x] **→ 9t** · **Cuando el cliente no contesta a «otra salida / otra hora», nadie se entera (visto por Opus el 28 nov al probar las consultas).** Viajes,
       Noche, Fiestas, clases y visitas de propiedades cancelan en silencio al vencer la propuesta; solo las citas avisan (`cita_alt_fin`). Revisar si cada
       uno debe avisar al cliente y al negocio (con su plantilla ES/EN) como las citas, o dejarlo escrito como regla.
