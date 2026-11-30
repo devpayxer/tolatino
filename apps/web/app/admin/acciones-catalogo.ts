@@ -12,6 +12,9 @@ import { LIMITES_PLAN, MODULOS_POR_CIUDAD, type DiaPlantilla } from "@/lib/admin
 import { recalcularFiltrosSP } from "@/lib/salud-pro";
 import { claveMosaico, mosaicosConFoto, type Pagina } from "@/lib/categoria";
 import type { ResAdm } from "./acciones-colas";
+import { esSuNegocio } from "@/lib/su-persona";
+import { idioma } from "@/lib/idioma";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const limpio = (m: unknown, max = 500) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -277,6 +280,12 @@ export async function catPortada(cat: string, mediaId: string, motivo: string): 
       const k = (await c.query<{ es: string; fab: string | null; ya: string | null }>(
         `select name->>'es' as es, page->>'hero' as fab, page_admin->>'hero' as ya from categories where id = $1 and page ? 'title' for update`, [cat])).rows[0];
       if (!k) return "Esa categoría no existe.";
+      // 30 nov (0260 · revisión de Fable, M12b, la DECISIÓN TOMADA «Tu negocio») · Ni una foto de su propio negocio (el mismo contenido, sha256, que una
+      // foto de un negocio suyo: sus_negocios) en la portada o un mosaico de una categoría: sería destacar su negocio. Guardián equipoNoActuaSobreSuNegocio.
+      const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+      const suya = (await c.query<{ n: string[] }>(`select array(select distinct x.owner_id from media x where x.owner_kind = 'business' and x.owner_id = any(sus_negocios($2::uuid))
+          and x.sha256 = (select y.sha256 from media y where y.id = $1::uuid)) as n`, [mediaId, s.id])).rows[0]?.n ?? [];
+      if (await esSuNegocio(c, s.id, ...suya)) return E2("Esa foto es de un negocio tuyo (la misma que tiene un negocio del que eres dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): la portada de una categoría la pone otra persona del equipo.", "That photo belongs to a business of yours (the same one a business you own or are on the team of has, or an account merged with yours does): another team member sets a category cover.");
       const f = (await c.query<{ url: string }>(
         `update media set owner_kind = 'category', owner_id = $1, sort = 0 where id = $2::uuid and owner_kind = 'user' and uploaded_by = $3 and owner_id = $3::text
             and status = 'visible' and not rev_sin_c2 and not private and purged_at is null and url like '/medios/n/%' returning url`, [cat, mediaId, s.id])).rows[0];
@@ -330,6 +339,12 @@ export async function catMosaico(cat: string, clave: string, mediaId: string, mo
       if (!k) return "Esa categoría no existe.";
       const t = mosaicosConFoto(k.page).find((x) => x.key === clave);
       if (!t) return "Ese mosaico no existe.";
+      // 30 nov (0260 · revisión de Fable, M12b, la DECISIÓN TOMADA «Tu negocio») · Ni una foto de su propio negocio (el mismo contenido, sha256, que una
+      // foto de un negocio suyo: sus_negocios) en la portada o un mosaico de una categoría: sería destacar su negocio. Guardián equipoNoActuaSobreSuNegocio.
+      const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+      const suya = (await c.query<{ n: string[] }>(`select array(select distinct x.owner_id from media x where x.owner_kind = 'business' and x.owner_id = any(sus_negocios($2::uuid))
+          and x.sha256 = (select y.sha256 from media y where y.id = $1::uuid)) as n`, [mediaId, s.id])).rows[0]?.n ?? [];
+      if (await esSuNegocio(c, s.id, ...suya)) return E2("Esa foto es de un negocio tuyo (la misma que tiene un negocio del que eres dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): la portada de una categoría la pone otra persona del equipo.", "That photo belongs to a business of yours (the same one a business you own or are on the team of has, or an account merged with yours does): another team member sets a category cover.");
       const f = (await c.query<{ url: string }>(
         `update media set owner_kind = 'category', owner_id = $1, sort = 0 where id = $2::uuid and owner_kind = 'user' and uploaded_by = $3 and owner_id = $3::text
             and status = 'visible' and not rev_sin_c2 and not private and purged_at is null and url like '/medios/n/%' returning url`, [`${cat}/${clave}`, mediaId, s.id])).rows[0];

@@ -30,10 +30,11 @@ export async function esSuNegocio(c: Pick<PoolClient, "query">, staffId: string,
   return !!(await c.query<{ s: boolean | null }>(`select es_su_negocio($1::uuid, $2::text[]) as s`, [a, b])).rows[0]?.s;
 }
 
-/* De quién es un caso de Colas (caso_partes, 0260): las cuentas y los negocios que toca, según lo que es. «Tomar», «Asignar a…» y la ficha del caso
-   preguntan con ellas por esSuPersona y esSuNegocio (no se toma ni se asigna a quien es el caso). */
-export async function partesDelCaso(c: Pick<PoolClient, "query">, casoId: string): Promise<{ cuentas: string[]; negocios: string[] }> {
-  if (!/^\d{1,18}$/.test(String(casoId))) return { cuentas: [], negocios: [] };
-  const r = (await c.query<{ cuentas: string[] | null; negocios: string[] | null }>(`select cuentas::text[] as cuentas, negocios from caso_partes($1::bigint)`, [String(casoId)])).rows[0];
-  return { cuentas: r?.cuentas ?? [], negocios: r?.negocios ?? [] };
+/* De quién es un caso de Colas (caso_partes, 0260): las cuentas y los negocios que toca, según lo que es. «Tomar», «Asignar a…», cada decisión y la
+   ficha del caso preguntan con ellas por esSuPersona y esSuNegocio (no se toma ni se asigna a quien es el caso). «desconocido»: un tipo de caso que
+   caso_partes no conoce; falla cerrado (nadie lo decide ni lo toma hasta que tenga su rama). */
+export async function partesDelCaso(c: Pick<PoolClient, "query">, casoId: string): Promise<{ cuentas: string[]; negocios: string[]; desconocido: boolean }> {
+  if (!/^\d{1,18}$/.test(String(casoId))) return { cuentas: [], negocios: [], desconocido: true };
+  const r = (await c.query<{ cuentas: string[] | null; negocios: string[] | null; desconocido: boolean | null }>(`select cuentas::text[] as cuentas, negocios, desconocido from caso_partes($1::bigint)`, [String(casoId)])).rows[0];
+  return { cuentas: r?.cuentas ?? [], negocios: r?.negocios ?? [], desconocido: r?.desconocido !== false };
 }

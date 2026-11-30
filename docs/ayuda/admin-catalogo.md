@@ -1,6 +1,6 @@
 # Super Admin: Catálogo · Super Admin: Catalog
 
-_Pantallas: ADM-CAT (`/admin/catalogo`), teléfono y escritorio. Para el equipo de To'Latino (y El Compa como copiloto del equipo). Versión: 24 nov
+_Pantallas: ADM-CAT (`/admin/catalogo`), teléfono y escritorio. Para el equipo de To'Latino (y El Compa como copiloto del equipo). Versión: 30 nov
 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
@@ -65,6 +65,7 @@ _Pantallas: ADM-CAT (`/admin/catalogo`), teléfono y escritorio. Para el equipo 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
+| Pones de portada (o en un mosaico) una foto que es la misma que tiene un negocio tuyo | No se pone: «Esa foto es de un negocio tuyo (…): la portada de una categoría la pone otra persona del equipo.» Sería destacar tu negocio en la página de la categoría. No se guarda nada. |
 | Tu rol no edita el catálogo | Ves todo; no editas (permiso cat · editar). Los límites del plan, solo un Admin. |
 | Cualquier edición | Antes de confirmar dice a cuántos negocios afecta («Afecta a N negocios…»), pide motivo y queda en el historial y en la auditoría. |
 | Nombre repetido en la categoría | «Ya existe una subcategoría con ese nombre en esta categoría.» |
@@ -172,6 +173,7 @@ cada negocio cambia el suyo en su panel.
 ### What happens in each case
 | Case | What happens |
 |---|---|
+| You set as cover (or in a tile) a photo that's the same one a business of yours has | It isn't set: «That photo belongs to a business of yours (…): another team member sets a category cover.» It would feature your business on the category page. Nothing is saved. |
 | Your role can't edit the catalog | You see everything; you cannot edit (permission cat · edit). Plan limits: only an Admin. |
 | Any edit | Before confirming it says how many businesses it affects («Affects N businesses…»), asks for a reason and stays in the history and the audit log. |
 | Repeated name in the category | «A subcategory with that name already exists in this category.» |

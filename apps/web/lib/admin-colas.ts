@@ -217,7 +217,7 @@ export async function caso(s: Staff, id: string) {
   // otra persona) y lo dice; las acciones lo exigen. Guardián equipoNoActuaSobreSuNegocio.
   const pk = await partesDelCaso(db(), q.id);
   const [suyoP, suyoN] = await Promise.all([esSuPersona(db(), s.id, ...pk.cuentas), esSuNegocio(db(), s.id, ...pk.negocios)]);
-  const base = { ...q, esp: espera(q.opened_at, sla), sla, mine: q.assigned_to === s.id, puedeDecidir: s.puede("colas", "aprobar"), suyoP, suyoN };
+  const base = { ...q, esp: espera(q.opened_at, sla), sla, mine: q.assigned_to === s.id, puedeDecidir: s.puede("colas", "aprobar"), suyoP, suyoN, desconocido: pk.desconocido };
   const negocio = q.business_id ? await negocioCorto(q.business_id) : null;
   // 7b · Un caso de Soporte se trabaja en Super Admin › Soporte (su ficha con el hilo, macros y notas).
   if (q.queue === "ticket") {

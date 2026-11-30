@@ -152,7 +152,7 @@ persona del equipo; lo tuyo, en tu panel.» No sale ninguna acción y el servido
 cerrar, cierre temporal), ni su ficha, sus fotos, lo que vende o publica, su sello o sus licencias, ni su plan, sus pagos, sus eventos o El Compa, ni
 pedir que se fusione (tampoco con otro negocio tuyo como pareja de «Posibles duplicados»), que cambie de categoría o de dueño, ni el mensaje al dueño.
 Quien solo sale en la página del negocio (sin panel) no cuenta; si To'Latino te quitó el acceso al panel, sigue contando (lo vuelve a dar el mismo
-Super Admin). Tampoco ocultas ni restauras desde aquí una reseña o un comentario que escribiste tú en otro negocio.
+Super Admin). Si te invitaron a su equipo, o pediste entrar, con tu cuenta y algo del panel, ya cuenta (entrar es un clic tuyo). Tampoco ocultas ni restauras desde aquí una reseña o un comentario que escribiste tú en otro negocio.
 
 ## English
 
@@ -306,4 +306,5 @@ If you're its owner, you're on its team with part of the dashboard in your hands
 Another team member does it; your own, in your dashboard.» No action shows and the server rejects each one with that message: not its status, page,
 photos, what it sells or posts, badge or licenses, plan, payouts, events or El Compa, nor asking to merge it (also with another business of yours as a
 «Possible duplicates» pair), change its category or owner, nor the message to the owner. Someone who only shows on the business page (no dashboard)
-doesn't count; if To'Latino removed your dashboard access, it still counts. You also can't hide or restore here a review or comment you wrote.
+doesn't count; if To'Latino removed your dashboard access, it still counts. If you were invited to its team, or asked to join, with your account and
+part of the dashboard, it already counts (joining is one click of yours). You also can't hide or restore here a review or comment you wrote.

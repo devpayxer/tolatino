@@ -9,10 +9,14 @@
 //   2. La app: las acciones REALES del Super Admin (cargadas con pruebas/lib/ts-servidor.cjs; la sesión del equipo, el idioma, los avisos y la caché de Next
 //      son dobles): Negocio 360° (hacer: nota, suspender, cierre temporal, categoría, fusión con el otro negocio), Planes, pagos, destacados, patrocinio,
 //      liquidación, eventos, «Elegir cuál vale», Colas (decidir, «Tomar», el lote, «Asignar a…», «Tomar siguiente» y quién se ofrece), moderar lo suyo
-//      (Comunidad, Contenido, reseñas) y Sistema › Equipo (su propio teléfono, los permisos de su propio rol). Cada sitio dice su mensaje ES/EN y no guarda
-//      nada; con lo de otra persona, la misma acción sí se hace (control).
+//      (Comunidad, Contenido, reseñas) y Sistema › Equipo (su propio teléfono, los permisos de su propio rol). Revisión de Fable: El Compa (pausar, levantar
+//      la pausa, retirar el número, apagarlo en una conversación), las apelaciones de su negocio (su evento, su negocio como organizador), «Resuelta» y
+//      «Resolver a mano» (también cuando la alerta no dice el negocio y es el del pago), la portada de una categoría con la foto de su negocio, la invitada
+//      o que pidió entrar al equipo (cuenta) y «Soltar» lo suyo asignado sin repartir. Cada sitio dice su mensaje ES/EN y no guarda nada; con lo de otra
+//      persona, la misma acción sí se hace (control).
 //   3. La pantalla (teléfono 390 y escritorio 1360): Negocio 360° de su negocio y del negocio donde está en el equipo, Colas › el caso de su negocio y el
-//      reporte de su publicación, y Contenido, con el candado y sin acciones; Karla sí las ve. Capturas eq9b2-*.
+//      reporte de su publicación, y Contenido, con el candado y sin acciones; el caso de su negocio que tenía asignado, con «Soltar»; la alerta del dinero
+//      de su negocio sin «Resuelta» ni «Resolver a mano». Karla sí las ve. Capturas eq9b2-*.
 // Uso: node pruebas/e2e/equipo9b2.cjs [--solo 1,2,3]   (las secciones 1 y 2 no necesitan el servidor; la 3 sí). Al revés: alrevesEquipoNegocio.
 const ENT = require('../lib/entorno.cjs');
 require('../lib/base-rota.cjs').devolver();
@@ -64,6 +68,8 @@ const DIN = 'Ese dinero es de un negocio tuyo (eres su dueño o de su equipo, o 
 const PAT = 'Este patrocinio es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo termina otra persona del equipo.';
 const LIQ = 'Esta liquidación es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): la decide otra persona del equipo.';
 const EVT = 'Este evento es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.';
+const APEL = 'Esta apelación es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): la decide otra persona del equipo.';
+const FOTO_CAT = 'Esa foto es de un negocio tuyo (la misma que tiene un negocio del que eres dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): la portada de una categoría la pone otra persona del equipo.';
 
 (async () => {
   // ── Las cuentas y la fusión (la real, lib/datos/fusionar.ts: Gabi en Hilda; la pide Vero y la aprueba Karla, nadie del equipo todavía) ──
@@ -136,6 +142,30 @@ const EVT = 'Este evento es de un negocio tuyo (eres su dueño o de su equipo, o
   // «Tomar siguiente»: un caso de vivienda de NH, el más viejo de todos contra su plazo (sale primero para quien lo puede tomar).
   const QVIV = (await q1(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, opened_at) values ('vivienda', 'business', $1, $1, 'hzl', now() - interval '9 years') returning id::text`, [NH])).id;
   const asignado = async (id) => (await q1(`select assigned_to::text as a from queue_items where id = $1::bigint`, [id])).a;
+  // (Revisión de Fable de 0260, M1-M4 y M12b) El Compa en NH: una pausa (la puso Karla), un número conectado (lo conectó Karla) y una conversación de Ulises
+  // con NH en «Mensajes reportados». Dos apelaciones de Vero: un evento de NM (Hilda está en su equipo) y NH como organizador. Una alerta de una devolución
+  // fallida de un pedido de NH que no dice el negocio (es el del pago). Y una foto que Hilda subió como suya y que es la misma (sha256) que una de NH.
+  const PAUSA = (await q1(`insert into compa_pauses (scope, business_id, reason, paused_by) values ('business', $1, $2, $3) returning id::text`, [NH, `Prueba ${TAG}`, K])).id;
+  const NUM = (await crudo((k) => k.query(`insert into compa_channel_numbers (channel, provider, address, business_id, city_id, reason, added_by) values ('sms', 'sim', $1, $2, 'hzl', $3, $4) returning id::text`,
+    [`+1${tel()}`, NH, `Prueba ${TAG}`, K]))).rows[0].id;
+  const HILO = (await q1(`insert into chat_threads (user_id, business_id, city_id) values ($1::uuid, $2, 'hzl') returning id::text`, [U, NH])).id;
+  const QCH = (await q1(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('chat', 'chat_thread', $1, $2, 'hzl') returning id::text`, [HILO, NH])).id;
+  const EVM = (await crudo((k) => k.query(`insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, status, approved_at)
+    values ($1, 'hzl', $2, 'noche', '{"es":"Prueba eq9b2 m","en":"Test eq9b2 m"}'::jsonb, current_date - 10, 1200, 1320, 'tickets', 'done', now()) returning id::text`, [`eq9b2-m-${RUN}`, NM]))).rows[0].id;
+  const apelacion = async (kind, target) => {
+    const a = (await crudo((k) => k.query(`insert into appeals (user_id, target_kind, target_id, text) values ($1, $2, $3, 'No hicimos nada malo con esto, por favor revísenlo otra vez') returning id::text`, [V, kind, target]))).rows[0].id;
+    return { a, q: (await q1(`insert into queue_items (queue, subject_kind, subject_id, city_id, priority) values ('apel', 'appeal', $1, 'hzl', 'normal') returning id::text`, [a])).id };
+  };
+  const APEV = await apelacion('event', EVM), AORG = await apelacion('evt_org', NH);
+  const rf2 = (await q1(`insert into refunds (payment_id, amount_cents, reason, initiated_by, status, idem_key, last_error) values ($1::bigint, 300, 'boletos', 'buyer', 'failed', $2, 'stripe:expired_or_canceled_card') returning id::text`,
+    [PH.p, `eq9b2-${RUN}~fallida-2`])).id;
+  const ALF = (await q1(`insert into money_alerts (kind, subject_id, city_id, amount_cents, detail) values ('refund_failed', $1, 'hzl', 300, $2::jsonb) returning id::text`,
+    [rf2, JSON.stringify({ es: `Devolución fallida ${TAG}`, en: `Failed refund ${TAG}` })])).id;
+  const SHA = crypto.randomBytes(32).toString('hex');
+  const FOTO = await crudo(async (k) => {
+    await k.query(`insert into media (owner_kind, owner_id, url, uploaded_by, status, sha256) values ('business', $1, $2, $3::uuid, 'visible', $4)`, [NH, `/medios/n/eq9b2-${RUN}-negocio.jpg`, H, SHA]);
+    return (await k.query(`insert into media (owner_kind, owner_id, url, uploaded_by, status, sha256) values ('user', $1, $2, $3::uuid, 'visible', $4) returning id::text`, [H, `/medios/n/eq9b2-${RUN}-suya.jpg`, H, SHA])).rows[0].id;
+  });
 
   try {
     // ── 1 · La base ──
@@ -148,8 +178,16 @@ const EVT = 'Este evento es de un negocio tuyo (eres su dueño o de su equipo, o
         await c.query('begin');
         ok(await es(H, NH) && await es(H, NG) && await es(H, NM) && !(await es(H, NS)) && !(await es(H, NV)) && !(await es(K, NH)),
           'es_su_negocio: la dueña y el miembro con panel (también la de su fusionada); no el que solo sale en la página, ni el negocio de otra, ni otra persona del equipo');
+        ok((await c.query(`select caso_es_de($1::bigint, $3::uuid) and caso_es_de($2::bigint, $3::uuid) and caso_es_de($5::bigint, $3::uuid)
+            and not caso_es_de($1::bigint, $4::uuid) and not caso_es_de($2::bigint, $4::uuid) and not caso_es_de($5::bigint, $4::uuid) as s`, [APEV.q, AORG.q, H, K, QCH])).rows[0].s,
+          'caso_es_de: la apelación de un evento de NM y la de NH como organizador, y la conversación de NH en «Mensajes reportados», son de Hilda; para Karla, no');
         await c.query(`update business_members set panel_off_at = now(), panel_off_by = $2, panel_off_reason = 'prueba' where business_id = $1 and user_id = $3`, [NM, K, H]);
         ok(await es(H, NM), 'es_su_negocio: el acceso que To\'Latino le quitó no la saca (se lo vuelve a dar el mismo Super Admin)');
+        // (Revisión de Fable, M12a · DECISIÓN TOMADA) Invitada, o que pidió entrar, con su cuenta y algo del panel: ya cuenta (el día que entra no cambia nada).
+        await c.query(`update business_members set status = 'invited' where business_id = $1 and user_id = $2`, [NM, H]);
+        const inv = await es(H, NM);
+        await c.query(`update business_members set status = 'requested' where business_id = $1 and user_id = $2`, [NM, H]);
+        ok(inv && await es(H, NM), 'es_su_negocio: invitada o que pidió entrar al equipo del negocio (con su cuenta y algo del panel) también cuenta');
         await c.query(`update business_members set status = 'removed', removed_reason = 'left', panel_access = '{}' where business_id = $1 and user_id = $2`, [NM, H]);
         ok(!(await es(H, NM)), 'es_su_negocio: quien se fue del equipo del negocio ya no cuenta');
         ok((await c.query(`select caso_es_de($1::bigint, $2::uuid) as a, caso_es_de($1::bigint, $3::uuid) as b, caso_es_de($4::bigint, $2::uuid) as cc, caso_es_de($5::bigint, $2::uuid) as d`, [PH.sop, H, K, QPH, QPU])).rows
@@ -179,8 +217,11 @@ const EVT = 'Este evento es de un negocio tuyo (eres su dueño o de su equipo, o
         (select count(*)::int from queue_items where assigned_to = $1::uuid) as qa, (select count(*)::int from queue_items where id = any($6::bigint[]) and status <> 'open') as qd,
         (select count(*)::int from com_posts where id = any($7::bigint[]) and (status <> 'visible' or pinned_until is not null or comments_locked_at is not null or city_id <> 'hzl')) as cp,
         (select count(*)::int from reviews where id = any($8::bigint[]) and status <> 'visible') as rv, (select count(*)::int from refunds where payment_id = $9::bigint and status <> 'failed') as rf,
-        (select role from staff_members where user_id = $1::uuid) as rol, (select count(*)::int from role_permissions where role = 'ciudad' and updated_by = $1::uuid) as rp, (select hidden_at is not null from events where id = $10::bigint) as eh`,
-        [H, [NH, NG, NM], NH, PAT_ID, EV.s, [PH.sop, QPH, QPG, RNH.q, RHV.q, QVIV], [PHP, PG], [RNH.id, RHV.id], PH.p, EV.e]));
+        (select role from staff_members where user_id = $1::uuid) as rol, (select count(*)::int from role_permissions where role = 'ciudad' and updated_by = $1::uuid) as rp, (select hidden_at is not null from events where id = $10::bigint) as eh,
+        (select count(*)::int from compa_pauses where paused_by = $1::uuid or lifted_by = $1::uuid) as cpz, (select status from compa_channel_numbers where id = $11::bigint) as num,
+        (select count(*)::int from chat_threads where compa_off_by = $1::uuid) as hilo, (select count(*)::int from appeals where id = any($12::bigint[]) and status <> 'open') as apel,
+        (select count(*)::int from money_alert_notes where staff_id = $1::uuid) as notas, (select owner_kind from media where id = $13::uuid) as foto`,
+        [H, [NH, NG, NM], NH, PAT_ID, EV.s, [PH.sop, QPH, QPG, RNH.q, RHV.q, QVIV, QCH, APEV.q, AORG.q], [PHP, PG], [RNH.id, RHV.id], PH.p, EV.e, NUM, [APEV.a, AORG.a], FOTO]));
       const antes = await cuantas();
       // Negocio 360° (hacer): su negocio, el de su fusionada y el negocio donde está en el equipo con panel.
       const r360 = [await AN.nota(NH, 'Prueba equipo9b2'), await AN.cambiarEstado(NG, 'suspended', 'Prueba equipo9b2'), await AN.cierreTemporal(NM, 1, 'Prueba equipo9b2'),
@@ -220,6 +261,24 @@ const EVT = 'Este evento es de un negocio tuyo (eres su dueño o de su equipo, o
       ok((await ACM.pubFijar(PHP, true, 'Prueba equipo9b2')).mensaje === MIO && (await ACM.pubOcultar(PG, true, 'Prueba equipo9b2')).mensaje === MIO && (await ACM.pubComentarios(PHP, true, 'Prueba equipo9b2')).mensaje === MIO
         && (await ACT.pubMoverCiudad(PHP, 'alw', 'Prueba equipo9b2')).mensaje === MIO && (await ACT.loteOcultarUno('pub', PHP, 'Prueba equipo9b2')).mensaje === MIO,
         'Contenido no oculta, fija ni mueve lo suyo (ni en lote, ni cierra sus comentarios)');
+      // (Revisión de Fable, M1 · M4) El Compa: ni pausar ni levantar la pausa en su negocio (ni en el negocio donde está en el equipo), ni retirar su número,
+      // ni apagarlo en una conversación de su negocio. (Conectar un número pide un negocio activo: lo cubre el al revés.)
+      // (El índice de la ayuda de El Compa carga un .mjs que el cargador de las pruebas no lee: lo de El Compa que no se prueba aquí va con dobles.)
+      const ACP = cargarApp('apps/web/app/admin/acciones-compa.ts', { ...STUBS, 'apps/web/lib/compa/admin-compa.ts': new Proxy({}, { get: () => nada }),
+        'apps/web/lib/compa/conversacion.ts': new Proxy({}, { get: () => nada }) });
+      const rc = [await ACP.compaPausarEn('business', NH, '', 'Prueba equipo9b2'), await ACP.compaPausarEn('business', NM, 'owner', 'Prueba equipo9b2'), await ACP.compaLevantar(PAUSA, 'Prueba equipo9b2'),
+        await ACP.compaNumeroRetirar(NUM, 'Prueba equipo9b2'), await ACP.compaHilo(QCH, false, 'Prueba equipo9b2')];
+      ok(rc.every((x) => !x.ok && x.mensaje === NEG_H), `El Compa no se pausa, ni se levanta su pausa, ni se retira su número, ni se apaga en una conversación de su negocio${rc.some((x) => x.mensaje !== NEG_H) ? ` (${JSON.stringify(rc.map((x) => x.mensaje))})` : ''}`);
+      // (M2) La apelación de algo de su negocio: el evento de NM y NH como organizador.
+      const ra = [await ACF.decidirApel(APEV.q, 'lifted', 'Prueba equipo9b2'), await ACF.decidirApel(AORG.q, 'upheld', 'Prueba equipo9b2')];
+      ok(ra.every((x) => !x.ok && x.mensaje === APEL), `Apelaciones: no decide la de un evento del negocio donde está en el equipo ni la de su negocio como organizador${ra.some((x) => x.mensaje !== APEL) ? ` (${JSON.stringify(ra.map((x) => x.mensaje))})` : ''}`);
+      // (M3) «Resuelta» y «Resolver a mano»: ni la alerta de NH ni la que no dice el negocio pero cuyo dinero es de NH (el pago de la devolución).
+      const rn = [await AK.alertaNota(REV, 'resuelta', 'Prueba equipo9b2'), await AK.alertaNota(ALF, 'resuelta', 'Prueba equipo9b2'), await AK.alertaNota(ALF, 'resuelta_a_mano', 'Prueba equipo9b2')];
+      ok(rn.every((x) => !x.ok && x.mensaje === DIN), `«Resuelta» y «Resolver a mano» no cierran la alerta del dinero de su negocio (la de la alerta o la del pago)${rn.some((x) => x.mensaje !== DIN) ? ` (${JSON.stringify(rn.map((x) => x.mensaje))})` : ''}`);
+      // (M12b · DECISIÓN TOMADA) La portada de una categoría: no con la foto de su negocio (la misma que subió como suya).
+      const ACAT = cargarApp('apps/web/app/admin/acciones-catalogo.ts', STUBS);
+      const pc = await ACAT.catPortada('NEG-FOOD', FOTO, 'Prueba equipo9b2');
+      ok(!pc.ok && pc.mensaje === FOTO_CAT, `Catálogo: la portada de una categoría no lleva la foto de su negocio (${pc.mensaje})`);
       // Sistema › Equipo.
       const fd = (o) => { const f = new FormData(); for (const [k, v] of Object.entries(o)) f.set(k, v); return f; };
       ok((await AS.agregarMiembro(null, fd({ telefono: await telDe(H), rol: 'lectura', motivo: 'Prueba equipo9b2' }))).mensaje === 'Ese teléfono es de tu cuenta, o de una que se juntó con la tuya: tu rol lo cambia otra persona del equipo.',
@@ -247,6 +306,14 @@ const EVT = 'Este evento es de un negocio tuyo (eres su dueño o de su equipo, o
       const tk = await ACO.tomarSiguiente();
       ok(tk.ok && tk.caso === QVIV && (await asignado(QVIV)) === K, `control: a Karla «Tomar siguiente» sí le da el caso de vivienda de NH (${tk.mensaje})`);
       await q(`update queue_items set assigned_to = null, assigned_at = null where id = $1::bigint`, [QVIV]);
+      // (Revisión de Fable, M9) «Soltar»: lo suyo que ya tenía asignado lo suelta aunque su rol no reparta (sin colas:editar); lo de otra persona, no.
+      const sinRepartir = (x) => equipo(x, { colas: ['vivienda'], puede: (a, b) => !(a === 'colas' && b === 'editar') });
+      await q(`update queue_items set assigned_to = $2, assigned_at = now() where id = $1::bigint`, [QVIV, K]);
+      SESION.staff = sinRepartir(H);
+      const so1 = await ACO.asignarCaso([QVIV], null), deKarla = (await asignado(QVIV)) === K;
+      await q(`update queue_items set assigned_to = $2, assigned_at = now() where id = $1::bigint`, [QVIV, H]);
+      const so2 = await ACO.asignarCaso([QVIV], null);
+      ok(!so1.ok && deKarla && so2.ok && !(await asignado(QVIV)), `«Soltar»: Hilda suelta el caso de su negocio que tenía asignado aunque no reparta casos; el de Karla, no (${so1.mensaje} | ${so2.mensaje})`);
       SESION.staff = equipo(H);
       // Control: otra persona del equipo sí (Karla), y Hilda sí con lo que no es suyo (NS: solo sale en su página; NV).
       const n1 = await AN.nota(NS, 'Prueba equipo9b2 (control)'), n2 = await AN.nota(NV, 'Prueba equipo9b2 (control)');
@@ -273,6 +340,7 @@ const EVT = 'Este evento es de un negocio tuyo (eres su dueño o de su equipo, o
       const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
       const contiene = (p, t) => espera(async () => (await texto(p)).includes(t));
       const boton = async (p, n) => { const l = p.getByRole('button', { name: n, exact: true }); for (let i = 0; i < await l.count(); i++) if (await l.nth(i).isVisible()) return true; return false; };
+      const pulsar = async (p, n) => { const l = p.getByRole('button', { name: n, exact: true }); for (let i = 0; i < await l.count(); i++) if (await l.nth(i).isVisible()) return l.nth(i).click(); throw new Error(`no hay «${n}» a la vista`); };
       const LOCK360 = 'Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): desde aquí no cambias nada de él.';
       const LOCKCASO = 'Este caso es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo. No lo tomas';
       try {
@@ -296,6 +364,22 @@ const EVT = 'Este evento es de un negocio tuyo (eres su dueño o de su equipo, o
           ok(await contiene(p, 'Es tuyo (lo escribió o lo subió tu cuenta, o una que se juntó con la tuya, o es una conversación tuya): lo decide otra persona del equipo. No lo tomas.')
             && !(await boton(p, 'Tomar')) && !(await boton(p, 'Ocultar')) && !(await boton(p, 'Se queda')), `${w} · Colas › el reporte de su publicación: el candado y sin «Tomar» ni decidir`);
           await p.screenshot({ path: `${OUT}eq9b2-caso-propio-${w}.png`, fullPage: true });
+          // (Revisión de Fable, M9) El caso de su negocio que ya tenía asignado: lo dice y lo suelta con «Soltar».
+          await q(`update queue_items set assigned_to = $2, assigned_at = now() where id = $1::bigint`, [QVIV, H]);
+          await p.goto(B + `/admin/colas?caso=${QVIV}`);
+          ok(await contiene(p, 'Lo tienes asignado, pero no lo decides tú: suéltalo para que lo tome otra persona del equipo.') && await boton(p, 'Soltar') && !(await boton(p, 'Tomar')),
+            `${w} · Colas › el caso de su negocio que tenía asignado: lo dice y ofrece «Soltar»`);
+          await p.screenshot({ path: `${OUT}eq9b2-soltar-${w}.png`, fullPage: true });
+          await pulsar(p, 'Soltar');
+          ok(await espera(async () => !(await asignado(QVIV))), `${w} · «Soltar» lo suelta`);
+          // (M3) Las alertas del dinero: la de la devolución fallida de un pedido de NH (la alerta no dice el negocio: es el del pago).
+          await p.goto(B + `/admin/planes?tab=ing`);
+          const fila = p.locator('div', { hasText: `Devolución fallida ${TAG}` }).filter({ has: p.getByRole('button') }).last();
+          ok(await contiene(p, `Devolución fallida ${TAG}`) && (await fila.innerText()).replace(/\s+/g, ' ').includes(DIN) && await fila.getByRole('button', { name: 'Me hago cargo' }).count() > 0
+            && !(await fila.getByRole('button', { name: 'Resuelta', exact: true }).count()) && !(await fila.getByRole('button', { name: 'Resolver a mano' }).count()) && !(await fila.getByRole('button', { name: 'Devolver otra vez' }).count()),
+            `${w} · las alertas del dinero: la de su negocio (por el pago) sin «Resuelta» ni «Resolver a mano», y lo dice`);
+          await p.getByText(`Devolución fallida ${TAG}`).first().scrollIntoViewIfNeeded();
+          await p.screenshot({ path: `${OUT}eq9b2-alertas-negocio-${w}.png`, fullPage: false });
           await p.goto(B + `/admin/contenido?q=${encodeURIComponent(TAG)}`);
           ok(await contiene(p, 'Lo que escribió tu cuenta (o una que se juntó con la tuya) y lo de un negocio tuyo sale sin acciones: lo decide otra persona del equipo.') && await contiene(p, `${TAG} de Hilda`),
             `${w} · Contenido: lo suyo sin acciones y lo dice`);
@@ -309,6 +393,10 @@ const EVT = 'Este evento es de un negocio tuyo (eres su dueño o de su equipo, o
         ok(await espera(() => boton(p, 'Mensaje al dueño')) && await boton(p, 'Restaurar') && !(await texto(p)).includes(LOCK360), 'control: Karla ve las acciones del Negocio 360° de NH («Mensaje al dueño», «Restaurar»)');
         await p.goto(B + `/admin/colas?caso=${PH.sop}`);
         ok(await espera(() => boton(p, 'Resolver con un mensaje')) && !(await texto(p)).includes('Este caso es de un negocio tuyo'), 'control: Karla ve «Resolver con un mensaje» en el caso de NH');
+        await p.goto(B + `/admin/planes?tab=ing`);
+        const filaK = p.locator('div', { hasText: `Devolución fallida ${TAG}` }).filter({ has: p.getByRole('button') }).last();
+        ok(await contiene(p, `Devolución fallida ${TAG}`) && await filaK.getByRole('button', { name: 'Resuelta', exact: true }).count() > 0 && !(await filaK.innerText()).includes('Ese dinero es de un negocio tuyo'),
+          'control: en las alertas de Karla, la de NH sí ofrece «Resuelta» (no es de un negocio suyo)');
         await ctx.close();
         ok(!errores.length, `sin errores en la página${errores.length ? `: ${errores.slice(0, 3).join(' | ')}` : ''}`);
       } finally { await br.close(); }
@@ -316,10 +404,13 @@ const EVT = 'Este evento es de un negocio tuyo (eres su dueño o de su equipo, o
   } finally {
     // Lo abierto de la prueba se cierra (nada se borra): los casos, la ayuda, los reportes, el patrocinio, la liquidación, los negocios y el rol de las dos.
     await q(`update queue_items set status = 'decided', decision = 'prueba', reason = 'equipo9b2', decided_at = now(), assigned_to = null where id = any($1::bigint[]) and status = 'open'`,
-      [[PH.sop, PV.sop, QPH, QPG, QPU, RNH.q, RHV.q, QVIV]]).catch(() => undefined);
+      [[PH.sop, PV.sop, QPH, QPG, QPU, RNH.q, RHV.q, QVIV, QCH, APEV.q, AORG.q]]).catch(() => undefined);
     await q(`update help_requests set status = 'resolved', resolution = 'equipo9b2', resolved_at = now(), resolved_by = $1, closed_by = 'admin' where id = any($2::bigint[]) and status <> 'resolved'`, [K, [PH.h, PV.h]]).catch(() => undefined);
     await q(`update content_reports set status = 'dismissed', decided_by = $1, decided_at = now() where target_kind = 'com_post' and target_id = any($2::text[]) and status = 'open'`, [K, [PHP, PG, PU]]).catch(() => undefined);
-    await q(`insert into money_alert_notes (alert_id, action, staff_id, note) values ($1::bigint, 'resuelta', $2::uuid, 'equipo9b2: prueba')`, [REV, K]).catch(() => undefined);
+    await q(`insert into money_alert_notes (alert_id, action, staff_id, note) values ($1::bigint, 'resuelta', $2::uuid, 'equipo9b2: prueba'), ($3::bigint, 'resuelta', $2::uuid, 'equipo9b2: prueba')`, [REV, K, ALF]).catch(() => undefined);
+    await q(`update compa_pauses set lifted_at = now(), lifted_by = $2, lift_reason = 'equipo9b2' where id = $1::bigint and lifted_at is null`, [PAUSA, K]).catch(() => undefined);
+    await q(`update compa_channel_numbers set status = 'retired', retired_at = now(), retired_by = $2, retire_reason = 'equipo9b2' where id = $1::bigint and status = 'active'`, [NUM, K]).catch(() => undefined);
+    await crudo((k) => k.query(`update appeals set status = 'upheld', decided_by = $2, decided_at = now(), decision_reason = 'equipo9b2' where id = any($1::bigint[]) and status = 'open'`, [[APEV.a, AORG.a], K])).catch(() => undefined);
     await crudo((k) => k.query(`update sponsorships set status = 'terminado', ended_at = now(), end_kind = 'admin', end_reason = 'equipo9b2' where id = $1::bigint and status = 'activo'`, [PAT_ID])).catch(() => undefined);
     await crudo((k) => k.query(`update event_settlements set status = 'pending', hold_kind = null where id = $1::bigint and status = 'held'`, [EV.s])).catch(() => undefined);
     await q(`update stripe_accounts set payouts_paused = false where business_id = $1`, [NH]).catch(() => undefined);

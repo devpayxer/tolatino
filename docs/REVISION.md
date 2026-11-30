@@ -6873,3 +6873,23 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   teléfono es de tu cuenta, o de una que se juntó con la tuya: tu rol lo cambia otra persona del equipo.» y no guarda nada. Y en la matriz de permisos,
   los de tu propio rol los cambia un Admin («Los permisos de tu propio rol los cambia un Admin.»); el Admin ya los tiene todos y no pierde Sistema.
   **Qué mirar:** nada nuevo en pantalla (el formulario es el mismo; la respuesta es ese mensaje). Ayuda al día (ES/EN): admin-equipo.
+- **Tu negocio, lo que faltaba (revisión de Fable de la 0260; 30 nov, hecho por Opus):** cerrado igual que lo demás de tu negocio: El Compa (pausarlo o
+  levantar su pausa en tu negocio, conectar o retirar su número, apagarlo o encenderlo en una conversación de tu negocio), las apelaciones de algo de tu
+  negocio (su evento, tu negocio como organizador, la sanción a tu negocio, su foto) y «Resuelta» / «Resolver a mano» en una alerta del dinero de tu
+  negocio, también cuando la alerta no dice el negocio y el dinero es suyo (el pago de una devolución, la liquidación de una reversión): esa alerta ya no
+  ofrece esos botones y lo dice. Si tenías asignado un caso que es tuyo (o de tu negocio), el caso lo dice y trae «Soltar», aunque tu rol no reparta casos
+  (antes quedaba atrapado). Un caso de un tipo que el sistema todavía no sabe de quién es no lo decide nadie desde Colas y lo dice («Avisa al equipo
+  técnico»): no pasa hoy (cada tipo que existe tiene su regla y un guardián lo exige al agregar uno). Todo en español e inglés. **Qué mirar (teléfono y
+  computadora):** las capturas eq9b2-soltar y eq9b2-alertas-negocio, en 390 y 1360. Solo pasa con alguien del equipo que tiene un negocio. Ayuda al día
+  (ES/EN): admin-el-compa, admin-conciliacion, admin-colas y admin-confianza-y-seguridad.
+- **DECISIÓN TOMADA (lo más seguro y reversible) · Invitado al equipo de un negocio, o que pidió entrar (30 nov, hecho por Opus):** quien está invitado al
+  equipo de un negocio, o pidió entrar, con su cuenta y algo del panel ya acordado, cuenta como del negocio desde ese momento (antes, solo al aceptar):
+  ese negocio lo decide otra persona del equipo, igual que si ya estuviera dentro. Elegí esto porque entrar es un clic suyo: si contara solo después,
+  podría decidir algo de ese negocio justo antes de aceptar. Quien solo sale en la página (sin panel) o una invitación sin cuenta no cuenta. **La
+  alternativa:** contar solo a quien ya entró (activo). **Qué mirar:** nada nuevo en pantalla; solo pasa si alguien del equipo tiene una invitación
+  abierta de un negocio. Ayuda al día (ES/EN): admin-negocios.
+- **DECISIÓN TOMADA (lo más seguro y reversible) · La portada de una categoría no lleva la foto de tu negocio (30 nov, hecho por Opus):** en Catálogo,
+  la portada o un mosaico de una categoría se ponen con una foto que sube quien edita; si esa foto es la misma que tiene un negocio tuyo (el mismo
+  archivo), no se pone: sería destacar tu negocio en la página de la categoría. Dice «Esa foto es de un negocio tuyo (…): la portada de una categoría la
+  pone otra persona del equipo.» (ES/EN) y no guarda nada. **La alternativa:** dejarlo, con el motivo en la auditoría (no hay enlace al negocio desde la
+  portada). **Qué mirar:** nada nuevo en pantalla (el formulario es el mismo; la respuesta es ese mensaje). Ayuda al día (ES/EN): admin-catalogo.

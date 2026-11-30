@@ -3,7 +3,7 @@
 _Pantallas: **Super Admin › El Compa · IA** (`/admin/compa`: «Resumen», «Conversaciones», «Negocios», «Interruptores y tope» y «Canales»), la alerta del tope en Super Admin ›
 Inicio y Sistema › Configuración › El Compa. Permisos (sección «El Compa · IA»): ver = la pantalla y las cifras; editar = leer el hilo, marcar y la lista de «lo que no supo»
 (Admin y Soporte); aprobar = interruptores, pausas y tope (Admin de fábrica); Solo lectura ve cifras. Cada quien ve las conversaciones de sus ciudades. También Super Admin › Negocios › un negocio › **El Compa**. Teléfono y escritorio.
-Versión: 11 nov 2026. Audiencia: equipo. Tema: equipo._
+Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
 - **Resumen** (lo primero que se ve): las cifras de 7 días (**CONVERSACIONES**, **RESOLVIÓ SOLO**, **A UNA PERSONA** —con caso en Soporte o al
@@ -82,6 +82,7 @@ Versión: 11 nov 2026. Audiencia: equipo. Tema: equipo._
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
+| Pausar El Compa (o levantar su pausa) en un negocio tuyo, conectar o retirar su número, o apagarlo en una conversación de tu negocio (eres su dueño, estás en su equipo con algo del panel, o lo es una cuenta que se juntó con la tuya) | No se hace: «Este negocio es tuyo (…): lo hace otra persona del equipo.» No se guarda nada. Las pausas de una ciudad y los números de To'Latino, igual que siempre. |
 | El gasto pasa el aviso (80 %) | Aviso al equipo Admin (una vez al mes) y la alerta en Super Admin › Inicio. |
 | Llega al tope | Aviso «llegó al tope» al equipo Admin (una vez) y alerta roja en Inicio. Hasta el mes siguiente (o hasta subir el tope) contestan las reglas fijas. |
 | La IA tarda más que la espera máxima (8 s) o falla | Contestan las reglas fijas; la conversación queda «contestó sin IA». Un tiempo agotado cuenta lo reservado. |
@@ -198,6 +199,7 @@ Versión: 11 nov 2026. Audiencia: equipo. Tema: equipo._
 ### What happens in each case
 | Case | What happens |
 |---|---|
+| Pausing El Compa (or lifting its pause) at a business of yours, connecting or retiring its number, or turning it off in a conversation of your business (you're its owner, on its team with part of the dashboard, or an account merged with yours is) | It isn't done: «This business is yours (…): another team member does it.» Nothing is saved. City pauses and To'Latino's numbers, as always. |
 | Spend passes the warning (80 %) | Notice to the Admin team (once a month) and the alert in Super Admin › Home. |
 | It reaches the cap | «Reached the cap» notice to the Admin team (once) and a red alert in Home. Until next month (or until the cap is raised) the fixed rules answer. |
 | The AI takes longer than the maximum wait (8 s) or fails | The fixed rules answer; the conversation is marked «replied without AI». A timeout counts what was reserved. |

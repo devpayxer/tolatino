@@ -17,7 +17,7 @@ import { LIMITES, PARAMS, REGLAS, TIPOS_TERMINO, type Limite, type ReglaKey } fr
 import { ORDEN_SANCIONES, SANCIONES, type Sancion } from "@/lib/sanciones";
 import type { ResAdm } from "./acciones-colas";
 import { uuidONulo } from "@/lib/llave-sql";
-import { esSuNegocio, esSuPersona } from "@/lib/su-persona";
+import { esSuNegocio, esSuPersona, partesDelCaso } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
@@ -148,8 +148,13 @@ export async function decidirFotoCom(id: string, accion: "mantener" | "quitar", 
     if (typeof q === "string") return q;
     const f = (await c.query<{ autor: string | null; status: string; owner: string }>(`select uploaded_by::text as autor, status, owner_kind as owner from media where id = $1::uuid for update`, [uuidONulo(q.subject_id)])).rows[0];
     if (!f || (f.owner !== "com_post" && f.owner !== "chat" && f.owner !== "dm")) return "Esa foto no es de la Comunidad ni de Mensajes.";
-    // 30 nov (0260 · la DECISIÓN TOMADA «Moderar lo tuyo») · Una foto que subió su persona la decide otra persona del equipo. Guardián equipoNoActuaSobreSuNegocio.
+    // 30 nov (0260 · la DECISIÓN TOMADA «Moderar lo tuyo») · Una foto que subió su persona la decide otra persona del equipo; y la de una conversación suya
+    // o de su negocio (caso_partes: la del mensaje con su cliente y su negocio, la de vecinos con las dos personas; revisión de Fable, M5). Guardián
+    // equipoNoActuaSobreSuNegocio.
     if (await esSuPersona(c, s.id, f.autor)) return E2("Es tuyo (lo subió tu cuenta, o una que se juntó con la tuya): lo decide otra persona del equipo.", "It’s yours (your account, or one merged with yours, uploaded it): another team member decides it.");
+    const k = await partesDelCaso(c, q.id);
+    if (await esSuPersona(c, s.id, ...k.cuentas)) return E2("Es una conversación tuya (de tu cuenta o de una que se juntó con la tuya): lo decide otra persona del equipo.", "It’s your conversation (your account or one merged with yours): another team member decides it.");
+    if (await esSuNegocio(c, s.id, ...k.negocios)) return E2("Es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "It’s about a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
     const chat = f.owner === "chat" || f.owner === "dm";
     if (accion === "quitar") await c.query(`update media set status = 'removed', removed_reason = 'admin', removed_note = $2, removed_by = $3, removed_at = now() where id = $1::uuid and status in ('visible', 'review')`, [uuidONulo(q.subject_id), m, s.id]);
     // 30 nov (revisión de Fable de 377d59e, 3) · Solo la que espera esta moderación (review SIN rev_llave): una oculta por la revisión automática (rev_llave)
@@ -180,6 +185,10 @@ export async function decidirApel(id: string, accion: "lifted" | "upheld", motiv
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id, "apel");
     if (typeof q === "string") return q;
+    // 30 nov (0260 · revisión de Fable, M2) · La apelación de algo de su negocio (el organizador bloqueado, su evento, su foto, la sanción a su negocio, lo
+    // que recomienda) la decide otra persona del equipo (caso_partes). Lo de su persona lo exige decidirApelacion (0258). Guardián equipoNoActuaSobreSuNegocio.
+    const k = await partesDelCaso(c, q.id);
+    if (await esSuNegocio(c, s.id, ...k.negocios)) return E2("Esta apelación es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): la decide otra persona del equipo.", "This appeal is about a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
     const d = await decidirApelacion(c, s.id, q.subject_id, accion, m, E2);
     if (d.err || !d.a) return d.err ?? "Esa apelación no existe.";
     await cerrar(c, q, s, accion, m);

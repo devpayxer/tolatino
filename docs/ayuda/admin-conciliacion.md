@@ -2,7 +2,7 @@
 
 _Pantallas: `/admin/planes?tab=ing` (CONCILIACIÓN DIARIA y ALERTAS DEL DINERO), el Inicio del Super Admin («EL DINERO NO CUADRA») y Sistema ›
 Configuración › Dinero. Permiso: ver con «Planes y suscripciones»; actuar (me hago cargo, resuelta, reabrir, conciliar otra vez, resolver a mano,
-preguntar a Stripe ahora, elegir cuál vale) con «Transacciones: aprobar». Versión: 29 nov 2026. Audiencia: equipo. Tema: equipo._
+preguntar a Stripe ahora, elegir cuál vale) con «Transacciones: aprobar». Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
 - **La conciliación diaria** (el guardián del dinero): cada mañana, a la hora de Configuración › Dinero (6 AM del Este de fábrica), el sistema cuadra el
@@ -97,6 +97,7 @@ preguntar a Stripe ahora, elegir cuál vale) con «Transacciones: aprobar». Ver
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
+| Una alerta del dinero de un negocio tuyo (el de la alerta, o el del dinero detrás: el pago de una devolución, la liquidación de una reversión, lo que sobró, el patrocinio) | No salen «Resuelta», «Resolver a mano», «Elegir cuál vale» ni «Devolver otra vez», y la alerta lo dice: «Ese dinero es de un negocio tuyo (…): lo decide otra persona del equipo.» «Me hago cargo» y «Preguntar a Stripe ahora» sí (no deciden nada). |
 | La alerta es de un negocio tuyo (eres su dueño, estás en su equipo con algo del panel en tus manos (pedidos, menú, mensajes, página, pagos, eventos o reparto), o lo es una cuenta que To'Latino juntó con la tuya): un cobro de Pro, la liquidación de un evento o su reversión, un patrocinio, unos boletos | Sin «Elegir cuál vale» ni «Devolver otra vez», y lo dice en la alerta: «Ese dinero es de un negocio tuyo (…): lo decide otra persona del equipo.» El servidor también lo rechaza. |
 | Stripe no responde a la hora de conciliar | El día queda FALLÓ, llega la alerta y puedes «Conciliar otra vez». |
 | Pasaron dos horas de la hora y no corrió | Llega «la conciliación no corrió» (el barrido podría estar caído). |
@@ -333,6 +334,7 @@ Míralo en Stripe por el negocio y la fecha y anótalo con «Me hago cargo».
 ### What happens in each case
 | Case | What happens |
 |---|---|
+| A money alert of a business of yours (the alert's, or the one behind the money: a refund's payment, a reversal's settlement, the overage, the sponsorship) | «Resolved», «Resolve manually», «Choose which counts» and «Refund again» don't show, and the alert says so: «That money belongs to a business of yours (…): another team member decides it.» «I'll take it» and «Ask Stripe now» do (they decide nothing). |
 | The alert belongs to a business of yours (you're its owner, you're on its team with part of the dashboard in your hands (orders, menu, messages, page, payouts, events or delivery), or an account To'Latino merged with yours is): a Pro charge, an event payout or its reversal, a sponsorship, tickets | No «Choose which counts» or «Refund again», and the alert says: «That money belongs to a business of yours (…): another team member decides it.» The server also rejects it. |
 | Stripe does not answer at reconciliation time | The day is left as FAILED, the alert arrives and you can «Reconcile again». |
 | Two hours have passed since the set hour and it did not run | You get «Reconciliation didn’t run» (the sweep may be down). |

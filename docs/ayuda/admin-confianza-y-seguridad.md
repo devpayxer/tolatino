@@ -49,6 +49,8 @@ un Admin. Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
 - **La regla de fotos está encendida y el servicio no responde:** cada foto nueva espera en Medios marcados (cerrado, nunca publicado sin
   revisar). La pantalla lo dice.
 - **Ocultas algo que ya estaba auto-oculto:** ahora lo decidiste tú; la apelación la decide otra persona.
+- **La apelación de algo de un negocio tuyo** (su evento, tu negocio como organizador, la sanción a tu negocio, su foto, lo que recomienda): la decide
+  otra persona del equipo («Esta apelación es de un negocio tuyo (…): la decide otra persona del equipo.»).
 - **Autolesión:** caso con prioridad; la persona ya vio la línea del 988. Escríbele con cuidado.
 - **Inmigración:** prioridad. Los avisos de operativos se permiten sin fotos de personas, placas ni direcciones; señalar el estatus de
   alguien se oculta.
@@ -138,6 +140,8 @@ ahora tampoco decides lo tuyo.
 - **The photo rule is on and the service does not respond:** each new photo waits in Flagged media (closed, never published without
   review). The screen says so.
 - **You hide something that was already auto-hidden:** now you decided it; another person decides the appeal.
+- **The appeal of something of a business of yours** (its event, your business as organizer, the sanction on your business, its photo, what it
+  recommends): another team member decides it («This appeal is about a business of yours (…): another team member decides it.»).
 - **Self-harm:** priority case; the person already saw the 988 line. Write to them with care.
 - **Immigration:** priority. Warnings about enforcement operations are allowed without photos of people, license plates or addresses;
   pointing out someone's status gets hidden.

@@ -15080,30 +15080,64 @@ const guardianes = {
      (6) La pantalla: Negocio 360° sin permisos y con el candado; Colas sin decidir ni «Tomar» en lo suyo y con su candado; Contenido, Hoy, Transacciones,
          Soporte y las alertas del dinero sin las acciones sobre lo suyo.
      (7) La prueba de punta a punta (equipo9b2) comprueba cada sitio y su control.
-     Al revés: alrevesEquipoNegocio. */
+     Revisión de Fable de 0260: sus_negocios en un solo lugar (también la invitada o que pidió entrar, con su cuenta y algo del panel); caso_partes con
+     el negocio de lo apelado y la conversación de una foto de un mensaje, y CERRADO con lo que no conoce («desconocido»: una rama por cada subject_kind
+     que se inserta); El Compa (pausar, levantar, la conversación, los números), «Resuelta» / «Resolver a mano» (el negocio de la alerta y el del dinero:
+     NEGOCIO_DEL_DINERO), la apelación de su negocio y la portada de una categoría son sitios; ninguna acción exportada de otra forma ni que escriba antes
+     de pasar por su sitio; «Tomar siguiente» con «top» materializado; «Soltar» lo suyo asignado sin repartir.
+     Al revés: alrevesEquipoNegocio (una fila de SITIOS, un caso: la lee de aquí). */
   equipoNoActuaSobreSuNegocio() {
     const G = "equipoNoActuaSobreSuNegocio", DM = "packages/db/migrations (la definición viva)", SP = "apps/web/lib/su-persona.ts", A = "apps/web/app/admin/", L = "apps/web/lib/";
     const AN = A + "acciones-negocios.ts", PL = A + "acciones-planes.ts", AD = A + "acciones-dinero.ts", ACP = A + "acciones-compa.ts", AGM = A + "acciones-gam.ts", AH = A + "acciones-hoy.ts",
       ATX = A + "acciones-tx.ts", AEV = A + "acciones-eventos.ts", ACO = A + "acciones-colas.ts", ACF = A + "acciones-confianza.ts", ACM = A + "acciones-comunidad.ts", ACT = A + "acciones-contenido.ts",
       ACC = A + "acciones.ts", SE = L + "soporte-equipo.ts", ER = L + "evt-revision.ts", EA = L + "evt-admin.ts", EL = L + "evt-liquidacion.ts", DS = L + "crecimiento/destacados.ts",
-      PA = L + "patrocinio.ts", PE = L + "patrocinio-evento.ts", RA = L + "repartidor-admin.ts", RV = L + "revision-pasarela.ts", DA = L + "dinero-alertas.ts", E = "pruebas/e2e/equipo9b2.cjs";
+      PA = L + "patrocinio.ts", PE = L + "patrocinio-evento.ts", RA = L + "repartidor-admin.ts", RV = L + "revision-pasarela.ts", DA = L + "dinero-alertas.ts", E = "pruebas/e2e/equipo9b2.cjs",
+      CI = L + "compa/interruptores.ts", CN = L + "compa/canales.ts", ACG = A + "acciones-catalogo.ts";
     const sp = (t) => t.replace(/--.*$/gm, "").replace(/\s+/g, " ");
     const antes = (t, a, b) => { const i = typeof a === "string" ? t.indexOf(a) : t.search(a), j = t.search(b); return i >= 0 && j >= 0 && i < j; };
-    for (const f of [SP, AN, PL, AD, ACP, AGM, AH, ATX, AEV, ACO, ACF, ACM, ACT, ACC, SE, ER, EA, EL, DS, PA, PE, RA, RV, DA, E]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    for (const f of [SP, AN, PL, AD, ACP, AGM, AH, ATX, AEV, ACO, ACF, ACM, ACT, ACC, SE, ER, EA, EL, DS, PA, PE, RA, RV, DA, E, CI, CN, ACG]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
     // (1) La base.
-    const en = sp(ultimaFn("es_su_negocio"));
-    if (!en.includes("select 1 from businesses b where b.id = any(negocios) and b.owner_user_id is not null and cuenta_que_queda(b.owner_user_id) = cuenta_que_queda(staff)")
-      || !en.includes("select 1 from business_members m where m.business_id = any(negocios) and m.status = 'active' and m.user_id is not null and (m.kind = 'owner' or cardinality(m.panel_access) > 0) and cuenta_que_queda(m.user_id) = cuenta_que_queda(staff)")
-      || /panel_off_at/.test(en) || /\b(owner_user_id|user_id) = staff\b/.test(en))
-      falla(G, DM, 0, "es_su_negocio: la dueña (owner_user_id) o un miembro activo con algo del panel (kind 'owner' o panel_access), con toda la persona (cuenta_que_queda); el acceso que To'Latino quitó (panel_off_at) no la saca");
+    const sn = sp(ultimaFn("sus_negocios")), en = sp(ultimaFn("es_su_negocio"));
+    if (!sn.includes("select b.id from businesses b where b.owner_user_id in (select x::uuid from unnest(sus_cuentas(cuenta_que_queda(staff))) x)")
+      || !sn.includes("select m.business_id from business_members m where m.user_id in (select x::uuid from unnest(sus_cuentas(cuenta_que_queda(staff))) x) and m.status in ('active', 'invited', 'requested') and (m.kind = 'owner' or cardinality(m.panel_access) > 0)")
+      || /panel_off_at/.test(sn) || /\b(owner_user_id|user_id) = staff\b/.test(sn))
+      falla(G, DM, 0, "sus_negocios: los de su persona (sus_cuentas de la cuenta en que terminó): a su nombre o miembro con algo del panel (kind 'owner' o panel_access), activo, invitado o que pidió entrar; el acceso que To'Latino quitó (panel_off_at) no la saca");
+    if (!/^ ?select staff is not null and negocios && sus_negocios\(staff\) ?$/.test(en)) falla(G, DM, 0, "es_su_negocio = negocios && sus_negocios(staff): la regla en un solo lugar");
     const cp = sp(ultimaFn("caso_partes"));
     for (const [k, re] of [["sensitive_change", /negocios := negocios \|\| x\.target_id \|\| \(x\.payload->>'dup'\)/], ["help_request", /when 'help_request' then select h\.user_id, o\.user_id as cliente, h\.business_id/],
       ["review", /when 'review' then select r\.user_id, r\.business_id/], ["com_post", /when 'com_post' then select p\.author_user_id, p\.business_id/], ["com_comment", /when 'com_comment' then select m\.author_user_id, m\.business_id/],
       ["dispute", /when 'dispute' then select p\.user_id, o\.user_id as cliente, d\.business_id/], ["rental", /when 'rental' then select r\.user_id, o\.user_id as cliente, r\.business_id/], ["appeal", /when 'appeal' then select a\.user_id, a\.sanctioned_by/],
-      ["q.business_id", /if q\.business_id is not null then negocios := negocios \|\| q\.business_id; end if;/]])
+      ["q.business_id", /if q\.business_id is not null then negocios := negocios \|\| q\.business_id; end if;/],
+      ["appeal (el negocio de lo apelado)", /negocios := negocios \|\| case x\.target_kind when 'evt_org' then x\.target_id when 'event' then \(select e\.business_id from events e/],
+      ["media de un mensaje (su conversación)", /if x\.owner_kind = 'chat' then select t\.user_id, t\.business_id into y from chat_messages m join chat_threads t on t\.id = m\.thread_id where m\.media_id = x\.id/],
+      ["lo que no conoce (falla cerrado)", /else desconocido := true;/]])
       if (!re.test(cp)) falla(G, DM, 0, `caso_partes: falta lo de «${k}» (de quién es el caso: sus cuentas y sus negocios)`);
-    if (!/select staff is not null and \(cuenta_que_queda\(staff\) = any \(array\(select cuenta_que_queda\(x\) from unnest\(p\.cuentas\) x\)\) or es_su_negocio\(staff, p\.negocios\)\) from caso_partes\(qid\) p/.test(sp(ultimaFn("caso_es_de"))))
+    if (!/select staff is not null and \(p\.desconocido or cuenta_que_queda\(staff\) = any \(array\(select cuenta_que_queda\(x\) from unnest\(p\.cuentas\) x\)\) or es_su_negocio\(staff, p\.negocios\)\) from caso_partes\(qid\) p/.test(sp(ultimaFn("caso_es_de"))))
       falla(G, DM, 0, "caso_es_de(qid, staff): su persona (cuenta_que_queda, como esSuPersona) o un negocio suyo (es_su_negocio), con caso_partes");
+    // (Revisión de Fable, M5) Una rama en caso_partes por cada subject_kind escrito a mano en un «insert into queue_items» (app y migraciones): el que no la
+    // tiene sale «desconocido» (cerrado) y se nota aquí antes.
+    const ramas = new Set([...cp.matchAll(/when '([a-z_]+)' then/g)].map((m) => m[1])), insertados = new Map();
+    const deInserts = (f, t) => {
+      for (const m of t.matchAll(/insert into queue_items\s*\(([^)]*)\)\s*(values\s*\(|select\s)/gi)) {
+        const cols = m[1].split(",").map((x) => x.trim()), k = cols.indexOf("subject_kind");
+        if (k < 0) continue;
+        let j = m.index + m[0].length, d = 1, cur = "", items = [];
+        const conParen = /values/i.test(m[2]);
+        for (; j < t.length; j++) {
+          const ch = t[j];
+          if (ch === "(") d++; else if (ch === ")") { d--; if (d === 0 && conParen) { items.push(cur.trim()); break; } }
+          if (ch === "," && d === 1) { items.push(cur.trim()); cur = ""; if (!conParen && items.length > k) break; continue; }
+          if (!conParen && /\bfrom\b/i.test(cur) && d === 1) { items.push(cur.replace(/\bfrom\b[\s\S]*$/i, "").trim()); break; }
+          cur += ch;
+        }
+        const v = /^'([a-z_]+)'$/.exec(items[k] ?? "");
+        if (v) insertados.set(v[1], `${f}:${t.slice(0, m.index).split("\n").length}`);
+      }
+    };
+    for (const f of codigo) if (/^apps\/web\/.*\.tsx?$/.test(f)) deInserts(f, sinComent(f));
+    for (const x of readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql"))) deInserts(`packages/db/migrations/${x}`, readFileSync(`packages/db/migrations/${x}`, "utf8").replace(/--.*$/gm, ""));
+    if (insertados.size < 12) falla(G, DM, 0, `esperaba al menos 12 subject_kind escritos en «insert into queue_items»; vi ${insertados.size}: ¿se leyó bien?`);
+    for (const [k, donde] of insertados) if (!ramas.has(k)) falla(G, DM, 0, `caso_partes no tiene rama para el subject_kind «${k}» (se inserta en ${donde}): de quién es ese caso; sin ella sale «desconocido» y nadie lo decide`);
     const fr = sp(ultimaFn("featured_reglas")), chkF = "if public.es_su_negocio(new.by_staff_id, array[coalesce(new.business_id, (select e.business_id from public.events e where e.id = new.event_id))]) then raise exception 'nadie del equipo destaca ni retira su propio negocio'";
     if (!fr.includes(chkF) || !antes(fr, chkF, /if new\.placement = 'eventos' then/)) falla(G, DM, 0, "featured_reglas: nadie del equipo destaca su propio negocio (o un evento suyo), antes de lo demás del insert");
     if (!fr.includes("if new.retired_at is not null and public.es_su_negocio(new.retired_by, array[coalesce(new.business_id, (select e.business_id from public.events e where e.id = new.event_id))]) then raise exception 'nadie del equipo destaca ni retira su propio negocio'"))
@@ -15114,7 +15148,10 @@ const guardianes = {
       falla(G, SP, 0, "esSuNegocio pregunta a la base (es_su_negocio) con la cuenta del equipo y los negocios del caso");
     if (/[!=]==?/.test(cs.replace(/=>/g, "")) || (cs.match(/\breturn\b/g) ?? []).length !== 2 || !/if \(!a \|\| !b\.length\) return false;/.test(cs) || /\btrue\b|owner|business_members/.test(cs))
       falla(G, SP, 0, "esSuNegocio sin atajos: ni comparaciones propias ni otro return que el de lo vacío (la respuesta es siempre la de la base)");
-    if (!pd.includes("from caso_partes($1::bigint)")) falla(G, SP, 0, "partesDelCaso lee caso_partes (la misma regla que «Tomar siguiente» y «Asignar a…»)");
+    if (!pd.includes("from caso_partes($1::bigint)") || !pd.includes("desconocido: r?.desconocido !== false")) falla(G, SP, 0, "partesDelCaso lee caso_partes (la misma regla que «Tomar siguiente» y «Asignar a…») y, lo que no conoce, cerrado");
+    // (Revisión de Fable, M5) abrir() y repartir no dejan pasar un caso «desconocido».
+    if (!/\n\s*if \(k\.desconocido\) return E2\(/.test(cuerpoFn(sinComent(ACO), "abrir")) || !/\n\s*if \(k\.desconocido\) return "suyo";/.test(cuerpoFn(sinComent(ACO), "repartir")))
+      falla(G, ACO, 0, "abrir() y repartir: un caso que caso_partes no conoce no se decide, ni se toma, ni se asigna (falla cerrado)");
     // (3) La forma exacta en cada sitio, antes de escribir. [archivo, función, función de la regla, argumentos (regex), lo primero que escribe (regex)]
     const N = "esSuNegocio", P = "esSuPersona";
     const SITIOS = [
@@ -15125,6 +15162,13 @@ const guardianes = {
       [ACP, "compaAutoNegocio", N, String.raw`db\(\), s\.id, id`, /pausarEn\(|levantarPausa\(/],
       ...["gamCuponAprobar", "gamCuponRechazar", "gamCuponCosto", "gamCuponPausar", "gamCuponActivar"].map((fn) => [AGM, fn, N, String.raw`c, s\.id, x\.bid`, /update coupons/]),
       [AH, "hoyRetirar", N, String.raw`c, s\.id, p\.biz`, /update business_posts/], [ATX, "devolverTx", N, String.raw`db\(\), s\.id, o\.negocio`, /devolverOperacion\(/],
+      // Revisión de Fable (M1, M3, M4, M12b): El Compa por sus rutas, «resuelta a mano», la apelación de su negocio, la portada de una categoría.
+      [CI, "pausarEn", N, String.raw`c, s\.id, neg`, /insert into compa_pauses/], [CI, "levantarPausa", N, String.raw`c, s\.id, p\.negocio`, /update compa_pauses/],
+      [CI, "apagarEnHilo", N, String.raw`c, s\.id, t\.bid`, /update chat_threads/], [CN, "agregarNumero", N, String.raw`c, s\.id, b\?\.id`, /insert into compa_channel_numbers/],
+      [CN, "retirarNumero", N, String.raw`c, s\.id, n\.negocio`, /update compa_channel_numbers/],
+      [DA, "notaAlerta", N, String.raw`db\(\), s\.id, \.\.\.decide`, /antesDeAMano\(|update \$\{t\}|insert into money_alert_notes/],
+      [ACF, "decidirApel", N, String.raw`c, s\.id, \.\.\.k\.negocios`, /decidirApelacion\(/],
+      [ACG, "catPortada", N, String.raw`c, s\.id, \.\.\.suya`, /update media set owner_kind = 'category'/], [ACG, "catMosaico", N, String.raw`c, s\.id, \.\.\.suya`, /update media set owner_kind = 'category'/],
       [SE, "resolverYDevolver", N, String.raw`c, s\.id, k\.business_id, negOp`, /insert into support_refunds/],
       [AEV, "evtCancelarAdmin", N, String.raw`db\(\), s\.id, await negocioDelEvento\(String\(id\)\)`, /cancelarEvento\(/], [AEV, "evtCongelar", N, String.raw`db\(\), s\.id, await negocioDelEvento\(String\(id\)\)`, /congelarVenta\(/],
       [AEV, "evtCasoCancela", N, String.raw`db\(\), s\.id, q\.biz`, /organizadorPaso\(|update queue_items/],
@@ -15135,16 +15179,17 @@ const guardianes = {
       [DS, "retirarDestacado", N, String.raw`c, s\.id, f\.negocio`, /update featured/], [DS, "fijarDestacadoEvento", N, String.raw`c, s\.id, e\.biz`, /insert into featured/],
       [PA, "terminarPorAdmin", N, String.raw`c, staffId, s\.negocio`, /update sponsorships/], [PE, "terminarPorAdminEvento", N, String.raw`c, staffId, s\.negocio`, /update event_sponsorships/],
       [RA, "resolverIncidencia", P, String.raw`c, s\.id, i\.rep`, /update delivery_incidents/], [RA, "resolverIncidencia", N, String.raw`c, s\.id, i\.negocio`, /update delivery_incidents/],
-      [RV, "decidirRevision", N, String.raw`db\(\), s\.id, a\.negocio, x\?\.negocio`, /K\.consultar\(|insert into gateway_reviews/], [DA, "devolverOtraVez", N, String.raw`db\(\), s\.id, a\.negocio`, /anotarDevolucionPago\(/],
+      [RV, "decidirRevision", N, String.raw`db\(\), s\.id, a\.negocio, x\?\.negocio`, /K\.consultar\(|insert into gateway_reviews/], [DA, "devolverOtraVez", N, String.raw`db\(\), s\.id, a\.negocio, a\.negocio_pago`, /anotarDevolucionPago\(/],
       // Colas: abrir() (todas las decisiones), «Tomar» y «Asignar a…», la ayuda, lo suyo al moderar.
       [ACO, "abrir", N, String.raw`c, s\.id, \.\.\.k\.negocios`, /\n  return q;\n/], [ACO, "tomarCaso", P, String.raw`c, s\.id, \.\.\.k\.cuentas`, /update queue_items/],
       [ACO, "repartir", P, String.raw`c, uid, \.\.\.k\.cuentas`, /update queue_items set assigned_to = \$2/], [ACO, "repartir", N, String.raw`c, uid, \.\.\.k\.negocios`, /update queue_items set assigned_to = \$2/],
-      [ACO, "decidirSop", N, String.raw`c, s\.id, q\.biz`, /anotarDevolucionPago\(|update help_requests|cerrar\(/], [ACO, "reponerSop", N, String.raw`c, s\.id, q\.business_id`, /reponerEn\(|update help_requests/],
+      [ACO, "decidirSop", N, String.raw`c, s\.id, \.\.\.k\.negocios`, /anotarDevolucionPago\(|update help_requests|cerrar\(/], [ACO, "reponerSop", N, String.raw`c, s\.id, \.\.\.k\.negocios`, /reponerEn\(|update help_requests/],
       [ACO, "decidirRec", N, String.raw`c, s\.id, bid`, /update recommendations/], [ACO, "verNinoCaso", N, String.raw`db\(\), s\.id, q\.biz`, /leerNino\(/],
       ...[["decidirMedios", /update media|decidirFotoPorPersona\(|cerrar\(/], ["decidirVideo", /update business_videos/], ["decidirRec", /update recommendations/], ["decidirRep", /update reviews|cerrar\(/],
         ["chatOcultarMensaje", /ocultarDm\(|update chat_messages/], ["decidirChat", /update content_reports|cerrar\(/], ["crearSemilla", /insert into businesses|update recommendations/]].map(([fn, w]) => [ACO, fn, P, String.raw`c, s\.id, \.\.\.k\.cuentas`, w]),
       [ACF, "decidirRepCom", P, String.raw`c, s\.id, x\.autor`, /update \$\{tabla\}|cerrar\(/], [ACF, "decidirRepCom", N, String.raw`c, s\.id, x\.negocio`, /update \$\{tabla\}|cerrar\(/],
-      [ACF, "decidirFotoCom", P, String.raw`c, s\.id, f\.autor`, /update media|cerrar\(/],
+      [ACF, "decidirFotoCom", P, String.raw`c, s\.id, f\.autor`, /update media|cerrar\(/], [ACF, "decidirFotoCom", P, String.raw`c, s\.id, \.\.\.k\.cuentas`, /update media|cerrar\(/],
+      [ACF, "decidirFotoCom", N, String.raw`c, s\.id, \.\.\.k\.negocios`, /update media|cerrar\(/],
       [ACM, "hacer", P, String.raw`c, s\.id, p\.autor`, /return \{ err: await fn\(/], [ACM, "hacer", N, String.raw`c, s\.id, p\.negocio`, /return \{ err: await fn\(/],
       [ACM, "cmComOcultar", P, String.raw`c, s\.id, x\.autor`, /update com_comments/], [ACM, "cmComOcultar", N, String.raw`c, s\.id, x\.negocio`, /update com_comments/],
       [ACT, "loteOcultarUno", P, String.raw`c, s\.id, x\.autor`, /update content_reports|update \$\{tabla\}/], [ACT, "loteOcultarUno", N, String.raw`c, s\.id, x\.negocio`, /update content_reports|update \$\{tabla\}/],
@@ -15158,7 +15203,12 @@ const guardianes = {
     }
     // Las cuentas y los negocios que miran salen del caso (en la misma consulta que lo bloquea o lo lee).
     for (const [f, fn, re, que] of [[ACO, "abrir", /const k = await partesDelCaso\(c, q\.id\)/, "caso_partes"], [ACO, "tomarCaso", /const k = await partesDelCaso\(c, q\.id\)/, "caso_partes"],
-      [ACO, "repartir", /const k = await partesDelCaso\(c, q\.id\)/, "caso_partes"], [ACO, "decidirSop", /q\.business_id as biz, h\.user_id::text as uid/, "el negocio del caso"],
+      [ACO, "repartir", /const k = await partesDelCaso\(c, q\.id\)/, "caso_partes"], [ACO, "decidirSop", /const k = await partesDelCaso\(c, id\)/, "el negocio del caso (caso_partes)"], [ACO, "reponerSop", /const k = await partesDelCaso\(c, id\)/, "el negocio del caso (caso_partes)"],
+      [ACF, "decidirApel", /const k = await partesDelCaso\(c, q\.id\)/, "lo apelado (caso_partes)"], [ACF, "decidirFotoCom", /const k = await partesDelCaso\(c, q\.id\)/, "la conversación de la foto (caso_partes)"],
+      [DA, "devolverOtraVez", /a\.business_id as negocio, p\.business_id as negocio_pago,/, "el negocio de la alerta y el del pago, los dos"],
+      [DA, "notaAlerta", /const decide = accion === "resuelta" \|\| accion === "resuelta_a_mano" \? \[a\.negocio, a\.negocio_dinero\] : \[\];/, "el negocio de la alerta y el del dinero detrás, al resolver"],
+      [CI, "levantarPausa", /p\.business_id as negocio/, "el negocio de la pausa"], [CN, "retirarNumero", /business_id as negocio from compa_channel_numbers/, "el negocio del número"],
+      [ACG, "catPortada", /x\.owner_id = any\(sus_negocios\(\$2::uuid\)\)\s+and x\.sha256 = \(select y\.sha256 from media y where y\.id = \$1::uuid\)/, "sus negocios con la misma foto (sha256)"],
       [ACF, "decidirRepCom", /t\.author_user_id::text as autor, t\.business_id as negocio/, "el autor y el negocio que recomienda"], [ACM, "hacer", /author_user_id::text as autor, business_id as negocio/, "el autor y el negocio que recomienda"],
       [ATX, "devolverTx", /o\.business_id as negocio from operations o/, "el negocio del pedido"], [RV, "decidirRevision", /a\.business_id as negocio from money_alerts a/, "el negocio de la alerta"],
       [DS, "retirarDestacado", /coalesce\(business_id, \(select e\.business_id from events e where e\.id = featured\.event_id\)\) as negocio/, "el negocio del destacado o el de su evento"],
@@ -15184,25 +15234,26 @@ const guardianes = {
         "resenaOcultar", "novedadOcultar", "vacanteOcultar", "comentarioOcultar", "tipoNoche", "moduloPausar", "propiedadOcultar", "mayoresRevisar", "carroOcultar", "puntoCorregir", "pedirFusion", "noEsDuplicado",
         "pedirCategoria", "pedirTransferencia", "accesoPanelEquipo"].map((x) => [x, ["hacer"]])),
       [PL]: Object.fromEntries(["planExtender", "planCortesia", "planQuitarCortesia", "planReintentar", "planAnular"].map((x) => [x, ["hacer"]])),
-      [AD]: { pagosPausar: [] }, [ACP]: { compaAutoNegocio: [] }, [AH]: { hoyRetirar: [] }, [ATX]: { devolverTx: [], devolverOtraVezTx: ["devolverOtraVez"] },
+      [AD]: { pagosPausar: [] }, [ACP]: { compaAutoNegocio: [], compaPausarEn: ["pausarEn"], compaLevantar: ["levantarPausa"], compaHilo: ["apagarEnHilo"], compaNumero: ["agregarNumero"], compaNumeroRetirar: ["retirarNumero"] },
+      [AH]: { hoyRetirar: [] }, [ATX]: { devolverTx: [], devolverOtraVezTx: ["devolverOtraVez"] }, [ACG]: { catPortada: [], catMosaico: [] },
       [AGM]: Object.fromEntries(["gamCuponAprobar", "gamCuponRechazar", "gamCuponCosto", "gamCuponPausar", "gamCuponActivar"].map((x) => [x, []])),
       [A + "acciones-soporte.ts"]: { sopDevolver: ["resolverYDevolver"] },
       [AEV]: { evtDecidir: ["decidirEvento"], evtOcultar: ["ocultarEvento"], evtOrganizador: ["organizadorPaso"], evtCancelarAdmin: [], evtCongelar: [], evtCasoCancela: [], liqRetener: ["retenerLiquidacion"],
         liqSoltar: ["soltarLiquidacion"], evtCupo: ["ajustarCupo"], evtExtenderVenta: ["extenderVenta"] },
       [A + "acciones-crecimiento.ts"]: { destacadoFijar: ["fijarDestacado"], destacadoRetirar: ["retirarDestacado"], destacadoEvtFijar: ["fijarDestacadoEvento"], patrocinioTerminar: ["terminarPorAdmin"],
         patrocinioEventoTerminar: ["terminarPorAdminEvento"] },
-      [A + "acciones-conciliacion.ts"]: { alertaDecidir: ["decidirRevision"] }, [A + "acciones-repartidores.ts"]: { dlvResolver: ["resolverIncidencia"] },
+      [A + "acciones-conciliacion.ts"]: { alertaDecidir: ["decidirRevision"], alertaNota: ["notaAlerta"] }, [A + "acciones-repartidores.ts"]: { dlvResolver: ["resolverIncidencia"] },
       [ACO]: { tomarCaso: ["abrir"], asignarCaso: ["repartir"], tomarLote: ["repartir"], equipoDeCola: [], tomarSiguiente: [],
         ...Object.fromEntries(["decidirSello", "decidirNuevo", "decidirLicencia", "decidirReclamo", "decidirCambio", "decidirDisputa", "decidirNoche", "decidirRenta", "decidirEstafa", "pausaEstafa", "decidirVivienda",
           "decidirMedios", "decidirVideo", "decidirRec", "decidirRep", "chatOcultarMensaje", "decidirChat", "crearSemilla"].map((x) => [x, ["abrir"]])),
         decidirSop: [], reponerSop: [], verNinoCaso: [] },
-      [ACF]: { decidirRepCom: [], decidirFotoCom: [] }, [ACM]: { pubOcultar: ["hacer"], pubFijar: ["hacer"], pubComentarios: ["hacer"], cmComOcultar: [] },
+      [ACF]: { decidirRepCom: [], decidirFotoCom: [], decidirApel: [] }, [ACM]: { pubOcultar: ["hacer"], pubFijar: ["hacer"], pubComentarios: ["hacer"], cmComOcultar: [] },
       [ACT]: { loteOcultarUno: [], pubMoverCiudad: [] }, [ACC]: { agregarMiembro: [], cambiarPermiso: [] },
     };
     const SIN_NEGOCIO = [
       [AN, ["exportarNegocios"], "exporta la lista (lectura con motivo y auditoría): no cambia ningún negocio"],
       [PL, ["comisionProgramar", "impuestoProgramar", "ingresosCsv"], "reglas de toda la ciudad o un CSV: no son de un negocio"],
-      [ACP, ["compaInterruptor", "compaPausarEn", "compaLevantar", "compaTope", "compaHilo", "compaNumero", "compaNumeroRetirar", "compaSimular", "compaMarcar", "compaDesmarcar", "compaNoSupo"], "interruptores, topes y números de El Compa, o una conversación: no son el estado ni el dinero de un negocio (apagarlo en un negocio es compaAutoNegocio)"],
+      [ACP, ["compaInterruptor", "compaTope", "compaSimular", "compaMarcar", "compaDesmarcar", "compaNoSupo"], "interruptores y topes de toda la plataforma, el simulador del sandbox y las marcas de calidad de una respuesta (no cambian un negocio); pausar, levantar, la conversación y los números pasan por la regla"],
       [AGM, ["gamRenombrar", "gamCondicion", "gamRegla", "gamTope", "gamExcluir", "gamCerrarMes", "usrAjustarPuntos", "usrPisoRango", "gamMonedaRegla", "usrAjustarMonedas"], "reglas de puntos y rangos o lo de una persona (su persona: equipoNoActuaSobreSuPersona)"],
       [AH, ["oficialPublicar", "oficialFijar"], "la cuenta oficial de To'Latino: no es de un negocio"],
       [ATX, ["exportarTx", "verRutaTx", "disputaSimular", "disputaSimularResultado"], "lectura con motivo, o el simulador del sandbox (en producción las disputas llegan de la pasarela)"],
@@ -15211,10 +15262,10 @@ const guardianes = {
       [AEV, ["evtBoleto", "liqCsv", "evtFormato", "evtFormatoCategoria", "evtGenero", "evtCasoSenal"], "el boleto es de quien lo compró (reenviar, reemitir o anular no mueve dinero), un CSV, el catálogo de formatos y géneros, o abrir un caso de una persona"],
       [A + "acciones-crecimiento.ts", ["enlaceCrear", "enlaceRetirar", "enlaceEscaneos", "campanaCrear", "campanaContar", "campanaAprobar", "campanaRetirar", "destacadoBuscar", "destacadoEvtBuscar", "promotorNombrar", "codigoRetirar", "landingFecha"],
         "enlaces, campañas, búsquedas, promotores (su persona: equipoNoActuaSobreSuPersona) y la fecha de la portada: no son de un negocio"],
-      [A + "acciones-conciliacion.ts", ["conciliacionNota", "conciliarOtraVez", "alertaPreguntar", "alertaNota"], "notas y la conciliación del día, o preguntar a la pasarela (la misma consulta del barrido, sin elegir nada)"],
+      [A + "acciones-conciliacion.ts", ["conciliacionNota", "conciliarOtraVez", "alertaPreguntar"], "una nota de la conciliación del día, conciliarla otra vez o preguntar a la pasarela (la misma consulta del barrido, sin elegir nada)"],
       [A + "acciones-repartidores.ts", ["dlvAbrir", "dlvSancionar", "dlvLevantar"], "lo de una persona repartidora (su persona: equipoNoActuaSobreSuPersona); abrir una incidencia no decide nada"],
       [ACO, ["colaVisibilidad", "feriadoEquipo", "quitarFeriadoEquipo"], "quién ve cada cola y los feriados del equipo: no son de un caso"],
-      [ACF, ["decidirRepUsr", "decidirApel", "reglaCambiar", "reglaParams", "terminoAgregar", "terminoApagar", "limiteCambiar", "traduccionTope"], "una persona o una apelación (su persona: equipoNoActuaSobreSuPersona) o las reglas de la auto-moderación"],
+      [ACF, ["decidirRepUsr", "reglaCambiar", "reglaParams", "terminoAgregar", "terminoApagar", "limiteCambiar", "traduccionTope"], "una persona (su persona: equipoNoActuaSobreSuPersona) o las reglas de la auto-moderación"],
       [ACT, ["loteReportados"], "lee la lista; cada uno lo decide loteOcultarUno"],
       [ACC, ["accionArranque", "restablecerDosPasos", "quitarMiembro", "elegirCiudad"], "el arranque, o sobre OTRA cuenta del equipo (no la suya: lo dice cada una), o lo que ve quien mira"],
       [A + "acciones-usuarios.ts", ["notaUsuario", "sancionar", "levantar", "quitarFotoPerfil", "cerrarSesiones", "dispositivoAccion", "restablecerVerificacion", "cambiarCiudadUsuario", "pedirBorrado", "restaurarCuenta",
@@ -15224,8 +15275,10 @@ const guardianes = {
       [A + "acciones-apps.ts", ["appBuild", "appPausa", "llaveRetirar", "llaveProbar", "llaveComprobar", "pushCanal", "pushConfig", "pushProbar", "fichasSubir", "revisionCuenta", "revisionInterruptor", "pasoMarcar"], "las apps y sus llaves"],
       [A + "acciones-beta.ts", ["testerInvitar", "testerQuitar", "testerEnPlay", "testerEnlace", "errorEstado", "buildPedir"], "la beta de las apps"],
       [A + "acciones-canales.ts", ["waMandar", "waSimular"], "plantillas de WhatsApp"],
-      [A + "acciones-catalogo.ts", ["subAgregar", "subEstado", "subNombre", "subMover", "subFusionar", "subSeparar", "catCiudad", "modCiudad", "catHorario", "catEjemplo", "catPortada", "catPortadaFabrica", "catMosaico",
-        "catMosaicoOriginal", "limiteCambiar", "sinAgregar", "sinActivo", "filtroActivo", "filtrosTodos", "seguroVisible", "fraseAgregar", "fraseActiva", "topeCargoDealer"], "el catálogo de categorías, filtros y frases: de todos los negocios, no de uno"],
+      [A + "acciones-catalogo.ts", ["subAgregar", "subEstado", "subNombre", "subMover", "subFusionar", "subSeparar", "catCiudad", "modCiudad", "catHorario", "catEjemplo", "catPortadaFabrica",
+        "catMosaicoOriginal", "limiteCambiar", "sinAgregar", "sinActivo", "filtroActivo", "filtrosTodos", "seguroVisible", "fraseAgregar", "fraseActiva", "topeCargoDealer"], "el catálogo de categorías, filtros y frases: de todos los negocios, no de uno (volver a la foto de fábrica no pone la de nadie)"],
+      [A + "dos-pasos/acciones.ts", ["accionEmpezarAlta", "accionConfirmarAlta", "accionCodigo", "accionRecuperacion", "accionSalirParaLlave"], "el segundo factor de quien entra al Super Admin: lo suyo, no un negocio ni un caso"],
+      [A + "seguridad/acciones.ts", ["accionCodigosNuevos", "accionEmpezarCambio", "accionConfirmarCambio"], "el segundo factor de quien entra al Super Admin: lo suyo, no un negocio ni un caso"],
       [A + "acciones-ciudades.ts", ["ciudadPaso", "ciudadCancelarAsistente", "ciudadBeta", "ciudadInvitar", "ciudadQuitarInvitacion", "ciudadPedirCierre", "ciudadDecidirCierre", "ciudadRetirarCierre", "ciudadRegla", "ciudadAjuste",
         "ciudadBarrio", "ciudadRetirarBarrio"], "las ciudades y su apertura"],
       [A + "acciones-config.ts", ["configCambiar", "configModelo"], "Configuración"], [A + "acciones-copiloto.ts", ["copilotoSugerir"], "un borrador del copiloto (no decide)"],
@@ -15236,8 +15289,14 @@ const guardianes = {
     ];
     const sitiosDe = new Set(SITIOS.map(([f, fn]) => `${f}|${fn}`)), sinDe = new Map(), usados = new Set();
     for (const [f, fns] of SIN_NEGOCIO) for (const fn of fns) sinDe.set(`${f}|${fn}`, true);
-    const acciones = codigo.filter((x) => /^apps\/web\/app\/admin\/acciones[\w-]*\.ts$/.test(x));
-    if (acciones.length < 25) falla(G, A, 0, `esperaba al menos 25 archivos de acciones del Super Admin; vi ${acciones.length}: ¿se leyó bien?`);
+    const acciones = codigo.filter((x) => /^apps\/web\/app\/admin\/(?:[\w-]+\/)*acciones[\w-]*\.ts$/.test(x));
+    // (Revisión de Fable, M6) Una acción exportada de otra forma («export const x = async», «export { x }») se escaparía de la lista: no va.
+    for (const f of acciones) {
+      const t = sinComent(f);
+      for (const m of t.matchAll(/\nexport (?:const|let|var) (\w+)\s*(?::[^=\n]*)?=\s*(?:async\b|\()|\nexport \{[^}]*\}/g))
+        falla(G, f, t.slice(0, m.index).split("\n").length + 1, `«${m[0].trim().slice(0, 60)}»: las acciones del Super Admin se exportan como «export async function nombre(», para que este guardián las vea y las clasifique`);
+    }
+    if (acciones.length < 27 || !acciones.includes(A + "dos-pasos/acciones.ts") || !acciones.includes(A + "seguridad/acciones.ts")) falla(G, A, 0, `esperaba al menos 27 archivos de acciones del Super Admin (con dos-pasos/ y seguridad/); vi ${acciones.length}: ¿se leyó bien?`);
     let vistas = 0;
     for (const f of acciones) {
       const t = sinComent(f);
@@ -15248,7 +15307,13 @@ const guardianes = {
           usados.add(k);
           const b = cuerpoFn(t, fn);
           if (!cam.length && !sitiosDe.has(k) && !["equipoDeCola", "tomarSiguiente", "cambiarPermiso"].includes(fn)) falla(G, f, lin, `${fn}: está en CAMINOS como su propio sitio y no está en SITIOS`);
-          for (const x of cam) if (!new RegExp(String.raw`\b${x}\(`).test(b)) falla(G, f, lin, `${fn}: no pasa por ${x}(), donde se pregunta si es lo suyo (su negocio o su persona)`);
+          for (const x of cam) {
+            const ix = b.search(new RegExp(String.raw`\b${x}\(`));
+            if (ix < 0) { falla(G, f, lin, `${fn}: no pasa por ${x}(), donde se pregunta si es lo suyo (su negocio o su persona)`); continue; }
+            // (Revisión de Fable, M6) Nada se escribe antes de pasar por su sitio.
+            const w = /\.query(?:<[^>]*>)?\(\s*`\s*(?:insert into|update \w+ set|delete from)/i.exec(b);
+            if (w && w.index < ix) falla(G, f, lin, `${fn}: escribe en la base antes de pasar por ${x}() (donde se pregunta si es lo suyo)`);
+          }
         } else if (sinDe.has(k)) usados.add(k);
         else falla(G, f, lin, `${fn}: acción nueva del Super Admin sin clasificar: si recibe un negocio, un caso o algo con autor y escribe, pregunta antes «if (await esSuNegocio(…)) return …» (o esSuPersona del autor) y va en CAMINOS y SITIOS; si no, a SIN_NEGOCIO con su motivo`);
       }
@@ -15258,7 +15323,12 @@ const guardianes = {
     for (const k of sinDe.keys()) if (!usados.has(k)) { const [f, fn] = k.split("|"); falla(G, f, 0, `${fn} está en SIN_NEGOCIO y ya no es una acción exportada: quítala (la lista no se acumula)`); }
     // (5) «Tomar siguiente», el selector de «Asignar a…» y Sistema › Equipo.
     const co = sinComent(ACO);
-    if (!/and not caso_es_de\(q\.id, \$3::uuid\)/.test(cuerpoFn(co, "tomarSiguiente"))) falla(G, ACO, 0, "tomarSiguiente salta lo suyo (caso_es_de con quien toma)");
+    const tsg = cuerpoFn(co, "tomarSiguiente");
+    if (!/and not caso_es_de\(q\.id, \$3::uuid\)/.test(tsg) || !/with top as materialized \(select q\.id,[\s\S]*? limit 25\)\s*select q\.id::text, q\.city_id from top join queue_items q using \(id\)/.test(tsg))
+      falla(G, ACO, 0, "tomarSiguiente salta lo suyo (caso_es_de con quien toma) entre los 25 más viejos ya elegidos («with top as materialized»: caso_partes corre a lo sumo 25 veces)");
+    if (!/if \(s && uid === null && !s\.puede\("colas", "editar"\) && s\.puede\("colas", "aprobar"\)\) return repartir\(s, ids, null, motivoOk\(nota\) \|\| null, false, true\);/.test(cuerpoFn(co, "asignarCaso"))
+      || !/and \(\$2::uuid is null or assigned_to = \$2::uuid\)`, \[q\.id, soloMios \? s\.id : null\]/.test(cuerpoFn(co, "repartir")))
+      falla(G, ACO, 0, "«Soltar»: quien trabaja la cola suelta lo que tiene asignado a sí misma aunque no reparta (un caso suyo no queda atrapado)");
     if (!/and not caso_es_de\(q\.id, m\.user_id\)/.test(cuerpoFn(co, "equipoDeCola"))) falla(G, ACO, 0, "equipoDeCola no ofrece el caso a quien es el caso (caso_es_de con cada persona del equipo)");
     if (!/const q = await abrirCaso\(c, s, id\);/.test(cuerpoFn(co, "repartir")) || /await abrir\(c, s, id\)/.test(cuerpoFn(co, "repartir"))) falla(G, ACO, 0, "repartir abre el caso sin la regla de quien reparte (abrirCaso) y mira la persona y el negocio del caso con la cuenta a la que se asigna");
     if (!/if \(role === s\.role && s\.role !== "admin"\) return /.test(cuerpoFn(sinComent(ACC), "cambiarPermiso"))) falla(G, ACC, 0, "cambiarPermiso: nadie (salvo el Admin) cambia los permisos de su propio rol");
@@ -15272,11 +15342,13 @@ const guardianes = {
     if (!/aprobar: s\.puede\("evt", "aprobar"\) && !n\.suyo, retirar: s\.puede\("evt", "retirar"\) && !n\.suyo/.test(pg) || !/cpa0 && n\.suyo \? \{ \.\.\.cpa0, puedeApagar: false \}/.test(pg))
       falla(G, A + "negocios/[id]/page.tsx", 0, "Negocio 360°: los eventos y El Compa de su propio negocio sin acciones");
     const cc = cuerpoFn(sinComent(L + "admin-colas.ts"), "caso"), ct = sinComent(A + "Colas.tsx");
-    if (!/const \[suyoP, suyoN\] = await Promise\.all\(\[esSuPersona\(db\(\), s\.id, \.\.\.pk\.cuentas\), esSuNegocio\(db\(\), s\.id, \.\.\.pk\.negocios\)\]\);/.test(cc) || !/puedeDecidir: s\.puede\("colas", "aprobar"\), suyoP, suyoN \}/.test(cc))
-      falla(G, L + "admin-colas.ts", 0, "caso(): de quién es (su persona: suyoP; un negocio suyo: suyoN), con caso_partes");
+    if (!/const \[suyoP, suyoN\] = await Promise\.all\(\[esSuPersona\(db\(\), s\.id, \.\.\.pk\.cuentas\), esSuNegocio\(db\(\), s\.id, \.\.\.pk\.negocios\)\]\);/.test(cc) || !/puedeDecidir: s\.puede\("colas", "aprobar"\), suyoP, suyoN, desconocido: pk\.desconocido \}/.test(cc))
+      falla(G, L + "admin-colas.ts", 0, "caso(): de quién es (su persona: suyoP; un negocio suyo: suyoN; un tipo que no conoce: desconocido), con caso_partes");
     if (!/\n\s*if \(suyo\) acts = \[\];\n/.test(ct) || !antes(ct, "if (suyo) acts = [];", /if \(puedeRepartir\) acts = \[\.\.\.acts/) || !/cta=\{k\.puedeDecidir && !suyo \? E2\("Tomarlo"/.test(ct) || !/else if \(!k\.assigned_to && k\.puedeDecidir && !suyo\)/.test(ct)
-      || !/if \(k\.suyoN\) notas\.push\(<A\.AdminNote key="sn" tone="warn" icon="lock">/.test(ct))
-      falla(G, A + "Colas.tsx", 0, "Colas: lo suyo sin decidir ni «Tomar»/«Tomarlo» (sí «Asignar a…», a otra persona) y con su candado");
+      || !/if \(k\.suyoN\) notas\.push\(<A\.AdminNote key="sn" tone="warn" icon="lock">/.test(ct) || !/const suyo = k\.suyoP \|\| k\.suyoN \|\| k\.desconocido;/.test(ct)
+      || !/else if \(k\.suyoP && !yaDice\) notas\.push\(<A\.AdminNote key="sq" tone="warn" icon="lock">/.test(ct)
+      || !/if \(k\.mine && suyo && k\.puedeDecidir\) notas\.push\(<A\.AdminNote key="ss" tone="info" icon="users" cta=\{E2\("Soltar", "Release"\)\} onCta=\{\(\) => run\(\(\) => asignarCaso\(\[k\.id\], null\)\)\}/.test(ct))
+      falla(G, A + "Colas.tsx", 0, "Colas: lo suyo sin decidir ni «Tomar»/«Tomarlo» (sí «Asignar a…», a otra persona), con su candado que dice por qué, y «Soltar» si ya lo tenía");
     if (!/actions: x\.suya \?/.test(sinComent(A + "Contenido.tsx")) || !/suya: \(!!x\.uid && mias\.has\(x\.uid\)\) \|\| negSuyos\.has\(x\.biz\)/.test(cuerpoFn(sinComent(L + "admin-contenido.ts"), "listaContenido")))
       falla(G, A + "Contenido.tsx", 0, "Contenido: lo de su persona o de su negocio sin ocultar, fijar, cerrar ni mover");
     if (!/acts: \[\.\.\.\(puede && !x\.suya \?/.test(sinComent(A + "HoyAdmin.tsx")) || !/x\.suya = negSuyos\.has\(x\.biz\)/.test(cuerpoFn(sinComent(L + "admin-contenido.ts"), "hoyAdmin")))
@@ -15286,15 +15358,29 @@ const guardianes = {
     if (!/puedeDevolver: puedeDevolverRol\(s\) && t !== 0 && !suyoNeg/.test(cuerpoFn(sinComent(SE), "casoEquipo")) || !/const suyoNeg = await esSuNegocio\(db\(\), s\.id, c\.bid, c\.opbid\);/.test(cuerpoFn(sinComent(SE), "casoEquipo")))
       falla(G, SE, 0, "Soporte: un caso de su negocio sin «Resolver y devolver»");
     const al = cuerpoFn(sinComent(DA), "alertasDinero");
-    if (!/revisar: negSuyos\.has\(x\.negocio \?\? ""\) \? null :/.test(al) || !/\|\| negSuyos\.has\(x\.negocio \?\? ""\) \? null : Number\(x\.otraVez\)/.test(al) || !/\$\{a\.suyoNeg \? ` · \$\{E2\("Ese dinero es de un negocio tuyo/.test(sinComent(A + "Planes.tsx")))
-      falla(G, DA, 0, "las alertas del dinero: lo de su negocio sin «Elegir cuál vale» ni «Devolver otra vez» y lo dicen");
+    // (Revisión de Fable, M3) El negocio de la alerta Y el del dinero detrás (NEGOCIO_DEL_DINERO, el mismo que exige notaAlerta): sin «Elegir cuál vale»,
+    // «Devolver otra vez», «Resolver a mano» ni «Resuelta».
+    const dda = sinComent(DA);
+    if (!/const NEGOCIO_DEL_DINERO = `case when a\.subject_id ~ '\^sponsorship_refunds:/.test(dda) || (dda.match(/\$\{NEGOCIO_DEL_DINERO\} as negocio_dinero/g) ?? []).length !== 2
+      || !/\$\{NEGOCIO_DEL_DINERO\} as negocio_dinero/.test(cuerpoFn(dda, "notaAlerta")) || !/\$\{NEGOCIO_DEL_DINERO\} as negocio_dinero/.test(al))
+      falla(G, DA, 0, "notaAlerta y alertasDinero leen el negocio del dinero detrás de la alerta con el mismo NEGOCIO_DEL_DINERO");
+    if (!/flatMap\(\(x\) => \[x\.negocio, x\.negocio_dinero\]\)/.test(al) || !/const deSuNeg = new Set\(r\.rows\.slice\(0, n\)\.filter\(\(x\) => negSuyos\.has\(x\.negocio \?\? ""\) \|\| negSuyos\.has\(x\.negocio_dinero \?\? ""\)\)/.test(al)
+      || !/aMano: mano && ult !== "resuelta_a_mano" && !reciente && !deSuNeg\.has\(x\.id\)/.test(al) || !/\|\| deSuNeg\.has\(x\.id\) \? null : Number\(x\.otraVez\)/.test(al)
+      || !/revisar: deSuNeg\.has\(x\.id\) \? null :/.test(al) || !/suyoNeg: deSuNeg\.has\(x\.id\)/.test(al)
+      || !/\$\{a\.suyoNeg \? ` · \$\{E2\("Ese dinero es de un negocio tuyo/.test(sinComent(A + "Planes.tsx")) || !/\.\.\.\(a\.revisar \|\| a\.suyoNeg \? \[\] : \[\{ l: E2\("Resuelta", "Resolved"\)/.test(sinComent(A + "Planes.tsx")))
+      falla(G, DA, 0, "las alertas del dinero: lo de su negocio (el de la alerta o el del dinero) sin «Elegir cuál vale», «Devolver otra vez», «Resolver a mano» ni «Resuelta», y lo dicen");
     // (7) La prueba de punta a punta.
     const e = readFileSync(E, "utf8");
     for (const k of ["es_su_negocio: la dueña y el miembro con panel", "Negocio 360° no hace nada sobre su negocio", "ni sobre el de su fusionada", "Planes no toca el plan de su negocio", "pagosPausar no pausa ni reanuda",
       "Colas no decide un caso de su negocio", "Colas › «Tomar» no toma un caso suyo", "«Asignar a…» no se lo asigna a quien es el caso", "«Tomar siguiente» salta lo suyo", "Moderar lo suyo",
       "Contenido no oculta, fija ni mueve lo suyo", "el destacado de su negocio", "la base no deja destacar su negocio", "el patrocinio de su negocio", "la liquidación de su negocio", "«Elegir cuál vale» no decide el dinero de su negocio",
       "Sistema › Equipo: agregarMiembro con su propio teléfono", "control: otra persona del equipo sí", "los mensajes en inglés", "nada se guardó", "${w} · Negocio 360° de su negocio: el candado y ninguna acción",
-      "${w} · Colas › el caso de su negocio: el candado y sin «Tomar»"])
+      "${w} · Colas › el caso de su negocio: el candado y sin «Tomar»",
+      // Revisión de Fable (M1-M4, M9, M12): El Compa, apelaciones, alertas, portada de categoría, invitada/pidió entrar y «Soltar».
+      "El Compa no se pausa, ni se levanta su pausa, ni se retira su número, ni se apaga en una conversación de su negocio", "Apelaciones: no decide la de un evento del negocio donde está en el equipo",
+      "«Resuelta» y «Resolver a mano» no cierran la alerta del dinero de su negocio", "Catálogo: la portada de una categoría no lleva la foto de su negocio", "es_su_negocio: invitada o que pidió entrar",
+      "«Soltar»: Hilda suelta el caso de su negocio que tenía asignado aunque no reparta casos", "${w} · Colas › el caso de su negocio que tenía asignado: lo dice y ofrece «Soltar»",
+      "${w} · las alertas del dinero: la de su negocio (por el pago) sin «Resuelta» ni «Resolver a mano»"])
       if (!e.includes(k)) falla(G, E, 0, `la prueba de punta a punta no comprueba «${k}…»`);
   },
 

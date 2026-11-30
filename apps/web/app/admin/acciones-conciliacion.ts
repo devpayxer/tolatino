@@ -57,7 +57,8 @@ export async function alertaNota(id: string, accion: string, nota: string): Prom
   const s = await staff();
   if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: "Tu rol no decide sobre dinero." };
   if (!["me_hago_cargo", "resuelta", "reabierta", "resuelta_a_mano"].includes(String(accion))) return { ok: false, mensaje: "Esa acción no existe." };
-  const r = await (await import("@/lib/dinero-alertas")).notaAlerta(s, String(id ?? ""), accion as "me_hago_cargo" | "resuelta" | "reabierta" | "resuelta_a_mano", String(nota ?? ""));
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b); // 30 nov (0260) · el mensaje de lo de su negocio, en su idioma
+  const r = await (await import("@/lib/dinero-alertas")).notaAlerta(s, String(id ?? ""), accion as "me_hago_cargo" | "resuelta" | "reabierta" | "resuelta_a_mano", String(nota ?? ""), E2);
   // 9t7 · «Resolver a mano» le pregunta antes a Stripe: si dice que salió, se cerró como hecha (el servidor lo dice en msg) y no se marcó a mano.
   return r.ok ? { ok: true, mensaje: r.msg ?? (accion === "resuelta_a_mano" ? "Resuelta fuera de Stripe: ya no se reintenta. Quedó en la auditoría." : "Listo. Quedó en la auditoría.") } : { ok: false, mensaje: r.msg };
 }

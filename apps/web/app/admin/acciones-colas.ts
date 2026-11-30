@@ -36,6 +36,8 @@ async function abrir(c: PoolClient, s: Staff, id: string): Promise<Fila | string
   const q = await abrirCaso(c, s, id);
   if (typeof q === "string") return q;
   const k = await partesDelCaso(c, q.id), es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  // (Revisión de Fable, M5) Un tipo de caso que caso_partes no conoce falla cerrado: no se decide hasta tener su rama.
+  if (k.desconocido) return E2("Este tipo de caso todavía no dice de quién es: nadie lo decide desde aquí hasta que lo tenga. Avisa al equipo técnico.", "This kind of case doesn’t say yet whose it is: no one decides it from here until it does. Tell the tech team.");
   if (await esSuNegocio(c, s.id, ...k.negocios)) return E2("Este caso es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "This case is about a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
   return q;
 }
@@ -69,7 +71,7 @@ export async function tomarCaso(id: string): Promise<ResAdm> {
   });
   if (r !== "ok") return no(r);
   listo();
-  return { ok: true, mensaje: "Lo tomaste. Nadie más lo trabaja mientras tanto." };
+  return { ok: true, mensaje: E2("Lo tomaste. Nadie más lo trabaja mientras tanto.", "You took it. No one else works on it meanwhile.") };
 }
 
 /* 9n · Asignar un caso a una persona concreta del equipo (L990): quien reparte (colas:editar) elige a alguien activo cuyo rol ve esa cola
@@ -84,30 +86,38 @@ async function puedeTrabajar(c: PoolClient, uid: string, q: Fila): Promise<strin
         and (cardinality(m.cities) = 0 or $3::text = any(m.cities))`, [uid, q.queue, q.city_id])).rows[0];
   return p?.nombre ?? null;
 }
-/* 9u · La nota de la hoja (por qué se le asigna o se suelta) queda en la auditoría: antes se pedía y no se guardaba. */
+/* 9u · La nota de la hoja (por qué se le asigna o se suelta) queda en la auditoría: antes se pedía y no se guardaba.
+   30 nov (0260 · revisión de Fable, M9) · «Soltar» lo que uno tiene asignado lo puede cualquiera que trabaja la cola (colas:aprobar), aunque no
+   reparta: un caso que resultó suyo (de su persona o su negocio) y ya estaba asignado a ella no queda atrapado. Quien reparte (colas:editar) suelta
+   cualquiera y asigna. */
 export async function asignarCaso(ids: string[], uid: string | null, nota?: string): Promise<ResAdm> {
   const s = await staff();
-  if (!s || !s.puede("colas", "editar")) return no("Tu rol no reparte casos.");
+  if (s && uid === null && !s.puede("colas", "editar") && s.puede("colas", "aprobar")) return repartir(s, ids, null, motivoOk(nota) || null, false, true);
+  if (!s || !s.puede("colas", "editar")) return no(dosIdiomas((await idioma()) !== "en", "Tu rol no reparte casos.", "Your role doesn’t hand out cases."));
   return repartir(s, ids, uid, motivoOk(nota) || null);
 }
-async function repartir(s: Staff, ids: string[], uid: string | null, nota: string | null = null, propio = false): Promise<ResAdm> {
+async function repartir(s: Staff, ids: string[], uid: string | null, nota: string | null = null, propio = false, soloMios = false): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const L = (Array.isArray(ids) ? ids : []).map(String).filter((x) => /^\d{1,18}$/.test(x)).slice(0, 100);
-  if (!L.length) return no("Elige al menos un caso.");
-  if (uid !== null && !/^[0-9a-f-]{36}$/.test(String(uid))) return no("Elige a alguien del equipo.");
+  if (!L.length) return no(E2("Elige al menos un caso.", "Pick at least one case."));
+  if (uid !== null && !/^[0-9a-f-]{36}$/.test(String(uid))) return no(E2("Elige a alguien del equipo.", "Pick a team member."));
   let hechos = 0, saltados = 0, suyos = 0, nombre = "";
   for (const id of L) {
     const r = await tx(async (c) => {
       const q = await abrirCaso(c, s, id);
       if (typeof q === "string") return false;
       if (uid === null) {
-        if (!q.assigned_to) return false;
-        await c.query(`update queue_items set assigned_to = null, assigned_at = null where id = $1`, [q.id]);
+        // Soltar: el caso asignado (con soloMios, solo si está asignado a quien suelta; lo decide la base en el where).
+        const u = await c.query(`update queue_items set assigned_to = null, assigned_at = null where id = $1 and assigned_to is not null and ($2::uuid is null or assigned_to = $2::uuid)`, [q.id, soloMios ? s.id : null]);
+        if (!u.rowCount) return false;
         await auditar(c, { actor: s.id, action: "cola.soltar", targetKind: "case", targetId: q.id, city: q.city_id, before: { asignado: q.assignee ?? null }, after: { asignado: null }, reason: nota });
         return true;
       }
       // 30 nov (0260 · LAUNCH 9b «Fusión 0258: lo que queda») · Ni a quien es el caso: su persona (quien lo pidió, de quien trata…) o un negocio suyo
-      // (tampoco «Tomar» en lote, que se lo asigna a sí misma). Se salta y se cuenta. Guardián equipoNoActuaSobreSuNegocio.
+      // (tampoco «Tomar» en lote, que se lo asigna a sí misma); un tipo de caso que caso_partes no conoce, a nadie. Se salta y se cuenta. Guardián
+      // equipoNoActuaSobreSuNegocio.
       const k = await partesDelCaso(c, q.id);
+      if (k.desconocido) return "suyo";
       if (await esSuPersona(c, uid, ...k.cuentas)) return "suyo";
       if (await esSuNegocio(c, uid, ...k.negocios)) return "suyo";
       const n = await puedeTrabajar(c, uid, q);
@@ -119,19 +129,24 @@ async function repartir(s: Staff, ids: string[], uid: string | null, nota: strin
     });
     if (r === "suyo") suyos++; else if (r) hechos++; else saltados++;
   }
-  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
-  const deSuyos = suyos ? E2(` ${suyos === 1 ? "Uno es" : `${suyos} son`} de esa persona o de un negocio suyo: lo decide otra persona del equipo.`, ` ${suyos === 1 ? "One is" : `${suyos} are`} about that person or a business of theirs: another team member decides it.`) : "";
+  // (Revisión de Fable, M10) Cada mensaje entero en los dos idiomas: nada de piezas en español pegadas a otras traducidas.
   if (!hechos && suyos && !saltados) return no(propio ? TOMAR_SUYO(E2) : E2("Ese caso es de esa persona, o de un negocio suyo: asígnalo a otra persona del equipo.", "That case is about that person, or a business of theirs: assign it to another team member."));
-  if (!hechos) return no(uid === null ? "Ninguno estaba asignado." : `Esa persona no trabaja esa cola o esa ciudad, o el caso ya se decidió.${deSuyos}`);
+  if (!hechos) return no(uid === null ? E2("Ninguno estaba asignado (o no a ti).", "None was assigned (or not to you).")
+    : E2(`Esa persona no trabaja esa cola o esa ciudad, o el caso ya se decidió.${suyos ? ` ${suyos === 1 ? "Uno es" : `${suyos} son`} de esa persona o de un negocio suyo: lo decide otra persona del equipo.` : ""}`,
+      `That person doesn’t work that queue or city, or the case was already decided.${suyos ? ` ${suyos === 1 ? "One is" : `${suyos} are`} about that person or a business of theirs: another team member decides it.` : ""}`));
   listo();
-  const extra = (saltados ? ` ${saltados} no se ${saltados === 1 ? "pudo" : "pudieron"} (otra cola, otra ciudad o ya decidido).` : "") + deSuyos;
-  return { ok: true, mensaje: uid === null ? `Sueltos: ${hechos}.${extra}` : `${hechos === 1 ? "Asignado" : `${hechos} asignados`} a ${nombre}. Queda en la auditoría.${extra}` };
+  if (uid === null) return { ok: true, mensaje: E2(`Sueltos: ${hechos}.${saltados ? ` ${saltados} no se ${saltados === 1 ? "pudo" : "pudieron"} (otra cola, otra ciudad o ya decidido).` : ""}`,
+    `Released: ${hechos}.${saltados ? ` ${saltados} could not be (another queue, another city or already decided).` : ""}`) };
+  if (propio) return { ok: true, mensaje: E2(`${hechos === 1 ? "Tomado" : `${hechos} tomados`}: nadie más los trabaja mientras tanto.${saltados ? ` ${saltados} no se ${saltados === 1 ? "pudo" : "pudieron"} (otra cola, otra ciudad o ya decidido).` : ""}${suyos ? ` ${suyos === 1 ? "Uno es tuyo" : `${suyos} son tuyos`} o de un negocio tuyo: lo decide otra persona del equipo.` : ""}`,
+    `${hechos === 1 ? "Taken" : `${hechos} taken`}: no one else works on them meanwhile.${saltados ? ` ${saltados} could not be (another queue, another city or already decided).` : ""}${suyos ? ` ${suyos === 1 ? "One is yours" : `${suyos} are yours`} or about a business of yours: another team member decides it.` : ""}`) };
+  return { ok: true, mensaje: E2(`${hechos === 1 ? "Asignado" : `${hechos} asignados`} a ${nombre}. Queda en la auditoría.${saltados ? ` ${saltados} no se ${saltados === 1 ? "pudo" : "pudieron"} (otra cola, otra ciudad o ya decidido).` : ""}${suyos ? ` ${suyos === 1 ? "Uno es" : `${suyos} son`} de esa persona o de un negocio suyo: lo decide otra persona del equipo.` : ""}`,
+    `${hechos === 1 ? "Assigned" : `${hechos} assigned`} to ${nombre}. It’s in the audit log.${saltados ? ` ${saltados} could not be (another queue, another city or already decided).` : ""}${suyos ? ` ${suyos === 1 ? "One is" : `${suyos} are`} about that person or a business of theirs: another team member decides it.` : ""}`) };
 }
 /* Tomar varios a la vez (lote en escritorio). */
 export async function tomarLote(ids: string[]): Promise<ResAdm> {
   const s = await quien();
   if (!s) return no("Tu rol solo puede ver esta cola.");
-  return repartir(s, ids, s.id, null, true).then((r) => (r.ok ? { ok: true, mensaje: r.mensaje?.replace(/ a [^.]+\./, " a ti.") } : r));
+  return repartir(s, ids, s.id, null, true);
 }
 /* Quién puede trabajar una cola (para el selector de «Asignar a…»): del equipo activo, su rol la ve y decide, en la ciudad del caso. */
 export async function equipoDeCola(id: string): Promise<{ id: string; nombre: string }[]> {
@@ -208,14 +223,15 @@ export async function tomarSiguiente(): Promise<ResAdm> {
   const sla = (await import("@/lib/admin-colas")).SLA_SQL;
   const r = await tx(async (c) => {
     // 30 nov (0260 · LAUNCH 9b «Fusión 0258: lo que queda») · Salta lo suyo (su persona o un negocio suyo: caso_es_de, la misma regla que «Tomar»), entre
-    // los 25 más viejos contra su plazo (caso_es_de por fila sobre toda la cola costaría a escala). Guardián equipoNoActuaSobreSuNegocio.
+    // los 25 más viejos contra su plazo: «top» se materializa, así caso_partes corre a lo sumo 25 veces (revisión de Fable, M8; sin eso Postgres podía
+    // evaluarlo antes del límite). Guardián equipoNoActuaSobreSuNegocio.
     const q = (await c.query<{ id: string; city_id: string }>(
-      `select q.id::text, q.city_id from queue_items q
-        where q.id in (select q.id from queue_items q
-                        where q.status = 'open' and q.assigned_to is null and q.queue = any($1::text[]) and q.queue <> 'ticket' and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[]))
-                        order by extract(epoch from now() - q.opened_at) / (${sla} * 3600) desc limit 25)
-          and q.status = 'open' and q.assigned_to is null and not caso_es_de(q.id, $3::uuid)
-        order by extract(epoch from now() - q.opened_at) / (${sla} * 3600) desc limit 1 for update skip locked`, [vis, s.cities, s.id])).rows[0];
+      `with top as materialized (select q.id, extract(epoch from now() - q.opened_at) / (${sla} * 3600) as r from queue_items q
+                                  where q.status = 'open' and q.assigned_to is null and q.queue = any($1::text[]) and q.queue <> 'ticket' and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[]))
+                                  order by r desc limit 25)
+       select q.id::text, q.city_id from top join queue_items q using (id)
+        where q.status = 'open' and q.assigned_to is null and not caso_es_de(q.id, $3::uuid)
+        order by top.r desc limit 1 for update of q skip locked`, [vis, s.cities, s.id])).rows[0];
     if (!q) return null;
     await c.query(`update queue_items set assigned_to = $2, assigned_at = now() where id = $1`, [q.id, s.id]);
     await auditar(c, { actor: s.id, action: "cola.tomar", targetKind: "case", targetId: q.id, city: q.city_id, before: { asignado: null }, after: { asignado: s.first_name } });
@@ -632,8 +648,8 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
   const cobros = await import("@/lib/cobros");
   // (1) La intención: el caso bloqueado, la devolución del caso (la que ya tenga o una nueva) y su auditoría, juntas.
   const a = await tx(async (c): Promise<string | { rf: string | null; estado: "pending" | "done" | "manual" | null }> => {
-    const q = (await c.query<{ hid: string; op: string; num: string; city: string | null; biz: string | null; uid: string; cliente: string | null }>(
-      `select h.id::text as hid, h.operation_id::text as op, h.number as num, q.city_id as city, q.business_id as biz, h.user_id::text as uid, o.user_id::text as cliente
+    const q = (await c.query<{ hid: string; op: string; num: string; city: string | null; uid: string; cliente: string | null }>(
+      `select h.id::text as hid, h.operation_id::text as op, h.number as num, q.city_id as city, h.user_id::text as uid, o.user_id::text as cliente
          from queue_items q join help_requests h on h.id = q.subject_id::bigint left join operations o on o.id = h.operation_id
         where q.id = $1::bigint and ${COLA} for update of q`, [id, s.cities])).rows[0];
     if (!q) return "Este caso ya se decidió.";
@@ -641,8 +657,10 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
     // en que terminó; o el pedido es suyo, que es a quien vuelve el dinero): ni resolverla ni devolverse dinero (antes, con tx:aprobar, se devolvía hasta
     // lo cobrado). Guardián equipoNoActuaSobreSuPersona.
     if (await esSuPersona(c, s.id, q.uid, q.cliente)) return E2("Esta ayuda es tuya (de tu cuenta o de una que se juntó con la tuya): la resuelve otra persona del equipo.", "This help request is yours (from your account or one merged with yours): another team member resolves it.");
-    // 30 nov (0260) · Ni la ayuda sobre un negocio suyo: resolverla sin devolver (o devolviendo) es decidir a favor o en contra de su negocio. Guardián equipoNoActuaSobreSuNegocio.
-    if (await esSuNegocio(c, s.id, q.biz)) return E2("Este caso es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "This case is about a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
+    // 30 nov (0260) · Ni la ayuda sobre un negocio suyo: resolverla sin devolver (o devolviendo) es decidir a favor o en contra de su negocio. Los
+    // negocios del caso salen de caso_partes (el de la cola y el de la ayuda; revisión de Fable, M11). Guardián equipoNoActuaSobreSuNegocio.
+    const k = await partesDelCaso(c, id);
+    if (await esSuNegocio(c, s.id, ...k.negocios)) return E2("Este caso es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "This case is about a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
     const ya = (await c.query<{ id: string; st: string; amt: number; mano: boolean }>(`select id::text, status as st, amount_cents as amt, manual_at is not null as mano from refunds where idem_key = $1`, [idem])).rows[0];
     if (ya) {
       // Ya salió (o va saliendo) dinero por este caso: se resuelve con ESA devolución, nunca con otra.
@@ -714,8 +732,10 @@ export async function reponerSop(id: string, mensaje: string): Promise<ResAdm> {
     if (!q) return no("Este caso ya se decidió.");
     // 30 nov (0258 · segunda revisión de Fable, I1) · Ni reponerse su propio pedido. Guardián equipoNoActuaSobreSuPersona.
     if (await esSuPersona(c, s.id, q.uid, q.cliente)) return no(E2("Esta ayuda es tuya (de tu cuenta o de una que se juntó con la tuya): la resuelve otra persona del equipo.", "This help request is yours (from your account or one merged with yours): another team member resolves it."));
-    // 30 nov (0260) · Ni reponer el pedido de un negocio suyo (la cocina de su negocio hace el pedido de $0). Guardián equipoNoActuaSobreSuNegocio.
-    if (await esSuNegocio(c, s.id, q.business_id)) return no(E2("Este caso es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "This case is about a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it."));
+    // 30 nov (0260) · Ni reponer el pedido de un negocio suyo (la cocina de su negocio hace el pedido de $0); los negocios del caso, de caso_partes
+    // (revisión de Fable, M11). Guardián equipoNoActuaSobreSuNegocio.
+    const k = await partesDelCaso(c, id);
+    if (await esSuNegocio(c, s.id, ...k.negocios)) return no(E2("Este caso es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "This case is about a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it."));
     const { reponerEn } = await import("@/lib/ayuda");
     const x = await reponerEn(c, { numero: q.num, negocio: null, texto: m, actorId: s.id, por: "admin" });
     if (!x.ok) return no(x.msg.es);

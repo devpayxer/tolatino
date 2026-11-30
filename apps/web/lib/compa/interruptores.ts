@@ -3,6 +3,9 @@ import { auditar, type Staff } from "../admin";
 import { db, tx } from "../db";
 import { ENTORNO } from "../entorno";
 import type { Canal, Uso } from "./modelo";
+import { esSuNegocio } from "../su-persona";
+import { idioma } from "../idioma";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 
 /* 7c · Los interruptores de El Compa (fase7-compa.md §3 «Tope e interruptores»; MD L1706; guardián compaInterruptores). ÚNICO lugar que los
    lee o los cambia:
@@ -96,11 +99,15 @@ export async function pausarEn(s: Staff, x: { scope: "city" | "business"; donde:
   if (m.length < 3) return { ok: false, msg: "Escribe el motivo: queda en el historial." };
   if (x.uso && !NIVELES.includes(x.uso)) return { ok: false, msg: "Ese nivel no existe." };
   const donde = String(x.donde ?? "").trim().toLowerCase().slice(0, 80);
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   return tx(async (c): Promise<Res> => {
     const d = x.scope === "city"
       ? (await c.query<{ id: string; nombre: string }>(`select id, name as nombre from cities where id = $1`, [donde])).rows[0]
       : (await c.query<{ id: string; nombre: string }>(`select id, name as nombre from businesses where (id = $1 or lower(name) = $1) and status <> 'merged' order by (id = $1) desc limit 1`, [donde])).rows[0];
     if (!d) return { ok: false, msg: x.scope === "city" ? "Esa ciudad no existe." : "Ese negocio no existe (escribe su id o su nombre exacto)." };
+    // 30 nov (0260 · revisión de Fable, M1) · Ni pausar El Compa en su propio negocio (la ruta de al lado de «Apagar El Compa aquí»). Guardián equipoNoActuaSobreSuNegocio.
+    const neg = x.scope === "business" ? d.id : null;
+    if (await esSuNegocio(c, s.id, neg)) return { ok: false, msg: E2("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") };
     const ya = await c.query(`select 1 from compa_pauses where scope = $1 and coalesce(city_id, business_id) = $2 and coalesce(use, '*') = coalesce($3, '*') and lifted_at is null`, [x.scope, d.id, x.uso]);
     if (ya.rowCount) return { ok: false, msg: "Ya está en pausa ahí." };
     await c.query(`insert into compa_pauses (scope, city_id, business_id, use, reason, paused_by) values ($1, $2, $3, $4, $5, $6)`,
@@ -114,11 +121,14 @@ export async function levantarPausa(s: Staff, id: string, motivo: string): Promi
   const m = limpiar(motivo);
   if (m.length < 3) return { ok: false, msg: "Escribe el motivo: queda en el historial." };
   if (!/^\d{1,12}$/.test(String(id ?? ""))) return { ok: false, msg: "Esa pausa no existe." };
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   return tx(async (c): Promise<Res> => {
-    const p = (await c.query<{ scope: string; donde: string; city_id: string | null; nombre: string }>(
-      `select p.scope, coalesce(p.city_id, p.business_id) as donde, p.city_id, coalesce(ci.name, b.name, '') as nombre
+    const p = (await c.query<{ scope: string; donde: string; city_id: string | null; nombre: string; negocio: string | null }>(
+      `select p.scope, coalesce(p.city_id, p.business_id) as donde, p.city_id, p.business_id as negocio, coalesce(ci.name, b.name, '') as nombre
          from compa_pauses p left join cities ci on ci.id = p.city_id left join businesses b on b.id = p.business_id where p.id = $1 and p.lifted_at is null for update of p`, [id])).rows[0];
     if (!p) return { ok: false, msg: "Esa pausa ya se levantó." };
+    // 30 nov (0260 · revisión de Fable, M1) · Ni levantar la pausa de El Compa en su propio negocio. Guardián equipoNoActuaSobreSuNegocio.
+    if (await esSuNegocio(c, s.id, p.negocio)) return { ok: false, msg: E2("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") };
     await c.query(`update compa_pauses set lifted_at = now(), lifted_by = $2, lift_reason = $3 where id = $1`, [id, s.id, m]);
     await auditar(c, { actor: s.id, action: "compa.levantar", targetKind: p.scope === "city" ? "city" : "business", targetId: p.donde, city: p.city_id,
       before: { [`El Compa en ${p.nombre}`]: "en pausa" }, after: { [`El Compa en ${p.nombre}`]: "encendido" }, reason: m });
@@ -143,10 +153,13 @@ export async function hiloApagado(hilo: string | number): Promise<boolean> {
 export async function apagarEnHilo(s: Staff, hilo: string | number, encender: boolean, motivo: string): Promise<Res> {
   const m = limpiar(motivo);
   if (m.length < 3) return { ok: false, msg: "Escribe el motivo: queda en el historial." };
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   return tx(async (c): Promise<Res> => {
-    const t = (await c.query<{ id: string; off: boolean; city: string | null; negocio: string }>(
-      `select t.id::text, t.compa_off_at is not null as off, t.city_id as city, b.name as negocio from chat_threads t join businesses b on b.id = t.business_id where t.id = $1 for update of t`, [Number(hilo) || 0])).rows[0];
+    const t = (await c.query<{ id: string; off: boolean; city: string | null; negocio: string; bid: string }>(
+      `select t.id::text, t.compa_off_at is not null as off, t.city_id as city, b.name as negocio, b.id as bid from chat_threads t join businesses b on b.id = t.business_id where t.id = $1 for update of t`, [Number(hilo) || 0])).rows[0];
     if (!t) return { ok: false, msg: "Esa conversación no existe." };
+    // 30 nov (0260 · revisión de Fable, M4) · Ni apagar o encender El Compa en una conversación de su propio negocio. Guardián equipoNoActuaSobreSuNegocio.
+    if (await esSuNegocio(c, s.id, t.bid)) return { ok: false, msg: E2("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") };
     if (t.off === !encender) return { ok: false, msg: encender ? "El Compa ya contesta en esta conversación." : "El Compa ya está apagado en esta conversación." };
     await c.query(encender ? `update chat_threads set compa_off_at = null, compa_off_by = null, compa_off_reason = null, compa_pending_until = null where id = $1`
       : `update chat_threads set compa_off_at = now(), compa_off_by = $2, compa_off_reason = $3, compa_pending_until = null where id = $1`, encender ? [t.id] : [t.id, s.id, m]);

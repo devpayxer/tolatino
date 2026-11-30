@@ -13,6 +13,9 @@ import { canalEncendido, disponible } from "./interruptores";
 import type { Lang } from "./modelo";
 import { TAPADO, tapar } from "./tapar";
 import { alTope } from "./tope";
+import { esSuNegocio } from "../su-persona";
+import { idioma } from "../idioma";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 
 /* 7h · El Compa por WhatsApp y SMS (fase7-compa.md §3 «Canales WhatsApp y SMS» y §4 7h; guardianes canalConFirma, compaTapaSecretos,
    compaAccionConfirmada). La ruta /api/compa/entrada/[proveedor] ya verificó la FIRMA del proveedor antes de leer nada; aquí:
@@ -396,9 +399,12 @@ export async function agregarNumero(s: Staff, x: { canal: string; proveedor: str
   const num = String(x.numero ?? "").trim(), dir = canal === "sms" || prov === "sim" ? normalizarTelefono(num) : /^\d{6,20}$/.test(num) ? num : null;
   if (!dir) return { ok: false, msg: canal === "sms" || prov === "sim" ? "Escribe un teléfono de EE. UU. (10 dígitos)." : "Escribe el phone_number_id de Meta (solo números)." };
   const negId = String(x.negocio ?? "").trim().toLowerCase().slice(0, 80);
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   return tx(async (c): Promise<Res> => {
     const b = negId ? (await c.query<{ id: string; nombre: string; ciudad: string }>(`select id, name as nombre, city_id as ciudad from businesses where (id = $1 or lower(name) = $1) and status = 'active' order by (id = $1) desc limit 1`, [negId])).rows[0] : null;
     if (negId && !b) return { ok: false, msg: "Ese negocio no existe (escribe su id o su nombre exacto)." };
+    // 30 nov (0260 · revisión de Fable, M4) · Ni conectar un número a su propio negocio. Guardián equipoNoActuaSobreSuNegocio.
+    if (await esSuNegocio(c, s.id, b?.id)) return { ok: false, msg: E2("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") };
     if ((await c.query(`select 1 from compa_channel_numbers where address = $1 and status = 'active'`, [dir])).rowCount) return { ok: false, msg: "Ese número ya está conectado." };
     const id = (await c.query<{ id: string }>(`insert into compa_channel_numbers (channel, provider, address, business_id, city_id, reason, added_by) values ($1, $2, $3, $4, $5, $6, $7) returning id::text`,
       [canal, prov, dir, b?.id ?? null, b?.ciudad ?? "hzl", m, s.id])).rows[0]!.id;
@@ -411,9 +417,12 @@ export async function retirarNumero(s: Staff, id: string, motivo: string): Promi
   const m = limpiar(motivo);
   if (m.length < 3) return { ok: false, msg: "Escribe el motivo: queda en el historial." };
   if (!/^\d{1,12}$/.test(String(id ?? ""))) return { ok: false, msg: "Ese número no existe." };
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   return tx(async (c): Promise<Res> => {
-    const n = (await c.query<{ address: string; channel: string; city: string }>(`select address, channel, city_id as city from compa_channel_numbers where id = $1 and status = 'active' for update`, [id])).rows[0];
+    const n = (await c.query<{ address: string; channel: string; city: string; negocio: string | null }>(`select address, channel, city_id as city, business_id as negocio from compa_channel_numbers where id = $1 and status = 'active' for update`, [id])).rows[0];
     if (!n) return { ok: false, msg: "Ese número ya se retiró." };
+    // 30 nov (0260 · revisión de Fable, M4) · Ni retirar el número de su propio negocio. Guardián equipoNoActuaSobreSuNegocio.
+    if (await esSuNegocio(c, s.id, n.negocio)) return { ok: false, msg: E2("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") };
     await c.query(`update compa_channel_numbers set status = 'retired', retired_at = now(), retired_by = $2, retire_reason = $3 where id = $1`, [id, s.id, m]);
     await auditar(c, { actor: s.id, action: "compa.numero_retirar", targetKind: "compa_number", targetId: id, city: n.city,
       before: { [`El Compa · número de ${n.channel === "whatsapp" ? "WhatsApp" : "SMS"}`]: n.address }, after: { [`El Compa · número de ${n.channel === "whatsapp" ? "WhatsApp" : "SMS"}`]: "retirado" }, reason: m });
