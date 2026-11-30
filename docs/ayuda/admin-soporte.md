@@ -35,18 +35,32 @@ Audiencia: equipo. Tema: equipo._
    «Devolver» y un aviso arriba lo explica.
 5. **Ligar a una operación** (1234, C-…, H-…) de esa persona o de su negocio; **Unir a otro caso** (mismo dueño); **Reabrir** un resuelto;
    **Ocultar un mensaje** que trae datos que no se guardan.
-6. **Macros:** nueva, editar, apagar o encender (con motivo; queda en la auditoría). Solo texto: sin etiquetas y sin otra llave que {nombre}.
-7. **Sugerir respuesta con El Compa** (en «A la persona»): sale la nota «EL COMPA · {resumen} Siguiente paso: …» y el borrador en RESPUESTA.
+6. **Un caso tuyo lo atiende otra persona del equipo.** Es tuyo si lo abrió tu cuenta (o una que To'Latino juntó con la tuya), si la operación
+   ligada es tuya, o si es de un negocio tuyo: el del panel desde el que se abrió, el de la operación ligada o el de la ayuda ligada (eres su
+   dueño o estás en su equipo con algo del panel en tus manos). En ese caso no lo tomas, no respondes, no dejas notas, no lo resuelves, no lo pasas
+   a Finanzas, no lo unes, no lo ligas, no ocultas sus mensajes ni lo reabres: la ficha sale con el candado («Este caso es tuyo (…): lo atiende otra
+   persona del equipo. No lo tomas, ni respondes, ni lo resuelves.» o «Este caso es de un negocio tuyo (…)») y sin esos botones; en la lista sale
+   con el candado y «TUYO», y un aviso arriba lo dice. **Tomar el siguiente caso** lo salta. Si ya lo tenías asignado (de antes, o el negocio es
+   tuyo desde hace poco), la ficha lo dice y trae **Soltar**: vuelve a la cola sin asignar (el estado, la prioridad y el plazo no cambian). Es lo
+   único que haces con él.
+7. **Macros:** nueva, editar, apagar o encender (con motivo; queda en la auditoría). Solo texto: sin etiquetas y sin otra llave que {nombre}.
+8. **Sugerir respuesta con El Compa** (en «A la persona»): sale la nota «EL COMPA · {resumen} Siguiente paso: …» y el borrador en RESPUESTA.
    Revísalo, cámbialo y **Enviar**. **Otro borrador con El Compa** pide uno nuevo (el anterior queda descartado). Si eliges una macro, reemplaza
    el borrador. Si la nota dice «(sin IA: borrador de reglas)», el borrador es uno fijo (la IA no contestó a tiempo o lo que dijo no pasó las
    reglas): complétalo tú.
-8. **En una ayuda escalada** (Colas › Ayuda con pedidos y citas): **Sugerir respuesta con El Compa** → la nota y el BORRADOR; **Resolver con un
+9. **En una ayuda escalada** (Colas › Ayuda con pedidos y citas): **Sugerir respuesta con El Compa** → la nota y el BORRADOR; **Resolver con un
    mensaje** abre con el borrador ya escrito. Complétalo con lo que decidiste y **Resolver**.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
 | Un caso de un negocio tuyo (lo abrió desde su panel, o el pedido es de tu negocio; eres su dueño, estás en su equipo con algo del panel en tus manos (pedidos, menú, mensajes, página, pagos, eventos o reparto), o lo es una cuenta que To'Latino juntó con la tuya) | Sin «Resolver y devolver», con el candado: «Ese dinero es de un negocio tuyo (…): lo decide otra persona del equipo.» |
+| Un caso tuyo (lo abrió tu cuenta o una que se juntó con la tuya, o la operación ligada es tuya) | Ni tomar, responder, la nota, resolver, pasar, unir, ligar, ocultar ni reabrir: «Este caso es tuyo (lo abrió tu cuenta o una que se juntó con la tuya, o la operación ligada es tuya): lo atiende otra persona del equipo.» No se guarda nada. |
+| Un caso de un negocio tuyo (el del panel, el de la operación o el de la ayuda ligada) | Lo mismo: «Este caso es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo atiende otra persona del equipo.» |
+| Ligar un caso a una operación (o una ayuda) tuya o de un negocio tuyo | No se liga: «Esa operación (o esa ayuda) es tuya o de un negocio tuyo (…): el caso lo liga otra persona del equipo.» (ligarlo lo haría tuyo). |
+| Tenías asignado un caso tuyo | La ficha dice «Lo tienes asignado, pero no lo atiendes tú: suéltalo para que lo tome otra persona del equipo.» y trae **Soltar**. |
+| «Soltar» un caso que no tienes tú | «Ese caso no lo tienes asignado tú.»: no cambia nada. |
+| **Tomar el siguiente caso** y los más urgentes son tuyos | Los salta y te da el siguiente que no es tuyo; si no hay otro, «No hay casos sin asignar.» |
 | Soporte devuelve más de su tope | «Tu rol devuelve hasta $50 por caso…»: no se llama a la pasarela. Pásalo a Finanzas o a un Admin. |
 | Se pide devolver más de lo cobrado | «Puedes devolver hasta $…»: no se mueve nada ni queda nada anotado. |
 | Resolver y devolver: Stripe no contesta | La devolución queda en camino y el caso sigue abierto. Cuando termina (sola, en unos minutos), el caso se cierra solo: la persona ve tu respuesta y «Te devolvimos», una vez. No la repitas. |
@@ -68,6 +82,9 @@ Audiencia: equipo. Tema: equipo._
   Abiertos).
 - **¿La persona ve quién le respondió?** Ve tu nombre de pila y «To'Latino».
 - **¿Se borra algo?** No: los mensajes solo se agregan (el texto se oculta con motivo), los casos cambian de estado y las macros se apagan.
+- **¿Por qué no puedo contestar un caso de mi propio negocio?** Para que nadie del equipo decida lo suyo: lo atiende otra persona del equipo, como
+  en Colas, Transacciones y Negocio 360°. Lo de tu negocio lo ves y lo atiendes en tu panel. Quien solo sale en la página del negocio (sin nada del
+  panel) no cuenta.
 - **¿Qué ve la IA del copiloto?** Lo que tú ves en la ficha de ese caso, tapado: el tema, la conversación, la operación y lo pagado en la app como
   salen en la ficha, el tope de tu rol para devolver, las macros y las notas internas (marcadas: nunca van al borrador). Nunca el teléfono, el
   correo, la tarjeta, contraseñas ni ids. Usa el modelo mayor (Claude Sonnet) y cuenta en el tope de El Compa.
@@ -115,18 +132,32 @@ que To'Latino juntó con la tuya, o el pedido es tuyo) sale sin botones: la resu
    operations show no «Refund» and a notice at the top explains why.
 5. **Link to an operation** (1234, C-…, H-…) of that person or their business; **Merge into another case** (same owner); **Reopen** a resolved
    one; **Hide a message** that carries data that is not kept.
-6. **Macros:** new, edit, turn off or on (with a reason; it goes in the audit log). Text only: no tags and no key other than {name}.
-7. **Suggest a reply with El Compa** (in "To the person"): the note "EL COMPA · {summary} Next step: …" appears and the draft in REPLY.
+6. **Another team member handles a case of yours.** It's yours if your account (or one To'Latino merged with yours) opened it, if the linked
+   transaction is yours, or if it's about a business of yours: the one whose dashboard it was opened from, the linked transaction's or the linked
+   help request's (you're its owner or on its team with part of the dashboard in your hands). Then you don't take it, reply, leave notes, resolve it,
+   escalate it to Finance, merge it, link it, hide its messages or reopen it: the case view shows the lock («This case is yours (…): another team
+   member handles it. You don’t take it, reply or resolve it.» or «This case is about a business of yours (…)») and none of those buttons; in the
+   list it shows with the lock and «YOURS», and a notice at the top says so. **Take the next case** skips it. If it was already assigned to you
+   (from before, or the business became yours recently), the case view says so and offers **Release**: it goes back to the queue unassigned (the
+   status, priority and deadline don't change). That's the only thing you do with it.
+7. **Macros:** new, edit, turn off or on (with a reason; it goes in the audit log). Text only: no tags and no key other than {name}.
+8. **Suggest a reply with El Compa** (in "To the person"): the note "EL COMPA · {summary} Next step: …" appears and the draft in REPLY.
    Review it, change it and **Send**. **Another draft with El Compa** asks for a new one (the previous one is discarded). If you pick a macro, it
    replaces the draft. If the note says "(no AI: rules draft)", the draft is a fixed one (the AI did not answer in time or what it said did not
    pass the rules): complete it yourself.
-8. **In an escalated help request** (Queues › Order and booking help): **Suggest a reply with El Compa** → the note and the DRAFT; **Resolve with
+9. **In an escalated help request** (Queues › Order and booking help): **Suggest a reply with El Compa** → the note and the DRAFT; **Resolve with
    a message** opens with the draft already written. Complete it with what you decided and **Resolve**.
 
 ### What happens in each case
 | Case | What happens |
 |---|---|
 | A case of a business of yours (opened from its dashboard, or the order is your business's; you're its owner, you're on its team with part of the dashboard in your hands (orders, menu, messages, page, payouts, events or delivery), or an account To'Latino merged with yours is) | No «Resolve and refund», with the lock: «That money belongs to a business of yours (…): another team member decides it.» |
+| A case of yours (your account or one merged with yours opened it, or the linked transaction is yours) | No taking, replying, notes, resolving, escalating, merging, linking, hiding or reopening: «This case is yours (your account or one merged with yours opened it, or the linked transaction is yours): another team member handles it.» Nothing is saved. |
+| A case about a business of yours (the dashboard's, the linked transaction's or the linked help request's) | The same: «This case is about a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member handles it.» |
+| Linking a case to a transaction (or help request) of yours or of a business of yours | It isn't linked: «That transaction (or help request) is yours or about a business of yours (…): another team member links the case.» (linking it would make it yours). |
+| A case of yours was assigned to you | The case view says «It’s assigned to you, but you don’t handle it: release it so another team member takes it.» and offers **Release**. |
+| «Release» a case that isn't assigned to you | «That case isn’t assigned to you.»: nothing changes. |
+| **Take the next case** and the most urgent ones are yours | It skips them and gives you the next one that isn't yours; if there's none, "No unassigned cases." |
 | Support refunds more than its cap | "Your role refunds up to $50 per case…": the payment gateway is not called. Pass it to Finance or an Admin. |
 | A refund larger than what was charged is requested | "You can refund up to $…": nothing moves and nothing is recorded. |
 | Resolve and refund: Stripe does not answer | The refund stays on its way and the case stays open. When it finishes (by itself, in a few minutes), the case closes by itself: the person sees your reply and «We refunded you», once. Do not repeat it. |
@@ -148,6 +179,9 @@ que To'Latino juntó con la tuya, o el pedido es tuyo) sale sin botones: la resu
   of Open).
 - **Does the person see who replied?** They see your first name and "To'Latino".
 - **Is anything deleted?** No: messages are only added (the text is hidden with a reason), cases change status and macros are turned off.
+- **Why can't I answer a case about my own business?** So no one on the team decides their own matters: another team member handles it, as in
+  Queues, Transactions and Business 360°. Your business's matters you see and handle in your dashboard. Someone who only appears on the business
+  page (with nothing from the dashboard) doesn't count.
 - **What does the copilot's AI see?** What you see in that case's view, covered: the topic, the conversation, the operation and what was paid in
   the app as they appear in the view, your role's refund cap, the macros and the internal notes (marked: they never go into the draft). Never the
   phone, email, card, passwords or ids. It uses the larger model (Claude Sonnet) and counts toward El Compa's cap.

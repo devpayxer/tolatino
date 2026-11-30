@@ -23,7 +23,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const plazo = caso && caso.equipo ? await plazoDicho(caso.due, null) : null;
   // 7g · «Sugerir respuesta con El Compa» solo si quien mira puede responder, el caso sigue abierto y el copiloto está (nivel, canal, ciudad,
   // negocio, tope). Lectura barata y siempre con .catch: apagado, al tope o con un error, la ficha es la de siempre.
-  const copiloto = caso && caso.status !== "resolved" && caso.status !== "merged" && s.puede("sop", "ver") && s.puede("sop", "editar")
+  const copiloto = caso && caso.status !== "resolved" && caso.status !== "merged" && !caso.suyoP && !caso.suyoN && s.puede("sop", "ver") && s.puede("sop", "editar")
     ? await import("@/lib/compa/copiloto").then((m) => m.copilotoDisponible({ ciudad: caso.ciudad, negocio: caso.negocio?.id ?? null })).catch(() => false) : false;
   return <SoporteAdmin tab={tab} filas={lista.filas} sig={lista.sig} kpis={k} caso={caso} plazo={plazo} macros={macros} q={sp.q ?? ""} f={sp.f ?? null} tema={tema}
     horario={horarioEquipo(h, true)} casoPedido={sp.caso ?? null} copiloto={copiloto} correos={correos}

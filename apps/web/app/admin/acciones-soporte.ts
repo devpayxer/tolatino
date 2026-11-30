@@ -14,6 +14,8 @@ const listo = (r: R) => { if (r.ok) { revalidatePath("/admin/soporte"); revalida
 
 export async function sopTomar(numero: string): Promise<R> { const s = await staff(); if (!s) return SIN(); return listo(await S.tomar(s, String(numero ?? ""))); }
 export async function sopTomarSiguiente(): Promise<R> { const s = await staff(); if (!s) return SIN(); return listo(await S.tomarSiguienteSop(s)); }
+// 30 nov («Fusión 0260: lo que queda», (2)) · «Soltar» lo que tiene asignado (lo único que se hace con un caso suyo). Guardián equipoNoActuaSobreSuNegocio.
+export async function sopSoltar(numero: string): Promise<R> { const s = await staff(); if (!s) return SIN(); return listo(await S.soltar(s, String(numero ?? ""))); }
 export async function sopResponder(numero: string, texto: string, macro?: string | null, borrador?: string | null): Promise<R> {
   const s = await staff(); if (!s) return SIN();
   return listo(await S.responder(s, String(numero ?? ""), String(texto ?? ""), macro ? String(macro) : null, borrador ? String(borrador) : null));

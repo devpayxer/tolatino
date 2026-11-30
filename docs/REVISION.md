@@ -6902,3 +6902,15 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   archivo), no se pone: sería destacar tu negocio en la página de la categoría. Dice «Esa foto es de un negocio tuyo (…): la portada de una categoría la
   pone otra persona del equipo.» (ES/EN) y no guarda nada. **La alternativa:** dejarlo, con el motivo en la auditoría (no hay enlace al negocio desde la
   portada). **Qué mirar:** nada nuevo en pantalla (el formulario es el mismo; la respuesta es ese mensaje). Ayuda al día (ES/EN): admin-catalogo.
+- **DECISIÓN TOMADA (lo más seguro y reversible) · Soporte de lo tuyo: lo atiende otra persona del equipo (30 nov, hecho por Opus):** hasta hoy alguien
+  del equipo ya no podía devolverse dinero desde un caso de Soporte suyo o de su negocio, pero sí atenderlo: tomarlo, responderle a la persona, dejar
+  notas, resolverlo, pasarlo a Finanzas, unirlo, ligarlo, ocultar sus mensajes o reabrirlo. Quedaba por decidir si se cerraba igual. Elegí cerrarlo
+  como lo demás: un caso es tuyo si lo abrió tu cuenta (o una que To'Latino juntó con la tuya), si la operación ligada es tuya, o si es de un negocio
+  tuyo (el del panel desde el que se abrió, el de la operación ligada o el de la ayuda ligada), y lo atiende otra persona del equipo. La ficha sale con
+  el candado («Este caso es tuyo (…): lo atiende otra persona del equipo. No lo tomas, ni respondes, ni lo resuelves.», o «Este caso es de un negocio
+  tuyo (…)») y sin ningún botón; en la lista sale con el candado y «TUYO», y un aviso arriba lo dice; «Tomar el siguiente caso» lo salta. Tampoco ligas
+  un caso a una operación (o una ayuda) tuya o de tu negocio: lo haría tuyo. Si ya lo tenías asignado, la ficha lo dice y trae «Soltar» (vuelve a la
+  cola sin asignar; nada más cambia). El servidor lo rechaza en cada acción con su mensaje y no guarda nada. Todo en español e inglés. **La
+  alternativa:** dejar que cada uno atienda su propio caso cuando no hay dinero de por medio (solo la devolución cerrada), con el motivo en la
+  auditoría. **Qué mirar (teléfono y computadora):** las capturas eq9b2-soporte-negocio, eq9b2-soporte-soltar y eq9b2-soporte-lista, en 390 y 1360.
+  Solo pasa con alguien del equipo que tiene un caso propio o de su negocio. Ayuda al día (ES/EN): admin-soporte.

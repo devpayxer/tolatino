@@ -4645,6 +4645,22 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       `alrevesEquipoNegocio` 264 casos en 112 s (antes 176 en 74 s); `pruebas/reparto*.json` no se tocó: se corrige con su primera corrida del CI._
       (2) **Soporte sin dinero** sobre su persona o su negocio (responder, resolver, reabrir, ligar, unir, ocultar
       un mensaje: `soporte-equipo.ts`; «Resolver y devolver» ya está cerrado): queda abierto (en SIN_NEGOCIO con su motivo); decidir si se cierra igual.
+      _hecho (30 nov, Opus): se cierra igual (la DECISIÓN TOMADA de REVISION «Soporte de lo tuyo»). `soporte-equipo.ts › abrirAjeno` (su persona: quien lo
+      abrió o la clienta de la operación ligada, con `esSuPersona`; un negocio suyo: el del panel, el de la operación o el de la ayuda ligada, con
+      `esSuNegocio`; las partes, leídas de la base en un solo lugar, `PARTES_SOP`/`CUENTAS_SOP`/`NEGOCIOS_SOP`) antes de tomar, responder, la nota,
+      resolver, pasar a Finanzas, unir (los dos casos), reabrir, ligar y ocultar un mensaje; `ligar` mira también lo que se liga (su clienta y su
+      negocio); «Tomar el siguiente caso» salta lo suyo; `soltar` (nuevo, `sopSoltar`) deja sin asignar lo que tiene a su nombre, y nada más. La
+      pantalla: la ficha sin ninguna acción, con su candado ES/EN y «Soltar» si lo tenía; la lista con el candado y «TUYO» por fila (`sus_cuentas` y
+      `susNegocios` una vez por página) y el aviso arriba. Guardián: las acciones de Soporte salen de SIN_NEGOCIO (quedan solo las macros) a CAMINOS;
+      SITIOS (abrirAjeno, ligar); las partes en un solo lugar, abrirAjeno antes de escribir en cada acción y abrir() a secas solo en abrirAjeno,
+      «Resolver y devolver» y soltar; «Tomar el siguiente caso»; soltar; 3 filas de PANTALLAS. Al revés: sus filas de SITIOS y PANTALLAS (leídas del
+      guardián), la regla de ligar después de escribir y 16 casos más. `equipo9b2`: el servidor (cada acción, ligar, «Tomar el siguiente caso»,
+      «Soltar», en inglés) y la pantalla a 390 y 1360 con el control de Karla (capturas eq9b2-soporte-negocio, -soporte-soltar, -soporte-lista).
+      Queda: «Tomar el siguiente caso» de Soporte filtra en la consulta con `sus_cuentas` y `sus_negocios` (la misma regla, leída una vez) en vez de
+      preguntar caso por caso. «Resolver y devolver» sigue con su propia regla (quien abrió el caso; el negocio del caso o el del pedido): en un caso
+      cuya ayuda ligada es de un negocio suyo y cuyo pedido es de otro (ligado antes que la ayuda), la pantalla no ofrece el botón y el servidor sí
+      dejaría devolver. Medido aquí con el corredor (los dos carriles a la vez): `equipo9b2` 117 comprobaciones en 46 s (antes 89 en 28 s) y
+      `alrevesEquipoNegocio` 334 casos en 190 s (antes 264 en 112 s); `pruebas/reparto*.json` no se tocó: se corrige con su primera corrida del CI._
       (3) **Dos `esSuNegocio`**: el de `lib/comunidad.ts` (un vecino no se recomienda: dueña o cualquier miembro activo, la misma cuenta) y el del
       equipo (`lib/su-persona.ts`: con panel, toda la persona). Decidir si la Comunidad usa la misma regla (y el mismo nombre no confunde: el guardián
       salta su declaración). (4) **`mensajeAlDueno`**: su regla de la persona del dueño queda en el código por si acaso, pero ya no se alcanza (Negocio
