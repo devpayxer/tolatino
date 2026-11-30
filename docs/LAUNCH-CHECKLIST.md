@@ -4580,7 +4580,7 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       confirmar); solo el cliente que confirma en ese mismo instante deja `offsession_unapplied` para el equipo, como antes. Guardianes
       `tresDSecureEnTodos` (bloque 0245) y `cobroFueraAnotadoAntes`; al revés `alreves9n4`, `alrevesDineroDiceLoQuePaso`, `alreves9tdinero`; din9t4 (9),
       con dos transacciones en los dos sentidos.
-- [ ] **→ 9b** · **Fotos 0259: lo que dejó la tercera revisión de Fable (30 nov, de efc63cf; sube sin esto, todo del lado prudente):** (1) el «último
+- [x] **→ 9b** · **Fotos 0259: lo que dejó la tercera revisión de Fable (30 nov, de efc63cf; sube sin esto, todo del lado prudente):** (1) el «último
       veredicto» por contenido (`ultimoVeredicto`, `fotos-revision-copia.ts:59-63`) toma el de `id` más alto entre todas las fotos con ese sha256 sin mirar
       la capa: si una persona aprobó la foto A y otra cuenta sube el mismo contenido (foto C) que la capa 1 rechaza, restaurar A da «oculta»; aplicar la
       precedencia de `memoriaDe` (`fotos-decision.ts:118-129`, persona manda) a los veredictos por sha y dejar «el último a secas» solo para los de la propia
@@ -4588,6 +4588,32 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       viene de una fila purgada o de otra foto con el mismo contenido: un resultado «rechazada» con su texto ES/EN («ese contenido fue rechazado u ocultado;
       pídele al negocio otra foto»). (3) `copiaRevisionBajoCandado` no caza `update media set status = $n` con «visible» en una variable: prohibir
       `set status = $n` en `media` fuera de `VISIBLE_EN`.
+      _hecho (30 nov, Opus):_ sin migración (no se tomó la 0260). (1) `ultimoVeredicto` pasa a `bloqueo` (`fotos-revision-copia.ts`): lo último a secas
+      solo para los veredictos de la foto misma (por sus filas, también las purgadas por `media_deletions`); por contenido, la precedencia de `memoriaDe`:
+      lo último que decidió una PERSONA manda (rechazar u ocultar bloquea; publicar deja sin efecto los rechazos de los modelos), y sin persona cualquier
+      rechazo de la capa 1 o 2; además, lo que la capa 3 tiene oculto AHORA en otra foto con ese contenido (su «ocultar» sin veredicto después en esa foto)
+      bloquea aunque una persona lo aprobara. Una consulta, cada parte por su índice y sin tope de filas. `sacarCopiaRevision` solo saca la copia que
+      nadie ve por un bloqueo definitivo (no por el de la capa 3, que se decide después): la copia de A ya no sale cuando la capa 1 rechaza la de otra
+      cuenta. (2) `prepararVuelta`/`devolverQuitada` devuelven «rechazada» cuando lo bloquea lo decidido (fila purgada u otra foto con ese contenido);
+      «oculta» queda para una fila viva de esta foto, que sí tiene su caso. El porqué va por `textoVuelta(v, E2)` (cada par fijo con E2: los tres salen al
+      catálogo `cms-cadenas-e2.json` y se editan en el Super Admin; adiós a `TEXTO_VUELTA`, una tabla `{ es, en }` elegida por idioma): Negocios 360° ›
+      Restaurar foto con `dosIdiomas` y la apelación con su `E2`. Ayuda ES/EN al día (`admin-negocios.md`, `admin-fotos-revision-automatica.md`).
+      (3) `copiaRevisionBajoCandado` lee ENTERO lo que una actualización de `media` pone en `status` (`estadoQuePone`, también con alias `update media m
+      set` y dentro de un `case … end`, dos formas que tampoco veía): «visible» en cualquier forma, o un estado por parámetro o interpolado (`set status =
+      $n`, `'${…}'`, `coalesce($n, status)`), solo en `VISIBLE_EN`; ningún código de hoy cae. Al revés: alrevesCopiaRevision (88 casos, 20 nuevos; 7 de antes al día).
+      Prueba revcopia9b, caso N (y L, K): A aprobada por una persona + C (otra cuenta) rechazada por la capa 1 → la copia de A se guarda y A vuelve; con
+      otra foto del mismo contenido oculta por la capa 3, «rechazada» hasta que la segunda opinión la publica; el contenido que rechazó una persona →
+      «rechazada», con su texto ES/EN y en pantalla (Negocios 360°). Antes del arreglo: 7 rojas de esas.
+      _hecho (30 nov, Opus; cuarta revisión de Fable, de 86d197b, menores):_ (1) `bloqueo` lee lo propio con `media_id = any($1 || array(select … from
+      media_deletions …))` y lo del contenido UNA vez (`with v as materialized`, por sha256) sin `order by id desc limit 1` ni `exists` sobre `photo_reviews`.
+      Medido con EXPLAIN (ANALYZE) en la base local con 524 200 veredictos de otras fotos: antes, foto sin veredictos 153 ms (`photo_reviews_pkey` hacia
+      atrás, 524 200 filas descartadas) y con un contenido de 20 000 veredictos sin persona 208 ms (lo propio y «persona» por la llave hacia atrás, «modelo»
+      la tabla entera); después 0,17 ms y 8,3 ms (solo los 20 000 de ese contenido, por `photo_reviews_contenido_idx`). Guardián `purgaYFusionConIndice`
+      (al revés: alreves9bpurga, 5 casos nuevos). (2) «c3» mira el estado de la fila reportada (en revisión con la marca de la capa 3), no la falta de un
+      veredicto después: la apelación levantada de una copia anotaba su «publicar» en la copia y el contenido quedaba bloqueado para siempre. (3) La copia
+      de revisión solo sale por lo decidido de la foto MISMA («propia»). (4) `estadoQuePone` caza `set "status" = $n` y el `do update set` de un
+      `insert into media … on conflict`. (5) Con la capa 3, «Esa foto está en revisión: inténtalo cuando se decida.» (`en_revision`; cadena nueva; ayuda
+      al día). revcopia9b, N3 y N2 (copia que se guarda): antes, 5 rojas.
 - [x] **→ 9q** · **Cobros 0245: lo que dejó la revisión de Fable (29 nov, de a6998cf; sube sin esto):** (2) si el proceso se corta entre crear la verificación y mandar su aviso (`verificacionNueva`), el aviso `plan_verify`/`renta_verify_tarde` tarda hasta 15 min (la primera pasada del barrido excluye la intención con verificación viva y la segunda la toma a los 15 min sin mirar): que la segunda pasada tome también las que no tienen evento `verify_requested` aunque estén dentro de los 15 min. Notas para decidir: el cliente que dejó la tarjeta equivocada en el plan queda hasta 12 h sin poder cambiarla (la hoja no tiene «no lo voy a confirmar»; al vencer cuenta un fallo): ¿dejarle rechazar la verificación?; el tope de 100 miradas por vuelta da ~1 500 verificaciones por ciclo de 15 min (con más, cada una se mira menos seguido; confirmar y vencer no dependen de esa mirada); el plan cuyo negocio no tiene cuenta de cobro sigue contando como «tu banco rechazó» (¿fallo del cliente o texto propio?). Hecho en la misma revisión: el cierre en el acto del cobro del mes al cancelar, pausar o saltar va con `catch` (la persona no ve un error si falla; el barrido lo retoma).
       _hecho (29 nov, Opus): esta línea quedó abierta por una unión; lo hizo 61f4aba (+ ffcd97e) y está cerrado en su gemela «[x] Cobros 0245: lo que dejó
       la revisión de Fable», más abajo (la segunda pasada de `barrerCobrosFuera` toma, sin esperar `MIRAR_BANCO_MIN` y con su tanda dentro del tope, la

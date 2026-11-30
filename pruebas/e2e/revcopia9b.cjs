@@ -22,10 +22,18 @@
 //   L · (revisión de Fable de 377d59e, 1) la foto rechazada se purga con la cuenta de quien la subió (deja de nombrar su copia): su copia quitada por el
 //       equipo no repone el contenido rechazado (lo último que se decidió de esa foto manda), y esa copia de revisión sale (la purga y el barrido);
 //   M · (2) restaurar con el id de una foto que quitó su dueño, o de otro negocio: «no_esta» y nada se escribe en el almacén;
+//   N · (tercera revisión de Fable, de efc63cf, 1 y 2) lo decidido de OTRA foto con el mismo contenido, con la precedencia de memoriaDe: una persona aprobó A
+//       y la capa 1 rechaza después la copia que sube otra cuenta (C): A vuelve y su copia de revisión se guarda (antes, «oculta» y la copia salía); mientras la
+//       capa 3 tiene oculta por reportes otra foto con ese contenido, no vuelve («en_revision», cuarta revisión: temporal) y vuelve cuando la segunda
+//       opinión la publica; lo que una PERSONA rechazó no vuelve por otra foto con ese contenido: «rechazada», con su porqué en español y en inglés (antes,
+//       «oculta» y su texto mandaba a Medios marcados o a la apelación, que no existen para esa foto), y la copia de revisión de esa otra foto se guarda
+//       (cuarta revisión, 3: lo de OTRA foto se puede levantar); (cuarta revisión, 2) la capa 3 oculta la reportada y su copia, y una persona levanta la
+//       apelación de la COPIA: antes, el «ocultar» de la reportada sin veredicto después sobre ella bloqueaba ese contenido para siempre;
 //   H · (M3) moverAPrivada (F3) lee una retenida; antes de su update una persona la publica: antes la movía con lo viejo y borraba n/ (la foto publicada
 //       sin ningún archivo); ahora vuelve a leer la fila bajo candado y no toca nada;
 //   K · Negocios 360° › Restaurar foto, la acción de verdad en el navegador (servidor de la corrida, 1360): una quitada sin su archivo no vuelve y lo dice
-//       («La foto ya no está en el almacén…»); con su archivo, vuelve.
+//       («La foto ya no está en el almacén…»); una con el contenido que una persona rechazó, tampoco («Ese contenido fue rechazado u ocultado…»); con su
+//       archivo, vuelve.
 // Uso: node pruebas/e2e/revcopia9b.cjs (DATABASE_URL y la llave de Garage de $PRUEBAS_SECRETOS, como las demás; el servidor de la corrida solo para K).
 // Guardián copiaRevisionBajoCandado; al revés: alrevesCopiaRevision.
 const ENT = require('../lib/entorno.cjs');
@@ -66,6 +74,7 @@ const REGLAS = { foto1: { on: true, p: { duda_pct: 60, rechazo_pct: 85 } }, foto
 const PUBLICAR = { estado: 'respuesta', json: { veredicto: 'publicar', motivo: '' }, modelo: 'simulador', costo: 0, tokens: { entrada: 0, salida: 0 }, ms: 1 };
 const RECHAZAR = { ...PUBLICAR, json: { veredicto: 'rechazar', motivo: 'desnudez' } };
 let SEGUNDA = PUBLICAR;   // lo que dice la segunda opinión de mentira en cada caso
+let DESNUDEZ = 0.01;      // lo que dice la capa 1 de mentira (0.99: la rechaza)
 const FD = cargar('apps/web/lib/fotos-decision.ts');
 const COPIA = 'apps/web/lib/fotos-revision-copia.ts', hayCopia = fs.existsSync(path.join(ENT.RAIZ, COPIA));
 const proceso = () => {
@@ -76,7 +85,7 @@ const proceso = () => {
   const FR = cargar('apps/web/lib/fotos-revision.ts', {
     './avisos': { avisar: async () => true }, './db': D, './fotos-privadas': FP, './fotos-variantes': V, './fotos-decision': FD, './medios': W,
     './fotos-segunda-opinion': { segundaOpinion: async () => SEGUNDA }, './moderacion': { reglasMod: async () => REGLAS },
-    './moderacion-img': { revisarImagen: async () => ({ desnudez: 0.01 }) }, ...(FC ? { './fotos-revision-copia': FC } : {}),
+    './moderacion-img': { revisarImagen: async () => ({ desnudez: DESNUDEZ }) }, ...(FC ? { './fotos-revision-copia': FC } : {}),
   });
   return { D, FR, FC, FP };
 };
@@ -89,19 +98,22 @@ const jpg = (semilla) => {
   for (let i = 0; i < b.length; i++) { x = (x * 1103515245 + 12345) & 0x7fffffff; b[i] = 60 + ((x >> 16) % 140); }
   return sharp(b, { raw: { width: w, height: h, channels: 3 } }).jpeg({ quality: 85 }).toBuffer();
 };
+const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const creadas = [], llaves = new Set();
+let RECH = null;   // N2 · el contenido que una persona rechazó (K lo usa en el navegador)
 let U0 = null, REP = [];
 const persona = async (nombre) => (await q1(
   `insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test, created_at) values ($1, now(), $2, 'Revcopia', 'hzl', true, now() - interval '30 days') returning id::text`,
   [`+1${telefonoLibre('570555', null)}`, nombre])).id;
-/** Una foto retenida por la revisión (capa 2, no segura): su maestra SOLO en la llave privada, como la deja guardarNoPublicada. */
+/** Una foto retenida por la revisión (capa 2, no segura): su maestra SOLO en la llave privada, como la deja guardarNoPublicada. `datos`: el mismo contenido
+ *  que otra (otra cuenta que sube la misma imagen); `de`: quien la sube. */
 const retenida = async (o = {}) => {
-  const id = crypto.randomUUID(), datos = await jpg(crypto.randomInt(1, 1e9)), K = `privado/rev/${id}.jpg`, privada = !!o.privada;
+  const id = crypto.randomUUID(), datos = o.datos ?? await jpg(crypto.randomInt(1, 1e9)), K = `privado/rev/${id}.jpg`, privada = !!o.privada;
   const url = privada ? `/api/medios/privada/${id}` : `/medios/n/${id}.jpg`, N = privada ? `privado/o/${id}.jpg` : `n/${id}.jpg`;
   await MR.guardarObjeto(K, datos, 'image/jpeg'); llaves.add(K); llaves.add(N);
   await q(`insert into media (id, owner_kind, owner_id, url, w, h, uploaded_by, status, bytes, sha256, rev_at, rev_capa, rev_motivo, rev_nota, rev_llave, rev_intentos, rev_siguiente, private, rev_sin_c2)
            values ($1, 'user', $2::text, $3, 400, 300, $2::uuid, 'review', $4, $5, now(), 'c2', 'no_segura', 'En revisión antes de publicarse.', $6, 0, now(), $7, $7)`,
-    [id, U0, url, datos.length, crypto.createHash('sha256').update(datos).digest('hex'), K, privada]);
+    [id, o.de ?? U0, url, datos.length, sha(datos), K, privada]);
   creadas.push(id);
   return { id, K, N, url, datos, bytes: datos.length };
 };
@@ -274,8 +286,8 @@ const dice = (e) => `fila ${e.fila.status}${e.fila.rev_llave ? ' con su copia pr
         console.log('L · La foto rechazada se purga con la cuenta de quien la subió; su copia quitada por el equipo apela');
         await q(`update media set status = 'removed', url = 'borrada', rev_llave = null, purged_at = now() where id = $1`, [x.id]);
         const vL = await vuelta(y);
-        ok(vL === 'oculta' && (await estadoDe(y)) === 'removed' && (await MR.tamanoObjeto(x.N)) === null && (await MR.tamanoObjeto(x.K)) === x.bytes,
-          `L: la copia quitada de una foto rechazada y purgada no repone el contenido rechazado desde la copia de revisión («${vL}»: lo último que se decidió de esa foto es rechazarla)`);
+        ok(vL === 'rechazada' && (await estadoDe(y)) === 'removed' && (await MR.tamanoObjeto(x.N)) === null && (await MR.tamanoObjeto(x.K)) === x.bytes,
+          `L: la copia quitada de una foto rechazada y purgada no repone el contenido rechazado desde la copia de revisión («${vL}»: lo último que se decidió de esa foto es rechazarla; ya no hay fila oculta que decidir en Medios marcados)`);
         const sL = await P1.FC.sacarCopiaRevision(x.id);
         ok(sL === 'sacada' && (await MR.tamanoObjeto(x.K)) === null, `L: la copia de revisión del contenido rechazado que ninguna fila nombra sale (lo que hacen la purga y el barrido: «${sL}»)`);
 
@@ -290,7 +302,8 @@ const dice = (e) => `fila ${e.fila.status}${e.fila.rev_llave ? ' con su copia pr
         await quitarOtraVez(w); await MR.borrarObjeto(z.N); await MR.borrarObjeto(z.K);
         const v4 = await vuelta(w);
         ok(v4 === 'sin_maestra' && (await estadoDe(w)) === 'removed' && (await MR.tamanoObjeto(z.N)) === null, `J: sin maestra ni copia, no vuelve: «La foto ya no está en el almacén…» («${v4}»)`);
-        ok(/^La foto ya no está en el almacén: pídele al negocio que la vuelva a subir\.$/.test(P1.FC.TEXTO_VUELTA.sin_maestra.es) && /^The photo is no longer in storage/.test(P1.FC.TEXTO_VUELTA.sin_maestra.en),
+        const TV = P1.FC.textoVuelta, ES = (a) => a, EN = (a, b) => b;
+        ok(!!TV && /^La foto ya no está en el almacén: pídele al negocio que la vuelva a subir\.$/.test(TV('sin_maestra', ES)) && /^The photo is no longer in storage/.test(TV('sin_maestra', EN)),
           'el porqué, en español y en inglés');
 
         // ── M ── (revisión de Fable de 377d59e, 2) el id de una foto que no se puede devolver así no escribe nada en el almacén
@@ -310,6 +323,86 @@ const dice = (e) => `fila ${e.fila.status}${e.fila.rev_llave ? ' con su copia pr
         const vG2 = await vuelta(w2, 'sabor-dominicano');
         ok(vG === 'no_esta' && nG === null && eG === 'removed' && vG2 === 'repuesta' && (await estadoDe(w2)) === 'visible',
           `M: con el id de una quitada de otro negocio, «${vG}» y su archivo no se repone; desde su negocio, «${vG2}»`);
+
+        // ── N ── (tercera revisión de Fable, de efc63cf, 1 y 2) lo decidido de otra foto con el mismo contenido (sha256), con la precedencia de memoriaDe
+        console.log('N · Otra foto con el mismo contenido: una persona manda sobre los modelos; lo que rechazó una persona, o lo que la capa 3 tiene oculto ahora, no vuelve');
+        const STAFF = await persona('Equipo'), U1 = await persona('OtraCuenta');
+        const porPersona = (id, accion) => P1.D.tx((c) => P1.FR.decidirFotoPorPersona(c, id, STAFF, accion, 'revcopia9b'));
+        const ultimo = (id) => q1(`select capa, decision from photo_reviews where media_id = $1 order by id desc limit 1`, [id]);
+        // N1 · A, retenida, la aprueba una persona; el equipo la quita; otra cuenta sube el mismo contenido (C) y la capa 1 lo rechaza.
+        const A = await retenida();
+        const pA = await porPersona(A.id, 'lifted');
+        await P1.FR.despuesDePersona(A.id);
+        await quitarOtraVez(A.id);
+        await MR.guardarObjeto(A.K, A.datos, 'image/jpeg');   // su copia de revisión, guardada por si se restaura
+        DESNUDEZ = 0.99;
+        let C1, rC1;
+        try { C1 = await retenida({ datos: A.datos, de: U1 }); rC1 = await conTope(P1.FR.revisarRetenida(C1.id), 20_000, 'la capa 1'); } finally { DESNUDEZ = 0.01; }
+        const uA = await ultimo(A.id), uC = await ultimo(C1.id);
+        ok(pA && uA.capa === 'persona' && uA.decision === 'publicar' && rC1 === 'rechazada' && uC.capa === 'c1' && uC.decision === 'rechazar',
+          `N1: A la aprobó una persona (${uA.capa} ${uA.decision}) y la capa 1 rechaza después el mismo contenido que sube otra cuenta (${rC1}: ${uC.capa} ${uC.decision})`);
+        const sA = await P1.FC.sacarCopiaRevision(A.id);
+        ok(sA === 'sin_publicar' && (await MR.tamanoObjeto(A.K)) === A.bytes,
+          `N1: la copia de revisión de A, quitada por el equipo, se guarda por si se restaura: el rechazo de un modelo a otra foto no manda sobre lo que aprobó una persona («${sA}»)`);
+        const vA = await vuelta(A.id);
+        ok((vA === 'lista' || vA === 'repuesta') && (await estadoDe(A.id)) === 'visible' && (await MR.tamanoObjeto(A.N)) === A.bytes,
+          `N1: restaurar A, aprobada por una persona, la devuelve aunque la capa 1 rechazó después el mismo contenido de otra cuenta («${vA}»)`);
+        // N1 · La capa 3 oculta por reportes otra foto con ese contenido (E): mientras se revisa, A no vuelve; cuando la segunda opinión la publica, sí.
+        await quitarOtraVez(A.id);
+        const E = await retenida({ datos: A.datos, de: U1 });
+        const rE = await conTope(P1.FR.revisarRetenida(E.id), 20_000, 'publicar');
+        await reportes(E.id);
+        const r3E = await conTope(P2.FR.revisarReportes(E.id), 20_000, 'la capa 3');
+        const vA3 = await vuelta(A.id);
+        ok(rE === 'publicada' && r3E === 'oculta' && vA3 === 'en_revision' && (await estadoDe(A.id)) === 'removed',
+          `N1: mientras la capa 3 tiene oculta por reportes otra foto con el mismo contenido, A no vuelve aunque la aprobó una persona («${rE}», «${r3E}» → «${vA3}»)`);
+        SEGUNDA = PUBLICAR;
+        const r2E = await conTope(P1.FR.revisarRetenida(E.id, RC2), 20_000, 'la segunda opinión');
+        const vA4 = await vuelta(A.id);
+        ok(r2E === 'publicada' && (vA4 === 'lista' || vA4 === 'repuesta') && (await estadoDe(A.id)) === 'visible',
+          `N1: cuando la segunda opinión revisa esa foto y la publica, A vuelve («${r2E}» → «${vA4}»)`);
+        // N3 · (cuarta revisión de Fable, de 86d197b, 2) La capa 3 oculta X (la reportada) y su copia P; una persona levanta la apelación de la COPIA:
+        // aVisible publica las dos, pero anota «publicar» con el id de P. El «ocultar» de X ya no tiene un veredicto después sobre X: se mira su fila.
+        await quitarOtraVez(A.id);
+        const X = await retenida({ datos: A.datos, de: U1 });
+        const rX = await conTope(P1.FR.revisarRetenida(X.id), 20_000, 'publicar');
+        const PC = crypto.randomUUID(); creadas.push(PC);
+        await q(`insert into media (id, owner_kind, owner_id, url, w, h, uploaded_by, status, bytes, sha256) values ($1, 'post', '999999999', $2, 400, 300, $3::uuid, 'visible', $4, $5)`,
+          [PC, X.url, U1, X.bytes, sha(A.datos)]);
+        await reportes(X.id);
+        const r3X = await conTope(P2.FR.revisarReportes(X.id), 20_000, 'la capa 3');
+        const eP = await q1(`select status, rev_capa from media where id = $1`, [PC]);
+        const vA5 = await vuelta(A.id);
+        const pP = await porPersona(PC, 'lifted');
+        const eX = await q1(`select status from media where id = $1`, [X.id]), uX = await ultimo(X.id), uP = await ultimo(PC);
+        const vA6 = await vuelta(A.id);
+        ok(rX === 'publicada' && r3X === 'oculta' && eP.status === 'review' && eP.rev_capa === 'c3' && vA5 === 'en_revision',
+          `N3: la capa 3 oculta la reportada (X) y su copia (P): mientras, A no vuelve («${vA5}»)`);
+        ok(pP && eX.status === 'visible' && uX.capa === 'c3' && uX.decision === 'ocultar' && uP.capa === 'persona' && uP.decision === 'publicar' && (vA6 === 'lista' || vA6 === 'repuesta') && (await estadoDe(A.id)) === 'visible',
+          `N3: una persona levanta la apelación de la COPIA y las dos vuelven (X ${eX.status}; su último veredicto sigue siendo ${uX.capa} ${uX.decision}, el «publicar» quedó en P): A vuelve, ya no queda bloqueada para siempre («${vA6}»)`);
+        // N2 · Una persona rechaza el contenido de B (apelación que se mantiene). D, otra foto de un negocio con ese contenido, quitada por el equipo, no vuelve.
+        const B = await retenida();
+        const pB = await porPersona(B.id, 'upheld');
+        const uB = await ultimo(B.id);
+        const D = crypto.randomUUID(); creadas.push(D); llaves.add(`n/${D}.jpg`);
+        await MR.guardarObjeto(`n/${D}.jpg`, B.datos, 'image/jpeg');
+        await q(`insert into media (id, owner_kind, owner_id, url, w, h, uploaded_by, status, bytes, sha256, removed_reason, removed_at) values ($1, 'business', 'sabor-dominicano', $2, 400, 300, $3::uuid, 'removed', $4, $5, 'admin', now())`,
+          [D, `/medios/n/${D}.jpg`, U1, B.datos.length, sha(B.datos)]);
+        const vD = await vuelta(D, 'sabor-dominicano');
+        ok(pB && uB.capa === 'persona' && uB.decision === 'rechazar' && vD === 'rechazada' && (await estadoDe(D)) === 'removed',
+          `N2: el contenido que una PERSONA rechazó (en otra foto, ${uB.capa} ${uB.decision}) no vuelve por otra foto suya quitada por el equipo: «${vD}» (no «oculta»: esa foto no tiene caso en Medios marcados ni apelación)`);
+        // (cuarta revisión, 3) Lo que una persona decidió de OTRA foto se puede levantar después (su apelación): la copia de revisión de D se guarda.
+        llaves.add(`privado/rev/${D}.jpg`);
+        await MR.guardarObjeto(`privado/rev/${D}.jpg`, B.datos, 'image/jpeg');
+        const sD = await P1.FC.sacarCopiaRevision(D);
+        ok(sD === 'sin_publicar' && (await MR.tamanoObjeto(`privado/rev/${D}.jpg`)) === B.datos.length,
+          `N2: la copia de revisión de una foto cuyo contenido rechazó una persona en OTRA foto se guarda: solo lo decidido de la foto misma la saca («${sD}»)`);
+        RECH = B;
+        const TR = P1.FC.textoVuelta;
+        ok(!!TR && TR('rechazada', ES) === 'Ese contenido fue rechazado u ocultado: pídele al negocio otra foto.' && TR('rechazada', EN) === 'That content was rejected or hidden: ask the business for another photo.',
+          `N2: el porqué de «rechazada», en español y en inglés (${TR ? `«${TR('rechazada', ES)}» / «${TR('rechazada', EN)}»` : 'sin textoVuelta'})`);
+        ok(!!TR && TR('en_revision', ES) === 'Esa foto está en revisión: inténtalo cuando se decida.' && TR('en_revision', EN) === 'That photo is under review: try again once it is decided.',
+          `N3: el porqué de «en_revision», en español y en inglés (${TR ? `«${TR('en_revision', ES)}» / «${TR('en_revision', EN)}»` : 'sin textoVuelta'})`);
       }
     }
 
@@ -342,12 +435,18 @@ const dice = (e) => `fila ${e.fila.status}${e.fila.rev_llave ? ' con su copia pr
       const { chromium } = require('playwright');
       const { entrarComo, equipo } = require('../lib/negocio-nuevo.cjs');
       const BIZ = 'sabor-dominicano', nota = `revcopia9b ${crypto.randomBytes(3).toString('hex')}`, datos = await jpg(crypto.randomInt(1, 1e9));
-      const sinArchivo = crypto.randomUUID(), conArchivo = crypto.randomUUID();
-      creadas.push(sinArchivo, conArchivo); llaves.add(`n/${sinArchivo}.jpg`); llaves.add(`n/${conArchivo}.jpg`);
+      const sinArchivo = crypto.randomUUID(), conArchivo = crypto.randomUUID(), rechazado = crypto.randomUUID();
+      creadas.push(sinArchivo, conArchivo, rechazado); llaves.add(`n/${sinArchivo}.jpg`); llaves.add(`n/${conArchivo}.jpg`); llaves.add(`n/${rechazado}.jpg`);
       await MR.guardarObjeto(`n/${conArchivo}.jpg`, datos, 'image/jpeg');
       for (const [id, n] of [[sinArchivo, `${nota} A`], [conArchivo, `${nota} B`]])
         await q(`insert into media (id, owner_kind, owner_id, url, w, h, status, removed_reason, removed_note, removed_at, sort, bytes) values ($1, 'business', $2, $3, 400, 300, 'removed', 'admin', $4, now(), 99, $5)`,
           [id, BIZ, `/medios/n/${id}.jpg`, n, datos.length]);
+      // N2 en el navegador: una foto del negocio con el contenido que una persona rechazó (en otra foto), con su archivo.
+      if (RECH) {
+        await MR.guardarObjeto(`n/${rechazado}.jpg`, RECH.datos, 'image/jpeg');
+        await q(`insert into media (id, owner_kind, owner_id, url, w, h, status, removed_reason, removed_note, removed_at, sort, bytes, sha256) values ($1, 'business', $2, $3, 400, 300, 'removed', 'admin', $4, now(), 99, $5, $6)`,
+          [rechazado, BIZ, `/medios/n/${rechazado}.jpg`, `${nota} C`, RECH.datos.length, sha(RECH.datos)]);
+      }
       equipo('5705550188');
       const b = await chromium.launch();
       try {
@@ -364,6 +463,13 @@ const dice = (e) => `fila ${e.fila.status}${e.fila.rev_llave ? ' con su copia pr
         const dijo = await p.getByText('La foto ya no está en el almacén: pídele al negocio que la vuelva a subir.', { exact: true }).first().waitFor({ timeout: 15_000 }).then(() => true, () => false);
         const fa = await q1(`select status from media where id = $1`, [sinArchivo]);
         ok(dijo && fa.status === 'removed', `K: sin su archivo en el almacén, «Restaurar» no la devuelve y lo dice en pantalla (fila ${fa.status})`);
+        if (!RECH) ok(false, 'K: sin el contenido rechazado por una persona (N2 no corrió)');
+        else {
+          await restaurar(`${nota} C`);
+          const dijoC = await p.getByText('Ese contenido fue rechazado u ocultado: pídele al negocio otra foto.', { exact: true }).first().waitFor({ timeout: 15_000 }).then(() => true, () => false);
+          const fc = await q1(`select status from media where id = $1`, [rechazado]);
+          ok(dijoC && fc.status === 'removed', `K: con el contenido que una persona rechazó, «Restaurar» no la devuelve y lo dice en pantalla: «Ese contenido fue rechazado u ocultado…» (fila ${fc.status})`);
+        }
         await restaurar(`${nota} B`);
         let fb = null; for (let i = 0; i < 40 && fb?.status !== 'visible'; i++) { fb = await q1(`select status from media where id = $1`, [conArchivo]); if (fb.status !== 'visible') await dormir(250); }
         ok(fb.status === 'visible' && (await MR.tamanoObjeto(`n/${conArchivo}.jpg`)) === datos.length, `K: con su archivo, vuelve a verse (fila ${fb.status})`);

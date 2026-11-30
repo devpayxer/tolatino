@@ -14217,7 +14217,13 @@ const guardianes = {
      sin ser del mapa: purge_runs por persona (el barrido, cada minuto; Usuarios 360°), compa_drafts por conversación (compa_purgar_conversaciones),
      las traducciones por (target_kind, target_id) y las fotos de sus publicaciones por (owner_kind, owner_id) —estas dos con «= any (array(…))»: un
      «in (select …)» dentro de un «or» es un subplan con hash y NO entra en el índice (leía todas las traducciones de cada tipo)—. Se lee de las
-     migraciones, sin base (indicesMigraciones; sus casos, en archivoPorPersonaConIndice). Al revés: alreves9bpurga. */
+     migraciones, sin base (indicesMigraciones; sus casos, en archivoPorPersonaConIndice). Al revés: alreves9bpurga.
+     30 nov (cuarta revisión de Fable, de 86d197b, 1) · Lo mismo en lo que lee lo decidido de una foto con filas purgadas (lib/fotos-revision-copia.ts ›
+     bloqueo, al restaurar y al sacar una copia de revisión): lo propio con «media_id = any (ids || array(select … from media_deletions …))» (con el «or» y
+     el «in (select …)», el plan recorría photo_reviews entera hacia atrás por la llave: 524 200 veredictos, 153 ms para una foto sin veredictos); lo del
+     contenido UNA vez, materializado, por sha256 (sin «order by id desc limit 1» ni «exists» sobre photo_reviews: con un contenido que mucha gente sube,
+     la llave hacia atrás o la tabla entera, 208 ms); la fila reportada por su llave. Sus índices: photo_reviews (media_id, id), (sha256, id), y
+     media_deletions (url). */
   purgaYFusionConIndice() {
     const G = "purgaYFusionConIndice", P = "apps/web/lib/datos/purgar.ts", F = "apps/web/lib/datos/fusionar.ts", DM = "packages/db/migrations", MJ = "packages/db/mapa-de-datos.json";
     for (const f of [P, F]) if (!existsSync(f)) return falla(G, f, 0, "falta la purga o la fusión de cuentas");
@@ -14242,6 +14248,18 @@ const guardianes = {
       if (/\bor\b/i.test(s)) falla(G, P, p.slice(0, m.index).split("\n").length, `una consulta de la purga con «or» lee con «in (select …)» («${s.replace(/\s+/g, " ").slice(1, 90)}…»): dentro de un «or» eso es un subplan con hash y no entra en el índice; «= any (array(select …))»`);
     }
     if (/\bin \(select\b/i.test(dp)) falla(G, DM, 0, "datos_purga_pendiente lee con «in (select …)» dentro de un «or» (traducciones, fotos): no entra en el índice; «= any (array(select …))»");
+    // 30 nov · Lo decidido de una foto con filas purgadas (fotos-revision-copia.ts › bloqueo): la misma forma, y lo del contenido una vez, por su índice.
+    const FRC = "apps/web/lib/fotos-revision-copia.ts", frc = existsSync(FRC) ? sinComent(FRC) : "";
+    for (const m of frc.matchAll(/\bin \((?:select\b|\$\{)/gi)) {
+      const s = frc.slice(frc.lastIndexOf("`", m.index), frc.indexOf("`", m.index));
+      if (/\bor\b/i.test(s)) falla(G, FRC, frc.slice(0, m.index).split("\n").length, `una consulta de lo decidido de una foto con «or» lee con «in (select …)» («${s.replace(/\s+/g, " ").slice(1, 90)}…»): dentro de un «or» eso es un subplan y no entra en el índice (photo_reviews entera hacia atrás por la llave); «= any (ids || array(select …))»`);
+    }
+    const bqi = (frc.match(/\nconst bloqueo = async [\s\S]*?\n\};/) ?? [""])[0], bqs = (bqi.match(/`[^`]*`/) ?? [""])[0];
+    if (!bqi.includes("where media_id = any($1::uuid[] || array(select d.media_id from media_deletions d where d.url = $3 and d.media_id is not null))")
+      || !/`with v as materialized \(\s*select id, media_id, capa, decision from photo_reviews\s+where sha256 = any\(\$2::text\[\]\)/.test(bqi)
+      || (bqs.match(/\bsha256\b/g) ?? []).length !== 1 || (bqs.match(/\bfrom photo_reviews\b/g) ?? []).length !== 2 || !/from media m where m\.id = v\.media_id\)/.test(bqs))
+      falla(G, FRC, 0, "bloqueo lee lo propio con «media_id = any ($1 || array(select … from media_deletions …))» (photo_reviews_foto_idx) y lo del contenido UNA vez, materializado, por sha256 (photo_reviews_contenido_idx): sin «order by id desc limit 1» ni «exists» sobre photo_reviews por sha256, que con un contenido que mucha gente sube recorren la tabla; la fila reportada, por su llave");
+
     for (const [que, t, re] of [["las traducciones", pc, /t\.target_kind = 'com_post' and t\.target_id = any \(array\(select p\.id from com_posts p where p\.author_user_id = \$1::uuid\)\)/],
       ["las fotos de sus publicaciones", pc, /owner_kind = 'com_post' and owner_id = any \(array\(select p\.id::text from com_posts p where p\.author_user_id = \$1::uuid\)\)/],
       ["las fotos que salen del almacén", ff, /x\.owner_kind = 'com_post' and x\.owner_id = any \(array\(select p\.id::text from com_posts p where p\.author_user_id = \$1::uuid\)\)/]])
@@ -14256,6 +14274,11 @@ const guardianes = {
       if (!usa(f.tabla, f.columna)) falla(G, DM, 0, `${f.tabla}.${f.columna} (${[purga && `purga: ${f.accion}`, fusion && "fusión: mover"].filter(Boolean).join(" · ")}): ningún índice btree empieza por ${f.columna} sin «where» (o con «where ${f.columna} is not null»): cada cuenta purgada o fusionada recorre la tabla entera; uno nuevo en una migración, por (${f.columna})`);
     }
     if (vistas.size < 80) falla(G, MJ, 0, `esperaba al menos 80 columnas del mapa que la purga o la fusión leen; vi ${vistas.size}: ¿se leyó bien el mapa?`);
+    const prx = idx.get("photo_reviews") ?? [];
+    if (!prx.some((i) => i.metodo === "btree" && i.pred === null && i.cols[0] === "media_id" && i.cols[1] === "id")
+      || !prx.some((i) => i.metodo === "btree" && i.cols[0] === "sha256" && i.cols[1] === "id" && (i.pred === null || i.pred === "sha256 is not null"))
+      || !(idx.get("media_deletions") ?? []).some((i) => i.metodo === "btree" && i.pred === null && i.cols[0] === "url"))
+      falla(G, DM, 0, "photo_reviews (media_id, id) y (sha256, id), y media_deletions (url): lo decidido de una foto (bloqueo) los lee al restaurar y al sacar una copia de revisión");
     if (!usa("purge_runs", "user_id", (i) => i.pred === null)) falla(G, DM, 0, "purge_runs: ningún índice btree por user_id sin «where» (el de «where ok» no sirve): el barrido de la purga y Usuarios 360° recorren las corridas por la fecha");
     if (!usa("compa_drafts", "conversation_id")) falla(G, DM, 0, "compa_drafts: ningún índice por conversation_id: compa_purgar_conversaciones (la purga de una cuenta) recorre los borradores");
     if (!(idx.get("ugc_translations") ?? []).some((i) => i.metodo === "btree" && i.pred === null && i.cols[0] === "target_kind" && i.cols[1] === "target_id")) falla(G, DM, 0, "ugc_translations: ningún índice por (target_kind, target_id) sin «where»: la purga recorre las traducciones");
@@ -15070,8 +15093,16 @@ const guardianes = {
      (1) lib/fotos-revision-copia.ts: la llave, el candado de la copia (de transacción, uno por foto), sirveLoPublico (solo la visible y la que espera la
          moderación de la Comunidad necesitan el archivo público), sacarCopiaRevision (candado SIN esperar antes de mirar nada; no saca la que una fila viva
          nombra; con una fila viva, solo con la maestra publicada entera: tamaño y ETag; `sinFilaViva` solo pasa por alto eso cuando ya no queda ninguna
-         fila viva) y prepararVuelta (con el candado, «oculta» si otra fila está oculta o rechazada por la revisión; la maestra o vuelve de la copia o
-         «sin_maestra»); ahí solo sacarCopiaRevision borra y solo prepararVuelta escribe (la maestra, desde la copia, con sus variantes);
+         fila viva) y prepararVuelta (con el candado, «oculta» si otra fila está oculta o rechazada por la revisión; «rechazada» si lo decidido la bloquea;
+         la maestra o vuelve de la copia o «sin_maestra»); ahí solo sacarCopiaRevision borra y solo prepararVuelta escribe (la maestra, desde la copia, con
+         sus variantes). 30 nov (tercera revisión de Fable, de efc63cf, 1 y 2) · lo decidido (bloqueo): lo último a secas de la foto misma (sus filas, también
+         las purgadas); por su contenido, la precedencia de memoriaDe (lo último que decidió una PERSONA manda; sin persona, cualquier rechazo de un modelo); y
+         lo que la capa 3 tiene oculto AHORA en otra foto con ese contenido (por el estado de la fila reportada, no por la falta de un veredicto después
+         sobre ella: la apelación levantada de una copia anota su «publicar» con el id de la copia; cuarta revisión, de 86d197b, 2). Solo lo decidido de
+         la foto MISMA es definitivo para sacar la copia (cuarta revisión, 3); lo de la capa 3 se dice «en_revision» (temporal, 5). Antes valía el último
+         veredicto de cualquier foto con ese contenido sin mirar la capa: lo que aprobó una persona no se podía restaurar si la capa 1 rechazaba después la
+         copia de otra cuenta. Lo bloqueado por lo decidido es «rechazada» («Ese contenido fue rechazado u ocultado…»), no «oculta», que manda a Medios
+         marcados o a la apelación, que no existen para esa foto; los dos que devuelven usan textoVuelta (E2, al catálogo de cadenas);
      (2) la revisión (fotos-revision.ts): la capa 3 toma el candado de la copia lo primero, sus filas sin esperar y escribe la copia DENTRO de su
          transacción; solo guardarNoPublicada y la capa 3 nombran la llave de la copia (llaveRevision); solo ellas y aVisible escriben; despuesDePublicar y
          despuesDePersona sacan la copia por sacarCopiaRevision, sin `sinFilaViva`; quitarDeLoPublico saca lo público bajo el candado de sus filas (sin
@@ -15079,7 +15110,10 @@ const guardianes = {
      (3) en apps/web: cada archivo que nombra la copia de revisión (rev_llave, llaveRevision o privado/rev/) y borra o escribe en el almacén está en
          COPIA_EN con su porqué; nadie más la borra o la escribe de una vez ni nombra su candado; `sinFilaViva` solo en el barrido; fotosFuera solo desde la
          purga; toda vuelta de una quitada a visible pasa antes por prepararVuelta; toda copia de una fila (insert into media … select … from media) la
-         toma «for share» y solo si sigue visible; moverAPrivada vuelve a leer su fila bajo candado y no toca nada si cambió;
+         toma «for share» y solo si sigue visible; moverAPrivada vuelve a leer su fila bajo candado y no toca nada si cambió. Lo que una actualización de
+         media pone en status se lee entero (con alias, `update media m set`, y un `case … end`): «visible» en cualquier forma, o un estado por parámetro
+         (`set status = $n`, una interpolación: «visible» en una variable), solo en VISIBLE_EN (tercera revisión de Fable, de efc63cf, 3); también con la
+         columna entre comillas (`set "status" = $n`) y en un `insert into media … on conflict … do update set` (cuarta revisión, de 86d197b, 4);
      (4) el barrido de huérfanas: «viva» y sacarOculta con sirveLoPublico (una quitada sin rev_llave no retiene lo público de una oculta); la copia de
          revisión SOLO por sacarCopiaRevision, con sus motivos en la base (0259) y en Sistema › Salud;
      (5) las pruebas: revcopia9b (la carrera de verdad: dos procesos, puntos de espera, Garage) y huerf9b (el barrido). Al revés: alrevesCopiaRevision. */
@@ -15103,7 +15137,7 @@ const guardianes = {
       iFilas = sc.indexOf("const filas = await filasDeLaFoto(c, uuid), vivas = filas.filter((r) => !r.purgada);"), iUso = sc.indexOf('if (vivas.some((r) => r.rev_llave === llave)) return "en_uso";'),
       iSin = sc.indexOf("if (vivas.length || !o.sinFilaViva) {"),
       iPub = sc.indexOf('const pub = vivas.filter((r) => r.status === "visible" && (r.url === publica || r.url === privada));'), iSinPub = sc.indexOf("if (!pub.length) {"),
-      iVer = sc.indexOf('if (!rechazada(await ultimoVeredicto(c, uuid, filas))) return "sin_publicar";'),
+      iVer = sc.indexOf('if (!definitivo(await bloqueo(c, uuid, filas))) return "sin_publicar";'),
       iTam = sc.indexOf('if (!m || !m.bytes || m.bytes !== copia.bytes || !m.etag || m.etag !== copia.etag) return "sin_maestra";'), iBo = sc.indexOf("await borrarObjeto(llave);");
     if (iTx < 0 || iTry < iTx || sc.indexOf("c.query", iTx) !== iTry || /pg_advisory_xact_lock\(/.test(sc) || sc.indexOf("filasDeLaFoto(") < iTry)
       falla(G, C, 0, "sacarCopiaRevision toma el candado de la copia SIN esperar (pg_try_advisory_xact_lock) antes de mirar nada: si otro lo tiene (la capa 3 escribiéndola), «ocupada» y no toca nada");
@@ -15111,37 +15145,59 @@ const guardianes = {
       falla(G, C, 0, "sacarCopiaRevision no saca la copia que una fila viva nombra (rev_llave: una retenida, rechazada u oculta vive solo ahí), mirando sus filas con el candado tomado");
     if (iSin < iUso || iPub < iSin || iSinPub < iPub || iVer < iSinPub || iTam < iVer || iBo < iTam || !/const copia = await infoObjeto\(llave\);/.test(sc) || !/const m = await infoObjeto\(maestra\);/.test(sc)
       || (sc.match(/sinFilaViva/g) ?? []).length !== 2)
-      falla(G, C, 0, "sacarCopiaRevision saca la copia solo con la foto publicada y su maestra entera (el mismo tamaño y el mismo ETag; `sinFilaViva` solo cuando ya no queda ninguna fila viva), o si nadie la ve y lo último que se decidió de esa foto es rechazarla u ocultarla: si no, la copia es la única que queda o se guarda por si se restaura");
-    // El último veredicto de la foto: por sus filas (también las purgadas: su llave primaria y media_deletions por su url) y por su contenido.
-    if (!/const ultimoVeredicto = async \(c: Q, uuid: string, filas: FilaFoto\[\], otroSha: string \| null = null\)/.test(c) || !c.includes("where (media_id = any($1::uuid[]) or media_id in (select d.media_id from media_deletions d where d.url = $3 and d.media_id is not null) or sha256 = any($2::text[]))")
-      || !c.includes("and decision in ('publicar', 'rechazar', 'ocultar') order by id desc limit 1") || !c.includes('const rechazada = (d: string | null) => d === "rechazar" || d === "ocultar";'))
-      falla(G, C, 0, "ultimoVeredicto: lo último que se decidió de la foto por cualquiera de sus filas (también las purgadas) o por su contenido; rechazar u ocultar = no vuelve a servirse");
+      falla(G, C, 0, "sacarCopiaRevision saca la copia solo con la foto publicada y su maestra entera (el mismo tamaño y el mismo ETag; `sinFilaViva` solo cuando ya no queda ninguna fila viva), o si nadie la ve y lo último que se decidió de esa foto MISMA es rechazarla u ocultarla (definitivo: «propia»): si no, la copia es la única que queda o se guarda por si se restaura");
+    // Lo decidido de la foto (bloqueo): lo último a secas por sus filas (también las purgadas: su llave primaria y media_deletions por su url); por su
+    // contenido, la precedencia de memoriaDe (persona sobre modelos); y lo que la capa 3 tiene oculto ahora (el estado de la fila reportada). Cómo lee (sus
+    // índices), en purgaYFusionConIndice.
+    const bq = (c.match(/\nconst bloqueo = async \(c: Q, uuid: string, filas: FilaFoto\[\], otroSha: string \| null = null\): Promise<Bloqueo \| null> => \{[\s\S]*?\n\};/) ?? [""])[0];
+    const iPr = bq.indexOf('if (rechazada(r.propia)) return "propia";'), iPe = bq.indexOf('if (r.persona !== null) { if (rechazada(r.persona)) return "persona"; }'),
+      iMo = bq.indexOf('else if (r.modelo) return "modelo";'), iC3 = bq.indexOf('return r.c3 ? "c3" : null;');
+    if (!bq || !c.includes('type Bloqueo = "propia" | "persona" | "modelo" | "c3";')
+      || !bq.includes("where sha256 = any($2::text[]) and capa in ('persona', 'c1', 'c2', 'c3') and decision in ('publicar', 'rechazar', 'ocultar'))")
+      || !bq.includes("where media_id = any($1::uuid[] || array(select d.media_id from media_deletions d where d.url = $3 and d.media_id is not null))")
+      || !bq.includes("and decision in ('publicar', 'rechazar', 'ocultar') order by id desc limit 1) as propia,")
+      || !bq.includes("(select decision from v where capa = 'persona' order by id desc limit 1) as persona,")
+      || !bq.includes("exists (select 1 from v where capa in ('c1', 'c2') and decision = 'rechazar') as modelo,")
+      || !bq.includes("exists (select 1 from v where capa = 'c3' and decision = 'ocultar'\n                       and (select m.status = 'review' and m.rev_capa = 'c3' and m.rev_llave is not null and m.purged_at is null from media m where m.id = v.media_id)) as c3`")
+      || /\bp\.id > o\.id\b|\bnot exists\b/.test(bq)
+      || /\blimit\b/.test(bq.replace(/order by id desc limit 1\) as (?:propia|persona),/g, ""))
+      || iPr < 0 || iPe < iPr || iMo < iPe || iC3 < iMo
+      || !c.includes('const rechazada = (d: string | null) => d === "rechazar" || d === "ocultar";') || !c.includes('const definitivo = (b: Bloqueo | null) => b === "propia";')
+      || !c.includes('const porBloqueo = (b: Bloqueo): "rechazada" | "en_revision" => (b === "c3" ? "en_revision" : "rechazada");'))
+      falla(G, C, 0, "bloqueo: lo último a secas de la foto misma (por cualquiera de sus filas, también las purgadas); por su contenido, una persona manda sobre los modelos (lo último que decidió una persona; sin persona, cualquier rechazo de la capa 1 o 2); y la fila que reportaron sigue oculta AHORA por la capa 3 (su estado, no la falta de un veredicto después); solo «propia» es definitivo y la capa 3 es «en_revision»; sin tope de filas");
     const pv = cuerpoFn(c, "prepararVuelta"), iCv = pv.indexOf("await candadoCopia(c, uuid);"), iOc = pv.indexOf('if (filas.some((r) => !r.purgada && oculta(r))) return "oculta";'),
-      iV1 = pv.indexOf('if (rechazada(await ultimoVeredicto(c, uuid, filas))) return "oculta";'),
+      iV1 = pv.indexOf('const b1 = await bloqueo(c, uuid, filas);\n  if (b1) return porBloqueo(b1);'),
       iLi = pv.indexOf('if (m && m.bytes > 0) return "lista";'), iK = pv.indexOf('if (!k || !k.bytes) return "sin_maestra";'),
-      iV2 = pv.indexOf('if (rechazada(await ultimoVeredicto(c, uuid, filas, createHash("sha256").update(datos).digest("hex")))) return "oculta";'),
+      iV2 = pv.indexOf('const b2 = await bloqueo(c, uuid, filas, createHash("sha256").update(datos).digest("hex"));\n  if (b2) return porBloqueo(b2);'),
       iGv = pv.indexOf("await guardarObjeto(`n/${uuid}.jpg`, datos, \"image/jpeg\");");
     if (iCv < 0 || iOc < iCv || iV1 < iOc || iLi < iV1 || iK < iLi || iV2 < iK || iGv < iV2 || !/await guardarVariantes\(uuid, datos, null, \[\]\)/.test(pv)
       || !/\nasync function prepararVuelta\(c: Q, f: \{ id: string; url: string \}\): Promise<Vuelta> \{/.test(c) || (c.match(/\bprepararVuelta\(c, /g) ?? []).length !== 1)
-      falla(G, C, 0, "prepararVuelta (solo desde devolverQuitada, con la fila ya tomada): con el candado de la copia, «oculta» si otra fila está oculta o rechazada o si lo último que se decidió de la foto (por sus filas o por su contenido, también el de la copia) es rechazarla u ocultarla; si no está la maestra, vuelve de la copia (con sus variantes) o «sin_maestra»");
+      falla(G, C, 0, "prepararVuelta (solo desde devolverQuitada, con la fila ya tomada): con el candado de la copia, «oculta» si otra fila está oculta o rechazada; «rechazada» o «en_revision» si lo decidido de la foto o de su contenido (también el de la copia) la bloquea (bloqueo, porBloqueo); si no está la maestra, vuelve de la copia (con sus variantes) o «sin_maestra»");
     const dq = cuerpoFn(c, "devolverQuitada"), iSel = dq.indexOf("`select id::text, url from media where id = $1::uuid and status = 'removed' and removed_reason = 'admin' and purged_at is null"),
       iNeg = dq.indexOf("and ($2::text is null or (owner_kind = 'business' and owner_id = $2::text)) for update`"), iNo = dq.indexOf('if (!f) return "no_esta";'),
-      iPv = dq.indexOf("const v = await prepararVuelta(c, f);"), iGa = dq.indexOf('if (v === "oculta" || v === "sin_maestra") return v;'), iUv = dq.indexOf("update media set status = 'visible'");
+      iPv = dq.indexOf("const v = await prepararVuelta(c, f);"), iGa = dq.indexOf('if (v === "oculta" || v === "rechazada" || v === "en_revision" || v === "sin_maestra") return v;'), iUv = dq.indexOf("update media set status = 'visible'");
     if (iSel < 0 || iNeg < iSel || iNo < iNeg || iPv < iNo || iGa < iPv || iUv < iGa)
-      falla(G, C, 0, "devolverQuitada toma primero la fila con su predicado completo (quitada por el equipo, sin purgar, de ese negocio: for update) y solo entonces llama a prepararVuelta; «oculta» o «sin_maestra» no la devuelven");
+      falla(G, C, 0, "devolverQuitada toma primero la fila con su predicado completo (quitada por el equipo, sin purgar, de ese negocio: for update) y solo entonces llama a prepararVuelta; «oculta», «rechazada», «en_revision» o «sin_maestra» no la devuelven");
     if ((c.match(/\bborrarObjeto\(/g) ?? []).length !== 1 || (sc.match(/\bborrarObjeto\(/g) ?? []).length !== 1 || (c.match(/\bguardarObjeto\(/g) ?? []).length !== 1 || (pv.match(/\bguardarObjeto\(/g) ?? []).length !== 1)
       falla(G, C, 0, "en lib/fotos-revision-copia.ts solo sacarCopiaRevision borra y solo prepararVuelta escribe (la maestra, desde la copia)");
-    // Quienes devuelven una quitada: la lista cerrada, y cada uno usa lo que dice devolverQuitada (no la devuelve si «no_esta», «oculta» o «sin_maestra»).
+    // Quienes devuelven una quitada: la lista cerrada, y cada uno usa lo que dice devolverQuitada (no la devuelve si «no_esta», «oculta», «rechazada» o
+    // «sin_maestra») y dice el porqué con textoVuelta en el idioma de quien la devuelve (Negocios 360°, por dosIdiomas: lo editado en el Super Admin).
     const DEVUELVEN = {
-      "apps/web/app/admin/acciones-negocios.ts": ['const v = await devolverQuitada(c, { id: mediaId, negocio: b.id });', 'if (v === "no_esta") return "Esa foto no se puede restaurar.";', 'if (v === "oculta" || v === "sin_maestra") return TEXTO_VUELTA[v]['],
-      "apps/web/lib/apelaciones.ts": ['const v = await C.devolverQuitada(c, { id: a.tid, negocio: null });', 'if (v === "oculta" || v === "sin_maestra") return { err: E2(C.TEXTO_VUELTA[v].es, C.TEXTO_VUELTA[v].en) };'],
+      "apps/web/app/admin/acciones-negocios.ts": ['const v = await devolverQuitada(c, { id: mediaId, negocio: b.id });', 'if (v === "no_esta") return "Esa foto no se puede restaurar.";',
+        'if (v === "oculta" || v === "rechazada" || v === "en_revision" || v === "sin_maestra") {', 'E2 = (a: string, b: string) => dosIdiomas(!(lang === "en"), a, b);', 'return textoVuelta(v, E2);'],
+      "apps/web/lib/apelaciones.ts": ['const v = await C.devolverQuitada(c, { id: a.tid, negocio: null });', 'if (v === "oculta" || v === "rechazada" || v === "en_revision" || v === "sin_maestra") return { err: C.textoVuelta(v, E2) };'],
     };
     for (const [x, pasos] of Object.entries(DEVUELVEN)) {
       const t = existsSync(x) ? sinComent(x) : "", ix = pasos.map((k) => t.indexOf(k));
       if (ix.some((i) => i < 0) || ix.some((i, j) => j && i < ix[j - 1]) || (t.match(/\bdevolverQuitada\(/g) ?? []).length !== 1)
-        falla(G, x, 0, "devuelve una foto quitada sin usar lo que dice devolverQuitada: con «no_esta», «oculta» o «sin_maestra» no se devuelve, y se dice por qué");
+        falla(G, x, 0, "devuelve una foto quitada sin usar lo que dice devolverQuitada: con «no_esta», «oculta», «rechazada», «en_revision» o «sin_maestra» no se devuelve, y se dice por qué (textoVuelta)");
     }
-    for (const k of ["oculta", "sin_maestra"]) if (!new RegExp(`${k}: \\{ es: "[^"]{20,}", en: "[^"]{20,}" \\}`).test(c)) falla(G, C, 0, `TEXTO_VUELTA.${k}: el porqué de no devolver la foto, en español y en inglés`);
+    // El porqué, en los dos idiomas y por E2 (cada par fijo: sale al catálogo de cadenas, cms-cadenas-e2.json, y se edita en el Super Admin).
+    const tv = (c.match(/\nexport const textoVuelta = \(v: "oculta" \| "rechazada" \| "en_revision" \| "sin_maestra", E2: \(a: string, b: string\) => string\): string =>[\s\S]*?;\n/) ?? [""])[0];
+    for (const [k, re] of [["oculta", /v === "oculta" \? E2\("[^"]{20,}", "[^"]{20,}"\)/], ["rechazada", /: v === "rechazada" \? E2\("[^"]{20,}", "[^"]{20,}"\)/],
+      ["en_revision", /: v === "en_revision" \? E2\("[^"]{20,}", "[^"]{20,}"\)/], ["sin_maestra", /\n {2}: E2\("[^"]{20,}", "[^"]{20,}"\);\n$/]])
+      if (!re.test(tv)) falla(G, C, 0, `textoVuelta «${k}»: el porqué de no devolver la foto, en español y en inglés, con E2 y sus dos textos fijos (al catálogo de cadenas)`);
+    if (/\bTEXTO_VUELTA\b/.test(c)) falla(G, C, 0, "el porqué de no devolver la foto va por textoVuelta (E2), no por una tabla { es, en } elegida por idioma (se sale del CMS)");
     // (2) La revisión.
     if (!/import \{[^}]*\bcandadoCopia\b[^}]*\bllaveRevision\b[^}]*\bsacarCopiaRevision\b[^}]*\bsirveLoPublico\b[^}]*\} from "\.\/fotos-revision-copia";/.test(f) || /\bconst llaveRevision\b/.test(f))
       falla(G, F, 0, "la revisión usa la llave, el candado, sirveLoPublico y sacarCopiaRevision de lib/fotos-revision-copia.ts (una sola definición)");
@@ -15191,6 +15247,24 @@ const guardianes = {
       [P]: "fotosFuera: la de las filas ya purgadas (su purga), después de archivoEnUso",
       [A]: "el barrido de huérfanas: la saca solo por sacarCopiaRevision (la rama de privado/rev/, antes de su borrado de siempre)",
     };
+    // Lo que una actualización de media pone en status, entero: desde «status =» (o «"status" =») hasta la coma de su nivel (fuera de paréntesis, de un
+    // case … end y de un texto entre comillas). null si no pone status.
+    const estadoQuePone = (set) => {
+      const m = /(?:^|[\s,])"?status"?\s*=\s*/i.exec(set);
+      if (!m) return null;
+      let i = m.index + m[0].length, prof = 0, casos = 0, out = "";
+      while (i < set.length) {
+        const ch = set[i];
+        if (ch === "'") { const j = set.indexOf("'", i + 1), fin = j < 0 ? set.length : j + 1; out += set.slice(i, fin); i = fin; continue; }
+        const w = /^[a-z_]\w*/i.exec(set.slice(i, i + 64));
+        if (w && !/\w/.test(set[i - 1] ?? "")) { const k = w[0].toLowerCase(); if (k === "case") casos++; else if (k === "end" && casos) casos--; out += w[0]; i += w[0].length; continue; }
+        if (ch === "(") prof++;
+        else if (ch === ")") { if (!prof) break; prof--; }
+        else if (ch === "," && !prof && !casos) break;
+        out += ch; i++;
+      }
+      return out.trim();
+    };
     const BORRA_COPIA = /\bborrarObjeto\(\s*(?:[^)]*\brev_llave\b|llaveRevision\(|[`'"]privado\/rev\/)/, ESCRIBE_COPIA = /\bguardarObjeto\(\s*(?:llaveRevision\(|[`'"]privado\/rev\/|[^,()]*\brev_llave\b)/;
     for (const x of codigo) {
       if (!/^apps\/web\/.*\.tsx?$/.test(x)) continue;
@@ -15203,11 +15277,22 @@ const guardianes = {
       if (x !== C && x !== A && /\bsinFilaViva\b/.test(t)) falla(G, x, 0, "`sinFilaViva` es solo del barrido de huérfanas (una foto purgada): fuera de él, sacarCopiaRevision mira que la foto esté publicada");
       if (x !== P && /\bfotosFuera\(/.test(t)) falla(G, x, ln(/\bfotosFuera\(/), "fotosFuera (borra la maestra, sus variantes y su copia de revisión) solo desde la purga (sacarAnotadas, después de archivoEnUso)");
       if (x !== C && /\bdevolverQuitada\(/.test(t) && !(x in DEVUELVEN)) falla(G, x, 0, "devuelve una foto quitada fuera de la lista cerrada (DEVUELVEN, copiaRevisionBajoCandado)");
-      // Quién pone status = 'visible' en media: la lista cerrada VISIBLE_EN; las de la moderación de la Comunidad, solo sin rev_llave.
+      // Quién pone status = 'visible' en media: la lista cerrada VISIBLE_EN; las de la moderación de la Comunidad, solo sin rev_llave. Lo que pone se lee
+      // ENTERO (estadoQuePone: con alias, «update media m set», y un case … end) y cuenta como «visible» también un estado por parámetro o interpolado
+      // («visible» en una variable: set status = $n; tercera revisión de Fable, de efc63cf, 3).
       for (const m of t.matchAll(/`[^`]*`/g)) {
-        const q = m[0], set = /\bupdate media set\b([\s\S]*?)(?:\bwhere\b|$)/.exec(q)?.[1] ?? "", l = t.slice(0, m.index).split("\n").length;
-        if (/\bstatus = 'visible'/.test(set)) {
-          if (!(x in VISIBLE_EN)) falla(G, x, l, "pone una foto en visible fuera de la lista cerrada (VISIBLE_EN, copiaRevisionBajoCandado): una quitada vuelve por devolverQuitada; una oculta por la revisión, por aVisible");
+        const q = m[0], l = t.slice(0, m.index).split("\n").length;
+        // Lo que se pone: un «update media [alias] set …» y el «do update set …» de un «insert into media … on conflict» (tabla entre comillas también).
+        const sets = [...q.matchAll(/\bupdate\s+(?:only\s+)?(?:public\.)?"?media"?(?:\s+(?:as\s+)?(?!set\b)[a-z_]\w*)?\s+set\b([\s\S]*?)(?=\bwhere\b|\breturning\b|$)/gi),
+          ...q.matchAll(/\binsert\s+into\s+(?:public\.)?"?media"?\s*\([\s\S]*?\bon\s+conflict\b[\s\S]*?\bdo\s+update\s+set\b([\s\S]*?)(?=\bwhere\b|\breturning\b|$)/gi)];
+        for (const u of sets) {
+          const pone = estadoQuePone(u[1]);
+          if (pone === null) continue;
+          const visible = /'visible'/.test(pone), porParametro = /\$\d|\$\{/.test(pone);
+          if (!visible && !porParametro) continue;
+          if (!(x in VISIBLE_EN)) falla(G, x, l, porParametro && !visible
+            ? `pone el estado de una foto por parámetro (set status = ${pone.slice(0, 40)}) fuera de la lista cerrada (VISIBLE_EN, copiaRevisionBajoCandado): con «visible» en una variable, una quitada u oculta vuelve a servirse sin devolverQuitada ni aVisible; escribe el estado fijo ('removed', 'review')`
+            : "pone una foto en visible fuera de la lista cerrada (VISIBLE_EN, copiaRevisionBajoCandado): una quitada vuelve por devolverQuitada; una oculta por la revisión, por aVisible");
           else if (SIN_REV.has(x) && !/\band rev_llave is null\b/.test(q)) falla(G, x, l, "la moderación de la Comunidad publica solo la que la espera (status = 'review' and rev_llave is null): una oculta por la revisión automática no tiene su archivo público");
         }
         if (/\binsert into media \([^)]*\)\s*select\b[\s\S]*\bfrom media\b/.test(q) && (!/\bstatus = 'visible'/.test(q) || !/\bfor share\b/.test(q)))
@@ -15255,7 +15340,12 @@ const guardianes = {
       "J: con otra fila de la foto rechazada por la revisión, la quitada no vuelve", "la maestra vuelve de la copia", "J: sin maestra ni copia, no vuelve",
       "H: la publicada mientras moverAPrivada esperaba conserva su archivo", "K: sin su archivo en el almacén, «Restaurar» no la devuelve y lo dice en pantalla",
       "L: la copia quitada de una foto rechazada y purgada no repone el contenido rechazado", "L: la copia de revisión del contenido rechazado que ninguna fila nombra sale",
-      "M: con el id de una foto que quitó su dueño", "M: con el id de una quitada de otro negocio"])
+      "M: con el id de una foto que quitó su dueño", "M: con el id de una quitada de otro negocio",
+      "N1: la copia de revisión de A, quitada por el equipo, se guarda por si se restaura", "N1: restaurar A, aprobada por una persona, la devuelve aunque la capa 1 rechazó",
+      "N1: mientras la capa 3 tiene oculta por reportes otra foto con el mismo contenido, A no vuelve", "N1: cuando la segunda opinión revisa esa foto y la publica, A vuelve",
+      "N2: el contenido que una PERSONA rechazó", "N2: el porqué de «rechazada», en español y en inglés", "K: con el contenido que una persona rechazó, «Restaurar» no la devuelve",
+      "N3: la capa 3 oculta la reportada (X) y su copia (P)", "N3: una persona levanta la apelación de la COPIA y las dos vuelven", "N3: el porqué de «en_revision», en español y en inglés",
+      "N2: la copia de revisión de una foto cuyo contenido rechazó una persona en OTRA foto se guarda"])
       if (!e.includes(k)) falla(G, T, 0, `la prueba de la carrera no comprueba «${k}…»`);
     for (const k of ["la copia de revisión que sobra de una foto ya publicada (su borrado al publicar falló) sale del almacén", "cuya maestra no mide lo que la copia: es la única entera",
       "aunque otra fila suya esté quitada sin rev_llave"])

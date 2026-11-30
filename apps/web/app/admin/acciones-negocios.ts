@@ -9,7 +9,8 @@ import { auditar, staff, type Staff } from "@/lib/admin";
 import { normalizarTelefono } from "@/lib/cuenta";
 import { avisar, avisarTelefono } from "@/lib/avisos";
 import { db, tx } from "@/lib/db";
-import { devolverQuitada, TEXTO_VUELTA } from "@/lib/fotos-revision-copia";
+import { devolverQuitada, textoVuelta } from "@/lib/fotos-revision-copia";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 import { hoyEn } from "@/lib/fecha-local";
 import type { ResAdm } from "./acciones-colas";
 
@@ -197,10 +198,15 @@ export async function foto(id: string, mediaId: string, quitar: boolean, motivo:
     } else {
       // 30 nov (revisiones de Fable de 8f52880 y 377d59e) · La vuelve devolverQuitada (lib/fotos-revision-copia.ts): toma la fila con su predicado completo
       // (de este negocio, quitada por el equipo) y solo entonces mira que su maestra esté (o vuelve de su copia de revisión) y que la revisión automática no
-      // la tenga oculta ni rechazada; si no, no la devuelve y dice por qué.
+      // la tenga oculta ni rechazada; si no, no la devuelve y dice por qué. «rechazada» (tercera revisión de Fable, de efc63cf, 2): lo bloquea una fila ya
+      // purgada u otra foto con el mismo contenido, sin caso en Medios marcados ni apelación de esta: se pide otra foto. «en_revision»: otra foto con ese
+      // contenido está oculta ahora por reportes (temporal).
       const v = await devolverQuitada(c, { id: mediaId, negocio: b.id });
       if (v === "no_esta") return "Esa foto no se puede restaurar.";
-      if (v === "oculta" || v === "sin_maestra") return TEXTO_VUELTA[v][(await (await import("@/lib/idioma")).idioma()) === "en" ? "en" : "es"];
+      if (v === "oculta" || v === "rechazada" || v === "en_revision" || v === "sin_maestra") {
+        const lang = await (await import("@/lib/idioma")).idioma(), E2 = (a: string, b: string) => dosIdiomas(!(lang === "en"), a, b);
+        return textoVuelta(v, E2);
+      }
     }
     await c.query(`update business_stats_cache set photo_count = (select count(*) from media where owner_kind = 'business' and owner_id = $1 and status = 'visible'), updated_at = now() where business_id = $1`, [b.id]);
     await auditar(c, { actor: s.id, action: quitar ? "negocio.foto.quitar" : "negocio.foto.restaurar", targetKind: "business", targetId: b.id, city: b.city_id, before: { foto: quitar ? "visible" : "quitada", media: mediaId }, after: { foto: quitar ? "quitada" : "visible", media: mediaId }, reason: m });
