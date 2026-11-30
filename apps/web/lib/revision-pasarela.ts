@@ -4,7 +4,8 @@ import { db, tx } from "./db";
 import { HORAS_LLAVE_STRIPE as HORAS_LLAVE, soltarSuelta } from "./cobros";
 import { pasarela } from "./pagos/pasarela";
 import { SIN_RESPUESTA } from "./cobro-fuera";
-import { elegibles, type T4 } from "./dinero-alertas";
+import { elegibles, personasDeIntenciones, type T4 } from "./dinero-alertas";
+import { esSuPersona } from "./su-persona";
 
 /* 9t6 (21 nov, 0204) · Cerrar una alerta gateway_review: la consulta a la pasarela halló algo que no se cierra solo (varios objetos para una sola intención,
    uno con otro monto, o un cobro de Pro de un período que ya estaba cobrado con otro). Antes la intención quedaba en camino y bloqueaba al objeto para
@@ -83,8 +84,11 @@ async function intencionDe(t: T4, id: string): Promise<Int | null> {
   return r ? { t, id, vivo: r.vivo, vieja: r.vieja, monto: r.monto, ciudad: r.ciudad, negocio: r.negocio, plataforma: false, periodoCobrado: false } : null;
 }
 
-/* «Elegir cuál vale» (Super Admin › Planes › Ingresos · alerta gateway_review). eleccion: el id de Stripe que vale, o «ninguno». */
-export async function decidirRevision(s: Staff, alerta: string, eleccion: string, nota: string): Promise<Res> {
+/* «Elegir cuál vale» (Super Admin › Planes › Ingresos · alerta gateway_review). eleccion: el id de Stripe que vale, o «ninguno».
+   30 nov (0258 · cuarta revisión de Fable, M2) · Si el dinero es de su propia persona (dinero-alertas.ts › personasDeIntenciones: su cuenta, una fusionada o
+   la cuenta en que terminó), lo decide otra persona del equipo: antes de preguntar a la pasarela (que deja su renglón) y de decidir nada. `E2`: el texto en su idioma (lo pone
+   la acción). Guardián equipoNoActuaSobreSuPersona. */
+export async function decidirRevision(s: Staff, alerta: string, eleccion: string, nota: string, E2: (a: string, b: string) => string = (a) => a): Promise<Res> {
   const n = nota.trim().slice(0, 500);
   if (n.length < 4) return { ok: false, msg: "Escribe la nota (mínimo 4 letras)." };
   if (!/^\d{1,18}$/.test(alerta)) return { ok: false, msg: "Esa alerta no existe." };
@@ -95,6 +99,8 @@ export async function decidirRevision(s: Staff, alerta: string, eleccion: string
   const m = REF.exec(a.sujeto);
   if (!m) return { ok: false, msg: "Esta alerta no se decide aquí." };
   const t = m[1] as T4, id = m[2]!;
+  const quienes = (await personasDeIntenciones([{ t, id }])).get(`${t}:${id}`) ?? [];
+  if (await esSuPersona(db(), s.id, ...quienes)) return { ok: false, msg: E2("Ese dinero es de tu cuenta, o de una que se juntó con la tuya: cuál vale lo decide otra persona del equipo.", "That money belongs to your account, or one merged with yours: another team member decides which one counts.") };
   const K = await import("./consulta-pasarela");
   if (await K.revisada(t, id)) return { ok: false, msg: "Ya lo decidió otra persona del equipo." };
   const x = await intencionDe(t, id);

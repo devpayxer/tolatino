@@ -6791,3 +6791,63 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   ver en pantalla. Si un vecino votaba una publicación de una cuenta, el equipo la juntaba con otra (la publicación pasaba a la que queda) y el vecino
   quitaba su voto, los puntos no se restaban a nadie: se buscaban en la cuenta que queda y estaban en la juntada. Ahora se buscan en las cuentas de toda
   la persona y se restan una vez, en la que los recibió. Lo mismo al cambiar «Me sirvió» a otra respuesta.
+- **DECISIÓN TOMADA (la puedes cambiar) · Nadie del equipo actúa sobre su propia persona, tampoco sobre una cuenta suya que To'Latino juntó con otra (30 nov,
+  hecho por Opus):** las reglas de «lo propio» del equipo miraban solo la misma cuenta: alguien que entró al equipo después de que le juntaran dos cuentas
+  podía decidir la apelación de su otra cuenta, ajustarle puntos, monedas o rango, sacarla o volverla a meter en la Tabla del Barrio o decidir un reporte
+  sobre ella. Elegí cerrarlo en todos los sitios: ningún miembro del equipo actúa sobre su cuenta, sobre las cuentas que se juntaron con ella (en cadena) ni
+  sobre la cuenta en que terminó la suya. En Usuarios 360° de una cuenta tuya (la tuya o una juntada) no sale ninguna acción y arriba dice «Es tu cuenta, o
+  una que se juntó con la tuya: desde aquí no cambias nada de ella. Lo hace otra persona del equipo; lo tuyo, en Mi cuenta.»; en Colas, tu apelación y un
+  reporte sobre ti salen sin botones, con «Es tu apelación (de tu cuenta o de una que se juntó con la tuya): la decide otra persona del equipo.» y «Es un
+  reporte sobre ti (tu cuenta o una que se juntó con la tuya): lo decide otra persona del equipo.». Los ajustes dicen «Nadie ajusta sus propios puntos (ni
+  los de una cuenta que se juntó con la suya).» (igual con monedas, rango y la Tabla), y el mensaje al dueño de tu propio negocio, «El dueño eres tú…».
+  Todo en español e inglés; la base lo vuelve a exigir donde ya tenía la regla. Dos cosas que cambian algo de antes: un reporte sobre ti ya no lo puedes
+  cerrar con «Sin acción» (antes solo no podías sancionarte), y la Tabla del Barrio no tenía regla (ahora nadie se saca ni se mete a sí mismo). **La
+  alternativa:** dejarlo como estaba (solo la misma cuenta). **Qué mirar (teléfono y computadora):** las capturas eq9b-u360-fusionada, eq9b-u360-propia,
+  eq9b-apel-fusionada y eq9b-repusr-fusionada, en 390 y 1360. Solo pasa con alguien del equipo que tenía cuentas juntadas. Ayuda al día (ES/EN):
+  admin-usuarios, admin-gamificacion y admin-confianza-y-seguridad.
+- **Puntos: dos «Me sirvió» cambiados a la vez ya no chocan (30 nov, hecho por Opus):** nada que ver en pantalla. Si en una pregunta la mejor respuesta
+  pasaba de Ana a Beto y, en el mismo instante, en otra pasaba de Beto a Ana, la base cortaba uno de los dos con un error (la persona veía un error y tenía
+  que volver a tocar). Ahora se esperan uno al otro y los dos se guardan. Probado con dos conexiones a la vez (con lo de antes, uno de los dos caía).
+- **DECISIÓN TOMADA (la puedes cambiar) · Lo mismo en Cambios sensibles, reclamos, repartidores y devoluciones: nadie del equipo decide sobre su propia
+  persona (30 nov, hecho por Opus, después de la revisión de Fable):** quedaban sitios de la misma familia. En Colas, alguien del equipo podía rechazar el
+  pedido de borrar o fusionar su propia cuenta, aprobar la transferencia de un negocio hacia sí o decidir su propio reclamo (o el de un negocio suyo) y
+  quedarse de dueño; en Repartidores, levantarse su propia suspensión de repartidor; y devolverse dinero de un pedido o un caso de Soporte suyo. Elegí
+  cerrarlo igual que lo demás: lo de tu persona (tu cuenta, una que To'Latino juntó con la tuya o la cuenta en que terminó la tuya) lo decide otra
+  persona del equipo. Cada sitio lo dice: «Este cambio es sobre tu persona…», «Este reclamo es tuyo, o el negocio es tuyo…», «Esa cuenta de repartidor
+  es tuya…» y «Ese dinero es para tu cuenta…: la devolución la hace otra persona del equipo.» (ES/EN), y la pantalla no ofrece los botones. Pedir la
+  transferencia de un negocio tuyo, o hacia ti, tampoco. **La alternativa:** dejar que cada uno decida lo suyo con el motivo en la auditoría. **Qué
+  mirar (teléfono y computadora):** las capturas eq9b-cambio-propio, eq9b-reclamo-propio y eq9b-repartidor-propio, en 390 y 1360. Ayuda al día (ES/EN):
+  admin-colas, admin-repartidores, admin-soporte, admin-usuarios y admin-confianza-y-seguridad.
+- **DECISIÓN TOMADA (la puedes cambiar) · Colas › Ayuda y «Devolver otra vez»: tampoco lo tuyo, sin excepción (30 nov, hecho por Opus, después de la
+  tercera revisión de Fable):** quedaban dos sitios por donde alguien del equipo podía sacarse dinero: en Colas › Ayuda, «Resolver y devolver» una ayuda
+  suya (con permiso de dinero, hasta lo cobrado), y en las alertas de dinero, «Devolver otra vez» unos boletos suyos cuya devolución falló. Elegí
+  cerrarlos como lo demás, y con ellos resolver, reponer, o decidir y pausar la posible estafa de una ayuda suya (la pidió su cuenta, una que To'Latino
+  juntó con la suya, o el pedido es suyo): lo hace otra persona del equipo. Cada sitio lo dice: «Esta ayuda es tuya (de tu cuenta o de una que se juntó
+  con la tuya): la resuelve otra persona del equipo.» y «Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra
+  persona del equipo.» (ES/EN). Y la pantalla no ofrece esos botones: Colas › Ayuda sale con el candado; Transacciones no muestra «Devolver» en lo tuyo
+  y lo dice una vez arriba; Soporte no muestra «Resolver y devolver» en un caso tuyo. **La alternativa:** dejar «Devolver otra vez» abierto (solo
+  reintenta una devolución que ya decidió otra persona). **Qué mirar (teléfono y computadora):** las capturas eq9b-ayuda-propia, eq9b-tx-propia y
+  eq9b-soporte-propio, en 390 y 1360. Ayuda al día (ES/EN): admin-colas, admin-conciliacion y admin-soporte.
+- **DECISIÓN TOMADA (la puedes cambiar) · Disputas, daños de rentas y «Elegir cuál vale»: tampoco lo tuyo (30 nov, hecho por Opus, después de la cuarta
+  revisión de Fable):** quedaban tres caminos de dinero hacia la propia persona. Alguien del equipo que pagaba con su tarjeta y lo disputaba en su banco
+  podía, en Colas › Disputas, tocar «Aceptar» y el dinero le volvía a costa del negocio; en Colas › Daños de rentas, elegir «No descontar» en una renta
+  suya y liberarse su propio depósito; y en las alertas del dinero, «Elegir cuál vale» en un cobro o una devolución suyos. Elegí cerrarlos igual: lo
+  decide otra persona del equipo. Lo dicen «Esa disputa es de un cobro tuyo (de tu cuenta o de una que se juntó con la tuya): la decide otra persona del
+  equipo.», «Esa renta es tuya (…): el daño lo decide otra persona del equipo.» y «Ese dinero es de tu cuenta, o de una que se juntó con la tuya: …» (ES/EN);
+  la pantalla sale con el candado y sin esos botones. **La alternativa:** dejar que cada uno decida lo suyo con el motivo en la auditoría. **Qué mirar
+  (teléfono y computadora):** las capturas eq9b-disputa-propia, eq9b-renta-propia y eq9b-alertas-propias, en 390 y 1360. Ayuda al día (ES/EN):
+  admin-disputas, admin-conciliacion, admin-colas y renta-de-herramienta.
+- **DECISIÓN TOMADA (la puedes cambiar) · Nadie del equipo se nombra promotor (30 nov, hecho por Opus, después de la revisión final de Fable):** en
+  Crecimiento › Promotores, alguien con permiso de marketing podía escribir su propio teléfono, recibir un código de promotor y cobrar sus recompensas.
+  Elegí cerrarlo como lo demás: dice «Ese teléfono es de tu cuenta, o de una que se juntó con la tuya: como promotor te nombra otra persona del equipo.»
+  (ES/EN). **La alternativa:** dejarlo, con el motivo en la auditoría. **Qué mirar:** nada nuevo en pantalla (el formulario es el mismo; la respuesta es
+  ese mensaje). Ayuda al día (ES/EN): admin-crecimiento.
+- **Decide tú:**
+  1. *Moderar lo tuyo:* hoy alguien del equipo puede decidir el reporte de una publicación, una foto, una reseña o un mensaje SUYO (ocultarlo o dejarlo),
+     y fijar o mover lo suyo en Contenido. No tenía regla antes ni la puse ahora, porque es otra cosa: no es la cuenta de la persona sino lo que publicó.
+     Si quieres que también lo decida otra persona del equipo, dilo y lo cierro igual (son unos 12 sitios). Lo que sí está cerrado: si al ocultarlo
+     pide una sanción para sí, no se aplica nada.
+  2. *El dinero hacia tu NEGOCIO:* hoy alguien del equipo que es dueño de un negocio puede, sobre su propio negocio, darle una cortesía o extenderle el
+     plan, terminar su patrocinio devolviendo lo no usado, soltar su liquidación, quitarle la pausa de pagos, fijarlo como destacado, responder una disputa
+     de un cobro suyo o elegir cuál vale en un cobro suyo de Pro o de un evento. No es su persona sino su negocio, así que no lo cerré aquí: si quieres que
+     también lo decida otra persona del equipo, dilo y se hace como encargo propio (está en LAUNCH, «lo de su negocio»).

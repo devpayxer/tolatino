@@ -2,7 +2,7 @@
 
 _Pantallas: **Super Admin › Gamification** (`/admin/gamificacion`: pestañas Rangos · Puntos · Monedas · Cupones · Tabla del Barrio) y **Usuarios ›
 360° › Comunidad › Puntos y rango · Monedas**. Teléfono y escritorio. Permiso: Gamification (ver/editar; hoy solo el rol Admin); «Cerrar el mes» y
-«Cambiar rango», solo Admin; ajustar puntos, quien edita Usuarios (con tope por rol). Versión: 13 nov 2026. Audiencia: equipo. Tema: equipo._
+«Cambiar rango», solo Admin; ajustar puntos, quien edita Usuarios (con tope por rol). Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
 - **Rangos:** los 10, con lo que piden, sus puntos mínimos, lo que desbloquean (lo de El Patio dice «Cuando abra El Patio») y cuántos
@@ -26,7 +26,7 @@ _Pantallas: **Super Admin › Gamification** (`/admin/gamificacion`: pestañas R
 - **Usuarios 360° › Comunidad › Puntos y rango:** rango actual, puntos (total, este mes, hoy), lo que pide el siguiente, la regla del
   tope, el piso del rango y los últimos movimientos (con quién del equipo y el motivo en los ajustes).
   - **Ajustar puntos** (Sumar / Restar, cantidad, motivo): Admin hasta **5,000** de una vez; otros roles que editan Usuarios, hasta
-    **500**. Nunca deja los puntos en negativo; nadie ajusta los suyos. La persona recibe el aviso con la cantidad y el motivo.
+    **500**. Nunca deja los puntos en negativo; nadie ajusta los suyos (ni los de una cuenta que To'Latino juntó con la suya). La persona recibe el aviso con la cantidad y el motivo.
   - **Cambiar rango** (solo Admin): dar **Coronel (9)** a quien modera con buen criterio, o bajar el piso por fraude. Con motivo y aviso.
     General del Barrio no se da a mano: sale del cierre de la Tabla.
 
@@ -41,7 +41,7 @@ _Pantallas: **Super Admin › Gamification** (`/admin/gamificacion`: pestañas R
   de la ciudad (código, cupón, negocio, vecino, EMITIDO · USADO · VENCIÓ · DEVUELTO). Aprobar y rechazar piden «aprobar» en Gamification.
 - **Usuarios 360° › Comunidad › Monedas:** saldo, códigos vivos, VALOR «Sin valor en dinero» y los últimos movimientos. **Ajustar
   monedas** (Sumar / Restar, cantidad, motivo): Admin hasta **1,000** de una vez, otros roles que editan Usuarios hasta **500**. Nunca deja
-  el saldo en negativo; nadie ajusta las suyas; la persona recibe el aviso con la cantidad y el motivo.
+  el saldo en negativo; nadie ajusta las suyas (ni las de una cuenta juntada con la suya); la persona recibe el aviso con la cantidad y el motivo.
 
 ## Configuración
 - El **tope de puntos del día** es un valor de **Sistema › Configuración** (10–1,000; de fábrica 100). Aquí se elige entre 50 · 100 · 150 ·
@@ -61,6 +61,7 @@ _Pantallas: **Super Admin › Gamification** (`/admin/gamificacion`: pestañas R
 | El mismo vecino gana con votos de cuentas de su mismo teléfono | Esos votos no dan puntos (la base lo impide); Confianza › Fraude muestra la posible red. Excluye o ajusta con motivo si hizo falta. |
 | Ajuste mayor al tope de tu rol | «Tu rol ajusta hasta 500 (o 5,000) puntos de una vez.» (monedas: 500 o 1,000) |
 | Restar más monedas de las que tiene | «El ajuste deja las monedas en negativo.» No se aplica. |
+| Ajustas puntos, monedas o rango, o excluyes de la Tabla, a tu cuenta o a una que To'Latino juntó con la tuya | «Nadie ajusta sus propios puntos (ni los de una cuenta que se juntó con la suya).» (igual con monedas, rango y la Tabla). No se aplica; lo hace otra persona del equipo. En Usuarios 360° de esa cuenta no salen los botones. |
 | Aprobar con un costo fuera de 80–1,000 | «El costo va de 80 a 1,000 monedas.» |
 | Pausas un cupón con códigos vivos | Los códigos siguen valiendo hasta que vencen; si vencen sin usarse, las monedas vuelven al vecino. |
 | Cambias el premio del mes o lo apagas | Cuenta para el próximo cierre; lo ya acreditado no cambia. |
@@ -99,7 +100,7 @@ _Pantallas: **Super Admin › Gamification** (`/admin/gamificacion`: pestañas R
 - **Users 360° › Community › Points and rank:** current rank, points (total, this month, today), what the next rank requires, the cap rule,
   the rank floor and the latest movements (with who on the team and the reason for adjustments).
   - **Adjust points** (Add / Subtract, amount, reason): an Admin up to **5,000** at once; other roles that edit Users, up to **500**. It never
-    leaves points negative; nobody adjusts their own. The person gets the notice with the amount and the reason.
+    leaves points negative; nobody adjusts their own (or those of an account To'Latino merged into theirs). The person gets the notice with the amount and the reason.
   - **Change rank** (Admin only): give **Colonel (9)** to someone who moderates with good judgment, or lower the floor for fraud. With a
     reason and a notice. Neighborhood General is not given by hand: it comes from the Board close.
 
@@ -114,7 +115,7 @@ _Pantallas: **Super Admin › Gamification** (`/admin/gamificacion`: pestañas R
   the city (code, coupon, business, neighbor, ISSUED · USED · EXPIRED · RETURNED). Approving and rejecting require «approve» in Gamification.
 - **Users 360° › Community › Coins:** balance, live codes, VALUE «No cash value» and the latest movements. **Adjust coins** (Add / Subtract,
   amount, reason): an Admin up to **1,000** at once, other roles that edit Users up to **500**. It never leaves the balance negative; nobody
-  adjusts their own; the person gets the notice with the amount and the reason.
+  adjusts their own (or those of an account merged into theirs); the person gets the notice with the amount and the reason.
 
 ### Settings
 - The **daily points cap** is a value in **System › Settings** (10–1,000; default 100). Here you choose among 50 · 100 · 150 · 200; there,
@@ -134,6 +135,7 @@ _Pantallas: **Super Admin › Gamification** (`/admin/gamificacion`: pestañas R
 | The same neighbor wins with votes from accounts on their own phone | Those votes give no points (the database prevents it); Trust & safety › Fraud shows the possible network. Exclude or adjust with a reason if needed. |
 | Adjustment above your role's cap | «Your role adjusts up to 500 (or 5,000) points at once.» (coins: 500 or 1,000) |
 | Subtracting more coins than the person has | «The adjustment leaves the coins negative.» It is not applied. |
+| You adjust points, coins or rank, or exclude from the Table, your own account or one To'Latino merged into yours | «Nobody adjusts their own points (or those of an account merged with theirs).» (the same for coins, rank and the Table). It is not applied; another team member does it. In User 360° of that account the buttons don't show. |
 | Approving with a cost outside 80–1,000 | «The cost goes from 80 to 1,000 coins.» |
 | You pause a coupon with live codes | The codes stay valid until they expire; if they expire unused, the coins go back to the neighbor. |
 | You change the monthly prize or turn it off | It counts for the next close; what was already credited does not change. |

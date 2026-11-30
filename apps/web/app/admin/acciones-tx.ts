@@ -8,6 +8,9 @@ import { db, tx } from "@/lib/db";
 import type { ResAdm } from "./acciones-colas";
 import { rutaAdmin, type RutaAdmin } from "@/lib/ruta";
 import { hoyEn } from "../../lib/fecha-local";
+import { esSuPersona } from "@/lib/su-persona";
+import { idioma } from "@/lib/idioma";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 
 export async function exportarTx(filtros: Record<string, string>): Promise<ResAdm & { archivo?: string; nombre?: string }> {
   const s = await staff();
@@ -28,12 +31,17 @@ export async function devolverTx(numero: string, monto: string, motivo: string, 
   // 9k · La operación (de tus ciudades) y los cobros que se devuelven desde aquí según su tipo: el pedido y el viaje (el cobro completo), los depósitos
   // (en una cita, también el estimado, «algo más» y la visita: L448), los planes (un cobro por período) y las rentas (la renta; el depósito de seguridad
   // lo decide su flujo): L455. La devolución se reparte entre los cobros (devolverOperacion), una vez por llave.
-  const o = (await db().query<{ id: string; kind: string; city: string | null }>(
-    `select o.id::text, o.kind, o.city_id as city from operations o where o.number = $1 and o.kind in ('order', 'trip', 'appointment', 'party', 'night', 'enrollment', 'private_event', 'plan', 'rental')
+  const o = (await db().query<{ id: string; kind: string; city: string | null; quien: string | null }>(
+    `select o.id::text, o.kind, o.city_id as city, o.user_id::text as quien from operations o where o.number = $1 and o.kind in ('order', 'trip', 'appointment', 'party', 'night', 'enrollment', 'private_event', 'plan', 'rental')
         and (cardinality($2::text[]) = 0 or o.city_id = any($2::text[]))`, [String(numero), s.cities])).rows[0];
   const KINDS: Record<string, string[]> = { order: ["full"], trip: ["full"], appointment: ["deposit", "estimate", "extra", "visit"], party: ["deposit"], night: ["deposit"], enrollment: ["deposit"], private_event: ["deposit"], plan: ["plan"], rental: ["rental"] };
-  const hay = o ? (await db().query(`select 1 from payments where operation_id = $1::bigint and kind = any($2::text[]) and status in ('captured', 'partially_refunded')`, [o.id, KINDS[o.kind] ?? []])).rowCount : 0;
-  if (!o || !hay) return { ok: false, mensaje: "Ese pedido no se pagó con tarjeta (o no es de tus ciudades)." };
+  if (!o) return { ok: false, mensaje: "Ese pedido no se pagó con tarjeta (o no es de tus ciudades)." };
+  // 30 nov (0258 · LAUNCH 9b «Fusión 0258: lo que queda», revisión de Fable, I2) · Nadie del equipo se devuelve dinero a sí mismo: un pedido de su propia
+  // persona (su cuenta, una fusionada o la cuenta en que terminó) lo devuelve otra persona del equipo (DECISIÓN TOMADA en REVISION). Guardián equipoNoActuaSobreSuPersona.
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  if (await esSuPersona(db(), s.id, o.quien)) return { ok: false, mensaje: E2("Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.", "That money goes to your account, or one merged with yours: another team member makes the refund.") };
+  const hay = (await db().query(`select 1 from payments where operation_id = $1::bigint and kind = any($2::text[]) and status in ('captured', 'partially_refunded')`, [o.id, KINDS[o.kind] ?? []])).rowCount;
+  if (!hay) return { ok: false, mensaje: "Ese pedido no se pagó con tarjeta (o no es de tus ciudades)." };
   // 20 nov · La auditoría entra con CADA parte devuelta, en la transacción que la anota (devolverOperacion → devolverPago, alGuardar): antes se
   // escribía aparte, después de todas las partes; si el proceso moría en ese hueco quedaba dinero devuelto sin auditoría. Guardián auditoriaDelAdminConElCambio.
   const tipo = String(numero).startsWith("EP-") ? "evento_privado" : o.kind === "plan" ? "plan" : o.kind === "rental" ? "renta" : ({ C: "cita", F: "fiesta", V: "viaje", N: "noche", I: "inscripcion" } as Record<string, string>)[String(numero)[0]!] ?? "pedido";
@@ -50,7 +58,8 @@ export async function devolverTx(numero: string, monto: string, motivo: string, 
 export async function devolverOtraVezTx(alerta: string, nota: string): Promise<ResAdm> {
   const s = await staff();
   if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: "Tu rol no devuelve dinero." };
-  const r = await (await import("@/lib/dinero-alertas")).devolverOtraVez(s, String(alerta ?? ""), String(nota ?? ""));
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b); // 30 nov (0258) · el texto de «su propia persona», en su idioma
+  const r = await (await import("@/lib/dinero-alertas")).devolverOtraVez(s, String(alerta ?? ""), String(nota ?? ""), E2);
   return r.ok ? { ok: true, mensaje: r.msg } : { ok: false, mensaje: r.msg };
 }
 

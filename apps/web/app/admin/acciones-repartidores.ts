@@ -6,6 +6,8 @@ import { revalidatePath } from "next/cache";
 import { staff } from "@/lib/admin";
 import { abrirIncidencia, levantarSancion, resolverIncidencia, sancionar } from "@/lib/repartidor-admin";
 import type { ResAdm } from "./acciones-colas";
+import { idioma } from "@/lib/idioma";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const listo = () => { revalidatePath("/admin/repartidores"); revalidatePath("/admin/colas"); };
@@ -27,14 +29,16 @@ export async function dlvAbrir(uid: string, numero: string, nota: string): Promi
 export async function dlvSancionar(uid: string, kind: string, dias: string, motivo: string, incidente: string | null): Promise<ResAdm> {
   const s = await staff();
   if (!s || !s.puede("dlv", "retirar")) return no("Tu rol no sanciona repartidores.");
-  const r = await sancionar(s, String(uid ?? ""), String(kind ?? ""), Number(String(dias ?? "").replace(/\D/g, "") || 0), String(motivo ?? ""), incidente ? String(incidente) : null);
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b); // 30 nov (0258) · el texto de «su propia persona», en su idioma
+  const r = await sancionar(s, String(uid ?? ""), String(kind ?? ""), Number(String(dias ?? "").replace(/\D/g, "") || 0), String(motivo ?? ""), incidente ? String(incidente) : null, E2);
   if (r.ok) listo();
   return r;
 }
 export async function dlvLevantar(id: string, motivo: string): Promise<ResAdm> {
   const s = await staff();
   if (!s || !s.puede("dlv", "retirar")) return no("Tu rol no sanciona repartidores.");
-  const r = await levantarSancion(s, String(id ?? ""), String(motivo ?? ""));
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b); // 30 nov (0258) · el texto de «su propia persona», en su idioma
+  const r = await levantarSancion(s, String(id ?? ""), String(motivo ?? ""), E2);
   if (r.ok) listo();
   return r;
 }

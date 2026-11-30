@@ -6,6 +6,8 @@
    elige en una gateway_review lo comprueba el servidor contra la pasarela). */
 import { staff } from "@/lib/admin";
 import type { ResAdm } from "./acciones-colas";
+import { idioma } from "@/lib/idioma";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 
 export async function conciliacionNota(llave: string, accion: string, nota: string): Promise<ResAdm> {
   const s = await staff();
@@ -46,7 +48,8 @@ export async function alertaPreguntar(id: string, nota: string): Promise<ResAdm>
 export async function alertaDecidir(id: string, eleccion: string, nota: string): Promise<ResAdm> {
   const s = await staff();
   if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: "Tu rol no decide sobre dinero." };
-  const r = await (await import("@/lib/revision-pasarela")).decidirRevision(s, String(id ?? ""), String(eleccion ?? ""), String(nota ?? ""));
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b); // 30 nov (0258) · el texto de «su propia persona», en su idioma
+  const r = await (await import("@/lib/revision-pasarela")).decidirRevision(s, String(id ?? ""), String(eleccion ?? ""), String(nota ?? ""), E2);
   return r.ok ? { ok: true, mensaje: r.msg } : { ok: false, mensaje: r.msg };
 }
 

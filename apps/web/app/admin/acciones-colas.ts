@@ -10,6 +10,9 @@ import type { Cola } from "@/lib/colas";
 import { db, tx } from "@/lib/db";
 import { avisar, avisarNegocio } from "@/lib/avisos";
 import { uuidONulo } from "@/lib/llave-sql";
+import { esSuPersona } from "@/lib/su-persona";
+import { idioma } from "@/lib/idioma";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 
 export type ResAdm = { ok: true; mensaje?: string; caso?: string } | { ok: false; mensaje: string };
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
@@ -401,6 +404,7 @@ export async function decidirReclamo(id: string, aprobar: boolean, motivo: strin
   if (!s) return no("Tu rol solo puede ver esta cola.");
   const m = motivoOk(motivo);
   if (!m) return no("Escribe el motivo.");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
@@ -409,6 +413,9 @@ export async function decidirReclamo(id: string, aprobar: boolean, motivo: strin
       `select id, user_id, status, role, owner_notified_at from claims where id = $1 for update`, [q.subject_id])).rows[0];
     if (!cl || cl.status !== "pending") return "Este reclamo ya se decidió.";
     const b = (await c.query<{ owner: string | null; status: string; name: string }>(`select owner_user_id as owner, status, name from businesses where id = $1 for update`, [q.business_id])).rows[0];
+    // 30 nov (0258 · LAUNCH 9b «Fusión 0258: lo que queda», revisión de Fable, I1) · Ni su propio reclamo ni el de un negocio suyo (quien reclama o el dueño
+    // de hoy es de su persona: su cuenta, sus fusionadas en cadena o la cuenta en que terminó): ni aplicarlo ni rechazarlo. Guardián equipoNoActuaSobreSuPersona.
+    if (await esSuPersona(c, s.id, cl.user_id, b?.owner)) return E2("Este reclamo es tuyo, o el negocio es tuyo (tu cuenta o una que se juntó con la tuya): lo decide otra persona del equipo.", "This claim is yours, or the business is yours (your account or one merged with yours): another team member decides it.");
     if (!b || b.status !== "active") return "El negocio ya no está activo.";
     if (aprobar && b.owner && b.owner !== cl.user_id) {
       if (s.role !== "admin") return "Este negocio ya tiene dueño: solo un Admin aprueba el cambio.";
@@ -441,14 +448,22 @@ export async function decidirCambio(id: string, aprobar: boolean, motivo: string
   if (!s) return no("Tu rol solo puede ver esta cola.");
   const m = motivoOk(motivo);
   if (!m) return no("Escribe el motivo.");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   let avisosNeg: Array<import("@/lib/negocio-cambios").Aviso> = [], negocioCambiado: string | null = null, rangoDe: string | null = null, rangoFusionada: string | null = null;
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
     if (q.queue !== "cambio" || q.subject_kind !== "sensitive_change") return "Ese caso no es de esta cola.";
-    const sc = (await c.query<{ id: string; type: string; status: string; target_id: string; requested_by: string }>(
-      `select id, type, status, target_id, requested_by from sensitive_changes where id = $1 for update`, [q.subject_id])).rows[0];
+    const sc = (await c.query<{ id: string; type: string; status: string; target_id: string; requested_by: string; personas: string[] }>(
+      `select id, type, status, target_id, requested_by,
+              case when target_kind = 'user' then array[target_id, payload->>'into']
+                   when type = 'transferOwner' then array[payload->>'to', (select b.owner_user_id::text from businesses b where b.id = target_id)] else '{}'::text[] end as personas
+         from sensitive_changes where id = $1 for update`, [q.subject_id])).rows[0];
     if (!sc || sc.status !== "pending") return "Este cambio ya se decidió.";
+    // 30 nov (0258 · LAUNCH 9b «Fusión 0258: lo que queda», revisión de Fable, I1) · Un cambio sobre su propia persona (borrar o fusionar su cuenta o
+    // fusionar otra hacia la suya; transferir un negocio suyo o hacia ella): ni aplicarlo ni rechazarlo. Antes, aplicarlo lo frenaban «es del equipo» y
+    // fusionar(); rechazarlo, nada. Guardián equipoNoActuaSobreSuPersona.
+    if (await esSuPersona(c, s.id, ...sc.personas)) return E2("Este cambio es sobre tu persona (tu cuenta o una que se juntó con la tuya): lo decide otra persona del equipo.", "This change is about you (your account or one merged with yours): another team member decides it.");
     if (sc.requested_by === s.id) return "Lo pediste tú: lo aplica otra persona del equipo.";
     if (!["deleteUser", "mergeUser", "mergeBiz", "changeCategory", "transferOwner"].includes(sc.type)) return "Este cambio todavía no se puede aplicar.";
     // 9n-8 · Los cambios de un NEGOCIO (fusionar, categoría, dueño): lo que pasa al aplicarlos vive en lib/negocio-cambios.ts. Quitarle el negocio a
@@ -562,14 +577,20 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
     if (!/^[0-9a-f-]{36}$/.test(String(clave ?? ""))) return no("Prueba de nuevo.");
   }
   const usd = (n: number) => `$${(n / 100).toFixed(2)}`, idem = `sop-q${id}`; /* dinero fijo: super admin */
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const COLA = `q.queue in ('sop', 'cuidado', 'salir') and q.status = 'open' and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[]))`;
   const cobros = await import("@/lib/cobros");
   // (1) La intención: el caso bloqueado, la devolución del caso (la que ya tenga o una nueva) y su auditoría, juntas.
   const a = await tx(async (c): Promise<string | { rf: string | null; estado: "pending" | "done" | "manual" | null }> => {
-    const q = (await c.query<{ hid: string; op: string; num: string; city: string | null }>(
-      `select h.id::text as hid, h.operation_id::text as op, h.number as num, q.city_id as city from queue_items q join help_requests h on h.id = q.subject_id::bigint
+    const q = (await c.query<{ hid: string; op: string; num: string; city: string | null; uid: string; cliente: string | null }>(
+      `select h.id::text as hid, h.operation_id::text as op, h.number as num, q.city_id as city, h.user_id::text as uid, o.user_id::text as cliente
+         from queue_items q join help_requests h on h.id = q.subject_id::bigint left join operations o on o.id = h.operation_id
         where q.id = $1::bigint and ${COLA} for update of q`, [id, s.cities])).rows[0];
     if (!q) return "Este caso ya se decidió.";
+    // 30 nov (0258 · LAUNCH 9b «Fusión 0258: lo que queda», segunda revisión de Fable, I1) · Su propia ayuda (la pidió su cuenta, una fusionada o la cuenta
+    // en que terminó; o el pedido es suyo, que es a quien vuelve el dinero): ni resolverla ni devolverse dinero (antes, con tx:aprobar, se devolvía hasta
+    // lo cobrado). Guardián equipoNoActuaSobreSuPersona.
+    if (await esSuPersona(c, s.id, q.uid, q.cliente)) return E2("Esta ayuda es tuya (de tu cuenta o de una que se juntó con la tuya): la resuelve otra persona del equipo.", "This help request is yours (from your account or one merged with yours): another team member resolves it.");
     const ya = (await c.query<{ id: string; st: string; amt: number; mano: boolean }>(`select id::text, status as st, amount_cents as amt, manual_at is not null as mano from refunds where idem_key = $1`, [idem])).rows[0];
     if (ya) {
       // Ya salió (o va saliendo) dinero por este caso: se resuelve con ESA devolución, nunca con otra.
@@ -633,11 +654,14 @@ export async function reponerSop(id: string, mensaje: string): Promise<ResAdm> {
   const m = motivoOk(mensaje);
   if (!m) return no("Escribe la respuesta para el cliente.");
   if (m.length > 500) return no("Máximo 500 letras.");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const r = await tx(async (c) => {
-    const q = (await c.query<{ subject_id: string; business_id: string | null; city_id: string; num: string }>(
-      `select q.subject_id, q.business_id, q.city_id, o.number as num from queue_items q join help_requests h on h.id = q.subject_id::bigint join operations o on o.id = h.operation_id
+    const q = (await c.query<{ subject_id: string; business_id: string | null; city_id: string; num: string; uid: string; cliente: string }>(
+      `select q.subject_id, q.business_id, q.city_id, o.number as num, h.user_id::text as uid, o.user_id::text as cliente from queue_items q join help_requests h on h.id = q.subject_id::bigint join operations o on o.id = h.operation_id
         where q.id = $1::bigint and q.queue = 'sop' and q.status = 'open' and o.kind = 'order' and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[])) for update of q`, [id, s.cities])).rows[0];
     if (!q) return no("Este caso ya se decidió.");
+    // 30 nov (0258 · segunda revisión de Fable, I1) · Ni reponerse su propio pedido. Guardián equipoNoActuaSobreSuPersona.
+    if (await esSuPersona(c, s.id, q.uid, q.cliente)) return no(E2("Esta ayuda es tuya (de tu cuenta o de una que se juntó con la tuya): la resuelve otra persona del equipo.", "This help request is yours (from your account or one merged with yours): another team member resolves it."));
     const { reponerEn } = await import("@/lib/ayuda");
     const x = await reponerEn(c, { numero: q.num, negocio: null, texto: m, actorId: s.id, por: "admin" });
     if (!x.ok) return no(x.msg.es);
@@ -663,6 +687,7 @@ export async function decidirRep(id: string, accion: "mantener" | "ocultar", mot
   const sk = accion === "ocultar" && sancion ? (SANC_CONTENIDO as readonly string[]).includes(sancion) ? sancion as typeof SANC_CONTENIDO[number] : null : null;
   if (sancion && !sk) return no("Esa sanción no existe.");
   let sid: string | null = null, autor: string | null = null;
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b); // 30 nov (0258) · el texto de aplicarSancion, en su idioma
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
@@ -678,7 +703,7 @@ export async function decidirRep(id: string, accion: "mantener" | "ocultar", mot
         const yaStaff = (await c.query(`select 1 from staff_members where user_id = $1 and status = 'active'`, [rv.user_id])).rowCount;
         if (yaStaff) return "El autor es del equipo de To’Latino: sanciónalo desde Sistema › Equipo.";
         // 5d · La sanción con su referencia (la reseña); el aviso con «Apelar» sale después de guardar.
-        sid = await (await import("@/lib/apelaciones")).aplicarSancion(c, { userId: rv.user_id, ciudad: rv.city_id, kind: sk, motivo: m, staffId: s.id, ref: ["review", rv.id] });
+        sid = await (await import("@/lib/apelaciones")).aplicarSancion(c, { userId: rv.user_id, ciudad: rv.city_id, kind: sk, motivo: m, staffId: s.id, ref: ["review", rv.id], E2 });
         autor = rv.user_id;
         await auditar(c, { actor: s.id, action: "usuario.sancionar", targetKind: "user", targetId: rv.user_id, city: rv.city_id, before: null, after: { sancion: SANCIONES[sk].es, por: "reseña" }, reason: m });
       }
@@ -763,6 +788,14 @@ export async function decidirDisputa(id: string, accion: "responder" | "aceptar"
   const q = await tx(async (c) => abrir(c, s, id));
   if (typeof q === "string") return no(q);
   if (q.queue !== "disputa") return no("Ese caso no es de esta cola.");
+  // 30 nov (0258 · cuarta revisión de Fable, I1) · Una disputa de un cobro de su propia persona (quien pagó o el dueño del pedido; su cuenta, una fusionada o
+  // la cuenta en que terminó) la decide otra persona del equipo: «Aceptar» le devolvía el dinero a costa del negocio. «Responder» la disputa de un negocio
+  // suyo es «lo de su negocio» (LAUNCH, sin cerrar aquí). Guardián equipoNoActuaSobreSuPersona.
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const dp = (await db().query<{ quien: string | null; cliente: string | null }>(
+    `select p.user_id::text as quien, o.user_id::text as cliente from disputes d left join payments p on p.id = d.payment_id left join operations o on o.id = coalesce(d.operation_id, p.operation_id)
+      where d.id = $1::bigint`, [q.subject_id])).rows[0];
+  if (await esSuPersona(db(), s.id, dp?.quien, dp?.cliente)) return no(E2("Esa disputa es de un cobro tuyo (de tu cuenta o de una que se juntó con la tuya): la decide otra persona del equipo.", "That dispute is about a charge of yours (from your account or one merged with yours): another team member decides it."));
   const D = await import("@/lib/disputas");
   // 20 nov · La auditoría entra con el cambio de la disputa, en su transacción (alGuardar): antes se escribía aparte, al cerrar el caso, y se saltaba
   // en silencio si el caso ya no estaba abierto (dinero aceptado para el cliente sin renglón). Cerrar el caso de la cola sigue después.
@@ -821,6 +854,12 @@ export async function decidirRenta(id: string, cobrar: boolean, texto: string): 
   if (q.queue !== "renta") return no("Ese caso no es de esta cola.");
   const R = await import("@/lib/rentas"), num = await R.numeroDeRenta(q.subject_id);
   if (!num) return no("Esa renta no existe.");
+  // 30 nov (0258 · cuarta revisión de Fable, I2) · El daño de una renta de su propia persona (quien rentó o el dueño del pedido) lo decide otra persona del
+  // equipo: «No descontar» le liberaba su propio depósito. resolverDano lo vuelve a mirar antes del update. Guardián equipoNoActuaSobreSuPersona.
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const x = (await db().query<{ uid: string; cliente: string | null }>(
+    `select r.user_id::text as uid, o.user_id::text as cliente from rentals r join operations o on o.id = r.operation_id where r.id = $1::bigint`, [q.subject_id])).rows[0];
+  if (await esSuPersona(db(), s.id, x?.uid, x?.cliente)) return no(E2("Esa renta es tuya (de tu cuenta o de una que se juntó con la tuya): el daño lo decide otra persona del equipo.", "That rental is yours (from your account or one merged with yours): another team member decides the damage."));
   const r = await R.resolverDano(num, !!cobrar, s.id);
   if (!r.ok) return no(r.msg.es);
   await tx(async (c) => {
@@ -862,12 +901,15 @@ export async function decidirEstafa(id: string, accion: "sancion" | "sin_accion"
   if (m.length < 8) return no("Escribe lo que encontraste (lo ve la persona y el negocio).");
   if (accion !== "sancion" && accion !== "sin_accion") return no("Elige qué decides.");
   const E = await import("@/lib/ayuda-estafa");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
     if (q.queue !== "estafa") return "Ese caso no es de esta cola.";
-    const h = (await c.query<{ id: string; number: string; status: string }>(`select id::text, number, status from help_requests where id = $1::bigint for update`, [q.subject_id])).rows[0];
+    const h = (await c.query<{ id: string; number: string; status: string; uid: string }>(`select id::text, number, status, user_id::text as uid from help_requests where id = $1::bigint for update`, [q.subject_id])).rows[0];
     if (!h || h.status === "resolved") return "Esta solicitud ya se resolvió.";
+    // 30 nov (0258 · segunda revisión de Fable) · Su propia ayuda tampoco se decide aquí (sancionar al negocio o «sin acción»). Guardián equipoNoActuaSobreSuPersona.
+    if (await esSuPersona(c, s.id, h.uid)) return E2("Esta ayuda es tuya (de tu cuenta o de una que se juntó con la tuya): la resuelve otra persona del equipo.", "This help request is yours (from your account or one merged with yours): another team member resolves it.");
     const item = accion === "sancion" ? await E.sancionarPorAyuda(c, h.id, s.id, m) : await E.reanudarPausa(c, h.id, s.id, m);
     await c.query(`update help_requests set status = 'resolved', resolution = $2, resolved_at = now(), resolved_by = $3, closed_by = 'admin', updated_at = now() where id = $1::bigint`, [h.id, m, s.id]);
     await cerrar(c, q, s, accion === "sancion" ? "sancion" : "sin_accion", m);
@@ -895,6 +937,7 @@ export async function pausaEstafa(id: string, pausar: boolean, texto: string): P
   const m = motivoOk(texto);
   if (m.length < 4) return no("Escribe el motivo.");
   const E = await import("@/lib/ayuda-estafa");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
@@ -902,6 +945,7 @@ export async function pausaEstafa(id: string, pausar: boolean, texto: string): P
     const h = (await c.query<{ id: string; number: string; business_id: string; city_id: string; user_id: string; on: boolean }>(
       `select id::text, number, business_id, city_id, user_id::text, paused_at is not null and unpaused_at is null as on from help_requests where id = $1::bigint for update`, [q.subject_id])).rows[0];
     if (!h) return "Esa solicitud ya no existe.";
+    if (await esSuPersona(c, s.id, h.user_id)) return E2("Esta ayuda es tuya (de tu cuenta o de una que se juntó con la tuya): la resuelve otra persona del equipo.", "This help request is yours (from your account or one merged with yours): another team member resolves it.");
     if (h.on === pausar) return pausar ? "Ya está en pausa." : "No está en pausa.";
     const item = pausar ? await E.pausarPorAyuda(c, h, { kind: "staff", id: s.id }) : await E.reanudarPausa(c, h.id, s.id, m);
     if (item == null) return pausar ? "No hay nada que pausar (ya no se ve en su página)." : "No se pudo reanudar: otra revisión abierta o el equipo lo ocultó por otra razón.";

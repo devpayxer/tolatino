@@ -7,12 +7,15 @@ import { cambiarConfig } from "@/lib/config";
 import { revalidatePath } from "next/cache";
 import { auditar, staff } from "@/lib/admin";
 import { avisar, avisarMuchos, avisarNegocio } from "@/lib/avisos";
-import { tx } from "@/lib/db";
+import { db, tx } from "@/lib/db";
 import { olvidarRangos, recalcularRango, rangos } from "@/lib/puntos";
 import { cerrarMes, excluir } from "@/lib/tabla";
 import type { ResAdm } from "./acciones-colas";
 import { COSTO_MAX, COSTO_MIN } from "@/lib/monedas-comun";
 import { COND_DIAS, COND_EDITABLE, COND_N_MAX, MIN_PUNTOS_MAX, reqDeCond, type CondRango } from "@/lib/puntos-comun";
+import { esSuPersona } from "@/lib/su-persona";
+import { idioma } from "@/lib/idioma";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const motivoOk = (m: unknown) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 500) : "");
@@ -23,6 +26,10 @@ const topeAjuste = (rol: string) => TOPE_AJUSTE[rol] ?? 500;
 const listo = () => { revalidatePath("/admin/gamificacion"); revalidatePath("/admin/usuarios"); revalidatePath("/comunidad"); revalidatePath("/comunidad/monedas"); };
 async function quien(accion: "editar" | "aprobar" = "editar") { const s = await staff(); return s && s.puede("gam", accion) ? s : null; }
 const enSusCiudades = (s: { cities: string[] }, ciudad: string | null) => !s.cities.length || (!!ciudad && s.cities.includes(ciudad));
+/* 30 nov (0258 · LAUNCH 9b «Fusión 0256: lo que queda», (1)) · Nadie del equipo ajusta los puntos, las monedas o el rango de su propia persona, ni la
+   excluye o incluye en la Tabla: su cuenta, sus fusionadas en cadena y la cuenta en que terminó (lib/su-persona.ts; antes, solo la misma cuenta y la
+   Tabla sin regla). Cada acción lo dice antes de tocar nada, en el idioma de quien usa el Super Admin (cookie tl_lang); la base lo vuelve a exigir
+   (pts_ajustar, mon_ajustar, pts_piso, tabla_excluir). Guardián equipoNoActuaSobreSuPersona. */
 
 /* Rangos · renombrar ES/EN (la Comunidad lo muestra al instante). */
 export async function gamRenombrar(nivel: number, es: string, en: string, motivo: string): Promise<ResAdm> {
@@ -116,6 +123,8 @@ export async function gamExcluir(ciudad: string, mes: string, uid: string, fuera
   if (!m) return no("Escribe el motivo.");
   if (!UUID.test(String(uid)) || !/^\d{4}-\d\d-01$/.test(String(mes))) return no("Esa persona no está en la tabla.");
   if (!enSusCiudades(s, ciudad)) return no("Esa ciudad no es tuya.");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  if (await esSuPersona(db(), s.id, uid)) return no(E2("Nadie se excluye ni se vuelve a incluir en la Tabla (ni a una cuenta que se juntó con la suya).", "Nobody excludes or re-includes themselves in the Table (or an account merged with theirs)."));
   const r = await excluir(s.id, ciudad, mes, uid, !!fuera, m);
   if (!r.ok) return no(r.mensaje);
   listo();
@@ -143,16 +152,17 @@ export async function usrAjustarPuntos(uid: string, signo: string | null, cantid
   if (!Number.isInteger(n) || n < 1) return no("Escribe la cantidad.");
   if (n > tope) return no(`Tu rol ajusta hasta ${tope.toLocaleString("en-US")} puntos de una vez.`);
   if (!m) return no("Escribe el motivo.");
-  if (uid === s.id) return no("Nadie ajusta sus propios puntos.");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b), PROPIOS = E2("Nadie ajusta sus propios puntos (ni los de una cuenta que se juntó con la suya).", "Nobody adjusts their own points (or those of an account merged with theirs).");
   const d = signo === "d" ? -n : n;
   const r = await tx(async (c) => {
+    if (await esSuPersona(c, s.id, uid)) return PROPIOS;
     const u = (await c.query<{ ciudad: string | null; antes: number }>(`select u.home_city_id as ciudad, coalesce(cp.points_total, 0) as antes from users u left join community_profiles cp on cp.user_id = u.id where u.id = $1`, [uid])).rows[0];
     if (!u) return "Esa persona no existe.";
     if (!enSusCiudades(s, u.ciudad)) return "Esa persona no es de tus ciudades.";
     await c.query(`select pts_ajustar($1::uuid, $2, $3::uuid, $4)`, [uid, d, s.id, m]);
     await auditar(c, { actor: s.id, action: "gam.puntos.ajustar", targetKind: "user", targetId: uid, city: u.ciudad, before: { puntos: u.antes }, after: { puntos: u.antes + d }, reason: m });
     return null;
-  }).catch((e: Error) => (/negativo/.test(String(e?.message)) ? "El ajuste deja los puntos en negativo." : "No se pudo ajustar."));
+  }).catch((e: Error) => (/negativo/.test(String(e?.message)) ? "El ajuste deja los puntos en negativo." : /propios puntos/.test(String(e?.message)) ? PROPIOS : "No se pudo ajustar."));
   if (r) return no(r);
   await avisar(uid, "gam_ajuste", { delta: d > 0 ? `+${d}` : `−${-d}`, motivo: m.slice(0, 160) }, { href: "/comunidad/rango", ref: ["gam_ajuste", `${uid}:${Date.now()}`], sinSms: true });
   await recalcularRango(uid).catch(() => undefined);
@@ -167,14 +177,16 @@ export async function usrPisoRango(uid: string, nivel: string | null, motivo: st
   if (!UUID.test(String(uid))) return no("Esa persona no existe.");
   if (!Number.isInteger(n) || n < 1 || n > 9) return no("Elige un rango del 1 al 9 (General es una plaza de la Tabla).");
   if (!m) return no("Escribe el motivo.");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b), PROPIO = E2("Nadie cambia su propio rango (ni el de una cuenta que se juntó con la suya).", "Nobody changes their own rank (or that of an account merged with theirs).");
   const r = await tx(async (c) => {
+    if (await esSuPersona(c, s.id, uid)) return PROPIO;
     const u = (await c.query<{ ciudad: string | null; antes: number; piso: number }>(`select u.home_city_id as ciudad, coalesce(cp.rank_level, 1) as antes, coalesce(cp.rank_floor, 1) as piso from users u left join community_profiles cp on cp.user_id = u.id where u.id = $1`, [uid])).rows[0];
     if (!u) return "Esa persona no existe.";
     if (!enSusCiudades(s, u.ciudad)) return "Esa persona no es de tus ciudades.";
     const ahora = (await c.query<{ n: number }>(`select pts_piso($1::uuid, $2::smallint, $3::uuid, $4) as n`, [uid, n, s.id, m])).rows[0]!.n;
     await auditar(c, { actor: s.id, action: "gam.rango.piso", targetKind: "user", targetId: uid, city: u.ciudad, before: { rango: u.antes, piso: u.piso }, after: { rango: ahora, piso: n }, reason: m });
     return ahora;
-  }).catch(() => "No se pudo cambiar el rango.");
+  }).catch((e: Error) => (/propio rango/.test(String(e?.message)) ? PROPIO : "No se pudo cambiar el rango."));
   if (typeof r === "string") return no(r);
   const R = (await rangos()).find((x) => x.n === r);
   await avisarMuchos([uid], "gam_rango_equipo", { es: { rango: R?.name.es ?? String(r), motivo: m.slice(0, 160) }, en: { rango: R?.name.en ?? String(r), motivo: m.slice(0, 160) } }, { href: "/comunidad/rango", ref: ["gam_rango_equipo", `${uid}:${Date.now()}`] });
@@ -213,16 +225,17 @@ export async function usrAjustarMonedas(uid: string, signo: string | null, canti
   if (!Number.isInteger(n) || n < 1) return no("Escribe la cantidad.");
   if (n > tope) return no(`Tu rol ajusta hasta ${tope.toLocaleString("en-US")} monedas de una vez.`);
   if (!m) return no("Escribe el motivo.");
-  if (uid === s.id) return no("Nadie ajusta sus propias monedas.");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b), PROPIAS = E2("Nadie ajusta sus propias monedas (ni las de una cuenta que se juntó con la suya).", "Nobody adjusts their own coins (or those of an account merged with theirs).");
   const d = signo === "d" ? -n : n;
   const r = await tx(async (c) => {
+    if (await esSuPersona(c, s.id, uid)) return PROPIAS;
     const u = (await c.query<{ ciudad: string | null; antes: number }>(`select u.home_city_id as ciudad, coalesce(cp.coins, 0) as antes from users u left join community_profiles cp on cp.user_id = u.id where u.id = $1`, [uid])).rows[0];
     if (!u) return "Esa persona no existe.";
     if (!enSusCiudades(s, u.ciudad)) return "Esa persona no es de tus ciudades.";
     await c.query(`select mon_ajustar($1::uuid, $2, $3::uuid, $4)`, [uid, d, s.id, m]);
     await auditar(c, { actor: s.id, action: "gam.monedas.ajustar", targetKind: "user", targetId: uid, city: u.ciudad, before: { monedas: u.antes }, after: { monedas: u.antes + d }, reason: m });
     return null;
-  }).catch((e: Error) => (/negativo/.test(String(e?.message)) ? "El ajuste deja las monedas en negativo." : /ciudad/.test(String(e?.message)) ? "La persona no tiene ciudad." : "No se pudo ajustar."));
+  }).catch((e: Error) => (/negativo/.test(String(e?.message)) ? "El ajuste deja las monedas en negativo." : /ciudad/.test(String(e?.message)) ? "La persona no tiene ciudad." : /propias monedas/.test(String(e?.message)) ? PROPIAS : "No se pudo ajustar."));
   if (r) return no(r);
   await avisar(uid, "gam_monedas_ajuste", { delta: d > 0 ? `+${d}` : `−${-d}`, motivo: m.slice(0, 160) }, { href: "/comunidad/monedas", ref: ["gam_monedas_ajuste", `${uid}:${Date.now()}`], sinSms: true });
   listo();

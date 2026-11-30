@@ -2,7 +2,10 @@
 /* Acciones del 360° de una persona (ADM-USR). Cada una: permiso de la matriz (usr:editar / usr:retirar /
    usr:exportar; banear y restaurar = rol Admin), la persona está en las ciudades de quien actúa, motivo → cambio →
    auditoría (antes → después), en una transacción. Lo que la persona ve: al entrar (suspensión, baneo, borrado) y en
-   Mi cuenta y Recomendar (advertencia, silencio). Nadie se sanciona a sí mismo ni a alguien del equipo. */
+   Mi cuenta y Recomendar (advertencia, silencio). Nadie se sanciona a sí mismo ni a alguien del equipo.
+   30 nov (0258 · LAUNCH 9b «Fusión 0256: lo que queda», (1)) · Nadie del equipo actúa aquí sobre su propia persona: su cuenta, sus fusionadas en cadena
+   y la cuenta en que terminó (cuenta_que_queda de las dos es la misma). Lo dice hacer() antes de cualquier acción, con su mensaje ES/EN (antes: solo
+   sancionar, pedir el borrado y mandar un mensaje, y solo con la misma cuenta). Guardián equipoNoActuaSobreSuPersona. */
 import { revalidatePath } from "next/cache";
 import type { PoolClient } from "pg";
 import { auditar, staff, type Accion, type Staff } from "@/lib/admin";
@@ -11,18 +14,23 @@ import { tx } from "@/lib/db";
 import { ORDEN_SANCIONES, SANCIONES, type Sancion } from "@/lib/sanciones";
 import { aplicarSancion, avisarSancion, textoSiNoAplica } from "@/lib/apelaciones";
 import type { ResAdm } from "./acciones-colas";
+import { esSuPersona } from "@/lib/su-persona";
+import { idioma } from "@/lib/idioma";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const motivoOk = (m: unknown) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 500) : "");
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-type U = { id: string; city_id: string | null; status: string; estado: string; nombre: string; staff: boolean; delete_at: string | null; photo: string | null; phone_ok: string | null };
+type U = { id: string; city_id: string | null; status: string; estado: string; nombre: string; staff: boolean; delete_at: string | null; photo: string | null; phone_ok: string | null; suya: boolean | null };
+type T = (a: string, b: string) => string;
 
 async function persona(c: PoolClient, s: Staff, id: string): Promise<U | null> {
   return (await c.query<U>(
     `select u.id, u.home_city_id as city_id, u.status, cuenta_estado(u.status, u.status_until) as estado, u.delete_at, u.photo_url as photo, u.phone_verified_at as phone_ok,
             coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), u.phone) as nombre,
-            exists (select 1 from staff_members m where m.user_id = u.id and m.status = 'active') as staff
-       from users u where u.id = $1 and (cardinality($2::text[]) = 0 or u.home_city_id = any($2::text[])) for update of u`, [id, s.cities])).rows[0] ?? null;
+            exists (select 1 from staff_members m where m.user_id = u.id and m.status = 'active') as staff,
+            cuenta_que_queda(u.id) = cuenta_que_queda($3::uuid) as suya
+       from users u where u.id = $1 and (cardinality($2::text[]) = 0 or u.home_city_id = any($2::text[])) for update of u`, [id, s.cities, s.id])).rows[0] ?? null;
 }
 const BORRADA = ["deleted_pending", "deleted", "merged"];
 /* Estado en palabras para el historial (nunca el valor interno). */
@@ -32,19 +40,22 @@ const listo = (id: string) => { revalidatePath(`/admin/usuarios/${id}`); revalid
 /* 28 nov · `sinRevalidar`: la respuesta de la acción no trae la pantalla nueva (sin revalidatePath). Solo «Exportar sus datos»: la pantalla baja el archivo
    en cuanto vuelve la acción, y en Safari esa descarga corta lo que siga llegando de la respuesta; refresca ella cuando la descarga ya arrancó
    (lib/bajar-post.ts; guardián bajarSinCarrera). */
-async function hacer(id: unknown, permisos: Accion[], motivo: unknown, fn: (c: PoolClient, s: Staff, u: U, m: string) => Promise<string | null>, ok: string, opc: { sinMotivo?: string; borrada?: boolean; sinRevalidar?: boolean } = {}): Promise<ResAdm> {
+async function hacer(id: unknown, permisos: Accion[], motivo: unknown, fn: (c: PoolClient, s: Staff, u: U, m: string, E2: T) => Promise<string | null>, ok: string, opc: { sinMotivo?: string; borrada?: boolean; sinRevalidar?: boolean } = {}): Promise<ResAdm> {
   const s = await staff();
   if (!s || !permisos.some((a) => s.puede("usr", a))) return no("Tu rol no puede hacer esto.");
   if (typeof id !== "string" || !UUID.test(id)) return no("Esa persona no existe.");
   const m = opc.sinMotivo ?? motivoOk(motivo);
   if (!m) return no("Escribe el motivo.");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const r = await tx(async (c) => {
     const u = await persona(c, s, id);
     if (!u) return "Esa persona no existe.";
+    // 30 nov (0258) · Su propia persona, antes que nada (también una fusionada o borrada suya): lo hace otra persona del equipo.
+    if (u.suya) return E2("Es tu cuenta, o una que se juntó con la tuya: lo hace otra persona del equipo.", "It’s your account, or one merged with yours: another team member does it.");
     // 29 nov · Una cuenta fusionada (con el candado de persona(): una fusión a la vez espera o ya se ve): lo de aquí se hace en la que quedó.
     if (!opc.borrada && u.status === "merged") return "Esta cuenta se fusionó con otra: hazlo en la que quedó (Privacidad › Fusionar cuentas la enlaza).";
     if (!opc.borrada && BORRADA.includes(u.status)) return "Esta cuenta está borrada.";
-    return fn(c, s, u, m);
+    return fn(c, s, u, m, E2);
   }).catch(textoSiNoAplica); // 29 nov · aplicarSancion sobre una cuenta fusionada: el texto claro y la transacción entera se deshace.
   if (r) return no(r);
   if (!opc.sinRevalidar) listo(id);
@@ -70,12 +81,11 @@ export async function sancionar(id: string, kind: Sancion, motivo: string): Prom
   const k = SANCIONES[kind];
   if (k.admin) { const s = await staff(); if (s?.role !== "admin") return no("Solo un Admin banea una cuenta."); }
   let hecha: { sid: string; m: string } | null = null;
-  const r = await hacer(id, ["retirar"], motivo, async (c, s, u, m) => {
-    if (u.id === s.id) return "No puedes sancionar tu propia cuenta.";
+  const r = await hacer(id, ["retirar"], motivo, async (c, s, u, m, E2) => {
     if (u.staff) return "Es del equipo de To’Latino: quítale el rol en Sistema › Equipo antes.";
     if (u.estado === "banned") return "La cuenta ya está baneada.";
     // 5d · Una sola forma de sancionar (lib/apelaciones.ts aplicarSancion: sanción, estado de la cuenta, sesiones) y el aviso con «Apelar».
-    hecha = { sid: await aplicarSancion(c, { userId: u.id, ciudad: u.city_id, kind, motivo: m, staffId: s.id }), m };
+    hecha = { sid: await aplicarSancion(c, { userId: u.id, ciudad: u.city_id, kind, motivo: m, staffId: s.id, E2 }), m };
     await auditar(c, { actor: s.id, action: "usuario.sancionar", targetKind: "user", targetId: u.id, city: u.city_id, before: { estado: EST[u.estado] ?? u.estado }, after: { sancion: k.es }, reason: m });
     return null;
   }, kind === "susp14" || kind === "ban" ? "Sanción aplicada. Sus sesiones se cerraron; ve el motivo al intentar entrar." : "Sanción aplicada. La ve con su motivo en su cuenta y puede apelar.");
@@ -184,7 +194,6 @@ export async function cambiarCiudadUsuario(id: string, ciudad: string, motivo: s
 /* Pedido de borrado: entra a Cambios sensibles y otra persona lo aprueba (30 días de gracia después). */
 export async function pedirBorrado(id: string, motivo: string): Promise<ResAdm> {
   return hacer(id, ["editar"], motivo, async (c, s, u, m) => {
-    if (u.id === s.id) return "Tu propia cuenta no se borra desde aquí.";
     if (u.staff) return "Es del equipo de To’Latino: quítale el rol en Sistema › Equipo antes.";
     const ya = (await c.query(`select 1 from sensitive_changes where type = 'deleteUser' and target_id = $1 and status = 'pending'`, [u.id])).rowCount;
     if (ya) return "Ya hay un pedido de borrado en la cola.";
@@ -251,13 +260,15 @@ export async function verComo(id: string, motivo: string): Promise<ResAdm & { pa
 /* 9d · Fusionar cuentas (L186): una persona del equipo lo pide (aquí) y OTRA lo aplica en Colas › Cambios sensibles. Todo lo de ESTA cuenta pasa a
    la cuenta del teléfono que se escribe; esta queda fusionada (no entra). */
 export async function pedirFusion(id: string, telefono: string, motivo: string): Promise<ResAdm> {
-  return hacer(id, ["editar"], motivo, async (c, s, u, m) => {
+  return hacer(id, ["editar"], motivo, async (c, s, u, m, E2) => {
     if (u.staff) return "Es del equipo de To’Latino: se revisa desde Sistema › Equipo.";
     const t = String(telefono ?? "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
     if (!/^[2-9]\d{9}$/.test(t)) return "Escribe los 10 números del teléfono de la otra cuenta.";
     const h = (await c.query<{ id: string; status: string }>(`select id::text, status from users where phone = $1`, [`+1${t}`])).rows[0];
     if (!h) return "No hay una cuenta con ese teléfono.";
     if (h.id === u.id) return "Ese es el teléfono de esta misma cuenta.";
+    // 30 nov (0258) · La otra punta tampoco es su propia persona (juntar una cuenta con la suya): lo pide otra persona del equipo.
+    if (await esSuPersona(c, s.id, h.id)) return E2("Ese teléfono es de tu cuenta, o de una que se juntó con la tuya: lo pide otra persona del equipo.", "That phone belongs to your account, or one merged with yours: another team member requests it.");
     if (["deleted_pending", "deleted", "merged"].includes(h.status)) return "La otra cuenta está borrada o fusionada.";
     if ((await c.query(`select 1 from sensitive_changes where type = 'mergeUser' and target_id = $1 and status = 'pending'`, [u.id])).rowCount) return "Ya hay un pedido de fusión en la cola.";
     const cs = (await c.query<{ id: string }>(
@@ -326,7 +337,6 @@ export async function enviarMensaje(id: string, canal: string, texto: string, mo
   if (/https?:\/\/|www\.|[a-z0-9-]+\.(com|net|org|co|io|us|app|link)\b/i.test(`${t} ${en}`)) return no("El mensaje no lleva enlaces: la persona ve lo que le llega en su cuenta.");
   let enviado = false;
   const r = await hacer(id, ["editar"], motivo, async (c, s, u, m) => {
-    if (u.id === s.id) return "Eso no se manda a uno mismo.";
     if (canal === "sms" && !u.phone_ok) return "Su teléfono no está verificado: manda el mensaje por la app.";
     // El tope se cuenta DENTRO de la transacción y con la persona del equipo bloqueada: dos mensajes a la vez no se pasan del tope.
     await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`msg-equipo:${s.id}`]);

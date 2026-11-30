@@ -203,6 +203,7 @@ antes del 21 nov no tiene el dato: su alerta dice mirarla en Stripe y resolverla
 | Dos personas del equipo la piden a la vez | Una sola devolución; la otra ve que es la misma. |
 | El cobro tiene una disputa con el banco | No se ofrece hasta que la disputa se gane. |
 | Marcar a mano una fallida que ya se devolvió otra vez | No deja: «Ya no está pendiente: se devolvió otra vez desde su alerta o Stripe la cerró.» |
+| Los boletos son tuyos (los pagó tu cuenta o una que To'Latino juntó con la tuya, o el pedido es tuyo) | No se devuelve nada: «Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.» |
 
 ## Los eventos del webhook
 El libro se pone al día con lo que Stripe avisa por el webhook (firmado). Al conectar Stripe de verdad, el endpoint debe suscribirse a **todos** estos
@@ -221,6 +222,8 @@ dueño que la mire.
 sistema; si Stripe no contesta, inténtalo más tarde.
 **¿Puedo cambiar una decisión de «Elegir cuál vale»?** No: se decide una vez y queda en la auditoría (la base no deja cambiarla). Si lo devuelto no
 llegó, sale la alerta de esa devolución.
+**¿Puedo elegir cuál vale, o devolver otra vez, en algo mío?** No. Si el dinero es de tu cuenta (o de una que To'Latino juntó con la tuya, o el pedido es
+tuyo), la alerta lo dice («Ese dinero es de tu cuenta, o de una que se juntó con la tuya: lo decide otra persona del equipo.») y no ofrece esos botones.
 **¿Cómo sé cuál fue el primero en «Elegir cuál vale»?** Cada opción dice su **monto**, **cuándo salió** (día y hora en la zona de la ciudad de la
 alerta; si la alerta no tiene ciudad, la hora del Este, como el resto del Super Admin) y su **id de Stripe** completo, p. ej. «$149.00 · 20 nov, 3:14 pm ·
 pi_…». Van **en orden de cobro: el primero arriba**. Lo que Stripe tiene pero no se puede elegir (de **otro monto**, que **no salió**, que **sigue en
@@ -434,6 +437,7 @@ has no tag: its alert says to check it in Stripe and resolve it manually.
 | Two team members ask at once | One refund; the other sees it is the same one. |
 | The charge has a bank dispute | Not offered until the dispute is won. |
 | Marking as manual a failed refund that was already refunded again | Not allowed: it is no longer pending. |
+| The tickets are yours (paid by your account or one To'Latino merged into yours, or the order is yours) | Nothing is refunded: «That money goes to your account, or one merged with yours: another team member makes the refund.» |
 
 ### Webhook events
 The ledger catches up with what Stripe reports through the (signed) webhook. When Stripe is connected for real, the endpoint must subscribe to **all**
@@ -452,6 +456,9 @@ look at it.
 Stripe does not answer, try again later.
 **Can I change a «Choose which counts» decision?** No: it is decided once and stays in the audit log (the database does not allow changing it). If the
 refund did not arrive, that refund's alert shows up.
+**Can I choose which counts, or refund again, on something of mine?** No. If the money belongs to your account (or one To'Latino merged into yours, or the
+order is yours), the alert says so («That money belongs to your account, or one merged with yours: another team member decides it.») and does not offer
+those buttons.
 **How do I know which was first in «Choose which counts»?** Each option shows its **amount**, **when it went through** (day and time in the alert's
 city time zone; if the alert has no city, Eastern time, like the rest of the Super Admin) and its full **Stripe id**, e.g. «$149.00 · Nov 20, 3:14 PM ·
 pi_…». They come **in charge order: the first on top**. What Stripe has but cannot be chosen (**another amount**, **did not go through**, **still in

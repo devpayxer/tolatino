@@ -73,12 +73,17 @@ async function primeraRecomendacion(c: Q, autor: string, ciudad: string, negocio
 }
 
 /* «Me sirvió»: +10 a quien respondió (si no comparte dispositivo con quien preguntó); al cambiar la mejor respuesta, el asiento inverso a
-   la anterior. Devuelve a quién recalcular el rango. */
+   la anterior. Devuelve a quién recalcular el rango.
+   30 nov (0258 · LAUNCH 9b «Fusión 0256: lo que queda», (6)) · Toca los puntos de DOS personas: revierte en la del autor de la respuesta anterior y suma
+   en el autor nuevo. Los candados pts:<cuenta> de las dos (cada cuenta de cada persona, en cadena) se toman ANTES de tocar nada y en orden de id
+   (pts_candados_personas, como pts_revertir_objetivo y com_votos_fusion): sin orden, dos cambios cruzados en publicaciones distintas (de A a B en una y
+   de B a A en otra, a la vez) los tomaban en orden contrario y Postgres cortaba uno por interbloqueo. Prueba con dos conexiones: equipo9b (sección 3).
+   Guardián equipoNoActuaSobreSuPersona. */
 export async function puntosMejorRespuesta(c: Q, o: { post: string; asker: string; antes: string | null; ahora: string; autor: string }): Promise<string | null> {
-  if (o.antes && o.antes !== o.ahora) {
-    const a = (await c.query<{ u: string }>(`select author_user_id::text as u from com_comments where id = $1::bigint`, [o.antes])).rows[0]?.u ?? null;
-    await revertir(c, a, ["com_best", `${o.post}:${o.antes}`], "cambio");
-  }
+  const cambia = !!o.antes && o.antes !== o.ahora;
+  const a = cambia ? (await c.query<{ u: string }>(`select author_user_id::text as u from com_comments where id = $1::bigint`, [o.antes])).rows[0]?.u ?? null : null;
+  await c.query(`select pts_candados_personas($1::uuid[])`, [[a, o.autor].filter((x): x is string => !!x)]);
+  if (cambia) await revertir(c, a, ["com_best", `${o.post}:${o.antes}`], "cambio");
   if (await mismoDispositivo(c, o.asker, o.autor, null)) return null;
   return (await sumar(c, o.autor, "me_sirvio", ["com_best", `${o.post}:${o.ahora}`], { kind: "com_comment", id: o.ahora }, "ans")) > 0 ? o.autor : null;
 }

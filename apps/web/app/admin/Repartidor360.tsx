@@ -45,6 +45,8 @@ export function Repartidor360({ r, puede }: { r: Rep360; puede: { editar: boolea
     { type: "head", eye: E2(`REPARTIDOR · DESDE ${r.creado}`, `DRIVER · SINCE ${r.creado}`), t: r.nombre, s: `${tel(r.tel)}${r.equipos.length ? ` · ${r.equipos.filter((e) => e.estado === "active").map((e) => e.negocio).join(", ") || E2("sin equipo activo", "no active team")}` : ""}`,
       onBack: () => router.push("/admin/repartidores"), h1: desk ? 26 : 22 },
   ];
+  // 30 nov (0258 · revisión de Fable, I2) · Su propia persona: lo dice y no ofrece sancionar ni levantar.
+  if (r.suya) B.push({ type: "note", tone: "warn", icon: "lock", t: E2("Esa cuenta de repartidor es tuya, o se juntó con la tuya: lo decide otra persona del equipo.", "That driver account is yours, or was merged with yours: another team member decides it.") });
   if (r.sancion) B.push({ type: "note", tone: "danger", icon: "lock", t: r.sancion === "baneo" ? E2("Baneado: no puede repartir en To’Latino.", "Banned: can’t deliver on To’Latino.") : E2("Suspendido: no se pone en línea ni recibe ofertas.", "Suspended: can’t go online or get offers.") });
   B.push({ type: "kpis", cols: desk ? "repeat(6,minmax(0,1fr))" : "repeat(3,minmax(0,1fr))", items: [
     { k: E2("ENTREGAS 30 D", "DELIVERIES 30 D"), v: String(r.kpi.entregas30), bg: "var(--tl-ink)", fg: "var(--tl-white)" }, { k: E2("EN CURSO", "IN PROGRESS"), v: String(r.kpi.enCurso) },

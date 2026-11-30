@@ -107,6 +107,9 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
 
   /* Avisos de arriba: prueba, borrada (con Restaurar), sanción vigente (con Levantar), pedido de borrado en la cola. */
   const avisos: ReactNode[] = [];
+  // 30 nov (0258 · LAUNCH 9b «Fusión 0256: lo que queda», (1)) · Su propia persona (su cuenta, una que se juntó con la suya o la cuenta en que terminó la
+  // suya): el servidor no le da ningún permiso aquí (usuario360 › puede) y lo dice arriba, en cada pestaña. Guardián equipoNoActuaSobreSuPersona.
+  if (u.yoMismo) avisos.push(<A.AdminNote key="y" tone="info" icon="lock">{E2("Es tu cuenta, o una que se juntó con la tuya: desde aquí no cambias nada de ella. Lo hace otra persona del equipo; lo tuyo, en Mi cuenta.", "It’s your account, or one merged with yours: you can’t change anything on it from here. Another team member does it; your own, in My account.")}</A.AdminNote>);
   if (u.is_test) avisos.push(<A.AdminNote key="t" tone="info" icon="users">{E2("Cuenta de prueba: no cuenta en los números.", "Test account: not counted in the numbers.")}</A.AdminNote>);
   if (borrada) {
     const gracia = u.status === "deleted_pending" && u.delete_at && new Date(u.delete_at).getTime() > Date.now();
@@ -378,7 +381,7 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
           titulo: E2(`Exportar los datos de ${corto}`, `Export ${corto}’s data`), sub: E2("Para un pedido de privacidad que llegó por Soporte. Es el mismo archivo que la persona pide en Mi cuenta: lo que el mapa de datos dice que se exporta, en JSON y CSV.", "For a privacy request that came through Support. It’s the same file the person requests in My account: what the data map says is exported, in JSON and CSV."), cta: E2("Descargar", "Download"),
           // 26 nov · Se baja como «Descargar mis datos» de la persona: un formulario POST al mismo sitio con el id del enlace (un uso, vence en minutos);
           // antes el ZIP llegaba entero en base64 en la respuesta de la acción (guardián exportacionEnFlujo). Lo manda `hecho`, con la acción ya terminada.
-          nota: "interna", hacer: (m) => exportarDatos(u.id, m) }) }] }]} /> : <A.AdminNote tone="info" icon="lock">{E2("Tu rol no exporta datos.", "Your role doesn’t export data.")}</A.AdminNote>}
+          nota: "interna", hacer: (m) => exportarDatos(u.id, m) }) }] }]} /> : u.yoMismo ? null : <A.AdminNote tone="info" icon="lock">{E2("Tu rol no exporta datos.", "Your role doesn’t export data.")}</A.AdminNote>}
         {x?.archivos.length ? <A.AdminList rows={x.archivos.map((e) => ({ icon: "folder", title: `${e.negocio ? `${E2("Del negocio", "From the business")} ${e.negocio}` : E2("Su archivo", "Their file")} · ${E2("pedido", "requested")} ${fecha(e.pedido)}`,
           sub: [e.equipo ? E2(`Lo pidió ${e.equipo} (equipo)`, `Requested by ${e.equipo} (team)`) : E2("Lo pidió la persona", "Requested by the person"), e.bytes ? `${Math.max(1, Math.round(e.bytes / 1024))} KB` : null, e.bajado ? `${E2("bajado", "downloaded")} ${fecha(e.bajado)}` : null].filter(Boolean).join(" · "),
           tag: EST_ARCH[e.estado]?.[0] ?? e.estado.toUpperCase(), tone: EST_ARCH[e.estado]?.[1] ?? "neutral" }))} />
@@ -402,8 +405,8 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
         </> : x?.borrado ? <A.AdminNote tone="warn" icon="clock">{E2(`${x.borrado.porElEquipo ? "Borrado pedido por el equipo" : "La persona pidió borrar su cuenta"}: se borra el ${fecha(x.borrado.at)}. Ese día el barrido la purga por el mapa de datos y aquí se ve cada tabla.`, `${x.borrado.porElEquipo ? "Deletion requested by the team" : "The person asked to delete their account"}: it’s deleted on ${fecha(x.borrado.at)}. That day the sweep purges it by the data map and each table shows here.`)}</A.AdminNote>
           : <A.AdminNote tone="info" icon="trash">{E2("No hay un borrado programado.", "No deletion scheduled.")}</A.AdminNote>}
 
-        <PanelBloques bloques={[{ type: "group", k: E2("VER COMO (SOLO LECTURA)", "VIEW AS (READ-ONLY)"), link: comoVista ? E2("Cerrar", "Close") : undefined, onLink: () => setComoVista(null) }]} />
-        {comoVista ? (comoVista.length ? comoVista.map((pt) => <div key={pt.k}><PanelBloques bloques={[{ type: "group", k: `${pt.k.toUpperCase().replace(/_/g, " ")} · ${pt.n}` }]} />
+        {u.yoMismo ? null : <PanelBloques bloques={[{ type: "group", k: E2("VER COMO (SOLO LECTURA)", "VIEW AS (READ-ONLY)"), link: comoVista ? E2("Cerrar", "Close") : undefined, onLink: () => setComoVista(null) }]} />}
+        {u.yoMismo ? null : comoVista ? (comoVista.length ? comoVista.map((pt) => <div key={pt.k}><PanelBloques bloques={[{ type: "group", k: `${pt.k.toUpperCase().replace(/_/g, " ")} · ${pt.n}` }]} />
           <A.AdminList rows={pt.filas.map((f, i) => ({ icon: "search", title: resumen(f) || "—", sub: i === 0 && pt.n > 3 ? E2(`y ${pt.n - 3} más`, `and ${pt.n - 3} more`) : undefined }))} /></div>)
           : <A.AdminNote tone="info" icon="search">{E2("No tiene nada guardado aparte de su cuenta.", "Nothing stored besides their account.")}</A.AdminNote>)
           : <PanelBloques bloques={[{ type: "acts", items: [{ l: E2("Ver como (solo lectura)", "View as (read-only)"), icon: "search", onClick: () => setConf({ titulo: E2(`Ver lo que guardamos de ${corto}`, `See what we store about ${corto}`), sub: E2("Lo mismo que trae su archivo, sin poder cambiar nada. El motivo queda en la auditoría antes de ver.", "The same as their file, without being able to change anything. The reason goes into the audit log before you see it."), cta: E2("Ver", "View"),
@@ -428,7 +431,7 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
           titulo: E2(`Fusionar la cuenta de ${corto} en otra`, `Merge ${corto}’s account into another`), sub: E2("Sus pedidos, cobros, direcciones, guardados, reseñas y publicaciones pasan a la cuenta del teléfono que escribas; esta queda fusionada y ya no entra. Entra a Cambios sensibles: lo aplica otra persona del equipo.", "Their orders, charges, addresses, saved items, reviews and posts move to the account of the phone you enter; this one is merged and can no longer sign in. It goes to Sensitive changes: another team member applies it."),
           cta: E2("Enviar a la cola", "Send to the queue"), valor: { k: E2("TELÉFONO DE LA OTRA CUENTA (10 NÚMEROS)", "OTHER ACCOUNT’S PHONE (10 DIGITS)"), ini: "", max: 14 }, plantillas: [E2("Cambió de número y abrió otra cuenta", "Changed number and opened another account"), E2("Lo pidió la persona por Soporte", "The person asked through Support")],
           nota: "interna", hacer: (m, _e, v) => pedirFusion(u.id, v, m) }) }] }]} />
-          : !x?.pedidoFusion && !x?.fusiones.length ? <A.AdminNote tone="info" icon="users">{borrada ? E2("Una cuenta borrada o fusionada no se fusiona.", "A deleted or merged account can’t be merged.") : E2("Tu rol no fusiona cuentas.", "Your role doesn’t merge accounts.")}</A.AdminNote> : null}
+          : !u.yoMismo && !x?.pedidoFusion && !x?.fusiones.length ? <A.AdminNote tone="info" icon="users">{borrada ? E2("Una cuenta borrada o fusionada no se fusiona.", "A deleted or merged account can’t be merged.") : E2("Tu rol no fusiona cuentas.", "Your role doesn’t merge accounts.")}</A.AdminNote> : null}
       </>);
   } else {
     const acts: { l: string; v?: string; icon?: string; off?: boolean; onClick: () => void }[] = [];
@@ -466,7 +469,8 @@ export function U360({ u, tab, sub = "pub", com, pts, mon, topeAjuste = 500, top
           <A.AdminList rows={u.negocios.map((n) => ({ icon: "store", title: n.name, sub: `${n.kind === "owner" ? E2("Dueño", "Owner") : E2("Equipo", "Team")} · ${n.cat} · ${n.plan === "pro" ? "Pro" : "Free"}`, tag: n.status !== "active" ? n.status.toUpperCase() : undefined, tone: "danger", chevron: true, onClick: () => router.push(`/admin/negocios/${n.id}`) }))} />
         </> : null}
         {acts.length ? <PanelBloques bloques={[{ type: "group", k: E2("ACCIONES", "ACTIONS") }, { type: "acts", items: acts.map((a) => ({ ...a, off: pend })) }]} /> : null}
-        {intocable && !borrada ? <A.AdminNote tone="info" icon="lock">{u.yoMismo ? E2("Es tu cuenta: no te sancionas ni te borras desde aquí.", "It’s your account: you can’t sanction or delete yourself from here.") : E2("Es del equipo de To’Latino: para sancionarla o borrarla, quítale el rol en Sistema › Equipo antes.", "It belongs to the To’Latino team: to sanction or delete it, remove the role in System › Team first.")}</A.AdminNote> : null}
+        {/* 30 nov (0258) · La de su propia persona sale arriba, en cada pestaña (avisos). */}
+        {intocable && !u.yoMismo && !borrada ? <A.AdminNote tone="info" icon="lock">{E2("Es del equipo de To’Latino: para sancionarla o borrarla, quítale el rol en Sistema › Equipo antes.", "It belongs to the To’Latino team: to sanction or delete it, remove the role in System › Team first.")}</A.AdminNote> : null}
       </>);
   }
 

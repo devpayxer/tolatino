@@ -5,7 +5,7 @@ del caso con `?caso=TK-…`), Colas › «Soporte · casos», Usuarios 360° ›
 Permisos (sección «Soporte»): ver; editar = responder, notas, tomar, resolver, unir, ligar, reabrir, pasar a Finanzas y devolver con tope;
 aprobar = macros y ocultar un mensaje; «Transacciones › aprobar» devuelve sin tope del rol. El copiloto de El Compa («Sugerir respuesta con El
 Compa») sale a quien puede responder (editar) y en Colas › Ayuda con pedidos y citas a quien resuelve (Colas › aprobar). Escritorio y teléfono.
-Versión: 21 nov 2026.
+Versión: 30 nov 2026.
 Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
@@ -29,7 +29,10 @@ Audiencia: equipo. Tema: equipo._
 3. **Resolver** con el mensaje para la persona; después ella dice si se resolvió (si dice que no en 7 días, vuelve a la cola).
 4. **Resolver y devolver:** el monto y el mensaje. Se devuelve a la tarjeta lo pagado por la operación del caso. Soporte devuelve hasta **$50
    por caso** (Configuración › Soporte, suma lo ya devuelto); más, **Pasar a Finanzas** o un Admin (hasta lo cobrado). La base revisa el tope
-   de tu rol al decidir; tocar dos veces devuelve una sola vez.
+   de tu rol al decidir; tocar dos veces devuelve una sola vez. Un caso tuyo (o de una cuenta que To'Latino juntó con la tuya) no te lo devuelves:
+   «Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.» (lo mismo en Transacciones ›
+   Devolver). En un caso tuyo la pantalla no muestra «Resolver y devolver»: dice eso mismo con el candado; en Transacciones, tus operaciones salen sin
+   «Devolver» y un aviso arriba lo explica.
 5. **Ligar a una operación** (1234, C-…, H-…) de esa persona o de su negocio; **Unir a otro caso** (mismo dueño); **Reabrir** un resuelto;
    **Ocultar un mensaje** que trae datos que no se guardan.
 6. **Macros:** nueva, editar, apagar o encender (con motivo; queda en la auditoría). Solo texto: sin etiquetas y sin otra llave que {nombre}.
@@ -79,7 +82,8 @@ borró hace más de 30 días, los mensajes del caso dicen «(Se borró: la cuent
 En la cola «Ayuda con pedidos y citas», una ayuda con un **pedido de comida** que pide reposición tiene **Resolver y reponer**:
 crea un pedido nuevo de **$0** con esos platos (o todo el pedido si no le llegó), ya aceptado por el negocio y, si es delivery, con
 el Repartidor; el caso queda resuelto con tu respuesta y en la auditoría. Si el cliente pagó en la app, **Resolver y devolver**
-devuelve a su tarjeta hasta lo cobrado (con el permiso de dinero). Una reposición por solicitud.
+devuelve a su tarjeta hasta lo cobrado (con el permiso de dinero). Una reposición por solicitud. Una ayuda tuya (la pidió tu cuenta o una
+que To'Latino juntó con la tuya, o el pedido es tuyo) sale sin botones: la resuelve otra persona del equipo.
 
 ## English
 
@@ -104,7 +108,10 @@ devuelve a su tarjeta hasta lo cobrado (con el permiso de dinero). Una reposici�
 3. **Resolve** with the message for the person; afterwards they say whether it was solved (if they say no within 7 days, it goes back to the queue).
 4. **Resolve and refund:** the amount and the message. What was paid for the case's operation is refunded to the card. Support refunds up to **$50
    per case** (Configuration › Support, counting what was already refunded); more than that, **Escalate to Finance** or an Admin (up to what was
-   charged). The database checks your role's cap when deciding; tapping twice refunds only once.
+   charged). The database checks your role's cap when deciding; tapping twice refunds only once. You don't refund your own case (or one from an
+   account To'Latino merged into yours): «That money goes to your account, or one merged with yours: another team member makes the refund.» (the same
+   in Transactions › Refund). On a case of yours the screen does not show «Resolve and refund»: it says the same with a lock; in Transactions, your
+   operations show no «Refund» and a notice at the top explains why.
 5. **Link to an operation** (1234, C-…, H-…) of that person or their business; **Merge into another case** (same owner); **Reopen** a resolved
    one; **Hide a message** that carries data that is not kept.
 6. **Macros:** new, edit, turn off or on (with a reason; it goes in the audit log). Text only: no tags and no key other than {name}.
@@ -154,4 +161,5 @@ deleted more than 30 days ago, the case messages say "(Deleted: the account was 
 In the "Order and booking help" queue, a help request about a **food order** that asks for a replacement has **Resolve and replace**: it creates
 a new **$0** order with those dishes (or the whole order if it never arrived), already accepted by the business and, if it is delivery, with the
 Repartidor; the case is resolved with your reply and recorded in the audit log. If the customer paid in the app, **Resolve and refund** refunds
-their card up to what was charged (with the money permission). One replacement per request.
+their card up to what was charged (with the money permission). One replacement per request. A help request of yours (from your account or one
+To'Latino merged into yours, or the order is yours) shows no buttons: another team member resolves it.

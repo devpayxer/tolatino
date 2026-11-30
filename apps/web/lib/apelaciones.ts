@@ -46,9 +46,16 @@ export const textoSiNoAplica = (e: unknown): string => { if (e instanceof Sancio
    29 nov (LAUNCH 9b «Fusión de cuentas: lo que dejó la segunda revisión de Fable») · Primero el candado de la cuenta, el mismo que toma la fusión
    (select … for update): una sanción que llega mientras la fusión tiene la cuenta espera y la ve ya fusionada; una fusión que llega después espera y
    ve la sanción (cuenta_estado) y no fusiona. A una cuenta fusionada no se le aplica nada (no entra; lo suyo ya pasó a la que quedó: la sanción
-   quedaría muda): lanza SancionNoAplica con la cuenta que quedó (siguiendo la cadena de fusiones), para sancionar esa. */
-export async function aplicarSancion(c: Q, s: { userId: string; ciudad: string | null; kind: Sancion; motivo: string; staffId: string; ref?: [string, string] | null }) {
-  const u = (await c.query<{ status: string; hacia: string | null }>(`select status, merged_into::text as hacia from users where id = $1::uuid for update`, [s.userId])).rows[0];
+   quedaría muda): lanza SancionNoAplica con la cuenta que quedó (siguiendo la cadena de fusiones), para sancionar esa.
+   30 nov (0258 · LAUNCH 9b «Fusión 0256: lo que queda», (1)) · Ni a su propia persona: la cuenta de quien sanciona, sus fusionadas en cadena y la
+   cuenta en que terminó (cuenta_que_queda de las dos es la misma). Es el camino que sanciona a una persona en la Comunidad (las sanciones no tienen
+   disparador; las de un repartidor van por lib/repartidor-admin.ts, con la misma regla): cada lugar que sanciona lo dice antes, y esto lo vuelve a exigir, antes que el aviso de la cuenta fusionada (que mandaría a sancionar la que quedó:
+   la suya). `E2`: el texto en el idioma de quien sanciona (lo pone la acción del Super Admin). Guardián equipoNoActuaSobreSuPersona. */
+export async function aplicarSancion(c: Q, s: { userId: string; ciudad: string | null; kind: Sancion; motivo: string; staffId: string; ref?: [string, string] | null; E2?: (a: string, b: string) => string }) {
+  const u = (await c.query<{ status: string; hacia: string | null; suya: boolean | null }>(
+    `select status, merged_into::text as hacia, cuenta_que_queda(id) = cuenta_que_queda($2::uuid) as suya from users where id = $1::uuid for update`, [s.userId, s.staffId])).rows[0];
+  const E2 = s.E2 ?? ((a: string) => a);
+  if (u?.suya) throw new SancionNoAplica(E2("No te sancionas a ti: esa cuenta es tuya o se juntó con la tuya. Lo decide otra persona del equipo.", "You don’t sanction yourself: that account is yours or was merged with yours. Another team member decides."));
   if (u?.status === "merged") {
     let h = u.hacia, nombre: string | null = null;
     for (let i = 0; h && i < 20; i++) {
@@ -224,15 +231,19 @@ export async function apelacionDeCaso(appealId: string) {
 }
 
 /* ── Decidir (segunda revisión). Lo llama app/admin/acciones-confianza.ts dentro de su permiso; la base vuelve a impedir que lo
-   decida quien sancionó. Devuelve qué avisar después de guardar. ── */
+   decida quien sancionó. Devuelve qué avisar después de guardar.
+   30 nov (0258 · LAUNCH 9b «Fusión 0256: lo que queda», (1)) · Ni quien apela ni quien sancionó son de la persona de quien decide (la cuenta en que
+   termina cada una: cuenta_que_queda; la misma cuenta, también): la apelación de algo que se ocultó en su otra cuenta antes de juntarlas la decide otra
+   persona del equipo. `E2`: el texto en el idioma de quien decide. La base lo vuelve a exigir (appeals_antes). Guardián equipoNoActuaSobreSuPersona. ── */
 export async function decidirApelacion(c: PoolClient, staffId: string, appealId: string, accion: "upheld" | "lifted", motivo: string, E2: (a: string, b: string) => string = (a) => a) {
-  const a = (await c.query<{ id: string; numero: string; k: Apelable; tid: string; uid: string; por: string | null; estado: string; sid: string | null; ciudad: string | null }>(
-    `select id::text, number as numero, target_kind as k, target_id as tid, user_id::text as uid, sanctioned_by::text as por, status as estado, sanction_id::text as sid, city_id as ciudad
-       from appeals where id = $1::bigint for update`, [appealId])).rows[0];
+  const a = (await c.query<{ id: string; numero: string; k: Apelable; tid: string; uid: string; por: string | null; estado: string; sid: string | null; ciudad: string | null; por_suya: boolean | null; suya: boolean | null }>(
+    `select id::text, number as numero, target_kind as k, target_id as tid, user_id::text as uid, sanctioned_by::text as por, status as estado, sanction_id::text as sid, city_id as ciudad,
+            cuenta_que_queda(sanctioned_by) = cuenta_que_queda($2::uuid) as por_suya, cuenta_que_queda(user_id) = cuenta_que_queda($2::uuid) as suya
+       from appeals where id = $1::bigint for update`, [appealId, staffId])).rows[0];
   if (!a) return { err: "Esa apelación no existe." };
   if (a.estado !== "open") return { err: "Esta apelación ya se decidió." };
-  if (a.por === staffId) return { err: "Tú ocultaste o sancionaste esto: la apelación la decide otra persona del equipo." };
-  if (a.uid === staffId) return { err: "Nadie decide su propia apelación." };
+  if (a.por_suya) return { err: E2("Tú ocultaste o sancionaste esto: la apelación la decide otra persona del equipo.", "You hid or sanctioned this: another team member decides the appeal.") };
+  if (a.suya) return { err: E2("Es tu apelación (de tu cuenta o de una que se juntó con la tuya): la decide otra persona del equipo.", "It’s your appeal (from your account or one merged with yours): another team member decides it.") };
   if (accion === "lifted") {
     if (a.k === "com_post" || a.k === "com_comment") {
       const tabla = a.k === "com_post" ? "com_posts" : "com_comments";

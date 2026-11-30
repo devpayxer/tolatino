@@ -9,5 +9,6 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { id } = await params;
   const r = await rep360(s, id);
   if (!r) notFound();
-  return <Repartidor360 r={r} puede={{ editar: s.puede("dlv", "editar"), sancionar: s.puede("dlv", "retirar"), banear: s.role === "admin", usuarios: s.puede("usr", "ver") }} />;
+  // 30 nov (0258 · revisión de Fable, I2) · Su propia persona: sin sancionar ni levantar (sancionar y levantarSancion lo vuelven a exigir).
+  return <Repartidor360 r={r} puede={{ editar: s.puede("dlv", "editar"), sancionar: s.puede("dlv", "retirar") && !r.suya, banear: s.role === "admin", usuarios: s.puede("usr", "ver") }} />;
 }

@@ -6,6 +6,7 @@ import { avisar } from "../avisos";
 import { valores } from "../config";
 import { normalizarTelefono } from "../cuenta";
 import { db, tx } from "../db";
+import { esSuPersona } from "../su-persona";
 import { bien, mal, type Res } from "./comun";
 
 /* 9h · Promotores y códigos (prototipo secMkt «Promotores»: «Promotor = vecino que trae negocios. Gana $10 en Wallet por cada negocio publicado que llegue a
@@ -67,6 +68,9 @@ export async function nombrarPromotor(s: Staff, p: { telefono: string; ciudad: s
       `select u.id::text, u.first_name as nombre, exists (select 1 from promo_codes k where k.promoter_user_id = u.id and k.retired_at is null) as ya
          from users u where u.phone = $1 and cuenta_estado(u.status, u.status_until) in ('active', 'muted')`, [tel])).rows[0];
     if (!u) return mal("Ese teléfono no tiene cuenta. La persona entra primero a To'Latino con su teléfono.", "That phone has no account. The person signs in to To'Latino with their phone first.");
+    // 30 nov (0258 · revisión final de Fable, I1) · Nadie del equipo se nombra promotor (su cuenta, una que se juntó con la suya o la cuenta en que terminó):
+    // el código le daría las recompensas de promotor (promotor_recompensa_cents). A esa persona la nombra otra del equipo. Guardián equipoNoActuaSobreSuPersona.
+    if (await esSuPersona(c, s.id, u.id)) return mal("Ese teléfono es de tu cuenta, o de una que se juntó con la tuya: como promotor te nombra otra persona del equipo.", "That phone belongs to your account, or one merged with yours: another team member names you as a promoter.");
     if (!u.nombre) return mal("Esa cuenta todavía no tiene nombre.", "That account has no name yet.");
     if (u.ya) return mal("Ya es promotor.", "Already a promoter.");
     const base = u.nombre.normalize("NFD").replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, 6) || "TL";

@@ -13,6 +13,9 @@ import { devolverQuitada, textoVuelta } from "@/lib/fotos-revision-copia";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { hoyEn } from "@/lib/fecha-local";
 import type { ResAdm } from "./acciones-colas";
+import { esSuPersona } from "@/lib/su-persona";
+import { idioma } from "@/lib/idioma";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const motivoOk = (m: unknown) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 500) : "");
@@ -56,10 +59,13 @@ export async function mensajeAlDueno(id: string, canal: string, texto: string, m
   if (t.length > 280) return no("El mensaje es de hasta 280 letras.");
   if (/https?:\/\/|www\.|[a-z0-9-]+\.(com|net|org|co|io|us|app|link)\b/i.test(t)) return no("El mensaje no lleva enlaces: el dueño lo ve en su panel.");
   let dueno: string | null = null;
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const r = await hacer(id, "editar", motivo, async (c, s, b, m) => {
     const o = (await c.query<{ uid: string | null; ok: boolean }>(`select u.id::text as uid, (u.phone_verified_at is not null) as ok from businesses x left join users u on u.id = x.owner_user_id where x.id = $1`, [b.id])).rows[0];
     if (!o?.uid) return "Este negocio no tiene dueño todavía: invítalo a reclamarlo.";
-    if (o.uid === s.id) return "Eso no se manda a uno mismo.";
+    // 30 nov (0258 · LAUNCH 9b «Fusión 0256: lo que queda», (1)) · Ni a su propia persona (su cuenta, sus fusionadas en cadena o la cuenta en que terminó;
+    // antes, solo la misma cuenta). Guardián equipoNoActuaSobreSuPersona.
+    if (await esSuPersona(c, s.id, o.uid)) return E2("El dueño eres tú (tu cuenta o una que se juntó con la tuya): este mensaje no se manda a uno mismo.", "You’re the owner (your account or one merged with yours): this message isn’t sent to yourself.");
     if (canal === "sms" && !o.ok) return "El teléfono del dueño no está verificado: manda el mensaje por la app.";
     await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`msg-equipo:${s.id}`]);
     const h = (await c.query<{ n: number }>(`select count(*)::int as n from admin_messages where by_staff = $1 and at > now() - interval '1 hour'`, [s.id])).rows[0]!.n;
@@ -542,6 +548,7 @@ export async function pedirCategoria(id: string, cat: string, motivo: string): P
 export async function pedirTransferencia(id: string, telefono: string, motivo: string): Promise<ResAdm> {
   const tel = normalizarTelefono(typeof telefono === "string" ? telefono : "");
   if (!tel) return no("Escribe el teléfono de EE. UU. del nuevo dueño.");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   return hacer(id, "editar", motivo, async (c, s, b, m) => {
     if (!VIVO_NEG.includes(b.status)) return "El negocio ya no está activo.";
     const u = (await c.query<{ id: string; nombre: string | null; ok: boolean; status: string }>(
@@ -549,6 +556,9 @@ export async function pedirTransferencia(id: string, telefono: string, motivo: s
     if (!u || u.status !== "active") return "Ese teléfono no tiene una cuenta activa en To’Latino. Pídele que entre a la app primero.";
     if (!u.ok) return "Esa cuenta no tiene el teléfono verificado.";
     const dueno = (await c.query<{ owner: string | null }>(`select owner_user_id::text as owner from businesses where id = $1`, [b.id])).rows[0]?.owner ?? null;
+    // 30 nov (0258 · revisión de Fable, I1) · Ni hacia su propia persona ni un negocio suyo (el nuevo dueño o el de hoy es su cuenta, una fusionada o la
+    // cuenta en que terminó): la pide otra persona del equipo (decidirCambio lo vuelve a exigir al aplicarla). Guardián equipoNoActuaSobreSuPersona.
+    if (await esSuPersona(c, s.id, u.id, dueno)) return E2("El negocio es tuyo o el nuevo dueño eres tú (tu cuenta o una que se juntó con la tuya): la transferencia la pide otra persona del equipo.", "The business is yours or you're the new owner (your account or one merged with yours): another team member requests the transfer.");
     if (dueno === u.id) return "Esa persona ya es la dueña.";
     if (await yaPendiente(c, "transferOwner", b.id)) return "Ya hay una transferencia de este negocio en la cola.";
     const cs = await encolarCambio(c, { tipo: "transferOwner", negocio: b.id, ciudad: b.city_id, payload: { to: u.id }, motivo: m, quien: s.id });
