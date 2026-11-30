@@ -4492,8 +4492,15 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       base): Usuarios 360° entero (`hacer()`: toda acción, con su pantalla sin permisos y el aviso arriba), pedir una fusión hacia su cuenta, los ajustes de
       puntos, monedas y rango y la Tabla (`acciones-gam.ts`; base: `pts_ajustar`, `mon_ajustar`, `pts_piso`, `tabla_excluir`), las apelaciones
       (`decidirApelacion` y `appeals_antes`: de su persona y de lo que ocultó o sancionó su persona), los reportes de usuario (`decidirRepUsr`: también
-      «Sin acción»), toda sanción (`aplicarSancion`) y el mensaje al dueño de su negocio. Guardián `equipoNoActuaSobreSuPersona` (al revés
-      `alrevesEquipoPersona`), prueba `equipo9b`. Y los candados de «Me sirvió» en orden (punto (6) de arriba). Queda: (1) **Moderar lo suyo** (otra clase,
+      «Sin acción»), toda sanción de la Comunidad (`aplicarSancion`) y el mensaje al dueño de su negocio. _Revisión de Fable (30 nov), hecho encima:_ Colas ›
+      Cambios sensibles (`decidirCambio`: borrar o fusionar su cuenta, fusionar otra hacia la suya, transferir un negocio suyo o hacia ella; ni aplicar ni
+      rechazar) y reclamos (`decidirReclamo`: el suyo o el de un negocio suyo), con su pantalla; pedir esa transferencia (`pedirTransferencia`); la sanción de
+      repartidor (`repartidor-admin.ts › sancionar` y `levantarSancion`, con su 360°); devolver dinero de un pedido o un caso suyo (`devolverTx`,
+      `resolverYDevolver`); `decidirRep` pasa su `E2` a `aplicarSancion`; `tabla_excluir` dice «no está en la tabla» con las filas que el update devolvió (con FOUND
+      no saltaba nunca); y el guardián pide la forma exacta `if (await esSuPersona(…)) return …` antes de escribir, la clase entera (`<algo> === s.id`, `yo.id`,
+      `staffId`) con una lista corta de excepciones con motivo, que toda acción de Usuarios 360° pase por `hacer()`, `esSuPersona` sin atajos y `as suya`
+      con `cuenta_que_queda` en SQL. Guardián `equipoNoActuaSobreSuPersona` (al revés `alrevesEquipoPersona`), prueba `equipo9b`. Y los candados de «Me
+      sirvió» en orden (punto (6) de arriba). Queda: (1) **Moderar lo suyo** (otra clase, para el fundador: «Decide tú» en REVISION;
       sin regla antes ni ahora): un caso de Colas sobre CONTENIDO de su persona (su publicación o comentario reportado, `decidirRepCom` «Ocultar» / «Se
       queda»; su foto, `decidirFotoCom` y `decidirMedios`; su reseña reportada, `decidirRep`; su mensaje reportado, `chatOcultarMensaje` / `decidirChat`;
       Contenido › ocultar, fijar, cerrar comentarios o mover de ciudad lo suyo, `acciones-comunidad.ts` y `acciones-contenido.ts`) lo puede decidir ella
@@ -4511,7 +4518,12 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       tarda ~154 s) y se corrigen con su primera corrida del CI (scripts/ci/repartir.mjs; no se editan a mano). (7) Con el `puntos.ts` de antes,
       la segunda transacción ya esperaba una FILA de la primera («transactionid») antes de sumar: los puntos de dos personas en la misma ciudad y mes tocan filas
       compartidas (el histograma de la Tabla, `monthly_board_hist`: una fila por ciudad, mes, pestaña y valor); hoy lo ordenan los candados de persona, pero cualquier camino nuevo que toque los puntos de dos personas tiene que
-      tomar `pts_candados_personas` primero.
+      tomar `pts_candados_personas` primero. (8) **Los candados de «Me sirvió» con una fusión en medio** (revisión de Fable, M4): `pts_candados_personas` calcula
+      las cuentas de las dos personas en su sentencia y `pts_revertir_persona` las vuelve a calcular después; si una fusión confirma entre las dos, la
+      cuenta que se sumó a la persona toma su `pts:` fuera de orden. Haría falta además un tercero cruzado a la vez; Postgres lo cortaría con 40P01 (nada a
+      medias, un error para esa persona). Arreglo posible: que `pts_revertir_persona` reciba la lista ya bloqueada, o tomar `pts_candados_personas` también
+      en la fusión. (9) **«Devolver otra vez» unos boletos** (`dinero-alertas.ts › devolverOtraVez`) no mira la persona de quien la pide: reintenta una
+      devolución fallida que ya decidió el organizador o el equipo (no decide nada nuevo); si se quiere cerrar igual, es la misma forma (`p.user_id`).
 - [ ] **→ 9b** · **huerf9b salió 42/56 dos veces seguidas sin que se reprodujera (29 nov, Opus, al cerrar la 0254):** en la base propia del encargo,
       justo después de reconstruir el servidor y correr datos9d (18:29 UTC), las vueltas 1 y 2 de la sección 2 no abrieron su pasada (la última pasada
       que leyó la prueba era la de datos9d: «null…; 3 revisadas») y fallaron 14 comprobaciones encadenadas. Después, 56/56 cuatro veces: con el código de

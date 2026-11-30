@@ -229,37 +229,44 @@ export async function caso(s: Staff, id: string) {
   if (q.queue === "cambio" && q.subject_kind === "sensitive_change") {
     // 9n-8 · El cambio de un NEGOCIO: fusionar (cuál queda y cuál se cierra), categoría (de → a) o dueño (el de hoy → el nuevo).
     const nb = (await db().query<{ id: string; type: string; reason: string; requested_by: string; quien: string | null; target_id: string; nombre: string; ciudad: string | null;
-      dup_id: string | null; dup: string | null; de: string | null; a: string | null; dueno: string | null; nuevo: string | null; nuevo_tel: string | null; nuevo_id: string | null }>(
+      dup_id: string | null; dup: string | null; de: string | null; a: string | null; dueno: string | null; nuevo: string | null; nuevo_tel: string | null; nuevo_id: string | null; dueno_id: string | null }>(
       `select sc.id, sc.type, sc.reason, sc.requested_by, nullif(trim(coalesce(r.first_name, '') || ' ' || coalesce(r.last_name, '')), '') as quien, sc.target_id, b.name as nombre, ci.name as ciudad,
               d.id as dup_id, d.name as dup, (select c1.name->>'es' from categories c1 where c1.id = sc.payload->>'from') as de, (select c2.name->>'es' from categories c2 where c2.id = sc.payload->>'to') as a,
               nullif(trim(coalesce(o.first_name, '') || ' ' || coalesce(o.last_name, '')), '') as dueno,
-              coalesce(nullif(trim(coalesce(t.first_name, '') || ' ' || coalesce(t.last_name, '')), ''), 'Sin nombre') as nuevo, t.phone as nuevo_tel, t.id::text as nuevo_id
+              coalesce(nullif(trim(coalesce(t.first_name, '') || ' ' || coalesce(t.last_name, '')), ''), 'Sin nombre') as nuevo, t.phone as nuevo_tel, t.id::text as nuevo_id,
+              b.owner_user_id::text as dueno_id
          from sensitive_changes sc join users r on r.id = sc.requested_by join businesses b on b.id = sc.target_id left join cities ci on ci.id = b.city_id
          left join businesses d on d.id = sc.payload->>'dup' left join users o on o.id = b.owner_user_id left join users t on t.id = uuid_o_nulo(sc.payload->>'to')
         where sc.id = $1 and sc.target_kind = 'business'`, [q.subject_id])).rows[0];
-    if (nb) return { ...base, negocio, cambioNeg: { ...nb, nuevo_tel: nb.nuevo_tel ? telefonoBonito(nb.nuevo_tel) : null, mio: nb.requested_by === s.id } };
+    // 30 nov (0258 · revisión de Fable, I1) · «suya»: transferir un negocio suyo o hacia ella (su persona: su cuenta, sus fusionadas o la cuenta en que terminó). Sin
+    // botones y con el candado; decidirCambio lo vuelve a exigir. Guardián equipoNoActuaSobreSuPersona.
+    if (nb) return { ...base, negocio, cambioNeg: { ...nb, nuevo_tel: nb.nuevo_tel ? telefonoBonito(nb.nuevo_tel) : null, mio: nb.requested_by === s.id,
+      suya: await esSuPersona(db(), s.id, ...(nb.type === "transferOwner" ? [nb.nuevo_id, nb.dueno_id] : [])) } };
     const sc = (await db().query<{ id: string; type: string; status: string; reason: string; created_at: string; requested_by: string; quien: string | null; target_id: string;
-      nombre: string | null; phone: string; ciudad: string | null; creado: string; negocios: number; estado: string; hacia: string | null }>(
+      nombre: string | null; phone: string; ciudad: string | null; creado: string; negocios: number; estado: string; hacia: string | null; hacia_id: string | null }>(
       `select sc.id, sc.type, sc.status, sc.reason, sc.created_at, sc.requested_by, nullif(trim(coalesce(a.first_name, '') || ' ' || coalesce(a.last_name, '')), '') as quien, sc.target_id,
               (select coalesce(nullif(trim(coalesce(h.first_name, '') || ' ' || coalesce(h.last_name, '')), ''), h.phone) from users h where h.id = uuid_o_nulo(sc.payload->>'into')) as hacia,
+              sc.payload->>'into' as hacia_id,
               nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), '') as nombre, u.phone, ci.name as ciudad, u.created_at as creado,
               (select count(*)::int from business_members m where m.user_id = u.id and m.status = 'active' and m.kind = 'owner') as negocios, u.status as estado
          from sensitive_changes sc join users a on a.id = sc.requested_by join users u on u.id = uuid_o_nulo(sc.target_id) left join cities ci on ci.id = u.home_city_id
         where sc.id = $1`, [q.subject_id])).rows[0];
-    return { ...base, negocio: null, cambio: sc ? { ...sc, phone: telefonoBonito(sc.phone), mio: sc.requested_by === s.id } : null };
+    // 30 nov (0258 · revisión de Fable, I1) · «suya»: borrar o fusionar su cuenta, o fusionar otra hacia la suya. Sin botones y con el candado.
+    return { ...base, negocio: null, cambio: sc ? { ...sc, phone: telefonoBonito(sc.phone), mio: sc.requested_by === s.id, suya: await esSuPersona(db(), s.id, sc.target_id, sc.hacia_id) } : null };
   }
   if (q.queue === "cambio") {
     const cl = (await db().query<{ id: string; role: string; method: string; doc_kind: string | null; note: string | null; source: string; status: string; created_at: string;
-      quien: string | null; quien_id: string; quien_tel: string; call_phone: string | null; had_owner: string | null; dueno_actual: string | null; notified: string | null; doc: boolean }>(
+      quien: string | null; quien_id: string; quien_tel: string; call_phone: string | null; had_owner: string | null; dueno_actual: string | null; notified: string | null; doc: boolean; dueno_id: string | null }>(
       `select cl.id, cl.role, cl.method, cl.doc_kind, cl.note, cl.source, cl.status, cl.created_at,
               nullif(trim(coalesce(u.first_name,'') || ' ' || coalesce(u.last_name,'')), '') as quien, u.id as quien_id, u.phone as quien_tel, cl.call_phone,
               nullif(trim(coalesce(o.first_name,'') || ' ' || coalesce(o.last_name,'')), '') as had_owner,
               nullif(trim(coalesce(d.first_name,'') || ' ' || coalesce(d.last_name,'')), '') as dueno_actual,
-              cl.owner_notified_at as notified, cl.doc_media is not null as doc
+              cl.owner_notified_at as notified, cl.doc_media is not null as doc, b.owner_user_id::text as dueno_id
          from claims cl join users u on u.id = cl.user_id left join users o on o.id = cl.had_owner_id
          left join businesses b on b.id = cl.business_id left join users d on d.id = b.owner_user_id
         where cl.id = $1`, [q.subject_id])).rows[0];
-    return { ...base, negocio, reclamo: cl ? { ...cl, quien_tel: telefonoBonito(cl.quien_tel) } : null };
+    // 30 nov (0258 · revisión de Fable, I1) · «suya»: su propio reclamo o el de un negocio suyo. Sin botones y con el candado; decidirReclamo lo vuelve a exigir.
+    return { ...base, negocio, reclamo: cl ? { ...cl, quien_tel: telefonoBonito(cl.quien_tel), suya: await esSuPersona(db(), s.id, cl.quien_id, cl.dueno_id) } : null };
   }
   if (q.queue === "lic") {
     const l = (await db().query<{ id: string; status: string; title: string; can: string; number: string | null; label: string; checked: string | null; url: string; site: string; next: string | null }>(

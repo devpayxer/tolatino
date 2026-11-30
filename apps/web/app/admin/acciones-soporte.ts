@@ -5,6 +5,8 @@
 import { revalidatePath } from "next/cache";
 import { staff } from "@/lib/admin";
 import * as S from "@/lib/soporte-equipo";
+import { idioma } from "@/lib/idioma";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 
 type R = S.ResE;
 const SIN: R = { ok: false, mensaje: "Entra con tu cuenta del equipo." };
@@ -20,7 +22,8 @@ export async function sopNota(numero: string, texto: string): Promise<R> { const
 export async function sopResolver(numero: string, texto: string, borrador?: string | null): Promise<R> { const s = await staff(); if (!s) return SIN; return listo(await S.resolver(s, String(numero ?? ""), String(texto ?? ""), borrador ? String(borrador) : null)); }
 export async function sopDevolver(numero: string, monto: string, clave: string, texto: string, borrador?: string | null): Promise<R> {
   const s = await staff(); if (!s) return SIN;
-  return listo(await S.resolverYDevolver(s, String(numero ?? ""), String(monto ?? ""), String(clave ?? ""), String(texto ?? ""), borrador ? String(borrador) : null));
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b); // 30 nov (0258) · el texto de «su propia persona», en su idioma
+  return listo(await S.resolverYDevolver(s, String(numero ?? ""), String(monto ?? ""), String(clave ?? ""), String(texto ?? ""), borrador ? String(borrador) : null, E2));
 }
 export async function sopEscalar(numero: string, a: string, motivo: string): Promise<R> { const s = await staff(); if (!s) return SIN; return listo(await S.pasarAFinanzas(s, String(numero ?? ""), String(a ?? ""), String(motivo ?? ""))); }
 export async function sopUnir(numero: string, destino: string, motivo: string): Promise<R> { const s = await staff(); if (!s) return SIN; return listo(await S.unir(s, String(numero ?? ""), String(destino ?? ""), String(motivo ?? ""))); }

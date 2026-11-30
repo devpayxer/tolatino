@@ -537,6 +537,7 @@ export async function pedirCategoria(id: string, cat: string, motivo: string): P
 export async function pedirTransferencia(id: string, telefono: string, motivo: string): Promise<ResAdm> {
   const tel = normalizarTelefono(typeof telefono === "string" ? telefono : "");
   if (!tel) return no("Escribe el teléfono de EE. UU. del nuevo dueño.");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   return hacer(id, "editar", motivo, async (c, s, b, m) => {
     if (!VIVO_NEG.includes(b.status)) return "El negocio ya no está activo.";
     const u = (await c.query<{ id: string; nombre: string | null; ok: boolean; status: string }>(
@@ -544,6 +545,9 @@ export async function pedirTransferencia(id: string, telefono: string, motivo: s
     if (!u || u.status !== "active") return "Ese teléfono no tiene una cuenta activa en To’Latino. Pídele que entre a la app primero.";
     if (!u.ok) return "Esa cuenta no tiene el teléfono verificado.";
     const dueno = (await c.query<{ owner: string | null }>(`select owner_user_id::text as owner from businesses where id = $1`, [b.id])).rows[0]?.owner ?? null;
+    // 30 nov (0258 · revisión de Fable, I1) · Ni hacia su propia persona ni un negocio suyo (el nuevo dueño o el de hoy es su cuenta, una fusionada o la
+    // cuenta en que terminó): la pide otra persona del equipo (decidirCambio lo vuelve a exigir al aplicarla). Guardián equipoNoActuaSobreSuPersona.
+    if (await esSuPersona(c, s.id, u.id, dueno)) return E2("El negocio es tuyo o el nuevo dueño eres tú (tu cuenta o una que se juntó con la tuya): la transferencia la pide otra persona del equipo.", "The business is yours or you're the new owner (your account or one merged with yours): another team member requests the transfer.");
     if (dueno === u.id) return "Esa persona ya es la dueña.";
     if (await yaPendiente(c, "transferOwner", b.id)) return "Ya hay una transferencia de este negocio en la cola.";
     const cs = await encolarCambio(c, { tipo: "transferOwner", negocio: b.id, ciudad: b.city_id, payload: { to: u.id }, motivo: m, quien: s.id });

@@ -7,14 +7,15 @@
 --       igual que la 0255.
 --   (2) pts_ajustar, mon_ajustar y pts_piso: «nadie ajusta sus propios puntos / sus propias monedas», «nadie cambia su propio rango», con la persona.
 --   (3) tabla_excluir: tampoco se excluye ni se vuelve a incluir a sí mismo en la Tabla del Barrio (antes no lo miraba nadie). La misma regla, antes de
---       buscar la fila del mes. Lo demás, igual que la 0102.
+--       buscar la fila del mes. Y «no está en la tabla de ese mes» con las filas que el update devolvió (contadas en la misma sentencia): en la 0102 el «if not found» iba
+--       después de «perform com_derivados_salir», que deja FOUND en verdadero, y nunca saltaba. Lo demás, igual que la 0102.
 --   (4) pts_candados_personas(uids): los candados pts:<cuenta> de cada cuenta de cada persona de la lista (la cuenta en que terminó y sus fusionadas, en
 --       cadena), en orden de id, como pts_revertir_objetivo y com_votos_fusion. lib/puntos.ts › puntosMejorRespuesta los toma ANTES de revertir en la persona
 --       del autor de la respuesta anterior y sumar en el autor nuevo: sin orden entre las dos personas, dos cambios cruzados de «Me sirvió» en publicaciones
 --       distintas (de A a B en una y de B a A en otra, a la vez) tomaban pts:<A> y pts:<B> en orden contrario y Postgres cortaba uno por interbloqueo.
 --       Un candado ya tomado en la transacción no se vuelve a esperar: pts_revertir_persona y pts_sumar los vuelven a pedir y siguen de largo.
 -- La app (lib/su-persona.ts › esSuPersona) lo dice antes con su mensaje ES/EN; la base, por si acaso. Las sanciones no tienen disparador: lo cierra la app
--- en aplicarSancion (el único camino que las escribe para una persona).
+-- en los dos caminos que sancionan a una persona: aplicarSancion (la Comunidad) y lib/repartidor-admin.ts (sancionar y levantar a un repartidor).
 -- Lo que esperan las lecturas y las escrituras: solo «create or replace function» (un instante cada una; ningún candado de tabla).
 -- compatible: las mismas firmas y los mismos mensajes de error (pts_candados_personas es nueva y la app anterior no la llama); con la app anterior dan lo
 -- mismo salvo cuando quien decide o ajusta es de la misma persona que la otra cuenta (solo quien entró al equipo después de que le juntaran una cuenta):
@@ -135,18 +136,22 @@ end $$;
 
 -- (3) La Tabla del Barrio: lo mismo que la 0102; nadie se excluye ni se vuelve a incluir a sí mismo (con toda la persona).
 create or replace function tabla_excluir(ciudad text, mes date, uid uuid, fuera boolean, staff uuid, porque text) returns void language plpgsql as $$
-declare prev text;
+declare prev text; n int;
 begin
   if staff is null or porque is null or btrim(porque) = '' then raise exception 'excluir pide quién y por qué'; end if;
   -- 0258 · Con toda la persona.
   if cuenta_que_queda(staff) = cuenta_que_queda(uid) then raise exception 'nadie se excluye ni se incluye a sí mismo en la tabla'; end if;
   if exists (select 1 from board_closures where city_id = ciudad and month = mes and closed_at is not null) then raise exception 'ese mes ya se cerró'; end if;
   prev := com_derivados_entrar();
-  update monthly_boards set excluded = fuera, excluded_reason = case when fuera then left(porque, 500) end, excluded_by = case when fuera then staff end,
-         excluded_at = case when fuera then now() end
-   where city_id = ciudad and month = mes and user_id = uid;
+  -- 0258 (revisión de Fable, M3) · Las filas del update, contadas en la misma sentencia: «perform com_derivados_salir» deja FOUND en verdadero y el «if not
+  -- found» de la 0102 nunca decía «esa persona no está en la tabla de ese mes» (el update de nada pasaba callado).
+  with x as (
+    update monthly_boards set excluded = fuera, excluded_reason = case when fuera then left(porque, 500) end, excluded_by = case when fuera then staff end,
+           excluded_at = case when fuera then now() end
+     where city_id = ciudad and month = mes and user_id = uid returning 1)
+  select count(*) into n from x;
   perform com_derivados_salir(prev);
-  if not found then raise exception 'esa persona no está en la tabla de ese mes'; end if;
+  if n = 0 then raise exception 'esa persona no está en la tabla de ese mes'; end if;
 end $$;
 
 -- (4) Los candados pts:<cuenta> de varias personas a la vez, en orden de id (como pts_revertir_objetivo y com_votos_fusion): cada cuenta de cada persona

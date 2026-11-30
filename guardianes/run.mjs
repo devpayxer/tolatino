@@ -14587,30 +14587,38 @@ const guardianes = {
       if (!d.includes(k)) falla(G, "pruebas/e2e/datos9d.cjs", 0, `la prueba de punta a punta de la purga no comprueba «${k}…»`);
   },
 
-  /* 30 nov · equipoNoActuaSobreSuPersona (LAUNCH 9b «Fusión 0256: lo que queda», (1) y (6); 0258; la DECISIÓN TOMADA de REVISION). La CLASE: «una regla de
-     lo propio del equipo compara solo la misma cuenta». Ningún miembro del equipo actúa sobre su propia persona: su cuenta, sus fusionadas en cadena y la
-     cuenta en que terminó (cuenta_que_queda de las dos es la misma). Una cuenta del equipo no se fusiona, pero quien entró al equipo después de que le
-     juntaran una cuenta tenía otra cuenta suya fuera de estas reglas (decidir su apelación, sancionarse, ajustar sus puntos, monedas o rango, su Tabla).
+  /* 30 nov · equipoNoActuaSobreSuPersona (LAUNCH 9b «Fusión 0256: lo que queda», (1) y (6), y «Fusión 0258: lo que queda»; 0258; la DECISIÓN TOMADA de
+     REVISION). La CLASE: «una regla de lo propio del equipo compara solo la misma cuenta, o no hay regla». Ningún miembro del equipo actúa sobre su propia
+     persona: su cuenta, sus fusionadas en cadena y la cuenta en que terminó (cuenta_que_queda de las dos es la misma). Una cuenta del equipo no se fusiona,
+     pero quien entró al equipo después de que le juntaran una cuenta tenía otra cuenta suya fuera de estas reglas.
      (1) La base, en la definición VIVA de cada función: appeals_antes compara la persona de quien decide con la de quien apela y la de quien sancionó;
          pts_ajustar, mon_ajustar, pts_piso y tabla_excluir, la de quien ajusta con la de la cuenta, antes de escribir; ninguna con la misma cuenta a secas.
-         pts_candados_personas toma pts:<cuenta> de cada cuenta de cada persona, en orden de id.
-     (2) La app pregunta ANTES de escribir, con lib/su-persona.ts › esSuPersona (o la misma comparación en su consulta): hacer() de Usuarios 360° (antes de
-         la acción y del aviso de la cuenta fusionada), los ajustes y la Tabla de acciones-gam.ts, decidirRepUsr, aplicarSancion (el único camino que
-         sanciona a una persona: las sanciones no tienen disparador), decidirApelacion, pedirFusion (la otra punta) y mensajeAlDueno. La pantalla:
-         usuario360 sin ningún permiso para su persona y el aviso arriba; Colas › apelación y reporte de usuario sin botones para su persona.
-     (3) La clase entera: en apps/web/app/admin y apps/web/lib, ninguna comparación de la cuenta de la persona con la del equipo (`u.id === s.id`, `uid ===
-         s.id`, `q.subject_id === s.id`, `a.uid === staffId`…): eso es la misma cuenta, no la persona.
+         tabla_excluir dice «no está en la tabla» con las filas del update (contadas en su sentencia), no con FOUND. pts_candados_personas toma pts:<cuenta> de cada
+         cuenta de cada persona, en orden de id.
+     (2) Cada sitio pregunta con lib/su-persona.ts › esSuPersona en su forma EXACTA, `if (await esSuPersona(<la conexión>, s.id, <las cuentas>)) return …`
+         (sin «&&», «||», «!» ni nada más en la condición), ANTES de escribir nada: pedirFusion, los ajustes y la Tabla (acciones-gam.ts), decidirRepUsr
+         (su primera sentencia tras abrir el caso), mensajeAlDueno y pedirTransferencia, decidirCambio (con las cuentas del cambio: la cuenta y la de
+         destino, o el dueño de hoy y el nuevo) y decidirReclamo (quien reclama y el dueño de hoy), sancionar y levantarSancion de un repartidor, devolverTx
+         y resolverYDevolver. hacer() de Usuarios 360°, aplicarSancion y decidirApelacion lo comparan en su propia consulta (cuenta_que_queda), antes de
+         escribir. Fuera de un `if … return`, esSuPersona solo da un valor a la pantalla (`suya: await esSuPersona(…)`). Su cuerpo no tiene atajos: ni
+         una comparación de la misma cuenta ni otro `return` que el de las cuentas vacías. Toda acción exportada de acciones-usuarios.ts pasa por hacer().
+         La pantalla: usuario360 sin permisos para su persona y el aviso arriba; Colas › apelación, reporte de usuario, cambio sensible y reclamo sin
+         botones para su persona; el 360° del repartidor sin sancionar.
+     (3) La clase entera: en apps/web/app/admin y apps/web/lib, ninguna comparación de una cuenta con la de quien actúa (`<algo> ===/!== s.id`, `staffId`,
+         `yo.id`, `staff.id`…) salvo la lista corta de abajo, cada una con su motivo (no es una persona, o es la regla de cuatro ojos entre dos cuentas del
+         equipo); una que ya no está, también falla. Y en SQL, una columna `as suya` / `as por_suya` sale de cuenta_que_queda, no de la misma cuenta.
      (4) «Me sirvió» (puntosMejorRespuesta) toca los puntos de dos personas: toma pts_candados_personas con las dos ANTES de revertir y de sumar.
      (5) La prueba de punta a punta (equipo9b) comprueba cada sitio con la cuenta misma y con su fusionada, y el cruce de «Me sirvió» con dos conexiones.
      Al revés: alrevesEquipoPersona. */
   equipoNoActuaSobreSuPersona() {
     const G = "equipoNoActuaSobreSuPersona", DM = "packages/db/migrations (la definición viva)", SP = "apps/web/lib/su-persona.ts", AU = "apps/web/app/admin/acciones-usuarios.ts",
       AG = "apps/web/app/admin/acciones-gam.ts", AC = "apps/web/app/admin/acciones-confianza.ts", AN = "apps/web/app/admin/acciones-negocios.ts", AP = "apps/web/lib/apelaciones.ts",
-      US = "apps/web/lib/admin-usuarios.ts", CO = "apps/web/lib/admin-colas.ts", CC = "apps/web/app/admin/ColasComunidad.tsx", U3 = "apps/web/app/admin/U360.tsx", PT = "apps/web/lib/puntos.ts",
-      E = "pruebas/e2e/equipo9b.cjs";
-    for (const f of [SP, AU, AG, AC, AN, AP, US, CO, CC, U3, PT, E]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+      US = "apps/web/lib/admin-usuarios.ts", CO = "apps/web/lib/admin-colas.ts", CC = "apps/web/app/admin/ColasComunidad.tsx", CT = "apps/web/app/admin/Colas.tsx", U3 = "apps/web/app/admin/U360.tsx",
+      PT = "apps/web/lib/puntos.ts", ACO = "apps/web/app/admin/acciones-colas.ts", RA = "apps/web/lib/repartidor-admin.ts", RP = "apps/web/app/admin/repartidores/[id]/page.tsx",
+      TX = "apps/web/app/admin/acciones-tx.ts", SE = "apps/web/lib/soporte-equipo.ts", E = "pruebas/e2e/equipo9b.cjs";
+    for (const f of [SP, AU, AG, AC, AN, AP, US, CO, CC, CT, U3, PT, ACO, RA, RP, TX, SE, E]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
     const sp = (t) => t.replace(/--.*$/gm, "").replace(/\s+/g, " ");
-    const antes = (t, a, b) => { const i = t.indexOf(a), j = t.search(b); return i >= 0 && j >= 0 && i < j; };
+    const antes = (t, a, b) => { const i = typeof a === "string" ? t.indexOf(a) : t.search(a), j = t.search(b); return i >= 0 && j >= 0 && i < j; };
     // (1) La base.
     const ap = sp(ultimaFn("appeals_antes"));
     if (!/if cuenta_que_queda\(new\.decided_by\) = cuenta_que_queda\(old\.user_id\) then raise exception 'nadie decide su propia apelación'/.test(ap))
@@ -14625,51 +14633,115 @@ const guardianes = {
       else if (!antes(b, chk, escribe)) falla(G, DM, 0, `${fn}: la regla de su propia persona va ANTES de escribir`);
       if (/\bstaff = uid\b|\buid = staff\b/.test(b)) falla(G, DM, 0, `${fn} compara la misma cuenta a secas: con toda la persona (cuenta_que_queda)`);
     }
+    const te = sp(ultimaFn("tabla_excluir"));
+    if (!/where city_id = ciudad and month = mes and user_id = uid returning 1\) select count\(\*\) into n from x; perform com_derivados_salir\(prev\); if n = 0 then raise exception 'esa persona no está en la tabla de ese mes'/.test(te) || /if not found then/.test(te))
+      falla(G, DM, 0, "tabla_excluir: «no está en la tabla de ese mes» con las filas del update (contadas en su sentencia), no con FOUND (com_derivados_salir lo deja en verdadero)");
     if (!/for z in select distinct x::uuid from unnest\(uids\) u \(id\) cross join lateral unnest\(sus_cuentas\(cuenta_que_queda\(u\.id\)\)\) x where u\.id is not null order by 1 loop perform pg_advisory_xact_lock\(hashtextextended\('pts:' \|\| z::text, 0\)\); end loop;/.test(sp(ultimaFn("pts_candados_personas"))))
       falla(G, DM, 0, "pts_candados_personas(uids): pts:<cuenta> de cada cuenta de cada persona (sus_cuentas de la que quedó), una vez y en orden de id");
-    // (2) La app.
-    const s = sinComent(SP);
-    if (!/export async function esSuPersona\(/.test(s) || !/select cuenta_que_queda\(\$1::uuid\) = cuenta_que_queda\(\$2::uuid\) as s/.test(s)) falla(G, SP, 0, "esSuPersona compara cuenta_que_queda de la cuenta del equipo y de la otra");
-    const au = sinComent(AU), h = cuerpoFn(au, "hacer"), pe = cuerpoFn(au, "persona");
-    if (!/cuenta_que_queda\(u\.id\) = cuenta_que_queda\(\$3::uuid\) as suya/.test(pe) || !/\[id, s\.cities, s\.id\]/.test(pe)) falla(G, AU, 0, "persona() trae si la cuenta es de la persona de quien actúa (suya, con cuenta_que_queda)");
-    if (!/if \(u\.suya\) return E2\(/.test(h) || !antes(h, "if (u.suya) return", /return fn\(c, s, u, m/) || !antes(h, "if (u.suya) return", /u\.status === "merged"/))
-      falla(G, AU, 0, "hacer(): su propia persona se rechaza con su mensaje ANTES de la acción y antes del aviso de la cuenta fusionada (que mandaría a hacerlo en la suya)");
-    const pf = cuerpoFn(au, "pedirFusion");
-    if (!/esSuPersona\(c, s\.id, h\.id\)/.test(pf) || !antes(pf, "esSuPersona(c, s.id, h.id)", /insert into sensitive_changes/)) falla(G, AU, 0, "pedirFusion: la otra punta tampoco es su propia persona (antes de pedirla)");
-    const ag = sinComent(AG);
-    for (const [fn, w] of [["usrAjustarPuntos", /pts_ajustar\(/], ["usrAjustarMonedas", /mon_ajustar\(/], ["usrPisoRango", /pts_piso\(/], ["gamExcluir", /await excluir\(/]]) {
-      const b = cuerpoFn(ag, fn), k = b.indexOf("esSuPersona(");
-      if (k < 0 || !/esSuPersona\((?:c|db\(\)), s\.id, uid\)/.test(b) || !antes(b, "esSuPersona(", w)) falla(G, AG, 0, `${fn}: su propia persona (esSuPersona con la cuenta) se rechaza ANTES de ${String(w).replace(/[\\/(]/g, "")}`);
+    // (2) La app. esSuPersona: la comparación de la base, sin atajos.
+    const s = sinComent(SP), cs = cuerpoFn(s, "esSuPersona");
+    if (!/export async function esSuPersona\(c: Pick<PoolClient, "query">, staffId: string, \.\.\.uids: \(string \| null \| undefined\)\[\]\): Promise<boolean> \{/.test(cs)
+      || !cs.includes("select cuenta_que_queda($1::uuid) = any (array(select cuenta_que_queda(x) from unnest($2::uuid[]) x)) as s"))
+      falla(G, SP, 0, "esSuPersona compara cuenta_que_queda de la cuenta del equipo con la de cada cuenta del caso (en la base)");
+    if (/[!=]==?/.test(cs.replace(/=>/g, "")) || (cs.match(/\breturn\b/g) ?? []).length !== 2 || !/if \(!a \|\| !b\.length\) return false;/.test(cs) || /\btrue\b/.test(cs))
+      falla(G, SP, 0, "esSuPersona sin atajos: ni una comparación de la misma cuenta ni otro return que el de las cuentas vacías (la respuesta es siempre la de la base)");
+    // La forma exacta en cada sitio, antes de escribir. [archivo, función, cuentas (regex), lo primero que escribe (regex)]
+    const SITIOS = [
+      [AU, "pedirFusion", String.raw`c, s\.id, h\.id`, /insert into sensitive_changes/], [AG, "usrAjustarPuntos", String.raw`c, s\.id, uid`, /pts_ajustar\(/],
+      [AG, "usrAjustarMonedas", String.raw`c, s\.id, uid`, /mon_ajustar\(/], [AG, "usrPisoRango", String.raw`c, s\.id, uid`, /pts_piso\(/], [AG, "gamExcluir", String.raw`db\(\), s\.id, uid`, /await excluir\(/],
+      [AC, "decidirRepUsr", String.raw`c, s\.id, q\.subject_id`, /aplicarSancion\(|update content_reports|cerrar\(/], [AN, "mensajeAlDueno", String.raw`c, s\.id, o\.uid`, /insert into admin_messages/],
+      [AN, "pedirTransferencia", String.raw`c, s\.id, u\.id, dueno`, /encolarCambio\(/], [ACO, "decidirCambio", String.raw`c, s\.id, \.\.\.sc\.personas`, /fusionar\(|aplicar\w+\(|update sensitive_changes|update users|cerrar\(/],
+      [ACO, "decidirReclamo", String.raw`c, s\.id, cl\.user_id, b\?\.owner`, /update business_members|update claims|cerrar\(/], [RA, "sancionar", String.raw`c, s\.id, uid`, /insert into driver_sanctions/],
+      [RA, "levantarSancion", String.raw`c, s\.id, x\.uid`, /update driver_sanctions/], [TX, "devolverTx", String.raw`db\(\), s\.id, o\.quien`, /devolverOperacion\(/],
+      [SE, "resolverYDevolver", String.raw`c, s\.id, k\.user_id`, /insert into support_refunds/],
+    ];
+    for (const [f, fn, args, escribe] of SITIOS) {
+      const b = cuerpoFn(sinComent(f), fn), m = new RegExp(String.raw`\n\s*if \(await esSuPersona\(${args}\)\) return [^\n]*`).exec(b);
+      if (!m || !antes(b, m[0], escribe)) falla(G, f, 0, `${fn}: su propia persona se rechaza con la forma exacta «if (await esSuPersona(${args.replace(/\\/g, "")})) return …» ANTES de ${String(escribe).replace(/[\\/]/g, "")}`);
+    }
+    // Toda llamada a aplicarSancion le pasa su E2 (el texto de «su propia persona», en el idioma de quien sanciona).
+    for (const f of codigo) {
+      if (!/^apps\/web\/.*\.tsx?$/.test(f) || f === AP) continue;
+      const t = sinComent(f);
+      for (const m of t.matchAll(/aplicarSancion\(c, \{([^}]*)\}\)/g)) if (!/\bE2\b/.test(m[1])) falla(G, f, t.slice(0, m.index).split("\n").length, "aplicarSancion sin su E2: el texto de «su propia persona» saldría solo en español");
     }
     const ru = cuerpoFn(sinComent(AC), "decidirRepUsr");
-    if (!/esSuPersona\(c, s\.id, q\.subject_id\)/.test(ru) || !antes(ru, "esSuPersona(c, s.id, q.subject_id)", /update content_reports/) || !antes(ru, "esSuPersona(c, s.id, q.subject_id)", /aplicarSancion\(/))
-      falla(G, AC, 0, "decidirRepUsr: un reporte sobre su propia persona no lo decide ella (ni «Sin acción» ni «Sancionar»), antes de tocar nada");
-    const ma = cuerpoFn(sinComent(AN), "mensajeAlDueno");
-    if (!/esSuPersona\(c, s\.id, o\.uid\)/.test(ma) || !antes(ma, "esSuPersona(c, s.id, o.uid)", /insert into admin_messages/)) falla(G, AN, 0, "mensajeAlDueno: el dueño no es su propia persona (antes de mandarlo)");
+    if (!/if \(typeof q === "string"\) return q;\s*if \(await esSuPersona\(c, s\.id, q\.subject_id\)\) return /.test(ru)) falla(G, AC, 0, "decidirRepUsr: su propia persona es lo primero tras abrir el caso (ni «Sin acción» ni «Sancionar»)");
+    // Ninguna otra forma: fuera de «if (await esSuPersona(…)) return», solo el valor de una pantalla («: await esSuPersona(» o una lista de Promise.all).
+    for (const f of codigo) {
+      if (!/^apps\/web\/.*\.tsx?$/.test(f) || f === SP) continue;
+      const t = sinComent(f);
+      for (const m of t.matchAll(/esSuPersona\(/g)) {
+        if (/import \{[^}]*$/.test(t.slice(Math.max(0, m.index - 60), m.index))) continue;
+        let j = m.index + m[0].length, d = 1; for (; j < t.length && d; j++) { if (t[j] === "(") d++; else if (t[j] === ")") d--; }
+        const pre = t.slice(Math.max(0, m.index - 30), m.index), post = t.slice(j, j + 12), lin = t.slice(0, m.index).split("\n").length;
+        const enIf = /if \(await $/.test(pre) && /^\) return\b/.test(post), valor = /(: await |\[|, )$/.test(pre) && !/if \(/.test(pre) && /^\s*[,\]})]/.test(post);
+        if (!enIf && !valor) falla(G, f, lin, "esSuPersona fuera de su forma: «if (await esSuPersona(…)) return …» (sin nada más en la condición) o el valor de una pantalla («suya: await esSuPersona(…)»)");
+      }
+    }
+    const au = sinComent(AU), h = cuerpoFn(au, "hacer"), pe = cuerpoFn(au, "persona");
+    if (!/cuenta_que_queda\(u\.id\) = cuenta_que_queda\(\$3::uuid\) as suya/.test(pe) || !/\[id, s\.cities, s\.id\]/.test(pe)) falla(G, AU, 0, "persona() trae si la cuenta es de la persona de quien actúa (suya, con cuenta_que_queda)");
+    if (!/\n\s*if \(u\.suya\) return E2\(/.test(h) || !antes(h, "if (u.suya) return", /return fn\(c, s, u, m/) || !antes(h, "if (u.suya) return", /u\.status === "merged"/))
+      falla(G, AU, 0, "hacer(): su propia persona se rechaza con su mensaje ANTES de la acción y antes del aviso de la cuenta fusionada (que mandaría a hacerlo en la suya)");
+    const exp = [...au.matchAll(/\nexport async function (\w+)\(/g)];
+    exp.forEach((m, k) => { const b = au.slice(m.index, k + 1 < exp.length ? exp[k + 1].index : au.length); if (!/\bhacer\(/.test(b)) falla(G, AU, 0, `${m[1]}: toda acción de Usuarios 360° pasa por hacer() (permiso, ciudad y su propia persona)`); });
     const apl = sinComent(AP), as = cuerpoFn(apl, "aplicarSancion"), da = cuerpoFn(apl, "decidirApelacion");
-    if (!/cuenta_que_queda\(id\) = cuenta_que_queda\(\$2::uuid\) as suya from users where id = \$1::uuid for update`, \[s\.userId, s\.staffId\]/.test(as) || !/if \(u\?\.suya\) throw new SancionNoAplica\(/.test(as)
+    if (!/cuenta_que_queda\(id\) = cuenta_que_queda\(\$2::uuid\) as suya from users where id = \$1::uuid for update`, \[s\.userId, s\.staffId\]/.test(as) || !/\n\s*if \(u\?\.suya\) throw new SancionNoAplica\(/.test(as)
       || !antes(as, "if (u?.suya) throw", /insert into sanctions/) || !antes(as, "if (u?.suya) throw", /u\?\.status === "merged"/))
       falla(G, AP, 0, "aplicarSancion: nadie sanciona a su propia persona (con la cuenta bloqueada), antes de insertar la sanción y del aviso de la cuenta fusionada");
     if (!/cuenta_que_queda\(sanctioned_by\) = cuenta_que_queda\(\$2::uuid\) as por_suya/.test(da) || !/cuenta_que_queda\(user_id\) = cuenta_que_queda\(\$2::uuid\) as suya/.test(da)
-      || !antes(da, "if (a.por_suya) return { err:", /update appeals set status/) || !antes(da, "if (a.suya) return { err:", /update appeals set status/))
+      || !/\n\s*if \(a\.por_suya\) return \{ err:/.test(da) || !/\n\s*if \(a\.suya\) return \{ err:/.test(da) || !antes(da, "if (a.por_suya) return { err:", /update appeals set status/) || !antes(da, "if (a.suya) return { err:", /update appeals set status/))
       falla(G, AP, 0, "decidirApelacion: ni la persona de quien sancionó ni la de quien apela la deciden, antes de decidir");
+    if (!/case when target_kind = 'user' then array\[target_id, payload->>'into'\]\s*when type = 'transferOwner' then array\[payload->>'to', \(select b\.owner_user_id::text from businesses b where b\.id = target_id\)\]/.test(cuerpoFn(sinComent(ACO), "decidirCambio")))
+      falla(G, ACO, 0, "decidirCambio: las cuentas del cambio (la cuenta y la de destino; en una transferencia, el nuevo dueño y el de hoy)");
+    // La pantalla.
     const us = cuerpoFn(sinComent(US), "usuario360");
     if (!/cuenta_que_queda\(u\.id\) = cuenta_que_queda\(\$3::uuid\) as suya/.test(us) || !/puede: u\.suya \? \{ editar: false, retirar: false, exportar: false, admin: false \}/.test(us) || !/yoMismo: !!u\.suya/.test(us))
       falla(G, US, 0, "usuario360: su propia persona sin ningún permiso y «yoMismo» con toda la persona (la pantalla no ofrece nada que el servidor rechaza)");
     const co = sinComent(CO);
-    if (!/esSuPersona\(db\(\), s\.id, ap\.por\)/.test(co) || !/esSuPersona\(db\(\), s\.id, ap\.uid\)/.test(co) || !/suya: await esSuPersona\(db\(\), s\.id, q\.subject_id\)/.test(co))
-      falla(G, CO, 0, "Colas: la apelación («mia», «suya») y el reporte de usuario («suya») miran toda la persona");
+    if (!/esSuPersona\(db\(\), s\.id, ap\.por\)/.test(co) || !/esSuPersona\(db\(\), s\.id, ap\.uid\)/.test(co) || !/suya: await esSuPersona\(db\(\), s\.id, q\.subject_id\)/.test(co)
+      || !/suya: await esSuPersona\(db\(\), s\.id, sc\.target_id, sc\.hacia_id\)/.test(co) || !/suya: await esSuPersona\(db\(\), s\.id, \.\.\.\(nb\.type === "transferOwner" \? \[nb\.nuevo_id, nb\.dueno_id\] : \[\]\)\)/.test(co)
+      || !/suya: await esSuPersona\(db\(\), s\.id, cl\.quien_id, cl\.dueno_id\)/.test(co))
+      falla(G, CO, 0, "Colas: la apelación («mia», «suya»), el reporte de usuario, el cambio sensible y el reclamo («suya») miran toda la persona");
     const cc = sinComent(CC);
     if (!/acts: a\.mia \|\| a\.suya \? \[\] :/.test(cc) || !/acts: p\.staff \|\| suya \? \[\] :/.test(cc)) falla(G, CC, 0, "Colas: sin botones en la apelación o el reporte de su propia persona");
+    const ct = sinComent(CT);
+    if ((ct.match(/acts = c\.mio \|\| c\.suya \? \[\] : \[/g) ?? []).length !== 2 || !/acts = c\.suya \? \[\] : \[/.test(ct)) falla(G, CT, 0, "Colas: sin botones en un cambio sensible o un reclamo de su propia persona");
     if (!/if \(u\.yoMismo\) avisos\.push\(/.test(sinComent(U3))) falla(G, U3, 0, "Usuarios 360°: su propia persona lo dice arriba, en cada pestaña");
-    // (3) La clase entera: ninguna regla de lo propio con la misma cuenta.
-    const CTA = String.raw`(?:u\.id|uid|q\.subject_id|a\.uid|a\.por|ap\.por|ap\.uid|o\.uid|h\.id|x\.autor|userId)`, EQ = String.raw`(?:s\.id|staffId)`;
-    const MISMA = new RegExp(String.raw`(?<![\w.])${CTA}\s*[!=]==?\s*${EQ}\b|(?<![\w.])${EQ}\s*[!=]==?\s*${CTA}\b`);
+    if (!/suya: await esSuPersona\(db\(\), s\.id, u\.id\)/.test(cuerpoFn(sinComent(RA), "rep360")) || !/sancionar: s\.puede\("dlv", "retirar"\) && !r\.suya/.test(sinComent(RP)))
+      falla(G, RP, 0, "el 360° del repartidor no ofrece sancionar ni levantar a su propia persona");
+    // (3) La clase entera: ninguna comparación de una cuenta con la de quien actúa, salvo estas (archivo, expresión, motivo).
+    const PERMITIDAS = [
+      ["apps/web/app/admin/Catalogo.tsx", "x.id !== s.id", "s es la subcategoría que se fusiona, no alguien del equipo"],
+      ["apps/web/app/admin/acciones-colas.ts", "q.assigned_to === s.id", "tomar un caso que ya es suyo (la asignación, no una persona)"],
+      ["apps/web/app/admin/acciones-colas.ts", "sc.requested_by === s.id", "cuatro ojos: quien pidió el cambio no lo aplica (dos cuentas del equipo, que no se fusionan)"],
+      ["apps/web/app/admin/acciones.ts", "id === s.id", "Sistema › Equipo: la otra punta es una cuenta del equipo (no se fusiona; una fusionada no entra)"],
+      ["apps/web/app/admin/sistema/page.tsx", "m.user_id === s.id", "Sistema › Equipo: la fila de quien mira (cuentas del equipo)"],
+      ["apps/web/app/admin/sistema/page.tsx", "m.user_id !== s.id", "Sistema › Equipo: las filas de los demás (cuentas del equipo)"],
+      ["apps/web/lib/admin-colas.ts", "x.assigned_to === s.id", "«es tuyo»: la asignación del caso"], ["apps/web/lib/admin-colas.ts", "q.assigned_to === s.id", "«es tuyo»: la asignación del caso"],
+      ["apps/web/lib/admin-colas.ts", "nb.requested_by === s.id", "cuatro ojos: «Lo pediste tú»"], ["apps/web/lib/admin-colas.ts", "sc.requested_by === s.id", "cuatro ojos: «Lo pediste tú»"],
+      ["apps/web/lib/citas.ts", "h.item === s.id", "s es un servicio del menú"], ["apps/web/lib/citas.ts", "v.sec === s.id", "s es una sección del menú"],
+      ["apps/web/lib/ciudades/apertura.ts", "x.by === s.id", "cuatro ojos: quien pidió abrir la ciudad no lo decide"], ["apps/web/lib/ciudades/apertura.ts", "x.by !== s.id", "solo quien lo pidió lo retira"],
+      ["apps/web/lib/compa/acciones.ts", "yo.id !== q.userId", "la sesión del panel es la de quien pidió la acción a El Compa (un vecino o un negocio, no el equipo)"],
+      ["apps/web/lib/crecimiento/campanas.ts", "x.by === s.id", "cuatro ojos: quien creó la campaña no la aprueba"], ["apps/web/lib/pedir.ts", "s.id === i.sec", "s es una sección del menú"],
+      ["apps/web/lib/repartidor-admin.ts", "x.by === s.id", "cuatro ojos: quien baneó no levanta el baneo"], ["apps/web/lib/servicios.ts", "h.item === s.id", "s es un servicio"],
+      ["apps/web/lib/soporte-equipo.ts", "k.assigned_staff_id === s.id", "«ya es tuyo»: la asignación del caso"], ["apps/web/lib/trans-publico.ts", "x.item === s.id", "s es una salida del transporte"],
+      ["apps/web/lib/viajes.ts", "r.item === s.id", "s es una salida del viaje"],
+    ];
+    const QUIEN = String.raw`(?:s|s0|yo|staff|equipo|me)\.id\b|\bstaffId\b|\bstaff_id\b|\byoId\b|\bmiId\b`;
+    const RE = new RegExp(String.raw`([\w.$\]\)?!]+)\s*([!=]==?)\s*(${QUIEN})|(${QUIEN})\s*([!=]==?)\s*([\w.$\[\(]+)`, "g"), usadas = new Set();
     for (const f of codigo) {
       if (!/^apps\/web\/(app\/admin|lib)\/.*\.tsx?$/.test(f)) continue;
-      const t = sinComent(f), m = MISMA.exec(t);
-      if (m) falla(G, f, t.slice(0, m.index).split("\n").length, `«${m[0]}» compara la misma cuenta, no la persona: esSuPersona (lib/su-persona.ts: su cuenta, sus fusionadas en cadena y la cuenta en que terminó)`);
+      const t = sinComent(f);
+      for (const m of t.matchAll(RE)) {
+        const k = PERMITIDAS.findIndex(([a, x]) => a === f && x === m[0].replace(/\s+/g, " "));
+        if (k >= 0) { usadas.add(k); continue; }
+        falla(G, f, t.slice(0, m.index).split("\n").length, `«${m[0]}» compara la misma cuenta, no la persona: esSuPersona (lib/su-persona.ts: su cuenta, sus fusionadas en cadena y la cuenta en que terminó), o a la lista de este guardián con su motivo si no es una persona`);
+      }
+      for (const m of t.matchAll(/([^,`\n]{0,120})\bas (suya|por_suya)\b/g)) if (!/cuenta_que_queda\([^)]*\)\s*=\s*(?:cuenta_que_queda\(|any \(array\(select cuenta_que_queda)/.test(m[1]))
+        falla(G, f, t.slice(0, m.index).split("\n").length, `«… as ${m[2]}» compara la misma cuenta, no la persona: cuenta_que_queda de las dos`);
     }
+    PERMITIDAS.forEach(([a, x], k) => { if (!usadas.has(k)) falla(G, a, 0, `«${x}» está en la lista de comparaciones permitidas y ya no está en el código: quítala (la lista no se acumula)`); });
     // (4) «Me sirvió»: los candados de las dos personas, en orden, antes de nada.
     const mr = cuerpoFn(sinComent(PT), "puntosMejorRespuesta");
     if (!/select pts_candados_personas\(\$1::uuid\[\]\)`, \[\[a, o\.autor\]/.test(mr) || !antes(mr, "pts_candados_personas(", /\brevertir\(/) || !antes(mr, "pts_candados_personas(", /\bsumar\(/))
@@ -14678,8 +14750,9 @@ const guardianes = {
     const e = readFileSync(E, "utf8");
     for (const k of ["la base no deja decidir la apelación de su fusionada", "la base no deja decidir su propia apelación", "la base no deja decidir a la persona de quien sancionó",
       "la base no deja ajustar los puntos de su fusionada", "la base no deja ajustar las monedas de su fusionada", "la base no deja cambiar el rango de su fusionada", "la base no deja excluir a su fusionada de la Tabla",
-      "aplicarSancion no sanciona a ${quien}", "decidirApelacion no decide la de su fusionada", "Usuarios 360° no hace nada sobre ${quien}", "[['su fusionada', G], ['su propia cuenta', H]",
-      "no ajusta los puntos de su fusionada", "no decide un reporte sobre su fusionada", "dos «Me sirvió» cruzados a la vez no se interbloquean"])
+      "tabla_excluir dice que no está en la tabla", "aplicarSancion no sanciona a ${quien}", "decidirApelacion no decide la de su fusionada", "Usuarios 360° no hace nada sobre ${quien}", "[['su fusionada', G], ['su propia cuenta', H]",
+      "no ajusta los puntos de su fusionada", "no decide un reporte sobre su fusionada", "un cambio sensible sobre su persona", "un reclamo de su persona", "la sanción de repartidor de su persona",
+      "no se devuelve dinero a sí misma", "dos «Me sirvió» cruzados a la vez no se interbloquean"])
       if (!e.includes(k)) falla(G, E, 0, `la prueba de punta a punta no comprueba «${k}…»`);
   },
 

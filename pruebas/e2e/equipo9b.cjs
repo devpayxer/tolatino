@@ -5,13 +5,15 @@
 //      equipo; no ajusta puntos, monedas ni rango de su fusionada (ni de la fusionada de su fusionada) ni la excluye de la Tabla. K sí (controles).
 //   2. La app: las acciones REALES del Super Admin (app/admin/acciones-*.ts y lib/apelaciones.ts, cargadas con pruebas/lib/ts-servidor.cjs; la sesión del
 //      equipo, el idioma, los avisos y la caché de Next son dobles): cada sitio dice su mensaje ES/EN y no guarda nada, con la cuenta misma y con su
-//      fusionada; con V, la misma acción sí se hace (control).
+//      fusionada; con V, la misma acción sí se hace (control). 30 nov (revisión de Fable, I1/I2): también un cambio sensible (borrar o fusionar su
+//      cuenta, transferir un negocio suyo o hacia ella), un reclamo (suyo o de su negocio), pedir la transferencia, la sanción de repartidor (sancionar y
+//      levantar) y devolver dinero (Transacciones y Soporte).
 //   3. «Me sirvió» con dos conexiones (lib/puntos.ts › puntosMejorRespuesta, el real): en una publicación la mejor respuesta pasa de A a B y en otra de B a
 //      A, a la vez. Cada una se detiene antes de sumar hasta que la otra llegó a lo mismo o espera un candado: con los candados de las dos personas en
 //      orden (pts_candados_personas) una espera a la otra y las dos terminan; sin orden (la de antes) se interbloqueaban. `--puntos-de <commit>` carga el
 //      puntos.ts de ese commit (para ver la de antes caer).
-//   4. La pantalla (teléfono 390 y escritorio 1360): Usuarios 360° de su fusionada y de su cuenta, y Colas › la apelación y el reporte de su fusionada,
-//      con el candado y sin botones. Capturas eq9b-*.
+//   4. La pantalla (teléfono 390 y escritorio 1360): Usuarios 360° de su fusionada y de su cuenta, Colas › la apelación y el reporte de su fusionada, el
+//      cambio sensible y el reclamo de su persona, y el 360° de su cuenta de repartidor, con el candado y sin botones. Capturas eq9b-*.
 // Uso: node pruebas/e2e/equipo9b.cjs [--solo 1,2,3,4]   (las secciones 1 a 3 no necesitan el servidor; la 4 sí). Al revés: alrevesEquipoPersona.
 const ENT = require('../lib/entorno.cjs');
 require('../lib/base-rota.cjs').devolver();
@@ -45,7 +47,7 @@ const STUBS = {
   'apps/web/lib/db.ts': D,
   'apps/web/lib/admin.ts': { staff: async () => SESION.staff, auditar: AUDITAR, requerir: async () => SESION.staff },
   'apps/web/lib/idioma.ts': { idioma: async () => SESION.lang },
-  'apps/web/lib/avisos.ts': { avisar: nada, avisarMuchos: nada, avisarNegocio: nada, avisarTelefono: nada },
+  'apps/web/lib/avisos.ts': new Proxy({}, { get: () => nada }), // cualquier aviso, sin mandar nada
   'apps/web/lib/cuenta.ts': { dispositivo: async () => null, normalizarTelefono: (t) => t, mismoOrigen: async () => true },
   'next/cache': { revalidatePath: () => undefined, revalidateTag: () => undefined },
 };
@@ -83,6 +85,28 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
            on conflict (user_id) do update set role = 'admin', status = 'active'`, [H, K]);
   await q(`insert into staff_mfa_pruebas (phone, note) values ($1, 'equipo9b · Hilda'), ($2, 'equipo9b · Karla') on conflict do nothing`, [`+1${await telDe(H)}`, `+1${await telDe(K)}`]);
   const MES = (await q1(`select to_char(date_trunc('month', now() at time zone 'America/New_York'), 'YYYY-MM-DD') as m`)).m;
+  // 30 nov (revisión de Fable, I1/I2) · Negocios (ocultos: no salen en ninguna parte) de Hilda, de Gabi y de Vero; cambios sensibles y reclamos que pidió
+  // Karla o Vero sobre la persona de Hilda; Hilda reparte para el negocio de Vero (con una suspensión que le puso Karla); un pedido y un caso de Soporte suyos.
+  const NH = `eq9b-h-${RUN}`, NG = `eq9b-g-${RUN}`, NV = `eq9b-v-${RUN}`;
+  await q(`insert into businesses (id, city_id, category_id, name, owner_user_id, status) values ($1, 'hzl', 'NEG-FOOD', $2, $3, 'hidden'), ($4, 'hzl', 'NEG-FOOD', $5, $6, 'hidden'), ($7, 'hzl', 'NEG-FOOD', $8, $9, 'hidden')`,
+    [NH, `Negocio de Hilda ${TAG}`, H, NG, `Negocio de Gabi ${TAG}`, G, NV, `Negocio de Vero ${TAG}`, V]);
+  const cambio = async (type, kind, target, payload, quien = K) => {
+    const id = (await q1(`insert into sensitive_changes (type, target_kind, target_id, city_id, payload, reason, requested_by) values ($1, $2, $3, 'hzl', $4::jsonb, $5, $6) returning id::text`, [type, kind, target, JSON.stringify(payload), `Prueba ${TAG}`, quien])).id;
+    return (await q1(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('cambio', 'sensitive_change', $1, $2, 'hzl') returning id::text`, [id, kind === 'business' ? target : null])).id;
+  };
+  const QC = { borrar: await cambio('deleteUser', 'user', H, {}), fusionar: await cambio('mergeUser', 'user', V, { into: H }), hacia: await cambio('transferOwner', 'business', NV, { to: H }),
+    suyo: await cambio('transferOwner', 'business', NH, { to: V }), control: await cambio('deleteUser', 'user', V, {}) };
+  const reclamo = async (neg, quien) => {
+    const id = (await q1(`insert into claims (business_id, user_id, role, method, call_phone, call_verified_at, city_id) values ($1, $2, 'dueno', 'call_code', $3, now(), 'hzl') returning id`, [neg, quien, `+1${await telDe(quien)}`])).id;
+    return (await q1(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('cambio', 'claim', $1, $2, 'hzl') returning id::text`, [id, neg])).id;
+  };
+  const QR = { suyo: await reclamo(NV, H), deSuNegocio: await reclamo(NH, V) };
+  await q(`insert into delivery_drivers (business_id, user_id, display_name, phone, vehicle, status, accepted_at) values ($1, $2, 'Hilda', $3, 'moto', 'active', now())`, [NV, H, `+1${await telDe(H)}`]);
+  const DSH = (await q1(`insert into driver_sanctions (user_id, city_id, kind, until, reason, by_user) values ($1, 'hzl', 'suspension', now() + interval '3 days', $2, $3) returning id::text`, [H, `Prueba ${TAG}`, K])).id;
+  const OPH = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, status, mode, pay_mode, client_key, subtotal_cents, total_cents, is_test, sent_at)
+    values ($1, 'order', 'hzl', $2, $3, 'done', 'pickup', 'none', gen_random_uuid(), 1200, 1200, true, now()) returning number`, [String(900000000 + crypto.randomInt(0, 99999999)), NV, H])).number;
+  const TKH = (await q1(`insert into support_cases (number, user_id, city_id, topic, status, priority, sla_due_at, origin)
+    values ('TK-' || (90000000 + floor(random() * 9999999))::bigint, $1::uuid, 'hzl', 'cuenta', 'new', 'normal', now() + interval '1 hour', 'form') returning number`, [H])).number;
 
   try {
     // ── 1 · La base ──
@@ -112,6 +136,8 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
         ok(/nadie cambia su propio rango/.test(await aj('pts_piso', G, H)), 'la base no deja cambiar el rango de su fusionada');
         ok(/nadie se excluye ni se incluye a sí mismo/.test(await err(`select tabla_excluir('hzl', $1::date, $2::uuid, true, $3::uuid, 'prueba equipo9b')`, [MES, G, H])), 'la base no deja excluir a su fusionada de la Tabla');
         ok(/nadie se excluye ni se incluye a sí mismo/.test(await err(`select tabla_excluir('hzl', $1::date, $2::uuid, false, $2::uuid, 'prueba equipo9b')`, [MES, H])), 'ni a sí misma (la cuenta misma)');
+        // (revisión de Fable, M3) «no está en la tabla» con las filas del update (contadas en su sentencia), no con FOUND: Vero no tiene fila este mes.
+        ok(/esa persona no está en la tabla de ese mes/.test(await err(`select tabla_excluir('hzl', $1::date, $2::uuid, true, $3::uuid, 'prueba equipo9b')`, [MES, V, K])), 'tabla_excluir dice que no está en la tabla de ese mes (antes callaba)');
         ok(await aj('pts_ajustar', V, H) === '' && await aj('mon_ajustar', V, H) === '' && await aj('pts_ajustar', G, K) === '', 'control: Hilda ajusta a Vero y Karla a Gabi');
       } finally { await c.query('rollback').catch(() => undefined); c.release(); }
     }
@@ -122,10 +148,14 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
       const AU = cargarApp('apps/web/app/admin/acciones-usuarios.ts', STUBS), AG = cargarApp('apps/web/app/admin/acciones-gam.ts', STUBS);
       const AC = cargarApp('apps/web/app/admin/acciones-confianza.ts', STUBS), AN = cargarApp('apps/web/app/admin/acciones-negocios.ts', STUBS);
       const AP = cargarApp('apps/web/lib/apelaciones.ts', STUBS);
+      const ACO = cargarApp('apps/web/app/admin/acciones-colas.ts', STUBS), ARP = cargarApp('apps/web/app/admin/acciones-repartidores.ts', STUBS);
+      const ATX = cargarApp('apps/web/app/admin/acciones-tx.ts', STUBS), ASO = cargarApp('apps/web/app/admin/acciones-soporte.ts', STUBS);
       SESION.staff = equipo(H); SESION.lang = 'es';
       const cuantas = async () => (await q1(`select (select count(*)::int from sanctions where by_staff = $1) as s, (select count(*)::int from audit_entries where actor_id = $1::text) as a,
         (select count(*)::int from points_entries where by_staff = $1) as p, (select count(*)::int from coin_entries where by_staff = $1) as m, (select count(*)::int from admin_notes where by_staff = $1) as n,
-        (select count(*)::int from sensitive_changes where requested_by = $1) as c, (select count(*)::int from admin_messages where by_staff = $1) as x`, [H]));
+        (select count(*)::int from sensitive_changes where requested_by = $1 or decided_by = $1) as c, (select count(*)::int from admin_messages where by_staff = $1) as x,
+        (select count(*)::int from claims where decided_by = $1) as r, (select count(*)::int from driver_sanctions where by_user = $1 or lifted_by = $1) as d,
+        (select count(*)::int from support_refunds where staff_id = $1) as dv`, [H]));
       const antes = await cuantas();
       const SUYA = 'Es tu cuenta, o una que se juntó con la tuya: lo hace otra persona del equipo.';
       for (const [quien, id] of [['su fusionada', G], ['su propia cuenta', H], ['la fusionada de su fusionada', E]]) {
@@ -146,16 +176,32 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
       ok((await AC.decidirRepUsr(QRG, 'sin_accion', 'Prueba equipo9b')).mensaje === REP && (await AC.decidirRepUsr(QRG, 'sancionar', 'Prueba equipo9b', 'adv')).mensaje === REP,
         'no decide un reporte sobre su fusionada (ni «Sin acción» ni «Sancionar»)');
       // El dueño de un negocio (borrador, no se ve en ninguna parte): Hilda no se manda el mensaje del equipo a sí misma, ni a su fusionada.
-      const NH = `eq9b-h-${RUN}`, NG = `eq9b-g-${RUN}`;
-      await q(`insert into businesses (id, city_id, category_id, name, owner_user_id) values ($1, 'hzl', 'NEG-FOOD', $2, $3), ($4, 'hzl', 'NEG-FOOD', $5, $6)`, [NH, `Negocio de Hilda ${TAG}`, H, NG, `Negocio de Gabi ${TAG}`, G]);
       const DUE = 'El dueño eres tú (tu cuenta o una que se juntó con la tuya): este mensaje no se manda a uno mismo.';
       ok((await AN.mensajeAlDueno(NH, 'push', 'Hola, revisa tu horario', 'Prueba equipo9b')).mensaje === DUE && (await AN.mensajeAlDueno(NG, 'push', 'Hola, revisa tu horario', 'Prueba equipo9b')).mensaje === DUE,
         'el mensaje al dueño no se manda a su propia persona (su negocio y el de su fusionada)');
-      // aplicarSancion (el único camino que sanciona a una persona): ni a su fusionada ni a sí misma, aunque la llame otro sitio.
+      // aplicarSancion (el camino que sanciona a una persona en la Comunidad): ni a su fusionada ni a sí misma, aunque la llame otro sitio.
       for (const [quien, id] of [['su fusionada', G], ['su propia cuenta', H]]) {
         const m = await D.tx(async (c) => { try { await AP.aplicarSancion(c, { userId: id, ciudad: 'hzl', kind: 'adv', motivo: 'Prueba equipo9b', staffId: H }); return 'se aplicó'; } catch (e) { return String(e.message); } });
         ok(m === 'No te sancionas a ti: esa cuenta es tuya o se juntó con la tuya. Lo decide otra persona del equipo.', `aplicarSancion no sanciona a ${quien}`);
       }
+      // 30 nov (revisión de Fable, I1) · Colas › Cambios sensibles y reclamos: ni aplicar ni rechazar lo de su persona.
+      const CAMBIO = 'Este cambio es sobre tu persona (tu cuenta o una que se juntó con la tuya): lo decide otra persona del equipo.';
+      ok((await ACO.decidirCambio(QC.borrar, false, 'Prueba equipo9b')).mensaje === CAMBIO && (await ACO.decidirCambio(QC.fusionar, false, 'Prueba equipo9b')).mensaje === CAMBIO
+        && (await ACO.decidirCambio(QC.hacia, true, 'Prueba equipo9b')).mensaje === CAMBIO && (await ACO.decidirCambio(QC.suyo, false, 'Prueba equipo9b')).mensaje === CAMBIO,
+        'Colas no decide un cambio sensible sobre su persona (borrar su cuenta, fusionar otra hacia la suya, transferir hacia ella o un negocio suyo; aplicar ni rechazar)');
+      const RECL = 'Este reclamo es tuyo, o el negocio es tuyo (tu cuenta o una que se juntó con la tuya): lo decide otra persona del equipo.';
+      ok((await ACO.decidirReclamo(QR.suyo, true, 'Prueba equipo9b')).mensaje === RECL && (await ACO.decidirReclamo(QR.deSuNegocio, false, 'Prueba equipo9b')).mensaje === RECL,
+        'Colas no decide un reclamo de su persona (el suyo, ni el de un negocio suyo)');
+      const TRF = 'El negocio es tuyo o el nuevo dueño eres tú (tu cuenta o una que se juntó con la tuya): la transferencia la pide otra persona del equipo.';
+      ok((await AN.pedirTransferencia(NV, `+1${await telDe(H)}`, 'Prueba equipo9b')).mensaje === TRF && (await AN.pedirTransferencia(NH, `+1${await telDe(V)}`, 'Prueba equipo9b')).mensaje === TRF,
+        'Negocios 360° no pide transferir hacia ella ni un negocio suyo');
+      // (revisión de Fable, I2) · La sanción de repartidor y el dinero.
+      const REPA = 'Esa cuenta de repartidor es tuya, o se juntó con la tuya: lo decide otra persona del equipo.';
+      ok((await ARP.dlvSancionar(H, 'aviso', '0', 'Prueba equipo9b', null)).mensaje === REPA && (await ARP.dlvLevantar(DSH, 'Prueba equipo9b')).mensaje === REPA,
+        'la sanción de repartidor de su persona: ni sancionarse ni levantarse la suspensión');
+      const DEV = 'Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.';
+      ok((await ATX.devolverTx(OPH, '5', 'Prueba equipo9b', crypto.randomUUID())).mensaje === DEV && (await ASO.sopDevolver(TKH, '5', crypto.randomUUID(), 'Te devolvemos lo de tu pedido', null)).mensaje === DEV,
+        'no se devuelve dinero a sí misma (Transacciones › Devolver y Soporte › Resolver y devolver)');
       // En inglés (cookie tl_lang=en).
       SESION.lang = 'en';
       ok((await AU.sancionar(G, 'adv', 'Prueba equipo9b')).mensaje === 'It’s your account, or one merged with yours: another team member does it.'
@@ -165,7 +211,11 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
       SESION.lang = 'es';
       const despues = await cuantas();
       ok(JSON.stringify(antes) === JSON.stringify(despues), `nada se guardó: ni sanciones, auditoría, puntos, monedas, notas, pedidos ni mensajes de Hilda (${JSON.stringify(despues)})`);
-      ok((await q1(`select status from appeals where id = $1::bigint`, [APG])).status === 'open' && (await q1(`select status from queue_items where id = $1::bigint`, [QRG])).status === 'open', 'la apelación y el reporte siguen abiertos para otra persona del equipo');
+      ok((await q1(`select status from appeals where id = $1::bigint`, [APG])).status === 'open' && (await q1(`select count(*)::int as n from queue_items where id = any($1::bigint[]) and status = 'open'`, [[QRG, QC.borrar, QC.fusionar, QC.hacia, QC.suyo, QR.suyo, QR.deSuNegocio]])).n === 7
+        && (await q1(`select lifted_at is null as v from driver_sanctions where id = $1::bigint`, [DSH])).v, 'la apelación, el reporte, los cambios, los reclamos y su suspensión de repartidor siguen como estaban, para otra persona del equipo');
+      // Control: un cambio sobre otra persona sí lo decide (lo rechaza; nada se aplica).
+      const rc = await ACO.decidirCambio(QC.control, false, 'Prueba equipo9b (control)');
+      ok(rc.ok, `control: Hilda rechaza el pedido de borrar la cuenta de Vero (${rc.mensaje})`);
       // Control: con otra persona sí se hace (y Karla sí decide el reporte sobre Gabi; se vuelve a abrir para la pantalla).
       const rv = await AG.usrAjustarPuntos(V, 'c', '1', 'Prueba equipo9b (control)');
       ok(rv.ok, `control: Hilda ajusta los puntos de Vero (${rv.mensaje})`);
@@ -244,6 +294,18 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
           ok(await contiene(p, 'Es un reporte sobre ti (tu cuenta o una que se juntó con la tuya): lo decide otra persona del equipo.') && !(await boton(p, 'Sancionar')) && !(await boton(p, 'Sin acción')),
             `${w} · Colas › el reporte sobre su fusionada: el candado y sin «Sin acción» ni «Sancionar»`);
           await p.screenshot({ path: `${OUT}eq9b-repusr-fusionada-${w}.png`, fullPage: true });
+          await p.goto(B + `/admin/colas?caso=${QC.borrar}`);
+          ok(await contiene(p, 'Este cambio es sobre tu persona (tu cuenta o una que se juntó con la tuya): lo decide otra persona del equipo.') && !(await boton(p, 'Aplicar cambio')) && !(await boton(p, 'Rechazar')),
+            `${w} · Colas › el pedido de borrar su cuenta: el candado y sin «Aplicar cambio» ni «Rechazar»`);
+          await p.screenshot({ path: `${OUT}eq9b-cambio-propio-${w}.png`, fullPage: true });
+          await p.goto(B + `/admin/colas?caso=${QR.deSuNegocio}`);
+          ok(await contiene(p, 'Este reclamo es tuyo, o el negocio es tuyo (tu cuenta o una que se juntó con la tuya): lo decide otra persona del equipo.') && !(await boton(p, 'Aplicar cambio')) && !(await boton(p, 'Rechazar')),
+            `${w} · Colas › el reclamo de su negocio: el candado y sin botones`);
+          await p.screenshot({ path: `${OUT}eq9b-reclamo-propio-${w}.png`, fullPage: true });
+          await p.goto(B + `/admin/repartidores/${H}`);
+          ok(await contiene(p, 'Esa cuenta de repartidor es tuya, o se juntó con la tuya: lo decide otra persona del equipo.') && !(await boton(p, 'Sancionar')) && !(await boton(p, 'Levantar')),
+            `${w} · el 360° de su cuenta de repartidor: el candado y sin «Sancionar» ni «Levantar»`);
+          await p.screenshot({ path: `${OUT}eq9b-repartidor-propio-${w}.png`, fullPage: true });
           await ctx.close();
         }
         // Control: Karla ve los botones en el reporte sobre Gabi (no es de su persona).
@@ -251,13 +313,21 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
         await entrar(p, await telDe(K));
         await p.goto(B + `/admin/colas?caso=${QRG}`);
         ok(await espera(() => boton(p, 'Sancionar')) && await boton(p, 'Sin acción') && !(await texto(p)).includes('Es un reporte sobre ti'), 'control: Karla ve «Sin acción» y «Sancionar» en el reporte sobre Gabi');
+        await p.goto(B + `/admin/colas?caso=${QR.suyo}`);
+        ok(await espera(() => boton(p, 'Rechazar')) && !(await texto(p)).includes('Este reclamo es tuyo'), 'control: Karla ve «Aplicar cambio» y «Rechazar» en el reclamo de Hilda (no es de su persona)');
         await ctx.close();
         ok(!errores.length, `sin errores en la página${errores.length ? `: ${errores.slice(0, 3).join(' | ')}` : ''}`);
       } finally { await br.close(); }
     }
   } finally {
     // Lo abierto de la prueba se cierra (nada se borra): la apelación, el reporte y el rol de las dos.
-    await q(`update queue_items set status = 'decided', decision = 'prueba', reason = 'equipo9b', decided_at = now() where id = any($1::bigint[]) and status = 'open'`, [[QAG, QRG, QAH]]).catch(() => undefined);
+    await q(`update queue_items set status = 'decided', decision = 'prueba', reason = 'equipo9b', decided_at = now() where id = any($1::bigint[]) and status = 'open'`,
+      [[QAG, QRG, QAH, ...Object.values(QC), ...Object.values(QR)]]).catch(() => undefined);
+    await q(`update sensitive_changes set status = 'rejected', decided_by = $1, decided_at = now(), decision_reason = 'equipo9b' where reason = $2 and status = 'pending'`, [K, `Prueba ${TAG}`]).catch(() => undefined);
+    await q(`update claims set status = 'rejected', decided_by = $1, decided_at = now(), reason = 'equipo9b' where business_id = any($2::text[]) and status = 'pending'`, [K, [NH, NV]]).catch(() => undefined);
+    await q(`update driver_sanctions set lifted_at = now(), lifted_by = $1, lift_reason = 'equipo9b' where id = $2::bigint and lifted_at is null`, [K, DSH]).catch(() => undefined);
+    await q(`update delivery_drivers set status = 'removed', removed_at = now(), removed_reason = 'equipo9b' where user_id = $1 and status <> 'removed'`, [H]).catch(() => undefined);
+    await q(`update support_cases set status = 'resolved', resolved_by = 'staff', resolved_at = now() where number = $1 and status <> 'resolved'`, [TKH]).catch(() => undefined);
     await q(`update staff_members set status = 'removed' where user_id = any($1::uuid[])`, [[H, K]]).catch(() => undefined);
     await q(`update sessions set signed_out_at = now() where user_id = any($1::uuid[]) and signed_out_at is null`, [[H, K]]).catch(() => undefined);
     await db.end().catch(() => undefined);

@@ -1,7 +1,7 @@
 # Super Admin: Colas · Super Admin: Queues
 
 _Pantallas: ADM-COLAS (`/admin/colas`, `/admin/colas?ajustes=1`), Sistema › Configuración › Colas. Teléfono y escritorio. Para el equipo de
-To'Latino. Versión: 21 nov 2026. Audiencia: equipo. Tema: equipo._
+To'Latino. Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
 - Todo lo que espera una decisión de una persona, la más vieja contra su plazo primero. Cada cola tiene su **plazo** (Configuración › Colas) y
@@ -30,6 +30,7 @@ To'Latino. Versión: 21 nov 2026. Audiencia: equipo. Tema: equipo._
 | Un caso tomado hace más del tiempo | Vuelve a «sin asignar» y queda en la auditoría. |
 | Quitas una cola a un rol | Esas personas dejan de verla la próxima vez que abren Colas. |
 | Cambias un plazo | La lista, los vencidos y la Analítica lo usan desde ese momento. |
+| Un cambio sensible o un reclamo sobre tu persona (borrar o fusionar tu cuenta o una que To'Latino juntó con la tuya, fusionar otra hacia la tuya, transferir un negocio tuyo o hacia ti, tu reclamo o el de un negocio tuyo) | Sale sin botones y con el candado: «Este cambio es sobre tu persona…» o «Este reclamo es tuyo, o el negocio es tuyo…». Ni aplicarlo ni rechazarlo: lo decide otra persona del equipo. |
 | Feriado del equipo | El plazo de los casos de Soporte que se abren no cuenta ese día. |
 | Hay más de 200 casos abiertos | Las cuentas son las de verdad y la lista pasa de 50 en 50 (1–50 · total). «Míos», «Sin asignar» y «Vencidos» filtran en la base. |
 | Ayuda con pedidos y citas: dos personas resuelven con monto el mismo caso a la vez | Sale **una sola devolución** (es la del caso, no la del toque): la otra persona ve «Este caso ya se decidió». El caso suma lo que de verdad volvió a la tarjeta. |
@@ -70,6 +71,7 @@ To'Latino. Versión: 21 nov 2026. Audiencia: equipo. Tema: equipo._
 | A batch with Support cases | Those are worked in Support: they stay out of the batch. |
 | A case taken longer than the time | It goes back to «unassigned» and is audited. |
 | You remove a queue from a role | Those people stop seeing it the next time they open Queues. |
+| A sensitive change or a claim about your own person (deleting or merging your account or one To'Latino merged into yours, merging another into yours, transferring a business of yours or to you, your claim or one on a business of yours) | It shows no buttons and a lock: «This change is about you…» or «This claim is yours, or the business is yours…». You neither apply nor reject it: another team member decides. |
 | You change a deadline | The list, overdue cases and Analytics use it from then on. |
 | Team holiday | Support cases opened do not count that day. |
 | More than 200 open cases | The counts are the real ones and the list goes 50 at a time (1–50 · total). «Mine», «Unassigned» and «Overdue» filter in the database. |

@@ -5,7 +5,7 @@ del caso con `?caso=TK-…`), Colas › «Soporte · casos», Usuarios 360° ›
 Permisos (sección «Soporte»): ver; editar = responder, notas, tomar, resolver, unir, ligar, reabrir, pasar a Finanzas y devolver con tope;
 aprobar = macros y ocultar un mensaje; «Transacciones › aprobar» devuelve sin tope del rol. El copiloto de El Compa («Sugerir respuesta con El
 Compa») sale a quien puede responder (editar) y en Colas › Ayuda con pedidos y citas a quien resuelve (Colas › aprobar). Escritorio y teléfono.
-Versión: 21 nov 2026.
+Versión: 30 nov 2026.
 Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
@@ -29,7 +29,9 @@ Audiencia: equipo. Tema: equipo._
 3. **Resolver** con el mensaje para la persona; después ella dice si se resolvió (si dice que no en 7 días, vuelve a la cola).
 4. **Resolver y devolver:** el monto y el mensaje. Se devuelve a la tarjeta lo pagado por la operación del caso. Soporte devuelve hasta **$50
    por caso** (Configuración › Soporte, suma lo ya devuelto); más, **Pasar a Finanzas** o un Admin (hasta lo cobrado). La base revisa el tope
-   de tu rol al decidir; tocar dos veces devuelve una sola vez.
+   de tu rol al decidir; tocar dos veces devuelve una sola vez. Un caso tuyo (o de una cuenta que To'Latino juntó con la tuya) no te lo devuelves:
+   «Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.» (lo mismo en Transacciones ›
+   Devolver).
 5. **Ligar a una operación** (1234, C-…, H-…) de esa persona o de su negocio; **Unir a otro caso** (mismo dueño); **Reabrir** un resuelto;
    **Ocultar un mensaje** que trae datos que no se guardan.
 6. **Macros:** nueva, editar, apagar o encender (con motivo; queda en la auditoría). Solo texto: sin etiquetas y sin otra llave que {nombre}.
@@ -104,7 +106,9 @@ devuelve a su tarjeta hasta lo cobrado (con el permiso de dinero). Una reposici�
 3. **Resolve** with the message for the person; afterwards they say whether it was solved (if they say no within 7 days, it goes back to the queue).
 4. **Resolve and refund:** the amount and the message. What was paid for the case's operation is refunded to the card. Support refunds up to **$50
    per case** (Configuration › Support, counting what was already refunded); more than that, **Escalate to Finance** or an Admin (up to what was
-   charged). The database checks your role's cap when deciding; tapping twice refunds only once.
+   charged). The database checks your role's cap when deciding; tapping twice refunds only once. You don't refund your own case (or one from an
+   account To'Latino merged into yours): «That money goes to your account, or one merged with yours: another team member makes the refund.» (the same
+   in Transactions › Refund).
 5. **Link to an operation** (1234, C-…, H-…) of that person or their business; **Merge into another case** (same owner); **Reopen** a resolved
    one; **Hide a message** that carries data that is not kept.
 6. **Macros:** new, edit, turn off or on (with a reason; it goes in the audit log). Text only: no tags and no key other than {name}.

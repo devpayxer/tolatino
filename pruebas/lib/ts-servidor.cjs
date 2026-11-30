@@ -36,6 +36,11 @@ function cargar(rel, stubs = {}) {
     if (/(^|\/)dinero-comun$/.test(m)) return cargar('apps/web/lib/dinero-comun.ts');
     // 29 nov · Las llaves hacia la base sin perder el índice (lib/llave-sql.ts: uuidONulo, enteroONulo) no tienen importaciones: se carga la real.
     if (/(^|\/)llave-sql$/.test(m)) return cargar('apps/web/lib/llave-sql.ts');
+    // 30 nov (0258) · «Su propia persona» (lib/su-persona.ts: solo llave-sql) y la fábrica de los textos ES/EN (lib/dos-idiomas.ts: sin importaciones):
+    // se cargan las reales. El idioma del Super Admin (lib/idioma.ts) lee la cookie de la petición: fuera de una, español (lo que dice dosIdiomas).
+    if (/(^|\/)su-persona$/.test(m)) return cargar('apps/web/lib/su-persona.ts');
+    if (/(^|\/)dos-idiomas$/.test(m)) return cargar('apps/web/lib/dos-idiomas.ts');
+    if (/(^|\/)idioma$/.test(m)) return { idioma: async () => 'es' };
     // 23 nov · El lector de las llaves de proveedores (lib/llaves-proveedores.ts: el entorno y, si no, el llavero de la base). Sin base, su doble lee
     // SOLO el entorno, que es lo que manda también en el servidor; quien quiera otra cosa lo pasa en stubs.
     if (/(^|\/)llaves-proveedores$/.test(m)) return DOBLE_LLAVES;
@@ -72,6 +77,8 @@ function cargarApp(rel, stubs = {}, o = {}) {
     const req = (m) => {
       if (m in stubs) return stubs[m];
       if (m === 'server-only') return {};
+      // 30 nov · Un JSON del repo (apps/mobile/apps.json, que lee lib/app-nativa-comun.ts por la cadena admin → cuenta): se lee tal cual (del commit, con `ref`).
+      if (m.startsWith('.') && m.endsWith('.json')) { const x = path.posix.normalize(path.posix.join(path.posix.dirname(r), m)); return x in stubs ? stubs[x] : JSON.parse(leer(x)); }
       if (m.startsWith('@/') || m.startsWith('.')) { const x = resolver(r, m); return x in stubs ? stubs[x] : uno(x); }
       return require(require.resolve(m, { paths: [WEB] }));
     };

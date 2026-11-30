@@ -1,7 +1,7 @@
 # Super Admin: Repartidores · Super Admin: Drivers
 
 _Pantallas: ADM-DLV (`/admin/repartidores`, `/admin/repartidores/{persona}`), Colas › «Incidencias de entrega». Teléfono y escritorio. Para el
-equipo de To'Latino. Versión: 17 nov 2026. Audiencia: equipo. Tema: equipo._
+equipo de To'Latino. Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
 - **La lista:** cada persona que reparte para un negocio (por persona: una puede repartir para varios), con sus equipos, ciudad, entregas y
@@ -26,6 +26,7 @@ equipo de To'Latino. Versión: 17 nov 2026. Audiencia: equipo. Tema: equipo._
 | Tu rol es Soporte | Ves y resuelves incidencias; no sancionas. |
 | Tu rol es Moderador | Ves y sancionas (sin banear). |
 | Banear | Solo un Admin. Levantar un baneo lo hace otra persona (no quien lo puso). Para volver a repartir, el negocio lo invita de nuevo. |
+| Tu propia cuenta de repartidor (o una que To'Latino juntó con la tuya) | Su 360° dice «Esa cuenta de repartidor es tuya, o se juntó con la tuya: lo decide otra persona del equipo.» y no ofrece sancionar ni levantar. |
 | Suspender a quien está en una entrega | Puede terminarla; no recibe nuevas. |
 | Ver la foto de una entrega | Se abre en su ruta privada y queda en la auditoría. |
 | Una persona de otra ciudad | Si tu rol tiene ciudades, no la ves. |
@@ -64,6 +65,7 @@ Las entregas de los **envíos del mercado** (M-…) salen igual en Repartidores 
 | Your role is Support | You see and resolve incidents; you do not sanction. |
 | Your role is Moderator | You see and sanction (no bans). |
 | Ban | Only an Admin. Lifting a ban is done by someone else (not who placed it). To deliver again, the business invites them again. |
+| Your own driver account (or one To'Latino merged into yours) | Its 360° says «That driver account is yours, or was merged with yours: another team member decides it.» and offers no sanction or lift. |
 | Suspending someone mid-delivery | They can finish it; they get no new ones. |
 | Seeing a delivery photo | It opens on its private route and is audited. |
 | A person in another city | If your role has cities, you do not see them. |

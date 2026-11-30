@@ -61,8 +61,10 @@ equipo). Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
 
 Nadie del equipo hace nada aquí sobre su propia persona: su cuenta, una cuenta que To'Latino juntó con la suya (también en cadena) o la cuenta en
 que terminó la suya. En esas no sale ninguna acción y arriba dice «Es tu cuenta, o una que se juntó con la tuya: desde aquí no cambias nada de ella.
-Lo hace otra persona del equipo; lo tuyo, en Mi cuenta.»; si se intenta igual, el servidor lo rechaza con ese mensaje y no se guarda nada. Pedir
-una fusión hacia tu propia cuenta tampoco se puede. A alguien del equipo de To'Latino primero se le quita el rol (Sistema › Equipo). Toda acción pide motivo y queda en la auditoría. Nada se borra: estados.
+Lo hace otra persona del equipo; lo tuyo, en Mi cuenta.». Si se intenta igual (con la pantalla vieja abierta, por ejemplo), el servidor lo rechaza con
+«Es tu cuenta, o una que se juntó con la tuya: lo hace otra persona del equipo.» y no se guarda nada. Los ajustes de puntos, monedas y rango dicen
+«Nadie ajusta sus propios puntos (ni los de una cuenta que se juntó con la suya).» (o sus monedas, o su rango). Pedir una fusión hacia tu propia cuenta
+tampoco se puede: «Ese teléfono es de tu cuenta, o de una que se juntó con la tuya: lo pide otra persona del equipo.» A alguien del equipo de To'Latino primero se le quita el rol (Sistema › Equipo). Toda acción pide motivo y queda en la auditoría. Nada se borra: estados.
 
 ## Preguntas frecuentes
 **¿Le llega un SMS cuando lo sancionan?** No: los avisos de moderación no salen por SMS. Lo ve en la campana y en Mi cuenta ›
@@ -174,8 +176,10 @@ Solo lectura ve las cifras. Si el texto ya se borró por la retención, la fila 
 
 No team member does anything here to their own person: their account, an account To'Latino merged into theirs (also in a chain) or the account
 theirs ended up in. Those show no actions, and at the top it says «It’s your account, or one merged with yours: you can’t change anything on it from
-here. Another team member does it; your own, in My account.»; if someone tries anyway, the server rejects it with that message and nothing is saved.
-Requesting a merge into your own account isn't possible either. A To'Latino team member first has the role removed (System › Team). Every action asks for a reason and
+here. Another team member does it; your own, in My account.». If someone tries anyway (with an old screen open, for example), the server rejects it
+with «It’s your account, or one merged with yours: another team member does it.» and nothing is saved. Points, coins and rank adjustments say «Nobody
+adjusts their own points (or those of an account merged with theirs).» (or coins, or rank). Requesting a merge into your own account isn't possible
+either: «That phone belongs to your account, or one merged with yours: another team member requests it.» A To'Latino team member first has the role removed (System › Team). Every action asks for a reason and
 is logged in the audit. Nothing is deleted: statuses.
 
 ### FAQ

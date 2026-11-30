@@ -48,8 +48,8 @@ export const textoSiNoAplica = (e: unknown): string => { if (e instanceof Sancio
    ve la sanción (cuenta_estado) y no fusiona. A una cuenta fusionada no se le aplica nada (no entra; lo suyo ya pasó a la que quedó: la sanción
    quedaría muda): lanza SancionNoAplica con la cuenta que quedó (siguiendo la cadena de fusiones), para sancionar esa.
    30 nov (0258 · LAUNCH 9b «Fusión 0256: lo que queda», (1)) · Ni a su propia persona: la cuenta de quien sanciona, sus fusionadas en cadena y la
-   cuenta en que terminó (cuenta_que_queda de las dos es la misma). Es el único camino que sanciona a una persona (las sanciones no tienen disparador):
-   cada lugar que sanciona lo dice antes, y esto lo vuelve a exigir, antes que el aviso de la cuenta fusionada (que mandaría a sancionar la que quedó:
+   cuenta en que terminó (cuenta_que_queda de las dos es la misma). Es el camino que sanciona a una persona en la Comunidad (las sanciones no tienen
+   disparador; las de un repartidor van por lib/repartidor-admin.ts, con la misma regla): cada lugar que sanciona lo dice antes, y esto lo vuelve a exigir, antes que el aviso de la cuenta fusionada (que mandaría a sancionar la que quedó:
    la suya). `E2`: el texto en el idioma de quien sanciona (lo pone la acción del Super Admin). Guardián equipoNoActuaSobreSuPersona. */
 export async function aplicarSancion(c: Q, s: { userId: string; ciudad: string | null; kind: Sancion; motivo: string; staffId: string; ref?: [string, string] | null; E2?: (a: string, b: string) => string }) {
   const u = (await c.query<{ status: string; hacia: string | null; suya: boolean | null }>(

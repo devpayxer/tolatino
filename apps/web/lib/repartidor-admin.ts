@@ -3,6 +3,7 @@ import { auditar, type Staff } from "./admin";
 import { db, tx } from "./db";
 import { KIND_REPARTO } from "./reparto-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
+import { esSuPersona } from "./su-persona";
 
 /* 9n · Super Admin › Repartidores (ADM-DLV; apps-delivery-checkin.md §1.5): la lista de las personas que reparten para un negocio (por
    persona, no por equipo: una puede repartir para varios), su 360° (equipos, entregas, pruebas, incidencias, sanciones), las incidencias
@@ -93,6 +94,8 @@ export type Rep360 = {
   entregas: { numero: string; negocio: string; estado: string; at: string; prueba: string | null; foto: string | null; efectivo: number | null }[];
   incid: Incidencia[];
   sanciones: { id: string; kind: string; until: string | null; reason: string; at: string; por: string | null; lifted: string | null; liftReason: string | null; vigente: boolean }[];
+  /* 30 nov (0258 · revisión de Fable, I2) · Es su propia persona (su cuenta, una fusionada o la cuenta en que terminó): ni sancionar ni levantar desde aquí. */
+  suya: boolean;
 };
 export async function rep360(s: Staff, uid: string): Promise<Rep360 | null> {
   if (!UUIDRE.test(uid)) return null;
@@ -123,7 +126,7 @@ export async function rep360(s: Staff, uid: string): Promise<Rep360 | null> {
         s.lifted_at is null and s.kind <> 'aviso' and (s.until is null or s.until > now()) as vigente
         from driver_sanctions s left join users p on p.id = s.by_user where s.user_id = $1 order by s.at desc`, [uid]),
   ]);
-  return { ...u, equipos: eq.rows, kpi: k.rows[0]!, entregas: en.rows, incid: inc.rows, sanciones: sa.rows };
+  return { ...u, equipos: eq.rows, kpi: k.rows[0]!, entregas: en.rows, incid: inc.rows, sanciones: sa.rows, suya: await esSuPersona(db(), s.id, u.id) };
 }
 
 /* ── Acciones (las llama app/admin/acciones-repartidores.ts después de revisar el permiso) ── */
@@ -171,7 +174,11 @@ export async function abrirIncidencia(s: Staff, uid: string, numero: string, not
 }
 
 const QUE = (es: unknown): Record<string, string> => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return { aviso: E2("Te dejamos un aviso", "We left you a warning"), suspension: E2("Suspendimos tu cuenta de repartidor", "We suspended your driver account"), baneo: E2("Tu cuenta ya no puede repartir en To'Latino", "Your account can no longer deliver on To'Latino") }; };
-export async function sancionar(s: Staff, uid: string, kind: string, dias: number, motivo: string, incidente: string | null): Promise<ResD> {
+/* 30 nov (0258 · LAUNCH 9b «Fusión 0258: lo que queda», revisión de Fable, I2) · Sancionar y levantar la sanción de un repartidor (driver_sanctions, aparte
+   de las sanciones de la Comunidad) tampoco sobre su propia persona: alguien del equipo que también reparte no se levanta su suspensión ni se sanciona (su
+   cuenta, una fusionada o la cuenta en que terminó). `E2`: el texto en el idioma de quien usa el Super Admin (lo pone la acción). Guardián
+   equipoNoActuaSobreSuPersona. */
+export async function sancionar(s: Staff, uid: string, kind: string, dias: number, motivo: string, incidente: string | null, E2: (a: string, b: string) => string = (a) => a): Promise<ResD> {
   const m = motivoOk(motivo);
   if (!UUIDRE.test(uid) || !["aviso", "suspension", "baneo"].includes(kind)) return { ok: false, mensaje: "Elige la sanción." };
   if (m.length < 3) return { ok: false, mensaje: "Escribe el motivo: lo ve la persona." };
@@ -181,6 +188,7 @@ export async function sancionar(s: Staff, uid: string, kind: string, dias: numbe
   const city = await ciudadDe(uid);
   if (!city || !enSusCiudades(s, city)) return { ok: false, mensaje: "Ese repartidor no está en tus ciudades." };
   const r = await tx(async (c): Promise<ResD & { quitados?: { biz: string; numero: string }[] }> => {
+    if (await esSuPersona(c, s.id, uid)) return { ok: false, mensaje: E2("Esa cuenta de repartidor es tuya, o se juntó con la tuya: lo decide otra persona del equipo.", "That driver account is yours, or was merged with yours: another team member decides it.") };
     await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`dlv-sancion:${uid}`]);
     if (kind !== "aviso" && (await c.query(`select repartidor_sancionado($1::uuid) as k`, [uid])).rows[0]?.k === (kind === "baneo" ? "baneo" : "suspension")) return { ok: false, mensaje: "Ya tiene esa sanción vigente." };
     const inc = incidente && /^\d{1,18}$/.test(incidente) ? incidente : null;
@@ -211,13 +219,14 @@ export async function sancionar(s: Staff, uid: string, kind: string, dias: numbe
   return r.ok ? { ok: true, mensaje: r.mensaje } : r;
 }
 
-export async function levantarSancion(s: Staff, id: string, motivo: string): Promise<ResD> {
+export async function levantarSancion(s: Staff, id: string, motivo: string, E2: (a: string, b: string) => string = (a) => a): Promise<ResD> {
   const m = motivoOk(motivo);
   if (!/^\d{1,18}$/.test(id)) return { ok: false, mensaje: "Esa sanción no existe." };
   if (m.length < 3) return { ok: false, mensaje: "Escribe el motivo." };
   const r = await tx(async (c): Promise<ResD & { uid?: string }> => {
     const x = (await c.query<{ uid: string; kind: string; city: string | null; lifted: boolean; by: string }>(`select user_id::text as uid, kind, city_id as city, lifted_at is not null as lifted, by_user::text as by from driver_sanctions where id = $1::bigint for update`, [id])).rows[0];
     if (!x || !enSusCiudades(s, x.city)) return { ok: false, mensaje: "Esa sanción no existe." };
+    if (await esSuPersona(c, s.id, x.uid)) return { ok: false, mensaje: E2("Esa cuenta de repartidor es tuya, o se juntó con la tuya: lo decide otra persona del equipo.", "That driver account is yours, or was merged with yours: another team member decides it.") };
     if (x.lifted) return { ok: false, mensaje: "Ya estaba levantada." };
     if (x.kind === "baneo" && s.role !== "admin") return { ok: false, mensaje: "Solo un Admin levanta un baneo." };
     if (x.kind === "baneo" && x.by === s.id) return { ok: false, mensaje: "Otra persona del equipo levanta un baneo (no quien lo puso)." };

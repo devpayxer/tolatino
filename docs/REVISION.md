@@ -6808,3 +6808,18 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 - **Puntos: dos «Me sirvió» cambiados a la vez ya no chocan (30 nov, hecho por Opus):** nada que ver en pantalla. Si en una pregunta la mejor respuesta
   pasaba de Ana a Beto y, en el mismo instante, en otra pasaba de Beto a Ana, la base cortaba uno de los dos con un error (la persona veía un error y tenía
   que volver a tocar). Ahora se esperan uno al otro y los dos se guardan. Probado con dos conexiones a la vez (con lo de antes, uno de los dos caía).
+- **DECISIÓN TOMADA (la puedes cambiar) · Lo mismo en Cambios sensibles, reclamos, repartidores y devoluciones: nadie del equipo decide sobre su propia
+  persona (30 nov, hecho por Opus, después de la revisión de Fable):** quedaban sitios de la misma familia. En Colas, alguien del equipo podía rechazar el
+  pedido de borrar o fusionar su propia cuenta, aprobar la transferencia de un negocio hacia sí o decidir su propio reclamo (o el de un negocio suyo) y
+  quedarse de dueño; en Repartidores, levantarse su propia suspensión de repartidor; y devolverse dinero de un pedido o un caso de Soporte suyo. Elegí
+  cerrarlo igual que lo demás: lo de tu persona (tu cuenta, una que To'Latino juntó con la tuya o la cuenta en que terminó la tuya) lo decide otra
+  persona del equipo. Cada sitio lo dice: «Este cambio es sobre tu persona…», «Este reclamo es tuyo, o el negocio es tuyo…», «Esa cuenta de repartidor
+  es tuya…» y «Ese dinero es para tu cuenta…: la devolución la hace otra persona del equipo.» (ES/EN), y la pantalla no ofrece los botones. Pedir la
+  transferencia de un negocio tuyo, o hacia ti, tampoco. **La alternativa:** dejar que cada uno decida lo suyo con el motivo en la auditoría. **Qué
+  mirar (teléfono y computadora):** las capturas eq9b-cambio-propio, eq9b-reclamo-propio y eq9b-repartidor-propio, en 390 y 1360. Ayuda al día (ES/EN):
+  admin-colas, admin-repartidores, admin-soporte, admin-usuarios y admin-confianza-y-seguridad.
+- **Decide tú:**
+  1. *Moderar lo tuyo:* hoy alguien del equipo puede decidir el reporte de una publicación, una foto, una reseña o un mensaje SUYO (ocultarlo o dejarlo),
+     y fijar o mover lo suyo en Contenido. No tenía regla antes ni la puse ahora, porque es otra cosa: no es la cuenta de la persona sino lo que publicó.
+     Si quieres que también lo decida otra persona del equipo, dilo y lo cierro igual (son unos 12 sitios). Lo que sí está cerrado: si al ocultarlo
+     pide una sanción para sí, no se aplica nada.

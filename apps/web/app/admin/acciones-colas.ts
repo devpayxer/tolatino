@@ -10,6 +10,9 @@ import type { Cola } from "@/lib/colas";
 import { db, tx } from "@/lib/db";
 import { avisar, avisarNegocio } from "@/lib/avisos";
 import { uuidONulo } from "@/lib/llave-sql";
+import { esSuPersona } from "@/lib/su-persona";
+import { idioma } from "@/lib/idioma";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 
 export type ResAdm = { ok: true; mensaje?: string; caso?: string } | { ok: false; mensaje: string };
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
@@ -401,6 +404,7 @@ export async function decidirReclamo(id: string, aprobar: boolean, motivo: strin
   if (!s) return no("Tu rol solo puede ver esta cola.");
   const m = motivoOk(motivo);
   if (!m) return no("Escribe el motivo.");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
@@ -409,6 +413,9 @@ export async function decidirReclamo(id: string, aprobar: boolean, motivo: strin
       `select id, user_id, status, role, owner_notified_at from claims where id = $1 for update`, [q.subject_id])).rows[0];
     if (!cl || cl.status !== "pending") return "Este reclamo ya se decidió.";
     const b = (await c.query<{ owner: string | null; status: string; name: string }>(`select owner_user_id as owner, status, name from businesses where id = $1 for update`, [q.business_id])).rows[0];
+    // 30 nov (0258 · LAUNCH 9b «Fusión 0258: lo que queda», revisión de Fable, I1) · Ni su propio reclamo ni el de un negocio suyo (quien reclama o el dueño
+    // de hoy es de su persona: su cuenta, sus fusionadas en cadena o la cuenta en que terminó): ni aplicarlo ni rechazarlo. Guardián equipoNoActuaSobreSuPersona.
+    if (await esSuPersona(c, s.id, cl.user_id, b?.owner)) return E2("Este reclamo es tuyo, o el negocio es tuyo (tu cuenta o una que se juntó con la tuya): lo decide otra persona del equipo.", "This claim is yours, or the business is yours (your account or one merged with yours): another team member decides it.");
     if (!b || b.status !== "active") return "El negocio ya no está activo.";
     if (aprobar && b.owner && b.owner !== cl.user_id) {
       if (s.role !== "admin") return "Este negocio ya tiene dueño: solo un Admin aprueba el cambio.";
@@ -441,14 +448,22 @@ export async function decidirCambio(id: string, aprobar: boolean, motivo: string
   if (!s) return no("Tu rol solo puede ver esta cola.");
   const m = motivoOk(motivo);
   if (!m) return no("Escribe el motivo.");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   let avisosNeg: Array<import("@/lib/negocio-cambios").Aviso> = [], negocioCambiado: string | null = null, rangoDe: string | null = null, rangoFusionada: string | null = null;
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
     if (q.queue !== "cambio" || q.subject_kind !== "sensitive_change") return "Ese caso no es de esta cola.";
-    const sc = (await c.query<{ id: string; type: string; status: string; target_id: string; requested_by: string }>(
-      `select id, type, status, target_id, requested_by from sensitive_changes where id = $1 for update`, [q.subject_id])).rows[0];
+    const sc = (await c.query<{ id: string; type: string; status: string; target_id: string; requested_by: string; personas: string[] }>(
+      `select id, type, status, target_id, requested_by,
+              case when target_kind = 'user' then array[target_id, payload->>'into']
+                   when type = 'transferOwner' then array[payload->>'to', (select b.owner_user_id::text from businesses b where b.id = target_id)] else '{}'::text[] end as personas
+         from sensitive_changes where id = $1 for update`, [q.subject_id])).rows[0];
     if (!sc || sc.status !== "pending") return "Este cambio ya se decidió.";
+    // 30 nov (0258 · LAUNCH 9b «Fusión 0258: lo que queda», revisión de Fable, I1) · Un cambio sobre su propia persona (borrar o fusionar su cuenta o
+    // fusionar otra hacia la suya; transferir un negocio suyo o hacia ella): ni aplicarlo ni rechazarlo. Antes, aplicarlo lo frenaban «es del equipo» y
+    // fusionar(); rechazarlo, nada. Guardián equipoNoActuaSobreSuPersona.
+    if (await esSuPersona(c, s.id, ...sc.personas)) return E2("Este cambio es sobre tu persona (tu cuenta o una que se juntó con la tuya): lo decide otra persona del equipo.", "This change is about you (your account or one merged with yours): another team member decides it.");
     if (sc.requested_by === s.id) return "Lo pediste tú: lo aplica otra persona del equipo.";
     if (!["deleteUser", "mergeUser", "mergeBiz", "changeCategory", "transferOwner"].includes(sc.type)) return "Este cambio todavía no se puede aplicar.";
     // 9n-8 · Los cambios de un NEGOCIO (fusionar, categoría, dueño): lo que pasa al aplicarlos vive en lib/negocio-cambios.ts. Quitarle el negocio a
@@ -663,6 +678,7 @@ export async function decidirRep(id: string, accion: "mantener" | "ocultar", mot
   const sk = accion === "ocultar" && sancion ? (SANC_CONTENIDO as readonly string[]).includes(sancion) ? sancion as typeof SANC_CONTENIDO[number] : null : null;
   if (sancion && !sk) return no("Esa sanción no existe.");
   let sid: string | null = null, autor: string | null = null;
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b); // 30 nov (0258) · el texto de aplicarSancion, en su idioma
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
@@ -678,7 +694,7 @@ export async function decidirRep(id: string, accion: "mantener" | "ocultar", mot
         const yaStaff = (await c.query(`select 1 from staff_members where user_id = $1 and status = 'active'`, [rv.user_id])).rowCount;
         if (yaStaff) return "El autor es del equipo de To’Latino: sanciónalo desde Sistema › Equipo.";
         // 5d · La sanción con su referencia (la reseña); el aviso con «Apelar» sale después de guardar.
-        sid = await (await import("@/lib/apelaciones")).aplicarSancion(c, { userId: rv.user_id, ciudad: rv.city_id, kind: sk, motivo: m, staffId: s.id, ref: ["review", rv.id] });
+        sid = await (await import("@/lib/apelaciones")).aplicarSancion(c, { userId: rv.user_id, ciudad: rv.city_id, kind: sk, motivo: m, staffId: s.id, ref: ["review", rv.id], E2 });
         autor = rv.user_id;
         await auditar(c, { actor: s.id, action: "usuario.sancionar", targetKind: "user", targetId: rv.user_id, city: rv.city_id, before: null, after: { sancion: SANCIONES[sk].es, por: "reseña" }, reason: m });
       }

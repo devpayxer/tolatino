@@ -22,6 +22,7 @@ const ISO = (x: string) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH2
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const limpio = (t: unknown, max: number) => String(t ?? "").replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, max);
 import { usd as __usd_money } from "./dinero-comun";
+import { esSuPersona } from "./su-persona";
 export const money = __usd_money;
 const CIUDAD = (p: string) => `(cardinality(${p}::text[]) = 0 or c.city_id = any(${p}::text[]))`;
 const puedeVer = (s: Staff) => s.puede("sop", "ver");
@@ -288,7 +289,10 @@ export async function resolver(s: Staff, numero: string, texto: string, borrador
    cierre de la devolución cierra también el caso, una vez y en su transacción (lib/cobros: cerrarDelCaso): la fila hecha, «Te devolvimos», lo
    devuelto sumado y el caso resuelto, la cierre esta acción (con la respuesta, alCerrar) o el barrido (si quedó en camino: con la respuesta que
    quedó guardada como nota interna). Un «no» de Stripe deja la fila fallida en la misma transacción que la devolución. */
-export async function resolverYDevolver(s: Staff, numero: string, monto: string, clave: string, texto: string, borrador?: string | null): Promise<ResE> {
+/* 30 nov (0258 · LAUNCH 9b «Fusión 0258: lo que queda», revisión de Fable, I2) · Nadie del equipo se devuelve dinero a sí mismo: el caso de su propia persona
+   (su cuenta, una fusionada o la cuenta en que terminó) lo devuelve otra persona del equipo (DECISIÓN TOMADA en REVISION), antes de anotar nada. `E2`: el
+   texto en el idioma de quien usa el Super Admin (lo pone la acción). Guardián equipoNoActuaSobreSuPersona. */
+export async function resolverYDevolver(s: Staff, numero: string, monto: string, clave: string, texto: string, borrador?: string | null, E2: (a: string, b: string) => string = (a) => a): Promise<ResE> {
   if (!puedeDevolverRol(s)) return no("Tu rol no devuelve dinero.");
   if (!UUID.test(String(clave ?? ""))) return no("Prueba de nuevo.");
   const crudo = limpio(texto, 2000);
@@ -310,6 +314,7 @@ export async function resolverYDevolver(s: Staff, numero: string, monto: string,
     const ins = await tx(async (c): Promise<string | { id: string; pid: string; amount: number; rf: string }> => {
       const k = await abrir(c, s, numero);
       if (typeof k === "string") return k;
+      if (await esSuPersona(c, s.id, k.user_id)) return E2("Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.", "That money goes to your account, or one merged with yours: another team member makes the refund.");
       if (cerrado(k)) return cerrado(k)!;
       let r = previa ? { id: previa.id, pid: previa.pid, amount: previa.amount } : null;
       if (!r) {
