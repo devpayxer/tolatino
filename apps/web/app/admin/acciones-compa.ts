@@ -11,6 +11,9 @@ import { db } from "@/lib/db";
 import { apagarEnHilo, cambiarInterruptor, levantarPausa, NIVELES, pausaAuto, pausarEn } from "@/lib/compa/interruptores";
 import type { Uso } from "@/lib/compa/modelo";
 import type { ResAdm } from "./acciones-colas";
+import { esSuNegocio } from "@/lib/su-persona";
+import { idioma } from "@/lib/idioma";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 
 const SIN: ResAdm = { ok: false, mensaje: "Tu rol no cambia los interruptores ni el tope de El Compa." };
 const res = (r: { ok: boolean; msg: string }): ResAdm => (r.ok ? { ok: true, mensaje: r.msg } : { ok: false, mensaje: r.msg });
@@ -44,6 +47,9 @@ export async function compaAutoNegocio(negocio: string, apagar: boolean, motivo:
   const id = String(negocio ?? "").trim().slice(0, 80);
   const b = (await db().query<{ name: string }>(`select name from businesses where id = $1`, [id])).rows[0];
   if (!b) return { ok: false, mensaje: "Ese negocio no existe." };
+  // 30 nov (0260) · Ni apagar ni volver a permitir las respuestas automáticas de su propio negocio. Guardián equipoNoActuaSobreSuNegocio.
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  if (await esSuNegocio(db(), s.id, id)) return { ok: false, mensaje: E2("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") };
   if (apagar) {
     const r = await pausarEn(s, { scope: "business", donde: id, uso: "auto_reply" }, String(motivo ?? ""));
     if (!r.ok) return res(r);

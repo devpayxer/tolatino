@@ -153,6 +153,9 @@ export function N360({ n, tab, din, oper, operK = "all", evts = null, sop, cpa, 
         { l: E2("Panel del dueño", "Owner’s dashboard"), icon: "store", onClick: () => window.open(`/panel/${n.id}?equipo=1`, "_blank") }] : [] },
   ];
   const notasEstado: ReactNode[] = [];
+  // 30 nov (0260 · LAUNCH 9b «Fusión 0258: lo que queda», (3)) · Su propio negocio: sin ninguna acción (n.puede, din.puede, evts.puede y El Compa en falso)
+  // y lo dice arriba, en cada pestaña. Guardián equipoNoActuaSobreSuNegocio.
+  if (n.suyo) notasEstado.push(<A.AdminNote key="suyo" tone="info" icon="lock">{E2("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): desde aquí no cambias nada de él. Lo hace otra persona del equipo; lo tuyo, en tu panel.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): you can’t change anything on it from here. Another team member does it; your own, in your dashboard.")}</A.AdminNote>);
   if (malo) notasEstado.push(<A.AdminNote key="e" tone="bad" icon="ban" cta={P.retirar ? E2("Restaurar", "Restore") : undefined} onCta={() => setConf({ titulo: E2("¿Por qué se restaura?", "Why is it being restored?"), nota: "interna", hacer: (m) => restaurar(n.id, m) })}>
     {E2(`${n.estado === "cerrado" ? "Cerrado" : n.estado === "susp" ? "Suspendido" : "Oculto"}: ${n.status_reason ?? "sin motivo"} · No sale en búsquedas ni en la categoría; el dueño ve el motivo en su panel.`,
       `${n.estado === "cerrado" ? "Closed" : n.estado === "susp" ? "Suspended" : "Hidden"}: ${n.status_reason ?? "no reason"} · It doesn’t show in search or in the category; the owner sees the reason in their dashboard.`)}</A.AdminNote>);

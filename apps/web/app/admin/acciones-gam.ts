@@ -13,7 +13,7 @@ import { cerrarMes, excluir } from "@/lib/tabla";
 import type { ResAdm } from "./acciones-colas";
 import { COSTO_MAX, COSTO_MIN } from "@/lib/monedas-comun";
 import { COND_DIAS, COND_EDITABLE, COND_N_MAX, MIN_PUNTOS_MAX, reqDeCond, type CondRango } from "@/lib/puntos-comun";
-import { esSuPersona } from "@/lib/su-persona";
+import { esSuNegocio, esSuPersona } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
@@ -258,10 +258,13 @@ export async function gamCuponAprobar(id: string, costo: string, motivo: string)
   const m = motivoOk(motivo), v = costoOk(costo);
   if (!v) return no(`El costo va de ${COSTO_MIN} a ${COSTO_MAX.toLocaleString("en-US")} monedas.`);
   if (!m) return no("Escribe el motivo.");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const r = await tx(async (c) => {
     const x = await cupon(c, id);
     if (!x) return "Ese cupón no existe.";
     if (!enSusCiudades(s, x.city)) return "Esa ciudad no es tuya.";
+    // 30 nov (0260) · Ni el cupón de su propio negocio (aprobarlo, su costo, pausarlo, activarlo o rechazarlo). Guardián equipoNoActuaSobreSuNegocio.
+    if (await esSuNegocio(c, s.id, x.bid)) return E2("Este cupón es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "This coupon is from a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
     if (x.status !== "pending") return "Ese cupón ya no está por aprobar.";
     await c.query(`update coupons set status = 'live', cost_coins = $2, approved_by = $3, approved_at = now() where id = $1::bigint`, [id, v, s.id]);
     await auditar(c, { actor: s.id, action: "gam.cupon.aprobar", targetKind: "coupon", targetId: id, city: x.city, before: { estado: EST.pending }, after: { estado: EST.live, costo: v }, reason: m });
@@ -278,10 +281,13 @@ export async function gamCuponRechazar(id: string, motivo: string): Promise<ResA
   const s = await quien("aprobar"); if (!s) return no("Tu rol no aprueba cupones.");
   const m = motivoOk(motivo);
   if (!m) return no("Escribe el motivo.");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const r = await tx(async (c) => {
     const x = await cupon(c, id);
     if (!x) return "Ese cupón no existe.";
     if (!enSusCiudades(s, x.city)) return "Esa ciudad no es tuya.";
+    // 30 nov (0260) · Ni el cupón de su propio negocio (aprobarlo, su costo, pausarlo, activarlo o rechazarlo). Guardián equipoNoActuaSobreSuNegocio.
+    if (await esSuNegocio(c, s.id, x.bid)) return E2("Este cupón es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "This coupon is from a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
     if (x.status !== "pending") return "Ese cupón ya no está por aprobar.";
     await c.query(`update coupons set status = 'ended', ended_by = 'admin', ended_reason = $2, ended_at = now() where id = $1::bigint`, [id, m]);
     await auditar(c, { actor: s.id, action: "gam.cupon.rechazar", targetKind: "coupon", targetId: id, city: x.city, before: { estado: EST.pending }, after: { estado: EST.ended }, reason: m });
@@ -299,10 +305,13 @@ export async function gamCuponCosto(id: string, costo: string, motivo: string): 
   const m = motivoOk(motivo), v = costoOk(costo);
   if (!v) return no(`El costo va de ${COSTO_MIN} a ${COSTO_MAX.toLocaleString("en-US")} monedas.`);
   if (!m) return no("Escribe el motivo.");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const r = await tx(async (c) => {
     const x = await cupon(c, id);
     if (!x) return "Ese cupón no existe.";
     if (!enSusCiudades(s, x.city)) return "Esa ciudad no es tuya.";
+    // 30 nov (0260) · Ni el cupón de su propio negocio (aprobarlo, su costo, pausarlo, activarlo o rechazarlo). Guardián equipoNoActuaSobreSuNegocio.
+    if (await esSuNegocio(c, s.id, x.bid)) return E2("Este cupón es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "This coupon is from a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
     if (x.status !== "live" && x.status !== "paused") return "Solo se cambia el costo de un cupón aprobado.";
     if (x.cost === v) return "Ese ya es su costo.";
     await c.query(`update coupons set cost_coins = $2 where id = $1::bigint`, [id, v]);
@@ -319,10 +328,13 @@ export async function gamCuponPausar(id: string, motivo: string): Promise<ResAdm
   const s = await quien(); if (!s) return no("Tu rol no edita cupones.");
   const m = motivoOk(motivo);
   if (!m) return no("Escribe el motivo.");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const r = await tx(async (c) => {
     const x = await cupon(c, id);
     if (!x) return "Ese cupón no existe.";
     if (!enSusCiudades(s, x.city)) return "Esa ciudad no es tuya.";
+    // 30 nov (0260) · Ni el cupón de su propio negocio (aprobarlo, su costo, pausarlo, activarlo o rechazarlo). Guardián equipoNoActuaSobreSuNegocio.
+    if (await esSuNegocio(c, s.id, x.bid)) return E2("Este cupón es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "This coupon is from a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
     if (x.status !== "live" && !(x.status === "paused" && x.pb === "business")) return "Solo se pausa un cupón aprobado.";
     await c.query(`update coupons set status = 'paused', paused_by = 'admin', paused_reason = $2, paused_at = now() where id = $1::bigint`, [id, m]);
     await auditar(c, { actor: s.id, action: "gam.cupon.pausar", targetKind: "coupon", targetId: id, city: x.city, before: { estado: EST[x.status] }, after: { estado: "pausado por To'Latino" }, reason: m });
@@ -339,10 +351,13 @@ export async function gamCuponActivar(id: string, motivo: string): Promise<ResAd
   const s = await quien(); if (!s) return no("Tu rol no edita cupones.");
   const m = motivoOk(motivo);
   if (!m) return no("Escribe el motivo.");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const r = await tx(async (c) => {
     const x = await cupon(c, id);
     if (!x) return "Ese cupón no existe.";
     if (!enSusCiudades(s, x.city)) return "Esa ciudad no es tuya.";
+    // 30 nov (0260) · Ni el cupón de su propio negocio (aprobarlo, su costo, pausarlo, activarlo o rechazarlo). Guardián equipoNoActuaSobreSuNegocio.
+    if (await esSuNegocio(c, s.id, x.bid)) return E2("Este cupón es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "This coupon is from a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
     if (x.status !== "paused" || x.pb !== "admin") return "Solo se activa un cupón que pausó el equipo.";
     await c.query(`update coupons set status = 'live', paused_by = null, paused_reason = null, paused_at = null where id = $1::bigint`, [id]);
     await auditar(c, { actor: s.id, action: "gam.cupon.activar", targetKind: "coupon", targetId: id, city: x.city, before: { estado: "pausado por To'Latino" }, after: { estado: EST.live }, reason: m });

@@ -10,6 +10,9 @@ import { avisarNegocio } from "@/lib/avisos";
 import { tx } from "@/lib/db";
 import { fijarOficial, publicarOficial, type EntradaOficial } from "@/lib/oficial";
 import type { ResAdm } from "./acciones-colas";
+import { esSuNegocio } from "@/lib/su-persona";
+import { idioma } from "@/lib/idioma";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const motivoOk = (m: unknown) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 500) : "");
@@ -20,11 +23,14 @@ export async function hoyRetirar(id: string, retirar: boolean, motivo: string): 
   if (typeof id !== "string" || !/^\d{1,18}$/.test(id)) return no("Esa novedad no existe.");
   const m = motivoOk(motivo);
   if (!m) return no("Escribe el motivo.");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const e = await tx(async (c) => {
     const p = (await c.query<{ biz: string; title: string; city_id: string; off: boolean; reciente: boolean }>(
       `select business_id as biz, title, city_id, hoy_off_at is not null as off, publish_at > now() - interval '24 hours' as reciente from business_posts
         where id = $1::bigint and status <> 'removed' and (cardinality($2::text[]) = 0 or city_id = any($2::text[])) for update`, [id, s.cities])).rows[0];
     if (!p) return { err: "Esa novedad ya no está." };
+    // 30 nov (0260 · «Moderar lo tuyo») · Ni sacar de Hoy ni devolver a Hoy la novedad de su propio negocio. Guardián equipoNoActuaSobreSuNegocio.
+    if (await esSuNegocio(c, s.id, p.biz)) return { err: E2("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") };
     if (p.off === retirar) return { err: retirar ? "Ya está fuera de Hoy." : "Ya sale en Hoy." };
     if (!retirar && !p.reciente) return { err: "Ya pasaron sus 24 horas: no vuelve a Hoy." };
     await c.query(`update business_posts set hoy_off_at = $2, hoy_off_by = $3, hoy_off_reason = $4, updated_at = now() where id = $1::bigint`,

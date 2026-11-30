@@ -8,10 +8,15 @@ import { db, tx } from "@/lib/db";
 import { decidirEvento, ocultarEvento, organizadorPaso, type Decision } from "@/lib/evt-revision";
 import type { ResAdm } from "./acciones-colas";
 import { hoyEn } from "../../lib/fecha-local";
+import { esSuNegocio } from "@/lib/su-persona";
+import { idioma } from "@/lib/idioma";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const motivoOk = (m: unknown) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 500) : "");
 const listo = () => { revalidatePath("/admin/eventos"); revalidatePath("/admin/colas"); revalidatePath("/admin"); };
+/* 30 nov (0260) · El negocio del evento (para «lo de su negocio»; nada si no existe: lo dice después quien cancela o congela). */
+const negocioDelEvento = async (id: string) => (/^\d{1,18}$/.test(id) ? (await db().query<{ b: string }>(`select business_id as b from events where id = $1::bigint`, [id])).rows[0]?.b ?? null : null);
 
 export async function evtDecidir(id: string, d: Decision, razon: string | null, nota: string): Promise<ResAdm> {
   const s = await requerir("evt", "aprobar");
@@ -60,6 +65,10 @@ export async function evtCancelarAdmin(id: string, motivo: string): Promise<ResA
   const s = await requerir("evt", "retirar");
   const m = motivoOk(motivo);
   if (m.length < 4) return no("Escribe el motivo: lo ven los que iban.");
+  // 30 nov (0260 · LAUNCH 9b «Fusión 0258: lo que queda», (3)) · Ni cancelar un evento de su propio negocio (cancelarEvento es también la del panel, donde
+  // el dueño cancela lo suyo: la regla va aquí, en la acción del Super Admin). Guardián equipoNoActuaSobreSuNegocio.
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  if (await esSuNegocio(db(), s.id, await negocioDelEvento(String(id)))) return no(E2("Este evento es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This event is from a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member does it."));
   const r = await (await import("@/lib/evt-cambios")).cancelarEvento({ tipo: "admin", userId: s.id, cities: s.cities }, String(id), "event", null, "admin", m,
     (c, g) => auditar(c, { actor: s.id, action: "evento.cancelar", targetKind: "event", targetId: String(id), after: { por_devolver: g.porDevolver, regla: "cancela el evento → devolución total" }, reason: m }));
   if (!r.ok) return no(r.msg.es);
@@ -69,6 +78,9 @@ export async function evtCancelarAdmin(id: string, motivo: string): Promise<ResA
 export async function evtCongelar(id: string, congelar: boolean, motivo: string): Promise<ResAdm> {
   const s = await requerir("evt", "editar");
   const m = motivoOk(motivo);
+  // 30 nov (0260) · Ni congelar ni descongelar la venta de un evento de su propio negocio (congelarVenta es también la del panel). Guardián equipoNoActuaSobreSuNegocio.
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  if (await esSuNegocio(db(), s.id, await negocioDelEvento(String(id)))) return no(E2("Este evento es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This event is from a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member does it."));
   const r = await (await import("@/lib/evt-cambios")).congelarVenta({ tipo: "admin", userId: s.id, cities: s.cities }, String(id), !!congelar, m,
     (c) => auditar(c, { actor: s.id, action: congelar ? "evento.venta.congelar" : "evento.venta.descongelar", targetKind: "event", targetId: String(id), after: { venta: congelar ? "congelada" : "abierta" }, reason: m }));
   if (!r.ok) return no(r.msg.es);
@@ -109,6 +121,9 @@ export async function evtCasoCancela(caso: string, bloquear: boolean, motivo: st
   const q = (await db().query<{ biz: string | null; city: string | null; st: string }>(`select business_id as biz, city_id as city, status as st from queue_items where id = $1::bigint and queue = 'evtcx'`, [String(caso)])).rows[0];
   if (!q || !q.biz || (s.cities.length && (!q.city || !s.cities.includes(q.city)))) return no("Ese caso no existe.");
   if (q.st !== "open") return no("Este caso ya se decidió.");
+  // 30 nov (0260) · Ni el caso de un organizador que es su propio negocio (bloquearlo o cerrarlo como revisado). Guardián equipoNoActuaSobreSuNegocio.
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  if (await esSuNegocio(db(), s.id, q.biz)) return no(E2("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): another team member does it."));
   if (bloquear) { const r = await organizadorPaso(s, q.biz, "bloquear", m); if (r.err) return no(r.err); }
   await tx(async (c) => {
     await c.query(`update queue_items set status = 'decided', decision = $2, reason = $3, decided_by = $4, decided_at = now() where id = $1::bigint and status = 'open'`, [String(caso), bloquear ? "bloquear" : "revisado", m, s.id]);

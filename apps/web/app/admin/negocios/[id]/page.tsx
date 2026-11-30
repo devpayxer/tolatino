@@ -21,11 +21,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const oper = !veDinero ? undefined : tab === "oper" ? await O.operacion360(n.id, operK, typeof sp.antes === "string" ? sp.antes : null) : null;
   // 6a · Contenido › Eventos (quien ve Eventos y boletos).
   // 6j · Más las liquidaciones (por estado) y las cancelaciones del organizador.
-  const evts = tab === "cont" && s.puede("evt", "ver") ? { ...(await (await import("@/lib/evt-revision")).eventosDeNegocioAdmin(n.id)), ...(await (await import("@/lib/evt-admin")).eventos360(n.id)), puede: { aprobar: s.puede("evt", "aprobar"), retirar: s.puede("evt", "retirar") } } : null;
+  const evts = tab === "cont" && s.puede("evt", "ver") ? { ...(await (await import("@/lib/evt-revision")).eventosDeNegocioAdmin(n.id)), ...(await (await import("@/lib/evt-admin")).eventos360(n.id)), puede: { aprobar: s.puede("evt", "aprobar") && !n.suyo, retirar: s.puede("evt", "retirar") && !n.suyo } } : null; // 30 nov (0260) · ni los eventos de su propio negocio
   // 7b · Soporte: los casos que el negocio abrió desde su panel (quien ve Soporte).
   const sop = s.puede("sop", "ver") ? (tab === "soporte" ? await (await import("@/lib/soporte-equipo")).casosDe(s, { negocio: n.id }) : []) : undefined;
   // 7e · El Compa en el panel de este negocio: cifras (quien ve El Compa).
-  const cpa = s.puede("compa", "ver") ? (tab === "compa" ? await (await import("@/lib/compa/admin-compa")).compaDeNegocio(s, n.id) : null) : undefined;
+  const cpa0 = s.puede("compa", "ver") ? (tab === "compa" ? await (await import("@/lib/compa/admin-compa")).compaDeNegocio(s, n.id) : null) : undefined;
+  const cpa = cpa0 && n.suyo ? { ...cpa0, puedeApagar: false } : cpa0; // 30 nov (0260) · ni apagar El Compa en su propio negocio (compaAutoNegocio lo exige)
   // 9n-8 · Los cambios sensibles que esperan (para no pedirlos dos veces), las categorías (Cambiar categoría) y, en Confianza, sus posibles duplicados.
   const D = await import("@/lib/admin-negocios-dup");
   const [cambios, cats, dups] = await Promise.all([D.cambiosPendientes(n.id), D.categorias(), tab === "confianza" ? D.paresDup(s, { negocio: n.id }).then((r) => r.filas) : null]);

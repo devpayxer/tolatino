@@ -21,6 +21,8 @@ Admin (todo) · Ciudad manager · Verificador · Moderador de contenido · Sopor
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
+| Agregas a alguien con el teléfono de tu propia cuenta (o de una que To'Latino juntó con la tuya) | No se guarda: «Ese teléfono es de tu cuenta, o de una que se juntó con la tuya: tu rol lo cambia otra persona del equipo.» Antes te cambiaba el rol. |
+| Cambias una casilla de los permisos de tu propio rol | Solo un Admin: «Los permisos de tu propio rol los cambia un Admin.» El Admin ya los tiene todos y no pierde Sistema. |
 | Alguien sin rol abre `/admin` | «Esta zona es del equipo de To'Latino». |
 | Un rol abre una sección sin permiso | Vuelve al Inicio del admin con el aviso «Tu rol no tiene permiso para eso». |
 | Se agrega un teléfono sin cuenta | «La persona tiene que crear su cuenta primero». |
@@ -57,3 +59,8 @@ their account first». A closed session means the person signs in again with the
 ### What is still missing in the Super Admin
 <!-- solo-equipo -->
 Growth and the rest of Texts and pages (the content editor) come with the launch; El Compa (AI) and Support cases come with El Compa.
+
+### Your own role (Nov 30)
+Adding someone with the phone of your own account (or one To'Latino merged with yours) isn't saved: «That phone belongs to your account, or one merged
+with yours: another team member changes your role.» Before, it changed your role. Toggling a permission of your own role is for an Admin only: «Your own
+role's permissions are changed by an Admin.» The Admin already has them all and never loses System.

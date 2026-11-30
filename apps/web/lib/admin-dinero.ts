@@ -2,12 +2,14 @@ import "server-only";
 import type { Staff } from "./admin";
 import { db } from "./db";
 import { pasarela } from "./pagos/pasarela";
+import { esSuNegocio } from "./su-persona";
 
 /* ADM-NEG · 360° › Dinero (Super Admin.dc.html, pestaña «din»): cobrado, retenido, devuelto y comisión (90 días); la cuenta
    de cobro (Stripe), los pagos semanales al banco y la pausa; el plan con sus facturas; los últimos cobros con tarjeta.
    Todo de lectura: las acciones están en app/admin/acciones-dinero.ts y acciones-planes.ts. */
 export type Dinero = Awaited<ReturnType<typeof datosDinero>>;
 export async function datosDinero(s: Staff, negocio: string) {
+  const suyo = await esSuNegocio(db(), s.id, negocio);
   const [k, cta, sem, sub, fac, L] = await Promise.all([
     db().query<{ cobrado: number; retenido: number; devuelto: number; comision: number; n: number }>(
       `select coalesce(sum(amount_cents) filter (where status in ('captured', 'partially_refunded', 'refunded')), 0)::int as cobrado,
@@ -62,6 +64,7 @@ export async function datosDinero(s: Staff, negocio: string) {
     sub: sub.rows[0] ?? null,
     facturas: fac.rows,
     cobros: L.rows,
-    puede: { pausar: s.puede("tx", "aprobar"), planE: s.puede("plan", "editar"), planA: s.puede("plan", "aprobar") },
+    // 30 nov (0260) · Su propio negocio: ni pausar los pagos ni tocar su plan (pagosPausar y las de Planes lo exigen). Guardián equipoNoActuaSobreSuNegocio.
+    puede: suyo ? { pausar: false, planE: false, planA: false } : { pausar: s.puede("tx", "aprobar"), planE: s.puede("plan", "editar"), planA: s.puede("plan", "aprobar") },
   };
 }

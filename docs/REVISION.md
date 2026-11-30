@@ -6847,12 +6847,58 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   Elegí cerrarlo como lo demás: dice «Ese teléfono es de tu cuenta, o de una que se juntó con la tuya: como promotor te nombra otra persona del equipo.»
   (ES/EN). **La alternativa:** dejarlo, con el motivo en la auditoría. **Qué mirar:** nada nuevo en pantalla (el formulario es el mismo; la respuesta es
   ese mensaje). Ayuda al día (ES/EN): admin-crecimiento.
-- **Decide tú:**
-  1. *Moderar lo tuyo:* hoy alguien del equipo puede decidir el reporte de una publicación, una foto, una reseña o un mensaje SUYO (ocultarlo o dejarlo),
-     y fijar o mover lo suyo en Contenido. No tenía regla antes ni la puse ahora, porque es otra cosa: no es la cuenta de la persona sino lo que publicó.
-     Si quieres que también lo decida otra persona del equipo, dilo y lo cierro igual (son unos 12 sitios). Lo que sí está cerrado: si al ocultarlo
-     pide una sanción para sí, no se aplica nada.
-  2. *El dinero hacia tu NEGOCIO:* hoy alguien del equipo que es dueño de un negocio puede, sobre su propio negocio, darle una cortesía o extenderle el
-     plan, terminar su patrocinio devolviendo lo no usado, soltar su liquidación, quitarle la pausa de pagos, fijarlo como destacado, responder una disputa
-     de un cobro suyo o elegir cuál vale en un cobro suyo de Pro o de un evento. No es su persona sino su negocio, así que no lo cerré aquí: si quieres que
-     también lo decida otra persona del equipo, dilo y se hace como encargo propio (está en LAUNCH, «lo de su negocio»).
+- **DECISIÓN TOMADA (lo más seguro y reversible) · Moderar lo tuyo: lo decide otra persona del equipo (30 nov, hecho por Opus):** hasta hoy alguien del
+  equipo podía decidir el reporte de una publicación, un comentario, una foto, una reseña o un mensaje SUYO (ocultarlo o dejarlo), y en Contenido ocultar,
+  fijar, cerrar los comentarios o mover de ciudad lo suyo. Elegí cerrarlo como lo de su persona: lo que escribió o subió tu cuenta (o una que To'Latino
+  juntó con la tuya), una conversación tuya y lo que recomienda un negocio tuyo lo decide otra persona del equipo. En Colas sale sin botones, sin «Tomar» y
+  con el candado: «Es tuyo (lo escribió o lo subió tu cuenta, o una que se juntó con la tuya, o es una conversación tuya): lo decide otra persona del
+  equipo. No lo tomas.»; en Contenido lo tuyo sale sin acciones y arriba lo dice; el servidor lo rechaza en cada sitio (también en «Ocultar los N
+  reportados», donde sale como un fallo con su motivo). Y «Tomar», «Tomar siguiente» y «Asignar a…»: no te tomas ni te asignas un caso tuyo o de un
+  negocio tuyo, «Tomar siguiente» lo salta y «Asignar a…» no ofrece a la persona de quien es el caso (si repartes, sí se lo pasas a otra). Todo en
+  español e inglés. **La alternativa:** dejar que cada uno modere lo suyo, con el motivo en la auditoría (como estaba). **Qué mirar (teléfono y
+  computadora):** las capturas eq9b2-caso-propio y eq9b2-contenido-propio, en 390 y 1360. Solo pasa con contenido de alguien del equipo. Ayuda al día
+  (ES/EN): admin-colas, admin-contenido y admin-confianza-y-seguridad.
+- **DECISIÓN TOMADA (lo más seguro y reversible) · Tu negocio: lo decide otra persona del equipo (30 nov, hecho por Opus):** hasta hoy alguien del equipo
+  que era dueño de un negocio podía, sobre su propio negocio, darle una cortesía o extenderle el plan, terminar su patrocinio devolviendo lo no usado,
+  soltar su liquidación, quitarle la pausa de pagos, destacarlo, responder una disputa de un cobro suyo, «Elegir cuál vale» en un cobro suyo, decidir
+  sus casos en Colas (sello, licencias, ayudas, reclamos, fusionarlo o cambiarle la categoría) y todo lo del Negocio 360°. Elegí cerrarlo entero: un
+  negocio es tuyo si eres su dueño, si estás en su equipo con algo del panel en tus manos (pedidos, menú, mensajes, página, pagos, eventos o reparto),
+  aunque To'Latino te haya quitado el acceso, o si lo es una cuenta que To'Latino juntó con la tuya. Quien solo sale en la página del negocio (sin
+  panel) no cuenta: no maneja nada. El Negocio 360° de tu negocio sale con el candado arriba («Este negocio es tuyo (…): desde aquí no cambias nada de
+  él. Lo hace otra persona del equipo; lo tuyo, en tu panel.») y sin ninguna acción; en Colas, el caso de tu negocio sale sin botones, sin «Tomar» y
+  con su candado; Transacciones, Soporte, las alertas del dinero y Hoy en el barrio no ofrecen lo de tu negocio y lo dicen. Las demás pantallas
+  (Eventos, Liquidaciones, Crecimiento, Gamificación › Cupones, Repartidores) siguen mostrando el botón y el servidor responde con su mensaje (está en
+  LAUNCH). La base lo vuelve a exigir al destacar o retirar un destacado. Todo en español e inglés. **La alternativa:** contar solo al dueño (no al
+  equipo del negocio), o dejar que cada uno decida lo de su negocio con el motivo en la auditoría. **Qué mirar (teléfono y computadora):** las capturas
+  eq9b2-n360-propio, eq9b2-n360-equipo y eq9b2-caso-negocio, en 390 y 1360. Solo pasa con alguien del equipo que tiene un negocio. Ayuda al día (ES/EN):
+  admin-negocios, admin-colas, admin-planes, admin-negocio-dinero, admin-crecimiento, admin-eventos-y-boletos, admin-conciliacion, admin-soporte,
+  admin-gamificacion, admin-repartidores y admin-contenido.
+- **Sistema › Equipo: tu propio teléfono ya no te cambia el rol (30 nov, hecho por Opus):** agregar a alguien con el teléfono de tu propia cuenta (o de
+  una que To'Latino juntó con la tuya) le cambiaba el rol a quien lo usaba: un Admin podía bajarse o alguien con Sistema subirse. Ahora dice «Ese
+  teléfono es de tu cuenta, o de una que se juntó con la tuya: tu rol lo cambia otra persona del equipo.» y no guarda nada. Y en la matriz de permisos,
+  los de tu propio rol los cambia un Admin («Los permisos de tu propio rol los cambia un Admin.»); el Admin ya los tiene todos y no pierde Sistema.
+  **Qué mirar:** nada nuevo en pantalla (el formulario es el mismo; la respuesta es ese mensaje). Ayuda al día (ES/EN): admin-equipo.
+- **Tu negocio, lo que faltaba (revisión de Fable de la 0260; 30 nov, hecho por Opus):** cerrado igual que lo demás de tu negocio: El Compa (pausarlo o
+  levantar su pausa en tu negocio, conectar o retirar su número, apagarlo o encenderlo en una conversación de tu negocio), las apelaciones de algo de tu
+  negocio (su evento, tu negocio como organizador, la sanción a tu negocio, su foto) y «Resuelta» / «Resolver a mano» en una alerta del dinero de tu
+  negocio, también cuando la alerta no dice el negocio y el dinero es suyo (el pago de una devolución, la liquidación de una reversión): esa alerta ya no
+  ofrece esos botones y lo dice. Si tenías asignado un caso que es tuyo (o de tu negocio), el caso lo dice y trae «Soltar», aunque tu rol no reparta casos
+  (antes quedaba atrapado). Un caso de un tipo que el sistema todavía no sabe de quién es no lo decide nadie desde Colas y lo dice («Avisa al equipo
+  técnico»): no pasa hoy (cada tipo que existe tiene su regla y un guardián lo exige al agregar uno). Todo en español e inglés. **Qué mirar (teléfono y
+  computadora):** las capturas eq9b2-soltar y eq9b2-alertas-negocio, en 390 y 1360. Solo pasa con alguien del equipo que tiene un negocio. Ayuda al día
+  (ES/EN): admin-el-compa, admin-conciliacion, admin-colas y admin-confianza-y-seguridad.
+- **DECISIÓN TOMADA (lo más seguro y reversible) · Invitado al equipo de un negocio, o que pidió entrar (30 nov, hecho por Opus):** quien está invitado al
+  equipo de un negocio, o pidió entrar, con su cuenta y algo del panel ya acordado, cuenta como del negocio desde ese momento (antes, solo al aceptar):
+  ese negocio lo decide otra persona del equipo, igual que si ya estuviera dentro. Elegí esto porque entrar es un clic suyo: si contara solo después,
+  podría decidir algo de ese negocio justo antes de aceptar. Quien solo sale en la página (sin panel) o una invitación sin cuenta no cuenta. **La
+  alternativa:** contar solo a quien ya entró (activo). **Qué mirar:** nada nuevo en pantalla; solo pasa si alguien del equipo tiene una invitación
+  abierta de un negocio. Ayuda al día (ES/EN): admin-negocios. **Corrección (30 nov, 2.ª revisión de Fable, N1):** en la práctica no cuenta: una
+  invitación no tiene cuenta ligada hasta que se acepta (y entonces ya es «activo»), y «pidió entrar» nace sin partes del panel; así que alguien del
+  equipo con una invitación pendiente todavía puede decidir algo de ese negocio y aceptar después. No lo cerré casando por teléfono: un dueño podría
+  invitar los teléfonos del equipo y dejar su negocio sin quien lo modere. **Decide tú:** dejarlo así (hoy) o que el equipo no pueda tener invitaciones
+  pendientes de negocios (al invitar un teléfono del equipo, el dueño ve «esa persona no puede unirse mientras trabaje en To'Latino»).
+- **DECISIÓN TOMADA (lo más seguro y reversible) · La portada de una categoría no lleva la foto de tu negocio (30 nov, hecho por Opus):** en Catálogo,
+  la portada o un mosaico de una categoría se ponen con una foto que sube quien edita; si esa foto es la misma que tiene un negocio tuyo (el mismo
+  archivo), no se pone: sería destacar tu negocio en la página de la categoría. Dice «Esa foto es de un negocio tuyo (…): la portada de una categoría la
+  pone otra persona del equipo.» (ES/EN) y no guarda nada. **La alternativa:** dejarlo, con el motivo en la auditoría (no hay enlace al negocio desde la
+  portada). **Qué mirar:** nada nuevo en pantalla (el formulario es el mismo; la respuesta es ese mensaje). Ayuda al día (ES/EN): admin-catalogo.

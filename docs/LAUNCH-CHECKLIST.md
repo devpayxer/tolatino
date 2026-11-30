@@ -4599,7 +4599,7 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       `changeCategory`: cambiarle la categoría); y el **dinero hacia su negocio**: `planCortesia`, `planExtender`, `patrocinioTerminar` y
       `patrocinioEventoTerminar` con «devolver», `liqSoltar`, `pagosPausar(false)`, `destacadoFijar`, «Responder» la disputa de un cobro de su negocio
       (`decidirDisputa`: la de un cobro suyo ya está cerrada) y «Elegir cuál vale» de una intención de un negocio (un cobro de Pro, la liquidación de un
-      evento, su reversión o lo de un patrocinio: `personasDeIntenciones` no les da cuenta). Ninguno mira a la persona del dueño. (4) **Durante el despliegue**, la app anterior contra la
+      evento, su reversión o lo de un patrocinio: `personasDeIntenciones` no les da cuenta). Ninguno mira a la persona del dueño. _(1), (2) y (3) hechos (30 nov, Opus, 0260; las DECISIONES TOMADAS de REVISION; abajo «Fusión 0260: lo que queda»): nadie del equipo modera lo suyo ni actúa sobre su negocio (dueña o miembro activo con panel, con toda la persona), ni se toma o se asigna lo suyo, ni se cambia el rol con su teléfono._ (4) **Durante el despliegue**, la app anterior contra la
       0258: decidir la apelación de su otra cuenta sale como «Tú ocultaste o sancionaste esto…», un ajuste como «No se pudo ajustar.», el rango como «No
       se pudo cambiar el rango.» y la Tabla como «No se pudo cambiar.» (nada se guarda); y sin `pts_candados_personas`, el choque de «Me sirvió» sigue
       posible en esa ventana. (5) `lib/tabla.ts › excluir` dice «No se pudo cambiar.» si la base rechaza por su persona (solo con una fusión en medio:
@@ -4615,6 +4615,51 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       en la fusión. (9) **«Devolver otra vez» unos boletos** (`dinero-alertas.ts › devolverOtraVez`) no miraba la persona de quien la pide. _Hecho (30 nov,
       Opus, tercera revisión de Fable): se cierra igual, sin excepción: mira la persona de quien pagó y la del dueño del pedido antes de anotar nada
       (equipo9b, el guardián y su al revés)._
+- [ ] **→ 9b** · **Fusión 0260: lo que queda (30 nov, Opus; sube sin esto):** hecho en la 0260 (las DECISIONES TOMADAS de REVISION «Moderar lo tuyo» y
+      «Tu negocio»): `lib/su-persona.ts › esSuNegocio` (la base: `es_su_negocio` = `sus_negocios`, la dueña o un miembro con panel, activo, invitado
+      o que pidió entrar, con `cuenta_que_queda`; `caso_partes` / `caso_es_de`, cerrados con lo que no conocen; `featured_reglas` no deja destacar ni
+      retirar su negocio), con la forma exacta antes de escribir en Negocio 360° entero (`hacer()`), Planes (`hacer()`), pagos, El Compa (su negocio,
+      pausar, levantar la pausa, la conversación, los números), cupones, Hoy, Transacciones, Soporte (devolver), eventos (decidir, ocultar,
+      organizador, cancelar, congelar, cupo, venta, su caso en Colas), liquidaciones, destacados, patrocinios, «Elegir cuál vale», «Devolver otra vez»,
+      «Resuelta» / «Resolver a mano» (el negocio de la alerta y el del dinero), la apelación de su negocio, la portada de una categoría, incidencias de
+      entrega y Colas (`abrir()`: toda decisión; la ayuda; «Tomar», el lote, «Asignar a…», «Tomar siguiente»; «Soltar» lo suyo asignado sin repartir);
+      moderar lo suyo con `esSuPersona` del autor (Colas: reseñas, medios, video, recomendación, chat; Comunidad: reportes y fotos; Contenido: ocultar,
+      fijar, comentarios, mover, el lote; Negocio 360°: su reseña o su comentario en otro negocio); Sistema › Equipo (`agregarMiembro` con su teléfono;
+      `cambiarPermiso` de su propio rol, salvo el Admin). Guardián `equipoNoActuaSobreSuNegocio` (toda acción exportada del Super Admin clasificada, por
+      sitio, sin escribir antes de su sitio) con su al revés `alrevesEquipoNegocio` (una fila de SITIOS, un caso, leídas del guardián) y la e2e
+      `equipo9b2`. Queda: (1) **Pantallas que todavía ofrecen el botón** (el servidor responde con su mensaje y no guarda nada): la ficha del evento y
+      Colas de eventos fuera del caso (ocultar, cancelar, congelar, cupo, venta), Eventos › Liquidaciones (retener/soltar), Crecimiento › Destacados
+      (buscar y fijar su negocio) y Patrocinios (terminar), Gamificación › Cupones, Repartidores › incidencias, El Compa › Negocios y Canales (pausar,
+      levantar, conectar o retirar el número de su negocio) y Catálogo (la portada con la foto de su negocio). Mismo patrón que Transacciones: un «suyo»
+      por fila y el candado una vez arriba. (2) **Soporte sin dinero** sobre su persona o su negocio (responder, resolver, reabrir, ligar, unir, ocultar
+      un mensaje: `soporte-equipo.ts`; «Resolver y devolver» ya está cerrado): queda abierto (en SIN_NEGOCIO con su motivo); decidir si se cierra igual.
+      (3) **Dos `esSuNegocio`**: el de `lib/comunidad.ts` (un vecino no se recomienda: dueña o cualquier miembro activo, la misma cuenta) y el del
+      equipo (`lib/su-persona.ts`: con panel, toda la persona). Decidir si la Comunidad usa la misma regla (y el mismo nombre no confunde: el guardián
+      salta su declaración). (4) **`mensajeAlDueno`**: su regla de la persona del dueño queda en el código por si acaso, pero ya no se alcanza (Negocio
+      360° la cierra antes con el negocio). (5) **«Tomar siguiente»** salta lo suyo entre los 25 casos más viejos contra su plazo («top» materializado:
+      `caso_partes` corre a lo sumo 25 veces; medido con EXPLAIN ANALYZE en la base local con 398 casos abiertos: 15 candidatos, `caso_es_de` 15 veces, 25,6 ms; sin «materialized» el plan de hoy lo corría una sola vez, 1,9 ms, pero el tope de 25 ya no lo daba la consulta sino el plan): si los 25 son suyos, dice que no hay nada. (6) **Durante el despliegue**, la app anterior
+      contra la 0260: destacar o retirar el destacado de su propio negocio sale como un error sin manejar de la acción (`fijarDestacado` vuelve a lanzar
+      lo que no conoce y `retirarDestacado` no tiene try): la pantalla muestra el error de siempre y no se guarda nada; lo demás no cambia en la base.
+      (7) **Medir** en el CI `equipo9b2` (14 s y 62 comprobaciones con el corredor) y `alrevesEquipoNegocio` (74 s, 176 casos): entraron a `pruebas/reparto.json` y
+      `pruebas/reparto-alreves.json` con lo medido aquí (scripts/ci/repartir.mjs) y se corrigen con su primera corrida del CI. (8) **Dos rojas que no
+      se reprodujeron** (corredor local con los dos carriles a la vez, `--reintentar`): `com5d` («Sin sanción» de la hoja de «Ocultar» no se quedaba
+      quieta: «element is not stable», dos veces) y `sis9j` («VELOCIDAD EN TELÉFONOS REALES» sin «/n/:x» en Sistema › Salud, dos veces); solas,
+      contra el mismo servidor y la misma base, 84/84 y 86/86. Ninguna toca lo de la 0260. Si el CI las vuelve a ver, son de la carga del carril «al
+      revés» en la misma máquina. (9) **Conectar un número de El Compa a su negocio** (`agregarNumero`) lo cubren el guardián y su al revés, no la e2e:
+      pide un negocio activo y `equipo9b2` usa negocios ocultos (uno activo saldría en las listas de otras pruebas). (10) **`compa7d` en rojo en la
+      base local** (dos veces, el mismo sitio): eligió la visita `VS-…` que dejan las `altfin-*` (`pruebas/lib/compa7d-familias.sql` toma cualquier
+      visita de una cuenta 555) y `/vis/VS-…/ayuda` es un 404 (`cabezaAyudaVisita` solo sirve números `D-…`): no lo toca la 0260 (las demás familias y
+      `compa7c`, `compa7e`–`compa7h` en verde). Los datos de las `altfin-*` aparecieron en esa base durante la corrida sin que esta las pidiera. Que la
+      consulta de familias elija solo visitas `D-…` (o que `altfin-visitas` numere como la app).
+- [ ] **→ 9b** · **0260: lo que dejó la segunda revisión de Fable (30 nov, de 8e52262; no bloquea, sube sin esto):** (N1) la invitada al equipo
+      no cuenta en la práctica (decisión en REVISION; texto de la 0260 y la ayuda corregidos al unir). (N2) el guardián de «una rama por `subject_kind`»
+      cuenta también los `when … then` del `case` anidado de `appeal` (event, media, com_post, com_comment): borrar la rama real de uno de esos no cae
+      (el caso saldría «desconocido», cerrado); contar solo las ramas del `case q.subject_kind`, con su caso al revés. (N3) «Me hago cargo» y «Reabrir»
+      en la alerta de dinero de su negocio (`dinero-alertas.ts:288`, `decide` solo con resuelta / resuelta_a_mano): queda «con dueño» a su nombre y el
+      resto del equipo deja de mirarla; incluir `me_hago_cargo` (como no se «toma» un caso suyo en Colas). (N4) la portada/mosaico de categoría compara por
+      contenido idéntico (sha256): una foto sin sha256 (antes de la 0196) o recodificada pasa; dicho en la ayuda de Catálogo. (N5) «Asignar a…» con un caso
+      «desconocido» dice «es de esa persona o de un negocio suyo»: un tercer texto, el de `abrir()` (hoy no ocurre: todos los tipos tienen rama). (N6) solo
+      la base local del autor tuvo la 0260 de aab308c (`caso_partes` cambió sus parámetros de salida en el mismo archivo): ni el sandbox ni el CI.
 - [ ] **→ 9b** · **huerf9b salió 42/56 dos veces seguidas sin que se reprodujera (29 nov, Opus, al cerrar la 0254):** en la base propia del encargo,
       justo después de reconstruir el servidor y correr datos9d (18:29 UTC), las vueltas 1 y 2 de la sección 2 no abrieron su pasada (la última pasada
       que leyó la prueba era la de datos9d: «null…; 3 revisadas») y fallaron 14 comprobaciones encadenadas. Después, 56/56 cuatro veces: con el código de

@@ -6,6 +6,9 @@ import { db, tx, type AlGuardar } from "@/lib/db";
 import { anularSuscripcion, darCortesia, extenderPrueba, quitarCortesia, reintentarCobro } from "@/lib/suscripcion";
 import type { ResAdm } from "./acciones-colas";
 import { hoyEn } from "../../lib/fecha-local";
+import { esSuNegocio } from "@/lib/su-persona";
+import { idioma } from "@/lib/idioma";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 
 async function negocioMio(s: Staff, negocio: string) {
   const r = (await db().query<{ city: string }>(`select city_id as city from businesses where id = $1 and (cardinality($2::text[]) = 0 or city_id = any($2::text[]))`, [String(negocio ?? ""), s.cities])).rows[0];
@@ -18,6 +21,10 @@ async function hacer(accion: "editar" | "aprobar", negocio: string, motivo: stri
   if (m.length < 3) return { ok: false, mensaje: "Escribe el motivo: queda en la auditoría." };
   const city = await negocioMio(s, negocio);
   if (!city) return { ok: false, mensaje: "Ese negocio no es de tus ciudades." };
+  // 30 nov (0260 · la DECISIÓN TOMADA «El dinero hacia tu negocio») · Ni el plan de su propio negocio: cortesía, extender la prueba, quitar la cortesía,
+  // reintentar el cobro o anular (su persona es la dueña o es de su equipo). Antes de cambiar nada. Guardián equipoNoActuaSobreSuNegocio.
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  if (await esSuNegocio(db(), s.id, String(negocio))) return { ok: false, mensaje: E2("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") };
   // 20 nov · La auditoría entra con el cambio del plan, en su transacción (alGuardar): antes se escribía aparte, después (y el reintento de un cobro
   // solo quedaba si el banco aceptaba). Guardián auditoriaDelAdminConElCambio.
   const r = await hacer(s, (c) => auditar(c, { actor: s.id, action: verbo, targetKind: "business", targetId: String(negocio), city, after, reason: m }));

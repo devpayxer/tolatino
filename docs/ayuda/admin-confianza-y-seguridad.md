@@ -49,6 +49,8 @@ un Admin. Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
 - **La regla de fotos está encendida y el servicio no responde:** cada foto nueva espera en Medios marcados (cerrado, nunca publicado sin
   revisar). La pantalla lo dice.
 - **Ocultas algo que ya estaba auto-oculto:** ahora lo decidiste tú; la apelación la decide otra persona.
+- **La apelación de algo de un negocio tuyo** (su evento, tu negocio como organizador, la sanción a tu negocio, su foto, lo que recomienda): la decide
+  otra persona del equipo («Esta apelación es de un negocio tuyo (…): la decide otra persona del equipo.»).
 - **Autolesión:** caso con prioridad; la persona ya vio la línea del 988. Escríbele con cuidado.
 - **Inmigración:** prioridad. Los avisos de operativos se permiten sin fotos de personas, placas ni direcciones; señalar el estatus de
   alguien se oculta.
@@ -84,6 +86,12 @@ Colas › Reportes de usuario con la marca «Señal de Eventos»; lo decide una 
 tarjeta en varias cuentas necesita la huella de la tarjeta de Stripe (LAUNCH-CHECKLIST).
 **English:** Fraud › EVENTS AND TICKETS lists burst orders from one device, chain transfers, duplicate door entries and ticket chargebacks; **Open
 case** sends it to Queues › User reports.
+
+## Moderar lo tuyo (30 nov)
+El reporte de algo que escribió o subió tu cuenta (o una que To'Latino juntó con la tuya): tu publicación, tu comentario, tu foto, tu reseña, tu
+mensaje o una conversación tuya, o lo que recomienda un negocio tuyo, lo decide otra persona del equipo: ni «Ocultar» ni «Se queda». En Colas sale sin
+botones y con el candado («Es tuyo (…): lo decide otra persona del equipo. No lo tomas.») y el servidor lo rechaza. Antes solo no podías sancionarte;
+ahora tampoco decides lo tuyo.
 
 ## English
 
@@ -132,6 +140,8 @@ case** sends it to Queues › User reports.
 - **The photo rule is on and the service does not respond:** each new photo waits in Flagged media (closed, never published without
   review). The screen says so.
 - **You hide something that was already auto-hidden:** now you decided it; another person decides the appeal.
+- **The appeal of something of a business of yours** (its event, your business as organizer, the sanction on your business, its photo, what it
+  recommends): another team member decides it («This appeal is about a business of yours (…): another team member decides it.»).
 - **Self-harm:** priority case; the person already saw the 988 line. Write to them with care.
 - **Immigration:** priority. Warnings about enforcement operations are allowed without photos of people, license plates or addresses;
   pointing out someone's status gets hidden.
@@ -165,3 +175,8 @@ tickets received by transfer and passed on to someone else (chain transfers: pos
 door staff) and ticket chargebacks (90 days). The signal does not sanction on its own: **Open case** (whoever edits people) sends it to
 Queues › User reports with the «Events signal» flag; a person decides it with the sanction ladder, the notice and the appeal. The same card on
 several accounts needs the Stripe card fingerprint (LAUNCH-CHECKLIST).
+
+### Moderating your own (Nov 30)
+A report about something written or uploaded by your account (or one To'Latino merged with yours): your post, comment, photo, review, message or
+conversation, or what a business of yours recommends, is decided by another team member: neither «Hide» nor «Keep». In Queues it shows without buttons
+and with the lock («It's yours (…): another team member decides it. You don't take it.») and the server rejects it.

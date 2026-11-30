@@ -8,7 +8,7 @@ import { db, tx } from "@/lib/db";
 import type { ResAdm } from "./acciones-colas";
 import { rutaAdmin, type RutaAdmin } from "@/lib/ruta";
 import { hoyEn } from "../../lib/fecha-local";
-import { esSuPersona } from "@/lib/su-persona";
+import { esSuNegocio, esSuPersona } from "@/lib/su-persona";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 
@@ -31,8 +31,8 @@ export async function devolverTx(numero: string, monto: string, motivo: string, 
   // 9k · La operación (de tus ciudades) y los cobros que se devuelven desde aquí según su tipo: el pedido y el viaje (el cobro completo), los depósitos
   // (en una cita, también el estimado, «algo más» y la visita: L448), los planes (un cobro por período) y las rentas (la renta; el depósito de seguridad
   // lo decide su flujo): L455. La devolución se reparte entre los cobros (devolverOperacion), una vez por llave.
-  const o = (await db().query<{ id: string; kind: string; city: string | null; quien: string | null }>(
-    `select o.id::text, o.kind, o.city_id as city, o.user_id::text as quien from operations o where o.number = $1 and o.kind in ('order', 'trip', 'appointment', 'party', 'night', 'enrollment', 'private_event', 'plan', 'rental')
+  const o = (await db().query<{ id: string; kind: string; city: string | null; quien: string | null; negocio: string | null }>(
+    `select o.id::text, o.kind, o.city_id as city, o.user_id::text as quien, o.business_id as negocio from operations o where o.number = $1 and o.kind in ('order', 'trip', 'appointment', 'party', 'night', 'enrollment', 'private_event', 'plan', 'rental')
         and (cardinality($2::text[]) = 0 or o.city_id = any($2::text[]))`, [String(numero), s.cities])).rows[0];
   const KINDS: Record<string, string[]> = { order: ["full"], trip: ["full"], appointment: ["deposit", "estimate", "extra", "visit"], party: ["deposit"], night: ["deposit"], enrollment: ["deposit"], private_event: ["deposit"], plan: ["plan"], rental: ["rental"] };
   if (!o) return { ok: false, mensaje: "Ese pedido no se pagó con tarjeta (o no es de tus ciudades)." };
@@ -40,6 +40,9 @@ export async function devolverTx(numero: string, monto: string, motivo: string, 
   // persona (su cuenta, una fusionada o la cuenta en que terminó) lo devuelve otra persona del equipo (DECISIÓN TOMADA en REVISION). Guardián equipoNoActuaSobreSuPersona.
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   if (await esSuPersona(db(), s.id, o.quien)) return { ok: false, mensaje: E2("Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.", "That money goes to your account, or one merged with yours: another team member makes the refund.") };
+  // 30 nov (0260 · la DECISIÓN TOMADA «El dinero hacia tu negocio») · Ni devolver desde un pedido de su propio negocio (el dinero sale de su negocio:
+  // lo suyo, desde su panel). Guardián equipoNoActuaSobreSuNegocio.
+  if (await esSuNegocio(db(), s.id, o.negocio)) return { ok: false, mensaje: E2("Ese dinero es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "That money belongs to a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.") };
   const hay = (await db().query(`select 1 from payments where operation_id = $1::bigint and kind = any($2::text[]) and status in ('captured', 'partially_refunded')`, [o.id, KINDS[o.kind] ?? []])).rowCount;
   if (!hay) return { ok: false, mensaje: "Ese pedido no se pagó con tarjeta (o no es de tus ciudades)." };
   // 20 nov · La auditoría entra con CADA parte devuelta, en la transacción que la anota (devolverOperacion → devolverPago, alGuardar): antes se

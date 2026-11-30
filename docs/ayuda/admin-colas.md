@@ -25,6 +25,12 @@ To'Latino. Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
+| Tenías asignado un caso que es tuyo o de un negocio tuyo | El caso lo dice y trae «Soltar»: lo sueltas para que lo tome otra persona del equipo, aunque tu rol no reparta casos (solo lo tuyo asignado a ti). |
+| Un caso de un tipo que el sistema todavía no sabe de quién es | Nadie lo decide, lo toma ni lo asigna desde Colas: «Este tipo de caso todavía no dice de quién es: nadie lo decide desde aquí hasta que lo tenga. Avisa al equipo técnico.» |
+| La apelación de algo de un negocio tuyo (su evento, tu negocio como organizador, la sanción a tu negocio, su foto) | La decide otra persona del equipo: «Esta apelación es de un negocio tuyo (…): la decide otra persona del equipo.» |
+| Un caso de un negocio tuyo (eres su dueño, estás en su equipo con algo del panel en tus manos (pedidos, menú, mensajes, página, pagos, eventos o reparto), o lo es una cuenta que To'Latino juntó con la tuya) | Sale sin botones y con el candado: «Este caso es de un negocio tuyo (…): lo decide otra persona del equipo. No lo tomas». Ni decidirlo, ni «Tomar», ni que «Tomar siguiente» te lo dé. Si repartes, «Asignar a…» sí: a otra persona. |
+| Algo tuyo en Reportes de contenido, Medios marcados, Mensajes reportados o Recomendaciones (lo escribió o lo subió tu cuenta, o una que se juntó con la tuya, o es tu conversación) | Igual: «Es tuyo (…): lo decide otra persona del equipo. No lo tomas.» |
+| «Asignar a…» un caso que es de esa persona o de un negocio suyo | No sale en su lista; si llega, no se asigna: «Ese caso es de esa persona, o de un negocio suyo: asígnalo a otra persona del equipo.» «Tomar» en lote salta lo tuyo y lo cuenta. |
 | Asignas a alguien que no trabaja esa cola o ciudad | No se asigna y se dice. |
 | Un lote con casos de Soporte | Esos se trabajan en Soporte: no entran al lote. |
 | Un caso tomado hace más del tiempo | Vuelve a «sin asignar» y queda en la auditoría. |
@@ -69,6 +75,12 @@ To'Latino. Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
 ### What happens in each case
 | Case | What happens |
 |---|---|
+| A case that's yours or about a business of yours was assigned to you | The case says so and shows «Release»: you release it so another team member takes it, even if your role doesn't hand out cases (only yours, assigned to you). |
+| A kind of case the system doesn't know yet whose it is | No one decides, takes or assigns it from Queues: «This kind of case doesn't say yet whose it is: no one decides it from here until it does. Tell the tech team.» |
+| An appeal about something of a business of yours (its event, your business as organizer, the sanction on your business, its photo) | Another team member decides it: «This appeal is about a business of yours (…): another team member decides it.» |
+| A case about a business of yours (you're its owner, you're on its team with part of the dashboard in your hands (orders, menu, messages, page, payouts, events or delivery), or an account To'Latino merged with yours is) | It shows without buttons and with the lock: «This case is about a business of yours (…): another team member decides it. You don't take it.» You can't decide it or «Take» it, and «Take next» skips it. If you hand out cases, «Assign to…» works: to someone else. |
+| Something of yours in Content reports, Flagged media, Reported messages or Recommendations (written or uploaded by your account, or one merged with yours, or your conversation) | The same: «It's yours (…): another team member decides it.» |
+| «Assign to…» a case about that person or a business of theirs | They're not in the list; if it gets there, it isn't assigned: «That case is about that person, or a business of theirs: assign it to another team member.» Batch «Take» skips yours and counts them. |
 | You assign someone who does not work that queue or city | It is not assigned and you are told. |
 | A batch with Support cases | Those are worked in Support: they stay out of the batch. |
 | A case taken longer than the time | It goes back to «unassigned» and is audited. |

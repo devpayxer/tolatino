@@ -31,7 +31,9 @@ export function leerFiltrosCont(sp: Record<string, string | undefined>): Filtros
 }
 /* AO · anf: la marca de una voz de la casa (com_hosts.gender), para pintarla junto al nombre (guardián anfitrionSiempreMarcado). */
 export type FilaCont = { k: TipoCont; id: string; biz: string; bname: string; who: string; uid: string | null; rango: number | null; inv: boolean; oficial: boolean; ciudad: string; anf: "m" | "f" | null;
-  text: string; extra: string | null; up: number; dn: number; at: string; hidden: boolean; why: string | null; rep: number; pin: boolean; lock: boolean; cur: string };
+  text: string; extra: string | null; up: number; dn: number; at: string; hidden: boolean; why: string | null; rep: number; pin: boolean; lock: boolean; cur: string;
+  /* 30 nov (0260 · la DECISIÓN TOMADA «Moderar lo tuyo») · Lo escribió su persona, o es de un negocio suyo (o lo recomienda): sin acciones (cada una lo exige). */
+  suya?: boolean };
 
 const NOMBRE = (u: string) => `coalesce(nullif(trim(coalesce(${u}.first_name, '') || ' ' || left(coalesce(${u}.last_name, ''), 1)), ''), ${u}.phone)`;
 const RANGO = (u: string) => `(select cp.rank_level::int from community_profiles cp where cp.user_id = ${u})`;
@@ -141,7 +143,12 @@ export async function listaContenido(s: Staff, f: FiltrosCont) {
     // Todas las ciudades de quien mira: las abiertas o con algo escrito son filtro; todas son destino de «Mover de ciudad».
     db().query<{ id: string; name: string; filtro: boolean }>(`select id, name, status = 'on' or exists (select 1 from com_posts p where p.city_id = cities.id) as filtro from cities where cardinality($1::text[]) = 0 or id = any($1::text[]) order by name`, [s.cities]),
   ]);
-  const filas = L.rows.slice(0, POR_PAGINA_CONT);
+  // 30 nov (0260 · la DECISIÓN TOMADA «Moderar lo tuyo») · «suya»: las cuentas de la persona de quien mira (una consulta) y sus negocios entre los de la
+  // página (otra): la pantalla no ofrece ocultar, fijar, cerrar ni mover lo suyo y lo dice arriba. Guardián equipoNoActuaSobreSuNegocio.
+  const filas0 = L.rows.slice(0, POR_PAGINA_CONT), negs = [...new Set(filas0.map((x) => x.biz).filter((x): x is string => !!x))];
+  const [mias, negSuyos] = await Promise.all([db().query<{ c: string[] }>(`select sus_cuentas(cuenta_que_queda($1::uuid)) as c`, [s.id]).then((r) => new Set(r.rows[0]?.c ?? [])),
+    negs.length ? db().query<{ c: string[] }>(`select array(select x from unnest($2::text[]) x where es_su_negocio($1::uuid, array[x])) as c`, [s.id, negs]).then((r) => new Set(r.rows[0]?.c ?? [])) : Promise.resolve(new Set<string>())]);
+  const filas = filas0.map((x) => ({ ...x, suya: (!!x.uid && mias.has(x.uid)) || negSuyos.has(x.biz) }));
   return { filas, sig: L.rows.length > POR_PAGINA_CONT ? filas[filas.length - 1]!.cur : null, cab: cab.rows[0]!, ciudades: ciu.rows.filter((x) => x.filtro), destinos: ciu.rows };
 }
 /* 9b-3 · El barrido: los totales de Contenido (content_counts_cache) cada 10 minutos. */
@@ -185,7 +192,7 @@ export type HiloAdmin = NonNullable<Awaited<ReturnType<typeof hiloAdmin>>>;
 /* 5e · Contenido › Hoy en el barrio: lo que sale ahora en Hoy de las ciudades de quien mira (la misma regla post_en_hoy de la base) y lo
    que To'Latino retiró en las últimas 24 h, con su origen (la novedad de qué negocio, quién la publicó y cuándo) y cuánto le queda. */
 export type FilaHoy = { id: string; biz: string; bname: string; kind: string; title: string; quien: string | null; at: string; quedan: number; enHoy: boolean;
-  off: string | null; offAt: string | null; offBy: string | null; city_id: string; seguidores: number };
+  off: string | null; offAt: string | null; offBy: string | null; city_id: string; seguidores: number; suya?: boolean };
 export async function hoyAdmin(s: Staff) {
   const r = await db().query<FilaHoy>(
     `select p.id::text, p.business_id as biz, b.name as bname, p.kind, p.title,
@@ -199,6 +206,10 @@ export async function hoyAdmin(s: Staff) {
       where p.status = 'live' and p.publish_at > now() - interval '24 hours' and p.publish_at <= now() and (cardinality($1::text[]) = 0 or p.city_id = any($1::text[]))
         and (post_en_hoy(p) or p.hoy_off_at is not null)
       order by (p.hoy_off_at is not null), p.publish_at desc, p.id desc limit 200`, [s.cities]);
+  // 30 nov (0260) · «suya»: la novedad es de un negocio suyo (sin «Retirar de Hoy» ni «Devolver a Hoy»; hoyRetirar lo exige). Guardián equipoNoActuaSobreSuNegocio.
+  const negs = [...new Set(r.rows.map((x) => x.biz))];
+  const negSuyos = new Set(negs.length ? (await db().query<{ c: string[] }>(`select array(select x from unnest($2::text[]) x where es_su_negocio($1::uuid, array[x])) as c`, [s.id, negs])).rows[0]?.c ?? [] : []);
+  r.rows.forEach((x) => { x.suya = negSuyos.has(x.biz); });
   return { filas: r.rows, enHoy: r.rows.filter((x) => x.enHoy).length, negocios: new Set(r.rows.filter((x) => x.enHoy).map((x) => x.biz)).size, retiradas: r.rows.filter((x) => x.off).length };
 }
 export type HoyAdmin = Awaited<ReturnType<typeof hoyAdmin>>;

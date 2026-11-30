@@ -16,6 +16,7 @@ comisiones e impuestos). Versión: 15 nov 2026. Audiencia: equipo. Tema: equipo.
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
+| El plan de un negocio tuyo (eres su dueño, estás en su equipo con algo del panel en tus manos (pedidos, menú, mensajes, página, pagos, eventos o reparto), o lo es una cuenta que To'Latino juntó con la tuya) | Ni cortesía, ni extender la prueba, quitar la cortesía, reintentar el cobro o anular: «Este negocio es tuyo (…): lo hace otra persona del equipo.» En su 360° › Dinero no salen esos botones. |
 | Extender una prueba que ya terminó | No deja: solo pruebas activas. |
 | Cortesía a un negocio en Free | Pasa a Pro hoy; al terminar vuelve a Free con su contenido guardado. |
 | Reintentar y el banco rechaza | Lo dice; sigue el conteo de intentos. |
@@ -74,6 +75,7 @@ or deleted — schedule a new one; past quotes and sales keep their percent.
 ### What happens in each case
 | Case | What happens |
 |---|---|
+| The plan of a business of yours (you're its owner, you're on its team with part of the dashboard in your hands (orders, menu, messages, page, payouts, events or delivery), or an account To'Latino merged with yours is) | No courtesy, trial extension, courtesy removal, charge retry or cancellation: «This business is yours (…): another team member does it.» Those buttons don't show in its 360° › Money. |
 | Extending a trial that already ended | Not allowed: only active trials. |
 | Courtesy for a business on Free | It moves to Pro today; when it ends it goes back to Free with its content saved. |
 | Retrying and the bank declines | It says so; the attempt count continues. |

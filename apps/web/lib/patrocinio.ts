@@ -10,6 +10,7 @@ import type { Punto } from "./punto";
 import type { Tarjeta } from "./tarjeta";
 import { llave } from "./llaves-proveedores";
 import { finDePeriodo } from "./periodo-pro";
+import { esSuNegocio } from "./su-persona";
 
 /* C-002 · Patrocinados (canvas tolatino-master+, entrega/cambios.md C-002; migración 0173). Una sola caja para comprar un patrocinio, que usan
    los negocios (aquí) y los eventos (lib/patrocinio-evento.ts, C-003):
@@ -1090,6 +1091,9 @@ export async function terminarPorAdmin(staffId: string, ciudades: string[], id: 
     const s = (await c.query<{ negocio: string; ciudad: string; estado: string }>(`select business_id as negocio, city_id as ciudad, status as estado from sponsorships where id = $1::bigint for update`, [id])).rows[0];
     if (!s) return no("Ese patrocinio no existe.", "That sponsorship does not exist.");
     if (ciudades.length && !ciudades.includes(s.ciudad)) return no("Esa ciudad no es tuya.", "That city is not yours.");
+    // 30 nov (0260 · la DECISIÓN TOMADA «El dinero hacia tu negocio») · Ni terminar el patrocinio de su propio negocio (con «devolver», lo no usado le
+    // volvía a su tarjeta). Guardián equipoNoActuaSobreSuNegocio.
+    if (await esSuNegocio(c, staffId, s.negocio)) return no("Este patrocinio es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo termina otra persona del equipo.", "This sponsorship is for a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member ends it.");
     if (s.estado !== "activo" && s.estado !== "reservado") return no("Ya terminó.", "It is already over.");
     const d = (await c.query<{ cents: number | null }>(
       `update sponsorships set status = case when status = 'reservado' then 'cancelado' else 'terminado' end, end_kind = 'admin', end_reason = $2, ended_at = now(), ended_by = $3, auto_renew = false,

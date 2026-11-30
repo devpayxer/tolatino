@@ -57,6 +57,8 @@ de las ciudades de quien mira. Terminar un patrocinio: Crecimiento · editar. Es
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
+| Destacar, quitar de la lista o retirar el destacado de un negocio tuyo o de un evento de tu negocio (eres su dueño, estás en su equipo con algo del panel en tus manos (pedidos, menú, mensajes, página, pagos, eventos o reparto), o lo es una cuenta que To'Latino juntó con la tuya) | No se puede: «Este negocio es tuyo (…)» o «Este evento es de un negocio tuyo (…): lo hace otra persona del equipo.» La base también lo impide. |
+| Terminar el patrocinio de un negocio tuyo o de un evento suyo (con o sin «devolver») | No se puede: «Este patrocinio es de un negocio tuyo (…): lo termina otra persona del equipo.» |
 | Una campaña llega a más personas de las de Configuración (1 000 de fábrica) | Queda «por aprobar». La aprueba **otra** persona del equipo; quien la creó no puede. |
 | Es de noche en la ciudad (10 PM a 7 AM) | La campaña espera y sale a las 7 AM. |
 | Una persona ya recibió las campañas de la semana (2 de fábrica) | Queda «en tope» y esa campaña no le llega. Por SMS, el tope es por mes (1). |
@@ -133,6 +135,8 @@ de las ciudades de quien mira. Terminar un patrocinio: Crecimiento · editar. Es
 ### What happens in each case
 | Case | What happens |
 |---|---|
+| Featuring, removing from the list or retiring the pin of a business of yours or an event of your business (you're its owner, you're on its team with part of the dashboard in your hands (orders, menu, messages, page, payouts, events or delivery), or an account To'Latino merged with yours is) | Not allowed: «This business is yours (…)» or «This event is from a business of yours (…): another team member does it.» The database also blocks it. |
+| Ending the sponsorship of a business of yours or one of its events (with or without «refund») | Not allowed: «This sponsorship is for a business of yours (…): another team member ends it.» |
 | A campaign reaches more people than set in Configuration (1,000 by default) | It stays "needs approval". **Another** team member approves it; whoever created it cannot. |
 | It is night in the city (10 PM to 7 AM) | The campaign waits and goes out at 7 AM. |
 | A person already got this week's campaigns (2 by default) | They are "at limit" and this campaign does not reach them. By SMS, the limit is per month (1). |

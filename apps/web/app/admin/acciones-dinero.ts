@@ -7,6 +7,9 @@ import { auditar, staff } from "@/lib/admin";
 import { avisarNegocio } from "@/lib/avisos";
 import { db, tx } from "@/lib/db";
 import type { ResAdm } from "./acciones-colas";
+import { esSuNegocio } from "@/lib/su-persona";
+import { idioma } from "@/lib/idioma";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 
 export async function pagosPausar(negocio: string, pausar: boolean, motivo: string): Promise<ResAdm> {
   const s = await staff();
@@ -17,6 +20,9 @@ export async function pagosPausar(negocio: string, pausar: boolean, motivo: stri
     `select a.stripe_account_id as acct, a.payouts_paused as paused, a.payouts_sync_at is not null as sync, b.city_id as city, b.name from stripe_accounts a join businesses b on b.id = a.business_id
       where a.business_id = $1 and (cardinality($2::text[]) = 0 or b.city_id = any($2::text[]))`, [id, s.cities])).rows[0];
   if (!a) return { ok: false, mensaje: "Ese negocio no tiene cuenta de cobro en tus ciudades." };
+  // 30 nov (0260 · la DECISIÓN TOMADA «El dinero hacia tu negocio») · Ni pausar ni reanudar los pagos de su propio negocio. Guardián equipoNoActuaSobreSuNegocio.
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  if (await esSuNegocio(db(), s.id, id)) return { ok: false, mensaje: E2("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") };
   if (a.paused === !!pausar && !a.sync) return { ok: true, mensaje: pausar ? "Los pagos ya estaban en pausa." : "Los pagos ya estaban activos." };
   // 21 nov (9t2) · (1) La decisión, ANTES de Stripe: el estado (con el anterior en el where), la marca «Stripe todavía no lo confirmó» y la
   // auditoría, en una transacción. Desde aquí lo nuestro ya respeta la pausa (las liquidaciones de eventos y el simulador miran payouts_paused).

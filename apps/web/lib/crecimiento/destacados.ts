@@ -8,6 +8,7 @@ import { sumarDias } from "../evt-comun";
 import { hoyEn } from "../fecha-local";
 import { destacadosEventos } from "../evt-publico";
 import { bien, mal, type Bi, type Res } from "./comun";
+import { esSuNegocio } from "../su-persona";
 
 /* 9h · Super Admin › Crecimiento › Destacados (prototipo secMkt «Destacados»: «los Pro de la portada; rotación diaria automática; aquí fijas o quitas a
    mano por 7 días con motivo»). Fijar = sale primero en Negocios › Destacados de su ciudad; quitar = no entra a la rotación. Dura destacados_dias (7) y
@@ -32,6 +33,9 @@ export async function fijarDestacado(s: Staff, p: { ciudad: string; negocio: str
     return await tx(async (c) => {
       const b = (await c.query<{ name: string; city_id: string; status: string }>(`select name, city_id, status from businesses where id = $1`, [p.negocio])).rows[0];
       if (!b || b.city_id !== p.ciudad) return mal("Ese negocio no es de esta ciudad.", "That business is not in this city.");
+      // 30 nov (0260 · la DECISIÓN TOMADA «El dinero hacia tu negocio») · Ni fijar ni quitar de la lista su propio negocio (la base lo vuelve a exigir:
+      // featured_reglas). Guardián equipoNoActuaSobreSuNegocio.
+      if (await esSuNegocio(c, s.id, p.negocio)) return mal("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.");
       if (b.status !== "active") return mal("Ese negocio no está activo.", "That business is not active.");
       const id = (await c.query<{ id: string }>(
         `insert into featured (city_id, business_id, mode, to_at, by_staff_id, reason) values ($1, $2, $3, now() + make_interval(days => $4::int), $5, $6) returning id::text`,
@@ -56,10 +60,13 @@ export async function retirarDestacado(s: Staff, id: string, motivo: string): Pr
   if (!/^\d{1,18}$/.test(String(id))) return mal("Ese destacado no existe.", "That featured entry does not exist.");
   if (m.length < 3) return mal("Escribe el motivo.", "Write the reason.");
   return tx(async (c) => {
-    const f = (await c.query<{ city: string; biz: string | null; ev: string | null; vivo: boolean }>(`select city_id as city, business_id as biz, event_id::text as ev, retired_at is null and to_at > now() as vivo from featured where id = $1::bigint for update`, [id])).rows[0];
+    const f = (await c.query<{ city: string; biz: string | null; ev: string | null; vivo: boolean; negocio: string | null }>(`select city_id as city, business_id as biz, event_id::text as ev, retired_at is null and to_at > now() as vivo,
+      coalesce(business_id, (select e.business_id from events e where e.id = featured.event_id)) as negocio from featured where id = $1::bigint for update`, [id])).rows[0];
     if (!f) return mal("Ese destacado no existe.", "That featured entry does not exist.");
     if (!enCiudad(s, f.city)) return mal("Esa ciudad no es tuya.", "That city is not yours.");
     if (!f.vivo) return mal("Ya terminó.", "It is already over.");
+    // 30 nov (0260) · Ni retirar el destacado de su propio negocio o de un evento de su negocio (la base lo vuelve a exigir). Guardián equipoNoActuaSobreSuNegocio.
+    if (await esSuNegocio(c, s.id, f.negocio)) return mal("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.");
     await c.query(`update featured set retired_at = now(), retired_by = $2, retired_reason = $3 where id = $1::bigint`, [id, s.id, m]);
     // 9t · Un evento: sale de Destacados de Eventos al momento (vuelve a su lugar de siempre en la lista del día).
     if (f.ev) {
@@ -85,11 +92,13 @@ export async function fijarDestacadoEvento(s: Staff, p: { evento: string; desde:
   const cfg = await valores("destacados_evt_por_ciudad");
   try {
     return await tx(async (c) => {
-      const e = (await c.query<{ city: string; titulo: Bi; tz: string; hoy: string; fin: string | null }>(
-        `select e.city_id as city, e.title as titulo, ci.timezone as tz, to_char(now() at time zone ci.timezone, 'YYYY-MM-DD') as hoy,
+      const e = (await c.query<{ city: string; biz: string; titulo: Bi; tz: string; hoy: string; fin: string | null }>(
+        `select e.city_id as city, e.business_id as biz, e.title as titulo, ci.timezone as tz, to_char(now() at time zone ci.timezone, 'YYYY-MM-DD') as hoy,
                 (select max(d.local_date)::text from event_dates d where d.event_id = e.id and d.listable and d.ends_at > now()) as fin
            from events e join cities ci on ci.id = e.city_id where e.id = $1::bigint and e.status <> 'cancelled'`, [evento])).rows[0];
       if (!e) return mal("Ese evento no existe o se canceló.", "That event does not exist or was cancelled.");
+      // 30 nov (0260) · Ni destacar un evento de su propio negocio (la base lo vuelve a exigir). Guardián equipoNoActuaSobreSuNegocio.
+      if (await esSuNegocio(c, s.id, e.biz)) return mal("Este evento es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This event is from a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.");
       if (!enCiudad(s, e.city)) return mal("Esa ciudad no es tuya.", "That city is not yours.");
       if (!e.fin) return mal("Ese evento no está publicado o ya pasó: solo se destaca lo que se ve.", "That event is not live or is over: only what shows can be featured.");
       const d0 = desde && desde > e.hoy ? desde : e.hoy, hasta = hasta0 > e.fin ? e.fin : hasta0;

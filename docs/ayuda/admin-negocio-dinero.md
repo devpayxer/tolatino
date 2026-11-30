@@ -28,6 +28,7 @@ Solo negocios de tus ciudades. Todo pide motivo y queda en el Historial.
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
+| Un negocio tuyo (eres su dueño, estás en su equipo con algo del panel en tus manos (pedidos, menú, mensajes, página, pagos, eventos o reparto), o lo es una cuenta que To'Latino juntó con la tuya) | Sin «Pausar pagos» ni «Reanudar pagos» ni lo del plan; el servidor lo rechaza: «Este negocio es tuyo (…): lo hace otra persona del equipo.» |
 | Pausar pagos | La cuenta queda «En pausa por To’Latino» con quién, cuándo y el motivo. El dueño recibe «Pagos al banco en pausa» y lo ve en Cobros. Se sigue cobrando. |
 | Reanudar | Lo pendiente sale el próximo martes. El dueño recibe «Pagos al banco reanudados». |
 | Stripe no responde al pausar (o reanudar) | La decisión ya quedó anotada (con su auditoría y el aviso al dueño) y To'Latino ya la respeta; dice «Stripe no respondió: se le vuelve a pedir solo en unos minutos» y el sistema se lo pide a Stripe hasta que quede igual. Tocar otra vez solo vuelve a pedírselo. |
@@ -77,6 +78,7 @@ Only businesses in your cities. Everything asks for a reason and goes into the H
 ### What happens in each case
 | Case | What happens |
 |---|---|
+| A business of yours (you're its owner, you're on its team with part of the dashboard in your hands (orders, menu, messages, page, payouts, events or delivery), or an account To'Latino merged with yours is) | No «Pause payouts», «Resume payouts» or plan actions; the server rejects them: «This business is yours (…): another team member does it.» |
 | Pause payouts | The account shows «Paused by To'Latino» with who, when and the reason. The owner gets «Bank payouts paused» and sees it in Payouts. Charging continues. |
 | Resume | What is pending goes out next Tuesday. The owner gets «Bank payouts resumed». |
 | Stripe does not respond when pausing (or resuming) | The decision is already recorded (with its audit entry and the owner's notice) and To'Latino already follows it; it says «Stripe did not answer: it is asked again by itself in a few minutes» (in Spanish on screen) and the system asks Stripe until both match. Tapping again only asks it again. |

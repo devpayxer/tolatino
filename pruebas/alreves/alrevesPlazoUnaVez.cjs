@@ -29,7 +29,8 @@ const casos = [
   [A, '`select count(*)::int as n from queue_items q ${UNE_TICKET}\n', '`select count(*)::int as n from queue_items q\n', 'listaCasos: una consulta con SLA_UNIDO sin', 'el total de la lista sin la unión'],
   [A, 'const TK = "sla_tk", SLA_UNIDO = slaCase(cfgSql, TK), UNE_TICKET = uneTicket(TK);', 'const TK = "sla_tk", SLA_UNIDO = slaCase(cfgSql, TK), UNE_TICKET = uneTicket("otra");', 'con el mismo alias', 'la unión con otro alias que el plazo'],
   // Un «order by» con cfg_int por fila en cualquier consulta de la app.
-  ['apps/web/app/admin/acciones-colas.ts', 'order by extract(epoch from now() - q.opened_at) / (${sla} * 3600) desc limit 1', 'order by extract(epoch from now() - q.opened_at) / (${cfgSql("cola_sla_sop")} * 3600) desc limit 1', '«order by» con un valor de Configuración por fila', '«Tomar siguiente» ordena con cfgSql(…) por fila'],
+  // (30 nov, 0260 · revisión de Fable, M8) «Tomar siguiente» elige los 25 más viejos en «top» (materializado) y ordena por su r: el defecto, en ese orden.
+  ['apps/web/app/admin/acciones-colas.ts', 'order by r desc limit 25)', 'order by extract(epoch from now() - q.opened_at) / (${cfgSql("cola_sla_sop")} * 3600) desc limit 25)', '«order by» con un valor de Configuración por fila', '«Tomar siguiente» ordena con cfgSql(…) por fila'],
   ['apps/web/lib/ficha.ts', "status = 'visible' order by sort limit ${b.plan === \"pro\" ? cfgSql(\"pro_fotos\") : cfgSql(\"free_fotos\")}`,", "status = 'visible' order by sort < cfg_int('pro_fotos') desc, sort limit ${b.plan === \"pro\" ? cfgSql(\"pro_fotos\") : cfgSql(\"free_fotos\")}`,", '«order by» con un valor de Configuración por fila', 'un cfg_int literal en el orden de las fotos'],
   // 29 nov (LAUNCH «0257, lo que dejó la revisión de Fable» (2)): el valor de Configuración guardado en una constante e interpolado en el «order by» es el mismo
   // defecto (cada caso cambia DOS sitios del archivo: la constante y el orden).

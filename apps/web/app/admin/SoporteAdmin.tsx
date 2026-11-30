@@ -243,6 +243,8 @@ export function SoporteAdmin({ tab, filas, sig, kpis, caso, plazo, macros, q, f,
       ]} />);
     }
     // 30 nov (0258 · segunda revisión de Fable) · Un caso de su propia persona: sin «Resolver y devolver», con el candado (el servidor lo rechaza).
+    // 30 nov (0260) · Un caso de un negocio suyo: sin «Resolver y devolver» (puedeDevolver en falso) y lo dice. Guardián equipoNoActuaSobreSuNegocio.
+    if (abierto && puede.devolver && k.suyoNeg && pago && queda > 0) out.push(<A.AdminNote key="dev-suyo-neg" tone="warn" icon="lock">{E2("Ese dinero es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "That money belongs to a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.")}</A.AdminNote>);
     if (abierto && puede.devolver && k.puedeDevolver && k.suya && pago && queda > 0) out.push(<A.AdminNote key="dev-suya" tone="warn" icon="lock">{E2("Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.", "That money goes to your account, or one merged with yours: another team member makes the refund.")}</A.AdminNote>);
     if (abierto && puede.devolver && k.puedeDevolver && !k.suya && pago && queda > 0) {
       out.push(<PanelBloques key="dev2" bloques={[{ type: "acts", items: [{ l: E2("Resolver y devolver", "Resolve and refund"), icon: "card", onClick: () => { const clave = nuevaClave(); setConf({

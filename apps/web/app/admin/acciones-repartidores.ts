@@ -15,7 +15,8 @@ const listo = () => { revalidatePath("/admin/repartidores"); revalidatePath("/ad
 export async function dlvResolver(id: string, motivo: string): Promise<ResAdm> {
   const s = await staff();
   if (!s || !s.puede("dlv", "editar")) return no("Tu rol solo puede ver Repartidores.");
-  const r = await resolverIncidencia(s, String(id ?? ""), String(motivo ?? ""));
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b); // 30 nov (0260) · el texto de lo suyo, en su idioma
+  const r = await resolverIncidencia(s, String(id ?? ""), String(motivo ?? ""), E2);
   if (r.ok) listo();
   return r;
 }

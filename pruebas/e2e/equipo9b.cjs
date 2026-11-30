@@ -221,9 +221,11 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
       ok((await AC.decidirRepUsr(QRG, 'sin_accion', 'Prueba equipo9b')).mensaje === REP && (await AC.decidirRepUsr(QRG, 'sancionar', 'Prueba equipo9b', 'adv')).mensaje === REP,
         'no decide un reporte sobre su fusionada (ni «Sin acción» ni «Sancionar»)');
       // El dueño de un negocio (borrador, no se ve en ninguna parte): Hilda no se manda el mensaje del equipo a sí misma, ni a su fusionada.
-      const DUE = 'El dueño eres tú (tu cuenta o una que se juntó con la tuya): este mensaje no se manda a uno mismo.';
-      ok((await AN.mensajeAlDueno(NH, 'push', 'Hola, revisa tu horario', 'Prueba equipo9b')).mensaje === DUE && (await AN.mensajeAlDueno(NG, 'push', 'Hola, revisa tu horario', 'Prueba equipo9b')).mensaje === DUE,
-        'el mensaje al dueño no se manda a su propia persona (su negocio y el de su fusionada)');
+      // 30 nov (0260) · Su negocio (y el de su fusionada) lo cierra antes Negocio 360° entero (hacer(): «Este negocio es tuyo…»; equipo9b2): el mensaje del dueño
+      // («El dueño eres tú…», la persona del dueño) se queda en el código por si acaso, pero ya no se alcanza desde el Super Admin.
+      const NEG360 = 'Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): desde aquí no cambias nada de él. Lo hace otra persona del equipo; lo tuyo, en tu panel.';
+      ok((await AN.mensajeAlDueno(NH, 'push', 'Hola, revisa tu horario', 'Prueba equipo9b')).mensaje === NEG360 && (await AN.mensajeAlDueno(NG, 'push', 'Hola, revisa tu horario', 'Prueba equipo9b')).mensaje === NEG360,
+        'el mensaje al dueño no se manda a su propia persona (su negocio y el de su fusionada; desde 0260 lo dice Negocio 360°: «Este negocio es tuyo…»)');
       // aplicarSancion (el camino que sanciona a una persona en la Comunidad): ni a su fusionada ni a sí misma, aunque la llame otro sitio.
       for (const [quien, id] of [['su fusionada', G], ['su propia cuenta', H]]) {
         const m = await D.tx(async (c) => { try { await AP.aplicarSancion(c, { userId: id, ciudad: 'hzl', kind: 'adv', motivo: 'Prueba equipo9b', staffId: H }); return 'se aplicó'; } catch (e) { return String(e.message); } });
@@ -231,14 +233,16 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
       }
       // 30 nov (revisión de Fable, I1) · Colas › Cambios sensibles y reclamos: ni aplicar ni rechazar lo de su persona.
       const CAMBIO = 'Este cambio es sobre tu persona (tu cuenta o una que se juntó con la tuya): lo decide otra persona del equipo.';
+      // 30 nov (0260) · El caso de un negocio suyo (transferir NH) lo rechaza antes abrir(): «Este caso es de un negocio tuyo…» (equipo9b2).
+      const CASO = 'Este caso es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.';
       ok((await ACO.decidirCambio(QC.borrar, false, 'Prueba equipo9b')).mensaje === CAMBIO && (await ACO.decidirCambio(QC.fusionar, false, 'Prueba equipo9b')).mensaje === CAMBIO
-        && (await ACO.decidirCambio(QC.hacia, true, 'Prueba equipo9b')).mensaje === CAMBIO && (await ACO.decidirCambio(QC.suyo, false, 'Prueba equipo9b')).mensaje === CAMBIO,
+        && (await ACO.decidirCambio(QC.hacia, true, 'Prueba equipo9b')).mensaje === CAMBIO && (await ACO.decidirCambio(QC.suyo, false, 'Prueba equipo9b')).mensaje === CASO,
         'Colas no decide un cambio sensible sobre su persona (borrar su cuenta, fusionar otra hacia la suya, transferir hacia ella o un negocio suyo; aplicar ni rechazar)');
       const RECL = 'Este reclamo es tuyo, o el negocio es tuyo (tu cuenta o una que se juntó con la tuya): lo decide otra persona del equipo.';
-      ok((await ACO.decidirReclamo(QR.suyo, true, 'Prueba equipo9b')).mensaje === RECL && (await ACO.decidirReclamo(QR.deSuNegocio, false, 'Prueba equipo9b')).mensaje === RECL,
+      ok((await ACO.decidirReclamo(QR.suyo, true, 'Prueba equipo9b')).mensaje === RECL && (await ACO.decidirReclamo(QR.deSuNegocio, false, 'Prueba equipo9b')).mensaje === CASO,
         'Colas no decide un reclamo de su persona (el suyo, ni el de un negocio suyo)');
       const TRF = 'El negocio es tuyo o el nuevo dueño eres tú (tu cuenta o una que se juntó con la tuya): la transferencia la pide otra persona del equipo.';
-      ok((await AN.pedirTransferencia(NV, `+1${await telDe(H)}`, 'Prueba equipo9b')).mensaje === TRF && (await AN.pedirTransferencia(NH, `+1${await telDe(V)}`, 'Prueba equipo9b')).mensaje === TRF,
+      ok((await AN.pedirTransferencia(NV, `+1${await telDe(H)}`, 'Prueba equipo9b')).mensaje === TRF && (await AN.pedirTransferencia(NH, `+1${await telDe(V)}`, 'Prueba equipo9b')).mensaje === NEG360,
         'Negocios 360° no pide transferir hacia ella ni un negocio suyo');
       // (revisión de Fable, I2) · La sanción de repartidor y el dinero.
       const REPA = 'Esa cuenta de repartidor es tuya, o se juntó con la tuya: lo decide otra persona del equipo.';

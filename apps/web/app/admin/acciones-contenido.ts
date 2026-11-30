@@ -13,6 +13,9 @@ import { avisarOculto } from "@/lib/apelaciones";
 import { avisarMuchos } from "@/lib/avisos";
 import { db, tx } from "@/lib/db";
 import type { ResAdm } from "./acciones-colas";
+import { esSuNegocio, esSuPersona } from "@/lib/su-persona";
+import { idioma } from "@/lib/idioma";
+import { dosIdiomas } from "@/lib/dos-idiomas";
 
 const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const motivoOk = (m: unknown) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 500) : "");
@@ -39,13 +42,18 @@ export async function loteOcultarUno(k: string, id: string, motivo: string): Pro
   const m = motivoOk(motivo);
   if (!m) return no("Escribe el motivo.");
   const kind = k === "pub" ? "com_post" : "com_comment", tabla = k === "pub" ? "com_posts" : "com_comments";
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const r = await tx(async (c) => {
-    const x = (await c.query<{ autor: string | null; oficial: boolean; status: string; ciudad: string; body: string }>(
-      `select t.author_user_id::text as autor, ${k === "pub" ? "t.author_kind = 'official'" : "false"} as oficial, t.status, t.city_id as ciudad, t.body
+    const x = (await c.query<{ autor: string | null; negocio: string | null; oficial: boolean; status: string; ciudad: string; body: string }>(
+      `select t.author_user_id::text as autor, t.business_id as negocio, ${k === "pub" ? "t.author_kind = 'official'" : "false"} as oficial, t.status, t.city_id as ciudad, t.body
          from ${tabla} t where t.id = $1::bigint and (cardinality($2::text[]) = 0 or t.city_id = any($2::text[])) for update`, [id, s.cities])).rows[0];
     if (!x) return "Ya no está.";
     // La cuenta oficial no se oculta en lote (MEM 651): si hace falta, una persona la oculta sola, desde su fila.
     if (x.oficial || !x.autor) return "Es de la cuenta oficial: no se oculta en lote.";
+    // 30 nov (0260 · la DECISIÓN TOMADA «Moderar lo tuyo») · Lo de su persona o lo que recomienda un negocio suyo, tampoco en lote: lo hace otra persona
+    // del equipo (la pantalla lo cuenta como un fallo con su motivo). Guardián equipoNoActuaSobreSuNegocio.
+    if (await esSuPersona(c, s.id, x.autor)) return E2("Es tuyo (lo escribió tu cuenta, o una que se juntó con la tuya): lo decide otra persona del equipo.", "It’s yours (your account, or one merged with yours, wrote it): another team member decides it.");
+    if (await esSuNegocio(c, s.id, x.negocio)) return E2("Recomienda un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "It recommends a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
     if (x.status !== "visible") return x.status === "hidden" ? "Ya estaba oculto." : "Su autor lo borró.";
     const rep = (await c.query<{ quien: string }>(
       `update content_reports set status = 'actioned', decided_by = $3, decided_at = now() where target_kind = $1 and target_id = $2 and status = 'open' returning reporter_user_id::text as quien`,
@@ -72,11 +80,14 @@ export async function pubMoverCiudad(id: string, ciudad: string, motivo: string)
   if (s.cities.length && !s.cities.includes(ciudad)) return no("Esa ciudad no es de las tuyas.");
   const m = motivoOk(motivo);
   if (!m) return no("Escribe el motivo.");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const r = await tx(async (c) => {
-    const p = (await c.query<{ city_id: string; kind: string; body: string; recs: number }>(
-      `select p.city_id, p.kind, p.body, (select count(*)::int from com_comments x where x.post_id = p.id and x.business_id is not null) as recs
+    const p = (await c.query<{ autor: string | null; city_id: string; kind: string; body: string; recs: number }>(
+      `select p.author_user_id::text as autor, p.city_id, p.kind, p.body, (select count(*)::int from com_comments x where x.post_id = p.id and x.business_id is not null) as recs
          from com_posts p where p.id = $1::bigint and p.status <> 'deleted' and (cardinality($2::text[]) = 0 or p.city_id = any($2::text[])) for update`, [id, s.cities])).rows[0];
     if (!p) return "Esa publicación ya no está.";
+    // 30 nov (0260 · «Moderar lo tuyo») · Ni mover lo suyo de ciudad (lo que recomienda negocios no se mueve: abajo). Guardián equipoNoActuaSobreSuNegocio.
+    if (await esSuPersona(c, s.id, p.autor)) return E2("Es tuyo (lo escribió tu cuenta, o una que se juntó con la tuya): lo decide otra persona del equipo.", "It’s yours (your account, or one merged with yours, wrote it): another team member decides it.");
     if (p.city_id === ciudad) return "Ya está en esa ciudad.";
     if (p.kind === "recomendacion" || p.recs) return "Recomienda negocios de su ciudad: no se mueve. Si está en la ciudad equivocada, ocúltala con el motivo.";
     const to = (await c.query<{ name: string }>(`select name from cities where id = $1`, [ciudad])).rows[0];

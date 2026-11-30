@@ -3,7 +3,7 @@ import { auditar, type Staff } from "./admin";
 import { db, tx } from "./db";
 import { KIND_REPARTO } from "./reparto-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
-import { esSuPersona } from "./su-persona";
+import { esSuNegocio, esSuPersona } from "./su-persona";
 
 /* 9n · Super Admin › Repartidores (ADM-DLV; apps-delivery-checkin.md §1.5): la lista de las personas que reparten para un negocio (por
    persona, no por equipo: una puede repartir para varios), su 360° (equipos, entregas, pruebas, incidencias, sanciones), las incidencias
@@ -136,13 +136,16 @@ async function ciudadDe(uid: string): Promise<string | null> {
 }
 const enSusCiudades = (s: Staff, city: string | null) => !s.cities.length || (!!city && s.cities.includes(city));
 
-export async function resolverIncidencia(s: Staff, id: string, motivo: string): Promise<ResD> {
+export async function resolverIncidencia(s: Staff, id: string, motivo: string, E2: (a: string, b: string) => string = (a) => a): Promise<ResD> {
   const m = motivoOk(motivo);
   if (m.length < 3) return { ok: false, mensaje: "Escribe cómo se resolvió." };
   if (!/^\d{1,18}$/.test(id)) return { ok: false, mensaje: "Esa incidencia no existe." };
   return tx(async (c) => {
-    const i = (await c.query<{ city: string; status: string; rep: string }>(`select city_id as city, status, driver_user::text as rep from delivery_incidents where id = $1::bigint for update`, [id])).rows[0];
+    const i = (await c.query<{ city: string; status: string; rep: string; negocio: string | null }>(`select city_id as city, status, driver_user::text as rep, business_id as negocio from delivery_incidents where id = $1::bigint for update`, [id])).rows[0];
     if (!i || !enSusCiudades(s, i.city)) return { ok: false, mensaje: "Esa incidencia no existe." } as const;
+    // 30 nov (0260) · Ni la incidencia de su propia entrega (es el repartidor) ni la de un negocio suyo: la resuelve otra persona del equipo. Guardián equipoNoActuaSobreSuNegocio.
+    if (await esSuPersona(c, s.id, i.rep)) return { ok: false, mensaje: E2("Esa entrega es tuya (tu cuenta o una que se juntó con la tuya es la del repartidor): la resuelve otra persona del equipo.", "That delivery is yours (your account or one merged with yours is the driver’s): another team member resolves it.") } as const;
+    if (await esSuNegocio(c, s.id, i.negocio)) return { ok: false, mensaje: E2("Este negocio es tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This business is yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") } as const;
     if (i.status !== "open") return { ok: false, mensaje: "Ya estaba resuelta." } as const;
     await c.query(`update delivery_incidents set status = 'resolved', resolution = $2, resolved_by = $3, resolved_at = now() where id = $1::bigint`, [id, m, s.id]);
     await c.query(`update queue_items set status = 'decided', decision = 'resuelta', reason = $2, decided_by = $3, decided_at = now() where queue = 'entrega' and subject_kind = 'delivery_incident' and subject_id = $1 and status = 'open'`, [id, m, s.id]);

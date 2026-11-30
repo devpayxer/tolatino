@@ -75,6 +75,7 @@ Ciudad (evt:aprobar); **ocultar y bloquear**: Admin (evt:retirar). Pestaña **Bu
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
+| Un evento o una liquidación de un negocio tuyo (eres su dueño, estás en su equipo con algo del panel en tus manos (pedidos, menú, mensajes, página, pagos, eventos o reparto), o lo es una cuenta que To'Latino juntó con la tuya) | Ni aprobarlo, pedir cambios, rechazarlo, ocultarlo, cancelarlo, congelar la venta, ajustar el cupo o extender la venta, ni verificar o bloquear a tu negocio como organizador, ni retener o soltar su liquidación: «Este evento es de un negocio tuyo (…)» / «Esta liquidación es de un negocio tuyo (…): la decide otra persona del equipo.» |
 | Apruebas un cambio que importa | El cambio pasa a la versión publicada (sube la versión) y la fecha pública se mueve. |
 | Pides cambios o no apruebas un cambio | Sigue en vivo la versión anterior; el negocio recibe el motivo en su panel. |
 | El negocio apela un evento oculto o no aprobado, o un bloqueo | Caso en **Colas › Apelaciones** (72 h); lo decide **otra persona**, nunca quien ocultó, no aprobó o bloqueó (la base lo impide). Levantar: el evento se ve otra vez (o queda aprobado), o el organizador vuelve a publicar. |
@@ -228,6 +229,7 @@ adds payouts by status and cancellations.
 ### What happens in each case
 | Case | What happens |
 |---|---|
+| An event or payout of a business of yours (you're its owner, you're on its team with part of the dashboard in your hands (orders, menu, messages, page, payouts, events or delivery), or an account To'Latino merged with yours is) | You can't approve, ask for changes, reject, hide, cancel, freeze sales, adjust capacity or extend sales, verify or block your business as organizer, or hold or release its payout: «This event is from a business of yours (…)» / «This payout is for a business of yours (…): another team member decides it.» |
 | You approve a change that matters | The change goes into the published version (the version goes up) and the public date moves. |
 | You ask for changes or do not approve a change | The previous version stays live; the business gets the reason in its panel. |
 | The business appeals a hidden or unapproved event, or a block | Case in **Queues › Appeals** (72 h); **another person** decides, never whoever hid, did not approve or blocked (the database prevents it). Lifting: the event shows again (or is approved), or the organizer can publish again. |
