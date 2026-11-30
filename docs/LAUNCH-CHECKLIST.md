@@ -4629,6 +4629,25 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       `status = 'visible'` tendría que conocer y que, con el proceso cortado a mitad, alguien tendría que recoger. Guardián `copiaRevisionBajoCandado`
       (también: nadie más borra o escribe una copia de revisión ni nombra ese candado), al revés `alrevesCopiaRevision` (28 casos). Ayuda:
       admin-fotos-revision-automatica (el caso «se aprueba justo cuando vuelve a juntar reportes»).
+      _hecho (30 nov, Opus; revisión de Fable de 8f52880):_ (I, importante) una fila hermana QUITADA sin `rev_llave` (la copia de una novedad que el
+      negocio sacó, 'autor'; también 'owner', 'replaced', 'admin') contaba como viva y retenía la pública de la foto que la capa 3 ocultaba o rechazaba
+      (servida para siempre). Ahora solo la necesita una fila que se sirve (`sirveLoPublico`: visible, o en revisión de la Comunidad sin `rev_llave`) en
+      `quitarDeLoPublico`, `decidir` y `sacarOculta`; y toda vuelta de una quitada a visible (Negocios 360° › Restaurar foto, la apelación de una foto que
+      quitó el equipo) pasa antes por `prepararVuelta`: con el candado de la copia, «oculta» si otra fila de la foto está oculta o rechazada; si falta la
+      maestra, vuelve de la copia de revisión (con sus variantes) o se niega («La foto ya no está en el almacén: pídele al negocio que la vuelva a
+      subir.», ES/EN). (M3) `moverAPrivada` relee su fila bajo candado y no mueve ni borra si cambió (una publicada entre su lectura y su transacción
+      quedaba sin ningún archivo; revcopia9b H). (M4) las copias de una fila (novedad desde la galería, «Repetir evento») toman la original «for share» y
+      solo si sigue visible. (M6) `sacarCopiaRevision` compara también el ETag. El guardián caza la clase (lista por archivo `COPIA_EN`; `llaveRevision`
+      solo en guardarNoPublicada y la capa 3; `sinFilaViva` solo del barrido; `fotosFuera` solo de la purga; las vueltas a visible y las copias), al
+      revés con 52 casos. Ayuda: admin-negocios (FAQ «Restaurar foto»), admin-fotos-revision-automatica y admin-privacidad. La 0258 (otro encargo) no toca
+      media_orphans: no choca; sí toca `decidirApelacion` (le suma `E2`): aquí se le suma con la MISMA firma para que la unión no choque, y el texto en
+      inglés llega cuando la acción del Super Admin lo pase (la 0258 ya lo pasa).
+- [ ] **→ 9b** · **Despliegue de la copia de revisión bajo candado: la ventana con la app anterior (30 nov, Opus; revisión de Fable de 8f52880, M8):**
+      mientras el despliegue tiene a la vez la app anterior y la nueva (segundos), la anterior saca la copia de revisión después de publicar SIN el candado
+      (`despuesDePublicar` / `despuesDePersona` con `borrarObjeto`) y su capa 3 la escribe sin él: si en esa ventana una foto se publica en una y vuelve a
+      juntar reportes en la otra, la carrera de antes sigue posible (la foto sin ninguna copia). Pide las dos cosas en segundos y en la misma foto; no se
+      puede cerrar desde el código nuevo (la app anterior no conoce el candado). Decidir al subir: aceptarla (y mirar Sistema › Salud y las apelaciones
+      de foto de esa hora) o desplegar con la capa 3 apagada unos minutos (Contenido › Auto-moderación › foto3) y volver a encenderla.
 - [ ] **→ 9b** · **Barrido de huérfanas: lo que queda «sin explicar» con su fila viva (29 nov, Opus; de la línea de arriba):** el barrido no borra lo
       que ninguna fila explica, y en eso caen también dos restos que el código conoce: la copia de revisión `privado/rev/<uuid>.jpg` de una foto ya
       publicada que `despuesDePublicar` / `despuesDePersona` no lograron sacar (su borrado va con `.catch`; la fila vive, visible, con `rev_llave` nula)
@@ -4651,6 +4670,9 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       clase: ningún camino vuelve a escribir esa llave pública; se podría sacar con la misma regla —la fila privada con su `privado/o/` entero, ninguna
       copia viva con esa url—, pero es una decisión aparte); (b) sacar a mano lo sin explicar desde Sistema › Salud: sin botón, como estaba (borrar lo
       desconocido no tiene vuelta atrás; decisión del fundador).
+      _hecho (30 nov, Opus; revisión de Fable de 8f52880):_ la copia de una foto que nadie ve ahora (quitada por su dueño o por el equipo) ya no sale
+      como «otra_llave»: tiene su motivo («revision_sin_publicar», ES/EN en Sistema › Salud) y se guarda (`prepararVuelta` la usa si el equipo restaura la
+      foto y su pública ya no está); la 0259 solo cambia los checks de nombre puesto por la base (`media_orphans_check…`).
 - [x] **→ 9q** · **Cobros 0245: lo que dejó la revisión de Fable (29 nov, de a6998cf; sube sin esto):** (2) si el proceso se corta entre crear la verificación y mandar su aviso (`verificacionNueva`), el aviso `plan_verify`/`renta_verify_tarde` tarda hasta 15 min (la primera pasada del barrido excluye la intención con verificación viva y la segunda la toma a los 15 min sin mirar): que la segunda pasada tome también las que no tienen evento `verify_requested` aunque estén dentro de los 15 min. Notas para decidir: el cliente que dejó la tarjeta equivocada en el plan queda hasta 12 h sin poder cambiarla (la hoja no tiene «no lo voy a confirmar»; al vencer cuenta un fallo): ¿dejarle rechazar la verificación?; el tope de 100 miradas por vuelta da ~1 500 verificaciones por ciclo de 15 min (con más, cada una se mira menos seguido; confirmar y vencer no dependen de esa mirada); el plan cuyo negocio no tiene cuenta de cobro sigue contando como «tu banco rechazó» (¿fallo del cliente o texto propio?). Hecho en la misma revisión: el cierre en el acto del cobro del mes al cancelar, pausar o saltar va con `catch` (la persona no ve un error si falla; el barrido lo retoma).
       _hecho (29 nov, Opus):_ (2) la segunda pasada de `barrerCobrosFuera` toma también, primero y sin esperar `MIRAR_BANCO_MIN`, la verificación viva que sigue
       sin su marca (`AVISADA_SQL`: el evento `verify_requested` o, sin operación, notif_once «pat_verifica:<pi>»); su flujo no le pregunta a Stripe por eso

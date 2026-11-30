@@ -374,8 +374,10 @@ export async function repetirEvento(a: { userId: string; negocio: string }, id: 
   if (!r.ok) return r;
   // Las fotos se copian (filas nuevas de media con la misma imagen): la copia no le quita fotos al original. Fotos a la medida: la misma imagen
   // tiene las mismas variantes (el nombre sale de la dirección), así que la copia lleva lo anotado de ellas (guardián fotosConVariantes).
+  // 30 nov (revisión de Fable de 8f52880, M4) · Las filas del original «for share» y solo las visibles: una que la capa 3 está ocultando se espera y ya no
+  // se copia; si la copia llega primero, la capa 3 la ve en su vuelta siguiente (y la oculta con la original).
   await db().query(`insert into media (owner_kind, owner_id, url, w, h, status, sort, uploaded_by, bytes, var_widths, var_bytes, var_at)
-                    select 'event', $2, url, w, h, 'visible', sort, $3, bytes, var_widths, var_bytes, var_at from media where owner_kind = 'event' and owner_id = $1 and status = 'visible'`, [id, r.id, a.userId]).catch(() => undefined);
+                    select 'event', $2, url, w, h, 'visible', sort, $3, bytes, var_widths, var_bytes, var_at from media where owner_kind = 'event' and owner_id = $1 and status = 'visible' for share`, [id, r.id, a.userId]).catch(() => undefined);
   return { ok: true, id: r.id };
 }
 

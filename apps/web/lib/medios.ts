@@ -46,6 +46,19 @@ export async function tamanoObjeto(clave: string): Promise<number | null> {
   const n = Number(r.headers.get("content-length") ?? "");
   return Number.isFinite(n) && n >= 0 ? n : null;
 }
+/* 30 nov (revisión de Fable de 8f52880, M6) · HEAD de un objeto: su tamaño y su ETag (en un PUT de una sola parte, el md5 de su contenido), o null si
+   no está (404); otro error, se lanza. lib/fotos-revision-copia.ts compara con él la copia de revisión y la maestra antes de sacar la copia: el mismo
+   tamaño con otro contenido no la reemplaza. Con señal, como todo fetch del servidor. */
+export async function infoObjeto(clave: string): Promise<{ bytes: number; etag: string | null } | null> {
+  const { u, headers } = firmar("HEAD", clave, h(""));
+  const r = await fetch(u, { method: "HEAD", headers, signal: AbortSignal.timeout(30_000) });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`almacenamiento ${r.status}`);
+  const n = Number(r.headers.get("content-length") ?? "");
+  if (!Number.isFinite(n) || n < 0) return null;
+  const e = (r.headers.get("etag") ?? "").replace(/^W\//, "").replace(/"/g, "").trim().toLowerCase();
+  return { bytes: n, etag: e || null };
+}
 /* La petición firmada (SigV4) a <url>/<bucket>/<clave>. `hp` es el sha256 del cuerpo (hex); `extra` son cabeceras que no se firman (If-None-Match).
    29 nov (LAUNCH 9b «Purga 0248: la fila de una foto se da por hecha cuando su lista de llaves está completa») · Con `consulta` (y la clave null) firma
    un pedido al BUCKET con su consulta (ListObjectsV2: listarObjetos): la consulta canónica de SigV4 es cada par codificado como pide RFC 3986 (todo

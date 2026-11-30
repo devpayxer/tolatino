@@ -1,6 +1,6 @@
 {
  "nota": "Generado por scripts/ci/repartir.mjs --alreves (no se edita a mano). Duraciones del carril «al revés» (s): pruebas/correr.mjs --grupo alreves --parte i/n reparte por tiempo con ellas; guardián dirigidaEnPartes.",
- "fuente": "Media de los dos últimos push a main verdes del 29 nov (20:20, corrida 46305934227, y 19:19, corrida 46300246903), leída de los registros de «punta a punta · al revés · i/n» con scripts/ci/repartir.mjs --alreves: las 185 suites que tenía main. Con 218 casos alreves9bfusion tarda 198 y 252 s en el CI (media 225; con 173 casos eran 134 s, y la medición local de 165 s ya no vale). Las dirigidas de otras ramas no se usan (traen suites que esta rama no tiene). Local, con otras sesiones en la máquina, es unas 3 veces más lento: no se usa. Suites nuevas aún sin CI, medidas aquí el 29 nov y a corregir con su primera corrida: refs9z 2 s, alrevesRefsAjenas 8 s. alreves9bdisco (suite de la rama de trabajo, sin corrida en el CI de main): 20 s, medidos bajo el corredor.; alrevesAvisoPorReferencia, alrevesPlazoUnaVez y alrevesReportePersona (de la 0257), medidas el 29 nov en el corredor local (9, 6 y 4 s); alrevesCopiaRevision (30 nov), medida en el corredor local: 11 s",
+ "fuente": "Media de los dos últimos push a main verdes del 29 nov (20:20, corrida 46305934227, y 19:19, corrida 46300246903), leída de los registros de «punta a punta · al revés · i/n» con scripts/ci/repartir.mjs --alreves: las 185 suites que tenía main. Con 218 casos alreves9bfusion tarda 198 y 252 s en el CI (media 225; con 173 casos eran 134 s, y la medición local de 165 s ya no vale). Las dirigidas de otras ramas no se usan (traen suites que esta rama no tiene). Local, con otras sesiones en la máquina, es unas 3 veces más lento: no se usa. Suites nuevas aún sin CI, medidas aquí el 29 nov y a corregir con su primera corrida: refs9z 2 s, alrevesRefsAjenas 8 s. alreves9bdisco (suite de la rama de trabajo, sin corrida en el CI de main): 20 s, medidos bajo el corredor.; alrevesAvisoPorReferencia, alrevesPlazoUnaVez y alrevesReportePersona (de la 0257), medidas el 29 nov en el corredor local (9, 6 y 4 s); alrevesCopiaRevision (30 nov, 52 casos), medida en el corredor local: 19 s",
  "seg": {
   "alreves19caben": 2,
   "alreves5a": 3,
@@ -144,7 +144,7 @@
   "alrevesCat9n": 7,
   "alrevesCobradoSoloSiQuedo": 1,
   "alrevesCompartido": 3,
-  "alrevesCopiaRevision": 11,
+  "alrevesCopiaRevision": 19,
   "alrevesDespliegue": 31,
   "alrevesDetalleAcotado": 4,
   "alrevesDevueltoSoloSiSalio": 54,

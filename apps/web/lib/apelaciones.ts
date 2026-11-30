@@ -225,7 +225,7 @@ export async function apelacionDeCaso(appealId: string) {
 
 /* ── Decidir (segunda revisión). Lo llama app/admin/acciones-confianza.ts dentro de su permiso; la base vuelve a impedir que lo
    decida quien sancionó. Devuelve qué avisar después de guardar. ── */
-export async function decidirApelacion(c: PoolClient, staffId: string, appealId: string, accion: "upheld" | "lifted", motivo: string) {
+export async function decidirApelacion(c: PoolClient, staffId: string, appealId: string, accion: "upheld" | "lifted", motivo: string, E2: (a: string, b: string) => string = (a) => a) {
   const a = (await c.query<{ id: string; numero: string; k: Apelable; tid: string; uid: string; por: string | null; estado: string; sid: string | null; ciudad: string | null }>(
     `select id::text, number as numero, target_kind as k, target_id as tid, user_id::text as uid, sanctioned_by::text as por, status as estado, sanction_id::text as sid, city_id as ciudad
        from appeals where id = $1::bigint for update`, [appealId])).rows[0];
@@ -244,8 +244,14 @@ export async function decidirApelacion(c: PoolClient, staffId: string, appealId:
       await (await import("./admin-dm")).restaurarDmApelado(c, a.tid);
     } else if (a.k === "media") {
       // AJ · Una foto de la revisión automática: se publica (vuelve a lo público, memoria de contenido) en esta misma transacción.
-      if (!(await (await import("./fotos-revision")).decidirFotoPorPersona(c, a.tid, staffId, "lifted", motivo)))
+      if (!(await (await import("./fotos-revision")).decidirFotoPorPersona(c, a.tid, staffId, "lifted", motivo))) {
+        // 30 nov (revisión de Fable de 8f52880, importante 1) · Una foto que quitó el equipo vuelve solo con su maestra pública en el almacén (o de su
+        // copia de revisión) y si la revisión automática no tiene oculta otra fila de la misma foto (lib/fotos-revision-copia.ts › prepararVuelta).
+        const C = await import("./fotos-revision-copia");
+        const v = await C.prepararVuelta(c, a.tid);
+        if (v === "oculta" || v === "sin_maestra") return { err: E2(C.TEXTO_VUELTA[v].es, C.TEXTO_VUELTA[v].en) };
         await c.query(`update media set status = 'visible', removed_reason = null, removed_note = null, removed_by = null, removed_at = null where id = $1::uuid and status = 'removed' and removed_reason = 'admin'`, [a.tid]);
+      }
     } else if (a.k === "event") {
       // 6a · Tenía razón: el evento vuelve a verse; si no se había aprobado, queda aprobado por quien decide la apelación.
       await c.query(`update events set hidden_at = null, hidden_by = null, hidden_reason = null where id = $1::bigint and hidden_at is not null`, [a.tid]);

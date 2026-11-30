@@ -7,7 +7,7 @@ import { DE_URL_PRIVADA, guardarVariantesPrivadas, llavePrivada, urlPrivada } fr
 import { clavesVariantes, guardarVariantes } from "./fotos-variantes";
 import { decidir, memoriaDe, MOTIVO_TEXTO, umbralesDe, type Capa, type Decision, type EntradaDecision, type Memoria, type Motivo, type MotivoRechazo, type Umbrales, type VeredictoGuardado } from "./fotos-decision";
 import { segundaOpinion, type ResultadoSegunda } from "./fotos-segunda-opinion";
-import { candadoCopia, llaveRevision, sacarCopiaRevision } from "./fotos-revision-copia";
+import { candadoCopia, llaveRevision, sacarCopiaRevision, sirveLoPublico } from "./fotos-revision-copia";
 import { borrarObjeto, guardarObjeto, leerObjeto, mediosListos, tamanoObjeto } from "./medios";
 import { reglasMod } from "./moderacion";
 import { revisarImagen } from "./moderacion-img";
@@ -229,7 +229,7 @@ async function despuesDePublicar(f: Fila): Promise<void> {
   const p = f.private ? DE_URL_PRIVADA.exec(f.url) : null;
   if (p) {
     try { await guardarVariantesPrivadas(p[1]!, await leerObjeto(llavePrivada(p[1]!)), f.w ?? null); } catch { /* el barrido de privadas las completa */ }
-    if (f.rev_llave === llaveRevision(p[1]!)) await sacarCopiaRevision(p[1]!).catch(() => undefined);
+    await sacarCopiaRevision(p[1]!).catch(() => undefined);
     if (f.uploaded_by) await avisarFoto(f.uploaded_by, "foto_aprobada", f.id, null);
     return;
   }
@@ -239,7 +239,7 @@ async function despuesDePublicar(f: Fila): Promise<void> {
     const maestra = await leerObjeto(`n/${u[1]}.jpg`);
     await guardarVariantes(u[1]!, maestra, f.w ?? null, [f.id, ...(f.id !== u[1] ? [u[1]!] : [])]);
   } catch { /* el barrido de variantes las completa */ }
-  if (f.rev_llave === llaveRevision(u[1]!)) await sacarCopiaRevision(u[1]!).catch(() => undefined);
+  await sacarCopiaRevision(u[1]!).catch(() => undefined);
   if (f.uploaded_by) await avisarFoto(f.uploaded_by, f.rev_capa === "c3" ? "foto_vuelve" : "foto_aprobada", f.id, null);
 }
 
@@ -406,9 +406,11 @@ export async function revisarReportes(mediaId: string): Promise<"oculta" | "nada
 }
 /* La maestra y todas sus variantes salen de n/ (DELETE es idempotente: lo que ya no está, no falla) SOLO si, bajo el candado de las filas de ese archivo
    (la de su nombre y sus copias; sin esperar ninguna, como sacarOculta del barrido de huérfanas: aVisible puede tener una y querer otra, y esperar sería
-   un interbloqueo), TODAS las vivas siguen ocultas por la revisión (rev_llave, en revisión o quitada) y su copia privada está entera (del tamaño de la
-   maestra, si la maestra sigue). Si no, «cambio» (alguien la publicó o la está tocando: lo público se queda) o «sin_copia» (no se borra la única que
-   queda); lo que quede lo saca el barrido de huérfanas (sacarOculta).
+   un interbloqueo), ninguna fila viva la necesita (sirveLoPublico: ni visible ni esperando la moderación de la Comunidad), alguna está oculta o rechazada
+   por la revisión (rev_llave, en revisión o quitada) y su copia privada está entera (del tamaño de la maestra, si la maestra sigue). Una quitada sin
+   rev_llave (por su dueño, por el equipo, «autor»…) NO la retiene: antes la dejaba servida (revisión de Fable de 8f52880, importante 1; revcopia9b I);
+   quien la devuelva a visible pasa por prepararVuelta. Si no, «cambio» (alguien la publicó o la está tocando: lo público se queda) o «sin_copia» (no se
+   borra la única que queda); lo que quede lo saca el barrido de huérfanas (sacarOculta).
    30 nov · Antes borraba sin mirar: si la segunda opinión (u otra persona) la volvía a publicar entre ocultarla y este borrado, la foto publicada
    quedaba sin su maestra y, con su copia de revisión ya fuera, sin ninguna (revcopia9b F). aVisible toma el candado de su fila ANTES de volver a escribir
    la maestra: o esto termina antes (y la vuelve a escribir de la copia privada) o la encuentra publicada y no saca nada. */
@@ -424,9 +426,10 @@ async function quitarDeLoPublico(f: Pick<Fila, "url" | "w">, hechos: number[] | 
     const b = (await c.query<F>(`select url, status, rev_llave, purged_at is not null as purgada from media where url = $1 and url like '/medios/%' and strpos(url, id::text) = 0 for update skip locked`, [f.url])).rows;
     if (a.length + b.length < todas) return "cambio";
     const vivas = [...a, ...b].filter((r) => !r.purgada && r.url === f.url);
-    if (!vivas.length || vivas.some((r) => !(r.rev_llave != null && (r.status === "review" || r.status === "removed")))) return "cambio";
+    const ocultas = vivas.filter((r) => r.rev_llave != null && (r.status === "review" || r.status === "removed"));
+    if (!ocultas.length || vivas.some(sirveLoPublico)) return "cambio";
     const m = await tamanoObjeto(clave);
-    for (const k of new Set(vivas.map((r) => r.rev_llave!))) {
+    for (const k of new Set(ocultas.map((r) => r.rev_llave!))) {
       const t = await tamanoObjeto(k);
       if (!t || (m !== null && t !== m)) return "sin_copia";
     }

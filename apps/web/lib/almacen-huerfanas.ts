@@ -3,7 +3,7 @@ import { valores } from "./config";
 import { db, tx } from "./db";
 import { Fallos } from "./barrido-uno";
 import { llaveDeUrl, llavePrivada, urlPrivada } from "./fotos-privadas";
-import { sacarCopiaRevision } from "./fotos-revision-copia";
+import { sacarCopiaRevision, sirveLoPublico } from "./fotos-revision-copia";
 import { borrarObjeto, listarObjetos, mediosListos, tamanoObjeto } from "./medios";
 
 /* 29 nov (LAUNCH 9b «Purga 0248: la fila de una foto se da por hecha cuando su lista de llaves está completa, no comprobando el almacén»; 0250) ·
@@ -54,7 +54,7 @@ export type FilaCola = { media_id: string | null; url: string; rev_llave: string
 export type Decision =
   | { d: "nueva" } | { d: "viva" } | { d: "en_purga" } | { d: "oculta" }
   | { d: "sacar"; motivo: "purgada" | "cola_hecha" } | { d: "sobra" }
-  | { d: "sin_explicar"; motivo: "sin_fila" | "otra_llave" | "no_es_foto" | "oculta_sin_copia" | "revision_sin_maestra" };
+  | { d: "sin_explicar"; motivo: "sin_fila" | "otra_llave" | "no_es_foto" | "oculta_sin_copia" | "revision_sin_maestra" | "revision_sin_publicar" };
 
 /* La fila dice que su archivo NO va en lo público: retenida u oculta por la revisión automática (su maestra, solo en rev_llave). */
 export const ocultaPorRevision = (r: Pick<FilaFoto, "rev_llave" | "status">) => r.rev_llave != null && (r.status === "review" || r.status === "removed");
@@ -79,11 +79,15 @@ export function decidir(o: { clave: string; fecha: Date }, ahora: number, margen
   if (!f) return { d: "sin_explicar", motivo: "no_es_foto" };
   const apunta = (r: FilaFoto) => (f.fam === "privado/rev" ? r.rev_llave === f.maestra : llaveDeUrl(r.url) === f.maestra);
   const suyas = filas.filter((r) => r.id === f.uuid || apunta(r));
-  if (suyas.some((r) => !r.purgada && apunta(r) && (f.fam !== "n" || !ocultaPorRevision(r)))) return { d: "viva" };
+  // En n/, solo una fila que necesita el archivo público (sirveLoPublico: visible, o esperando la moderación de la Comunidad) lo hace vivo: una retenida u
+  // oculta por la revisión no (su maestra vive en la copia de revisión), ni una quitada sin rev_llave si otra de la foto está oculta o rechazada (30 nov,
+  // revisión de Fable de 8f52880, importante 1: antes la dejaba servida para siempre). Si las vivas están todas quitadas sin rev_llave, se queda.
+  const vivas = suyas.filter((r) => !r.purgada && apunta(r));
+  if (vivas.some((r) => f.fam !== "n" || sirveLoPublico(r)) || (f.fam === "n" && vivas.length > 0 && !vivas.some(ocultaPorRevision))) return { d: "viva" };
   const deLaCola = cola.filter((d) => d.media_id === f.uuid || llaveDeUrl(d.url) === f.maestra || d.rev_llave === f.maestra);
   if (deLaCola.some((d) => !d.hecha)) return { d: "en_purga" };
-  // En n/: las filas vivas que apuntan a este archivo están todas retenidas u ocultas: lo público sobra (lo saca sacarOculta, con sus comprobaciones).
-  if (f.fam === "n" && suyas.some((r) => !r.purgada && apunta(r))) return { d: "oculta" };
+  // En n/: ninguna fila viva lo necesita y alguna está retenida, oculta o rechazada: lo público sobra (lo saca sacarOculta, con sus comprobaciones).
+  if (f.fam === "n" && vivas.some(ocultaPorRevision)) return { d: "oculta" };
   // En privado/rev/: ninguna fila viva la nombra y una viva la muestra (visible, con su dirección pública o la de destino privado): la foto ya se publicó
   // y su copia de revisión sobra (la saca sacarCopiaRevision, bajo su candado y con sus comprobaciones).
   if (f.fam === "privado/rev" && o.clave === f.maestra && suyas.some((r) => !r.purgada && r.status === "visible" && f.urls.includes(r.url))) return { d: "sobra" };
@@ -93,7 +97,8 @@ export function decidir(o: { clave: string; fecha: Date }, ahora: number, margen
 }
 
 /* La copia pública (n/) de una foto retenida u oculta por la revisión automática: sale SOLO bajo el candado de sus filas (la de su nombre y las copias
-   que comparten su url), si TODAS las vivas siguen ocultas (ocultaPorRevision) y su copia privada (rev_llave) está en el almacén ENTERA. Publicarla
+   que comparten su url), si ninguna viva lo necesita (sirveLoPublico; una quitada sin rev_llave no lo retiene: 30 nov, revisión de Fable de 8f52880,
+   importante 1), alguna está oculta (ocultaPorRevision) y su copia privada (rev_llave) está en el almacén ENTERA. Publicarla
    (fotos-revision.ts › aVisible) toma el candado de su fila ANTES de volver a escribir la maestra pública: o terminó antes (y aquí ya no está oculta:
    «cambio», no se saca), o la toma después (y la vuelve a escribir de la copia privada, que aquí no se toca).
    Revisión de Fable de 6cb921f · (1) Los candados con «skip locked»: aVisible puede tener la COPIA (filaRev de esa fila) y querer la original con su
@@ -112,10 +117,10 @@ export async function sacarOculta(clave: string, f: { uuid: string; urls: string
     const b = (await c.query<FilaOculta>(
       `select id::text, url, purged_at is not null as purgada, rev_llave, status, bytes from media where url = $1 and url like '/medios/%' and strpos(url, id::text) = 0 for update skip locked`, [url])).rows;
     if (a.length + b.length < todas) return "cambio";
-    const vivas = [...a, ...b].filter((r) => !r.purgada && r.url === url);
-    if (!vivas.length || vivas.some((r) => !ocultaPorRevision(r))) return "cambio";
-    for (const k of new Set(vivas.map((r) => r.rev_llave!))) {
-      const t = await tamanoObjeto(k), esperado = clave === f.maestra ? bytes : vivas.find((r) => r.rev_llave === k && r.bytes != null)?.bytes ?? null;
+    const vivas = [...a, ...b].filter((r) => !r.purgada && r.url === url), ocultas = vivas.filter(ocultaPorRevision);
+    if (!ocultas.length || vivas.some(sirveLoPublico)) return "cambio";
+    for (const k of new Set(ocultas.map((r) => r.rev_llave!))) {
+      const t = await tamanoObjeto(k), esperado = clave === f.maestra ? bytes : ocultas.find((r) => r.rev_llave === k && r.bytes != null)?.bytes ?? null;
       if (!t || esperado == null || t !== esperado) return "sin_copia";
     }
     await borrarObjeto(clave);
@@ -138,8 +143,8 @@ export async function filasDe(claves: string[]): Promise<{ filas: FilaFoto[]; co
 }
 
 /* Lo que dijo sacarCopiaRevision, en lo que el barrido anota: «ocupada» (otro tiene su candado), «en_uso» (una fila la volvió a nombrar) y «no_esta» son
-   «cambio» (se mira en la pasada siguiente); «sin_maestra» (la copia es la única que queda) y «sin_publicar» (su fila viva no está publicada) son
-   «sin explicar»: no se borra. */
+   «cambio» (se mira en la pasada siguiente); «sin_maestra» (la copia es la única que queda) y «sin_publicar» (nadie ve la foto ahora: quitada por su dueño o
+   por el equipo; se guarda por si se restaura) son «sin explicar», cada una con su motivo: no se borra. */
 const copiaDecidida = (r: Awaited<ReturnType<typeof sacarCopiaRevision>>) =>
   r === "sacada" ? ("sacada" as const) : r === "sin_maestra" || r === "sin_publicar" ? r : ("cambio" as const);
 
@@ -211,7 +216,7 @@ export async function barrerHuerfanas(o: OpcionesHuerfanas = {}): Promise<ResHue
           } catch (e) { codigo = /^almacenamiento \d{3}\b/.exec(String((e as Error)?.message ?? e))?.[0] ?? codigo; throw e; }
         });
         if (r === "cambio") { n.vivos++; if (antes === "sin_explicar") explicadas.push(x.clave); ultima = x.clave; hechos++; continue; }
-        const sinCopia = r === "sin_copia" ? "oculta_sin_copia" : r === "sin_maestra" ? "revision_sin_maestra" : r === "sin_publicar" ? "otra_llave" : null;
+        const sinCopia = r === "sin_copia" ? "oculta_sin_copia" : r === "sin_maestra" ? "revision_sin_maestra" : r === "sin_publicar" ? "revision_sin_publicar" : null;
         if (sinCopia) { sin.push({ k: x.clave, r: sinCopia, b: x.bytes, f: x.fecha }); if (antes !== "sin_explicar") n.sinExplicar++; ultima = x.clave; hechos++; continue; }
         const ok = r === "sacada";
         if (ok) { n.sacados++; n.bytes += x.bytes; } else n.fallidos++;

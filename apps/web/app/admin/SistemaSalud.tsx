@@ -67,7 +67,8 @@ export function SistemaSalud({ d, l, editar }: { d: DatosSalud; l: L; editar: bo
   const MOT_H: Record<string, string> = { sin_fila: E2("ninguna fila con su nombre", "no row with its name"), otra_llave: E2("su fila vive pero apunta a otro archivo", "its row is live but points to another file"),
     no_es_foto: E2("el nombre no es el de una foto", "the name is not a photo’s"),
     oculta_sin_copia: E2("una foto oculta por la revisión sigue en lo público y no está su copia privada", "a photo hidden by review is still public and its private copy is missing"),
-    revision_sin_maestra: E2("la copia de revisión de una foto publicada cuyo archivo falta o no está entero: es la única que queda", "the review copy of a published photo whose file is missing or incomplete: it is the only one left") };
+    revision_sin_maestra: E2("la copia de revisión de una foto publicada cuyo archivo falta o no está entero: es la única que queda", "the review copy of a published photo whose file is missing or incomplete: it is the only one left"),
+    revision_sin_publicar: E2("la copia de revisión de una foto que nadie ve ahora (quitada por su dueño o por el equipo): se guarda por si se restaura", "the review copy of a photo nobody sees now (removed by its owner or the team): kept in case it is restored") };
   const pc = hu.pasadaCompleta, ul = hu.ultima;
   B.push({ type: "rows", k: E2("ALMACÉN DE FOTOS · ARCHIVOS SIN SU FOTO", "PHOTO STORAGE · FILES WITHOUT THEIR PHOTO"), cols: desk ? "repeat(auto-fill,minmax(320px,1fr))" : undefined, items: [
     { key: "huerf-sacados", icon: "trash", ibg: hu.porSacar ? "rgba(138,90,0,.12)" : "rgba(0,168,143,.12)", t: E2(`Sacados: ${hu.sacados}`, `Removed: ${hu.sacados}`),

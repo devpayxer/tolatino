@@ -9,6 +9,7 @@ import { auditar, staff, type Staff } from "@/lib/admin";
 import { normalizarTelefono } from "@/lib/cuenta";
 import { avisar, avisarTelefono } from "@/lib/avisos";
 import { db, tx } from "@/lib/db";
+import { prepararVuelta, TEXTO_VUELTA } from "@/lib/fotos-revision-copia";
 import { hoyEn } from "@/lib/fecha-local";
 import type { ResAdm } from "./acciones-colas";
 
@@ -194,6 +195,10 @@ export async function foto(id: string, mediaId: string, quitar: boolean, motivo:
       const r = await c.query(`update media set status = 'removed', removed_reason = 'admin', removed_note = $3, removed_by = $4, removed_at = now() where id = $2::uuid and owner_kind = 'business' and owner_id = $1 and status = 'visible'`, [b.id, mediaId, m, s.id]);
       if (!r.rowCount) return "Esa foto no existe.";
     } else {
+      // 30 nov (revisión de Fable de 8f52880, importante 1) · Antes de devolverla: su maestra pública tiene que estar (o vuelve de su copia de revisión), y
+      // una foto que la revisión automática tiene oculta o rechazada no vuelve a servirse por esta fila (lib/fotos-revision-copia.ts › prepararVuelta).
+      const v = await prepararVuelta(c, mediaId);
+      if (v === "oculta" || v === "sin_maestra") return TEXTO_VUELTA[v][(await (await import("@/lib/idioma")).idioma()) === "en" ? "en" : "es"];
       const r = await c.query(`update media set status = 'visible', removed_reason = null, removed_note = null, removed_by = null, removed_at = null where id = $2::uuid and owner_kind = 'business' and owner_id = $1 and status = 'removed' and removed_reason = 'admin'`, [b.id, mediaId]);
       if (!r.rowCount) return "Esa foto no se puede restaurar.";
     }

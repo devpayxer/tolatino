@@ -380,10 +380,14 @@ export async function guardarNovedad(negocio: string, p: NovIn, actorId: string,
     }
     // 9n-2 · Fotos de TU GALERÍA (L301): las de la página del negocio se COPIAN a la novedad (la galería no cambia); las subidas nuevas pasan como siempre.
     // Fotos a la medida: la copia es la misma imagen con las mismas variantes; lleva lo anotado de ellas (guardián fotosConVariantes).
+    // 30 nov (revisión de Fable de 8f52880, M4) · La copia toma la fila de la galería «for share» y solo si sigue visible: si la capa 3 la está ocultando
+    // (la tiene «for update»), espera a que termine y ya no la copia (lo dice); si la copia llega primero, la capa 3 no oculta a medias (salta la fila
+    // tomada y lo vuelve a mirar en un minuto, ya con la copia). Antes la copia, todavía sin confirmar, no la veía la capa 3 y quedaba visible.
     const gal = fotos.length ? (await c.query<{ id: string }>(`select id::text from media where id = any($1::uuid[]) and owner_kind = 'business' and owner_id = $2 and status = 'visible' and not rev_sin_c2 and not private`, [fotos, negocio])).rows.map((x) => x.id) : [];
     for (let i = 0; i < fotos.length; i++) {
       if (!gal.includes(fotos[i]!)) continue;
-      const n = (await c.query<{ id: string }>(`insert into media (owner_kind, owner_id, url, w, h, credit, sort, uploaded_by, bytes, var_widths, var_bytes, var_at) select 'post', $1, url, w, h, credit, 0, $3, bytes, var_widths, var_bytes, var_at from media where id = $2::uuid returning id::text`, [id, fotos[i], actorId])).rows[0]!;
+      const n = (await c.query<{ id: string }>(`insert into media (owner_kind, owner_id, url, w, h, credit, sort, uploaded_by, bytes, var_widths, var_bytes, var_at) select 'post', $1, url, w, h, credit, 0, $3, bytes, var_widths, var_bytes, var_at from media where id = $2::uuid and status = 'visible' for share returning id::text`, [id, fotos[i], actorId])).rows[0];
+      if (!n) throw Object.assign(new Error("foto en revisión"), { fotoEnRevision: true });
       fotos[i] = n.id;
     }
     if (fotos.length) {
@@ -394,7 +398,8 @@ export async function guardarNovedad(negocio: string, p: NovIn, actorId: string,
     }
     await c.query(`update media set status = 'removed', removed_reason = 'autor', removed_at = now() where owner_kind = 'post' and owner_id = $1 and status = 'visible' and not (id = any($2::uuid[]))`, [id, fotos]);
     return { ok: true as const, id };
-  }).catch((e: { fotoAjena?: boolean; constraint?: string }) => (e?.fotoAjena ? { ok: false as const, msg: { es: "Una de las fotos ya no está. Súbela otra vez.", en: "One of the photos is gone. Upload it again." } }
+  }).catch((e: { fotoAjena?: boolean; fotoEnRevision?: boolean; constraint?: string }) => (e?.fotoAjena ? { ok: false as const, msg: { es: "Una de las fotos ya no está. Súbela otra vez.", en: "One of the photos is gone. Upload it again." } }
+    : e?.fotoEnRevision ? { ok: false as const, msg: { es: "Una de las fotos de tu galería está en revisión y no se puede usar ahora. Elige otra.", en: "One of your gallery photos is under review and can’t be used right now. Choose another." } }
     : e?.constraint === "business_posts_cupon_codigo" ? { ok: false as const, msg: { es: "Ya tienes un cupón con ese código. Usa otro.", en: "You already have a coupon with that code. Use another." } }
     : Promise.reject(e)));
 }

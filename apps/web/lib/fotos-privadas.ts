@@ -190,7 +190,8 @@ export async function barrerPrivadas(): Promise<{ movidas: number; sinArchivo: n
     `select id::text, url, status, w, var_widths from media where rev_sin_c2 and not private and purged_at is null and not (id = any($1::uuid[]))
       order by created_at, media.id limit ${TANDA_PRIVADAS}`, [vistos])).rows), (f) => f.id, async (f) => {
     if (Date.now() - t0 > 20_000) return;
-    out[(await moverAPrivada(f)) ? "movidas" : "sinArchivo"]++;
+    const r = await moverAPrivada(f);
+    if (r !== null) out[r ? "movidas" : "sinArchivo"]++;
   });
   const sinVariantes = (id: string) => db().query(`update media set var_widths = '{}', var_bytes = '{}', var_at = now() where id = $1::uuid and var_at is null`, [id]);
   await U.porTandas(B, TANDA_PRIVADAS, async (vistos) => (Date.now() - t0 > 40_000 ? [] : (await db().query<{ id: string; w: number | null }>(
@@ -250,8 +251,13 @@ export async function barrerVariantesDeRuta(): Promise<{ variantes: number; sinA
   return out;
 }
 
-/* Una foto de antes de F3: true si su archivo pasó a la llave privada; false si ya no había archivo en n/ (la fila igual queda privada). */
-async function moverAPrivada(f: { id: string; url: string; status: string; w: number | null; var_widths: number[] | null }): Promise<boolean> {
+/* Una foto de antes de F3: true si su archivo pasó a la llave privada; false si ya no había archivo en n/ (la fila igual queda privada); null si la fila
+   cambió desde que se leyó (no se toca nada: la vuelta siguiente la vuelve a leer).
+   30 nov (revisión de Fable de 8f52880, M3) · En su transacción, la fila se toma (for update) y se vuelve a leer: si su estado o su dirección ya no son los
+   que se leyeron, no se mueve ni se borra nada. Pasaba: se leía retenida (sin copiar nada a privado/o/); antes del update una persona la publicaba (aVisible
+   escribe n/<uuid>.jpg y sacarCopiaRevision saca su copia de revisión); esto seguía con lo viejo, ponía la dirección privada y borraba n/: una fila visible
+   sin pública, sin copia y sin privado/o/ (prueba revcopia9b H). */
+export async function moverAPrivada(f: { id: string; url: string; status: string; w: number | null; var_widths: number[] | null }): Promise<boolean | null> {
   const nueva = urlPrivada(f.id), vieja = f.url;
   const publica = /^\/medios\/n\/[0-9a-f-]{36}\.jpg$/.test(vieja) ? vieja.slice("/medios/".length) : null;
   let hubo = false;
@@ -262,6 +268,8 @@ async function moverAPrivada(f: { id: string; url: string; status: string; w: nu
   const c = await db().connect();
   try {
     await c.query("begin");
+    const ahora = (await c.query<{ status: string; url: string }>(`select status, url from media where id = $1::uuid and not private and purged_at is null for update`, [f.id])).rows[0];
+    if (ahora && (ahora.status !== f.status || ahora.url !== f.url)) { await c.query("rollback"); return null; }
     const u = await c.query(`update media set url = $2, private = true, var_widths = null, var_bytes = null, var_at = null where id = $1::uuid and not private and purged_at is null`, [f.id, nueva]);
     // La única copia de la dirección como texto: las fotos de un pre-estimado o presupuesto que viajan a la visita (lib/visitas.ts preFotos).
     if (u.rowCount) await c.query(
