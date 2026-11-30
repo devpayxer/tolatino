@@ -14224,7 +14224,10 @@ const guardianes = {
      el «in (select …)», el plan recorría photo_reviews entera hacia atrás por la llave: 524 200 veredictos, 153 ms para una foto sin veredictos); lo del
      contenido UNA vez, materializado, por sha256 (sin «order by id desc limit 1» ni «exists» sobre photo_reviews: con un contenido que mucha gente sube,
      la llave hacia atrás o la tabla entera, 208 ms); la fila reportada por su llave. Sus índices: photo_reviews (media_id, id), (sha256, id), y
-     media_deletions (url). */
+     media_deletions (url).
+     30 nov (LAUNCH «Fotos: memoria() a escala») · Y la memoria por contenido de CADA subida (lib/fotos-revision.ts › memoria): por su índice parcial
+     photo_reviews_memoria_idx (0262), en su orden y con el contenido como subconsulta; ninguna consulta de la app lee photo_reviews por sha256 con
+     «order by id desc» (con 1 M de «rechazar» de la memoria para un contenido, la llave hacia atrás: 1–2,4 s por subida; ahora 0,06 ms). */
   purgaYFusionConIndice() {
     const G = "purgaYFusionConIndice", P = "apps/web/lib/datos/purgar.ts", F = "apps/web/lib/datos/fusionar.ts", DM = "packages/db/migrations", MJ = "packages/db/mapa-de-datos.json";
     for (const f of [P, F]) if (!existsSync(f)) return falla(G, f, 0, "falta la purga o la fusión de cuentas");
@@ -14280,6 +14283,29 @@ const guardianes = {
       || !prx.some((i) => i.metodo === "btree" && i.cols[0] === "sha256" && i.cols[1] === "id" && (i.pred === null || i.pred === "sha256 is not null"))
       || !(idx.get("media_deletions") ?? []).some((i) => i.metodo === "btree" && i.pred === null && i.cols[0] === "url"))
       falla(G, DM, 0, "photo_reviews (media_id, id) y (sha256, id), y media_deletions (url): lo decidido de una foto (bloqueo) los lee al restaurar y al sacar una copia de revisión");
+    // 30 nov (LAUNCH «Fotos: memoria() a escala») · La memoria por contenido (fotos-revision.ts › memoria, en CADA subida y en cada retenida del barrido):
+    // SOLO por photo_reviews_memoria_idx (0262: (sha256, id) con los veredictos que cuentan; el «where» de la consulta lo implica: mismas listas, mismo
+    // orden), en su orden («order by sha256, id desc» con un rango, que la llave no da), con el contenido como subconsulta (el plan no lo estima: el índice
+    // en orden gana siempre a juntar las filas del contenido y ordenarlas) y a lo sumo 50. Y la clase: ninguna consulta de la app lee photo_reviews por
+    // sha256 con «order by id desc» (la llave hacia atrás: con 1 M de «rechazar» de la memoria para un contenido, la tabla entera en cada subida, 1–2,4 s).
+    const FR = "apps/web/lib/fotos-revision.ts", fr = existsSync(FR) ? sinComent(FR) : "", mems = ((cuerpoFn(fr, "memoria").match(/`[^`]*`/) ?? [""])[0]).replace(/\s+/g, " ");
+    const PRED_MEM = "decision in ('publicar', 'rechazar') and capa in ('c1', 'c2', 'persona')";
+    if (!mems.endsWith(` from photo_reviews where sha256 >= (select $1::text) and sha256 <= (select $1::text) and ${PRED_MEM} order by sha256, id desc limit 50\``) || (mems.match(/\bfrom\b/g) ?? []).length !== 1)
+      falla(G, FR, 0, `memoria (en CADA subida) lee photo_reviews con «where sha256 >= (select $1::text) and sha256 <= (select $1::text) and ${PRED_MEM} order by sha256, id desc limit 50», por photo_reviews_memoria_idx y en su orden: con «sha256 = $1 … order by id desc» el plan va por la llave hacia atrás y recorre la tabla; con el contenido a la vista, un contenido que las estadísticas no conocen junta y ordena todas sus filas`);
+    if (!prx.some((i) => i.metodo === "btree" && i.cols.join(",") === "sha256,id" && i.pred === `sha256 is not null and ${PRED_MEM}`))
+      falla(G, DM, 0, `photo_reviews: ningún índice btree por (sha256, id) con «where sha256 is not null and ${PRED_MEM}» (photo_reviews_memoria_idx, 0262): la memoria de cada subida pasa por las filas que no cuentan`);
+    for (const f of codigo) {
+      if (!/^apps\/web\/.*\.tsx?$/.test(f)) continue;
+      const t = sinComent(f);
+      for (const m of t.matchAll(/\bfrom photo_reviews\b/g)) {
+        // Lo que lee ESE «from»: hasta el paréntesis que cierra su subconsulta o el fin del texto de la consulta.
+        let d = 0, j = m.index;
+        for (; j < t.length; j++) { const ch = t[j]; if (ch === "`") break; if (ch === "(") d++; else if (ch === ")" && --d < 0) break; }
+        const s = t.slice(m.index, j);
+        if (/\bsha256\b/.test(s) && /\border by (?:\w+\.)?id desc\b/.test(s))
+          falla(G, f, t.slice(0, m.index).split("\n").length, `lee photo_reviews por contenido (sha256) con «order by id desc» («${s.replace(/\s+/g, " ").slice(0, 90)}…»): el plan elige la llave hacia atrás y, con un contenido que mucho se sube, recorre la tabla; por un índice que empiece por sha256 y en su orden (un rango con «order by sha256, id desc», como memoria)`);
+      }
+    }
     if (!usa("purge_runs", "user_id", (i) => i.pred === null)) falla(G, DM, 0, "purge_runs: ningún índice btree por user_id sin «where» (el de «where ok» no sirve): el barrido de la purga y Usuarios 360° recorren las corridas por la fecha");
     if (!usa("compa_drafts", "conversation_id")) falla(G, DM, 0, "compa_drafts: ningún índice por conversation_id: compa_purgar_conversaciones (la purga de una cuenta) recorre los borradores");
     if (!(idx.get("ugc_translations") ?? []).some((i) => i.metodo === "btree" && i.pred === null && i.cols[0] === "target_kind" && i.cols[1] === "target_id")) falla(G, DM, 0, "ugc_translations: ningún índice por (target_kind, target_id) sin «where»: la purga recorre las traducciones");

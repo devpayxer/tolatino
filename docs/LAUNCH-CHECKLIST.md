@@ -4655,6 +4655,34 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       suben muchas cuentas deja un `publicar` de la capa 1 por subida (20 000 filas = 8,3 ms; 1 M ≈ 0,4 s dentro de la transacción de restaurar). Solo
       corre al restaurar (acción humana) y en el barrido de copias que nadie ve. Acotarlo con un índice parcial `(sha256, id desc) where capa = 'persona'
       or decision in ('rechazar','ocultar')` y el mismo predicado en la CTE (los `publicar` de modelo no le sirven a `bloqueo`); medir antes a escala.
+- [x] **→ 9b** · **Fotos: memoria() a escala (30 nov):** `memoria()` (`fotos-revision.ts`) corre en CADA subida (y en cada retenida del barrido); con
+      `sha256 = $1 … order by id desc limit 50` el plan recorría la llave primaria hacia atrás con el filtro, y con 1 M de «rechazar» de la memoria para un
+      contenido (alguien que vuelve a subir lo rechazado) cada subida de ese contenido leía la tabla entera. Un índice parcial solo no bastaba.
+      _hecho (30 nov, Opus):_ migración **0262** (`photo_reviews_memoria_idx`: `(sha256, id desc) where sha256 is not null and decision in ('publicar',
+      'rechazar') and capa in ('c1', 'c2', 'persona')`, solo los veredictos que cuentan) y la consulta pasa a `where sha256 >= (select $1::text) and sha256
+      <= (select $1::text) and <las mismas listas> order by sha256, id desc limit 50`: el rango deja el orden SOLO al índice (la llave no lo da) y el
+      contenido como subconsulta no se estima (el índice en orden gana siempre a juntar y ordenar: con el valor a la vista, un contenido que las
+      estadísticas no conocen —estimado en 3 filas, con 5 000— empataba 16,62 contra 16,58 y en una tabla de 63 mil se elegía juntar y ordenar; con la
+      subconsulta, 186 contra 12 827). Lee a lo sumo 50 entradas; `memoriaDe` no cambia. EXPLAIN (ANALYZE, BUFFERS), jit apagado, base desechable con
+      3,5 M de veredictos (2 M que cuentan): 1 M de «rechazar» de la memoria para X → **0,96–1,19 s, 102 mil páginas (3,5 M de filas quitadas) → 0,06 ms,
+      5 páginas**; 1 M de «publicar» de la capa 1 para Y → 0,10 → 0,07 ms (50 filas, 8 páginas); un contenido normal 0,09–0,18 → 0,04–0,05 ms; uno que
+      nadie subió 0,04 ms; la consulta vieja con el índice nuevo, 1,07 s (sigue en la llave). Con 5 M, X tardaba 2,0–2,4 s. El índice: 201 MB y 3,9 s con
+      3,5 M; 402 MB y 26 s con 5 M (3,6 M que cuentan). Mismo resultado: `scripts/carga/fotos-memoria-comparar.mjs --ref <antes>` (la `memoria` real de
+      las dos versiones sobre una copia de `photo_reviews` en su propio esquema): 63 711 veredictos, 8 700 contenidos (los 72 tipos capa × decisión × quién
+      solos y las 5 184 parejas, 3 000 al azar de 3 a 8, el corte de las 50 con una persona de la 45.ª a la 56.ª, 300 largos; 317 con más de 50 que
+      cuentan), 500 sin sha256, «» y uno que nadie subió × A, B, alguien sin filas y null: **34 808 preguntas, las mismas filas y la misma memoria, con dos
+      semillas**; antes comprueba que ve un defecto («limit 49», sin «persona», `order by id`). Guardián `purgaYFusionConIndice` (la forma de `memoria`,
+      el índice con ese `where` y, por clase, ninguna lectura de `photo_reviews` por sha256 con `order by id desc` en la app; al revés alreves9bpurga,
+      7 casos nuevos). rev9u §10 (6 casos por la subida de verdad): la persona más nueva manda (también sobre un rechazo de un modelo posterior), sin
+      persona un rechazo vale aunque haya una aprobación más nueva, lo que no cuenta no cuenta, la persona como la 50.ª más nueva todavía manda, y un
+      rechazo viejo detrás de 3 000 filas que no cuentan.
+- [ ] **→ 9b** · **Fotos: la aprobación de una persona se pierde detrás de 50 veredictos de modelos (30 nov, visto al medir `memoria()`; ya existía; no
+      se cambió porque el encargo pedía el mismo resultado):** `memoriaDe` mira solo los 50 veredictos más nuevos que cuentan. Si una persona aprueba un
+      contenido para A (apelación ganada) y después 50 cuentas suben ese contenido y la capa 1 o 2 lo rechaza (cada una deja su «rechazar»), la aprobación
+      sale de la ventana y A vuelve a recibir «rechazada» por la memoria; `bloqueo` (`fotos-revision-copia.ts`) mira toda la historia y sí ve a la persona:
+      las dos dicen distinto. Propuesta: la última decisión de persona aparte, sin ventana, por un índice chico `(sha256, id desc) where capa = 'persona' and
+      decision in ('publicar', 'rechazar')` (y «aprobó para quien la subió» por `(sha256, uploader_id)` en ese mismo conjunto), y la ventana solo para los
+      modelos; cambia el resultado en ese caso (decisión de Fable), y rev9u §10 (e) pasaría a 60 rechazos.
 - [x] **→ 9b** · **Fotos 0259: lo que dejó la tercera revisión de Fable (30 nov, de efc63cf; sube sin esto, todo del lado prudente):** (1) el «último
       veredicto» por contenido (`ultimoVeredicto`, `fotos-revision-copia.ts:59-63`) toma el de `id` más alto entre todas las fotos con ese sha256 sin mirar
       la capa: si una persona aprobó la foto A y otra cuenta sube el mismo contenido (foto C) que la capa 1 rechaza, restaurar A da «oculta»; aplicar la

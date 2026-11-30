@@ -4,11 +4,13 @@
 // null» (0235); purge_runs y compa_drafts, los suyos; y las traducciones y las fotos de sus publicaciones se leen con «= any (array(…))», no con
 // «in (select …)» dentro de un «or». Se inyecta el defecto, el guardián debe fallar con SU mensaje ([purgaYFusionConIndice]); se restaura.
 // 30 nov (cuarta revisión de Fable, de 86d197b, 1) · Lo mismo en lo decidido de una foto con filas purgadas (fotos-revision-copia.ts › bloqueo).
+// 30 nov (LAUNCH «Fotos: memoria() a escala») · Y en la memoria por contenido de cada subida (fotos-revision.ts › memoria, índice de la 0262).
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
 const G = 'purgaYFusionConIndice', M = 'packages/db/migrations/0235_purga_y_fusion_por_persona.sql', P = 'apps/web/lib/datos/purgar.ts', F = 'apps/web/lib/datos/fusionar.ts',
-  MJ = 'packages/db/mapa-de-datos.json', FRC = 'apps/web/lib/fotos-revision-copia.ts', M196 = 'packages/db/migrations/0196_fotos_revision.sql';
+  MJ = 'packages/db/mapa-de-datos.json', FRC = 'apps/web/lib/fotos-revision-copia.ts', M196 = 'packages/db/migrations/0196_fotos_revision.sql',
+  FR = 'apps/web/lib/fotos-revision.ts', M262 = 'packages/db/migrations/0262_memoria_por_indice.sql';
 const casos = [
   // Falta el índice de los avisos por quien los provocó (el que recorría 5 M de avisos por cuenta).
   [M, 'create index if not exists notifications_actor_user_id_purga_idx on notifications (actor_user_id) where actor_user_id is not null;\n', ''],
@@ -50,6 +52,17 @@ const casos = [
   [FRC, "exists (select 1 from v where capa in ('c1', 'c2') and decision = 'rechazar') as modelo,", "exists (select 1 from photo_reviews where sha256 = any($2::text[]) and capa in ('c1', 'c2') and decision = 'rechazar') as modelo,"],
   [FRC, "`with v as materialized (", "`with v as ("],
   [M196, "create index if not exists photo_reviews_foto_idx on photo_reviews (media_id, id desc);\n", ""],
+  // 30 nov (LAUNCH «Fotos: memoria() a escala») · La memoria de cada subida: otra vez «sha256 = $1 … order by id desc» (la llave hacia atrás, 1–2,4 s con
+  // 1 M de «rechazar» de la memoria detrás); el contenido a la vista (sin la subconsulta); otras listas que ya no implican el índice; sin el límite; sin
+  // su índice o con otro «where»; y la clase: otra lectura de photo_reviews por sha256 con «order by id desc» en cualquier archivo de la app.
+  [FR, "where sha256 >= (select $1::text) and sha256 <= (select $1::text) and decision in ('publicar', 'rechazar') and capa in ('c1', 'c2', 'persona')\n      order by sha256, id desc limit 50`",
+    "where sha256 = $1 and decision in ('publicar', 'rechazar') and capa in ('c1', 'c2', 'persona') order by id desc limit 50`"],
+  [FR, "where sha256 >= (select $1::text) and sha256 <= (select $1::text) and", "where sha256 >= $1 and sha256 <= $1 and"],
+  [FR, "and decision in ('publicar', 'rechazar') and capa in ('c1', 'c2', 'persona')\n      order by sha256, id desc limit 50`", "and decision in ('rechazar', 'publicar') and capa in ('c1', 'c2', 'persona')\n      order by sha256, id desc limit 50`"],
+  [FR, "order by sha256, id desc limit 50`", "order by sha256, id desc`"],
+  [M262, "create index if not exists photo_reviews_memoria_idx on photo_reviews (sha256, id desc)\n  where sha256 is not null and decision in ('publicar', 'rechazar') and capa in ('c1', 'c2', 'persona');\n", ""],
+  [M262, "where sha256 is not null and decision in ('publicar', 'rechazar') and capa in ('c1', 'c2', 'persona');", "where sha256 is not null and capa in ('c1', 'c2', 'persona');"],
+  [FR, "\n/* ── Capa 4 · Confianza ganada", "\nexport const ultimoDe = (sha: string) => db().query(`select decision from photo_reviews where sha256 = $1 and capa = 'persona' order by id desc limit 1`, [sha]);\n/* ── Capa 4 · Confianza ganada"],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {

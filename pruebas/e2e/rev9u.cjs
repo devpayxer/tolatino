@@ -16,6 +16,9 @@
 //     con destino «privado» (va solo a un negocio: una solicitud, una cita…) queda retenida sin pasar por la segunda opinión, ni al subir ni en
 //     el barrido; una limpia con ese destino entra igual y una clara se rechaza igual; con el modelo propio caído, la privada ENTRA (y queda en
 //     el libro como c1 · sin_servicio) y la pública sigue retenida
+//  10 memoria por contenido, los bordes de la precedencia (30 nov, LAUNCH «Fotos: memoria() a escala»): la persona más nueva manda (también sobre un
+//     rechazo de un modelo posterior); sin persona, un rechazo vale aunque haya una aprobación más nueva; la memoria, la capa 3, la 4, «retener» y
+//     «ocultar» no cuentan; la persona como la 50.ª más nueva que cuenta todavía manda; un rechazo viejo detrás de miles de filas que no cuentan vale
 // Necesita el almacén de fotos (el CI lo tiene): sin él /api/medios contesta 503 y la prueba FALLA, salvo con REV9U_SIN_ALMACEN=1 (local).
 // Deja todo como estaba: las reglas foto1…foto4 y el servicio propio de imágenes (si estaba encendido, lo vuelve a encender como com5d).
 // Guardianes fotosRevisionAntesDePublicar, fotosRevisionPrivacidad, fotosRevisionFalloCerrado, fotosRevisionAuditada, fotosRevisionSinReintento.
@@ -257,6 +260,50 @@ const saludImg = () => { try { return JSON.parse(execSync(`curl -s -m 3 localhos
     corteAbajo();
     const ids9 = sql(`select id from media where id = '${r9e.json.id}'`);
     ok(ids9 === r9e.json.id && sql(`select rev_sin_c2 from media where id = '${r9e.json.id}'`) === 't', 'la que entró sin mirar queda marcada como privada (no se puede adjuntar a algo público)');
+    // ── 10 · Memoria por contenido: los bordes de la precedencia (LAUNCH «Fotos: memoria() a escala»: la consulta va por photo_reviews_memoria_idx, 0262;
+    // guardián purgaYFusionConIndice). Por la subida de verdad. Cada contenido es nuevo en cada vuelta (la confirmación corre dos veces sobre la misma
+    // base): se sube una vez para saber su sha256 y se le anotan veredictos en el libro (solo inserción), del más viejo al más nuevo. 401 = limpia y
+    // 403 = clara para el modelo de mentira: lo que pasa sin memoria se distingue de lo que decide la memoria.
+    {
+      const BB = uid(TB), EQ = uid('5705550188'), RUN = 1 + Math.floor(Math.random() * 1e6);
+      let k10 = 0;
+      const nuevo10 = async (ancho) => { const bytes = await foto(ancho, 300, RUN + k10++), r = await subir(cA, bytes); return { bytes, r, id: r.json.id, sha: sql(`select sha256 from media where id = '${r.json.id}'`) }; };
+      const anotar = (c, filas) => sql(`insert into photo_reviews (media_id, sha256, uploader_id, capa, decision, motivo, staff_id) values ${filas.map(([capa, decision, quien, motivo]) =>
+        `('${c.id}', '${c.sha}', ${quien ? `'${quien}'` : 'null'}, '${capa}', '${decision}', ${motivo ? `'${motivo}'` : 'null'}, ${capa === 'persona' ? `'${EQ}'` : 'null'})`).join(', ')}`);
+      const de = async (quien, c) => { const r = await subir(quien, c.bytes), f = fila(r.json.id); return `${r.status}:${f.capa}${f.mot ? ':' + f.mot : ''}`; };
+      // (a) Lo último que decidió una PERSONA manda: aprobó para A y después otra persona lo rechazó (con su motivo) → rechazada para A y para cualquiera.
+      const a10 = await nuevo10(401); ok(a10.r.status === 200, '10a · limpia, publicada por la capa 1');
+      anotar(a10, [['persona', 'publicar', A, null], ['persona', 'rechazar', BB, 'documento']]);
+      const a10A = await de(cA, a10), a10B = await de(cB, a10);
+      ok(a10A === '422:memoria:documento' && a10B === '422:memoria:documento', `10a · la persona más nueva rechazó → rechazada por la memoria, con su motivo, para quien la subió y para otra persona (${a10A} · ${a10B})`);
+      // (b) Una persona la aprobó para A y DESPUÉS un modelo la rechazó (otra cuenta): la persona manda → A entra; para otra cuenta no hay memoria (la capa 1).
+      const b10 = await nuevo10(403); ok(b10.r.status === 422 && fila(b10.id).capa === 'c1', '10b · clara, rechazada por la capa 1');
+      anotar(b10, [['c2', 'rechazar', BB, 'captura'], ['persona', 'publicar', A, null], ['c1', 'rechazar', BB, 'desnudez']]);
+      const b10A = await de(cA, b10), b10B = await de(cB, b10);
+      ok(b10A === '200:memoria' && b10B === '422:c1:desnudez', `10b · una persona aprobó y después un modelo rechazó: la persona manda (A entra por la memoria) y para otra persona decide la capa 1 (${b10A} · ${b10B})`);
+      // (c) Sin persona: un rechazo de un modelo (de otra cuenta) vale aunque la capa 2 la haya aprobado DESPUÉS para A.
+      const c10 = await nuevo10(401);
+      anotar(c10, [['c1', 'rechazar', BB, 'violencia'], ['c2', 'publicar', A, null]]);
+      const c10A = await de(cA, c10);
+      ok(c10A === '422:memoria:violencia', `10c · sin persona, un rechazo de un modelo vale para cualquiera aunque haya una aprobación más nueva (${c10A})`);
+      // (d) Lo que no cuenta: la memoria, la capa 3, la capa 4, «retener» y «ocultar» → sin memoria: decide la capa 1.
+      const d10 = await nuevo10(401);
+      anotar(d10, [['memoria', 'rechazar', BB, 'desnudez'], ['c3', 'ocultar', BB, 'reportes'], ['c4', 'publicar', A, null], ['c1', 'retener', A, null], ['c2', 'retener', BB, null], ['c2', 'ocultar', BB, 'documento'], ['persona', 'ocultar', BB, 'reglas'], ['persona', 'retener', A, null]]);
+      const d10A = await de(cA, d10);
+      ok(d10A === '200:c1', `10d · la memoria, la capa 3, la 4, «retener» y «ocultar» no cuentan: decide la capa 1 (${d10A})`);
+      // (e) El corte de las 50 más nuevas que cuentan: la aprobación de una persona con 49 rechazos de modelos más nuevos todavía manda.
+      const e10 = await nuevo10(403);
+      anotar(e10, [['persona', 'publicar', A, null], ...Array.from({ length: 49 }, () => ['c1', 'rechazar', BB, 'desnudez'])]);
+      const e10A = await de(cA, e10);
+      ok(e10A === '200:memoria', `10e · la persona es la 50.ª más nueva que cuenta (49 rechazos de la capa 1 después): todavía manda (${e10A})`);
+      // (f) La forma del caso a escala: un rechazo viejo de la capa 1 detrás de miles de «rechazar» de la memoria (alguien que vuelve a subir lo rechazado)
+      // y de «ocultar» de la capa 3: sigue rechazada para cualquiera, con el motivo del rechazo.
+      const f10 = await nuevo10(403); ok(f10.r.status === 422 && fila(f10.id).capa === 'c1', '10f · clara, rechazada por la capa 1');
+      sql(`insert into photo_reviews (media_id, sha256, uploader_id, capa, decision, motivo) select '${f10.id}', '${f10.sha}', '${A}', case when g % 10 = 0 then 'c3' else 'memoria' end,
+             case when g % 10 = 0 then 'ocultar' else 'rechazar' end, case when g % 10 = 0 then 'reportes' else 'desnudez' end from generate_series(1, 3000) g`);
+      const f10B = await de(cB, f10);
+      ok(f10B === '422:memoria:desnudez', `10f · detrás de 3 000 veredictos que no cuentan, el rechazo de la capa 1 sigue valiendo para otra persona (${f10B})`);
+    }
     const todo = JSON.stringify(vistas);
     ok(vistas.length > 0 && !todo.includes('Yolotzin') && !todo.includes('Quetzal') && !todo.includes(TA) && !todo.includes(NEG) && !todo.includes('hzl') && vistas.every((x) => x.imagen.ancho <= 640 && x.imagen.alto <= 640),
       `a la segunda opinión solo llega la imagen reducida y la pauta (${vistas.length} fotos, nada de quién, negocio ni ciudad)`);

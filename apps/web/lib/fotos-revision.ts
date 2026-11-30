@@ -74,11 +74,23 @@ export function topeQueFrena(t: TopeSubidas, privada: boolean): "general" | "nue
   return null;
 }
 
-/* ── Memoria por contenido (sha256 de la maestra normalizada): los veredictos que miraron ese contenido, del más nuevo al más viejo ── */
+/* ── Memoria por contenido (sha256 de la maestra normalizada): los veredictos que miraron ese contenido (capa 1, capa 2 o una persona), del más nuevo
+   al más viejo, hasta 50; memoriaDe decide con ellos. Corre en CADA subida (y en cada retenida del barrido): SIEMPRE por photo_reviews_memoria_idx
+   (0262: (sha256, id desc) con solo esos veredictos), en orden, y lee a lo sumo 50 entradas. 30 nov (LAUNCH «Fotos: memoria() a escala») · Con
+   «sha256 = $1 … order by id desc» el plan elegía la llave primaria hacia atrás con el filtro (cree que un contenido que tanto se sube aparece pronto)
+   y, con 1 M de «rechazar» de la memoria para ese contenido (alguien que vuelve a subir lo rechazado), recorría la tabla entera: 2,0–2,4 s por subida
+   con 5 M de veredictos; el índice parcial solo no bastaba. Ahora:
+   - el rango «>= … and <= …» (para un texto, lo mismo que «=») con «order by sha256, id desc» pide un orden que la llave no da: solo el índice;
+   - el contenido va como subconsulta («(select $1::text)»): el plan no lo conoce al planear y estima por defecto (0,5 % de los veredictos que cuentan),
+     así que, con el límite, recorrer el índice en orden gana a juntar todas las filas del contenido y ordenarlas sea cual sea el contenido (con 1 M de
+     veredictos, 186 contra 12 827; ya con 63 mil elige el índice). Con el valor a la vista, un contenido que las estadísticas no conocen (estimado en
+     3 filas, con 5 000) empataba los dos caminos (16,62 contra 16,58), y con 63 mil veredictos se elegía juntar y ordenar.
+   Mismo resultado que antes para cualquier entrada (scripts/carga/fotos-memoria-comparar.mjs; cifras en LAUNCH). Guardián purgaYFusionConIndice. ── */
 export async function memoria(sha: string, userId: string | null, c: Q = db()): Promise<Memoria> {
   const V = (await c.query<VeredictoGuardado>(
     `select decision, capa, coalesce(uploader_id = $2::uuid, false) as mio, motivo from photo_reviews
-      where sha256 = $1 and decision in ('publicar', 'rechazar') and capa in ('c1', 'c2', 'persona') order by id desc limit 50`, [sha, userId])).rows;
+      where sha256 >= (select $1::text) and sha256 <= (select $1::text) and decision in ('publicar', 'rechazar') and capa in ('c1', 'c2', 'persona')
+      order by sha256, id desc limit 50`, [sha, userId])).rows;
   return memoriaDe(V);
 }
 
