@@ -4651,12 +4651,23 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       visita de una cuenta 555) y `/vis/VS-…/ayuda` es un 404 (`cabezaAyudaVisita` solo sirve números `D-…`): no lo toca la 0260 (las demás familias y
       `compa7c`, `compa7e`–`compa7h` en verde). Los datos de las `altfin-*` aparecieron en esa base durante la corrida sin que esta las pidiera. Que la
       consulta de familias elija solo visitas `D-…` (o que `altfin-visitas` numere como la app).
-- [ ] **→ 9b** · **Una prueba al revés que muta una definición vieja (30 nov, dirigida 46409050605 de la 0260):** la 0260 redefinió `featured_reglas` y el
+- [x] **→ 9b** · **Una prueba al revés que muta una definición vieja (30 nov, dirigida 46409050605 de la 0260):** la 0260 redefinió `featured_reglas` y el
       guardián `destacarEventosDelServidor` lee la ÚLTIMA definición (`ultimaFn`), pero `alreves9tevt` seguía mutando la 0183: 6 de sus 27 casos dejaron de
       cazar (roja en el CI, no en la parte local, que no eligió esa prueba porque no nombra la 0260). Arreglado: `alreves9tevt` busca el archivo que define hoy
       la función (`ultimaDef`), 27/27. Queda la clase: (a) `subir.mjs` debería elegir como «tocadas» las pruebas al revés que nombran una migración vieja
       que defina una función que la migración nueva redefine; (b) un guardián para que ninguna prueba al revés mute el cuerpo de una función en un archivo que
       ya no tiene su última definición. Va solo, como todo cambio del CI (AM).
+      _hecho (30 nov, Sonnet):_ **(a)** `subir.mjs` (`porMigracion`, `migrEn.todas`) ya elegía las pruebas que nombran la ÚLTIMA definición anterior (29 nov; la
+      dirigida de la 0260 habría elegido `alreves9tevt`: comprobado en seco sobre `8d05e44^`); ahora elige las que nombran CUALQUIER definición anterior de una función que la
+      migración tocada redefine (no solo la inmediata; solo esas funciones y solo pruebas que nombran ese archivo), con su caso en `--casos` (340/340) y en `alrevesSubir`.
+      **(b)** guardián `alrevesSinDefinicionVieja`: de cada prueba al revés lee las tuplas `[guardián, ARCHIVO, textoViejo, …]` (o `[ARCHIVO, textoViejo, …]`) con el
+      archivo literal o en una constante, ubica el texto en el cuerpo de `create [or replace] function X` y falla si una migración posterior redefine X y el guardián
+      del caso lee X con `ultimaFn` (si lee el archivo a mano, la mutación de la vieja sí la caza y no se señala). **No cubre:** casos con texto/archivo/guardián no literal
+      (plantillas con `${}`, bucles, objetos), pruebas que reescriben con `replace` sobre el texto leído o `sed`, ni guardianes que lean la última por otro ayudante que
+      `ultimaFn`; los no leídos salen como aviso con su cuenta. Pisos: 400 casos leídos y 40 dentro de una función. **(c)** `alrevesAlrevesDefinicionVieja` (5 casos: la
+      constante y el literal de `alreves9tevt` vueltos a la 0183 caen con su mensaje; 3 controles que no caen). **(d)** sobre el repo entero: ninguna otra prueba muta una
+      definición vieja con un guardián que lea la última (5 candidatas, todas con un guardián que lee el archivo a mano: `alreves5c`, `alreves5d`, `alrevesLlaveSinTexto`).
+      **(e)** asignada en `pruebas/reparto-alreves.json` (2 s, medida local).
 - [ ] **→ 9b** · **0260: lo que dejó la segunda revisión de Fable (30 nov, de 8e52262; no bloquea, sube sin esto):** (N1) la invitada al equipo
       no cuenta en la práctica (decisión en REVISION; texto de la 0260 y la ayuda corregidos al unir). (N2) el guardián de «una rama por `subject_kind`»
       cuenta también los `when … then` del `case` anidado de `appeal` (event, media, com_post, com_comment): borrar la rama real de uno de esos no cae

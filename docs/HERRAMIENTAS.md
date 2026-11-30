@@ -104,6 +104,12 @@ SMS · WhatsApp API · envío de correo (SES) · Stripe · tiendas Apple ($99/a�
   del repo; se anota tras cada corrida local) y, sin eso, `pruebas/reparto.json` y `pruebas/reparto-alreves.json`. Si una pasa del tope a mitad, se corta
   como siempre (aviso honesto), se anota lo que llevaba y la próxima vez queda solo para el CI. Guardián `subidaConHerramienta`; al revés: `alrevesSubir`.
   Una medida local **caduca**: cada una guarda cuándo se tomó y se ignora a las 48 h (la «cortada», una cota inferior, a las 12 h; el formato viejo cuenta como caducado), para que una medida tomada con la máquina cargada no deje una prueba fuera de lo local para siempre.
+  **Una migración que redefine una función elige también a quien muta una definición vieja (30 nov):** además de las pruebas al revés que nombran la función o el
+  archivo de su última definición anterior (29 nov), `porMigracion` elige las que nombran CUALQUIER definición anterior de esa función (`migr.todas`: la 0138 y la 0183
+  de `featured_reglas` cuando la 0260 la redefine). Solo funciones que la migración tocada redefine y solo pruebas que nombran ese archivo: sin «tocados» masivos. Guardián
+  `subidaConHerramienta`; al revés: `alrevesSubir`. Y la otra mitad, el guardián `alrevesSinDefinicionVieja` (al revés: `alrevesAlrevesDefinicionVieja`): ninguna prueba
+  al revés inyecta su defecto dentro de una función SQL en un archivo que ya no tiene su última definición, si el guardián de ese caso la lee con `ultimaFn`
+  (lo que la selección no ve porque la prueba no nombra la migración nueva; se cae en la revisión de guardianes, no en el CI).
 
 ## Pruebas al revés y teléfonos de prueba (29 nov)
 - **Un guardián varias veces, un solo arranque.** `node guardianes/run.mjs --solo X --servir <carpeta>` deja el proceso del guardián X esperando órdenes por dos
