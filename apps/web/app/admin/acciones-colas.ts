@@ -788,6 +788,14 @@ export async function decidirDisputa(id: string, accion: "responder" | "aceptar"
   const q = await tx(async (c) => abrir(c, s, id));
   if (typeof q === "string") return no(q);
   if (q.queue !== "disputa") return no("Ese caso no es de esta cola.");
+  // 30 nov (0258 · cuarta revisión de Fable, I1) · Una disputa de un cobro de su propia persona (quien pagó o el dueño del pedido; su cuenta, una fusionada o
+  // la cuenta en que terminó) la decide otra persona del equipo: «Aceptar» le devolvía el dinero a costa del negocio. «Responder» la disputa de un negocio
+  // suyo es «lo de su negocio» (LAUNCH, sin cerrar aquí). Guardián equipoNoActuaSobreSuPersona.
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const dp = (await db().query<{ quien: string | null; cliente: string | null }>(
+    `select p.user_id::text as quien, o.user_id::text as cliente from disputes d left join payments p on p.id = d.payment_id left join operations o on o.id = coalesce(d.operation_id, p.operation_id)
+      where d.id = $1::bigint`, [q.subject_id])).rows[0];
+  if (await esSuPersona(db(), s.id, dp?.quien, dp?.cliente)) return no(E2("Esa disputa es de un cobro tuyo (de tu cuenta o de una que se juntó con la tuya): la decide otra persona del equipo.", "That dispute is about a charge of yours (from your account or one merged with yours): another team member decides it."));
   const D = await import("@/lib/disputas");
   // 20 nov · La auditoría entra con el cambio de la disputa, en su transacción (alGuardar): antes se escribía aparte, al cerrar el caso, y se saltaba
   // en silencio si el caso ya no estaba abierto (dinero aceptado para el cliente sin renglón). Cerrar el caso de la cola sigue después.
@@ -846,6 +854,12 @@ export async function decidirRenta(id: string, cobrar: boolean, texto: string): 
   if (q.queue !== "renta") return no("Ese caso no es de esta cola.");
   const R = await import("@/lib/rentas"), num = await R.numeroDeRenta(q.subject_id);
   if (!num) return no("Esa renta no existe.");
+  // 30 nov (0258 · cuarta revisión de Fable, I2) · El daño de una renta de su propia persona (quien rentó o el dueño del pedido) lo decide otra persona del
+  // equipo: «No descontar» le liberaba su propio depósito. resolverDano lo vuelve a mirar antes del update. Guardián equipoNoActuaSobreSuPersona.
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const x = (await db().query<{ uid: string; cliente: string | null }>(
+    `select r.user_id::text as uid, o.user_id::text as cliente from rentals r join operations o on o.id = r.operation_id where r.id = $1::bigint`, [q.subject_id])).rows[0];
+  if (await esSuPersona(db(), s.id, x?.uid, x?.cliente)) return no(E2("Esa renta es tuya (de tu cuenta o de una que se juntó con la tuya): el daño lo decide otra persona del equipo.", "That rental is yours (from your account or one merged with yours): another team member decides the damage."));
   const r = await R.resolverDano(num, !!cobrar, s.id);
   if (!r.ok) return no(r.msg.es);
   await tx(async (c) => {

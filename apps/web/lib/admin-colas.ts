@@ -403,21 +403,26 @@ export async function caso(s: Staff, id: string) {
   }
   if (q.queue === "renta") {
     // Daño de una renta (4f-2): la herramienta, la foto, el monto, la nota del negocio, el depósito y el cliente.
-    const r = (await db().query<{ numero: string; n: { es: string }; cents: number; nota: string | null; foto: string | null; dep: number; late: number; st: string | null; cliente: string; uid: string; dias: number; due: string; back: string | null }>(
+    const r = (await db().query<{ numero: string; n: { es: string }; cents: number; nota: string | null; foto: string | null; dep: number; late: number; st: string | null; cliente: string; uid: string; dias: number; due: string; back: string | null; cliente_id: string }>(
       `select o.number as numero, r.item_name as n, r.damage_cents as cents, r.damage_note as nota, m.url as foto, r.deposit_cents as dep, r.late_cents as late, r.damage_status as st,
-              coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), u.phone) as cliente, u.id::text as uid, r.days as dias, r.due_on::text as due, r.back_at as back
+              coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), u.phone) as cliente, u.id::text as uid, r.days as dias, r.due_on::text as due, r.back_at as back, o.user_id::text as cliente_id
          from rentals r join operations o on o.id = r.operation_id join users u on u.id = r.user_id left join media m on m.id = r.damage_photo where r.id = $1::bigint`, [q.subject_id])).rows[0];
-    return { ...base, negocio, renta: r ?? null, puedeDinero: s.puede("tx", "aprobar") };
+    // 30 nov (0258 · cuarta revisión de Fable, I2) · «suya»: la renta es de su propia persona; sin «Descontar» ni «No descontar» y con el candado (decidirRenta lo exige).
+    return { ...base, negocio, renta: r ?? null, puedeDinero: s.puede("tx", "aprobar"), suya: await esSuPersona(db(), s.id, r?.uid, r?.cliente_id) };
   }
   if (q.queue === "disputa") {
     // La disputa, el cliente y la evidencia que ya tenemos del pedido (línea de tiempo).
-    const d = (await db().query<{ id: string; sid: string; amount: number; reason: string; status: string; due: string | null; num: string | null; uid: string | null; cliente: string | null; resp: string | null; sim: boolean }>(
+    const d = (await db().query<{ id: string; sid: string; amount: number; reason: string; status: string; due: string | null; num: string | null; uid: string | null; cliente: string | null; resp: string | null; sim: boolean; pagador: string | null }>(
       `select d.id::text, d.stripe_dispute_id as sid, d.amount_cents as amount, d.reason, d.status, to_char(d.evidence_due_by at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as due,
-              o.number as num, o.user_id::text as uid, nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), '') as cliente, d.response_text as resp, d.simulated as sim
-         from disputes d left join operations o on o.id = d.operation_id left join users u on u.id = o.user_id where d.id = $1::bigint`, [q.subject_id])).rows[0];
+              o.number as num, o.user_id::text as uid, nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), '') as cliente, d.response_text as resp, d.simulated as sim,
+              p.user_id::text as pagador
+         from disputes d left join operations o on o.id = d.operation_id left join users u on u.id = o.user_id left join payments p on p.id = d.payment_id where d.id = $1::bigint`, [q.subject_id])).rows[0];
     // 9k · Los archivos que van al banco (recibo, conversación, constancia de entrega) y si ya se enviaron.
     const archivos = d ? await (await import("./disputas")).evidenciaArchivos(d.id) : [];
-    return { ...base, negocio, disputa: d ? { ...d, motivo: MOTIVO[d.reason]?.es ?? "Otro motivo del banco" } : null, evidencia: d ? await evidenciaDe(d.id) : null, archivos, puedeDinero: s.puede("tx", "aprobar") };
+    // 30 nov (0258 · cuarta revisión de Fable, I1) · «suya»: la disputa es de un cobro de su propia persona (quien pagó o el dueño del pedido); sin «Responder» ni
+    // «Aceptar» y con el candado (decidirDisputa lo exige).
+    return { ...base, negocio, disputa: d ? { ...d, motivo: MOTIVO[d.reason]?.es ?? "Otro motivo del banco" } : null, evidencia: d ? await evidenciaDe(d.id) : null, archivos, puedeDinero: s.puede("tx", "aprobar"),
+      suya: await esSuPersona(db(), s.id, d?.pagador, d?.uid) };
   }
   if (q.queue === "chat" && q.subject_kind === "dm_thread") {
     // 5c · Mensajes entre vecinos: solo con el caso y un reporte abiertos (lib/admin-dm.ts; guardián dmSoloConReporte).

@@ -14600,7 +14600,10 @@ const guardianes = {
          (su primera sentencia tras abrir el caso), mensajeAlDueno y pedirTransferencia, decidirCambio (con las cuentas del cambio: la cuenta y la de
          destino, o el dueño de hoy y el nuevo) y decidirReclamo (quien reclama y el dueño de hoy), sancionar y levantarSancion de un repartidor, devolverTx
          y resolverYDevolver; Colas › Ayuda (decidirSop y reponerSop: quien pidió la ayuda y el dueño del pedido; decidirEstafa y pausaEstafa) y «Devolver
-         otra vez» (dinero-alertas.ts › devolverOtraVez: quien pagó y el dueño del pedido), sin excepción. hacer() de Usuarios 360°, aplicarSancion y
+         otra vez» (dinero-alertas.ts › devolverOtraVez: quien pagó y el dueño del pedido), sin excepción; Colas › Disputas (decidirDisputa: quien pagó y el
+         dueño del pedido, antes de responder o aceptar), Colas › Daños de rentas (decidirRenta y otra vez rentas.ts › resolverDano, antes del update) y
+         «Elegir cuál vale» (revision-pasarela.ts › decidirRevision: de quién es el dinero de la intención, personasDeIntenciones, antes de preguntar a la
+         pasarela). hacer() de Usuarios 360°, aplicarSancion y
          decidirApelacion lo comparan en su propia consulta (cuenta_que_queda), antes de escribir. Fuera de un `if … return`, esSuPersona solo da un valor a la pantalla (`suya: await esSuPersona(…)`). Su cuerpo no tiene atajos: ni
          una comparación de la misma cuenta ni otro `return` que el de las cuentas vacías. Toda acción exportada de acciones-usuarios.ts pasa por hacer().
          La pantalla: usuario360 sin permisos para su persona y el aviso arriba; Colas › apelación, reporte de usuario, cambio sensible y reclamo sin
@@ -14615,6 +14618,12 @@ const guardianes = {
          devolverOperacion, devolverPago, reponerEn) fuera de lib/cobros.ts lleva su «por» escrito (nunca una variable que esconda «admin»), y desde el
          Super Admin (app/admin) es «admin». Y un solo camino para driver_sanctions, como el de sanctions: solo lib/repartidor-admin.ts la escribe
          (sancionar y levantarSancion, con su persona).
+         Cuarta revisión de Fable: las funciones que deciden dinero de una persona sin «por: "admin"» (aceptarDisputa, responderDisputa, resolverDano,
+         decidirRevision, mon_asentar) se llaman con su persona preguntada ANTES en la misma función (decidirRevision lo pregunta ella misma), o van en
+         DINERO_SIN_PERSONA; en la base, toda función viva que llama a mon_asentar con alguien del equipo (su 7.º argumento) pregunta antes por su persona;
+         y las escrituras directas que el guardián devolucionEnDosPasos no caza (una devolución 'pending' fuera de anotarDevolucionPago, poner
+         payments.refunded_cents a mano) solo en sus sitios (las de «refunded_cents + …», una devolución que nace 'done' y pasarela.devolver ya las caza él).
+         La pantalla: Colas › Disputas y Daños de rentas con el candado; las alertas del dinero sin «Elegir cuál vale» ni «Devolver otra vez» sobre lo suyo.
      (4) «Me sirvió» (puntosMejorRespuesta) toca los puntos de dos personas: toma pts_candados_personas con las dos ANTES de revertir y de sumar.
      (5) La prueba de punta a punta (equipo9b) comprueba cada sitio con la cuenta misma y con su fusionada, y el cruce de «Me sirvió» con dos conexiones.
      Al revés: alrevesEquipoPersona. */
@@ -14624,8 +14633,9 @@ const guardianes = {
       US = "apps/web/lib/admin-usuarios.ts", CO = "apps/web/lib/admin-colas.ts", CC = "apps/web/app/admin/ColasComunidad.tsx", CT = "apps/web/app/admin/Colas.tsx", U3 = "apps/web/app/admin/U360.tsx",
       PT = "apps/web/lib/puntos.ts", ACO = "apps/web/app/admin/acciones-colas.ts", RA = "apps/web/lib/repartidor-admin.ts", RP = "apps/web/app/admin/repartidores/[id]/page.tsx",
       TX = "apps/web/app/admin/acciones-tx.ts", SE = "apps/web/lib/soporte-equipo.ts", E = "pruebas/e2e/equipo9b.cjs", DA = "apps/web/lib/dinero-alertas.ts",
-      AT = "apps/web/lib/admin-tx.ts", TR = "apps/web/app/admin/Transacciones.tsx", SA = "apps/web/app/admin/SoporteAdmin.tsx";
-    for (const f of [SP, AU, AG, AC, AN, AP, US, CO, CC, CT, U3, PT, ACO, RA, RP, TX, SE, E, DA, AT, TR, SA]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+      AT = "apps/web/lib/admin-tx.ts", TR = "apps/web/app/admin/Transacciones.tsx", SA = "apps/web/app/admin/SoporteAdmin.tsx", RNT = "apps/web/lib/rentas.ts",
+      RV = "apps/web/lib/revision-pasarela.ts", AK = "apps/web/app/admin/acciones-conciliacion.ts", PL = "apps/web/app/admin/Planes.tsx";
+    for (const f of [SP, AU, AG, AC, AN, AP, US, CO, CC, CT, U3, PT, ACO, RA, RP, TX, SE, E, DA, AT, TR, SA, RNT, RV, AK, PL]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
     // La función de primer nivel que contiene una posición (la última declaración «function x(» o «const x =» en la columna 0 antes de ella).
     const funcionDe = (t, i) => { let n = null; for (const m of t.slice(0, i).matchAll(/\n(?:export (?:default )?)?(?:async )?function (\w+)\s*[(<]|\n(?:export )?const (\w+)\s*[:=]/g)) n = m[1] ?? m[2]; return n; };
     const sp = (t) => t.replace(/--.*$/gm, "").replace(/\s+/g, " ");
@@ -14669,6 +14679,9 @@ const guardianes = {
       [ACO, "decidirSop", String.raw`c, s\.id, q\.uid, q\.cliente`, /anotarDevolucionPago\(|update help_requests|cerrar\(/], [ACO, "reponerSop", String.raw`c, s\.id, q\.uid, q\.cliente`, /reponerEn\(|update help_requests|cerrar\(/],
       [ACO, "decidirEstafa", String.raw`c, s\.id, h\.uid`, /sancionarPorAyuda\(|reanudarPausa\(|update help_requests|cerrar\(/], [ACO, "pausaEstafa", String.raw`c, s\.id, h\.user_id`, /pausarPorAyuda\(|reanudarPausa\(/],
       [DA, "devolverOtraVez", String.raw`db\(\), s\.id, a\.quien, a\.cliente`, /anotarDevolucionPago\(/],
+      // Cuarta revisión de Fable (I1, I2, M2): disputas, daños de rentas y «Elegir cuál vale».
+      [ACO, "decidirDisputa", String.raw`db\(\), s\.id, dp\?\.quien, dp\?\.cliente`, /responderDisputa\(|aceptarDisputa\(/], [ACO, "decidirRenta", String.raw`db\(\), s\.id, x\?\.uid, x\?\.cliente`, /resolverDano\(/],
+      [RNT, "resolverDano", String.raw`db\(\), adminId, x\.uid`, /update rentals/], [RV, "decidirRevision", String.raw`db\(\), s\.id, \.\.\.quienes`, /K\.consultar\(|insert into gateway_reviews/],
     ];
     for (const [f, fn, args, escribe] of SITIOS) {
       const b = cuerpoFn(sinComent(f), fn), m = new RegExp(String.raw`\n\s*if \(await esSuPersona\(${args}\)\) return [^\n]*`).exec(b);
@@ -14679,7 +14692,15 @@ const guardianes = {
       [ACO, "reponerSop", /h\.user_id::text as uid, o\.user_id::text as cliente from queue_items q join help_requests h on h\.id = q\.subject_id::bigint join operations o on o\.id = h\.operation_id/, "quien pidió la ayuda y el dueño del pedido"],
       [ACO, "decidirEstafa", /select id::text, number, status, user_id::text as uid from help_requests where id = \$1::bigint for update/, "quien pidió la ayuda"],
       [ACO, "pausaEstafa", /select id::text, number, business_id, city_id, user_id::text, paused_at/, "quien pidió la ayuda"],
-      [DA, "devolverOtraVez", /p\.user_id::text as quien, o\.user_id::text as cliente,[\s\S]*left join payments p on p\.id = f\.payment_id left join operations o on o\.id = p\.operation_id/, "quien pagó y el dueño del pedido"]])
+      [DA, "devolverOtraVez", /p\.user_id::text as quien, o\.user_id::text as cliente,[\s\S]*left join payments p on p\.id = f\.payment_id left join operations o on o\.id = p\.operation_id/, "quien pagó y el dueño del pedido"],
+      [ACO, "decidirDisputa", /select p\.user_id::text as quien, o\.user_id::text as cliente from disputes d left join payments p on p\.id = d\.payment_id left join operations o on o\.id = coalesce\(d\.operation_id, p\.operation_id\)/, "quien pagó y el dueño del pedido"],
+      [ACO, "decidirRenta", /select r\.user_id::text as uid, o\.user_id::text as cliente from rentals r join operations o on o\.id = r\.operation_id where r\.id = \$1::bigint/, "quien rentó y el dueño del pedido"],
+      [RNT, "resolverDano", /r\.user_id::text as uid/, "quien rentó"],
+      [RV, "decidirRevision", /const quienes = \(await personasDeIntenciones\(\[\{ t, id \}\]\)\)\.get\(`\$\{t\}:\$\{id\}`\) \?\? \[\];/, "la intención (personasDeIntenciones)"],
+      [DA, "personasDeIntenciones", /when 'refunds' then \(select array\[p\.user_id::text, o\.user_id::text\] from refunds z join payments p on p\.id = z\.payment_id left join operations o on o\.id = p\.operation_id/, "una devolución: quien pagó y el dueño del pedido"],
+      [DA, "personasDeIntenciones", /when 'offsession_charges' then \(select array\[z\.payer_user_id::text, o\.user_id::text\]/, "un cobro fuera de sesión: quien paga y el dueño del pedido"],
+      [DA, "personasDeIntenciones", /when 'hold_renewals' then \(select array\[p\.user_id::text, o\.user_id::text\] from hold_renewals z join payments p on p\.id = z\.payment_id/, "una retención renovada: quien pagó y el dueño del pedido"],
+      [DA, "personasDeIntenciones", /when 'gateway_refunds' then \(select coalesce\(\s*\(select array\[y\.payer_user_id::text, o\.user_id::text\][\s\S]*?\(select array\[p\.user_id::text, o\.user_id::text\] from hold_renewals y/, "lo que sobró: lo de la intención de la que sobró"]])
       if (!re.test(cuerpoFn(sinComent(f), fn))) falla(G, f, 0, `${fn}: las cuentas que mira esSuPersona son las de ${que} (en la misma consulta que bloquea o lee el caso)`);
     // Toda llamada a aplicarSancion le pasa su E2 (el texto de «su propia persona», en el idioma de quien sanciona).
     for (const f of codigo) {
@@ -14731,6 +14752,14 @@ const guardianes = {
     if ((ct.match(/acts = c\.mio \|\| c\.suya \? \[\] : \[/g) ?? []).length !== 2 || !/acts = c\.suya \? \[\] : \[/.test(ct)) falla(G, CT, 0, "Colas: sin botones en un cambio sensible o un reclamo de su propia persona");
     if (!/suya: await esSuPersona\(db\(\), s\.id, h\?\.uid, h\?\.cliente\)/.test(co) || !/if \("ayuda" in k && k\.ayuda && "suya" in k && k\.suya\) \{\s*cuerpoB\.push\(\{ type: "note", tone: "warn", icon: "lock", t: E2\("Esta ayuda es tuya[^\n]*\n\s*acts = \[\];\s*\}/.test(ct))
       falla(G, CT, 0, "Colas › Ayuda: la ayuda de su propia persona (quien la pidió o el dueño del pedido) sale con el candado y sin botones (decidirSop, reponerSop, decidirEstafa y pausaEstafa lo exigen)");
+    if (!/suya: await esSuPersona\(db\(\), s\.id, r\?\.uid, r\?\.cliente_id\)/.test(co) || !/suya: await esSuPersona\(db\(\), s\.id, d\?\.pagador, d\?\.uid\)/.test(co)
+      || !/const suyaR = "suya" in k && !!k\.suya;\s*if \(suyaR\) cuerpoB\.push\(\{ type: "note", tone: "warn", icon: "lock", t: E2\("Esa renta es tuya[^\n]*\n\s*if \(k\.puedeDinero && !suyaR && \(r\.st === "disputed" \|\| r\.st === "asked"\)\) acts = \[/.test(ct)
+      || !/const suyaD = "suya" in k && !!k\.suya;\s*if \(suyaD\) cuerpoB\.push\(\{ type: "note", tone: "warn", icon: "lock", t: E2\("Esa disputa es de un cobro tuyo[^\n]*\n\s*if \(dp\.status === "needs_response" && k\.puedeDinero && !suyaD\) acts = \[/.test(ct))
+      falla(G, CT, 0, "Colas › Disputas y Daños de rentas: lo de su propia persona (quien pagó o rentó, o el dueño del pedido) sale con el candado y sin botones (decidirDisputa y decidirRenta lo exigen)");
+    const la = cuerpoFn(sinComent(DA), "alertasDinero"), pl = sinComent(PL);
+    if (!/const mias = pares\.length \? new Set\(\(await db\(\)\.query<\{ c: string\[\] \}>\(`select sus_cuentas\(cuenta_que_queda\(\$1::uuid\)\) as c`, \[s\.id\]\)\)/.test(la) || !/await personasDeIntenciones\(pares\)/.test(la) || !/suya: suyas\.has\(x\.id\)/.test(la)
+      || !/\.\.\.\(a\.revisar && !a\.suya \? \[\{ l: E2\("Elegir cuál vale"/.test(pl) || !/\.\.\.\(a\.otraVez && !a\.suya \? \[\{ l: E2\("Devolver otra vez"/.test(pl) || !/\$\{a\.suya \? ` · \$\{E2\("Ese dinero es de tu cuenta/.test(pl))
+      falla(G, PL, 0, "las alertas del dinero: lo de su propia persona sin «Elegir cuál vale» ni «Devolver otra vez» y lo dicen (decidirRevision y devolverOtraVez lo exigen)");
     if (!/suya: await esSuPersona\(db\(\), s\.id, c\.uid\)/.test(sinComent(SE)) || !/k\.puedeDevolver && !k\.suya && pago && queda > 0\) \{/.test(sinComent(SA)) || !/k\.puedeDevolver && k\.suya && pago && queda > 0\) out\.push\(<A\.AdminNote key="dev-suya" tone="warn" icon="lock">/.test(sinComent(SA)))
       falla(G, SA, 0, "Soporte: un caso de su propia persona sin «Resolver y devolver» y con el candado (resolverYDevolver lo exige)");
     if (!/const mias = new Set\(\(await db\(\)\.query<\{ c: string\[\] \}>\(`select sus_cuentas\(cuenta_que_queda\(\$1::uuid\)\) as c`, \[s\.id\]\)\)/.test(cuerpoFn(sinComent(AT), "listaTx")) || !/suya: mias\.has\(x\.uid\)/.test(cuerpoFn(sinComent(AT), "listaTx"))
@@ -14801,6 +14830,58 @@ const guardianes = {
     }
     DINERO_SIN_PERSONA.forEach(([a, g], k) => { if (!dUsadas.has(k)) falla(G, a, 0, `${g} está en la lista DINERO_SIN_PERSONA y ya no tiene «por: "admin"»: quítala (la lista no se acumula)`); });
     if (porAdmin < 5) falla(G, "apps/web", 0, `esperaba al menos 5 sitios con «por: "admin"» (devolverTx, decidirSop, reponerSop, resolverYDevolver, devolverOtraVez); vi ${porAdmin}: ¿se leyó bien?`);
+    // (3c) Cuarta revisión de Fable · Las funciones que deciden dinero de una persona sin «por: "admin"»: cada llamada pregunta ANTES por su persona en la misma
+    // función (la forma exacta), o la función misma lo pregunta antes de escribir (SOLAS; está en SITIOS), o va en DINERO_SIN_PERSONA con su motivo.
+    const DECIDEN = /\b(aceptarDisputa|responderDisputa|resolverDano|decidirRevision|mon_asentar)\(/g, SOLAS = new Set(["decidirRevision"]);
+    let deciden = 0;
+    for (const f of codigo) {
+      if (!/^apps\/web\/(app|lib)\/.*\.tsx?$/.test(f)) continue;
+      const t = sinComent(f);
+      for (const m of t.matchAll(DECIDEN)) {
+        if (/function\s+$/.test(t.slice(Math.max(0, m.index - 12), m.index))) continue;
+        deciden++;
+        if (SOLAS.has(m[1])) continue;
+        const fn = funcionDe(t, m.index), lin = t.slice(0, m.index).split("\n").length, k = DINERO_SIN_PERSONA.findIndex(([a, g]) => a === f && g === fn);
+        if (k >= 0) { dUsadas.add(k); continue; }
+        const b = fn ? cuerpoFn(t, fn) : "", i0 = b ? t.indexOf(b) : -1, chk = b ? /\n\s*if \(await esSuPersona\([^\n]*\)\) return [^\n]*/.exec(b) : null;
+        if (!chk || i0 < 0 || m.index > i0 + b.length || i0 + chk.index > m.index)
+          falla(G, f, lin, `${fn ?? "fuera de una función"}: ${m[1]}(…) decide dinero de una persona sin preguntar ANTES, en la misma función, por su persona («if (await esSuPersona(…)) return …»), o a la lista DINERO_SIN_PERSONA con su motivo`);
+      }
+    }
+    if (deciden < 4) falla(G, "apps/web", 0, `esperaba al menos 4 llamadas que deciden dinero de una persona (responder y aceptar una disputa, el daño de una renta, «Elegir cuál vale»); vi ${deciden}: ¿se leyó bien?`);
+    // En la base: toda función viva que llama a mon_asentar con alguien del equipo (su 7.º argumento no es null) pregunta antes por su persona.
+    const vivas = new Map();
+    for (const x of readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).sort())
+      for (const m of readFileSync(`packages/db/migrations/${x}`, "utf8").matchAll(/create or replace function (\w+)\([\s\S]*?\$\$([\s\S]*?)\$\$/g)) vivas.set(m[1], m[2]);
+    let conStaff = 0;
+    for (const [fn, cuerpo] of vivas) {
+      if (fn === "mon_asentar") continue;
+      const b = sp(cuerpo);
+      for (const m of b.matchAll(/mon_asentar\(/g)) {
+        const a = []; let j = m.index + m[0].length, d = 1, ini = j;
+        for (; j < b.length && d; j++) { const ch = b[j]; if (ch === "(") d++; else if (ch === ")") { d--; if (!d) a.push(b.slice(ini, j)); } else if (ch === "," && d === 1) { a.push(b.slice(ini, j)); ini = j + 1; } }
+        const st = (a[6] ?? "").trim();
+        if (!st || /^null$/i.test(st)) continue;
+        conStaff++;
+        const chk = `if cuenta_que_queda(${st}) = cuenta_que_queda(`;
+        if (!b.includes(chk) || b.indexOf(chk) > m.index) falla(G, DM, 0, `${fn}: llama a mon_asentar con alguien del equipo (${st}) sin preguntar ANTES por su persona («if cuenta_que_queda(${st}) = cuenta_que_queda(…) then raise exception …»)`);
+      }
+    }
+    if (conStaff < 1) falla(G, DM, 0, "esperaba al menos una función viva que llama a mon_asentar con alguien del equipo (mon_ajustar): ¿se leyó bien?");
+    // Las escrituras directas del dinero hacia una persona que devolucionEnDosPasos no caza: solo en sus sitios (por función; la lista no se acumula).
+    const DIRECTAS = [[/\binsert into refunds\b/g, "insert into refunds", [["apps/web/lib/cobros.ts", "anotarDevolucionPago"], ["apps/web/lib/boletos-despues.ts", "anotarDevolucion"]]],
+      [/\bupdate payments\b(?:\s+\w+)?\s+set\b[^`;]*?\brefunded_cents\b/g, "update payments … refunded_cents", [["apps/web/lib/cobros.ts", "devueltoDelLibro"], ["apps/web/lib/cobros.ts", "devolucionFallidaEnStripe"],
+        ["apps/web/app/api/stripe/webhook/route.ts", "aplicar"]]]], dVistas = new Set();
+    for (const f of codigo) {
+      if (!/^apps\/web\/.*\.tsx?$/.test(f)) continue;
+      const t = sinComent(f);
+      for (const [re, que, sitios] of DIRECTAS) for (const m of t.matchAll(re)) {
+        const fn = funcionDe(t, m.index), k = sitios.findIndex(([a, g]) => a === f && g === fn);
+        if (k >= 0) { dVistas.add(`${que}|${k}`); continue; }
+        falla(G, f, t.slice(0, m.index).split("\n").length, `«${que}» fuera de su camino (${fn ?? "fuera de una función"}): el dinero hacia una persona sale por anotarDevolucionPago (lib/cobros.ts), con su persona antes, y lo devuelto sale del libro (devueltoDelLibro)`);
+      }
+    }
+    DIRECTAS.forEach(([, que, sitios]) => sitios.forEach(([a, g], k) => { if (!dVistas.has(`${que}|${k}`)) falla(G, a, 0, `«${que}» en ${g} está en la lista de escrituras directas permitidas y ya no está en el código: quítala (la lista no se acumula)`); }));
     // Un solo camino para driver_sanctions (como el de sanctions): solo lib/repartidor-admin.ts la escribe, y ahí solo sancionar y levantarSancion.
     for (const f of codigo) {
       if (!/^apps\/web\/.*\.tsx?$/.test(f)) continue;
@@ -14822,7 +14903,9 @@ const guardianes = {
       "tabla_excluir dice que no está en la tabla", "aplicarSancion no sanciona a ${quien}", "decidirApelacion no decide la de su fusionada", "Usuarios 360° no hace nada sobre ${quien}", "[['su fusionada', G], ['su propia cuenta', H]",
       "no ajusta los puntos de su fusionada", "no decide un reporte sobre su fusionada", "un cambio sensible sobre su persona", "un reclamo de su persona", "la sanción de repartidor de su persona",
       "no se devuelve dinero a sí misma", "dos «Me sirvió» cruzados a la vez no se interbloquean", "Colas › Ayuda no resuelve la ayuda de ${quien}", "Colas › Ayuda no le devuelve dinero a ${quien}",
-      "Colas › Ayuda no repone el pedido de ${quien}", "Posible estafa: ni decide ni pausa la ayuda de ${quien}", "«Devolver otra vez» no le devuelve a ${quien}", "Colas › la ayuda de su persona: el candado y sin botones"])
+      "Colas › Ayuda no repone el pedido de ${quien}", "Posible estafa: ni decide ni pausa la ayuda de ${quien}", "«Devolver otra vez» no le devuelve a ${quien}", "Colas › la ayuda de su persona: el candado y sin botones",
+      "Disputas: ni «Responder» ni «Aceptar» la de un cobro de ${quien}", "Daño de renta: ni «Descontar» ni «No descontar» la renta de ${quien}", "«Elegir cuál vale» no decide el dinero de ${quien}",
+      "Colas › la disputa de un cobro suyo: el candado y sin botones", "Colas › el daño de su renta: el candado y sin botones", "las alertas del dinero: lo suyo sin «Elegir cuál vale» ni «Devolver otra vez»"])
       if (!e.includes(k)) falla(G, E, 0, `la prueba de punta a punta no comprueba «${k}…»`);
   },
 
@@ -18619,7 +18702,8 @@ const guardianes = {
     // (5) El permiso y la pantalla.
     const ac = cuerpoFn(sinComent(AC), "alertaDecidir"), pt = readFileSync(PT, "utf8");
     if (!/s\.puede\("tx", "aprobar"\)/.test(ac) || !/decidirRevision\(s, /.test(ac)) falla(G, AC, 0, "«Elegir cuál vale»: el permiso de las demás acciones del dinero (tx:aprobar)");
-    if (!/\.\.\.\(a\.revisar \? \[\{ l: E2\("Elegir cuál vale", "Choose which counts"\)/.test(pt) || !/alertaDecidir\(a\.id, e \?\? "", m\)/.test(pt) || !/hold_stuck: E2\(/.test(pt) || !/extra_refund_stuck: E2\(/.test(pt)) falla(G, PT, 0, "la alerta ofrece «Elegir cuál vale» solo si el servidor lo deja (revisar) y nombra las alertas nuevas");
+    // 30 nov (0258 · cuarta revisión de Fable) · «&& !a.suya»: lo de su propia persona no se ofrece (equipoNoActuaSobreSuPersona).
+    if (!/\.\.\.\(a\.revisar && !a\.suya \? \[\{ l: E2\("Elegir cuál vale", "Choose which counts"\)/.test(pt) || !/alertaDecidir\(a\.id, e \?\? "", m\)/.test(pt) || !/hold_stuck: E2\(/.test(pt) || !/extra_refund_stuck: E2\(/.test(pt)) falla(G, PT, 0, "la alerta ofrece «Elegir cuál vale» solo si el servidor lo deja (revisar) y nombra las alertas nuevas");
     // (6) 0205 · La hoja dice de cada cosa que Stripe tiene su monto, cuándo salió (en la zona de la ciudad) y su id, el primero arriba; lo que no se puede
     // elegir va como información con su porqué. La consulta guarda ese detalle y la hoja lo lee (una consulta vieja sin detalle, los ids como antes).
     const k0 = cuerpoFn(sinComent(K), "consultar"), op = cuerpoFn(sinComent(DA), "opcionesDeAlertas");
@@ -19930,7 +20014,7 @@ const guardianes = {
     if (!/reabrirOtraVez\(f\.otra, r\.id\)/.test(cuerpoFn(cb, "fallarDevolucionPago")) || !/alertar\("refund_failed", r\.id/.test(cuerpoFn(cb, "fallarDevolucionPago"))) falla(G, CB, 0, "fallarDevolucionPago: la de otra vez que falla trae su propia refund_failed y reabre la de antes");
     if (!/reabrirOtraVez\(h\.otra, h\.id\)/.test(cuerpoFn(cb, "devolucionFallidaEnStripe"))) falla(G, CB, 0, "devolucionFallidaEnStripe: la de otra vez que Stripe da por fallida después reabre la alerta de antes");
     if (!/otra_vez_a_mano/.test(cuerpoFn(da, "notaAlerta"))) falla(G, DA, 0, "notaAlerta dice que ya se devolvió otra vez cuando la base no deja resolverla a mano (otra_vez_a_mano)");
-    if (!/\.\.\.\(a\.otraVez \? \[\{ l: E2\("Devolver otra vez", "Refund again"\)/.test(sinComent(PT))) falla(G, PT, 0, "Planes: «Devolver otra vez» solo cuando el servidor lo ofrece (a.otraVez)");
+    if (!/\.\.\.\(a\.otraVez && !a\.suya \? \[\{ l: E2\("Devolver otra vez", "Refund again"\)/.test(sinComent(PT))) falla(G, PT, 0, "Planes: «Devolver otra vez» solo cuando el servidor lo ofrece (a.otraVez) y no sobre lo suyo (0258)");
   },
 
   /* 9t9 (21 nov) · barridoUnoPorUno, por clase (CI 44940985674: un plan con su intención rota dejó sin cobrar a todos los planes detrás de él, cada minuto):

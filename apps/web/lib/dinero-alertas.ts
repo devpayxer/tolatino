@@ -133,6 +133,9 @@ export type FilaAlerta = { id: string; kind: TipoAlerta; sujeto: string; negocio
   /* 9t6 · gateway_review abierta que una persona puede cerrar: qué puede elegir según la última consulta (solo para mostrar: al guardar, el servidor vuelve a
      preguntar a la pasarela y decide con eso). */
   revisar: Revisar | null;
+  /* 30 nov (0258 · cuarta revisión de Fable, M2) · El dinero de la alerta es de su propia persona («Elegir cuál vale», «Devolver otra vez»): la pantalla no lo
+     ofrece y lo dice; decidirRevision y devolverOtraVez lo exigen. */
+  suya: boolean;
   /* 22 nov (0209) · «Devolver otra vez» unos boletos desde su refund_failed: cuánto devolvería (lo de la fallida) si el servidor lo ofrece (fallida, sin resolver a
      mano, sin otra vez, sin disputa y con saldo en el cobro). La base lo vuelve a imponer al anotarla (refunds_otra_vez, refunds_tope). */
   otraVez: number | null;
@@ -205,8 +208,15 @@ export async function alertasDinero(s: Staff, abiertas: boolean, antes: string |
   // 9t6 · Las gateway_review abiertas: qué se puede elegir (una consulta para todas; el servidor vuelve a decidir al guardar).
   const abiertasRev = r.rows.slice(0, n).filter((x) => x.kind === "gateway_review" && !["resuelta", "resuelta_a_mano", "resuelta_sola"].includes(x.ult ?? ""));
   const rev = abiertasRev.length ? await opcionesDeAlertas(abiertasRev.map((x) => ({ id: x.id, sujeto: x.sujeto }))) : new Map<string, Revisar>();
+  // 30 nov (0258 · cuarta revisión de Fable, M2) · «suya»: de quién es el dinero de cada alerta que se decide (una consulta para todas) y las cuentas de la
+  // persona de quien mira (otra): la pantalla no ofrece «Elegir cuál vale» ni «Devolver otra vez» sobre lo suyo.
+  const pares = r.rows.slice(0, n).flatMap((x) => { const m = REF_REV.exec(x.sujeto); return x.kind === "gateway_review" && m ? [{ a: x.id, t: m[1] as T4, id: m[2]! }]
+    : x.kind === "refund_failed" && /^\d{1,18}$/.test(x.sujeto) ? [{ a: x.id, t: "refunds" as T4, id: x.sujeto }] : []; });
+  const deQuien = pares.length ? await personasDeIntenciones(pares) : new Map<string, string[]>();
+  const mias = pares.length ? new Set((await db().query<{ c: string[] }>(`select sus_cuentas(cuenta_que_queda($1::uuid)) as c`, [s.id])).rows[0]?.c ?? []) : new Set<string>();
+  const suyas = new Set(pares.filter((p) => (deQuien.get(`${p.t}:${p.id}`) ?? []).some((u) => mias.has(u))).map((p) => p.a));
   const filas = r.rows.slice(0, n).map(({ ult, mano, vivo, reciente, ...x }) => ({ ...x, monto: Number(x.monto), estado: (ult === "resuelta" || ult === "resuelta_a_mano" || ult === "resuelta_sola" ? "resuelta" : ult === "me_hago_cargo" ? "con_dueno" : "abierta") as FilaAlerta["estado"],
-    aMano: mano && ult !== "resuelta_a_mano" && !reciente, otraVez: x.otraVez == null || ult === "resuelta" || ult === "resuelta_sola" ? null : Number(x.otraVez), preguntar: vivo === true, revisar: rev.get(x.id) ?? null }));
+    aMano: mano && ult !== "resuelta_a_mano" && !reciente, otraVez: x.otraVez == null || ult === "resuelta" || ult === "resuelta_sola" ? null : Number(x.otraVez), preguntar: vivo === true, revisar: rev.get(x.id) ?? null, suya: suyas.has(x.id) }));
   return { filas, sigue: r.rows.length > n ? filas[filas.length - 1]!.id : null };
 }
 /* 9t5 · «Preguntar a Stripe ahora» (Super Admin, tx:aprobar, tus ciudades, con nota): la MISMA función del barrido (resolverCobroPro, resolverCobroFuera,
@@ -526,6 +536,28 @@ function porCreacion<T extends { creado?: string | null }>(H: T[]): T[] {
 }
 /* Para la pantalla (solo mostrar; el servidor decide al guardar): qué se puede elegir en cada alerta gateway_review abierta, según la ÚLTIMA consulta
    anotada (una consulta solo se hace pasada la ventana de la llave). Una sentencia para todas (sin N+1). */
+/* 30 nov (0258 · cuarta revisión de Fable, M2) · De quién es el dinero de cada intención (las cuentas de su persona), en UNA consulta para todas: la
+   devolución de un cobro, quien pagó y el dueño del pedido; un cobro fuera de sesión, quien paga y el dueño del pedido; una retención renovada, quien pagó la
+   de antes y el dueño del pedido; lo que sobró (gateway_refunds), lo de la intención de la que sobró. Un cobro de Pro, la liquidación de un evento, su
+   reversión o lo de un patrocinio son de un NEGOCIO («lo de su negocio», LAUNCH): ninguna cuenta. La llave del mapa es «<tabla>:<id>». La usan
+   decidirRevision (revision-pasarela.ts) y la lista de alertas. */
+export async function personasDeIntenciones(P: { t: T4; id: string }[]): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>(), L = P.filter((x) => /^\d{1,18}$/.test(x.id));
+  if (!L.length) return out;
+  const r = await db().query<{ k: string; u: (string | null)[] | null }>(
+    `with x as (select * from unnest($1::text[], $2::bigint[]) as x(t, id))
+     select x.t || ':' || x.id as k, case x.t
+         when 'refunds' then (select array[p.user_id::text, o.user_id::text] from refunds z join payments p on p.id = z.payment_id left join operations o on o.id = p.operation_id where z.id = x.id)
+         when 'offsession_charges' then (select array[z.payer_user_id::text, o.user_id::text] from offsession_charges z left join operations o on o.id = z.operation_id where z.id = x.id)
+         when 'hold_renewals' then (select array[p.user_id::text, o.user_id::text] from hold_renewals z join payments p on p.id = z.payment_id left join operations o on o.id = z.operation_id where z.id = x.id)
+         when 'gateway_refunds' then (select coalesce(
+             (select array[y.payer_user_id::text, o.user_id::text] from offsession_charges y left join operations o on o.id = y.operation_id where g.subject_kind = 'offsession_charges' and y.id = g.subject_id),
+             (select array[p.user_id::text, o.user_id::text] from hold_renewals y join payments p on p.id = y.payment_id left join operations o on o.id = y.operation_id where g.subject_kind = 'hold_renewals' and y.id = g.subject_id))
+           from gateway_refunds g where g.id = x.id)
+       end as u from x`, [L.map((x) => x.t), L.map((x) => x.id)]);
+  for (const x of r.rows) out.set(x.k, (x.u ?? []).filter((v): v is string => !!v));
+  return out;
+}
 export async function opcionesDeAlertas(L: { id: string; sujeto: string }[]): Promise<Map<string, Revisar>> {
   const out = new Map<string, Revisar>();
   const P = L.map((a) => ({ a: a.id, m: REF_REV.exec(a.sujeto) })).filter((x): x is { a: string; m: RegExpExecArray } => !!x.m);

@@ -5,6 +5,7 @@ import { db, tx, type AlGuardar } from "./db";
 import { comision, soltarSuelta, type ContextoSuelta, type Suelta } from "./cobros";
 import { esCobroRenta, pasarela } from "./pagos/pasarela";
 import { usd as money } from "./dinero-comun";
+import { esSuPersona } from "./su-persona";
 
 /* Renta de herramienta (Fase 4 · bloque 4f-2). Diseño: neg-hogar-plan.js (rentForm / rentStatus) y la pestaña Tienda de la
    ficha (neg-hogar-book.js › V.shop).
@@ -1117,6 +1118,9 @@ export async function resolverDano(numero: string, cobrar: boolean, adminId: str
   if (!NUM.test(String(numero))) return no("Esa renta no existe.", "That rental does not exist.");
   const x = (await db().query<{ rid: string; op: string; uid: string; biz: string; n: Bi; c: number }>(`select r.id::text as rid, r.operation_id::text as op, r.user_id::text as uid, r.business_id as biz, r.item_name as n, r.damage_cents as c from rentals r join operations o on o.id = r.operation_id where o.number = $1`, [numero])).rows[0];
   if (!x) return no("Esa renta no existe.", "That rental does not exist.");
+  // 30 nov (0258 · cuarta revisión de Fable, I2) · Nadie del equipo decide el daño de su propia renta (su cuenta, una fusionada o la cuenta en que terminó):
+  // «no descontar» le liberaba su propio depósito. La acción (decidirRenta) ya lo dijo antes; aquí, otra vez antes del update. Guardián equipoNoActuaSobreSuPersona.
+  if (await esSuPersona(db(), adminId, x.uid)) return no("Esa renta es tuya (de tu cuenta o de una que se juntó con la tuya): el daño lo decide otra persona del equipo.", "That rental is yours (from your account or one merged with yours): another team member decides the damage.");
   const u = await db().query(`update rentals set damage_status = $2, updated_at = now() where id = $1::bigint and damage_status in ('asked', 'disputed')`, [x.rid, cobrar ? "accepted" : "waived"]);
   if (!u.rowCount) return no("Ese daño ya se decidió.", "That damage was already decided.");
   await ev(db(), x.op, cobrar ? "damage_charged" : "damage_waived", "admin", adminId, cobrar ? { es: `To'Latino decidió descontar el daño (${money(x.c)})`, en: `To'Latino decided to deduct the damage (${money(x.c)})` } : { es: "To'Latino decidió no descontar el daño", en: "To'Latino decided not to deduct the damage" });

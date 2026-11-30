@@ -69,8 +69,8 @@ const casos6 = [
   [RV6, RVF, "    await db().query(`update gateway_refunds set attempts = least(10000, attempts + 1), last_error = left($2, 120) where id = $1::bigint and status = 'pending'`, [id, codigo]);\n    return \"pending\";", "    return fallar(g, codigo, false);"],
   [RV6, RVF, "  if (g.enviada && g.vieja) return (await resolverDevolucionSobra(id, { origen: \"barrido\" })).st;\n", ""],
   // (5) Sin el permiso; el botón siempre; «Resuelta» deja la intención en camino; la base deja cambiar la decisión.
-  [RV6, ACO, "  if (!s || !s.puede(\"tx\", \"aprobar\")) return { ok: false, mensaje: \"Tu rol no decide sobre dinero.\" };\n  const r = await (await import(\"@/lib/revision-pasarela\")).decidirRevision(", "  if (!s) return { ok: false, mensaje: \"Entra otra vez.\" };\n  const r = await (await import(\"@/lib/revision-pasarela\")).decidirRevision("],
-  [RV6, PLT, '...(a.revisar ? [{ l: E2("Elegir cuál vale", "Choose which counts")', '...(true ? [{ l: E2("Elegir cuál vale", "Choose which counts")'],
+  [RV6, ACO, "  if (!s || !s.puede(\"tx\", \"aprobar\")) return { ok: false, mensaje: \"Tu rol no decide sobre dinero.\" };\n  const es = (await idioma()) !== \"en\"", "  if (!s) return { ok: false, mensaje: \"Entra otra vez.\" };\n  const es = (await idioma()) !== \"en\""],
+  [RV6, PLT, '...(a.revisar && !a.suya ? [{ l: E2("Elegir cuál vale", "Choose which counts")', '...(true ? [{ l: E2("Elegir cuál vale", "Choose which counts")'],
   [RV6, DA, "  if (accion === \"resuelta\" && a.kind === \"gateway_review\" && (await opcionesDeAlertas([{ id, sujeto: a.sujeto }])).has(id))", "  if (false)"],
   [RV6, MG4, "create trigger gateway_reviews_no_cambia before update or delete on gateway_reviews for each row execute function dinero_solo_insercion();\n", ""],
   // (6) 0205 · La hoja ofrece ids pelados (sin monto ni fecha), o sin la fecha; la pantalla ignora el detalle guardado; la consulta no lo guarda; la base

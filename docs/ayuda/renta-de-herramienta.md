@@ -56,7 +56,8 @@ alfombras). En la pestaña **Tienda** ves el precio por día, el depósito y cu�
 - **¿Me cobran algo al apartar?** No. Se cobra al recogerla.
 - **¿El depósito es un cobro?** No, es una retención: el dinero no sale de tu cuenta y se libera al devolverla.
 - **¿Puedo quedármela más días?** Sí: «Un día más» en tu renta, o llama al negocio.
-- **¿Quién decide si hubo daño?** Primero tú, viendo la foto. Si no estás de acuerdo, To'Latino lo revisa con los dos.
+- **¿Quién decide si hubo daño?** Primero tú, viendo la foto. Si no estás de acuerdo, To'Latino lo revisa con los dos. Si quien rentó es alguien del
+  equipo de To'Latino, su propio daño lo decide otra persona del equipo.
 - **¿Por qué mi banco me pidió confirmar el depósito al recogerla?** Algunos bancos piden confirmar un cobro aunque no estés pagando en la app (3-D Secure). Ábrelo desde el aviso o desde tu renta y confírmalo; si no lo haces, no se cobra nada.
 - **Confirmé el depósito y mi banco me pide confirmar otra vez: ¿es un error?** No. El depósito (una retención) y la renta (un cobro) son dos movimientos y algunos bancos piden confirmar cada uno. La hoja sigue sola con el de la renta; confírmalo y te la entregan. Si no lo confirmas, no se cobra la renta y el depósito se suelta.
 - **(Negocio) Dice «Espera su banco»: ¿la entrego?** Todavía no. Cuando el cliente lo confirma, la renta se cobra sola y te avisamos «ya puedes entregarla». Si no lo confirma, te avisamos y queda como tarjeta que no pasó. El detalle dice si espera el depósito o el cobro de la renta (con el depósito ya retenido).
@@ -117,7 +118,8 @@ price per day, the deposit and how many are left.
 - **Do you charge me anything when I reserve?** No. It is charged when you pick it up.
 - **Is the deposit a charge?** No, it is a hold: the money does not leave your account and is released when you return it.
 - **Can I keep it more days?** Yes: «One more day» in your rental, or call the business.
-- **Who decides whether there was damage?** First you, looking at the photo. If you disagree, To'Latino reviews it with both of you.
+- **Who decides whether there was damage?** First you, looking at the photo. If you disagree, To'Latino reviews it with both of you. If the renter is
+  someone on the To'Latino team, another team member decides their own damage.
 - **Why did my bank ask me to confirm the deposit at pickup?** Some banks ask to confirm a charge even when you are not paying in the app (3D Secure). Open it from the notice or from your rental and confirm it; if you do not, nothing is charged.
 - **I confirmed the deposit and my bank asks me to confirm again: is it a mistake?** No. The deposit (a hold) and the rent (a charge) are two movements and some banks ask to confirm each one. The sheet continues with the rent on its own; confirm it and they hand it to you. If you do not confirm it, the rent is not charged and the deposit is released.
 - **(Business) It says «Awaiting their bank»: do I hand it over?** Not yet. When the customer confirms, the rent is charged on its own and we tell you «you can hand it over now». If they do not confirm, we let you know and it works like a card that did not go through. The detail says whether it is waiting for the deposit or for the rent charge (with the deposit already held).

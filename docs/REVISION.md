@@ -6828,8 +6828,21 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   y lo dice una vez arriba; Soporte no muestra «Resolver y devolver» en un caso tuyo. **La alternativa:** dejar «Devolver otra vez» abierto (solo
   reintenta una devolución que ya decidió otra persona). **Qué mirar (teléfono y computadora):** las capturas eq9b-ayuda-propia, eq9b-tx-propia y
   eq9b-soporte-propio, en 390 y 1360. Ayuda al día (ES/EN): admin-colas, admin-conciliacion y admin-soporte.
+- **DECISIÓN TOMADA (la puedes cambiar) · Disputas, daños de rentas y «Elegir cuál vale»: tampoco lo tuyo (30 nov, hecho por Opus, después de la cuarta
+  revisión de Fable):** quedaban tres caminos de dinero hacia la propia persona. Alguien del equipo que pagaba con su tarjeta y lo disputaba en su banco
+  podía, en Colas › Disputas, tocar «Aceptar» y el dinero le volvía a costa del negocio; en Colas › Daños de rentas, elegir «No descontar» en una renta
+  suya y liberarse su propio depósito; y en las alertas del dinero, «Elegir cuál vale» en un cobro o una devolución suyos. Elegí cerrarlos igual: lo
+  decide otra persona del equipo. Lo dicen «Esa disputa es de un cobro tuyo (de tu cuenta o de una que se juntó con la tuya): la decide otra persona del
+  equipo.», «Esa renta es tuya (…): el daño lo decide otra persona del equipo.» y «Ese dinero es de tu cuenta, o de una que se juntó con la tuya: …» (ES/EN);
+  la pantalla sale con el candado y sin esos botones. **La alternativa:** dejar que cada uno decida lo suyo con el motivo en la auditoría. **Qué mirar
+  (teléfono y computadora):** las capturas eq9b-disputa-propia, eq9b-renta-propia y eq9b-alertas-propias, en 390 y 1360. Ayuda al día (ES/EN):
+  admin-disputas, admin-conciliacion, admin-colas y renta-de-herramienta.
 - **Decide tú:**
   1. *Moderar lo tuyo:* hoy alguien del equipo puede decidir el reporte de una publicación, una foto, una reseña o un mensaje SUYO (ocultarlo o dejarlo),
      y fijar o mover lo suyo en Contenido. No tenía regla antes ni la puse ahora, porque es otra cosa: no es la cuenta de la persona sino lo que publicó.
      Si quieres que también lo decida otra persona del equipo, dilo y lo cierro igual (son unos 12 sitios). Lo que sí está cerrado: si al ocultarlo
      pide una sanción para sí, no se aplica nada.
+  2. *El dinero hacia tu NEGOCIO:* hoy alguien del equipo que es dueño de un negocio puede, sobre su propio negocio, darle una cortesía o extenderle el
+     plan, terminar su patrocinio devolviendo lo no usado, soltar su liquidación, quitarle la pausa de pagos, fijarlo como destacado, responder una disputa
+     de un cobro suyo o elegir cuál vale en un cobro suyo de Pro o de un evento. No es su persona sino su negocio, así que no lo cerré aquí: si quieres que
+     también lo decida otra persona del equipo, dilo y se hace como encargo propio (está en LAUNCH, «lo de su negocio»).

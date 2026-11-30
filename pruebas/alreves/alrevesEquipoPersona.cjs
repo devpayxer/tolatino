@@ -4,7 +4,9 @@
 // candados de «Me sirvió» sin orden entre las dos personas. Revisión de Fable (M1): cada forma que la burlaba (otra comparación con la misma cuenta en
 // otro archivo, una acción que no pasa por hacer(), «as suya» en SQL, un atajo en esSuPersona, una condición con «&&», «false &&» o negada) tiene su caso.
 // Tercera revisión (M1): Colas › Ayuda y «Devolver otra vez» sin la regla, dinero con «por: "admin"» sin su persona antes (función nueva, la pregunta
-// después, el «por» en una variable o disfrazado), la lista del dinero y la de comparaciones por sitio, y driver_sanctions fuera de su único camino. Cada caso rompe el código real a propósito y el guardián tiene que
+// después, el «por» en una variable o disfrazado), la lista del dinero y la de comparaciones por sitio, y driver_sanctions fuera de su único camino.
+// Cuarta revisión: disputas, daños de rentas y «Elegir cuál vale» sin la regla; aceptar una disputa o dar monedas desde otra función; mon_asentar con
+// quien ajusta en una función nueva de la base; una devolución o lo devuelto escritos a mano; la pantalla. Cada caso rompe el código real a propósito y el guardián tiene que
 // fallar con SU mensaje (o, en los de control, NO fallar); después se restaura y los guardianes quedan limpios. No toca la base: solo escribe archivos y
 // los devuelve. Lo de la base se rompe en la ÚLTIMA definición de cada función (pruebas/lib/ultima-fn.cjs), la que mira el guardián.
 const ENT = require('../lib/entorno.cjs');
@@ -30,6 +32,8 @@ const FORMA = 'esSuPersona fuera de su forma';
 // Tercera revisión de Fable: Colas › Ayuda, «Devolver otra vez», la clase «dinero que sale por el equipo», la lista por sitio y driver_sanctions.
 const DA = 'apps/web/lib/dinero-alertas.ts', AT = 'apps/web/lib/admin-tx.ts', TR = 'apps/web/app/admin/Transacciones.tsx', SA = 'apps/web/app/admin/SoporteAdmin.tsx',
   SU = 'apps/web/lib/suscripcion.ts', ACC = 'apps/web/app/admin/acciones.ts', ARE = 'apps/web/app/admin/acciones-repartidores.ts';
+// Cuarta revisión de Fable: disputas, daños de rentas, «Elegir cuál vale», las funciones que deciden dinero, mon_asentar y las escrituras directas.
+const RNT = 'apps/web/lib/rentas.ts', RV = 'apps/web/lib/revision-pasarela.ts', PL = 'apps/web/app/admin/Planes.tsx', BD = 'apps/web/lib/boletos-despues.ts';
 // [archivo, texto bueno que se cambia (o una lista de [bueno, defecto]), el defecto, mensaje que debe salir (null = el guardián NO debe fallar), qué es]
 const casos = [
   // ── La base (la definición viva) ──
@@ -141,6 +145,33 @@ const casos = [
   [TR, 'devolver && !x.suya && DEVUELVE.has(x.k)', 'devolver && DEVUELVE.has(x.k)', 'Transacciones: una operación de su propia persona', 'Transacciones ofrece «Devolver» sobre lo suyo'],
   [E, '`Colas › Ayuda no le devuelve dinero a ${quien}', '`Colas › Ayuda sin mirar a ${quien}', 'la prueba de punta a punta no comprueba', 'equipo9b sin el dinero de Colas › Ayuda'],
   [E, '`«Devolver otra vez» no le devuelve a ${quien}', '`«Devolver otra vez» sin mirar a ${quien}', 'la prueba de punta a punta no comprueba', 'equipo9b sin «Devolver otra vez»'],
+  // ── Cuarta revisión de Fable: disputas, daños de rentas, «Elegir cuál vale», las funciones que deciden dinero, mon_asentar y las escrituras directas ──
+  [ACO, 'if (await esSuPersona(db(), s.id, dp?.quien, dp?.cliente)) return no(', 'if (false) return no(', 'decidirDisputa: su propia persona se rechaza', 'como estaba (I1): «Aceptar» la disputa de un cobro suyo'],
+  [ACO, 'if (await esSuPersona(db(), s.id, dp?.quien, dp?.cliente)) return no(', 'if (await esSuPersona(db(), s.id, dp?.quien)) return no(', 'decidirDisputa: su propia persona se rechaza', 'decidirDisputa sin el dueño del pedido'],
+  [ACO, 'select p.user_id::text as quien, o.user_id::text as cliente from disputes d', 'select d.business_id as quien, o.user_id::text as cliente from disputes d', 'decidirDisputa: las cuentas que mira esSuPersona', 'decidirDisputa: «quien» no es quien pagó'],
+  [ACO, 'if (await esSuPersona(db(), s.id, x?.uid, x?.cliente)) return no(', 'if (false) return no(', 'decidirRenta: su propia persona se rechaza', 'como estaba (I2): «No descontar» su propia renta'],
+  [RNT, 'if (await esSuPersona(db(), adminId, x.uid)) return no(', 'if (false) return no(', 'resolverDano: su propia persona se rechaza', 'resolverDano sin la segunda capa antes del update'],
+  [RV, 'if (await esSuPersona(db(), s.id, ...quienes)) return', 'if (false) return', 'decidirRevision: su propia persona se rechaza', 'como estaba (M2): «Elegir cuál vale» el dinero suyo'],
+  [DA, "when 'refunds' then (select array[p.user_id::text, o.user_id::text]", "when 'refunds' then (select array[null::text, null::text]", 'personasDeIntenciones: las cuentas que mira esSuPersona', 'personasDeIntenciones sin quien pagó una devolución'],
+  [ACO, 'export async function decidirNoche(', 'export async function aceptarRapido(id: string): Promise<ResAdm> {\n  const s = await quien(); if (!s) return no("x");\n  const r = await (await import("@/lib/disputas")).aceptarDisputa(id);\n  return r.ok ? { ok: true, mensaje: "ok" } : no(r.msg);\n}\nexport async function decidirNoche(',
+    'aceptarDisputa(…) decide dinero de una persona sin preguntar ANTES', 'aceptar una disputa desde otra función sin mirar su persona'],
+  [ACO, 'export async function decidirNoche(', 'export async function regalarMonedas(uid: string): Promise<ResAdm> {\n  const s = await quien(); if (!s) return no("x");\n  await db().query(`select mon_asentar($1::uuid, 100, \'ajuste\', \'equipo\', \'x\', null, $2::uuid, \'x\', null)`, [uid, s.id]);\n  return { ok: true, mensaje: "ok" };\n}\nexport async function decidirNoche(',
+    'mon_asentar(…) decide dinero de una persona sin preguntar ANTES', 'monedas con mon_asentar desde la app sin mirar su persona'],
+  [MA, 'create or replace function pts_candados_personas(', "create or replace function mon_regalar(uid uuid, staff uuid) returns void language plpgsql as $$\nbegin\n  perform mon_asentar(uid, 10, 'ajuste', 'equipo', gen_random_uuid()::text, null, staff, 'regalo', null);\nend $$;\ncreate or replace function pts_candados_personas(",
+    'mon_regalar: llama a mon_asentar con alguien del equipo (staff) sin preguntar ANTES', 'en la base: una función nueva que da monedas con quien ajusta, sin su persona'],
+  [ACO, 'export async function decidirNoche(', 'export async function anotarAMano(c: PoolClient, pid: string): Promise<void> {\n  await c.query(`insert into refunds (payment_id, amount_cents, reason, initiated_by, status, idem_key) values ($1::bigint, 100, \'x\', \'admin\', \'pending\', \'x\')`, [pid]);\n}\nexport async function decidirNoche(',
+    '«insert into refunds» fuera de su camino', 'una devolución «pending» escrita a mano fuera de anotarDevolucionPago'],
+  [ACO, 'export async function decidirNoche(', 'export async function ponerDevuelto(c: PoolClient, pid: string): Promise<void> {\n  await c.query(`update payments set refunded_cents = amount_cents, status = \'refunded\' where id = $1::bigint`, [pid]);\n}\nexport async function decidirNoche(',
+    '«update payments … refunded_cents» fuera de su camino', 'poner payments.refunded_cents a mano'],
+  [BD, 'insert into refunds (', 'insert into refunds_otra (', '«insert into refunds» en anotarDevolucion está en la lista de escrituras directas permitidas y ya no está', 'la lista de escrituras directas no se acumula'],
+  // ── La pantalla ──
+  [CT, 'if (k.puedeDinero && !suyaR && (r.st', 'if (k.puedeDinero && (r.st', 'Colas › Disputas y Daños de rentas', 'Colas › el daño de su renta con botones'],
+  [CT, '&& k.puedeDinero && !suyaD) acts', '&& k.puedeDinero) acts', 'Colas › Disputas y Daños de rentas', 'Colas › la disputa de un cobro suyo con botones'],
+  [CO, 'suya: await esSuPersona(db(), s.id, d?.pagador, d?.uid)', 'suya: false', 'Colas › Disputas y Daños de rentas', 'Colas › la disputa sin «suya»'],
+  [PL, '...(a.revisar && !a.suya ? [{ l: E2("Elegir cuál vale"', '...(a.revisar ? [{ l: E2("Elegir cuál vale"', 'las alertas del dinero: lo de su propia persona', 'las alertas ofrecen «Elegir cuál vale» sobre lo suyo'],
+  [DA, 'suya: suyas.has(x.id)', 'suya: false', 'las alertas del dinero: lo de su propia persona', 'las alertas sin «suya»'],
+  [E, '`Disputas: ni «Responder» ni «Aceptar» la de un cobro de ${quien}', '`Disputas sin mirar a ${quien}', 'la prueba de punta a punta no comprueba', 'equipo9b sin las disputas'],
+  [E, '`«Elegir cuál vale» no decide el dinero de ${quien}', '`«Elegir cuál vale» sin mirar a ${quien}', 'la prueba de punta a punta no comprueba', 'equipo9b sin «Elegir cuál vale»'],
   // Controles: un comentario que cuenta el defecto no es el defecto; la regla de cuatro ojos (quien pidió no decide) no es de esta clase.
   [AU, 'async function hacer(', '// antes: if (u.id === s.id) return "No puedes sancionar tu propia cuenta.";\nasync function hacer(', null, 'control: un comentario con el defecto no es el defecto'],
   ['apps/web/lib/crecimiento/campanas.ts', 'if (x.by === s.id) return mal(', 'if (x.by === s.id) return mal(', null, 'control: «la aprueba otra persona del equipo, no quien la creó» está en la lista con su motivo'],

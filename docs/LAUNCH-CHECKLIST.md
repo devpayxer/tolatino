@@ -4506,7 +4506,15 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       ofrecen resolver ni devolver lo suyo y lo dicen con el candado. El guardián cubre la clase «dinero que sale por el equipo» (todo `por: "admin"`
       pregunta antes por su persona o va en una lista con motivo, por sitio; el «por» siempre escrito, y desde el Super Admin, «admin»), la lista de
       comparaciones permitidas va por sitio (archivo + función + expresión) y `driver_sanctions` tiene un solo camino (`repartidor-admin.ts › sancionar` y
-      `levantarSancion`), cada forma con su caso en `alrevesEquipoPersona`. Queda: (1) **Moderar lo suyo** (otra clase, para el fundador: «Decide tú» en REVISION;
+      `levantarSancion`), cada forma con su caso en `alrevesEquipoPersona`. _Cuarta revisión de Fable (30 nov), hecho encima:_ Colas › Disputas
+      (`decidirDisputa`: la disputa de un cobro suyo, quien pagó o el dueño del pedido; ni «Responder» ni «Aceptar», que le devolvía el dinero a costa del
+      negocio), Colas › Daños de rentas (`decidirRenta` y otra vez `rentas.ts › resolverDano` antes del update: «No descontar» le liberaba su propio depósito)
+      y «Elegir cuál vale» (`revision-pasarela.ts › decidirRevision`: de quién es el dinero de la intención, `dinero-alertas.ts › personasDeIntenciones`),
+      con su pantalla (Colas con el candado; las alertas del dinero sin «Elegir cuál vale» ni «Devolver otra vez» sobre lo suyo). El guardián suma las
+      funciones que deciden dinero de una persona sin `por: "admin"` (`aceptarDisputa`, `responderDisputa`, `resolverDano`, `decidirRevision`,
+      `mon_asentar`; en la base, toda función que llama a `mon_asentar` con alguien del equipo) y las escrituras directas que `devolucionEnDosPasos` no
+      cazaba (una devolución 'pending' escrita fuera de `anotarDevolucionPago` y poner `payments.refunded_cents` a mano; comprobado con una pasada: «refunded_cents
+      + …», una devolución que nace 'done' y `pasarela.devolver` sí las caza él). Queda: (1) **Moderar lo suyo** (otra clase, para el fundador: «Decide tú» en REVISION;
       sin regla antes ni ahora): un caso de Colas sobre CONTENIDO de su persona (su publicación o comentario reportado, `decidirRepCom` «Ocultar» / «Se
       queda»; su foto, `decidirFotoCom` y `decidirMedios`; su reseña reportada, `decidirRep`; su mensaje reportado, `chatOcultarMensaje` / `decidirChat`;
       Contenido › ocultar, fijar, cerrar comentarios o mover de ciudad lo suyo, `acciones-comunidad.ts` y `acciones-contenido.ts`) lo puede decidir ella
@@ -4515,16 +4523,19 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       «Resolver y devolver» ya está cerrado). (2) **Sistema › Equipo** (fuera de esta clase, visto al revisarla): `agregarMiembro` con el teléfono propio cambia el rol de quien lo
       usa (on conflict do update); solo lo puede `sys:editar` (que ya cambia los permisos de cada rol), pero un Admin podría bajarse o un Ciudad con
       `sys:editar` subirse. `restablecerDosPasos` y `quitarMiembro` comparan la misma cuenta: una cuenta del equipo no se fusiona y una fusionada no
-      entra, así que no se alcanza con otra cuenta. (3) **Lo de su NEGOCIO** (la clase «lo de su negocio», no la de su persona; sin cerrar): las
-      sanciones de un negocio suyo (`decidirVivienda` «Advertir»; `decidirEstafa` «Sanción» cuando la ayuda la pidió otra persona) y, en Colas › Cambios
-      sensibles, los de un negocio suyo que no son transferirlo (`decidirCambio` con `mergeBiz`: juntarlo con otro; `changeCategory`: cambiarle la
-      categoría) no miran a la persona del dueño. (4) **Durante el despliegue**, la app anterior contra la
+      entra, así que no se alcanza con otra cuenta. (3) **Lo de su NEGOCIO** (la clase «lo de su negocio», no la de su persona; sin cerrar; encargo
+      propio, «Decide tú» en REVISION): las sanciones de un negocio suyo (`decidirVivienda` «Advertir»; `decidirEstafa` «Sanción» cuando la ayuda la pidió
+      otra persona); en Colas › Cambios sensibles, los de un negocio suyo que no son transferirlo (`decidirCambio` con `mergeBiz`: juntarlo con otro;
+      `changeCategory`: cambiarle la categoría); y el **dinero hacia su negocio**: `planCortesia`, `planExtender`, `patrocinioTerminar` y
+      `patrocinioEventoTerminar` con «devolver», `liqSoltar`, `pagosPausar(false)`, `destacadoFijar`, «Responder» la disputa de un cobro de su negocio
+      (`decidirDisputa`: la de un cobro suyo ya está cerrada) y «Elegir cuál vale» de una intención de un negocio (un cobro de Pro, la liquidación de un
+      evento, su reversión o lo de un patrocinio: `personasDeIntenciones` no les da cuenta). Ninguno mira a la persona del dueño. (4) **Durante el despliegue**, la app anterior contra la
       0258: decidir la apelación de su otra cuenta sale como «Tú ocultaste o sancionaste esto…», un ajuste como «No se pudo ajustar.», el rango como «No
       se pudo cambiar el rango.» y la Tabla como «No se pudo cambiar.» (nada se guarda); y sin `pts_candados_personas`, el choque de «Me sirvió» sigue
       posible en esa ventana. (5) `lib/tabla.ts › excluir` dice «No se pudo cambiar.» si la base rechaza por su persona (solo con una fusión en medio:
       `gamExcluir` lo dice antes con su mensaje). (6) **Medir** en el CI `equipo9b` y `alrevesEquipoPersona`: entraron a
-      `pruebas/reparto.json` y `pruebas/reparto-alreves.json` con lo medido en el corredor local (tras la tercera revisión de Fable: 13 s y 192 s,
-      92 casos) y se corrigen con su primera corrida del CI (scripts/ci/repartir.mjs; no se editan a mano). (7) Con el `puntos.ts` de antes,
+      `pruebas/reparto.json` y `pruebas/reparto-alreves.json` con lo medido en el corredor local (tras la cuarta revisión de Fable: 21 s y 249 s,
+      112 casos; alrevesEquipoPersona pasa a ser la suite más larga del carril «al revés»: si estorba, agrupar los casos que solo leen el código) y se corrigen con su primera corrida del CI (scripts/ci/repartir.mjs; no se editan a mano). (7) Con el `puntos.ts` de antes,
       la segunda transacción ya esperaba una FILA de la primera («transactionid») antes de sumar: los puntos de dos personas en la misma ciudad y mes tocan filas
       compartidas (el histograma de la Tabla, `monthly_board_hist`: una fila por ciudad, mes, pestaña y valor); hoy lo ordenan los candados de persona, pero cualquier camino nuevo que toque los puntos de dos personas tiene que
       tomar `pts_candados_personas` primero. (8) **Los candados de «Me sirvió» con una fusión en medio** (revisión de Fable, M4): `pts_candados_personas` calcula

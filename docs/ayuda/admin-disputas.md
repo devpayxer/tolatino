@@ -24,6 +24,7 @@ aceptar con «Transacciones: aprobar» (Finanzas y Admin). Versión: 21 nov 2026
 | El pedido no tiene foto de entrega | Va la constancia con la línea de tiempo (la foto llega con el Repartidor). |
 | El banco decide | Llega por Stripe: ganada (el dinero se queda) o perdida; el negocio recibe el resultado. Si su caso seguía abierto en la cola, se cierra solo (una vez), con el resultado y en la auditoría como «sistema». |
 | Sandbox | La disputa y el resultado se simulan desde Transacciones; el «banco» del simulador recibe los mismos archivos. |
+| La disputa es de un cobro tuyo (lo pagó tu cuenta o una que To'Latino juntó con la tuya, o el pedido es tuyo) | Sale sin «Responder» ni «Aceptar» y con el candado: «Esa disputa es de un cobro tuyo (de tu cuenta o de una que se juntó con la tuya): la decide otra persona del equipo.» |
 
 Los archivos se guardan en el almacén privado (nunca públicos) y quedan anotados con su huella; nada se borra.
 
@@ -54,6 +55,7 @@ Los archivos se guardan en el almacén privado (nunca públicos) y quedan anotad
 | The order has no delivery photo | The delivery record goes with the timeline (the photo will come with the Repartidor app). |
 | The bank decides | It arrives through Stripe: won (the money stays) or lost; the business receives the result. If its case was still open in the queue, it closes by itself (once), with the result and in the audit as «system». |
 | Sandbox | The dispute and the result are simulated from Transactions; the simulator's "bank" receives the same files. |
+| The dispute is about a charge of yours (paid by your account or one To'Latino merged into yours, or the order is yours) | It shows no «Respond» or «Accept» and a lock: «That dispute is about a charge of yours (from your account or one merged with yours): another team member decides it.» |
 
 Files are kept in private storage (never public) and recorded with their fingerprint; nothing is deleted.
 
