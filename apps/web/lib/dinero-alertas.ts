@@ -274,19 +274,19 @@ export async function preguntarPorAlerta(s: Staff, id: string, nota: string): Pr
 }
 
 /* «Me hago cargo», «Resuelta», «Reabrir» o «Resolver a mano» (la devolución o la reversión se hizo fuera de Stripe: con nota, una vez, y el barrido
-   deja de reintentarla). Solo inserción + la auditoría; lo llama la acción con permiso (tx:aprobar). */
+   deja de reintentarla). Solo inserción + la auditoría; lo llama la acción con permiso (tx:aprobar). Ninguna sobre el dinero de un negocio suyo (0260, N3). */
 export async function notaAlerta(s: Staff, id: string, accion: "me_hago_cargo" | "resuelta" | "reabierta" | "resuelta_a_mano", nota: string, E2: (a: string, b: string) => string = (a) => a): Promise<{ ok: true; msg?: string } | { ok: false; msg: string }> {
   const n = nota.trim().slice(0, 500);
   if (n.length < 4) return { ok: false, msg: "Escribe la nota (mínimo 4 letras)." };
   if (!/^\d{1,18}$/.test(id)) return { ok: false, msg: "Esa alerta no existe." };
   // 30 nov (0260 · revisión de Fable, M3) · El negocio de la alerta y el del dinero detrás (el pago de una devolución, la liquidación de una reversión, lo
-  // que sobró, el patrocinio): «resuelta» o «resolver a mano» sobre lo de su propio negocio lo decide otra persona del equipo.
+  // que sobró, el patrocinio): lo de su propio negocio lo decide otra persona del equipo. (N3, 30 nov) Con TODA acción: también «Me hago cargo» (la dejaría
+  // «con dueño» a su nombre y el resto del equipo dejaría de mirarla, como no se «toma» un caso suyo en Colas) y «Reabrir». Guardián equipoNoActuaSobreSuNegocio.
   const a = (await db().query<{ kind: TipoAlerta; sujeto: string; city: string | null; negocio: string | null; negocio_dinero: string | null }>(
     `select a.kind, a.subject_id as sujeto, a.city_id as city, a.business_id as negocio, ${NEGOCIO_DEL_DINERO} as negocio_dinero
        from money_alerts a where a.id = $2::bigint and ${CIUD}`, [s.cities, id])).rows[0];
   if (!a) return { ok: false, msg: "Esa alerta no existe (o no es de tus ciudades)." };
-  const decide = accion === "resuelta" || accion === "resuelta_a_mano" ? [a.negocio, a.negocio_dinero] : [];
-  if (await esSuNegocio(db(), s.id, ...decide)) return { ok: false, msg: E2("Ese dinero es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "That money belongs to a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.") };
+  if (await esSuNegocio(db(), s.id, a.negocio, a.negocio_dinero)) return { ok: false, msg: E2("Ese dinero es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "That money belongs to a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.") };
   // 9t8 · La devolución de lo no usado de un patrocinio: refund_stuck con sujeto 'sponsorship_refunds:<id>'.
   const pat = a.kind === "refund_stuck" ? /^sponsorship_refunds:(\d{1,18})$/.exec(a.sujeto) : null, sid = pat ? pat[1]! : a.sujeto;
   if (accion === "resuelta_a_mano" && ((a.kind !== "refund_stuck" && a.kind !== "transfer_reversal_stuck" && a.kind !== "extra_refund_stuck") || !/^\d{1,18}$/.test(sid))) return { ok: false, msg: "Esta alerta no tiene camino manual." };

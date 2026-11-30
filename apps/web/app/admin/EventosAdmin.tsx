@@ -26,7 +26,7 @@ import { useE2 } from "./idioma-admin";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const A = UI as unknown as Record<"DenseTable" | "AdminList" | "Pager" | "Icon" | "AdminNote", ComponentType<any>>;
-type Org = { id: string; name: string; foto: string | null; eventos: number; tickets: number; verificado: boolean; bloqueado: string | null; ciudad: string };
+type Org = { id: string; name: string; foto: string | null; eventos: number; tickets: number; verificado: boolean; bloqueado: string | null; ciudad: string; suyo?: boolean };
 type EF = (es: string, en: string) => string;
 type BiT = { es: string; en?: string | null };
 /* El texto bilingüe del servidor en el idioma de la persona del equipo (inglés si lo hay; si no, español). */
@@ -87,10 +87,12 @@ export function EventosAdmin({ f, filas, total, cab, siguiente, sla, orgs, puede
         <PanelBloques bloques={head} h1={desk ? 26 : 22} />
         {buscar}
         <A.AdminNote tone="info" icon="verified">{E2("Verificado: sus eventos se publican al enviarlos. Bloqueado: no envía ni publica; recibe el motivo y puede apelar.", "Verified: their events publish as soon as they’re sent. Blocked: can’t send or publish; gets the reason and can appeal.")}</A.AdminNote>
+        {/* 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (1)) · Un organizador que es un negocio suyo: sin «Verificar» ni «Bloquear publicación» (organizadorPaso lo exige) y lo dice una vez. */}
+        {(puede.aprobar || puede.retirar) && L.some((o) => o.suyo) ? <A.AdminNote tone="warn" icon="lock">{E2("Los organizadores que son un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya) salen sin acciones: lo hace otra persona del equipo.", "Organizers that are a business of yours (you’re its owner or on its team, or an account merged with yours is) show without actions: another team member does it.")}</A.AdminNote> : null}
         {L.length ? <A.AdminList rows={L.map((o) => ({
           image: o.foto ?? undefined, initials: o.foto ? undefined : o.name.slice(0, 1), title: o.name, sub: `${o.ciudad} · ${E2(`${o.eventos} eventos · ${o.tickets} con boletos`, `${o.eventos} events · ${o.tickets} with tickets`)}${o.bloqueado ? ` · ${E2("Bloqueado", "Blocked")}: ${o.bloqueado}` : ""}`,
           tag: o.bloqueado ? E2("BLOQUEADO", "BLOCKED") : o.verificado ? E2("VERIFICADO", "VERIFIED") : undefined, tone: o.bloqueado ? "danger" : "signal",
-          actions: accionesOrg(o, { setConf, puede, E2 }).map((a) => ({ label: a.l, variant: a.v === "danger" ? "danger" : a.v === "action" ? "primary" : "secondary", onClick: a.onClick })),
+          actions: (o.suyo ? [] : accionesOrg(o, { setConf, puede, E2 })).map((a) => ({ label: a.l, variant: a.v === "danger" ? "danger" : a.v === "action" ? "primary" : "secondary", onClick: a.onClick })),
         }))} /> : <PanelBloques bloques={[{ type: "empty", icon: "store", t: E2("Sin organizadores", "No organizers"), s: E2("Aquí salen los negocios que envían eventos.", "Businesses that send events show here.") }]} />}
         <Toast t={toast} desk={desk} />
       </div>);
@@ -121,8 +123,8 @@ type RsvpAdm = { nombre: string; party: number; st: string; at: string; dia: str
 type VentasAdm = { kpi: { vendidos: number; bruto: number; comision: number; devuelto: number; ordenes: number; cortesias: number; transferidos: number; espera: number; cancelados: number }; ordenes: { num: string; quien: string; total: number; at: string; n: number; code: string; tz: string }[] };
 /* 6f · En la lista: «Cada jueves · 8 fechas» o «3 días». */
 const formaAdm = (e: FilaEvtAdm, E2: EF, en: boolean) => (e.kind === "series" && e.rep ? ` · ${repL(e.dia, e.rep, !en)} · ${E2(`${e.nf} por delante`, `${e.nf} ahead`)}` : e.kind === "span" ? ` · ${E2(`${e.span} días`, `${e.span} days`)}` : "");
-export function EventoAdmin({ e, puede, rsvp = [], publico = null, ventas = null, cambios = null, liq = null, fechas = [], forma = null, cupos = null, destacado = null }: { fechas?: FechaPanel[]; forma?: { kind: string; l: string } | null; e: EvtAdm; puede: { aprobar: boolean; retirar: boolean; editar?: boolean; dinero?: boolean; destacar?: boolean }; rsvp?: RsvpAdm[]; publico?: { href: string; van: number } | null; ventas?: VentasAdm | null;
-  cambios?: CambiosPanel | null; liq?: LiqPanel | null; cupos?: CuposFecha | null; destacado?: DestAdm | null }) {
+export function EventoAdmin({ e, puede, rsvp = [], publico = null, ventas = null, cambios = null, liq = null, fechas = [], forma = null, cupos = null, destacado = null, suyo = false }: { fechas?: FechaPanel[]; forma?: { kind: string; l: string } | null; e: EvtAdm; puede: { aprobar: boolean; retirar: boolean; editar?: boolean; dinero?: boolean; destacar?: boolean }; rsvp?: RsvpAdm[]; publico?: { href: string; van: number } | null; ventas?: VentasAdm | null;
+  cambios?: CambiosPanel | null; liq?: LiqPanel | null; cupos?: CuposFecha | null; destacado?: DestAdm | null; suyo?: boolean }) {
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x", loc = en ? "en-US" : "es-US";
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); router.refresh(); };
@@ -133,7 +135,10 @@ export function EventoAdmin({ e, puede, rsvp = [], publico = null, ventas = null
   const acts = accionesEvt(e, x), org = accionesOrg({ id: e.org.id, name: e.org.name, verificado: e.org.verificado, bloqueado: e.org.bloqueado }, x);
   return (
     <div style={{ maxWidth: 760, display: "flex", flexDirection: "column", gap: 14 }}>
-      <PanelBloques bloques={[head, ...bloquesEvt(e, x),
+      <PanelBloques bloques={[head,
+        // 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (1)) · Un evento de su propio negocio: sin acciones (la página las apaga) y lo dice. Guardián equipoNoActuaSobreSuNegocio.
+        ...(suyo ? [{ type: "note", tone: "warn", icon: "lock", t: E2("Este evento es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo hace otra persona del equipo.", "This event is from a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member does it.") } as Bloque] : []),
+        ...bloquesEvt(e, x),
         // 6b · Si sale al público (lo decide la base) y los últimos RSVP.
         { type: "note", tone: publico ? "ok" : "ink", icon: publico ? "verified" : "lock", t: publico ? E2(`SALE EN EVENTOS · ${publico.van} ${publico.van === 1 ? "persona va" : "personas van"}`, `LIVE IN EVENTS · ${publico.van} ${publico.van === 1 ? "person going" : "people going"}`) : E2("NO SALE AL PÚBLICO · en revisión, oculto, pausado, bloqueado, con el módulo apagado o sin fechas próximas.", "NOT PUBLIC · in review, hidden, paused, blocked, module off or no upcoming dates."),
           cta: publico ? E2("Ver la página", "See the page") : undefined, onCta: publico ? () => x.abrir(publico.href) : undefined } as Bloque,

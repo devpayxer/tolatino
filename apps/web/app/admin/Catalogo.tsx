@@ -6,7 +6,7 @@ import * as UI from "@tolatino/ui";
 import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState, useTransition, type ComponentType, type ReactNode } from "react";
-import { catCiudad, catEjemplo, catHorario, catMosaico, catMosaicoOriginal, catPortada, catPortadaFabrica, filtroActivo, filtrosTodos, fraseActiva, fraseAgregar, limiteCambiar, modCiudad, seguroVisible, sinActivo, sinAgregar, subAgregar, subEstado, subFusionar, subMover, subNombre, subSeparar, topeCargoDealer } from "./acciones-catalogo";
+import { catCiudad, catEjemplo, catFotoSuya, catHorario, catMosaico, catMosaicoOriginal, catPortada, catPortadaFabrica, filtroActivo, filtrosTodos, fraseActiva, fraseAgregar, limiteCambiar, modCiudad, seguroVisible, sinActivo, sinAgregar, subAgregar, subEstado, subFusionar, subMover, subNombre, subSeparar, topeCargoDealer } from "./acciones-catalogo";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar, type NotaPara } from "./Colas";
 import { useAhora } from "@/lib/ahora";
@@ -71,10 +71,12 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
   const [pend, start] = useTransition();
   // Portada de la página de una categoría: la foto elegida (ya subida y revisada, todavía sin poner) y si está subiendo.
   const fotoIn = useRef<HTMLInputElement>(null);
-  const [nueva, setNueva] = useState<{ id: string; url: string } | null>(null), [sube, setSube] = useState(false);
+  // 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (1)) · «suya»: la foto es la de un negocio suyo (catFotoSuya, la misma consulta de catPortada y catMosaico): sin
+  // «Poner de portada» ni «Poner en el mosaico» y lo dice. Guardián equipoNoActuaSobreSuNegocio.
+  const [nueva, setNueva] = useState<{ id: string; url: string; suya: boolean } | null>(null), [sube, setSube] = useState(false);
   // 0217 · Mosaicos de la página: para qué mosaico se eligió la foto, la foto nueva (subida y revisada, sin poner) y cuál está subiendo.
   const mosIn = useRef<HTMLInputElement>(null), mosPara = useRef<string | null>(null);
-  const [nuevaMos, setNuevaMos] = useState<{ key: string; id: string; url: string } | null>(null), [subeMos, setSubeMos] = useState<string | null>(null);
+  const [nuevaMos, setNuevaMos] = useState<{ key: string; id: string; url: string; suya: boolean } | null>(null), [subeMos, setSubeMos] = useState<string | null>(null);
   const [q, setQ] = useState(d.sin?.q ?? "");
   // 9n · La plantilla de horario que se está editando (null = la guardada) y el día abierto.
   const [hor, setHor] = useState<DiaP[] | null>(null), [diaAb, setDiaAb] = useState(-1);
@@ -102,8 +104,9 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
     if (!f || sube) return;
     setSube(true);
     const r = await subirFoto(f);
+    const suya = r.ok && r.id ? await catFotoSuya(r.id).catch(() => false) : false;
     setSube(false);
-    if (r.ok && r.id && r.url) setNueva({ id: r.id, url: r.url });
+    if (r.ok && r.id && r.url) setNueva({ id: r.id, url: r.url, suya });
     else if (!r.estado) setToast(r.mensaje ? E2(r.mensaje.es, r.mensaje.en) : E2("No se pudo subir la foto. Prueba otra vez.", "The photo could not be uploaded. Try again."));
   };
   // La foto de un mosaico sube por la misma ruta (misma revisión); si queda en revisión o se rechaza, AvisoFoto lo dice y no hay id.
@@ -112,8 +115,9 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
     if (!f || !key || subeMos) return;
     setSubeMos(key);
     const r = await subirFoto(f);
+    const suya = r.ok && r.id ? await catFotoSuya(r.id).catch(() => false) : false;
     setSubeMos(null);
-    if (r.ok && r.id && r.url) setNuevaMos({ key, id: r.id, url: r.url });
+    if (r.ok && r.id && r.url) setNuevaMos({ key, id: r.id, url: r.url, suya });
     else if (!r.estado) setToast(r.mensaje ? E2(r.mensaje.es, r.mensaje.en) : E2("No se pudo subir la foto. Prueba otra vez.", "The photo could not be uploaded. Try again."));
   };
   const run = (f: () => Promise<ResAdm>) => start(async () => { const r = await f(); if (r.ok) hecho(r); else setToast(r.mensaje); });
@@ -188,8 +192,9 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
               ...((c.hero_admin ?? c.hero_fab) ? [{ key: "actual", bg: `url("${c.hero_admin ?? c.hero_fab}")`, tag: c.hero_admin ? E2("ACTUAL · DEL EQUIPO", "CURRENT · TEAM") : E2("ACTUAL · DE FÁBRICA", "CURRENT · DEFAULT") }] : []),
               ...(c.hero_admin && c.hero_fab ? [{ key: "fabrica", bg: `url("${c.hero_fab}")`, tag: E2("DE FÁBRICA", "DEFAULT") }] : []),
             ], addL: sube ? E2("Subiendo…", "Uploading…") : E2("Cambiar foto", "Change photo"), onAdd: !d.puede ? sinPermiso : sube ? () => undefined : () => fotoIn.current?.click() },
+            nueva?.suya && d.puede ? { type: "note", tone: "warn", icon: "lock", t: E2("Esa foto es de un negocio tuyo (la misma que tiene un negocio del que eres dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): la portada de una categoría la pone otra persona del equipo.", "That photo belongs to a business of yours (the same one a business you own or are on the team of has, or an account merged with yours does): another team member sets a category cover.") } as Bloque : null,
             nueva && d.puede ? { type: "acts", items: [
-              { l: E2("Poner de portada", "Use as cover"), v: "action", icon: "check", off: pend, onClick: () => setConf({ titulo: E2(`Portada de ${c.es}`, `Cover photo of ${cN}`), sub: E2("Se ve al momento en la página pública de la categoría, en todas las ciudades. La foto de antes no se borra: «Volver a la de fábrica» devuelve la original.", "It shows right away on the public category page, in every city. The old photo isn’t deleted: “Go back to the default” brings back the original."), cta: E2("Poner de portada", "Use as cover"), nota: "interna", hacer: (m) => catPortada(c.id, nueva.id, m) }) },
+              ...(nueva.suya ? [] : [{ l: E2("Poner de portada", "Use as cover"), v: "action", icon: "check", off: pend, onClick: () => setConf({ titulo: E2(`Portada de ${c.es}`, `Cover photo of ${cN}`), sub: E2("Se ve al momento en la página pública de la categoría, en todas las ciudades. La foto de antes no se borra: «Volver a la de fábrica» devuelve la original.", "It shows right away on the public category page, in every city. The old photo isn’t deleted: “Go back to the default” brings back the original."), cta: E2("Poner de portada", "Use as cover"), nota: "interna", hacer: (m) => catPortada(c.id, nueva.id, m) }) }]),
               { l: E2("Descartar", "Discard"), icon: "close", onClick: () => setNueva(null) }] } as Bloque : null,
             !nueva && d.puede && c.hero_admin ? { type: "acts", items: [
               { l: E2("Volver a la de fábrica", "Go back to the default"), icon: "chevronLeft", off: pend, onClick: () => setConf({ titulo: E2(`¿Por qué vuelve la portada de fábrica en ${c.es}?`, `Why is the default cover photo coming back in ${cN}?`), sub: E2("La página pública vuelve a la foto de fábrica al momento. La foto del equipo no se borra.", "The public page goes back to the default photo right away. The team photo isn’t deleted."), cta: E2("Volver a la de fábrica", "Go back to the default"), nota: "interna", hacer: (m) => catPortadaFabrica(c.id, m) }) }] } as Bloque : null,
@@ -199,6 +204,7 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
           {c.mosaicos.length ? <>
             <PanelBloques bloques={[{ type: "group", k: `${E2("MOSAICOS DE LA PÁGINA", "PAGE TILES")} · ${c.mosaicos.length}` },
               { type: "note", tone: "info", icon: "image", t: E2(`Son las fotos de cada subcategoría en la página de ${c.es}: las filas de fotos y los capítulos. Se ven al momento en todas las ciudades. Elige una foto cuadrada: se recorta al centro. Pasa por la misma revisión de las fotos públicas. «Volver a la original» devuelve la foto de fábrica; un mosaico sin foto sale en gris.`, `These are the photos of each subcategory on the ${cN} page: the photo rows and the chapters. They show right away in every city. Pick a square photo: it is cropped to the center. It goes through the same review as any public photo. “Go back to the original” brings back the default photo; a tile with no photo shows in gray.`) },
+              ...(nuevaMos?.suya && d.puede ? [{ type: "note", tone: "warn", icon: "lock", t: E2("Esa foto es de un negocio tuyo (la misma que tiene un negocio del que eres dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): la portada de una categoría la pone otra persona del equipo.", "That photo belongs to a business of yours (the same one a business you own or are on the team of has, or an account merged with yours does): another team member sets a category cover.") } as Bloque] : []),
             ]} />
             {[{ k: E2("SIN FOTO", "NO PHOTO"), items: c.mosaicos.filter((x) => !x.equipo && !x.fab) }, { k: E2("CON FOTO", "WITH A PHOTO"), items: c.mosaicos.filter((x) => x.equipo || x.fab) }].filter((g) => g.items.length).map((g) =>
               <PanelBloques key={g.k} bloques={[{ type: "rows", k: `${g.k} · ${g.items.length}`, cols: desk ? "repeat(auto-fill,minmax(340px,1fr))" : undefined, items: g.items.map((x) => {
@@ -208,7 +214,7 @@ export function Catalogo({ d }: { d: DatosCatalogo }) {
                   s: `${en ? x.donde.en || x.donde.es : x.donde.es} · ${nv ? E2("foto nueva, sin poner todavía", "new photo, not set yet") : x.equipo ? E2("foto del equipo", "team photo") : x.fab ? E2("foto original", "original photo") : E2("sale en gris", "shows in gray")}`,
                   tag: nv ? E2("NUEVA", "NEW") : x.equipo ? E2("DEL EQUIPO", "TEAM") : x.fab ? null : E2("SIN FOTO", "NO PHOTO"), tone: nv || x.equipo ? "action" : "danger",
                   acts: nv && d.puede ? [
-                    { l: E2("Poner en el mosaico", "Use on the tile"), v: "action", icon: "check", off: pend, onClick: () => setConf({ titulo: E2(`Mosaico «${x.es}» de ${c.es}`, `“${xN}” tile of ${cN}`), sub: E2("Se ve al momento en la página pública de la categoría, en todas las ciudades. La foto de antes no se borra: «Volver a la original» devuelve la original.", "It shows right away on the public category page, in every city. The old photo isn’t deleted: “Go back to the original” brings back the original."), cta: E2("Poner en el mosaico", "Use on the tile"), nota: "interna", hacer: (m) => catMosaico(c.id, x.key, nv.id, m) }) },
+                    ...(nv.suya ? [] : [{ l: E2("Poner en el mosaico", "Use on the tile"), v: "action", icon: "check", off: pend, onClick: () => setConf({ titulo: E2(`Mosaico «${x.es}» de ${c.es}`, `“${xN}” tile of ${cN}`), sub: E2("Se ve al momento en la página pública de la categoría, en todas las ciudades. La foto de antes no se borra: «Volver a la original» devuelve la original.", "It shows right away on the public category page, in every city. The old photo isn’t deleted: “Go back to the original” brings back the original."), cta: E2("Poner en el mosaico", "Use on the tile"), nota: "interna", hacer: (m) => catMosaico(c.id, x.key, nv.id, m) }) }]),
                     { l: E2("Descartar", "Discard"), icon: "close", onClick: () => setNuevaMos(null) }]
                   : [{ l: subeMos === x.key ? E2("Subiendo…", "Uploading…") : E2("Cambiar", "Change"), icon: "image", off: !!subeMos, onClick: !d.puede ? sinPermiso : () => { mosPara.current = x.key; mosIn.current?.click(); } },
                     ...(d.puede && x.puesta ? [{ l: E2("Volver a la original", "Go back to the original"), icon: "chevronLeft", off: pend, onClick: () => setConf({ titulo: E2(`¿Por qué vuelve la foto original de «${x.es}» en ${c.es}?`, `Why is the original photo of “${xN}” coming back in ${cN}?`), sub: x.fab ? E2("La página pública vuelve a la foto original al momento. La foto del equipo no se borra.", "The public page goes back to the original photo right away. The team photo isn’t deleted.") : E2("Este mosaico no tiene foto original: vuelve a salir en gris. La foto del equipo no se borra.", "This tile has no original photo: it shows in gray again. The team photo isn’t deleted."), cta: E2("Volver a la original", "Go back to the original"), nota: "interna", hacer: (m) => catMosaicoOriginal(c.id, x.key, m) }) }] : [])],

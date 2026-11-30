@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { ultimosRsvp } from "@/lib/evt-publico";
 import { eventoAdmin } from "@/lib/evt-revision";
 import { ventasEventoAdmin } from "@/lib/boletos-admin";
+import { esSuNegocio } from "@/lib/su-persona";
 import { EventoAdmin } from "../../EventosAdmin";
 
 /* ADM-EVT · la ficha de un evento: lo publicado, el cambio que espera (si hay), revisar, ocultar y el organizador. 6b: si sale al público
@@ -33,6 +34,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
          from featured f where f.event_id = $1::bigint and f.retired_at is null and f.to_at > now() order by f.id desc limit 1`, [e.id]),
     db().query<{ hoy: string; tz: string }>(`select to_char(now() at time zone c.timezone, 'YYYY-MM-DD') as hoy, c.timezone as tz from events x join cities c on c.id = x.city_id where x.id = $1::bigint`, [e.id]),
   ]);
-  return <EventoAdmin e={e} rsvp={rsvp} ventas={ventas} cambios={cambios} liq={liq} fechas={fechas} forma={forma} cupos={cupos} publico={pub.rows[0] ? { href: `/eventos/${e.slug}?fecha=${pub.rows[0].fid}`, van: pub.rows[0].van } : null}
-    destacado={hoyC.rows[0] ? { fila: dest.rows[0] ?? null, hoy: hoyC.rows[0].hoy, tz: hoyC.rows[0].tz } : null} puede={{ aprobar: s.puede("evt", "aprobar"), retirar: s.puede("evt", "retirar"), editar: s.puede("evt", "editar"), dinero: s.puede("tx", "ver"), destacar: s.puede("mkt", "editar") }} />;
+  // 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (1)) · Un evento de su propio negocio: la ficha no ofrece decidir, ocultar, el organizador, cupos, venta,
+  // congelar, cancelar ni destacar (cada acción lo rechaza: equipoNoActuaSobreSuNegocio) y lo dice arriba. El dinero por fecha se sigue viendo.
+  const suyo = await esSuNegocio(db(), s.id, e.org.id);
+  return <EventoAdmin e={e} rsvp={rsvp} ventas={ventas} cambios={cambios} liq={liq} fechas={fechas} forma={forma} cupos={cupos} publico={pub.rows[0] ? { href: `/eventos/${e.slug}?fecha=${pub.rows[0].fid}`, van: pub.rows[0].van } : null} suyo={suyo}
+    destacado={hoyC.rows[0] ? { fila: dest.rows[0] ?? null, hoy: hoyC.rows[0].hoy, tz: hoyC.rows[0].tz } : null} puede={suyo ? { aprobar: false, retirar: false, editar: false, dinero: s.puede("tx", "ver"), destacar: false }
+      : { aprobar: s.puede("evt", "aprobar"), retirar: s.puede("evt", "retirar"), editar: s.puede("evt", "editar"), dinero: s.puede("tx", "ver"), destacar: s.puede("mkt", "editar") }} />;
 }

@@ -4631,7 +4631,19 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       Colas de eventos fuera del caso (ocultar, cancelar, congelar, cupo, venta), Eventos › Liquidaciones (retener/soltar), Crecimiento › Destacados
       (buscar y fijar su negocio) y Patrocinios (terminar), Gamificación › Cupones, Repartidores › incidencias, El Compa › Negocios y Canales (pausar,
       levantar, conectar o retirar el número de su negocio) y Catálogo (la portada con la foto de su negocio). Mismo patrón que Transacciones: un «suyo»
-      por fila y el candado una vez arriba. (2) **Soporte sin dinero** sobre su persona o su negocio (responder, resolver, reabrir, ligar, unir, ocultar
+      por fila y el candado una vez arriba. _hecho (30 nov, Opus): la ficha del evento (y Eventos › Organizadores), Liquidaciones, Crecimiento ›
+      Destacados (la vitrina, la lista de fijados, los eventos fijados y lo que se busca) y Patrocinios (negocios y eventos), Gamificación › Cupones,
+      Repartidores › Incidencias (y el 360° del repartidor), El Compa (la pausa de su negocio en POR NEGOCIO y su número en Canales) y Catálogo (la foto
+      recién subida: `catFotoSuya`, de solo lectura, con la misma consulta de `catPortada`/`catMosaico`) leen lo suyo con la MISMA regla (`esSuNegocio` en
+      la ficha; en las listas `susNegocios`, una consulta por página a `sus_negocios`, y «suyo» por fila en memoria), no ofrecen la acción y lo dicen con
+      su candado ES/EN (la pieza de la 0260: nota con candado; el texto de su acción en la ficha y en Catálogo). Colas de eventos ya iba sin acciones
+      con el «suyo» de Colas. Guardián: PANTALLAS de `equipoNoActuaSobreSuNegocio` (21 filas, 67 formas) y `susNegocios` sin atajos; al revés: cada
+      forma de PANTALLAS leída del guardián, más casos de la vida real; `equipo9b2` mira cada pantalla a 390 y 1360 (capturas eq9b2-evento, -organizadores,
+      -liquidaciones, -destacados, -patrocinios, -cupones, -incidencias, -compa-pausa, -compa-numero, -catalogo) con el control de Karla. Lo que se
+      escribe a mano (El Compa: «Pausar en un negocio», «Conectar un número» con su negocio) lo sigue rechazando el servidor con su mensaje: la pantalla
+      no sabe el negocio antes de que se escriba. Medido aquí con el corredor: `equipo9b2` 89 comprobaciones en 28 s (antes 62 en 14 s) y
+      `alrevesEquipoNegocio` 264 casos en 112 s (antes 176 en 74 s); `pruebas/reparto*.json` no se tocó: se corrige con su primera corrida del CI._
+      (2) **Soporte sin dinero** sobre su persona o su negocio (responder, resolver, reabrir, ligar, unir, ocultar
       un mensaje: `soporte-equipo.ts`; «Resolver y devolver» ya está cerrado): queda abierto (en SIN_NEGOCIO con su motivo); decidir si se cierra igual.
       (3) **Dos `esSuNegocio`**: el de `lib/comunidad.ts` (un vecino no se recomienda: dueña o cualquier miembro activo, la misma cuenta) y el del
       equipo (`lib/su-persona.ts`: con panel, toda la persona). Decidir si la Comunidad usa la misma regla (y el mismo nombre no confunde: el guardián
@@ -4654,11 +4666,19 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
 - [ ] **→ 9b** · **0260: lo que dejó la segunda revisión de Fable (30 nov, de 8e52262; no bloquea, sube sin esto):** (N1) la invitada al equipo
       no cuenta en la práctica (decisión en REVISION; texto de la 0260 y la ayuda corregidos al unir). (N2) el guardián de «una rama por `subject_kind`»
       cuenta también los `when … then` del `case` anidado de `appeal` (event, media, com_post, com_comment): borrar la rama real de uno de esos no cae
-      (el caso saldría «desconocido», cerrado); contar solo las ramas del `case q.subject_kind`, con su caso al revés. (N3) «Me hago cargo» y «Reabrir»
+      (el caso saldría «desconocido», cerrado); contar solo las ramas del `case q.subject_kind`, con su caso al revés. _hecho (30 nov, Opus): el guardián recorre
+      el «case q.subject_kind» por palabras (sin lo que va entre comillas), contando «case»/«begin» y su «end», y solo toma los «when '…' then» de primer
+      nivel (23 hoy; cae si lee menos de 12); al revés: la rama de primer nivel de «event» borrada y la de «media» con otro nombre caen._ (N3) «Me hago cargo» y «Reabrir»
       en la alerta de dinero de su negocio (`dinero-alertas.ts:288`, `decide` solo con resuelta / resuelta_a_mano): queda «con dueño» a su nombre y el
-      resto del equipo deja de mirarla; incluir `me_hago_cargo` (como no se «toma» un caso suyo en Colas). (N4) la portada/mosaico de categoría compara por
+      resto del equipo deja de mirarla; incluir `me_hago_cargo` (como no se «toma» un caso suyo en Colas). _hecho (30 nov, Opus): `notaAlerta`
+      pregunta con TODA acción (`if (await esSuNegocio(db(), s.id, a.negocio, a.negocio_dinero)) return …`, sin mirar la acción antes: el guardián lo
+      caza) y Planes › Ingresos no ofrece «Me hago cargo» en lo de su negocio («Reabrir» no sale en las alertas; el servidor lo rechaza igual); su fila de
+      SITIOS con los argumentos nuevos, al revés (la regla saltada con la acción, la de antes solo al resolver, la pantalla con «Me hago cargo») y
+      `equipo9b2` («Me hago cargo» en las dos alertas y «Reabrir»; la pantalla sin «Me hago cargo»; Karla sí)._ (N4) la portada/mosaico de categoría compara por
       contenido idéntico (sha256): una foto sin sha256 (antes de la 0196) o recodificada pasa; dicho en la ayuda de Catálogo. (N5) «Asignar a…» con un caso
-      «desconocido» dice «es de esa persona o de un negocio suyo»: un tercer texto, el de `abrir()` (hoy no ocurre: todos los tipos tienen rama). (N6) solo
+      «desconocido» dice «es de esa persona o de un negocio suyo»: un tercer texto, el de `abrir()` (hoy no ocurre: todos los tipos tienen rama). _hecho (30 nov, Opus): `repartir`
+      cuenta lo desconocido aparte y lo dice con `DESCONOCIDO`, el mismo texto ES/EN de `abrir()` (solo, o detrás de lo demás); guardián (el texto y su
+      cuenta), al revés (3 casos) y `equipo9b2` (con un doble de `partesDelCaso`: la base no deja insertar un `subject_kind` sin rama)._ (N6) solo
       la base local del autor tuvo la 0260 de aab308c (`caso_partes` cambió sus parámetros de salida en el mismo archivo): ni el sandbox ni el CI.
 - [ ] **→ 9b** · **huerf9b salió 42/56 dos veces seguidas sin que se reprodujera (29 nov, Opus, al cerrar la 0254):** en la base propia del encargo,
       justo después de reconstruir el servidor y correr datos9d (18:29 UTC), las vueltas 1 y 2 de la sección 2 no abrieron su pasada (la última pasada

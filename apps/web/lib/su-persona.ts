@@ -30,6 +30,15 @@ export async function esSuNegocio(c: Pick<PoolClient, "query">, staffId: string,
   return !!(await c.query<{ s: boolean | null }>(`select es_su_negocio($1::uuid, $2::text[]) as s`, [a, b])).rows[0]?.s;
 }
 
+/* 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (1)) · Los negocios de su persona, UNA vez por página: la misma regla que es_su_negocio (es_su_negocio =
+   negocios && sus_negocios(staff)), leída de la base sin atajos; la pantalla compara cada fila en memoria («suyo: mios.has(x.negocio)») y no ofrece lo que
+   el servidor rechaza. Solo para mostrar: cada acción vuelve a preguntar con esSuNegocio antes de escribir. Guardián equipoNoActuaSobreSuNegocio. */
+export async function susNegocios(c: Pick<PoolClient, "query">, staffId: string): Promise<Set<string>> {
+  const a = uuidONulo(staffId);
+  if (!a) return new Set();
+  return new Set((await c.query<{ n: string[] | null }>(`select sus_negocios($1::uuid) as n`, [a])).rows[0]?.n ?? []);
+}
+
 /* De quién es un caso de Colas (caso_partes, 0260): las cuentas y los negocios que toca, según lo que es. «Tomar», «Asignar a…», cada decisión y la
    ficha del caso preguntan con ellas por esSuPersona y esSuNegocio (no se toma ni se asigna a quien es el caso). «desconocido»: un tipo de caso que
    caso_partes no conoce; falla cerrado (nadie lo decide ni lo toma hasta que tenga su rama). */

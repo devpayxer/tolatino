@@ -52,7 +52,7 @@ _Pantallas: **Super Admin › Gamification** (`/admin/gamificacion`: pestañas R
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
-| Un cupón de un negocio tuyo (eres su dueño, estás en su equipo con algo del panel en tus manos (pedidos, menú, mensajes, página, pagos, eventos o reparto), o lo es una cuenta que To'Latino juntó con la tuya) | Ni aprobarlo, rechazarlo, cambiar su costo, pausarlo ni activarlo: «Este cupón es de un negocio tuyo (…): lo decide otra persona del equipo.» |
+| Un cupón de un negocio tuyo (eres su dueño, estás en su equipo con algo del panel en tus manos (pedidos, menú, mensajes, página, pagos, eventos o reparto), o lo es una cuenta que To'Latino juntó con la tuya) | Ni aprobarlo, rechazarlo, cambiar su costo, pausarlo ni activarlo: «Este cupón es de un negocio tuyo (…): lo decide otra persona del equipo.» En Cupones, el de tu negocio sale sin botones y un aviso con candado lo dice una vez arriba. |
 | Renombras un rango | Se ve en la pastilla, el perfil, los comentarios (desde Sargento), las reseñas y la Tabla. Queda «EDITADO» y en la auditoría. |
 | Apagas una regla | No da puntos desde ahora. Lo ya ganado sigue. |
 | Bajas el tope del día | Cuenta desde ahora; lo de hoy que ya pasó del nuevo tope no se quita. |
@@ -127,7 +127,7 @@ _Pantallas: **Super Admin › Gamification** (`/admin/gamificacion`: pestañas R
 ### What happens in each case
 | Case | What happens |
 |---|---|
-| A coupon from a business of yours (you're its owner, you're on its team with part of the dashboard in your hands (orders, menu, messages, page, payouts, events or delivery), or an account To'Latino merged with yours is) | You can't approve, reject, change its cost, pause or activate it: «This coupon is from a business of yours (…): another team member decides it.» |
+| A coupon from a business of yours (you're its owner, you're on its team with part of the dashboard in your hands (orders, menu, messages, page, payouts, events or delivery), or an account To'Latino merged with yours is) | You can't approve, reject, change its cost, pause or activate it: «This coupon is from a business of yours (…): another team member decides it.» In Coupons, yours shows without buttons and a lock notice says so once at the top. |
 | You rename a rank | It shows in the pill, the profile, comments (from Sergeant up), reviews and the Board. It is marked «EDITED» and goes into the audit trail. |
 | You turn a rule off | It gives no points from now on. What was already earned stays. |
 | You lower the daily cap | It counts from now on; today's points already past the new cap are not taken away. |

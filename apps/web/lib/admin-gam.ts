@@ -2,6 +2,7 @@ import "server-only";
 import type { Staff } from "./admin";
 import { db } from "./db";
 import { mesesDe } from "./tabla";
+import { susNegocios } from "./su-persona";
 
 /* Super Admin · Gamification (ADM-GAM, Super Admin.dc.html secGam; fase5-comunidad.md §4 5f): Rangos (los 10, cuántos vecinos hay en
    cada uno en las ciudades de quien mira, renombrar ES/EN), Puntos (las reglas con su valor y el tope del día) y Tabla del Barrio (mes en
@@ -25,7 +26,10 @@ export type GamMonedas = {
 };
 export type EstadoCuponAdm = "pending" | "live" | "paused" | "ended";
 export type FilaCuponAdm = { id: string; negocio: string; bid: string; titulo: Bi; condiciones: Bi; costo: number | null; cupo: number; dias: number; estado: EstadoCuponAdm;
-  pausaPor: string | null; motivo: string | null; mes: number; usados: number; vivos: number; creado: string };
+  pausaPor: string | null; motivo: string | null; mes: number; usados: number; vivos: number; creado: string;
+  /* 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (1)) · El cupón es de un negocio suyo: la pantalla no ofrece aprobar, rechazar, el costo, pausar ni activar
+     (cada acción lo exige). Guardián equipoNoActuaSobreSuNegocio. */
+  suyo: boolean };
 export type GamCupones = {
   estado: EstadoCuponAdm; conteo: Record<EstadoCuponAdm, number>; filas: FilaCuponAdm[]; mas: string | null;
   canjes: { id: string; codigo: string; titulo: Bi; negocio: string; persona: string; estado: "issued" | "used" | "expired"; costo: number; at: string; usado: string | null }[];
@@ -52,7 +56,7 @@ export async function gamificacion(s: Staff, q: { ciudad?: string; mes?: string;
     db().query<{ tope: number }>(`select pts_tope() as tope`),
   ]);
   const c = C.rows[0];
-  const [monedas, cupones] = await Promise.all([q.tab === "coin" ? monedasAdm(s) : null, q.tab === "cup" ? cuponesAdm(ciudad, q.estado, q.cursor) : null]);
+  const [monedas, cupones] = await Promise.all([q.tab === "coin" ? monedasAdm(s) : null, q.tab === "cup" ? cuponesAdm(s, ciudad, q.estado, q.cursor) : null]);
   return {
     monedas, cupones,
     rangos: R.rows, reglas: P.rows, tope: A.rows[0]!.tope, ciudades: cs, ciudad,
@@ -120,9 +124,9 @@ async function monedasAdm(s: Staff): Promise<GamMonedas> {
 
 /* Cupones (5g) de una ciudad por estado, 30 por página con cursor (id), y los últimos 20 canjes de la ciudad. */
 const ESTADOS: EstadoCuponAdm[] = ["pending", "live", "paused", "ended"];
-async function cuponesAdm(ciudad: string, estado: string | undefined, cursor: string | undefined): Promise<GamCupones> {
+async function cuponesAdm(s: Staff, ciudad: string, estado: string | undefined, cursor: string | undefined): Promise<GamCupones> {
   const e = (ESTADOS.find((x) => x === estado) ?? "pending") as EstadoCuponAdm, cur = cursor && /^\d{1,18}$/.test(cursor) ? cursor : null;
-  const [N, L, C] = await Promise.all([
+  const [N, L, C, mios] = await Promise.all([
     db().query<{ status: EstadoCuponAdm; n: number }>(`select status, count(*)::int as n from coupons where city_id = $1 group by status`, [ciudad]),
     db().query<{ id: string; bname: string; bid: string; title: Bi; terms: Bi; cost: number | null; stock: number; dias: number; status: EstadoCuponAdm; pb: string | null; motivo: string | null; mes: number; usados: number; vivos: number; creado: string }>(
       `select c.id::text, b.name as bname, b.id as bid, c.title, c.terms, c.cost_coins as cost, c.monthly_stock as stock, c.valid_days as dias, c.status, c.paused_by as pb,
@@ -135,10 +139,12 @@ async function cuponesAdm(ciudad: string, estado: string | undefined, cursor: st
       `select r.id::text, r.code, c.title, b.name as bname, u.first_name as f, u.last_name as l, r.status, r.cost_coins as cost, ${ISO("r.created_at")} as at, case when r.used_at is not null then ${ISO("r.used_at")} end as usado
          from coupon_redemptions r join coupons c on c.id = r.coupon_id join businesses b on b.id = r.business_id join users u on u.id = r.user_id
         where r.city_id = $1 order by r.id desc limit 20`, [ciudad]),
+    // 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (1)) · Sus negocios, una vez por página: «suyo» por cupón.
+    susNegocios(db(), s.id),
   ]);
   const conteo = { pending: 0, live: 0, paused: 0, ended: 0 } as Record<EstadoCuponAdm, number>;
   for (const x of N.rows) conteo[x.status] = x.n;
-  const filas = L.rows.slice(0, 30).map((x) => ({ id: x.id, negocio: x.bname, bid: x.bid, titulo: x.title, condiciones: x.terms, costo: x.cost, cupo: x.stock, dias: x.dias, estado: x.status, pausaPor: x.pb, motivo: x.motivo, mes: x.mes, usados: x.usados, vivos: x.vivos, creado: x.creado }));
+  const filas = L.rows.slice(0, 30).map((x) => ({ id: x.id, negocio: x.bname, bid: x.bid, titulo: x.title, condiciones: x.terms, costo: x.cost, cupo: x.stock, dias: x.dias, estado: x.status, pausaPor: x.pb, motivo: x.motivo, mes: x.mes, usados: x.usados, vivos: x.vivos, creado: x.creado, suyo: mios.has(x.bid) }));
   return { estado: e, conteo, filas, mas: L.rows.length > 30 ? filas.at(-1)!.id : null,
     canjes: C.rows.map((x) => ({ id: x.id, codigo: x.code, titulo: x.title, negocio: x.bname, persona: `${x.f ?? ""}${x.l ? ` ${x.l.slice(0, 1)}.` : ""}`.trim() || "Vecino", estado: x.status, costo: x.cost, at: x.at, usado: x.usado })) };
 }

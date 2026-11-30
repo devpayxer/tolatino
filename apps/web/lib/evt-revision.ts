@@ -5,7 +5,7 @@ import { RUTA_AVISO } from "./apelaciones";
 import { avisarNegocio } from "./avisos";
 import { cfgSql, valor } from "./config";
 import { db, tx } from "./db";
-import { esSuNegocio } from "./su-persona";
+import { esSuNegocio, susNegocios } from "./su-persona";
 import { idioma } from "./idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { aBorrador, aplicarPendiente, filaEvento, registrar } from "./evt";
@@ -207,7 +207,9 @@ export async function eventoAdmin(s: Staff, id: string): Promise<EvtAdm | null> 
 }
 /* Organizadores: quién publica eventos, cuántos, verificado o bloqueado. */
 export async function organizadoresAdmin(s: Staff, q: string) {
-  return (await db().query<{ id: string; name: string; foto: string | null; eventos: number; tickets: number; verificado: boolean; bloqueado: string | null; ciudad: string }>(
+  // 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (1)) · «suyo»: el organizador es un negocio suyo (sus negocios, una vez por página): sin «Verificar» ni
+  // «Bloquear publicación» y lo dice (organizadorPaso lo exige). Guardián equipoNoActuaSobreSuNegocio.
+  const [r, mios] = await Promise.all([db().query<{ id: string; name: string; foto: string | null; eventos: number; tickets: number; verificado: boolean; bloqueado: string | null; ciudad: string }>(
     `select b.id, b.name, (select m.url from media m where m.owner_kind = 'business' and m.owner_id = b.id and m.status = 'visible' order by m.sort limit 1) as foto,
             count(e.id) filter (where e.status <> 'draft')::int as eventos, count(e.id) filter (where e.status <> 'draft' and e.entry = 'tickets')::int as tickets,
             coalesce(o.verified_at is not null, false) as verificado, o.blocked_reason as bloqueado, c.name as ciudad
@@ -215,7 +217,8 @@ export async function organizadoresAdmin(s: Staff, q: string) {
       where (cardinality($1::text[]) = 0 or b.city_id = any($1::text[])) and ($2 = '' or b.name ilike '%' || $2 || '%')
       group by b.id, b.name, o.verified_at, o.blocked_at, o.blocked_reason, c.name
      having count(e.id) filter (where e.status <> 'draft') > 0 or o.verified_at is not null or o.blocked_at is not null
-      order by o.blocked_at is not null desc, count(e.id) desc, b.name limit 100`, [s.cities, q])).rows;
+      order by o.blocked_at is not null desc, count(e.id) desc, b.name limit 100`, [s.cities, q]), susNegocios(db(), s.id)]);
+  return r.rows.map((x) => ({ ...x, suyo: mios.has(x.id) }));
 }
 /* Negocios 360° › Contenido › Eventos. */
 export async function eventosDeNegocioAdmin(negocio: string) {
