@@ -1,6 +1,6 @@
 # To'Latino v2 — Dónde estamos / cómo retomar
 
-_Actualizado: 28 nov 2026 (noche: ver el primer punto de «Estado»). Antes: 28 nov 2026 (tarde). Antes: 27 nov 2026 (05:00 UTC). Antes: 26 nov 2026 (09:40 UTC). Antes: 24 nov 2026 (tarde). Antes: 21 nov 2026 (media mañana). Antes: 20 nov 2026 (tarde). Antes: 14 nov 2026 (9o hecho en su rama: producción como código y ensayada —el ensayo en máquinas no corrió—; ver «Fase 9 · 9o» al final. Antes: 9g). Plan de la Fase 9: `docs/diseno/plan/fase9-apertura.md`._
+_Actualizado: 30 nov 2026 (tarde: ver el primer punto de «Estado»). Antes: 28 nov 2026 (noche). Antes: 28 nov 2026 (tarde). Antes: 27 nov 2026 (05:00 UTC). Antes: 26 nov 2026 (09:40 UTC). Antes: 24 nov 2026 (tarde). Antes: 21 nov 2026 (media mañana). Antes: 20 nov 2026 (tarde). Antes: 14 nov 2026 (9o hecho en su rama: producción como código y ensayada —el ensayo en máquinas no corrió—; ver «Fase 9 · 9o» al final. Antes: 9g). Plan de la Fase 9: `docs/diseno/plan/fase9-apertura.md`._
 
 ## Ramas (léelo antes de nada)
 - **`main`** = la rama de trabajo de la v2 y la que debe ser **rama por defecto** del
@@ -20,6 +20,15 @@ _Actualizado: 28 nov 2026 (noche: ver el primer punto de «Estado»). Antes: 28 
   `claude/*` viejas siguen existiendo pero no se usan.
 
 ## Estado
+- **30 nov (tarde) · `main` = `pruebas` = a0dc646 (0263), servido; vigilando su corrida. Antes, en verde en main: consultas 2.ª tanda (1933234,
+  46393358735), memoria de fotos 0262 (fe0d894, 46403564172) y 0260 (8d05e44, 46416082241).** **0260** (Opus, revisado por Fable en dos rondas; M1–M13
+  cerrados): nadie del equipo actúa sobre su propio negocio (dueña o miembro con panel, toda la persona) ni modera lo suyo; «Tomar» / «Asignar a…» sin lo
+  suyo, «Soltar» lo propio; Sistema › Equipo sin cambiarse el rol; guardián `equipoNoActuaSobreSuNegocio` (176 al revés). Su dirigida salió roja una vez:
+  `alreves9tevt` mutaba la 0183 y el guardián lee la definición vigente de `featured_reglas` (la 0260): arreglado (27/27) y la clase a LAUNCH.
+  **0262/0263** (Opus, revisados por Fable): la memoria de cada subida va por índice parcial (1 s → 0,06 ms con 1 M de rechazos) y lo que decidió una
+  persona manda sin ventana (antes se perdía detrás de 50 veredictos de modelos). **Sandbox cerrado a quien no está en la lista** (pregunta del fundador):
+  decisión tomada para el Paquete 8-0 (Cloudflare Access + firewall solo Cloudflare), en REVISION y LAUNCH 9p. En curso: restos de la 0260 (las pantallas
+  ya no ofrecen el botón sobre lo suyo; revisado por Fable, cerrando P1–P3: alerta «con dueño» atrapada, conciliación, patrocinio de evento).
 - **30 nov (mañana) · `main` = `pruebas` = 66ec529 (0258), servido; vigilando su corrida. Antes, en verde: Colas (199ed0b), fotos 0259
   (ee88583), pruebas del panel (6cbbc1c, que dejó main en rojo) y el arreglo (2d9f7eb, verde 46371400177).** **0258** (Opus, revisado por Fable en
   cinco rondas): nadie del equipo actúa sobre su propia persona (su cuenta, sus fusionadas, la cuenta en que terminó): apelaciones, sanciones (también
