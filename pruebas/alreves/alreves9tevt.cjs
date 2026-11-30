@@ -8,15 +8,24 @@ const MIG = 'packages/db/migrations/0183_destacar_eventos.sql', L = 'apps/web/li
   EV = 'apps/web/app/(app)/eventos/Eventos.tsx', AC = 'apps/web/app/admin/acciones-crecimiento.ts', CR = 'apps/web/app/admin/Crecimiento.tsx', EA = 'apps/web/app/admin/EventosAdmin.tsx',
   LE = 'apps/web/lib/evt.ts', PA = 'apps/web/app/panel/EventosPanel.tsx', OTRO = 'apps/web/lib/patrocinio-evento.ts';
 const T = 'destacarEventosDelServidor';
+// 30 nov · featured_reglas se redefinió en la 0260 (el equipo no destaca su negocio) y el guardián lee la ÚLTIMA definición (ultimaFn): los defectos de
+// la función van en el archivo que la define hoy, no en la 0183 (la dirigida 46409050605 cazó que seguían mutando la vieja). La restricción y
+// destacados_evt_a_la_vez siguen en la 0183.
+const ultimaDef = (fn) => {
+  const d = path.join(R, 'packages/db/migrations'), re = new RegExp(`create\\s+or\\s+replace\\s+function\\s+(?:public\\.)?${fn}\\s*\\(`, 'i');
+  let u = null; for (const f of fs.readdirSync(d).filter((x) => x.endsWith('.sql')).sort()) if (re.test(fs.readFileSync(path.join(d, f), 'utf8'))) u = f;
+  return 'packages/db/migrations/' + u;
+};
+const REG = ultimaDef('featured_reglas');
 const casos = [
   // la base: sin tope, sin candado, un evento cancelado o sin fechas, dos vivos, «quitar» en eventos, borrar, lo cancelado ocupa puesto
-  [T, MIG, ">= public.cfg_int('destacados_evt_por_ciudad') then raise exception 'destacados_evt_tope'", ">= 99 then raise exception 'destacados_evt_tope'"],
-  [T, MIG, "perform pg_advisory_xact_lock(hashtextextended('destacados_evt:' || new.city_id, 0));", "-- sin candado"],
-  [T, MIG, "e.city_id = new.city_id and e.status <> 'cancelled'", "e.city_id = new.city_id"],
-  [T, MIG, "d.listable and d.ends_at > greatest(now(), new.from_at)", "d.ends_at > greatest(now(), new.from_at)"],
-  [T, MIG, "then raise exception 'destacado: ese evento ya tiene uno vivo'", "then null"],
+  [T, REG, ">= public.cfg_int('destacados_evt_por_ciudad') then raise exception 'destacados_evt_tope'", ">= 99 then raise exception 'destacados_evt_tope'"],
+  [T, REG, "perform pg_advisory_xact_lock(hashtextextended('destacados_evt:' || new.city_id, 0));", "-- sin candado"],
+  [T, REG, "e.city_id = new.city_id and e.status <> 'cancelled'", "e.city_id = new.city_id"],
+  [T, REG, "d.listable and d.ends_at > greatest(now(), new.from_at)", "d.ends_at > greatest(now(), new.from_at)"],
+  [T, REG, "then raise exception 'destacado: ese evento ya tiene uno vivo'", "then null"],
   [T, MIG, "event_id is not null and business_id is null and mode = 'fijar'", "event_id is not null and business_id is null"],
-  [T, MIG, "if tg_op = 'DELETE' then raise exception 'un destacado no se borra: se retira'; end if;", "if tg_op = 'DELETE' then return old; end if;"],
+  [T, REG, "if tg_op = 'DELETE' then raise exception 'un destacado no se borra: se retira'; end if;", "if tg_op = 'DELETE' then return old; end if;"],
   [T, MIG, "and e.status <> 'cancelled' and exists (select 1 from public.event_dates d where d.event_id = e.id and d.listable and d.ends_at > now()))\n  select", "and true)\n  select"],
   // la vitrina: lo retirado o lo programado sale, sin VIVO, repite Patrocinados, sin tope, de otra ciudad
   [T, EP, "f.city_id = $2 and f.placement = 'eventos' and f.retired_at is null and f.from_at <= now() and f.to_at > now()", "f.city_id = $2 and f.placement = 'eventos' and f.to_at > now()"],
