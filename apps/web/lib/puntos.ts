@@ -55,18 +55,21 @@ export async function puntosDelVoto(c: Q, o: { kind: "post" | "comment"; id: str
 /* +50 una sola vez por negocio y ciudad: a la primera recomendación de ese negocio en la ciudad (publicación o comentario) cuando junta 3
    votos + que cuentan, de cuentas que no comparten dispositivo con quien recomendó.
    30 nov (0264 · LAUNCH 9b «Lo que la fusión todavía no deja de contar», (4)) · La fusión de cuentas devuelve la que abrió un voto de la misma persona
-   (pts_primera_rec_revisar: su asiento inverso con motivo «fusion»). Esa vuelve a darse a la misma cuenta cuando junta 3 votos que sí cuentan (pts_sumar la
-   encadena a ese reverso); cualquier otra que ya se dio, no. Por sus índices: la que se dio (points_entries_primera_rec, sin reverso) y la cadena de quien
-   recomendó (points_entries_cadena_idx); antes leía points_entries entera. */
+   (pts_primera_rec_revisar: su asiento inverso con motivo «fusion»). Esa vuelve a darse cuando junta 3 votos que sí cuentan, en la cuenta que tiene su cadena
+   (pts_sumar la encadena a ese reverso): revisión de Fable (M3) · la cadena se busca en toda la persona de quien recomendó (sus_cuentas de la cuenta en que
+   terminó), porque la recomendación pudo pasar a otra cuenta suya con una fusión y el asiento se quedó donde se dio. Cualquier otra que ya se dio, no. Por
+   sus índices: la que se dio (points_entries_primera_rec, sin reverso) y la cadena en cada cuenta de la persona (points_entries_cadena_idx); antes leía
+   points_entries entera. Lee una cadena de personas (cuentas de users): la cuenta oficial no tiene ninguna. */
 async function primeraRecomendacion(c: Q, autor: string, ciudad: string, negocio: string, obj: Objetivo): Promise<number> {
   const ref: [string, string] = ["primera_rec", `${ciudad}:${negocio}`];
   await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`pts:${ref[1]}`]);
-  const ya = (await c.query<{ dada: boolean; fusion: boolean }>(
+  const ya = (await c.query<{ dada: boolean; cuenta: string | null }>(
     `select exists (select 1 from points_entries where rule_key = 'primera_rec' and ref_kind = $1 and ref_id = $2 and reverses_id is null) as dada,
-            coalesce((select e.motive = 'reverso' and e.reason = 'fusion' from points_entries e join users u on u.id = e.user_id
-                       where e.user_id = $3::uuid and e.ref_kind = $1 and e.ref_id = $2 and e.rule_key = 'primera_rec' order by e.id desc limit 1), false) as fusion`,
+            (select case when e.motive = 'reverso' and e.reason = 'fusion' then e.user_id::text end from points_entries e
+              where e.user_id = any (sus_cuentas(cuenta_que_queda($3::uuid))::uuid[]) and e.ref_kind = $1 and e.ref_id = $2 and e.rule_key = 'primera_rec'
+              order by e.id desc limit 1) as cuenta`,
     [...ref, autor])).rows[0]!;
-  if (ya.dada && !ya.fusion) return 0;
+  if (ya.dada && !ya.cuenta) return 0;
   const p = (await c.query<{ k: string; id: string }>(
     `select k, id from (
        (select 'com_post' as k, p.id::text as id, p.created_at as at, p.id as o from com_posts p
@@ -78,7 +81,7 @@ async function primeraRecomendacion(c: Q, autor: string, ciudad: string, negocio
   const votos = (await c.query<{ n: number }>(
     `select count(*)::int as n from com_votes v where v.target_kind = $1 and v.target_id = $2::bigint and v.v = 1 and v.counted and not pts_mismo_dispositivo(v.user_id, $3::uuid, v.device)`,
     [obj.kind === "com_post" ? "post" : "comment", obj.id, autor])).rows[0]!.n;
-  return votos >= 3 ? sumar(c, autor, "primera_rec", ref, obj, "rec") : 0;
+  return votos >= 3 ? sumar(c, ya.cuenta ?? autor, "primera_rec", ref, obj, "rec") : 0;
 }
 
 /* «Me sirvió»: +10 a quien respondió (si no comparte dispositivo con quien preguntó); al cambiar la mejor respuesta, el asiento inverso a

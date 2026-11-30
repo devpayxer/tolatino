@@ -6910,7 +6910,7 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   seguidores de un negocio y los avisos lo dicen. (2) **Votos:** si dos cuentas suyas votaron lo mismo de otra persona, cuenta uno: **el de la que queda**
   (es el que la persona puede cambiar o quitar); si esa no votó, el más viejo. El otro queda guardado sin contar y los puntos que dio se devuelven. Y
   después de juntarlas, si la que queda vota algo que su otra cuenta ya había votado, cuenta el nuevo y el viejo deja de contar. El «útil» de las dos a la
-  misma reseña cuenta uno. (3) **En cadena** (tres cuentas o más) vale para la persona entera. (4) **La primera recomendación (+50)** que se abrió con un
+  misma reseña cuenta uno. Si las dos votaron desde el mismo teléfono, el segundo voto nunca contó (un teléfono, un voto): sigue contando el primero aunque sea el de la cuenta que se fue, hasta que la persona cambie o quite el suyo; entonces vale el suyo (o ninguno, si lo quita). Y si algo estaba oculto y se levanta, no vuelven los puntos de un voto que dejó de contar ni la primera recomendación sin sus 3 votos. (3) **En cadena** (tres cuentas o más) vale para la persona entera. (4) **La primera recomendación (+50)** que se abrió con un
   voto de la misma persona (el de su otra cuenta, o un voto doble) se devuelve con su asiento en el historial de puntos («Se restó · Primera
   recomendación»), solo si sin ese voto no llega a 3; vuelve a darse cuando junte 3 votos de otras personas. **Las alternativas:** borrar el seguimiento
   doble (sería «dejar de seguir»: no se puede deshacer); quedarse con el voto más viejo siempre (la persona no lo podría cambiar desde su cuenta); no

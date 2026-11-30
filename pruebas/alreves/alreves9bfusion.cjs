@@ -304,12 +304,30 @@ const casos = [
   [FP, MPV, '  perform pts_primera_rec_revisar(xk, xi, xu);\n', ''],
   [FP, M64, '      if n < 3 and n + q >= 3 then t := t + pts_revertir(e.user_id, e.ref_kind, e.ref_id, \'fusion\'); end if;', '      if n < 3 then t := t + pts_revertir(e.user_id, e.ref_kind, e.ref_id, \'fusion\'); end if;'],
   [FP, M64, "      perform pg_advisory_xact_lock(hashtextextended('pts:' || e.user_id::text, 0));\n      perform pg_advisory_xact_lock(hashtextextended('pts:' || e.ref_id, 0));\n", "      perform pg_advisory_xact_lock(hashtextextended('pts:' || e.ref_id, 0));\n      perform pg_advisory_xact_lock(hashtextextended('pts:' || e.user_id::text, 0));\n"],
-  [FP, PU, "coalesce((select e.motive = 'reverso' and e.reason = 'fusion' from points_entries e join users u", "coalesce((select e.motive = 'reverso' from points_entries e join users u"],
+  [FP, PU, "(select case when e.motive = 'reverso' and e.reason = 'fusion' then e.user_id::text end from points_entries e", "(select case when e.motive = 'reverso' then e.user_id::text end from points_entries e"],
+  // 30 nov (0264, revisión de Fable) · M3: la cadena solo en la cuenta de ahora, o sumar en la de ahora; M1: volver a verse devuelve el asiento de un voto sin
+  // mirar si cuenta, o el +50 sin sus 3 votos; M2: com_votar sin el voto callado de la persona, sin pedir que el suyo cuente, y la base que lo deja contar sin
+  // mirar el teléfono; M4: dejar de seguir borra el terminado; M7: una aparición sin el estado aunque otra del mismo alias lo tenga, una función de la base de
+  // la lista que cambia su lectura, otra función nueva que lee follows sin el estado.
+  [FP, PU, "where e.user_id = any (sus_cuentas(cuenta_que_queda($3::uuid))::uuid[]) and e.ref_kind = $1", "where e.user_id = $3::uuid and e.ref_kind = $1"],
+  [FP, PU, 'sumar(c, ya.cuenta ?? autor, "primera_rec", ref, obj, "rec")', 'sumar(c, autor, "primera_rec", ref, obj, "rec")'],
+  [FP, M64, "                                    and v.user_id = split_part(e.ref_id, ':', 3)::uuid and v.v = 1 and v.counted);", "                                    and v.user_id = split_part(e.ref_id, ':', 3)::uuid);"],
+  [FP, M64, '        continue when n < 3;\n', ''],
+  [FP, M64, '  if (ya is null and cuenta) or (ya is not null and not cuenta) then', '  if (ya is null and cuenta) then'],
+  [FP, M64, '    update com_votes set v = com_votar.v, counted = counted or (qu is not null) where target_kind = k and target_id = t and user_id = u;', '    update com_votes set v = com_votar.v where target_kind = k and target_id = t and user_id = u;'],
+  [FP, MVA, "          existe := exists (select 1 from com_votes o where cuenta_que_queda(o.user_id) <> rv\n", "          existe := false and exists (select 1 from com_votes o where cuenta_que_queda(o.user_id) <> rv\n"],
+  [FP, VE, "`delete from follows where follower_user_id = $1 and target_kind = 'user' and target_id = $2 and ended_at is null`", "`delete from follows where follower_user_id = $1 and target_kind = 'user' and target_id = $2`"],
+  [FP, 'apps/web/lib/novedades.ts', "`delete from follows where follower_user_id = $1 and target_kind = 'business' and target_id = $2 and ended_at is null`", "`delete from follows where follower_user_id = $1 and target_kind = 'business' and target_id = $2`"],
+  [FP, VE, "exists (select 1 from follows f where f.follower_user_id = $1 and f.target_kind = 'user' and f.target_id = u.id::text and f.ended_at is null) as yo_sigo,", "exists (select 1 from follows f where f.follower_user_id = $1 and f.target_kind = 'user' and f.target_id = u.id::text) as yo_sigo,"],
+  [FP, 'packages/db/migrations/0187_mensajes_vecinos_fotos_traduccion.sql', "from follows f where f.follower_user_id = otro and f.target_kind = 'user' and f.target_id = new.sender_user_id::text)", "from follows f where f.follower_user_id = otro and f.target_id = new.sender_user_id::text)"],
+  [FP, 'packages/db/migrations/0178_ofertas_productos.sql', "from follows f where f.follower_user_id = usr and f.target_kind = 'business' and f.target_id = p.business_id)", "from follows f where f.target_kind = 'business' and f.target_id = p.business_id)"],
   // la prueba sin su comprobación
   [FP, F9, '(1) la purga sigue cuadrando', '(1) la purga'],
   [FP, F9, '(2) la misma persona votó dos veces lo de un tercero', '(2) los votos'],
 ];
 const crear = [
+  // 30 nov (0264, revisión de Fable M7) · fusionSigueALaPersona: una migración nueva con una función que lee follows sin «ended_at is null» (no está en la lista)
+  [FP, 'packages/db/migrations/9999_zzfusion.sql', "begin;\ncreate or replace function zz_sigue(a uuid, b uuid) returns boolean language sql stable as $$\n  select exists (select 1 from follows f where f.follower_user_id = a and f.target_kind = 'user' and f.target_id = b::text)\n$$;\ncommit;\n"],
   // fusionMueveLoQueDice: una migración nueva vuelve a la versión de la 0098 (sin la excepción); otra pone un disparador que no deja actualizar una
   // tabla «mover»; otro archivo de la app enciende tl.fusion
   [FM, 'packages/db/migrations/9999_zzfusion.sql', "begin;\ncreate or replace function com_comments_forma() returns trigger language plpgsql as $$\nbegin\n  if tg_op = 'UPDATE' then\n    if (new.post_id, new.parent_id, new.reply_to_id, new.author_user_id) is distinct from (old.post_id, old.parent_id, old.reply_to_id, old.author_user_id) then\n      raise exception 'un comentario no cambia de publicación, de hilo ni de autor';\n    end if;\n    return new;\n  end if;\n  return new;\nend $$;\ncommit;\n"],
@@ -420,7 +438,9 @@ const casosBase = [
   [F, '\n         and cuenta_que_queda(b.target_user_id) not in ($1::uuid, $2::uuid)\n       union', '\n       union', '✗ en cadena (0256), la copia de los bloqueos no deja a la que queda bloqueando ni silenciando a su persona', '2b'],
   [F, '\n         and cuenta_que_queda(b.user_id) not in ($1::uuid, $2::uuid)\n     on conflict do nothing', '\n     on conflict do nothing', '✗ en cadena (0256), la copia de los bloqueos no deja a la que queda bloqueando ni silenciando a su persona', '2b'],
   // 30 nov (0264) · primeraRecomendacion que no vuelve a dar la que la fusión devolvió (como antes: cualquier asiento la cierra para siempre).
-  [PU, 'if (ya.dada && !ya.fusion) return 0;', 'if (ya.dada) return 0;', '✗ (4) la primera recomendación devuelta por la fusión vuelve a darse', '4b'],
+  [PU, 'if (ya.dada && !ya.cuenta) return 0;', 'if (ya.dada) return 0;', '✗ (4) la primera recomendación devuelta por la fusión vuelve a darse', '4b'],
+  // (revisión de Fable, M3) la cadena de la primera recomendación solo en la cuenta de ahora (el autor), no en toda la persona
+  [PU, "where e.user_id = any (sus_cuentas(cuenta_que_queda($3::uuid))::uuid[]) and e.ref_kind = $1", "where e.user_id = $3::uuid and e.ref_kind = $1", '✗ (M3) la primera recomendación devuelta en la fusionada vuelve a darse en la cuenta que tiene su cadena', '4b'],
 ];
 // fusion9b contra la base, con la base como antes de la 0240 (se restaura corriendo la 0240, idempotente): [lo que se rompe, el código que se cambia (o null), lo que fusion9b debe decir, su sección (ver arriba)]
 const SUMA_POR_FILA = "create or replace function follows_comunidad() returns trigger language plpgsql as $f$ begin if tg_op in ('UPDATE', 'DELETE') and old.target_kind = 'user' then perform com_perfil_suma(old.follower_user_id, 'following_n', -1); perform com_perfil_suma(old.target_id::uuid, 'followers_n', -1); end if; if tg_op in ('INSERT', 'UPDATE') and new.target_kind = 'user' then perform com_perfil_suma(new.follower_user_id, 'following_n', 1); perform com_perfil_suma(new.target_id::uuid, 'followers_n', 1); end if; return null; end $f$;";
@@ -480,6 +500,11 @@ const casosDeLaBase = [
   [FN('packages/db/migrations/0098_hilo_votos_encuestas.sql', 'com_votar'), null, '✗ (2) después de fusionar, la que queda vota lo que su fusionada ya votó', '4b'],
   [FN('packages/db/migrations/0246_fusion_tercera_revision.sql', 'reviews_utiles'), null, '✗ (2) el «útil» de D12 y H12 a la reseña de un tercero cuenta uno', '2b'],
   [FN(M54, 'com_votos_fusion'), null, '✗ (4) la primera recomendación que abrió un voto de la misma persona se devuelve', '2b'],
+  // (revisión de Fable) M1: pts_restaurar_objetivo como en la 0102 (devuelve todo lo restado al ocultar); M2: com_votar sin el voto callado de la persona, y
+  // com_votes_antes sin dejar que un voto vuelva a contar (como antes)
+  [FN('packages/db/migrations/0102_puntos_rangos_tabla.sql', 'pts_restaurar_objetivo'), null, '✗ (M1) al volver a verse, lo que dejó de valer mientras no se veía no vuelve', '2b'],
+  [FN(M64, 'com_votar').replace('(ya is null and cuenta) or (ya is not null and not cuenta)', '(ya is null and cuenta)'), null, '✗ (M2) el mismo teléfono: tras juntarlas cuenta el voto de D21', '4b'],
+  [FN(M64, 'com_votes_antes').replace('    if not old.counted and new.counted then\n', '    if false then\n'), null, '✗ (M2) el mismo teléfono: tras juntarlas cuenta el voto de D21', '4b'],
 ];
 let bien = 0, total = 0;
 // 29 nov · LAUNCH 9b (herramientas) · Los ~140 casos son de siete guardianes: cada uno tiene UN proceso de run.mjs (`--solo X --servir`) que repite su pasada

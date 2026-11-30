@@ -121,7 +121,8 @@ export async function seguir(userId: string, target: string): Promise<Res<{ sigu
 }
 export async function dejarDeSeguir(userId: string, target: string): Promise<Res<{ sigues: boolean }>> {
   if (!UUID.test(target)) return NO_ESTA();
-  await db().query(`delete from follows where follower_user_id = $1 and target_kind = 'user' and target_id = $2`, [userId, target]);
+  // 30 nov (0264, revisión de Fable M4) · Solo el seguimiento vivo: uno que terminó una fusión de cuentas queda guardado (nada se borra).
+  await db().query(`delete from follows where follower_user_id = $1 and target_kind = 'user' and target_id = $2 and ended_at is null`, [userId, target]);
   return { ok: true, sigues: false };
 }
 

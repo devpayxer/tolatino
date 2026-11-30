@@ -162,7 +162,8 @@ export async function seguirNegocio(userId: string, negocio: string): Promise<{ 
   return tx(async (c) => {
     const b = (await c.query(`select 1 from businesses where id = $1 and status = 'active'`, [negocio])).rowCount;
     if (!b) return { ok: false as const, msg: { es: "Ese negocio no existe.", en: "That business does not exist." } };
-    const d = await c.query(`delete from follows where follower_user_id = $1 and target_kind = 'business' and target_id = $2`, [userId, negocio]);
+    // 30 nov (0264, revisión de Fable M4) · Solo el seguimiento vivo: uno que terminó una fusión de cuentas queda guardado (nada se borra).
+    const d = await c.query(`delete from follows where follower_user_id = $1 and target_kind = 'business' and target_id = $2 and ended_at is null`, [userId, negocio]);
     if (!d.rowCount) await c.query(`insert into follows (follower_user_id, target_kind, target_id) values ($1, 'business', $2)`, [userId, negocio]);
     return { ok: true as const, fol: !d.rowCount };
   });

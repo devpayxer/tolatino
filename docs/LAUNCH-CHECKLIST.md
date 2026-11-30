@@ -4227,6 +4227,21 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       16–24 s: el plan podía leer todos los seguimientos o votos de cada cuenta por cada fila; ahora cada «existe» de los disparadores va por la llave entera,
       una búsqueda por cuenta de la persona. «Útil» de una reseña con 5 000 marcas: 5,8 ms (antes 3,8). `com_votar` sin cuentas juntadas: 1,38 ms por voto
       (antes 1,46). Lo que queda, en «Fusión 0264: lo que queda», abajo.
+      **Revisión de Fable (30 nov, de c973688; hecho encima, en la misma 0264, que solo estaba en la base del encargo):** (M1) `pts_restaurar_objetivo`
+      (redefinida entera): al volver a verse algo oculto o borrado, el asiento de un voto vuelve solo si ese voto sigue ahí, es + y cuenta (la fusión lo pudo
+      dejar sin contar mientras no se veía, sin reverso porque ya estaba restado; o quien votó lo quitó), y la +50 solo con 3 votos + que cuentan. (M2) El
+      mismo teléfono: si D votó (cuenta) y H votó lo mismo desde ese teléfono (callado por la regla del dispositivo), al juntarlas sigue el de D; cuando H
+      quita o cambia el suyo, `com_votar` deja sin contar el de D (sus puntos devueltos) y, al cambiarlo, el de H pide contar: `com_votes_antes` deja que un
+      voto callado vuelva a contar SOLO si hoy contaría al votar (no es lo propio, ninguna otra cuenta de su persona cuenta ahí y nadie de otra persona votó
+      desde su teléfono). Ayuda y REVISION dicen el caso. (M3) `primeraRecomendacion` busca el reverso «fusion» en toda la persona de quien recomendó
+      (`sus_cuentas(cuenta_que_queda(…))`) y vuelve a dar la +50 en la cuenta que tiene la cadena (la recomendación pudo pasar a otra cuenta suya); sin el
+      `join users` (el guardián oficialNoEsPersona la exceptúa por su forma: no es una lista). (M4) dejar de seguir (`vecinos.ts › dejarDeSeguir`,
+      `novedades.ts › seguirNegocio`) borra solo el seguimiento vivo; el guardián lo exige en cada «delete from follows» de la app. (M5) El relleno de la 0264
+      corre dentro de su transacción, con follows y users tomadas hasta el commit: solo vale con la base casi vacía (sandbox; producción vacía hasta 9);
+      con una base grande, una migración aparte por tandas (lo dice su cabecera). (M7) El guardián de las lecturas de follows mira cada aparición (no una
+      por alias en la plantilla) y las funciones de la base (su última definición): con «ended_at is null» en cada aparición o en una lista cerrada con su
+      motivo y su lectura tal cual (hoy `dm_messages_antes`, 0187, y `oferta_precio`, 0178; las definiciones viejas de 0099, 0134 y 0028 ya no corren).
+      fusion9b (M1, M2, M3), al revés (un caso por regla: base y guardián), ayuda (puntos, votar, admin-privacidad, ES/EN).
 - [ ] **→ 9b** · **Fusión 0264: lo que queda (30 nov, Opus; sube sin esto):** (1) **El «útil» de la fusionada en la reseña de un tercero no se puede quitar**:
       si la que queda no la marcó, cuenta la de la fusionada (una por persona) y la persona no la quita desde su cuenta (su marca entra y sale; la de la
       fusionada sigue). Con los votos sí se puede (un voto nuevo deja sin contar el de la fusionada y después se quita). Decidir: que quitar «útil» quite
@@ -4244,6 +4259,13 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       medida de la fusión arriba es con las cifras al día: en una base con las cifras de las tablas viejas (p. ej. una transacción que inserta miles de filas
       sin analyze), la consulta de una vez de `persona_una_vez` puede elegir otro plan (medido así: 15–23 s); `fusion-cuenta` de `scripts/carga` a escala 1
       sigue sin correr (línea «La fusión con lo que se queda, sin medir a escala»).
+      (7) **De la revisión de Fable (M6), sin cambiar:** (a) los candados de los perfiles de los terceros (y los `pts:` de sus autores) se quedan hasta el
+      commit de la fusión: un «seguir» normal que toma los dos perfiles en el orden contrario puede chocar (40P01: Postgres corta uno, nada a medias); (b)
+      carrera con el borrado de la fila que se queda (k = 1): si quien sigue deja de seguir a la que queda justo mientras la fusión termina su seguimiento
+      doble a la fusionada, se queda sin ninguno de los dos; propuesta: que la fusión se reintente sola ante 40P01 y un `analyze` de follows y com_votes antes
+      de una fusión grande (la medida de arriba: con las cifras de las tablas viejas, 15–23 s). (8) **Menor:** una +50 ganada limpia y devuelta: A, B y C
+      votan (+50); B y C quitan su voto (la +50 se queda, como siempre); después votan D y H, que son la misma persona, y se juntan: sin el de D quedan A y H
+      (2) y con él 3, así que se devuelve aunque se ganó con otros tres. Saberlo pediría los votos de cuando se dio (quitar un voto lo borra).
 - [x] **→ 9b** · **Consultas que comparan una llave convertida a texto (sin índice) (29 nov):** `decidirRepUsr`, el borrado de `decidirCambio` y otras
       consultas leían con `<col>::text = $N`: convertir la columna a texto tapa el índice de la llave primaria y Postgres recorre la tabla entera (a 1M
       de filas, cientos de ms por consulta y un candado más largo). _hecho (29 nov, Sonnet):_ 22 comparaciones en 12 archivos pasan a `col = $N::uuid` o

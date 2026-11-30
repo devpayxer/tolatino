@@ -33,14 +33,18 @@
 --       persona_una_vez. lib/puntos.ts la vuelve a dar si después junta 3 votos que sí cuentan (su último asiento es ese reverso).
 --   users_fusionada_una_vez: persona_una_vez corre en la MISMA sentencia que cierra la cuenta (after update of merged_into, de nula a una cuenta), así la
 --   corre también la fusión de la app anterior durante el despliegue, y recalcula ahí las cifras de la Comunidad de cada cuenta de la persona (fusionar ya
---   no las recalcula aparte). Y una vez aquí, para las personas que ya tenían cuentas juntadas (el sandbox).
+--   no las recalcula aparte). Y una vez aquí, para las personas que ya tenían cuentas juntadas (el sandbox; ver «Lo que esperan…»).
+--   Revisión de Fable: (M1) pts_restaurar_objetivo no devuelve, al volver a verse algo oculto, los puntos de un voto que ya no cuenta ni la primera
+--   recomendación sin sus 3 votos; (M2) com_votar y com_votes_antes: el voto de la que queda que no contaba por el mismo teléfono pasa a valer por la persona
+--   cuando lo quita o lo cambia.
 --   Medido (base local de pruebas, una persona con D de 3 000 seguidores y 3 000 seguidos y H con la mitad de cada uno, más 3 000 votos de D y 1 500 de H a lo
 --   mismo y 1 000 «útil»; en una transacción que se deshace, con las cifras de las tablas al día): la fusión de antes ~0,6 s; con la 0264, 2,6–3,8 s (los 4 500
 --   dobles que deja de contar: ~0,3 s los seguimientos, ~1 s los votos con sus disparadores, ~0,5 s sus puntos). Con «= any» por fila en vez de la llave
 --   (follows_fin_antes y com_votes_antes) eran 16–24 s: el plan podía leer todos los seguimientos o votos de cada cuenta por cada fila. «Útil» de una reseña
 --   con 5 000 marcas: 5,8 ms (antes 3,8 ms); votar (com_votar) sin cuentas juntadas: 1,38 ms por voto (antes 1,46 ms).
 -- Lo que esperan las lecturas y las escrituras: el «add column» (dos columnas nulas sin valor por omisión: solo el catálogo) toma ACCESS EXCLUSIVE sobre
--- follows un instante y hasta el commit; el check va «not valid» (no recorre la tabla; se exige a lo que se escribe), dentro de un «do» para ser
+-- follows hasta el commit, y el relleno de abajo corre dentro de esa misma transacción (con follows y users tomadas): solo vale con la base casi vacía (el
+-- sandbox; producción, vacía hasta la fase 9); con una base grande, el relleno va en una migración aparte, por tandas; el check va «not valid» (no recorre la tabla; se exige a lo que se escribe), dentro de un «do» para ser
 -- idempotente; los disparadores nuevos y el de users se crean con su tabla bloqueada un instante; las funciones, un instante cada una. El relleno lee solo
 -- las fusionadas (users_fusionadas_idx) y lo de cada persona por sus índices (follows_pkey, follows_target_idx, com_votes_persona_idx,
 -- review_helpful_user_id_purga_idx): en el sandbox, milisegundos; producción, vacía hasta la fase 9. Con el tope de migracionConTope: si una tabla está
@@ -180,6 +184,34 @@ begin
         end if;
       end loop;
     end if;
+    -- 0264 (revisión de Fable, M2) · Y un voto que no contaba vuelve a contar SOLO si hoy contaría al votar: no es lo propio (la autora no es de su persona),
+    -- ninguna otra cuenta de su persona tiene un voto que cuente en lo mismo y ninguna otra persona votó lo mismo desde su teléfono (la regla del mismo
+    -- dispositivo, con su candado). Lo pide com_votar cuando la persona quita o cambia el voto que no contaba porque contaba el de su otra cuenta (las dos
+    -- votaron desde el mismo teléfono antes de juntarlas). Un voto callado por otra persona del mismo teléfono sigue callado.
+    if not old.counted and new.counted then
+      if old.target_kind = 'post' then
+        select p.author_user_id into autor from com_posts p where p.id = old.target_id;
+      else
+        select c.author_user_id into autor from com_comments c where c.id = old.target_id;
+      end if;
+      rv := cuenta_que_queda(old.user_id);
+      if rv is distinct from cuenta_que_queda(autor) then
+        existe := false;
+        foreach rp in array persona_de(rv) loop
+          continue when rp = old.user_id;
+          if exists (select 1 from com_votes o where o.target_kind = old.target_kind and o.target_id = old.target_id and o.user_id = rp and o.counted) then existe := true; end if;
+        end loop;
+        if not existe and old.device is not null then
+          perform pg_advisory_xact_lock(hashtextextended('com_voto:' || old.target_kind || ':' || old.target_id || ':' || old.device::text, 0));
+          existe := exists (select 1 from com_votes o where cuenta_que_queda(o.user_id) <> rv
+                              and o.target_kind = old.target_kind and o.target_id = old.target_id and o.device = old.device and o.user_id <> old.user_id);
+        end if;
+        if not existe then
+          new.updated_at := now();
+          return new;
+        end if;
+      end if;
+    end if;
     new.counted := old.counted;  -- cambiar de signo no cambia si cuenta
     new.updated_at := now();
     return new;
@@ -229,6 +261,36 @@ begin
   return t;
 end $$;
 
+-- (4) Revisión de Fable (M1) · Volver a verse (apelación levantada, el equipo lo restaura, «Deshacer» del borrado) devuelve lo que se restó al ocultar o borrar
+-- (0102), pero ya no lo que dejó de valer mientras no se veía: el asiento de un voto vuelve solo si ese voto sigue ahí, es + y cuenta (la fusión lo pudo dejar
+-- sin contar —su reverso no se hizo: el asiento ya estaba en negativo— o quien votó lo quitó o lo cambió); y la primera recomendación (+50), solo si junta
+-- 3 votos + que cuentan (sin los de cuentas que comparten dispositivo con quien recomendó, como primeraRecomendacion). Lo demás, igual que la 0102.
+create or replace function pts_restaurar_objetivo(tk text, tid text) returns integer language plpgsql as $$
+declare e points_entries; t int := 0; tz text; prev text; autor uuid; n integer;
+begin
+  for e in select distinct on (user_id, rule_key, ref_kind, ref_id) * from points_entries where target_kind = tk and target_id = tid order by user_id, rule_key, ref_kind, ref_id, id desc loop
+    if e.delta < 0 and e.motive = 'reverso' and e.reason in ('oculto', 'borrado') then
+      if e.ref_kind = 'com_vote' then
+        continue when not exists (select 1 from com_votes v where v.target_kind = split_part(e.ref_id, ':', 1) and v.target_id = split_part(e.ref_id, ':', 2)::bigint
+                                    and v.user_id = split_part(e.ref_id, ':', 3)::uuid and v.v = 1 and v.counted);
+      elsif e.rule_key = 'primera_rec' then
+        if tk = 'com_post' then select p.author_user_id into autor from com_posts p where p.id = tid::bigint; else select c.author_user_id into autor from com_comments c where c.id = tid::bigint; end if;
+        select count(*)::integer into n from com_votes v where v.target_kind = case tk when 'com_post' then 'post' else 'comment' end and v.target_id = tid::bigint
+           and v.v = 1 and v.counted and not pts_mismo_dispositivo(v.user_id, autor, v.device);
+        continue when n < 3;
+      end if;
+      perform pg_advisory_xact_lock(hashtextextended('pts:' || e.user_id::text, 0));
+      select coalesce(c.timezone, 'America/New_York') into tz from cities c where c.id = e.city_id;
+      prev := pts_entrar();
+      insert into points_entries (user_id, city_id, delta, rule_key, motive, ref_kind, ref_id, target_kind, target_id, tab, month_key, reverses_id, reason, local_day)
+        values (e.user_id, e.city_id, -e.delta, e.rule_key, 'restaurado', e.ref_kind, e.ref_id, e.target_kind, e.target_id, e.tab, e.month_key, e.id, 'restaurado', (now() at time zone coalesce(tz, 'America/New_York'))::date);
+      perform pts_salir(prev);
+      t := t - e.delta;
+    end if;
+  end loop;
+  return t;
+end $$;
+
 -- (4) com_votos_fusion y com_votos_fusion_vuelta: lo de la 0254 igual (toda la persona, en cadena; los puntos de cada voto una vez en la cuenta que los
 -- recibió) y, al final, la primera recomendación que abrieron esos votos. «p» suma lo devuelto de los votos y de la primera recomendación.
 create or replace function com_votos_fusion(de uuid, a uuid) returns table (n integer, p integer) language plpgsql as $$
@@ -273,25 +335,26 @@ begin
   return query select nn, pp;
 end $$;
 
--- (2c) El toque de voto (0098): lo mismo, y un voto NUEVO que cuenta deja sin contar el de las otras cuentas de la misma persona en lo mismo (la cuenta en
--- que terminó y sus fusionadas, en cadena; por la llave de com_votes), con los puntos que dieron revertidos en la persona del autor (la referencia de
--- puntosDelVoto). Una cuenta sin otras cuentas juntadas no lee nada más que su índice de fusionadas (vacío).
+-- (2c) El toque de voto (0098): lo mismo, y lo que la persona hace con su voto vale por la persona. Un voto NUEVO que cuenta deja sin contar el de las otras
+-- cuentas de la misma persona en lo mismo (la cuenta en que terminó y sus fusionadas, en cadena; por la llave de com_votes), con los puntos que dieron
+-- revertidos en la persona del autor (la referencia de puntosDelVoto). Revisión de Fable (M2) · Y si su voto NO contaba porque contaba el de otra cuenta suya
+-- (las dos votaron desde el mismo teléfono antes de juntarlas: la regla del dispositivo calló el segundo) y lo quita o lo cambia, el de la otra cuenta deja
+-- de contar igual (sus puntos devueltos): al quitarlo, la persona ya no tiene voto ahí; al cambiarlo, el suyo pasa a contar si hoy contaría al votar
+-- (com_votes_antes lo decide). Una cuenta sin otras cuentas juntadas no lee nada más que su índice de fusionadas (vacío).
 create or replace function com_votar(k text, t bigint, u uuid, v smallint, dev uuid) returns smallint language plpgsql as $$
-declare ya smallint; otras uuid[]; autor uuid; qu uuid[]; qv smallint[]; z record;
+declare ya smallint; cuenta boolean; otras uuid[]; autor uuid; qu uuid[]; qv smallint[]; z record;
 begin
   if k not in ('post', 'comment') or v not in (-1, 1) then raise exception 'voto no válido'; end if;
   perform pg_advisory_xact_lock(hashtextextended('com_toque:' || k || ':' || t || ':' || u::text, 0));
-  select x.v into ya from com_votes x where x.target_kind = k and x.target_id = t and x.user_id = u;
-  if ya = v then
-    delete from com_votes where target_kind = k and target_id = t and user_id = u;
-    return 0;
-  elsif ya is not null then
-    update com_votes set v = com_votar.v where target_kind = k and target_id = t and user_id = u;
-  else
+  select x.v, x.counted into ya, cuenta from com_votes x where x.target_kind = k and x.target_id = t and x.user_id = u;
+  if ya is null then
     insert into com_votes (target_kind, target_id, user_id, v, device) values (k, t, u, v, dev);
-    -- 0264 · Un voto por persona.
+    select x.counted into cuenta from com_votes x where x.target_kind = k and x.target_id = t and x.user_id = u;
+  end if;
+  -- 0264 · Un voto por persona: el nuevo que cuenta, o el que no contaba y la persona quita o cambia.
+  if (ya is null and cuenta) or (ya is not null and not cuenta) then
     otras := array(select x from unnest(persona_de(u)) x where x <> u);
-    if cardinality(otras) > 0 and (select x.counted from com_votes x where x.target_kind = k and x.target_id = t and x.user_id = u) then
+    if cardinality(otras) > 0 then
       with q as (update com_votes o set counted = false where o.target_kind = k and o.target_id = t and o.user_id = any (otras) and o.counted returning o.user_id, o.v)
         select array_agg(q.user_id), array_agg(q.v) into qu, qv from q;
       if qu is not null then
@@ -301,6 +364,13 @@ begin
         end loop;
       end if;
     end if;
+  end if;
+  if ya = v then
+    delete from com_votes where target_kind = k and target_id = t and user_id = u;
+    return 0;
+  elsif ya is not null then
+    -- Revisión de Fable (M2) · Si el de su otra cuenta dejó de contar aquí, el suyo pide contar (com_votes_antes solo lo deja si hoy contaría al votar).
+    update com_votes set v = com_votar.v, counted = counted or (qu is not null) where target_kind = k and target_id = t and user_id = u;
   end if;
   return v;
 end $$;
@@ -405,7 +475,9 @@ drop trigger if exists users_fusionada_una_vez on users;
 create trigger users_fusionada_una_vez after update of merged_into on users for each row
   when (old.merged_into is null and new.merged_into is not null) execute function users_fusionada_una_vez();
 
--- Las personas que ya tenían cuentas juntadas (solo el sandbox): una vez, por users_fusionadas_idx.
+-- Las personas que ya tenían cuentas juntadas (solo el sandbox): una vez, por users_fusionadas_idx. Revisión de Fable (M5) · Corre DENTRO de la transacción
+-- de la migración, con follows y users tomadas (el «add column» y los disparadores) hasta el commit: vale porque la base donde corre está casi vacía (el
+-- sandbox; producción, vacía hasta la fase 9). En una base grande con muchas personas juntadas, el relleno va en una migración aparte, por tandas.
 do $$
 declare z uuid;
 begin
