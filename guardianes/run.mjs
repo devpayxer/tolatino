@@ -14224,7 +14224,12 @@ const guardianes = {
      el «in (select …)», el plan recorría photo_reviews entera hacia atrás por la llave: 524 200 veredictos, 153 ms para una foto sin veredictos); lo del
      contenido UNA vez, materializado, por sha256 (sin «order by id desc limit 1» ni «exists» sobre photo_reviews: con un contenido que mucha gente sube,
      la llave hacia atrás o la tabla entera, 208 ms); la fila reportada por su llave. Sus índices: photo_reviews (media_id, id), (sha256, id), y
-     media_deletions (url). */
+     media_deletions (url).
+     30 nov (0261, LAUNCH 9b «Fotos: la lectura por contenido de `bloqueo` sin tope») · Lo del contenido lee SOLO lo que bloqueo usa (PRED_BLOQUEO: de
+     una persona, todo; de las capas 1, 2 y 3, sus rechazos y sus «ocultar»), con ese predicado en la CTE (exacto, tras sus dos condiciones de siempre)
+     y el índice parcial photo_reviews (sha256, id) con el MISMO predicado (sin él el plan no lo puede usar). Los «publicar» de los modelos (uno por
+     subida de un contenido aprobado) y lo de la memoria (uno por cada vez que se vuelve a subir uno rechazado) ya no se leen: con 1 M de cada uno,
+     cifras en la 0261. */
   purgaYFusionConIndice() {
     const G = "purgaYFusionConIndice", P = "apps/web/lib/datos/purgar.ts", F = "apps/web/lib/datos/fusionar.ts", DM = "packages/db/migrations", MJ = "packages/db/mapa-de-datos.json";
     for (const f of [P, F]) if (!existsSync(f)) return falla(G, f, 0, "falta la purga o la fusión de cuentas");
@@ -14259,7 +14264,12 @@ const guardianes = {
     if (!bqi.includes("where media_id = any($1::uuid[] || array(select d.media_id from media_deletions d where d.url = $3 and d.media_id is not null))")
       || !/`with v as materialized \(\s*select id, media_id, capa, decision from photo_reviews\s+where sha256 = any\(\$2::text\[\]\)/.test(bqi)
       || (bqs.match(/\bsha256\b/g) ?? []).length !== 1 || (bqs.match(/\bfrom photo_reviews\b/g) ?? []).length !== 2 || !/from media m where m\.id = v\.media_id\)/.test(bqs))
-      falla(G, FRC, 0, "bloqueo lee lo propio con «media_id = any ($1 || array(select … from media_deletions …))» (photo_reviews_foto_idx) y lo del contenido UNA vez, materializado, por sha256 (photo_reviews_contenido_idx): sin «order by id desc limit 1» ni «exists» sobre photo_reviews por sha256, que con un contenido que mucha gente sube recorren la tabla; la fila reportada, por su llave");
+      falla(G, FRC, 0, "bloqueo lee lo propio con «media_id = any ($1 || array(select … from media_deletions …))» (photo_reviews_foto_idx) y lo del contenido UNA vez, materializado, por sha256 (photo_reviews_bloqueo_idx, 0261): sin «order by id desc limit 1» ni «exists» sobre photo_reviews por sha256, que con un contenido que mucha gente sube recorren la tabla; la fila reportada, por su llave");
+    // 30 nov (0261) · Lo del contenido, SOLO lo que bloqueo usa: su «where» entero, palabra por palabra (sus dos condiciones de siempre y PRED_BLOQUEO).
+    const PRED_BLOQUEO = "capa = 'persona' or (capa in ('c1', 'c2', 'c3') and decision in ('rechazar', 'ocultar'))";
+    const cteW = (/`with v as materialized \(\s*select id, media_id, capa, decision from photo_reviews\s+where ([\s\S]*?)\)\n\s*select \(select decision from photo_reviews\b/.exec(bqs) ?? [])[1]?.replace(/\s+/g, " ").trim();
+    if (cteW !== `sha256 = any($2::text[]) and capa in ('persona', 'c1', 'c2', 'c3') and decision in ('publicar', 'rechazar', 'ocultar') and (${PRED_BLOQUEO})`)
+      falla(G, FRC, 0, `bloqueo lee del contenido SOLO lo que usa: la CTE con «and (${PRED_BLOQUEO})» tras sus dos condiciones (y nada más), que es el predicado de photo_reviews_bloqueo_idx (0261): sin él lee todos los «publicar» de los modelos (uno por subida de un contenido aprobado: 1 M de veredictos); con otro, el plan no usa el índice o cambia lo que decide${cteW ? ` (hoy: «${cteW.slice(0, 160)}»)` : ""}`);
 
     for (const [que, t, re] of [["las traducciones", pc, /t\.target_kind = 'com_post' and t\.target_id = any \(array\(select p\.id from com_posts p where p\.author_user_id = \$1::uuid\)\)/],
       ["las fotos de sus publicaciones", pc, /owner_kind = 'com_post' and owner_id = any \(array\(select p\.id::text from com_posts p where p\.author_user_id = \$1::uuid\)\)/],
@@ -14280,6 +14290,8 @@ const guardianes = {
       || !prx.some((i) => i.metodo === "btree" && i.cols[0] === "sha256" && i.cols[1] === "id" && (i.pred === null || i.pred === "sha256 is not null"))
       || !(idx.get("media_deletions") ?? []).some((i) => i.metodo === "btree" && i.pred === null && i.cols[0] === "url"))
       falla(G, DM, 0, "photo_reviews (media_id, id) y (sha256, id), y media_deletions (url): lo decidido de una foto (bloqueo) los lee al restaurar y al sacar una copia de revisión");
+    if (!prx.some((i) => i.metodo === "btree" && i.cols.length === 2 && i.cols[0] === "sha256" && i.cols[1] === "id" && i.pred === PRED_BLOQUEO))
+      falla(G, DM, 0, `photo_reviews: ningún índice btree (sha256, id) «where ${PRED_BLOQUEO}» (0261): lo del contenido de bloqueo lo lee por ese índice parcial; sin él (u otro predicado, que la CTE no implica) recorre todos los veredictos de ese contenido`);
     if (!usa("purge_runs", "user_id", (i) => i.pred === null)) falla(G, DM, 0, "purge_runs: ningún índice btree por user_id sin «where» (el de «where ok» no sirve): el barrido de la purga y Usuarios 360° recorren las corridas por la fecha");
     if (!usa("compa_drafts", "conversation_id")) falla(G, DM, 0, "compa_drafts: ningún índice por conversation_id: compa_purgar_conversaciones (la purga de una cuenta) recorre los borradores");
     if (!(idx.get("ugc_translations") ?? []).some((i) => i.metodo === "btree" && i.pred === null && i.cols[0] === "target_kind" && i.cols[1] === "target_id")) falla(G, DM, 0, "ugc_translations: ningún índice por (target_kind, target_id) sin «where»: la purga recorre las traducciones");
@@ -15487,7 +15499,7 @@ const guardianes = {
     const iPr = bq.indexOf('if (rechazada(r.propia)) return "propia";'), iPe = bq.indexOf('if (r.persona !== null) { if (rechazada(r.persona)) return "persona"; }'),
       iMo = bq.indexOf('else if (r.modelo) return "modelo";'), iC3 = bq.indexOf('return r.c3 ? "c3" : null;');
     if (!bq || !c.includes('type Bloqueo = "propia" | "persona" | "modelo" | "c3";')
-      || !bq.includes("where sha256 = any($2::text[]) and capa in ('persona', 'c1', 'c2', 'c3') and decision in ('publicar', 'rechazar', 'ocultar'))")
+      || !bq.includes("where sha256 = any($2::text[]) and capa in ('persona', 'c1', 'c2', 'c3') and decision in ('publicar', 'rechazar', 'ocultar')\n")
       || !bq.includes("where media_id = any($1::uuid[] || array(select d.media_id from media_deletions d where d.url = $3 and d.media_id is not null))")
       || !bq.includes("and decision in ('publicar', 'rechazar', 'ocultar') order by id desc limit 1) as propia,")
       || !bq.includes("(select decision from v where capa = 'persona' order by id desc limit 1) as persona,")

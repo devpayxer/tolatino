@@ -34,6 +34,10 @@
 //   K · Negocios 360° › Restaurar foto, la acción de verdad en el navegador (servidor de la corrida, 1360): una quitada sin su archivo no vuelve y lo dice
 //       («La foto ya no está en el almacén…»); una con el contenido que una persona rechazó, tampoco («Ese contenido fue rechazado u ocultado…»); con su
 //       archivo, vuelve.
+//   O · (0261, LAUNCH 9b «Fotos: la lectura por contenido de `bloqueo` sin tope») bloqueo lee del contenido solo lo que usa: los bordes de ese predicado
+//       con 300 «publicar» de la capa 1 después de lo que decide (lo de una persona, también su «publicar», manda; un rechazo de un modelo vale sin
+//       persona; la memoria, la capa 4 y «retener» no cuentan; lo oculto ahora por la capa 3, tampoco vuelve) y, en la base servida, la CTE lee las 2
+//       filas que cuentan (no 302) por photo_reviews_bloqueo_idx.
 // Uso: node pruebas/e2e/revcopia9b.cjs (DATABASE_URL y la llave de Garage de $PRUEBAS_SECRETOS, como las demás; el servidor de la corrida solo para K).
 // Guardián copiaRevisionBajoCandado; al revés: alrevesCopiaRevision.
 const ENT = require('../lib/entorno.cjs');
@@ -403,6 +407,64 @@ const dice = (e) => `fila ${e.fila.status}${e.fila.rev_llave ? ' con su copia pr
           `N2: el porqué de «rechazada», en español y en inglés (${TR ? `«${TR('rechazada', ES)}» / «${TR('rechazada', EN)}»` : 'sin textoVuelta'})`);
         ok(!!TR && TR('en_revision', ES) === 'Esa foto está en revisión: inténtalo cuando se decida.' && TR('en_revision', EN) === 'That photo is under review: try again once it is decided.',
           `N3: el porqué de «en_revision», en español y en inglés (${TR ? `«${TR('en_revision', ES)}» / «${TR('en_revision', EN)}»` : 'sin textoVuelta'})`);
+
+        // ── O ── (0261, LAUNCH 9b «Fotos: la lectura por contenido de `bloqueo` sin tope») bloqueo lee del contenido SOLO lo que usa (de una persona,
+        // todo; de las capas 1, 2 y 3, sus rechazos y sus «ocultar») por photo_reviews_bloqueo_idx. Los bordes de ese predicado, cada uno con 300
+        // «publicar» de la capa 1 (otras cuentas que suben lo mismo) DESPUÉS de lo que decide, y lo que no cuenta (la memoria, la capa 4, «retener»).
+        console.log('O · Lo del contenido, solo lo que cuenta (0261): los «publicar» de los modelos, la memoria y «retener» no cambian lo que se decide');
+        /** Un contenido con sus veredictos (en orden; ['c3oculta']: otra foto con ese contenido, oculta AHORA por la capa 3, con su «ocultar») y una foto
+         *  de un negocio con ese contenido quitada por el equipo, con su maestra. Los veredictos van a otra foto de otra cuenta (no a la que se restaura). */
+        const contenido = async (pasos) => {
+          const datos = await jpg(crypto.randomInt(1, 1e9)), s = sha(datos), otra = crypto.randomUUID(); creadas.push(otra);
+          await q(`insert into media (id, owner_kind, owner_id, url, w, h, uploaded_by, status, bytes, sha256, removed_reason, removed_at) values ($1, 'user', $2::text, $3, 400, 300, $2::uuid, 'removed', $4, $5, 'owner', now())`,
+            [otra, U1, `/medios/n/${otra}.jpg`, datos.length, s]);
+          for (const [capa, decision, n = 1] of pasos) {
+            let en = otra;
+            if (capa === 'c3oculta') {
+              en = crypto.randomUUID(); creadas.push(en);
+              await q(`insert into media (id, owner_kind, owner_id, url, w, h, uploaded_by, status, bytes, sha256, rev_at, rev_capa, rev_motivo, rev_llave) values ($1, 'user', $2::text, $3, 400, 300, $2::uuid, 'review', $4, $5, now(), 'c3', 'reportes', $6)`,
+                [en, U1, `/medios/n/${en}.jpg`, datos.length, s, `privado/rev/${en}.jpg`]);
+            }
+            await q(`insert into photo_reviews (media_id, sha256, uploader_id, capa, decision, staff_id) select $1::uuid, $2::text, $3::uuid, $4::text, $5::text, case when $4::text = 'persona' then $6::uuid end from generate_series(1, $7::int)`,
+              [en, s, U1, capa === 'c3oculta' ? 'c3' : capa, capa === 'c3oculta' ? 'ocultar' : decision, STAFF, n]);
+          }
+          const D = crypto.randomUUID(); creadas.push(D); llaves.add(`n/${D}.jpg`);
+          await MR.guardarObjeto(`n/${D}.jpg`, datos, 'image/jpeg');
+          await q(`insert into media (id, owner_kind, owner_id, url, w, h, uploaded_by, status, bytes, sha256, removed_reason, removed_at) values ($1, 'business', 'sabor-dominicano', $2, 400, 300, $3::uuid, 'removed', $4, $5, 'admin', now())`,
+            [D, `/medios/n/${D}.jpg`, U1, datos.length, s]);
+          return { D, s };
+        };
+        const O = [
+          ['O1: la capa 1 lo rechazó, una persona lo aprobó después y 300 subidas más lo publicaron: vuelve (lo de la persona manda; su «publicar» cuenta aunque sea viejo)',
+            [['c1', 'rechazar'], ['persona', 'publicar'], ['c1', 'publicar', 300]], 'lista'],
+          ['O2: una persona lo rechazó y después 300 «publicar» de la capa 1 y 100 de la memoria: no vuelve',
+            [['persona', 'rechazar'], ['c1', 'publicar', 300], ['memoria', 'publicar', 100]], 'rechazada'],
+          ['O3: sin persona, un rechazo de la capa 1 y 300 «publicar» después: no vuelve (un rechazo de un modelo vale aunque sea viejo)',
+            [['c1', 'rechazar'], ['c1', 'publicar', 300]], 'rechazada'],
+          ['O4: sin persona ni rechazo de la capa 1 o 2, solo 100 «rechazar» de la memoria, 100 «publicar» de la capa 4, 50 «retener» y 300 «publicar»: vuelve (eso no miró la foto)',
+            [['memoria', 'rechazar', 100], ['c4', 'publicar', 100], ['c1', 'retener', 50], ['c2', 'retener', 50], ['c1', 'publicar', 300]], 'lista'],
+          ['O5: una persona lo aprobó, otra foto con ese contenido está oculta AHORA por la capa 3 y después 300 «publicar»: no vuelve todavía',
+            [['persona', 'publicar'], ['c3oculta'], ['c1', 'publicar', 300]], 'en_revision'],
+        ];
+        let o1 = null;
+        for (const [que, pasos, espera] of O) {
+          const x = await contenido(pasos); o1 ??= x;
+          const v = await vuelta(x.D);
+          ok(v === espera && (await estadoDe(x.D)) === (espera === 'lista' ? 'visible' : 'removed'), `${que} («${v}»)`);
+        }
+        // Y en la base servida, lo de verdad: la CTE de bloqueo lee las 2 filas que cuentan de O1 (no sus 302) por photo_reviews_bloqueo_idx, el índice
+        // parcial de la 0261 (con su mismo predicado: si no, el plan no puede usarlo). Sin recorrer la tabla (enable_seqscan off: la de pruebas es chica).
+        const SQLB = fs.readFileSync(path.join(ENT.RAIZ, COPIA), 'utf8').match(/\nconst bloqueo = async [\s\S]*?\n\};/)[0].match(/`([^`]*)`/)[1];
+        const cx = await P1.D.db().connect();
+        let cte = null;
+        try {
+          await cx.query('begin'); await cx.query('set local enable_seqscan = off');
+          const pl = (await cx.query(`explain (analyze, format json) ${SQLB}`, [[o1.D], [o1.s], `/medios/n/${o1.D}.jpg`])).rows[0]['QUERY PLAN'][0].Plan;
+          const busca = (n) => { if (n['Subplan Name'] === 'CTE v') cte = n; (n.Plans ?? []).forEach(busca); }; busca(pl);
+        } finally { await cx.query('rollback').catch(() => undefined); cx.release(); }
+        const idx = []; const junta = (n) => { if (n['Index Name']) idx.push(n['Index Name']); (n.Plans ?? []).forEach(junta); }; if (cte) junta(cte);
+        ok(!!cte && cte['Actual Rows'] === 2 && idx.length === 1 && idx[0] === 'photo_reviews_bloqueo_idx',
+          `O: la CTE de bloqueo lee solo lo que cuenta, por photo_reviews_bloqueo_idx (${cte ? `${cte['Actual Rows']} filas de 302 por ${idx.join(', ') || 'ningún índice'}` : 'sin la CTE en el plan'})`);
       }
     }
 

@@ -67,15 +67,19 @@ const filasDeLaFoto = async (c: Q, uuid: string): Promise<FilaFoto[]> => (await 
      «publicar» con el id de la copia) la dejaba bloqueando para siempre. No es definitivo.
    Cómo lee (cuarta revisión de Fable, de 86d197b, 1; medido con EXPLAIN en LAUNCH): lo propio con «= any (ids || array(select …))» por
    photo_reviews_foto_idx (un «in (select …)» dentro de un «or» es un subplan y no entra en el índice: el plan recorría photo_reviews entera hacia atrás
-   por la llave); lo del contenido UNA vez (v, materializada) por photo_reviews_contenido_idx, sin «order by id desc limit 1» sobre photo_reviews (con un
+   por la llave); lo del contenido UNA vez (v, materializada) por su sha256, sin «order by id desc limit 1» sobre photo_reviews (con un
    contenido que mucha gente sube, el plan elegía la llave hacia atrás o la tabla entera y, sin veredicto de persona, la recorría completa); la fila
-   reportada por su llave primaria. Guardián purgaYFusionConIndice. */
+   reportada por su llave primaria. 30 nov (0261, LAUNCH 9b «Fotos: la lectura por contenido de `bloqueo` sin tope») · Y de ese contenido SOLO lo que se
+   usa: de una persona, todo; de las capas 1, 2 y 3, sus rechazos y sus «ocultar» (el último «and (…)» de v, el predicado de photo_reviews_bloqueo_idx,
+   por donde lee). Los «publicar» de los modelos (uno por subida de un contenido aprobado: con 1 M, 1,0–1,6 s → 0,09 ms) y lo de la memoria (uno por
+   cada vez que se vuelve a subir uno rechazado) no le sirven a ninguna de las tres partes: el resultado es el mismo. Guardián purgaYFusionConIndice. */
 type Bloqueo = "propia" | "persona" | "modelo" | "c3";
 const bloqueo = async (c: Q, uuid: string, filas: FilaFoto[], otroSha: string | null = null): Promise<Bloqueo | null> => {
   const r = (await c.query<{ propia: string | null; persona: string | null; modelo: boolean; c3: boolean }>(
     `with v as materialized (
        select id, media_id, capa, decision from photo_reviews
-        where sha256 = any($2::text[]) and capa in ('persona', 'c1', 'c2', 'c3') and decision in ('publicar', 'rechazar', 'ocultar'))
+        where sha256 = any($2::text[]) and capa in ('persona', 'c1', 'c2', 'c3') and decision in ('publicar', 'rechazar', 'ocultar')
+          and (capa = 'persona' or (capa in ('c1', 'c2', 'c3') and decision in ('rechazar', 'ocultar'))))
      select (select decision from photo_reviews
               where media_id = any($1::uuid[] || array(select d.media_id from media_deletions d where d.url = $3 and d.media_id is not null))
                 and decision in ('publicar', 'rechazar', 'ocultar') order by id desc limit 1) as propia,
