@@ -540,6 +540,11 @@ export function porMigracion({ archivos = [], catalogo = [], buscar = () => [], 
       let antes = null;
       try { antes = migr.antes(x, f) ?? null; } catch { antes = null; }
       if (antes) for (const r of hallar(antes)) { const t = porArchivo.get(r); if (t) out.push({ prueba: t, por: `nombra ${antes.split("/").pop()}, la última definición de ${x} antes de ${f.split("/").pop()}` }); }
+      // 30 nov · y las DEMÁS definiciones anteriores (la 0138 y la 0183 definían featured_reglas antes de la 0260): una prueba que muta una definición más vieja
+      // que la inmediata también deja de cazar. Solo las pruebas que nombran ese archivo; la función ya viene de esta migración (sin «tocados» masivos).
+      let todas = [];
+      try { todas = migr.todas?.(x, f) ?? []; } catch { todas = []; }
+      for (const a of todas) if (a !== antes) for (const r of hallar(a)) { const t = porArchivo.get(r); if (t) out.push({ prueba: t, por: `nombra ${a.split("/").pop()}, una definición anterior de ${x} (la redefine ${f.split("/").pop()})` }); }
     }
   }
   return out;
@@ -1197,15 +1202,16 @@ const buscarEn = (cabeza) => (aguja) => {
   try { return git("grep", "-l", "-F", "-e", aguja, cabeza, "--", "pruebas/e2e", "pruebas/alreves").split("\n").filter(Boolean).map((l) => l.slice(cabeza.length + 1)); }
   catch { return []; }
 };
-/** 29 nov · Lo que porMigracion lee de git: el texto de la migración en la cabeza y el archivo de la última definición de una función ANTES de ella. */
-const migrEn = (cabeza) => ({
-  texto: (f) => git("show", `${cabeza}:${f}`),
-  antes: (x, f) => {
+/** 29 nov · Lo que porMigracion lee de git: el texto de la migración en la cabeza y el archivo de la última definición de una función ANTES de ella
+    (antes) y, desde el 30 nov, todas las anteriores (todas). */
+const migrEn = (cabeza) => {
+  const defs = (x, f) => {
     let l = [];
     try { l = git("grep", "-l", "-i", "-E", `create +(or +replace +)?function +("?[a-z_0-9]+"?\\.)?"?${x}"? *\\(`, cabeza, "--", "packages/db/migrations").split("\n").filter(Boolean).map((z) => z.slice(cabeza.length + 1)); } catch { l = []; }
-    return l.filter((z) => RE_MIGRACION.test(z) && z < f).sort().pop() ?? null;
-  },
-});
+    return l.filter((z) => RE_MIGRACION.test(z) && z < f).sort();
+  };
+  return { texto: (f) => git("show", `${cabeza}:${f}`), antes: (x, f) => defs(x, f).pop() ?? null, todas: (x, f) => defs(x, f) };
+};
 // Los nombres, con el MISMO código que usa el CI en «cambios»: pruebas/correr.mjs --comprobar (sale con 2 si uno no existe).
 const validarConCorredor = (nombres) => {
   const p = spawnSync(process.execPath, [join(RAIZ, "pruebas/correr.mjs"), "--comprobar", ...nombres], { cwd: RAIZ, encoding: "utf8", timeout: 60_000 });
@@ -3028,6 +3034,13 @@ async function casos() {
       ok(dM.pruebas.map((t) => t.nombre).sort().join() === "alreves5b,alreves9z" && dM.pruebas.find((t) => t.nombre === "alreves5b").por.some((x) => /nombra la función com_votes_antes, que redefine 0246_x\.sql/.test(x)) && dM.pruebas.find((t) => t.nombre === "alreves9z").por.some((x) => /nombra 0244_votos\.sql, la última definición de com_votes_antes antes de 0246_x\.sql/.test(x)), "migración: una nueva que redefine com_votes_antes elige alreves5b (nombra la función) y la que nombra su última definición anterior, cada una con su motivo; no la de punta a punta");
       ok(sM.map((t) => t.nombre).sort().join() === "alreves5b,alreves9z" && !dirigida({ archivos: [M46], catalogo: catM, buscar: busM }).pruebas.length && !dirigida({ archivos: ["apps/web/lib/x.ts"], catalogo: catM, buscar: busM, migr: migrM }).pruebas.length, "migración: la parte directa (antes de lanzar) también las elige; sin migración (o sin migr) no elige nada");
     }
+      // 30 nov · y las definiciones anteriores que NO son la inmediata (featured_reglas: 0138, 0183 y la 0260 que la redefine; una prueba que nombra la 0138).
+      { const M60 = "packages/db/migrations/0260_y.sql", M38 = "packages/db/migrations/0138_a.sql", M83 = "packages/db/migrations/0183_b.sql";
+        const catT = catalogoDe(["pruebas/alreves/alreves9a.cjs", "pruebas/alreves/alreves9b.cjs", "pruebas/alreves/alreves9c.cjs"]);
+        const busT = (a) => ({ [M38]: ["pruebas/alreves/alreves9a.cjs"], [M83]: ["pruebas/alreves/alreves9b.cjs"] })[a] ?? [];
+        const mT = (todas) => ({ texto: (f) => (f === M60 ? "create or replace function featured_reglas() returns trigger as $$ $$;" : ""), antes: (x, f) => (x === "featured_reglas" && f === M60 ? M83 : null), ...(todas ? { todas: (x, f) => (x === "featured_reglas" && f === M60 ? [M38, M83] : []) } : {}) });
+        const nT = (m) => dirigida({ archivos: [M60], catalogo: catT, buscar: busT, migr: m }).pruebas.map((t) => t.nombre).join();
+        ok(nT(mT(true)) === "alreves9a,alreves9b" && nT(mT(false)) === "alreves9b" && !dirigida({ archivos: ["packages/db/migrations/0260_z.sql"], catalogo: catT, buscar: busT, migr: mT(true) }).pruebas.length, "migración: también elige las pruebas que nombran una definición anterior que NO es la inmediata (0138 además de la 0183); sin «todas» solo la inmediata; una migración que no redefine nada no elige ninguna"); }
     // --vigilar.
     const sh = s(10), RV = (id, y = {}) => ({ id, path: ".github/workflows/ci.yml", head_branch: "main", head_sha: sh, status: "completed", conclusion: "success", run_attempt: 1, repository: { full_name: REP }, ...y, event: y.event ?? "push" });
     ok(elegirCorridaDeMain([RV(9, { head_sha: s(11) }), RV(10, { event: "workflow_dispatch" }), RV(7), RV(8)], sh, REP)?.id === 8 && elegirCorridaDeMain([RV(5, { head_branch: "pruebas" }), RV(6, { path: ".github/workflows/otro.yml" })], sh, REP) === null, "--vigilar: la corrida de ci.yml del push a main de ESE commit (la más nueva); otra rama, otro evento u otro flujo no");

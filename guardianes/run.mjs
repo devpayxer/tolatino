@@ -21689,9 +21689,9 @@ const guardianes = {
     // archivo de su última definición anterior (la 0246 redefinió com_votes_antes y alreves5b, que inyectaba su defecto en la 0244, no salió elegida).
     // Lo que se teme: que la regla deje de estar en la dirigida o en la parte directa (antes de lanzar), o que pierda una de sus dos mitades.
     const pm = /export function porMigracion\([\s\S]*?\n\}/.exec(s)?.[0] ?? "", ddg = /export function dirigida\([\s\S]*?\n\}/.exec(s)?.[0] ?? "", sdr = /export function seleccionDirecta\([\s\S]*?\n\}/.exec(s)?.[0] ?? "";
-    if (!pm.includes("migr.antes(x, f)") || !pm.includes("hallar(x)") || !pm.includes("if (antes) for (const r of hallar(antes))") || !pm.includes("for (const r of hallar(x))") || !pm.includes("RE_MIGRACION.test(x)") || !ddg.includes("porMigracion({ archivos, catalogo, buscar, migr })") || !sdr.includes("porMigracion({ archivos, catalogo, buscar, migr })")
+    if (!pm.includes("migr.antes(x, f)") || !pm.includes("hallar(x)") || !pm.includes("if (antes) for (const r of hallar(antes))") || !pm.includes("for (const r of hallar(x))") || !pm.includes("migr.todas?.(x, f)") || !pm.includes("for (const a of todas) if (a !== antes) for (const r of hallar(a))") || !s.includes("todas: (x, f) => defs(x, f)") || !pm.includes("RE_MIGRACION.test(x)") || !ddg.includes("porMigracion({ archivos, catalogo, buscar, migr })") || !sdr.includes("porMigracion({ archivos, catalogo, buscar, migr })")
       || !s.includes("validar: esHead ? io.validar : null, migr: io.migr?.(head) ?? null });") || !s.includes("primero, migr: io.migr?.(head) ?? null });") || !s.includes("    migr: (head) => migrEn(head),\n"))
-      falla(G, S, 0, "una migración que redefine una función elige las pruebas al revés que nombran la función y las que nombran el archivo de su última definición anterior (porMigracion, en la dirigida y en la parte directa)");
+      falla(G, S, 0, "una migración que redefine una función elige las pruebas al revés que nombran la función y las que nombran el archivo de su última definición anterior y, desde el 30 nov, el de cualquier definición anterior (migr.todas; porMigracion, en la dirigida y en la parte directa)");
     // 29 nov · Una medida local CADUCA (48 h; la cortada, 12 h; el formato viejo, caducado): si no, una medida tomada con la máquina cargada dejaba la prueba fuera
     // de lo local para siempre (ya no corre aquí, nunca se vuelve a medir).
     const mv = /function medidasVigentes\([\s\S]*?\n\}/.exec(s)?.[0] ?? "";
@@ -23863,6 +23863,104 @@ const guardianes = {
     }
     if (marcados < 20) falla(G, "apps/web", 0, `esperaba al menos 20 archivos con dinero fijo marcado (Super Admin); hallé ${marcados}: ¿se quitó la marca o la regla dejó de mirar?`);
     if (mirados < 20) falla(G, "apps/web", 0, `esperaba mirar al menos 20 archivos con «$», toFixed(2) o minimumFractionDigits; vi ${mirados}`);
+  },
+
+  /* 30 nov (LAUNCH 9b «Una prueba al revés que muta una definición vieja») · alrevesSinDefinicionVieja: ninguna prueba de pruebas/alreves inyecta su defecto
+     DENTRO DEL CUERPO de una función SQL en un archivo de migración que ya no tiene la última definición de esa función, cuando el guardián que ese caso
+     vigila lee la última (ultimaFn). La 0260 redefinió featured_reglas (antes en la 0183) y alreves9tevt siguió mutando la 0183: 6 de sus 27 casos dejaron de
+     cazar y se vio en el CI, no antes (antes pasó dos veces con com_votes_antes: 0240 → 0244 → 0246). Cómo lo mira: de cada prueba saca las tuplas de caso
+     «[guardián, ARCHIVO, textoViejo, …]» (o «[ARCHIVO, textoViejo, …]») cuyo ARCHIVO es un literal 'packages/db/migrations/NNNN_….sql' o una constante
+     asignada a uno; ubica textoViejo (la primera vez que sale) en el archivo; si cae dentro de «create [or replace] function X(…) … $$ … $$» y una migración
+     POSTERIOR vuelve a definir X, y el guardián del caso (ese nombre, en este archivo) lee X con ultimaFn, falla con la prueba, la función y el archivo
+     vigente. Si el guardián lee el archivo entero a mano (un readFileSync de la 0099, p. ej.), la mutación de la vieja SÍ la caza y no se señala.
+     QUÉ QUEDA FUERA (no se inventa cobertura): tuplas cuyo archivo, texto o guardián no son literales (plantillas con «${…}», variables calculadas,
+     bucles, objetos «{ archivo, viejo }»), una constante calculada con archivoUltimaFn/ultimaDef (esas ya siguen a la función), y las pruebas que
+     reescriben el archivo con otro mecanismo (replace sobre el texto leído, sed). Las tuplas que no se pudieron leer se cuentan en un aviso. Dos pisos
+     (regla 10: desconfiar de un «limpio»): al menos 400 tuplas leídas y 40 dentro del cuerpo de una función, o el guardián dejó de mirar. Al revés:
+     alrevesAlrevesDefinicionVieja. */
+  alrevesSinDefinicionVieja() {
+    const G = "alrevesSinDefinicionVieja", DM = "packages/db/migrations", DA = "pruebas/alreves";
+    if (!existsSync(DA) || !existsSync(DM)) return falla(G, DA, 0, "falta pruebas/alreves o packages/db/migrations");
+    const migs = readdirSync(DM).filter((x) => x.endsWith(".sql")).sort();
+    const txt = new Map(migs.map((m) => [m, leerDisco(`${DM}/${m}`, "utf8")]));
+    const spans = new Map(), defs = new Map();
+    for (const [m, t] of txt) {
+      const sp = [];
+      for (const x of t.matchAll(/\bcreate\s+(?:or\s+replace\s+)?function\s+(?:public\.)?"?([a-z_]\w*)"?\s*\(/gi)) {
+        const fn = x[1].toLowerCase(), etq = /\$([A-Za-z_]*)\$/g;
+        etq.lastIndex = x.index;
+        const a = etq.exec(t), cierre = a ? t.indexOf(a[0], a.index + a[0].length) : -1;
+        sp.push({ fn, ini: x.index, fin: a && cierre >= 0 ? cierre + a[0].length : t.length });
+        if (!defs.has(fn)) defs.set(fn, new Set());
+        defs.get(fn).add(m);
+      }
+      spans.set(m, sp);
+    }
+    // Un literal de texto (o varios unidos con «+») en la posición i; null si no se deja leer sin ejecutar nada (plantilla con ${…}, otra cosa).
+    const literal = (t, i) => {
+      let s = "", k = i, hubo = false;
+      for (;;) {
+        while (/\s/.test(t[k] ?? "")) k++;
+        const q = t[k];
+        if (q !== "'" && q !== '"' && q !== "`") return hubo ? s : null;
+        let j = k + 1, crudo = "";
+        for (; j < t.length && t[j] !== q; j++) {
+          if (t[j] === "\\") { crudo += t[j] + (t[j + 1] ?? ""); j++; continue; }
+          if (q === "`" && t[j] === "$" && t[j + 1] === "{") return null;
+          crudo += t[j];
+        }
+        let v;
+        try { v = new Function(`return ${q}${crudo}${q}`)(); } catch { return null; }
+        s += v; hubo = true; k = j + 1;
+        let m = k; while (/\s/.test(t[m] ?? "")) m++;
+        if (t[m] === "+") { k = m + 1; continue; }
+        return s;
+      }
+    };
+    const fuente = leerDisco("guardianes/run.mjs", "utf8");
+    const cuerpoDe = (nombre) => {
+      const ini = fuente.indexOf(`\n  ${nombre}() {`);
+      if (ini < 0) return null;
+      const sig = /\n  [A-Za-z0-9_]+\(\) \{\n/g; sig.lastIndex = ini + 5;
+      const fin = sig.exec(fuente);
+      return fuente.slice(ini, fin ? fin.index : fuente.length);
+    };
+    const leeUltima = (guardian, fn) => {
+      const c = cuerpoDe(guardian);
+      return !!c && /\bultimaFn\(/.test(c) && new RegExp(`["'\`]${fn}["'\`]`).test(c);
+    };
+    let leidas = 0, enCuerpo = 0, ilegibles = 0, sinGuardian = 0;
+    for (const f of readdirSync(DA).filter((x) => x.endsWith(".cjs")).sort()) {
+      const t = leerDisco(`${DA}/${f}`, "utf8");
+      const lineaDe = (i) => t.slice(0, i).split("\n").length;
+      const cte = new Map(), cad = new Map();
+      for (const m of t.matchAll(/\b(\w+)\s*=\s*(['"`])packages\/db\/migrations\/([\w.-]+\.sql)\2/g)) cte.set(m[1], m[3]);
+      for (const m of t.matchAll(/\b(\w+)\s*=\s*(['"])([A-Za-z0-9_]+)\2/g)) cad.set(m[1], m[3]);
+      const ids = [...cte.keys()];
+      const REF = `(?:(['"\`])packages\\/db\\/migrations\\/([\\w.-]+\\.sql)\\4${ids.length ? `|\\b(${ids.join("|")})\\b` : ""})`;
+      const ELEM = `(?:(['"])([A-Za-z0-9_]+)\\1|\\b(\\w+)\\b)`;
+      const re = new RegExp(`\\[\\s*(?:${ELEM}\\s*,\\s*)?${REF}\\s*,\\s*`, "g");
+      for (const m of t.matchAll(re)) {
+        const mig = m[5] ?? cte.get(m[6]);
+        if (!mig || !txt.has(mig)) continue;
+        const viejo = literal(t, m.index + m[0].length);
+        if (viejo === null) { ilegibles++; continue; }
+        leidas++;
+        const pos = viejo ? txt.get(mig).indexOf(viejo) : -1;
+        if (pos < 0) continue;
+        const sp = spans.get(mig).find((s) => pos >= s.ini && pos < s.fin);
+        if (!sp) continue;
+        enCuerpo++;
+        const vigente = [...(defs.get(sp.fn) ?? [])].filter((x) => x > mig).sort().pop();
+        if (!vigente) continue;
+        const guardian = m[2] ?? (m[3] ? cad.get(m[3]) : null) ?? null;
+        if (!guardian) { sinGuardian++; continue; }
+        if (!leeUltima(guardian, sp.fn)) continue;
+        falla(G, `${DA}/${f}`, lineaDe(m.index), `el caso del guardián «${guardian}» inyecta su defecto dentro de la función ${sp.fn} en ${DM}/${mig}, pero hoy la define ${DM}/${vigente} (la última, la que lee el guardián con ultimaFn): el defecto no se ve y el caso sale «no cazado». Apunta el caso al archivo vigente (archivoUltimaFn("${sp.fn}") de pruebas/lib/ultima-fn.cjs).`);
+      }
+    }
+    if (leidas < 400 || enCuerpo < 40) falla(G, DA, 0, `esperaba leer al menos 400 casos con archivo de migración (${leidas}) y 40 dentro del cuerpo de una función (${enCuerpo}): ¿cambió la forma de las pruebas o el guardián dejó de mirar?`);
+    if (ilegibles || sinGuardian) avisos.push(`[${G}] ${DA} — fuera de lo que mira: ${ilegibles} caso(s) con texto no literal y ${sinGuardian} sin el nombre del guardián resuelto (ver el comentario del guardián)`);
   },
 
 };

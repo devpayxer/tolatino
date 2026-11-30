@@ -315,6 +315,8 @@ const casos = [
   // 29 nov · Una migración que redefine una función elige las pruebas que nombran la función y su última definición anterior.
   [S, '      for (const r of hallar(x)) {', '      for (const r of []) {', 'una migración que redefine una función elige las pruebas al revés'],
   [S, '      if (antes) for (const r of hallar(antes))', '      if (false) for (const r of hallar(antes))', 'una migración que redefine una función elige las pruebas al revés'],
+  [S, '      for (const a of todas) if (a !== antes) for (const r of hallar(a))', '      for (const a of []) if (a !== antes) for (const r of hallar(a))', 'una migración que redefine una función elige las pruebas al revés'],
+  [S, 'todas: (x, f) => defs(x, f) };', 'todas: () => [] };', 'una migración que redefine una función elige las pruebas al revés'],
   [S, '  for (const { prueba, por } of porMigracion({ archivos, catalogo, buscar, migr })) pon(prueba, por);\n  return [...sel.values()];', '  return [...sel.values()];', 'una migración que redefine una función elige las pruebas al revés'],
   [S, '  for (const { prueba, por } of porMigracion({ archivos, catalogo, buscar, migr })) pon(prueba, por);\n  for (const n of mas) {', '  for (const n of mas) {', 'una migración que redefine una función elige las pruebas al revés'],
   [S, 'primero, migr: io.migr?.(head) ?? null });', 'primero });', 'una migración que redefine una función elige las pruebas al revés'],
