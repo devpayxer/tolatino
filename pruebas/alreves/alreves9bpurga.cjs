@@ -96,6 +96,9 @@ const casos = [
   [M263, "create index if not exists photo_reviews_memoria_persona_quien_idx on photo_reviews (sha256, uploader_id)\n  where sha256 is not null and capa = 'persona' and decision in ('publicar', 'rechazar');\n", ""],
   [M263, "photo_reviews_memoria_persona_idx on photo_reviews (sha256, id desc)\n  where sha256 is not null and capa = 'persona' and decision in ('publicar', 'rechazar');", "photo_reviews_memoria_persona_idx on photo_reviews (sha256, id desc)\n  where sha256 is not null and capa = 'persona';"],
   [M263, "photo_reviews_memoria_persona_quien_idx on photo_reviews (sha256, uploader_id)\n  where sha256 is not null and capa = 'persona' and decision in ('publicar', 'rechazar');", "photo_reviews_memoria_persona_quien_idx on photo_reviews (sha256, uploader_id)\n  where sha256 is not null and decision in ('publicar', 'rechazar') and capa = 'persona';"],
+  // 30 nov (revisión de Fable de 08a32bd, M1): lo que memoria le pasa a memoriaDe
+  [FR, "persona = { decision: x.decision, motivo: x.motivo, aproboParaMi: x.mio };", "persona = { decision: x.decision, motivo: x.motivo, aproboParaMi: true };"],
+  [FR, "  return memoriaDe(modelos, persona);", "  return memoriaDe(modelos, null);"],
   [M263, "photo_reviews_memoria_persona_idx on photo_reviews (sha256, id desc)", "photo_reviews_memoria_persona_idx on photo_reviews (sha256)"],
   [M263, "on photo_reviews (sha256, uploader_id)", "on photo_reviews (uploader_id, sha256)"],
   [M263, "\ncommit;\n", "\ndrop index if exists photo_reviews_memoria_persona_quien_idx;\ncommit;\n"],
