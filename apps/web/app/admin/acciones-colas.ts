@@ -577,14 +577,20 @@ export async function decidirSop(id: string, mensaje: string, monto?: string | n
     if (!/^[0-9a-f-]{36}$/.test(String(clave ?? ""))) return no("Prueba de nuevo.");
   }
   const usd = (n: number) => `$${(n / 100).toFixed(2)}`, idem = `sop-q${id}`; /* dinero fijo: super admin */
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const COLA = `q.queue in ('sop', 'cuidado', 'salir') and q.status = 'open' and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[]))`;
   const cobros = await import("@/lib/cobros");
   // (1) La intención: el caso bloqueado, la devolución del caso (la que ya tenga o una nueva) y su auditoría, juntas.
   const a = await tx(async (c): Promise<string | { rf: string | null; estado: "pending" | "done" | "manual" | null }> => {
-    const q = (await c.query<{ hid: string; op: string; num: string; city: string | null }>(
-      `select h.id::text as hid, h.operation_id::text as op, h.number as num, q.city_id as city from queue_items q join help_requests h on h.id = q.subject_id::bigint
+    const q = (await c.query<{ hid: string; op: string; num: string; city: string | null; uid: string; cliente: string | null }>(
+      `select h.id::text as hid, h.operation_id::text as op, h.number as num, q.city_id as city, h.user_id::text as uid, o.user_id::text as cliente
+         from queue_items q join help_requests h on h.id = q.subject_id::bigint left join operations o on o.id = h.operation_id
         where q.id = $1::bigint and ${COLA} for update of q`, [id, s.cities])).rows[0];
     if (!q) return "Este caso ya se decidió.";
+    // 30 nov (0258 · LAUNCH 9b «Fusión 0258: lo que queda», segunda revisión de Fable, I1) · Su propia ayuda (la pidió su cuenta, una fusionada o la cuenta
+    // en que terminó; o el pedido es suyo, que es a quien vuelve el dinero): ni resolverla ni devolverse dinero (antes, con tx:aprobar, se devolvía hasta
+    // lo cobrado). Guardián equipoNoActuaSobreSuPersona.
+    if (await esSuPersona(c, s.id, q.uid, q.cliente)) return E2("Esta ayuda es tuya (de tu cuenta o de una que se juntó con la tuya): la resuelve otra persona del equipo.", "This help request is yours (from your account or one merged with yours): another team member resolves it.");
     const ya = (await c.query<{ id: string; st: string; amt: number; mano: boolean }>(`select id::text, status as st, amount_cents as amt, manual_at is not null as mano from refunds where idem_key = $1`, [idem])).rows[0];
     if (ya) {
       // Ya salió (o va saliendo) dinero por este caso: se resuelve con ESA devolución, nunca con otra.
@@ -648,11 +654,14 @@ export async function reponerSop(id: string, mensaje: string): Promise<ResAdm> {
   const m = motivoOk(mensaje);
   if (!m) return no("Escribe la respuesta para el cliente.");
   if (m.length > 500) return no("Máximo 500 letras.");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const r = await tx(async (c) => {
-    const q = (await c.query<{ subject_id: string; business_id: string | null; city_id: string; num: string }>(
-      `select q.subject_id, q.business_id, q.city_id, o.number as num from queue_items q join help_requests h on h.id = q.subject_id::bigint join operations o on o.id = h.operation_id
+    const q = (await c.query<{ subject_id: string; business_id: string | null; city_id: string; num: string; uid: string; cliente: string }>(
+      `select q.subject_id, q.business_id, q.city_id, o.number as num, h.user_id::text as uid, o.user_id::text as cliente from queue_items q join help_requests h on h.id = q.subject_id::bigint join operations o on o.id = h.operation_id
         where q.id = $1::bigint and q.queue = 'sop' and q.status = 'open' and o.kind = 'order' and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[])) for update of q`, [id, s.cities])).rows[0];
     if (!q) return no("Este caso ya se decidió.");
+    // 30 nov (0258 · segunda revisión de Fable, I1) · Ni reponerse su propio pedido. Guardián equipoNoActuaSobreSuPersona.
+    if (await esSuPersona(c, s.id, q.uid, q.cliente)) return no(E2("Esta ayuda es tuya (de tu cuenta o de una que se juntó con la tuya): la resuelve otra persona del equipo.", "This help request is yours (from your account or one merged with yours): another team member resolves it."));
     const { reponerEn } = await import("@/lib/ayuda");
     const x = await reponerEn(c, { numero: q.num, negocio: null, texto: m, actorId: s.id, por: "admin" });
     if (!x.ok) return no(x.msg.es);
@@ -878,12 +887,15 @@ export async function decidirEstafa(id: string, accion: "sancion" | "sin_accion"
   if (m.length < 8) return no("Escribe lo que encontraste (lo ve la persona y el negocio).");
   if (accion !== "sancion" && accion !== "sin_accion") return no("Elige qué decides.");
   const E = await import("@/lib/ayuda-estafa");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
     if (q.queue !== "estafa") return "Ese caso no es de esta cola.";
-    const h = (await c.query<{ id: string; number: string; status: string }>(`select id::text, number, status from help_requests where id = $1::bigint for update`, [q.subject_id])).rows[0];
+    const h = (await c.query<{ id: string; number: string; status: string; uid: string }>(`select id::text, number, status, user_id::text as uid from help_requests where id = $1::bigint for update`, [q.subject_id])).rows[0];
     if (!h || h.status === "resolved") return "Esta solicitud ya se resolvió.";
+    // 30 nov (0258 · segunda revisión de Fable) · Su propia ayuda tampoco se decide aquí (sancionar al negocio o «sin acción»). Guardián equipoNoActuaSobreSuPersona.
+    if (await esSuPersona(c, s.id, h.uid)) return E2("Esta ayuda es tuya (de tu cuenta o de una que se juntó con la tuya): la resuelve otra persona del equipo.", "This help request is yours (from your account or one merged with yours): another team member resolves it.");
     const item = accion === "sancion" ? await E.sancionarPorAyuda(c, h.id, s.id, m) : await E.reanudarPausa(c, h.id, s.id, m);
     await c.query(`update help_requests set status = 'resolved', resolution = $2, resolved_at = now(), resolved_by = $3, closed_by = 'admin', updated_at = now() where id = $1::bigint`, [h.id, m, s.id]);
     await cerrar(c, q, s, accion === "sancion" ? "sancion" : "sin_accion", m);
@@ -911,6 +923,7 @@ export async function pausaEstafa(id: string, pausar: boolean, texto: string): P
   const m = motivoOk(texto);
   if (m.length < 4) return no("Escribe el motivo.");
   const E = await import("@/lib/ayuda-estafa");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const r = await tx(async (c) => {
     const q = await abrir(c, s, id);
     if (typeof q === "string") return q;
@@ -918,6 +931,7 @@ export async function pausaEstafa(id: string, pausar: boolean, texto: string): P
     const h = (await c.query<{ id: string; number: string; business_id: string; city_id: string; user_id: string; on: boolean }>(
       `select id::text, number, business_id, city_id, user_id::text, paused_at is not null and unpaused_at is null as on from help_requests where id = $1::bigint for update`, [q.subject_id])).rows[0];
     if (!h) return "Esa solicitud ya no existe.";
+    if (await esSuPersona(c, s.id, h.user_id)) return E2("Esta ayuda es tuya (de tu cuenta o de una que se juntó con la tuya): la resuelve otra persona del equipo.", "This help request is yours (from your account or one merged with yours): another team member resolves it.");
     if (h.on === pausar) return pausar ? "Ya está en pausa." : "No está en pausa.";
     const item = pausar ? await E.pausarPorAyuda(c, h, { kind: "staff", id: s.id }) : await E.reanudarPausa(c, h.id, s.id, m);
     if (item == null) return pausar ? "No hay nada que pausar (ya no se ve en su página)." : "No se pudo reanudar: otra revisión abierta o el equipo lo ocultó por otra razón.";

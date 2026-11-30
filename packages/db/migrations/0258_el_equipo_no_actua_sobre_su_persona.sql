@@ -21,7 +21,10 @@
 -- mismo salvo cuando quien decide o ajusta es de la misma persona que la otra cuenta (solo quien entró al equipo después de que le juntaran una cuenta):
 -- su decisión sale como «Tú ocultaste o sancionaste esto…» (el catch de decidirApel), su ajuste como «No se pudo ajustar.», su rango como «No se pudo
 -- cambiar el rango.» y la Tabla como «No se pudo cambiar.»; nada se guarda. La app anterior no toma pts_candados_personas: el interbloqueo de «Me sirvió»
--- sigue posible solo en esa ventana.
+-- sigue posible solo en esa ventana. Y tabla_excluir cambia algo más: «esa persona no está en la tabla de ese mes» ahora sí salta (cuenta las filas del
+-- update; con FOUND no saltaba nunca). Desde la app no se nota, la anterior ni la nueva: lib/tabla.ts › excluir mira antes que la fila exista («Esa
+-- persona no está en la tabla de ese mes.») y las filas de la Tabla no se borran; solo una llamada directa sin fila, que antes pasaba callada sin
+-- cambiar nada, ahora falla sin guardar nada.
 -- Idempotente; nada se borra.
 begin;
 set local lock_timeout = '5s';

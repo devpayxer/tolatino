@@ -2,7 +2,9 @@
 // «una regla de lo propio del equipo compara solo la misma cuenta, o no hay regla» (decidir su apelación, sancionarse, ajustar sus puntos, monedas o rango,
 // su Tabla, su 360°, un reporte, un cambio sensible o un reclamo sobre sí, el mensaje a su negocio, su sanción de repartidor, devolverse dinero) y los
 // candados de «Me sirvió» sin orden entre las dos personas. Revisión de Fable (M1): cada forma que la burlaba (otra comparación con la misma cuenta en
-// otro archivo, una acción que no pasa por hacer(), «as suya» en SQL, un atajo en esSuPersona, una condición con «&&», «false &&» o negada) tiene su caso. Cada caso rompe el código real a propósito y el guardián tiene que
+// otro archivo, una acción que no pasa por hacer(), «as suya» en SQL, un atajo en esSuPersona, una condición con «&&», «false &&» o negada) tiene su caso.
+// Tercera revisión (M1): Colas › Ayuda y «Devolver otra vez» sin la regla, dinero con «por: "admin"» sin su persona antes (función nueva, la pregunta
+// después, el «por» en una variable o disfrazado), la lista del dinero y la de comparaciones por sitio, y driver_sanctions fuera de su único camino. Cada caso rompe el código real a propósito y el guardián tiene que
 // fallar con SU mensaje (o, en los de control, NO fallar); después se restaura y los guardianes quedan limpios. No toca la base: solo escribe archivos y
 // los devuelve. Lo de la base se rompe en la ÚLTIMA definición de cada función (pruebas/lib/ultima-fn.cjs), la que mira el guardián.
 const ENT = require('../lib/entorno.cjs');
@@ -25,6 +27,9 @@ const CHK = (msg) => `  if cuenta_que_queda(staff) = cuenta_que_queda(uid) then 
 const ACO = 'apps/web/app/admin/acciones-colas.ts', CT = 'apps/web/app/admin/Colas.tsx', RA = 'apps/web/lib/repartidor-admin.ts', RP = 'apps/web/app/admin/repartidores/[id]/page.tsx',
   TX = 'apps/web/app/admin/acciones-tx.ts', SE = 'apps/web/lib/soporte-equipo.ts', TB = 'apps/web/lib/tabla.ts';
 const FORMA = 'esSuPersona fuera de su forma';
+// Tercera revisión de Fable: Colas › Ayuda, «Devolver otra vez», la clase «dinero que sale por el equipo», la lista por sitio y driver_sanctions.
+const DA = 'apps/web/lib/dinero-alertas.ts', AT = 'apps/web/lib/admin-tx.ts', TR = 'apps/web/app/admin/Transacciones.tsx', SA = 'apps/web/app/admin/SoporteAdmin.tsx',
+  SU = 'apps/web/lib/suscripcion.ts', ACC = 'apps/web/app/admin/acciones.ts', ARE = 'apps/web/app/admin/acciones-repartidores.ts';
 // [archivo, texto bueno que se cambia (o una lista de [bueno, defecto]), el defecto, mensaje que debe salir (null = el guardián NO debe fallar), qué es]
 const casos = [
   // ── La base (la definición viva) ──
@@ -100,6 +105,42 @@ const casos = [
   [E, '`dos «Me sirvió» cruzados a la vez no se interbloquean', '`dos «Me sirvió» cruzados a la vez sin mirar', 'la prueba de punta a punta no comprueba', 'equipo9b sin la prueba del cruce'],
   [E, "'la base no deja decidir la apelación de su fusionada", "'la base no deja decidir otra cosa", 'la prueba de punta a punta no comprueba', 'equipo9b sin la apelación de su fusionada'],
   [E, "'no se devuelve dinero a sí misma", "'devuelve dinero", 'la prueba de punta a punta no comprueba', 'equipo9b sin las devoluciones'],
+  // ── Tercera revisión de Fable: Colas › Ayuda y «Devolver otra vez», sin excepción ──
+  [ACO, 'if (await esSuPersona(c, s.id, q.uid, q.cliente)) return E2(', 'if (false) return E2(', 'decidirSop: su propia persona se rechaza', 'como estaba: Colas › Ayuda resuelve (y devuelve hasta lo cobrado) la ayuda de su persona'],
+  [ACO, 'if (await esSuPersona(c, s.id, q.uid, q.cliente)) return E2(', 'if (await esSuPersona(c, s.id, q.uid)) return E2(', 'decidirSop: su propia persona se rechaza', 'decidirSop sin el dueño del pedido (a quien vuelve el dinero)'],
+  [ACO, 'h.user_id::text as uid, o.user_id::text as cliente\n', 'h.user_id::text as uid, h.user_id::text as cliente\n', 'decidirSop: las cuentas que mira esSuPersona', 'decidirSop: «cliente» sale de la ayuda, no del pedido'],
+  [ACO, 'if (await esSuPersona(c, s.id, q.uid, q.cliente)) return no(', 'if (false) return no(', 'reponerSop: su propia persona se rechaza', 'como estaba: reponerse su propio pedido'],
+  [ACO, 'if (await esSuPersona(c, s.id, h.uid)) return E2(', 'if (false) return E2(', 'decidirEstafa: su propia persona se rechaza', 'como estaba: decidir la posible estafa de su propia ayuda'],
+  [ACO, 'if (await esSuPersona(c, s.id, h.user_id)) return E2(', 'if (false) return E2(', 'pausaEstafa: su propia persona se rechaza', 'como estaba: pausar o reanudar lo de su propia ayuda'],
+  [DA, 'if (await esSuPersona(db(), s.id, a.quien, a.cliente)) return', 'if (false) return', 'devolverOtraVez: su propia persona se rechaza', 'como estaba (LAUNCH (9)): «Devolver otra vez» unos boletos suyos'],
+  [DA, 'p.user_id::text as quien, o.user_id::text as cliente,', 'p.user_id::text as quien, p.user_id::text as cliente,', 'devolverOtraVez: las cuentas que mira esSuPersona', 'devolverOtraVez sin el dueño del pedido'],
+  // ── La clase «dinero que sale por el equipo»: todo «por: "admin"» con su persona ANTES, o en la lista con motivo (por sitio) ──
+  [DA, 'export async function devolverOtraVez(', 'export async function devolverRapido(s: Staff, pid: string) {\n  const { anotarDevolucionPago } = await import("./cobros");\n  return tx((c) => anotarDevolucionPago(c, { paymentId: pid, centavos: 100, por: "admin", actorId: s.id, motivo: "x", idem: "x" }));\n}\nexport async function devolverOtraVez(',
+    'dinero que sale por el equipo', 'una función nueva que devuelve con «por: "admin"» sin mirar su persona'],
+  [ACO, 'export async function reponerSop(', 'export async function devolverYMirar(id: string): Promise<ResAdm> {\n  const s = await quien(); if (!s) return no("x");\n  const cobros = await import("@/lib/cobros");\n  const r = await tx(async (c) => {\n    await cobros.anotarDevolucionPago(c, { paymentId: id, centavos: 100, por: "admin", actorId: s.id, motivo: "x", idem: "x" });\n    if (await esSuPersona(c, s.id, id)) return "x";\n    return "ok";\n  });\n  return r === "ok" ? { ok: true, mensaje: "ok" } : no(r);\n}\nexport async function reponerSop(',
+    'dinero que sale por el equipo', 'la pregunta por su persona DESPUÉS de sacar el dinero'],
+  [TX, 'por: "admin", actorId: s.id, motivo: String(motivo', 'por: POR, actorId: s.id, motivo: String(motivo', 'sin su «por» escrito', 'devolverTx con «por» en una variable (esconde «admin»)'],
+  [TX, 'por: "admin", actorId: s.id, motivo: String(motivo', 'por: "business", actorId: s.id, motivo: String(motivo', 'desde el Super Admin con «por: "business"»', 'devolverTx disfrazado de devolución del negocio'],
+  [SU, 'await evento(negocio, "ended", { note: { por: "admin" } }, c);', 'await evento(negocio, "ended", { note: { por: "equipo" } }, c);', 'está en la lista DINERO_SIN_PERSONA y ya no tiene', 'la lista del dinero sin persona no se acumula'],
+  [SU, 'async function enTxDe(', 'export async function devolverPlan(c: PoolClient, pid: string) {\n  const { anotarDevolucionPago } = await import("./cobros");\n  return anotarDevolucionPago(c, { paymentId: pid, centavos: 1, por: "admin", actorId: null, motivo: "x", idem: "x" });\n}\nasync function enTxDe(',
+    'devolverPlan: dinero que sale por el equipo', 'la excepción del dinero va por sitio: otra función del mismo archivo cae'],
+  // ── La lista de comparaciones permitidas va por sitio (archivo + función + expresión) ──
+  [ACC, 'export async function quitarMiembro(', 'export async function notaMiembro(id: string, nota: string) {\n  const s = await staff(); if (!s || id === s.id) return { ok: false, nota };\n  return { ok: true, nota };\n}\nexport async function quitarMiembro(', MISMA, 'la excepción «id === s.id» va por sitio: en otra función de acciones.ts cae'],
+  [ACC, '  if (id === s.id) return { ok: false, mensaje: "No puedes quitarte a ti mismo." };\n', '', '«id === s.id» (en quitarMiembro) está en la lista de comparaciones permitidas y ya no está', 'una excepción que ya no está, por sitio'],
+  // ── Un solo camino para driver_sanctions (como el de sanctions) ──
+  [ARE, 'export async function dlvResolver(', 'export async function dlvQuitar(id: string) {\n  await tx(async (c) => { await c.query(`update driver_sanctions set lifted_at = now() where id = $1::bigint`, [id]); });\n}\nexport async function dlvResolver(',
+    'una sanción de repartidor se aplica o se levanta solo en lib/repartidor-admin.ts', 'levantar una sanción de repartidor fuera de repartidor-admin.ts'],
+  [RA, 'export async function rep360(', 'export async function quitarTodas(uid: string) {\n  await db().query(`update driver_sanctions set lifted_at = now() where user_id = $1 and lifted_at is null`, [uid]);\n}\nexport async function rep360(',
+    'driver_sanctions se escribe solo en sancionar y levantarSancion', 'otra función de repartidor-admin.ts que levanta sanciones sin mirar su persona'],
+  // ── La pantalla: Colas › Ayuda, Soporte y Transacciones ──
+  [CT, 'if ("ayuda" in k && k.ayuda && "suya" in k && k.suya) {', 'if (false) {', 'Colas › Ayuda: la ayuda de su propia persona', 'Colas › su propia ayuda con botones'],
+  [CO, 'suya: await esSuPersona(db(), s.id, h?.uid, h?.cliente)', 'suya: await esSuPersona(db(), s.id, h?.uid)', 'Colas › Ayuda: la ayuda de su propia persona', 'Colas › la ayuda sin el dueño del pedido'],
+  [SA, '&& k.puedeDevolver && !k.suya && pago && queda > 0) {', '&& k.puedeDevolver && pago && queda > 0) {', 'Soporte: un caso de su propia persona sin «Resolver y devolver»', 'Soporte ofrece «Resolver y devolver» sobre lo suyo'],
+  [SE, 'suya: await esSuPersona(db(), s.id, c.uid)', 'suya: false', 'Soporte: un caso de su propia persona', 'Soporte sin «suya»'],
+  [AT, 'suya: mias.has(x.uid)', 'suya: false', 'Transacciones: una operación de su propia persona', 'Transacciones sin «suya»'],
+  [TR, 'devolver && !x.suya && DEVUELVE.has(x.k)', 'devolver && DEVUELVE.has(x.k)', 'Transacciones: una operación de su propia persona', 'Transacciones ofrece «Devolver» sobre lo suyo'],
+  [E, '`Colas › Ayuda no le devuelve dinero a ${quien}', '`Colas › Ayuda sin mirar a ${quien}', 'la prueba de punta a punta no comprueba', 'equipo9b sin el dinero de Colas › Ayuda'],
+  [E, '`«Devolver otra vez» no le devuelve a ${quien}', '`«Devolver otra vez» sin mirar a ${quien}', 'la prueba de punta a punta no comprueba', 'equipo9b sin «Devolver otra vez»'],
   // Controles: un comentario que cuenta el defecto no es el defecto; la regla de cuatro ojos (quien pidió no decide) no es de esta clase.
   [AU, 'async function hacer(', '// antes: if (u.id === s.id) return "No puedes sancionar tu propia cuenta.";\nasync function hacer(', null, 'control: un comentario con el defecto no es el defecto'],
   ['apps/web/lib/crecimiento/campanas.ts', 'if (x.by === s.id) return mal(', 'if (x.by === s.id) return mal(', null, 'control: «la aprueba otra persona del equipo, no quien la creó» está en la lista con su motivo'],

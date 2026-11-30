@@ -4500,30 +4500,40 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       no saltaba nunca); y el guardián pide la forma exacta `if (await esSuPersona(…)) return …` antes de escribir, la clase entera (`<algo> === s.id`, `yo.id`,
       `staffId`) con una lista corta de excepciones con motivo, que toda acción de Usuarios 360° pase por `hacer()`, `esSuPersona` sin atajos y `as suya`
       con `cuenta_que_queda` en SQL. Guardián `equipoNoActuaSobreSuPersona` (al revés `alrevesEquipoPersona`), prueba `equipo9b`. Y los candados de «Me
-      sirvió» en orden (punto (6) de arriba). Queda: (1) **Moderar lo suyo** (otra clase, para el fundador: «Decide tú» en REVISION;
+      sirvió» en orden (punto (6) de arriba). _Tercera revisión de Fable (30 nov), hecho encima:_ Colas › Ayuda (`decidirSop` con o sin devolución y
+      `reponerSop`: la ayuda que pidió su persona o un pedido suyo; `decidirEstafa` y `pausaEstafa`) y «Devolver otra vez» unos boletos
+      (`dinero-alertas.ts › devolverOtraVez`, sin excepción: quien pagó y el dueño del pedido), con su pantalla: Colas › Ayuda, Transacciones y Soporte no
+      ofrecen resolver ni devolver lo suyo y lo dicen con el candado. El guardián cubre la clase «dinero que sale por el equipo» (todo `por: "admin"`
+      pregunta antes por su persona o va en una lista con motivo, por sitio; el «por» siempre escrito, y desde el Super Admin, «admin»), la lista de
+      comparaciones permitidas va por sitio (archivo + función + expresión) y `driver_sanctions` tiene un solo camino (`repartidor-admin.ts › sancionar` y
+      `levantarSancion`), cada forma con su caso en `alrevesEquipoPersona`. Queda: (1) **Moderar lo suyo** (otra clase, para el fundador: «Decide tú» en REVISION;
       sin regla antes ni ahora): un caso de Colas sobre CONTENIDO de su persona (su publicación o comentario reportado, `decidirRepCom` «Ocultar» / «Se
       queda»; su foto, `decidirFotoCom` y `decidirMedios`; su reseña reportada, `decidirRep`; su mensaje reportado, `chatOcultarMensaje` / `decidirChat`;
       Contenido › ocultar, fijar, cerrar comentarios o mover de ciudad lo suyo, `acciones-comunidad.ts` y `acciones-contenido.ts`) lo puede decidir ella
       (si pide sanción, `aplicarSancion` la rechaza y no se guarda nada). Decidir si «nadie modera lo suyo» y, si sí, cerrarlo igual (unos 12 sitios, con
-      su pantalla). (2) **Sistema › Equipo** (fuera de esta clase, visto al revisarla): `agregarMiembro` con el teléfono propio cambia el rol de quien lo
+      su pantalla). En la misma decisión, atender su propio caso de Soporte sin dinero (responder, resolver, reabrir, ligar, unir: `soporte-equipo.ts`;
+      «Resolver y devolver» ya está cerrado). (2) **Sistema › Equipo** (fuera de esta clase, visto al revisarla): `agregarMiembro` con el teléfono propio cambia el rol de quien lo
       usa (on conflict do update); solo lo puede `sys:editar` (que ya cambia los permisos de cada rol), pero un Admin podría bajarse o un Ciudad con
       `sys:editar` subirse. `restablecerDosPasos` y `quitarMiembro` comparan la misma cuenta: una cuenta del equipo no se fusiona y una fusionada no
-      entra, así que no se alcanza con otra cuenta. (3) **Las sanciones de un NEGOCIO** suyo (`decidirEstafa` «Sanción», `decidirVivienda` «Advertir»)
-      no miran a la persona del dueño: es la clase «lo de su negocio», no la de su persona. (4) **Durante el despliegue**, la app anterior contra la
+      entra, así que no se alcanza con otra cuenta. (3) **Lo de su NEGOCIO** (la clase «lo de su negocio», no la de su persona; sin cerrar): las
+      sanciones de un negocio suyo (`decidirVivienda` «Advertir»; `decidirEstafa` «Sanción» cuando la ayuda la pidió otra persona) y, en Colas › Cambios
+      sensibles, los de un negocio suyo que no son transferirlo (`decidirCambio` con `mergeBiz`: juntarlo con otro; `changeCategory`: cambiarle la
+      categoría) no miran a la persona del dueño. (4) **Durante el despliegue**, la app anterior contra la
       0258: decidir la apelación de su otra cuenta sale como «Tú ocultaste o sancionaste esto…», un ajuste como «No se pudo ajustar.», el rango como «No
       se pudo cambiar el rango.» y la Tabla como «No se pudo cambiar.» (nada se guarda); y sin `pts_candados_personas`, el choque de «Me sirvió» sigue
       posible en esa ventana. (5) `lib/tabla.ts › excluir` dice «No se pudo cambiar.» si la base rechaza por su persona (solo con una fusión en medio:
       `gamExcluir` lo dice antes con su mensaje). (6) **Medir** en el CI `equipo9b` y `alrevesEquipoPersona`: entraron a
-      `pruebas/reparto.json` y `pruebas/reparto-alreves.json` con lo medido en el corredor local (tras la revisión de Fable: 15 s y 129 s, 66
-      casos) y se corrigen con su primera corrida del CI (scripts/ci/repartir.mjs; no se editan a mano). (7) Con el `puntos.ts` de antes,
+      `pruebas/reparto.json` y `pruebas/reparto-alreves.json` con lo medido en el corredor local (tras la tercera revisión de Fable: 13 s y 192 s,
+      92 casos) y se corrigen con su primera corrida del CI (scripts/ci/repartir.mjs; no se editan a mano). (7) Con el `puntos.ts` de antes,
       la segunda transacción ya esperaba una FILA de la primera («transactionid») antes de sumar: los puntos de dos personas en la misma ciudad y mes tocan filas
       compartidas (el histograma de la Tabla, `monthly_board_hist`: una fila por ciudad, mes, pestaña y valor); hoy lo ordenan los candados de persona, pero cualquier camino nuevo que toque los puntos de dos personas tiene que
       tomar `pts_candados_personas` primero. (8) **Los candados de «Me sirvió» con una fusión en medio** (revisión de Fable, M4): `pts_candados_personas` calcula
       las cuentas de las dos personas en su sentencia y `pts_revertir_persona` las vuelve a calcular después; si una fusión confirma entre las dos, la
       cuenta que se sumó a la persona toma su `pts:` fuera de orden. Haría falta además un tercero cruzado a la vez; Postgres lo cortaría con 40P01 (nada a
       medias, un error para esa persona). Arreglo posible: que `pts_revertir_persona` reciba la lista ya bloqueada, o tomar `pts_candados_personas` también
-      en la fusión. (9) **«Devolver otra vez» unos boletos** (`dinero-alertas.ts › devolverOtraVez`) no mira la persona de quien la pide: reintenta una
-      devolución fallida que ya decidió el organizador o el equipo (no decide nada nuevo); si se quiere cerrar igual, es la misma forma (`p.user_id`).
+      en la fusión. (9) **«Devolver otra vez» unos boletos** (`dinero-alertas.ts › devolverOtraVez`) no miraba la persona de quien la pide. _Hecho (30 nov,
+      Opus, tercera revisión de Fable): se cierra igual, sin excepción: mira la persona de quien pagó y la del dueño del pedido antes de anotar nada
+      (equipo9b, el guardián y su al revés)._
 - [ ] **→ 9b** · **huerf9b salió 42/56 dos veces seguidas sin que se reprodujera (29 nov, Opus, al cerrar la 0254):** en la base propia del encargo,
       justo después de reconstruir el servidor y correr datos9d (18:29 UTC), las vueltas 1 y 2 de la sección 2 no abrieron su pasada (la última pasada
       que leyó la prueba era la de datos9d: «null…; 3 revisadas») y fallaron 14 comprobaciones encadenadas. Después, 56/56 cuatro veces: con el código de

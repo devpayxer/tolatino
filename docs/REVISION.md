@@ -6818,6 +6818,16 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   transferencia de un negocio tuyo, o hacia ti, tampoco. **La alternativa:** dejar que cada uno decida lo suyo con el motivo en la auditoría. **Qué
   mirar (teléfono y computadora):** las capturas eq9b-cambio-propio, eq9b-reclamo-propio y eq9b-repartidor-propio, en 390 y 1360. Ayuda al día (ES/EN):
   admin-colas, admin-repartidores, admin-soporte, admin-usuarios y admin-confianza-y-seguridad.
+- **DECISIÓN TOMADA (la puedes cambiar) · Colas › Ayuda y «Devolver otra vez»: tampoco lo tuyo, sin excepción (30 nov, hecho por Opus, después de la
+  tercera revisión de Fable):** quedaban dos sitios por donde alguien del equipo podía sacarse dinero: en Colas › Ayuda, «Resolver y devolver» una ayuda
+  suya (con permiso de dinero, hasta lo cobrado), y en las alertas de dinero, «Devolver otra vez» unos boletos suyos cuya devolución falló. Elegí
+  cerrarlos como lo demás, y con ellos resolver, reponer, o decidir y pausar la posible estafa de una ayuda suya (la pidió su cuenta, una que To'Latino
+  juntó con la suya, o el pedido es suyo): lo hace otra persona del equipo. Cada sitio lo dice: «Esta ayuda es tuya (de tu cuenta o de una que se juntó
+  con la tuya): la resuelve otra persona del equipo.» y «Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra
+  persona del equipo.» (ES/EN). Y la pantalla no ofrece esos botones: Colas › Ayuda sale con el candado; Transacciones no muestra «Devolver» en lo tuyo
+  y lo dice una vez arriba; Soporte no muestra «Resolver y devolver» en un caso tuyo. **La alternativa:** dejar «Devolver otra vez» abierto (solo
+  reintenta una devolución que ya decidió otra persona). **Qué mirar (teléfono y computadora):** las capturas eq9b-ayuda-propia, eq9b-tx-propia y
+  eq9b-soporte-propio, en 390 y 1360. Ayuda al día (ES/EN): admin-colas, admin-conciliacion y admin-soporte.
 - **Decide tú:**
   1. *Moderar lo tuyo:* hoy alguien del equipo puede decidir el reporte de una publicación, una foto, una reseña o un mensaje SUYO (ocultarlo o dejarlo),
      y fijar o mover lo suyo en Contenido. No tenía regla antes ni la puse ahora, porque es otra cosa: no es la cuenta de la persona sino lo que publicó.

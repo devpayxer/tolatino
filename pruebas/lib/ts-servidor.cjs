@@ -37,7 +37,10 @@ function cargar(rel, stubs = {}) {
     // 29 nov · Las llaves hacia la base sin perder el índice (lib/llave-sql.ts: uuidONulo, enteroONulo) no tienen importaciones: se carga la real.
     if (/(^|\/)llave-sql$/.test(m)) return cargar('apps/web/lib/llave-sql.ts');
     // 30 nov (0258) · «Su propia persona» (lib/su-persona.ts: solo llave-sql) y la fábrica de los textos ES/EN (lib/dos-idiomas.ts: sin importaciones):
-    // se cargan las reales. El idioma del Super Admin (lib/idioma.ts) lee la cookie de la petición: fuera de una, español (lo que dice dosIdiomas).
+    // se cargan las reales. El idioma del Super Admin (lib/idioma.ts) lee la cookie de la petición, que aquí no hay: este doble devuelve SIEMPRE español
+    // ('es'), así que todo texto E2 sale en español. Para el inglés, pasa tu propio doble en stubs (van antes que esto), con la llave tal como la escribe
+    // el import: { './idioma': { idioma: async () => 'en' } } (o '@/lib/idioma'). Con cargarApp la llave es la ruta resuelta y este doble no aplica (carga
+    // la real, que necesita la petición): { 'apps/web/lib/idioma.ts': { idioma: async () => 'en' } }, o una función que lea tu variable (SESION.lang en equipo9b).
     if (/(^|\/)su-persona$/.test(m)) return cargar('apps/web/lib/su-persona.ts');
     if (/(^|\/)dos-idiomas$/.test(m)) return cargar('apps/web/lib/dos-idiomas.ts');
     if (/(^|\/)idioma$/.test(m)) return { idioma: async () => 'es' };

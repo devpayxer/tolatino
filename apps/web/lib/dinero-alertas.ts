@@ -1,6 +1,7 @@
 import "server-only";
 import type { Staff } from "./admin";
 import { db, tx } from "./db";
+import { esSuPersona } from "./su-persona";
 
 /* 9k · Las alertas del dinero que Stripe nunca hace (L800, L821, L357, L393; fase9-apertura.md §4 9k):
    - refund_stuck: una devolución que Stripe sigue rechazando (tarjeta cerrada, cuenta con disputa) pasado dinero_alerta_intentos;
@@ -405,17 +406,21 @@ export async function reabrirOtraVez(retryOf: string, nueva: string): Promise<bo
    boletos, sin disputa y nunca más de lo cobrado menos lo devuelto o en camino). La llave sale de la fallida (bol-otra-<id>): el mismo toque dos veces, o
    dos personas a la vez, es la misma devolución. Va por el camino de las devoluciones de un cobro (lib/cobros: anotar → Stripe → cerrar o fallar; sin
    respuesta, el barrido y la consulta). La auditoría de quien la pide entra en la transacción que la anota. ── */
-export async function devolverOtraVez(s: Staff, id: string, nota: string): Promise<{ ok: true; msg: string } | { ok: false; msg: string }> {
+/* 30 nov (0258 · LAUNCH 9b «Fusión 0258: lo que queda», segunda revisión de Fable, I2) · Nadie del equipo se devuelve dinero, sin excepción: los boletos de su
+   propia persona (la cuenta que pagó, una fusionada o la cuenta en que terminó) los devuelve otra vez otra persona del equipo (DECISIÓN TOMADA en REVISION).
+   `E2`: el texto en el idioma de quien usa el Super Admin (lo pone la acción). Guardián equipoNoActuaSobreSuPersona. */
+export async function devolverOtraVez(s: Staff, id: string, nota: string, E2: (a: string, b: string) => string = (a) => a): Promise<{ ok: true; msg: string } | { ok: false; msg: string }> {
   const n = nota.trim().slice(0, 300);
   if (n.length < 4) return { ok: false, msg: "Escribe la nota (mínimo 4 letras)." };
   if (!/^\d{1,18}$/.test(id)) return { ok: false, msg: "Esa alerta no existe." };
-  const a = (await db().query<{ sujeto: string; city: string | null; op: string | null; num: string | null; pid: string | null; amt: number | null; raiz: string | null }>(
-    `select a.subject_id as sujeto, a.city_id as city, p.operation_id::text as op, o.number as num, f.payment_id::text as pid, f.amount_cents as amt,
+  const a = (await db().query<{ sujeto: string; city: string | null; op: string | null; num: string | null; pid: string | null; amt: number | null; raiz: string | null; quien: string | null; cliente: string | null }>(
+    `select a.subject_id as sujeto, a.city_id as city, p.operation_id::text as op, o.number as num, f.payment_id::text as pid, f.amount_cents as amt, p.user_id::text as quien, o.user_id::text as cliente,
             (select split_part(x.idem_key, '~fallida-', 1) from refunds x where x.id = coalesce(f.lines_of, f.id)) as raiz
        from money_alerts a left join refunds f on a.subject_id ~ '^[0-9]{1,18}$' and f.id = a.subject_id::bigint left join payments p on p.id = f.payment_id left join operations o on o.id = p.operation_id
       where a.id = $2::bigint and a.kind = 'refund_failed' and ${CIUD}`, [s.cities, id])).rows[0];
   if (!a) return { ok: false, msg: "Esa alerta no existe (o no es de tus ciudades)." };
   if (!a.pid || !a.amt || !a.op) return { ok: false, msg: "Esta alerta no es de unos boletos que se puedan devolver otra vez." };
+  if (await esSuPersona(db(), s.id, a.quien, a.cliente)) return { ok: false, msg: E2("Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.", "That money goes to your account, or one merged with yours: another team member makes the refund.") };
   const { anotarDevolucionPago, ejecutarDevolucionPago } = await import("./cobros");
   const { auditar } = await import("./admin");
   const usd = money(a.amt);

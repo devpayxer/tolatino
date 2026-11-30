@@ -58,7 +58,8 @@ export async function devolverTx(numero: string, monto: string, motivo: string, 
 export async function devolverOtraVezTx(alerta: string, nota: string): Promise<ResAdm> {
   const s = await staff();
   if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: "Tu rol no devuelve dinero." };
-  const r = await (await import("@/lib/dinero-alertas")).devolverOtraVez(s, String(alerta ?? ""), String(nota ?? ""));
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b); // 30 nov (0258) · el texto de «su propia persona», en su idioma
+  const r = await (await import("@/lib/dinero-alertas")).devolverOtraVez(s, String(alerta ?? ""), String(nota ?? ""), E2);
   return r.ok ? { ok: true, mensaje: r.msg } : { ok: false, mensaje: r.msg };
 }
 

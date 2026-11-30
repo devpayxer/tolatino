@@ -203,6 +203,7 @@ antes del 21 nov no tiene el dato: su alerta dice mirarla en Stripe y resolverla
 | Dos personas del equipo la piden a la vez | Una sola devolución; la otra ve que es la misma. |
 | El cobro tiene una disputa con el banco | No se ofrece hasta que la disputa se gane. |
 | Marcar a mano una fallida que ya se devolvió otra vez | No deja: «Ya no está pendiente: se devolvió otra vez desde su alerta o Stripe la cerró.» |
+| Los boletos son tuyos (los pagó tu cuenta o una que To'Latino juntó con la tuya, o el pedido es tuyo) | No se devuelve nada: «Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.» |
 
 ## Los eventos del webhook
 El libro se pone al día con lo que Stripe avisa por el webhook (firmado). Al conectar Stripe de verdad, el endpoint debe suscribirse a **todos** estos
@@ -434,6 +435,7 @@ has no tag: its alert says to check it in Stripe and resolve it manually.
 | Two team members ask at once | One refund; the other sees it is the same one. |
 | The charge has a bank dispute | Not offered until the dispute is won. |
 | Marking as manual a failed refund that was already refunded again | Not allowed: it is no longer pending. |
+| The tickets are yours (paid by your account or one To'Latino merged into yours, or the order is yours) | Nothing is refunded: «That money goes to your account, or one merged with yours: another team member makes the refund.» |
 
 ### Webhook events
 The ledger catches up with what Stripe reports through the (signed) webhook. When Stripe is connected for real, the endpoint must subscribe to **all**

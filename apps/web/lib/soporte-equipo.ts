@@ -90,7 +90,7 @@ export type CasoEquipo = {
   negocio: { id: string; name: string } | null; device: string | null; version: string | null; summary: string | null;
   op: { num: string; kind: string; status: string; total: number; biz: string } | null; ayuda: { num: string; status: string; opnum: string } | null;
   pago: { id: string; status: string; amount: number; devuelto: number; tarjeta: string | null } | null;
-  tope: number | null; devueltoCaso: number; puedeDevolver: boolean; devoluciones: { monto: number; quien: string | null; rol: string | null; status: string; at: string }[];
+  tope: number | null; devueltoCaso: number; puedeDevolver: boolean; suya: boolean; devoluciones: { monto: number; quien: string | null; rol: string | null; status: string; at: string }[];
   unidoA: string | null; unidos: string[]; enlazado: string | null; msjs: MsjEquipo[]; historial: { quien: string | null; action: string; before: unknown; after: unknown; reason: string | null; at: string }[];
   macros: Macro[]; horas: number;
   registro: RegistroEquipo;   // 8f · «Reportar un problema»: el registro técnico y de dónde salió la captura (support_case_logs)
@@ -150,7 +150,8 @@ export async function casoEquipo(s: Staff, numero: string): Promise<CasoEquipo |
     op: c.opnum ? { num: c.opnum, kind: c.opk ?? "", status: c.opst ?? "", total: c.optot ?? 0, biz: c.opbiz ?? "" } : null,
     ayuda: c.hnum ? { num: c.hnum, status: c.hst ?? "", opnum: c.hop ?? "" } : null,
     pago: p ? { id: p.id, status: p.status, amount: p.amount, devuelto: p.devuelto, tarjeta: p.brand && p.l4 ? `${p.brand.toUpperCase()} ·· ${p.l4}` : null } : null,
-    tope: t, devueltoCaso, puedeDevolver: puedeDevolverRol(s) && t !== 0, devoluciones: R.rows,
+    // 30 nov (0258 · segunda revisión de Fable) · «suya»: el caso es de su propia persona; la pantalla no ofrece «Resolver y devolver» (resolverYDevolver lo exige).
+    tope: t, devueltoCaso, puedeDevolver: puedeDevolverRol(s) && t !== 0, suya: await esSuPersona(db(), s.id, c.uid), devoluciones: R.rows,
     unidoA: c.unidoA, unidos: U.rows.map((x) => x.num), enlazado: c.enlazado, msjs: M.rows, historial: H.rows, macros: mac, horas: hs.rows[0]?.h ?? 8, registro,
   };
 }

@@ -398,6 +398,11 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
         { l: E2("Ver el cliente", "View the customer"), icon: "users", onClick: () => router.push(`/admin/usuarios/${h.uid}`) },
       ];
     }
+    // 30 nov (0258 · segunda revisión de Fable, I1) · Su propia ayuda (la pidió su cuenta o una que se juntó con la suya): sin botones y con el candado.
+    if ("ayuda" in k && k.ayuda && "suya" in k && k.suya) {
+      cuerpoB.push({ type: "note", tone: "warn", icon: "lock", t: E2("Esta ayuda es tuya (de tu cuenta o de una que se juntó con la tuya): la resuelve otra persona del equipo.", "This help request is yours (from your account or one merged with yours): another team member resolves it.") });
+      acts = [];
+    }
     if (k.queue === "rep" && "resena" in k) {
       // Reportes de contenido · reseña (adm-data · rep): la cita, quién reportó, cuántos y hace cuánto; sigue visible mientras se decide.
       const r = k.resena, reps = k.reportesR ?? [], hace = (iso: string) => { const h = (ahora - new Date(iso).getTime()) / 3_600_000; return h < 1 ? E2("menos de 1 h", "under 1 h") : h < 24 ? `${Math.floor(h)} h` : `${Math.floor(h / 24)} d`; };

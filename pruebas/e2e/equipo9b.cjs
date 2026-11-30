@@ -27,6 +27,9 @@ const SOLO = iSolo < 0 ? null : String(process.argv[iSolo + 1] ?? '').split(',')
 const corre = (k) => !SOLO || SOLO.includes(k);
 const iRef = process.argv.indexOf('--puntos-de'), REF = iRef < 0 ? null : process.argv[iRef + 1];
 let fallas = 0, checks = 0;
+// 30 nov (tercera revisión) · Si algo se queda esperando una promesa que nunca llega (p. ej. un camino que no debía correr llama a un módulo sin su doble),
+// Node se va con 0 a mitad de la prueba: eso es una falla, no un verde (el final siempre sale con process.exit, que no pasa por aquí).
+process.on('beforeExit', () => { console.error(`✗ equipo9b no terminó: se quedó esperando algo después de ${checks} comprobaciones (${fallas} en rojo)`); process.exit(1); });
 const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}`); } };
 const RUN = crypto.randomBytes(3).toString('hex'), TAG = `[eq9b ${RUN}]`;
 let pila = [];
@@ -51,7 +54,7 @@ const STUBS = {
   'apps/web/lib/cuenta.ts': { dispositivo: async () => null, normalizarTelefono: (t) => t, mismoOrigen: async () => true },
   'next/cache': { revalidatePath: () => undefined, revalidateTag: () => undefined },
 };
-const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciudadesRol: [], ciudadVista: null, colas: ['rep', 'repUsr', 'apel', 'medios', 'cambio'], puede: () => true });
+const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciudadesRol: [], ciudadVista: null, colas: ['rep', 'repUsr', 'apel', 'medios', 'cambio', 'sop', 'estafa'], puede: () => true });
 
 (async () => {
   // ── Las cuentas (se guardan: la pantalla de la sección 4 las necesita) ──
@@ -108,8 +111,26 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
   const DSH = (await q1(`insert into driver_sanctions (user_id, city_id, kind, until, reason, by_user) values ($1, 'hzl', 'suspension', now() + interval '3 days', $2, $3) returning id::text`, [H, `Prueba ${TAG}`, K])).id;
   const OPH = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, status, mode, pay_mode, client_key, subtotal_cents, total_cents, is_test, sent_at)
     values ($1, 'order', 'hzl', $2, $3, 'done', 'pickup', 'none', gen_random_uuid(), 1200, 1200, true, now()) returning number`, [String(900000000 + crypto.randomInt(0, 99999999)), NV, H])).number;
-  const TKH = (await q1(`insert into support_cases (number, user_id, city_id, topic, status, priority, sla_due_at, origin)
-    values ('TK-' || (90000000 + floor(random() * 9999999))::bigint, $1::uuid, 'hzl', 'cuenta', 'new', 'normal', now() + interval '1 hour', 'form') returning number`, [H])).number;
+  // 30 nov (tercera revisión de Fable, I1/I2) · Colas › Ayuda y «Devolver otra vez»: un pedido de Hilda y uno de Gabi (su fusionada: la fila queda a su
+  // nombre), cada uno con su cobro (como din9t7), una ayuda escalada en «sop» y en «Posible estafa», y una devolución de boletos que falló con su alerta.
+  const ayudaYDinero = async (quien) => {
+    const o = await q1(`insert into operations (number, kind, city_id, business_id, user_id, pay_mode, client_key, status, total_cents, subtotal_cents, details, is_test)
+      values ($1, 'order', 'hzl', $2, $3, 'app', gen_random_uuid(), 'confirmed', 1200, 1200, '{}'::jsonb, true) returning id::text, number`, [String(900000000 + crypto.randomInt(0, 99999999)), NV, quien]);
+    const p = (await q1(`insert into payments (operation_id, user_id, business_id, city_id, kind, method, stripe_payment_intent, amount_cents, fee_cents, status, captured_at)
+      values ($1::bigint, $2, $3, 'hzl', 'full', 'card', $4, 1200, 100, 'captured', now()) returning id::text`, [o.id, quien, NV, `pi_fake_eq9b_${RUN}_${o.number}`])).id;
+    const h = (await q1(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, wants, status, escalated_by)
+      values ('H-' || nextval('help_request_number_seq'), $1::bigint, $2, 'hzl', $3, 'falta', 'reponer', 'escalated', 'user') returning id::text`, [o.id, NV, quien])).id;
+    const cola = async (k) => (await q1(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ($1, 'help_request', $2, $3, 'hzl') returning id::text`, [k, h, NV])).id;
+    const rf = (await q1(`insert into refunds (payment_id, amount_cents, reason, initiated_by, status, idem_key, last_error) values ($1::bigint, 500, 'boletos', 'buyer', 'failed', $2, 'stripe:expired_or_canceled_card') returning id::text`,
+      [p, `eq9b-${RUN}-${o.number}~fallida-1`])).id;
+    const al = (await q1(`insert into money_alerts (kind, subject_id, business_id, city_id, amount_cents, detail) values ('refund_failed', $1, $2, 'hzl', 500, $3::jsonb) returning id::text`,
+      [rf, NV, JSON.stringify({ es: `Devolución de boletos fallida ${TAG}`, en: `Failed ticket refund ${TAG}` })])).id;
+    return { op: o.id, num: o.number, p, h, sop: await cola('sop'), estafa: await cola('estafa'), al };
+  };
+  const AY = { H: await ayudaYDinero(H), G: await ayudaYDinero(G) };
+  // El caso de Soporte de Hilda, ligado a su pedido (lo cobrado: la pantalla ofrecería «Resolver y devolver»).
+  const TKH = (await q1(`insert into support_cases (number, user_id, city_id, topic, status, priority, sla_due_at, origin, operation_id)
+    values ('TK-' || (90000000 + floor(random() * 9999999))::bigint, $1::uuid, 'hzl', 'cuenta', 'new', 'normal', now() + interval '1 hour', 'form', $2::bigint) returning number`, [H, AY.H.op])).number;
 
   try {
     // ── 1 · La base ──
@@ -158,7 +179,10 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
         (select count(*)::int from points_entries where by_staff = $1) as p, (select count(*)::int from coin_entries where by_staff = $1) as m, (select count(*)::int from admin_notes where by_staff = $1) as n,
         (select count(*)::int from sensitive_changes where requested_by = $1 or decided_by = $1) as c, (select count(*)::int from admin_messages where by_staff = $1) as x,
         (select count(*)::int from claims where decided_by = $1) as r, (select count(*)::int from driver_sanctions where by_user = $1 or lifted_by = $1) as d,
-        (select count(*)::int from support_refunds where staff_id = $1) as dv`, [H]));
+        (select count(*)::int from support_refunds where staff_id = $1) as dv, (select count(*)::int from refunds where payment_id = any($2::bigint[])) as rf,
+        (select count(*)::int from money_alert_notes where staff_id = $1) as an, (select count(*)::int from help_requests where id = any($3::bigint[]) and status <> 'escalated') as hr,
+        (select count(*)::int from help_requests where id = any($3::bigint[]) and paused_at is not null) as hp, (select count(*)::int from operations where user_id = any($4::uuid[])) as op`,
+        [H, [AY.H.p, AY.G.p], [AY.H.h, AY.G.h], [H, G]]));
       const antes = await cuantas();
       const SUYA = 'Es tu cuenta, o una que se juntó con la tuya: lo hace otra persona del equipo.';
       for (const [quien, id] of [['su fusionada', G], ['su propia cuenta', H], ['la fusionada de su fusionada', E]]) {
@@ -205,17 +229,29 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
       const DEV = 'Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.';
       ok((await ATX.devolverTx(OPH, '5', 'Prueba equipo9b', crypto.randomUUID())).mensaje === DEV && (await ASO.sopDevolver(TKH, '5', crypto.randomUUID(), 'Te devolvemos lo de tu pedido', null)).mensaje === DEV,
         'no se devuelve dinero a sí misma (Transacciones › Devolver y Soporte › Resolver y devolver)');
+      // 30 nov (tercera revisión de Fable, I1/I2) · Colas › Ayuda (resolver, con o sin dinero, reponer, la posible estafa) y «Devolver otra vez», sin excepción.
+      const AYUDA = 'Esta ayuda es tuya (de tu cuenta o de una que se juntó con la tuya): la resuelve otra persona del equipo.';
+      for (const [quien, x] of [['su fusionada', AY.G], ['su propia cuenta', AY.H]]) {
+        ok((await ACO.decidirSop(x.sop, 'Revisamos tu pedido con el negocio', null, null)).mensaje === AYUDA, `Colas › Ayuda no resuelve la ayuda de ${quien} («Resolver con un mensaje»)`);
+        ok((await ACO.decidirSop(x.sop, 'Revisamos tu pedido: te devolvemos lo de esos platos', '5', crypto.randomUUID())).mensaje === AYUDA, `Colas › Ayuda no le devuelve dinero a ${quien} («Resolver y devolver»)`);
+        ok((await ACO.reponerSop(x.sop, 'Hablamos con el negocio: te reponen lo que faltó')).mensaje === AYUDA, `Colas › Ayuda no repone el pedido de ${quien} («Resolver y reponer»)`);
+        ok((await ACO.decidirEstafa(x.estafa, 'sin_accion', 'Revisamos las fotos y lo publicado')).mensaje === AYUDA && (await ACO.decidirEstafa(x.estafa, 'sancion', 'Revisamos las fotos y lo publicado')).mensaje === AYUDA
+          && (await ACO.pausaEstafa(x.estafa, true, 'Mientras lo revisamos')).mensaje === AYUDA, `Posible estafa: ni decide ni pausa la ayuda de ${quien} («Sanción», «Sin acción», «Pausar»)`);
+        ok((await ATX.devolverOtraVezTx(x.al, 'Prueba equipo9b')).mensaje === DEV, `«Devolver otra vez» no le devuelve a ${quien} (unos boletos cuya devolución falló)`);
+      }
       // En inglés (cookie tl_lang=en).
       SESION.lang = 'en';
       ok((await AU.sancionar(G, 'adv', 'Prueba equipo9b')).mensaje === 'It’s your account, or one merged with yours: another team member does it.'
         && (await AG.usrAjustarPuntos(G, 'c', '10', 'Prueba equipo9b')).mensaje === 'Nobody adjusts their own points (or those of an account merged with theirs).'
         && (await AC.decidirApel(QAG, 'lifted', 'Prueba equipo9b')).mensaje === 'It’s your appeal (from your account or one merged with yours): another team member decides it.'
-        && (await AC.decidirRepUsr(QRG, 'sin_accion', 'Prueba equipo9b')).mensaje === 'It’s a report about you (your account or one merged with yours): another team member decides it.', 'los mensajes en inglés');
+        && (await AC.decidirRepUsr(QRG, 'sin_accion', 'Prueba equipo9b')).mensaje === 'It’s a report about you (your account or one merged with yours): another team member decides it.'
+        && (await ACO.decidirSop(AY.H.sop, 'Revisamos tu pedido con el negocio', null, null)).mensaje === 'This help request is yours (from your account or one merged with yours): another team member resolves it.'
+        && (await ATX.devolverOtraVezTx(AY.G.al, 'Prueba equipo9b')).mensaje === 'That money goes to your account, or one merged with yours: another team member makes the refund.', 'los mensajes en inglés');
       SESION.lang = 'es';
       const despues = await cuantas();
-      ok(JSON.stringify(antes) === JSON.stringify(despues), `nada se guardó: ni sanciones, auditoría, puntos, monedas, notas, pedidos ni mensajes de Hilda (${JSON.stringify(despues)})`);
-      ok((await q1(`select status from appeals where id = $1::bigint`, [APG])).status === 'open' && (await q1(`select count(*)::int as n from queue_items where id = any($1::bigint[]) and status = 'open'`, [[QRG, QC.borrar, QC.fusionar, QC.hacia, QC.suyo, QR.suyo, QR.deSuNegocio]])).n === 7
-        && (await q1(`select lifted_at is null as v from driver_sanctions where id = $1::bigint`, [DSH])).v, 'la apelación, el reporte, los cambios, los reclamos y su suspensión de repartidor siguen como estaban, para otra persona del equipo');
+      ok(JSON.stringify(antes) === JSON.stringify(despues), `nada se guardó: ni sanciones, auditoría, puntos, monedas, notas, pedidos, mensajes, devoluciones, notas de alertas, ayudas ni pedidos repuestos de Hilda (${JSON.stringify(despues)})`);
+      ok((await q1(`select status from appeals where id = $1::bigint`, [APG])).status === 'open' && (await q1(`select count(*)::int as n from queue_items where id = any($1::bigint[]) and status = 'open'`, [[QRG, QC.borrar, QC.fusionar, QC.hacia, QC.suyo, QR.suyo, QR.deSuNegocio, AY.H.sop, AY.H.estafa, AY.G.sop, AY.G.estafa]])).n === 11
+        && (await q1(`select lifted_at is null as v from driver_sanctions where id = $1::bigint`, [DSH])).v, 'la apelación, el reporte, los cambios, los reclamos, las ayudas y su suspensión de repartidor siguen como estaban, para otra persona del equipo');
       // Control: un cambio sobre otra persona sí lo decide (lo rechaza; nada se aplica).
       const rc = await ACO.decidirCambio(QC.control, false, 'Prueba equipo9b (control)');
       ok(rc.ok, `control: Hilda rechaza el pedido de borrar la cuenta de Vero (${rc.mensaje})`);
@@ -309,6 +345,19 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
           ok(await contiene(p, 'Esa cuenta de repartidor es tuya, o se juntó con la tuya: lo decide otra persona del equipo.') && !(await boton(p, 'Sancionar')) && !(await boton(p, 'Levantar')),
             `${w} · el 360° de su cuenta de repartidor: el candado y sin «Sancionar» ni «Levantar»`);
           await p.screenshot({ path: `${OUT}eq9b-repartidor-propio-${w}.png`, fullPage: true });
+          // 30 nov (tercera revisión de Fable) · Colas › Ayuda, Transacciones y Soporte: lo suyo, con el candado y sin resolver ni devolver.
+          await p.goto(B + `/admin/colas?caso=${AY.H.sop}`);
+          ok(await contiene(p, 'Esta ayuda es tuya (de tu cuenta o de una que se juntó con la tuya): la resuelve otra persona del equipo.') && !(await boton(p, 'Resolver con un mensaje'))
+            && !(await boton(p, 'Resolver y reponer')) && !(await boton(p, 'Resolver y devolver')), `${w} · Colas › la ayuda de su persona: el candado y sin botones`);
+          await p.screenshot({ path: `${OUT}eq9b-ayuda-propia-${w}.png`, fullPage: true });
+          await p.goto(B + `/admin/transacciones?q=${AY.H.num}`);
+          ok(await contiene(p, 'Las operaciones tuyas (o de una cuenta que se juntó con la tuya) salen sin «Devolver»: la devolución la hace otra persona del equipo.') && !(await boton(p, 'Devolver')),
+            `${w} · Transacciones › su pedido: el candado y sin «Devolver»`);
+          await p.screenshot({ path: `${OUT}eq9b-tx-propia-${w}.png`, fullPage: true });
+          await p.goto(B + `/admin/soporte?caso=${TKH}`);
+          ok(await contiene(p, 'Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.') && !(await boton(p, 'Resolver y devolver')),
+            `${w} · Soporte › su caso: el candado y sin «Resolver y devolver»`);
+          await p.screenshot({ path: `${OUT}eq9b-soporte-propio-${w}.png`, fullPage: true });
           await ctx.close();
         }
         // Control: Karla ve los botones en el reporte sobre Gabi (no es de su persona).
@@ -318,6 +367,12 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
         ok(await espera(() => boton(p, 'Sancionar')) && await boton(p, 'Sin acción') && !(await texto(p)).includes('Es un reporte sobre ti'), 'control: Karla ve «Sin acción» y «Sancionar» en el reporte sobre Gabi');
         await p.goto(B + `/admin/colas?caso=${QR.suyo}`);
         ok(await espera(() => boton(p, 'Rechazar')) && !(await texto(p)).includes('Este reclamo es tuyo'), 'control: Karla ve «Aplicar cambio» y «Rechazar» en el reclamo de Hilda (no es de su persona)');
+        await p.goto(B + `/admin/colas?caso=${AY.H.sop}`);
+        ok(await espera(() => boton(p, 'Resolver con un mensaje')) && await boton(p, 'Resolver y devolver') && !(await texto(p)).includes('Esta ayuda es tuya'), 'control: Karla ve «Resolver con un mensaje» y «Resolver y devolver» en la ayuda de Hilda');
+        await p.goto(B + `/admin/transacciones?q=${AY.H.num}`);
+        ok(await espera(() => boton(p, 'Devolver')) && !(await texto(p)).includes('Las operaciones tuyas'), 'control: Karla ve «Devolver» en el pedido de Hilda');
+        await p.goto(B + `/admin/soporte?caso=${TKH}`);
+        ok(await espera(() => boton(p, 'Resolver y devolver')) && !(await texto(p)).includes('Ese dinero es para tu cuenta'), 'control: Karla ve «Resolver y devolver» en el caso de Soporte de Hilda');
         await ctx.close();
         ok(!errores.length, `sin errores en la página${errores.length ? `: ${errores.slice(0, 3).join(' | ')}` : ''}`);
       } finally { await br.close(); }
@@ -325,7 +380,9 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
   } finally {
     // Lo abierto de la prueba se cierra (nada se borra): la apelación, el reporte y el rol de las dos.
     await q(`update queue_items set status = 'decided', decision = 'prueba', reason = 'equipo9b', decided_at = now() where id = any($1::bigint[]) and status = 'open'`,
-      [[QAG, QRG, QAH, ...Object.values(QC), ...Object.values(QR)]]).catch(() => undefined);
+      [[QAG, QRG, QAH, ...Object.values(QC), ...Object.values(QR), AY.H.sop, AY.H.estafa, AY.G.sop, AY.G.estafa]]).catch(() => undefined);
+    await q(`update help_requests set status = 'resolved', resolution = 'equipo9b', resolved_at = now(), resolved_by = $1, closed_by = 'admin' where id = any($2::bigint[]) and status <> 'resolved'`, [K, [AY.H.h, AY.G.h]]).catch(() => undefined);
+    await q(`insert into money_alert_notes (alert_id, action, staff_id, note) select x::bigint, 'resuelta', $1::uuid, 'equipo9b: prueba' from unnest($2::text[]) x`, [K, [AY.H.al, AY.G.al]]).catch(() => undefined);
     await q(`update sensitive_changes set status = 'rejected', decided_by = $1, decided_at = now(), decision_reason = 'equipo9b' where reason = $2 and status = 'pending'`, [K, `Prueba ${TAG}`]).catch(() => undefined);
     await q(`update claims set status = 'rejected', decided_by = $1, decided_at = now(), reason = 'equipo9b' where business_id = any($2::text[]) and status = 'pending'`, [K, [NH, NV]]).catch(() => undefined);
     await q(`update driver_sanctions set lifted_at = now(), lifted_by = $1, lift_reason = 'equipo9b' where id = $2::bigint and lifted_at is null`, [K, DSH]).catch(() => undefined);
