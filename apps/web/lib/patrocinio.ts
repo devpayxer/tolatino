@@ -1057,8 +1057,9 @@ export type PatAdm = { id: string; kind: "negocio" | "evento"; negocio: string; 
   /* 0247 · Su renovación y el banco de quien la paga (RENOV_ADMIN_SQL): «pendiente» (espera que la confirme), «vencida», «banco_no» o «apagada» (no se
      renovó porque no se confirmó; no se cobró nada). */
   banco: "pendiente" | "vencida" | "banco_no" | "apagada" | "no_sigue" | null;
-  /* 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (1)) · El negocio que mira «Terminar» en un patrocinio de evento (el del evento: terminarPorAdminEvento) y si
-     es de un negocio suyo (lo pone la página con susNegocios): sin «Terminar» y lo dice. Guardián equipoNoActuaSobreSuNegocio. */
+  /* 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (1)) · En un patrocinio de evento, el negocio del evento (negEvento; el que lo pagó es «negocio»): los dos
+     los mira terminarPorAdminEvento. «suyo»: alguno es un negocio suyo (lo pone la página con susNegocios): sin «Terminar» y lo dice. Guardián
+     equipoNoActuaSobreSuNegocio. */
   negEvento?: string | null; suyo?: boolean };
 export async function patrociniosAdmin(ciudades: string[], ciudad: string | null, lang: "es" | "en", desde: string | null, estado: "vivos" | "terminados" | "todos" = "vivos"): Promise<{ filas: PatAdm[]; mas: string | null; activos: number; reservados: number }> {
   const cur = desde && /^\d{1,18}$/.test(desde) ? desde : null;

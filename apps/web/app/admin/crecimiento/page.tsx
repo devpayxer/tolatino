@@ -25,7 +25,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   // 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (1)) · Patrocinios: sus negocios, una vez por página; «suyo» por fila con el negocio que mira «Terminar» (el
   // del patrocinio; en un evento, el del evento). Sin «Terminar» y lo dice. Guardián equipoNoActuaSobreSuNegocio.
   const mios = t === "pat" ? await susNegocios(db(), s.id) : null;
-  const conSuyo = <T extends { filas: PatAdm[] }>(r: T): T => ({ ...r, filas: r.filas.map((x) => ({ ...x, suyo: !!mios?.has(x.kind === "evento" ? x.negEvento ?? "" : x.negocio) })) });
+  // (P3) En un evento, el negocio del evento Y el que lo pagó (x.negocio: a quien vuelve lo no usado), como terminarPorAdminEvento.
+  const conSuyo = <T extends { filas: PatAdm[] }>(r: T): T => ({ ...r, filas: r.filas.map((x) => ({ ...x, suyo: !!mios && (mios.has(x.negocio) || (x.kind === "evento" && mios.has(x.negEvento ?? ""))) })) });
   const d: DatosCrec = {
     t, ciudad: c, ciudadForm: cf, ciudades: cs, kpi: await resumen(s, c),
     puede: { editar: s.puede("mkt", "editar"), aprobar: s.puede("mkt", "aprobar"), todas: !s.cities.length },

@@ -39,6 +39,18 @@ export async function susNegocios(c: Pick<PoolClient, "query">, staffId: string)
   return new Set((await c.query<{ n: string[] | null }>(`select sus_negocios($1::uuid) as n`, [a])).rows[0]?.n ?? []);
 }
 
+/* 30 nov (revisión de Fable de 33cd4d9, P1 y P2) · «Soltar» lo suyo que tenía a su nombre: la última nota de esa alerta del dinero (o de esa diferencia de la
+   conciliación) es un «Me hago cargo» de ESTA cuenta del equipo. Solo deja «Reabrir» (que la vuelve a dejar sin dueño) aunque el dinero sea de un negocio
+   suyo, como «Soltar» en Colas (M9): nada se decide. La última nota, con el mismo orden que la pantalla (at, id). Guardián equipoNoActuaSobreSuNegocio. */
+export async function aSuNombre(c: Pick<PoolClient, "query">, donde: "alerta" | "diferencia", llave: string, staffId: string): Promise<boolean> {
+  const a = uuidONulo(staffId);
+  if (!a || (donde === "alerta" && !/^\d{1,18}$/.test(String(llave)))) return false;
+  const r = await c.query<{ x: boolean | null }>(donde === "alerta"
+    ? `select n.action = 'me_hago_cargo' and n.staff_id = $2::uuid as x from money_alert_notes n where n.alert_id = $1::bigint order by n.at desc, n.id desc limit 1`
+    : `select n.action = 'me_hago_cargo' and n.staff_id = $2::uuid as x from recon_diff_notes n where n.diff_key = $1::text order by n.at desc, n.id desc limit 1`, [String(llave), a]);
+  return r.rows[0]?.x === true;
+}
+
 /* De quién es un caso de Colas (caso_partes, 0260): las cuentas y los negocios que toca, según lo que es. «Tomar», «Asignar a…», cada decisión y la
    ficha del caso preguntan con ellas por esSuPersona y esSuNegocio (no se toma ni se asigna a quien es el caso). «desconocido»: un tipo de caso que
    caso_partes no conoce; falla cerrado (nadie lo decide ni lo toma hasta que tenga su rama). */

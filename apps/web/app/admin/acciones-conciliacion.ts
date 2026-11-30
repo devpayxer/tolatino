@@ -13,7 +13,8 @@ export async function conciliacionNota(llave: string, accion: string, nota: stri
   const s = await staff();
   if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: "Tu rol no decide sobre dinero." };
   if (!["me_hago_cargo", "resuelta", "reabierta"].includes(String(accion)) || !/^[a-z_]+:[a-z_]+:[A-Za-z0-9_.:-]{1,200}$/.test(String(llave ?? ""))) return { ok: false, mensaje: "Esa diferencia no existe." };
-  const r = await (await import("@/lib/conciliacion")).notaDiferencia(s, String(llave), accion as "me_hago_cargo" | "resuelta" | "reabierta", String(nota ?? ""));
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b); // (P2) el mensaje de lo de su negocio, en su idioma
+  const r = await (await import("@/lib/conciliacion")).notaDiferencia(s, String(llave), accion as "me_hago_cargo" | "resuelta" | "reabierta", String(nota ?? ""), E2);
   return r.ok ? { ok: true, mensaje: accion === "me_hago_cargo" ? "Es tuya. Quedó en la auditoría." : accion === "resuelta" ? "Resuelta. Quedó en la auditoría." : "Otra vez sin dueño." } : { ok: false, mensaje: r.msg };
 }
 

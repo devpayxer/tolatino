@@ -569,12 +569,13 @@ export async function terminarPorAdminEvento(staffId: string, ciudades: string[]
   if (!ID.test(String(id))) return no("Ese patrocinio no existe.", "That sponsorship does not exist.");
   if (m.length < 3) return no("Escribe el motivo.", "Write the reason.");
   const r = await tx(async (c) => {
-    const s = (await c.query<{ evento: string; ciudad: string; estado: string; negocio: string | null }>(`select event_id::text as evento, city_id as ciudad, status as estado,
-      (select e.business_id from events e where e.id = event_sponsorships.event_id) as negocio from event_sponsorships where id = $1::bigint for update`, [id])).rows[0];
+    // (Revisión de Fable de 33cd4d9, P3) El negocio del evento Y el que lo pagó (event_sponsorships.business_id: a quien vuelve lo no usado).
+    const s = (await c.query<{ evento: string; ciudad: string; estado: string; negocio: string | null; negocio_pat: string }>(`select event_id::text as evento, city_id as ciudad, status as estado,
+      (select e.business_id from events e where e.id = event_sponsorships.event_id) as negocio, business_id as negocio_pat from event_sponsorships where id = $1::bigint for update`, [id])).rows[0];
     if (!s) return no("Ese patrocinio no existe.", "That sponsorship does not exist.");
     if (ciudades.length && !ciudades.includes(s.ciudad)) return no("Esa ciudad no es tuya.", "That city is not yours.");
     // 30 nov (0260) · Ni el patrocinio de un evento de su propio negocio. Guardián equipoNoActuaSobreSuNegocio.
-    if (await esSuNegocio(c, staffId, s.negocio)) return no("Este patrocinio es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo termina otra persona del equipo.", "This sponsorship is for a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member ends it.");
+    if (await esSuNegocio(c, staffId, s.negocio, s.negocio_pat)) return no("Este patrocinio es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo termina otra persona del equipo.", "This sponsorship is for a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member ends it.");
     if (s.estado !== "activo" && s.estado !== "reservado") return no("Ya terminó.", "It is already over.");
     const d = (await c.query<{ cents: number | null }>(
       `update event_sponsorships set status = case when status = 'reservado' then 'cancelado' else 'terminado' end, end_kind = 'admin', end_reason = $2, ended_at = now(), ended_by = $3, auto_renew = false,

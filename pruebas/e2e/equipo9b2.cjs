@@ -21,6 +21,8 @@
 //   caso que no conoce (texto de abrir(), con un doble de partesDelCaso: la base no deja insertar un tipo sin rama), y las pantallas que todavía ofrecían el
 //   botón: la ficha del evento, Organizadores, Liquidaciones, Destacados, Patrocinios, Cupones, Incidencias, El Compa (pausa y número) y Catálogo (la foto
 //   de su negocio), con el candado y sin la acción; Karla sí la ve.
+//   Revisión de Fable de 33cd4d9: (P1) lo que tiene a su nombre («Me hago cargo» de antes) lo suelta con «Reabrir», y nada más; (P2) la diferencia de la
+//   conciliación de NH (recon_diffs.business_id), igual, en el servidor y en Planes › Ingresos; (P3) el patrocinio de un evento de Vero que pagó NH.
 // Uso: node pruebas/e2e/equipo9b2.cjs [--solo 1,2,3]   (las secciones 1 y 2 no necesitan el servidor; la 3 sí). Al revés: alrevesEquipoNegocio.
 const ENT = require('../lib/entorno.cjs');
 require('../lib/base-rota.cjs').devolver();
@@ -179,6 +181,25 @@ const FOTO_CAT = 'Esa foto es de un negocio tuyo (la misma que tiene un negocio 
   const ALF = (await q1(`insert into money_alerts (kind, subject_id, city_id, amount_cents, detail) values ('refund_failed', $1, 'hzl', 300, $2::jsonb) returning id::text`,
     [rf2, JSON.stringify({ es: `Devolución fallida ${TAG}`, en: `Failed refund ${TAG}` })])).id;
   const SHA = crypto.randomBytes(32).toString('hex');
+  // (P3) Un evento de Vero (NV) con un patrocinio que pagó NH (event_sponsorships.business_id: a quien vuelve lo no usado).
+  const PATE = await crudo(async (k) => {
+    const e = (await k.query(`insert into events (slug, city_id, business_id, format, title, start_date, start_min, end_min, entry, status, approved_at)
+      values ($1, 'hzl', $2, 'noche', $3::jsonb, current_date - 10, 1200, 1320, 'tickets', 'done', now()) returning id::text`, [`eq9b2-v-${RUN}`, NV, JSON.stringify({ es: `Patrocinado ${TAG}`, en: `Sponsored ${TAG}` })])).rows[0].id;
+    return (await k.query(`insert into event_sponsorships (event_id, business_id, city_id, starts_at, ends_at, duration, status, price_cents, payer_user_id)
+      values ($1::bigint, $2, 'hzl', now() - interval '1 day', now() + interval '6 days', 'week', 'activo', 1500, $3) returning id::text`, [e, NH, H])).rows[0].id;
+  });
+  // (P2) La conciliación de un día viejo (fuera de los 14 de la lista: no le cambia el día a otra prueba) con una diferencia de un pago de NH.
+  const DIA = (await q1(`select to_char(current_date - 45, 'YYYY-MM-DD') as d`)).d, DK = `payment_intent:falta_en_libro:pi_eq9b2_${RUN}`;
+  {
+    const c = await db.connect();
+    try {
+      await c.query('begin');
+      const run = (await c.query(`insert into recon_runs (day, mode, status, por, actor_id, diffs, diff_cents, started_at) values ($1::date, 'simulador', 'diferencias', 'equipo', $2, 1, 500, now()) returning id::text`, [DIA, K])).rows[0].id;
+      await c.query(`insert into recon_diffs (run_id, day, kind, problem, diff_key, stripe_id, business_id, city_id, stripe_cents, diff_cents, stripe_status)
+        values ($1::bigint, $2::date, 'payment_intent', 'falta_en_libro', $3, $4, $5, 'hzl', 500, 500, 'succeeded')`, [run, DIA, DK, `pi_eq9b2_${RUN}`, NH]);
+      await c.query('commit');
+    } catch (e) { await c.query('rollback').catch(() => undefined); throw e; } finally { c.release(); }
+  }
   const FOTO = await crudo(async (k) => {
     await k.query(`insert into media (owner_kind, owner_id, url, uploaded_by, status, sha256) values ('business', $1, $2, $3::uuid, 'visible', $4)`, [NH, `/medios/n/eq9b2-${RUN}-negocio.jpg`, H, SHA]);
     return (await k.query(`insert into media (owner_kind, owner_id, url, uploaded_by, status, sha256) values ('user', $1, $2, $3::uuid, 'visible', $4) returning id::text`, [H, `/medios/n/eq9b2-${RUN}-suya.jpg`, H, SHA])).rows[0].id;
@@ -255,6 +276,9 @@ const FOTO_CAT = 'Esa foto es de un negocio tuyo (la misma que tiene un negocio 
       ok((await ACR.destacadoFijar('hzl', NH, 'fijar', 'Prueba equipo9b2')).mensaje === NEG_H && (await ACR.destacadoFijar('hzl', NM, 'quitar', 'Prueba equipo9b2')).mensaje === NEG_H,
         'Crecimiento no fija ni quita de la lista el destacado de su negocio');
       ok((await ACR.patrocinioTerminar(PAT_ID, 'Prueba equipo9b2', true)).mensaje === PAT, 'Crecimiento no termina (ni devuelve) el patrocinio de su negocio');
+      // (P3) Ni el de un evento de otra persona que pagó su negocio (lo no usado volvería a su negocio).
+      const pe = await ACR.patrocinioEventoTerminar(PATE, 'Prueba equipo9b2', true);
+      ok(!pe.ok && pe.mensaje === PAT && (await q1(`select status from event_sponsorships where id = $1::bigint`, [PATE])).status === 'activo', `Patrocinios: no termina el de un evento que pagó su negocio (${pe.mensaje})`);
       ok((await AEV.liqSoltar(EV.s, 'Prueba equipo9b2')).mensaje === LIQ && (await AEV.liqRetener(EV.s, 'Prueba equipo9b2')).mensaje === LIQ, 'Eventos no suelta ni retiene la liquidación de su negocio');
       ok((await AEV.evtOcultar(EV.e, true, 'Prueba equipo9b2')).mensaje === EVT && (await AEV.evtCancelarAdmin(EV.e, 'Prueba equipo9b2')).mensaje === EVT && (await AEV.evtOrganizador(NH, 'verificar', 'Prueba equipo9b2')).mensaje === NEG_H,
         'Eventos no oculta, cancela ni verifica lo de su negocio');
@@ -333,6 +357,29 @@ const FOTO_CAT = 'Esa foto es de un negocio tuyo (la misma que tiene un negocio 
         && (await ACO.tomarCaso(QPH)).mensaje === 'This case is yours, or about a business of yours (your account or one merged with yours): you don’t take it or assign it to yourself. Another team member decides it.', 'los mensajes en inglés');
       SESION.lang = 'es';
       const despues = await cuantas();
+      // (P2) La conciliación: la diferencia de un pago de NH ni se toma, ni se resuelve, ni se reabre.
+      const rd = [await AK.conciliacionNota(DK, 'me_hago_cargo', 'Prueba equipo9b2'), await AK.conciliacionNota(DK, 'resuelta', 'Prueba equipo9b2'), await AK.conciliacionNota(DK, 'reabierta', 'Prueba equipo9b2')];
+      ok(rd.every((x) => !x.ok && x.mensaje === DIN) && (await q1(`select count(*)::int as n from recon_diff_notes where diff_key = $1`, [DK])).n === 0,
+        `Conciliación: no toma, resuelve ni reabre la diferencia de su negocio${rd.some((x) => x.mensaje !== DIN) ? ` (${JSON.stringify(rd.map((x) => x.mensaje))})` : ''}`);
+      // (P1) Lo que tenía a su nombre (un «Me hago cargo» de antes de la regla) lo suelta con «Reabrir», y nada más; el de Karla no lo suelta.
+      const ultA = async () => (await q1(`select action || '|' || staff_id as x from money_alert_notes where alert_id = $1::bigint order by at desc, id desc limit 1`, [ALF])).x;
+      await q(`insert into money_alert_notes (alert_id, action, staff_id, note) values ($1::bigint, 'me_hago_cargo', $2::uuid, 'equipo9b2: de antes de la regla')`, [ALF, H]);
+      const a1 = await AK.alertaNota(ALF, 'resuelta', 'Prueba equipo9b2'), a2 = await AK.alertaNota(ALF, 'reabierta', 'Prueba equipo9b2: la suelto'), a3 = await AK.alertaNota(ALF, 'reabierta', 'Prueba equipo9b2');
+      const ua1 = await ultA();
+      await q(`insert into money_alert_notes (alert_id, action, staff_id, note) values ($1::bigint, 'me_hago_cargo', $2::uuid, 'equipo9b2: Karla')`, [ALF, K]);
+      const a4 = await AK.alertaNota(ALF, 'reabierta', 'Prueba equipo9b2'), ua2 = await ultA();
+      await q(`insert into money_alert_notes (alert_id, action, staff_id, note) values ($1::bigint, 'reabierta', $2::uuid, 'equipo9b2: Karla la suelta')`, [ALF, K]);
+      ok(!a1.ok && a1.mensaje === DIN && a2.ok && ua1 === `reabierta|${H}` && !a3.ok && a3.mensaje === DIN && !a4.ok && a4.mensaje === DIN && ua2 === `me_hago_cargo|${K}`,
+        `«Reabrir» suelta la alerta de su negocio que tenía a su nombre, y nada más (${[a1, a2, a3, a4].map((x) => x.mensaje ?? (x.ok ? 'ok' : '')).join(' | ')} · ${ua1} · ${ua2})`);
+      const ultD = async () => (await q1(`select action || '|' || staff_id as x from recon_diff_notes where diff_key = $1 order by at desc, id desc limit 1`, [DK])).x;
+      await q(`insert into recon_diff_notes (diff_key, action, staff_id, note) values ($1, 'me_hago_cargo', $2::uuid, 'equipo9b2: de antes de la regla')`, [DK, H]);
+      const c1 = await AK.conciliacionNota(DK, 'resuelta', 'Prueba equipo9b2'), c2 = await AK.conciliacionNota(DK, 'reabierta', 'Prueba equipo9b2: la suelto'), c3 = await AK.conciliacionNota(DK, 'reabierta', 'Prueba equipo9b2');
+      const ud1 = await ultD();
+      ok(!c1.ok && c1.mensaje === DIN && c2.ok && !c3.ok && c3.mensaje === DIN && ud1 === `reabierta|${H}`, `«Reabrir» suelta la diferencia de su negocio que tenía a su nombre (${[c1, c2, c3].map((x) => x.mensaje ?? '').join(' | ')} · ${ud1})`);
+      SESION.staff = equipo(K);
+      const dk = await AK.conciliacionNota(DK, 'me_hago_cargo', 'Prueba equipo9b2 (control)');
+      SESION.staff = equipo(H);
+      ok(dk.ok && (await ultD()) === `me_hago_cargo|${K}`, `control: Karla sí se hace cargo de la diferencia de NH (${dk.mensaje})`);
       ok(JSON.stringify(antes) === JSON.stringify(despues), `nada se guardó: ni auditoría, notas, cambios, destacados, estados, pagos, patrocinio, liquidación, revisiones, casos, publicaciones, reseñas, devoluciones, rol ni permisos (${JSON.stringify(despues)})`);
       // «Tomar siguiente» (después de contar: si toma otro caso, eso sí se anota): el caso de vivienda de NH es el más viejo contra su plazo; a Hilda no se lo da.
       SESION.staff = equipo(H, { colas: ['vivienda'] });
@@ -432,6 +479,29 @@ const FOTO_CAT = 'Esa foto es de un negocio tuyo (la misma que tiene un negocio 
             `${w} · las alertas del dinero: la de su negocio (por el pago) sin «Resuelta» ni «Resolver a mano» (ni «Me hago cargo»), y lo dice`);
           await p.getByText(`Devolución fallida ${TAG}`).first().scrollIntoViewIfNeeded();
           await p.screenshot({ path: `${OUT}eq9b2-alertas-negocio-${w}.png`, fullPage: false });
+          // (P1) La de su negocio que tiene a su nombre: solo «Reabrir», y lo dice. A 1360 la suelta desde la pantalla.
+          await q(`insert into money_alert_notes (alert_id, action, staff_id, note) values ($1::bigint, 'me_hago_cargo', $2::uuid, 'equipo9b2: de antes de la regla')`, [ALF, H]);
+          await p.goto(B + `/admin/planes?tab=ing`);
+          const SOLTAR = 'La tienes a tu nombre, pero no la decides tú: suéltala con «Reabrir» para que la tome otra persona del equipo.';
+          ok(await contiene(p, `Devolución fallida ${TAG}`) && (await fila(p, `Devolución fallida ${TAG}`).innerText()).replace(/\s+/g, ' ').includes(SOLTAR) && await enFila(p, `Devolución fallida ${TAG}`, 'Reabrir')
+            && !(await enFila(p, `Devolución fallida ${TAG}`, 'Resuelta')) && !(await enFila(p, `Devolución fallida ${TAG}`, 'Me hago cargo')) && !(await enFila(p, `Devolución fallida ${TAG}`, 'Resolver a mano')),
+            `${w} · las alertas del dinero: la de su negocio a su nombre, solo «Reabrir»`);
+          await p.getByText(`Devolución fallida ${TAG}`).first().scrollIntoViewIfNeeded();
+          await p.screenshot({ path: `${OUT}eq9b2-alertas-soltar-${w}.png`, fullPage: false });
+          if (w === 1360) {
+            await fila(p, `Devolución fallida ${TAG}`).getByRole('button', { name: 'Reabrir', exact: true }).click();
+            await p.locator('textarea').last().fill('equipo9b2: es de un negocio mío, la suelto');
+            await pulsar(p, 'Reabrir');
+            ok(await espera(async () => (await q1(`select action || '|' || staff_id as x from money_alert_notes where alert_id = $1::bigint order by at desc, id desc limit 1`, [ALF])).x === `reabierta|${H}`),
+              '1360 · «Reabrir» desde la pantalla la suelta (queda sin dueño, con su nota)');
+          } else await q(`insert into money_alert_notes (alert_id, action, staff_id, note) values ($1::bigint, 'reabierta', $2::uuid, 'equipo9b2: la suelto')`, [ALF, H]);
+          // (P2) La diferencia de la conciliación de NH (la tiene Karla): sin acciones, y lo dice.
+          await p.goto(B + `/admin/planes?tab=ing&dia=${DIA}`);
+          ok(await contiene(p, `pi_eq9b2_${RUN}`) && (await fila(p, `pi_eq9b2_${RUN}`).innerText()).replace(/\s+/g, ' ').includes(DIN)
+            && !(await enFila(p, `pi_eq9b2_${RUN}`, 'Resuelta')) && !(await enFila(p, `pi_eq9b2_${RUN}`, 'Reabrir')) && !(await enFila(p, `pi_eq9b2_${RUN}`, 'Me hago cargo')),
+            `${w} · Conciliación: la diferencia de su negocio sin acciones`);
+          await p.getByText(`pi_eq9b2_${RUN}`).first().scrollIntoViewIfNeeded();
+          await p.screenshot({ path: `${OUT}eq9b2-conciliacion-${w}.png`, fullPage: false });
           // ── (Fusión 0260: lo que queda, (1)) Las pantallas que todavía ofrecían el botón sobre lo suyo ──
           await p.goto(B + `/admin/eventos/${EV.e}`);
           ok(await contiene(p, EVT) && await contiene(p, 'ORGANIZA') && !(await boton(p, 'Ocultar del módulo')) && !(await boton(p, 'Verificar')) && !(await boton(p, 'Bloquear publicación')),
@@ -448,6 +518,7 @@ const FOTO_CAT = 'Esa foto es de un negocio tuyo (la misma que tiene un negocio 
           await p.screenshot({ path: `${OUT}eq9b2-destacados-${w}.png`, fullPage: true });
           await p.goto(B + '/admin/crecimiento?t=pat&c=hzl');
           ok(await contiene(p, NOM.h) && await contiene(p, LOCK.pat) && !(await enFila(p, NOM.h, 'Terminar')), `${w} · Crecimiento › Patrocinios: el de su negocio sin «Terminar»`);
+          ok(await contiene(p, `Patrocinado ${TAG}`) && !(await enFila(p, `Patrocinado ${TAG}`, 'Terminar')), `${w} · Crecimiento › Patrocinios: el de un evento que pagó su negocio sin «Terminar»`);
           await p.screenshot({ path: `${OUT}eq9b2-patrocinios-${w}.png`, fullPage: true });
           await p.goto(B + '/admin/gamificacion?tab=cup&c=hzl');
           ok(await contiene(p, `Cupón ${TAG}`) && await contiene(p, LOCK.cup) && !(await enFila(p, `Cupón ${TAG}`, 'Aprobar')) && !(await enFila(p, `Cupón ${TAG}`, 'Rechazar')), `${w} · Gamificación › Cupones: el de su negocio sin acciones`);
@@ -500,7 +571,8 @@ const FOTO_CAT = 'Esa foto es de un negocio tuyo (la misma que tiene un negocio 
         ok(await espera(() => boton(p, 'Ocultar del módulo')) && await boton(p, 'Verificar') && !(await texto(p)).includes(EVT), 'control: Karla ve «Ocultar del módulo» y «Verificar» en la ficha del evento de NH');
         await p.goto(B + `/admin/eventos/liquidaciones?q=${encodeURIComponent(NOM.h)}`);
         ok(await espera(() => boton(p, 'Soltar')) && !(await texto(p)).includes(LOCK.liq), 'control: Karla ve «Soltar» en la liquidación de NH');
-        const filas = [['/admin/crecimiento?t=feat&c=hzl', `Prueba ${TAG}`, 'Retirar'], ['/admin/crecimiento?t=pat&c=hzl', NOM.h, 'Terminar'], ['/admin/gamificacion?tab=cup&c=hzl', `Cupón ${TAG}`, 'Aprobar'],
+        const filas = [['/admin/crecimiento?t=feat&c=hzl', `Prueba ${TAG}`, 'Retirar'], ['/admin/crecimiento?t=pat&c=hzl', NOM.h, 'Terminar'], ['/admin/crecimiento?t=pat&c=hzl', `Patrocinado ${TAG}`, 'Terminar'],
+          [`/admin/planes?tab=ing&dia=${DIA}`, `pi_eq9b2_${RUN}`, 'Resuelta'], ['/admin/gamificacion?tab=cup&c=hzl', `Cupón ${TAG}`, 'Aprobar'],
           ['/admin/repartidores?tab=incid', `Prueba ${TAG}`, 'Resolver'], ['/admin/compa?tab=ctl', `Prueba ${TAG}`, 'Levantar'], ['/admin/compa?tab=can', `Prueba ${TAG}`, 'Retirar']];
         const vistas = [];
         for (const [u, txt, b] of filas) { await p.goto(B + u); vistas.push((await contiene(p, txt)) && await enFila(p, txt, b) ? '' : `${u} sin «${b}»`); }
@@ -516,6 +588,7 @@ const FOTO_CAT = 'Esa foto es de un negocio tuyo (la misma que tiene un negocio 
     await q(`update help_requests set status = 'resolved', resolution = 'equipo9b2', resolved_at = now(), resolved_by = $1, closed_by = 'admin' where id = any($2::bigint[]) and status <> 'resolved'`, [K, [PH.h, PV.h]]).catch(() => undefined);
     await q(`update content_reports set status = 'dismissed', decided_by = $1, decided_at = now() where target_kind = 'com_post' and target_id = any($2::text[]) and status = 'open'`, [K, [PHP, PG, PU]]).catch(() => undefined);
     await q(`insert into money_alert_notes (alert_id, action, staff_id, note) values ($1::bigint, 'resuelta', $2::uuid, 'equipo9b2: prueba'), ($3::bigint, 'resuelta', $2::uuid, 'equipo9b2: prueba')`, [REV, K, ALF]).catch(() => undefined);
+    await crudo((k) => k.query(`update event_sponsorships set status = 'terminado', ended_at = now(), end_kind = 'admin', end_reason = 'equipo9b2' where id = $1::bigint and status = 'activo'`, [PATE])).catch(() => undefined);
     if (FEAT) await q(`update featured set retired_at = now(), retired_by = $2, retired_reason = 'equipo9b2' where id = $1::bigint and retired_at is null`, [FEAT, K]).catch(() => undefined);
     if (CUP) await crudo((k) => k.query(`update coupons set status = 'ended', ended_by = 'admin', ended_reason = 'equipo9b2', ended_at = now() where id = $1::bigint and status <> 'ended'`, [CUP])).catch(() => undefined);
     if (INC) await crudo((k) => k.query(`update delivery_incidents set status = 'resolved', resolution = 'equipo9b2', resolved_by = $2, resolved_at = now() where id = $1::bigint and status = 'open'`, [INC, K])).catch(() => undefined);

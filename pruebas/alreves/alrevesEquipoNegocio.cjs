@@ -74,6 +74,7 @@ const DEBEN = [['reponerSop', 'esSuNegocio'], ['verNinoCaso', 'esSuNegocio'], ['
   ['resolverIncidencia', 'esSuPersona'], ['resolverIncidencia', 'esSuNegocio'], ['hacer', 'esSuPersona', 'c, s\\.id, p\\.autor'], ['hacer', 'esSuNegocio', 'c, s\\.id, p\\.negocio'], ['loteOcultarUno', 'esSuPersona'],
   ['loteOcultarUno', 'esSuNegocio'], ['cmComOcultar', 'esSuPersona'], ['cmComOcultar', 'esSuNegocio'], ['pausarEn', 'esSuNegocio'], ['levantarPausa', 'esSuNegocio'], ['apagarEnHilo', 'esSuNegocio'],
   ['agregarNumero', 'esSuNegocio'], ['retirarNumero', 'esSuNegocio'], ['notaAlerta', 'esSuNegocio'], ['decidirApel', 'esSuNegocio'], ['catPortada', 'esSuNegocio'], ['catMosaico', 'esSuNegocio'],
+  ['notaDiferencia', 'esSuNegocio', 'db\\(\\), s\\.id, d\\.negocio'], ['terminarPorAdminEvento', 'esSuNegocio', 'c, staffId, s\\.negocio, s\\.negocio_pat'],
   ['decidirSop', 'esSuNegocio', 'c, s\\.id, \\.\\.\\.k\\.negocios'], ['reponerSop', 'esSuNegocio', 'c, s\\.id, \\.\\.\\.k\\.negocios'], ['devolverOtraVez', 'esSuNegocio', 'db\\(\\), s\\.id, a\\.negocio, a\\.negocio_pago']];
 for (const [fn, regla, args] of DEBEN) caso(SITIOS.some(([, x, r, a]) => x === fn && r === regla && (!args || a === args)), `SITIOS tiene la fila de ${fn} (${regla}${args ? `: ${plano(args)}` : ''})`);
 caso(SITIOS.length >= 72, `SITIOS tiene ${SITIOS.length} filas (al menos 72: no se achica)`);
@@ -95,6 +96,7 @@ const movidas = [['pausarEn', 'insert into compa_pauses'], ['notaAlerta', 'inser
 // ── Lo demás: [archivo, función (o null: el archivo), texto bueno (o RegExp), el defecto, mensaje que debe salir (null = el guardián NO debe fallar), qué es] ──
 const SN = archivoUltimaFn('sus_negocios'), EN = archivoUltimaFn('es_su_negocio'), CP = archivoUltimaFn('caso_partes'), CE = archivoUltimaFn('caso_es_de'), FR = archivoUltimaFn('featured_reglas');
 const A = 'apps/web/app/admin/', L = 'apps/web/lib/';
+const CO = L + 'conciliacion.ts', PE = L + 'patrocinio-evento.ts', AK = A + 'acciones-conciliacion.ts';
 const SP = L + 'su-persona.ts', AN = A + 'acciones-negocios.ts', PL = A + 'acciones-planes.ts', ACP = A + 'acciones-compa.ts', AH = A + 'acciones-hoy.ts', ACO = A + 'acciones-colas.ts',
   ACF = A + 'acciones-confianza.ts', ACC = A + 'acciones.ts', SE = L + 'soporte-equipo.ts', DA = L + 'dinero-alertas.ts', CI = L + 'compa/interruptores.ts', ACG = A + 'acciones-catalogo.ts',
   CL = A + 'Colas.tsx', PN = A + 'Planes.tsx', E = 'pruebas/e2e/equipo9b2.cjs';
@@ -102,6 +104,7 @@ const FORMA = 'esSuNegocio fuera de su forma', SNM = 'sus_negocios: los de su pe
 const SUELTA = '«Soltar»: quien trabaja la cola suelta lo que tiene asignado', ALERTAS = 'las alertas del dinero: lo de su negocio (el de la alerta o el del dinero)', COL = 'Colas: lo suyo sin decidir ni «Tomar»';
 const NUEVA = 'export async function exportarNegocios(';
 const N5 = '«Asignar a…» con un caso que caso_partes no conoce lo dice con el texto de abrir()', N3 = 'notaAlerta: el negocio de la alerta y el del dinero, con TODA acción';
+const SOLTAR_A = 'notaAlerta: el negocio de la alerta y el del dinero, con TODA acción', SOLTAR_D = 'notaDiferencia: el negocio de la diferencia, con TODA acción';
 const casos = [
   // ── La base (la definición viva) ──
   [SN, 'sus_negocios', " and (m.kind = 'owner' or cardinality(m.panel_access) > 0)", " and m.kind = 'owner'", SNM, 'sin el miembro del equipo del negocio con panel'],
@@ -136,6 +139,9 @@ const casos = [
   [ACO, 'reponerSop', 'const k = await partesDelCaso(c, id);', 'const k = { negocios: [] as string[] };', DE('reponerSop'), 'reponer sin caso_partes (M11)'],
   [ACF, 'decidirApel', 'const k = await partesDelCaso(c, q.id);', 'const k = { negocios: [] as string[] };', DE('decidirApel'), 'la apelación sin lo apelado (M2)'],
   [CI, 'levantarPausa', 'p.business_id as negocio', 'null::text as negocio', DE('levantarPausa'), 'la pausa sin su negocio (M1)'],
+  // (Revisión de Fable de 33cd4d9, P2 y P3) La diferencia sin su negocio; el patrocinio de un evento sin el negocio que lo pagó.
+  [CO, 'notaDiferencia', 'business_id as negocio from recon_diffs d', 'null::text as negocio from recon_diffs d', DE('notaDiferencia'), 'la diferencia sin su negocio (P2)'],
+  [PE, 'terminarPorAdminEvento', ', business_id as negocio_pat from event_sponsorships', ' from event_sponsorships', DE('terminarPorAdminEvento'), 'el patrocinio de un evento sin el negocio que lo pagó (P3)'],
   [ACG, 'catPortada', 'x.owner_id = any(sus_negocios($2::uuid))', 'x.owner_id = $2', DE('catPortada'), 'la portada sin sus negocios (M12b)'],
   // ── Colas: lo que no conoce, «Tomar siguiente», «Asignar a…», «Soltar» ──
   [ACO, 'abrir', /\n[ \t]*if \(k\.desconocido\) return DESCONOCIDO\(E2\);/, '\n  if (false) return DESCONOCIDO(E2);', 'abrir() y repartir: un caso que caso_partes no conoce', 'abrir() deja decidir lo que no conoce (M5)'],
@@ -151,6 +157,16 @@ const casos = [
   // (N3) «Me hago cargo» y «Reabrir» sobre el dinero de su negocio: la regla con TODA acción, y la pantalla sin «Me hago cargo».
   [DA, 'notaAlerta', '  if (await esSuNegocio(db(), s.id, a.negocio, a.negocio_dinero)) return', '  if (accion === "me_hago_cargo" || accion === "reabierta") return { ok: true };\n  if (await esSuNegocio(db(), s.id, a.negocio, a.negocio_dinero)) return', N3, '«Me hago cargo» y «Reabrir» se saltan la regla (N3)'],
   [DA, 'notaAlerta', '  if (await esSuNegocio(db(), s.id, a.negocio, a.negocio_dinero)) return', '  const decide = accion === "resuelta" || accion === "resuelta_a_mano" ? [a.negocio, a.negocio_dinero] : [];\n  if (await esSuNegocio(db(), s.id, ...decide)) return', N3, 'como estaba: la regla solo al resolver (N3)'],
+  // (Revisión de Fable de 33cd4d9, P1 y P2) Soltar lo suyo: la salida solo es «Reabrir» de lo que tiene a su nombre (aSuNombre), con la última nota y de ESA cuenta.
+  [DA, 'notaAlerta', 'if (accion !== "reabierta" || !(await aSuNombre(db(), "alerta", id, s.id))) {', 'if (accion !== "reabierta") {', SOLTAR_A, '«Reabrir» sobre lo suyo sin mirar si lo tiene a su nombre (P1)'],
+  [DA, 'notaAlerta', 'if (accion !== "reabierta" || !(await aSuNombre(db(), "alerta", id, s.id))) {', 'if (accion === "resuelta" || !(await aSuNombre(db(), "alerta", id, s.id))) {', SOLTAR_A, 'la salida abre otra acción que «Reabrir» (P1)'],
+  [CO, 'notaDiferencia', 'if (accion !== "reabierta" || !(await aSuNombre(db(), "diferencia", key, s.id))) {', 'if (accion !== "reabierta") {', SOLTAR_D, 'la diferencia: «Reabrir» sin mirar si la tiene a su nombre (P2)'],
+  [CO, 'notaDiferencia', '  if (accion !== "reabierta" || !(await aSuNombre(db(), "diferencia", key, s.id))) {\n    if (await esSuNegocio(db(), s.id, d.negocio)) return', '  if (accion === "me_hago_cargo") return { ok: true };\n  if (accion !== "reabierta" || !(await aSuNombre(db(), "diferencia", key, s.id))) {\n    if (await esSuNegocio(db(), s.id, d.negocio)) return', SOLTAR_D, 'la diferencia: «Me hago cargo» se salta la regla (P2)'],
+  [SP, 'aSuNombre', "from money_alert_notes n where n.alert_id = $1::bigint order by n.at desc, n.id desc limit 1", "from money_alert_notes n where n.alert_id = $1::bigint and n.staff_id = $2::uuid order by n.at desc, n.id desc limit 1", 'aSuNombre: solo si la ÚLTIMA nota', 'aSuNombre con su última nota, no la de todos (P1)'],
+  [SP, 'aSuNombre', "select n.action = 'me_hago_cargo' and n.staff_id = $2::uuid as x from recon_diff_notes", "select n.action = 'me_hago_cargo' as x from recon_diff_notes", 'aSuNombre: solo si la ÚLTIMA nota', 'aSuNombre sin mirar de quién es la nota (P2)'],
+  [SP, 'aSuNombre', '  return r.rows[0]?.x === true;', '  return r.rows[0]?.x !== false;', 'aSuNombre: solo si la ÚLTIMA nota', 'aSuNombre da por suya una alerta sin notas (P1)'],
+  [AK, 'conciliacionNota', '(await import("@/lib/conciliacion")).notaDiferencia(s, String(llave)', '(await import("@/lib/conciliacion")).notaDiferenciaSinRegla(s, String(llave)', 'conciliacionNota: no pasa por notaDiferencia()', 'la nota de la conciliación sin pasar por su sitio (P2)'],
+  [A + 'crecimiento/page.tsx', null, 'mios.has(x.negocio) || (x.kind === "evento" && ', '(x.kind === "evento" && ', 'Patrocinios: «suyo» por fila con los negocios que mira «Terminar»', 'Patrocinios de eventos sin el negocio que lo pagó (P3)'],
   [PN, null, '...(a.estado === "abierta" && !a.suyoNeg ? [{ l: E2("Me hago cargo"', '...(a.estado === "abierta" ? [{ l: E2("Me hago cargo"', 'las alertas del dinero: lo de su negocio sin «Me hago cargo»', 'Planes ofrece «Me hago cargo» en lo de su negocio (N3)'],
   // (Fusión 0260: lo que queda, (1)) susNegocios sin atajos; catFotoSuya, en la lista; la pantalla de Catálogo pregunta en las dos subidas; casos de la vida real.
   [SP, 'susNegocios', 'select sus_negocios($1::uuid) as n', 'select array(select b.id from businesses b where b.owner_user_id = $1::uuid) as n', 'susNegocios lee sus_negocios', 'susNegocios con su propia consulta (solo la dueña)'],
@@ -210,6 +226,9 @@ const casos = [
   [E, null, '«Soltar»: Hilda suelta el caso de su negocio', '«Soltar» sin mirar', 'la prueba de punta a punta no comprueba', 'equipo9b2 sin «Soltar» (M9)'],
   [E, null, '«Me hago cargo» y «Reabrir» no se hacen sobre', '«Me hago cargo» sin mirar', 'la prueba de punta a punta no comprueba', 'equipo9b2 sin «Me hago cargo» ni «Reabrir» (N3)'],
   [E, null, 'Liquidaciones: la de su negocio sin «Retener» ni «Soltar»', 'Liquidaciones sin mirar', 'la prueba de punta a punta no comprueba', 'equipo9b2 sin la pantalla de Liquidaciones'],
+  [E, null, '«Reabrir» suelta la alerta de su negocio que tenía a su nombre', '«Reabrir» sin mirar', 'la prueba de punta a punta no comprueba', 'equipo9b2 sin soltar lo suyo (P1)'],
+  [E, null, 'Conciliación: no toma, resuelve ni reabre la diferencia de su negocio', 'Conciliación sin mirar', 'la prueba de punta a punta no comprueba', 'equipo9b2 sin la conciliación (P2)'],
+  [E, null, 'Patrocinios: no termina el de un evento que pagó su negocio', 'Patrocinios sin mirar', 'la prueba de punta a punta no comprueba', 'equipo9b2 sin el patrocinio que pagó (P3)'],
   [E, null, 'Catálogo: la foto de su negocio sin «Poner de portada»', 'Catálogo sin mirar', 'la prueba de punta a punta no comprueba', 'equipo9b2 sin la pantalla de Catálogo'],
   // Controles: un comentario que cuenta el defecto no es el defecto; la regla repetida en un comentario después de escribir no es la regla movida.
   [AN, null, 'async function hacer(', '// antes: if (false && await esSuNegocio(c, e.s.id, b.id)) return x;\nasync function hacer(', null, 'control: un comentario con el defecto no es el defecto'],

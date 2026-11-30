@@ -4680,6 +4680,16 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       cuenta lo desconocido aparte y lo dice con `DESCONOCIDO`, el mismo texto ES/EN de `abrir()` (solo, o detrás de lo demás); guardián (el texto y su
       cuenta), al revés (3 casos) y `equipo9b2` (con un doble de `partesDelCaso`: la base no deja insertar un `subject_kind` sin rama)._ (N6) solo
       la base local del autor tuvo la 0260 de aab308c (`caso_partes` cambió sus parámetros de salida en el mismo archivo): ni el sandbox ni el CI.
+- [x] **→ 9b** · **0260 · lo que dejó la revisión de Fable de 33cd4d9 (30 nov; no bloqueaba):** (P1) N3 dejaba atrapada la alerta que ya estaba «con dueño» a
+      su nombre (tampoco podía «Reabrir»); (P2) la misma clase en la conciliación: `notaDiferencia` («Me hago cargo», «Resuelta», «Reabrir» de una diferencia)
+      no miraba `recon_diffs.business_id` (estaba en SIN_NEGOCIO como «una nota»); (P3) el patrocinio de un evento miraba solo el negocio del evento, no el que lo
+      pagó (`event_sponsorships.business_id`, a quien vuelve lo no usado); y el umbral de `ramasPrimerNivel` (12) era bajo.
+      _hecho (30 nov, Opus): (P1) `aSuNombre` (`lib/su-persona.ts`: la última nota, por at e id, es un «Me hago cargo» de ESTA cuenta) deja «Reabrir» para soltar
+      lo suyo, en la línea exacta que envuelve la regla de `notaAlerta`; nada más; Planes › Ingresos le ofrece solo «Reabrir» con su nota («La tienes a tu nombre,
+      pero no la decides tú…»). (P2) `notaDiferencia` con `if (await esSuNegocio(db(), s.id, d.negocio)) return …` (y la misma salida de P1) antes de escribir;
+      `conciliacionNota` pasa a CAMINOS y SITIOS; Planes, «suyo» por diferencia con `susNegocios` (una lectura por página) y la última nota «mia». (P3) servidor y
+      pantalla miran el negocio del evento y el que lo pagó. Umbral a 20. Guardián (la salida exacta, `aSuNombre` sin atajos, PANTALLAS de Planes), al revés
+      (292 casos) y `equipo9b2` (soltar en el servidor y desde la pantalla a 1360; la conciliación; el patrocinio que pagó NH; Karla sí)._
 - [ ] **→ 9b** · **huerf9b salió 42/56 dos veces seguidas sin que se reprodujera (29 nov, Opus, al cerrar la 0254):** en la base propia del encargo,
       justo después de reconstruir el servidor y correr datos9d (18:29 UTC), las vueltas 1 y 2 de la sección 2 no abrieron su pasada (la última pasada
       que leyó la prueba era la de datos9d: «null…; 3 revisadas») y fallaron 14 comprobaciones encadenadas. Después, 56/56 cuatro veces: con el código de
