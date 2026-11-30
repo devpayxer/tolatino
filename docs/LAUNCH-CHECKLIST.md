@@ -4361,6 +4361,16 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       `ref_kind in (…)` / `ref_id in (…)` como `=`. `plazoUnaVezPorConsulta` (3) caza una constante con `cfgSql(…)` (o con el texto «cfg_int(…)») interpolada en el
       `order by`; la que guarda «(select …)» no cuenta. Hoy no apareció nada nuevo en el repo (los cuatro `user_id =` sin alias eran de `notifications` en consulta de una tabla;
       las constantes con `cfgSql` no van en ningún orden). Al revés: alrevesAvisoPorReferencia 24/24 y alrevesPlazoUnaVez 21/21. Queda (3) (el ticket sin caso).
+      _hecho (29 nov, Sonnet), segunda ronda (30 nov, tras la revisión de otro modelo):_ (1) `sinTextoEnLlave` con el mismo tipo (`varchar(n)`, `character varying(n)`,
+      `char(n)`) y operador (`is [not] distinct from`, `[i]like`) que `llaveSinTexto`; (2) `plazoUnaVezPorConsulta` registra también la constante escrita como
+      plantilla con `${cfgSql(` / `cfg_int(` y hace real la exención del «(select …)»; (3) sus nombres van por archivo, más los importados del que los define;
+      (4) `llaveSinTexto`: concatenación con prefijo o sufijo (`'evt:' || x.id`, `x.id::text || ''`; la forma texto-primero buena no cae); (5) `avisoPorReferenciaConIndice`
+      mira la consulta a su NIVEL (un CTE, un `not exists (select 1 from notifications …)` o un `extract(… from (…))` no son otra fuente), `notifications.user_id =`
+      exime siempre, `notifications.ref_kind` calificada se ve como filtro y el mensaje ofrece el alias; (6) caso al revés sin alias, con dos tablas y sin subconsulta;
+      (7) guardián nuevo `funcionConCuerpoEnDolares` (toda función y procedimiento de las migraciones lleva su cuerpo entre `$…$`; al revés `alrevesFuncionCuerpoDolares`,
+      en `reparto-alreves.json`), y una definición ilegible (`begin atomic`, `return`) ya no deja «viva» a la anterior; (8) `coalesce(nullif($1,''),'x')` no cuenta como
+      columna y el mensaje de `like` / `is distinct from` dice «pasa a `=` con el parámetro convertido»; (9) el barrido de nombres salta los archivos sin `cfgSql`/`cfg_int`.
+      Hoy no cayó código real del repo. Al revés: LlaveSinTexto 70, AvisoPorReferencia 33, PlazoUnaVez 30, SinTextoEnLlave 22, FuncionCuerpoDolares 7.
 
 - [ ] **→ 9b** · **Llaves de texto, lo que queda tras la 0257 (29 nov, Opus):** (1) de la revisión de Fable de la 0255: `llaveSinTexto` no caza
       `::varchar(36)`, `(p.id)::text`, `= coalesce(…)` / `nullif(…)` / `(x.t)`, `is not distinct from`, `like` ni `p.id || ''` (ninguno existe hoy), y la

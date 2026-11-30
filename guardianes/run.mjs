@@ -282,6 +282,32 @@ function leerIndices(dir, lista, extra, por, tablas) {
   return { por, tablas };
 }
 
+// El cuerpo de una función o procedimiento de una migración: lo que va tras el «as» de su cabecera (t[b] es el «)» de sus argumentos). Devuelve
+// { tipo: "dolar", ini, fin } entre «$tag$ … $tag$», { tipo: "comillas", ini, fin } entre comillas simples (con '' por cada comilla de dentro) o { tipo: "otro" }
+// (sin «as»: «begin atomic … end», «return …»). Se busca SOLO tras el «as» de ESTA función (sin pasar de su «;»): una que va entre comillas simples no puede
+// quedarse con el cuerpo de la siguiente.
+const cuerpoDeFuncion = (t, b) => {
+  for (let j = b + 1; j < t.length; j++) {
+    const ch = t[j];
+    if (ch === ";") return { tipo: "otro" };
+    if (ch === "'") { const z = t.indexOf("'", j + 1); if (z < 0) return { tipo: "otro" }; j = z; continue; }
+    if (/[a-z]/i.test(ch) && !/[\w$]/.test(t[j - 1] ?? " ")) {
+      const w = /^\w+/.exec(t.slice(j))[0];
+      if (w.toLowerCase() === "as") {
+        const r = t.slice(j + 2), o = /^\s*\$(\w*)\$/.exec(r);
+        if (o) { const ini = j + 2 + o[0].length, fin = t.indexOf(`$${o[1]}$`, ini); return fin > 0 ? { tipo: "dolar", ini, fin } : { tipo: "otro" }; }
+        const q = /^\s*'/.exec(r);
+        if (q) {
+          const ini = j + 2 + q[0].length;
+          for (let k = ini; k < t.length; k++) if (t[k] === "'") { if (t[k + 1] === "'") { k++; continue; } return { tipo: "comillas", ini, fin: k }; }
+          return { tipo: "otro" };
+        }
+      }
+      j += w.length - 1;
+    }
+  }
+  return { tipo: "otro" };
+};
 const guardianes = {
   /* 1. Ningún secreto en el repo (regla Q y U). */
   secretos() {
@@ -8375,10 +8401,13 @@ const guardianes = {
     // ya compara con la llave (`o.id = any($4::bigint[])`, los vistos son ids de operations).
     const EXCEPCIONES = [
     ];
-    const P = String.raw`\$(?:\d|\$\{)`, CAST = String.raw`(?:(?<=[A-Za-z_"\)])::\s*text\b(?!\s*\[)|\bas\s+text\s*\))`;
+    // 30 nov · El mismo tipo y el mismo operador que llaveSinTexto: `::varchar(36)`, `::character varying(n)`, `::char(n)`, y `is [not] distinct from`, `[i]like`.
+    const TIPO = String.raw`(?:text\b|varchar\b(?:\s*\(\s*\d+\s*\))?|character\s+varying\b(?:\s*\(\s*\d+\s*\))?|char\b(?:\s*\(\s*\d+\s*\))?)`;
+    const OP = String.raw`(?:=|is\s+(?:not\s+)?distinct\s+from|(?:not\s+)?i?like\b)`;
+    const P = String.raw`\$(?:\d|\$\{)`, CAST = String.raw`(?:(?<=[A-Za-z_"\)])::\s*${TIPO}(?!\s*\[)|\bas\s+${TIPO}\s*\))`;
     const RES = [
-      new RegExp(`${CAST}\\s*(?:=\\s*(?:any\\s*\\(\\s*|all\\s*\\(\\s*)?|in\\s*\\(\\s*)(?:(?:lower|coalesce|trim|nullif)\\s*\\(\\s*)?${P}`, "gi"),
-      new RegExp(`${P}[\\w.\\]\\[}]*\\)?\\s*=\\s*(?:any\\s*\\()?[A-Za-z_][\\w."]*\\s*::\\s*text\\b(?!\\s*\\[)`, "gi"),
+      new RegExp(`${CAST}\\s*(?:${OP}\\s*(?:any\\s*\\(\\s*|all\\s*\\(\\s*)?|in\\s*\\(\\s*)(?:(?:lower|coalesce|trim|nullif)\\s*\\(\\s*)?${P}`, "gi"),
+      new RegExp(`${P}[\\w.\\]\\[}]*\\)?\\s*${OP}\\s*(?:any\\s*\\()?[A-Za-z_][\\w."]*\\s*::\\s*${TIPO}(?!\\s*\\[)`, "gi"),
     ];
     const usadas = new Set();
     for (const f of codigo.filter((x) => /^apps\/web\/.*\.tsx?$/.test(x))) {
@@ -8565,15 +8594,15 @@ const guardianes = {
     const COL = String.raw`[a-z_]\w*\.\w+(?:\s*->>?\s*'\w+')*`;
     const DER = String.raw`(?![$'(\d]|any\b|all\b|null\b|true\b|false\b)(?:(?:lower|upper|btrim|trim)\s*\(\s*${COL}\s*\)|${COL}|[a-z_]\w*\b(?!\s*\())`;
     // 29 nov (LAUNCH «0255, lo que dejó la revisión de Fable» (2)) · Las formas de la llave convertida a texto: `x.id::text`, `x.id::varchar(36)`,
-    // `(x.id)::text`, `(x.id::text)`, `cast(x.id as text | varchar(36))`, `x.id || ''` y `'' || x.id`; el operador: `=`, `is [not] distinct from`, `[i]like`; y lo
+    // `(x.id)::text`, `(x.id::text)`, `cast(x.id as text | varchar(36))`, `x.id || 'lo que sea'`, `x.id::text || ''` y `'evt:' || x.id`; el operador: `=`, `is [not] distinct from`, `[i]like`; y lo
     // que se compara: una columna, un nombre, `lower/upper/trim(col)`, `(col)` y `coalesce(…)` / `nullif(…)` con una columna dentro.
     const TIPO = String.raw`(?:text\b|varchar\b(?:\s*\(\s*\d+\s*\))?|character\s+varying\b(?:\s*\(\s*\d+\s*\))?)`;
     const LLAVE = String.raw`(?!new\.|old\.)([a-z]\w*)\.(?:\w+_)?id`;
     const OP = String.raw`(?:=|is\s+(?:not\s+)?distinct\s+from|(?:not\s+)?i?like\b)`;
     const ENVUELTA = String.raw`(?:coalesce|nullif)\s*\(((?:[^()]|\([^()]*\))*)\)`;
-    const RE = new RegExp(String.raw`(?:(?<![\w.])\(\s*\b${LLAVE}\s*\)\s*::\s*${TIPO}|\b${LLAVE}\s*::\s*${TIPO}|\bcast\s*\(\s*(?:\(\s*)?${LLAVE}\s*\)?\s+as\s+${TIPO}\s*\)|\b${LLAVE}\s*\|\|\s*''|''\s*\|\|\s*${LLAVE}\b)(?:\s*\))?\s*${OP}\s*(?:${ENVUELTA}|\(\s*${COL}\s*\)|${DER})`, "gi");
+    const RE = new RegExp(String.raw`(?:(?<![\w.])\(\s*\b${LLAVE}\s*\)\s*::\s*${TIPO}|\b${LLAVE}\s*::\s*${TIPO}|\bcast\s*\(\s*(?:\(\s*)?${LLAVE}\s*\)?\s+as\s+${TIPO}\s*\)|\b${LLAVE}(?:\s*::\s*text\b)?\s*\|\|\s*'(?:[^']|'')*'|'(?:[^']|'')*'\s*\|\|\s*${LLAVE}\b(?:\s*::\s*text\b)?)(?:\s*\))?\s*${OP}\s*(?:${ENVUELTA}|\(\s*${COL}\s*\)|${DER})`, "gi");
     // Dentro de coalesce / nullif, solo cuenta si hay una columna o un nombre (no un parámetro, un literal ni una interpolación).
-    const conColumna = (args) => /[a-z_]/i.test(args.replace(/'[^']*'|\$\{[^}]*\}|\$\d+|::\s*\w+|\b(?:null|true|false|text|varchar|uuid|bigint|int|integer|numeric)\b/gi, ""));
+    const conColumna = (args) => /[a-z_]/i.test(args.replace(/'[^']*'|\b(?:coalesce|nullif|lower|upper|btrim|trim)\s*\(|\$\{[^}]*\}|\$\d+|::\s*\w+|\b(?:null|true|false|text|varchar|uuid|bigint|int|integer|numeric)\b/gi, ""));
     const sinEsp = (s) => s.replace(/\s+/g, "").toLowerCase();
     // Los trozos de on / where / having unidos con «and» en la consulta que encierra la posición i (a su nivel: lo de dentro de otro paréntesis o de
     // unas comillas no corta); una cláusula con un «or» a su nivel no aporta ninguno.
@@ -8620,7 +8649,8 @@ const guardianes = {
           falla(G, f, lin, `«${trozo}»${donde} casa con la excepción por el texto, pero esta consulta no la acota con «${acota}» (en la misma consulta, unida con «and», ${tipo === "ventana" ? `sobre ${otro ?? "la otra tabla"} y agrupando` : `sobre ${alias}`}): sin esa condición Postgres lee la tabla entera por cada fila; conviértela con uuid_o_nulo / entero_o_nulo o pon la condición`);
           continue;
         }
-        falla(G, f, lin, `sondea una tabla por su llave convertida a texto («${trozo}»${donde}): la llave primaria no sirve y Postgres lee la tabla entera (a 1 M de cuentas, cientos de ms por fila de la página); convierte el TEXTO, no la llave: «x.id = uuid_o_nulo(col)» (llave uuid) o «x.id = entero_o_nulo(col)» (bigint) (0252: devuelven NULL, sin error, si el texto no es una llave); si la misma consulta ya trae otra llave que acota la tabla, va en EXCEPCIONES con esa condición y su motivo medido`);
+        const otroOp = /\b(?:is\s+(?:not\s+)?distinct\s+from|(?:not\s+)?i?like)\b/i.test(m[0].replace(/'(?:[^']|'')*'/g, "''"));
+        falla(G, f, lin, `sondea una tabla por su llave convertida a texto («${trozo}»${donde}): la llave primaria no sirve y Postgres lee la tabla entera (a 1 M de cuentas, cientos de ms por fila de la página); ${otroOp ? "uuid_o_nulo / entero_o_nulo no sirven con este operador: pasa a «=» con el parámetro convertido («x.id = uuid_o_nulo(col)», llave uuid; «x.id = entero_o_nulo(col)», bigint)" : "convierte el TEXTO, no la llave: «x.id = uuid_o_nulo(col)» (llave uuid) o «x.id = entero_o_nulo(col)» (bigint)"} (0252: devuelven NULL, sin error, si el texto no es una llave); si la misma consulta ya trae otra llave que acota la tabla, va en EXCEPCIONES con esa condición y su motivo medido`);
       }
     };
     for (const f of codigo.filter((x) => /^apps\/web\/.*\.tsx?$/.test(x))) { const t = sinComent(f); mirar(f, t, 0, t.length, ""); }
@@ -8628,30 +8658,6 @@ const guardianes = {
     const D = "packages/db/migrations";
     const firma = (args) => args.split(/,(?![^(]*\))/).map((p) => { let w = p.replace(/\b(default\b|=)[\s\S]*$/i, "").trim().toLowerCase().replace(/^(in|out|inout|variadic)\s+/, "").split(/\s+/).filter(Boolean); if (w.length > 1 && !/^(timestamp|timestamptz|double|character|time|bit|interval)$/.test(w[0])) w = w.slice(1); return w.join(" "); }).join(",");
     const cierra = (t, i) => { for (let j = i, d = 0; j < t.length; j++) { if (t[j] === "(") d++; else if (t[j] === ")" && --d === 0) return j; } return -1; };
-    // El cuerpo de una función: lo que va tras el «as» de su cabecera, entre «$tag$ … $tag$» o entre comillas simples («as '…'», con '' por cada comilla de
-    // dentro). Se busca SOLO tras el «as» de ESTA función (sin pasar de su «;»): una que va entre comillas simples no puede quedarse con el cuerpo de la siguiente.
-    const cuerpoDe = (t, b) => {
-      for (let j = b + 1; j < t.length; j++) {
-        const ch = t[j];
-        if (ch === ";") return null;
-        if (ch === "'") { const z = t.indexOf("'", j + 1); if (z < 0) return null; j = z; continue; }
-        if (/[a-z]/i.test(ch) && !/[\w$]/.test(t[j - 1] ?? " ")) {
-          const w = /^\w+/.exec(t.slice(j))[0];
-          if (w.toLowerCase() === "as") {
-            const r = t.slice(j + 2), o = /^\s*\$(\w*)\$/.exec(r);
-            if (o) { const ini = j + 2 + o[0].length, fin = t.indexOf(`$${o[1]}$`, ini); return fin > 0 ? { ini, fin } : null; }
-            const q = /^\s*'/.exec(r);
-            if (q) {
-              const ini = j + 2 + q[0].length;
-              for (let k = ini; k < t.length; k++) if (t[k] === "'") { if (t[k + 1] === "'") { k++; continue; } return { ini, fin: k }; }
-              return null;
-            }
-          }
-          j += w.length - 1;
-        }
-      }
-      return null;
-    };
     const finSent = (t, i) => { for (let j = i, d = 0, q = false; j < t.length; j++) { const ch = t[j]; if (ch === "'") q = !q; else if (!q && ch === "(") d++; else if (!q && ch === ")") d--; else if (!q && !d && ch === ";") return j; } return t.length; };
     const DEF = /\b(create\s+(?:or\s+replace\s+)?function\s+(?:public\.)?(\w+)\s*\(|drop\s+function\s+(?:if\s+exists\s+)?(?:public\.)?(\w+)\s*(\()?|create\s+(?:or\s+replace\s+)?(?:materialized\s+)?view\s+(?:if\s+not\s+exists\s+)?(?:public\.)?(\w+)\b[^;]*?\bas\b|drop\s+(?:materialized\s+)?view\s+(?:if\s+exists\s+)?((?:(?:public\.)?\w+\s*,\s*)*(?:public\.)?\w+))/gi;
     const vivas = new Map();
@@ -8659,9 +8665,12 @@ const guardianes = {
       const f = `${D}/${x}`, t = readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " ")).replace(/--.*$/gm, (c) => " ".repeat(c.length));
       for (const m of t.matchAll(DEF)) {
         if (m[2]) {
-          const a = m.index + m[0].length - 1, b = cierra(t, a), cu = b < 0 ? null : cuerpoDe(t, b);
-          if (!cu) continue;
-          vivas.set(`función ${m[2].toLowerCase()}(${firma(t.slice(a + 1, b))})`, { f, t, ini: cu.ini, fin: cu.fin });
+          const a = m.index + m[0].length - 1, b = cierra(t, a), cu = b < 0 ? null : cuerpoDeFuncion(t, b);
+          if (b < 0) continue;
+          const clave = `función ${m[2].toLowerCase()}(${firma(t.slice(a + 1, b))})`;
+          // Una definición cuyo cuerpo no se puede leer (ni $…$ ni comillas simples: «begin atomic», «return …») REEMPLAZA a la anterior: no se queda «viva» la vieja.
+          if (!cu || cu.tipo === "otro") { vivas.delete(clave); continue; }
+          vivas.set(clave, { f, t, ini: cu.ini, fin: cu.fin });
         } else if (m[3]) {
           const n = m[3].toLowerCase(), a = m.index + m[0].length - 1;
           if (m[4]) vivas.delete(`función ${n}(${firma(t.slice(a + 1, cierra(t, a)))})`); else for (const k of [...vivas.keys()]) if (k.startsWith(`función ${n}(`)) vivas.delete(k);
@@ -8702,6 +8711,27 @@ const guardianes = {
     for (const f of codigo.filter((x) => /^apps\/web\/.*\.tsx?$/.test(x))) usos += (sinComent(f).match(/\b(?:uuid_o_nulo|entero_o_nulo)\(/g) ?? []).length;
     if (usos < 40) falla(G, "apps/web", 0, `esperaba al menos 40 usos de uuid_o_nulo / entero_o_nulo en las consultas (Colas, Auditorías, línea de tiempo, fotos); hallé ${usos}: ¿se revirtió el cambio?`);
   },
+  /* 30 nov (LAUNCH 9b «0257: lo que dejó la revisión de Fable», segunda ronda) · funcionConCuerpoEnDolares: la CLASE «una función de la base cuyo cuerpo los guardianes
+     no leen». Los guardianes que miran las definiciones vivas de la base (llaveSinTexto, avisoPorReferenciaConIndice y otros ~19 lectores de migraciones) toman el cuerpo de
+     una función entre `$tag$ … $tag$`; una escrita con comillas simples (`as '…'`), con `begin atomic … end` o con `return …` queda sin mirar (o, peor, se quedan con el
+     cuerpo de la función de al lado). Aquí: toda función y procedimiento de las migraciones lleva su cuerpo entre `$…$`. Al revés: alrevesFuncionCuerpoDolares. */
+  funcionConCuerpoEnDolares() {
+    const G = "funcionConCuerpoEnDolares", D = "packages/db/migrations";
+    let vistas = 0;
+    for (const x of readdirSync(D).filter((y) => /^\d{4}_.*\.sql$/.test(y)).sort()) {
+      const f = `${D}/${x}`, t = readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " ")).replace(/--.*$/gm, (c) => " ".repeat(c.length));
+      for (const m of t.matchAll(/\bcreate\s+(?:or\s+replace\s+)?(function|procedure)\s+(?:public\.)?(\w+)\s*\(/gi)) {
+        const a = m.index + m[0].length - 1;
+        let b = -1;
+        for (let j = a, d = 0; j < t.length; j++) { if (t[j] === "(") d++; else if (t[j] === ")" && --d === 0) { b = j; break; } }
+        if (b < 0) continue;
+        vistas++;
+        const cu = cuerpoDeFuncion(t, b);
+        if (cu.tipo !== "dolar") falla(G, f, t.slice(0, m.index).split("\n").length, `${m[1].toLowerCase()} ${m[2]}(…) ${cu.tipo === "comillas" ? "lleva su cuerpo entre comillas simples" : "no lleva su cuerpo entre $…$ (¿«begin atomic» o «return …»?)"}: los guardianes que leen las definiciones vivas de la base no lo miran; escríbelo entre $$ … $$ (o $tag$ … $tag$)`);
+      }
+    }
+    if (vistas < 400) falla(G, D, 0, `esperaba cientos de funciones en las migraciones; hallé ${vistas}: ¿se rompió la lectura?`);
+  },
   /* 29 nov (0257, LAUNCH 9b «Llaves de texto, lo que quedó fuera del punto (2)» (b)) · avisoPorReferenciaConIndice: la CLASE «una lectura de
      notifications por su referencia (ref_kind, ref_id) sin un índice que la sirva». notifications es la tabla más grande de la base y solo tenía
      índices por persona, por fecha y el de las campañas abiertas: el barrido de las cancelaciones (lib/evt-cambios.ts, «¿se cortó el aviso de este
@@ -8720,17 +8750,23 @@ const guardianes = {
       falla(G, DM, 0, "notifications no tiene un índice btree por (ref_kind, ref_id) (sin «where» o con «where ref_kind is not null»): cada «¿ya se mandó el aviso de esto?» y el barrido de los cambios de fecha recorren la tabla entera (92–107 ms con 2 M de avisos, lineal; 0257)");
     const CLAVE = /^(where|join|left|right|inner|full|cross|on|order|group|limit|offset|union|for|returning|set|using|natural|lateral|as|and|or)$/i;
     let vistas = 0;
-    // Cuántas tablas lee la consulta: sus «from» / «join» con un nombre de tabla (no los «from» de extract(… from …), substring, trim, overlay ni «is [not] distinct
-    // from», que no leen una tabla; ni un «from (select …)» o «from función(…)», que se cuentan aparte con sus propias tablas).
-    const tablasLeidas = (t) => {
-      const u = t.replace(/'(?:[^']|'')*'/g, "''").replace(/\$\{[^}]*\}/g, "$x");
-      const quita = u.replace(/\b(?:extract|substring|trim|btrim|ltrim|rtrim|overlay)\s*\((?:[^()]|\([^()]*\))*\)/gi, "(x)").replace(/\bis\s+(?:not\s+)?distinct\s+from\b/gi, "es_distinto");
-      return (quita.match(/\b(?:from|join)\b/gi) ?? []).length;
+    // La consulta que encierra la posición i, A SU NIVEL: lo que va dentro de un paréntesis anidado (un CTE, un «exists (select …)», un «extract(… from (…))», un
+    // «from (select …) x») queda como «()». Las comillas y las interpolaciones `${…}` se tapan antes (misma longitud) para que sus paréntesis no cuenten.
+    const tapar = (t) => t.replace(/'(?:[^']|'')*'/g, (c) => `'${" ".repeat(c.length - 2)}'`).replace(/\$\{[^}]*\}/g, (c) => `$${"_".repeat(c.length - 1)}`);
+    const nivel = (u, i) => {
+      let a = 0, z = u.length;
+      for (let k = i, d = 0; k > 0; k--) { const c = u[k - 1]; if (c === ")") d++; else if (c === "(") { if (!d) { a = k; break; } d--; } }
+      for (let k = i, d = 0; k < u.length; k++) { const c = u[k]; if (c === "(") d++; else if (c === ")") { if (!d) { z = k; break; } d--; } }
+      let out = "";
+      for (let k = a, d = 0; k < z; k++) { const c = u[k]; if (c === "(") { if (!d) out += "("; d++; } else if (c === ")") { d--; if (!d) out += ")"; } else if (!d) out += c; }
+      return out;
     };
+    // Cuántas fuentes (from / join) lee esa consulta a su nivel («is [not] distinct from» no es una).
+    const fuentes = (niv) => (niv.replace(/\bis\s+(?:not\s+)?distinct\s+from\b/gi, "es_distinto").match(/\b(?:from|join)\b/gi) ?? []).length;
     // Una consulta (o una sentencia de una función): si lee notifications y la filtra por su referencia, ¿la sirve un índice?
     const mirar = (f, t, base, donde) => {
       for (const m of t.matchAll(/\b(from|join)\s+(?:public\.)?notifications\b(?:\s+(?:as\s+)?([a-z_]\w*))?/gi)) {
-        const al = m[2] && !CLAVE.test(m[2]) ? m[2] : null, p = al ? `\\b${al}\\.` : String.raw`(?<![\w.])`;
+        const al = m[2] && !CLAVE.test(m[2]) ? m[2] : null, p = al ? `\\b${al}\\.` : String.raw`(?<![\w.])(?:notifications\.)?`;
         const col = (c, resto) => new RegExp(`${p}${c}\\s*${resto}`, "i");
         // «=» o «in (…)»: un índice btree sirve las dos igual (el tipo o la referencia, uno o varios).
         const porTipo = col("ref_kind", String.raw`(?:=|in\s*\()`), porId = col("ref_id", String.raw`(?:=|in\s*\()`);
@@ -8739,9 +8775,10 @@ const guardianes = {
         const lin = base + t.slice(0, m.index).split("\n").length - 1;
         // Acotada por la persona (notifications_user_idx): SOLO si el «user_id =» es la columna de notifications. Con alias, «alias.user_id =»; sin alias,
         // un «user_id =» suelto solo vale si la consulta lee UNA sola tabla (con otra, la columna podría ser la de esa y no acotaría nada).
-        if (al ? col("user_id", "=").test(t) : (col("user_id", "=").test(t) || /(?<![\w.])notifications\.user_id\s*=/i.test(t)) && tablasLeidas(t) === 1) continue;
+        const u = tapar(t);
+        if (al ? col("user_id", "=").test(t) : /(?<![\w.])notifications\.user_id\s*=/i.test(u) || (/(?<![\w.])user_id\s*=/i.test(nivel(u, m.index)) && fuentes(nivel(u, m.index)) === 1)) continue;
         if (col("ref_kind", String.raw`=\s*'campaign'`).test(t)) { if (!col("read_at", String.raw`is\s+not\s+null`).test(t)) falla(G, f, lin, `lee los avisos de una campaña sin «read_at is not null»${donde}: su índice (0138) es solo el de las abiertas; con «ref_kind = 'campaign'» sin él recorre los avisos de la campaña uno por uno en la tabla`); continue; }
-        if (!porTipo.test(t) || !porId.test(t)) falla(G, f, lin, `lee notifications por ${porTipo.test(t) ? "ref_kind sin ref_id" : "ref_id sin ref_kind"}${donde}: el índice es (ref_kind, ref_id) (0257); con una sola de las dos recorre todos los avisos de ese tipo o la tabla entera. Filtra por las dos con «=»`);
+        if (!porTipo.test(t) || !porId.test(t)) falla(G, f, lin, `lee notifications por ${porTipo.test(t) ? "ref_kind sin ref_id" : "ref_id sin ref_kind"}${donde}: el índice es (ref_kind, ref_id) (0257); con una sola de las dos recorre todos los avisos de ese tipo o la tabla entera. Filtra por las dos con «=» o «in (…)», o ponle alias a notifications y acótala con «alias.user_id =»`);
       }
     };
     for (const f of codigo.filter((x) => /^apps\/web\/.*\.tsx?$/.test(x))) {
@@ -8792,12 +8829,43 @@ const guardianes = {
       if (qs.length < min) falla(G, A, 0, `${fn}: esperaba ${min} consulta(s) con el plazo unido (SLA_UNIDO); hallé ${qs.length}`);
       for (const q of qs) if (!/\bfrom queue_items q \$\{UNE_TICKET\}/.test(q)) falla(G, A, 0, `${fn}: una consulta con SLA_UNIDO sin «from queue_items q \${UNE_TICKET}» (sin la unión, sla_tk.h no existe o no es de esa fila)`);
     }
-    // (3) Ningún «order by» de apps/web con cfg_int por fila. Ni el que se guarda en una constante («const P = cfgSql("k")», «const P = "cfg_int('k')"») y se
-    // interpola en el orden (`order by ${P}`): es el mismo valor a pelo, evaluado por fila. Una constante con «(select …)» dentro no cuenta.
-    const guardados = new Set();
-    for (const f of codigo.filter((x) => /^apps\/web\/.*\.tsx?$/.test(x))) for (const m of sinComent(f).matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)\s*=\s*(?:cfgSql\s*\(|[`"']\s*cfg_int\s*\()/g)) guardados.add(m[1]);
-    for (const f of codigo.filter((x) => /^apps\/web\/.*\.tsx?$/.test(x))) {
+    // (3) Ningún «order by» de apps/web con cfg_int por fila. Ni el que se guarda en una constante y se interpola en el orden (`order by ${P}`): el mismo valor a
+    // pelo, evaluado por fila. Cuenta como «guardado» lo que se asigna a un nombre como `cfgSql(…)` a pelo, como texto «cfg_int(…)», o como una plantilla que lleva
+    // `${cfgSql(…)}` / `cfg_int(…)` fuera de un «(select …)» (`const P = `${cfgSql("k")} * 3600``). Una constante con el valor dentro de «(select …)» no cuenta. Los nombres
+    // van POR ARCHIVO: los que ese archivo declara y los que importa del archivo que los define (un `TOPE = 50_000` de otro archivo no es el de Configuración).
+    const WEB = codigo.filter((x) => /^apps\/web\/.*\.tsx?$/.test(x)), propios = new Map();
+    for (const f of WEB) {
       const t = sinComent(f);
+      if (!/cfgSql|cfg_int/.test(t)) continue;
+      const nom = new Set();
+      for (const m of t.matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)\s*=\s*(?=cfgSql\s*\(|[`"'])/g)) {
+        const ini = m.index + m[0].length, q = t[ini];
+        let v = "";
+        if (q === "`" || q === '"' || q === "'") { for (let k = ini + 1; k < t.length; k++) { if (t[k] === "\\") { k++; continue; } if (t[k] === q) { v = t.slice(ini, k + 1); break; } } }
+        else v = t.slice(ini, ini + 12);
+        for (const x of v.matchAll(/\bcfgSql\s*\(|\bcfg_int\s*\(/g)) {
+          if (/\(\s*select\s+(?:\$\{\s*)?$/i.test(v.slice(0, x.index))) continue;
+          if (q === "`" && x[0].startsWith("cfgSql") && !/\$\{\s*$/.test(v.slice(0, x.index))) continue;
+          nom.add(m[1]);
+        }
+      }
+      if (nom.size) propios.set(f, nom);
+    }
+    const resolver = (de, esp) => {
+      const base = esp.startsWith("@/") ? `apps/web/${esp.slice(2)}` : esp.startsWith(".") ? join(dirname(de), esp).split("\\").join("/") : null;
+      return base === null ? null : [`${base}.ts`, `${base}.tsx`, `${base}/index.ts`, base].find((x) => WEB.includes(x)) ?? null;
+    };
+    const nombresDe = (f, t) => {
+      const nom = new Set(propios.get(f) ?? []);
+      for (const m of t.matchAll(/\bimport\s*\{([^}]*)\}\s*from\s*["']([^"']+)["']/g)) {
+        const de = resolver(f, m[2]), exp = de ? propios.get(de) : null;
+        if (!exp) continue;
+        for (const e of m[1].split(",")) { const [a, b] = e.trim().split(/\s+as\s+/); if (a && exp.has(a)) nom.add(b ?? a); }
+      }
+      return nom;
+    };
+    for (const f of WEB) {
+      const t = sinComent(f), guardados = nombresDe(f, t);
       for (const m of t.matchAll(/`[^`]*`/g)) {
         for (const o of m[0].matchAll(/\border\s+by\b/gi)) {
           // El «order by» hasta su limit / offset / for update, o hasta el paréntesis que cierra la consulta donde está (una subconsulta), o el final.
