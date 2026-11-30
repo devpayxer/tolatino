@@ -4254,6 +4254,9 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       nunca bajo un «or», y sobre la tabla sondeada (tipo «llave») o sobre la ventana de una consulta que agrupa (tipo «ventana»); una copia sin ella
       falla. Y `user_stats_refresh` sin «or» entre tipos, fijado; `apelacionOtraPersona` mira la `appeals_antes` viva (leía la de la 0100, reemplazada
       tres veces). Al revés: alrevesLlaveSinTexto, 35/35 (y alreves5d / alreves6a rompen ahora la 0255).
+      _hecho (29 nov, Sonnet):_ lo que quedaba de M5 (a) y (b): (b) ya estaba cerrado en la 0255 (cada excepción casa con su condición); (a) `::varchar(36)`,
+      `cast(… as varchar(36))`, `(x.id)::text` y las demás formas están en `llaveSinTexto` (ver la línea de la 0255 de Fable, (2) y (3)). Sigue abierta solo la forma
+      texto-primero con la tabla sondeada (`a.actor_id = u.id::text` cuando se busca u), en la línea «Llaves de texto, lo que queda tras la 0257».
 - [x] **→ 9b** · **Llaves de texto 0255: lo que dejó la revisión de Fable (29 nov; aprobada, sube sin esto).** Comparada la versión vieja
       contra la nueva en una base con estados fabricados: 19 057 intentos de apelación (0 distintas), 388 personas en sus cifras (0 distintas). Hecho:
       el `-- compatible:` de la 0255 nombra el uuid escrito de otra forma. Queda: (1) un reporte a persona con un uuid canónico que no es de nadie
@@ -4268,6 +4271,12 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       app ni en la base. Guardián `reporteAPersonaQueExiste` (al revés `alrevesReportePersona`, 9/9); `com5d` repite la llamada real de «Enviar reporte»
       con un uuid de nadie y con el de una persona real en mayúsculas: el servidor dice el mensaje ES/EN y nada queda (ni reporte, ni caso, ni silencio, ni
       cifras). (2) y (3) siguen en la línea «Llaves de texto, lo que queda tras la 0257» (abajo).
+      _hecho (29 nov, Sonnet) (2) y (3):_ `llaveSinTexto` caza ahora `::varchar(36)` / `::character varying(36)`, `cast(x.id as varchar(36))`, `(x.id)::text`,
+      `(x.id::text)`, `x.id || ''` y `'' || x.id`; con `is [not] distinct from` y `[i]like` además de `=`; y lo comparado como `coalesce(…)` / `nullif(…)` (con una columna
+      dentro; los de solo parámetros y literales no cuentan) o `(col)`. La lectura de las definiciones de la base toma el cuerpo tras el «as» de ESTA función (`$tag$`
+      o comillas simples): antes tomaba el primer `$…$` que hallara después, que podía ser el de otra función (hoy ninguna función va entre comillas: 567 vivas antes
+      y después, nada nuevo que marcar). Al revés: alrevesLlaveSinTexto, 60/60 (cada forma sembrada y cazada con su renglón, 8 controles que no caen, y 5 de funciones entre
+      comillas simples con migración nueva).
 
 - [x] **→ 9b** · **Las pruebas al revés que vigilan `refs/remotes/origin/pruebas` salen rojas en falso si otra sesión sube a mitad (29 nov, visto dos
       veces).** `alrevesDespliegue` y `alreves5d` salieron rojas porque la referencia compartida pasó de ffd5c6c a 42b4ae2 durante su corrida (una
@@ -4347,6 +4356,21 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       `notifications_ref_idx`). Queda: (1) `avisoPorReferenciaConIndice` exime una consulta con `user_id =` en cualquier sitio de la consulta (si
       `notifications` va sin alias, el de otra tabla la exime) y no ve `ref_kind in (…)`; (2) `plazoUnaVezPorConsulta` (3) no caza un `cfgSql('k')`
       guardado en una constante e interpolado en el `order by`; (3) un ticket sin caso tiene plazo NULL y sale primero en su nivel (heredado).
+      _hecho (29 nov, Sonnet) (1) y (2):_ `avisoPorReferenciaConIndice`: la excepción «acotada por la persona» vale solo con la columna `user_id` de `notifications` (con su
+      alias, `alias.user_id =`; sin alias, solo si la consulta lee una sola tabla: el `from` de `extract(… from …)` y el `is distinct from` no cuentan como otra), y ve
+      `ref_kind in (…)` / `ref_id in (…)` como `=`. `plazoUnaVezPorConsulta` (3) caza una constante con `cfgSql(…)` (o con el texto «cfg_int(…)») interpolada en el
+      `order by`; la que guarda «(select …)» no cuenta. Hoy no apareció nada nuevo en el repo (los cuatro `user_id =` sin alias eran de `notifications` en consulta de una tabla;
+      las constantes con `cfgSql` no van en ningún orden). Al revés: alrevesAvisoPorReferencia 24/24 y alrevesPlazoUnaVez 21/21. Queda (3) (el ticket sin caso).
+      _hecho (29 nov, Sonnet), segunda ronda (30 nov, tras la revisión de otro modelo):_ (1) `sinTextoEnLlave` con el mismo tipo (`varchar(n)`, `character varying(n)`,
+      `char(n)`) y operador (`is [not] distinct from`, `[i]like`) que `llaveSinTexto`; (2) `plazoUnaVezPorConsulta` registra también la constante escrita como
+      plantilla con `${cfgSql(` / `cfg_int(` y hace real la exención del «(select …)»; (3) sus nombres van por archivo, más los importados del que los define;
+      (4) `llaveSinTexto`: concatenación con prefijo o sufijo (`'evt:' || x.id`, `x.id::text || ''`; la forma texto-primero buena no cae); (5) `avisoPorReferenciaConIndice`
+      mira la consulta a su NIVEL (un CTE, un `not exists (select 1 from notifications …)` o un `extract(… from (…))` no son otra fuente), `notifications.user_id =`
+      exime siempre, `notifications.ref_kind` calificada se ve como filtro y el mensaje ofrece el alias; (6) caso al revés sin alias, con dos tablas y sin subconsulta;
+      (7) guardián nuevo `funcionConCuerpoEnDolares` (toda función y procedimiento de las migraciones lleva su cuerpo entre `$…$`; al revés `alrevesFuncionCuerpoDolares`,
+      en `reparto-alreves.json`), y una definición ilegible (`begin atomic`, `return`) ya no deja «viva» a la anterior; (8) `coalesce(nullif($1,''),'x')` no cuenta como
+      columna y el mensaje de `like` / `is distinct from` dice «pasa a `=` con el parámetro convertido»; (9) el barrido de nombres salta los archivos sin `cfgSql`/`cfg_int`.
+      Hoy no cayó código real del repo. Al revés: LlaveSinTexto 70, AvisoPorReferencia 33, PlazoUnaVez 30, SinTextoEnLlave 22, FuncionCuerpoDolares 7.
 
 - [ ] **→ 9b** · **Llaves de texto, lo que queda tras la 0257 (29 nov, Opus):** (1) de la revisión de Fable de la 0255: `llaveSinTexto` no caza
       `::varchar(36)`, `(p.id)::text`, `= coalesce(…)` / `nullif(…)` / `(x.t)`, `is not distinct from`, `like` ni `p.id || ''` (ninguno existe hoy), y la
@@ -4356,6 +4380,7 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       el CI; (4) Colas: la página sigue en 15–30 ms porque une negocios, personas, recomendaciones y cambios sensibles de TODOS los casos abiertos antes de
       ordenar (pedir primero los 50 ids de la página y unir solo esos la bajaría); no se midió con 1 M de personas (con 388, la unión con users de los
       cambios sensibles va por hash); (5) con este cambio, las 9 vistas de dispositivos y la punta a punta entera solo corren en el CI.
+      _hecho (29 nov, Sonnet) (1):_ las formas de `llaveSinTexto` y la lectura de funciones entre comillas simples, ver la línea de la 0255 de Fable. Quedan (2)–(5).
 - [x] **→ 9b** · **Fusión 0244: lo que dejó la tercera revisión de Fable (29 nov, de 922ff2d; sube sin esto):** (M1) el reporte «coi» que abre sola la reseña del dueño a su negocio que se quedó en la fusionada va a nombre de quien aprobó la fusión: no da puntos ni avisa, pero cuenta en su cupo personal de 10 reportes al día (`reportar-contenido.ts:14`, `moderacion.ts:52`) y sale como suyo en su archivo y en la cola («reportó: …»): una marca de origen (`by_system`) que esos conteos excluyan. (M2) la purga borra del almacén las fotos de cada fusionada ANTES de la transacción (`purgar.ts` ~153-158), como ya hacía con la cuenta principal: si la persona restaura su cuenta entre la comprobación previa y el candado, pierde también las fotos de sus fusionadas sin purga: repetir «sigue vencida» justo antes de `fotosFuera` o borrar del almacén después del commit con lista guardada. (M3) se neutraliza lo que D le dio a lo de H (votos `counted = false`, «útil»), no lo que H le dio a lo de D que se quedó en la fusionada: el mismo tratamiento en sentido inverso. (M4) lo guardado por el teléfono de la fusionada (`otp_codes`) no entra en su purga (la fusión vacía su teléfono; no se puede purgar por un número que pudo quedar libre): depende de la retención propia (7 días); decirlo en la ayuda o purgar por el teléfono anotado en la fusión. (M5, ventana del despliegue) la app anterior que purga una cuenta durante el despliegue no purga sus fusionadas y la nueva ya no la vuelve a leer: un barrido de «purgadas con fusionadas sin purgar» lo cerraría (dicho en el `-- compatible:` de la 0244). Y la transacción de la purga ahora es (1 + fusionadas) cuentas: no se midió con una fusionada grande. M5 y la medida siguen en la línea de abajo.
       _hecho (29 nov, Opus):_ migración **0246**. (M1) `content_reports.by_system` (boolean, falso por omisión): el «coi» de la fusión lo lleva en
       verdadero (reporter_user_id sigue siendo quien la aplicó: no puede quedar vacía y deja rastro); los tres cupos que cuentan reportes de una persona

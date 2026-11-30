@@ -27,6 +27,18 @@ const casos = [
   ['guardianes/run.mjs', '    const EXCEPCIONES = [\n    ];', '    const EXCEPCIONES = [\n      ["apps/web/lib/cobros.ts", "::text = any($4", "motivo: una excepción vieja"],\n    ];', 'ya no encuentra su texto', 'una excepción vieja que ya no casa con nada', 'apps/web/lib/cobros.ts'],
   // Sin la validación de la llave a mano, la forma buena (`= $1::uuid`) rompe con un texto que no es uuid.
   ['apps/web/lib/llave-sql.ts', 'export const uuidONulo', 'export const uuidONuloX', 'falta uuidONulo', 'lib/llave-sql.ts sin uuidONulo'],
+  // 30 nov (segunda ronda): el mismo tipo (varchar(n), character varying(n), char(n)) y el mismo operador (is [not] distinct from, [i]like) que llaveSinTexto.
+  ['apps/web/lib/admin-colas.ts', 'from support_cases where id = $1::bigint', 'from support_cases where id::varchar(36) = $1', MSG, 'id::varchar(36) = $1'],
+  ['apps/web/lib/admin-colas.ts', 'from support_cases where id = $1::bigint', 'from support_cases where id::character varying(36) = $1', MSG, 'id::character varying(36) = $1'],
+  ['apps/web/lib/admin-colas.ts', 'from support_cases where id = $1::bigint', 'from support_cases where id::char(36) = $1', MSG, 'id::char(36) = $1'],
+  ['apps/web/lib/admin-colas.ts', 'from support_cases where id = $1::bigint', 'from support_cases where cast(id as varchar(36)) = $1', MSG, 'cast(id as varchar(36)) = $1'],
+  ['apps/web/lib/admin-colas.ts', 'from support_cases where id = $1::bigint', 'from support_cases where id::text is not distinct from $1', MSG, 'id::text is not distinct from $1'],
+  ['apps/web/lib/admin-colas.ts', 'from support_cases where id = $1::bigint', 'from support_cases where id::text like $1', MSG, 'id::text like $1'],
+  ['apps/web/lib/admin-colas.ts', 'from support_cases where id = $1::bigint', 'from support_cases where id::text ilike $1', MSG, 'id::text ilike $1'],
+  ['apps/web/lib/admin-colas.ts', 'from support_cases where id = $1::bigint', 'from support_cases where $1 is not distinct from id::text', MSG, '$1 is not distinct from id::text (al revés)'],
+  ['apps/web/lib/admin-colas.ts', 'from support_cases where id = $1::bigint', 'from support_cases where $1 like id::varchar(36)', MSG, '$1 like id::varchar(36) (al revés)'],
+  ['apps/web/lib/admin-colas.ts', 'from support_cases where id = $1::bigint', 'from support_cases where id = $1::bigint and $2::varchar(36) like \'a%\'', null, 'control: el parámetro con cast propio (`$2::varchar(36)`) no es una columna'],
+  ['apps/web/lib/admin-colas.ts', 'from support_cases where id = $1::bigint', 'from support_cases where id = $1::bigint and name::varchar(10) is not distinct from other_col', null, 'control: columna convertida contra otra columna (la clase de llaveSinTexto, no ésta)'],
   // Controles: lo que NO es esta clase no se toca. Un comentario que cuenta el defecto, una unión entre columnas y un parámetro con cast propio.
   ['apps/web/lib/admin-colas.ts', 'from support_cases where id = $1::bigint', 'from support_cases where id = $1::bigint /* antes: id::text = $1 */', null, 'control: un comentario que dice el defecto no es el defecto'],
   ['apps/web/lib/admin-colas.ts', 'from support_cases where id = $1::bigint', 'from support_cases where id = $1::bigint and $2::text = any(cities)', null, 'control: el parámetro con cast (`$2::text`) no es una columna'],
