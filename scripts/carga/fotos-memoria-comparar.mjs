@@ -2,9 +2,10 @@
 /* Fotos · memoria() a escala (30 nov, LAUNCH «Fotos: memoria() a escala») · Compara lib/fotos-revision.ts › memoria del árbol de trabajo contra la de un
    commit anterior (--ref): con los MISMOS veredictos, las filas que lee y la memoria que devuelve deben ser IDÉNTICAS para cualquier contenido y persona.
    Uso: DATABASE_URL=postgres://…@127.0.0.1:…/… node scripts/carga/fotos-memoria-comparar.mjs --ref <commit> [--semilla 1]
-   Base: una local y desechable con las migraciones. No escribe en el libro de verdad (photo_reviews es solo de inserción): crea su propio esquema
-   (memoria_comparar) con una copia de photo_reviews («like … including all»: columnas, checks e índices, también el parcial de la memoria; sin llaves
-   foráneas ni el disparador), la llena y la borra al terminar; las dos versiones leen esa copia (search_path), en una sola foto de la base.
+   Base: una local y desechable de pruebas (con la semilla del sandbox y sin veredictos de cuentas reales; si no, se niega). No escribe en el libro de
+   verdad (photo_reviews es solo de inserción): en UNA transacción que se deshace al final crea su propio esquema (memoria_comparar) con una copia de
+   photo_reviews («like … including all»: columnas, checks e índices, también el parcial de la memoria; sin llaves foráneas ni el disparador), la llena
+   y las dos versiones leen esa copia (set local search_path).
    Contenidos (sha256): todos los de una y de dos filas (capa × decisión × quién la subió —A, B o nadie—: 72 tipos, 5 184 parejas, en los dos órdenes);
    miles al azar de 3 a 8 filas; cientos de 45 a 130 (el corte de las 50 más nuevas que cuentan: una persona justo antes y justo después del corte, entre
    filas que no cuentan); filas sin contenido (sha256 nulo); «» (así llega a memoria una foto sin sha256) y uno que nadie subió. Todo mezclado en el orden
@@ -79,15 +80,27 @@ const cli = new pg.Client({ connectionString: URL });
 await cli.connect();
 let salida = 1;
 try {
-  await cli.query("drop schema if exists memoria_comparar cascade; create schema memoria_comparar");
-  // Todo lo que sigue, en el esquema propio: «photo_reviews» sin esquema es la copia (las consultas se escriben como las de la app, así sql9u las
-  // prepara contra la base de pruebas). Antes de escribir una sola fila se comprueba que «photo_reviews» es la copia: el libro de verdad no se borra.
-  await cli.query("set search_path = memoria_comparar, public");
+  /* Candado (antes de tocar nada): una base de pruebas (la semilla del sandbox, que nunca corre en producción, deja sus filas «pruebas/…» en
+     schema_seeds) y un libro de verdad sin veredictos de cuentas reales (todos de cuentas de prueba: is_test o un teléfono 570-555). */
+  const c0 = (await cli.query(
+    `select exists (select 1 from schema_seeds where name like 'pruebas/%') as sandbox,
+            (select count(*)::int from public.photo_reviews r join users u on u.id = r.uploader_id
+              where not u.is_test and u.phone !~ '^\\+1570555[0-9]{4}$') as ajenas`)).rows[0];
+  if (!c0.sandbox) throw new Error("esta base no tiene la semilla del sandbox: no se compara aquí (solo en una base desechable de pruebas)");
+  if (c0.ajenas > 0) throw new Error(`public.photo_reviews tiene ${c0.ajenas} veredictos de cuentas que no son de prueba: no se compara aquí`);
+  /* Todo en UNA transacción que se deshace al final (también si algo falla o el proceso muere): el esquema, la copia y sus filas no quedan nunca, y
+     detrás de un intermediario en modo transacción todo va por la misma conexión. «photo_reviews» sin esquema es la copia (set local; las consultas
+     se escriben como las de la app, así sql9u las prepara contra la base de pruebas) y, antes de escribir una sola fila, se comprueba que lo es:
+     el libro de verdad es solo de inserción. */
+  await cli.query("begin isolation level repeatable read");
+  await cli.query("drop schema if exists memoria_comparar cascade");
+  await cli.query("create schema memoria_comparar");
+  await cli.query("set local search_path = memoria_comparar, public");
   await cli.query("create table photo_reviews (like public.photo_reviews including all)");
   const donde = (await cli.query(`select n.nspname as esquema from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.oid = 'photo_reviews'::regclass`)).rows[0]?.esquema;
   if (donde !== "memoria_comparar") throw new Error(`«photo_reviews» es ${donde}.photo_reviews y no la copia: no se escribe nada`);
   const idx = (await cli.query(`select indexdef from pg_indexes where schemaname = 'memoria_comparar' and tablename = 'photo_reviews' order by indexname`)).rows.map((r) => r.indexdef);
-  console.log(`la copia: ${idx.length} índices${idx.some((d) => /capa = ANY/.test(d)) ? ", con el parcial de la memoria" : " (SIN el parcial de la memoria: ¿falta migrar la 0262?)"}`);
+  console.log(`la copia: ${idx.length} índices${idx.some((d) => /capa = ANY/.test(d) && /publicar/.test(d)) ? ", con el parcial de la memoria" : " (SIN el parcial de la memoria: ¿falta migrar la 0262?)"}`);
   for (let i = 0; i < todas.length; i += 5000) {
     const l = todas.slice(i, i + 5000);
     await cli.query(
@@ -99,7 +112,6 @@ try {
   const largos = contenidos.filter((c) => c.filas.filter(cuenta).length > 50).length;
   console.log(`veredictos: ${todas.length.toLocaleString("es-US")} (${contenidos.length.toLocaleString("es-US")} contenidos, ${largos} con más de 50 que cuentan, 500 sin contenido)`);
 
-  await cli.query("begin isolation level repeatable read read only");
   const shas = [...contenidos.map((c) => c.sha), "", sha("nadie lo subió")], gente = [A, B, NADIE, null];
   // La consulta de memoria pasa tal cual (o con el defecto que se inyecta a propósito): no es una consulta nueva de esta herramienta.
   const enviar = cli.query.bind(cli);
@@ -136,16 +148,14 @@ try {
   const plan = (await enviar("explain " + sqlDe(nuevo), [contenidos.at(-1).sha, A])).rows.map((r) => r["QUERY PLAN"]).join(" ");
   const usado = /Index Scan using (\S+)/.exec(plan)?.[1] ?? null;
   const parcial = usado ? (await cli.query(`select indexdef from pg_indexes where schemaname = 'memoria_comparar' and indexname = $1`, [usado])).rows[0]?.indexdef ?? "" : "";
-  await cli.query("rollback");
   console.log(`IDÉNTICO: ${n.toLocaleString("es-US")} preguntas (${shas.length.toLocaleString("es-US")} contenidos × 4 personas), las mismas filas y la misma memoria`);
   console.log(`  memorias: ${[...resultados].sort((p, q) => q[1] - p[1]).map(([c, v]) => `${c} ${v.toLocaleString("es-US")}`).join(" · ")}`);
-  console.log(`  plan de la nueva (en la copia): ${usado ? `Index Scan using ${usado}${/capa = ANY/.test(parcial) ? " (el parcial de la memoria)" : " (NO es el parcial de la memoria)"}` : plan.slice(0, 160)}`);
+  console.log(`  plan de la nueva (en la copia): ${usado ? `Index Scan using ${usado}${/capa = ANY/.test(parcial) && /publicar/.test(parcial) ? " (el parcial de la memoria)" : " (NO es el parcial de la memoria)"}` : plan.slice(0, 160)}`);
   salida = 0;
 } catch (e) {
   console.error(String(e?.message ?? e));
-  try { await cli.query("rollback"); } catch { /* sin transacción */ }
 } finally {
-  await cli.query("drop schema if exists memoria_comparar cascade").catch(() => undefined);
+  await cli.query("rollback").catch(() => undefined);   // se deshace todo: el esquema y la copia no quedan
   await cli.end();
 }
 process.exit(salida);

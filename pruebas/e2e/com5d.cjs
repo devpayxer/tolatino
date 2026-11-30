@@ -36,11 +36,11 @@ const sharp = require(ENT.RAIZ + '/apps/web/node_modules/sharp');
 // AJ · Cada foto de la prueba es un contenido nuevo (la memoria por contenido haría entrar directo una que ya se aprobó en una corrida anterior).
 const fotoUnica = async () => ({ name: 'foto.jpg', mimeType: 'image/jpeg', buffer: await sharp(IMG).modulate({ brightness: 0.85 + Math.random() * 0.3 }).jpeg({ quality: 90 }).toBuffer() });
 const servicioImg = (on) => {
-  if (!on) { try { execSync("pkill -f 'services/moderacion-img/app.py'"); } catch { /* ya estaba */ } return; }
+  if (!on) { try { execSync(`pkill -f '${ENT.RAIZ}/services/moderacion-img/app.py'`); } catch { /* ya estaba */ } return; }
   svc = spawn(ENT.rec('imgvenv/bin/python'), ['-I', ENT.RAIZ + '/services/moderacion-img/app.py'], { env: { ...process.env, PUERTO: String(ENT.P.moderacion) }, detached: true, stdio: 'ignore' }); svc.unref();
 };
 // Pase lo que pase, el servicio que levantó esta prueba no queda encendido (puerto :8790).
-process.once('exit', () => { if (estabaImg === false) { try { execSync("pkill -f 'services/moderacion-img/app.py'"); } catch { /* ya estaba cerrado */ } } });
+process.once('exit', () => { if (estabaImg === false) { try { execSync(`pkill -f '${ENT.RAIZ}/services/moderacion-img/app.py'`); } catch { /* ya estaba cerrado */ } } });
 const saludImg = () => { try { return JSON.parse(execSync(`curl -s -m 3 localhost:${ENT.P.moderacion}/salud`).toString()).ok === true; } catch { return false; } };
 
 (async () => {

@@ -14306,18 +14306,34 @@ const guardianes = {
       falla(G, FR, 0, `memoria (en CADA subida) lee photo_reviews con «where sha256 >= (select $1::text) and sha256 <= (select $1::text) and ${PRED_MEM} order by sha256, id desc limit 50», por photo_reviews_memoria_idx y en su orden: con «sha256 = $1 … order by id desc» el plan va por la llave hacia atrás y recorre la tabla; con el contenido a la vista, un contenido que las estadísticas no conocen junta y ordena todas sus filas`);
     if (!prx.some((i) => i.metodo === "btree" && i.cols.join(",") === "sha256,id" && i.pred === `sha256 is not null and ${PRED_MEM}`))
       falla(G, DM, 0, `photo_reviews: ningún índice btree por (sha256, id) con «where sha256 is not null and ${PRED_MEM}» (photo_reviews_memoria_idx, 0262): la memoria de cada subida pasa por las filas que no cuentan`);
-    for (const f of codigo) {
-      if (!/^apps\/web\/.*\.tsx?$/.test(f)) continue;
-      const t = sinComent(f);
-      for (const m of t.matchAll(/\bfrom photo_reviews\b/g)) {
-        // Lo que lee ESE «from»: hasta el paréntesis que cierra su subconsulta o el fin del texto de la consulta.
-        let d = 0, j = m.index;
-        for (; j < t.length; j++) { const ch = t[j]; if (ch === "`") break; if (ch === "(") d++; else if (ch === ")" && --d < 0) break; }
-        const s = t.slice(m.index, j);
-        if (/\bsha256\b/.test(s) && /\border by (?:\w+\.)?id desc\b/.test(s))
-          falla(G, f, t.slice(0, m.index).split("\n").length, `lee photo_reviews por contenido (sha256) con «order by id desc» («${s.replace(/\s+/g, " ").slice(0, 90)}…»): el plan elige la llave hacia atrás y, con un contenido que mucho se sube, recorre la tabla; por un índice que empiece por sha256 y en su orden (un rango con «order by sha256, id desc», como memoria)`);
+    /* La clase (revisión de Fable de fcf1795, M3): ninguna lectura de photo_reviews por contenido (sha256 en sus condiciones) (1) con un orden que no
+       empiece por sha256 («order by id desc», «order by 1 desc», «order by created_at desc, id desc»…: la llave hacia atrás), (2) con un orden y el
+       contenido por igualdad («sha256 = …», «= any», «in (…)»: con la igualdad, «order by sha256, id» es solo «id» para el plan) ni (3) con max(id) o
+       min(id) (la llave por un extremo). En minúsculas o mayúsculas, con o sin esquema, en «from» o «join»; en la app, en scripts/ y en la última
+       definición de cada función de la base. Lo que mira de cada lectura: su consulta, hasta el paréntesis que la abre o la cierra, un «;» o el fin del
+       texto. */
+    const porContenido = (t) => {
+      const malas = [], x = t.toLowerCase(), corte = (ch) => ch === "`" || ch === ";";
+      for (const m of x.matchAll(/\b(?:from|join)\s+(?:"?public"?\s*\.\s*)?"?photo_reviews"?(?![\w"])/g)) {
+        let d = 0, i = m.index, j = m.index;
+        for (; i > 0 && m.index - i < 2000; i--) { const ch = x[i - 1]; if (corte(ch)) break; if (ch === ")") d++; else if (ch === "(" && --d < 0) break; }
+        for (d = 0; j < x.length && j - m.index < 3000; j++) { const ch = x[j]; if (corte(ch)) break; if (ch === "(") d++; else if (ch === ")" && --d < 0) break; }
+        const antes = x.slice(i, m.index).replace(/\s+/g, " "), despues = x.slice(m.index, j).replace(/\s+/g, " ");
+        if (!/\bsha256\b/.test(despues)) continue;
+        const orden = /\border by ((?:(?!\b(?:limit|offset|for)\b)[^,)])+)/.exec(despues)?.[1]?.trim() ?? null;
+        const porque = /\b(?:max|min) ?\( ?(?:\w+\.)?id ?\)/.test(antes) ? "max(id) o min(id)"
+          : orden !== null && !/^(?:\w+\.)?sha256\b/.test(orden) ? `«order by ${orden}»`
+          : orden !== null && /\b(?:\w+\.)?sha256 ?(?:=|in ?\()/.test(despues) ? "un orden con el contenido por igualdad" : null;
+        if (porque) malas.push({ linea: t.slice(0, m.index).split("\n").length, porque, s: (antes + despues).trim().slice(0, 100) });
       }
-    }
+      return malas;
+    };
+    const fnsVivas = new Map();
+    for (const y of readdirSync(DM).filter((z) => /^\d{4}_.*\.sql$/.test(z)).sort())
+      for (const m of readFileSync(`${DM}/${y}`, "utf8").replace(/--.*$/gm, "").matchAll(/\bcreate (?:or replace )?function\s+(?:public\.)?(\w+)\s*\([\s\S]*?\$(\w*)\$([\s\S]*?)\$\2\$/gi)) fnsVivas.set(m[1].toLowerCase(), { archivo: `${DM}/${y}`, cuerpo: m[3] });
+    const lecturas = [...codigo.filter((f) => /^(apps\/web\/.*\.tsx?|scripts\/.*\.(?:mjs|cjs|js|ts))$/.test(f)).map((f) => [f, sinComent(f)]), ...[...fnsVivas].map(([n, v]) => [`${v.archivo} (${n})`, v.cuerpo])];
+    for (const [f, t] of lecturas) for (const b of porContenido(t))
+      falla(G, f, b.linea, `lee photo_reviews por contenido (sha256) con ${b.porque} («${b.s}…»): el plan puede elegir la llave y, con un contenido que mucho se sube, recorrer la tabla; por un índice que empiece por sha256 y en su orden (un rango con «order by sha256, id desc», como memoria)`);
     if (!usa("purge_runs", "user_id", (i) => i.pred === null)) falla(G, DM, 0, "purge_runs: ningún índice btree por user_id sin «where» (el de «where ok» no sirve): el barrido de la purga y Usuarios 360° recorren las corridas por la fecha");
     if (!usa("compa_drafts", "conversation_id")) falla(G, DM, 0, "compa_drafts: ningún índice por conversation_id: compa_purgar_conversaciones (la purga de una cuenta) recorre los borradores");
     if (!(idx.get("ugc_translations") ?? []).some((i) => i.metodo === "btree" && i.pred === null && i.cols[0] === "target_kind" && i.cols[1] === "target_id")) falla(G, DM, 0, "ugc_translations: ningún índice por (target_kind, target_id) sin «where»: la purga recorre las traducciones");
@@ -21293,6 +21309,17 @@ const guardianes = {
           falla(G, f, i + 1, `escribe a mano el puerto de un simulador o servicio de las pruebas («${l.trim().slice(0, 90)}»): con el servidor en otro puerto cae sobre el de otro encargo; usa ENT.P.<nombre> (pruebas/lib/puertos.cjs; en servir.sh, $P_<NOMBRE>)`);
         });
       }
+    }
+    /* 30 nov (revisión de Fable de fcf1795, M4) · Lo que una prueba (pruebas/) apaga con «pkill -f» también es de su copia: el patrón lleva la ruta ABSOLUTA de su
+       árbol (${ENT.RAIZ}/… o $RAIZ/…, la misma con que se levantó). Con «pkill -f 'services/moderacion-img/app.py'» rev9u, com5d y msg9t mataban el
+       servicio de imágenes y el simulador de los otros encargos que corrían a la vez en sus copias (otro puerto, la misma ruta relativa). */
+    for (const f of archivos) {
+      if (!/^pruebas\//.test(f) || !/\.(cjs|mjs|js|ts|sh)$/.test(f)) continue;
+      readFileSync(f, "utf8").split("\n").forEach((l, i) => {
+        if (/^\s*(\/\/|#|\*|\/\*)/.test(l) || !/\bpkill\b(?=[^\n]*\s-[a-zA-Z0-9]*f\b)/.test(l)) return;
+        if (/\$\{ENT\.RAIZ\}\/|\$\{RAIZ\}\/|\$RAIZ\/|"\$RAIZ"\//.test(l)) return;
+        falla(G, f, i + 1, `apaga con «pkill -f» sin la ruta absoluta de su copia («${l.trim().slice(0, 90)}»): mata lo mismo en los otros encargos que corren a la vez; el patrón empieza por \${ENT.RAIZ}/ (o $RAIZ/), como al levantarlo`);
+      });
     }
   },
 

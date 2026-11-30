@@ -4714,6 +4714,20 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       7 casos nuevos). rev9u §10 (6 casos por la subida de verdad): la persona más nueva manda (también sobre un rechazo de un modelo posterior), sin
       persona un rechazo vale aunque haya una aprobación más nueva, lo que no cuenta no cuenta, la persona como la 50.ª más nueva todavía manda, y un
       rechazo viejo detrás de 3 000 filas que no cuentan.
+      _Revisión de Fable de fcf1795 (30 nov, Opus):_ (M2) la comparación corre en UNA transacción que se deshace al final (el esquema y la copia no
+      quedan nunca; detrás de un intermediario en modo transacción, todo por la misma conexión), se niega sin la semilla del sandbox o con veredictos de
+      cuentas que no son de prueba, y el «drop schema» va después de esas comprobaciones. (M3) la regla de clase del guardián, en mayúsculas o minúsculas,
+      con o sin esquema, en «from» o «join», en la app, en scripts/ y en la última definición de cada función de la base: ningún orden que no empiece por
+      sha256, ningún orden con el contenido por igualdad, ni max(id)/min(id) (al revés alreves9bpurga, 11 casos de la clase). (M4) rev9u, com5d y msg9t
+      apagan con `pkill -f '${ENT.RAIZ}/…'` (antes, el servicio de imágenes y el simulador de TODAS las copias); guardián `pruebasSinPuertoFijo`: ninguna
+      prueba de pruebas/ apaga con «pkill -f» sin la ruta absoluta de su copia (al revés alreves9vc, 4 casos). (M5) **Para la fase 9:** la 0262 no usa
+      `concurrently`: tardó 3,9 s con 2 M de veredictos que cuentan (caché caliente) y 26 s con 3,6 M (fría); hacia 25–30 M que cuentan (antes con el
+      disco frío) pasaría el `statement_timeout` de 1 min y fallaría sin aplicar nada: entonces, la vía concurrently de 9o («Índices sobre tablas
+      grandes en producción»). Tras unir la 0261: `photo_reviews_contenido_idx (sha256, id desc) where sha256 is not null` (0196) se queda sin quien lo
+      pida (la memoria va por `photo_reviews_memoria_idx`, `bloqueo` por `photo_reviews_bloqueo_idx`; ninguna otra consulta de la app, de scripts/ ni de
+      las funciones de la base lee `photo_reviews` por sha256). Sigue costando una escritura por veredicto y ~760 MB con 5 M; el comentario de la 0261
+      («se queda: lo lee la memoria») y `purgaYFusionConIndice` (que aún lo exige para `bloqueo`) quedaron viejos. Quitarlo es decisión aparte (nada se
+      borra sin ella).
 - [ ] **→ 9b** · **Fotos: la aprobación de una persona se pierde detrás de 50 veredictos de modelos (30 nov, visto al medir `memoria()`; ya existía; no
       se cambió porque el encargo pedía el mismo resultado):** `memoriaDe` mira solo los 50 veredictos más nuevos que cuentan. Si una persona aprueba un
       contenido para A (apelación ganada) y después 50 cuentas suben ese contenido y la capa 1 o 2 lo rechaza (cada una deja su «rechazar»), la aprobación

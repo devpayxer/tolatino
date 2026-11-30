@@ -47,7 +47,7 @@ let stub = null, COMPA0 = null, IMG0 = null, horario = null, trad = false, SVC0 
 // (la foto queda en revisión, nunca abierta): lo apaga mientras dura y, si estaba encendido, lo vuelve a encender igual que com5d.
 const saludImg = () => { try { return JSON.parse(execSync(`curl -s -m 3 localhost:${ENT.P.moderacion}/salud`).toString()).ok === true; } catch { return false; } };
 const servicioImg = (on) => {
-  if (!on) { try { execSync("pkill -f 'services/moderacion-img/app.py'"); } catch { /* ya estaba */ } return; }
+  if (!on) { try { execSync(`pkill -f '${ENT.RAIZ}/services/moderacion-img/app.py'`); } catch { /* ya estaba */ } return; }
   if (!fs.existsSync(ENT.rec('imgvenv/bin/python'))) return;
   spawn(ENT.rec('imgvenv/bin/python'), ['-I', ENT.RAIZ + '/services/moderacion-img/app.py'], { env: { ...process.env, PUERTO: String(ENT.P.moderacion) }, detached: true, stdio: 'ignore' }).unref();
 };

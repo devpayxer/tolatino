@@ -5,7 +5,8 @@
 //   un script de scripts/ con el puerto escrito · una excepción que ya no existe en su archivo · ENT.B que deja de salir de puertos.cjs ·
 //   puertos.cjs con el puerto por defecto cambiado o con la tabla de simuladores mutilada · servir.sh con el puerto o el «fuser -k» escritos a mano ·
 //   el corredor que no usa la cuenta de puertos.cjs · el puerto de un simulador o servicio escrito a mano (en una prueba: puerto de App Store Connect, de video,
-//   de la moderación con «localhost:…»; en una librería: el traductor de mentira; en servir.sh: el de FCM).
+//   de la moderación con «localhost:…»; en una librería: el traductor de mentira; en servir.sh: el de FCM) · y lo que una prueba apaga con «pkill -f»
+//   sin la ruta absoluta de su copia (30 nov: rev9u, com5d y msg9t apagaban el servicio de imágenes y el simulador de los otros encargos).
 // Además comprueba la cuenta misma (resolver): por defecto 3100 y sus simuladores de siempre; solo PRUEBAS_PUERTO deriva la URL; las dos y distintas dan error
 // «no coinciden»; una dirección con ruta o sin puerto da error; el desplazamiento es el mismo para el servidor y los simuladores.
 // El puerto se arma con una concatenación para que este archivo no sea, él mismo, una prueba con el puerto escrito.
@@ -13,6 +14,8 @@ const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'pruebasSinPuertoFijo', P = '31' + '00', LH = 'localhost:' + P;
 const MSP = 'escribe a mano el puerto de un simulador', MSG = 'escribe un host con el puerto 3100', MEX = 'ya no aparece en el archivo';
+// «pkill» se arma con una concatenación por lo mismo: este archivo no es, él mismo, una prueba que apaga sin su ruta.
+const PK = 'pk' + 'ill -f', MPK = 'sin la ruta absoluta de su copia';
 const E = 'pruebas/e2e/rsv2e.cjs', E2 = 'pruebas/e2e/push8c.cjs', S = 'scripts/tiendas/capturas.mjs', EN = 'pruebas/lib/entorno.cjs', SV = 'pruebas/servir/servir.sh', PU = 'pruebas/lib/puertos.cjs', CO = 'pruebas/correr.mjs';
 const casos = [
   [E, "B = ENT.B,", `B = 'http://${LH}',`, MSG, 'la dirección base escrita otra vez'],
@@ -32,6 +35,12 @@ const casos = [
   ['pruebas/e2e/com5d.cjs', 'localhost:${ENT.P.moderacion}/salud', 'localhost:' + (87 * 100 + 90) + '/salud', MSP, 'la salud de la moderación en localhost:puerto'],
   ['pruebas/lib/stub-traductor.cjs', "require('./puertos.cjs').resolver().p.traductor", String(50 * 100 + 99), MSP, 'el traductor de mentira con el puerto por defecto escrito'],
   [SV, 'PUSH_FCM_URL=http://127.0.0.1:$P_FCM ', 'PUSH_FCM_URL=http://127.0.0.1:' + (44 * 100 + 2) + ' ', MSP, 'servir.sh con el puerto del simulador de FCM escrito'],
+  // 30 nov (revisión de Fable de fcf1795, M4) · «pkill -f» sin la ruta absoluta de su copia: mata el servicio o el simulador de los otros encargos.
+  ['pruebas/e2e/rev9u.cjs', "'${ENT.RAIZ}/pruebas/lib/sim-moderacion-img.cjs'", "'pruebas/lib/sim-moderacion-img.cjs'", MPK, 'rev9u apaga el simulador de moderación de todas las copias'],
+  ['pruebas/e2e/com5d.cjs', "process.once('exit', () => { if (estabaImg === false) { try { execSync(`" + PK + " '${ENT.RAIZ}/services/moderacion-img/app.py'`)",
+    "process.once('exit', () => { if (estabaImg === false) { try { execSync(\"" + PK + " 'services/moderacion-img/app.py'\")", MPK, 'com5d apaga al salir el servicio de imágenes de todas las copias'],
+  ['pruebas/e2e/msg9t.cjs', "'${ENT.RAIZ}/services/moderacion-img/app.py'`); } catch", "'moderacion-img/app.py'`); } catch", MPK, 'msg9t con un patrón relativo'],
+  ['pruebas/servir/servir.sh', 'fuser -k "$PUERTO/tcp"', 'fuser -k "$PUERTO/tcp"; ' + PK.replace('-f', '-9f') + " 'node .*next-server'", MPK, 'servir.sh con «-9f» y un patrón sin ruta'],
 ];
 // El caso 1 parte de una línea con «B = ENT.B,»: si esa prueba cambia, el caso se queda sin texto y lo dice (✗), no pasa en silencio.
 const soloTextos = !!process.env.ALREVES_SOLO_TEXTOS;

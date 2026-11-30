@@ -11,7 +11,8 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ;
 const G = 'purgaYFusionConIndice', M = 'packages/db/migrations/0235_purga_y_fusion_por_persona.sql', P = 'apps/web/lib/datos/purgar.ts', F = 'apps/web/lib/datos/fusionar.ts',
   MJ = 'packages/db/mapa-de-datos.json', FRC = 'apps/web/lib/fotos-revision-copia.ts', M196 = 'packages/db/migrations/0196_fotos_revision.sql',
-  M261 = 'packages/db/migrations/0261_bloqueo_lee_lo_que_usa.sql', FR = 'apps/web/lib/fotos-revision.ts', M262 = 'packages/db/migrations/0262_memoria_por_indice.sql';
+  M261 = 'packages/db/migrations/0261_bloqueo_lee_lo_que_usa.sql', FR = 'apps/web/lib/fotos-revision.ts', M262 = 'packages/db/migrations/0262_memoria_por_indice.sql',
+  SC = 'scripts/carga/fotos-memoria-comparar.mjs';
 const casos = [
   // Falta el índice de los avisos por quien los provocó (el que recorría 5 M de avisos por cuenta).
   [M, 'create index if not exists notifications_actor_user_id_purga_idx on notifications (actor_user_id) where actor_user_id is not null;\n', ''],
@@ -74,7 +75,22 @@ const casos = [
   [FR, "order by sha256, id desc limit 50`", "order by sha256, id desc`"],
   [M262, "create index if not exists photo_reviews_memoria_idx on photo_reviews (sha256, id desc)\n  where sha256 is not null and decision in ('publicar', 'rechazar') and capa in ('c1', 'c2', 'persona');\n", ""],
   [M262, "where sha256 is not null and decision in ('publicar', 'rechazar') and capa in ('c1', 'c2', 'persona');", "where sha256 is not null and capa in ('c1', 'c2', 'persona');"],
-  [FR, "\n/* ── Capa 4 · Confianza ganada", "\nexport const ultimoDe = (sha: string) => db().query(`select decision from photo_reviews where sha256 = $1 and capa = 'persona' order by id desc limit 1`, [sha]);\n/* ── Capa 4 · Confianza ganada"],
+  // La clase (revisión de Fable de fcf1795, M3), cada forma de leer photo_reviews por contenido que deja la llave al plan: «order by id desc», en
+  // mayúsculas, con esquema, max(id) y min(id), «order by 1 desc», «order by created_at desc, id desc», el orden por sha256 con el contenido por
+  // igualdad y por un «join»; también en scripts/ y en una función de la base.
+  ...[
+    "select decision from photo_reviews where sha256 = $1 and capa = 'persona' order by id desc limit 1",
+    "SELECT decision FROM photo_reviews WHERE sha256 = $1 AND capa = 'persona' ORDER BY id DESC LIMIT 1",
+    "select decision from public.photo_reviews where sha256 = $1 and capa = 'persona' order by id desc limit 1",
+    "select max(id) from photo_reviews where sha256 = $1 and capa = 'persona'",
+    "select min(r.id) from photo_reviews r where r.sha256 = $1",
+    "select id from photo_reviews where sha256 = $1 order by 1 desc limit 1",
+    "select decision from photo_reviews where sha256 = $1 order by created_at desc, id desc limit 1",
+    "select decision from photo_reviews where sha256 = $1 and capa = 'persona' order by sha256, id desc limit 1",
+    "select m.id from media m join photo_reviews r on r.sha256 = m.sha256 where m.id = $1::uuid order by r.id desc limit 1",
+  ].map((q) => [FR, "\n/* ── Capa 4 · Confianza ganada", `\nexport const ultimoDe = (sha: string) => db().query(\`${q}\`, [sha]);\n/* ── Capa 4 · Confianza ganada`]),
+  [SC, "const enviar = cli.query.bind(cli);", "const enviar = cli.query.bind(cli); await cli.query(`select decision from photo_reviews where sha256 = $1 order by id desc limit 1`, [A]);"],
+  [M262, "\ncommit;\n", "\ncreate or replace function memoria_ultima(s text) returns text language sql stable as $$ select decision from photo_reviews where sha256 = s order by id desc limit 1 $$;\ncommit;\n"],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {
