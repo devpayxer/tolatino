@@ -14,6 +14,7 @@ const correr = () => {
 const M = 'packages/db/migrations/0257_avisos_por_referencia.sql', IDX = 'create index if not exists notifications_ref_idx on notifications (ref_kind, ref_id) where ref_kind is not null;';
 const SIN_IDX = 'no tiene un índice btree por (ref_kind, ref_id)', SOLO = 'lee notifications por', CAMP = 'sin «read_at is not null»';
 const NUEVA = 'packages/db/migrations/9998_alreves_avisos_ref.sql';
+const VOTOS = "from notifications where user_id = $1 and tpl = 'com_votes_10' and ref_kind = 'com_votos' and ref_id = $2";
 // [archivo, texto bueno que se cambia, el defecto, mensaje que debe salir (null = el guardián NO debe fallar), qué es]
 const casos = [
   // El índice: falta, va al revés, con otra condición o con otro método.
@@ -26,6 +27,18 @@ const casos = [
   ['apps/web/lib/pases/certificado.ts', "from notifications where ref_kind = 'pase_cert' and ref_id = $1 limit 1", "from notifications where ref_kind = 'pase_cert' and ref_id like $1 limit 1", SOLO, 'el certificado de un pase por tipo y «like»'],
   ['apps/web/lib/sistema/salud.ts', "from notifications where ref_kind = 'llave_vence' and ref_id = $1", "from notifications where ref_kind = 'llave_vence' and position($1 in ref_id) > 0", SOLO, 'la llave que vence: ref_id dentro de una función'],
   ['apps/web/lib/crecimiento/campanas.ts', "nt.ref_kind = 'campaign' and nt.ref_id = k.id::text and nt.read_at is not null", "nt.ref_kind = 'campaign' and nt.ref_id = k.id::text", CAMP, 'las campañas sin «read_at is not null» (su índice es el de las abiertas)'],
+  // 29 nov (LAUNCH «0257, lo que dejó la revisión de Fable» (1)): la excepción «acotada por la persona» vale solo si el «user_id =» es la columna de
+  // notifications (con su alias; sin alias, en una consulta de una sola tabla), y «ref_kind in (…)» / «ref_id in (…)» también son la referencia.
+  ['apps/web/lib/comunidad-hilo.ts', VOTOS, "from notifications where tpl = 'com_votes_10' and ref_kind = 'com_votos' and exists (select 1 from com_posts where user_id = $1)", SOLO, 'sin alias: el «user_id =» de OTRA tabla (una subconsulta) ya no exime a notifications'],
+  ['apps/web/lib/comunidad-hilo.ts', VOTOS, "from notifications n join users u on u.id = n.user_id where u.user_id = $1 and n.ref_kind = 'com_votos'", SOLO, 'con alias: el «user_id =» de otra tabla (u.user_id) no es el de notifications'],
+  ['apps/web/lib/comunidad-hilo.ts', VOTOS, "from notifications where ref_kind = 'com_votos' and extract(epoch from now() - created_at) > 5 and ref_id = $1 and exists (select 1 from users where user_id = $2)", null, 'control: la lectura completa (tipo y referencia) no necesita la persona, aunque haya otra tabla'],
+  ['apps/web/lib/evt-cambios.ts', "n.ref_kind = 'evt_cambio' and n.ref_id = x.id::text", "n.ref_kind in ('evt_cambio', 'evt_otro')", SOLO, 'ref_kind in (…) sin ref_id (antes ni se veía)'],
+  ['apps/web/lib/evt-cambios.ts', "n.ref_kind = 'evt_cambio' and n.ref_id = x.id::text", "n.ref_id in ('a', 'b')", SOLO, 'ref_id in (…) sin ref_kind'],
+  ['apps/web/lib/evt-cambios.ts', "n.ref_kind = 'evt_cambio' and n.ref_id = x.id::text", "n.ref_kind in ('evt_cambio', 'evt_otro') and n.ref_id = x.id::text", null, 'control: ref_kind in (…) con ref_id = (el índice sirve las dos)'],
+  ['apps/web/lib/evt-cambios.ts', "n.ref_kind = 'evt_cambio' and n.ref_id = x.id::text", "n.ref_kind = 'evt_cambio' and n.ref_id in (x.id::text, 'b')", null, 'control: ref_kind = con ref_id in (…)'],
+  ['apps/web/lib/comunidad-hilo.ts', VOTOS, "from notifications n join users u on u.id = n.user_id where n.user_id = $1 and n.ref_kind = 'com_votos'", null, 'control: con alias y otra tabla, acotada por n.user_id (su columna): el índice de la persona'],
+  ['apps/web/lib/comunidad-hilo.ts', VOTOS, "from notifications where notifications.user_id = $1 and ref_kind = 'com_votos'", null, 'control: sin alias, una sola tabla, «notifications.user_id =»'],
+  ['apps/web/lib/comunidad-hilo.ts', VOTOS, "from notifications where user_id = $1 and extract(epoch from now() - created_at) > 5 and ref_kind = 'com_votos' and ref_id is distinct from $2", null, 'control: sin alias, una sola tabla; el «from» de extract y el «is distinct from» no son otras tablas'],
   // Controles: acotada por la persona; un comentario; la columna en la lista de un select.
   ['apps/web/lib/boletos.ts', "from notifications where tpl = 'bol_comprado' and ref_kind = 'tickets' and ref_id = $1", "from notifications where user_id = $2 and tpl = 'bol_comprado' and ref_kind = 'tickets'", null, 'control: por persona (user_id =) y tipo: su índice es el de la persona'],
   ['apps/web/lib/evt-liquidacion.ts', "from notifications where tpl = 'evt_pago_retenido' and ref_kind = 'evt_liq' and ref_id = $1 limit 1", "from notifications where tpl = 'evt_pago_retenido' and ref_kind = 'evt_liq' and ref_id = $1 /* no: ref_kind = 'x' solo */ limit 1", null, 'control: un comentario que dice el defecto'],

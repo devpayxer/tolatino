@@ -54,6 +54,30 @@ const casos = [
   ['apps/web/lib/noche-publico.ts', "e.id::text = i.svc_attrs->>'event_id' and e.business_id = i.business_id and d.listable", "e.id::text = i.svc_attrs->>'event_id' and d.listable", 'no la acota con', 'excepción: una copia en noche-publico.ts sin e.business_id = i.business_id'],
   ['apps/web/lib/ruta.ts', "a.id::text = o.details->'to'->>'addressId' and a.user_id = o.user_id", "a.id::text = o.details->'to'->>'addressId' or a.user_id = o.user_id", 'no la acota con', 'excepción: la condición bajo un «or» no acota'],
   ['apps/web/lib/compa/respuesta-auto.ts', "r.reason = 'compa' and t.business_id = b.id", "r.reason = 'compa' and exists (select 1 from businesses z where t.business_id = b.id)", 'no la acota con', 'excepción: la condición en otra consulta (un exists) no acota'],
+  // 29 nov (LAUNCH «0255, lo que dejó la revisión de Fable» (2)): las otras formas de la misma llave convertida (tipo con largo, llave entre paréntesis, otro
+  // operador, lo comparado envuelto, texto concatenado).
+  ['apps/web/lib/rsvp.ts', 'join events e on e.id = entero_o_nulo(f.target_id)', 'join events e on e.id::varchar(36) = f.target_id', MSG, 'favoritos: e.id::varchar(36) = f.target_id'],
+  ['apps/web/lib/rsvp.ts', 'join events e on e.id = entero_o_nulo(f.target_id)', 'join events e on e.id::character varying(36) = f.target_id', MSG, 'favoritos: e.id::character varying(36) = f.target_id'],
+  ['apps/web/lib/rsvp.ts', 'join events e on e.id = entero_o_nulo(f.target_id)', 'join events e on cast(e.id as varchar(36)) = f.target_id', MSG, 'favoritos: cast(e.id as varchar(36)) = f.target_id'],
+  ['apps/web/lib/rsvp.ts', 'join events e on e.id = entero_o_nulo(f.target_id)', 'join events e on (e.id)::text = f.target_id', MSG, 'favoritos: (e.id)::text = f.target_id'],
+  ['apps/web/lib/rsvp.ts', 'join events e on e.id = entero_o_nulo(f.target_id)', 'join events e on (e.id::text) = f.target_id', MSG, 'favoritos: (e.id::text) = f.target_id'],
+  ['apps/web/lib/rsvp.ts', 'join events e on e.id = entero_o_nulo(f.target_id)', 'join events e on e.id::text = coalesce(f.target_id, \'\')', MSG, 'favoritos: e.id::text = coalesce(f.target_id, \'\')'],
+  ['apps/web/lib/rsvp.ts', 'join events e on e.id = entero_o_nulo(f.target_id)', 'join events e on e.id::text = nullif(f.target_id, \'\')', MSG, 'favoritos: e.id::text = nullif(f.target_id, \'\')'],
+  ['apps/web/lib/rsvp.ts', 'join events e on e.id = entero_o_nulo(f.target_id)', 'join events e on e.id::text = (f.target_id)', MSG, 'favoritos: e.id::text = (f.target_id)'],
+  ['apps/web/lib/rsvp.ts', 'join events e on e.id = entero_o_nulo(f.target_id)', 'join events e on e.id::text is not distinct from f.target_id', MSG, 'favoritos: e.id::text is not distinct from f.target_id'],
+  ['apps/web/lib/rsvp.ts', 'join events e on e.id = entero_o_nulo(f.target_id)', 'join events e on e.id::text like f.target_id', MSG, 'favoritos: e.id::text like f.target_id'],
+  ['apps/web/lib/rsvp.ts', 'join events e on e.id = entero_o_nulo(f.target_id)', 'join events e on e.id || \'\' = f.target_id', MSG, 'favoritos: e.id || \'\' = f.target_id'],
+  ['apps/web/lib/rsvp.ts', 'join events e on e.id = entero_o_nulo(f.target_id)', 'join events e on \'\' || e.id = f.target_id', MSG, 'favoritos: \'\' || e.id = f.target_id'],
+  // Controles de esas formas: lo que NO es la clase. La forma buena (convertir el texto, con coalesce dentro), la llave contra un parámetro o contra un literal
+  // (coalesce / nullif de solo parámetros y literales), y quien RECORRE la llave y busca por la columna de texto (paréntesis, coalesce, concatenado).
+  ['apps/web/lib/rsvp.ts', 'join events e on e.id = entero_o_nulo(f.target_id)', 'join events e on e.id = entero_o_nulo(coalesce(f.target_id, \'\'))', null, 'control: e.id = entero_o_nulo(coalesce(f.target_id, \'\')) (la forma buena con coalesce)'],
+  ['apps/web/lib/rsvp.ts', 'join events e on e.id = entero_o_nulo(f.target_id)', 'join events e on e.id = entero_o_nulo(f.target_id) and e.id::varchar(36) = $9', null, 'control: e.id::varchar(36) = $9 (un parámetro)'],
+  ['apps/web/lib/rsvp.ts', 'join events e on e.id = entero_o_nulo(f.target_id)', 'join events e on e.id = entero_o_nulo(f.target_id) and e.id::text = coalesce($9, \'\')', null, 'control: e.id::text = coalesce($9, \'\') (coalesce de un parámetro y un literal)'],
+  ['apps/web/lib/rsvp.ts', 'join events e on e.id = entero_o_nulo(f.target_id)', 'join events e on e.id = entero_o_nulo(f.target_id) and e.id::text is not distinct from $9', null, 'control: e.id::text is not distinct from $9 (un parámetro)'],
+  ['apps/web/lib/rsvp.ts', 'join events e on e.id = entero_o_nulo(f.target_id)', 'join events e on e.id = entero_o_nulo(f.target_id) and e.id::text like \'a%\'', null, 'control: e.id::text like \'a%\' (un literal)'],
+  ['apps/web/lib/rsvp.ts', 'join events e on e.id = entero_o_nulo(f.target_id)', 'join events e on e.id = entero_o_nulo(f.target_id) and f.target_id = (e.id)::text', null, 'control: f.target_id = (e.id)::text (se recorre la llave y se busca por el texto)'],
+  ['apps/web/lib/rsvp.ts', 'join events e on e.id = entero_o_nulo(f.target_id)', 'join events e on e.id = entero_o_nulo(f.target_id) and f.target_id = coalesce(e.id::text, \'\')', null, 'control: f.target_id = coalesce(e.id::text, \'\') (se recorre la llave)'],
+  ['apps/web/lib/rsvp.ts', 'join events e on e.id = entero_o_nulo(f.target_id)', 'join events e on e.id = entero_o_nulo(f.target_id) and f.target_id like e.id::text || \'%\'', null, 'control: f.target_id like e.id::text || \'%\' (se recorre la llave)'],
   // Controles: lo que NO es esta clase no se toca. Un comentario que cuenta el defecto, la forma de quien RECORRE la llave y busca por la columna de
   // texto indexada, un parámetro, una lista (otro guardián), un literal y la fila del disparador (`new.`) a la izquierda.
   [M255, 's.target_id = new.user_id::text', 'new.user_id::text = s.target_id', null, 'control: new.user_id::text = s.target_id (la fila del disparador, no una tabla)'],
@@ -68,6 +92,24 @@ for (const [f, a, b, msg, que] of casos) {
   let lineas; try { lineas = correr(); } finally { fs.writeFileSync(ruta, orig); }
   if (msg === null) { caso(lineas.length === 0, `${G} no cae (${que})`, lineas.length ? lineas[0].trim().slice(0, 200) : ''); continue; }
   const l = lineas.find((x) => x.includes(msg) && (f.endsWith('.sql') || x.includes(f.split('/').slice(-2).join('/'))));
+  caso(!!l, `${G} al revés (${que})`, l ? l.trim().slice(0, 200) : lineas.length ? 'otro mensaje: ' + lineas[0].trim().slice(0, 160) : 'el guardián no falló');
+}
+// Las funciones de la base cuyo cuerpo va entre comillas simples (en vez de $…$): su cuerpo se mira, y no se queda con el de la función de al lado.
+const NUEVA = 'packages/db/migrations/9998_alreves_llave_texto.sql';
+const BUENA = "create or replace function alreves_llave_buena(k text) returns boolean language sql stable as $$ select exists (select 1 from users u where u.id = uuid_o_nulo(k)) $$;\n";
+const nuevas = [
+  ["create or replace function alreves_llave_q(k text) returns boolean language sql stable as 'select exists (select 1 from users u where u.id::text = k)';\n" + BUENA, 'en función alreves_llave_q(', 'función con el cuerpo entre comillas simples: se mira (y la siguiente, con $$, no se la come)'],
+  ["create or replace function alreves_llave_q(k text) returns boolean language sql stable as 'select exists (select 1 from users u join audit_entries a on a.kind = ''x'' and u.id::varchar(36) = a.actor_id)';\n" + BUENA, 'en función alreves_llave_q(', 'comillas simples con comillas dobladas dentro y ::varchar(36)'],
+  ["create or replace function alreves_llave_q(k text) returns boolean language sql stable as 'select exists (select 1 from users u where u.id = uuid_o_nulo(k))';\n" + BUENA, null, 'control: función con el cuerpo entre comillas simples y la llave bien (uuid_o_nulo)'],
+  ["create or replace function alreves_llave_q(k text) returns boolean language sql stable as 'select exists (select 1 from users u where u.id::text = k)';\ncreate or replace function alreves_llave_q(k text) returns boolean language sql stable as 'select exists (select 1 from users u where u.id = uuid_o_nulo(k))';\n", null, 'control: la misma función entre comillas reemplazada después por una buena (la viva es la última)'],
+  ["create or replace function alreves_llave_q(k text) returns boolean language sql stable as 'select exists (select 1 from users u where u.id::text = k)';\ndrop function if exists alreves_llave_q(text);\n", null, 'control: la función entre comillas se borra después: no corre'],
+];
+for (const [sql, msg, que] of nuevas) {
+  const ruta = path.join(R, NUEVA);
+  fs.writeFileSync(ruta, sql);
+  let lineas; try { lineas = correr(); } finally { fs.rmSync(ruta, { force: true }); }
+  if (msg === null) { caso(lineas.length === 0, `${G} no cae (${que})`, lineas.length ? lineas[0].trim().slice(0, 200) : ''); continue; }
+  const l = lineas.find((x) => x.includes(MSG) && x.includes(msg));
   caso(!!l, `${G} al revés (${que})`, l ? l.trim().slice(0, 200) : lineas.length ? 'otro mensaje: ' + lineas[0].trim().slice(0, 160) : 'el guardián no falló');
 }
 let limpio = true;

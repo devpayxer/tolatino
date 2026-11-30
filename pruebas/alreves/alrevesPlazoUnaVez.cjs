@@ -31,14 +31,25 @@ const casos = [
   // Un «order by» con cfg_int por fila en cualquier consulta de la app.
   ['apps/web/app/admin/acciones-colas.ts', 'order by extract(epoch from now() - q.opened_at) / (${sla} * 3600) desc limit 1', 'order by extract(epoch from now() - q.opened_at) / (${cfgSql("cola_sla_sop")} * 3600) desc limit 1', '«order by» con un valor de Configuración por fila', '«Tomar siguiente» ordena con cfgSql(…) por fila'],
   ['apps/web/lib/ficha.ts', "status = 'visible' order by sort limit ${b.plan === \"pro\" ? cfgSql(\"pro_fotos\") : cfgSql(\"free_fotos\")}`,", "status = 'visible' order by sort < cfg_int('pro_fotos') desc, sort limit ${b.plan === \"pro\" ? cfgSql(\"pro_fotos\") : cfgSql(\"free_fotos\")}`,", '«order by» con un valor de Configuración por fila', 'un cfg_int literal en el orden de las fotos'],
+  // 29 nov (LAUNCH «0257, lo que dejó la revisión de Fable» (2)): el valor de Configuración guardado en una constante e interpolado en el «order by» es el mismo
+  // defecto (cada caso cambia DOS sitios del archivo: la constante y el orden).
+  ['apps/web/lib/ficha.ts', [['import { cfgSql } from "./config";', 'import { cfgSql } from "./config";\nconst PLAZO_X = cfgSql("pro_fotos");'], ["status = 'visible' order by sort limit ${b.plan", "status = 'visible' order by sort < ${PLAZO_X} desc, sort limit ${b.plan"]], null, '«order by» con un valor de Configuración por fila', 'una constante con cfgSql(…) interpolada en el «order by»'],
+  ['apps/web/lib/ficha.ts', [['import { cfgSql } from "./config";', 'import { cfgSql } from "./config";\nconst PLAZO_X = "cfg_int(\'pro_fotos\')";'], ["status = 'visible' order by sort limit ${b.plan", "status = 'visible' order by sort < ${PLAZO_X} desc, sort limit ${b.plan"]], null, '«order by» con un valor de Configuración por fila', 'una constante con el texto «cfg_int(…)» interpolada en el «order by»'],
+  ['apps/web/lib/ficha.ts', [['import { cfgSql } from "./config";', 'import { cfgSql } from "./config";\nconst OTRO = 1, PLAZO_X = cfgSql("pro_fotos");'], ["status = 'visible' order by sort limit ${b.plan", "status = 'visible' order by ${PLAZO_X}, sort limit ${b.plan"]], null, '«order by» con un valor de Configuración por fila', 'una constante declarada junto a otra, en el «order by»'],
+  ['apps/web/lib/ficha.ts', [['import { cfgSql } from "./config";', 'import { cfgSql } from "./config";\nconst PLAZO_X = `(select ${cfgSql("pro_fotos")})`;'], ["status = 'visible' order by sort limit ${b.plan", "status = 'visible' order by sort < ${PLAZO_X} desc, sort limit ${b.plan"]], null, null, 'control: la constante guarda «(select …)» (una vez por consulta)'],
+  ['apps/web/lib/ficha.ts', [['import { cfgSql } from "./config";', 'import { cfgSql } from "./config";\nconst PLAZO_X = cfgSql("pro_fotos");'], ["status = 'visible' order by sort limit ${b.plan", "status = 'visible' order by sort < (select ${PLAZO_X}) desc, sort limit ${b.plan"]], null, null, 'control: la constante dentro de «(select …)» en el orden'],
+  ['apps/web/lib/ficha.ts', [['import { cfgSql } from "./config";', 'import { cfgSql } from "./config";\nconst PLAZO_X = cfgSql("pro_fotos");'], ["status = 'visible' order by sort limit ${b.plan", "status = 'visible' and sort < ${PLAZO_X} order by sort limit ${b.plan"]], null, null, 'control: la constante en el «where» (no en el orden)'],
+  ['apps/web/lib/ficha.ts', [['import { cfgSql } from "./config";', 'import { cfgSql } from "./config";\nconst PLAZO_X = 5;'], ["status = 'visible' order by sort limit ${b.plan", "status = 'visible' order by sort < ${PLAZO_X} desc, sort limit ${b.plan"]], null, null, 'control: una constante que no es de Configuración, en el orden'],
   // Controles: el valor dentro de «(select …)»; el de un limit (una vez por consulta); el de un subquery cerrado antes del orden.
   ['apps/web/lib/ficha.ts', "status = 'visible' order by sort limit ${b.plan === \"pro\" ? cfgSql(\"pro_fotos\") : cfgSql(\"free_fotos\")}`,", "status = 'visible' order by sort < (select cfg_int('pro_fotos')) desc, sort limit ${b.plan === \"pro\" ? cfgSql(\"pro_fotos\") : cfgSql(\"free_fotos\")}`,", null, 'control: el valor dentro de «(select …)» en el orden'],
   ['apps/web/lib/ficha.ts', "status = 'visible' order by sort limit ${b.plan === \"pro\" ? cfgSql(\"pro_fotos\") : cfgSql(\"free_fotos\")}`,", "status = 'visible' and sort < (select count(*) from media x order by x.sort limit 3) order by sort limit ${b.plan === \"pro\" ? cfgSql(\"pro_fotos\") : cfgSql(\"free_fotos\")}`,", null, 'control: cfgSql en el limit (se evalúa una vez) y un orden dentro de una subconsulta'],
 ];
 for (const [f, a, b, msg, que] of casos) {
-  const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8');
-  if (!orig.includes(a)) { total++; console.log(`  ✗ ${G}: no encontré el texto a cambiar en ${f}: ${a.slice(0, 70)}`); continue; }
-  fs.writeFileSync(ruta, orig.split(a).join(b));
+  // Un caso puede cambiar varios sitios del archivo: «a» es entonces una lista de pares [texto bueno, defecto] y «b» no se usa.
+  const pares = Array.isArray(a) ? a : [[a, b]], ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8');
+  const falta = pares.find(([x]) => !orig.includes(x));
+  if (falta) { total++; console.log(`  ✗ ${G}: no encontré el texto a cambiar en ${f}: ${falta[0].slice(0, 70)}`); continue; }
+  fs.writeFileSync(ruta, pares.reduce((t, [x, y]) => t.split(x).join(y), orig));
   let lineas; try { lineas = correr(); } finally { fs.writeFileSync(ruta, orig); }
   if (msg === null) { caso(lineas.length === 0, `${G} no cae (${que})`, lineas.length ? lineas[0].trim().slice(0, 200) : ''); continue; }
   const l = lineas.find((x) => x.includes(msg) && x.includes(f.split('/').slice(-2).join('/')));

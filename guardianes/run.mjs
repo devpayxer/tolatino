@@ -8545,7 +8545,10 @@ const guardianes = {
      el texto sea el mismo. (c) Lo que la medida de la 0255 cazó en el mismo disparador: user_stats_refresh (lo corren cada reporte y cada operación
      enviada) contaba los reportes de una persona con un «or» entre tipos de objetivo y Postgres recorría content_reports entera (38 ms con 200 mil
      reportes); su definición viva cuenta cada tipo por su índice y los suma. NO mira aún la forma texto-primero con la tabla sondeada (`a.actor_id =
-     u.id::text` cuando se busca u): no se distingue de la buena sin saber qué lado recorre Postgres (LAUNCH). */
+     u.id::text` cuando se busca u): no se distingue de la buena sin saber qué lado recorre Postgres (LAUNCH).
+     29 nov (0255, revisión de Fable (2) y (3)) · Ve también `::varchar(36)`, `cast(x.id as varchar(36))`, `(x.id)::text`, `(x.id::text)`, `x.id || ''`, el operador
+     `is [not] distinct from` y `[i]like`, y lo comparado envuelto: `coalesce(…)` / `nullif(…)` con una columna dentro y `(col)`. La lectura de las funciones de la base toma el
+     cuerpo tras el «as» de ESTA función, entre `$tag$` o entre comillas simples (antes tomaba el primer `$…$` que hallara después, que podía ser el de otra función). */
   llaveSinTexto() {
     const G = "llaveSinTexto";
     // [archivo, la unión por texto, la condición que la acota (en la misma consulta y unida con «and»), tipo, motivo]. Tipo «llave»: la condición es otra
@@ -8561,7 +8564,16 @@ const guardianes = {
     ];
     const COL = String.raw`[a-z_]\w*\.\w+(?:\s*->>?\s*'\w+')*`;
     const DER = String.raw`(?![$'(\d]|any\b|all\b|null\b|true\b|false\b)(?:(?:lower|upper|btrim|trim)\s*\(\s*${COL}\s*\)|${COL}|[a-z_]\w*\b(?!\s*\())`;
-    const RE = new RegExp(String.raw`(?:\b(?!new\.|old\.)([a-z]\w*)\.(?:\w+_)?id\s*::\s*(?:text|varchar|character\s+varying)\b|\bcast\s*\(\s*(?!new\.|old\.)([a-z]\w*)\.(?:\w+_)?id\s+as\s+(?:text|varchar)\s*\))\s*=\s*${DER}`, "gi");
+    // 29 nov (LAUNCH «0255, lo que dejó la revisión de Fable» (2)) · Las formas de la llave convertida a texto: `x.id::text`, `x.id::varchar(36)`,
+    // `(x.id)::text`, `(x.id::text)`, `cast(x.id as text | varchar(36))`, `x.id || ''` y `'' || x.id`; el operador: `=`, `is [not] distinct from`, `[i]like`; y lo
+    // que se compara: una columna, un nombre, `lower/upper/trim(col)`, `(col)` y `coalesce(…)` / `nullif(…)` con una columna dentro.
+    const TIPO = String.raw`(?:text\b|varchar\b(?:\s*\(\s*\d+\s*\))?|character\s+varying\b(?:\s*\(\s*\d+\s*\))?)`;
+    const LLAVE = String.raw`(?!new\.|old\.)([a-z]\w*)\.(?:\w+_)?id`;
+    const OP = String.raw`(?:=|is\s+(?:not\s+)?distinct\s+from|(?:not\s+)?i?like\b)`;
+    const ENVUELTA = String.raw`(?:coalesce|nullif)\s*\(((?:[^()]|\([^()]*\))*)\)`;
+    const RE = new RegExp(String.raw`(?:(?<![\w.])\(\s*\b${LLAVE}\s*\)\s*::\s*${TIPO}|\b${LLAVE}\s*::\s*${TIPO}|\bcast\s*\(\s*(?:\(\s*)?${LLAVE}\s*\)?\s+as\s+${TIPO}\s*\)|\b${LLAVE}\s*\|\|\s*''|''\s*\|\|\s*${LLAVE}\b)(?:\s*\))?\s*${OP}\s*(?:${ENVUELTA}|\(\s*${COL}\s*\)|${DER})`, "gi");
+    // Dentro de coalesce / nullif, solo cuenta si hay una columna o un nombre (no un parámetro, un literal ni una interpolación).
+    const conColumna = (args) => /[a-z_]/i.test(args.replace(/'[^']*'|\$\{[^}]*\}|\$\d+|::\s*\w+|\b(?:null|true|false|text|varchar|uuid|bigint|int|integer|numeric)\b/gi, ""));
     const sinEsp = (s) => s.replace(/\s+/g, "").toLowerCase();
     // Los trozos de on / where / having unidos con «and» en la consulta que encierra la posición i (a su nivel: lo de dentro de otro paréntesis o de
     // unas comillas no corta); una cláusula con un «or» a su nivel no aporta ninguno.
@@ -8597,7 +8609,8 @@ const guardianes = {
     // Un sitio: el archivo, el texto (sin comentarios, con las posiciones del archivo), dónde empieza lo que se mira y cómo se nombra.
     const mirar = (f, t, desde, hasta, donde) => {
       for (const m of t.slice(desde, hasta).matchAll(RE)) {
-        const at = desde + m.index, trozo = m[0].replace(/\s+/g, " "), alias = (m[1] ?? m[2]).toLowerCase(), lin = t.slice(0, at).split("\n").length;
+        if (m[6] !== undefined && !conColumna(m[6])) continue;
+        const at = desde + m.index, trozo = m[0].replace(/\s+/g, " "), alias = (m[1] ?? m[2] ?? m[3] ?? m[4] ?? m[5]).toLowerCase(), lin = t.slice(0, at).split("\n").length;
         const ex = EXCEPCIONES.findIndex(([a, z]) => a === f && sinEsp(z) === sinEsp(m[0]));
         if (ex >= 0) {
           const [, z, acota, tipo] = EXCEPCIONES[ex], u = unidos(t, at), otro = (/=\s*(?:(?:lower|upper|btrim|trim)\s*\(\s*)?([a-z_]\w*)\./i.exec(m[0]) ?? [])[1]?.toLowerCase();
@@ -8615,6 +8628,30 @@ const guardianes = {
     const D = "packages/db/migrations";
     const firma = (args) => args.split(/,(?![^(]*\))/).map((p) => { let w = p.replace(/\b(default\b|=)[\s\S]*$/i, "").trim().toLowerCase().replace(/^(in|out|inout|variadic)\s+/, "").split(/\s+/).filter(Boolean); if (w.length > 1 && !/^(timestamp|timestamptz|double|character|time|bit|interval)$/.test(w[0])) w = w.slice(1); return w.join(" "); }).join(",");
     const cierra = (t, i) => { for (let j = i, d = 0; j < t.length; j++) { if (t[j] === "(") d++; else if (t[j] === ")" && --d === 0) return j; } return -1; };
+    // El cuerpo de una función: lo que va tras el «as» de su cabecera, entre «$tag$ … $tag$» o entre comillas simples («as '…'», con '' por cada comilla de
+    // dentro). Se busca SOLO tras el «as» de ESTA función (sin pasar de su «;»): una que va entre comillas simples no puede quedarse con el cuerpo de la siguiente.
+    const cuerpoDe = (t, b) => {
+      for (let j = b + 1; j < t.length; j++) {
+        const ch = t[j];
+        if (ch === ";") return null;
+        if (ch === "'") { const z = t.indexOf("'", j + 1); if (z < 0) return null; j = z; continue; }
+        if (/[a-z]/i.test(ch) && !/[\w$]/.test(t[j - 1] ?? " ")) {
+          const w = /^\w+/.exec(t.slice(j))[0];
+          if (w.toLowerCase() === "as") {
+            const r = t.slice(j + 2), o = /^\s*\$(\w*)\$/.exec(r);
+            if (o) { const ini = j + 2 + o[0].length, fin = t.indexOf(`$${o[1]}$`, ini); return fin > 0 ? { ini, fin } : null; }
+            const q = /^\s*'/.exec(r);
+            if (q) {
+              const ini = j + 2 + q[0].length;
+              for (let k = ini; k < t.length; k++) if (t[k] === "'") { if (t[k + 1] === "'") { k++; continue; } return { ini, fin: k }; }
+              return null;
+            }
+          }
+          j += w.length - 1;
+        }
+      }
+      return null;
+    };
     const finSent = (t, i) => { for (let j = i, d = 0, q = false; j < t.length; j++) { const ch = t[j]; if (ch === "'") q = !q; else if (!q && ch === "(") d++; else if (!q && ch === ")") d--; else if (!q && !d && ch === ";") return j; } return t.length; };
     const DEF = /\b(create\s+(?:or\s+replace\s+)?function\s+(?:public\.)?(\w+)\s*\(|drop\s+function\s+(?:if\s+exists\s+)?(?:public\.)?(\w+)\s*(\()?|create\s+(?:or\s+replace\s+)?(?:materialized\s+)?view\s+(?:if\s+not\s+exists\s+)?(?:public\.)?(\w+)\b[^;]*?\bas\b|drop\s+(?:materialized\s+)?view\s+(?:if\s+exists\s+)?((?:(?:public\.)?\w+\s*,\s*)*(?:public\.)?\w+))/gi;
     const vivas = new Map();
@@ -8622,10 +8659,9 @@ const guardianes = {
       const f = `${D}/${x}`, t = readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " ")).replace(/--.*$/gm, (c) => " ".repeat(c.length));
       for (const m of t.matchAll(DEF)) {
         if (m[2]) {
-          const a = m.index + m[0].length - 1, b = cierra(t, a), o = b < 0 ? null : /\$(\w*)\$/.exec(t.slice(b));
-          if (!o) continue;
-          const ini = b + o.index + o[0].length, fin = t.indexOf(o[0], ini);
-          if (fin > 0) vivas.set(`función ${m[2].toLowerCase()}(${firma(t.slice(a + 1, b))})`, { f, t, ini, fin });
+          const a = m.index + m[0].length - 1, b = cierra(t, a), cu = b < 0 ? null : cuerpoDe(t, b);
+          if (!cu) continue;
+          vivas.set(`función ${m[2].toLowerCase()}(${firma(t.slice(a + 1, b))})`, { f, t, ini: cu.ini, fin: cu.fin });
         } else if (m[3]) {
           const n = m[3].toLowerCase(), a = m.index + m[0].length - 1;
           if (m[4]) vivas.delete(`función ${n}(${firma(t.slice(a + 1, cierra(t, a)))})`); else for (const k of [...vivas.keys()]) if (k.startsWith(`función ${n}(`)) vivas.delete(k);
@@ -8675,7 +8711,8 @@ const guardianes = {
      como parámetro, también en el plan genérico), y ninguna migración posterior lo borra (indicesMigraciones). (2) Toda consulta de apps/web y de las
      funciones VIVAS de la base (la última definición de cada una) que lee notifications (from / join; no un insert) y filtra por ref_kind o ref_id,
      filtra por los DOS con «=» (solo por el tipo recorre todos los avisos de ese tipo), o es la de las campañas abiertas (`ref_kind = 'campaign'`
-     con `read_at is not null`: su índice de la 0138), o va acotada por la persona (`user_id =`: su índice). Al revés: alrevesAvisoPorReferencia. */
+     con `read_at is not null`: su índice de la 0138), o va acotada por la persona (`user_id =` de ESTA tabla: con su alias, `alias.user_id =`; sin alias, solo si la consulta lee una sola tabla: el `user_id =` de otra no
+     exime). `ref_kind in (…)` / `ref_id in (…)` cuentan como `=`. Al revés: alrevesAvisoPorReferencia. */
   avisoPorReferenciaConIndice() {
     const G = "avisoPorReferenciaConIndice", DM = "packages/db/migrations";
     const idx = indicesMigraciones(DM).get("notifications") ?? [];
@@ -8683,16 +8720,26 @@ const guardianes = {
       falla(G, DM, 0, "notifications no tiene un índice btree por (ref_kind, ref_id) (sin «where» o con «where ref_kind is not null»): cada «¿ya se mandó el aviso de esto?» y el barrido de los cambios de fecha recorren la tabla entera (92–107 ms con 2 M de avisos, lineal; 0257)");
     const CLAVE = /^(where|join|left|right|inner|full|cross|on|order|group|limit|offset|union|for|returning|set|using|natural|lateral|as|and|or)$/i;
     let vistas = 0;
+    // Cuántas tablas lee la consulta: sus «from» / «join» con un nombre de tabla (no los «from» de extract(… from …), substring, trim, overlay ni «is [not] distinct
+    // from», que no leen una tabla; ni un «from (select …)» o «from función(…)», que se cuentan aparte con sus propias tablas).
+    const tablasLeidas = (t) => {
+      const u = t.replace(/'(?:[^']|'')*'/g, "''").replace(/\$\{[^}]*\}/g, "$x");
+      const quita = u.replace(/\b(?:extract|substring|trim|btrim|ltrim|rtrim|overlay)\s*\((?:[^()]|\([^()]*\))*\)/gi, "(x)").replace(/\bis\s+(?:not\s+)?distinct\s+from\b/gi, "es_distinto");
+      return (quita.match(/\b(?:from|join)\b/gi) ?? []).length;
+    };
     // Una consulta (o una sentencia de una función): si lee notifications y la filtra por su referencia, ¿la sirve un índice?
     const mirar = (f, t, base, donde) => {
       for (const m of t.matchAll(/\b(from|join)\s+(?:public\.)?notifications\b(?:\s+(?:as\s+)?([a-z_]\w*))?/gi)) {
         const al = m[2] && !CLAVE.test(m[2]) ? m[2] : null, p = al ? `\\b${al}\\.` : String.raw`(?<![\w.])`;
         const col = (c, resto) => new RegExp(`${p}${c}\\s*${resto}`, "i");
-        const porTipo = col("ref_kind", "="), porId = col("ref_id", "=");
+        // «=» o «in (…)»: un índice btree sirve las dos igual (el tipo o la referencia, uno o varios).
+        const porTipo = col("ref_kind", String.raw`(?:=|in\s*\()`), porId = col("ref_id", String.raw`(?:=|in\s*\()`);
         if (!porTipo.test(t) && !porId.test(t)) continue;
         vistas++;
         const lin = base + t.slice(0, m.index).split("\n").length - 1;
-        if (col("user_id", "=").test(t)) continue; // acotada por la persona: notifications_user_idx
+        // Acotada por la persona (notifications_user_idx): SOLO si el «user_id =» es la columna de notifications. Con alias, «alias.user_id =»; sin alias,
+        // un «user_id =» suelto solo vale si la consulta lee UNA sola tabla (con otra, la columna podría ser la de esa y no acotaría nada).
+        if (al ? col("user_id", "=").test(t) : (col("user_id", "=").test(t) || /(?<![\w.])notifications\.user_id\s*=/i.test(t)) && tablasLeidas(t) === 1) continue;
         if (col("ref_kind", String.raw`=\s*'campaign'`).test(t)) { if (!col("read_at", String.raw`is\s+not\s+null`).test(t)) falla(G, f, lin, `lee los avisos de una campaña sin «read_at is not null»${donde}: su índice (0138) es solo el de las abiertas; con «ref_kind = 'campaign'» sin él recorre los avisos de la campaña uno por uno en la tabla`); continue; }
         if (!porTipo.test(t) || !porId.test(t)) falla(G, f, lin, `lee notifications por ${porTipo.test(t) ? "ref_kind sin ref_id" : "ref_id sin ref_kind"}${donde}: el índice es (ref_kind, ref_id) (0257); con una sola de las dos recorre todos los avisos de ese tipo o la tabla entera. Filtra por las dos con «=»`);
       }
@@ -8725,7 +8772,7 @@ const guardianes = {
      caso de Soporte por la llave primaria SOLO en una fila de esa cola («lateral … limit 1»: no se aplana en una unión por hash que leería
      support_cases entera). (2) La lista de Colas (listaCasos: cuentas, total y página) y el contador de la barra (casosAbiertos) usan el plazo unido
      con su unión en la MISMA consulta, nunca SLA_SQL (la subconsulta de slaSql por fila y sitio). (3) En apps/web, ningún «order by» lleva cfg_int /
-     cfgSql(…) fuera de «(select …)». Al revés: alrevesPlazoUnaVez. */
+     cfgSql(…) fuera de «(select …)», ni una constante que guarde `cfgSql(…)` a pelo e interpolada en él. Al revés: alrevesPlazoUnaVez. */
   plazoUnaVezPorConsulta() {
     const G = "plazoUnaVezPorConsulta", C = "apps/web/lib/colas.ts", A = "apps/web/lib/admin-colas.ts";
     for (const f of [C, A]) if (!existsSync(f)) return falla(G, f, 0, "faltan las colas del Super Admin");
@@ -8745,7 +8792,10 @@ const guardianes = {
       if (qs.length < min) falla(G, A, 0, `${fn}: esperaba ${min} consulta(s) con el plazo unido (SLA_UNIDO); hallé ${qs.length}`);
       for (const q of qs) if (!/\bfrom queue_items q \$\{UNE_TICKET\}/.test(q)) falla(G, A, 0, `${fn}: una consulta con SLA_UNIDO sin «from queue_items q \${UNE_TICKET}» (sin la unión, sla_tk.h no existe o no es de esa fila)`);
     }
-    // (3) Ningún «order by» de apps/web con cfg_int por fila.
+    // (3) Ningún «order by» de apps/web con cfg_int por fila. Ni el que se guarda en una constante («const P = cfgSql("k")», «const P = "cfg_int('k')"») y se
+    // interpola en el orden (`order by ${P}`): es el mismo valor a pelo, evaluado por fila. Una constante con «(select …)» dentro no cuenta.
+    const guardados = new Set();
+    for (const f of codigo.filter((x) => /^apps\/web\/.*\.tsx?$/.test(x))) for (const m of sinComent(f).matchAll(/(?<![\w$.])([A-Za-z_$][\w$]*)\s*=\s*(?:cfgSql\s*\(|[`"']\s*cfg_int\s*\()/g)) guardados.add(m[1]);
     for (const f of codigo.filter((x) => /^apps\/web\/.*\.tsx?$/.test(x))) {
       const t = sinComent(f);
       for (const m of t.matchAll(/`[^`]*`/g)) {
@@ -8759,7 +8809,8 @@ const guardianes = {
             else if (!d && /^(?:limit|offset|for\s+update|for\s+share)\b/i.test(resto.slice(k)) && !/\w/.test(resto[k - 1] ?? " ")) { fin = k; break; }
           }
           const seg = resto.slice(0, fin);
-          for (const x of seg.matchAll(/\bcfg_int\s*\(|\$\{\s*cfgSql\s*\(/g)) {
+          for (const x of seg.matchAll(/\bcfg_int\s*\(|\$\{\s*cfgSql\s*\(|\$\{\s*([A-Za-z_$][\w$]*)\s*\}/g)) {
+            if (x[1] !== undefined && !guardados.has(x[1])) continue;
             if (/\(\s*select\s+$/i.test(seg.slice(0, x.index))) continue;
             falla(G, f, t.slice(0, m.index + o.index + x.index).split("\n").length, `«order by» con un valor de Configuración por fila («${seg.slice(x.index, x.index + 40).replace(/\s+/g, " ")}…»): cfg_int corre una vez por fila que se ordena; ponlo dentro de «(select …)» (una vez por consulta)`);
           }
