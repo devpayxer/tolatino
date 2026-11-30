@@ -16268,6 +16268,25 @@ const guardianes = {
     if (!/q\.assigned_to = \$5/.test(c) || !/q\.assigned_to is null/.test(c)) falla(G, L, 0, "«Míos» y «Sin asignar» se filtran en la base, no en la página");
   },
 
+  /* 30 nov (LAUNCH 9b «Llaves de texto…» (4)) · colasIdsPrimero: la página de la lista de Colas pide PRIMERO los 50 ids (solo queue_items + uneTicket, con el
+     filtro de visibilidad —colas del rol y ciudades—, el orden y el corte) y une negocios, personas, recomendaciones, categorías y cambios sensibles solo a
+     esos 50. Antes unía todo de TODOS los casos abiertos y cortaba al final: 1 292 ms con 61 000 abiertos (ahora 163 ms). Lo que se teme: volver a unir antes
+     de cortar; mover el filtro de colas o de ciudades a la parte de fuera (la de dentro es la que decide qué casos existen para esta persona); un limit
+     o un orden distinto fuera. colasSinTope solo mira que haya «limit CASOS_POR_PAGINA offset»: no ve dónde. Al revés: alrevesColasIdsPrimero. */
+  colasIdsPrimero() {
+    const G = "colasIdsPrimero", L = "apps/web/lib/admin-colas.ts";
+    if (!existsSync(L)) return falla(G, L, 0, "falta lib/admin-colas.ts");
+    const c = cuerpoFn(sinComent(L), "listaCasos"), i = c.indexOf("from unnest(array("), j = i < 0 ? -1 : c.indexOf(")) with ordinality", i);
+    if (i < 0 || j < 0 || !/^from unnest\(array\(\s*select q\.id from queue_items q \$\{UNE_TICKET\}/.test(c.slice(i, j))) return falla(G, L, 0, "listaCasos: la página no pide primero sus ids (from unnest(array(select q.id from queue_items q ${UNE_TICKET} where …)) with ordinality)");
+    const dentro = c.slice(i, j), fuera = c.slice(j, c.indexOf("`", j) < 0 ? c.length : c.indexOf("`", j)), iLim = dentro.search(/limit \$\{CASOS_POR_PAGINA\} offset/);
+    if (/\bjoin\b|\b(businesses|users|recommendations|categories|sensitive_changes|media|support_cases)\b/i.test(dentro)) falla(G, L, 0, "listaCasos: la parte que corta une otras tablas antes de cortar (negocios, personas, recomendaciones, categorías y cambios sensibles van fuera, solo para los ids de la página)");
+    if (iLim < 0 || !/order by [\s\S]*, q\.id\s+limit \$\{CASOS_POR_PAGINA\} offset/.test(dentro)) falla(G, L, 0, "listaCasos: el corte (order by …, q.id limit CASOS_POR_PAGINA offset) va dentro de array(select q.id …), antes de unir");
+    const antes = iLim < 0 ? dentro : dentro.slice(0, iLim);
+    if (!/q\.queue = any\(\$1::text\[\]\)/.test(antes)) falla(G, L, 0, "listaCasos: el filtro de colas visibles (q.queue = any($1::text[])) va dentro de los ids, antes del corte (si no, aparece un caso de una cola que la persona no ve)");
+    if (!/q\.city_id = any\(\$2::text\[\]\)/.test(antes)) falla(G, L, 0, "listaCasos: el filtro de ciudades (q.city_id = any($2::text[])) va dentro de los ids, antes del corte (si no, aparece un caso de otra ciudad)");
+    if (!/^\)\) with ordinality as pg\(id, orden\)\s+join queue_items q on q\.id = pg\.id \$\{UNE_TICKET\}/.test(fuera) || !/order by pg\.orden\s*$/.test(fuera) || /\blimit\b|\boffset\b/i.test(fuera)) falla(G, L, 0, "listaCasos: la parte de fuera une solo por q.id = pg.id, ordena por pg.orden y no lleva limit");
+  },
+
   /* ciudadDelSelector: el selector de ciudad del encabezado filtra TODAS las secciones por `Staff.cities` y NUNCA da más alcance que el rol (una cookie de otra
      ciudad no sirve a un Ciudad manager). */
   ciudadDelSelector() {
