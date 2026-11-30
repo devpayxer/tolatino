@@ -88,9 +88,10 @@ export function decidir(o: { clave: string; fecha: Date }, ahora: number, margen
   if (deLaCola.some((d) => !d.hecha)) return { d: "en_purga" };
   // En n/: ninguna fila viva lo necesita y alguna está retenida, oculta o rechazada: lo público sobra (lo saca sacarOculta, con sus comprobaciones).
   if (f.fam === "n" && vivas.some(ocultaPorRevision)) return { d: "oculta" };
-  // En privado/rev/: ninguna fila viva la nombra y una viva la muestra (visible, con su dirección pública o la de destino privado): la foto ya se publicó
-  // y su copia de revisión sobra (la saca sacarCopiaRevision, bajo su candado y con sus comprobaciones).
-  if (f.fam === "privado/rev" && o.clave === f.maestra && suyas.some((r) => !r.purgada && r.status === "visible" && f.urls.includes(r.url))) return { d: "sobra" };
+  // En privado/rev/: ninguna fila viva la nombra y queda alguna fila viva de la foto (la de su nombre o una copia): lo decide sacarCopiaRevision, bajo su
+  // candado y con sus comprobaciones (publicada con su maestra entera: sobra y sale; nadie la ve: se guarda por si se restaura, salvo que lo último que
+  // se decidió de la foto sea rechazarla u ocultarla; 30 nov, revisión de Fable de 377d59e).
+  if (f.fam === "privado/rev" && o.clave === f.maestra && filas.some((r) => !r.purgada && (r.id === f.uuid || f.urls.includes(r.url)))) return { d: "sobra" };
   if (suyas.some((r) => r.purgada)) return { d: "sacar", motivo: "purgada" };
   if (deLaCola.some((d) => d.hecha)) return { d: "sacar", motivo: "cola_hecha" };
   return { d: "sin_explicar", motivo: suyas.length ? "otra_llave" : "sin_fila" };
@@ -217,7 +218,9 @@ export async function barrerHuerfanas(o: OpcionesHuerfanas = {}): Promise<ResHue
         });
         if (r === "cambio") { n.vivos++; if (antes === "sin_explicar") explicadas.push(x.clave); ultima = x.clave; hechos++; continue; }
         const sinCopia = r === "sin_copia" ? "oculta_sin_copia" : r === "sin_maestra" ? "revision_sin_maestra" : r === "sin_publicar" ? "revision_sin_publicar" : null;
-        if (sinCopia) { sin.push({ k: x.clave, r: sinCopia, b: x.bytes, f: x.fecha }); if (antes !== "sin_explicar") n.sinExplicar++; ultima = x.clave; hechos++; continue; }
+        // 30 nov (revisión de Fable de 377d59e, 4) · «revision_sin_publicar» (la copia de una foto que nadie ve ahora, guardada por si se restaura) es un
+        // estado normal: queda anotada con su motivo pero no cuenta como sin explicar ni avisa a los Admins.
+        if (sinCopia) { sin.push({ k: x.clave, r: sinCopia, b: x.bytes, f: x.fecha }); if (antes !== "sin_explicar" && sinCopia !== "revision_sin_publicar") n.sinExplicar++; ultima = x.clave; hechos++; continue; }
         const ok = r === "sacada";
         if (ok) { n.sacados++; n.bytes += x.bytes; } else n.fallidos++;
         await db().query(
@@ -292,7 +295,7 @@ export async function avisarSinExplicar(): Promise<number> {
    sin explicar (su llave: un uuid del almacén, sin datos de la persona). Unas pocas filas: sumas de media_orphan_passes y las sin explicar por su
    índice parcial; nunca media_orphans entera. */
 export type HuerfanasAdmin = {
-  sacados: number; sacadosBytes: number; sinExplicar: number; porSacar: number; proxima: string | null;
+  sacados: number; sacadosBytes: number; sinExplicar: number; guardadas: number; porSacar: number; proxima: string | null;
   ultima: { at: string; vistos: number; sacados: number; sinExplicar: number; ms: number; prefijo: string; despuesDe: string | null; pasada: string; desde: string; vistosPasada: number; avisada: string | null } | null;
   pasadaCompleta: { fin: string; vistos: number; sacados: number; sinExplicar: number } | null;
   ultimas: { key: string; reason: string; at: string; bytes: number | null }[];
@@ -309,14 +312,16 @@ export async function huerfanasAdmin(): Promise<HuerfanasAdmin> {
       `select ${ISO("finished_at")} as fin, seen_n as vistos, removed_n as sacados, unexplained_n as sin from media_orphan_passes where finished_at is not null order by id desc limit 1`),
     db().query<{ key: string; reason: string; at: string; bytes: number | null }>(
       `select key, reason, ${ISO("seen_at")} as at, bytes::float8 as bytes from media_orphans where state = 'sin_explicar' order by seen_at desc, id limit 10`),
-    db().query<{ sin: number; por: number; proxima: string | null }>(
-      `select (select count(*)::int from media_orphans where state = 'sin_explicar') as sin, (select count(*)::int from media_orphans where state = 'por_sacar') as por,
+    db().query<{ sin: number; guardadas: number; por: number; proxima: string | null }>(
+      `select (select count(*)::int from media_orphans where state = 'sin_explicar' and reason <> 'revision_sin_publicar') as sin,
+              (select count(*)::int from media_orphans where state = 'sin_explicar' and reason = 'revision_sin_publicar') as guardadas,
+              (select count(*)::int from media_orphans where state = 'por_sacar') as por,
               case when not exists (select 1 from media_orphan_passes where finished_at is null)
                    then (select ${ISO(`(started_at + make_interval(mins => ${PASADA_CADA_MIN}))`)} from media_orphan_passes order by id desc limit 1) end as proxima`),
   ]);
   const x = u.rows[0], y = c.rows[0];
   return {
-    sacados: s.rows[0]?.sacados ?? 0, sacadosBytes: s.rows[0]?.bytes ?? 0, sinExplicar: q.rows[0]?.sin ?? 0, porSacar: q.rows[0]?.por ?? 0, proxima: q.rows[0]?.proxima ?? null,
+    sacados: s.rows[0]?.sacados ?? 0, sacadosBytes: s.rows[0]?.bytes ?? 0, sinExplicar: q.rows[0]?.sin ?? 0, guardadas: q.rows[0]?.guardadas ?? 0, porSacar: q.rows[0]?.por ?? 0, proxima: q.rows[0]?.proxima ?? null,
     ultima: x ? { at: x.at, vistos: x.vistos, sacados: x.sacados, sinExplicar: x.sin, ms: x.ms, prefijo: x.prefijo, despuesDe: x.despues, pasada: x.pasada, desde: x.desde, vistosPasada: x.vistos_p, avisada: x.avisada } : null,
     pasadaCompleta: y ? { fin: y.fin, vistos: y.vistos, sacados: y.sacados, sinExplicar: y.sin } : null,
     ultimas: l.rows,

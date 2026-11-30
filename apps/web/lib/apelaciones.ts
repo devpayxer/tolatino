@@ -245,12 +245,12 @@ export async function decidirApelacion(c: PoolClient, staffId: string, appealId:
     } else if (a.k === "media") {
       // AJ · Una foto de la revisión automática: se publica (vuelve a lo público, memoria de contenido) en esta misma transacción.
       if (!(await (await import("./fotos-revision")).decidirFotoPorPersona(c, a.tid, staffId, "lifted", motivo))) {
-        // 30 nov (revisión de Fable de 8f52880, importante 1) · Una foto que quitó el equipo vuelve solo con su maestra pública en el almacén (o de su
-        // copia de revisión) y si la revisión automática no tiene oculta otra fila de la misma foto (lib/fotos-revision-copia.ts › prepararVuelta).
+        // 30 nov (revisiones de Fable de 8f52880 y 377d59e) · Una foto que quitó el equipo vuelve por devolverQuitada (lib/fotos-revision-copia.ts): la fila
+        // que la apelación nombra, tomada con su predicado (quitada por el equipo), y solo con su maestra pública (o desde su copia de revisión) y si la
+        // revisión automática no la tiene oculta ni rechazada. Si no está así, la apelación sigue como antes (no cambia la foto).
         const C = await import("./fotos-revision-copia");
-        const v = await C.prepararVuelta(c, a.tid);
+        const v = await C.devolverQuitada(c, { id: a.tid, negocio: null });
         if (v === "oculta" || v === "sin_maestra") return { err: E2(C.TEXTO_VUELTA[v].es, C.TEXTO_VUELTA[v].en) };
-        await c.query(`update media set status = 'visible', removed_reason = null, removed_note = null, removed_by = null, removed_at = null where id = $1::uuid and status = 'removed' and removed_reason = 'admin'`, [a.tid]);
       }
     } else if (a.k === "event") {
       // 6a · Tenía razón: el evento vuelve a verse; si no se había aprobado, queda aprobado por quien decide la apelación.

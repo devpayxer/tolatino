@@ -48,8 +48,9 @@ después, motivo y cuándo. Nada se borra.
 ## Preguntas frecuentes
 **¿Por qué «Restaurar foto» dice que no se puede?** Dos casos, con su motivo en pantalla: (1) «La foto ya no está en el almacén: pídele al negocio que
 la vuelva a subir.»: su archivo ya no existe (si queda su copia de la revisión automática, la foto vuelve de ella sola y no ves este mensaje); (2) «Esa
-foto está oculta por la revisión automática…»: la misma foto está oculta o rechazada por reportes en otro lugar (otra copia, como la de una novedad);
-se decide en Medios marcados o en su apelación, no aquí. Una foto oculta o rechazada nunca vuelve a verse por otra de sus copias.
+foto está oculta o rechazada por la revisión automática…»: la misma foto está oculta o rechazada por reportes en otro lugar (otra copia, como la de una novedad);
+se decide en Medios marcados o en su apelación, no aquí. Lo mismo si lo último que se decidió de esa foto fue rechazarla, aunque la foto rechazada
+ya no exista (se borró con la cuenta de quien la subió). Una foto oculta o rechazada nunca vuelve a verse por otra de sus copias.
 
 **¿Por qué no veo una cola?** Tu rol no la trabaja (p. ej. Medios es de moderación) o tu ciudad no tiene casos.
 
@@ -187,8 +188,9 @@ Nothing is deleted.
 ### FAQ
 **Why does «Restore photo» say it can't?** Two cases, with the reason on screen: (1) "The photo is no longer in storage: ask the business to upload it
 again.": its file no longer exists (if its automatic-review copy is still there, the photo comes back from it on its own and you don't see this
-message); (2) "That photo is hidden by automatic review…": the same photo is hidden or rejected by reports somewhere else (another copy, like the one
-in an update); it is decided in Flagged media or in its appeal, not here. A hidden or rejected photo never shows again through another of its copies.
+message); (2) "That photo is hidden or rejected by automatic review…": the same photo is hidden or rejected by reports somewhere else (another copy, like the one
+in an update); it is decided in Flagged media or in its appeal, not here. The same if the last decision on that photo was to reject it, even if the rejected photo no longer exists (it was
+deleted with the account of whoever uploaded it). A hidden or rejected photo never shows again through another of its copies.
 
 **Why don't I see a queue?** Your role does not work it (for example Media belongs to moderation) or your city has no cases.
 

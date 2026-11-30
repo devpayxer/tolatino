@@ -4358,6 +4358,7 @@
   {"id":"ADM-SISTEMA-SALUD.e2-de5fcf1c37de","es":"su fila vive pero apunta a otro archivo","en":"its row is live but points to another file","max_len":70,"locked":false,"n":1,"donde":["app/admin/SistemaSalud.tsx"]},
   {"id":"ADM-SISTEMA-SALUD.e2-dff74b7c3709","es":"TRABAJOS CON ERROR","en":"JOBS WITH ERRORS","max_len":40,"locked":false,"n":1,"donde":["app/admin/SistemaSalud.tsx"]},
   {"id":"ADM-SISTEMA-SALUD.e2-e1bae448bca9","es":"ERRORES 24 H","en":"ERRORS 24 H","max_len":40,"locked":false,"n":1,"donde":["app/admin/SistemaSalud.tsx"]},
+  {"id":"ADM-SISTEMA-SALUD.e2-e37cf91d946c","es":"1 copia de revisión de una foto que nadie ve ahora se guarda por si se restaura (no cuenta aquí).","en":"1 review copy of a photo nobody sees now is kept in case it is restored (not counted here).","max_len":150,"locked":false,"n":1,"donde":["app/admin/SistemaSalud.tsx"]},
   {"id":"ADM-SISTEMA-SALUD.e2-e5a66eb8b3f8","es":"SISTEMA · SALUD","en":"SYSTEM · HEALTH","max_len":40,"locked":false,"n":1,"donde":["app/admin/SistemaSalud.tsx"]},
   {"id":"ADM-SISTEMA-SALUD.e2-e66d9b562353","es":"Errores (web, apps y servidor)","en":"Errors (web, apps and server)","max_len":50,"locked":false,"n":1,"donde":["app/admin/SistemaSalud.tsx"]},
   {"id":"ADM-SISTEMA-SALUD.e2-e6c395687abf","es":"DESDE (AAAA-MM-DD HH:MM, HORA DE HAZLETON)","en":"FROM (YYYY-MM-DD HH:MM, HAZLETON TIME)","max_len":70,"locked":false,"n":1,"donde":["app/admin/SistemaSalud.tsx"]},

@@ -26,7 +26,7 @@ const casos = [
   [G, 'apps/web/lib/admin-catalogo.ts', "              s.merged_into as into_id, d.name->>'es' as into_es,", "              s.merged_into as into_id, d.name->>'es' as into_es, s.photo_url as foto,"],
   // (4) Una manera nueva de dejar de ver una foto que el trigger no conoce.
   [G, 'apps/web/app/admin/acciones-colas.ts', "update media set status = 'removed', removed_reason = 'admin', removed_note = $2", "update media set status = 'removed', removed_reason = 'equipo', removed_note = $2"],
-  [G, 'apps/web/app/admin/acciones-confianza.ts', "else await c.query(`update media set status = 'visible' where id = $1::uuid and status = 'review'`", "else await c.query(`update media set status = 'review' where id = $1::uuid and status = 'visible'`"],
+  [G, 'apps/web/app/admin/acciones-confianza.ts', "else await c.query(`update media set status = 'visible' where id = $1::uuid and status = 'review' and rev_llave is null`", "else await c.query(`update media set status = 'review' where id = $1::uuid and status = 'visible'`"],
   [G, 'apps/web/lib/fotos-revision.ts', "rev_capa = 'c3', rev_motivo = 'reportes', rev_nota = $3", "rev_capa = 'c2', rev_motivo = 'reportes', rev_nota = $3"],
   // (5) Quien escribe una dirección como texto fuera de los lugares que la toman de media.
   [G, 'apps/web/lib/vecinos.ts', 'import "server-only";\n', 'import "server-only";\nexport const fotoDe = (u: string, f: string) => [`update users set photo_url = $2 where id = $1`, u, f];\n'],

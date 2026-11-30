@@ -4642,6 +4642,16 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       revés con 52 casos. Ayuda: admin-negocios (FAQ «Restaurar foto»), admin-fotos-revision-automatica y admin-privacidad. La 0258 (otro encargo) no toca
       media_orphans: no choca; sí toca `decidirApelacion` (le suma `E2`): aquí se le suma con la MISMA firma para que la unión no choque, y el texto en
       inglés llega cuando la acción del Super Admin lo pase (la 0258 ya lo pasa).
+      _hecho (30 nov, Opus; revisión de Fable de 377d59e):_ (1) devolver una quitada mira también lo último que se decidió de la foto (`photo_reviews`
+      por cualquiera de sus filas —también las purgadas, por su llave y por `media_deletions`— o por su contenido, también el de la copia): rechazar u
+      ocultar = «oculta»; y `sacarCopiaRevision` saca la copia de una foto que nadie ve si ese veredicto es rechazar u ocultar (antes la dejaba viva); la
+      purga, cuando otra fila usa el archivo público, saca igual la copia de revisión de quien se purga por ese mismo camino. (2) El único camino es
+      `devolverQuitada`: toma la fila con su predicado completo (quitada por el equipo, sin purgar, de ese negocio) `for update` y solo entonces
+      `prepararVuelta` (ya privada); con el id de una foto que quitó su dueño o de otro negocio, «no_esta» y nada se escribe. (3) El guardián caza que
+      se ignore lo que devuelve (las dos llamadas, fijadas) y lleva la lista cerrada de quien pone `status = 'visible'` en media; la moderación de la
+      Comunidad (`acciones-confianza.ts`, `moderacion.ts`) publica solo `and rev_llave is null`. (4) «revision_sin_publicar» queda listada con su motivo
+      pero no cuenta como sin explicar ni avisa (Salud dice cuántas se guardan); el barrido manda a `sacarCopiaRevision` toda copia de una foto con
+      alguna fila viva. Casos L y M en revcopia9b; huerf9b, la guardada y la rechazada.
 - [ ] **→ 9b** · **Despliegue de la copia de revisión bajo candado: la ventana con la app anterior (30 nov, Opus; revisión de Fable de 8f52880, M8):**
       mientras el despliegue tiene a la vez la app anterior y la nueva (segundos), la anterior saca la copia de revisión después de publicar SIN el candado
       (`despuesDePublicar` / `despuesDePersona` con `borrarObjeto`) y su capa 3 la escribe sin él: si en esa ventana una foto se publica en una y vuelve a

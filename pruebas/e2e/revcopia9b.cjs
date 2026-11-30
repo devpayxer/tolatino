@@ -17,8 +17,11 @@
 //       destino privado publicada, igual que la pública;
 //   I · (revisión de Fable de 8f52880, importante 1) la foto de la galería con su copia en una novedad que el negocio QUITÓ ('autor', la misma url, sin
 //       rev_llave): la capa 3 la oculta y su pública sale igual (antes la copia quitada la retenía y la foto oculta, y después rechazada, seguía servida);
-//   J · devolver a visible una quitada (prepararVuelta: Negocios 360° › Restaurar y la apelación de una foto que quitó el equipo): con otra fila oculta o
+//   J · devolver a visible una quitada (devolverQuitada: Negocios 360° › Restaurar y la apelación de una foto que quitó el equipo): con otra fila oculta o
 //       rechazada por la revisión, no vuelve; sin maestra pública pero con su copia de revisión, la maestra vuelve de ella; sin ninguna, no vuelve;
+//   L · (revisión de Fable de 377d59e, 1) la foto rechazada se purga con la cuenta de quien la subió (deja de nombrar su copia): su copia quitada por el
+//       equipo no repone el contenido rechazado (lo último que se decidió de esa foto manda), y esa copia de revisión sale (la purga y el barrido);
+//   M · (2) restaurar con el id de una foto que quitó su dueño, o de otro negocio: «no_esta» y nada se escribe en el almacén;
 //   H · (M3) moverAPrivada (F3) lee una retenida; antes de su update una persona la publica: antes la movía con lo viejo y borraba n/ (la foto publicada
 //       sin ningún archivo); ahora vuelve a leer la fila bajo candado y no toca nada;
 //   K · Negocios 360° › Restaurar foto, la acción de verdad en el navegador (servidor de la corrida, 1360): una quitada sin su archivo no vuelve y lo dice
@@ -257,27 +260,56 @@ const dice = (e) => `fila ${e.fila.status}${e.fila.rev_llave ? ' con su copia pr
       SEGUNDA = PUBLICAR;
 
       // ── J ── (sobre la misma foto: x rechazada por la revisión, y quitada)
-      console.log('J · Devolver a visible una foto quitada (prepararVuelta)');
-      if (!P1.FC?.prepararVuelta) ok(false, 'J: sin prepararVuelta (el código de antes): una restauración no mira la maestra ni la revisión');
+      console.log('J · Devolver a visible una foto quitada (devolverQuitada: su fila con su predicado, después prepararVuelta)');
+      if (!P1.FC?.devolverQuitada) ok(false, 'J: sin devolverQuitada (el código de antes): una restauración no mira la maestra ni la revisión');
       else {
-        const vuelta = (id) => P1.D.tx(async (c) => P1.FC.prepararVuelta(c, id));
+        const vuelta = (id, negocio = null) => P1.D.tx(async (c) => P1.FC.devolverQuitada(c, { id, negocio }));
+        const estadoDe = async (id) => (await q1(`select status from media where id = $1`, [id])).status;
+        const quitarOtraVez = (id) => q(`update media set status = 'removed', removed_reason = 'admin', removed_at = now() where id = $1`, [id]);
         await q(`update media set removed_reason = 'admin' where id = $1`, [y]);
         const v1 = await vuelta(y);
-        ok(v1 === 'oculta' && (await MR.tamanoObjeto(x.N)) === null, `J: con otra fila de la foto rechazada por la revisión, la quitada no vuelve a servirla («${v1}»)`);
+        ok(v1 === 'oculta' && (await estadoDe(y)) === 'removed' && (await MR.tamanoObjeto(x.N)) === null, `J: con otra fila de la foto rechazada por la revisión, la quitada no vuelve a servirla («${v1}»)`);
+
+        // ── L ── (revisión de Fable de 377d59e, 1) x, rechazada, se purga con la cuenta de quien la subió: deja de nombrar su copia de revisión
+        console.log('L · La foto rechazada se purga con la cuenta de quien la subió; su copia quitada por el equipo apela');
+        await q(`update media set status = 'removed', url = 'borrada', rev_llave = null, purged_at = now() where id = $1`, [x.id]);
+        const vL = await vuelta(y);
+        ok(vL === 'oculta' && (await estadoDe(y)) === 'removed' && (await MR.tamanoObjeto(x.N)) === null && (await MR.tamanoObjeto(x.K)) === x.bytes,
+          `L: la copia quitada de una foto rechazada y purgada no repone el contenido rechazado desde la copia de revisión («${vL}»: lo último que se decidió de esa foto es rechazarla)`);
+        const sL = await P1.FC.sacarCopiaRevision(x.id);
+        ok(sL === 'sacada' && (await MR.tamanoObjeto(x.K)) === null, `L: la copia de revisión del contenido rechazado que ninguna fila nombra sale (lo que hacen la purga y el barrido: «${sL}»)`);
+
         const z = await sobra();   // publicada, con su copia de revisión que sobró
         const w = crypto.randomUUID(); creadas.push(w);
         await q(`insert into media (id, owner_kind, owner_id, url, w, h, uploaded_by, status, removed_reason, removed_at, var_widths, var_bytes, var_at) values ($1, 'post', '999999999', $2, 400, 300, $3::uuid, 'removed', 'admin', now(), '{320}', '{1000}', now())`, [w, z.url, U0]);
-        const v2 = await vuelta(w);
-        await MR.borrarObjeto(z.N);
-        const v3 = await vuelta(w), n3 = await MR.leerObjeto(z.N).catch(() => null), va = await q1(`select var_at, var_widths from media where id = $1`, [w]);
-        const tam = va.var_widths?.length ? await MR.tamanoObjeto(`n/${z.id}.w${va.var_widths[0]}.webp`) : null;
-        ok(v2 === 'lista' && v3 === 'repuesta' && n3 && Buffer.compare(n3, z.datos) === 0 && va.var_at && tam > 0,
-          `J: con su maestra, «${v2}»; sin ella pero con su copia de revisión, la maestra vuelve de la copia (la misma imagen) y sus tamaños se rehacen («${v3}»)`);
-        await MR.borrarObjeto(z.N); await MR.borrarObjeto(z.K);
+        const v2 = await vuelta(w), e2 = await estadoDe(w);
+        await quitarOtraVez(w); await MR.borrarObjeto(z.N);
+        const v3 = await vuelta(w), n3 = await MR.leerObjeto(z.N).catch(() => null), va = await q1(`select status, var_at, var_widths from media where id = $1`, [w]);
+        ok(v2 === 'lista' && e2 === 'visible' && v3 === 'repuesta' && va.status === 'visible' && n3 && Buffer.compare(n3, z.datos) === 0 && va.var_at === null && (await MR.tamanoObjeto(`n/${z.id}.w320.webp`)) > 0,
+          `J: con su maestra, «${v2}» (visible); sin ella pero con su copia de revisión, la maestra vuelve de la copia (la misma imagen) con sus tamaños, que el barrido de variantes anota («${v3}»)`);
+        await quitarOtraVez(w); await MR.borrarObjeto(z.N); await MR.borrarObjeto(z.K);
         const v4 = await vuelta(w);
-        ok(v4 === 'sin_maestra' && (await MR.tamanoObjeto(z.N)) === null, `J: sin maestra ni copia, no vuelve: «La foto ya no está en el almacén…» («${v4}»)`);
+        ok(v4 === 'sin_maestra' && (await estadoDe(w)) === 'removed' && (await MR.tamanoObjeto(z.N)) === null, `J: sin maestra ni copia, no vuelve: «La foto ya no está en el almacén…» («${v4}»)`);
         ok(/^La foto ya no está en el almacén: pídele al negocio que la vuelva a subir\.$/.test(P1.FC.TEXTO_VUELTA.sin_maestra.es) && /^The photo is no longer in storage/.test(P1.FC.TEXTO_VUELTA.sin_maestra.en),
           'el porqué, en español y en inglés');
+
+        // ── M ── (revisión de Fable de 377d59e, 2) el id de una foto que no se puede devolver así no escribe nada en el almacén
+        console.log('M · Restaurar con el id de una foto que no quitó el equipo, o de otro negocio: no toca el almacén');
+        const o = await sobra();
+        await q(`update media set status = 'removed', removed_reason = 'owner' where id = $1`, [o.id]);
+        await MR.borrarObjeto(o.N);
+        const vO = await vuelta(o.id);
+        ok(vO === 'no_esta' && (await estadoDe(o.id)) === 'removed' && (await MR.tamanoObjeto(o.N)) === null,
+          `M: con el id de una foto que quitó su dueño, no se repone su archivo público ni cambia nada («${vO}»)`);
+        const g = await sobra(), w2 = crypto.randomUUID(); creadas.push(w2);
+        await q(`insert into media (id, owner_kind, owner_id, url, w, h, uploaded_by, status, removed_reason, removed_at) values ($1, 'business', 'sabor-dominicano', $2, 400, 300, $3::uuid, 'removed', 'admin', now())`, [w2, g.url, U0]);
+        await q(`update media set status = 'removed', removed_reason = 'owner' where id = $1`, [g.id]);
+        await MR.borrarObjeto(g.N);
+        const vG = await vuelta(w2, 'otro-negocio-que-no-es');
+        const nG = await MR.tamanoObjeto(g.N), eG = await estadoDe(w2);
+        const vG2 = await vuelta(w2, 'sabor-dominicano');
+        ok(vG === 'no_esta' && nG === null && eG === 'removed' && vG2 === 'repuesta' && (await estadoDe(w2)) === 'visible',
+          `M: con el id de una quitada de otro negocio, «${vG}» y su archivo no se repone; desde su negocio, «${vG2}»`);
       }
     }
 

@@ -124,7 +124,7 @@ const H = 3600_000;
       [RUNP, o.media ?? null, o.url, o.w ?? null, o.rev ?? null, !!o.hecha]);
     // Las fotos y sus archivos (todas las llaves empiezan por RUN8 salvo las de otros prefijos; el almacén de mentira solo tiene estas).
     const X = {};
-    for (const k of ['viva', 'orig', 'copia', 'a', 'b', 'q', 'p', 'm', 'o', 'r', 'rp', 'u1', 'u2', 'u3', 'otra', 'nueva', 'rota', 'oc', 'or', 'os', 'ob', 'oz', 'rv', 'rm', 'ry']) X[k] = uid();
+    for (const k of ['viva', 'orig', 'copia', 'a', 'b', 'q', 'p', 'm', 'o', 'r', 'rp', 'u1', 'u2', 'u3', 'otra', 'nueva', 'rota', 'oc', 'or', 'os', 'ob', 'oz', 'rv', 'rm', 'ry', 'rs', 'rr']) X[k] = uid();
     await foto(X.viva, `/medios/n/${X.viva}.jpg`); pon(`n/${X.viva}.jpg`); pon(`n/${X.viva}.w640.webp`);
     await foto(X.orig, 'borrada', { purgada: true }); await foto(X.copia, `/medios/n/${X.orig}.jpg`); pon(`n/${X.orig}.jpg`); pon(`n/${X.orig}.w320.webp`);
     // (a) La cuenta purgada con el código de la 0246: la fila hecha y la variante del ancho de la maestra (900) todavía en el almacén.
@@ -159,6 +159,11 @@ const H = 3600_000;
     // sacó: 'autor', con la misma url): la copia quitada no la retiene; antes la daba por viva y la foto oculta seguía servida para siempre.
     await foto(X.ry, `/medios/n/${X.ry}.jpg`, { status: 'review', rev: `privado/rev/${X.ry}.jpg` }); await foto(uid(), `/medios/n/${X.ry}.jpg`, { status: 'removed' });
     pon(`n/${X.ry}.jpg`, viejo, 1000); pon(`privado/rev/${X.ry}.jpg`, viejo, 1000);
+    // 30 nov (revisión de Fable de 377d59e, 1 y 4) · La copia de revisión de una foto que nadie ve ahora (quitada, sin rev_llave): se guarda por si se
+    // restaura y no cuenta como sin explicar ni avisa; si lo último que se decidió de esa foto es rechazarla, es contenido rechazado que nadie devuelve: sale.
+    await foto(X.rs, `/medios/n/${X.rs}.jpg`, { status: 'removed' }); pon(`privado/rev/${X.rs}.jpg`, viejo, 1000);
+    await foto(X.rr, `/medios/n/${X.rr}.jpg`, { status: 'removed' }); pon(`privado/rev/${X.rr}.jpg`, viejo, 1000);
+    await q(`insert into photo_reviews (media_id, capa, decision, motivo) values ($1, 'c2', 'rechazar', 'desnudez')`, [X.rr]);
     const total = G.size, enN = [...G.keys()].filter((k) => k.startsWith('n/')).sort();
 
     // ── 2 · Las ramas ──
@@ -215,6 +220,9 @@ const H = 3600_000;
       'la copia de revisión que sobra de una foto ya publicada (su borrado al publicar falló) sale del almacén, bajo el candado de la copia; su maestra pública se queda');
     ok(await sinEx(`privado/rev/${X.rm}.jpg`, 'revision_sin_maestra') && G.has(`n/${X.rm}.jpg`),
       'la de una foto publicada cuya maestra no mide lo que la copia: es la única entera que queda, no se borra y queda «sin explicar» con aviso');
+    ok(G.has(`privado/rev/${X.rs}.jpg`) && (await anot(`privado/rev/${X.rs}.jpg`))?.state === 'sin_explicar' && (await anot(`privado/rev/${X.rs}.jpg`)).reason === 'revision_sin_publicar',
+      'la copia de revisión de una foto que nadie ve ahora (quitada) se guarda por si se restaura: anotada con su motivo, sin contar como sin explicar ni avisar');
+    ok(await salio(`privado/rev/${X.rr}.jpg`, 'revision_sobra'), 'la de una foto quitada cuyo último veredicto es rechazarla sale: contenido rechazado que nadie puede devolver');
     ok(await salio(`n/${X.ry}.jpg`, 'oculta') && G.has(`privado/rev/${X.ry}.jpg`),
       'la pública de una foto oculta por la revisión sale aunque otra fila suya esté quitada sin rev_llave (la copia que el negocio sacó de una novedad no la deja servida); su copia privada se queda');
     // sacarOculta, la que borra: si al tomar el candado alguna fila ya no está oculta (se aprobó mientras tanto), no saca nada.
@@ -230,7 +238,7 @@ const H = 3600_000;
       `un almacén que no deja sacar: queda «por sacar» con solo el código del error («${ro?.last_error}», nunca el texto del almacén) y la vuelta sale fallida`);
     ok(p3.failed_n === 1 && errores.length === 1 && new RegExp(`^almacenHuerfanas: 1 de \\d+ fallaron \\(n/${X.rota}\\.w640\\.webp\\)$`).test(errores[0]),
       `la vuelta lo cuenta como fallido y sale con error después de guardar su cursor (la tarea del barrido, en Sistema › Salud: «${String(errores[0]).slice(0, 70)}…»)`);
-    ok(p3.removed_n === 8 && p3.unexplained_n === 9 && p3.recent_n === 1 && p3.pending_n === 1 && p3.live_n === 14,
+    ok(p3.removed_n === 9 && p3.unexplained_n === 9 && p3.recent_n === 1 && p3.pending_n === 1 && p3.live_n === 14,
       `las cifras de la pasada: ${p3.removed_n} sacados, ${p3.unexplained_n} sin explicar, ${p3.recent_n} nueva, ${p3.pending_n} en su purga, ${p3.live_n} vivas`);
 
     // El aviso: una vez por pasada, solo si quedó a todos los Admins.
@@ -264,7 +272,7 @@ const H = 3600_000;
 
     // Sistema › Salud (huerfanasAdmin): lo que sacó, lo sin explicar y la última vuelta.
     const S = await AH.huerfanasAdmin();
-    ok(S.sacados >= 8 && S.sinExplicar >= 9 && S.porSacar >= 1 && S.pasadaCompleta?.sacados === 8 && S.ultima?.pasada === p1.id && S.ultimas.some((x) => x.key === `n/${X.u1}.jpg` && x.reason === 'sin_fila'),
+    ok(S.sacados >= 9 && S.sinExplicar >= 9 && S.guardadas >= 1 && S.porSacar >= 1 && S.pasadaCompleta?.sacados === 9 && S.ultima?.pasada === p1.id && S.ultimas.some((x) => x.key === `n/${X.u1}.jpg` && x.reason === 'sin_fila'),
       `Sistema › Salud (huerfanasAdmin): ${S.sacados} sacados, ${S.sinExplicar} sin explicar, ${S.porSacar} por sacar, la última pasada completa y las últimas sin explicar con su llave`);
 
     // La pasada siguiente no empieza antes de una hora (PASADA_CADA_MIN): con un almacén chico una pasada cabe en una vuelta y, sin esto, habría una por

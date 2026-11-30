@@ -163,6 +163,11 @@ export async function sacarAnotadas(ids: string[] | null, tanda = FOTOS_TANDA): 
     try {
       // 29 nov (0250) · Otra fila viva usa el archivo (una copia por url): no sale del almacén; la fila de la purga queda hecha y lo dice.
       if (await archivoEnUso(f.url)) {
+        // 30 nov (revisión de Fable de 377d59e, 1) · Su copia de revisión no la usa la otra fila (esa usa el archivo público): sale por sacarCopiaRevision
+        // (bajo su candado; solo si ninguna fila viva la nombra ni la muestra y lo último que se decidió de esa foto es rechazarla u ocultarla). Si no sale
+        // ahora, el barrido de huérfanas la vuelve a mirar. Antes quedaba para siempre: contenido rechazado de una cuenta purgada.
+        const rev = f.rev_llave ? /^privado\/rev\/([0-9a-f-]{36})\.jpg$/.exec(f.rev_llave) : null;
+        if (rev) await (await import("../fotos-revision-copia")).sacarCopiaRevision(rev[1]!);
         await db().query(`update media_deletions set shared_at = now(), done_at = now(), last_error = null where id = $1::bigint and done_at is null`, [f.cola]);
         compartidas++;
         continue;

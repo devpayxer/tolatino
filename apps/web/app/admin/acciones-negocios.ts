@@ -9,7 +9,7 @@ import { auditar, staff, type Staff } from "@/lib/admin";
 import { normalizarTelefono } from "@/lib/cuenta";
 import { avisar, avisarTelefono } from "@/lib/avisos";
 import { db, tx } from "@/lib/db";
-import { prepararVuelta, TEXTO_VUELTA } from "@/lib/fotos-revision-copia";
+import { devolverQuitada, TEXTO_VUELTA } from "@/lib/fotos-revision-copia";
 import { hoyEn } from "@/lib/fecha-local";
 import type { ResAdm } from "./acciones-colas";
 
@@ -195,12 +195,12 @@ export async function foto(id: string, mediaId: string, quitar: boolean, motivo:
       const r = await c.query(`update media set status = 'removed', removed_reason = 'admin', removed_note = $3, removed_by = $4, removed_at = now() where id = $2::uuid and owner_kind = 'business' and owner_id = $1 and status = 'visible'`, [b.id, mediaId, m, s.id]);
       if (!r.rowCount) return "Esa foto no existe.";
     } else {
-      // 30 nov (revisión de Fable de 8f52880, importante 1) · Antes de devolverla: su maestra pública tiene que estar (o vuelve de su copia de revisión), y
-      // una foto que la revisión automática tiene oculta o rechazada no vuelve a servirse por esta fila (lib/fotos-revision-copia.ts › prepararVuelta).
-      const v = await prepararVuelta(c, mediaId);
+      // 30 nov (revisiones de Fable de 8f52880 y 377d59e) · La vuelve devolverQuitada (lib/fotos-revision-copia.ts): toma la fila con su predicado completo
+      // (de este negocio, quitada por el equipo) y solo entonces mira que su maestra esté (o vuelve de su copia de revisión) y que la revisión automática no
+      // la tenga oculta ni rechazada; si no, no la devuelve y dice por qué.
+      const v = await devolverQuitada(c, { id: mediaId, negocio: b.id });
+      if (v === "no_esta") return "Esa foto no se puede restaurar.";
       if (v === "oculta" || v === "sin_maestra") return TEXTO_VUELTA[v][(await (await import("@/lib/idioma")).idioma()) === "en" ? "en" : "es"];
-      const r = await c.query(`update media set status = 'visible', removed_reason = null, removed_note = null, removed_by = null, removed_at = null where id = $2::uuid and owner_kind = 'business' and owner_id = $1 and status = 'removed' and removed_reason = 'admin'`, [b.id, mediaId]);
-      if (!r.rowCount) return "Esa foto no se puede restaurar.";
     }
     await c.query(`update business_stats_cache set photo_count = (select count(*) from media where owner_kind = 'business' and owner_id = $1 and status = 'visible'), updated_at = now() where business_id = $1`, [b.id]);
     await auditar(c, { actor: s.id, action: quitar ? "negocio.foto.quitar" : "negocio.foto.restaurar", targetKind: "business", targetId: b.id, city: b.city_id, before: { foto: quitar ? "visible" : "quitada", media: mediaId }, after: { foto: quitar ? "quitada" : "visible", media: mediaId }, reason: m });
