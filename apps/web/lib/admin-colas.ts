@@ -106,17 +106,20 @@ export async function listaCasos(s: Staff, f: { cola?: Cola | null; mios?: boole
                from support_cases sc where q.queue = 'ticket' and sc.id = entero_o_nulo(q.subject_id)) as tk,
             ${SLA_UNIDO} as sla_h,
             (select i.kind || '|' || coalesce(o.number, '') || '|' || (i.note->>'es') from delivery_incidents i left join operations o on o.id = i.operation_id where q.queue = 'entrega' and i.id = entero_o_nulo(q.subject_id)) as dinc
-       from queue_items q ${UNE_TICKET}
+       from unnest(array(
+              select q.id from queue_items q ${UNE_TICKET}
+               where q.status = 'open' and q.queue = any($1::text[]) and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[]))
+                 and (not $3::boolean or q.assigned_to = $5) and (not $4::boolean or q.assigned_to is null) and (not $6::boolean or extract(epoch from now() - q.opened_at) / (${SLA_UNIDO} * 3600) >= 1)
+               order by (q.queue = 'cuidado') desc, (q.queue = 'estafa') desc, (q.queue = 'sop' and q.priority = 'alta') desc, extract(epoch from now() - q.opened_at) / (${SLA_UNIDO} * 3600) desc, q.id
+               limit ${CASOS_POR_PAGINA} offset ${(pag - 1) * CASOS_POR_PAGINA})) with ordinality as pg(id, orden)
+       join queue_items q on q.id = pg.id ${UNE_TICKET}
        left join businesses b on b.id = q.business_id
        left join users u on u.id = q.assigned_to
        left join recommendations rc on q.queue = 'rec' and rc.id = entero_o_nulo(q.subject_id)
        left join categories c on c.id = rc.category_id
        left join sensitive_changes sc on q.subject_kind = 'sensitive_change' and sc.id = q.subject_id
        left join users su on sc.target_kind = 'user' and su.id = uuid_o_nulo(sc.target_id)
-      where q.status = 'open' and q.queue = any($1::text[]) and (cardinality($2::text[]) = 0 or q.city_id = any($2::text[]))
-        and (not $3::boolean or q.assigned_to = $5) and (not $4::boolean or q.assigned_to is null) and (not $6::boolean or extract(epoch from now() - q.opened_at) / (${SLA_UNIDO} * 3600) >= 1)
-      order by (q.queue = 'cuidado') desc, (q.queue = 'estafa') desc, (q.queue = 'sop' and q.priority = 'alta') desc, extract(epoch from now() - q.opened_at) / (${SLA_UNIDO} * 3600) desc, q.id
-      limit ${CASOS_POR_PAGINA} offset ${(pag - 1) * CASOS_POR_PAGINA}`,
+      order by pg.orden`,
     [colas, s.cities, !!f.mios, !!f.sinAsignar, s.id, !!f.vencidos]);
   const casos = r.rows.map((x): CasoLista => {
     const e = espera(x.opened_at, x.sla_h);
