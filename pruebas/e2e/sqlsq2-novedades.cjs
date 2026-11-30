@@ -11,7 +11,7 @@
 const { arnes } = require('../lib/sq2-comun.cjs');
 
 (async () => {
-  const H = arnes(), { P, q1, db, ok, igual, noOk, noMsg, n1 } = H;
+  const H = arnes(), { P, q1, db, ok, igual, noOk, noMsg, sinAcceso, n1 } = H;
   const Pz = P.accion('app/panel/acciones-novedades'), Fi = P.accion('app/(app)/n/[id]/acciones-novedades');
   const ev = [];
   try {
@@ -109,7 +109,7 @@ const { arnes } = require('../lib/sq2-comun.cjs');
     igual(await q1(`select coupon_code, coupon_off_cents as off from business_posts where id = $1::bigint`, [cp.nid]), { coupon_code: 'SQ2OTRO', off: 600 }, 'quedan el código y el descuento nuevos');
     // Otro negocio no edita la publicación de este (por su id): ni aparece.
     await P.sinSesion(); await P.sesion(otro);
-    noOk(await Pz.novGuardar(B, { id: cp.nid, kind: 'cupon', title: 'Ajeno', link: 'none', ends: 'semana', cupon: { code: 'SQ2AJENO', off: 5, min: 20, uses: 5 } }), 'el dueño de otro negocio no edita aquí');
+    sinAcceso(await Pz.novGuardar(B, { id: cp.nid, kind: 'cupon', title: 'Ajeno', link: 'none', ends: 'semana', cupon: { code: 'SQ2AJENO', off: 5, min: 20, uses: 5 } }), 'el dueño de otro negocio no edita aquí');
     noOk(await Pz.novGuardar(B2, { id: cp.nid, kind: 'cupon', title: 'Ajeno', link: 'none', ends: 'semana', cupon: { code: 'SQ2AJENO', off: 5, min: 20, uses: 5 } }), 'ni entrando por su propio negocio con la publicación ajena («ya no se puede editar»)');
     igual((await post(cp.nid)).coupon_code, 'SQ2OTRO', 'el cupón sigue como lo dejó su dueño');
 
@@ -122,19 +122,19 @@ const { arnes } = require('../lib/sq2-comun.cjs');
     ok((await Pz.novModulo(B, true)).ok && await nov() === true, 'lo vuelve a encender');
     ok((await Pz.novModulo(B, true)).ok && (await q1(`select cardinality(array(select x from unnest(modules_on) x where x = 'nov')) as n from businesses where id = $1`, [B])).n === 1, 'encenderlo dos veces no lo repite');
     await P.sinSesion(); await P.sesion(otro);
-    noOk(await Pz.novModulo(B, false), 'el dueño de otro negocio no lo apaga');
+    sinAcceso(await Pz.novModulo(B, false), 'el dueño de otro negocio no lo apaga');
     igual(await nov(), true, 'sigue encendido');
     await P.sinSesion(); await P.sesion(dueno);
 
     console.log('3 · Permisos');
     await P.sinSesion();
-    noOk(await Pz.novGuardar(B, { id: cp.nid, kind: 'cupon', title: 'Sin sesión', link: 'none', ends: 'semana', cupon: { code: 'SQ2OTRO', off: 6, min: 30, uses: 25 } }), 'sin sesión no se edita');
+    sinAcceso(await Pz.novGuardar(B, { id: cp.nid, kind: 'cupon', title: 'Sin sesión', link: 'none', ends: 'semana', cupon: { code: 'SQ2OTRO', off: 6, min: 30, uses: 25 } }), 'sin sesión no se edita');
     await P.sesion(sinPage);
-    noOk(await Pz.novGuardar(B, { id: cp.nid, kind: 'cupon', title: 'Sin la parte', link: 'none', ends: 'semana', cupon: { code: 'SQ2OTRO', off: 6, min: 30, uses: 25 } }), 'el equipo sin «Tu página» no edita');
+    sinAcceso(await Pz.novGuardar(B, { id: cp.nid, kind: 'cupon', title: 'Sin la parte', link: 'none', ends: 'semana', cupon: { code: 'SQ2OTRO', off: 6, min: 30, uses: 25 } }), 'el equipo sin «Tu página» no edita');
     await P.sinSesion(); await P.sesion(dueno);
     noOk(await Pz.novGuardar(N3.id, { kind: 'novedad', title: 'Con Free', link: 'none' }), 'con el plan Free no se publica (Novedades es de Pro)');
     P.otroOrigen(true);
-    noOk(await Pz.novGuardar(B, { id: cp.nid, kind: 'cupon', title: 'De otro sitio', link: 'none', ends: 'semana', cupon: { code: 'SQ2OTRO', off: 6, min: 30, uses: 25 } }), 'una petición de otro sitio no edita');
+    sinAcceso(await Pz.novGuardar(B, { id: cp.nid, kind: 'cupon', title: 'De otro sitio', link: 'none', ends: 'semana', cupon: { code: 'SQ2OTRO', off: 6, min: 30, uses: 25 } }), 'una petición de otro sitio no edita');
     P.otroOrigen(false);
     igual((await post(cp.nid)).coupon_code, 'SQ2OTRO', 'el cupón no cambió');
     igual((await q1(`select title from business_posts where id = $1::bigint`, [cp.nid])).title, 'Cupón nuevo', 'ni su título');

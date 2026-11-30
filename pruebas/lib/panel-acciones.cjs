@@ -22,8 +22,7 @@ function panelAcciones() {
   const abiertas = [];
   // Los avisos REALES (lib/avisos.ts: sus consultas también corren), con la base de verdad y solo el SMS de mentira (como din9t4): lo que sale se ve en
   // notifications / phone_messages, no en una lista de mentira.
-  const av = cargarApp('apps/web/lib/avisos.ts', { 'apps/web/lib/db.ts': D, 'apps/web/lib/app-nativa-comun.ts': { leerRotulo: () => null }, 'apps/web/lib/sms.ts': { enviarSms: async () => null }, 'apps/web/lib/entorno.ts': { MODO_SMS: 'pruebas' },
-    'apps/web/lib/cifrado.ts': { huella: (t) => crypto.createHash('sha256').update(String(t)).digest('hex'), cifrar: (t) => t } });
+  const av = cargarApp('apps/web/lib/avisos.ts', { 'apps/web/lib/db.ts': D, 'apps/web/lib/app-nativa-comun.ts': { leerRotulo: () => null }, 'apps/web/lib/sms.ts': { enviarSms: async () => null }, 'apps/web/lib/entorno.ts': { MODO_SMS: 'pruebas' } }); // 30 nov (2.ª tanda): lib/cifrado.ts REAL (el teléfono de phone_messages va cifrado y la huella de «baja de SMS» es la de verdad)
   // ÚNICOS dobles (el guardián consultasSinComprobar no deja ninguno más, y ninguno de lib/panel.ts ni de lib/cuenta.ts): next/headers (la cookie y el origen de la
   // petición), la base (la misma, para que la medida cuente), los avisos reales de arriba y el rótulo TLApp del user-agent (lib/app-nativa-comun.ts importa
   // mobile/apps.json, que cargarApp no lee): sin rótulo = la web, como un navegador cualquiera.

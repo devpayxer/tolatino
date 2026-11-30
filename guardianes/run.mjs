@@ -21462,6 +21462,17 @@ const guardianes = {
       if (!pa.includes("accion: (rel) => cargarApp(`apps/web/${rel}.ts`, stubs),")) falla(G, PA, 0, "P.accion(rel) carga cualquier acción o lib de la app con cargarApp y SOLO los dobles de la lista blanca (sin claves nuevas): la sesión y los permisos tienen que ser los de verdad");
       const SC = "pruebas/lib/sq2-comun.cjs", sc = existsSync(SC) ? readFileSync(SC, "utf8") : "";
       if (!sc.includes("require('./panel-acciones.cjs')") || !sc.includes("panelAcciones()")) falla(G, SC, 0, "no usa pruebas/lib/panel-acciones.cjs: las pruebas sqlsq2-… dejarían de ejercer las acciones por el camino real");
+      // Los avisos reales de panel-acciones.cjs: solo el SMS de mentira (y la base, el entorno y el rótulo de la app); lib/cifrado.ts va REAL (el teléfono de phone_messages se cifra y la huella de «baja de SMS» es la de verdad).
+      const iAv = pa.indexOf("const av = cargarApp('apps/web/lib/avisos.ts'"), trozoAv = iAv < 0 ? "" : pa.slice(iAv, pa.indexOf("\n  //", iAv)), clavesAv = [...trozoAv.matchAll(/'([^']+)':/g)].map((x) => x[1]);
+      if (iAv < 0 || clavesAv.some((k) => !["apps/web/lib/db.ts", "apps/web/lib/app-nativa-comun.ts", "apps/web/lib/sms.ts", "apps/web/lib/entorno.ts"].includes(k))) falla(G, PA, 0, "los avisos de panel-acciones.cjs (lib/avisos.ts real) llevan solo estos dobles: db, app-nativa-comun, sms y entorno; ninguno de lib/cifrado.ts (el teléfono se guardaría en claro y la huella de baja de SMS no sería la real)");
+      // Las pruebas sqlsq2-… y sqlpanel9b-… cargan SOLO por P.accion()/panelAcciones(): ningún cargarApp( propio, y cargar( solo de lo que está en la lista blanca (módulos puros sin dobles).
+      const CARGAR_OK = ["apps/web/lib/autos-comun.ts"];
+      for (const f of readdirSync("pruebas/e2e").filter((x) => /^(sqlsq2|sqlpanel9b)-.*\.cjs$/.test(x))) {
+        const c = readFileSync(`pruebas/e2e/${f}`, "utf8").split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n");
+        if (/\bcargarApp\(/.test(c)) falla(G, `pruebas/e2e/${f}`, 0, "usa cargarApp( propio: las acciones y la lib se cargan solo por P.accion() de pruebas/lib/panel-acciones.cjs (con los dobles de la lista blanca)");
+        for (const m of c.matchAll(/\bcargar\(\s*['"]([^'"]+)['"]/g)) if (!CARGAR_OK.includes(m[1])) falla(G, `pruebas/e2e/${f}`, 0, `usa cargar('${m[1]}') fuera de la lista blanca: solo ${CARGAR_OK.join(", ")} (un módulo puro) o P.accion()`);
+        if (/\bcargar\(\s*[^'"\s]/.test(c)) falla(G, `pruebas/e2e/${f}`, 0, "usa cargar( con una ruta que no es un texto fijo: no se puede comprobar la lista blanca");
+      }
       for (const t of ["sqlsq2-insc", "sqlsq2-novedades", "sqlsq2-puerta", "sqlsq2-autos", "sqlsq2-repartidor"]) {
         const f = `pruebas/e2e/${t}.cjs`, c = existsSync(f) ? readFileSync(f, "utf8") : "";
         if (!c) falla(G, f, 0, "falta: es la prueba que ejecuta consultas de inscripciones, novedades, puerta, autos o repartidor que ninguna otra ejecutaba");

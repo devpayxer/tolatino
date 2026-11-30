@@ -14,7 +14,7 @@ const { arnes } = require('../lib/sq2-comun.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
 
 (async () => {
-  const H = arnes(), { P, q1, db, ok, igual, noOk, n1, filas } = H;
+  const H = arnes(), { P, q1, db, ok, igual, noOk, sinAcceso, n1, filas } = H;
   const A = P.accion('app/panel/acciones-autos');
   const C = cargar('apps/web/lib/autos-comun.ts');
   // Un VIN válido (17 caracteres, dígito verificador) del año `anio`: la 10.ª letra la da el ciclo de 30 años de la propia lib.
@@ -111,17 +111,23 @@ const { cargar } = require('../lib/ts-servidor.cjs');
     console.log('5 · Permisos');
     const antes5 = await car(c1.id);
     await P.sinSesion();
-    noOk(await A.autosGuardar(B, c1.id, carro(v1, { price: 900000 })), 'sin sesión no se edita');
-    noOk(await A.autosEstado(B, c1.id, 'hidden'), 'sin sesión no se cambia el estado');
-    noOk(await A.autosHerramienta(B, { precio: { item: c1.id, cents: 900000 } }), 'sin sesión no se cambia el precio');
+    sinAcceso(await A.autosGuardar(B, c1.id, carro(v1, { price: 900000 })), 'sin sesión no se edita');
+    sinAcceso(await A.autosEstado(B, c1.id, 'hidden'), 'sin sesión no se cambia el estado');
+    sinAcceso(await A.autosHerramienta(B, { precio: { item: c1.id, cents: 900000 } }), 'sin sesión no se cambia el precio');
     await P.sesion(sinCat);
-    noOk(await A.autosGuardar(B, c1.id, carro(v1, { price: 900000 })), 'el equipo sin la parte «cat» no edita');
-    noOk(await A.autosHerramienta(B, { precio: { item: c1.id, cents: 900000 } }), 'ni cambia el precio');
+    sinAcceso(await A.autosGuardar(B, c1.id, carro(v1, { price: 900000 })), 'el equipo sin la parte «cat» no edita');
+    sinAcceso(await A.autosHerramienta(B, { precio: { item: c1.id, cents: 900000 } }), 'ni cambia el precio');
     P.otroOrigen(true);
     await P.sinSesion(); await P.sesion(dueno);
-    noOk(await A.autosHerramienta(B, { precio: { item: c1.id, cents: 900000 } }), 'una petición de otro sitio no cambia el precio');
-    noOk(await A.autosEstado(B, c1.id, 'hidden'), 'ni el estado');
+    sinAcceso(await A.autosHerramienta(B, { precio: { item: c1.id, cents: 900000 } }), 'una petición de otro sitio no cambia el precio');
+    sinAcceso(await A.autosEstado(B, c1.id, 'hidden'), 'ni el estado');
     P.otroOrigen(false);
+    // El dueño de OTRO negocio por el SUYO (tiene acceso) con el id de un carro de este: lo frena el filtro «business_id» de cada consulta.
+    await P.sinSesion(); await P.sesion(otro);
+    noOk(await A.autosEstado(B2, c1.id, 'hidden'), 'por su negocio no cambia el estado de un carro de este');
+    noOk(await A.autosHerramienta(B2, { precio: { item: c1.id, cents: 900000 } }), 'ni le cambia el precio');
+    noOk(await A.autosGuardar(B2, c1.id, carro(v1, { price: 900000 })), 'ni lo edita');
+    noOk(await A.autosHerramienta(B2, { estado: { item: c1.id, status: 'hidden' } }), 'ni lo oculta por Tu herramienta');
     igual(await car(c1.id), antes5, 'nada del primer vehículo cambió');
   } catch (e) { H.cae(e); }
   finally {

@@ -13,7 +13,7 @@ const crypto = require('crypto');
 const { arnes } = require('../lib/sq2-comun.cjs');
 
 (async () => {
-  const H = arnes(), { P, q1, db, ok, igual, noOk, noMsg, n1, filas } = H;
+  const H = arnes(), { P, q1, db, ok, igual, noOk, noMsg, sinAcceso, n1, filas } = H;
   const Pz = P.accion('app/panel/acciones-repartidores'), Rp = P.accion('app/repartidor/acciones');
   try {
     const dueno = await H.persona('Duena'), otro = await H.persona('Otro'), sinDlv = await H.persona('SinDlv'), r1 = await H.persona('Rep1'), r2 = await H.persona('Rep2'), cli = await H.persona('Cliente');
@@ -34,7 +34,7 @@ const { arnes } = require('../lib/sq2-comun.cjs');
     await P.sesion(dueno);
     const i1 = await Pz.repInvitar(B, 'Repartidor Uno', await tel(r1)), i2 = await Pz.repInvitar(B, 'Repartidor Dos', await tel(r2));
     ok(i1.ok && i2.ok, 'invitar a dos repartidores');
-    const did = async (c) => (await q1(`select id::text from delivery_drivers where business_id = $1 and invite_code = $2`, [B, c])).id;
+    const did = async (c, b = B) => (await q1(`select id::text from delivery_drivers where business_id = $1 and invite_code = $2`, [b, c])).id;
     const d1 = await did(i1.codigo), d2 = await did(i2.codigo);
     await P.sinSesion(); await P.sesion(r1);
     ok((await Rp.repAceptar(i1.codigo, 'moto')).ok, 'el primero acepta con su cuenta');
@@ -83,7 +83,7 @@ const { arnes } = require('../lib/sq2-comun.cjs');
     ok(await n1(`select count(*)::int as n from audit_entries where target_id = $1 and action = 'repartidor.quitar'`, [B]) === 1, 'y no repite la línea de auditoría');
     noOk(await Pz.repAsignar(B, nA, d2), 'ya no se le puede asignar un pedido (no está activo)');
     // Sin motivo: la columna queda vacía (null), no una cadena vacía.
-    const i3 = await Pz.repInvitar(B, 'Repartidor Tres', await tel(await H.persona('Rep3')));
+    const i3 = await Pz.repInvitar(B, 'Repartidor Tres', await tel(sinDlv));
     const d3 = await did(i3.codigo);
     ok((await Pz.repQuitar(B, d3, '')).ok, 'quitar a quien ni aceptó, sin escribir motivo');
     igual((await q1(`select removed_reason, status from delivery_drivers where id = $1::bigint`, [d3])), { removed_reason: null, status: 'removed' }, 'sin motivo queda null (no una cadena vacía)');
@@ -134,23 +134,54 @@ const { arnes } = require('../lib/sq2-comun.cjs');
     igual(await q1(`select status, removed_reason, online from delivery_drivers where id = $1::bigint`, [d1]), { status: 'removed', removed_reason: 'salió', online: false }, 'queda «removed» («salió») y fuera de línea');
     noMsg(await Rp.repSalir(d1), 'salir otra vez: ya no está en ese equipo');
 
-    console.log('5 · Permisos');
-    await P.sinSesion();
-    const nX = await pedido(B);
-    noOk(await Pz.repAsignar(B, nX, null), 'sin sesión no se toca el despacho');
-    noOk(await Pz.repQuitar(B, d1, 'x'), 'sin sesión no se quita a nadie');
-    noMsg(await Rp.repProblema(nX, 'accidente', ''), 'sin sesión el repartidor no avisa problemas');
-    noMsg(await Rp.repSalir(d1), 'sin sesión no se sale de un equipo');
-    await P.sesion(sinDlv);
-    noOk(await Pz.repAsignar(B, nX, null), 'el equipo sin «Entrega» ni «Hoy y pedidos» no toca el despacho');
-    noOk(await Pz.repQuitar(B, d1, 'x'), 'ni quita repartidores');
-    await P.sinSesion(); await P.sesion(otro);
-    noOk(await Pz.repAsignar(B, nX, null), 'el dueño de otro negocio no toca este despacho');
-    P.otroOrigen(true);
+    console.log('5 · Permisos (cada rechazo, sobre algo que CON acceso sí cambiaría)');
+    // Un repartidor ACTIVO con un pedido, otro pedido sin repartidor, y un repartidor activo de OTRO negocio (el segundo de antes, ya fuera de este).
     await P.sinSesion(); await P.sesion(dueno);
-    noOk(await Pz.repAsignar(B, nX, null), 'una petición de otro sitio no toca el despacho');
-    P.otroOrigen(false);
-    igual((await q1(`select count(*)::int as n from audit_entries where target_id = $1 and action = 'pedido.quitar_repartidor'`, [B])).n, 1, 'ninguna de esas dejó rastro (sigue la única auditoría de quitar)');
+    const r3 = await H.persona('Rep3'), i6 = await Pz.repInvitar(B, 'Repartidor Seis', await tel(r3));
+    const d6 = await did(i6.codigo);
+    await P.sinSesion(); await P.sesion(r3);
+    ok((await Rp.repAceptar(i6.codigo, 'bici')).ok, 'un repartidor activo más (con un pedido)');
+    await P.sinSesion(); await P.sesion(dueno);
+    const nX = await pedido(B), nY = await pedido(B);
+    ok((await Pz.repAsignar(B, nX, d6)).ok, 'el pedido X queda con él; el Y sin repartidor');
+    await P.sinSesion(); await P.sesion(otro);
+    const i7 = await Pz.repInvitar(B2, 'Repartidor Ajeno', await tel(r2)), d7 = await did(i7.codigo, B2);
+    await P.sinSesion(); await P.sesion(r2);
+    ok(i7.ok && (await Rp.repAceptar(i7.codigo, 'auto')).ok, 'el segundo repartidor trabaja ahora para el OTRO negocio');
+    const foto = async () => JSON.stringify([(await op(nX)).driver, (await op(nY)).driver, (await q1(`select status from delivery_drivers where id = $1::bigint`, [d6])).status, (await q1(`select status from delivery_drivers where id = $1::bigint`, [d7])).status,
+      await n1(`select count(*)::int as n from audit_entries where target_id = any($1::text[]) and action like '%repartidor%'`, [[B, B2]])]);
+    const antes = await foto();
+    igual(JSON.parse(antes).slice(0, 4), [d6, null, 'active', 'active'], 'punto de partida: X con su repartidor, Y libre, los dos repartidores activos');
+    const intentos = async (m) => {
+      sinAcceso(await Pz.repAsignar(B, nY, d6), `${m}: no asigna`);
+      sinAcceso(await Pz.repAsignar(B, nX, null), `${m}: no le quita el pedido`);
+      sinAcceso(await Pz.repQuitar(B, d6, 'sin permiso'), `${m}: no quita al repartidor`);
+      igual(await foto(), antes, `${m}: nada cambió`);
+    };
+    await P.sinSesion(); await intentos('sin sesión');
+    await P.sesion(sinDlv); await intentos('el equipo sin «Entrega» ni «Hoy y pedidos»');
+    await P.sinSesion(); await P.sesion(otro); await intentos('el dueño de otro negocio, con el id de este');
+    P.otroOrigen(true); await P.sinSesion(); await P.sesion(dueno); await intentos('una petición de otro sitio'); P.otroOrigen(false);
+    // El dueño de OTRO negocio por el SUYO, con ids de este: solo lo frena el filtro «business_id» de cada consulta.
+    await P.sinSesion(); await P.sesion(otro);
+    noOk(await Pz.repQuitar(B2, d6, 'ajeno'), 'por su negocio no quita al repartidor de este');
+    noOk(await Pz.repAsignar(B2, nX, null), 'ni le quita el pedido (X no es de su negocio)');
+    noOk(await Pz.repAsignar(B2, nY, d6), 'ni asigna un pedido de este a un repartidor de este');
+    igual(await foto(), antes, 'nada cambió');
+    // El dueño de ESTE negocio con un repartidor de OTRO: no está activo aquí.
+    await P.sinSesion(); await P.sesion(dueno);
+    noOk(await Pz.repAsignar(B, nY, d7), 'este dueño no asigna su pedido a un repartidor del otro negocio');
+    noOk(await Pz.repQuitar(B, d7, 'ajeno'), 'ni lo quita');
+    igual(await foto(), antes, 'nada cambió');
+    // La app del repartidor: sin sesión, o otra persona, ni sale del equipo ni avisa problemas sobre lo de este repartidor.
+    await P.sinSesion();
+    noMsg(await Rp.repSalir(d6), 'sin sesión el repartidor no sale');
+    noMsg(await Rp.repProblema(nX, 'accidente', ''), 'sin sesión no avisa un problema');
+    await P.sesion(r2);
+    noMsg(await Rp.repSalir(d6), 'otro repartidor no lo saca del equipo');
+    noMsg(await Rp.repProblema(nX, 'accidente', 'ajeno'), 'ni avisa un problema del pedido de otro');
+    igual(await foto(), antes, 'nada cambió');
+    igual(await n1(`select count(*)::int as n from delivery_incidents i join operations o on o.id = i.operation_id where o.number = $1`, [nX]), 0, 'y no hay incidencia en ese pedido');
   } catch (e) { H.cae(e); }
   finally {
     // Lo que queda abierto: repartidores quitados, pedidos cancelados, salidas canceladas, incidencias y casos cerrados (idempotente).

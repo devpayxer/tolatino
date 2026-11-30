@@ -18,12 +18,12 @@ const { hoyCiudad } = require('../lib/hoy-ciudad.cjs');
 const fecha = (n) => hoyCiudad('America/New_York', new Date(Date.now() + n * 864e5)); // el día de la ciudad, no el de UTC
 
 (async () => {
-  const H = arnes(), { P, q1, db, ok, igual, noOk, noMsg, n1, filas } = H;
+  const H = arnes(), { P, q1, db, ok, igual, noOk, noMsg, sinAcceso, n1, filas } = H;
   const Pz = P.accion('app/panel/acciones-insc'), Fi = P.accion('app/(app)/n/[id]/inscribirme/acciones'), Ic = P.accion('app/(app)/insc/[num]/acciones'), L = P.accion('lib/inscripciones');
   let capAntes;
   try {
-    const dueno = await H.persona('Duena'), otro = await H.persona('Otro'), sinOrd = await H.persona('SinOrd'), duenoFe = await H.persona('DuenaFe'), duenoNi = await H.persona('DuenaNi');
-    const u1 = await H.persona('Alumna1'), u2 = await H.persona('Alumna2'), u3 = await H.persona('Alumna3'), w1 = await H.persona('Espera1'), w2 = await H.persona('Espera2'), w3 = await H.persona('Espera3');
+    const dueno = await H.persona('Duena'), otro = await H.persona('Otro'), sinOrd = await H.persona('SinOrd'), duenoFe = dueno, duenoNi = dueno; // la misma dueña para sus tres negocios (menos teléfonos)
+    const u1 = await H.persona('Alumna1'), u2 = await H.persona('Alumna2'), u3 = await H.persona('Alumna3'), w1 = u1, w2 = u2, w3 = u3; // las mismas tres personas esperan en la lista
     const edu = await H.negocio('NEG-EDU', dueno, null, 'pro'), E = edu.id, edu2 = await H.negocio('NEG-EDU', otro, null, 'pro'), E2 = edu2.id;
     const fe = await H.negocio('NEG-FE', duenoFe, null, 'free'), F = fe.id, ni = await H.negocio('NEG-NINOS', duenoNi, null, 'pro'), Nn = ni.id;
     const tienda = await H.negocio('NEG-FOOD', dueno, null, 'pro');
@@ -204,25 +204,45 @@ const fecha = (n) => hoyCiudad('America/New_York', new Date(Date.now() + n * 864
     igual((await ent(w3, bLleno)).status, 'offered', 'y el cupo se le ofrece a la siguiente de la lista');
 
     // ─────────────────────────────── 5 · Permisos ───────────────────────────────
-    console.log('5 · Permisos');
-    const iP = await insc(E, u1, 'confirmed', { item_id: cl, group_id: gFuturo, starts_on: fecha(9) }), antes = await o(iP);
-    await P.sinSesion();
-    noOk(await Pz.inscMarcar(E, iP, 'empezo'), 'sin sesión no se marca');
-    noOk(await Pz.inscMarcarGrupo(E, gFuturo, 'empezo'), 'sin sesión no se marca un grupo');
-    noOk(await Pz.inscOfrecer(Nn, W3.id), 'sin sesión no se ofrece un cupo');
-    noMsg(await Fi.esperaAccion(Nn, sem, null, bA), 'sin sesión no se anota a la lista de espera');
-    await P.sesion(sinOrd);
-    noOk(await Pz.inscMarcar(E, iP, 'empezo'), 'el equipo sin «Hoy y pedidos» no marca');
-    noOk(await Pz.inscCancelarNeg(E, iP, 'No tengo permiso'), 'ni cancela');
+    console.log('5 · Permisos (cada rechazo, sobre algo que CON acceso sí cambiaría)');
+    // Un grupo que empieza HOY con una inscripción confirmada (marcarla o el grupo sí la cambiaría), y una persona esperando una edad con cupo libre (ofrecerle sí la cambiaría).
+    const gP = await grupo(E, cl, 0, 30), iP = await insc(E, u1, 'confirmed', { item_id: cl, group_id: gP, starts_on: fecha(0) });
+    const bP = await banda(2);
+    await P.sinSesion(); await P.sesion(w2);
+    ok((await Fi.esperaAccion(Nn, sem, null, bP)).ok, 'una persona espera en una edad con cupo libre');
+    const WP = (await ent(w2, bP)).id;
+    const foto = async () => JSON.stringify([await o(iP), await g(gP), (await q1(`select status from waitlist_entries where id = $1::bigint`, [WP])).status, await openings(bP)]);
+    const antes = await foto();
+    igual(JSON.parse(antes).slice(2), ['waiting', 2], 'punto de partida: inscripción confirmada, grupo abierto, persona esperando con cupo');
+    const intentosE = async (m) => {
+      sinAcceso(await Pz.inscMarcar(E, iP, 'empezo'), `${m}: no marca la inscripción`);
+      sinAcceso(await Pz.inscMarcarGrupo(E, gP, 'empezo'), `${m}: no marca el grupo`);
+      sinAcceso(await Pz.inscCancelarNeg(E, iP, 'No tengo permiso'), `${m}: no cancela la inscripción`);
+      sinAcceso(await Pz.inscCancelarGrupo(E, gP, 'No tengo permiso'), `${m}: no cancela el grupo`);
+      sinAcceso(await Pz.inscOfrecer(Nn, WP), `${m}: no ofrece el cupo`);
+      igual(await foto(), antes, `${m}: nada cambió`);
+    };
+    await P.sinSesion(); await intentosE('sin sesión');
+    await P.sesion(sinOrd); await intentosE('el equipo sin «Hoy y pedidos»');
+    await P.sinSesion(); await P.sesion(otro); await intentosE('el dueño de otro negocio, con los ids de este');
+    P.otroOrigen(true); await P.sinSesion(); await P.sesion(dueno); await intentosE('una petición de otro sitio'); P.otroOrigen(false);
     await P.sinSesion(); await P.sesion(dueno);
-    noOk(await Pz.inscMarcar(tienda.id, iP, 'empezo'), 'una categoría que no es de inscripciones no usa estas acciones');
-    P.otroOrigen(true);
-    noOk(await Pz.inscMarcar(E, iP, 'empezo'), 'una petición de otro sitio no marca');
-    P.otroOrigen(false);
+    sinAcceso(await Pz.inscMarcar(tienda.id, iP, 'empezo'), 'una categoría que no es de inscripciones no usa estas acciones');
+    // El dueño de OTRO negocio de inscripciones, por el SUYO (tiene acceso), con ids de este: solo lo frena el filtro «business_id» de cada consulta.
     await P.sinSesion(); await P.sesion(otro);
-    noOk(await Pz.inscMarcar(E2, iP, 'empezo'), 'el dueño de otro negocio no marca una inscripción ajena (por su sitio: no existe)');
-    noOk(await Pz.inscMarcar(E, iP, 'empezo'), 'ni entrando con este negocio (no es miembro)');
-    igual(await o(iP), antes, 'la inscripción no cambió');
+    noOk(await Pz.inscMarcar(E2, iP, 'empezo'), 'por su negocio no marca una inscripción de este');
+    noOk(await Pz.inscMarcarGrupo(E2, gP, 'empezo'), 'ni un grupo de este');
+    noOk(await Pz.inscCancelarNeg(E2, iP, 'Motivo del otro lugar'), 'ni cancela una inscripción de este');
+    noOk(await Pz.inscCancelarGrupo(E2, gP, 'Motivo del otro lugar'), 'ni cancela un grupo de este');
+    noOk(await Pz.inscOfrecer(E2, WP), 'ni ofrece el cupo de una lista de espera de este');
+    igual(await foto(), antes, 'nada cambió');
+    // La persona: otra persona no sale de la lista ajena ni se anota donde no hay (sin sesión tampoco).
+    await P.sinSesion();
+    noMsg(await Fi.esperaAccion(Nn, sem, null, bP), 'sin sesión no se anota a la lista de espera');
+    ok(!(await Fi.salirEsperaAccion(WP)).ok, 'sin sesión no se sale de la lista de otra persona');
+    await P.sesion(w1);
+    ok(!(await Fi.salirEsperaAccion(WP)).ok, 'otra persona no saca de la lista a quien espera');
+    igual(await foto(), antes, 'nada cambió');
   } catch (e) { H.cae(e); }
   finally {
     // Configuración vuelve a su valor; los grupos de prueba se cancelan, las listas de espera se retiran, las inscripciones vivas y los casos abiertos se cierran (idempotente).

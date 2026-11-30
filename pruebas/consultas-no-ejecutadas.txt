@@ -1,7 +1,7 @@
-consultas anotadas por la corrida: 6483 textos distintos (de 7 archivo(s))
+(medida del 28 nov) consultas anotadas por la corrida: 6483 textos distintos (de 7 archivo(s))
 (AJUSTADO A MANO el 30 nov, dos veces (panel del negocio; luego inscripciones, novedades, puerta-equipo, autos y repartidor: -51, con ninos-privado.ts:71, que la consejería de Iglesias ejecuta de paso): totales y denominadores de la medida del 28 nov, sin regenerar con la regresión entera; el código tiene hoy más sitios)
 sitios .query del código: 6271 · de datos con texto conocido: 5724 · armados en ejecución (sin texto fijo): 220 · que no son de datos o de Postgres: 327
-de los 5724 sitios con texto conocido, la corrida ejecutó 5308 (93 %) y NO ejecutó 416; por textos: 5356 de 5875
+de los 5724 sitios con texto conocido, la corrida ejecutó 5308 (93 %) y NO ejecutó 416; por textos: 5357 de 5875
 NO ejecutadas del Super Admin: 230 de 416
 
 ## Super Admin (consulta no ejecutada → pantallas del admin que la usan)

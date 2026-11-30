@@ -59,6 +59,10 @@ const casos = [
   ['pruebas/lib/panel-acciones.cjs', "accion: (rel) => cargarApp(`apps/web/${rel}.ts`, stubs),", "accion: (rel) => cargarApp(`apps/web/${rel}.ts`, { ...stubs, 'apps/web/lib/cuenta.ts': { yo: async () => null } }),", 'P.accion(rel) carga cualquier acción o lib de la app con cargarApp y SOLO los dobles', null, 'guardian'],
   ['pruebas/lib/sq2-comun.cjs', "require('./panel-acciones.cjs')", "require('./panel-acciones-copia.cjs')", 'no usa pruebas/lib/panel-acciones.cjs: las pruebas sqlsq2', null, 'guardian'],
   ['pruebas/e2e/sqlsq2-puerta.cjs', "require('../lib/sq2-comun.cjs')", "require('../lib/sq2-comun-copia.cjs')", 'no usa pruebas/lib/sq2-comun.cjs ni P.accion', null, 'guardian'],
+  // Revisión de la 2.ª tanda: ningún cargarApp( propio en las sqlsq2-… / sqlpanel9b-…, cargar( solo de la lista blanca, y los avisos reales con cifrado.ts REAL.
+  ['pruebas/e2e/sqlsq2-novedades.cjs', "const { arnes } = require('../lib/sq2-comun.cjs');", "const { arnes } = require('../lib/sq2-comun.cjs');\nconst zz = require('../lib/ts-servidor.cjs').cargarApp('apps/web/lib/db.ts', { 'apps/web/lib/panel.ts': {} });", 'usa cargarApp( propio', null, 'guardian'],
+  ['pruebas/e2e/sqlsq2-autos.cjs', "cargar('apps/web/lib/autos-comun.ts')", "cargar('apps/web/lib/autos.ts', { './db': {} })", "usa cargar('apps/web/lib/autos.ts') fuera de la lista blanca", null, 'guardian'],
+  ['pruebas/lib/panel-acciones.cjs', "'apps/web/lib/entorno.ts': { MODO_SMS: 'pruebas' } });", "'apps/web/lib/entorno.ts': { MODO_SMS: 'pruebas' }, 'apps/web/lib/cifrado.ts': { huella: (t) => t, cifrar: (t) => t } });", 'ninguno de lib/cifrado.ts', null, 'guardian'],
 ];
 const soloTextos = !!process.env.ALREVES_SOLO_TEXTOS;
 const correr = (g) => {

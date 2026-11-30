@@ -16,6 +16,8 @@ function arnes() {
   const noOk = (r, m) => ok(r && r.ok === false && r.mensaje && r.mensaje.es && r.mensaje.en, m);
   // Un rechazo de una función de lib o de una acción pública: { ok: false, msg: { es, en } }.
   const noMsg = (r, m) => ok(r && r.ok === false && r.msg && r.msg.es && r.msg.en, m);
+  // El rechazo POR ACCESO (accesoPanel): el texto exacto de SIN_ACCESO, ES y EN (no un rechazo cualquiera de la lib).
+  const sinAcceso = (r, m) => ok(r && r.ok === false && r.mensaje && r.mensaje.es === 'No tienes acceso a esta parte del panel.' && r.mensaje.en === 'You don’t have access to this part of the dashboard.', m);
   const n1 = async (s, v = []) => Number((await q1(s, v)).n);
   const filas = async (s, v = []) => (await db.query(s, v)).rows;
   const hex = (n = 5) => crypto.randomBytes(n).toString('hex');
@@ -44,6 +46,6 @@ function arnes() {
     process.exit(fallas ? 1 : 0);
   };
   const cae = (e) => { fallas++; console.log('  ✗ excepción:', (e && e.stack) || e); };
-  return { P, q1, db, ok, igual, noOk, noMsg, n1, filas, hex, tel, persona, negocio, evento, fin, cae, get fallas() { return fallas; } };
+  return { P, q1, db, ok, igual, noOk, noMsg, sinAcceso, n1, filas, hex, tel, persona, negocio, evento, fin, cae, get fallas() { return fallas; } };
 }
 module.exports = { arnes };
