@@ -49,6 +49,8 @@ const casos = [
   [NE, '## Resto, por archivo\n', '## Resto, por archivo\n  apps/web/app/panel/acciones-menu.ts (1): 99\n', 'apps/web/app/panel/acciones-menu.ts (panel del negocio) tiene 1 consulta(s) que ninguna prueba ejecuta', null, 'guardian'],
   ['pruebas/lib/panel-acciones.cjs', "equipo: acc('acciones-equipo')", "equipo: acc('acciones-equipo-copia')", 'no carga la acción REAL apps/web/app/panel/acciones-equipo.ts', null, 'guardian'],
   ['pruebas/lib/panel-acciones.cjs', "'apps/web/lib/avisos.ts': av,", "'apps/web/lib/avisos.ts': av, 'apps/web/lib/panel.ts': { accesoPanel: async () => null },", 'SIN doble de lib/panel.ts ni de lib/cuenta.ts', null, 'guardian'],
+  ['pruebas/lib/panel-acciones.cjs', "const stubs = { 'next/headers': nextHeaders,", "const stubs = { '@/lib/panel': { accesoPanel: async () => ({}) }, 'next/headers': nextHeaders,", 'SIN doble de lib/panel.ts ni de lib/cuenta.ts', null, 'guardian'],
+  ['pruebas/lib/panel-acciones.cjs', "  const acc = (f) =>", "  stubs['./cuenta'] = {};\n  const acc = (f) =>", 'SIN doble de lib/panel.ts ni de lib/cuenta.ts', null, 'guardian'],
   ['pruebas/e2e/sqlpanel9b-menu.cjs', "require('../lib/panel-acciones.cjs')", "require('../lib/panel-acciones-copia.cjs')", 'no usa pruebas/lib/panel-acciones.cjs', null, 'guardian'],
 ];
 const soloTextos = !!process.env.ALREVES_SOLO_TEXTOS;

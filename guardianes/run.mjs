@@ -20984,7 +20984,7 @@ const guardianes = {
     // todavía (otro encargo la está cambiando: sale de la lista con el suyo); (2) el total de sin ejecutar es exactamente el tope de aquí: si una medida nueva
     // trae más, cada una nueva necesita su prueba; si trae menos, se baja el tope (como pruebas/consultas-fuera.json); (3) las pruebas de Node que las
     // ejecutan (sqldin9b-…) existen y cargan el archivo REAL que cubren (ts-servidor.cjs). Al revés: alreves9usql.
-    const NE = "pruebas/consultas-no-ejecutadas.txt", TOPE_NO_EJECUTADAS = 469;
+    const NE = "pruebas/consultas-no-ejecutadas.txt", TOPE_NO_EJECUTADAS = 467;
     const DINERO = ["boletos", "boletos-despues", "revision-pasarela", "suscripcion", "cobros", "evt-liquidacion", "evento-privado", "mercado", "apartados", "dinero-alertas",
       "patrocinio-evento", "viajes", "patrocinio", "planes", "pagos/pasarela"].map((f) => `apps/web/lib/${f}.ts`);
     // 30 nov · El panel del negocio (lo que el dueño cambia: menú, servicios, equipo, Tu página) también en 0: sus cuatro archivos de acciones no pueden volver
@@ -21020,7 +21020,10 @@ const guardianes = {
       }
       const PA = "pruebas/lib/panel-acciones.cjs", pa = existsSync(PA) ? readFileSync(PA, "utf8") : "";
       for (const f of ["acciones", "acciones-menu", "acciones-servicios", "acciones-equipo"]) if (!pa.includes(`acc('${f}')`)) falla(G, PA, 0, `no carga la acción REAL apps/web/app/panel/${f}.ts (cargarApp de ts-servidor.cjs): las consultas del panel dejarían de ejecutarse`);
-      if (!/const acc = \(f\) => cargarApp\(`apps\/web\/app\/panel\/\$\{f\}\.ts`, stubs\);/.test(pa) || /'apps\/web\/lib\/(panel|cuenta)\.ts':/.test(pa)) falla(G, PA, 0, "las acciones del panel se cargan con cargarApp y SIN doble de lib/panel.ts ni de lib/cuenta.ts: la sesión y los permisos tienen que ser los de verdad (accesoPanel → yo)");
+      // Los dobles de las acciones del panel, por LISTA BLANCA de claves (un doble de panel.ts o cuenta.ts con cualquier ortografía vaciaría los permisos) y sin asignar a stubs[…] después.
+      const mS = /const stubs = \{([\s\S]*?)\};/.exec(pa), clavesS = mS ? [...mS[1].matchAll(/'([^']+)':/g)].map((x) => x[1]) : null, BLANCA = ["next/headers", "apps/web/lib/db.ts", "apps/web/lib/avisos.ts", "apps/web/lib/app-nativa-comun.ts"];
+      if (!/const acc = \(f\) => cargarApp\(`apps\/web\/app\/panel\/\$\{f\}\.ts`, stubs\);/.test(pa) || !clavesS || clavesS.some((k) => !BLANCA.includes(k)) || BLANCA.some((k) => !clavesS.includes(k)) || /stubs\s*\[|Object\.assign\(\s*stubs|\.\.\.\s*stubs/.test(pa.replace(mS?.[0] ?? "", "")))
+        falla(G, PA, 0, `las acciones del panel se cargan con cargarApp y solo estos dobles: ${BLANCA.join(", ")} (ninguno de lib/panel.ts ni de lib/cuenta.ts, ni claves nuevas, ni stubs[…] =): la sesión y los permisos tienen que ser los de verdad (accesoPanel → yo). SIN doble de lib/panel.ts ni de lib/cuenta.ts`);
       for (const t of ["sqlpanel9b-menu", "sqlpanel9b-panel"]) {
         const f = `pruebas/e2e/${t}.cjs`, c = existsSync(f) ? readFileSync(f, "utf8") : "";
         if (!c) falla(G, f, 0, "falta: es la prueba que ejecuta las consultas del panel del negocio que ninguna otra ejecutaba");

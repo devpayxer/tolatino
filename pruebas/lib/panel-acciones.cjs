@@ -1,9 +1,9 @@
 // 9b (30 nov, LAUNCH «Consultas que ninguna prueba ejecuta», panel del negocio) · Las acciones REALES del panel (apps/web/app/panel/acciones*.ts) cargadas
 // desde una prueba de Node, sin servidor, contra la base de pruebas, por su camino de verdad: entrar() → mismoOrigen() → accesoPanel() (lib/panel.ts real)
 // → yo() (lib/cuenta.ts real: lee la cookie de sesión y busca su fila en `sessions`). Lo único de mentira es next/headers (la cookie y el origen de la
-// petición) y los avisos (SMS y campana: se anotan, no salen). Así «con su sesión y sus permisos» es literal: una persona sin fila en
+// petición) y los avisos (lib/avisos.ts REAL; solo el SMS es de mentira). Así «con su sesión y sus permisos» es literal: una persona sin fila en
 // business_members, o sin esa parte del panel, recibe SIN_ACCESO por el mismo código que en el servidor.
-//   const P = panelAcciones();            // { D, db, q1, acciones, menu, servicios, equipo, sesion(userId), sinSesion(), avisos }
+//   const P = panelAcciones();            // { D, db, q1, acciones, menu, servicios, equipo, sesion(userId), sinSesion() }
 //   await P.sesion(userId)                // abre una sesión REAL (fila en sessions, token con huella) y la deja como la cookie de las siguientes llamadas
 //   await P.menu.platoGuardar(negocio, 'new', {...})   // la acción tal cual la llama la pantalla
 const crypto = require('crypto');
@@ -19,15 +19,18 @@ function panelAcciones() {
     cookies: async () => ({ get: (n) => (jar[n] ? { value: jar[n] } : undefined), set: (n, v) => { jar[n] = v; }, delete: (n) => { delete jar[n]; } }),
     headers: async () => cabeceras,
   };
-  const avisos = [], abiertas = [];
-  const av = { avisar: async (u, t, v) => { avisos.push(['u', u, t, v]); return true; }, avisarMuchos: async (us, t, v) => { avisos.push(['m', us, t, v]); }, avisarNegocio: async (b, t, v) => { avisos.push(['b', b, t, v]); return true; },
-    avisarTelefono: async (tel, t, v, o) => { avisos.push(['t', tel, t, v, o]); return true; } };
-  const stubs = { 'next/headers': nextHeaders, 'apps/web/lib/db.ts': D, 'apps/web/lib/avisos.ts': av,
-    // El rótulo TLApp del user-agent (lib/app-nativa-comun.ts importa mobile/apps.json, que cargarApp no lee): sin rótulo = la web, como un navegador cualquiera.
-    'apps/web/lib/app-nativa-comun.ts': { leerRotulo: () => null } };
+  const abiertas = [];
+  // Los avisos REALES (lib/avisos.ts: sus consultas también corren), con la base de verdad y solo el SMS de mentira (como din9t4): lo que sale se ve en
+  // notifications / phone_messages, no en una lista de mentira.
+  const av = cargarApp('apps/web/lib/avisos.ts', { 'apps/web/lib/db.ts': D, 'apps/web/lib/app-nativa-comun.ts': { leerRotulo: () => null }, 'apps/web/lib/sms.ts': { enviarSms: async () => null }, 'apps/web/lib/entorno.ts': { MODO_SMS: 'pruebas' },
+    'apps/web/lib/cifrado.ts': { huella: (t) => crypto.createHash('sha256').update(String(t)).digest('hex'), cifrar: (t) => t } });
+  // ÚNICOS dobles (el guardián consultasSinComprobar no deja ninguno más, y ninguno de lib/panel.ts ni de lib/cuenta.ts): next/headers (la cookie y el origen de la
+  // petición), la base (la misma, para que la medida cuente), los avisos reales de arriba y el rótulo TLApp del user-agent (lib/app-nativa-comun.ts importa
+  // mobile/apps.json, que cargarApp no lee): sin rótulo = la web, como un navegador cualquiera.
+  const stubs = { 'next/headers': nextHeaders, 'apps/web/lib/db.ts': D, 'apps/web/lib/avisos.ts': av, 'apps/web/lib/app-nativa-comun.ts': { leerRotulo: () => null } };
   const acc = (f) => cargarApp(`apps/web/app/panel/${f}.ts`, stubs);
   const P = {
-    D, db, q1, avisos, jar, cabeceras,
+    D, db, q1, jar, cabeceras,
     acciones: acc('acciones'), menu: acc('acciones-menu'), servicios: acc('acciones-servicios'), equipo: acc('acciones-equipo'),
     // Una sesión REAL para esta persona: la misma fila y la misma huella (sha256 del token) que abre lib/cuenta.ts.
     async sesion(userId) {
@@ -45,7 +48,7 @@ function panelAcciones() {
       return (await q1(`insert into users (phone, first_name, last_name) values ($1, $2, 'Sql9b') returning id::text`, [tel, nombre])).id;
     },
     async negocio(cat, dueno, nombre) {
-      const id = `p9b-${crypto.randomBytes(5).toString('hex')}`;
+      const id = `pn9b-${crypto.randomBytes(5).toString('hex')}`;
       await q1(`insert into businesses (id, city_id, category_id, name, status) values ($1, 'hzl', $2, $3, 'active') returning id`, [id, cat, nombre || `Prueba sql9b ${id}`]);
       const m = (await q1(`insert into business_members (business_id, user_id, kind, display_name, status) values ($1, $2, 'owner', 'Dueña sql9b', 'active') returning id::text`, [id, dueno])).id;
       return { id, miembro: m };

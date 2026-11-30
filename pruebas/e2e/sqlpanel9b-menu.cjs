@@ -232,6 +232,30 @@ const noOk = (r, m) => ok(r && r.ok === false && r.mensaje && r.mensaje.es && r.
     igual(await q1(`select sold_out from items where id = $1::bigint`, [it2]), { sold_out: false }, 'el plato de la otra persona no cambió');
     igual(await q1(`select visible from item_sections where id = $1::bigint`, [sec2]), { visible: true }, 'su categoría tampoco');
     igual(await n1(`select count(*)::int as n from items where business_id = $1 and removed_at is null`, [B]) - antes, 0, 'mi menú no cambió por los intentos fallidos');
+    // Ids ajenos dentro de acciones que por sí solas SÍ se aceptan: no tocan lo de la otra persona.
+    ok((await M.platosLote(B, [it2], 'ago')).ok, 'un lote con el plato de otro negocio no falla (no hay nada mío que cambiar)');
+    ok((await M.platosLote(B, [it2], 'del')).ok, '…ni quitándolo');
+    igual(await q1(`select sold_out, removed_at is null as vivo from items where id = $1::bigint`, [it2]), { sold_out: false, vivo: true }, '…y su plato ni se agotó ni se quitó');
+    const gx = await M.grupoGuardar(B, 'new', { es: 'Con ajeno', en: 'With other', req: false, max: 1, o: [{ es: 'A', en: 'A', p: 0, on: true }], use: [it2] });
+    ok(gx.ok, 'un grupo mío que dice usarlo el plato de otro negocio se guarda');
+    igual((await q1(`select group_ids from items where id = $1::bigint`, [it2])).group_ids, [], '…pero el plato de la otra persona no lo estrena');
+    const xs = (await M.categoriaGuardar(B, 'new', { name: 'Con platos', en: 'With items', avail: 'siempre', av: null, visible: true })).id;
+    await M.platoGuardar(B, 'new', { ...base, name: 'Para mover', sec: xs });
+    noOk(await M.categoriaQuitar(B, xs, sec2), 'quitar una categoría pasando sus platos a la de OTRO negocio');
+    igual(await q1(`select removed_at is null as vivo from item_sections where id = $1::bigint`, [xs]), { vivo: true }, '…y la categoría sigue');
+    igual(await n1(`select count(*)::int as n from items where business_id = $1 and section_id = $2::bigint`, [B2, sec2]), 1, '…y la otra persona no recibió ningún plato (solo el suyo)');
+    // Lo que solo rechaza el código real: sesión cerrada, acceso apagado por To'Latino, cuenta suspendida.
+    const q2 = await P.persona('Cerrada'), q3 = await P.persona('Apagada'), q4 = await P.persona('Suspendida');
+    await P.equipoCon(B, q2, ['cat']); const mq3 = await P.equipoCon(B, q3, ['cat']); await P.equipoCon(B, q4, ['cat']);
+    await P.sesion(q2); ok((await M.platoAgotar(B, p4.id, true, 'hoy')).ok, 'con «Lo que vendes» y sesión vigente pasa');
+    await db.query(`update sessions set signed_out_at = now() where user_id = $1`, [q2]);
+    noOk(await M.platoAgotar(B, p4.id, false, 'hoy'), 'la sesión que se cerró («Salir») ya no pasa');
+    await P.sesion(q3); await db.query(`update business_members set panel_off_at = now(), panel_off_by = user_id, panel_off_reason = 'prueba sql9b' where id = $1::uuid`, [mq3]);
+    noOk(await M.platoAgotar(B, p4.id, false, 'hoy'), 'el miembro con el acceso apagado por To’Latino (panel_off_at) no pasa');
+    await P.sesion(q4); await db.query(`update users set status = 'suspended', status_until = now() + interval '1 day' where id = $1`, [q4]);
+    noOk(await M.platoAgotar(B, p4.id, false, 'hoy'), 'la cuenta suspendida no pasa');
+    igual((await q1(`select sold_out from items where id = $1::bigint`, [p4.id])).sold_out, true, '…y el plato sigue como lo dejó la única que sí pasó');
+
   } catch (e) { fallas++; console.log(`  ✗ la prueba se cayó: ${e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e}`); }
   finally { await P.cerrarSesiones(); }
   console.log(`\n${checks} comprobaciones, ${fallas} fallas`);

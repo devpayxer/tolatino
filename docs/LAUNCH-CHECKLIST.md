@@ -2665,17 +2665,17 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       del dinero en la lista (salvo `cliente()`; `rentas.ts` entra con su encargo), el total exactamente en su tope (523: se baja, nunca se sube) y las siete
       `sqldin9b-…` cargando el archivo real que cubren; `alreves9usql` 20/20 (5 casos nuevos). `pruebas/reparto.json` regenerado sin rebalancear (asigna las
       siete; ninguna otra cambió de parte). **La parte del dinero queda hecha.** Sigue abierta: la del Super Admin (232) y la regresión de una sola corrida.
-      _hecho en parte (30 nov, Sonnet):_ el panel del negocio, **54 → 0**: `acciones-menu.ts` 26, `acciones.ts` 16, `acciones-servicios.ts` 6 y `acciones-equipo.ts` 6.
-      Dos e2e nuevas de Node, `sqlpanel9b-menu` (120 ✓) y `sqlpanel9b-panel` (117 ✓), verdes dos veces seguidas, sin servidor: cargan las acciones REALES por
+      _hecho en parte (30 nov, Sonnet):_ el panel del negocio, **54 → 0**: `acciones-menu.ts` 26, `acciones.ts` 16, `acciones-servicios.ts` 6 y `acciones-equipo.ts` 6 (más 2 del Super Admin con el mismo texto: `acciones-colas.ts` y `acciones-negocios.ts`, el recuento de `photo_count`; la medida cuenta por texto).
+      Dos e2e nuevas de Node, `sqlpanel9b-menu` (133 ✓) y `sqlpanel9b-panel` (140 ✓), verdes dos veces seguidas, sin servidor: cargan las acciones REALES por
       `pruebas/lib/panel-acciones.cjs` (`cargarApp`), con la sesión y los permisos de verdad (`entrar()` → `mismoOrigen()` → `accesoPanel()` → `yo()` sobre una fila
       de `sessions`; solo `next/headers` y los avisos son de mentira) y comprueban el efecto en la base, más el rechazo sin sesión, desde otro sitio, con otra parte
-      del panel o con el id de otro negocio. **SQL roto: ninguno** (todo corrió bien a la primera; con una columna rota a propósito en `categoriaQuitar` y en
+      del panel o con el id de otro negocio (fila ajena que no cambia), con solo «Tu página», con la sesión cerrada, con `panel_off_at` o con la cuenta suspendida. **SQL roto: ninguno** (todo corrió bien a la primera; con una columna rota a propósito en `categoriaQuitar` y en
       `equipoMostrar`, las dos pruebas fallan). Código muerto: ninguno (las 54 se alcanzan). Medido con `PRUEBAS_ANOTAR_SQL` (solo estas dos corridas): las 54 salen
-      ejecutadas. `pruebas/consultas-no-ejecutadas.txt`: se quitaron esas 54 líneas y se ajustó el encabezado (5.255 de 5.724, 92 %; **469 sin ejecutar**; 232 del
-      Super Admin) sin la regresión entera, que no se corrió aquí; la próxima regeneración con la regresión entera (`consultas-medir.cjs` sumando corridas) lo
-      confirma. `TOPE_NO_EJECUTADAS` 523 → **469**. Guardián `consultasSinComprobar` ampliado: los cuatro archivos del panel no vuelven a la lista, el cargador
+      ejecutadas. `pruebas/consultas-no-ejecutadas.txt`: se quitaron esas 54 líneas y 2 del Super Admin con el mismo texto (colas 272, negocios 200) y se ajustó el encabezado **a mano** (5.257 de 5.724, 92 %; **467 sin ejecutar**; 230 del
+      Super Admin); los denominadores son de la medida del 28 nov (el código tiene hoy ~5.919 sitios con texto conocido: la próxima regeneración real puede subir por sitios nuevos ajenos a esto), sin la regresión entera, que no se corrió aquí; la próxima regeneración con la regresión entera (`consultas-medir.cjs` sumando corridas) lo
+      confirma. `TOPE_NO_EJECUTADAS` 523 → **467**. Guardián `consultasSinComprobar` ampliado: los cuatro archivos del panel no vuelven a la lista, el cargador
       carga las cuatro acciones reales sin doble de `panel.ts` ni de `cuenta.ts`, y las dos `sqlpanel9b-…` lo usan; `alreves9usql` +4 casos. `pruebas/reparto.json`
-      regenerado sin rebalancear (asigna las dos). Sigue abierta: el Super Admin (232), el resto (237) y la regresión de una sola corrida.
+      regenerado sin rebalancear (asigna las dos). Sigue abierta: el Super Admin (230), el resto (237) y la regresión de una sola corrida.
 - [x] **→ 9t** · **Cuando el cliente no contesta a «otra salida / otra hora», nadie se entera (visto por Opus el 28 nov al probar las consultas).** Viajes,
       Noche, Fiestas, clases y visitas de propiedades cancelan en silencio al vencer la propuesta; solo las citas avisan (`cita_alt_fin`). Revisar si cada
       uno debe avisar al cliente y al negocio (con su plantilla ES/EN) como las citas, o dejarlo escrito como regla.

@@ -22,10 +22,10 @@ const noOk = (r, m) => ok(r && r.ok === false && r.mensaje && r.mensaje.es && r.
   const P = panelAcciones(), A = P.acciones, S = P.servicios, E = P.equipo, q1 = P.q1, db = P.db;
   const n1 = async (s, v = []) => Number((await q1(s, v)).n);
   const filas = async (s, v = []) => (await db.query(s, v)).rows;
-  const hoy = async (b) => (await q1(`select (now() at time zone ci.timezone)::date as d from businesses x join cities ci on ci.id = x.city_id where x.id = $1`, [b])).d;
   const dia = async (b, mas) => (await q1(`select ((now() at time zone ci.timezone)::date + $2::int)::text as d from businesses x join cities ci on ci.id = x.city_id where x.id = $1`, [b, mas])).d;
+  let BS = null; const saludes = [];
   try {
-    const dueno = await P.persona('Duena');
+    const dueno = await P.persona('Duena'), otra = await P.persona('Otra');
     const N = await P.negocio('NEG-BELL', dueno), B = N.id;
     await P.sesion(dueno);
     const media = async (owner_kind, owner_id, url) => (await q1(`insert into media (owner_kind, owner_id, url, status) values ($1, $2, $3, 'visible') returning id::text`, [owner_kind, owner_id, url])).id;
@@ -63,7 +63,10 @@ const noOk = (r, m) => ok(r && r.ok === false && r.mensaje && r.mensaje.es && r.
     noOk(await A.feriadoMarcar(B, 'no_existe', fer.d, true), 'un feriado que no está en el calendario');
     const d1 = await dia(B, 3), d2 = await dia(B, 5);
     ok((await A.especialAgregar(B, { kind: 'vacation', desde: d1, hasta: d2, cerrado: true })).ok, 'agregar vacaciones');
-    ok((await A.especialAgregar(B, { kind: 'season', desde: await dia(B, 30), hasta: await dia(B, 90), cerrado: false })).ok, 'poner una temporada');
+    igual(await q1(`select closed, date_from::text as d, date_to::text as h, status from special_hours where business_id = $1 and kind = 'vacation'`, [B]), { closed: true, d: d1, h: d2, status: 'active' }, 'las vacaciones quedan cerradas, con sus fechas, activas');
+    const t1 = await dia(B, 30), t2 = await dia(B, 90);
+    ok((await A.especialAgregar(B, { kind: 'season', desde: t1, hasta: t2, cerrado: false })).ok, 'poner una temporada');
+    igual(await q1(`select closed, date_from::text as d, date_to::text as h from special_hours where business_id = $1 and kind = 'season' and status = 'active'`, [B]), { closed: false, d: t1, h: t2 }, 'la temporada es el rango en que SÍ abre');
     noOk(await A.especialAgregar(B, { kind: 'season', desde: await dia(B, 100), hasta: await dia(B, 120), cerrado: false }), 'una segunda temporada se rechaza («ya tienes una»)');
     igual(await n1(`select count(*)::int as n from special_hours where business_id = $1 and kind = 'season' and status = 'active'`, [B]), 1, 'solo hay una temporada');
     noOk(await A.especialAgregar(B, { kind: 'vacation', desde: await dia(B, -10), hasta: await dia(B, -8), cerrado: true }), 'unas vacaciones que ya pasaron');
@@ -97,7 +100,7 @@ const noOk = (r, m) => ok(r && r.ok === false && r.mensaje && r.mensaje.es && r.
     igual((await q1(`select decision from queue_items where queue = 'sello' and subject_id = $1 and decided_at is not null order by id desc limit 1`, [v[0].id])).decision, 'canceled', 'con la decisión «canceled»');
 
     console.log('   · Licencias');
-    const S9 = await P.negocio('NEG-SALUD', dueno), BS = S9.id;
+    const S9 = await P.negocio('NEG-SALUD', dueno); BS = S9.id; saludes.push(BS);
     ok((await A.licenciaAgregar(BS, 'md')).ok && (await A.licenciaAgregar(BS, 'pac')).ok, 'agregar dos licencias del catálogo (médico y asistente)');
     const lic = await filas(`select id::text, kind, status from licenses where business_id = $1 order by id`, [BS]);
     igual(lic.map((x) => `${x.kind}/${x.status}`), ['md/review', 'pac/review'], 'quedan en revisión');
@@ -115,6 +118,8 @@ const noOk = (r, m) => ok(r && r.ok === false && r.mensaje && r.mensaje.es && r.
     const svc = (o) => ({ name: 'Corte', en: 'Haircut', desc: '', descEn: '', sec: '', newSec: 'Cabello', price: 25, desde: false, dur: 30, buf: 0, foto: null, visible: true, extra: false, hacen: {}, opts: [], ...o });
     const s1 = await S.servicioGuardar(B, 'new', svc({})), s2 = await S.servicioGuardar(B, 'new', svc({ name: 'Barba', en: 'Beard', newSec: '', sec: '' }));
     ok(s1.ok && s1.id, 'crear un servicio con su categoría nueva');
+    const sv1 = await q1(`select name->>'es' as n, price_cents, duration_min, sell, module from items where id = $1::bigint`, [s1.id]);
+    igual(sv1, { n: 'Corte', price_cents: 2500, duration_min: 30, sell: true, module: 'svc' }, 'guarda nombre, precio ($25), duración (30 min) y que se ofrece');
     const secId = (await q1(`select section_id::text as s from items where id = $1::bigint`, [s1.id])).s;
     const s2b = await S.servicioGuardar(B, 'new', svc({ name: 'Barba', en: 'Beard', sec: secId, newSec: '' }));
     const s3 = await S.servicioGuardar(B, 'new', svc({ name: 'Tinte', en: 'Color', sec: secId, newSec: '', price: 60 }));
@@ -168,7 +173,7 @@ const noOk = (r, m) => ok(r && r.ok === false && r.mensaje && r.mensaje.es && r.
     ok(r2.ok, 'reenviar la invitación');
     const i1b = await q1(`select invite_code, invite_sends, invite_expires_at > now() + interval '6 days' as vence from business_members where id = $1::uuid`, [i1.id]);
     ok(i1b.invite_sends === 2 && i1b.invite_code !== i1.invite_code && i1b.vence === true, 'un código nuevo, 2 envíos y otros 7 días de vigencia');
-    ok(P.avisos.some((a) => a[0] === 't' && a[2] === 'equipo_invitado'), 'el SMS salió por el único camino (el aviso a ese teléfono)');
+    ok(await n1(`select count(*)::int as n from phone_messages where tpl = 'equipo_invitado' and created_at > now() - interval '5 minutes'`) >= 1 || await n1(`select count(*)::int as n from notifications where tpl = 'equipo_invitado' and created_at > now() - interval '5 minutes'`) >= 1, 'el SMS de la invitación salió por el único camino de los avisos (queda su mensaje en la base)');
     for (let i = 0; i < 3; i++) await E.equipoReenviar(B, i1.id);
     noOk(await E.equipoReenviar(B, i1.id), 'al quinto envío ya no se reenvía más');
     igual((await q1(`select invite_sends from business_members where id = $1::uuid`, [i1.id])).invite_sends, 5, 'se quedó en 5');
@@ -178,7 +183,7 @@ const noOk = (r, m) => ok(r && r.ok === false && r.mensaje && r.mensaje.es && r.
     const mPide = (await q1(`insert into business_members (business_id, user_id, kind, display_name, status) values ($1, $2, 'staff', 'Pide unirse', 'requested') returning id::text`, [B, pide])).id;
     ok((await E.equipoResponder(B, mPide, false)).ok, 'no aceptar a quien pide unirse');
     igual(await q1(`select status, removed_reason from business_members where id = $1::uuid`, [mPide]), { status: 'removed', removed_reason: 'declined' }, 'queda «removed» con el motivo «declined»');
-    ok(P.avisos.some((a) => a[0] === 'u' && a[1] === pide && a[2] === 'equipo_unirse_no'), 'la persona se entera de que no la aceptaron');
+    igual(await n1(`select count(*)::int as n from notifications where user_id = $1 and tpl = 'equipo_unirse_no'`, [pide]), 1, 'la persona se entera de que no la aceptaron (su aviso queda en la base)');
     noOk(await E.equipoResponder(B, mPide, false), 'responder otra vez a la misma solicitud');
     // Mostrar / ocultar en la página
     ok((await E.equipoMostrar(B, mSilla, false)).ok, 'ocultar a alguien en la página');
@@ -213,6 +218,58 @@ const noOk = (r, m) => ok(r && r.ok === false && r.mensaje && r.mensaje.es && r.
     await P.sesion(soloOrd);
     noOk(await S.citasModulo(B, true), 'con acceso solo a «Pedidos» no se cambian los servicios');
     noOk(await E.equipoQuitar(B, mSilla), '…ni el equipo');
+    // Lo de OTRA persona, pedido con MI negocio (ids ajenos): no se toca nada ajeno.
+    console.log('   · Ids de otro negocio y partes del panel que no tocan');
+    const O = await P.negocio('NEG-BELL', otra), B2 = O.id, OS = await P.negocio('NEG-SALUD', otra); saludes.push(OS.id);
+    await P.sesion(otra);
+    await A.licenciaAgregar(OS.id, 'md');
+    await P.sesion(dueno);
+    const licB2 = (await q1(`select id::text from licenses where business_id = $1`, [OS.id])).id;
+    const fotoB2 = await media('business', B2, `/medios/n/sql9b-b2-${B2}.jpg`);
+    const itemB2 = (await q1(`insert into items (business_id, module, name, price_cents) values ($1, 'svc', '{"es":"Ajeno","en":"Other"}', 1000) returning id::text`, [B2])).id;
+    const diaB2 = (await q1(`insert into special_hours (business_id, kind, date_from, date_to, closed) values ($1, 'own', current_date + 300, current_date + 300, true) returning id::text`, [B2])).id;
+    const f3 = await media('user', dueno, `/medios/n/sql9b-c-${B}.jpg`);
+    ok((await A.fotosAgregar(B, [f3])).ok, 'una segunda foto propia (para que quitar una no choque con «al menos una»)');
+    noOk(await A.fotoQuitar(B, fotoB2), 'quitar la foto de otro negocio con mi negocio: «no existe»');
+    igual((await q1(`select status from media where id = $1::uuid`, [fotoB2])).status, 'visible', '…y su foto sigue visible');
+    await S.servicioQuitar(B, itemB2); await S.servicioVisible(B, itemB2, false);
+    igual(await q1(`select removed_at is null as vivo, sell from items where id = $1::bigint`, [itemB2]), { vivo: true, sell: true }, 'quitar u ocultar el servicio de otro negocio no lo cambia');
+    noOk(await E.equipoMostrar(B, O.miembro, false), 'ocultar a alguien del equipo de otro negocio');
+    igual((await q1(`select show_on_page, status from business_members where id = $1::uuid`, [O.miembro])), { show_on_page: true, status: 'active' }, '…y esa persona sigue igual');
+    noOk(await E.equipoQuitar(B, O.miembro), 'quitar a alguien de otro negocio');
+    noOk(await A.licenciaQuitar(BS, licB2), 'quitar la licencia de otro negocio con mi negocio');
+    igual((await q1(`select status from licenses where id = $1::bigint`, [licB2])).status, 'review', '…y su licencia sigue en revisión');
+    noOk(await A.especialQuitar(B, diaB2), 'quitar el día especial de otro negocio');
+    igual((await q1(`select status from special_hours where id = $1::bigint`, [diaB2])).status, 'active', '…y ese día sigue activo');
+    // Alguien del equipo con SOLO «Tu página» (page): no pide el sello (parte «set») ni toca licencias (parte «cat»).
+    const soloPage = await P.persona('Solo pagina');
+    await P.equipoCon(B, soloPage, ['page']);
+    await P.equipoCon(BS, soloPage, ['page']);
+    await P.sesion(soloPage);
+    noOk(await A.selloPedir(B), 'con solo «Tu página» no se pide el sello');
+    igual(await n1(`select count(*)::int as n from verification_requests where business_id = $1 and status = 'review'`, [B]), 0, '…y no se abrió ninguna solicitud');
+    const licBS = (await q1(`select id::text from licenses where business_id = $1 and status = 'review'`, [BS])).id;
+    noOk(await A.licenciaQuitar(BS, licBS), 'con solo «Tu página» no se quitan licencias');
+    igual((await q1(`select status from licenses where id = $1::bigint`, [licBS])).status, 'review', '…y la licencia sigue');
+    // Lo que solo rechaza el código real: sesión cerrada, acceso apagado por To'Latino, cuenta suspendida.
+    const p1 = await P.persona('Sesion cerrada');
+    await P.equipoCon(B, p1, ['all']);
+    await P.sesion(p1);
+    ok((await A.cerrarPorHoy(B, true)).ok, 'alguien del equipo con todo el panel cierra por hoy');
+    await A.cerrarPorHoy(B, false);
+    await db.query(`update sessions set signed_out_at = now() where user_id = $1`, [p1]);
+    noOk(await A.cerrarPorHoy(B, true), 'la sesión que se cerró («Salir») ya no pasa');
+    const p2 = await P.persona('Acceso apagado');
+    const m2 = await P.equipoCon(B, p2, ['all']);
+    await P.sesion(p2);
+    await db.query(`update business_members set panel_off_at = now(), panel_off_by = user_id, panel_off_reason = 'prueba sql9b' where id = $1::uuid`, [m2]);
+    noOk(await A.cerrarPorHoy(B, true), 'el miembro con el acceso al panel apagado por To’Latino (panel_off_at) no pasa');
+    const p3 = await P.persona('Suspendida');
+    await P.equipoCon(B, p3, ['all']);
+    await P.sesion(p3);
+    await db.query(`update users set status = 'suspended', status_until = now() + interval '1 day' where id = $1`, [p3]);
+    noOk(await A.cerrarPorHoy(B, true), 'la cuenta suspendida no pasa');
+    igual((await q1(`select closed_on from businesses where id = $1`, [B])).closed_on, null, '…y el negocio no cerró por hoy en ninguno de los tres intentos');
     await P.sesion(dueno);
     P.otroOrigen(true);
     noOk(await S.citasModulo(B, true), 'una petición de otro sitio no pasa');
@@ -220,7 +277,14 @@ const noOk = (r, m) => ok(r && r.ok === false && r.mensaje && r.mensaje.es && r.
     ok((await q1(`select 'citas' = any(modules_on) as c from businesses where id = $1`, [B])).c === false, '…y las citas siguen apagadas');
     igual(await n1(`select count(*)::int as n from items where id = $1::bigint and removed_at is null`, [s3.id]), 1, 'el servicio del intruso-intento sigue ahí');
   } catch (e) { fallas++; console.log(`  ✗ la prueba se cayó: ${e && e.stack ? e.stack.split('\n').slice(0, 5).join(' | ') : e}`); }
-  finally { await P.cerrarSesiones(); }
+  finally {
+    // Lo que deja esta corrida abierto: la licencia que queda en revisión se retira y su caso en la cola «lic» se decide (como al quitarla), y las sesiones se cierran.
+    if (saludes.length) {
+      await db.query(`update queue_items set status = 'decided', decision = 'withdrawn', reason = 'prueba sql9b', decided_at = now() where queue = 'lic' and status = 'open' and business_id = any($1::text[])`, [saludes]).catch(() => undefined);
+      await db.query(`update licenses set status = 'withdrawn', updated_at = now() where business_id = any($1::text[]) and status <> 'withdrawn'`, [saludes]).catch(() => undefined);
+    }
+    await P.cerrarSesiones();
+  }
   console.log(`\n${checks} comprobaciones, ${fallas} fallas`);
   process.exit(fallas ? 1 : 0);
 })();
