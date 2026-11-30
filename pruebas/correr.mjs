@@ -161,14 +161,15 @@ if (sel.some((t) => t.carril === "e2e")) {
   catch { console.error(`✗ nadie responde en ${BASE}. Primero: bash pruebas/servir/base.sh && bash pruebas/servir/servir.sh (o --servir)`); process.exit(2); }
 }
 
-/* 9b-3 · Entre una prueba y la siguiente, las ventanas de UN MINUTO que dejó la anterior se cierran: la espera de 30 s entre códigos de un
-   teléfono (otp_codes de hace menos de un minuto), los topes compartidos (rate_counters) y las búsquedas de la puerta por minuto. Cada prueba es
+/* 9b-3 · Entre una prueba y la siguiente, las ventanas que dejó la anterior se cierran: los códigos de entrar de la ÚLTIMA HORA (otp_codes: la espera
+   de 30 s entre códigos de un teléfono y los topes por hora, 5 por teléfono y 20 por IP; 30 nov: en el CI todas las entradas salen de la misma IP y,
+   con solo el último minuto, la parte 3/8 de main 46363417182 llegó a 20 en la hora y din9v3 y expeq9t recibieron «Demasiados intentos» dos veces), los topes compartidos (rate_counters) y las búsquedas de la puerta por minuto. Cada prueba es
    otra sesión: en la «barajada» de 9b-2 una prueba que entraba como el admin justo después de otra recibía «Espera unos segundos» (admin1i).
    No toca nada más (los datos de cada prueba siguen siendo suyos). Guardián pruebasIndependientes. */
 const DB = process.env.PRUEBAS_DB_CONT || "tlprueba-db-1";
 function cerrarVentanas() {
   try {
-    execSync(`docker exec -i ${DB} psql -U tolatino -d tolatino -qAt`, { input: "delete from otp_codes where created_at > now() - interval '1 minute';\ndelete from rate_counters;\ndelete from door_searches where at > now() - interval '1 minute';\n", stdio: ["pipe", "ignore", "ignore"], timeout: 20_000 });
+    execSync(`docker exec -i ${DB} psql -U tolatino -d tolatino -qAt`, { input: "delete from otp_codes where created_at > now() - interval '1 hour';\ndelete from rate_counters;\ndelete from door_searches where at > now() - interval '1 minute';\n", stdio: ["pipe", "ignore", "ignore"], timeout: 20_000 });
   } catch { /* sin base local (solo al revés): nada que cerrar */ }
 }
 

@@ -30,6 +30,12 @@ function avisarSiLlena(ocupados, escribir = (t) => console.warn(t)) {
 }
 const reiniciarAviso = () => { revisado = false; }; // solo para la prueba al revés
 const yaRevisado = () => revisado;
+// 30 nov · Lo que ya se entregó en ESTE proceso (y puede no estar todavía en users): ningún asignador lo vuelve a dar. fusion9b toma 50 de golpe y los
+// usa poco a poco; el telLibre de negocio-nuevo.cjs elegía al azar uno libre EN LA BASE que podía ser de esa pila → «users_phone_key» (main
+// 46363417182, al revés 1/6). Todos los asignadores lo miran (entregados) y anotan lo que dan (entregar). Guardián telefonoPruebaAvisaLlena.
+const entregados = new Set();
+const entregar = (t) => { entregados.add(String(t).replace(/^\+1/, '')); return t; };
+const yaEntregado = (t) => entregados.has(String(t).replace(/^\+1/, ''));
 // Los libres desde el punto k (con vuelta al principio), hasta `limite`: una sola consulta. prefijo = los dígitos fijos; el resto (largo 10) se recorre.
 function sqlLibres(prefijo, k, limite = VENTANA) {
   if (!/^\d{1,9}$/.test(prefijo)) throw new Error('prefijo de teléfono no válido: ' + prefijo);
@@ -60,9 +66,9 @@ function telefonoLibre(prefijo, desde = null) {
 function libresDesde(prefijo, k, cuantos) {
   const n = 10 ** (10 - prefijo.length), out = [];
   for (let w = 0; w < n && out.length < cuantos; w += VENTANA) {
-    for (const x of psql(sqlLibres(prefijo, (k + w) % n, VENTANA)).split(',')) { if (x && !esFijo(prefijo + x) && !out.includes(prefijo + x)) out.push(prefijo + x); }
+    for (const x of psql(sqlLibres(prefijo, (k + w) % n, VENTANA)).split(',')) { if (x && !esFijo(prefijo + x) && !yaEntregado(prefijo + x) && !out.includes(prefijo + x)) out.push(prefijo + x); }
   }
-  return out.slice(0, cuantos);
+  return out.slice(0, cuantos).map(entregar);
 }
 // Varios de una vez (una consulta, no una por teléfono: fusion9b arma ~50 cuentas por corrida): hasta `cuantos` distintos, libres a esta hora, desde uno al azar.
 function telefonosLibres(prefijo, cuantos, desde = null) {
@@ -78,8 +84,8 @@ async function telNuevo(q1) {
   if (!revisado) avisarSiLlena(Number(await uno(SQL_OCUPADOS)));
   const k = Math.floor(Math.random() * TOTAL);
   for (let w = 0; w < TOTAL; w += VENTANA) {
-    for (const x of String((await uno(sqlLibres(PREFIJO, (k + w) % TOTAL, VENTANA))) ?? '').split(',')) { if (x && !esFijo(PREFIJO + x)) return '+1' + PREFIJO + x; }
+    for (const x of String((await uno(sqlLibres(PREFIJO, (k + w) % TOTAL, VENTANA))) ?? '').split(',')) { if (x && !esFijo(PREFIJO + x) && !yaEntregado(PREFIJO + x)) return entregar('+1' + PREFIJO + x); }
   }
   throw new Error(mensajeSinLibres(Number(await uno(SQL_OCUPADOS).catch(() => undefined))));
 }
-module.exports = { telefonoLibre, telefonosLibres, telNuevo, avisarSiLlena, yaRevisado, reiniciarAviso, ordenRecrear, mensajeSinLibres, TOTAL, UMBRAL };
+module.exports = { telefonoLibre, telefonosLibres, telNuevo, entregar, yaEntregado, avisarSiLlena, yaRevisado, reiniciarAviso, ordenRecrear, mensajeSinLibres, TOTAL, UMBRAL };

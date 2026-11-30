@@ -38,7 +38,7 @@ const telLibre = (pre = '570555') => {
   if (pre === '570555' && !TL.yaRevisado()) TL.avisarSiLlena(Number(sql(`select count(*) from users where phone like '+1570555____'`)));
   for (let i = 0; i < 200; i++) {
     const t = pre + String(Math.floor(Math.random() * 10000)).padStart(4, '0');
-    if (!esFijo(t) && sql(`select count(*) from users where phone = '+1${t}'`) === '0' && sql(`select count(*) from businesses where id like 'barberia-${t.slice(-4)}%'`) === '0') return t;
+    if (!esFijo(t) && !TL.yaEntregado(t) && sql(`select count(*) from users where phone = '+1${t}'`) === '0' && sql(`select count(*) from businesses where id like 'barberia-${t.slice(-4)}%'`) === '0') return TL.entregar(t);
   }
   throw new Error(TL.mensajeSinLibres(Number(sql(`select count(*) from users where phone like '+1570555____'`))));
 };

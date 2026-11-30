@@ -24,6 +24,12 @@ const casos = [
   [L, "  if (prefijo === PREFIJO) avisarSiLlena(Number(psql(SQL_OCUPADOS)));\n  const out =", '  const out =', false],
   [L, "  if (!revisado) avisarSiLlena(Number(await uno(SQL_OCUPADOS)));\n", '', false],
   [NN, "TL.avisarSiLlena(Number(sql(`select count(*) from users where phone like '+1570555____'`)));", '', false],
+  // 30 nov · dos asignadores del mismo proceso no dan el mismo número (fusion9b: «users_phone_key», main 46363417182)
+  [L, " && !yaEntregado(prefijo + x) && !out.includes(prefijo + x)", " && !out.includes(prefijo + x)", false],
+  [L, "return out.slice(0, cuantos).map(entregar);", "return out.slice(0, cuantos);", false],
+  [L, " && !yaEntregado(PREFIJO + x)) return entregar('+1' + PREFIJO + x);", ") return '+1' + PREFIJO + x;", false],
+  [NN, " && !TL.yaEntregado(t) && ", " && ", false],
+  [NN, "return TL.entregar(t);", "return t;", false],
   // una prueba que vuelve a armar su propio generador (sin aviso ni orden)
   [D4, "const telNuevo = () => require('../lib/telefono-libre.cjs').telNuevo(q1);", INLINE, false],
 ];

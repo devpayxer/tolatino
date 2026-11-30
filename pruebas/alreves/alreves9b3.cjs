@@ -59,7 +59,7 @@ const casos = [
   ['salidaComoLaPagina', 'pruebas/e2e/tra4w.cjs', "and i.removed_at is null and i.svc_kind = 'asiento'", "and i.svc_kind = 'asiento'"],
   // pruebasIndependientes: el corredor deja de cerrar las ventanas de un minuto entre pruebas, o deja de cerrar la espera entre códigos
   ['pruebasIndependientes', 'pruebas/correr.mjs', '  if (t.carril === "e2e") cerrarVentanas();\n', ''],
-  ['pruebasIndependientes', 'pruebas/correr.mjs', "delete from otp_codes where created_at > now() - interval '1 minute';\\n", ''],
+  ['pruebasIndependientes', 'pruebas/correr.mjs', "delete from otp_codes where created_at > now() - interval '1 hour';\\n", ''],
   // esperaQueEspera: cit3c vuelve a esperar «en atención», que el botón «Llegó · en atención» ya cumple
   ['esperaQueEspera', 'pruebas/e2e/cit3c.cjs', "await hasta(() => op(T.numero, 'status_detail') === 'live', 'llegó: en atención (en la base)');", "await d.getByText(/en atención/).first().waitFor();"],
   // tarjetaPropia: fie4v deja de guardarle su tarjeta a Marisol y comprueba el depósito retenido igual
@@ -114,7 +114,7 @@ const casos = [
   // telefonoAlAzarRespetaFijos: telLibre vuelve a sacar al azar un número sin saltar los que otra prueba usa por su número (Rita de sis9j)
   // smsFueraDeSilencio: pan9n2 vuelve a esperar el SMS de la invitación sin apagar las horas de silencio
   ['smsFueraDeSilencio', 'pruebas/e2e/pan9n2.cjs', "'{\"quiet\": false}'::jsonb where phone = '+1${INV}'", "'{}'::jsonb where phone = '+1${INV}'"],
-  ['telefonoAlAzarRespetaFijos', 'pruebas/lib/negocio-nuevo.cjs', "    if (!esFijo(t) && sql(", "    if (sql("],
+  ['telefonoAlAzarRespetaFijos', 'pruebas/lib/negocio-nuevo.cjs', "    if (!esFijo(t) && !TL.yaEntregado(t) && sql(", "    if (!TL.yaEntregado(t) && sql("],
   // textoQueExiste: una prueba busca en la pantalla un texto que ya no está en ningún lado (lo que le pasó a sis9j con 9o)
   ['textoQueExiste', 'pruebas/e2e/sis9j.cjs', "await contiene(a, 'DESPLIEGUES Y VUELTAS ATRÁS')", "await contiene(a, 'Llegan cuando se encienda producción')"],
 ];

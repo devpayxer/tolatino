@@ -4580,6 +4580,12 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       confirmar); solo el cliente que confirma en ese mismo instante deja `offsession_unapplied` para el equipo, como antes. Guardianes
       `tresDSecureEnTodos` (bloque 0245) y `cobroFueraAnotadoAntes`; al revés `alreves9n4`, `alrevesDineroDiceLoQuePaso`, `alreves9tdinero`; din9t4 (9),
       con dos transacciones en los dos sentidos.
+- [x] **→ 9b** · **main en rojo por estado compartido entre pruebas (30 nov, corrida 46363417182 de 6cbbc1c):** (1) parte 3/8: din9v3 y expeq9t
+      recibieron «Demasiados intentos» dos veces: el corredor cerraba entre pruebas solo los códigos de entrar del último MINUTO, y el tope por IP (20 por
+      hora) se llenaba a lo largo de la parte (en el CI todas las entradas salen de la misma IP); (2) al revés 1/6: fusion9b chocó con `users_phone_key`:
+      toma 50 teléfonos libres de golpe y el `telLibre` de negocio-nuevo.cjs podía dar uno de esa pila. _hecho (30 nov, Fable):_ `cerrarVentanas` borra los
+      códigos de la última HORA (guardián `pruebasIndependientes`, al revés alreves9b3); todos los asignadores de teléfonos de un proceso comparten lo ya
+      entregado (`entregar`/`yaEntregado` en telefono-libre.cjs; guardián `telefonoPruebaAvisaLlena`, al revés alreves9btel 27 casos, 5 nuevos).
 - [ ] **→ 9b** · **Fotos: la lectura por contenido de `bloqueo` sin tope (30 nov, última revisión de Fable de 80731e7; sube sin esto):** la CTE
       materializada por `sha256` (`fotos-revision-copia.ts:76-78`) lee todos los veredictos publicar/rechazar/ocultar de ese contenido; uno aprobado que
       suben muchas cuentas deja un `publicar` de la capa 1 por subida (20 000 filas = 8,3 ms; 1 M ≈ 0,4 s dentro de la transacción de restaurar). Solo

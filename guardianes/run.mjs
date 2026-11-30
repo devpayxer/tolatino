@@ -10239,7 +10239,7 @@ const guardianes = {
     if (!existsSync(C)) return falla(G, C, 0, "falta el corredor de las pruebas");
     const t = sinComent(C), f = cuerpoFn(t, "cerrarVentanas");
     if (!/if \(t\.carril === "e2e"\) cerrarVentanas\(\);/.test(t)) falla(G, C, 0, "cada prueba de punta a punta empieza con cerrarVentanas()");
-    for (const x of ["delete from otp_codes where created_at > now\\(\\) - interval '1 minute'", "delete from rate_counters", "delete from door_searches"]) if (!new RegExp(x).test(f)) falla(G, C, 0, `cerrarVentanas() no cierra «${x.replace(/\\/g, "")}»`);
+    for (const x of ["delete from otp_codes where created_at > now\\(\\) - interval '1 hour'", "delete from rate_counters", "delete from door_searches"]) if (!new RegExp(x).test(f)) falla(G, C, 0, `cerrarVentanas() no cierra «${x.replace(/\\/g, "")}»`);
   },
 
   /* 9b-3 · Esperar lo que el clic HACE, no un texto que ya estaba: cit3c tocaba «Llegó · en atención» y esperaba /en atención/, que el botón
@@ -17784,6 +17784,11 @@ const guardianes = {
     if (!/if \(!revisado\) avisarSiLlena\(/.test(t)) falla(G, L, 0, "telNuevo avisa al pasar del 90 %");
     if (!/throw new Error\(mensajeSinLibres\(/.test(t)) falla(G, L, 0, "el error final de «no queda un teléfono libre» sale de mensajeSinLibres (con la orden)");
     if (existsSync(NN) && !/^[^/\n]*TL\.avisarSiLlena\(/m.test(readFileSync(NN, "utf8"))) falla(G, NN, 0, "telLibre avisa al pasar del 90 % (avisarSiLlena de telefono-libre.cjs)");
+    // 30 nov (main 46363417182, al revés 1/6: «users_phone_key» en fusion9b) · Dos asignadores del mismo proceso no dan el mismo número: fusion9b toma 50
+    // libres de golpe y los usa poco a poco; telLibre elegía uno libre EN LA BASE que podía ser de esa pila. Todos miran lo ya entregado y anotan lo que dan.
+    if (!/const entregados = new Set\(\);/.test(t) || !/!yaEntregado\(prefijo \+ x\)/.test(t) || !/return out\.slice\(0, cuantos\)\.map\(entregar\);/.test(t)) falla(G, L, 0, "libresDesde (telefonoLibre y telefonosLibres) salta lo ya entregado en este proceso (yaEntregado) y anota lo que da (entregar): si no, dos asignadores dan el mismo número");
+    if (!/!yaEntregado\(PREFIJO \+ x\)\) return entregar\('\+1' \+ PREFIJO \+ x\);/.test(t)) falla(G, L, 0, "telNuevo salta lo ya entregado en este proceso y anota lo que da (entregar)");
+    if (existsSync(NN)) { const nn = readFileSync(NN, "utf8"); if (!/!TL\.yaEntregado\(t\)/.test(nn) || !/return TL\.entregar\(t\);/.test(nn)) falla(G, NN, 0, "telLibre salta lo ya entregado por los otros asignadores de este proceso (TL.yaEntregado) y anota lo que da (TL.entregar)"); }
     for (const f of archivos.filter((x) => /^pruebas\/(e2e|lib)\/[^/]+\.(cjs|mjs)$/.test(x) && x !== L)) {
       const s = sinComent(f);
       if (/new Error\(\s*[`'"]no queda un teléfono/.test(s)) falla(G, f, 0, "lanza su propio «no queda un teléfono libre»: pide el número a telefono-libre.cjs (telNuevo(q1) o telefonoLibre), que avisa al pasar del 90 % y dice cómo recrear la base");
