@@ -15065,7 +15065,8 @@ const guardianes = {
       ["apps/web/lib/compa/acciones.ts", "confirmar", "yo.id !== q.userId", "la sesión del panel es la de quien pidió la acción a El Compa (un vecino o un negocio, no el equipo)"],
       ["apps/web/lib/crecimiento/campanas.ts", "aprobarCampana", "x.by === s.id", "cuatro ojos: quien creó la campaña no la aprueba"], ["apps/web/lib/pedir.ts", "armar", "s.id === i.sec", "s es una sección del menú"],
       ["apps/web/lib/repartidor-admin.ts", "levantarSancion", "x.by === s.id", "cuatro ojos: quien baneó no levanta el baneo"], ["apps/web/lib/servicios.ts", "serviciosPanel", "h.item === s.id", "s es un servicio"],
-      ["apps/web/lib/soporte-equipo.ts", "tomar", "k.assigned_staff_id === s.id", "«ya es tuyo»: la asignación del caso"], ["apps/web/lib/trans-publico.ts", "transPublico", "x.item === s.id", "s es una salida del transporte"],
+      ["apps/web/lib/soporte-equipo.ts", "tomar", "k.assigned_staff_id === s.id", "«ya es tuyo»: la asignación del caso"],
+      ["apps/web/lib/soporte-equipo.ts", "soltar", "k.assigned_staff_id !== s.id", "«Soltar» (30 nov, «Fusión 0260: lo que queda», (2)): solo lo asignado a ESTA cuenta del equipo (la asignación del caso, no una persona)"], ["apps/web/lib/trans-publico.ts", "transPublico", "x.item === s.id", "s es una salida del transporte"],
       ["apps/web/lib/viajes.ts", "bookingViaje", "r.item === s.id", "s es una salida del viaje"], ["apps/web/lib/viajes.ts", "reservarViaje", "r.item === s.id", "s es una salida del viaje"],
     ];
     const QUIEN = String.raw`(?:s|s0|yo|staff|equipo|me)\.id\b|\bstaffId\b|\bstaff_id\b|\byoId\b|\bmiId\b`;
@@ -15213,6 +15214,14 @@ const guardianes = {
          agregarMiembro no cambia el rol de su propia persona y cambiarPermiso no toca los permisos de su propio rol (salvo el Admin).
      (6) La pantalla: Negocio 360° sin permisos y con el candado; Colas sin decidir ni «Tomar» en lo suyo y con su candado; Contenido, Hoy, Transacciones,
          Soporte y las alertas del dinero sin las acciones sobre lo suyo.
+     (30 nov · «Fusión 0260: lo que queda», (2); la DECISIÓN TOMADA de REVISION «Soporte de lo tuyo») Soporte sin dinero: cada acción sobre un caso (tomar,
+         responder, la nota, resolver, pasar, unir, reabrir, ligar, ocultar un mensaje) lo abre con abrirAjeno (su persona: quien lo abrió o la clienta de la
+         operación ligada; un negocio suyo: el del panel, el de la operación o el de la ayuda; PARTES_SOP en un solo lugar) antes de escribir; ligar mira
+         también lo que se liga; «Tomar el siguiente caso» lo salta; «Soltar» (soltar) es lo único que se hace con lo suyo. La lista y la ficha lo dicen.
+     (2 dic · revisión de Fable de 326c626, S1-S3) «Resolver y devolver» también con las partes enteras (después de sus dos reglas del dinero); caso_partes
+         (0265) con la rama 'support_case' de las mismas partes (Colas, «Tomar», «Asignar a…», equipoDeCola); «Sugerir respuesta con El Compa» con la regla.
+     (2 dic · revisión de Fable de b2b309d, T1-T2) La ficha de Colas no ofrece «Sugerir respuesta con El Compa» en lo suyo; en «Resolver y devolver», las dos
+         reglas del dinero (con sus textos) van ANTES de las del caso entero.
      (7) La prueba de punta a punta (equipo9b2) comprueba cada sitio y su control.
      Revisión de Fable de 0260: sus_negocios en un solo lugar (también la invitada o que pidió entrar, con su cuenta y algo del panel); caso_partes con
      el negocio de lo apelado y la conversación de una foto de un mensaje, y CERRADO con lo que no conoce («desconocido»: una rama por cada subject_kind
@@ -15244,7 +15253,9 @@ const guardianes = {
       ["q.business_id", /if q\.business_id is not null then negocios := negocios \|\| q\.business_id; end if;/],
       ["appeal (el negocio de lo apelado)", /negocios := negocios \|\| case x\.target_kind when 'evt_org' then x\.target_id when 'event' then \(select e\.business_id from events e/],
       ["media de un mensaje (su conversación)", /if x\.owner_kind = 'chat' then select t\.user_id, t\.business_id into y from chat_messages m join chat_threads t on t\.id = m\.thread_id where m\.media_id = x\.id/],
-      ["lo que no conoce (falla cerrado)", /else desconocido := true;/]])
+      ["lo que no conoce (falla cerrado)", /else desconocido := true;/],
+      // (2 dic · S2, 0265) El caso de Soporte con las mismas partes que lib/soporte-equipo.ts › PARTES_SOP.
+      ["support_case (las partes de Soporte)", /when 'support_case' then select k\.user_id, o\.user_id as cliente, k\.business_id, o\.business_id as negocio_op, h\.business_id as negocio_ayuda into x from support_cases k left join operations o on o\.id = k\.operation_id left join help_requests h on h\.id = k\.help_request_id where k\.id = entero_o_nulo\(q\.subject_id\); cuentas := cuentas \|\| x\.user_id \|\| x\.cliente; negocios := negocios \|\| x\.business_id \|\| x\.negocio_op \|\| x\.negocio_ayuda;/]])
       if (!re.test(cp)) falla(G, DM, 0, `caso_partes: falta lo de «${k}» (de quién es el caso: sus cuentas y sus negocios)`);
     if (!/select staff is not null and \(p\.desconocido or cuenta_que_queda\(staff\) = any \(array\(select cuenta_que_queda\(x\) from unnest\(p\.cuentas\) x\)\) or es_su_negocio\(staff, p\.negocios\)\) from caso_partes\(qid\) p/.test(sp(ultimaFn("caso_es_de"))))
       falla(G, DM, 0, "caso_es_de(qid, staff): su persona (cuenta_que_queda, como esSuPersona) o un negocio suyo (es_su_negocio), con caso_partes");
@@ -15329,6 +15340,12 @@ const guardianes = {
       [ACF, "decidirApel", N, String.raw`c, s\.id, \.\.\.k\.negocios`, /decidirApelacion\(/],
       [ACG, "catPortada", N, String.raw`c, s\.id, \.\.\.suya`, /update media set owner_kind = 'category'/], [ACG, "catMosaico", N, String.raw`c, s\.id, \.\.\.suya`, /update media set owner_kind = 'category'/],
       [SE, "resolverYDevolver", N, String.raw`c, s\.id, k\.business_id, negOp`, /insert into support_refunds/],
+      // (30 nov · «Fusión 0260: lo que queda», (2)) Soporte sin dinero: abrirAjeno (de quién es el caso) y ligar (lo que se liga: su clienta y su negocio).
+      [SE, "abrirAjeno", P, String.raw`c, s\.id, \.\.\.k\.cuentas`, /\n  return k;\n/], [SE, "abrirAjeno", N, String.raw`c, s\.id, \.\.\.k\.negocios`, /\n  return k;\n/],
+      [SE, "ligar", P, String.raw`c, s\.id, d\.cuenta`, /update support_cases|insert into support_messages/], [SE, "ligar", N, String.raw`c, s\.id, d\.negocio`, /update support_cases|insert into support_messages/],
+      // (2 dic · S1, S3) «Resolver y devolver» con las partes enteras; «Sugerir respuesta con El Compa» antes de pedir el borrador.
+      [SE, "resolverYDevolver", P, String.raw`c, s\.id, \.\.\.k\.cuentas`, /insert into support_refunds/], [SE, "resolverYDevolver", N, String.raw`c, s\.id, \.\.\.k\.negocios`, /insert into support_refunds/],
+      [A + "acciones-copiloto.ts", "copilotoSugerir", P, String.raw`db\(\), s\.id, \.\.\.k\.cuentas`, /borrador\(s, /], [A + "acciones-copiloto.ts", "copilotoSugerir", N, String.raw`db\(\), s\.id, \.\.\.k\.negocios`, /borrador\(s, /],
       [AEV, "evtCancelarAdmin", N, String.raw`db\(\), s\.id, await negocioDelEvento\(String\(id\)\)`, /cancelarEvento\(/], [AEV, "evtCongelar", N, String.raw`db\(\), s\.id, await negocioDelEvento\(String\(id\)\)`, /congelarVenta\(/],
       [AEV, "evtCasoCancela", N, String.raw`db\(\), s\.id, q\.biz`, /organizadorPaso\(|update queue_items/],
       [ER, "decidirEvento", N, String.raw`c, s\.id, e\.business_id`, /update events/], [ER, "ocultarEvento", N, String.raw`c, s\.id, e\.business_id`, /update events/],
@@ -15362,6 +15379,15 @@ const guardianes = {
       const b = cuerpoFn(sinComent(f), fn), m = new RegExp(String.raw`\n\s*if \(await ${regla}\(${args}\)\) return [^\n]*`).exec(b);
       if (!m || !antes(b, m[0], escribe)) falla(G, f, 0, `${fn}: lo suyo se rechaza con la forma exacta «if (await ${regla}(${args.replace(/\\/g, "")})) return …» ANTES de ${String(escribe).replace(/[\\/]/g, "")}`);
     }
+    // (2 dic · revisión de Fable de b2b309d, T2) «Resolver y devolver»: las dos reglas del dinero («Ese dinero es para tu cuenta…», «Ese dinero es de un
+    // negocio tuyo…») ANTES de las del caso entero (SUYO_P, SUYO_N); al revés, el texto del dinero dejaría de salir.
+    {
+      const rd = cuerpoFn(sinComent(SE), "resolverYDevolver");
+      const din = [/if \(await esSuPersona\(c, s\.id, k\.user_id\)\) return E2\("Ese dinero es para tu cuenta/, /if \(await esSuNegocio\(c, s\.id, k\.business_id, negOp\)\) return E2\("Ese dinero es de un negocio tuyo/];
+      const todo = [/if \(await esSuPersona\(c, s\.id, \.\.\.k\.cuentas\)\) return SUYO_P\(E2\);/, /if \(await esSuNegocio\(c, s\.id, \.\.\.k\.negocios\)\) return SUYO_N\(E2\);/];
+      if (!din.every((a) => todo.every((b) => antes(rd, a, b))))
+        falla(G, SE, 0, "resolverYDevolver: las dos reglas del dinero («Ese dinero es para tu cuenta…», «Ese dinero es de un negocio tuyo…») antes de las del caso entero (SUYO_P, SUYO_N)");
+    }
     // Las cuentas y los negocios que miran salen del caso (en la misma consulta que lo bloquea o lo lee).
     for (const [f, fn, re, que] of [[ACO, "abrir", /const k = await partesDelCaso\(c, q\.id\)/, "caso_partes"], [ACO, "tomarCaso", /const k = await partesDelCaso\(c, q\.id\)/, "caso_partes"],
       [ACO, "repartir", /const k = await partesDelCaso\(c, q\.id\)/, "caso_partes"], [ACO, "decidirSop", /const k = await partesDelCaso\(c, id\)/, "el negocio del caso (caso_partes)"], [ACO, "reponerSop", /const k = await partesDelCaso\(c, id\)/, "el negocio del caso (caso_partes)"],
@@ -15374,8 +15400,37 @@ const guardianes = {
       [ATX, "devolverTx", /o\.business_id as negocio from operations o/, "el negocio del pedido"], [RV, "decidirRevision", /a\.business_id as negocio from money_alerts a/, "el negocio de la alerta"],
       [DS, "retirarDestacado", /coalesce\(business_id, \(select e\.business_id from events e where e\.id = featured\.event_id\)\) as negocio/, "el negocio del destacado o el de su evento"],
       [PE, "terminarPorAdminEvento", /\(select e\.business_id from events e where e\.id = event_sponsorships\.event_id\) as negocio, business_id as negocio_pat from event_sponsorships/, "el negocio del evento y el que lo pagó (a quien vuelve lo no usado)"],
-      [CO, "notaDiferencia", /business_id as negocio from recon_diffs d where diff_key = \$2::text/, "el negocio de la diferencia"]])
+      [CO, "notaDiferencia", /business_id as negocio from recon_diffs d where diff_key = \$2::text/, "el negocio de la diferencia"],
+      [A + "acciones-copiloto.ts", "copilotoSugerir", /const k = caso \? \(await partesSop\(s, caso\)\) \?\? \{ cuentas: \[\], negocios: \[\] \} : await partesDelCaso\(db\(\), String\(cola\)\);/, "las partes del caso de Soporte (partesSop, PARTES_SOP) o las de la ayuda de Colas (caso_partes)"]])
       if (!re.test(cuerpoFn(sinComent(f), fn))) falla(G, f, 0, `${fn}: lo que mira esSuNegocio / esSuPersona sale de ${que}`);
+    // (30 nov · «Fusión 0260: lo que queda», (2)) Soporte sin dinero. De quién es un caso, en UN lugar (PARTES_SOP, CUENTAS_SOP, NEGOCIOS_SOP), leído así por
+    // abrir(), la ficha, la lista y «Tomar el siguiente caso»; cada acción sobre un caso lo abre con abrirAjeno antes de escribir; abrir() a secas solo en
+    // abrirAjeno, «Resolver y devolver» (su propia regla, con los textos del dinero) y soltar; soltar solo deja sin asignar lo que tiene a su nombre.
+    {
+      const se = sinComent(SE), W = /\.query(?:<[^>]*>)?\(\s*`\s*(?:insert into|update \w+ set|delete from)/i;
+      if (!se.includes("const PARTES_SOP = `left join operations o on o.id = c.operation_id left join help_requests h on h.id = c.help_request_id`;")
+        || !se.includes("const CUENTAS_SOP = `array_remove(array[c.user_id::text, o.user_id::text], null)`;") || !se.includes("const NEGOCIOS_SOP = `array_remove(array[c.business_id, o.business_id, h.business_id], null)`;"))
+        falla(G, SE, 0, "Soporte: de quién es un caso en un solo lugar (PARTES_SOP, CUENTAS_SOP, NEGOCIOS_SOP): quien lo abrió y la clienta de la operación ligada; el negocio del panel, el de la operación y el de la ayuda ligada");
+      for (const [fn, join] of [["abrir", "${PARTES_SOP}"], ["listaSoporte", "${PARTES_SOP}"], ["partesSop", "${PARTES_SOP}"], ["casoEquipo", "left join operations o on o.id = c.operation_id"]]) {
+        const b = cuerpoFn(se, fn);
+        if (!b.includes("${CUENTAS_SOP} as cuentas, ${NEGOCIOS_SOP} as negocios") || !b.includes(join) || (fn === "casoEquipo" && !b.includes("left join help_requests h on h.id = c.help_request_id")))
+          falla(G, SE, 0, `Soporte › ${fn}: lee de quién es el caso con las partes de un solo lugar (CUENTAS_SOP as cuentas, NEGOCIOS_SOP as negocios, con sus tablas)`);
+      }
+      const ts = cuerpoFn(se, "tomarSiguienteSop");
+      if (!ts.includes("${PARTES_SOP}") || !ts.includes("and not (${CUENTAS_SOP} && (select sus_cuentas(cuenta_que_queda($2::uuid)))) and not (${NEGOCIOS_SOP} && (select sus_negocios($2::uuid)))") || !ts.includes("[s.cities, s.id]"))
+        falla(G, SE, 0, "tomarSiguienteSop salta lo suyo: las partes del caso contra sus cuentas (sus_cuentas de la cuenta en que terminó) y sus negocios (sus_negocios), leídos una vez");
+      for (const fn of ["tomar", "responder", "notaInterna", "resolver", "pasarAFinanzas", "unir", "reabrir", "ligar", "ocultarMensaje"]) {
+        const b = cuerpoFn(se, fn), i = b.indexOf("await abrirAjeno(c, s, "), w = W.exec(b);
+        if (i < 0 || (w && w.index < i)) falla(G, SE, 0, `${fn}: abre el caso con abrirAjeno (la regla de lo suyo) antes de escribir`);
+      }
+      for (const m of se.matchAll(/\n(?:export )?async function (\w+)\(/g))
+        if (!["abrir", "abrirAjeno", "resolverYDevolver", "soltar"].includes(m[1]) && /\babrir\(c, s, /.test(cuerpoFn(se, m[1])))
+          falla(G, SE, 0, `${m[1]}: abre un caso con abrir() a secas: con abrirAjeno (la regla de lo suyo); la excepción va en la lista con su motivo`);
+      const so = cuerpoFn(se, "soltar");
+      if (!/\n\s*if \(k\.assigned_staff_id !== s\.id\) return /.test(so) || !so.includes("update support_cases set assigned_staff_id = null where id = $1 and assigned_staff_id = $2`, [k.id, s.id]")
+        || (so.match(new RegExp(W.source, "gi")) ?? []).length !== 1 || !antes(so, /if \(k\.assigned_staff_id !== s\.id\) return/, /update support_cases/))
+        falla(G, SE, 0, "soltar: solo deja sin asignar el caso que tiene a su nombre, y nada más (ni el estado, ni el plazo, ni otra escritura)");
+    }
     // (N3, 30 nov) notaAlerta pregunta con TODA acción («Me hago cargo», «Resuelta», «Reabrir», «Resolver a mano»): nada antes de su regla mira la acción
     // (un «Me hago cargo» de lo suyo la dejaba «con dueño» a su nombre y el resto del equipo dejaba de mirarla).
     // (Revisión de Fable de 33cd4d9, P1 y P2) La única salida, en la línea exacta que envuelve la regla: «Reabrir» de lo que tiene a su nombre (aSuNombre: la
@@ -15417,7 +15472,9 @@ const guardianes = {
       [AD]: { pagosPausar: [] }, [ACP]: { compaAutoNegocio: [], compaPausarEn: ["pausarEn"], compaLevantar: ["levantarPausa"], compaHilo: ["apagarEnHilo"], compaNumero: ["agregarNumero"], compaNumeroRetirar: ["retirarNumero"] },
       [AH]: { hoyRetirar: [] }, [ATX]: { devolverTx: [], devolverOtraVezTx: ["devolverOtraVez"] }, [ACG]: { catPortada: [], catMosaico: [] },
       [AGM]: Object.fromEntries(["gamCuponAprobar", "gamCuponRechazar", "gamCuponCosto", "gamCuponPausar", "gamCuponActivar"].map((x) => [x, []])),
-      [A + "acciones-soporte.ts"]: { sopDevolver: ["resolverYDevolver"] },
+      [A + "acciones-soporte.ts"]: { sopDevolver: ["resolverYDevolver"], sopTomar: ["tomar"], sopTomarSiguiente: ["tomarSiguienteSop"], sopResponder: ["responder"], sopNota: ["notaInterna"],
+        sopResolver: ["resolver"], sopEscalar: ["pasarAFinanzas"], sopUnir: ["unir"], sopReabrir: ["reabrir"], sopLigar: ["ligar"], sopOcultar: ["ocultarMensaje"], sopSoltar: ["soltar"] },
+      [A + "acciones-copiloto.ts"]: { copilotoSugerir: [] },
       [AEV]: { evtDecidir: ["decidirEvento"], evtOcultar: ["ocultarEvento"], evtOrganizador: ["organizadorPaso"], evtCancelarAdmin: [], evtCongelar: [], evtCasoCancela: [], liqRetener: ["retenerLiquidacion"],
         liqSoltar: ["soltarLiquidacion"], evtCupo: ["ajustarCupo"], evtExtenderVenta: ["extenderVenta"] },
       [A + "acciones-crecimiento.ts"]: { destacadoFijar: ["fijarDestacado"], destacadoRetirar: ["retirarDestacado"], destacadoEvtFijar: ["fijarDestacadoEvento"], patrocinioTerminar: ["terminarPorAdmin"],
@@ -15437,8 +15494,7 @@ const guardianes = {
       [AGM, ["gamRenombrar", "gamCondicion", "gamRegla", "gamTope", "gamExcluir", "gamCerrarMes", "usrAjustarPuntos", "usrPisoRango", "gamMonedaRegla", "usrAjustarMonedas"], "reglas de puntos y rangos o lo de una persona (su persona: equipoNoActuaSobreSuPersona)"],
       [AH, ["oficialPublicar", "oficialFijar"], "la cuenta oficial de To'Latino: no es de un negocio"],
       [ATX, ["exportarTx", "verRutaTx", "disputaSimular", "disputaSimularResultado"], "lectura con motivo, o el simulador del sandbox (en producción las disputas llegan de la pasarela)"],
-      [A + "acciones-soporte.ts", ["sopTomar", "sopTomarSiguiente", "sopResponder", "sopNota", "sopResolver", "sopEscalar", "sopUnir", "sopReabrir", "sopLigar", "sopOcultar", "sopMacroGuardar", "sopMacroEstado"],
-        "Soporte sin dinero (contestar, resolver, unir, ligar…) o sus macros: atender un caso propio sin dinero queda en LAUNCH («Fusión 0258: lo que queda»); el dinero (sopDevolver) sí pasa por aquí"],
+      [A + "acciones-soporte.ts", ["sopMacroGuardar", "sopMacroEstado"], "las macros de Soporte: textos de todo el equipo, no de un caso ni de un negocio (cada caso pasa por abrirAjeno o resolverYDevolver)"],
       [AEV, ["evtBoleto", "liqCsv", "evtFormato", "evtFormatoCategoria", "evtGenero", "evtCasoSenal"], "el boleto es de quien lo compró (reenviar, reemitir o anular no mueve dinero), un CSV, el catálogo de formatos y géneros, o abrir un caso de una persona"],
       [A + "acciones-crecimiento.ts", ["enlaceCrear", "enlaceRetirar", "enlaceEscaneos", "campanaCrear", "campanaContar", "campanaAprobar", "campanaRetirar", "destacadoBuscar", "destacadoEvtBuscar", "promotorNombrar", "codigoRetirar", "landingFecha"],
         "enlaces, campañas, búsquedas, promotores (su persona: equipoNoActuaSobreSuPersona) y la fecha de la portada: no son de un negocio"],
@@ -15461,7 +15517,7 @@ const guardianes = {
       [A + "seguridad/acciones.ts", ["accionCodigosNuevos", "accionEmpezarCambio", "accionConfirmarCambio"], "el segundo factor de quien entra al Super Admin: lo suyo, no un negocio ni un caso"],
       [A + "acciones-ciudades.ts", ["ciudadPaso", "ciudadCancelarAsistente", "ciudadBeta", "ciudadInvitar", "ciudadQuitarInvitacion", "ciudadPedirCierre", "ciudadDecidirCierre", "ciudadRetirarCierre", "ciudadRegla", "ciudadAjuste",
         "ciudadBarrio", "ciudadRetirarBarrio"], "las ciudades y su apertura"],
-      [A + "acciones-config.ts", ["configCambiar", "configModelo"], "Configuración"], [A + "acciones-copiloto.ts", ["copilotoSugerir"], "un borrador del copiloto (no decide)"],
+      [A + "acciones-config.ts", ["configCambiar", "configModelo"], "Configuración"],
       [A + "acciones-notif.ts", ["plantillaEditar", "plantillaProbar", "plantillaPush"], "plantillas de avisos"],
       [A + "acciones-sistema.ts", ["flagGuardar", "mantenimientoProgramar", "mantenimientoCancelar", "verFotosSalud", "incidenteCerrar"], "Sistema: interruptores, mantenimiento y salud"],
       [A + "acciones-textos.ts", ["idiomaAdmin", "ayudaPausar", "ayudaVolver", "ayudaEditar", "ayudaDeshacer", "legalRevisada", "legalPublicar", "legalRetirar", "cadenaEditar", "cadenaVolver", "cadenaEstado", "cadenaIngles",
@@ -15524,6 +15580,9 @@ const guardianes = {
     const cc = cuerpoFn(sinComent(L + "admin-colas.ts"), "caso"), ct = sinComent(A + "Colas.tsx");
     if (!/const \[suyoP, suyoN\] = await Promise\.all\(\[esSuPersona\(db\(\), s\.id, \.\.\.pk\.cuentas\), esSuNegocio\(db\(\), s\.id, \.\.\.pk\.negocios\)\]\);/.test(cc) || !/puedeDecidir: s\.puede\("colas", "aprobar"\), suyoP, suyoN, desconocido: pk\.desconocido \}/.test(cc))
       falla(G, L + "admin-colas.ts", 0, "caso(): de quién es (su persona: suyoP; un negocio suyo: suyoN; un tipo que no conoce: desconocido), con caso_partes");
+    // (2 dic · revisión de Fable de b2b309d, T1) «Sugerir respuesta con El Compa» en la ficha de Colas: ni en lo suyo (copilotoSugerir lo rechaza).
+    if (!/const copiloto = q\.queue === "sop" && q\.status === "open" && base\.puedeDecidir && !base\.suyoP && !base\.suyoN && !base\.desconocido && /.test(cc))
+      falla(G, L + "admin-colas.ts", 0, "caso(): «Sugerir respuesta con El Compa» no sale en lo suyo (copiloto con !base.suyoP && !base.suyoN && !base.desconocido)");
     if (!/\n\s*if \(suyo\) acts = \[\];\n/.test(ct) || !antes(ct, "if (suyo) acts = [];", /if \(puedeRepartir\) acts = \[\.\.\.acts/) || !/cta=\{k\.puedeDecidir && !suyo \? E2\("Tomarlo"/.test(ct) || !/else if \(!k\.assigned_to && k\.puedeDecidir && !suyo\)/.test(ct)
       || !/if \(k\.suyoN\) notas\.push\(<A\.AdminNote key="sn" tone="warn" icon="lock">/.test(ct) || !/const suyo = k\.suyoP \|\| k\.suyoN \|\| k\.desconocido;/.test(ct)
       || !/else if \(k\.suyoP && !yaDice\) notas\.push\(<A\.AdminNote key="sq" tone="warn" icon="lock">/.test(ct)
@@ -15568,6 +15627,16 @@ const guardianes = {
       // que tiene a su nombre, solo con «Reabrir» para soltarla.
       [L + "conciliacion.ts", "diferenciasDelDia", [/susNegocios\(db\(\), s\.id\)/, /suyo: !!x\.negocio && mios\.has\(x\.negocio\)/, /'mia', n\.staff_id = \$5::uuid\)/], "Conciliación: «suyo» por diferencia con sus negocios, y si la última nota es de quien mira"],
       [DA, "alertasDinero", [/coalesce\(x\.action = 'me_hago_cargo' and x\.staff_id = \$5::uuid, false\) as "miCargo"/], "las alertas del dinero: si la tiene «con dueño» a su nombre"],
+      // (30 nov · «Fusión 0260: lo que queda», (2)) Soporte: la lista («suyo» por fila, una lectura por página) y la ficha (lo suyo sin ninguna acción, con su
+      // candado, y «Soltar» si lo tenía asignado).
+      [SE, "listaSoporte", [/susNegocios\(db\(\), s\.id\)/, /select sus_cuentas\(cuenta_que_queda\(\$1::uuid\)\) as c/, /suyo: cuentas\.some\(\(u\) => mias\.has\(u\)\) \|\| negocios\.some\(\(n\) => mios\.has\(n\)\)/], "Soporte › la lista: «suyo» por fila con sus cuentas y sus negocios (una lectura por página)"],
+      [SE, "casoEquipo", [/const \[suyoP, suyoN\] = await Promise\.all\(\[esSuPersona\(db\(\), s\.id, \.\.\.c\.cuentas\), esSuNegocio\(db\(\), s\.id, \.\.\.c\.negocios\)\]\);/, /suyoNeg, suyoP, suyoN, devoluciones/], "Soporte › la ficha: de quién es el caso (su persona o un negocio suyo), con las partes de abrirAjeno"],
+      [A + "SoporteAdmin.tsx", null, [/const suyo = k\.suyoP \|\| k\.suyoN;/, /if \(suyo\) notas\.push\(<A\.AdminNote key="suyo" tone="warn" icon="lock">/,
+        /if \(abierto && k\.mio && suyo\) notas\.push\(<A\.AdminNote key="soltar" tone="info" icon="users" cta=\{E2\("Soltar", "Release"\)\} onCta=\{\(\) => run\(\(\) => sopSoltar\(k\.num\)\)\}/,
+        /cta=\{puede\.editar && !suyo \? E2\("Tomarlo", "Take it"\)/, /else if \(abierto && !k\.asignado && puede\.editar && !suyo\) notas\.push/, /if \(abierto && puede\.editar && !suyo\) \{\n\s*const mac = /,
+        /if \(abierto && !suyo && puede\.devolver && k\.puedeDevolver && !k\.suya && pago && queda > 0\) \{/, /if \(abierto && puede\.editar && !suyo\) \{\n\s*out\.push\(<PanelBloques key="mas"/, /if \(puede\.aprobar && !suyo\) \{/,
+        /if \(k\.status === "resolved" && puede\.editar && !suyo\) out\.push/, /\.\.\.\(filas\.some\(\(x\) => x\.suyo\) \? \[\{ type: "note" as const, tone: "warn" as const, icon: "lock"/, /icon=\{x\.suyo \? "lock" : x\.escalado \? "card" : "chat"\}/],
+        "Soporte: lo suyo sin tomar, responder, resolver, pasar, ligar, unir, ocultar ni reabrir; con su candado (en la ficha y en la lista) y «Soltar» si lo tenía"],
       [A + "Planes.tsx", null, [/\.\.\.\(!f\.suyo && \(!f\.dueno \|\| f\.dueno\.accion === "reabierta"\) \? \[\{ l: E2\("Me hago cargo"/, /\.\.\.\(!f\.suyo && f\.dueno\?\.accion !== "resuelta" \? \[\{ l: E2\("Resuelta"/,
         /\.\.\.\(!f\.suyo && f\.dueno && f\.dueno\.accion !== "reabierta" \? \[\{ l: E2\("Reabrir"/, /\.\.\.\(f\.suyo && f\.dueno\?\.accion === "me_hago_cargo" && f\.dueno\.mia \? \[\{ l: E2\("Reabrir", "Reopen"\)/,
         /\$\{f\.suyo \? ` · \$\{E2\("Ese dinero es de un negocio tuyo/, /\.\.\.\(a\.suyoNeg && a\.miCargo \? \[\{ l: E2\("Reabrir", "Reopen"\)/, /\$\{a\.suyoNeg && a\.miCargo \? ` · \$\{E2\("La tienes a tu nombre, pero no la decides tú/],
@@ -15616,7 +15685,16 @@ const guardianes = {
       // (Revisión de Fable de 33cd4d9, P1-P3) Soltar lo suyo, la conciliación y el patrocinio de un evento que pagó su negocio.
       "«Reabrir» suelta la alerta de su negocio que tenía a su nombre, y nada más", "Conciliación: no toma, resuelve ni reabre la diferencia de su negocio", "«Reabrir» suelta la diferencia de su negocio que tenía a su nombre",
       "Patrocinios: no termina el de un evento que pagó su negocio", "${w} · Conciliación: la diferencia de su negocio sin acciones", "${w} · las alertas del dinero: la de su negocio a su nombre, solo «Reabrir»",
-      "${w} · Crecimiento › Patrocinios: el de un evento que pagó su negocio sin «Terminar»"])
+      "${w} · Crecimiento › Patrocinios: el de un evento que pagó su negocio sin «Terminar»",
+      // (30 nov · «Fusión 0260: lo que queda», (2)) Soporte sin dinero.
+      "Soporte no atiende un caso suyo", "Soporte › «Ligar» no liga un caso a una operación de su negocio", "«Tomar el siguiente caso» de Soporte salta lo suyo", "Soporte › «Soltar» suelta su caso que tenía asignado, y nada más",
+      "${w} · Soporte › el caso de su negocio: el candado y ninguna acción", "${w} · Soporte › su caso asignado: lo dice y ofrece «Soltar»", "${w} · Soporte › la lista: lo suyo con el candado",
+      // (2 dic · revisión de Fable de 326c626, S1-S3)
+      "Soporte › «Resolver y devolver» no devuelve en un caso suyo por la clienta de la operación ni por la ayuda ligada", "caso_partes: el ticket de Soporte de un pedido de su negocio es suyo",
+      "Colas › el ticket de Soporte de un pedido de su negocio: ni «Tomar» ni «Asignar a…»", "«Sugerir respuesta con El Compa» no escribe un borrador de lo suyo",
+      // (2 dic · revisión de Fable de b2b309d, T1)
+      "Colas › la ficha de la ayuda de su negocio no ofrece «Sugerir respuesta con El Compa»", "${w} · Colas › la ayuda de su negocio: sin «Sugerir respuesta con El Compa»",
+      "control: Karla ve «Sugerir respuesta con El Compa» en la ayuda de NM"])
       if (!e.includes(k)) falla(G, E, 0, `la prueba de punta a punta no comprueba «${k}…»`);
   },
 
