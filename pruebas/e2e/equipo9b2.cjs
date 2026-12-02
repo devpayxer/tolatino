@@ -30,6 +30,8 @@
 //   2 dic (revisión de Fable de 326c626, S1-S3): «Resolver y devolver» con las partes enteras (KA: la ayuda ligada es de NH; KC: la clienta del pedido es
 //   Hilda); el ticket de TKN en Colas es suyo (caso_partes de la 0265: ni «Tomar», ni «Asignar a…», ni se la ofrece); «Sugerir respuesta con El Compa» no
 //   escribe un borrador de lo suyo (el copiloto va con un doble).
+//   2 dic (revisión de Fable de b2b309d, T1): la ficha de Colas no ofrece «Sugerir respuesta con El Compa» en la ayuda de su negocio (PH en NH; PM en NM,
+//   donde está en su equipo): el servidor (con un doble del copiloto) y la pantalla con el copiloto encendido; Karla sí lo ve.
 // Uso: node pruebas/e2e/equipo9b2.cjs [--solo 1,2,3]   (las secciones 1 y 2 no necesitan el servidor; la 3 sí). Al revés: alrevesEquipoNegocio.
 const ENT = require('../lib/entorno.cjs');
 require('../lib/base-rota.cjs').devolver();
@@ -145,7 +147,7 @@ const FOTO_CAT = 'Esa foto es de un negocio tuyo (la misma que tiene un negocio 
     const sop = (await q1(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('sop', 'help_request', $1, $2, 'hzl') returning id::text`, [h, neg])).id;
     return { op: o.id, num: o.number, p, h, sop };
   };
-  const PH = await pedido(NH), PV = await pedido(NV);
+  const PH = await pedido(NH), PV = await pedido(NV), PM = await pedido(NM);
   const repCom = async (pid) => {
     await q(`insert into content_reports (target_kind, target_id, city_id, reporter_user_id, by_business, reason, note) values ('com_post', $1, 'hzl', $2, false, 'spam', $3)`, [pid, U, TAG]);
     return (await q1(`insert into queue_items (queue, subject_kind, subject_id, city_id, priority) values ('rep', 'com_post', $1, 'hzl', 'normal') returning id::text`, [pid])).id;
@@ -422,6 +424,12 @@ const FOTO_CAT = 'Esa foto es de un negocio tuyo (la misma que tiene un negocio 
       SESION.staff = equipo(H);
       ok(csu[0].msg === COP_N && csu[1].msg === COP_P && csu[2].msg === COP_N && ckn.msg === 'doble del copiloto' && chv.msg === 'doble del copiloto',
         `«Sugerir respuesta con El Compa» no escribe un borrador de lo suyo (Karla sí lo pide en TKN; Hilda, en TKV) (${[...csu, ckn, chv].map((x) => x.msg).join(' | ')})`);
+      // (2 dic · T1) La ficha de Colas (lib/admin-colas.ts › caso): en la ayuda de NH (la dueña) y en la de NM (está en su equipo), «copiloto» es false; a
+      // Karla, true. El copiloto va con un doble que dice que está (la pausa de El Compa en NH y los interruptores no cuentan aquí).
+      const LCO = cargarApp('apps/web/lib/admin-colas.ts', { ...STUBS, 'apps/web/lib/compa/copiloto.ts': { copilotoDisponible: async () => true } });
+      const fh = [await LCO.caso(equipo(H), PH.sop), await LCO.caso(equipo(H), PM.sop)], fk = [await LCO.caso(equipo(K), PH.sop), await LCO.caso(equipo(K), PM.sop)];
+      ok(fh.every((x) => x && x.suyoN && x.copiloto === false) && fk.every((x) => x && !x.suyoN && x.copiloto === true),
+        `Colas › la ficha de la ayuda de su negocio no ofrece «Sugerir respuesta con El Compa» (a Karla, sí) (${[...fh, ...fk].map((x) => x && x.copiloto).join(' | ')})`);
       SESION.lang = 'en';
       const rse = await ASO.sopResponder(TKN, 'Hola, ya lo revisamos con el negocio', null, null), rpe = await ASO.sopTomar(TKP);
       SESION.lang = 'es';
@@ -543,6 +551,11 @@ const FOTO_CAT = 'Esa foto es de un negocio tuyo (la misma que tiene un negocio 
       let shaFoto = null;
       const subir = (p) => elegirFoto(p, FOTO_ARCH, { ruta: /\/api\/medios$/, toque: (x) => x.getByText('Cambiar foto', { exact: true }).first(), listo: (x) => x.getByText('NUEVA', { exact: true }).first().waitFor({ timeout: 30000 }) });
       const LOCKCASO = 'Este caso es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo. No lo tomas';
+      // (2 dic · T1) El copiloto encendido para ver «Sugerir respuesta con El Compa» en la ayuda de NM (como adm7i y compa7g: los interruptores del copiloto y
+      // de la app, y sin pausa de Hazleton); los interruptores vuelven a como estaban al terminar. La pausa de NH (la de esta prueba) se queda: por eso, NM.
+      const flags0 = (await q(`select key, enabled from feature_flags where key in ('compa.use.copilot', 'compa.channel.app')`)).rows;
+      await q(`update feature_flags set enabled = true where key in ('compa.use.copilot', 'compa.channel.app')`);
+      await q(`update compa_pauses set lifted_at = now(), lifted_by = $1, lift_reason = 'prueba equipo9b2' where lifted_at is null and scope = 'city' and city_id = 'hzl'`, [K]);
       try {
         for (const [cfg, w] of [[M, 390], [DK, 1360]]) {
           const ctx = await br.newContext(cfg), p = await ctx.newPage();
@@ -561,6 +574,10 @@ const FOTO_CAT = 'Esa foto es de un negocio tuyo (la misma que tiene un negocio 
           ok(await contiene(p, LOCKCASO) && !(await boton(p, 'Tomar')) && !(await boton(p, 'Resolver con un mensaje')) && !(await boton(p, 'Resolver y devolver')),
             `${w} · Colas › el caso de su negocio: el candado y sin «Tomar» ni decidir`);
           await p.screenshot({ path: `${OUT}eq9b2-caso-negocio-${w}.png`, fullPage: true });
+          // (2 dic · T1) La ayuda de NM (está en su equipo; la pidió Ulises), con el copiloto encendido: el candado y sin «Sugerir respuesta con El Compa».
+          await p.goto(B + `/admin/colas?caso=${PM.sop}`);
+          ok(await contiene(p, LOCKCASO) && !(await boton(p, 'Sugerir respuesta con El Compa')) && !(await boton(p, 'Resolver con un mensaje')) && !(await boton(p, 'Tomar')),
+            `${w} · Colas › la ayuda de su negocio: sin «Sugerir respuesta con El Compa»`);
           await p.goto(B + `/admin/colas?caso=${QPH}`);
           ok(await contiene(p, 'Es tuyo (lo escribió o lo subió tu cuenta, o una que se juntó con la tuya, o es una conversación tuya): lo decide otra persona del equipo. No lo tomas.')
             && !(await boton(p, 'Tomar')) && !(await boton(p, 'Ocultar')) && !(await boton(p, 'Se queda')), `${w} · Colas › el reporte de su publicación: el candado y sin «Tomar» ni decidir`);
@@ -679,6 +696,8 @@ const FOTO_CAT = 'Esa foto es de un negocio tuyo (la misma que tiene un negocio 
         ok(await espera(() => boton(p, 'Mensaje al dueño')) && await boton(p, 'Restaurar') && !(await texto(p)).includes(LOCK360), 'control: Karla ve las acciones del Negocio 360° de NH («Mensaje al dueño», «Restaurar»)');
         await p.goto(B + `/admin/colas?caso=${PH.sop}`);
         ok(await espera(() => boton(p, 'Resolver con un mensaje')) && !(await texto(p)).includes('Este caso es de un negocio tuyo'), 'control: Karla ve «Resolver con un mensaje» en el caso de NH');
+        await p.goto(B + `/admin/colas?caso=${PM.sop}`);
+        ok(await espera(() => boton(p, 'Sugerir respuesta con El Compa')) && await boton(p, 'Resolver con un mensaje'), 'control: Karla ve «Sugerir respuesta con El Compa» en la ayuda de NM (el copiloto encendido)');
         // (Fusión 0260: lo que queda, (2)) Soporte: Karla sí atiende el caso de NH (tomar, responder, pasar, «Resolver y devolver»).
         await p.goto(B + `/admin/soporte?caso=${TKN}`);
         ok(await espera(() => boton(p, 'Enviar')) && await boton(p, 'Tomar') && await boton(p, 'Pasar a Finanzas') && await boton(p, 'Resolver y devolver') && !(await texto(p)).includes(SOP_N),
@@ -699,13 +718,16 @@ const FOTO_CAT = 'Esa foto es de un negocio tuyo (la misma que tiene un negocio 
         ok(vistas.every((x) => !x), `control: Karla ve «Retirar», «Terminar», «Aprobar», «Resolver», «Levantar» y «Retirar» en la fila de NH${vistas.some(Boolean) ? ` (${vistas.filter(Boolean).join(' | ')})` : ''}`);
         await ctx.close();
         ok(!errores.length, `sin errores en la página${errores.length ? `: ${errores.slice(0, 3).join(' | ')}` : ''}`);
-      } finally { await br.close(); }
+      } finally {
+        await br.close();
+        for (const f of flags0) await q(`update feature_flags set enabled = $2 where key = $1`, [f.key, f.enabled]).catch(() => undefined);
+      }
     }
   } finally {
     // Lo abierto de la prueba se cierra (nada se borra): los casos, la ayuda, los reportes, el patrocinio, la liquidación, los negocios y el rol de las dos.
     await q(`update queue_items set status = 'decided', decision = 'prueba', reason = 'equipo9b2', decided_at = now(), assigned_to = null where id = any($1::bigint[]) and status = 'open'`,
-      [[PH.sop, PV.sop, QPH, QPG, QPU, RNH.q, RHV.q, QVIV, QCH, APEV.q, AORG.q]]).catch(() => undefined);
-    await q(`update help_requests set status = 'resolved', resolution = 'equipo9b2', resolved_at = now(), resolved_by = $1, closed_by = 'admin' where id = any($2::bigint[]) and status <> 'resolved'`, [K, [PH.h, PV.h]]).catch(() => undefined);
+      [[PH.sop, PV.sop, PM.sop, QPH, QPG, QPU, RNH.q, RHV.q, QVIV, QCH, APEV.q, AORG.q]]).catch(() => undefined);
+    await q(`update help_requests set status = 'resolved', resolution = 'equipo9b2', resolved_at = now(), resolved_by = $1, closed_by = 'admin' where id = any($2::bigint[]) and status <> 'resolved'`, [K, [PH.h, PV.h, PM.h]]).catch(() => undefined);
     await q(`update content_reports set status = 'dismissed', decided_by = $1, decided_at = now() where target_kind = 'com_post' and target_id = any($2::text[]) and status = 'open'`, [K, [PHP, PG, PU]]).catch(() => undefined);
     await q(`insert into money_alert_notes (alert_id, action, staff_id, note) values ($1::bigint, 'resuelta', $2::uuid, 'equipo9b2: prueba'), ($3::bigint, 'resuelta', $2::uuid, 'equipo9b2: prueba')`, [REV, K, ALF]).catch(() => undefined);
     await crudo((k) => k.query(`update event_sponsorships set status = 'terminado', ended_at = now(), end_kind = 'admin', end_reason = 'equipo9b2' where id = $1::bigint and status = 'activo'`, [PATE])).catch(() => undefined);

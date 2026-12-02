@@ -403,7 +403,9 @@ export async function caso(s: Staff, id: string) {
     // 7g · «Sugerir respuesta con El Compa» solo en la cola «sop» (nunca Cuidado de niños, No me dejan cancelar ni Posible estafa), para quien
     // resuelve (colas:aprobar), con la ayuda abierta, nunca de Salud, Profesionales ni inscripciones, y con el copiloto encendido y bajo el tope.
     // Lectura barata y con .catch: apagado, al tope o con un error, la ficha es la de siempre.
-    const copiloto = q.queue === "sop" && q.status === "open" && base.puedeDecidir && !!h && h.k !== "enrollment" && h.rub !== "salud" && h.rub !== "pro"
+    // 2 dic (revisión de Fable de b2b309d, T1) · Ni en lo suyo (de su persona o de un negocio suyo: suyoP y suyoN de caso_partes, ya leídos arriba, sin
+    // otra lectura; lo que no conoce, tampoco): copilotoSugerir lo rechaza y la ficha no lo ofrece. Guardián equipoNoActuaSobreSuNegocio.
+    const copiloto = q.queue === "sop" && q.status === "open" && base.puedeDecidir && !base.suyoP && !base.suyoN && !base.desconocido && !!h && h.k !== "enrollment" && h.rub !== "salud" && h.rub !== "pro"
       ? await import("./compa/copiloto").then((m) => m.copilotoDisponible({ ciudad: q.city_id, negocio: q.business_id })).catch(() => false) : false;
     // 30 nov (0258 · segunda revisión de Fable, I1) · «suya»: la ayuda es de su propia persona (su cuenta, una fusionada o la cuenta en que terminó). Sin
     // botones y con el candado; decidirSop, reponerSop, decidirEstafa y pausaEstafa lo vuelven a exigir. Guardián equipoNoActuaSobreSuPersona.

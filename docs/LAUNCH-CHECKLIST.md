@@ -4667,6 +4667,9 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       borrador de lo suyo: las partes del caso de Soporte (`partesSop`) o las de la ayuda de Colas (`caso_partes`), antes de pedirlo; de SIN_NEGOCIO a
       CAMINOS y SITIOS. Guardián, al revés (la regla quitada de cada sitio nuevo, caso_partes sin esas partes, el copiloto sin ellas) y `equipo9b2` (KA, KC,
       el ticket en la base y en Colas, el copiloto con un doble y el control de Karla)._
+      _Revisión de Fable de b2b309d (2 dic, Opus): (T1) la ficha de Colas no ofrece «Sugerir respuesta con El Compa» en lo suyo (`copiloto` con `suyoP`,
+      `suyoN` y `desconocido`, ya leídos; la pantalla ya lo escondía); (T2) el guardián exige que en «Resolver y devolver» las dos reglas del dinero vayan
+      antes de las del caso entero. Al revés y `equipo9b2` (servidor, pantalla 390/1360 con el copiloto encendido y el control de Karla)._
       (3) **Dos `esSuNegocio`**: el de `lib/comunidad.ts` (un vecino no se recomienda: dueña o cualquier miembro activo, la misma cuenta) y el del
       equipo (`lib/su-persona.ts`: con panel, toda la persona). Decidir si la Comunidad usa la misma regla (y el mismo nombre no confunde: el guardián
       salta su declaración). (4) **`mensajeAlDueno`**: su regla de la persona del dueño queda en el código por si acaso, pero ya no se alcanza (Negocio

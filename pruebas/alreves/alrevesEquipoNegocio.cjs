@@ -18,6 +18,8 @@
 //     suelta lo de otra persona, una acción de Soporte que no pasa por su función, y la pantalla (cada forma de PANTALLAS) y la prueba sin Soporte.
 //   · (2 dic · revisión de Fable de 326c626, S1-S3) «Resolver y devolver» y «Sugerir respuesta con El Compa» (filas de SITIOS), caso_partes (0265) sin las
 //     partes de Soporte, el copiloto sin las partes del caso o con otro nombre, partesSop con sus propias partes y la prueba sin el copiloto.
+//   · (2 dic · revisión de Fable de b2b309d, T1-T2) La ficha de Colas con El Compa en lo suyo, la prueba sin mirarlo, y «Resolver y devolver» con las reglas
+//     del caso entero ANTES de las del dinero.
 // Cada caso rompe el código real a propósito UNA vez (dentro de la función que se nombra; si el texto no está exactamente una vez, el caso sale en rojo)
 // y el guardián tiene que fallar con SU mensaje (o, en los de control, NO fallar); después se restaura y los guardianes quedan limpios. No toca la base:
 // solo escribe archivos y los devuelve. Lo de la base se rompe en la ÚLTIMA definición de cada función (pruebas/lib/ultima-fn.cjs).
@@ -118,6 +120,7 @@ const NUEVA = 'export async function exportarNegocios(';
 const N5 = '«Asignar a…» con un caso que caso_partes no conoce lo dice con el texto de abrir()', N3 = 'notaAlerta: el negocio de la alerta y el del dinero, con TODA acción';
 const SOLTAR_A = 'notaAlerta: el negocio de la alerta y el del dinero, con TODA acción', SOLTAR_D = 'notaDiferencia: el negocio de la diferencia, con TODA acción';
 // (30 nov · «Fusión 0260: lo que queda», (2)) Soporte sin dinero.
+const S1_DEV = '      if (await esSuPersona(c, s.id, ...k.cuentas)) return SUYO_P(E2);\n      if (await esSuNegocio(c, s.id, ...k.negocios)) return SUYO_N(E2);\n', DIN_P = '      if (await esSuPersona(c, s.id, k.user_id)) return E2("Ese dinero es para tu cuenta';
 const ACP2 = A + 'acciones-copiloto.ts', ASO = A + 'acciones-soporte.ts', PARTES_SOP = 'Soporte: de quién es un caso en un solo lugar', SOP_SIG = 'tomarSiguienteSop salta lo suyo', SOP_SOLTAR = 'soltar: solo deja sin asignar el caso que tiene a su nombre';
 const casos = [
   // ── La base (la definición viva) ──
@@ -230,6 +233,11 @@ const casos = [
   [SE, 'partesSop', '${CUENTAS_SOP} as cuentas, ${NEGOCIOS_SOP} as negocios', 'array[c.user_id::text] as cuentas, array_remove(array[c.business_id], null) as negocios', 'Soporte › partesSop: lee de quién es el caso', 'partesSop con sus propias partes (S3)'],
   [E, null, '«Sugerir respuesta con El Compa» no escribe un borrador de lo suyo', 'El Compa sin mirar', 'la prueba de punta a punta no comprueba', 'equipo9b2 sin el copiloto (S3)'],
   [E, null, 'Soporte › «Resolver y devolver» no devuelve en un caso suyo por la clienta', '«Resolver y devolver» sin mirar', 'la prueba de punta a punta no comprueba', 'equipo9b2 sin «Resolver y devolver» con las partes (S1)'],
+  // (2 dic · revisión de Fable de b2b309d, T1-T2)
+  [L + 'admin-colas.ts', 'caso', ' && !base.suyoP && !base.suyoN && !base.desconocido && !!h', ' && !!h', 'caso(): «Sugerir respuesta con El Compa» no sale en lo suyo', 'la ficha de Colas ofrece El Compa en lo suyo (T1)'],
+  [E, null, 'Colas › la ficha de la ayuda de su negocio no ofrece «Sugerir respuesta con El Compa»', 'El Compa en Colas sin mirar', 'la prueba de punta a punta no comprueba', 'equipo9b2 sin El Compa en la ficha de Colas (T1)'],
+  [E, null, '${w} · Colas › la ayuda de su negocio: sin «Sugerir respuesta con El Compa»', '${w} · Colas sin mirar El Compa', 'la prueba de punta a punta no comprueba', 'equipo9b2 sin El Compa en la pantalla de Colas (T1)'],
+  [SE, 'resolverYDevolver', S1_DEV, (cuerpo) => cuerpo.replace(S1_DEV, '').replace(DIN_P, S1_DEV + DIN_P), 'resolverYDevolver: las dos reglas del dinero', '«Resolver y devolver» con las reglas del caso antes de las del dinero (T2)'],
   // ── La clase entera, por sitio ──
   [AN, null, NUEVA, `export async function ponerLogo(id: string, url: string): Promise<ResAdm> {\n  return tx(async (c) => { await c.query(\`update businesses set logo_url = $2 where id = $1\`, [id, url]); return { ok: true as const }; });\n}\n${NUEVA}`,
     'ponerLogo: acción nueva del Super Admin sin clasificar', 'una acción nueva que cambia un negocio sin la regla ni clasificar'],

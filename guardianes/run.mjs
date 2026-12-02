@@ -15220,6 +15220,8 @@ const guardianes = {
          también lo que se liga; «Tomar el siguiente caso» lo salta; «Soltar» (soltar) es lo único que se hace con lo suyo. La lista y la ficha lo dicen.
      (2 dic · revisión de Fable de 326c626, S1-S3) «Resolver y devolver» también con las partes enteras (después de sus dos reglas del dinero); caso_partes
          (0265) con la rama 'support_case' de las mismas partes (Colas, «Tomar», «Asignar a…», equipoDeCola); «Sugerir respuesta con El Compa» con la regla.
+     (2 dic · revisión de Fable de b2b309d, T1-T2) La ficha de Colas no ofrece «Sugerir respuesta con El Compa» en lo suyo; en «Resolver y devolver», las dos
+         reglas del dinero (con sus textos) van ANTES de las del caso entero.
      (7) La prueba de punta a punta (equipo9b2) comprueba cada sitio y su control.
      Revisión de Fable de 0260: sus_negocios en un solo lugar (también la invitada o que pidió entrar, con su cuenta y algo del panel); caso_partes con
      el negocio de lo apelado y la conversación de una foto de un mensaje, y CERRADO con lo que no conoce («desconocido»: una rama por cada subject_kind
@@ -15376,6 +15378,15 @@ const guardianes = {
     for (const [f, fn, regla, args, escribe] of SITIOS) {
       const b = cuerpoFn(sinComent(f), fn), m = new RegExp(String.raw`\n\s*if \(await ${regla}\(${args}\)\) return [^\n]*`).exec(b);
       if (!m || !antes(b, m[0], escribe)) falla(G, f, 0, `${fn}: lo suyo se rechaza con la forma exacta «if (await ${regla}(${args.replace(/\\/g, "")})) return …» ANTES de ${String(escribe).replace(/[\\/]/g, "")}`);
+    }
+    // (2 dic · revisión de Fable de b2b309d, T2) «Resolver y devolver»: las dos reglas del dinero («Ese dinero es para tu cuenta…», «Ese dinero es de un
+    // negocio tuyo…») ANTES de las del caso entero (SUYO_P, SUYO_N); al revés, el texto del dinero dejaría de salir.
+    {
+      const rd = cuerpoFn(sinComent(SE), "resolverYDevolver");
+      const din = [/if \(await esSuPersona\(c, s\.id, k\.user_id\)\) return E2\("Ese dinero es para tu cuenta/, /if \(await esSuNegocio\(c, s\.id, k\.business_id, negOp\)\) return E2\("Ese dinero es de un negocio tuyo/];
+      const todo = [/if \(await esSuPersona\(c, s\.id, \.\.\.k\.cuentas\)\) return SUYO_P\(E2\);/, /if \(await esSuNegocio\(c, s\.id, \.\.\.k\.negocios\)\) return SUYO_N\(E2\);/];
+      if (!din.every((a) => todo.every((b) => antes(rd, a, b))))
+        falla(G, SE, 0, "resolverYDevolver: las dos reglas del dinero («Ese dinero es para tu cuenta…», «Ese dinero es de un negocio tuyo…») antes de las del caso entero (SUYO_P, SUYO_N)");
     }
     // Las cuentas y los negocios que miran salen del caso (en la misma consulta que lo bloquea o lo lee).
     for (const [f, fn, re, que] of [[ACO, "abrir", /const k = await partesDelCaso\(c, q\.id\)/, "caso_partes"], [ACO, "tomarCaso", /const k = await partesDelCaso\(c, q\.id\)/, "caso_partes"],
@@ -15569,6 +15580,9 @@ const guardianes = {
     const cc = cuerpoFn(sinComent(L + "admin-colas.ts"), "caso"), ct = sinComent(A + "Colas.tsx");
     if (!/const \[suyoP, suyoN\] = await Promise\.all\(\[esSuPersona\(db\(\), s\.id, \.\.\.pk\.cuentas\), esSuNegocio\(db\(\), s\.id, \.\.\.pk\.negocios\)\]\);/.test(cc) || !/puedeDecidir: s\.puede\("colas", "aprobar"\), suyoP, suyoN, desconocido: pk\.desconocido \}/.test(cc))
       falla(G, L + "admin-colas.ts", 0, "caso(): de quién es (su persona: suyoP; un negocio suyo: suyoN; un tipo que no conoce: desconocido), con caso_partes");
+    // (2 dic · revisión de Fable de b2b309d, T1) «Sugerir respuesta con El Compa» en la ficha de Colas: ni en lo suyo (copilotoSugerir lo rechaza).
+    if (!/const copiloto = q\.queue === "sop" && q\.status === "open" && base\.puedeDecidir && !base\.suyoP && !base\.suyoN && !base\.desconocido && /.test(cc))
+      falla(G, L + "admin-colas.ts", 0, "caso(): «Sugerir respuesta con El Compa» no sale en lo suyo (copiloto con !base.suyoP && !base.suyoN && !base.desconocido)");
     if (!/\n\s*if \(suyo\) acts = \[\];\n/.test(ct) || !antes(ct, "if (suyo) acts = [];", /if \(puedeRepartir\) acts = \[\.\.\.acts/) || !/cta=\{k\.puedeDecidir && !suyo \? E2\("Tomarlo"/.test(ct) || !/else if \(!k\.assigned_to && k\.puedeDecidir && !suyo\)/.test(ct)
       || !/if \(k\.suyoN\) notas\.push\(<A\.AdminNote key="sn" tone="warn" icon="lock">/.test(ct) || !/const suyo = k\.suyoP \|\| k\.suyoN \|\| k\.desconocido;/.test(ct)
       || !/else if \(k\.suyoP && !yaDice\) notas\.push\(<A\.AdminNote key="sq" tone="warn" icon="lock">/.test(ct)
@@ -15677,7 +15691,10 @@ const guardianes = {
       "${w} · Soporte › el caso de su negocio: el candado y ninguna acción", "${w} · Soporte › su caso asignado: lo dice y ofrece «Soltar»", "${w} · Soporte › la lista: lo suyo con el candado",
       // (2 dic · revisión de Fable de 326c626, S1-S3)
       "Soporte › «Resolver y devolver» no devuelve en un caso suyo por la clienta de la operación ni por la ayuda ligada", "caso_partes: el ticket de Soporte de un pedido de su negocio es suyo",
-      "Colas › el ticket de Soporte de un pedido de su negocio: ni «Tomar» ni «Asignar a…»", "«Sugerir respuesta con El Compa» no escribe un borrador de lo suyo"])
+      "Colas › el ticket de Soporte de un pedido de su negocio: ni «Tomar» ni «Asignar a…»", "«Sugerir respuesta con El Compa» no escribe un borrador de lo suyo",
+      // (2 dic · revisión de Fable de b2b309d, T1)
+      "Colas › la ficha de la ayuda de su negocio no ofrece «Sugerir respuesta con El Compa»", "${w} · Colas › la ayuda de su negocio: sin «Sugerir respuesta con El Compa»",
+      "control: Karla ve «Sugerir respuesta con El Compa» en la ayuda de NM"])
       if (!e.includes(k)) falla(G, E, 0, `la prueba de punta a punta no comprueba «${k}…»`);
   },
 
