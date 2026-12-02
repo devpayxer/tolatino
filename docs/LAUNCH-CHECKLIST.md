@@ -4663,6 +4663,10 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       visita de una cuenta 555) y `/vis/VS-…/ayuda` es un 404 (`cabezaAyudaVisita` solo sirve números `D-…`): no lo toca la 0260 (las demás familias y
       `compa7c`, `compa7e`–`compa7h` en verde). Los datos de las `altfin-*` aparecieron en esa base durante la corrida sin que esta las pidiera. Que la
       consulta de familias elija solo visitas `D-…` (o que `altfin-visitas` numere como la app).
+- [ ] **→ 9b** · **Un caso de `subir.mjs --casos` depende del estado de la máquina (2 dic, al subir 948fbb7 tras reiniciar el contenedor):** el caso
+      «disco: comprobarDisco con poco espacio SIMULADO» exige que el mensaje diga `docker ps -a`, pero cuando hay contenedores de prueba PARADOS el
+      mensaje los lista uno por uno y no lo dice: el guardián `subidaConHerramienta` cayó y frenó la subida (se arreglando arrancando esos contenedores).
+      Arreglo: que el mensaje diga siempre «mira cuáles: docker ps -a» (o que el caso no dependa de los contenedores reales: inyectar la lista). Va solo (AM).
 - [x] **→ 9b** · **Una prueba al revés que muta una definición vieja (30 nov, dirigida 46409050605 de la 0260):** la 0260 redefinió `featured_reglas` y el
       guardián `destacarEventosDelServidor` lee la ÚLTIMA definición (`ultimaFn`), pero `alreves9tevt` seguía mutando la 0183: 6 de sus 27 casos dejaron de
       cazar (roja en el CI, no en la parte local, que no eligió esa prueba porque no nombra la 0260). Arreglado: `alreves9tevt` busca el archivo que define hoy
