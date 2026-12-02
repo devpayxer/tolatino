@@ -166,8 +166,12 @@ if (sel.some((t) => t.carril === "e2e")) {
    con solo el último minuto, la parte 3/8 de main 46363417182 llegó a 20 en la hora y din9v3 y expeq9t recibieron «Demasiados intentos» dos veces), los topes compartidos (rate_counters) y las búsquedas de la puerta por minuto. Cada prueba es
    otra sesión: en la «barajada» de 9b-2 una prueba que entraba como el admin justo después de otra recibía «Espera unos segundos» (admin1i).
    No toca nada más (los datos de cada prueba siguen siendo suyos). Guardián pruebasIndependientes. */
-const DB = process.env.PRUEBAS_DB_CONT || "tlprueba-db-1";
+// 2 dic · La base sale de la misma regla que ENT.DB (pruebas/lib/base-explicita.cjs): en un worktree sin PRUEBAS_DB_CONT no hay base (no se borra nada
+// en tlprueba-db-1, la de otro; las pruebas mismas se niegan a correr y lo dicen). Guardián baseExplicitaEnWorktree.
+const BASE_EXPLICITA = createRequire(import.meta.url)("./lib/base-explicita.cjs");
+const DB = (() => { try { return BASE_EXPLICITA.contenedorDeLaBase(process.env, BASE_EXPLICITA.esWorktree(RAIZ)); } catch { return null; } })();
 function cerrarVentanas() {
+  if (!DB) return;
   try {
     execSync(`docker exec -i ${DB} psql -U tolatino -d tolatino -qAt`, { input: "delete from otp_codes where created_at > now() - interval '1 hour';\ndelete from rate_counters;\ndelete from door_searches where at > now() - interval '1 minute';\n", stdio: ["pipe", "ignore", "ignore"], timeout: 20_000 });
   } catch { /* sin base local (solo al revés): nada que cerrar */ }

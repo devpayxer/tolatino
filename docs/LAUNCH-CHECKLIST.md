@@ -2594,17 +2594,30 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       clasificar no sale (falla cerrada); ES_NOTA, «notas», «internas» y NUNCA_SE_EXPORTA quedan como segunda capa (las condiciones por fila). Lo que
       sale hoy es lo mismo que salía (la auditoría de las 480 columnas del 22 nov). Las demás exportaciones: las del Super Admin (transacciones,
       planes, analítica, eventos) y las demás partes del archivo del negocio y las sanciones van por columnas escritas una a una, sin «select *» ni
-      regla por nombre; el guardián exige que todo «select *» del archivo lleve su tabla. Guardián nuevo `archivoPorColumna`: toda columna de toda
+      regla por nombre. Toda consulta del archivo que trae «todas las columnas» en cualquier lugar de la lista (`select *`, `o.*`, `select o.number, o.*`)
+      lleva su tabla: lo exige el guardián y, además, el código se niega a armarla sin ella (`conSuTabla`, en el archivo y en la vista previa; revisión
+      de Fable de 2ff71eb: el guardián de la primera versión solo veía `select *` justo detrás de `select`). Guardián nuevo `archivoPorColumna`: toda columna de toda
       tabla que sale (leída de las migraciones) está clasificada una vez y es coherente con «notas», «internas» y NUNCA_SE_EXPORTA; una migración que
       agrega una columna sin clasificarla queda en rojo el mismo día. Al revés: `alreves9u2` 59/59 (19 casos nuevos: la lista, el código, dos migraciones
       nueva, y la base con una columna agregada). `nota9u2` (220 ✓) compara «archivo» con `information_schema` y agrega una columna nueva con un
       nombre que no parece nota y un texto del equipo a una recomendación de la persona: no sale del ZIP (comprobado que con la puerta quitada sale y
-      la prueba cae). (3) `appeals.hidden_reason` sigue fuera entera, decisión anotada en REVISION (22 nov, «Decide tú» 1): lo que la persona vio sale
+      la prueba cae). **Revisión de Fable (2 dic), arreglado encima:** el lector de las migraciones (`columnasMigraciones`, también lo usa mapaDeDatos)
+      sigue «drop column» y «rename column» en orden, y ve «add» sin «column», `public.x` y `"x"`, un comentario delante, la orden dentro de un
+      `do $$ … $$`, «create table» en una línea, `references public.users`, «foreign key (…) references users» aparte y `user_id`/`*_user_id` uuid sin
+      llave; un `execute` que cambia columnas de una tabla que sale pone archivoPorColumna en rojo salvo nota «archivoPorColumna: no cambia columnas».
+      La huella de la tarjeta (`payments.card_fingerprint`, `payment_methods.card_fingerprint`) ya no sale (NUNCA_SE_EXPORTA toma «fingerprint»). Y una
+      prueba desde un worktree sin `PRUEBAS_DB_CONT` ya no toca `tlprueba-db-1` (`pruebas/lib/base-explicita.cjs`; guardián `baseExplicitaEnWorktree`).
+      (3) `appeals.hidden_reason` sigue fuera entera, decisión anotada en REVISION (22 nov, «Decide tú» 1): lo que la persona vio sale
       por la columna original. (5) sigue en su propia línea, abajo (es decisión del fundador, no código).
 - [ ] **→ 9u** · **Decisión del fundador: `business_members.hidden_reason` en «Descargar mis datos» (de la línea de arriba, 2 dic):** hoy SALE en el
       archivo del miembro (el motivo por el que To'Latino lo quitó de la página del negocio; lo pinta el Panel del dueño). Está en REVISION (22 nov,
       «Decide tú» 1). Si decide que no salga: en `packages/db/mapa-de-datos.json`, «notas» `sale: false` y en «archivo» de `business_members` pasarla a
       «no» como «nota» (el guardián `archivoPorColumna` exige las dos).
+- [x] **→ después de abrir (DA-26)** · **El contenido de un jsonb del archivo no se filtra por dentro (2 dic, revisión de Fable de 2ff71eb):** «archivo» decide
+      columna por columna; una columna jsonb que sale (`operations.details`, `chat_threads.context`, `support_messages.vars` y las demás de «sale» de
+      tipo jsonb) sale ENTERA. Hoy lo que guardan es de la persona o lo que su pantalla ya muestra (auditoría del 22 nov), pero una llave nueva que
+      escriba el equipo o el sistema dentro de uno de esos jsonb saldría sin que nada lo clasifique. Camino: una lista de llaves permitidas por
+      columna jsonb (como «archivo», un nivel más adentro) y su guardián sobre lo que escribe cada `jsonb_build_object` / `||` en esas columnas.
 - [x] **→ 9u** · **La nota «interna» no sale del equipo: lo que encontró la revisión aparte (21 nov) y no es un cambio de etiqueta.**
       (1) **«Descargar mis datos» exporta columnas donde cae una nota interna** (`lib/datos/exportar.ts` hace `select *` de las tablas del mapa y solo
       quita las columnas de otra persona, las de `equipo` y `NUNCA_SE_EXPORTA`): `claims.reason` (aplicar un reclamo, `Colas.tsx`),

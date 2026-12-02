@@ -46,8 +46,10 @@ export async function columnasDePersona(c?: PoolClient): Promise<Map<string, Set
   return refs;
 }
 
-/* Lo que nunca sale en un archivo aunque sea de la persona: huellas, cifrados, tokens, llaves, el índice de búsqueda y la ubicación exacta. */
-export const NUNCA_SE_EXPORTA = /(^|_)(hash|enc|token|secret|public_key|credential_id|challenge|sign_count|aaguid|tsv|search_doc|geom)$|^(geo|viewing_center|stripe_\w+|is_test)$/;
+/* Lo que nunca sale en un archivo aunque sea de la persona: huellas, cifrados, tokens, llaves, el índice de búsqueda y la ubicación exacta.
+   2 dic · Y la huella de la tarjeta (card_fingerprint: el identificador de Stripe de esa tarjeta, para cruzar cuentas; la persona ya recibe la marca y
+   los 4 últimos). */
+export const NUNCA_SE_EXPORTA = /(^|_)(hash|enc|token|secret|public_key|credential_id|challenge|sign_count|aaguid|tsv|search_doc|geom|fingerprint)$|^(geo|viewing_center|stripe_\w+|is_test)$/;
 
 /* 9u-2 · Las notas y los motivos (columnas que se llaman reason, *_reason, note, *_note, notes, motivo, *_motivo, nota, *_nota, notas) de las tablas
    que salen en un archivo: UNA sola lista, «notas» en packages/db/mapa-de-datos.json (junto a las reglas de cada tabla), que la exportación lee

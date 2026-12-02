@@ -59,7 +59,19 @@ const casos = [
   // 2 dic (LAUNCH 9u, «Notas con otro nombre») · archivoPorColumna: la puerta del archivo vuelve a ser el nombre, o la lista se desarma.
   [X, '    if (tabla && !columnaSale(tabla, k)) continue;\n', '', 'limpiar: una columna de una tabla sale SOLO si columnaSale', GA],
   [MP, '=> ARCHIVO.get(tabla)?.has(col) === true;', '=> ARCHIVO.get(tabla)?.has(col) !== false;', 'columnaSale es solo «está en sale»', GA],
-  [X, 'sql: `select kind as tipo, reason as motivo,', 'sql: `select *, kind as tipo, reason as motivo,', 'un «select *» del archivo sin su tabla', GA],
+  [X, 'sql: `select kind as tipo, reason as motivo,', 'sql: `select *, kind as tipo, reason as motivo,', 'una consulta del archivo trae todas las columnas sin su tabla', GA],
+  // 2 dic (revisión de 2ff71eb) · «Todas las columnas» en medio de la lista, y el código que se niega a armarla sin su tabla.
+  [X, 'sql: `select kind as tipo, reason as motivo,', 'sql: `select kind as tipo, sanctions.*, reason as motivo,', 'una consulta del archivo trae todas las columnas sin su tabla', GA],
+  [X, 'o.cancelled_at as cancelado, o.subtotal_cents', 'o.cancelled_at as cancelado, o.*, o.subtotal_cents', 'una consulta del archivo trae todas las columnas sin su tabla', GA],
+  [X, '  conSuTabla(q);\n  const cur', '  const cur', 'conSuTabla: el archivo y la vista previa', GA],
+  [X, 'if (!q.tabla && TODAS_LAS_COLUMNAS.test(q.sql)) throw', 'if (false) throw', 'conSuTabla: el archivo y la vista previa', GA],
+  // 2 dic · La huella de la tarjeta vuelve a salir (NUNCA_SE_EXPORTA sin «fingerprint», o la lista la pone en «sale»).
+  [MP, '|search_doc|geom|fingerprint)$', '|search_doc|geom)$', 'card_fingerprint dice «nunca» y NUNCA_SE_EXPORTA no la toma', GA],
+  [MJ, '"no": {"card_fingerprint": "nunca", "stripe_pm_id": "nunca"}', '"no": {"stripe_pm_id": "nunca"}', 'archivo: payment_methods.card_fingerprint no está clasificada', GA],
+  // 2 dic · Una prueba desde un worktree sin PRUEBAS_DB_CONT vuelve a tocar tlprueba-db-1 (la base de otro).
+  ['pruebas/lib/base-explicita.cjs', 'if (enWorktree && !env.ALREVES_SOLO_TEXTOS) {', 'if (false) {', 'en un worktree sin PRUEBAS_DB_CONT la prueba se niega', 'baseExplicitaEnWorktree'],
+  ['pruebas/lib/entorno.cjs', "  get DB() { const B = require('./base-explicita.cjs'); return B.contenedorDeLaBase(process.env, B.esWorktree(RAIZ)); },", "  DB: process.env.PRUEBAS_DB_CONT || 'tlprueba-db-1',", 'ENT.DB sale de base-explicita.cjs', 'baseExplicitaEnWorktree'],
+  ['pruebas/correr.mjs', 'const DB = (() => { try { return BASE_EXPLICITA.contenedorDeLaBase(process.env, BASE_EXPLICITA.esWorktree(RAIZ)); } catch { return null; } })();', 'const DB = process.env.PRUEBAS_DB_CONT || "tlprueba-db-1";', 'el corredor (cerrarVentanas) toma la base con la misma regla', 'baseExplicitaEnWorktree'],
   [MJ, '"recommendations": {"sale": ["id", "by_user_id", "city_id", "business_name", ', '"recommendations": {"sale": ["id", "by_user_id", "city_id", ', 'archivo: recommendations.business_name no está clasificada', GA],
   [MJ, '"recommendations": {"sale": ["id", ', '"recommendations": {"sale": ["detalle_equipo", "id", ', 'archivo: recommendations.detalle_equipo no existe en las migraciones', GA],
   [MJ, '"no": {"decided_by": "otra", "decision_reason": "nota"}},\n    "claims"', '"no": {"decided_by": "otra", "decision_reason": "otra"}},\n    "claims"', 'archivo: recommendations.decision_reason es una nota interna', GA],
@@ -75,6 +87,19 @@ const casos = [
 // 2 dic · Una migración nueva agrega una columna (con un nombre que no parece nota) a una tabla que sale en el archivo, sin clasificarla.
 const migraciones = [
   ['9999_alreves9u2_columna.sql', 'alter table recommendations add column if not exists detalle text;\n', 'archivo: recommendations.detalle no está clasificada'],
+  // 2 dic (revisión de 2ff71eb) · Las formas que el lector no veía: sin «column», con «public.» o comillas, con un comentario delante, dentro de un
+  // «do $$ … $$»; quitar una columna que sale, renombrarla; y un «execute» que cambia columnas de una tabla que sale.
+  ['9999_alreves9u2_sin_column.sql', 'alter table public.recommendations add detalle text;\n', 'archivo: recommendations.detalle no está clasificada'],
+  ['9999_alreves9u2_comillas.sql', 'alter table "recommendations" add column "detalle" text;\n', 'archivo: recommendations.detalle no está clasificada'],
+  ['9999_alreves9u2_comentario.sql', '/* una nota del equipo */ alter table recommendations add column detalle text;\n', 'archivo: recommendations.detalle no está clasificada'],
+  ['9999_alreves9u2_do.sql', 'do $$ begin\n  alter table recommendations add column detalle text;\nend $$;\n', 'archivo: recommendations.detalle no está clasificada'],
+  ['9999_alreves9u2_drop.sql', 'alter table recommendations drop column business_name;\n', 'archivo: recommendations.business_name no existe en las migraciones'],
+  ['9999_alreves9u2_rename.sql', 'alter table recommendations rename column business_name to nombre_negocio;\n', 'archivo: recommendations.nombre_negocio no está clasificada'],
+  ['9999_alreves9u2_execute.sql', "do $$ begin\n  execute 'alter table recommendations add column detalle text';\nend $$;\n", 'un «execute» cambia columnas de recommendations'],
+  // Una tabla nueva con personas en formas raras: en una línea con «references public.users», la llave aparte, o sin llave (owner_user_id uuid).
+  ['9999_alreves9u2_tabla_linea.sql', 'create table if not exists alreves_archivo (id bigint primary key, quien uuid references public.users (id));\n', 'alreves_archivo.quien apunta a una persona y no está en el mapa de datos', 'mapaDeDatos'],
+  ['9999_alreves9u2_tabla_fk.sql', 'create table if not exists alreves_archivo (\n  id bigint primary key,\n  dueno uuid,\n  foreign key (dueno) references users (id)\n);\n', 'alreves_archivo.dueno apunta a una persona y no está en el mapa de datos', 'mapaDeDatos'],
+  ['9999_alreves9u2_tabla_sin_llave.sql', 'create table if not exists alreves_archivo (id bigint primary key, owner_user_id uuid not null);\n', 'alreves_archivo.owner_user_id apunta a una persona y no está en el mapa de datos', 'mapaDeDatos'],
   // Una tabla nueva con personas: primero entra al mapa (qué se exporta, qué se borra), y entonces a «archivo» (mapaDeDatos la pide).
   ['9999_alreves9u2_tabla.sql', 'create table if not exists alreves_archivo (\n  id bigint primary key,\n  user_id uuid references users (id)\n);\n', 'alreves_archivo.user_id apunta a una persona y no está en el mapa de datos', 'mapaDeDatos'],
 ];
@@ -89,6 +114,9 @@ const casosBase = [
   [MJ, '"user_badges": {"sale": ["id", "user_id", "badge_key", "month", "granted_at"]', '"user_badges": {"sale": ["id", "user_id", "badge_key", "month", "granted_at", "mes"]', '«archivo»: toda columna clasificada existe en la base'],
 ];
 const soloTextos = !!process.env.ALREVES_SOLO_TEXTOS;
+// 2 dic · Esta suite rompe la base a propósito: antes de nada, la base tiene que ser la de quien la corre (en un worktree sin PRUEBAS_DB_CONT, ENT.DB
+// se niega y la suite para aquí, sin haber tocado nada). Guardián baseExplicitaEnWorktree.
+if (!soloTextos) console.log(`base: ${ENT.DB}`);
 let bien = 0, total = 0;
 const guardian = (g = G) => {
   try { execSync(`node guardianes/run.mjs --solo ${g}`, { cwd: R, stdio: 'pipe' }); return []; }
