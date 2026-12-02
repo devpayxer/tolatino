@@ -10462,6 +10462,85 @@ const guardianes = {
     if (!/information_schema\.columns/.test(e) || !/ES_NOTA\.test\(/.test(e) || !/ok\(sinClasificar\.length === 0, `ninguna nota sin clasificar/.test(e) || !/ok\(fantasmas\.length === 0/.test(e) || !/mapa-de-datos\.json/.test(e)) falla(G, E, 0, "la prueba recorre information_schema.columns de cada tabla exportada con ES_NOTA y falla si una nota queda sin clasificar");
   },
 
+  /* 2 dic (LAUNCH 9u, «Notas con otro nombre») · archivoPorColumna: lo que sale en un archivo («Descargar mis datos», el del equipo en Usuarios
+     360°, su vista previa, lo de cada cuenta fusionada y el catálogo del archivo del negocio) se decide por TABLA Y COLUMNA, nunca por cómo se llama
+     la columna. Antes la puerta era el nombre (ES_NOTA: reason, note…): una nota del equipo guardada como «detail», «comment» o en un jsonb salía.
+     - UNA fuente: «archivo» de packages/db/mapa-de-datos.json, tabla → { sale: [...], no: { columna: clave de «$no» } }. Toda columna de toda tabla
+       que sale en un archivo (las del mapa con «exporta» y items), según las migraciones, está una vez (en «sale» o en «no»), y nada más: una
+       columna nueva sin clasificar pone esto en rojo el mismo día que se escribe su migración (y, si llegara a la base igual, no sale).
+     - Coherente con lo demás: «notas» con sale false → «no» (nota); las que salen o salen por fila → «sale»; «internas» → «no» (interna); lo que
+       NUNCA_SE_EXPORTA toma → «no» (nunca) y «nunca» solo eso; «otra» solo una columna que apunta a una persona y no es la del archivo; la columna
+       de la persona sale; una columna con nombre de nota en «sale» está en «notas».
+     - El código: mapa.ts lee ARCHIVO de MAPA.archivo y columnaSale es solo «está en sale»; limpiar() deja pasar una columna de una tabla SOLO si
+       columnaSale (antes de todo lo demás); cada «select *» del archivo lleva su tabla.
+     Lo que no se sabe sin la base (cada columna de information_schema clasificada; una columna nueva con un nombre cualquiera y un texto del
+     equipo no sale del ZIP) lo comprueba pruebas/e2e/nota9u2.cjs. Al revés: alreves9u2. */
+  archivoPorColumna() {
+    const G = "archivoPorColumna", MJ = "packages/db/mapa-de-datos.json", MP = "apps/web/lib/datos/mapa.ts", X = "apps/web/lib/datos/exportar.ts", E = "pruebas/e2e/nota9u2.cjs";
+    for (const f of [MJ, MP, X]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    let M;
+    try { M = JSON.parse(readFileSync(MJ, "utf8")); } catch { return falla(G, MJ, 0, "el mapa de datos no se lee"); }
+    const A = M.archivo ?? {}, NO = A.$no ?? {}, notas = M.notas ?? {}, internas = M.internas ?? {};
+    const mp = sinComent(MP), lit = (n) => { const l = new RegExp(`export const ${n} = (\\/.*\\/);`).exec(mp)?.[1]; return l ? new RegExp(l.slice(1, -1)) : null; };
+    const ES_NOTA = lit("ES_NOTA"), NUNCA = lit("NUNCA_SE_EXPORTA");
+    if (!ES_NOTA || !NUNCA) return falla(G, MP, 0, "no encuentro ES_NOTA ni NUNCA_SE_EXPORTA");
+    if (!A.$fuente || !["otra", "nunca", "nota", "interna", "equipo"].every((k) => typeof NO[k] === "string" && NO[k].length > 10)) falla(G, MJ, 0, "«archivo» necesita su $fuente y el porqué de cada clave de «$no» (otra, nunca, nota, interna, equipo)");
+    // Las tablas que salen en un archivo: las del mapa con «exporta» (de la persona) y items (el catálogo del negocio, «select i.*»).
+    const exporta = new Map();
+    for (const [t, def] of Object.entries(M.tablas ?? {})) for (const r of def.reglas ?? []) if (r.exporta && !r.telefono) (exporta.get(t) ?? exporta.set(t, new Set()).get(t)).add(r.col);
+    if (!exporta.has("items")) exporta.set("items", new Set());
+    if (exporta.size < 60) falla(G, MJ, 0, `solo ${exporta.size} tablas salen en un archivo: el mapa ya no se lee bien`);
+    const { cols: COLS, renombre, refsUsers } = columnasMigraciones();
+    const aPersona = new Set(refsUsers.map(([, t, c]) => `${renombre.get(t) ?? t}.${c}`));
+    for (const [t, def] of Object.entries(M.tablas ?? {})) for (const r of def.reglas ?? []) if (!r.telefono) aPersona.add(`${t}.${r.col}`);
+    const tablas = Object.keys(A).filter((k) => !k.startsWith("$"));
+    for (const t of tablas) if (!exporta.has(t)) falla(G, MJ, 0, `archivo: ${t} no sale en ningún archivo (sobra o le falta su «exporta» en el mapa)`);
+    let n = 0;
+    for (const [t, propias] of exporta) {
+      const def = A[t], cols = COLS.get(t);
+      if (!cols) { falla(G, MJ, 0, `archivo: ${t} no existe en las migraciones`); continue; }
+      if (!def || !Array.isArray(def.sale) || typeof def.no !== "object" || Array.isArray(def.no)) { falla(G, MJ, 0, `archivo: falta ${t} (sale en un archivo y ninguna de sus columnas está clasificada: ${[...cols].join(", ")})`); continue; }
+      const sale = new Set(def.sale), no = def.no;
+      if (sale.size !== def.sale.length) falla(G, MJ, 0, `archivo: ${t}: una columna dos veces en «sale»`);
+      for (const c of cols) {
+        n++;
+        const k = `${t}.${c}`;
+        if (!sale.has(c) && !(c in no)) falla(G, MJ, 0, `archivo: ${k} no está clasificada (sale o no, y por qué): una columna nueva de una tabla que sale en «Descargar mis datos»`);
+        if (sale.has(c) && c in no) falla(G, MJ, 0, `archivo: ${k} está en «sale» y en «no»`);
+      }
+      for (const c of [...sale, ...Object.keys(no)]) if (!cols.has(c)) falla(G, MJ, 0, `archivo: ${t}.${c} no existe en las migraciones`);
+      for (const [c, v] of Object.entries(no)) if (!(v in NO) || v.startsWith("$")) falla(G, MJ, 0, `archivo: ${t}.${c}: «${v}» no es una clave de «$no»`);
+      for (const c of cols) {
+        const k = `${t}.${c}`, nota = notas[k], v = no[c];
+        if (nota && nota.sale === false && v !== "nota") falla(G, MJ, 0, `archivo: ${k} es una nota interna («notas»: sale false): va en «no» como nota`);
+        if (nota && nota.sale !== false && !sale.has(c)) falla(G, MJ, 0, `archivo: ${k} sale según «notas» (${JSON.stringify(nota.sale)}): va en «sale»`);
+        if (!nota && v === "nota") falla(G, MJ, 0, `archivo: ${k} dice «nota» y no está en «notas» (con su «ve»)`);
+        if (sale.has(c) && ES_NOTA.test(c) && !nota) falla(G, MJ, 0, `archivo: ${k} tiene nombre de nota y sale sin estar en «notas» (dónde la ve la persona)`);
+        if (k in internas && v !== "interna") falla(G, MJ, 0, `archivo: ${k} está en «internas»: va en «no» como interna`);
+        if (v === "interna" && !(k in internas)) falla(G, MJ, 0, `archivo: ${k} dice «interna» y no está en «internas» (con su porqué)`);
+        if (NUNCA.test(c) && v !== "nunca") falla(G, MJ, 0, `archivo: ${k} es de lo que nunca sale (NUNCA_SE_EXPORTA): va en «no» como nunca`);
+        if (v === "nunca" && !NUNCA.test(c)) falla(G, MJ, 0, `archivo: ${k} dice «nunca» y NUNCA_SE_EXPORTA no la toma`);
+        if (v === "otra" && (!aPersona.has(k) || propias.has(c))) falla(G, MJ, 0, `archivo: ${k} dice «otra» y no apunta a otra persona (ni llave a users ni columna del mapa, o es la de la persona del archivo)`);
+        if (propias.has(c) && !sale.has(c)) falla(G, MJ, 0, `archivo: ${k} es la columna de la persona de su archivo: sale`);
+      }
+    }
+    if (n < 900) falla(G, MJ, 0, `solo ${n} columnas de las tablas que salen: las migraciones ya no se leen bien`);
+    // El código: una sola puerta, la lista.
+    if (!/import MAPA from "\.\.\/\.\.\/\.\.\/\.\.\/packages\/db\/mapa-de-datos\.json"/.test(mp) || !/export const ARCHIVO\b[\s\S]{0,200}?ARCHIVO_MAPA\)/.test(mp) || !/const ARCHIVO_MAPA = [^\n]*\)\.archivo;/.test(mp)
+      || !/export const columnaSale = \(tabla: string, col: string\): boolean => ARCHIVO\.get\(tabla\)\?\.has\(col\) === true;/.test(mp)) falla(G, MP, 0, "ARCHIVO sale de «archivo» del mapa de datos y columnaSale es solo «está en sale» de su tabla");
+    const lim = cuerpoFn(sinComent(X), "limpiar"), i1 = lim.indexOf("if (tabla && !columnaSale(tabla, k)) continue;"), i2 = lim.indexOf("o[k] =");
+    if (i1 < 0 || i2 < 0 || i1 > i2) falla(G, X, 0, "limpiar: una columna de una tabla sale SOLO si columnaSale (antes de escribirla en la fila)");
+    const x = sinComent(X);
+    for (const m of x.matchAll(/select (\w+\.)?\*/g)) {
+      const linea = x.slice(x.lastIndexOf("\n", m.index) + 1, x.indexOf("\n", m.index));
+      if (!/banderasDeNotas\(/.test(linea) && !/from \(\$\{q\.sql\}\) t/.test(linea)) falla(G, X, x.slice(0, m.index).split("\n").length, "un «select *» del archivo sin su tabla (pasa por limpiar sin la lista de lo que sale)");
+    }
+    if (!existsSync(E)) return falla(G, E, 0, "falta la prueba contra la base");
+    const e = readFileSync(E, "utf8");
+    if (!/MAPA\.archivo/.test(e) || !/ok\(sinArchivo\.length === 0/.test(e) || !/ok\(fantasmasArchivo\.length === 0/.test(e) || !/add column if not exists \$\{COLN\}/.test(e) || !/columna nueva sin clasificar no sale/.test(e))
+      falla(G, E, 0, "nota9u2: cada columna de information_schema de las tablas que salen está en «archivo» (y ninguna de más), y una columna nueva con otro nombre y una nota del equipo no sale del ZIP");
+  },
+
   /* 9u-2 · guardianNombreUnico: dos guardianes con el mismo nombre en este objeto no fallan: el segundo REEMPLAZA al primero en silencio (9u-2
      llamó notaInternaNoSale al suyo y apagó sin aviso el de Soporte, 7b; lo cazó alreves7b). Cada nombre, una sola vez. Al revés: alreves9u2. */
   guardianNombreUnico() {

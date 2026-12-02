@@ -2578,7 +2578,7 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       agente con su servidor en otro puerto las manda sin querer al servidor de `:3100` (pasó con `rec1j`, `rec2` y `sop7b` en 9u-2; fallaron por
       tiempo antes de escribir nada). Pasarlas todas a la dirección del entorno, con guardián. (22 nov) _Hecho (comprobado el 24 nov): ninguna
       prueba de `pruebas/e2e/` lleva `localhost:3100`; las vigila el guardián `pruebasSinPuertoFijo`._
-- [ ] **→ 9u** · **Notas con otro nombre y datos que viajan sin pintarse, lo que quedó de 9u-2 (22 nov):** (1) la clasificación de 9u-2 va por NOMBRE de
+- [x] **→ 9u** · **Notas con otro nombre y datos que viajan sin pintarse, lo que quedó de 9u-2 (22 nov):** (1) la clasificación de 9u-2 va por NOMBRE de
       columna (`reason`, `note`, `motivo`, `nota`…): una nota del equipo guardada en una columna con otro nombre (`detail`, `comment`, un `jsonb`)
       no la ve; repasar las tablas exportadas por quién escribe cada columna de texto. (2) `lib/panel.ts` (hacia la línea 208) manda `adm.reason`
       (`status_reason`) y `tempReason` al Panel: comprobar que siempre se pintan. (3) `appeals.hidden_reason` quedó fuera del archivo ENTERA (con una
@@ -2586,6 +2586,25 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       notas de la prueba `nota9u2` se escriben directo en la base, no desde las hojas del equipo (son unas veinte): que al menos una por familia
       recorra la hoja. (5) Sale `business_members.hidden_reason` (la ve el dueño, no siempre el miembro): decisión en REVISION.
       **22 nov, hechos (1), (2) y (4); sigue abierta por (5), decisión en REVISION:** (1) auditadas las 480 columnas de texto, jsonb o arreglo de las 76 tablas del archivo por quién las escribe: salía `items.hidden_by` (quién del equipo ocultó un plato) y ya no sale; (2) el motivo de To'Latino sale de la base solo con la página oculta, suspendida o cerrada (y el del cierre temporal solo vigente), y llega solo a Hoy y Tu página; las notas de fotos, solo a Fotos y portada; (4) `nota9u2` escribe una nota por familia desde la hoja de Negocio 360. Guardián `notaInternaFueraDelArchivo` extendido (`alreves9u2`, 27).
+      **2 dic, cerrada por clase:** (1) la puerta del archivo ya no es el nombre de la columna: «archivo» de `packages/db/mapa-de-datos.json` clasifica
+      TODA columna de las 77 tablas que salen (las 76 de «Descargar mis datos» —también el archivo que arma el equipo en Usuarios 360°, su «Ver como» y
+      lo de cada cuenta fusionada— y `items`, el catálogo del archivo del negocio): 1 291 columnas, 1 184 salen y 107 no, cada una con su porqué
+      (otra persona, NUNCA_SE_EXPORTA, nota interna, «internas», quién del equipo). `limpiar()` de `lib/datos/exportar.ts` deja pasar una columna SOLO
+      si está en «sale» de su tabla (`columnaSale` de `lib/datos/mapa.ts`): una columna nueva, una nota del equipo con cualquier nombre o un jsonb sin
+      clasificar no sale (falla cerrada); ES_NOTA, «notas», «internas» y NUNCA_SE_EXPORTA quedan como segunda capa (las condiciones por fila). Lo que
+      sale hoy es lo mismo que salía (la auditoría de las 480 columnas del 22 nov). Las demás exportaciones: las del Super Admin (transacciones,
+      planes, analítica, eventos) y las demás partes del archivo del negocio y las sanciones van por columnas escritas una a una, sin «select *» ni
+      regla por nombre; el guardián exige que todo «select *» del archivo lleve su tabla. Guardián nuevo `archivoPorColumna`: toda columna de toda
+      tabla que sale (leída de las migraciones) está clasificada una vez y es coherente con «notas», «internas» y NUNCA_SE_EXPORTA; una migración que
+      agrega una columna sin clasificarla queda en rojo el mismo día. Al revés: `alreves9u2` 59/59 (19 casos nuevos: la lista, el código, dos migraciones
+      nueva, y la base con una columna agregada). `nota9u2` (220 ✓) compara «archivo» con `information_schema` y agrega una columna nueva con un
+      nombre que no parece nota y un texto del equipo a una recomendación de la persona: no sale del ZIP (comprobado que con la puerta quitada sale y
+      la prueba cae). (3) `appeals.hidden_reason` sigue fuera entera, decisión anotada en REVISION (22 nov, «Decide tú» 1): lo que la persona vio sale
+      por la columna original. (5) sigue en su propia línea, abajo (es decisión del fundador, no código).
+- [ ] **→ 9u** · **Decisión del fundador: `business_members.hidden_reason` en «Descargar mis datos» (de la línea de arriba, 2 dic):** hoy SALE en el
+      archivo del miembro (el motivo por el que To'Latino lo quitó de la página del negocio; lo pinta el Panel del dueño). Está en REVISION (22 nov,
+      «Decide tú» 1). Si decide que no salga: en `packages/db/mapa-de-datos.json`, «notas» `sale: false` y en «archivo» de `business_members` pasarla a
+      «no» como «nota» (el guardián `archivoPorColumna` exige las dos).
 - [x] **→ 9u** · **La nota «interna» no sale del equipo: lo que encontró la revisión aparte (21 nov) y no es un cambio de etiqueta.**
       (1) **«Descargar mis datos» exporta columnas donde cae una nota interna** (`lib/datos/exportar.ts` hace `select *` de las tablas del mapa y solo
       quita las columnas de otra persona, las de `equipo` y `NUNCA_SE_EXPORTA`): `claims.reason` (aplicar un reclamo, `Colas.tsx`),

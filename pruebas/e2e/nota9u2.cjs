@@ -39,6 +39,9 @@ const mp = fs.readFileSync(path.join(ENT.RAIZ, 'apps/web/lib/datos/mapa.ts'), 'u
 const lit = /export const ES_NOTA = (\/.*\/);/.exec(mp)?.[1];
 if (!lit) throw new Error('no encuentro ES_NOTA en lib/datos/mapa.ts');
 const ES_NOTA = new RegExp(lit.slice(1, -1));
+// 2 dic · Lo que sale de cada tabla, columna por columna (la única puerta de limpiar(); guardián archivoPorColumna).
+const ARCH = MAPA.archivo ?? {};
+const COLN = 'n9u2_columna_nueva';
 
 const postArchivo = (p, id) => p.evaluate(async (id) => { const r = await fetch(`/api/datos/archivo/${id}`, { method: 'POST' }); return { s: r.status, b: r.ok ? Array.from(new Uint8Array(await r.arrayBuffer())) : [] }; }, id);
 const html = async (p, url) => { const r = await p.request.get(B + url); return { s: r.status(), t: await r.text() }; };
@@ -63,6 +66,8 @@ const ADM = '5705550199';
   const exp = sql(`select distinct tabla from data_map where exporta is not null and rol = 'persona' order by 1`).split('\n').filter(Boolean);
   ok(exp.length > 60, `tablas que salen en «Descargar mis datos»: ${exp.length}`);
   const tablas = [...exp, 'items']; // items: el catálogo del archivo del negocio («select i.*»)
+  // 2 dic · La columna de prueba del paso 1 (una columna nueva sin clasificar): si una corrida cortada la dejó, sale antes de contar.
+  sql(`alter table recommendations drop column if exists ${COLN}`);
   const cols = sql(`select table_name || '.' || column_name from information_schema.columns where table_schema = 'public' and table_name in (${tablas.map((t) => `'${t}'`).join(', ')}) order by 1`).split('\n').filter(Boolean);
   ok(cols.length > 800, `columnas de esas tablas en information_schema.columns: ${cols.length}`);
   const notas = cols.filter((k) => ES_NOTA.test(k.split('.')[1]));
@@ -72,6 +77,13 @@ const ADM = '5705550199';
   const todas = new Set(sql(`select table_name || '.' || column_name from information_schema.columns where table_schema = 'public'`).split('\n'));
   const fantasmas = Object.keys(NOTAS).filter((k) => !todas.has(k));
   ok(fantasmas.length === 0, `toda nota clasificada existe en la base${fantasmas.length ? ': ' + fantasmas.join(', ') : ''}`);
+  // 2 dic (LAUNCH 9u, «Notas con otro nombre») · La puerta del archivo es la lista por tabla y columna («archivo» del mapa de datos), no el nombre:
+  // TODA columna de cada tabla que sale está clasificada (sale, o no y por qué) y ninguna clasificada falta en la base.
+  const sinArchivo = cols.filter((k) => { const [t, c] = k.split('.'), a = ARCH[t]; return !a || !(a.sale.includes(c) || c in a.no); });
+  ok(sinArchivo.length === 0, `«archivo»: toda columna de las tablas que salen está clasificada (${cols.length})${sinArchivo.length ? ': ' + sinArchivo.join(', ') : ''}`);
+  const fantasmasArchivo = Object.entries(ARCH).filter(([t]) => !t.startsWith('$')).flatMap(([t, a]) => [...a.sale, ...Object.keys(a.no)].map((c) => `${t}.${c}`)).filter((k) => !todas.has(k));
+  ok(fantasmasArchivo.length === 0, `«archivo»: toda columna clasificada existe en la base${fantasmasArchivo.length ? ': ' + fantasmasArchivo.join(', ') : ''}`);
+  ok(Object.keys(ARCH).filter((t) => !t.startsWith('$')).sort().join() === [...tablas].sort().join(), `«archivo» clasifica exactamente las ${tablas.length} tablas que salen`);
   const internas = Object.entries(NOTAS).filter(([, v]) => v.sale === false).map(([k]) => k);
   // 22 nov · (2) «internas»: columnas que no salen aunque la fila sea de la persona (tickets.door_name: el texto de búsqueda de la puerta, con el nombre
   // que escribió el negocio; media.rev_llave: la ruta interna de la copia de revisión). La misma fuente: «internas» del mapa de datos.
@@ -171,6 +183,13 @@ const ADM = '5705550199';
     const TKN = sql(`insert into tickets (event_date_id, event_id, city_id, ticket_type_id, operation_id, holder_user_id, holder_name, admits, kind, price_cents, fee_cents, discount_cents)
       select event_date_id, event_id, city_id, ticket_type_id, operation_id, '${UA}', 'Invitada ${tag('PUE')}', 1, kind, price_cents, fee_cents, discount_cents from tickets order by id limit 1 returning id`).split('\n')[0];
     ok(/^\d+$/.test(TKN) && sql(`select door_name from tickets where id = ${TKN}`).includes('invitada'), `un boleto de la persona con su door_name armado por la base (${TKN})`);
+    // 2 dic · Una columna NUEVA en una tabla que sale, con un nombre que no parece nota, y un texto del equipo en la fila de la persona: no sale
+    // (antes salía: la puerta era el nombre). Se quita al final (y al empezar, si una corrida cortada la dejó).
+    restaurar.push(() => sql(`alter table recommendations drop column if exists ${COLN}`));
+    sql(`alter table recommendations add column if not exists ${COLN} text`);
+    T['columna nueva'] = tag('COLN');
+    R(`update recommendations set ${COLN} = 'Del equipo ${T['columna nueva']}' where by_user_id = '${UA}'`);
+    ok(sql(`select count(*) from recommendations where by_user_id = '${UA}' and ${COLN} like '%${T['columna nueva']}'`) === '1', `una columna nueva (${COLN}) con un texto del equipo en la recomendación de la persona`);
     // ── El archivo de la persona ──
     console.log('1b · Descargar mis datos (lo arma el barrido; se baja con POST)');
     const E1 = sql(`insert into data_exports (user_id, is_test) values ('${UA}', true) returning id`).split('\n')[0];
@@ -182,6 +201,8 @@ const ADM = '5705550199';
     const J = (k) => JSON.parse(z[`${k}.json`]?.toString('utf8') ?? '[]');
     for (const k of INTERNAS_TEXTO) ok(!todo.includes(T[k]), `interna no sale: ${k} (ningún archivo del ZIP trae su nota)`);
     for (const k of SALEN) ok(todo.includes(T[k]), `sale: ${k}`);
+    const recs = J(sql(`select exporta from data_map where tabla = 'recommendations' and exporta is not null and rol = 'persona' limit 1`));
+    ok(!todo.includes(T['columna nueva']) && recs.length > 0 && recs.every((x) => !(COLN in x)), `una columna nueva sin clasificar no sale (${COLN}: ni su texto en el ZIP ni la columna en ${recs.length} recomendaciones)`);
     const archivo = (t) => sql(`select exporta from data_map where tabla = '${t}' and exporta is not null and rol = 'persona' limit 1`);
     for (const k of internas) {
       const [t, c] = k.split('.'), f = archivo(t), filas = J(f);

@@ -3,12 +3,16 @@
 //     clasificar que sale; una regla ES_NOTA más corta; una interna marcada «sale»; una condición que no es de la lista; la nota del sello o el motivo
 //     del reclamo otra vez en los datos de la página; la nota de la revisión de fotos otra vez en Moderación; la prueba sin su recorrido de la base.
 //   - el guardián guardianNombreUnico: un guardián con el nombre de otro (el segundo reemplaza al primero sin avisar).
+//   - 2 dic · el guardián archivoPorColumna (con SU mensaje): limpiar sin la lista, columnaSale que deja pasar lo que no está, un «select *» sin su
+//     tabla; una columna sin clasificar (por el mapa o por una migración nueva), una que no existe, una tabla que sale sin su lista; una nota interna,
+//     una de NUNCA_SE_EXPORTA o una de «internas» clasificada como otra cosa; la de la persona como «otra»; la prueba sin su comparación con la base.
+//     Y nota9u2 (la base): una columna de la base sin clasificar (en el mapa o agregada a la base) y una clasificada que la base no tiene.
 //   - la prueba nota9u2 contra la base (NOTA9U2_SOLO_BASE=1: no necesita el servidor): una nota de una tabla exportada sin clasificar, y una
 //     clasificada que no existe en la base; 0211: la base sin el check de Soporte (support_messages_equipo_sin_persona) o con él sin validar.
 // Se restaura cada archivo; al final, los guardianes y nota9u2 (solo la base) vuelven a pasar.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync, spawnSync } = require('child_process');
-const R = ENT.RAIZ, G = 'notaInternaFueraDelArchivo';
+const R = ENT.RAIZ, G = 'notaInternaFueraDelArchivo', GA = 'archivoPorColumna';
 const X = 'apps/web/lib/datos/exportar.ts', MP = 'apps/web/lib/datos/mapa.ts', MJ = 'packages/db/mapa-de-datos.json', E = 'pruebas/e2e/nota9u2.cjs';
 const casos = [
   [X, 'if (s === false) continue;', 'if (s === false && false) continue;', 'limpiar: cada columna pasa por notaSale'],
@@ -52,6 +56,27 @@ const casos = [
   [E, "sinClasificar.length === 0, `ninguna nota sin clasificar", "true, `ninguna nota", 'la prueba recorre information_schema.columns'],
   // guardianNombreUnico: un guardián con el nombre de otro lo reemplaza en silencio (lo que pasó aquí con el de Soporte, 7b).
   ['guardianes/run.mjs', '  notaInternaFueraDelArchivo() {', '  notaInternaNoSale() {', 'el guardián «notaInternaNoSale» ya existe', 'guardianNombreUnico'],
+  // 2 dic (LAUNCH 9u, «Notas con otro nombre») · archivoPorColumna: la puerta del archivo vuelve a ser el nombre, o la lista se desarma.
+  [X, '    if (tabla && !columnaSale(tabla, k)) continue;\n', '', 'limpiar: una columna de una tabla sale SOLO si columnaSale', GA],
+  [MP, '=> ARCHIVO.get(tabla)?.has(col) === true;', '=> ARCHIVO.get(tabla)?.has(col) !== false;', 'columnaSale es solo «está en sale»', GA],
+  [X, 'sql: `select kind as tipo, reason as motivo,', 'sql: `select *, kind as tipo, reason as motivo,', 'un «select *» del archivo sin su tabla', GA],
+  [MJ, '"recommendations": {"sale": ["id", "by_user_id", "city_id", "business_name", ', '"recommendations": {"sale": ["id", "by_user_id", "city_id", ', 'archivo: recommendations.business_name no está clasificada', GA],
+  [MJ, '"recommendations": {"sale": ["id", ', '"recommendations": {"sale": ["detalle_equipo", "id", ', 'archivo: recommendations.detalle_equipo no existe en las migraciones', GA],
+  [MJ, '"no": {"decided_by": "otra", "decision_reason": "nota"}},\n    "claims"', '"no": {"decided_by": "otra", "decision_reason": "otra"}},\n    "claims"', 'archivo: recommendations.decision_reason es una nota interna', GA],
+  [MJ, '"revoked_staff": "otra", "revoked_reason": "nota"}}', '"revoked_staff": "otra"}}', 'archivo: passkeys.revoked_reason no está clasificada', GA],
+  [MJ, '"public_key": "nunca"', '"public_key": "otra"', 'archivo: passkeys.public_key es de lo que nunca sale', GA],
+  [MJ, '"door_name": "interna"', '"door_name": "otra"', 'archivo: tickets.door_name está en «internas»', GA],
+  [MJ, '"comp_name"], "no": {', '"comp_name", "comp_by"], "no": {', 'archivo: tickets.comp_by está en «sale» y en «no»', GA],
+  [MJ, '    "user_badges": {"sale": ["id", "user_id", "badge_key", "month", "granted_at"], "no": {"by_staff": "otra", "reason": "nota"}},\n', '', 'archivo: falta user_badges', GA],
+  [MJ, '"user_badges": {"sale": ["id", "user_id", "badge_key", "month", "granted_at"], "no": {"by_staff": "otra"', '"user_badges": {"sale": ["id", "badge_key", "month", "granted_at"], "no": {"user_id": "otra", "by_staff": "otra"', 'archivo: user_badges.user_id dice «otra»', GA],
+  [E, 'ok(sinArchivo.length === 0,', 'ok(true || sinArchivo.length === 0,', 'nota9u2: cada columna de information_schema', GA],
+  [E, "columna nueva sin clasificar no sale", "columna nueva no sale", 'nota9u2: cada columna de information_schema', GA],
+];
+// 2 dic · Una migración nueva agrega una columna (con un nombre que no parece nota) a una tabla que sale en el archivo, sin clasificarla.
+const migraciones = [
+  ['9999_alreves9u2_columna.sql', 'alter table recommendations add column if not exists detalle text;\n', 'archivo: recommendations.detalle no está clasificada'],
+  // Una tabla nueva con personas: primero entra al mapa (qué se exporta, qué se borra), y entonces a «archivo» (mapaDeDatos la pide).
+  ['9999_alreves9u2_tabla.sql', 'create table if not exists alreves_archivo (\n  id bigint primary key,\n  user_id uuid references users (id)\n);\n', 'alreves_archivo.user_id apunta a una persona y no está en el mapa de datos', 'mapaDeDatos'],
 ];
 // Los que caza la prueba contra la base (sin el servidor).
 const casosBase = [
@@ -59,6 +84,9 @@ const casosBase = [
   [MJ, '"media.rev_llave": {', '"media.rev_llavero": {', 'cada columna de «internas» existe en la base'],
   [MJ, '    "user_badges.reason": {"sale": false, "ve": "el porqué del equipo al subir un rango; nadie lo pinta"}', '    "user_badges.reasons": {"sale": false, "ve": "el porqué del equipo al subir un rango; nadie lo pinta"}', 'ninguna nota sin clasificar en «notas» del mapa de datos: user_badges.reason'],
   [MJ, '    "user_badges.reason": {"sale": false, "ve": "el porqué del equipo al subir un rango; nadie lo pinta"}', '    "user_badges.reason": {"sale": false, "ve": "el porqué del equipo al subir un rango; nadie lo pinta"},\n    "user_badges.motivo": {"sale": false, "ve": "una columna que la base no tiene"}', 'toda nota clasificada existe en la base: user_badges.motivo'],
+  // 2 dic · «archivo» contra la base: una columna de la base sin clasificar, y una clasificada que la base no tiene.
+  [MJ, '"user_badges": {"sale": ["id", "user_id", "badge_key", "month", "granted_at"]', '"user_badges": {"sale": ["id", "user_id", "badge_key", "granted_at"]', '«archivo»: toda columna de las tablas que salen está clasificada'],
+  [MJ, '"user_badges": {"sale": ["id", "user_id", "badge_key", "month", "granted_at"]', '"user_badges": {"sale": ["id", "user_id", "badge_key", "month", "granted_at", "mes"]', '«archivo»: toda columna clasificada existe en la base'],
 ];
 const soloTextos = !!process.env.ALREVES_SOLO_TEXTOS;
 let bien = 0, total = 0;
@@ -81,6 +109,15 @@ for (const [f, a, b, msg, g = G] of casos) {
   console.log(`  ${l ? '✓' : '✗'} ${g} al revés (${path.basename(f)}: «${msg}»)${l ? ' → ' + l.trim().slice(0, 200) : L.length ? ' → otro mensaje: ' + L[0].trim().slice(0, 160) : ' → el guardián no falló'}`);
   if (l) bien++;
 }
+for (const [nombre, sqlTxt, msg, g = GA] of migraciones) {
+  total++;
+  const ruta = path.join(R, 'packages/db/migrations', nombre);
+  let L;
+  try { fs.writeFileSync(ruta, sqlTxt); L = guardian(g); } finally { fs.rmSync(ruta, { force: true }); }
+  const l = soloTextos ? L[0] : L.find((x) => x.includes(msg));
+  console.log(`  ${l ? '✓' : '✗'} ${g} al revés (migración ${nombre}: «${msg}»)${l ? ' → ' + l.trim().slice(0, 200) : L.length ? ' → otro mensaje: ' + L[0].trim().slice(0, 160) : ' → el guardián no falló'}`);
+  if (l) bien++;
+}
 for (const [f, a, b, msg] of casosBase) {
   total++;
   const r = cambiar(f, a, b, base);
@@ -96,9 +133,11 @@ const CK = 'support_messages_equipo_sin_persona', psql = (q) => (soloTextos ? ''
 const restaurar = () => psql(VOLVER);
 // 29 nov · Antes de romper la base, la marca de pruebas/lib/base-rota.cjs con lo que la devuelve (un corte a mitad —el tope de subir.mjs, un kill—
 // no corre el «finally»); al empezar, lo que dejó roto una corrida anterior se devuelve. Guardián alrevesDevuelveLaBase.
-const BR = require('../lib/base-rota.cjs'), SUITE = 'alreves9u2', VOLVER = `alter table support_messages drop constraint if exists ${CK}; alter table support_messages add constraint ${CK} check (sender = 'user' or user_id is null) not valid; alter table support_messages validate constraint ${CK};`;
+const BR = require('../lib/base-rota.cjs'), SUITE = 'alreves9u2', VOLVER = `alter table user_badges drop column if exists alreves_detalle; alter table support_messages drop constraint if exists ${CK}; alter table support_messages add constraint ${CK} check (sender = 'user' or user_id is null) not valid; alter table support_messages validate constraint ${CK};`;
 if (!soloTextos) { BR.devolver(); restaurar(); }
 const casosDeLaBase = [
+  // 2 dic · La base gana una columna (con un nombre cualquiera) en una tabla que sale, sin clasificarla: nota9u2 (la base) lo caza. VOLVER la quita.
+  [`alter table user_badges add column if not exists alreves_detalle text;`, '«archivo»: toda columna de las tablas que salen está clasificada', 'una columna nueva sin clasificar'],
   [`alter table support_messages drop constraint ${CK};`, 'Soporte: la base rechaza una respuesta del equipo con la cuenta de la persona', 'la base sin el check'],
   [`alter table support_messages drop constraint ${CK}; alter table support_messages add constraint ${CK} check (sender = 'user' or user_id is null) not valid;`, '… y el check está validado sobre lo que ya había', 'el check sin validar'],
 ];

@@ -65,6 +65,16 @@ export const NOTAS: Record<string, { sale: boolean | string; ve: string }> = Obj
    notaInternaFueraDelArchivo; la prueba contra la base, nota9u2. */
 export const INTERNAS: Record<string, { ve: string }> = Object.fromEntries(Object.entries(MAPA.internas).filter(([k]) => !k.startsWith("$"))) as Record<string, { ve: string }>;
 export const columnaInterna = (tabla: string, col: string): boolean => `${tabla}.${col}` in INTERNAS;
+/* 2 dic (LAUNCH 9u, «Notas con otro nombre») · Lo que sale de cada tabla en un archivo, columna por columna: «archivo» de
+   packages/db/mapa-de-datos.json, tabla → { sale: [columnas], no: { columna: por qué } }. «sale» es la ÚNICA puerta: una columna que no está ahí
+   (una nueva, una nota del equipo con un nombre que no parece nota, una tabla sin clasificar) no sale. Antes la puerta era el nombre (ES_NOTA) y
+   lo que no se llamaba como una nota salía. ES_NOTA, NOTAS, INTERNAS y NUNCA_SE_EXPORTA siguen como segunda capa (las condiciones por fila).
+   Guardián archivoPorColumna (cada columna de cada tabla exportada, según las migraciones, clasificada una vez); la prueba contra la base, nota9u2. */
+type ClaseArchivo = { sale: string[]; no: Record<string, string> };
+const ARCHIVO_MAPA = (MAPA as unknown as { archivo: Record<string, ClaseArchivo | string | Record<string, string>> }).archivo;
+export const ARCHIVO: ReadonlyMap<string, ReadonlySet<string>> = new Map(
+  Object.entries(ARCHIVO_MAPA).filter(([k]) => !k.startsWith("$")).map(([t, v]) => [t, new Set((v as ClaseArchivo).sale)]));
+export const columnaSale = (tabla: string, col: string): boolean => ARCHIVO.get(tabla)?.has(col) === true;
 /* Una condición de NOTAS: solo «columna = 'valor'» o «columna in ('a', 'b')» (va dentro de la consulta de la exportación). */
 export const CONDICION_NOTA = /^[a-z_]+ (= '[a-z_]+'|in \('[a-z_]+'(, '[a-z_]+')*\))$/;
 /* ¿Sale esta columna de esta tabla? true / false / la condición por fila. Lo que no tiene nombre de nota, sale (lo demás lo deciden el mapa y
