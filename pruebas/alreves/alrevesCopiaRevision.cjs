@@ -94,7 +94,7 @@ const casos = [
   [FP, '  if (publica) {\n    await borrarObjeto(publica);', '  if (publica) {\n    await (await import("./datos/purgar")).fotosFuera([{ url: vieja, w: f.w, var_widths: f.var_widths, rev_llave: null }]);\n    await borrarObjeto(publica);', 'fotosFuera (borra la maestra, sus variantes y su copia de revisión) solo desde la purga'],
   [FP, '    if (ahora && (ahora.status !== f.status || ahora.url !== f.url)) { await c.query("rollback"); return null; }\n', '', 'moverAPrivada vuelve a leer su fila bajo candado'],
   // Una quitada que vuelve a visible sin prepararVuelta; una copia sin «for share».
-  [AN, '      if (v === "no_esta") return "Esa foto no se puede restaurar.";\n', '', 'devuelve una foto quitada sin usar lo que dice devolverQuitada'],
+  [AN, '      if (v === "no_esta") return E2("Esa foto no se puede restaurar.", "That photo can’t be restored.");\n', '', 'devuelve una foto quitada sin usar lo que dice devolverQuitada'],
   [AN, '      if (v === "oculta" || v === "rechazada" || v === "en_revision" || v === "sin_maestra") {', '      if (v === "oculta" || v === "rechazada" || v === "sin_maestra") {', 'devuelve una foto quitada sin usar lo que dice devolverQuitada'],
   [AN, 'E2 = (a: string, b: string) => dosIdiomas(!(lang === "en"), a, b);', 'E2 = (a: string, b: string) => (lang === "en" ? b : a);', 'devuelve una foto quitada sin usar lo que dice devolverQuitada'],
   [AP, '        if (v === "oculta" || v === "rechazada" || v === "en_revision" || v === "sin_maestra") return { err: C.textoVuelta(v, E2) };\n', '', 'devuelve una foto quitada sin usar lo que dice devolverQuitada'],

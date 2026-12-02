@@ -75,7 +75,7 @@ const casos = [
   [ACO, 'if (await esSuPersona(c, s.id, ...sc.personas)) return E2(', 'if (aprobar && await esSuPersona(c, s.id, ...sc.personas)) return E2(', FORMA, 'decidirCambio: solo al aplicar (rechazar lo suyo, abierto)'],
   [ACO, "case when target_kind = 'user' then array[target_id, payload->>'into']", "case when target_kind = 'user' then array[target_id]", "decidirCambio: las cuentas del cambio", 'decidirCambio sin la cuenta de destino de una fusión'],
   [ACO, 'if (await esSuPersona(c, s.id, cl.user_id, b?.owner)) return E2(', 'if (await esSuPersona(c, s.id, cl.user_id)) return E2(', 'decidirReclamo: su propia persona se rechaza', 'decidirReclamo sin el dueño de hoy'],
-  [ACO, '    if (!rv) return "Esa reseña ya no existe.";\n', '    if (!rv) return "Esa reseña ya no existe.";\n    if (rv.user_id === s.id) return "Es tu reseña.";\n', MISMA, 'una regla nueva con «rv.user_id === s.id»'],
+  [ACO, '    if (!rv) return E2("Esa reseña ya no existe.", "That review no longer exists.");\n', '    if (!rv) return E2("Esa reseña ya no existe.", "That review no longer exists.");\n    if (rv.user_id === s.id) return "Es tu reseña.";\n', MISMA, 'una regla nueva con «rv.user_id === s.id»'],
   [ACO, 'ref: ["review", rv.id], E2 });', 'ref: ["review", rv.id] });', 'aplicarSancion sin su E2', 'decidirRep: aplicarSancion sin E2 (revisión de Fable, M2)'],
   [RA, 'if (await esSuPersona(c, s.id, uid)) return { ok: false', 'if (false) return { ok: false', 'sancionar: su propia persona se rechaza', 'como estaba: un repartidor del equipo se sanciona'],
   [RA, 'if (await esSuPersona(c, s.id, x.uid)) return { ok: false', 'if (false) return { ok: false', 'levantarSancion: su propia persona se rechaza', 'como estaba: un repartidor del equipo se levanta su suspensión'],
@@ -97,7 +97,7 @@ const casos = [
   [U3, 'if (u.yoMismo) avisos.push(', 'if (false) avisos.push(', 'Usuarios 360°: su propia persona lo dice arriba', 'Usuarios 360° sin decir por qué no hay acciones'],
   [RP, 'sancionar: s.puede("dlv", "retirar") && !r.suya', 'sancionar: s.puede("dlv", "retirar")', 'el 360° del repartidor no ofrece sancionar', 'el 360° del repartidor ofrece sancionarse'],
   // ── La clase entera: una regla nueva de lo propio con la misma cuenta, en otro sitio ──
-  [AU, '    if (h.id === u.id) return "Ese es el teléfono de esta misma cuenta.";\n', '    if (h.id === u.id) return "Ese es el teléfono de esta misma cuenta.";\n    if (u.id === s.id) return "Eso no se pide para uno mismo.";\n', MISMA, 'una regla nueva con u.id === s.id'],
+  [AU, '    if (h.id === u.id) return E2("Ese es el teléfono de esta misma cuenta.", "That is this same account’s phone number.");\n', '    if (h.id === u.id) return E2("Ese es el teléfono de esta misma cuenta.", "That is this same account’s phone number.");\n    if (u.id === s.id) return "Eso no se pide para uno mismo.";\n', MISMA, 'una regla nueva con u.id === s.id'],
   [TB, 'export async function excluir(staffId: string, ciudad: string, mes: string, uid: string, fuera: boolean, motivo: string) {\n',
     'export async function excluir(staffId: string, ciudad: string, mes: string, uid: string, fuera: boolean, motivo: string) {\n  if (uid === staffId) return { ok: false as const, mensaje: "x" };\n', MISMA, 'en lib: uid === staffId'],
   [TB, 'export async function excluir(', 'export function esLaMia(persona: { id: string }, yo: { id: string }) { return persona.id === yo.id; }\nexport async function excluir(', MISMA, 'en lib: persona.id === yo.id'],

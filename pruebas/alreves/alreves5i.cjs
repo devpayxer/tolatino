@@ -34,7 +34,7 @@ const casos = [
   ['analiticaSinPersonas', K, 'select x.city_id, (x.created_at at time zone ci.timezone)::date as dia, x.business_id, b.name as negocio,', 'select x.city_id, (x.created_at at time zone ci.timezone)::date as dia, x.business_id, x.user_id, b.name as negocio,'],
   ['analiticaSinPersonas', UI, '{ type: "note", tone: "info", icon: "lock", t: E2("Solo cifras por ciudad y día: nunca quién publicó, votó o canjeó.", "Figures only by city and day: never who posted, voted or redeemed.") },', '{ type: "note", tone: "info", icon: "lock", t: "Solo cifras", cta: "Ver", onCta: () => router.push("/admin/usuarios") },'],
   // loteNoTocaOficial
-  ['loteNoTocaOficial', LO, '    if (x.oficial || !x.autor) return "Es de la cuenta oficial: no se oculta en lote.";\n', ''],
+  ['loteNoTocaOficial', LO, '    if (x.oficial || !x.autor) return E2("Es de la cuenta oficial: no se oculta en lote.", "It is from the official account: it is not hidden in bulk.");\n', ''],
   ['loteNoTocaOficial', LO, "${k === \"pub\" ? \"t.author_kind = 'official'\" : \"false\"} as oficial", 'false as oficial'],
   ['loteNoTocaOficial', CT, 'const r = await loteOcultarUno(x.k, x.id, motivo)', 'const r = await (x.k === "pub" ? pubOcultar(x.id, true, motivo) : loteOcultarUno(x.k, x.id, motivo))'],
 ];

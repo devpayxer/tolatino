@@ -32,22 +32,27 @@ async function hacer(accion: "editar" | "aprobar", negocio: string, motivo: stri
   return { ok: true, mensaje: ok };
 }
 export async function planExtender(negocio: string, dias: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const n = Math.round(Number(String(dias ?? "").replace(/\D/g, "")) || 0);
-  return hacer("editar", negocio, motivo, (s, al) => extenderPrueba(String(negocio), n, s.id, String(motivo ?? "").trim(), al), "plan.extender_prueba", { dias: n }, `Prueba extendida ${n} días. El dueño lo ve en Tu plan.`);
+  return hacer("editar", negocio, motivo, (s, al) => extenderPrueba(String(negocio), n, s.id, String(motivo ?? "").trim(), al), "plan.extender_prueba", { dias: n }, E2(`Prueba extendida ${n} días. El dueño lo ve en Tu plan.`, `Trial extended ${n} days. The owner sees it in Your plan.`));
 }
 export async function planCortesia(negocio: string, dias: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const n = Math.round(Number(String(dias ?? "").replace(/\D/g, "")) || 0);
-  return hacer("aprobar", negocio, motivo, (s, al) => darCortesia(String(negocio), n, s.id, String(motivo ?? "").trim(), al), "plan.cortesia", { dias: n }, `Pro de cortesía por ${n} días.`);
+  return hacer("aprobar", negocio, motivo, (s, al) => darCortesia(String(negocio), n, s.id, String(motivo ?? "").trim(), al), "plan.cortesia", { dias: n }, E2(`Pro de cortesía por ${n} días.`, `Complimentary Pro for ${n} days.`));
 }
 export async function planQuitarCortesia(negocio: string, motivo: string): Promise<ResAdm> {
-  return hacer("aprobar", negocio, motivo, (s, al) => quitarCortesia(String(negocio), s.id, String(motivo ?? "").trim(), al), "plan.quitar_cortesia", null, "Cortesía quitada: pasa a Free (nada se borra).");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  return hacer("aprobar", negocio, motivo, (s, al) => quitarCortesia(String(negocio), s.id, String(motivo ?? "").trim(), al), "plan.quitar_cortesia", null, E2("Cortesía quitada: pasa a Free (nada se borra).", "Courtesy removed: it goes to Free (nothing is deleted)."));
 }
 export async function planReintentar(negocio: string, motivo: string): Promise<ResAdm> {
-  return hacer("editar", negocio, motivo, (s, al) => reintentarCobro(String(negocio), s.id, al), "plan.reintentar_cobro", null, "Cobrado: sigue con Pro.");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  return hacer("editar", negocio, motivo, (s, al) => reintentarCobro(String(negocio), s.id, al), "plan.reintentar_cobro", null, E2("Cobrado: sigue con Pro.", "Charged: it stays on Pro."));
 }
 
 export async function planAnular(negocio: string, motivo: string): Promise<ResAdm> {
-  return hacer("aprobar", negocio, motivo, (s, al) => anularSuscripcion(String(negocio), s.id, String(motivo ?? "").trim(), al), "plan.anular", null, "Suscripción anulada: pasa a Free al final del período (nada se borra).");
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  return hacer("aprobar", negocio, motivo, (s, al) => anularSuscripcion(String(negocio), s.id, String(motivo ?? "").trim(), al), "plan.anular", null, E2("Suscripción anulada: pasa a Free al final del período (nada se borra).", "Subscription canceled: it goes to Free at the end of the period (nothing is deleted)."));
 }
 
 /* Comisiones: un cambio se programa con 30 días (los negocios reciben el aviso); lo ya vendido no cambia. */

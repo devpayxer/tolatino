@@ -308,6 +308,82 @@ const cuerpoDeFuncion = (t, b) => {
   }
   return { tipo: "otro" };
 };
+/* 30 nov (LAUNCH 9b, segunda ronda de «mensajes de las acciones del Super Admin en dos idiomas») · textosSueltosEnAdmin(t): los literales de texto para personas que una
+   acción del Super Admin deja SIN E2: (1) `return "Texto."` (o plantilla o ternario; también `?? "…"`/`|| "…"` y los paréntesis de agrupar) — los validadores de
+   hacer(…) devuelven el error como cadena; (2) la llamada a un ayudante de error local con UN solo texto, `no("Texto.")` (el ayudante es cualquier `const x = (m: string) =>
+   ({ ok: false, mensaje: m })` del archivo, más no/mal); (3) el texto del éxito que se pasa a hacer(…, "Texto.")/soloAdmin(…) (ayudantes con un parámetro `ok: string`);
+   (4) un cuerpo de flecha que es un literal (`(x) => "Texto."`). Lo que está dentro de una llamada (E2(…), c.query("SELECT…"), `.map(…)`), de un objeto o de una lista no cuenta:
+   solo el literal «suelto». Un literal es texto cuando empieza en mayúscula o «¿»/«¡» y (tiene espacios, termina en .!?:… o abre con ¿¡): un código en minúscula, una clave,
+   un nombre de acción, un solo término ("ok", "admin") o SQL en una llamada NO caen. Un ayudante con DOS argumentos (es, en) ya es el par. Recorre el archivo tal cual: salta
+   los comentarios y las expresiones regulares. Devuelve [{ ini, fin, v, forma }]. Lo usa mensajesAdminTextosSueltos. */
+const textosSueltosEnAdmin = (t) => {
+  const toks = [], n = t.length; let i = 0;
+  const regexOk = () => { const p = toks[toks.length - 1]; if (!p) return true; if (p.k === "w") return /^(return|typeof|case|in|of|void|delete|throw|else|do|new|await|yield)$/.test(p.v); if (p.k === "s" || p.k === "n" || p.k === "r") return false; return !/^[)\]}]$/.test(p.v); };
+  const cadena = (s) => { // literal que empieza en t[s]: { fin, texto } (el texto fijo; lo de ${…} no entra)
+    const q = t[s]; let j = s + 1, texto = "";
+    for (; j < n; j++) {
+      const c = t[j];
+      if (c === "\\") { texto += t[j + 1] ?? ""; j++; continue; }
+      if (q === "`" && c === "$" && t[j + 1] === "{") { let d = 1; j += 2; for (; j < n && d > 0; j++) { const e = t[j]; if (e === "{") d++; else if (e === "}") { if (--d === 0) break; } else if (e === '"' || e === "'" || e === "`") j = cadena(j).fin - 1; } continue; }
+      if (c === q) return { fin: j + 1, texto };
+      texto += c;
+    }
+    return { fin: j, texto };
+  };
+  while (i < n) {
+    const c = t[i];
+    if (/\s/.test(c)) { i++; continue; }
+    if (c === "/" && t[i + 1] === "/") { while (i < n && t[i] !== "\n") i++; continue; }
+    if (c === "/" && t[i + 1] === "*") { const e = t.indexOf("*/", i + 2); i = e < 0 ? n : e + 2; continue; }
+    if (c === '"' || c === "'" || c === "`") { const r = cadena(i); toks.push({ k: "s", ini: i, fin: r.fin, v: t.slice(i, r.fin), texto: r.texto }); i = r.fin; continue; }
+    if (c === "/" && regexOk()) { let j = i + 1, cls = false; for (; j < n; j++) { if (t[j] === "\\") { j++; continue; } if (t[j] === "[") cls = true; else if (t[j] === "]") cls = false; else if (t[j] === "/" && !cls) break; else if (t[j] === "\n") break; } j++; while (/[a-z]/.test(t[j] ?? "")) j++; toks.push({ k: "r", ini: i, fin: j, v: "re" }); i = j; continue; }
+    if (/[A-Za-z_$]/.test(c)) { let j = i + 1; while (/[\w$]/.test(t[j] ?? "")) j++; toks.push({ k: "w", ini: i, fin: j, v: t.slice(i, j) }); i = j; continue; }
+    if (/[0-9]/.test(c)) { let j = i + 1; while (/[\w.]/.test(t[j] ?? "")) j++; toks.push({ k: "n", ini: i, fin: j, v: t.slice(i, j) }); i = j; continue; }
+    const tres = t.slice(i, i + 3), dos = t.slice(i, i + 2);
+    const p = ["===", "!==", "...", "??=", "||=", "&&="].includes(tres) ? tres : ["=>", "??", "||", "&&", "==", "!=", "<=", ">=", "?.", "++", "--", "+=", "-="].includes(dos) ? dos : c;
+    toks.push({ k: "p", ini: i, fin: i + p.length, v: p }); i += p.length;
+  }
+  const TEXTO = /^[A-ZÁÉÍÓÚÑ¿¡]/;
+  const TEXTO2 = (x) => { const s = x.trim(); return TEXTO.test(s) && (/\s/.test(s) || /[.!?:…]$/.test(s) || /^[¿¡]/.test(s)); };
+  const SIN_LLAMADA = /^(return|typeof|await|in|of|case|else|void|throw|yield)$/;
+  // Los literales sueltos de una expresión que empieza en el token k: no entra lo que está dentro de una llamada, de un objeto o de una lista.
+  const expresion = (k, ayudante, todaLaLlamada) => {
+    const pila = [], hall = [];
+    for (let j = k; j < toks.length; j++) {
+      const x = toks[j];
+      if (x.k === "p") {
+        if (x.v === "(" || x.v === "[" || x.v === "{") {
+          const prev = toks[j - 1];
+          const llamada = x.v === "(" && prev && ((prev.k === "w" && !SIN_LLAMADA.test(prev.v)) || (prev.k === "p" && /^[)\]>]$/.test(prev.v)));
+          pila.push(x.v === "(" && !llamada ? "t" : "o"); continue;
+        }
+        if (x.v === ")" || x.v === "]" || x.v === "}") { if (!pila.length) return hall; pila.pop(); continue; }
+        if ((x.v === ";" || (x.v === "," && !todaLaLlamada)) && !pila.length) return hall;
+      }
+      if (x.k === "s" && pila.every((p) => p === "t") && (ayudante ? TEXTO.test(x.texto.trim()) : TEXTO2(x.texto))) hall.push(x);
+    }
+    return hall;
+  };
+  const AYUDANTES = new Set(["no", "mal"]), CON_OK = new Set(["hacer", "soloAdmin"]);
+  for (const m of t.matchAll(/(?:const|function)\s+(\w+)\s*=?\s*(?:async\s*)?\(\s*(\w+)\s*:\s*string\s*\)[^=;]*=>\s*\(\{\s*ok:\s*false,\s*(?:mensaje|msg|err|error)(?::\s*\2)?\s*\}\)/g)) AYUDANTES.add(m[1]);
+  for (const m of t.matchAll(/function\s+(\w+)\s*\([^)]*\bok:\s*string/g)) CON_OK.add(m[1]);
+  const out = [], vistos = new Set();
+  const poner = (hall, forma) => { for (const s of hall) if (!vistos.has(s.ini)) { vistos.add(s.ini); out.push({ ini: s.ini, fin: s.fin, v: s.v, forma }); } };
+  for (let j = 0; j < toks.length; j++) {
+    const x = toks[j], prev = toks[j - 1];
+    if (x.k === "w" && x.v === "return" && !(prev && prev.v === ".")) poner(expresion(j + 1, false, false), "return");
+    else if (x.k === "p" && x.v === "=>") { if (toks[j + 1] && toks[j + 1].v !== "{") poner(expresion(j + 1, false, false), "=>"); }
+    else if (x.k === "w" && toks[j + 1]?.v === "(" && !(prev && (prev.v === "." || prev.v === "function" || prev.v === "const"))) {
+      if (CON_OK.has(x.v)) poner(expresion(j + 2, false, true), `${x.v}(…, ok)`);
+      else if (AYUDANTES.has(x.v)) {
+        let d = 0, coma = false;
+        for (let k = j + 1; k < toks.length; k++) { const y = toks[k]; if (y.k === "p") { if (/^[(\[{]$/.test(y.v)) d++; else if (/^[)\]}]$/.test(y.v)) { if (--d === 0) break; } else if (y.v === "," && d === 1) coma = true; } }
+        if (!coma) poner(expresion(j + 2, true, false), `${x.v}(…)`);
+      }
+    }
+  }
+  return out;
+};
 const guardianes = {
   /* 1. Ningún secreto en el repo (regla Q y U). */
   secretos() {
@@ -11017,6 +11093,28 @@ const guardianes = {
     if (e2s < 100) falla(G, "apps/web/app/admin", 0, `esperaba al menos 100 E2(…) en las acciones del Super Admin; hallé ${e2s}: ¿el guardián dejó de ver los mensajes en dos idiomas?`);
   },
 
+  /* 30 nov (LAUNCH 9b, segunda ronda) · mensajesAdminTextosSueltos: el hermano de mensajesAdminEnDosIdiomas para lo que NO va en una propiedad con nombre: en los .ts de
+     apps/web/app/admin (recursivo) ningún `return "Texto."` (ni plantilla ni ternario: los validadores de hacer(…) devuelven el error como cadena), ninguna llamada a un
+     ayudante de error con un solo literal (`no("Texto.")`), ningún texto de éxito suelto en hacer(…, "Texto.")/soloAdmin(…) y ningún cuerpo de flecha que sea un literal de texto
+     (empieza en mayúscula o «¿»/«¡» y tiene espacios o cierra con .!?:…) fuera de E2(…)/dosIdiomas(…). Ni códigos en minúscula, ni claves ("ok"), ni SQL en una llamada, ni
+     nombres de acción caen: la forma exacta está en textosSueltosEnAdmin. Piso: el guardián tiene que ver el ayudante `no(E2(…))` en al menos 8 archivos y al menos 300 E2(…) en
+     un return/no(/hacer(…, ok): si baja, dejó de ver. Al revés: alrevesMensajesAdmin. */
+  mensajesAdminTextosSueltos() {
+    const G = "mensajesAdminTextosSueltos";
+    let mirados = 0, conNo = 0, e2s = 0;
+    for (const f of archivos.filter((x) => /^apps\/web\/app\/admin\/.+\.ts$/.test(x))) {
+      const t = readFileSync(f, "utf8");
+      mirados++;
+      if (/\bno\(\s*E2\(/.test(t)) conNo++;
+      e2s += (t.match(/(?:\breturn|\bno\(|\?|:|\|\||\?\?|,)\s*\(?\s*E2\(/g) ?? []).length;
+      for (const h of textosSueltosEnAdmin(t))
+        falla(G, f, t.slice(0, h.ini).split("\n").length, `${h.forma}: ${h.v.replace(/\s+/g, " ").slice(0, 60)} sale solo en español: va en E2("español", "English") (const es = (await idioma()) !== "en", E2 = (a, b) => dosIdiomas(es, a, b); en un ayudante que no es async, E2 va de parámetro)`);
+    }
+    if (mirados < 20) falla(G, "apps/web/app/admin", 0, `esperaba al menos 20 archivos .ts del Super Admin; vi ${mirados}`);
+    if (conNo < 8) falla(G, "apps/web/app/admin", 0, `esperaba no(E2(…)) en al menos 8 archivos del Super Admin; hallé ${conNo}: ¿el guardián dejó de ver el ayudante de error?`);
+    if (e2s < 300) falla(G, "apps/web/app/admin", 0, `esperaba al menos 300 E2(…) en return/no(/hacer(…, ok) del Super Admin; hallé ${e2s}: ¿el guardián dejó de ver los textos en dos idiomas?`);
+  },
+
   /* 9f-3 · e2PorElCms (LAUNCH «9f-3 · Más cadenas por el CMS»; REVISION «Todas las pantallas por el CMS (18 nov)»): todas las pantallas leen lo editado
      en el Super Admin por su E2, sin parpadeo y sin que nada cambie hasta que alguien edita. (1) lib/dos-idiomas.ts: sin imports (lo usan servidor,
      navegador y borde), sin ediciones devuelve `es ? a : b` sin buscar nada, busca el par exacto del código, y nadie más toca su mapa (globalThis);
@@ -16154,7 +16252,7 @@ const guardianes = {
     // Quienes devuelven una quitada: la lista cerrada, y cada uno usa lo que dice devolverQuitada (no la devuelve si «no_esta», «oculta», «rechazada» o
     // «sin_maestra») y dice el porqué con textoVuelta en el idioma de quien la devuelve (Negocios 360°, por dosIdiomas: lo editado en el Super Admin).
     const DEVUELVEN = {
-      "apps/web/app/admin/acciones-negocios.ts": ['const v = await devolverQuitada(c, { id: mediaId, negocio: b.id });', 'if (v === "no_esta") return "Esa foto no se puede restaurar.";',
+      "apps/web/app/admin/acciones-negocios.ts": ['const v = await devolverQuitada(c, { id: mediaId, negocio: b.id });', 'if (v === "no_esta") return E2("Esa foto no se puede restaurar.", "That photo can’t be restored.");',
         'if (v === "oculta" || v === "rechazada" || v === "en_revision" || v === "sin_maestra") {', 'E2 = (a: string, b: string) => dosIdiomas(!(lang === "en"), a, b);', 'return textoVuelta(v, E2);'],
       "apps/web/lib/apelaciones.ts": ['const v = await C.devolverQuitada(c, { id: a.tid, negocio: null });', 'if (v === "oculta" || v === "rechazada" || v === "en_revision" || v === "sin_maestra") return { err: C.textoVuelta(v, E2) };'],
     };
@@ -20271,7 +20369,7 @@ const guardianes = {
     if (!/\(await c\.query<\{ url: string \}>\(\s*`update media set owner_kind = 'category', owner_id = \$1, sort = 0 where id = \$2::uuid and owner_kind = 'user' and uploaded_by = \$3 and owner_id = \$3::text\s+and status = 'visible' and not rev_sin_c2 and not private and purged_at is null and url like '\/medios\/n\/%' returning url`/.test(cp)) falla(G, CT, 0, "catPortada: la foto se adjunta solo si es de quien la pone, visible, pública y de nuestro almacén (y pasa a ser de la categoría: una foto no es portada de dos)");
     const iThrow = cp.indexOf("if (!f) throw new FotoNoAdjunta();"), iPA = cp.indexOf("update categories set page_admin"), iAud = cp.indexOf("await auditar(");
     if (iThrow < 0 || iPA < iThrow || iAud < iThrow) falla(G, CT, 0, "catPortada: si la foto no se adjunta, lanza dentro de la transacción ANTES de escribir page_admin y la auditoría (todo o nada)");
-    if (!/catch \(e\) \{ if \(e instanceof FotoNoAdjunta\) return no\("Esa foto no existe\."\); throw e; \}/.test(cp)) falla(G, CT, 0, "catPortada: la foto que no se puede adjuntar se rechaza con «Esa foto no existe.» (como perfil y logo), nunca ok");
+    if (!/catch \(e\) \{ if \(e instanceof FotoNoAdjunta\) return no\(E2\("Esa foto no existe\.", "That photo does not exist\."\)\); throw e; \}/.test(cp)) falla(G, CT, 0, "catPortada: la foto que no se puede adjuntar se rechaza con «Esa foto no existe.» (como perfil y logo), nunca ok");
     // Por clase: un update media a negocio / equipo / evento cuyo resultado nadie lee ignora en silencio lo que no adjuntó.
     for (const [x, t] of [[A, a], [Q, q], [E, e], [I, i], [PB, pb], [CT, ct]]) for (const m of t.matchAll(/^[ \t]*await [a-z]+\.query\(\s*`update media(?: [a-z])? set owner_kind = '(?:business|member|event|logo|category)'/gm))
       falla(G, x, t.slice(0, m.index).split("\n").length + 1, "un update media a negocio / equipo / evento sin leer su resultado: si no adjunta la foto no se entera nadie (usa rowCount o returning y rechaza)");
@@ -20300,8 +20398,8 @@ const guardianes = {
     for (const m of resto.matchAll(/\bpage_admin\b\s*=(?!=)/g)) falla(G, CT, resto.slice(0, m.index).split("\n").length, "page_admin se escribe SOLO dentro de catPortada, catPortadaFabrica, catMosaico y catMosaicoOriginal");
     // 2 · Cada una: Admin con el permiso, mismo origen, motivo, categoría bloqueada, auditoría con antes/después/motivo, todo dentro de hacer (la transacción).
     for (const [n, c, acc] of [["catPortada", cp, "catalogo.cat.portada"], ["catPortadaFabrica", cf, "catalogo.cat.portada_fabrica"]]) {
-      if (!/if \(!\(await mismoOrigen\(\)\)\) return no\("No permitido\."\);/.test(c)) falla(G, CT, 0, `${n}: pide el mismo origen (mismoOrigen) antes de tocar nada`);
-      if (!/const m = limpio\(motivo\);\n\s*if \(!m\) return no\("Escribe el motivo\."\);/.test(c)) falla(G, CT, 0, `${n}: el motivo es obligatorio`);
+      if (!/if \(!\(await mismoOrigen\(\)\)\) return no\(E2\("No permitido\.", "Not allowed\."\)\);/.test(c)) falla(G, CT, 0, `${n}: pide el mismo origen (mismoOrigen) antes de tocar nada`);
+      if (!/const m = limpio\(motivo\);\n\s*if \(!m\) return no\(E2\("Escribe el motivo\.", "Write the reason\."\)\);/.test(c)) falla(G, CT, 0, `${n}: el motivo es obligatorio`);
       if (!/return (?:await )?hacer\(async \(c, s\) => \{/.test(c)) falla(G, CT, 0, `${n}: todo va dentro de hacer (sesión de Admin con el permiso del Catálogo y una transacción)`);
       if (!/from categories where id = \$1[^`]*for update`/.test(c)) falla(G, CT, 0, `${n}: bloquea la categoría (for update) antes de leer y escribir (dos Admin a la vez no se pisan)`);
       const iH = c.indexOf("hacer(async"), iW = c.search(/\bpage_admin\b\s*=(?!=)/), iA = c.indexOf("await auditar(c, {");
@@ -20347,9 +20445,9 @@ const guardianes = {
     if (!cm || !co) return falla(G, CT, 0, "faltan catMosaico y catMosaicoOriginal");
     // 1 · Cada una: Admin con el permiso (hacer), mismo origen, motivo, la clave válida, la categoría bloqueada, page_admin y su auditoría en la misma transacción.
     for (const [n, c, acc] of [["catMosaico", cm, "catalogo.cat.mosaico"], ["catMosaicoOriginal", co, "catalogo.cat.mosaico_original"]]) {
-      if (!/if \(!\(await mismoOrigen\(\)\)\) return no\("No permitido\."\);/.test(c)) falla(G, CT, 0, `${n}: pide el mismo origen (mismoOrigen) antes de tocar nada`);
-      if (!/const m = limpio\(motivo\);\n\s*if \(!m\) return no\("Escribe el motivo\."\);/.test(c)) falla(G, CT, 0, `${n}: el motivo es obligatorio`);
-      if (!/if \(!claveMosaico\(clave\)\) return no\("Ese mosaico no existe\."\);/.test(c)) falla(G, CT, 0, `${n}: la clave del mosaico se valida (texto de 1 a 80, sin caracteres de control) antes de tocar la base`);
+      if (!/if \(!\(await mismoOrigen\(\)\)\) return no\(E2\("No permitido\.", "Not allowed\."\)\);/.test(c)) falla(G, CT, 0, `${n}: pide el mismo origen (mismoOrigen) antes de tocar nada`);
+      if (!/const m = limpio\(motivo\);\n\s*if \(!m\) return no\(E2\("Escribe el motivo\.", "Write the reason\."\)\);/.test(c)) falla(G, CT, 0, `${n}: el motivo es obligatorio`);
+      if (!/if \(!claveMosaico\(clave\)\) return no\(E2\("Ese mosaico no existe\.", "That tile does not exist\."\)\);/.test(c)) falla(G, CT, 0, `${n}: la clave del mosaico se valida (texto de 1 a 80, sin caracteres de control) antes de tocar la base`);
       if (!/return (?:await )?hacer\(async \(c, s\) => \{/.test(c)) falla(G, CT, 0, `${n}: todo va dentro de hacer (sesión de Admin con el permiso del Catálogo y una transacción)`);
       if (!/from categories where id = \$1[^`]*for update`/.test(c)) falla(G, CT, 0, `${n}: bloquea la categoría (for update) antes de leer y escribir (dos Admin a la vez no se pisan)`);
       const iH = c.indexOf("hacer(async"), iW = c.search(/\bpage_admin\b\s*=(?!=)/), iA = c.indexOf("await auditar(c, {");
@@ -20360,14 +20458,14 @@ const guardianes = {
     }
     // 2 · catMosaico: un mosaico con foto de ESTA página, una foto subida (id) que se adjunta todo o nada, y en page_admin solo SU clave con la dirección que devolvió la base.
     if (!/export async function catMosaico\(cat: string, clave: string, mediaId: string, motivo: string\): Promise<ResAdm>/.test(ct) || !/!UUID\.test\(mediaId\)/.test(cm)) falla(G, CT, 0, "catMosaico recibe el id de una foto subida (un uuid), nunca una dirección");
-    if (!/const t = mosaicosConFoto\(k\.page\)\.find\(\(x\) => x\.key === clave\);\n\s*if \(!t\) return "Ese mosaico no existe\.";/.test(cm)) falla(G, CT, 0, "catMosaico: la clave tiene que ser un mosaico con foto de ESTA página (mosaicosConFoto); si no, «Ese mosaico no existe.»");
+    if (!/const t = mosaicosConFoto\(k\.page\)\.find\(\(x\) => x\.key === clave\);\n\s*if \(!t\) return E2\("Ese mosaico no existe\.", "That tile does not exist\."\);/.test(cm)) falla(G, CT, 0, "catMosaico: la clave tiene que ser un mosaico con foto de ESTA página (mosaicosConFoto); si no, «Ese mosaico no existe.»");
     if (!/\(await c\.query<\{ url: string \}>\(\s*`update media set owner_kind = 'category', owner_id = \$1, sort = 0 where id = \$2::uuid and owner_kind = 'user' and uploaded_by = \$3 and owner_id = \$3::text\s+and status = 'visible' and not rev_sin_c2 and not private and purged_at is null and url like '\/medios\/n\/%' returning url`, \[`\$\{cat\}\/\$\{clave\}`, mediaId, s\.id\]\)\)\.rows\[0\];/.test(cm)) falla(G, CT, 0, "catMosaico: la foto se adjunta solo si es de quien la pone, visible, pública y de nuestro almacén, y pasa a ser DE ESE MOSAICO (owner_id '<categoría>/<clave>')");
     const iT = cm.indexOf("if (!f) throw new FotoNoAdjunta();"), iP = cm.indexOf("update categories set page_admin"), iU = cm.indexOf("await auditar(");
     if (iT < 0 || iP < iT || iU < iT) falla(G, CT, 0, "catMosaico: si la foto no se adjunta, lanza dentro de la transacción ANTES de escribir page_admin y la auditoría (todo o nada)");
-    if (!/catch \(e\) \{ if \(e instanceof FotoNoAdjunta\) return no\("Esa foto no existe\."\); throw e; \}/.test(cm)) falla(G, CT, 0, "catMosaico: la foto que no se puede adjuntar se rechaza con «Esa foto no existe.», nunca ok");
+    if (!/catch \(e\) \{ if \(e instanceof FotoNoAdjunta\) return no\(E2\("Esa foto no existe\.", "That photo does not exist\."\)\); throw e; \}/.test(cm)) falla(G, CT, 0, "catMosaico: la foto que no se puede adjuntar se rechaza con «Esa foto no existe.», nunca ok");
     if (!/jsonb_set\(coalesce\(page_admin, '\{\}'::jsonb\), '\{tiles\}', coalesce\(page_admin->'tiles', '\{\}'::jsonb\) \|\| jsonb_build_object\(\$2::text, \$3::text\)\)[^`]*`, \[cat, clave, f\.url\]/.test(cm)) falla(G, CT, 0, "catMosaico escribe en page_admin solo la clave de ESE mosaico dentro de «tiles», con la dirección que devolvió la base (f.url)");
     if (!/\(page_admin->'tiles'\) - \$2::text = '\{\}'::jsonb then page_admin - 'tiles'/.test(co) || !/jsonb_set\(page_admin, '\{tiles\}', \(page_admin->'tiles'\) - \$2::text\)/.test(co)) falla(G, CT, 0, "catMosaicoOriginal quita solo la clave de ESE mosaico (y «tiles» si queda vacío): lo demás de page_admin no se toca");
-    if (!/if \(!k\.ya\) return "Ese mosaico ya tiene su foto original\.";/.test(co)) falla(G, CT, 0, "catMosaicoOriginal: sin foto del equipo puesta no hace nada (ni auditoría)");
+    if (!/if \(!k\.ya\) return E2\("Ese mosaico ya tiene su foto original\.", "That tile already has its original photo\."\);/.test(co)) falla(G, CT, 0, "catMosaicoOriginal: sin foto del equipo puesta no hace nada (ni auditoría)");
     // 3 · La base: «tiles» solo con fotos de nuestro almacén y claves sin caracteres de control (0217).
     const mg = readFileSync(MG, "utf8").split("\n").map((l) => l.replace(/--.*$/, "")).join("\n");
     if (!/^begin;/m.test(mg) || !/^commit;/m.test(mg) || !/set local lock_timeout = '3s';/.test(mg)) falla(G, MG, 0, "0217 va en una transacción y acota lo que espera el candado (lock_timeout)");

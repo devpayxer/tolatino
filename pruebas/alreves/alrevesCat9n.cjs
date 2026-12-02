@@ -65,7 +65,7 @@ const casos = [
   ['limitesDelPlan', W + 'lib/ficha.ts', 'order by sort limit ${b.plan === "pro" ? cfgSql("pro_fotos") : cfgSql("free_fotos")}`, [id]),', 'order by sort limit $2`, [id, b.plan === "pro" ? 60 : 3]),'],
   ['limitesDelPlan', PU + 'PasosFH.tsx', 'FI = LIM.items,', 'FI = X.FREE_ITEMS || 5,'],
   ['limitesDelPlan', W + 'app/panel/Servicios.tsx', 'Con Free se ven ${c.d.itemsFree} en la página', 'Con Free se ven 5 en la página'],
-  ['limitesDelPlan', AC, 'if (!s || s.role !== "admin" || !s.puede("cat", "editar")) return no("Solo un Admin cambia los límites del plan.");', 'if (!s || !s.puede("cat", "editar")) return no("Solo un Admin cambia los límites del plan.");'],
+  ['limitesDelPlan', AC, 'if (!s || s.role !== "admin" || !s.puede("cat", "editar")) return no(E2("Solo un Admin cambia los límites del plan.", "Only an Admin changes the plan limits."));', 'if (!s || !s.puede("cat", "editar")) return no(E2("Solo un Admin cambia los límites del plan.", "Only an Admin changes the plan limits."));'],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {

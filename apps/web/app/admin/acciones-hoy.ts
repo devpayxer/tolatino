@@ -18,12 +18,12 @@ const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
 const motivoOk = (m: unknown) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 500) : "");
 
 export async function hoyRetirar(id: string, retirar: boolean, motivo: string): Promise<ResAdm> {
-  const s = await staff();
-  if (!s || !s.puede("cont", "retirar")) return no("Tu rol no puede hacer esto.");
-  if (typeof id !== "string" || !/^\d{1,18}$/.test(id)) return no("Esa novedad no existe.");
-  const m = motivoOk(motivo);
-  if (!m) return no("Escribe el motivo.");
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s || !s.puede("cont", "retirar")) return no(E2("Tu rol no puede hacer esto.", "Your role can't do this."));
+  if (typeof id !== "string" || !/^\d{1,18}$/.test(id)) return no(E2("Esa novedad no existe.", "That update does not exist."));
+  const m = motivoOk(motivo);
+  if (!m) return no(E2("Escribe el motivo.", "Write the reason."));
   const e = await tx(async (c) => {
     const p = (await c.query<{ biz: string; title: string; city_id: string; off: boolean; reciente: boolean }>(
       `select business_id as biz, title, city_id, hoy_off_at is not null as off, publish_at > now() - interval '24 hours' as reciente from business_posts
@@ -39,23 +39,25 @@ export async function hoyRetirar(id: string, retirar: boolean, motivo: string): 
       before: { novedad: p.title, hoy: retirar ? "sale en Hoy" : "fuera de Hoy" }, after: { hoy: retirar ? "fuera de Hoy" : "sale en Hoy" }, reason: m });
     return { err: null, p };
   });
-  if (e.err || !e.p) return no(e.err ?? "Esa novedad ya no está.");
+  if (e.err || !e.p) return no(e.err ?? E2("Esa novedad ya no está.", "That update is no longer there."));
   if (retirar) await avisarNegocio(e.p.biz, "hoy_retirada", { titulo: e.p.title.slice(0, 60), motivo: m.slice(0, 140) }, { href: `/panel/${e.p.biz}/pagina/nov`, ref: ["business_post", id] }).catch(() => undefined);
   revalidatePath("/admin/contenido");
   return { ok: true, mensaje: retirar ? E2("Fuera de Hoy en el barrio. El negocio recibió el motivo; sigue en su página.", "Out of Today in the neighborhood. The business got the reason; it stays on their page.") : E2("Sale otra vez en Hoy en el barrio.", "It shows again in Today in the neighborhood.") };
 }
 
 export async function oficialPublicar(ciudad: string, p: EntradaOficial): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
-  if (!s) return no("Tu rol no puede hacer esto.");
+  if (!s) return no(E2("Tu rol no puede hacer esto.", "Your role can't do this."));
   const r = await publicarOficial(s, String(ciudad ?? ""), p ?? { kind: "", body: "" });
   if (r.ok) revalidatePath("/admin/contenido");
   return { ok: r.ok, mensaje: r.mensaje };
 }
 
 export async function oficialFijar(id: string, dias: number, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
-  if (!s) return no("Tu rol no puede hacer esto.");
+  if (!s) return no(E2("Tu rol no puede hacer esto.", "Your role can't do this."));
   const r = await fijarOficial(s, String(id ?? ""), Number(dias), String(motivo ?? ""));
   if (r.ok) revalidatePath("/admin/contenido");
   return { ok: r.ok, mensaje: r.mensaje };
