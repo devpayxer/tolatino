@@ -35,8 +35,9 @@
 --   corre también la fusión de la app anterior durante el despliegue, y recalcula ahí las cifras de la Comunidad de cada cuenta de la persona (fusionar ya
 --   no las recalcula aparte). Y una vez aquí, para las personas que ya tenían cuentas juntadas (el sandbox; ver «Lo que esperan…»).
 --   Revisión de Fable: (M1) pts_restaurar_objetivo no devuelve, al volver a verse algo oculto, los puntos de un voto que ya no cuenta ni la primera
---   recomendación sin sus 3 votos; (M2) com_votar y com_votes_antes: el voto de la que queda que no contaba por el mismo teléfono pasa a valer por la persona
---   cuando lo quita o lo cambia.
+--   recomendación sin sus 3 votos por un voto de la misma persona (R1: la que perdió un voto que alguien quitó, sí); (M2) com_votar y com_votes_antes: el voto
+--   de la que queda que no contaba por el mismo teléfono pasa a valer por la persona cuando lo quita o lo cambia (R2: al cambiarlo, solo si el suyo puede
+--   contar); (R3) pts_primera_rec_otra_vez: la +50 devuelta vuelve en la cuenta de ahora de quien recomendó.
 --   Medido (base local de pruebas, una persona con D de 3 000 seguidores y 3 000 seguidos y H con la mitad de cada uno, más 3 000 votos de D y 1 500 de H a lo
 --   mismo y 1 000 «útil»; en una transacción que se deshace, con las cifras de las tablas al día): la fusión de antes ~0,6 s; con la 0264, 2,6–3,8 s (los 4 500
 --   dobles que deja de contar: ~0,3 s los seguimientos, ~1 s los votos con sus disparadores, ~0,5 s sus puntos). Con «= any» por fila en vez de la llave
@@ -263,10 +264,13 @@ end $$;
 
 -- (4) Revisión de Fable (M1) · Volver a verse (apelación levantada, el equipo lo restaura, «Deshacer» del borrado) devuelve lo que se restó al ocultar o borrar
 -- (0102), pero ya no lo que dejó de valer mientras no se veía: el asiento de un voto vuelve solo si ese voto sigue ahí, es + y cuenta (la fusión lo pudo dejar
--- sin contar —su reverso no se hizo: el asiento ya estaba en negativo— o quien votó lo quitó o lo cambió); y la primera recomendación (+50), solo si junta
--- 3 votos + que cuentan (sin los de cuentas que comparten dispositivo con quien recomendó, como primeraRecomendacion). Lo demás, igual que la 0102.
+-- sin contar —su reverso no se hizo: el asiento ya estaba en negativo— o quien votó lo quitó o lo cambió); y la primera recomendación (+50) no vuelve si
+-- lo que le falta para sus 3 votos + que cuentan es un voto que dejó de contar por ser de la misma persona (de la autora, o el doble de alguien: la fusión de
+-- cuentas). Revisión de Fable (R1) · Si le falta porque alguien quitó su voto (o lo calla otra persona de su teléfono), vuelve como siempre: una +50 ganada no
+-- se pierde por eso (la 0102 la devolvía; la primera versión de la 0264 no). Sin los de cuentas que comparten dispositivo con quien recomendó, como
+-- primeraRecomendacion. Lo demás, igual que la 0102.
 create or replace function pts_restaurar_objetivo(tk text, tid text) returns integer language plpgsql as $$
-declare e points_entries; t int := 0; tz text; prev text; autor uuid; n integer;
+declare e points_entries; t int := 0; tz text; prev text; autor uuid; n integer; q integer;
 begin
   for e in select distinct on (user_id, rule_key, ref_kind, ref_id) * from points_entries where target_kind = tk and target_id = tid order by user_id, rule_key, ref_kind, ref_id, id desc loop
     if e.delta < 0 and e.motive = 'reverso' and e.reason in ('oculto', 'borrado') then
@@ -275,9 +279,14 @@ begin
                                     and v.user_id = split_part(e.ref_id, ':', 3)::uuid and v.v = 1 and v.counted);
       elsif e.rule_key = 'primera_rec' then
         if tk = 'com_post' then select p.author_user_id into autor from com_posts p where p.id = tid::bigint; else select c.author_user_id into autor from com_comments c where c.id = tid::bigint; end if;
-        select count(*)::integer into n from com_votes v where v.target_kind = case tk when 'com_post' then 'post' else 'comment' end and v.target_id = tid::bigint
-           and v.v = 1 and v.counted and not pts_mismo_dispositivo(v.user_id, autor, v.device);
-        continue when n < 3;
+        select count(*) filter (where v.counted)::integer,
+               count(*) filter (where not v.counted and (cuenta_que_queda(v.user_id) = cuenta_que_queda(autor)
+                                  or exists (select 1 from com_votes w where w.target_kind = v.target_kind and w.target_id = v.target_id and w.user_id <> v.user_id
+                                               and w.user_id = any (persona_de(v.user_id)))))::integer
+          into n, q
+          from com_votes v where v.target_kind = case tk when 'com_post' then 'post' else 'comment' end and v.target_id = tid::bigint
+           and v.v = 1 and not pts_mismo_dispositivo(v.user_id, autor, v.device);
+        continue when n < 3 and n + q >= 3;
       end if;
       perform pg_advisory_xact_lock(hashtextextended('pts:' || e.user_id::text, 0));
       select coalesce(c.timezone, 'America/New_York') into tz from cities c where c.id = e.city_id;
@@ -289,6 +298,39 @@ begin
     end if;
   end loop;
   return t;
+end $$;
+
+-- (4) Revisión de Fable (R3) · Volver a dar la +50 que devolvió la fusión, en la cuenta de AHORA de quien recomendó (uid): los puntos, el rango y la Tabla son
+-- de cada cuenta (points_entries_despues suma en la suya, pts_rango y miRango leen la suya: lo de una fusionada no le llega a la que queda). El reverso «fusion»
+-- (rev) puede estar en otra cuenta de su persona (la recomendación pasó con la fusión y el asiento se quedó donde se dio): el asiento nuevo se encadena a él,
+-- porque points_entries_primera_rec deja UNA sola sin reverso por negocio y ciudad (una cadena nueva en uid chocaría). rev tiene que ser el último de su
+-- cadena (nadie lo encadenó: points_entries_reverso). Lo demás como pts_sumar: idempotente, con el tope del día y el candado de la persona. La llama
+-- lib/puntos.ts › primeraRecomendacion con el reverso que encontró en la persona y después de contar los 3 votos.
+create or replace function pts_primera_rec_otra_vez(uid uuid, rid text, tk text, tid text, rev bigint) returns integer language plpgsql as $$
+declare r record; ult record; ciudad text; tz text; dia date; hoy int; d int; prev text;
+begin
+  if uid is null then raise exception 'los puntos son de una persona (la cuenta oficial no gana puntos)'; end if;
+  if not exists (select 1 from points_entries e where e.id = rev and e.rule_key = 'primera_rec' and e.ref_kind = 'primera_rec' and e.ref_id = rid
+                   and e.motive = 'reverso' and e.reason = 'fusion' and e.user_id = any (persona_de(uid))
+                   and not exists (select 1 from points_entries x where x.reverses_id = e.id)) then
+    raise exception 'pts_primera_rec_otra_vez: no es el último reverso «fusion» de esa primera recomendación en la persona';
+  end if;
+  select points, enabled into r from points_rules where key = 'primera_rec';
+  if r is null or not r.enabled or r.points <= 0 then return 0; end if;
+  select u.home_city_id, coalesce(c.timezone, 'America/New_York') into ciudad, tz from users u left join cities c on c.id = u.home_city_id where u.id = uid;
+  if ciudad is null then return 0; end if;
+  perform pg_advisory_xact_lock(hashtextextended('pts:' || uid::text, 0));
+  select id, delta into ult from points_entries where user_id = uid and ref_kind = 'primera_rec' and ref_id = rid and rule_key = 'primera_rec' order by id desc limit 1;
+  if ult.id is not null and ult.delta > 0 then return 0; end if;
+  dia := (now() at time zone tz)::date;
+  select coalesce(sum(delta), 0) into hoy from points_entries where user_id = uid and local_day = dia and motive = 'regla' and delta > 0;
+  d := least(r.points, pts_tope() - hoy);
+  if d <= 0 then return 0; end if;
+  prev := pts_entrar();
+  insert into points_entries (user_id, city_id, delta, rule_key, motive, ref_kind, ref_id, target_kind, target_id, tab, month_key, reverses_id, local_day)
+    values (uid, ciudad, d, 'primera_rec', 'regla', 'primera_rec', rid, tk, tid, 'rec', date_trunc('month', dia)::date, coalesce(ult.id, rev), dia);
+  perform pts_salir(prev);
+  return d;
 end $$;
 
 -- (4) com_votos_fusion y com_votos_fusion_vuelta: lo de la 0254 igual (toda la persona, en cadena; los puntos de cada voto una vez en la cuenta que los
@@ -342,17 +384,30 @@ end $$;
 -- de contar igual (sus puntos devueltos): al quitarlo, la persona ya no tiene voto ahí; al cambiarlo, el suyo pasa a contar si hoy contaría al votar
 -- (com_votes_antes lo decide). Una cuenta sin otras cuentas juntadas no lee nada más que su índice de fusionadas (vacío).
 create or replace function com_votar(k text, t bigint, u uuid, v smallint, dev uuid) returns smallint language plpgsql as $$
-declare ya smallint; cuenta boolean; otras uuid[]; autor uuid; qu uuid[]; qv smallint[]; z record;
+declare ya smallint; cuenta boolean; dv uuid; toca boolean; rv uuid; otras uuid[]; autor uuid; qu uuid[]; qv smallint[]; z record;
 begin
   if k not in ('post', 'comment') or v not in (-1, 1) then raise exception 'voto no válido'; end if;
   perform pg_advisory_xact_lock(hashtextextended('com_toque:' || k || ':' || t || ':' || u::text, 0));
-  select x.v, x.counted into ya, cuenta from com_votes x where x.target_kind = k and x.target_id = t and x.user_id = u;
+  select x.v, x.counted, x.device into ya, cuenta, dv from com_votes x where x.target_kind = k and x.target_id = t and x.user_id = u;
   if ya is null then
     insert into com_votes (target_kind, target_id, user_id, v, device) values (k, t, u, v, dev);
     select x.counted into cuenta from com_votes x where x.target_kind = k and x.target_id = t and x.user_id = u;
   end if;
-  -- 0264 · Un voto por persona: el nuevo que cuenta, o el que no contaba y la persona quita o cambia.
-  if (ya is null and cuenta) or (ya is not null and not cuenta) then
+  -- 0264 · Un voto por persona: el nuevo que cuenta, o el que no contaba y la persona quita (la persona se queda sin voto ahí).
+  toca := (ya is null and cuenta) or (ya = v and not cuenta);
+  -- Revisión de Fable (R2) · O el que no contaba y la persona cambia de signo, SOLO si el suyo va a poder contar (la misma comprobación que com_votes_antes:
+  -- no es lo propio y nadie de otra persona votó lo mismo desde su teléfono). Si no puede (lo calla otra persona de su teléfono), el de su otra cuenta sigue
+  -- contando: la persona no se queda sin ningún voto contado.
+  if ya is not null and ya <> v and not cuenta then
+    if k = 'post' then select p.author_user_id into autor from com_posts p where p.id = t; else select c.author_user_id into autor from com_comments c where c.id = t; end if;
+    rv := cuenta_que_queda(u);
+    toca := rv is distinct from cuenta_que_queda(autor);
+    if toca and dv is not null then
+      perform pg_advisory_xact_lock(hashtextextended('com_voto:' || k || ':' || t || ':' || dv::text, 0));
+      toca := not exists (select 1 from com_votes o where cuenta_que_queda(o.user_id) <> rv and o.target_kind = k and o.target_id = t and o.device = dv and o.user_id <> u);
+    end if;
+  end if;
+  if toca then
     otras := array(select x from unnest(persona_de(u)) x where x <> u);
     if cardinality(otras) > 0 then
       with q as (update com_votes o set counted = false where o.target_kind = k and o.target_id = t and o.user_id = any (otras) and o.counted returning o.user_id, o.v)

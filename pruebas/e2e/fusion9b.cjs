@@ -915,6 +915,29 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
         `(M1) al volver a verse, lo que dejó de valer mientras no se veía no vuelve: los +3 de H20 y de X20 sí; los del voto doble de D20, que la fusión dejó sin contar, no; ni el +50, que ya no junta 3 votos (${n20.join('/')})`);
       await q('rollback to savepoint m20');
     }
+    // 30 nov (0264, revisión de Fable R1) · La +50 ganada limpia vuelve: T25 la gana con los votos de A25, B25 y C25; Z25 votó desde el teléfono de A25 (callado:
+    // otra persona); C25 quita su voto; se oculta y se levanta: con 2 que cuentan, vuelve (lo que falta no es un voto de la misma persona), como hacía la 0102.
+    {
+      await q('savepoint m25');
+      const C25 = {};
+      for (const n of ['A25', 'B25', 'C25', 'Z25', 'T25']) C25[n] = await cuenta(n);
+      const { A25, B25, C25: C25c, Z25, T25 } = C25, N25 = `f9b-r25-${RUN}`, DEV25 = crypto.randomUUID();
+      await q(`insert into businesses (id, city_id, category_id, name) values ($1, 'hzl', 'NEG-FOOD', $2)`, [N25, `Recomendado 25 fusion9b ${RUN}`]);
+      const P25 = await x.post(T25, { kind: 'recomendacion', business: N25 });
+      await q(`insert into com_votes (target_kind, target_id, user_id, v, device) values ('post', $1, $2, 1, $3)`, [P25, A25, DEV25]);
+      await q(`insert into com_votes (target_kind, target_id, user_id, v) values ('post', $1, $2, 1), ('post', $1, $3, 1)`, [P25, B25, C25c]);
+      await q(`insert into com_votes (target_kind, target_id, user_id, v, device) values ('post', $1, $2, 1, $3)`, [P25, Z25, DEV25]);
+      const dado25 = (await q1(`select pts_sumar($1::uuid, 'primera_rec', 'primera_rec', $2, 'com_post', $3, 'rec') as n`, [T25, `hzl:${N25}`, String(P25)])).n;
+      await q(`delete from com_votes where target_kind = 'post' and target_id = $1 and user_id = $2`, [P25, C25c]);
+      await q(`update com_posts set status = 'hidden', hidden_by = 'auto', hidden_reason = 'Prueba fusion9b R1', hidden_at = now() where id = $1`, [P25]);
+      const oc25 = (await q1(`select coalesce(sum(delta), 0)::int as n from points_entries where user_id = $1 and rule_key = 'primera_rec' and ref_id = $2`, [T25, `hzl:${N25}`])).n;
+      await q(`update com_posts set status = 'visible' where id = $1`, [P25]);
+      const v25 = await q1(`select (select coalesce(sum(delta), 0)::int from points_entries where user_id = $1 and rule_key = 'primera_rec' and ref_id = $2) as n,
+          (select count(*)::int from com_votes where target_kind = 'post' and target_id = $3 and counted) as cuentan, (select counted from com_votes where target_kind = 'post' and target_id = $3 and user_id = $4) as z`, [T25, `hzl:${N25}`, P25, Z25]);
+      ok(dado25 === 50 && oc25 === 0 && v25.cuentan === 2 && v25.z === false && v25.n === 50,
+        `(R1) la +50 ganada limpia vuelve al levantarse aunque le falte un voto que alguien quitó (cuentan ${v25.cuentan}; el callado por otra persona de su teléfono no es «de la misma persona»): ${oc25} → ${v25.n}`);
+      await q('rollback to savepoint m25');
+    }
     // 29 nov (0254, M5 · la ventana del despliegue) · La app anterior purga una cuenta sin purgar sus fusionadas y le pone su marca: la base las señala en
     // la misma transacción (users_purgada_fusionadas → root_purged_at) y el barrido de la purga (purgarVencidas real, con purgarFusionadasSueltas) las
     // encuentra por su índice y las purga como la purga normal (cada una con su corrida completa y su marca; sus fotos fuera del almacén después del
@@ -1239,6 +1262,19 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
         const z21 = await q1(`select (select counted from com_votes where target_kind = 'post' and target_id = $1 and user_id = $2) as z, (select up_n || '/' || down_n from com_posts where id = $1) as cifra`, [PC, Z21]);
         ok(zc.ok && zv.ok && z21.z === false && z21.cifra === '1/0',
           `(M2) un voto callado por otra persona del mismo teléfono sigue callado al cambiarlo y con un update (${z21.z}; ${z21.cifra})`);
+        // Revisión de Fable (R2) · D22 votó desde su teléfono (cuenta); Z22, otra persona, votó desde el teléfono de H22, y H22 después (callado por Z22). Juntas
+        // D22 y H22, H22 cambia el signo: el suyo no puede contar (lo calla Z22), así que el de D22 sigue contando: la persona no se queda sin voto contado.
+        const C22 = {};
+        for (const n of ['D22', 'H22', 'Z22']) C22[n] = await cuenta(n);
+        const { D22, H22, Z22 } = C22, DEVD = crypto.randomUUID(), DEVH = crypto.randomUUID(), P22 = await x.post(T21);
+        const va22 = [await HI.votar(D22, 'post', String(P22), 1, DEVD).catch(lanzo), await HI.votar(Z22, 'post', String(P22), 1, DEVH).catch(lanzo), await HI.votar(H22, 'post', String(P22), 1, DEVH).catch(lanzo)];
+        const r22 = await F.fusionar(c, { desde: D22, hacia: H22, pidio: x.X, aprobo: x.B, motivo: `Prueba fusion9b D22 ${RUN}`, cambio: null });
+        const ca22 = await HI.votar(H22, 'post', String(P22), -1, DEVH).catch(lanzo);
+        const e22 = await q1(`select (select up_n || '/' || down_n from com_posts where id = $1) as cifra,
+            (select json_object_agg(case user_id when $2::uuid then 'D' when $3::uuid then 'H' else 'Z' end, counted) from com_votes where target_kind = 'post' and target_id = $1) as c,
+            (select coalesce(sum(delta), 0)::int from points_entries where user_id = $4 and ref_kind = 'com_vote' and ref_id = 'post:' || $1 || ':' || $2) as pd`, [P22, D22, H22, T21]);
+        ok(va22.every((r) => r.ok) && r22.ok && ca22.ok && ca22.miVoto === -1 && e22.cifra === '2/0' && e22.c.D === true && e22.c.H === false && e22.c.Z === true && e22.pd > 0,
+          `(R2) al cambiar de signo, si su voto no puede contar (lo calla otra persona de su teléfono), el de su otra cuenta sigue contando con sus puntos: la persona no se queda sin voto (${e22.cifra}; ${JSON.stringify(e22.c)})`);
       }
       // 30 nov (0264, revisión de Fable M3) · La cadena de la primera recomendación en la fusionada. D24 recomienda (N24) con los votos de F24, F24b y X24a (+50 en
       // D24); D24 se fusiona en H24 (la recomendación pasa a H24; el asiento se queda en D24); F24b se fusiona en F24 (su voto doble deja de contar: el +50 se
@@ -1257,8 +1293,13 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
         const a24 = await pr24(D24), autor24 = (await q1(`select author_user_id::text as a from com_posts where id = $1`, [PR24])).a;
         const vx24 = await HI.votar(X24b, 'post', String(PR24), 1, null).catch(lanzo);
         const [b24, h24] = [await pr24(D24), await pr24(H24)];
-        ok(dado24 === 50 && rD24.ok && rF24.ok && autor24 === H24 && a24.n === 0 && a24.ult === 'reverso:fusion:true' && vx24.ok && b24.n === 50 && b24.ult === 'regla::true' && h24.n === 0 && h24.ult === null,
-          `(M3) la primera recomendación devuelta en la fusionada vuelve a darse en la cuenta que tiene su cadena: la recomendación es de H24, el asiento de D24 (${a24.n}, ${a24.ult} → ${b24.n}, ${b24.ult}; en H24 ${h24.n})`);
+        // Revisión de Fable (R3) · Vuelve en la cuenta de AHORA de quien recomendó (H24: sus puntos, su rango y la Tabla son de esa cuenta), encadenada al reverso
+        // de D24; y una sola vez: X24c vota también y no se da otra.
+        const X24c = await cuenta('X24c'), vx24c = await HI.votar(X24c, 'post', String(PR24), 1, null).catch(lanzo);
+        const [c24, cadena24] = [await pr24(H24), (await q1(`select (select r.user_id::text from points_entries r where r.id = e.reverses_id) as de from points_entries e where e.user_id = $1 and e.rule_key = 'primera_rec' and e.ref_id = $2 order by e.id desc limit 1`, [H24, `hzl:${N24}`]))?.de];
+        ok(dado24 === 50 && rD24.ok && rF24.ok && autor24 === H24 && a24.n === 0 && a24.ult === 'reverso:fusion:true' && vx24.ok && b24.n === 0 && b24.ult === 'reverso:fusion:true'
+          && h24.n === 50 && h24.ult === 'regla::true' && cadena24 === D24 && vx24c.ok && c24.n === 50,
+          `(M3) la primera recomendación devuelta en la fusionada vuelve a darse, y en la cuenta de ahora de quien recomendó (R3): la recomendación es de H24 y el asiento devuelto de D24 (${a24.n}, ${a24.ult}); vuelve en H24 (${h24.n}, ${h24.ult}, encadenada al reverso de ${cadena24 === D24 ? 'D24' : cadena24}); D24 sigue en ${b24.n}; otro voto no la da otra vez (${c24.n})`);
       }
       await q('rollback to savepoint m7');
     }

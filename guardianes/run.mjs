@@ -14868,11 +14868,19 @@ const guardianes = {
       // no contaba (el mismo teléfono) y la persona quita o cambia: el de su otra cuenta deja de contar y el suyo pide contar; la base lo deja solo si hoy contaría.
       const ro64 = sp(ultimaFn("pts_restaurar_objetivo"));
       if (!ro64.includes("continue when not exists (select 1 from com_votes v where v.target_kind = split_part(e.ref_id, ':', 1) and v.target_id = split_part(e.ref_id, ':', 2)::bigint and v.user_id = split_part(e.ref_id, ':', 3)::uuid and v.v = 1 and v.counted);")
-        || !ro64.includes("and v.v = 1 and v.counted and not pts_mismo_dispositivo(v.user_id, autor, v.device); continue when n < 3;"))
-        falla(G, DM, 0, "pts_restaurar_objetivo: al volver a verse, el asiento de un voto vuelve solo si ese voto sigue ahí, es + y cuenta, y la primera recomendación solo con 3 votos + que cuentan (sin el mismo dispositivo): si no, levantar una apelación devuelve lo que la fusión dejó sin contar");
+        || !ro64.includes("count(*) filter (where not v.counted and (cuenta_que_queda(v.user_id) = cuenta_que_queda(autor) or exists (select 1 from com_votes w where w.target_kind = v.target_kind and w.target_id = v.target_id and w.user_id <> v.user_id and w.user_id = any (persona_de(v.user_id)))))::integer into n, q")
+        || !ro64.includes("and v.v = 1 and not pts_mismo_dispositivo(v.user_id, autor, v.device); continue when n < 3 and n + q >= 3;"))
+        falla(G, DM, 0, "pts_restaurar_objetivo: al volver a verse, el asiento de un voto vuelve solo si ese voto sigue ahí, es + y cuenta; y la primera recomendación no vuelve solo si lo que le falta para sus 3 votos es un voto que dejó de contar por ser de la misma persona (R1: si falta porque alguien quitó su voto, vuelve)");
       const cv2 = sp(ultimaFn("com_votar"));
-      if (!cv2.includes("if (ya is null and cuenta) or (ya is not null and not cuenta) then") || !cv2.includes("update com_votes set v = com_votar.v, counted = counted or (qu is not null) where target_kind = k and target_id = t and user_id = u;"))
-        falla(G, DM, 0, "com_votar: el voto que no contaba porque contaba el de otra cuenta de la persona (el mismo teléfono) y la persona quita o cambia deja sin contar el de la otra cuenta, y al cambiarlo el suyo pide contar");
+      if (!cv2.includes("toca := (ya is null and cuenta) or (ya = v and not cuenta);") || !cv2.includes("if ya is not null and ya <> v and not cuenta then")
+        || !cv2.includes("toca := rv is distinct from cuenta_que_queda(autor);")
+        || !cv2.includes("toca := not exists (select 1 from com_votes o where cuenta_que_queda(o.user_id) <> rv and o.target_kind = k and o.target_id = t and o.device = dv and o.user_id <> u);")
+        || !cv2.includes("if toca then") || !cv2.includes("update com_votes set v = com_votar.v, counted = counted or (qu is not null) where target_kind = k and target_id = t and user_id = u;"))
+        falla(G, DM, 0, "com_votar: el voto que no contaba porque contaba el de otra cuenta de la persona (el mismo teléfono) y la persona quita deja sin contar el de la otra cuenta; si lo cambia de signo, solo si el suyo va a poder contar (R2: si lo calla otra persona de su teléfono, el de la otra cuenta sigue)");
+      const ov64 = sp(ultimaFn("pts_primera_rec_otra_vez"));
+      if (!ov64.includes("and e.motive = 'reverso' and e.reason = 'fusion' and e.user_id = any (persona_de(uid)) and not exists (select 1 from points_entries x where x.reverses_id = e.id)) then raise exception")
+        || !ov64.includes("coalesce(ult.id, rev), dia);") || !ov64.includes("d := least(r.points, pts_tope() - hoy);"))
+        falla(G, DM, 0, "pts_primera_rec_otra_vez: la +50 devuelta por la fusión vuelve en la cuenta de ahora de quien recomendó, encadenada al último reverso «fusion» de su persona (points_entries_primera_rec deja una sola sin reverso), con el tope del día");
       const va2 = sp(ultimaFn("com_votes_antes")), iRe = va2.indexOf("if not old.counted and new.counted then");
       if (iRe < 0 || iRe > va2.indexOf("new.counted := old.counted;") || !va2.includes("if rv is distinct from cuenta_que_queda(autor) then")
         || !va2.includes("existe := exists (select 1 from com_votes o where cuenta_que_queda(o.user_id) <> rv and o.target_kind = old.target_kind and o.target_id = old.target_id and o.device = old.device and o.user_id <> old.user_id);"))
@@ -14880,8 +14888,9 @@ const guardianes = {
       for (const fn of ["com_votos_fusion", "com_votos_fusion_vuelta"])
         if (!sp(ultimaFn(fn)).includes("pp := pp + pts_primera_rec_revisar(tk, ti, tu); return query select nn, pp;")) falla(G, DM, 0, `${fn}: después de dejar de contar los votos de la persona, revisa la primera recomendación que abrieron (pts_primera_rec_revisar) y lo suma a sus puntos`);
       const pp64 = cuerpoFn(sinComent("apps/web/lib/puntos.ts"), "primeraRecomendacion");
-      if (!pp64.includes("where rule_key = 'primera_rec' and ref_kind = $1 and ref_id = $2 and reverses_id is null) as dada") || !/select case when e\.motive = 'reverso' and e\.reason = 'fusion' then e\.user_id::text end from points_entries e\s+where e\.user_id = any \(sus_cuentas\(cuenta_que_queda\(\$3::uuid\)\)::uuid\[\]\) and e\.ref_kind = \$1 and e\.ref_id = \$2 and e\.rule_key = 'primera_rec'\s+order by e\.id desc limit 1\) as cuenta/.test(pp64)
-        || !pp64.includes("if (ya.dada && !ya.cuenta) return 0;") || !pp64.includes('sumar(c, ya.cuenta ?? autor, "primera_rec", ref, obj, "rec")'))
+      if (!pp64.includes("where rule_key = 'primera_rec' and ref_kind = $1 and ref_id = $2 and reverses_id is null) as dada") || !/select case when e\.motive = 'reverso' and e\.reason = 'fusion' then e\.id::text end from points_entries e\s+where e\.user_id = any \(sus_cuentas\(cuenta_que_queda\(\$3::uuid\)\)::uuid\[\]\) and e\.ref_kind = \$1 and e\.ref_id = \$2 and e\.rule_key = 'primera_rec'\s+order by e\.id desc limit 1\) as rev/.test(pp64)
+        || !pp64.includes("if (ya.dada && !ya.rev) return 0;") || !pp64.includes('if (!ya.rev) return sumar(c, autor, "primera_rec", ref, obj, "rec");')
+        || !pp64.includes("select pts_primera_rec_otra_vez($1::uuid, $2, $3, $4, $5::bigint) as n`, [autor, ref[1], obj.kind, obj.id, ya.rev]"))
         falla(G, "apps/web/lib/puntos.ts", 0, "primeraRecomendacion: la +50 que la fusión devolvió (el último asiento de su cadena en toda la persona de quien recomendó, un reverso «fusion») vuelve a darse al juntar 3 votos que cuentan, en la cuenta que tiene la cadena; cualquier otra ya dada, no (y por sus índices: la dada sin reverso, la cadena en cada cuenta de la persona)");
       // Cada lectura de follows de la app (apps/web) lee «ended_at is null»: un seguimiento terminado por la fusión no sale en las listas, los conteos, los avisos
       // ni las copias; y cada «delete from follows» de la app (dejar de seguir) también: uno terminado queda guardado (revisión de Fable, M4). Salvo
@@ -14954,7 +14963,8 @@ const guardianes = {
       "la base: un seguimiento terminado no vuelve", "(2) después de fusionar, la que queda vota lo que su fusionada ya votó", "(4) la primera recomendación devuelta por la fusión vuelve a darse",
       // 30 nov (0264, revisión de Fable)
       "(M1) al volver a verse, lo que dejó de valer mientras no se veía no vuelve", "(M2) el mismo teléfono: tras juntarlas cuenta el voto de D21",
-      "(M2) un voto callado por otra persona del mismo teléfono sigue callado", "(M3) la primera recomendación devuelta en la fusionada vuelve a darse en la cuenta que tiene su cadena"])
+      "(M2) un voto callado por otra persona del mismo teléfono sigue callado", "(M3) la primera recomendación devuelta en la fusionada vuelve a darse, y en la cuenta de ahora de quien recomendó (R3)",
+      "(R1) la +50 ganada limpia vuelve al levantarse aunque le falte un voto que alguien quitó", "(R2) al cambiar de signo, si su voto no puede contar"])
       if (!e.includes(k)) falla(G, "pruebas/e2e/fusion9b.cjs", 0, `la prueba fila por fila de la fusión no comprueba «${k}…»`);
     const d = existsSync("pruebas/e2e/datos9d.cjs") ? readFileSync("pruebas/e2e/datos9d.cjs", "utf8") : "";
     for (const k of ["la purga de la cuenta que quedó purga también la fusionada", "lo que se quedó en la fusionada se borra con la cuenta que quedó"])

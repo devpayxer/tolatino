@@ -18,6 +18,9 @@ const espera = async (f, ms = 10000) => { const t = Date.now(); while (Date.now(
 const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
 const contiene = (p, t) => espera(async () => (await texto(p)).includes(t));
 const noContiene = async (p, t) => !(await texto(p)).includes(t);
+// 2 dic · La lista de conversaciones, sin el resto de la página: en escritorio la columna de al lado trae la Tabla del Barrio, y con la semilla del
+// mes un vecino de la semilla con el mismo nombre (Héctor V.) entra en su top 5 y «Héctor» salía aunque la conversación no estuviera.
+const conversaciones = async (p) => (await p.locator('[data-screen-label="Mensajes · conversación"]').allInnerTexts()).join(' ');
 const uid = (tel) => sql(`select id from users where phone = '+1${tel}'`);
 const TAG = '[c5c]';
 const A = '5705550299', BB = '5705550288', C = '5705550122', Y = '5705550433', W = '5705550477', M = '5705550478', ADM = '5705550199';
@@ -223,7 +226,7 @@ const sinScroll = (p) => p.evaluate(() => document.documentElement.scrollWidth <
   await bp.goto(B + '/comunidad/v/' + RA); ok(await contiene(bp, 'No encontramos a este vecino') && await noContiene(bp, 'Bloqueaste') && await noContiene(bp, 'Yaritza'), 'perfil de A: «No encontramos a este vecino» (lo mismo que si no existiera)');
   await bp.screenshot({ path: OUT + 'c5c-bloqueado-m.png' });
   await bp.goto(B + '/comunidad/mensajes'); await bp.locator('[data-screen-label="APP-COM-MENSAJES · mensajes"]').waitFor();
-  ok(await noContiene(bp, 'Yaritza'), 'mensajes: la conversación con A ya no está en la lista de B');
+  ok(!(await conversaciones(bp)).includes('Yaritza') && await noContiene(bp, 'Yaritza'), 'mensajes: la conversación con A ya no está en la lista de B');
   await bp.goto(B + '/comunidad/mensajes/' + RA); ok(await contiene(bp, 'No encontramos esta conversación'), 'mensajes: abrirla → «No encontramos esta conversación»');
   await bp.goto(B + '/avisos'); await bp.waitForLoadState('networkidle');
   ok(await noContiene(bp, 'gracias por seguirme'), 'avisos: el aviso que provocó A ya no se ve para B');
@@ -245,7 +248,7 @@ const sinScroll = (p) => p.evaluate(() => document.documentElement.scrollWidth <
   ok(await noContiene(ap, 'cuál taller'), 'hilo: A no ve el comentario de B');
   await ap.goto(B + '/comunidad/v/' + RB); ok(await contiene(ap, 'Bloqueaste a Héctor') && await contiene(ap, 'Desbloquear'), 'perfil de B para A: «Bloqueaste a … · Desbloquear»');
   await ap.goto(B + '/comunidad/mensajes'); await ap.locator('[data-screen-label="APP-COM-MENSAJES · mensajes"]').waitFor();
-  ok(await noContiene(ap, 'Héctor'), 'mensajes: A tampoco ve la conversación');
+  ok(!(await conversaciones(ap)).includes('Héctor'), 'mensajes: A tampoco ve la conversación');
   await ap.goto(B + '/avisos'); await ap.waitForLoadState('networkidle'); ok(await noContiene(ap, 'Con gusto, vecina'), 'avisos: A no ve el aviso del mensaje de B');
   await ap.goto(B + '/cuenta/vecinos?l=bloqueados'); await ap.getByText('Héctor').first().waitFor();
   ok(await contiene(ap, 'BLOQUEADO'), 'Mi cuenta › Bloqueados y silenciados: B con «Desbloquear»');

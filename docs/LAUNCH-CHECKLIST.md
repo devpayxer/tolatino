@@ -4242,6 +4242,17 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       por alias en la plantilla) y las funciones de la base (su última definición): con «ended_at is null» en cada aparición o en una lista cerrada con su
       motivo y su lectura tal cual (hoy `dm_messages_antes`, 0187, y `oferta_precio`, 0178; las definiciones viejas de 0099, 0134 y 0028 ya no corren).
       fusion9b (M1, M2, M3), al revés (un caso por regla: base y guardián), ayuda (puntos, votar, admin-privacidad, ES/EN).
+      **Segunda revisión de Fable (30 nov, de 05d8333; hecho encima, en la misma 0264):** (R1) la +50 al volver a verse: la primera versión de M1 dejaba sin
+      volver una +50 ganada limpia a la que le faltaba un voto que alguien quitó (la 0102 la devolvía); ahora solo se queda sin volver si lo que le falta para
+      3 es un voto que dejó de contar por ser de la misma persona (de la autora, o el doble de alguien con otro voto de su persona en lo mismo): un voto callado
+      por otra persona del mismo teléfono no cuenta como tal. (R2) Al cambiar de signo el voto callado, `com_votar` deja sin contar el de su otra cuenta solo
+      si el suyo va a poder contar (la misma comprobación que `com_votes_antes`: no es lo propio y nadie de otra persona votó desde su teléfono); si no, el de
+      la otra cuenta sigue y la persona no se queda sin voto. (R3) Los puntos, el rango y la Tabla son de cada cuenta: `points_entries_despues` suma en
+      `community_profiles` y `monthly_boards` de la cuenta del asiento, `pts_rango(uid)` y `miRango` leen la suya, y nada lee los de sus fusionadas. Así que la
+      +50 vuelve en la cuenta de AHORA de quien recomendó, con `pts_primera_rec_otra_vez` (nueva): una cadena nueva en esa cuenta no cabe, porque
+      `points_entries_primera_rec` deja UNA sola sin reverso por negocio y ciudad (chocaría con la de la fusionada), así que el asiento se encadena al último
+      reverso «fusion» de la persona (que nadie haya encadenado: `points_entries_reverso`); `dada` y ese encadenado impiden darla dos veces. fusion9b (R1, R2,
+      y M3 con la +50 de vuelta en H24, encadenada al reverso de D24, y una sola vez), al revés (base y guardián), ayuda y REVISION.
 - [ ] **→ 9b** · **Fusión 0264: lo que queda (30 nov, Opus; sube sin esto):** (1) **El «útil» de la fusionada en la reseña de un tercero no se puede quitar**:
       si la que queda no la marcó, cuenta la de la fusionada (una por persona) y la persona no la quita desde su cuenta (su marca entra y sale; la de la
       fusionada sigue). Con los votos sí se puede (un voto nuevo deja sin contar el de la fusionada y después se quita). Decidir: que quitar «útil» quite
