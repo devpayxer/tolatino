@@ -42,7 +42,8 @@ Audiencia: equipo. Tema: equipo._
    persona del equipo. No lo tomas, ni respondes, ni lo resuelves.» o «Este caso es de un negocio tuyo (…)») y sin esos botones; en la lista sale
    con el candado y «TUYO», y un aviso arriba lo dice. **Tomar el siguiente caso** lo salta. Si ya lo tenías asignado (de antes, o el negocio es
    tuyo desde hace poco), la ficha lo dice y trae **Soltar**: vuelve a la cola sin asignar (el estado, la prioridad y el plazo no cambian). Es lo
-   único que haces con él.
+   único que haces con él. Tampoco lo resuelves devolviendo ni le pides un borrador a El Compa («Sugerir respuesta con El Compa» dice «Este caso es
+   tuyo (…): lo atiende otra persona del equipo; El Compa no te sugiere la respuesta.»), y en Colas su ticket es tuyo: no lo tomas ni te lo asignan.
 7. **Macros:** nueva, editar, apagar o encender (con motivo; queda en la auditoría). Solo texto: sin etiquetas y sin otra llave que {nombre}.
 8. **Sugerir respuesta con El Compa** (en «A la persona»): sale la nota «EL COMPA · {resumen} Siguiente paso: …» y el borrador en RESPUESTA.
    Revísalo, cámbialo y **Enviar**. **Otro borrador con El Compa** pide uno nuevo (el anterior queda descartado). Si eliges una macro, reemplaza
@@ -139,7 +140,9 @@ que To'Latino juntó con la tuya, o el pedido es tuyo) sale sin botones: la resu
    member handles it. You don’t take it, reply or resolve it.» or «This case is about a business of yours (…)») and none of those buttons; in the
    list it shows with the lock and «YOURS», and a notice at the top says so. **Take the next case** skips it. If it was already assigned to you
    (from before, or the business became yours recently), the case view says so and offers **Release**: it goes back to the queue unassigned (the
-   status, priority and deadline don't change). That's the only thing you do with it.
+   status, priority and deadline don't change). That's the only thing you do with it. You don't resolve it with a refund or ask El Compa for a draft
+   either («Suggest a reply with El Compa» says «This case is yours (…): another team member handles it; El Compa doesn’t suggest your reply.»), and in
+   Queues its ticket is yours: you don't take it and no one assigns it to you.
 7. **Macros:** new, edit, turn off or on (with a reason; it goes in the audit log). Text only: no tags and no key other than {name}.
 8. **Suggest a reply with El Compa** (in "To the person"): the note "EL COMPA · {summary} Next step: …" appears and the draft in REPLY.
    Review it, change it and **Send**. **Another draft with El Compa** asks for a new one (the previous one is discarded). If you pick a macro, it

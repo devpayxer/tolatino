@@ -207,6 +207,13 @@ async function abrir(c: PoolClient, s: Staff, numero: string): Promise<Fila | st
        from support_cases c join users u on u.id = c.user_id ${PARTES_SOP} where c.number = $1 and ${CIUDAD("$2")} for update of c`, [numero, s.cities])).rows[0];
   return k ?? "Ese caso no existe.";
 }
+/* 2 dic (revisión de Fable de 326c626, S3) · Las partes de un caso (las de abrirAjeno), sin bloquearlo: «Sugerir respuesta con El Compa» pregunta con ellas
+   antes de pedir un borrador de un caso suyo. null: no existe o es de una ciudad que no ve (el copiloto lo vuelve a revisar con la ficha). */
+export async function partesSop(s: Staff, numero: string): Promise<{ cuentas: string[]; negocios: string[] } | null> {
+  if (!NUM_TK.test(String(numero))) return null;
+  return (await db().query<{ cuentas: string[]; negocios: string[] }>(
+    `select ${CUENTAS_SOP} as cuentas, ${NEGOCIOS_SOP} as negocios from support_cases c ${PARTES_SOP} where c.number = $1 and ${CIUDAD("$2")}`, [numero, s.cities])).rows[0] ?? null;
+}
 /* 30 nov (LAUNCH 9b «Fusión 0260: lo que queda», (2); la DECISIÓN TOMADA de REVISION «Soporte de lo tuyo») · Para atenderlo (tomar, responder, la nota,
    resolver, pasar, unir, reabrir, ligar, ocultar un mensaje): el caso de su persona (quien lo abrió o la clienta de la operación ligada, con
    cuenta_que_queda) o de un negocio suyo (el del panel, el de la operación o el de la ayuda ligada) lo atiende otra persona del equipo. Con el caso
@@ -383,6 +390,10 @@ export async function resolverYDevolver(s: Staff, numero: string, monto: string,
       // del pedido). Guardián equipoNoActuaSobreSuNegocio.
       const negOp = k.operation_id ? (await c.query<{ b: string | null }>(`select business_id as b from operations where id = $1::bigint`, [k.operation_id])).rows[0]?.b ?? null : null;
       if (await esSuNegocio(c, s.id, k.business_id, negOp)) return E2("Ese dinero es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "That money belongs to a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
+      // 2 dic (revisión de Fable de 326c626, S1) · Y el caso entero, con las partes de abrirAjeno (la clienta de la operación ligada, el negocio de la ayuda
+      // ligada): lo que no se atiende tampoco se resuelve devolviendo. Después de las dos del dinero, que conservan sus textos. Guardián equipoNoActuaSobreSuNegocio.
+      if (await esSuPersona(c, s.id, ...k.cuentas)) return SUYO_P(E2);
+      if (await esSuNegocio(c, s.id, ...k.negocios)) return SUYO_N(E2);
       if (cerrado(k)) return cerrado(k)!;
       let r = previa ? { id: previa.id, pid: previa.pid, amount: previa.amount } : null;
       if (!r) {

@@ -4657,10 +4657,16 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       guardián), la regla de ligar después de escribir y 16 casos más. `equipo9b2`: el servidor (cada acción, ligar, «Tomar el siguiente caso»,
       «Soltar», en inglés) y la pantalla a 390 y 1360 con el control de Karla (capturas eq9b2-soporte-negocio, -soporte-soltar, -soporte-lista).
       Queda: «Tomar el siguiente caso» de Soporte filtra en la consulta con `sus_cuentas` y `sus_negocios` (la misma regla, leída una vez) en vez de
-      preguntar caso por caso. «Resolver y devolver» sigue con su propia regla (quien abrió el caso; el negocio del caso o el del pedido): en un caso
-      cuya ayuda ligada es de un negocio suyo y cuyo pedido es de otro (ligado antes que la ayuda), la pantalla no ofrece el botón y el servidor sí
-      dejaría devolver. Medido aquí con el corredor (los dos carriles a la vez): `equipo9b2` 117 comprobaciones en 46 s (antes 89 en 28 s) y
+      preguntar caso por caso. Medido aquí con el corredor (los dos carriles a la vez): `equipo9b2` 117 comprobaciones en 46 s (antes 89 en 28 s) y
       `alrevesEquipoNegocio` 334 casos en 190 s (antes 264 en 112 s); `pruebas/reparto*.json` no se tocó: se corrige con su primera corrida del CI._
+      _Revisión de Fable de 326c626 (2 dic, Opus): (S1) «Resolver y devolver» pregunta además con las partes enteras (`...k.cuentas`, `...k.negocios`),
+      después de sus dos reglas del dinero (que conservan sus textos): ya no devuelve en un caso cuya ayuda ligada es de un negocio suyo ni en uno cuya
+      operación es de su persona. (S2) La 0265 rehace `caso_partes` entera con la rama `support_case` de las mismas partes que `PARTES_SOP` (quien lo abrió,
+      la clienta de la operación ligada; el negocio del panel, el de la operación y el de la ayuda): el ticket de un caso sobre un pedido de su negocio sale
+      suyo en Colas («Tomar», «Tomar siguiente», «Asignar a…» y quién se ofrece). (S3) «Sugerir respuesta con El Compa» (`copilotoSugerir`) no pide un
+      borrador de lo suyo: las partes del caso de Soporte (`partesSop`) o las de la ayuda de Colas (`caso_partes`), antes de pedirlo; de SIN_NEGOCIO a
+      CAMINOS y SITIOS. Guardián, al revés (la regla quitada de cada sitio nuevo, caso_partes sin esas partes, el copiloto sin ellas) y `equipo9b2` (KA, KC,
+      el ticket en la base y en Colas, el copiloto con un doble y el control de Karla)._
       (3) **Dos `esSuNegocio`**: el de `lib/comunidad.ts` (un vecino no se recomienda: dueña o cualquier miembro activo, la misma cuenta) y el del
       equipo (`lib/su-persona.ts`: con panel, toda la persona). Decidir si la Comunidad usa la misma regla (y el mismo nombre no confunde: el guardián
       salta su declaración). (4) **`mensajeAlDueno`**: su regla de la persona del dueño queda en el código por si acaso, pero ya no se alcanza (Negocio

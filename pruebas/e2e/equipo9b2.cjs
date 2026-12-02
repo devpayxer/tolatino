@@ -27,6 +27,9 @@
 //   en NH) y TKP (de Gabi, su fusionada): ni tomar, responder, la nota, resolver, pasar, unir, reabrir, ligar ni ocultar; ligar el caso de Ulises en NV (TKV) a
 //   su pedido en NH, tampoco; «Tomar el siguiente caso» los salta; «Soltar» lo que tenía asignado, y nada más. La pantalla (ficha y lista) con el candado y
 //   sin acciones, «Soltar» si lo tenía; Karla sí las ve. Capturas eq9b2-soporte-negocio, -soporte-soltar y -soporte-lista.
+//   2 dic (revisión de Fable de 326c626, S1-S3): «Resolver y devolver» con las partes enteras (KA: la ayuda ligada es de NH; KC: la clienta del pedido es
+//   Hilda); el ticket de TKN en Colas es suyo (caso_partes de la 0265: ni «Tomar», ni «Asignar a…», ni se la ofrece); «Sugerir respuesta con El Compa» no
+//   escribe un borrador de lo suyo (el copiloto va con un doble).
 // Uso: node pruebas/e2e/equipo9b2.cjs [--solo 1,2,3]   (las secciones 1 y 2 no necesitan el servidor; la 3 sí). Al revés: alrevesEquipoNegocio.
 const ENT = require('../lib/entorno.cjs');
 require('../lib/base-rota.cjs').devolver();
@@ -97,6 +100,8 @@ const SOP_P = 'Este caso es tuyo (lo abrió tu cuenta o una que se juntó con la
 const SOP_LIGAR = 'Esa operación (o esa ayuda) es tuya o de un negocio tuyo (tu cuenta o una que se juntó con la tuya, o eres su dueño o de su equipo): el caso lo liga otra persona del equipo.';
 const SOP_LOCK = `${SOP_N} No lo tomas, ni respondes, ni lo resuelves.`;
 const SOP_SOLTAR = 'Lo tienes asignado, pero no lo atiendes tú: suéltalo para que lo tome otra persona del equipo.';
+const COP_P = 'Este caso es tuyo (tu cuenta o una que se juntó con la tuya): lo atiende otra persona del equipo; El Compa no te sugiere la respuesta.';
+const COP_N = 'Este caso es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo atiende otra persona del equipo; El Compa no te sugiere la respuesta.';
 const SOP_LISTA = 'Los casos tuyos o de un negocio tuyo (tu cuenta o una que se juntó con la tuya, o eres su dueño o de su equipo) salen con el candado: los atiende otra persona del equipo.';
 const FOTO_CAT = 'Esa foto es de un negocio tuyo (la misma que tiene un negocio del que eres dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): la portada de una categoría la pone otra persona del equipo.';
 
@@ -225,6 +230,15 @@ const FOTO_CAT = 'Esa foto es de un negocio tuyo (la misma que tiene un negocio 
   const TKN = KN.number, TKP = KP.number, TKV = KV.number;
   const MSJN = (await q1(`insert into support_messages (case_id, city_id, sender, user_id, body) values ($1::bigint, 'hzl', 'user', $2::uuid, $3) returning id::text`, [KN.id, U, `Me cobraron de más ${TAG}`])).id;
   const asigSop = async (n) => (await q1(`select assigned_staff_id::text as a from support_cases where number = $1`, [n])).a;
+  // (2 dic · S1-S2) KA: el caso de Ulises sobre su pedido en NV con la ayuda de su pedido en NH ligada (el negocio de la ayuda es de Hilda; el del pedido, no).
+  // KC: un caso que Vero abrió desde el panel de NV sobre un pedido de NV cuya clienta es Hilda. QT: el ticket de TKN en Colas (lo abre la base).
+  const OPHV = (await q1(`insert into operations (number, kind, city_id, business_id, user_id, pay_mode, client_key, status, total_cents, subtotal_cents, details, is_test)
+    values ($1, 'order', 'hzl', $2, $3, 'app', gen_random_uuid(), 'confirmed', 900, 900, '{}'::jsonb, true) returning id::text`, [String(900000000 + crypto.randomInt(0, 99999999)), NV, H])).id;
+  const KA = await casoSop(U, PV.op, 'normal', '0 seconds');
+  await q(`update support_cases set help_request_id = $2::bigint where id = $1::bigint`, [KA.id, PH.h]);
+  const KC = await q1(`insert into support_cases (number, user_id, business_id, city_id, topic, status, priority, sla_due_at, origin, operation_id, is_test)
+    values ('TK-' || (90000000 + floor(random() * 9999999))::bigint, $1::uuid, $2, 'hzl', 'pedido', 'new', 'normal', now(), 'panel', $3::bigint, true) returning id::text, number`, [V, NV, OPHV]);
+  const QT = (await q1(`select id::text from queue_items where queue = 'ticket' and subject_kind = 'support_case' and subject_id = $1`, [KN.id])).id;
   let FEAT = null, CUP = null, INC = null;
   try {
     // ── 1 · La base ──
@@ -240,6 +254,10 @@ const FOTO_CAT = 'Esa foto es de un negocio tuyo (la misma que tiene un negocio 
         ok((await c.query(`select caso_es_de($1::bigint, $3::uuid) and caso_es_de($2::bigint, $3::uuid) and caso_es_de($5::bigint, $3::uuid)
             and not caso_es_de($1::bigint, $4::uuid) and not caso_es_de($2::bigint, $4::uuid) and not caso_es_de($5::bigint, $4::uuid) as s`, [APEV.q, AORG.q, H, K, QCH])).rows[0].s,
           'caso_es_de: la apelación de un evento de NM y la de NH como organizador, y la conversación de NH en «Mensajes reportados», son de Hilda; para Karla, no');
+        // (2 dic · S2, 0265) El ticket de TKN (Ulises, sin negocio de panel, sobre su pedido en NH): su negocio es el de la operación ligada.
+        const ptq = (await c.query(`select negocios, cuentas::text[] as cuentas from caso_partes($1::bigint)`, [QT])).rows[0];
+        ok(ptq.negocios.includes(NH) && ptq.cuentas.includes(U) && (await c.query(`select caso_es_de($1::bigint, $2::uuid) and not caso_es_de($1::bigint, $3::uuid) as s`, [QT, H, K])).rows[0].s,
+          `caso_partes: el ticket de Soporte de un pedido de su negocio es suyo (el negocio de la operación ligada; para Karla, no) (${JSON.stringify(ptq)})`);
         await c.query(`update business_members set panel_off_at = now(), panel_off_by = $2, panel_off_reason = 'prueba' where business_id = $1 and user_id = $3`, [NM, K, H]);
         ok(await es(H, NM), 'es_su_negocio: el acceso que To\'Latino le quitó no la saca (se lo vuelve a dar el mismo Super Admin)');
         // (Revisión de Fable, M12a · DECISIÓN TOMADA) Invitada, o que pidió entrar, con su cuenta y algo del panel: ya cuenta (el día que entra no cambia nada).
@@ -382,6 +400,28 @@ const FOTO_CAT = 'Esa foto es de un negocio tuyo (la misma que tiene un negocio 
         `Soporte no atiende un caso suyo (de su negocio: tomar, responder, la nota, resolver, pasar, unir, reabrir, ligar, ocultar; de su fusionada: tomar, responder, resolver)${[...rsn, ...rsp].some((x, i) => x.mensaje !== (i < rsn.length ? SOP_N : SOP_P)) ? ` (${JSON.stringify([...rsn, ...rsp].map((x) => x.mensaje))})` : ''}`);
       const rl = await ASO.sopLigar(TKV, PH.num, 'Prueba equipo9b2');
       ok(!rl.ok && rl.mensaje === SOP_LIGAR && await estSop() === es0, `Soporte › «Ligar» no liga un caso a una operación de su negocio (el de Ulises en NV a su pedido en NH: ${rl.mensaje})`);
+      // (2 dic · S1) «Resolver y devolver» con las partes enteras: KA (la ayuda ligada es de NH; el pedido, de NV) y KC (la clienta del pedido es Hilda).
+      const rdA = await ASO.sopDevolver(KA.number, '5', crypto.randomUUID(), 'Te devolvemos lo de tu pedido', null), rdC = await ASO.sopDevolver(KC.number, '5', crypto.randomUUID(), 'Te devolvemos lo de tu pedido', null);
+      ok(!rdA.ok && rdA.mensaje === SOP_N && !rdC.ok && rdC.mensaje === SOP_P && (await q1(`select count(*)::int as n from support_refunds where case_id = any($1::bigint[])`, [[KA.id, KC.id]])).n === 0
+        && (await q1(`select count(*)::int as n from refunds where payment_id = $1::bigint`, [PV.p])).n === 0,
+        `Soporte › «Resolver y devolver» no devuelve en un caso suyo por la clienta de la operación ni por la ayuda ligada (${rdA.mensaje} | ${rdC.mensaje})`);
+      // (2 dic · S2, 0265) Colas › el ticket de TKN: Hilda no lo toma; Karla no se lo asigna a Hilda ni «Asignar a…» se la ofrece.
+      SESION.staff = equipo(H, { colas: [...COLAS, 'ticket'] });
+      const tq = await ACO.tomarCaso(QT);
+      SESION.staff = equipo(K, { colas: [...COLAS, 'ticket'] });
+      const aq = await ACO.asignarCaso([QT], H, 'Prueba equipo9b2'), eqT = await ACO.equipoDeCola(QT);
+      SESION.staff = equipo(H);
+      ok(!tq.ok && tq.mensaje === CASO && !aq.ok && aq.mensaje === 'Ese caso es de esa persona, o de un negocio suyo: asígnalo a otra persona del equipo.' && !(await asignado(QT))
+        && !eqT.some((x) => x.id === H) && eqT.some((x) => x.id === K), `Colas › el ticket de Soporte de un pedido de su negocio: ni «Tomar» ni «Asignar a…» (${tq.mensaje} | ${aq.mensaje})`);
+      // (2 dic · S3) «Sugerir respuesta con El Compa»: ni su caso de Soporte (de su negocio: TKN; de su fusionada: TKP) ni la ayuda de su negocio en Colas. El
+      // copiloto va con un doble: si se llega a pedir el borrador, dice «doble del copiloto» (Karla en TKN; Hilda en TKV, que no es suyo).
+      const ACOP = cargarApp('apps/web/app/admin/acciones-copiloto.ts', { ...STUBS, 'apps/web/lib/compa/copiloto.ts': { borrador: async () => ({ ok: false, msg: 'doble del copiloto' }) } });
+      const csu = [await ACOP.copilotoSugerir({ caso: TKN }), await ACOP.copilotoSugerir({ caso: TKP }), await ACOP.copilotoSugerir({ cola: PH.sop })], chv = await ACOP.copilotoSugerir({ caso: TKV });
+      SESION.staff = equipo(K);
+      const ckn = await ACOP.copilotoSugerir({ caso: TKN });
+      SESION.staff = equipo(H);
+      ok(csu[0].msg === COP_N && csu[1].msg === COP_P && csu[2].msg === COP_N && ckn.msg === 'doble del copiloto' && chv.msg === 'doble del copiloto',
+        `«Sugerir respuesta con El Compa» no escribe un borrador de lo suyo (Karla sí lo pide en TKN; Hilda, en TKV) (${[...csu, ckn, chv].map((x) => x.msg).join(' | ')})`);
       SESION.lang = 'en';
       const rse = await ASO.sopResponder(TKN, 'Hola, ya lo revisamos con el negocio', null, null), rpe = await ASO.sopTomar(TKP);
       SESION.lang = 'es';
@@ -672,7 +712,7 @@ const FOTO_CAT = 'Esa foto es de un negocio tuyo (la misma que tiene un negocio 
     if (FEAT) await q(`update featured set retired_at = now(), retired_by = $2, retired_reason = 'equipo9b2' where id = $1::bigint and retired_at is null`, [FEAT, K]).catch(() => undefined);
     if (CUP) await crudo((k) => k.query(`update coupons set status = 'ended', ended_by = 'admin', ended_reason = 'equipo9b2', ended_at = now() where id = $1::bigint and status <> 'ended'`, [CUP])).catch(() => undefined);
     if (INC) await crudo((k) => k.query(`update delivery_incidents set status = 'resolved', resolution = 'equipo9b2', resolved_by = $2, resolved_at = now() where id = $1::bigint and status = 'open'`, [INC, K])).catch(() => undefined);
-    await q(`update support_cases set status = 'resolved', resolved_by = 'staff', resolved_at = now(), assigned_staff_id = null where id = any($1::bigint[]) and status <> 'resolved'`, [[KN.id, KP.id, KV.id]]).catch(() => undefined);
+    await q(`update support_cases set status = 'resolved', resolved_by = 'staff', resolved_at = now(), assigned_staff_id = null where id = any($1::bigint[]) and status <> 'resolved'`, [[KN.id, KP.id, KV.id, KA.id, KC.id]]).catch(() => undefined);
     await q(`update compa_pauses set lifted_at = now(), lifted_by = $2, lift_reason = 'equipo9b2' where id = $1::bigint and lifted_at is null`, [PAUSA, K]).catch(() => undefined);
     await q(`update compa_channel_numbers set status = 'retired', retired_at = now(), retired_by = $2, retire_reason = 'equipo9b2' where id = $1::bigint and status = 'active'`, [NUM, K]).catch(() => undefined);
     await crudo((k) => k.query(`update appeals set status = 'upheld', decided_by = $2, decided_at = now(), decision_reason = 'equipo9b2' where id = any($1::bigint[]) and status = 'open'`, [[APEV.a, AORG.a], K])).catch(() => undefined);

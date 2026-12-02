@@ -16,6 +16,8 @@
 //     de Soporte que abre el caso con abrir() a secas o escribe antes de abrirAjeno, una función nueva sin la regla, las partes del caso aflojadas (sin la
 //     clienta de la operación, sin el negocio de la operación ni el de la ayuda), «Tomar el siguiente caso» sin saltar lo suyo, «Soltar» que hace algo más o
 //     suelta lo de otra persona, una acción de Soporte que no pasa por su función, y la pantalla (cada forma de PANTALLAS) y la prueba sin Soporte.
+//   · (2 dic · revisión de Fable de 326c626, S1-S3) «Resolver y devolver» y «Sugerir respuesta con El Compa» (filas de SITIOS), caso_partes (0265) sin las
+//     partes de Soporte, el copiloto sin las partes del caso o con otro nombre, partesSop con sus propias partes y la prueba sin el copiloto.
 // Cada caso rompe el código real a propósito UNA vez (dentro de la función que se nombra; si el texto no está exactamente una vez, el caso sale en rojo)
 // y el guardián tiene que fallar con SU mensaje (o, en los de control, NO fallar); después se restaura y los guardianes quedan limpios. No toca la base:
 // solo escribe archivos y los devuelve. Lo de la base se rompe en la ÚLTIMA definición de cada función (pruebas/lib/ultima-fn.cjs).
@@ -81,9 +83,11 @@ const DEBEN = [['reponerSop', 'esSuNegocio'], ['verNinoCaso', 'esSuNegocio'], ['
   ['notaDiferencia', 'esSuNegocio', 'db\\(\\), s\\.id, d\\.negocio'], ['terminarPorAdminEvento', 'esSuNegocio', 'c, staffId, s\\.negocio, s\\.negocio_pat'],
   ['decidirSop', 'esSuNegocio', 'c, s\\.id, \\.\\.\\.k\\.negocios'], ['reponerSop', 'esSuNegocio', 'c, s\\.id, \\.\\.\\.k\\.negocios'], ['devolverOtraVez', 'esSuNegocio', 'db\\(\\), s\\.id, a\\.negocio, a\\.negocio_pago'],
   // (30 nov · «Fusión 0260: lo que queda», (2)) Soporte sin dinero.
-  ['abrirAjeno', 'esSuPersona', 'c, s\\.id, \\.\\.\\.k\\.cuentas'], ['abrirAjeno', 'esSuNegocio', 'c, s\\.id, \\.\\.\\.k\\.negocios'], ['ligar', 'esSuPersona', 'c, s\\.id, d\\.cuenta'], ['ligar', 'esSuNegocio', 'c, s\\.id, d\\.negocio']];
+  ['abrirAjeno', 'esSuPersona', 'c, s\\.id, \\.\\.\\.k\\.cuentas'], ['abrirAjeno', 'esSuNegocio', 'c, s\\.id, \\.\\.\\.k\\.negocios'], ['ligar', 'esSuPersona', 'c, s\\.id, d\\.cuenta'], ['ligar', 'esSuNegocio', 'c, s\\.id, d\\.negocio'],
+  // (2 dic · S1, S3)
+  ['resolverYDevolver', 'esSuPersona', 'c, s\\.id, \\.\\.\\.k\\.cuentas'], ['resolverYDevolver', 'esSuNegocio', 'c, s\\.id, \\.\\.\\.k\\.negocios'], ['copilotoSugerir', 'esSuPersona'], ['copilotoSugerir', 'esSuNegocio']];
 for (const [fn, regla, args] of DEBEN) caso(SITIOS.some(([, x, r, a]) => x === fn && r === regla && (!args || a === args)), `SITIOS tiene la fila de ${fn} (${regla}${args ? `: ${plano(args)}` : ''})`);
-caso(SITIOS.length >= 77, `SITIOS tiene ${SITIOS.length} filas (al menos 77: no se achica)`);
+caso(SITIOS.length >= 81, `SITIOS tiene ${SITIOS.length} filas (al menos 81: no se achica)`);
 const sitios = SITIOS.map(([f, fn, regla, args]) => [f, fn, forma(regla, args), (_, sangria) => `${sangria}if (false) return`, SITIO(fn, regla, args), `${fn} sin la regla (${regla}: ${plano(args)})`]);
 // La regla movida después de escribir (la línea entera, tras el «;» de lo primero que escribe).
 const mover = (regla, args, escribe) => (cuerpo) => {
@@ -114,7 +118,7 @@ const NUEVA = 'export async function exportarNegocios(';
 const N5 = '«Asignar a…» con un caso que caso_partes no conoce lo dice con el texto de abrir()', N3 = 'notaAlerta: el negocio de la alerta y el del dinero, con TODA acción';
 const SOLTAR_A = 'notaAlerta: el negocio de la alerta y el del dinero, con TODA acción', SOLTAR_D = 'notaDiferencia: el negocio de la diferencia, con TODA acción';
 // (30 nov · «Fusión 0260: lo que queda», (2)) Soporte sin dinero.
-const ASO = A + 'acciones-soporte.ts', PARTES_SOP = 'Soporte: de quién es un caso en un solo lugar', SOP_SIG = 'tomarSiguienteSop salta lo suyo', SOP_SOLTAR = 'soltar: solo deja sin asignar el caso que tiene a su nombre';
+const ACP2 = A + 'acciones-copiloto.ts', ASO = A + 'acciones-soporte.ts', PARTES_SOP = 'Soporte: de quién es un caso en un solo lugar', SOP_SIG = 'tomarSiguienteSop salta lo suyo', SOP_SOLTAR = 'soltar: solo deja sin asignar el caso que tiene a su nombre';
 const casos = [
   // ── La base (la definición viva) ──
   [SN, 'sus_negocios', " and (m.kind = 'owner' or cardinality(m.panel_access) > 0)", " and m.kind = 'owner'", SNM, 'sin el miembro del equipo del negocio con panel'],
@@ -215,6 +219,17 @@ const casos = [
   [ASO, null, 'export async function sopSoltar(', 'export async function sopLiberar(', 'sopSoltar está en CAMINOS y ya no es una acción exportada', 'la lista CAMINOS de Soporte no se acumula'],
   [E, null, 'Soporte no atiende un caso suyo', 'Soporte sin mirar', 'la prueba de punta a punta no comprueba', 'equipo9b2 sin Soporte'],
   [E, null, '«Tomar el siguiente caso» de Soporte salta lo suyo', '«Tomar el siguiente caso» sin mirar', 'la prueba de punta a punta no comprueba', 'equipo9b2 sin «Tomar el siguiente caso» de Soporte'],
+  // (2 dic · revisión de Fable de 326c626, S1-S3)
+  [CP, 'caso_partes', ' || x.negocio_op || x.negocio_ayuda;', ';', 'caso_partes: falta lo de «support_case (las partes de Soporte)»', 'el ticket de Soporte sin el negocio de la operación ni el de la ayuda (S2)'],
+  [CP, 'caso_partes', 'cuentas := cuentas || x.user_id || x.cliente; negocios := negocios || x.business_id || x.negocio_op', 'cuentas := cuentas || x.user_id; negocios := negocios || x.business_id || x.negocio_op',
+    'caso_partes: falta lo de «support_case (las partes de Soporte)»', 'el ticket de Soporte sin la clienta de la operación (S2)'],
+  [CP, 'caso_partes', 'left join help_requests h on h.id = k.help_request_id', 'left join help_requests h on false', 'caso_partes: falta lo de «support_case (las partes de Soporte)»', 'el ticket de Soporte sin la ayuda ligada (S2)'],
+  [ACP2, 'copilotoSugerir', 'const k = caso ? (await partesSop(s, caso)) ?? { cuentas: [], negocios: [] } : await partesDelCaso(db(), String(cola));', 'const k = { cuentas: [] as string[], negocios: [] as string[] };',
+    DE('copilotoSugerir'), 'el copiloto sin las partes del caso (S3)'],
+  [ACP2, null, 'export async function copilotoSugerir(', 'export async function copilotoPedir(', 'copilotoPedir: acción nueva del Super Admin sin clasificar', 'el copiloto con otro nombre: sin clasificar (S3)'],
+  [SE, 'partesSop', '${CUENTAS_SOP} as cuentas, ${NEGOCIOS_SOP} as negocios', 'array[c.user_id::text] as cuentas, array_remove(array[c.business_id], null) as negocios', 'Soporte › partesSop: lee de quién es el caso', 'partesSop con sus propias partes (S3)'],
+  [E, null, '«Sugerir respuesta con El Compa» no escribe un borrador de lo suyo', 'El Compa sin mirar', 'la prueba de punta a punta no comprueba', 'equipo9b2 sin el copiloto (S3)'],
+  [E, null, 'Soporte › «Resolver y devolver» no devuelve en un caso suyo por la clienta', '«Resolver y devolver» sin mirar', 'la prueba de punta a punta no comprueba', 'equipo9b2 sin «Resolver y devolver» con las partes (S1)'],
   // ── La clase entera, por sitio ──
   [AN, null, NUEVA, `export async function ponerLogo(id: string, url: string): Promise<ResAdm> {\n  return tx(async (c) => { await c.query(\`update businesses set logo_url = $2 where id = $1\`, [id, url]); return { ok: true as const }; });\n}\n${NUEVA}`,
     'ponerLogo: acción nueva del Super Admin sin clasificar', 'una acción nueva que cambia un negocio sin la regla ni clasificar'],

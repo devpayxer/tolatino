@@ -6910,7 +6910,9 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   el candado («Este caso es tuyo (…): lo atiende otra persona del equipo. No lo tomas, ni respondes, ni lo resuelves.», o «Este caso es de un negocio
   tuyo (…)») y sin ningún botón; en la lista sale con el candado y «TUYO», y un aviso arriba lo dice; «Tomar el siguiente caso» lo salta. Tampoco ligas
   un caso a una operación (o una ayuda) tuya o de tu negocio: lo haría tuyo. Si ya lo tenías asignado, la ficha lo dice y trae «Soltar» (vuelve a la
-  cola sin asignar; nada más cambia). El servidor lo rechaza en cada acción con su mensaje y no guarda nada. Todo en español e inglés. **La
+  cola sin asignar; nada más cambia). El servidor lo rechaza en cada acción con su mensaje y no guarda nada; también «Resolver y devolver» (por la
+  clienta de la operación o la ayuda ligada), «Sugerir respuesta con El Compa» (no te escribe un borrador de lo tuyo) y Colas, donde el ticket de ese
+  caso ya es tuyo (0265, 2 dic, revisión de Fable). Todo en español e inglés. **La
   alternativa:** dejar que cada uno atienda su propio caso cuando no hay dinero de por medio (solo la devolución cerrada), con el motivo en la
   auditoría. **Qué mirar (teléfono y computadora):** las capturas eq9b2-soporte-negocio, eq9b2-soporte-soltar y eq9b2-soporte-lista, en 390 y 1360.
   Solo pasa con alguien del equipo que tiene un caso propio o de su negocio. Ayuda al día (ES/EN): admin-soporte.
