@@ -6917,7 +6917,7 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   auditoría. **Qué mirar (teléfono y computadora):** las capturas eq9b2-soporte-negocio, eq9b2-soporte-soltar y eq9b2-soporte-lista, en 390 y 1360.
   Solo pasa con alguien del equipo que tiene un caso propio o de su negocio. Ayuda al día (ES/EN): admin-soporte.
 
-## Dinero: el martes del organizador espera una devolución de boletos fallida, y «Devuelta por fuera» (2 dic · migración 0266) — en mi rama, sin subir — tres cosas para ti
+## Dinero: el martes del organizador espera una devolución de boletos fallida, y «Devuelta por fuera» (2 dic · migración 0266) — en mi rama, sin subir — cinco cosas para ti
 - **Qué pasaba:** si cancelabas una fecha, todo se devolvía a los compradores; pero si Stripe daba por fallida una de esas devoluciones antes del martes,
   el martes se le pagaba al organizador el dinero de esa devolución, de un evento que no ocurrió. Y una devolución que el equipo le pagaba a la persona por
   otro medio (cheque, transferencia) no quedaba anotada en ningún sitio: el organizador se quedaba con ese dinero.
@@ -6926,14 +6926,27 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   culpa) y sale solo en cuanto se resuelve. En la alerta de la devolución hay **«Devuelta por fuera»**: anota que ya le pagaste a la persona por otro
   medio (con tu nombre y tu nota, una vez, no se borra); cuenta como devuelta para el organizador (si ya cobró ese dinero, queda debiéndolo y se le revierte una vez)
   y ya no se puede devolver otra vez.
+- **Tras la revisión de Fable (Opus lo escribió):** para que el pago no quede retenido para siempre ni se suelte mintiendo: en esa alerta ya no está
+  «Resuelta» a secas (el servidor también lo rechaza); «Soltar» en Liquidaciones no la suelta (sale sola); si perdemos o aceptamos una disputa por ese
+  cobro, el banco ya le devolvió a la persona y la devolución queda resuelta sola (dice que fue el banco, queda en la auditoría; no se marca «por fuera»);
+  si lleva más de 14 días (Configuración › Eventos) sale en el Inicio del Super Admin y en rojo en su alerta.
 - **Qué mirar (cuando suba):** Super Admin › Planes › Ingresos › Alertas, en una «Devolución que Stripe dio por fallida» de boletos: «Devolver otra vez» y
-  «Devuelta por fuera». Super Admin › Eventos y boletos › Liquidaciones: la fecha RETENIDA con su motivo. (Las alertas se fabrican con una prueba.)
+  «Devuelta por fuera», sin «Resuelta», y «retiene el pago del organizador desde hace N días». Super Admin › Eventos y boletos › Liquidaciones: la fecha
+  RETENIDA con su motivo. El Inicio, con «PAGO RETENIDO POR UNA DEVOLUCIÓN» pasados los 14 días. (Las alertas se fabrican con una prueba.)
 - **Decidí yo (lo más seguro; todo se cambia):**
   1. *Retener el martes* de esa fecha mientras la devolución no se resuelva. Si prefieres pagarlo y recuperarlo después del organizador (descuento o
      reversión), se cambia.
   2. *«Resuelta» a secas no suelta el martes:* solo «Devolver otra vez» (cuando sale) o «Devuelta por fuera». Así nadie suelta el dinero sin decir qué pasó
      con el de la persona.
   3. *En una cadena* (se devolvió otra vez y también falló), «Devuelta por fuera» se marca en la última devolución, no en la de antes.
+- **Decide tú (lo que hoy está así, y las otras opciones):**
+  4. *Cuando no hay a quién devolverle* (la persona no aparece, su tarjeta ya no existe, no contesta): **hoy** el pago de esa fecha sigue retenido entero y
+     sin salida automática; pasados 14 días sale en el Inicio para que alguien lo resuelva. **Otras opciones:** (a) pasado un plazo, pagarle al organizador
+     lo demás y guardar ese dinero aparte a nombre de la persona, hasta que aparezca; (b) lo mismo, y pasado lo que diga la ley del estado, entregarlo como
+     dinero no reclamado; (c) dejarlo como está y que el equipo decida caso por caso.
+  5. *Cuánto se retiene:* **hoy**, el pago ENTERO de la fecha (lo más seguro: el libro del organizador puede cambiar al resolverse). **La otra opción:**
+     retener solo lo de la devolución fallida (con su comisión) y pagarle el resto el martes; es más justo con el organizador, pero hay que partir el pago
+     de una fecha en dos.
 
 ## Dinero: «Devolver otra vez» unos boletos, probado con el martes ya pagado y con un boleto transferido (2 dic) — sin cambios en pantalla — una pregunta para ti
 - **Qué se hizo:** nada cambió en la app; se probó con datos lo que faltaba (`din9t10`, 56 comprobaciones). Si a la persona no le llegó la devolución de

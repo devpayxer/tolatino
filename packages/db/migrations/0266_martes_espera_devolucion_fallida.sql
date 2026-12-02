@@ -11,7 +11,12 @@
 --     nunca después: una que se pagó por fuera ya no se devuelve otra vez (y al revés), con el mismo candado que «otra vez» (refunds_otra_vez toma la fila
 --     de la fallida for update; este trigger corre después, alfabético, y relee). evt_liq_calc la cuenta como devuelta (y su comisión cedida), así que el
 --     organizador la debe igual que si se hubiera devuelto otra vez (evt_liq_deuda / revertirDeudas).
--- compatible: columnas nuevas que admiten null (la app anterior no las escribe; el trigger nuevo solo las mira), funciones nuevas, evt_liq_calc con la misma
+-- (3) (Revisión de Fable de 4481db6) La que el banco ya le devolvió a la persona: una disputa PERDIDA o ACEPTADA sobre ese cobro, por al menos lo que falló,
+--     la resuelve sin marca falsa de «por fuera»: chargeback_dispute_id/chargeback_at (la base las pone en el trigger de disputes, una vez, con su AuditEntry de sistema;
+--     nunca cambian). evt_liq_calc ya cuenta la disputa perdida (lo del organizador no cambia). No se devuelve otra vez ni se marca por fuera después.
+-- (4) evt_devolucion_alerta_dias (Configuración › Eventos, 14): una retención 'devolucion' de más de esos días sale en el Inicio del Super Admin y en la alerta.
+-- compatible: columnas nuevas que admiten null (outside_*, chargeback_*), un trigger nuevo en disputes que solo escribe esas columnas y la auditoría, una clave de
+-- configuración nueva (la app anterior no las escribe; el trigger nuevo solo las mira), funciones nuevas, evt_liq_calc con la misma
 -- firma y el check de hold_kind solo se ensancha (la app anterior nunca escribe 'devolucion'); el trigger de 'paying' solo frena un pago que con la app
 -- anterior también debía esperar (la anterior lo reintenta en el barrido siguiente y no cambia nada).
 begin;
@@ -26,15 +31,37 @@ alter table refunds drop constraint if exists refunds_outside_by_fkey;
 alter table refunds add constraint refunds_outside_by_fkey foreign key (outside_by) references users (id) not valid;
 alter table refunds drop constraint if exists refunds_outside_note_check;
 alter table refunds add constraint refunds_outside_note_check check (outside_note is null or char_length(outside_note) between 4 and 300) not valid;
+alter table refunds add column if not exists chargeback_at timestamptz;
+alter table refunds add column if not exists chargeback_dispute_id bigint;
+alter table refunds drop constraint if exists refunds_chargeback_dispute_id_fkey;
+alter table refunds add constraint refunds_chargeback_dispute_id_fkey foreign key (chargeback_dispute_id) references disputes (id) not valid;
 
 create or replace function refunds_por_fuera() returns trigger language plpgsql as $$
 begin
   if tg_op = 'INSERT' then
-    new.outside_at := null; new.outside_by := null; new.outside_note := null;
+    new.outside_at := null; new.outside_by := null; new.outside_note := null; new.chargeback_at := null; new.chargeback_dispute_id := null;
     -- La devolución de otra vez de una que ya se pagó por fuera: refunds_otra_vez ya tomó la fallida for update; aquí se relee (lo confirmado).
     if new.retry_of is not null and exists (select 1 from refunds f where f.id = new.retry_of and f.outside_at is not null) then
       raise exception 'por_fuera: esa devolución ya se pagó por fuera; no se devuelve otra vez';
     end if;
+    if new.retry_of is not null and exists (select 1 from refunds f where f.id = new.retry_of and f.chargeback_at is not null) then
+      raise exception 'por_banco: el banco ya se la devolvió a la persona (disputa); no se devuelve otra vez';
+    end if;
+    return new;
+  end if;
+  -- (3) Lo del banco: una vez, la pone la base (trigger de disputes) y nunca cambia; con ella, ni por fuera ni deja de estar fallida.
+  if old.chargeback_at is not null then
+    if (new.chargeback_at, new.chargeback_dispute_id) is distinct from (old.chargeback_at, old.chargeback_dispute_id) then raise exception 'por_banco: lo del banco no cambia'; end if;
+    if new.status <> 'failed' or new.manual_at is not null or new.outside_at is not null or new.outside_by is not null then raise exception 'por_banco: el banco ya se la devolvió; se queda así'; end if;
+    return new;
+  end if;
+  if new.chargeback_dispute_id is not null or new.chargeback_at is not null then
+    if new.chargeback_dispute_id is null or old.status <> 'failed' or new.status <> 'failed' or old.manual_at is not null or old.outside_at is not null or new.outside_by is not null
+       or exists (select 1 from refunds x where x.retry_of = old.id)
+       or not exists (select 1 from disputes d where d.id = new.chargeback_dispute_id and d.payment_id = old.payment_id and d.status in ('lost', 'accepted') and d.amount_cents >= old.amount_cents) then
+      raise exception 'por_banco: solo la última fallida sin resolver de ese cobro, con una disputa perdida o aceptada por al menos lo que falló';
+    end if;
+    new.chargeback_at := now();
     return new;
   end if;
   if old.outside_at is not null then
@@ -57,14 +84,39 @@ drop trigger if exists refunds_por_fuera on refunds;
 create trigger refunds_por_fuera before insert or update on refunds for each row execute function refunds_por_fuera();
 
 -- ── (1) Las fallidas sin resolver de una fecha, y el martes que las espera ──
+-- LA regla de «fallida de boletos sin resolver» (una sola: la usan el martes, la alerta —sin «Resuelta» a secas— y la pantalla).
+create or replace function evt_liq_fallida_abierta(rid bigint) returns boolean language sql stable as $$
+  select exists (select 1 from refunds r
+                  where r.id = rid and r.status = 'failed' and r.manual_at is null and r.outside_at is null and r.chargeback_at is null
+                    and not exists (select 1 from refunds y where y.retry_of = r.id)
+                    and exists (select 1 from ticket_refund_lines l where l.refund_id = coalesce(r.lines_of, r.id)))
+$$;
+
 create or replace function evt_liq_fallidas(fid bigint) returns integer language sql stable as $$
   select count(*)::int
     from operations o join payments p on p.operation_id = o.id and p.kind = 'full' and p.transfer_group is not null join refunds r on r.payment_id = p.id
-   where o.kind = 'tickets' and (o.details->>'event_date_id')::bigint = fid
-     and r.status = 'failed' and r.manual_at is null and r.outside_at is null
-     and not exists (select 1 from refunds y where y.retry_of = r.id)
-     and exists (select 1 from ticket_refund_lines l where l.refund_id = coalesce(r.lines_of, r.id))
+   where o.kind = 'tickets' and (o.details->>'event_date_id')::bigint = fid and r.status = 'failed' and evt_liq_fallida_abierta(r.id)
 $$;
+
+-- (3) La disputa perdida o aceptada: el banco ya le devolvió a la persona; sus fallidas de boletos sin resolver (por hasta su monto) quedan resueltas por el
+--     banco, con su AuditEntry de sistema (insert-only). Una vez: solo al pasar a perdida/aceptada.
+create or replace function disputes_devuelve_fallidas() returns trigger language plpgsql as $$
+begin
+  if new.payment_id is null or new.status not in ('lost', 'accepted') or (tg_op = 'UPDATE' and old.status in ('lost', 'accepted')) then return new; end if;
+  with u as (
+    update refunds r set chargeback_dispute_id = new.id
+     where r.payment_id = new.payment_id and r.amount_cents <= new.amount_cents and evt_liq_fallida_abierta(r.id)
+    returning r.id, r.amount_cents
+  )
+  insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after, reason)
+  select 'system', null, 'dinero.devolucion.devuelta_por_el_banco', 'refund', u.id::text, new.city_id,
+         jsonb_build_object('disputa', new.id, 'monto_cents', u.amount_cents, 'estado', 'devuelta por el banco (disputa ' || case when new.status = 'lost' then 'perdida' else 'aceptada' end || ')'),
+         'El banco ya le devolvió el dinero a la persona por una disputa sobre ese cobro.'
+    from u;
+  return new;
+end $$;
+drop trigger if exists disputes_devuelve_fallidas on disputes;
+create trigger disputes_devuelve_fallidas after insert or update of status on disputes for each row execute function disputes_devuelve_fallidas();
 
 create or replace function event_settlements_fallidas() returns trigger language plpgsql as $$
 begin
@@ -112,5 +164,12 @@ language sql stable as $$
            where t.event_date_id = fid and t.kind = 'paid' and t.status in ('valid', 'used') and (d.status = 'cancelled' or e.status = 'cancelled'))
     from y
 $$;
+
+-- (4) Configuración › Eventos: a partir de cuántos días una retención 'devolucion' sale en el Inicio del Super Admin y en su alerta.
+insert into config_keys (key, min, max, def, unit, section, label, help, editable, bloqueo, edit_in, sort) values
+  ('evt_devolucion_alerta_dias', 1, 90, 14, '{"es":"días","en":"days"}', 'eventos', '{"es":"Avisar de un pago retenido por una devolución desde","en":"Flag a payout held by a refund after"}',
+    '{"es":"Si el pago de una fecha lleva estos días retenido porque una devolución de boletos falló y nadie la resolvió, sale en el Inicio del Super Admin y en su alerta del dinero.","en":"If a date''s payout has been held this many days because a ticket refund failed and nobody resolved it, it shows on the Super Admin Home and on its money alert."}', true, null, null, 103)
+on conflict (key) do update set min = excluded.min, max = excluded.max, def = excluded.def, unit = excluded.unit, section = excluded.section, label = excluded.label,
+  help = excluded.help, editable = excluded.editable, bloqueo = excluded.bloqueo, edit_in = excluded.edit_in, sort = excluded.sort;
 
 commit;

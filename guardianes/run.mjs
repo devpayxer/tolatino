@@ -15663,7 +15663,7 @@ const guardianes = {
     if (!/flatMap\(\(x\) => \[x\.negocio, x\.negocio_dinero\]\)/.test(al) || !/const deSuNeg = new Set\(r\.rows\.slice\(0, n\)\.filter\(\(x\) => negSuyos\.has\(x\.negocio \?\? ""\) \|\| negSuyos\.has\(x\.negocio_dinero \?\? ""\)\)/.test(al)
       || !/aMano: mano && ult !== "resuelta_a_mano" && !reciente && !deSuNeg\.has\(x\.id\)/.test(al) || !/\|\| deSuNeg\.has\(x\.id\) \? null : Number\(x\.otraVez\)/.test(al)
       || !/revisar: deSuNeg\.has\(x\.id\) \? null :/.test(al) || !/suyoNeg: deSuNeg\.has\(x\.id\)/.test(al)
-      || !/\$\{a\.suyoNeg \? ` · \$\{E2\("Ese dinero es de un negocio tuyo/.test(sinComent(A + "Planes.tsx")) || !/\.\.\.\(a\.revisar \|\| a\.suyoNeg \? \[\] : \[\{ l: E2\("Resuelta", "Resolved"\)/.test(sinComent(A + "Planes.tsx")))
+      || !/\$\{a\.suyoNeg \? ` · \$\{E2\("Ese dinero es de un negocio tuyo/.test(sinComent(A + "Planes.tsx")) || !/\.\.\.\(a\.revisar \|\| a\.suyoNeg(?: \|\| [^?]+)? \? \[\] : \[\{ l: E2\("Resuelta", "Resolved"\)/.test(sinComent(A + "Planes.tsx")))
       falla(G, DA, 0, "las alertas del dinero: lo de su negocio (el de la alerta o el del dinero) sin «Elegir cuál vale», «Devolver otra vez», «Resolver a mano» ni «Resuelta», y lo dicen");
     if (!/\.\.\.\(a\.estado === "abierta" && !a\.suyoNeg \? \[\{ l: E2\("Me hago cargo", "I’ll take it"\)/.test(sinComent(A + "Planes.tsx")))
       falla(G, A + "Planes.tsx", 0, "las alertas del dinero: lo de su negocio sin «Me hago cargo» (notaAlerta lo exige con toda acción)");
@@ -21123,18 +21123,29 @@ const guardianes = {
      fuera) y el trigger event_settlements_fallidas, que no deja pasar a 'paying' con alguna. (B) La app: liquidar la mira y retiene con su motivo
      ('devolucion', ES/EN, sale solo); nada más en apps/web, services ni scripts pasa una liquidación a 'paying' ni transfiere al organizador fuera de
      liquidar/pagarUna. (C) «Devuelta por fuera» (refunds_por_fuera): una vez, solo la última de la cadena, nunca con «otra vez» (en los dos sentidos), y
-     evt_liq_calc la cuenta como devuelta (con su comisión cedida): el organizador la debe igual. Al revés: alreves9tdin0266; con la base: din9t10 partes 6 y 8. */
+     evt_liq_calc la cuenta como devuelta (con su comisión cedida): el organizador la debe igual. Al revés: alreves9tdin0266; con la base: din9t10 partes 6 y 8.
+     (Revisión de Fable de 4481db6) (D) Lo que dejaría el martes retenido para siempre o lo soltaría mintiendo: LA regla de «sin resolver» es una
+     (evt_liq_fallida_abierta: la usan el martes, la alerta y la pantalla); «Resuelta» a secas no cierra una de boletos sin resolver (notaAlerta lo rechaza
+     antes de anotar y Planes no lo ofrece); «Soltar» no suelta una retención 'devolucion'; la carrera de liquidar (la base frena 'paying') se retiene, no
+     tumba la tarea; la disputa perdida o aceptada la resuelve el banco (chargeback_*: la base, una vez, con su AuditEntry; nunca cambia; ni otra vez ni por fuera
+     después); la antigüedad sale en el Inicio (evt_devolucion_alerta_dias). Con la base: din9t10 parte 9. */
   martesMiraFallidas() {
     const G = "martesMiraFallidas", LQ = "apps/web/lib/evt-liquidacion.ts", DA = "apps/web/lib/dinero-alertas.ts", MG = "packages/db/migrations";
     const sq = (n) => ultimaFn(n).replace(/--.*$/gm, "");
     const mig = readdirSync(MG).filter((y) => y.endsWith(".sql")).map((y) => readFileSync(`${MG}/${y}`, "utf8").replace(/--.*$/gm, "")).join("\n");
-    const fa = sq("evt_liq_fallidas");
+    const fa = sq("evt_liq_fallidas"), ab = sq("evt_liq_fallida_abierta");
     for (const [re, msg] of [
-      [/r\.status = 'failed' and r\.manual_at is null and r\.outside_at is null/, "cuenta las fallidas sin resolver a mano ni por fuera"],
+      [/r\.status = 'failed' and r\.manual_at is null and r\.outside_at is null and r\.chargeback_at is null/, "sin resolver: ni a mano, ni por fuera, ni por el banco"],
       [/not exists \(select 1 from refunds y where y\.retry_of = r\.id\)/, "de cada cadena de «otra vez», solo la última"],
       [/exists \(select 1 from ticket_refund_lines l where l\.refund_id = coalesce\(r\.lines_of, r\.id\)\)/, "solo devoluciones de boletos"],
-      [/\(o\.details->>'event_date_id'\)::bigint = fid/, "de la fecha que se liquida"],
-    ]) if (!re.test(fa)) falla(G, MG, 0, `evt_liq_fallidas: ${msg}`);
+    ]) if (!re.test(ab)) falla(G, MG, 0, `evt_liq_fallida_abierta: ${msg}`);
+    if (!/\(o\.details->>'event_date_id'\)::bigint = fid/.test(fa) || !/evt_liq_fallida_abierta\(r\.id\)/.test(fa)) falla(G, MG, 0, "evt_liq_fallidas: las de la fecha que se liquida, con LA regla (evt_liq_fallida_abierta)");
+    // (D) La disputa perdida o aceptada: el banco ya devolvió. La base la marca (una vez, con su AuditEntry de sistema) y lo del banco no cambia.
+    const dv = sq("disputes_devuelve_fallidas");
+    if (!/new\.status not in \('lost', 'accepted'\) or \(tg_op = 'UPDATE' and old\.status in \('lost', 'accepted'\)\)/.test(dv) || !/update refunds r set chargeback_dispute_id = new\.id/.test(dv)
+        || !/r\.amount_cents <= new\.amount_cents and evt_liq_fallida_abierta\(r\.id\)/.test(dv) || !/insert into audit_entries \(actor_kind[\s\S]*'system'[\s\S]*'dinero\.devolucion\.devuelta_por_el_banco'/.test(dv)
+        || !/create trigger disputes_devuelve_fallidas after insert or update of status on disputes for each row execute function disputes_devuelve_fallidas\(\);/.test(mig))
+      falla(G, MG, 0, "disputes_devuelve_fallidas: una disputa perdida o aceptada (por al menos lo que falló) resuelve la fallida sin resolver, una vez y con su auditoría de sistema");
     if (!/if new\.status = 'paying' and old\.status is distinct from 'paying' and evt_liq_fallidas\(new\.event_date_id\) > 0 then\s+raise exception/.test(sq("event_settlements_fallidas")))
       falla(G, MG, 0, "event_settlements_fallidas: la base no deja pasar a 'paying' una fecha con una devolución de boletos fallida sin resolver");
     if (!/create trigger event_settlements_fallidas before update on event_settlements for each row execute function event_settlements_fallidas\(\);/.test(mig)) falla(G, MG, 0, "event_settlements: sin el trigger event_settlements_fallidas");
@@ -21145,7 +21156,12 @@ const guardianes = {
       [/if \(new\.outside_at, new\.outside_by, new\.outside_note\) is distinct from \(old\.outside_at, old\.outside_by, old\.outside_note\) then raise exception/, "lo de por fuera no cambia"],
       [/if old\.status <> 'failed' or new\.status <> 'failed'/, "solo una devolución que Stripe dio por fallida"],
       [/new\.outside_at := now\(\);/, "la hora la pone la base"],
-      [/new\.outside_at := null; new\.outside_by := null; new\.outside_note := null;/, "no nace por fuera"],
+      [/new\.outside_at := null; new\.outside_by := null; new\.outside_note := null; new\.chargeback_at := null; new\.chargeback_dispute_id := null;/, "no nace por fuera ni devuelta por el banco"],
+      [/if new\.retry_of is not null and exists \(select 1 from refunds f where f\.id = new\.retry_of and f\.chargeback_at is not null\) then\s+raise exception/, "una que devolvió el banco no se devuelve otra vez"],
+      [/if \(new\.chargeback_at, new\.chargeback_dispute_id\) is distinct from \(old\.chargeback_at, old\.chargeback_dispute_id\) then raise exception/, "lo del banco no cambia"],
+      [/or new\.outside_at is not null or new\.outside_by is not null then raise exception 'por_banco/, "una que devolvió el banco no se marca por fuera"],
+      [/d\.status in \('lost', 'accepted'\) and d\.amount_cents >= old\.amount_cents/, "lo del banco solo con una disputa perdida o aceptada por al menos lo que falló"],
+      [/new\.chargeback_at := now\(\);/, "la hora del banco la pone la base"],
     ]) if (!re.test(pf)) falla(G, MG, 0, `refunds_por_fuera: ${msg}`);
     if (!/create trigger refunds_por_fuera before insert or update on refunds for each row execute function refunds_por_fuera\(\);/.test(mig)) falla(G, MG, 0, "refunds: sin el trigger refunds_por_fuera");
     const calc = sq("evt_liq_calc");
@@ -21164,12 +21180,29 @@ const guardianes = {
       if (/update\s+event_settlements\b[^`]*?\bstatus\s*=\s*'paying'\s*(?:,|where)/.test(t)) falla(G, f, 0, "pasa una liquidación a 'paying' fuera de liquidar (que mira las devoluciones fallidas)");
       if (/pasarela\.transferir\(/.test(t) && /^(apps|services)\//.test(f) && !/^apps\/web\/lib\/pagos\//.test(f)) falla(G, f, 0, "le transfiere al organizador fuera de evt-liquidacion › pagarUna");
     }
+    // (D) La carrera: la base frena 'paying' dentro de la transacción; liquidar lo retiene (no tumba la tarea). «Soltar» no suelta una 'devolucion'.
+    if (!/\} catch \(e\) \{\s*if \(!\/evt_liq_fallida:\/\.test\(String\(\(e as Error\)\?\.message \?\? ""\)\)\) throw e;\s*await retenerAuto\(s\.id, "devolucion"\)/.test(li)) falla(G, LQ, 0, "liquidar: si la base frena 'paying' (evt_liq_fallida, una carrera), se retiene por 'devolucion' y la tarea no sale fallida");
+    const so = cuerpoFn(lq, "soltarLiquidacion"), iS = so.search(/if \(x\.hk === "devolucion"\) return E2\("[^"]*sale sola al resolver la devolución[^"]*", "[^"]{20,}"\)/), iU = so.search(/update event_settlements set status = 'pending'/);
+    if (iS < 0 || iU < 0 || iS > iU) falla(G, LQ, 0, "soltarLiquidacion: una retención 'devolucion' no se suelta a mano (sale sola al resolver la devolución), antes de soltar");
+    if (!/evt_devolucion_alerta_dias/.test(cuerpoFn(lq, "retenidasPorDevolucion")) || !/retenidasPorDevolucion\(\)/.test(sinComent("apps/web/app/admin/page.tsx")) || !/"evt_devolucion_alerta_dias"/.test(sinComent("apps/web/lib/config.ts"))
+        || !/'evt_devolucion_alerta_dias', 1, 90, 14,/.test(mig)) falla(G, LQ, 0, "la retención 'devolucion' de más de evt_devolucion_alerta_dias (Configuración) sale en el Inicio del Super Admin");
     for (const [fn, re] of [["liquidar", /update event_settlements set status = 'paying'/], ["pagarUna", /pasarela\.transferir\(/]]) if (!re.test(cuerpoFn(lq, fn))) falla(G, LQ, 0, `${fn}: no encontré dónde ${fn === "liquidar" ? "pasa a 'paying'" : "transfiere"} (el guardián lo busca ahí)`);
     if ((lq.match(/update event_settlements set status = 'paying'/g) ?? []).length !== 1 || (lq.match(/pasarela\.transferir\(/g) ?? []).length !== 1) falla(G, LQ, 0, "evt-liquidacion: un solo paso a 'paying' (liquidar) y una sola transferencia (pagarUna)");
     const dp = cuerpoFn(sinComent(DA), "devueltaPorFuera");
     if (!/update refunds set outside_by = \$2::uuid, outside_note = \$3 where id = \$1::bigint and status = 'failed' and outside_at is null/.test(dp) || !/dinero\.alerta\.devuelta_por_fuera/.test(dp)) falla(G, DA, 0, "devueltaPorFuera: marca una vez (where outside_at is null) con su auditoría en la misma transacción");
     if (!/esSuPersona\(/.test(dp) || !/esSuNegocio\(/.test(dp)) falla(G, DA, 0, "devueltaPorFuera: nadie del equipo lo hace sobre lo suyo");
-    if (!/r\.outside_at is null and not exists \(select 1 from refunds y where y\.retry_of = r\.id\)/.test(cuerpoFn(sinComent("apps/web/lib/cobros.ts"), "devolucionesDe"))) falla(G, "apps/web/lib/cobros.ts", 0, "devolucionesDe: una devuelta por fuera ya no se le muestra a la persona como fallida");
+    if (!/r\.outside_at is null and r\.chargeback_at is null and not exists \(select 1 from refunds y where y\.retry_of = r\.id\)/.test(cuerpoFn(sinComent("apps/web/lib/cobros.ts"), "devolucionesDe"))) falla(G, "apps/web/lib/cobros.ts", 0, "devolucionesDe: una devuelta por fuera (o por el banco) ya no se le muestra a la persona como fallida");
+    // (D) «Resuelta» a secas no cierra una refund_failed de boletos sin resolver: notaAlerta lo rechaza ANTES de anotar, la pantalla no lo ofrece, y la
+    // alerta usa LA regla (evt_liq_fallida_abierta) para sus dos caminos.
+    const da = sinComent(DA), na = cuerpoFn(da, "notaAlerta");
+    const iR = na.search(/if \(accion === "resuelta" && a\.kind === "refund_failed"[\s\S]{0,200}evt_liq_fallida_abierta\(\$1::bigint\)[\s\S]{0,120}\)\s*return \{ ok: false/), iN = na.search(/insert into money_alert_notes/);
+    if (iR < 0 || iN < 0 || iR > iN) falla(G, DA, 0, "notaAlerta: una refund_failed de boletos sin resolver no se marca «resuelta» a secas (el martes quedaría retenido para siempre)");
+    const ad = cuerpoFn(da, "alertasDinero");
+    if ((ad.match(/f\.status = 'failed' and evt_liq_fallida_abierta\(f\.id\)/g) ?? []).length !== 2 || !/evt_liq_fallida_abierta\([^)]*\), false\) as "sinResolver"/.test(ad))
+      falla(G, DA, 0, "alertasDinero: «Devolver otra vez», «Devuelta por fuera» y «sin resolver» con LA regla (evt_liq_fallida_abierta)");
+    const PL = "apps/web/app/admin/Planes.tsx";
+    if (!/\.\.\.\(a\.revisar \|\| a\.suyoNeg \|\| a\.sinResolver \|\| a\.estado === "resuelta" \? \[\] : \[\{ l: E2\("Resuelta", "Resolved"\)/.test(sinComent(PL)) || !/acts: dinero && \(a\.estado !== "resuelta" \|\| a\.sinResolver\)/.test(sinComent(PL)))
+      falla(G, PL, 0, "Planes: sin «Resuelta» en una de boletos sin resolver, y con sus dos caminos aunque esté marcada resuelta");
   },
 
   /* 9t9 (21 nov) · barridoUnoPorUno, por clase (CI 44940985674: un plan con su intención rota dejó sin cobrar a todos los planes detrás de él, cada minuto):

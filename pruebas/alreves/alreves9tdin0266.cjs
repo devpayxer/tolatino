@@ -5,16 +5,27 @@
 //   que no cuenta la devuelta por fuera (ni su comisión cedida, ni la de otra vez);
 //   la app: liquidar que no mira las fallidas o no retiene por 'devolucion', el motivo sin ES/EN o sin el Super Admin, otro camino que pasa a 'paying' o
 //   transfiere al organizador (la clase), devueltaPorFuera sin su «una vez» o sobre lo suyo, devolucionesDe que sigue diciendo «fallida».
+//   (Revisión de Fable de 4481db6) «Resuelta» a secas que cierra una de boletos sin resolver (servidor y pantalla), «Soltar» una 'devolucion', la carrera de
+//   liquidar que tumba la tarea, la disputa perdida que no resuelve (o sin auditoría, o lo del banco que cambia), y la antigüedad sin el Inicio.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
 const MG = 'packages/db/migrations/0266_martes_espera_devolucion_fallida.sql', LQ = 'apps/web/lib/evt-liquidacion.ts', DA = 'apps/web/lib/dinero-alertas.ts';
-const CB = 'apps/web/lib/cobros.ts', LA = 'apps/web/app/admin/Liquidaciones.tsx';
+const CB = 'apps/web/lib/cobros.ts', LA = 'apps/web/app/admin/Liquidaciones.tsx', PL = 'apps/web/app/admin/Planes.tsx', IN = 'apps/web/app/admin/page.tsx';
 const M = 'martesMiraFallidas', O = 'devolverOtraVezUnaVez';
 const casos = [
   // La base
-  [M, MG, "     and r.status = 'failed' and r.manual_at is null and r.outside_at is null\n", "     and r.status = 'failed' and r.manual_at is null\n", 'cuenta las fallidas sin resolver a mano ni por fuera'],
-  [M, MG, "     and not exists (select 1 from refunds y where y.retry_of = r.id)\n     and exists (select 1 from ticket_refund_lines l where l.refund_id = coalesce(r.lines_of, r.id))\n$$;", "     and exists (select 1 from ticket_refund_lines l where l.refund_id = coalesce(r.lines_of, r.id))\n$$;", 'solo la última'],
+  [M, MG, "r.status = 'failed' and r.manual_at is null and r.outside_at is null and r.chargeback_at is null\n", "r.status = 'failed' and r.manual_at is null and r.outside_at is null\n", 'sin resolver: ni a mano, ni por fuera, ni por el banco'],
+  [M, MG, "                    and not exists (select 1 from refunds y where y.retry_of = r.id)\n", "", 'de cada cadena de «otra vez», solo la última'],
+  [M, MG, "(o.details->>'event_date_id')::bigint = fid and r.status = 'failed' and evt_liq_fallida_abierta(r.id)", "(o.details->>'event_date_id')::bigint = fid and r.status = 'failed' and r.manual_at is null", 'con LA regla (evt_liq_fallida_abierta)'],
+  // La disputa perdida o aceptada (el banco ya devolvió)
+  [M, MG, "or (tg_op = 'UPDATE' and old.status in ('lost', 'accepted'))", "", 'disputes_devuelve_fallidas'],
+  [M, MG, "r.amount_cents <= new.amount_cents and evt_liq_fallida_abierta(r.id)", "evt_liq_fallida_abierta(r.id)", 'disputes_devuelve_fallidas'],
+  [M, MG, "  select 'system', null, 'dinero.devolucion.devuelta_por_el_banco',", "  select 'system', null, 'dinero.devolucion.otra_cosa',", 'disputes_devuelve_fallidas'],
+  [M, MG, "create trigger disputes_devuelve_fallidas after insert or update of status on disputes for each row execute function disputes_devuelve_fallidas();\n", "", 'disputes_devuelve_fallidas'],
+  [M, MG, "    if (new.chargeback_at, new.chargeback_dispute_id) is distinct from (old.chargeback_at, old.chargeback_dispute_id) then raise exception", "    if new.chargeback_at is distinct from old.chargeback_at then raise exception", 'lo del banco no cambia'],
+  [M, MG, "    if new.retry_of is not null and exists (select 1 from refunds f where f.id = new.retry_of and f.chargeback_at is not null) then\n", "    if false then\n", 'una que devolvió el banco no se devuelve otra vez'],
+  [M, MG, "d.status in ('lost', 'accepted') and d.amount_cents >= old.amount_cents", "d.status in ('lost', 'accepted')", 'por al menos lo que falló'],
   [M, MG, 'evt_liq_fallidas(new.event_date_id) > 0 then', 'evt_liq_fallidas(new.event_date_id) > 99 then', "la base no deja pasar a 'paying'"],
   [M, MG, 'create trigger event_settlements_fallidas before update on event_settlements for each row execute function event_settlements_fallidas();\n', '', 'sin el trigger event_settlements_fallidas'],
   [M, MG, "    if new.retry_of is not null and exists (select 1 from refunds f where f.id = new.retry_of and f.outside_at is not null) then\n", "    if false then\n", 'una devuelta por fuera no se devuelve otra vez'],
@@ -36,7 +47,15 @@ const casos = [
   // «Devuelta por fuera» en la app
   [M, DA, "where id = $1::bigint and status = 'failed' and outside_at is null`, [a.sujeto, s.id, n]", "where id = $1::bigint and status = 'failed'`, [a.sujeto, s.id, n]", 'devueltaPorFuera: marca una vez'],
   [M, DA, 'if (await esSuPersona(db(), s.id, a.quien, a.cliente)) return { ok: false, msg: E2("Ese dinero es para tu cuenta, o para una que se juntó con la tuya: lo marca', 'if (a.quien === "nadie") return { ok: false, msg: E2("Ese dinero es para tu cuenta, o para una que se juntó con la tuya: lo marca', 'nadie del equipo lo hace sobre lo suyo'],
-  [M, CB, "r.manual_at is null and r.outside_at is null and not exists (select 1 from refunds y where y.retry_of = r.id)), 0)::int as fallida", "r.manual_at is null and not exists (select 1 from refunds y where y.retry_of = r.id)), 0)::int as fallida", 'devolucionesDe'],
+  [M, CB, "r.manual_at is null and r.outside_at is null and r.chargeback_at is null and not exists (select 1 from refunds y where y.retry_of = r.id)), 0)::int as fallida", "r.manual_at is null and r.outside_at is null and not exists (select 1 from refunds y where y.retry_of = r.id)), 0)::int as fallida", 'devolucionesDe'],
+  // (Revisión de Fable de 4481db6) Lo que dejaría el martes retenido para siempre (o lo soltaría mintiendo)
+  [M, DA, 'if (accion === "resuelta" && a.kind === "refund_failed" && ', 'if (accion === "resuelta" && a.kind === "gateway_review_x" && ', '«resuelta» a secas'],
+  [M, PL, '...(a.revisar || a.suyoNeg || a.sinResolver || a.estado === "resuelta" ? [] :', '...(a.revisar || a.suyoNeg || a.estado === "resuelta" ? [] :', 'Planes: sin «Resuelta»'],
+  [M, PL, 'acts: dinero && (a.estado !== "resuelta" || a.sinResolver) ?', 'acts: dinero && a.estado !== "resuelta" ?', 'Planes: sin «Resuelta»'],
+  [M, DA, `select f.amount_cents from refunds f where f.id = a.subject_id::bigint and f.status = 'failed' and evt_liq_fallida_abierta(f.id)) end as "porFuera"`, `select f.amount_cents from refunds f where f.id = a.subject_id::bigint and f.status = 'failed' and f.outside_at is null) end as "porFuera"`, 'con LA regla (evt_liq_fallida_abierta)'],
+  [M, LQ, '    if (x.hk === "devolucion") return E2(', '    if (x.hk === "devolucion_x") return E2(', "soltarLiquidacion: una retención 'devolucion' no se suelta a mano"],
+  [M, LQ, '      await retenerAuto(s.id, "devolucion"); retenidas++;\n      return;\n', '      return;\n', 'la tarea no sale fallida'],
+  [M, IN, '(await import("@/lib/evt-liquidacion")).retenidasPorDevolucion()', 'null', 'sale en el Inicio del Super Admin'],
 ];
 const soloTextos = !!process.env.ALREVES_SOLO_TEXTOS;
 let bien = 0, total = 0;

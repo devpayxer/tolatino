@@ -270,7 +270,7 @@ const casos = [
   [DA, 'alertasDinero', 'revisar: deSuNeg.has(x.id) ? null :', 'revisar:', ALERTAS, 'las alertas ofrecen «Elegir cuál vale» en su negocio'],
   [DA, 'alertasDinero', ' && !deSuNeg.has(x.id), otraVez', ', otraVez', ALERTAS, 'las alertas ofrecen «Resolver a mano» en su negocio (M3)'],
   [DA, 'alertasDinero', 'flatMap((x) => [x.negocio, x.negocio_dinero])', 'flatMap((x) => [x.negocio])', ALERTAS, 'las alertas sin el negocio del dinero detrás (M3)'],
-  [PN, null, '...(a.revisar || a.suyoNeg ? [] : [{ l: E2("Resuelta"', '...(a.revisar ? [] : [{ l: E2("Resuelta"', ALERTAS, 'Planes ofrece «Resuelta» en lo de su negocio (M3)'],
+  [PN, null, '...(a.revisar || a.suyoNeg || a.sinResolver || a.estado === "resuelta" ? [] : [{ l: E2("Resuelta"', '...(a.revisar || a.sinResolver || a.estado === "resuelta" ? [] : [{ l: E2("Resuelta"', ALERTAS, 'Planes ofrece «Resuelta» en lo de su negocio (M3)'],
   // ── La prueba de punta a punta ──
   [E, null, '«Tomar siguiente» salta lo suyo', '«Tomar siguiente» sin mirar', 'la prueba de punta a punta no comprueba', 'equipo9b2 sin «Tomar siguiente»'],
   [E, null, "'Planes no toca el plan de su negocio", "'Planes sin mirar", 'la prueba de punta a punta no comprueba', 'equipo9b2 sin Planes'],

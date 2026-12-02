@@ -226,6 +226,9 @@ antes del 21 nov no tiene el dato: su alerta dice mirarla en Stripe y resolverla
 | Dos personas la marcan a la vez | Una sola marca; la otra ve «Ya no está fallida o ya se marcó». |
 | Los boletos o el negocio son tuyos | No sale; el servidor lo rechaza: lo marca otra persona del equipo. |
 | La persona ve su pedido | Ya no le sale como «fallida». |
+| Quieres marcarla «Resuelta» sin más | No sale ese botón mientras siga sin resolver, y el servidor lo rechaza: «Esta alerta se cierra con «Devolver otra vez» o «Devuelta por fuera»: si solo se marca resuelta, el pago del organizador sigue retenido.» «Me hago cargo» sí. |
+| El banco ya le devolvió el dinero a la persona (perdimos o aceptamos una disputa sobre ese cobro, por al menos lo que falló) | Queda resuelta sola, sin marcarla por fuera: la alerta se cierra diciendo que lo devolvió el banco, queda en la auditoría (To'Latino) y el pago del organizador deja de esperarla. Ya no se devuelve otra vez ni se marca por fuera. Una disputa por menos de lo que falló no la resuelve. |
+| Lleva muchos días sin resolver | La alerta dice desde hace cuántos días retiene el pago del organizador; pasados los días de Configuración › Eventos («Avisar de un pago retenido por una devolución desde», 14 de fábrica) sale en rojo y en el Inicio del Super Admin. No sale sola: alguien tiene que resolverla. |
 
 ## Los eventos del webhook
 El libro se pone al día con lo que Stripe avisa por el webhook (firmado). Al conectar Stripe de verdad, el endpoint debe suscribirse a **todos** estos
@@ -482,6 +485,9 @@ has no tag: its alert says to check it in Stripe and resolve it manually.
 | Two people mark it at once | One mark; the other sees «It’s no longer failed or was already marked». |
 | The tickets or the business are yours | Not shown; the server rejects it: another team member marks it. |
 | The person views their order | It no longer shows as «failed». |
+| You want to just mark it «Resolved» | That button doesn't show while it's unresolved, and the server rejects it: «This alert closes with “Refund again” or “Refunded outside”: if it’s only marked resolved, the organizer’s payout stays held.» «I’ll take it» does work. |
+| The bank already returned the money to the person (we lost or accepted a dispute on that charge, for at least what failed) | It's resolved on its own, without marking it outside: the alert closes saying the bank returned it, it's in the audit log (To'Latino) and the organizer's payout stops waiting for it. It can't be refunded again or marked outside afterwards. A dispute for less than what failed doesn't resolve it. |
+| It has gone unresolved for many days | The alert says how many days it has been holding the organizer's payout; after the days in Settings › Events («Flag a payout held by a refund after», 14 by default) it turns red and shows on the Super Admin Home. It doesn't release on its own: someone has to resolve it. |
 
 ### Webhook events
 The ledger catches up with what Stripe reports through the (signed) webhook. When Stripe is connected for real, the endpoint must subscribe to **all**

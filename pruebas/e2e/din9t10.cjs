@@ -21,6 +21,10 @@
 //      va a la tarjeta de quien pagó (el aviso a él), la comisión cedida vuelve a contar una vez, y los boletos y su línea no cambian.
 //   8. (2 dic, 0266) «Devuelta por fuera»: cuenta en el libro (y su comisión cedida), una vez, cierra la alerta y suelta el martes; nunca después «otra
 //      vez»; con el martes ya pagado entero, el organizador la debe y revertirDeudas se lo revierte una vez; en una cadena, solo la última.
+//   9. (Revisión de Fable de 4481db6) Lo que deja el martes retenido para siempre o lo suelta mintiendo: «Resuelta» a secas en una de boletos sin resolver (no
+//      se deja; sigue con sus dos caminos), «Soltar» una retención 'devolucion' (no se deja), la disputa perdida que ya le devolvió el banco (la resuelve sin
+//      marca de «por fuera», con su auditoría; una menor no), la carrera de liquidar (la base frena 'paying': se retiene, la tarea no falla) y la antigüedad
+//      (evt_devolucion_alerta_dias: el Inicio y la alerta).
 // Uso: DATABASE_URL=… node pruebas/e2e/din9t10.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 require('../lib/entorno.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
@@ -94,7 +98,7 @@ Object.assign(PA, cargar('apps/web/lib/patrocinio.ts', { './config': { valores: 
   './dinero-alertas': alertas, './avisos': avisos, './consulta-pasarela': K, './patrocinio-evento': PE }));
 
 // La liquidación del organizador (parte 6: «Devolver otra vez» con el martes ya pagado), real; evt_ajuste_dias = 7.
-const LQ = cargar('apps/web/lib/evt-liquidacion.ts', { './config': { cfgSql: () => '7', valor: async () => 2 }, './db': D, './evt-comun': evtComun, './pagos/pasarela': { pasarela: P },
+const LQ = cargar('apps/web/lib/evt-liquidacion.ts', { './config': { cfgSql: (k) => (k === 'evt_ajuste_dias' ? '7' : `cfg_int('${k}')`), valor: async () => 2 }, './db': D, './evt-comun': evtComun, './pagos/pasarela': { pasarela: P },
   './cobros': cobros, './dinero-alertas': alertas, './avisos': avisos, './consulta-pasarela': K });
 
 const db = D.db();
@@ -575,8 +579,103 @@ async function tel() {
     const rv = await alertas.devueltaPorFuera(S, a5, 'Se le mandó un cheque.');
     const rb = await falla(() => db.query(`update refunds set outside_by = $2::uuid, outside_note = 'cheque' where id = $1::bigint`, [F5.rf, staffU]));
     const rn = await alertas.devueltaPorFuera(S, await idAlerta('refund_failed', N5.id), 'Se le mandó un cheque.');
-    ok(N5?.st === 'failed' && (await filaAlerta('refund_failed', F5.rf))?.porFuera == null && !rv.ok && /por_fuera: ya se devolvió otra vez/.test(rb) && rn.ok && await fallidasDe(O5.fid) === 0 && (await liq(O5.fid)).refunded === 2000,
-      `con la de otra vez fallida, se marca la última (no la de antes) y cuenta una vez (${rv.msg} | ${rn.msg})`);
+    ok(N5?.st === 'failed' && (await filaAlerta('refund_failed', F5.rf))?.porFuera == null && !rv.ok && /por_fuera: ya se devolvió otra vez/.test(rb) && rn.ok && await fallidasDe(O5.fid) === 0 && (await liq(O5.fid)).refunded === 2000 && (await liq(O5.fid)).fee === 200,
+      `con la de otra vez fallida, se marca la última (no la de antes) y cuenta una vez, también la comisión cedida (${(await liq(O5.fid)).fee}) (${rv.msg} | ${rn.msg})`);
+  }
+
+  console.log('9 · Lo que dejaría el martes retenido para siempre (o lo soltaría mintiendo)');
+  {
+    // (a) «Resuelta» a secas en una refund_failed de boletos sin resolver: no se deja (como gateway_review); sigue con «Devolver otra vez» y «Devuelta por fuera».
+    const bA = await nuevoNeg();
+    const O = await ordenBoletos(5000, 500, { biz: bA, dias: -12 });
+    const F = await fallida(O);
+    await liquidarHasta(O.fid, 'held');
+    const a = await idAlerta('refund_failed', F.rf);
+    const f0 = await filaAlerta('refund_failed', F.rf);
+    const rr = await alertas.notaAlerta(S, a, 'resuelta', 'Lo hablé con la persona.');
+    const f1 = await filaAlerta('refund_failed', F.rf);
+    ok(f0?.sinResolver === true && !rr.ok && /Devolver otra vez|Devuelta por fuera/.test(rr.msg) && await ultNota(a) !== 'resuelta' && await auditadas('dinero.alerta.resuelta', a) === 0
+      && f1?.otraVez === 2000 && f1?.porFuera === 2000 && (await liqDe(O.fid))?.hk === 'devolucion',
+      `«Resuelta» a secas no se deja: la alerta sigue con sus dos caminos y el martes retenido (${rr.msg})`);
+    const rc = await alertas.notaAlerta(S, a, 'me_hago_cargo', 'La reviso hoy.');
+    ok(rc.ok && (await filaAlerta('refund_failed', F.rf))?.estado === 'con_dueno', '«Me hago cargo» sí (no la resuelve)');
+    // Una marcada «resuelta» antes del arreglo: sigue ofreciendo los dos caminos (sin eso, el martes quedaría retenido y sin botones).
+    await db.query(`insert into money_alert_notes (alert_id, action, staff_id, note) values ($1::bigint, 'resuelta', $2::uuid, 'De antes del arreglo')`, [a, staffU]);
+    const f2 = await filaAlerta('refund_failed', F.rf);
+    ok(f2?.estado === 'resuelta' && f2?.sinResolver === true && f2?.otraVez === 2000 && f2?.porFuera === 2000, 'una marcada «resuelta» antes del arreglo conserva «Devolver otra vez» y «Devuelta por fuera»');
+    // (b) «Soltar» del Super Admin una retención 'devolucion': no se deja (diría «soltada»); sale sola.
+    const L = await liqDe(O.fid);
+    const rs = await LQ.soltarLiquidacion(S, L.id, 'La suelto para probar.');
+    ok(!rs.ok && /sale sola al resolver la devolución/.test(rs.msg) && (await liqDe(O.fid))?.st === 'held' && (await liqDe(O.fid))?.hk === 'devolucion'
+      && await n1(`select count(*)::int as n from audit_entries where action = 'evento.liquidacion.soltar' and target_id = $1`, [L.id]) === 0,
+      `«Soltar» una retención por devolución no se deja: sale sola al resolverla (${rs.msg})`);
+    // (e) La antigüedad: más de evt_devolucion_alerta_dias (14) retenida → el Inicio la cuenta y la alerta lo dice; 13 días, todavía no.
+    const viejas0 = (await LQ.retenidasPorDevolucion()).n;
+    await crudo((k) => k.query(`update event_settlements set held_at = now() - interval '13 days' where id = $1::bigint`, [L.id]));
+    const g13 = await LQ.retenidasPorDevolucion(), a13 = (await filaAlerta('refund_failed', F.rf))?.retiene;
+    await crudo((k) => k.query(`update event_settlements set held_at = now() - interval '15 days' where id = $1::bigint`, [L.id]));
+    const g15 = await LQ.retenidasPorDevolucion(), a15 = (await filaAlerta('refund_failed', F.rf))?.retiene;
+    ok(g13.dias === 14 && g13.n === viejas0 && a13?.dias === 13 && a13.vieja === false && g15.n === viejas0 + 1 && a15?.dias === 15 && a15.vieja === true,
+      `más de 14 días retenida: sale en el Inicio (${viejas0}→${g15.n}) y la alerta lo dice (${a13?.dias} días: ${a13?.vieja}; ${a15?.dias}: ${a15?.vieja})`);
+    await alertas.devueltaPorFuera(S2, a, 'Se le mandó un cheque.');
+    await liquidarHasta(O.fid, 'paid');
+    ok((await liqDe(O.fid))?.st === 'paid' && (await LQ.retenidasPorDevolucion()).n === viejas0, 'resuelta, el martes sale y deja de contar en el Inicio');
+
+    // (c) La disputa PERDIDA sobre ese cobro (el banco ya le devolvió a la persona): la resuelve, sin marca de «por fuera», con su auditoría; una disputa
+    //     por menos de lo que falló, no.
+    const bC = await nuevoNeg();
+    const OC = await ordenBoletos(5000, 500, { biz: bC, dias: -12 });
+    const FC = await fallida(OC);
+    const OM = await ordenBoletos(5000, 500, { biz: bC, dias: -12 });
+    const FM = await fallida(OM);
+    await db.query(`insert into disputes (stripe_dispute_id, payment_id, operation_id, business_id, city_id, amount_cents, status, simulated) values ($1, $2::bigint, $3::bigint, $4, 'hzl', 1000, 'needs_response', true)`, [`dp_fake_0266_${hex()}`, OM.p, OM.op, bC]);
+    await db.query(`update disputes set status = 'lost', closed_at = now() where payment_id = $1::bigint`, [OM.p]);
+    const dC = (await q1(`insert into disputes (stripe_dispute_id, payment_id, operation_id, business_id, city_id, amount_cents, status, simulated) values ($1, $2::bigint, $3::bigint, $4, 'hzl', 5000, 'needs_response', true) returning id::text`, [`dp_fake_0266_${hex()}`, OC.p, OC.op, bC])).id;
+    ok(await fallidasDe(OC.fid) === 1, 'con la disputa abierta, la fallida sigue sin resolver');
+    await db.query(`update disputes set status = 'lost', closed_at = now() where id = $1::bigint`, [dC]);
+    await db.query(`update disputes set status = 'lost', updated_at = now() where id = $1::bigint`, [dC]);
+    const RC = await q1(`select chargeback_at is not null as banco, chargeback_dispute_id::text as disp, outside_at is null as sin_fuera, status from refunds where id = $1::bigint`, [FC.rf]);
+    const audC = await q1(`select count(*)::int as n, max(actor_kind) as k, max(after->>'estado') as e from audit_entries where action = 'dinero.devolucion.devuelta_por_el_banco' and target_kind = 'refund' and target_id = $1`, [FC.rf]);
+    ok(RC.banco && RC.disp === dC && RC.sin_fuera && RC.status === 'failed' && audC.n === 1 && audC.k === 'system' && /perdida/.test(audC.e) && await fallidasDe(OC.fid) === 0,
+      `disputa perdida por todo el cobro: la fallida queda resuelta por el banco (sin «por fuera»), una auditoría de sistema (${audC.e})`);
+    const fC = await filaAlerta('refund_failed', FC.rf);
+    ok(fC?.sinResolver === false && fC?.porFuera == null && fC?.otraVez == null, 'la alerta ya no ofrece ni «Devolver otra vez» ni «Devuelta por fuera»');
+    const pf = await alertas.devueltaPorFuera(S, await idAlerta('refund_failed', FC.rf), 'Se le mandó un cheque.');
+    const crudaB = await falla(() => D.tx((c) => cobros.anotarDevolucionPago(c, { paymentId: OC.p, centavos: 2000, por: 'admin', actorId: staffU, motivo: 'otra vez', idem: `bol-otra-b-${FC.rf}`, otraVezDe: FC.rf })));
+    const cambiaB = await falla(() => db.query(`update refunds set chargeback_dispute_id = null where id = $1::bigint`, [FC.rf]));
+    ok(!pf.ok && /el banco ya le devolvió|ya no se puede marcar/i.test(pf.msg) && crudaB !== '' && /por_banco: lo del banco no cambia/.test(cambiaB),
+      `después, ni «por fuera», ni otra vez, ni se cambia (${pf.msg} | ${crudaB.slice(0, 50)})`);
+    await alertas.cerrarAlertasResueltas();
+    ok(await ultNota(await idAlerta('refund_failed', FC.rf)) === 'resuelta_sola' && /banco/.test((await q1(`select note from money_alert_notes where alert_id = $1::bigint order by id desc limit 1`, [await idAlerta('refund_failed', FC.rf)])).note),
+      'la alerta se cierra sola, diciendo que lo devolvió el banco');
+    ok(await fallidasDe(OM.fid) === 1 && !(await q1(`select chargeback_at is not null as b from refunds where id = $1::bigint`, [FM.rf])).b,
+      'una disputa perdida por menos de lo que falló no la resuelve');
+    await liquidarHasta(OC.fid, 'paid');
+    ok((await liqDe(OC.fid))?.hk !== 'devolucion' && (await liqDe(OC.fid))?.st === 'paid', `el martes de esa fecha ya no espera (${(await liqDe(OC.fid))?.st}, neto ${(await liqDe(OC.fid))?.net})`);
+
+    // (d) La carrera: la devolución falla entre la selección de liquidar y su paso a 'paying'. La base lo frena dentro de la transacción; liquidar retiene
+    //     con su motivo y la tarea NO sale fallida. (El fallo se siembra con un trigger de la prueba que corre antes que event_settlements_fallidas.)
+    const bD = await nuevoNeg();
+    const OD = await ordenBoletos(5000, 500, { biz: bD, dias: -12 });
+    const idem = `evtcx-${OD.cx}-${OD.op}`;
+    const rfD = (await q1(`insert into refunds (payment_id, amount_cents, reason, initiated_by, status, idem_key, fee_absorbed_by) values ($1::bigint, 2000, 'Evento cancelado', 'event_cancelled', 'pending', $2, 'platform') returning id::text`, [OD.p, idem])).id;
+    const lD = (await q1(`insert into operation_lines (operation_id, name, qty, unit_price_cents, line_total_cents) values ($1::bigint, '{"es":"Extra","en":"Extra"}'::jsonb, 1, 2000, 2000) returning id::text`, [OD.op])).id;
+    await db.query(`insert into ticket_refund_lines (refund_id, operation_id, line_id, city_id, amount_cents, fee_kept_cents, fee_waived_cents) values ($1::bigint, $2::bigint, $3::bigint, 'hzl', 2000, 0, 300)`, [rfD, OD.op, lD]);
+    await BO.cerrarDevolucionBoletos(rfD, `re_fake_0266_carrera_${hex()}`);
+    await LQ.crearLiquidaciones();
+    const LD = await liqDe(OD.fid);
+    await db.query(`create or replace function prueba_0266_carrera() returns trigger language plpgsql as $f$ begin
+                      if new.status = 'paying' and old.status <> 'paying' and new.id = ${Number(LD.id)} then update refunds set status = 'failed' where id = ${Number(rfD)}; end if; return new; end $f$`);
+    await db.query(`create trigger event_settlements_aa_prueba_0266 before update on event_settlements for each row execute function prueba_0266_carrera()`);
+    let tarea = '';
+    try { await LQ.liquidar(); } catch (e) { tarea = String(e.message ?? e); }
+    await db.query(`drop trigger if exists event_settlements_aa_prueba_0266 on event_settlements`);
+    await db.query(`drop function if exists prueba_0266_carrera()`);
+    const LD2 = await liqDe(OD.fid);
+    ok(!/liquidacion ${LD.id}\b/.test(tarea) && LD2?.st === 'held' && LD2.hk === 'devolucion' && transferenciasA(OD.fid) === 0,
+      `la carrera: la base frena el pago, liquidar lo retiene por «devolucion» y la tarea no falla por esa liquidación (${LD2?.st}/${LD2?.hk}${tarea ? ` · ${tarea.slice(0, 80)}` : ''})`);
+    await liquidarHasta(OD.fid, 'paid');
+    ok((await liqDe(OD.fid))?.st === 'paid' && (await liqDe(OD.fid))?.net === 2800, `sin la fallida (era una carrera), el siguiente barrido la suelta y paga (neto ${(await liqDe(OD.fid))?.net})`);
   }
 
   console.log(`\n${checks - fallas}/${checks} comprobaciones`);

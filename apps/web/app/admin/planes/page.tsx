@@ -17,7 +17,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     const C = await import("@/lib/conciliacion"), A = await import("@/lib/dinero-alertas");
     const dias = await C.diasConciliacion(14);
     const dia = /^\d{4}-\d{2}-\d{2}$/.test(sp.dia ?? "") ? sp.dia! : dias.find((x) => x.sinDueno > 0)?.dia ?? dias.find((x) => x.diferencias > 0)?.dia ?? null;
-    const [difs, alertas] = await Promise.all([dia ? C.diferenciasDelDia(s, dia, /^\d{1,18}$/.test(sp.antes ?? "") ? sp.antes! : null) : Promise.resolve({ filas: [], sigue: null }), A.alertasDinero(s, sp.alertas !== "todas", /^\d{1,18}$/.test(sp.aantes ?? "") ? sp.aantes! : null)]);
+    const [difs, alertas] = await Promise.all([dia ? C.diferenciasDelDia(s, dia, /^\d{1,18}$/.test(sp.antes ?? "") ? sp.antes! : null) : Promise.resolve({ filas: [], sigue: null }), A.alertasDinero(s, sp.alertas !== "todas", /^\d{1,18}$/.test(sp.aantes ?? "") ? sp.aantes! : null, 30, await (await import("@/lib/config")).valor("evt_devolucion_alerta_dias"))]);
     conc = { dias, dia, difs, alertas, todas: sp.alertas === "todas" };
   }
   return <Planes d={d} ing={ing} imp={imp} conc={conc} tab={tab} est={est} editar={s.puede("plan", "editar")} aprobar={s.puede("plan", "aprobar")} exportar={s.puede("tx", "exportar")} dinero={s.puede("tx", "aprobar")} />;

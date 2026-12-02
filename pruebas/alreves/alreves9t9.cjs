@@ -37,7 +37,7 @@ const casos = [
   // Un .catch que traga el error de un elemento
   [RV, 'if ((await ejecutarDevolucionSobra(g.id)) === "done") n++;', 'if ((await ejecutarDevolucionSobra(g.id).catch(() => "pending")) === "done") n++;', 'un .catch que traga el error'],
   [CF, '    if (await termina(a, true)) n++;', '    if (await termina(a, true).catch((e) => { console.error(e); return false; })) n++;', 'un .catch que traga el error'],
-  [LQ, '      return !!u.rowCount;\n    });\n    if (ok && (await pagarUna(s.id))) pagadas++;', '      return !!u.rowCount;\n    }).catch(() => false);\n    if (ok && (await pagarUna(s.id))) pagadas++;', 'un .catch que traga el error'],
+  [LQ, '        return !!u.rowCount;\n      });\n    } catch (e) {', '        return !!u.rowCount;\n      }).catch(() => false);\n    } catch (e) {', 'un .catch que traga el error'],
   // Una selección con tope sin orden
   [ME, "o.status in ('declined', 'expired', 'cancelled', 'done') order by p.held_at nulls first, p.id limit 20", "o.status in ('declined', 'expired', 'cancelled', 'done') limit 20", 'una selección con tope sin orden'],
   [SU, "      order by case when status = 'trial' then trial_ends_at when status = 'past_due' then next_attempt_at when status = 'courtesy' then courtesy_until else current_period_end end, business_id\n", '', 'una selección con tope sin orden'],

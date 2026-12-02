@@ -86,15 +86,33 @@ export async function liquidar(): Promise<{ pagadas: number; retenidas: number }
       return;
     }
     if (s.pend > 0 || s.held > 0 || s.vivos > 0) return; // devoluciones o cobros a medias: espera a que terminen (el barrido los acaba)
-    const ok = await tx(async (c) => {
-      if (s.st === "held") await c.query(`update event_settlements set status = 'pending', hold_kind = null, hold_note = null where id = $1::bigint and status = 'held'`, [s.id]);
-      const u = await c.query(`update event_settlements set status = 'paying' where id = $1::bigint and status = 'pending'`, [s.id]);
-      return !!u.rowCount;
-    });
+    // (Revisión de Fable de 4481db6, 4) La carrera: una devolución de la fecha falla entre la selección y el paso a 'paying'; la base lo frena
+    // (event_settlements_fallidas, dentro de esta transacción, que se deshace entera). No es un fallo de la tarea: se retiene con su motivo.
+    let ok = false;
+    try {
+      ok = await tx(async (c) => {
+        if (s.st === "held") await c.query(`update event_settlements set status = 'pending', hold_kind = null, hold_note = null where id = $1::bigint and status = 'held'`, [s.id]);
+        const u = await c.query(`update event_settlements set status = 'paying' where id = $1::bigint and status = 'pending'`, [s.id]);
+        return !!u.rowCount;
+      });
+    } catch (e) {
+      if (!/evt_liq_fallida:/.test(String((e as Error)?.message ?? ""))) throw e;
+      await retenerAuto(s.id, "devolucion"); retenidas++;
+      return;
+    }
     if (ok && (await pagarUna(s.id))) pagadas++;
   });
   B.fin();
   return { pagadas, retenidas };
+}
+/* (Revisión de Fable de 4481db6, 3) Las fechas cuyo martes lleva más de evt_devolucion_alerta_dias (Configuración › Eventos) retenido por una devolución
+   de boletos fallida sin resolver: el Inicio del Super Admin lo dice (y la alerta de cada devolución, con sus días). Sin salida automática: decisión del
+   fundador (REVISION). */
+export async function retenidasPorDevolucion(): Promise<{ n: number; dias: number }> {
+  const x = (await db().query<{ n: number; dias: number }>(
+    `select count(*)::int as n, ${cfgSql("evt_devolucion_alerta_dias")}::int as dias from event_settlements s
+      where s.status = 'held' and s.hold_kind = 'devolucion' and s.held_at <= now() - make_interval(days => ${cfgSql("evt_devolucion_alerta_dias")})`)).rows[0];
+  return { n: Number(x?.n ?? 0), dias: Number(x?.dias ?? 14) };
 }
 async function retenerAuto(id: string, hold: "nuevo" | "disputa" | "cuenta" | "devolucion") {
   const s = await tx(async (c) => {
@@ -406,6 +424,9 @@ export async function soltarLiquidacion(s: Staff, id: string, motivo: string): P
     if (await esSuNegocio(c, s.id, x.biz)) return E2("Esta liquidación es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): la decide otra persona del equipo.", "This payout is for a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
     if (x.st !== "held") return "No está retenida.";
     if (x.hk === "disputa" || x.hk === "cuenta") return "Esta retención sale sola cuando se cierre la disputa o la cuenta reciba pagos.";
+    // (Revisión de Fable de 4481db6, 2) La de una devolución fallida no se suelta a mano (diría «soltada» y el martes la volvería a retener; la base no la
+    // deja pagar): sale sola al resolver la devolución desde su alerta. Guardián martesMiraFallidas.
+    if (x.hk === "devolucion") return E2("Esta retención sale sola al resolver la devolución (Devolver otra vez o Devuelta por fuera, en Planes › Ingresos › Alertas).", "This hold releases on its own when the refund is resolved (Refund again or Refunded outside, in Plans › Revenue › Alerts).");
     await c.query(`update event_settlements set status = 'pending', hold_kind = null, hold_note = null, released_at = now(), released_by = $2, release_note = $3 where id = $1::bigint`, [id, s.id, m]);
     // El primer evento grande ya lo miró Confianza: sus siguientes eventos no se retienen por eso.
     if (x.hk === "nuevo") await c.query(`insert into event_organizers (business_id, city_id, payout_cleared_at, payout_cleared_by, payout_cleared_note) values ($1, $2, now(), $3, $4)
