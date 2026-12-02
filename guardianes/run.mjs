@@ -24022,6 +24022,31 @@ const guardianes = {
     if (ilegibles || sinGuardian) avisos.push(`[${G}] ${DA} — fuera de lo que mira: ${ilegibles} caso(s) con texto no literal y ${sinGuardian} sin el nombre del guardián resuelto (ver el comentario del guardián)`);
   },
 
+  /* 2 dic (main 46819799479 y 46925305029 rojos con el mismo commit que antes pasaba) · fechasDePruebaSinMesCalendario: ninguna prueba arma una fecha con
+     date_trunc('month', <hoy> ± N) — el mes calendario de «hoy más N días». Su distancia a hoy cambia hasta ~30 días según el día del mes en que corre, y
+     una precondición como «empieza dentro de los 60 días» pasa la segunda mitad del mes y cae la primera (pat002 y pat003: «el día 15 del mes de hoy + 90»
+     dio 15 feb el 2 dic, fuera de los 60 días). Lo que sí vale: hoy + N días (y si hace falta «un mes» del mismo día, el día llevado a ≤ 28), o el mes de
+     hoy tal cual (date_trunc('month', hoy) para la clave del mes, sin sumar dentro). Mira pruebas/**\/*.{cjs,mjs,sql}: el argumento de cada
+     date_trunc('month', …) (con sus paréntesis) que lee la hora (now(), current_date, current_timestamp, localtimestamp o un ${HOY}/${hoy}) y le suma o
+     resta algo dentro. Piso: tiene que ver al menos 8 date_trunc('month', …) en las pruebas, o dejó de mirar. Al revés: alrevesFechasMesCalendario. */
+  fechasDePruebaSinMesCalendario() {
+    const G = "fechasDePruebaSinMesCalendario";
+    let vistos = 0;
+    for (const f of archivos.filter((x) => /^pruebas\/.+\.(cjs|mjs|sql)$/.test(x))) {
+      const t = readFileSync(f, "utf8");
+      for (const m of t.matchAll(/date_trunc\(\s*'month'\s*,/gi)) {
+        vistos++;
+        let i = m.index + m[0].length, d = 0, arg = "";
+        for (; i < t.length; i++) { const c = t[i]; if (c === "(") d++; else if (c === ")") { if (d === 0) break; d--; } arg += c; }
+        const leeHoy = /\bnow\(\)|\bcurrent_date\b|\bcurrent_timestamp\b|\blocaltimestamp\b|\$\{\s*(?:HOY|hoy)\s*\}/.test(arg);
+        const sinTexto = arg.replace(/'[^']*'/g, "''");
+        if (leeHoy && /[+-]\s*(?:\d|interval\b|\$\{)/.test(sinTexto))
+          falla(G, f, t.slice(0, m.index).split("\n").length, `date_trunc('month', ${arg.replace(/\s+/g, " ").trim().slice(0, 70)}): el mes calendario de «hoy ± algo» queda a una distancia de hoy que cambia hasta ~30 días según el día en que corre (pat002/pat003 cayeron la primera mitad del mes). Usa hoy + N días (y el día llevado a ≤ 28 si necesitas «un mes» del mismo día)`);
+      }
+    }
+    if (vistos < 8) falla(G, "pruebas", 0, `esperaba ver al menos 8 date_trunc('month', …) en las pruebas; vi ${vistos}: ¿el guardián dejó de mirar?`);
+  },
+
 };
 
 /* AO 5b · lib/noticias-comun.ts real (no importa nada), para correr las tablas de casos de los guardianes de las noticias. */

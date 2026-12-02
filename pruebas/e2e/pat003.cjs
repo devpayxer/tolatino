@@ -364,10 +364,12 @@ const totalDe = (d) => Number(sql(`select count(distinct d.event_id) from event_
     console.log('11 · «Renovar otro mes» con un fin a más de 60 días: la pantalla enseña las fechas que se cobran');
     await configLista();
     tarjeta(DUENO);
-    // Un mes reservado que empieza dentro de los días adelante y termina después (el día 15 de un mes, entre 74 y 104 días de hoy), y su evento más tarde.
+    // Un mes reservado que empieza dentro de los días adelante y termina después, y su evento más tarde. 2 dic · empieza 5 días antes del límite (y nunca
+    // después del día 28, para que «un mes» caiga el mismo día): la precondición se cumple cualquier día en que corra. Antes era el día 15 de un mes
+    // calendario (date_trunc('month', hoy + 90)) y caía la primera mitad de cada mes (main 46819799479). Guardián: fechasDePruebaSinMesCalendario.
     const ADEL = Number(sql(`select cfg_int('patrocinio_dias_adelante')`));
-    const HR = sql(`select (date_trunc('month', (now() at time zone 'America/New_York')::date + 90) + interval '14 days')::date::text`);
-    const S0 = sql(`select ('${HR}'::date - interval '1 month')::date::text`), HR2 = sql(`select ('${HR}'::date + interval '1 month')::date::text`);
+    const S0 = sql(`select (d - greatest(extract(day from d)::int - 28, 0))::text from (select (now() at time zone 'America/New_York')::date + ${ADEL} - 5 as d) x`);
+    const HR = sql(`select ('${S0}'::date + interval '1 month')::date::text`), HR2 = sql(`select ('${S0}'::date + interval '2 months')::date::text`);
     ok(HR > D(ADEL) && S0 <= D(ADEL), `precondición: el mes reservado empieza dentro de los ${ADEL} días (${S0}) y termina después (${HR})`);
     const LEJ = evento('Gala lejana que renueva', 150);
     const R1 = insM(LEJ, 'reservado', NY(S0), NY(HR));

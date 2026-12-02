@@ -351,8 +351,11 @@ let OP = null;
     console.log('8 · «Renovar otro mes» con un fin a más de 60 días: las fechas que se cobran; sin ellas, «Pagar» apagado');
     tarjeta(DUENO);
     const ADELZ = Number(sql(`select cfg_int('patrocinio_dias_adelante')`)), HOYZ = hoyCiudad();
-    const HZ = sql(`select (date_trunc('month', ${HOY} + 90) + interval '14 days')::date::text`);
-    const SZ0 = sql(`select ('${HZ}'::date - interval '1 month')::date::text`), HZ2 = sql(`select ('${HZ}'::date + interval '1 month')::date::text`), LIMZ = sql(`select (${HOY} + ${ADELZ})::text`);
+    // 2 dic · El mes reservado empieza 5 días antes del límite de días adelante (y nunca después del día 28, para que «un mes» caiga el mismo día): la
+    // precondición se cumple cualquier día en que corra. Antes salía del día 15 de un mes calendario (date_trunc('month', hoy + 90)) y caía la primera
+    // mitad de cada mes (main 46819799479, 2 dic: 15 feb no está dentro de los 60 días). Guardián: fechasDePruebaSinMesCalendario.
+    const SZ0 = sql(`select (d - greatest(extract(day from d)::int - 28, 0))::text from (select (${HOY} + ${ADELZ} - 5)::date as d) x`);
+    const HZ = sql(`select ('${SZ0}'::date + interval '1 month')::date::text`), HZ2 = sql(`select ('${SZ0}'::date + interval '2 months')::date::text`), LIMZ = sql(`select (${HOY} + ${ADELZ})::text`);
     ok(HZ > LIMZ && SZ0 <= LIMZ && SZ0 > HOYZ, `precondición: el mes reservado empieza dentro de los ${ADELZ} días (${SZ0}) y termina después (${HZ})`);
     const RZ1 = insM(BIZ, 'reservado', NY(SZ0), NY(HZ));
     const MSZ = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'], fechaZ = (d) => { const [, m, x] = d.split('-').map(Number); return `${x} ${MSZ[m - 1]}`; };
