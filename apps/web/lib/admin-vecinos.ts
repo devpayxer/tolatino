@@ -29,11 +29,11 @@ export async function comunidad360(userId: string) {
     db().query<FilaRed & { lista: "seg" | "sig" | "blk" | "mut" }>(
       `(select 'seg' as lista, u.id::text, ${N} as nombre, c.name as ciudad, f.created_at as at, ${MISMO("u.id")} as mismo, coalesce(cp.rank_level, 1) as rango
           from follows f join users u on u.id = f.follower_user_id left join cities c on c.id = u.home_city_id left join community_profiles cp on cp.user_id = u.id
-         where f.target_kind = 'user' and f.target_id = $1::uuid::text order by ${MISMO("u.id")} desc, f.created_at desc limit 50)
+         where f.target_kind = 'user' and f.target_id = $1::uuid::text and f.ended_at is null order by ${MISMO("u.id")} desc, f.created_at desc limit 50)
        union all
        (select 'sig', u.id::text, ${N}, c.name, f.created_at, ${MISMO("u.id")}, coalesce(cp.rank_level, 1)
           from follows f join users u on u.id = f.target_id::uuid left join cities c on c.id = u.home_city_id left join community_profiles cp on cp.user_id = u.id
-         where f.follower_user_id = $1 and f.target_kind = 'user' order by f.created_at desc limit 50)
+         where f.follower_user_id = $1 and f.target_kind = 'user' and f.ended_at is null order by f.created_at desc limit 50)
        union all
        (select case b.kind when 'block' then 'blk' else 'mut' end, u.id::text, ${N}, c.name, b.created_at, ${MISMO("u.id")}, coalesce(cp.rank_level, 1)
           from user_blocks b join users u on u.id = b.target_user_id left join cities c on c.id = u.home_city_id left join community_profiles cp on cp.user_id = u.id
@@ -65,7 +65,7 @@ export async function comunidad360(userId: string) {
               (select ${N} from referrals r join users u on u.id = r.promoter_user_id where r.referred_user_id = $1) as vino`, [userId]),
   ]);
   const red = (await db().query<{ n: number }>(
-    `select count(*)::int as n from follows f where f.target_kind = 'user' and f.target_id = $1::uuid::text and ${MISMO("f.follower_user_id")}`, [userId])).rows[0]?.n ?? 0;
+    `select count(*)::int as n from follows f where f.target_kind = 'user' and f.target_id = $1::uuid::text and f.ended_at is null and ${MISMO("f.follower_user_id")}`, [userId])).rows[0]?.n ?? 0;
   const x = p.rows[0]!, y = v.rows[0]!, de = (k: string) => L.rows.filter((r) => r.lista === k).map(({ lista: _l, ...r }) => (void _l, r));
   return {
     rango: x.rango, publicaciones: x.posts, mejores: x.mejores, comentarios: y.cms, votos: { up: y.up, dn: y.dn }, ocultas: y.ocultas,

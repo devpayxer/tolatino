@@ -33,7 +33,7 @@ async function otraPersona(viewer: string, otro: string) {
   if (!UUID.test(otro) || otro === viewer) return null;
   return (await db().query<{ id: string; first_name: string | null; last_name: string | null; photo_url: string | null; rango: number; zona: Bi | null; me_sigue: boolean; activa: boolean }>(
     `select u.id::text, u.first_name, u.last_name, u.photo_url, coalesce(cp.rank_level, 1) as rango, z.name as zona,
-            exists (select 1 from follows f where f.follower_user_id = u.id and f.target_kind = 'user' and f.target_id = $1::uuid::text) as me_sigue,
+            exists (select 1 from follows f where f.follower_user_id = u.id and f.target_kind = 'user' and f.target_id = $1::uuid::text and f.ended_at is null) as me_sigue,
             cuenta_estado(u.status, u.status_until) in ('active', 'muted') as activa
        from users u join community_profiles cp on cp.user_id = u.id and cp.adult is true and cp.welcome_at is not null
        left join zones z on z.city_id = u.home_city_id and z.id = u.zone_id

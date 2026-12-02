@@ -56,6 +56,7 @@ Nunca te avisamos de lo tuyo, y nunca de alguien con quien hay un bloqueo (en cu
 | Marcas «Me sirvió» en la respuesta de tu otra cuenta (la que To'Latino juntó con esta) | «Esa respuesta es de tu otra cuenta, la que To'Latino juntó con esta: marca la de un vecino.» No se marca ni da puntos. |
 | Quitas tu voto (o cambias la respuesta que te sirvió) en algo que, con una fusión de cuentas, pasó a otra cuenta de esa persona | Los puntos que dio se restan una vez, en la cuenta que los recibió. |
 | Votas desde el mismo teléfono con otra cuenta | El voto queda como tuyo, pero no cuenta ni mueve el orden (un teléfono, un voto). |
+| Votas algo de otro vecino que tu otra cuenta (la que To'Latino juntó con esta) ya había votado | Cuenta el tuyo (lo puedes cambiar o quitar) y el de tu otra cuenta deja de contar: una persona, un voto. Si los dos estaban antes de juntarlas, cuenta el de esta cuenta; si los dos salieron del mismo teléfono, contaba el primero y sigue contando hasta que cambies o quites el tuyo: entonces vale el tuyo (o ninguno, si lo quitas). |
 | Dos vecinos votan al mismo tiempo | Cuentan los dos, exacto. |
 | Votas una encuesta cerrada | «Esta encuesta ya cerró.» |
 | Votas dos veces la encuesta | «Ya votaste: tu voto no se cambia.» |
@@ -128,6 +129,7 @@ We never notify you about your own content, and never about someone you have a b
 | You mark "Helped me" on an answer from your other account (the one To'Latino merged into this one) | "That answer is from your other account, the one To'Latino merged into this one: mark a neighbor's answer." It is not marked and gives no points. |
 | You remove your vote (or change the answer that helped you) on something that, after an account merge, moved to another account of that person | The points it gave are taken back once, from the account that received them. |
 | You vote from the same phone with another account | The vote is saved as yours, but it does not count or move the order (one phone, one vote). |
+| You vote on something from another neighbor that your other account (the one To'Latino merged into this one) had already voted on | Yours counts (you can change or remove it) and your other account's stops counting: one person, one vote. If both were there before the merge, this account's counts; if both came from the same phone, the first one counted and keeps counting until you change or remove yours: then yours is the one (or none, if you remove it). |
 | Two neighbors vote at the same time | Both count, exactly. |
 | You vote on a closed poll | "This poll has already closed." |
 | You vote twice on the poll | "You already voted: your vote cannot be changed." |

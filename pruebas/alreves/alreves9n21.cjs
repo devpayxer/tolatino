@@ -7,7 +7,7 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ;
 const L = 'apps/web/lib/cupon-seguidores.ts', P = 'apps/web/lib/pedir.ts', M = 'packages/db/migrations/0169_cupon_seguidores.sql', C = 'apps/web/app/(app)/n/[id]/pagar/Pagar.tsx';
 const casos = [
-  ['cuponDelServidor', L, "exists (select 1 from follows f where f.follower_user_id = $3 and f.target_kind = 'business' and f.target_id = p.business_id) as sigue", "true as sigue"],
+  ['cuponDelServidor', L, "exists (select 1 from follows f where f.follower_user_id = $3 and f.target_kind = 'business' and f.target_id = p.business_id and f.ended_at is null) as sigue", "true as sigue"],
   ['cuponDelServidor', L, 'and p.publish_at <= now() and p.ends_at > now()', 'and p.publish_at <= now()'],
   ['cuponDelServidor', L, '  if (sub < p.min) return', '  if (false) return'],
   ['cuponDelServidor', P, '    const total = sub - desc + tax + envio + propina;', '    const total = sub + tax + envio + propina;'],

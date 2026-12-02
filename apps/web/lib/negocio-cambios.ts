@@ -45,7 +45,7 @@ export async function aplicarFusion(c: PoolClient, x: { queda: string; dup: stri
   await c.query(`select reviews_stats($1)`, [q.id]);
   await c.query(`select reviews_stats($1)`, [d.id]);
   const seg = (await c.query(`insert into follows (follower_user_id, target_kind, target_id, created_at)
-                                select follower_user_id, 'business', $1, created_at from follows where target_kind = 'business' and target_id = $2
+                                select follower_user_id, 'business', $1, created_at from follows where target_kind = 'business' and target_id = $2 and ended_at is null
                                 on conflict do nothing`, [q.id, d.id])).rowCount ?? 0;
   const fav = (await c.query(`insert into favorites (user_id, kind, target_id, created_at)
                                 select user_id, 'business', $1, created_at from favorites where kind = 'business' and target_id = $2

@@ -3376,8 +3376,10 @@ const guardianes = {
       const u = sinComent(x);
       if (x === O && /\binsert into users\b/i.test(u)) falla(G, x, 0, "la cuenta oficial nunca crea una fila en users");
       if (x !== O && /insert into com_posts[\s\S]{0,400}'official'/.test(u)) falla(G, x, 0, "solo lib/oficial.ts escribe como la cuenta oficial");
-      // 5f: lo que lee el libro de puntos o arma la Tabla va siempre unido a users (la cuenta oficial no tiene fila en users: nunca sale).
-      for (const q of u.match(/`[^`]*`/g) ?? []) if (/\bfrom (points_entries|monthly_boards)\b/.test(q) && !/\bjoin users\b/.test(q) && !/^`select 1 from points_entries where rule_key = 'primera_rec'/.test(q)) falla(G, x, 0, "lo que lee el libro de puntos o arma la Tabla debe ir unido a users (la cuenta oficial nunca sale)");
+      // 5f: lo que lee el libro de puntos o arma la Tabla va siempre unido a users (la cuenta oficial no tiene fila en users: nunca sale). Salvo la de la
+      // primera recomendación (primeraRecomendacion): ¿ya se dio?, y desde la 0264 la cadena en las cuentas de la persona de quien recomendó (sus_cuentas):
+      // no es una lista y solo lee cuentas de una persona.
+      for (const q of u.match(/`[^`]*`/g) ?? []) if (/\bfrom (points_entries|monthly_boards)\b/.test(q) && !/\bjoin users\b/.test(q) && !/^`select (?:1|exists \(select 1) from points_entries where rule_key = 'primera_rec'/.test(q)) falla(G, x, 0, "lo que lee el libro de puntos o arma la Tabla debe ir unido a users (la cuenta oficial nunca sale)");
     }
     // 5f · La cuenta oficial nunca gana puntos: el libro y la Tabla piden una persona (users); pts_sumar rechaza sin persona; el voto a lo
     // oficial (sin autor) no llega a sumar.
@@ -14630,8 +14632,6 @@ const guardianes = {
     const iLoopF = fu.indexOf("for (const f of (await mapa(c))");
     if (!/select user_stats_refresh\(\$1::uuid\), user_stats_refresh\(\$2::uuid\)/.test(fu) || fu.indexOf("user_stats_refresh") < iLoopF)
       falla(G, F, 0, "fusionar recalcula user_stats_cache (pedidos, citas, reportes de lo suyo) de las dos cuentas con user_stats_refresh, después de mover");
-    if (!/select com_perfil_recalcular\(\$1::uuid\), com_perfil_recalcular\(\$2::uuid\)/.test(fu) || fu.indexOf("com_perfil_recalcular") < iLoopF)
-      falla(G, F, 0, "fusionar recalcula las cifras de la Comunidad de las dos cuentas (com_perfil_recalcular), una vez y después de mover: dentro de la fusión los disparadores no suman por fila");
     const iBloq = fu.indexOf("insert into user_blocks (user_id, target_user_id, kind)");
     if (iBloq < 0 || iBloq > iLoopF || !fu.includes("select $2::uuid, b.target_user_id, b.kind from user_blocks b where b.user_id = $1::uuid and b.removed_at is null and b.target_user_id <> $2::uuid")
       || !fu.includes("select b.user_id, $2::uuid, b.kind from user_blocks b where b.target_user_id = $1::uuid and b.removed_at is null and b.user_id <> $2::uuid") || !/b\.user_id <> \$2::uuid\n(?:\s*and cuenta_que_queda\(b\.user_id\) not in \(\$1::uuid, \$2::uuid\)\n)?\s*on conflict do nothing`/.test(fu))
@@ -14683,15 +14683,22 @@ const guardianes = {
     const fa = pide("follows.follows_antes", "before", ["insert", "update of follower_user_id, target_kind, target_id"], "follows_antes", "corre al seguir Y al cambiar la persona o a quién sigue (before insert or update of follower_user_id, target_kind, target_id): nadie se sigue a sí mismo ni sigue a alguien con quien hay un bloqueo, ni por la fusión");
     if (!/raise exception 'nadie se sigue a sí mismo'/.test(fa) || !/com_bloqueados\(new\.follower_user_id, new\.target_id::uuid\) then raise exception 'hay un bloqueo entre las dos personas'/.test(fa)) falla(G, DM, 0, "follows_antes: «nadie se sigue a sí mismo» y «hay un bloqueo entre las dos personas»");
     const fc = pide("follows.follows_comunidad", "after", ["insert", "update of follower_user_id, target_kind, target_id", "delete"], "follows_comunidad", "corre al insertar, al borrar Y al cambiar la persona (after insert or update of follower_user_id, target_kind, target_id or delete): la fila movida lleva su cifra");
-    if (!/if tg_op in \('UPDATE', 'DELETE'\) and old\.target_kind = 'user' then perform com_perfil_suma\(old\.follower_user_id, 'following_n', -1\); if tg_op = 'DELETE' or new\.target_kind <> 'user' or new\.target_id <> old\.target_id then perform com_perfil_suma\(old\.target_id::uuid, 'followers_n', -1\); end if;/.test(fc)
-      || !/if tg_op in \('INSERT', 'UPDATE'\) and new\.target_kind = 'user' then perform com_perfil_suma\(new\.follower_user_id, 'following_n', 1\); if tg_op = 'INSERT' or old\.target_kind <> 'user' or old\.target_id <> new\.target_id then perform com_perfil_suma\(new\.target_id::uuid, 'followers_n', 1\); end if;/.test(fc))
-      falla(G, DM, 0, "follows_comunidad resta en la fila de antes y suma en la de ahora (también al cambiar la persona), y followers_n solo si cambió a quién se sigue (si no, un candado sobre el perfil de cada seguido hasta el commit)");
+    if (!/if tg_op in \('UPDATE', 'DELETE'\) and old\.target_kind = 'user' and old\.ended_at is null then perform com_perfil_suma\(old\.follower_user_id, 'following_n', -1\); if tg_op = 'DELETE' or new\.target_kind <> 'user' or new\.target_id <> old\.target_id then perform com_perfil_suma\(old\.target_id::uuid, 'followers_n', -1\); end if;/.test(fc)
+      || !/if tg_op in \('INSERT', 'UPDATE'\) and new\.target_kind = 'user' and new\.ended_at is null then perform com_perfil_suma\(new\.follower_user_id, 'following_n', 1\); if tg_op = 'INSERT' or old\.target_kind <> 'user' or old\.target_id <> new\.target_id then perform com_perfil_suma\(new\.target_id::uuid, 'followers_n', 1\); end if;/.test(fc))
+      falla(G, DM, 0, "follows_comunidad resta en la fila de antes y suma en la de ahora (también al cambiar la persona), sin los seguimientos terminados (0264), y followers_n solo si cambió a quién se sigue (si no, un candado sobre el perfil de cada seguido hasta el commit)");
     if (!/^\s*begin if tg_op = 'UPDATE' and fusion_en_curso\(old\.follower_user_id, new\.follower_user_id\) then return null; end if;/.test(fc))
       falla(G, DM, 0, "follows_comunidad NO suma por fila dentro de la fusión (lo primero: if tg_op = 'UPDATE' and fusion_en_curso(old.follower_user_id, new.follower_user_id) then return null): fusionar recalcula al final; por fila, la fusión es cuadrática (9 000 seguimientos: 24,6 s)");
+    // 30 nov (0264) · Las cifras de la Comunidad de la persona las recalcula la base al cerrar la cuenta (después de mover): users_fusionada_una_vez →
+    // persona_una_vez, cada cuenta de la persona en orden de id, con lo que deja de contar por ser de la misma persona. fusionar cierra la cuenta con ese update.
+    const pv64 = (fns.get("persona_una_vez") ?? ""), tu64 = trig.get("users.users_fusionada_una_vez");
+    if (fu.indexOf("update users set status = 'merged', merged_into = $2::uuid") < iLoopF || !tu64 || tu64.cuando !== "after" || !tu64.eventos.includes("update of merged_into") || tu64.fn !== "users_fusionada_una_vez"
+      || !/perform persona_una_vez\(cuenta_que_queda\(new\.merged_into\)\);/.test(fns.get("users_fusionada_una_vez") ?? "")
+      || !/for r in select z::uuid as u from unnest\(cuentas\) z order by 1 loop perform com_perfil_recalcular\(r\.u\); end loop;/.test(pv64))
+      falla(G, F, 0, "las cifras de la Comunidad de la persona se recalculan una vez y después de mover (dentro de la fusión los disparadores no suman por fila): fusionar cierra la cuenta (update users … merged_into) y la base, en esa sentencia (users_fusionada_una_vez → persona_una_vez), recalcula cada cuenta de la persona con com_perfil_recalcular");
     const pr = fns.get("com_perfil_recalcular") ?? "";
-    for (const [k, re] of [["following_n", /following_n = \(select count\(\*\)::int from follows f where f\.follower_user_id = uid and f\.target_kind = 'user'\)/], ["followers_n", /followers_n = \(select count\(\*\)::int from follows f where f\.target_kind = 'user' and f\.target_id = uid::text\)/],
+    for (const [k, re] of [["following_n", /following_n = \(select count\(\*\)::int from follows f where f\.follower_user_id = uid and f\.target_kind = 'user' and f\.ended_at is null\)/], ["followers_n", /followers_n = \(select count\(\*\)::int from follows f where f\.target_kind = 'user' and f\.target_id = uid::text and f\.ended_at is null\)/],
       ["posts_n", /posts_n = \(select count\(\*\)::int from com_posts p where p\.author_user_id = uid and p\.status = 'visible'\)/], ["answers_best_n", /answers_best_n = \(select count\(\*\)::int from com_comments k where k\.author_user_id = uid and exists \(select 1 from com_posts p where p\.id = k\.post_id and p\.best_comment_id = k\.id\)\)/]])
-      if (!re.test(pr)) falla(G, DM, 0, `com_perfil_recalcular cuenta ${k} desde las filas, como lo mantienen sus disparadores (y por su índice)`);
+      if (!re.test(pr)) falla(G, DM, 0, `com_perfil_recalcular cuenta ${k} desde las filas, como lo mantienen sus disparadores (sin los seguimientos terminados: 0264; y por su índice)`);
     for (const t of ["com_posts", "com_comments"]) {
       const cc = pide(`${t}.${t}_autor_cifras`, "after", ["update of author_user_id"], "com_autor_cifras", "las cifras de la Comunidad pasan con el autor (after update of author_user_id … com_autor_cifras)");
       if (!/^\s*begin if fusion_en_curso\(old\.author_user_id, new\.author_user_id\) then return null; end if;/.test(cc))
@@ -14936,6 +14943,156 @@ const guardianes = {
       falla(G, "apps/web/lib/puntos.ts", 0, "revertir() revierte en la cuenta de la persona que recibió el asiento (pts_revertir_persona): lo votado pudo pasar a otra cuenta suya con una fusión y el asiento sigue donde se dio");
     for (const f of codigo) if (/^(apps|services|scripts)\/.*\.(tsx?|mjs|cjs)$/.test(f) && /\bpts_revertir\(/.test(sinComent(f)))
       falla(G, f, 0, "llama a pts_revertir de una sola cuenta: revierte con pts_revertir_persona (lib/puntos.ts › revertir), que busca el asiento en toda la persona");
+    // (9, 0264 · LAUNCH 9b «Lo que la fusión todavía no deja de contar», (1)–(4)) Una persona, una vez: fusionar dos cuentas de la misma persona no deja cifras
+    // que la cuenten dos veces. Lo que deja de contar cambia de estado (nada se borra). La base (la última definición de cada función):
+    //   (1) follows.ended_at / ended_reason ('fusion', check «not valid»); follows_fin_antes (al nacer y al cambiar ended_at): nace vivo, termina solo si es de
+    //       la misma persona o si la persona lo cuenta dos veces, nunca vuelve; follows_comunidad y com_perfil_recalcular no cuentan lo terminado (ni restan al
+    //       borrarlo: la purga sigue cuadrando); y CADA lectura de follows de la app lee «ended_at is null» (las listas, los conteos, los avisos y las copias).
+    //   (2) com_votes_antes: un voto deja de contar también si otra cuenta de la misma persona votó lo mismo (por la llave, sus_cuentas); al votar, la regla
+    //       del mismo dispositivo no mira a la persona; com_votar: un voto nuevo que cuenta deja sin contar el de las otras cuentas de la persona, con sus
+    //       puntos devueltos en la persona del autor; reviews_utiles: una marca por persona.
+    //   (3) persona_una_vez(raíz): toda la persona (sus_cuentas), cada paso desde lo de sus fusionadas por su índice; users_fusionada_una_vez la corre en la
+    //       sentencia que cierra la cuenta (también con la fusión de la app anterior).
+    //   (4) pts_primera_rec_revisar: la primera recomendación que abrió un voto que deja de contar se devuelve («fusion»), con los candados como
+    //       primeraRecomendacion (pts:<cuenta> y después pts:<ciudad:negocio>); la llaman com_votos_fusion, com_votos_fusion_vuelta y persona_una_vez; y
+    //       primeraRecomendacion la vuelve a dar a la misma cuenta solo tras ese reverso.
+    {
+      const mig64 = readdirSync(DM).filter((y) => /^\d{4}_.*\.sql$/.test(y)).map((y) => readFileSync(`${DM}/${y}`, "utf8").replace(/--.*$/gm, "")).join("\n").replace(/\s+/g, " ");
+      if (!mig64.includes("alter table follows add column if not exists ended_at timestamptz, add column if not exists ended_reason text;")
+        || !mig64.includes("alter table follows add constraint follows_fin_ck check ((ended_at is null) = (ended_reason is null) and (ended_reason is null or ended_reason = 'fusion')) not valid;")
+        || !mig64.includes("create trigger follows_fin_nace before insert on follows for each row when (new.ended_at is not null or new.ended_reason is not null) execute function follows_fin_antes();")
+        || !mig64.includes("create trigger follows_fin_antes before update of ended_at, ended_reason on follows for each row when (old.ended_at is distinct from new.ended_at or old.ended_reason is distinct from new.ended_reason) execute function follows_fin_antes();"))
+        falla(G, DM, 0, "follows: el estado del seguimiento que la fusión termina (ended_at, ended_reason = 'fusion', su check) y follows_fin_antes al nacer y al cambiarlo: sin eso, la fusión borraría el seguimiento o lo dejaría contando dos veces");
+      const ff = sp(ultimaFn("follows_fin_antes"));
+      const iRf = ff.indexOf("rf := cuenta_que_queda(new.follower_user_id);"), iMisma = ff.indexOf("if rt = rf then return new; end if;"),
+        iTerc = ff.indexOf("foreach z in array persona_de(rt) loop continue when z::text = new.target_id; if exists (select 1 from follows y where y.follower_user_id = new.follower_user_id and y.target_kind = 'user' and y.target_id = z::text and y.ended_at is null) then return new; end if; end loop;"),
+        iDesde = ff.indexOf("foreach z in array persona_de(rf) loop continue when z = new.follower_user_id; if exists (select 1 from follows y where y.follower_user_id = z and y.target_kind = new.target_kind and y.target_id = new.target_id and y.ended_at is null) then return new; end if; end loop;"),
+        iFin = ff.lastIndexOf("raise exception 'un seguimiento solo termina si es de la misma persona o si la persona lo cuenta dos veces (fusión de cuentas)';");
+      if (!ff.includes("if tg_op = 'INSERT' then raise exception 'un seguimiento nace vivo'; end if;") || !ff.includes("if old.ended_at is not null then raise exception 'un seguimiento terminado no vuelve ni cambia'; end if;")
+        || iRf < 0 || iMisma < iRf || iTerc < iMisma || iDesde < iTerc || iFin < iDesde)
+        falla(G, DM, 0, "follows_fin_antes: un seguimiento nace vivo, termina SOLO si es de la misma persona (cuenta_que_queda de las dos puntas), si quien sigue sigue a otra cuenta de esa persona o si otra cuenta de la persona lo sigue (vivos; cada «existe» por la llave de follows, una búsqueda por cuenta de la persona), y nunca vuelve");
+      const fc64 = sp(ultimaFn("follows_comunidad"));
+      if (!fc64.includes("if tg_op in ('UPDATE', 'DELETE') and old.target_kind = 'user' and old.ended_at is null then") || !fc64.includes("if tg_op in ('INSERT', 'UPDATE') and new.target_kind = 'user' and new.ended_at is null then")
+        || !fc64.includes("if tg_op = 'UPDATE' and old.ended_at is null and new.ended_at is not null then return null; end if;"))
+        falla(G, DM, 0, "follows_comunidad: un seguimiento terminado no cuenta: no resta al borrarlo (la purga) ni al cambiarlo, no suma si llega terminado, y lo que termina lo cuenta persona_una_vez por conjuntos");
+      const pv = sp(ultimaFn("persona_una_vez"));
+      for (const [k, que] of [["cuentas := sus_cuentas(raiz);", "la persona entera (sus_cuentas de la raíz)"],
+        ["where f.follower_user_id = any (cu) and f.target_kind = 'user' and f.target_id = any (cuentas) and f.ended_at is null", "(i) los seguimientos entre cuentas de la persona"],
+        ["where f.target_kind = 'user' and f.target_id = any (otras::text[]) and f.ended_at is null and not (f.follower_user_id = any (cu))", "(ii) los terceros que siguen a una fusionada (por follows_target_idx)"],
+        ["row_number() over (partition by f.follower_user_id order by f.target_id = raiz::text desc, f.created_at, f.target_id) as k", "(ii) sigue a una: a la que queda, si la sigue; si no, a la primera"],
+        ["from terceros t cross join unnest(cuentas) p (id) join follows f on f.follower_user_id = t.u and f.target_kind = 'user' and f.target_id = p.id and f.ended_at is null", "(ii) por la llave de follows, una búsqueda por cuenta de la persona (no todos los seguimientos del tercero)"],
+        ["from destinos d cross join unnest(cu) p (id) join follows f on f.follower_user_id = p.id and f.target_kind = d.target_kind and f.target_id = d.target_id and f.ended_at is null", "(iii) por la llave de follows, una búsqueda por cuenta de la persona (no todos los seguidores de lo seguido)"],
+        ["from t cross join unnest(cu) p (id) join com_votes v on v.target_kind = t.target_kind and v.target_id = t.target_id and v.user_id = p.id and v.counted", "(2) por la llave de com_votes, una búsqueda por cuenta de la persona (no todos los votos de lo votado)"],
+        ["where f.follower_user_id = any (otras) and f.ended_at is null and not (f.target_kind = 'user' and f.target_id = any (cuentas))", "(iii) lo que siguen sus fusionadas (por su llave)"],
+        ["row_number() over (partition by f.target_kind, f.target_id order by f.follower_user_id = raiz desc, f.created_at, f.follower_user_id) as k", "(iii) lo sigue una vez: desde la que queda, si lo sigue; si no, desde la primera"],
+        ["update follows f set ended_at = now(), ended_reason = 'fusion' from fin", "el seguimiento termina con su estado (no se borra)"],
+        ["update community_profiles p set following_n = greatest(p.following_n - z.n, 0) from (select z.u, count(*)::int as n from unnest(fu, fk) z (u, k) where z.k = 'user' and not (z.u = any (cu)) group by z.u) z where p.user_id = z.u;", "a cada tercero que seguía dos veces, su cifra una vez (por conjuntos)"],
+        ["update community_profiles p set followers_n = greatest(p.followers_n - z.n, 0) from (select z.t::uuid as u, count(*)::int as n from unnest(ft, fk) z (t, k) where z.k = 'user' and not (z.t = any (cuentas)) group by z.t) z where p.user_id = z.u;", "a cada tercero seguido dos veces, su cifra una vez (por conjuntos)"],
+        ["order by p.user_id for update;", "los perfiles de los terceros con candado en orden de cuenta antes de restar"], ["prev := com_derivados_entrar();", "la marca de los derivados al escribir las cifras"],
+        ["for r in select z::uuid as u from unnest(cuentas) z order by 1 loop perform com_perfil_recalcular(r.u); end loop;", "las cifras de cada cuenta de la persona, recalculadas en orden de id"],
+        ["with t as (select distinct v.target_kind, v.target_id from com_votes v where v.user_id = any (otras) and v.counted)", "(2) lo que votaron sus fusionadas (por com_votes_persona_idx)"],
+        ["row_number() over (partition by v.target_kind, v.target_id order by v.user_id = raiz desc, v.created_at, v.user_id) as k", "(2) cuenta uno: el de la que queda; si no votó, el más viejo"],
+        ["update com_votes v set counted = false from d where d.k > 1", "(2) los otros dejan de contar (un estado: el voto queda)"],
+        ["perform pts_revertir_persona(r.autor, 'com_vote', r.k || ':' || r.i || ':' || r.u::text, 'voto');", "(2) sus puntos, devueltos en la persona del autor (la referencia de puntosDelVoto)"],
+        ["perform pts_primera_rec_revisar(xk, xi, xu);", "(4) la primera recomendación que abrió el voto doble"],
+        ["where w.id in (select h.review_id from review_helpful h where h.user_id = any (otras)) and not (w.user_id = any (cu)) and w.helpful_count <> reviews_utiles(w.id);", "(2) el «útil» de las reseñas de un tercero que marcaron sus fusionadas"]])
+        if (!pv.includes(k)) falla(G, DM, 0, `persona_una_vez: falta ${que} («${k.slice(0, 90)}…»)`);
+      if (!mig64.includes("create trigger users_fusionada_una_vez after update of merged_into on users for each row when (old.merged_into is null and new.merged_into is not null) execute function users_fusionada_una_vez();")
+        || !sp(ultimaFn("users_fusionada_una_vez")).includes("perform persona_una_vez(cuenta_que_queda(new.merged_into));"))
+        falla(G, DM, 0, "users_fusionada_una_vez: persona_una_vez corre en la sentencia que cierra la cuenta (after update of merged_into, de nula a una cuenta), también con la fusión de la app anterior");
+      const va64 = sp(ultimaFn("com_votes_antes")), iUno = va64.indexOf("foreach rp in array persona_de(rv) loop continue when rp = old.user_id; if exists (select 1 from com_votes o where o.target_kind = old.target_kind and o.target_id = old.target_id and o.user_id = rp) then new.updated_at := now(); return new; end if; end loop;");
+      if (iUno < va64.indexOf("if fusion_en_curso(rv, ra) or fusion_en_curso(ra, rv) or rv = ra then") || iUno > va64.indexOf("new.counted := old.counted;")
+        || !va64.includes("new.counted := not exists (select 1 from com_votes o where cuenta_que_queda(o.user_id) <> rv and o.target_kind = new.target_kind"))
+        falla(G, DM, 0, "com_votes_antes: un voto deja de contar también si otra cuenta de la misma persona votó lo mismo (sus_cuentas de la cuenta en que terminó, por la llave), y al votar la regla del mismo dispositivo no mira a la persona (com_votar deja sin contar el suyo)");
+      const cv = sp(ultimaFn("com_votar")), iIns = cv.indexOf("insert into com_votes (target_kind, target_id, user_id, v, device) values (k, t, u, v, dev);");
+      if (iIns < 0 || cv.indexOf("otras := array(select x from unnest(persona_de(u)) x where x <> u);") < iIns
+        || !cv.includes("update com_votes o set counted = false where o.target_kind = k and o.target_id = t and o.user_id = any (otras) and o.counted")
+        || !cv.includes("perform pts_revertir_persona(autor, 'com_vote', k || ':' || t || ':' || z.u::text, 'voto');"))
+        falla(G, DM, 0, "com_votar: un voto nuevo que cuenta deja sin contar el de las otras cuentas de la misma persona en lo mismo, con sus puntos devueltos en la persona del autor (si no, la que queda vota lo que su fusionada votó y cuentan los dos)");
+      const ru64 = sp(ultimaFn("reviews_utiles"));
+      if (!ru64.includes("m as (select cuenta_que_queda(h.user_id) as raiz from h where h.user_id in (select u.id from users u where u.merged_into is not null))")
+        || !ru64.includes("select ((select count(*) from h) - (select count(*) from m) + (select count(distinct m.raiz) from m where not exists (select 1 from h x where x.user_id = m.raiz)))::integer"))
+        falla(G, DM, 0, "reviews_utiles: una marca «útil» por persona (la de una cuenta fusionada cuenta por la cuenta en que terminó, y solo si esa no marcó): si no, la misma persona marca dos veces la reseña de un tercero");
+      // persona_de: la persona de una cuenta en plpgsql (su plan queda guardado): la piden por fila follows_fin_antes, com_votes_antes y com_votar.
+      const pd64 = sp(ultimaFn("persona_de"));
+      if (!pd64.includes("declare r uuid := cuenta_que_queda(uid);") || !pd64.includes("from f join users u on u.merged_into = f.id where f.nivel < 20) select r union select f.id from f);"))
+        falla(G, DM, 0, "persona_de(uid): la cuenta en que terminó y sus fusionadas en cadena (por users.merged_into, con tope), en plpgsql: por fila, sus_cuentas se vuelve a planear en cada llamada (~5 ms)");
+      const pr64 = sp(ultimaFn("pts_primera_rec_revisar")), iL1 = pr64.indexOf("perform pg_advisory_xact_lock(hashtextextended('pts:' || e.user_id::text, 0));"), iL2 = pr64.indexOf("perform pg_advisory_xact_lock(hashtextextended('pts:' || e.ref_id, 0));");
+      if (iL1 < 0 || iL2 < iL1 || !pr64.includes("and not pts_mismo_dispositivo(v.user_id, autor, v.device);") || !pr64.includes("if n < 3 and n + q >= 3 then t := t + pts_revertir(e.user_id, e.ref_kind, e.ref_id, 'fusion'); end if;")
+        || !pr64.includes("pe.rule_key = 'primera_rec'") || !pr64.includes("continue when e.delta <= 0;"))
+        falla(G, DM, 0, "pts_primera_rec_revisar: la primera recomendación (+50) que abrió un voto de la misma persona se devuelve con su asiento inverso («fusion») si sin él no junta 3 votos que cuentan (sin los del mismo dispositivo) y con él sí; los candados como primeraRecomendacion (pts:<cuenta> y después pts:<ciudad:negocio>)");
+      // Revisión de Fable (M1) · Volver a verse no devuelve el asiento de un voto que ya no cuenta ni la primera recomendación sin sus 3 votos. (M2) El voto que
+      // no contaba (el mismo teléfono) y la persona quita o cambia: el de su otra cuenta deja de contar y el suyo pide contar; la base lo deja solo si hoy contaría.
+      const ro64 = sp(ultimaFn("pts_restaurar_objetivo"));
+      if (!ro64.includes("continue when not exists (select 1 from com_votes v where v.target_kind = split_part(e.ref_id, ':', 1) and v.target_id = split_part(e.ref_id, ':', 2)::bigint and v.user_id = split_part(e.ref_id, ':', 3)::uuid and v.v = 1 and v.counted);")
+        || !ro64.includes("count(*) filter (where not v.counted and (cuenta_que_queda(v.user_id) = cuenta_que_queda(autor) or exists (select 1 from com_votes w where w.target_kind = v.target_kind and w.target_id = v.target_id and w.user_id <> v.user_id and w.user_id = any (persona_de(v.user_id)))))::integer into n, q")
+        || !ro64.includes("and v.v = 1 and not pts_mismo_dispositivo(v.user_id, autor, v.device); continue when n < 3 and n + q >= 3;"))
+        falla(G, DM, 0, "pts_restaurar_objetivo: al volver a verse, el asiento de un voto vuelve solo si ese voto sigue ahí, es + y cuenta; y la primera recomendación no vuelve solo si lo que le falta para sus 3 votos es un voto que dejó de contar por ser de la misma persona (R1: si falta porque alguien quitó su voto, vuelve)");
+      const cv2 = sp(ultimaFn("com_votar"));
+      if (!cv2.includes("toca := (ya is null and cuenta) or (ya = v and not cuenta);") || !cv2.includes("if ya is not null and ya <> v and not cuenta then")
+        || !cv2.includes("toca := rv is distinct from cuenta_que_queda(autor);")
+        || !cv2.includes("toca := not exists (select 1 from com_votes o where cuenta_que_queda(o.user_id) <> rv and o.target_kind = k and o.target_id = t and o.device = dv and o.user_id <> u);")
+        || !cv2.includes("if toca then") || !cv2.includes("update com_votes set v = com_votar.v, counted = counted or (qu is not null) where target_kind = k and target_id = t and user_id = u;"))
+        falla(G, DM, 0, "com_votar: el voto que no contaba porque contaba el de otra cuenta de la persona (el mismo teléfono) y la persona quita deja sin contar el de la otra cuenta; si lo cambia de signo, solo si el suyo va a poder contar (R2: si lo calla otra persona de su teléfono, el de la otra cuenta sigue)");
+      const ov64 = sp(ultimaFn("pts_primera_rec_otra_vez"));
+      if (!ov64.includes("and e.motive = 'reverso' and e.reason = 'fusion' and e.user_id = any (persona_de(uid)) and not exists (select 1 from points_entries x where x.reverses_id = e.id)) then raise exception")
+        || !ov64.includes("coalesce(ult.id, rev), dia);") || !ov64.includes("d := least(r.points, pts_tope() - hoy);"))
+        falla(G, DM, 0, "pts_primera_rec_otra_vez: la +50 devuelta por la fusión vuelve en la cuenta de ahora de quien recomendó, encadenada al último reverso «fusion» de su persona (points_entries_primera_rec deja una sola sin reverso), con el tope del día");
+      const va2 = sp(ultimaFn("com_votes_antes")), iRe = va2.indexOf("if not old.counted and new.counted then");
+      if (iRe < 0 || iRe > va2.indexOf("new.counted := old.counted;") || !va2.includes("if rv is distinct from cuenta_que_queda(autor) then")
+        || !va2.includes("existe := exists (select 1 from com_votes o where cuenta_que_queda(o.user_id) <> rv and o.target_kind = old.target_kind and o.target_id = old.target_id and o.device = old.device and o.user_id <> old.user_id);"))
+        falla(G, DM, 0, "com_votes_antes: un voto que no contaba vuelve a contar SOLO si hoy contaría al votar (no es lo propio, ninguna otra cuenta de su persona cuenta en lo mismo y nadie de otra persona votó desde su teléfono)");
+      for (const fn of ["com_votos_fusion", "com_votos_fusion_vuelta"])
+        if (!sp(ultimaFn(fn)).includes("pp := pp + pts_primera_rec_revisar(tk, ti, tu); return query select nn, pp;")) falla(G, DM, 0, `${fn}: después de dejar de contar los votos de la persona, revisa la primera recomendación que abrieron (pts_primera_rec_revisar) y lo suma a sus puntos`);
+      const pp64 = cuerpoFn(sinComent("apps/web/lib/puntos.ts"), "primeraRecomendacion");
+      if (!pp64.includes("where rule_key = 'primera_rec' and ref_kind = $1 and ref_id = $2 and reverses_id is null) as dada") || !/select case when e\.motive = 'reverso' and e\.reason = 'fusion' then e\.id::text end from points_entries e\s+where e\.user_id = any \(sus_cuentas\(cuenta_que_queda\(\$3::uuid\)\)::uuid\[\]\) and e\.ref_kind = \$1 and e\.ref_id = \$2 and e\.rule_key = 'primera_rec'\s+order by e\.id desc limit 1\) as rev/.test(pp64)
+        || !pp64.includes("if (ya.dada && !ya.rev) return 0;") || !pp64.includes('if (!ya.rev) return sumar(c, autor, "primera_rec", ref, obj, "rec");')
+        || !pp64.includes("select pts_primera_rec_otra_vez($1::uuid, $2, $3, $4, $5::bigint) as n`, [autor, ref[1], obj.kind, obj.id, ya.rev]"))
+        falla(G, "apps/web/lib/puntos.ts", 0, "primeraRecomendacion: la +50 que la fusión devolvió (el último asiento de su cadena en toda la persona de quien recomendó, un reverso «fusion») vuelve a darse al juntar 3 votos que cuentan, en la cuenta que tiene la cadena; cualquier otra ya dada, no (y por sus índices: la dada sin reverso, la cadena en cada cuenta de la persona)");
+      // Cada lectura de follows de la app (apps/web) lee «ended_at is null»: un seguimiento terminado por la fusión no sale en las listas, los conteos, los avisos
+      // ni las copias; y cada «delete from follows» de la app (dejar de seguir) también: uno terminado queda guardado (revisión de Fable, M4). Salvo
+      // lib/datos/fusionar.ts (mueve y cuenta TODAS las filas: lo que se quedó en la fusionada). Revisión de Fable (M7) · POR CADA aparición, no una por alias
+      // en la plantilla: su trozo va de ella a la siguiente aparición de follows o al final de la plantilla. «insert into follows» no lee.
+      const APARICION = /\b(delete\s+from|from|join|update)\s+follows\b(?:\s+(?!where\b|on\b|join\b|left\b|order\b|group\b|limit\b|set\b|using\b)([a-z]\w*))?/gi;
+      const sinEstado = (t, hasta) => {
+        const ap = [...t.matchAll(APARICION)], malas = [];
+        ap.forEach((m, i) => {
+          if (/^update$/i.test(m[1])) return;
+          const fin = Math.min(i + 1 < ap.length ? ap[i + 1].index : t.length, hasta(m.index)), trozo = t.slice(m.index, fin), al = m[2];
+          if (!(al ? new RegExp(`\\b${al}\\.ended_at is null\\b`).test(trozo) : /(?<![.\w])ended_at is null\b/.test(trozo))) malas.push({ m, trozo, al });
+        });
+        return malas;
+      };
+      for (const f of codigo) {
+        if (!/^apps\/web\/.*\.(tsx?|mjs|cjs)$/.test(f) || f === F) continue;
+        const t = sinComent(f);
+        if (!/\bfollows\b/.test(t)) continue;
+        for (const { m, al } of sinEstado(t, (i) => { const k = t.indexOf("`", i); return k < 0 ? t.length : k; }))
+          falla(G, f, t.slice(0, m.index).split("\n").length, /^delete/i.test(m[1])
+            ? "borra de follows sin «ended_at is null»: dejar de seguir no borra un seguimiento que terminó una fusión de cuentas (queda guardado: nada se borra)"
+            : `lee follows sin «${al ? `${al}.` : ""}ended_at is null» en esta aparición: un seguimiento que la fusión terminó (la misma persona, o la que la seguía dos veces) contaría otra vez en esta lista, conteo o aviso`);
+      }
+      // Y las funciones de la base (su ÚLTIMA definición) que leen follows: con «ended_at is null» en cada aparición, o en esta lista cerrada con su motivo y
+      // su lectura tal cual (si la lectura cambia, se revisa otra vez). Hoy son dos y un seguimiento terminado siempre tiene una cuenta fusionada en una punta:
+      // no cambian nada.
+      const LECTORES_SQL = {
+        dm_messages_antes: { lee: "from follows f where f.follower_user_id = otro and f.target_kind = 'user' and f.target_id = new.sender_user_id::text",
+          porque: "solo le escribes a quien te sigue: quien escribe y a quien le escribe entran a la app (ninguno es una cuenta fusionada), y un seguimiento terminado siempre tiene una cuenta fusionada en una punta" },
+        oferta_precio: { lee: "from follows f where f.follower_user_id = usr and f.target_kind = 'business' and f.target_id = p.business_id",
+          porque: "el precio de oferta para quien sigue al negocio: usr es quien compra (entra a la app); su seguimiento de un negocio nunca es uno terminado (la fusión termina el de su otra cuenta, no el suyo)" },
+      };
+      const fnsS = new Map();
+      for (const x of readdirSync(DM).filter((y) => /^\d{4}_.*\.sql$/.test(y)).sort())
+        for (const m of readFileSync(`${DM}/${x}`, "utf8").matchAll(/\bcreate or replace function (\w+)\s*\([\s\S]*?\$\$([\s\S]*?)\$\$/gi)) fnsS.set(m[1].toLowerCase(), { cuerpo: sp(m[2]), archivo: x });
+      for (const [n, { cuerpo, archivo }] of fnsS) {
+        const malas = sinEstado(cuerpo, () => cuerpo.length).filter((x) => !/^delete/i.test(x.m[1]));
+        if (!malas.length) continue;
+        const L = LECTORES_SQL[n];
+        if (!L) falla(G, `${DM}/${archivo}`, 0, `${n} lee follows sin «ended_at is null»: un seguimiento que la fusión terminó contaría otra vez; filtra cada aparición o, si nunca lo alcanza, va en la lista cerrada de este guardián con su motivo`);
+        else if (malas.length !== 1 || !cuerpo.includes(L.lee) || String(L.porque).length < 40) falla(G, `${DM}/${archivo}`, 0, `${n} cambió su lectura de follows (la lista cerrada dice «${L.lee}»): revisa si un seguimiento terminado por la fusión puede contar ahí y filtra «ended_at is null» o pon su lectura nueva con su motivo`);
+      }
+      for (const n of Object.keys(LECTORES_SQL)) if (!fnsS.has(n)) falla(G, DM, 0, `la lista de funciones que leen follows sin el estado nombra ${n}, que ya no existe: quítala`);
+    }
     // (6) Las pruebas contra la base.
     const e = existsSync("pruebas/e2e/fusion9b.cjs") ? readFileSync("pruebas/e2e/fusion9b.cjs", "utf8") : "";
     for (const k of ["X seguía a la cuenta que se va: ahora sigue a la que queda", "los votos de D a lo de H dejan de contar en sus cifras", "los puntos que el voto de D le dio a H se revierten",
@@ -14954,7 +15111,17 @@ const guardianes = {
       "la base no deja seguir a su otra cuenta", "la base no deja marcar como mejor respuesta la de su otra cuenta", "el autor nuevo no se lleva lo que votó su otra cuenta",
       "el comentario no pasa a la cuenta de la persona que preguntó", "la que queda no sigue, no bloquea ni silencia a su fusionada", "no marca como mejor respuesta la de su fusionada",
       "no marca «útil» una reseña de su fusionada", "los puntos del tercero se revierten en la cuenta que los recibió", "los puntos del tercero se revierten una sola vez",
-      "en cadena (0256), la copia de los bloqueos no deja a la que queda bloqueando ni silenciando a su persona"])
+      "en cadena (0256), la copia de los bloqueos no deja a la que queda bloqueando ni silenciando a su persona",
+      // 30 nov (0264)
+      "el seguimiento entre las cuentas de la persona (D a H, H a D, E a D) y el doble de W", "en cadena (0264), cada fusión ya deja de contar lo doble",
+      "(1) el seguimiento entre cuentas de la persona deja de contar", "(1) un tercero que seguía a dos cuentas de la persona la sigue una vez", "(1) las cifras cuentan a la persona una vez",
+      "(1) la purga sigue cuadrando", "(2) la misma persona votó dos veces lo de un tercero", "(2) los puntos que dio el voto que deja de contar se devuelven",
+      "(2) el «útil» de D12 y H12 a la reseña de un tercero cuenta uno", "(4) la primera recomendación que abrió un voto de la misma persona se devuelve", "persona_una_vez es idempotente",
+      "la base: un seguimiento terminado no vuelve", "(2) después de fusionar, la que queda vota lo que su fusionada ya votó", "(4) la primera recomendación devuelta por la fusión vuelve a darse",
+      // 30 nov (0264, revisión de Fable)
+      "(M1) al volver a verse, lo que dejó de valer mientras no se veía no vuelve", "(M2) el mismo teléfono: tras juntarlas cuenta el voto de D21",
+      "(M2) un voto callado por otra persona del mismo teléfono sigue callado", "(M3) la primera recomendación devuelta en la fusionada vuelve a darse, y en la cuenta de ahora de quien recomendó (R3)",
+      "(R1) la +50 ganada limpia vuelve al levantarse aunque le falte un voto que alguien quitó", "(R2) al cambiar de signo, si su voto no puede contar"])
       if (!e.includes(k)) falla(G, "pruebas/e2e/fusion9b.cjs", 0, `la prueba fila por fila de la fusión no comprueba «${k}…»`);
     const d = existsSync("pruebas/e2e/datos9d.cjs") ? readFileSync("pruebas/e2e/datos9d.cjs", "utf8") : "";
     for (const k of ["la purga de la cuenta que quedó purga también la fusionada", "lo que se quedó en la fusionada se borra con la cuenta que quedó"])

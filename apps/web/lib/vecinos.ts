@@ -58,8 +58,8 @@ export async function perfilVecino(viewer: string, id: string, cursor: string | 
   const r = (await db().query<FilaVec>(
     `select u.id::text, u.first_name, u.last_name, u.nick, u.photo_url, coalesce(cp.rank_level, 1) as rango, cp.bio, cp.since_year, coalesce(cp.hide_counts, false) as hide_counts,
             coalesce(cp.followers_n, 0) as seg, coalesce(cp.following_n, 0) as sig, coalesce(cp.posts_n, 0) as pubs, z.name as zona, c.name || ', ' || c.state as ciudad,
-            exists (select 1 from follows f where f.follower_user_id = $1 and f.target_kind = 'user' and f.target_id = u.id::text) as yo_sigo,
-            exists (select 1 from follows f where f.follower_user_id = u.id and f.target_kind = 'user' and f.target_id = $1::uuid::text) as me_sigue,
+            exists (select 1 from follows f where f.follower_user_id = $1 and f.target_kind = 'user' and f.target_id = u.id::text and f.ended_at is null) as yo_sigo,
+            exists (select 1 from follows f where f.follower_user_id = u.id and f.target_kind = 'user' and f.target_id = $1::uuid::text and f.ended_at is null) as me_sigue,
             exists (select 1 from user_blocks b where b.user_id = $1 and b.target_user_id = u.id and b.kind = 'mute' and b.removed_at is null) as silenciado,
             (select h.gender from com_hosts h where h.user_id = u.id and u.kind = 'host') as anf
        from users u left join community_profiles cp on cp.user_id = u.id left join zones z on z.city_id = u.home_city_id and z.id = u.zone_id left join cities c on c.id = u.home_city_id
@@ -121,7 +121,8 @@ export async function seguir(userId: string, target: string): Promise<Res<{ sigu
 }
 export async function dejarDeSeguir(userId: string, target: string): Promise<Res<{ sigues: boolean }>> {
   if (!UUID.test(target)) return NO_ESTA();
-  await db().query(`delete from follows where follower_user_id = $1 and target_kind = 'user' and target_id = $2`, [userId, target]);
+  // 30 nov (0264, revisión de Fable M4) · Solo el seguimiento vivo: uno que terminó una fusión de cuentas queda guardado (nada se borra).
+  await db().query(`delete from follows where follower_user_id = $1 and target_kind = 'user' and target_id = $2 and ended_at is null`, [userId, target]);
   return { ok: true, sigues: false };
 }
 
@@ -154,8 +155,8 @@ export async function deshacer(userId: string, target: string, kind: "block" | "
 export type Persona = { id: string; nombre: string; ini: string; foto: string | null; rango: number; lugar: string; yoSigo: boolean; meSigue: boolean; at: string; anfitrion: Anf };
 type FilaP = { id: string; first_name: string | null; last_name: string | null; photo_url: string | null; rango: number; zona: Bi | null; ciudad: string | null; yo_sigo: boolean; me_sigue: boolean; at: string; cur: string; anf: Anf };
 const PERSONA = (u: string) => `${u}.id::text, ${u}.first_name, ${u}.last_name, ${u}.photo_url, coalesce(pc.rank_level, 1) as rango, pz.name as zona, pci.name || ', ' || pci.state as ciudad,
-  exists (select 1 from follows a where a.follower_user_id = $1 and a.target_kind = 'user' and a.target_id = ${u}.id::text) as yo_sigo,
-  exists (select 1 from follows b where b.follower_user_id = ${u}.id and b.target_kind = 'user' and b.target_id = $1::uuid::text) as me_sigue,
+  exists (select 1 from follows a where a.follower_user_id = $1 and a.target_kind = 'user' and a.target_id = ${u}.id::text and a.ended_at is null) as yo_sigo,
+  exists (select 1 from follows b where b.follower_user_id = ${u}.id and b.target_kind = 'user' and b.target_id = $1::uuid::text and b.ended_at is null) as me_sigue,
   (select h.gender from com_hosts h where h.user_id = ${u}.id and ${u}.kind = 'host') as anf`;
 const PJOIN = (u: string) => `left join community_profiles pc on pc.user_id = ${u}.id left join zones pz on pz.city_id = ${u}.home_city_id and pz.id = ${u}.zone_id left join cities pci on pci.id = ${u}.home_city_id`;
 const persona = (x: FilaP, es: boolean): Persona => {
@@ -169,7 +170,7 @@ export async function siguiendo(viewer: string, cursor: string | null, es = true
   const L = (await db().query<FilaP>(
     `select ${PERSONA("u")}, ${ISO("f.created_at")} as at, to_char(f.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') || '|' || f.target_id as cur
        from follows f join users u on u.id = f.target_id::uuid ${PJOIN("u")}
-      where f.follower_user_id = $1 and f.target_kind = 'user' and ${VISIBLE("u", "$1")}
+      where f.follower_user_id = $1 and f.target_kind = 'user' and f.ended_at is null and ${VISIBLE("u", "$1")}
         and ($2::timestamptz is null or (f.created_at, f.target_id) < ($2::timestamptz, $3::text))
       order by f.created_at desc, f.target_id desc limit ${POR_PAGINA_VEC + 1}`, [viewer, c?.[0] ?? null, c?.[1] ?? null])).rows;
   return { items: L.slice(0, POR_PAGINA_VEC).map((x) => persona(x, es)), mas: L.length > POR_PAGINA_VEC ? L[POR_PAGINA_VEC - 1]!.cur : null };
@@ -180,7 +181,7 @@ export async function seguidores(viewer: string, cursor: string | null, es = tru
   const L = (await db().query<FilaP>(
     `select ${PERSONA("u")}, ${ISO("f.created_at")} as at, to_char(f.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') || '|' || f.follower_user_id as cur
        from follows f join users u on u.id = f.follower_user_id ${PJOIN("u")}
-      where f.target_kind = 'user' and f.target_id = $1::uuid::text and ${VISIBLE("u", "$1")}
+      where f.target_kind = 'user' and f.target_id = $1::uuid::text and f.ended_at is null and ${VISIBLE("u", "$1")}
         and ($2::timestamptz is null or (f.created_at, f.follower_user_id) < ($2::timestamptz, $3::uuid))
       order by f.created_at desc, f.follower_user_id desc limit ${POR_PAGINA_VEC + 1}`, [viewer, c?.[0] ?? null, c?.[1] ?? null])).rows;
   return { items: L.slice(0, POR_PAGINA_VEC).map((x) => persona(x, es)), mas: L.length > POR_PAGINA_VEC ? L[POR_PAGINA_VEC - 1]!.cur : null };
@@ -204,7 +205,7 @@ export async function sugeridos(viewer: string, ciudad: string, n = 4, es = true
     `select ${PERSONA("u")}, ${ISO("u.created_at")} as at, '' as cur
        from users u join community_profiles cp on cp.user_id = u.id ${PJOIN("u")}
       where u.home_city_id = $2 and u.id <> $1 and ${VISIBLE("u", "$1")}
-        and not exists (select 1 from follows f where f.follower_user_id = $1 and f.target_kind = 'user' and f.target_id = u.id::text)
+        and not exists (select 1 from follows f where f.follower_user_id = $1 and f.target_kind = 'user' and f.target_id = u.id::text and f.ended_at is null)
         and not exists (select 1 from user_blocks m where m.user_id = $1 and m.target_user_id = u.id and m.removed_at is null)
       order by cp.rank_level desc, cp.followers_n desc, u.id limit $3`, [viewer, ciudad, Math.min(10, Math.max(1, n))])).rows;
   return L.map((x) => persona(x, es));

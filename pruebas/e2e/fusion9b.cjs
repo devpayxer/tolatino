@@ -162,10 +162,11 @@ const CASOS = {
   'early_access.user_id': async (x) => [{ donde: `id = ${(await x.q1(`insert into early_access (user_id, zip, asked_city, lang, is_test) values ($1, '19020', 'CP 19020', 'es', true) returning id`, [x.D])).id}` }],
 };
 
-// Las cifras de la Comunidad según las filas (lo que mantienen follows_comunidad, com_posts_despues y, al cambiar el autor, com_autor_cifras).
+// Las cifras de la Comunidad según las filas (lo que mantienen follows_comunidad, com_posts_despues y, al cambiar el autor, com_autor_cifras). 30 nov
+// (0264) · Un seguimiento terminado por la fusión (ended_at) queda en la tabla y no cuenta.
 const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.following_n, 0) as following_n, coalesce(cp.posts_n, 0) as posts_n, coalesce(cp.answers_best_n, 0) as answers_best_n,
-    (select count(*)::int from follows f where f.target_kind = 'user' and f.target_id = u.id::text) as followers_real,
-    (select count(*)::int from follows f where f.follower_user_id = u.id and f.target_kind = 'user') as following_real,
+    (select count(*)::int from follows f where f.target_kind = 'user' and f.target_id = u.id::text and f.ended_at is null) as followers_real,
+    (select count(*)::int from follows f where f.follower_user_id = u.id and f.target_kind = 'user' and f.ended_at is null) as following_real,
     (select count(*)::int from com_posts p where p.author_user_id = u.id and p.status = 'visible') as posts_real,
     (select count(*)::int from com_posts p join com_comments k on k.id = p.best_comment_id where k.author_user_id = u.id) as answers_best_real
   from users u left join community_profiles cp on cp.user_id = u.id where u.id = $1`;
@@ -258,8 +259,8 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
     const vAntes = await q1(`select (select up_n || '|' || score from com_posts where id = $1) as pv, (select up_n || '|' || score from com_comments where id = $2) as cv, (select up_n from com_posts where id = $3) as px, (select helpful_count from reviews where id = $4) as util`, [x.PV, x.CV, x.PX, x.RH]);
     ok(vAntes.pv === '1|1' && vAntes.cv === '1|1' && vAntes.util === 2 && ptsAntes > 0, `antes: la publicación y el comentario de H con el voto de D (${vAntes.pv}, ${vAntes.cv}), +${ptsAntes} puntos para H por ese voto, la reseña de H con 2 «útil»`);
     const antes = {};
-    for (const u of ['D', 'H', 'X', 'B']) antes[u] = await q1(CIFRAS, [x[u]]);
-    ok(['D', 'H', 'X', 'B'].every((u) => antes[u].followers_n === antes[u].followers_real && antes[u].following_n === antes[u].following_real && antes[u].posts_n === antes[u].posts_real && antes[u].answers_best_n === antes[u].answers_best_real),
+    for (const u of ['D', 'H', 'X', 'B', 'W']) antes[u] = await q1(CIFRAS, [x[u]]);
+    ok(['D', 'H', 'X', 'B', 'W'].every((u) => antes[u].followers_n === antes[u].followers_real && antes[u].following_n === antes[u].following_real && antes[u].posts_n === antes[u].posts_real && antes[u].answers_best_n === antes[u].answers_best_real),
       `antes de fusionar, las cifras de la Comunidad de cada persona son las de sus filas (D sigue a ${antes.D.following_n}, publicó ${antes.D.posts_n}, ${antes.D.answers_best_n} mejores respuestas)`);
     if (parar('1')) throw PARAR;
 
@@ -355,6 +356,13 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
     ok(await sigue(x.H, x.D) && await sigue(x.W, x.D) && await sigue(x.W, x.H) && await sigue(x.B, x.D) && !(await sigue(x.B, x.H)) && await sigue(x.E, x.D) && !(await sigue(x.E, x.H)),
       'quien no pasa sigue a la fusionada, tal cual: la que queda misma (nadie se sigue a sí mismo), W (ya seguía a la que queda), B (hay un bloqueo con la que queda) y E (fusionada)');
     ok(am?.tables['follows.target_id'] === 1 && am?.stayed['follows.target_id'] === 4, `account_merges: 1 seguidor pasó y 4 se quedaron siguiendo a la fusionada (${am?.tables['follows.target_id']} / ${am?.stayed['follows.target_id']})`);
+    // 30 nov (0264) · Lo que contaba a la persona dos veces deja de contar, con su estado (la fila queda: nada se borra): el seguimiento entre las dos
+    // cuentas (D a H y H a D), el de E a D (en cadena: E se fusionó antes en D) y el de W a D (W ya sigue a H: la sigue una vez). El de B a D sigue vivo (B
+    // no sigue a H: es su único seguimiento de esa persona), y el de W y el de X a H también.
+    const estado = async (a, b) => (await q1(`select coalesce(ended_reason, 'vivo') as r from follows where follower_user_id = $1 and target_kind = 'user' and target_id = $2`, [a, b]))?.r ?? 'no está';
+    const est = [await estado(x.D, x.H), await estado(x.H, x.D), await estado(x.E, x.D), await estado(x.W, x.D), await estado(x.B, x.D), await estado(x.W, x.H), await estado(x.X, x.H)];
+    ok(est.join(',') === 'fusion,fusion,fusion,fusion,vivo,vivo,vivo',
+      `el seguimiento entre las cuentas de la persona (D a H, H a D, E a D) y el doble de W (sigue a D y a H) quedan terminados por la fusión; los de B a D, W a H y X a H, vivos (${est.join(',')})`);
     const vDesp = await q1(`select (select up_n || '|' || score from com_posts where id = $1) as pv, (select up_n || '|' || score from com_comments where id = $2) as cv, (select up_n from com_posts where id = $3) as px, (select helpful_count from reviews where id = $4) as util,
         (select string_agg(case when target_kind = 'post' and target_id = $3 then 'X' else 'H' end || ':' || target_kind || ':' || counted, ',' order by target_kind = 'post' and target_id = $3, target_kind) from com_votes where user_id = $5) as votos,
         (select coalesce(sum(delta), 0)::int from points_entries where user_id = $6 and ref_kind = 'com_vote' and ref_id = $7) as pts`, [x.PV, x.CV, x.PX, x.RH, x.D, x.H, `post:${x.PV}:${x.D}`]);
@@ -770,6 +778,166 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
         `el voto quitado y vuelto a poner no cuenta: la que queda quita su voto a lo de su fusionada y la base no la deja votarlo otra vez («${msg5}»; tampoco otra cuenta de la persona: «${msgG}»; votos ${upE})`);
       await q('rollback to savepoint m5');
     }
+    // 30 nov (0264 · LAUNCH 9b «Lo que la fusión todavía no deja de contar», (1)–(4)) · Una persona, una vez. En cadena: E12 se fusionó en D12 y G12 en
+    // H12; después D12 en H12. Lo que cuenta a la persona dos veces deja de contar (un estado: la fila y el voto quedan) y las cifras lo dicen:
+    //   (1) los seguimientos: entre cuentas suyas (D12 y H12 se seguían; G12 seguía a D12), de un tercero a dos cuentas suyas (F12 sigue a D12 y a H12: la
+    //       sigue una vez; F13 seguía a E12 y a D12: terminó en la primera fusión y pasa a H12) y de dos cuentas suyas a lo mismo (D12 y H12 siguen a Y12 y a
+    //       un negocio: lo siguen una vez). La purga sigue cuadrando: borrar una fila terminada no mueve ninguna cifra.
+    //   (2) los votos dobles a lo de un tercero: D12 y H12 votaron la publicación de T12 (cuenta el de la que queda); E12 (antes) y G12 (después, con el
+    //       otro signo) su comentario (cuenta el más viejo); los puntos del que deja de contar se devuelven. El voto de D12 a otra publicación de T12, que H12
+    //       no votó, sigue contando. El «útil» de D12 y H12 a una reseña de T12 cuenta uno.
+    //   (4) la primera recomendación (+50): la de H12 que abrió el voto de D12 se devuelve («fusion»), la de T13 que abrió el voto doble de D12 también, y la
+    //       de T14, que junta 3 votos sin el doble, se queda.
+    //   Y la base: un seguimiento terminado no vuelve; uno que no es doble ni de la persona no termina; uno nuevo no nace terminado; correrlo otra vez no
+    //   cambia nada.
+    {
+      await q('savepoint m12');
+      const C12 = {};
+      for (const n of ['E12', 'D12', 'G12', 'H12', 'F12', 'F13', 'Y12', 'T12', 'T13', 'T14', 'X12', 'X13']) C12[n] = await cuenta(n);
+      const { E12, D12, G12, H12, F12, F13, Y12, T12, T13, T14, X12, X13 } = C12;
+      const NB = x.biz2, NR = [1, 2, 3].map((i) => `f9b-r${i}-${RUN}`);
+      for (const [i, id] of NR.entries()) await q(`insert into businesses (id, city_id, category_id, name) values ($1, 'hzl', 'NEG-FOOD', $2)`, [id, `Recomendado ${i + 1} fusion9b ${RUN}`]);
+      const seguir = (a, k, t) => q(`insert into follows (follower_user_id, target_kind, target_id) values ($1, $2, $3)`, [a, k, t]);
+      // (1) Antes de las dos primeras fusiones: H12 sigue a D12 (G12 también: se queda en G12 al fusionarla), F13 a E12 y a D12.
+      for (const [a, t] of [[H12, D12], [G12, D12], [F13, E12], [F13, D12]]) await seguir(a, 'user', t);
+      const NB0 = (await q1(`select count(*)::int as n from follows where target_kind = 'business' and target_id = $1 and ended_at is null`, [NB])).n;
+      // (2) Lo de T12, votado por cuentas de las dos personas antes de juntarlas (las horas, a mano: en una transacción now() es la misma).
+      const PT12 = await x.post(T12), PT13 = await x.post(T12), CT12 = await x.coment(x.PX, T12);
+      const votar12 = async (k, t, u, v, hace) => {
+        await q(`insert into com_votes (target_kind, target_id, user_id, v, created_at) values ($1, $2, $3, $4, now() - make_interval(mins => $5))`, [k, t, u, v, hace]);
+        if (v === 1) await q(`select pts_sumar($1::uuid, $2, 'com_vote', $3, $4, $5, null)`, [T12, k === 'post' ? 'voto_post' : 'voto_comentario', `${k}:${t}:${u}`, k === 'post' ? 'com_post' : 'com_comment', String(t)]);
+      };
+      await votar12('post', PT12, D12, 1, 30); await votar12('post', PT12, H12, 1, 20); await votar12('comment', CT12, E12, 1, 30); await votar12('comment', CT12, G12, -1, 20);
+      await votar12('post', PT13, D12, 1, 30);
+      const RT12 = (await q1(`insert into reviews (business_id, city_id, user_id, src, stars, body, lang) values ($1, 'hzl', $2, 'vis', 4, $3, 'es') returning id`, [x.biz4, T12, `Muy buena atención y buen precio ${RUN}`])).id;
+      await q(`insert into review_helpful (review_id, user_id) values ($1, $2), ($1, $3), ($1, $4)`, [RT12, D12, H12, X12]);
+      await q(`update reviews set helpful_count = reviews_utiles(id) where id = $1`, [RT12]);
+      // (4) Tres primeras recomendaciones, cada una con sus votos y su +50 (como primeraRecomendacion).
+      const rec = async (autor, negocio, votantes) => {
+        const p = await x.post(autor, { kind: 'recomendacion', business: negocio });
+        for (const u of votantes) await q(`insert into com_votes (target_kind, target_id, user_id, v) values ('post', $1, $2, 1)`, [p, u]);
+        const n = (await q1(`select pts_sumar($1::uuid, 'primera_rec', 'primera_rec', $2, 'com_post', $3, 'rec') as n`, [autor, `hzl:${negocio}`, String(p)])).n;
+        return { p, n };
+      };
+      const RA = await rec(H12, NR[0], [D12, X12, X13]), RB = await rec(T13, NR[1], [D12, H12, X12]), RC = await rec(T14, NR[2], [D12, H12, X12, X13]);
+      const rE12 = await F.fusionar(c, { desde: E12, hacia: D12, pidio: x.X, aprobo: x.B, motivo: `Prueba fusion9b E12 ${RUN}`, cambio: null });
+      const rG12 = await F.fusionar(c, { desde: G12, hacia: H12, pidio: x.X, aprobo: x.B, motivo: `Prueba fusion9b G12 ${RUN}`, cambio: null });
+      // Después de las dos primeras y antes de juntar las dos personas: D12 y H12 se siguen; F12 sigue a las dos; D12 y H12 siguen a Y12 y al negocio.
+      for (const [a, k, t] of [[D12, 'user', H12], [F12, 'user', D12], [F12, 'user', H12], [D12, 'user', Y12], [H12, 'user', Y12], [D12, 'business', NB], [H12, 'business', NB]]) await seguir(a, k, t);
+      const est12 = async () => Object.fromEntries((await q(`select follower_user_id::text || '>' || target_id as k, coalesce(ended_reason, 'vivo') as r from follows
+          where follower_user_id = any ($1::uuid[]) or (target_kind = 'user' and target_id = any ($1::text[]))`, [[E12, D12, G12, H12]])).rows.map((r) => [r.k, r.r]));
+      const e0 = await est12();
+      ok(rE12.ok && rG12.ok && e0[`${F13}>${E12}`] === 'fusion' && e0[`${F13}>${D12}`] === 'vivo' && e0[`${G12}>${D12}`] === 'fusion' && e0[`${H12}>${D12}`] === 'vivo',
+        `en cadena (0264), cada fusión ya deja de contar lo doble: F13 seguía a E12 y a D12 y sigue a una (${e0[`${F13}>${E12}`]} / ${e0[`${F13}>${D12}`]}); G12 y H12 seguían a D12 (otra persona todavía) y la siguen una vez, desde H12 (${e0[`${G12}>${D12}`]} / ${e0[`${H12}>${D12}`]})`);
+      const filas0 = (await q1(`select count(*)::int as n from follows where follower_user_id = any ($1::uuid[]) or (target_kind = 'user' and target_id = any ($1::text[]))`, [[E12, D12, G12, H12]])).n;
+      const antes12 = {};
+      for (const [n, u] of Object.entries({ F12, Y12, F13 })) antes12[n] = await q1(CIFRAS, [u]);
+      const r12 = await F.fusionar(c, { desde: D12, hacia: H12, pidio: x.X, aprobo: x.B, motivo: `Prueba fusion9b D12 ${RUN}`, cambio: null });
+      const e1 = await est12();
+      const filas1 = (await q1(`select count(*)::int as n from follows where follower_user_id = any ($1::uuid[]) or (target_kind = 'user' and target_id = any ($1::text[]))`, [[E12, D12, G12, H12]])).n;
+      const es = (a, t) => e1[`${a}>${t}`] ?? 'no está';
+      const dentro12 = [es(D12, H12), es(H12, D12), es(G12, D12), es(F13, E12)], terc12 = [es(F12, D12), es(F12, H12), es(F13, H12)], desde12 = [es(D12, Y12), es(H12, Y12), es(D12, NB), es(H12, NB)];
+      ok(r12.ok && dentro12.every((r) => r === 'fusion') && filas1 === filas0,
+        `(1) el seguimiento entre cuentas de la persona deja de contar: D12 a H12, H12 a D12, G12 a D12 (en cadena) y F13 a E12; ninguna fila se borra (${dentro12.join(',')}; filas ${filas0} → ${filas1})`);
+      ok(terc12.join(',') === 'fusion,vivo,vivo' && desde12.join(',') === 'fusion,vivo,fusion,vivo',
+        `(1) un tercero que seguía a dos cuentas de la persona la sigue una vez (F12: a H12, la que queda), y lo que la persona seguía desde dos cuentas lo sigue una vez desde la que queda (Y12 y el negocio): ${terc12.join(',')} / ${desde12.join(',')}`);
+      const c12 = {};
+      for (const [n, u] of Object.entries({ H12, D12, E12, G12, F12, F13, Y12 })) c12[n] = await q1(CIFRAS, [u]);
+      const NB1 = (await q1(`select count(*)::int as n from follows where target_kind = 'business' and target_id = $1 and ended_at is null`, [NB])).n;
+      ok(Object.values(c12).every((z) => z.followers_n === z.followers_real && z.following_n === z.following_real)
+        && c12.F12.following_n === antes12.F12.following_n - 1 && c12.Y12.followers_n === antes12.Y12.followers_n - 1 && c12.H12.followers_n === 2 && c12.H12.following_n === 1 && c12.D12.following_n === 0
+        && c12.F13.following_n === 1 && NB1 === NB0 + 1,
+        `(1) las cifras cuentan a la persona una vez: F12 sigue a ${antes12.F12.following_n} → ${c12.F12.following_n}, Y12 tiene ${antes12.Y12.followers_n} → ${c12.Y12.followers_n} seguidores, H12 ${c12.H12.followers_n} seguidores (F12 y F13) y sigue a ${c12.H12.following_n} (Y12), el negocio ${NB0} → ${NB1} (uno más, no dos); cada cifra es la de sus filas vivas`);
+      // La purga borra las filas de la persona: una terminada no mueve ninguna cifra.
+      await q(`delete from follows where follower_user_id = $1 and target_kind = 'user' and target_id = $2`, [F12, D12]);
+      const p12 = [await q1(CIFRAS, [F12]), await q1(CIFRAS, [D12])];
+      ok(p12[0].following_n === c12.F12.following_n && p12[1].followers_n === c12.D12.followers_n && p12.every((z) => z.following_n === z.following_real && z.followers_n === z.followers_real),
+        `(1) la purga sigue cuadrando: borrar un seguimiento terminado no resta (F12 sigue a ${p12[0].following_n}, D12 con ${p12[1].followers_n} seguidores)`);
+      // (2) Los votos.
+      const v12 = await q1(`select (select json_object_agg(target_kind || ':' || user_id, counted) from com_votes where (target_kind, target_id) in (('post', $1), ('comment', $2))) as c,
+          (select up_n || '/' || down_n from com_posts where id = $1) as pt, (select up_n || '/' || down_n from com_comments where id = $2) as ct, (select up_n from com_posts where id = $3) as pt13,
+          (select helpful_count from reviews where id = $4) as util, (select count(*)::int from review_helpful where review_id = $4) as marcas`, [PT12, CT12, PT13, RT12]);
+      const vc = (k, u) => v12.c[`${k}:${u}`];
+      ok(vc('post', H12) === true && vc('post', D12) === false && vc('comment', E12) === true && vc('comment', G12) === false && v12.pt === '1/0' && v12.ct === '1/0',
+        `(2) la misma persona votó dos veces lo de un tercero: cuenta uno, el de la que queda (publicación ${v12.pt}) o, si no votó, el más viejo (comentario ${v12.ct}; el de G12, con el otro signo, deja de contar); los votos quedan (${JSON.stringify(v12.c)})`);
+      const neto12 = async (u, ref) => (await q1(`select coalesce(sum(delta), 0)::int as n from points_entries where user_id = $1 and ref_kind = 'com_vote' and ref_id = $2`, [u, ref])).n;
+      const pts12 = [await neto12(T12, `post:${PT12}:${D12}`), await neto12(T12, `post:${PT12}:${H12}`), await neto12(T12, `comment:${CT12}:${E12}`), await neto12(T12, `post:${PT13}:${D12}`)];
+      ok(pts12[0] === 0 && pts12[1] > 0 && pts12[2] > 0 && pts12[3] > 0 && v12.pt13 === 1,
+        `(2) los puntos que dio el voto que deja de contar se devuelven; los del que cuenta quedan, y el voto de D12 a lo que H12 no votó sigue contando (netos ${pts12.join('/')}; ${v12.pt13} voto)`);
+      ok(v12.util === 2 && v12.marcas === 3, `(2) el «útil» de D12 y H12 a la reseña de un tercero cuenta uno (${v12.util}, con el de X12; las ${v12.marcas} marcas quedan)`);
+      // (4) La primera recomendación.
+      const pr12 = async (u, negocio) => q1(`select coalesce(sum(delta), 0)::int as n, (array_agg(motive || ':' || coalesce(reason, '') order by id desc))[1] as ult from points_entries where user_id = $1 and rule_key = 'primera_rec' and ref_id = $2`, [u, `hzl:${negocio}`]);
+      const [qa, qb, qcc] = [await pr12(H12, NR[0]), await pr12(T13, NR[1]), await pr12(T14, NR[2])];
+      ok(RA.n === 50 && RB.n === 50 && RC.n === 50 && qa.n === 0 && qa.ult === 'reverso:fusion' && qb.n === 0 && qb.ult === 'reverso:fusion' && qcc.n === 50 && r12.ok && r12.puntos <= -50,
+        `(4) la primera recomendación que abrió un voto de la misma persona se devuelve con su asiento inverso: la de H12 con el voto de D12 (${qa.n}, ${qa.ult}) y la de T13 con el voto doble (${qb.n}, ${qb.ult}); la de T14 junta 3 sin el doble y se queda (${qcc.n}); fusionar lo cuenta en sus puntos (${r12.ok ? r12.puntos : '-'})`);
+      // Otra vez: no cambia nada (lo que ya no contaba no se vuelve a tocar).
+      const firma12 = async () => JSON.stringify(await q1(`select (select count(*) from follows where ended_at is not null) as f, (select count(*) from com_votes where not counted) as v, (select count(*) from points_entries) as p,
+          (select sum(helpful_count) from reviews where id = $1) as u`, [RT12]));
+      const f0 = await firma12();
+      await q(`select persona_una_vez($1::uuid)`, [H12]);
+      const f1 = await firma12();
+      ok(f0 === f1, `persona_una_vez es idempotente: otra vez no cambia nada (${f1})`);
+      // La base: un seguimiento terminado no vuelve; uno que no es doble ni de la persona no termina; uno nuevo no nace terminado; el único voto de la
+      // persona no deja de contar por un update.
+      const rech12 = async (sql, v) => { await q('savepoint r12'); try { await q(sql, v); await q('rollback to savepoint r12'); return 'pasó'; } catch (e) { await q('rollback to savepoint r12'); return e.message; } };
+      const b12 = [await rech12(`update follows set ended_at = null, ended_reason = null where follower_user_id = $1 and target_kind = 'user' and target_id = $2`, [D12, H12]),
+        await rech12(`update follows set ended_at = now(), ended_reason = 'fusion' where follower_user_id = $1 and target_kind = 'user' and target_id = $2`, [F12, H12]),
+        await rech12(`insert into follows (follower_user_id, target_kind, target_id, ended_at, ended_reason) values ($1, 'user', $2, now(), 'fusion')`, [X12, T12])];
+      await q(`update com_votes set counted = false where target_kind = 'post' and target_id = $1 and user_id = $2`, [PT13, D12]);
+      const sigueVoto = (await q1(`select counted from com_votes where target_kind = 'post' and target_id = $1 and user_id = $2`, [PT13, D12])).counted;
+      ok(b12[0] === 'un seguimiento terminado no vuelve ni cambia' && b12[1] === 'un seguimiento solo termina si es de la misma persona o si la persona lo cuenta dos veces (fusión de cuentas)'
+        && b12[2] === 'un seguimiento nace vivo' && sigueVoto === true,
+        `la base: un seguimiento terminado no vuelve («${b12[0]}»), el único de una persona no termina («${b12[1]}»), uno nuevo no nace terminado («${b12[2]}»), y el único voto de la persona no deja de contar (${sigueVoto})`);
+      await q('rollback to savepoint m12');
+    }
+    // 30 nov (0264, revisión de Fable M1) · Oculto, fusionado y vuelto a ver: lo que dejó de valer mientras no se veía no vuelve. T20 recomienda un negocio con
+    // los votos de D20, H20 y X20 (+3 cada uno, y su +50); se oculta por las reglas (todo se resta); D20 se fusiona en H20 (su voto es doble: deja de contar, y su
+    // reverso no se hace porque ya estaba restado) y se levanta: vuelven los +3 de H20 y de X20; los de D20 no (su voto ya no cuenta) ni el +50 (2 votos).
+    {
+      await q('savepoint m20');
+      const C20 = {};
+      for (const n of ['D20', 'H20', 'T20', 'X20']) C20[n] = await cuenta(n);
+      const { D20, H20, T20, X20 } = C20, N20 = `f9b-r20-${RUN}`;
+      await q(`insert into businesses (id, city_id, category_id, name) values ($1, 'hzl', 'NEG-FOOD', $2)`, [N20, `Recomendado 20 fusion9b ${RUN}`]);
+      const P20 = await x.post(T20, { kind: 'recomendacion', business: N20 });
+      for (const u of [D20, H20, X20]) {
+        await q(`insert into com_votes (target_kind, target_id, user_id, v) values ('post', $1, $2, 1)`, [P20, u]);
+        await q(`select pts_sumar($1::uuid, 'yo_tambien', 'com_vote', $2, 'com_post', $3, 'rec')`, [T20, `post:${P20}:${u}`, String(P20)]);
+      }
+      const dado20 = (await q1(`select pts_sumar($1::uuid, 'primera_rec', 'primera_rec', $2, 'com_post', $3, 'rec') as n`, [T20, `hzl:${N20}`, String(P20)])).n;
+      await q(`update com_posts set status = 'hidden', hidden_by = 'auto', hidden_reason = 'Prueba fusion9b M1', hidden_at = now() where id = $1`, [P20]);
+      const neto20 = async (rk, rid) => (await q1(`select coalesce(sum(delta), 0)::int as n from points_entries where user_id = $1 and ref_kind = $2 and ref_id = $3`, [T20, rk, rid])).n;
+      const oculto20 = [await neto20('com_vote', `post:${P20}:${H20}`), await neto20('primera_rec', `hzl:${N20}`)];
+      const r20 = await F.fusionar(c, { desde: D20, hacia: H20, pidio: x.X, aprobo: x.B, motivo: `Prueba fusion9b D20 ${RUN}`, cambio: null });
+      await q(`update com_posts set status = 'visible' where id = $1`, [P20]);
+      const n20 = [await neto20('com_vote', `post:${P20}:${D20}`), await neto20('com_vote', `post:${P20}:${H20}`), await neto20('com_vote', `post:${P20}:${X20}`), await neto20('primera_rec', `hzl:${N20}`)];
+      ok(dado20 === 50 && oculto20.join('/') === '0/0' && r20.ok && n20.join('/') === '0/3/3/0',
+        `(M1) al volver a verse, lo que dejó de valer mientras no se veía no vuelve: los +3 de H20 y de X20 sí; los del voto doble de D20, que la fusión dejó sin contar, no; ni el +50, que ya no junta 3 votos (${n20.join('/')})`);
+      await q('rollback to savepoint m20');
+    }
+    // 30 nov (0264, revisión de Fable R1) · La +50 ganada limpia vuelve: T25 la gana con los votos de A25, B25 y C25; Z25 votó desde el teléfono de A25 (callado:
+    // otra persona); C25 quita su voto; se oculta y se levanta: con 2 que cuentan, vuelve (lo que falta no es un voto de la misma persona), como hacía la 0102.
+    {
+      await q('savepoint m25');
+      const C25 = {};
+      for (const n of ['A25', 'B25', 'C25', 'Z25', 'T25']) C25[n] = await cuenta(n);
+      const { A25, B25, C25: C25c, Z25, T25 } = C25, N25 = `f9b-r25-${RUN}`, DEV25 = crypto.randomUUID();
+      await q(`insert into businesses (id, city_id, category_id, name) values ($1, 'hzl', 'NEG-FOOD', $2)`, [N25, `Recomendado 25 fusion9b ${RUN}`]);
+      const P25 = await x.post(T25, { kind: 'recomendacion', business: N25 });
+      await q(`insert into com_votes (target_kind, target_id, user_id, v, device) values ('post', $1, $2, 1, $3)`, [P25, A25, DEV25]);
+      await q(`insert into com_votes (target_kind, target_id, user_id, v) values ('post', $1, $2, 1), ('post', $1, $3, 1)`, [P25, B25, C25c]);
+      await q(`insert into com_votes (target_kind, target_id, user_id, v, device) values ('post', $1, $2, 1, $3)`, [P25, Z25, DEV25]);
+      const dado25 = (await q1(`select pts_sumar($1::uuid, 'primera_rec', 'primera_rec', $2, 'com_post', $3, 'rec') as n`, [T25, `hzl:${N25}`, String(P25)])).n;
+      await q(`delete from com_votes where target_kind = 'post' and target_id = $1 and user_id = $2`, [P25, C25c]);
+      await q(`update com_posts set status = 'hidden', hidden_by = 'auto', hidden_reason = 'Prueba fusion9b R1', hidden_at = now() where id = $1`, [P25]);
+      const oc25 = (await q1(`select coalesce(sum(delta), 0)::int as n from points_entries where user_id = $1 and rule_key = 'primera_rec' and ref_id = $2`, [T25, `hzl:${N25}`])).n;
+      await q(`update com_posts set status = 'visible' where id = $1`, [P25]);
+      const v25 = await q1(`select (select coalesce(sum(delta), 0)::int from points_entries where user_id = $1 and rule_key = 'primera_rec' and ref_id = $2) as n,
+          (select count(*)::int from com_votes where target_kind = 'post' and target_id = $3 and counted) as cuentan, (select counted from com_votes where target_kind = 'post' and target_id = $3 and user_id = $4) as z`, [T25, `hzl:${N25}`, P25, Z25]);
+      ok(dado25 === 50 && oc25 === 0 && v25.cuentan === 2 && v25.z === false && v25.n === 50,
+        `(R1) la +50 ganada limpia vuelve al levantarse aunque le falte un voto que alguien quitó (cuentan ${v25.cuentan}; el callado por otra persona de su teléfono no es «de la misma persona»): ${oc25} → ${v25.n}`);
+      await q('rollback to savepoint m25');
+    }
     // 29 nov (0254, M5 · la ventana del despliegue) · La app anterior purga una cuenta sin purgar sus fusionadas y le pone su marca: la base las señala en
     // la misma transacción (users_purgada_fusionadas → root_purged_at) y el barrido de la purga (purgarVencidas real, con purgarFusionadasSueltas) las
     // encuentra por su índice y las purga como la purga normal (cada una con su corrida completa y su marca; sus fotos fuera del almacén después del
@@ -845,14 +1013,17 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
 
     // ── 3 · Las cifras ──
     console.log('3 · Las cifras de cada persona después');
-    for (const u of ['D', 'H', 'X', 'B']) {
+    for (const u of ['D', 'H', 'X', 'B', 'W']) {
       const z = await q1(CIFRAS, [x[u]]);
       ok(z.followers_n === z.followers_real && z.following_n === z.following_real && z.posts_n === z.posts_real && z.answers_best_n === z.answers_best_real,
         `${u}: seguidores ${z.followers_n}/${z.followers_real}, sigue ${z.following_n}/${z.following_real}, publicaciones ${z.posts_n}/${z.posts_real}, mejores respuestas ${z.answers_best_n}/${z.answers_best_real} (cifra/filas)`);
     }
     const dH = await q1(CIFRAS, [x.H]), dD = await q1(CIFRAS, [x.D]);
-    ok(antes.D.following_n === 3 && antes.H.following_n === 2 && dD.following_n === 2 && dH.following_n === 2 && dH.followers_n === antes.H.followers_n + 1 && antes.D.followers_n === 5 && dD.followers_n === 4,
-      `a quien D seguía (una persona) pasa a H y el seguimiento de H a Z se cae con el bloqueo copiado: H sigue a 2 (a esa persona y a D, que se quedó); D sigue a 2 (a H y a alguien con un bloqueo con H: se quedaron); H gana el seguidor de D que pasó (el de la fusionada sigue contando) y nunca se sigue a sí misma; D pasa de 5 seguidores a 4`);
+    // 30 nov (0264) · Los seguimientos entre cuentas de la persona ya no cuentan (antes: «el de la fusionada sigue contando»), ni el doble de W.
+    const dW = await q1(CIFRAS, [x.W]);
+    ok(antes.D.following_n === 3 && antes.H.following_n === 2 && dD.following_n === 1 && dH.following_n === 1 && dH.followers_n === antes.H.followers_n && antes.D.followers_n === 4 && dD.followers_n === 1
+      && antes.W.following_n === 2 && dW.following_n === 1,
+      `a quien D seguía (una persona) pasa a H y el seguimiento de H a Z se cae con el bloqueo copiado: H sigue a 1 (a esa persona; el de H a D terminó); D sigue a 1 (a alguien con un bloqueo con H; el de D a H terminó); H gana el seguidor de D que pasó y deja de contar el de D (${antes.H.followers_n} → ${dH.followers_n}); D pasa de 4 seguidores (el de E ya terminó en la primera fusión) a 1 (B); W, que seguía a las dos, sigue a 1 (${antes.W.following_n} → ${dW.following_n})`);
     ok(dH.posts_n === antes.H.posts_n + 2 && dD.posts_n === antes.D.posts_n - 2 && dH.answers_best_n === antes.H.answers_best_n + 1, 'las publicaciones visibles y la mejor respuesta que pasaron cuentan para H y dejan de contar para D');
     const st = {};
     for (const u of ['D', 'H']) st[u] = await q1(`select pedidos, citas, reportes from user_stats_cache where user_id = $1`, [x[u]]);
@@ -1018,6 +1189,118 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
       const fin10 = [await pts10(H10, RFD), await pts10(D10, RFD)];
       ok(otra10[0].ok && otra10[0].miVoto === 1 && otra10[1].ok && otra10[1].miVoto === 0 && fin10[0] === '0/2' && fin10[1] === '0/2',
         `los puntos del tercero se revierten una sola vez: X10 vuelve a votar (recibe H10) y lo quita (se revierte en H10; lo de D10 no se toca otra vez): H10 ${fin10[0]}, D10 ${fin10[1]}`);
+      // 30 nov (0264 · LAUNCH 9b «Lo que la fusión todavía no deja de contar», (2) y (4)) · Después de fusionar, con votar real (com_votar y puntosDelVoto).
+      // D16 votó la publicación de T16 (cuenta: H16 no la votó) y fue uno de los 3 votos de la primera recomendación de H16 (+50); D16 se fusiona en H16 (la
+      // primera recomendación se devuelve: «fusion»). (2) H16 vota la publicación de T16: cuenta el suyo y el de D16 deja de contar, con sus puntos devueltos
+      // (uno por persona, el que ella puede cambiar o quitar); lo quita y la persona ya no tiene voto ahí. (4) X18 vota la recomendación de H16: vuelve a juntar
+      // 3 votos que cuentan y la primera recomendación vuelve a darse (encadenada a su reverso). La de T17, devuelta por otra cosa (un voto quitado), no.
+      {
+        const C16 = {};
+        for (const n of ['D16', 'H16', 'T16', 'T17', 'X16', 'X17', 'X18']) C16[n] = await cuenta(n);
+        const { D16, H16, T16, T17, X16, X17, X18 } = C16;
+        const NR16 = `f9b-r16-${RUN}`, NR17 = `f9b-r17-${RUN}`;
+        for (const id of [NR16, NR17]) await q(`insert into businesses (id, city_id, category_id, name) values ($1, 'hzl', 'NEG-FOOD', $2)`, [id, `Recomendado fusion9b ${id}`]);
+        const PT16 = await x.post(T16), PR16 = await x.post(H16, { kind: 'recomendacion', business: NR16 }), PR17 = await x.post(T17, { kind: 'recomendacion', business: NR17 });
+        await q(`insert into com_votes (target_kind, target_id, user_id, v) values ('post', $1, $2, 1), ('post', $3, $2, 1), ('post', $3, $4, 1), ('post', $3, $5, 1)`, [PT16, D16, PR16, X16, X17]);
+        await q(`select pts_sumar($1::uuid, 'voto_post', 'com_vote', $2, 'com_post', $3, null)`, [T16, `post:${PT16}:${D16}`, String(PT16)]);
+        await q(`select pts_sumar($1::uuid, 'primera_rec', 'primera_rec', $2, 'com_post', $3, 'rec')`, [H16, `hzl:${NR16}`, String(PR16)]);
+        // La de T17: dada y devuelta por otra cosa (no la fusión).
+        await q(`select pts_sumar($1::uuid, 'primera_rec', 'primera_rec', $2, 'com_post', $3, 'rec'), pts_revertir($1::uuid, 'primera_rec', $2, 'voto')`, [T17, `hzl:${NR17}`, String(PR17)]);
+        const r16 = await F.fusionar(c, { desde: D16, hacia: H16, pidio: x.X, aprobo: x.B, motivo: `Prueba fusion9b D16 ${RUN}`, cambio: null });
+        const pv16 = async () => q1(`select (select up_n from com_posts where id = $1) as up, (select json_object_agg(case user_id when $2::uuid then 'D16' when $3::uuid then 'H16' else 'otra' end, counted) from com_votes where target_kind = 'post' and target_id = $1) as c,
+            (select coalesce(sum(delta), 0)::int from points_entries where user_id = $4 and ref_kind = 'com_vote' and ref_id = 'post:' || $1 || ':' || $2) as pd,
+            (select coalesce(sum(delta), 0)::int from points_entries where user_id = $4 and ref_kind = 'com_vote' and ref_id = 'post:' || $1 || ':' || $3) as ph`, [PT16, D16, H16, T16]);
+        const a16 = await pv16();
+        const vo16 = await HI.votar(H16, 'post', String(PT16), 1, null).catch(lanzo);
+        const b16 = await pv16();
+        const qu16 = await HI.votar(H16, 'post', String(PT16), 1, null).catch(lanzo);
+        const c16 = await pv16();
+        ok(r16.ok && a16.up === 1 && a16.c.D16 === true && a16.pd > 0 && vo16.ok && vo16.miVoto === 1 && b16.up === 1 && b16.c.D16 === false && b16.c.H16 === true && b16.pd === 0 && b16.ph > 0
+          && qu16.ok && qu16.miVoto === 0 && c16.up === 0 && c16.c.D16 === false && c16.ph === 0,
+          `(2) después de fusionar, la que queda vota lo que su fusionada ya votó: cuenta el suyo y el de la fusionada deja de contar con sus puntos devueltos (votos ${a16.up} → ${b16.up}; puntos de D16 ${a16.pd} → ${b16.pd}, de H16 ${b16.ph}); lo quita y la persona ya no tiene voto ahí (${c16.up})`);
+        const pr16 = async (u, negocio) => q1(`select coalesce(sum(delta), 0)::int as n, (array_agg(motive || ':' || coalesce(reason, '') || ':' || (reverses_id is not null) order by id desc))[1] as ult from points_entries where user_id = $1 and rule_key = 'primera_rec' and ref_id = $2`, [u, `hzl:${negocio}`]);
+        const d16 = await pr16(H16, NR16);
+        const vx16 = await HI.votar(X18, 'post', String(PR16), 1, null).catch(lanzo);
+        const e16 = await pr16(H16, NR16);
+        const vx17 = [await HI.votar(X16, 'post', String(PR17), 1, null).catch(lanzo), await HI.votar(X17, 'post', String(PR17), 1, null).catch(lanzo), await HI.votar(X18, 'post', String(PR17), 1, null).catch(lanzo)];
+        const f17 = await pr16(T17, NR17);
+        ok(d16.n === 0 && d16.ult === 'reverso:fusion:true' && vx16.ok && e16.n > 0 && e16.ult === 'regla::true' && vx17.every((r) => r.ok) && f17.n === 0 && f17.ult === 'reverso:voto:true',
+          `(4) la primera recomendación devuelta por la fusión vuelve a darse cuando junta 3 votos que sí cuentan, encadenada a su reverso (${d16.n}, ${d16.ult} → ${e16.n}, ${e16.ult}); la devuelta por otra cosa no (${f17.n}, ${f17.ult})`);
+      }
+      // 30 nov (0264, revisión de Fable M2) · El mismo teléfono. D21 votó dos publicaciones de T21 (cuentan) y H21 las votó desde ese teléfono (no cuentan: la regla
+      // del dispositivo); al juntarlas sigue contando el de D21. Si H21 cambia su voto, cuenta el suyo y el de D21 deja de contar con sus puntos devueltos; si lo
+      // quita (la otra), la persona ya no tiene voto ahí.
+      {
+        const C21 = {};
+        for (const n of ['D21', 'H21', 'T21']) C21[n] = await cuenta(n);
+        const { D21, H21, T21 } = C21, DEV = crypto.randomUUID();
+        const PA = await x.post(T21), PB = await x.post(T21);
+        const va21 = [await HI.votar(D21, 'post', String(PA), 1, DEV).catch(lanzo), await HI.votar(H21, 'post', String(PA), 1, DEV).catch(lanzo),
+          await HI.votar(D21, 'post', String(PB), 1, DEV).catch(lanzo), await HI.votar(H21, 'post', String(PB), 1, DEV).catch(lanzo)];
+        const de21 = async (p) => q1(`select (select up_n || '/' || down_n from com_posts where id = $1) as cifra,
+            (select json_object_agg(case user_id when $2::uuid then 'D' else 'H' end, counted) from com_votes where target_kind = 'post' and target_id = $1) as c,
+            (select coalesce(sum(delta), 0)::int from points_entries where user_id = $4 and ref_kind = 'com_vote' and ref_id = 'post:' || $1 || ':' || $2) as pd,
+            (select coalesce(sum(delta), 0)::int from points_entries where user_id = $4 and ref_kind = 'com_vote' and ref_id = 'post:' || $1 || ':' || $3) as ph`, [PA, D21, H21, T21]);
+        const deB = async () => q1(`select (select up_n || '/' || down_n from com_posts where id = $1) as cifra,
+            (select json_object_agg(case user_id when $2::uuid then 'D' else 'H' end, counted) from com_votes where target_kind = 'post' and target_id = $1) as c,
+            (select coalesce(sum(delta), 0)::int from points_entries where user_id = $3 and ref_kind = 'com_vote' and ref_id = 'post:' || $1 || ':' || $2) as pd`, [PB, D21, T21]);
+        const r21 = await F.fusionar(c, { desde: D21, hacia: H21, pidio: x.X, aprobo: x.B, motivo: `Prueba fusion9b D21 ${RUN}`, cambio: null });
+        const a21 = await de21(PA);
+        const cambia = await HI.votar(H21, 'post', String(PA), -1, DEV).catch(lanzo);
+        const b21 = await de21(PA);
+        const quita = await HI.votar(H21, 'post', String(PB), 1, DEV).catch(lanzo);
+        const c21 = await deB();
+        ok(va21.every((r) => r.ok) && r21.ok && a21.cifra === '1/0' && a21.c.D === true && a21.c.H === false && a21.pd > 0
+          && cambia.ok && cambia.miVoto === -1 && b21.cifra === '0/1' && b21.c.D === false && b21.c.H === true && b21.pd === 0 && b21.ph === 0
+          && quita.ok && quita.miVoto === 0 && c21.cifra === '0/0' && c21.c.D === false && !('H' in c21.c) && c21.pd === 0,
+          `(M2) el mismo teléfono: tras juntarlas cuenta el voto de D21 (${a21.cifra}); H21 cambia el suyo y pasa a contar el suyo (${b21.cifra}; el de D21 sin contar y sus puntos devueltos: ${b21.pd}); H21 quita el otro y la persona ya no tiene voto ahí (${c21.cifra})`);
+        // Y un voto callado por OTRA persona del mismo teléfono sigue callado: ni cambiándolo ni con un update (la base solo lo deja contar si hoy contaría al votar).
+        const [W21, Z21] = [await cuenta('W21'), await cuenta('Z21')], PC = await x.post(T21);
+        await HI.votar(W21, 'post', String(PC), 1, DEV).catch(lanzo);
+        const zc = await HI.votar(Z21, 'post', String(PC), 1, DEV).catch(lanzo), zv = await HI.votar(Z21, 'post', String(PC), -1, DEV).catch(lanzo);
+        await q(`update com_votes set counted = true where target_kind = 'post' and target_id = $1 and user_id = $2`, [PC, Z21]);
+        const z21 = await q1(`select (select counted from com_votes where target_kind = 'post' and target_id = $1 and user_id = $2) as z, (select up_n || '/' || down_n from com_posts where id = $1) as cifra`, [PC, Z21]);
+        ok(zc.ok && zv.ok && z21.z === false && z21.cifra === '1/0',
+          `(M2) un voto callado por otra persona del mismo teléfono sigue callado al cambiarlo y con un update (${z21.z}; ${z21.cifra})`);
+        // Revisión de Fable (R2) · D22 votó desde su teléfono (cuenta); Z22, otra persona, votó desde el teléfono de H22, y H22 después (callado por Z22). Juntas
+        // D22 y H22, H22 cambia el signo: el suyo no puede contar (lo calla Z22), así que el de D22 sigue contando: la persona no se queda sin voto contado.
+        const C22 = {};
+        for (const n of ['D22', 'H22', 'Z22']) C22[n] = await cuenta(n);
+        const { D22, H22, Z22 } = C22, DEVD = crypto.randomUUID(), DEVH = crypto.randomUUID(), P22 = await x.post(T21);
+        const va22 = [await HI.votar(D22, 'post', String(P22), 1, DEVD).catch(lanzo), await HI.votar(Z22, 'post', String(P22), 1, DEVH).catch(lanzo), await HI.votar(H22, 'post', String(P22), 1, DEVH).catch(lanzo)];
+        const r22 = await F.fusionar(c, { desde: D22, hacia: H22, pidio: x.X, aprobo: x.B, motivo: `Prueba fusion9b D22 ${RUN}`, cambio: null });
+        const ca22 = await HI.votar(H22, 'post', String(P22), -1, DEVH).catch(lanzo);
+        const e22 = await q1(`select (select up_n || '/' || down_n from com_posts where id = $1) as cifra,
+            (select json_object_agg(case user_id when $2::uuid then 'D' when $3::uuid then 'H' else 'Z' end, counted) from com_votes where target_kind = 'post' and target_id = $1) as c,
+            (select coalesce(sum(delta), 0)::int from points_entries where user_id = $4 and ref_kind = 'com_vote' and ref_id = 'post:' || $1 || ':' || $2) as pd`, [P22, D22, H22, T21]);
+        ok(va22.every((r) => r.ok) && r22.ok && ca22.ok && ca22.miVoto === -1 && e22.cifra === '2/0' && e22.c.D === true && e22.c.H === false && e22.c.Z === true && e22.pd > 0,
+          `(R2) al cambiar de signo, si su voto no puede contar (lo calla otra persona de su teléfono), el de su otra cuenta sigue contando con sus puntos: la persona no se queda sin voto (${e22.cifra}; ${JSON.stringify(e22.c)})`);
+      }
+      // 30 nov (0264, revisión de Fable M3) · La cadena de la primera recomendación en la fusionada. D24 recomienda (N24) con los votos de F24, F24b y X24a (+50 en
+      // D24); D24 se fusiona en H24 (la recomendación pasa a H24; el asiento se queda en D24); F24b se fusiona en F24 (su voto doble deja de contar: el +50 se
+      // devuelve en D24). X24b vota: vuelve a juntar 3 votos que cuentan y el +50 vuelve a darse en D24, la cuenta que tiene la cadena (no en H24).
+      {
+        const C24 = {};
+        for (const n of ['D24', 'H24', 'F24', 'F24b', 'X24a', 'X24b']) C24[n] = await cuenta(n);
+        const { D24, H24, F24, F24b, X24a, X24b } = C24, N24 = `f9b-r24-${RUN}`;
+        await q(`insert into businesses (id, city_id, category_id, name) values ($1, 'hzl', 'NEG-FOOD', $2)`, [N24, `Recomendado 24 fusion9b ${RUN}`]);
+        const PR24 = await x.post(D24, { kind: 'recomendacion', business: N24 });
+        for (const u of [F24, F24b, X24a]) await q(`insert into com_votes (target_kind, target_id, user_id, v) values ('post', $1, $2, 1)`, [PR24, u]);
+        const dado24 = (await q1(`select pts_sumar($1::uuid, 'primera_rec', 'primera_rec', $2, 'com_post', $3, 'rec') as n`, [D24, `hzl:${N24}`, String(PR24)])).n;
+        const rD24 = await F.fusionar(c, { desde: D24, hacia: H24, pidio: x.X, aprobo: x.B, motivo: `Prueba fusion9b D24 ${RUN}`, cambio: null });
+        const rF24 = await F.fusionar(c, { desde: F24b, hacia: F24, pidio: x.X, aprobo: x.B, motivo: `Prueba fusion9b F24b ${RUN}`, cambio: null });
+        const pr24 = async (u) => q1(`select coalesce(sum(delta), 0)::int as n, (array_agg(motive || ':' || coalesce(reason, '') || ':' || (reverses_id is not null) order by id desc))[1] as ult from points_entries where user_id = $1 and rule_key = 'primera_rec' and ref_id = $2`, [u, `hzl:${N24}`]);
+        const a24 = await pr24(D24), autor24 = (await q1(`select author_user_id::text as a from com_posts where id = $1`, [PR24])).a;
+        const vx24 = await HI.votar(X24b, 'post', String(PR24), 1, null).catch(lanzo);
+        const [b24, h24] = [await pr24(D24), await pr24(H24)];
+        // Revisión de Fable (R3) · Vuelve en la cuenta de AHORA de quien recomendó (H24: sus puntos, su rango y la Tabla son de esa cuenta), encadenada al reverso
+        // de D24; y una sola vez: X24c vota también y no se da otra.
+        const X24c = await cuenta('X24c'), vx24c = await HI.votar(X24c, 'post', String(PR24), 1, null).catch(lanzo);
+        const [c24, cadena24] = [await pr24(H24), (await q1(`select (select r.user_id::text from points_entries r where r.id = e.reverses_id) as de from points_entries e where e.user_id = $1 and e.rule_key = 'primera_rec' and e.ref_id = $2 order by e.id desc limit 1`, [H24, `hzl:${N24}`]))?.de];
+        ok(dado24 === 50 && rD24.ok && rF24.ok && autor24 === H24 && a24.n === 0 && a24.ult === 'reverso:fusion:true' && vx24.ok && b24.n === 0 && b24.ult === 'reverso:fusion:true'
+          && h24.n === 50 && h24.ult === 'regla::true' && cadena24 === D24 && vx24c.ok && c24.n === 50,
+          `(M3) la primera recomendación devuelta en la fusionada vuelve a darse, y en la cuenta de ahora de quien recomendó (R3): la recomendación es de H24 y el asiento devuelto de D24 (${a24.n}, ${a24.ult}); vuelve en H24 (${h24.n}, ${h24.ult}, encadenada al reverso de ${cadena24 === D24 ? 'D24' : cadena24}); D24 sigue en ${b24.n}; otro voto no la da otra vez (${c24.n})`);
+      }
       await q('rollback to savepoint m7');
     }
     if (parar('4b')) throw PARAR;

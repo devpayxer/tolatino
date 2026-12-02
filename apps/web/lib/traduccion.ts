@@ -38,7 +38,7 @@ const FUENTE: Record<KindTr, string> = {
      where r.id = $2::bigint and r.status = 'visible' and r.reply is not null and ($1::uuid is null or true)`,
   post_comment: `select c.body as texto, c.lang from post_comments c join business_posts p on p.id = c.post_id
      where c.id = $2::bigint and c.status = 'visible' and post_en_vivo(p)
-       and (p.audience = 'all' or exists (select 1 from follows f where f.follower_user_id = $1::uuid and f.target_kind = 'business' and f.target_id = p.business_id))`,
+       and (p.audience = 'all' or exists (select 1 from follows f where f.follower_user_id = $1::uuid and f.target_kind = 'business' and f.target_id = p.business_id and f.ended_at is null))`,
   /* 9t · Un mensaje de Mensajes (cliente ↔ negocio): solo para una de las dos partes (el vecino de la conversación, o alguien del equipo del negocio
      con la parte «Mensajes» del panel, como accesoPanel), visible, escrito por una persona y con su idioma guardado. El equipo de To'Latino no
      traduce (ve siempre el original: guardián adminVeOriginal) y la vista de solo lectura del panel no es miembro del negocio. */

@@ -44,6 +44,7 @@ recomiendas?» son de Comida (las demás categorías traen sus preguntas en su f
 | El negocio pide revisarla | Sigue publicada; ves «En revisión» y luego «Revisada» si cumple las reglas. |
 | Marcas «Útil» en la tuya | No se puede; en las de otros, se marca y se quita. |
 | Reportas una reseña de tu otra cuenta (la que To'Latino juntó con esta) | No se puede: «Esa reseña es de tu otra cuenta, la que To'Latino juntó con esta: no puedes reportarla.». Si quieres que se quite, escríbele a Soporte. Tu «Útil» en ella tampoco cuenta. |
+| Tu cuenta y tu otra cuenta (la que To'Latino juntó con esta) marcaron «Útil» la misma reseña de otra persona | Cuenta una vez: una persona, un «Útil». |
 | Marcas «Útil» en una reseña de tu otra cuenta (la que To'Latino juntó con esta) | No se puede: «Esa reseña es de tu otra cuenta, la que To'Latino juntó con esta: la marcan los demás.». Si ya la tenías marcada de antes, la puedes quitar, pero no volver a ponerla. |
 
 ## Preguntas frecuentes
@@ -124,6 +125,7 @@ adelante).
 | The business asks for it to be reviewed | It stays posted; you see «In review» and then «Reviewed» if it follows the rules. |
 | You mark «Helpful» on your own | It can't be done; on others' reviews, it is marked and unmarked. |
 | You report a review from your other account (the one To'Latino merged into this one) | It can't be done: «That review is from your other account, the one To'Latino merged into this one: you cannot report it.». If you want it removed, write to Support. Your «Helpful» on it doesn't count either. |
+| You and your other account (the one To'Latino merged into this one) marked the same review from someone else «Helpful» | It counts once: one person, one «Helpful». |
 | You mark «Helpful» on a review from your other account (the one To'Latino merged into this one) | It can't be done: «That review is from your other account, the one To'Latino merged into this one: others mark it.». If you had already marked it before, you can remove the mark, but not put it back. |
 
 ### FAQ

@@ -306,7 +306,7 @@ export async function redDeCuentas(): Promise<number> {
   const S = (await db().query<{ autor: string; device: string; cuentas: number }>(
     `select f.target_id as autor, s.device::text as device, count(distinct f.follower_user_id)::int as cuentas
        from follows f join sessions s on s.user_id = f.follower_user_id and s.device is not null
-      where f.target_kind = 'user' and f.created_at > now() - interval '7 days'
+      where f.target_kind = 'user' and f.ended_at is null and f.created_at > now() - interval '7 days'
         and f.created_at > coalesce((select max(m.created_at) from mod_flags m where m.target_kind = 'user' and m.target_id = f.target_id and m.rule_key = 'red'), '-infinity'::timestamptz)
       group by f.target_id, s.device having count(distinct f.follower_user_id) >= 3 limit 200`)).rows;
   let n = 0;

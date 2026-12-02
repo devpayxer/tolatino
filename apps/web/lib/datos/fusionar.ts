@@ -29,7 +29,10 @@ import { ident, mapa } from "./mapa";
    poder reportarla aparte. Quién aplicó la fusión queda en account_merges (approved_by).
    29 nov (0256) · Lo que se queda en la fusionada (CON_LA_OTRA) se decide con la persona entera, en cadena: lo que la que queda O sus fusionadas de
    antes (G en H) hicieron con lo de la que se va, y lo que la que se va hizo con sus fusionadas de antes (E en D), no pasa a la que queda. La base exige
-   lo mismo al cambiar el autor y al seguir (com_autor_antes y follows_antes con toda la persona). */
+   lo mismo al cambiar el autor y al seguir (com_autor_antes y follows_antes con toda la persona).
+   30 nov (0264) · Una persona, una vez: nada la cuenta dos veces. Al cerrar la cuenta, la base (users_fusionada_una_vez → persona_una_vez) termina los
+   seguimientos dobles o entre sus cuentas (un estado: follows.ended_at), deja contando un solo voto suyo a lo de un tercero y un solo «útil», devuelve la
+   primera recomendación que abrió un voto de la misma persona, y recalcula las cifras de cada cuenta suya. La app lee follows con «ended_at is null». */
 export type ResFusion = { ok: true; tablas: Record<string, number>; quedan: Record<string, number>; bloqueos: number; votos: number; puntos: number; utiles: number; coi: number;
   votosVuelta: number; puntosVuelta: number; utilesVuelta: number } | { ok: false; msg: string };
 
@@ -282,11 +285,16 @@ export async function fusionar(c: PoolClient, o: { desde: string; hacia: string;
      returning target_id as id, business_id as negocio, city_id as ciudad`, [o.desde, o.hacia])).rows;
   for (const r of coi)
     await c.query(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('rep', 'review', $1, $2, $3) on conflict (queue, subject_kind, subject_id) where status = 'open' do nothing`, [r.id, r.negocio, r.ciudad]);
-  // 29 nov · Las cifras de las dos cuentas, recalculadas una vez y por conjuntos después de mover: las de la Comunidad (following_n, followers_n,
-  // posts_n, answers_best_n: dentro de la fusión sus disparadores no suman por fila, 0240) y user_stats_cache (pedidos, citas y reportes de lo suyo).
-  await c.query(`select com_perfil_recalcular($1::uuid), com_perfil_recalcular($2::uuid)`, [o.desde, o.hacia]);
+  // 29 nov · user_stats_cache (pedidos, citas y reportes de lo suyo) de las dos, recalculado una vez después de mover. 30 nov (0264) · Las cifras de la
+  // Comunidad (following_n, followers_n, posts_n, answers_best_n: dentro de la fusión sus disparadores no suman por fila, 0240) las recalcula la base al
+  // cerrar la cuenta, abajo (users_fusionada_una_vez → persona_una_vez), para cada cuenta de la persona y con lo que deja de contar por ser de la misma
+  // persona; antes se recalculaban aquí, solo las dos y antes de eso.
   await c.query(`select user_stats_refresh($1::uuid), user_stats_refresh($2::uuid)`, [o.desde, o.hacia]);
   await c.query(`update sessions set signed_out_at = now() where user_id = $1::uuid and signed_out_at is null`, [o.desde]);
+  // 30 nov (0264) · Este update cierra la cuenta y, en la misma sentencia, la base deja de contar lo que contaría a la persona dos veces (users_fusionada_una_vez
+  // → persona_una_vez, con toda la persona en cadena): el seguimiento entre sus cuentas, el de un tercero a dos cuentas suyas y el de dos cuentas suyas a lo
+  // mismo (follows.ended_at, un estado), el voto doble a lo de un tercero (cuenta el de la que queda; los puntos del otro se devuelven), el «útil» doble, y la
+  // primera recomendación que abrió un voto de la persona; y recalcula las cifras de la Comunidad de cada cuenta de la persona.
   await c.query(`update users set status = 'merged', merged_into = $2::uuid, phone = null, status_reason = 'Fusionada con otra cuenta' where id = $1::uuid`, [o.desde, o.hacia]);
   // 29 nov (0244) · Ya fusionada: el «útil» de la que se va a reseñas de la que queda deja de contar (reviews_utiles no cuenta las marcas de las
   // fusionadas en la autora, igual que marcarUtil). 29 nov (0246) · Y al revés: el «útil» de la que queda a reseñas de la que se va que se quedaron en la

@@ -140,7 +140,7 @@ export async function resumen(userId: string) {
     q.query<{ resenas: number; guardados: number; sigues: number; curso: number; proximas: number; solicitudes: number; foto: string | null; email: string | null }>(
       `select (select count(*)::int from reviews where user_id = $1 and status <> 'removed') as resenas,
               (select count(*)::int from favorites where user_id = $1) + (select count(*)::int from job_saves where user_id = $1) + (select count(*)::int from post_saves where user_id = $1) + (select count(*)::int from item_saves where user_id = $1 and removed_at is null) as guardados,
-              (select count(*)::int from follows where follower_user_id = $1) as sigues,
+              (select count(*)::int from follows where follower_user_id = $1 and ended_at is null) as sigues,
               (select count(*)::int from operations o where o.user_id = $1 and o.kind = 'order' and o.status in ('pending', 'confirmed') and coalesce(o.stage, '') not in ('delivered', 'picked_up')) as curso,
               (select count(*)::int from operations o join cities c on c.id = o.city_id where o.user_id = $1 and o.kind = 'table' and ${UP_MESA}) as proximas,
               (select count(*)::int from job_applications where user_id = $1 and status in ('sent', 'seen', 'contact', 'interview')) as solicitudes,
@@ -157,13 +157,13 @@ export async function misGuardados(userId: string) {
   const [N, V, P, I] = await Promise.all([
     db().query<{ id: string; name: string; foto: string | null; subs: string | null; rating: number | null; reviews: number; verified: boolean; open: boolean | null; saved: boolean; sigue: boolean }>(
       `with ids as (select target_id as id, created_at from favorites where user_id = $1 and kind = 'business'
-                    union select target_id, created_at from follows where follower_user_id = $1 and target_kind = 'business')
+                    union select target_id, created_at from follows where follower_user_id = $1 and target_kind = 'business' and ended_at is null)
        select b.id, b.name, ${FOTO} as foto,
               (select string_agg(sc.name->>'es', ' · ') from (select * from subcategorias_vivas where id = any(b.subcategory_ids) limit 1) sc) as subs,
               s.rating_avg::float as rating, coalesce(s.review_count, 0) as reviews, coalesce(s.verified, false) as verified,
               negocio_abierto(b.id, now() at time zone c.timezone) as open,
               exists (select 1 from favorites f where f.user_id = $1 and f.kind = 'business' and f.target_id = b.id) as saved,
-              exists (select 1 from follows f where f.follower_user_id = $1 and f.target_kind = 'business' and f.target_id = b.id) as sigue
+              exists (select 1 from follows f where f.follower_user_id = $1 and f.target_kind = 'business' and f.target_id = b.id and f.ended_at is null) as sigue
          from (select id, max(created_at) as at from ids group by id) x join businesses b on b.id = x.id and b.status = 'active'
          join cities c on c.id = b.city_id left join business_stats_cache s on s.business_id = b.id
         order by x.at desc limit 100`, [userId]),

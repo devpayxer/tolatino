@@ -59,8 +59,9 @@ _Pantallas: **Tu rango** (`/comunidad/rango`, desde la pastilla del rango arriba
 | Cambia su voto a − | Se resta lo que dio. El − no te quita puntos de más ni baja tu rango. |
 | Llegaste a 100 puntos hoy | Lo demás de hoy no se guarda. Mañana (día de tu ciudad) vuelves a sumar. |
 | Votos de cuentas en tu mismo teléfono | Cuentan una vez para el orden y no dan puntos; si hay muchos, el equipo revisa una posible red de cuentas. |
-| To'Latino oculta lo tuyo por las reglas | Se restan sus puntos. Si apelas y tenías razón (lo decide otra persona del equipo), vuelve a verse y los puntos vuelven. |
+| To'Latino oculta lo tuyo por las reglas | Se restan sus puntos. Si apelas y tenías razón (lo decide otra persona del equipo), vuelve a verse y los puntos vuelven, salvo los de un voto que mientras tanto se quitó o dejó de contar (por ejemplo, al juntar dos cuentas de quien votó); la primera recomendación vuelve, salvo que lo que le falte para sus 3 votos sea un voto que dejó de contar al juntar cuentas de la misma persona. |
 | Borras lo tuyo | Se restan sus puntos. Si tocas «Deshacer» en 10 segundos, vuelven. |
+| Tu primera recomendación juntó 3 votos con el voto de tu otra cuenta (o con dos votos de una misma persona), y To'Latino juntó esas cuentas | Ese voto deja de contar y, si sin él no llega a 3, se restan los +50 («Se restó · Primera recomendación»). Vuelven cuando junta 3 votos de otras personas, en tu cuenta de ahora. |
 | Quien preguntó cambia la respuesta que le sirvió | Los +10 pasan a la nueva respuesta (a la anterior se le restan). |
 | Tu reseña verificada se oculta o la quitas | Se restan sus +15; la tarjeta deja de decir «+15 PUNTOS». |
 | Quedas entre los 3 primeros del mes | Al cerrar el mes: la insignia «Top del mes» y las monedas del premio (200 de fábrica; sin valor en dinero), una sola vez. Ver «Monedas y cupones». |
@@ -131,8 +132,9 @@ _Pantallas: **Tu rango** (`/comunidad/rango`, desde la pastilla del rango arriba
 | They change their vote to a downvote | What it gave is subtracted. The downvote does not take away extra points or lower your rank. |
 | You reached 100 points today | The rest of today is not saved. Tomorrow (your city's day) you add again. |
 | Votes from accounts on your own phone | They count once for the order and give no points; if there are many, the team checks for a possible network of accounts. |
-| To'Latino hides yours under the rules | Its points are subtracted. If you appeal and you were right (another team member decides), it shows again and the points come back. |
+| To'Latino hides yours under the rules | Its points are subtracted. If you appeal and you were right (another team member decides), it shows again and the points come back, except those of a vote that was meanwhile removed or stopped counting (for example, when the voter's two accounts were merged); the first recommendation comes back, unless what it lacks for its 3 votes is a vote that stopped counting when one person's accounts were merged. |
 | You delete yours | Its points are subtracted. If you tap "Undo" within 10 seconds, they come back. |
+| Your first recommendation got its 3 votes with a vote from your other account (or two votes from the same person), and To'Latino merged those accounts | That vote stops counting and, if without it there are fewer than 3, the +50 is taken back ("Taken back · First recommendation"). It comes back when it gets 3 votes from other people, on your current account. |
 | The person who asked changes the answer that helped them | The +10 moves to the new answer (it is subtracted from the previous one). |
 | Your verified review is hidden or you remove it | Its +15 is subtracted; the card stops saying "+15 POINTS". |
 | You end up in the top 3 of the month | When the month closes: the "Top of the month" badge and the prize coins (200 by default; no cash value), only once. See "Coins and coupons". |
