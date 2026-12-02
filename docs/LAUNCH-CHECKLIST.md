@@ -2607,6 +2607,14 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       llave; un `execute` que cambia columnas de una tabla que sale pone archivoPorColumna en rojo salvo nota «archivoPorColumna: no cambia columnas».
       La huella de la tarjeta (`payments.card_fingerprint`, `payment_methods.card_fingerprint`) ya no sale (NUNCA_SE_EXPORTA toma «fingerprint»). Y una
       prueba desde un worktree sin `PRUEBAS_DB_CONT` ya no toca `tlprueba-db-1` (`pruebas/lib/base-explicita.cjs`; guardián `baseExplicitaEnWorktree`).
+      **Segunda revisión de Fable (2 dic), arreglado encima:** el lector quita los comentarios solo fuera de los textos (`'…'` con `''`, `E'…'` con
+      `\'`, `$tag$…$tag$`; el cuerpo de un `do $$`/función se lee como SQL), así un `'a -- b'`, un apóstrofo dentro de `$m$…$m$` o un `E'it\'s'` ya
+      no esconden lo que sigue; un archivo que termina con un texto, un `$tag$` o un comentario sin cerrar pone en rojo mapaDeDatos y
+      archivoPorColumna (falla cerrada). «Todas las columnas» cuenta solo un `*`/`x.*` que es elemento de la lista (detrás de `select`, `distinct`
+      o coma; delante de coma, `from` o el final): `a * b` y `count( * )` no. La misma regla de la base explícita vale para lo que toca la base
+      fuera de una prueba (`subir.mjs` al levantarla, `servir.sh`, `base.sh`, `q.sh`, `fakecompose.sh`; `contenedorParaTocar`), y con
+      `ALREVES_SOLO_TEXTOS` en un worktree `cerrarVentanas` no borra nada; el guardián mira también `scripts/ci` y los `.sh` de `pruebas`. Lo que el
+      lector aún no ve va en DA-27, abajo.
       (3) `appeals.hidden_reason` sigue fuera entera, decisión anotada en REVISION (22 nov, «Decide tú» 1): lo que la persona vio sale
       por la columna original. (5) sigue en su propia línea, abajo (es decisión del fundador, no código).
 - [ ] **→ 9u** · **Decisión del fundador: `business_members.hidden_reason` en «Descargar mis datos» (de la línea de arriba, 2 dic):** hoy SALE en el
@@ -2618,6 +2626,16 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       tipo jsonb) sale ENTERA. Hoy lo que guardan es de la persona o lo que su pantalla ya muestra (auditoría del 22 nov), pero una llave nueva que
       escriba el equipo o el sistema dentro de uno de esos jsonb saldría sin que nada lo clasifique. Camino: una lista de llaves permitidas por
       columna jsonb (como «archivo», un nivel más adentro) y su guardián sobre lo que escribe cada `jsonb_build_object` / `||` en esas columnas.
+- [x] **→ después de abrir (DA-27)** · **Dos formas de migración que el lector de columnas todavía no ve (2 dic, revisión de Fable de 53f0702):**
+      `columnasMigraciones` (guardianes `mapaDeDatos` y `archivoPorColumna`) lee las migraciones sin correrlas. (1) Un `execute format('alter table
+      %I add column …', t)` con la tabla en una variable: el guardián falla con un `execute` que NOMBRA una tabla que sale en el archivo, pero con la
+      tabla en una variable no sabe cuál es. (2) `create table x (like y including all)`: la tabla nueva no recibe las columnas de `y` (el «like»
+      se salta como si fuera una restricción). Revisado el 2 dic: las dos formas existen, pero solo sobre tablas que no salen en ningún archivo
+      (0133: las particiones de `app_events` con «like app_events»; 0137: las `*_analitica_dia_cache` con «create table %I as select» y su
+      `refreshed_at`); los demás `execute format` con la tabla en variable cambian restricciones o solo cuentan filas. Y la prueba `nota9u2`
+      compara «archivo» con `information_schema` de la base real, así que una columna que el lector no vea igual la caza la prueba. Camino:
+      que el guardián falle con cualquier `execute` de texto armado (format, ||) sin la nota «archivoPorColumna: no cambia columnas», y que un
+      «like y» copie las columnas de y.
 - [x] **→ 9u** · **La nota «interna» no sale del equipo: lo que encontró la revisión aparte (21 nov) y no es un cambio de etiqueta.**
       (1) **«Descargar mis datos» exporta columnas donde cae una nota interna** (`lib/datos/exportar.ts` hace `select *` de las tablas del mapa y solo
       quita las columnas de otra persona, las de `equipo` y `NUNCA_SE_EXPORTA`): `claims.reason` (aplicar un reclamo, `Colas.tsx`),

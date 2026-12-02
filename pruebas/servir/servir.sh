@@ -28,7 +28,8 @@ echo "$PERFIL" > "$SALIDA/perfil"
 # Si las dos variables no coinciden, el motivo sale por stderr y esto se detiene aquí, antes de construir o apagar nada.
 PUERTOS="$(node "$RAIZ/pruebas/lib/puertos.cjs" --sh)" || exit 2
 eval "$PUERTOS"
-DB_CONT="${PRUEBAS_DB_CONT:-tlprueba-db-1}"; MEDIOS_CONT="${PRUEBAS_MEDIOS_CONT:-tlprueba-medios-1}"
+# 2 dic · La base con la regla de pruebas/lib/base-explicita.cjs: en un worktree sin PRUEBAS_DB_CONT se niega (tlprueba-db-1 es la de otro).
+DB_CONT="$(node "$RAIZ/pruebas/lib/base-explicita.cjs")" || exit 2; MEDIOS_CONT="${PRUEBAS_MEDIOS_CONT:-tlprueba-medios-1}"
 
 # ── Secretos de la corrida: los que faltan se generan (al azar) y se guardan fuera del repo ──
 umask 077; touch "$SEC"; chmod 600 "$SEC"

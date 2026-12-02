@@ -155,8 +155,9 @@ export function datosDeNegocio(negocio: string): Consulta[] {
 
 /* 2 dic · Una consulta que trae «todas las columnas» (select *, x.*, en cualquier lugar de la lista) tiene que decir de qué tabla: sin `tabla`,
    limpiar() no tiene lista de lo que sale y pasaría cualquier columna. Falla cerrada: no se arma (ni en el archivo ni en la vista previa).
-   Guardián archivoPorColumna. */
-export const TODAS_LAS_COLUMNAS = /(^|[\s,])(\w+\.)?\*(?!\))/;
+   Guardián archivoPorColumna. Solo cuenta un * o x.* que es un elemento de la lista: detrás de «select», «distinct» o una coma, y delante de una
+   coma, «from» o el final (no «a * b» ni «count( * )»). */
+export const TODAS_LAS_COLUMNAS = /(?:\bselect|\bdistinct|,)\s*(?:\w+\.)?\*\s*(?:,|\bfrom\b|$)/i;
 export function conSuTabla(q: Consulta): Consulta {
   if (!q.tabla && TODAS_LAS_COLUMNAS.test(q.sql)) throw new Error(`exportar: «${q.nombre}» trae todas las columnas sin decir su tabla`);
   return q;

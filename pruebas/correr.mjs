@@ -167,9 +167,10 @@ if (sel.some((t) => t.carril === "e2e")) {
    otra sesión: en la «barajada» de 9b-2 una prueba que entraba como el admin justo después de otra recibía «Espera unos segundos» (admin1i).
    No toca nada más (los datos de cada prueba siguen siendo suyos). Guardián pruebasIndependientes. */
 // 2 dic · La base sale de la misma regla que ENT.DB (pruebas/lib/base-explicita.cjs): en un worktree sin PRUEBAS_DB_CONT no hay base (no se borra nada
-// en tlprueba-db-1, la de otro; las pruebas mismas se niegan a correr y lo dicen). Guardián baseExplicitaEnWorktree.
+// en tlprueba-db-1, la de otro; las pruebas mismas se niegan a correr y lo dicen), tampoco en la pasada de solo textos (contenedorParaTocar).
+// Guardián baseExplicitaEnWorktree.
 const BASE_EXPLICITA = createRequire(import.meta.url)("./lib/base-explicita.cjs");
-const DB = (() => { try { return BASE_EXPLICITA.contenedorDeLaBase(process.env, BASE_EXPLICITA.esWorktree(RAIZ)); } catch { return null; } })();
+const DB = (() => { try { return BASE_EXPLICITA.contenedorParaTocar(process.env, BASE_EXPLICITA.esWorktree(RAIZ)); } catch { return null; } })();
 function cerrarVentanas() {
   if (!DB) return;
   try {

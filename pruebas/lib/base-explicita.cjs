@@ -18,4 +18,13 @@ function contenedorDeLaBase(env, enWorktree) {
   }
   return POR_DEFECTO;
 }
-module.exports = { POR_DEFECTO, esWorktree, contenedorDeLaBase };
+// 2 dic (revisión de 53f0702) · Lo que TOCA la base fuera de una prueba (el corredor al cerrar las ventanas, subir.mjs al levantarla, servir.sh,
+// base.sh, q.sh, fakecompose.sh) sigue la misma regla SIN la excepción de solo textos: con ALREVES_SOLO_TEXTOS en un worktree, cerrarVentanas no
+// borra nada en tlprueba-db-1. Los .sh lo leen por la línea de órdenes: `node pruebas/lib/base-explicita.cjs` escribe el contenedor, o el motivo
+// en stderr y sale con 2.
+const contenedorParaTocar = (env, enWorktree) => contenedorDeLaBase({ ...env, ALREVES_SOLO_TEXTOS: '' }, enWorktree);
+if (require.main === module) {
+  try { process.stdout.write(contenedorParaTocar(process.env, esWorktree(path.resolve(__dirname, '..', '..'))) + '\n'); }
+  catch (e) { process.stderr.write(`✗ ${e.message}\n`); process.exit(2); }
+}
+module.exports = { POR_DEFECTO, esWorktree, contenedorDeLaBase, contenedorParaTocar };

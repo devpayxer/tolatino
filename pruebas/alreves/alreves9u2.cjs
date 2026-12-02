@@ -7,6 +7,9 @@
 //     tabla; una columna sin clasificar (por el mapa o por una migración nueva), una que no existe, una tabla que sale sin su lista; una nota interna,
 //     una de NUNCA_SE_EXPORTA o una de «internas» clasificada como otra cosa; la de la persona como «otra»; la prueba sin su comparación con la base.
 //     Y nota9u2 (la base): una columna de la base sin clasificar (en el mapa o agregada a la base) y una clasificada que la base no tiene.
+//     2 dic (revisión de 53f0702): una migración con «--» dentro de un texto, un apóstrofo dentro de $m$…$m$ o un E'it\'s' antes de la columna nueva;
+//     una con un texto sin cerrar (falla cerrada); «x.*» al final de la lista; y lo que no es «todas las columnas» (a * b, count( * )) no falla.
+//   - el guardián baseExplicitaEnWorktree: cerrarVentanas, ioBase (subir.mjs), servir.sh, base.sh y q.sh con su propio «tlprueba-db-1».
 //   - la prueba nota9u2 contra la base (NOTA9U2_SOLO_BASE=1: no necesita el servidor): una nota de una tabla exportada sin clasificar, y una
 //     clasificada que no existe en la base; 0211: la base sin el check de Soporte (support_messages_equipo_sin_persona) o con él sin validar.
 // Se restaura cada archivo; al final, los guardianes y nota9u2 (solo la base) vuelven a pasar.
@@ -71,7 +74,7 @@ const casos = [
   // 2 dic · Una prueba desde un worktree sin PRUEBAS_DB_CONT vuelve a tocar tlprueba-db-1 (la base de otro).
   ['pruebas/lib/base-explicita.cjs', 'if (enWorktree && !env.ALREVES_SOLO_TEXTOS) {', 'if (false) {', 'en un worktree sin PRUEBAS_DB_CONT la prueba se niega', 'baseExplicitaEnWorktree'],
   ['pruebas/lib/entorno.cjs', "  get DB() { const B = require('./base-explicita.cjs'); return B.contenedorDeLaBase(process.env, B.esWorktree(RAIZ)); },", "  DB: process.env.PRUEBAS_DB_CONT || 'tlprueba-db-1',", 'ENT.DB sale de base-explicita.cjs', 'baseExplicitaEnWorktree'],
-  ['pruebas/correr.mjs', 'const DB = (() => { try { return BASE_EXPLICITA.contenedorDeLaBase(process.env, BASE_EXPLICITA.esWorktree(RAIZ)); } catch { return null; } })();', 'const DB = process.env.PRUEBAS_DB_CONT || "tlprueba-db-1";', 'el corredor (cerrarVentanas) toma la base con la misma regla', 'baseExplicitaEnWorktree'],
+  ['pruebas/correr.mjs', 'const DB = (() => { try { return BASE_EXPLICITA.contenedorParaTocar(process.env, BASE_EXPLICITA.esWorktree(RAIZ)); } catch { return null; } })();', 'const DB = process.env.PRUEBAS_DB_CONT || "tlprueba-db-1";', 'el corredor (cerrarVentanas) toma la base con contenedorParaTocar', 'baseExplicitaEnWorktree'],
   [MJ, '"recommendations": {"sale": ["id", "by_user_id", "city_id", "business_name", ', '"recommendations": {"sale": ["id", "by_user_id", "city_id", ', 'archivo: recommendations.business_name no está clasificada', GA],
   [MJ, '"recommendations": {"sale": ["id", ', '"recommendations": {"sale": ["detalle_equipo", "id", ', 'archivo: recommendations.detalle_equipo no existe en las migraciones', GA],
   [MJ, '"no": {"decided_by": "otra", "decision_reason": "nota"}},\n    "claims"', '"no": {"decided_by": "otra", "decision_reason": "otra"}},\n    "claims"', 'archivo: recommendations.decision_reason es una nota interna', GA],
@@ -83,6 +86,22 @@ const casos = [
   [MJ, '"user_badges": {"sale": ["id", "user_id", "badge_key", "month", "granted_at"], "no": {"by_staff": "otra"', '"user_badges": {"sale": ["id", "badge_key", "month", "granted_at"], "no": {"user_id": "otra", "by_staff": "otra"', 'archivo: user_badges.user_id dice «otra»', GA],
   [E, 'ok(sinArchivo.length === 0,', 'ok(true || sinArchivo.length === 0,', 'nota9u2: cada columna de information_schema', GA],
   [E, "columna nueva sin clasificar no sale", "columna nueva no sale", 'nota9u2: cada columna de information_schema', GA],
+  // 2 dic (revisión de 53f0702) · «Todas las columnas» al final de la lista (x.* delante de from), y la regla aflojada a «select» o coma.
+  [X, 'lifted_at as levantada from sanctions', 'lifted_at as levantada, sanctions.* from sanctions', 'una consulta del archivo trae todas las columnas sin su tabla', GA],
+  [X, 'export const TODAS_LAS_COLUMNAS = /(?:\\bselect|\\bdistinct|,)', 'export const TODAS_LAS_COLUMNAS = /(?:\\bselect|,)', 'conSuTabla: el archivo y la vista previa', GA],
+  // Lo que toca la base fuera de una prueba: cerrarVentanas, subir.mjs (ioBase), servir.sh, base.sh y q.sh, con la excepción de solo textos o su
+  // propio «tlprueba-db-1» por defecto.
+  ['pruebas/lib/base-explicita.cjs', "contenedorDeLaBase({ ...env, ALREVES_SOLO_TEXTOS: '' }, enWorktree);", 'contenedorDeLaBase(env, enWorktree);', 'contenedorParaTocar: en un worktree sin PRUEBAS_DB_CONT se niega también con ALREVES_SOLO_TEXTOS', 'baseExplicitaEnWorktree'],
+  ['pruebas/correr.mjs', 'try { return BASE_EXPLICITA.contenedorParaTocar(process.env,', 'try { return BASE_EXPLICITA.contenedorDeLaBase(process.env,', 'el corredor (cerrarVentanas) toma la base con contenedorParaTocar', 'baseExplicitaEnWorktree'],
+  ['scripts/ci/subir.mjs', 'dbCont = B.contenedorParaTocar(env, B.esWorktree(raiz)), mediosCont', 'dbCont = env.PRUEBAS_DB_CONT || "tlprueba-db-1", mediosCont', 'ioBase toma la base con contenedorParaTocar', 'baseExplicitaEnWorktree'],
+  ['scripts/ci/subir.mjs', 'dbCont = B.contenedorParaTocar(env, B.esWorktree(raiz)), mediosCont', 'dbCont = B.contenedorParaTocar(env, B.esWorktree(raiz)) && env.PRUEBAS_DB_CONT || "tlprueba-db-1", mediosCont', 'arma su propia base por defecto', 'baseExplicitaEnWorktree'],
+  ['pruebas/servir/servir.sh', 'DB_CONT="$(node "$RAIZ/pruebas/lib/base-explicita.cjs")" || exit 2;', 'DB_CONT="${PRUEBAS_DB_CONT:-tlprueba-db-1}";', 'arma su propia base por defecto (${PRUEBAS_DB_CONT:-tlprueba-db-1})', 'baseExplicitaEnWorktree'],
+  ['pruebas/servir/base.sh', 'DB_CONT="$(node "$RAIZ/pruebas/lib/base-explicita.cjs")" || exit 2;', 'DB_CONT="${PRUEBAS_DB_CONT:-tlprueba-db-1}";', 'arma su propia base por defecto (${PRUEBAS_DB_CONT:-tlprueba-db-1})', 'baseExplicitaEnWorktree'],
+  ['pruebas/q.sh', 'DB_CONT="$(node "$(dirname "$0")/lib/base-explicita.cjs")" || exit 2\nexec docker exec -i "$DB_CONT"', 'exec docker exec -i "${PRUEBAS_DB_CONT:-tlprueba-db-1}"', 'arma su propia base por defecto (${PRUEBAS_DB_CONT:-tlprueba-db-1})', 'baseExplicitaEnWorktree'],
+];
+// 2 dic (revisión de 53f0702) · Lo que NO es «todas las columnas» no hace fallar al guardián (un producto, un count( * )).
+const noCazan = [
+  [X, 'sql: `select kind as tipo, reason as motivo,', 'sql: `select kind as tipo, 2 * 3 as n, count( * ) over () as total, reason as motivo,', 'un producto y un count( * ) no son «todas las columnas»', GA],
 ];
 // 2 dic · Una migración nueva agrega una columna (con un nombre que no parece nota) a una tabla que sale en el archivo, sin clasificarla.
 const migraciones = [
@@ -101,6 +120,13 @@ const migraciones = [
   ['9999_alreves9u2_tabla_fk.sql', 'create table if not exists alreves_archivo (\n  id bigint primary key,\n  dueno uuid,\n  foreign key (dueno) references users (id)\n);\n', 'alreves_archivo.dueno apunta a una persona y no está en el mapa de datos', 'mapaDeDatos'],
   ['9999_alreves9u2_tabla_sin_llave.sql', 'create table if not exists alreves_archivo (id bigint primary key, owner_user_id uuid not null);\n', 'alreves_archivo.owner_user_id apunta a una persona y no está en el mapa de datos', 'mapaDeDatos'],
   // Una tabla nueva con personas: primero entra al mapa (qué se exporta, qué se borra), y entonces a «archivo» (mapaDeDatos la pide).
+  // 2 dic (revisión de 53f0702) · Un texto que el lector cortaba mal y escondía lo que sigue: «--» dentro de comillas, un apóstrofo dentro de
+  // $m$…$m$, un E'…' con \' dentro. Y uno sin cerrar: falla cerrada (no se adivina qué quedó dentro).
+  ['9999_alreves9u2_guiones.sql', "comment on table recommendations is 'a -- b';\nalter table recommendations add column detalle text;\n", 'archivo: recommendations.detalle no está clasificada'],
+  ['9999_alreves9u2_dolar.sql', "comment on table recommendations is $m$ it's $m$;\nalter table recommendations add column detalle text;\n", 'archivo: recommendations.detalle no está clasificada'],
+  ['9999_alreves9u2_escape.sql', "comment on table recommendations is E'it\\'s';\nalter table recommendations add column detalle text;\n", 'archivo: recommendations.detalle no está clasificada'],
+  ['9999_alreves9u2_sin_cerrar.sql', "comment on table recommendations is 'sin cerrar;\nalter table recommendations add column detalle text;\n", 'archivo: la migración termina con un texto sin cerrar'],
+  ['9999_alreves9u2_dolar_sin_cerrar.sql', "comment on table recommendations is $m$ sin cerrar;\n", 'mapa: la migración termina con un texto $m$ sin cerrar', 'mapaDeDatos'],
   ['9999_alreves9u2_tabla.sql', 'create table if not exists alreves_archivo (\n  id bigint primary key,\n  user_id uuid references users (id)\n);\n', 'alreves_archivo.user_id apunta a una persona y no está en el mapa de datos', 'mapaDeDatos'],
 ];
 // Los que caza la prueba contra la base (sin el servidor).
@@ -136,6 +162,13 @@ for (const [f, a, b, msg, g = G] of casos) {
   const l = soloTextos ? L[0] : L.find((x) => x.includes(msg));
   console.log(`  ${l ? '✓' : '✗'} ${g} al revés (${path.basename(f)}: «${msg}»)${l ? ' → ' + l.trim().slice(0, 200) : L.length ? ' → otro mensaje: ' + L[0].trim().slice(0, 160) : ' → el guardián no falló'}`);
   if (l) bien++;
+}
+for (const [f, a, b, que, g] of noCazan) {
+  total++;
+  const L = cambiar(f, a, b, () => guardian(g));
+  if (L === null) { console.log(`  ✗ ${g}: no encontré el texto a cambiar en ${f}: ${a.slice(0, 70)}`); continue; }
+  console.log(`  ${L.length ? '✗' : '✓'} ${g} no se pasa (${path.basename(f)}: ${que})${L.length ? ' → falló: ' + L[0].trim().slice(0, 160) : ''}`);
+  if (!L.length) bien++;
 }
 for (const [nombre, sqlTxt, msg, g = GA] of migraciones) {
   total++;
