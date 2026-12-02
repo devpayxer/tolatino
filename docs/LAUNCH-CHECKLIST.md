@@ -4667,6 +4667,11 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       «disco: comprobarDisco con poco espacio SIMULADO» exige que el mensaje diga `docker ps -a`, pero cuando hay contenedores de prueba PARADOS el
       mensaje los lista uno por uno y no lo dice: el guardián `subidaConHerramienta` cayó y frenó la subida (se arreglando arrancando esos contenedores).
       Arreglo: que el mensaje diga siempre «mira cuáles: docker ps -a» (o que el caso no dependa de los contenedores reales: inyectar la lista). Va solo (AM).
+- [ ] **→ 9b** · **Avisos de seguridad moderados sin arreglo compatible (2 dic, main 46965775784 rojo por `pnpm audit --audit-level high`):** lo alto
+      y crítico quedó arreglado con `pnpm.overrides` (`@capacitor/cli>tar` 8.0.5, `cross-spawn@>=7.0.0 <7.1.0` 7.1.2, `postcss` 8.5.29; la CLI de
+      Capacitor descomprime sus plantillas igual que el `tar` del sistema). Quedan dos moderados, también solo dentro de `@capacitor/cli` (herramienta de
+      compilar las apps, sin entrada de terceros): `glob` y `minimatch` vía `rimraf`, cuyo arreglo pide `glob` 14 (otra versión mayor para `rimraf`).
+      Se quitan cuando Capacitor publique una CLI que los traiga (mirar en cada subida de Capacitor) o se fuerzan si el aviso sube a alto.
 - [x] **→ 9b** · **Una prueba al revés que muta una definición vieja (30 nov, dirigida 46409050605 de la 0260):** la 0260 redefinió `featured_reglas` y el
       guardián `destacarEventosDelServidor` lee la ÚLTIMA definición (`ultimaFn`), pero `alreves9tevt` seguía mutando la 0183: 6 de sus 27 casos dejaron de
       cazar (roja en el CI, no en la parte local, que no eligió esa prueba porque no nombra la 0260). Arreglado: `alreves9tevt` busca el archivo que define hoy

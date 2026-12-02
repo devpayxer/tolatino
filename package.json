@@ -35,7 +35,9 @@
       "@peculiar/asn1-x509": "2.9.5",
       "@peculiar/x509": "2.1.0",
       "asn1js": "3.0.10",
-      "postcss": "8.5.18"
+      "postcss": "8.5.29",
+      "@capacitor/cli>tar": "8.0.5",
+      "cross-spawn@>=7.0.0 <7.1.0": "7.1.2"
     }
   }
 }
