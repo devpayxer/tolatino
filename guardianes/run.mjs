@@ -10640,7 +10640,8 @@ const guardianes = {
       ...cuerpoFn(x, "datosDeNegocio").split("\n    L(").slice(1).map((q) => [q.trim().replace(/\s*\];?\s*\}?\s*$/, "").replace(/\),?$/, ""), /`\s*,\s*"\w+"(\s*,\s*\[[^\]]*\])?$/])];
     if (consultas.length < 8) falla(G, X, 0, `encontré ${consultas.length} consultas del archivo: el patrón ya no las ve`);
     for (const [q, conTabla] of consultas) {
-      const sqls = (q.match(/`[^`]*`/g) ?? []).map((s) => s.replace(/\$\{[^}]*\}/g, " x "));
+      // 2 dic (revisión de ce797cf) · Lo interpolado se quita sin dejar nada: con « x » en su lugar, «p.*${banderasDeNotas(…)} from» no contaba.
+      const sqls = (q.match(/`[^`]*`/g) ?? []).map((s) => s.replace(/\$\{[^}]*\}/g, ""));
       if (sqls.some((s) => TODAS.test(s)) && !conTabla.test(q)) falla(G, X, 0, `una consulta del archivo trae todas las columnas sin su tabla («${q.trim().slice(0, 50)}…»): pasa por limpiar sin la lista de lo que sale`);
     }
     if (!existsSync(E)) return falla(G, E, 0, "falta la prueba contra la base");

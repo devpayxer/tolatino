@@ -88,6 +88,8 @@ const casos = [
   [E, "columna nueva sin clasificar no sale", "columna nueva no sale", 'nota9u2: cada columna de information_schema', GA],
   // 2 dic (revisión de 53f0702) · «Todas las columnas» al final de la lista (x.* delante de from), y la regla aflojada a «select» o coma.
   [X, 'lifted_at as levantada from sanctions', 'lifted_at as levantada, sanctions.* from sanctions', 'una consulta del archivo trae todas las columnas sin su tabla', GA],
+  // 2 dic (revisión de ce797cf) · «x.*» seguido de una interpolación (sus banderas) antes de from: lo interpolado no tapa el «from».
+  [X, 'lifted_at as levantada from sanctions', 'lifted_at as levantada, sanctions.*${banderasDeNotas("sanctions")} from sanctions', 'una consulta del archivo trae todas las columnas sin su tabla', GA],
   [X, 'export const TODAS_LAS_COLUMNAS = /(?:\\bselect|\\bdistinct|,)', 'export const TODAS_LAS_COLUMNAS = /(?:\\bselect|,)', 'conSuTabla: el archivo y la vista previa', GA],
   // Lo que toca la base fuera de una prueba: cerrarVentanas, subir.mjs (ioBase), servir.sh, base.sh y q.sh, con la excepción de solo textos o su
   // propio «tlprueba-db-1» por defecto.
