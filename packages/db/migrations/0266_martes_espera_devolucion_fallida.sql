@@ -1,0 +1,116 @@
+-- 0266 · El martes del organizador espera a que se resuelva una devolución de boletos que falló, y «Devuelta por fuera» (2 dic; LAUNCH «Dinero por clase: lo
+-- que queda después de 9t8», (j), revisión de Fable de d20d5a8). Idempotente; solo expande; nada se borra (estados).
+--
+-- (1) Una devolución de boletos que Stripe dio por fallida y nadie resolvió (ni «Devolver otra vez» —0209— ni «Devuelta por fuera») NO deja pagarle al
+--     organizador el martes de esa fecha. Caso: fecha cancelada, devolución total, Stripe la da por fallida antes del martes → se pagaba el neto entero de
+--     un evento que no ocurrió. evt_liq_fallidas(fecha) las cuenta (la cadena de «otra vez»: solo la última sin resolver cuenta); un trigger nuevo en
+--     event_settlements no deja pasar a 'paying' con alguna; lib/evt-liquidacion › liquidar la retiene con su motivo (hold_kind 'devolucion', sale sola
+--     al resolverse). La regla de 0110 (event_settlements_antes) no se toca.
+-- (2) «Devuelta por fuera»: el equipo le pagó a la persona por otro medio. La fallida se queda 'failed' (su historia) y anota cuándo, quién y por qué
+--     (outside_at/_by/_note: una vez, nunca cambian; la base pone la hora). Solo la última de la cadena (sin devolución de otra vez), solo de boletos y
+--     nunca después: una que se pagó por fuera ya no se devuelve otra vez (y al revés), con el mismo candado que «otra vez» (refunds_otra_vez toma la fila
+--     de la fallida for update; este trigger corre después, alfabético, y relee). evt_liq_calc la cuenta como devuelta (y su comisión cedida), así que el
+--     organizador la debe igual que si se hubiera devuelto otra vez (evt_liq_deuda / revertirDeudas).
+-- compatible: columnas nuevas que admiten null (la app anterior no las escribe; el trigger nuevo solo las mira), funciones nuevas, evt_liq_calc con la misma
+-- firma y el check de hold_kind solo se ensancha (la app anterior nunca escribe 'devolucion'); el trigger de 'paying' solo frena un pago que con la app
+-- anterior también debía esperar (la anterior lo reintenta en el barrido siguiente y no cambia nada).
+begin;
+set local lock_timeout = '5s';
+set local statement_timeout = '1min';
+
+-- ── (2) Devuelta por fuera ──
+alter table refunds add column if not exists outside_at timestamptz;
+alter table refunds add column if not exists outside_by uuid;
+alter table refunds add column if not exists outside_note text;
+alter table refunds drop constraint if exists refunds_outside_by_fkey;
+alter table refunds add constraint refunds_outside_by_fkey foreign key (outside_by) references users (id) not valid;
+alter table refunds drop constraint if exists refunds_outside_note_check;
+alter table refunds add constraint refunds_outside_note_check check (outside_note is null or char_length(outside_note) between 4 and 300) not valid;
+
+create or replace function refunds_por_fuera() returns trigger language plpgsql as $$
+begin
+  if tg_op = 'INSERT' then
+    new.outside_at := null; new.outside_by := null; new.outside_note := null;
+    -- La devolución de otra vez de una que ya se pagó por fuera: refunds_otra_vez ya tomó la fallida for update; aquí se relee (lo confirmado).
+    if new.retry_of is not null and exists (select 1 from refunds f where f.id = new.retry_of and f.outside_at is not null) then
+      raise exception 'por_fuera: esa devolución ya se pagó por fuera; no se devuelve otra vez';
+    end if;
+    return new;
+  end if;
+  if old.outside_at is not null then
+    if (new.outside_at, new.outside_by, new.outside_note) is distinct from (old.outside_at, old.outside_by, old.outside_note) then raise exception 'por_fuera: lo de por fuera no cambia'; end if;
+    if new.status <> 'failed' or new.manual_at is not null then raise exception 'por_fuera: una devuelta por fuera se queda así'; end if;
+    return new;
+  end if;
+  if new.outside_at is not null or new.outside_by is not null or new.outside_note is not null then
+    if old.status <> 'failed' or new.status <> 'failed' or old.manual_at is not null or new.manual_at is not null then
+      raise exception 'por_fuera: solo una devolución que Stripe dio por fallida (y sin resolver a mano)';
+    end if;
+    if new.outside_by is null or new.outside_note is null then raise exception 'por_fuera: con quién y con nota'; end if;
+    if exists (select 1 from refunds x where x.retry_of = old.id) then raise exception 'por_fuera: ya se devolvió otra vez desde su alerta; se resuelve la última'; end if;
+    if not exists (select 1 from ticket_refund_lines l where l.refund_id = coalesce(old.lines_of, old.id)) then raise exception 'por_fuera: solo devoluciones de boletos'; end if;
+    new.outside_at := now();
+  end if;
+  return new;
+end $$;
+drop trigger if exists refunds_por_fuera on refunds;
+create trigger refunds_por_fuera before insert or update on refunds for each row execute function refunds_por_fuera();
+
+-- ── (1) Las fallidas sin resolver de una fecha, y el martes que las espera ──
+create or replace function evt_liq_fallidas(fid bigint) returns integer language sql stable as $$
+  select count(*)::int
+    from operations o join payments p on p.operation_id = o.id and p.kind = 'full' and p.transfer_group is not null join refunds r on r.payment_id = p.id
+   where o.kind = 'tickets' and (o.details->>'event_date_id')::bigint = fid
+     and r.status = 'failed' and r.manual_at is null and r.outside_at is null
+     and not exists (select 1 from refunds y where y.retry_of = r.id)
+     and exists (select 1 from ticket_refund_lines l where l.refund_id = coalesce(r.lines_of, r.id))
+$$;
+
+create or replace function event_settlements_fallidas() returns trigger language plpgsql as $$
+begin
+  if new.status = 'paying' and old.status is distinct from 'paying' and evt_liq_fallidas(new.event_date_id) > 0 then
+    raise exception 'evt_liq_fallida: una devolución de boletos de esta fecha falló y nadie la resolvió (devolver otra vez o devuelta por fuera)';
+  end if;
+  return new;
+end $$;
+drop trigger if exists event_settlements_fallidas on event_settlements;
+create trigger event_settlements_fallidas before update on event_settlements for each row execute function event_settlements_fallidas();
+
+alter table event_settlements drop constraint if exists event_settlements_hold_kind_check;
+alter table event_settlements add constraint event_settlements_hold_kind_check check (hold_kind in ('disputa', 'nuevo', 'admin', 'cuenta', 'devolucion')) not valid;
+
+-- ── El libro del organizador: la devuelta por fuera cuenta como devuelta (y la comisión cedida en sus boletos). Lo demás, igual que 0209. ──
+create or replace function evt_liq_calc(fid bigint, out gross int, out fee int, out refunded int, out disputed int, out base int,
+                                        out abiertas int, out pendientes int, out retenidos int, out vivos_cx int)
+language sql stable as $$
+  with p as (
+    select p.id, p.amount_cents as amt, p.fee_cents as fc, p.status, o.id as op
+      from operations o join payments p on p.operation_id = o.id and p.kind = 'full' and p.transfer_group is not null
+     where o.kind = 'tickets' and (o.details->>'event_date_id')::bigint = fid
+  ), x as (
+    select p.amt, p.fc,
+           coalesce((select sum(r.amount_cents) from refunds r where r.payment_id = p.id and (r.status in ('pending', 'done') or (r.status = 'failed' and r.outside_at is not null))), 0) as dev,
+           coalesce((select sum(l.fee_waived_cents) from ticket_refund_lines l join refunds r on r.id = l.refund_id
+                      where l.operation_id = p.op and r.status in ('pending', 'done')), 0)
+           + coalesce((select sum(l.fee_waived_cents) from ticket_refund_lines l join refunds r on r.id = l.refund_id
+                      where l.operation_id = p.op and r.status = 'failed'
+                        and (r.outside_at is not null
+                             or exists (select 1 from refunds y where y.lines_of = r.id and (y.status in ('pending', 'done') or (y.status = 'failed' and y.outside_at is not null))))), 0) as waived,
+           coalesce((select sum(d.amount_cents) from disputes d where d.payment_id = p.id and d.status in ('lost', 'accepted')), 0) as lost
+      from p where p.status in ('captured', 'partially_refunded', 'refunded')
+  ), y as (
+    select amt, dev, least(lost, greatest(0, amt - dev)) as lost2,
+           case when lost > 0 then 0 else least(greatest(0, fc - waived), greatest(0, amt - dev)) end as fee2
+      from x
+  )
+  select coalesce(sum(amt), 0)::int, coalesce(sum(fee2), 0)::int, coalesce(sum(dev), 0)::int, coalesce(sum(lost2), 0)::int,
+         coalesce(sum(greatest(0, amt - dev - lost2 - fee2)), 0)::int,
+         (select count(*)::int from disputes d join p on p.id = d.payment_id where d.status in ('needs_response', 'under_review')),
+         (select count(*)::int from refunds r join p on p.id = r.payment_id where r.status = 'pending'),
+         (select count(*)::int from p where p.status = 'held'),
+         (select count(*)::int from tickets t join event_dates d on d.id = t.event_date_id join events e on e.id = d.event_id
+           where t.event_date_id = fid and t.kind = 'paid' and t.status in ('valid', 'used') and (d.status = 'cancelled' or e.status = 'cancelled'))
+    from y
+$$;
+
+commit;

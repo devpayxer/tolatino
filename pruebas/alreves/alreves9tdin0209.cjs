@@ -4,8 +4,8 @@
 //   manoTrasEnvioReciente: la base sin la regla de los minutos (o con otros minutos que la app), sin el trigger en una de las cuatro, un envío que no anota
 //   el último envío (por clase, en cualquier archivo de lib/), la pantalla que ofrece el botón en ese rato, notaAlerta que traga el error;
 //   devolverOtraVezUnaVez: sin el índice único, el trigger sin cada una de sus reglas, la llave o el monto que vienen de la pantalla, la auditoría después de
-//   Stripe, otro permiso, el cierre y la reapertura de la alerta de antes, el botón sin que lo ofrezca el servidor, y (2 dic) el libro del organizador que no
-//   cuenta la comisión cedida con la de otra vez (la deuda con el martes pagado).
+//   Stripe, otro permiso, el cierre y la reapertura de la alerta de antes, el botón sin que lo ofrezca el servidor (el libro del organizador con la de otra vez:
+//   alreves9tdin0266, donde vive hoy la última definición de evt_liq_calc).
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
@@ -40,7 +40,6 @@ const casos = [
   [O, MG, "  if old.status = 'failed' and new.status <> 'failed' and exists (select 1 from refunds x where x.retry_of = old.id) then\n", "  if false then\n", 'la fallida que ya tiene la suya sigue fallida'],
   [O, MG, '    select * into f from refunds where id = new.retry_of for update;', '    select * into f from refunds where id = new.retry_of;', 'lee la fallida con candado'],
   [O, MG, "  if new.manual_at is not null and old.manual_at is null and exists (select 1 from refunds x where x.retry_of = old.id and x.status in ('pending', 'done')) then\n", "  if false then\n", 'una que ya se devolvió otra vez no se resuelve a mano'],
-  [O, MG, "and exists (select 1 from refunds y where y.lines_of = r.id and y.status in ('pending', 'done'))), 0) as waived", "and false), 0) as waived", 'la comisión cedida en unos boletos cuenta también con su devolución de otra vez'],
   [O, DA, "if (/otra_vez_a_mano|dinero_a_mano: solo lo que sigue pendiente/.test(", "if (/dinero_a_mano: solo lo que sigue pendiente/.test(", 'notaAlerta dice que ya se devolvió otra vez'],
   // (a) La app
   [O, DA, 'idem: `bol-otra-${a.sujeto}`, otraVezDe: a.sujeto', 'idem: `bol-otra-${a.sujeto}-${Date.now()}`, otraVezDe: a.sujeto', 'la llave sale de la devolución fallida'],

@@ -1,0 +1,63 @@
+// Prueba al revés de 0266 (2 dic) · El martes del organizador espera una devolución de boletos fallida sin resolver, y «Devuelta por fuera» (guardián
+// martesMiraFallidas; y devolverOtraVezUnaVez, que ahora lee evt_liq_calc de la 0266). Cada caso deshace un arreglo a propósito y el guardián tiene que
+// fallar con SU mensaje; después se restaura y los guardianes quedan limpios:
+//   la base: evt_liq_fallidas sin cada regla, el trigger que no deja pasar a 'paying' (flojo o sin crear), refunds_por_fuera sin cada regla, evt_liq_calc
+//   que no cuenta la devuelta por fuera (ni su comisión cedida, ni la de otra vez);
+//   la app: liquidar que no mira las fallidas o no retiene por 'devolucion', el motivo sin ES/EN o sin el Super Admin, otro camino que pasa a 'paying' o
+//   transfiere al organizador (la clase), devueltaPorFuera sin su «una vez» o sobre lo suyo, devolucionesDe que sigue diciendo «fallida».
+const ENT = require('../lib/entorno.cjs');
+const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
+const R = ENT.RAIZ;
+const MG = 'packages/db/migrations/0266_martes_espera_devolucion_fallida.sql', LQ = 'apps/web/lib/evt-liquidacion.ts', DA = 'apps/web/lib/dinero-alertas.ts';
+const CB = 'apps/web/lib/cobros.ts', LA = 'apps/web/app/admin/Liquidaciones.tsx';
+const M = 'martesMiraFallidas', O = 'devolverOtraVezUnaVez';
+const casos = [
+  // La base
+  [M, MG, "     and r.status = 'failed' and r.manual_at is null and r.outside_at is null\n", "     and r.status = 'failed' and r.manual_at is null\n", 'cuenta las fallidas sin resolver a mano ni por fuera'],
+  [M, MG, "     and not exists (select 1 from refunds y where y.retry_of = r.id)\n     and exists (select 1 from ticket_refund_lines l where l.refund_id = coalesce(r.lines_of, r.id))\n$$;", "     and exists (select 1 from ticket_refund_lines l where l.refund_id = coalesce(r.lines_of, r.id))\n$$;", 'solo la última'],
+  [M, MG, 'evt_liq_fallidas(new.event_date_id) > 0 then', 'evt_liq_fallidas(new.event_date_id) > 99 then', "la base no deja pasar a 'paying'"],
+  [M, MG, 'create trigger event_settlements_fallidas before update on event_settlements for each row execute function event_settlements_fallidas();\n', '', 'sin el trigger event_settlements_fallidas'],
+  [M, MG, "    if new.retry_of is not null and exists (select 1 from refunds f where f.id = new.retry_of and f.outside_at is not null) then\n", "    if false then\n", 'una devuelta por fuera no se devuelve otra vez'],
+  [M, MG, "    if exists (select 1 from refunds x where x.retry_of = old.id) then raise exception", "    if false then raise exception", 'solo la última de la cadena'],
+  [M, MG, "    if (new.outside_at, new.outside_by, new.outside_note) is distinct from (old.outside_at, old.outside_by, old.outside_note) then raise exception", "    if new.outside_at is distinct from old.outside_at then raise exception", 'lo de por fuera no cambia'],
+  [M, MG, '    new.outside_at := now();\n', '    new.outside_at := coalesce(new.outside_at, now());\n', 'la hora la pone la base'],
+  [M, MG, "(r.status in ('pending', 'done') or (r.status = 'failed' and r.outside_at is not null))", "r.status in ('pending', 'done')", 'una devuelta por fuera cuenta como devuelta'],
+  [M, MG, "(y.status = 'failed' and y.outside_at is not null)", 'false', 'la comisión cedida de una devuelta por fuera'],
+  [O, MG, "exists (select 1 from refunds y where y.lines_of = r.id and (y.status in ('pending', 'done')", "exists (select 1 from refunds y where y.lines_of = r.id and (false", 'la comisión cedida en unos boletos cuenta también con su devolución de otra vez'],
+  // La app
+  [M, LQ, 'evt_liq_fallidas(s.event_date_id) as fall', '0 as fall', 'mira las devoluciones de boletos fallidas'],
+  [M, LQ, 's.fall > 0 ? "devolucion" : ', '', "retiene por 'devolucion'"],
+  [M, LQ, "s.hold_kind in ('disputa', 'cuenta', 'devolucion')", "s.hold_kind in ('disputa', 'cuenta')", "retiene por 'devolucion'"],
+  [M, LQ, '  devolucion: { es: "La devolución', '  devol: { es: "La devolución', "MOTIVO_HOLD: el motivo 'devolucion'"],
+  [M, LA, 'devolucion: "Una devolución de boletos falló', 'devol: "Una devolución de boletos falló', "Liquidaciones: el motivo 'devolucion'"],
+  // La clase: otro camino que paga al organizador
+  [M, DA, 'export const MINUTOS_ENVIO_MANO = 10;', "export const MINUTOS_ENVIO_MANO = 10;\nexport const PAGAR_YA = \"update event_settlements set status = 'paying' where id = $1::bigint\";", "pasa una liquidación a 'paying' fuera de liquidar"],
+  [M, DA, 'export const MINUTOS_ENVIO_MANO = 10;', 'export const MINUTOS_ENVIO_MANO = 10;\nexport const pagarYa = async (p: { transferir: (x: unknown) => Promise<unknown> }) => { const pasarela = p; return pasarela.transferir({}); };', 'le transfiere al organizador fuera'],
+  // «Devuelta por fuera» en la app
+  [M, DA, "where id = $1::bigint and status = 'failed' and outside_at is null`, [a.sujeto, s.id, n]", "where id = $1::bigint and status = 'failed'`, [a.sujeto, s.id, n]", 'devueltaPorFuera: marca una vez'],
+  [M, DA, 'if (await esSuPersona(db(), s.id, a.quien, a.cliente)) return { ok: false, msg: E2("Ese dinero es para tu cuenta, o para una que se juntó con la tuya: lo marca', 'if (a.quien === "nadie") return { ok: false, msg: E2("Ese dinero es para tu cuenta, o para una que se juntó con la tuya: lo marca', 'nadie del equipo lo hace sobre lo suyo'],
+  [M, CB, "r.manual_at is null and r.outside_at is null and not exists (select 1 from refunds y where y.retry_of = r.id)), 0)::int as fallida", "r.manual_at is null and not exists (select 1 from refunds y where y.retry_of = r.id)), 0)::int as fallida", 'devolucionesDe'],
+];
+const soloTextos = !!process.env.ALREVES_SOLO_TEXTOS;
+let bien = 0, total = 0;
+const correr = (g) => {
+  try { execSync(`node guardianes/run.mjs --solo ${g}`, { cwd: R, stdio: 'pipe' }); return []; }
+  catch (e) { return String(e.stderr).split('\n').filter((x) => x.trim().startsWith(`[${g}]`)); }
+};
+const informe = (g, que, msg, lineas) => {
+  total++;
+  const l = soloTextos ? lineas[0] : lineas.find((x) => x.includes(msg));
+  console.log(`  ${l ? '✓' : '✗'} ${g} al revés (${que}: «${msg}»)${l ? ' → ' + l.trim().slice(0, 200) : lineas.length ? ' → otro mensaje: ' + lineas[0].trim().slice(0, 160) : ' → el guardián no falló'}`);
+  if (l) bien++;
+};
+for (const [G, f, a, b, msg] of casos) {
+  const ruta = path.join(R, f);
+  const orig = fs.readFileSync(ruta, 'utf8');
+  if (!orig.includes(a)) { total++; console.log(`  ✗ ${G}: no encontré el texto a cambiar en ${f}: ${a.slice(0, 70)}`); continue; }
+  fs.writeFileSync(ruta, orig.replace(a, () => b));
+  try { informe(G, path.basename(f), msg, correr(G)); } finally { fs.writeFileSync(ruta, orig); }
+}
+let limpio = true;
+if (!require('../lib/alreves-fin.cjs')(R)) limpio = false;
+console.log(`\n${bien}/${total} defectos cazados · guardianes limpios después: ${limpio ? 'sí' : 'NO'}`);
+process.exit(bien === total && limpio ? 0 : 1);

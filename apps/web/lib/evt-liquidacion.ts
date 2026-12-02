@@ -35,6 +35,8 @@ const MOTIVO_HOLD: Record<string, Bi> = {
   nuevo: { es: "Es tu primer evento grande: To'Latino lo revisa antes de pagar.", en: "It is your first large event: To'Latino reviews it before paying." },
   cuenta: { es: "Tu cuenta de cobro no recibe pagos ahora (revísala en Cobros).", en: "Your payout account cannot receive payouts right now (check Payouts)." },
   admin: { es: "To'Latino lo retuvo para revisarlo.", en: "To'Latino held it to review it." },
+  // 2 dic (0266) · Una devolución de boletos de esta fecha no llegó a la persona y el equipo la está resolviendo: sale sola cuando quede resuelta.
+  devolucion: { es: "La devolución de un comprador no se completó y la estamos resolviendo: tu pago sale en cuanto quede resuelta.", en: "A buyer's refund didn't go through and we're sorting it out: your payout goes out as soon as it's resolved." },
 };
 
 /* 1) Cada fecha terminada con cobros de boletos tiene su liquidación (una por fecha; una fecha cancelada, solo con su cancelación hecha). */
@@ -60,22 +62,25 @@ export async function liquidar(): Promise<{ pagadas: number; retenidas: number }
   // así, las de detrás no se pagaban nunca). La misma regla que el cuerpo, en el where; lo más atrasado primero.
   const B = new (await import("./barrido-uno")).Fallos("evtLiquidar");
   await B.uno("crear", () => crearLiquidaciones());
-  const L = (await db().query<{ id: string; st: string; hk: string | null; eid: string; biz: string; city: string; acc: boolean; nuevo: boolean; abiertas: number; pend: number; held: number; vivos: number }>(
+  // 2 dic (0266) · «fall»: devoluciones de boletos de la fecha que Stripe dio por fallidas y nadie resolvió (evt_liq_fallidas): el martes espera, retenido
+  // con su motivo ('devolucion'), y sale solo al resolverse (devolver otra vez o devuelta por fuera). La base tampoco deja pasar a 'paying' con alguna.
+  // Guardián martesMiraFallidas.
+  const L = (await db().query<{ id: string; st: string; hk: string | null; eid: string; biz: string; city: string; acc: boolean; nuevo: boolean; abiertas: number; fall: number; pend: number; held: number; vivos: number }>(
     `select * from (
        select s.id::text, s.id as n, s.pay_on, s.status as st, s.hold_kind as hk, s.event_id::text as eid, s.business_id as biz, s.city_id as city,
               exists (select 1 from stripe_accounts a where a.business_id = s.business_id and a.stripe_account_id is not null and a.payouts_enabled and not a.payouts_paused) as acc,
-              coalesce(evt_liq_retener_nuevo(s.event_id, s.business_id), false) as nuevo, coalesce(k.abiertas, 0) as abiertas, coalesce(k.pendientes, 0) as pend,
+              coalesce(evt_liq_retener_nuevo(s.event_id, s.business_id), false) as nuevo, coalesce(k.abiertas, 0) as abiertas, evt_liq_fallidas(s.event_date_id) as fall, coalesce(k.pendientes, 0) as pend,
               coalesce(k.retenidos, 0) as held, coalesce(k.vivos_cx, 0) as vivos
          from event_settlements s join cities ci on ci.id = s.city_id cross join lateral evt_liq_calc(s.event_date_id) k
-        where (s.status = 'pending' or (s.status = 'held' and s.hold_kind in ('disputa', 'cuenta'))) and s.pay_on <= (now() at time zone ci.timezone)::date) x
-      where case when x.nuevo then 'nuevo' when x.abiertas > 0 then 'disputa' when not x.acc then 'cuenta' end is not null
-              and (x.st <> 'held' or x.hk is distinct from case when x.nuevo then 'nuevo' when x.abiertas > 0 then 'disputa' when not x.acc then 'cuenta' end)
-         or (not x.nuevo and x.abiertas = 0 and x.acc and x.pend = 0 and x.held = 0 and x.vivos = 0)
+        where (s.status = 'pending' or (s.status = 'held' and s.hold_kind in ('disputa', 'cuenta', 'devolucion'))) and s.pay_on <= (now() at time zone ci.timezone)::date) x
+      where case when x.nuevo then 'nuevo' when x.abiertas > 0 then 'disputa' when x.fall > 0 then 'devolucion' when not x.acc then 'cuenta' end is not null
+              and (x.st <> 'held' or x.hk is distinct from case when x.nuevo then 'nuevo' when x.abiertas > 0 then 'disputa' when x.fall > 0 then 'devolucion' when not x.acc then 'cuenta' end)
+         or (not x.nuevo and x.abiertas = 0 and x.fall = 0 and x.acc and x.pend = 0 and x.held = 0 and x.vivos = 0)
       order by x.pay_on, x.n limit 100`)).rows;
   let pagadas = 0, retenidas = 0;
   await B.cada(L, (s) => `liquidacion ${s.id}`, async (s) => {
     // El organizador nuevo: lo suelta una persona (Finanzas) desde Colas; las demás retenciones salen solas.
-    const hold = s.nuevo ? "nuevo" : s.abiertas > 0 ? "disputa" : !s.acc ? "cuenta" : null;
+    const hold = s.nuevo ? "nuevo" : s.abiertas > 0 ? "disputa" : s.fall > 0 ? "devolucion" : !s.acc ? "cuenta" : null;
     if (hold) {
       if (s.st !== "held" || s.hk !== hold) { await retenerAuto(s.id, hold); retenidas++; }
       return;
@@ -91,7 +96,7 @@ export async function liquidar(): Promise<{ pagadas: number; retenidas: number }
   B.fin();
   return { pagadas, retenidas };
 }
-async function retenerAuto(id: string, hold: "nuevo" | "disputa" | "cuenta") {
+async function retenerAuto(id: string, hold: "nuevo" | "disputa" | "cuenta" | "devolucion") {
   const s = await tx(async (c) => {
     const x = (await c.query<{ biz: string; city: string; t: Bi; dia: string; h0: number; eid: string }>(
       `update event_settlements s set status = 'held', hold_kind = $2, hold_note = null, held_at = now(), held_by = null from event_dates d, events e, cities ci

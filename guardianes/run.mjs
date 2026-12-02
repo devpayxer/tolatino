@@ -14957,6 +14957,7 @@ const guardianes = {
       [ACO, "decidirSop", String.raw`c, s\.id, q\.uid, q\.cliente`, /anotarDevolucionPago\(|update help_requests|cerrar\(/], [ACO, "reponerSop", String.raw`c, s\.id, q\.uid, q\.cliente`, /reponerEn\(|update help_requests|cerrar\(/],
       [ACO, "decidirEstafa", String.raw`c, s\.id, h\.uid`, /sancionarPorAyuda\(|reanudarPausa\(|update help_requests|cerrar\(/], [ACO, "pausaEstafa", String.raw`c, s\.id, h\.user_id`, /pausarPorAyuda\(|reanudarPausa\(/],
       [DA, "devolverOtraVez", String.raw`db\(\), s\.id, a\.quien, a\.cliente`, /anotarDevolucionPago\(/],
+      [DA, "devueltaPorFuera", String.raw`db\(\), s\.id, a\.quien, a\.cliente`, /update refunds set outside_by/],
       // Cuarta revisión de Fable (I1, I2, M2): disputas, daños de rentas y «Elegir cuál vale».
       [ACO, "decidirDisputa", String.raw`db\(\), s\.id, dp\?\.quien, dp\?\.cliente`, /responderDisputa\(|aceptarDisputa\(/], [ACO, "decidirRenta", String.raw`db\(\), s\.id, x\?\.uid, x\?\.cliente`, /resolverDano\(/],
       [RNT, "resolverDano", String.raw`db\(\), adminId, x\.uid`, /update rentals/], [RV, "decidirRevision", String.raw`db\(\), s\.id, \.\.\.quienes`, /K\.consultar\(|insert into gateway_reviews/],
@@ -14973,6 +14974,7 @@ const guardianes = {
       [ACO, "decidirEstafa", /select id::text, number, status, user_id::text as uid from help_requests where id = \$1::bigint for update/, "quien pidió la ayuda"],
       [ACO, "pausaEstafa", /select id::text, number, business_id, city_id, user_id::text, paused_at/, "quien pidió la ayuda"],
       [DA, "devolverOtraVez", /p\.user_id::text as quien, o\.user_id::text as cliente,[\s\S]*left join payments p on p\.id = f\.payment_id left join operations o on o\.id = p\.operation_id/, "quien pagó y el dueño del pedido"],
+      [DA, "devueltaPorFuera", /p\.user_id::text as quien, o\.user_id::text as cliente,[\s\S]*left join payments p on p\.id = f\.payment_id left join operations o on o\.id = p\.operation_id/, "quien pagó y el dueño del pedido"],
       [ACO, "decidirDisputa", /select p\.user_id::text as quien, o\.user_id::text as cliente from disputes d left join payments p on p\.id = d\.payment_id left join operations o on o\.id = coalesce\(d\.operation_id, p\.operation_id\)/, "quien pagó y el dueño del pedido"],
       [ACO, "decidirRenta", /select r\.user_id::text as uid, o\.user_id::text as cliente from rentals r join operations o on o\.id = r\.operation_id where r\.id = \$1::bigint/, "quien rentó y el dueño del pedido"],
       [RNT, "resolverDano", /r\.user_id::text as uid/, "quien rentó"],
@@ -15357,7 +15359,7 @@ const guardianes = {
       // (Revisión de Fable de 33cd4d9, P2) La diferencia de la conciliación de un negocio suyo («Me hago cargo», «Resuelta», «Reabrir»).
       [CO, "notaDiferencia", N, String.raw`db\(\), s\.id, d\.negocio`, /insert into recon_diff_notes/],
       [RA, "resolverIncidencia", P, String.raw`c, s\.id, i\.rep`, /update delivery_incidents/], [RA, "resolverIncidencia", N, String.raw`c, s\.id, i\.negocio`, /update delivery_incidents/],
-      [RV, "decidirRevision", N, String.raw`db\(\), s\.id, a\.negocio, x\?\.negocio`, /K\.consultar\(|insert into gateway_reviews/], [DA, "devolverOtraVez", N, String.raw`db\(\), s\.id, a\.negocio, a\.negocio_pago`, /anotarDevolucionPago\(/],
+      [RV, "decidirRevision", N, String.raw`db\(\), s\.id, a\.negocio, x\?\.negocio`, /K\.consultar\(|insert into gateway_reviews/], [DA, "devolverOtraVez", N, String.raw`db\(\), s\.id, a\.negocio, a\.negocio_pago`, /anotarDevolucionPago\(/], [DA, "devueltaPorFuera", N, String.raw`db\(\), s\.id, a\.negocio, a\.negocio_pago`, /update refunds set outside_by/],
       // Colas: abrir() (todas las decisiones), «Tomar» y «Asignar a…», la ayuda, lo suyo al moderar.
       [ACO, "abrir", N, String.raw`c, s\.id, \.\.\.k\.negocios`, /\n  return q;\n/], [ACO, "tomarCaso", P, String.raw`c, s\.id, \.\.\.k\.cuentas`, /update queue_items/],
       [ACO, "repartir", P, String.raw`c, uid, \.\.\.k\.cuentas`, /update queue_items set assigned_to = \$2/], [ACO, "repartir", N, String.raw`c, uid, \.\.\.k\.negocios`, /update queue_items set assigned_to = \$2/],
@@ -15393,6 +15395,7 @@ const guardianes = {
       [ACO, "repartir", /const k = await partesDelCaso\(c, q\.id\)/, "caso_partes"], [ACO, "decidirSop", /const k = await partesDelCaso\(c, id\)/, "el negocio del caso (caso_partes)"], [ACO, "reponerSop", /const k = await partesDelCaso\(c, id\)/, "el negocio del caso (caso_partes)"],
       [ACF, "decidirApel", /const k = await partesDelCaso\(c, q\.id\)/, "lo apelado (caso_partes)"], [ACF, "decidirFotoCom", /const k = await partesDelCaso\(c, q\.id\)/, "la conversación de la foto (caso_partes)"],
       [DA, "devolverOtraVez", /a\.business_id as negocio, p\.business_id as negocio_pago,/, "el negocio de la alerta y el del pago, los dos"],
+      [DA, "devueltaPorFuera", /a\.business_id as negocio, p\.business_id as negocio_pago,/, "el negocio de la alerta y el del pago, los dos"],
       [DA, "notaAlerta", /a\.business_id as negocio, \$\{NEGOCIO_DEL_DINERO\} as negocio_dinero\s+from money_alerts a where a\.id = \$2::bigint/, "el negocio de la alerta y el del dinero detrás"],
       [CI, "levantarPausa", /p\.business_id as negocio/, "el negocio de la pausa"], [CN, "retirarNumero", /business_id as negocio from compa_channel_numbers/, "el negocio del número"],
       [ACG, "catPortada", /x\.owner_id = any\(sus_negocios\(\$2::uuid\)\)\s+and x\.sha256 = \(select y\.sha256 from media y where y\.id = \$1::uuid\)/, "sus negocios con la misma foto (sha256)"],
@@ -15470,7 +15473,7 @@ const guardianes = {
         "pedirCategoria", "pedirTransferencia", "accesoPanelEquipo"].map((x) => [x, ["hacer"]])),
       [PL]: Object.fromEntries(["planExtender", "planCortesia", "planQuitarCortesia", "planReintentar", "planAnular"].map((x) => [x, ["hacer"]])),
       [AD]: { pagosPausar: [] }, [ACP]: { compaAutoNegocio: [], compaPausarEn: ["pausarEn"], compaLevantar: ["levantarPausa"], compaHilo: ["apagarEnHilo"], compaNumero: ["agregarNumero"], compaNumeroRetirar: ["retirarNumero"] },
-      [AH]: { hoyRetirar: [] }, [ATX]: { devolverTx: [], devolverOtraVezTx: ["devolverOtraVez"] }, [ACG]: { catPortada: [], catMosaico: [] },
+      [AH]: { hoyRetirar: [] }, [ATX]: { devolverTx: [], devolverOtraVezTx: ["devolverOtraVez"], devueltaPorFueraTx: ["devueltaPorFuera"] }, [ACG]: { catPortada: [], catMosaico: [] },
       [AGM]: Object.fromEntries(["gamCuponAprobar", "gamCuponRechazar", "gamCuponCosto", "gamCuponPausar", "gamCuponActivar"].map((x) => [x, []])),
       [A + "acciones-soporte.ts"]: { sopDevolver: ["resolverYDevolver"], sopTomar: ["tomar"], sopTomarSiguiente: ["tomarSiguienteSop"], sopResponder: ["responder"], sopNota: ["notaInterna"],
         sopResolver: ["resolver"], sopEscalar: ["pasarAFinanzas"], sopUnir: ["unir"], sopReabrir: ["reabrir"], sopLigar: ["ligar"], sopOcultar: ["ocultarMensaje"], sopSoltar: ["soltar"] },
@@ -21097,7 +21100,7 @@ const guardianes = {
     if (!/create trigger refunds_otra_vez before insert or update on refunds for each row execute function refunds_otra_vez\(\);/.test(mig)) falla(G, "packages/db/migrations", 0, "refunds: sin el trigger refunds_otra_vez");
     // 2 dic · La comisión que To'Latino cede en esos boletos vuelve a contar con la devolución de otra vez (la fallida guarda las líneas). Sin eso, con el
     // martes ya pagado, el organizador quedaría debiendo también la comisión cedida (evt_liq_deuda sale de evt_liq_calc): din9t10 parte 6.
-    if (!/r\.status = 'failed'\s+and exists \(select 1 from refunds y where y\.lines_of = r\.id and y\.status in \('pending', 'done'\)\)/.test(ultimaFn("evt_liq_calc").replace(/--.*$/gm, "")))
+    if (!/r\.status = 'failed'[\s\S]{0,120}exists \(select 1 from refunds y where y\.lines_of = r\.id and \(?y\.status in \('pending', 'done'\)/.test(ultimaFn("evt_liq_calc").replace(/--.*$/gm, "")))
       falla(G, "packages/db/migrations", 0, "evt_liq_calc: la comisión cedida en unos boletos cuenta también con su devolución de otra vez (si no, el organizador con el martes pagado debe la comisión que To'Latino cede)");
     const da = sinComent(DA), dv = cuerpoFn(da, "devolverOtraVez");
     if (!/idem: `bol-otra-\$\{a\.sujeto\}`, otraVezDe: a\.sujeto/.test(dv) || /clave/.test(dv)) falla(G, DA, 0, "devolverOtraVez: la llave sale de la devolución fallida (bol-otra-<id>), nunca de la pantalla: el mismo toque o dos personas = una sola devolución");
@@ -21112,6 +21115,61 @@ const guardianes = {
     if (!/reabrirOtraVez\(h\.otra, h\.id\)/.test(cuerpoFn(cb, "devolucionFallidaEnStripe"))) falla(G, CB, 0, "devolucionFallidaEnStripe: la de otra vez que Stripe da por fallida después reabre la alerta de antes");
     if (!/otra_vez_a_mano/.test(cuerpoFn(da, "notaAlerta"))) falla(G, DA, 0, "notaAlerta dice que ya se devolvió otra vez cuando la base no deja resolverla a mano (otra_vez_a_mano)");
     if (!/\.\.\.\(a\.otraVez && !a\.suya \? \[\{ l: E2\("Devolver otra vez", "Refund again"\)/.test(sinComent(PT))) falla(G, PT, 0, "Planes: «Devolver otra vez» solo cuando el servidor lo ofrece (a.otraVez) y no sobre lo suyo (0258)");
+  },
+
+  /* 2 dic (0266) · martesMiraFallidas (LAUNCH «Dinero por clase: lo que queda después de 9t8» (j), revisión de Fable de d20d5a8). La clase: un pago al
+     organizador que no mira las devoluciones de boletos que Stripe dio por fallidas y nadie resolvió (fecha cancelada, devolución total fallida antes del
+     martes → se pagaba el neto entero de un evento que no ocurrió). (A) La base: evt_liq_fallidas (la última de cada cadena, sin resolver a mano ni por
+     fuera) y el trigger event_settlements_fallidas, que no deja pasar a 'paying' con alguna. (B) La app: liquidar la mira y retiene con su motivo
+     ('devolucion', ES/EN, sale solo); nada más en apps/web, services ni scripts pasa una liquidación a 'paying' ni transfiere al organizador fuera de
+     liquidar/pagarUna. (C) «Devuelta por fuera» (refunds_por_fuera): una vez, solo la última de la cadena, nunca con «otra vez» (en los dos sentidos), y
+     evt_liq_calc la cuenta como devuelta (con su comisión cedida): el organizador la debe igual. Al revés: alreves9tdin0266; con la base: din9t10 partes 6 y 8. */
+  martesMiraFallidas() {
+    const G = "martesMiraFallidas", LQ = "apps/web/lib/evt-liquidacion.ts", DA = "apps/web/lib/dinero-alertas.ts", MG = "packages/db/migrations";
+    const sq = (n) => ultimaFn(n).replace(/--.*$/gm, "");
+    const mig = readdirSync(MG).filter((y) => y.endsWith(".sql")).map((y) => readFileSync(`${MG}/${y}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    const fa = sq("evt_liq_fallidas");
+    for (const [re, msg] of [
+      [/r\.status = 'failed' and r\.manual_at is null and r\.outside_at is null/, "cuenta las fallidas sin resolver a mano ni por fuera"],
+      [/not exists \(select 1 from refunds y where y\.retry_of = r\.id\)/, "de cada cadena de «otra vez», solo la última"],
+      [/exists \(select 1 from ticket_refund_lines l where l\.refund_id = coalesce\(r\.lines_of, r\.id\)\)/, "solo devoluciones de boletos"],
+      [/\(o\.details->>'event_date_id'\)::bigint = fid/, "de la fecha que se liquida"],
+    ]) if (!re.test(fa)) falla(G, MG, 0, `evt_liq_fallidas: ${msg}`);
+    if (!/if new\.status = 'paying' and old\.status is distinct from 'paying' and evt_liq_fallidas\(new\.event_date_id\) > 0 then\s+raise exception/.test(sq("event_settlements_fallidas")))
+      falla(G, MG, 0, "event_settlements_fallidas: la base no deja pasar a 'paying' una fecha con una devolución de boletos fallida sin resolver");
+    if (!/create trigger event_settlements_fallidas before update on event_settlements for each row execute function event_settlements_fallidas\(\);/.test(mig)) falla(G, MG, 0, "event_settlements: sin el trigger event_settlements_fallidas");
+    const pf = sq("refunds_por_fuera");
+    for (const [re, msg] of [
+      [/if new\.retry_of is not null and exists \(select 1 from refunds f where f\.id = new\.retry_of and f\.outside_at is not null\) then\s+raise exception/, "una devuelta por fuera no se devuelve otra vez"],
+      [/if exists \(select 1 from refunds x where x\.retry_of = old\.id\) then raise exception/, "solo la última de la cadena (no una que ya se devolvió otra vez)"],
+      [/if \(new\.outside_at, new\.outside_by, new\.outside_note\) is distinct from \(old\.outside_at, old\.outside_by, old\.outside_note\) then raise exception/, "lo de por fuera no cambia"],
+      [/if old\.status <> 'failed' or new\.status <> 'failed'/, "solo una devolución que Stripe dio por fallida"],
+      [/new\.outside_at := now\(\);/, "la hora la pone la base"],
+      [/new\.outside_at := null; new\.outside_by := null; new\.outside_note := null;/, "no nace por fuera"],
+    ]) if (!re.test(pf)) falla(G, MG, 0, `refunds_por_fuera: ${msg}`);
+    if (!/create trigger refunds_por_fuera before insert or update on refunds for each row execute function refunds_por_fuera\(\);/.test(mig)) falla(G, MG, 0, "refunds: sin el trigger refunds_por_fuera");
+    const calc = sq("evt_liq_calc");
+    if (!/r\.status in \('pending', 'done'\) or \(r\.status = 'failed' and r\.outside_at is not null\)/.test(calc)) falla(G, MG, 0, "evt_liq_calc: una devuelta por fuera cuenta como devuelta (el organizador la debe igual)");
+    if (!/r\.status = 'failed'\s+and \(r\.outside_at is not null/.test(calc) || !/y\.status = 'failed' and y\.outside_at is not null/.test(calc)) falla(G, MG, 0, "evt_liq_calc: la comisión cedida de una devuelta por fuera (también la última de una cadena) cuenta una vez");
+    const lq = sinComent(LQ), li = cuerpoFn(lq, "liquidar");
+    if (!/evt_liq_fallidas\(s\.event_date_id\) as fall/.test(li)) falla(G, LQ, 0, "liquidar: mira las devoluciones de boletos fallidas sin resolver de cada fecha (evt_liq_fallidas)");
+    if ((li.match(/when x\.fall > 0 then 'devolucion'/g) ?? []).length !== 2 || !/x\.fall = 0 and x\.acc/.test(li) || !/s\.hold_kind in \('disputa', 'cuenta', 'devolucion'\)/.test(li) || !/s\.fall > 0 \? "devolucion"/.test(li))
+      falla(G, LQ, 0, "liquidar: con una fallida sin resolver retiene por 'devolucion' (no paga) y la suelta sola al resolverse");
+    if (!/devolucion: \{ es: "[^"]{20,}", en: "[^"]{20,}" \}/.test(lq)) falla(G, LQ, 0, "MOTIVO_HOLD: el motivo 'devolucion' en ES/EN (lo ve el organizador)");
+    if ((sinComent("apps/web/app/admin/Liquidaciones.tsx").match(/devolucion: "[^"]{20,}"/g) ?? []).length !== 2) falla(G, "apps/web/app/admin/Liquidaciones.tsx", 0, "Liquidaciones: el motivo 'devolucion' en el Super Admin");
+    // La clase, por todo el código: nada más pasa una liquidación a 'paying' ni le transfiere al organizador.
+    for (const f of archivos.filter((x) => /^(apps|services|scripts)\//.test(x) && /\.(tsx?|mjs|cjs|js)$/.test(x) && !x.includes("node_modules"))) {
+      if (f === LQ || f === "apps/web/lib/pagos/pasarela.ts") continue;
+      const t = sinComent(f);
+      if (/update\s+event_settlements\b[^`]*?\bstatus\s*=\s*'paying'\s*(?:,|where)/.test(t)) falla(G, f, 0, "pasa una liquidación a 'paying' fuera de liquidar (que mira las devoluciones fallidas)");
+      if (/pasarela\.transferir\(/.test(t) && /^(apps|services)\//.test(f) && !/^apps\/web\/lib\/pagos\//.test(f)) falla(G, f, 0, "le transfiere al organizador fuera de evt-liquidacion › pagarUna");
+    }
+    for (const [fn, re] of [["liquidar", /update event_settlements set status = 'paying'/], ["pagarUna", /pasarela\.transferir\(/]]) if (!re.test(cuerpoFn(lq, fn))) falla(G, LQ, 0, `${fn}: no encontré dónde ${fn === "liquidar" ? "pasa a 'paying'" : "transfiere"} (el guardián lo busca ahí)`);
+    if ((lq.match(/update event_settlements set status = 'paying'/g) ?? []).length !== 1 || (lq.match(/pasarela\.transferir\(/g) ?? []).length !== 1) falla(G, LQ, 0, "evt-liquidacion: un solo paso a 'paying' (liquidar) y una sola transferencia (pagarUna)");
+    const dp = cuerpoFn(sinComent(DA), "devueltaPorFuera");
+    if (!/update refunds set outside_by = \$2::uuid, outside_note = \$3 where id = \$1::bigint and status = 'failed' and outside_at is null/.test(dp) || !/dinero\.alerta\.devuelta_por_fuera/.test(dp)) falla(G, DA, 0, "devueltaPorFuera: marca una vez (where outside_at is null) con su auditoría en la misma transacción");
+    if (!/esSuPersona\(/.test(dp) || !/esSuNegocio\(/.test(dp)) falla(G, DA, 0, "devueltaPorFuera: nadie del equipo lo hace sobre lo suyo");
+    if (!/r\.outside_at is null and not exists \(select 1 from refunds y where y\.retry_of = r\.id\)/.test(cuerpoFn(sinComent("apps/web/lib/cobros.ts"), "devolucionesDe"))) falla(G, "apps/web/lib/cobros.ts", 0, "devolucionesDe: una devuelta por fuera ya no se le muestra a la persona como fallida");
   },
 
   /* 9t9 (21 nov) · barridoUnoPorUno, por clase (CI 44940985674: un plan con su intención rota dejó sin cobrar a todos los planes detrás de él, cada minuto):

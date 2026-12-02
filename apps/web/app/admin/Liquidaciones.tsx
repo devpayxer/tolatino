@@ -23,8 +23,8 @@ const ST = (E2: EF): Record<string, [string, string]> => ({
   pending: [E2("PENDIENTE", "PENDING"), "action"], held: [E2("RETENIDA", "HELD"), "danger"], paying: [E2("EN CAMINO", "ON THE WAY"), "action"],
   paid: [E2("PAGADA", "PAID"), "signal"], reversed: [E2("AJUSTADA", "ADJUSTED"), "neutral"]
 });
-const HOLD: Record<string, string> = { disputa: "Disputa abierta (sale sola al cerrarse)", nuevo: "Primer evento grande de un organizador nuevo", cuenta: "La cuenta de cobro no recibe pagos", admin: "Retenida por To'Latino" };
-const HOLD_EN: Record<string, string> = { disputa: "Open dispute (releases on its own when closed)", nuevo: "First big event from a new organizer", cuenta: "The payout account can’t receive payments", admin: "Held by To'Latino" };
+const HOLD: Record<string, string> = { disputa: "Disputa abierta (sale sola al cerrarse)", nuevo: "Primer evento grande de un organizador nuevo", cuenta: "La cuenta de cobro no recibe pagos", admin: "Retenida por To'Latino", devolucion: "Una devolución de boletos falló y no se ha resuelto (sale sola al devolverla otra vez o marcarla devuelta por fuera)" };
+const HOLD_EN: Record<string, string> = { disputa: "Open dispute (releases on its own when closed)", nuevo: "First big event from a new organizer", cuenta: "The payout account can’t receive payments", admin: "Held by To'Latino", devolucion: "A ticket refund failed and isn’t resolved (releases on its own when refunded again or marked refunded outside)" };
 
 export function Liquidaciones({ d, st, q, puede }: { d: LiqAdmin; st: string | null; q: string; puede: { decidir: boolean; exportar: boolean } }) {
   const router = useRouter(), path = usePathname(), sp = useSearchParams(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x", stTxt = ST(E2);

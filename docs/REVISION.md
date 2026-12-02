@@ -6917,13 +6917,29 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   auditoría. **Qué mirar (teléfono y computadora):** las capturas eq9b2-soporte-negocio, eq9b2-soporte-soltar y eq9b2-soporte-lista, en 390 y 1360.
   Solo pasa con alguien del equipo que tiene un caso propio o de su negocio. Ayuda al día (ES/EN): admin-soporte.
 
+## Dinero: el martes del organizador espera una devolución de boletos fallida, y «Devuelta por fuera» (2 dic · migración 0266) — en mi rama, sin subir — tres cosas para ti
+- **Qué pasaba:** si cancelabas una fecha, todo se devolvía a los compradores; pero si Stripe daba por fallida una de esas devoluciones antes del martes,
+  el martes se le pagaba al organizador el dinero de esa devolución, de un evento que no ocurrió. Y una devolución que el equipo le pagaba a la persona por
+  otro medio (cheque, transferencia) no quedaba anotada en ningún sitio: el organizador se quedaba con ese dinero.
+- **Ahora (Opus lo escribió, tras la revisión de Fable):** mientras una fecha tenga una devolución de boletos fallida sin resolver, su pago del martes queda
+  **retenido** (el organizador lee «La devolución de un comprador no se completó y la estamos resolviendo: tu pago sale en cuanto quede resuelta», sin
+  culpa) y sale solo en cuanto se resuelve. En la alerta de la devolución hay **«Devuelta por fuera»**: anota que ya le pagaste a la persona por otro
+  medio (con tu nombre y tu nota, una vez, no se borra); cuenta como devuelta para el organizador (si ya cobró ese dinero, queda debiéndolo y se le revierte una vez)
+  y ya no se puede devolver otra vez.
+- **Qué mirar (cuando suba):** Super Admin › Planes › Ingresos › Alertas, en una «Devolución que Stripe dio por fallida» de boletos: «Devolver otra vez» y
+  «Devuelta por fuera». Super Admin › Eventos y boletos › Liquidaciones: la fecha RETENIDA con su motivo. (Las alertas se fabrican con una prueba.)
+- **Decidí yo (lo más seguro; todo se cambia):**
+  1. *Retener el martes* de esa fecha mientras la devolución no se resuelva. Si prefieres pagarlo y recuperarlo después del organizador (descuento o
+     reversión), se cambia.
+  2. *«Resuelta» a secas no suelta el martes:* solo «Devolver otra vez» (cuando sale) o «Devuelta por fuera». Así nadie suelta el dinero sin decir qué pasó
+     con el de la persona.
+  3. *En una cadena* (se devolvió otra vez y también falló), «Devuelta por fuera» se marca en la última devolución, no en la de antes.
+
 ## Dinero: «Devolver otra vez» unos boletos, probado con el martes ya pagado y con un boleto transferido (2 dic) — sin cambios en pantalla — una pregunta para ti
 - **Qué se hizo:** nada cambió en la app; se probó con datos lo que faltaba (`din9t10`, 56 comprobaciones). Si a la persona no le llegó la devolución de
-  unos boletos y el equipo la devuelve otra vez después de que el organizador ya cobró su martes, el organizador queda debiendo lo devuelto (menos la
-  comisión que To'Latino le cede) y se le descuenta del siguiente pago o, si no tiene otro, se le revierte una sola vez. Con un boleto que alguien le
+  unos boletos después de que el organizador ya cobró su martes (sin ese dinero), devolverla otra vez no le cobra nada; y si se le pagó con ese dinero y
+  el equipo la marca «Devuelta por fuera», queda debiéndolo (menos la comisión que To'Latino le cede) y se le revierte una sola vez. Con un boleto que alguien le
   pasó a otra persona, el dinero vuelve a la tarjeta de quien pagó y el aviso le llega a él.
 - **Qué mirar:** nada a mano (las alertas de devoluciones fallidas se fabrican con una prueba).
-- **Decide tú (j):** hoy una devolución de boletos que Stripe da por fallida **no frena** el pago del martes de esa fecha: el organizador cobra ese dinero
-  mientras el equipo decide con la persona, y si se devuelve otra vez se le recupera después (descuento o reversión). **Alternativa:** retener el martes
-  de esa fecha mientras haya una devolución fallida sin decidir (más seguro para el dinero; el organizador espera más). Lo dejé como estaba porque frenar
-  pagos es un cambio de trato con el organizador.
+- **(j), decidido (ver la entrada de arriba):** el martes de esa fecha ahora espera a que la devolución se resuelva (antes no la esperaba, y en una fecha
+  cancelada se pagaba el neto entero). Con la deuda y su reversión probadas para «Devuelta por fuera».

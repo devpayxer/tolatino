@@ -67,6 +67,16 @@ export async function devolverOtraVezTx(alerta: string, nota: string): Promise<R
   return r.ok ? { ok: true, mensaje: r.msg } : { ok: false, mensaje: r.msg };
 }
 
+/* 2 dic (0266) · «Devuelta por fuera» una devolución de boletos fallida desde su alerta: el mismo permiso que Devolver (tx:aprobar); lo demás lo decide el servidor
+   y la base (lib/dinero-alertas.ts › devueltaPorFuera, refunds_por_fuera). */
+export async function devueltaPorFueraTx(alerta: string, nota: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: E2("Tu rol no devuelve dinero.", "Your role does not refund money.") };
+  const r = await (await import("@/lib/dinero-alertas")).devueltaPorFuera(s, String(alerta ?? ""), String(nota ?? ""), E2);
+  return r.ok ? { ok: true, mensaje: r.msg } : { ok: false, mensaje: r.msg };
+}
+
 /* Sandbox: simular una disputa del banco sobre un cobro, y el resultado del banco después de responder (2r). Solo con el
    simulador de pagos (en producción las disputas llegan de Stripe). */
 /* 9u · Las dos simulaciones (solo en el sandbox) dejan su línea en la auditoría con la nota de la hoja: antes se pedía y no se guardaba. */

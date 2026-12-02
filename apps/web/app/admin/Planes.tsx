@@ -10,7 +10,7 @@ import { useState, type ComponentType } from "react";
 import type { DatosPlanes, Ingresos, TabPlan } from "@/lib/admin-planes";
 import { comisionProgramar, impuestoProgramar, ingresosCsv, planCortesia, planExtender, planQuitarCortesia, planReintentar } from "./acciones-planes";
 import { alertaDecidir, alertaNota, alertaPreguntar, conciliacionNota, conciliarOtraVez } from "./acciones-conciliacion";
-import { devolverOtraVezTx } from "./acciones-tx";
+import { devolverOtraVezTx, devueltaPorFueraTx } from "./acciones-tx";
 import type { DiaConc, FilaDif } from "@/lib/conciliacion";
 import type { FilaAlerta, OpcionRevision, PorQueNo, TipoAlerta } from "@/lib/dinero-alertas";
 /* 9k · Planes › Ingresos · Conciliación (el guardián del dinero) y las alertas del dinero. */
@@ -122,6 +122,12 @@ export function Planes({ d, ing, imp = null, conc = null, tab, est, editar, apro
             sub: E2("Se devuelve lo mismo que falló, a la misma tarjeta, una sola vez. Los boletos siguen devueltos. La nota queda en la auditoría con tu nombre.", "The same amount that failed is refunded to the same card, only once. The tickets stay refunded. The note stays in the audit log with your name."),
             plantillas: [E2("Hablé con la persona: quiere su dinero de vuelta.", "I spoke with the person: they want their money back."), E2("El banco de la persona confirmó que ya puede recibirla.", "The person’s bank confirmed it can receive it now.")],
             nota: "interna", hacer: (m) => devolverOtraVezTx(a.id, m) }) }] : []),
+          // 0266 · «Devuelta por fuera» (refund_failed de boletos): el equipo le pagó a la persona por otro medio. Cuenta como devuelta en el libro del
+          // organizador (su martes deja de esperar; si ya cobró, la debe). Lo ofrece el servidor; la base lo impone una vez y sin «otra vez».
+          ...(a.porFuera && !a.suya ? [{ l: E2("Devuelta por fuera", "Refunded outside"), v: "secondary", onClick: () => setConf({ titulo: `${E2("Devuelta por fuera", "Refunded outside")} · ${usd(a.porFuera!)}`, cta: E2("Marcar devuelta por fuera", "Mark refunded outside"), peligro: true,
+            sub: E2("Solo si ya le pagaste a la persona por otro medio. No se manda nada a Stripe y ya no se podrá devolver otra vez. Cuenta como devuelta para el organizador: su pago deja de esperarla y, si ya cobró, se le descuenta. La nota queda en la auditoría con tu nombre.", "Only if you already paid the person another way. Nothing is sent to Stripe and it can no longer be refunded again. It counts as refunded for the organizer: their payout stops waiting and, if already paid, it’s deducted. The note stays in the audit log with your name."),
+            plantillas: [E2("Se le mandó un cheque a la persona; comprobante en el caso.", "A check was sent to the person; receipt in the case."), E2("Se le devolvió por transferencia bancaria; comprobante en el caso.", "Refunded by bank transfer; receipt in the case.")],
+            nota: "interna", hacer: (m) => devueltaPorFueraTx(a.id, m) }) }] : []),
           // 9t6 · Una gateway_review que se puede decidir se cierra decidiendo (si solo se marcara resuelta, la intención seguiría en camino).
           ...(a.revisar || a.suyoNeg ? [] : [{ l: E2("Resuelta", "Resolved"), v: "secondary", onClick: () => nota(E2("Cómo se resolvió", "How it was resolved"), E2("Marcar resuelta", "Mark resolved"), [E2("Stripe ya lo hizo.", "Stripe already did it."), E2("Se respondió la disputa con evidencia.", "The dispute was answered with evidence."), E2("El banco del negocio ya recibió el pago.", "The business’s bank received the payout.")], (m) => alertaNota(a.id, "resuelta", m)) }]),
         ] : undefined })) }]

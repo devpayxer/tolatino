@@ -1,7 +1,7 @@
 # Panel › Cobros de eventos: lo que te llega el martes · Event payouts: what you get on Tuesday
 
 _Pantallas: **Panel › Cobros y plan › Cobros con tarjeta › PAGOS DE EVENTOS · POR FECHA** y **Panel › Eventos › la ficha › DINERO DEL EVENTO**. Solo
-el dueño o quien maneja Cobros. Versión: 10 nov 2026. Audiencia: negocio. Tema: panel._
+el dueño o quien maneja Cobros. Versión: 2 dic 2026. Audiencia: negocio. Tema: panel._
 
 ## Qué hace
 - Los boletos se cobran **en To'Latino** (no en tu cuenta) y se te **transfieren el martes después de cada fecha** (Configuración: día de pago).
@@ -22,6 +22,7 @@ el dueño o quien maneja Cobros. Versión: 10 nov 2026. Audiencia: negocio. Tema
 | Devolvemos algo de una fecha ya pagada (o pierdes una disputa) | Se descuenta de tu siguiente pago. Si en 14 días no tienes otro, se revierte de la transferencia. Nunca se descuenta dos veces. |
 | Cancelaste una fecha | Se liquida en $0: todo volvió a los compradores. |
 | Hay devoluciones en camino | El pago de esa fecha espera a que terminen. |
+| La devolución de un comprador no se completó (su banco no la recibió) | Esa fecha queda **RETENIDA** con el motivo «La devolución de un comprador no se completó y la estamos resolviendo». To'Latino se la hace llegar al comprador y entonces tu pago sale solo, sin ese monto (es dinero del comprador). No tienes que hacer nada. |
 
 **Los plazos de esta página** (el día de pago: el martes después de cada fecha) son los de hoy: To'Latino los fija en su Configuración y la pantalla siempre dice el que vale en ese momento.
 
@@ -51,6 +52,7 @@ el dueño o quien maneja Cobros. Versión: 10 nov 2026. Audiencia: negocio. Tema
 | We refund something from a date already paid (or you lose a dispute) | It is deducted from your next payout. If you have no other in 14 days, it is reversed from the transfer. It is never deducted twice. |
 | You canceled a date | It settles at $0: everything went back to the buyers. |
 | There are refunds on their way | That date's payout waits until they finish. |
+| A buyer's refund didn't go through (their bank didn't receive it) | That date is left **HELD** with the reason «A buyer's refund didn't go through and we're sorting it out». To'Latino gets it to the buyer and then your payout goes out on its own, without that amount (it is the buyer's money). You don't need to do anything. |
 
 **The deadlines on this page** (payout day: the Tuesday after each date) are today's: To'Latino sets them in its Configuration and the screen always says the
 one that applies at that moment.

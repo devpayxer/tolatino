@@ -14,11 +14,13 @@
 //      queda hecha una vez (sin el arreglo: queda marcada a mano Y devuelta en Stripe, el cliente cobra dos veces). Pasados los minutos, sí se deja.
 //   5. (d) La devolución de un patrocinio que primero quedó «sin respuesta» y después Stripe dio por fallida: la fila dice lo último que dijo Stripe (cuándo y
 //      con qué código) y ofrece «Resolver a mano», que la cierra.
-//   6. (2 dic, lo que quedó «sin probar con datos») «Devolver otra vez» con el pago del martes ya hecho al organizador: (i) fallida antes del martes → el
-//      martes la pagó; devuelta otra vez, el organizador debe lo devuelto menos la comisión cedida (evt_liq_deuda) y, sin otra liquidación, el barrido
-//      (revertirDeudas, real) se lo revierte una sola vez; (ii) fallida después del martes → ni deuda ni reversión.
-//   7. (2 dic) Con un boleto transferido: la cancelación real (anotarDevolucionTotal) devuelve también el que tiene quien lo recibió; devuelta otra vez, va a
-//      la tarjeta de quien pagó (el aviso a él, no a quien lo recibió), por todo, y los boletos y sus líneas no cambian.
+//   6. (2 dic, 0266) El martes del organizador con la liquidación REAL (liquidar): (i) fecha cancelada y la devolución fallida antes del martes → NO se
+//      paga (retenido 'devolucion', aviso y panel con el motivo ES/EN; la base tampoco deja pasar a 'paying'); devuelta otra vez → sale solo, sin ese
+//      dinero; (ii) fallida después del martes → ni deuda ni reversión al devolverla otra vez.
+//   7. (2 dic) Con un boleto transferido y devolución parcial: la cancelación real (anotarDevolucionTotal) del que tiene quien lo recibió; devuelta otra vez,
+//      va a la tarjeta de quien pagó (el aviso a él), la comisión cedida vuelve a contar una vez, y los boletos y su línea no cambian.
+//   8. (2 dic, 0266) «Devuelta por fuera»: cuenta en el libro (y su comisión cedida), una vez, cierra la alerta y suelta el martes; nunca después «otra
+//      vez»; con el martes ya pagado entero, el organizador la debe y revertirDeudas se lo revierte una vez; en una cadena, solo la última.
 // Uso: DATABASE_URL=… node pruebas/e2e/din9t10.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 require('../lib/entorno.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
@@ -56,6 +58,12 @@ const P = {
     return H.length > 1 ? { ok: true, varios: H } : { ok: true, hallado: H[0] ?? null };
   },
   buscarCobro: async () => ({ ok: false }), buscarTransferencia: async () => ({ ok: false }), liberar: async () => ({ ok: true }), cliente: async () => null, intento: async () => null,
+  // El pago del martes al organizador (partes 6 y 8): una transferencia por llave, como Stripe (con la fecha, para contarlas).
+  transferencias: new Map(),
+  async transferir(x) {
+    if (!this.transferencias.has(x.idem)) this.transferencias.set(x.idem, { id: `tr_fake_0266_${hex()}`, fid: String(x.meta?.event_date_id ?? ''), n: x.centavos });
+    return { ok: true, id: this.transferencias.get(x.idem).id };
+  },
   // Las reversiones al organizador (parte 6): una vez por llave, como Stripe; `revOk` en falso = sin respuesta (lo de siempre en las otras partes).
   revOk: false, reversiones: new Map(),
   async revertirTransferencia(tr, n, idem) {
@@ -410,57 +418,65 @@ async function tel() {
     // Para la prueba de navegador (din9t10b): otra igual, abierta, con su número de patrocinio en el texto.
   }
 
-  console.log('6 · «Devolver otra vez» con el pago del martes ya hecho al organizador');
+  // ── Lo del martes del organizador (partes 6 y 8): la liquidación REAL (crearLiquidaciones + liquidar + pagarUna, con la pasarela de mentira). ──
+  const nuevoNeg = async () => {
+    const id = (await q1(`insert into businesses (id, city_id, category_id, name, status) values ($1, 'hzl', 'NEG-BELL', 'Prueba 0266 martes', 'active') returning id`, [`p0266-${hex().slice(0, 8)}`])).id;
+    await db.query(`insert into stripe_accounts (business_id, stripe_account_id, status, charges_enabled, payouts_enabled, requirements, bank_last4, simulated) values ($1, $2, 'enabled', true, true, '[]'::jsonb, '4321', true)`, [id, `acct_sim_${id}`]);
+    return id;
+  };
+  const deuda = async (biz) => Number((await q1(`select evt_liq_deuda($1) as d`, [biz])).d);
+  const revs = async (biz) => (await db.query(`select amount_cents::int as n, status as st from event_settlement_reversals where business_id = $1 order by id`, [biz])).rows;
+  const liqDe = (fid) => q1(`select id::text, status as st, hold_kind as hk, net_cents::int as net, base_cents::int as base, transfer_id as tr from event_settlements where event_date_id = $1::bigint`, [fid]);
+  // El barrido es de toda la base (con otras fechas de otras pruebas): se repite hasta que la de esta fecha llega a lo esperado (o 5 vueltas).
+  const liquidarHasta = async (fid, st) => { for (let i = 0; i < 5; i++) { await LQ.liquidar(); if ((await liqDe(fid))?.st === st) return; } };
+  const transferenciasA = (fid) => [...P.transferencias.values()].filter((x) => x.fid === String(fid)).length;
+  const fallidasDe = async (fid) => Number((await q1(`select evt_liq_fallidas($1::bigint) as n`, [fid])).n);
+  const atrasarPago = (fid) => crudo((k) => k.query(`update event_settlements set paid_at = now() - interval '10 days' where event_date_id = $1::bigint`, [fid]));
+
+  console.log('6 · El martes del organizador espera una devolución de boletos fallida (0266)');
   {
-    const nuevoNeg = async () => (await q1(`insert into businesses (id, city_id, category_id, name, status) values ($1, 'hzl', 'NEG-BELL', 'Prueba 0209 martes', 'active') returning id`, [`p0209m-${hex().slice(0, 8)}`])).id;
-    // El martes pagado: la liquidación de la fecha con lo que el libro decía ese día (la base), transferida hace 10 días (más que evt_ajuste_dias).
-    const pagarMartes = async (O, biz, net) => (await crudo((k) => k.query(
-      `insert into event_settlements (event_date_id, event_id, business_id, city_id, pay_on, status, idem_key, gross_cents, base_cents, net_cents, destination, paying_at, transfer_id, paid_at)
-       values ($1::bigint, $2::bigint, $3, 'hzl', current_date - 10, 'paid', 'evt-liq-' || $1, $4, $4, $4, 'acct_fake_0209', now() - interval '10 days', $5, now() - interval '10 days') returning id::text`,
-      [O.fid, O.e, biz, net, `tr_fake_0209_${hex()}`]))).rows[0].id;
-    const deuda = async (biz) => Number((await q1(`select evt_liq_deuda($1) as d`, [biz])).d);
-    const revs = async (biz) => (await db.query(`select amount_cents::int as n, status as st from event_settlement_reversals where business_id = $1 order by id`, [biz])).rows;
-    const liqSt = async (id) => (await q1(`select status from event_settlements where id = $1::bigint`, [id])).status;
-    // (i) Stripe la dio por fallida ANTES del martes: el martes le pagó al organizador lo que no llegó a la persona. Devolverla otra vez lo deja debiendo lo
-    //     devuelto menos la comisión que To'Latino cede (2000 − 300) y, sin otra liquidación en evt_ajuste_dias, se le revierte de su transferencia, una vez.
+    // (i) La fecha se canceló y Stripe dio por fallida la devolución ANTES del martes: el martes NO se paga (antes se pagaba el neto entero de un evento
+    //     que no ocurrió); queda retenido con su motivo, el organizador lo ve sin culpa y la base tampoco deja pasar a 'paying'.
     const b6 = await nuevoNeg();
     const O = await ordenBoletos(5000, 500, { biz: b6, dias: -12 });
     const F = await fallida(O);
-    const L1 = await liq(O.fid);
-    const s6 = await pagarMartes(O, b6, L1.base);
-    ok(L1.base === 4500 && L1.pendientes === 0 && await deuda(b6) === 0, `la fallida no frena el martes y se pagó entera (base ${L1.base}, deuda ${await deuda(b6)})`);
-    const a = await idAlerta('refund_failed', F.rf);
-    ok((await filaAlerta('refund_failed', F.rf))?.otraVez === 2000, 'con el martes pagado, el servidor sigue ofreciendo «Devolver otra vez»');
-    const r = await alertas.devolverOtraVez(S, a, 'Hablé con la persona; el martes ya se pagó.');
-    const L2 = await liq(O.fid);
-    ok(r.ok && (await otraDe(F.rf))?.st === 'done' && (await pago(O.p)).dev === 2000 && L2.base === 2800 && await deuda(b6) === 1700,
-      `devuelta otra vez: el organizador queda debiendo lo devuelto menos la comisión cedida (deuda ${await deuda(b6)}, base ${L1.base}→${L2.base}) (${r.msg})`);
-    P.revOk = true;
-    // Lo que se le pidió a la pasarela contra la transferencia de ESTE martes (el barrido es de todos los organizadores de la base).
-    const tr6 = (await q1(`select transfer_id as tr from event_settlements where id = $1::bigint`, [s6])).tr;
-    const aStripe = () => [...P.reversiones.values()].filter((x) => x.tr === tr6).length;
-    await LQ.revertirDeudas();
-    const R = await revs(b6);
-    ok(R.length === 1 && R[0].n === 1700 && R[0].st === 'done' && aStripe() === 1 && await deuda(b6) === 0 && await liqSt(s6) === 'paid',
-      `sin otra liquidación, se le revierte 1700 de su transferencia, una vez (${JSON.stringify(R)}, deuda ${await deuda(b6)})`);
-    await LQ.revertirDeudas();
-    ok((await revs(b6)).length === 1 && aStripe() === 1, 'otra pasada del barrido no le revierte otra vez');
+    const n0 = avisados.length;
+    await liquidarHasta(O.fid, 'held');
+    const L1 = await liqDe(O.fid);
+    ok(L1?.st === 'held' && L1.hk === 'devolucion' && !L1.tr && transferenciasA(O.fid) === 0 && await fallidasDe(O.fid) === 1,
+      `con la fallida sin resolver, el martes no se paga: retenido por «devolucion» (${L1?.st}/${L1?.hk}, transferencias ${transferenciasA(O.fid)})`);
+    const av = avisados.slice(n0).find((x) => x[0] === 'b' && x[1] === b6 && x[2] === 'evt_pago_retenido');
+    ok(!!av && /devolución de un comprador/.test(av[3]?.motivo?.es ?? '') && /refund didn't go through/.test(av[3]?.motivo?.en ?? ''), `el organizador recibe el aviso con el motivo, ES/EN (${av?.[3]?.motivo?.es})`);
+    const panel = (await LQ.liquidacionesPanel(b6, null)).filas.find((x) => x.fecha === O.fid);
+    ok(panel?.st === 'retenida' && /la estamos resolviendo/.test(panel?.motivo?.es ?? ''), `y lo ve en su panel (${panel?.st}: ${panel?.motivo?.es})`);
+    const base = await (async () => {
+      const k = await db.connect();
+      try { await k.query('begin'); await k.query(`update event_settlements set status = 'pending', hold_kind = null where id = $1::bigint`, [L1.id]); await k.query(`update event_settlements set status = 'paying' where id = $1::bigint`, [L1.id]); return ''; }
+      catch (e) { return String(e.message); } finally { await k.query('rollback').catch(() => undefined); k.release(); }
+    })();
+    ok(/evt_liq_fallida/.test(base), `la base tampoco deja pasarlo a 'paying' (${base.slice(0, 70)})`);
+    const r = await alertas.devolverOtraVez(S, await idAlerta('refund_failed', F.rf), 'Hablé con la persona.');
+    await liquidarHasta(O.fid, 'paid');
+    const L2 = await liqDe(O.fid);
+    ok(r.ok && L2?.st === 'paid' && L2.net === 2800 && transferenciasA(O.fid) === 1 && await deuda(b6) === 0 && (await revs(b6)).length === 0,
+      `devuelta otra vez, el martes sale solo y sin ese dinero (neto ${L2?.net}), sin deuda ni reversión (${r.msg})`);
     // (ii) La devolución salió ANTES del martes (el martes pagó sin ese dinero) y Stripe la dio por fallida DESPUÉS: ese dinero lo tiene To'Latino, no el
-    //      organizador. Devolverla otra vez no le cobra nada a nadie (deuda 0, sin reversión), y mientras estaba fallida el organizador no «ganó» nada.
+    //      organizador. Devolverla otra vez no le cobra nada a nadie (deuda 0, sin reversión).
     const b7 = await nuevoNeg();
     const O2 = await ordenBoletos(5000, 500, { biz: b7, dias: -12 });
-    let s7 = null, base7 = null;
-    const F2 = await fallida(O2, 2000, 300, async () => { base7 = (await liq(O2.fid)).base; s7 = await pagarMartes(O2, b7, base7); });
-    const L3 = await liq(O2.fid);
+    const F2 = await fallida(O2, 2000, 300, () => liquidarHasta(O2.fid, 'paid'));
+    const base7 = (await liqDe(O2.fid))?.net, L3 = await liq(O2.fid);
     ok(base7 === 2800 && L3.base === 4500 && await deuda(b7) === 0, `fallida después del martes: el libro sube (${base7}→${L3.base}) pero no se le paga ni se le debe al organizador (deuda ${await deuda(b7)})`);
     const r2 = await alertas.devolverOtraVez(S, await idAlerta('refund_failed', F2.rf), 'Hablé con la persona.');
+    await atrasarPago(O2.fid);
+    P.revOk = true;
     await LQ.revertirDeudas();
-    ok(r2.ok && (await otraDe(F2.rf))?.st === 'done' && (await liq(O2.fid)).base === 2800 && await deuda(b7) === 0 && (await revs(b7)).length === 0 && await liqSt(s7) === 'paid',
-      `devuelta otra vez: el libro vuelve a lo que se pagó el martes, sin deuda ni reversión (${r2.msg})`);
     P.revOk = false;
+    ok(r2.ok && (await otraDe(F2.rf))?.st === 'done' && (await liq(O2.fid)).base === 2800 && await deuda(b7) === 0 && (await revs(b7)).length === 0 && (await liqDe(O2.fid))?.st === 'paid',
+      `devuelta otra vez: el libro vuelve a lo que se pagó el martes, sin deuda ni reversión (${r2.msg})`);
   }
 
-  console.log('7 · «Devolver otra vez» unos boletos con uno transferido');
+  console.log('7 · «Devolver otra vez» unos boletos con uno transferido (devolución parcial: la comisión cedida cuenta)');
   {
     const v = (await q1(`insert into users (phone, first_name, last_name) values ($1, 'Amiga', 'Recibe') returning id::text`, [await tel()])).id;
     const O = await ordenBoletos(4000, 400);
@@ -478,30 +494,89 @@ async function tel() {
         [orig.id, O.op, O.fid, u, crypto.randomBytes(32).toString('hex'), crypto.randomBytes(32).toString('hex'), nuevo.id, v, Buffer.from([0])]);
       return { suyo, orig, nuevo };
     });
-    // La cancelación de la fecha con el código real (anotarDevolucionTotal: todo lo vivo de la orden, también lo que tiene quien lo recibió, a la tarjeta de
-    // quien pagó); Stripe la hace y después la da por fallida.
+    // La devolución total (código real: anotarDevolucionTotal) SOLO del boleto que tiene quien lo recibió (parcial: el otro sigue vivo), a la tarjeta de
+    // quien pagó; Stripe la hace y después la da por fallida.
     const idem = `evtcx-${O.cx}-${O.op}`;
-    const DT = await D.tx((c) => BO.anotarDevolucionTotal(c, { op: O.op, por: 'event_cancelled', actor: null, byKind: 'business', idem, motivo: 'Evento cancelado: clima', usados: true }));
+    const DT = await D.tx((c) => BO.anotarDevolucionTotal(c, { op: O.op, por: 'event_cancelled', actor: null, byKind: 'business', idem, motivo: 'Evento cancelado: clima', usados: true, codes: [T.nuevo.code] }));
     await db.query(`update event_cancellations set refunded_cents = refunded_cents + $2 where id = $1::bigint`, [O.cx, DT.total]);
     const re = `re_fake_0209_tr_${hex()}`;
     await BO.cerrarDevolucionBoletos(DT.rf, re);
     await cobros.devolucionFallidaEnStripe(re, 'expired_or_canceled_card', DT.total);
     const st = async (id) => (await q1(`select status from tickets where id = $1::bigint`, [id])).status;
-    ok(DT.total === 4000 && DT.holders.includes(v) && (await refund(DT.rf)).st === 'failed' && await st(T.nuevo.id) === 'refunded' && await st(T.orig.id) === 'replaced',
-      `la cancelación devolvió los dos (también el transferido) y Stripe la dio por fallida (${DT.total}, ${await st(T.nuevo.id)})`);
+    const L0 = await liq(O.fid);
+    ok(DT.total === 2000 && DT.holders.includes(v) && (await refund(DT.rf)).st === 'failed' && await st(T.nuevo.id) === 'refunded' && await st(T.suyo.id) === 'valid' && L0.fee === 400 && L0.base === 3600,
+      `devuelto el transferido (2000) y Stripe la dio por fallida: la comisión cedida deja de contar (comisión ${L0.fee}, base ${L0.base})`);
     const a = await idAlerta('refund_failed', DT.rf), d = await detalleDe('refund_failed', DT.rf);
-    ok(!!a && d.includes(T.nuevo.code) && d.includes(T.suyo.code) && (await filaAlerta('refund_failed', DT.rf))?.otraVez === 4000,
-      `la alerta nombra los dos boletos (el de quien lo recibió también) y ofrece devolver otra vez lo que falló (${(await filaAlerta('refund_failed', DT.rf))?.otraVez})`);
+    ok(!!a && d.includes(T.nuevo.code) && !d.includes(T.suyo.code) && (await filaAlerta('refund_failed', DT.rf))?.otraVez === 2000,
+      `la alerta nombra el boleto de quien lo recibió y ofrece devolver otra vez lo que falló (${(await filaAlerta('refund_failed', DT.rf))?.otraVez})`);
     const n0 = avisados.length;
     const r = await alertas.devolverOtraVez(S, a, 'Hablé con quien pagó.');
     const N = await otraDe(DT.rf), L = await liq(O.fid);
     const nuevos = avisados.slice(n0).filter((x) => x[2] === 'pay_refund');
-    ok(r.ok && N?.st === 'done' && N.amt === 4000 && N.lineas === DT.rf && (await pago(O.p)).dev === 4000 && L.fee === 0 && L.base === 0,
-      `devuelta otra vez a la tarjeta de quien pagó, por todo, y el organizador no se queda nada ni paga la comisión cedida (${r.msg})`);
+    ok(r.ok && N?.st === 'done' && N.amt === 2000 && N.lineas === DT.rf && (await pago(O.p)).dev === 2000 && L.fee === 200 && L.base === 1800,
+      `devuelta otra vez a la tarjeta de quien pagó; la comisión cedida (200) vuelve a contar una vez (comisión ${L.fee}, base ${L.base}) (${r.msg})`);
     ok(nuevos.length === 1 && nuevos[0][1] === u && !avisados.slice(n0).some((x) => x[1] === v), 'el aviso de la devolución le llega a quien pagó, no a quien recibió el boleto');
-    ok(await st(T.nuevo.id) === 'refunded' && await st(T.suyo.id) === 'refunded' && await st(T.orig.id) === 'replaced'
-      && await n1(`select count(*)::int as n from ticket_refund_lines where refund_id = $1::bigint`, [DT.rf]) === 2 && await n1(`select count(*)::int as n from ticket_refund_lines where refund_id = $1::bigint`, [N.id]) === 0,
-      'los boletos no cambian (ni el de quien lo recibió revive) y sus líneas se quedan con la devolución de antes');
+    ok(await st(T.nuevo.id) === 'refunded' && await st(T.suyo.id) === 'valid' && await st(T.orig.id) === 'replaced'
+      && await n1(`select count(*)::int as n from ticket_refund_lines where refund_id = $1::bigint`, [DT.rf]) === 1 && await n1(`select count(*)::int as n from ticket_refund_lines where refund_id = $1::bigint`, [N.id]) === 0,
+      'los boletos no cambian (ni el de quien lo recibió revive) y su línea se queda con la devolución de antes');
+  }
+
+  console.log('8 · «Devuelta por fuera» (0266): el equipo le pagó a la persona por otro medio');
+  {
+    // (i) Fallida antes del martes (retenido) → «Devuelta por fuera»: cuenta en el libro como devuelta (y su comisión cedida), la alerta se cierra, el martes
+    //     sale sin ese dinero; una sola vez y nunca después «Devolver otra vez».
+    const b8 = await nuevoNeg();
+    const O = await ordenBoletos(5000, 500, { biz: b8, dias: -12 });
+    const F = await fallida(O);
+    await liquidarHasta(O.fid, 'held');
+    const a = await idAlerta('refund_failed', F.rf);
+    ok((await liqDe(O.fid))?.hk === 'devolucion' && (await filaAlerta('refund_failed', F.rf))?.porFuera === 2000, 'retenido, y la alerta ofrece «Devuelta por fuera» por lo que falló');
+    const [r1, r2] = await Promise.all([alertas.devueltaPorFuera(S, a, 'Se le mandó un cheque; comprobante en el caso.'), alertas.devueltaPorFuera(S2, a, 'Se le devolvió por transferencia.')]);
+    const R = await q1(`select status, outside_at is not null as fuera, outside_by::text as por, outside_note as nota from refunds where id = $1::bigint`, [F.rf]);
+    const L = await liq(O.fid);
+    ok([r1, r2].filter((x) => x.ok).length === 1 && R.status === 'failed' && R.fuera && [staffU, staffV].includes(R.por) && await auditadas('dinero.alerta.devuelta_por_fuera', a) === 1,
+      `dos personas a la vez: una sola marca, con quién, nota y una auditoría; la fallida sigue fallida (${r1.msg} | ${r2.msg})`);
+    ok(L.refunded === 2000 && L.fee === 200 && L.base === 2800 && await cancelada(O.cx) === 2000 && await fallidasDe(O.fid) === 0,
+      `cuenta en el libro como devuelta y su comisión cedida también (devuelto ${L.refunded}, comisión ${L.fee}, base ${L.base})`);
+    const fila = await filaAlerta('refund_failed', F.rf);
+    ok(fila?.estado === 'resuelta' && fila?.porFuera == null && fila?.otraVez == null, 'la alerta queda resuelta y ya no ofrece ni «Devuelta por fuera» ni «Devolver otra vez»');
+    const ro = await alertas.devolverOtraVez(S, a, 'Por si acaso.');
+    const crudaOtra = await falla(() => D.tx((c) => cobros.anotarDevolucionPago(c, { paymentId: O.p, centavos: 2000, por: 'admin', actorId: staffU, motivo: 'otra vez', idem: `bol-otra-x-${F.rf}`, otraVezDe: F.rf })));
+    ok(!ro.ok && /por_fuera: esa devolución ya se pagó por fuera/.test(crudaOtra) && !(await otraDe(F.rf)), `y ya no se devuelve otra vez: ni desde la alerta ni directo en la base (${crudaOtra.slice(0, 60)})`);
+    ok(/por_fuera: lo de por fuera no cambia/.test(await falla(() => db.query(`update refunds set outside_note = 'Otra nota distinta' where id = $1::bigint`, [F.rf])))
+      && /por_fuera: una devuelta por fuera se queda así/.test(await falla(() => db.query(`update refunds set status = 'done' where id = $1::bigint`, [F.rf]))), 'lo de por fuera no cambia y la fallida se queda así');
+    await liquidarHasta(O.fid, 'paid');
+    ok((await liqDe(O.fid))?.net === 2800 && await deuda(b8) === 0, `el martes sale solo, sin ese dinero (neto ${(await liqDe(O.fid))?.net}), y sin deuda`);
+    // (ii) El martes ya pagó TODO (la devolución se pidió después) y Stripe la dio por fallida: «Devuelta por fuera» → el organizador la debe (lo devuelto
+    //      menos la comisión cedida, 1700) y, sin otra liquidación, revertirDeudas se lo revierte una sola vez.
+    const b9 = await nuevoNeg();
+    const O3 = await ordenBoletos(5000, 500, { biz: b9, dias: -12 });
+    await liquidarHasta(O3.fid, 'paid');
+    const F3 = await fallida(O3);
+    ok((await liqDe(O3.fid))?.net === 4500 && await deuda(b9) === 0, `martes pagado entero (${(await liqDe(O3.fid))?.net}); la fallida después no le debe nada todavía`);
+    const r3 = await alertas.devueltaPorFuera(S, await idAlerta('refund_failed', F3.rf), 'Se le devolvió por transferencia bancaria.');
+    ok(r3.ok && await deuda(b9) === 1700, `devuelta por fuera: el organizador debe 1700 (${await deuda(b9)})`);
+    await atrasarPago(O3.fid);
+    P.revOk = true;
+    await LQ.revertirDeudas();
+    const R9 = await revs(b9);
+    ok(R9.length === 1 && R9[0].n === 1700 && R9[0].st === 'done' && await deuda(b9) === 0, `sin otra liquidación, se le revierte 1700, una vez (${JSON.stringify(R9)})`);
+    await LQ.revertirDeudas();
+    P.revOk = false;
+    ok((await revs(b9)).length === 1, 'otra pasada del barrido no le revierte otra vez');
+    // (iii) Solo la última de la cadena: si la de otra vez también falló, la de antes no se marca por fuera (la base lo impide); la nueva sí.
+    const O5 = await ordenBoletos(5000, 500);
+    const F5 = await fallida(O5);
+    const a5 = await idAlerta('refund_failed', F5.rf);
+    P.para = `bol-otra-${F5.rf}`; P.plan = ['no'];
+    await alertas.devolverOtraVez(S, a5, 'Hablé con la persona.');
+    P.para = null;
+    const N5 = await otraDe(F5.rf);
+    const rv = await alertas.devueltaPorFuera(S, a5, 'Se le mandó un cheque.');
+    const rb = await falla(() => db.query(`update refunds set outside_by = $2::uuid, outside_note = 'cheque' where id = $1::bigint`, [F5.rf, staffU]));
+    const rn = await alertas.devueltaPorFuera(S, await idAlerta('refund_failed', N5.id), 'Se le mandó un cheque.');
+    ok(N5?.st === 'failed' && (await filaAlerta('refund_failed', F5.rf))?.porFuera == null && !rv.ok && /por_fuera: ya se devolvió otra vez/.test(rb) && rn.ok && await fallidasDe(O5.fid) === 0 && (await liq(O5.fid)).refunded === 2000,
+      `con la de otra vez fallida, se marca la última (no la de antes) y cuenta una vez (${rv.msg} | ${rn.msg})`);
   }
 
   console.log(`\n${checks - fallas}/${checks} comprobaciones`);

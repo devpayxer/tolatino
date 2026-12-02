@@ -866,7 +866,7 @@ export async function fallarDevolucionPago(r: { id: string; amt: number; idem: s
 export async function devolucionesDe(opId: string): Promise<{ camino: number; fallida: number }> {
   return (await db().query<{ camino: number; fallida: number }>(
     `select coalesce(sum(r.amount_cents) filter (where r.status = 'pending'), 0)::int as camino,
-            coalesce(sum(r.amount_cents) filter (where r.status = 'failed' and r.manual_at is null and not exists (select 1 from refunds y where y.retry_of = r.id)), 0)::int as fallida
+            coalesce(sum(r.amount_cents) filter (where r.status = 'failed' and r.manual_at is null and r.outside_at is null and not exists (select 1 from refunds y where y.retry_of = r.id)), 0)::int as fallida
        from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint`, [opId])).rows[0] ?? { camino: 0, fallida: 0 };
 }
 
