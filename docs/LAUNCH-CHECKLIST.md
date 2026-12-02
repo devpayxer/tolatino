@@ -2525,7 +2525,7 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       DENTRO de ayudantes que no son la función del barrido: `push/cola.resolver` (SMS de respaldo de lo resuelto), `crecimiento/campanas.enviarLote` (SMS
       por persona), `tiendas/tuberia.revisarTestflight` (por build; ya traga lo de Apple y aplaza) y `fotos-privadas.moverAPrivada` (variantes tras mover);
       `ciudades/aviso.lote` sí se convirtió (las personas ya reclamadas). (2) y (5) esperan al fundador; (3), (7), (8) como estaban.
-- [ ] **→ 9t** · **Dinero por clase: lo que queda después de 9t8 (21 nov):** lo que de verdad sigue abierto de las líneas de 9t3–9t7 (cerradas arriba).
+- [x] **→ 9t** · **Dinero por clase: lo que queda después de 9t8 (21 nov):** lo que de verdad sigue abierto de las líneas de 9t3–9t7 (cerradas arriba).
       **Se puede construir:** (a) **devolver otra vez unos boletos** desde su alerta `refund_failed` (9t3 (3)): `ticket_refund_lines` es única por boleto
       y Transacciones › Devolver no acepta órdenes `tickets`; camino: permitir `tickets` en `app/admin/acciones-tx.ts › devolverTx` (cobro `full`,
       `devolverPago`, sin líneas de boletos) o una acción en la alerta. (b) **La carrera de «Resolver a mano»** mientras el barrido la manda (9t7 (3)):
@@ -2542,6 +2542,27 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       (9t6 (3), REVISION 9t6 (3)); (h) el plazo del «nunca llegó» de una renovación de retención (9t6 (7)); (i) lo decidido en 9t8 sin preguntar (REVISION
       «Dinero, octava tanda»: una devolución de patrocinio fallida no se reintenta sola; no se le avisa al negocio cuando falla). (21 nov)
       **22 nov, hechos (a), (b), (c) y (d) (migración 0209); sigue abierta por (e)–(i):** (a) «Devolver otra vez» desde la alerta `refund_failed`: una sola por fallida (índice único, trigger `refunds_otra_vez` con candado sobre la fallida), mismo cobro y monto, nunca más de lo cobrado (`refunds_tope`), auditoría antes de Stripe; (b) `last_sent_at` y `dinero_envio_reciente`: no se marca a mano en los 10 minutos siguientes a un envío; (c) corridas en local sobre base nueva `din9t10` (44), `din9t10b` (18, nueva, de navegador), `din9t6b`, `din9t7b`, `din9t9`, `renta4f`, `pat002`, `pat003`; Semgrep sin hallazgos; (d) `sponsorship_refunds.failed_at` y la fila dice lo último de Stripe. Guardianes `manoTrasEnvioReciente` y `devolverOtraVezUnaVez` (`alreves9tdin0209`, 33). **Sin probar con datos:** «Devolver otra vez» con el pago del martes ya hecho al organizador (sale como deuda por `evt_liq_deuda`) y con un boleto transferido. **Decisiones tomadas sin preguntar (REVISION):** 10 minutos de espera; si la de otra vez falla, la de antes se reabre a nombre de quien la pidió; si el cobro ya no alcanza no se devuelve un monto parcial.
+      **2 dic, cerrada (contrastada con el código y corrida contra una base nueva):** (a)–(d) siguen hechos (0209; `din9t10` en verde y su al revés). Lo que
+      había quedado «sin probar con datos», probado: `din9t10` partes 6 y 7 (56/56). (6) «Devolver otra vez» con el martes ya pagado al organizador: si Stripe
+      la dio por fallida ANTES del martes, el martes le pagó ese dinero; devuelta otra vez, el organizador debe lo devuelto menos la comisión que To'Latino
+      cede (`evt_liq_deuda`) y, sin otra liquidación, `revertirDeudas` se lo revierte una sola vez (otra pasada no revierte más); si la fallida fue DESPUÉS
+      del martes, ni deuda ni reversión. (7) Con un boleto transferido: la cancelación real (`anotarDevolucionTotal`) devuelve también el de quien lo recibió;
+      devuelta otra vez, va entera a la tarjeta de quien pagó (el aviso a él, no a quien lo recibió), los boletos no reviven y sus líneas se quedan con la
+      de antes. Sin arreglos de código: todo salió como manda el diseño. Guardián `devolverOtraVezUnaVez` ampliado: `evt_liq_calc` (su última definición)
+      cuenta la comisión cedida también con la de otra vez (sin eso el organizador con el martes pagado debería esa comisión: lo cazó la parte 6 con el
+      defecto sembrado); al revés `alreves9tdin0209` 34/34. Lo que no depende de construir pasa a las dos líneas de abajo: (e)/(f) a Stripe de verdad y
+      (g)/(h)/(i) más una pregunta nueva (j) a las decisiones del fundador. (2 dic)
+- [ ] **→ 9q** · **Dinero por clase: lo que solo se comprueba con Stripe de verdad (de «lo que queda después de 9t8», 2 dic):** (e) suscribir el endpoint del
+      webhook a los 14 eventos, también de cuentas conectadas (es la línea «El webhook de Stripe de verdad», Paquete 9-1); (f) confirmar con la cuenta real
+      que `GET /v1/refunds?payment_intent=` devuelve la metadata de una devolución de la plataforma (la del patrocinio): stripe-mock lo valida contra la
+      especificación, no contra datos reales. Con la cuenta real: una devolución de boletos que Stripe da por fallida y su «Devolver otra vez» de punta a
+      punta (`din9t10` lo hace contra el simulador). (2 dic)
+- [ ] **→ 9t** · **Dinero por clase: lo que espera una decisión del fundador (de «lo que queda después de 9t8», 2 dic; detalle en REVISION):** (g)
+      transferencias al organizador en `gateway_review` con otro monto, y «ninguno vale» para una transferencia (REVISION «Dinero, sexta tanda» 3); (h) el
+      plazo del «nunca llegó» de una renovación de retención (sexta tanda 2 y 6); (i) lo decidido en 9t8 sin preguntar (octava tanda 1 y 3: una devolución
+      de patrocinio fallida no se reintenta sola; al negocio no se le avisa cuando falla); (j) nueva (2 dic): una devolución de boletos que Stripe da por
+      fallida no frena el pago del martes, así que el organizador cobra ese dinero hasta que el equipo decide; si después se devuelve otra vez, se le
+      descuenta de la siguiente o se le revierte (probado). Alternativa: retener el martes de esa fecha mientras haya una fallida sin decidir. (2 dic)
 - [x] **→ 9u** · **Super Admin: el título sale dos veces en la hoja de confirmar** (visto en la captura de teléfono de «Elegir cuál vale»: «Qué vale
       de lo que tiene Stripe» arriba y otra vez debajo de «CONFIRMAR»). Pasa en las pantallas que ponen `conf.titulo` en la cabecera Y dejan el
       mismo título en la hoja: `Planes.tsx`, `Ciudades.tsx`, `Colas.tsx` (línea ~651), `Crecimiento.tsx`, `Negocios.tsx`, `Liquidaciones.tsx`. Ya

@@ -6916,3 +6916,14 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   alternativa:** dejar que cada uno atienda su propio caso cuando no hay dinero de por medio (solo la devolución cerrada), con el motivo en la
   auditoría. **Qué mirar (teléfono y computadora):** las capturas eq9b2-soporte-negocio, eq9b2-soporte-soltar y eq9b2-soporte-lista, en 390 y 1360.
   Solo pasa con alguien del equipo que tiene un caso propio o de su negocio. Ayuda al día (ES/EN): admin-soporte.
+
+## Dinero: «Devolver otra vez» unos boletos, probado con el martes ya pagado y con un boleto transferido (2 dic) — sin cambios en pantalla — una pregunta para ti
+- **Qué se hizo:** nada cambió en la app; se probó con datos lo que faltaba (`din9t10`, 56 comprobaciones). Si a la persona no le llegó la devolución de
+  unos boletos y el equipo la devuelve otra vez después de que el organizador ya cobró su martes, el organizador queda debiendo lo devuelto (menos la
+  comisión que To'Latino le cede) y se le descuenta del siguiente pago o, si no tiene otro, se le revierte una sola vez. Con un boleto que alguien le
+  pasó a otra persona, el dinero vuelve a la tarjeta de quien pagó y el aviso le llega a él.
+- **Qué mirar:** nada a mano (las alertas de devoluciones fallidas se fabrican con una prueba).
+- **Decide tú (j):** hoy una devolución de boletos que Stripe da por fallida **no frena** el pago del martes de esa fecha: el organizador cobra ese dinero
+  mientras el equipo decide con la persona, y si se devuelve otra vez se le recupera después (descuento o reversión). **Alternativa:** retener el martes
+  de esa fecha mientras haya una devolución fallida sin decidir (más seguro para el dinero; el organizador espera más). Lo dejé como estaba porque frenar
+  pagos es un cambio de trato con el organizador.

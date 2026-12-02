@@ -21076,7 +21076,8 @@ const guardianes = {
      La base: una sola por devolución fallida (índice único en retry_of), solo de una fallida sin resolver a mano, del mismo cobro y monto, con boletos, sin
      disputa, pedida por una persona del equipo; el tope de lo cobrado (refunds_tope) corre en el mismo insert. La app: la llave sale de la alerta (no de la
      pantalla), el permiso es el de Devolver (tx:aprobar), la auditoría entra en la transacción que la anota, y el resultado de Stripe cierra (hecha) o
-     reabre (fallida, con su propia alerta) la alerta de antes. Al revés: alreves9tdin0209; con la base: pruebas/e2e/din9t10.cjs. */
+     reabre (fallida, con su propia alerta) la alerta de antes. 2 dic: y el libro del organizador (evt_liq_calc) cuenta la comisión cedida con la de otra vez
+     (la deuda con el martes ya pagado). Al revés: alreves9tdin0209; con la base: pruebas/e2e/din9t10.cjs (partes 6 y 7: el martes pagado y un boleto transferido). */
   devolverOtraVezUnaVez() {
     const G = "devolverOtraVezUnaVez", DA = "apps/web/lib/dinero-alertas.ts", CB = "apps/web/lib/cobros.ts", AT = "apps/web/app/admin/acciones-tx.ts", PT = "apps/web/app/admin/Planes.tsx";
     const mig = readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).map((y) => readFileSync(`packages/db/migrations/${y}`, "utf8").replace(/--.*$/gm, "")).join("\n");
@@ -21094,6 +21095,10 @@ const guardianes = {
       [/if new\.manual_at is not null and old\.manual_at is null and exists \(select 1 from refunds x where x\.retry_of = old\.id and x\.status in \('pending', 'done'\)\) then\s+raise exception 'otra_vez_a_mano/, "una que ya se devolvió otra vez no se resuelve a mano"],
     ]) if (!re.test(fn)) falla(G, "packages/db/migrations", 0, `refunds_otra_vez: ${msg}`);
     if (!/create trigger refunds_otra_vez before insert or update on refunds for each row execute function refunds_otra_vez\(\);/.test(mig)) falla(G, "packages/db/migrations", 0, "refunds: sin el trigger refunds_otra_vez");
+    // 2 dic · La comisión que To'Latino cede en esos boletos vuelve a contar con la devolución de otra vez (la fallida guarda las líneas). Sin eso, con el
+    // martes ya pagado, el organizador quedaría debiendo también la comisión cedida (evt_liq_deuda sale de evt_liq_calc): din9t10 parte 6.
+    if (!/r\.status = 'failed'\s+and exists \(select 1 from refunds y where y\.lines_of = r\.id and y\.status in \('pending', 'done'\)\)/.test(ultimaFn("evt_liq_calc").replace(/--.*$/gm, "")))
+      falla(G, "packages/db/migrations", 0, "evt_liq_calc: la comisión cedida en unos boletos cuenta también con su devolución de otra vez (si no, el organizador con el martes pagado debe la comisión que To'Latino cede)");
     const da = sinComent(DA), dv = cuerpoFn(da, "devolverOtraVez");
     if (!/idem: `bol-otra-\$\{a\.sujeto\}`, otraVezDe: a\.sujeto/.test(dv) || /clave/.test(dv)) falla(G, DA, 0, "devolverOtraVez: la llave sale de la devolución fallida (bol-otra-<id>), nunca de la pantalla: el mismo toque o dos personas = una sola devolución");
     if (!/centavos: a\.amt!/.test(dv) || /parseFloat|monto:\s*string/.test(dv)) falla(G, DA, 0, "devolverOtraVez: el monto es el de la devolución fallida (no entra de la pantalla)");
