@@ -5,18 +5,31 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ;
 const G = 'sesionArrancaLista', H = '.claude/hooks/session-start.sh', S = '.claude/settings.json';
 const casos = [
-  // el registro en SessionStart se pierde
+  // el registro en SessionStart se pierde, se vuelve inocuo, se limita o pierde su tope
   [S, '"command": "$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.sh"', '"command": "true"'],
-  // ya no levanta Docker, ni la base, ni espera a que conteste
+  [S, '"command": "$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.sh"', '"command": "echo $CLAUDE_PROJECT_DIR/.claude/hooks/session-start.sh"'],
+  [S, '"type": "command",', '"type": "command",\n            "async": true,'],
+  [S, ',\n            "timeout": 900', ''],
+  [S, '"SessionStart": [\n      {\n', '"SessionStart": [\n      {\n        "matcher": "startup",\n'],
+  // ya no levanta Docker, ni lo espera, ni la base, ni espera a que conteste
   [H, '(nohup dockerd >/tmp/dockerd.log 2>&1 &)', '(true)'],
+  [H, 'for _ in $(seq 1 30); do timeout 5 docker info', 'for _ in $(seq 1 0); do timeout 5 docker info'],
   [H, 'for c in tlprueba-db-1 tlprueba-medios-1; do', 'for c in tlprueba-medios-1; do'],
-  [H, 'docker exec tlprueba-db-1 pg_isready -q >/dev/null 2>&1 && break', 'break'],
-  // instala siempre (sin huella) o sin el lockfile congelado
+  [H, 'timeout 5 docker exec tlprueba-db-1 pg_isready -q >/dev/null 2>&1 && break', 'break'],
+  // instala siempre (sin huella o sin escribirla), sin el lockfile congelado, sin tope, o se olvida de pruebas/herramientas
   [H, 'if ! sha256sum --check --status "$hashes" 2>/dev/null; then', 'if true; then'],
-  [H, 'if pnpm install --frozen-lockfile >/tmp/pnpm-install.log 2>&1; then', 'if pnpm install >/tmp/pnpm-install.log 2>&1; then'],
+  [H, 'sha256sum "${manifiestos[@]}" 2>/dev/null > "$hashes" || rm -f "$hashes"', ':'],
+  [H, 'timeout 600 pnpm install --frozen-lockfile >/tmp/pnpm-install.log', 'timeout 600 pnpm install >/tmp/pnpm-install.log'],
+  [H, 'timeout 600 pnpm install --frozen-lockfile', 'pnpm install --frozen-lockfile'],
+  [H, 'timeout 300 npm install --no-audit --no-fund', 'true'],
+  [H, 'shopt -s nullglob\n', ''],
+  // algo de Docker sin tope (un dockerd a medias colgaría la sesión)
+  [H, 'timeout 60 docker start "$c"', 'docker start "$c"'],
   // deja de avisar del disco, o empieza a borrar solo
   [H, "libre=$(df -Pm / | awk 'NR==2 {print $4}')", 'libre=99999'],
   [H, 'cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0', 'cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0\ndocker system prune -f >/dev/null 2>&1'],
+  // un exit temprano: todo sigue escrito y nada corre
+  [H, 'cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0', 'cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0\nexit 0'],
   // corre también fuera de la nube, o en segundo plano
   [H, '[ "${CLAUDE_CODE_REMOTE:-}" = "true" ] || exit 0', ':'],
   [H, 'dijo=()', 'echo \'{"async": true}\'\ndijo=()'],

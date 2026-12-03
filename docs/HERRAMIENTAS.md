@@ -156,4 +156,4 @@ SMS · WhatsApp API · envío de correo (SES) · Stripe · tiendas Apple ($99/a�
   contenedores de pruebas parados (`tlprueba-db-1`, `tlprueba-medios-1`) y espera a que la base conteste; instala las dependencias solo si cambió lo que
   decide qué se instala (hash en `node_modules/.session-start.sha256` y en `pruebas/herramientas/node_modules/`); avisa con menos de 6 GB libres. Nunca
   borra nada: las órdenes para liberar disco las da `scripts/ci/subir.mjs`. Así una roja local por equipo (base apagada tras un reinicio, como la del
-  guardián `bateriaCompaFija` del 3 dic) no se confunde con una del código. Guardián `sesionArrancaLista`; al revés: `alrevesArranque` (11 casos).
+  guardián `bateriaCompaFija` del 3 dic) no se confunde con una del código. Todo lo que puede colgarse lleva tope (`timeout`) y el hook, el suyo (900 s). Guardián `sesionArrancaLista` (también un `exit` temprano, `async`, un `matcher` o un comando que no lo corre); al revés: `alrevesArranque` (22 casos).
