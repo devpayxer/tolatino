@@ -6948,6 +6948,14 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   5. *Cuánto se retiene:* **hoy**, el pago ENTERO de la fecha (lo más seguro: el libro del organizador puede cambiar al resolverse). **La otra opción:**
      retener solo lo de la devolución fallida (con su comisión) y pagarle el resto el martes; es más justo con el organizador, pero hay que partir el pago
      de una fecha en dos.
+  6. *Lo que devolvió el banco se reparte de la más vieja a la más nueva y se para en la primera que no cabe* (3 dic): con una fallida vieja de $30, una
+     nueva de $20 y una disputa perdida de $20, **hoy ninguna** queda resuelta por el banco (la de $30 no cabe y ahí se para): las dos siguen en sus alertas
+     y el equipo decide. Es lo conservador: la app no adivina cuál cubrió el banco. **La otra opción:** saltar la que no cabe y seguir (resolvería la de $20),
+     con el riesgo de elegir la equivocada.
+  7. *Si el equipo marca «Devuelta por fuera» habiéndole pagado menos a la persona* (3 dic): **hoy** la devolución entera cuenta como devuelta (el monto no
+     se edita) y el organizador la debe entera; lo que falte con la persona queda solo en la nota. Con una disputa abierta en ese cobro ya no se puede marcar
+     (si se pierde, el banco le devuelve). **La otra opción:** pedir cuánto se pagó por fuera y dejar el resto como fallida sin resolver (el martes seguiría
+     esperándolo).
 
 ## Dinero: «Devolver otra vez» unos boletos, probado con el martes ya pagado y con un boleto transferido (2 dic) — sin cambios en pantalla — una pregunta para ti
 - **Qué se hizo:** nada cambió en la app; se probó con datos lo que faltaba (`din9t10`, 56 comprobaciones). Si a la persona no le llegó la devolución de

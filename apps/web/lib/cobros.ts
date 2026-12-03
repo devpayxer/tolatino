@@ -818,6 +818,9 @@ export async function ejecutarDevolucionPago(id: string, o: { barrido?: boolean;
    «fallida» cuando lo dijo la consulta (alerta refund_failed, con la auditoría del cierre). nunca: la consulta dijo que nunca llegó y el cobro cambió. */
 export async function fallarDevolucionPago(r: { id: string; amt: number; idem: string; biz: string | null; city: string | null }, codigo: string, alerta: "stuck" | "fallida" | null, nunca = false): Promise<boolean> {
   const f = await tx(async (c) => {
+    // (Revisión de Fable de d46aac2, M3) El cobro PRIMERO: al pasar a 'failed', la base (refunds_fallida_al_banco, 0266) pide el cobro; el cierre de una
+    // disputa lo toma antes que las devoluciones. Con este orden no hay bloqueo mutuo. Guardián martesMiraFallidas.
+    await c.query(`select 1 from payments p where p.id = (select r.payment_id from refunds r where r.id = $1::bigint) for update`, [r.id]);
     // 'failed' libera el saldo (el tope cuenta solo lo pendiente y lo hecho) y su llave (la fila guarda la original con «~fallida-<id>»): el
     // mismo toque otra vez es otro intento, como antes, sin una fila que diga «hecha».
     const u = (await c.query<{ op: string; otra: string | null; raiz: string | null }>(
@@ -1033,6 +1036,8 @@ export const HORAS_LLAVE_STRIPE = HORAS_LLAVE;
 export async function devolucionFallidaEnStripe(stripeRefundId: string, motivo: string, monto: number): Promise<"anotada" | "fuera" | "ya"> {
   const why = String(motivo || "failed").slice(0, 60);
   const h = await tx(async (c) => {
+    // (Revisión de Fable de d46aac2, M3) El cobro PRIMERO (como fallarDevolucionPago): ver allí.
+    await c.query(`select 1 from payments p where p.id = (select r.payment_id from refunds r where r.status = 'done' and r.stripe_refund_id = $1) for update`, [stripeRefundId]);
     const r = (await c.query<{ id: string; amt: number; pid: string; idem: string; biz: string | null; city: string | null; otra: string | null; lineas: string }>(
       `update refunds r set status = 'failed', last_error = left($2, 120), idem_key = left(r.idem_key, 180) || '~fallida-' || r.id::text
          from payments p where r.stripe_refund_id = $1 and r.status = 'done' and p.id = r.payment_id

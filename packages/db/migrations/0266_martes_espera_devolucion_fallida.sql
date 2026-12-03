@@ -82,6 +82,11 @@ begin
     if new.outside_by is null or new.outside_note is null then raise exception 'por_fuera: con quién y con nota'; end if;
     if exists (select 1 from refunds x where x.retry_of = old.id) then raise exception 'por_fuera: ya se devolvió otra vez desde su alerta; se resuelve la última'; end if;
     if not exists (select 1 from ticket_refund_lines l where l.refund_id = coalesce(old.lines_of, old.id)) then raise exception 'por_fuera: solo devoluciones de boletos'; end if;
+    -- (Revisión de Fable de d46aac2, M1) Con una disputa ABIERTA en ese cobro, no: si se pierde, el banco ya le devuelve a la persona (le llegaría dos veces).
+    -- Como refunds_otra_vez (0209). Con la disputa perdida o aceptada sí (lo que el banco no cubrió).
+    if exists (select 1 from disputes d where d.payment_id = old.payment_id and d.status in ('needs_response', 'under_review')) then
+      raise exception 'por_fuera: el cobro tiene una disputa abierta con el banco; se espera a que se cierre';
+    end if;
     new.outside_at := now();
   end if;
   return new;
@@ -118,7 +123,9 @@ begin
   select coalesce(sum(x.amount_cents), 0)::int into usado from refunds x where x.payment_id = pid and x.chargeback_at is not null;
   for r in select x.id, x.amount_cents from refunds x where x.payment_id = pid and x.status = 'failed' and evt_liq_fallida_abierta(x.id) order by x.created_at, x.id loop
     exit when usado + r.amount_cents > tope;
-    update refunds set chargeback_dispute_id = did where id = r.id;
+    -- (Revisión de Fable de d46aac2, M2) Si alguien la resolvió mientras esperaba su fila (por fuera, a mano), se salta: el cierre de la disputa no se cae.
+    update refunds set chargeback_dispute_id = did where id = r.id and outside_at is null and manual_at is null and chargeback_at is null;
+    continue when not found;
     insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after, reason)
     values ('system', null, 'dinero.devolucion.devuelta_por_el_banco', 'refund', r.id::text, ciudad,
             jsonb_build_object('disputa', did, 'monto_cents', r.amount_cents, 'estado', 'devuelta por el banco (disputa ' || case when dst = 'lost' then 'perdida' else 'aceptada' end || ')'),

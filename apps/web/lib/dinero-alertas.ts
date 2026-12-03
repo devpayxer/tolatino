@@ -149,6 +149,8 @@ export type FilaAlerta = { id: string; kind: TipoAlerta; sujeto: string; negocio
   /* (Revisión de Fable de 4481db6, 1) Una refund_failed de boletos SIN RESOLVER (evt_liq_fallida_abierta, LA regla del martes): mientras lo esté, se cierra
      con «Devolver otra vez» o «Devuelta por fuera», nunca con «Resuelta» a secas (dejaría el martes del organizador retenido para siempre). */
   sinResolver: boolean;
+  /* (Revisión de Fable de d46aac2, M1) Sin resolver, pero «Devuelta por fuera» espera: el cobro tiene una disputa abierta con el banco. */
+  porFueraEspera: boolean;
   /* (Revisión de Fable de 4481db6, 3) El martes del organizador que retiene (hold 'devolucion'): desde hace cuántos días, y si ya pasa de
      evt_devolucion_alerta_dias (Configuración › Eventos; lo pasa quien llama). */
   retiene: { dias: number; vieja: boolean } | null;
@@ -213,7 +215,12 @@ export async function alertasDinero(s: Staff, abiertas: boolean, antes: string |
                  and (select coalesce(sum(x.amount_cents), 0) from refunds x where x.payment_id = p.id and x.status in ('pending', 'done')) + f.amount_cents <= p.amount_cents) end as "otraVez",
             -- 0266 · «Devuelta por fuera» (refund_failed de boletos): la misma regla que refunds_por_fuera.
             case when a.kind = 'refund_failed' and a.subject_id ~ '^[0-9]{1,18}$' then (
-              select f.amount_cents from refunds f where f.id = a.subject_id::bigint and f.status = 'failed' and evt_liq_fallida_abierta(f.id)) end as "porFuera",
+              select f.amount_cents from refunds f where f.id = a.subject_id::bigint and f.status = 'failed' and evt_liq_fallida_abierta(f.id)
+                 and not exists (select 1 from disputes d where d.payment_id = f.payment_id and d.status in ('needs_response', 'under_review'))) end as "porFuera",
+            -- (Revisión de Fable de d46aac2, M1) «Devuelta por fuera» espera mientras el cobro tenga una disputa abierta (la base también).
+            case when a.kind = 'refund_failed' and a.subject_id ~ '^[0-9]{1,18}$' then exists (
+              select 1 from refunds f join disputes d on d.payment_id = f.payment_id and d.status in ('needs_response', 'under_review')
+               where f.id = a.subject_id::bigint and f.status = 'failed' and evt_liq_fallida_abierta(f.id)) else false end as "porFueraEspera",
             -- (Revisión de Fable de 4481db6) Sin resolver (LA regla del martes) y, si retiene el martes de su fecha, desde hace cuántos días.
             coalesce(a.kind = 'refund_failed' and a.subject_id ~ '^[0-9]{1,18}$' and evt_liq_fallida_abierta(case when a.subject_id ~ '^[0-9]{1,18}$' then a.subject_id::bigint end), false) as "sinResolver",
             case when a.kind = 'refund_failed' and a.subject_id ~ '^[0-9]{1,18}$' then (
@@ -252,7 +259,7 @@ export async function alertasDinero(s: Staff, abiertas: boolean, antes: string |
   const deSuNeg = new Set(r.rows.slice(0, n).filter((x) => negSuyos.has(x.negocio ?? "") || negSuyos.has(x.negocio_dinero ?? "")).map((x) => x.id));
   const filas = r.rows.slice(0, n).map(({ ult, mano, vivo, reciente, negocio_dinero: _nd, dias, ...x }) => ({ ...x, monto: Number(x.monto), estado: (ult === "resuelta" || ult === "resuelta_a_mano" || ult === "resuelta_sola" ? "resuelta" : ult === "me_hago_cargo" ? "con_dueno" : "abierta") as FilaAlerta["estado"],
     aMano: mano && ult !== "resuelta_a_mano" && !reciente && !deSuNeg.has(x.id), otraVez: x.otraVez == null || (ult === "resuelta" && !x.sinResolver) || ult === "resuelta_sola" || deSuNeg.has(x.id) ? null : Number(x.otraVez),
-    porFuera: x.porFuera == null || deSuNeg.has(x.id) ? null : Number(x.porFuera), sinResolver: !!x.sinResolver,
+    porFuera: x.porFuera == null || deSuNeg.has(x.id) ? null : Number(x.porFuera), sinResolver: !!x.sinResolver, porFueraEspera: !!x.porFueraEspera && !deSuNeg.has(x.id),
     retiene: dias == null ? null : { dias: Number(dias), vieja: Number(dias) >= diasVieja }, preguntar: vivo === true, revisar: deSuNeg.has(x.id) ? null : rev.get(x.id) ?? null, suya: suyas.has(x.id), suyoNeg: deSuNeg.has(x.id) }));
   return { filas, sigue: r.rows.length > n ? filas[filas.length - 1]!.id : null };
 }
@@ -562,6 +569,7 @@ export async function devueltaPorFuera(s: Staff, id: string, nota: string, E2: (
   } catch (e) {
     const m = String((e as Error)?.message ?? "");
     if (/por_banco:/.test(m)) return { ok: false, msg: E2("El banco ya le devolvió ese dinero a la persona (disputa sobre el cobro): no se devuelve otra vez ni se marca por fuera.", "The bank already returned that money to the person (a dispute on the charge): it isn’t refunded again or marked outside.") };
+    if (/por_fuera: el cobro tiene una disputa abierta/.test(m)) return { ok: false, msg: E2("El cobro tiene una disputa abierta con el banco: si se pierde, el banco ya le devuelve a la persona. Espera a que se cierre.", "The charge has an open dispute with the bank: if it’s lost, the bank already refunds the person. Wait until it closes.") };
     if (/por_fuera: ya se devolvió otra vez/.test(m)) return { ok: false, msg: E2("Ya se devolvió otra vez desde esta alerta: resuelve la de la última devolución.", "It was already refunded again from this alert: resolve the latest refund’s alert.") };
     if (/por_fuera:/.test(m)) return { ok: false, msg: E2("Esta devolución ya no se puede marcar devuelta por fuera. Actualiza la pantalla.", "This refund can no longer be marked refunded outside. Refresh the screen.") };
     throw e;

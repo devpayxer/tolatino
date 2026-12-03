@@ -58,7 +58,17 @@ const casos = [
   [M, DA, 'if (accion === "resuelta" && a.kind === "refund_failed" && ', 'if (accion === "resuelta" && a.kind === "gateway_review_x" && ', '«resuelta» a secas'],
   [M, PL, '...(a.revisar || a.suyoNeg || a.sinResolver || a.estado === "resuelta" ? [] :', '...(a.revisar || a.suyoNeg || a.estado === "resuelta" ? [] :', 'Planes: sin «Resuelta»'],
   [M, PL, 'acts: dinero && (a.estado !== "resuelta" || a.sinResolver) ?', 'acts: dinero && a.estado !== "resuelta" ?', 'Planes: sin «Resuelta»'],
-  [M, DA, `select f.amount_cents from refunds f where f.id = a.subject_id::bigint and f.status = 'failed' and evt_liq_fallida_abierta(f.id)) end as "porFuera"`, `select f.amount_cents from refunds f where f.id = a.subject_id::bigint and f.status = 'failed' and f.outside_at is null) end as "porFuera"`, 'con LA regla (evt_liq_fallida_abierta)'],
+  [M, DA, `select f.amount_cents from refunds f where f.id = a.subject_id::bigint and f.status = 'failed' and evt_liq_fallida_abierta(f.id)\n`, `select f.amount_cents from refunds f where f.id = a.subject_id::bigint and f.status = 'failed' and f.outside_at is null\n`, 'con LA regla (evt_liq_fallida_abierta)'],
+  // (Revisión de Fable de d46aac2) M1: por fuera con una disputa abierta (la base, la alerta, la pantalla); M2: el banco pisa una resuelta mientras esperaba
+  // su fila; M3: quien pasa a 'failed' toma la devolución antes que el cobro (bloqueo mutuo con refunds_al_banco).
+  [M, MG, "    if exists (select 1 from disputes d where d.payment_id = old.payment_id and d.status in ('needs_response', 'under_review')) then\n", "    if false then\n", 'con una disputa abierta en el cobro'],
+  [M, DA, "\n                 and not exists (select 1 from disputes d where d.payment_id = f.payment_id and d.status in ('needs_response', 'under_review'))) end as \"porFuera\"", ') end as "porFuera"', 'no se ofrece con una disputa abierta'],
+  [M, DA, 'else false end as "porFueraEspera"', 'else null end as "porFueraEspera_x"', 'no se ofrece con una disputa abierta'],
+  [M, PL, '${a.porFueraEspera ? ` · ${E2(', '${false ? ` · ${E2(', 'no se ofrece con una disputa abierta'],
+  [M, MG, 'where id = r.id and outside_at is null and manual_at is null and chargeback_at is null;', 'where id = r.id;', 'salta la que alguien resolvió'],
+  [M, MG, '    continue when not found;\n', '', 'salta la que alguien resolvió'],
+  [M, CB, "    await c.query(`select 1 from payments p where p.id = (select r.payment_id from refunds r where r.id = $1::bigint) for update`, [r.id]);\n", '', 'fallarDevolucionPago: toma el candado del cobro ANTES'],
+  [M, CB, "    await c.query(`select 1 from payments p where p.id = (select r.payment_id from refunds r where r.status = 'done' and r.stripe_refund_id = $1) for update`, [stripeRefundId]);\n", '', 'devolucionFallidaEnStripe: toma el candado del cobro ANTES'],
   [M, LQ, '    if (x.hk === "devolucion") return E2(', '    if (x.hk === "devolucion_x") return E2(', "soltarLiquidacion: una retención 'devolucion' no se suelta a mano"],
   [M, LQ, '      await retenerAuto(s.id, "devolucion"); retenidas++;\n      return;\n', '      return;\n', 'la tarea no sale fallida'],
   [M, IN, '(await import("@/lib/evt-liquidacion")).retenidasPorDevolucion(s)', 'null', 'sale en el Inicio del Super Admin'],

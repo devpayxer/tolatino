@@ -2576,12 +2576,13 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       organizador desde hace N días» (y en rojo pasado el plazo), de Liquidaciones con «Una devolución de boletos falló y no se ha resuelto», del Inicio con
       «PAGO RETENIDO POR UNA DEVOLUCIÓN» y del panel del organizador con la fecha RETENIDA y su motivo; ampliar `din9t10b` (navegador) con el botón y con la
       falta de «Resuelta». No se hizo en la revisión de 4481db6: no había disco para construir la app junto a las pruebas al revés. (2 dic)
-- [ ] **→ 9t** · **Dinero (después de abrir): la carrera de «lo devolvió el banco» con «Devuelta por fuera» / «Devolver otra vez» (2 dic, 0266, revisión de
-      Fable de 35dc2bf):** `refunds_al_banco` toma el candado del cobro y después las filas de refunds; «Devuelta por fuera» y «Devolver otra vez» toman la
-      fila de la devolución (y el cobro después, o nunca). Si una disputa se cierra en el mismo instante en que alguien marca por fuera o devuelve otra vez la
-      misma fallida, la base no deja dos resoluciones (los triggers lo rechazan y una de las dos transacciones falla con su mensaje o por bloqueo mutuo, que
-      Postgres corta), pero quien pulsó ve un error genérico y el webhook se reintenta. Arreglo: el mismo orden de candados en los tres caminos (cobro primero)
-      y el mensaje «el banco ya se la devolvió» también en el bloqueo mutuo. No es trivial (toca `devolverOtraVez`, `devueltaPorFuera` y `anotarDevolucionPago`). (2 dic)
+- [ ] **→ 9t** · **Dinero (después de abrir): una disputa que nace en el mismo instante en que alguien marca «Devuelta por fuera» (2 dic, 0266, revisiones
+      de Fable de 35dc2bf y d46aac2):** el bloqueo mutuo ya no existe: todo camino que toca el cobro y la devolución toma el cobro primero
+      (`refunds_al_banco`, `fallarDevolucionPago`, `devolucionFallidaEnStripe`, «Devolver otra vez»); «Devuelta por fuera» solo toma la devolución. Y si el
+      banco llega mientras una marca espera su fila, la salta sin error (la disputa se anota igual). Queda: «Devuelta por fuera» se niega con una disputa
+      ABIERTA en el cobro, pero la mira sin el candado del cobro; una disputa que el webhook anota en ese mismo instante no la frena, y si después se pierde
+      a la persona le llegaría dos veces (por fuera y por el banco): el equipo lo pelea en la respuesta a la disputa con la nota de por fuera. Arreglo: que
+      `devueltaPorFuera` y la anotación de una disputa nueva tomen el candado del cobro. (3 dic)
 - [ ] **→ 9q** · **Dinero por clase: lo que solo se comprueba con Stripe de verdad (de «lo que queda después de 9t8», 2 dic):** (e) suscribir el endpoint del
       webhook a los 14 eventos, también de cuentas conectadas (es la línea «El webhook de Stripe de verdad», Paquete 9-1); (f) confirmar con la cuenta real
       que `GET /v1/refunds?payment_intent=` devuelve la metadata de una devolución de la plataforma (la del patrocinio): stripe-mock lo valida contra la

@@ -21152,6 +21152,15 @@ const guardianes = {
         || !/into usado from refunds x where x\.payment_id = pid and x\.chargeback_at is not null/.test(ab2) || !/evt_liq_fallida_abierta\(x\.id\) order by x\.created_at, x\.id loop/.test(ab2)
         || !/exit when usado \+ r\.amount_cents > tope;/.test(ab2) || !/usado := usado \+ r\.amount_cents;/.test(ab2) || !/'system', null, 'dinero\.devolucion\.devuelta_por_el_banco'/.test(ab2))
       falla(G, MG, 0, "refunds_al_banco: resuelve por SUMA (lo resuelto por el banco + la fila ≤ las disputas perdidas o aceptadas del cobro), de la más vieja a la más nueva, con el candado del cobro y su auditoría");
+    // (Revisión de Fable de d46aac2, M2) La que alguien resolvió mientras esperaba su fila (por fuera, a mano) se salta, antes de auditar y sumar.
+    if (!/update refunds set chargeback_dispute_id = did where id = r\.id and outside_at is null and manual_at is null and chargeback_at is null;\s+continue when not found;\s+insert into audit_entries/.test(ab2))
+      falla(G, MG, 0, "refunds_al_banco: salta la que alguien resolvió mientras esperaba su fila (por fuera, a mano), antes de auditar y sumar");
+    // (Revisión de Fable de d46aac2, M3) Quien pasa una devolución a 'failed' toma el cobro PRIMERO (la base pide el cobro en refunds_fallida_al_banco;
+    // el cierre de una disputa lo toma antes que las devoluciones): con el mismo orden no hay bloqueo mutuo.
+    for (const [fn, re] of [["fallarDevolucionPago", /select 1 from payments p where p\.id = \(select r\.payment_id from refunds r where r\.id = \$1::bigint\) for update/], ["devolucionFallidaEnStripe", /select 1 from payments p where p\.id = \(select r\.payment_id from refunds r where r\.status = 'done' and r\.stripe_refund_id = \$1\) for update/]]) {
+      const cu = cuerpoFn(sinComent("apps/web/lib/cobros.ts"), fn), iL = cu.search(re), iU = cu.search(/update refunds/);
+      if (iL < 0 || iU < 0 || iL > iU) falla(G, "apps/web/lib/cobros.ts", 0, `${fn}: toma el candado del cobro ANTES que la devolución (el mismo orden que refunds_al_banco: sin bloqueo mutuo)`);
+    }
     if (!/perform refunds_al_banco\(new\.payment_id\)/.test(sq("disputes_devuelve_fallidas")) || !/if tg_op = 'INSERT' or old\.status is distinct from 'failed' then perform refunds_al_banco\(new\.payment_id\)/.test(sq("refunds_fallida_al_banco"))
         || !/create trigger refunds_fallida_al_banco after insert or update of status on refunds for each row when \(new\.status = 'failed'\) execute function refunds_fallida_al_banco\(\);/.test(mig))
       falla(G, MG, 0, "refunds_al_banco corre al cerrarse la disputa Y al pasar la devolución a 'failed' (la disputa pudo cerrarse antes)");
@@ -21174,6 +21183,8 @@ const guardianes = {
       [/or new\.outside_at is not null or new\.outside_by is not null then raise exception 'por_banco/, "una que devolvió el banco no se marca por fuera"],
       [/x\.chargeback_at is not null and x\.id <> old\.id\) \+ old\.amount_cents\s+> \(select coalesce\(sum\(d\.amount_cents\), 0\) from disputes d where d\.payment_id = old\.payment_id and d\.status in \('lost', 'accepted'\)\)/, "lo del banco, sin pasar de lo que suman las disputas perdidas o aceptadas del cobro"],
       [/new\.chargeback_at := now\(\);/, "la hora del banco la pone la base"],
+      // (Revisión de Fable de d46aac2, M1) Con una disputa abierta en el cobro, no: si se pierde, el banco ya le devuelve a la persona.
+      [/if exists \(select 1 from disputes d where d\.payment_id = old\.payment_id and d\.status in \('needs_response', 'under_review'\)\) then\s+raise exception 'por_fuera: el cobro tiene una disputa abierta/, "con una disputa abierta en el cobro, no (si se pierde, el banco ya le devuelve a la persona)"],
     ]) if (!re.test(pf)) falla(G, MG, 0, `refunds_por_fuera: ${msg}`);
     if (!/create trigger refunds_por_fuera before insert or update on refunds for each row execute function refunds_por_fuera\(\);/.test(mig)) falla(G, MG, 0, "refunds: sin el trigger refunds_por_fuera");
     const calc = sq("evt_liq_calc");
@@ -21210,8 +21221,13 @@ const guardianes = {
     const iR = na.search(/if \(accion === "resuelta" && a\.kind === "refund_failed"[\s\S]{0,200}evt_liq_fallida_abierta\(\$1::bigint\)[\s\S]{0,120}\)\s*return \{ ok: false/), iN = na.search(/insert into money_alert_notes/);
     if (iR < 0 || iN < 0 || iR > iN) falla(G, DA, 0, "notaAlerta: una refund_failed de boletos sin resolver no se marca «resuelta» a secas (el martes quedaría retenido para siempre)");
     const ad = cuerpoFn(da, "alertasDinero");
-    if ((ad.match(/f\.status = 'failed' and evt_liq_fallida_abierta\(f\.id\)/g) ?? []).length !== 2 || !/evt_liq_fallida_abierta\([^)]*\), false\) as "sinResolver"/.test(ad))
+    if ((ad.match(/f\.status = 'failed' and evt_liq_fallida_abierta\(f\.id\)/g) ?? []).length !== 3 || !/evt_liq_fallida_abierta\([^)]*\), false\) as "sinResolver"/.test(ad))
       falla(G, DA, 0, "alertasDinero: «Devolver otra vez», «Devuelta por fuera» y «sin resolver» con LA regla (evt_liq_fallida_abierta)");
+    // (Revisión de Fable de d46aac2, M1) «Devuelta por fuera» no se ofrece con una disputa abierta en el cobro, y la pantalla dice por qué.
+    if (!/evt_liq_fallida_abierta\(f\.id\)\s+and not exists \(select 1 from disputes d where d\.payment_id = f\.payment_id and d\.status in \('needs_response', 'under_review'\)\)\) end as "porFuera"/.test(ad)
+        || !/join disputes d on d\.payment_id = f\.payment_id and d\.status in \('needs_response', 'under_review'\)[\s\S]{0,140}evt_liq_fallida_abierta\(f\.id\)\) else false end as "porFueraEspera"/.test(ad)
+        || !/\$\{a\.porFueraEspera \? ` · \$\{E2\("«Devuelta por fuera» espera: [^"]{20,}", "[^"]{20,}"\)\}` : ""\}/.test(sinComent("apps/web/app/admin/Planes.tsx")))
+      falla(G, DA, 0, "alertasDinero: «Devuelta por fuera» no se ofrece con una disputa abierta en el cobro, y la pantalla dice por qué (porFueraEspera, ES/EN)");
     const PL = "apps/web/app/admin/Planes.tsx";
     if (!/\.\.\.\(a\.revisar \|\| a\.suyoNeg \|\| a\.sinResolver \|\| a\.estado === "resuelta" \? \[\] : \[\{ l: E2\("Resuelta", "Resolved"\)/.test(sinComent(PL)) || !/acts: dinero && \(a\.estado !== "resuelta" \|\| a\.sinResolver\)/.test(sinComent(PL)))
       falla(G, PL, 0, "Planes: sin «Resuelta» en una de boletos sin resolver, y con sus dos caminos aunque esté marcada resuelta");

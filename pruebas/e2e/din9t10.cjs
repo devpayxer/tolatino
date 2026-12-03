@@ -25,6 +25,9 @@
 //      se deja; sigue con sus dos caminos), «Soltar» una retención 'devolucion' (no se deja), la disputa perdida que ya le devolvió el banco (la resuelve sin
 //      marca de «por fuera», con su auditoría; una menor no), la carrera de liquidar (la base frena 'paying': se retiene, la tarea no falla) y la antigüedad
 //      (evt_devolucion_alerta_dias: el Inicio y la alerta).
+//  10. (Revisión de Fable de d46aac2) «Devuelta por fuera» con una disputa abierta (no se ofrece, dice por qué, el servidor y la base la rechazan; perdida la
+//      resuelve el banco, ganada vuelve a salir), el banco que llega mientras una marca espera su fila (la salta sin error) y el orden de los candados
+//      (quien pasa a 'failed' toma el cobro antes que la devolución).
 // Uso: DATABASE_URL=… node pruebas/e2e/din9t10.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 require('../lib/entorno.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
@@ -700,6 +703,98 @@ async function tel() {
       `la carrera: la base frena el pago, liquidar lo retiene por «devolucion» y la tarea no falla por esa liquidación (${LD2?.st}/${LD2?.hk}${tarea ? ` · ${tarea.slice(0, 80)}` : ''})`);
     await liquidarHasta(OD.fid, 'paid');
     ok((await liqDe(OD.fid))?.st === 'paid' && (await liqDe(OD.fid))?.net === 2800, `sin la fallida (era una carrera), el siguiente barrido la suelta y paga (neto ${(await liqDe(OD.fid))?.net})`);
+  }
+
+  console.log('10 · (Revisión de Fable de d46aac2) Por fuera con una disputa abierta, el banco que llega mientras una marca espera, y el orden de los candados');
+  {
+    // Alguien de la base espera un candado (otra conexión de la prueba lo tiene): sin espera fija.
+    const esperaCandado = async () => {
+      for (let i = 0; i < 100; i++) {
+        if (await n1(`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock'`) > 0) return true;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      return false;
+    };
+    const disputa = (O, biz, monto, st) => q1(`insert into disputes (stripe_dispute_id, payment_id, operation_id, business_id, city_id, amount_cents, status, closed_at, simulated)
+                                               values ($1, $2::bigint, $3::bigint, $4, 'hzl', $5, $6::text, case when $6::text in ('lost', 'accepted', 'won') then now() end, true) returning id::text`, [`dp_fake_0266_${hex()}`, O.p, O.op, biz, monto, st]);
+    // M1 · Con una disputa ABIERTA sobre el cobro, «Devuelta por fuera» no se ofrece (la fila dice por qué), el servidor y la base la rechazan; perdida, la
+    //      resuelve el banco; ganada, vuelve a salir.
+    const b1 = await nuevoNeg();
+    const O1 = await ordenBoletos(5000, 500, { biz: b1, dias: -12 });
+    const F1 = await fallida(O1);
+    const d1 = (await disputa(O1, b1, 5000, 'needs_response')).id;
+    const a1 = await idAlerta('refund_failed', F1.rf), f1 = await filaAlerta('refund_failed', F1.rf);
+    const r1 = await alertas.devueltaPorFuera(S, a1, 'Se le mandó un cheque.');
+    const c1 = await falla(() => db.query(`update refunds set outside_by = $2::uuid, outside_note = 'cheque' where id = $1::bigint`, [F1.rf, staffU]));
+    ok(f1?.sinResolver === true && f1?.porFuera == null && f1?.porFueraEspera === true && !r1.ok && /disputa abierta con el banco/.test(r1.msg) && /por_fuera: el cobro tiene una disputa abierta/.test(c1)
+      && !(await q1(`select outside_at is not null as f from refunds where id = $1::bigint`, [F1.rf])).f && await fallidasDe(O1.fid) === 1,
+      `M1 · con una disputa abierta: sin «Devuelta por fuera» (la fila dice por qué), el servidor y la base la rechazan (${r1.msg} | ${c1.slice(0, 60)})`);
+    await db.query(`update disputes set status = 'lost', closed_at = now() where id = $1::bigint`, [d1]);
+    const f1b = await filaAlerta('refund_failed', F1.rf);
+    ok((await q1(`select chargeback_at is not null as b from refunds where id = $1::bigint`, [F1.rf])).b && f1b?.porFuera == null && f1b?.porFueraEspera === false && await fallidasDe(O1.fid) === 0,
+      'M1 · la disputa se pierde: la resuelve el banco (ya no hay nada que marcar por fuera)');
+    const b1g = await nuevoNeg();
+    const O1g = await ordenBoletos(5000, 500, { biz: b1g, dias: -12 });
+    const F1g = await fallida(O1g);
+    const d1g = (await disputa(O1g, b1g, 5000, 'under_review')).id;
+    const e1g = (await filaAlerta('refund_failed', F1g.rf))?.porFueraEspera;
+    await db.query(`update disputes set status = 'won', closed_at = now() where id = $1::bigint`, [d1g]);
+    const f1g = await filaAlerta('refund_failed', F1g.rf);
+    const r1g = await alertas.devueltaPorFuera(S, await idAlerta('refund_failed', F1g.rf), 'Se le mandó un cheque.');
+    ok(e1g === true && f1g?.porFuera === 2000 && f1g?.porFueraEspera === false && r1g.ok && await fallidasDe(O1g.fid) === 0,
+      `M1 · en revisión espera; ganada, «Devuelta por fuera» vuelve a salir y se marca (${r1g.ok ? 'ok' : r1g.msg})`);
+
+    // M2 · La disputa se pierde mientras alguien marca «Devuelta por fuera» (su transacción tiene la fila y no confirma todavía): el banco espera la fila,
+    //      la ve resuelta y la salta; la disputa se anota igual, sin «devuelta por el banco» ni su auditoría.
+    const b2 = await nuevoNeg();
+    const O2 = await ordenBoletos(5000, 500, { biz: b2, dias: -12 });
+    const F2 = await fallida(O2);
+    const A = await db.connect();
+    let rB = null, esperoB = false;
+    try {
+      await A.query('begin');
+      await A.query(`update refunds set outside_by = $2::uuid, outside_note = 'cheque' where id = $1::bigint`, [F2.rf, staffU]);
+      const pB = disputa(O2, b2, 5000, 'lost').then((x) => ({ x }), (e) => ({ e: String(e.message ?? e) }));
+      esperoB = await esperaCandado();
+      await A.query('commit');
+      rB = await pB;
+    } finally { await A.query('rollback').catch(() => undefined); A.release(); }
+    const R2 = await q1(`select outside_at is not null as f, chargeback_at is not null as b, chargeback_dispute_id as d from refunds where id = $1::bigint`, [F2.rf]);
+    ok(esperoB && rB?.x?.id && R2.f && !R2.b && R2.d == null && await n1(`select count(*)::int as n from audit_entries where action = 'dinero.devolucion.devuelta_por_el_banco' and target_id = $1`, [F2.rf]) === 0
+      && await n1(`select count(*)::int as n from disputes where payment_id = $1::bigint and status = 'lost'`, [O2.p]) === 1,
+      `M2 · el banco espera la fila, la ve devuelta por fuera y la salta: la disputa se anota, sin error (${rB?.e ?? 'ok'})`);
+
+    // M3 · Quien pasa una devolución a 'failed' toma el cobro ANTES que la devolución (refunds_al_banco: cobro y después devoluciones). Con el cobro tomado
+    //      por otra transacción, la devolución sigue libre mientras espera (sin el arreglo la tendría y pediría el cobro: bloqueo mutuo).
+    const b3 = await nuevoNeg();
+    const O3 = await ordenBoletos(5000, 500, { biz: b3, dias: -12 });
+    const nueva = async (st) => {
+      const rf = (await q1(`insert into refunds (payment_id, amount_cents, reason, initiated_by, status, idem_key, fee_absorbed_by) values ($1::bigint, 2000, 'Evento cancelado', 'event_cancelled', 'pending', $2, 'platform') returning id::text`, [O3.p, `evtcx-${O3.cx}-${O3.op}-${st}`])).id;
+      const l = (await q1(`insert into operation_lines (operation_id, name, qty, unit_price_cents, line_total_cents) values ($1::bigint, '{"es":"Extra","en":"Extra"}'::jsonb, 1, 2000, 2000) returning id::text`, [O3.op])).id;
+      await db.query(`insert into ticket_refund_lines (refund_id, operation_id, line_id, city_id, amount_cents, fee_kept_cents, fee_waived_cents) values ($1::bigint, $2::bigint, $3::bigint, 'hzl', 2000, 0, 300)`, [rf, O3.op, l]);
+      return rf;
+    };
+    const conCobroTomado = async (rf, fn) => {
+      const K = await db.connect();
+      try {
+        await K.query('begin');
+        await K.query(`select 1 from payments where id = $1::bigint for update`, [O3.p]);
+        const pT = fn().then((x) => ({ x }), (e) => ({ e: String(e.message ?? e) }));
+        const espera = await esperaCandado();
+        const libre = await falla(() => K.query(`select 1 from refunds where id = $1::bigint for update nowait`, [rf]));
+        await K.query('commit');
+        return { espera, libre, t: await pT };
+      } finally { await K.query('rollback').catch(() => undefined); K.release(); }
+    };
+    const rS = await nueva('stripe'), reS = `re_fake_0266_m3_${hex()}`;
+    await BO.cerrarDevolucionBoletos(rS, reS);
+    const m3a = await conCobroTomado(rS, () => cobros.devolucionFallidaEnStripe(reS, 'expired_or_canceled_card', 2000));
+    ok(m3a.espera && m3a.libre === '' && m3a.t.x === 'anotada' && (await refund(rS)).st === 'failed',
+      `M3 · devolucionFallidaEnStripe espera el cobro sin tener la devolución (${m3a.libre.slice(0, 60) || 'libre'}; ${m3a.t.e ?? m3a.t.x})`);
+    const rP = await nueva('consulta');
+    const m3b = await conCobroTomado(rP, () => cobros.fallarDevolucionPago({ id: rP, amt: 2000, idem: `evtcx-${O3.cx}-${O3.op}-consulta`, biz: b3, city: 'hzl' }, 'expired_or_canceled_card', null));
+    ok(m3b.espera && m3b.libre === '' && !m3b.t.e && (await refund(rP)).st === 'failed',
+      `M3 · fallarDevolucionPago espera el cobro sin tener la devolución (${m3b.libre.slice(0, 60) || 'libre'}; ${m3b.t.e ?? m3b.t.x})`);
   }
 
   console.log(`\n${checks - fallas}/${checks} comprobaciones`);
