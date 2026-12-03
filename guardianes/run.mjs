@@ -20629,7 +20629,7 @@ const guardianes = {
     // aparte (vaciaba el pool con 10 a la vez), y aplicarEstado solo usa la conexión de la transacción.
     const ae = cuerpoFn(l, "aplicarEstado"), iX = ra.indexOf("const { despues, nota } = await tx(async (c) => {"), iL = ra.indexOf("await c.query(`select pg_advisory_xact_lock(hashtext('stripe-objeto:' || $1))`, [obj]);");
     // El orden se mira con applied_at (escrito con el estado, en la misma transacción): el más nuevo que espera su aviso para quedar procesado cuenta.
-    const iS = ra.indexOf("if (await superado(c, ev, obj)) {"), iE = ra.indexOf("d = await aplicarEstado(c, ev);", iS), iA = ra.indexOf("await c.query(`update stripe_events set applied_at = coalesce(applied_at, now()) where id = $1`, [ev.id]);", iE);
+    const iS = ra.indexOf("if (await superado(c, ev, obj)) {"), iE = ra.indexOf("const a = await aplicarEstado(c, ev);", iS), iA = ra.indexOf("if (a.aplicado) await c.query(`update stripe_events set applied_at = coalesce(applied_at, now()) where id = $1`, [ev.id]);\n          else n = `sin aplicar: ${a.motivo}`;", iE);
     const iM = ra.indexOf("if (!d) await marcar(c, ev.id, r.reclamo, n);", iA);
     if (!/const obj = ESTADO_POR_OBJETO\.has\(ev\.type\) \? objetoDe\(ev\) : null;/.test(ra) || iX < 0 || iL < iX || iS < iL || iE < iS || iA < iE || iM < iA
       || !/d = await avisoDeEstado\(c, ev\);/.test(ra.slice(iS, iE)) || !/if \(despues\) \{ await despues\(\); await marcar\(db\(\), ev\.id, r\.reclamo, nota\); \}/.test(ra) || /pg_advisory_lock\(|pg_advisory_unlock\(|db\(\)\.connect\(\)/.test(l)
@@ -20645,9 +20645,33 @@ const guardianes = {
         || !/on stripe_events \(object_id, stripe_created\) where applied_at is not null and object_id is not null;/.test(sql))
         falla(G, "packages/db/migrations", 0, "stripe_events.applied_at (los de antes ya procesados cuentan como aplicados) y su índice por objeto");
     }
-    // m1 · El cierre de una disputa que todavía no está en el libro lanza (no queda procesado sin hacer nada: «superaría» al created).
-    if (!/if \(!\(await c\.query\(`select 1 from disputes where stripe_dispute_id = \$1`, \[stripeId\]\)\)\.rowCount\) throw new Error\(/.test(cuerpoFn(sinComent(DI), "cerrarDisputaEn")))
-      falla(G, DI, 0, "cerrarDisputaEn: el cierre de una disputa que todavía no está en el libro lanza (se reintenta después del created)");
+    // m1 · El cierre de una disputa que todavía no está en el libro lanza (no queda procesado sin hacer nada: «superaría» al created). n1 · Lo mira ANTES
+    // que el estado (un cierre con un estado desconocido de una disputa que no está, también lanza).
+    {
+      const cd = cuerpoFn(sinComent(DI), "cerrarDisputaEn"), iX = cd.search(/from disputes where stripe_dispute_id = \$1 for update`, \[stripeId\]\)\)\.rows\[0\];\s*if \(!x\) throw new Error\(/), iN = cd.indexOf("return null;");
+      if (iX < 0 || iN < 0 || iN < iX) falla(G, DI, 0, "cerrarDisputaEn: el cierre de una disputa que todavía no está en el libro lanza, ANTES de mirar su estado (se reintenta después del created)");
+    }
+    /* 3 dic (menores de la tercera revisión de Fable) ·
+       n1 · applied_at solo si el handler escribió su estado: la cuenta sin fila, el cierre con un estado desconocido o el payout sin cuenta no «superan» a
+       los más viejos (quedan procesados con «sin aplicar: …»). n2 · El aviso del resultado de la disputa (ganada/perdida) con su llave y diciendo si quedó:
+       el reintento (o el cierre «superado») lo vuelve a pedir; la disputa ya cerrada devuelve su estado real, no null. n3 · aplicar() no corre los de
+       ESTADO_POR_OBJETO (lanza): solo reclamarYAplicar, con el objeto tomado y «superado». */
+    {
+      const di = sinComent(DI), cd = cuerpoFn(di, "cerrarDisputaEn"), acd = cuerpoFn(di, "avisarCierreDisputa"), adc = cuerpoFn(l, "avisoDeCierre"), ade = cuerpoFn(l, "avisoDeEstado");
+      if (!/return n \+ m > 0 \? \{ aplicado: true, despues: null \} : \{ aplicado: false, /.test(ae) || !/const n = \(await c\.query\(`update stripe_accounts set/.test(ae) || !/const m = \(await c\.query\(`update member_payout_accounts set/.test(ae)
+        || !/if \(!d\) return \{ aplicado: false, motivo: `estado desconocido/.test(ae)
+        || !/if \(ev\.account && \(await \(await import\("@\/lib\/pagos-banco"\)\)\.registrarPayout\(ev\.account, o, c\)\)\) return \{ aplicado: true, despues: null \};\s*return \{ aplicado: false, motivo: "el payout/.test(ae)
+        || !/return !!\(await \(c \?\? db\(\)\)\.query\(/.test(cuerpoFn(sinComent("apps/web/lib/pagos-banco.ts"), "registrarPayout")))
+        falla(G, L, 0, "n1 · aplicarEstado dice si escribió su estado (la cuenta sin fila, el cierre con un estado desconocido o el payout sin cuenta: sin aplicar) y solo entonces se marca applied_at");
+      if (!/unaVez: `disputa-fin-\$\{d\.id\}` \}\)\.catch\(\(\) => false\);/.test(acd) || /catch\(\(\) => undefined\)/.test(acd)
+        || !/if \(x\.antes === st \|\| FINAL\.includes\(x\.antes\)\) return \{ \.\.\.x, st: x\.antes, cambio: false \};/.test(cd)
+        || !/if \(\(await avisarCierreDisputa\(d\)\) === false\) await avisoQueNoQuedo\(ev, "biz_dispute_end", /.test(adc) || !/return \{ aplicado: true, despues: avisoDeCierre\(ev, d\) \};/.test(ae)
+        || !/return x \? avisoDeCierre\(ev, x\) : null;/.test(ade))
+        falla(G, DI, 0, "n2 · el aviso del resultado de la disputa va con su llave y dice si quedó; el reintento (ya cerrada) y el cierre «superado» lo vuelven a pedir; si no quedó, el evento falla");
+      const iT = ap.indexOf("if (ESTADO_POR_OBJETO.has(ev.type)) throw new Error("), iO = ap.indexOf("const o = ev.data.object;");
+      if (iT < 0 || iO < iT || /aplicarEstado\(/.test(ap) || !/\} else if \(ESTADO_POR_OBJETO\.has\(ev\.type\)\) \{\s*\n[^\n]*\n\s*await marcar\(db\(\), ev\.id, r\.reclamo, "sin aplicar: /.test(ra))
+        falla(G, L, 0, "n3 · aplicar() no corre los de ESTADO_POR_OBJETO (lanza antes de nada): solo reclamarYAplicar, con el objeto tomado y «superado»");
+    }
     if (!/insert into stripe_events \(id, type, account, payload, object_id, stripe_created\)/.test(cuerpoFn(l, "procesarEvento"))) falla(G, L, 0, "procesarEvento anota el objeto y el created del evento");
     // M4 · Los avisos después del commit: con su llave y diciendo si quedaron.
     // m5 · Si no quedó por algo que reintentar no arregla (falta la plantilla), alerta y sigue; si no, lanza (el reintento lo manda).

@@ -2633,13 +2633,18 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       una disputa que todavía no está en el libro lanza y se reintenta. (m2) El exponente de la espera, acotado (`least(…, 10)`). (m3) El mismo `created`:
       los dos se aplican, en orden (probado). (m5) Un aviso que no quedó porque falta su plantilla alerta (`notice_stuck webhook:<evento>`) y el evento
       queda aplicado; lo pasajero lanza. (m6) La alerta de un evento apartado se cierra al aplicarse. reciboPro con la misma llave: un correo (probado).
-- [ ] **→ 9t** · **Webhook de Stripe (0267): menores de la tercera revisión de Fable (3 dic; sube sin esto, ninguno mueve dinero):** (n1) un evento de
+- [x] **→ 9t** · **Webhook de Stripe (0267): menores de la tercera revisión de Fable (3 dic; sube sin esto, ninguno mueve dinero):** (n1) un evento de
       estado que no escribe nada igual marca `applied_at` y «supera» a los más viejos: `charge.dispute.closed` con un estado desconocido (`disputas.ts`
       devuelve null antes de mirar si la disputa existe) y `account.updated` de una cuenta sin fila todavía (`acciones-cobros.ts` crea la cuenta en Stripe
       antes de la fila) → marcar `applied_at` solo si el handler escribió filas, y en `cerrarDisputaEn` mirar si existe antes del null por estado; (n2) el
       aviso de cierre de la disputa (ganada/perdida) no se reintenta si el proceso muere entre el commit y el aviso → llave `unaVez` y re-pedirlo como el de
       la disputa nueva; (n3) `aplicar()` exportado corre los de estado sin candado ni «superado»: comentario o guardián para que nadie lo llame con esos
       tipos; (n4) la prueba de 12 a la vez usa cuentas que no existen: añadir muchos eventos del MISMO objeto a la vez. (3 dic)
+      **Hecho (3 dic, Opus):** applied_at solo si aplicarEstado escribió su estado (`{ aplicado, motivo, despues }`; si no, procesado «sin aplicar: …»);
+      `cerrarDisputaEn` mira la existencia antes que el estado y, ya cerrada, devuelve su estado real; `account.updated` sin fila queda procesado sin
+      reintentar (la fila nace con el estado de una cuenta recién creada y el alta se pide después de insertarla); `registrarPayout` dice si escribió. El
+      aviso del resultado con llave `disputa-fin-<id>`, diciendo si quedó (si no, el evento falla) y re-pedido en el reintento y en el cierre «superado».
+      `aplicar()` lanza con un tipo de ESTADO_POR_OBJETO. Guardián eventoViejoNoPisa ampliado (n1-n3), al revés +14 casos, webhook9t sección 11 (n1-n4).
 - [ ] **→ 9t** · **Al elegir la base de producción: los candados de sesión de Postgres no funcionan detrás de un pooler en modo transacción (3 dic,
       tercera revisión de Fable de 77a3e27, m4):** `pg_advisory_lock` (de sesión) queda en la conexión del servidor que el pooler (PgBouncer en modo
       transaction, el pooler de un proveedor gestionado) le da a otra petición: no protege nada y puede quedar puesto. Hoy el código no usa ninguno (el
