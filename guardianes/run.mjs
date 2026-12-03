@@ -8109,21 +8109,23 @@ const guardianes = {
   },
 
   /* 9a · Toda línea pendiente de docs/LAUNCH-CHECKLIST.md tiene destino: es una casilla «- [ ] **→ 9x** · …» (un bloque de la Fase 9 que
-     todavía no cerró: 9b … 9v) o «- [ ] **→ Paquete N-M** · …» (8-0…8-3, 9-1…9-5). Una línea nueva sin destino, una viñeta pendiente sin casilla
+     todavía no cerró: 9b … 9v, o 9w y sus partes 9w-0 … 9w-12 del plan repartidor-envios-mandao.md, AZ) o «- [ ] **→ Paquete N-M** · …»
+     (8-0…8-3, 9-1…9-5). Una línea nueva sin destino, una viñeta pendiente sin casilla
      o un destino que no existe rompen el CI. Lo que salió de la apertura está marcado «- [x] **→ después de abrir (DA-NN)**» y su DA-NN está en
      docs/DESPUES-DE-ABRIR.md (y al revés). Con TOLATINO_FASE=9 (el despliegue de la apertura, OK-3) NO puede quedar ninguna pendiente.
-     Al revés (alreves9a): una casilla sin destino, un destino 9z, una viñeta suelta, un DA que falta, una pendiente con TOLATINO_FASE=9. */
+     Al revés (alreves9a): una casilla sin destino, un destino 9z, 9x o 9w-13, una viñeta suelta, un DA que falta, una pendiente con
+     TOLATINO_FASE=9; y que «→ 9w-3» sí pasa. */
   launchConDestino() {
     const G = "launchConDestino", LC = "docs/LAUNCH-CHECKLIST.md", DA = "docs/DESPUES-DE-ABRIR.md";
     if (!existsSync(LC)) return falla(G, LC, 0, "falta la LAUNCH-CHECKLIST");
     const lineas = readFileSync(LC, "utf8").split("\n"), da = existsSync(DA) ? readFileSync(DA, "utf8") : "";
-    const DEST = /^- \[ \] \*\*→ (?:9[b-v]|Paquete (?:8-[0-3]|9-[1-5]))\*\* · \S/;
+    const DEST = /^- \[ \] \*\*→ (?:9[b-v]|9w(?:-(?:1[0-2]|\d))?|Paquete (?:8-[0-3]|9-[1-5]))\*\* · \S/;
     const enLaunch = new Set();
     let pend = 0;
     lineas.forEach((l, i) => {
       if (/^- \[ \]/.test(l)) {
         pend++;
-        if (!DEST.test(l)) falla(G, LC, i + 1, /^- \[ \] \*\*→ 9a\*\*/.test(l) ? "destino 9a: 9a ya cerró; elige el bloque que lo hace" : "pendiente sin destino válido: empieza con «- [ ] **→ 9x** · » (9b…9v) o «- [ ] **→ Paquete N-M** · »");
+        if (!DEST.test(l)) falla(G, LC, i + 1, /^- \[ \] \*\*→ 9a\*\*/.test(l) ? "destino 9a: 9a ya cerró; elige el bloque que lo hace" : "pendiente sin destino válido: empieza con «- [ ] **→ 9x** · » (9b…9v, 9w o 9w-0…9w-12) o «- [ ] **→ Paquete N-M** · »");
         if (process.env.TOLATINO_FASE === "9") falla(G, LC, i + 1, "con TOLATINO_FASE=9 (apertura) no puede quedar ninguna línea pendiente en LAUNCH");
       } else if (/^- (?!\[[ xX]\])/.test(l)) falla(G, LC, i + 1, "viñeta pendiente sin casilla: cada pendiente es «- [ ] **→ 9x** · …»");
       for (const m of l.matchAll(/→ después de abrir \((DA-\d{2})\)/g)) { enLaunch.add(m[1]); if (!/^- \[x\]/.test(l)) falla(G, LC, i + 1, `${m[1]}: lo que pasa a «después de abrir» se marca hecho ([x]) en LAUNCH`); }

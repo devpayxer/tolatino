@@ -1,6 +1,6 @@
 # Para el contador · For the accountant
 
-_Documento para el contador. Versión: 23 nov 2026. Son preguntas, no asesoría. Español primero; la versión en inglés está completa al final, bajo «English»._
+_Documento para el contador. Versión: 23 nov 2026; preguntas C-13 a C-16 sumadas el 3 dic 2026 (decisión AZ). Son preguntas, no asesoría. Español primero; la versión en inglés está completa al final, bajo «English»._
 
 ## Qué es To'Latino
 
@@ -14,7 +14,7 @@ _Documento para el contador. Versión: 23 nov 2026. Son preguntas, no asesoría.
 
 Respuestas por escrito, por número de pregunta (C-01, C-02…). Basta con «sí», «no» o «hay que cambiar X», y una línea con la razón si quiere. Si una pregunta necesita datos que no le dimos, dígalo y se los mandamos. Cuando sus respuestas lleguen como documento, las aplicamos a las reglas de impuesto y a los recibos del producto; las tasas por ciudad y categoría son datos que se cambian sin reconstruir nada.
 
-Estas son preguntas, no conclusiones. Donde decimos «el plan asume», es lo que escribió el equipo sin ser contador y, en varios casos, sin haberlo verificado; se lo mostramos para que lo confirme o lo corrija. Nada de eso es asesoría fiscal nuestra. Hay preguntas paralelas para el abogado (A-02, A-14, A-23, A-37); las respuestas de ambos deben coincidir.
+Estas son preguntas, no conclusiones. Donde decimos «el plan asume», es lo que escribió el equipo sin ser contador y, en varios casos, sin haberlo verificado; se lo mostramos para que lo confirme o lo corrija. Nada de eso es asesoría fiscal nuestra. Hay preguntas paralelas para el abogado (A-02, A-14, A-23, A-37, A-52, A-59); las respuestas de ambos deben coincidir.
 
 ## Cómo está ordenado
 
@@ -31,7 +31,8 @@ Bloquea abrir: «sí» = sin su respuesta no abrimos con esa parte encendida y a
 | Lo que cobra To'Latino por sí misma | 1 (C-07) | 1 |
 | Dinero de otros que pasa por To'Latino | 4 (C-08 – C-11) | 3 |
 | Libros y reportes | 1 (C-12) | 0 |
-| **Total** | **12** | **9** |
+| Repartidores independientes, Envíos y Mandao (decisión AZ) | 4 (C-13 – C-16) | 0 |
+| **Total** | **16** | **9** |
 
 ## Las preguntas
 
@@ -213,6 +214,64 @@ _Para nosotros: LAUNCH «Pagar la recompensa del promotor a la Wallet»._
 
 _Para nosotros: pregunta nueva de este documento, sin línea en LAUNCH todavía._
 
+### Repartidores independientes, Envíos y Mandao (decisión AZ)
+
+#### C-13 · Formularios 1099 de los repartidores independientes
+
+**La pregunta.** ¿Qué formulario le toca a cada repartidor independiente (1099-NEC por el servicio, 1099-K u otro), quién lo emite y cómo se cumple con la presentación estatal de Pennsylvania? ¿Qué le toca reportar al negocio por lo que le paga a su repartidor fijo fuera de la app?
+
+**Qué hace hoy To'Latino.** Todavía no está construido: es el plan del bloque 9w (decisión AZ, 3 dic). To'Latino pagaría a cada independiente por entrega más por milla, más el 100 % de la propina, a su cuenta Express de Stripe Connect (pago semanal o «Cobrar ahora»). Stripe puede generar, entregar y presentar el 1099 de cada cuenta (con costo por formulario) y le muestra al repartidor su formulario, pero no decide cuál toca, no reporta lo que el negocio le paga al fijo fuera de la app y no resuelve por sí solo la presentación estatal de PA. To'Latino no guarda el número fiscal: lo pide Stripe.
+
+**Qué asumimos.** Que basta con que Stripe genere y presente el formulario. Hay una pregunta paralela para el abogado (A-52).
+
+**Qué cambiaría según la respuesta.** Qué formulario activamos en Stripe, qué presentamos aparte en PA y qué le decimos al negocio sobre su repartidor fijo.
+
+**Bloquea abrir: una parte (afecta a una función o categoría; esa parte espera su respuesta y el fundador decide si abre sin ella).**
+
+_Para nosotros: LAUNCH «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)»._
+
+#### C-14 · Umbrales del año fiscal 2026 y propinas
+
+**La pregunta.** ¿Cuáles son los umbrales vigentes para el año fiscal 2026 (cambiaron con la ley federal de 2025) y la propina entra en el monto reportado?
+
+**Qué hace hoy To'Latino.** Todavía no está construido: es el plan del bloque 9w (decisión AZ, 3 dic). El repartidor recibe la propina entera, en un cobro aparte y con su propio asiento en el libro, separada de lo que gana por entrega y por milla.
+
+**Qué asumimos.** Sin supuesto: no escribimos ninguna cifra en el código sin su respuesta.
+
+**Qué cambiaría según la respuesta.** La cifra que usa el sistema para avisar y para emitir el formulario, y si la propina se suma.
+
+**Bloquea abrir: una parte (afecta a una función o categoría; esa parte espera su respuesta y el fundador decide si abre sin ella).**
+
+_Para nosotros: LAUNCH «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)»._
+
+#### C-15 · Ingreso de To'Latino en Envíos, Mandao y entregas de independientes; impuesto de ventas de la entrega
+
+**La pregunta.** Cuando To'Latino cobra a su nombre un Envío, un Mandao o la entrega de un pedido que lleva un independiente, ¿su ingreso es solo su cargo o el total del tramo (con lo que después transfiere al repartidor y al negocio)? ¿Paga impuesto de ventas de PA el servicio de entrega?
+
+**Qué hace hoy To'Latino.** Todavía no está construido: es el plan del bloque 9w (decisión AZ, 3 dic). Precio de un tramo = pago al repartidor (cotización) + cargo de To'Latino ($1.99 por tramo en Envíos y $2.49 en Mandao en el prototipo; ajustables). El cobro sería de To'Latino en Stripe (cargos y transferencias separadas) y se transfiere lo del negocio y lo del repartidor. En un pedido con independiente, lo que queda para To'Latino es el cargo de delivery más el de servicio menos el pago al repartidor, y puede ser negativo. Hoy no se cobra impuesto sobre el envío.
+
+**Qué asumimos.** Que el ingreso de To'Latino es solo su cargo y que la entrega no paga impuesto de ventas. Hay una pregunta paralela para el abogado (A-59).
+
+**Qué cambiaría según la respuesta.** Cómo registramos el ingreso en los libros y si el cargo de entrega lleva impuesto.
+
+**Bloquea abrir: una parte (afecta a una función o categoría; esa parte espera su respuesta y el fundador decide si abre sin ella).**
+
+_Para nosotros: LAUNCH «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)»._
+
+#### C-16 · Retención de respaldo si falta el número fiscal
+
+**La pregunta.** Si un repartidor independiente no da su número fiscal o el que da no coincide, ¿hace falta retención de respaldo (backup withholding)? ¿Stripe la maneja o le toca a To'Latino?
+
+**Qué hace hoy To'Latino.** Todavía no está construido: es el plan del bloque 9w (decisión AZ, 3 dic). El plan asume que quien no tiene número fiscal no puede ser independiente (lo pide Stripe para habilitar los pagos), así que no se le pagaría sin él.
+
+**Qué asumimos.** Que, como no se paga sin número fiscal verificado por Stripe, no hace falta retener.
+
+**Qué cambiaría según la respuesta.** Si hace falta construir la retención o basta con no pagar sin número.
+
+**Bloquea abrir: una parte (afecta a una función o categoría; esa parte espera su respuesta y el fundador decide si abre sin ella).**
+
+_Para nosotros: LAUNCH «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)»._
+
 ## Lo que ya decidió el fundador y no se pregunta
 
 Lo siguiente ya está decidido; no hace falta que lo cuestione, salvo que su respuesta a alguna pregunta lo contradiga (entonces dígalo).
@@ -221,6 +280,7 @@ Lo siguiente ya está decidido; no hace falta que lo cuestione, salvo que su res
 - **Decisión X.** Las ciudades son cinco de Pennsylvania: Hazleton, Allentown, Wilkes-Barre, Scranton y Reading.
 - **Decisión O.** Se construye lo propio y se paga solo lo que no se puede replicar; la lista de lo que se paga está en el plan y solo crece por decisión del fundador.
 - **Decisión G.** El Patio queda fuera; cuando se haga, los premios serán solo en monedas (sin valor en dinero).
+- **Decisión AZ.** Antes de abrir entran el repartidor independiente de To'Latino (le paga To'Latino; la propina es 100 % suya), los Envíos de los negocios y Mandao (de persona a persona, paga quien lo pide); lo que se pregunta en C-13 a C-16 es cómo se reporta, no si se hace.
 - **Otras decisiones (sin letra: están en el plan y en la lista de pendientes).** Los pagos con tarjeta se hacen con Stripe (cuenta de la plataforma y cuentas conectadas de cada negocio); Pro cuesta $14.99 al mes; la comisión de cada operación es un valor de Configuración que el fundador puede cambiar.
 
 ## De qué línea sale cada pregunta
@@ -241,6 +301,10 @@ Para nosotros: cuando lleguen las respuestas, cada línea de la lista de pendien
 | C-10 · Impuesto de diversiones sobre boletos | «6c · Abogado: ley de reventa de boletos de PA, impuesto de diversiones (amusement tax) por ciudad…» |
 | C-11 · Recompensa al promotor | «Pagar la recompensa del promotor a la Wallet» |
 | C-12 · Qué reportes necesita ver cada mes | (sin línea: pregunta nueva) |
+| C-13 · Formularios 1099 de los repartidores independientes | «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)» |
+| C-14 · Umbrales del año fiscal 2026 y propinas | «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)» |
+| C-15 · Ingreso de To'Latino en Envíos, Mandao y entregas de independientes; impuesto de ventas de la entrega | «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)» |
+| C-16 · Retención de respaldo si falta el número fiscal | «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)» |
 
 
 ## English
@@ -257,7 +321,7 @@ Para nosotros: cuando lleguen las respuestas, cada línea de la lista de pendien
 
 Written answers, by question number (C-01, C-02…). "Yes", "no" or "change X" is enough, plus one line of reasoning if you wish. If a question needs data we did not give, say so and we will send it. When your answers arrive as a document, we apply them to the tax rules and receipts in the product; rates by city and category are data that change without rebuilding anything.
 
-These are questions, not conclusions. Where we say "the plan assumes", it is what the team wrote without being accountants and, in several cases, without having verified it; we show it so you can confirm or correct it. None of it is tax advice from us. There are parallel questions for the lawyer (A-02, A-14, A-23, A-37); the answers of both must agree.
+These are questions, not conclusions. Where we say "the plan assumes", it is what the team wrote without being accountants and, in several cases, without having verified it; we show it so you can confirm or correct it. None of it is tax advice from us. There are parallel questions for the lawyer (A-02, A-14, A-23, A-37, A-52, A-59); the answers of both must agree.
 
 ### How it is organized
 
@@ -274,7 +338,8 @@ Blocks opening: "yes" = without your answer we do not open with that part turned
 | What To'Latino charges for itself | 1 (C-07) | 1 |
 | Other people's money that passes through To'Latino | 4 (C-08 – C-11) | 3 |
 | Books and reports | 1 (C-12) | 0 |
-| **Total** | **12** | **9** |
+| Independent drivers, Shipments and Mandao (decision AZ) | 4 (C-13 – C-16) | 0 |
+| **Total** | **16** | **9** |
 
 ### The questions
 
@@ -456,6 +521,64 @@ _For us: LAUNCH "Pagar la recompensa del promotor a la Wallet" (in Spanish, as i
 
 _For us: a new question in this document, with no LAUNCH line yet._
 
+#### Independent drivers, Shipments and Mandao (decision AZ)
+
+##### C-13 · 1099 forms for independent drivers
+
+**The question.** Which form applies to each independent driver (1099-NEC for services, 1099-K or another), who issues it and how is the Pennsylvania state filing handled? What must a business report for what it pays its own driver outside the app?
+
+**What To'Latino does today.** Not built yet: it is the plan for block 9w (decision AZ, Dec 3). To'Latino would pay each independent per delivery plus per mile, plus 100% of the tip, into their Stripe Connect Express account (weekly payout or "Cash out now"). Stripe can generate, deliver and file each account's 1099 (with a per-form cost) and shows the driver their form, but it does not decide which one applies, does not report what a business pays its own driver outside the app, and does not by itself handle the PA state filing. To'Latino does not store the tax number: Stripe asks for it.
+
+**What we assume.** That it is enough for Stripe to generate and file the form. There is a parallel question for the lawyer (A-52).
+
+**What would change depending on the answer.** Which form we turn on in Stripe, what we file separately in PA and what we tell a business about its own driver.
+
+**Blocks opening: one part (affects a feature or category; that part waits for your answer and the founder decides whether to open without it).**
+
+_For us: LAUNCH «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)»._
+
+##### C-14 · Thresholds for tax year 2026 and tips
+
+**The question.** What are the thresholds in force for tax year 2026 (they changed with the 2025 federal law), and is the tip included in the reported amount?
+
+**What To'Latino does today.** Not built yet: it is the plan for block 9w (decision AZ, Dec 3). The driver receives the tip in full, in a separate charge with its own ledger entry, apart from what they earn per delivery and per mile.
+
+**What we assume.** No assumption: we write no figure into the code without your answer.
+
+**What would change depending on the answer.** The figure the system uses to warn and to issue the form, and whether the tip is added.
+
+**Blocks opening: one part (affects a feature or category; that part waits for your answer and the founder decides whether to open without it).**
+
+_For us: LAUNCH «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)»._
+
+##### C-15 · To'Latino's revenue on Shipments, Mandao and independent deliveries; sales tax on delivery
+
+**The question.** When To'Latino charges in its own name for a Shipment, a Mandao or the delivery of an order carried by an independent, is its revenue only its fee or the whole leg total (including what it later transfers to the driver and the business)? Is the delivery service subject to PA sales tax?
+
+**What To'Latino does today.** Not built yet: it is the plan for block 9w (decision AZ, Dec 3). A leg's price = driver pay (quote) + To'Latino's fee ($1.99 per leg for Shipments and $2.49 for Mandao in the prototype; adjustable). The charge would belong to To'Latino in Stripe (separate charges and transfers), and the business's and driver's shares are transferred. On an order with an independent, what remains for To'Latino is the delivery fee plus the service fee minus the driver's pay, and it can be negative. Today no tax is charged on delivery.
+
+**What we assume.** That To'Latino's revenue is only its fee and that delivery is not subject to sales tax. There is a parallel question for the lawyer (A-59).
+
+**What would change depending on the answer.** How we record revenue in the books and whether the delivery fee carries tax.
+
+**Blocks opening: one part (affects a feature or category; that part waits for your answer and the founder decides whether to open without it).**
+
+_For us: LAUNCH «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)»._
+
+##### C-16 · Backup withholding when the tax number is missing
+
+**The question.** If an independent driver does not provide a tax number, or the one provided does not match, is backup withholding required? Does Stripe handle it or does To'Latino?
+
+**What To'Latino does today.** Not built yet: it is the plan for block 9w (decision AZ, Dec 3). The plan assumes that someone without a tax number cannot be an independent (Stripe asks for it to enable payouts), so they would not be paid without it.
+
+**What we assume.** That, since nobody is paid without a tax number verified by Stripe, no withholding is needed.
+
+**What would change depending on the answer.** Whether we must build withholding or not paying without a number is enough.
+
+**Blocks opening: one part (affects a feature or category; that part waits for your answer and the founder decides whether to open without it).**
+
+_For us: LAUNCH «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)»._
+
 ### What the founder has already decided and is not asked
 
 The following is already decided; you need not question it, unless your answer to a question contradicts it (then please say so).
@@ -464,6 +587,7 @@ The following is already decided; you need not question it, unless your answer t
 - **Decision X.** The cities are five in Pennsylvania: Hazleton, Allentown, Wilkes-Barre, Scranton and Reading.
 - **Decision O.** We build our own and pay only for what cannot be replicated; the list of paid services is in the plan and only grows by the founder's decision.
 - **Decision G.** El Patio is outside; when built, prizes will be coins only (no cash value).
+- **Decision AZ.** Before opening, To'Latino's independent delivery driver (paid by To'Latino; the tip is 100% theirs), businesses' Shipments and Mandao (person to person, paid by the requester) are added; C-13 to C-16 ask how to report it, not whether to do it.
 - **Other decisions (no letter: they are in the plan and the checklist).** Card payments are made with Stripe (the platform account and each business's connected account); Pro costs $14.99 per month; each operation's commission is a Settings value the founder can change.
 
 ### Which line each question comes from
@@ -484,3 +608,7 @@ For us: when the answers arrive, each line of our pending list (LAUNCH) is close
 | C-10 · Amusement tax on tickets | «6c · Abogado: ley de reventa de boletos de PA, impuesto de diversiones (amusement tax) por ciudad…» |
 | C-11 · Promoter reward | «Pagar la recompensa del promotor a la Wallet» |
 | C-12 · What reports you need each month | (no line: new question) |
+| C-13 · 1099 forms for independent drivers | «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)» |
+| C-14 · Thresholds for tax year 2026 and tips | «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)» |
+| C-15 · To'Latino's revenue on Shipments, Mandao and independent deliveries; sales tax on delivery | «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)» |
+| C-16 · Backup withholding when the tax number is missing | «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)» |
