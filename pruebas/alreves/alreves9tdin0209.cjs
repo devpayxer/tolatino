@@ -49,7 +49,7 @@ const casos = [
   [O, AT, '  if (!s || !s.puede("tx", "aprobar")) return { ok: false, mensaje: E2("Tu rol no devuelve dinero.", "Your role does not refund money.") };\n  const r = await (await import("@/lib/dinero-alertas")).devolverOtraVez(', '  if (!s || !s.puede("tx", "ver")) return { ok: false, mensaje: E2("Tu rol no devuelve dinero.", "Your role does not refund money.") };\n  const r = await (await import("@/lib/dinero-alertas")).devolverOtraVez(', 'el mismo permiso que Transacciones › Devolver'],
   [O, CB, '  if (h.otra) await (await import("./dinero-alertas")).cerrarAlertaSola("refund_failed", h.otra,', '  if (h.otra) await (await import("./dinero-alertas")).cerrarAlertaSola("refund_stuck", h.otra,', 'cierra la alerta de la fallida de antes'],
   [O, CB, '    await reabrirOtraVez(f.otra, r.id).catch(() => false);\n', '', 'trae su propia refund_failed y reabre la de antes'],
-  [O, CB, '    if (h.otra) await (await import("./dinero-alertas")).reabrirOtraVez(h.otra, h.id).catch(() => false);\n', '', 'reabre la alerta de antes'],
+  [O, CB, '    if (h.otra && (!reintento || nueva)) await reabrirOtraVez(h.otra, h.id).catch(() => false);\n', '', 'reabre la alerta de antes'],
   [O, PT, '...(a.otraVez && !a.suya ? [{ l: E2("Devolver otra vez", "Refund again")', '...(a.kind === "refund_failed" ? [{ l: E2("Devolver otra vez", "Refund again")', 'solo cuando el servidor lo ofrece'],
 ];
 const soloTextos = !!process.env.ALREVES_SOLO_TEXTOS;

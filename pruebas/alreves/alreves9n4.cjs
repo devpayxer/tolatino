@@ -42,7 +42,7 @@ const W = 'apps/web/', L = W + 'lib/', MIG = 'packages/db/migrations/0148_dinero
 const CI = L + 'citas.ts', NO = L + 'noche-reservas.ts', PA = L + 'pagos/pasarela.ts', SU = L + 'suscripcion.ts', ME = L + 'mercado.ts', AY = L + 'ayuda.ts',
   AC = L + 'ayuda-cita.ts', VI = L + 'visitas.ts', RA = L + 'repartidor-auto.ts', CF = L + 'citas-flujo.ts', BA = L + 'barrido.ts',
   FI = W + 'app/(app)/n/[id]/fiesta/Booking.tsx', VS = W + 'app/(app)/n/[id]/visita/Visita.tsx', ES = W + 'app/(app)/cita/[num]/EstimadoCliente.tsx', PN = W + 'app/panel/Panel.tsx',
-  RE = L + 'rentas.ts', VE = L + 'pagos/verificacion.ts', WH = W + 'app/api/stripe/webhook/route.ts', CO = L + 'cobro-fuera.ts', DA = L + 'dinero-alertas.ts',
+  RE = L + 'rentas.ts', VE = L + 'pagos/verificacion.ts', WH = L + 'stripe-eventos.ts', CO = L + 'cobro-fuera.ts', DA = L + 'dinero-alertas.ts',
   PT = L + 'patrocinio.ts', MG31 = 'packages/db/migrations/0231_deposito_de_la_intencion.sql', MG36 = 'packages/db/migrations/0236_cambia_la_tarjeta_con_tope.sql',
   MG41 = 'packages/db/migrations/0241_cambia_la_tarjeta_lo_que_ya_se_sabe.sql';
 // 29 nov (LAUNCH 9q) · 3-D Secure en los demás cobros fuera de sesión, el candado de la renovación, «unos minutos» y el depósito dicho al negocio.
@@ -84,8 +84,8 @@ const casos = [
   // … la verificación vencida no aplica el fallo de la renta (se queda apartada esperando para siempre)
   ['tresDSecureEnTodos', VE, '    if (u.rowCount && x.kind === "renta") await sigueRenta(x.pi);\n', ''],
   // … el webhook que confirma la verificación no sigue la renta (28 nov: el del depósito, amount_capturable_updated; el del cobro va abajo)
-  ['tresDSecureEnTodos', WH, "kind in ('en_sesion', 'renta') returning kind`, [String(o.id)])).rows[0];\n      if (a?.kind === \"renta\") await (await import(\"@/lib/rentas\")).trasVerificacionRenta(String(o.id));\n",
-    "kind in ('en_sesion', 'renta') returning kind`, [String(o.id)])).rows[0];\n"],
+  ['tresDSecureEnTodos', WH, "kind in ('en_sesion', 'renta') limit 1`, [String(o.id)])).rows[0];\n      if (a?.kind === \"renta\") await (await import(\"@/lib/rentas\")).trasVerificacionRenta(String(o.id));\n",
+    "kind in ('en_sesion', 'renta') limit 1`, [String(o.id)])).rows[0];\n"],
   // 28 nov (LAUNCH 9q «3-D Secure en el cobro de la RENTA al recoger») · El defecto de antes: el banco pide autenticar el COBRO de la renta y cuenta como un
   // «no» (falloRecoger, y el depósito verificado se suelta). La renta sin quien paga ni su verificación (el banco que pide es un «no»)
   ['tresDSecureEnTodos', RE, ', { verif: { usuario: { id: x.uid, negocio: x.biz, ciudad: x.city }, op: x.op, base: `${a.idem}-cobro` } });', ');'],
@@ -201,7 +201,7 @@ const casos = [
   // … o la de otro cobro que no es de una renta
   ['tresDSecureEnTodos', DA, "z.id = split_part(a.subject_id, ':', 2)::bigint and z.kind = 'renta'\n", "z.id = split_part(a.subject_id, ':', 2)::bigint\n"],
   // … el barrido no toma las notice_stuck
-  ['tresDSecureEnTodos', DA, "'transfer_reversal_stuck', 'refund_failed', 'notice_stuck', 'account_missing')\n        and o.st", "'transfer_reversal_stuck', 'refund_failed', 'account_missing')\n        and o.st"],
+  ['tresDSecureEnTodos', DA, "'transfer_reversal_stuck', 'refund_failed', 'webhook_stuck', 'notice_stuck', 'account_missing')\n        and o.st", "'transfer_reversal_stuck', 'refund_failed', 'webhook_stuck', 'account_missing')\n        and o.st"],
   // … con otra nota que la de cerrarTarjeta
   ['tresDSecureEnTodos', DA, '  tarjeta_hecha: CERRADA_TARJETA,', '  tarjeta_hecha: { es: "Cerrada sola: el aviso salió.", en: "Closed by itself: the notice went out." },'],
   // 29 nov (0241, LAUNCH 9q «dos detalles del "cambia la tarjeta"» (a)) · Como estaba: se le pide cambiar la tarjeta aunque ya la cambió (sin comparar)

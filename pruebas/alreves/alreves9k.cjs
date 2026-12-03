@@ -6,7 +6,7 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ;
 const M = 'packages/db/migrations/0141_conciliacion.sql', BA = 'apps/web/lib/barrido.ts', CO = 'apps/web/lib/conciliacion.ts', PA = 'apps/web/lib/pagos/pasarela.ts',
   VE = 'apps/web/lib/pagos/verificacion.ts', PE = 'apps/web/lib/pedir.ts', CB = 'apps/web/lib/cobros.ts', SU = 'apps/web/lib/suscripcion.ts', AL = 'apps/web/lib/dinero-alertas.ts',
-  DI = 'apps/web/lib/disputas.ts', BO = 'apps/web/lib/boletos.ts', BD = 'apps/web/lib/boletos-despues.ts', LQ = 'apps/web/lib/evt-liquidacion.ts', WH = 'apps/web/app/api/stripe/webhook/route.ts',
+  DI = 'apps/web/lib/disputas.ts', BO = 'apps/web/lib/boletos.ts', BD = 'apps/web/lib/boletos-despues.ts', LQ = 'apps/web/lib/evt-liquidacion.ts', WH = 'apps/web/lib/stripe-eventos.ts',
   AC = 'apps/web/app/(app)/pago/acciones.ts', PG = 'apps/web/app/(app)/n/[id]/pagar/Pagar.tsx', TX = 'apps/web/app/admin/acciones-tx.ts', HO = 'apps/web/app/admin/page.tsx',
   CF = 'apps/web/lib/admin-confianza.ts', MAPA = 'packages/db/mapa-de-datos.json', CS = 'scripts/contrato-stripe/correr.sh', CP = 'scripts/contrato-stripe/prueba.cjs',
   MG39 = 'packages/db/migrations/0239_aviso_que_no_llego.sql', PLT = 'apps/web/app/admin/Planes.tsx';
@@ -51,9 +51,9 @@ const casos = [
   // que la app no nombra (o que la base no deja), sin rótulo o con el de antes en Super Admin, «retención atascada» en el aviso al equipo o desde lib/;
   // la base que abre otra alerta del mismo aviso con el otro tipo (o dos a la vez), la migración que mueve las resueltas, rompe (kind, subject_id) o deja
   // apagado el disparador de solo inserción; y cerrarAlertaSola que anota detrás de lo que el equipo resolvió.
-  ['alertasDelDinero', AL, '| "extra_refund_stuck" | "notice_stuck" | "account_missing";', '| "extra_refund_stuck" | "account_missing";'],
-  // 29 nov (0249) · El check que cuenta es el de la ÚLTIMA migración que lo define (desde la 0249, con account_missing): ahí se quita notice_stuck.
-  ['alertasDelDinero', 'packages/db/migrations/0249_plan_fallo_una_vez_y_sin_cuenta.sql', "'hold_stuck', 'extra_refund_stuck', 'notice_stuck',\n", "'hold_stuck', 'extra_refund_stuck',\n"],
+  ['alertasDelDinero', AL, '| "extra_refund_stuck" | "notice_stuck" | "account_missing"\n', '| "extra_refund_stuck" | "account_missing"\n'],
+  // 29 nov (0249) · El check que cuenta es el de la ÚLTIMA migración que lo define (desde la 0267, con webhook_stuck): ahí se quita notice_stuck.
+  ['alertasDelDinero', 'packages/db/migrations/0267_webhook_se_reprocesa.sql', "'hold_stuck', 'extra_refund_stuck', 'notice_stuck',\n", "'hold_stuck', 'extra_refund_stuck',\n"],
   ['alertasDelDinero', PLT, 'const ALERTA = (E2: EF): Record<TipoAlerta, string> => ({', 'const ALERTA = (E2: EF): Record<string, string> => ({'],
   ['alertasDelDinero', PLT, ', notice_stuck: E2("Un aviso que no llegó", "A notice that didn’t arrive")', ''],
   ['alertasDelDinero', PLT, 'hold_stuck: E2("Retención atascada", "Stuck hold")', 'hold_stuck: E2("Retención renovada sin respuesta", "Renewed hold with no answer")'],

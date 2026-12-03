@@ -3914,6 +3914,7 @@
   {"id":"ADM-PLANES.e2-4f41ef852872","es":"Se le cobró al organizador fuera de Stripe","en":"The organizer was charged outside Stripe","max_len":70,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
   {"id":"ADM-PLANES.e2-502f7a0cd359","es":"DIFERENCIAS","en":"DIFFERENCES","max_len":40,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
   {"id":"ADM-PLANES.e2-51805c46b385","es":"Nueva comisión","en":"New fee","max_len":40,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
+  {"id":"ADM-PLANES.e2-519352ccbf9f","es":"Evento de Stripe sin aplicar","en":"Unapplied Stripe event","max_len":50,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
   {"id":"ADM-PLANES.e2-525a7012c9e3","es":"SIN DUEÑO","en":"NO OWNER","max_len":40,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
   {"id":"ADM-PLANES.e2-53398e6564ef","es":"PRUEBA","en":"TRIAL","max_len":40,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
   {"id":"ADM-PLANES.e2-53463e3599d7","es":"COBROS DE PRO · 8 SEMANAS","en":"PRO CHARGES · 8 WEEKS","max_len":40,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},

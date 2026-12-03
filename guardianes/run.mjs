@@ -11565,7 +11565,7 @@ const guardianes = {
     // ni pide otra tarjeta sin el aviso: va con quien paga y su operación (verif 'renta'); pideVerificar(dep) → esperaBanco (el aviso renta_verify con el
     // enlace a la hoja, UNA vez por intento: su evento verify_requested con candado) ANTES de cualquier soltar; otro toque, el barrido, la hoja y el webhook
     // leen la verificación de ESTE depósito antes de volver a la pasarela; y la verificación (hoja, webhook, vencimiento) sigue la renta por su cierre.
-    const RE = "apps/web/lib/rentas.ts", WH = "apps/web/app/api/stripe/webhook/route.ts";
+    const RE = "apps/web/lib/rentas.ts", WH = "apps/web/lib/stripe-eventos.ts"; // 3 dic (0267): aplicar vive en lib/stripe-eventos.ts (lo llaman el webhook y el barrido)
     if (!existsSync(RE)) falla(G, RE, 0, "falta lib/rentas.ts");
     else {
       const re = sinComent(RE), tr = cuerpoFn(re, "terminarCobroRenta"), eb = cuerpoFn(re, "esperaBanco");
@@ -11724,7 +11724,7 @@ const guardianes = {
       // alerta seguía diciendo «no le llegó». El barrido de las alertas (cerrarAlertasResueltas) cierra también la tarjeta:<intención> de una renta cuya
       // intención está «done» (nunca la «unsent»: esa no salió), con la misma nota, una vez.
       const DA = "apps/web/lib/dinero-alertas.ts", da = existsSync(DA) ? sinComent(DA) : "", car = cuerpoFn(da, "cerrarAlertasResueltas");
-      if (!/union all select case when z\.card_ask = 'done' then 'tarjeta_hecha' else 'pending' end\s+from offsession_charges z where a\.kind in \('notice_stuck', 'hold_stuck'\) and a\.subject_id ~ '\^tarjeta:\[0-9\]\{1,18\}\$' and z\.id = split_part\(a\.subject_id, ':', 2\)::bigint and z\.kind = 'renta'(?:(?:\s+--[^\n]*)*\s+union all select [^\n]+\s+from payment_actions z where a\.kind = 'notice_stuck' [^\n]+?)?(?:(?:\s+--[^\n]*)*\s+union all select case when exists \(select 1 from plan_subscriptions z [^\n]+\s+then 'pending' else 'cuenta_lista' end where a\.kind = 'account_missing')?\) o on true/.test(car)
+      if (!/union all select case when z\.card_ask = 'done' then 'tarjeta_hecha' else 'pending' end\s+from offsession_charges z where a\.kind in \('notice_stuck', 'hold_stuck'\) and a\.subject_id ~ '\^tarjeta:\[0-9\]\{1,18\}\$' and z\.id = split_part\(a\.subject_id, ':', 2\)::bigint and z\.kind = 'renta'(?:(?:\s+--[^\n]*)*\s+union all select [^\n]+\s+from payment_actions z where a\.kind = 'notice_stuck' [^\n]+?)?(?:(?:\s+--[^\n]*)*\s+union all select case when exists \(select 1 from plan_subscriptions z [^\n]+\s+then 'pending' else 'cuenta_lista' end where a\.kind = 'account_missing')?(?:(?:\s+--[^\n]*)*\s+union all select case when e\.processed_at is not null then 'evento_aplicado' else 'pending' end from stripe_events e where a\.kind = 'webhook_stuck' and e\.id = a\.subject_id)?\) o on true/.test(car)
         || !/where a\.kind in \([^)]*'notice_stuck'(?:, 'account_missing')?\)/.test(car) || !/\n  tarjeta_hecha: CERRADA_TARJETA,\n/.test(da)
         || !/export const CERRADA_TARJETA: Bi = \{\n  es: "Cerrada sola: [^"]+",\n  en: "Closed by itself: [^"]+" \};/.test(da))
         falla(G, DA, 0, "cerrarAlertasResueltas no cierra la alerta tarjeta:<intención> de una renta cuya intención quedó «done» (si rentas › cerrarTarjeta falló, seguiría diciendo que no llegó), o la cierra sin que haya salido, o con otra nota");
@@ -12294,7 +12294,7 @@ const guardianes = {
   /* 9k · pagoAlBancoMartes (L358, L829): los pagos al banco salen los martes: la cuenta nueva nace con el calendario semanal del martes, reanudar vuelve al
      martes, la Configuración dice 2 (martes) y no se edita aquí; el libro de payouts no se borra ni cambia su monto; el webhook payout.* lo pone al día. */
   pagoAlBancoMartes() {
-    const G = "pagoAlBancoMartes", P = "apps/web/lib/pagos/pasarela.ts", M = "packages/db/migrations/0141_conciliacion.sql", W = "apps/web/app/api/stripe/webhook/route.ts";
+    const G = "pagoAlBancoMartes", P = "apps/web/lib/pagos/pasarela.ts", M = "packages/db/migrations/0141_conciliacion.sql", W = "apps/web/lib/stripe-eventos.ts";
     const p = sinComent(P);
     if (!/settings: \{ payouts: \{ schedule: \{ interval: "weekly", weekly_anchor: "tuesday" \} \} \}/.test(p)) falla(G, P, 0, "la cuenta de cobro nace con los pagos al banco los martes");
     if (!/\{ interval: "weekly", weekly_anchor: "tuesday" \}/.test(p.slice(p.indexOf("async cuentaPagos(")))) falla(G, P, 0, "reanudar los pagos vuelve al martes");
@@ -15160,7 +15160,7 @@ const guardianes = {
     // Las escrituras directas del dinero hacia una persona que devolucionEnDosPasos no caza: solo en sus sitios (por función; la lista no se acumula).
     const DIRECTAS = [[/\binsert into refunds\b/g, "insert into refunds", [["apps/web/lib/cobros.ts", "anotarDevolucionPago"], ["apps/web/lib/boletos-despues.ts", "anotarDevolucion"]]],
       [/\bupdate payments\b(?:\s+\w+)?\s+set\b[^`;]*?\brefunded_cents\b/g, "update payments … refunded_cents", [["apps/web/lib/cobros.ts", "devueltoDelLibro"], ["apps/web/lib/cobros.ts", "devolucionFallidaEnStripe"],
-        ["apps/web/app/api/stripe/webhook/route.ts", "aplicar"]]]], dVistas = new Set();
+        ["apps/web/lib/stripe-eventos.ts", "aplicar"]]]], dVistas = new Set();
     for (const f of codigo) {
       if (!/^apps\/web\/.*\.tsx?$/.test(f)) continue;
       const t = sinComent(f);
@@ -19972,11 +19972,12 @@ const guardianes = {
      qué boletos y de quién. Nada se repone ni se devuelve solo: lo decide una persona. Al revés: alreves9tdinero. */
   boletoFallidoCoherente() {
     const G = "boletoFallidoCoherente", CB = "apps/web/lib/cobros.ts";
-    const f = cuerpoFn(sinComent(CB), "devolucionFallidaEnStripe");
+    // 3 dic (0267) · Qué boletos, en boletosDeFallida (dentro de la transacción y otra vez para la entrega repetida); la alerta, en avisarFallida.
+    const cbs = sinComent(CB), f = cuerpoFn(cbs, "devolucionFallidaEnStripe"), bf = cuerpoFn(cbs, "boletosDeFallida"), av = cuerpoFn(cbs, "avisarFallida");
     const iTx = f.indexOf("const h = await tx("), iCx = f.indexOf("update event_cancellations set refunded_cents = greatest(0, refunded_cents - $2)"), iFin = f.indexOf("return { ...r, bol };");
     if (iTx < 0 || iCx < iTx || iFin < iCx || !/const cx = \/\^evtcx-\(\\d\{1,18\}\)-\\d\{1,18\}\$\/\.exec\(r\.idem\);/.test(f)) falla(G, CB, 0, "devolucionFallidaEnStripe: la cancelación del evento resta lo devuelto en la misma transacción que la deja fallida (por su llave evtcx-)");
-    if (!/from ticket_refund_lines l join operations o on o\.id = l\.operation_id/.test(f) || !/b\.codes/.test(f) || !/b\.num/.test(f) || !/quien/.test(f)) falla(G, CB, 0, "la alerta de una devolución de boletos fallida dice qué boletos, de qué orden y de quién");
-    if (/update tickets\b/.test(f) || /pasarela\./.test(f) || /anotarDevolucion/.test(f)) falla(G, CB, 0, "devolucionFallidaEnStripe no repone el boleto ni devuelve otra vez solo: lo decide una persona desde la alerta");
+    if (!/from ticket_refund_lines l join operations o on o\.id = l\.operation_id/.test(bf) || !f.includes("const bol = await boletosDeFallida(c, r.lineas);") || !/b\.codes/.test(av) || !/b\.num/.test(av) || !/quien/.test(av)) falla(G, CB, 0, "la alerta de una devolución de boletos fallida dice qué boletos, de qué orden y de quién");
+    if (/update tickets\b/.test(f + av) || /pasarela\./.test(f + av) || /anotarDevolucion/.test(f + av)) falla(G, CB, 0, "devolucionFallidaEnStripe no repone el boleto ni devuelve otra vez solo: lo decide una persona desde la alerta");
     if (!/from ticket_refund_lines l join refunds r on r\.id = l\.refund_id\s+where l\.operation_id = p\.op and r\.status in \('pending', 'done'\)/.test(ultimaFn("evt_liq_calc"))) falla(G, "packages/db/migrations", 0, "evt_liq_calc: la comisión cedida cuenta solo con su devolución pendiente o hecha (no con la que Stripe dio por fallida)");
   },
 
@@ -19996,7 +19997,7 @@ const guardianes = {
      su archivo y en la ayuda del equipo (admin-conciliacion.md), para suscribir el endpoint al conectar Stripe de verdad. Un `case` que no esté en las dos
      listas (o un evento de la lista que ya no se escucha) pone rojo. */
   webhookEventosEscritos() {
-    const G = "webhookEventosEscritos", R = "apps/web/app/api/stripe/webhook/route.ts", DOC = "docs/ayuda/admin-conciliacion.md";
+    const G = "webhookEventosEscritos", R = "apps/web/lib/stripe-eventos.ts", DOC = "docs/ayuda/admin-conciliacion.md";
     if (!existsSync(R) || !existsSync(DOC)) return falla(G, R, 0, "faltan el webhook o docs/ayuda/admin-conciliacion.md");
     const crudo = readFileSync(R, "utf8"), lista = /EVENTOS QUE ESCUCHA([\s\S]*?)FIN DE LA LISTA/.exec(crudo)?.[1] ?? "";
     const enLista = new Set(lista.split(/[\s·]+/).filter((x) => /^[a-z_]+(\.[a-z_]+)+$/.test(x)));
@@ -20013,12 +20014,78 @@ const guardianes = {
   /* 9t2 (21 nov) · webhookDevolucionFallida (LAUNCH «Dinero por clase» (8)): el webhook escucha charge.refund.updated; una devolución hecha que Stripe da
      por fallida queda 'failed' (una vez: where status = 'done'), el saldo vuelve al cobro desde el libro y el equipo de dinero recibe la alerta. */
   webhookDevolucionFallida() {
-    const G = "webhookDevolucionFallida", R = "apps/web/app/api/stripe/webhook/route.ts", CB = "apps/web/lib/cobros.ts";
-    if (!existsSync(R) || !existsSync(CB)) return falla(G, R, 0, "faltan el webhook o lib/cobros.ts");
-    const r = sinComent(R);
-    if (!/case "charge\.refund\.updated": \{\n\s*if \(String\(o\.status \?\? ""\) !== "failed"[^\n]*\n\s*await \(await import\("@\/lib\/cobros"\)\)\.devolucionFallidaEnStripe\(/.test(r) || r.indexOf("firmaValida(") < 0 || r.indexOf("firmaValida(") > r.indexOf("await aplicar(ev)")) falla(G, R, 0, "el webhook (con su firma verificada) pasa charge.refund.updated fallida a devolucionFallidaEnStripe");
-    const f = cuerpoFn(sinComent(CB), "devolucionFallidaEnStripe");
-    if (!/where r\.stripe_refund_id = \$1 and r\.status = 'done'/.test(f) || !/greatest\(x\.hecho, p\.refunded_cents - \$2::int\)/.test(f) || !/alertar\("refund_failed", h\.id/.test(f) || !/const h = await tx\(/.test(f)) falla(G, CB, 0, "devolucionFallidaEnStripe: 'failed' una vez, lo devuelto desde el libro en la misma transacción y la alerta refund_failed");
+    // 3 dic (0267) · aplicar vive en lib/stripe-eventos.ts; la ruta solo verifica la firma y llama a procesarEvento. La alerta, en avisarFallida (la
+    // misma para la entrega que la deja fallida y para la repetida que la encuentra así: guardián webhookSeReprocesa).
+    const G = "webhookDevolucionFallida", RO = "apps/web/app/api/stripe/webhook/route.ts", R = "apps/web/lib/stripe-eventos.ts", CB = "apps/web/lib/cobros.ts";
+    if (!existsSync(RO) || !existsSync(R) || !existsSync(CB)) return falla(G, R, 0, "faltan el webhook, lib/stripe-eventos.ts o lib/cobros.ts");
+    const r = sinComent(R), ro = sinComent(RO);
+    if (!/case "charge\.refund\.updated": \{\n\s*if \(String\(o\.status \?\? ""\) !== "failed"[^\n]*\n\s*await \(await import\("@\/lib\/cobros"\)\)\.devolucionFallidaEnStripe\(/.test(r)) falla(G, R, 0, "el webhook pasa charge.refund.updated fallida a devolucionFallidaEnStripe");
+    if (ro.indexOf("firmaValida(") < 0 || ro.indexOf("await procesarEvento(ev, cuerpo)") < 0 || ro.indexOf("firmaValida(") > ro.indexOf("await procesarEvento(ev, cuerpo)")) falla(G, RO, 0, "el webhook verifica la firma antes de procesar el evento");
+    const cbs = sinComent(CB), f = cuerpoFn(cbs, "devolucionFallidaEnStripe"), av = cuerpoFn(cbs, "avisarFallida");
+    if (!/where r\.stripe_refund_id = \$1 and r\.status = 'done'/.test(f) || !/greatest\(x\.hecho, p\.refunded_cents - \$2::int\)/.test(f) || !/alertar\("refund_failed", h\.id/.test(av) || !/const h = await tx\(/.test(f) || !/if \(h\) \{ await avisarFallida\(h, why, false\); return "anotada"; \}/.test(f)) falla(G, CB, 0, "devolucionFallidaEnStripe: 'failed' una vez, lo devuelto desde el libro en la misma transacción y la alerta refund_failed");
+  },
+
+  /* 3 dic (0267) · webhookSeReprocesa (LAUNCH 9t «el webhook de Stripe que falla no se vuelve a procesar»; revisión de Fable de 546e024). Lo que se teme:
+     que el evento se anote con «on conflict do nothing» y el reintento de Stripe de uno que falló (o cuyo proceso murió entre anotarlo y aplicarlo) reciba
+     200 «repetido» sin mirar processed_at: el evento no se aplicaba NUNCA (una devolución fallida, una disputa, un cobro confirmado por el banco). Ahora:
+     la ruta verifica la firma y llama a procesarEvento (lib/stripe-eventos.ts), que lo anota y lo RECLAMA con un update atómico (sin procesar y sin
+     reclamo, o con un reclamo viejo); sin reclamo, 200 solo si ya está procesado (si no, 409); si aplicar lanza, suelta el reclamo y responde 500. El
+     barrido central aplica los que siguen pendientes con el mismo reclamo y alerta webhook_stuck al pasar el tope de intentos (se cierra sola al aplicarse).
+     aplicar es idempotente: la verificación ya 'verificada' sigue igual (su continuación no repite) y la devolución fallida repetida vuelve a mirar su
+     alerta. Al revés: alrevesWebhookReproceso; con la base: pruebas/e2e/webhook9t.cjs. */
+  webhookSeReprocesa() {
+    const G = "webhookSeReprocesa", RO = "apps/web/app/api/stripe/webhook/route.ts", L = "apps/web/lib/stripe-eventos.ts", BA = "apps/web/lib/barrido.ts", CB = "apps/web/lib/cobros.ts",
+      DA = "apps/web/lib/dinero-alertas.ts", PL = "apps/web/app/admin/Planes.tsx", DOC = "docs/ayuda/admin-conciliacion.md";
+    for (const f of [RO, L, BA, CB, DA, PL, DOC]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    const ro = sinComent(RO), l = sinComent(L);
+    // La ruta: firma → procesarEvento; 200 solo con «repetido» o aplicado; ni anota ni decide por su cuenta.
+    if (/stripe_events|on conflict/.test(ro) || !ro.includes("const r = await procesarEvento(ev, cuerpo);")
+      || !ro.includes('if (r === "ocupado") return new NextResponse("ocupado", { status: 409 });') || !ro.includes('if (r === "error") return new NextResponse("error", { status: 500 });')
+      || !ro.includes('if (r === "repetido") return NextResponse.json({ ok: true, repetido: true });') || (ro.match(/NextResponse\.json\(/g) ?? []).length !== 2)
+      falla(G, RO, 0, "el webhook responde 200 solo cuando el evento quedó aplicado (o ya lo estaba): otra entrega aplicándolo = 409, aplicar falló = 500; quien anota y reclama es lib/stripe-eventos");
+    const pe = cuerpoFn(l, "procesarEvento"), ra = cuerpoFn(l, "reclamarYAplicar"), be = cuerpoFn(l, "barrerEventos"), ap = cuerpoFn(l, "aplicar");
+    if (!/insert into stripe_events \(id, type, account, payload\) values \(\$1, \$2, \$3, \$4::jsonb\) on conflict \(id\) do nothing`/.test(pe) || !/return reclamarYAplicar\(ev\);/.test(pe) || /returning/.test(pe))
+      falla(G, L, 0, "procesarEvento: anota el evento una vez y SIEMPRE pasa por el reclamo (un evento ya anotado y sin procesar se vuelve a aplicar)");
+    const iRe = ra.search(/update stripe_events set claimed_at = now\(\), attempts = attempts \+ 1\s+where id = \$1 and processed_at is null and \(claimed_at is null or claimed_at < now\(\) - make_interval\(mins => \$2::int\)\) returning attempts as intentos`, \[ev\.id, RECLAMO_MIN\]/);
+    const iAp = ra.indexOf("await aplicar(ev);"), iCatch = ra.indexOf("} catch (e) {", iAp), iFin = ra.indexOf("update stripe_events set processed_at = now(), error = null, claimed_at = null where id = $1");
+    if (iRe < 0 || iAp < iRe || iCatch < iAp || iFin < iCatch || !ra.includes('return e?.hecho ? "repetido" : "ocupado";')
+      || !/update stripe_events set error = \$2, claimed_at = null where id = \$1 and processed_at is null`[^\n]*\n\s*return "error";/.test(ra.slice(iCatch)))
+      falla(G, L, 0, "reclamarYAplicar: reclama con un update atómico (sin procesar; sin reclamo o con uno viejo) antes de aplicar; sin reclamo, «repetido» solo si ya se procesó; si aplicar falla, suelta el reclamo y devuelve «error»");
+    if (!/export const RECLAMO_MIN = \d+, ESPERA_MIN = \d+, TOPE_INTENTOS = \d+;/.test(l)) falla(G, L, 0, "RECLAMO_MIN, ESPERA_MIN y TOPE_INTENTOS escritos");
+    if (!/where processed_at is null and received_at < now\(\) - make_interval\(mins => \$1::int\) and \(claimed_at is null or claimed_at < now\(\) - make_interval\(mins => \$2::int\)\)/.test(be)
+      || !be.includes('B = new U.Fallos("stripeEventos")') || !/await U\.porTandas\(B, \d+, /.test(be) || !/and not \(id = any\(\$3::text\[\]\)\)\s+order by attempts, received_at, id limit \d+`/.test(be) || !be.includes("{ clave: (x) => x.id }") || !be.includes("await reclamarYAplicar(") || !/if \(\(e\?\.intentos \?\? 0\) >= TOPE_INTENTOS\) await \(await import\("@\/lib\/dinero-alertas"\)\)\.alertar\("webhook_stuck", x\.id/.test(be) || !be.includes("B.fin();"))
+      falla(G, L, 0, "barrerEventos: los pendientes de más de ESPERA_MIN minutos se aplican con el mismo reclamo, cada uno por su cuenta (los de menos intentos primero y por tandas: los que fallan siempre no tapan a los demás), y el que pasa de TOPE_INTENTOS alerta webhook_stuck");
+    if (!sinComent(BA).includes('["stripeEventos", async () => { await (await import("./stripe-eventos")).barrerEventos(); }]')) falla(G, BA, 0, "el barrido central no aplica los eventos de Stripe pendientes (tarea stripeEventos)");
+    // aplicar idempotente: la verificación que ya está 'verificada' (una entrega que se cortó antes de seguirla) sigue igual.
+    for (const [ev, ks] of [["payment_intent.succeeded", "'renovacion', 'renta', 'plan', 'patrocinio'"], ["payment_intent.amount_capturable_updated", "'en_sesion', 'renta'"]]) {
+      const i = ap.indexOf(`case "${ev}":`), c = i < 0 ? "" : ap.slice(i, ap.indexOf("return;", i));
+      if (!c.includes(`with u as (update payment_actions set status = 'verificada' where pi = $1::text and status = 'pendiente' and kind in (${ks}) returning`)
+        || !c.includes(`from payment_actions where pi = $1::text and status = 'verificada' and kind in (${ks}) limit 1\``) || !/ from u union all\s+select /.test(c))
+        falla(G, L, 0, `aplicar (${ev}): la verificación que una entrega anterior ya dejó 'verificada' sigue igual (si no, el reintento no la seguía nunca)`);
+    }
+    // La devolución fallida repetida: vuelve a mirar su alerta (una por devolución).
+    const cbs = sinComent(CB), f = cuerpoFn(cbs, "devolucionFallidaEnStripe");
+    if (!/if \(ya\) \{\s*await avisarFallida\(\{ \.\.\.ya, bol: await boletosDeFallida\(db\(\), ya\.lineas\) \}, why, true\);\s*return "ya";\s*\}/.test(f) || !/where r\.stripe_refund_id = \$1 and r\.status = 'failed'`/.test(f))
+      falla(G, CB, 0, "devolucionFallidaEnStripe: la entrega repetida de una devolución ya fallida vuelve a pedir su alerta (si la primera se cortó antes, la abre; alertar no abre otra)");
+    // Y si la alerta no se anota, el error sale (la entrega falla y se reprocesa): tragarlo dejaba la devolución fallida sin alerta y el evento «aplicado».
+    const avf = cuerpoFn(cbs, "avisarFallida");
+    if ((avf.match(/alertar\("refund_failed", h\.id, /g) ?? []).length !== 2 || [...avf.matchAll(/alertar\("refund_failed", h\.id, /g)].some((m) => { const k = avf.indexOf("} })", m.index); return k < 0 || avf.startsWith(".catch(", k + 4); }) || !/check it in Stripe\.` \} \}\);\n\s*return "fuera";/.test(f))
+      falla(G, CB, 0, "la alerta de una devolución que Stripe dio por fallida no se traga su error: si no se anota, la entrega falla y el reintento («ya») la abre");
+    // La alerta: su tipo, su nombre, su cierre sola.
+    const da = sinComent(DA), car = cuerpoFn(da, "cerrarAlertasResueltas");
+    if (!/\| "webhook_stuck";/.test(da) || !/webhook_stuck: \{ es: "[^"]+", en: "[^"]+" \}/.test(da) || !/union all select case when e\.processed_at is not null then 'evento_aplicado' else 'pending' end from stripe_events e where a\.kind = 'webhook_stuck' and e\.id = a\.subject_id/.test(car)
+      || !/where a\.kind in \([^)]*'webhook_stuck'/.test(car) || !/evento_aplicado: \{ es: "Cerrada sola: [^"]+", en: "Closed by itself: [^"]+" \}/.test(da))
+      falla(G, DA, 0, "la alerta webhook_stuck con su nombre y su cierre sola cuando el evento se aplica (cerrarAlertasResueltas)");
+    if (!/cerrarAlertaSola\("webhook_stuck", ev\.id, CERRADA_EVENTO\)/.test(ra)) falla(G, L, 0, "el evento que se aplica en un reintento cierra su alerta webhook_stuck en el acto");
+    if (!/webhook_stuck: E2\("[^"]+", "[^"]+"\)/.test(readFileSync(PL, "utf8"))) falla(G, PL, 0, "la alerta webhook_stuck sin su nombre en el Super Admin (ES/EN)");
+    const sqlDe = (y) => readFileSync(`packages/db/migrations/${y}`, "utf8").replace(/--.*$/gm, "");
+    const mig = readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).sort(), kinds = mig.filter((y) => /money_alerts_kind_check\s+check/.test(sqlDe(y))).at(-1);
+    const todo = mig.map(sqlDe).join("\n");
+    if (!/alter table stripe_events add column if not exists claimed_at timestamptz;/.test(todo) || !/alter table stripe_events add column if not exists attempts integer not null default 0;/.test(todo)
+      || !/on stripe_events \(received_at, id\) where processed_at is null;/.test(todo) || !kinds || !sqlDe(kinds).includes("'webhook_stuck'"))
+      falla(G, "packages/db/migrations", 0, "stripe_events con su reclamo (claimed_at, attempts) y el índice de los pendientes; money_alerts acepta webhook_stuck (en su último check)");
+    const doc = readFileSync(DOC, "utf8");
+    if (!doc.includes("**Evento de Stripe sin aplicar**") || !doc.includes("**Unapplied Stripe event**")) falla(G, DOC, 0, "la ayuda del equipo no explica la alerta «Evento de Stripe sin aplicar» (ES y EN)");
   },
 
   /* 9t2 (21 nov) · disputaCierraSuCaso (LAUNCH «Dinero por clase» (9)): cuando el banco cierra una disputa (webhook), su caso abierto en Colas se cierra
@@ -21112,7 +21179,7 @@ const guardianes = {
     const cb = sinComent(CB);
     if (!/retry_of::text as otra/.test(cuerpoFn(cb, "cerrarDevolucionPago")) || !/cerrarAlertaSola\("refund_failed", h\.otra/.test(cuerpoFn(cb, "cerrarDevolucionPago"))) falla(G, CB, 0, "cerrarDevolucionPago: la devolución de otra vez hecha cierra la alerta de la fallida de antes");
     if (!/reabrirOtraVez\(f\.otra, r\.id\)/.test(cuerpoFn(cb, "fallarDevolucionPago")) || !/alertar\("refund_failed", r\.id/.test(cuerpoFn(cb, "fallarDevolucionPago"))) falla(G, CB, 0, "fallarDevolucionPago: la de otra vez que falla trae su propia refund_failed y reabre la de antes");
-    if (!/reabrirOtraVez\(h\.otra, h\.id\)/.test(cuerpoFn(cb, "devolucionFallidaEnStripe"))) falla(G, CB, 0, "devolucionFallidaEnStripe: la de otra vez que Stripe da por fallida después reabre la alerta de antes");
+    if (!/if \(h\.otra && \(!reintento \|\| nueva\)\) await reabrirOtraVez\(h\.otra, h\.id\)/.test(cuerpoFn(cb, "avisarFallida")) || !/await avisarFallida\(h, why, false\)/.test(cuerpoFn(cb, "devolucionFallidaEnStripe"))) falla(G, CB, 0, "devolucionFallidaEnStripe: la de otra vez que Stripe da por fallida después reabre la alerta de antes");
     if (!/otra_vez_a_mano/.test(cuerpoFn(da, "notaAlerta"))) falla(G, DA, 0, "notaAlerta dice que ya se devolvió otra vez cuando la base no deja resolverla a mano (otra_vez_a_mano)");
     if (!/\.\.\.\(a\.otraVez && !a\.suya \? \[\{ l: E2\("Devolver otra vez", "Refund again"\)/.test(sinComent(PT))) falla(G, PT, 0, "Planes: «Devolver otra vez» solo cuando el servidor lo ofrece (a.otraVez) y no sobre lo suyo (0258)");
   },

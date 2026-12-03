@@ -239,6 +239,17 @@ del código del webhook; si el código escucha uno que no está aquí, un guardi
 `charge.refund.updated` · `charge.dispute.created` · `charge.dispute.updated` · `charge.dispute.closed` · `payout.created` · `payout.updated` ·
 `payout.paid` · `payout.failed` · `payout.canceled`
 
+**Un evento que no se pudo aplicar (desde el 3 dic):** el webhook solo le contesta «listo» a Stripe cuando el evento quedó aplicado al libro. Si
+aplicarlo falla, contesta error y Stripe lo vuelve a mandar (lo intenta durante 3 días); si llegan dos entregas del mismo evento a la vez, una lo aplica y
+la otra recibe «ocupado» y Stripe la repite. Además, el barrido aplica él mismo los eventos que llevan más de 10 minutos sin aplicarse (también después
+de los 3 días). Nunca se aplica dos veces: cada paso mira cómo quedó (un cobro ya confirmado, una renta ya seguida, una devolución ya fallida).
+
+| Caso | Qué pasa |
+|---|---|
+| Aplicar el evento falló una vez | El reintento de Stripe (o el barrido) lo aplica. No tienes que hacer nada. |
+| Sigue sin aplicarse después de 8 intentos | Sale la alerta **Evento de Stripe sin aplicar** entre las alertas del dinero, con el evento, su tipo y el último error: míralo en Stripe. El barrido lo sigue intentando; la alerta se cierra sola cuando se aplica («Cerrada sola: el evento de Stripe se aplicó en un reintento.»). |
+| Una devolución que Stripe dio por fallida y su alerta no se abrió (la entrega se cortó a la mitad) | La entrega repetida abre la alerta «Devolución que Stripe dio por fallida»; una sola por devolución. |
+
 ## Preguntas frecuentes
 **¿Una diferencia es dinero perdido?** No siempre: muchas son tiempos (algo que Stripe hizo y el webhook todavía no anotó). Por eso cada una necesita un
 dueño que la mire.
@@ -498,6 +509,17 @@ of the webhook code; if the code listens to one that is not here, a guardian sto
 `account.updated` · `payment_intent.canceled` · `payment_intent.succeeded` · `payment_intent.amount_capturable_updated` · `charge.refunded` ·
 `charge.refund.updated` · `charge.dispute.created` · `charge.dispute.updated` · `charge.dispute.closed` · `payout.created` · `payout.updated` ·
 `payout.paid` · `payout.failed` · `payout.canceled`
+
+**An event that could not be applied (since Dec 3):** the webhook only answers «done» to Stripe once the event is applied to the ledger. If applying it
+fails, it answers with an error and Stripe sends it again (it retries for 3 days); if two deliveries of the same event arrive at once, one applies it and
+the other gets «busy» and Stripe repeats it. On top of that, the sweep applies events that have gone more than 10 minutes unapplied (also after those 3
+days). It is never applied twice: each step checks how things stand (a charge already confirmed, a rental already continued, a refund already failed).
+
+| Case | What happens |
+|---|---|
+| Applying the event failed once | Stripe's retry (or the sweep) applies it. You don't need to do anything. |
+| It is still unapplied after 8 attempts | The **Unapplied Stripe event** alert shows among the money alerts, with the event, its type and the last error: check it in Stripe. The sweep keeps trying; the alert closes by itself once it applies («Closed by itself: the Stripe event was applied on a retry.»). |
+| A refund Stripe marked as failed whose alert didn't open (the delivery was cut off halfway) | The repeated delivery opens the «Refund Stripe marked as failed» alert; only one per refund. |
 
 ### FAQ
 **Is a difference lost money?** Not always: many are timing (something Stripe did that the webhook has not recorded yet). That is why each one needs an owner to

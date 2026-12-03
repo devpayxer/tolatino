@@ -340,7 +340,9 @@ const alertasDe = (kind, sujeto) => n1(`select count(*)::int as n from money_ale
   const stripe = cargar('apps/web/lib/pagos/stripe.ts');
   const DI = cargar('apps/web/lib/disputas.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './avisos': avisos });
   class Resp { constructor(b, i) { this.body = b; this.status = i?.status ?? 200; } static json(j) { const r = new Resp(JSON.stringify(j)); r.j = j; return r; } }
-  const WH = cargar('apps/web/app/api/stripe/webhook/route.ts', { 'next/server': { NextResponse: Resp }, '@/lib/db': D, '@/lib/disputas': DI, '@/lib/pagos/stripe': stripe, '@/lib/cobros': cobros });
+  // 3 dic (0267) · La ruta solo verifica la firma; anotar, reclamar y aplicar viven en lib/stripe-eventos.ts (lo que se reprocesa lo prueba webhook9t).
+  const EVS = cargar('apps/web/lib/stripe-eventos.ts', { '@/lib/db': D, '@/lib/disputas': DI, '@/lib/cobros': cobros, '@/lib/dinero-alertas': alertas });
+  const WH = cargar('apps/web/app/api/stripe/webhook/route.ts', { 'next/server': { NextResponse: Resp }, '@/lib/pagos/stripe': stripe, '@/lib/stripe-eventos': EVS });
   const webhook = async (ev, firma = true) => {
     const cuerpo = JSON.stringify(ev), t = Math.floor(Date.now() / 1000), sig = crypto.createHmac('sha256', process.env.STRIPE_WEBHOOK_SECRET).update(`${t}.${cuerpo}`).digest('hex');
     const r = await WH.POST({ text: async () => cuerpo, headers: { get: () => (firma ? `t=${t},v1=${sig}` : `t=${t},v1=${'0'.repeat(64)}`) } });

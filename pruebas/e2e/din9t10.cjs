@@ -29,7 +29,8 @@
 //      resuelve el banco, ganada vuelve a salir), el banco que llega mientras una marca espera su fila (la salta sin error) y el orden de los candados
 //      (quien pasa a 'failed' toma el cobro antes que la devolución). (Revisión de Fable de c6b39c6) La disputa que se anota a la vez que «por fuera»
 //      (espera el cobro y la rechaza) y quien cierra una devolución o da por fallida una de boletos: también el cobro primero. (Revisión de ce1ad99) Con el
-//      caso de Soporte o la solicitud de Ayuda con la cita tomados, cerrar y dar por fallida esperan el caso sin tener el cobro.
+//      caso de Soporte o la solicitud de Ayuda con la cita tomados, cerrar y dar por fallida esperan el caso sin tener el cobro. (Revisión de 546e024, m2)
+//      También la de la cola de Soporte (sop-q): dar por fallida espera su solicitud y le resta lo devuelto.
 // Uso: DATABASE_URL=… node pruebas/e2e/din9t10.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 require('../lib/entorno.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
@@ -901,6 +902,21 @@ async function tel() {
     const f8 = await conCasoTomado(CASO_AY, h8, O8.p, () => cobros.devolucionFallidaEnStripe(re8, 'expired_or_canceled_card', 2000));
     ok(f8.espera && f8.libre === '' && f8.t.x === 'anotada' && (await refund(r8)).st === 'failed' && Number((await q1(`select refunded_cents from help_requests where id = $1::bigint`, [h8])).refunded_cents) === 0,
       `(2) Ayuda con la cita (ayb-h): devolucionFallidaEnStripe espera la solicitud sin tener el cobro (${f8.libre.slice(0, 60) || 'libre'}; ${f8.t.e ?? f8.t.x})`);
+    // (Revisión de Fable de 546e024, m2) La de la cola de Soporte (sop-q<cola>): devolucionFallidaEnStripe toma la solicitud de la cola (por su queue_items)
+    // antes que el cobro, y le resta lo que el paso 3 de Colas le había sumado.
+    const b9 = await nuevoNeg();
+    const O9 = await ordenBoletos(5000, 500, { biz: b9, dias: -12 });
+    const h9 = await crudo(async (k) => (await k.query(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, status)
+      values ('H-' || (800000 + floor(random() * 99999))::int, $1::bigint, $2, 'hzl', $3::uuid, 'otro', 'answered') returning id::text`, [O9.op, b9, u])).rows[0].id);
+    const q9 = (await q1(`insert into queue_items (queue, subject_kind, subject_id, business_id, city_id) values ('sop', 'help_request', $1, $2, 'hzl') returning id::text`, [h9, b9])).id;
+    const r9 = (await q1(`insert into refunds (payment_id, amount_cents, reason, initiated_by, status, idem_key) values ($1::bigint, 2000, 'Soporte', 'admin', 'pending', $2) returning id::text`, [O9.p, `sop-q${q9}`])).id;
+    const re9 = `re_fake_0266_sq_${hex()}`;
+    const c9 = await cobros.cerrarDevolucionPago(r9, re9);
+    await db.query(`update help_requests set refunded_cents = 2000 where id = $1::bigint`, [h9]); // lo que suma el paso 3 de Colas
+    ok(c9?.ok === true && (await refund(r9)).st === 'done', `(m2) una devolución de la cola de Soporte (sop-q${q9}) hecha, con lo devuelto en su solicitud`);
+    const f9 = await conCasoTomado(CASO_AY, h9, O9.p, () => cobros.devolucionFallidaEnStripe(re9, 'expired_or_canceled_card', 2000));
+    ok(f9.espera && f9.libre === '' && f9.t.x === 'anotada' && (await refund(r9)).st === 'failed' && Number((await q1(`select refunded_cents from help_requests where id = $1::bigint`, [h9])).refunded_cents) === 0,
+      `(m2) Soporte desde la cola (sop-q): devolucionFallidaEnStripe espera la solicitud sin tener el cobro y le resta lo devuelto (${f9.libre.slice(0, 60) || 'libre'}; ${f9.t.e ?? f9.t.x})`);
   }
 
   console.log(`\n${checks - fallas}/${checks} comprobaciones`);

@@ -2578,7 +2578,7 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       falta de «Resuelta». No se hizo en la revisión de 4481db6: no había disco para construir la app junto a las pruebas al revés. (2 dic)
 - [x] **→ 9t** · **Dinero (después de abrir): una disputa que nace en el mismo instante en que alguien marca «Devuelta por fuera» (2 dic, 0266, revisiones
       de Fable de 35dc2bf, d46aac2 y c6b39c6) — cerrado el 3 dic:** quien cambia una devolución toma el cobro antes que la devolución, el orden de
-      `refunds_al_banco`: `fallarDevolucionPago`, `devolucionFallidaEnStripe`, `cerrarDevolucionPago` y `devolucionFallidaEnStripe` (estos dos, después del
+      `refunds_al_banco`: `fallarDevolucionPago`, `cerrarDevolucionPago` y `devolucionFallidaEnStripe` (estos dos, después del
       candado de su caso: el de Soporte `tk-` y la solicitud de Ayuda con la cita `ayb-h`, que quien la anota toma antes del cobro; `ayc-` y `sop-q` anotan
       sin tomar la solicitud, y se toma igual), `cerrarDevolucionBoletos`, `fallarDevolucionBoletos`, «Devolver otra vez» (`anotarDevolucionPago`) y
       «Devuelta por fuera» (`devueltaPorFuera`). El de «por fuera» choca con el alta de una disputa (la FK `disputes.payment_id` → `payments` toma FOR KEY
@@ -2590,11 +2590,29 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       ve `refunds_por_fuera` (0266, que mira `d.payment_id = old.payment_id`) ni `refunds_al_banco`: con una abierta así, «Devuelta por fuera» se deja y,
       si se pierde, a la persona le llega dos veces. Arreglo: unir la disputa a su cobro cuando aparece (por `stripe_payment_intent`) y que la alerta de
       disputas sin cobro salga al equipo de dinero. (3 dic)
-- [ ] **→ 9t** · **Dinero (después de abrir): el webhook de Stripe que falla no se vuelve a procesar (3 dic, revisión de Fable de ce1ad99; anterior a 0266):**
-      `app/api/stripe/webhook/route.ts` anota el evento en `stripe_events` ANTES de aplicarlo; si la transacción aborta (bloqueo mutuo, la base que rechaza)
-      responde 500 y guarda el error, pero el reintento de Stripe choca con `on conflict (id) do nothing` y sale «repetido» con 200 sin aplicarlo, y nada
-      barre los eventos con `error` y sin `processed_at`. Una devolución que Stripe dio por fallida se perdería así. Arreglo: reaplicar el evento que no se
-      procesó (en el reintento, con su candado, o con un barrido de los que tienen error) y avisar al equipo si sigue fallando. (3 dic)
+- [x] **→ 9t** · **Dinero (después de abrir): el webhook de Stripe que falla no se vuelve a procesar (3 dic, revisión de Fable de ce1ad99; anterior a 0266)
+      — cerrado el 3 dic (0267, revisión de Fable de 546e024):** `app/api/stripe/webhook/route.ts` anotaba el evento con `on conflict (id) do nothing` y,
+      si ya existía, respondía 200 «repetido» sin mirar `processed_at`: si aplicarlo fallaba (o el proceso moría entre anotarlo y aplicarlo), el
+      reintento de Stripe recibía 200 y el evento no se aplicaba NUNCA (una devolución que Stripe dio por fallida, una disputa, un cobro confirmado por
+      el banco). Ahora la ruta solo verifica la firma y llama a `lib/stripe-eventos.ts › procesarEvento`, que lo anota y lo **reclama** con un update
+      atómico (`stripe_events.claimed_at`, `attempts`; sin procesar y sin reclamo, o con uno de más de 5 minutos: un proceso que murió). Sin reclamo,
+      200 solo si ya está procesado; si otra entrega lo está aplicando, 409; si aplicar falla, suelta el reclamo, guarda el error y 500 (Stripe lo
+      reintenta y esta vez se aplica). El barrido central (tarea `stripeEventos`) aplica los que llevan más de 10 minutos sin aplicarse con el mismo
+      reclamo (los de menos intentos primero, por tandas, cada uno por su cuenta; también pasados los 3 días en que Stripe deja de reintentar); a los 8
+      intentos, la alerta **Evento de Stripe sin aplicar** (`webhook_stuck`) al equipo de dinero, una, que se cierra sola al aplicarse (y, si ese cierre
+      se corta, `cerrarAlertasResueltas`). `aplicar` es idempotente: `payment_intent.succeeded` y `amount_capturable_updated` siguen la verificación
+      que una entrega anterior ya dejó 'verificada' (las continuaciones leen su estado: la renovación por la llave de su evento; renta, plan y
+      patrocinio por su intención); `devolucionFallidaEnStripe` sobre una ya fallida («ya») vuelve a pedir su alerta (una por devolución), y la alerta
+      ya no se traga su error: si no se anota, la entrega falla y el reintento la abre. Guardián `webhookSeReprocesa`; al revés:
+      `alrevesWebhookReproceso`; con la base: `pruebas/e2e/webhook9t.cjs` (falla una vez y la segunda entrega lo aplica; dos a la vez, una; el
+      barrido, el reclamo de un proceso que murió y el tope con su alerta; la alerta de la fallida que no se anotó). Ayuda: `admin-conciliacion.md`
+      («Un evento que no se pudo aplicar», ES/EN). **Lo que no cambia:** si `reabrirOtraVez` (la alerta de la fallida de antes, en «Devolver otra vez»)
+      falla, solo va al registro, como antes; un evento que falla siempre queda con su alerta abierta y el barrido lo sigue intentando. (3 dic)
+- [ ] **→ 9t** · **Dinero (después de abrir): la devolución de la cola de Soporte (`sop-q`) que Stripe da por fallida resta lo que quizá nunca se sumó
+      (3 dic, revisión de Fable de 546e024, m4):** en `sop-q<cola>` lo devuelto de la solicitud (`help_requests.refunded_cents`) lo suma el paso 3 de
+      Colas, después de que la devolución sale, no quien la cierra. `devolucionFallidaEnStripe` resta su monto de la solicitud (con `greatest(0, …)`): si
+      Stripe la da por fallida antes de que el paso 3 la sumara (o el paso 3 nunca corrió), resta lo de otra devolución de la misma solicitud. Arreglo:
+      que quien la cierra la sume en su transacción (como `ayb-h`) o que el webhook reste solo lo que el paso 3 anotó. (3 dic)
 - [ ] **→ 9q** · **Dinero por clase: lo que solo se comprueba con Stripe de verdad (de «lo que queda después de 9t8», 2 dic):** (e) suscribir el endpoint del
       webhook a los 14 eventos, también de cuentas conectadas (es la línea «El webhook de Stripe de verdad», Paquete 9-1); (f) confirmar con la cuenta real
       que `GET /v1/refunds?payment_intent=` devuelve la metadata de una devolución de la plataforma (la del patrocinio): stripe-mock lo valida contra la

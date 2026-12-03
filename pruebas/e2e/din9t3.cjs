@@ -393,7 +393,7 @@ async function liquidacion(biz, net, o = {}) {
 
   console.log('6 · El webhook: la lista escrita de sus eventos');
   {
-    const t = fs.readFileSync(path.join(RAIZ, 'apps/web/app/api/stripe/webhook/route.ts'), 'utf8');
+    const t = fs.readFileSync(path.join(RAIZ, 'apps/web/lib/stripe-eventos.ts'), 'utf8'); // 3 dic (0267): la lista y aplicar viven ahí
     const lista = (/EVENTOS QUE ESCUCHA([\s\S]*?)FIN DE LA LISTA/.exec(t)?.[1] ?? '');
     const casos = [...t.matchAll(/case "([a-z_.]+)":/g)].map((m) => m[1]);
     const doc = fs.readFileSync(path.join(RAIZ, 'docs/ayuda/admin-conciliacion.md'), 'utf8');
