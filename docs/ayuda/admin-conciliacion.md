@@ -242,13 +242,18 @@ del código del webhook; si el código escucha uno que no está aquí, un guardi
 **Un evento que no se pudo aplicar (desde el 3 dic):** el webhook solo le contesta «listo» a Stripe cuando el evento quedó aplicado al libro. Si
 aplicarlo falla, contesta error y Stripe lo vuelve a mandar (lo intenta durante 3 días); si llegan dos entregas del mismo evento a la vez, una lo aplica y
 la otra recibe «ocupado» y Stripe la repite. Además, el barrido aplica él mismo los eventos que llevan más de 10 minutos sin aplicarse (también después
-de los 3 días). Nunca se aplica dos veces: cada paso mira cómo quedó (un cobro ya confirmado, una renta ya seguida, una devolución ya fallida).
+de los 3 días), cada vez más espaciado (10 minutos, el doble cada vez, hasta 6 horas). Nunca se aplica dos veces: cada paso mira cómo quedó (un cobro ya
+confirmado, una renta ya seguida, una devolución ya fallida). Y un evento viejo no pisa uno más nuevo: si Stripe avisó primero «la cuenta ya puede cobrar» y
+después llega el reintento de un aviso anterior («todavía no»), el anterior no se aplica (lo mismo con una disputa o un pago al banco).
 
 | Caso | Qué pasa |
 |---|---|
 | Aplicar el evento falló una vez | El reintento de Stripe (o el barrido) lo aplica. No tienes que hacer nada. |
 | Sigue sin aplicarse después de 8 intentos | Sale la alerta **Evento de Stripe sin aplicar** entre las alertas del dinero, con el evento, su tipo y el último error: míralo en Stripe. El barrido lo sigue intentando; la alerta se cierra sola cuando se aplica («Cerrada sola: el evento de Stripe se aplicó en un reintento.»). |
 | Una devolución que Stripe dio por fallida y su alerta no se abrió (la entrega se cortó a la mitad) | La entrega repetida abre la alerta «Devolución que Stripe dio por fallida»; una sola por devolución. |
+| El aviso al negocio de una disputa, o el del cobro de Pro, no salió (la entrega se cortó después de anotarlo) | La entrega repetida lo manda; una sola vez por dueño. |
+| Eventos que ya estaban sin aplicar antes del 3 dic | No entran en el barrido: cada uno tiene su alerta **Evento de Stripe sin aplicar** («quedó sin aplicar desde antes del 3 dic»). Míralo en Stripe y, si todavía importa, resuélvelo a mano. Si Stripe lo vuelve a mandar, se aplica y la alerta se cierra sola. |
+| Un evento que ya tiene su alerta sigue fallando | El barrido lo sigue intentando (cada 6 horas como mucho), pero ya no deja la tarea en rojo en Sistema › Tareas: la alerta lo dice. La tarea en rojo es por fallos nuevos. |
 
 ## Preguntas frecuentes
 **¿Una diferencia es dinero perdido?** No siempre: muchas son tiempos (algo que Stripe hizo y el webhook todavía no anotó). Por eso cada una necesita un
@@ -513,13 +518,18 @@ of the webhook code; if the code listens to one that is not here, a guardian sto
 **An event that could not be applied (since Dec 3):** the webhook only answers «done» to Stripe once the event is applied to the ledger. If applying it
 fails, it answers with an error and Stripe sends it again (it retries for 3 days); if two deliveries of the same event arrive at once, one applies it and
 the other gets «busy» and Stripe repeats it. On top of that, the sweep applies events that have gone more than 10 minutes unapplied (also after those 3
-days). It is never applied twice: each step checks how things stand (a charge already confirmed, a rental already continued, a refund already failed).
+days), further apart each time (10 minutes, doubling, up to 6 hours). It is never applied twice: each step checks how things stand (a charge already
+confirmed, a rental already continued, a refund already failed). And an old event never overwrites a newer one: if Stripe first said «the account can
+charge» and then the retry of an earlier notice («not yet») arrives, the earlier one is not applied (the same for a dispute or a bank payout).
 
 | Case | What happens |
 |---|---|
 | Applying the event failed once | Stripe's retry (or the sweep) applies it. You don't need to do anything. |
 | It is still unapplied after 8 attempts | The **Unapplied Stripe event** alert shows among the money alerts, with the event, its type and the last error: check it in Stripe. The sweep keeps trying; the alert closes by itself once it applies («Closed by itself: the Stripe event was applied on a retry.»). |
 | A refund Stripe marked as failed whose alert didn't open (the delivery was cut off halfway) | The repeated delivery opens the «Refund Stripe marked as failed» alert; only one per refund. |
+| The business's dispute notice, or the Pro charge notice, didn't go out (the delivery was cut off after recording it) | The repeated delivery sends it; only once per owner. |
+| Events that were already unapplied before Dec 3 | They don't enter the sweep: each has its **Unapplied Stripe event** alert («was left unapplied from before Dec 3»). Check it in Stripe and, if it still matters, resolve it by hand. If Stripe sends it again, it applies and the alert closes by itself. |
+| An event that already has its alert keeps failing | The sweep keeps trying (every 6 hours at most), but it no longer leaves the task red in System › Tasks: the alert says it. A red task means new failures. |
 
 ### FAQ
 **Is a difference lost money?** Not always: many are timing (something Stripe did that the webhook has not recorded yet). That is why each one needs an owner to

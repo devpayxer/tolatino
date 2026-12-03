@@ -57,8 +57,8 @@ async function evento(negocio: string, kind: string, extra: { monto?: number; no
   return !!(await (c ?? db()).query(`insert into subscription_events (business_id, kind, amount_cents, note, actor_id, idem_key) values ($1, $2, $3, $4::jsonb, $5, $6) on conflict (idem_key) do nothing`,
     [negocio, kind, extra.monto ?? null, extra.note === undefined ? null : JSON.stringify(extra.note), extra.actor ?? null, extra.idem ?? null])).rowCount;
 }
-async function avisarDueño(negocio: string, tpl: string, vars: Record<string, string | { es: string; en: string }>) {
-  await (await import("./avisos")).avisarNegocio(negocio, tpl, vars, { href: `/panel/${negocio}/cobros/plan` });
+async function avisarDueño(negocio: string, tpl: string, vars: Record<string, string | { es: string; en: string }>, unaVez?: string): Promise<boolean> {
+  return (await import("./avisos")).avisarNegocio(negocio, tpl, vars, { href: `/panel/${negocio}/cobros/plan`, ...(unaVez ? { unaVez } : {}) });
 }
 const nombre = async (negocio: string) => (await db().query<{ n: string }>(`select name as n from businesses where id = $1`, [negocio])).rows[0]?.n ?? "";
 
@@ -353,7 +353,10 @@ export async function resolverCobroPro(id: string, o: import("./consulta-pasarel
 /* 9k · El dueño confirmó en su banco el cobro de Pro que pedía verificar (lib/pagos/verificacion.ts ya miró que Stripe lo cobró). Con el candado del
    plan (el mismo del barrido): el período que se estaba cobrando queda pagado, una sola vez por cobro. Si el plan ya no está esperando ese cobro
    (otro intento cobró, pasó a Free), no se toca: ese caso no llega, porque cada intento nuevo y el paso a Free sueltan la verificación vieja. */
-export async function completarRenovacion(negocio: string, pi: string, candado = true) {
+/* 3 dic (revisión de Fable de e59d2ad, M4) · El aviso al dueño y el recibo salen después del commit: si se cortaban, el reintento veía la llave del evento
+   y no avisaba nunca. Ahora, con el cobro ya anotado (la llave existe), se vuelven a pedir: el aviso con su llave (unaVez: una vez por cobro y dueño) y el
+   recibo con la suya (rcpt-<idem>). Devuelve false si el aviso no quedó (el webhook falla y su reintento lo manda); true si quedó o no había nada que hacer. */
+export async function completarRenovacion(negocio: string, pi: string, candado = true): Promise<boolean> {
   const hecho = await tx(async (c) => {
     // El candado del plan en esta transacción (choca con el del barrido aunque sea de otra conexión): una sola cosa a la vez con este plan. Desde el
     // barrido (que ya tiene el candado) se llama sin él.
@@ -374,7 +377,11 @@ export async function completarRenovacion(negocio: string, pi: string, candado =
     // La llave del cobro es la del evento: si ya se anotó, no se anota ni se avisa otra vez.
     const ev = await c.query(`insert into subscription_events (business_id, kind, amount_cents, note, actor_id, idem_key) values ($1, 'charged', $2, $3::jsonb, null, $4) on conflict (idem_key) do nothing`,
       [negocio, a.monto, JSON.stringify({ pi, hasta, verificado: true }), a.idem]);
-    if (!ev.rowCount) return null;
+    if (!ev.rowCount) {
+      // Ya estaba anotado (otra entrega, la hoja o el barrido): lo del aviso y el recibo, por si quien lo anotó se cortó antes de mandarlos.
+      const y = (await c.query<{ monto: number; hasta: string | null }>(`select amount_cents as monto, note->>'hasta' as hasta from subscription_events where idem_key = $1 and kind = 'charged'`, [a.idem])).rows[0];
+      return y?.hasta ? { monto: y.monto, hasta: y.hasta, pm: s.card_pm, payer: s.payer_user_id, idem: a.idem } : null;
+    }
     // 9t3 · La intención de ese cobro (esperaba al banco) queda hecha en la misma transacción (salvo que el período ya tenga otro cobro hecho).
     await c.query(`update subscription_charges z set status = 'done', stripe_pi = coalesce(z.stripe_pi, $2::text) where z.idem_key = $1 and z.status in ('action', 'pending')
                      and not exists (select 1 from subscription_charges y where y.business_id = z.business_id and y.period_start = z.period_start and y.status = 'done')`, [a.idem, pi]);
@@ -384,10 +391,12 @@ export async function completarRenovacion(negocio: string, pi: string, candado =
     if (s.status === "ended" && a.desde_free) await c.query(`insert into subscription_events (business_id, kind, actor_id, note) values ($1, 'back_to_pro', $2, '{"verificado":true}'::jsonb)`, [negocio, s.payer_user_id]);
     return { monto: a.monto, hasta, pm: s.card_pm, payer: s.payer_user_id, idem: a.idem };
   });
-  if (!hecho) return;
+  if (!hecho) return true;
   const t = (await db().query<{ marca: string; l4: string }>(`select brand as marca, last4 as l4 from payment_methods where stripe_pm_id = $1`, [hecho.pm])).rows[0];
-  await avisarDueño(negocio, "pro_charged", { monto: money(hecho.monto), negocio: await nombre(negocio), tarjeta: t ? `${t.marca.toUpperCase()} ·· ${t.l4}` : { es: "tarjeta", en: "card" } });
+  const quedo = await avisarDueño(negocio, "pro_charged", { monto: money(hecho.monto), negocio: await nombre(negocio), tarjeta: t ? `${t.marca.toUpperCase()} ·· ${t.l4}` : { es: "tarjeta", en: "card" } },
+    `pro-cobrado-${hecho.idem}`).catch(() => false);
   await (await import("./correo/recibos")).reciboPro(negocio, hecho.payer, hecho.monto, hecho.hasta, t ? `${t.marca.toUpperCase()} ·· ${t.l4}` : "—", hecho.idem);
+  return quedo;
 }
 /* 9t2 · esperado: el estado que leyó el barrido (con el candado del plan). Una cortesía o «Anular» hechos en ese segundo (van sin ese candado) no se
    pisan: si el estado cambió, no se toca nada ni se avisa. */

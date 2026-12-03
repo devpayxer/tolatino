@@ -5,28 +5,39 @@
 //   processed_at, sin tomar el de un proceso que murió, que no suelta al fallar o que dice «aplicado»; el barrido solo de los que anotaron error, sin su
 //   tope o sin su fin, y fuera del barrido central; las verificaciones ya 'verificada' que no siguen (los dos eventos); la devolución fallida repetida
 //   que no vuelve a mirar su alerta, o la alerta que se traga su error; webhook_stuck sin su cierre, su nombre, la base o la ayuda.
+//   Revisión de Fable de e59d2ad: soltar y marcar sin mirar el reclamo propio (M3); el barrido sin su espera creciente, con los apartados o que deja la
+//   tarea roja por uno ya alertado (M5, M2); la migración sin el corte (M2); y la clase M1/M4 (guardián eventoViejoNoPisa): un `case` sin clasificar o en
+//   las dos listas, el objeto sin tomar o sin mirar si ya hay uno más nuevo; el aviso de la disputa o del cobro de Pro sin su llave o sin decir si quedó.
 // Con la base: pruebas/e2e/webhook9t.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
 const RO = 'apps/web/app/api/stripe/webhook/route.ts', L = 'apps/web/lib/stripe-eventos.ts', BA = 'apps/web/lib/barrido.ts', CB = 'apps/web/lib/cobros.ts';
 const DA = 'apps/web/lib/dinero-alertas.ts', PL = 'apps/web/app/admin/Planes.tsx', MG = 'packages/db/migrations/0267_webhook_se_reprocesa.sql', DOC = 'docs/ayuda/admin-conciliacion.md';
-const G = 'webhookSeReprocesa';
+const DI = 'apps/web/lib/disputas.ts', SU = 'apps/web/lib/suscripcion.ts';
+const G = 'webhookSeReprocesa', G2 = 'eventoViejoNoPisa';
 const casos = [
   // La ruta: 200 solo con el evento aplicado (o ya aplicado).
   [RO, "if (r === \"ocupado\") return new NextResponse(\"ocupado\", { status: 409 });", "if (r === \"ocupado\") return NextResponse.json({ ok: true, repetido: true });", "el webhook responde 200 solo cuando el evento quedó aplicado"],
   [RO, "if (r === \"error\") return new NextResponse(\"error\", { status: 500 });", "if (r === \"error\") return NextResponse.json({ ok: true });", "el webhook responde 200 solo cuando el evento quedó aplicado"],
   // Anotar y reclamar (el defecto de antes: «on conflict do nothing returning id» y 200 «repetido» sin mirar processed_at).
-  [L, "on conflict (id) do nothing`, [ev.id", "on conflict (id) do nothing returning id`, [ev.id", "procesarEvento: anota el evento una vez y SIEMPRE pasa por el reclamo"],
+  [L, "on conflict (id) do nothing`,\n", "on conflict (id) do nothing returning id`,\n", "procesarEvento: anota el evento una vez y SIEMPRE pasa por el reclamo"],
   [L, "  return reclamarYAplicar(ev);\n}", "  return \"repetido\";\n}", "procesarEvento: anota el evento una vez y SIEMPRE pasa por el reclamo"],
   [L, "where id = $1 and processed_at is null and (claimed_at is null or", "where id = $1 and (claimed_at is null or", "reclamarYAplicar: reclama con un update atómico"],
   [L, "(claimed_at is null or claimed_at < now() - make_interval(mins => $2::int)) returning attempts as intentos", "(claimed_at is null) returning attempts as intentos", "reclamarYAplicar: reclama con un update atómico"],
   [L, "return e?.hecho ? \"repetido\" : \"ocupado\";", "return \"repetido\";", "reclamarYAplicar: reclama con un update atómico"],
-  [L, "update stripe_events set error = $2, claimed_at = null where id = $1 and processed_at is null", "update stripe_events set error = $2 where id = $1", "reclamarYAplicar: reclama con un update atómico"],
-  [L, "    return \"error\";\n  }", "    return \"aplicado\";\n  }", "reclamarYAplicar: reclama con un update atómico"],
+  [L, "update stripe_events set error = $2, claimed_at = null where id = $1 and claimed_at = $3::timestamptz and processed_at is null", "update stripe_events set error = $2 where id = $1", "reclamarYAplicar: reclama con un update atómico"],
+  [L, "      return \"error\";\n    }", "      return \"aplicado\";\n    }", "reclamarYAplicar: reclama con un update atómico"],
+  // M3 · Soltar y marcar, solo con el reclamo propio (si pasó de RECLAMO_MIN y otro lo tomó, no se le quita).
+  [L, "claimed_at = null where id = $1 and claimed_at = $3::timestamptz and processed_at is null", "claimed_at = null where id = $1 and processed_at is null", "soltar y marcar, solo con su reclamo"],
+  [L, "where id = $1 and claimed_at = $2::timestamptz and processed_at is null`, [ev.id, r.reclamo, nota]", "where id = $1 and processed_at is null`, [ev.id, r.reclamo, nota]", "soltar y marcar, solo con su reclamo"],
   // El barrido: los pendientes (no solo los que anotaron un error: un proceso que murió no anota nada), su tope y su alerta; la tarea en el barrido central.
   [L, "where processed_at is null and received_at <", "where error is not null and processed_at is null and received_at <", "barrerEventos: los pendientes de más de ESPERA_MIN minutos"],
-  [L, "if ((e?.intentos ?? 0) >= TOPE_INTENTOS) await", "if ((e?.intentos ?? 0) >= TOPE_INTENTOS * 1000) await", "barrerEventos: los pendientes de más de ESPERA_MIN minutos"],
+  [L, "if ((e?.intentos ?? 0) >= TOPE_INTENTOS) {", "if ((e?.intentos ?? 0) >= TOPE_INTENTOS * 1000) {", "barrerEventos: los pendientes de más de ESPERA_MIN minutos"],
+  // M5 · La espera creciente; el que ya tiene su alerta no deja la tarea roja. M2 · Los apartados no entran.
+  [L, " and (tried_at is null or tried_at < now() - make_interval(mins => least($4::float8, $1::float8 * power(2, greatest(attempts - 1, 0)))::int))", "", "su espera creciente"],
+  [L, "        and parked_at is null and (tried_at", "        and (tried_at", "sin los apartados"],
+  [L, "      return;\n    }\n    throw new Error(`no se aplicó", "    }\n    throw new Error(`no se aplicó", "ya no deja la tarea roja"],
   [L, "  B.fin();\n  return n;", "  return n;", "barrerEventos: los pendientes de más de ESPERA_MIN minutos"],
   [L, "      order by attempts, received_at, id limit 50`", "      order by received_at, id limit 50`", "barrerEventos: los pendientes de más de ESPERA_MIN minutos"],
   [L, "        and not (id = any($3::text[]))\n", "", "barrerEventos: los pendientes de más de ESPERA_MIN minutos"],
@@ -45,10 +56,29 @@ const casos = [
   [DA, "  webhook_stuck: { es: \"un evento de Stripe que no se pudo aplicar\", en: \"a Stripe event that could not be applied\" },\n", "", "la alerta webhook_stuck con su nombre y su cierre sola"],
   [L, "  if (r.intentos > 1) await (await import(\"@/lib/dinero-alertas\")).cerrarAlertaSola(\"webhook_stuck\", ev.id, CERRADA_EVENTO).catch(() => false);\n", "", "cierra su alerta webhook_stuck en el acto"],
   [PL, ", webhook_stuck: E2(\"Evento de Stripe sin aplicar\", \"Unapplied Stripe event\")", "", "la alerta webhook_stuck sin su nombre en el Super Admin"],
-  [MG, "'account_missing', 'webhook_stuck')) not valid;", "'account_missing')) not valid;", "stripe_events con su reclamo (claimed_at, attempts)"],
-  [MG, "on stripe_events (received_at, id) where processed_at is null;", "on stripe_events (received_at, id);", "stripe_events con su reclamo (claimed_at, attempts)"],
-  [MG, "alter table stripe_events add column if not exists claimed_at timestamptz;\n", "", "stripe_events con su reclamo (claimed_at, attempts)"],
+  [MG, "'account_missing', 'webhook_stuck')) not valid;", "'account_missing')) not valid;", "stripe_events con su reclamo (claimed_at, attempts"],
+  [MG, "on stripe_events (received_at, id) where processed_at is null;", "on stripe_events (received_at, id);", "stripe_events con su reclamo (claimed_at, attempts"],
+  [MG, "alter table stripe_events add column if not exists claimed_at timestamptz;\n", "", "stripe_events con su reclamo (claimed_at, attempts"],
+  // M2 · El corte: los pendientes de antes, apartados con su alerta.
+  [MG, "    update stripe_events set parked_at = now() where processed_at is null;\n", "", "los pendientes de antes, apartados (parked_at) con su alerta"],
+  [MG, "from stripe_events e where e.parked_at is not null and e.processed_at is null", "from stripe_events e where false", "los pendientes de antes, apartados (parked_at) con su alerta"],
+  [DOC, "quedó sin aplicar desde antes del 3 dic", "quedó sin aplicar", "ni el corte de los de antes del 3 dic"],
   [DOC, "**Unapplied Stripe event**", "**Unapplied event**", "la ayuda del equipo no explica la alerta"],
+  // M1 (guardián eventoViejoNoPisa) · El evento viejo no pisa el estado más nuevo de su objeto: cada `case` clasificado, el objeto tomado, superado.
+  [L, "new Set([\"account.updated\", \"charge.dispute.created\"", "new Set([\"charge.dispute.created\"", "aplicar escucha account.updated y no está en UNA", G2],
+  [L, "\"payout.canceled\"]);", "\"payout.canceled\", \"payment_intent.succeeded\"]);", "aplicar escucha payment_intent.succeeded y no está en UNA", G2],
+  [L, "new Set([\"payment_intent.canceled\", ", "new Set([", "aplicar escucha payment_intent.canceled y no está en UNA", G2],
+  [L, "if (obj && await superado(ev, obj)) nota", "if (obj && false) nota", "con su objeto tomado", G2],
+  [L, "    if (k) await k.query(`select pg_advisory_lock(hashtext('stripe-objeto:' || $1))`, [obj]);\n", "", "con su objeto tomado", G2],
+  [L, "processed_at is not null and stripe_created > $2::bigint", "processed_at is not null and stripe_created >= $2::bigint", "superado: otro evento del mismo objeto", G2],
+  [L, "insert into stripe_events (id, type, account, payload, object_id, stripe_created) values ($1, $2, $3, $4::jsonb, $5, $6::bigint)", "insert into stripe_events (id, type, account, payload) values ($1, $2, $3, $4::jsonb)", "procesarEvento anota el objeto y el created", G2],
+  // M4 · Lo que sale después del commit, con su llave y diciendo si quedó.
+  [DI, ", unaVez: `disputa-${r.id}` }).catch(() => false);", " }).catch(() => false);", "registrarDisputa: el aviso al negocio va con su llave", G2],
+  [DI, "  if (r.biz && r.op) {\n    const num", "  if (r.nuevo && r.biz && r.op) {\n    const num", "registrarDisputa: el aviso al negocio va con su llave", G2],
+  [L, "      if (d.avisado === false) throw new Error(", "      if (d.avisado === null) throw new Error(", "registrarDisputa: el aviso al negocio va con su llave", G2],
+  [SU, "\n    `pro-cobrado-${hecho.idem}`).catch(() => false);", ").catch(() => false);", "completarRenovacion: con el cobro ya anotado", G2],
+  [SU, "  return quedo;\n}", "  return true;\n}", "completarRenovacion: con el cobro ya anotado", G2],
+  [SU, "      return y?.hasta ? { monto: y.monto, hasta: y.hasta, pm: s.card_pm, payer: s.payer_user_id, idem: a.idem } : null;", "      return null;", "completarRenovacion: con el cobro ya anotado", G2],
 ];
 const soloTextos = !!process.env.ALREVES_SOLO_TEXTOS;
 let bien = 0, total = 0;
@@ -56,18 +86,18 @@ const correr = (g) => {
   try { execSync(`node guardianes/run.mjs --solo ${g}`, { cwd: R, stdio: 'pipe' }); return []; }
   catch (e) { return String(e.stderr).split('\n').filter((x) => x.trim().startsWith(`[${g}]`)); }
 };
-const informe = (que, msg, lineas) => {
+const informe = (que, msg, lineas, g = G) => {
   total++;
   const l = soloTextos ? lineas[0] : lineas.find((x) => x.includes(msg));
-  console.log(`  ${l ? '✓' : '✗'} ${G} al revés (${que}: «${msg}»)${l ? ' → ' + l.trim().slice(0, 200) : lineas.length ? ' → otro mensaje: ' + lineas[0].trim().slice(0, 160) : ' → el guardián no falló'}`);
+  console.log(`  ${l ? '✓' : '✗'} ${g} al revés (${que}: «${msg}»)${l ? ' → ' + l.trim().slice(0, 200) : lineas.length ? ' → otro mensaje: ' + lineas[0].trim().slice(0, 160) : ' → el guardián no falló'}`);
   if (l) bien++;
 };
-for (const [f, a, b, msg] of casos) {
+for (const [f, a, b, msg, g = G] of casos) {
   const ruta = path.join(R, f);
   const orig = fs.readFileSync(ruta, 'utf8');
   if (!orig.includes(a)) { total++; console.log(`  ✗ ${G}: no encontré el texto a cambiar en ${f}: ${a.slice(0, 70)}`); continue; }
-  fs.writeFileSync(ruta, orig.replace(a, () => b));
-  try { informe(path.basename(f), msg, correr(G)); } finally { fs.writeFileSync(ruta, orig); }
+  fs.writeFileSync(ruta, orig.split(a).join(b)); // todas las veces que aparece (la ayuda nombra la alerta en más de una fila)
+  try { informe(path.basename(f), msg, correr(g), g); } finally { fs.writeFileSync(ruta, orig); }
 }
 let limpio = true;
 if (!require('../lib/alreves-fin.cjs')(R)) limpio = false;

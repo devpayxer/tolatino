@@ -10,6 +10,13 @@
 -- (2) El barrido central (tarea «stripeEventos») aplica los que siguen sin procesar a los 10 minutos, por el índice parcial de abajo (solo los pendientes,
 --     una tabla que crece con cada evento: el índice queda chico).
 -- (3) money_alerts.kind 'webhook_stuck': el evento que no se pudo aplicar después de 8 intentos (al equipo de dinero; se cierra sola al aplicarse).
+-- Revisión de Fable de e59d2ad (3 dic; esta migración todavía no salió de su rama):
+-- (4) tried_at: cuándo se intentó por última vez; el barrido espera más entre intentos (10 minutos, el doble cada vez, hasta 6 horas).
+-- (5) object_id y stripe_created (el `created` del evento): un evento que dice el estado de un objeto (la cuenta, la disputa, el payout) no se aplica si
+--     ya se procesó otro del mismo objeto creado después (un reintento viejo, o Stripe que los entrega fuera de orden). Los de antes se llenan del payload.
+-- (6) parked_at · El corte: los eventos que ya estaban sin procesar ANTES de esta migración (de cuando el reintento respondía «repetido» sin aplicarlos)
+--     no entran de golpe en el barrido: quedan apartados, cada uno con su alerta webhook_stuck para revisarlo a mano (míralo en Stripe; si todavía
+--     importa, el equipo lo resuelve). Una entrega de Stripe de uno apartado sí se aplica, y su alerta se cierra sola. Solo la primera vez que corre.
 
 begin;
 set local lock_timeout = '5s';
@@ -17,6 +24,20 @@ set local statement_timeout = '1min';
 
 alter table stripe_events add column if not exists claimed_at timestamptz;
 alter table stripe_events add column if not exists attempts integer not null default 0;
+alter table stripe_events add column if not exists tried_at timestamptz;
+alter table stripe_events add column if not exists object_id text;
+alter table stripe_events add column if not exists stripe_created bigint;
+do $$
+begin
+  if not exists (select 1 from information_schema.columns where table_schema = current_schema() and table_name = 'stripe_events' and column_name = 'parked_at') then
+    alter table stripe_events add column parked_at timestamptz;
+    update stripe_events set parked_at = now() where processed_at is null;
+  end if;
+end $$;
+-- stripe_events es chica en el sandbox y vacía en producción (no se ha abierto): se llena de una vez.
+update stripe_events set object_id = left(payload->'data'->'object'->>'id', 200), stripe_created = case when jsonb_typeof(payload->'created') = 'number' then (payload->>'created')::bigint end
+ where object_id is null and payload->'data'->'object'->>'id' is not null;
+create index if not exists stripe_events_objeto_idx on stripe_events (object_id, stripe_created) where processed_at is not null and object_id is not null;
 create index if not exists stripe_events_pendientes_idx on stripe_events (received_at, id) where processed_at is null;
 
 -- money_alerts es diminuta (una fila por incidente del dinero): el check se valida al momento.
@@ -26,5 +47,13 @@ alter table money_alerts add constraint money_alerts_kind_check
                   'transfer_stuck', 'charge_stuck', 'offsession_stuck', 'offsession_unapplied', 'gateway_review', 'hold_stuck', 'extra_refund_stuck', 'notice_stuck',
                   'account_missing', 'webhook_stuck')) not valid;
 alter table money_alerts validate constraint money_alerts_kind_check;
+
+-- (6) La alerta de cada evento apartado (una por evento: on conflict).
+insert into money_alerts (kind, subject_id, amount_cents, detail)
+select 'webhook_stuck', e.id, 0, jsonb_build_object(
+         'es', 'El evento de Stripe ' || e.id || ' (' || e.type || ') quedó sin aplicar desde antes del 3 dic' || coalesce(' (último error: ' || left(e.error, 160) || ')', '') || '. El barrido no lo toma: míralo en Stripe y, si todavía importa, resuélvelo a mano.',
+         'en', 'Stripe event ' || e.id || ' (' || e.type || ') was left unapplied from before Dec 3' || coalesce(' (last error: ' || left(e.error, 160) || ')', '') || '. The sweep does not take it: check it in Stripe and, if it still matters, resolve it by hand.')
+  from stripe_events e where e.parked_at is not null and e.processed_at is null
+on conflict (kind, subject_id) do nothing;
 
 commit;

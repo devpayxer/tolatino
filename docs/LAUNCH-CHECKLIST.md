@@ -2608,6 +2608,16 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       barrido, el reclamo de un proceso que murió y el tope con su alerta; la alerta de la fallida que no se anotó). Ayuda: `admin-conciliacion.md`
       («Un evento que no se pudo aplicar», ES/EN). **Lo que no cambia:** si `reabrirOtraVez` (la alerta de la fallida de antes, en «Devolver otra vez»)
       falla, solo va al registro, como antes; un evento que falla siempre queda con su alerta abierta y el barrido lo sigue intentando. (3 dic)
+      **Revisión de Fable de e59d2ad (M1–M7, 3 dic):** (M1) un evento que dice el estado de un objeto (`account.updated`, `charge.dispute.*`,
+      `payout.*`: lista `ESTADO_POR_OBJETO`) no se aplica si ya se procesó otro del mismo objeto creado después (`stripe_events.object_id`,
+      `stripe_created`; queda procesado con la nota «superado»), con el objeto tomado (candado por objeto) mientras se mira y se aplica; los demás
+      (`SIN_ORDEN`) miran su estado en el libro; todo `case` en una de las dos listas (guardián `eventoViejoNoPisa`). (M2) Los pendientes de antes de
+      la 0267 quedaron apartados (`parked_at`) con su alerta `webhook_stuck` para revisarlos a mano; el barrido no los toma. (M3) Soltar y marcar, solo
+      con el reclamo propio (`claimed_at` devuelto). (M4) El aviso de la disputa al negocio y el del cobro de Pro van con su llave (`unaVez`) y dicen
+      si quedaron: si no, el evento falla y el reintento lo manda (el recibo de Pro, por su llave `rcpt-`). (M5) Espera creciente entre intentos
+      (10 min, el doble cada vez, hasta 6 h) y el evento ya alertado no deja roja la tarea `stripeEventos`. (M6) `din9t4` (7): los eventos con la
+      verificación ya 'verificada', dos veces y a la vez con la hoja, contra la base. (M7) El barrido de `webhook9t` acotado a sus eventos
+      (`barrerEventos({ solo })`); `webhook9t` asignada en `pruebas/reparto.json`.
 - [ ] **→ 9t** · **Dinero (después de abrir): la devolución de la cola de Soporte (`sop-q`) que Stripe da por fallida resta lo que quizá nunca se sumó
       (3 dic, revisión de Fable de 546e024, m4):** en `sop-q<cola>` lo devuelto de la solicitud (`help_requests.refunded_cents`) lo suma el paso 3 de
       Colas, después de que la devolución sale, no quien la cierra. `devolucionFallidaEnStripe` resta su monto de la solicitud (con `greatest(0, …)`): si

@@ -45,11 +45,15 @@ export async function registrarDisputa(x: { stripeId: string; pi: string; amount
     }
     return { ...d, biz: p?.biz ?? null, op: p?.op ?? null };
   });
-  if (r.nuevo && r.biz && r.op) {
+  // 3 dic (revisión de Fable de e59d2ad, M4) · El aviso al negocio sale después del commit: si se cortaba (o no quedaba), el reintento del webhook ya no
+  // la veía nueva y el negocio no se enteraba nunca. Ahora va con su llave (unaVez: una vez por disputa y dueño) cada vez que llega un evento de la
+  // disputa, y dice si quedó: el webhook falla si no y el reintento lo manda. avisado: undefined si no hay a quién avisar.
+  let avisado: boolean | undefined;
+  if (r.biz && r.op) {
     const num = (await db().query<{ n: string }>(`select number as n from operations where id = $1::bigint`, [r.op])).rows[0]?.n ?? "";
-    await (await import("./avisos")).avisarNegocio(r.biz, "biz_dispute", { num, monto: money(x.amount) }, { href: `/panel/${r.biz}/cobros` }).catch(() => undefined);
+    avisado = await (await import("./avisos")).avisarNegocio(r.biz, "biz_dispute", { num, monto: money(x.amount) }, { href: `/panel/${r.biz}/cobros`, unaVez: `disputa-${r.id}` }).catch(() => false);
   }
-  return r;
+  return { ...r, avisado };
 }
 
 /* Resultado del banco (webhook charge.dispute.closed, o el simulador): ganada o perdida. Avisa al dueño.
