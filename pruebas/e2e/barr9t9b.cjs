@@ -176,11 +176,20 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
       const subio = await usuario('Llavero');
       const llave = async (kind) => (await q1(`insert into store_secrets (kind, version, blob_enc, fingerprint, size_bytes, uploaded_by, expires_on) values ($1, 90 + floor(random() * 9000)::int, $2, $3, 100, $4::uuid, (now() at time zone 'America/New_York')::date + 20)
           returning id::text`, [kind, crypto.randomBytes(80), crypto.randomBytes(32).toString('hex'), subio])).id;
-      const K1 = await llave('apns_key'), K2 = await llave('fcm_service_account');
-      sinVeneno(); veneno = (t, p) => /ref_kind = 'llave_vence'/.test(t) && String(p[0]).startsWith(`${K1}:`);
-      const msg = await corre(() => SA.avisarLlavesQueVencen());
-      ok(avisos.some((a) => a.ref === `llave_vence:${K2}:30d`) && !avisos.some((a) => a.ref?.startsWith(`llave_vence:${K1}:`)), 'llavesVencen: la consulta de la primera llave lanza y la segunda avisa al equipo');
-      ok(resumen(msg, 'llavesVencen', `llave ${K1}`), `llavesVencen: la tarea sale fallida diciendo cuál («${msg.slice(0, 140)}»)`);
+      // Solo puede haber una llave viva por tipo (store_secrets_una_viva): otra prueba de la misma parte (push8c, app8a)
+      // puede haber dejado la suya. Se aparta mientras corre este caso y se devuelve tal cual al final.
+      const apartadas = (await c.query(`update store_secrets set retired_at = now() where retired_at is null and kind in ('apns_key', 'fcm_service_account') returning id::text`)).rows.map((r) => r.id);
+      let K1, K2;
+      try {
+        K1 = await llave('apns_key'); K2 = await llave('fcm_service_account');
+        sinVeneno(); veneno = (t, p) => /ref_kind = 'llave_vence'/.test(t) && String(p[0]).startsWith(`${K1}:`);
+        const msg = await corre(() => SA.avisarLlavesQueVencen());
+        ok(avisos.some((a) => a.ref === `llave_vence:${K2}:30d`) && !avisos.some((a) => a.ref?.startsWith(`llave_vence:${K1}:`)), 'llavesVencen: la consulta de la primera llave lanza y la segunda avisa al equipo');
+        ok(resumen(msg, 'llavesVencen', `llave ${K1}`), `llavesVencen: la tarea sale fallida diciendo cuál («${msg.slice(0, 140)}»)`);
+      } finally {
+        await c.query(`update store_secrets set retired_at = now() where id = any($1::bigint[])`, [[K1, K2].filter(Boolean)]);
+        await c.query(`update store_secrets set retired_at = null where id = any($1::bigint[])`, [apartadas]);
+      }
     }
 
     // ── 7 · respaldosVigilar (en producción; aquí, con el entorno de mentira) ──
