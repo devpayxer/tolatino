@@ -25264,6 +25264,12 @@ const guardianes = {
     if (!/new\.online := new\.online and new\.receiving and new\.status = 'active' and \(new\.user_id is null or repartidor_sancionado\(new\.user_id\) is null\);/.test(fuente)) falla(G, MIG, 0, "delivery_drivers_fuente: ninguna fila en línea con una suspensión o un baneo vigentes (repartidor_sancionado)");
     if (!/if new\.online and repartidor_sancionado\(new\.user_id\) is not null then new\.online := false; end if;/.test(perfil)) falla(G, MIG, 0, "driver_profiles_antes: el perfil no queda en línea con una sanción vigente");
     if (!/after update of online, indep_receiving, indep_status, city_id on driver_profiles/.test(ddl) || !/where d\.user_id = new\.user_id and d\.status <> 'removed'/.test(filas)) falla(G, MIG, 0, "driver_profiles_filas: las filas siguen al perfil también cuando cambia su aprobación (indep_status) o su ciudad");
+    // Revisión 2 de 9w-1 · El baneo suspende el perfil independiente (indep_status 'suspended', motivo 'baneo') y levantarlo lo deja en pausa, nunca activo.
+    const RA9 = "apps/web/lib/repartidor-admin.ts", san = cuerpoFn(sinComent(RA9), "sancionar"), lev = cuerpoFn(sinComent(RA9), "levantarSancion");
+    if (!/indep_status = case when \$2 and indep_status in \('applying', 'review', 'active', 'paused'\) then 'suspended' else indep_status end/.test(san))
+      falla(G, RA9, 0, "sancionar: un baneo suspende también el perfil independiente (indep_status = 'suspended')");
+    if (!/if \(x\.kind === "baneo"\)\s+await c\.query\(`update driver_profiles set indep_status = 'paused', indep_status_reason = 'baneo levantado'\s+where user_id = \$1 and indep_status = 'suspended' and indep_status_reason = 'baneo' and repartidor_sancionado\(\$1\) is distinct from 'baneo'`/.test(lev) || /indep_status = 'active'/.test(lev))
+      falla(G, RA9, 0, "levantarSancion: al levantar un baneo, el perfil independiente suspendido por él vuelve a «en pausa» (nunca a activo directo)");
     if (vistos < 40) falla(G, "apps/web", 0, `esperaba ver al menos 40 textos que leen delivery_drivers; vi ${vistos}: ¿el guardián dejó de mirar?`);
   },
 
@@ -25291,8 +25297,18 @@ const guardianes = {
     for (const tb of ["delivery_rates", "delivery_quotes"]) if (!new RegExp(`create trigger ${tb}_sin_truncate before truncate on ${tb} for each statement`).test(todo)) falla(G, MIG, 0, `${tb}: falta el trigger que impide el truncate`);
     if (!/raise exception/.test(ultimaFn("reparto_solo_insercion"))) falla(G, MIG, 0, "reparto_solo_insercion tiene que lanzar");
     const q = ultimaFn("delivery_quotes_antes");
-    if (!/old\.leg_id is null and new\.leg_id is not null\s+and \(to_jsonb\(new\) - 'leg_id'\) = \(to_jsonb\(old\) - 'leg_id'\) then return new;/.test(q) || !/raise exception 'delivery_quotes es solo de inserción/.test(q))
-      falla(G, MIG, 0, "delivery_quotes_antes: solo deja atar el tramo una vez (lo demás igual) y lanza en todo lo otro");
+    if (!/old\.leg_id is null and new\.leg_id is not null and old\.purged_at is null\s+and \(to_jsonb\(new\) - 'leg_id'\) = \(to_jsonb\(old\) - 'leg_id'\) then return new;/.test(q) || !/raise exception 'delivery_quotes es solo de inserción/.test(q))
+      falla(G, MIG, 0, "delivery_quotes_antes: solo deja atar el tramo una vez (lo demás igual, sin purgar) y lanza en todo lo otro");
+    // Revisión 2 de 9w-1 · La purga (privacidad): lo único que además se deja es vaciar recogida y entrega UNA vez, desde cotizacion_purgar (su marca),
+    // de una cotización que nunca fue tramo y venció hace más de ubic_retener_dias; todo lo demás igual. Y el barrido la llama.
+    if (!/if tg_op = 'UPDATE' and current_setting\('tl\.cotizacion_purga', true\) = '1' and old\.leg_id is null and new\.leg_id is null\s+and old\.purged_at is null and new\.pickup is null and new\.dropoff is null and new\.purged_at = now\(\)\s+and old\.expires_at < now\(\) - make_interval\(days => cfg_int\('ubic_retener_dias'\)\)\s+and \(to_jsonb\(new\) - 'pickup' - 'dropoff' - 'purged_at'\) = \(to_jsonb\(old\) - 'pickup' - 'dropoff' - 'purged_at'\) then return new; end if;/.test(q))
+      falla(G, MIG, 0, "delivery_quotes_antes: la purga solo vacía recogida y entrega, una vez, desde cotizacion_purgar, de una cotización sin tramo vencida hace más de ubic_retener_dias (lo demás igual)");
+    const pur = ultimaFn("cotizacion_purgar");
+    if (!/perform set_config\('tl\.cotizacion_purga', '1', true\);/.test(pur) || !/where leg_id is null and purged_at is null\s+and expires_at < now\(\) - make_interval\(days => cfg_int\('ubic_retener_dias'\)\)/.test(pur)
+        || !/update delivery_quotes q set pickup = null, dropoff = null, purged_at = now\(\) from v where q\.id = v\.id/.test(pur) || !/perform set_config\('tl\.cotizacion_purga', '', true\);/.test(pur))
+      falla(G, MIG, 0, "cotizacion_purgar: con su marca, solo vacía recogida y entrega de las cotizaciones sin tramo vencidas hace más de ubic_retener_dias");
+    if (!/\["cotizaciones", async \(\) => \(await import\("\.\/reparto-tarifas"\)\)\.purgarCotizaciones\(\)\]/.test(sinComent("apps/web/lib/barrido.ts")) || !/select cotizacion_purgar\(5000\)/.test(cuerpoFn(sinComent("apps/web/lib/reparto-tarifas.ts"), "purgarCotizaciones")))
+      falla(G, "apps/web/lib/barrido.ts", 0, "el barrido purga las cotizaciones que nunca fueron tramo («cotizaciones» → purgarCotizaciones → cotizacion_purgar)");
     const hija = ultimaFn("delivery_rate_hija");
     if (!/if r\.created_at <> now\(\) then\s+raise exception/.test(hija) || !/create trigger delivery_rate_zones_ciudad before insert on delivery_rate_zones for each row execute function delivery_rate_hija\(\);/.test(todo)
         || !/create trigger delivery_rate_peaks_ciudad before insert on delivery_rate_peaks for each row execute function delivery_rate_hija\(\);/.test(todo))
@@ -25301,7 +25317,10 @@ const guardianes = {
       falla(G, MIG, 0, "delivery_rates_antes: la hora en que nace una tarifa la pone la base (no se escribe)");
     const RE = /\b(?:update|delete\s+from|truncate(?:\s+table)?)\s+(?:only\s+)?(delivery_rates|delivery_rate_zones|delivery_rate_peaks|delivery_rate_weather|delivery_quotes)\b/gi;
     for (const f of archivos.filter((x) => /^(apps|scripts|infra|services|packages\/db)\//.test(x) && /\.(tsx?|mjs|cjs|js|sql|sh)$/.test(x))) {
-      const t = /\.sql$/.test(f) ? readFileSync(f, "utf8").replace(/--.*$/gm, "") : sinComent(f);
+      // La única excepción: el update de la purga dentro de cotizacion_purgar (su forma la comprueba arriba). Su marca no se pone en ningún otro lado.
+      const t = (/\.sql$/.test(f) ? readFileSync(f, "utf8").replace(/--.*$/gm, "") : sinComent(f)).replace(/create or replace function cotizacion_purgar\([\s\S]*?\$\$[\s\S]*?\$\$/g, "");
+      for (const m of t.matchAll(/tl\.cotizacion_purga/g)) if (!/current_setting\('tl\.cotizacion_purga', true\) = '1'/.test(t.slice(m.index - 17, m.index + 40)))
+        falla(G, f, t.slice(0, m.index).split("\n").length, "pone la marca de la purga de cotizaciones: solo cotizacion_purgar");
       for (const m of t.matchAll(RE)) falla(G, f, t.slice(0, m.index).split("\n").length, `«${m[0]}»: ${m[1]} es solo de inserción (un cambio es una fila nueva con su motivo)`);
     }
   },
@@ -25336,6 +25355,10 @@ const guardianes = {
       if (!/if \(!s\.puede\("plan", "aprobar"\)\) return no\(/.test(c)) falla(G, L, 0, `${fn}: solo el equipo con «Planes › aprobar»`);
       if (fn === "nuevaTarifa" && (!/await c\.query\(`select pg_advisory_xact_lock\(hashtext\('tarifa:' \|\| \$1\)\)`, \[ciudad\]\);\n\s+const antes = [^\n]*order by r\.id desc limit 1`/.test(c) || !/if \(\(antes\?\.id \?\? null\) !== \(vista \?\? null\)\) return no\(/.test(c)))
         falla(G, L, 0, "nuevaTarifa: con el candado de la ciudad y la versión que vio quien la cambia (la última, también una programada): dos cambios a la vez no se pisan");
+      // Revisión 2 de 9w-1 · Bajo el candado: una tarifa nueva no empieza antes que una ya programada (la taparía sin avisar).
+      if (fn === "nuevaTarifa" && (!/having coalesce\(\$2::timestamptz, now\(\)\) < max\(r\.effective_from\)`/.test(c) || !/if \(prog\?\.cuando\) return no\(`Hay una tarifa programada para el /.test(c)
+          || c.indexOf("having coalesce($2::timestamptz") < c.indexOf("pg_advisory_xact_lock(hashtext('tarifa:'")))
+        falla(G, L, 0, "nuevaTarifa: bajo el candado, rechaza empezar antes que una tarifa ya programada («hay una tarifa programada para el…»)");
     }
   },
 
@@ -25371,12 +25394,17 @@ const guardianes = {
         if (/insert into delivery_quotes\b/.test(q[0])) falla(G, f, t.slice(0, q.index).split("\n").length, "inserta una cotización: solo cotizar_tramo (la base) la guarda");
       }
     }
-    // Revisión de 9w-1 · Tampoco en TypeScript: un archivo que usa lib/reparto-tarifas.ts (tarifaVigente…) no opera con los montos de la tarifa.
-    for (const f of archivos.filter((x) => /^apps\/.+\.tsx?$/.test(x) && x !== L)) {
+    // Revisión de 9w-1 · Tampoco en TypeScript: un archivo que usa lib/reparto-tarifas.ts (tarifaVigente…) no OPERA con los montos de la tarifa
+    // (*, +, -, Math.… junto al campo; dividir entre 100 para enseñar dólares no es operar); nombrarlos (mostrarlos, mandarlos a guardar) sí puede. FORMULARIOS: los únicos que además pueden hacer
+    // cuentas con ellos (un ejemplo en pantalla del formulario de Tarifas, 9w-9); se añaden aquí con su porqué. Hoy, ninguno.
+    const FORMULARIOS = new Set([]);
+    const CAMPO = "(?:base_cents|per_mile_cents|per_minute_cents|floor_cents|peak_cents|rain_cents|fee_cents|fee_miles|fee_extra_cents|service_bp|service_min_cents|envio_fee_cents|mandao_fee_cents|cancel_cents|max_miles)";
+    const OPERA = new RegExp(`\\b(${CAMPO})\\b["']?\\]?\\s*(?:\\?\\?\\s*[\\w.$]+\\s*)?\\)*\\s*[*+-]|[*+-]\\s*\\(?\\s*(?:[\\w$]+\\??\\.|[\\w$]*\\[["'])*(${CAMPO})\\b|Math\\.\\w+\\((?:[^()]|\\((?:[^()]|\\([^()]*\\))*\\))*?\\b(${CAMPO})\\b`);
+    for (const f of archivos.filter((x) => /^apps\/.+\.tsx?$/.test(x) && x !== L && !FORMULARIOS.has(x))) {
       const t = sinComent(f);
       if (!/from\s+["'][^"']*reparto-tarifas["']/.test(t)) continue;
-      const m = MONTOS.exec(t) ?? /\b(fee_cents|fee_miles|cancel_cents|max_miles)\b/.exec(t);
-      if (m) falla(G, f, t.slice(0, m.index).split("\n").length, `opera con ${m[1]} de la tarifa: lo que se cobra o se paga sale de la cotización guardada (cotizar / cotizacionGuardada)`);
+      const m = OPERA.exec(t);
+      if (m) falla(G, f, t.slice(0, m.index).split("\n").length, `opera con ${m[1] ?? m[2] ?? m[3]} de la tarifa: lo que se cobra o se paga sale de la cotización guardada (cotizar / cotizacionGuardada)`);
     }
     if (existsSync(L) && /insert into delivery_quotes\b/.test(sinComent(L))) falla(G, L, 0, "inserta una cotización: solo cotizar_tramo (la base) la guarda");
     if (existsSync(L) && /\*\s*(?:v\.|r\.|t\.)?(?:per_mile_cents|per_minute_cents)|(?:per_mile_cents|per_minute_cents)\s*\*/.test(sinComent(L))) falla(G, L, 0, "calcula con la tarifa: la cuenta es solo de cotizacion_calcular");
@@ -25416,6 +25444,14 @@ const guardianes = {
     if (!/select pr\.last_geom into punto from driver_profiles pr where pr\.user_id = p_driver and pr\.online;\s+if p_driver is null or punto is null or not st_dwithin\(punto, p_origin, 100\) then raise exception/.test(tramo))
       falla(G, "packages/db/migrations", 0, "cotizar_tramo: el origen tiene que ser el último punto del repartidor que guarda la base (driver_profiles.last_geom)");
     if (!/if acerca > r\.max_miles then raise exception 'reparto: repartidor muy lejos/.test(tramo)) falla(G, "packages/db/migrations", 0, "cotizar_tramo: el acercamiento (origen → recogida) tiene tope (max_miles)");
+    // Revisión 2 de 9w-1 · El origen se comprueba y NO se guarda (privacidad): delivery_quotes no tiene columna de origen; queda driver_user. Y si el
+    // repartidor se movió entre leer su punto y cotizar, cotizar() lo vuelve a leer una vez (después, error con «reintentar»).
+    const migs = readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`packages/db/migrations/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    const dq = /create table if not exists delivery_quotes \(([\s\S]*?)\n\);/.exec(migs)?.[1] ?? "";
+    if (!dq || /\b(origin|origen|driver_geom|driver_point)\b\s+geography/.test(dq) || /alter table (?:if exists )?delivery_quotes add column (?:if not exists )?\w+\s+geography/i.test(migs) || /\binsert into delivery_quotes\b[^;]*\bp_origin\b/.test(tramo))
+      falla(G, "packages/db/migrations", 0, "delivery_quotes guarda el origen del repartidor: se comprueba al cotizar y no se guarda (bastan driver_user y los metros)");
+    if (!/for \(let intento = 0; ; intento\+\+\) \{\n\s+const origen: Punto/.test(c) || !/if \(t\.startsWith\("reparto: origen"\) && quien !== null && intento === 0\) continue;/.test(c))
+      falla(G, L, 0, "cotizar(): si el repartidor se movió (> 100 m) entre leer su punto y cotizar, vuelve a leerlo y cotiza una vez más");
     if (!/qc := case when acerca = 0 then q else cotizacion_calcular\(r, viaje, /.test(tramo) || /\(q ->> 'fee'\)|\(q ->> 'svc'\)/.test(tramo))
       falla(G, "packages/db/migrations", 0, "cotizar_tramo: al cliente se le cobra con las millas de recogida → entrega (qc, con viaje); el acercamiento lo paga To'Latino, no el cliente (decisión pendiente del fundador)");
   },

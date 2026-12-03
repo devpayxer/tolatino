@@ -254,6 +254,11 @@ export async function levantarSancion(s: Staff, id: string, motivo: string, E2: 
     if (x.kind === "baneo" && s.role !== "admin") return { ok: false, mensaje: "Solo un Admin levanta un baneo." };
     if (x.kind === "baneo" && x.by === s.id) return { ok: false, mensaje: "Otra persona del equipo levanta un baneo (no quien lo puso)." };
     await c.query(`update driver_sanctions set lifted_at = now(), lifted_by = $2, lift_reason = $3 where id = $1::bigint`, [id, s.id, m]);
+    // El baneo había suspendido su perfil independiente: al levantarlo (y si no queda otro baneo) vuelve a «en pausa», nunca a activo directo
+    // (para volver a recibir pedidos independientes los vuelve a prender él, y el despacho comprueba los requisitos).
+    if (x.kind === "baneo")
+      await c.query(`update driver_profiles set indep_status = 'paused', indep_status_reason = 'baneo levantado'
+                      where user_id = $1 and indep_status = 'suspended' and indep_status_reason = 'baneo' and repartidor_sancionado($1) is distinct from 'baneo'`, [x.uid]);
     await auditar(c, { actor: s.id, action: "repartidor.sancion.levantar", targetKind: "user", targetId: x.uid, city: x.city, after: { sancion: ({ aviso: "aviso", suspension: "suspensión", baneo: "baneo" } as Record<string, string>)[x.kind] ?? "sanción" }, reason: m });
     return { ok: true, mensaje: x.kind === "baneo" ? "Levantado. Para volver a repartir, el negocio lo invita otra vez." : "Levantada. Ya puede ponerse en línea.", uid: x.uid };
   });

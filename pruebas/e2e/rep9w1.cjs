@@ -168,8 +168,10 @@ const osrm = http.createServer((req, res) => {
     ok(r4.ok && r3.ok && r4.cot.pagoRepartidorCents > r3.cot.pagoRepartidorCents && r4.cot.precioClienteCents === r3.cot.precioClienteCents
       && r4.cot.plataformaCents === r4.cot.precioClienteCents - r4.cot.pagoRepartidorCents,
       `el acercamiento se le paga al repartidor (${r4.ok ? r4.cot.pagoRepartidorCents : '?'} > ${r3.ok ? r3.cot.pagoRepartidorCents : '?'}) y el cliente paga lo mismo que sin él (${r3.ok ? r3.cot.precioClienteCents : '?'}): lo pone To'Latino`);
-    const orig = r4.ok ? (await C.query(`select driver_user::text as u, st_dwithin(origin, st_setsrid(st_makepoint($2, $3), 4326)::geography, 1) as en from delivery_quotes where id = $1`, [r4.cot.id, OESTE.lng, OESTE.lat])).rows[0] : null;
-    ok(orig && orig.u === uRep && orig.en, 'la fila guarda de quién es el origen y que es su punto de la base');
+    // Privacidad (revisión 2): el origen se comprobó al cotizar y no se guarda; queda de quién y los metros de todo el viaje.
+    const orig = r4.ok ? (await C.query(`select to_jsonb(q) as j, driver_user::text as u, route_meters, trip_meters from delivery_quotes q where id = $1`, [r4.cot.id])).rows[0] : null;
+    ok(orig && orig.u === uRep && orig.route_meters === rr.metros && orig.trip_meters < orig.route_meters && !('origin' in orig.j),
+      `la fila guarda de quién (driver_user) y cuánto manejó (${orig?.route_meters ?? '?'} m), no dónde estaba`);
 
     // Hora pico y mal tiempo, desde la base.
     // El día y la hora de Hazleton, preguntados una vez (el trigger y esta comprobación miran el mismo now() de la transacción).

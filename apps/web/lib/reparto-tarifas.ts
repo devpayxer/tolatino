@@ -80,6 +80,12 @@ export async function nuevaTarifa(s: Staff, ciudad: string, v: ValoresTarifa, mo
     await c.query(`select pg_advisory_xact_lock(hashtext('tarifa:' || $1))`, [ciudad]);
     const antes = (await c.query<{ id: string }>(`select r.id::text from delivery_rates r where r.city_id = $1 order by r.id desc limit 1`, [ciudad])).rows[0] ?? null;
     if ((antes?.id ?? null) !== (vista ?? null)) return no("Alguien cambió esta tarifa mientras la editabas. Vuelve a abrirla para ver la nueva.", "Someone changed this rate while you were editing it. Open it again to see the new one.");
+    // Una tarifa nueva nunca empieza antes que una ya programada (la vigente es la de effective_from más reciente: quedaría tapada sin avisar).
+    const prog = (await c.query<{ cuando: string | null }>(
+      `select to_char(max(r.effective_from) at time zone coalesce(min(ci.timezone), 'America/New_York'), 'YYYY-MM-DD HH24:MI') as cuando
+         from delivery_rates r join cities ci on ci.id = r.city_id where r.city_id = $1 having coalesce($2::timestamptz, now()) < max(r.effective_from)`,
+      [ciudad, desde ? desde.toISOString() : null])).rows[0];
+    if (prog?.cuando) return no(`Hay una tarifa programada para el ${prog.cuando}; cámbiala a partir de esa fecha.`, `There is a rate scheduled for ${prog.cuando}; change it from that date on.`);
     const id = (await c.query<{ id: string }>(
       `insert into delivery_rates (city_id, effective_from, base_cents, per_mile_cents, per_minute_on, per_minute_cents, floor_cents, peak_on, peak_cents, zone_on, rain_cents, fee_cents, fee_miles, fee_extra_cents, service_bp, service_min_cents, max_miles, accept_seconds, search_minutes, quote_ttl_minutes, envio_fee_cents, mandao_fee_cents, cancel_cents, cashout_fixed_cents, cashout_threshold_cents, cashout_bp, cashout_min_cents, cashout_per_day,
                                    created_by, reason)
@@ -133,35 +139,48 @@ const UUIDRE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
    y, si ya lo hay, QUIÉN reparte: su origen es el último punto que la base guarda de él (driver_profiles.last_geom, en línea), nunca un punto que llegue
    de afuera. El repartidor cobra todo lo que maneja (con el acercamiento, que tiene tope); el cliente, solo recogida → entrega. */
 export async function cotizar(a: { ciudad: string; tipo: TipoCotizacion; recogida: Punto; entrega: Punto; repartidor?: string | null; subtotalCents?: number; por?: string | null }):
-  Promise<{ ok: true; cot: Cotizacion } | { ok: false; msg: Bi }> {
+  Promise<{ ok: true; cot: Cotizacion } | { ok: false; msg: Bi; reintentar?: true }> {
   if (!["pedido", "envio", "mandao"].includes(a.tipo)) return no("Ese tipo de viaje no existe.", "That kind of trip doesn't exist.");
   const sub = a.subtotalCents ?? 0;
   if (!Number.isInteger(sub) || sub < 0 || sub > 10_000_000) return no("El subtotal no es válido.", "The subtotal is not valid.");
   const quien = a.repartidor ?? null;
   if (quien !== null && !UUIDRE.test(quien)) return no("Ese repartidor no existe.", "That driver doesn't exist.");
-  const origen: Punto | null = quien === null ? null : await puntoDelRepartidor(quien);
-  if (quien !== null && !origen) return no("No sabemos dónde está ese repartidor ahora.", "We don't know where that driver is right now.");
-  const ruta = await rutaServidor(a.recogida, a.entrega, origen);
-  if (!ruta) return no("No pudimos calcular la ruta. Intenta otra vez en un momento.", "We couldn't calculate the route. Try again in a moment.");
-  try {
-    const q = (await db().query<FilaCot>(
-      `select ${COT_COLS}
-         from cotizar_tramo($1, $2, st_setsrid(st_makepoint($3, $4), 4326)::geography, st_setsrid(st_makepoint($5, $6), 4326)::geography, $7::uuid,
-                            case when $8::float8 is null then null else st_setsrid(st_makepoint($8::float8, $9::float8), 4326)::geography end,
-                            $10::integer, $11::integer, $12::integer, $13::integer, now(), $14::uuid) q`,
-      [a.ciudad, a.tipo, a.recogida.lng, a.recogida.lat, a.entrega.lng, a.entrega.lat, quien, origen?.lng ?? null, origen?.lat ?? null,
-        ruta.metros, ruta.viajeMetros, ruta.viajeSegundos, sub, a.por ?? null])).rows[0]!;
-    return { ok: true, cot: aCot(q) };
-  } catch (e) {
-    const t = String((e as { message?: string })?.message ?? "");
-    const [mi, max] = (t.match(/[\d.]+/g) ?? []).map(Number);
-    if (t.startsWith("reparto: muy lejos")) return no(`Muy lejos: ${mi ?? "?"} mi (hasta ${max ?? "?"} mi).`, `Too far: ${mi ?? "?"} mi (up to ${max ?? "?"} mi).`);
-    if (t.startsWith("reparto: repartidor muy lejos"))
-      return no(`El repartidor está muy lejos de la recogida: ${mi ?? "?"} mi (hasta ${max ?? "?"} mi).`, `The driver is too far from the pickup: ${mi ?? "?"} mi (up to ${max ?? "?"} mi).`);
-    if (t.startsWith("reparto: origen")) return no("No sabemos dónde está ese repartidor ahora.", "We don't know where that driver is right now.");
-    if (t.startsWith("reparto: sin tarifa")) return no("Todavía no hay repartidores de To'Latino en esta ciudad.", "There are no To'Latino drivers in this city yet.");
-    throw e;
+  // Si el repartidor se movió más de 100 m entre leer su punto y cotizar, la base lo rechaza («reparto: origen»): se vuelve a leer y se cotiza otra
+  // vez, una sola. Si vuelve a pasar, el error dice que se reintente (reintentar: true).
+  for (let intento = 0; ; intento++) {
+    const origen: Punto | null = quien === null ? null : await puntoDelRepartidor(quien);
+    if (quien !== null && !origen) return no("No sabemos dónde está ese repartidor ahora.", "We don't know where that driver is right now.");
+    const ruta = await rutaServidor(a.recogida, a.entrega, origen);
+    if (!ruta) return no("No pudimos calcular la ruta. Intenta otra vez en un momento.", "We couldn't calculate the route. Try again in a moment.");
+    try {
+      const q = (await db().query<FilaCot>(
+        `select ${COT_COLS}
+           from cotizar_tramo($1, $2, st_setsrid(st_makepoint($3, $4), 4326)::geography, st_setsrid(st_makepoint($5, $6), 4326)::geography, $7::uuid,
+                              case when $8::float8 is null then null else st_setsrid(st_makepoint($8::float8, $9::float8), 4326)::geography end,
+                              $10::integer, $11::integer, $12::integer, $13::integer, now(), $14::uuid) q`,
+        [a.ciudad, a.tipo, a.recogida.lng, a.recogida.lat, a.entrega.lng, a.entrega.lat, quien, origen?.lng ?? null, origen?.lat ?? null,
+          ruta.metros, ruta.viajeMetros, ruta.viajeSegundos, sub, a.por ?? null])).rows[0]!;
+      return { ok: true, cot: aCot(q) };
+    } catch (e) {
+      const t = String((e as { message?: string })?.message ?? "");
+      const [mi, max] = (t.match(/[\d.]+/g) ?? []).map(Number);
+      if (t.startsWith("reparto: muy lejos")) return no(`Muy lejos: ${mi ?? "?"} mi (hasta ${max ?? "?"} mi).`, `Too far: ${mi ?? "?"} mi (up to ${max ?? "?"} mi).`);
+      if (t.startsWith("reparto: repartidor muy lejos"))
+        return no(`El repartidor está muy lejos de la recogida: ${mi ?? "?"} mi (hasta ${max ?? "?"} mi).`, `The driver is too far from the pickup: ${mi ?? "?"} mi (up to ${max ?? "?"} mi).`);
+      if (t.startsWith("reparto: origen") && quien !== null && intento === 0) continue;
+      if (t.startsWith("reparto: origen"))
+        return { ok: false as const, reintentar: true as const, msg: { es: "El repartidor se está moviendo. Vuelve a cotizar en un momento.", en: "The driver is moving. Quote again in a moment." } };
+      if (t.startsWith("reparto: sin tarifa")) return no("Todavía no hay repartidores de To'Latino en esta ciudad.", "There are no To'Latino drivers in this city yet.");
+      throw e;
+    }
   }
+}
+
+/* La purga del barrido: las cotizaciones que nunca fueron tramo, vencidas hace más de ubic_retener_dias, pierden recogida y entrega (cotizacion_purgar). */
+export async function purgarCotizaciones(): Promise<number> {
+  let total = 0;
+  for (let i = 0; i < 20; i++) { const n = (await db().query<{ n: number }>(`select cotizacion_purgar(5000) as n`)).rows[0]?.n ?? 0; total += n; if (n < 5000) break; }
+  return total;
 }
 
 /* Una cotización ya hecha, tal como se guardó (lo que el cobro y el libro leen: nunca la recalculan). Por defecto, solo si sigue viva (expires_at): una

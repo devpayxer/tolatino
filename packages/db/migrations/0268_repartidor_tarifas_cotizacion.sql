@@ -347,10 +347,11 @@ create table if not exists delivery_quotes (
   rate_id              bigint not null references delivery_rates (id),
   kind                 text not null check (kind in ('pedido', 'envio', 'mandao')),
   leg_id               bigint,                                    -- el tramo (9w-3); se ata una sola vez
-  pickup               geography(point, 4326) not null,
-  dropoff              geography(point, 4326) not null,
-  origin               geography(point, 4326),                    -- desde dónde sale el repartidor (su último punto en la base), si se conoce
-  driver_user          uuid references users (id),                -- de quién es ese origen (el servidor lo leyó de driver_profiles.last_geom)
+  pickup               geography(point, 4326),                    -- null solo tras la purga (cotización que nunca fue tramo; ver cotizacion_purgar)
+  dropoff              geography(point, 4326),
+  -- El origen del repartidor NO se guarda (privacidad): la base comprueba al cotizar que es su último punto (< 100 m) y quedan solo quién y cuánto
+  -- manejó (driver_user, route_meters, trip_meters).
+  driver_user          uuid references users (id),                -- el repartidor cuyo punto se usó de origen (null = sin acercamiento)
   route_source         text not null check (route_source in ('osrm')),
   route_meters         integer not null check (route_meters >= 0),       -- todo el viaje (desde el origen, si lo hay)
   trip_meters          integer not null check (trip_meters >= 0 and trip_meters <= route_meters),  -- recogida → entrega (el alcance)
@@ -371,23 +372,47 @@ create table if not exists delivery_quotes (
   created_by           uuid references users (id),
   created_at           timestamptz not null default now(),
   expires_at           timestamptz not null,
-  constraint delivery_quotes_origen check ((origin is null) = (driver_user is null))
+  purged_at            timestamptz,                               -- cuándo el barrido vació recogida y entrega (nunca fue tramo)
+  constraint delivery_quotes_puntos check ((pickup is null) = (dropoff is null) and (pickup is null) = (purged_at is not null)),
+  constraint delivery_quotes_purga_sin_tramo check (purged_at is null or leg_id is null)
 );
 create index if not exists delivery_quotes_ciudad on delivery_quotes (city_id, created_at desc, id desc);
 create index if not exists delivery_quotes_tramo on delivery_quotes (leg_id) where leg_id is not null;
 create index if not exists delivery_quotes_tarifa on delivery_quotes (rate_id);
+create index if not exists delivery_quotes_por_purgar on delivery_quotes (expires_at) where leg_id is null and purged_at is null;
 
 create or replace function delivery_quotes_antes() returns trigger language plpgsql as $$
 begin
   -- Lo único que cambia: atar el tramo, una vez. Los montos y todo lo demás quedan como se cotizaron.
-  if tg_op = 'UPDATE' and old.leg_id is null and new.leg_id is not null
+  if tg_op = 'UPDATE' and old.leg_id is null and new.leg_id is not null and old.purged_at is null
      and (to_jsonb(new) - 'leg_id') = (to_jsonb(old) - 'leg_id') then return new; end if;
+  -- Y la purga, una vez y solo desde cotizacion_purgar (la marca tl.cotizacion_purga): una cotización que nunca fue tramo, vencida hace más de
+  -- ubic_retener_dias, pierde recogida y entrega (los montos y la ruta medida quedan).
+  if tg_op = 'UPDATE' and current_setting('tl.cotizacion_purga', true) = '1' and old.leg_id is null and new.leg_id is null
+     and old.purged_at is null and new.pickup is null and new.dropoff is null and new.purged_at = now()
+     and old.expires_at < now() - make_interval(days => cfg_int('ubic_retener_dias'))
+     and (to_jsonb(new) - 'pickup' - 'dropoff' - 'purged_at') = (to_jsonb(old) - 'pickup' - 'dropoff' - 'purged_at') then return new; end if;
   raise exception 'delivery_quotes es solo de inserción (la cotización guardada manda)';
 end $$;
 drop trigger if exists delivery_quotes_inmutable on delivery_quotes;
 create trigger delivery_quotes_inmutable before update or delete on delivery_quotes for each row execute function delivery_quotes_antes();
 drop trigger if exists delivery_quotes_sin_truncate on delivery_quotes;
 create trigger delivery_quotes_sin_truncate before truncate on delivery_quotes for each statement execute function reparto_solo_insercion();
+
+-- La purga de las cotizaciones que nunca fueron tramo (privacidad: recogida y entrega son direcciones). La llama el barrido (lib/barrido.ts ›
+-- «cotizaciones»), por tandas. Plazo: ubic_retener_dias (14 por defecto), el mismo de la ruta del repartidor. Las atadas a un tramo siguen la
+-- retención del tramo (9w-12).
+create or replace function cotizacion_purgar(lim integer default 5000) returns integer language plpgsql as $$
+declare n integer;
+begin
+  perform set_config('tl.cotizacion_purga', '1', true);
+  with v as (select id from delivery_quotes where leg_id is null and purged_at is null
+              and expires_at < now() - make_interval(days => cfg_int('ubic_retener_dias')) order by expires_at limit lim for update skip locked),
+       u as (update delivery_quotes q set pickup = null, dropoff = null, purged_at = now() from v where q.id = v.id returning 1)
+  select count(*) into n from u;
+  perform set_config('tl.cotizacion_purga', '', true);
+  return n;
+end $$;
 
 -- La cuenta, en centavos exactos (numeric, nunca coma flotante). Una sola definición: cotizar_tramo la usa y la prueba «Hecho» (rep9w1) la compara con
 -- quote() del prototipo (Tarifas-Admin). Medio centavo, hacia arriba. Las líneas suman el total. La propina no entra (va aparte, 100 % del repartidor).
@@ -416,7 +441,7 @@ end $$;
 
 -- La cotización de un tramo, guardada. La llama SOLO lib/reparto-tarifas.ts › cotizar, con la ruta que el servidor midió (guardián millasDelServidor).
 -- Con repartidor (p_driver): el origen es SU último punto, el que guarda la base (driver_profiles.last_geom, en línea); p_origin tiene que ser ese punto
--- (el que el servidor le pasó a la ruta), a menos de 100 m. El acercamiento (origen → recogida) tiene el mismo tope que el viaje (max_miles) y se le paga
+-- (el que el servidor le pasó a la ruta), a menos de 100 m. p_origin NO se guarda (privacidad): queda driver_user. El acercamiento (origen → recogida) tiene el mismo tope que el viaje (max_miles) y se le paga
 -- al repartidor, pero el cliente paga SOLO recogida → entrega (decisión pendiente del fundador; lo seguro: el cliente no paga el acercamiento).
 -- Errores con prefijo: «reparto: sin tarifa», «reparto: muy lejos», «reparto: repartidor muy lejos», «reparto: origen».
 create or replace function cotizar_tramo(p_city text, p_kind text, p_pickup geography, p_dropoff geography, p_driver uuid, p_origin geography,
@@ -426,6 +451,7 @@ declare r delivery_rates; tz text; mi numeric; mins integer; viaje numeric; acer
         q jsonb; qc jsonb; fila delivery_quotes; hora timestamp; punto geography;
 begin
   if p_kind not in ('pedido', 'envio', 'mandao') then raise exception 'reparto: tipo de cotización %', p_kind; end if;
+  if p_pickup is null or p_dropoff is null then raise exception 'reparto: recogida y entrega'; end if;
   if p_at is null or p_at < now() then raise exception 'reparto: la cotización es de ahora (no del pasado)'; end if;
   if p_meters is null or p_trip_meters is null or p_trip_seconds is null or p_trip_meters < 0 or p_trip_seconds < 0 or p_meters < p_trip_meters
      or (p_origin is null and p_meters <> p_trip_meters) then raise exception 'reparto: sin ruta del servidor'; end if;
@@ -454,10 +480,10 @@ begin
   -- Lo que gana el repartidor: todo lo que maneja. Lo que paga el cliente: solo recogida → entrega (la misma cuenta, con las millas del viaje).
   q := cotizacion_calcular(r, mi, mins, pico, z.extra_cents, lluvia, coalesce(p_subtotal, 0));
   qc := case when acerca = 0 then q else cotizacion_calcular(r, viaje, mins, pico, z.extra_cents, lluvia, coalesce(p_subtotal, 0)) end;
-  insert into delivery_quotes (city_id, rate_id, kind, pickup, dropoff, origin, driver_user, route_source, route_meters, trip_meters, trip_seconds, miles, trip_miles, minutes,
+  insert into delivery_quotes (city_id, rate_id, kind, pickup, dropoff, driver_user, route_source, route_meters, trip_meters, trip_seconds, miles, trip_miles, minutes,
                                peak, zone_id, rain, subtotal_cents, lines, driver_pay_cents, customer_fee_cents, service_cents, customer_price_cents, platform_cents,
                                created_by, created_at, expires_at)
-  values (p_city, r.id, p_kind, p_pickup, p_dropoff, p_origin, case when p_origin is null then null else p_driver end, 'osrm', p_meters, p_trip_meters, p_trip_seconds,
+  values (p_city, r.id, p_kind, p_pickup, p_dropoff, p_driver, 'osrm', p_meters, p_trip_meters, p_trip_seconds,
           mi, viaje, mins, pico, z.id, lluvia, coalesce(p_subtotal, 0), q -> 'lines', (q ->> 'total')::integer,
           case p_kind when 'pedido' then (qc ->> 'fee')::integer when 'envio' then r.envio_fee_cents else r.mandao_fee_cents end,
           case p_kind when 'pedido' then (qc ->> 'svc')::integer else 0 end,

@@ -7022,3 +7022,8 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 - **Decisión tuya (9w-1, pendiente):** cuando el repartidor ya está en camino desde otro punto, las millas para llegar a la recogida (el
   acercamiento) ¿las paga el cliente? Por ahora, lo seguro: **no**. Al repartidor se le pagan (con un tope igual a la distancia máxima del viaje) y
   el cliente paga solo de la recogida a la entrega; la diferencia la pone To'Latino. Si decides que sí, es un cambio en la cotización.
+  En números (tarifa de Hazleton, $0.75 por milla): en un Mandao, To'Latino cobra $2.49; con 3 mi de acercamiento quedan $0.24 de esos $2.49, y
+  con el tope de 8 mi pierde unos $3.50 por viaje. El reparto de 9w-4 lo acota: ofrece primero a los repartidores cercanos.
+- **9w-1 · Privacidad de las cotizaciones (lo elegido):** la cotización no guarda dónde estaba el repartidor (se comprueba al cotizar y queda
+  solo quién y cuántas millas manejó). Las que nunca se volvieron un viaje pierden la recogida y la entrega a los 14 días (el mismo plazo que la
+  ruta del repartidor; el barrido lo hace solo, una vez, y los montos quedan). Las que sí son viaje siguen la retención del viaje (9w-12).

@@ -95,6 +95,27 @@ async function base() {
         driver_pay_cents, customer_fee_cents, service_cents, customer_price_cents, platform_cents, now() - interval '1 minute' from delivery_quotes where id = $1 returning id::text`, [q1.id]);
     ok((await T.cotizacionGuardada(vieja.id)) === null && (await T.cotizacionGuardada(vieja.id, { aunVencida: true }))?.vencida === true && (await T.cotizacionGuardada(String(q1.id)))?.vencida === false,
       'una cotización vencida no se lee para cobrar (solo como historia, marcada vencida)');
+    // Revisión 2 de 9w-1 (N1): la que nunca fue tramo pierde recogida y entrega a los ubic_retener_dias (la purga del barrido, una vez); lo demás queda.
+    const copia = async (dias) => (await v1(`insert into delivery_quotes (city_id, rate_id, kind, pickup, dropoff, route_source, route_meters, trip_meters, trip_seconds, miles, trip_miles, minutes, peak, rain, lines,
+        driver_pay_cents, customer_fee_cents, service_cents, customer_price_cents, platform_cents, expires_at)
+      select city_id, rate_id, kind, pickup, dropoff, route_source, route_meters, trip_meters, trip_seconds, miles, trip_miles, minutes, peak, rain, lines,
+        driver_pay_cents, customer_fee_cents, service_cents, customer_price_cents, platform_cents, now() - make_interval(days => $2) from delivery_quotes where id = $1 returning id::text`, [q1.id, dias])).id;
+    const antigua = await copia(15), atada = await copia(15);
+    await suelta(`update delivery_quotes set leg_id = 80 where id = $1::bigint`, [atada]);
+    ok(/solo de inserción/.test((await falla(`update delivery_quotes set pickup = null, dropoff = null, purged_at = now() where id = $1::bigint`, [antigua])) ?? ''), 'vaciar recogida y entrega a mano (sin la purga): no');
+    const aMano = (id, extraSet = '') => `do $f$ begin perform set_config('tl.cotizacion_purga', '1', true); update delivery_quotes set pickup = null, dropoff = null, purged_at = now()${extraSet} where id = ${Number(id)}; end $f$`;
+    ok(/solo de inserción/.test((await falla(aMano(vieja.id))) ?? ''), 'ni con la marca de la purga una que venció hace un minuto (el plazo es ubic_retener_dias)');
+    ok(/solo de inserción/.test((await falla(aMano(antigua, ', driver_pay_cents = 1'))) ?? ''), 'ni purgar cambiando otra cosa (los montos quedan)');
+    const purgadas = await T.purgarCotizaciones();
+    const pa0 = await v1(`select pickup is null as sin, dropoff is null as sin2, purged_at::text as purged_at, driver_pay_cents, customer_price_cents, route_meters from delivery_quotes where id = $1::bigint`, [antigua]);
+    ok(purgadas >= 1 && pa0.sin && pa0.sin2 && pa0.purged_at && pa0.driver_pay_cents === q1.driver_pay_cents && pa0.customer_price_cents === q1.customer_price_cents && pa0.route_meters === q1.route_meters,
+      `el barrido purga la que nunca fue tramo y venció hace 15 días: sin recogida ni entrega, con sus montos y su ruta medida (${purgadas} purgada(s))`);
+    ok((await v1(`select (select pickup is not null from delivery_quotes where id = $1::bigint) and (select pickup is not null from delivery_quotes where id = $2::bigint)
+                         and (select pickup is not null from delivery_quotes where id = $3::bigint) as quedan`, [atada, vieja.id, q1.id])).quedan,
+      'control: la atada a un tramo, la vencida hace un minuto y la viva conservan sus puntos');
+    ok(!!(await falla(`update delivery_quotes set leg_id = 81 where id = $1::bigint`, [antigua])), 'una purgada ya no se ata a un tramo');
+    await T.purgarCotizaciones();
+    ok((await v1(`select purged_at::text = $2 as igual from delivery_quotes where id = $1::bigint`, [antigua, pa0.purged_at])).igual, 'y la purga no la vuelve a tocar (una vez)');
 
     console.log('\nA3. El mínimo se aplica sin la propina; el cliente no paga el acercamiento');
     const args = await v1(`select string_agg(pg_get_function_arguments(p.oid), ' | ') as a from pg_proc p where p.proname in ('cotizacion_calcular', 'cotizar_tramo')`);
@@ -119,6 +140,21 @@ async function base() {
     ok(conAcerca && conAcerca.customer_price_cents === sinAcerca.customer_price_cents && conAcerca.driver_pay_cents > sinAcerca.driver_pay_cents
       && conAcerca.platform_cents === conAcerca.customer_price_cents - conAcerca.driver_pay_cents && Number(conAcerca.trip_miles) === 2 && Number(conAcerca.miles) === 4,
       `2 mi de acercamiento: el repartidor cobra ${conAcerca?.driver_pay_cents} (sin él, ${sinAcerca.driver_pay_cents}); el cliente paga lo mismo, ${conAcerca?.customer_price_cents} (lo pone To'Latino)`);
+    // Revisión 2 de 9w-1 (N1): el origen se comprueba y NO se guarda; queda de quién (driver_user) y cuánto manejó.
+    const colsGeo = (await v1(`select string_agg(column_name, ',' order by column_name) as c from information_schema.columns where table_name = 'delivery_quotes' and udt_name = 'geography'`)).c;
+    ok(conAcerca.driver_user === ub && sinAcerca.driver_user === null && colsGeo === 'dropoff,pickup' && !('origin' in conAcerca),
+      `la cotización guarda quién (driver_user) y los metros, no dónde estaba el repartidor (puntos guardados: ${colsGeo})`);
+    // Revisión 2 de 9w-1 (N5): si el repartidor se movió más de 100 m entre leer su punto y cotizar, cotizar() lo vuelve a leer UNA vez.
+    const conPuntos = (puntos) => { let n = 0; const lib = cargar('apps/web/lib/reparto-tarifas.ts', { './db': B, './admin': SIN_AUDITAR,
+      './ruta-servidor': { rutaServidor: async () => ({ metros: 3219 + 3219, viajeMetros: 3219, viajeSegundos: 300 }), puntoValido: () => true },
+      './ruta': { puntoDelRepartidor: async () => puntos[Math.min(n++, puntos.length - 1)] } }); return { lib, veces: () => n }; };
+    const LEJOS = { lat: 40.700, lng: -75.700 }, AQUI = { lat: 40.960, lng: -75.990 };
+    const ARGS = { ciudad: 'hzl', tipo: 'mandao', recogida: { lat: 40.970, lng: -75.979 }, entrega: { lat: 40.953, lng: -75.995 }, repartidor: ub };
+    const mv = conPuntos([LEJOS, AQUI]), rmv = await mv.lib.cotizar(ARGS);
+    ok(rmv.ok && mv.veces() === 2 && rmv.cot.millas === 4, `se movió entre leer y cotizar: vuelve a leer su punto y cotiza (${mv.veces()} lecturas, ${rmv.ok ? rmv.cot.millas + ' mi' : JSON.stringify(rmv.msg)})`);
+    const sg = conPuntos([LEJOS]), rsg = await sg.lib.cotizar(ARGS);
+    ok(!rsg.ok && rsg.reintentar === true && sg.veces() === 2 && /moviendo/.test(rsg.msg.es) && /moving/.test(rsg.msg.en),
+      `si se sigue moviendo: una sola vez más, y el error pide reintentar (ES/EN) (${sg.veces()} lecturas)`);
     const NEG = (await v1(`select id from businesses where id = 'sabor-dominicano'`))?.id ?? (await v1(`select id from businesses where city_id = 'hzl' order by id limit 1`)).id;
     const OTRO = (await v1(`select id from businesses where id <> $1 order by id limit 1`, [NEG])).id;
     const fijo = async (u, n) => (await v1(`insert into delivery_drivers (business_id, user_id, display_name, phone, status, accepted_at) values ($1, $2, $3, null, 'active', now()) returning id::text, city_id, kind`, [NEG, u, n]));
@@ -219,6 +255,11 @@ async function base() {
     const pb3 = await v1(`select online, indep_status from driver_profiles where user_id = $1`, [uc]);
     ok(ba.ok && !pb3.online && pb3.indep_status === 'suspended' && (await v1(`select count(*)::int as n from delivery_drivers where user_id = $1 and status <> 'removed'`, [uc])).n === 0,
       `banearlo: sale de todas sus fuentes y el independiente queda suspendido (${ba.ok ? pb3.indep_status : ba.mensaje})`);
+    // Revisión 2 de 9w-1 (N6): levantar el baneo lo deja en pausa (él vuelve a prender sus pedidos), nunca activo directo.
+    const sb = (await v1(`select id::text from driver_sanctions where user_id = $1 and kind = 'baneo' and lifted_at is null`, [uc])).id;
+    const lv = await ADMIN.levantarSancion({ id: ub, role: 'admin', cities: [], puede: () => true }, sb, 'Prueba al revés: se levanta el baneo');
+    const pb4 = await v1(`select online, indep_status from driver_profiles where user_id = $1`, [uc]);
+    ok(lv.ok && pb4.indep_status === 'paused' && !pb4.online, `levantar el baneo: el independiente pasa de suspendido a en pausa, no a activo (${lv.ok ? pb4.indep_status : lv.mensaje})`);
 
     console.log('\nA6. Dos cambios de tarifa a la vez no se pisan');
     // A la vez, de verdad: dos conexiones aparte (antes de que esta transacción tome el candado de la ciudad). La segunda espera mientras la primera no termina.
@@ -244,6 +285,16 @@ async function base() {
     const T2 = await T.nuevaTarifa(SA, 'hzl', vals, 'Prueba al revés: con una versión vieja', vista);
     ok(!T2.ok && /Alguien cambió/.test(T2.msg.es) && /Someone changed/.test(T2.msg.en), 'con una versión que ya no es la última: no entra y lo dice (ES/EN)');
     ok((await v1(`select count(*)::int as n from delivery_rate_zones where rate_id = $1`, [T1.ok ? T1.id : 0])).n >= 1, 'la versión nueva copia las zonas de la última (nacen con ella)');
+    // Revisión 2 de 9w-1 (N2): una tarifa nueva no empieza antes que una ya programada (la taparía sin avisar).
+    const dia = (d) => new Date(Date.now() + d * 86_400_000).toISOString();
+    const P = await T.nuevaTarifa(SA, 'hzl', vals, 'Prueba al revés: programada', T1.ok ? T1.id : null, { desde: dia(2) });
+    ok(P.ok, 'una tarifa programada para dentro de 2 días entra');
+    const P1 = await T.nuevaTarifa(SA, 'hzl', vals, 'Prueba al revés: antes de la programada', P.ok ? P.id : null, { desde: dia(1) });
+    ok(!P1.ok && /Hay una tarifa programada para el \d{4}-\d\d-\d\d \d\d:\d\d; cámbiala a partir de esa fecha/.test(P1.msg.es) && /scheduled for/.test(P1.msg.en),
+      `otra que empezaría antes que la programada: no entra y lo dice (ES/EN) («${P1.ok ? 'entró' : P1.msg.es}»)`);
+    const P0 = await T.nuevaTarifa(SA, 'hzl', vals, 'Prueba al revés: desde ahora', P.ok ? P.id : null);
+    ok(!P0.ok && /programada/.test(P0.msg.es), 'ni una «desde ahora» con una programada por delante');
+    ok((await T.nuevaTarifa(SA, 'hzl', vals, 'Prueba al revés: después de la programada', P.ok ? P.id : null, { desde: dia(3) })).ok, 'control: a partir de la programada, sí');
   } catch (e) {
     ok(false, `la parte A se cortó: ${e.stack || e.message}`);
   } finally {
@@ -305,6 +356,18 @@ const casos = [
   ['millasDelServidor', 'el acercamiento sin tope', MIG, "  if acerca > r.max_miles then raise exception 'reparto: repartidor muy lejos", "  if false then raise exception 'reparto: repartidor muy lejos", true],
   ['millasDelServidor', 'el origen que manda quien llama', LT, 'repartidor?: string | null; subtotalCents?: number;', 'repartidor?: string | null; origen?: Punto | null; subtotalCents?: number;', true],
   ['millasDelServidor', 'la base no comprueba que el origen es el punto del repartidor', MIG, 'not st_dwithin(punto, p_origin, 100)', 'false', true],
+  // Revisión 2 de 9w-1.
+  ['millasDelServidor', 'la cotización guarda el origen del repartidor (N1)', MIG, '  purged_at            timestamptz,', '  origin               geography(point, 4326),\n  purged_at            timestamptz,', true],
+  ['millasDelServidor', 'cotizar() sin volver a leer el punto si el repartidor se movió (N5)', LT, '      if (t.startsWith("reparto: origen") && quien !== null && intento === 0) continue;\n', '', true],
+  ['tarifaSoloInsercion', 'la purga sin plazo (N1)', MIG, "     and old.expires_at < now() - make_interval(days => cfg_int('ubic_retener_dias'))\n", '', true],
+  ['tarifaSoloInsercion', 'la purga que deja cambiar algo más (N1)', MIG, "     and (to_jsonb(new) - 'pickup' - 'dropoff' - 'purged_at') = (to_jsonb(old) - 'pickup' - 'dropoff' - 'purged_at') then return new; end if;", '     then return new; end if;', true],
+  ['tarifaSoloInsercion', 'el barrido sin la purga de cotizaciones (N1)', 'apps/web/lib/barrido.ts', '        ["cotizaciones", async () => (await import("./reparto-tarifas")).purgarCotizaciones()],\n', '', true],
+  ['tarifaSoloInsercion', 'otro archivo pone la marca de la purga (N1)', TE, ANCLA_TE, extra("select set_config('tl.cotizacion_purga', '1', true)"), true],
+  ['tarifaConMotivo', 'una tarifa nueva que tapa una programada (N2)', LT, '    if (prog?.cuando) return no(', '    if (false) return no(', true],
+  ['cotizacionManda', 'otro archivo suma montos de la tarifa (N4)', TE, ANCLA_TE, `${ANCLA_TE}\nimport { tarifaVigente } from "./reparto-tarifas";\nexport const sembrado = async (c: string) => { const t = await tarifaVigente(c); return t ? t.base_cents + 100 : 0; };`, true],
+  ['cotizacionManda', 'otro archivo redondea con un monto de la tarifa (N4)', TE, ANCLA_TE, `${ANCLA_TE}\nimport { tarifaVigente } from "./reparto-tarifas";\nexport const sembrado = async (c: string) => Math.round((await tarifaVigente(c))?.fee_miles ?? 0);`, true],
+  ['cotizacionManda', 'control: otro archivo solo nombra los montos (los enseña) (N4)', TE, ANCLA_TE, `${ANCLA_TE}\nimport { tarifaVigente } from "./reparto-tarifas";\nexport const sembrado = async (c: string) => { const t = await tarifaVigente(c); return t ? { base: t.base_cents, millas: t.max_miles, dolares: t.fee_cents / 100 } : null; };`, false],
+  ['repartidorSinNegocioSupuesto', 'levantar el baneo deja al independiente activo (N6)', 'apps/web/lib/repartidor-admin.ts', "set indep_status = 'paused', indep_status_reason = 'baneo levantado'", "set indep_status = 'active', indep_status_reason = 'baneo levantado'", true],
 ];
 const correr = (G) => {
   try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return [false, '']; }

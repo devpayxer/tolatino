@@ -139,6 +139,8 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["errores", async () => (await import("./errores/vivo")).barrerErrores()],
         // 8e · La purga de la ruta del repartidor: posiciones de más de ubic_retener_dias (14 por defecto); la entrega queda con su resumen.
         ["ruta", async () => (await import("./ruta")).purgarRutas()],
+        // 9w-1 · Las cotizaciones que nunca fueron tramo pierden recogida y entrega a los ubic_retener_dias (privacidad; los montos quedan).
+        ["cotizaciones", async () => (await import("./reparto-tarifas")).purgarCotizaciones()],
         // 8g · Wallet: los avisos a Apple y Google que quedaron pendientes o con reintento, y el certificado del pase que vence.
         ["pases", async () => (await import("./pases/pases")).barrerPases()],
         ["beta", async () => (await import("./beta")).barrerBeta()],
