@@ -19415,6 +19415,35 @@ const guardianes = {
     if (!enParte) falla(G, A, 0, "fotosfuera9t no está en ninguna parte del reparto (no correría en el CI)");
   },
 
+  /* 3 dic · servidorSinInternetEnPruebas: en la corrida de main de c23f6f7 (CI 47112016905, parte 7/8) fich8i cayó dos veces en «Lo que te toca: … el dominio
+     dice por qué no está (sin HTTPS)» sin que cambiara el código: Sistema › Apps › «Lo que te toca» (lib/tiendas/paquete.ts) le preguntaba a
+     https://pruebas.tolatino.com (apps/mobile/apps.json › servidor) si contesta, y ese día el dominio quedó detrás de Cloudflare con HTTPS. El servidor de las
+     pruebas dependía de un host de internet (la misma clase que pruebasSinFotosDeInternet, del lado del servidor). Hoy: (1) la dirección sale de
+     lib/tiendas/direcciones.ts (URL_DOMINIO_PRUEBAS): fuera de producción la reemplaza TIENDAS_DOMINIO_URL, en producción no se lee; solo ese archivo la
+     lee; (2) ningún archivo de la app que lea el servidor de apps.json le hace fetch (el dominio se pregunta solo por URL_DOMINIO_PRUEBAS); (3) servir.sh la
+     apunta a un puerto local donde nadie escucha (P_DOMINIO, en la tabla de puertos.cjs) y es PROHIBIDA en producción (infra/comun/secretos.json);
+     (4) fich8i exige ECONNREFUSED (lo local) y no lo que diría internet. Al revés: alreves8h. */
+  servidorSinInternetEnPruebas() {
+    const G = "servidorSinInternetEnPruebas", D = "apps/web/lib/tiendas/direcciones.ts", K = "apps/web/lib/tiendas/paquete.ts", SV = "pruebas/servir/servir.sh", SJ = "infra/comun/secretos.json", PU = "pruebas/lib/puertos.cjs", T = "pruebas/e2e/fich8i.cjs";
+    for (const f of [D, K, SV, SJ, PU, T]) if (!existsSync(f)) return falla(G, f, 0, "falta una pieza de «el servidor de las pruebas no pregunta a internet»");
+    const d = sinComent(D);
+    if (!d.includes('export const URL_DOMINIO_PRUEBAS = () => (!PROD && process.env.TIENDAS_DOMINIO_URL ? process.env.TIENDAS_DOMINIO_URL : (APPS.servidor as Record<string, string>).pruebas!);'))
+      falla(G, D, 0, "URL_DOMINIO_PRUEBAS: TIENDAS_DOMINIO_URL solo fuera de producción; en producción (y sin la variable), el dominio de apps.json");
+    for (const f of codigo) {
+      if (!/^apps\/web\/.*\.tsx?$/.test(f)) continue;
+      const s = sinComent(f);
+      if (f !== D && /\bTIENDAS_DOMINIO_URL\b/.test(s)) falla(G, f, 0, "solo lib/tiendas/direcciones.ts lee TIENDAS_DOMINIO_URL");
+      if (f !== D && /mobile\/apps\.json/.test(s) && /\.servidor\b/.test(s) && /\bfetch\(/.test(s)) falla(G, f, 0, "un archivo que lee el servidor de apps.json no le hace fetch: el dominio se pregunta por URL_DOMINIO_PRUEBAS (en las pruebas, local)");
+    }
+    const k = sinComent(K);
+    if (!/const url = URL_DOMINIO_PRUEBAS\(\);/.test(k)) falla(G, K, 0, "«Lo que te toca» pregunta al dominio por URL_DOMINIO_PRUEBAS()");
+    if (!readFileSync(SV, "utf8").split("\n").includes("VARS+=(TIENDAS_DOMINIO_URL=http://127.0.0.1:$P_DOMINIO)")) falla(G, SV, 0, "servir.sh apunta TIENDAS_DOMINIO_URL a un puerto local (P_DOMINIO), en todos los perfiles");
+    let sj = {}; try { sj = JSON.parse(readFileSync(SJ, "utf8")); } catch { /* ilegible: falla abajo */ }
+    if (sj.TIENDAS_DOMINIO_URL?.origen !== "prohibida") falla(G, SJ, 0, "TIENDAS_DOMINIO_URL es «prohibida» en producción");
+    if (!/\n  dominio: \d{4},/.test(readFileSync(PU, "utf8"))) falla(G, PU, 0, "falta el puerto «dominio» en la tabla NOMINAL de puertos.cjs");
+    if (!readFileSync(T, "utf8").includes("/pruebas\\.tolatino\\.com no contesta por https \\(ECONNREFUSED\\)/.test(t)")) falla(G, T, 0, "fich8i exige ECONNREFUSED: el dominio que se pregunta es el local, nunca internet");
+  },
+
   /* 29 nov · discoLibreAntesDeEmpezar (LAUNCH 9b «El disco se mira antes de empezar»): el 29 nov `subir.mjs --dirigida` lanzó el corredor, que hizo su pasada de
      guardianes (130 s) y cayó con «arbol-inicio: ENOSPC» al copiar el árbol de referencia a /tmp/tolatino-alreves-ref-* (900 MB libres, copia de ~950 MB);
      ninguna prueba corrió y subir.mjs canceló la corrida del CI que ya había lanzado. La clase: una herramienta que va a escribir mucho en el disco y no mira

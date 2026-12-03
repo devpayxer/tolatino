@@ -1,5 +1,5 @@
 // Prueba al revés de los guardianes de 8h (la tubería de las tiendas): oidcEstricto, versionCoherente, tiendaSoloProduccion (nuevos) y
-// llavesFueraDelRepo, tiendasSimuladorAislado, libroSoloInsercion (ampliados) y flujosBienFormados (nuevo, lo cazó el CI). Se inyecta el defecto, el guardián debe fallar con SU mensaje;
+// llavesFueraDelRepo, tiendasSimuladorAislado, libroSoloInsercion (ampliados) y flujosBienFormados (nuevo, lo cazó el CI); servidorSinInternetEnPruebas (3 dic: «Lo que te toca» preguntaba al dominio de verdad). Se inyecta el defecto, el guardián debe fallar con SU mensaje;
 // se restaura. «crear»: se crea el archivo, se corre y se borra.
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const fs = require('fs'), { execSync } = require('child_process');
@@ -49,6 +49,13 @@ const casos = [
   ['tiendasSimuladorAislado', D, 'export const URL_JWKS = () => (!PROD && process.env.TIENDAS_OIDC_JWKS_URL ? process.env.TIENDAS_OIDC_JWKS_URL : JWKS_GITHUB);', 'export const URL_JWKS = () => (process.env.TIENDAS_OIDC_JWKS_URL ? process.env.TIENDAS_OIDC_JWKS_URL : JWKS_GITHUB);'],
   ['tiendasSimuladorAislado', D, 'export const URL_PLAY = () => (!PROD && process.env.PLAY_API_URL ? process.env.PLAY_API_URL : "https://androidpublisher.googleapis.com");', 'export const URL_PLAY = () => (process.env.PLAY_API_URL ?? "https://androidpublisher.googleapis.com");'],
   ['tiendasSimuladorAislado', BT, 'import { URL_ASC } from "./tiendas/direcciones";', 'const URL_ASC = () => process.env.ASC_API_URL ?? "https://api.appstoreconnect.apple.com";'],
+  // servidorSinInternetEnPruebas (3 dic, CI 47112016905: fich8i dependía de si pruebas.tolatino.com contestaba por HTTPS)
+  ['servidorSinInternetEnPruebas', D, 'export const URL_DOMINIO_PRUEBAS = () => (!PROD && process.env.TIENDAS_DOMINIO_URL ? ', 'export const URL_DOMINIO_PRUEBAS = () => (process.env.TIENDAS_DOMINIO_URL ? '],
+  ['servidorSinInternetEnPruebas', 'apps/web/lib/tiendas/paquete.ts', '  const url = URL_DOMINIO_PRUEBAS();\n', '  const url = "https://pruebas.tolatino.com";\n'],
+  ['servidorSinInternetEnPruebas', 'pruebas/servir/servir.sh', 'VARS+=(TIENDAS_DOMINIO_URL=http://127.0.0.1:$P_DOMINIO)\n', ''],
+  ['servidorSinInternetEnPruebas', 'infra/comun/secretos.json', '  "TIENDAS_DOMINIO_URL": { "origen": "prohibida" },\n', ''],
+  ['servidorSinInternetEnPruebas', 'pruebas/lib/puertos.cjs', '  dominio: 4416,', '  // dominio: 4416,'],
+  ['servidorSinInternetEnPruebas', 'pruebas/e2e/fich8i.cjs', '/pruebas\\.tolatino\\.com no contesta por https \\(ECONNREFUSED\\)/.test(t)', '/no contesta por https/.test(t)'],
   // flujosBienFormados (lo cazó el CI: corridas 43074283366 y 43072031036)
   ['flujosBienFormados', Y, '      ios: ${{ steps.p.outputs.ios }}\n', '      ios: ${{ steps.p.outputs.ios }}\n      ios: ${{ steps.p.outputs.ios }}\n'],
   ['flujosBienFormados', Y, '      VARIANTE: ${{ matrix.app.sabor }}\n', '      SABOR: ${{ matrix.app.sabor }}\n'],
@@ -70,6 +77,9 @@ const crear = [
   ['tiendaSoloProduccion', 'apps/web/lib/tiendas/publicar.ts', 'import "server-only";\nimport { db } from "../db";\nexport const enviar = (b: string) => db().query(`insert into store_submissions (build_id, kind, by_kind, result) values ($1, \'revision_publica\', \'servidor\', \'enviado\')`, [b]);\n'],
   ['tiendaSoloProduccion', 'packages/db/migrations/0199_publico.sql', "begin;\nupdate feature_flags set enabled = true where key = 'app.tiendas.publico';\ncommit;\n"],
   ['libroSoloInsercion', 'apps/web/lib/tiendas/limpiar.ts', 'import "server-only";\nimport { db } from "../db";\nexport const limpiar = () => db().query(`delete from ci_oidc_log where ok`);\n'],
+  // servidorSinInternetEnPruebas: otro archivo que le pregunta al dominio de apps.json, o que lee la variable
+  ['servidorSinInternetEnPruebas', 'apps/web/lib/tiendas/sondeo.ts', 'import "server-only";\nimport APPS from "../../../mobile/apps.json";\nexport const contesta = async () => (await fetch(`${APPS.servidor.pruebas}/`, { method: "HEAD" })).ok;\n'],
+  ['servidorSinInternetEnPruebas', 'apps/web/lib/tiendas/dominio2.ts', 'import "server-only";\nexport const dominio = () => process.env.TIENDAS_DOMINIO_URL ?? "https://pruebas.tolatino.com";\n'],
   // versionCoherente: un archivo nativo nuevo sin subir la versión
   ['versionCoherente', 'apps/mobile/plugins/tl-llave/ios/Nuevo.swift', 'import Foundation\n'],
 ];

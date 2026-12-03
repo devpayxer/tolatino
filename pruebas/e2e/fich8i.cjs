@@ -264,7 +264,9 @@ const env = ENT.env; // los secretos de la corrida (pruebas/servir/servir.sh)
     await pa.screenshot({ path: `${OUT}f8i-fichas-subidas-1360.png`, fullPage: true });
     // Lo que te toca
     await pa.goto(B + '/admin/sistema/apps?v=toca'); await pa.waitForLoadState('networkidle'); t = await texto(pa);
-    ok(/PAQUETE 8-0 · EL DOMINIO/.test(t) && /PAQUETE 8-3 · LAS DECLARACIONES/.test(t) && /no contesta por https/.test(t), 'Lo que te toca: los cuatro paquetes; el dominio dice por qué no está (sin HTTPS)');
+    // 3 dic · El dominio que se pregunta es el LOCAL de servir.sh (TIENDAS_DOMINIO_URL, donde nadie escucha): ECONNREFUSED y no ENOTFOUND, «HTTP 200» o
+    // «TimeoutError», que serían internet (CI 47112016905: pruebas.tolatino.com pasó a contestar por HTTPS y esta comprobación cayó dos veces).
+    ok(/PAQUETE 8-0 · EL DOMINIO/.test(t) && /PAQUETE 8-3 · LAS DECLARACIONES/.test(t) && /pruebas\.tolatino\.com no contesta por https \(ECONNREFUSED\)/.test(t), `Lo que te toca: los cuatro paquetes; el dominio dice por qué no está (sin HTTPS: ${(/pruebas\.tolatino\.com (?:no )?contesta[^.]*/.exec(t) ?? ['—'])[0]})`);
     ok(/8-2\.1 · Llave de la API de App Store Connect[^]*?La llave está en el llavero\./.test(t) && /HECHO/.test(t), 'la llave subida se ve HECHO (lo dice el sistema)');
     ok(/correo: tuberia@tolatino-prueba\.iam\.gserviceaccount\.com/.test(t) && await boton(pa, 'Copiar').count() >= 1, '8-2.6: el correo de la cuenta de servicio con «Copiar» (el choque con «nada de copiar», dicho)');
     ok(await boton(pa, 'Abrir').count() >= 20, 'cada paso con su botón a la consola');

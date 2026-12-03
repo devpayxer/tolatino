@@ -3,9 +3,8 @@ import { auditar, type Staff } from "../admin";
 import { CLAVES_APP, defApp } from "../app-nativa-comun";
 import { cacheConAviso } from "../cache-aviso";
 import { db, tx } from "../db";
-import APPS from "../../../mobile/apps.json";
 import * as asc from "./asc";
-import { URL_ASC } from "./direcciones";
+import { URL_ASC, URL_DOMINIO_PRUEBAS } from "./direcciones";
 import { modoCorreo } from "../correo";
 import { origenes } from "../llaves-proveedores";
 import { leer, ultimasPruebas, type TipoProveedor } from "./llavero";
@@ -24,7 +23,7 @@ let sondeo: { at: number; ok: boolean; motivo: string } | null = null;
 /* ¿El sandbox contesta por HTTPS en su dominio? (5 min de caché por proceso; sin el dominio: ENOTFOUND). */
 async function dominioHttps(): Promise<{ ok: boolean; motivo: string }> {
   if (sondeo && Date.now() - sondeo.at < 300_000) return sondeo;
-  const url = (APPS.servidor as Record<string, string>).pruebas!;
+  const url = URL_DOMINIO_PRUEBAS();
   let r: { ok: boolean; motivo: string };
   try { const x = await fetch(`${url}/`, { method: "HEAD", redirect: "manual", signal: AbortSignal.timeout(4000) }); r = { ok: x.status > 0 && x.status < 500, motivo: `HTTP ${x.status}` }; }
   catch (e) { const c = (e as { cause?: { code?: string } })?.cause?.code ?? (e as Error)?.name ?? "error"; r = { ok: false, motivo: String(c).slice(0, 40) }; }

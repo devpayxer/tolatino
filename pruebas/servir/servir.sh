@@ -77,6 +77,9 @@ VARS+=(STRIPE_API_BASE=http://127.0.0.1:$P_PROVSTRIPE TELNYX_API_BASE=http://127
 VARS+=(SES_API_BASE=http://127.0.0.1:$P_PROVSES ANTHROPIC_API_BASE=http://127.0.0.1:$P_PROVANTHROPIC)
 # AO 5b · Las fuentes de noticias de los anfitriones (lib/noticias-lector.ts): en pruebas, el DNS y la descarga van al simulador; nunca sale a internet.
 VARS+=(NOTICIAS_RSS_BASE=http://127.0.0.1:$P_PROVRSS)
+# 3 dic · «Lo que te toca» pregunta si el dominio del sandbox contesta por HTTPS: en las pruebas, un puerto local donde nadie escucha (nunca internet; CI
+# 47112016905: pruebas.tolatino.com pasó a contestar y fich8i cayó). PROHIBIDA en producción. Guardián servidorSinInternetEnPruebas.
+VARS+=(TIENDAS_DOMINIO_URL=http://127.0.0.1:$P_DOMINIO)
 if [ "$PERFIL" = basico ]; then
   VARS+=(HOSTNAME=127.0.0.1)
 else
