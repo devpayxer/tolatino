@@ -7023,6 +7023,9 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 - **Lo que falta (sin hacer nada tú):** el tramo Cloudflare → servidor todavía va sin cifrar (una excepción «flexible» solo para el sandbox). En orden:
   el servidor crea su llave y publica su solicitud; Claude la firma con Cloudflare; el certificado llega sellado; el servidor enciende el 443; se quita
   la excepción. Hasta entonces las cookies salen sin «Secure» y no hay HSTS (no se nota en pantalla).
+- **Avance (3 dic):** la solicitud del servidor ya se firmó con Cloudflare (solo `pruebas.tolatino.com`, vence en 2041) y el certificado va sellado
+  para la máquina del sandbox (`infra/pruebas/sellado/sandbox/ORIGEN_CERT.age`). Lo firmó Opus con el conector, comprobando antes que la llave de la
+  solicitud es la del servidor. Nota: la herramienta de subir no aceptó la 9w-0 sola desde otra rama, así que la 9w-0 subió junto con este paquete.
 - **Qué mirar en el teléfono** (Safari, sin Wi-Fi y con Wi-Fi):
   1. Escribe `pruebas.tolatino.com` a secas: debe abrir con el candado, en `https://`.
   2. Entra con Marisol (570) 555-0122: el código sale en pantalla como siempre y la sesión se queda al cerrar y abrir Safari.
