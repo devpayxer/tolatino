@@ -121,10 +121,10 @@ export async function anularTarifa(s: Staff, ciudad: string, id: string, motivo:
   return tx(async (c) => {
     await c.query(`select pg_advisory_xact_lock(hashtext('tarifa:' || $1))`, [ciudad]);
     const r = (await c.query<{ ya: boolean; vigor: boolean }>(
-      `select exists (select 1 from delivery_rate_voids v where v.rate_id = r.id) as ya, r.effective_from <= clock_timestamp() as vigor from delivery_rates r where r.id = $1::bigint and r.city_id = $2`,
+      `select exists (select 1 from delivery_rate_voids v where v.rate_id = r.id) as ya, r.effective_from <= clock_timestamp() + interval '1 minute' as vigor from delivery_rates r where r.id = $1::bigint and r.city_id = $2`,
       [id, ciudad])).rows[0];
     if (!r || r.ya) return no("Esa tarifa no existe o ya estaba anulada.", "That rate doesn't exist or was already canceled.");
-    if (r.vigor) return no("Esa tarifa ya entró en vigor: no se anula, se cambia con una nueva.", "That rate is already in effect: it can't be canceled, change it with a new one.");
+    if (r.vigor) return no("Esa tarifa ya entró en vigor o entra en menos de un minuto: no se anula, se cambia con una nueva.", "That rate is already in effect or starts in less than a minute: it can't be canceled, change it with a new one.");
     await c.query(`insert into delivery_rate_voids (rate_id, city_id, created_by, reason) values ($1::bigint, $2, $3::uuid, $4)`, [id, ciudad, s.id, m]);
     await auditar(c, { actor: s.id, action: "reparto.tarifa.anulada", targetKind: "delivery_rate", targetId: id, city: ciudad, after: { anulada: id }, reason: m });
     return { ok: true as const };

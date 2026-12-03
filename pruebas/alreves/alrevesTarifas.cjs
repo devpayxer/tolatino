@@ -303,7 +303,7 @@ async function base() {
     const vigenteAntes = await T.ultimaTarifa('hzl');
     const anT1 = await T.anularTarifa(SA, 'hzl', T1.ok ? T1.id : '0', 'Prueba al revés: anular la vigente');
     ok(!anT1.ok && /ya entró en vigor/.test(anT1.msg.es) && /already in effect/.test(anT1.msg.en), 'una tarifa ya vigente no se anula (se cambia con una nueva) (ES/EN)');
-    ok(/todavía no entró en vigor/.test((await falla(`insert into delivery_rate_voids (rate_id, city_id, created_by, reason) values ($1, 'hzl', $2, 'Prueba al revés: por la base')`, [T1.ok ? T1.id : 0, ADM])) ?? ''), 'ni por la base');
+    ok(/más de un minuto/.test((await falla(`insert into delivery_rate_voids (rate_id, city_id, created_by, reason) values ($1, 'hzl', $2, 'Prueba al revés: por la base')`, [T1.ok ? T1.id : 0, ADM])) ?? ''), 'ni por la base');
     const anQ = await T.anularTarifa(SA, 'hzl', Q.ok ? Q.id : '0', 'Prueba al revés: me equivoqué de fecha');
     const anP = await T.anularTarifa(SA, 'hzl', P.ok ? P.id : '0', 'Prueba al revés: me equivoqué de fecha');
     ok(anQ.ok && anP.ok && vigenteAntes === (Q.ok ? Q.id : null) && (await T.ultimaTarifa('hzl')) === (T1.ok ? T1.id : null), `anular las dos programadas: la última vuelve a ser la vigente (${await T.ultimaTarifa('hzl')})`);
@@ -311,8 +311,16 @@ async function base() {
     ok(/solo de inserción/.test((await falla(`delete from delivery_rate_voids where rate_id = $1`, [P.ok ? P.id : 0])) ?? ''), 'y la anulación no se borra (solo de inserción)');
     const YA = await T.nuevaTarifa(SA, 'hzl', vals, 'Prueba al revés: inmediata tras anular', T1.ok ? T1.id : null);
     ok(YA.ok, `con las programadas anuladas, una tarifa inmediata entra (${YA.ok ? YA.id : JSON.stringify(YA.msg)})`);
-    const luego = await v1(COT(3219, 'null, null', "now() + interval '3 days 1 hour'"));
-    ok(luego && luego.rate_id === (YA.ok ? YA.id : null), `la anulada nunca entra en vigor: dentro de 3 días la cotización usa la inmediata (${luego?.rate_id}), no ${Q.ok ? Q.id : '?'}`);
+    const ahora = await v1(COT(3219));
+    const anuladas = (await v1(`select count(*)::int as n from delivery_rate_voids where rate_id in ($1, $2)`, [P.ok ? P.id : 0, Q.ok ? Q.id : 0])).n;
+    ok(ahora && ahora.rate_id === (YA.ok ? YA.id : null) && anuladas === 2, `la cotización usa la inmediata (${ahora?.rate_id}); las dos anuladas quedan con su registro y no las lee nadie (guardián tarifaConMotivo)`);
+    // Revisión 4 de 9w-1 (M2): la cotización es de ahora: ni una hora futura (con la que se elegiría a mano una tarifa programada).
+    ok(/de ahora/.test((await falla(COT(3219, 'null, null', "now() + interval '3 days 1 hour'"))) ?? ''), 'una cotización con hora futura no se hace (solo p_at = now())');
+    // Revisión 4 de 9w-1 (M1): una programada que entra en vigor en menos de un minuto ya no se anula (margen contra la carrera con una cotización).
+    const pronto = await T.nuevaTarifa(SA, 'hzl', vals, 'Prueba al revés: en 30 segundos', YA.ok ? YA.id : null, { desde: new Date(Date.now() + 30_000).toISOString() });
+    const anPronto = pronto.ok ? await T.anularTarifa(SA, 'hzl', pronto.id, 'Prueba al revés: demasiado tarde') : null;
+    ok(pronto.ok && anPronto && !anPronto.ok && /menos de un minuto/.test(anPronto.msg.es) && /less than a minute/.test(anPronto.msg.en), 'una que entra en vigor en 30 s ya no se anula (ES/EN)');
+    ok(/más de un minuto/.test((await falla(`insert into delivery_rate_voids (rate_id, city_id, created_by, reason) values ($1, 'hzl', $2, 'Prueba al revés: por la base')`, [pronto.ok ? pronto.id : 0, ADM])) ?? ''), 'ni por la base');
   } catch (e) {
     ok(false, `la parte A se cortó: ${e.stack || e.message}`);
   } finally {
@@ -385,7 +393,9 @@ const casos = [
   // Revisión 3 de 9w-1.
   ['tarifaConMotivo', 'una tarifa programada sin tope en la base (X1)', MIG, "  constraint delivery_rates_tope check (effective_from <= created_at + interval '90 days')", "  constraint delivery_rates_tope check (effective_from is not null)", true],
   ['tarifaConMotivo', 'una tarifa programada sin tope en la lib (X1)', LT, '  if (desde && desde.getTime() > Date.now() + TOPE_DIAS * 86_400_000 - 60_000)', '  if (false)', true],
-  ['tarifaConMotivo', 'anular una tarifa ya vigente (X1)', MIG, '  if r.effective_from <= clock_timestamp() then raise exception', '  if false then raise exception', true],
+  ['tarifaConMotivo', 'anular una tarifa ya vigente (X1)', MIG, "  if r.effective_from <= clock_timestamp() + interval '1 minute' then", '  if false then', true],
+  ['tarifaConMotivo', 'anular sin margen (M1)', MIG, "  if r.effective_from <= clock_timestamp() + interval '1 minute' then", '  if r.effective_from <= clock_timestamp() then', true],
+  ['millasDelServidor', 'una cotización con hora futura (M2)', MIG, "  if p_at is null or p_at <> now() then raise exception", "  if p_at is null or p_at < now() then raise exception", true],
   ['tarifaConMotivo', 'la vigente que cuenta una anulada (X1)', LT, 'r.effective_from <= now() and not exists (select 1 from delivery_rate_voids v where v.rate_id = r.id) order by', 'r.effective_from <= now() order by', true],
   ['tarifaConMotivo', 'cotizar_tramo que cuenta una anulada (X1)', MIG, '     and not exists (select 1 from delivery_rate_voids v where v.rate_id = x.id) order by x.effective_from desc', '     order by x.effective_from desc', true],
   ['tarifaConMotivo', 'anular sin motivo (X1)', LT, '  if (m.length < 3 || m.length > 200) return no("Escribe por qué se anula (de 3 a 200 letras).", "Write why it is canceled (3 to 200 characters).");\n', '', true],

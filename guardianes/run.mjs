@@ -25348,9 +25348,9 @@ const guardianes = {
     // solo antes de entrar en vigor, con la hora de verdad) y la anulada no cuenta NUNCA: toda lectura de la vigente, la última o la programada la excluye.
     if (!/constraint delivery_rates_tope check \(effective_from <= created_at \+ interval '90 days'\)/.test(todo) || /drop constraint (?:if exists )?delivery_rates_tope/.test(todo))
       falla(G, MIG, 0, "delivery_rates: una tarifa se programa como mucho a 90 días (delivery_rates_tope)");
-    if (!/if r\.effective_from <= clock_timestamp\(\) then raise exception 'reparto: solo se anula una tarifa que todavía no entró en vigor/.test(ultimaFn("delivery_rate_anular"))
+    if (!/if r\.effective_from <= clock_timestamp\(\) \+ interval '1 minute' then\s+raise exception 'reparto: solo se anula una tarifa que entra en vigor en más de un minuto/.test(ultimaFn("delivery_rate_anular"))
         || !/create trigger delivery_rate_voids_antes before insert on delivery_rate_voids for each row execute function delivery_rate_anular\(\);/.test(todo))
-      falla(G, MIG, 0, "delivery_rate_voids: solo se anula una tarifa que todavía no entró en vigor (delivery_rate_anular, con clock_timestamp)");
+      falla(G, MIG, 0, "delivery_rate_voids: solo se anula una tarifa que entra en vigor en más de un minuto (delivery_rate_anular, con clock_timestamp y margen)");
     const SIN_ANULADA = "not exists (select 1 from delivery_rate_voids v where v.rate_id = ";
     const tramo9 = ultimaFn("cotizar_tramo");
     if (!tramo9.includes(`${SIN_ANULADA}x.id)`)) falla(G, MIG, 0, "cotizar_tramo: la tarifa vigente excluye las anuladas (delivery_rate_voids)");
@@ -25464,6 +25464,9 @@ const guardianes = {
     if (!/mi := round\(p_meters \/ 1609\.344, 1\);/.test(tramo) || !/raise exception 'reparto: sin ruta del servidor'/.test(tramo) || /st_distance/.test(tramo)) falla(G, "packages/db/migrations", 0, "cotizar_tramo: las millas salen de los metros de la ruta (round(p_meters / 1609.344, 1)), sin ruta lanza y no mide líneas rectas");
     if (!/select pr\.last_geom into punto from driver_profiles pr where pr\.user_id = p_driver and pr\.online;\s+if p_driver is null or punto is null or not st_dwithin\(punto, p_origin, 100\) then raise exception/.test(tramo))
       falla(G, "packages/db/migrations", 0, "cotizar_tramo: el origen tiene que ser el último punto del repartidor que guarda la base (driver_profiles.last_geom)");
+    // Revisión 4 de 9w-1 · La cotización es de AHORA: cotizar_tramo solo acepta p_at = now() y la lib le pasa now().
+    if (!/if p_at is null or p_at <> now\(\) then raise exception 'reparto: la cotización es de ahora/.test(tramo) || !/\$13::integer, now\(\), \$14::uuid\) q`/.test(c))
+      falla(G, "packages/db/migrations", 0, "cotizar_tramo: la cotización es de ahora (solo p_at = now(); la lib le pasa now())");
     if (!/if acerca > r\.max_miles then raise exception 'reparto: repartidor muy lejos/.test(tramo)) falla(G, "packages/db/migrations", 0, "cotizar_tramo: el acercamiento (origen → recogida) tiene tope (max_miles)");
     // Revisión 2 de 9w-1 · El origen se comprueba y NO se guarda (privacidad): delivery_quotes no tiene columna de origen; queda driver_user. Y si el
     // repartidor se movió entre leer su punto y cotizar, cotizar() lo vuelve a leer una vez (después, error con «reintentar»).

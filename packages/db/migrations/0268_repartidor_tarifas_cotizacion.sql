@@ -277,7 +277,10 @@ declare r delivery_rates;
 begin
   select * into r from delivery_rates x where x.id = new.rate_id for update;
   if r.id is null then raise exception 'reparto: la tarifa % no existe', new.rate_id; end if;
-  if r.effective_from <= clock_timestamp() then raise exception 'reparto: solo se anula una tarifa que todavía no entró en vigor (la %)', r.id; end if;
+  -- Con margen (1 minuto): una que entra en vigor ya mismo no se anula a la carrera con una cotización que la está usando.
+  if r.effective_from <= clock_timestamp() + interval '1 minute' then
+    raise exception 'reparto: solo se anula una tarifa que entra en vigor en más de un minuto (la %)', r.id;
+  end if;
   new.city_id := r.city_id;
   new.created_at := now();
   return new;
@@ -482,7 +485,8 @@ declare r delivery_rates; tz text; mi numeric; mins integer; viaje numeric; acer
 begin
   if p_kind not in ('pedido', 'envio', 'mandao') then raise exception 'reparto: tipo de cotización %', p_kind; end if;
   if p_pickup is null or p_dropoff is null then raise exception 'reparto: recogida y entrega'; end if;
-  if p_at is null or p_at < now() then raise exception 'reparto: la cotización es de ahora (no del pasado)'; end if;
+  -- Revisión 4 de 9w-1: solo ahora (ni pasado ni futuro): la tarifa, la hora pico y el mal tiempo son los de este momento.
+  if p_at is null or p_at <> now() then raise exception 'reparto: la cotización es de ahora (p_at = now())'; end if;
   if p_meters is null or p_trip_meters is null or p_trip_seconds is null or p_trip_meters < 0 or p_trip_seconds < 0 or p_meters < p_trip_meters
      or (p_origin is null and p_meters <> p_trip_meters) then raise exception 'reparto: sin ruta del servidor'; end if;
   if p_origin is not null then
