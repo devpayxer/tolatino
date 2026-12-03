@@ -2578,8 +2578,9 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       falta de «Resuelta». No se hizo en la revisión de 4481db6: no había disco para construir la app junto a las pruebas al revés. (2 dic)
 - [x] **→ 9t** · **Dinero (después de abrir): una disputa que nace en el mismo instante en que alguien marca «Devuelta por fuera» (2 dic, 0266, revisiones
       de Fable de 35dc2bf, d46aac2 y c6b39c6) — cerrado el 3 dic:** quien cambia una devolución toma el cobro antes que la devolución, el orden de
-      `refunds_al_banco`: `fallarDevolucionPago`, `devolucionFallidaEnStripe`, `cerrarDevolucionPago` (este, después del candado de su caso de Soporte o de
-      Ayuda con la cita, como quien la anota), `cerrarDevolucionBoletos`, `fallarDevolucionBoletos`, «Devolver otra vez» (`anotarDevolucionPago`) y
+      `refunds_al_banco`: `fallarDevolucionPago`, `devolucionFallidaEnStripe`, `cerrarDevolucionPago` y `devolucionFallidaEnStripe` (estos dos, después del
+      candado de su caso: el de Soporte `tk-` y la solicitud de Ayuda con la cita `ayb-h`, que quien la anota toma antes del cobro; `ayc-` y `sop-q` anotan
+      sin tomar la solicitud, y se toma igual), `cerrarDevolucionBoletos`, `fallarDevolucionBoletos`, «Devolver otra vez» (`anotarDevolucionPago`) y
       «Devuelta por fuera» (`devueltaPorFuera`). El de «por fuera» choca con el alta de una disputa (la FK `disputes.payment_id` → `payments` toma FOR KEY
       SHARE): la disputa que entra a la vez espera, o la marca la ve y se rechaza. Si el banco llega mientras una marca espera su fila, la salta sin error.
       Guardián martesMiraFallidas; `din9t10` parte 10. Lo que no cambia: si la persona abre la disputa DESPUÉS de que se le pagó por fuera, el banco le
@@ -2589,6 +2590,11 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       ve `refunds_por_fuera` (0266, que mira `d.payment_id = old.payment_id`) ni `refunds_al_banco`: con una abierta así, «Devuelta por fuera» se deja y,
       si se pierde, a la persona le llega dos veces. Arreglo: unir la disputa a su cobro cuando aparece (por `stripe_payment_intent`) y que la alerta de
       disputas sin cobro salga al equipo de dinero. (3 dic)
+- [ ] **→ 9t** · **Dinero (después de abrir): el webhook de Stripe que falla no se vuelve a procesar (3 dic, revisión de Fable de ce1ad99; anterior a 0266):**
+      `app/api/stripe/webhook/route.ts` anota el evento en `stripe_events` ANTES de aplicarlo; si la transacción aborta (bloqueo mutuo, la base que rechaza)
+      responde 500 y guarda el error, pero el reintento de Stripe choca con `on conflict (id) do nothing` y sale «repetido» con 200 sin aplicarlo, y nada
+      barre los eventos con `error` y sin `processed_at`. Una devolución que Stripe dio por fallida se perdería así. Arreglo: reaplicar el evento que no se
+      procesó (en el reintento, con su candado, o con un barrido de los que tienen error) y avisar al equipo si sigue fallando. (3 dic)
 - [ ] **→ 9q** · **Dinero por clase: lo que solo se comprueba con Stripe de verdad (de «lo que queda después de 9t8», 2 dic):** (e) suscribir el endpoint del
       webhook a los 14 eventos, también de cuentas conectadas (es la línea «El webhook de Stripe de verdad», Paquete 9-1); (f) confirmar con la cuenta real
       que `GET /v1/refunds?payment_intent=` devuelve la metadata de una devolución de la plataforma (la del patrocinio): stripe-mock lo valida contra la

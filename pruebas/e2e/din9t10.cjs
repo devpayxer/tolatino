@@ -28,7 +28,8 @@
 //  10. (Revisión de Fable de d46aac2) «Devuelta por fuera» con una disputa abierta (no se ofrece, dice por qué, el servidor y la base la rechazan; perdida la
 //      resuelve el banco, ganada vuelve a salir), el banco que llega mientras una marca espera su fila (la salta sin error) y el orden de los candados
 //      (quien pasa a 'failed' toma el cobro antes que la devolución). (Revisión de Fable de c6b39c6) La disputa que se anota a la vez que «por fuera»
-//      (espera el cobro y la rechaza) y quien cierra una devolución o da por fallida una de boletos: también el cobro primero.
+//      (espera el cobro y la rechaza) y quien cierra una devolución o da por fallida una de boletos: también el cobro primero. (Revisión de ce1ad99) Con el
+//      caso de Soporte o la solicitud de Ayuda con la cita tomados, cerrar y dar por fallida esperan el caso sin tener el cobro.
 // Uso: DATABASE_URL=… node pruebas/e2e/din9t10.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 require('../lib/entorno.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
@@ -81,10 +82,10 @@ const P = {
   },
   llamadasCon(k) { return this.idems.filter((x) => x === k).length; },
 };
-const K = {}, DC = {}, RV = {}, PA = {}, PE = {}, CF = {}, BO = {};
+const K = {}, DC = {}, RV = {}, PA = {}, PE = {}, CF = {}, BO = {}, SE = {};
 const alertas = {};
 const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
-  './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': K, './devolucion-consulta': DC });
+  './soporte-equipo': SE, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': K, './devolucion-consulta': DC });
 Object.assign(alertas, cargar('apps/web/lib/dinero-alertas.ts', { './db': D, './avisos': avisos, './admin': { auditar: auditarStaff }, './consulta-pasarela': K, './devolucion-consulta': DC,
   './revision-pasarela': RV, './patrocinio': PA, './evt-liquidacion': {}, './cobro-fuera': CF, './suscripcion': {}, './renovar-retencion': {}, './cobros': cobros }));
 Object.assign(K, cargar('apps/web/lib/consulta-pasarela.ts', { './db': D, './cobros': cobros, './pagos/pasarela': { pasarela: P }, './dinero-alertas': alertas }));
@@ -849,6 +850,57 @@ async function tel() {
     const m6 = await tomado(O6.p, r6, () => BO.fallarDevolucionBoletos(r6, 'consulta_fallido'));
     ok(m6.espera && m6.libre === '' && m6.t.x === true && (await refund(r6)).st === 'failed',
       `(b) fallarDevolucionBoletos espera el cobro sin tener la devolución (${m6.libre.slice(0, 60) || 'libre'}; ${m6.t.e ?? m6.t.x})`);
+    // (Revisión de Fable de ce1ad99, 2) El caso ANTES del cobro, como quien la anota: con el caso de Soporte (tk-) o la solicitud de Ayuda con la cita (ayb-h)
+    // tomados por otra conexión, cerrarDevolucionPago y devolucionFallidaEnStripe esperan el caso sin haber tomado el cobro (sin bloquearCaso tomarían
+    // el cobro y después esperarían el caso: contra quien anota, caso → cobro, bloqueo mutuo).
+    const conCasoTomado = async (sqlCaso, idCaso, pid, fn) => {
+      const K = await db.connect();
+      try {
+        await K.query('begin');
+        await K.query(sqlCaso, [idCaso]);
+        const pT = fn().then((x) => ({ x }), (e) => ({ e: String(e.message ?? e) }));
+        const espera = await esperaCandado();
+        const libre = await falla(() => K.query(`select 1 from payments where id = $1::bigint for update nowait`, [pid]));
+        await K.query('commit');
+        return { espera, libre, t: await pT };
+      } finally { await K.query('rollback').catch(() => undefined); K.release(); }
+    };
+    // Soporte: lo que hace cerrarCasoDevuelto con el caso (lib/soporte-equipo, que esta prueba no carga): la fila de la devolución y el candado del caso.
+    SE.cerrarCasoDevuelto = async (c, idem) => {
+      const f = (await c.query(`update support_refunds set status = 'done', done_at = now() where idem_key = $1 and status = 'pending' returning id`, [idem])).rows[0];
+      if (f) await c.query(`select 1 from support_cases c join support_refunds r on r.case_id = c.id where r.id = $1::bigint for update of c`, [f.id]);
+      return null;
+    };
+    const b7 = await nuevoNeg();
+    const O7 = await ordenBoletos(5000, 500, { biz: b7, dias: -12 });
+    const tk = `tk-${crypto.randomUUID()}`;
+    const caso7 = await crudo(async (k) => {
+      const cs = (await k.query(`insert into support_cases (number, user_id, city_id, topic, status, priority, sla_due_at, origin) values ('TK-' || (90000000 + floor(random() * 9999999))::bigint, $1::uuid, 'hzl', 'cuenta', 'new', 'normal', now() + interval '1 hour', 'form') returning id::text`, [u])).rows[0].id;
+      await k.query(`insert into support_refunds (case_id, payment_id, idem_key, amount_cents, staff_id) values ($1::bigint, $2::bigint, $3, 2000, $4::uuid)`, [cs, O7.p, tk, staffU]);
+      return cs;
+    });
+    const r7 = (await q1(`insert into refunds (payment_id, amount_cents, reason, initiated_by, status, idem_key) values ($1::bigint, 2000, 'Soporte', 'admin', 'pending', $2) returning id::text`, [O7.p, tk])).id;
+    const CASO_TK = `select 1 from support_cases where id = $1::bigint for update`;
+    const re7 = `re_fake_0266_tk_${hex()}`;
+    const c7 = await conCasoTomado(CASO_TK, caso7, O7.p, () => cobros.cerrarDevolucionPago(r7, re7));
+    ok(c7.espera && c7.libre === '' && c7.t.x?.ok === true && (await refund(r7)).st === 'done',
+      `(2) Soporte (tk-): cerrarDevolucionPago espera el caso sin tener el cobro (${c7.libre.slice(0, 60) || 'libre'}; ${c7.t.e ?? JSON.stringify(c7.t.x)})`);
+    const f7 = await conCasoTomado(CASO_TK, caso7, O7.p, () => cobros.devolucionFallidaEnStripe(re7, 'expired_or_canceled_card', 2000));
+    ok(f7.espera && f7.libre === '' && f7.t.x === 'anotada' && (await refund(r7)).st === 'failed',
+      `(2) Soporte (tk-): devolucionFallidaEnStripe espera el caso sin tener el cobro (${f7.libre.slice(0, 60) || 'libre'}; ${f7.t.e ?? f7.t.x})`);
+    const b8 = await nuevoNeg();
+    const O8 = await ordenBoletos(5000, 500, { biz: b8, dias: -12 });
+    const h8 = await crudo(async (k) => (await k.query(`insert into help_requests (number, operation_id, business_id, city_id, user_id, reason, status)
+      values ('H-' || (800000 + floor(random() * 99999))::int, $1::bigint, $2, 'hzl', $3::uuid, 'otro', 'answered') returning id::text`, [O8.op, b8, u])).rows[0].id);
+    const r8 = (await q1(`insert into refunds (payment_id, amount_cents, reason, initiated_by, status, idem_key) values ($1::bigint, 2000, 'Ayuda con la cita', 'business', 'pending', $2) returning id::text`, [O8.p, `ayb-h${h8}-p${O8.p}`])).id;
+    const CASO_AY = `select 1 from help_requests where id = $1::bigint for update`;
+    const re8 = `re_fake_0266_ay_${hex()}`;
+    const c8 = await conCasoTomado(CASO_AY, h8, O8.p, () => cobros.cerrarDevolucionPago(r8, re8));
+    ok(c8.espera && c8.libre === '' && c8.t.x?.ok === true && (await refund(r8)).st === 'done' && Number((await q1(`select refunded_cents from help_requests where id = $1::bigint`, [h8])).refunded_cents) === 2000,
+      `(2) Ayuda con la cita (ayb-h): cerrarDevolucionPago espera la solicitud sin tener el cobro (${c8.libre.slice(0, 60) || 'libre'}; ${c8.t.e ?? JSON.stringify(c8.t.x)})`);
+    const f8 = await conCasoTomado(CASO_AY, h8, O8.p, () => cobros.devolucionFallidaEnStripe(re8, 'expired_or_canceled_card', 2000));
+    ok(f8.espera && f8.libre === '' && f8.t.x === 'anotada' && (await refund(r8)).st === 'failed' && Number((await q1(`select refunded_cents from help_requests where id = $1::bigint`, [h8])).refunded_cents) === 0,
+      `(2) Ayuda con la cita (ayb-h): devolucionFallidaEnStripe espera la solicitud sin tener el cobro (${f8.libre.slice(0, 60) || 'libre'}; ${f8.t.e ?? f8.t.x})`);
   }
 
   console.log(`\n${checks - fallas}/${checks} comprobaciones`);
