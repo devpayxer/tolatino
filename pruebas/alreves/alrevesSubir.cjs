@@ -145,6 +145,13 @@ const casos = [
   [S, '  if (!d.pedir) { console.log(`  sin reintento de red: ${d.motivo}`); return null; }\n', '', 'volver a correr solo en reintentarRed'],
   [S, '  // d.\n', '  // d.\n  gh("api", "-X", "POST", `repos/${repo}/actions/runs/1/rerun`);\n', 'volver a correr solo en reintentarRed'],
   [S, '  if (r.conclusion === "failure" || r.conclusion === "cancelled") { const r2 = await reintentarRed({ repo, run: r }); if (r2) r = r2; }', '  { const r2 = await reintentarRed({ repo, run: r }); if (r2) r = r2; }', 'volver a correr solo en reintentarRed'],
+  // 3 dic · La corrida cortada al primer rojo (vigía de ci.yml) termina «cancelled»: main en rojo, y --vigilar dice CORTADA sin buscar reemplazo.
+  [S, '  if (r.conclusion === "cancelled") return { estado: "rojo"', '  if (false) return { estado: "rojo"', 'los casos de subir.mjs no pasan'],
+  [S, '    if (corte.length) { io.decir(`CORTADA al primer rojo:', '    if (false) { io.decir(`CORTADA al primer rojo:', 'los casos de subir.mjs no pasan'],
+  [S, '!/^(la tubería|cortar al primer rojo)/.test(nombreJ(j)) && ["failure", "timed_out"].includes(j?.conclusion));', '["failure", "timed_out"].includes(j?.conclusion));', 'los casos de subir.mjs no pasan'],
+  [S, '/^La constancia del corte/.test(String(p?.name ?? "")) && p?.conclusion === "success"));', '/^La constancia del corte/.test(String(p?.name ?? ""))));', 'los casos de subir.mjs no pasan'],
+  [S, '  return constancia ? [', '  return false ? [', 'los casos de subir.mjs no pasan'],
+  [S, 'cualquier duda = roja, no busco reemplazo`); break; }', 'cualquier duda = roja, no busco reemplazo`); jc = []; }', 'los casos de subir.mjs no pasan'],
   // 3 dic (punto 5, revisión) · El tope de tiempo en la preparación (47202192768), las anotaciones, lo cancelado por otra cosa, las inestables, la lista cerrada.
   [S, 'tope = cancelado && avisos.find((m) => TOPE_DEL_TRABAJO.test(m));', 'tope = cancelado;', 'los casos de subir.mjs no pasan'],
   [S, '    if (tope && CANCELADA.test(e.texto)) {', '    if (CANCELADA.test(e.texto)) {', 'los casos de subir.mjs no pasan'],

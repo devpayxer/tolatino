@@ -66,7 +66,9 @@
      --vigilar [<sha>]             espera la corrida de ci.yml del push a main de ese commit (sin sha, el de origin/main), sondeando como --dirigida,
                                    y dice verde o rojo; en rojo, por cada trabajo rojo, sus líneas ✗ y FALLÓ. Sale 0 en verde y 1 si no.
                                    Dice el intento (verde en otro que el primero no es verde, AG); si la canceló un push más nuevo, dice
-                                   «reemplazada por X» y vigila la que cubre el commit; avisa si no corrieron los carriles largos.
+                                   «reemplazada por X» y vigila la que cubre el commit; avisa si no corrieron los carriles largos. 3 dic · Si la
+                                   cortó el vigía de ci.yml (un trabajo en failure o timed_out sin contar «la tubería» ni el vigía, o la constancia
+                                   del corte del vigía), dice «CORTADA al primer rojo: …» y sale con 1 sin buscar reemplazo.
      --local [--base origin/main] [--mas "a b"]
                                    las pruebas de lo tocado aquí, como las correría la vía rápida de código, sin subir ni lanzar nada.
      --dirigida/--repaso --sin-local
@@ -503,7 +505,8 @@ export function frenoDeCodigo({ main, local }) {
 /** El estado de main (revisión de 31e2974: lo más estricto). La corrida MÁS NUEVA de ci.yml en main de un push o de la programada, terminada o no
     (se piden sin status=completed). «rojo» si terminó en failure (también la programada). «verde» solo si terminó en success, en su PRIMER intento
     (AG) y de origin/main o de un ancestro que difiere solo en documentos de trabajo (cubre(sha), que da quien llama; sin él, solo el mismo sha).
-    Cualquier otra cosa (sin terminar, cancelada, otro intento, de otro commit, ninguna, la API sin responder) es «duda». */
+    3 dic · «rojo» también si terminó «cancelled» (cortada al primer rojo por el vigía de ci.yml, o a mano: en main la concurrencia no cancela una que corre).
+    Cualquier otra cosa (sin terminar, otro intento, de otro commit, ninguna, la API sin responder) es «duda». */
 export function estadoDeMain(corridas, { repo = REPO, shaMain = null, cubre = null } = {}) {
   const r = (Array.isArray(corridas) ? [...corridas] : []).sort((a, b) => Number(b?.id) - Number(a?.id))
     .find((x) => x && x.path === ".github/workflows/ci.yml" && (x.event === "push" || x.event === "schedule") && x.head_branch === "main" && x.repository?.full_name === repo);
@@ -511,6 +514,10 @@ export function estadoDeMain(corridas, { repo = REPO, shaMain = null, cubre = nu
   const de = `${r.event === "schedule" ? "la programada" : "la del push"} ${r.id}, ${String(r.head_sha).slice(0, 12)}`;
   if (r.status !== "completed") return { estado: "duda", id: r.id, sha: r.head_sha, motivo: `la corrida más nueva de main (${de}) no terminó (${r.status})` };
   if (r.conclusion === "failure") return { estado: "rojo", id: r.id, sha: r.head_sha, motivo: `main está en rojo (corrida ${r.id}${r.event === "schedule" ? ", la programada" : ""})` };
+  // 3 dic · El vigía de ci.yml («cortar al primer rojo de verdad») cancela la corrida en su primer rojo: termina «cancelled». En main la concurrencia
+  // no cancela una corrida que corre (cancel-in-progress solo fuera de main; solo reemplaza a una EN ESPERA, que nunca es la más nueva): la más
+  // nueva de main cancelada es roja (cortada, o cancelada a mano), nunca duda.
+  if (r.conclusion === "cancelled") return { estado: "rojo", id: r.id, sha: r.head_sha, motivo: `main está en rojo (corrida ${r.id}${r.event === "schedule" ? ", la programada" : ""} cortada al primer rojo o cancelada)` };
   if (r.conclusion !== "success") return { estado: "duda", id: r.id, sha: r.head_sha, motivo: `la corrida más nueva de main (${de}) terminó ${r.conclusion}` };
   if (Number(r.run_attempt) !== 1) return { estado: "duda", id: r.id, sha: r.head_sha, motivo: `la corrida más nueva de main (${de}) salió verde en el intento ${r.run_attempt ?? "?"}: solo vale el primero (AG)` };
   // Revisión de 6eb4c17 · Otra corrida del MISMO commit que salió roja (el push rojo y después la programada verde) no se borra: una segunda pasada
@@ -2694,6 +2701,17 @@ export function avisoSoloDocumentos(trabajos = []) {
   if (largos.some((j) => j?.conclusion && j.conclusion !== "skipped")) return "";
   return "AVISO: en esta corrida no corrieron los carriles largos (punta a punta, al revés, dispositivos): ¿un push de solo documentos de trabajo? Su verde no dice nada de ellos; lo de main lo dice la corrida de main del último cambio de código";
 }
+/** 3 dic · Por qué una corrida cancelada está cortada al primer rojo (el vigía de ci.yml, «cortar al primer rojo…», la cancela en cuanto un trabajo
+    termina rojo): un trabajo en failure o timed_out, sin contar «la tubería» ni el vigía; o, si el que la cortó quedó «cancelled» por su tope de tiempo
+    (igual que los que el vigía canceló después), la constancia que el vigía deja antes de cancelar (su paso «La constancia del corte…» en success).
+    Vacío = la canceló otra cosa (en main, un push más nuevo que reemplazó a la que esperaba): --vigilar busca la que la reemplazó. */
+export function cortadaAlPrimerRojo(trabajos) {
+  const js = Array.isArray(trabajos) ? trabajos : [];
+  const rojos = js.filter((j) => !/^(la tubería|cortar al primer rojo)/.test(nombreJ(j)) && ["failure", "timed_out"].includes(j?.conclusion));
+  if (rojos.length) return rojos.map((j) => `«${nombreJ(j)}» ${j.conclusion}`);
+  const constancia = js.some((j) => /^cortar al primer rojo/.test(nombreJ(j)) && (Array.isArray(j?.steps) ? j.steps : []).some((p) => /^La constancia del corte/.test(String(p?.name ?? "")) && p?.conclusion === "success"));
+  return constancia ? ["el vigía dejó su constancia del corte: un trabajo terminó cancelado por su tope de tiempo con la corrida viva; cuál, en «la tubería»"] : [];
+}
 /** La corrida que reemplazó a una cancelada (la concurrencia de ci.yml cancela la de main cuando llega otro push) y que cubre el commit: la siguiente
     corrida de ci.yml de un push a main, más nueva, cuyo commit desciende del vigilado. esAncestro(a, b): ¿a es ancestro de b? */
 export function reemplazoDe(corridas, cancelada, sha, esAncestro, repo = REPO) {
@@ -2702,7 +2720,8 @@ export function reemplazoDe(corridas, cancelada, sha, esAncestro, repo = REPO) {
 }
 
 /** --vigilar con un io inyectable (los casos le dan uno de mentira): la corrida del push a main de ESE commit; se espera a que TERMINE (sondeo propio);
-    si la canceló un push más nuevo, se dice «reemplazada por X» y se vigila la que cubre el commit; se dice el intento; se avisa si no corrieron los
+    si la cortó el vigía de ci.yml al primer rojo (cortadaAlPrimerRojo), se dice «CORTADA…» y es roja; si la canceló un push más nuevo, se dice
+    «reemplazada por X» y se vigila la que cubre el commit; se dice el intento; se avisa si no corrieron los
     carriles largos. → { ok } (ok solo en verde, en el primer intento). io: { corridasDe(sha), corridasMain(), corrida(id), trabajos(id), registro(id),
     esAncestro(a, b), esperar(), decir(l) }. */
 export async function vigilar({ sha, io, repo = REPO, vueltas = { aparecer: 48, terminar: 600, reemplazo: 24, reemplazos: 5 } }) {
@@ -2725,6 +2744,12 @@ export async function vigilar({ sha, io, repo = REPO, vueltas = { aparecer: 48, 
     if (!fin) { io.decir(`FALTA: la corrida ${run.id} no terminó mientras la vigilaba: vuelve a vigilarla`); return { ok: false }; }
     run = fin;
     if (run.conclusion !== "cancelled" || n >= vueltas.reemplazos) break;
+    // 3 dic · Cortada al primer rojo (el vigía de ci.yml la cancela en cuanto un trabajo termina rojo): es roja, no hay reemplazo que buscar (otra
+    // corrida en verde no borra este rojo, AG). Sin poder leer sus trabajos no sé si la cortó: cualquier duda = roja.
+    let jc;
+    try { jc = await io.trabajos(run.id); } catch (e) { io.decir(`la corrida ${run.id} se canceló y no pude leer sus trabajos (${motivoDe(e)}): no sé si la cortó el vigía al primer rojo; cualquier duda = roja, no busco reemplazo`); break; }
+    const corte = cortadaAlPrimerRojo(jc);
+    if (corte.length) { io.decir(`CORTADA al primer rojo: la corrida ${run.id} se canceló en su primer rojo de verdad (${corte.join(" · ")}): es roja, no busco reemplazo`); break; }
     let sig = null;
     for (let i = 0; i < vueltas.reemplazo && !sig; i++) {
       sig = reemplazoDe(await io.corridasMain(), run, sha, io.esAncestro, repo);
@@ -3404,7 +3429,14 @@ async function casos() {
         `main: el push rojo y después la programada verde del MISMO commit → duda, no verde (AG: otra pasada no cuenta) (${m.motivo})`);
     }
     ok(EM([RM(9002, "success")], { shaMain: s(1) }).estado === "duda" && EM([RM(9002, "success")], { cubre: (x) => x === s(9002) }).estado === "verde" && EM([RM(9002, "success")]).estado === "duda", "main: la verde de otro commit → duda; de un ancestro que difiere solo en documentos (cubre) → verde");
-    ok(EM([RM(9003, "cancelled")], { shaMain: s(9003) }).estado === "duda" && EM([RM(9004, "failure", { event: "workflow_dispatch" }), RM(9005, "failure", { head_branch: "x" }), RM(9006, "failure", { repository: { full_name: "x/y" } })]).estado === "duda", "main: cancelada, o solo corridas de otro evento, rama o repo → duda");
+    ok(EM([RM(9004, "failure", { event: "workflow_dispatch" }), RM(9005, "failure", { head_branch: "x" }), RM(9006, "failure", { repository: { full_name: "x/y" } })]).estado === "duda", "main: solo corridas de otro evento, rama o repo → duda");
+    // 3 dic · El vigía de ci.yml corta la corrida al primer rojo y la deja «cancelled»; en main la concurrencia no cancela una que corre: cancelada = roja.
+    {
+      const c1 = EM([RM(9003, "cancelled")], { shaMain: s(9003) }), c2 = EM([RM(9002, "success"), RM(9003, "cancelled", { event: "schedule" })], { shaMain: s(9002) });
+      ok(c1.estado === "rojo" && /cortada al primer rojo o cancelada/.test(c1.motivo) && c2.estado === "rojo" && /la programada/.test(c2.motivo) && EM([RM(9002, "success"), RM(9001, "cancelled")], { shaMain: s(9002) }).estado === "verde",
+        `main: la más nueva cortada al primer rojo o cancelada (push o programada) → rojo, nunca duda; una cancelada vieja no tapa la verde más nueva (${c1.motivo})`);
+      ok(frenoDeCodigo({ main: c1, local: { ok: true } }).startsWith(c1.motivo), "main cortada al primer rojo: la vía rápida de código no sube (primero se arregla)");
+    }
     // leerMain, con la API y git de mentira.
     {
       const sM = s(7), urls = [];
@@ -3893,7 +3925,7 @@ async function casos() {
       const VG = async ({ lista = [RV(10)], estados = {}, main = [], trabajos = LARGO, anc = () => false } = {}) => {
         const dichas = [], cola = Object.fromEntries(Object.entries(estados).map(([k, v]) => [k, [...v]]));
         const io = { corridasDe: async () => lista, corridasMain: async () => main, corrida: async (id) => { const c = cola[id] ?? [lista.find((r) => r.id === Number(id)) ?? null]; return c.length > 1 ? c.shift() : c[0]; },
-          trabajos: async () => trabajos, registro: async () => "", esAncestro: anc, esperar: async () => {}, decir: (l) => dichas.push(String(l)) };
+          trabajos: async (id) => (typeof trabajos === "function" ? trabajos(id) : trabajos), registro: async () => "", esAncestro: anc, esperar: async () => {}, decir: (l) => dichas.push(String(l)) };
         const v = await vigilar({ sha: sh, io, repo: REP, vueltas: { aparecer: 3, terminar: 10, reemplazo: 3, reemplazos: 3 } });
         return { v, dichas };
       };
@@ -3907,6 +3939,32 @@ async function casos() {
       ok(g.v.ok && g.dichas.some((l) => /se canceló: reemplazada por 11 \(commit /.test(l)), "--vigilar: una corrida cancelada porque llegó otro push dice «reemplazada por X» y vigila la que cubre el commit");
       g = await VG({ lista: [RV(10, { conclusion: "cancelled" })], main: [RV(11, { head_sha: s(12) })] });
       ok(!g.v.ok && g.dichas.some((l) => /no encuentro la que la reemplazó/.test(l)), "--vigilar: cancelada sin otra que cubra el commit → sale 1");
+      // 3 dic · Cortada al primer rojo por el vigía: lo dice, sale 1 y no busca reemplazo (aunque haya una corrida más nueva en verde que cubra el commit).
+      const VIGIA = "cortar al primer rojo de verdad (vigía de la corrida)", CONSTANCIA = "La constancia del corte (qué trabajo y qué paso; la lee «la tubería»)", TUB = "la tubería (verde si todo lo que esta corrida pide salió en verde)";
+      const CORTADA = [{ name: "punta a punta · todas las fases · 3/8", status: "completed", conclusion: "failure" }, { name: "punta a punta · todas las fases · 1/8", status: "completed", conclusion: "cancelled" },
+        { name: VIGIA, status: "completed", conclusion: "success" }, { name: TUB, status: "completed", conclusion: "failure" }];
+      const CON_REEMPLAZO = { lista: [RV(10, { conclusion: "cancelled" })], main: [RV(11, { head_sha: s(12) })], estados: { 11: [RV(11, { head_sha: s(12) })] }, anc: () => true };
+      const sinReemplazo = (d) => !d.some((l) => /reemplazada por|no encuentro la que la reemplazó/.test(l));
+      g = await VG({ ...CON_REEMPLAZO, trabajos: CORTADA });
+      ok(!g.v.ok && g.dichas.some((l) => /^CORTADA al primer rojo: la corrida 10 .*«punta a punta · todas las fases · 3\/8» failure/.test(l)) && sinReemplazo(g.dichas) && g.dichas.some((l) => /^ROJO: /.test(l)),
+        "--vigilar: cortada al primer rojo (un trabajo en failure) → «CORTADA al primer rojo: …», sale 1 y no busca reemplazo (aunque haya una verde más nueva)");
+      g = await VG({ lista: [RV(10, { conclusion: "cancelled" })], main: [RV(11, { head_sha: s(12) })], trabajos: [{ name: "seguridad · x", status: "completed", conclusion: "timed_out" }, ...CORTADA.slice(1)] });
+      ok(!g.v.ok && g.dichas.some((l) => /^CORTADA al primer rojo: .*«seguridad · x» timed_out/.test(l)), "--vigilar: cortada por un trabajo timed_out → también CORTADA");
+      ok(!cortadaAlPrimerRojo([...CORTADA.slice(1), { name: "la tubería (x)", status: "completed", conclusion: "failure" }, { name: VIGIA, status: "completed", conclusion: "failure" }]).length && cortadaAlPrimerRojo(CORTADA).length === 1 && !cortadaAlPrimerRojo(null).length,
+        "--vigilar: «la tubería» y el propio vigía en rojo no cuentan como el corte (solo un trabajo de verdad en failure o timed_out)");
+      // El que cortó la corrida por su tope de tiempo queda «cancelled», igual que los que canceló el vigía: lo dice la constancia del corte del vigía.
+      const pasos = (c) => [{ name: "Vigilar los trabajos de la corrida (cada 20 s; corta en el primer rojo de verdad)", conclusion: "success" }, { name: CONSTANCIA, conclusion: c }, { name: "Cancelar la corrida (lo que corre se detiene; lo que espera no arranca)", conclusion: c }];
+      const TOPE = (c) => [{ name: "seguridad · dependencias", status: "completed", conclusion: "cancelled" }, { name: "punta a punta · todas las fases · 1/8", status: "completed", conclusion: "cancelled" }, { name: VIGIA, status: "completed", conclusion: "success", steps: pasos(c) }, { name: TUB, status: "completed", conclusion: "failure" }];
+      g = await VG({ ...CON_REEMPLAZO, trabajos: TOPE("success") });
+      ok(!g.v.ok && g.dichas.some((l) => /^CORTADA al primer rojo: la corrida 10 .*constancia del corte/.test(l)) && sinReemplazo(g.dichas),
+        "--vigilar: cortada por un trabajo que pasó su tope (todo «cancelled») → la constancia del vigía lo dice: CORTADA, sale 1, sin reemplazo");
+      g = await VG({ ...CON_REEMPLAZO, trabajos: TOPE("skipped") });
+      ok(g.v.ok && g.dichas.some((l) => /se canceló: reemplazada por 11/.test(l)) && !g.dichas.some((l) => /^CORTADA/.test(l)),
+        "--vigilar: cancelada sin corte (el vigía sin constancia, ningún trabajo en failure) → busca la que la reemplazó, como antes");
+      let leidas = 0;
+      g = await VG({ ...CON_REEMPLAZO, trabajos: () => { if (leidas++ === 0) throw new Error("la API no contesta"); return LARGO; } });
+      ok(!g.v.ok && g.dichas.some((l) => /no pude leer sus trabajos .*cualquier duda = roja/.test(l)) && sinReemplazo(g.dichas),
+        "--vigilar: cancelada y sin poder leer sus trabajos → no sabe si la cortó el vigía: roja, sin buscar reemplazo");
       g = await VG({ trabajos: [{ name: "punta a punta · todas las fases · 1/8", status: "completed", conclusion: "skipped" }, { name: "web · x", status: "completed", conclusion: "success" }] });
       ok(g.v.ok && g.dichas.some((l) => /^AVISO: en esta corrida no corrieron los carriles largos/.test(l)) && !(await VG()).dichas.some((l) => /^AVISO/.test(l)), "--vigilar: avisa si no corrieron los carriles largos (un push de solo documentos)");
     }

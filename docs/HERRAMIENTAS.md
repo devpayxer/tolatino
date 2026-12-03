@@ -131,7 +131,10 @@ SMS · WhatsApp API · envío de correo (SES) · Stripe · tiendas Apple ($99/a�
   intento 1 y dice la firma hallada; el 3, nunca. R1 del repaso, `--vigilar` (main) y producción siguen con el primer intento. Comprobado contra corridas reales:
   47174095173 (ECONNRESET al bajar el artefacto «web» en «al revés 3/6») y 47202192768 (pnpm/action-setup colgado hasta el tope de 15 min) dan SÍ; las 15 rojas o
   canceladas de ci.yml anteriores (2 y 3 dic: pruebas rojas, inestables, canceladas sin tope) dan NO. Límite: con el vigía de c9f8cc7 una roja de red corta la
-  corrida y lo demás queda cancelado sin tope, así que no se repite. (7) Guardián nuevo `unicaVivaSinApartar` (al revés: `alrevesUnicaViva`): de las migraciones salen los índices únicos PARCIALES vigentes
+  corrida y lo demás queda cancelado sin tope, así que no se repite. **Corrida cortada (3 dic):** con el vigía de ci.yml una corrida roja termina `cancelled`. El estado de main (freno de la vía rápida) da «rojo»
+  si la más nueva de main terminó `cancelled` (en main la concurrencia no cancela una que corre), nunca «duda»; `--vigilar` dice «CORTADA al primer rojo: …» y sale con 1
+  sin buscar reemplazo si un trabajo (sin contar «la tubería» ni el vigía) terminó `failure`/`timed_out` o el vigía dejó su constancia del corte (el que pasa su tope
+  queda `cancelled`, igual que los que el vigía cancela); sin poder leer sus trabajos, también roja. Solo una cancelada sin corte busca la que la reemplazó. (7) Guardián nuevo `unicaVivaSinApartar` (al revés: `alrevesUnicaViva`): de las migraciones salen los índices únicos PARCIALES vigentes
   (`create unique index … where`, menos los que quita un `drop index`) cuya clave no nombra una fila concreta (nada que acabe en `id`, `hash`, `token`, `code`, `phone`, `pi`, `vin`, `key`,
   `device`, `from` u `of`: `store_secrets_una_viva` por `kind`, `help_edits`, `server_keys`, `compa_channel_numbers`, `com_host_sources`, `media_orphan_passes`); un archivo
   de `pruebas/e2e` que inserta en una de esas tablas tiene que apartar o devolver la fila viva en el mismo archivo (`update <tabla> set`, `delete from`, `truncate`), o
