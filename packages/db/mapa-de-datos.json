@@ -357,6 +357,7 @@
     "appeals.hidden_reason": {"sale": false, "ve": "copia de lo que se ocultó; con una foto de la revisión es su nota interna (rev_nota)"},
     "business_members.panel_off_reason": {"sale": false, "ve": "hoja accesoPanelEquipo, nota interna"},
     "business_members.removed_reason": {"sale": false, "ve": "código del sistema; nadie lo pinta"},
+    "follows.ended_reason": {"sale": false, "ve": "código del sistema (0264: solo 'fusion', el seguimiento terminó al juntar las cuentas); nadie lo pinta"},
     "business_referrals.reason": {"sale": false, "ve": "código del sistema (auto_referido); nadie lo pinta"},
     "chat_threads.compa_off_reason": {"sale": false, "ve": "hoja compaHilo, nota interna"},
     "city_beta_invites.reason": {"sale": false, "ve": "hoja «Invitar a la beta», nota interna"},
