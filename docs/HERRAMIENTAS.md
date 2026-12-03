@@ -113,7 +113,14 @@ SMS · WhatsApp API · envío de correo (SES) · Stripe · tiendas Apple ($99/a�
   cadena de `--subir`: una corrida del CI de la rama CANCELADA cuyo commit no es el de HEAD (hay diferencia real, no solo documentos) ya no obliga a la dirigida entera
   porque una parte suya se canceló antes de arrancar y no trae la línea `RESULTADOS` (no corrió ninguna prueba); las partes que sí la traen siguen sumando sus rojas e
   inestables, y una parte que terminó sin ella (verde o roja), una roja no cancelada, o una cancelada con la cabeza de HEAD (o sin poder saber la diferencia) siguen
-  rehusándose como antes. (7) Guardián nuevo `unicaVivaSinApartar` (al revés: `alrevesUnicaViva`): de las migraciones salen los índices únicos PARCIALES vigentes
+  rehusándose como antes. **Varios encargos a la vez, sin fila (3 dic, punto 3 del fundador):** un encargo en un worktree (rama local que no existe en
+  origin, o HEAD separada) lanza su dirigida y sube solo. La corrida va a la rama remota de trabajo (`SUBIR_RAMA_REMOTA`; si no, la local si existe en origin;
+  si no, la de la copia principal; nunca main, pruebas ni producción). Si su punta no es HEAD, `--dirigida`/`--repaso` empujan una **instantánea** (commit nuevo
+  con el árbol de HEAD encima de la punta remota, `git commit-tree`, avance rápido, nunca forzado), lanzan la corrida sobre ella y empujan su **vuelta** (commit con
+  el árbol de antes): la rama conserva su árbol y su historia. Cerrojo en el directorio común de git solo durante esos segundos; una instantánea que quedó sin vuelta
+  la devuelve la subida siguiente. `--subir` acepta la corrida por **árbol** (igual que antes), desde un encargo empuja HEAD a main y pruebas sin tocar la rama
+  remota y para si lo que sube trae una instantánea sin su vuelta. Límite: las corridas no verdes de otros encargos posteriores a una roja cuentan para
+  `--repaso` y la cadena (lo estricto): con ellas, la dirigida entera. (7) Guardián nuevo `unicaVivaSinApartar` (al revés: `alrevesUnicaViva`): de las migraciones salen los índices únicos PARCIALES vigentes
   (`create unique index … where`, menos los que quita un `drop index`) cuya clave no nombra una fila concreta (nada que acabe en `id`, `hash`, `token`, `code`, `phone`, `pi`, `vin`, `key`,
   `device`, `from` u `of`: `store_secrets_una_viva` por `kind`, `help_edits`, `server_keys`, `compa_channel_numbers`, `com_host_sources`, `media_orphan_passes`); un archivo
   de `pruebas/e2e` que inserta en una de esas tablas tiene que apartar o devolver la fila viva en el mismo archivo (`update <tabla> set`, `delete from`, `truncate`), o

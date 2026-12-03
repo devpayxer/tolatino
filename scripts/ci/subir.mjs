@@ -2,11 +2,22 @@
 /* 22 nov · Revisión del CI (tanda 6a) · La herramienta de subida: del árbol de la rama de trabajo al sandbox sin pasos a mano.
    Medido en la semana: 13 dirigidas lanzadas con partes=1, 4 dobles, 1 con un nombre de prueba que no existía; «verde» de una corrida que no era
    del árbol que se subió; pushes a `pruebas` antes de que `main` construyera la imagen; 102 comprobaciones del sandbox lanzadas a mano.
-   Lo que hace (y lo que nunca hace: commits, empujes forzados, tocar la rama de producción):
+   Lo que hace (y lo que nunca hace: commits en la rama local, empujes forzados, reescribir historia, tocar la rama de producción):
      --plan [--base origin/main] [--cabeza <commit>] [--mas "a b"]   sin red y sin escribir: las clases de la entrega, la dirigida propuesta con la
                                                                      orden exacta de «gh workflow run», y qué falta para subir.
      --dirigida [--mas "a b"]      lanza la dirigida (SIEMPRE en partes, decisión AM) en la rama de trabajo, espera sondeando y dice por trabajo
-                                   verde/rojo/inestable; de un trabajo rojo, sus 30 últimas líneas útiles. No reintenta. No empuja.
+                                   verde/rojo/inestable; de un trabajo rojo, sus 30 últimas líneas útiles. No reintenta. No empuja HEAD.
+       varios encargos a la vez    3 dic (punto 3 del fundador) · desde cualquier worktree (rama local que no existe en origin, o HEAD separada) y sin
+                                   hacer fila: la corrida va a la RAMA REMOTA DE TRABAJO (SUBIR_RAMA_REMOTA; si no, la local si existe en origin; si no,
+                                   la de la copia principal; nunca main, pruebas ni producción). Si su punta no es HEAD, --dirigida y --repaso empujan
+                                   una INSTANTÁNEA (un commit nuevo con el árbol de HEAD encima de la punta remota, sin forzar ni reescribir), lanzan la
+                                   corrida sobre ella y enseguida empujan su VUELTA (otro commit con el árbol de antes): la rama queda con el árbol que
+                                   tenía y la historia lo guarda todo. Un cerrojo en el directorio común de git ordena a los worktrees de esta máquina
+                                   solo durante esos segundos; la corrida de otro encargo sigue en el CI. --subir busca la evidencia en la rama remota
+                                   por ÁRBOL (como siempre), desde un encargo empuja HEAD a main y pruebas sin tocar la rama remota, y para si lo que
+                                   sube trae una instantánea sin su vuelta. El repaso y la cadena miden ascendencia y diff desde el origen de la
+                                   instantánea (anclaDe). Límite: las corridas no verdes de OTROS encargos posteriores a R1 cuentan para el repaso y la
+                                   cadena (lo estricto); con ellas, toca la dirigida entera.
      --subir [--ensayo]            a. árbol limpio y al día con origin/main · b. tipos, guardianes y textos sobre ese árbol · c. evidencia del CI
                                    para ESE árbol · d. empuja sin forzar (main primero si hay despliegue) · e. espera a que el sandbox lo sirva.
                                    Con --ensayo hace a–c y dice qué empujaría. Cada comprobación imprime «CORRIÓ: …» o «FALTA: …».
@@ -1200,8 +1211,10 @@ export function mensajeArbolSucio(porcelain) {
 const estadoSucio = () => git("status", "--porcelain");
 
 /** a. El árbol y la base. */
-export function comprobarBase({ limpio, mainEsAncestro, pruebasEsAncestro, sucios = null }) {
+export function comprobarBase({ limpio, mainEsAncestro, pruebasEsAncestro, sucios = null, sueltas = [] }) {
   const out = [];
+  // 3 dic · Una instantánea de la rama remota de trabajo sin su vuelta en lo que se sube: quien la unió se trajo el árbol de otro encargo.
+  if (sueltas?.length) out.push({ ok: false, linea: `FALTA: en origin/main..HEAD hay ${sueltas.length} instantánea(s) de subir.mjs sin su vuelta (${sueltas.map((x) => String(x).slice(0, 12)).join(", ")}): traen el árbol de otro encargo; deshaz esa unión (git revert -m 1 <la unión>) y une la rama remota cuando tenga la vuelta` });
   out.push(limpio ? { ok: true, linea: "CORRIÓ: git status limpio" } : { ok: false, linea: mensajeArbolSucio(sucios) ?? "FALTA: el árbol tiene cambios sin commit (git status no está limpio)" });
   out.push(mainEsAncestro ? { ok: true, linea: "CORRIÓ: HEAD desciende de origin/main" } : { ok: false, linea: "FALTA: ponerse al día: origin/main avanzó y HEAD no desciende de él (merge de origin/main, y la evidencia del CI otra vez)" });
   out.push(pruebasEsAncestro ? { ok: true, linea: "CORRIÓ: origin/pruebas es ancestro de HEAD (el empuje no necesita forzar)" } : { ok: false, linea: "FALTA: origin/pruebas no es ancestro de HEAD: el empuje necesitaría forzar y esta herramienta nunca fuerza" });
@@ -1209,9 +1222,13 @@ export function comprobarBase({ limpio, mainEsAncestro, pruebasEsAncestro, sucio
 }
 
 /** d. Qué se empuja y en qué orden. Nunca forzado; con despliegue, main primero y pruebas solo después de «verificación · imágenes» en verde. */
-export function planDeEmpuje({ clases: cl, rama, remotaRama, head }) {
+export function planDeEmpuje({ clases: cl, rama, remotaRama, head, propia = true, remotaEsAncestro = true }) {
   const pasos = [];
-  if (remotaRama !== head) pasos.push({ tipo: "push", args: ["push", "origin", `HEAD:refs/heads/${rama}`] });
+  // 3 dic · Desde un encargo (rama local que no es la remota) la rama remota de trabajo no se toca; y nunca si empujarla pediría forzar.
+  if (remotaRama !== head) {
+    if (propia && remotaEsAncestro) pasos.push({ tipo: "push", args: ["push", "origin", `HEAD:refs/heads/${rama}`] });
+    else pasos.push({ tipo: "nota", linea: `NO SE TOCA: la rama remota de trabajo ${rama} (${!propia ? "la subida sale de un encargo: va directa a main y pruebas" : "su punta no es ancestro de HEAD (sus instantáneas y vueltas): únela con git merge origin/" + rama + ", no cambia el árbol"})` });
+  }
   if (cl.includes("despliegue")) {
     pasos.push({ tipo: "push", args: ["push", "origin", "HEAD:main"] });
     pasos.push({ tipo: "esperar-imagenes" });
@@ -1886,7 +1903,7 @@ export function ciParalelo({ io }) {
     if (!c.promesa) return true;
     if (c.run?.id) return cancelaUna(c.run.id, motivo);
     let nuevas = [];
-    try { nuevas = c.estado.antes ? io.nuevas(c.estado.antes) : []; } catch (e) { return sinId(motivo, `${causa ? `${causa}; ` : ""}tampoco pude buscarla (${motivoDe(e)})`); }
+    try { nuevas = c.estado.antes ? io.nuevas(c.estado.antes, c.estado) : []; } catch (e) { return sinId(motivo, `${causa ? `${causa}; ` : ""}tampoco pude buscarla (${motivoDe(e)})`); }
     if (!nuevas.length) return sinId(motivo, `${causa ? `${causa}; ` : ""}no la encuentro`);
     return nuevas.map((r) => cancelaUna(r.id, motivo)).every(Boolean);
   };
@@ -1898,9 +1915,10 @@ export function ioCI({ repo, rama, head, o }) {
   const cola = () => api(`repos/${repo}/actions/workflows/ci.yml/runs?event=workflow_dispatch&branch=${encodeURIComponent(rama)}&per_page=30`).workflow_runs ?? [];
   return {
     repo, texto: comoTexto(o), decir: (l) => console.log(l),
-    lanzar: (estado) => correrYBuscar({ repo, wf: "ci.yml", rama, args: o, coincide: (r) => r.head_sha === head, estado }),
+    lanzar: (estado) => lanzarCorrida({ repo, rama, head, args: o, estado }),
     cancelar: (id) => { gh("run", "cancel", String(id), "--repo", repo); },
-    nuevas: (antes) => cola().filter((r) => !antes.has(r.id) && r.head_sha === head),
+    // 3 dic · La corrida va sobre HEAD o sobre su instantánea (estado.sha): se busca la de ese commit.
+    nuevas: (antes, estado = {}) => cola().filter((r) => !antes.has(r.id) && r.head_sha === (estado.sha ?? head)),
   };
 }
 
@@ -1911,11 +1929,170 @@ function cancelarSiAbortan(ci) {
   return () => { process.off("SIGINT", f); process.off("SIGTERM", f); };
 }
 
-const ramaActual = () => {
-  const r = git("branch", "--show-current").trim();
-  if (!r || r === "main" || r === "pruebas" || /^produc/.test(r)) throw new Error(`la rama de trabajo no puede ser «${r || "(sin rama)"}»`);
+/* ── Varios encargos a la vez: la rama remota de trabajo y la instantánea (3 dic, punto 3 del fundador) ────────────────────────────────────
+   Un encargo en un worktree (rama local «subir-9w0», «worktree-agent-…» o HEAD separada) no podía lanzar su dirigida ni subir: la rama de trabajo
+   tenía que existir en origin con el mismo nombre, y desde aquí solo se puede empujar a UNA rama remota de trabajo (más main y pruebas; no se crean
+   otras). La evidencia ya iba atada al ÁRBOL (evaluarCorrida compara el árbol de la corrida con el de HEAD); lo que faltaba era poner ese árbol en la
+   rama remota sin perder nada de lo que hay en ella:
+   · la rama remota de trabajo (elegirRamaRemota): SUBIR_RAMA_REMOTA si se da; si no, la rama local si existe en origin (la copia principal, como
+     siempre); si no, la de la copia principal (git worktree list) si existe en origin. main, pruebas y producción, nunca.
+   · la instantánea (conInstantanea): si la punta remota ya es HEAD, la corrida va sobre ella (como siempre). Si no, un commit NUEVO con el árbol de
+     HEAD encima de la punta remota (git commit-tree: nada se reescribe ni se fuerza; el empuje es de avance rápido y, si la rama se movió, se repite),
+     se lanza la corrida sobre él (la que aparece con head_sha = ese commit, no otra) y enseguida la VUELTA: otro commit encima con el árbol de antes.
+     La rama queda con el mismo árbol que tenía (quien la una no trae nada) y la historia lo guarda todo. Un cerrojo en el directorio común de git
+     (todos los worktrees) hace que dos encargos de esta máquina no se pisen entre empujar y que GitHub vea la corrida; una instantánea que se quedó
+     sin vuelta (una subida cortada) la devuelve la siguiente. La corrida de otro encargo sigue en el CI mientras tanto: no hay fila.
+   · la evidencia: corridas de la rama remota cuyo commit tiene EL MISMO árbol que HEAD (todo lo demás que exige evaluarCorrida, igual). El repaso y la
+     cadena miran la ascendencia y el diff desde el commit ORIGEN de la instantánea (anclaDe: su línea «Instantánea-de», con el mismo árbol).
+   · --subir desde un encargo empuja HEAD a main y pruebas (como siempre, sin forzar) y no toca la rama remota de trabajo; y para si en
+     origin/main..HEAD hay una instantánea sin su vuelta (quien unió la rama remota en el momento justo se trajo un árbol ajeno). */
+const RAMA_PROHIBIDA = (r) => !r || r === "main" || r === "pruebas" || /produc/.test(r);
+const NOMBRE_RAMA = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
+/** La rama remota de trabajo. local: git branch --show-current ("" con HEAD separada) · remotas: las ramas de origin · principal: la rama de la copia
+    principal. → { ok, remota, local, propia (la local ES la remota), por } o { ok: false, motivo }. */
+export function elegirRamaRemota({ local = "", env = {}, remotas = [], principal = "" } = {}) {
+  if (local && RAMA_PROHIBIDA(local)) return no(`la rama de trabajo no puede ser «${local}»`);
+  const hay = new Set(remotas);
+  let remota = "", por = "";
+  if (env.SUBIR_RAMA_REMOTA) {
+    remota = String(env.SUBIR_RAMA_REMOTA); por = "SUBIR_RAMA_REMOTA";
+    if (!hay.has(remota)) return no(`SUBIR_RAMA_REMOTA=${remota} no existe en origin (desde aquí no se crean ramas remotas)`);
+  } else if (local && hay.has(local)) { remota = local; por = "la rama local"; }
+  else if (principal && hay.has(principal)) { remota = principal; por = "la rama de la copia principal"; }
+  else return no(`no hay rama remota de trabajo: «${local || "(sin rama)"}» no existe en origin, ni la de la copia principal («${principal || "?"}»); pon SUBIR_RAMA_REMOTA=<una rama de trabajo que ya exista en origin>`);
+  if (RAMA_PROHIBIDA(remota) || !NOMBRE_RAMA.test(remota)) return no(`la rama remota de trabajo no puede ser «${remota}»`);
+  return { ok: true, remota, local, propia: remota === local, por };
+}
+function ramaDeTrabajo() {
+  const local = git("branch", "--show-current").trim();
+  let remotas = [];
+  try { remotas = git("ls-remote", "--heads", "origin").split("\n").map((l) => l.split(/\s+/)[1] ?? "").filter((r) => r.startsWith("refs/heads/")).map((r) => r.slice("refs/heads/".length)); }
+  catch (e) { throw new SinGithub(`git ls-remote falló: ${motivoDe(e)}`); }
+  let principal = "";
+  try { principal = /^branch refs\/heads\/(.+)$/m.exec(git("worktree", "list", "--porcelain").split(/\n\n/)[0] ?? "")?.[1] ?? ""; } catch { /* sin la lista: sin principal */ }
+  const r = elegirRamaRemota({ local, env: process.env, remotas, principal });
+  if (!r.ok) throw new Error(r.motivo);
   return r;
-};
+}
+
+/** Los mensajes de la instantánea y de su vuelta (las líneas «Instantánea-de», «Vuelta-de» y «Árbol» las lee anclaDe / conInstantanea). */
+export function mensajeInstantanea({ origen, arbol, local = "" }) {
+  return `subir.mjs · instantánea de ${String(origen).slice(0, 12)} para la revisión del CI (el árbol de ${local || "una HEAD separada"}; el commit siguiente la deshace)\n\nInstantánea-de: ${origen}\nÁrbol: ${arbol}\n`;
+}
+export function mensajeVuelta({ instantanea, arbol }) {
+  return `subir.mjs · vuelta de la instantánea ${String(instantanea).slice(0, 12)}: la rama queda con el árbol de antes\n\nVuelta-de: ${instantanea}\nÁrbol: ${arbol}\n`;
+}
+/** → { origen, arbol } si el mensaje es el de una instantánea; si no, null. */
+export function leerInstantanea(mensaje) {
+  const t = String(mensaje ?? ""), o = /^Instantánea-de: ([0-9a-f]{40})$/m.exec(t), a = /^Árbol: ([0-9a-f]{40})$/m.exec(t);
+  return o && a && !/^Vuelta-de: /m.test(t) ? { origen: o[1], arbol: a[1] } : null;
+}
+/** El commit con el que se mide la ascendencia y el diff de una corrida: si sha es una instantánea cuyo origen está aquí y tiene su MISMO árbol, el
+    origen; si no, el propio sha (cualquier duda = el sha: sin ascendencia, sin repaso ni cadena). */
+export function anclaDe({ sha, mensaje, arbolDe, tengo }) {
+  try {
+    const i = leerInstantanea(mensaje);
+    if (!i || !SHA40.test(sha ?? "") || tengo(i.origen) !== true) return sha;
+    const t = arbolDe(sha);
+    return SHA40.test(t ?? "") && t === i.arbol && arbolDe(i.origen) === t ? i.origen : sha;
+  } catch { return sha; }
+}
+/** Las instantáneas de una lista de commits (origin/main..HEAD: { sha, mensaje }) que no tienen su vuelta en la misma lista. */
+export function instantaneasSueltas(commits = []) {
+  const vueltas = new Set(commits.map((c) => /^Vuelta-de: ([0-9a-f]{40})$/m.exec(String(c?.mensaje ?? ""))?.[1]).filter(Boolean));
+  return commits.filter((c) => leerInstantanea(c?.mensaje) && !vueltas.has(c.sha)).map((c) => c.sha);
+}
+/** El ÚNICO empuje fuera de planDeEmpuje: un commit (sha de 40) a la rama remota de trabajo, sin forzar (avance rápido o nada). main, pruebas y
+    producción, nunca (null). Guardián subidaConHerramienta. */
+export function empujeDeInstantanea({ sha, rama }) {
+  if (!SHA40.test(sha ?? "") || RAMA_PROHIBIDA(rama) || !NOMBRE_RAMA.test(rama ?? "")) return null;
+  return ["push", "origin", `${sha}:refs/heads/${rama}`];
+}
+
+/** La corrida sobre el árbol de HEAD en la rama remota de trabajo: directa si la punta ya es HEAD; si no, instantánea → lanzar(sha) → vuelta (siempre,
+    también si lanzar falla). lanzar(sha) devuelve la corrida que apareció con head_sha = sha. estado.sha = el commit de la corrida. io (inyectable,
+    los casos): { cerrojo() → suelta, punta(rama), mensaje(sha), padres(sha), arbol(sha), commit(arbol, padre, mensaje), empujar(sha, rama) → true o
+    el motivo, decir }. */
+export async function conInstantanea({ io, rama, head, arbolHead, local = "", lanzar, estado = {} }) {
+  if (!SHA40.test(head ?? "") || !SHA40.test(arbolHead ?? "")) throw new Error("sin el commit o el árbol de HEAD");
+  const suelta = await io.cerrojo();
+  try {
+    let tip = await io.punta(rama);
+    if (tip === head) { estado.sha = head; return await lanzar(head); }
+    let c = null, base = null;
+    for (let i = 0; i < 3 && !c; i++) {
+      if (i) tip = await io.punta(rama);
+      if (!SHA40.test(tip ?? "")) throw new Error(`la rama remota ${rama} no existe (desde aquí no se crean ramas remotas): no se lanzó nada`);
+      // Una instantánea sin su vuelta en la punta (una subida cortada): primero se devuelve.
+      if (leerInstantanea(await io.mensaje(tip))) {
+        const ps = await io.padres(tip);
+        if (ps.length !== 1) throw new Error(`la punta de ${rama} (${tip.slice(0, 12)}) parece una instantánea pero no tiene un solo padre: no la toco; no se lanzó nada`);
+        const ab = await io.arbol(ps[0]), v = await io.commit(ab, tip, mensajeVuelta({ instantanea: tip, arbol: ab }));
+        const e = await io.empujar(v, rama);
+        if (e !== true) { io.decir(`  la rama remota ${rama} se movió (${e}): otra vez`); continue; }
+        io.decir(`CORRIÓ: ${rama} estaba en una instantánea sin su vuelta (${tip.slice(0, 12)}, de una subida cortada): la devolví al árbol de antes (${v.slice(0, 12)})`);
+        tip = v;
+      }
+      const x = await io.commit(arbolHead, tip, mensajeInstantanea({ origen: head, arbol: arbolHead, local }));
+      const e = await io.empujar(x, rama);
+      if (e !== true) { io.decir(`  la rama remota ${rama} se movió (${e}): otra vez`); continue; }
+      c = x; base = tip;
+    }
+    if (!c) throw new Error(`no pude empujar la instantánea a ${rama} en 3 intentos (la rama se movía): no se lanzó nada`);
+    estado.sha = c;
+    io.decir(`CORRIÓ: instantánea ${c.slice(0, 12)} en ${rama} con el árbol de HEAD (${arbolHead.slice(0, 12)}) encima de ${base.slice(0, 12)}, sin forzar ni reescribir: la corrida va sobre ella`);
+    try { return await lanzar(c); }
+    finally {
+      let e = "";
+      try {
+        const ab = await io.arbol(base), v = await io.commit(ab, c, mensajeVuelta({ instantanea: c, arbol: ab }));
+        e = await io.empujar(v, rama);
+        if (e === true) io.decir(`CORRIÓ: vuelta ${v.slice(0, 12)}: ${rama} vuelve al árbol que tenía (${ab.slice(0, 12)})`);
+      } catch (err) { e = motivoDe(err); }
+      if (e !== true) io.decir(`FALTA: NO PUDE DEVOLVER ${rama} (${e}): se queda con el árbol de la instantánea ${c.slice(0, 12)} hasta la próxima subida, que la devuelve sola; mientras tanto nadie la una (git merge origin/${rama})`);
+    }
+  } finally { suelta(); }
+}
+
+/** El cerrojo de la instantánea: un archivo en el directorio común de git (lo comparten todos los worktrees), creado en exclusiva. Uno que dejó un
+    proceso muerto o de más de 10 min se quita. Espera hasta topeMs; si no, error (no se lanza nada). → suelta(). */
+export async function tomarCerrojo({ ruta, topeMs = 5 * 60_000, pausaMs = 5_000, ahora = Date.now, vivo = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e?.code === "EPERM"; } }, dormir = esperar, decir = (l) => console.log(l) }) {
+  const fin = ahora() + topeMs;
+  let avisado = false;
+  for (;;) {
+    try { writeFileSync(ruta, JSON.stringify({ pid: process.pid, desde: ahora() }) + "\n", { flag: "wx" }); return () => { try { rmSync(ruta, { force: true }); } catch { /* ya no está */ } }; }
+    catch (e) { if (e?.code !== "EEXIST") throw e; }
+    let d = null;
+    try { d = JSON.parse(readFileSync(ruta, "utf8")); } catch { d = null; }
+    if (!d || !vivo(Number(d.pid)) || ahora() - Number(d.desde) > 10 * 60_000) { try { rmSync(ruta, { force: true }); } catch { /* otro lo quitó */ } continue; }
+    if (ahora() >= fin) throw new Error(`otro encargo (proceso ${d.pid}) tiene el cerrojo de la rama remota desde hace ${Math.round((ahora() - d.desde) / 1000)} s: no se lanzó nada; repite la orden`);
+    if (!avisado) { decir(`  espero el cerrojo de la rama remota (lo tiene el proceso ${d.pid}: otro encargo poniendo su instantánea)`); avisado = true; }
+    await dormir(pausaMs);
+  }
+}
+function ioInstantanea() {
+  const comun = resolve(RAIZ, git("rev-parse", "--git-common-dir").trim());
+  return {
+    cerrojo: () => tomarCerrojo({ ruta: join(comun, "tolatino-subir-instantanea.lock") }),
+    punta: (rama) => { const s = git("ls-remote", "origin", `refs/heads/${rama}`).split(/\s/)[0]; if (SHA40.test(s) && !tenerCommit(s)) throw new Error(`no pude traer ${s.slice(0, 12)}`); return s; },
+    mensaje: (sha) => git("log", "-1", "--format=%B", sha),
+    padres: (sha) => git("rev-list", "--parents", "-n", "1", sha).trim().split(/\s+/).slice(1),
+    arbol: (sha) => git("rev-parse", `${sha}^{tree}`).trim(),
+    commit: (arbol, padre, mensaje) => execFileSync("git", ["commit-tree", arbol, "-p", padre], { cwd: RAIZ, encoding: "utf8", input: mensaje, stdio: ["pipe", "pipe", "pipe"] }).trim(),
+    empujar: (sha, rama) => {
+      const a = empujeDeInstantanea({ sha, rama });
+      if (!a) return "empuje no permitido";
+      const r = spawnSync("git", a, { cwd: RAIZ, encoding: "utf8" });
+      return r.status === 0 ? true : motivoDe(r.stderr || `git salió con ${r.status}`);
+    },
+    decir: (l) => console.log(l),
+  };
+}
+/** La corrida (gh workflow run con la orden de ordenDirigida, sin tocarla) sobre el árbol de HEAD en la rama remota de trabajo. */
+function lanzarCorrida({ repo, rama, head, args, estado = {} }) {
+  return conInstantanea({ io: ioInstantanea(), rama, head, arbolHead: git("rev-parse", `${head}^{tree}`).trim(), local: git("branch", "--show-current").trim(), estado,
+    lanzar: (sha) => correrYBuscar({ repo, wf: "ci.yml", rama, args, coincide: (r) => r.head_sha === sha, estado }) });
+}
 
 async function correrYBuscar({ repo, wf, rama, args, coincide, estado = {} }) {
   const antes = new Set((api(`repos/${repo}/actions/workflows/${wf}/runs?event=workflow_dispatch&branch=${encodeURIComponent(rama)}&per_page=30`).workflow_runs ?? []).map((r) => r.id));
@@ -1944,11 +2121,9 @@ const utiles = (registro, n) => String(registro ?? "").split(/\r?\n/).map((l) =>
   .filter((l) => l.trim() && !/^##\[(group|endgroup)\]|^\[36;1m|^Post job cleanup|^Cleaning up orphan|^Temporarily overriding|^\/usr\/bin\/git /.test(l)).slice(-n);
 
 async function cmdDirigida({ mas, sinLocal = false }) {
-  const repo = REPO, rama = ramaActual(), head = git("rev-parse", "HEAD").trim();
+  const repo = REPO, t = ramaDeTrabajo(), rama = t.remota, head = git("rev-parse", "HEAD").trim();
   { const m = mensajeArbolSucio(estadoSucio()); if (m) { console.log(m); return 1; } }
-  let remota = "";
-  try { remota = git("ls-remote", "origin", `refs/heads/${rama}`).split(/\s/)[0]; } catch (e) { throw new SinGithub(`git ls-remote falló: ${motivoDe(e)}`); }
-  if (remota !== head) { console.log(`FALTA: la rama remota ${rama} está en ${remota.slice(0, 12) || "(no existe)"}, no en ${head.slice(0, 12)}: empújala tú (aquí no se empuja)`); return 1; }
+  decirRamaRemota(t, head);
   try { git("fetch", "-q", "origin", "main"); } catch (e) { throw new SinGithub(`git fetch falló: ${motivoDe(e)}`); }
   const p = await planear({ base: "origin/main", cabeza: "HEAD", mas });
   if (p.d.errores.length) { for (const e of p.d.errores) console.log(`✗ ${e}`); console.log("no se lanzó nada"); return 1; }
@@ -1972,7 +2147,7 @@ export async function conLocalYCI({ repo, rama, head, o, local }) {
 async function lanzarYEsperar({ repo, rama, head, o, ci = null }) {
   // AY: con «ci», la corrida ya salió (a la vez que las pruebas locales, que ya terminaron en verde); si no, se lanza ahora como antes.
   if (!ci?.promesa) console.log(`lanzo: ${comoTexto(o)}`);
-  const r0 = await (ci?.promesa ?? correrYBuscar({ repo, wf: "ci.yml", rama, args: o, coincide: (r) => r.head_sha === head }));
+  const r0 = await (ci?.promesa ?? lanzarCorrida({ repo, rama, head, args: o }));
   console.log(`corrida ${r0.id}: ${r0.html_url} · espero sondeando cada ${SONDEO_MS / 1000} s`);
   const r = await esperarCorrida(repo, r0.id, 240);
   const js = trabajosDe(repo, r.id);
@@ -1989,7 +2164,17 @@ async function lanzarYEsperar({ repo, rama, head, o, ci = null }) {
   return r.conclusion === "success" ? 0 : 1;
 }
 
+/** 3 dic · Dónde va la corrida: la rama remota de trabajo y, si su punta no es HEAD, que irá sobre una instantánea (conInstantanea). */
+function decirRamaRemota(t, head) {
+  let punta = "";
+  try { punta = git("ls-remote", "origin", `refs/heads/${t.remota}`).split(/\s/)[0]; } catch (e) { throw new SinGithub(`git ls-remote falló: ${motivoDe(e)}`); }
+  console.log(`rama remota de trabajo: ${t.remota} (${t.por})${t.propia ? "" : ` · desde ${t.local || "una HEAD separada"}`} · ${punta === head ? "su punta es HEAD: la corrida va sobre ella" : `su punta es ${punta.slice(0, 12) || "(no existe)"}: la corrida irá sobre una instantánea del árbol de HEAD (y su vuelta), sin forzar`}`);
+}
+
 const tenerCommit = (sha) => SHA40.test(sha ?? "") && (gitOk("cat-file", "-e", `${sha}^{commit}`) || gitOk("fetch", "-q", "origin", sha));
+
+/** 3 dic · anclaDe con git de verdad: una instantánea se mide desde su origen (mismo árbol); lo demás, desde sí mismo. */
+const anclaReal = (sha) => (SHA40.test(sha ?? "") ? anclaDe({ sha, mensaje: (() => { try { return git("log", "-1", "--format=%B", sha); } catch { return ""; } })(), arbolDe: (x) => git("rev-parse", `${x}^{tree}`).trim(), tengo: tenerCommit }) : sha);
 
 /** La API y git de verdad para buscarEvidencia y prepararRepaso (con memoria: la misma corrida, el mismo registro o la misma propuesta no se piden
     dos veces). Lo único que cmdSubir y cmdRepaso les pasan. */
@@ -2004,20 +2189,18 @@ export function ioReal(repo, rama) {
     tenerCommit: (sha) => tenerCommit(sha),
     arbol: (sha) => git("rev-parse", `${sha}^{tree}`).trim(),
     difNombres: (a, b) => git("diff", "--no-renames", "--name-only", "-z", a, b).split("\0").filter(Boolean),
-    esAncestro: (sha) => gitOk("merge-base", "--is-ancestor", sha, "HEAD"),
-    planear: (base, mas) => m(`p${base}\0${mas.join(" ")}`, () => planear({ base, cabeza: "HEAD", mas })),
+    esAncestro: (sha) => gitOk("merge-base", "--is-ancestor", anclaReal(sha), "HEAD"),
+    planear: (base, mas) => m(`p${base}\0${mas.join(" ")}`, () => planear({ base: anclaReal(base), cabeza: "HEAD", mas })),
     alreves: (sha) => m(`a${sha}`, () => catalogoEn(sha).filter((t) => t.carril === "alreves").map((t) => t.nombre)),
   };
 }
 
 async function cmdRepaso({ id, mas, ensayo, sinLocal = false }) {
-  const repo = REPO, rama = ramaActual(), head = git("rev-parse", "HEAD").trim();
+  const repo = REPO, t = ramaDeTrabajo(), rama = t.remota, head = git("rev-parse", "HEAD").trim();
   const entera = "toca la dirigida entera: node scripts/ci/subir.mjs --dirigida";
   if (!/^\d+$/.test(String(id ?? ""))) { console.log("FALTA: --repaso <id de la corrida roja> (el número de la corrida de la dirigida que salió roja)"); return 1; }
   { const m = mensajeArbolSucio(estadoSucio()); if (m) { console.log(m); return 1; } }
-  let remota = "";
-  try { remota = git("ls-remote", "origin", `refs/heads/${rama}`).split(/\s/)[0]; } catch (e) { throw new SinGithub(`git ls-remote falló: ${motivoDe(e)}`); }
-  if (remota !== head) { console.log(`FALTA: la rama remota ${rama} está en ${remota.slice(0, 12) || "(no existe)"}, no en ${head.slice(0, 12)}: empújala tú (aquí no se empuja)`); return 1; }
+  decirRamaRemota(t, head);
   try { git("fetch", "-q", "origin", "main"); } catch (e) { throw new SinGithub(`git fetch falló: ${motivoDe(e)}`); }
   // R1, el arreglo entre A y HEAD, las corridas no verdes posteriores y la lista: todo en prepararRepaso (probado con un io de mentira en los casos).
   const r = await prepararRepaso({ id, rama, repo, mas, io: ioReal(repo, rama) });
@@ -2167,16 +2350,17 @@ export async function decidirSubida({ io, ensayo = false, sinViaRapida = false, 
 }
 
 async function cmdSubir({ ensayo, sinViaRapida = false }) {
-  const repo = REPO, rama = ramaActual();
+  const repo = REPO, t = ramaDeTrabajo(), rama = t.remota;
   // a.
   try { git("fetch", "-q", "origin", "main", "pruebas"); } catch (e) { throw new SinGithub(`git fetch falló: ${motivoDe(e)}`); }
   const head = git("rev-parse", "HEAD").trim(), arbolHead = git("rev-parse", "HEAD^{tree}").trim();
-  console.log(`subir ${head.slice(0, 12)} (árbol ${arbolHead.slice(0, 12)}) desde ${rama}${ensayo ? " · ENSAYO: no se empuja nada" : ""}`);
+  console.log(`subir ${head.slice(0, 12)} (árbol ${arbolHead.slice(0, 12)}) desde ${t.propia ? rama : `${t.local || "una HEAD separada"} (la evidencia, de la rama remota de trabajo ${rama})`}${ensayo ? " · ENSAYO: no se empuja nada" : ""}`);
   // a., b. y c. con lo de verdad: git, la API (main y la evidencia con ioReal), las comprobaciones locales y las pruebas de lo tocado.
   const d = await decidirSubida({ ensayo, sinViaRapida, io: {
     rama,
     decir: (l) => console.log(l),
-    base: () => comprobarBase({ limpio: !git("status", "--porcelain").trim(), sucios: estadoSucio(), mainEsAncestro: gitOk("merge-base", "--is-ancestor", "origin/main", "HEAD"), pruebasEsAncestro: gitOk("merge-base", "--is-ancestor", "origin/pruebas", "HEAD") }),
+    base: () => comprobarBase({ limpio: !git("status", "--porcelain").trim(), sucios: estadoSucio(), mainEsAncestro: gitOk("merge-base", "--is-ancestor", "origin/main", "HEAD"), pruebasEsAncestro: gitOk("merge-base", "--is-ancestor", "origin/pruebas", "HEAD"),
+      sueltas: instantaneasSueltas(git("log", "--format=%H%x00%B%x01", "origin/main..HEAD").split("\x01").map((x) => x.replace(/^\n/, "")).filter(Boolean).map((x) => { const [sha, mensaje = ""] = x.split("\0"); return { sha, mensaje }; })) }),
     main: () => leerMain(repo),
     planear: (o) => planear({ base: "origin/main", cabeza: "HEAD", mas: [], sinViaRapida: o.sinViaRapida, main: o.main }),
     locales: (ls) => correrLocales(ls),
@@ -2187,10 +2371,10 @@ async function cmdSubir({ ensayo, sinViaRapida = false }) {
   } });
   const { falta, p, rapida, deCodigo } = d;
   const remotaRama = (() => { try { return git("ls-remote", "origin", `refs/heads/${rama}`).split(/\s/)[0]; } catch { return ""; } })();
-  const plan = planDeEmpuje({ clases: p.c.clases, rama, remotaRama, head });
+  const plan = planDeEmpuje({ clases: p.c.clases, rama, remotaRama, head, propia: t.propia, remotaEsAncestro: SHA40.test(remotaRama) && gitOk("merge-base", "--is-ancestor", remotaRama, "HEAD") });
   if (!d.empujar) {
     console.log(`${falta ? `no se sube: ${falta} cosa(s) FALTA` : "ensayo: todo está"} · empujaría, en este orden:`);
-    for (const s of plan) console.log(`  · ${s.tipo === "push" ? "git " + s.args.join(" ") : s.tipo === "esperar-imagenes" ? "esperar «verificación · imágenes» en verde en la corrida de ese push a main" : "git ls-remote: main y pruebas en " + head.slice(0, 12)}`);
+    for (const s of plan) console.log(`  · ${s.tipo === "push" ? "git " + s.args.join(" ") : s.tipo === "esperar-imagenes" ? "esperar «verificación · imágenes» en verde en la corrida de ese push a main" : s.tipo === "nota" ? s.linea : "git ls-remote: main y pruebas en " + head.slice(0, 12)}`);
     if (rapida) console.log(`  · y al final diría dónde corren DESPUÉS la punta a punta y «al revés» (vía rápida de ${deCodigo ? "código, AV" : "diseño, AL"}), sin esperarlas`);
     console.log(`  · y al final: ${ordenVigilar(head)}`);
     return falta ? 1 : 0;
@@ -2201,7 +2385,8 @@ async function cmdSubir({ ensayo, sinViaRapida = false }) {
       const r = spawnSync("git", s.args, { cwd: RAIZ, encoding: "utf8" });
       if (r.status !== 0) { console.log(`FALTA: git ${s.args.join(" ")} falló: ${(r.stderr || "").trim().split("\n").slice(-2).join(" · ")}`); return 1; }
       console.log(`CORRIÓ: git ${s.args.join(" ")}`);
-    } else if (s.tipo === "esperar-imagenes") {
+    } else if (s.tipo === "nota") console.log(s.linea);
+    else if (s.tipo === "esperar-imagenes") {
       let run = null;
       for (let i = 0; i < 24 && !run; i++) { await esperar(SONDEO_MS); run = (api(`repos/${repo}/actions/workflows/ci.yml/runs?event=push&branch=main&head_sha=${head}&per_page=5`).workflow_runs ?? [])[0] ?? null; }
       if (!run) { console.log("FALTA: no apareció la corrida del push a main (main quedó empujado; pruebas NO)"); return 1; }
@@ -3236,7 +3421,7 @@ async function casos() {
       ok(a.ok && !a.discos.length, "disco: --sin-local no corre nada aquí → no hay disco que mirar");
       {
         const poco = comprobarDisco({ conCopia: true, env: { ...process.env, PRUEBAS_DISCO_LIBRE_SIMULADO_MB: "10" } }), mucho = comprobarDisco({ conCopia: true, env: { ...process.env, PRUEBAS_DISCO_LIBRE_SIMULADO_MB: "1000000" } });
-        ok(!poco.ok && /^FALTA: poco disco libre: no lancé nada/.test(poco.linea) && /node pruebas\/correr\.mjs --limpiar/.test(poco.linea) && /docker ps -a/.test(poco.linea) && /git worktree/.test(poco.linea) && mucho.ok && /^CORRIÓ: disco:/.test(mucho.linea),
+        ok(!poco.ok && /^FALTA: poco disco libre: no lancé nada/.test(poco.linea) && /node pruebas\/correr\.mjs --limpiar/.test(poco.linea) && /docker ps -a|docker rm -v/.test(poco.linea) && /git worktree/.test(poco.linea) && mucho.ok && /^CORRIÓ: disco:/.test(mucho.linea),
           "disco: comprobarDisco con poco espacio SIMULADO (PRUEBAS_DISCO_LIBRE_SIMULADO_MB) → FALTA con las órdenes para liberar; con mucho → CORRIÓ");
       }
     }
@@ -3406,6 +3591,89 @@ async function casos() {
     const solos = []; await correrLocales(["guardianes"], (k, env) => { solos.push(env?.GUARDIANES_SIN_TEXTOS ?? ""); return Promise.resolve({ ok: true, linea: k }); });
     ok(solos.join() === "", "pasos locales: guardianes solos (entrega de documentos) siguen comprobando los textos");
   }
+  // 3 dic (punto 3) · Varios encargos a la vez: la rama remota de trabajo, la instantánea y su vuelta, el ancla, el cerrojo y lo que --subir hace desde un encargo.
+  {
+    const RT = "claude/trabajo", RM = [RT, "main", "pruebas", "archivo/v1-produccion"];
+    let e = elegirRamaRemota({ local: RT, remotas: RM, principal: RT });
+    ok(e.ok && e.remota === RT && e.propia, "rama remota: la copia principal (su rama existe en origin) usa la suya, como siempre");
+    e = elegirRamaRemota({ local: "worktree-agent-x", remotas: RM, principal: RT });
+    ok(e.ok && e.remota === RT && !e.propia && e.local === "worktree-agent-x", "rama remota: un encargo con rama local que no existe en origin usa la de la copia principal");
+    e = elegirRamaRemota({ local: "", remotas: RM, principal: RT });
+    ok(e.ok && e.remota === RT && !e.propia, "rama remota: con HEAD separada, también («(sin rama)» ya no lo para)");
+    ok(!elegirRamaRemota({ local: "x", remotas: RM, principal: "main" }).ok && !elegirRamaRemota({ local: "main", remotas: RM, principal: RT }).ok && !elegirRamaRemota({ local: "x", remotas: ["pruebas"], principal: "pruebas" }).ok,
+      "rama remota: nunca main ni pruebas (ni como local ni como la de la copia principal)");
+    ok(!elegirRamaRemota({ local: "x", remotas: RM, principal: "y" }).ok && /SUBIR_RAMA_REMOTA/.test(elegirRamaRemota({ local: "x", remotas: RM, principal: "y" }).motivo), "rama remota: sin ninguna en origin, para y dice cómo elegirla (no la crea)");
+    ok(elegirRamaRemota({ local: "x", env: { SUBIR_RAMA_REMOTA: RT }, remotas: RM }).remota === RT && !elegirRamaRemota({ local: "x", env: { SUBIR_RAMA_REMOTA: "nueva" }, remotas: RM }).ok
+      && !elegirRamaRemota({ local: "x", env: { SUBIR_RAMA_REMOTA: "archivo/v1-produccion" }, remotas: RM }).ok, "rama remota: SUBIR_RAMA_REMOTA manda, pero tiene que existir en origin y nunca la de producción");
+    const H = s(1), AH = s(2), T0 = s(3), AT = s(4);
+    ok(empujeDeInstantanea({ sha: H, rama: RT }).join(" ") === `push origin ${H}:refs/heads/${RT}` && empujeDeInstantanea({ sha: H, rama: "main" }) === null && empujeDeInstantanea({ sha: H, rama: "pruebas" }) === null
+      && empujeDeInstantanea({ sha: H, rama: "archivo/v1-produccion" }) === null && empujeDeInstantanea({ sha: "HEAD", rama: RT }) === null && empujeDeInstantanea({ sha: `+${H}`, rama: RT }) === null, "la instantánea solo se empuja a la rama remota de trabajo, por sha y sin forzar");
+    const mi = mensajeInstantanea({ origen: H, arbol: AH, local: "w" });
+    ok(leerInstantanea(mi)?.origen === H && leerInstantanea(mi)?.arbol === AH && leerInstantanea(mensajeVuelta({ instantanea: s(5), arbol: AT })) === null && leerInstantanea("commit normal\n\nÁrbol: " + AH) === null, "el mensaje de la instantánea dice su origen y su árbol (la vuelta y un commit normal, no)");
+    ok(JSON.stringify(instantaneasSueltas([{ sha: s(5), mensaje: mi }, { sha: s(6), mensaje: mensajeVuelta({ instantanea: s(5), arbol: AT }) }, { sha: s(7), mensaje: mi }])) === JSON.stringify([s(7)]), "una instantánea sin su vuelta en origin/main..HEAD se ve (con su vuelta, no)");
+    ok(comprobarBase({ limpio: true, mainEsAncestro: true, pruebasEsAncestro: true, sueltas: [s(7)] }).some((x) => !x.ok && /sin su vuelta/.test(x.linea)) && comprobarBase({ limpio: true, mainEsAncestro: true, pruebasEsAncestro: true }).every((x) => x.ok), "--subir para con una instantánea suelta en lo que se sube");
+    const arb = { [s(5)]: AH, [H]: AH, [s(8)]: s(9) };
+    ok(anclaDe({ sha: s(5), mensaje: mi, arbolDe: (x) => arb[x], tengo: () => true }) === H, "ancla: una instantánea se mide desde su origen (mismo árbol)");
+    ok(anclaDe({ sha: s(5), mensaje: mi, arbolDe: (x) => arb[x], tengo: () => false }) === s(5) && anclaDe({ sha: s(8), mensaje: mensajeInstantanea({ origen: H, arbol: s(9) }), arbolDe: (x) => arb[x], tengo: () => true }) === s(8)
+      && anclaDe({ sha: s(5), mensaje: "otro", arbolDe: (x) => arb[x], tengo: () => true }) === s(5) && anclaDe({ sha: s(5), mensaje: mi, arbolDe: () => { throw new Error("x"); }, tengo: () => true }) === s(5),
+      "ancla: sin el origen, con otro árbol, sin la línea o con un error, el propio commit (sin ascendencia: sin repaso ni cadena)");
+    ok(planDeEmpuje({ clases: [], rama: RT, remotaRama: s(2), head: H, propia: false }).every((x) => !x.args?.some((a) => a.includes(RT))) && planDeEmpuje({ clases: [], rama: RT, remotaRama: s(2), head: H, propia: false })[0].tipo === "nota"
+      && planDeEmpuje({ clases: [], rama: RT, remotaRama: s(2), head: H, remotaEsAncestro: false })[0].tipo === "nota" && planDeEmpuje({ clases: [], rama: RT, remotaRama: s(2), head: H, propia: false }).some((x) => x.args?.join(" ") === "push --atomic origin HEAD:main HEAD:pruebas"),
+      "--subir desde un encargo (o con la rama remota adelantada) no toca la rama remota de trabajo y sube a main y pruebas como siempre");
+    // conInstantanea con un git y un GitHub de mentira: la rama remota es una lista de commits.
+    const IN = ({ punta = T0, falla = 0, pendiente = false, lanzarFalla = false } = {}) => {
+      const commits = { [T0]: { arbol: AT, padres: [s(0)], mensaje: "base" }, [s(0)]: { arbol: s(10), padres: [], mensaje: "abuelo" } };
+      if (pendiente) commits[T0] = { arbol: s(11), padres: [s(0)], mensaje: mensajeInstantanea({ origen: s(12), arbol: s(11) }) };
+      let n = 0, rem = punta, fallos = falla, suelto = 0;
+      const io = {
+        cerrojo: async () => () => { suelto++; },
+        punta: () => rem, mensaje: (x) => commits[x]?.mensaje ?? "", padres: (x) => commits[x]?.padres ?? [], arbol: (x) => commits[x]?.arbol,
+        commit: (arbol, padre, mensaje) => { const x = (++n).toString(16).padStart(40, "e"); commits[x] = { arbol, padres: [padre], mensaje }; return x; },
+        empujar: (x, rama) => { if (rama !== RT || !empujeDeInstantanea({ sha: x, rama })) return "no"; if (fallos > 0) { fallos--; return "rechazado (non-fast-forward)"; } if (commits[x].padres[0] !== rem) return "rechazado (non-fast-forward)"; rem = x; return true; },
+        decir: (l) => dichas.push(l),
+      };
+      const dichas = [], lanzadas = [];
+      return { io, dichas, lanzadas, commits, rem: () => rem, suelto: () => suelto, lanzar: async (sha) => { lanzadas.push({ sha, arbolRemoto: commits[rem]?.arbol }); if (lanzarFalla) throw new Error("no apareció"); return { id: 1, head_sha: sha }; } };
+    };
+    let f = IN({ punta: H });
+    let est = {}, r = await conInstantanea({ io: f.io, rama: RT, head: H, arbolHead: AH, lanzar: f.lanzar, estado: est });
+    ok(r.head_sha === H && est.sha === H && f.lanzadas.length === 1 && f.rem() === H && f.suelto() === 1, "instantánea: con la punta remota ya en HEAD, la corrida va directa sobre ella (como siempre)");
+    f = IN(); est = {};
+    r = await conInstantanea({ io: f.io, rama: RT, head: H, arbolHead: AH, local: "w", lanzar: f.lanzar, estado: est });
+    const c1 = f.lanzadas[0]?.sha, v1 = f.rem();
+    ok(c1 && est.sha === c1 && r.head_sha === c1 && f.lanzadas[0].arbolRemoto === AH && f.commits[c1].padres[0] === T0 && leerInstantanea(f.commits[c1].mensaje)?.origen === H,
+      "instantánea: un commit nuevo con el árbol de HEAD encima de la punta remota; la corrida va sobre él");
+    ok(v1 !== c1 && f.commits[v1].padres[0] === c1 && f.commits[v1].arbol === AT && f.suelto() === 1 && f.dichas.some((l) => /^CORRIÓ: vuelta/.test(l)), "instantánea: enseguida la vuelta, encima, con el árbol de antes (nada se pierde ni se reescribe) y se suelta el cerrojo");
+    f = IN({ lanzarFalla: true }); let err = "";
+    try { await conInstantanea({ io: f.io, rama: RT, head: H, arbolHead: AH, lanzar: f.lanzar }); } catch (x) { err = String(x?.message ?? x); }
+    ok(/no apareció/.test(err) && f.commits[f.rem()].arbol === AT && f.suelto() === 1, "instantánea: si lanzar falla, la vuelta se empuja igual y se suelta el cerrojo");
+    f = IN({ falla: 1 });
+    await conInstantanea({ io: f.io, rama: RT, head: H, arbolHead: AH, lanzar: f.lanzar });
+    ok(f.lanzadas.length === 1 && f.commits[f.rem()].arbol === AT && f.dichas.some((l) => /se movió/.test(l)), "instantánea: si la rama remota se movió, se repite sobre la punta nueva (nunca se fuerza)");
+    f = IN({ falla: 9 }); err = "";
+    try { await conInstantanea({ io: f.io, rama: RT, head: H, arbolHead: AH, lanzar: f.lanzar }); } catch (x) { err = String(x?.message ?? x); }
+    ok(/3 intentos/.test(err) && !f.lanzadas.length && f.rem() === T0, "instantánea: tras 3 rechazos no se lanza nada y la rama queda como estaba");
+    f = IN({ pendiente: true });
+    await conInstantanea({ io: f.io, rama: RT, head: H, arbolHead: AH, lanzar: f.lanzar });
+    const c2 = f.lanzadas[0]?.sha, d2 = f.commits[c2]?.padres[0];
+    ok(d2 && d2 !== T0 && f.commits[d2].padres[0] === T0 && f.commits[d2].arbol === s(10) && f.commits[f.rem()].arbol === s(10) && f.dichas.some((l) => /sin su vuelta/.test(l)),
+      "instantánea: una que quedó sin su vuelta (subida cortada) se devuelve primero; al final la rama tiene el árbol de antes de ella");
+    f = IN({ punta: "" }); err = "";
+    try { await conInstantanea({ io: f.io, rama: RT, head: H, arbolHead: AH, lanzar: f.lanzar }); } catch (x) { err = String(x?.message ?? x); }
+    ok(/no existe/.test(err) && !f.lanzadas.length, "instantánea: sin la rama remota no se crea ninguna ni se lanza nada");
+    // El cerrojo, en una carpeta temporal.
+    const dc = mkdtempSync(join(tmpdir(), "subir-cerrojo-")), rc = join(dc, "c.lock");
+    try {
+      const s1 = await tomarCerrojo({ ruta: rc, decir: () => {} });
+      let t = 0, ocupado = "";
+      try { await tomarCerrojo({ ruta: rc, topeMs: 10, pausaMs: 1, ahora: () => (t += 20), dormir: async () => {}, decir: () => {} }); } catch (x) { ocupado = String(x?.message ?? x); }
+      s1();
+      const s2 = await tomarCerrojo({ ruta: rc, decir: () => {} }); s2();
+      writeFileSync(rc, JSON.stringify({ pid: 999999999, desde: Date.now() }));
+      const s3 = await tomarCerrojo({ ruta: rc, vivo: () => false, decir: () => {} }); s3();
+      ok(/otro encargo/.test(ocupado) && !existsSync(rc), "cerrojo: uno a la vez entre los worktrees (el segundo espera y, pasado el tope, no lanza nada); el de un proceso muerto se quita");
+    } finally { rmSync(dc, { recursive: true, force: true }); }
+  }
   console.log(`\n${bien}/${total} casos de subir`);
   return bien === total;
 }
@@ -3419,7 +3687,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
     if (flag("--casos")) codigo = (await casos()) ? 0 : 1;
     else if (flag("--plan")) {
       const base = opt("--base") ?? "origin/main", cabeza = opt("--cabeza") ?? "HEAD";
-      let rama = "<rama>"; try { rama = ramaActual(); } catch { /* en main o sin rama: la orden lleva <rama> */ }
+      let rama = "<rama>"; try { rama = ramaDeTrabajo().remota; } catch { /* en main o sin rama remota: la orden lleva <rama> */ }
       const p = await planear({ base, cabeza, mas, sinViaRapida: flag("--sin-via-rapida") });
       imprimirPlan({ base, rama, p });
       codigo = p.d.errores.length ? 1 : 0;

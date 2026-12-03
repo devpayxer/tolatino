@@ -160,7 +160,16 @@ const casos = [
   [S, '  const arr = difDeArreglo(difAHead);\n  if (!arr.ok) return arr;\n  const corridas', '  const arr = difDeArreglo(difAHead);\n  if (false) return arr;\n  const corridas', 'repaso: .github/ cambiado entre A y HEAD → no hay repaso'],
   [S, 'if (p.ex.corrida !== "dirigida" || !candidatas.length) return', 'if (!candidatas.length) return', 'la evidencia encadenada solo en el camino de la dirigida'],
   [S, '    evidencia: (p) => buscarEvidencia({ p, rama, repo, arbolHead, io: ioReal(repo, rama) }),', '    evidencia: (p) => buscarEvidencia({ p, rama, repo, arbolHead, io: { ...ioReal(repo, rama), esAncestro: () => true } }),', 'la evidencia encadenada solo en el camino de la dirigida (nunca con .github/ ni en la vía rápida), desde buscarEvidencia con ioReal'],
-  [S, '    esAncestro: (sha) => gitOk("merge-base", "--is-ancestor", sha, "HEAD"),', '    esAncestro: (sha) => true,', 'ioReal pregunta de verdad'],
+  [S, '    esAncestro: (sha) => gitOk("merge-base", "--is-ancestor", anclaReal(sha), "HEAD"),', '    esAncestro: (sha) => true,', 'ioReal pregunta de verdad'],
+  // 3 dic (punto 3) · Varios encargos a la vez: la instantánea en la rama remota de trabajo, su vuelta, el ancla y el único empuje fuera de planDeEmpuje.
+  [S, '    esAncestro: (sha) => gitOk("merge-base", "--is-ancestor", anclaReal(sha), "HEAD"),', '    esAncestro: (sha) => gitOk("merge-base", "--is-ancestor", sha, "HEAD"),', 'ioReal pregunta de verdad'],
+  [S, '  if (!SHA40.test(sha ?? "") || RAMA_PROHIBIDA(rama) || !NOMBRE_RAMA.test(rama ?? "")) return null;\n  return ["push", "origin", `${sha}:refs/heads/${rama}`];', '  return ["push", "origin", `${sha}:refs/heads/${rama}`];', 'empujeDeInstantanea: solo un commit'],
+  [S, '  return ["push", "origin", `${sha}:refs/heads/${rama}`];', '  return ["push", "--force", "origin", `${sha}:refs/heads/${rama}`];', 'nunca fuerza ni borra ramas'],
+  [S, '    try { return await lanzar(c); }\n    finally {', '    try { return await lanzar(c); }\n    finally { if (base) return;', 'los casos de subir.mjs no pasan'],
+  [S, '      if (leerInstantanea(await io.mensaje(tip))) {', '      if (false) {', 'los casos de subir.mjs no pasan'],
+  [S, '    return SHA40.test(t ?? "") && t === i.arbol && arbolDe(i.origen) === t ? i.origen : sha;', '    return i.origen;', 'los casos de subir.mjs no pasan'],
+  [S, '  if (sueltas?.length) out.push(', '  if (false) out.push(', 'los casos de subir.mjs no pasan'],
+  [S, '    if (propia && remotaEsAncestro) pasos.push(', '    if (true) pasos.push(', 'los casos de subir.mjs no pasan'],
   // 24 nov (revisión de bfa43c3) · Lo que el guardián no veía: cada defecto, cazado con su mensaje.
   [S, '    if (!hallada && !cadena) for (const m of motivosCadena.slice(0, 4)) io.decir(`  cadena ${m}`);\n', '', '--subir enseña aparte los motivos de la cadena'],
   [S, '    if (!a.rojas.length) return no("R1 no tiene ninguna prueba roja con nombre");', '', 'cadena: R1 roja solo por la tubería'],
