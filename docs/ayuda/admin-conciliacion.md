@@ -2,7 +2,7 @@
 
 _Pantallas: `/admin/planes?tab=ing` (CONCILIACIÓN DIARIA y ALERTAS DEL DINERO), el Inicio del Super Admin («EL DINERO NO CUADRA») y Sistema ›
 Configuración › Dinero. Permiso: ver con «Planes y suscripciones»; actuar (me hago cargo, resuelta, reabrir, conciliar otra vez, resolver a mano,
-preguntar a Stripe ahora, elegir cuál vale) con «Transacciones: aprobar». Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
+preguntar a Stripe ahora, elegir cuál vale, devolver otra vez, devuelta por fuera) con «Transacciones: aprobar». Versión: 2 dic 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
 - **La conciliación diaria** (el guardián del dinero): cada mañana, a la hora de Configuración › Dinero (6 AM del Este de fábrica), el sistema cuadra el
@@ -208,6 +208,28 @@ antes del 21 nov no tiene el dato: su alerta dice mirarla en Stripe y resolverla
 | El cobro tiene una disputa con el banco | No se ofrece hasta que la disputa se gane. |
 | Marcar a mano una fallida que ya se devolvió otra vez | No deja: «Ya no está pendiente: se devolvió otra vez desde su alerta o Stripe la cerró.» |
 | Los boletos son tuyos (los pagó tu cuenta o una que To'Latino juntó con la tuya, o el pedido es tuyo) | No se devuelve nada: «Ese dinero es para tu cuenta, o para una que se juntó con la tuya: la devolución la hace otra persona del equipo.» |
+
+### El martes espera una devolución de boletos fallida, y «Devuelta por fuera» (desde el 2 dic)
+- **El pago del martes espera:** mientras una fecha tenga una devolución de boletos que Stripe dio por fallida y nadie resolvió, su liquidación no se le
+  paga al organizador: queda **RETENIDA** con el motivo «Una devolución de boletos falló y no se ha resuelto» (el organizador ve «La devolución de un
+  comprador no se completó y la estamos resolviendo», sin culpa). Antes se pagaba el neto entero aunque la fecha se hubiera cancelado. Sale sola en
+  cuanto la devolución queda resuelta: **Devolver otra vez** (y sale) o **Devuelta por fuera**. La base tampoco deja pagarla mientras tanto.
+- **Devuelta por fuera · $X** (en la misma alerta): cuando ya le pagaste a la persona por otro medio (cheque, transferencia). No manda nada a Stripe; la
+  devolución sigue «fallida» en Stripe pero queda anotada con la fecha, tu nombre y tu nota (en la auditoría; no se borra ni cambia). Cuenta para el
+  organizador como devuelta (también la comisión que To'Latino le cede): si su martes ya se pagó con ese dinero, queda debiéndolo y
+  se le revierte (una sola vez). La alerta queda resuelta. Permiso: el mismo de Devolver.
+
+| Caso | Qué pasa |
+|---|---|
+| Ya se devolvió otra vez desde la alerta (y esa también falló) | «Devuelta por fuera» sale en la alerta de la última devolución, no en la de antes. |
+| Se marcó devuelta por fuera | Ya no se puede devolver otra vez (ni desde la alerta ni de ninguna otra forma). |
+| Dos personas la marcan a la vez | Una sola marca; la otra ve «Ya no está fallida o ya se marcó». |
+| Los boletos o el negocio son tuyos | No sale; el servidor lo rechaza: lo marca otra persona del equipo. |
+| La persona ve su pedido | Ya no le sale como «fallida». |
+| Quieres marcarla «Resuelta» sin más | No sale ese botón mientras siga sin resolver, y el servidor lo rechaza: «Esta alerta se cierra con «Devolver otra vez» o «Devuelta por fuera»: si solo se marca resuelta, el pago del organizador sigue retenido.» «Me hago cargo» sí. |
+| El banco ya le devolvió el dinero a la persona (perdimos o aceptamos una disputa sobre ese cobro) | Queda resuelta sola, sin marcarla por fuera: la alerta se cierra diciendo que lo devolvió el banco, queda en la auditoría (To'Latino) y el pago del organizador deja de esperarla. Ya no se devuelve otra vez ni se marca por fuera. Cuenta lo que suman las disputas perdidas o aceptadas de ese cobro: se resuelven las fallidas de la más vieja a la más nueva mientras alcance (dos fallidas de $20 y una disputa de $20: solo una). Da igual el orden (la disputa antes o después de que falle). Una disputa cerrada ya no cambia de estado. |
+| Hay una disputa abierta con el banco sobre ese cobro | «Devuelta por fuera» no sale y la alerta dice por qué; el servidor también lo rechaza: «El cobro tiene una disputa abierta con el banco: si se pierde, el banco ya le devuelve a la persona. Espera a que se cierre.» Si se pierde, queda resuelta sola; si se gana, vuelve a salir. (Desde el 3 dic.) |
+| Lleva muchos días sin resolver | La alerta dice desde hace cuántos días retiene el pago del organizador; pasados los días de Configuración › Eventos («Avisar de un pago retenido por una devolución desde», 14 de fábrica) sale en rojo y en el Inicio del Super Admin. No sale sola: alguien tiene que resolverla. |
 
 ## Los eventos del webhook
 El libro se pone al día con lo que Stripe avisa por el webhook (firmado). Al conectar Stripe de verdad, el endpoint debe suscribirse a **todos** estos
@@ -446,6 +468,28 @@ has no tag: its alert says to check it in Stripe and resolve it manually.
 | The charge has a bank dispute | Not offered until the dispute is won. |
 | Marking as manual a failed refund that was already refunded again | Not allowed: it is no longer pending. |
 | The tickets are yours (paid by your account or one To'Latino merged into yours, or the order is yours) | Nothing is refunded: «That money goes to your account, or one merged with yours: another team member makes the refund.» |
+
+### Tuesday waits for a failed ticket refund, and «Refunded outside» (since 2 Dec)
+- **Tuesday's payout waits:** while a date has a ticket refund that Stripe marked as failed and nobody resolved, its payout isn't paid to the organizer: it
+  is left **HELD** with the reason «A ticket refund failed and isn’t resolved» (the organizer sees «A buyer's refund didn't go through and we're sorting it
+  out», with no blame). Before, the whole net was paid even if the date had been canceled. It releases on its own once the refund is resolved: **Refund
+  again** (and it goes out) or **Refunded outside**. The database doesn't let it be paid in the meantime either.
+- **Refunded outside · $X** (on the same alert): when you already paid the person another way (check, transfer). Nothing is sent to Stripe; the refund stays
+  «failed» in Stripe but is recorded with the date, your name and your note (in the audit log; never deleted or changed). It counts as refunded for the
+  organizer (including the commission To'Latino waives): if their Tuesday was already paid with that money, they owe it and
+  it's reversed (once). The alert is resolved. Permission: the same as Refund.
+
+| Case | What happens |
+|---|---|
+| It was already refunded again from the alert (and that one failed too) | «Refunded outside» shows on the latest refund's alert, not the earlier one. |
+| It was marked refunded outside | It can no longer be refunded again (not from the alert or any other way). |
+| Two people mark it at once | One mark; the other sees «It’s no longer failed or was already marked». |
+| The tickets or the business are yours | Not shown; the server rejects it: another team member marks it. |
+| The person views their order | It no longer shows as «failed». |
+| You want to just mark it «Resolved» | That button doesn't show while it's unresolved, and the server rejects it: «This alert closes with “Refund again” or “Refunded outside”: if it’s only marked resolved, the organizer’s payout stays held.» «I’ll take it» does work. |
+| The bank already returned the money to the person (we lost or accepted a dispute on that charge) | It's resolved on its own, without marking it outside: the alert closes saying the bank returned it, it's in the audit log (To'Latino) and the organizer's payout stops waiting for it. It can't be refunded again or marked outside afterwards. What counts is the total of the lost or accepted disputes on that charge: failed refunds are resolved oldest first while it covers them (two failed $20 refunds and a $20 dispute: only one). The order doesn't matter (the dispute before or after the refund fails). A closed dispute no longer changes status. |
+| There's an open dispute with the bank on that charge | «Refunded outside» doesn't show and the alert says why; the server rejects it too: «The charge has an open dispute with the bank: if it’s lost, the bank already refunds the person. Wait until it closes.» If it's lost, it's resolved on its own; if it's won, it shows again. (Since 3 Dec.) |
+| It has gone unresolved for many days | The alert says how many days it has been holding the organizer's payout; after the days in Settings › Events («Flag a payout held by a refund after», 14 by default) it turns red and shows on the Super Admin Home. It doesn't release on its own: someone has to resolve it. |
 
 ### Webhook events
 The ledger catches up with what Stripe reports through the (signed) webhook. When Stripe is connected for real, the endpoint must subscribe to **all**

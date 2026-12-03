@@ -35,6 +35,8 @@ const MOTIVO_HOLD: Record<string, Bi> = {
   nuevo: { es: "Es tu primer evento grande: To'Latino lo revisa antes de pagar.", en: "It is your first large event: To'Latino reviews it before paying." },
   cuenta: { es: "Tu cuenta de cobro no recibe pagos ahora (revísala en Cobros).", en: "Your payout account cannot receive payouts right now (check Payouts)." },
   admin: { es: "To'Latino lo retuvo para revisarlo.", en: "To'Latino held it to review it." },
+  // 2 dic (0266) · Una devolución de boletos de esta fecha no llegó a la persona y el equipo la está resolviendo: sale sola cuando quede resuelta.
+  devolucion: { es: "La devolución de un comprador no se completó y la estamos resolviendo: tu pago sale en cuanto quede resuelta.", en: "A buyer's refund didn't go through and we're sorting it out: your payout goes out as soon as it's resolved." },
 };
 
 /* 1) Cada fecha terminada con cobros de boletos tiene su liquidación (una por fecha; una fecha cancelada, solo con su cancelación hecha). */
@@ -60,38 +62,61 @@ export async function liquidar(): Promise<{ pagadas: number; retenidas: number }
   // así, las de detrás no se pagaban nunca). La misma regla que el cuerpo, en el where; lo más atrasado primero.
   const B = new (await import("./barrido-uno")).Fallos("evtLiquidar");
   await B.uno("crear", () => crearLiquidaciones());
-  const L = (await db().query<{ id: string; st: string; hk: string | null; eid: string; biz: string; city: string; acc: boolean; nuevo: boolean; abiertas: number; pend: number; held: number; vivos: number }>(
+  // 2 dic (0266) · «fall»: devoluciones de boletos de la fecha que Stripe dio por fallidas y nadie resolvió (evt_liq_fallidas): el martes espera, retenido
+  // con su motivo ('devolucion'), y sale solo al resolverse (devolver otra vez o devuelta por fuera). La base tampoco deja pasar a 'paying' con alguna.
+  // Guardián martesMiraFallidas.
+  const L = (await db().query<{ id: string; st: string; hk: string | null; eid: string; biz: string; city: string; acc: boolean; nuevo: boolean; abiertas: number; fall: number; pend: number; held: number; vivos: number }>(
     `select * from (
        select s.id::text, s.id as n, s.pay_on, s.status as st, s.hold_kind as hk, s.event_id::text as eid, s.business_id as biz, s.city_id as city,
               exists (select 1 from stripe_accounts a where a.business_id = s.business_id and a.stripe_account_id is not null and a.payouts_enabled and not a.payouts_paused) as acc,
-              coalesce(evt_liq_retener_nuevo(s.event_id, s.business_id), false) as nuevo, coalesce(k.abiertas, 0) as abiertas, coalesce(k.pendientes, 0) as pend,
+              coalesce(evt_liq_retener_nuevo(s.event_id, s.business_id), false) as nuevo, coalesce(k.abiertas, 0) as abiertas, evt_liq_fallidas(s.event_date_id) as fall, coalesce(k.pendientes, 0) as pend,
               coalesce(k.retenidos, 0) as held, coalesce(k.vivos_cx, 0) as vivos
          from event_settlements s join cities ci on ci.id = s.city_id cross join lateral evt_liq_calc(s.event_date_id) k
-        where (s.status = 'pending' or (s.status = 'held' and s.hold_kind in ('disputa', 'cuenta'))) and s.pay_on <= (now() at time zone ci.timezone)::date) x
-      where case when x.nuevo then 'nuevo' when x.abiertas > 0 then 'disputa' when not x.acc then 'cuenta' end is not null
-              and (x.st <> 'held' or x.hk is distinct from case when x.nuevo then 'nuevo' when x.abiertas > 0 then 'disputa' when not x.acc then 'cuenta' end)
-         or (not x.nuevo and x.abiertas = 0 and x.acc and x.pend = 0 and x.held = 0 and x.vivos = 0)
+        where (s.status = 'pending' or (s.status = 'held' and s.hold_kind in ('disputa', 'cuenta', 'devolucion'))) and s.pay_on <= (now() at time zone ci.timezone)::date) x
+      where case when x.nuevo then 'nuevo' when x.abiertas > 0 then 'disputa' when x.fall > 0 then 'devolucion' when not x.acc then 'cuenta' end is not null
+              and (x.st <> 'held' or x.hk is distinct from case when x.nuevo then 'nuevo' when x.abiertas > 0 then 'disputa' when x.fall > 0 then 'devolucion' when not x.acc then 'cuenta' end)
+         or (not x.nuevo and x.abiertas = 0 and x.fall = 0 and x.acc and x.pend = 0 and x.held = 0 and x.vivos = 0)
       order by x.pay_on, x.n limit 100`)).rows;
   let pagadas = 0, retenidas = 0;
   await B.cada(L, (s) => `liquidacion ${s.id}`, async (s) => {
     // El organizador nuevo: lo suelta una persona (Finanzas) desde Colas; las demás retenciones salen solas.
-    const hold = s.nuevo ? "nuevo" : s.abiertas > 0 ? "disputa" : !s.acc ? "cuenta" : null;
+    const hold = s.nuevo ? "nuevo" : s.abiertas > 0 ? "disputa" : s.fall > 0 ? "devolucion" : !s.acc ? "cuenta" : null;
     if (hold) {
       if (s.st !== "held" || s.hk !== hold) { await retenerAuto(s.id, hold); retenidas++; }
       return;
     }
     if (s.pend > 0 || s.held > 0 || s.vivos > 0) return; // devoluciones o cobros a medias: espera a que terminen (el barrido los acaba)
-    const ok = await tx(async (c) => {
-      if (s.st === "held") await c.query(`update event_settlements set status = 'pending', hold_kind = null, hold_note = null where id = $1::bigint and status = 'held'`, [s.id]);
-      const u = await c.query(`update event_settlements set status = 'paying' where id = $1::bigint and status = 'pending'`, [s.id]);
-      return !!u.rowCount;
-    });
+    // (Revisión de Fable de 4481db6, 4) La carrera: una devolución de la fecha falla entre la selección y el paso a 'paying'; la base lo frena
+    // (event_settlements_fallidas, dentro de esta transacción, que se deshace entera). No es un fallo de la tarea: se retiene con su motivo.
+    let ok = false;
+    try {
+      ok = await tx(async (c) => {
+        if (s.st === "held") await c.query(`update event_settlements set status = 'pending', hold_kind = null, hold_note = null where id = $1::bigint and status = 'held'`, [s.id]);
+        const u = await c.query(`update event_settlements set status = 'paying' where id = $1::bigint and status = 'pending'`, [s.id]);
+        return !!u.rowCount;
+      });
+    } catch (e) {
+      if (!/evt_liq_fallida:/.test(String((e as Error)?.message ?? ""))) throw e;
+      await retenerAuto(s.id, "devolucion"); retenidas++;
+      return;
+    }
     if (ok && (await pagarUna(s.id))) pagadas++;
   });
   B.fin();
   return { pagadas, retenidas };
 }
-async function retenerAuto(id: string, hold: "nuevo" | "disputa" | "cuenta") {
+/* (Revisión de Fable de 4481db6, 3) Las fechas cuyo martes lleva más de evt_devolucion_alerta_dias (Configuración › Eventos) retenido por una devolución
+   de boletos fallida sin resolver: el Inicio del Super Admin lo dice (y la alerta de cada devolución, con sus días). Sin salida automática: decisión del
+   fundador (REVISION). */
+// (Revisión de Fable de 35dc2bf) Solo las de las ciudades de quien mira (sin ciudades: todas, como el resto del Super Admin).
+export async function retenidasPorDevolucion(s: Pick<Staff, "cities">): Promise<{ n: number; dias: number }> {
+  const x = (await db().query<{ n: number; dias: number }>(
+    `select count(*)::int as n, ${cfgSql("evt_devolucion_alerta_dias")}::int as dias from event_settlements s
+      where s.status = 'held' and s.hold_kind = 'devolucion' and s.held_at <= now() - make_interval(days => ${cfgSql("evt_devolucion_alerta_dias")})
+        and (cardinality($1::text[]) = 0 or s.city_id = any($1::text[]))`, [s.cities])).rows[0];
+  return { n: Number(x?.n ?? 0), dias: Number(x?.dias ?? 14) };
+}
+async function retenerAuto(id: string, hold: "nuevo" | "disputa" | "cuenta" | "devolucion") {
   const s = await tx(async (c) => {
     const x = (await c.query<{ biz: string; city: string; t: Bi; dia: string; h0: number; eid: string }>(
       `update event_settlements s set status = 'held', hold_kind = $2, hold_note = null, held_at = now(), held_by = null from event_dates d, events e, cities ci
@@ -401,6 +426,9 @@ export async function soltarLiquidacion(s: Staff, id: string, motivo: string): P
     if (await esSuNegocio(c, s.id, x.biz)) return E2("Esta liquidación es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): la decide otra persona del equipo.", "This payout is for a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.");
     if (x.st !== "held") return "No está retenida.";
     if (x.hk === "disputa" || x.hk === "cuenta") return "Esta retención sale sola cuando se cierre la disputa o la cuenta reciba pagos.";
+    // (Revisión de Fable de 4481db6, 2) La de una devolución fallida no se suelta a mano (diría «soltada» y el martes la volvería a retener; la base no la
+    // deja pagar): sale sola al resolver la devolución desde su alerta. Guardián martesMiraFallidas.
+    if (x.hk === "devolucion") return E2("Esta retención sale sola al resolver la devolución (Devolver otra vez o Devuelta por fuera, en Planes › Ingresos › Alertas).", "This hold releases on its own when the refund is resolved (Refund again or Refunded outside, in Plans › Revenue › Alerts).");
     await c.query(`update event_settlements set status = 'pending', hold_kind = null, hold_note = null, released_at = now(), released_by = $2, release_note = $3 where id = $1::bigint`, [id, s.id, m]);
     // El primer evento grande ya lo miró Confianza: sus siguientes eventos no se retienen por eso.
     if (x.hk === "nuevo") await c.query(`insert into event_organizers (business_id, city_id, payout_cleared_at, payout_cleared_by, payout_cleared_note) values ($1, $2, now(), $3, $4)

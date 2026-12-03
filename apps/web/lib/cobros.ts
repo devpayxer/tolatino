@@ -818,6 +818,9 @@ export async function ejecutarDevolucionPago(id: string, o: { barrido?: boolean;
    «fallida» cuando lo dijo la consulta (alerta refund_failed, con la auditoría del cierre). nunca: la consulta dijo que nunca llegó y el cobro cambió. */
 export async function fallarDevolucionPago(r: { id: string; amt: number; idem: string; biz: string | null; city: string | null }, codigo: string, alerta: "stuck" | "fallida" | null, nunca = false): Promise<boolean> {
   const f = await tx(async (c) => {
+    // (Revisión de Fable de d46aac2, M3) El cobro PRIMERO: al pasar a 'failed', la base (refunds_fallida_al_banco, 0266) pide el cobro; el cierre de una
+    // disputa lo toma antes que las devoluciones. Con este orden no hay bloqueo mutuo. Guardián martesMiraFallidas.
+    await c.query(`select 1 from payments p where p.id = (select r.payment_id from refunds r where r.id = $1::bigint) for update`, [r.id]);
     // 'failed' libera el saldo (el tope cuenta solo lo pendiente y lo hecho) y su llave (la fila guarda la original con «~fallida-<id>»): el
     // mismo toque otra vez es otro intento, como antes, sin una fila que diga «hecha».
     const u = (await c.query<{ op: string; otra: string | null; raiz: string | null }>(
@@ -866,7 +869,7 @@ export async function fallarDevolucionPago(r: { id: string; amt: number; idem: s
 export async function devolucionesDe(opId: string): Promise<{ camino: number; fallida: number }> {
   return (await db().query<{ camino: number; fallida: number }>(
     `select coalesce(sum(r.amount_cents) filter (where r.status = 'pending'), 0)::int as camino,
-            coalesce(sum(r.amount_cents) filter (where r.status = 'failed' and r.manual_at is null and not exists (select 1 from refunds y where y.retry_of = r.id)), 0)::int as fallida
+            coalesce(sum(r.amount_cents) filter (where r.status = 'failed' and r.manual_at is null and r.outside_at is null and r.chargeback_at is null and not exists (select 1 from refunds y where y.retry_of = r.id)), 0)::int as fallida
        from refunds r join payments p on p.id = r.payment_id where p.operation_id = $1::bigint`, [opId])).rows[0] ?? { camino: 0, fallida: 0 };
 }
 
@@ -882,10 +885,17 @@ export async function devueltoDelLibro(c: Q, pid: string): Promise<{ st: string;
 
 /* El «sí» de la pasarela, en su transacción y una sola vez (lo devuelto, de devueltoDelLibro). Avisa a la persona solo quien la cierra.
    9t2 · En la MISMA transacción se cierra lo que esa devolución deja hecho en su caso (cerrarDelCaso, por su llave), la cierre quien la cierre:
-   quien la pidió o el barrido. Lo del caso va ANTES del cobro (el mismo orden de candados que al anotar: el caso y después el cobro). */
+   quien la pidió o el barrido. Lo del caso se cierra con el caso ya tomado (bloquearCaso, antes del cobro: el orden de quien la anota con caso). */
 /* 9t7 · porConsulta: la cerró lo que dijo la consulta a la pasarela (pasada la llave): su auditoría de sistema en la misma transacción. */
 export async function cerrarDevolucionPago(id: string, stripeId: string | null, alCerrar?: AlCerrar, porConsulta = false): Promise<ResDevolucion> {
   const h = await tx(async (c) => {
+    // (Revisión de Fable de c6b39c6, b) El caso, el cobro y DESPUÉS la devolución: el orden de quien la anota con caso (Soporte `tk-` y la respuesta del
+    // negocio en Ayuda con la cita `ayb-h`: el caso y después el cobro; `ayc-` y `sop-q` anotan sin tomar la solicitud) y el de quien la da por fallida
+    // (fallarDevolucionPago, refunds_al_banco: el cobro y después la devolución). Antes tomaba la devolución primero y el cobro al final: contra
+    // fallarDevolucionPago sobre la misma devolución, bloqueo mutuo. Guardián martesMiraFallidas.
+    const k = (await c.query<{ idem: string }>(`select idem_key as idem from refunds where id = $1::bigint`, [id])).rows[0];
+    if (k) await bloquearCaso(c, k.idem);
+    await c.query(`select 1 from payments p where p.id = (select r.payment_id from refunds r where r.id = $1::bigint) for update`, [id]);
     const u = (await c.query<{ pid: string; amt: number; idem: string; city: string | null; otra: string | null }>(
       `update refunds set status = 'done', stripe_refund_id = coalesce(stripe_refund_id, $2), done_at = now(), last_error = null
         where id = $1::bigint and status = 'pending' and manual_at is null returning payment_id::text as pid, amount_cents as amt, idem_key as idem, (select y.city_id from payments y where y.id = payment_id) as city, retry_of::text as otra`, [id, stripeId])).rows[0];
@@ -918,6 +928,17 @@ export async function cerrarDevolucionPago(id: string, stripeId: string | null, 
      (y la respuesta del equipo: la pone quien la pidió con alCerrar o, si la cerró el barrido, la que quedó guardada al ir en camino), y su auditoría.
    - Ayuda de la cita (`ayb-h<solicitud>-p<cobro>`, el negocio devuelve; `ayc-<solicitud>-p<cobro>`, la persona acepta lo que el negocio propuso):
      help_requests.refunded_cents suma lo que de verdad salió. Nadie más lo suma. Devuelve el número del caso de Soporte (para avisar después). */
+/* (Revisión de Fable de c6b39c6, b; y de ce1ad99, 1) El candado del caso de una devolución, por su llave, ANTES del cobro: el caso de Soporte (`tk-…`) o la
+   solicitud de Ayuda con la cita (`ayb-h…`, `ayc-…`, y la de la cola `sop-q<cola>`), lo que su cierre o su fallo tocan después. Quien anota `tk-` y
+   `ayb-h` toma el caso antes del cobro (este es su orden); `ayc-` y `sop-q` anotan sin tomar la solicitud (y la tocan sin el cobro), así que tomarla aquí
+   primero no invierte nada. Sin caso, nada. */
+async function bloquearCaso(c: PoolClient, idem: string): Promise<void> {
+  const ay = /^(?:ayb-h|ayc-)(\d{1,18})-p\d{1,18}$/.exec(idem);
+  if (ay) { await c.query(`select 1 from help_requests where id = $1::bigint for update`, [ay[1]]); return; }
+  const sq = /^sop-q(\d{1,18})$/.exec(idem);
+  if (sq) { await c.query(`select 1 from help_requests h where h.id = (select q.subject_id::bigint from queue_items q where q.id = $1::bigint and q.subject_kind = 'help_request') for update`, [sq[1]]); return; }
+  if (/^tk-[0-9a-f-]{36}$/.test(idem)) await c.query(`select 1 from support_cases c join support_refunds r on r.case_id = c.id where r.idem_key = $1 for update of c`, [idem]);
+}
 async function cerrarDelCaso(c: PoolClient, r: { idem: string; amt: number }, conRespuesta: boolean): Promise<string | null> {
   const ay = /^(?:ayb-h|ayc-)(\d{1,18})-p\d{1,18}$/.exec(r.idem);
   if (ay) { await c.query(`update help_requests set refunded_cents = refunded_cents + $2, updated_at = now() where id = $1::bigint`, [ay[1], r.amt]); return null; }
@@ -1033,6 +1054,13 @@ export const HORAS_LLAVE_STRIPE = HORAS_LLAVE;
 export async function devolucionFallidaEnStripe(stripeRefundId: string, motivo: string, monto: number): Promise<"anotada" | "fuera" | "ya"> {
   const why = String(motivo || "failed").slice(0, 60);
   const h = await tx(async (c) => {
+    // (Revisión de Fable de ce1ad99, 1) El caso PRIMERO (lo de abajo toca help_requests y support_cases), como cerrarDevolucionPago: por la llave de la
+    // devolución (la de los boletos si es de otra vez), la misma que lee el update.
+    const k = (await c.query<{ idem: string }>(`select split_part(coalesce((select x.idem_key from refunds x where x.id = r.lines_of), r.idem_key), '~fallida-', 1) as idem
+                                                  from refunds r where r.status = 'done' and r.stripe_refund_id = $1`, [stripeRefundId])).rows[0];
+    if (k) await bloquearCaso(c, k.idem);
+    // (Revisión de Fable de d46aac2, M3) Después el cobro (como fallarDevolucionPago): ver allí.
+    await c.query(`select 1 from payments p where p.id = (select r.payment_id from refunds r where r.status = 'done' and r.stripe_refund_id = $1) for update`, [stripeRefundId]);
     const r = (await c.query<{ id: string; amt: number; pid: string; idem: string; biz: string | null; city: string | null; otra: string | null; lineas: string }>(
       `update refunds r set status = 'failed', last_error = left($2, 120), idem_key = left(r.idem_key, 180) || '~fallida-' || r.id::text
          from payments p where r.stripe_refund_id = $1 and r.status = 'done' and p.id = r.payment_id

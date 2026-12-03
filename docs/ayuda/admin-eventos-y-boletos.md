@@ -4,7 +4,7 @@ _Pantallas: **Super Admin › Eventos y boletos** (`/admin/eventos`: pestañas E
 revisar** (`/admin/colas?cola=evt`) y **Negocios 360° › Contenido › Eventos**. Ver: todos los roles con Eventos; **decidir y verificar**: Admin y
 Ciudad (evt:aprobar); **ocultar y bloquear**: Admin (evt:retirar). Pestaña **Buscar boleto** y la ficha del boleto
 (`/admin/eventos/boleto/{código}`); Reenviar y Reemitir: Admin y Ciudad (evt:editar); Anular: Admin (evt:retirar). «Modo puerta»: ver
-`admin-puerta-auditoria`. Wallet: la ficha del boleto › **WALLET** y **Sistema › Integraciones › Wallet** (`/admin/sistema/integraciones?tab=wallet`). Versión: 30 nov 2026. Audiencia: equipo. Tema: equipo._
+`admin-puerta-auditoria`. Wallet: la ficha del boleto › **WALLET** y **Sistema › Integraciones › Wallet** (`/admin/sistema/integraciones?tab=wallet`). Versión: 2 dic 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
 - **Series y varios días:** la lista dice «Cada jueves · N por delante» o «3 días»; la ficha muestra **FECHAS** (cada fecha con lo vendido, movida, saltada, cancelada o con artista solo esa fecha) o **DÍAS** (con boleto o pase y el aforo de cada día). El cambio de la regla de una serie de un organizador sin verificar llega a la cola como «LO QUE CAMBIA · Se repite».
@@ -63,8 +63,9 @@ Ciudad (evt:aprobar); **ocultar y bloquear**: Admin (evt:retirar). Pestaña **Bu
   mesa y extras; la comisión no se cobra; el costo de la tarjeta lo pone To'Latino); avisa a cada persona por SMS. Con motivo; queda en la auditoría.
 - **Liquidaciones** (pestaña de Eventos y boletos; Transacciones · ver): lo que se le paga a cada organizador por fecha: POR PAGAR · RETENIDAS ·
   PAGADO EN 30 DÍAS · POR DESCONTAR; filtros Pendientes · Retenidas · En camino · Pagadas · Ajustadas; **Retener** y **Soltar** con motivo
-  (Transacciones · aprobar); **Exportar CSV** (Transacciones · exportar, auditado). Una disputa abierta o una cuenta que no recibe pagos retiene
-  y suelta sola; el primer evento grande de un organizador nuevo y lo que retiene To'Latino lo suelta una persona.
+  (Transacciones · aprobar); **Exportar CSV** (Transacciones · exportar, auditado). Una disputa abierta, una cuenta que no recibe pagos o **una
+  devolución de boletos que Stripe dio por fallida y nadie resolvió** (desde el 2 dic: «Una devolución de boletos falló y no se ha resuelto») retiene
+  y suelta sola (la devolución, al devolverla otra vez o marcarla «Devuelta por fuera» en Planes › Ingresos › Alertas, o cuando el banco ya se la devolvió por una disputa; **Soltar** no la suelta: «Esta retención sale sola al resolver la devolución»; si lleva más de 14 días —Configuración › Eventos— sale en el Inicio); el primer evento grande de un organizador nuevo y lo que retiene To'Latino lo suelta una persona.
 - **Colas**: **Organizadores que cancelan** (2 cancelaciones con boletos en 90 días, Configuración): cada cancelación con lo devuelto y el costo
   de la tarjeta; **Bloquear publicación** o **Revisado, sin cambios**. **Pagos de eventos retenidos** (primer evento sobre $2,000): **Soltar el
   pago** (el organizador queda revisado) o **Mantener retenido** con motivo.
@@ -218,7 +219,7 @@ adds payouts by status and cancellations.
   commission is not charged; To'Latino covers the card cost); each person is notified by SMS. With a reason; it goes in the audit log.
 - **Payouts** (tab of Events and tickets; Transactions · view): what is paid to each organizer by date: TO PAY · HELD · PAID IN 30 DAYS · TO DEDUCT; filters
   Pending · Held · On its way · Paid · Adjusted; **Hold** and **Release** with a reason (Transactions · approve); **Export CSV** (Transactions · export,
-  audited). An open dispute or an account that cannot receive payouts holds and releases on its own; the first big event of a new organizer and anything
+  audited). An open dispute, an account that cannot receive payouts, or **a ticket refund Stripe marked as failed that nobody resolved** (since 2 Dec: «A ticket refund failed and isn’t resolved») holds and releases on its own (the refund, once refunded again or marked «Refunded outside» in Plans › Revenue › Alerts, or when the bank already returned it through a dispute; **Release** doesn't release it: «This hold releases on its own when the refund is resolved»; after more than 14 days —Settings › Events— it shows on the Home); the first big event of a new organizer and anything
   To'Latino holds is released by a person.
 - **Queues**: **Organizers who cancel** (2 cancellations with tickets in 90 days, Configuration): each cancellation with what was refunded and the card cost;
   **Block publishing** or **Reviewed, no changes**. **Held event payouts** (first event over $2,000): **Release the payout** (the organizer is marked

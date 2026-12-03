@@ -2525,7 +2525,7 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       DENTRO de ayudantes que no son la función del barrido: `push/cola.resolver` (SMS de respaldo de lo resuelto), `crecimiento/campanas.enviarLote` (SMS
       por persona), `tiendas/tuberia.revisarTestflight` (por build; ya traga lo de Apple y aplaza) y `fotos-privadas.moverAPrivada` (variantes tras mover);
       `ciudades/aviso.lote` sí se convirtió (las personas ya reclamadas). (2) y (5) esperan al fundador; (3), (7), (8) como estaban.
-- [ ] **→ 9t** · **Dinero por clase: lo que queda después de 9t8 (21 nov):** lo que de verdad sigue abierto de las líneas de 9t3–9t7 (cerradas arriba).
+- [x] **→ 9t** · **Dinero por clase: lo que queda después de 9t8 (21 nov):** lo que de verdad sigue abierto de las líneas de 9t3–9t7 (cerradas arriba).
       **Se puede construir:** (a) **devolver otra vez unos boletos** desde su alerta `refund_failed` (9t3 (3)): `ticket_refund_lines` es única por boleto
       y Transacciones › Devolver no acepta órdenes `tickets`; camino: permitir `tickets` en `app/admin/acciones-tx.ts › devolverTx` (cobro `full`,
       `devolverPago`, sin líneas de boletos) o una acción en la alerta. (b) **La carrera de «Resolver a mano»** mientras el barrido la manda (9t7 (3)):
@@ -2542,6 +2542,72 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       (9t6 (3), REVISION 9t6 (3)); (h) el plazo del «nunca llegó» de una renovación de retención (9t6 (7)); (i) lo decidido en 9t8 sin preguntar (REVISION
       «Dinero, octava tanda»: una devolución de patrocinio fallida no se reintenta sola; no se le avisa al negocio cuando falla). (21 nov)
       **22 nov, hechos (a), (b), (c) y (d) (migración 0209); sigue abierta por (e)–(i):** (a) «Devolver otra vez» desde la alerta `refund_failed`: una sola por fallida (índice único, trigger `refunds_otra_vez` con candado sobre la fallida), mismo cobro y monto, nunca más de lo cobrado (`refunds_tope`), auditoría antes de Stripe; (b) `last_sent_at` y `dinero_envio_reciente`: no se marca a mano en los 10 minutos siguientes a un envío; (c) corridas en local sobre base nueva `din9t10` (44), `din9t10b` (18, nueva, de navegador), `din9t6b`, `din9t7b`, `din9t9`, `renta4f`, `pat002`, `pat003`; Semgrep sin hallazgos; (d) `sponsorship_refunds.failed_at` y la fila dice lo último de Stripe. Guardianes `manoTrasEnvioReciente` y `devolverOtraVezUnaVez` (`alreves9tdin0209`, 33). **Sin probar con datos:** «Devolver otra vez» con el pago del martes ya hecho al organizador (sale como deuda por `evt_liq_deuda`) y con un boleto transferido. **Decisiones tomadas sin preguntar (REVISION):** 10 minutos de espera; si la de otra vez falla, la de antes se reabre a nombre de quien la pidió; si el cobro ya no alcanza no se devuelve un monto parcial.
+      **2 dic, cerrada (migración 0266; revisión de Fable de d20d5a8; corrida contra una base nueva):** (a)–(d) siguen hechos (0209). Lo que había quedado
+      «sin probar con datos» destapó un hueco y se cerró con la opción segura (REVISION «El martes espera una devolución de boletos fallida»): (j) **el martes
+      del organizador espera** mientras una fecha tenga una devolución de boletos que Stripe dio por fallida y nadie resolvió (`evt_liq_fallidas`; trigger
+      `event_settlements_fallidas`: la base no deja pasar a 'paying'; `liquidar` la retiene con `hold_kind` 'devolucion', motivo ES/EN en el panel del
+      organizador —sin culpa— y en Super Admin › Liquidaciones, y la suelta sola). Caso: fecha cancelada, devolución total fallida antes del martes → antes se
+      pagaba el neto entero de un evento que no ocurrió. **«Devuelta por fuera»** en la alerta `refund_failed` (`refunds.outside_*`, trigger
+      `refunds_por_fuera`: una vez, solo la última de la cadena, nunca con «otra vez» en ningún sentido, con quién, nota y auditoría; nada se borra):
+      `evt_liq_calc` la cuenta como devuelta con su comisión cedida, así que el organizador la debe igual (deuda → `revertirDeudas`); la persona ya no la ve
+      «fallida» (`devolucionesDe`). `din9t10` 68/68 con la liquidación REAL: parte 6 (con la fallida sin resolver `liquidar` NO paga y la base tampoco;
+      devuelta otra vez, paga sin ese dinero; fallida después del martes: sin deuda ni reversión), parte 7 (boleto transferido con devolución PARCIAL: la
+      comisión cedida vuelve a contar una vez, 1800), parte 8 («Devuelta por fuera»: cuenta en el libro, una sola marca con dos personas a la vez, cierra la
+      alerta, suelta el martes; con el martes ya pagado entero, deuda 1700 y una sola reversión —`revs().length`—; en una cadena, solo la última).
+      Guardián nuevo `martesMiraFallidas` (la clase: un pago al organizador que no mira las devoluciones fallidas; nada más pasa a 'paying' ni transfiere
+      fuera de `liquidar`/`pagarUna`) con `alreves9tdin0266` (21 casos); `devolverOtraVezUnaVez` lee la `evt_liq_calc` de la 0266; `alreves9tdinero` apunta
+      su caso de `evt_liq_calc` a la definición vigente (`archivoUltimaFn`). Ayuda: `panel-eventos-cobros`, `admin-eventos-y-boletos`, `admin-conciliacion`.
+      **Revisión de Fable de 4481db6 (misma 0266, aún sin aplicar en `main`):** LA regla de «sin resolver» es una (`evt_liq_fallida_abierta`: el martes, la
+      alerta y la pantalla); «Resuelta» a secas ya no cierra una de boletos sin resolver (`notaAlerta` lo rechaza y Planes no lo ofrece; una marcada antes
+      conserva sus dos caminos); «Soltar» no suelta una retención 'devolucion' (sale sola); la carrera de `liquidar` (la base frena 'paying') se retiene y no
+      tumba la tarea `evtLiquidar`; una disputa perdida o aceptada por al menos lo que falló la resuelve el banco (`refunds.chargeback_*`, trigger
+      `disputes_devuelve_fallidas`, AuditEntry de sistema, nunca cambia; sin marca falsa de «por fuera»; la alerta se cierra sola diciéndolo); una retención
+      'devolucion' de más de `evt_devolucion_alerta_dias` (Configuración › Eventos, 14) sale en el Inicio del Super Admin y en rojo en su alerta.
+      `din9t10` 83/83 sobre base nueva (parte 9; con cada arreglo quitado, su comprobación cae); guardián `martesMiraFallidas` ampliado; al revés: alreves9tdin0266 36/36, alreves9tdin0209 33/33, alreves9tdinero 161/161, alreves9t9 61/61, alrevesEquipoNegocio 355/355.
+      Lo que no se decide aquí (a quién pagar si la persona no aparece; retener solo lo de la fallida) va a las decisiones de abajo, (k) y (l).
+      **Revisión de Fable de 35dc2bf (misma 0266):** lo del banco va por SUMA (`refunds_al_banco`: de la más vieja a la más nueva mientras lo ya resuelto
+      por el banco en ese cobro + la fila no pase de sus disputas perdidas o aceptadas; con el candado del cobro) y en los dos órdenes (también al pasar la
+      devolución a 'failed': trigger `refunds_fallida_al_banco`); una disputa cerrada no cambia de estado en la base (`disputes_terminal`); el Inicio cuenta
+      solo las ciudades de quien mira. `din9t10` 88/88 sobre base nueva (parte 9 (f) disputa → fallida, (g) 5000 con dos de 2000 y una disputa de 2000 → una);
+      al revés: alreves9tdin0266 43/43, alreves9tdin0209 33/33, alreves9tdinero 161/161, alreves9t9 61/61, alrevesEquipoNegocio 355/355.
+      **No hecho aquí:** la captura en teléfono y computadora y la prueba de navegador (línea de abajo). Lo de Stripe real y las decisiones, en las otras. (2 dic)
+- [ ] **→ 9t** · **«Devuelta por fuera» y el martes retenido por una devolución fallida: la captura y la prueba de navegador (2 dic, 0266):** captura a 390
+      y en computadora de Super Admin › Planes › Ingresos › Alertas con «Devuelta por fuera · $X» (y su hoja) y sin «Resuelta», con «retiene el pago del
+      organizador desde hace N días» (y en rojo pasado el plazo), de Liquidaciones con «Una devolución de boletos falló y no se ha resuelto», del Inicio con
+      «PAGO RETENIDO POR UNA DEVOLUCIÓN» y del panel del organizador con la fecha RETENIDA y su motivo; ampliar `din9t10b` (navegador) con el botón y con la
+      falta de «Resuelta». No se hizo en la revisión de 4481db6: no había disco para construir la app junto a las pruebas al revés. (2 dic)
+- [x] **→ 9t** · **Dinero (después de abrir): una disputa que nace en el mismo instante en que alguien marca «Devuelta por fuera» (2 dic, 0266, revisiones
+      de Fable de 35dc2bf, d46aac2 y c6b39c6) — cerrado el 3 dic:** quien cambia una devolución toma el cobro antes que la devolución, el orden de
+      `refunds_al_banco`: `fallarDevolucionPago`, `devolucionFallidaEnStripe`, `cerrarDevolucionPago` y `devolucionFallidaEnStripe` (estos dos, después del
+      candado de su caso: el de Soporte `tk-` y la solicitud de Ayuda con la cita `ayb-h`, que quien la anota toma antes del cobro; `ayc-` y `sop-q` anotan
+      sin tomar la solicitud, y se toma igual), `cerrarDevolucionBoletos`, `fallarDevolucionBoletos`, «Devolver otra vez» (`anotarDevolucionPago`) y
+      «Devuelta por fuera» (`devueltaPorFuera`). El de «por fuera» choca con el alta de una disputa (la FK `disputes.payment_id` → `payments` toma FOR KEY
+      SHARE): la disputa que entra a la vez espera, o la marca la ve y se rechaza. Si el banco llega mientras una marca espera su fila, la salta sin error.
+      Guardián martesMiraFallidas; `din9t10` parte 10. Lo que no cambia: si la persona abre la disputa DESPUÉS de que se le pagó por fuera, el banco le
+      devuelve otra vez y el equipo lo pelea en la respuesta a la disputa con la nota de por fuera.
+- [ ] **→ 9t** · **Dinero (después de abrir): una disputa sin cobro no frena «Devuelta por fuera» (3 dic, revisión de Fable de c6b39c6; anterior a 0266):**
+      `registrarDisputa` anota `payment_id` nulo cuando no encuentra el cobro por su `payment_intent` (llegó antes, o es de otra cuenta). Esa disputa no la
+      ve `refunds_por_fuera` (0266, que mira `d.payment_id = old.payment_id`) ni `refunds_al_banco`: con una abierta así, «Devuelta por fuera» se deja y,
+      si se pierde, a la persona le llega dos veces. Arreglo: unir la disputa a su cobro cuando aparece (por `stripe_payment_intent`) y que la alerta de
+      disputas sin cobro salga al equipo de dinero. (3 dic)
+- [ ] **→ 9t** · **Dinero (después de abrir): el webhook de Stripe que falla no se vuelve a procesar (3 dic, revisión de Fable de ce1ad99; anterior a 0266):**
+      `app/api/stripe/webhook/route.ts` anota el evento en `stripe_events` ANTES de aplicarlo; si la transacción aborta (bloqueo mutuo, la base que rechaza)
+      responde 500 y guarda el error, pero el reintento de Stripe choca con `on conflict (id) do nothing` y sale «repetido» con 200 sin aplicarlo, y nada
+      barre los eventos con `error` y sin `processed_at`. Una devolución que Stripe dio por fallida se perdería así. Arreglo: reaplicar el evento que no se
+      procesó (en el reintento, con su candado, o con un barrido de los que tienen error) y avisar al equipo si sigue fallando. (3 dic)
+- [ ] **→ 9q** · **Dinero por clase: lo que solo se comprueba con Stripe de verdad (de «lo que queda después de 9t8», 2 dic):** (e) suscribir el endpoint del
+      webhook a los 14 eventos, también de cuentas conectadas (es la línea «El webhook de Stripe de verdad», Paquete 9-1); (f) confirmar con la cuenta real
+      que `GET /v1/refunds?payment_intent=` devuelve la metadata de una devolución de la plataforma (la del patrocinio): stripe-mock lo valida contra la
+      especificación, no contra datos reales. Con la cuenta real: una devolución de boletos que Stripe da por fallida y su «Devolver otra vez» de punta a
+      punta (`din9t10` lo hace contra el simulador). (2 dic)
+- [ ] **→ 9t** · **Dinero por clase: lo que espera una decisión del fundador (de «lo que queda después de 9t8», 2 dic; detalle en REVISION):** (g)
+      transferencias al organizador en `gateway_review` con otro monto, y «ninguno vale» para una transferencia (REVISION «Dinero, sexta tanda» 3); (h) el
+      plazo del «nunca llegó» de una renovación de retención (sexta tanda 2 y 6); (i) lo decidido en 9t8 sin preguntar (octava tanda 1 y 3: una devolución
+      de patrocinio fallida no se reintenta sola; al negocio no se le avisa cuando falla); (j) decidido con la opción segura (2 dic, 0266): el martes de una
+      fecha espera mientras haya una devolución de boletos fallida sin resolver (REVISION; si se prefiere pagarlo y recuperarlo después, se cambia); (k) nueva
+      (revisión de Fable de 4481db6): qué pasa cuando no hay a quién devolverle (persona que no aparece, tarjeta muerta): hoy se retiene todo, sin salida
+      automática (solo la alerta de antigüedad); (l) nueva: retener solo el monto de la fallida en vez del neto entero de la fecha (REVISION «El martes del
+      organizador espera…», decisiones 4 y 5). (2 dic)
 - [x] **→ 9u** · **Super Admin: el título sale dos veces en la hoja de confirmar** (visto en la captura de teléfono de «Elegir cuál vale»: «Qué vale
       de lo que tiene Stripe» arriba y otra vez debajo de «CONFIRMAR»). Pasa en las pantallas que ponen `conf.titulo` en la cabecera Y dejan el
       mismo título en la hoja: `Planes.tsx`, `Ciudades.tsx`, `Colas.tsx` (línea ~651), `Crecimiento.tsx`, `Negocios.tsx`, `Liquidaciones.tsx`. Ya

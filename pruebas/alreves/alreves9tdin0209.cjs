@@ -4,7 +4,8 @@
 //   manoTrasEnvioReciente: la base sin la regla de los minutos (o con otros minutos que la app), sin el trigger en una de las cuatro, un envío que no anota
 //   el último envío (por clase, en cualquier archivo de lib/), la pantalla que ofrece el botón en ese rato, notaAlerta que traga el error;
 //   devolverOtraVezUnaVez: sin el índice único, el trigger sin cada una de sus reglas, la llave o el monto que vienen de la pantalla, la auditoría después de
-//   Stripe, otro permiso, el cierre y la reapertura de la alerta de antes, el botón sin que lo ofrezca el servidor.
+//   Stripe, otro permiso, el cierre y la reapertura de la alerta de antes, el botón sin que lo ofrezca el servidor (el libro del organizador con la de otra vez:
+//   alreves9tdin0266, donde vive hoy la última definición de evt_liq_calc).
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ;

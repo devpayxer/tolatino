@@ -143,6 +143,17 @@ export type FilaAlerta = { id: string; kind: TipoAlerta; sujeto: string; negocio
   /* 22 nov (0209) · «Devolver otra vez» unos boletos desde su refund_failed: cuánto devolvería (lo de la fallida) si el servidor lo ofrece (fallida, sin resolver a
      mano, sin otra vez, sin disputa y con saldo en el cobro). La base lo vuelve a imponer al anotarla (refunds_otra_vez, refunds_tope). */
   otraVez: number | null;
+  /* 2 dic (0266) · «Devuelta por fuera» (refund_failed de boletos): el monto de la fallida si se puede marcar (fallida, sin resolver a mano ni por fuera, la
+     última de su cadena —sin devolución de otra vez— y de boletos). La base lo vuelve a imponer (refunds_por_fuera). */
+  porFuera: number | null;
+  /* (Revisión de Fable de 4481db6, 1) Una refund_failed de boletos SIN RESOLVER (evt_liq_fallida_abierta, LA regla del martes): mientras lo esté, se cierra
+     con «Devolver otra vez» o «Devuelta por fuera», nunca con «Resuelta» a secas (dejaría el martes del organizador retenido para siempre). */
+  sinResolver: boolean;
+  /* (Revisión de Fable de d46aac2, M1) Sin resolver, pero «Devuelta por fuera» espera: el cobro tiene una disputa abierta con el banco. */
+  porFueraEspera: boolean;
+  /* (Revisión de Fable de 4481db6, 3) El martes del organizador que retiene (hold 'devolucion'): desde hace cuántos días, y si ya pasa de
+     evt_devolucion_alerta_dias (Configuración › Eventos; lo pasa quien llama). */
+  retiene: { dias: number; vieja: boolean } | null;
   /* 22 nov (0209) · La devolución de un patrocinio que Stripe dio por fallida DESPUÉS de su alerta «sin respuesta» (money_alerts es de una vez): cuándo y con
      qué código, para que la fila diga lo último que dijo Stripe. */
   fallo: { at: string; codigo: string | null } | null };
@@ -170,12 +181,12 @@ const NEGOCIO_DEL_DINERO = `case when a.subject_id ~ '^sponsorship_refunds:[0-9]
    when a.kind = 'transfer_reversal_stuck' then (select z.business_id from event_settlement_reversals z where z.id = a.subject_id::bigint)
    when a.kind = 'extra_refund_stuck' then (select z.business_id from gateway_refunds z where z.id = a.subject_id::bigint)
    else null end`;
-export async function alertasDinero(s: Staff, abiertas: boolean, antes: string | null = null, n = 30): Promise<{ filas: FilaAlerta[]; sigue: string | null }> {
+export async function alertasDinero(s: Staff, abiertas: boolean, antes: string | null = null, n = 30, diasVieja = 14): Promise<{ filas: FilaAlerta[]; sigue: string | null }> {
   // 9t2 · «Resolver a mano» solo cuando la devolución (o la reversión) SIGUE pendiente y la base lo deja (Stripe ya la intentó): una que quedó
   // fallida o hecha muestra la alerta como informativa (antes ofrecía el botón y contestaba «Ya no está pendiente»). Lo decide el servidor.
   // 9t3 (0199) · La base también lo deja cuando lleva 23 h (HORAS_LLAVE) anotada sin un solo intento (nadie la va a mandar ya): la misma regla aquí.
   // 9t5 · La intención de una alerta «sin respuesta» (su tabla, su id y si sigue en camino) y lo último que dijo la consulta a la pasarela.
-  const r = await db().query<Omit<FilaAlerta, "estado" | "aMano" | "preguntar" | "revisar"> & { monto: string; ult: string | null; mano: boolean; vivo: boolean | null; reciente: boolean; negocio_dinero: string | null }>(
+  const r = await db().query<Omit<FilaAlerta, "estado" | "aMano" | "preguntar" | "revisar" | "retiene"> & { dias: number | null; monto: string; ult: string | null; mano: boolean; vivo: boolean | null; reciente: boolean; negocio_dinero: string | null }>(
     `select a.id::text, a.kind, a.subject_id as sujeto, case
               -- 9t8 · La devolución de lo no usado de un patrocinio: en camino (con la regla de la base: sponsorship_refunds_reglas) o rechazada por Stripe; nunca hecha.
               when a.kind = 'refund_stuck' and a.subject_id ~ '^sponsorship_refunds:[0-9]{1,18}$' then exists (select 1 from sponsorship_refunds z where z.id = split_part(a.subject_id, ':', 2)::bigint and z.manual_at is null
@@ -198,11 +209,24 @@ export async function alertasDinero(s: Staff, abiertas: boolean, antes: string |
             -- 0209 · «Devolver otra vez» (refund_failed de boletos): el monto de la fallida, solo si se puede (la misma regla que refunds_otra_vez y refunds_tope).
             case when a.kind = 'refund_failed' and a.subject_id ~ '^[0-9]{1,18}$' then (
               select f.amount_cents from refunds f join payments p on p.id = f.payment_id
-               where f.id = a.subject_id::bigint and f.status = 'failed' and f.manual_at is null and not exists (select 1 from refunds y where y.retry_of = f.id)
-                 and exists (select 1 from ticket_refund_lines l where l.refund_id = coalesce(f.lines_of, f.id))
+               where f.id = a.subject_id::bigint and f.status = 'failed' and evt_liq_fallida_abierta(f.id)
                  and p.status in ('captured', 'partially_refunded')
                  and not exists (select 1 from disputes d where d.payment_id = p.id and d.status in ('needs_response', 'under_review', 'lost', 'accepted'))
                  and (select coalesce(sum(x.amount_cents), 0) from refunds x where x.payment_id = p.id and x.status in ('pending', 'done')) + f.amount_cents <= p.amount_cents) end as "otraVez",
+            -- 0266 · «Devuelta por fuera» (refund_failed de boletos): la misma regla que refunds_por_fuera.
+            case when a.kind = 'refund_failed' and a.subject_id ~ '^[0-9]{1,18}$' then (
+              select f.amount_cents from refunds f where f.id = a.subject_id::bigint and f.status = 'failed' and evt_liq_fallida_abierta(f.id)
+                 and not exists (select 1 from disputes d where d.payment_id = f.payment_id and d.status in ('needs_response', 'under_review'))) end as "porFuera",
+            -- (Revisión de Fable de d46aac2, M1) «Devuelta por fuera» espera mientras el cobro tenga una disputa abierta (la base también).
+            case when a.kind = 'refund_failed' and a.subject_id ~ '^[0-9]{1,18}$' then exists (
+              select 1 from refunds f join disputes d on d.payment_id = f.payment_id and d.status in ('needs_response', 'under_review')
+               where f.id = a.subject_id::bigint and f.status = 'failed' and evt_liq_fallida_abierta(f.id)) else false end as "porFueraEspera",
+            -- (Revisión de Fable de 4481db6) Sin resolver (LA regla del martes) y, si retiene el martes de su fecha, desde hace cuántos días.
+            coalesce(a.kind = 'refund_failed' and a.subject_id ~ '^[0-9]{1,18}$' and evt_liq_fallida_abierta(case when a.subject_id ~ '^[0-9]{1,18}$' then a.subject_id::bigint end), false) as "sinResolver",
+            case when a.kind = 'refund_failed' and a.subject_id ~ '^[0-9]{1,18}$' then (
+              select floor(extract(epoch from now() - min(z.held_at)) / 86400)::int from refunds f join payments p on p.id = f.payment_id join operations o on o.id = p.operation_id
+                join event_settlements z on z.event_date_id = (o.details->>'event_date_id')::bigint and z.status = 'held' and z.hold_kind = 'devolucion'
+               where f.id = a.subject_id::bigint and o.kind = 'tickets' and evt_liq_fallida_abierta(f.id)) end as dias,
             -- 0209 · (d) La devolución de un patrocinio que Stripe dio por fallida (sin resolver a mano): cuándo y con qué código.
             case when a.kind = 'refund_stuck' and a.subject_id ~ '^sponsorship_refunds:[0-9]{1,18}$' then (
               select json_build_object('at', to_char(z.failed_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'), 'codigo', case when z.last_error in ('consulta_fallido', 'nunca_llego') then null else z.last_error end)
@@ -233,8 +257,10 @@ export async function alertasDinero(s: Staff, abiertas: boolean, antes: string |
   const negs = [...new Set(r.rows.slice(0, n).flatMap((x) => [x.negocio, x.negocio_dinero]).filter((x): x is string => !!x))];
   const negSuyos = new Set(negs.length ? (await db().query<{ c: string[] }>(`select array(select x from unnest($2::text[]) x where es_su_negocio($1::uuid, array[x])) as c`, [s.id, negs])).rows[0]?.c ?? [] : []);
   const deSuNeg = new Set(r.rows.slice(0, n).filter((x) => negSuyos.has(x.negocio ?? "") || negSuyos.has(x.negocio_dinero ?? "")).map((x) => x.id));
-  const filas = r.rows.slice(0, n).map(({ ult, mano, vivo, reciente, negocio_dinero: _nd, ...x }) => ({ ...x, monto: Number(x.monto), estado: (ult === "resuelta" || ult === "resuelta_a_mano" || ult === "resuelta_sola" ? "resuelta" : ult === "me_hago_cargo" ? "con_dueno" : "abierta") as FilaAlerta["estado"],
-    aMano: mano && ult !== "resuelta_a_mano" && !reciente && !deSuNeg.has(x.id), otraVez: x.otraVez == null || ult === "resuelta" || ult === "resuelta_sola" || deSuNeg.has(x.id) ? null : Number(x.otraVez), preguntar: vivo === true, revisar: deSuNeg.has(x.id) ? null : rev.get(x.id) ?? null, suya: suyas.has(x.id), suyoNeg: deSuNeg.has(x.id) }));
+  const filas = r.rows.slice(0, n).map(({ ult, mano, vivo, reciente, negocio_dinero: _nd, dias, ...x }) => ({ ...x, monto: Number(x.monto), estado: (ult === "resuelta" || ult === "resuelta_a_mano" || ult === "resuelta_sola" ? "resuelta" : ult === "me_hago_cargo" ? "con_dueno" : "abierta") as FilaAlerta["estado"],
+    aMano: mano && ult !== "resuelta_a_mano" && !reciente && !deSuNeg.has(x.id), otraVez: x.otraVez == null || (ult === "resuelta" && !x.sinResolver) || ult === "resuelta_sola" || deSuNeg.has(x.id) ? null : Number(x.otraVez),
+    porFuera: x.porFuera == null || deSuNeg.has(x.id) ? null : Number(x.porFuera), sinResolver: !!x.sinResolver, porFueraEspera: !!x.porFueraEspera && !deSuNeg.has(x.id),
+    retiene: dias == null ? null : { dias: Number(dias), vieja: Number(dias) >= diasVieja }, preguntar: vivo === true, revisar: deSuNeg.has(x.id) ? null : rev.get(x.id) ?? null, suya: suyas.has(x.id), suyoNeg: deSuNeg.has(x.id) }));
   return { filas, sigue: r.rows.length > n ? filas[filas.length - 1]!.id : null };
 }
 /* 9t5 · «Preguntar a Stripe ahora» (Super Admin, tx:aprobar, tus ciudades, con nota): la MISMA función del barrido (resolverCobroPro, resolverCobroFuera,
@@ -306,6 +332,11 @@ export async function notaAlerta(s: Staff, id: string, accion: "me_hago_cargo" |
   // 9t6 · Una gateway_review que todavía se puede decidir no se marca «resuelta» sin decidir: la intención seguiría en camino y bloqueando al objeto.
   if (accion === "resuelta" && a.kind === "gateway_review" && (await opcionesDeAlertas([{ id, sujeto: a.sujeto }])).has(id))
     return { ok: false, msg: "Esta alerta se cierra con «Elegir cuál vale»: si solo se marca resuelta, la intención sigue en camino." };
+  // (Revisión de Fable de 4481db6, 1) Como gateway_review: una refund_failed de boletos sin resolver no se marca «resuelta» a secas (el martes del
+  // organizador seguiría retenido para siempre y sin botones): se cierra con «Devolver otra vez» o «Devuelta por fuera». Guardián martesMiraFallidas.
+  if (accion === "resuelta" && a.kind === "refund_failed" && /^\d{1,18}$/.test(a.sujeto)
+      && (await db().query<{ x: boolean }>(`select evt_liq_fallida_abierta($1::bigint) as x`, [a.sujeto])).rows[0]?.x)
+    return { ok: false, msg: E2("Esta alerta se cierra con «Devolver otra vez» o «Devuelta por fuera»: si solo se marca resuelta, el pago del organizador sigue retenido.", "This alert closes with “Refund again” or “Refunded outside”: if it’s only marked resolved, the organizer’s payout stays held.") };
   const { auditar } = await import("./admin");
   // 0209 · La base no deja marcarla a mano en los MINUTOS_ENVIO_MANO siguientes a un envío (Stripe puede no mostrarla todavía): se dice, sin cambiar nada.
   const r = await tx(async (c) => {
@@ -387,6 +418,8 @@ export async function cerrarAlertasResueltas(): Promise<number> {
                      union all select case when z.manual_at is not null then 'manual' else z.status end from sponsorship_refunds z where a.kind = 'gateway_review' and a.subject_id ~ '^sponsorship_refunds:[0-9]{1,18}$' and z.id = split_part(a.subject_id, ':', 2)::bigint
                      -- 0209 · La refund_failed de unos boletos que se devolvieron otra vez: solo cuando la de otra vez quedó hecha (si falla, tiene su propia alerta).
                      union all select case when z.status = 'done' then 'refund_done' else 'pending' end from refunds z where a.kind = 'refund_failed' and a.subject_id ~ '^[0-9]{1,18}$' and z.retry_of = a.subject_id::bigint
+                     -- (Revisión de Fable de 4481db6, 3) La que el banco ya le devolvió a la persona (disputa perdida o aceptada, 0266): se cierra sola, diciendo eso.
+                     union all select 'banco' from refunds z where a.kind = 'refund_failed' and a.subject_id ~ '^[0-9]{1,18}$' and z.id = a.subject_id::bigint and z.chargeback_at is not null
                      -- 26 nov (revisión de efe56b9, d) · La cancelación tarde que el barrido ya no repara (reparar:<cobro>) o no pudo completar (completar:<cobro>,
                      -- cobros › barrerCobradasTarde): solo cuando ya está todo lo que piden, hecho por la app: la regla aplicada (reglaCobradaAt; viaje: lo que
                      -- queda cobrado no pasa de la mitad del total; evento privado: perdio), su alerta cobrada:<cobro> y el aviso a quien pagó y al negocio
@@ -486,6 +519,9 @@ export async function devolverOtraVez(s: Staff, id: string, nota: string, E2: (a
     if (/devolucion_de_mas/.test(m)) return { ok: false, msg: `El cobro ya no tiene saldo para devolver ${usd}: lo demás ya se devolvió. Resuélvelo con la persona.` };
     if (/otra_vez: el cobro tiene una disputa/.test(m)) return { ok: false, msg: "El cobro tiene una disputa con el banco: el dinero va por el banco, no se devuelve desde aquí." };
     if (/otra_vez:|refunds_otra_vez_uq|idem_key/.test(m)) return { ok: false, msg: "Ya se devolvió otra vez (o ya no está fallida). Actualiza la pantalla." };
+    // 0266 · Ya se pagó por fuera (refunds_por_fuera): no se devuelve otra vez.
+    if (/por_banco:/.test(m)) return { ok: false, msg: E2("El banco ya le devolvió ese dinero a la persona (disputa sobre el cobro): no se devuelve otra vez ni se marca por fuera.", "The bank already returned that money to the person (a dispute on the charge): it isn’t refunded again or marked outside.") };
+    if (/por_fuera:/.test(m)) return { ok: false, msg: E2("Ya se marcó devuelta por fuera: no se devuelve otra vez.", "It was already marked refunded outside: it isn’t refunded again.") };
     throw e;
   }
   // La misma llave otra vez (el mismo toque, u otra persona a la vez): es la misma devolución; no se manda otra vez desde aquí (si sigue en camino, la termina
@@ -495,6 +531,55 @@ export async function devolverOtraVez(s: Staff, id: string, nota: string, E2: (a
   if (d.ok) return { ok: true, msg: `Devueltos otra vez ${usd}. La persona ya lo sabe y la alerta se cerró. Quedó en la auditoría.` };
   if (d.enCamino) return { ok: true, msg: `${d.msg.es} Quedó en la auditoría.` };
   return { ok: false, msg: `Stripe dijo que no otra vez: quedó fallida y tiene su propia alerta. Quedó en la auditoría.` };
+}
+
+/* ── 2 dic (0266) · «Devuelta por fuera» una devolución de boletos que Stripe dio por fallida (Super Admin, tx:aprobar —como «Devolver otra vez»—, tus
+   ciudades, con nota): el equipo le pagó a la persona por otro medio. La fallida se queda 'failed' y anota cuándo, quién y por qué (la base: una vez, solo la
+   última de su cadena, nunca con una devolución de otra vez, y nunca cambia: refunds_por_fuera). Cuenta en el libro del organizador como devuelta
+   (evt_liq_calc): su martes deja de esperar y, si ya se pagó, la debe (evt_liq_deuda → revertirDeudas). Auditoría y nota de la alerta en la misma
+   transacción. Nadie del equipo lo hace sobre lo suyo (su persona o su negocio). Guardián martesMiraFallidas. ── */
+export async function devueltaPorFuera(s: Staff, id: string, nota: string, E2: (a: string, b: string) => string = (a) => a): Promise<{ ok: true; msg: string } | { ok: false; msg: string }> {
+  const n = nota.trim().slice(0, 300);
+  if (n.length < 4) return { ok: false, msg: E2("Escribe la nota (mínimo 4 letras).", "Write the note (at least 4 letters).") };
+  if (!/^\d{1,18}$/.test(id)) return { ok: false, msg: E2("Esa alerta no existe.", "That alert doesn’t exist.") };
+  const a = (await db().query<{ sujeto: string; city: string | null; num: string | null; amt: number | null; raiz: string | null; quien: string | null; cliente: string | null; negocio: string | null; negocio_pago: string | null }>(
+    `select a.subject_id as sujeto, a.city_id as city, o.number as num, f.amount_cents as amt, p.user_id::text as quien, o.user_id::text as cliente, a.business_id as negocio, p.business_id as negocio_pago,
+            (select split_part(x.idem_key, '~fallida-', 1) from refunds x where x.id = coalesce(f.lines_of, f.id)) as raiz
+       from money_alerts a left join refunds f on a.subject_id ~ '^[0-9]{1,18}$' and f.id = a.subject_id::bigint left join payments p on p.id = f.payment_id left join operations o on o.id = p.operation_id
+      where a.id = $2::bigint and a.kind = 'refund_failed' and ${CIUD}`, [s.cities, id])).rows[0];
+  if (!a) return { ok: false, msg: E2("Esa alerta no existe (o no es de tus ciudades).", "That alert doesn’t exist (or isn’t in your cities).") };
+  if (!a.amt) return { ok: false, msg: E2("Esta alerta no es de unos boletos que se puedan marcar devueltos por fuera.", "This alert isn’t for tickets that can be marked refunded outside.") };
+  if (await esSuPersona(db(), s.id, a.quien, a.cliente)) return { ok: false, msg: E2("Ese dinero es para tu cuenta, o para una que se juntó con la tuya: lo marca otra persona del equipo.", "That money goes to your account, or one merged with yours: another team member marks it.") };
+  if (await esSuNegocio(db(), s.id, a.negocio, a.negocio_pago)) return { ok: false, msg: E2("Ese dinero es de un negocio tuyo (eres su dueño o de su equipo, o lo es una cuenta que se juntó con la tuya): lo decide otra persona del equipo.", "That money belongs to a business of yours (you’re its owner or on its team, or an account merged with yours is): another team member decides it.") };
+  const { auditar } = await import("./admin");
+  const usd = money(a.amt);
+  try {
+    const hecho = await tx(async (c) => {
+      // (Revisión de Fable de c6b39c6, a) El cobro PRIMERO. Depende de que disputes.payment_id tenga su FK a payments (0042): el alta de una disputa toma
+      // FOR KEY SHARE sobre el cobro y choca con este FOR UPDATE. Así una disputa que se anota a la vez espera a que esta marca termine, o esta marca la ve
+      // (refunds_por_fuera, en la sentencia siguiente) y se rechaza. Sin esa FK esto no bastaría. El mismo orden que refunds_al_banco (cobro, devolución).
+      // Guardián martesMiraFallidas.
+      await c.query(`select 1 from payments p where p.id = (select f.payment_id from refunds f where f.id = $1::bigint) for update`, [a.sujeto]);
+      const u = await c.query(`update refunds set outside_by = $2::uuid, outside_note = $3 where id = $1::bigint and status = 'failed' and outside_at is null`, [a.sujeto, s.id, n]);
+      if (!u.rowCount) return false;
+      await auditar(c, { actor: s.id, action: "dinero.alerta.devuelta_por_fuera", targetKind: "money_alert", targetId: id, city: a.city,
+        after: { alerta: QUE.refund_failed.es, orden: a.num, devolucion_fallida: a.sujeto, monto: usd }, reason: n });
+      await c.query(`insert into money_alert_notes (alert_id, action, staff_id, note) values ($1::bigint, 'resuelta', $2::uuid, $3::text)`, [id, s.id, `Devuelta por fuera ${usd}: ${n}`.slice(0, 500)]);
+      // Lo que la cancelación del evento cuenta como devuelto vuelve a contar (la fallida lo había restado), como con «Devolver otra vez».
+      const cx = /^evtcx-(\d{1,18})-\d{1,18}$/.exec(a.raiz ?? "");
+      if (cx) await c.query(`update event_cancellations set refunded_cents = refunded_cents + $2 where id = $1::bigint`, [cx[1], a.amt]);
+      return true;
+    });
+    if (!hecho) return { ok: false, msg: E2("Ya no está fallida o ya se marcó. Actualiza la pantalla.", "It’s no longer failed or was already marked. Refresh the screen.") };
+  } catch (e) {
+    const m = String((e as Error)?.message ?? "");
+    if (/por_banco:/.test(m)) return { ok: false, msg: E2("El banco ya le devolvió ese dinero a la persona (disputa sobre el cobro): no se devuelve otra vez ni se marca por fuera.", "The bank already returned that money to the person (a dispute on the charge): it isn’t refunded again or marked outside.") };
+    if (/por_fuera: el cobro tiene una disputa abierta/.test(m)) return { ok: false, msg: E2("El cobro tiene una disputa abierta con el banco: si se pierde, el banco ya le devuelve a la persona. Espera a que se cierre.", "The charge has an open dispute with the bank: if it’s lost, the bank already refunds the person. Wait until it closes.") };
+    if (/por_fuera: ya se devolvió otra vez/.test(m)) return { ok: false, msg: E2("Ya se devolvió otra vez desde esta alerta: resuelve la de la última devolución.", "It was already refunded again from this alert: resolve the latest refund’s alert.") };
+    if (/por_fuera:/.test(m)) return { ok: false, msg: E2("Esta devolución ya no se puede marcar devuelta por fuera. Actualiza la pantalla.", "This refund can no longer be marked refunded outside. Refresh the screen.") };
+    throw e;
+  }
+  return { ok: true, msg: E2(`Marcada devuelta por fuera (${usd}). El pago del organizador deja de esperarla. Quedó en la auditoría.`, `Marked refunded outside (${usd}). The organizer’s payout no longer waits for it. It’s in the audit log.`) };
 }
 
 /* 0236 (revisión de 6efa1e5) · La alerta tarjeta:<intención> cuyo aviso «cambia la tarjeta» sí salió en un reintento (el que la abrió se cortó antes de
@@ -515,6 +600,9 @@ const CERRADA: Record<string, Bi> = {
   refund_done: { es: "Cerrada sola: la devolución quedó hecha.", en: "Closed by itself: the refund is done." },
   reversal_done: { es: "Cerrada sola: la reversión quedó hecha.", en: "Closed by itself: the reversal is done." },
   manual: { es: "Cerrada sola: se resolvió a mano desde su alerta.", en: "Closed by itself: it was resolved manually from its alert." },
+  // (Revisión de Fable de 4481db6, 3) · La refund_failed de boletos que el banco ya devolvió (0266: refunds.chargeback_at).
+  banco: { es: "Cerrada sola: el banco ya le devolvió el dinero a la persona por una disputa sobre ese cobro (perdida o aceptada). El pago del organizador deja de esperarla.",
+    en: "Closed by itself: the bank already returned the money to the person through a dispute on that charge (lost or accepted). The organizer's payout stops waiting for it." },
   // 26 nov (revisión de efe56b9, d) · reparar:, completar: y aviso: de una cancelación tarde (cobros › barrerCobradasTarde).
   tarde_hecha: { es: "Cerrada sola: la regla de la cancelación tarde quedó aplicada (lo que se queda y lo devuelto), con su alerta cobrada: y el aviso a quien pagó y al negocio.",
     en: "Closed by itself: the late cancellation rule is applied (what is kept and what was refunded), with its cobrada: alert and the notice to the payer and the business." },
