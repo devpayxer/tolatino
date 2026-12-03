@@ -180,7 +180,13 @@ function cerrarVentanas() {
 
 /* 22 nov · Revisión del CI (A1) · Cada suite al revés, con el árbol ya vigilado, recibe ALREVES_CORREDOR=<pid>:<huella inicial> SOLO en su proceso:
    su pasada final (pruebas/lib/alreves-fin.cjs) no se repite, comprueba la huella y lo dice. Guardián alrevesPasadaFinal. */
-const envDe = (t) => (t.carril === "alreves" && vigia.ini ? { ...ENV, ALREVES_CORREDOR: `${process.pid}:${vigia.ini.digest}`, ALREVES_DIARIO: vigia.diario, ALREVES_RAIZ: RAIZ, NODE_OPTIONS: `${ENV.NODE_OPTIONS ?? ""} --require ${JSON.stringify(join(RAIZ, "pruebas/lib/alreves-corredor.cjs"))}`.trim(), ...ARBOL.entornoGuardia(RAIZ, vigia.intentos, ENV, vigia.guardia) } : ENV);
+/* 3 dic · Ninguna prueba de punta a punta espera una foto de internet (las de Pexels de la semilla): cada contexto del navegador las contesta al
+   momento con una foto propia (pruebas/lib/sin-internet-precarga.cjs; CI 47081578716: la red del corredor hacia afuera colgada dejó tres goto de
+   sabor-dominicano sin «load»). A TODA prueba del carril de punta a punta y PRIMERA en NODE_OPTIONS (antes que la del dispositivo, que envuelve lo
+   que ella ya cubrió). Al carril al revés no: NODE_OPTIONS entra en la huella del árbol (pruebas/lib/arbol.cjs) que el corredor y cada suite comparan.
+   Guardián pruebasSinFotosDeInternet. */
+const SIN_INTERNET = `--require ${JSON.stringify(join(RAIZ, "pruebas/lib/sin-internet-precarga.cjs"))}`;
+const envDe = (t) => (t.carril === "alreves" && vigia.ini ? { ...ENV, ALREVES_CORREDOR: `${process.pid}:${vigia.ini.digest}`, ALREVES_DIARIO: vigia.diario, ALREVES_RAIZ: RAIZ, NODE_OPTIONS: `${ENV.NODE_OPTIONS ?? ""} --require ${JSON.stringify(join(RAIZ, "pruebas/lib/alreves-corredor.cjs"))}`.trim(), ...ARBOL.entornoGuardia(RAIZ, vigia.intentos, ENV, vigia.guardia) } : t.carril === "e2e" ? { ...ENV, NODE_OPTIONS: `${SIN_INTERNET} ${ENV.NODE_OPTIONS ?? ""}`.trim() } : ENV);
 /* 22 nov · Revisión del CI (A3) · Cada prueba corre en su propio grupo de procesos (detached): al pararla se para con lo que lanzó (su
    «node guardianes/run.mjs --solo» no queda huérfano), con SIGTERM primero y SIGKILL después. */
 const matarGrupo = (p, sen) => { try { process.kill(-p.pid, sen); } catch { try { p.kill(sen); } catch { /* ya no está */ } } };
