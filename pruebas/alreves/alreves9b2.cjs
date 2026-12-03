@@ -11,8 +11,8 @@ const casos = [
   // 24 nov · El Hoy del Super Admin deja de tapar la auditoría (lo que escribe una migración volvería a cambiar la captura aprobada).
   ['tuberiaVisual', 'pruebas/visual/pantallas.json', '      "desde": "ÚLTIMAS ACCIONES DEL EQUIPO",\n', ''],
   // 22 nov (B5) · los dispositivos sin tope de trabajos a la vez, o juntados en un trabajo
-  ['tuberiaVisual', Y, '      fail-fast: false\n      max-parallel: 3\n', '      fail-fast: false\n'],
-  ['tuberiaVisual', Y, '      max-parallel: 3\n', '      max-parallel: 9\n'],
+  ['tuberiaVisual', Y, '      fail-fast: false\n      max-parallel: 9\n', '      fail-fast: false\n'],
+  ['tuberiaVisual', Y, '      max-parallel: 9\n', '      max-parallel: 3\n'],
   ['tuberiaVisual', Y, 'run: node pruebas/correr.mjs disp9b --dispositivo ${{ matrix.id }}\n', 'run: for d in iphone-se ipad; do node pruebas/correr.mjs disp9b --dispositivo $d; done\n'],
   ['tuberiaVisual', Y, 'run: node pruebas/visual/correr.mjs --dispositivo ${{ matrix.id }}\n      - name: Capturas NUEVAS', 'run: node pruebas/visual/correr.mjs --dispositivo ${{ matrix.id }} --aprobar\n      - name: Capturas NUEVAS'],
   ['tuberiaVisual', 'pruebas/visual/correr.mjs', 'captura nueva sin aprobar', 'captura nueva'],
@@ -49,8 +49,9 @@ const casos = [
   ['tuberiaNoSeSalta', Y, 'run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/6\n', 'run: node pruebas/correr.mjs --grupo alreves --parte 1/6\n'],
   ['tuberiaNoSeSalta', Y, '    name: punta a punta · al revés · ${{ matrix.parte }}/6\n', '    name: punta a punta · al revés · ${{ matrix.parte }}/3\n'],
   // 22 nov (tanda 4) · el tope de trabajos a la vez de la confirmación y de los anchos.
-  ['tuberiaNoSeSalta', Y, '      fail-fast: false\n      max-parallel: 12\n', '      fail-fast: false\n'],
-  ['tuberiaNoSeSalta', Y, '      fail-fast: false\n      max-parallel: 4\n', '      fail-fast: false\n'],
+  ['tuberiaNoSeSalta', Y, '      fail-fast: false\n      max-parallel: 16\n', '      fail-fast: false\n'],
+  ['tuberiaNoSeSalta', Y, '      fail-fast: false\n      max-parallel: 12\n      matrix:\n        id: [iphone-se, ipad, escritorio-1024]\n', '      fail-fast: false\n      matrix:\n        id: [iphone-se, ipad, escritorio-1024]\n'],
+  ['tuberiaNoSeSalta', Y, '      max-parallel: 12\n      matrix:\n        id: [iphone-se, ipad, escritorio-1024]\n', '      max-parallel: 24\n      matrix:\n        id: [iphone-se, ipad, escritorio-1024]\n'],
   ['tuberiaNoSeSalta', Y, '        options: ["1", "4", "8"]\n        default: "8"\n', '        options: ["1", "4", "8"]\n        default: "4"\n'],
   // 20 nov · el reparto en partes a medias: una parte fija, una matriz sin partes, la segunda pasada de la confirmación sin su parte.
   ['tuberiaNoSeSalta', Y, "fase9,varios' }} --parte ${{ matrix.parte }}/${{ inputs.partes || '8' }}", "fase9,varios' }} --parte 1/8"],

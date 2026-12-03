@@ -134,6 +134,8 @@ SMS · WhatsApp API · envío de correo (SES) · Stripe · tiendas Apple ($99/a�
   al revés inyecta su defecto dentro de una función SQL en un archivo que ya no tiene su última definición, si el guardián de ese caso la lee con `ultimaFn`
   (lo que la selección no ve porque la prueba no nombra la migración nueva; se cae en la revisión de guardianes, no en el CI).
 
+- **3 dic 2026 · GitHub Pro en el CI (decisión del fundador):** el tope de la cuenta pasa de ~20 a ~40 trabajos a la vez; `ci.yml` abre las matrices: dispositivos 9 a la vez (antes 3), confirmación 16 (antes 12), anchos 12 (antes 4). Coinciden: push 24, dirigida 15, push + dirigida 39, confirmación 32, programada 36. Guardianes `tuberiaVisual` y `tuberiaNoSeSalta`; al revés: `alreves9b2`.
+
 ## Pruebas al revés y teléfonos de prueba (29 nov)
 - **Un guardián varias veces, un solo arranque.** `node guardianes/run.mjs --solo X --servir <carpeta>` deja el proceso del guardián X esperando órdenes por dos
   tuberías con nombre (`entrada`, `salida`) y repite su pasada cada vez que le llega `correr` (vuelve a listar el árbol, vacía las cachés y no guarda ningún
