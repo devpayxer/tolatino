@@ -19390,7 +19390,15 @@ const guardianes = {
      dispositivo) con una ruta para TODO host que no es local (solo localhost, 127.0.0.1 y [::1] quedan fuera) que contesta al momento las imágenes con una
      foto propia y deja seguir lo demás (fallback); no se apaga con ninguna variable; (2) pruebas/correr.mjs la pone (envDe) en NODE_OPTIONS de toda prueba de
      punta a punta, siempre y PRIMERA (antes que la del dispositivo), y no al carril al revés (NODE_OPTIONS entra en la huella del árbol que comparan el corredor
-     y cada suite: con ella ahí, toda suite salía «el árbol NO es el del inicio»); (3) su prueba fotosfuera9t está en el reparto (corre en el CI). Al revés: alrevesSinFotosDeInternet. */
+     y cada suite: con ella ahí, toda suite salía «el árbol NO es el del inicio»); (3) su prueba fotosfuera9t está en el reparto (corre en el CI). Al revés: alrevesSinFotosDeInternet.
+     3 dic (tarde) · La precarga NO cambia el tiempo de lo que no es una foto de afuera (CI 47112016905, main c23f6f7: svc4h2 y tra4w en la parte 2/8, compa7e en
+     la 6/8, dos veces cada una). La primera versión ponía una ruta de Playwright en cada contexto: aunque coincida solo con lo de afuera, el navegador para
+     TODA petición (las de localhost también: acciones del servidor, el refresco de la pantalla) hasta que Playwright la suelta y la caché se apaga; la
+     pantalla mostraba lo guardado 50–80 ms después de la base (antes ~5 ms) y esas pruebas tocaban en ese hueco. La clase: «lo que la corrida pone en
+     TODAS las pruebas cambia el tiempo de todas». Ahora: (4) en Chromium, una sesión del protocolo por página que para SOLO las imágenes
+     (Fetch.enable con resourceType «Image», http y https): la de afuera se contesta con la foto, la local sigue; cada página nueva (newPage, las que se
+     abren solas, la primera de launchPersistentContext) antes de que la prueba la use; ninguna ruta de Playwright salvo en otro motor (WebKit, sin ese
+     protocolo); (5) fotosfuera9t mide de verdad que la caché del navegador sigue encendida con la precarga (y que sin nada en medio la medida sirve). */
   pruebasSinFotosDeInternet() {
     const G = "pruebasSinFotosDeInternet", P = "pruebas/lib/sin-internet-precarga.cjs", C = "pruebas/correr.mjs", T = "pruebas/e2e/fotosfuera9t.cjs", A = "pruebas/reparto.json";
     for (const f of [P, C, T, A]) if (!existsSync(f)) return falla(G, f, 0, "falta la pieza de «ninguna prueba espera una foto de internet»");
@@ -19398,10 +19406,21 @@ const guardianes = {
     if (!p.includes("const EXTERNA = /^https?:\\/\\/(?!(?:localhost|127\\.0\\.0\\.1|\\[::1\\])(?:[:/]|$))/i;")) falla(G, P, 0, "EXTERNA es todo http(s) que no es esta máquina: solo localhost, 127.0.0.1 y [::1] quedan fuera de la ruta");
     if (!/if \(route\.request\(\)\.resourceType\(\) === 'image'\) return route\.fulfill\(\{ status: 200, contentType: FOTO\.contentType, body: FOTO\.body/.test(p) || !/return route\.fallback\(\);/.test(p))
       falla(G, P, 0, "la ruta contesta al momento TODA imagen de afuera con la foto propia (fulfill 200) y deja seguir lo demás (fallback), sin abortar ni esperar a la red");
-    if (!/await ctx\.route\(EXTERNA, contestar\);/.test(p)) falla(G, P, 0, "cada contexto lleva la ruta: ctx.route(EXTERNA, contestar)");
-    if (!/const P = Object\.getPrototypeOf\(pw\.chromium\);/.test(p) || !/P\.launch = async function \(\.\.\.a\) \{ return cubrirNavegador\(await launch\.apply\(this, a\)\); \};/.test(p)
-      || !/P\.launchPersistentContext = async function \(\.\.\.a\) \{ return cubrir\(await persistente\.apply\(this, a\)\); \};/.test(p) || !/b\.newContext = async \(\.\.\.a\) => cubrir\(await nc\(\.\.\.a\)\);/.test(p))
-      falla(G, P, 0, "se cubre en el PROTOTIPO de BrowserType (launch → newContext del navegador, y launchPersistentContext): chromium, webkit y lo que la precarga del dispositivo envuelve");
+    if (!p.includes("if (motor !== 'chromium') { await ctx.route(EXTERNA, contestar); return ctx; }") || (p.match(/\.route\(/g) ?? []).length !== 1 || /routeFromHAR|setCacheDisabled|\.unroute/.test(p))
+      falla(G, P, 0, "una ruta de Playwright SOLO en otro motor (WebKit): en Chromium para toda petición, también las locales, y apaga la caché (CI 47112016905: svc4h2, tra4w y compa7e)");
+    // El renglón de los patrones se lee tal cual: sinComent toma el «/*'» de 'http://*' por el comienzo de un comentario.
+    if (!readFileSync(P, "utf8").split("\n").includes("const SOLO_IMAGENES = [{ urlPattern: 'http://*', resourceType: 'Image', requestStage: 'Request' }, { urlPattern: 'https://*', resourceType: 'Image', requestStage: 'Request' }];")
+      || !p.includes("await s.send('Fetch.enable', { patterns: SOLO_IMAGENES });") || (p.match(/Fetch\.enable/g) ?? []).length !== 1)
+      falla(G, P, 0, "en Chromium el navegador para SOLO las imágenes (Fetch.enable con resourceType «Image», http y https): lo que no es imagen ni se para ni se retrasa");
+    if (!/const r = EXTERNA\.test\(e\.request\.url\)\s*\? s\.send\('Fetch\.fulfillRequest', \{ requestId: e\.requestId, responseCode: 200, responseHeaders: CABECERAS, body: CUERPO \}\)\s*: s\.send\('Fetch\.continueRequest', \{ requestId: e\.requestId \}\);/.test(p)
+      || !p.includes("const CABECERAS = [{ name: 'content-type', value: FOTO.contentType }, { name: 'cache-control', value: 'no-store' }];") || !p.includes("const CUERPO = FOTO.body.toString('base64');"))
+      falla(G, P, 0, "la imagen de afuera se contesta al momento con la foto propia (200, su tipo) y la local sigue tal cual (continueRequest)");
+    if (!p.includes("s.on('Fetch.requestPaused', parada(s));") || !p.includes("ctx.newPage = async (...a) => { const p = await np(...a); await cubrirPagina(p); return p; };")
+      || !p.includes("ctx.on('page', (p) => { cubrirPagina(p).catch(() => {}); });") || !p.includes("for (const p of ctx.pages()) await cubrirPagina(p);"))
+      falla(G, P, 0, "cada página de Chromium queda cubierta antes de usarla: newPage espera la sesión; las que se abren solas y la primera de launchPersistentContext también");
+    if (!/const P = Object\.getPrototypeOf\(pw\.chromium\);/.test(p) || !/P\.launch = async function \(\.\.\.a\) \{ return cubrirNavegador\(await launch\.apply\(this, a\), this\.name\(\)\); \};/.test(p)
+      || !/P\.launchPersistentContext = async function \(\.\.\.a\) \{ return cubrir\(await persistente\.apply\(this, a\), this\.name\(\)\); \};/.test(p) || !/b\.newContext = async \(\.\.\.a\) => cubrir\(await nc\(\.\.\.a\), motor\);/.test(p))
+      falla(G, P, 0, "se cubre en el PROTOTIPO de BrowserType (launch → newContext del navegador, y launchPersistentContext), con el motor de cada uno: chromium, webkit y lo que la precarga del dispositivo envuelve");
     if (/process\.env/.test(p)) falla(G, P, 0, "la precarga no se apaga con ninguna variable de entorno (su prueba mide el defecto en un proceso sin NODE_OPTIONS)");
     const c = sinComent(C);
     if (!c.includes('const SIN_INTERNET = `--require ${JSON.stringify(join(RAIZ, "pruebas/lib/sin-internet-precarga.cjs"))}`;')
@@ -19410,6 +19429,8 @@ const guardianes = {
       falla(G, C, 0, "correr.mjs pone la precarga a TODA prueba del carril de punta a punta (envDe), PRIMERA en NODE_OPTIONS (antes que la del dispositivo), y a ninguna suite al revés (su NODE_OPTIONS entra en la huella del árbol)");
     const t = sinComent(T);
     if (!/delete env\.NODE_OPTIONS/.test(t) || !/proxy: \{ server: 'http:\/\/127\.0\.0\.1:' \+ puerto/.test(t) || !/sin-internet-precarga\.cjs/.test(t)) falla(G, T, 0, "fotosfuera9t mide el defecto (sin NODE_OPTIONS, con la red hacia afuera colgada) y el arreglo (con la precarga que puso correr.mjs)");
+    if (!/ok\(sin\.cache === 0,/.test(t) || !/ok\(con\.every\(\(f\) => f\.cache === 0\),/.test(t) || !/performance\.clearResourceTimings\(\); performance\.setResourceTimingBufferSize\(1000\);/.test(t))
+      falla(G, T, 0, "fotosfuera9t mide de verdad que con la precarga la caché del navegador sigue encendida (y que sin nada en medio la medida sirve)");
     let enParte = false;
     try { enParte = JSON.parse(readFileSync(A, "utf8")).partes.some((x) => Array.isArray(x) && x.includes("fotosfuera9t")); } catch { /* sin reparto legible: no está */ }
     if (!enParte) falla(G, A, 0, "fotosfuera9t no está en ninguna parte del reparto (no correría en el CI)");

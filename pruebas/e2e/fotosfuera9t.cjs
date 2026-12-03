@@ -14,13 +14,15 @@ const B = ENT.B;
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`, { stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
 let n = 0; const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); n++; console.log('  ✓', m); };
 const NEG = 'sabor-dominicano', DUENO = '5705550133', ADM = '5705550199';
+// Un archivo propio que el servidor sirve con caché larga (public/paginas, «immutable» en next.config.ts): el de la caché del navegador.
+const LOCAL = '/paginas/' + require('fs').readdirSync(ENT.RAIZ + '/apps/web/public/paginas').filter((x) => x.endsWith('.webp')).sort()[0];
 const PAGINAS = [[ADM, `/admin/negocios/${NEG}?tab=compa`], [DUENO, `/panel/${NEG}/compa`], [DUENO, `/panel/${NEG}/cobros/patrocinio`]];
 
 // Lo que hace cada navegador (aquí y en el proceso sin la precarga): entra con su teléfono, abre la página (goto con «load», 30 s como las pruebas) y dice
 // cuánto tardó, si venció y cómo quedaron las fotos de Pexels. Una línea JSON por página.
 const ABRIR = `
 const { chromium } = require('playwright'), { execSync } = require('child_process');
-const [B, DB, puerto, paginas, tope] = JSON.parse(process.argv[1]);
+const [B, DB, puerto, paginas, tope, local] = JSON.parse(process.argv[1]);
 const sql = (q) => execSync('docker exec ' + DB + ' psql -U tolatino -d tolatino -At -c "' + q + '"').toString().trim();
 const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(), [u, b]);
 (async () => {
@@ -41,7 +43,10 @@ const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 
     // La dirección que la página pinta sigue siendo la de la semilla (el fondo o el src): nada se reescribe.
     const enLaPagina = await p.evaluate(() => [...document.querySelectorAll('*')].some((el) => /images\\.pexels\\.com/.test(getComputedStyle(el).backgroundImage) || /images\\.pexels\\.com/.test(el.currentSrc || el.src || '')));
     const texto = (await p.innerText('body').catch(() => '')).replace(/\\s+/g, ' ').slice(0, 4000);
-    console.log(JSON.stringify({ url, ms, vencio, fotos: [...fotos.values()], enLaPagina, texto }));
+    // La caché del navegador para lo LOCAL: un archivo propio que se sirve «immutable», pedido dos veces; la segunda sale de la caché (0 bytes por la red).
+    // Una ruta de Playwright en el contexto la apaga (y para toda petición): así cayeron svc4h2, tra4w y compa7e (CI 47112016905).
+    const cache = await p.evaluate(async (u) => { performance.clearResourceTimings(); performance.setResourceTimingBufferSize(1000); for (let i = 0; i < 2; i++) await (await fetch(u)).arrayBuffer(); await new Promise((r) => setTimeout(r, 100)); const e = performance.getEntriesByName(new URL(u, location.href).href); return e.length >= 2 ? e[e.length - 1].transferSize : -1; }, local);
+    console.log(JSON.stringify({ url, ms, vencio, fotos: [...fotos.values()], enLaPagina, texto, cache }));
     await c.close();
   }
   await br.close();
@@ -51,7 +56,7 @@ const abrir = (sinPrecarga, puerto, tope, paginas = PAGINAS) => {
   // afuera): Chromium como hasta hoy. Con ella: el NODE_OPTIONS que puso correr.mjs, tal cual.
   const env = { ...process.env };
   if (sinPrecarga) delete env.NODE_OPTIONS;
-  const r = spawnSync(process.execPath, ['-e', ABRIR, JSON.stringify([B, ENT.DB, puerto, paginas, tope])], { env, encoding: 'utf8', timeout: 240000 });
+  const r = spawnSync(process.execPath, ['-e', ABRIR, JSON.stringify([B, ENT.DB, puerto, paginas, tope, LOCAL])], { env, encoding: 'utf8', timeout: 240000 });
   const filas = String(r.stdout).trim().split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l));
   if (r.status !== 0 || filas.some((f) => f.error)) throw new Error(`el navegador de la prueba falló (${r.status}): ${(filas.find((f) => f.error)?.error ?? String(r.stderr).slice(-400))}`);
   return filas;
@@ -70,11 +75,13 @@ const abrir = (sinPrecarga, puerto, tope, paginas = PAGINAS) => {
     const [sin] = abrir(true, puerto, 12000, PAGINAS.slice(0, 1)); // la de compa7f (la que cayó dos veces)
     ok(sin.vencio && sin.ms >= 11000, `${sin.url}: el goto vence (${sin.ms} ms) — es el rojo de la parte 4/8`);
     ok(sin.fotos.length > 0 && sin.fotos.some((f) => !f.termino), '  … y lo que falta es la foto de Pexels (pedida y sin terminar)');
+    ok(sin.cache === 0, `  … y, sin nada en medio, ${LOCAL} pedido dos veces sale la segunda de la caché del navegador (${sin.cache} bytes por la red): la medida de abajo sirve`);
 
     console.log('2 · Con la precarga (correr.mjs la pone en toda prueba): las tres páginas del rojo cargan y la foto se ve');
     ok((process.env.NODE_OPTIONS ?? '').includes('pruebas/lib/sin-internet-precarga.cjs'), 'correr.mjs puso la precarga en esta prueba (NODE_OPTIONS)');
     const con = abrir(false, puerto, 30000);
     ok(con.length === PAGINAS.length, 'las tres páginas');
+    ok(con.every((f) => f.cache === 0), `lo que no es una foto de afuera no se toca: con la precarga la caché del navegador sigue encendida (${con.map((f) => f.cache).join(', ')} bytes por la red en la segunda vez; una ruta de Playwright la apaga y para toda petición: CI 47112016905)`);
     for (const f of con) {
       ok(!f.vencio && f.ms < 15000, `${f.url}: carga en ${f.ms} ms con Pexels colgado`);
       ok(f.fotos.length > 0 && f.fotos.every((x) => x.termino && x.estado === 200 && x.bytes > 100) && f.enLaPagina, `  … sus ${f.fotos.length} foto(s) de Pexels terminan al momento (200, una foto propia) y la página sigue pidiendo la dirección de la semilla`);
