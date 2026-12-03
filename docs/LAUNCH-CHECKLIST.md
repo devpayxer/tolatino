@@ -2586,7 +2586,7 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       retenida por «devolucion» sigue ofreciendo «Retener» (no «Soltar», correcto), sin desborde en ninguna pantalla.
 - [x] **→ 9t** · **Dinero (después de abrir): una disputa que nace en el mismo instante en que alguien marca «Devuelta por fuera» (2 dic, 0266, revisiones
       de Fable de 35dc2bf, d46aac2 y c6b39c6) — cerrado el 3 dic:** quien cambia una devolución toma el cobro antes que la devolución, el orden de
-      `refunds_al_banco`: `fallarDevolucionPago`, `devolucionFallidaEnStripe`, `cerrarDevolucionPago` y `devolucionFallidaEnStripe` (estos dos, después del
+      `refunds_al_banco`: `fallarDevolucionPago`, `cerrarDevolucionPago` y `devolucionFallidaEnStripe` (estos dos, después del
       candado de su caso: el de Soporte `tk-` y la solicitud de Ayuda con la cita `ayb-h`, que quien la anota toma antes del cobro; `ayc-` y `sop-q` anotan
       sin tomar la solicitud, y se toma igual), `cerrarDevolucionBoletos`, `fallarDevolucionBoletos`, «Devolver otra vez» (`anotarDevolucionPago`) y
       «Devuelta por fuera» (`devueltaPorFuera`). El de «por fuera» choca con el alta de una disputa (la FK `disputes.payment_id` → `payments` toma FOR KEY
@@ -2598,11 +2598,58 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       ve `refunds_por_fuera` (0266, que mira `d.payment_id = old.payment_id`) ni `refunds_al_banco`: con una abierta así, «Devuelta por fuera» se deja y,
       si se pierde, a la persona le llega dos veces. Arreglo: unir la disputa a su cobro cuando aparece (por `stripe_payment_intent`) y que la alerta de
       disputas sin cobro salga al equipo de dinero. (3 dic)
-- [ ] **→ 9t** · **Dinero (después de abrir): el webhook de Stripe que falla no se vuelve a procesar (3 dic, revisión de Fable de ce1ad99; anterior a 0266):**
-      `app/api/stripe/webhook/route.ts` anota el evento en `stripe_events` ANTES de aplicarlo; si la transacción aborta (bloqueo mutuo, la base que rechaza)
-      responde 500 y guarda el error, pero el reintento de Stripe choca con `on conflict (id) do nothing` y sale «repetido» con 200 sin aplicarlo, y nada
-      barre los eventos con `error` y sin `processed_at`. Una devolución que Stripe dio por fallida se perdería así. Arreglo: reaplicar el evento que no se
-      procesó (en el reintento, con su candado, o con un barrido de los que tienen error) y avisar al equipo si sigue fallando. (3 dic)
+- [x] **→ 9t** · **Dinero (después de abrir): el webhook de Stripe que falla no se vuelve a procesar (3 dic, revisión de Fable de ce1ad99; anterior a 0266)
+      — cerrado el 3 dic (0267, revisión de Fable de 546e024):** `app/api/stripe/webhook/route.ts` anotaba el evento con `on conflict (id) do nothing` y,
+      si ya existía, respondía 200 «repetido» sin mirar `processed_at`: si aplicarlo fallaba (o el proceso moría entre anotarlo y aplicarlo), el
+      reintento de Stripe recibía 200 y el evento no se aplicaba NUNCA (una devolución que Stripe dio por fallida, una disputa, un cobro confirmado por
+      el banco). Ahora la ruta solo verifica la firma y llama a `lib/stripe-eventos.ts › procesarEvento`, que lo anota y lo **reclama** con un update
+      atómico (`stripe_events.claimed_at`, `attempts`; sin procesar y sin reclamo, o con uno de más de 5 minutos: un proceso que murió). Sin reclamo,
+      200 solo si ya está procesado; si otra entrega lo está aplicando, 409; si aplicar falla, suelta el reclamo, guarda el error y 500 (Stripe lo
+      reintenta y esta vez se aplica). El barrido central (tarea `stripeEventos`) aplica los que llevan más de 10 minutos sin aplicarse con el mismo
+      reclamo (los de menos intentos primero, por tandas, cada uno por su cuenta; también pasados los 3 días en que Stripe deja de reintentar); a los 8
+      intentos, la alerta **Evento de Stripe sin aplicar** (`webhook_stuck`) al equipo de dinero, una, que se cierra sola al aplicarse (y, si ese cierre
+      se corta, `cerrarAlertasResueltas`). `aplicar` es idempotente: `payment_intent.succeeded` y `amount_capturable_updated` siguen la verificación
+      que una entrega anterior ya dejó 'verificada' (las continuaciones leen su estado: la renovación por la llave de su evento; renta, plan y
+      patrocinio por su intención); `devolucionFallidaEnStripe` sobre una ya fallida («ya») vuelve a pedir su alerta (una por devolución), y la alerta
+      ya no se traga su error: si no se anota, la entrega falla y el reintento la abre. Guardián `webhookSeReprocesa`; al revés:
+      `alrevesWebhookReproceso`; con la base: `pruebas/e2e/webhook9t.cjs` (falla una vez y la segunda entrega lo aplica; dos a la vez, una; el
+      barrido, el reclamo de un proceso que murió y el tope con su alerta; la alerta de la fallida que no se anotó). Ayuda: `admin-conciliacion.md`
+      («Un evento que no se pudo aplicar», ES/EN). **Lo que no cambia:** si `reabrirOtraVez` (la alerta de la fallida de antes, en «Devolver otra vez»)
+      falla, solo va al registro, como antes; un evento que falla siempre queda con su alerta abierta y el barrido lo sigue intentando. (3 dic)
+      **Revisión de Fable de e59d2ad (M1–M7, 3 dic):** (M1) un evento que dice el estado de un objeto (`account.updated`, `charge.dispute.*`,
+      `payout.*`: lista `ESTADO_POR_OBJETO`) no se aplica si ya se procesó otro del mismo objeto creado después (`stripe_events.object_id`,
+      `stripe_created`; queda procesado con la nota «superado»), con el objeto tomado (candado por objeto) mientras se mira y se aplica; los demás
+      (`SIN_ORDEN`) miran su estado en el libro; todo `case` en una de las dos listas (guardián `eventoViejoNoPisa`). (M2) Los pendientes de antes de
+      la 0267 quedaron apartados (`parked_at`) con su alerta `webhook_stuck` para revisarlos a mano; el barrido no los toma. (M3) Soltar y marcar, solo
+      con el reclamo propio (`claimed_at` devuelto). (M4) El aviso de la disputa al negocio y el del cobro de Pro van con su llave (`unaVez`) y dicen
+      si quedaron: si no, el evento falla y el reintento lo manda (el recibo de Pro, por su llave `rcpt-`). (M5) Espera creciente entre intentos
+      (10 min, el doble cada vez, hasta 6 h) y el evento ya alertado no deja roja la tarea `stripeEventos`. (M6) `din9t4` (7): los eventos con la
+      verificación ya 'verificada', dos veces y a la vez con la hoja, contra la base. (M7) El barrido de `webhook9t` acotado a sus eventos
+      (`barrerEventos({ solo })`); `webhook9t` asignada en `pruebas/reparto.json`.
+      **Tercera revisión de Fable (77a3e27, 3 dic):** (B1) el candado de sesión por objeto en una conexión aparte vaciaba el pool (max 10) con 10 o más
+      eventos de estado a la vez (los `payout.*` del martes): ahora mirar, aplicar y marcar van en UNA transacción y UNA conexión con
+      `pg_advisory_xact_lock` (los handlers de estado reciben la conexión: `aplicarEstado`, `registrarDisputaEn`, `cerrarDisputaEn`, `registrarPayout(…, c)`);
+      el orden se mira con `stripe_events.applied_at` (escrito con el estado), no con `processed_at`, que espera al aviso de la disputa. (m1) El cierre de
+      una disputa que todavía no está en el libro lanza y se reintenta. (m2) El exponente de la espera, acotado (`least(…, 10)`). (m3) El mismo `created`:
+      los dos se aplican, en orden (probado). (m5) Un aviso que no quedó porque falta su plantilla alerta (`notice_stuck webhook:<evento>`) y el evento
+      queda aplicado; lo pasajero lanza. (m6) La alerta de un evento apartado se cierra al aplicarse. reciboPro con la misma llave: un correo (probado).
+- [ ] **→ 9t** · **Webhook de Stripe (0267): menores de la tercera revisión de Fable (3 dic; sube sin esto, ninguno mueve dinero):** (n1) un evento de
+      estado que no escribe nada igual marca `applied_at` y «supera» a los más viejos: `charge.dispute.closed` con un estado desconocido (`disputas.ts`
+      devuelve null antes de mirar si la disputa existe) y `account.updated` de una cuenta sin fila todavía (`acciones-cobros.ts` crea la cuenta en Stripe
+      antes de la fila) → marcar `applied_at` solo si el handler escribió filas, y en `cerrarDisputaEn` mirar si existe antes del null por estado; (n2) el
+      aviso de cierre de la disputa (ganada/perdida) no se reintenta si el proceso muere entre el commit y el aviso → llave `unaVez` y re-pedirlo como el de
+      la disputa nueva; (n3) `aplicar()` exportado corre los de estado sin candado ni «superado»: comentario o guardián para que nadie lo llame con esos
+      tipos; (n4) la prueba de 12 a la vez usa cuentas que no existen: añadir muchos eventos del MISMO objeto a la vez. (3 dic)
+- [ ] **→ 9t** · **Al elegir la base de producción: los candados de sesión de Postgres no funcionan detrás de un pooler en modo transacción (3 dic,
+      tercera revisión de Fable de 77a3e27, m4):** `pg_advisory_lock` (de sesión) queda en la conexión del servidor que el pooler (PgBouncer en modo
+      transaction, el pooler de un proveedor gestionado) le da a otra petición: no protege nada y puede quedar puesto. Hoy el código no usa ninguno (el
+      webhook pasó a `pg_advisory_xact_lock`); los de transacción (`pg_advisory_xact_lock`, en todo el dinero) sí funcionan. Si producción va detrás de un
+      pooler en modo transacción, un guardián que prohíba `pg_advisory_lock(` fuera de las pruebas. (3 dic)
+- [ ] **→ 9t** · **Dinero (después de abrir): la devolución de la cola de Soporte (`sop-q`) que Stripe da por fallida resta lo que quizá nunca se sumó
+      (3 dic, revisión de Fable de 546e024, m4):** en `sop-q<cola>` lo devuelto de la solicitud (`help_requests.refunded_cents`) lo suma el paso 3 de
+      Colas, después de que la devolución sale, no quien la cierra. `devolucionFallidaEnStripe` resta su monto de la solicitud (con `greatest(0, …)`): si
+      Stripe la da por fallida antes de que el paso 3 la sumara (o el paso 3 nunca corrió), resta lo de otra devolución de la misma solicitud. Arreglo:
+      que quien la cierra la sume en su transacción (como `ayb-h`) o que el webhook reste solo lo que el paso 3 anotó. (3 dic)
 - [ ] **→ 9q** · **Dinero por clase: lo que solo se comprueba con Stripe de verdad (de «lo que queda después de 9t8», 2 dic):** (e) suscribir el endpoint del
       webhook a los 14 eventos, también de cuentas conectadas (es la línea «El webhook de Stripe de verdad», Paquete 9-1); (f) confirmar con la cuenta real
       que `GET /v1/refunds?payment_intent=` devuelve la metadata de una devolución de la plataforma (la del patrocinio): stripe-mock lo valida contra la

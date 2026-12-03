@@ -1055,7 +1055,8 @@ export async function devolucionFallidaEnStripe(stripeRefundId: string, motivo: 
   const why = String(motivo || "failed").slice(0, 60);
   const h = await tx(async (c) => {
     // (Revisión de Fable de ce1ad99, 1) El caso PRIMERO (lo de abajo toca help_requests y support_cases), como cerrarDevolucionPago: por la llave de la
-    // devolución (la de los boletos si es de otra vez), la misma que lee el update.
+    // devolución (la de los boletos si es de otra vez), la misma que lee el update. Se lee sin candado: si otra entrega la deja fallida en medio, el update
+    // de abajo ya no la encuentra 'done' y no hace nada (el caso de más se suelta con la transacción); la llave no cambia (split_part quita «~fallida-»).
     const k = (await c.query<{ idem: string }>(`select split_part(coalesce((select x.idem_key from refunds x where x.id = r.lines_of), r.idem_key), '~fallida-', 1) as idem
                                                   from refunds r where r.status = 'done' and r.stripe_refund_id = $1`, [stripeRefundId])).rows[0];
     if (k) await bloquearCaso(c, k.idem);
@@ -1077,13 +1078,7 @@ export async function devolucionFallidaEnStripe(stripeRefundId: string, motivo: 
     // Lo que To'Latino había cedido de su comisión en esos boletos deja de contar con la devolución fallida (evt_liq_calc, 0199).
     const cx = /^evtcx-(\d{1,18})-\d{1,18}$/.exec(r.idem);
     if (cx) await c.query(`update event_cancellations set refunded_cents = greatest(0, refunded_cents - $2) where id = $1::bigint`, [cx[1], r.amt]);
-    const bol = (await c.query<{ num: string; quien: string | null; codes: string | null; titulares: string | null }>(
-      `select o.number as num, nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), '') as quien,
-              string_agg(t.code, ', ' order by t.id) as codes,
-              string_agg(distinct nullif(trim(coalesce(h.first_name, '') || ' ' || left(coalesce(h.last_name, ''), 1)), ''), ', ') as titulares
-         from ticket_refund_lines l join operations o on o.id = l.operation_id left join users u on u.id = o.user_id
-         left join tickets t on t.id = l.ticket_id left join users h on h.id = t.holder_user_id
-        where l.refund_id = $1::bigint group by o.number, u.first_name, u.last_name`, [r.lineas])).rows[0] ?? null;
+    const bol = await boletosDeFallida(c, r.lineas);
     const l = (await c.query<{ st: string; op: string }>(
       `with x as (select coalesce(sum(amount_cents), 0)::int as hecho from refunds where payment_id = $1::bigint and status = 'done'),
             y as (select p.id, least(p.amount_cents, greatest(x.hecho, p.refunded_cents - $2::int)) as dev from payments p, x where p.id = $1::bigint)
@@ -1095,27 +1090,49 @@ export async function devolucionFallidaEnStripe(stripeRefundId: string, motivo: 
     }
     return { ...r, bol };
   });
-  const { alertar } = await import("./dinero-alertas");
-  if (h?.bol) {
+  if (h) { await avisarFallida(h, why, false); return "anotada"; }
+  const ya = (await db().query<{ id: string; amt: number; otra: string | null; lineas: string; biz: string | null; city: string | null }>(
+    `select r.id::text, r.amount_cents as amt, r.retry_of::text as otra, coalesce(r.lines_of, r.id)::text as lineas, p.business_id as biz, p.city_id as city
+       from refunds r join payments p on p.id = r.payment_id where r.stripe_refund_id = $1 and r.status = 'failed'`, [stripeRefundId])).rows[0];
+  if (ya) {
+    // 3 dic (0267, webhook que se reprocesa) · Ya estaba fallida: si la entrega que la marcó se cortó antes de su alerta (o la alerta falló), esta la abre;
+    // la alerta es una por devolución (alertar no abre otra), así que el evento repetido de una que ya la tiene no hace nada. Guardián webhookSeReprocesa.
+    await avisarFallida({ ...ya, bol: await boletosDeFallida(db(), ya.lineas) }, why, true);
+    return "ya";
+  }
+  await (await import("./dinero-alertas")).alertar("refund_failed", stripeRefundId, { monto, detalle: { es: `Stripe dio por fallida la devolución ${stripeRefundId} de ${money(monto)} (${why}), que no está en nuestro libro: mírala en Stripe.`,
+    en: `Stripe marked refund ${stripeRefundId} of ${money(monto)} as failed (${why}); it is not in our ledger: check it in Stripe.` } });
+  return "fuera";
+}
+type FallidaEnStripe = { id: string; amt: number; biz: string | null; city: string | null; otra: string | null; bol: { num: string; quien: string | null; codes: string | null; titulares: string | null } | null };
+/* 9t3 · Qué boletos y de quién (la alerta de una devolución de boletos que Stripe dio por fallida). */
+async function boletosDeFallida(c: Pick<PoolClient, "query">, lineas: string): Promise<FallidaEnStripe["bol"]> {
+  return (await c.query<{ num: string; quien: string | null; codes: string | null; titulares: string | null }>(
+      `select o.number as num, nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), '') as quien,
+              string_agg(t.code, ', ' order by t.id) as codes,
+              string_agg(distinct nullif(trim(coalesce(h.first_name, '') || ' ' || left(coalesce(h.last_name, ''), 1)), ''), ', ') as titulares
+         from ticket_refund_lines l join operations o on o.id = l.operation_id left join users u on u.id = o.user_id
+         left join tickets t on t.id = l.ticket_id left join users h on h.id = t.holder_user_id
+        where l.refund_id = $1::bigint group by o.number, u.first_name, u.last_name`, [lineas])).rows[0] ?? null;
+}
+/* La alerta refund_failed de una devolución que Stripe dio por fallida (una por devolución: alertar no abre otra) y, si era la de otra vez de unos boletos,
+   la de antes se reabre. reintento: la llama una entrega que la encontró ya fallida; solo reabre si la alerta se abrió ahora (si ya estaba, la primera
+   entrega llegó hasta aquí). 3 dic (0267) · Si la alerta no se anota, el error SALE (antes se tragaba): la entrega del webhook falla (500), Stripe o el
+   barrido la reprocesan y la encuentran ya fallida («ya»): entonces se abre. Guardián webhookSeReprocesa. */
+async function avisarFallida(h: FallidaEnStripe, why: string, reintento: boolean): Promise<void> {
+  const { alertar, reabrirOtraVez } = await import("./dinero-alertas");
+  if (h.bol) {
     // 9t3 · Qué boletos y de quién: una persona del equipo decide con eso (devolver otra vez o reponer el boleto); nada de eso pasa solo.
     const b = h.bol, quien = b.quien ?? "sin nombre", tit = b.titulares && b.titulares !== b.quien ? ` (a nombre de ${b.titulares})` : "", titEn = b.titulares && b.titulares !== b.quien ? ` (held by ${b.titulares})` : "";
-    await alertar("refund_failed", h.id, { monto: h.amt, negocio: h.biz, ciudad: h.city, detalle: {
+    const nueva = await alertar("refund_failed", h.id, { monto: h.amt, negocio: h.biz, ciudad: h.city, detalle: {
       es: `Stripe dio por fallida la devolución de ${money(h.amt)} de la orden de boletos ${b.num} de ${quien} (${why}): el dinero no llegó a la tarjeta. Boletos: ${b.codes ?? "solo extras"}${tit}. Siguen devueltos (no entran) y su saldo volvió al cobro: decide con la persona si se le devuelve otra vez o se le repone el boleto.`,
-      en: `Stripe marked the ${money(h.amt)} refund of ticket order ${b.num} from ${quien} as failed (${why}): the money did not reach the card. Tickets: ${b.codes ?? "extras only"}${titEn}. They stay refunded (no entry) and the balance is back on the charge: decide with the person whether to refund again or reissue the ticket.` } }).catch(() => undefined);
+      en: `Stripe marked the ${money(h.amt)} refund of ticket order ${b.num} from ${quien} as failed (${why}): the money did not reach the card. Tickets: ${b.codes ?? "extras only"}${titEn}. They stay refunded (no entry) and the balance is back on the charge: decide with the person whether to refund again or reissue the ticket.` } });
     // 0209 · Era la devolución de otra vez: la alerta de la fallida de antes se reabre y dice dónde sigue.
-    if (h.otra) await (await import("./dinero-alertas")).reabrirOtraVez(h.otra, h.id).catch(() => false);
-    return "anotada";
-  }
-  if (!h) {
-    const ya = (await db().query(`select 1 from refunds where stripe_refund_id = $1 and status = 'failed'`, [stripeRefundId])).rowCount;
-    if (ya) return "ya";
-    await alertar("refund_failed", stripeRefundId, { monto, detalle: { es: `Stripe dio por fallida la devolución ${stripeRefundId} de ${money(monto)} (${why}), que no está en nuestro libro: mírala en Stripe.`,
-      en: `Stripe marked refund ${stripeRefundId} of ${money(monto)} as failed (${why}); it is not in our ledger: check it in Stripe.` } }).catch(() => undefined);
-    return "fuera";
+    if (h.otra && (!reintento || nueva)) await reabrirOtraVez(h.otra, h.id).catch(() => false);
+    return;
   }
   await alertar("refund_failed", h.id, { monto: h.amt, negocio: h.biz, ciudad: h.city, detalle: { es: `Stripe dio por fallida una devolución de ${money(h.amt)} que ya estaba hecha (${why}): el dinero no llegó a la tarjeta. Quedó fallida y su saldo volvió al cobro: si todavía se debe, devuélvela otra vez.`,
-    en: `Stripe marked an already made ${money(h.amt)} refund as failed (${why}): the money did not reach the card. It is now failed and its balance is back on the charge: if it is still owed, refund it again.` } }).catch(() => undefined);
-  return "anotada";
+    en: `Stripe marked an already made ${money(h.amt)} refund as failed (${why}): the money did not reach the card. It is now failed and its balance is back on the charge: if it is still owed, refund it again.` } });
 }
 
 /* 9k · Devolver de una operación con varios cobros (L448: estimado + «algo más» + visita; L455: planes y rentas, un cobro por período). Se reparte entre

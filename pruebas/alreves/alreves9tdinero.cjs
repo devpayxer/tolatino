@@ -14,7 +14,7 @@ const DI = 'apps/web/lib/disputas.ts', SU = 'apps/web/lib/suscripcion.ts', BO = 
 const D = 'devolucionEnDosPasos', W = 'estadoEnElWhere', K = 'candadoEnSuConexion';
 // 9t2 (21 nov): los guardianes de «Dinero por clase, 21 nov».
 const L = 'llaveSoloUnDia', C = 'casoSeCierraConSuDevolucion', I = 'intencionAntesDeStripe', A = 'alertaSoloConCaminoReal', H = 'webhookDevolucionFallida', DC = 'disputaCierraSuCaso';
-const PA = 'apps/web/lib/patrocinio.ts', AD = 'apps/web/app/admin/acciones-dinero.ts', PB = 'apps/web/lib/pagos-banco.ts', DA = 'apps/web/lib/dinero-alertas.ts', RT = 'apps/web/app/api/stripe/webhook/route.ts';
+const PA = 'apps/web/lib/patrocinio.ts', AD = 'apps/web/app/admin/acciones-dinero.ts', PB = 'apps/web/lib/pagos-banco.ts', DA = 'apps/web/lib/dinero-alertas.ts', RT = 'apps/web/lib/stripe-eventos.ts'; // 3 dic (0267): la lista y aplicar viven en lib/stripe-eventos.ts
 const IF = 'intentoFallidoQueda';
 // 9t3 (21 nov, LAUNCH «Dinero por clase, 21 nov · lo que quedó», a–f): cobroProAnotadoAntes, manoTrasLaLlave, boletoFallidoCoherente, ayudaNoReabreConDinero,
 // webhookEventosEscritos (y lo nuevo de llaveSoloUnDia); su prueba con la base es pruebas/e2e/din9t3.cjs.

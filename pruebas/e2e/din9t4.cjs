@@ -1665,6 +1665,53 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
       const q = negDe(T.num).map((z) => z.es ?? z).join(' | ');
       ok(/no confirmó el cobro de la renta con su banco · no se cobró nada y se soltó el depósito de \$50/.test(q), `desde el barrido, el negocio lee lo que pasó con el depósito («${q}»)`);
     }
+    {
+      // 3 dic (0267, revisión de Fable de e59d2ad, M6) · El webhook (lib/stripe-eventos › aplicar, el REAL) con la verificación que ya está 'verificada': la hoja
+      // la pasó a verificada y se cortó antes de seguirla (antes el webhook no la seguía nunca: solo quien la pasaba de 'pendiente'); el mismo evento
+      // dos veces, otro evento del mismo intento y la hoja a la vez: una sola vez. Lo demás del reproceso: pruebas/e2e/webhook9t.cjs.
+      const EV = cargar('apps/web/lib/stripe-eventos.ts', { '@/lib/db': D, '@/lib/disputas': {}, '@/lib/cobros': cobros, '@/lib/dinero-alertas': alertas, '@/lib/rentas': RE, '@/lib/planes': PL,
+        '@/lib/patrocinio': PA, '@/lib/suscripcion': {} });
+      const evPi = (type, pi) => ({ id: `evt_fake_9t4w_${crypto.randomBytes(5).toString('hex')}`, type, data: { object: { id: pi } } });
+      // (a) «Un día más»: la hoja la dejó verificada y se cortó; el webhook (dos veces) la sigue una vez.
+      const T = await renta(S7, { st: 'out' });
+      P.para = T.pref; P.plan = ['3ds'];
+      await RE.rentaCliente(S7.u, T.num, 'dia', undefined, crypto.randomUUID());
+      const pi = P.ult3ds;
+      await confirma(pi);
+      const e1 = evPi('payment_intent.succeeded', pi);
+      await EV.aplicar(e1); await EV.aplicar(e1);
+      ok((await rnt(T.rid)).dias === 3 && await pagosRenta(T.op) === 1 && avisosA('biz_renta', 'b', T.num).length === 1 && (await intDe(T.rid, 'dia-%')).st === 'done',
+        `(M6) la hoja la dejó verificada y se cortó: payment_intent.succeeded (dos veces) la sigue una vez (${(await rnt(T.rid)).dias} días, ${await pagosRenta(T.op)} cobro)`);
+      // (b) A la vez: la hoja, payment_intent.succeeded y amount_capturable_updated del mismo intento.
+      const T2 = await renta(S7, { st: 'out' });
+      P.para = T2.pref; P.plan = ['3ds'];
+      await RE.rentaCliente(S7.u, T2.num, 'dia', undefined, crypto.randomUUID());
+      const pi2 = P.ult3ds;
+      await confirma(pi2);
+      await Promise.all([RE.trasVerificacionRenta(pi2), EV.aplicar(evPi('payment_intent.succeeded', pi2)), EV.aplicar(evPi('payment_intent.amount_capturable_updated', pi2))]);
+      await EV.aplicar(evPi('payment_intent.amount_capturable_updated', pi2));
+      ok((await rnt(T2.rid)).dias === 3 && await pagosRenta(T2.op) === 1 && avisosA('biz_renta', 'b', T2.num).length === 1,
+        `(M6) la hoja y los dos eventos a la vez (y otro después): un día, un cobro, un aviso (${(await rnt(T2.rid)).dias} días, ${await pagosRenta(T2.op)} cobro)`);
+      // (c) El plan del Hogar: verificado y cortado; dos eventos y la hoja a la vez: el mes una vez.
+      const L = await plan(S7);
+      P.para = L.pref; P.plan = ['3ds'];
+      await PL.barrerPlanes({ numero: L.num });
+      const pi3 = P.ult3ds, s0 = await sub(L.id);
+      await confirma(pi3);
+      await Promise.all([EV.aplicar(evPi('payment_intent.succeeded', pi3)), EV.aplicar(evPi('payment_intent.succeeded', pi3)), PL.trasVerificacionPlan(pi3)]);
+      const z = await sub(L.id);
+      ok((await intenciones('plan', L.id))[0].st === 'done' && z.cobros === 1 && z.next !== s0.next && await pagosDe(L.op, 'plan') === 1 && avisados.filter((x) => x[2] === 'plan_cobro' && x[4]?.ref?.[1] === L.num).length === 1,
+        `(M6) el plan: la hoja y dos eventos a la vez: el mes cobrado una vez (${z.cobros} cobro)`);
+      // (d) Solo el webhook (la hoja no siguió): el plan también.
+      const L2 = await plan(S7);
+      P.para = L2.pref; P.plan = ['3ds'];
+      await PL.barrerPlanes({ numero: L2.num });
+      const pi4 = P.ult3ds;
+      await confirma(pi4);
+      const e4 = evPi('payment_intent.succeeded', pi4);
+      await EV.aplicar(e4); await EV.aplicar(e4);
+      ok((await intenciones('plan', L2.id))[0].st === 'done' && (await sub(L2.id)).cobros === 1 && await pagosDe(L2.op, 'plan') === 1, '(M6) el plan verificado por la hoja que se cortó: el webhook lo sigue, una vez');
+    }
   }
   console.log('9 · 29 nov (revisión de 0243): las verificaciones de quien no está se miran espaciadas; la que nace tarde no alerta; el plan no cambia la tarjeta mientras espera; el «no» dice lo que sigue; el panel lo dice');
   {

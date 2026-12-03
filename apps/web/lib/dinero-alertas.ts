@@ -33,7 +33,10 @@ import { aSuNombre, esSuNegocio, esSuPersona } from "./su-persona";
    del Hogar y sin su cuenta de cobro conectada (planes › esperaCuenta): sus planes esperan sin visitas ni cobros. Una por negocio mientras tenga planes
    esperando (sujeto cuenta:<negocio>:<plan>:<mes> del primero); se cierra sola cuando ninguno espera (la conectó y siguieron, o se cancelaron). */
 export type TipoAlerta = "refund_stuck" | "transfer_reversal_stuck" | "dispute_due" | "recon_diff" | "recon_no_corrio" | "payout_failed" | "refund_failed" | "charge_unapplied"
-  | "transfer_stuck" | "charge_stuck" | "offsession_stuck" | "offsession_unapplied" | "gateway_review" | "hold_stuck" | "extra_refund_stuck" | "notice_stuck" | "account_missing";
+  | "transfer_stuck" | "charge_stuck" | "offsession_stuck" | "offsession_unapplied" | "gateway_review" | "hold_stuck" | "extra_refund_stuck" | "notice_stuck" | "account_missing"
+  /* 3 dic (0267) · webhook_stuck: un evento de Stripe que no se pudo aplicar después de stripe-eventos › TOPE_INTENTOS intentos (sujeto: el id del evento);
+     se cierra sola cuando se aplica (el barrido lo sigue intentando). */
+  | "webhook_stuck";
 type Bi = { es: string; en: string };
 const QUE: Record<TipoAlerta, Bi> = {
   refund_stuck: { es: "una devolución atascada", en: "a stuck refund" }, transfer_reversal_stuck: { es: "una transferencia sin saldo para revertir", en: "a transfer that cannot be reversed" },
@@ -49,6 +52,7 @@ const QUE: Record<TipoAlerta, Bi> = {
   extra_refund_stuck: { es: "devolver lo que Stripe hizo de más", en: "refunding what Stripe made in excess" },
   notice_stuck: { es: "un aviso que no llegó", en: "a notice that did not arrive" },
   account_missing: { es: "un negocio con planes y sin su cuenta de cobro", en: "a business with plans and no payout account" },
+  webhook_stuck: { es: "un evento de Stripe que no se pudo aplicar", en: "a Stripe event that could not be applied" },
 };
 import { usd as money } from "./dinero-comun";
 
@@ -374,7 +378,7 @@ export async function notaEnTx(c: Pick<import("pg").PoolClient, "query">, alerta
    la misma transacción que anotaría. Antes lo miraba quien llamaba, antes del candado: si el equipo la resolvía en esos milisegundos, quedaba una nota
    «resuelta_sola» detrás de la suya. */
 export type KindSola = "charge_stuck" | "offsession_stuck" | "transfer_stuck" | "hold_stuck" | "extra_refund_stuck" | "gateway_review" | "refund_stuck" | "transfer_reversal_stuck" | "refund_failed"
-  | "notice_stuck" | "account_missing";
+  | "notice_stuck" | "account_missing" | "webhook_stuck";
 export async function cerrarAlertaSola(kind: KindSola, sujeto: string, nota: Bi): Promise<boolean> {
   return tx(async (c) => {
     // El candado de la alerta primero; la última nota, después, en otra sentencia (ve lo que otro cerró mientras esperaba): una sola vez, y nunca detrás de
@@ -446,8 +450,11 @@ export async function cerrarAlertasResueltas(): Promise<number> {
                      -- 29 nov (0249) · El negocio con planes y sin su cuenta de cobro (account_missing): cuando ya ninguno de sus planes la espera (la conectó y
                      -- siguieron, o se cancelaron). Por el índice de los que esperan (plan_subs_espera_cuenta_idx).
                      union all select case when exists (select 1 from plan_subscriptions z where z.business_id = a.business_id and z.status = 'paused' and z.account_wait_at is not null)
-                                           then 'pending' else 'cuenta_lista' end where a.kind = 'account_missing') o on true
-      where a.kind in ('charge_stuck', 'offsession_stuck', 'transfer_stuck', 'hold_stuck', 'extra_refund_stuck', 'gateway_review', 'refund_stuck', 'transfer_reversal_stuck', 'refund_failed', 'notice_stuck', 'account_missing')
+                                           then 'pending' else 'cuenta_lista' end where a.kind = 'account_missing'
+                     -- 3 dic (0267) · El evento de Stripe que no se podía aplicar (webhook_stuck): cuando ya se aplicó (stripe-eventos lo cierra en el acto; si eso se
+                     -- corta, aquí).
+                     union all select case when e.processed_at is not null then 'evento_aplicado' else 'pending' end from stripe_events e where a.kind = 'webhook_stuck' and e.id = a.subject_id) o on true
+      where a.kind in ('charge_stuck', 'offsession_stuck', 'transfer_stuck', 'hold_stuck', 'extra_refund_stuck', 'gateway_review', 'refund_stuck', 'transfer_reversal_stuck', 'refund_failed', 'webhook_stuck', 'notice_stuck', 'account_missing')
         and o.st not in ('pending', 'paying')
         and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') not in ('resuelta_sola', 'resuelta', 'resuelta_a_mano')
       order by a.id limit 100`)).rows;
@@ -589,6 +596,8 @@ export const CERRADA_TARJETA: Bi = {
   en: "Closed by itself: a sweep retry sent the «change your card» notice afterwards (the process had stopped right after opening this alert)." };
 const CERRADA: Record<string, Bi> = {
   done: { es: "Cerrada sola: el cobro quedó hecho.", en: "Closed by itself: the charge is done." },
+  // 3 dic (0267) · webhook_stuck.
+  evento_aplicado: { es: "Cerrada sola: el evento de Stripe se aplicó en un reintento.", en: "Closed by itself: the Stripe event was applied on a retry." },
   // 29 nov (0249) · account_missing.
   cuenta_lista: { es: "Cerrada sola: ningún plan del negocio espera ya su cuenta de cobro (la conectó y siguieron, o se cancelaron).", en: "Closed by itself: none of the business's plans is waiting for its payout account anymore (it connected it and they continued, or they were cancelled)." },
   failed: { es: "Cerrada sola: la intención quedó fallida (no se cobró).", en: "Closed by itself: the intent failed (nothing was charged)." },
