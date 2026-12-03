@@ -22528,6 +22528,24 @@ const guardianes = {
     if (!/rama = ramaDeTrabajo\(\{ sinRed: true \}\)\.remota;/.test(s) || !/if \(sinRed\) remotas = git\("for-each-ref"/.test(s)) falla(G, S, 0, "--plan no usa la red: la rama remota de trabajo sale de refs/remotes/origin (ramaDeTrabajo({ sinRed: true })), no de git ls-remote");
     for (const l of s.split("\n").filter((x) => /["'`]push["'`]|git push/.test(x)))
       if (/--force|--mirror|--delete|--prune|["'`](-f|-d|\+[^"'`]*)["'`]|\bforce\s*:/.test(l)) falla(G, S, 0, `nunca fuerza ni borra ramas: un push con --force, -f, «+», --mirror o --delete (${l.trim().slice(0, 120)})`);
+    // 3 dic (punto 5, cambia AG) · Volver a correr una corrida: solo en reintentarRed, UNA vez, y solo si decidirReintento dijo que el intento 1 cayó
+    // SOLO por la infraestructura (pasos de la API, registro y anotaciones). Ningún otro «rerun» en la herramienta; la evidencia, como mucho, del
+    // intento 2; y el «reintento» que la abre sale SOLO de intento1DeRed (leído de la API en buscarEvidencia, y el de R2 de la cadena, de ahí).
+    {
+      const rr = /\nasync function reintentarRed\([\s\S]*?\n\}/.exec(s)?.[0] ?? "", fuera = s.replace(rr, "");
+      const iD = rr.indexOf("const d = decidirReintento({ run, trabajos: trabajos1, registros, anotaciones, repo });\n  if (!d.pedir) {"), iP = rr.indexOf('gh("api", "-X", "POST", `repos/${repo}/actions/runs/${run.id}/rerun-failed-jobs`)');
+      const ly = /async function lanzarYEsperar\([\s\S]*?\n\}/.exec(s)?.[0] ?? "", ec = /export function evaluarCorrida\([\s\S]*?\n\}/.exec(s)?.[0] ?? "";
+      if (!rr || /rerun/.test(fuera) || iD < 0 || iP < iD || (rr.match(/rerun-failed-jobs`\)/g) ?? []).length !== 1 || !ly.includes('if (r.conclusion === "failure" || r.conclusion === "cancelled") { const r2 = await reintentarRed({ repo, run: r }); if (r2) r = r2; }')
+        || !ec.includes("const deRed = run.run_attempt === 2 && reintento?.ok === true"))
+        falla(G, S, 0, "volver a correr solo en reintentarRed: una vez (rerun-failed-jobs), tras decidirReintento (el intento 1 cayó SOLO por la infraestructura), y la evidencia como mucho del intento 2");
+      const be = /export async function buscarEvidencia\([\s\S]*?\n\}/.exec(s)?.[0] ?? "";
+      const llamadas = [...s.matchAll(/(?<!function )evaluarCorrida\(\{[^\n]*\breintento\b[^\n]*\}\)/g)].map((m) => m[0]);
+      if (!be.includes("const reintento = await intento1DeRed(io, r);") || !be.includes("candidatas.push({ run: r, trabajos, registro, arbolDeRun, difRunHead, reintento });")
+        || llamadas.length !== 2 || !llamadas.some((l) => /, reintento \}\)$/.test(l)) || !llamadas.some((l) => /, reintento: r2\?\.reintento \?\? null \}\)$/.test(l)))
+        falla(G, S, 0, "el intento 2 solo se abre con lo que intento1DeRed lee de la API (buscarEvidencia, y R2 de la cadena desde ahí): ningún otro «reintento» llega a evaluarCorrida");
+      if (!rr.includes("for (const j of rojosDelIntento(trabajos1)) {") || !rr.includes("try { registros[j.id] = registroDe(repo, j.id); }") || !rr.includes("try { anotaciones[j.id] = anotacionesDe(repo, j.id); }"))
+        falla(G, S, 0, "reintentarRed lee de la API, de cada trabajo rojo del intento 1, su registro y sus anotaciones (el tope de tiempo y el runner sin comunicación se demuestran con ellas)");
+    }
     for (const m of s.matchAll(/HEAD:([^"'`\s,)\]]+)/g)) if (!["main", "pruebas", "refs/heads/${rama}"].includes(m[1])) falla(G, S, 0, `empuja a «HEAD:${m[1]}»: solo main, pruebas y la rama de trabajo`);
     if (/:produccion\b|refs\/heads\/produccion|["'`]produccion["'`]/.test(s)) falla(G, S, 0, "la rama de producción no es destino de esta herramienta");
     const pe = SUBIR.planDeEmpuje?.({ clases: ["despliegue"], rama: "r", remotaRama: "a", head: "b" }) ?? [];
@@ -22716,6 +22734,8 @@ const guardianes = {
         "    trabajos: (id) => m(`t${id}`, () => trabajosDe(repo, id)),",
         "    trabajosIntento: (id, n) => m(`t${id}/${n}`, () => trabajosDeIntento(repo, id, n)),",
         "    registro: (id) => m(`r${id}`, () => registroDe(repo, id)),",
+        // 3 dic (punto 5) · Las anotaciones del check-run de cada trabajo rojo del intento 1 (el tope de tiempo, el runner sin comunicación).
+        "    anotaciones: (id) => m(`n${id}`, () => anotacionesDe(repo, id)),",
         "    tenerCommit: (sha) => tenerCommit(sha),",
         "    arbol: (sha) => git(\"rev-parse\", `${sha}^{tree}`).trim(),",
         "    difNombres: (a, b) => git(\"diff\", \"--no-renames\", \"--name-only\", \"-z\", a, b).split(\"\\0\").filter(Boolean),",
@@ -22729,7 +22749,8 @@ const guardianes = {
       ].join("\n");
       const tc = /\nconst tenerCommit = [^\n]*\n/.exec(s)?.[0] ?? "", ti = /\nfunction trabajosDeIntento\([\s\S]*?\n\}/.exec(s)?.[0] ?? "";
       const anr = /\nconst anclaReal = [^\n]*\n/.exec(s)?.[0] ?? "";
-      if (io !== IO_REAL || !anr.includes("anclaDe({ sha, mensaje:") || !anr.includes("tengo: tenerCommit }) : sha);") || tc !== '\nconst tenerCommit = (sha) => SHA40.test(sha ?? "") && (gitOk("cat-file", "-e", `${sha}^{commit}`) || gitOk("fetch", "-q", "origin", sha));\n'
+      const ano = /\nconst anotacionesDe = [^\n]*\n/.exec(s)?.[0] ?? "";
+      if (io !== IO_REAL || ano !== '\nconst anotacionesDe = (repo, id) => { const d = api(`repos/${repo}/check-runs/${id}/annotations?per_page=100`); if (!Array.isArray(d)) throw new Error("anotaciones sin lista"); return d; };\n' || !anr.includes("anclaDe({ sha, mensaje:") || !anr.includes("tengo: tenerCommit }) : sha);") || tc !== '\nconst tenerCommit = (sha) => SHA40.test(sha ?? "") && (gitOk("cat-file", "-e", `${sha}^{commit}`) || gitOk("fetch", "-q", "origin", sha));\n'
         || !ti.includes("api(`repos/${repo}/actions/runs/${id}/attempts/${n}/jobs?per_page=100`)") || !ti.includes("d.total_count !== d.jobs.length) throw")
         || !s.includes('function catalogoEn(cabeza) {\n  return catalogoDe(git("ls-tree", "--name-only", "-z", cabeza, "pruebas/e2e/", "pruebas/alreves/").split("\\0").filter(Boolean));\n}'))
         falla(G, S, 0, "ioReal pregunta de verdad, entera y sin retoques: git merge-base --is-ancestor, git diff --name-only, todas las corridas de la rama (de cualquier evento y estado), los trabajos de cada intento, el commit y el plan");

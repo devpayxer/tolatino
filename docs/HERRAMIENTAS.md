@@ -120,7 +120,18 @@ SMS · WhatsApp API · envío de correo (SES) · Stripe · tiendas Apple ($99/a�
   el árbol de antes): la rama conserva su árbol y su historia. Cerrojo en el directorio común de git solo durante esos segundos; una instantánea que quedó sin vuelta
   la devuelve la subida siguiente. `--subir` acepta la corrida por **árbol** (igual que antes), desde un encargo empuja HEAD a main y pruebas sin tocar la rama
   remota y para si lo que sube trae una instantánea sin su vuelta. Límite: las corridas no verdes de otros encargos posteriores a una roja cuentan para
-  `--repaso` y la cadena (lo estricto): con ellas, la dirigida entera. (7) Guardián nuevo `unicaVivaSinApartar` (al revés: `alrevesUnicaViva`): de las migraciones salen los índices únicos PARCIALES vigentes
+  `--repaso` y la cadena (lo estricto): con ellas, la dirigida entera. **Repetir solo lo que falló por la red (3 dic, punto 5; cambia AG):** si en el intento 1
+  de una dirigida o un repaso TODOS los trabajos rojos cayeron por la infraestructura, demostrable en lo que GitHub guardó de cada uno (el trabajo en `failure`, o
+  cancelado con la anotación de su tope de tiempo; cada paso rojo es de preparación —checkout, setup-node/python, pnpm/action-setup, cache, bajar/subir artefactos—
+  o una acción compuesta cuyas sub-acciones rojas lo son; cada `##[error]` está dentro de uno de esos pasos con una firma de la lista cerrada: ECONNRESET/ETIMEDOUT
+  y compañía, «Unable to make request», «Could not resolve host», 502/503/504, runner apagado o sin comunicación, y con el tope «The operation was canceled.»;
+  ninguna prueba INESTABLE en su registro; «la tubería» solo roja en «Cada parte terminó en verde»), la herramienta pide UNA vez `rerun-failed-jobs` y espera el
+  intento 2. Un fallo dentro de un paso de pruebas, guardianes o «al revés» nunca cuenta, aunque su salida diga ECONNRESET; una corrida cancelada a mano o cortada
+  al primer rojo por el vigía de ci.yml, tampoco; cualquier duda = no. `--subir` acepta ese intento 2 (también como R2 de la cadena) releyendo de la API su
+  intento 1 y dice la firma hallada; el 3, nunca. R1 del repaso, `--vigilar` (main) y producción siguen con el primer intento. Comprobado contra corridas reales:
+  47174095173 (ECONNRESET al bajar el artefacto «web» en «al revés 3/6») y 47202192768 (pnpm/action-setup colgado hasta el tope de 15 min) dan SÍ; las 15 rojas o
+  canceladas de ci.yml anteriores (2 y 3 dic: pruebas rojas, inestables, canceladas sin tope) dan NO. Límite: con el vigía de c9f8cc7 una roja de red corta la
+  corrida y lo demás queda cancelado sin tope, así que no se repite. (7) Guardián nuevo `unicaVivaSinApartar` (al revés: `alrevesUnicaViva`): de las migraciones salen los índices únicos PARCIALES vigentes
   (`create unique index … where`, menos los que quita un `drop index`) cuya clave no nombra una fila concreta (nada que acabe en `id`, `hash`, `token`, `code`, `phone`, `pi`, `vin`, `key`,
   `device`, `from` u `of`: `store_secrets_una_viva` por `kind`, `help_edits`, `server_keys`, `compa_channel_numbers`, `com_host_sources`, `media_orphan_passes`); un archivo
   de `pruebas/e2e` que inserta en una de esas tablas tiene que apartar o devolver la fila viva en el mismo archivo (`update <tabla> set`, `delete from`, `truncate`), o
