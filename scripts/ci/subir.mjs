@@ -3134,10 +3134,13 @@ async function casos() {
       ok(!r.ok && /no puedo armar la orden.*nombre no válido/.test(r.linea), "teléfonos de prueba: sin poder armar la orden → FALTA (no recrea a ciegas)");
       {
         const TB = createRequire(import.meta.url)("../../pruebas/lib/telefono-base.cjs");
+        // 3 dic · En un worktree, sin PRUEBAS_DB_CONT el nombre por defecto se niega (base-explicita): el caso espera lo que toca en cada copia.
+        const enWT = createRequire(import.meta.url)("../../pruebas/lib/base-explicita.cjs").esWorktree(fileURLToPath(new URL("../..", import.meta.url)));
+        const niega = (f) => { try { f(); return false; } catch { return true; } };
         const o = TB.ordenRecrear({ PRUEBAS_DB_CONT: "mi-db_1.x", PRUEBAS_SALIDA: "/a b/it's" });
-        ok(o === "docker rm -f 'mi-db_1.x' && docker volume rm 'mi-db_1.x-data' && PRUEBAS_SALIDA='/a b/it'\\''s' PRUEBAS_DB_CONT='mi-db_1.x' bash pruebas/servir/base.sh" && TB.ordenRecrear({}).startsWith("docker rm -f 'tlprueba-db-1' && "), "ordenRecrear: contenedor y valores PRUEBAS_* entre comillas");
+        ok(o === "docker rm -f 'mi-db_1.x' && docker volume rm 'mi-db_1.x-data' && PRUEBAS_SALIDA='/a b/it'\\''s' PRUEBAS_DB_CONT='mi-db_1.x' bash pruebas/servir/base.sh" && (enWT ? niega(() => TB.ordenRecrear({})) : TB.ordenRecrear({}).startsWith("docker rm -f 'tlprueba-db-1' && ")), "ordenRecrear: contenedor y valores PRUEBAS_* entre comillas");
         let malos = 0; for (const n of ["x; rm -rf /", "a b", "$(id)", "-x", "A", "", "a`b"]) { try { if (n === "") { TB.ordenRecrear({ PRUEBAS_DB_CONT: n }); malos++; } else { TB.ordenRecrear({ PRUEBAS_DB_CONT: n }); malos++; } } catch { /* bien */ } }
-        ok(malos === 1 && !(() => { try { TB.dbDe({}); return false; } catch { return true; } })(), "ordenRecrear: un nombre de contenedor con algo fuera de [a-z0-9_.-] da error (solo el vacío cae en el de por defecto)");
+        ok(malos === (enWT ? 0 : 1) && niega(() => TB.dbDe({})) === enWT, "ordenRecrear: un nombre de contenedor con algo fuera de [a-z0-9_.-] da error (solo el vacío cae en el de por defecto)");
         ok(leerDatabaseUrl("A=1\nDATABASE_URL=postgres://u:p@127.0.0.1:5432/tolatino\nB=2") === "postgres://u:p@127.0.0.1:5432/tolatino" && leerDatabaseUrl("X=1") === null && leerDatabaseUrl("DATABASE_URL=") === null
           && secretosDe({ PRUEBAS_SECRETOS: "/z/s.env" }) === "/z/s.env" && secretosDe({ PRUEBAS_SALIDA: "/o" }) === "/o/secretos.env", "secretos.env: la DATABASE_URL nueva se relee de donde base.sh la escribe");
       }
