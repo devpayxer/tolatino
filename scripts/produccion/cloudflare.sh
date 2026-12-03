@@ -9,7 +9,7 @@
 # Uso: cloudflare.sh dns IP_APP|- [IP_SANDBOX] · ajustes · reglas · config · origen URL_ESTADO [HOSTS] (→ $ORIGEN_CERT en base64)
 # 3 dic · Sin token en el entorno (hoy), lo MISMO lo aplica Claude por el conector de Cloudflare leyendo este reglas.json (docs/PAQUETE-TERCEROS.md §1);
 # lo que está en Cloudflare es lo que dice el repo. «dns -» deja @ y www como están (hoy en Vercel sin proxy) y solo pone el sandbox. «config» aplica
-# config_temporal (la excepción «flexible» del sandbox mientras su origen no tiene certificado; vacía = ninguna). «origen URL HOSTS»: HOSTS separados
+# config_temporal (excepciones al SSL por host; vacía desde el 3 dic: ninguna, el guardián origenHttps no deja otra cosa). «origen URL HOSTS»: HOSTS separados
 # por comas (por omisión los de producción); para el sandbox «pruebas.tolatino.com» y nada más (su certificado no vale para producción).
 set -euo pipefail
 RAIZ=$(cd "$(dirname "$0")/../.." && pwd)

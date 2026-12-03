@@ -68,7 +68,7 @@ El repo ya prevé tres sitios. Nunca el chat.
 Lo que hay hoy en Cloudflare (y está escrito en `reglas.json`):
 - DNS: `pruebas` A → el sandbox, con proxy. `tolatino.com` y `www` siguen en Vercel (la v1) **sin proxy**: el SSL de la zona y las reglas no les tocan. MX, SPF, DMARC y Brevo sin tocar.
 - Ajustes de la zona: SSL «Full (strict)», HTTPS siempre, TLS mínimo 1.2.
-- Excepción temporal (fase de configuración): `pruebas.tolatino.com` en SSL «flexible» hasta que su origen tenga certificado (`config_temporal`).
+- Sin excepciones: `pruebas.tolatino.com` estuvo en SSL «flexible» mientras su origen no tenía certificado; el 3 dic (noche) el origen sirvió el 443 con su certificado de Cloudflare Origin CA y la excepción se quitó (`config_temporal: []`).
 - WAF: sin desafío para `/.well-known/`, el webhook de Stripe, tiendas, pases, `/api/compa/entrada/` (SMS y WhatsApp) y `/api/correo/entrada` y `/baja`. Límite: 40 cada 10 s por IP a las acciones del servidor (el plan gratis solo deja método y ruta). Caché: `/_next/static/` un año y `/teselas/` 7 días (nunca un error: un 404 no se guarda), `/medios/n/` lo que diga nginx.
 - robots.txt: lo escribe la app, no Cloudflare (su robots gestionado añadía «Allow: /» y el sandbox quedaba rastreable; apagado el 3 dic).
 

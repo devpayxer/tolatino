@@ -43,8 +43,9 @@ const casos = [
   // (6) Cloudflare como datos.
   [RG, '  "ssl": "strict",', '  "ssl": "full",', 'SSL «Full (strict)», HTTPS siempre y TLS ≥ 1.2'],
   [RG, '  "min_tls_version": "1.2",', '  "min_tls_version": "1.0",', 'SSL «Full (strict)», HTTPS siempre y TLS ≥ 1.2'],
-  [RG, '"expresion": "(http.host eq \\"pruebas.tolatino.com\\")", "ssl": "flexible"', '"expresion": "(http.host eq \\"tolatino.com\\")", "ssl": "flexible"', 'la única excepción a strict es el sandbox'],
-  [RG, '"expresion": "(http.host eq \\"pruebas.tolatino.com\\")", "ssl": "flexible"', '"expresion": "(http.host eq \\"pruebas.tolatino.com\\")", "ssl": "off"', 'la única excepción a strict es el sandbox'],
+  [RG, '  "config_temporal": [],', '  "config_temporal": [{"descripcion": "pruebas", "expresion": "(http.host eq \\"pruebas.tolatino.com\\")", "ssl": "flexible"}],', 'config_temporal vacía'],
+  [RG, '  "config_temporal": [],', '  "config_temporal": [{"descripcion": "app", "expresion": "(http.host eq \\"tolatino.com\\")", "ssl": "full"}],', 'config_temporal vacía'],
+  [RG, '  "config_temporal": [],', '  "config_temporal": {},', 'config_temporal vacía'],
   [RG, '{"nombre": "pruebas", "destino": "sandbox", "proxied": true}', '{"nombre": "pruebas", "destino": "sandbox", "proxied": false}', 'detrás de Cloudflare (proxied)'],
   // Revisión del 3 dic. (7) El 443 roto no se lleva el 80.
   [D, '\nelif apagar_443; then\n', '\nelif false; then\n', 'un 443 que nginx no acepta se apaga'],

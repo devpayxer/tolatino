@@ -11817,7 +11817,7 @@ const guardianes = {
      el 443 con el certificado de origen (tolatino-ssl.conf dentro del server), la IP real solo de Cloudflare, HSTS solo por https y sin preload ni
      includeSubDomains, X-Forwarded-Proto = $scheme (nunca el que manda el cliente); (5) deploy.sh: la llave nace en el servidor con umask 077 y nunca se
      copia fuera de /etc/tolatino, el certificado solo se instala si es vigente y de ESA llave, y todo antes de «nginx -t»; (6) Cloudflare (reglas.json):
-     strict, HTTPS siempre, TLS ≥ 1.2, y la única excepción posible es el sandbox en «flexible» mientras su origen no tiene certificado.
+     strict, HTTPS siempre, TLS ≥ 1.2, y sin excepciones (config_temporal vacía desde que el sandbox tiene su certificado de origen, 3 dic).
      Revisión del 3 dic: (7) un 443 que nginx no acepta se apaga (apagar_443) y nunca entra en la copia buena; (8) toda línea de deploy.sh que nombra
      la llave está en una lista blanca; (9) listas exactas de reglas.json (sin_desafio, caché sin guardar errores, el límite), robots.txt no gestionado
      por Cloudflare, y cloudflare.sh origen solo por https con el certificado del sandbox limitado a pruebas.tolatino.com.
@@ -11880,9 +11880,9 @@ const guardianes = {
       falla(G, D, 0, "un 443 que nginx no acepta se apaga (apagar_443) antes de volver a la buena: si no, un reinicio deja el sandbox sin el 80");
     const r = existsSync(R) ? JSON.parse(readFileSync(R, "utf8")) : {};
     if (r.ssl !== "strict" || r.always_use_https !== "on" || r.min_tls_version !== "1.2") falla(G, R, 0, "Cloudflare: SSL «Full (strict)», HTTPS siempre y TLS ≥ 1.2");
-    const ct = r.config_temporal ?? [];
-    if (ct.length > 1 || ct.some((c) => c.expresion !== '(http.host eq "pruebas.tolatino.com")' || !["flexible", "full"].includes(c.ssl)))
-      falla(G, R, 0, "la única excepción a strict es el sandbox (http.host eq \"pruebas.tolatino.com\") mientras su origen no tiene certificado");
+    // 3 dic: el sandbox ya sirve 443 con su certificado de origen, así que no queda ninguna excepción: ni el sandbox baja de strict.
+    if (!Array.isArray(r.config_temporal) || r.config_temporal.length !== 0)
+      falla(G, R, 0, "config_temporal vacía: el sandbox ya tiene su certificado de origen y ningún host baja de «Full (strict)»");
     if ((r.dns ?? []).some((x) => x.nombre === "pruebas" && x.proxied !== true)) falla(G, R, 0, "pruebas.tolatino.com detrás de Cloudflare (proxied)");
     // Revisión (3 dic): las listas exactas. Una exención nueva del WAF, una caché nueva o un límite distinto se deciden, no se cuelan.
     const SIN_DESAFIO = ['starts_with(http.request.uri.path, "/.well-known/")', 'http.request.uri.path eq "/api/stripe/webhook"', 'starts_with(http.request.uri.path, "/api/tiendas/")',
