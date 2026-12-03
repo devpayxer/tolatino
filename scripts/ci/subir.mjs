@@ -3420,9 +3420,17 @@ async function casos() {
       f = FCI(); a = await AC({ ci: f, sinLocal: true, disco: { ok: false, linea: "FALTA: poco disco libre" } });
       ok(a.ok && !a.discos.length, "disco: --sin-local no corre nada aquí → no hay disco que mirar");
       {
-        const poco = comprobarDisco({ conCopia: true, env: { ...process.env, PRUEBAS_DISCO_LIBRE_SIMULADO_MB: "10" } }), mucho = comprobarDisco({ conCopia: true, env: { ...process.env, PRUEBAS_DISCO_LIBRE_SIMULADO_MB: "1000000" } });
-        ok(!poco.ok && /^FALTA: poco disco libre: no lancé nada/.test(poco.linea) && /node pruebas\/correr\.mjs --limpiar/.test(poco.linea) && /docker ps -a|docker rm -v/.test(poco.linea) && /git worktree/.test(poco.linea) && mucho.ok && /^CORRIÓ: disco:/.test(mucho.linea),
-          "disco: comprobarDisco con poco espacio SIMULADO (PRUEBAS_DISCO_LIBRE_SIMULADO_MB) → FALTA con las órdenes para liberar; con mucho → CORRIÓ");
+        // 3 dic · Los contenedores parados se INYECTAN (antes se le preguntaba a Docker y el caso salía rojo o verde según lo que hubiera parado en la
+        // máquina: «docker ps -a» solo sale sin ninguno parado). Los dos textos, cada uno con su lista.
+        const SIM = { ...process.env, PRUEBAS_DISCO_LIBRE_SIMULADO_MB: "10" }, conParados = (parados) => (o) => DISCO.comprobar({ ...o, parados });
+        const poco = comprobarDisco({ conCopia: true, env: SIM, comprobar: conParados([]) }), mucho = comprobarDisco({ conCopia: true, env: { ...process.env, PRUEBAS_DISCO_LIBRE_SIMULADO_MB: "1000000" }, comprobar: conParados([]) });
+        const uno = comprobarDisco({ conCopia: true, env: SIM, comprobar: conParados(["tlprueba-zz-1"]) }), sinDocker = comprobarDisco({ conCopia: true, env: SIM, comprobar: conParados(null) });
+        const comun = (x) => !x.ok && /^FALTA: poco disco libre: no lancé nada/.test(x.linea) && /node pruebas\/correr\.mjs --limpiar/.test(x.linea) && /git worktree/.test(x.linea);
+        ok(comun(poco) && /\(ninguno parado ahora\) mira: docker ps -a --filter "name=tlprueba-"/.test(poco.linea) && !/docker rm -v tlprueba-/.test(poco.linea) && mucho.ok && /^CORRIÓ: disco:/.test(mucho.linea),
+          "disco: comprobarDisco con poco espacio SIMULADO (PRUEBAS_DISCO_LIBRE_SIMULADO_MB) y ningún contenedor parado → FALTA con las órdenes para liberar y «docker ps -a» para mirar; con mucho → CORRIÓ");
+        ok(comun(uno) && /docker rm -v tlprueba-zz-1 && docker volume rm tlprueba-zz-1-data/.test(uno.linea) && !/ninguno parado ahora/.test(uno.linea),
+          "disco: con un contenedor de pruebas parado, la orden exacta para quitarlo y su volumen (inyectado: no depende de lo que haya parado en la máquina)");
+        ok(comun(sinDocker) && /\(no pude preguntar a Docker\) mira: docker ps -a/.test(sinDocker.linea), "disco: sin poder preguntar a Docker, lo dice y da la orden para mirar");
       }
     }
     {

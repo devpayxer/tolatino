@@ -161,6 +161,8 @@ const casos = [
   [S, 'if (p.ex.corrida !== "dirigida" || !candidatas.length) return', 'if (!candidatas.length) return', 'la evidencia encadenada solo en el camino de la dirigida'],
   [S, '    evidencia: (p) => buscarEvidencia({ p, rama, repo, arbolHead, io: ioReal(repo, rama) }),', '    evidencia: (p) => buscarEvidencia({ p, rama, repo, arbolHead, io: { ...ioReal(repo, rama), esAncestro: () => true } }),', 'la evidencia encadenada solo en el camino de la dirigida (nunca con .github/ ni en la vía rápida), desde buscarEvidencia con ioReal'],
   [S, '    esAncestro: (sha) => gitOk("merge-base", "--is-ancestor", anclaReal(sha), "HEAD"),', '    esAncestro: (sha) => true,', 'ioReal pregunta de verdad'],
+  // 3 dic · El caso del disco no depende de los contenedores parados de la máquina: se inyectan; si disco.cjs deja de usar la lista inyectada, cazado.
+  ['pruebas/lib/disco.cjs', '  const par = parados !== undefined ? parados : contenedoresParados(raiz);', '  const par = contenedoresParados(raiz);', 'los casos de subir.mjs no pasan'],
   // 3 dic (punto 3) · Varios encargos a la vez: la instantánea en la rama remota de trabajo, su vuelta, el ancla y el único empuje fuera de planDeEmpuje.
   [S, '    esAncestro: (sha) => gitOk("merge-base", "--is-ancestor", anclaReal(sha), "HEAD"),', '    esAncestro: (sha) => gitOk("merge-base", "--is-ancestor", sha, "HEAD"),', 'ioReal pregunta de verdad'],
   [S, '  if (!SHA40.test(sha ?? "") || RAMA_PROHIBIDA(rama) || !NOMBRE_RAMA.test(rama ?? "")) return null;\n  return ["push", "origin", `${sha}:refs/heads/${rama}`];', '  return ["push", "origin", `${sha}:refs/heads/${rama}`];', 'empujeDeInstantanea: solo un commit'],
