@@ -15,6 +15,8 @@
 //     comprobación. Al final, los guardianes y fusion9b vuelven a pasar.
 const ENT = require('../lib/entorno.cjs'); // rutas del repo, salida y secretos de la corrida (nunca en el repo)
 const fs = require('fs'), path = require('path'), { execSync, spawnSync } = require('child_process');
+// 3 dic · «Falló con otra cosa»: la primera línea ✗ de la prueba. Se corta a 200 caracteres SALVO una excepción («✗ excepción: …»): su motivo es lo único que dice por qué (el 3 dic «no queda un teléfono…» salió como «no qu…» y escondió la causa).
+const motivoDeOtraCosa = (txt) => { const l = (String(txt).match(/✗ .*/) || [String(txt).slice(-200)])[0]; return /^✗ excepción/.test(l) ? l : l.slice(0, 200); };
 const R = ENT.RAIZ;
 const M7 = 'packages/db/migrations/0237_fusion_mueve_comentarios_y_acceso.sql', M8 = 'packages/db/migrations/0238_purga_marca_completa.sql',
   M40 = 'packages/db/migrations/0240_fusion_sin_filas_imposibles.sql', M44 = 'packages/db/migrations/0244_fusion_sigue_a_la_persona.sql',
@@ -566,7 +568,7 @@ const cambiar = (f, a, b, fn) => {
   try { return fn(); } finally { fs.writeFileSync(ruta, orig); }
 };
 const cazo = (r, msg) => r && r.st !== 0 && r.txt.includes(msg);
-const decir = (que, msg, r) => { total++; const si = cazo(r, msg); if (si) bien++; console.log(`  ${si ? '✓' : '✗'} fusion9b al revés (${que} → «${msg}»)${si ? '' : !r ? ' → no encontré el texto a cambiar' : r.st === 0 ? ' → fusion9b no falló' : ' → falló con otra cosa: ' + (r.txt.match(/✗ .*/) || [r.txt.slice(-200)])[0].slice(0, 200)}`); };
+const decir = (que, msg, r) => { total++; const si = cazo(r, msg); if (si) bien++; console.log(`  ${si ? '✓' : '✗'} fusion9b al revés (${que} → «${msg}»)${si ? '' : !r ? ' → no encontré el texto a cambiar' : r.st === 0 ? ' → fusion9b no falló' : ' → falló con otra cosa: ' + motivoDeOtraCosa(r.txt)}`); };
 // Una sección que no es de fusion9b se dice (en el modo de solo textos también: ahí no corre nada contra la base).
 const seccionMala = (sec, donde) => { if (sec === undefined || SECCIONES.includes(sec)) return false; total++; console.log(`  ✗ fusion9b al revés (${donde}): la sección «${sec}» no existe (hay ${SECCIONES.join(', ')})`); return true; };
 const psql = (q) => (soloTextos ? '' : execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -v ON_ERROR_STOP=1 -qAt`, { input: q, stdio: ['pipe', 'pipe', 'pipe'] }));

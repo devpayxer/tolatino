@@ -88,4 +88,6 @@ async function telNuevo(q1) {
   }
   throw new Error(mensajeSinLibres(Number(await uno(SQL_OCUPADOS).catch(() => undefined))));
 }
-module.exports = { telefonoLibre, telefonosLibres, telNuevo, entregar, yaEntregado, avisarSiLlena, yaRevisado, reiniciarAviso, ordenRecrear, mensajeSinLibres, TOTAL, UMBRAL };
+// 3 dic · Cuántos de los 10 000 números están ocupados en la base local (lo que lee scripts/ci/subir.mjs antes de las pruebas locales para recrear la base sola al pasar del 90 %).
+const contarOcupados = () => Number(psql(SQL_OCUPADOS));
+module.exports = { contarOcupados, telefonoLibre, telefonosLibres, telNuevo, entregar, yaEntregado, avisarSiLlena, yaRevisado, reiniciarAviso, ordenRecrear, mensajeSinLibres, TOTAL, UMBRAL };
