@@ -397,6 +397,7 @@ const casos = [
   [S, 'add\\s+(column\\s+)?(?:if', 'add\\s+(column\\s+)(?:if', '«add C» sin COLUMN'],
   [S, '/\\brename\\s+(?:column\\s+)?', '/\\brenamed\\s+(?:column\\s+)?', 'rename [column] A to C'],
   [S, '    } else if (c === "\'") {', '    } else if (false) {', 'un «--» o «/*» dentro de un texto no es un comentario'],
+  [S, '    } else if (c === "$" && DOLAR.test(', '    } else if (false && c === "$" && DOLAR.test(', 'un apóstrofo dentro de $tag$'],
   [S, '${TABLA_SQL}([^;]*)', '${TABLA_SQL.replace("(?:", "(?:zz")}([^;]*)', 'esquema.tabla da la tabla'],
   // 3 dic · el motivo de una excepción del al revés no se corta (el 3 dic «no queda un teléfono…» salió como «no qu…»).
   [A9U, 'return /^✗ excepción/.test(l) ? l : l.slice(0, 200);', 'return l.slice(0, 200);', 'corta a 200 caracteres salvo una línea', 'alrevesDiceLaExcepcion'],

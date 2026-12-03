@@ -534,6 +534,7 @@ export function funcionesDe(texto) {
 export const RE_COLUMNA_NOTA = /(^|_)(reason|note|notes|motivo|nota|notas)$/;
 /** Quita comentarios (-- y /* *​/ anidados) y textos entre comillas simples en UNA sola pasada que sigue las comillas: un «--» dentro de un texto no es un comentario, ni un
     «'» dentro de un comentario abre un texto. Los textos quedan como '' y los identificadores entre comillas dobles se conservan. */
+const DOLAR = /^\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/;
 export function sinComentariosNiTextos(t) {
   const n = t.length;
   let o = "", i = 0;
@@ -548,6 +549,10 @@ export function sinComentariosNiTextos(t) {
       i++;
       while (i < n) { if (t[i] === "'") { if (t[i + 1] === "'") { i += 2; continue; } break; } i++; }
       i++; o += "''";
+    } else if (c === "$" && DOLAR.test(t.slice(i, i + 64)) && t.indexOf(DOLAR.exec(t.slice(i, i + 64))[0], i + 1) > i) {
+      // $tag$…$tag$ (y $$…$$): su contenido se sigue leyendo como SQL (un do $$ … alter table … add column … $$ cuenta), pero se limpia APARTE: un apóstrofo suelto dentro no abre un texto que se coma lo que sigue.
+      const ab = DOLAR.exec(t.slice(i, i + 64))[0], cierre = t.indexOf(ab, i + ab.length);
+      o += ab + sinComentariosNiTextos(t.slice(i + ab.length, cierre)) + ab; i = cierre + ab.length;
     } else if (c === '"') { let j = i + 1; while (j < n && t[j] !== '"') j++; o += t.slice(i, j + 1); i = j + 1; }
     else { o += c; i++; }
   }
@@ -3270,6 +3275,7 @@ async function casos() {
       ok(cn("alter table x add reason text") === "x.reason" && cn("alter table x add if not exists note text, add constraint c check (a > 1), add primary key (note), add unique (reason), add foreign key (a) references b(c), add check (note is not null)") === "x.note", "columnasDeNota: «add C» sin COLUMN, sin confundirse con constraint, primary, unique, foreign ni check");
       ok(cn("alter table x rename column a to reason;\nalter table y rename b to motivo;\nalter table z rename to nota;\nalter table w rename constraint a to note") === "x.reason,y.motivo", "columnasDeNota: rename [column] A to C da la columna C (y rename to / rename constraint no)");
       ok(cn("comment on table x is 'a -- b';\nalter table y add column nota text;") === "y.nota" && cn("select 'it''s -- /*'; alter table y add column note text; /* ' */ alter table z add column reason text;") === "y.note,z.reason" && cn("-- it's\nalter table y add column notes text;") === "y.notes" && cn("alter table y add column note text; -- add column reason") === "y.note", "columnasDeNota: un «--» o «/*» dentro de un texto no es un comentario, ni un «'» dentro de un comentario abre un texto");
+      ok(cn("select $q$it's$q$ $$; alter table x add column reason text;") === "x.reason" && cn("do $$ begin alter table y add column note text; end $$; select $a$ it's $a$; alter table z add column motivo text;") === "y.note,z.motivo" && cn("select $1, $x; alter table w add column nota text;") === "w.nota", "columnasDeNota: un apóstrofo dentro de $tag$…$tag$ o $$…$$ no abre un texto falso; el contenido sigue contando (do $$ … add column … $$)");
       ok(cn("alter table app.foo add column reason text; alter table public.bar add column note text; alter table \"s\".\"baz\" add column motivo text; create table app.t (id int, nota text);") === "bar.note,baz.motivo,foo.reason,t.nota", "columnasDeNota: esquema.tabla da la tabla (no el esquema)");
       const MN = "packages/db/migrations/0300_n.sql", MS = "packages/db/migrations/0301_s.sql";
       const catN = catalogoDe(["pruebas/e2e/nota9u2.cjs", "pruebas/alreves/alreves9u2.cjs", "pruebas/alreves/alreves1a.cjs"]);
