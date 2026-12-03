@@ -11816,6 +11816,9 @@ const guardianes = {
      includeSubDomains, X-Forwarded-Proto = $scheme (nunca el que manda el cliente); (5) deploy.sh: la llave nace en el servidor con umask 077 y nunca se
      copia fuera de /etc/tolatino, el certificado solo se instala si es vigente y de ESA llave, y todo antes de «nginx -t»; (6) Cloudflare (reglas.json):
      strict, HTTPS siempre, TLS ≥ 1.2, y la única excepción posible es el sandbox en «flexible» mientras su origen no tiene certificado.
+     Revisión del 3 dic: (7) un 443 que nginx no acepta se apaga (apagar_443) y nunca entra en la copia buena; (8) toda línea de deploy.sh que nombra
+     la llave está en una lista blanca; (9) listas exactas de reglas.json (sin_desafio, caché sin guardar errores, el límite), robots.txt no gestionado
+     por Cloudflare, y cloudflare.sh origen solo por https con el certificado del sandbox limitado a pruebas.tolatino.com.
      Prueba: pruebas/infra/origen-https.test.sh. Al revés: alrevesOrigenHttps. */
   origenHttps() {
     const G = "origenHttps", IP = "2.31.196.167", RESCATE = ".github/workflows/sandbox-rescate.yml";
@@ -11849,8 +11852,20 @@ const guardianes = {
     else {
       if (!/\( umask 077; openssl genpkey [^\n]*-out "\$ORIGEN_LLAVE\.nueva"/.test(fn) || !/chmod 600 "\$ORIGEN_LLAVE"/.test(fn) || !/if \[ ! -s "\$ORIGEN_LLAVE" \]; then/.test(fn))
         falla(G, D, 0, "la llave del origen nace UNA vez en el servidor (si no existe), con umask 077 y 600");
-      if (!/^ORIGEN_LLAVE=\/etc\/tolatino\/origen\.key;/m.test(d) || /(cp|install|cat|mv|tee|scp|curl)[^\n]*"\$ORIGEN_LLAVE"(?!\.nueva)[^\n]*(\/var\/www|\$e\/|estado)/.test(fn) || /\$ORIGEN_LLAVE[^\n]*>\s*"?\$e\//.test(fn))
-        falla(G, D, 0, "la llave del origen vive en /etc/tolatino y nunca se copia a /estado/ ni sale del servidor (solo la solicitud)");
+      // Revisión (3 dic): lista blanca de TODAS las líneas de deploy.sh que nombran la llave (no solo las de la función). Una nueva = revisarla.
+      const LLAVE_OK = new Set([
+        "ORIGEN_LLAVE=/etc/tolatino/origen.key; ORIGEN_CERT_PEM=/etc/tolatino/origen.crt; ORIGEN_DOMINIO=pruebas.tolatino.com",
+        'mkdir -p "$n" "$e" "${ORIGEN_LLAVE%/*}" || return 1',
+        'if [ ! -s "$ORIGEN_LLAVE" ]; then',
+        '( umask 077; openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$ORIGEN_LLAVE.nueva" 2>/dev/null && mv -f "$ORIGEN_LLAVE.nueva" "$ORIGEN_LLAVE" ) || return 1',
+        'chmod 600 "$ORIGEN_LLAVE"',
+        '[ -s "$e/csr.txt" ] || openssl req -new -key "$ORIGEN_LLAVE" -subj "/CN=$ORIGEN_DOMINIO" -out "$e/csr.txt" 2>/dev/null || return 1',
+        'pub_llave=$(openssl pkey -in "$ORIGEN_LLAVE" -pubout 2>/dev/null | sha256sum)',
+        '"$ORIGEN_CERT_PEM" "$ORIGEN_LLAVE" > "$n/tolatino-ssl.conf"',
+      ]);
+      const ajenas = d.split("\n").map((l) => l.trim()).filter((l) => /ORIGEN_LLAVE|origen\.key/.test(l) && !LLAVE_OK.has(l));
+      if (!/^ORIGEN_LLAVE=\/etc\/tolatino\/origen\.key;/m.test(d) || ajenas.length)
+        falla(G, D, 0, `la llave del origen vive en /etc/tolatino y nunca se copia a /estado/ ni sale del servidor (solo la solicitud)${ajenas.length ? `: línea nueva que la nombra: ${ajenas[0].slice(0, 100)}` : ""}`);
       if (!/openssl x509 -in "\$nuevo" -noout -checkend 86400/.test(fn) || !/openssl x509 -in "\$nuevo" -noout -pubkey[^\n]*\)" = "\$pub_llave" \]/.test(fn) || !/pub_llave=\$\(openssl pkey -in "\$ORIGEN_LLAVE" -pubout/.test(fn))
         falla(G, D, 0, "el certificado de origen solo se instala si es vigente y de la llave de ESTE servidor (si no, el 443 se cae en strict)");
       if (!/\[ -s "\$ORIGEN_CERT_PEM" \] && \[ "\$\(openssl x509 -in "\$ORIGEN_CERT_PEM" -noout -pubkey[^\n]*\)" = "\$pub_llave" \]; then\n\s*printf 'listen 443 ssl/.test(fn) || !/: > "\$n\/tolatino-ssl\.conf"/.test(fn))
@@ -11859,12 +11874,31 @@ const guardianes = {
     }
     const iO = d.indexOf("\norigen_https || aviso "), iN = d.indexOf("\nif nginx -t; then\n");
     if (iO < 0 || iN < 0 || iO > iN) falla(G, D, 0, "origen_https se llama (con «|| aviso») antes de «nginx -t»: un fallo nunca corta el despliegue");
+    if (!/\napagar_443\(\) \{ \[ -s "\$TLS_CONF" \] && cp -p "\$TLS_CONF" "\$TLS_CONF\.apagado" && : > "\$TLS_CONF" && nginx -t; \}\n/.test(d) || !/\nif nginx -t; then\n[^\n]*\n  nginx_recargar\nelif apagar_443; then\n/.test(d) || !/\n    elif apagar_443; then /.test(d))
+      falla(G, D, 0, "un 443 que nginx no acepta se apaga (apagar_443) antes de volver a la buena: si no, un reinicio deja el sandbox sin el 80");
     const r = existsSync(R) ? JSON.parse(readFileSync(R, "utf8")) : {};
     if (r.ssl !== "strict" || r.always_use_https !== "on" || r.min_tls_version !== "1.2") falla(G, R, 0, "Cloudflare: SSL «Full (strict)», HTTPS siempre y TLS ≥ 1.2");
     const ct = r.config_temporal ?? [];
     if (ct.length > 1 || ct.some((c) => c.expresion !== '(http.host eq "pruebas.tolatino.com")' || !["flexible", "full"].includes(c.ssl)))
       falla(G, R, 0, "la única excepción a strict es el sandbox (http.host eq \"pruebas.tolatino.com\") mientras su origen no tiene certificado");
     if ((r.dns ?? []).some((x) => x.nombre === "pruebas" && x.proxied !== true)) falla(G, R, 0, "pruebas.tolatino.com detrás de Cloudflare (proxied)");
+    // Revisión (3 dic): las listas exactas. Una exención nueva del WAF, una caché nueva o un límite distinto se deciden, no se cuelan.
+    const SIN_DESAFIO = ['starts_with(http.request.uri.path, "/.well-known/")', 'http.request.uri.path eq "/api/stripe/webhook"', 'starts_with(http.request.uri.path, "/api/tiendas/")',
+      'starts_with(http.request.uri.path, "/api/pases/")', 'starts_with(http.request.uri.path, "/api/compa/entrada/")', 'http.request.uri.path eq "/api/correo/entrada"', 'http.request.uri.path eq "/api/correo/baja"'];
+    if (JSON.stringify(r.sin_desafio ?? []) !== JSON.stringify(SIN_DESAFIO)) falla(G, R, 0, "sin_desafio: exactamente /.well-known/, el webhook de Stripe, tiendas, pases, /api/compa/entrada/ y /api/correo/entrada|baja (una exención nueva se decide)");
+    const CACHE = { "/_next/static/": "sin_cache", "/medios/n/": undefined, "/teselas/": "sin_cache" };
+    const cc = r.cache ?? [];
+    if (cc.length !== 3 || cc.some((c) => { const m = /^starts_with\(http\.request\.uri\.path, "([^"]+)"\)$/.exec(c.expresion ?? ""); return !m || !(m[1] in CACHE) || CACHE[m[1]] !== c.errores || (c.edge_ttl === "origen") !== (m[1] === "/medios/n/"); }))
+      falla(G, R, 0, "caché solo en /_next/static/ y /teselas/ (sin guardar errores: «errores: sin_cache») y /medios/n/ (lo que diga nginx)");
+    const lim = r.limites ?? [];
+    if (lim.length !== 1 || lim[0].expresion !== '(http.request.method eq "POST" and not starts_with(http.request.uri.path, "/api/")) or http.request.uri.path eq "/api/errores"' || lim[0].accion !== "block" || lim[0].por_10s !== 40)
+      falla(G, R, 0, "límites: la única regla del plan gratis (POST fuera de /api/ o /api/errores, 40 cada 10 s, bloquear)");
+    if (r.robots_gestionado !== false) falla(G, R, 0, "robots_gestionado: false (el robots.txt gestionado de Cloudflare antepone «Allow: /» y el sandbox se rastrea)");
+    const cs = existsSync("scripts/produccion/cloudflare.sh") ? readFileSync("scripts/produccion/cloudflare.sh", "utf8") : "";
+    if (!/status_code_ttl": \[\{"status_code_range": \{"from": 400, "to": 599\}, "value": -1\}\]\} if c\.get\("errores"\) == "sin_cache"/.test(cs) || !/cf PUT "\/zones\/\$Z\/bot_management"/.test(cs))
+      falla(G, "scripts/produccion/cloudflare.sh", 0, "cloudflare.sh aplica «errores: sin_cache» (status_code_ttl 400-599 → -1) y robots_gestionado (bot_management)");
+    if (/HOSTS="\$\{3:-tolatino/.test(cs) || !/https:\/\/pruebas\.tolatino\.com\/\*\|https:\/\/pruebas\.tolatino\.com\)[^\n]*HOSTS=pruebas\.tolatino\.com ;;/.test(cs) || !/\*\) echo "✗ la URL de \/estado\/ tiene que ser https:\/\/" >&2; exit 2 ;;/.test(cs))
+      falla(G, "scripts/produccion/cloudflare.sh", 0, "cloudflare.sh origen: solo URL https; el certificado del sandbox es solo para pruebas.tolatino.com (nunca el comodín de producción por omisión)");
   },
 
   /* 9h · listaConPermiso (la lista de la landing y los teléfonos: Opus; fase9-apertura.md §4 9h, §6 #14): (1) early_access no guarda el teléfono otra vez, ni IP,

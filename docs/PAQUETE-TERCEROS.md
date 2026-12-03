@@ -68,7 +68,8 @@ Lo que hay hoy en Cloudflare (y está escrito en `reglas.json`):
 - DNS: `pruebas` A → el sandbox, con proxy. `tolatino.com` y `www` siguen en Vercel (la v1) **sin proxy**: el SSL de la zona y las reglas no les tocan. MX, SPF, DMARC y Brevo sin tocar.
 - Ajustes de la zona: SSL «Full (strict)», HTTPS siempre, TLS mínimo 1.2.
 - Excepción temporal (fase de configuración): `pruebas.tolatino.com` en SSL «flexible» hasta que su origen tenga certificado (`config_temporal`).
-- WAF: sin desafío para `/.well-known/`, el webhook de Stripe, tiendas, pases y canales. Límite: 40 cada 10 s por IP a las acciones del servidor (el plan gratis solo deja método y ruta). Caché: `/_next/static/` un año, `/medios/n/` lo que diga nginx, `/teselas/` 7 días.
+- WAF: sin desafío para `/.well-known/`, el webhook de Stripe, tiendas, pases, `/api/compa/entrada/` (SMS y WhatsApp) y `/api/correo/entrada` y `/baja`. Límite: 40 cada 10 s por IP a las acciones del servidor (el plan gratis solo deja método y ruta). Caché: `/_next/static/` un año y `/teselas/` 7 días (nunca un error: un 404 no se guarda), `/medios/n/` lo que diga nginx.
+- robots.txt: lo escribe la app, no Cloudflare (su robots gestionado añadía «Allow: /» y el sandbox quedaba rastreable; apagado el 3 dic).
 
 **Qué hago yo después, solo**
 - `infra/pruebas/deploy.sh`: el origen cifrado. La llave nace en el servidor y no sale; la solicitud queda en `/estado/csr.txt`; Claude la firma con Cloudflare Origin CA (por el conector, o `cloudflare.sh origen https://pruebas.tolatino.com/estado pruebas.tolatino.com` con token), la sella (`sellar.sh sellar pruebas sandbox ORIGEN_CERT`) y nginx enciende el 443 solo con un certificado de esa llave. Después se quita la excepción «flexible» (`config_temporal: []` + `cloudflare.sh config` o el conector). No es Let's Encrypt: con Cloudflare delante, el certificado de origen dura 15 años y no se renueva.

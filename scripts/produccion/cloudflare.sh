@@ -49,6 +49,13 @@ PY
 )" >/dev/null
     cf PATCH "/zones/$Z/settings/always_use_https" '{"value":"on"}' >/dev/null
     cf PATCH "/zones/$Z/settings/min_tls_version" '{"value":"1.2"}' >/dev/null
+    # 3 dic · robots.txt lo manda la app, nunca Cloudflare (su bloque gestionado añadía «Allow: /»; reglas.json robots_gestionado).
+    cf PUT "/zones/$Z/bot_management" "$(py <<'PY'
+import json, sys
+g = json.load(open(sys.argv[1])).get("robots_gestionado") is True
+print(json.dumps({"is_robots_txt_managed": g, "bot_preference_sync_enabled": g}))
+PY
+)" >/dev/null
     echo "✓ SSL Full (strict), HTTPS siempre, TLS ≥ 1.2" ;;
   config)
     # La fase de configuración (reemplaza: idempotente). Solo puede BAJAR el SSL de un host mientras su origen no tiene certificado (guardián origenHttps).
@@ -84,14 +91,23 @@ import json, sys
 d = json.load(open(sys.argv[1]))
 # edge_ttl «origen» (Fotos a la medida, /medios/n/): Cloudflare y el navegador respetan la caché que manda nginx (un año o 60 s según la respuesta).
 ttl = lambda c: ({"edge_ttl": {"mode": "respect_origin"}, "browser_ttl": {"mode": "respect_origin"}} if c["edge_ttl"] == "origen"
-                 else {"edge_ttl": {"mode": "override_origin", "default": c["edge_ttl"]}})
+                 else {"edge_ttl": {"mode": "override_origin", "default": c["edge_ttl"],
+                                    # 3 dic · «errores: sin_cache»: un 4xx/5xx no se guarda (-1 = no-store); si no, un 404 quedaba el TTL entero.
+                                    **({"status_code_ttl": [{"status_code_range": {"from": 400, "to": 599}, "value": -1}]} if c.get("errores") == "sin_cache" else {})}})
 print(json.dumps({"rules": [{"description": c["expresion"][:60], "expression": c["expresion"], "action": "set_cache_settings",
   "action_parameters": {"cache": True, **ttl(c)}} for c in d["cache"]]}))
 PY
 )" >/dev/null
     echo "✓ WAF sin desafío, límite por IP, caché" ;;
   origen)
-    URL="${2:?URL de /estado/ de la app}"; HOSTS="${3:-tolatino.com,*.tolatino.com}"
+    URL="${2:?URL de /estado/ de la app}"; HOSTS="${3:-}"
+    # 3 dic · Solo por https. El certificado del sandbox vale para pruebas.tolatino.com y NADA más (nunca el comodín de producción); el de
+    # producción, para tolatino.com y *.tolatino.com. Otra combinación no se firma.
+    case "$URL" in
+      https://pruebas.tolatino.com/*|https://pruebas.tolatino.com) [ -z "$HOSTS" ] || [ "$HOSTS" = pruebas.tolatino.com ] || { echo "✗ el certificado del sandbox es solo para pruebas.tolatino.com" >&2; exit 2; }; HOSTS=pruebas.tolatino.com ;;
+      https://*) [ -n "$HOSTS" ] || HOSTS="tolatino.com,*.tolatino.com"; case ",$HOSTS," in *,pruebas.tolatino.com,*) echo "✗ pruebas.tolatino.com solo se firma con la URL del sandbox" >&2; exit 2 ;; esac ;;
+      *) echo "✗ la URL de /estado/ tiene que ser https://" >&2; exit 2 ;;
+    esac
     csr=$(curl -fsS -m 20 "$URL/csr.txt")
     printf '%s' "$csr" | grep -q 'BEGIN CERTIFICATE REQUEST' || { echo "✗ no hay solicitud en $URL/csr.txt" >&2; exit 1; }
     cuerpo=$(printf '%s' "$csr" | python3 -c 'import json,sys; print(json.dumps({"csr": sys.stdin.read(), "hostnames": sys.argv[1].split(","), "request_type": "origin-rsa", "requested_validity": 5475}))' "$HOSTS")

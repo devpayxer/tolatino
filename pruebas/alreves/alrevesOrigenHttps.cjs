@@ -7,7 +7,8 @@ const fs = require('fs'), path = require('path'), { execSync } = require('child_
 const R = ENT.RAIZ;
 const G = 'origenHttps';
 const AV = 'apps/web/lib/avisos.ts', W = '.github/workflows/estado-sandbox.yml', A = 'apps/mobile/apps.json', Y = 'infra/pruebas/docker-compose.yml',
-  N = 'infra/pruebas/nginx-pruebas.conf', D = 'infra/pruebas/deploy.sh', RG = 'infra/produccion/cloudflare/reglas.json', NUEVO = 'scripts/sandbox/zz-alreves-ip.mjs';
+  N = 'infra/pruebas/nginx-pruebas.conf', D = 'infra/pruebas/deploy.sh', RG = 'infra/produccion/cloudflare/reglas.json', NUEVO = 'scripts/sandbox/zz-alreves-ip.mjs',
+  CS = 'scripts/produccion/cloudflare.sh';
 const casos = [
   // (1)(2) La IP del sandbox, una IP pública por http, nuestro dominio por http.
   [AV, '(process.env.TOLATINO_URL || "https://pruebas.tolatino.com")', '(process.env.TOLATINO_URL || "http://pruebas.tolatino.com")', 'siempre https'],
@@ -45,6 +46,25 @@ const casos = [
   [RG, '"expresion": "(http.host eq \\"pruebas.tolatino.com\\")", "ssl": "flexible"', '"expresion": "(http.host eq \\"tolatino.com\\")", "ssl": "flexible"', 'la única excepción a strict es el sandbox'],
   [RG, '"expresion": "(http.host eq \\"pruebas.tolatino.com\\")", "ssl": "flexible"', '"expresion": "(http.host eq \\"pruebas.tolatino.com\\")", "ssl": "off"', 'la única excepción a strict es el sandbox'],
   [RG, '{"nombre": "pruebas", "destino": "sandbox", "proxied": true}', '{"nombre": "pruebas", "destino": "sandbox", "proxied": false}', 'detrás de Cloudflare (proxied)'],
+  // Revisión del 3 dic. (7) El 443 roto no se lleva el 80.
+  [D, '\nelif apagar_443; then\n', '\nelif false; then\n', 'un 443 que nginx no acepta se apaga'],
+  [D, '    elif apagar_443; then aviso', '    elif false; then aviso', 'un 443 que nginx no acepta se apaga'],
+  [D, 'apagar_443() { [ -s "$TLS_CONF" ] && cp -p "$TLS_CONF" "$TLS_CONF.apagado" && : > "$TLS_CONF" && nginx -t; }', 'apagar_443() { nginx -t; }', 'un 443 que nginx no acepta se apaga'],
+  // (8) Una línea nueva que nombra la llave, en cualquier parte de deploy.sh.
+  [D, '\ntouch "$ORIGEN_NGINX/tolatino-ssl.conf"', '\ncp -p "$ORIGEN_LLAVE" "$ORIGEN_LLAVE.copia"\ntouch "$ORIGEN_NGINX/tolatino-ssl.conf"', 'nunca se copia a /estado/'],
+  [D, '\ntouch "$ORIGEN_NGINX/tolatino-ssl.conf"', '\nbase64 /etc/tolatino/origen.key >> /var/www/estado/diag.txt\ntouch "$ORIGEN_NGINX/tolatino-ssl.conf"', 'nunca se copia a /estado/'],
+  // (9) Listas exactas de reglas.json, robots y cloudflare.sh.
+  [RG, '"http.request.uri.path eq \\"/api/correo/baja\\""]', '"http.request.uri.path eq \\"/api/correo/baja\\"", "starts_with(http.request.uri.path, \\"/api/\\")"]', 'sin_desafio: exactamente'],
+  [RG, '"starts_with(http.request.uri.path, \\"/api/compa/entrada/\\")"', '"starts_with(http.request.uri.path, \\"/api/compa/canales/\\")"', 'sin_desafio: exactamente'],
+  [RG, '"edge_ttl": 604800, "errores": "sin_cache",', '"edge_ttl": 604800,', 'caché solo en /_next/static/ y /teselas/'],
+  [RG, '{"expresion": "starts_with(http.request.uri.path, \\"/teselas/\\")"', '{"expresion": "starts_with(http.request.uri.path, \\"/api/\\")", "edge_ttl": 60}, {"expresion": "starts_with(http.request.uri.path, \\"/teselas/\\")"', 'caché solo en /_next/static/ y /teselas/'],
+  [RG, '"por_10s": 40,', '"por_10s": 400,', 'límites: la única regla del plan gratis'],
+  [RG, '  "robots_gestionado": false,', '  "robots_gestionado": true,', 'robots_gestionado: false'],
+  [CS, ' if c.get("errores") == "sin_cache" else {})', ' if False else {})', 'cloudflare.sh aplica «errores: sin_cache»'],
+  [CS, 'cf PUT "/zones/$Z/bot_management"', 'echo "/zones/$Z/bot_management"', 'cloudflare.sh aplica «errores: sin_cache»'],
+  [CS, 'HOSTS="${3:-}"', 'HOSTS="${3:-tolatino.com,*.tolatino.com}"', 'cloudflare.sh origen: solo URL https'],
+  [CS, 'HOSTS=pruebas.tolatino.com ;;', ';;', 'cloudflare.sh origen: solo URL https'],
+  [CS, '      *) echo "✗ la URL de /estado/ tiene que ser https://" >&2; exit 2 ;;\n', '', 'cloudflare.sh origen: solo URL https'],
 ];
 const soloTextos = !!process.env.ALREVES_SOLO_TEXTOS;
 let bien = 0, total = 0;

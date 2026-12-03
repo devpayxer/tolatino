@@ -5,7 +5,8 @@
 #   · sin certificado: nace la llave (600, una sola vez), la solicitud (CSR con el dominio, sin la llave) y el 443 queda apagado (solo el 80);
 #   · un certificado de OTRA llave o vencido no se instala (aviso) y no enciende el 443; el bueno sí, y la llave no cambia al volver a correr;
 #   · nginx: https contesta, la app recibe X-Forwarded-Proto https, HSTS solo por https (un día, sin preload ni subdominios), nada por http;
-#   · la IP real: CF-Connecting-IP solo se cree si la conexión viene de un rango de Cloudflare (desde 127.0.0.1 no: nadie puede inventarse otra IP).
+#   · la IP real: CF-Connecting-IP solo se cree si la conexión viene de un rango de Cloudflare (desde 127.0.0.1 no: nadie puede inventarse otra IP);
+#   · el paso de nginx de deploy.sh: un 443 que nginx no acepta se apaga y no entra en la copia buena (un reinicio nunca deja el sandbox sin el 80).
 # Guardián origenHttps. Uso: bash pruebas/infra/origen-https.test.sh → «N/N casos». nginx y openssl: los del sistema (el CI los trae).
 set -uo pipefail
 RAIZ=$(cd "$(dirname "$0")/../.." && pwd); cd "$RAIZ" || exit 1
@@ -112,5 +113,42 @@ ok "… CF-Connecting-IP desde fuera de Cloudflare no se cree (la IP sigue siend
 ok "… HSTS de un día, sin subdominios ni preload" "$(grep -i '^strict-transport-security:' "$T/cab" | tr -d '\r' | cut -d' ' -f2-)" "max-age=86400"
 ok "… TLS 1.1 no entra" "$(curl -s --noproxy '*' -k --tls-max 1.1 --resolve "pruebas.tolatino.com:$PS:127.0.0.1" -o /dev/null -w '%{http_code}' "https://pruebas.tolatino.com:$PS/" 2>/dev/null)" 000
 ok "por http (el 80): la app dice http y sin HSTS" "$(curl -s --noproxy '*' -D "$T/cab80" "http://127.0.0.1:$PN/negocios"):$(grep -ci '^strict-transport-security' "$T/cab80")" "proto=http ip=127.0.0.1:0"
+
+# El paso de nginx de deploy.sh DE VERDAD (de «TLS_CONF=» hasta antes de «tramo recrear»), con un nginx -t de verdad sobre la configuración del sandbox
+# y systemctl de mentira: un 443 que nginx no acepta se apaga (solo el 80) y no se queda en la copia buena; si el roto es el sitio, el 443 vuelve.
+echo "el 443 roto nunca se lleva el 80 (paso de nginx de deploy.sh):"
+{ grep '^nginx_recargar() {' infra/pruebas/deploy.sh; awk '/^TLS_CONF=/{p=1} /^tramo recrear$/{exit} p{print}' infra/pruebas/deploy.sh; } > "$T/paso-nginx.sh"
+[ -s "$T/paso-nginx.sh" ] || { echo "✗ no encontré el paso de nginx en deploy.sh"; exit 1; }
+mkdir -p "$T/ng/tmp"; NGINX_SITIO="$T/ng/sitio.conf"; COMMIT=prueba; RECARGAS=0
+sed -e "s#include /etc/nginx/tolatino-ssl.conf;#include $ORIGEN_NGINX/tolatino-ssl.conf;#" -e "s#include /etc/nginx/tolatino-cloudflare.conf;#include $ORIGEN_NGINX/tolatino-cloudflare.conf;#" \
+    -e "s/listen 80 default_server;/listen 127.0.0.1:$((PN + 5));/" -e '/listen \[::\]:80 default_server;/d' -e "s#root /var/www/mantenimiento;#root $T;#" \
+    infra/pruebas/nginx-pruebas.conf > "$T/sitio-bueno.conf"
+cat > "$T/ng/nginx.conf" <<EOF
+pid $T/ng/nginx.pid;
+error_log $T/ng/error.log;
+events {}
+http { access_log off; client_body_temp_path $T/ng/tmp; proxy_temp_path $T/ng/tmp; fastcgi_temp_path $T/ng/tmp; uwsgi_temp_path $T/ng/tmp; scgi_temp_path $T/ng/tmp; include $NGINX_SITIO; }
+EOF
+nginx() { command nginx -c "$T/ng/nginx.conf" -p "$T/ng" "$@" >>"$T/ng/t.log" 2>&1; }
+systemctl() { RECARGAS=$((RECARGAS + 1)); }
+TLS_BUENO=$(sed -e "s/^listen 443 ssl http2;/listen 127.0.0.1:$((PN + 6)) ssl http2;/" -e '/^listen \[::\]:443/d' "$ORIGEN_NGINX/tolatino-ssl.conf")
+paso() { AVISOS=""; RECARGAS=0; # shellcheck disable=SC1091
+  . "$T/paso-nginx.sh"; }
+# (a) El sitio bueno y un 443 que nginx no acepta (el certificado no está): se apaga el 443, la copia buena es la del sitio, se recarga.
+cp "$T/sitio-bueno.conf" "$NGINX_SITIO"; rm -f "$NGINX_SITIO.buena"
+printf '%s\n' "$TLS_BUENO" | sed "s#ssl_certificate $ORIGEN_CERT_PEM;#ssl_certificate $T/no-existe.crt;#" > "$ORIGEN_NGINX/tolatino-ssl.conf"
+paso
+ok "443 que nginx no acepta: se apaga (archivo vacío) y avisa «443 apagado»" "$(wc -c < "$ORIGEN_NGINX/tolatino-ssl.conf"):$(echo "$AVISOS" | grep -c '443 apagado')" "0:1"
+ok "… nginx -t pasa con el 80 y se recarga; la copia buena es la del sitio" "$(nginx -t && echo pasa):$RECARGAS:$(cmp -s "$NGINX_SITIO" "$NGINX_SITIO.buena" && echo buena)" "pasa:1:buena"
+# (b) El sitio bueno y el 443 bueno: se queda todo, sin avisos.
+printf '%s\n' "$TLS_BUENO" > "$ORIGEN_NGINX/tolatino-ssl.conf"
+paso
+ok "443 bueno: se queda encendido, sin avisos" "$(grep -c '^listen .* ssl' "$ORIGEN_NGINX/tolatino-ssl.conf"):${AVISOS:-sin avisos}:$RECARGAS" "1:sin avisos:1"
+# (c) El sitio del commit roto y el 443 bueno: el 443 vuelve como estaba y se vuelve a la última buena.
+echo "esto no es nginx;" >> "$NGINX_SITIO"
+paso
+ok "sitio roto con el 443 bueno: el 443 vuelve, la última buena, se recarga" "$(grep -c '^listen .* ssl' "$ORIGEN_NGINX/tolatino-ssl.conf"):$(cmp -s "$NGINX_SITIO" "$T/sitio-bueno.conf" && echo la-buena):$RECARGAS:$(echo "$AVISOS" | grep -c 'se vuelve a la última buena')" "1:la-buena:1:1"
+[ "$bien" = "$total" ] || grep -m3 emerg "$T/ng/t.log"
+unset -f nginx systemctl
 echo "$bien/$total casos"
 [ "$bien" = "$total" ]

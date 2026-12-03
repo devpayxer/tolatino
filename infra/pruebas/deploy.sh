@@ -339,14 +339,28 @@ touch "$ORIGEN_NGINX/tolatino-ssl.conf" "$ORIGEN_NGINX/tolatino-cloudflare.conf"
 NGINX_SITIO=/etc/nginx/sites-available/tolatino-pruebas
 { install -m 0644 "$REPO/infra/pruebas/nginx-pruebas.conf" "$NGINX_SITIO" && ln -sf "$NGINX_SITIO" /etc/nginx/sites-enabled/tolatino-pruebas \
   && rm -f /etc/nginx/sites-enabled/estado /etc/nginx/sites-enabled/default; } || aviso "nginx: no se pudo instalar la configuración del commit $COMMIT"
+# 3 dic · El 443 (tolatino-ssl.conf) NO va en la copia buena: la .buena lo incluye. Si con él nginx no pasa «nginx -t» (un certificado o una llave que
+# nginx no acepta), se apaga el 443 (archivo vacío, solo el 80) y se prueba otra vez: así un reinicio nunca deja el sandbox sin el 80. Si tampoco era el
+# 443 (el sitio del commit está roto), el 443 vuelve como estaba y sigue el camino de siempre (la última buena); si la buena tampoco pasa, se apaga el
+# 443 como último intento. Prueba: origen-https.test.sh.
+TLS_CONF="$ORIGEN_NGINX/tolatino-ssl.conf"
+apagar_443() { [ -s "$TLS_CONF" ] && cp -p "$TLS_CONF" "$TLS_CONF.apagado" && : > "$TLS_CONF" && nginx -t; }
 if nginx -t; then
   cp -p "$NGINX_SITIO" "$NGINX_SITIO.buena" || aviso "nginx: no se pudo guardar la copia buena"
   nginx_recargar
+elif apagar_443; then
+  aviso "https: con el certificado de origen nginx no pasa «nginx -t»: 443 apagado (solo el 80) hasta un certificado que sirva (ver $TLS_CONF.apagado)"
+  cp -p "$NGINX_SITIO" "$NGINX_SITIO.buena" || aviso "nginx: no se pudo guardar la copia buena"
+  nginx_recargar
 else
+  [ -s "$TLS_CONF.apagado" ] && [ ! -s "$TLS_CONF" ] && cp -p "$TLS_CONF.apagado" "$TLS_CONF"
+  rm -f "$TLS_CONF.apagado"
   aviso "nginx: la configuración del commit $COMMIT no pasa «nginx -t»; se vuelve a la última buena"
   if [ -f "$NGINX_SITIO.buena" ]; then
     cp -p "$NGINX_SITIO.buena" "$NGINX_SITIO" || true
-    if nginx -t; then nginx_recargar; else aviso "nginx: tampoco pasa la última buena (nginx sigue con la que tiene en memoria; NO reiniciar el servidor)"; fi
+    if nginx -t; then nginx_recargar
+    elif apagar_443; then aviso "https: la última buena solo pasa sin el 443: 443 apagado (solo el 80)"; nginx_recargar
+    else aviso "nginx: tampoco pasa la última buena (nginx sigue con la que tiene en memoria; NO reiniciar el servidor)"; fi
   else
     aviso "nginx: no hay copia buena a la que volver (nginx sigue con la que tiene en memoria; NO reiniciar el servidor)"
   fi
