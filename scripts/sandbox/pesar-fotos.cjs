@@ -5,7 +5,7 @@
 // Uso: node scripts/sandbox/pesar-fotos.cjs <teléfono de ejemplo> <ruta> [<ruta> …]
 const { chromium, devices } = require('playwright');
 const { campos } = require('../../pruebas/lib/tactil.cjs');
-const B = process.env.SANDBOX || 'http://2.31.196.167';
+const B = process.env.SANDBOX || 'https://pruebas.tolatino.com';
 const [tel, ...rutas] = process.argv.slice(2);
 if (!/^570555\d{4}$/.test(tel || '') || !rutas.length || rutas.some((r) => !r.startsWith('/'))) { console.error('uso: pesar-fotos.cjs 570555xxxx /ruta [/ruta …]'); process.exit(1); }
 const kb = (n) => `${(n / 1024).toFixed(1)} KB`;

@@ -461,7 +461,10 @@ sin Xcode). Desvíos y lo diferido: `docs/REVISION.md` «8a» y `docs/LAUNCH-CHE
 **Antes de nada (Paquete 8-0, §10):** `pruebas.tolatino.com` detrás de Cloudflare con HTTPS completo (DNS y modo «Full (strict)» por la API de Cloudflare
 con el token guardado por el formulario seguro; certificado del origen con Let's Encrypt HTTP-01 en el sandbox desde `deploy.sh`; nginx escucha 443;
 `TOLATINO_URL` y cookies `secure`). Sin esto no siguen 8b, 8d ni 8h. Si el dominio tarda, 8a sigue con las cáscaras en simuladores contra el sandbox por
-HTTPS de prueba y se anota.
+HTTPS de prueba y se anota. _3 dic: la zona ya está en Cloudflare y el sandbox contesta en https://pruebas.tolatino.com (los ajustes por el conector de
+Cloudflare, sin token, con los datos de `infra/produccion/cloudflare/reglas.json`). El certificado del origen es de **Cloudflare Origin CA**, no de Let's
+Encrypt (el mismo diseño que producción: la llave nace en el servidor, la solicitud en `/estado/csr.txt`, el certificado llega sellado como ORIGEN_CERT; 15
+años, sin renovar; con Cloudflare delante, HTTP-01 no aporta nada). Guardián `origenHttps`._
 **Datos:** migración 0125.
 **Nativo:** `apps/mobile/` (`apps.json`, proyectos iOS con 4 targets y Android con 4 sabores, `capacitor.config` generado, íconos y splash (hueco #1),
 textos de permiso ES/EN, `PrivacyInfo.xcprivacy`, plugins `TLLocal`, `TLPantalla`, `TLReporte` (lo mínimo: registro técnico), página local «Sin señal» e
