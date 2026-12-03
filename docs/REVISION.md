@@ -7013,3 +7013,9 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 - **Decisión tuya (pequeña):** en Liquidaciones, una fecha que el sistema retuvo solo (disputa, cuenta, devolución) sigue mostrando el botón rojo
   «Retener»: sirve para pasarla a retención manual, que ya no se suelta sola. Funciona así a propósito, pero el nombre puede confundir. Por defecto
   se queda; si prefieres, se cambia por «Retener a mano».
+- **9w-1 · Base del repartidor y la cotización (sin pantallas).** Migración 0268: perfil del repartidor, fijo o independiente (el independiente
+  no es de ningún negocio), términos del fijo, tarifa por ciudad con versiones y motivo obligatorio (no se edita ni se borra), zonas, horas pico,
+  mal tiempo y cotizaciones guardadas. Semilla de pruebas: la tarifa de Hazleton del prototipo. Nada que mirar en pantalla todavía. Para saber:
+  (1) la ruta la mide un servicio de rutas propio (OSRM) que aún no está en el sandbox: sin él no se cotiza (no se inventan millas); (2) en
+  empates exactos de medio centavo el servidor redondea hacia arriba y el prototipo a veces hacia abajo (diferencia de 1 ¢; la suma de las
+  líneas siempre da el total).

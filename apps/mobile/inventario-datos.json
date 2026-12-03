@@ -83,7 +83,7 @@
       "propositos": ["funcionamiento", "seguridad"],
       "ligado": true, "opcional": false,
       "apps": ["delivery"],
-      "tablas": ["delivery_positions.geom", "delivery_tracks.last_geom"],
+      "tablas": ["delivery_positions.geom", "delivery_tracks.last_geom", "driver_profiles.last_geom"],
       "guarda": { "es": "14 días (por si hay una disputa de la entrega); después solo la distancia y el tiempo.", "en": "14 days (in case of a delivery dispute); after that only distance and time." }
     },
     {

@@ -329,10 +329,10 @@ export async function misGanancias(userId: string) {
       group by 1 order by 1 desc`, [userId])).rows;
 }
 
-/* Salir de un equipo (perfil del repartidor). */
+/* Salir de un equipo (perfil del repartidor). Solo una fila de fijo: dejar de ser independiente es del perfil (driver_profiles), no de aquí. */
 export async function salirEquipo(userId: string, id: string): Promise<ResR> {
   const act = (await db().query<{ n: number }>(`select count(*)::int as n from operations o join delivery_drivers d on d.id = o.driver_id where d.id = $1::bigint and d.user_id = $2 and o.status = 'confirmed'`, [id, userId])).rows[0]!.n;
   if (act) return no("Tienes entregas activas. Termínalas o pídele al negocio que las pase a otro.", "You have active deliveries. Finish them or ask the business to reassign them.");
-  const r = await db().query(`update delivery_drivers set status = 'removed', removed_at = now(), removed_reason = 'salió', online = false where id = $1::bigint and user_id = $2 and status = 'active'`, [id, userId]);
+  const r = await db().query(`update delivery_drivers set status = 'removed', removed_at = now(), removed_reason = 'salió', online = false where id = $1::bigint and user_id = $2 and status = 'active' and kind = 'fixed'`, [id, userId]);
   return r.rowCount ? { ok: true } : no("Ya no estás en ese equipo.", "You are no longer on that team.");
 }
