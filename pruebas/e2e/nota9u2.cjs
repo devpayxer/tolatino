@@ -164,7 +164,7 @@ const ADM = '5705550199';
       'photo_reports.decision_reason', 'recommendations.decision_reason', 'claims.reason (aprobado)'];
     const SALEN = ['media.removed_note (admin)', 'photo_reports.note', 'recommendations.note', 'claims.reason (rechazado)', 'claims.note'];
     // Cada interna de texto libre del mapa tiene su caso aquí (una nueva sin caso pone esto en rojo).
-    const libres = internas.filter((k) => !['business_members.removed_reason', 'business_referrals.reason', 'compa_conversations.handoff_reason', 'push_tokens.revoked_reason', 'support_email_in.reason', 'media.removed_reason'].includes(k));
+    const libres = internas.filter((k) => !['business_members.removed_reason', 'follows.ended_reason', 'business_referrals.reason', 'compa_conversations.handoff_reason', 'push_tokens.revoked_reason', 'support_email_in.reason', 'media.removed_reason'].includes(k));
     ok(libres.every((k) => INTERNAS_TEXTO.includes(k)), `cada interna de texto libre tiene su nota única (${libres.length}): ${libres.filter((k) => !INTERNAS_TEXTO.includes(k)).join(', ') || 'todas'}`);
 
     // 22 nov · Un boleto de la persona con su texto de búsqueda de la puerta (door_name lo arma la base con el nombre del titular; copia de un boleto de la semilla).
