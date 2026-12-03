@@ -228,6 +228,13 @@ export async function conRuta(numeros: string[]): Promise<Set<string>> {
   return new Set(r.rows.map((x) => x.n));
 }
 
+/* 9w-1 · El último punto que la base guarda del repartidor EN LÍNEA (driver_profiles.last_geom): el origen con que se cotiza un tramo
+   (lib/reparto-tarifas.ts › cotizar; guardián millasDelServidor). Solo para el servidor: el punto no sale a ninguna pantalla ni respuesta. */
+export async function puntoDelRepartidor(userId: string): Promise<{ lat: number; lng: number } | null> {
+  return (await db().query<{ lat: number; lng: number }>(
+    `select st_y(p.last_geom::geometry) as lat, st_x(p.last_geom::geometry) as lng from driver_profiles p where p.user_id = $1::uuid and p.online and p.last_geom is not null`, [userId])).rows[0] ?? null;
+}
+
 /* La purga (barrido central): posiciones de más de ubic_retener_dias; las entregas quedan con su resumen. */
 export async function purgarRutas(): Promise<number> {
   let total = 0;

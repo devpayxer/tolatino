@@ -72,6 +72,8 @@ begin
     raise exception 'driver_profiles: % no cumple lo que exige ser independiente activo', new.user_id;
   end if;
   if tg_op = 'UPDATE' and new.indep_status is distinct from old.indep_status then new.indep_status_at := now(); end if;
+  -- Con una suspensión o un baneo vigentes (driver_sanctions, 0144) no se queda en línea, lo escriba quien lo escriba.
+  if new.online and repartidor_sancionado(new.user_id) is not null then new.online := false; end if;
   if not new.online then new.last_geom := null; new.last_point_at := null; end if;   -- desconectado: sin punto
   if new.online and (tg_op = 'INSERT' or not old.online) then new.online_at := now(); end if;
   new.updated_at := now();
@@ -95,6 +97,10 @@ update delivery_drivers d set city_id = b.city_id from businesses b where b.id =
 -- Sin «set not null» (la app anterior no manda city_id): el trigger de abajo la llena siempre y el check, «not valid», la exige a toda fila nueva.
 alter table delivery_drivers drop constraint if exists delivery_drivers_con_ciudad;
 alter table delivery_drivers add constraint delivery_drivers_con_ciudad check (city_id is not null) not valid;
+-- Validarla no frena escrituras (share update exclusive); solo si el relleno de arriba no dejó huecos (si no, queda «not valid» y lo dice el CI).
+do $v$ begin
+  if not exists (select 1 from delivery_drivers where city_id is null) then alter table delivery_drivers validate constraint delivery_drivers_con_ciudad; end if;
+end $v$;
 create unique index if not exists delivery_drivers_un_indep on delivery_drivers (user_id) where kind = 'independent' and status <> 'removed';
 create index if not exists delivery_drivers_ciudad_indep on delivery_drivers (city_id, status) where kind = 'independent';
 
@@ -106,30 +112,38 @@ begin
   if tg_op = 'UPDATE' and new.business_id is distinct from old.business_id then raise exception 'delivery_drivers: la fila no cambia de negocio'; end if;
   if new.kind = 'fixed' then
     if new.business_id is null then raise exception 'delivery_drivers: un fijo es de un negocio (fuente)'; end if;
-    if tg_op = 'INSERT' or new.city_id is null then select b.city_id into new.city_id from businesses b where b.id = new.business_id; end if;
+    -- La ciudad del fijo es la de su negocio: se pone al nacer (o en una fila vieja que no la tenía) y no se cambia a mano.
+    if tg_op = 'INSERT' or old.city_id is null then select b.city_id into new.city_id from businesses b where b.id = new.business_id;
+    elsif new.city_id is distinct from old.city_id then raise exception 'delivery_drivers: la ciudad de la fila no se cambia (es la de su negocio)';
+    end if;
   else
     select * into p from driver_profiles where user_id = new.user_id;
     if p.user_id is null then raise exception 'delivery_drivers: un independiente necesita su perfil de repartidor'; end if;
+    -- La ciudad y «en línea» del independiente son SIEMPRE los del perfil (no se escriben a mano en la fila): en línea = perfil en línea, con
+    -- «Pedidos independientes» prendido y APROBADO (indep_status = 'active').
     new.city_id := p.city_id;
-    -- En línea como independiente = el perfil en línea con «Pedidos independientes» prendido.
-    new.online := p.online and p.indep_receiving;
+    new.online := p.online and p.indep_receiving and p.indep_status = 'active';
   end if;
-  new.online := new.online and new.receiving and new.status = 'active';
+  -- Ninguna fila queda en línea sin «receiving», fuera de un equipo activo o con una suspensión o un baneo vigentes (repartidor_sancionado, 0144).
+  new.online := new.online and new.receiving and new.status = 'active' and (new.user_id is null or repartidor_sancionado(new.user_id) is null);
   return new;
 end $$;
 drop trigger if exists delivery_drivers_fuente on delivery_drivers;
 create trigger delivery_drivers_fuente before insert or update or delete on delivery_drivers for each row execute function delivery_drivers_fuente();
 
--- Cuando el perfil cambia «en línea» o «Pedidos independientes», sus filas activas lo siguen (el trigger de arriba aplica «receiving»).
+-- Cuando el perfil cambia «en línea», «Pedidos independientes», su aprobación o su ciudad, sus filas vivas lo siguen. delivery_drivers_fuente decide
+-- (receiving, independiente aprobado, sanción, ciudad del perfil); una fila FIJA solo cambia «en línea» si cambió el del perfil (su interruptor por
+-- fila de hoy no se pisa por tocar «Pedidos independientes»).
 create or replace function driver_profiles_filas() returns trigger language plpgsql as $$
 begin
-  update delivery_drivers d set online = new.online
-   where d.user_id = new.user_id and d.status = 'active' and (d.online is distinct from (new.online and d.receiving and (d.kind = 'fixed' or new.indep_receiving)));
+  update delivery_drivers d set online = case when d.kind = 'fixed' and old.online is not distinct from new.online then d.online else new.online end
+   where d.user_id = new.user_id and d.status <> 'removed';
   return null;
 end $$;
 drop trigger if exists driver_profiles_filas on driver_profiles;
-create trigger driver_profiles_filas after update of online, indep_receiving on driver_profiles for each row
-  when (old.online is distinct from new.online or old.indep_receiving is distinct from new.indep_receiving) execute function driver_profiles_filas();
+create trigger driver_profiles_filas after update of online, indep_receiving, indep_status, city_id on driver_profiles for each row
+  when (old.online is distinct from new.online or old.indep_receiving is distinct from new.indep_receiving or old.indep_status is distinct from new.indep_status
+        or old.city_id is distinct from new.city_id) execute function driver_profiles_filas();
 
 -- ════════════════════ (3) Los términos del fijo ════════════════════
 create table if not exists driver_terms (
@@ -166,18 +180,42 @@ begin
     new.city_id := d.city_id; new.created_at := now(); new.accepted_at := null; new.rejected_at := null; new.ended_at := null;
     return new;
   end if;
-  -- Lo único que cambia: aceptar o rechazar (una vez) y terminar (una vez).
+  -- Lo único que cambia: aceptar o rechazar una propuesta ABIERTA (una vez) y terminar (una vez). La hora la pone la base.
   if (new.driver_id, new.business_id, new.city_id, new.shift, new.pay_per_delivery_cents, new.pay_period, new.payer, new.proposed_by, new.created_at)
-     is distinct from (old.driver_id, old.business_id, old.city_id, old.shift, old.pay_per_delivery_cents, old.pay_period, old.payer, old.proposed_by, old.created_at)
-     or (old.accepted_at is not null and new.accepted_at is distinct from old.accepted_at)
-     or (old.rejected_at is not null and new.rejected_at is distinct from old.rejected_at)
-     or (old.ended_at is not null and (new.ended_at is distinct from old.ended_at or new.ended_reason is distinct from old.ended_reason)) then
+     is distinct from (old.driver_id, old.business_id, old.city_id, old.shift, old.pay_per_delivery_cents, old.pay_period, old.payer, old.proposed_by, old.created_at) then
     raise exception 'driver_terms: lo acordado no se edita (se propone otra fila)';
+  end if;
+  if new.accepted_at is distinct from old.accepted_at then
+    if old.accepted_at is not null or old.rejected_at is not null or old.ended_at is not null or new.accepted_at is null then
+      raise exception 'driver_terms: solo se acepta una propuesta abierta';
+    end if;
+    new.accepted_at := now();
+  end if;
+  if new.rejected_at is distinct from old.rejected_at then
+    if old.accepted_at is not null or old.rejected_at is not null or old.ended_at is not null or new.rejected_at is null then
+      raise exception 'driver_terms: solo se rechaza una propuesta abierta';
+    end if;
+    new.rejected_at := now();
+  end if;
+  if new.ended_at is distinct from old.ended_at or new.ended_reason is distinct from old.ended_reason then
+    if old.ended_at is not null or new.ended_at is null then raise exception 'driver_terms: lo terminado no se edita'; end if;
+    new.ended_at := now();
   end if;
   return new;
 end $$;
 drop trigger if exists driver_terms_antes on driver_terms;
 create trigger driver_terms_antes before insert or update or delete on driver_terms for each row execute function driver_terms_antes();
+
+-- Cuando la fila sale del equipo (se va, la quitan o la banean), sus términos vigentes y su propuesta abierta se terminan: nada queda «vigente» con un
+-- repartidor que ya no está.
+create or replace function delivery_drivers_terminos() returns trigger language plpgsql as $$
+begin
+  update driver_terms set ended_at = now(), ended_reason = 'fuera del equipo' where driver_id = new.id and ended_at is null and rejected_at is null;
+  return null;
+end $$;
+drop trigger if exists delivery_drivers_terminos on delivery_drivers;
+create trigger delivery_drivers_terminos after update of status on delivery_drivers for each row
+  when (new.status = 'removed' and old.status is distinct from 'removed') execute function delivery_drivers_terminos();
 
 -- ════════════════════ (4) Tarifas ════════════════════
 create table if not exists delivery_rates (
@@ -215,7 +253,7 @@ create table if not exists delivery_rates (
   cashout_bp              integer not null default 100 check (cashout_bp between 0 and 1000),
   cashout_min_cents       integer not null default 500 check (cashout_min_cents between 0 and 10000),
   cashout_per_day         integer not null default 2 check (cashout_per_day between 0 and 10),
-  created_by              uuid references users (id),
+  created_by              uuid not null references users (id),
   reason                  text not null check (char_length(btrim(reason)) between 3 and 200),
   created_at              timestamptz not null default now()
 );
@@ -245,11 +283,23 @@ create table if not exists delivery_rate_peaks (
 );
 create index if not exists delivery_rate_peaks_tarifa on delivery_rate_peaks (rate_id);
 
--- La zona y la ventana pico son de la misma ciudad que su tarifa.
+-- La hora en que nace una tarifa la pone la base (no se escribe): es lo que delivery_rate_hija compara.
+create or replace function delivery_rates_antes() returns trigger language plpgsql as $$
+begin new.created_at := now(); return new; end $$;
+drop trigger if exists delivery_rates_antes on delivery_rates;
+create trigger delivery_rates_antes before insert on delivery_rates for each row execute function delivery_rates_antes();
+
+-- La zona y la ventana pico son de la misma ciudad que su tarifa y nacen CON ella, en la misma transacción (created_at = now(), la hora de la
+-- transacción): colgarlas de una tarifa que ya existía cambiaría el precio sin versión nueva, sin motivo y sin auditoría (guardián tarifaSoloInsercion).
 create or replace function delivery_rate_hija() returns trigger language plpgsql as $$
+declare r delivery_rates;
 begin
-  select r.city_id into new.city_id from delivery_rates r where r.id = new.rate_id;
-  if new.city_id is null then raise exception '%: la tarifa % no existe', tg_table_name, new.rate_id; end if;
+  select * into r from delivery_rates x where x.id = new.rate_id;
+  if r.id is null then raise exception '%: la tarifa % no existe', tg_table_name, new.rate_id; end if;
+  if r.created_at <> now() then
+    raise exception '%: una zona o una hora pico nace con su tarifa (una tarifa nueva, con su motivo), no se cuelga de la tarifa %', tg_table_name, r.id;
+  end if;
+  new.city_id := r.city_id;
   new.created_at := now();
   return new;
 end $$;
@@ -258,19 +308,24 @@ create trigger delivery_rate_zones_ciudad before insert on delivery_rate_zones f
 drop trigger if exists delivery_rate_peaks_ciudad on delivery_rate_peaks;
 create trigger delivery_rate_peaks_ciudad before insert on delivery_rate_peaks for each row execute function delivery_rate_hija();
 
--- «Mal tiempo»: interruptor manual del Super Admin por ciudad, con hora de fin obligatoria al prenderlo. Vale la última fila que cubre el momento.
+-- «Mal tiempo»: interruptor manual del Super Admin por ciudad, con hora de fin obligatoria al prenderlo. Vale la decisión MÁS NUEVA que cubre el momento
+-- (mal_tiempo_en, abajo): una «prendida» cubre de starts_at a ends_at; una «apagada», desde starts_at en adelante.
 create table if not exists delivery_rate_weather (
   id          bigint generated always as identity primary key,
   city_id     text not null references cities (id),
   is_on       boolean not null,
   starts_at   timestamptz not null default now(),
   ends_at     timestamptz,
-  created_by  uuid references users (id),
+  created_by  uuid not null references users (id),
   reason      text not null check (char_length(btrim(reason)) between 3 and 200),
   created_at  timestamptz not null default now(),
   constraint delivery_rate_weather_fin check ((not is_on) or (ends_at is not null and ends_at > starts_at and ends_at <= starts_at + interval '24 hours'))
 );
 create index if not exists delivery_rate_weather_ciudad on delivery_rate_weather (city_id, starts_at desc, id desc);
+create or replace function mal_tiempo_en(p_city text, p_at timestamptz) returns boolean language sql stable as $$
+  select coalesce((select w.is_on from delivery_rate_weather w
+                    where w.city_id = p_city and w.starts_at <= p_at and (not w.is_on or w.ends_at > p_at) order by w.id desc limit 1), false)
+$$;
 
 -- Nada de esto se edita ni se borra: un cambio es una fila nueva (con su motivo).
 drop trigger if exists delivery_rates_inmutable on delivery_rates;
@@ -294,12 +349,14 @@ create table if not exists delivery_quotes (
   leg_id               bigint,                                    -- el tramo (9w-3); se ata una sola vez
   pickup               geography(point, 4326) not null,
   dropoff              geography(point, 4326) not null,
-  origin               geography(point, 4326),                    -- desde dónde sale el repartidor, si se conoce (las millas cuentan todo el viaje)
+  origin               geography(point, 4326),                    -- desde dónde sale el repartidor (su último punto en la base), si se conoce
+  driver_user          uuid references users (id),                -- de quién es ese origen (el servidor lo leyó de driver_profiles.last_geom)
   route_source         text not null check (route_source in ('osrm')),
   route_meters         integer not null check (route_meters >= 0),       -- todo el viaje (desde el origen, si lo hay)
   trip_meters          integer not null check (trip_meters >= 0 and trip_meters <= route_meters),  -- recogida → entrega (el alcance)
   trip_seconds         integer not null check (trip_seconds >= 0),       -- recogida → entrega (los minutos cuentan desde que recoge)
-  miles                numeric(6, 1) not null check (miles >= 0),
+  miles                numeric(6, 1) not null check (miles >= 0),              -- lo que maneja el repartidor (con el acercamiento): su pago
+  trip_miles           numeric(6, 1) not null check (trip_miles >= 0 and trip_miles <= miles),  -- recogida → entrega: lo que paga el cliente
   minutes              integer not null check (minutes >= 0),
   peak                 boolean not null,
   zone_id              bigint references delivery_rate_zones (id),
@@ -313,7 +370,8 @@ create table if not exists delivery_quotes (
   platform_cents       integer not null,                                   -- lo que le queda a To'Latino (puede ser negativo)
   created_by           uuid references users (id),
   created_at           timestamptz not null default now(),
-  expires_at           timestamptz not null
+  expires_at           timestamptz not null,
+  constraint delivery_quotes_origen check ((origin is null) = (driver_user is null))
 );
 create index if not exists delivery_quotes_ciudad on delivery_quotes (city_id, created_at desc, id desc);
 create index if not exists delivery_quotes_tramo on delivery_quotes (leg_id) where leg_id is not null;
@@ -357,40 +415,56 @@ begin
 end $$;
 
 -- La cotización de un tramo, guardada. La llama SOLO lib/reparto-tarifas.ts › cotizar, con la ruta que el servidor midió (guardián millasDelServidor).
--- Errores con prefijo: «reparto: sin tarifa», «reparto: muy lejos».
-create or replace function cotizar_tramo(p_city text, p_kind text, p_pickup geography, p_dropoff geography, p_origin geography,
+-- Con repartidor (p_driver): el origen es SU último punto, el que guarda la base (driver_profiles.last_geom, en línea); p_origin tiene que ser ese punto
+-- (el que el servidor le pasó a la ruta), a menos de 100 m. El acercamiento (origen → recogida) tiene el mismo tope que el viaje (max_miles) y se le paga
+-- al repartidor, pero el cliente paga SOLO recogida → entrega (decisión pendiente del fundador; lo seguro: el cliente no paga el acercamiento).
+-- Errores con prefijo: «reparto: sin tarifa», «reparto: muy lejos», «reparto: repartidor muy lejos», «reparto: origen».
+create or replace function cotizar_tramo(p_city text, p_kind text, p_pickup geography, p_dropoff geography, p_driver uuid, p_origin geography,
                                          p_meters integer, p_trip_meters integer, p_trip_seconds integer, p_subtotal integer, p_at timestamptz, p_by uuid)
 returns delivery_quotes language plpgsql as $$
-declare r delivery_rates; tz text; mi numeric; mins integer; viaje numeric; pico boolean; z delivery_rate_zones; lluvia boolean; q jsonb; fila delivery_quotes;
-        hora timestamp;
+declare r delivery_rates; tz text; mi numeric; mins integer; viaje numeric; acerca numeric; pico boolean; z delivery_rate_zones; lluvia boolean;
+        q jsonb; qc jsonb; fila delivery_quotes; hora timestamp; punto geography;
 begin
   if p_kind not in ('pedido', 'envio', 'mandao') then raise exception 'reparto: tipo de cotización %', p_kind; end if;
+  if p_at is null or p_at < now() then raise exception 'reparto: la cotización es de ahora (no del pasado)'; end if;
   if p_meters is null or p_trip_meters is null or p_trip_seconds is null or p_trip_meters < 0 or p_trip_seconds < 0 or p_meters < p_trip_meters
      or (p_origin is null and p_meters <> p_trip_meters) then raise exception 'reparto: sin ruta del servidor'; end if;
+  if p_origin is not null then
+    select pr.last_geom into punto from driver_profiles pr where pr.user_id = p_driver and pr.online;
+    if p_driver is null or punto is null or not st_dwithin(punto, p_origin, 100) then raise exception 'reparto: origen que no es el punto del repartidor'; end if;
+  elsif p_driver is not null then raise exception 'reparto: origen del repartidor sin su ruta';
+  end if;
   select * into r from delivery_rates where city_id = p_city and effective_from <= p_at order by effective_from desc, id desc limit 1;
   if r.id is null then raise exception 'reparto: sin tarifa en %', p_city; end if;
   select timezone into tz from cities where id = p_city;
   -- Millas a la décima (lo que se enseña: «1.4 mi × $0.75» tiene que dar la línea). p_meters es todo el viaje (desde el origen si lo hay).
   mi := round(p_meters / 1609.344, 1);
   mins := round(p_trip_seconds / 60.0)::integer;
-  -- El alcance se mide en el viaje del pedido (recogida → entrega, por la ruta), no en lo que el repartidor maneja para llegar.
+  -- El alcance se mide en el viaje del pedido (recogida → entrega, por la ruta); el acercamiento, con el mismo tope.
   viaje := round(p_trip_meters / 1609.344, 1);
   if viaje > r.max_miles then raise exception 'reparto: muy lejos (% mi, hasta % mi)', viaje, r.max_miles; end if;
+  acerca := round((p_meters - p_trip_meters) / 1609.344, 1);
+  if acerca > r.max_miles then raise exception 'reparto: repartidor muy lejos (% mi, hasta % mi)', acerca, r.max_miles; end if;
   hora := p_at at time zone coalesce(tz, 'America/New_York');
   pico := exists (select 1 from delivery_rate_peaks k where k.rate_id = r.id and extract(dow from hora)::smallint = any (k.days)
                    and hora::time >= k.starts and hora::time < k.ends);
   select * into z from delivery_rate_zones x where x.rate_id = r.id and (st_covers(x.area, p_pickup) or st_covers(x.area, p_dropoff))
    order by x.extra_cents desc, x.id limit 1;
-  select w.is_on and w.ends_at > p_at into lluvia from delivery_rate_weather w where w.city_id = p_city and w.starts_at <= p_at order by w.starts_at desc, w.id desc limit 1;
-  q := cotizacion_calcular(r, mi, mins, pico, z.extra_cents, coalesce(lluvia, false), coalesce(p_subtotal, 0));
-  insert into delivery_quotes (city_id, rate_id, kind, pickup, dropoff, origin, route_source, route_meters, trip_meters, trip_seconds, miles, minutes, peak, zone_id, rain,
-                               subtotal_cents, lines, driver_pay_cents, customer_fee_cents, service_cents, customer_price_cents, platform_cents, created_by, created_at, expires_at)
-  values (p_city, r.id, p_kind, p_pickup, p_dropoff, p_origin, 'osrm', p_meters, p_trip_meters, p_trip_seconds, mi, mins, pico, z.id, coalesce(lluvia, false),
-          coalesce(p_subtotal, 0), q -> 'lines', (q ->> 'total')::integer,
-          case p_kind when 'pedido' then (q ->> 'fee')::integer when 'envio' then r.envio_fee_cents else r.mandao_fee_cents end,
-          case p_kind when 'pedido' then (q ->> 'svc')::integer else 0 end,
-          case p_kind when 'pedido' then (q ->> 'fee')::integer when 'envio' then (q ->> 'total')::integer + r.envio_fee_cents else (q ->> 'total')::integer + r.mandao_fee_cents end,
-          case p_kind when 'pedido' then (q ->> 'margin')::integer when 'envio' then r.envio_fee_cents else r.mandao_fee_cents end,
+  lluvia := mal_tiempo_en(p_city, p_at);
+  -- Lo que gana el repartidor: todo lo que maneja. Lo que paga el cliente: solo recogida → entrega (la misma cuenta, con las millas del viaje).
+  q := cotizacion_calcular(r, mi, mins, pico, z.extra_cents, lluvia, coalesce(p_subtotal, 0));
+  qc := case when acerca = 0 then q else cotizacion_calcular(r, viaje, mins, pico, z.extra_cents, lluvia, coalesce(p_subtotal, 0)) end;
+  insert into delivery_quotes (city_id, rate_id, kind, pickup, dropoff, origin, driver_user, route_source, route_meters, trip_meters, trip_seconds, miles, trip_miles, minutes,
+                               peak, zone_id, rain, subtotal_cents, lines, driver_pay_cents, customer_fee_cents, service_cents, customer_price_cents, platform_cents,
+                               created_by, created_at, expires_at)
+  values (p_city, r.id, p_kind, p_pickup, p_dropoff, p_origin, case when p_origin is null then null else p_driver end, 'osrm', p_meters, p_trip_meters, p_trip_seconds,
+          mi, viaje, mins, pico, z.id, lluvia, coalesce(p_subtotal, 0), q -> 'lines', (q ->> 'total')::integer,
+          case p_kind when 'pedido' then (qc ->> 'fee')::integer when 'envio' then r.envio_fee_cents else r.mandao_fee_cents end,
+          case p_kind when 'pedido' then (qc ->> 'svc')::integer else 0 end,
+          case p_kind when 'pedido' then (qc ->> 'fee')::integer when 'envio' then (qc ->> 'total')::integer + r.envio_fee_cents else (qc ->> 'total')::integer + r.mandao_fee_cents end,
+          case p_kind when 'pedido' then (qc ->> 'fee')::integer + (qc ->> 'svc')::integer - (q ->> 'total')::integer
+                      when 'envio' then (qc ->> 'total')::integer + r.envio_fee_cents - (q ->> 'total')::integer
+                      else (qc ->> 'total')::integer + r.mandao_fee_cents - (q ->> 'total')::integer end,
           p_by, now(), now() + make_interval(mins => r.quote_ttl_minutes))
   returning * into fila;
   return fila;

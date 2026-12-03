@@ -38,10 +38,11 @@ export async function listaRepartidores(s: Staff, f: FiltroDlv): Promise<{ filas
   const [ca, cid] = f.antes ? f.antes.split("|") : [null, null];
   const r = await db().query<FilaDlv & { desde_ts: string }>(
     `/* pantalla */ with p as (
-       select d.user_id, min(d.accepted_at) as desde, bool_or(d.online and d.status = 'active') as en_linea,
-              array_agg(distinct b.name) filter (where d.status = 'active') as equipos, (array_agg(b.city_id order by d.accepted_at desc))[1] as ciudad
-         from delivery_drivers d join businesses b on b.id = d.business_id
-        where d.user_id is not null and d.accepted_at is not null and ($1::text[] is null or b.city_id = any($1::text[]))
+       select d.user_id, min(coalesce(d.accepted_at, d.created_at)) as desde, bool_or(d.online and d.status = 'active') as en_linea,
+              array_agg(distinct b.name) filter (where d.status = 'active' and b.name is not null) as equipos,
+              (array_agg(coalesce(b.city_id, d.city_id) order by coalesce(d.accepted_at, d.created_at) desc))[1] as ciudad
+         from delivery_drivers d left join businesses b on b.id = d.business_id
+        where d.user_id is not null and (d.accepted_at is not null or d.kind = 'independent') and ($1::text[] is null or coalesce(b.city_id, d.city_id) = any($1::text[]))
         group by d.user_id)
      select u.id::text, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), '(sin nombre)') as nombre, u.phone as tel,
             coalesce(p.equipos, '{}') as equipos, ci.name as ciudad, coalesce(p.en_linea, false) as "enLinea",
@@ -62,7 +63,8 @@ export async function listaRepartidores(s: Staff, f: FiltroDlv): Promise<{ filas
     `select count(distinct d.user_id)::int as total, count(distinct d.user_id) filter (where d.online and d.status = 'active')::int as linea,
             count(distinct d.user_id) filter (where repartidor_sancionado(d.user_id) is not null)::int as sancion,
             (select count(*)::int from delivery_incidents i where i.status = 'open' and ($1::text[] is null or i.city_id = any($1::text[]))) as incid
-       from delivery_drivers d join businesses b on b.id = d.business_id where d.user_id is not null and d.accepted_at is not null and ($1::text[] is null or b.city_id = any($1::text[]))`, [C])).rows[0]!;
+       from delivery_drivers d left join businesses b on b.id = d.business_id
+      where d.user_id is not null and (d.accepted_at is not null or d.kind = 'independent') and ($1::text[] is null or coalesce(b.city_id, d.city_id) = any($1::text[]))`, [C])).rows[0]!;
   return { filas, mas: r.rows.length > POR_PAGINA_DLV ? filas[filas.length - 1]!.cursor : null, cab };
 }
 
@@ -97,7 +99,8 @@ export async function incidencia(s: Staff, id: string): Promise<Incidencia | nul
 /* ── 360° ── */
 export type Rep360 = {
   id: string; nombre: string; tel: string; foto: string | null; creado: string; sancion: string | null;
-  equipos: { id: string; negocio: string; negocioId: string; estado: string; vehiculo: string | null; enLinea: boolean; desde: string | null; motivo: string | null }[];
+  /* 9w-1 · negocio y negocioId nulos: la fila independiente (de To'Latino, sin negocio). */
+  equipos: { id: string; negocio: string | null; negocioId: string | null; estado: string; vehiculo: string | null; enLinea: boolean; desde: string | null; motivo: string | null }[];
   kpi: { entregas30: number; enCurso: number; problemas30: number; conPrueba30: number; ofertas30: number; aceptadas30: number };
   entregas: { numero: string; negocio: string; estado: string; at: string; prueba: string | null; foto: string | null; efectivo: number | null }[];
   incid: Incidencia[];
@@ -111,11 +114,12 @@ export async function rep360(s: Staff, uid: string): Promise<Rep360 | null> {
   const u = (await db().query<{ id: string; nombre: string; tel: string; foto: string | null; creado: string; sancion: string | null }>(
     `select /* pantalla */ u.id::text, coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), '(sin nombre)') as nombre, u.phone as tel, u.photo_url as foto,
             to_char(u.created_at at time zone 'UTC', 'YYYY-MM-DD') as creado, repartidor_sancionado(u.id) as sancion
-       from users u where u.id = $1 and exists (select 1 from delivery_drivers d join businesses b on b.id = d.business_id where d.user_id = u.id and ($2::text[] is null or b.city_id = any($2::text[])))`, [uid, C])).rows[0];
+       from users u where u.id = $1 and exists (select 1 from delivery_drivers d left join businesses b on b.id = d.business_id where d.user_id = u.id and ($2::text[] is null or coalesce(b.city_id, d.city_id) = any($2::text[])))`, [uid, C])).rows[0];
   if (!u) return null;
   const [eq, k, en, inc, sa] = await Promise.all([
     db().query<Rep360["equipos"][number]>(`select d.id::text, b.name as negocio, b.id as "negocioId", d.status as estado, d.vehicle as vehiculo, d.online and d.status = 'active' as "enLinea",
-        to_char(d.accepted_at at time zone 'UTC', 'YYYY-MM-DD') as desde, d.removed_reason as motivo from delivery_drivers d join businesses b on b.id = d.business_id where d.user_id = $1 order by d.status = 'active' desc, d.accepted_at desc`, [uid]),
+        to_char(coalesce(d.accepted_at, d.created_at) at time zone 'UTC', 'YYYY-MM-DD') as desde, d.removed_reason as motivo
+        from delivery_drivers d left join businesses b on b.id = d.business_id where d.user_id = $1 order by d.status = 'active' desc, coalesce(d.accepted_at, d.created_at) desc`, [uid]),
     db().query<Rep360["kpi"]>(`select
         (select count(*)::int from operations o join delivery_drivers d on d.id = o.driver_id where d.user_id = $1 and o.kind in ${KIND_REPARTO} and o.status = 'done' and o.done_at > now() - interval '30 days') as "entregas30",
         (select count(*)::int from operations o join delivery_drivers d on d.id = o.driver_id where d.user_id = $1 and o.kind in ${KIND_REPARTO} and o.status = 'confirmed') as "enCurso",
@@ -140,7 +144,9 @@ export async function rep360(s: Staff, uid: string): Promise<Rep360 | null> {
 /* ── Acciones (las llama app/admin/acciones-repartidores.ts después de revisar el permiso) ── */
 const motivoOk = (m: unknown) => (typeof m === "string" ? m.replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, "").trim().slice(0, 500) : "");
 async function ciudadDe(uid: string): Promise<string | null> {
-  return (await db().query<{ c: string | null }>(`select b.city_id as c from delivery_drivers d join businesses b on b.id = d.business_id where d.user_id = $1 order by d.accepted_at desc nulls last limit 1`, [uid])).rows[0]?.c ?? null;
+  // 9w-1 · También la del independiente (sin negocio: la ciudad de su fila, que es la de su perfil).
+  return (await db().query<{ c: string | null }>(`select coalesce(b.city_id, d.city_id) as c from delivery_drivers d left join businesses b on b.id = d.business_id
+    where d.user_id = $1 order by coalesce(d.accepted_at, d.created_at) desc nulls last limit 1`, [uid])).rows[0]?.c ?? null;
 }
 const enSusCiudades = (s: Staff, city: string | null) => !s.cities.length || (!!city && s.cities.includes(city));
 
@@ -209,6 +215,12 @@ export async function sancionar(s: Staff, uid: string, kind: string, dias: numbe
     if (kind !== "aviso") {
       // Suspendido o baneado: fuera de línea en todos sus equipos; las ofertas abiertas ya no le salen (repartidor_sancionado).
       await c.query(`update delivery_drivers set online = false where user_id = $1 and status = 'active'`, [uid]);
+      // 9w-1 · Y su perfil (la app nueva y el independiente): fuera de línea y sin punto. La base además impide volver a línea mientras la sanción siga
+      // (driver_profiles_antes y delivery_drivers_fuente miran repartidor_sancionado). El baneo, además, deja al independiente suspendido.
+      await c.query(`update driver_profiles set online = false,
+          indep_status = case when $2 and indep_status in ('applying', 'review', 'active', 'paused') then 'suspended' else indep_status end,
+          indep_status_reason = case when $2 and indep_status in ('applying', 'review', 'active', 'paused') then 'baneo' else indep_status_reason end
+        where user_id = $1`, [uid, kind === "baneo"]);
       if (kind === "baneo") {
         // Baneo: sale de todos sus equipos; lo que tenía asignado y no entregó vuelve a «sin repartidor» y el negocio lo sabe.
         quitados = (await c.query<{ biz: string; numero: string }>(

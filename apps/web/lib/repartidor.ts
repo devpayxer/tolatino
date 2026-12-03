@@ -111,7 +111,7 @@ export type MiRep = { id: string; negocio: { id: string; nombre: string; tel: st
 export async function misEquipos(userId: string): Promise<MiRep[]> {
   return (await db().query<{ id: string; nid: string; nnombre: string; ntel: string | null; vehiculo: Vehiculo | null; online: boolean }>(
     `select d.id::text, b.id as nid, b.name as nnombre, b.phone as ntel, d.vehicle as vehiculo, d.online from delivery_drivers d join businesses b on b.id = d.business_id
-      where d.user_id = $1 and d.status = 'active' order by d.accepted_at`, [userId])).rows.map((x) => ({ id: x.id, negocio: { id: x.nid, nombre: x.nnombre, tel: x.ntel }, vehiculo: x.vehiculo, enLinea: x.online }));
+      where d.user_id = $1 and d.status = 'active' and d.kind = 'fixed' order by d.accepted_at`, [userId])).rows.map((x) => ({ id: x.id, negocio: { id: x.nid, nombre: x.nnombre, tel: x.ntel }, vehiculo: x.vehiculo, enLinea: x.online }));
 }
 
 export async function aceptarInvitacion(userId: string, tel: string, codigo: string, vehiculo: string): Promise<ResR & { negocio?: string }> {
@@ -125,7 +125,7 @@ export async function aceptarInvitacion(userId: string, tel: string, codigo: str
   return tx(async (c) => {
     const d = (await c.query<{ id: string; phone: string; vivo: boolean; negocio: string; city: string }>(
       `select d.id::text, d.phone, d.invite_expires_at > now() as vivo, d.business_id as negocio, b.city_id as city from delivery_drivers d join businesses b on b.id = d.business_id
-        where d.invite_code = $1 and d.status = 'invited' for update of d`, [k])).rows[0];
+        where d.invite_code = $1 and d.status = 'invited' and d.kind = 'fixed' for update of d`, [k])).rows[0];
     const malo = async () => { await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, after) values ('user', $1, 'repartidor.codigo_malo', 'driver', '{}'::jsonb)`, [userId]); };
     if (!d) { await malo(); return no("Ese código no existe o ya se usó. Pídele al negocio uno nuevo.", "That code does not exist or was already used. Ask the business for a new one."); }
     if (!d.vivo) return no("Ese código venció. Pídele al negocio uno nuevo.", "That code expired. Ask the business for a new one.");

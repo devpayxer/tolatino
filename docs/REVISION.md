@@ -7019,3 +7019,6 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   (1) la ruta la mide un servicio de rutas propio (OSRM) que aún no está en el sandbox: sin él no se cotiza (no se inventan millas); (2) en
   empates exactos de medio centavo el servidor redondea hacia arriba y el prototipo a veces hacia abajo (diferencia de 1 ¢; la suma de las
   líneas siempre da el total).
+- **Decisión tuya (9w-1, pendiente):** cuando el repartidor ya está en camino desde otro punto, las millas para llegar a la recogida (el
+  acercamiento) ¿las paga el cliente? Por ahora, lo seguro: **no**. Al repartidor se le pagan (con un tope igual a la distancia máxima del viaje) y
+  el cliente paga solo de la recogida a la entrega; la diferencia la pone To'Latino. Si decides que sí, es un cambio en la cotización.

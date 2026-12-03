@@ -4452,6 +4452,7 @@
   {"id":"ADM-REPARTIDOR360.e2-4ffa8828b591","es":"Hablamos con el repartidor y el negocio","en":"We spoke with the driver and the business","max_len":70,"locked":false,"n":2,"donde":["app/admin/Repartidor360.tsx","app/admin/Repartidores.tsx"]},
   {"id":"ADM-REPARTIDOR360.e2-58ac0e52bd0d","es":"PEDIDO # (0 SI NO ES DE UN PEDIDO)","en":"ORDER # (0 IF NOT FROM AN ORDER)","max_len":60,"locked":false,"n":1,"donde":["app/admin/Repartidor360.tsx"]},
   {"id":"ADM-REPARTIDOR360.e2-59f71971864f","es":"Aviso","en":"Warning","max_len":40,"locked":false,"n":1,"donde":["app/admin/Repartidor360.tsx"]},
+  {"id":"ADM-REPARTIDOR360.e2-65780c0b2794","es":"To’Latino · independiente","en":"To’Latino · independent","max_len":40,"locked":false,"n":2,"donde":["app/admin/Repartidor360.tsx"]},
   {"id":"ADM-REPARTIDOR360.e2-6a6c57774695","es":"prueba: ","en":"proof: ","max_len":40,"locked":false,"n":1,"donde":["app/admin/Repartidor360.tsx"]},
   {"id":"ADM-REPARTIDOR360.e2-6e0336da1074","es":"PROBLEMAS 30 D","en":"PROBLEMS 30 D","max_len":40,"locked":false,"n":1,"donde":["app/admin/Repartidor360.tsx"]},
   {"id":"ADM-REPARTIDOR360.e2-7237569ec411","es":"Suspendido: no se pone en línea ni recibe ofertas.","en":"Suspended: can’t go online or get offers.","max_len":80,"locked":false,"n":1,"donde":["app/admin/Repartidor360.tsx"]},

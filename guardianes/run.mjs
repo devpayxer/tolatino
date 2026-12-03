@@ -25176,24 +25176,39 @@ const guardianes = {
 
   /* 3 dic (9w-1, decisiones AZ y BA; plan repartidor-envios-mandao.md §2.1 y §8) · repartidorSinNegocioSupuesto: desde la 0268 delivery_drivers tiene
      independientes (kind 'independent', business_id NULO). Ninguna consulta ni función de la base puede DAR POR HECHO que un repartidor tiene negocio: cada
-     texto de consulta de apps/web que nombra delivery_drivers, y cada función viva de las migraciones que lo lee, o lo ACOTA a la vista (compara
-     business_id —`d.business_id = $1`, `b.id = d.business_id`— o kind), o está en SITIOS con la decisión escrita de por qué vale para los dos. Un sitio
-     nuevo sin decisión, o una decisión que ya no encuentra su texto, rompe. Y la base sigue imponiendo la regla: (kind = 'independent') = (business_id
-     is null), business_id sin «not null» y un independiente vivo por persona. Piso: al menos 40 textos vistos. Al revés: alrevesTarifas. */
+     texto de consulta de apps/web que nombra delivery_drivers, y cada función viva de las migraciones que lo lee, o lo ACOTA a la vista SOBRE LA FILA de
+     delivery_drivers (su alias, o la tabla sin alias): business_id comparado con un parámetro (`d.business_id = $1`, `= any($1)`) o con el business_id de
+     otra tabla, `d.business_id is not null`, o kind = 'fixed' / 'independent'; o está en SITIOS con la decisión escrita de por qué vale para los dos. NO
+     acota: `join businesses b on b.id = d.business_id` (un inner join que deja fuera al independiente sin decirlo: va a SITIOS con su porqué, o es un
+     left join) ni el business_id de OTRA tabla comparado con un parámetro (revisión de 9w-1). Un sitio nuevo sin decisión, o una decisión que ya no
+     encuentra su texto, rompe. Y la base sigue imponiendo la regla: (kind = 'independent') = (business_id is null), business_id sin «not null», un
+     independiente vivo por persona, el independiente en línea solo aprobado (indep_status = 'active') y NINGUNA fila ni perfil en línea con una sanción
+     vigente (repartidor_sancionado). Piso: al menos 40 textos vistos. Al revés: alrevesTarifas. */
   repartidorSinNegocioSupuesto() {
     const G = "repartidorSinNegocioSupuesto", MIG = "packages/db/migrations";
-    const ACOTA = /\bbusiness_id\s*(?:=|is not null|in\b|is (?:not )?distinct from)|=\s*\w+\.business_id\b|\bkind\s*(?:=|<>|is (?:not )?distinct from)\s*'(?:fixed|independent)'|\bkind\s+in\s*\(\s*'(?:fixed|independent)'/;
+    // El alias de delivery_drivers en ESE texto (o la tabla sin alias → columnas sin prefijo); acotar es sobre esa fila.
+    const NO_ALIAS = /^(?:where|on|set|join|left|inner|right|full|cross|using|order|group|limit|for|returning|values|and|or|union|as|select|from|having|window|offset|fetch|natural|lateral)$/i;
+    const acota = (texto) => {
+      const pre = [];
+      for (const m of texto.matchAll(/\bdelivery_drivers\b(?:\s+(?:as\s+)?([a-z_]\w*))?/gi)) {
+        if (m[1] && !NO_ALIAS.test(m[1])) pre.push(`${m[1]}\\.`); else pre.push("(?<![\\w.])", "delivery_drivers\\.");
+      }
+      const P = `(?:${[...new Set(pre)].join("|")})`;
+      return new RegExp(`${P}business_id\\s*(?:=|is not distinct from)\\s*(?:\\$\\d|any\\s*\\(\\s*\\$\\d|\\w+\\.business_id\\b)`
+        + `|(?:\\$\\d+(?:::\\w+)?|\\w+\\.business_id)\\s*=\\s*${P}business_id\\b|${P}business_id\\s+is not null`
+        + `|${P}kind\\s*(?:=|<>|is (?:not )?distinct from)\\s*'(?:fixed|independent)'|${P}kind\\s+in\\s*\\(\\s*'(?:fixed|independent)'`, "i").test(texto);
+    };
     // [archivo (o «fn:<función de la base>»), fragmento único del texto, por qué vale para fijo e independiente]
     const SITIOS = [
       ["apps/web/app/api/repartidor/foto/route.ts", "select o.id::text from operations o join delivery_drivers d on d.id = o.driver_id", "la foto de la prueba la sube quien lleva ESE pedido (d.id = o.driver_id), sea fijo o independiente; el negocio sale del pedido, no del repartidor"],
       ["apps/web/lib/chofer.ts", "select r.business_id as biz from trip_runs r join delivery_drivers d on d.id = r.driver_id", "la salida (trip_runs) es del negocio y él la asigna a SUS choferes (asignarChofer acota business_id): un independiente nunca tiene una"],
       ["apps/web/lib/repartidor-admin.ts", "o.business_id as biz, o.city_id as city from operations o join delivery_drivers d on d.id = o.driver_id where o.number = $1 and d.user_id = $2", "la incidencia de un pedido que llevó esa persona: el negocio y la ciudad salen del pedido, valga para fijo o independiente"],
-      ["apps/web/lib/repartidor-admin.ts", "update delivery_drivers set online = false where user_id = $1 and status = 'active'", "una sanción de To'Latino desconecta a la persona en TODAS sus fuentes (también la independiente)"],
+      ["apps/web/lib/repartidor-admin.ts", "update delivery_drivers set online = false where user_id = $1 and status = 'active'", "una sanción de To'Latino desconecta a la persona en TODAS sus fuentes: lo que la mantiene fuera es la base (delivery_drivers_fuente y driver_profiles_antes miran repartidor_sancionado, y la sanción ya está escrita); esto y el perfil la apagan a la vista"],
       ["apps/web/lib/repartidor-admin.ts", "update trip_runs r set driver_id = null", "las salidas son de negocios (solo fijos); el join por persona no supone negocio"],
       ["apps/web/lib/repartidor-admin.ts", "removed_reason = 'To''Latino'", "el baneo de To'Latino la saca de TODAS sus fuentes, también la independiente"],
       ["apps/web/lib/repartidor-ofertas.ts", "select 1 from delivery_drivers where user_id = $1 and status = 'active' limit 1", "atajo «¿reparte para alguien?»; las ofertas de abajo se acotan por business_id (un independiente recibe por el despacho de 9w-4, no por aquí)"],
       ["apps/web/lib/repartidor.ts", "insert into delivery_drivers (business_id, display_name, phone, invite_code", "invitar crea un FIJO: lleva business_id y kind queda 'fixed' de fábrica (la base exige negocio a un fijo)"],
-      ["apps/web/lib/repartidor.ts", "update delivery_drivers set user_id = $2, status = 'active', vehicle = $3", "acepta la invitación por el id que salió de la búsqueda por código (que acota d.business_id): siempre un fijo"],
+      ["apps/web/lib/repartidor.ts", "update delivery_drivers set user_id = $2, status = 'active', vehicle = $3", "acepta la invitación por el id que salió de la búsqueda por código (que acota d.kind = 'fixed'): siempre un fijo"],
       ["apps/web/lib/repartidor.ts", "update delivery_drivers set online = $3, online_at", "el interruptor por fila; en una fila independiente el trigger delivery_drivers_fuente pone «online» desde el perfil, así que no la prende"],
       ["apps/web/lib/repartidor.ts", "select o.id::text, o.business_id as negocio, d.display_name as rep from operations o join delivery_drivers d on d.id = o.driver_id", "el problema con un pedido que lleva esa persona: el negocio sale del pedido, valga para fijo o independiente"],
       ["apps/web/lib/repartidor.ts", "select count(*)::int as n from operations o join delivery_drivers d on d.id = o.driver_id where d.id = $1::bigint", "cuenta las entregas activas de ESA fila antes de salir; la salida de abajo se acota a kind = 'fixed'"],
@@ -25202,12 +25217,27 @@ const guardianes = {
       ["apps/web/lib/repartidor-ofertas.ts", "select o.id::text, o.city_id as city, d.id::text as did, d.display_name as nombre", "el pedido que lleva esa persona (d.id = o.driver_id): la ciudad sale del pedido, valga para fijo o independiente"],
       ["apps/web/lib/repartidor.ts", "coalesce(sum(o.tip_cents), 0)::int as propinas", "Ganancias por día de los pedidos que llevó, en cualquier fuente; lo del independiente que paga To'Latino saldrá del libro (9w-2, 9w-8), no de aquí"],
       ["fn:ruta_activa", "join delivery_drivers d on d.id = o.driver_id", "la ruta en vivo es de quien lleva ESE pedido (d.id = t.driver_id), fijo o independiente; no lee el negocio del repartidor"],
+      // Revisión de 9w-1 · Los que antes pasaban por comparar el business_id de OTRA tabla (el pedido, la oferta) con un parámetro, o por un inner join con businesses.
+      ["apps/web/lib/chofer.ts", "from trip_runs r join delivery_drivers d on d.id = r.driver_id join businesses b on b.id = r.business_id", "las salidas (trip_runs) son de un negocio y él las asigna a SUS choferes fijos; el negocio sale de la salida, no del repartidor"],
+      ["apps/web/lib/mercado.ts", "(select d.display_name from delivery_drivers d where d.id = o.driver_id) as rep", "el nombre de quien lleva ESE pedido del mercado, fijo o independiente"],
+      ["apps/web/lib/pedir.ts", "(select split_part(display_name, ' ', 1) from delivery_drivers where id = o.driver_id) as repartidor", "el nombre de pila de quien lleva ESE pedido (lo ve el cliente), fijo o independiente"],
+      ["apps/web/lib/repartidor-admin.ts", "exists (select 1 from delivery_drivers d left join businesses b on b.id = d.business_id where d.user_id = u.id", "el 360° abre a la persona por cualquiera de sus filas (left join): la ciudad del fijo es la de su negocio; la del independiente, la de su fila"],
+      ["apps/web/lib/repartidor-admin.ts", "to_char(coalesce(d.accepted_at, d.created_at) at time zone 'UTC', 'YYYY-MM-DD') as desde, d.removed_reason as motivo", "todas las filas de la persona (left join): la independiente sale sin negocio y la pantalla dice «To'Latino · independiente», sin enlace a un negocio"],
+      ["apps/web/lib/repartidor-admin.ts", "from operations o join delivery_drivers d on d.id = o.driver_id join businesses b on b.id = o.business_id where d.user_id = $1", "las entregas que llevó la persona en cualquier fuente; el negocio (b) es el del PEDIDO, no el del repartidor"],
+      ["apps/web/lib/repartidor-admin.ts", "select coalesce(b.city_id, d.city_id) as c from delivery_drivers d left join businesses b", "la ciudad de la persona para sancionar o abrir una incidencia (left join): la del negocio del fijo, o la de la fila del independiente"],
+      ["apps/web/lib/repartidor-auto.ts", "(select d.user_id::text from delivery_drivers d where d.id = o.driver_id and d.status = 'active') as drv", "a quién avisar del pedido programado: quien lo lleva (d.id = o.driver_id), fijo o independiente"],
+      ["apps/web/lib/repartidor-ofertas.ts", "from delivery_offers f join operations o on o.id = f.operation_id left join delivery_drivers d on d.id = f.driver_id", "la oferta de un pedido de ESTE negocio (o.business_id = $1); el repartidor es el de la oferta (left join), sea quien sea"],
+      ["apps/web/lib/repartidor.ts", "from operations o join delivery_drivers d on d.id = o.driver_id join businesses b on b.id = o.business_id join users u on u.id = o.user_id", "«Mis entregas»: los pedidos que lleva la persona en cualquier fuente; el negocio sale del PEDIDO"],
+      ["apps/web/lib/repartidor.ts", "d.id::text as did, o.city_id as city, o.business_id as negocio", "el paso de un pedido que lleva esa persona (d.user_id = $1, d.id = o.driver_id), fijo o independiente; el negocio sale del pedido"],
+      ["apps/web/lib/ruta.ts", "o.business_id as biz, b.name as negocio, d.id::text as did, o.stage", "la ruta en vivo del pedido que lleva esa persona, fijo o independiente; el negocio sale del pedido"],
+      ["fn:delivery_drivers_fuente", "if new.kind = 'fixed' then", "es la regla misma: decide por kind (fijo con negocio, independiente con su perfil)"],
+      ["fn:driver_terms_antes", "select * into d from delivery_drivers where id = new.driver_id", "exige d.kind = 'fixed' y el mismo negocio: los términos son solo del fijo"],
     ];
     const usados = new Set();
     let vistos = 0;
     const revisar = (donde, texto, linea) => {
       vistos++;
-      if (ACOTA.test(texto)) return;
+      if (acota(texto)) return;
       const s = SITIOS.findIndex(([f, frag]) => f === donde && texto.includes(frag));
       if (s >= 0) { usados.add(s); return; }
       falla(G, donde.startsWith("fn:") ? `${MIG} (${donde.slice(3)})` : donde, linea, `lee delivery_drivers sin decidir qué pasa con un independiente (business_id nulo): acótalo (business_id o kind) o anota en SITIOS por qué vale para los dos: «${texto.replace(/\s+/g, " ").trim().slice(0, 110)}»`);
@@ -25229,6 +25259,11 @@ const guardianes = {
     if (!/add constraint delivery_drivers_fuente check \(\(kind = 'independent'\) = \(business_id is null\)\)/.test(ddl)) falla(G, MIG, 0, "falta la regla de la base (kind = 'independent') = (business_id is null)");
     if (/drop constraint (?:if exists )?delivery_drivers_fuente;(?![\s\S]*add constraint delivery_drivers_fuente)/.test(ddl)) falla(G, MIG, 0, "una migración quita delivery_drivers_fuente y no la vuelve a poner");
     if (!/create unique index if not exists delivery_drivers_un_indep on delivery_drivers \(user_id\) where kind = 'independent' and status <> 'removed'/.test(ddl)) falla(G, MIG, 0, "falta «un independiente vivo por persona» (delivery_drivers_un_indep)");
+    const fuente = ultimaFn("delivery_drivers_fuente"), perfil = ultimaFn("driver_profiles_antes"), filas = ultimaFn("driver_profiles_filas");
+    if (!/new\.online := p\.online and p\.indep_receiving and p\.indep_status = 'active';/.test(fuente)) falla(G, MIG, 0, "delivery_drivers_fuente: el independiente queda en línea solo con el perfil en línea, «Pedidos independientes» y APROBADO (indep_status = 'active')");
+    if (!/new\.online := new\.online and new\.receiving and new\.status = 'active' and \(new\.user_id is null or repartidor_sancionado\(new\.user_id\) is null\);/.test(fuente)) falla(G, MIG, 0, "delivery_drivers_fuente: ninguna fila en línea con una suspensión o un baneo vigentes (repartidor_sancionado)");
+    if (!/if new\.online and repartidor_sancionado\(new\.user_id\) is not null then new\.online := false; end if;/.test(perfil)) falla(G, MIG, 0, "driver_profiles_antes: el perfil no queda en línea con una sanción vigente");
+    if (!/after update of online, indep_receiving, indep_status, city_id on driver_profiles/.test(ddl) || !/where d\.user_id = new\.user_id and d\.status <> 'removed'/.test(filas)) falla(G, MIG, 0, "driver_profiles_filas: las filas siguen al perfil también cuando cambia su aprobación (indep_status) o su ciudad");
     if (vistos < 40) falla(G, "apps/web", 0, `esperaba ver al menos 40 textos que leen delivery_drivers; vi ${vistos}: ¿el guardián dejó de mirar?`);
   },
 
@@ -25236,7 +25271,9 @@ const guardianes = {
      (delivery_quotes) nunca se editan ni se borran: un cambio es una fila nueva (la bitácora de Tarifas ES la tabla) y una cotización hecha no se mueve.
      (1) Cada tabla tiene su trigger «before update or delete» que lanza (reparto_solo_insercion, o delivery_quotes_antes, que solo deja atar el tramo una
      vez: el resto de la fila igual), y delivery_rates y delivery_quotes, el de truncate. (2) Ninguna migración quita esos triggers sin volver a ponerlos
-     ni los desactiva. (3) Ningún código (apps, scripts, infra, services, migraciones) hace update, delete o truncate sobre ellas. Al revés: alrevesTarifas. */
+     ni los desactiva. (3) Ningún código (apps, scripts, infra, services, migraciones) hace update, delete o truncate sobre ellas. (4) Una zona o una hora
+     pico nace CON su tarifa, en la misma transacción (delivery_rate_hija compara created_at de la tarifa con now(), y delivery_rates_antes pone esa hora):
+     colgarla de una tarifa vigente cambiaría el precio sin versión, sin motivo y sin auditoría. Al revés: alrevesTarifas. */
   tarifaSoloInsercion() {
     const G = "tarifaSoloInsercion", MIG = "packages/db/migrations";
     const TABLAS = { delivery_rates: "reparto_solo_insercion", delivery_rate_zones: "reparto_solo_insercion", delivery_rate_peaks: "reparto_solo_insercion", delivery_rate_weather: "reparto_solo_insercion", delivery_quotes: "delivery_quotes_antes" };
@@ -25256,6 +25293,12 @@ const guardianes = {
     const q = ultimaFn("delivery_quotes_antes");
     if (!/old\.leg_id is null and new\.leg_id is not null\s+and \(to_jsonb\(new\) - 'leg_id'\) = \(to_jsonb\(old\) - 'leg_id'\) then return new;/.test(q) || !/raise exception 'delivery_quotes es solo de inserción/.test(q))
       falla(G, MIG, 0, "delivery_quotes_antes: solo deja atar el tramo una vez (lo demás igual) y lanza en todo lo otro");
+    const hija = ultimaFn("delivery_rate_hija");
+    if (!/if r\.created_at <> now\(\) then\s+raise exception/.test(hija) || !/create trigger delivery_rate_zones_ciudad before insert on delivery_rate_zones for each row execute function delivery_rate_hija\(\);/.test(todo)
+        || !/create trigger delivery_rate_peaks_ciudad before insert on delivery_rate_peaks for each row execute function delivery_rate_hija\(\);/.test(todo))
+      falla(G, MIG, 0, "delivery_rate_hija: una zona o una hora pico solo nace con su tarifa (r.created_at <> now() → lanza), en las dos tablas");
+    if (!/new\.created_at := now\(\);/.test(ultimaFn("delivery_rates_antes")) || !/create trigger delivery_rates_antes before insert on delivery_rates for each row execute function delivery_rates_antes\(\);/.test(todo))
+      falla(G, MIG, 0, "delivery_rates_antes: la hora en que nace una tarifa la pone la base (no se escribe)");
     const RE = /\b(?:update|delete\s+from|truncate(?:\s+table)?)\s+(?:only\s+)?(delivery_rates|delivery_rate_zones|delivery_rate_peaks|delivery_rate_weather|delivery_quotes)\b/gi;
     for (const f of archivos.filter((x) => /^(apps|scripts|infra|services|packages\/db)\//.test(x) && /\.(tsx?|mjs|cjs|js|sql|sh)$/.test(x))) {
       const t = /\.sql$/.test(f) ? readFileSync(f, "utf8").replace(/--.*$/gm, "") : sinComent(f);
@@ -25275,7 +25318,7 @@ const guardianes = {
       const m = new RegExp(`create table if not exists ${tb} \\(([\\s\\S]*?)\\n\\);`).exec(todo);
       if (!m) { falla(G, MIG, 0, `no encontré la tabla ${tb}`); continue; }
       if (!/\n\s+reason\s+text not null check \(char_length\(btrim\(reason\)\) between 3 and 200\),/.test(m[1])) falla(G, MIG, 0, `${tb}.reason: text not null con su largo (char_length(btrim(reason)) between 3 and 200)`);
-      if (!/\n\s+created_by\s+uuid references users \(id\),/.test(m[1])) falla(G, MIG, 0, `${tb}.created_by: quién la puso (uuid references users)`);
+      if (!/\n\s+created_by\s+uuid not null references users \(id\),/.test(m[1])) falla(G, MIG, 0, `${tb}.created_by: quién la puso, obligatorio (uuid not null references users)`);
       for (const [f, t] of migs) if (new RegExp(`alter table (?:if exists )?${tb} (?:alter column reason drop not null|drop constraint|drop column (?:if exists )?(?:reason|created_by))`).test(t)) falla(G, f, 0, `afloja el motivo de ${tb}`);
     }
     for (const f of archivos.filter((x) => /^apps\/.+\.tsx?$/.test(x) && x !== L)) {
@@ -25291,6 +25334,8 @@ const guardianes = {
       if (!/await auditar\(c, \{[^\n]*reason: m \}\);/.test(c)) falla(G, L, 0, `${fn}: la auditoría lleva el motivo (reason: m)`);
       if (!/, s\.id, m\]/.test(c)) falla(G, L, 0, `${fn}: la fila guarda quién (s.id) y el motivo (m)`);
       if (!/if \(!s\.puede\("plan", "aprobar"\)\) return no\(/.test(c)) falla(G, L, 0, `${fn}: solo el equipo con «Planes › aprobar»`);
+      if (fn === "nuevaTarifa" && (!/await c\.query\(`select pg_advisory_xact_lock\(hashtext\('tarifa:' \|\| \$1\)\)`, \[ciudad\]\);\n\s+const antes = [^\n]*order by r\.id desc limit 1`/.test(c) || !/if \(\(antes\?\.id \?\? null\) !== \(vista \?\? null\)\) return no\(/.test(c)))
+        falla(G, L, 0, "nuevaTarifa: con el candado de la ciudad y la versión que vio quien la cambia (la última, también una programada): dos cambios a la vez no se pisan");
     }
   },
 
@@ -25326,6 +25371,13 @@ const guardianes = {
         if (/insert into delivery_quotes\b/.test(q[0])) falla(G, f, t.slice(0, q.index).split("\n").length, "inserta una cotización: solo cotizar_tramo (la base) la guarda");
       }
     }
+    // Revisión de 9w-1 · Tampoco en TypeScript: un archivo que usa lib/reparto-tarifas.ts (tarifaVigente…) no opera con los montos de la tarifa.
+    for (const f of archivos.filter((x) => /^apps\/.+\.tsx?$/.test(x) && x !== L)) {
+      const t = sinComent(f);
+      if (!/from\s+["'][^"']*reparto-tarifas["']/.test(t)) continue;
+      const m = MONTOS.exec(t) ?? /\b(fee_cents|fee_miles|cancel_cents|max_miles)\b/.exec(t);
+      if (m) falla(G, f, t.slice(0, m.index).split("\n").length, `opera con ${m[1]} de la tarifa: lo que se cobra o se paga sale de la cotización guardada (cotizar / cotizacionGuardada)`);
+    }
     if (existsSync(L) && /insert into delivery_quotes\b/.test(sinComent(L))) falla(G, L, 0, "inserta una cotización: solo cotizar_tramo (la base) la guarda");
     if (existsSync(L) && /\*\s*(?:v\.|r\.|t\.)?(?:per_mile_cents|per_minute_cents)|(?:per_mile_cents|per_minute_cents)\s*\*/.test(sinComent(L))) falla(G, L, 0, "calcula con la tarifa: la cuenta es solo de cotizacion_calcular");
   },
@@ -25334,7 +25386,9 @@ const guardianes = {
      teléfono ni una línea recta. (1) cotizar_tramo (la base) solo se llama desde lib/reparto-tarifas.ts, y ahí con lo que devolvió rutaServidor()
      (ruta.metros, ruta.viajeMetros, ruta.viajeSegundos). (2) cotizar() recibe puntos, no millas ni metros. (3) lib/ruta-servidor.ts lee solo OSRM_URL, no
      calcula distancias por su cuenta (ni asin/haversine ni st_distance) y es el único que la lee. (4) cotizar_tramo rechaza un viaje sin ruta y calcula
-     las millas de los metros (no las recibe). Al revés: alrevesTarifas. */
+     las millas de los metros (no las recibe). (5) Revisión de 9w-1: el origen del repartidor es el punto que guarda la base (driver_profiles.last_geom,
+     leído por el servidor), cotizar() no recibe un punto de origen, cotizar_tramo comprueba que es ese punto, el acercamiento tiene tope (max_miles) y
+     al cliente se le cobra con las millas de recogida → entrega (viaje), no con las del acercamiento. Al revés: alrevesTarifas. */
   millasDelServidor() {
     const G = "millasDelServidor", L = "apps/web/lib/reparto-tarifas.ts", R = "apps/web/lib/ruta-servidor.ts";
     for (const f of archivos.filter((x) => /^(apps|scripts|services)\/.+\.(tsx?|mjs|cjs)$/.test(x))) {
@@ -25347,8 +25401,11 @@ const guardianes = {
     const i = t.indexOf("export async function cotizar("), c = i < 0 ? "" : t.slice(i, t.indexOf("\nexport ", i + 10));
     if (!c) falla(G, L, 0, "falta cotizar()");
     const firma = /export async function cotizar\(a: \{([^}]*)\}/.exec(c)?.[1] ?? "";
-    if (!firma || /\b(mi|millas|miles|metros|meters|distancia|distance|minutos|minutes|segundos)\b\s*\??:/.test(firma)) falla(G, L, 0, `cotizar() recibe puntos, no distancias ni tiempos: { ${firma.trim().slice(0, 120)} }`);
-    if (!/const ruta = await rutaServidor\(a\.recogida, a\.entrega, a\.origen \?\? null\);\n\s+if \(!ruta\) return no\(/.test(c)) falla(G, L, 0, "cotizar() mide la ruta con rutaServidor() y sin ruta no cotiza");
+    if (!firma || /\b(mi|millas|miles|metros|meters|distancia|distance|minutos|minutes|segundos|origen|origin)\b\s*\??:/.test(firma)) falla(G, L, 0, `cotizar() recibe puntos (sin origen: ese lo pone la base), no distancias ni tiempos: { ${firma.trim().slice(0, 120)} }`);
+    const punto = cuerpoFn(sinComent("apps/web/lib/ruta.ts"), "puntoDelRepartidor");
+    if (!/const origen: Punto \| null = quien === null \? null : await puntoDelRepartidor\(quien\);/.test(c) || !/from driver_profiles p where p\.user_id = \$1::uuid and p\.online and p\.last_geom is not null/.test(punto))
+      falla(G, L, 0, "cotizar(): el origen del repartidor es su último punto en la base (lib/ruta.ts › puntoDelRepartidor: driver_profiles.last_geom, en línea), leído por el servidor");
+    if (!/const ruta = await rutaServidor\(a\.recogida, a\.entrega, origen\);\n\s+if \(!ruta\) return no\(/.test(c)) falla(G, L, 0, "cotizar() mide la ruta con rutaServidor() y sin ruta no cotiza");
     const llamada = /from cotizar_tramo\([\s\S]*?\[([\s\S]*?)\]\)\)\.rows\[0\]/.exec(c)?.[1] ?? "";
     if (!/ruta\.metros, ruta\.viajeMetros, ruta\.viajeSegundos,/.test(llamada)) falla(G, L, 0, "cotizar_tramo recibe la ruta del servidor (ruta.metros, ruta.viajeMetros, ruta.viajeSegundos)");
     if (!/const base = \(\) => \(process\.env\.OSRM_URL \?\? ""\)/.test(r)) falla(G, R, 0, "la dirección de las rutas sale solo de OSRM_URL");
@@ -25356,6 +25413,11 @@ const guardianes = {
     if (/Math\.(asin|atan2|hypot)|haversine|st_distance/i.test(r)) falla(G, R, 0, "calcula una distancia por su cuenta: la ruta es la de OSRM (sin ella, no hay cotización)");
     const tramo = ultimaFn("cotizar_tramo");
     if (!/mi := round\(p_meters \/ 1609\.344, 1\);/.test(tramo) || !/raise exception 'reparto: sin ruta del servidor'/.test(tramo) || /st_distance/.test(tramo)) falla(G, "packages/db/migrations", 0, "cotizar_tramo: las millas salen de los metros de la ruta (round(p_meters / 1609.344, 1)), sin ruta lanza y no mide líneas rectas");
+    if (!/select pr\.last_geom into punto from driver_profiles pr where pr\.user_id = p_driver and pr\.online;\s+if p_driver is null or punto is null or not st_dwithin\(punto, p_origin, 100\) then raise exception/.test(tramo))
+      falla(G, "packages/db/migrations", 0, "cotizar_tramo: el origen tiene que ser el último punto del repartidor que guarda la base (driver_profiles.last_geom)");
+    if (!/if acerca > r\.max_miles then raise exception 'reparto: repartidor muy lejos/.test(tramo)) falla(G, "packages/db/migrations", 0, "cotizar_tramo: el acercamiento (origen → recogida) tiene tope (max_miles)");
+    if (!/qc := case when acerca = 0 then q else cotizacion_calcular\(r, viaje, /.test(tramo) || /\(q ->> 'fee'\)|\(q ->> 'svc'\)/.test(tramo))
+      falla(G, "packages/db/migrations", 0, "cotizar_tramo: al cliente se le cobra con las millas de recogida → entrega (qc, con viaje); el acercamiento lo paga To'Latino, no el cliente (decisión pendiente del fundador)");
   },
 
 };

@@ -5,20 +5,22 @@
 --   zona Centro +$2.00 (prendida) · mal tiempo +$1.00 (sin prender) · el cliente paga $3.99 con 3 millas incluidas y $0.75 por milla extra ·
 --   servicio 10 % con mínimo $1.50 (BA 1: es la comisión del negocio) · hasta 8 millas · 40 s para aceptar · Envíos $1.99 y Mandao $2.49 por tramo ·
 --   cancelar con el repartidor en camino $3 · «Cobrar ahora» $0.50 hasta $50 y 1 % encima, saldo mínimo $5, dos veces al día (BA 3).
--- La zona Centro es un rectángulo del centro de Hazleton (Broad St y Wyoming St). Idempotente: si Hazleton ya tiene tarifa, no hace nada.
+-- La zona Centro es un rectángulo del centro de Hazleton (Broad St y Wyoming St). Idempotente: si Hazleton ya tiene tarifa, no hace nada. Quién la
+-- puso (created_by, obligatorio): la cuenta Admin de pruebas de la semilla 0049 (+1 570-555-0199); sin ella, la semilla no pone tarifa y lo dice.
 begin;
 
 do $$
-declare v1 bigint; v2 bigint; centro text := 'SRID=4326;POLYGON((-75.9860 40.9520, -75.9640 40.9520, -75.9640 40.9650, -75.9860 40.9650, -75.9860 40.9520))';
+declare v1 bigint; v2 bigint; quien uuid := (select id from users where phone = '+15705550199'); centro text := 'SRID=4326;POLYGON((-75.9860 40.9520, -75.9640 40.9520, -75.9640 40.9650, -75.9860 40.9650, -75.9860 40.9520))';
 begin
   if not exists (select 1 from cities where id = 'hzl') or exists (select 1 from delivery_rates where city_id = 'hzl') then return; end if;
+  if quien is null then raise notice 'semilla 0066: falta la cuenta Admin de pruebas (0049); Hazleton queda sin tarifa'; return; end if;
   insert into delivery_rates (city_id, effective_from, base_cents, per_mile_cents, per_minute_on, per_minute_cents, floor_cents, peak_on, peak_cents, zone_on, rain_cents,
-                              fee_cents, fee_miles, fee_extra_cents, service_bp, service_min_cents, max_miles, accept_seconds, envio_fee_cents, mandao_fee_cents, reason)
-  values ('hzl', '2026-11-02 10:05-05', 250, 70, false, 15, 400, false, 150, true, 100, 399, 3, 75, 1000, 150, 8, 40, 199, 249, 'Tarifa inicial de Hazleton · Lanzamiento')
+                              fee_cents, fee_miles, fee_extra_cents, service_bp, service_min_cents, max_miles, accept_seconds, envio_fee_cents, mandao_fee_cents, created_by, reason)
+  values ('hzl', '2026-11-02 10:05-05', 250, 70, false, 15, 400, false, 150, true, 100, 399, 3, 75, 1000, 150, 8, 40, 199, 249, quien, 'Tarifa inicial de Hazleton · Lanzamiento')
   returning id into v1;
   insert into delivery_rates (city_id, effective_from, base_cents, per_mile_cents, per_minute_on, per_minute_cents, floor_cents, peak_on, peak_cents, zone_on, rain_cents,
-                              fee_cents, fee_miles, fee_extra_cents, service_bp, service_min_cents, max_miles, accept_seconds, envio_fee_cents, mandao_fee_cents, reason)
-  values ('hzl', '2026-11-20 16:12-05', 250, 75, false, 15, 400, false, 150, true, 100, 399, 3, 75, 1000, 150, 8, 40, 199, 249, 'Por milla $0.70 → $0.75 · Subió la gasolina')
+                              fee_cents, fee_miles, fee_extra_cents, service_bp, service_min_cents, max_miles, accept_seconds, envio_fee_cents, mandao_fee_cents, created_by, reason)
+  values ('hzl', '2026-11-20 16:12-05', 250, 75, false, 15, 400, false, 150, true, 100, 399, 3, 75, 1000, 150, 8, 40, 199, 249, quien, 'Por milla $0.70 → $0.75 · Subió la gasolina')
   returning id into v2;
   insert into delivery_rate_zones (rate_id, name, extra_cents, area) select v, 'Centro', 200, centro::geography from unnest(array[v1, v2]) v;
   insert into delivery_rate_peaks (rate_id, days, starts, ends)

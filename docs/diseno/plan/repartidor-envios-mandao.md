@@ -581,6 +581,10 @@ es el del libro en tres escenarios (sin viajes, con pago en tránsito, con pago 
 **Guardianes:** triángulo (cada interruptor y cada tarifa tiene su efecto probado) · `adminDineroConMotivo` · `simuladorEsLaCotizacion` (el
 simulador de Tarifas llama a la misma función que cotiza de verdad: no hay una segunda cuenta en el cliente).
 **Hecho:** captura en computadora y en teléfono contra el tablero; cambiar la tarifa cambia la siguiente cotización y no las anteriores.
+**Lo que deja 9w-1 para aquí:** (1) una hora pico que cruza la medianoche (p. ej. 10 PM–2 AM) hoy no cabe: la base exige `ends > starts`; la
+pantalla la parte en dos ventanas (10 PM–12 AM del día y 12–2 AM del día siguiente) o se cambia la regla con su migración; (2) la pantalla pide
+`ultimaTarifa` al abrir y se la pasa a `nuevaTarifa` (si otra persona cambió la tarifa entretanto, no se pisa: pide volver a abrirla);
+(3) el estado del «mal tiempo» se lee con `mal_tiempo_en` (la decisión más nueva que cubre el momento), el mismo que usa la cotización.
 
 ### 9w-10 · Panel del negocio — Sonnet / medio · **espera diseño**
 **Qué:** §6.3. **Hecho:** capturas en teléfono y computadora; un Envío de ida y vuelta completo desde el panel.
@@ -602,7 +606,7 @@ Triángulo en las cuatro puntas · casos límite de §3.6 · revisión de seguri
 abogado y del contador aplicadas · `docs/ayuda/` ES/EN: `repartidor-independiente`, `repartidor-ganancias-y-pagos`, `repartidor-documentos`,
 `envios-del-negocio`, `mandao`, `link-de-entrega`, `llamar-sin-ver-el-numero`, `admin-tarifas-de-reparto`, `admin-pagos-a-repartidores`, y las
 que cambian (`repartidor`, `panel-entrega`, `admin-repartidores`) · declaración de datos de las tiendas · lista de REVISION para el fundador ·
-confirmación completa. **Hecho:** LAUNCH sin líneas `9w` pendientes, o cada una apagada por su interruptor con la decisión del fundador.
+purga de `delivery_quotes` (las que vencieron sin atarse a un tramo, con su plazo: llevan los puntos de recogida y entrega y el origen del repartidor; lo deja 9w-1) · confirmación completa. **Hecho:** LAUNCH sin líneas `9w` pendientes, o cada una apagada por su interruptor con la decisión del fundador.
 
 ---
 

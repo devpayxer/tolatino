@@ -9,7 +9,8 @@
 //      por la coma flotante de JavaScript en un medio centavo exacto (la base redondea medio centavo hacia arriba, en números exactos). Se listan.
 //   3. Punta a punta con cotizar(): la ruta la mide el servidor (OSRM de mentira), la base elige la tarifa vigente, la zona Centro, la hora pico y el mal
 //      tiempo, y guarda la fila; cotizacionGuardada la devuelve igual; pedido / Envío / Mandao con sus precios (BA 1: el servicio no se suma al cliente);
-//      con origen, las millas cuentan todo el viaje y los minutos desde la recogida; más de 8 mi, «Muy lejos»; sin OSRM, ninguna cotización.
+//      con el repartidor en otro punto (su último punto en la base), se le paga todo el viaje y el cliente paga lo mismo que sin él (solo recogida →
+//      entrega; los minutos, desde la recogida); más de 8 mi, «Muy lejos»; sin OSRM, ninguna cotización.
 // Uso: DATABASE_URL=… node pruebas/e2e/rep9w1.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 require('../lib/entorno.cjs');
 const path = require('path'), http = require('http');
@@ -77,7 +78,9 @@ const osrm = http.createServer((req, res) => {
   const base = { db: () => ({ query: suelta }), tx: async (f) => { const n = `s${++sp}`; await C.query(`savepoint ${n}`); try { const r = await f(C); await C.query(`release savepoint ${n}`); return r; } catch (e) { await C.query(`rollback to savepoint ${n}`); throw e; } } };
   const RS = cargar('apps/web/lib/ruta-servidor.ts');
   const auditados = [];
-  const T = cargar('apps/web/lib/reparto-tarifas.ts', { './db': base, './ruta-servidor': RS, './admin': { auditar: async (_c, a) => { auditados.push(a); } } });
+  // El origen lo lee la función REAL de lib/ruta.ts (puntoDelRepartidor), con la misma base.
+  const RUTA = cargar('apps/web/lib/ruta.ts', { './db': base, './admin': { auditar: async () => {} }, './config': { valores: async () => ({}) }, './reparto-comun': cargar('apps/web/lib/reparto-comun.ts') });
+  const T = cargar('apps/web/lib/reparto-tarifas.ts', { './db': base, './ruta-servidor': RS, './ruta': RUTA, './admin': { auditar: async (_c, a) => { auditados.push(a); } } });
   try {
     const vig = (await C.query(`select id from delivery_rates where city_id = 'hzl' and effective_from <= now() order by effective_from desc, id desc limit 1`)).rows[0];
     if (!vig) throw new Error('Hazleton no tiene tarifa: falta la semilla de pruebas (infra/pruebas/semilla/0066_tarifas.sql)');
@@ -151,11 +154,22 @@ const osrm = http.createServer((req, res) => {
       ok(r2.cot.precioClienteCents === legProto, `el precio del tramo es el legPrice del prototipo (round(total + envFee) = ${legProto})`);
     }
 
-    // Con origen: las millas cuentan todo el viaje; los minutos y el alcance, desde la recogida.
-    const r4 = await T.cotizar({ ciudad: 'hzl', tipo: 'mandao', recogida: CENTRO, entrega: NORTE, origen: OESTE });
+    // Con el repartidor en otro punto: el origen es SU último punto en la base. Se le paga todo el viaje; el cliente paga solo recogida → entrega.
+    const uRep = (await C.query(`select u.id from users u where not exists (select 1 from driver_profiles p where p.user_id = u.id)
+                                   and not exists (select 1 from driver_sanctions s where s.user_id = u.id) order by u.created_at limit 1`)).rows[0].id;
+    const sinPunto = await T.cotizar({ ciudad: 'hzl', tipo: 'mandao', recogida: CENTRO, entrega: NORTE, repartidor: uRep });
+    ok(!sinPunto.ok && /dónde está/.test(sinPunto.msg.es) && /where that driver/.test(sinPunto.msg.en), 'un repartidor sin punto en la base: no se cotiza con origen (ES/EN)');
+    await C.query(`insert into driver_profiles (user_id, city_id, display_name, online, last_geom) values ($1, 'hzl', 'Prueba rep9w1', true, st_setsrid(st_makepoint($2, $3), 4326)::geography)`, [uRep, OESTE.lng, OESTE.lat]);
+    const r4 = await T.cotizar({ ciudad: 'hzl', tipo: 'mandao', recogida: CENTRO, entrega: NORTE, repartidor: uRep });
     const rr = await RS.rutaServidor(CENTRO, NORTE, OESTE);
-    ok(r4.ok && r4.cot.millas === Math.round((rr.metros / 1609.344) * 10) / 10 && r4.cot.millas > (r3.ok ? r3.cot.millas : 0) && r4.cot.minutos === (r3.ok ? r3.cot.minutos : -1),
-      `con el repartidor en otro punto: ${r4.ok ? r4.cot.millas : '?'} mi de todo el viaje, los mismos ${r3.ok ? r3.cot.minutos : '?'} min desde la recogida`);
+    ok(r4.ok && r4.cot.millas === Math.round((rr.metros / 1609.344) * 10) / 10 && r4.cot.millas > (r3.ok ? r3.cot.millas : 0) && r4.cot.minutos === (r3.ok ? r3.cot.minutos : -1)
+      && r4.cot.millasViaje === (r3.ok ? r3.cot.millas : -1),
+      `con el repartidor en su punto de la base: ${r4.ok ? r4.cot.millas : '?'} mi de todo su viaje (${r4.ok ? r4.cot.millasViaje : '?'} de recogida a entrega), los mismos ${r3.ok ? r3.cot.minutos : '?'} min desde la recogida`);
+    ok(r4.ok && r3.ok && r4.cot.pagoRepartidorCents > r3.cot.pagoRepartidorCents && r4.cot.precioClienteCents === r3.cot.precioClienteCents
+      && r4.cot.plataformaCents === r4.cot.precioClienteCents - r4.cot.pagoRepartidorCents,
+      `el acercamiento se le paga al repartidor (${r4.ok ? r4.cot.pagoRepartidorCents : '?'} > ${r3.ok ? r3.cot.pagoRepartidorCents : '?'}) y el cliente paga lo mismo que sin él (${r3.ok ? r3.cot.precioClienteCents : '?'}): lo pone To'Latino`);
+    const orig = r4.ok ? (await C.query(`select driver_user::text as u, st_dwithin(origin, st_setsrid(st_makepoint($2, $3), 4326)::geography, 1) as en from delivery_quotes where id = $1`, [r4.cot.id, OESTE.lng, OESTE.lat])).rows[0] : null;
+    ok(orig && orig.u === uRep && orig.en, 'la fila guarda de quién es el origen y que es su punto de la base');
 
     // Hora pico y mal tiempo, desde la base.
     // El día y la hora de Hazleton, preguntados una vez (el trigger y esta comprobación miran el mismo now() de la transacción).

@@ -21,6 +21,18 @@ export async function misTerminos(userId: string): Promise<Terminos[]> {
       where d.user_id = $1::uuid and d.kind = 'fixed' and d.business_id = t.business_id order by t.created_at desc, t.id desc limit 50`, [userId])).rows;
 }
 
+/* Lo que el negocio le propone a quien todavía NO aceptó su invitación (la fila invitada no tiene persona: user_id nulo): lo ve ANTES de aceptarla, con
+   el mismo código y el mismo teléfono con que la aceptaría (lib/repartidor.ts › aceptarInvitacion; `tel` es el de su sesión, ya verificado). Un código
+   de otro teléfono no enseña nada. */
+export async function terminosDeInvitacion(tel: string, codigo: string): Promise<Terminos | null> {
+  const k = String(codigo ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (k.length !== 6 || !tel) return null;
+  return (await db().query<Terminos>(
+    `select ${COLS} from driver_terms t join delivery_drivers d on d.id = t.driver_id
+      where d.invite_code = $1 and d.phone = $2 and d.status = 'invited' and d.kind = 'fixed' and d.invite_expires_at > now() and d.business_id = t.business_id
+        and t.accepted_at is null and t.rejected_at is null and t.ended_at is null`, [k, tel])).rows[0] ?? null;
+}
+
 /* Los términos de UN repartidor de este negocio (Panel › Entrega). null si ese repartidor no es del negocio. */
 export async function terminosDeRepartidor(negocio: string, driverId: string): Promise<Terminos[] | null> {
   if (!/^\d{1,18}$/.test(String(driverId))) return null;
