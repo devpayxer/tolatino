@@ -7027,3 +7027,25 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 - **9w-1 · Privacidad de las cotizaciones (lo elegido):** la cotización no guarda dónde estaba el repartidor (se comprueba al cotizar y queda
   solo quién y cuántas millas manejó). Las que nunca se volvieron un viaje pierden la recogida y la entrega a los 14 días (el mismo plazo que la
   ruta del repartidor; el barrido lo hace solo, una vez, y los montos quedan). Las que sí son viaje siguen la retención del viaje (9w-12).
+
+## El sandbox por https://pruebas.tolatino.com (3 dic, Paquete 8-0) — hecho: cifrado de punta a punta
+
+- **Ya está (Cloudflare):** `pruebas.tolatino.com` va por Cloudflare con candado; HTTPS siempre (quien entre por http:// salta a https://), TLS 1.2 o
+  más, el cortafuegos que no desafía a Apple, Google, Stripe ni las tiendas, el límite por IP de las acciones sin cuenta y la caché de lo que no
+  cambia. `tolatino.com` y `www` siguen donde estaban (Vercel), sin tocar; el correo tampoco. Todo escrito en el repo
+  (`infra/produccion/cloudflare/reglas.json`). Hecho por Opus con el conector de Cloudflare.
+- **Lo que falta (sin hacer nada tú):** el tramo Cloudflare → servidor todavía va sin cifrar (una excepción «flexible» solo para el sandbox). En orden:
+  el servidor crea su llave y publica su solicitud; Claude la firma con Cloudflare; el certificado llega sellado; el servidor enciende el 443; se quita
+  la excepción. Hasta entonces las cookies salen sin «Secure» y no hay HSTS (no se nota en pantalla).
+- **Avance (3 dic):** la solicitud del servidor ya se firmó con Cloudflare (solo `pruebas.tolatino.com`, vence en 2041) y el certificado va sellado
+  para la máquina del sandbox (`infra/pruebas/sellado/sandbox/ORIGEN_CERT.age`). Lo firmó Opus con el conector, comprobando antes que la llave de la
+  solicitud es la del servidor. Nota: la herramienta de subir no aceptó la 9w-0 sola desde otra rama, así que la 9w-0 subió junto con este paquete.
+- **Hecho (3 dic, noche):** el servidor ya sirve el 443 con ese certificado y se quitó la excepción «flexible» (en Cloudflare y en el repo): todo el
+  camino va cifrado, en «Full (strict)». Medido en lo servido: la página contesta 200, la cookie sale con «Secure» y el navegador recibe HSTS (un día,
+  sin preload). Lo quitó Opus con el conector; el guardián `origenHttps` ya no deja ninguna excepción.
+- **Qué mirar en el teléfono** (Safari, sin Wi-Fi y con Wi-Fi):
+  1. Escribe `pruebas.tolatino.com` a secas: debe abrir con el candado, en `https://`.
+  2. Entra con Marisol (570) 555-0122: el código sale en pantalla como siempre y la sesión se queda al cerrar y abrir Safari.
+  3. Repartidor en la web: al compartir la ruta, Safari debe **pedirte la ubicación** (antes decía «este navegador no da tu ubicación»).
+  4. El certificado del servidor ya está puesto (3 dic, noche): nada debe cambiar a la vista; si algo dejó de abrir desde esa hora, es por esto.
+- **Para después (no hace falta tu OK ahora):** cerrar el sandbox con tu correo (decisión de arriba, nº 0) y que la IP del servidor deje de contestar.

@@ -1,4 +1,5 @@
 {
   "_": "9o · Las llaves PÚBLICAS age de cada máquina de este entorno (las publica cada una en /estado/llave.txt al nacer; las copia aquí Claude en un commit). Solo públicas: la privada nunca sale de su máquina. Una por línea.",
-  "_estado": "sin máquinas todavía"
+  "_estado": "sandbox: la llave que publica tolatino-pruebas-1 en https://pruebas.tolatino.com/estado/llave.txt (huella e6291cdb766cd32c42a7379d9959ae59), anotada el 3 dic para sellarle ORIGEN_CERT (Paquete 8-0).",
+  "sandbox": "age1w8um7p2j68s2t6fzqdzkxhd4ldpvnx6fwvg5ruxwqk9y5dtrwsdq83hcr9"
 }

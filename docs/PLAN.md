@@ -244,7 +244,8 @@ servidores (sandbox ≈ $12/mes hoy; producción al encenderla) · tiendas Apple
 ($99/año) y Google ($25) · IA de El Compa (con tope) · minutos de Mac en la nube
 si se agotan los gratis · **desde AZ (3 dic):** llamada con número oculto del Repartidor
 (voz de Telnyx) y verificación de antecedentes del repartidor independiente (proveedor y
-precio en `docs/diseno/plan/repartidor-envios-mandao.md` §7). Nada más sin decisión del fundador.
+precio en `docs/diseno/plan/repartidor-envios-mandao.md` §7) · **desde BB (3 dic):** GitHub Pro (unos $4/mes; más
+trabajos del CI a la vez). Nada más sin decisión del fundador.
 
 ## 9. Lo que el fundador hará en persona (una vez, cuando toque)
 Cuentas y aceptación de términos que un tercero exige al dueño: Cloudflare (y

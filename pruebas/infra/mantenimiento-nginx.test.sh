@@ -17,8 +17,11 @@ parar() { [ -f "$T/nginx.pid" ] && kill "$(cat "$T/nginx.pid")" 2>/dev/null; [ -
 trap parar EXIT
 mkdir -p "$T/mant" "$T/tmp"
 cp infra/comun/mantenimiento/index.html "$T/mant/index.html"
+# 3 dic · El certificado de origen y la IP real (los escribe deploy.sh; vacíos aquí: el 443 lo prueba origen-https.test.sh).
+: > "$T/ssl.conf"; : > "$T/cloudflare.conf"
 # El sitio de verdad, con su puerto, la app y la carpeta de la página cambiados a los de la prueba.
 sed -e "s/listen 80 default_server;/listen 127.0.0.1:$PN;/" -e '/listen \[::\]:80 default_server;/d' -e "s#127.0.0.1:3000#127.0.0.1:$PA#g" \
+    -e "s#include /etc/nginx/tolatino-ssl.conf;#include $T/ssl.conf;#" -e "s#include /etc/nginx/tolatino-cloudflare.conf;#include $T/cloudflare.conf;#" \
     -e "s#root /var/www/mantenimiento;#root $T/mant;#" infra/pruebas/nginx-pruebas.conf > "$T/sitio.conf"
 MIME=/etc/nginx/mime.types; [ -f "$MIME" ] || MIME=""
 cat > "$T/nginx.conf" <<EOF

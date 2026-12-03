@@ -15,7 +15,7 @@ jobs:
     steps:
       - name: Ediciones vivas del sandbox
         run: |
-          curl -s -m 30 http://2.31.196.167/api/ayuda/ediciones -o ed.json || { echo "sin respuesta"; exit 0; }
+          curl -s -m 30 https://pruebas.tolatino.com/api/ayuda/ediciones -o ed.json || { echo "sin respuesta"; exit 0; }
           python3 - <<'PY'
           import json
           d = json.load(open("ed.json")).get("ediciones", [])

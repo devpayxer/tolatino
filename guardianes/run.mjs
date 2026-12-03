@@ -8109,21 +8109,23 @@ const guardianes = {
   },
 
   /* 9a · Toda línea pendiente de docs/LAUNCH-CHECKLIST.md tiene destino: es una casilla «- [ ] **→ 9x** · …» (un bloque de la Fase 9 que
-     todavía no cerró: 9b … 9v) o «- [ ] **→ Paquete N-M** · …» (8-0…8-3, 9-1…9-5). Una línea nueva sin destino, una viñeta pendiente sin casilla
+     todavía no cerró: 9b … 9v, o 9w y sus partes 9w-0 … 9w-12 del plan repartidor-envios-mandao.md, AZ) o «- [ ] **→ Paquete N-M** · …»
+     (8-0…8-3, 9-1…9-5). Una línea nueva sin destino, una viñeta pendiente sin casilla
      o un destino que no existe rompen el CI. Lo que salió de la apertura está marcado «- [x] **→ después de abrir (DA-NN)**» y su DA-NN está en
      docs/DESPUES-DE-ABRIR.md (y al revés). Con TOLATINO_FASE=9 (el despliegue de la apertura, OK-3) NO puede quedar ninguna pendiente.
-     Al revés (alreves9a): una casilla sin destino, un destino 9z, una viñeta suelta, un DA que falta, una pendiente con TOLATINO_FASE=9. */
+     Al revés (alreves9a): una casilla sin destino, un destino 9z, 9x o 9w-13, una viñeta suelta, un DA que falta, una pendiente con
+     TOLATINO_FASE=9; y que «→ 9w-3» sí pasa. */
   launchConDestino() {
     const G = "launchConDestino", LC = "docs/LAUNCH-CHECKLIST.md", DA = "docs/DESPUES-DE-ABRIR.md";
     if (!existsSync(LC)) return falla(G, LC, 0, "falta la LAUNCH-CHECKLIST");
     const lineas = readFileSync(LC, "utf8").split("\n"), da = existsSync(DA) ? readFileSync(DA, "utf8") : "";
-    const DEST = /^- \[ \] \*\*→ (?:9[b-v]|Paquete (?:8-[0-3]|9-[1-5]))\*\* · \S/;
+    const DEST = /^- \[ \] \*\*→ (?:9[b-v]|9w(?:-(?:1[0-2]|\d))?|Paquete (?:8-[0-3]|9-[1-5]))\*\* · \S/;
     const enLaunch = new Set();
     let pend = 0;
     lineas.forEach((l, i) => {
       if (/^- \[ \]/.test(l)) {
         pend++;
-        if (!DEST.test(l)) falla(G, LC, i + 1, /^- \[ \] \*\*→ 9a\*\*/.test(l) ? "destino 9a: 9a ya cerró; elige el bloque que lo hace" : "pendiente sin destino válido: empieza con «- [ ] **→ 9x** · » (9b…9v) o «- [ ] **→ Paquete N-M** · »");
+        if (!DEST.test(l)) falla(G, LC, i + 1, /^- \[ \] \*\*→ 9a\*\*/.test(l) ? "destino 9a: 9a ya cerró; elige el bloque que lo hace" : "pendiente sin destino válido: empieza con «- [ ] **→ 9x** · » (9b…9v, 9w o 9w-0…9w-12) o «- [ ] **→ Paquete N-M** · »");
         if (process.env.TOLATINO_FASE === "9") falla(G, LC, i + 1, "con TOLATINO_FASE=9 (apertura) no puede quedar ninguna línea pendiente en LAUNCH");
       } else if (/^- (?!\[[ xX]\])/.test(l)) falla(G, LC, i + 1, "viñeta pendiente sin casilla: cada pendiente es «- [ ] **→ 9x** · …»");
       for (const m of l.matchAll(/→ después de abrir \((DA-\d{2})\)/g)) { enLaunch.add(m[1]); if (!/^- \[x\]/.test(l)) falla(G, LC, i + 1, `${m[1]}: lo que pasa a «después de abrir» se marca hecho ([x]) en LAUNCH`); }
@@ -11805,6 +11807,100 @@ const guardianes = {
     const cab = n.slice(n.indexOf("server_name _;"), n.indexOf("location"));
     if (!/\n\s*add_header X-Robots-Tag "noindex, nofollow" always;/.test(cab)) falla(G, N, 0, "nginx-pruebas: X-Robots-Tag noindex para todo el servidor (antes de las ubicaciones)");
     for (const b of n.matchAll(/location [^{]*\{([^}]*)\}/g)) if (/add_header (?!X-Robots-Tag)/.test(b[1]) && !/add_header X-Robots-Tag "noindex, nofollow" always;/.test(b[1])) falla(G, N, 0, "una ubicación con su propio add_header repite X-Robots-Tag noindex (nginx no lo hereda)");
+  },
+
+  /* 3 dic · origenHttps (Paquete 8-0: el sandbox en https://pruebas.tolatino.com detrás de Cloudflare «Full (strict)»; LAUNCH «Paquete 8-0»). La clase:
+     algo que sigue apuntando a la IP del sandbox o a nuestro dominio por http, o un origen que deja de ser cifrado. (1) Ningún archivo de la app, las
+     apps, la infraestructura, los scripts ni el CI nombra la IP del sandbox (2.31.196.167) ni una IP pública por http:// — salvo el rescate del sandbox
+     (.github/workflows/sandbox-rescate.yml), que entra por la IP a propósito, sin Cloudflare de por medio; (2) ninguna dirección http:// a tolatino.com
+     ni a sus subdominios; (3) las cuatro apps (apps.json) y el sandbox (TOLATINO_URL, PASSKEY_ORIGENES del compose) por https; (4) nginx del sandbox:
+     el 443 con el certificado de origen (tolatino-ssl.conf dentro del server), la IP real solo de Cloudflare, HSTS solo por https y sin preload ni
+     includeSubDomains, X-Forwarded-Proto = $scheme (nunca el que manda el cliente); (5) deploy.sh: la llave nace en el servidor con umask 077 y nunca se
+     copia fuera de /etc/tolatino, el certificado solo se instala si es vigente y de ESA llave, y todo antes de «nginx -t»; (6) Cloudflare (reglas.json):
+     strict, HTTPS siempre, TLS ≥ 1.2, y sin excepciones (config_temporal vacía desde que el sandbox tiene su certificado de origen, 3 dic).
+     Revisión del 3 dic: (7) un 443 que nginx no acepta se apaga (apagar_443) y nunca entra en la copia buena; (8) toda línea de deploy.sh que nombra
+     la llave está en una lista blanca; (9) listas exactas de reglas.json (sin_desafio, caché sin guardar errores, el límite), robots.txt no gestionado
+     por Cloudflare, y cloudflare.sh origen solo por https con el certificado del sandbox limitado a pruebas.tolatino.com.
+     Prueba: pruebas/infra/origen-https.test.sh. Al revés: alrevesOrigenHttps. */
+  origenHttps() {
+    const G = "origenHttps", IP = "2.31.196.167", RESCATE = ".github/workflows/sandbox-rescate.yml";
+    const privada = (ip) => /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|0\.0\.0\.0$|169\.254\.)/.test(ip);
+    for (const f of archivos) {
+      if (!/^(apps|packages|services|infra|scripts|\.github)\//.test(f) || /(^|\/)node_modules\//.test(f) || !/\.(tsx?|jsx?|mjs|cjs|json|sh|ya?ml|conf|toml|env|py|swift|java|kt|kts|gradle|xml|plist|html)$|\/[^./]+$/.test(f)) continue;
+      let t; try { t = readFileSync(f, "utf8"); } catch { continue; }
+      t.split("\n").forEach((l, i) => {
+        if (f !== RESCATE && l.includes(IP)) falla(G, f, i + 1, "la IP del sandbox: el sandbox es https://pruebas.tolatino.com (Cloudflare delante); por la IP no hay HTTPS ni WAF");
+        for (const m of l.matchAll(/http:\/\/(\d{1,3}(?:\.\d{1,3}){3})/g)) if (f !== RESCATE && !privada(m[1])) falla(G, f, i + 1, `http:// a una IP pública (${m[1]}): sin cifrar y sin Cloudflare`);
+        if (/http:\/\/([a-z0-9-]+\.)*tolatino\.com\b/i.test(l)) falla(G, f, i + 1, "una dirección http:// a tolatino.com: siempre https");
+      });
+    }
+    const A = "apps/mobile/apps.json", Y = "infra/pruebas/docker-compose.yml", N = "infra/pruebas/nginx-pruebas.conf", D = "infra/pruebas/deploy.sh", R = "infra/produccion/cloudflare/reglas.json";
+    const srv = existsSync(A) ? JSON.parse(readFileSync(A, "utf8")).servidor ?? {} : {};
+    if (srv.pruebas !== "https://pruebas.tolatino.com" || !/^https:\/\//.test(srv.produccion ?? "")) falla(G, A, 0, "las cuatro apps van a https://pruebas.tolatino.com (pruebas) y a https en producción");
+    const y = existsSync(Y) ? readFileSync(Y, "utf8") : "";
+    if (!/\n      TOLATINO_URL: \$\{TOLATINO_URL:-https:\/\/pruebas\.tolatino\.com\}\n/.test(y) || !/\n      PASSKEY_ORIGENES: \$\{PASSKEY_ORIGENES:-https:\/\/pruebas\.tolatino\.com\}\n/.test(y))
+      falla(G, Y, 0, "la app del sandbox sabe su dirección: TOLATINO_URL y PASSKEY_ORIGENES con https://pruebas.tolatino.com");
+    const n = existsSync(N) ? readFileSync(N, "utf8").replace(/#.*$/gm, "") : "";
+    const srvN = n.slice(n.indexOf("server {"));
+    if (!/^include \/etc\/nginx\/tolatino-cloudflare\.conf;$/m.test(n.slice(0, n.indexOf("server {")))) falla(G, N, 0, "nginx del sandbox: la IP real del vecino solo desde Cloudflare (include tolatino-cloudflare.conf antes del server)");
+    if (!/\n    listen 80 default_server;\n    listen \[::\]:80 default_server;\n\s*include \/etc\/nginx\/tolatino-ssl\.conf;\n/.test(srvN)) falla(G, N, 0, "nginx del sandbox: el 443 con el certificado de origen (include tolatino-ssl.conf en el server)");
+    const hsts = /map \$https \$tolatino_hsts \{ on "([^"]*)"; default ""; \}/.exec(n)?.[1];
+    if (!hsts || !/^max-age=\d+$/.test(hsts) || !/\n    add_header Strict-Transport-Security \$tolatino_hsts always;\n/.test(srvN)) falla(G, N, 0, "HSTS solo por https (map $https) y prudente: max-age y nada más (sin preload ni includeSubDomains)");
+    if (/preload|includeSubDomains/i.test(n)) falla(G, N, 0, "HSTS sin preload ni includeSubDomains (preload no se deshace; tolatino.com sigue en otro sitio)");
+    for (const m of n.matchAll(/proxy_set_header X-Forwarded-Proto ([^;]+);/g)) if (m[1] !== "$scheme") falla(G, N, 0, `X-Forwarded-Proto ${m[1]}: tiene que ser $scheme (el que manda el cliente se puede inventar; con él las cookies Secure)`);
+    const d = existsSync(D) ? readFileSync(D, "utf8").split("\n").filter((l) => !/^\s*#/.test(l)).join("\n") : "";
+    const fn = /\norigen_https\(\) \{\n([\s\S]*?)\n\}\n/.exec(d)?.[1] ?? "";
+    if (!fn) falla(G, D, 0, "deploy.sh prepara el origen cifrado (origen_https)");
+    else {
+      if (!/\( umask 077; openssl genpkey [^\n]*-out "\$ORIGEN_LLAVE\.nueva"/.test(fn) || !/chmod 600 "\$ORIGEN_LLAVE"/.test(fn) || !/if \[ ! -s "\$ORIGEN_LLAVE" \]; then/.test(fn))
+        falla(G, D, 0, "la llave del origen nace UNA vez en el servidor (si no existe), con umask 077 y 600");
+      // Revisión (3 dic): lista blanca de TODAS las líneas de deploy.sh que nombran la llave (no solo las de la función). Una nueva = revisarla.
+      const LLAVE_OK = new Set([
+        "ORIGEN_LLAVE=/etc/tolatino/origen.key; ORIGEN_CERT_PEM=/etc/tolatino/origen.crt; ORIGEN_DOMINIO=pruebas.tolatino.com",
+        'mkdir -p "$n" "$e" "${ORIGEN_LLAVE%/*}" || return 1',
+        'if [ ! -s "$ORIGEN_LLAVE" ]; then',
+        '( umask 077; openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$ORIGEN_LLAVE.nueva" 2>/dev/null && mv -f "$ORIGEN_LLAVE.nueva" "$ORIGEN_LLAVE" ) || return 1',
+        'chmod 600 "$ORIGEN_LLAVE"',
+        '[ -s "$e/csr.txt" ] || openssl req -new -key "$ORIGEN_LLAVE" -subj "/CN=$ORIGEN_DOMINIO" -out "$e/csr.txt" 2>/dev/null || return 1',
+        'pub_llave=$(openssl pkey -in "$ORIGEN_LLAVE" -pubout 2>/dev/null | sha256sum)',
+        '"$ORIGEN_CERT_PEM" "$ORIGEN_LLAVE" > "$n/tolatino-ssl.conf"',
+      ]);
+      const ajenas = d.split("\n").map((l) => l.trim()).filter((l) => /ORIGEN_LLAVE|origen\.key/.test(l) && !LLAVE_OK.has(l));
+      if (!/^ORIGEN_LLAVE=\/etc\/tolatino\/origen\.key;/m.test(d) || ajenas.length)
+        falla(G, D, 0, `la llave del origen vive en /etc/tolatino y nunca se copia a /estado/ ni sale del servidor (solo la solicitud)${ajenas.length ? `: línea nueva que la nombra: ${ajenas[0].slice(0, 100)}` : ""}`);
+      if (!/openssl x509 -in "\$nuevo" -noout -checkend 86400/.test(fn) || !/openssl x509 -in "\$nuevo" -noout -pubkey[^\n]*\)" = "\$pub_llave" \]/.test(fn) || !/pub_llave=\$\(openssl pkey -in "\$ORIGEN_LLAVE" -pubout/.test(fn))
+        falla(G, D, 0, "el certificado de origen solo se instala si es vigente y de la llave de ESTE servidor (si no, el 443 se cae en strict)");
+      if (!/\[ -s "\$ORIGEN_CERT_PEM" \] && \[ "\$\(openssl x509 -in "\$ORIGEN_CERT_PEM" -noout -pubkey[^\n]*\)" = "\$pub_llave" \]; then\n\s*printf 'listen 443 ssl/.test(fn) || !/: > "\$n\/tolatino-ssl\.conf"/.test(fn))
+        falla(G, D, 0, "el 443 se enciende solo con el certificado de esta llave; sin él, tolatino-ssl.conf vacío (solo el 80)");
+      if (!/set_real_ip_from[\s\S]*real_ip_header CF-Connecting-IP;/.test(fn) || !/infra\/comun\/cloudflare-rangos\.txt/.test(fn)) falla(G, D, 0, "la IP real del vecino solo desde los rangos de Cloudflare del repo");
+    }
+    const iO = d.indexOf("\norigen_https || aviso "), iN = d.indexOf("\nif nginx -t; then\n");
+    if (iO < 0 || iN < 0 || iO > iN) falla(G, D, 0, "origen_https se llama (con «|| aviso») antes de «nginx -t»: un fallo nunca corta el despliegue");
+    if (!/\napagar_443\(\) \{ \[ -s "\$TLS_CONF" \] && cp -p "\$TLS_CONF" "\$TLS_CONF\.apagado" && : > "\$TLS_CONF" && nginx -t; \}\n/.test(d) || !/\nif nginx -t; then\n[^\n]*\n  nginx_recargar\nelif apagar_443; then\n/.test(d) || !/\n    elif apagar_443; then /.test(d))
+      falla(G, D, 0, "un 443 que nginx no acepta se apaga (apagar_443) antes de volver a la buena: si no, un reinicio deja el sandbox sin el 80");
+    const r = existsSync(R) ? JSON.parse(readFileSync(R, "utf8")) : {};
+    if (r.ssl !== "strict" || r.always_use_https !== "on" || r.min_tls_version !== "1.2") falla(G, R, 0, "Cloudflare: SSL «Full (strict)», HTTPS siempre y TLS ≥ 1.2");
+    // 3 dic: el sandbox ya sirve 443 con su certificado de origen, así que no queda ninguna excepción: ni el sandbox baja de strict.
+    if (!Array.isArray(r.config_temporal) || r.config_temporal.length !== 0)
+      falla(G, R, 0, "config_temporal vacía: el sandbox ya tiene su certificado de origen y ningún host baja de «Full (strict)»");
+    if ((r.dns ?? []).some((x) => x.nombre === "pruebas" && x.proxied !== true)) falla(G, R, 0, "pruebas.tolatino.com detrás de Cloudflare (proxied)");
+    // Revisión (3 dic): las listas exactas. Una exención nueva del WAF, una caché nueva o un límite distinto se deciden, no se cuelan.
+    const SIN_DESAFIO = ['starts_with(http.request.uri.path, "/.well-known/")', 'http.request.uri.path eq "/api/stripe/webhook"', 'starts_with(http.request.uri.path, "/api/tiendas/")',
+      'starts_with(http.request.uri.path, "/api/pases/")', 'starts_with(http.request.uri.path, "/api/compa/entrada/")', 'http.request.uri.path eq "/api/correo/entrada"', 'http.request.uri.path eq "/api/correo/baja"'];
+    if (JSON.stringify(r.sin_desafio ?? []) !== JSON.stringify(SIN_DESAFIO)) falla(G, R, 0, "sin_desafio: exactamente /.well-known/, el webhook de Stripe, tiendas, pases, /api/compa/entrada/ y /api/correo/entrada|baja (una exención nueva se decide)");
+    const CACHE = { "/_next/static/": "sin_cache", "/medios/n/": undefined, "/teselas/": "sin_cache" };
+    const cc = r.cache ?? [];
+    if (cc.length !== 3 || cc.some((c) => { const m = /^starts_with\(http\.request\.uri\.path, "([^"]+)"\)$/.exec(c.expresion ?? ""); return !m || !(m[1] in CACHE) || CACHE[m[1]] !== c.errores || (c.edge_ttl === "origen") !== (m[1] === "/medios/n/"); }))
+      falla(G, R, 0, "caché solo en /_next/static/ y /teselas/ (sin guardar errores: «errores: sin_cache») y /medios/n/ (lo que diga nginx)");
+    const lim = r.limites ?? [];
+    if (lim.length !== 1 || lim[0].expresion !== '(http.request.method eq "POST" and not starts_with(http.request.uri.path, "/api/")) or http.request.uri.path eq "/api/errores"' || lim[0].accion !== "block" || lim[0].por_10s !== 40)
+      falla(G, R, 0, "límites: la única regla del plan gratis (POST fuera de /api/ o /api/errores, 40 cada 10 s, bloquear)");
+    if (r.robots_gestionado !== false) falla(G, R, 0, "robots_gestionado: false (el robots.txt gestionado de Cloudflare antepone «Allow: /» y el sandbox se rastrea)");
+    const cs = existsSync("scripts/produccion/cloudflare.sh") ? readFileSync("scripts/produccion/cloudflare.sh", "utf8") : "";
+    if (!/status_code_ttl": \[\{"status_code_range": \{"from": 400, "to": 599\}, "value": -1\}\]\} if c\.get\("errores"\) == "sin_cache"/.test(cs) || !/cf PUT "\/zones\/\$Z\/bot_management"/.test(cs))
+      falla(G, "scripts/produccion/cloudflare.sh", 0, "cloudflare.sh aplica «errores: sin_cache» (status_code_ttl 400-599 → -1) y robots_gestionado (bot_management)");
+    if (/HOSTS="\$\{3:-tolatino/.test(cs) || !/https:\/\/pruebas\.tolatino\.com\/\*\|https:\/\/pruebas\.tolatino\.com\)[^\n]*HOSTS=pruebas\.tolatino\.com ;;/.test(cs) || !/\*\) echo "✗ la URL de \/estado\/ tiene que ser https:\/\/" >&2; exit 2 ;;/.test(cs))
+      falla(G, "scripts/produccion/cloudflare.sh", 0, "cloudflare.sh origen: solo URL https; el certificado del sandbox es solo para pruebas.tolatino.com (nunca el comodín de producción por omisión)");
   },
 
   /* 9h · listaConPermiso (la lista de la landing y los teléfonos: Opus; fase9-apertura.md §4 9h, §6 #14): (1) early_access no guarda el teléfono otra vez, ni IP,
@@ -25480,6 +25576,54 @@ const guardianes = {
       falla(G, "packages/db/migrations", 0, "cotizar_tramo: al cliente se le cobra con las millas de recogida → entrega (qc, con viaje); el acercamiento lo paga To'Latino, no el cliente (decisión pendiente del fundador)");
   },
 
+
+  /* 3 dic · Decisión del fundador (punto 2 de «terminar más rápido»): la sesión en la nube arranca lista. Hoy salieron rojas falsas por el
+     equipo y no por el código (la base local apagada tras un reinicio: bateriaCompaFija con ECONNREFUSED 5432; el disco lleno). El arranque
+     (.claude/hooks/session-start.sh, registrado en SessionStart de .claude/settings.json) levanta dockerd, arranca tlprueba-db-1 y
+     tlprueba-medios-1 si están parados y espera a la base (pg_isready), instala dependencias solo si cambió lo que decide qué se instala
+     (pnpm install --frozen-lockfile con su huella sha256sum) y avisa del disco (df). Fuera de la nube no hace nada (CLAUDE_CODE_REMOTE) y
+     nunca borra nada solo (ni rm -rf, ni docker rm, ni git worktree remove). Al revés: alrevesArranque. */
+  sesionArrancaLista() {
+    const G = "sesionArrancaLista", S = ".claude/settings.json", H = ".claude/hooks/session-start.sh", CMD = "$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.sh";
+    let cfg = null;
+    try { cfg = JSON.parse(readFileSync(S, "utf8")); } catch { return falla(G, S, 0, "no se lee como JSON"); }
+    // Revisión (3 dic): el registro exacto. Un «echo …/session-start.sh», un matcher que lo deja fuera al reanudar, «async» (la sesión arrancaría antes
+    // que la base) o sin tope propio (el de por omisión mata una instalación en frío a la mitad) lo apagan en silencio.
+    const reg = (cfg?.hooks?.SessionStart ?? []).filter((x) => (x?.hooks ?? []).some((h) => String(h?.command ?? "").includes("session-start.sh")));
+    const hk = reg.flatMap((x) => x.hooks).filter((h) => String(h?.command ?? "").includes("session-start.sh"));
+    if (reg.length !== 1 || hk.length !== 1 || hk[0].type !== "command" || hk[0].command !== CMD)
+      falla(G, S, 0, `SessionStart corre exactamente «${CMD}» (una vez, type command)`);
+    else {
+      if (reg[0].matcher !== undefined) falla(G, S, 0, "SessionStart sin matcher: corre al arrancar, al reanudar, al limpiar y tras compactar");
+      if ("async" in hk[0] || "asyncTimeout" in hk[0]) falla(G, S, 0, "el arranque no es asíncrono (la sesión arrancaría antes que la base)");
+      if (!(Number(hk[0].timeout) >= 300)) falla(G, S, 0, "el arranque lleva su tope (timeout ≥ 300 s): el de por omisión corta una instalación en frío");
+    }
+    if (!existsSync(H)) return falla(G, H, 0, "no existe");
+    if (!(statSync(H).mode & 0o111)) falla(G, H, 0, "no es ejecutable");
+    const t = readFileSync(H, "utf8"), sin = t.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");   // lo que corre, sin comentarios
+    const pide = [
+      [/^\[ "\$\{CLAUDE_CODE_REMOTE:-\}" = "true" \] \|\| exit 0$/m, "solo corre en la nube (CLAUDE_CODE_REMOTE)"],
+      [/^shopt -s nullglob$[\s\S]*^manifiestos=/m, "shopt -s nullglob antes de la huella (un patrón que no casa no la rompe)"],
+      [/if ! timeout \d+ docker info[^\n]*; then\s*\n\s*\(nohup dockerd [^\n]*\)\s*\n\s*for _ in \$\(seq 1 ([1-9]\d+)\); do timeout \d+ docker info[^\n]*&& break/, "levanta dockerd si no corre y lo espera"],
+      [/for c in tlprueba-db-1 tlprueba-medios-1; do[\s\S]*?timeout \d+ docker start "\$c"/, "arranca la base y los medios de pruebas si están parados"],
+      [/for _ in \$\(seq 1 ([1-9]\d+)\); do timeout \d+ docker exec tlprueba-db-1 pg_isready -q[^\n]*&& break/, "espera a que la base conteste (pg_isready)"],
+      [/hashes=node_modules\/\.session-start\.sha256[\s\S]*?if ! sha256sum --check --status "\$hashes"[^\n]*; then[\s\S]*?timeout \d+ pnpm install --frozen-lockfile[\s\S]*?sha256sum "\$\{manifiestos\[@\]\}"[^\n]*> "\$hashes"/, "instala con pnpm install --frozen-lockfile (con tope) solo si cambió su huella, y la escribe"],
+      [/manifiestos=\([^)]*pnpm-lock\.yaml[^)]*\)/, "la huella incluye pnpm-lock.yaml"],
+      [/h=pruebas\/herramientas\/node_modules\/\.session-start\.sha256[\s\S]*?if ! sha256sum --check --status "\$h"[^\n]*; then[\s\S]*?timeout \d+ npm install[\s\S]*?sha256sum pruebas\/herramientas\/package\.json[^\n]*> "\$h"/, "instala pruebas/herramientas (con tope) solo si cambió su huella, y la escribe"],
+      [/libre=\$\(df -Pm \/ [^\n]*\)[\s\S]*?"\$libre" -lt \d+/, "avisa del disco libre (df)"],
+      [/exit 0\s*$/, "termina en exit 0 (un aviso nunca bloquea la sesión)"],
+    ];
+    for (const [re, que] of pide) if (!re.test(sin)) falla(G, H, 0, `falta: ${que}`);
+    // Solo tres salidas: fuera de la nube, sin carpeta y al final. Un «exit» temprano deja el arranque en nada y todo lo de arriba seguiría «presente».
+    const salidas = sin.split("\n").filter((l) => /\bexit\b/.test(l)).map((l) => l.trim());
+    if (JSON.stringify(salidas) !== JSON.stringify(['[ "${CLAUDE_CODE_REMOTE:-}" = "true" ] || exit 0', 'cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0', "exit 0"]))
+      falla(G, H, 0, "solo tres exit: fuera de la nube, sin carpeta y el final (un exit temprano apaga el arranque)");
+    // Todo lo que puede colgarse lleva tope: el hook es síncrono y la sesión espera.
+    const dk = (sin.match(/\bdocker (info|inspect|start|exec)\b/g) ?? []).length, dkt = (sin.match(/\btimeout \d+ docker (info|inspect|start|exec)\b/g) ?? []).length;
+    if (dk === 0 || dk !== dkt) falla(G, H, 0, "cada docker info/inspect/start/exec con «timeout N» (un dockerd a medias colgaría el arranque)");
+    for (const [re, que] of [[/\brm\s+-[a-z]*r/, "rm -r"], [/docker\s+(rm|volume\s+rm|system\s+prune)/, "borrar contenedores o volúmenes"], [/git\s+worktree\s+remove/, "quitar worktrees"], [/"async"\s*:\s*true/, "modo asíncrono (la sesión arrancaría antes que la base)"]])
+      if (re.test(sin)) falla(G, H, 0, `el arranque no hace ${que}: solo avisa`);
+  },
 };
 
 /* AO 5b · lib/noticias-comun.ts real (no importa nada), para correr las tablas de casos de los guardianes de las noticias. */

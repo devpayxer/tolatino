@@ -1,6 +1,6 @@
 # Para el abogado · For the lawyer
 
-_Documento para el abogado de Pennsylvania. Versión: 23 nov 2026. Son preguntas, no asesoría. Español primero; la versión en inglés está completa al final, bajo «English»._
+_Documento para el abogado de Pennsylvania. Versión: 23 nov 2026; preguntas A-52 a A-60 sumadas el 3 dic 2026 (decisión AZ). Son preguntas, no asesoría. Español primero; la versión en inglés está completa al final, bajo «English»._
 
 ## Qué es To'Latino
 
@@ -38,7 +38,8 @@ Bloquea abrir: «sí» = sin su respuesta no abrimos con esa parte encendida y a
 | Mensajes de texto y WhatsApp | 2 (A-43 – A-44) | 2 |
 | Inteligencia artificial | 3 (A-45 – A-47) | 1 |
 | Licencias de software y propiedad intelectual | 4 (A-48 – A-51) | 2 |
-| **Total** | **51** | **34** |
+| Repartidores independientes, Envíos y Mandao (decisión AZ) | 9 (A-52 – A-60) | 0 |
+| **Total** | **60** | **34** |
 
 ## Las preguntas
 
@@ -780,6 +781,134 @@ _Para nosotros: pregunta nueva de este documento, sin línea en LAUNCH todavía.
 
 _Para nosotros: pregunta nueva de este documento (anfitriones del barrio, noticias por RSS), sin línea en LAUNCH todavía._
 
+### Repartidores independientes, Envíos y Mandao (decisión AZ)
+
+#### A-52 · Repartidor independiente: ¿contratista o empleado?
+
+**La pregunta.** Con el producto tal como queda, ¿el repartidor independiente de To'Latino es contratista independiente o empleado según la ley de Pennsylvania y la federal? ¿Qué pasa con el seguro de desempleo y la compensación laboral (workers' compensation) de PA?
+
+**Qué hace hoy To'Latino.** Todavía no está construido: es el plan del bloque 9w (decisión AZ, 3 dic), que se construye primero en el entorno de pruebas con su interruptor apagado. Hoy solo existe el repartidor del negocio: el negocio lo invita y le paga fuera de la app. Con el plan, la misma persona puede además recibir entregas de To'Latino como independiente: acepta o rechaza cada oferta libremente, no tiene horario ni exclusividad, ve cuánto le pagan, las millas y la zona antes de aceptar, y rechazar no le trae ninguna sanción. Se le paga por entrega más por milla (tarifas que fija el Super Admin), más el 100 % de la propina, cada lunes o al momento con «Cobrar ahora».
+
+**Qué asumimos.** Que con esas condiciones es contratista independiente.
+
+**Qué cambiaría según la respuesta.** Las condiciones del producto (qué se puede exigir y qué no), los términos que acepta el repartidor y si To'Latino debe darse de alta en desempleo o compensación laboral de PA.
+
+**Bloquea abrir: una parte (afecta a una función o categoría; esa parte espera su respuesta y el fundador decide si abre sin ella).**
+
+_Para nosotros: LAUNCH «Abogado y contador del bloque 9w»; «Repartidor independiente de To'Latino (§0 #1)»._
+
+#### A-53 · Seguro del reparto
+
+**La pregunta.** La póliza personal del carro suele excluir el reparto. ¿Qué cobertura debe tener To'Latino (responsabilidad por autos que no son suyos, accidente ocupacional) y qué debe exigir y decirle al repartidor independiente?
+
+**Qué hace hoy To'Latino.** Todavía no está construido: es el plan del bloque 9w (decisión AZ, 3 dic), que se construye primero en el entorno de pruebas con su interruptor apagado. El plan pide al independiente licencia de conducir y seguro del carro, con su fecha de vencimiento; al vencer uno, deja de recibir solo. To'Latino no tiene hoy ningún seguro para el reparto. En la apertura, solo con carro o moto; en bicicleta o a pie, solo como repartidor fijo de un negocio, como hoy.
+
+**Qué asumimos.** Sin supuesto. El plan recomienda pedir una cotización a un corredor antes de abrir y no encender a los independientes en producción sin su respuesta.
+
+**Qué cambiaría según la respuesta.** Qué seguro contratamos antes de abrir, qué cobertura le pedimos al repartidor y qué texto ve antes de empezar.
+
+**Bloquea abrir: una parte (afecta a una función o categoría; esa parte espera su respuesta y el fundador decide si abre sin ella).**
+
+_Para nosotros: LAUNCH «Abogado y contador del bloque 9w»; «Papeles del independiente (§0 #5)»._
+
+#### A-54 · Verificación de antecedentes (FCRA y ley de PA)
+
+**La pregunta.** Para verificar los antecedentes del repartidor independiente, ¿qué debe decir el aviso por separado, cómo se pide el consentimiento, cómo es el proceso de decisión adversa (aviso previo, espera, aviso final), qué antecedentes pueden pesar y hasta cuántos años atrás?
+
+**Qué hace hoy To'Latino.** Todavía no está construido: es el plan del bloque 9w (decisión AZ, 3 dic), que se construye primero en el entorno de pruebas con su interruptor apagado. Se usaría un servicio especializado (el recomendado es Checkr). La persona ve primero una pantalla que solo trae el aviso, da su consentimiento con fecha y versión, y escribe sus datos sensibles en la página del servicio, no en To'Latino. To'Latino guarda solo el estado (aprobado, a revisar, decisión adversa…), nunca el número de Seguro Social, la fecha de nacimiento ni el reporte. Un resultado «a revisar» lo decide una persona del equipo, nunca una regla. Renovación anual con nuevo consentimiento.
+
+**Qué asumimos.** Que la espera entre el aviso previo y el final es de 7 días hábiles y que el servicio manda las cartas.
+
+**Qué cambiaría según la respuesta.** El texto del aviso y del consentimiento, la espera, qué resultados descalifican y la renovación.
+
+**Bloquea abrir: una parte (afecta a una función o categoría; esa parte espera su respuesta y el fundador decide si abre sin ella).**
+
+_Para nosotros: LAUNCH «Abogado y contador del bloque 9w»; «Papeles del independiente (§0 #5)»._
+
+#### A-55 · Autorización para trabajar e identidad fiscal (SSN e ITIN)
+
+**La pregunta.** ¿Qué puede y qué no puede preguntar To'Latino a un contratista sobre su autorización para trabajar? ¿Puede ser independiente quien tiene ITIN y no número de Seguro Social?
+
+**Qué hace hoy To'Latino.** Todavía no está construido: es el plan del bloque 9w (decisión AZ, 3 dic), que se construye primero en el entorno de pruebas con su interruptor apagado. El servicio de antecedentes y Stripe (para pagarle) piden un número fiscal; To'Latino no lo pide ni lo guarda. El plan asume que quien no lo tenga no puede ser independiente, pero sí repartidor fijo de un negocio (como hoy, sin papeles). En nuestra comunidad esto pesa: no se escribe un solo texto antes de su respuesta.
+
+**Qué asumimos.** Que To'Latino no pregunta por la autorización para trabajar y que basta con lo que piden Stripe y el servicio de antecedentes.
+
+**Qué cambiaría según la respuesta.** Quién puede ser independiente, qué se le pregunta y cómo se le dice.
+
+**Bloquea abrir: una parte (afecta a una función o categoría; esa parte espera su respuesta y el fundador decide si abre sin ella).**
+
+_Para nosotros: LAUNCH «Abogado y contador del bloque 9w»; «Repartidor independiente de To'Latino (§0 #1)»._
+
+#### A-56 · Propinas del repartidor fijo
+
+**La pregunta.** Si la propina con tarjeta de un pedido que lleva el repartidor fijo de un negocio se cobra a nombre del negocio y el negocio se la paga fuera de la app, ¿cumple con las reglas de propinas? ¿Qué debe decir la app?
+
+**Qué hace hoy To'Latino.** Todavía no está construido: es el plan del bloque 9w (decisión AZ, 3 dic), que se construye primero en el entorno de pruebas con su interruptor apagado. Hoy, en un pedido con repartidor fijo, el envío y la propina van al negocio, que le paga fuera de la app. La decisión AZ dice que la propina es 100 % del repartidor. El plan propone: si el fijo tiene su banco conectado, su propina le llega directo por To'Latino; si no, sigue yendo al negocio y los dos la ven marcada como suya. La del independiente siempre le llega entera, sin comisión ni cargo.
+
+**Qué asumimos.** Sin supuesto.
+
+**Qué cambiaría según la respuesta.** Si la propina del fijo puede seguir pasando por el negocio y qué se le muestra a cada uno.
+
+**Bloquea abrir: una parte (afecta a una función o categoría; esa parte espera su respuesta y el fundador decide si abre sin ella).**
+
+_Para nosotros: LAUNCH «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)»._
+
+#### A-57 · Envíos y Mandao: términos, prohibidos y responsabilidad
+
+**La pregunta.** Para los Envíos (un negocio manda o recoge algo) y Mandao (de persona a persona): ¿están bien los términos, la lista de prohibidos, el tope de responsabilidad igual al valor declarado y qué se hace con lo que no se pudo entregar? ¿Qué reglas aplican al alcohol (PLCB) y a las medicinas (Junta de Farmacia, HIPAA)? ¿Se suman tarjetas de regalo, joyas o documentos de identidad a los prohibidos?
+
+**Qué hace hoy To'Latino.** Todavía no está construido: es el plan del bloque 9w (decisión AZ, 3 dic), que se construye primero en el entorno de pruebas con su interruptor apagado. Quien pide marca «Acepto» la lista de prohibidos antes de pagar (dinero en efectivo, armas o municiones, drogas, medicinas controladas, alcohol o cigarrillos, animales, y más de 25 lb o que no quepa en un carro), con su versión guardada. El valor declarado tendría un tope (propuesta: $100, sin seguro, dicho antes de pagar). El repartidor puede negarse a recoger algo prohibido o abierto. Si ya se recogió y nadie recibe, espera 5 minutos y lo devuelve al origen; si tampoco hay nadie allí, pasa a Soporte. Las recetas de farmacia quedan fuera hasta su respuesta.
+
+**Qué asumimos.** Que el tope de responsabilidad es el valor declarado, hasta $100.
+
+**Qué cambiaría según la respuesta.** La lista de prohibidos, el tope, el texto que se acepta y qué pasa con lo no entregado; si farmacia entra.
+
+**Bloquea abrir: una parte (afecta a una función o categoría; esa parte espera su respuesta y el fundador decide si abre sin ella).**
+
+_Para nosotros: LAUNCH «Abogado y contador del bloque 9w»; «Envíos (§0 #2)»; «Mandao (§0 #3)»._
+
+#### A-58 · Llamadas con número oculto y números de personas sin cuenta
+
+**La pregunta.** Las llamadas entre el repartidor y la otra persona pasan por un número de To'Latino y no se graban: ¿hace falta algún aviso? En Mandao guardamos el teléfono de una persona que no tiene cuenta para mandarle el link por WhatsApp o SMS: ¿qué aviso de privacidad hace falta y qué exige la TCPA?
+
+**Qué hace hoy To'Latino.** Todavía no está construido: es el plan del bloque 9w (decisión AZ, 3 dic), que se construye primero en el entorno de pruebas con su interruptor apagado. «Llamar» solo funciona con el pedido activo (de «Aceptado» a «Entregado»); nadie ve el número del otro y la llamada no se graba; se guarda solo la duración y el costo (Telnyx Voice). El link le llega a la otra persona por WhatsApp o SMS una vez por pedido, y ella puede decir «no me escriban más» (STOP).
+
+**Qué asumimos.** Que sin grabación no hace falta aviso de la llamada y que el mensaje del link es transaccional.
+
+**Qué cambiaría según la respuesta.** Los avisos de la llamada y del link, y qué se guarda del teléfono de la otra persona y cuánto tiempo.
+
+**Bloquea abrir: una parte (afecta a una función o categoría; esa parte espera su respuesta y el fundador decide si abre sin ella).**
+
+_Para nosotros: LAUNCH «Abogado y contador del bloque 9w»; «Llamar con número oculto (§0 #4)»._
+
+#### A-59 · Cargos y transferencias separadas: ¿transmisor de dinero?
+
+**La pregunta.** Para Envíos, Mandao y los pedidos que lleva un independiente, To'Latino sería quien cobra (cargo a su nombre) y después transfiere su parte al negocio y la suya al repartidor. ¿Sigue To'Latino fuera de la figura de transmisor de dinero (money transmitter) de PA y federal?
+
+**Qué hace hoy To'Latino.** Todavía no está construido: es el plan del bloque 9w (decisión AZ, 3 dic), que se construye primero en el entorno de pruebas con su interruptor apagado. Hoy cada pedido se cobra con destino a la cuenta del negocio y To'Latino se queda su comisión (ver A-14). Con el plan, en esos casos el cargo es de To'Latino en Stripe y se transfiere a dos cuentas conectadas (el negocio y el repartidor); las devoluciones y disputas salen del saldo de To'Latino. Stripe guarda y mueve el dinero; To'Latino no tiene cuentas propias de clientes.
+
+**Qué asumimos.** Que, como Stripe procesa y mueve el dinero, To'Latino no es transmisor de dinero.
+
+**Qué cambiaría según la respuesta.** El tipo de cobro de esos casos y los términos que aceptan el negocio y el repartidor.
+
+**Bloquea abrir: una parte (afecta a una función o categoría; esa parte espera su respuesta y el fundador decide si abre sin ella).**
+
+_Para nosotros: LAUNCH «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)»._
+
+#### A-60 · Ubicación del repartidor conectado sin pedido
+
+**La pregunta.** Para ofrecer pedidos cercanos, guardamos la posición del repartidor conectado aunque no tenga pedido: un solo punto que se reemplaza, sin historial. ¿Qué debe decir el texto de privacidad y la declaración de datos de las tiendas de apps?
+
+**Qué hace hoy To'Latino.** Todavía no está construido: es el plan del bloque 9w (decisión AZ, 3 dic), que se construye primero en el entorno de pruebas con su interruptor apagado. Hoy la ubicación en vivo del repartidor solo se comparte durante una entrega. Con el plan, mientras está conectado se guarda su último punto (sin historial); al desconectarse se deja de guardar.
+
+**Qué asumimos.** Que un solo punto sin historial y con aviso claro basta.
+
+**Qué cambiaría según la respuesta.** El texto de privacidad, el aviso en la app y la declaración de datos de las tiendas.
+
+**Bloquea abrir: una parte (afecta a una función o categoría; esa parte espera su respuesta y el fundador decide si abre sin ella).**
+
+_Para nosotros: LAUNCH «Abogado y contador del bloque 9w»; «Si nadie lo toma (§0 #6)»._
+
 ## Lo que ya decidió el fundador y no se pregunta
 
 Lo siguiente ya está decidido; no hace falta que lo cuestione, salvo que su respuesta a alguna pregunta lo contradiga (entonces dígalo).
@@ -793,6 +922,7 @@ Lo siguiente ya está decidido; no hace falta que lo cuestione, salvo que su res
 - **Decisión R2.** Si alguien reclama un negocio que ya tiene dueño, el dueño actual ve el aviso en su panel y tiene 7 días para responder; después solo un administrador puede aprobar el cambio.
 - **Decisión O.** Se construye lo propio y se paga solo lo que no se puede replicar (por eso el traductor y la revisión de fotos corren en servidores propios y la analítica es propia).
 - **Decisión AJ.** Las fotos públicas se revisan solas, en cuatro capas; al fundador solo llegan las apelaciones. Las fotos privadas (mensajes, ayuda, entrega, reclamo) nunca salen de casa. Lo que se pregunta en A-11 es si es legal, no si se hace.
+- **Decisión AZ.** Antes de abrir entran el repartidor independiente de To'Latino (además del repartidor de cada negocio), los Envíos de los negocios, Mandao (de persona a persona) y la llamada con número oculto; lo que se pregunta en A-52 a A-60 es cómo se hace legalmente, no si se hace. No se usa una flota externa (Uber Direct).
 - **Decisión C2.** Los servidores de producción estarán en EE. UU. con el proveedor más barato el día que se encienda; el entorno de pruebas (solo datos de ejemplo) está en Alemania.
 - **Otras decisiones (sin letra: están en el plan y en la lista de pendientes).** Hogar: el fundador decidió no mostrar la ley HIC; el servidor topa el depósito (ver A-15). Iglesias: diezmo y donativo en línea no se construyen. Eventos: no hay venta en la puerta ni promotores que vendan cortesías. Salud y Profesionales: nada se cobra en la app.
 
@@ -853,6 +983,15 @@ Para nosotros: cuando lleguen las respuestas, cada línea de la lista de pendien
 | A-49 · Modelo de revisión de fotos (NudeNet y pesos entrenados con YOLOv8) | «5d · Licencia del modelo de fotos» |
 | A-50 · Las demás piezas de código abierto | (sin línea: pregunta nueva) |
 | A-51 · Citar titulares de medios y resumirlos con enlace | (sin línea: pregunta nueva) |
+| A-52 · Repartidor independiente: ¿contratista o empleado? | «Abogado y contador del bloque 9w»; «Repartidor independiente de To'Latino (§0 #1)» |
+| A-53 · Seguro del reparto | «Abogado y contador del bloque 9w»; «Papeles del independiente (§0 #5)» |
+| A-54 · Verificación de antecedentes (FCRA y ley de PA) | «Abogado y contador del bloque 9w»; «Papeles del independiente (§0 #5)» |
+| A-55 · Autorización para trabajar e identidad fiscal (SSN e ITIN) | «Abogado y contador del bloque 9w»; «Repartidor independiente de To'Latino (§0 #1)» |
+| A-56 · Propinas del repartidor fijo | «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)» |
+| A-57 · Envíos y Mandao: términos, prohibidos y responsabilidad | «Abogado y contador del bloque 9w»; «Envíos (§0 #2)»; «Mandao (§0 #3)» |
+| A-58 · Llamadas con número oculto y números de personas sin cuenta | «Abogado y contador del bloque 9w»; «Llamar con número oculto (§0 #4)» |
+| A-59 · Cargos y transferencias separadas: ¿transmisor de dinero? | «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)» |
+| A-60 · Ubicación del repartidor conectado sin pedido | «Abogado y contador del bloque 9w»; «Si nadie lo toma (§0 #6)» |
 
 
 ## English
@@ -893,7 +1032,8 @@ Blocks opening: "yes" = without your answer we do not open with that part turned
 | Text messages and WhatsApp | 2 (A-43 – A-44) | 2 |
 | Artificial intelligence | 3 (A-45 – A-47) | 1 |
 | Software licenses and intellectual property | 4 (A-48 – A-51) | 2 |
-| **Total** | **51** | **34** |
+| Independent drivers, Shipments and Mandao (decision AZ) | 9 (A-52 – A-60) | 0 |
+| **Total** | **60** | **34** |
 
 ### The questions
 
@@ -1635,6 +1775,134 @@ _For us: a new question in this document, with no LAUNCH line yet._
 
 _For us: a new question in this document (neighborhood hosts, news by RSS), with no LAUNCH line yet._
 
+#### Independent drivers, Shipments and Mandao (decision AZ)
+
+##### A-52 · Independent driver: contractor or employee?
+
+**The question.** With the product as designed, is To'Latino's independent delivery driver an independent contractor or an employee under Pennsylvania and federal law? What about PA unemployment insurance and workers' compensation?
+
+**What To'Latino does today.** Not built yet: it is the plan for block 9w (decision AZ, Dec 3), built first in the test environment with its switch off. Today only the business's own driver exists: the business invites them and pays them outside the app. Under the plan, the same person can also take deliveries from To'Latino as an independent: they freely accept or decline each offer, have no schedule or exclusivity, see the pay, miles and area before accepting, and declining carries no penalty. They are paid per delivery plus per mile (rates set in the Super Admin), plus 100% of the tip, every Monday or instantly with "Cash out now".
+
+**What we assume.** That under those conditions they are an independent contractor.
+
+**What would change depending on the answer.** The product conditions (what can and cannot be required), the terms the driver accepts, and whether To'Latino must register for PA unemployment or workers' compensation.
+
+**Blocks opening: one part (affects a feature or category; that part waits for your answer and the founder decides whether to open without it).**
+
+_For us: LAUNCH «Abogado y contador del bloque 9w»; «Repartidor independiente de To'Latino (§0 #1)»._
+
+##### A-53 · Delivery insurance
+
+**The question.** A personal auto policy usually excludes delivery. What coverage must To'Latino carry (non-owned auto liability, occupational accident) and what must it require from and tell the independent driver?
+
+**What To'Latino does today.** Not built yet: it is the plan for block 9w (decision AZ, Dec 3), built first in the test environment with its switch off. The plan asks the independent for a driver's license and car insurance, with their expiration dates; when one expires, they stop receiving offers automatically. To'Latino has no delivery insurance today. At opening, car or motorcycle only; by bicycle or on foot, only as a business's own driver, as today.
+
+**What we assume.** No assumption. The plan recommends getting a broker quote before opening and not turning independents on in production without your answer.
+
+**What would change depending on the answer.** Which insurance we buy before opening, what coverage we require from the driver and what text they see before starting.
+
+**Blocks opening: one part (affects a feature or category; that part waits for your answer and the founder decides whether to open without it).**
+
+_For us: LAUNCH «Abogado y contador del bloque 9w»; «Papeles del independiente (§0 #5)»._
+
+##### A-54 · Background checks (FCRA and PA law)
+
+**The question.** To check the independent driver's background, what must the standalone disclosure say, how is consent obtained, how does the adverse-action process work (pre-adverse notice, waiting period, final notice), which records may count and how many years back?
+
+**What To'Latino does today.** Not built yet: it is the plan for block 9w (decision AZ, Dec 3), built first in the test environment with its switch off. A specialized service would be used (Checkr is recommended). The person first sees a screen with only the disclosure, gives consent with date and version, and types their sensitive data on the service's page, not on To'Latino. To'Latino keeps only the status (clear, consider, adverse action…), never the Social Security number, date of birth or the report. A "consider" result is decided by a team member, never by a rule. Yearly renewal with new consent.
+
+**What we assume.** That the wait between the pre-adverse and the final notice is 7 business days and that the service sends the letters.
+
+**What would change depending on the answer.** The disclosure and consent text, the waiting period, which results disqualify and the renewal.
+
+**Blocks opening: one part (affects a feature or category; that part waits for your answer and the founder decides whether to open without it).**
+
+_For us: LAUNCH «Abogado y contador del bloque 9w»; «Papeles del independiente (§0 #5)»._
+
+##### A-55 · Work authorization and tax identity (SSN and ITIN)
+
+**The question.** What may and may not To'Latino ask a contractor about work authorization? Can someone with an ITIN and no Social Security number be an independent?
+
+**What To'Latino does today.** Not built yet: it is the plan for block 9w (decision AZ, Dec 3), built first in the test environment with its switch off. The background-check service and Stripe (to pay them) ask for a tax number; To'Latino neither asks for it nor stores it. The plan assumes that someone without one cannot be an independent, but can be a business's own driver (as today, with no paperwork). This matters in our community: no text is written before your answer.
+
+**What we assume.** That To'Latino does not ask about work authorization and that what Stripe and the background-check service ask is enough.
+
+**What would change depending on the answer.** Who can be an independent, what they are asked and how it is worded.
+
+**Blocks opening: one part (affects a feature or category; that part waits for your answer and the founder decides whether to open without it).**
+
+_For us: LAUNCH «Abogado y contador del bloque 9w»; «Repartidor independiente de To'Latino (§0 #1)»._
+
+##### A-56 · Tips for a business's own driver
+
+**The question.** If the card tip on an order delivered by a business's own driver is charged in the business's name and the business pays it to the driver outside the app, does that comply with tip rules? What must the app say?
+
+**What To'Latino does today.** Not built yet: it is the plan for block 9w (decision AZ, Dec 3), built first in the test environment with its switch off. Today, on an order with the business's own driver, the delivery fee and the tip go to the business, which pays the driver outside the app. Decision AZ says the tip is 100% the driver's. The plan proposes: if that driver has a bank connected, the tip reaches them directly through To'Latino; if not, it keeps going to the business and both see it marked as the driver's. The independent's tip always reaches them in full, with no commission or fee.
+
+**What we assume.** No assumption.
+
+**What would change depending on the answer.** Whether the business driver's tip may keep passing through the business and what each side is shown.
+
+**Blocks opening: one part (affects a feature or category; that part waits for your answer and the founder decides whether to open without it).**
+
+_For us: LAUNCH «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)»._
+
+##### A-57 · Shipments and Mandao: terms, prohibited items and liability
+
+**The question.** For Shipments (a business sends or picks up something) and Mandao (person to person): are the terms, the prohibited-items list, the liability cap equal to the declared value and what happens to undeliverable items correct? What rules apply to alcohol (PLCB) and medicines (Board of Pharmacy, HIPAA)? Should gift cards, jewelry or identity documents be added to the prohibited list?
+
+**What To'Latino does today.** Not built yet: it is the plan for block 9w (decision AZ, Dec 3), built first in the test environment with its switch off. The requester checks "I agree" to the prohibited list before paying (cash, weapons or ammunition, drugs, controlled medicines, alcohol or cigarettes, animals, and over 25 lb or not fitting in a car), with its version stored. The declared value would have a cap (proposal: $100, uninsured, stated before paying). The driver may refuse to pick up something prohibited or open. If it was picked up and nobody receives it, the driver waits 5 minutes and returns it to the origin; if nobody is there either, it goes to Support. Pharmacy prescriptions stay out until your answer.
+
+**What we assume.** That the liability cap is the declared value, up to $100.
+
+**What would change depending on the answer.** The prohibited list, the cap, the accepted text and what happens to undelivered items; whether pharmacy is included.
+
+**Blocks opening: one part (affects a feature or category; that part waits for your answer and the founder decides whether to open without it).**
+
+_For us: LAUNCH «Abogado y contador del bloque 9w»; «Envíos (§0 #2)»; «Mandao (§0 #3)»._
+
+##### A-58 · Masked calls and phone numbers of people without an account
+
+**The question.** Calls between the driver and the other person go through a To'Latino number and are not recorded: is any notice needed? In Mandao we store the phone number of a person who has no account to send them the link by WhatsApp or SMS: what privacy notice is needed and what does the TCPA require?
+
+**What To'Latino does today.** Not built yet: it is the plan for block 9w (decision AZ, Dec 3), built first in the test environment with its switch off. "Call" only works while the order is active (from "Accepted" to "Delivered"); nobody sees the other's number and the call is not recorded; only duration and cost are stored (Telnyx Voice). The link reaches the other person by WhatsApp or SMS once per order, and they can say "stop texting me" (STOP).
+
+**What we assume.** That with no recording no call notice is needed and that the link message is transactional.
+
+**What would change depending on the answer.** The call and link notices, and what is stored of the other person's phone and for how long.
+
+**Blocks opening: one part (affects a feature or category; that part waits for your answer and the founder decides whether to open without it).**
+
+_For us: LAUNCH «Abogado y contador del bloque 9w»; «Llamar con número oculto (§0 #4)»._
+
+##### A-59 · Separate charges and transfers: money transmitter?
+
+**The question.** For Shipments, Mandao and orders delivered by an independent, To'Latino would be the one charging (charge in its name) and would then transfer the business's share to the business and the driver's to the driver. Does To'Latino remain outside PA and federal money-transmitter rules?
+
+**What To'Latino does today.** Not built yet: it is the plan for block 9w (decision AZ, Dec 3), built first in the test environment with its switch off. Today each order is charged with the business's account as destination and To'Latino keeps its commission (see A-14). Under the plan, in those cases the charge belongs to To'Latino in Stripe and is transferred to two connected accounts (the business and the driver); refunds and disputes come out of To'Latino's balance. Stripe holds and moves the money; To'Latino holds no customer accounts of its own.
+
+**What we assume.** That, since Stripe processes and moves the money, To'Latino is not a money transmitter.
+
+**What would change depending on the answer.** The charge type for those cases and the terms the business and the driver accept.
+
+**Blocks opening: one part (affects a feature or category; that part waits for your answer and the founder decides whether to open without it).**
+
+_For us: LAUNCH «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)»._
+
+##### A-60 · Location of a signed-in driver without an order
+
+**The question.** To offer nearby orders, we store the position of a signed-in driver even without an order: a single point that is overwritten, with no history. What must the privacy text and the app-store data declaration say?
+
+**What To'Latino does today.** Not built yet: it is the plan for block 9w (decision AZ, Dec 3), built first in the test environment with its switch off. Today the driver's live location is shared only during a delivery. Under the plan, while they are signed in their last point is stored (no history); when they sign out it stops being stored.
+
+**What we assume.** That a single point with no history and a clear notice is enough.
+
+**What would change depending on the answer.** The privacy text, the in-app notice and the app-store data declaration.
+
+**Blocks opening: one part (affects a feature or category; that part waits for your answer and the founder decides whether to open without it).**
+
+_For us: LAUNCH «Abogado y contador del bloque 9w»; «Si nadie lo toma (§0 #6)»._
+
 ### What the founder has already decided and is not asked
 
 The following is already decided; you need not question it, unless your answer to a question contradicts it (then please say so).
@@ -1648,6 +1916,7 @@ The following is already decided; you need not question it, unless your answer t
 - **Decision R2.** If someone claims a business that already has an owner, the current owner sees the notice in their panel and has 7 days to respond; after that only an administrator can approve the change.
 - **Decision O.** We build our own and pay only for what cannot be replicated (hence the translator and photo review run on our own servers and analytics are our own).
 - **Decision AJ.** Public photos are reviewed automatically in four layers; only appeals reach the founder. Private photos (messages, help, delivery, claims) never leave our servers. What A-11 asks is whether it is lawful, not whether to do it.
+- **Decision AZ.** Before opening, To'Latino's independent delivery driver (in addition to each business's own driver), businesses' Shipments, Mandao (person to person) and masked calling are added; A-52 to A-60 ask how to do it lawfully, not whether to do it. No external fleet (Uber Direct) is used.
 - **Decision C2.** Production servers will be in the U.S. with the cheapest provider on the day they are turned on; the test environment (sample data only) is in Germany.
 - **Other decisions (no letter: they are in the plan and the checklist).** Home: the founder decided not to display the HIC law; the server caps the deposit (see A-15). Churches: online tithes and donations are not built. Events: no door sales and no promoters selling comps. Health and Professionals: nothing is charged in the app.
 
@@ -1708,3 +1977,12 @@ For us: when the answers arrive, each line of our pending list (LAUNCH) is close
 | A-49 · Photo-review model (NudeNet and weights trained with YOLOv8) | «5d · Licencia del modelo de fotos» |
 | A-50 · The other open-source components | (no line: new question) |
 | A-51 · Quoting outlets' headlines and summarizing them with a link | (no line: new question) |
+| A-52 · Independent driver: contractor or employee? | «Abogado y contador del bloque 9w»; «Repartidor independiente de To'Latino (§0 #1)» |
+| A-53 · Delivery insurance | «Abogado y contador del bloque 9w»; «Papeles del independiente (§0 #5)» |
+| A-54 · Background checks (FCRA and PA law) | «Abogado y contador del bloque 9w»; «Papeles del independiente (§0 #5)» |
+| A-55 · Work authorization and tax identity (SSN and ITIN) | «Abogado y contador del bloque 9w»; «Repartidor independiente de To'Latino (§0 #1)» |
+| A-56 · Tips for a business's own driver | «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)» |
+| A-57 · Shipments and Mandao: terms, prohibited items and liability | «Abogado y contador del bloque 9w»; «Envíos (§0 #2)»; «Mandao (§0 #3)» |
+| A-58 · Masked calls and phone numbers of people without an account | «Abogado y contador del bloque 9w»; «Llamar con número oculto (§0 #4)» |
+| A-59 · Separate charges and transfers: money transmitter? | «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)» |
+| A-60 · Location of a signed-in driver without an order | «Abogado y contador del bloque 9w»; «Si nadie lo toma (§0 #6)» |

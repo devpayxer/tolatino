@@ -1,3 +1,4 @@
 {
-  "_": "9o · Cada sobre sellado de este entorno: para qué máquina y para qué llave pública se cifró (huella), cuándo y de dónde salió el secreto. Lo escribe scripts/produccion/sellar.sh; el guardián selladoSoloSuServidor lo compara con llaves.json. Nunca un valor."
+  "_": "9o · Cada sobre sellado de este entorno: para qué máquina y para qué llave pública se cifró (huella), cuándo y de dónde salió el secreto. Lo escribe scripts/produccion/sellar.sh; el guardián selladoSoloSuServidor lo compara con llaves.json. Nunca un valor.",
+  "sandbox/ORIGEN_CERT": {"para": "e6291cdb766cd32c42a7379d9959ae59", "sellado": "2026-12-03", "origen": "Cloudflare Origin CA, firmado con el CSR del servidor"}
 }

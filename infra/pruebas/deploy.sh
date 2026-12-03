@@ -290,20 +290,77 @@ tramo nginx
 #    configuración nueva solo se queda si «nginx -t» la acepta; si no, vuelve la ÚLTIMA BUENA («.buena»: se guarda solo después de un «nginx -t» que
 #    pasa; antes se copiaba «.anterior» sin saber si servía, y un despliegue cortado a mitad dejaba la rota como «anterior»). Nada de esto corta el
 #    despliegue: un fallo es un aviso (/estado/avisos.txt) y la app se cambia igual. Una recarga que falla se intenta como reinicio (nginx parado).
+# 4-https) 3 dic · Paquete 8-0: el origen cifrado para Cloudflare «Full (strict)» (guardián origenHttps). (a) La IP real del vecino: solo desde los rangos
+#    de Cloudflare del repo (infra/comun/cloudflare-rangos.txt; sin red). (b) La llave del origen nace AQUÍ una vez (umask 077, 600, nunca sale ni se
+#    publica) y la solicitud (CSR, pública) queda en /estado/csr.txt; Claude la firma con Cloudflare Origin CA y el certificado (público) vuelve
+#    sellado (ORIGEN_CERT, base64; scripts/produccion/cloudflare.sh origen). (c) El 443 se enciende solo con un certificado vigente que es de ESTA llave;
+#    uno que no casa o vencido no se instala (sigue el de antes, si había) y se avisa. Sin certificado, tolatino-ssl.conf queda vacío: solo el 80.
+ORIGEN_LLAVE=/etc/tolatino/origen.key; ORIGEN_CERT_PEM=/etc/tolatino/origen.crt; ORIGEN_DOMINIO=pruebas.tolatino.com
+ORIGEN_NGINX=/etc/nginx; ORIGEN_ESTADO=/var/www/estado
+origen_https() {
+  local b64 nuevo pub_llave n="$ORIGEN_NGINX" e="$ORIGEN_ESTADO"
+  mkdir -p "$n" "$e" "${ORIGEN_LLAVE%/*}" || return 1
+  { grep -E '^[0-9a-f:.]+/[0-9]+$' "$REPO/infra/comun/cloudflare-rangos.txt" | sed 's/^/set_real_ip_from /; s/$/;/' && echo "real_ip_header CF-Connecting-IP;"; } \
+    > "$n/tolatino-cloudflare.conf.nuevo" && mv -f "$n/tolatino-cloudflare.conf.nuevo" "$n/tolatino-cloudflare.conf" || return 1
+  if [ ! -s "$ORIGEN_LLAVE" ]; then
+    ( umask 077; openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$ORIGEN_LLAVE.nueva" 2>/dev/null && mv -f "$ORIGEN_LLAVE.nueva" "$ORIGEN_LLAVE" ) || return 1
+    rm -f "$e/csr.txt"
+    log "https: llave del origen creada (no sale del servidor)"
+  fi
+  chmod 600 "$ORIGEN_LLAVE"
+  [ -s "$e/csr.txt" ] || openssl req -new -key "$ORIGEN_LLAVE" -subj "/CN=$ORIGEN_DOMINIO" -out "$e/csr.txt" 2>/dev/null || return 1
+  chmod 644 "$e/csr.txt"
+  pub_llave=$(openssl pkey -in "$ORIGEN_LLAVE" -pubout 2>/dev/null | sha256sum)
+  b64=$(grep -m1 '^ORIGEN_CERT=' "$ENV_FILE" | cut -d= -f2- | sed -e "s/^'//" -e "s/'$//" || true)
+  if [ -n "$b64" ]; then
+    nuevo=$(mktemp)
+    if printf '%s' "$b64" | base64 -d > "$nuevo" 2>/dev/null && openssl x509 -in "$nuevo" -noout -checkend 86400 >/dev/null 2>&1 \
+       && [ "$(openssl x509 -in "$nuevo" -noout -pubkey 2>/dev/null | sha256sum)" = "$pub_llave" ]; then
+      cmp -s "$nuevo" "$ORIGEN_CERT_PEM" || { install -m 0644 "$nuevo" "$ORIGEN_CERT_PEM" && log "https: certificado de origen instalado (vence $(openssl x509 -in "$nuevo" -noout -enddate | cut -d= -f2))"; }
+    else
+      aviso "https: ORIGEN_CERT no es un certificado vigente de la llave de este servidor (no se instala; firmar de nuevo la solicitud de /estado/csr.txt)"
+    fi
+    rm -f "$nuevo"
+  fi
+  if [ -s "$ORIGEN_CERT_PEM" ] && [ "$(openssl x509 -in "$ORIGEN_CERT_PEM" -noout -pubkey 2>/dev/null | sha256sum)" = "$pub_llave" ]; then
+    printf 'listen 443 ssl http2;\nlisten [::]:443 ssl http2;\nssl_certificate %s;\nssl_certificate_key %s;\nssl_protocols TLSv1.2 TLSv1.3;\nssl_session_cache shared:TLSORIGEN:10m;\n' \
+      "$ORIGEN_CERT_PEM" "$ORIGEN_LLAVE" > "$n/tolatino-ssl.conf"
+    echo "https: el origen sirve 443 con el certificado de Cloudflare Origin CA (vence $(openssl x509 -in "$ORIGEN_CERT_PEM" -noout -enddate | cut -d= -f2))" > "$e/https.txt"
+  else
+    : > "$n/tolatino-ssl.conf"
+    echo "https: sin certificado de origen todavía; solo el 80. La solicitud está en /estado/csr.txt" > "$e/https.txt"
+  fi
+}
 nginx_recargar() { systemctl reload nginx || systemctl restart nginx || aviso "nginx: no se pudo recargar ni reiniciar (systemctl)"; }
 install -d -m 0755 /var/www/mantenimiento
 install -m 0644 "$REPO/infra/comun/mantenimiento/index.html" /var/www/mantenimiento/index.html || aviso "nginx: no se pudo instalar la página de mantenimiento"
+origen_https || aviso "https: no se pudo preparar el origen cifrado (sigue solo el 80)"
+touch "$ORIGEN_NGINX/tolatino-ssl.conf" "$ORIGEN_NGINX/tolatino-cloudflare.conf" || true
 NGINX_SITIO=/etc/nginx/sites-available/tolatino-pruebas
 { install -m 0644 "$REPO/infra/pruebas/nginx-pruebas.conf" "$NGINX_SITIO" && ln -sf "$NGINX_SITIO" /etc/nginx/sites-enabled/tolatino-pruebas \
   && rm -f /etc/nginx/sites-enabled/estado /etc/nginx/sites-enabled/default; } || aviso "nginx: no se pudo instalar la configuración del commit $COMMIT"
+# 3 dic · El 443 (tolatino-ssl.conf) NO va en la copia buena: la .buena lo incluye. Si con él nginx no pasa «nginx -t» (un certificado o una llave que
+# nginx no acepta), se apaga el 443 (archivo vacío, solo el 80) y se prueba otra vez: así un reinicio nunca deja el sandbox sin el 80. Si tampoco era el
+# 443 (el sitio del commit está roto), el 443 vuelve como estaba y sigue el camino de siempre (la última buena); si la buena tampoco pasa, se apaga el
+# 443 como último intento. Prueba: origen-https.test.sh.
+TLS_CONF="$ORIGEN_NGINX/tolatino-ssl.conf"
+apagar_443() { [ -s "$TLS_CONF" ] && cp -p "$TLS_CONF" "$TLS_CONF.apagado" && : > "$TLS_CONF" && nginx -t; }
 if nginx -t; then
   cp -p "$NGINX_SITIO" "$NGINX_SITIO.buena" || aviso "nginx: no se pudo guardar la copia buena"
   nginx_recargar
+elif apagar_443; then
+  aviso "https: con el certificado de origen nginx no pasa «nginx -t»: 443 apagado (solo el 80) hasta un certificado que sirva (ver $TLS_CONF.apagado)"
+  cp -p "$NGINX_SITIO" "$NGINX_SITIO.buena" || aviso "nginx: no se pudo guardar la copia buena"
+  nginx_recargar
 else
+  [ -s "$TLS_CONF.apagado" ] && [ ! -s "$TLS_CONF" ] && cp -p "$TLS_CONF.apagado" "$TLS_CONF"
+  rm -f "$TLS_CONF.apagado"
   aviso "nginx: la configuración del commit $COMMIT no pasa «nginx -t»; se vuelve a la última buena"
   if [ -f "$NGINX_SITIO.buena" ]; then
     cp -p "$NGINX_SITIO.buena" "$NGINX_SITIO" || true
-    if nginx -t; then nginx_recargar; else aviso "nginx: tampoco pasa la última buena (nginx sigue con la que tiene en memoria; NO reiniciar el servidor)"; fi
+    if nginx -t; then nginx_recargar
+    elif apagar_443; then aviso "https: la última buena solo pasa sin el 443: 443 apagado (solo el 80)"; nginx_recargar
+    else aviso "nginx: tampoco pasa la última buena (nginx sigue con la que tiene en memoria; NO reiniciar el servidor)"; fi
   else
     aviso "nginx: no hay copia buena a la que volver (nginx sigue con la que tiene en memoria; NO reiniciar el servidor)"
   fi
