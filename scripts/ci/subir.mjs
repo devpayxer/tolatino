@@ -1227,7 +1227,7 @@ export function planDeEmpuje({ clases: cl, rama, remotaRama, head, propia = true
   // 3 dic · Desde un encargo (rama local que no es la remota) la rama remota de trabajo no se toca; y nunca si empujarla pediría forzar.
   if (remotaRama !== head) {
     if (propia && remotaEsAncestro) pasos.push({ tipo: "push", args: ["push", "origin", `HEAD:refs/heads/${rama}`] });
-    else pasos.push({ tipo: "nota", linea: `NO SE TOCA: la rama remota de trabajo ${rama} (${!propia ? "la subida sale de un encargo: va directa a main y pruebas" : "su punta no es ancestro de HEAD (sus instantáneas y vueltas): únela con git merge origin/" + rama + ", no cambia el árbol"})` });
+    else pasos.push({ tipo: "nota", linea: `NO SE TOCA: la rama remota de trabajo ${rama} (${!propia ? "la subida sale de un encargo: va directa a main y pruebas" : "su punta no es ancestro de HEAD: trae instantáneas y vueltas de los encargos; no hace falta unirla (las corridas van sobre una instantánea y la evidencia se busca por árbol)"})` });
   }
   if (cl.includes("despliegue")) {
     pasos.push({ tipo: "push", args: ["push", "origin", "HEAD:main"] });
@@ -1963,11 +1963,15 @@ export function elegirRamaRemota({ local = "", env = {}, remotas = [], principal
   if (RAMA_PROHIBIDA(remota) || !NOMBRE_RAMA.test(remota)) return no(`la rama remota de trabajo no puede ser «${remota}»`);
   return { ok: true, remota, local, propia: remota === local, por };
 }
-function ramaDeTrabajo() {
+/** sinRed (--plan, que no usa la red): las ramas de origin del último fetch (refs/remotes/origin) en vez de git ls-remote. */
+function ramaDeTrabajo({ sinRed = false } = {}) {
   const local = git("branch", "--show-current").trim();
   let remotas = [];
-  try { remotas = git("ls-remote", "--heads", "origin").split("\n").map((l) => l.split(/\s+/)[1] ?? "").filter((r) => r.startsWith("refs/heads/")).map((r) => r.slice("refs/heads/".length)); }
-  catch (e) { throw new SinGithub(`git ls-remote falló: ${motivoDe(e)}`); }
+  if (sinRed) remotas = git("for-each-ref", "--format=%(refname)", "refs/remotes/origin/").split("\n").map((r) => r.trim().slice("refs/remotes/origin/".length)).filter((r) => r && r !== "HEAD");
+  else {
+    try { remotas = git("ls-remote", "--heads", "origin").split("\n").map((l) => l.split(/\s+/)[1] ?? "").filter((r) => r.startsWith("refs/heads/")).map((r) => r.slice("refs/heads/".length)); }
+    catch (e) { throw new SinGithub(`git ls-remote falló: ${motivoDe(e)}`); }
+  }
   let principal = "";
   try { principal = /^branch refs\/heads\/(.+)$/m.exec(git("worktree", "list", "--porcelain").split(/\n\n/)[0] ?? "")?.[1] ?? ""; } catch { /* sin la lista: sin principal */ }
   const r = elegirRamaRemota({ local, env: process.env, remotas, principal });
@@ -2049,7 +2053,7 @@ export async function conInstantanea({ io, rama, head, arbolHead, local = "", la
         e = await io.empujar(v, rama);
         if (e === true) io.decir(`CORRIÓ: vuelta ${v.slice(0, 12)}: ${rama} vuelve al árbol que tenía (${ab.slice(0, 12)})`);
       } catch (err) { e = motivoDe(err); }
-      if (e !== true) io.decir(`FALTA: NO PUDE DEVOLVER ${rama} (${e}): se queda con el árbol de la instantánea ${c.slice(0, 12)} hasta la próxima subida, que la devuelve sola; mientras tanto nadie la una (git merge origin/${rama})`);
+      if (e !== true) io.decir(`FALTA: NO PUDE DEVOLVER ${rama} (${e}): se queda con el árbol de la instantánea ${c.slice(0, 12)}; si sigue en la punta, la próxima subida la devuelve sola; mientras tanto nadie la una (git merge origin/${rama})`);
     }
   } finally { suelta(); }
 }
@@ -3695,7 +3699,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
     if (flag("--casos")) codigo = (await casos()) ? 0 : 1;
     else if (flag("--plan")) {
       const base = opt("--base") ?? "origin/main", cabeza = opt("--cabeza") ?? "HEAD";
-      let rama = "<rama>"; try { rama = ramaDeTrabajo().remota; } catch { /* en main o sin rama remota: la orden lleva <rama> */ }
+      let rama = "<rama>"; try { rama = ramaDeTrabajo({ sinRed: true }).remota; } catch { /* en main o sin rama remota: la orden lleva <rama> */ }
       const p = await planear({ base, cabeza, mas, sinViaRapida: flag("--sin-via-rapida") });
       imprimirPlan({ base, rama, p });
       codigo = p.d.errores.length ? 1 : 0;

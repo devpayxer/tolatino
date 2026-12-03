@@ -22524,6 +22524,8 @@ const guardianes = {
         || ["main", "pruebas", "produccion", "archivo/v1-produccion", ""].some((r) => e({ sha: H40, rama: r }) !== null) || e({ sha: "HEAD", rama: "claude/x" }) !== null || e({ sha: `+${H40}`, rama: "claude/x" }) !== null))
         falla(G, S, 0, "empujeDeInstantanea: solo un commit (sha de 40) a la rama remota de trabajo, sin forzar; nunca a main, pruebas ni producción");
     }
+    // 3 dic (revisión del punto 3) · --plan no usa la red: la rama remota de trabajo sale de refs/remotes/origin (el último fetch), no de git ls-remote.
+    if (!/rama = ramaDeTrabajo\(\{ sinRed: true \}\)\.remota;/.test(s) || !/if \(sinRed\) remotas = git\("for-each-ref"/.test(s)) falla(G, S, 0, "--plan no usa la red: la rama remota de trabajo sale de refs/remotes/origin (ramaDeTrabajo({ sinRed: true })), no de git ls-remote");
     for (const l of s.split("\n").filter((x) => /["'`]push["'`]|git push/.test(x)))
       if (/--force|--mirror|--delete|--prune|["'`](-f|-d|\+[^"'`]*)["'`]|\bforce\s*:/.test(l)) falla(G, S, 0, `nunca fuerza ni borra ramas: un push con --force, -f, «+», --mirror o --delete (${l.trim().slice(0, 120)})`);
     for (const m of s.matchAll(/HEAD:([^"'`\s,)\]]+)/g)) if (!["main", "pruebas", "refs/heads/${rama}"].includes(m[1])) falla(G, S, 0, `empuja a «HEAD:${m[1]}»: solo main, pruebas y la rama de trabajo`);

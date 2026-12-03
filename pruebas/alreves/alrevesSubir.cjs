@@ -172,6 +172,9 @@ const casos = [
   [S, '    return SHA40.test(t ?? "") && t === i.arbol && arbolDe(i.origen) === t ? i.origen : sha;', '    return i.origen;', 'los casos de subir.mjs no pasan'],
   [S, '  if (sueltas?.length) out.push(', '  if (false) out.push(', 'los casos de subir.mjs no pasan'],
   [S, '    if (propia && remotaEsAncestro) pasos.push(', '    if (true) pasos.push(', 'los casos de subir.mjs no pasan'],
+  // 3 dic (revisión del punto 3) · --plan sin red: ni git ls-remote en su camino.
+  [S, 'rama = ramaDeTrabajo({ sinRed: true }).remota;', 'rama = ramaDeTrabajo().remota;', '--plan no usa la red'],
+  [S, '  if (sinRed) remotas = git("for-each-ref"', '  if (false) remotas = git("for-each-ref"', '--plan no usa la red'],
   // 24 nov (revisión de bfa43c3) · Lo que el guardián no veía: cada defecto, cazado con su mensaje.
   [S, '    if (!hallada && !cadena) for (const m of motivosCadena.slice(0, 4)) io.decir(`  cadena ${m}`);\n', '', '--subir enseña aparte los motivos de la cadena'],
   [S, '    if (!a.rojas.length) return no("R1 no tiene ninguna prueba roja con nombre");', '', 'cadena: R1 roja solo por la tubería'],
