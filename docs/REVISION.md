@@ -27,6 +27,13 @@ El código está construido y probado contra simuladores. Lo que falta para abri
    correos que digas, y la IP del servidor deja de responder (solo acepta lo que llega por Cloudflare). Quedan abiertas solo las rutas de los avisos
    de Stripe, SMS y WhatsApp, que verifican su propia firma. **La alternativa:** dejarlo abierto como hoy (sin datos reales ni dinero, y sin salir en
    Google). **Qué mirar:** al llegar el 8-0, abre `pruebas.tolatino.com` en el teléfono: debe pedirte el correo; con otro correo, no entra.
+0b. **Bloque 9w (repartidor independiente, Envíos y Mandao), 3 dic.** Tus respuestas están en DECISIONES AZ y BA. Estas cuatro las tomé con la
+   recomendación del plan (`docs/diseno/plan/repartidor-envios-mandao.md`, «Dudas»), reversibles: (a) la verificación de antecedentes la paga
+   To'Latino al final del alta; en la apertura solo carro o moto; sin número fiscal se puede ser fijo pero no independiente; (b) Apple Pay sigue
+   para después de abrir (DA-22): se abre con tarjeta guardada; (c) valor declarado hasta $100, sin seguro de la mercancía, y sin recetas de
+   farmacia hasta que responda el abogado; (d) se busca repartidor 15 min y, si nadie lo toma, se devuelve el dinero; si ya se recogió y nadie
+   recibe, 5 min de espera y vuelve al origen, con la vuelta pagada al repartidor por quien pidió. **Qué falta de ti:** el diseño del panel del
+   negocio para Envíos (crear y seguir un envío, términos del fijo, «si no hay repartidor») y el alta del repartidor independiente.
 1. **Alergias en el menú del cliente.** El panel las guarda por plato (picante, vegetariano, sin gluten…); el prototipo
    del cliente no las muestra. ¿Salen en la hoja del plato, como etiquetas, o no salen?
 2. **Pantalla para aceptar una invitación al equipo** (`/e/{código}`): no existe en el diseño.
