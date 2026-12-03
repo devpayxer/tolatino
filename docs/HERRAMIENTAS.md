@@ -106,6 +106,21 @@ SMS · WhatsApp API · envío de correo (SES) · Stripe · tiendas Apple ($99/a�
   ya no se corta a 200 caracteres. (4) Una migración que añade una columna `reason`/`*_reason`/`note`/`*_note`/`notes`/`motivo`/`*_motivo`/`nota`/`*_nota`/`notas`
   arrastra `nota9u2` y `alreves9u2` a la parte local; el guardián `columnaDeNotaClasificada` exige que toda columna así de una tabla que sale en «Descargar
   mis datos» esté en «notas» del mapa de datos (las de tablas que nunca salen no se clasifican, como en `nota9u2`).
+  **Tres arreglos más (3 dic, tarde):** (5) El motivo de una excepción o de una roja ya no se corta en el registro de `subir.mjs`: `motivoDe(e)` da el
+  `stderr` (o el mensaje) ENTERO, en una línea con « ⏎ » entre sus líneas (antes: la primera línea y 100–200 caracteres, y el «Command failed: …» tapaba lo que decía
+  por qué); solo un volcado de más de 4000 caracteres se corta y el texto completo queda en `<tmp>/tolatino-subir-motivo-<hora>.log`, con la ruta en la misma línea. Lo
+  usan todos los `catch` de la herramienta (incluido el de la entrada, que cortaba a 300) y el `FALTA` de un paso local ya no corta su última línea. (6) `--repaso` y la
+  cadena de `--subir`: una corrida del CI de la rama CANCELADA cuyo commit no es el de HEAD (hay diferencia real, no solo documentos) ya no obliga a la dirigida entera
+  porque una parte suya se canceló antes de arrancar y no trae la línea `RESULTADOS` (no corrió ninguna prueba); las partes que sí la traen siguen sumando sus rojas e
+  inestables, y una parte que terminó sin ella (verde o roja), una roja no cancelada, o una cancelada con la cabeza de HEAD (o sin poder saber la diferencia) siguen
+  rehusándose como antes. (7) Guardián nuevo `unicaVivaSinApartar` (al revés: `alrevesUnicaViva`): de las migraciones salen los índices únicos PARCIALES vigentes
+  (`create unique index … where`, menos los que quita un `drop index`) cuya clave no nombra una fila concreta (nada que acabe en `id`, `hash`, `token`, `code`, `phone`, `pi`, `vin`, `key`,
+  `device`, `from` u `of`: `store_secrets_una_viva` por `kind`, `help_edits`, `server_keys`, `compa_channel_numbers`, `com_host_sources`, `media_orphan_passes`); un archivo
+  de `pruebas/e2e` que inserta en una de esas tablas tiene que apartar o devolver la fila viva en el mismo archivo (`update <tabla> set`, `delete from`, `truncate`), o
+  insertar con clave al azar en el SQL del insert (`gen_random_uuid`, `randomUUID`, una interpolación con random/uuid/Date.now/nonce/uniq), o insertar solo si no hay otra
+  (`where not exists`, `on conflict`); lo demás va en `EXCEPCIONES` con su motivo (hoy una: `datos9d`, una pasada ya cerrada) y una excepción que ya no hace falta también
+  falla. La clase: dos pruebas de la misma parte con la misma llave viva chocan con 23505 (`barr9t9b`, 3 dic). Los puntos 1 (teléfonos 570-555 > 90 %) y 4 (columnas de
+  nota arrastran `nota9u2` y `alreves9u2`; `columnaDeNotaClasificada` + `archivoPorColumna` cazan `follows.ended_reason` antes del CI, comprobado quitándola del mapa) ya estaban en (3) y (4).
   **Lo que no cabe en el tope local queda solo para el CI (29 nov):** en `--dirigida`, `--repaso` y `--local`, una prueba cuya duración estimada no cabe en lo
   que queda del tope (25 pruebas y 10 min, ×1,5) no se arranca aquí: se dice en una línea, `SOLO EN EL CI (no cabe en el tope local: ~N s): <prueba>`, y
   su corrida del CI sigue (nunca se cancela por eso). La estimación usa lo medido AQUÍ la última vez (`$PRUEBAS_SALIDA/duraciones-locales.json`, fuera

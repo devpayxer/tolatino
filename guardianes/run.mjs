@@ -8571,6 +8571,56 @@ const guardianes = {
       });
     }
   },
+  /* 3 dic · unicaVivaSinApartar: la clase de barr9t9b (3 dic, parte 1/8 del CI, 23505). Una tabla con un índice ÚNICO PARCIAL de clave fija
+     (store_secrets_una_viva: una llave viva por «kind») deja entrar UNA fila viva; dos pruebas de la misma parte que insertan la suya sin
+     apartar la que dejó la otra chocan (push8c y app8a dejaban su llave, llavesVencen de barr9t9b chocaba). Pasó con la mejor intención: la clave
+     era un texto fijo. Aquí: de las migraciones salen los índices únicos parciales vigentes (create unique index … where …; un drop index los
+     quita); «de clave fija» es el que ninguna columna de su clave nombra una fila concreta (nada que acabe en id, hash, token, code, phone, pi,
+     vin, key o device: una clave así es distinta en cada prueba). Cada archivo de pruebas/e2e que inserta en una de esas tablas tiene que
+     (a) apartar o devolver la fila viva en el mismo archivo (update <tabla> set… , delete from <tabla> o truncate), o (b) insertar con clave al
+     azar (en el SQL del insert: gen_random_uuid, randomUUID o una interpolación con random, uuid, Date.now, nonce o uniq), o (c) insertar solo si no hay otra (where not exists / on conflict).
+     Lo demás va en EXCEPCIONES con su motivo; una excepción cuyo archivo ya no inserta en esa tabla también falla (no se acumulan). Al revés:
+     alrevesUnicaViva. */
+  unicaVivaSinApartar() {
+    const G = "unicaVivaSinApartar", D = "packages/db/migrations", E = "pruebas/e2e";
+    // [archivo, tabla, motivo]
+    const EXCEPCIONES = [
+      ["pruebas/e2e/datos9d.cjs", "media_orphan_passes", "inserta una pasada YA cerrada (finished_at = now()): el índice solo cuenta las abiertas (where finished_at is null), así que no puede chocar con la abierta de otra prueba"],
+    ];
+    const FRESCA = /(^|_)(id|ids|hash|token|code|phone|pi|vin|key|device|from|of)$/;
+    const indices = new Map();
+    for (const f of readdirSync(D).filter((x) => x.endsWith(".sql")).sort()) {
+      const t = sqlParaLeer(readFileSync(`${D}/${f}`, "utf8")).t.toLowerCase();
+      for (const m of t.matchAll(/create\s+unique\s+index\s+(?:concurrently\s+)?(?:if\s+not\s+exists\s+)?"?(\w+)"?\s+on\s+(?:only\s+)?(?:public\.)?"?(\w+)"?\s*(?:using\s+\w+\s*)?\(([^;]*?)\)\s*where\b/g)) indices.set(m[1], { tabla: m[2], clave: m[3] });
+      for (const m of t.matchAll(/drop\s+index\s+(?:concurrently\s+)?(?:if\s+exists\s+)?(?:public\.)?"?(\w+)"?/g)) indices.delete(m[1]);
+    }
+    if (indices.size < 50) return falla(G, D, 0, `solo encontré ${indices.size} índices únicos parciales en las migraciones: el lector del guardián ya no los ve`);
+    const fijas = new Map();
+    for (const [nombre, { tabla, clave }] of indices) {
+      const ids = clave.match(/[a-z_][a-z0-9_]*/g) ?? [];
+      if (ids.some((x) => FRESCA.test(x))) continue;
+      (fijas.get(tabla) ?? fijas.set(tabla, []).get(tabla)).push(nombre);
+    }
+    if (!fijas.has("store_secrets")) return falla(G, D, 0, "store_secrets_una_viva ya no es un índice único parcial de clave fija: el guardián dejó de ver su propio caso");
+    const usadas = new Set();
+    for (const f of readdirSync(E).filter((x) => /\.(cjs|mjs)$/.test(x))) {
+      const ruta = `${E}/${f}`, txt = sinComent(ruta);
+      for (const [tabla, nombres] of fijas) {
+        const ins = new RegExp(`insert\\s+into\\s+(?:public\\.)?${tabla}\\b`, "gi"), tomas = [...txt.matchAll(ins)];
+        if (!tomas.length) continue;
+        const ex = EXCEPCIONES.findIndex(([a, t]) => a === ruta && t === tabla);
+        if (ex >= 0) { usadas.add(ex); continue; }
+        if (new RegExp(`(?:update\\s+(?:public\\.)?${tabla}\\s+set|delete\\s+from\\s+(?:public\\.)?${tabla}\\b|truncate\\s+(?:table\\s+)?(?:public\\.)?${tabla}\\b)`, "i").test(txt)) continue;
+        for (const m of tomas) {
+          // Solo el SQL de ese insert (hasta el cierre de su plantilla `…`): un random() de otra columna (version, blob) no hace al-azar la CLAVE.
+          const trozo = txt.slice(m.index, m.index + 1500).split("`")[0];
+          if (/gen_random_uuid|randomUUID|\$\{[^}]*(?:random|uuid|Date\.now|nonce|uniq)[^}]*\}|\bwhere\s+not\s+exists\b|\bon\s+conflict\b/i.test(trozo)) continue;
+          falla(G, ruta, txt.slice(0, m.index).split("\n").length, `inserta en ${tabla} (índice único parcial ${nombres.join(", ")}: una fila viva) sin apartar ni devolver la fila viva de otra prueba y sin clave al azar: choca con otras pruebas de su parte (23505, barr9t9b 3 dic). Aparta la viva (update ${tabla} set … / delete from) y devuélvela al final, o usa una clave al azar, o insertar solo si no hay otra (where not exists)`);
+        }
+      }
+    }
+    EXCEPCIONES.forEach(([a, t], i) => { if (!usadas.has(i)) falla(G, a, 0, `la excepción de ${t} ya no hace falta (el archivo no inserta en esa tabla): quítala de EXCEPCIONES`); });
+  },
   /* 29 nov · sinTextoEnLlave: la clase de la fusión de cuentas (decidirRepUsr y el borrado de decidirCambio leían `users where id::text = $1`). Convertir la
      COLUMNA a texto para compararla con un parámetro tapa el índice de la llave primaria: Postgres recorre la tabla entera (a 1M de cuentas, cientos de
      ms por consulta y un candado más largo). Lo correcto es convertir el PARÁMETRO: `id = $1::uuid` / `id = $1::bigint`, con el texto validado antes

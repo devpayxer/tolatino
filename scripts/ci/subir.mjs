@@ -147,6 +147,19 @@ const esE2eDelRepo = (n) => existsSync(join(RAIZ, "pruebas", "e2e", `${n}.cjs`))
 export const SONDEO_MS = 25_000;
 const DOC = new Set(DOCUMENTOS);
 const SHA40 = /^[0-9a-f]{40}$/;
+
+/** 3 dic · El motivo de una excepción NUNCA se corta en la línea del registro (antes: la primera línea y 100–200 caracteres: «Command failed: …» sin el stderr que decía
+    por qué). Todo el texto (stderr si lo hay, si no el mensaje), las líneas unidas con « ⏎ ». Solo si pasa de TOPE_MOTIVO (algo patológico: un volcado entero) se corta
+    y el texto COMPLETO queda en un archivo (tmpdir/tolatino-subir-motivo-<hora>.log) cuya ruta va en la misma línea. */
+export const TOPE_MOTIVO = 4000;
+export function motivoDe(e, { tope = TOPE_MOTIVO, dir = tmpdir() } = {}) {
+  const crudo = (typeof e === "string" ? e : String((e?.stderr || e?.message || e) ?? "")).trim();
+  const t = crudo.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).join(" ⏎ ") || "sin texto";
+  if (t.length <= tope) return t;
+  let donde = "";
+  try { const f = join(dir, `tolatino-subir-motivo-${Date.now()}.log`); writeFileSync(f, crudo + "\n"); donde = ` (texto completo, ${crudo.length} caracteres, en ${f})`; } catch { donde = " (y no pude guardar el texto completo)"; }
+  return t.slice(0, tope) + "…" + donde;
+}
 const NOMBRE_PRUEBA = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
 const no = (motivo) => ({ ok: false, motivo });
 const nombreJ = (j) => String(j?.name ?? "");
@@ -830,7 +843,7 @@ export function evaluarCorrida({ run, trabajos, registro, rama, repo = REPO, arb
     if (faltan.length) return no(`no corrió la dirigida propuesta: faltan ${faltan.map((p) => p.nombre).slice(0, 10).join(" ")}${regOk ? "" : " (la punta a punta no corrió entera)"}`);
     return { ok: true, ev };
   } catch (err) {
-    return no(`error: ${String(err?.message ?? err).slice(0, 160)}`);
+    return no(`error: ${motivoDe(err)}`);
   }
 }
 
@@ -932,7 +945,7 @@ export function analizarDirigida({ run, trabajos, registros = {}, rama, repo = R
     if (fuera.length || (en.entera && [...pedidas].some((t) => !en.solo.includes(t)))) return no(`lo que pidieron las partes no es «solo» de la corrida (${fuera.slice(0, 4).join(" ") || "sobran pedidas"}${fuera.length && alreves === null ? "; sin el catálogo del commit de R1 no sé cuáles son al revés" : ""})`);
     return { ok: true, id: run.id, sha: run.head_sha, solo: [...pedidas], verdes: [...verdes], rojas: [...rojas], inestables: [...inestables] };
   } catch (err) {
-    return no(`error: ${String(err?.message ?? err).slice(0, 160)}`);
+    return no(`error: ${motivoDe(err)}`);
   }
 }
 
@@ -940,42 +953,48 @@ export function analizarDirigida({ run, trabajos, registros = {}, rama, repo = R
    que traer RESULTADOS (de una parte cancelada también: el corredor la deja al detenerse); uno ROJO sin ninguna roja con nombre no dice qué falló.
    24 nov (revisión de bfa43c3; así, más estricto) · Una parte CANCELADA ANTES DE ARRANCAR (no llegó al corredor, no hay línea RESULTADOS) cuenta
    como «corrió sin RESULTADOS»: esa corrida deja a su R1 sin repaso ni cadena para siempre (toca la dirigida entera). */
-function rojasDeTrabajos(trabajos, registros = {}, que = "") {
+function rojasDeTrabajos(trabajos, registros = {}, que = "", { sueltaCancelados = false } = {}) {
   try {
     if (!Array.isArray(trabajos) || !trabajos.length) return no(`sin trabajos${que}`);
     const rojas = new Set();
     for (const j of trabajos.filter(esTrabajoDePruebas)) {
       if (saltado(j)) continue;
       const x = resultadosDelRegistro(registros?.[j.id]);
+      // 3 dic · Una parte CANCELADA sin RESULTADOS de una corrida cancelada que no es la de HEAD no corrió ninguna prueba: no dice qué falló, pero tampoco obliga a la dirigida entera.
+      if (!x.ok && sueltaCancelados && j?.conclusion === "cancelled") continue;
       if (!x.ok) return no(`«${nombreJ(j).slice(0, 80)}»${que} terminó ${j?.status}/${j?.conclusion} y ${x.motivo}: no se sabe qué prueba falló`);
       if (j?.conclusion === "failure" && !x.r.rojas.length) return no(`«${nombreJ(j).slice(0, 80)}»${que} rojo sin ninguna prueba roja con nombre en RESULTADOS: no se sabe qué falló`);
       x.r.rojas.forEach((t) => rojas.add(t)); x.r.inestables.forEach((t) => rojas.add(t));
     }
     return { ok: true, rojas: [...rojas] };
   } catch (err) {
-    return no(`error: ${String(err?.message ?? err).slice(0, 160)}`);
+    return no(`error: ${motivoDe(err)}`);
   }
 }
 
 /** Una corrida de la rama entre R1 y R2 que no terminó en verde (un repaso que también salió rojo, otra dirigida, una cancelada, una que se volvió a
     correr…): sus rojas y sus inestables se suman a las que R2 tiene que repetir. Una que no terminó no vale (no se sabe qué va a decir). Una que se
     volvió a correr (intento > 1) suma TAMBIÉN las de su primer intento (intento1: { trabajos, registros }); sin poder leerlas, no hay cadena. */
-export function rojasDeIntermedia({ run, trabajos, registros = {}, intento1 = null } = {}) {
+export function rojasDeIntermedia({ run, trabajos, registros = {}, intento1 = null, difHead = null } = {}) {
   try {
+    // 3 dic · Una corrida CANCELADA cuya cabeza no es la de HEAD (hay diferencia real entre su commit y HEAD; sin saberla, o con solo documentos, se queda estricta) no
+    // obliga a la dirigida entera por una parte suya cancelada antes de arrancar: esa parte no trae RESULTADOS porque no corrió nada. Las partes que SÍ traen RESULTADOS
+    // siguen sumando sus rojas e inestables, y las que terminaron sin ellas (verde o roja sin su línea) siguen rehusándose.
+    const sueltaCancelados = run?.conclusion === "cancelled" && Array.isArray(difHead) && difHead.length > 0 && veredicto(difHead) !== "documentos";
     if (run?.status !== "completed") return no(`la corrida ${run?.id} todavía no terminó (${run?.status}): no se sabe qué va a decir`);
     const rojas = new Set();
     if (run?.run_attempt !== 1) {
       if (!intento1) return no(`la corrida ${run?.id} se volvió a correr (intento ${run?.run_attempt}) y no puedo leer su primer intento`);
-      const q1 = rojasDeTrabajos(intento1.trabajos, intento1.registros, " (primer intento)");
+      const q1 = rojasDeTrabajos(intento1.trabajos, intento1.registros, " (primer intento)", { sueltaCancelados });
       if (!q1.ok) return q1;
       q1.rojas.forEach((t) => rojas.add(t));
     }
-    const q = rojasDeTrabajos(trabajos, registros);
+    const q = rojasDeTrabajos(trabajos, registros, "", { sueltaCancelados });
     if (!q.ok) return q;
     q.rojas.forEach((t) => rojas.add(t));
     return { ok: true, id: run?.id, rojas: [...rojas] };
   } catch (err) {
-    return no(`error: ${String(err?.message ?? err).slice(0, 160)}`);
+    return no(`error: ${motivoDe(err)}`);
   }
 }
 
@@ -1057,7 +1076,7 @@ export function evaluarCadena({ r1, r2, intermedias = [], rama, repo = REPO, arb
     if (sinCubrir.length) return no(`entre las verdes de R1 y R2 no se cubre la propuesta de la entrega (origin/main..HEAD): falta ${sinCubrir.slice(0, 8).map((t) => t.nombre).join(" ")}`);
     return { ok: true, ev: v.ev, r1: a, rojas, extra: [...extra] };
   } catch (err) {
-    return no(`error: ${String(err?.message ?? err).slice(0, 160)}`);
+    return no(`error: ${motivoDe(err)}`);
   }
 }
 
@@ -1341,7 +1360,7 @@ export async function planear({ base, cabeza, mas, sinViaRapida = false, main = 
       const d2 = m.dirigida({ archivos, catalogo: cat, buscar, mas });
       for (const t of d2.pruebas) if (!d.pruebas.some((x) => x.nombre === t.nombre)) d.pruebas.push({ ...t, por: [...t.por, "lista de origin/main"] });
       d.alrevesEntero ||= d2.alrevesEntero;
-    } catch (e) { c2 = null; sinMain = `la herramienta de origin/main falló (${String(e?.message ?? e).split("\n")[0].slice(0, 120)})`; }
+    } catch (e) { c2 = null; sinMain = `la herramienta de origin/main falló (${motivoDe(e)})`; }
   }
   // Sin la de main manda la de HEAD en todo, salvo las vías rápidas de diseño y de código: esas necesitan que las dos la den (cualquier duda = no).
   const c = combinar(c0, c2, sinMain);
@@ -1508,7 +1527,7 @@ export function servidorEn(url, fsio = FS_REAL) {
 
 async function saludDe(url) {
   try { const r = await fetch(`${url}/api/salud`, { signal: AbortSignal.timeout(90_000), headers: { "cache-control": "no-store" } }); return await r.json(); }
-  catch (e) { return { ok: false, error: `no respondió (${String(e?.message ?? e).split("\n")[0].slice(0, 120)})` }; }
+  catch (e) { return { ok: false, error: `no respondió (${motivoDe(e)})` }; }
 }
 
 /* Calentar: un GET a cada ruta (sin seguir redirecciones), de una en una; lo que no conteste en 2 min se dice y se sigue (no es un fallo: lo que
@@ -1566,10 +1585,10 @@ export function ioPruebas() {
       recrear: () => {
         try {
           execFileSync("bash", ["-c", createRequire(import.meta.url)("../../pruebas/lib/telefono-base.cjs").ordenRecrear(process.env)], { cwd: RAIZ, encoding: "utf8", timeout: 600_000, stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
-        } catch (e) { return { ok: false, motivo: String(e?.stderr || e?.message || e).trim().split("\n").slice(-1)[0].slice(0, 200) }; }
+        } catch (e) { return { ok: false, motivo: motivoDe(e) }; }
         // base.sh dejó la clave nueva en secretos.env: los hijos (las pruebas) la heredan de este proceso, no la vieja.
         try { const u = leerDatabaseUrl(readFileSync(secretosDe(process.env), "utf8")); if (u) process.env.DATABASE_URL = u; else return { ok: false, motivo: "la base se recreó pero secretos.env no trae DATABASE_URL" }; }
-        catch (e) { return { ok: false, motivo: `la base se recreó pero no pude releer secretos.env (${String(e?.message ?? e).split("\n")[0].slice(0, 100)})` }; }
+        catch (e) { return { ok: false, motivo: `la base se recreó pero no pude releer secretos.env (${motivoDe(e)})` }; }
         return { ok: true };
       },
       base: async () => await asegurarBase(),
@@ -1620,7 +1639,7 @@ export async function asegurarBase({ io } = {}) {
     if (await contesta()) return { ok: true, hizo }; // con política de reinicio, los contenedores suben solos
   }
   let lista = [];
-  try { lista = await io.contenedores(); } catch (e) { return no(`Docker corre pero no pude listar los contenedores (${String(e?.message ?? e).split("\n")[0].slice(0, 120)})`); }
+  try { lista = await io.contenedores(); } catch (e) { return no(`Docker corre pero no pude listar los contenedores (${motivoDe(e)})`); }
   const db = lista.find((c) => c.nombre === io.dbCont);
   if (!db) return no(`el contenedor ${io.dbCont} no existe (se crea una vez con: bash pruebas/servir/base.sh --sin-datos)`);
   for (const c of [db, lista.find((x) => x.nombre === io.mediosCont)].filter(Boolean)) {
@@ -1658,9 +1677,9 @@ export function ioBase(env = process.env, raiz = RAIZ) {
       try {
         mkdirSync(salida, { recursive: true });
         const fd = openSync(registro, "a"), ch = spawn("dockerd", [], { detached: true, stdio: ["ignore", fd, fd] });
-        ch.once("error", (e) => listo({ ok: false, motivo: String(e?.message ?? e).slice(0, 160) }));
+        ch.once("error", (e) => listo({ ok: false, motivo: motivoDe(e) }));
         ch.once("spawn", () => { ch.unref(); listo({ ok: true }); });
-      } catch (e) { listo({ ok: false, motivo: String(e?.message ?? e).slice(0, 160) }); }
+      } catch (e) { listo({ ok: false, motivo: motivoDe(e) }); }
     }),
     contenedores: () => dk(["ps", "-a", "--format", "{{.Names}}\t{{.State}}"]).split("\n").filter(Boolean).map((l) => { const [nombre, estado] = l.split("\t"); return { nombre, corriendo: estado === "running" }; }),
     iniciar: (n) => { try { dk(["start", n], 60_000); return { ok: true }; } catch (e) { const t = String(e?.stderr ?? e?.message ?? e); return { ok: false, motivo: t.split("\n")[0].slice(0, 160), salida: t.replace(/\s+/g, " ").slice(0, 2000) }; } },
@@ -1672,7 +1691,7 @@ export function ioBase(env = process.env, raiz = RAIZ) {
         if (suyo !== id) return { ok: false, motivo: `el id del error (${id.slice(0, 12)}) no es el de ${n} (${suyo.slice(0, 12)})` };
         rmSync(`${DIR_EJECUCION}/${id}`, { recursive: true, force: true });
         return { ok: true };
-      } catch (e) { return { ok: false, motivo: String(e?.message ?? e).split("\n")[0].slice(0, 160) }; }
+      } catch (e) { return { ok: false, motivo: motivoDe(e) }; }
     },
     esperarHasta: async (f, ms) => { const fin = Date.now() + ms; while (Date.now() < fin) { if (await f()) return true; await esperar(1000); } return false; },
   };
@@ -1696,12 +1715,12 @@ export async function servidorListo({ cabeza = "HEAD", io = ioPruebas() }) {
     total, umbral, orden() → la orden que recrea la base, recrear() → { ok, motivo }, base() → asegurarBase (la base nueva contesta) }; todo inyectable. */
 export async function cuidarTelefonos({ io, necesitaServidor = false }) {
   let c;
-  try { c = await io.contar(); } catch (e) { return { ok: true, linea: `SALTADO: no pude contar los teléfonos de prueba 570-555 de la base local (${String(e?.message ?? e).split("\n")[0].slice(0, 120)}); sigo sin recrearla` }; }
+  try { c = await io.contar(); } catch (e) { return { ok: true, linea: `SALTADO: no pude contar los teléfonos de prueba 570-555 de la base local (${motivoDe(e)}); sigo sin recrearla` }; }
   const ocupados = Number(c?.ocupados), total = Number(c?.total), umbral = Number(c?.umbral);
   if (!Number.isFinite(ocupados) || !(total > 0) || !(umbral > 0)) return { ok: true, linea: "SALTADO: la cuenta de teléfonos de prueba 570-555 no es un número; sigo sin recrear la base" };
   if (!(ocupados >= total * umbral)) return { ok: true, linea: "" };
   let orden;
-  try { orden = io.orden(); } catch (e) { return { ok: false, linea: `FALTA: teléfonos de prueba 570-555: ${ocupados} de ${total} ocupados y no puedo armar la orden que recrea la base (${String(e?.message ?? e).split("\n")[0].slice(0, 160)}); ninguna prueba corrió` }; }
+  try { orden = io.orden(); } catch (e) { return { ok: false, linea: `FALTA: teléfonos de prueba 570-555: ${ocupados} de ${total} ocupados y no puedo armar la orden que recrea la base (${motivoDe(e)}); ninguna prueba corrió` }; }
   const pct = Math.round((ocupados / total) * 100);
   const r = await io.recrear();
   if (!r?.ok) return { ok: false, linea: `FALTA: teléfonos de prueba 570-555: ${ocupados} de ${total} ocupados (${pct} %, pasa del ${Math.round(umbral * 100)} %) y no pude recrear la base local (${r?.motivo ?? "sin motivo"}); ninguna prueba corrió. Hazlo a mano: ${orden}` };
@@ -1768,7 +1787,7 @@ export function leerMain(repo, io = { api, git }) {
       return dif.length > 0 && dif.every((f) => DOC.has(f));
     };
     return estadoDeMain(io.api(`repos/${repo}/actions/workflows/ci.yml/runs?branch=main&per_page=20`).workflow_runs ?? [], { repo, shaMain, cubre });
-  } catch (e) { return { estado: "duda", motivo: `no pude preguntar a la API (o a git) por main (${String(e?.message ?? e).split("\n")[0].slice(0, 120)})` }; }
+  } catch (e) { return { estado: "duda", motivo: `no pude preguntar a la API (o a git) por main (${motivoDe(e)})` }; }
 }
 
 /** Lo que antesDeLanzar lee de verdad (inyectable: los casos le dan uno de mentira). */
@@ -1852,14 +1871,14 @@ export function ciParalelo({ io }) {
   };
   const cancelaUna = (id, motivo) => {
     try { io.cancelar(id); c.cancelada = true; io.decir(`CANCELADA: la corrida ${id} del CI (${motivo}): no queda nada corriendo`); return true; }
-    catch (e) { io.decir(`FALTA: NO PUDE CANCELAR la corrida ${id} del CI (${String(e?.stderr ?? e?.message ?? e).split("\n")[0].slice(0, 200)}): sigue corriendo en GitHub; cancélala a mano: gh run cancel ${id} --repo ${io.repo}`); return false; }
+    catch (e) { io.decir(`FALTA: NO PUDE CANCELAR la corrida ${id} del CI (${motivoDe(e)}): sigue corriendo en GitHub; cancélala a mano: gh run cancel ${id} --repo ${io.repo}`); return false; }
   };
   const sinId = (motivo, causa) => { io.decir(`FALTA: NO PUDE CANCELAR la corrida del CI (${causa}): puede estar corriendo en GitHub; mira ${`https://github.com/${io.repo}/actions`} y cancélala a mano (${motivo})`); return false; };
   c.cancelar = async (motivo) => {
     if (!c.promesa) return true; // nunca se lanzó: nada que cancelar
     try { await c.promesa; } catch (e) {
       // El lanzamiento falló o no vio su corrida: puede que haya salido igual; se busca por el estado de antes de lanzar.
-      return c.cancelarYa(motivo, `el lanzamiento no terminó: ${String(e?.message ?? e).split("\n")[0].slice(0, 120)}`);
+      return c.cancelarYa(motivo, `el lanzamiento no terminó: ${motivoDe(e)}`);
     }
     return c.run?.id ? cancelaUna(c.run.id, motivo) : sinId(motivo, "no sé su id");
   };
@@ -1867,7 +1886,7 @@ export function ciParalelo({ io }) {
     if (!c.promesa) return true;
     if (c.run?.id) return cancelaUna(c.run.id, motivo);
     let nuevas = [];
-    try { nuevas = c.estado.antes ? io.nuevas(c.estado.antes) : []; } catch (e) { return sinId(motivo, `${causa ? `${causa}; ` : ""}tampoco pude buscarla (${String(e?.message ?? e).split("\n")[0].slice(0, 100)})`); }
+    try { nuevas = c.estado.antes ? io.nuevas(c.estado.antes) : []; } catch (e) { return sinId(motivo, `${causa ? `${causa}; ` : ""}tampoco pude buscarla (${motivoDe(e)})`); }
     if (!nuevas.length) return sinId(motivo, `${causa ? `${causa}; ` : ""}no la encuentro`);
     return nuevas.map((r) => cancelaUna(r.id, motivo)).every(Boolean);
   };
@@ -1915,7 +1934,7 @@ async function esperarCorrida(repo, id, topeMin) {
   let fallos = 0;
   while (Date.now() < fin) {
     try { const r = api(`repos/${repo}/actions/runs/${id}`); fallos = 0; if (r.status === "completed") return r; }
-    catch (e) { if (++fallos >= 4) throw new SinGithub(`la API no responde (${String(e?.message ?? e).split("\n")[0].slice(0, 120)})`); }
+    catch (e) { if (++fallos >= 4) throw new SinGithub(`la API no responde (${motivoDe(e)})`); }
     await esperar(SONDEO_MS);
   }
   throw new SinGithub(`la corrida ${id} no terminó en ${topeMin} min`);
@@ -1928,9 +1947,9 @@ async function cmdDirigida({ mas, sinLocal = false }) {
   const repo = REPO, rama = ramaActual(), head = git("rev-parse", "HEAD").trim();
   { const m = mensajeArbolSucio(estadoSucio()); if (m) { console.log(m); return 1; } }
   let remota = "";
-  try { remota = git("ls-remote", "origin", `refs/heads/${rama}`).split(/\s/)[0]; } catch (e) { throw new SinGithub(`git ls-remote falló: ${String(e?.message ?? e).split("\n")[0]}`); }
+  try { remota = git("ls-remote", "origin", `refs/heads/${rama}`).split(/\s/)[0]; } catch (e) { throw new SinGithub(`git ls-remote falló: ${motivoDe(e)}`); }
   if (remota !== head) { console.log(`FALTA: la rama remota ${rama} está en ${remota.slice(0, 12) || "(no existe)"}, no en ${head.slice(0, 12)}: empújala tú (aquí no se empuja)`); return 1; }
-  try { git("fetch", "-q", "origin", "main"); } catch (e) { throw new SinGithub(`git fetch falló: ${String(e?.message ?? e).split("\n")[0]}`); }
+  try { git("fetch", "-q", "origin", "main"); } catch (e) { throw new SinGithub(`git fetch falló: ${motivoDe(e)}`); }
   const p = await planear({ base: "origin/main", cabeza: "HEAD", mas });
   if (p.d.errores.length) { for (const e of p.d.errores) console.log(`✗ ${e}`); console.log("no se lanzó nada"); return 1; }
   const nombres = p.d.pruebas.map((t) => t.nombre), o = ordenDirigida({ rama, nombres, repo });
@@ -1965,7 +1984,7 @@ async function lanzarYEsperar({ repo, rama, head, o, ci = null }) {
   console.log(`corrida ${r.id}: ${r.conclusion}`);
   for (const j of js.filter((x) => x.conclusion && !["success", "skipped"].includes(x.conclusion)).slice(0, 3)) {
     console.log(`\n── ${nombreJ(j)} · las 30 últimas líneas útiles:`);
-    try { for (const l of utiles(registroDe(repo, j.id), 30)) console.log(`  ${l.slice(0, 300)}`); } catch (e) { console.log(`  (no pude leer el registro: ${String(e?.message ?? e).split("\n")[0]})`); }
+    try { for (const l of utiles(registroDe(repo, j.id), 30)) console.log(`  ${l.slice(0, 300)}`); } catch (e) { console.log(`  (no pude leer el registro: ${motivoDe(e)})`); }
   }
   return r.conclusion === "success" ? 0 : 1;
 }
@@ -1997,9 +2016,9 @@ async function cmdRepaso({ id, mas, ensayo, sinLocal = false }) {
   if (!/^\d+$/.test(String(id ?? ""))) { console.log("FALTA: --repaso <id de la corrida roja> (el número de la corrida de la dirigida que salió roja)"); return 1; }
   { const m = mensajeArbolSucio(estadoSucio()); if (m) { console.log(m); return 1; } }
   let remota = "";
-  try { remota = git("ls-remote", "origin", `refs/heads/${rama}`).split(/\s/)[0]; } catch (e) { throw new SinGithub(`git ls-remote falló: ${String(e?.message ?? e).split("\n")[0]}`); }
+  try { remota = git("ls-remote", "origin", `refs/heads/${rama}`).split(/\s/)[0]; } catch (e) { throw new SinGithub(`git ls-remote falló: ${motivoDe(e)}`); }
   if (remota !== head) { console.log(`FALTA: la rama remota ${rama} está en ${remota.slice(0, 12) || "(no existe)"}, no en ${head.slice(0, 12)}: empújala tú (aquí no se empuja)`); return 1; }
-  try { git("fetch", "-q", "origin", "main"); } catch (e) { throw new SinGithub(`git fetch falló: ${String(e?.message ?? e).split("\n")[0]}`); }
+  try { git("fetch", "-q", "origin", "main"); } catch (e) { throw new SinGithub(`git fetch falló: ${motivoDe(e)}`); }
   // R1, el arreglo entre A y HEAD, las corridas no verdes posteriores y la lista: todo en prepararRepaso (probado con un io de mentira en los casos).
   const r = await prepararRepaso({ id, rama, repo, mas, io: ioReal(repo, rama) });
   if (!r.ok) { console.log(`FALTA: ${r.motivo} · ${entera}`); return 1; }
@@ -2066,7 +2085,7 @@ function correrPaso(k, env) {
       if (fin) return; fin = true; clearTimeout(reloj);
       const ult = lineaDeResumen(k, out, err, extra);
       listo(status === 0 ? { ok: true, linea: `CORRIÓ: ${k} en verde (${Math.round((Date.now() - t0) / 1000)} s) · ${ult.slice(0, 200)}` }
-        : { ok: false, linea: `FALTA: ${k} en verde (salió con ${status}) · ${ult.slice(0, 300)}` });
+        : { ok: false, linea: `FALTA: ${k} en verde (salió con ${status}) · ${ult}` });
     };
     const ch = spawn(cmd, a, { cwd: RAIZ, env, stdio: ["ignore", "pipe", "pipe"] });
     const reloj = setTimeout(() => { ch.kill("SIGTERM"); termina(null, "pasó de 30 min"); }, 30 * 60_000);
@@ -2150,7 +2169,7 @@ export async function decidirSubida({ io, ensayo = false, sinViaRapida = false, 
 async function cmdSubir({ ensayo, sinViaRapida = false }) {
   const repo = REPO, rama = ramaActual();
   // a.
-  try { git("fetch", "-q", "origin", "main", "pruebas"); } catch (e) { throw new SinGithub(`git fetch falló: ${String(e?.message ?? e).split("\n")[0]}`); }
+  try { git("fetch", "-q", "origin", "main", "pruebas"); } catch (e) { throw new SinGithub(`git fetch falló: ${motivoDe(e)}`); }
   const head = git("rev-parse", "HEAD").trim(), arbolHead = git("rev-parse", "HEAD^{tree}").trim();
   console.log(`subir ${head.slice(0, 12)} (árbol ${arbolHead.slice(0, 12)}) desde ${rama}${ensayo ? " · ENSAYO: no se empuja nada" : ""}`);
   // a., b. y c. con lo de verdad: git, la API (main y la evidencia con ioReal), las comprobaciones locales y las pruebas de lo tocado.
@@ -2308,7 +2327,7 @@ export async function vigilar({ sha, io, repo = REPO, vueltas = { aparecer: 48, 
     let fin = null, fallos = 0;
     for (let i = 0; i < vueltas.terminar && !fin; i++) {
       let r = null;
-      try { r = await io.corrida(run.id); fallos = 0; } catch (e) { if (++fallos >= 4) throw new SinGithub(`la API no responde (${String(e?.message ?? e).split("\n")[0].slice(0, 120)})`); }
+      try { r = await io.corrida(run.id); fallos = 0; } catch (e) { if (++fallos >= 4) throw new SinGithub(`la API no responde (${motivoDe(e)})`); }
       if (r?.status === "completed") fin = r;
       else await io.esperar();
     }
@@ -2332,7 +2351,7 @@ export async function vigilar({ sha, io, repo = REPO, vueltas = { aparecer: 48, 
   if (aviso) io.decir(aviso);
   for (const j of v.rojos ?? []) {
     io.decir(`\n── ${nombreJ(j)} · lo que falló:`);
-    try { for (const l of fallosDelRegistro(await io.registro(j.id))) io.decir(`  ${l.slice(0, 300)}`); } catch (e) { io.decir(`  (no pude leer el registro: ${String(e?.message ?? e).split("\n")[0]})`); }
+    try { for (const l of fallosDelRegistro(await io.registro(j.id))) io.decir(`  ${l.slice(0, 300)}`); } catch (e) { io.decir(`  (no pude leer el registro: ${motivoDe(e)})`); }
   }
   return { ok: v.ok };
 }
@@ -2340,7 +2359,7 @@ export async function vigilar({ sha, io, repo = REPO, vueltas = { aparecer: 48, 
 async function cmdVigilar({ sha }) {
   const repo = REPO;
   let objetivo = sha;
-  if (!objetivo) { try { git("fetch", "-q", "origin", "main"); } catch (e) { throw new SinGithub(`git fetch falló: ${String(e?.message ?? e).split("\n")[0]}`); } objetivo = "origin/main"; }
+  if (!objetivo) { try { git("fetch", "-q", "origin", "main"); } catch (e) { throw new SinGithub(`git fetch falló: ${motivoDe(e)}`); } objetivo = "origin/main"; }
   try { objetivo = git("rev-parse", "--verify", `${objetivo}^{commit}`).trim(); } catch { if (!SHA40.test(String(objetivo))) { console.log(`FALTA: «${sha}» no es un commit`); return 1; } }
   const v = await vigilar({ sha: objetivo, repo, io: {
     corridasDe: (x) => api(`repos/${repo}/actions/workflows/ci.yml/runs?event=push&branch=main&head_sha=${x}&per_page=10`).workflow_runs ?? [],
@@ -2591,7 +2610,23 @@ async function casos() {
     // 24 nov (revisión de bc9a893) · Cuenta TODA corrida de la rama entre R1 y R2 que no terminó en verde, de cualquier evento.
     const una = (id, parte, x = {}) => dirig({ id, solo: parte.pedidas.join(" "), partes: { 1: parte }, ...x });
     ok(NO(C({ intermedias: [una(73, { pedidas: ["com5g", "rec1j"], verdes: [], rojas: ["com5g"], conclusion: "cancelled", r: { completa: false } }, { run: { conclusion: "cancelled" } })] }), /no repite las rojas.*com5g/), "cadena: una corrida CANCELADA entre R1 y R2 suma las rojas de sus partes con RESULTADOS → R2 sin ellas, FALTA");
-    ok(NO(C({ intermedias: [una(73, { pedidas: ["com5g"], verdes: [], rojas: [], conclusion: "cancelled" }, { run: { conclusion: "cancelled" }, sinRegistro: [1] })] }), /no verde entre R1 y R2.*no se sabe/), "cadena: una parte que corrió en una cancelada y no trae RESULTADOS → FALTA");
+    // 3 dic · Una CANCELADA cuya cabeza no es HEAD y cuya parte se canceló antes de arrancar (sin RESULTADOS) ya no obliga a la dirigida entera; con la misma cabeza que HEAD, sin saber la diferencia
+    // o con solo documentos de diferencia sigue estricta; una parte que terminó sin RESULTADOS (verde o roja) o una corrida roja (no cancelada) también.
+    const cancSin = (difHead, extra = {}) => una(73, { pedidas: ["com5g"], verdes: [], rojas: [], conclusion: "cancelled" }, { run: { conclusion: "cancelled" }, sinRegistro: [1], ...(difHead === undefined ? {} : { difHead }), ...extra });
+    ok(C({ intermedias: [cancSin()] }).ok, "cadena: una CANCELADA de otra cabeza con su parte cancelada sin RESULTADOS (no corrió nada) → ya no obliga a la dirigida entera");
+    ok(NO(C({ intermedias: [cancSin([])] }), /no verde entre R1 y R2.*no se sabe/) && NO(C({ intermedias: [cancSin(null)] }), /no verde entre R1 y R2.*no se sabe/) && NO(C({ intermedias: [cancSin([[...DOCUMENTOS][0]])] }), /no verde entre R1 y R2.*no se sabe/), "cadena: la misma CANCELADA con la cabeza de HEAD (sin diferencia, solo documentos o sin saberla) sigue estricta");
+    // 3 dic · El motivo de una excepción nunca se corta en la línea del registro (antes: la primera línea y 100–200 caracteres).
+    {
+      const largo = "x".repeat(450), m1 = motivoDe(Object.assign(new Error("Command failed: docker rm -f c\nError response: " + largo + "\nel motivo de verdad al final"), {}));
+      ok(m1.includes(largo) && m1.endsWith("el motivo de verdad al final") && !m1.includes("\n") && m1.startsWith("Command failed: docker rm -f c ⏎ Error response"), "motivoDe: el mensaje entero (más de 200 caracteres y varias líneas) en una sola línea, sin cortar nada");
+      ok(motivoDe(Object.assign(new Error("Command failed"), { stderr: Buffer.from("fatal: sin espacio en disco\n") })) === "fatal: sin espacio en disco" && motivoDe("texto") === "texto" && motivoDe(null) === "sin texto", "motivoDe: con stderr gana el stderr (Buffer o texto); un texto suelto, o nada, también");
+      const dir = mkdtempSync(join(tmpdir(), "motivo-")), enorme = "y".repeat(TOPE_MOTIVO + 500) + "FIN", m2 = motivoDe(enorme, { dir });
+      const f = /en (\S+\.log)\)$/.exec(m2)?.[1];
+      ok(m2.length < enorme.length && f && readFileSync(f, "utf8").trim() === enorme && /texto completo, \d+ caracteres/.test(m2), "motivoDe: solo un volcado enorme se corta, y el texto COMPLETO queda en un archivo cuya ruta va en la misma línea");
+      rmSync(dir, { recursive: true, force: true });
+    }
+    ok(NO(C({ intermedias: [una(73, { pedidas: ["com5g"], verdes: ["com5g"], rojas: [], conclusion: "success" }, { run: { conclusion: "cancelled" }, sinRegistro: [1] })] }), /no verde entre R1 y R2.*no se sabe/), "cadena: una parte que terminó (no cancelada) sin RESULTADOS dentro de una cancelada → FALTA");
+    ok(NO(C({ intermedias: [una(73, { pedidas: ["com5g", "rec1j"], verdes: [], rojas: ["com5g"], conclusion: "cancelled", r: { completa: false } }, { run: { conclusion: "cancelled" } })] }), /no repite las rojas.*com5g/), "cadena: una CANCELADA de otra cabeza con RESULTADOS sigue sumando sus rojas");
     ok(NO(C({ intermedias: [una(73, { pedidas: ["com5g"], verdes: [], rojas: ["com5g"] }, { run: { event: "pull_request" } })] }), /no repite las rojas.*com5g/) && NO(C({ intermedias: [una(73, { pedidas: ["com5g"], verdes: [], rojas: ["com5g"] }, { run: { conclusion: "timed_out" } })] }), /no repite las rojas.*com5g/), "cadena: una corrida roja de otro evento (pull_request) o fuera de tiempo entre R1 y R2 también suma sus rojas");
     ok(NO(C({ intermedias: [una(73, { pedidas: ["com5g"], verdes: ["com5g"], rojas: [] }, { run: { status: "in_progress", conclusion: null } })] }), /todavía no terminó/), "cadena: una corrida de la rama entre R1 y R2 que todavía no terminó → FALTA (no se sabe qué va a decir)");
     ok(NO(C({ intermedias: [una(73, { pedidas: ["com5g", "rec1j"], verdes: ["com5g", "rec1j"], rojas: [], r: { inestables: ["rec1j"] } }, { run: { conclusion: "cancelled" } })] }), /no repite las rojas.*rec1j/), "cadena: las inestables de una corrida intermedia también tienen que repetirse en R2");
@@ -3397,7 +3432,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   } catch (e) {
     // Revisión de 31e2974 · Lo que no se hizo depende de la orden: --vigilar no sube nada (lo que se subió, subido está; la corrida no se sabe).
     const queda = flag("--vigilar") ? "no sé cómo terminó la corrida de main: vuelve a vigilarla" : flag("--subir") ? "no se subió nada" : flag("--dirigida") || flag("--repaso") ? "mira en GitHub si se lanzó algo" : "no se hizo nada";
-    console.log(`${e instanceof SinGithub ? "FALTA: GitHub no responde" : "FALTA: error"} · ${String(e?.message ?? e).split("\n")[0].slice(0, 300)} · ${queda}`);
+    console.log(`${e instanceof SinGithub ? "FALTA: GitHub no responde" : "FALTA: error"} · ${motivoDe(e)} · ${queda}`);
     codigo = 3;
   }
   process.exit(codigo);

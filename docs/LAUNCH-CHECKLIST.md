@@ -3909,8 +3909,10 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
 ## Repaso corto tras una roja (decisión AU, 24 nov) — lo que queda por ver en real
 - [x] **→ 9b** · La línea `RESULTADOS` de `pruebas/correr.mjs` en el registro real de cada parte (la primera dirigida que la traiga: una por parte, `completa:true`). _Visto el 24 nov: las 24 partes de las corridas 45453498666,
       45472900060 y 45475257746 dejan su línea, `completa:true` y sin inestables._
-- [ ] **→ 9b** · Una parte CANCELADA a propósito: si GitHub le hace llegar la señal al corredor, deja `RESULTADOS` con `completa:false`; si no llega, esa R1 se queda
+- [x] **→ 9b** · Una parte CANCELADA a propósito: si GitHub le hace llegar la señal al corredor, deja `RESULTADOS` con `completa:false`; si no llega, esa R1 se queda
   sin repaso (fallo seguro: toca la dirigida entera) y «sumar las rojas de una cancelada» no ocurre nunca. Decidir si hace falta reenviar la señal en ci.yml.
+  — **✓ (3 dic):** sin tocar ci.yml: una corrida CANCELADA con otra cabeza que HEAD ya no obliga a la dirigida entera por una parte cancelada antes de arrancar (sin `RESULTADOS`);
+  las partes con `RESULTADOS` siguen sumando sus rojas. `rojasDeIntermedia` (subir.mjs), casos de `--casos`; ver HERRAMIENTAS.
 
 - [x] **→ 9b** · **Avisos en un solo idioma que el guardián todavía no ve (25 nov, revisión de 0513611):** `avisoNegUnIdioma` ahora entra en los subdirectorios de `apps/web/lib/`
       y en `apps/web/app/**/acciones*.ts`, y corre `revisar()` sobre el OBJETO de cada llamada directa a `avisar`, `avisarNegocio` y `avisarTelefono` (también `av.avisar(…)`) y sobre
