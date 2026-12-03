@@ -23,6 +23,10 @@
 //      procesado «sin aplicar» y NO supera a los más viejos; el cierre desconocido de una disputa que no está, 500. (n2) El aviso del resultado de la
 //      disputa que no quedó (el proceso muere entre el commit y el aviso): la entrega falla y el reintento lo pide con su llave; también si el cierre
 //      quedó «superado». (n3) aplicar() con un evento de estado lanza. (n4) 8 eventos del MISMO objeto a la vez: todos 200 y queda el del más nuevo.
+//  12. Revisión de Fable de c4a281c: (m1) un updated que ya trae «ganada» antes que el closed deja los efectos del cierre (closed_at, el cobro, el caso
+//      cerrado y su auditoría, una vez), y el closed después no los duplica; un closed «perdida» sobre una ganada o devuelta no la vuelve atrás. (m2) Sin
+//      la plantilla del resultado, UNA alerta notice_stuck por disputa (no una por evento). (m3) El evento con su webhook_stuck que termina «sin aplicar»
+//      cierra la alerta diciéndolo (no «se aplicó») y el barrido no lo cuenta como aplicado. (m4) El aviso del resultado con el aviso REAL: una sola fila.
 // El barrido se acota a los eventos de esta prueba (barrerEventos({ solo })): no toca los pendientes de las demás.
 // Uso: DATABASE_URL=… node pruebas/e2e/webhook9t.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 require('../lib/entorno.cjs');
@@ -41,11 +45,21 @@ const D = cargar('apps/web/lib/db.ts');
 // El aviso de la disputa al negocio (M4): anota la llave con que se pide y, si se pide, falla (`avisoFalla` veces).
 const avisosDisputa = [];
 let avisoFalla = 0;
-// n2 · El del resultado (biz_dispute_end): su llave y, si se pide, falla (`cierreFalla` veces).
+// n2 · El del resultado (biz_dispute_end): su llave, y va al aviso REAL (lib/avisos contra la base: notif_once y la fila en notifications; sin push ni
+// SMS de verdad). m4 · Si se pide (`cierreFalla` veces), el aviso real SE ESCRIBE y después «el proceso muere» (dice false): el reintento lo pide otra vez
+// y la llave deja UNA fila.
 const avisosCierre = [];
 let cierreFalla = 0;
+const avisosReal = cargar('apps/web/lib/avisos.ts', { './db': D, './entorno': { MODO_SMS: 'pruebas' }, './sms': { enviarSms: async () => null },
+  './push/cola': { canales: async () => [], destino: (u, app, can) => `t.user_id = ${u} and t.app = ${app} and t.provider = any(${can})`, encolar: async () => 0, estadoPushSql: () => `'no'` },
+  './cifrado': { huella: (t) => crypto.createHash('sha256').update(String(t)).digest('hex'), cifrar: (t) => t }, './devolucion-cancelar': {} });
 const avisos = { avisar: async () => undefined, avisarMuchos: async () => undefined, avisarNegocio: async (biz, tpl, vars, o) => {
-  if (tpl === 'biz_dispute_end') { avisosCierre.push(o?.unaVez ?? null); if (cierreFalla > 0) { cierreFalla--; return false; } return true; }
+  if (tpl === 'biz_dispute_end') {
+    avisosCierre.push(o?.unaVez ?? null);
+    const r = await avisosReal.avisarNegocio(biz, tpl, vars, o);
+    if (cierreFalla > 0) { cierreFalla--; return false; }
+    return r;
+  }
   if (tpl !== 'biz_dispute') return undefined;
   avisosDisputa.push(o?.unaVez ?? null);
   if (avisoFalla > 0) { avisoFalla--; return false; }
@@ -124,6 +138,8 @@ async function tel() {
 (async () => {
   const u = (await q1(`insert into users (phone, first_name, last_name) values ($1, 'Prueba', 'Webhook') returning id::text`, [await tel()])).id;
   const b = (await q1(`insert into businesses (id, city_id, category_id, name, status) values ($1, 'hzl', 'NEG-BELL', 'Prueba webhook', 'active') returning id`, [`pw9t-${RUN}`])).id;
+  // La dueña: el aviso real del resultado de la disputa le llega a ella.
+  await db.query(`insert into business_members (business_id, user_id, kind, display_name) values ($1, $2::uuid, 'owner', 'Dueña w9t')`, [b, u]);
   let NUM = Number(String(Date.now()).slice(-6)) * 10 + 7;
   // Un cobro capturado y una devolución hecha de $20 (la real: devolverPago con la pasarela de mentira): su id de Stripe.
   async function devolucionHecha(monto = 2000) {
@@ -379,7 +395,7 @@ async function tel() {
     faltan.add('biz_dispute'); avisoFalla = 1;
     const w4 = await webhook(Z);
     faltan.delete('biz_dispute'); avisoFalla = 0;
-    ok(w4.st === 200 && (await evRow(Z.id)).hecho && await alertasDe('notice_stuck', `webhook:${Z.id}`) === 1 && (await disputa(d3)).status === 'needs_response',
+    ok(w4.st === 200 && (await evRow(Z.id)).hecho && await alertasDe('notice_stuck', `disputa:${(await disputa(d3)).id}`) === 1 && await alertasDe('notice_stuck', `webhook:${Z.id}`) === 0 && (await disputa(d3)).status === 'needs_response',
       `falta la plantilla: el evento queda aplicado (${w4.st}) con UNA alerta notice_stuck (antes: fallaba para siempre)`);
     // m2 · Un evento con miles de intentos: el barrido no desborda (power acotado) y lo intenta.
     const idm = `evt_fake_w9t9m_${RUN}`, evm = { id: idm, type: 'charge.refund.updated', data: { object: { id: `re_fake_w9t9m_${RUN}`, object: 'refund', status: 'succeeded' } } };
@@ -443,8 +459,9 @@ async function tel() {
     ok(ww1.st === 500 && !rw1.hecho && (await disputa(d3)).status === 'won' && /aviso del resultado de la disputa/.test(rw1.error ?? ''),
       `(n2) el aviso del resultado no quedó: la entrega falla (500) con la disputa ya ganada (antes: .catch y 200, el dueño no se enteraba) (${ww1.st})`);
     const ww2 = await webhook(W), id3 = (await disputa(d3)).id;
-    ok(ww2.st === 200 && (await evRow(W.id)).hecho && avisosCierre.length === 2 && avisosCierre.every((k) => k === `disputa-fin-${id3}`),
-      `(n2) el reintento (la disputa ya cerrada) vuelve a pedir el aviso, con su llave (${JSON.stringify(avisosCierre)})`);
+    const filasFin = await avisosFin(g.p);
+    ok(ww2.st === 200 && (await evRow(W.id)).hecho && avisosCierre.length === 2 && avisosCierre.every((k) => k === `disputa-fin-${id3}`) && filasFin === 1,
+      `(n2, m4) el reintento (la disputa ya cerrada) vuelve a pedir el aviso REAL con su llave: una sola fila para la dueña (${JSON.stringify(avisosCierre)}, ${filasFin} fila)`);
     // (n2b) El cierre falla su aviso y, antes del reintento, llega un evento más nuevo de la disputa: el reintento queda «superado» y pide el aviso igual.
     const h = await devolucionHecha(), d4 = `dp_fake_w9t_${RUN}_11e`;
     await webhook(disp(d4, h.pi, 'under_review', T, `evt_fake_w9t11e0_${RUN}`, 'charge.dispute.created'));
@@ -465,8 +482,73 @@ async function tel() {
     const orden = [3, 7, 0, 5, 1, 6, 2, 4].map((i) => M[i]);
     const r5 = await Promise.all(orden.map((e) => webhook(e))), st5 = r5.map((x) => x.st), filas = await Promise.all(M.map((e) => evRow(e.id)));
     const sup = filas.filter((x) => /^superado/.test(x.error ?? '')).length, apl = filas.filter((x) => x.aplicado && x.error === null).length;
-    ok(s5 === 200 && st5.every((x) => x === 200) && filas.every((x) => x.hecho) && filas[7].aplicado && filas[7].error === null && sup + apl === 8 && (await disputa(d5)).status === 'under_review',
-      `(n4) 8 del mismo objeto a la vez: todos 200 (${[...new Set(st5)].join(',')}), ${apl} aplicados y ${sup} «superados», el más nuevo aplicado y queda su estado (${(await disputa(d5)).status})`);
+    // m4 · Y ninguno más viejo se aplicó DESPUÉS que el más nuevo (applied_at es clock_timestamp con el objeto tomado: el orden real): la propiedad, no la suerte.
+    const tarde = await n1(`select count(*)::int as n from stripe_events e, stripe_events z where z.id = $1 and e.id = any($2::text[]) and e.id <> z.id and e.applied_at > z.applied_at`,
+      [M[7].id, M.map((e) => e.id)]);
+    const enOrden = await n1(`select count(*)::int as n from (select stripe_created, lag(stripe_created) over (order by applied_at) as prev from stripe_events where id = any($1::text[]) and applied_at is not null) x where prev >= stripe_created`, [M.map((e) => e.id)]);
+    ok(s5 === 200 && st5.every((x) => x === 200) && filas.every((x) => x.hecho) && filas[7].aplicado && filas[7].error === null && sup + apl === 8 && tarde === 0 && enOrden === 0 && (await disputa(d5)).status === 'under_review',
+      `(n4) 8 del mismo objeto a la vez: todos 200 (${[...new Set(st5)].join(',')}), ${apl} aplicados (en el orden de su created: ${enOrden} fuera) y ${sup} «superados», ninguno aplicado después del más nuevo (${tarde}), queda su estado (${(await disputa(d5)).status})`);
+  }
+
+  console.log('12 · Revisión de c4a281c: el updated final antes del closed (m1), una alerta por disputa (m2), el «sin aplicar» con su alerta (m3)');
+  {
+    const T = Math.floor(Date.now() / 1000);
+    const disp = (d, pi, st, creado, id, type = 'charge.dispute.updated') => ({ id, type, created: creado, data: { object: { id: d, object: 'dispute', payment_intent: pi, amount: 2000,
+      reason: 'fraudulent', status: st, evidence_details: { due_by: T + 7 * 86400 } } } });
+    const evRow = async (id) => q1(`select processed_at is not null as hecho, applied_at is not null as aplicado, error from stripe_events where id = $1`, [id]);
+    // El libro de una disputa: su estado, closed_at, el failure_code del cobro, su caso abierto y las auditorías del cierre.
+    const libro = async (d) => q1(`select d.status as st, d.closed_at is not null as cerrada, d.closed_at::text as cuando, p.failure_code as fc,
+        (select count(*)::int from queue_items q where q.queue = 'disputa' and q.subject_id = d.id::text and q.status = 'open') as abierto,
+        (select count(*)::int from audit_entries a where a.action = 'disputa.cerrada_banco' and a.target_id = d.id::text) as audit, d.id::text as id
+      from disputes d left join payments p on p.id = d.payment_id where d.stripe_dispute_id = $1`, [d]);
+    // (m1a) created → updated «ganada» (antes que el closed): los efectos del cierre quedan con el updated.
+    const f = await devolucionHecha(), d1 = `dp_fake_w9t_${RUN}_12a`;
+    const a0 = (await webhook(disp(d1, f.pi, 'needs_response', T, `evt_fake_w9t12a0_${RUN}`, 'charge.dispute.created'))).st;
+    const a1 = (await webhook(disp(d1, f.pi, 'won', T + 120, `evt_fake_w9t12a1_${RUN}`))).st, L1 = await libro(d1);
+    ok(a0 === 200 && a1 === 200 && L1.st === 'won' && L1.cerrada && L1.fc === 'dispute_won' && L1.abierto === 0 && L1.audit === 1,
+      `(m1) un updated «ganada» antes que el closed: cerrada, el cobro dispute_won, el caso cerrado y su auditoría (antes: ganada sin nada de eso) (${JSON.stringify(L1)})`);
+    // El closed más viejo (queda «superado») y otro más nuevo («ya en ese estado»): nada se duplica ni cambia.
+    const C1 = disp(d1, f.pi, 'won', T + 60, `evt_fake_w9t12a2_${RUN}`, 'charge.dispute.closed'), C2 = disp(d1, f.pi, 'won', T + 180, `evt_fake_w9t12a3_${RUN}`, 'charge.dispute.closed');
+    const c1 = (await webhook(C1)).st, c2 = (await webhook(C2)).st, L2 = await libro(d1);
+    ok(c1 === 200 && c2 === 200 && /^superado/.test((await evRow(C1.id)).error ?? '') && L2.st === 'won' && L2.cuando === L1.cuando && L2.fc === 'dispute_won' && L2.abierto === 0 && L2.audit === 1,
+      `(m1) el closed después (superado y «ya ganada»): una sola auditoría, closed_at igual (${L2.audit}, ${L2.cuando === L1.cuando})`);
+    // (m1b) Un closed «perdida» sobre la ganada: no la vuelve atrás ni duplica.
+    const c3 = (await webhook(disp(d1, f.pi, 'lost', T + 240, `evt_fake_w9t12a4_${RUN}`, 'charge.dispute.closed'))).st, L3 = await libro(d1);
+    ok(c3 === 200 && L3.st === 'won' && L3.fc === 'dispute_won' && L3.audit === 1 && L3.cuando === L1.cuando, `(m1) un closed «perdida» sobre una ganada: sigue ganada, sin otra auditoría (${JSON.stringify(L3)})`);
+    // (m1c) Y sobre una devuelta (accepted): sigue devuelta.
+    const g = await devolucionHecha(), d2 = `dp_fake_w9t_${RUN}_12b`;
+    await webhook(disp(d2, g.pi, 'needs_response', T, `evt_fake_w9t12b0_${RUN}`, 'charge.dispute.created'));
+    const b1 = (await webhook(disp(d2, g.pi, 'charge_refunded', T + 60, `evt_fake_w9t12b1_${RUN}`, 'charge.dispute.closed'))).st;
+    const b2 = (await webhook(disp(d2, g.pi, 'lost', T + 120, `evt_fake_w9t12b2_${RUN}`, 'charge.dispute.closed'))).st, L4 = await libro(d2);
+    ok(b1 === 200 && b2 === 200 && L4.st === 'accepted' && L4.cerrada && L4.fc === 'dispute' && L4.abierto === 0 && L4.audit === 1, `(m1) un closed «perdida» sobre una devuelta: sigue devuelta, una auditoría (${JSON.stringify(L4)})`);
+    // (m2) Sin la plantilla del resultado: dos closed de la misma disputa cuyo aviso no queda → UNA alerta notice_stuck por disputa (no una por evento).
+    const h = await devolucionHecha(), d3 = `dp_fake_w9t_${RUN}_12c`;
+    await webhook(disp(d3, h.pi, 'under_review', T, `evt_fake_w9t12c0_${RUN}`, 'charge.dispute.created'));
+    faltan.add('biz_dispute_end'); cierreFalla = 2;
+    const X1 = disp(d3, h.pi, 'lost', T + 60, `evt_fake_w9t12c1_${RUN}`, 'charge.dispute.closed'), X2 = disp(d3, h.pi, 'lost', T + 60, `evt_fake_w9t12c2_${RUN}`, 'charge.dispute.closed');
+    const x1 = (await webhook(X1)).st, x2 = (await webhook(X2)).st;
+    faltan.delete('biz_dispute_end'); cierreFalla = 0;
+    const id3 = (await libro(d3)).id;
+    ok(x1 === 200 && x2 === 200 && await alertasDe('notice_stuck', `disputa-fin:${id3}`) === 1 && await alertasDe('notice_stuck', `webhook:${X1.id}`) === 0 && await alertasDe('notice_stuck', `webhook:${X2.id}`) === 0,
+      `(m2) sin la plantilla del resultado: una alerta por disputa (${await alertasDe('notice_stuck', `disputa-fin:${id3}`)}), ninguna por evento`);
+    // (m3) Un cierre que falló (la disputa no estaba) con su webhook_stuck abierta; cuando por fin se procesa trae un estado desconocido: «sin aplicar».
+    // La alerta se cierra diciendo que NO se aplicó y el barrido no lo cuenta.
+    const k = await devolucionHecha(), d4 = `dp_fake_w9t_${RUN}_12d`, Y = disp(d4, k.pi, 'algo_que_no_conocemos', T + 60, `evt_fake_w9t12d1_${RUN}`, 'charge.dispute.closed');
+    const y1 = (await webhook(Y)).st;
+    await alertas.alertar('webhook_stuck', Y.id, { monto: 0, detalle: { es: 'prueba m3', en: 'test m3' } });
+    await webhook(disp(d4, k.pi, 'needs_response', T, `evt_fake_w9t12d0_${RUN}`, 'charge.dispute.created'));
+    await envejecer(Y.id, { orden: 7 });
+    const by = await barrer(), ry = await evRow(Y.id);
+    const nota = (await q1(`select n.action, n.note from money_alert_notes n join money_alerts a on a.id = n.alert_id where a.kind = 'webhook_stuck' and a.subject_id = $1 order by n.at desc, n.id desc limit 1`, [Y.id])) ?? {};
+    ok(y1 === 500 && ry.hecho && !ry.aplicado && by.n === 0 && !by.err && nota.action === 'resuelta_sola' && /SIN aplicarse/.test(nota.note ?? '') && !/se aplicó en un reintento/.test(nota.note ?? ''),
+      `(m3) procesado «sin aplicar» en el barrido: 0 aplicados (${by.n}) y su alerta se cierra diciendo que no se aplicó (${(nota.note ?? '').slice(0, 70)})`);
+    // Y el barrido de las alertas, si el cierre en el acto se cortó: tampoco dice «se aplicó».
+    const Z = { id: `evt_fake_w9t12e_${RUN}`, type: 'account.updated' };
+    await db.query(`insert into stripe_events (id, type, payload, processed_at, error, attempts) values ($1, $2, '{}'::jsonb, now(), 'sin aplicar: la cuenta no está en el libro (todavía sin fila)', 9)`, [Z.id, Z.type]);
+    await alertas.alertar('webhook_stuck', Z.id, { monto: 0, detalle: { es: 'prueba m3b', en: 'test m3b' } });
+    await alertas.cerrarAlertasResueltas().catch(() => 0);
+    const nz = (await q1(`select n.note from money_alert_notes n join money_alerts a on a.id = n.alert_id where a.kind = 'webhook_stuck' and a.subject_id = $1 and n.action = 'resuelta_sola'`, [Z.id]))?.note ?? '';
+    ok(/SIN aplicarse/.test(nz), `(m3) el barrido de las alertas cierra la de un evento procesado sin aplicar diciéndolo (${nz.slice(0, 70)})`);
   }
 
   // Nada de esta prueba queda sin aplicar (el barrido de otra no lo encuentra).
@@ -477,4 +559,9 @@ async function tel() {
   process.exit(fallas ? 1 : 0);
 })().catch(async (e) => { console.error('✗', e); try { await D.db().end(); } catch { /* */ } process.exit(1); });
 
+// m4 · Las filas del aviso del resultado (biz_dispute_end) del pedido de ese cobro, en la campana de la dueña.
+async function avisosFin(p) {
+  return Number((await D.db().query(`select count(*)::int as n from notifications n join payments x on x.id = $1::bigint join operations o on o.id = x.operation_id
+    where n.tpl = 'biz_dispute_end' and n.body like '%#' || o.number || '%'`, [p])).rows[0].n);
+}
 async function pagoDe(p) { return Number((await D.db().query(`select refunded_cents from payments where id = $1::bigint`, [p])).rows[0].refunded_cents); }

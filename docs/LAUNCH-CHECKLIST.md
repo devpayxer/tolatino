@@ -2645,6 +2645,10 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       reintentar (la fila nace con el estado de una cuenta recién creada y el alta se pide después de insertarla); `registrarPayout` dice si escribió. El
       aviso del resultado con llave `disputa-fin-<id>`, diciendo si quedó (si no, el evento falla) y re-pedido en el reintento y en el cierre «superado».
       `aplicar()` lanza con un tipo de ESTADO_POR_OBJETO. Guardián eventoViejoNoPisa ampliado (n1-n3), al revés +14 casos, webhook9t sección 11 (n1-n4).
+      **Revisión de Fable de c4a281c (m1-m5, 3 dic):** los efectos del cierre (closed_at, failure_code, el caso de Colas y su auditoría) en
+      `efectosCierreEn`, idempotentes, también cuando un `updated` deja la disputa final o el `closed` queda «superado» / «ya en ese estado»; la alerta
+      notice_stuck de un aviso de la disputa, una por disputa; el procesado «sin aplicar» o «superado» ya no cierra su webhook_stuck como aplicado ni
+      cuenta en el barrido; applied_at con clock_timestamp(); cada «aplicado» de aplicarEstado sale de su escritura. webhook9t sección 12.
 - [ ] **→ 9t** · **Al elegir la base de producción: los candados de sesión de Postgres no funcionan detrás de un pooler en modo transacción (3 dic,
       tercera revisión de Fable de 77a3e27, m4):** `pg_advisory_lock` (de sesión) queda en la conexión del servidor que el pooler (PgBouncer en modo
       transaction, el pooler de un proveedor gestionado) le da a otra petición: no protege nada y puede quedar puesto. Hoy el código no usa ninguno (el

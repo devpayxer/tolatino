@@ -38,11 +38,13 @@ export async function registrarDisputaEn(c: PoolClient, x: DatosDisputa): Promis
     const p = (await c.query<{ id: string; op: string; biz: string; city: string | null }>(
       `select id::text, operation_id::text as op, business_id as biz, city_id as city from payments where stripe_payment_intent = $1`, [x.pi])).rows[0];
     const st = ESTADO_STRIPE[x.status ?? "needs_response"] ?? "needs_response";
-    const d = (await c.query<{ id: string; nuevo: boolean }>(
+    // m1 · El estado de antes (para la auditoría del cierre, si este evento la deja ganada, perdida o devuelta).
+    const antes = (await c.query<{ st: string }>(`select status as st from disputes where stripe_dispute_id = $1 for update`, [x.stripeId])).rows[0]?.st ?? null;
+    const d = (await c.query<{ id: string; nuevo: boolean; st: string; city: string | null }>(
       `insert into disputes (stripe_dispute_id, payment_id, operation_id, business_id, city_id, amount_cents, reason, status, evidence_due_by, simulated)
        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        on conflict (stripe_dispute_id) do update set status = case when disputes.status in ('won', 'lost', 'accepted') then disputes.status else excluded.status end, updated_at = now()
-       returning id::text, (xmax = 0) as nuevo`,
+       returning id::text, (xmax = 0) as nuevo, status as st, city_id as city`,
       [x.stripeId, p?.id ?? null, p?.op ?? null, p?.biz ?? null, p?.city ?? null, Math.max(0, Math.round(x.amount)), MOTIVO[x.reason] ? x.reason : "general", st, x.dueBy, !!x.simulated])).rows[0]!;
     if (d.nuevo) {
       if (p) await c.query(`update payments set failure_code = 'dispute', updated_at = now() where id = $1::bigint`, [p.id]);
@@ -50,7 +52,10 @@ export async function registrarDisputaEn(c: PoolClient, x: DatosDisputa): Promis
       await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('system', null, 'pago.disputa', 'dispute', $1, $2, $3::jsonb)`,
         [d.id, p?.city ?? null, JSON.stringify({ monto: money(x.amount), motivo: (MOTIVO[x.reason] ?? MOTIVO.general!).es })]);
     }
-    return { ...d, biz: p?.biz ?? null, op: p?.op ?? null };
+    // m1 (revisión de Fable de c4a281c) · Un charge.dispute.updated que ya trae el estado final (o la disputa que nace así) deja los efectos del cierre
+    // en la misma transacción: si no, el closed que llega después la encuentra «ya en ese estado» (o queda «superado») y nadie los escribía.
+    await efectosCierreEn(c, { id: d.id, city: d.city, antes: antes ?? "needs_response" }, d.st);
+    return { id: d.id, nuevo: d.nuevo, biz: p?.biz ?? null, op: p?.op ?? null };
   }
 }
 // 3 dic (revisión de Fable de e59d2ad, M4) · El aviso al negocio sale después del commit: si se cortaba (o no quedaba), el reintento del webhook ya no
@@ -86,23 +91,35 @@ export async function cerrarDisputaEn(c: PoolClient, stripeId: string, status: s
     if (!x) throw new Error("la disputa todavía no está en el libro (el cierre llegó antes)");
     const st = ESTADO_STRIPE[status] ?? status;
     if (!["won", "lost", "accepted", "under_review", "needs_response"].includes(st)) return null;
-    // Ya en ese estado, o ya cerrada (un cierre no vuelve atrás): nada que escribir; su estado real, para el aviso con su llave.
-    if (x.antes === st || FINAL.includes(x.antes)) return { ...x, st: x.antes, cambio: false };
+    // Ya en ese estado, o ya cerrada (un cierre no vuelve atrás: un «lost» sobre una ganada no la cambia): no cambia el estado; su estado real, para el
+    // aviso con su llave. m1 · Y los efectos del cierre de su estado real, idempotentes (si un updated la dejó final sin ellos, quedan ahora).
+    if (x.antes === st || FINAL.includes(x.antes)) {
+      await efectosCierreEn(c, x, x.antes);
+      return { ...x, st: x.antes, cambio: false };
+    }
     const d = (await c.query<{ id: string }>(
-      `update disputes d set status = $2, closed_at = case when $2 in ('won', 'lost', 'accepted') then coalesce(d.closed_at, now()) else d.closed_at end, updated_at = now()
+      `update disputes d set status = $2, updated_at = now()
         where d.id = $1::bigint and d.status = $3 returning d.id::text`, [x.id, st, x.antes])).rows[0];
     if (!d) throw new Error("la disputa cambió mientras se cerraba");
-    if (st === "lost") await c.query(`update payments set failure_code = 'dispute_lost', updated_at = now() where id = (select payment_id from disputes where id = $1::bigint)`, [x.id]);
-    if (st === "won") await c.query(`update payments set failure_code = 'dispute_won', updated_at = now() where id = (select payment_id from disputes where id = $1::bigint)`, [x.id]);
-    const k = CERRADA[st];
-    if (k) {
-      const q = (await c.query<{ id: string }>(
-        `update queue_items set status = 'decided', decision = $2, reason = $3, decided_by = null, decided_at = now() where queue = 'disputa' and subject_kind = 'dispute' and subject_id = $1 and status = 'open' returning id::text`,
-        [x.id, k.decision, `El banco la cerró: ${k.es}.`])).rows[0];
-      if (q) await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('system', null, 'disputa.cerrada_banco', 'dispute', $1, $2, $3::jsonb, $4::jsonb)`,
-        [x.id, x.city, JSON.stringify({ disputa: x.antes, caso: "abierto" }), JSON.stringify({ disputa: st, caso: "cerrado", quien: "sistema", cola: q.id })]);
-    }
+    await efectosCierreEn(c, x, st);
     return { ...x, st, cambio: true };
+  }
+}
+/* m1 (revisión de Fable de c4a281c) · Los efectos del cierre de una disputa ganada, perdida o devuelta, en la transacción de quien la deja así (el closed,
+   el updated que ya trae el estado final, el closed «superado»). Idempotentes: closed_at una vez (coalesce), el failure_code del cobro solo si cambia, el
+   caso de Colas solo si sigue abierto y su auditoría solo con él (una vez). Nada si el estado no es final. */
+export async function efectosCierreEn(c: PoolClient, x: { id: string; city: string | null; antes: string }, st: string) {
+  if (!FINAL.includes(st)) return;
+  await c.query(`update disputes set closed_at = now(), updated_at = now() where id = $1::bigint and closed_at is null`, [x.id]);
+  if (st === "lost") await c.query(`update payments set failure_code = 'dispute_lost', updated_at = now() where id = (select payment_id from disputes where id = $1::bigint) and failure_code is distinct from 'dispute_lost'`, [x.id]);
+  if (st === "won") await c.query(`update payments set failure_code = 'dispute_won', updated_at = now() where id = (select payment_id from disputes where id = $1::bigint) and failure_code is distinct from 'dispute_won'`, [x.id]);
+  const k = CERRADA[st];
+  if (k) {
+    const q = (await c.query<{ id: string }>(
+        `update queue_items set status = 'decided', decision = $2, reason = $3, decided_by = null, decided_at = now() where queue = 'disputa' and subject_kind = 'dispute' and subject_id = $1 and status = 'open' returning id::text`,
+      [x.id, k.decision, `El banco la cerró: ${k.es}.`])).rows[0];
+    if (q) await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('system', null, 'disputa.cerrada_banco', 'dispute', $1, $2, $3::jsonb, $4::jsonb)`,
+      [x.id, x.city, JSON.stringify({ disputa: x.antes, caso: "abierto" }), JSON.stringify({ disputa: st, caso: "cerrado", quien: "sistema", cola: q.id })]);
   }
 }
 /* El aviso del resultado (ganada o perdida) al dueño. 3 dic (n2) · Con su llave (unaVez: uno por disputa y dueño) y diciendo si quedó, como el de la
