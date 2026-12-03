@@ -25282,7 +25282,7 @@ const guardianes = {
      colgarla de una tarifa vigente cambiaría el precio sin versión, sin motivo y sin auditoría. Al revés: alrevesTarifas. */
   tarifaSoloInsercion() {
     const G = "tarifaSoloInsercion", MIG = "packages/db/migrations";
-    const TABLAS = { delivery_rates: "reparto_solo_insercion", delivery_rate_zones: "reparto_solo_insercion", delivery_rate_peaks: "reparto_solo_insercion", delivery_rate_weather: "reparto_solo_insercion", delivery_quotes: "delivery_quotes_antes" };
+    const TABLAS = { delivery_rates: "reparto_solo_insercion", delivery_rate_zones: "reparto_solo_insercion", delivery_rate_peaks: "reparto_solo_insercion", delivery_rate_weather: "reparto_solo_insercion", delivery_rate_voids: "reparto_solo_insercion", delivery_quotes: "delivery_quotes_antes" };
     const migs = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => [`${MIG}/${x}`, readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")]);
     const todo = migs.map(([, t]) => t).join("\n");
     for (const [tb, fn] of Object.entries(TABLAS)) {
@@ -25294,17 +25294,17 @@ const guardianes = {
         if (new RegExp(`alter table (?:if exists )?${tb} disable trigger`, "i").test(t)) falla(G, f, 0, `desactiva los triggers de ${tb}`);
       }
     }
-    for (const tb of ["delivery_rates", "delivery_quotes"]) if (!new RegExp(`create trigger ${tb}_sin_truncate before truncate on ${tb} for each statement`).test(todo)) falla(G, MIG, 0, `${tb}: falta el trigger que impide el truncate`);
+    for (const tb of ["delivery_rates", "delivery_rate_voids", "delivery_quotes"]) if (!new RegExp(`create trigger ${tb}_sin_truncate before truncate on ${tb} for each statement`).test(todo)) falla(G, MIG, 0, `${tb}: falta el trigger que impide el truncate`);
     if (!/raise exception/.test(ultimaFn("reparto_solo_insercion"))) falla(G, MIG, 0, "reparto_solo_insercion tiene que lanzar");
     const q = ultimaFn("delivery_quotes_antes");
     if (!/old\.leg_id is null and new\.leg_id is not null and old\.purged_at is null\s+and \(to_jsonb\(new\) - 'leg_id'\) = \(to_jsonb\(old\) - 'leg_id'\) then return new;/.test(q) || !/raise exception 'delivery_quotes es solo de inserción/.test(q))
       falla(G, MIG, 0, "delivery_quotes_antes: solo deja atar el tramo una vez (lo demás igual, sin purgar) y lanza en todo lo otro");
     // Revisión 2 de 9w-1 · La purga (privacidad): lo único que además se deja es vaciar recogida y entrega UNA vez, desde cotizacion_purgar (su marca),
     // de una cotización que nunca fue tramo y venció hace más de ubic_retener_dias; todo lo demás igual. Y el barrido la llama.
-    if (!/if tg_op = 'UPDATE' and current_setting\('tl\.cotizacion_purga', true\) = '1' and old\.leg_id is null and new\.leg_id is null\s+and old\.purged_at is null and new\.pickup is null and new\.dropoff is null and new\.purged_at = now\(\)\s+and old\.expires_at < now\(\) - make_interval\(days => cfg_int\('ubic_retener_dias'\)\)\s+and \(to_jsonb\(new\) - 'pickup' - 'dropoff' - 'purged_at'\) = \(to_jsonb\(old\) - 'pickup' - 'dropoff' - 'purged_at'\) then return new; end if;/.test(q))
+    if (!/if tg_op = 'UPDATE' and current_setting\('tl\.cotizacion_purga', true\) = '1' and old\.leg_id is null and new\.leg_id is null\s+and old\.purged_at is null and new\.pickup is null and new\.dropoff is null and new\.purged_at = now\(\)\s+and old\.expires_at < now\(\) - make_interval\(days => coalesce\(cfg_int\('ubic_retener_dias'\), 14\)\)\s+and \(to_jsonb\(new\) - 'pickup' - 'dropoff' - 'purged_at'\) = \(to_jsonb\(old\) - 'pickup' - 'dropoff' - 'purged_at'\) then return new; end if;/.test(q))
       falla(G, MIG, 0, "delivery_quotes_antes: la purga solo vacía recogida y entrega, una vez, desde cotizacion_purgar, de una cotización sin tramo vencida hace más de ubic_retener_dias (lo demás igual)");
     const pur = ultimaFn("cotizacion_purgar");
-    if (!/perform set_config\('tl\.cotizacion_purga', '1', true\);/.test(pur) || !/where leg_id is null and purged_at is null\s+and expires_at < now\(\) - make_interval\(days => cfg_int\('ubic_retener_dias'\)\)/.test(pur)
+    if (!/perform set_config\('tl\.cotizacion_purga', '1', true\);/.test(pur) || !/where leg_id is null and purged_at is null\s+and expires_at < now\(\) - make_interval\(days => coalesce\(cfg_int\('ubic_retener_dias'\), 14\)\)/.test(pur)
         || !/update delivery_quotes q set pickup = null, dropoff = null, purged_at = now\(\) from v where q\.id = v\.id/.test(pur) || !/perform set_config\('tl\.cotizacion_purga', '', true\);/.test(pur))
       falla(G, MIG, 0, "cotizacion_purgar: con su marca, solo vacía recogida y entrega de las cotizaciones sin tramo vencidas hace más de ubic_retener_dias");
     if (!/\["cotizaciones", async \(\) => \(await import\("\.\/reparto-tarifas"\)\)\.purgarCotizaciones\(\)\]/.test(sinComent("apps/web/lib/barrido.ts")) || !/select cotizacion_purgar\(5000\)/.test(cuerpoFn(sinComent("apps/web/lib/reparto-tarifas.ts"), "purgarCotizaciones")))
@@ -25315,7 +25315,7 @@ const guardianes = {
       falla(G, MIG, 0, "delivery_rate_hija: una zona o una hora pico solo nace con su tarifa (r.created_at <> now() → lanza), en las dos tablas");
     if (!/new\.created_at := now\(\);/.test(ultimaFn("delivery_rates_antes")) || !/create trigger delivery_rates_antes before insert on delivery_rates for each row execute function delivery_rates_antes\(\);/.test(todo))
       falla(G, MIG, 0, "delivery_rates_antes: la hora en que nace una tarifa la pone la base (no se escribe)");
-    const RE = /\b(?:update|delete\s+from|truncate(?:\s+table)?)\s+(?:only\s+)?(delivery_rates|delivery_rate_zones|delivery_rate_peaks|delivery_rate_weather|delivery_quotes)\b/gi;
+    const RE = /\b(?:update|delete\s+from|truncate(?:\s+table)?)\s+(?:only\s+)?(delivery_rates|delivery_rate_zones|delivery_rate_peaks|delivery_rate_weather|delivery_rate_voids|delivery_quotes)\b/gi;
     for (const f of archivos.filter((x) => /^(apps|scripts|infra|services|packages\/db)\//.test(x) && /\.(tsx?|mjs|cjs|js|sql|sh)$/.test(x))) {
       // La única excepción: el update de la purga dentro de cotizacion_purgar (su forma la comprueba arriba). Su marca no se pone en ningún otro lado.
       const t = (/\.sql$/.test(f) ? readFileSync(f, "utf8").replace(/--.*$/gm, "") : sinComent(f)).replace(/create or replace function cotizacion_purgar\([\s\S]*?\$\$[\s\S]*?\$\$/g, "");
@@ -25333,7 +25333,7 @@ const guardianes = {
     const G = "tarifaConMotivo", MIG = "packages/db/migrations", L = "apps/web/lib/reparto-tarifas.ts";
     const migs = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => [`${MIG}/${x}`, readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")]);
     const todo = migs.map(([, t]) => t).join("\n");
-    for (const tb of ["delivery_rates", "delivery_rate_weather"]) {
+    for (const tb of ["delivery_rates", "delivery_rate_weather", "delivery_rate_voids"]) {
       const m = new RegExp(`create table if not exists ${tb} \\(([\\s\\S]*?)\\n\\);`).exec(todo);
       if (!m) { falla(G, MIG, 0, `no encontré la tabla ${tb}`); continue; }
       if (!/\n\s+reason\s+text not null check \(char_length\(btrim\(reason\)\) between 3 and 200\),/.test(m[1])) falla(G, MIG, 0, `${tb}.reason: text not null con su largo (char_length(btrim(reason)) between 3 and 200)`);
@@ -25342,11 +25342,29 @@ const guardianes = {
     }
     for (const f of archivos.filter((x) => /^apps\/.+\.tsx?$/.test(x) && x !== L)) {
       const t = sinComent(f);
-      if (/insert into (delivery_rates|delivery_rate_weather|delivery_rate_zones|delivery_rate_peaks)\b/.test(t)) falla(G, f, 0, `solo ${L} inserta tarifas (con su motivo y su auditoría)`);
+      if (/insert into (delivery_rates|delivery_rate_weather|delivery_rate_zones|delivery_rate_peaks|delivery_rate_voids)\b/.test(t)) falla(G, f, 0, `solo ${L} inserta tarifas (con su motivo y su auditoría)`);
+    }
+    // Revisión 3 de 9w-1 · (a) Una tarifa se programa como mucho a 90 días (la base y la lib). (b) Una programada se anula sin editarla (delivery_rate_voids,
+    // solo antes de entrar en vigor, con la hora de verdad) y la anulada no cuenta NUNCA: toda lectura de la vigente, la última o la programada la excluye.
+    if (!/constraint delivery_rates_tope check \(effective_from <= created_at \+ interval '90 days'\)/.test(todo) || /drop constraint (?:if exists )?delivery_rates_tope/.test(todo))
+      falla(G, MIG, 0, "delivery_rates: una tarifa se programa como mucho a 90 días (delivery_rates_tope)");
+    if (!/if r\.effective_from <= clock_timestamp\(\) then raise exception 'reparto: solo se anula una tarifa que todavía no entró en vigor/.test(ultimaFn("delivery_rate_anular"))
+        || !/create trigger delivery_rate_voids_antes before insert on delivery_rate_voids for each row execute function delivery_rate_anular\(\);/.test(todo))
+      falla(G, MIG, 0, "delivery_rate_voids: solo se anula una tarifa que todavía no entró en vigor (delivery_rate_anular, con clock_timestamp)");
+    const SIN_ANULADA = "not exists (select 1 from delivery_rate_voids v where v.rate_id = ";
+    const tramo9 = ultimaFn("cotizar_tramo");
+    if (!tramo9.includes(`${SIN_ANULADA}x.id)`)) falla(G, MIG, 0, "cotizar_tramo: la tarifa vigente excluye las anuladas (delivery_rate_voids)");
+    for (const f of archivos.filter((x) => /^apps\/.+\.tsx?$/.test(x))) {
+      const t = sinComent(f);
+      if (!/\bdelivery_rates\b/.test(t)) continue;
+      for (const q of t.matchAll(/`[^`]*`/g)) if (/\bfrom delivery_rates (\w+)/.test(q[0]) && /\b(order by|max\(|effective_from <= (?:now\(\)|\$))/.test(q[0])) {
+        const al = /\bfrom delivery_rates (\w+)/.exec(q[0])[1];
+        if (!q[0].includes(`${SIN_ANULADA}${al}.id)`)) falla(G, f, t.slice(0, q.index).split("\n").length, "lee la tarifa vigente, la última o la programada sin excluir las anuladas (delivery_rate_voids): una anulada nunca entra en vigor");
+      }
     }
     if (!existsSync(L)) { falla(G, L, 0, "no existe"); return; }
     const t = sinComent(L);
-    for (const fn of ["nuevaTarifa", "malTiempo"]) {
+    for (const fn of ["nuevaTarifa", "malTiempo", "anularTarifa"]) {
       const i = t.indexOf(`export async function ${fn}(`), j = t.indexOf("\nexport ", i + 10), c = i < 0 ? "" : t.slice(i, j < 0 ? undefined : j);
       if (!c) { falla(G, L, 0, `falta ${fn}`); continue; }
       if (!/const m = String\(motivo \?\? ""\)\.replace\(\/\\s\+\/g, " "\)\.trim\(\);\n\s+if \(m\.length < 3 \|\| m\.length > 200\) return no\(/.test(c)) falla(G, L, 0, `${fn}: pide el motivo (de 3 a 200) antes de nada`);
@@ -25356,6 +25374,9 @@ const guardianes = {
       if (fn === "nuevaTarifa" && (!/await c\.query\(`select pg_advisory_xact_lock\(hashtext\('tarifa:' \|\| \$1\)\)`, \[ciudad\]\);\n\s+const antes = [^\n]*order by r\.id desc limit 1`/.test(c) || !/if \(\(antes\?\.id \?\? null\) !== \(vista \?\? null\)\) return no\(/.test(c)))
         falla(G, L, 0, "nuevaTarifa: con el candado de la ciudad y la versión que vio quien la cambia (la última, también una programada): dos cambios a la vez no se pisan");
       // Revisión 2 de 9w-1 · Bajo el candado: una tarifa nueva no empieza antes que una ya programada (la taparía sin avisar).
+      if (fn === "nuevaTarifa" && !/if \(desde && desde\.getTime\(\) > Date\.now\(\) \+ TOPE_DIAS \* 86_400_000 - 60_000\)/.test(c)) falla(G, L, 0, "nuevaTarifa: la fecha de inicio, como mucho a 90 días (TOPE_DIAS), dicho en palabras");
+      if (fn === "anularTarifa" && (!/await c\.query\(`select pg_advisory_xact_lock\(hashtext\('tarifa:' \|\| \$1\)\)`, \[ciudad\]\);/.test(c) || !/if \(r\.vigor\) return no\(/.test(c)))
+        falla(G, L, 0, "anularTarifa: con el candado de la ciudad, y solo una que todavía no entró en vigor");
       if (fn === "nuevaTarifa" && (!/having coalesce\(\$2::timestamptz, now\(\)\) < max\(r\.effective_from\)`/.test(c) || !/if \(prog\?\.cuando\) return no\(`Hay una tarifa programada para el /.test(c)
           || c.indexOf("having coalesce($2::timestamptz") < c.indexOf("pg_advisory_xact_lock(hashtext('tarifa:'")))
         falla(G, L, 0, "nuevaTarifa: bajo el candado, rechaza empezar antes que una tarifa ya programada («hay una tarifa programada para el…»)");

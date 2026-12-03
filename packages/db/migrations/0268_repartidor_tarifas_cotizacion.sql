@@ -255,9 +255,35 @@ create table if not exists delivery_rates (
   cashout_per_day         integer not null default 2 check (cashout_per_day between 0 and 10),
   created_by              uuid not null references users (id),
   reason                  text not null check (char_length(btrim(reason)) between 3 and 200),
-  created_at              timestamptz not null default now()
+  created_at              timestamptz not null default now(),
+  -- Revisión 3 de 9w-1 · Una tarifa se programa como mucho a 90 días (una fecha tecleada mal, p. ej. 2036, congelaría la ciudad: nada puede
+  -- empezar antes que una programada). created_at lo pone la base (delivery_rates_antes).
+  constraint delivery_rates_tope check (effective_from <= created_at + interval '90 days')
 );
 create index if not exists delivery_rates_vigente on delivery_rates (city_id, effective_from desc, id desc);
+
+-- Anular una tarifa PROGRAMADA (que todavía no entró en vigor) sin editarla: un registro solo de inserción con quién, motivo y auditoría. La anulada
+-- no cuenta nunca: ni para la vigente (cotizar_tramo, tarifaVigente), ni para la última (ultimaTarifa, nuevaTarifa), ni para «hay una programada».
+create table if not exists delivery_rate_voids (
+  id          bigint generated always as identity primary key,
+  rate_id     bigint not null unique references delivery_rates (id),
+  city_id     text not null references cities (id),
+  created_by  uuid not null references users (id),
+  reason      text not null check (char_length(btrim(reason)) between 3 and 200),
+  created_at  timestamptz not null default now()
+);
+create or replace function delivery_rate_anular() returns trigger language plpgsql as $$
+declare r delivery_rates;
+begin
+  select * into r from delivery_rates x where x.id = new.rate_id for update;
+  if r.id is null then raise exception 'reparto: la tarifa % no existe', new.rate_id; end if;
+  if r.effective_from <= clock_timestamp() then raise exception 'reparto: solo se anula una tarifa que todavía no entró en vigor (la %)', r.id; end if;
+  new.city_id := r.city_id;
+  new.created_at := now();
+  return new;
+end $$;
+drop trigger if exists delivery_rate_voids_antes on delivery_rate_voids;
+create trigger delivery_rate_voids_antes before insert on delivery_rate_voids for each row execute function delivery_rate_anular();
 
 create table if not exists delivery_rate_zones (
   id          bigint generated always as identity primary key,
@@ -336,9 +362,13 @@ drop trigger if exists delivery_rate_peaks_inmutable on delivery_rate_peaks;
 create trigger delivery_rate_peaks_inmutable before update or delete on delivery_rate_peaks for each row execute function reparto_solo_insercion();
 drop trigger if exists delivery_rate_weather_inmutable on delivery_rate_weather;
 create trigger delivery_rate_weather_inmutable before update or delete on delivery_rate_weather for each row execute function reparto_solo_insercion();
+drop trigger if exists delivery_rate_voids_inmutable on delivery_rate_voids;
+create trigger delivery_rate_voids_inmutable before update or delete on delivery_rate_voids for each row execute function reparto_solo_insercion();
 -- Ni un truncate.
 drop trigger if exists delivery_rates_sin_truncate on delivery_rates;
 create trigger delivery_rates_sin_truncate before truncate on delivery_rates for each statement execute function reparto_solo_insercion();
+drop trigger if exists delivery_rate_voids_sin_truncate on delivery_rate_voids;
+create trigger delivery_rate_voids_sin_truncate before truncate on delivery_rate_voids for each statement execute function reparto_solo_insercion();
 
 -- ════════════════════ (5) Cotización ════════════════════
 create table if not exists delivery_quotes (
@@ -390,7 +420,7 @@ begin
   -- ubic_retener_dias, pierde recogida y entrega (los montos y la ruta medida quedan).
   if tg_op = 'UPDATE' and current_setting('tl.cotizacion_purga', true) = '1' and old.leg_id is null and new.leg_id is null
      and old.purged_at is null and new.pickup is null and new.dropoff is null and new.purged_at = now()
-     and old.expires_at < now() - make_interval(days => cfg_int('ubic_retener_dias'))
+     and old.expires_at < now() - make_interval(days => coalesce(cfg_int('ubic_retener_dias'), 14))
      and (to_jsonb(new) - 'pickup' - 'dropoff' - 'purged_at') = (to_jsonb(old) - 'pickup' - 'dropoff' - 'purged_at') then return new; end if;
   raise exception 'delivery_quotes es solo de inserción (la cotización guardada manda)';
 end $$;
@@ -407,7 +437,7 @@ declare n integer;
 begin
   perform set_config('tl.cotizacion_purga', '1', true);
   with v as (select id from delivery_quotes where leg_id is null and purged_at is null
-              and expires_at < now() - make_interval(days => cfg_int('ubic_retener_dias')) order by expires_at limit lim for update skip locked),
+              and expires_at < now() - make_interval(days => coalesce(cfg_int('ubic_retener_dias'), 14)) order by expires_at limit lim for update skip locked),
        u as (update delivery_quotes q set pickup = null, dropoff = null, purged_at = now() from v where q.id = v.id returning 1)
   select count(*) into n from u;
   perform set_config('tl.cotizacion_purga', '', true);
@@ -460,7 +490,8 @@ begin
     if p_driver is null or punto is null or not st_dwithin(punto, p_origin, 100) then raise exception 'reparto: origen que no es el punto del repartidor'; end if;
   elsif p_driver is not null then raise exception 'reparto: origen del repartidor sin su ruta';
   end if;
-  select * into r from delivery_rates where city_id = p_city and effective_from <= p_at order by effective_from desc, id desc limit 1;
+  select * into r from delivery_rates x where x.city_id = p_city and x.effective_from <= p_at
+     and not exists (select 1 from delivery_rate_voids v where v.rate_id = x.id) order by x.effective_from desc, x.id desc limit 1;
   if r.id is null then raise exception 'reparto: sin tarifa en %', p_city; end if;
   select timezone into tz from cities where id = p_city;
   -- Millas a la décima (lo que se enseña: «1.4 mi × $0.75» tiene que dar la línea). p_meters es todo el viaje (desde el origen si lo hay).

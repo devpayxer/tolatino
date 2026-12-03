@@ -538,7 +538,9 @@ de otro, asiento sin tramo, propina con comisión, devolución después de pagar
 
 ### 9w-3 · Base: tramos, Envíos, Mandao, códigos, link — Opus / alto
 **Qué:** §2.4: `operations.kind`, `shipments`, `shipment_parties`, `delivery_legs`, eventos, códigos por tramo, pruebas por tramo,
-`shipment_links`, `mandao_recurrences`, prohibidos y valor declarado en el servidor, RLS. **No toca:** el despacho.
+`shipment_links`, `mandao_recurrences`, prohibidos y valor declarado en el servidor, RLS. **No toca:** el despacho. **Lo deja 9w-1:** atar la
+cotización al tramo es la única escritura de `delivery_quotes` (`leg_id`, una vez); la retención de las atadas (9w-12) tendrá que tocar
+`delivery_quotes_antes` con su migración.
 **Guardianes:** `tramoConEstadoValido` (la máquina de estados vive en la base) · `telefonoNuncaSale` (ningún DTO ni aviso lleva un teléfono de
 `shipment_parties` o de un usuario) · `linkSoloHash`, `linkVence`, `linkUnaAccion` · `envioConProhibidosAceptados` · `fotoDeEnvioPrivada`.
 **Al revés:** `alrevesEnvios` (abrir el link vencido, en otro dispositivo, dos veces la acción; leer el envío de otro negocio; ver la dirección
@@ -612,7 +614,7 @@ Triángulo en las cuatro puntas · casos límite de §3.6 · revisión de seguri
 abogado y del contador aplicadas · `docs/ayuda/` ES/EN: `repartidor-independiente`, `repartidor-ganancias-y-pagos`, `repartidor-documentos`,
 `envios-del-negocio`, `mandao`, `link-de-entrega`, `llamar-sin-ver-el-numero`, `admin-tarifas-de-reparto`, `admin-pagos-a-repartidores`, y las
 que cambian (`repartidor`, `panel-entrega`, `admin-repartidores`) · declaración de datos de las tiendas · lista de REVISION para el fundador ·
-retención de las `delivery_quotes` atadas a un tramo (siguen la del tramo; las que nunca fueron tramo ya las purga 9w-1: `cotizacion_purgar` desde el barrido, a los `ubic_retener_dias`, vacía recogida y entrega una vez; el origen del repartidor no se guarda nunca) · confirmación completa. **Hecho:** LAUNCH sin líneas `9w` pendientes, o cada una apagada por su interruptor con la decisión del fundador.
+retención de las `delivery_quotes` atadas a un tramo (siguen la del tramo; las que nunca fueron tramo ya las purga 9w-1: `cotizacion_purgar` desde el barrido, a los `ubic_retener_dias`, vacía recogida y entrega una vez; el origen del repartidor no se guarda nunca). Ojo: purgar las atadas exige tocar el trigger `delivery_quotes_antes` (hoy solo deja atar el tramo y la purga de las que nunca fueron tramo), con su migración, su caso al revés y el guardián tarifaSoloInsercion al día · confirmación completa. **Hecho:** LAUNCH sin líneas `9w` pendientes, o cada una apagada por su interruptor con la decisión del fundador.
 
 ---
 

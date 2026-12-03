@@ -114,6 +114,7 @@
     "driver_terms": { "reglas": [ { "col": "proposed_by", "accion": "guardar", "porque": "negocio", "fusion": "no" } ] },
     "delivery_rates": { "equipo": ["created_by"] },
     "delivery_rate_weather": { "equipo": ["created_by"] },
+    "delivery_rate_voids": { "equipo": ["created_by"] },
     "delivery_quotes": { "reglas": [ { "col": "created_by", "accion": "guardar", "porque": "dinero", "fusion": "no" }, { "col": "driver_user", "accion": "guardar", "porque": "dinero", "fusion": "no" } ] },
     "delivery_positions": { "reglas": [ { "col": "rider_user_id", "accion": "guardar", "porque": "vence", "fusion": "no" } ] },
     "delivery_tracks": { "reglas": [ { "col": "rider_user_id", "accion": "guardar", "porque": "ley", "fusion": "no" } ] },

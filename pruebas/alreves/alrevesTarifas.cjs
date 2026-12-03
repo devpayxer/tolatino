@@ -294,7 +294,25 @@ async function base() {
       `otra que empezaría antes que la programada: no entra y lo dice (ES/EN) («${P1.ok ? 'entró' : P1.msg.es}»)`);
     const P0 = await T.nuevaTarifa(SA, 'hzl', vals, 'Prueba al revés: desde ahora', P.ok ? P.id : null);
     ok(!P0.ok && /programada/.test(P0.msg.es), 'ni una «desde ahora» con una programada por delante');
-    ok((await T.nuevaTarifa(SA, 'hzl', vals, 'Prueba al revés: después de la programada', P.ok ? P.id : null, { desde: dia(3) })).ok, 'control: a partir de la programada, sí');
+    const Q = await T.nuevaTarifa(SA, 'hzl', vals, 'Prueba al revés: después de la programada', P.ok ? P.id : null, { desde: dia(3) });
+    ok(Q.ok, 'control: a partir de la programada, sí');
+    // Revisión 3 de 9w-1 (X1): una programada por error no congela la ciudad. Tope de 90 días, y anular una programada (sin editarla).
+    const R2036 = await T.nuevaTarifa(SA, 'hzl', vals, 'Prueba al revés: tecleo 2036', Q.ok ? Q.id : null, { desde: '2036-01-01T12:00:00Z' });
+    ok(!R2036.ok && /90 días/.test(R2036.msg.es) && /90 days/.test(R2036.msg.en), `una fecha tecleada mal (2036): no entra y lo dice (ES/EN) («${R2036.ok ? 'entró' : R2036.msg.es}»)`);
+    ok(/delivery_rates_tope/.test((await falla(`insert into delivery_rates (${COLS_T}, effective_from, created_by, reason) values ('hzl', ${VALS}, '2036-01-01', $1, 'Prueba al revés: 2036 por la base')`, [ADM])) ?? ''), 'ni por la base (delivery_rates_tope)');
+    const vigenteAntes = await T.ultimaTarifa('hzl');
+    const anT1 = await T.anularTarifa(SA, 'hzl', T1.ok ? T1.id : '0', 'Prueba al revés: anular la vigente');
+    ok(!anT1.ok && /ya entró en vigor/.test(anT1.msg.es) && /already in effect/.test(anT1.msg.en), 'una tarifa ya vigente no se anula (se cambia con una nueva) (ES/EN)');
+    ok(/todavía no entró en vigor/.test((await falla(`insert into delivery_rate_voids (rate_id, city_id, created_by, reason) values ($1, 'hzl', $2, 'Prueba al revés: por la base')`, [T1.ok ? T1.id : 0, ADM])) ?? ''), 'ni por la base');
+    const anQ = await T.anularTarifa(SA, 'hzl', Q.ok ? Q.id : '0', 'Prueba al revés: me equivoqué de fecha');
+    const anP = await T.anularTarifa(SA, 'hzl', P.ok ? P.id : '0', 'Prueba al revés: me equivoqué de fecha');
+    ok(anQ.ok && anP.ok && vigenteAntes === (Q.ok ? Q.id : null) && (await T.ultimaTarifa('hzl')) === (T1.ok ? T1.id : null), `anular las dos programadas: la última vuelve a ser la vigente (${await T.ultimaTarifa('hzl')})`);
+    ok(!(await T.anularTarifa(SA, 'hzl', P.ok ? P.id : '0', 'Prueba al revés: otra vez')).ok, 'una anulada no se anula dos veces');
+    ok(/solo de inserción/.test((await falla(`delete from delivery_rate_voids where rate_id = $1`, [P.ok ? P.id : 0])) ?? ''), 'y la anulación no se borra (solo de inserción)');
+    const YA = await T.nuevaTarifa(SA, 'hzl', vals, 'Prueba al revés: inmediata tras anular', T1.ok ? T1.id : null);
+    ok(YA.ok, `con las programadas anuladas, una tarifa inmediata entra (${YA.ok ? YA.id : JSON.stringify(YA.msg)})`);
+    const luego = await v1(COT(3219, 'null, null', "now() + interval '3 days 1 hour'"));
+    ok(luego && luego.rate_id === (YA.ok ? YA.id : null), `la anulada nunca entra en vigor: dentro de 3 días la cotización usa la inmediata (${luego?.rate_id}), no ${Q.ok ? Q.id : '?'}`);
   } catch (e) {
     ok(false, `la parte A se cortó: ${e.stack || e.message}`);
   } finally {
@@ -323,7 +341,7 @@ const casos = [
   ['tarifaSoloInsercion', 'la cotización que deja cambiar algo más que el tramo', MIG, "and (to_jsonb(new) - 'leg_id') = (to_jsonb(old) - 'leg_id') then return new; end if;", 'then return new; end if;', true],
   ['tarifaSoloInsercion', 'las zonas sin su trigger', MIG, 'create trigger delivery_rate_zones_inmutable before update or delete on delivery_rate_zones for each row execute function reparto_solo_insercion();', '', true],
   ['tarifaSoloInsercion', 'control: el código lee una tarifa', TE, ANCLA_TE, extra('select id from delivery_rates where city_id = $1'), false],
-  ['tarifaConMotivo', 'el motivo de la tarifa opcional', MIG, '  reason                  text not null check (char_length(btrim(reason)) between 3 and 200),\n  created_at              timestamptz not null default now()\n);\ncreate index if not exists delivery_rates_vigente', '  reason                  text,\n  created_at              timestamptz not null default now()\n);\ncreate index if not exists delivery_rates_vigente', true],
+  ['tarifaConMotivo', 'el motivo de la tarifa opcional', MIG, '  reason                  text not null check (char_length(btrim(reason)) between 3 and 200),\n  created_at              timestamptz not null default now(),\n  -- Revisión 3', '  reason                  text,\n  created_at              timestamptz not null default now(),\n  -- Revisión 3', true],
   ['tarifaConMotivo', 'la auditoría de la tarifa sin motivo', LT, 'desde: desde?.toISOString() ?? null }, reason: m });', 'desde: desde?.toISOString() ?? null }, reason: null });', true],
   ['tarifaConMotivo', 'el mal tiempo sin pedir motivo', LT, '  if (m.length < 3 || m.length > 200) return no("Escribe el motivo (de 3 a 200 letras).", "Write the reason (3 to 200 characters).");\n', '', true],
   ['tarifaConMotivo', 'otro archivo inserta una tarifa', TE, ANCLA_TE, extra("insert into delivery_rates (city_id, reason) values ($1, 'x')"), true],
@@ -359,11 +377,20 @@ const casos = [
   // Revisión 2 de 9w-1.
   ['millasDelServidor', 'la cotización guarda el origen del repartidor (N1)', MIG, '  purged_at            timestamptz,', '  origin               geography(point, 4326),\n  purged_at            timestamptz,', true],
   ['millasDelServidor', 'cotizar() sin volver a leer el punto si el repartidor se movió (N5)', LT, '      if (t.startsWith("reparto: origen") && quien !== null && intento === 0) continue;\n', '', true],
-  ['tarifaSoloInsercion', 'la purga sin plazo (N1)', MIG, "     and old.expires_at < now() - make_interval(days => cfg_int('ubic_retener_dias'))\n", '', true],
+  ['tarifaSoloInsercion', 'la purga sin plazo (N1)', MIG, "     and old.expires_at < now() - make_interval(days => coalesce(cfg_int('ubic_retener_dias'), 14))\n", '', true],
   ['tarifaSoloInsercion', 'la purga que deja cambiar algo más (N1)', MIG, "     and (to_jsonb(new) - 'pickup' - 'dropoff' - 'purged_at') = (to_jsonb(old) - 'pickup' - 'dropoff' - 'purged_at') then return new; end if;", '     then return new; end if;', true],
   ['tarifaSoloInsercion', 'el barrido sin la purga de cotizaciones (N1)', 'apps/web/lib/barrido.ts', '        ["cotizaciones", async () => (await import("./reparto-tarifas")).purgarCotizaciones()],\n', '', true],
   ['tarifaSoloInsercion', 'otro archivo pone la marca de la purga (N1)', TE, ANCLA_TE, extra("select set_config('tl.cotizacion_purga', '1', true)"), true],
   ['tarifaConMotivo', 'una tarifa nueva que tapa una programada (N2)', LT, '    if (prog?.cuando) return no(', '    if (false) return no(', true],
+  // Revisión 3 de 9w-1.
+  ['tarifaConMotivo', 'una tarifa programada sin tope en la base (X1)', MIG, "  constraint delivery_rates_tope check (effective_from <= created_at + interval '90 days')", "  constraint delivery_rates_tope check (effective_from is not null)", true],
+  ['tarifaConMotivo', 'una tarifa programada sin tope en la lib (X1)', LT, '  if (desde && desde.getTime() > Date.now() + TOPE_DIAS * 86_400_000 - 60_000)', '  if (false)', true],
+  ['tarifaConMotivo', 'anular una tarifa ya vigente (X1)', MIG, '  if r.effective_from <= clock_timestamp() then raise exception', '  if false then raise exception', true],
+  ['tarifaConMotivo', 'la vigente que cuenta una anulada (X1)', LT, 'r.effective_from <= now() and not exists (select 1 from delivery_rate_voids v where v.rate_id = r.id) order by', 'r.effective_from <= now() order by', true],
+  ['tarifaConMotivo', 'cotizar_tramo que cuenta una anulada (X1)', MIG, '     and not exists (select 1 from delivery_rate_voids v where v.rate_id = x.id) order by x.effective_from desc', '     order by x.effective_from desc', true],
+  ['tarifaConMotivo', 'anular sin motivo (X1)', LT, '  if (m.length < 3 || m.length > 200) return no("Escribe por qué se anula (de 3 a 200 letras).", "Write why it is canceled (3 to 200 characters).");\n', '', true],
+  ['tarifaSoloInsercion', 'la anulación sin su trigger (X1)', MIG, 'create trigger delivery_rate_voids_inmutable before update or delete on delivery_rate_voids for each row execute function reparto_solo_insercion();', '', true],
+  ['tarifaSoloInsercion', 'la purga que deja de purgar si falta la configuración (X3)', MIG, "              and expires_at < now() - make_interval(days => coalesce(cfg_int('ubic_retener_dias'), 14))", "              and expires_at < now() - make_interval(days => cfg_int('ubic_retener_dias'))", true],
   ['cotizacionManda', 'otro archivo suma montos de la tarifa (N4)', TE, ANCLA_TE, `${ANCLA_TE}\nimport { tarifaVigente } from "./reparto-tarifas";\nexport const sembrado = async (c: string) => { const t = await tarifaVigente(c); return t ? t.base_cents + 100 : 0; };`, true],
   ['cotizacionManda', 'otro archivo redondea con un monto de la tarifa (N4)', TE, ANCLA_TE, `${ANCLA_TE}\nimport { tarifaVigente } from "./reparto-tarifas";\nexport const sembrado = async (c: string) => Math.round((await tarifaVigente(c))?.fee_miles ?? 0);`, true],
   ['cotizacionManda', 'control: otro archivo solo nombra los montos (los enseña) (N4)', TE, ANCLA_TE, `${ANCLA_TE}\nimport { tarifaVigente } from "./reparto-tarifas";\nexport const sembrado = async (c: string) => { const t = await tarifaVigente(c); return t ? { base: t.base_cents, millas: t.max_miles, dolares: t.fee_cents / 100 } : null; };`, false],
