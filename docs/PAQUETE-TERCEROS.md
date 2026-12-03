@@ -6,6 +6,7 @@
 
 Resumen
 - 12 terceros: Cloudflare/dominio · Telnyx · Meta · Apple+Google+Firebase (LAUNCH no los separa) · abogado · contador · Copyright Office (agente DMCA) · Stripe · Amazon SES · Anthropic · proveedor de producción · GitHub (token de administración).
+- **3 dic (decisión AZ):** se suma el bloque 13, «Paquete AZ» (repartidor independiente, Envíos y Mandao): Telnyx Voice, el servicio de antecedentes (Checkr, tercero nuevo), Stripe (Instant Payouts y 1099), las preguntas nuevas del abogado (A-52 a A-60) y del contador (C-13 a C-16), el seguro del reparto y los diseños que faltan.
 - Líneas abiertas de LAUNCH que esperan a terceros, recontadas hoy por su texto (las 181 de la Clase C de ayer siguen abiertas): Tiendas Apple/Google 53 · Abogado 36 (+1 línea DMCA que ayer no estaba en C) · Dominio/Cloudflare 22 · Telnyx 18 · Proveedor de producción 17 (+1, Supabase viejo) · Stripe 9 · Anthropic 9 · Contador 5 · Meta 1 · SES 1 · token GitHub 1. Más 9 líneas de «otro» (teléfono/iPad tuyo 5, revisor externo 2, servicios reales en el sandbox 2). Total 181, más 3 líneas sueltas que ayer no estaban en C (12 Supabase viejo, 1279 Grupo de Google, 1630 agente DMCA) = 184.
 - Hay líneas compartidas: 1150 y 1816 (SMS) también piden a Meta; 1816 también a SES; 1199 (tiendas) también al abogado; 1055, 1135 y 1175 (abogado) nombran a Anthropic, Telnyx y Meta. Cada una está contada una sola vez, en su tercero principal.
 - Orden recomendado: 1 Cloudflare/dominio → 2 Telnyx (10DLC) → 3 Meta → 4 Apple/Google/Firebase → 5 abogado → 6 contador → 7 Copyright Office → 8 Stripe → 9 Amazon SES → 10 Anthropic → 11 proveedor de producción → 12 token GitHub.
@@ -221,6 +222,7 @@ Paquete 8-3 (declaraciones; con la pantalla lado a lado de Sistema › Apps › 
 ## 5. Abogado de Pennsylvania — Paquete 9-2.1 y 9-2.3 (36 líneas)
 
 **Qué desbloquea**
+- **3 dic (decisión AZ):** «Abogado y contador del bloque 9w» (→ 9w-12), preguntas A-52 a A-60 de `docs/legal/para-el-abogado.md`; pasos en el bloque 13.
 - Textos legales: «El texto final de las 14 páginas de docs/legal/» (1625) · «Dónde más se anota la aceptación» (1632) · «Abogado: aviso de IA en Términos y Privacidad» (1055) · «7f · Para el abogado: respuestas automáticas» (1116) · «7g · Para el abogado y Privacidad» (1135) · «7h · Para el abogado: TCPA / 10DLC» (1175)
 - Comunidad y fotos: «5a · Comunidad, abogado (§3): Sección 230» (613) · «5c · Revisión de seguridad con abogado: 18+» (649) · «5d · Abogado: Sección 230 y DMCA §512» (651) · «5d · Licencia del modelo de fotos» (654) · «5d · NCMEC» (667) · «5g · Abogado: monedas sin valor y cupones» (704) · «5h · Abogado: LibreTranslate es AGPL-3.0» (720)
 - Eventos y dinero: «6c · Abogado: ley de reventa» (822) · «6d · Abogado: política de cancelación» (858) · «6e · Abogado: To'Latino como comerciante del cobro» (878) · «6i · Términos y políticas» (969) · «Layaway (4r)» (521) · «Pro · cobrar en la app (4l)» (501)
@@ -258,6 +260,7 @@ Paquete 8-3 (declaraciones; con la pantalla lado a lado de Sistema › Apps › 
 ## 6. Contador — Paquete 9-2.2 (5 líneas)
 
 **Qué desbloquea**
+- **3 dic (decisión AZ):** «Abogado y contador del bloque 9w» (→ 9w-12), preguntas C-13 a C-16 de `docs/legal/para-el-contador.md`; pasos en el bloque 13.
 - «Recibo por correo de cada cobro de Pro e impuesto» (405)
 - «Impuesto de Auto y Hogar (validar con contador)» (442)
 - «Validar con el contador: impuesto de PA solo sobre piezas/materiales» (458)
@@ -489,6 +492,63 @@ Paquete 8-3 (declaraciones; con la pantalla lado a lado de Sistema › Apps › 
 
 **Qué puede salir mal**
 - Hay que no mezclarlo con el token de «Pedir un build», que es otro y de menor poder (1389).
+
+---
+
+## 13. Paquete AZ — repartidor independiente, Envíos y Mandao (3 dic; bloque 9w)
+
+> Nace con la decisión AZ (3 dic) y el plan `docs/diseno/plan/repartidor-envios-mandao.md` (§3.9, §7 y §7.4). Se pide al empezar 9w-0. Las
+> líneas de LAUNCH son las de «Repartidor independiente, Envíos y Mandao (decisión AZ, 3 dic) — bloque 9w», citadas por sus primeras palabras.
+> Los precios del plan son de lista y de memoria, sin verificar: precio: verlo en el momento.
+
+**Qué desbloquea**
+- «Llamar con número oculto (§0 #4)» (→ 9w-6) · «Llamada y mensaje enmascarados» (→ 9w-6, en «Repartidor (bloque 2l)»)
+- «Papeles del independiente (§0 #5)» (→ 9w-5)
+- «Dinero del independiente (§0 #1)» (→ 9w-2)
+- «Abogado y contador del bloque 9w» (→ 9w-12): preguntas A-52 a A-60 y C-13 a C-16
+- «Diseños que faltan del bloque 9w» (→ 9w-10)
+
+**Qué necesitas a mano**
+- La cuenta de Telnyx del SMS (bloque 2): la voz va en la misma cuenta.
+- Datos de la empresa para acreditarla ante el servicio de antecedentes (Checkr pide revisar a la empresa y el propósito permitido; tarda días).
+  El repo no lista los documentos: por confirmar.
+- La cuenta de Stripe con Connect (bloque 8).
+- Presupuesto: la voz de Telnyx y la verificación de antecedentes ya están en PLAN §8 por AZ; el seguro del reparto es un costo mensual nuevo
+  que no está (plan §10 #5): decisión tuya.
+
+**Pasos desde el teléfono**
+1. **Telnyx:** activa la voz y compra un número local (570). Son dos toques; Claude hace el resto por la API (la aplicación de voz, el webhook y
+   el registro de identidad del número para que no salga como «posible spam»).
+2. **Checkr:** crea la cuenta, firma el propósito permitido y pasa la acreditación de la empresa. La clave va al formulario seguro del entorno
+   (nunca al chat).
+3. **Stripe:** activa Instant Payouts y los formularios de impuestos (1099) de Connect, y actualiza el perfil de la plataforma («pagamos a
+   repartidores»).
+4. **Abogado y contador:** reenvíales `docs/legal/para-el-abogado.md` y `para-el-contador.md`; ya traen las preguntas nuevas A-52 a A-60 y
+   C-13 a C-16 (tema «Repartidores independientes, Envíos y Mandao»).
+5. **Seguro:** pide una cotización a un corredor (responsabilidad por autos que no son de To'Latino y accidente ocupacional; plan §10 #5). Se
+   decide con la respuesta del abogado (A-53).
+6. **Apple y Google:** nada que firmar; Claude actualiza la declaración de ubicación y de datos del Repartidor (8-3) y te llega para el OK.
+7. **Diseños:** las pantallas que faltan (plan §6.4): el panel del negocio para Envíos y el alta del independiente.
+
+**Qué sale de ahí y dónde se guarda**
+- El número de voz de Telnyx: no es secreto; la llave es la misma del SMS (Super Admin › Sistema › Integraciones › Proveedores, sitio B).
+- La clave de Checkr y el secreto de su webhook → Super Admin › Sistema › Integraciones › Proveedores (sitio B), como las demás llaves del
+  servidor. El nombre exacto de la variable no existe todavía: lo crea 9w-5.
+- Stripe: no hay llave nueva; Instant Payouts y los 1099 son ajustes de la cuenta.
+- Respuestas del abogado y del contador: documento, como en los bloques 5 y 6.
+
+**Qué hago yo después, solo**
+- 9w-6: la llamada contra la cuenta real (hasta entonces, el simulador propio), una llamada de prueba entre dos teléfonos en el sandbox y su
+  costo en el guardián de Costos.
+- 9w-5: la integración real de Checkr (invitación, webhooks firmados, decisión adversa) en el sandbox; hasta entonces, el simulador.
+- 9w-2: los pagos a repartidores contra Stripe en modo prueba (transferencias separadas, pago del lunes, «Cobrar ahora»).
+- 9w-12: aplicar las respuestas del abogado y del contador a los textos, a los términos del repartidor y a las reglas del producto.
+
+**Qué puede salir mal**
+- Checkr puede tardar días o pedir una revisión de la empresa; si no aprueba la cuenta, la segunda opción es Yardstik (plan §7.2).
+- Sin la respuesta del abogado sobre la figura del independiente (A-52) y el seguro (A-53), los independientes no se encienden en producción.
+- Stripe tiene que habilitar las transferencias a personas e Instant Payouts en la cuenta real; plazo: no lo sé.
+- Sin el número de voz, el botón «Llamar» no aparece y quedan los mensajes de la app (nunca se cae al número real).
 
 ---
 

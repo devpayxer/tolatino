@@ -390,11 +390,11 @@ en el momento. Se marca solo cuando está hecho de verdad.
 ## Repartidor (bloque 2l, 6 nov 2026)
 - [ ] **→ 9r** · **App de tienda (Capacitor)** «To'Latino Repartidor» apuntando a `/repartidor` (decisión B) con su ícono; ubicación
       en vivo con permiso del sistema (mapa en vivo para el cliente y el negocio, plan §1.4) y push. _Ubicación en vivo y mapa del cliente y del negocio: hechos en 8e (11 nov; ver «Fase 8 · 8e»); la cáscara existe desde 8a y el push desde 8c. Faltan la firma y las tiendas (8h)._ — _9a (11 nov): cáscara (8a), ubicación en vivo y mapa del cliente y del negocio (8e), push (8c) hechos. Faltan la firma y las tiendas._
-- [x] **→ 9n** · **Llamada y mensaje enmascarados** (hoy el botón llama al número real del cliente, solo mientras la entrega está activa). — **✓ 9n (14 nov):** decisión del plan (§6 #20, R1: sin servicio de voz): «Llamar» es al negocio y al cliente se le escribe dentro de la app (frases fijas o un texto corto sin teléfonos ni enlaces; delivery_messages solo inserción; aviso ord_rep_msg). El repartidor nunca recibe el teléfono del cliente (guardián sinTelefonoAlRepartidor). Prueba neg9n paso 3.
+- [ ] **→ 9w-6** · **Llamada y mensaje enmascarados** (hoy el botón llama al número real del cliente, solo mientras la entrega está activa). — _Vuelve a pendiente por la decisión AZ (3 dic): llamar con número oculto (Telnyx Voice) entra antes de abrir, solo con el tramo activo, entre el repartidor y quien recibe o entrega; lo construye 9w-6 (plan `docs/diseno/plan/repartidor-envios-mandao.md` §5.1, Paquete AZ #1). El mensaje dentro de la app ya está hecho (9n, abajo) y se queda._ — **✓ 9n (14 nov), la parte del mensaje:** decisión del plan (§6 #20, R1: sin servicio de voz): «Llamar» es al negocio y al cliente se le escribe dentro de la app (frases fijas o un texto corto sin teléfonos ni enlaces; delivery_messages solo inserción; aviso ord_rep_msg). El repartidor nunca recibe el teléfono del cliente (guardián sinTelefonoAlRepartidor). Prueba neg9n paso 3.
 - [x] **→ 9n** · **Prueba de entrega** (foto, código del cliente) y **código de recogida** del negocio. — **✓ 9n (14 nov):** foto privada (privado/e/, /api/entrega/foto con permiso y auditoría) o el código del cliente con tope de intentos; código de recogida del negocio; la base exige la prueba si el negocio la pide (operations_prueba). Guardián entregaConPrueba; prueba neg9n paso 3; ayuda repartidor-prueba-de-entrega.
 - [x] **→ 9n** · **Ofertas con cuenta regresiva y asignación automática**; entregas múltiples (batch); programados con recordatorio. — **✓ 9n (14 nov):** la oferta con cuenta regresiva a uno o a todos los repartidores en línea; «Aceptar» inicia la ruta (L1267); vence a oferta_seg y el negocio lo sabe. La asignación automática, los lotes (batch) y los programados con recordatorio van en «Fase 9 · 9n» (§6 #21: lotes después de abrir). Prueba neg9n pasos 1–2.
 - [x] **→ 9n** · **Super Admin › Repartidores (ADM-DLV)**: lista, 360°, incidencias (cola) y sanciones. — **✓ 9n (14 nov):** lista con filtros y cursor, 360°, incidencias (cola «entrega», resolver con motivo) y sanciones (aviso, suspensión, baneo; levantar). Sección «dlv» en la matriz. Prueba neg9n paso 4; ayuda admin-repartidores.
-- [x] **→ después de abrir (DA-03)** · **Repartidores de To'Latino** (registro, verificación, payout por Stripe Connect): «más adelante», por ciudad. — _9a (11 nov): Repartidores de To'Latino: «más adelante», por ciudad (§3.9). En `docs/DESPUES-DE-ABRIR.md`._
+- [ ] **→ 9w-1** · **Repartidores de To'Latino** (registro, verificación, payout por Stripe Connect). — _9a (11 nov): «más adelante», por ciudad (§3.9), pasó a `docs/DESPUES-DE-ABRIR.md` como DA-03. **Vuelve por la decisión AZ (3 dic): entra antes de abrir**; sale de DESPUES y su plan es `docs/diseno/plan/repartidor-envios-mandao.md`. Las piezas, cada una con su línea y su destino, están en «Repartidor independiente, Envíos y Mandao (decisión AZ, 3 dic)» al final de esta lista; esta línea se cierra cuando se cierren todas._
 - [x] **→ 9c** · **Accesibilidad:** el botón base ya es accesible (guardián `botonAccesible`); revisar el resto de piezas del sistema
       que usan `div` con onClick (auditoría por clase, decisión T).
 
@@ -5579,3 +5579,37 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       ese día quedó detrás de Cloudflare con HTTPS y la prueba («sin HTTPS») cayó dos veces. _Hecho (3 dic):_ `URL_DOMINIO_PRUEBAS` en
       lib/tiendas/direcciones.ts (TIENDAS_DOMINIO_URL solo fuera de producción, prohibida en producción), servir.sh la apunta a un puerto local donde nadie
       escucha y fich8i exige ECONNREFUSED. Guardián `servidorSinInternetEnPruebas`; al revés en alreves8h (8 casos).
+
+## Repartidor independiente, Envíos y Mandao (decisión AZ, 3 dic) — bloque 9w
+_Plan: `docs/diseno/plan/repartidor-envios-mandao.md` (§0 las piezas, §8 los bloques). Una línea por pieza; el destino es el bloque que la
+cierra, y la línea dice qué otros bloques la completan. Todo nace en el sandbox con su interruptor apagado de fábrica; en 9w-12 cada línea queda
+hecha o apagada por su interruptor con la decisión del fundador._
+- [ ] **→ 9w-1** · **Repartidor independiente de To'Latino (§0 #1):** la misma app del Repartidor recibe de los negocios donde la persona es fija y
+      de To'Latino como independiente (por entrega + por milla; tarifas del Super Admin); puede ser las dos cosas y prende o apaga de quién recibe.
+      Base en 9w-1 (persona, fuentes, términos, tarifas versionadas, cotización del servidor con millas de OSRM); la completan 9w-7 y 9w-8 (app),
+      9w-9 (Super Admin › Tarifas) y 9w-10 (invitación con términos en el panel, espera diseño).
+- [ ] **→ 9w-2** · **Dinero del independiente (§0 #1):** libro solo inserción, saldo derivado, cuentas Express de personas, cargos y transferencias
+      separadas, retener y cobrar por tramo, propina 100 % suya (sin comisión ni cargo), pago del lunes, «Cobrar ahora», pago fallido, pausa con
+      motivo y conciliación. Necesita Paquete AZ #3 (Stripe: Instant Payouts y formularios de impuestos) para lo real; el simulador alcanza para
+      construir. Preguntas A-59 y C-13 a C-16.
+- [ ] **→ 9w-3** · **Envíos (§0 #2):** cualquier negocio (también el que no hace delivery) manda algo a un cliente, lo recoge o hace ida y vuelta;
+      tramos, códigos y pruebas por tramo, link de la otra persona (solo hash, vence, una acción, atado al primer dispositivo), prohibidos y valor
+      declarado en el servidor. Base en 9w-3; la completan 9w-4 (despacho) y 9w-10 (panel del negocio, **espera diseño**). Pregunta A-57.
+- [ ] **→ 9w-11** · **Mandao (§0 #3):** de persona a persona (mandar, traer, entre dos personas), con vuelta y fijo cada semana; paga quien lo pide.
+      Base en 9w-3 y despacho en 9w-4; 9w-11 hace la app de quien pide, el link y el seguimiento (diseño R-002), con El Compa que solo prellena.
+      Pregunta A-57.
+- [ ] **→ 9w-6** · **Llamar con número oculto (§0 #4):** Telnyx Voice, solo con el tramo activo, nadie ve el número del otro, sin grabar; sin Telnyx
+      o con el interruptor apagado el botón no aparece y nunca se cae al número real. Necesita Paquete AZ #1; antes, el simulador. Es la línea
+      «Llamada y mensaje enmascarados» de «Repartidor (bloque 2l)», aquí por pieza. Pregunta A-58.
+- [ ] **→ 9w-5** · **Papeles del independiente (§0 #5):** licencia y seguro del carro con vencimiento (aviso a 30, 7 y 1 día; pausa sola al vencer),
+      verificación de antecedentes (servicio pagado nuevo; recomendado Checkr) con aviso FCRA por separado, consentimiento y decisión adversa en
+      dos pasos; nada sensible se guarda en To'Latino. Necesita Paquete AZ #2 para lo real. Preguntas A-54 y A-55.
+- [ ] **→ 9w-4** · **Si nadie lo toma (§0 #6):** tras los minutos de búsqueda de la tarifa, el tramo pasa a «nadie lo tomó», se libera o devuelve
+      el dinero y se avisa; ya recogido sin quien reciba, vuelve al origen. Sin Uber Direct: 9w-4 quita todo rastro de `uber` (guardián
+      `sinFlotaExterna`). Despacho por tramos con un solo dueño y vencimiento en el servidor.
+- [ ] **→ 9w-12** · **Abogado y contador del bloque 9w:** las preguntas A-52 a A-60 (`docs/legal/para-el-abogado.md`) y C-13 a C-16
+      (`para-el-contador.md`), sumadas al Paquete 9-2 (`docs/PAQUETE-TERCEROS.md` §13, Paquete AZ #4). Sin las respuestas de A-52 (figura del
+      independiente) y A-53 (seguro) no se encienden independientes en producción (plan §10 #5). 9w-12 aplica las respuestas.
+- [ ] **→ 9w-10** · **Diseños que faltan del bloque 9w (plan §6.4, Paquete AZ #7):** el panel del negocio (crear y seguir Envíos, invitación con
+      términos, «si no hay repartidor») y el alta del independiente no tienen diseño entregado: no se inventan (regla 7); el servidor y la base se
+      construyen completos sin ellas.
