@@ -23,7 +23,7 @@ const casos = [
   [A, 'corta: true, que: enCI', 'que: enCI'],
   [A, "fs.copyFileSync(path.join(GUARDIA, f), path.join(dst, f))", "void 0"],
   [A, 'ALREVES_REFS_COMUN: gitComun(raiz)', "ALREVES_REFS_COMUN: ''"],
-  [C, ', ...ARBOL.entornoGuardia(RAIZ, vigia.intentos, ENV, vigia.guardia) } : ENV);', ' } : ENV);'],
+  [C, ', ...ARBOL.entornoGuardia(RAIZ, vigia.intentos, ENV, vigia.guardia) } : t.carril === "e2e"', ' } : t.carril === "e2e"'],
   [C, 'this.guardia = ARBOL.copiarGuardia(this.dir);', ''],
   [C, 'if (real.length) this.cortado = ', 'if (real.length) void ('],
   [C, 'd.push(...c.rojas);', 'void c.rojas;'],

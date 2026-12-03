@@ -17657,7 +17657,7 @@ const guardianes = {
     if (!/\['core\.hooksPath', ganchos\]/.test(ar) || !/\['url\.guardia-bloqueado:\/\/\/\.pushInsteadOf', u\]/.test(ar) || !/new Set\(\['https:\/\/github\.com\/', 'git@github\.com:'\]\)/.test(ar) || !/ALREVES_REFS_COMUN: gitComun\(raiz\), ALREVES_REFS_LOG: registro, PATH: `\$\{ganchos\}\$\{path\.delimiter\}/.test(ar) || !/GIT_CONFIG_COUNT: String\(n \+ pares\.length\)/.test(ar))
       falla(G, A, 0, "entornoGuardia pone core.hooksPath y, por cada URL de empuje (GitHub y los remotos del repo), url.guardia-bloqueado:///.pushInsteadOf por GIT_CONFIG_* (sumando a los que hubiera): ningún empuje sale, con o sin --no-verify, por nombre o por URL; con el .git común y el registro de intentos");
     if (!/function copiarGuardia\(dir\)/.test(a) || !/fs\.copyFileSync\(path\.join\(GUARDIA, f\), path\.join\(dst, f\)\)/.test(a)) falla(G, A, 0, "los ganchos se copian fuera del árbol (copiarGuardia): las suites cambian el árbol y podrían cambiarlos");
-    if (!/\.\.\.ARBOL\.entornoGuardia\(RAIZ, vigia\.intentos, ENV, vigia\.guardia\) \} : ENV\);/.test(c) || !/this\.intentos = join\(this\.dir, "refs-intentos\.log"\);/.test(v) || !/this\.guardia = ARBOL\.copiarGuardia\(this\.dir\);/.test(v))
+    if (!/\.\.\.ARBOL\.entornoGuardia\(RAIZ, vigia\.intentos, ENV, vigia\.guardia\) \} : (?:t\.carril === "e2e" \? \{ \.\.\.ENV, NODE_OPTIONS: `\$\{SIN_INTERNET\} \$\{ENV\.NODE_OPTIONS \?\? ""\}`\.trim\(\) \} : )?ENV\);/.test(c) || !/this\.intentos = join\(this\.dir, "refs-intentos\.log"\);/.test(v) || !/this\.guardia = ARBOL\.copiarGuardia\(this\.dir\);/.test(v))
       falla(G, C, 0, "cada suite al revés corre con el entorno de la guardia (ARBOL.entornoGuardia) y el corredor sabe dónde quedan sus intentos");
     if (!/const c = ARBOL\.refsCompartidas\(RAIZ, this\.ini, ARBOL\.leerIntentos\(this\.intentos\)\);/.test(v) || !/d\.push\(\.\.\.c\.rojas\);/.test(v) || !/const real = c\.rojas\.filter\(\(x\) => x\.corta\);\s*\n\s*if \(real\.length\) this\.cortado = /.test(v) || !/\} catch \(e\) \{ this\.cortado = `no se pudo comprobar las referencias compartidas/.test(v))
       falla(G, C, 0, "tras cada suite el corredor juzga las referencias compartidas (refsCompartidas con los intentos de la suite), suma sus rojas a las de la huella y, si no puede comprobarlas, corta el carril");
@@ -19380,6 +19380,39 @@ const guardianes = {
       const ip2 = s.indexOf(".preparar("), iw = s.search(/writeFileSync\(/);
       if (ip2 < 0 || (iw >= 0 && ip2 > iw)) falla(G, f, 0, "usa guardian-lote sin llamar a LOTE.preparar([...guardianes], R) ANTES de escribir su primer defecto (el primer writeFileSync)");
     }
+  },
+
+  /* 3 dic · pruebasSinFotosDeInternet: el rojo de main del 3 dic (CI 47081578716, 59c13d6, parte 4/8: compa7f dos veces, adm7i y pat002 vencieron a los 30 s
+     en `page.goto` de páginas de sabor-dominicano) no era del código: la semilla de pruebas sirve las fotos de 446 negocios desde images.pexels.com, el
+     «load» del goto espera a que TODAS terminen y la red del corredor hacia afuera se colgó (reproducido en fotosfuera9t con la red hacia afuera colgada:
+     el mismo goto vence con el documento servido). La clase: «una prueba de punta a punta depende de un host de internet». Hoy: (1) pruebas/lib/sin-internet-precarga.cjs
+     cubre cada contexto del navegador (BrowserType.launch → newContext, y launchPersistentContext, en el prototipo: también lo que envuelve la del
+     dispositivo) con una ruta para TODO host que no es local (solo localhost, 127.0.0.1 y [::1] quedan fuera) que contesta al momento las imágenes con una
+     foto propia y deja seguir lo demás (fallback); no se apaga con ninguna variable; (2) pruebas/correr.mjs la pone (envDe) en NODE_OPTIONS de toda prueba de
+     punta a punta, siempre y PRIMERA (antes que la del dispositivo), y no al carril al revés (NODE_OPTIONS entra en la huella del árbol que comparan el corredor
+     y cada suite: con ella ahí, toda suite salía «el árbol NO es el del inicio»); (3) su prueba fotosfuera9t está en el reparto (corre en el CI). Al revés: alrevesSinFotosDeInternet. */
+  pruebasSinFotosDeInternet() {
+    const G = "pruebasSinFotosDeInternet", P = "pruebas/lib/sin-internet-precarga.cjs", C = "pruebas/correr.mjs", T = "pruebas/e2e/fotosfuera9t.cjs", A = "pruebas/reparto.json";
+    for (const f of [P, C, T, A]) if (!existsSync(f)) return falla(G, f, 0, "falta la pieza de «ninguna prueba espera una foto de internet»");
+    const p = sinComent(P);
+    if (!p.includes("const EXTERNA = /^https?:\\/\\/(?!(?:localhost|127\\.0\\.0\\.1|\\[::1\\])(?:[:/]|$))/i;")) falla(G, P, 0, "EXTERNA es todo http(s) que no es esta máquina: solo localhost, 127.0.0.1 y [::1] quedan fuera de la ruta");
+    if (!/if \(route\.request\(\)\.resourceType\(\) === 'image'\) return route\.fulfill\(\{ status: 200, contentType: FOTO\.contentType, body: FOTO\.body/.test(p) || !/return route\.fallback\(\);/.test(p))
+      falla(G, P, 0, "la ruta contesta al momento TODA imagen de afuera con la foto propia (fulfill 200) y deja seguir lo demás (fallback), sin abortar ni esperar a la red");
+    if (!/await ctx\.route\(EXTERNA, contestar\);/.test(p)) falla(G, P, 0, "cada contexto lleva la ruta: ctx.route(EXTERNA, contestar)");
+    if (!/const P = Object\.getPrototypeOf\(pw\.chromium\);/.test(p) || !/P\.launch = async function \(\.\.\.a\) \{ return cubrirNavegador\(await launch\.apply\(this, a\)\); \};/.test(p)
+      || !/P\.launchPersistentContext = async function \(\.\.\.a\) \{ return cubrir\(await persistente\.apply\(this, a\)\); \};/.test(p) || !/b\.newContext = async \(\.\.\.a\) => cubrir\(await nc\(\.\.\.a\)\);/.test(p))
+      falla(G, P, 0, "se cubre en el PROTOTIPO de BrowserType (launch → newContext del navegador, y launchPersistentContext): chromium, webkit y lo que la precarga del dispositivo envuelve");
+    if (/process\.env/.test(p)) falla(G, P, 0, "la precarga no se apaga con ninguna variable de entorno (su prueba mide el defecto en un proceso sin NODE_OPTIONS)");
+    const c = sinComent(C);
+    if (!c.includes('const SIN_INTERNET = `--require ${JSON.stringify(join(RAIZ, "pruebas/lib/sin-internet-precarga.cjs"))}`;')
+      || !c.includes(' : t.carril === "e2e" ? { ...ENV, NODE_OPTIONS: `${SIN_INTERNET} ${ENV.NODE_OPTIONS ?? ""}`.trim() } : ENV);')
+      || (c.match(/\bSIN_INTERNET\b/g) ?? []).length !== 2)
+      falla(G, C, 0, "correr.mjs pone la precarga a TODA prueba del carril de punta a punta (envDe), PRIMERA en NODE_OPTIONS (antes que la del dispositivo), y a ninguna suite al revés (su NODE_OPTIONS entra en la huella del árbol)");
+    const t = sinComent(T);
+    if (!/delete env\.NODE_OPTIONS/.test(t) || !/proxy: \{ server: 'http:\/\/127\.0\.0\.1:' \+ puerto/.test(t) || !/sin-internet-precarga\.cjs/.test(t)) falla(G, T, 0, "fotosfuera9t mide el defecto (sin NODE_OPTIONS, con la red hacia afuera colgada) y el arreglo (con la precarga que puso correr.mjs)");
+    let enParte = false;
+    try { enParte = JSON.parse(readFileSync(A, "utf8")).partes.some((x) => Array.isArray(x) && x.includes("fotosfuera9t")); } catch { /* sin reparto legible: no está */ }
+    if (!enParte) falla(G, A, 0, "fotosfuera9t no está en ninguna parte del reparto (no correría en el CI)");
   },
 
   /* 29 nov · discoLibreAntesDeEmpezar (LAUNCH 9b «El disco se mira antes de empezar»): el 29 nov `subir.mjs --dirigida` lanzó el corredor, que hizo su pasada de
