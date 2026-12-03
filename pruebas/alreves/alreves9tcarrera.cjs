@@ -42,7 +42,7 @@ const casos = [
   [U, CL, 'motivo: m, idem },\n      (c2, x) => auditar(c2, { actor: s.id, action: "transacciones.devolver"', 'motivo: m, idem });\n    void ((c2, x) => auditar(c2, { actor: s.id, action: "transacciones.devolver"'],
   // Colas › Disputas: la auditoría vuelve al cierre del caso (aparte y salteable).
   [U, CL, 'D.responderDisputa(q.subject_id, s.id, m, audita) : await D.aceptarDisputa(q.subject_id, audita)', 'D.responderDisputa(q.subject_id, s.id, m) : await D.aceptarDisputa(q.subject_id)'],
-  [U, CL, '    await cerrar(c, q2, s, accion, m);\n  });', '    await cerrar(c, q2, s, accion, m);\n    await auditar(c, { actor: s.id, action: "disputa.aceptar", targetKind: "dispute", targetId: q.subject_id });\n  });'],
+  [U, CL, '  if (!r.ok) return no(r.msg);\n  listo();', '  if (!r.ok) return no(r.msg);\n  await tx((c) => auditar(c, { actor: s.id, action: "disputa.aceptar", targetKind: "dispute", targetId: q.subject_id }));\n  listo();'],
   // Las funciones de lib dejan de escribirla en la transacción del cambio.
   [U, CB, '  await alGuardar?.(c, { pago: p.id, centavos: n });\n  return { ok: true, id, monto: n, estado: "pending" };', '  return { ok: true, id, monto: n, estado: "pending" };'],
   [U, CB, ',\n      alGuardar ? (c, h) => alGuardar(c, { ...h, parte }) : undefined);', ');'],

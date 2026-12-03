@@ -68,7 +68,7 @@ export async function reclamarYAplicar(ev: Ev): Promise<Procesado> {
   let quedo = true;
   try {
     if (obj) {
-      const { despues, nota } = await tx(async (c) => {
+      const { despues, nota, aplicadoYa } = await tx(async (c) => {
         await c.query(`select pg_advisory_xact_lock(hashtext('stripe-objeto:' || $1))`, [obj]);
         let d: (() => Promise<void>) | null, n: string | null = null;
         if (await superado(c, ev, obj)) {
@@ -87,11 +87,13 @@ export async function reclamarYAplicar(ev: Ev): Promise<Procesado> {
           else n = `sin aplicar: ${a.motivo}`;
         }
         if (!d) await marcar(c, ev.id, r.reclamo, n);
-        return { despues: d, nota: n };
+        // m3 · Aplicado si su estado quedó en el libro, en esta entrega o en una anterior que falló después (su aviso): applied_at, no la nota. Leído en
+        // la transacción del objeto (quinta revisión: no después, fuera de ella, donde un fallo de esa lectura dejaba «error» un evento ya procesado).
+        const ap = !!(await c.query<{ a: boolean }>(`select applied_at is not null as a from stripe_events where id = $1`, [ev.id])).rows[0]?.a;
+        return { despues: d, nota: n, aplicadoYa: ap };
       });
       if (despues) { await despues(); await marcar(db(), ev.id, r.reclamo, nota); }
-      // m3 · Aplicado si su estado quedó en el libro, en esta entrega o en una anterior que falló después (su aviso): applied_at, no la nota.
-      quedo = !!(await db().query<{ a: boolean }>(`select applied_at is not null as a from stripe_events where id = $1`, [ev.id])).rows[0]?.a;
+      quedo = aplicadoYa;
     } else if (ESTADO_POR_OBJETO.has(ev.type)) {
       // n3 · Uno de estado sin el id de su objeto: nada que tomar ni que escribir (aplicar no los corre fuera del candado).
       await marcar(db(), ev.id, r.reclamo, "sin aplicar: el evento no trae el id de su objeto");
@@ -283,7 +285,7 @@ export async function aplicarEstado(c: PoolClient, ev: Ev): Promise<Estado> {
       const d = await registrarDisputaEn(c, { stripeId: String(o.id), pi: String(o.payment_intent ?? ""), amount: monto, reason: String(o.reason ?? "general"), dueBy: due ? new Date(due * 1000).toISOString() : null, status: String(o.status ?? "needs_response") });
       // 3 dic (M4) · El aviso al negocio va con su llave, después del commit: si no queda, el evento falla y el reintento lo manda (una vez); (m5) si no
       // quedó por algo que no se arregla reintentando (falta la plantilla), alerta al equipo y sigue.
-      return { aplicado: !!d.id, despues: async () => {
+      return { aplicado: d.escrito, despues: async () => {
         if ((await avisarDisputa(d, monto)) === false) await avisoQueNoQuedo(ev, "biz_dispute", { es: "de la disputa al negocio", en: "about the dispute to the business" }, d.biz, `disputa:${d.id}`);
       } };
     }
@@ -293,7 +295,7 @@ export async function aplicarEstado(c: PoolClient, ev: Ev): Promise<Estado> {
       // aplicar. (n2) Ya cerrada en una entrega anterior que se cortó antes del aviso: vuelve a pedirlo (con su llave).
       const d = await cerrarDisputaEn(c, String(o.id), String(o.status ?? ""));
       if (!d) return { aplicado: false, motivo: `estado desconocido de la disputa (${String(o.status ?? "").slice(0, 40)})`, despues: null };
-      return { aplicado: !!d.id, despues: avisoDeCierre(ev, d) };
+      return { aplicado: d.cambio || d.yaEstaba, despues: avisoDeCierre(ev, d) };
     }
     // 9k · Pagos al banco de una cuenta conectada (el martes): el libro propio (payouts) se pone al día; la conciliación lo compara cada día.
     case "payout.created":

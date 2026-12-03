@@ -33,19 +33,20 @@ export async function registrarDisputa(x: DatosDisputa) {
   const r = await tx((c) => registrarDisputaEn(c, x));
   return { ...r, avisado: await avisarDisputa(r, x.amount) };
 }
-export async function registrarDisputaEn(c: PoolClient, x: DatosDisputa): Promise<{ id: string; nuevo: boolean; biz: string | null; op: string | null }> {
+export async function registrarDisputaEn(c: PoolClient, x: DatosDisputa): Promise<{ id: string; nuevo: boolean; biz: string | null; op: string | null; escrito: boolean }> {
   {
     const p = (await c.query<{ id: string; op: string; biz: string; city: string | null }>(
       `select id::text, operation_id::text as op, business_id as biz, city_id as city from payments where stripe_payment_intent = $1`, [x.pi])).rows[0];
     const st = ESTADO_STRIPE[x.status ?? "needs_response"] ?? "needs_response";
     // m1 · El estado de antes (para la auditoría del cierre, si este evento la deja ganada, perdida o devuelta).
     const antes = (await c.query<{ st: string }>(`select status as st from disputes where stripe_dispute_id = $1 for update`, [x.stripeId])).rows[0]?.st ?? null;
-    const d = (await c.query<{ id: string; nuevo: boolean; st: string; city: string | null }>(
+    const dq = await c.query<{ id: string; nuevo: boolean; st: string; city: string | null }>(
       `insert into disputes (stripe_dispute_id, payment_id, operation_id, business_id, city_id, amount_cents, reason, status, evidence_due_by, simulated)
        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        on conflict (stripe_dispute_id) do update set status = case when disputes.status in ('won', 'lost', 'accepted') then disputes.status else excluded.status end, updated_at = now()
        returning id::text, (xmax = 0) as nuevo, status as st, city_id as city`,
-      [x.stripeId, p?.id ?? null, p?.op ?? null, p?.biz ?? null, p?.city ?? null, Math.max(0, Math.round(x.amount)), MOTIVO[x.reason] ? x.reason : "general", st, x.dueBy, !!x.simulated])).rows[0]!;
+      [x.stripeId, p?.id ?? null, p?.op ?? null, p?.biz ?? null, p?.city ?? null, Math.max(0, Math.round(x.amount)), MOTIVO[x.reason] ? x.reason : "general", st, x.dueBy, !!x.simulated]);
+    const d = dq.rows[0]!;
     if (d.nuevo) {
       if (p) await c.query(`update payments set failure_code = 'dispute', updated_at = now() where id = $1::bigint`, [p.id]);
       await abrirCaso(c, d.id, p?.biz ?? null, p?.city ?? null);
@@ -55,7 +56,8 @@ export async function registrarDisputaEn(c: PoolClient, x: DatosDisputa): Promis
     // m1 (revisión de Fable de c4a281c) · Un charge.dispute.updated que ya trae el estado final (o la disputa que nace así) deja los efectos del cierre
     // en la misma transacción: si no, el closed que llega después la encuentra «ya en ese estado» (o queda «superado») y nadie los escribía.
     await efectosCierreEn(c, { id: d.id, city: d.city, antes: antes ?? "needs_response" }, d.st);
-    return { id: d.id, nuevo: d.nuevo, biz: p?.biz ?? null, op: p?.op ?? null };
+    // m4 (quinta revisión de Fable) · escrito: la fila que la base dice que escribió (rowCount del insert / update), para el «aplicado» del webhook.
+    return { id: d.id, nuevo: d.nuevo, biz: p?.biz ?? null, op: p?.op ?? null, escrito: (dq.rowCount ?? 0) > 0 };
   }
 }
 // 3 dic (revisión de Fable de e59d2ad, M4) · El aviso al negocio sale después del commit: si se cortaba (o no quedaba), el reintento del webhook ya no
@@ -78,7 +80,7 @@ const CERRADA: Record<string, { decision: string; es: string }> = { won: { decis
    está en el libro también lanza (antes devolvía null y quedaba «aplicado»). Con un estado desconocido devuelve null: no escribe nada y el webhook no lo
    marca aplicado (no «supera» a los más viejos). Si la disputa ya está en ese estado (o ya cerrada), no escribe nada pero devuelve su estado real
    (cambio: false): el reintento de una entrega que se cortó entre el commit y el aviso vuelve a pedir el aviso del cierre, con su llave (unaVez). */
-type Cierre = { id: string; biz: string | null; op: string | null; antes: string; city: string | null; st: string; cambio: boolean };
+type Cierre = { id: string; biz: string | null; op: string | null; antes: string; city: string | null; st: string; cambio: boolean; yaEstaba: boolean };
 const FINAL = ["won", "lost", "accepted"];
 export async function cerrarDisputa(stripeId: string, status: string) {
   const d = await tx((c) => cerrarDisputaEn(c, stripeId, status));
@@ -93,16 +95,18 @@ export async function cerrarDisputaEn(c: PoolClient, stripeId: string, status: s
     if (!["won", "lost", "accepted", "under_review", "needs_response"].includes(st)) return null;
     // Ya en ese estado, o ya cerrada (un cierre no vuelve atrás: un «lost» sobre una ganada no la cambia): no cambia el estado; su estado real, para el
     // aviso con su llave. m1 · Y los efectos del cierre de su estado real, idempotentes (si un updated la dejó final sin ellos, quedan ahora).
-    if (x.antes === st || FINAL.includes(x.antes)) {
+    // m4 (quinta revisión de Fable) · yaEstaba (leído de la fila bloqueada) y cambio (el rowCount del update): lo que el webhook usa para «aplicado».
+    const yaEstaba = x.antes === st || FINAL.includes(x.antes);
+    if (yaEstaba) {
       await efectosCierreEn(c, x, x.antes);
-      return { ...x, st: x.antes, cambio: false };
+      return { ...x, st: x.antes, cambio: false, yaEstaba };
     }
-    const d = (await c.query<{ id: string }>(
+    const u = await c.query(
       `update disputes d set status = $2, updated_at = now()
-        where d.id = $1::bigint and d.status = $3 returning d.id::text`, [x.id, st, x.antes])).rows[0];
-    if (!d) throw new Error("la disputa cambió mientras se cerraba");
+        where d.id = $1::bigint and d.status = $3 returning d.id::text`, [x.id, st, x.antes]);
+    if (!u.rowCount) throw new Error("la disputa cambió mientras se cerraba");
     await efectosCierreEn(c, x, st);
-    return { ...x, st, cambio: true };
+    return { ...x, st, cambio: (u.rowCount ?? 0) > 0, yaEstaba };
   }
 }
 /* m1 (revisión de Fable de c4a281c) · Los efectos del cierre de una disputa ganada, perdida o devuelta, en la transacción de quien la deja así (el closed,

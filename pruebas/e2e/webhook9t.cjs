@@ -27,6 +27,9 @@
 //      cerrado y su auditoría, una vez), y el closed después no los duplica; un closed «perdida» sobre una ganada o devuelta no la vuelve atrás. (m2) Sin
 //      la plantilla del resultado, UNA alerta notice_stuck por disputa (no una por evento). (m3) El evento con su webhook_stuck que termina «sin aplicar»
 //      cierra la alerta diciéndolo (no «se aplicó») y el barrido no lo cuenta como aplicado. (m4) El aviso del resultado con el aviso REAL: una sola fila.
+//  13. Quinta revisión de Fable: (m1) Colas › Disputas › «Aceptar» con un evento de Stripe que llega justo después de la aceptación: el caso queda con la
+//      decisión y el motivo del equipo (no cerrado como «sistema»), con la acción REAL (acciones-colas › decidirDisputa). (m2) El barrido de las alertas
+//      con la misma regla que el acto: un evento aplicado y después «superado» al reintentarse se cierra como aplicado.
 // El barrido se acota a los eventos de esta prueba (barrerEventos({ solo })): no toca los pendientes de las demás.
 // Uso: DATABASE_URL=… node pruebas/e2e/webhook9t.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 require('../lib/entorno.cjs');
@@ -79,6 +82,7 @@ const P = {
     return { ok: true, id };
   },
   buscarDevolucion: async () => ({ ok: true, hallado: null }),
+  disputaAceptar: async () => true,
 };
 const cobros = cargar('apps/web/lib/cobros.ts', { './db': D, './pagos/pasarela': { pasarela: P }, './vista-equipo': { soloLectura: () => false }, './avisos': avisos, './dinero-alertas': alertas,
   './soporte-equipo': {}, './soporte': { avisarCaso: async () => undefined }, './consulta-pasarela': {}, './devolucion-consulta': {} });
@@ -549,6 +553,45 @@ async function tel() {
     await alertas.cerrarAlertasResueltas().catch(() => 0);
     const nz = (await q1(`select n.note from money_alert_notes n join money_alerts a on a.id = n.alert_id where a.kind = 'webhook_stuck' and a.subject_id = $1 and n.action = 'resuelta_sola'`, [Z.id]))?.note ?? '';
     ok(/SIN aplicarse/.test(nz), `(m3) el barrido de las alertas cierra la de un evento procesado sin aplicar diciéndolo (${nz.slice(0, 70)})`);
+  }
+
+  console.log('13 · Quinta revisión: el caso de Colas con la decisión del equipo (m1), el barrido de las alertas como el acto (m2)');
+  {
+    const T = Math.floor(Date.now() / 1000);
+    const disp = (d, pi, st, creado, id, type = 'charge.dispute.updated') => ({ id, type, created: creado, data: { object: { id: d, object: 'dispute', payment_intent: pi, amount: 2000,
+      reason: 'fraudulent', status: st, evidence_details: { due_by: T + 7 * 86400 } } } });
+    // (m1) La acción real de Colas, con la disputa real; entre la aceptación (ya en la base) y lo que sigue, llega el closed de Stripe («devuelta»).
+    const staffU = (await q1(`insert into users (phone, first_name, last_name) values ($1, 'Equipo', 'W9t') returning id::text`, [await tel()])).id;
+    const S = { id: staffU, role: 'admin', cities: [], puede: () => true };
+    const auditarS = async (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after, reason) values ('staff', $1, $2, $3, $4, $5, $6, $7, $8)`,
+      [a.actor, a.action, a.targetKind, a.targetId ?? null, a.city ?? null, a.before === undefined ? null : JSON.stringify(a.before), a.after === undefined ? null : JSON.stringify(a.after), a.reason ?? null]);
+    let enMedio = null;
+    const DIH = { ...DI, aceptarDisputa: async (...a) => { const r = await DI.aceptarDisputa(...a); if (enMedio) await enMedio(); return r; } };
+    const AC = cargar('apps/web/app/admin/acciones-colas.ts', {
+      'next/cache': { revalidatePath: () => undefined }, '@/lib/salud-pro': { recalcularFiltrosSP: async () => undefined }, '@/lib/admin': { auditar: auditarS, staff: async () => S },
+      '@/lib/admin-colas': { colasVisibles: () => ['disputa'] }, '@/lib/db': D, '@/lib/avisos': avisos, '@/lib/cobros': cobros, '@/lib/disputas': DIH,
+      '@/lib/ayuda': { avisarAyuda: async () => undefined }, '@/lib/ayuda-cita': { avisarAyudaCita: async () => undefined },
+    });
+    const f = await devolucionHecha(), d1 = `dp_fake_w9t_${RUN}_13a`;
+    await webhook(disp(d1, f.pi, 'needs_response', T, `evt_fake_w9t13a0_${RUN}`, 'charge.dispute.created'));
+    const dis = await q1(`select id::text from disputes where stripe_dispute_id = $1`, [d1]);
+    const caso = (await q1(`select id::text from queue_items where queue = 'disputa' and subject_id = $1 and status = 'open'`, [dis.id])).id;
+    let wm = null;
+    enMedio = async () => { enMedio = null; wm = (await webhook(disp(d1, f.pi, 'charge_refunded', T + 60, `evt_fake_w9t13a1_${RUN}`, 'charge.dispute.closed'))).st; };
+    const MOT = `Aceptada por el equipo w9t ${RUN}`;
+    const ra = await AC.decidirDisputa(caso, 'aceptar', MOT);
+    const qc = await q1(`select status, decision, reason, decided_by::text as por from queue_items where id = $1`, [caso]);
+    const sis = await n1(`select count(*)::int as n from audit_entries where action = 'disputa.cerrada_banco' and target_id = $1`, [dis.id]);
+    ok(ra.ok && wm === 200 && qc.status === 'decided' && qc.decision === 'aceptar' && qc.reason === MOT && qc.por === staffU && sis === 0 && (await q1(`select status from disputes where id = $1::bigint`, [dis.id])).status === 'accepted',
+      `(m1) «Aceptar» con el closed de Stripe en medio: el caso queda con la decisión y el motivo del equipo, no «sistema» (${ra.ok ? 'ok' : ra.msg}; ${JSON.stringify(qc)}; ${sis} cierre del sistema)`);
+    // (m2) Un evento aplicado en una entrega que falló después (su aviso) y «superado» al reintentarse, con su webhook_stuck: el barrido de las alertas lo
+    // cierra como aplicado, igual que el cierre en el acto (antes miraba solo la nota: «sin aplicarse»).
+    const Z = `evt_fake_w9t13b_${RUN}`;
+    await db.query(`insert into stripe_events (id, type, payload, processed_at, applied_at, error, attempts) values ($1, 'charge.dispute.updated', '{}'::jsonb, now(), now(), 'superado: ya se aplicó un evento más nuevo del mismo objeto', 9)`, [Z]);
+    await alertas.alertar('webhook_stuck', Z, { monto: 0, detalle: { es: 'prueba m2', en: 'test m2' } });
+    await alertas.cerrarAlertasResueltas().catch(() => 0);
+    const nz = (await q1(`select n.note from money_alert_notes n join money_alerts a on a.id = n.alert_id where a.kind = 'webhook_stuck' and a.subject_id = $1 and n.action = 'resuelta_sola'`, [Z]))?.note ?? '';
+    ok(/se aplicó en un reintento/.test(nz) && !/SIN aplicarse/.test(nz), `(m2) aplicado y después «superado»: el barrido de las alertas lo cierra como aplicado, como el acto (${nz.slice(0, 70)})`);
   }
 
   // Nada de esta prueba queda sin aplicar (el barrido de otra no lo encuentra).

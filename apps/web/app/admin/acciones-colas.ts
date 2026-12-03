@@ -908,16 +908,19 @@ export async function decidirDisputa(id: string, accion: "responder" | "aceptar"
   // en silencio si el caso ya no estaba abierto (dinero aceptado para el cliente sin renglón). Cerrar el caso de la cola sigue después.
   // 21 nov (9t) · Si un webhook (u otra persona) la cambió entre la lectura y la escritura, la disputa no se pisa: el renglón dice lo que se mandó a
   // Stripe y el estado que encontró (cambio), y la acción lo dice.
-  const audita = (c: PoolClient, x: { cambio: string | null }) => auditar(c, { actor: s.id, action: accion === "responder" ? "disputa.responder" : "disputa.aceptar", targetKind: "dispute", targetId: q.subject_id, city: q.city_id,
-    before: { disputa: "abierta" }, after: x.cambio ? { disputa: accion === "responder" ? "respuesta enviada a Stripe; no se anotó" : "aceptación enviada a Stripe; no se anotó", ya_estaba: x.cambio }
-      : { disputa: accion === "responder" ? "respondida con evidencia" : "aceptada · devuelto al cliente" }, reason: m });
+  // 3 dic (quinta revisión de Fable del webhook 0267, m1) · El caso de la cola se cierra con la decisión y el motivo de quien decide en la MISMA transacción
+  // que la disputa (con la disputa ya bloqueada por su update): antes se cerraba después, y un evento de Stripe que llegaba en medio (efectosCierreEn de la
+  // aceptada) lo cerraba como «sistema» y la decisión y el motivo del equipo no quedaban en el caso. Si la disputa cambió por otro lado, el caso no se toca.
+  const audita = async (c: PoolClient, x: { cambio: string | null }) => {
+    await auditar(c, { actor: s.id, action: accion === "responder" ? "disputa.responder" : "disputa.aceptar", targetKind: "dispute", targetId: q.subject_id, city: q.city_id,
+      before: { disputa: "abierta" }, after: x.cambio ? { disputa: accion === "responder" ? "respuesta enviada a Stripe; no se anotó" : "aceptación enviada a Stripe; no se anotó", ya_estaba: x.cambio }
+        : { disputa: accion === "responder" ? "respondida con evidencia" : "aceptada · devuelto al cliente" }, reason: m });
+    if (x.cambio) return;
+    const q2 = await abrir(c, s, id);
+    if (typeof q2 !== "string") await cerrar(c, q2, s, accion, m);
+  };
   const r = accion === "responder" ? await D.responderDisputa(q.subject_id, s.id, m, audita) : await D.aceptarDisputa(q.subject_id, audita);
   if (!r.ok) return no(r.msg);
-  await tx(async (c) => {
-    const q2 = await abrir(c, s, id);
-    if (typeof q2 === "string") return;
-    await cerrar(c, q2, s, accion, m);
-  });
   listo();
   return { ok: true, mensaje: accion === "responder" ? E2("Respondida. El banco decide; te avisamos el resultado y al negocio también.", "Answered. The bank decides; we will tell you the result, and the business too.") : E2("Aceptada: el dinero vuelve al cliente.", "Accepted: the money goes back to the customer.") };
 }

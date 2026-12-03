@@ -59,9 +59,11 @@ const casos = [
   [CB, "it is still owed, refund it again.` } });", "it is still owed, refund it again.` } }).catch(() => undefined);", "no se traga su error"],
   [CB, "check it in Stripe.` } });\n  return \"fuera\";", "check it in Stripe.` } }).catch(() => undefined);\n  return \"fuera\";", "no se traga su error"],
   // La alerta webhook_stuck: su tipo, su nombre, su cierre sola (en el acto y en el barrido de las alertas), la base y la ayuda.
-  [DA, "case when e.processed_at is not null and e.error is null then 'evento_aplicado'", "case when e.error is null then 'evento_aplicado'", "la alerta webhook_stuck con su nombre y su cierre sola"],
+  [DA, "case when e.processed_at is not null and (e.applied_at is not null or e.error is null) then 'evento_aplicado'", "case when e.error is null then 'evento_aplicado'", "la alerta webhook_stuck con su nombre y su cierre sola"],
+  // Quinta revisión (m2) · El barrido con otra regla que el acto: un evento aplicado y después «superado» al reintentarse se cerraba como «sin aplicar».
+  [DA, "e.processed_at is not null and (e.applied_at is not null or e.error is null) then 'evento_aplicado'", "e.processed_at is not null and e.error is null then 'evento_aplicado'", "la alerta webhook_stuck con su nombre y su cierre sola"],
   // m3 · El procesado «superado» / «sin aplicar» que el barrido de las alertas cierra diciendo que se aplicó; o sin su nota.
-  [DA, "case when e.processed_at is not null and e.error is null then 'evento_aplicado'", "case when e.processed_at is not null then 'evento_aplicado'", "la alerta webhook_stuck con su nombre y su cierre sola"],
+  [DA, "case when e.processed_at is not null and (e.applied_at is not null or e.error is null) then 'evento_aplicado'", "case when e.processed_at is not null then 'evento_aplicado'", "la alerta webhook_stuck con su nombre y su cierre sola"],
   [DA, "  evento_sin_aplicar: { es:", "  evento_otro: { es:", "la alerta webhook_stuck con su nombre y su cierre sola"],
   [DA, "'refund_failed', 'webhook_stuck', 'notice_stuck'", "'refund_failed', 'notice_stuck'", "la alerta webhook_stuck con su nombre y su cierre sola"],
   [DA, "  webhook_stuck: { es: \"un evento de Stripe que no se pudo aplicar\", en: \"a Stripe event that could not be applied\" },\n", "", "la alerta webhook_stuck con su nombre y su cierre sola"],
@@ -69,7 +71,9 @@ const casos = [
   // m3 · En el acto: el que no se aplicó cierra su alerta como aplicado, devuelve «aplicado» o el barrido lo cuenta.
   [L, "quedo ? CERRADA_EVENTO : CERRADA_SIN_APLICAR", "CERRADA_EVENTO", "cierra su alerta webhook_stuck en el acto"],
   [L, "  return quedo ? \"aplicado\" : \"sin_aplicar\";", "  return \"aplicado\";", "m3 · el evento que termina «superado» o «sin aplicar»"],
-  [L, "      quedo = !!(await db().query<{ a: boolean }>(`select applied_at is not null as a from stripe_events where id = $1`, [ev.id])).rows[0]?.a;\n", "", "m3 · el evento que termina «superado» o «sin aplicar»"],
+  [L, "      quedo = aplicadoYa;\n", "", "m3 · el evento que termina «superado» o «sin aplicar»"],
+  // Quinta revisión (m3) · applied_at leído fuera de la transacción (después de marcarlo procesado, dentro del try).
+  [L, "        const ap = !!(await c.query<{ a: boolean }>(`select applied_at is not null as a from stripe_events where id = $1`, [ev.id])).rows[0]?.a;\n        return { despues: d, nota: n, aplicadoYa: ap };", "        return { despues: d, nota: n, aplicadoYa: true };", "m3 · el evento que termina «superado» o «sin aplicar»"],
   [L, "    if (r === \"aplicado\") { n++; return; }", "    if (r === \"aplicado\" || r === \"sin_aplicar\") { n++; return; }", "m3 · el evento que termina «superado» o «sin aplicar»"],
   // m6 · La alerta de un evento apartado (0 intentos: al aplicarse queda en 1) también se cierra en el acto.
   [L, "if (r.intentos > 1 || r.apartado) await", "if (r.intentos > 1) await", "el que tenía su alerta (o estaba apartado) la cierra al aplicarse"],
@@ -105,8 +109,16 @@ const casos = [
   [L, "coalesce(applied_at, clock_timestamp())", "coalesce(applied_at, now())", "con su objeto tomado", G2],
   // m5 · «aplicado» escrito a mano (no del resultado de su escritura).
   [L, "aplicado: n + m > 0,", "aplicado: true,", "n1 · aplicarEstado dice si escribió su estado", G2],
-  [L, "aplicado: !!d.id, despues: avisoDeCierre", "aplicado: true, despues: avisoDeCierre", "n1 · aplicarEstado dice si escribió su estado", G2],
-  [L, "aplicado: !!d.id, despues: async", "aplicado: true, despues: async", "n1 · aplicarEstado dice si escribió su estado", G2],
+  [L, "aplicado: d.cambio || d.yaEstaba, despues: avisoDeCierre", "aplicado: true, despues: avisoDeCierre", "n1 · aplicarEstado dice si escribió su estado", G2],
+  [L, "aplicado: d.escrito, despues: async", "aplicado: true, despues: async", "n1 · aplicarEstado dice si escribió su estado", G2],
+  // Quinta revisión (m4) · Las tautologías: `!!d.id` (una fila devuelta siempre tiene id) y el «escrito» o el «cambio» sin el rowCount de su escritura.
+  [L, "aplicado: d.escrito, despues: async", "aplicado: !!d.id, despues: async", "n1 · aplicarEstado dice si escribió su estado", G2],
+  [L, "aplicado: d.cambio || d.yaEstaba, despues: avisoDeCierre", "aplicado: !!d.id, despues: avisoDeCierre", "n1 · aplicarEstado dice si escribió su estado", G2],
+  [DI, "escrito: (dq.rowCount ?? 0) > 0 };", "escrito: true };", "n1 · aplicarEstado dice si escribió su estado", G2],
+  [DI, "return { ...x, st, cambio: (u.rowCount ?? 0) > 0, yaEstaba };", "return { ...x, st, cambio: true, yaEstaba };", "n1 · aplicarEstado dice si escribió su estado", G2],
+  // Quinta revisión (m1) · Colas › Disputas: el caso cerrado después de la transacción de la disputa (un evento en medio lo cerraba como «sistema»).
+  ["apps/web/app/admin/acciones-colas.ts", "  if (!r.ok) return no(r.msg);\n  listo();", "  if (!r.ok) return no(r.msg);\n  await tx(async (c) => {\n    const q2 = await abrir(c, s, id);\n    if (typeof q2 === \"string\") return;\n    await cerrar(c, q2, s, accion, m);\n  });\n  listo();", "decidirDisputa cierra el caso con la decisión del equipo en la transacción de la disputa", "disputaCierraSuCaso"],
+  ["apps/web/app/admin/acciones-colas.ts", "    if (typeof q2 !== \"string\") await cerrar(c, q2, s, accion, m);\n", "", "decidirDisputa cierra el caso con la decisión del equipo en la transacción de la disputa", "disputaCierraSuCaso"],
   [L, "if (!d) return { aplicado: false, motivo: `estado desconocido", "if (!d) return { aplicado: true, motivo: `estado desconocido", "n1 · aplicarEstado dice si escribió su estado", G2],
   [L, "return { aplicado: !!ev.account && (await (await import(\"@/lib/pagos-banco\")).registrarPayout(ev.account, o, c)),", "return { aplicado: !!ev.account,", "n1 · aplicarEstado dice si escribió su estado", G2],
   ["apps/web/lib/pagos-banco.ts", "  return !!(await (c ?? db()).query(", "  await (c ?? db()).query(", "n1 · aplicarEstado dice si escribió su estado", G2],
@@ -114,7 +126,7 @@ const casos = [
   // el cierre «superado», o sin hacer fallar el evento si no quedó.
   [DI, ", unaVez: `disputa-fin-${d.id}` }).catch(() => false);", " }).catch(() => false);", "n2 · el aviso del resultado de la disputa va con su llave", G2],
   [DI, ", unaVez: `disputa-fin-${d.id}` }).catch(() => false);", ", unaVez: `disputa-fin-${d.id}` }).catch(() => undefined);", "n2 · el aviso del resultado de la disputa va con su llave", G2],
-  [DI, "return { ...x, st: x.antes, cambio: false };", "return null;", "n2 · el aviso del resultado de la disputa va con su llave", G2],
+  [DI, "return { ...x, st: x.antes, cambio: false, yaEstaba };", "return null;", "n2 · el aviso del resultado de la disputa va con su llave", G2],
   [L, "if ((await avisarCierreDisputa(d)) === false) await avisoQueNoQuedo(", "if ((await avisarCierreDisputa(d)) === null) await avisoQueNoQuedo(", "n2 · el aviso del resultado de la disputa va con su llave", G2],
   [L, "    return avisoDeCierre(ev, x);", "    return null;", "n2 · el aviso del resultado de la disputa va con su llave", G2],
   // m1 · Los efectos del cierre de una disputa que un updated dejó final: en el cierre «superado», en el que la encuentra ya final y en el propio updated.
