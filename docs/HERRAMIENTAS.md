@@ -135,6 +135,7 @@ SMS · WhatsApp API · envío de correo (SES) · Stripe · tiendas Apple ($99/a�
   (lo que la selección no ve porque la prueba no nombra la migración nueva; se cae en la revisión de guardianes, no en el CI).
 
 - **3 dic 2026 · GitHub Pro en el CI (decisión del fundador):** el tope de la cuenta pasa de ~20 a ~40 trabajos a la vez; `ci.yml` abre las matrices: dispositivos 9 a la vez (antes 3), confirmación 16 (antes 12), anchos 12 (antes 4). Coinciden: push 24, dirigida 15, push + dirigida 39, confirmación 32, programada 36. Guardianes `tuberiaVisual` y `tuberiaNoSeSalta`; al revés: `alreves9b2`.
+- **3 dic 2026 · La preparación de cada trabajo del CI no se cuelga (A1):** pnpm se instala con su propio paso (60 s por intento y un segundo intento, `perl alarm`), setup-node y download-artifact con tope de 3 min, upload-artifact de 5, y «la tubería» con 15 min y `if: always()` en sus pasos de informe, en `ci.yml`, `carga.yml`, `tiendas.yml` y `cascaras.yml` (motivo: la corrida 47202192768 perdió 15 min en pnpm/action-setup). Guardián `ciPreparacionConTope`; al revés: `alrevesCiPreparacion`.
 
 ## Pruebas al revés y teléfonos de prueba (29 nov)
 - **Un guardián varias veces, un solo arranque.** `node guardianes/run.mjs --solo X --servir <carpeta>` deja el proceso del guardián X esperando órdenes por dos
