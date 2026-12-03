@@ -529,6 +529,67 @@ export function funcionesDe(texto) {
   for (const m of String(texto ?? "").matchAll(/\bcreate\s+(?:or\s+replace\s+)?function\s+(?:"?[a-z_][\w]*"?\.)?"?([a-z_][\w]*)"?\s*\(/gi)) out.add(m[1].toLowerCase());
   return [...out];
 }
+/** 3 dic · Las columnas con nombre de nota o motivo (reason, *_reason, note, *_note, notes, motivo, *_motivo, nota, *_nota, notas: la misma regla que ES_NOTA de
+    apps/web/lib/datos/mapa.ts, que clasifica cada una en «notas» de packages/db/mapa-de-datos.json) que una migración crea: `alter table T … add column C` y las
+    columnas de `create table T (…)`. Sin comentarios ni textos entre comillas. → [{ tabla, columna }] (sin repetir). */
+export const RE_COLUMNA_NOTA = /(^|_)(reason|note|notes|motivo|nota|notas)$/;
+/** Quita comentarios (-- y /* *​/ anidados) y textos entre comillas simples en UNA sola pasada que sigue las comillas: un «--» dentro de un texto no es un comentario, ni un
+    «'» dentro de un comentario abre un texto. Los textos quedan como '' y los identificadores entre comillas dobles se conservan. */
+const DOLAR = /^\$(?:[A-Za-z_][A-Za-z0-9_]*)?\$/;
+export function sinComentariosNiTextos(t) {
+  const n = t.length;
+  let o = "", i = 0;
+  while (i < n) {
+    const c = t[i], d = t[i + 1];
+    if (c === "-" && d === "-") { while (i < n && t[i] !== "\n") i++; o += " "; }
+    else if (c === "/" && d === "*") {
+      let h = 1; i += 2;
+      while (i < n && h) { if (t[i] === "/" && t[i + 1] === "*") { h++; i += 2; } else if (t[i] === "*" && t[i + 1] === "/") { h--; i += 2; } else i++; }
+      o += " ";
+    } else if (c === "'") {
+      i++;
+      while (i < n) { if (t[i] === "'") { if (t[i + 1] === "'") { i += 2; continue; } break; } i++; }
+      i++; o += "''";
+    } else if (c === "$" && DOLAR.test(t.slice(i, i + 64)) && t.indexOf(DOLAR.exec(t.slice(i, i + 64))[0], i + 1) > i) {
+      // $tag$…$tag$ (y $$…$$): su contenido se sigue leyendo como SQL (un do $$ … alter table … add column … $$ cuenta), pero se limpia APARTE: un apóstrofo suelto dentro no abre un texto que se coma lo que sigue.
+      const ab = DOLAR.exec(t.slice(i, i + 64))[0], cierre = t.indexOf(ab, i + ab.length);
+      o += ab + sinComentariosNiTextos(t.slice(i + ab.length, cierre)) + ab; i = cierre + ab.length;
+    } else if (c === '"') { let j = i + 1; while (j < n && t[j] !== '"') j++; o += t.slice(i, j + 1); i = j + 1; }
+    else { o += c; i++; }
+  }
+  return o;
+}
+// [esquema.]tabla: se toma la tabla (una migración puede decir «alter table app.foo»).
+const TABLA_SQL = '(?:"?[a-z_][a-z0-9_]*"?\\s*\\.\\s*)?"?([a-z_][a-z0-9_]*)"?';
+const PALABRA_DE_RESTRICCION = /^(constraint|primary|foreign|unique|check|exclude)$/i;
+export function columnasDeNota(texto) {
+  const t = sinComentariosNiTextos(String(texto ?? "")), out = new Map();
+  const ver = (tabla, col) => { if (RE_COLUMNA_NOTA.test(col)) out.set(`${tabla}.${col}`, { tabla, columna: col }); };
+  for (const m of t.matchAll(new RegExp(`\\balter\\s+table\\s+(?:if\\s+exists\\s+)?(?:only\\s+)?${TABLA_SQL}([^;]*)`, "gi"))) {
+    const tabla = m[1].toLowerCase();
+    // add [column] [if not exists] C   (sin «column» no puede ser constraint, primary, unique, foreign, check ni exclude)
+    for (const c of m[2].matchAll(/\badd\s+(column\s+)?(?:if\s+not\s+exists\s+)?"?([a-z_][a-z0-9_]*)"?/gi)) if (c[1] || !PALABRA_DE_RESTRICCION.test(c[2])) ver(tabla, c[2].toLowerCase());
+    // rename [column] A to C   (la columna que se llama C después)
+    for (const c of m[2].matchAll(/\brename\s+(?:column\s+)?"?[a-z_][a-z0-9_]*"?\s+to\s+"?([a-z_][a-z0-9_]*)"?/gi)) ver(tabla, c[1].toLowerCase());
+  }
+  for (const m of t.matchAll(new RegExp(`\\bcreate\\s+(?:unlogged\\s+|temp(?:orary)?\\s+)?table\\s+(?:if\\s+not\\s+exists\\s+)?${TABLA_SQL}\\s*\\(`, "gi"))) {
+    let d = 1, cur = "";
+    const defs = [];
+    for (let i = m.index + m[0].length; i < t.length; i++) {
+      const ch = t[i];
+      if (ch === "(") d++; else if (ch === ")" && --d === 0) break;
+      if (ch === "," && d === 1) { defs.push(cur); cur = ""; } else cur += ch;
+    }
+    defs.push(cur);
+    for (const df of defs) {
+      const mm = /^\s*"?([a-z_][a-z0-9_]*)"?\s+/i.exec(df);
+      if (mm && !/^(constraint|primary|foreign|unique|check|like|exclude)$/i.test(mm[1])) ver(m[1].toLowerCase(), mm[1].toLowerCase());
+    }
+  }
+  return [...out.values()];
+}
+/** Las pruebas que miran cada nota nueva: la de punta a punta que clasifica contra la base (nota9u2) y su al revés (alreves9u2). */
+export const PRUEBAS_DE_NOTA = Object.freeze(["pruebas/e2e/nota9u2.cjs", "pruebas/alreves/alreves9u2.cjs"]);
 export function porMigracion({ archivos = [], catalogo = [], buscar = () => [], migr = null }) {
   if (!migr) return [];
   const porArchivo = new Map(catalogo.filter((t) => t.carril === "alreves").map((t) => [t.archivo, t])), out = [];
@@ -536,6 +597,9 @@ export function porMigracion({ archivos = [], catalogo = [], buscar = () => [], 
   for (const f of archivos.filter((x) => RE_MIGRACION.test(x))) {
     let texto = "";
     try { texto = migr.texto(f) ?? ""; } catch { texto = ""; }
+    // 3 dic · Una migración que añade una columna de nota o motivo cambia lo que clasifica nota9u2 (y lo que cazan sus «al revés»): las dos van a la parte local.
+    const nuevas = columnasDeNota(texto);
+    if (nuevas.length) for (const a of PRUEBAS_DE_NOTA) { const t = catalogo.find((x) => x.archivo === a); if (t) out.push({ prueba: t, por: `${f.split("/").pop()} añade la columna de nota ${nuevas.map((c) => `${c.tabla}.${c.columna}`).slice(0, 3).join(", ")}${nuevas.length > 3 ? "…" : ""} (se clasifica en «notas» del mapa de datos)` }); }
     for (const x of funcionesDe(texto)) {
       for (const r of hallar(x)) { const t = porArchivo.get(r); if (t) out.push({ prueba: t, por: `nombra la función ${x}, que redefine ${f.split("/").pop()}` }); }
       let antes = null;
@@ -1105,10 +1169,21 @@ export async function prepararRepaso({ id, rama, repo = REPO, mas = [], io }) {
   return { ok: true, run, a, A, difAHead, extra: [...extra], posteriores, pt, pa, lista: listaDelRepaso({ r1: a, extra: [...extra], desdeA: pa.d.pruebas, total: pt.d.pruebas }) };
 }
 
+/** 3 dic · El árbol con cambios sin commit: la herramienta para (nunca restaura sola) y dice QUÉ archivos son. Un reinicio que corta una prueba al revés deja un
+    archivo mutado en el árbol; sin esta lista, el «cambios sin commit» se tomaba por trabajo propio o se perdía tiempo buscándolo. porcelain = la salida de
+    `git status --porcelain`; → null si está limpio, o el mensaje «FALTA: …» con los archivos (hasta 15) y qué hacer. */
+export function mensajeArbolSucio(porcelain) {
+  const l = String(porcelain ?? "").split("\n").map((x) => x.trimEnd()).filter(Boolean);
+  if (!l.length) return null;
+  const lista = l.slice(0, 15).map((x) => `    ${x}`).join("\n") + (l.length > 15 ? `\n    … y ${l.length - 15} más` : "");
+  return `FALTA: el árbol tiene cambios sin commit (${l.length} archivo${l.length === 1 ? "" : "s"}):\n${lista}\n  Pueden ser restos de una prueba al revés cortada (un reinicio la dejó a medias con un archivo mutado). No restauro nada solo: mira \`git diff\`, restaura lo que sea un resto (git checkout -- <archivo>) o haz commit de lo tuyo, y repite la orden.`;
+}
+const estadoSucio = () => git("status", "--porcelain");
+
 /** a. El árbol y la base. */
-export function comprobarBase({ limpio, mainEsAncestro, pruebasEsAncestro }) {
+export function comprobarBase({ limpio, mainEsAncestro, pruebasEsAncestro, sucios = null }) {
   const out = [];
-  out.push(limpio ? { ok: true, linea: "CORRIÓ: git status limpio" } : { ok: false, linea: "FALTA: el árbol tiene cambios sin commit (git status no está limpio)" });
+  out.push(limpio ? { ok: true, linea: "CORRIÓ: git status limpio" } : { ok: false, linea: mensajeArbolSucio(sucios) ?? "FALTA: el árbol tiene cambios sin commit (git status no está limpio)" });
   out.push(mainEsAncestro ? { ok: true, linea: "CORRIÓ: HEAD desciende de origin/main" } : { ok: false, linea: "FALTA: ponerse al día: origin/main avanzó y HEAD no desciende de él (merge de origin/main, y la evidencia del CI otra vez)" });
   out.push(pruebasEsAncestro ? { ok: true, linea: "CORRIÓ: origin/pruebas es ancestro de HEAD (el empuje no necesita forzar)" } : { ok: false, linea: "FALTA: origin/pruebas no es ancestro de HEAD: el empuje necesitaría forzar y esta herramienta nunca fuerza" });
   return out;
@@ -1476,9 +1551,30 @@ export function correrCorredor({ nombres, url, topeMs = topeCorredorMs(), lanzar
   });
 }
 
+/** 3 dic · La DATABASE_URL de un secretos.env (base.sh la reescribe al crear la base) y dónde está ese archivo (como entorno.cjs: PRUEBAS_SECRETOS o <salida>/secretos.env). */
+export const leerDatabaseUrl = (texto) => /^DATABASE_URL=(.+)$/m.exec(String(texto ?? ""))?.[1]?.trim() || null;
+export const secretosDe = (env = process.env) => env.PRUEBAS_SECRETOS || join(resolve(env.PRUEBAS_SALIDA || join(tmpdir(), "tolatino-pruebas")), "secretos.env");
+
 /** Lo que pruebasAqui lee y lanza de verdad (inyectable: los casos le dan uno de mentira, como buscarEvidencia con ioReal). */
 export function ioPruebas() {
   return {
+    // 3 dic · Los teléfonos de prueba: la cuenta, la orden y la recreación salen de telefono-base.cjs (SIN cargar entorno.cjs: copiaría secretos.env a este proceso y los
+    // hijos heredarían una clave que base.sh cambia al recrear). Se cuenta en el MISMO contenedor que la orden borra; tras recrear se relee la DATABASE_URL nueva.
+    telefonos: {
+      contar: () => { const TB = createRequire(import.meta.url)("../../pruebas/lib/telefono-base.cjs"); return { ocupados: TB.contarOcupados(process.env), total: TB.TOTAL, umbral: TB.UMBRAL }; },
+      orden: () => createRequire(import.meta.url)("../../pruebas/lib/telefono-base.cjs").ordenRecrear(process.env),
+      recrear: () => {
+        try {
+          execFileSync("bash", ["-c", createRequire(import.meta.url)("../../pruebas/lib/telefono-base.cjs").ordenRecrear(process.env)], { cwd: RAIZ, encoding: "utf8", timeout: 600_000, stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
+        } catch (e) { return { ok: false, motivo: String(e?.stderr || e?.message || e).trim().split("\n").slice(-1)[0].slice(0, 200) }; }
+        // base.sh dejó la clave nueva en secretos.env: los hijos (las pruebas) la heredan de este proceso, no la vieja.
+        try { const u = leerDatabaseUrl(readFileSync(secretosDe(process.env), "utf8")); if (u) process.env.DATABASE_URL = u; else return { ok: false, motivo: "la base se recreó pero secretos.env no trae DATABASE_URL" }; }
+        catch (e) { return { ok: false, motivo: `la base se recreó pero no pude releer secretos.env (${String(e?.message ?? e).split("\n")[0].slice(0, 100)})` }; }
+        return { ok: true };
+      },
+      base: async () => await asegurarBase(),
+      servidorVivo: () => { try { return servidorEn(urlLocal())?.ok === true; } catch { return false; } },
+    },
     url: () => urlLocal(),
     puertos: (url) => createRequire(import.meta.url)("../../pruebas/lib/puertos.cjs").resolver({ PRUEBAS_URL: url }),
     raiz: () => { try { return realpathSync(RAIZ); } catch { return RAIZ; } },
@@ -1503,6 +1599,12 @@ export function ioPruebas() {
    y de Garage y se espera a pg_isready); si no se logra, «la base local de pruebas no contesta: …» y NO corre ninguna prueba. Nunca para ni recrea
    un contenedor, y no crea uno que no existe (una base nueva está vacía: bash pruebas/servir/base.sh, una vez). io inyectable (los casos). */
 export const ESPERA_BASE_MS = 90_000;
+/** 3 dic · El error de `docker start` tras un reinicio: containerd dejó el directorio de ejecución del contenedor. Devuelve su id (64 hex) o null (cualquier otro texto). */
+export const DIR_EJECUCION = "/var/run/docker/containerd/daemon/io.containerd.runtime.v2.task/moby";
+export function idDeEstadoHuerfano(texto) {
+  const m = /mkdir \/var\/run\/docker\/containerd\/daemon\/io\.containerd\.runtime\.v2\.task\/moby\/([0-9a-f]{64}): file exists/.exec(String(texto ?? ""));
+  return m ? m[1] : null;
+}
 export async function asegurarBase({ io } = {}) {
   // 2 dic · En un worktree sin PRUEBAS_DB_CONT, ioBase se niega (tlprueba-db-1 es la base de otro): se dice y no corre nada.
   if (!io) { try { io = ioBase(); } catch (e) { return no(String(e?.message ?? e)); } }
@@ -1523,7 +1625,17 @@ export async function asegurarBase({ io } = {}) {
   if (!db) return no(`el contenedor ${io.dbCont} no existe (se crea una vez con: bash pruebas/servir/base.sh --sin-datos)`);
   for (const c of [db, lista.find((x) => x.nombre === io.mediosCont)].filter(Boolean)) {
     if (c.corriendo) continue;
-    const r = await io.iniciar(c.nombre);
+    let r = await io.iniciar(c.nombre);
+    // 3 dic · Tras reiniciar el equipo, containerd puede dejar el estado de ejecución del contenedor a medias y `docker start` dice «mkdir …/moby/<id>: file
+    // exists». Solo ese error exacto (con el id de 64 hex) se arregla: se borra ese directorio (es estado de ejecución, no datos) y se reintenta UNA vez.
+    // Cualquier otro error se informa como siempre.
+    const huerfano = idDeEstadoHuerfano(r?.salida ?? r?.motivo);
+    if (!r?.ok && huerfano && io.limpiarEstado) {
+      const l = await io.limpiarEstado(c.nombre, huerfano);
+      if (!l?.ok) return no(`docker start ${c.nombre} falló (${r?.motivo ?? "sin motivo"}) y no pude borrar su estado de ejecución huérfano ${huerfano.slice(0, 12)} (${l?.motivo ?? "sin motivo"})`);
+      hizo.push(`borré el estado de ejecución huérfano de ${c.nombre} (${huerfano.slice(0, 12)})`);
+      r = await io.iniciar(c.nombre);
+    }
     if (!r?.ok) return no(`docker start ${c.nombre} falló (${r?.motivo ?? "sin motivo"})`);
     hizo.push(`docker start ${c.nombre}`);
   }
@@ -1551,7 +1663,17 @@ export function ioBase(env = process.env, raiz = RAIZ) {
       } catch (e) { listo({ ok: false, motivo: String(e?.message ?? e).slice(0, 160) }); }
     }),
     contenedores: () => dk(["ps", "-a", "--format", "{{.Names}}\t{{.State}}"]).split("\n").filter(Boolean).map((l) => { const [nombre, estado] = l.split("\t"); return { nombre, corriendo: estado === "running" }; }),
-    iniciar: (n) => { try { dk(["start", n], 60_000); return { ok: true }; } catch (e) { return { ok: false, motivo: String(e?.stderr ?? e?.message ?? e).split("\n")[0].slice(0, 160) }; } },
+    iniciar: (n) => { try { dk(["start", n], 60_000); return { ok: true }; } catch (e) { const t = String(e?.stderr ?? e?.message ?? e); return { ok: false, motivo: t.split("\n")[0].slice(0, 160), salida: t.replace(/\s+/g, " ").slice(0, 2000) }; } },
+    // Solo el directorio de ESTE contenedor: el id tiene que ser el que Docker da al nombre (nunca una ruta armada con un texto cualquiera).
+    limpiarEstado: (n, id) => {
+      try {
+        if (!/^[0-9a-f]{64}$/.test(id)) return { ok: false, motivo: "id no válido" };
+        const suyo = dk(["inspect", "--format", "{{.Id}}", n]).trim();
+        if (suyo !== id) return { ok: false, motivo: `el id del error (${id.slice(0, 12)}) no es el de ${n} (${suyo.slice(0, 12)})` };
+        rmSync(`${DIR_EJECUCION}/${id}`, { recursive: true, force: true });
+        return { ok: true };
+      } catch (e) { return { ok: false, motivo: String(e?.message ?? e).split("\n")[0].slice(0, 160) }; }
+    },
     esperarHasta: async (f, ms) => { const fin = Date.now() + ms; while (Date.now() < fin) { if (await f()) return true; await esperar(1000); } return false; },
   };
 }
@@ -1570,6 +1692,26 @@ export async function servidorListo({ cabeza = "HEAD", io = ioPruebas() }) {
   return { ok: true, url, migraciones };
 }
 
+/** 3 dic · Antes de la parte local: ¿pasaron del 90 % los teléfonos de prueba 570-555 de la base local? → { ok, linea } (linea vacía si todo bien). io = { contar() → ocupados,
+    total, umbral, orden() → la orden que recrea la base, recrear() → { ok, motivo }, base() → asegurarBase (la base nueva contesta) }; todo inyectable. */
+export async function cuidarTelefonos({ io, necesitaServidor = false }) {
+  let c;
+  try { c = await io.contar(); } catch (e) { return { ok: true, linea: `SALTADO: no pude contar los teléfonos de prueba 570-555 de la base local (${String(e?.message ?? e).split("\n")[0].slice(0, 120)}); sigo sin recrearla` }; }
+  const ocupados = Number(c?.ocupados), total = Number(c?.total), umbral = Number(c?.umbral);
+  if (!Number.isFinite(ocupados) || !(total > 0) || !(umbral > 0)) return { ok: true, linea: "SALTADO: la cuenta de teléfonos de prueba 570-555 no es un número; sigo sin recrear la base" };
+  if (!(ocupados >= total * umbral)) return { ok: true, linea: "" };
+  let orden;
+  try { orden = io.orden(); } catch (e) { return { ok: false, linea: `FALTA: teléfonos de prueba 570-555: ${ocupados} de ${total} ocupados y no puedo armar la orden que recrea la base (${String(e?.message ?? e).split("\n")[0].slice(0, 160)}); ninguna prueba corrió` }; }
+  const pct = Math.round((ocupados / total) * 100);
+  const r = await io.recrear();
+  if (!r?.ok) return { ok: false, linea: `FALTA: teléfonos de prueba 570-555: ${ocupados} de ${total} ocupados (${pct} %, pasa del ${Math.round(umbral * 100)} %) y no pude recrear la base local (${r?.motivo ?? "sin motivo"}); ninguna prueba corrió. Hazlo a mano: ${orden}` };
+  const b = await io.base();
+  if (!b?.ok) return { ok: false, linea: `FALTA: recreé la base local (teléfonos 570-555: ${ocupados} de ${total}) y no contesta: ${b?.motivo ?? "sin motivo"}; ninguna prueba corrió` };
+  // base.sh pone una clave NUEVA a la base: un servidor de desarrollo ya levantado sigue con la vieja y sus pruebas saldrían rojas por una razón equivocada.
+  if (necesitaServidor && io.servidorVivo && (await io.servidorVivo()) === true) return { ok: false, linea: `FALTA: reinicia el servidor de desarrollo (la base cambió de clave): recreé la base local por los teléfonos de prueba 570-555 (${ocupados} de ${total} ocupados) y el servidor que contesta sigue con la clave vieja; arráncalo otra vez con «next dev» desde este árbol y repite la orden; ninguna prueba corrió` };
+  return { ok: true, linea: `CORRIÓ: teléfonos de prueba 570-555: ${ocupados} de ${total} ocupados (${pct} %, pasa del ${Math.round(umbral * 100)} %): recreé la base local (${orden}) y sigo (DATABASE_URL nueva para las pruebas)` };
+}
+
 /** Las pruebas de lo tocado, aquí: si hay alguna de punta a punta, el servidor de desarrollo de ESTE árbol con su base al día y calentarlo (las al
     revés no usan el servidor: revisión de 6eb4c17); correr con --reintentar dentro del tope y exigir la línea RESULTADOS completa:true sin rojas.
     Nunca se salta en silencio: cada paso dice su «CORRIÓ: …» o su «FALTA: …» en el momento (decir; --subir le pasa la suya, que cuenta las FALTA).
@@ -1582,6 +1724,13 @@ export async function pruebasAqui({ pruebas, cabeza = "HEAD", archivos = [], dec
   const base = await io.base();
   if (!base?.ok) return di(false, `FALTA: la base local de pruebas no contesta: ${base?.motivo ?? "sin motivo"}; no corrí ninguna prueba (saldrían rojas por una razón equivocada)`);
   di(true, base.hizo?.length ? `CORRIÓ: la base local de pruebas estaba caída y la levanté (${base.hizo.join(", ")}): contesta` : "CORRIÓ: la base local de pruebas contesta (pg_isready)");
+  // 3 dic · Los teléfonos de prueba 570-555 (10 000): al pasar del 90 % ocupados, las pruebas que piden un número nuevo fallan por una razón equivocada. Se recrea la base
+  // sola con la orden de telefono-libre.cjs (ordenRecrear) y se sigue; si no se puede contar, se dice y se sigue; si recrearla falla, ninguna prueba corre.
+  if (io.telefonos) {
+    const tf = await cuidarTelefonos({ io: io.telefonos, necesitaServidor: e2e.length > 0 });
+    if (tf.linea) di(tf.ok, tf.linea);
+    if (!tf.ok) return false;
+  }
   if (e2e.length) {
     const sl = await servidorListo({ cabeza, io });
     if (!sl.ok) return di(false, `FALTA: pruebas de lo tocado: ${sl.motivo}`);
@@ -1777,7 +1926,7 @@ const utiles = (registro, n) => String(registro ?? "").split(/\r?\n/).map((l) =>
 
 async function cmdDirigida({ mas, sinLocal = false }) {
   const repo = REPO, rama = ramaActual(), head = git("rev-parse", "HEAD").trim();
-  if (git("status", "--porcelain").trim()) { console.log("FALTA: el árbol tiene cambios sin commit"); return 1; }
+  { const m = mensajeArbolSucio(estadoSucio()); if (m) { console.log(m); return 1; } }
   let remota = "";
   try { remota = git("ls-remote", "origin", `refs/heads/${rama}`).split(/\s/)[0]; } catch (e) { throw new SinGithub(`git ls-remote falló: ${String(e?.message ?? e).split("\n")[0]}`); }
   if (remota !== head) { console.log(`FALTA: la rama remota ${rama} está en ${remota.slice(0, 12) || "(no existe)"}, no en ${head.slice(0, 12)}: empújala tú (aquí no se empuja)`); return 1; }
@@ -1846,7 +1995,7 @@ async function cmdRepaso({ id, mas, ensayo, sinLocal = false }) {
   const repo = REPO, rama = ramaActual(), head = git("rev-parse", "HEAD").trim();
   const entera = "toca la dirigida entera: node scripts/ci/subir.mjs --dirigida";
   if (!/^\d+$/.test(String(id ?? ""))) { console.log("FALTA: --repaso <id de la corrida roja> (el número de la corrida de la dirigida que salió roja)"); return 1; }
-  if (git("status", "--porcelain").trim()) { console.log("FALTA: el árbol tiene cambios sin commit"); return 1; }
+  { const m = mensajeArbolSucio(estadoSucio()); if (m) { console.log(m); return 1; } }
   let remota = "";
   try { remota = git("ls-remote", "origin", `refs/heads/${rama}`).split(/\s/)[0]; } catch (e) { throw new SinGithub(`git ls-remote falló: ${String(e?.message ?? e).split("\n")[0]}`); }
   if (remota !== head) { console.log(`FALTA: la rama remota ${rama} está en ${remota.slice(0, 12) || "(no existe)"}, no en ${head.slice(0, 12)}: empújala tú (aquí no se empuja)`); return 1; }
@@ -2008,7 +2157,7 @@ async function cmdSubir({ ensayo, sinViaRapida = false }) {
   const d = await decidirSubida({ ensayo, sinViaRapida, io: {
     rama,
     decir: (l) => console.log(l),
-    base: () => comprobarBase({ limpio: !git("status", "--porcelain").trim(), mainEsAncestro: gitOk("merge-base", "--is-ancestor", "origin/main", "HEAD"), pruebasEsAncestro: gitOk("merge-base", "--is-ancestor", "origin/pruebas", "HEAD") }),
+    base: () => comprobarBase({ limpio: !git("status", "--porcelain").trim(), sucios: estadoSucio(), mainEsAncestro: gitOk("merge-base", "--is-ancestor", "origin/main", "HEAD"), pruebasEsAncestro: gitOk("merge-base", "--is-ancestor", "origin/pruebas", "HEAD") }),
     main: () => leerMain(repo),
     planear: (o) => planear({ base: "origin/main", cabeza: "HEAD", mas: [], sinViaRapida: o.sinViaRapida, main: o.main }),
     locales: (ls) => correrLocales(ls),
@@ -2084,7 +2233,7 @@ async function cmdSubir({ ensayo, sinViaRapida = false }) {
 
 /* ── --local: las pruebas de lo tocado, aquí, sin subir ni lanzar nada (AV) ─────────────────────────────────────────────────────────────────── */
 async function cmdLocal({ mas, base = "origin/main" }) {
-  if (git("status", "--porcelain").trim()) { console.log("FALTA: el árbol tiene cambios sin commit (las pruebas de lo tocado corren sobre HEAD: haz commit primero)"); return 1; }
+  { const m = mensajeArbolSucio(estadoSucio()); if (m) { console.log(`${m}\n  (las pruebas de lo tocado corren sobre HEAD: haz commit primero)`); return 1; } }
   const p = await planear({ base, cabeza: "HEAD", mas });
   if (p.d.errores.length) { for (const e of p.d.errores) console.log(`✗ ${e}`); return 1; }
   console.log(`pruebas de lo tocado (la selección de la dirigida desde ${base}): ${p.local.n}, ~${Math.ceil(p.local.seg / 60)} min · ${p.local.lista.map((t) => `${t.nombre} (~${t.s} s)`).join(" ") || "(ninguna)"}`);
@@ -2920,6 +3069,80 @@ async function casos() {
       ok(q.bien && q.dichas.some((z) => z.ok && /la base local de pruebas estaba caída y la levanté \(arranqué dockerd, docker start tlprueba-db-1\)/.test(z.linea)) && q.reg.correr.length === 1, "pruebasAqui: base levantada por la herramienta → lo dice y corre");
     }
     {
+      // 3 dic · `docker start` tras reiniciar el equipo: containerd deja el directorio de ejecución y dice «mkdir …/moby/<id>: file exists». Solo ESE error: se borra ese
+      // directorio (estado de ejecución, no datos) y se reintenta UNA vez; cualquier otro error, como siempre.
+      const ID = "a".repeat(64), DIR = "/var/run/docker/containerd/daemon/io.containerd.runtime.v2.task/moby";
+      const MSG = (dir = DIR, id = ID) => `Error response from daemon: failed to create task for container: failed to create shim task: OCI runtime create failed: mkdir ${dir}/${id}: file exists: unknown`;
+      ok(idDeEstadoHuerfano(MSG()) === ID && idDeEstadoHuerfano(MSG("/var/lib/otro")) === null && idDeEstadoHuerfano(MSG(DIR, "a".repeat(63))) === null && idDeEstadoHuerfano(MSG(DIR, "A".repeat(64))) === null
+        && idDeEstadoHuerfano(`mkdir ${DIR}/${ID}: permission denied`) === null && idDeEstadoHuerfano("no space left") === null && idDeEstadoHuerfano(undefined) === null, "idDeEstadoHuerfano: solo el error exacto «mkdir …/moby/<64 hex>: file exists» da el id");
+      const HU = (y = {}) => {
+        const reg = { inicios: 0, limpiados: [] }; let corre = false;
+        const io = { dbCont: "tlprueba-db-1", mediosCont: "tlprueba-medios-1", registro: "/x/dockerd.log", listo: () => corre, dockerVivo: () => true, arrancarDocker: async () => ({ ok: true }),
+          contenedores: async () => [{ nombre: "tlprueba-db-1", corriendo: corre }],
+          iniciar: async () => { reg.inicios++; if (y.siempre || (reg.inicios === 1 && !y.sinPrimero)) { const t = y.salida ?? MSG(); return { ok: false, motivo: t.split("\n")[0].slice(0, 160), salida: t }; } corre = true; return { ok: true }; },
+          esperarHasta: async (f) => !!(await f()) };
+        if (!y.sinLimpiar) io.limpiarEstado = async (n, id) => { reg.limpiados.push(`${n}:${id}`); return y.limpiaMal ? { ok: false, motivo: "permission denied" } : { ok: true }; };
+        return { reg, run: () => asegurarBase({ io }) };
+      };
+      let h = HU(), r = await h.run();
+      ok(r.ok && h.reg.inicios === 2 && h.reg.limpiados.join() === `tlprueba-db-1:${ID}` && r.hizo.join(" | ") === `borré el estado de ejecución huérfano de tlprueba-db-1 (${ID.slice(0, 12)}) | docker start tlprueba-db-1`, "asegurarBase: docker start dice «mkdir …/moby/<id>: file exists» → borra ese estado y reintenta; arranca");
+      h = HU({ siempre: true }); r = await h.run();
+      ok(!r.ok && h.reg.inicios === 2 && h.reg.limpiados.length === 1 && /docker start tlprueba-db-1 falló/.test(r.motivo), "asegurarBase: si el reintento también falla, no insiste (un solo borrado, dos intentos) y lo informa");
+      h = HU({ salida: "Error response from daemon: no space left on device" }); r = await h.run();
+      ok(!r.ok && h.reg.inicios === 1 && !h.reg.limpiados.length && /docker start tlprueba-db-1 falló.*no space left/.test(r.motivo), "asegurarBase: cualquier otro error de docker start se informa como siempre, sin borrar nada");
+      h = HU({ salida: MSG("/var/lib/docker/otro") }); r = await h.run();
+      ok(!r.ok && h.reg.inicios === 1 && !h.reg.limpiados.length, "asegurarBase: «file exists» en otra ruta no se toca");
+      h = HU({ limpiaMal: true }); r = await h.run();
+      ok(!r.ok && h.reg.inicios === 1 && /no pude borrar su estado de ejecución huérfano aaaaaaaaaaaa.*permission denied/.test(r.motivo), "asegurarBase: si no puede borrar el estado, lo dice y no reintenta");
+      h = HU({ sinLimpiar: true }); r = await h.run();
+      ok(!r.ok && h.reg.inicios === 1, "asegurarBase: sin forma de limpiar (io sin limpiarEstado) → error como siempre");
+    }
+    {
+      // 3 dic · Los teléfonos de prueba 570-555 (10 000): al pasar del 90 % ocupados, antes de la parte local, la base local se recrea sola y se sigue (una línea en el registro).
+      const TF = (y = {}) => {
+        const reg = { recrear: 0, base: 0 };
+        return { reg, io: { contar: async () => { if (y.sinCuenta) throw new Error("psql: no connection"); return { ocupados: y.ocupados ?? 100, total: 10000, umbral: 0.9 }; }, orden: () => "docker rm -f X && bash pruebas/servir/base.sh",
+          recrear: async () => { reg.recrear++; return y.recreaMal ? { ok: false, motivo: "docker: sin espacio" } : { ok: true }; }, base: async () => { reg.base++; return y.baseMuda ? { ok: false, motivo: "pg_isready no contesta" } : { ok: true, hizo: [] }; } } };
+      };
+      let t = TF(), r = await cuidarTelefonos({ io: t.io });
+      ok(r.ok && r.linea === "" && !t.reg.recrear, "teléfonos de prueba: poco ocupados → no hace nada (sin línea)");
+      t = TF({ ocupados: 8999 }); r = await cuidarTelefonos({ io: t.io });
+      ok(r.ok && !t.reg.recrear, "teléfonos de prueba: 8 999 de 10 000 (bajo el 90 %) → no recrea");
+      t = TF({ ocupados: 9000 }); r = await cuidarTelefonos({ io: t.io });
+      ok(r.ok && t.reg.recrear === 1 && t.reg.base === 1 && /^CORRIÓ: teléfonos de prueba 570-555: 9000 de 10000 ocupados \(90 %.*recreé la base local \(docker rm -f X && bash pruebas\/servir\/base\.sh\) y sigo/.test(r.linea), "teléfonos de prueba: 9 000 de 10 000 (el 90 %) → recrea la base con la orden de telefono-libre y deja su línea");
+      t = TF({ ocupados: 9500, recreaMal: true }); r = await cuidarTelefonos({ io: t.io });
+      ok(!r.ok && /^FALTA: .*9500 de 10000.*no pude recrear la base local \(docker: sin espacio\).*ninguna prueba corrió.*bash pruebas\/servir\/base\.sh/.test(r.linea) && !t.reg.base, "teléfonos de prueba: si no puede recrear la base → FALTA con la orden a mano");
+      t = TF({ ocupados: 9500, baseMuda: true }); r = await cuidarTelefonos({ io: t.io });
+      ok(!r.ok && /recreé la base local .* y no contesta: pg_isready no contesta/.test(r.linea), "teléfonos de prueba: recreada y sin contestar → FALTA");
+      t = TF({ sinCuenta: true }); r = await cuidarTelefonos({ io: t.io });
+      ok(r.ok && !t.reg.recrear && /^SALTADO: no pude contar los teléfonos.*psql: no connection/.test(r.linea), "teléfonos de prueba: sin poder contar → SALTADO dicho (no se recrea a ciegas)");
+      let q = await PA({ telefonos: TF({ ocupados: 9400 }).io });
+      ok(q.bien && q.dichas.some((z) => z.ok && /^CORRIÓ: teléfonos de prueba 570-555: 9400 de 10000/.test(z.linea)) && q.reg.correr.length === 1, "pruebasAqui: teléfonos pasados del 90 % → recrea la base, lo dice y corre");
+      q = await PA({ telefonos: TF({ ocupados: 9400, recreaMal: true }).io });
+      ok(falto(q, /^FALTA: teléfonos de prueba 570-555/) && !q.reg.correr.length, "pruebasAqui: no se pudo recrear la base de teléfonos → FALTA y no corre ninguna prueba");
+      q = await PA({ telefonos: TF({ ocupados: 100 }).io });
+      ok(q.bien && !q.dichas.some((z) => /teléfonos de prueba/.test(z.linea)), "pruebasAqui: teléfonos bien → ni una línea de más");
+      // La base recreada trae clave NUEVA: un servidor de desarrollo ya levantado sigue con la vieja → FALTA (solo si hay pruebas de punta a punta); la orden se arma sin shell injection.
+      const SV = (vivo) => ({ ...TF({ ocupados: 9400 }).io, servidorVivo: async () => vivo });
+      r = await cuidarTelefonos({ io: SV(true), necesitaServidor: true });
+      ok(!r.ok && /^FALTA: reinicia el servidor de desarrollo \(la base cambió de clave\)/.test(r.linea), "teléfonos de prueba: recreada y con un servidor levantado con la clave vieja → FALTA «reinicia el servidor (la base cambió de clave)»");
+      r = await cuidarTelefonos({ io: SV(true), necesitaServidor: false }); const r2 = await cuidarTelefonos({ io: SV(false), necesitaServidor: true });
+      ok(r.ok && r2.ok && /DATABASE_URL nueva/.test(r.linea), "teléfonos de prueba: sin pruebas de punta a punta, o sin servidor levantado → sigue");
+      q = await PA({ telefonos: SV(true) }); // la prueba por defecto de PA es de punta a punta
+      ok(falto(q, /^FALTA: reinicia el servidor de desarrollo \(la base cambió de clave\)/) && !q.reg.correr.length, "pruebasAqui: base recreada con servidor de la clave vieja → FALTA y no corre");
+      r = await cuidarTelefonos({ io: { ...TF({ ocupados: 9400 }).io, orden: () => { throw new Error("nombre no válido"); } } });
+      ok(!r.ok && /no puedo armar la orden.*nombre no válido/.test(r.linea), "teléfonos de prueba: sin poder armar la orden → FALTA (no recrea a ciegas)");
+      {
+        const TB = createRequire(import.meta.url)("../../pruebas/lib/telefono-base.cjs");
+        const o = TB.ordenRecrear({ PRUEBAS_DB_CONT: "mi-db_1.x", PRUEBAS_SALIDA: "/a b/it's" });
+        ok(o === "docker rm -f 'mi-db_1.x' && docker volume rm 'mi-db_1.x-data' && PRUEBAS_SALIDA='/a b/it'\\''s' PRUEBAS_DB_CONT='mi-db_1.x' bash pruebas/servir/base.sh" && TB.ordenRecrear({}).startsWith("docker rm -f 'tlprueba-db-1' && "), "ordenRecrear: contenedor y valores PRUEBAS_* entre comillas");
+        let malos = 0; for (const n of ["x; rm -rf /", "a b", "$(id)", "-x", "A", "", "a`b"]) { try { if (n === "") { TB.ordenRecrear({ PRUEBAS_DB_CONT: n }); malos++; } else { TB.ordenRecrear({ PRUEBAS_DB_CONT: n }); malos++; } } catch { /* bien */ } }
+        ok(malos === 1 && !(() => { try { TB.dbDe({}); return false; } catch { return true; } })(), "ordenRecrear: un nombre de contenedor con algo fuera de [a-z0-9_.-] da error (solo el vacío cae en el de por defecto)");
+        ok(leerDatabaseUrl("A=1\nDATABASE_URL=postgres://u:p@127.0.0.1:5432/tolatino\nB=2") === "postgres://u:p@127.0.0.1:5432/tolatino" && leerDatabaseUrl("X=1") === null && leerDatabaseUrl("DATABASE_URL=") === null
+          && secretosDe({ PRUEBAS_SECRETOS: "/z/s.env" }) === "/z/s.env" && secretosDe({ PRUEBAS_SALIDA: "/o" }) === "/o/secretos.env", "secretos.env: la DATABASE_URL nueva se relee de donde base.sh la escribe");
+      }
+    }
+    {
       // AY (28 nov) · El CI sale a la vez que las pruebas locales; una roja aquí (o sin poder correrlas) lo cancela; en verde se sigue.
       const catA = catalogoDe([PRU]), tiempo = [];
       const FCI = (y = {}) => {
@@ -3053,6 +3276,27 @@ async function casos() {
         const mT = (todas) => ({ texto: (f) => (f === M60 ? "create or replace function featured_reglas() returns trigger as $$ $$;" : ""), antes: (x, f) => (x === "featured_reglas" && f === M60 ? M83 : null), ...(todas ? { todas: (x, f) => (x === "featured_reglas" && f === M60 ? [M38, M83] : []) } : {}) });
         const nT = (m) => dirigida({ archivos: [M60], catalogo: catT, buscar: busT, migr: m }).pruebas.map((t) => t.nombre).join();
         ok(nT(mT(true)) === "alreves9a,alreves9b" && nT(mT(false)) === "alreves9b" && !dirigida({ archivos: ["packages/db/migrations/0260_z.sql"], catalogo: catT, buscar: busT, migr: mT(true) }).pruebas.length, "migración: también elige las pruebas que nombran una definición anterior que NO es la inmediata (0138 además de la 0183); sin «todas» solo la inmediata; una migración que no redefine nada no elige ninguna"); }
+    // 3 dic · Una migración que añade una columna de nota o motivo arrastra nota9u2 y alreves9u2 (clasifican esas columnas contra el mapa de datos).
+    {
+      const cn = (t) => columnasDeNota(t).map((c) => `${c.tabla}.${c.columna}`).sort().join();
+      ok(cn("alter table public.claims add column if not exists admin_note text, add column otro int;\nalter table x add column reason text;") === "claims.admin_note,x.reason"
+        && cn("create table if not exists t_nueva (\n id uuid primary key,\n status_reason text not null default 'a, b',\n note text,\n reason_key text,\n constraint c check (note <> ''),\n motivo text\n);") === "t_nueva.motivo,t_nueva.note,t_nueva.status_reason"
+        && cn("-- alter table x add column reason text;\n/* alter table y add column nota text; */ select 'add column note';") === "" && cn("alter table x add column notes_count int, add column denote text;") === ""
+        && cn("alter table x alter column reason set not null; alter table x rename column a to b;") === "", "columnasDeNota: lee add column y las de create table con nombre de nota; ni comentarios, ni textos, ni reason_key/notes_count/denote, ni alter column");
+      // 3 dic · Formas que daban verdes falsos: add sin COLUMN, rename column … to, un «--» dentro de un texto, esquema.tabla.
+      ok(cn("alter table x add reason text") === "x.reason" && cn("alter table x add if not exists note text, add constraint c check (a > 1), add primary key (note), add unique (reason), add foreign key (a) references b(c), add check (note is not null)") === "x.note", "columnasDeNota: «add C» sin COLUMN, sin confundirse con constraint, primary, unique, foreign ni check");
+      ok(cn("alter table x rename column a to reason;\nalter table y rename b to motivo;\nalter table z rename to nota;\nalter table w rename constraint a to note") === "x.reason,y.motivo", "columnasDeNota: rename [column] A to C da la columna C (y rename to / rename constraint no)");
+      ok(cn("comment on table x is 'a -- b';\nalter table y add column nota text;") === "y.nota" && cn("select 'it''s -- /*'; alter table y add column note text; /* ' */ alter table z add column reason text;") === "y.note,z.reason" && cn("-- it's\nalter table y add column notes text;") === "y.notes" && cn("alter table y add column note text; -- add column reason") === "y.note", "columnasDeNota: un «--» o «/*» dentro de un texto no es un comentario, ni un «'» dentro de un comentario abre un texto");
+      ok(cn("select $q$it's$q$ $$; alter table x add column reason text;") === "x.reason" && cn("do $$ begin alter table y add column note text; end $$; select $a$ it's $a$; alter table z add column motivo text;") === "y.note,z.motivo" && cn("select $1, $x; alter table w add column nota text;") === "w.nota", "columnasDeNota: un apóstrofo dentro de $tag$…$tag$ o $$…$$ no abre un texto falso; el contenido sigue contando (do $$ … add column … $$)");
+      ok(cn("alter table app.foo add column reason text; alter table public.bar add column note text; alter table \"s\".\"baz\" add column motivo text; create table app.t (id int, nota text);") === "bar.note,baz.motivo,foo.reason,t.nota", "columnasDeNota: esquema.tabla da la tabla (no el esquema)");
+      const MN = "packages/db/migrations/0300_n.sql", MS = "packages/db/migrations/0301_s.sql";
+      const catN = catalogoDe(["pruebas/e2e/nota9u2.cjs", "pruebas/alreves/alreves9u2.cjs", "pruebas/alreves/alreves1a.cjs"]);
+      const migrN = { texto: (f) => (f === MN ? "alter table soporte add column if not exists staff_note text;" : f === MS ? "alter table soporte add column kind text;" : ""), antes: () => null };
+      const dN = dirigida({ archivos: [MN], catalogo: catN, buscar: () => [], migr: migrN }), sN = seleccionDirecta({ archivos: [MN], catalogo: catN, buscar: () => [], migr: migrN });
+      ok(dN.pruebas.map((t) => t.nombre).sort().join() === "alreves9u2,nota9u2" && sN.map((t) => t.nombre).sort().join() === "alreves9u2,nota9u2" && sN.every((t) => t.por.some((x) => /0300_n\.sql añade la columna de nota soporte\.staff_note/.test(x))),
+        "migración: una columna de nota nueva arrastra nota9u2 y alreves9u2 (dirigida y parte local), diciendo cuál");
+      ok(!dirigida({ archivos: [MS], catalogo: catN, buscar: () => [], migr: migrN }).pruebas.length && !seleccionDirecta({ archivos: [MS], catalogo: catN, buscar: () => [], migr: migrN }).length && !seleccionDirecta({ archivos: [MN], catalogo: catN, buscar: () => [] }).length, "migración: una columna que no es de nota (o sin leer la migración) no arrastra nada");
+    }
     // --vigilar.
     const sh = s(10), RV = (id, y = {}) => ({ id, path: ".github/workflows/ci.yml", head_branch: "main", head_sha: sh, status: "completed", conclusion: "success", run_attempt: 1, repository: { full_name: REP }, ...y, event: y.event ?? "push" });
     ok(elegirCorridaDeMain([RV(9, { head_sha: s(11) }), RV(10, { event: "workflow_dispatch" }), RV(7), RV(8)], sh, REP)?.id === 8 && elegirCorridaDeMain([RV(5, { head_branch: "pruebas" }), RV(6, { path: ".github/workflows/otro.yml" })], sh, REP) === null, "--vigilar: la corrida de ci.yml del push a main de ESE commit (la más nueva); otra rama, otro evento u otro flujo no");
@@ -3090,6 +3334,13 @@ async function casos() {
   ok(b({}).every((y) => y.ok), "árbol limpio y al día → a. en verde");
   ok(b({ mainEsAncestro: false }).some((y) => !y.ok && /FALTA: ponerse al día/.test(y.linea)), "main avanzó → FALTA");
   ok(b({ limpio: false }).some((y) => !y.ok) && b({ pruebasEsAncestro: false }).some((y) => !y.ok && /forzar/.test(y.linea)), "árbol sucio, o pruebas que no es ancestro (habría que forzar) → FALTA");
+  // 3 dic · Un reinicio que corta una prueba al revés deja un archivo mutado: la herramienta para, lista los archivos y avisa que pueden ser restos (no restaura sola).
+  ok(mensajeArbolSucio("") === null && mensajeArbolSucio("\n") === null && mensajeArbolSucio(undefined) === null, "árbol sucio: limpio → sin mensaje");
+  { const m = mensajeArbolSucio(" M scripts/ci/subir.mjs\n?? pruebas/x.cjs\n"), b2 = b({ limpio: false, sucios: " M apps/web/lib/a.ts\n" }).find((y) => !y.ok);
+    ok(/^FALTA: el árbol tiene cambios sin commit \(2 archivos\):/.test(m) && m.includes("\n     M scripts/ci/subir.mjs") && m.includes("?? pruebas/x.cjs") && /restos de una prueba al revés cortada/.test(m) && /No restauro nada solo/.test(m), "árbol sucio: dice cuántos y CUÁLES archivos y que pueden ser restos de un al revés cortado");
+    ok(b2 && b2.linea.includes("apps/web/lib/a.ts") && /al revés cortada/.test(b2.linea), "árbol sucio: --subir (comprobarBase) también lista los archivos");
+    const largo = mensajeArbolSucio(Array.from({ length: 20 }, (_, i) => ` M f${i}.ts`).join("\n"));
+    ok(/\(20 archivos\)/.test(largo) && largo.includes("f14.ts") && !largo.includes("f15.ts") && /… y 5 más/.test(largo), "árbol sucio: con muchos, lista 15 y dice cuántos más"); }
   // El sandbox.
   const H = "c0daa9c" + "1".repeat(33);
   const es = estadoDelSandbox(`2026-11-22T14:00:00.1Z / 200 0.123s\n2026-11-22T14:00:00.2Z /api/salud 200 0.05s\n2026-11-22T14:00:01Z 2026-11-22T13:58:00+00:00 tramos (ok, commit c0daa9c): base 3 s · total 292 s\n2026-11-22T14:00:02Z {"ok":true,"commit":"c0daa9c"}`, H);

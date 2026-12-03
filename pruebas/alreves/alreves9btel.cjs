@@ -9,16 +9,20 @@ const fs = require('fs'), path = require('path'), { spawnSync, execSync } = requ
 const ENT = require('../lib/entorno.cjs');
 const R = ENT.RAIZ;
 const LOTE = require('../lib/guardian-lote.cjs');
+const TBF = 'pruebas/lib/telefono-base.cjs';
 const G = 'telefonoPruebaAvisaLlena', L = 'pruebas/lib/telefono-libre.cjs', D4 = 'pruebas/e2e/din9t4.cjs', NN = 'pruebas/lib/negocio-nuevo.cjs';
 const INLINE = "const telNuevo = async () => { for (let i = 0; i < 400; i++) { const t = '570555' + String(Math.floor(Math.random() * 10000)).padStart(4, '0'); if (!esFijo(t) && !(await q1(`select 1 as x from users where phone = $1`, ['+1' + t]))) return '+1' + t; } throw new Error('no queda un teléfono 570-555 libre'); };";
 // [archivo, texto a cambiar, reemplazo, ¿el aviso de verdad también tiene que fallar?]
 const casos = [
-  [L, 'UMBRAL = 0.9', 'UMBRAL = 1.1', true],
+  [TBF, 'UMBRAL = 0.9', 'UMBRAL = 1.1', true],
   [L, 'if (!(ocupados >= TOTAL * UMBRAL)) return false;', 'if (!(ocupados >= TOTAL * UMBRAL * 2)) return false;', true],
   [L, '  if (revisado) return false;\n  revisado = true;\n', '', true],
   [L, 'Recrea la base local: ${ordenRecrear()}`);', 'Recrea la base local.`);', true],
-  [L, "docker rm -f ${ENT.DB} && docker volume rm ${ENT.DB}-data && ", "docker rm -f ${ENT.DB} && ", true],
-  [L, "bash pruebas/servir/base.sh`;", "`;", true],
+  [TBF, "docker rm -f ${entre(DB)} && docker volume rm ${entre(DB + '-data')} && ", "docker rm -f ${entre(DB)} && ", true],
+  [TBF, "bash pruebas/servir/base.sh`;", "`;", true],
+  [TBF, "execFileSync('docker', ['exec', '-i', dbDe(env), 'psql'", "execFileSync('psql', ['-h', 'x', dbDe(env), 'psql'", false],
+  [TBF, "if (!NOMBRE.test(n)) throw", "if (false) throw", false],
+  [TBF, "${k}=${entre(env[k])}", "${k}=${env[k]}", false],
   [L, 'Recrea la base local: ${ordenRecrear()}`;\n// El aviso', 'Recrea la base local.`;\n// El aviso', true],
   [L, "  if (prefijo === PREFIJO) avisarSiLlena(Number(psql(SQL_OCUPADOS)));\n", '', false],
   [L, "  if (prefijo === PREFIJO) avisarSiLlena(Number(psql(SQL_OCUPADOS)));\n  const out =", '  const out =', false],

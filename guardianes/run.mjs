@@ -37,7 +37,7 @@ let CMS = { errores: [], cadenas: [], e2: [] };
 if (!solo || /^(cadenaConLlave|lineaFijaBloqueada|cmsConLimite|cuentaBorradaBilingue|idioma|e2PorElCms)$/.test(solo)) { try { CMS = await cadenasDelCodigo(); } catch (e) { CMS = { errores: [`el extractor de cadenas falló: ${e.message}`], cadenas: [], e2: [] }; } }
 // 22 nov (tanda 6a) · La herramienta de subida, para subidaConHerramienta (si no carga, el guardián lo dice; no tumba a los demás).
 let SUBIR = null;
-if (!solo || solo === "subidaConHerramienta") { try { SUBIR = await import("../scripts/ci/subir.mjs"); } catch (e) { SUBIR = { error: String(e?.message ?? e) }; } }
+if (!solo || solo === "subidaConHerramienta" || solo === "columnaDeNotaClasificada") { try { SUBIR = await import("../scripts/ci/subir.mjs"); } catch (e) { SUBIR = { error: String(e?.message ?? e) }; } }
 // 22 nov · La batería de El Compa (scripts/compa/bateria), para bateriaCompaFija (si no carga, el guardián lo dice; no tumba a los demás).
 import { spawnSync as lanzar } from "node:child_process";
 import { tmpdir as carpetaTemporal } from "node:os";
@@ -19239,10 +19239,16 @@ const guardianes = {
     const G = "telefonoPruebaAvisaLlena", L = "pruebas/lib/telefono-libre.cjs", NN = "pruebas/lib/negocio-nuevo.cjs";
     if (!existsSync(L)) return falla(G, L, 0, "falta el ayudante de los teléfonos de prueba");
     const t = sinComent(L);
-    if (!/UMBRAL = 0\.9\b/.test(t) || !/if \(!\(ocupados >= TOTAL \* UMBRAL\)\) return false;/.test(t)) falla(G, L, 0, "el aviso salta al pasar del 90 % ocupado (UMBRAL = 0.9 sobre TOTAL)");
+    const TBF = "pruebas/lib/telefono-base.cjs";
+    if (!existsSync(TBF)) return falla(G, TBF, 0, "falta telefono-base.cjs (el umbral, la cuenta y la orden que recrea la base, sin efectos al cargarse)");
+    const tb = sinComent(TBF);
+    if (!/require\('\.\/telefono-base\.cjs'\)/.test(t)) falla(G, L, 0, "telefono-libre.cjs toma TOTAL, UMBRAL, SQL_OCUPADOS y ordenRecrear de telefono-base.cjs (una sola fuente)");
+    if (/require\(['"]\.\/entorno\.cjs['"]\)/.test(tb)) falla(G, TBF, 0, "telefono-base.cjs no carga entorno.cjs (scripts/ci/subir.mjs lo lee y no debe copiar secretos.env a su entorno)");
+    if (!/UMBRAL = 0\.9\b/.test(tb) || !/if \(!\(ocupados >= TOTAL \* UMBRAL\)\) return false;/.test(t)) falla(G, L, 0, "el aviso salta al pasar del 90 % ocupado (UMBRAL = 0.9 sobre TOTAL)");
     if (!/if \(revisado\) return false;\s*revisado = true;/.test(t)) falla(G, L, 0, "el aviso sale una sola vez por proceso (revisado)");
     if ((t.match(/Recrea la base local: \$\{ordenRecrear\(\)\}/g) ?? []).length < 2) falla(G, L, 0, "el aviso y el error final dicen la misma orden (ordenRecrear()) para recrear la base local");
-    if (!/docker rm -f \$\{ENT\.DB\} && docker volume rm \$\{ENT\.DB\}-data && /.test(t) || !/bash pruebas\/servir\/base\.sh`;/.test(t)) falla(G, L, 0, "la orden recrea de verdad la base local: quita el contenedor y su volumen y corre pruebas/servir/base.sh");
+    if (!/docker rm -f \$\{entre\(DB\)\} && docker volume rm \$\{entre\(DB \+ '-data'\)\} && /.test(tb) || !/bash pruebas\/servir\/base\.sh`;/.test(tb)) falla(G, L, 0, "la orden recrea de verdad la base local: quita el contenedor y su volumen y corre pruebas/servir/base.sh");
+    if (!/execFileSync\('docker', \['exec', '-i', dbDe\(env\), 'psql'/.test(tb) || /DATABASE_URL/.test(tb.replace(/leerDatabaseUrl[^\n]*/, "")) || !/NOMBRE = \/\^\[a-z0-9\]\[a-z0-9_\.-\]\*\$\/;/.test(tb) || !/if \(!NOMBRE\.test\(n\)\) throw/.test(tb) || !/\$\{k\}=\$\{entre\(env\[k\]\)\}/.test(tb)) falla(G, TBF, 0, "la cuenta de teléfonos sale del MISMO contenedor que ordenRecrear borra (docker exec en dbDe(env), nunca DATABASE_URL), el nombre del contenedor se valida y cada valor PRUEBAS_* va entre comillas");
     if ((t.match(/if \(prefijo === PREFIJO\) avisarSiLlena\(/g) ?? []).length < 2) falla(G, L, 0, "telefonoLibre y telefonosLibres avisan al pasar del 90 %");
     if (!/if \(!revisado\) avisarSiLlena\(/.test(t)) falla(G, L, 0, "telNuevo avisa al pasar del 90 %");
     if (!/throw new Error\(mensajeSinLibres\(/.test(t)) falla(G, L, 0, "el error final de «no queda un teléfono libre» sale de mensajeSinLibres (con la orden)");
@@ -22107,6 +22113,40 @@ const guardianes = {
     try { execSync(`node ${S} --casos`, { stdio: "pipe", timeout: 60_000 }); }
     // Si los casos revientan (sin ningún ✗), el error en UNA línea (antes salía el principio de la traza, partido en varias, y no se veía qué pasó).
     catch (e) { falla(G, S, 0, `los casos de subir.mjs no pasan: ${String(e.stdout ?? "").split("\n").filter((l) => /^\s*✗/.test(l)).slice(0, 4).map((l) => l.trim()).join(" · ").slice(0, 400) || `revientan: ${String(e.stderr ?? e.message).split("\n").filter((l) => /\b(Error|Warning)\b/.test(l)).slice(0, 2).join(" · ").slice(0, 300) || String(e.stderr ?? e.message).replace(/\s+/g, " ").slice(0, 200)}`}`); }
+    // 5b. 3 dic · Cuatro arreglos de herramientas. Los casos (arriba) prueban la lógica; esto vigila el CABLEADO que los casos no ven (lo que lee y lanza de verdad).
+    for (const f of ["idDeEstadoHuerfano", "mensajeArbolSucio", "cuidarTelefonos", "columnasDeNota"]) if (typeof SUBIR[f] !== "function") falla(G, S, 0, `exporta ${f} (sus casos y el guardián columnaDeNotaClasificada la usan)`);
+    {
+      // (1) docker start tras un reinicio: el estado huérfano se borra solo si es el de ESE contenedor (id de Docker) y solo dentro del directorio de ejecución de containerd.
+      const ib = /export function ioBase\([\s\S]*?\n\}\n/.exec(s)?.[0] ?? "";
+      if (!/limpiarEstado: \(n, id\) => \{/.test(ib) || !/if \(!\/\^\[0-9a-f\]\{64\}\$\/\.test\(id\)\)/.test(ib)) falla(G, S, 0, "ioBase.limpiarEstado: el id que borra es de 64 hex (nunca una ruta armada con un texto cualquiera)");
+      if (!/if \(suyo !== id\) return \{ ok: false/.test(ib) || !/dk\(\["inspect", "--format", "\{\{\.Id\}\}", n\]\)/.test(ib)) falla(G, S, 0, "ioBase.limpiarEstado: solo borra el estado del contenedor cuyo id (docker inspect) es el del error");
+      if (!/rmSync\(`\$\{DIR_EJECUCION\}\/\$\{id\}`, \{ recursive: true, force: true \}\)/.test(ib) || !/DIR_EJECUCION = "\/var\/run\/docker\/containerd\/daemon\/io\.containerd\.runtime\.v2\.task\/moby"/.test(s)) falla(G, S, 0, "ioBase.limpiarEstado: borra solo <directorio de ejecución de containerd>/<id>, nada más");
+      if (!/salida: t\.replace\(/.test(ib)) falla(G, S, 0, "ioBase.iniciar devuelve la salida completa de docker start (el error exacto no cabe en los 160 caracteres del motivo)");
+      // (2) un árbol con cambios sin commit para --dirigida, --repaso y --local con la lista de archivos (nunca restaura solo), y --subir con la suya en comprobarBase.
+      if ((s.match(/const m = mensajeArbolSucio\(estadoSucio\(\)\); if \(m\) \{ console\.log\([^;]*; return 1; \}/g) ?? []).length < 3) falla(G, S, 0, "--dirigida, --repaso y --local paran con el árbol sucio y listan los archivos (mensajeArbolSucio) en vez de «cambios sin commit» a secas");
+      if (!/comprobarBase\(\{ limpio: !git\("status", "--porcelain"\)\.trim\(\), sucios: estadoSucio\(\), /.test(s)) falla(G, S, 0, "--subir pasa a comprobarBase los archivos sucios (sucios: estadoSucio()) para listarlos");
+      const ms = /export function mensajeArbolSucio\([\s\S]*?\n\}\n/.exec(s)?.[0] ?? "";
+      if (/\b(checkout|restore|reset|clean|stash)\b/.test(ms.replace(/git checkout -- <archivo>/, ""))) falla(G, S, 0, "mensajeArbolSucio no restaura nada: solo avisa (la restauración la decide quien mira el diff)");
+      // (3) teléfonos de prueba 570-555: la cuenta y la orden salen de telefono-libre.cjs, y se miran después de levantar la base y antes del servidor.
+      const ip = /export function ioPruebas\([\s\S]*?\n\}\n/.exec(s)?.[0] ?? "";
+      if (!/TB\.contarOcupados\(process\.env\)/.test(ip) || !/total: TB\.TOTAL, umbral: TB\.UMBRAL/.test(ip) || (ip.match(/\.ordenRecrear\(process\.env\)/g) ?? []).length !== 2 || !/telefono-base\.cjs/.test(ip)) falla(G, S, 0, "ioPruebas.telefonos cuenta con contarOcupados (en el contenedor que se borra), usa TOTAL y UMBRAL de telefono-base.cjs y recrea con SU ordenRecrear (una sola fuente)");
+      if (/entorno\.cjs|telefono-libre\.cjs/.test(s.replace(/\/\*[\s\S]*?\*\//g, ""))) falla(G, S, 0, "subir.mjs no carga entorno.cjs ni telefono-libre.cjs (copiarían secretos.env a este proceso: los hijos heredarían una clave que base.sh cambia al recrear la base); lee telefono-base.cjs");
+      if (!/process\.env\.DATABASE_URL = u;/.test(ip) || !/leerDatabaseUrl\(readFileSync\(secretosDe\(process\.env\), "utf8"\)\)/.test(ip) || !/servidorVivo: \(\) =>/.test(ip)) falla(G, S, 0, "tras recrear la base se relee la DATABASE_URL nueva (secretos.env) para las pruebas hijas, y cuidarTelefonos puede saber si hay un servidor levantado con la clave vieja");
+      if (!/await cuidarTelefonos\(\{ io: io\.telefonos, necesitaServidor: e2e\.length > 0 \}\)/.test(s) || !/necesitaServidor && io\.servidorVivo && \(await io\.servidorVivo\(\)\) === true\) return \{ ok: false/.test(s)) falla(G, S, 0, "con pruebas de punta a punta y un servidor levantado, recrear la base para con «reinicia el servidor (la base cambió de clave)»");
+      // La ÚNICA recreación de la base pasa por ordenRecrear dentro de ioPruebas.telefonos (AY: nunca para ni recrea, salvo por teléfonos llenos); ioBase y asegurarBase no recrean.
+      const abib = /export async function asegurarBase\([\s\S]*?\n\}/.exec(s)?.[0] + /export function ioBase\([\s\S]*?\n\}/.exec(s)?.[0];
+      if ((s.slice(0, s.indexOf("\nasync function casos()")).match(/ordenRecrear\(/g) ?? []).length !== 2 || (ip.match(/ordenRecrear\(/g) ?? []).length !== 2 || /ordenRecrear|bash pruebas\/servir\/base\.sh(?! --sin-datos)|docker rm|volume rm/.test(abib.replace(/\/\/[^\n]*/g, ""))) falla(G, S, 0, "AY: la única recreación de la base pasa por ordenRecrear dentro de ioPruebas.telefonos (cuidarTelefonos, por teléfonos llenos); ioBase y asegurarBase no recrean ni paran nada");
+      const pa = /export async function pruebasAqui\([\s\S]*?\n\}\n/.exec(s)?.[0] ?? "";
+      const ib0 = pa.indexOf("await io.base()"), it0 = pa.indexOf("await cuidarTelefonos({ io: io.telefonos, necesitaServidor: e2e.length > 0 })"), is0 = pa.indexOf("await servidorListo(");
+      if (!(ib0 >= 0 && it0 > ib0 && is0 > it0) || !/if \(!tf\.ok\) return false;/.test(pa)) falla(G, S, 0, "pruebasAqui mira los teléfonos de prueba tras levantar la base y ANTES de comprobar el servidor (la base recreada no es la que el servidor miró); si no puede, no corre nada");
+      const cu = /export async function cuidarTelefonos\([\s\S]*?\n\}\n/.exec(s)?.[0] ?? "";
+      if (!/if \(!\(ocupados >= total \* umbral\)\) return \{ ok: true, linea: "" \};/.test(cu)) falla(G, S, 0, "cuidarTelefonos recrea la base solo al pasar del umbral (ocupados >= total × umbral)");
+      // (4) las columnas de nota: la misma regla que ES_NOTA (apps/web/lib/datos/mapa.ts) y nota9u2 + alreves9u2 por nombre.
+      const es = /export const ES_NOTA = (\/.*\/);/.exec(sinComent("apps/web/lib/datos/mapa.ts"))?.[1] ?? "";
+      if (!es || SUBIR.RE_COLUMNA_NOTA?.source !== es.slice(1, -1)) falla(G, S, 0, `RE_COLUMNA_NOTA es la misma regla que ES_NOTA de apps/web/lib/datos/mapa.ts (${es || "no la encuentro"}): una sola definición de qué es una nota`);
+      if (SUBIR.PRUEBAS_DE_NOTA?.join() !== "pruebas/e2e/nota9u2.cjs,pruebas/alreves/alreves9u2.cjs") falla(G, S, 0, "una migración con una columna de nota arrastra nota9u2 y alreves9u2 (PRUEBAS_DE_NOTA)");
+      else for (const f of SUBIR.PRUEBAS_DE_NOTA) if (!existsSync(f)) falla(G, S, 0, `PRUEBAS_DE_NOTA nombra ${f}, que no existe`);
+    }
     // 6. ci.yml: cada corrida dice de qué es, y la evidencia solo sale con todo en verde, en una línea que el guion no imita.
     if (!/^run-name: "CI · \$\{\{ github\.event_name \}\}[^\n]*inputs\.alcance[^\n]*inputs\.partes[^\n]*inputs\.solo[^\n]*"$/m.test(y)) falla(G, Y, 0, "run-name: cada corrida dice evento, alcance, partes y «solo»");
     const tu = /\n  tuberia:\n[\s\S]*$/.exec(y)?.[0] ?? "";
@@ -22425,9 +22465,9 @@ const guardianes = {
     // AY · La base local de las pruebas, antes de correr nada aquí: pg_isready dentro del contenedor, dockerd y docker start si hace falta, y NUNCA parar ni recrear.
     const ab = /export async function asegurarBase\([\s\S]*?\n\}/.exec(s)?.[0] ?? "", ib = /export function ioBase\([\s\S]*?\n\}/.exec(s)?.[0] ?? "";
     if (!pa.includes("  const base = await io.base();\n  if (!base?.ok) return di(false, `FALTA: la base local de pruebas no contesta: ${base?.motivo") || !iop.includes("    base: () => asegurarBase(),\n")
-      || !ab.includes("  if (await contesta()) return { ok: true, hizo };\n  let vivo = false;") || !ab.includes("await io.arrancarDocker()") || !ab.includes("await io.iniciar(c.nombre)") || !ab.includes("pg_isready no contesta")
+      || !ab.includes("  if (await contesta()) return { ok: true, hizo };\n  let vivo = false;") || !ab.includes("await io.arrancarDocker()") || !ab.includes("let r = await io.iniciar(c.nombre);") || (ab.match(/await io\.iniciar\(c\.nombre\)/g) ?? []).length !== 2 || !ab.includes("pg_isready no contesta")
       || !ib.includes('"pg_isready"') || !ib.includes('spawn("dockerd", []') || !ib.includes('dk(["start", n]') || /\["(stop|rm|kill|restart|down|run|create|compose)"/.test(ib) || /\b(stop|rm|kill|restart)\b/.test(ab.replace(/\/\/[^\n]*/g, "")))
-      falla(G, S, 0, "AY: antes de correr pruebas aquí la base local contesta (pg_isready), o se levanta (dockerd, docker start) o se dice «la base local de pruebas no contesta: …» y no corre nada; nunca para ni recrea contenedores");
+      falla(G, S, 0, "AY: antes de correr pruebas aquí la base local contesta (pg_isready), o se levanta (dockerd, docker start) o se dice «la base local de pruebas no contesta: …» y no corre nada; nunca para ni recrea contenedores (salvo cuidarTelefonos, por teléfonos de prueba llenos: ordenRecrear)");
     if (!adl.includes('if (sinLocal) { io.decir("SALTADO: pruebas locales (--sin-local)"); return true; }') || !adl.includes("pruebasAqui({ pruebas: correr, cabeza: head, archivos, decir: (x) => io.decir(x.linea), io: io.pruebas });")
       || !/if \(!io\.limpio\(\)\) \{ if \(ci\) await ci\.cancelar\([^\n]*io\.decir\("FALTA: las pruebas locales dejaron el árbol cambiado[^\n]*return false; \}/.test(adl))
       falla(G, S, 0, "--sin-local se dice («SALTADO: pruebas locales (--sin-local)»), y con una roja aquí no se lanza");
@@ -22472,6 +22512,51 @@ const guardianes = {
       || !cv.includes("corridasDe: (x) => api(`repos/${repo}/actions/workflows/ci.yml/runs?event=push&branch=main&head_sha=${x}&per_page=10`).workflow_runs ?? [],") || !cv.includes("corrida: (id) => api(`repos/${repo}/actions/runs/${id}`),"))
       falla(G, S, 0, "--vigilar existe: espera la corrida de main de ese commit (con vigilar y la API de verdad) y sale 0 solo en verde");
     if (!s.includes('const queda = flag("--vigilar") ? "no sé cómo terminó la corrida de main: vuelve a vigilarla"')) falla(G, S, 0, "--vigilar que falla no dice «no se subió nada» (lo subido, subido está): dice que no se sabe cómo terminó la corrida");
+  },
+
+  /* 3 dic (herramientas) · columnaDeNotaClasificada: toda columna con nombre de nota o motivo (reason, *_reason, note, *_note, notes, motivo, *_motivo, nota, *_nota,
+     notas) que una migración crea (`add column` o dentro de `create table`) en una tabla que sale en «Descargar mis datos» (una tabla de «tablas» del mapa con
+     «exporta», más items: el catálogo del archivo del negocio) tiene que estar en «notas» de packages/db/mapa-de-datos.json («tabla.columna»: sale true, false o por
+     fila). Es lo mismo que exige la prueba nota9u2 contra la base, pero sin base ni servidor: el hueco se ve en el guardián (segundos) y no en el CI. Sin lugar en
+     «notas» la columna NO sale del archivo (falla cerrada) y nota9u2 se pone en rojo: aquí se dice antes y con la migración que la creó. Las notas de tablas que nunca
+     salen (cola del equipo, auditoría, dinero…) no se clasifican (nota9u2 tampoco las mira): hoy son 140 columnas de migraciones antiguas; si una tabla pasa a salir,
+     el guardián las exige. «internas» y «sinPersona» no suplen a «notas» (nota9u2 solo cuenta «notas»). Al revés: alrevesSubir (por herramientas del CI). */
+  columnaDeNotaClasificada() {
+    const G = "columnaDeNotaClasificada", MJ = "packages/db/mapa-de-datos.json", DIR = "packages/db/migrations", S = "scripts/ci/subir.mjs";
+    if (!SUBIR || SUBIR.error || typeof SUBIR.columnasDeNota !== "function") return falla(G, S, 0, `no carga o no exporta columnasDeNota: ${String(SUBIR?.error ?? "sin columnasDeNota").slice(0, 160)}`);
+    let m;
+    try { m = JSON.parse(readFileSync(MJ, "utf8")); } catch { return falla(G, MJ, 0, "el mapa de datos no se lee"); }
+    const notas = new Set(Object.keys(m.notas ?? {}).filter((k) => !k.startsWith("$")));
+    const salen = new Set(["items"]);
+    for (const [t, v] of Object.entries(m.tablas ?? {})) if ((v.reglas ?? []).some((r) => r.exporta && !r.telefono)) salen.add(t);
+    if (salen.size < 60) return falla(G, MJ, 0, `solo veo ${salen.size} tablas que salen en «Descargar mis datos» (hay más de 60): el guardián no está leyendo el mapa de verdad`);
+    const migr = readdirSync(DIR).filter((x) => /^\d{4}_[A-Za-z0-9_]+\.sql$/.test(x)).sort(), vistas = new Map();
+    for (const f of migr) for (const { tabla, columna } of SUBIR.columnasDeNota(readFileSync(join(DIR, f), "utf8"))) { const k = `${tabla}.${columna}`; if (!vistas.has(k)) vistas.set(k, f); }
+    // El lector tiene que ver lo que hay (193 hoy): si deja de ver `add column` o las de create table, el guardián estaría en verde sin mirar nada.
+    if (vistas.size < 190 || !vistas.has("claims.note") || !vistas.has("events.hidden_reason") || !vistas.has("ticket_log.reason") || !vistas.has("audit_entries.reason")) falla(G, S, 0, `columnasDeNota ve ${vistas.size} columnas de nota en ${migr.length} migraciones (hay 193 o más: add column y create table): ya no lee lo que debe`);
+    for (const [k, f] of vistas) {
+      const t = k.split(".")[0];
+      if (salen.has(t) && !notas.has(k)) falla(G, `${DIR}/${f}`, 0, `${k} es una nota o un motivo de una tabla que sale en «Descargar mis datos» y no está en «notas» de ${MJ}: clasifícala («${k}»: sale true, false o «columna = 'valor'», y «ve»); sin eso no sale del archivo y nota9u2 se pone en rojo`);
+    }
+    for (const k of notas) if (!vistas.has(k)) falla(G, MJ, 0, `notas: ${k} no es una columna de nota que cree ninguna migración (nombre mal escrito, o la columna no existe)`);
+  },
+
+  /* 3 dic (herramientas) · alrevesDiceLaExcepcion: los corredores de «al revés» que cuentan «falló con otra cosa» cortaban el motivo a 200 caracteres; una excepción
+     («✗ excepción: Error: no queda un teléfono 570-555 libre … Recrea la base local: …») perdía justo la causa (el 3 dic salió «no qu…»). Ahora ese texto sale de
+     `motivoDeOtraCosa(txt)`, que corta a 200 salvo una línea «✗ excepción», que sale entera. Ningún al revés vuelve a cortar la línea ✗ con .slice directo. Al revés: alrevesSubir. */
+  alrevesDiceLaExcepcion() {
+    const G = "alrevesDiceLaExcepcion";
+    let n = 0;
+    for (const f of archivos.filter((x) => /^pruebas\/alreves\/[^/]+\.(cjs|mjs)$/.test(x))) {
+      if (!/falló con otra cosa/.test(readFileSync(f, "utf8").split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n"))) continue;
+      const t = sinComent(f), sinAyudante = t.replace(/const motivoDeOtraCosa = [^\n]*/, "");
+      if (/match\(\/✗ \.\*\/\)[^\n]*\.slice\(0, ?\d+\)/.test(sinAyudante)) falla(G, f, 0, "corta a mano la línea ✗ de «falló con otra cosa»: una excepción pierde su motivo; usa motivoDeOtraCosa(txt)");
+      if (!/motivoDeOtraCosa\(/.test(t)) continue;
+      n++;
+      const h = /const motivoDeOtraCosa = \(txt\) => \{[^\n]*\};/.exec(t)?.[0] ?? "";
+      if (!/const l = \(String\(txt\)\.match\(\/✗ \.\*\/\) \|\| \[String\(txt\)\.slice\(-200\)\]\)\[0\]; return \/\^✗ excepción\/\.test\(l\) \? l : l\.slice\(0, 200\);/.test(h)) falla(G, f, 0, "motivoDeOtraCosa: corta a 200 caracteres salvo una línea «✗ excepción», que sale entera");
+    }
+    if (n < 2) falla(G, "pruebas/alreves", 0, `solo ${n} al revés usan motivoDeOtraCosa (alreves9bfusion y alreves9u2): el guardián ya no ve lo que vigila`);
   },
 
   /* 9vc (22 nov) · pruebasSinPuertoFijo, por clase (153 pruebas de pruebas/e2e llevaban http://localhost:3100 escrito: un agente con su servidor en otro puerto las
@@ -24789,7 +24874,7 @@ if (servir) {
   if (!solo) { console.error("--servir va junto a --solo X"); process.exit(2); }
   // Estos guardianes cargan UNA vez, al arrancar, lo que usan (CMS, SUBIR, BATERIA: las líneas de arriba): un proceso servido se quedaría con ese estado
   // aunque el árbol cambie entre pasadas. No se sirven en lote.
-  if (/^(cadenaConLlave|lineaFijaBloqueada|cmsConLimite|cuentaBorradaBilingue|idioma|e2PorElCms|subidaConHerramienta|bateriaCompaFija)$/.test(solo)) { console.error(`--servir no sirve a ${solo}: carga su estado una sola vez al arrancar (CMS, SUBIR o BATERIA)`); process.exit(2); }
+  if (/^(cadenaConLlave|lineaFijaBloqueada|cmsConLimite|cuentaBorradaBilingue|idioma|e2PorElCms|columnaDeNotaClasificada|subidaConHerramienta|bateriaCompaFija)$/.test(solo)) { console.error(`--servir no sirve a ${solo}: carga su estado una sola vez al arrancar (CMS, SUBIR o BATERIA)`); process.exit(2); }
   const { openSync, readSync, writeSync, constants } = await import("node:fs");
   const entrada = openSync(join(servir, "entrada"), constants.O_RDONLY), salida = openSync(join(servir, "salida"), constants.O_WRONLY);
   const responder = (o) => { const b = Buffer.from(JSON.stringify(o) + "\n"); for (let k = 0; k < b.length;) k += writeSync(salida, b, k); };

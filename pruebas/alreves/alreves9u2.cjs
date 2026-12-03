@@ -15,6 +15,8 @@
 // Se restaura cada archivo; al final, los guardianes y nota9u2 (solo la base) vuelven a pasar.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync, spawnSync } = require('child_process');
+// 3 dic · «Falló con otra cosa»: la primera línea ✗ de la prueba. Se corta a 200 caracteres SALVO una excepción («✗ excepción: …»): su motivo es lo único que dice por qué (el 3 dic «no queda un teléfono…» salió como «no qu…» y escondió la causa).
+const motivoDeOtraCosa = (txt) => { const l = (String(txt).match(/✗ .*/) || [String(txt).slice(-200)])[0]; return /^✗ excepción/.test(l) ? l : l.slice(0, 200); };
 const R = ENT.RAIZ, G = 'notaInternaFueraDelArchivo', GA = 'archivoPorColumna';
 const X = 'apps/web/lib/datos/exportar.ts', MP = 'apps/web/lib/datos/mapa.ts', MJ = 'packages/db/mapa-de-datos.json', E = 'pruebas/e2e/nota9u2.cjs';
 const casos = [
@@ -186,7 +188,7 @@ for (const [f, a, b, msg] of casosBase) {
   const r = cambiar(f, a, b, base);
   if (r === null) { console.log(`  ✗ nota9u2: no encontré el texto a cambiar en ${f}: ${a.slice(0, 70)}`); continue; }
   const cazo = r.st !== 0 && (soloTextos || r.txt.includes(`ASSERT ${msg}`));
-  console.log(`  ${cazo ? '✓' : '✗'} nota9u2 al revés (${path.basename(f)}: «${msg}»)${cazo ? '' : r.st === 0 ? ' → nota9u2 no falló' : ' → falló con otra cosa: ' + (r.txt.match(/✗ .*/) || [r.txt.slice(-200)])[0].slice(0, 200)}`);
+  console.log(`  ${cazo ? '✓' : '✗'} nota9u2 al revés (${path.basename(f)}: «${msg}»)${cazo ? '' : r.st === 0 ? ' → nota9u2 no falló' : ' → falló con otra cosa: ' + motivoDeOtraCosa(r.txt)}`);
   if (cazo) bien++;
 }
 // 0211 · La base sin el check de Soporte (un mensaje del equipo con la cuenta de la persona), o con él sin validar: nota9u2 (la base) lo caza. Se
@@ -209,7 +211,7 @@ for (const [romper, msg, que] of casosDeLaBase) {
   let r;
   try { if (!soloTextos) BR.marcar(SUITE, { sql: VOLVER }); psql(romper); r = base(); } finally { restaurar(); BR.quitar(SUITE); }
   const cazo = r.st !== 0 && (soloTextos || r.txt.includes(`ASSERT ${msg}`));
-  console.log(`  ${cazo ? '✓' : '✗'} nota9u2 al revés (la base: ${que} → «${msg}»)${cazo ? '' : r.st === 0 ? ' → nota9u2 no falló' : ' → falló con otra cosa: ' + (r.txt.match(/✗ .*/) || [r.txt.slice(-200)])[0].slice(0, 200)}`);
+  console.log(`  ${cazo ? '✓' : '✗'} nota9u2 al revés (la base: ${que} → «${msg}»)${cazo ? '' : r.st === 0 ? ' → nota9u2 no falló' : ' → falló con otra cosa: ' + motivoDeOtraCosa(r.txt)}`);
   if (cazo) bien++;
 }
 let limpio = true;

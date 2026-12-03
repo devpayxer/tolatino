@@ -10,14 +10,11 @@ const { execSync, execFileSync } = require('child_process');
 const ENT = require('./entorno.cjs');
 const { esFijo } = require('./telefonos-fijos.cjs');
 
-const TOTAL = 10000, UMBRAL = 0.9, PREFIJO = '570555';
+// 3 dic · TOTAL, UMBRAL, SQL_OCUPADOS y ordenRecrear viven en telefono-base.cjs (sin efectos al cargarse: scripts/ci/subir.mjs los lee sin cargar entorno.cjs).
+const TB = require('./telefono-base.cjs');
+const { TOTAL, UMBRAL, PREFIJO, SQL_OCUPADOS } = TB;
 const VENTANA = 400; // los números que tienen un dueño por su número (esFijo: 240, hasta 100 seguidos) no valen: una ventana tiene que ser mayor que cualquier racha de ellos
-const SQL_OCUPADOS = `select count(*) from users where phone like '+1${PREFIJO}____'`;
-// La orden que recrea la base local de pruebas (contenedor, su volumen y migraciones + semilla), con las variables PRUEBAS_* que esta corrida usa.
-function ordenRecrear() {
-  const vars = ['PRUEBAS_SALIDA', 'PRUEBAS_DB_CONT', 'PRUEBAS_DB_PUERTO', 'PRUEBAS_MEDIOS_CONT', 'PRUEBAS_S3_PUERTO', 'PRUEBAS_WEB_PUERTO'].filter((k) => process.env[k]).map((k) => `${k}=${process.env[k]}`);
-  return `docker rm -f ${ENT.DB} && docker volume rm ${ENT.DB}-data && ${vars.length ? vars.join(' ') + ' ' : ''}bash pruebas/servir/base.sh`;
-}
+const ordenRecrear = () => TB.ordenRecrear(process.env); // la orden que recrea la base local de pruebas, con las variables PRUEBAS_* que esta corrida usa
 const mensajeSinLibres = (ocupados) => `no queda un teléfono 570-555 libre (${ocupados ?? '?'} de ${TOTAL} ocupados en la base local ${ENT.DB}). Recrea la base local: ${ordenRecrear()}`;
 // El aviso: una vez por proceso, solo si pasa del 90 %. `escribir` es para la prueba al revés.
 let revisado = false;
@@ -88,4 +85,6 @@ async function telNuevo(q1) {
   }
   throw new Error(mensajeSinLibres(Number(await uno(SQL_OCUPADOS).catch(() => undefined))));
 }
-module.exports = { telefonoLibre, telefonosLibres, telNuevo, entregar, yaEntregado, avisarSiLlena, yaRevisado, reiniciarAviso, ordenRecrear, mensajeSinLibres, TOTAL, UMBRAL };
+// 3 dic · Cuántos de los 10 000 números están ocupados en la base local (lo que lee scripts/ci/subir.mjs antes de las pruebas locales para recrear la base sola al pasar del 90 %).
+const contarOcupados = () => TB.contarOcupados(process.env); // siempre en el contenedor de ENT.DB (el que ordenRecrear borra), nunca por DATABASE_URL
+module.exports = { contarOcupados, telefonoLibre, telefonosLibres, telNuevo, entregar, yaEntregado, avisarSiLlena, yaRevisado, reiniciarAviso, ordenRecrear, mensajeSinLibres, TOTAL, UMBRAL };

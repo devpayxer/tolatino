@@ -16,6 +16,12 @@
 // 29 nov · Y el tope local: lo que no cabe queda solo para el CI (dicho, sin cancelar su corrida) y la duración local medida se guarda fuera del repo.
 // 24 nov (revisión de 6eb4c17) · La vía rápida de código APAGADA (encenderla, cazado), el servidor solo con alguna de punta a punta, sin servidor
 //      de este árbol SALTADO y se lanza, «corrieron aquí» solo en verde, y el push rojo + la programada verde del mismo commit no es verde.
+// 3 dic · Cuatro arreglos de herramientas (cada uno con su guardián y su caso al revés aquí): (1) `docker start` tras un reinicio dice «mkdir …/moby/<id>: file exists»:
+//      se borra ESE estado (el del contenedor, nunca otra ruta) y se reintenta una vez; (2) un árbol con cambios sin commit (restos de un al revés cortado) para
+//      --dirigida/--repaso/--subir/--local LISTANDO los archivos y sin restaurar solo; (3) los teléfonos de prueba 570-555 pasados del 90 %: la base local se recrea
+//      sola antes de la parte local; y el motivo de una excepción del al revés (alreves9bfusion, alreves9u2) sale entero (guardián alrevesDiceLaExcepcion); (4) una
+//      migración que añade una columna de nota arrastra nota9u2 y alreves9u2, y toda columna de nota de una tabla que sale en «Descargar mis datos» está en «notas»
+//      del mapa de datos (guardián columnaDeNotaClasificada). Los casos con un 5.º elemento corren ESE guardián en vez de subidaConHerramienta.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync, spawnSync } = require('child_process');
 const R = ENT.RAIZ, G = 'subidaConHerramienta', S = 'scripts/ci/subir.mjs', Y = '.github/workflows/ci.yml', D = 'infra/pruebas/deploy.sh';
@@ -36,6 +42,8 @@ if (!soloTextos) {
 }
 
 // (2) Al revés.
+const MJ = 'packages/db/mapa-de-datos.json', M211 = 'packages/db/migrations/0211_toque_unico_y_soporte_sin_persona.sql', A9U = 'pruebas/alreves/alreves9u2.cjs', A9F = 'pruebas/alreves/alreves9bfusion.cjs';
+const L211 = fs.readFileSync(path.join(R, M211), 'utf8').split('\n')[0]; // su primera línea: se le añade debajo una columna de nota sin clasificar
 const casos = [
   // La programada en su propio grupo.
   [Y, "(github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && format('-{0}', github.run_id)", "github.event_name == 'workflow_dispatch' && format('-{0}', github.run_id)", 'la corrida programada y las de a mano van en su propio grupo'],
@@ -282,7 +290,7 @@ const casos = [
   [S, '  const base = await io.base();\n', '  const base = { ok: true };\n', 'AY: antes de correr pruebas aquí la base local contesta'],
   [S, '    base: () => asegurarBase(),\n', '    base: async () => ({ ok: true }),\n', 'AY: antes de correr pruebas aquí la base local contesta'],
   [S, '    const a = await io.arrancarDocker();', '    const a = { ok: true };', 'AY: antes de correr pruebas aquí la base local contesta'],
-  [S, '    const r = await io.iniciar(c.nombre);', '    const r = { ok: true };', 'AY: antes de correr pruebas aquí la base local contesta'],
+  [S, '    let r = await io.iniciar(c.nombre);', '    let r = { ok: true };', 'AY: antes de correr pruebas aquí la base local contesta'],
   [S, '    if (c.corriendo) continue;\n', '    if (!c.corriendo) continue;\n', 'asegurarBase: Docker vivo y la base parada'],
   [S, '  if (!db) return no(`el contenedor ${io.dbCont} no existe', '  if (false) return no(`el contenedor ${io.dbCont} no existe', 'asegurarBase: el contenedor de la base no existe'],
   [S, '  if (!(await io.esperarHasta(contesta, ESPERA_BASE_MS))) return no(', '  if (false) return no(', 'asegurarBase: arrancado pero sin contestar'],
@@ -345,19 +353,68 @@ const casos = [
   [CR, 'export const ENTRADAS_ENTERAS = /^entradas: alcance=todo · solo=«» · aprobar=no · medir=no$/;', 'export const ENTRADAS_ENTERAS = /^entradas: alcance=todo · solo=«[^»]*» · aprobar=no · medir=no$/;', 'corridaDeProduccion acepta una corrida con «solo»'],
   [CR, 'const CARRILES = Object.freeze(', 'export const DE_REPASO = "RESULTADOS";\nconst CARRILES = Object.freeze(', 'scripts/ci/corrida.mjs no lee la herramienta de subida'],
   [PR, 'node "$(dirname "$0")/../ci/corrida.mjs" --produccion "$C" ||', 'node "$(dirname "$0")/../ci/subir.mjs" --casos >/dev/null && node "$(dirname "$0")/../ci/corrida.mjs" --produccion "$C" ||', 'promover.sh solo pregunta a corrida.mjs --produccion'],
+  // 3 dic · (1) docker start: «mkdir …/moby/<id>: file exists» → se borra ese estado (solo el de ese contenedor) y se reintenta UNA vez; cualquier otro error, como siempre.
+  [S, '    if (!r?.ok && huerfano && io.limpiarEstado) {', '    if (false) {', 'borra ese estado y reintenta'],
+  [S, '      r = await io.iniciar(c.nombre);\n    }\n    if (!r?.ok) return no(`docker start', '      r = await io.iniciar(c.nombre);\n      if (!r?.ok) r = await io.iniciar(c.nombre);\n    }\n    if (!r?.ok) return no(`docker start', 'no insiste'],
+  [S, '): file exists/.exec(String(texto ?? ""));', ')/.exec(String(texto ?? ""));', 'idDeEstadoHuerfano: solo el error exacto'],
+  [S, '        if (suyo !== id) return { ok: false,', '        if (false) return { ok: false,', 'solo borra el estado del contenedor cuyo id'],
+  [S, 'rmSync(`${DIR_EJECUCION}/${id}`, { recursive: true, force: true });', 'rmSync(DIR_EJECUCION, { recursive: true, force: true });', 'borra solo <directorio de ejecución'],
+  [S, '        if (!/^[0-9a-f]{64}$/.test(id)) return { ok: false, motivo: "id no válido" };\n', '', 'el id que borra es de 64 hex'],
+  [S, 'salida: t.replace(', 'salida_: t.replace(', 'ioBase.iniciar devuelve la salida completa de docker start'],
+  // 3 dic · (2) árbol sucio: para, lista los archivos, avisa de los restos de un al revés cortado y no restaura solo.
+  [S, '  { const m = mensajeArbolSucio(estadoSucio()); if (m) { console.log(m); return 1; } }', '  { const m = mensajeArbolSucio(estadoSucio()); if (m) { console.log(m); } }', '--dirigida, --repaso y --local paran con el árbol sucio'],
+  [S, 'sucios: estadoSucio(), ', '', '--subir pasa a comprobarBase los archivos sucios'],
+  [S, 'Pueden ser restos de una prueba al revés cortada', 'Es trabajo sin guardar', 'dice cuántos y CUÁLES archivos'],
+  [S, '  if (!l.length) return null;\n  const lista', '  const lista', 'árbol sucio: limpio → sin mensaje'],
+  [S, 'l.slice(0, 15).map((x) =>', 'l.slice(0, 16).map((x) =>', 'lista 15 y dice cuántos más'],
+  [S, '(git checkout -- <archivo>)', '(git checkout -- <archivo>; git clean -fd)', 'mensajeArbolSucio no restaura nada'],
+  // 3 dic · (3) teléfonos de prueba pasados del 90 %: la base se recrea sola antes de la parte local; y si no puede, nada corre.
+  [S, '    const tf = await cuidarTelefonos({ io: io.telefonos, necesitaServidor: e2e.length > 0 });\n    if (tf.linea) di(tf.ok, tf.linea);\n    if (!tf.ok) return false;\n', '', 'pruebasAqui mira los teléfonos de prueba'],
+  [S, '    if (!tf.ok) return false;\n', '    if (!tf.ok) { /* sigue */ }\n', 'si no puede, no corre nada'],
+  [S, '  if (!(ocupados >= total * umbral)) return { ok: true, linea: "" };', '  if (!(ocupados > total * umbral)) return { ok: true, linea: "" };', 'cuidarTelefonos recrea la base solo al pasar del umbral'],
+  [S, 'total: TB.TOTAL, umbral: TB.UMBRAL }', 'total: TB.TOTAL, umbral: 0.99 }', 'ioPruebas.telefonos cuenta con contarOcupados'],
+  // 3 dic · (4) una columna de nota nueva arrastra nota9u2 y alreves9u2; y toda nota de una tabla que sale en el archivo está en «notas» del mapa de datos.
+  [S, '    if (nuevas.length) for (const a of PRUEBAS_DE_NOTA)', '    if (false) for (const a of PRUEBAS_DE_NOTA)', 'una columna de nota nueva arrastra nota9u2 y alreves9u2'],
+  [S, 'Object.freeze(["pruebas/e2e/nota9u2.cjs", "pruebas/alreves/alreves9u2.cjs"])', 'Object.freeze(["pruebas/e2e/nota9u2.cjs"])', 'arrastra nota9u2 y alreves9u2'],
+  [S, '|nota|notas)$/;\n/** Quita', '|nota)$/;\n/** Quita', 'RE_COLUMNA_NOTA es la misma regla'],
+  [S, 'add\\s+(column\\s+)?(?:if', 'add\\s+(colum\\s+)?(?:if', 'columnasDeNota: lee add column'],
+  [S, 'add\\s+(column\\s+)?(?:if', 'add\\s+(colum\\s+)?(?:if', 'ya no lee lo que debe', 'columnaDeNotaClasificada'],
+  [S, '\\\\s*\\\\(`, "gi"))) {\n    let d = 1', '\\\\s*\\\\(x`, "gi"))) {\n    let d = 1', 'ya no lee lo que debe', 'columnaDeNotaClasificada'],
+  [MJ, '"claims.note": {', '"claims.noteX": {', 'claims.note es una nota o un motivo de una tabla que sale', 'columnaDeNotaClasificada'],
+  [MJ, '"claims.note": {', '"claims.noteX": {', 'claims.noteX no es una columna de nota que cree ninguna migración', 'columnaDeNotaClasificada'],
+  [M211, L211, L211 + '\nalter table claims add column if not exists zz_note text;', 'claims.zz_note es una nota o un motivo de una tabla que sale', 'columnaDeNotaClasificada'],
+  [M211, L211, L211 + '\ncreate table if not exists items (id int, zz_motivo text);', 'items.zz_motivo es una nota o un motivo de una tabla que sale', 'columnaDeNotaClasificada'],
+  [M211, L211, L211 + '\nalter table job_applications add column zz_reason text, add column zz_other int;', 'job_applications.zz_reason es una nota o un motivo de una tabla que sale', 'columnaDeNotaClasificada'],
+  // 3 dic (revisión) · Teléfonos: la cuenta y la orden salen del MISMO contenedor (telefono-base.cjs, sin cargar entorno.cjs); la clave nueva llega a los hijos; con un servidor
+  //      de la clave vieja se para; y la única recreación de la base pasa por ordenRecrear dentro de ioPruebas.telefonos (AY).
+  [S, 'ocupados: TB.contarOcupados(process.env)', 'ocupados: createRequire(import.meta.url)("../../pruebas/lib/telefono-libre.cjs").contarOcupados()', 'subir.mjs no carga entorno.cjs ni telefono-libre.cjs'],
+  [S, 'if (u) process.env.DATABASE_URL = u;', 'if (u) void u;', 'tras recrear la base se relee la DATABASE_URL nueva'],
+  [S, '  if (necesitaServidor && io.servidorVivo', '  if (false && necesitaServidor && io.servidorVivo', 'reinicia el servidor (la base cambió de clave)'],
+  [S, 'necesitaServidor: e2e.length > 0 })', 'necesitaServidor: false })', 'con pruebas de punta a punta y un servidor levantado'],
+  [S, '    const huerfano = idDeEstadoHuerfano(', '    const huerfano0 = createRequire(import.meta.url)("../../pruebas/lib/telefono-base.cjs").ordenRecrear(process.env), huerfano = idDeEstadoHuerfano(', 'la única recreación de la base pasa por ordenRecrear'],
+  [S, 'no(`el contenedor ${io.dbCont} no existe', 'no(`docker rm -f y el contenedor ${io.dbCont} no existe', 'la única recreación de la base pasa por ordenRecrear'],
+  // 3 dic (revisión) · columnasDeNota: add sin COLUMN, rename … to, un «--» dentro de un texto, esquema.tabla.
+  [S, 'add\\s+(column\\s+)?(?:if', 'add\\s+(column\\s+)(?:if', '«add C» sin COLUMN'],
+  [S, '/\\brename\\s+(?:column\\s+)?', '/\\brenamed\\s+(?:column\\s+)?', 'rename [column] A to C'],
+  [S, '    } else if (c === "\'") {', '    } else if (false) {', 'un «--» o «/*» dentro de un texto no es un comentario'],
+  [S, '    } else if (c === "$" && DOLAR.test(', '    } else if (false && c === "$" && DOLAR.test(', 'un apóstrofo dentro de $tag$'],
+  [S, '${TABLA_SQL}([^;]*)', '${TABLA_SQL.replace("(?:", "(?:zz")}([^;]*)', 'esquema.tabla da la tabla'],
+  // 3 dic · el motivo de una excepción del al revés no se corta (el 3 dic «no queda un teléfono…» salió como «no qu…»).
+  [A9U, 'return /^✗ excepción/.test(l) ? l : l.slice(0, 200);', 'return l.slice(0, 200);', 'corta a 200 caracteres salvo una línea', 'alrevesDiceLaExcepcion'],
+  [A9F, 'motivoDeOtraCosa(r.txt)', '(r.txt.match(/✗ .*/) || [r.txt.slice(-200)])[0].slice(0, 200)', 'corta a mano la línea ✗', 'alrevesDiceLaExcepcion'],
 ];
-const correr = () => {
-  try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return []; }
-  catch (e) { return String(e.stderr).split('\n').filter((x) => x.trim().startsWith(`[${G}]`)); }
+const correr = (g = G) => {
+  try { execSync(`node guardianes/run.mjs --solo ${g}`, { cwd: R, stdio: 'pipe' }); return []; }
+  catch (e) { return String(e.stderr).split('\n').filter((x) => x.trim().startsWith(`[${g}]`)); }
 };
-for (const [f, a, b, msg] of casos) {
+for (const [f, a, b, msg, g = G] of casos) {
   const ruta = path.join(R, f);
   const orig = fs.readFileSync(ruta, 'utf8');
   if (!orig.includes(a)) { total++; console.log(`  ✗ ${G}: no encontré el texto a cambiar en ${f}: ${a.slice(0, 70)}`); continue; }
   fs.writeFileSync(ruta, orig.replace(a, () => b));
-  let lineas; try { lineas = correr(); } finally { fs.writeFileSync(ruta, orig); }
+  let lineas; try { lineas = correr(g); } finally { fs.writeFileSync(ruta, orig); }
   const l = soloTextos ? lineas[0] : lineas.find((x) => x.includes(msg));
-  caso(!!l, `${G} al revés (${path.basename(f)}: «${msg}»)`, l ? l.trim().slice(0, 200) : lineas.length ? 'otro mensaje: ' + lineas[0].trim().slice(0, 160) : 'el guardián no falló');
+  caso(!!l, `${g} al revés (${path.basename(f)}: «${msg}»)`, l ? l.trim().slice(0, 200) : lineas.length ? 'otro mensaje: ' + lineas[0].trim().slice(0, 160) : 'el guardián no falló');
 }
 let limpio = true;
 if (!require('../lib/alreves-fin.cjs')(R, { mostrar: true })) limpio = false;
