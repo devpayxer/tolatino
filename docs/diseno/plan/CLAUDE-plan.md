@@ -1370,7 +1370,10 @@ del listing, footer, `onboarding-negocios.md`, `admin-dashboard.md`,
   receptor siga al emisor — se implementa como: puedes escribir a quien te
   sigue; si no te sigue, no hay chat). Cliente↔negocio sin restricción.
 - **Repartidores: nunca se pide licencia**; el negocio es responsable de su
-  repartidor. (Coherente con "nunca papeles".)
+  repartidor. (Coherente con "nunca papeles".) *Decisión AZ (3 dic 2026): esto
+  vale para el repartidor fijo de un negocio; al repartidor independiente de
+  To'Latino sí se le piden licencia, seguro del carro y verificación de
+  antecedentes (`repartidor-envios-mandao.md`).*
 - **Venta de boletos en la puerta: no existe en v1.** El check-in solo valida.
 - **Negocios semilla: NO.** Solo negocios que se registran por sí mismos. La
   estrategia de arranque en frío se apoya en: reclutamiento previo al

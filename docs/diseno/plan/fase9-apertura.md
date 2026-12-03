@@ -436,6 +436,8 @@ El Patio (G) · Repartidores de To'Latino (registro, verificación, pago por Con
 L321 queda sin construir) · iPad nativo · promotores de eventos (L949) · Wallet de To'Latino como forma de pago (L951) · conectar DoorDash Drive / Uber
 Direct (L270: servicio externo nuevo, decisión del fundador) · llamada enmascarada por voz (R1: sin servicio de voz; §6 #20) · vista previa por rama
 con Vercel (HERRAMIENTAS #32; D: sin Vercel; el sandbox y la base desechable del CI la cubren). Todo esto va a `docs/DESPUES-DE-ABRIR.md` con su decisión.
+**Decisión AZ (3 dic):** los Repartidores de To'Latino (independientes), Envíos, Mandao y la llamada con número oculto **entran antes de abrir**
+(bloque 9w, `repartidor-envios-mandao.md`); Uber Direct y DoorDash Drive siguen fuera.
 
 ---
 ## 4. Bloques
@@ -901,6 +903,7 @@ visibles; ninguna «próximamente»).
     100 %) el día de OK-3; Puerta y Repartidor públicas (fase8 §6 #22).
 20. **Llamar al cliente desde el Repartidor** (L368; hoy marca el número real). Default: **sin llamada directa ni enmascarada (no hay servicio de voz,
     R1): mensaje en la app y «Llamar al negocio»**. Llamada enmascarada por Telnyx Voice = servicio pagado nuevo, decisión del fundador.
+    **Decidido (AZ, 3 dic): llamada con número oculto por Telnyx, solo con el pedido activo** (`repartidor-envios-mandao.md` §5.1).
 21. **Prueba de entrega y ofertas.** Default: **foto + código del cliente y código de recogida, sí; oferta con cuenta regresiva a los repartidores del
     negocio, sí; lotes, después de abrir.**
 22. **Mensajes en vivo.** Default: **SSE propio con `LISTEN/NOTIFY`** (como la Puerta y la ruta), sin servicio nuevo.
@@ -985,7 +988,7 @@ _Cada marca dice con qué se comprobó; lo que no se pudo comprobar queda sin ma
 | 17 | Regla de apertura vs. «todo junto» | Se comprueba por ciudad; abren juntas; si una no llega, decide el fundador |
 | 18 | Beta cerrada | 2 semanas en Hazleton, ~50 vecinos y ~20 negocios invitados |
 | 19 | Lanzamiento en las tiendas | Las cuatro juntas, por fases |
-| 20 | Llamar al cliente desde el Repartidor | Sin llamada; mensaje en la app y «Llamar al negocio» |
+| 20 | Llamar al cliente desde el Repartidor | Sin llamada; mensaje en la app y «Llamar al negocio» — **cambiado por AZ (3 dic): llamada con número oculto (Telnyx), solo con el pedido activo** |
 | 25 | Búsqueda por voz | Se queda con aviso en Privacidad e interruptor |
 | 29 | Data safety por la API | La sube Claude con tu OK |
 | 31 | Vercel y Supabase v1 | Se borran el día que `tolatino.com` apunta a producción |

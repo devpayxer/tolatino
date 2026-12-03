@@ -274,7 +274,7 @@ El prototipo los imita para que el recorrido no se corte. En la app son del sist
 
 - **Dónde:** `prototype/biz-contact.js` (Miguel Reyes)
 - **En la demo:** Un número fijo.
-- **En la app:** Número enmascarado (Twilio) que dura `drvMask` minutos después de entregar.
+- **En la app:** Número enmascarado (Twilio) que dura `drvMask` minutos después de entregar. *(Decisión AZ, 3 dic 2026: se construye con Telnyx y vale solo con el pedido activo; `docs/diseno/plan/repartidor-envios-mandao.md` §5.1.)*
 
 ### Entrar con tu teléfono
 

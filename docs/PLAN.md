@@ -242,13 +242,15 @@ nuevos cuando la fase los pide · `docs/ayuda/` de cada función (V) · captura 
 SMS y WhatsApp (una vez por usuario + lo crítico) · envío de correo (SES) · Stripe ·
 servidores (sandbox ≈ $12/mes hoy; producción al encenderla) · tiendas Apple
 ($99/año) y Google ($25) · IA de El Compa (con tope) · minutos de Mac en la nube
-si se agotan los gratis. Nada más sin decisión del fundador.
+si se agotan los gratis · **desde AZ (3 dic):** llamada con número oculto del Repartidor
+(voz de Telnyx) y verificación de antecedentes del repartidor independiente (proveedor y
+precio en `docs/diseno/plan/repartidor-envios-mandao.md` §7). Nada más sin decisión del fundador.
 
 ## 9. Lo que el fundador hará en persona (una vez, cuando toque)
 Cuentas y aceptación de términos que un tercero exige al dueño: Cloudflare (y
 apuntar el dominio), proveedor de producción, Stripe (y Connect), Telnyx/Twilio con
 registro 10DLC, Meta WhatsApp Business, Amazon SES, Apple Developer, Google Play,
-Pexels (clave nueva). Cada una llega como un paquete de pasos para el teléfono, en
+Pexels (clave nueva), y por AZ la voz de Telnyx y el servicio de antecedentes. Cada una llega como un paquete de pasos para el teléfono, en
 su fase, nunca antes.
 
 ## 10. Siguiente paso

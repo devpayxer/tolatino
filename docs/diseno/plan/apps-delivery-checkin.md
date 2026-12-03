@@ -11,6 +11,11 @@ Nomenclatura: área `DLV` (app de delivery) y `CHK` (app de check-in).
 
 ---
 
+> **Cambiado por la decisión AZ (3 dic 2026).** El repartidor independiente de To'Latino, Envíos y Mandao **entran antes de abrir**
+> (ya no v1.1); al independiente **sí** se le piden licencia, seguro del carro y verificación de antecedentes (al repartidor fijo de un
+> negocio, no); hay **llamada con número oculto**; **no** hay Uber Direct ni otra flota externa conectada. Donde este documento diga otra
+> cosa, manda AZ y su plan: `docs/diseno/plan/repartidor-envios-mandao.md`.
+
 # PARTE 1 — App de Delivery (`DLV`)
 
 ## 1.0 Modelo de entrega (declarado por el usuario — regla vigente)
@@ -25,6 +30,7 @@ Nomenclatura: área `DLV` (app de delivery) y `CHK` (app de check-in).
 - **Entrega por To' Latino (repartidores propios de la plataforma)** queda
   para **más adelante**, "ya cuando estemos bien". Se diseña la estructura
   desde ahora (misma app, mismo flujo) pero **no se lanza en v1.0**.
+  *(AZ, 3 dic: entra antes de abrir, con Envíos y Mandao.)*
 
 **Métodos de entrega que el negocio puede activar en su Dashboard →
 Entrega:** Pickup · Mi equipo de repartidores · Plataforma externa (DoorDash /
@@ -54,7 +60,8 @@ Misma app, mismo flujo de entrega; cambia quién asigna y quién paga.
    perfil real, licencia de conducir si usa vehículo motorizado, aceptación de
    normas. Revisión manual → cola `ADM-COLAS` "Repartidores". *(Nota: la
    licencia es requisito del vehículo, no "papeles" de estatus; se anota como
-   duda a confirmar con el usuario.)*
+   duda a confirmar con el usuario. **Resuelta por AZ:** licencia, seguro del
+   carro y verificación de antecedentes, solo para el independiente.)*
 5. Cobros (repartidor To' Latino): cuenta de payout (Stripe Connect) —
    puede empezar recibiendo pedidos con pago en efectivo mientras la conecta.
 6. Estado: pendiente / aprobado / rechazado / suspendido.
@@ -270,7 +277,8 @@ Reglas:
 - El **Dashboard del usuario** vive dentro de la app principal (no es app
   aparte).
 - Faseo aprobado en la revisión: el diseño se hace completo; el lanzamiento
-  de "Entrega To' Latino" y del check-in sin conexión puede ir en v1.1, pero
+  de "Entrega To' Latino" y del check-in sin conexión puede ir en v1.1 (AZ, 3 dic:
+  "Entrega To' Latino" entra antes de abrir), pero
   la **estructura de ambas apps se diseña desde ahora** (encargo del usuario).
 
 ---
@@ -278,6 +286,8 @@ Reglas:
 # Dudas para el formulario final
 - Licencia de conducir para repartidores To' Latino con vehículo motorizado:
   ¿se pide (requisito del vehículo) o se evita por la regla de no pedir papeles?
+  **Resuelta (AZ, 3 dic): se pide al independiente, junto con el seguro del carro
+  y la verificación de antecedentes; al repartidor fijo de un negocio, no.**
 - ¿El repartidor del negocio cobra dentro de la app (el negocio le paga vía
   plataforma) o solo se registra la entrega?
 - Venta en puerta: ¿con lector de tarjeta físico, solo tap-to-pay del
