@@ -8001,7 +8001,7 @@ const guardianes = {
      pantalla de la app dice «EN CONSTRUCCIÓN» ni «Esta pantalla se construye en». FALLA SIEMPRE. PantallaPronto / CiudadPronto (APP-CIUDAD-PRONTO,
      la ciudad que todavía no abre) es una función de verdad y no cuenta. Las secciones del Super Admin que todavía no existen (FASE sin HECHAS en
      lib/admin-nav.ts, la nota «Esta sección se construye en…») solo AVISAN hasta la apertura; con TOLATINO_FASE=9 fallan.
-     Al revés (alreves9a): devolver Pronto.tsx, usar <Pronto>, escribir «EN CONSTRUCCIÓN» en una pantalla, una sección pendiente con TOLATINO_FASE=9. */
+     Al revés (alreves9a): devolver Pronto.tsx, usar <Pronto>, escribir «EN CONSTRUCCIÓN» en una pantalla, una sección pendiente con TOLATINO_FASE=9. 3 dic: además la promesa «Pronto/Próximamente/Coming soon» sin c.compraPro y el botón muerto (onClick vacío, href="#"); al revés: alrevesPantallasAMedias. */
   sinEnConstruccion() {
     const G = "sinEnConstruccion", AN = "apps/web/lib/admin-nav.ts";
     for (const f of codigo) {
@@ -8010,6 +8010,21 @@ const guardianes = {
       const t = sinComent(f);
       if (/<Pronto\b|import \{[^}]*\bPronto\b[^}]*\} from "[^"]*\/Pronto"/.test(t)) falla(G, f, 0, "usa «Pronto» (En construcción): ninguna pantalla de la app puede estar sin construir");
       t.split("\n").forEach((l, i) => { if (/EN CONSTRUCCIÓN|UNDER CONSTRUCTION|[Ee]sta pantalla se construye en/.test(l)) falla(G, f, i + 1, "pantalla «En construcción»: ninguna pantalla de la app puede quedar sin construir"); });
+      /* 3 dic · La misma clase en sus otras dos formas (LAUNCH, Apple 2.1: ninguna pantalla «Pronto» alcanzable en los builds de tienda; todo lo que no
+         es del Super Admin —soloWeb— lo abre alguna de las cuatro apps):
+         (a) una promesa en el texto («Pronto: …», «Próximamente», «Coming soon», «Muy pronto», «Disponible pronto»): una función que todavía no
+             existe. Solo se permite en los dos archivos de la CIUDAD que aún no abre (CiudadPronto = su pantalla; CiudadSelector = la fila de la lista
+             de espera): una ciudad próxima con lista de espera es una función de verdad, no una pantalla a medias. En cualquier otro archivo, la línea
+             tiene que estar escondida dentro de las apps con `c.compraPro` (false solo en las cáscaras; lo decide el servidor, tiendas/reglas.ts).
+         (b) un botón muerto: onClick que no hace nada (`() => undefined`, `() => {}`) o `href="#"`. Excepción: la opción ya elegida de un grupo
+             (`v: "selected"` en la misma línea), que no tiene nada que hacer. */
+      const CIUDAD_PROXIMA = /^apps\/web\/app\/\(app\)\/(CiudadPronto|CiudadSelector)\.tsx$/;
+      t.split("\n").forEach((l, i) => {
+        if (!CIUDAD_PROXIMA.test(f) && !/c\.compraPro\b/.test(l) && /\b(?:Pronto|PRONTO)\s*[:·.—-]|Pr[oó]ximamente|PR[OÓ]XIMAMENTE|Coming soon|COMING SOON|Muy pronto|MUY PRONTO|Very soon|VERY SOON|Disponible pronto|Available soon/.test(l))
+          falla(G, f, i + 1, "promesa «Pronto / Próximamente / Coming soon» en una pantalla de la app: una función sin construir no se muestra dentro de las apps (escóndela con c.compraPro o quítala; solo la ciudad que aún no abre puede decir «próximamente»)");
+        if (/onClick(?:=\{|:\s*)\(\)\s*=>\s*(?:undefined|\{\s*\})|href="#"/.test(l) && !/v:\s*"selected"/.test(l))
+          falla(G, f, i + 1, "botón que no hace nada (onClick vacío o href=\"#\"): una entrada a medias; hay que conectarla o quitarla");
+      });
     }
     if (!existsSync(AN)) return falla(G, AN, 0, "falta lib/admin-nav.ts");
     const an = sinComent(AN), llaves = (n) => Object.keys(Object.fromEntries([...(new RegExp(`export const ${n}[^=]*= \\{([\\s\\S]*?)\\};`).exec(an)?.[1] ?? "").matchAll(/(\w+):\s*"/g)].map((m) => [m[1], 1])));
