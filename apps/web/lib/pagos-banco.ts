@@ -36,18 +36,19 @@ export async function pagarAlBanco(): Promise<number> {
 /* Webhook payout.created / updated / paid / failed / canceled de una cuenta conectada: el libro se pone al día (nada se borra; un pago terminado no
    vuelve; el monto no cambia: la base lo impone). */
 /* 3 dic (tercera revisión de Fable, B1) · c: la transacción del webhook (con el payout tomado); sin ella, el pool. */
-export async function registrarPayout(cuenta: string, o: Record<string, unknown>, c?: PoolClient): Promise<void> {
+export async function registrarPayout(cuenta: string, o: Record<string, unknown>, c?: PoolClient): Promise<boolean> {
   const id = String(o.id ?? ""), st = String(o.status ?? "pending");
-  if (!/^po_[A-Za-z0-9_-]{3,250}$/.test(id) || !/^acct_[A-Za-z0-9_-]{3,200}$/.test(cuenta)) return;
+  // 3 dic (n1) · Dice si escribió la fila: el webhook marca el evento aplicado (applied_at) solo entonces.
+  if (!/^po_[A-Za-z0-9_-]{3,250}$/.test(id) || !/^acct_[A-Za-z0-9_-]{3,200}$/.test(cuenta)) return false;
   const estado = ["pending", "in_transit", "paid", "failed", "canceled"].includes(st) ? st : "pending";
   const llega = Number(o.arrival_date ?? 0) ? new Date(Number(o.arrival_date) * 1000).toISOString().slice(0, 10) : null;
-  await (c ?? db()).query(
+  return !!(await (c ?? db()).query(
     `insert into payouts (stripe_payout_id, stripe_account_id, business_id, city_id, amount_cents, status, arrival_date, failure_code)
      select $1::text, $2::text, a.business_id, b.city_id, $3::int, $4::text, $5::date, $6::text from (select 1) x
        left join stripe_accounts a on a.stripe_account_id = $2::text left join businesses b on b.id = a.business_id
      on conflict (stripe_payout_id) do update set status = case when payouts.status in ('paid', 'failed', 'canceled') then payouts.status else excluded.status end,
        arrival_date = coalesce(excluded.arrival_date, payouts.arrival_date), failure_code = coalesce(excluded.failure_code, payouts.failure_code)`,
-    [id, cuenta, Math.max(0, Math.round(Number(o.amount ?? 0))), estado, llega, o.failure_code ? String(o.failure_code).slice(0, 60) : null]);
+    [id, cuenta, Math.max(0, Math.round(Number(o.amount ?? 0))), estado, llega, o.failure_code ? String(o.failure_code).slice(0, 60) : null])).rowCount;
 }
 
 /* Panel › Cobros: los últimos pagos al banco del negocio (lo que de verdad salió, del libro). */

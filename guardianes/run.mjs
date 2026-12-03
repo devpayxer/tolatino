@@ -12113,7 +12113,7 @@ const guardianes = {
       // alerta seguía diciendo «no le llegó». El barrido de las alertas (cerrarAlertasResueltas) cierra también la tarjeta:<intención> de una renta cuya
       // intención está «done» (nunca la «unsent»: esa no salió), con la misma nota, una vez.
       const DA = "apps/web/lib/dinero-alertas.ts", da = existsSync(DA) ? sinComent(DA) : "", car = cuerpoFn(da, "cerrarAlertasResueltas");
-      if (!/union all select case when z\.card_ask = 'done' then 'tarjeta_hecha' else 'pending' end\s+from offsession_charges z where a\.kind in \('notice_stuck', 'hold_stuck'\) and a\.subject_id ~ '\^tarjeta:\[0-9\]\{1,18\}\$' and z\.id = split_part\(a\.subject_id, ':', 2\)::bigint and z\.kind = 'renta'(?:(?:\s+--[^\n]*)*\s+union all select [^\n]+\s+from payment_actions z where a\.kind = 'notice_stuck' [^\n]+?)?(?:(?:\s+--[^\n]*)*\s+union all select case when exists \(select 1 from plan_subscriptions z [^\n]+\s+then 'pending' else 'cuenta_lista' end where a\.kind = 'account_missing')?(?:(?:\s+--[^\n]*)*\s+union all select case when e\.processed_at is not null then 'evento_aplicado' else 'pending' end from stripe_events e where a\.kind = 'webhook_stuck' and e\.id = a\.subject_id)?\) o on true/.test(car)
+      if (!/union all select case when z\.card_ask = 'done' then 'tarjeta_hecha' else 'pending' end\s+from offsession_charges z where a\.kind in \('notice_stuck', 'hold_stuck'\) and a\.subject_id ~ '\^tarjeta:\[0-9\]\{1,18\}\$' and z\.id = split_part\(a\.subject_id, ':', 2\)::bigint and z\.kind = 'renta'(?:(?:\s+--[^\n]*)*\s+union all select [^\n]+\s+from payment_actions z where a\.kind = 'notice_stuck' [^\n]+?)?(?:(?:\s+--[^\n]*)*\s+union all select case when exists \(select 1 from plan_subscriptions z [^\n]+\s+then 'pending' else 'cuenta_lista' end where a\.kind = 'account_missing')?(?:(?:\s+--[^\n]*)*\s+union all select case when e\.processed_at is not null and e\.error is null then 'evento_aplicado' when e\.processed_at is not null then 'evento_sin_aplicar' else 'pending' end from stripe_events e where a\.kind = 'webhook_stuck' and e\.id = a\.subject_id)?\) o on true/.test(car)
         || !/where a\.kind in \([^)]*'notice_stuck'(?:, 'account_missing')?\)/.test(car) || !/\n  tarjeta_hecha: CERRADA_TARJETA,\n/.test(da)
         || !/export const CERRADA_TARJETA: Bi = \{\n  es: "Cerrada sola: [^"]+",\n  en: "Closed by itself: [^"]+" \};/.test(da))
         falla(G, DA, 0, "cerrarAlertasResueltas no cierra la alerta tarjeta:<intención> de una renta cuya intención quedó «done» (si rentas › cerrarTarjeta falló, seguiría diciendo que no llegó), o la cierra sin que haya salido, o con otra nota");
@@ -20614,7 +20614,7 @@ const guardianes = {
     if (iRe < 0 || iTry < iRe || iAp < iTry || iCatch < iAp || !ra.includes('return e?.hecho ? "repetido" : "ocupado";')
       || !/update stripe_events set processed_at = now\(\), error = \$3, claimed_at = null where id = \$1 and claimed_at = \$2::timestamptz and processed_at is null`, \[id, reclamo, nota\]/.test(cuerpoFn(l, "marcar"))
       || !/update stripe_events set error = \$2, claimed_at = null where id = \$1 and claimed_at = \$3::timestamptz and processed_at is null`,\s*\[ev\.id, [^\n]*, r\.reclamo\]\);\s*return "error";/.test(ra.slice(iCatch))
-      || !/if \(r\.intentos > 1 \|\| r\.apartado\) await \(await import\("@\/lib\/dinero-alertas"\)\)\.cerrarAlertaSola\("webhook_stuck", ev\.id, CERRADA_EVENTO\)/.test(ra))
+      || !/if \(r\.intentos > 1 \|\| r\.apartado\) await \(await import\("@\/lib\/dinero-alertas"\)\)\.cerrarAlertaSola\("webhook_stuck", ev\.id, quedo \? CERRADA_EVENTO : CERRADA_SIN_APLICAR\)/.test(ra))
       falla(G, L, 0, "reclamarYAplicar: reclama con un update atómico (sin procesar; sin reclamo o con uno viejo) antes de aplicar; sin reclamo, «repetido» solo si ya se procesó; si aplicar (o marcar) falla, suelta el reclamo y devuelve «error»; soltar y marcar, solo con su reclamo; el que tenía su alerta (o estaba apartado) la cierra al aplicarse");
     if (!/export const RECLAMO_MIN = \d+, ESPERA_MIN = \d+, TOPE_INTENTOS = \d+, ESPERA_MAX_MIN = \d+;/.test(l)) falla(G, L, 0, "RECLAMO_MIN, ESPERA_MIN, TOPE_INTENTOS y ESPERA_MAX_MIN escritos");
     // (M5) Espera creciente por intentos; el que ya tiene su alerta no deja la tarea roja (los fallos nuevos sí). (M2) Los apartados, no.
@@ -20642,10 +20642,16 @@ const guardianes = {
       falla(G, CB, 0, "la alerta de una devolución que Stripe dio por fallida no se traga su error: si no se anota, la entrega falla y el reintento («ya») la abre");
     // La alerta: su tipo, su nombre, su cierre sola.
     const da = sinComent(DA), car = cuerpoFn(da, "cerrarAlertasResueltas");
-    if (!/\| "webhook_stuck";/.test(da) || !/webhook_stuck: \{ es: "[^"]+", en: "[^"]+" \}/.test(da) || !/union all select case when e\.processed_at is not null then 'evento_aplicado' else 'pending' end from stripe_events e where a\.kind = 'webhook_stuck' and e\.id = a\.subject_id/.test(car)
+    if (!/\| "webhook_stuck";/.test(da) || !/webhook_stuck: \{ es: "[^"]+", en: "[^"]+" \}/.test(da) || !/union all select case when e\.processed_at is not null and e\.error is null then 'evento_aplicado' when e\.processed_at is not null then 'evento_sin_aplicar' else 'pending' end from stripe_events e where a\.kind = 'webhook_stuck' and e\.id = a\.subject_id/.test(car)
+      || !/evento_sin_aplicar: \{ es: "Cerrada sola: [^"]*SIN aplicarse/.test(da)
       || !/where a\.kind in \([^)]*'webhook_stuck'/.test(car) || !/evento_aplicado: \{ es: "Cerrada sola: [^"]+", en: "Closed by itself: [^"]+" \}/.test(da))
       falla(G, DA, 0, "la alerta webhook_stuck con su nombre y su cierre sola cuando el evento se aplica (cerrarAlertasResueltas)");
-    if (!/cerrarAlertaSola\("webhook_stuck", ev\.id, CERRADA_EVENTO\)/.test(ra)) falla(G, L, 0, "el evento que se aplica en un reintento cierra su alerta webhook_stuck en el acto");
+    if (!/cerrarAlertaSola\("webhook_stuck", ev\.id, quedo \? CERRADA_EVENTO : CERRADA_SIN_APLICAR\)/.test(ra)) falla(G, L, 0, "el evento que se aplica en un reintento cierra su alerta webhook_stuck en el acto");
+    // m3 (revisión de Fable de c4a281c) · El que termina «superado» o «sin aplicar» no cierra su alerta diciendo que se aplicó ni cuenta como aplicado en el
+    // barrido: «sin_aplicar» (quedo = su applied_at en el camino del objeto; false en el de estado sin objeto).
+    if (!/return quedo \? "aplicado" : "sin_aplicar";/.test(ra) || !/quedo = !!\(await db\(\)\.query<\{ a: boolean \}>\(`select applied_at is not null as a from stripe_events where id = \$1`, \[ev\.id\]\)\)\.rows\[0\]\?\.a;/.test(ra) || !/"sin aplicar: el evento no trae el id de su objeto"\);\s*quedo = false;/.test(ra)
+      || !/if \(r === "aplicado"\) \{ n\+\+; return; \}\s*if \(r === "sin_aplicar"\) return;/.test(be) || !/export const CERRADA_SIN_APLICAR = \{ es: "Cerrada sola: [^"]*SIN aplicarse/.test(l))
+      falla(G, L, 0, "m3 · el evento que termina «superado» o «sin aplicar» no cierra su webhook_stuck diciendo que se aplicó ni el barrido lo cuenta como aplicado");
     if (!/webhook_stuck: E2\("[^"]+", "[^"]+"\)/.test(readFileSync(PL, "utf8"))) falla(G, PL, 0, "la alerta webhook_stuck sin su nombre en el Super Admin (ES/EN)");
     const sqlDe = (y) => readFileSync(`packages/db/migrations/${y}`, "utf8").replace(/--.*$/gm, "");
     const mig = readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).sort(), kinds = mig.filter((y) => /money_alerts_kind_check\s+check/.test(sqlDe(y))).at(-1);
@@ -20679,7 +20685,7 @@ const guardianes = {
     // aparte (vaciaba el pool con 10 a la vez), y aplicarEstado solo usa la conexión de la transacción.
     const ae = cuerpoFn(l, "aplicarEstado"), iX = ra.indexOf("const { despues, nota } = await tx(async (c) => {"), iL = ra.indexOf("await c.query(`select pg_advisory_xact_lock(hashtext('stripe-objeto:' || $1))`, [obj]);");
     // El orden se mira con applied_at (escrito con el estado, en la misma transacción): el más nuevo que espera su aviso para quedar procesado cuenta.
-    const iS = ra.indexOf("if (await superado(c, ev, obj)) {"), iE = ra.indexOf("d = await aplicarEstado(c, ev);", iS), iA = ra.indexOf("await c.query(`update stripe_events set applied_at = coalesce(applied_at, now()) where id = $1`, [ev.id]);", iE);
+    const iS = ra.indexOf("if (await superado(c, ev, obj)) {"), iE = ra.indexOf("const a = await aplicarEstado(c, ev);", iS), iA = ra.indexOf("if (a.aplicado) await c.query(`update stripe_events set applied_at = coalesce(applied_at, clock_timestamp()) where id = $1`, [ev.id]);\n          else n = `sin aplicar: ${a.motivo}`;", iE);
     const iM = ra.indexOf("if (!d) await marcar(c, ev.id, r.reclamo, n);", iA);
     if (!/const obj = ESTADO_POR_OBJETO\.has\(ev\.type\) \? objetoDe\(ev\) : null;/.test(ra) || iX < 0 || iL < iX || iS < iL || iE < iS || iA < iE || iM < iA
       || !/d = await avisoDeEstado\(c, ev\);/.test(ra.slice(iS, iE)) || !/if \(despues\) \{ await despues\(\); await marcar\(db\(\), ev\.id, r\.reclamo, nota\); \}/.test(ra) || /pg_advisory_lock\(|pg_advisory_unlock\(|db\(\)\.connect\(\)/.test(l)
@@ -20695,9 +20701,37 @@ const guardianes = {
         || !/on stripe_events \(object_id, stripe_created\) where applied_at is not null and object_id is not null;/.test(sql))
         falla(G, "packages/db/migrations", 0, "stripe_events.applied_at (los de antes ya procesados cuentan como aplicados) y su índice por objeto");
     }
-    // m1 · El cierre de una disputa que todavía no está en el libro lanza (no queda procesado sin hacer nada: «superaría» al created).
-    if (!/if \(!\(await c\.query\(`select 1 from disputes where stripe_dispute_id = \$1`, \[stripeId\]\)\)\.rowCount\) throw new Error\(/.test(cuerpoFn(sinComent(DI), "cerrarDisputaEn")))
-      falla(G, DI, 0, "cerrarDisputaEn: el cierre de una disputa que todavía no está en el libro lanza (se reintenta después del created)");
+    // m1 · El cierre de una disputa que todavía no está en el libro lanza (no queda procesado sin hacer nada: «superaría» al created). n1 · Lo mira ANTES
+    // que el estado (un cierre con un estado desconocido de una disputa que no está, también lanza).
+    {
+      const cd = cuerpoFn(sinComent(DI), "cerrarDisputaEn"), iX = cd.search(/from disputes where stripe_dispute_id = \$1 for update`, \[stripeId\]\)\)\.rows\[0\];\s*if \(!x\) throw new Error\(/), iN = cd.indexOf("return null;");
+      if (iX < 0 || iN < 0 || iN < iX) falla(G, DI, 0, "cerrarDisputaEn: el cierre de una disputa que todavía no está en el libro lanza, ANTES de mirar su estado (se reintenta después del created)");
+    }
+    /* 3 dic (menores de la tercera revisión de Fable) ·
+       n1 · applied_at solo si el handler escribió su estado: la cuenta sin fila, el cierre con un estado desconocido o el payout sin cuenta no «superan» a
+       los más viejos (quedan procesados con «sin aplicar: …»). n2 · El aviso del resultado de la disputa (ganada/perdida) con su llave y diciendo si quedó:
+       el reintento (o el cierre «superado») lo vuelve a pedir; la disputa ya cerrada devuelve su estado real, no null. n3 · aplicar() no corre los de
+       ESTADO_POR_OBJETO (lanza): solo reclamarYAplicar, con el objeto tomado y «superado». */
+    {
+      const di = sinComent(DI), cd = cuerpoFn(di, "cerrarDisputaEn"), acd = cuerpoFn(di, "avisarCierreDisputa"), adc = cuerpoFn(l, "avisoDeCierre"), ade = cuerpoFn(l, "avisoDeEstado");
+      // m5 (revisión de Fable de c4a281c) · Cada «aplicado» sale del resultado de su escritura (rowCount, la fila devuelta, lo que dice registrarPayout),
+      // nunca de un `true` escrito: un caso nuevo (o uno cambiado) que dijera «aplicado: true» a secas volvería a «superar» sin haber escrito nada.
+      const vals = [...ae.matchAll(/aplicado: (.+?), (?:motivo|despues):/g)].map((m) => m[1].trim());
+      const ESPERA = new Set(["n + m > 0", "!!d.id", "false", "!!ev.account && (await (await import(\"@/lib/pagos-banco\")).registrarPayout(ev.account, o, c))"]);
+      if (!vals.length || vals.some((v) => !ESPERA.has(v)) || (ae.match(/aplicado: !!d\.id/g) ?? []).length !== 2 || !/const n = \(await c\.query\(`update stripe_accounts set/.test(ae) || !/const m = \(await c\.query\(`update member_payout_accounts set/.test(ae)
+        || !/if \(!d\) return \{ aplicado: false, motivo: `estado desconocido/.test(ae)
+        || !/return \{ aplicado: !!ev\.account && \(await \(await import\("@\/lib\/pagos-banco"\)\)\.registrarPayout\(ev\.account, o, c\)\), motivo: "el payout/.test(ae)
+        || !/return !!\(await \(c \?\? db\(\)\)\.query\(/.test(cuerpoFn(sinComent("apps/web/lib/pagos-banco.ts"), "registrarPayout")))
+        falla(G, L, 0, "n1 · aplicarEstado dice si escribió su estado (la cuenta sin fila, el cierre con un estado desconocido o el payout sin cuenta: sin aplicar) y solo entonces se marca applied_at");
+      if (!/unaVez: `disputa-fin-\$\{d\.id\}` \}\)\.catch\(\(\) => false\);/.test(acd) || /catch\(\(\) => undefined\)/.test(acd)
+        || !/if \(x\.antes === st \|\| FINAL\.includes\(x\.antes\)\) \{\s*await efectosCierreEn\(c, x, x\.antes\);\s*return \{ \.\.\.x, st: x\.antes, cambio: false \};/.test(cd)
+        || !/if \(\(await avisarCierreDisputa\(d\)\) === false\) await avisoQueNoQuedo\(ev, "biz_dispute_end", [^\n]*, d\.biz, `disputa-fin:\$\{d\.id\}`\);/.test(adc) || !/return \{ aplicado: !!d\.id, despues: avisoDeCierre\(ev, d\) \};/.test(ae)
+        || !/if \(!x\) return null;\s*await efectosCierreEn\(c, \{ id: x\.id, city: x\.city, antes: x\.st \}, x\.st\);\s*return avisoDeCierre\(ev, x\);/.test(ade))
+        falla(G, DI, 0, "n2 · el aviso del resultado de la disputa va con su llave y dice si quedó; el reintento (ya cerrada) y el cierre «superado» lo vuelven a pedir; si no quedó, el evento falla");
+      const iT = ap.indexOf("if (ESTADO_POR_OBJETO.has(ev.type)) throw new Error("), iO = ap.indexOf("const o = ev.data.object;");
+      if (iT < 0 || iO < iT || /aplicarEstado\(/.test(ap) || !/\} else if \(ESTADO_POR_OBJETO\.has\(ev\.type\)\) \{\s*\n[^\n]*\n\s*await marcar\(db\(\), ev\.id, r\.reclamo, "sin aplicar: /.test(ra))
+        falla(G, L, 0, "n3 · aplicar() no corre los de ESTADO_POR_OBJETO (lanza antes de nada): solo reclamarYAplicar, con el objeto tomado y «superado»");
+    }
     if (!/insert into stripe_events \(id, type, account, payload, object_id, stripe_created\)/.test(cuerpoFn(l, "procesarEvento"))) falla(G, L, 0, "procesarEvento anota el objeto y el created del evento");
     // M4 · Los avisos después del commit: con su llave y diciendo si quedaron.
     // m5 · Si no quedó por algo que reintentar no arregla (falta la plantilla), alerta y sigue; si no, lanza (el reintento lo manda).
@@ -20705,7 +20739,9 @@ const guardianes = {
     if (/r\.nuevo/.test(rd) || !/avisarNegocio\(r\.biz, "biz_dispute", [^\n]*unaVez: `disputa-\$\{r\.id\}` \}\)\.catch\(\(\) => false\);/.test(rd)
       || !/if \(\(await avisarDisputa\(d, monto\)\) === false\) await avisoQueNoQuedo\(ev, "biz_dispute", /.test(ae))
       falla(G, DI, 0, "avisarDisputa: el aviso al negocio va con su llave en cada evento (no solo al nacer) y dice si quedó; el webhook falla si no (o alerta si falta la plantilla)");
-    if (!/if \(!\(await \(await import\("@\/lib\/avisos"\)\)\.plantillaFalta\(tpl\)\)\) throw new Error\(/.test(aq) || !/alertar\("notice_stuck", `webhook:\$\{ev\.id\}`, /.test(aq)
+    // m2 (revisión de Fable de c4a281c) · La de un aviso de la disputa, una por disputa (disputa:<id> / disputa-fin:<id>), no una por evento.
+    if (!/if \(!\(await \(await import\("@\/lib\/avisos"\)\)\.plantillaFalta\(tpl\)\)\) throw new Error\(/.test(aq) || !/alertar\("notice_stuck", sujeto \?\? `webhook:\$\{ev\.id\}`, /.test(aq)
+      || (ae.match(/avisoQueNoQuedo\(ev, "biz_dispute", [^\n]*, d\.biz, `disputa:\$\{d\.id\}`\);/g) ?? []).length !== 1 || !/avisoQueNoQuedo\(ev, "biz_dispute", [^\n]*, d\.biz, `disputa:\$\{d\.id\}`\);/.test(cuerpoFn(l, "avisoDeEstado"))
       || !/return !\(await db\(\)\.query\(`select 1 from notif_templates where key = \$1`, \[tpl\]\)\)\.rowCount;/.test(cuerpoFn(sinComent("apps/web/lib/avisos.ts"), "plantillaFalta")))
       falla(G, L, 0, "avisoQueNoQuedo: el aviso que no quedó lanza (el reintento lo manda) salvo si falta su plantilla: entonces alerta notice_stuck y el evento queda aplicado");
     if (!/if \(!ev\.rowCount\) \{[\s\S]*?return y\?\.hasta \? \{ monto: y\.monto, hasta: y\.hasta, pm: s\.card_pm, payer: s\.payer_user_id, idem: a\.idem \} : null;\s*\}/.test(cr)
@@ -20720,9 +20756,16 @@ const guardianes = {
     const G = "disputaCierraSuCaso", DI = "apps/web/lib/disputas.ts";
     if (!existsSync(DI)) return falla(G, DI, 0, "falta lib/disputas.ts");
     // 3 dic (B1) · En dos partes: cerrarDisputaEn (en la transacción de quien llama: cerrarDisputa la abre; el webhook, la suya con la disputa tomada).
-    const f = cuerpoFn(sinComent(DI), "cerrarDisputaEn"), cd = cuerpoFn(sinComent(DI), "cerrarDisputa");
-    const iTx = cd.indexOf("await tx((c) => cerrarDisputaEn(c, stripeId, status))"), iD = f.indexOf("update disputes d set status"), iQ = f.indexOf("update queue_items set status = 'decided'");
-    if (iTx < 0 || iD < 0 || iQ < iD || /\bdb\(\)|\btx\(/.test(f) || !/where queue = 'disputa' and subject_kind = 'dispute' and subject_id = \$1 and status = 'open' returning/.test(f) || !/values \('system', null, 'disputa\.cerrada_banco'/.test(f) || !/quien: "sistema"/.test(f)) falla(G, DI, 0, "cerrarDisputa cierra el caso de la cola en su transacción, una vez, con auditoría del sistema");
+    // m1 (revisión de Fable de c4a281c) · Los efectos del cierre (closed_at, failure_code, el caso y su auditoría) en efectosCierreEn, idempotentes, y los corren
+    // TODOS los caminos que dejan la disputa final: el cierre que la cambia, el cierre que la encuentra ya final (un updated la dejó así), el updated que
+    // trae el estado final (registrarDisputaEn) y el cierre «superado» (stripe-eventos › avisoDeEstado).
+    const di = sinComent(DI), f = cuerpoFn(di, "cerrarDisputaEn"), cd = cuerpoFn(di, "cerrarDisputa"), ef = cuerpoFn(di, "efectosCierreEn"), rg = cuerpoFn(di, "registrarDisputaEn");
+    const iTx = cd.indexOf("await tx((c) => cerrarDisputaEn(c, stripeId, status))"), iD = f.indexOf("update disputes d set status"), iE = f.indexOf("await efectosCierreEn(c, x, st);", iD), iQ = ef.indexOf("update queue_items set status = 'decided'");
+    if (iTx < 0 || iD < 0 || iE < iD || iQ < 0 || /\bdb\(\)|\btx\(/.test(f + ef) || !/where queue = 'disputa' and subject_kind = 'dispute' and subject_id = \$1 and status = 'open' returning/.test(ef) || !/values \('system', null, 'disputa\.cerrada_banco'/.test(ef) || !/quien: "sistema"/.test(ef)
+      || !/if \(q\) await c\.query\(`insert into audit_entries/.test(ef) || !/update disputes set closed_at = now\(\), updated_at = now\(\) where id = \$1::bigint and closed_at is null`/.test(ef)
+      || !/if \(x\.antes === st \|\| FINAL\.includes\(x\.antes\)\) \{\s*await efectosCierreEn\(c, x, x\.antes\);/.test(f) || !/await efectosCierreEn\(c, \{ id: d\.id, city: d\.city, antes: antes \?\? "needs_response" \}, d\.st\);/.test(rg)
+      || !/failure_code is distinct from 'dispute_lost'`/.test(ef) || !/failure_code is distinct from 'dispute_won'`/.test(ef))
+      falla(G, DI, 0, "cerrarDisputa cierra el caso de la cola en su transacción, una vez, con auditoría del sistema; los efectos del cierre corren también si un updated la dejó final");
   },
 
   /* Fotos a la medida (F2a, 20 nov): toda foto de datos que se pinta pide la variante que le toca a su caja (packages/ui/src/foto.ts: fotoSrc / fotoFondo /

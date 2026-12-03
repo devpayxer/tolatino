@@ -10,6 +10,10 @@
 //   las dos listas, el objeto sin tomar o sin mirar si ya hay uno más nuevo; el aviso de la disputa o del cobro de Pro sin su llave o sin decir si quedó.
 //   Tercera revisión de Fable (77a3e27): el candado de sesión en otra conexión o aplicarEstado fuera de la transacción (B1); el cierre de una disputa que
 //   no está en el libro procesado sin hacer nada (m1); el exponente sin acotar (m2); lo permanente del aviso sin distinguir (m5); el apartado sin cerrar (m6).
+//   Menores de la tercera revisión: applied_at sin haber escrito nada o la existencia mirada después del estado (n1); el aviso del resultado de la
+//   disputa sin su llave, que se traga su error o que el reintento no vuelve a pedir (n2); aplicar() que corre los de estado sin candado (n3).
+//   Revisión de Fable de c4a281c: los efectos del cierre que no corren si un updated dejó la disputa final (m1); la alerta del aviso por evento y no por
+//   disputa (m2); el «superado» / «sin aplicar» que cierra su alerta como aplicado o cuenta en el barrido (m3); «aplicado: true» escrito a mano (m5).
 // Con la base: pruebas/e2e/webhook9t.cjs.
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
@@ -55,10 +59,18 @@ const casos = [
   [CB, "it is still owed, refund it again.` } });", "it is still owed, refund it again.` } }).catch(() => undefined);", "no se traga su error"],
   [CB, "check it in Stripe.` } });\n  return \"fuera\";", "check it in Stripe.` } }).catch(() => undefined);\n  return \"fuera\";", "no se traga su error"],
   // La alerta webhook_stuck: su tipo, su nombre, su cierre sola (en el acto y en el barrido de las alertas), la base y la ayuda.
-  [DA, "case when e.processed_at is not null then 'evento_aplicado'", "case when e.error is null then 'evento_aplicado'", "la alerta webhook_stuck con su nombre y su cierre sola"],
+  [DA, "case when e.processed_at is not null and e.error is null then 'evento_aplicado'", "case when e.error is null then 'evento_aplicado'", "la alerta webhook_stuck con su nombre y su cierre sola"],
+  // m3 · El procesado «superado» / «sin aplicar» que el barrido de las alertas cierra diciendo que se aplicó; o sin su nota.
+  [DA, "case when e.processed_at is not null and e.error is null then 'evento_aplicado'", "case when e.processed_at is not null then 'evento_aplicado'", "la alerta webhook_stuck con su nombre y su cierre sola"],
+  [DA, "  evento_sin_aplicar: { es:", "  evento_otro: { es:", "la alerta webhook_stuck con su nombre y su cierre sola"],
   [DA, "'refund_failed', 'webhook_stuck', 'notice_stuck'", "'refund_failed', 'notice_stuck'", "la alerta webhook_stuck con su nombre y su cierre sola"],
   [DA, "  webhook_stuck: { es: \"un evento de Stripe que no se pudo aplicar\", en: \"a Stripe event that could not be applied\" },\n", "", "la alerta webhook_stuck con su nombre y su cierre sola"],
-  [L, "  if (r.intentos > 1 || r.apartado) await (await import(\"@/lib/dinero-alertas\")).cerrarAlertaSola(\"webhook_stuck\", ev.id, CERRADA_EVENTO).catch(() => false);\n", "", "cierra su alerta webhook_stuck en el acto"],
+  [L, "  if (r.intentos > 1 || r.apartado) await (await import(\"@/lib/dinero-alertas\")).cerrarAlertaSola(\"webhook_stuck\", ev.id, quedo ? CERRADA_EVENTO : CERRADA_SIN_APLICAR).catch(() => false);\n", "", "cierra su alerta webhook_stuck en el acto"],
+  // m3 · En el acto: el que no se aplicó cierra su alerta como aplicado, devuelve «aplicado» o el barrido lo cuenta.
+  [L, "quedo ? CERRADA_EVENTO : CERRADA_SIN_APLICAR", "CERRADA_EVENTO", "cierra su alerta webhook_stuck en el acto"],
+  [L, "  return quedo ? \"aplicado\" : \"sin_aplicar\";", "  return \"aplicado\";", "m3 · el evento que termina «superado» o «sin aplicar»"],
+  [L, "      quedo = !!(await db().query<{ a: boolean }>(`select applied_at is not null as a from stripe_events where id = $1`, [ev.id])).rows[0]?.a;\n", "", "m3 · el evento que termina «superado» o «sin aplicar»"],
+  [L, "    if (r === \"aplicado\") { n++; return; }", "    if (r === \"aplicado\" || r === \"sin_aplicar\") { n++; return; }", "m3 · el evento que termina «superado» o «sin aplicar»"],
   // m6 · La alerta de un evento apartado (0 intentos: al aplicarse queda en 1) también se cierra en el acto.
   [L, "if (r.intentos > 1 || r.apartado) await", "if (r.intentos > 1) await", "el que tenía su alerta (o estaba apartado) la cierra al aplicarse"],
   [PL, ", webhook_stuck: E2(\"Evento de Stripe sin aplicar\", \"Unapplied Stripe event\")", "", "la alerta webhook_stuck sin su nombre en el Super Admin"],
@@ -79,14 +91,48 @@ const casos = [
   // B1 · El candado de sesión (en una conexión aparte) vaciaba el pool con 10 a la vez; aplicarEstado fuera de la conexión de la transacción, igual.
   [L, "pg_advisory_xact_lock(hashtext('stripe-objeto:' || $1))", "pg_advisory_lock(hashtext('stripe-objeto:' || $1))", "con su objeto tomado", G2],
   [L, "registrarPayout(ev.account, o, c)", "registrarPayout(ev.account, o)", "con su objeto tomado", G2],
-  [L, "      await c.query(`update member_payout_accounts set", "      await db().query(`update member_payout_accounts set", "con su objeto tomado", G2],
+  [L, "      const m = (await c.query(`update member_payout_accounts set", "      const m = (await db().query(`update member_payout_accounts set", "con su objeto tomado", G2],
   [L, "        if (!d) await marcar(c, ev.id, r.reclamo, n);\n", "", "con su objeto tomado", G2],
   // m1 · El cierre de una disputa que todavía no está en el libro no puede quedar procesado sin hacer nada.
   [DI, "throw new Error(\"la disputa todavía no está en el libro (el cierre llegó antes)\");", "return null;", "cerrarDisputaEn: el cierre de una disputa que todavía no está en el libro lanza", G2],
+  // n1 · La existencia, ANTES que el estado (si no, un cierre con un estado desconocido de una disputa que no está devuelve null y queda «aplicado»).
+  [DI, "    if (!x) throw new Error(\"la disputa todavía no está en el libro (el cierre llegó antes)\");\n    const st = ESTADO_STRIPE[status] ?? status;\n    if (![\"won\", \"lost\", \"accepted\", \"under_review\", \"needs_response\"].includes(st)) return null;\n",
+    "    const st = ESTADO_STRIPE[status] ?? status;\n    if (![\"won\", \"lost\", \"accepted\", \"under_review\", \"needs_response\"].includes(st)) return null;\n    if (!x) throw new Error(\"la disputa todavía no está en el libro (el cierre llegó antes)\");\n",
+    "ANTES de mirar su estado", G2],
+  // n1 · applied_at solo si el handler escribió su estado: marcarlo siempre, o que un handler diga «aplicado» sin escribir, deja que «supere» a los viejos.
+  [L, "          if (a.aplicado) await c.query(`update stripe_events set applied_at", "          await c.query(`update stripe_events set applied_at", "con su objeto tomado", G2],
+  // m4 · now() (el comienzo de la transacción) en vez de clock_timestamp(): el orden de applied_at deja de ser el de la aplicación.
+  [L, "coalesce(applied_at, clock_timestamp())", "coalesce(applied_at, now())", "con su objeto tomado", G2],
+  // m5 · «aplicado» escrito a mano (no del resultado de su escritura).
+  [L, "aplicado: n + m > 0,", "aplicado: true,", "n1 · aplicarEstado dice si escribió su estado", G2],
+  [L, "aplicado: !!d.id, despues: avisoDeCierre", "aplicado: true, despues: avisoDeCierre", "n1 · aplicarEstado dice si escribió su estado", G2],
+  [L, "aplicado: !!d.id, despues: async", "aplicado: true, despues: async", "n1 · aplicarEstado dice si escribió su estado", G2],
+  [L, "if (!d) return { aplicado: false, motivo: `estado desconocido", "if (!d) return { aplicado: true, motivo: `estado desconocido", "n1 · aplicarEstado dice si escribió su estado", G2],
+  [L, "return { aplicado: !!ev.account && (await (await import(\"@/lib/pagos-banco\")).registrarPayout(ev.account, o, c)),", "return { aplicado: !!ev.account,", "n1 · aplicarEstado dice si escribió su estado", G2],
+  ["apps/web/lib/pagos-banco.ts", "  return !!(await (c ?? db()).query(", "  await (c ?? db()).query(", "n1 · aplicarEstado dice si escribió su estado", G2],
+  // n2 · El aviso del resultado de la disputa: sin su llave, tragándose el error, sin volver a pedirlo en el reintento (la ya cerrada devuelve null) o en
+  // el cierre «superado», o sin hacer fallar el evento si no quedó.
+  [DI, ", unaVez: `disputa-fin-${d.id}` }).catch(() => false);", " }).catch(() => false);", "n2 · el aviso del resultado de la disputa va con su llave", G2],
+  [DI, ", unaVez: `disputa-fin-${d.id}` }).catch(() => false);", ", unaVez: `disputa-fin-${d.id}` }).catch(() => undefined);", "n2 · el aviso del resultado de la disputa va con su llave", G2],
+  [DI, "return { ...x, st: x.antes, cambio: false };", "return null;", "n2 · el aviso del resultado de la disputa va con su llave", G2],
+  [L, "if ((await avisarCierreDisputa(d)) === false) await avisoQueNoQuedo(", "if ((await avisarCierreDisputa(d)) === null) await avisoQueNoQuedo(", "n2 · el aviso del resultado de la disputa va con su llave", G2],
+  [L, "    return avisoDeCierre(ev, x);", "    return null;", "n2 · el aviso del resultado de la disputa va con su llave", G2],
+  // m1 · Los efectos del cierre de una disputa que un updated dejó final: en el cierre «superado», en el que la encuentra ya final y en el propio updated.
+  [L, "    await efectosCierreEn(c, { id: x.id, city: x.city, antes: x.st }, x.st);\n", "", "n2 · el aviso del resultado de la disputa va con su llave", G2],
+  [DI, "      await efectosCierreEn(c, x, x.antes);\n", "", "los efectos del cierre corren también si un updated la dejó final", "disputaCierraSuCaso"],
+  [DI, "    await efectosCierreEn(c, { id: d.id, city: d.city, antes: antes ?? \"needs_response\" }, d.st);\n", "", "los efectos del cierre corren también si un updated la dejó final", "disputaCierraSuCaso"],
+  [DI, "where id = $1::bigint and closed_at is null`", "where id = $1::bigint`", "los efectos del cierre corren también si un updated la dejó final", "disputaCierraSuCaso"],
+  [DI, "and failure_code is distinct from 'dispute_won'`", "`", "los efectos del cierre corren también si un updated la dejó final", "disputaCierraSuCaso"],
+  // m2 · La alerta del aviso de la disputa que no quedó: una por disputa, no por evento.
+  [L, "d.biz, `disputa-fin:${d.id}`);", "d.biz);", "n2 · el aviso del resultado de la disputa va con su llave", G2],
+  [L, "d.biz, `disputa:${d.id}`);", "d.biz);", "avisoQueNoQuedo: el aviso que no quedó lanza", G2],
+  // n3 · aplicar() con un evento de estado: sin la guarda corre aplicarEstado sin candado ni «superado» (el defecto de antes).
+  [L, "  if (ESTADO_POR_OBJETO.has(ev.type)) throw new Error(`aplicar no corre ${ev.type}: dice el estado de un objeto y va por reclamarYAplicar (con el objeto tomado)`);\n", "", "n3 · aplicar() no corre los de ESTADO_POR_OBJETO", G2],
+  [L, "    case \"payout.canceled\":\n      throw new Error(`aplicar no corre ${ev.type}: va por reclamarYAplicar`);", "    case \"payout.canceled\": {\n      const d = (await tx((c) => aplicarEstado(c, ev))).despues;\n      if (d) await d();\n      return;\n    }", "n3 · aplicar() no corre los de ESTADO_POR_OBJETO", G2],
   [L, "applied_at is not null and stripe_created > $2::bigint", "applied_at is not null and stripe_created >= $2::bigint", "superado: otro evento del mismo objeto", G2],
   // El orden con applied_at (escrito con el estado): con processed_at, el más nuevo que espera su aviso no contaba (los dos a la vez: ganaba el viejo).
   [L, "where object_id = $1 and applied_at is not null and stripe_created", "where object_id = $1 and processed_at is not null and stripe_created", "superado: otro evento del mismo objeto", G2],
-  [L, "          await c.query(`update stripe_events set applied_at = coalesce(applied_at, now()) where id = $1`, [ev.id]);\n", "", "con su objeto tomado", G2],
+  [L, "          if (a.aplicado) await c.query(`update stripe_events set applied_at = coalesce(applied_at, clock_timestamp()) where id = $1`, [ev.id]);\n          else n = `sin aplicar: ${a.motivo}`;\n", "          if (!a.aplicado) n = `sin aplicar: ${a.motivo}`;\n", "con su objeto tomado", G2],
   [L, "          d = await avisoDeEstado(c, ev);\n", "          d = null;\n", "con su objeto tomado", G2],
   [MG, "alter table stripe_events add column if not exists applied_at timestamptz;\n", "", "stripe_events.applied_at", G2],
   [L, "insert into stripe_events (id, type, account, payload, object_id, stripe_created) values ($1, $2, $3, $4::jsonb, $5, $6::bigint)", "insert into stripe_events (id, type, account, payload) values ($1, $2, $3, $4::jsonb)", "procesarEvento anota el objeto y el created", G2],
@@ -96,7 +142,7 @@ const casos = [
   [L, "if ((await avisarDisputa(d, monto)) === false) await avisoQueNoQuedo(", "if ((await avisarDisputa(d, monto)) === null) await avisoQueNoQuedo(", "avisarDisputa: el aviso al negocio va con su llave", G2],
   // m5 · Lo permanente (falta la plantilla) alerta y sigue; lo pasajero lanza.
   [L, "if (!(await (await import(\"@/lib/avisos\")).plantillaFalta(tpl))) throw new Error(", "if (false) throw new Error(", "avisoQueNoQuedo: el aviso que no quedó lanza", G2],
-  [L, "alertar(\"notice_stuck\", `webhook:${ev.id}`, ", "alertar(\"notice_stuck\", ev.id, ", "avisoQueNoQuedo: el aviso que no quedó lanza", G2],
+  [L, "alertar(\"notice_stuck\", sujeto ?? `webhook:${ev.id}`, ", "alertar(\"notice_stuck\", ev.id, ", "avisoQueNoQuedo: el aviso que no quedó lanza", G2],
   [L, "=== false)\n          await avisoQueNoQuedo(ev, \"pro_charged\"", "=== null)\n          await avisoQueNoQuedo(ev, \"pro_charged\"", "completarRenovacion: con el cobro ya anotado", G2],
   [SU, "\n    `pro-cobrado-${hecho.idem}`).catch(() => false);", ").catch(() => false);", "completarRenovacion: con el cobro ya anotado", G2],
   [SU, "  return quedo;\n}", "  return true;\n}", "completarRenovacion: con el cobro ya anotado", G2],

@@ -452,8 +452,8 @@ export async function cerrarAlertasResueltas(): Promise<number> {
                      union all select case when exists (select 1 from plan_subscriptions z where z.business_id = a.business_id and z.status = 'paused' and z.account_wait_at is not null)
                                            then 'pending' else 'cuenta_lista' end where a.kind = 'account_missing'
                      -- 3 dic (0267) · El evento de Stripe que no se podía aplicar (webhook_stuck): cuando ya se aplicó (stripe-eventos lo cierra en el acto; si eso se
-                     -- corta, aquí).
-                     union all select case when e.processed_at is not null then 'evento_aplicado' else 'pending' end from stripe_events e where a.kind = 'webhook_stuck' and e.id = a.subject_id) o on true
+                     -- corta, aquí). m3 (revisión de Fable de c4a281c) · Procesado con su nota («superado», «sin aplicar»): sin decir que se aplicó.
+                     union all select case when e.processed_at is not null and e.error is null then 'evento_aplicado' when e.processed_at is not null then 'evento_sin_aplicar' else 'pending' end from stripe_events e where a.kind = 'webhook_stuck' and e.id = a.subject_id) o on true
       where a.kind in ('charge_stuck', 'offsession_stuck', 'transfer_stuck', 'hold_stuck', 'extra_refund_stuck', 'gateway_review', 'refund_stuck', 'transfer_reversal_stuck', 'refund_failed', 'webhook_stuck', 'notice_stuck', 'account_missing')
         and o.st not in ('pending', 'paying')
         and coalesce((select n.action from money_alert_notes n where n.alert_id = a.id order by n.at desc, n.id desc limit 1), '') not in ('resuelta_sola', 'resuelta', 'resuelta_a_mano')
@@ -598,6 +598,8 @@ const CERRADA: Record<string, Bi> = {
   done: { es: "Cerrada sola: el cobro quedó hecho.", en: "Closed by itself: the charge is done." },
   // 3 dic (0267) · webhook_stuck.
   evento_aplicado: { es: "Cerrada sola: el evento de Stripe se aplicó en un reintento.", en: "Closed by itself: the Stripe event was applied on a retry." },
+  evento_sin_aplicar: { es: "Cerrada sola: el evento de Stripe se procesó en un reintento SIN aplicarse (ya había uno más nuevo del mismo objeto, o no tenía nada que escribir en el libro).",
+    en: "Closed by itself: the Stripe event was processed on a retry WITHOUT being applied (a newer one for the same object was already in, or it had nothing to write to the ledger)." },
   // 29 nov (0249) · account_missing.
   cuenta_lista: { es: "Cerrada sola: ningún plan del negocio espera ya su cuenta de cobro (la conectó y siguieron, o se cancelaron).", en: "Closed by itself: none of the business's plans is waiting for its payout account anymore (it connected it and they continued, or they were cancelled)." },
   failed: { es: "Cerrada sola: la intención quedó fallida (no se cobró).", en: "Closed by itself: the intent failed (nothing was charged)." },
