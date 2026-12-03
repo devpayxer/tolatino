@@ -6994,3 +6994,15 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 - **Qué mirar:** nada a mano (las alertas de devoluciones fallidas se fabrican con una prueba).
 - **(j), decidido (ver la entrada de arriba):** el martes de esa fecha ahora espera a que la devolución se resuelva (antes no la esperaba, y en una fecha
   cancelada se pagaba el neto entero). Con la deuda y su reversión probadas para «Devuelta por fuera».
+
+## Pantallas a medias fuera de las apps, y lo de «Devuelta por fuera» en pantalla (3 dic) — en el sandbox
+
+- **Apps de tienda (Apple 2.1):** la única pantalla a medias alcanzable era la fila «Tus historias de Instagram» (Panel › Video); dentro de las apps ya
+  no sale (en la web sigue, como aviso de lo que viene). El guardián `sinEnConstruccion` caza promesas «Pronto/Coming soon» y botones que no hacen
+  nada (al revés 21/21). Hecho por Sonnet, revisado por Fable.
+- **«Devuelta por fuera» y el martes retenido, en pantalla:** la prueba de navegador `din9t10b` lo recorre entero (58 comprobaciones, dos veces en
+  verde) con capturas a 390 y 1360. Qué mirar en el sandbox: Super Admin › Planes › Ingresos › Alertas (botón «Devuelta por fuera» y su hoja: sin nota
+  no guarda), Eventos › Liquidaciones (la fecha RETENIDA con su motivo) y el panel del organizador (Cobros › PAGOS DE EVENTOS). Hecho por Sonnet.
+- **Decisión tuya (pequeña):** en Liquidaciones, una fecha que el sistema retuvo solo (disputa, cuenta, devolución) sigue mostrando el botón rojo
+  «Retener»: sirve para pasarla a retención manual, que ya no se suelta sola. Funciona así a propósito, pero el nombre puede confundir. Por defecto
+  se queda; si prefieres, se cambia por «Retener a mano».

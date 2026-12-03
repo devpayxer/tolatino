@@ -2571,11 +2571,19 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       solo las ciudades de quien mira. `din9t10` 88/88 sobre base nueva (parte 9 (f) disputa → fallida, (g) 5000 con dos de 2000 y una disputa de 2000 → una);
       al revés: alreves9tdin0266 43/43, alreves9tdin0209 33/33, alreves9tdinero 161/161, alreves9t9 61/61, alrevesEquipoNegocio 355/355.
       **No hecho aquí:** la captura en teléfono y computadora y la prueba de navegador (línea de abajo). Lo de Stripe real y las decisiones, en las otras. (2 dic)
-- [ ] **→ 9t** · **«Devuelta por fuera» y el martes retenido por una devolución fallida: la captura y la prueba de navegador (2 dic, 0266):** captura a 390
+- [x] **→ 9t** · **«Devuelta por fuera» y el martes retenido por una devolución fallida: la captura y la prueba de navegador (2 dic, 0266):** captura a 390
       y en computadora de Super Admin › Planes › Ingresos › Alertas con «Devuelta por fuera · $X» (y su hoja) y sin «Resuelta», con «retiene el pago del
       organizador desde hace N días» (y en rojo pasado el plazo), de Liquidaciones con «Una devolución de boletos falló y no se ha resuelto», del Inicio con
       «PAGO RETENIDO POR UNA DEVOLUCIÓN» y del panel del organizador con la fecha RETENIDA y su motivo; ampliar `din9t10b` (navegador) con el botón y con la
       falta de «Resuelta». No se hizo en la revisión de 4481db6: no había disco para construir la app junto a las pruebas al revés. (2 dic)
+      **✓ (3 dic):** `din9t10b` parte 5 (58 comprobaciones, en verde dos veces seguidas contra la app construida): con el barrido REAL queda RETENIDA por
+      «devolucion» una fecha cancelada con su devolución de boletos fallida; el panel del organizador (Cobros › PAGOS DE EVENTOS), Super Admin › Liquidaciones
+      («Una devolución de boletos falló y no se ha resuelto») y la alerta (Planes › Ingresos › Alertas: «retiene el pago del organizador desde hace N días»,
+      «LLEVA MUCHO» pasados los 14, «Devuelta por fuera» y sin «Resuelta»; el Inicio con «PAGO RETENIDO POR UNA DEVOLUCIÓN») dicen lo que toca; la hoja no guarda
+      sin nota; al guardar queda marcada por fuera (con quién y la nota, sigue «fallida», UNA auditoría), la alerta se cierra y el barrido siguiente suelta y
+      paga el martes (Liquidaciones y Cobros ya sin RETENIDA). Capturas a 390 y 1360 `d9t10b-ret-*` (alerta, hoja, Liquidaciones, panel, Inicio, sueltas).
+      Nota: el botón dice «Devuelta por fuera» a secas (el monto va en el título de la fila y de la hoja: «Devuelta por fuera · $X»); la fila de Liquidaciones
+      retenida por «devolucion» sigue ofreciendo «Retener» (no «Soltar», correcto), sin desborde en ninguna pantalla.
 - [x] **→ 9t** · **Dinero (después de abrir): una disputa que nace en el mismo instante en que alguien marca «Devuelta por fuera» (2 dic, 0266, revisiones
       de Fable de 35dc2bf, d46aac2 y c6b39c6) — cerrado el 3 dic:** quien cambia una devolución toma el cobro antes que la devolución, el orden de
       `refunds_al_banco`: `fallarDevolucionPago`, `devolucionFallidaEnStripe`, `cerrarDevolucionPago` y `devolucionFallidaEnStripe` (estos dos, después del
