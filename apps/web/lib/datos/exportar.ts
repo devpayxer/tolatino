@@ -8,7 +8,7 @@ import type { PoolClient } from "pg";
 import { db, tx } from "../db";
 import { celda } from "../csv";
 import { zipPorPartes } from "../pases/zip";
-import { banderasDeNotas, columnaInterna, columnasDePersona, ident, mapa, notaSale, NUNCA_SE_EXPORTA } from "./mapa";
+import { banderasDeNotas, columnaInterna, columnaSale, columnasDePersona, ident, mapa, notaSale, NUNCA_SE_EXPORTA } from "./mapa";
 import type { PruebaLlave } from "../llaves/llaves";
 
 /* 9d · Descargar mis datos (vecino) y Exportar los datos del negocio (panel) (fase9-apertura.md §3.7, §6 #9, §1c «Exportar mis datos»).
@@ -50,6 +50,8 @@ function limpiar(f: Fila, fuera: Set<string>, tabla?: string): Fila {
   const o: Fila = {};
   for (const [k, v] of Object.entries(f)) {
     if (k.startsWith("__sale__") || fuera.has(k) || NUNCA_SE_EXPORTA.test(k) || Buffer.isBuffer(v)) continue;
+    // 2 dic · La puerta: solo lo que «archivo» del mapa dice que sale, por tabla y columna (una columna sin clasificar, de cualquier nombre, no sale).
+    if (tabla && !columnaSale(tabla, k)) continue;
     if (tabla && columnaInterna(tabla, k)) continue; // 22 nov · «internas» del mapa de datos (el nombre de búsqueda de la puerta, la ruta de la copia de revisión)
     const s = tabla ? notaSale(tabla, k) : true;
     if (s === false) continue;
@@ -151,8 +153,19 @@ export function datosDeNegocio(negocio: string): Consulta[] {
   ];
 }
 
+/* 2 dic · Una consulta que trae «todas las columnas» (select *, x.*, en cualquier lugar de la lista) tiene que decir de qué tabla: sin `tabla`,
+   limpiar() no tiene lista de lo que sale y pasaría cualquier columna. Falla cerrada: no se arma (ni en el archivo ni en la vista previa).
+   Guardián archivoPorColumna. Solo cuenta un * o x.* que es un elemento de la lista: detrás de «select», «distinct» o una coma, y delante de una
+   coma, «from» o el final (no «a * b» ni «count( * )»). */
+export const TODAS_LAS_COLUMNAS = /(?:\bselect|\bdistinct|,)\s*(?:\w+\.)?\*\s*(?:,|\bfrom\b|$)/i;
+export function conSuTabla(q: Consulta): Consulta {
+  if (!q.tabla && TODAS_LAS_COLUMNAS.test(q.sql)) throw new Error(`exportar: «${q.nombre}» trae todas las columnas sin decir su tabla`);
+  return q;
+}
+
 /* Leer una consulta de PARTE en PARTE con un cursor (dentro de la transacción de c). Cada tanda sale limpia. */
 async function* porPartes(c: PoolClient, q: Consulta, n: number, tam = PARTE): AsyncGenerator<Fila[]> {
+  conSuTabla(q);
   const cur = `exp_${n}`;
   // 28 nov · El archivo lee TODAS las filas: el plan tiene que ser el del total, no el de las primeras (un cursor, por defecto, optimiza para el 10 %).
   // Con «order by» la llave, el plan de las primeras recorría la tabla entera por su llave primaria filtrando a la persona (compa_messages, medido).
@@ -176,6 +189,7 @@ async function* porPartes(c: PoolClient, q: Consulta, n: number, tam = PARTE): A
 export async function vistaPrevia(consultas: Consulta[], c: PoolClient, filas = 3): Promise<{ k: string; n: number; filas: Fila[] }[]> {
   const out: { k: string; n: number; filas: Fila[] }[] = [];
   for (const q of consultas) {
+    conSuTabla(q);
     // nosemgrep: tolatino-sql-con-texto-interpolado — q.sql sale solo de datosDeCuenta/datosDeNegocio
     const n = Number((await c.query<{ n: string }>(`select count(*) as n from (${q.sql}) t`, q.args)).rows[0]?.n ?? 0);
     // nosemgrep: tolatino-sql-con-texto-interpolado — q.sql sale solo de datosDeCuenta/datosDeNegocio

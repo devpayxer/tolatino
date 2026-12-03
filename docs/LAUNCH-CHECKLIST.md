@@ -2578,7 +2578,7 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       agente con su servidor en otro puerto las manda sin querer al servidor de `:3100` (pasó con `rec1j`, `rec2` y `sop7b` en 9u-2; fallaron por
       tiempo antes de escribir nada). Pasarlas todas a la dirección del entorno, con guardián. (22 nov) _Hecho (comprobado el 24 nov): ninguna
       prueba de `pruebas/e2e/` lleva `localhost:3100`; las vigila el guardián `pruebasSinPuertoFijo`._
-- [ ] **→ 9u** · **Notas con otro nombre y datos que viajan sin pintarse, lo que quedó de 9u-2 (22 nov):** (1) la clasificación de 9u-2 va por NOMBRE de
+- [x] **→ 9u** · **Notas con otro nombre y datos que viajan sin pintarse, lo que quedó de 9u-2 (22 nov):** (1) la clasificación de 9u-2 va por NOMBRE de
       columna (`reason`, `note`, `motivo`, `nota`…): una nota del equipo guardada en una columna con otro nombre (`detail`, `comment`, un `jsonb`)
       no la ve; repasar las tablas exportadas por quién escribe cada columna de texto. (2) `lib/panel.ts` (hacia la línea 208) manda `adm.reason`
       (`status_reason`) y `tempReason` al Panel: comprobar que siempre se pintan. (3) `appeals.hidden_reason` quedó fuera del archivo ENTERA (con una
@@ -2586,6 +2586,56 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       notas de la prueba `nota9u2` se escriben directo en la base, no desde las hojas del equipo (son unas veinte): que al menos una por familia
       recorra la hoja. (5) Sale `business_members.hidden_reason` (la ve el dueño, no siempre el miembro): decisión en REVISION.
       **22 nov, hechos (1), (2) y (4); sigue abierta por (5), decisión en REVISION:** (1) auditadas las 480 columnas de texto, jsonb o arreglo de las 76 tablas del archivo por quién las escribe: salía `items.hidden_by` (quién del equipo ocultó un plato) y ya no sale; (2) el motivo de To'Latino sale de la base solo con la página oculta, suspendida o cerrada (y el del cierre temporal solo vigente), y llega solo a Hoy y Tu página; las notas de fotos, solo a Fotos y portada; (4) `nota9u2` escribe una nota por familia desde la hoja de Negocio 360. Guardián `notaInternaFueraDelArchivo` extendido (`alreves9u2`, 27).
+      **2 dic, cerrada por clase:** (1) la puerta del archivo ya no es el nombre de la columna: «archivo» de `packages/db/mapa-de-datos.json` clasifica
+      TODA columna de las 77 tablas que salen (las 76 de «Descargar mis datos» —también el archivo que arma el equipo en Usuarios 360°, su «Ver como» y
+      lo de cada cuenta fusionada— y `items`, el catálogo del archivo del negocio): 1 291 columnas, 1 184 salen y 107 no, cada una con su porqué
+      (otra persona, NUNCA_SE_EXPORTA, nota interna, «internas», quién del equipo). `limpiar()` de `lib/datos/exportar.ts` deja pasar una columna SOLO
+      si está en «sale» de su tabla (`columnaSale` de `lib/datos/mapa.ts`): una columna nueva, una nota del equipo con cualquier nombre o un jsonb sin
+      clasificar no sale (falla cerrada); ES_NOTA, «notas», «internas» y NUNCA_SE_EXPORTA quedan como segunda capa (las condiciones por fila). Lo que
+      sale hoy es lo mismo que salía (la auditoría de las 480 columnas del 22 nov). Las demás exportaciones: las del Super Admin (transacciones,
+      planes, analítica, eventos) y las demás partes del archivo del negocio y las sanciones van por columnas escritas una a una, sin «select *» ni
+      regla por nombre. Toda consulta del archivo que trae «todas las columnas» en cualquier lugar de la lista (`select *`, `o.*`, `select o.number, o.*`)
+      lleva su tabla: lo exige el guardián y, además, el código se niega a armarla sin ella (`conSuTabla`, en el archivo y en la vista previa; revisión
+      de Fable de 2ff71eb: el guardián de la primera versión solo veía `select *` justo detrás de `select`). Guardián nuevo `archivoPorColumna`: toda columna de toda
+      tabla que sale (leída de las migraciones) está clasificada una vez y es coherente con «notas», «internas» y NUNCA_SE_EXPORTA; una migración que
+      agrega una columna sin clasificarla queda en rojo el mismo día. Al revés: `alreves9u2` 59/59 (19 casos nuevos: la lista, el código, dos migraciones
+      nueva, y la base con una columna agregada). `nota9u2` (220 ✓) compara «archivo» con `information_schema` y agrega una columna nueva con un
+      nombre que no parece nota y un texto del equipo a una recomendación de la persona: no sale del ZIP (comprobado que con la puerta quitada sale y
+      la prueba cae). **Revisión de Fable (2 dic), arreglado encima:** el lector de las migraciones (`columnasMigraciones`, también lo usa mapaDeDatos)
+      sigue «drop column» y «rename column» en orden, y ve «add» sin «column», `public.x` y `"x"`, un comentario delante, la orden dentro de un
+      `do $$ … $$`, «create table» en una línea, `references public.users`, «foreign key (…) references users» aparte y `user_id`/`*_user_id` uuid sin
+      llave; un `execute` que cambia columnas de una tabla que sale pone archivoPorColumna en rojo salvo nota «archivoPorColumna: no cambia columnas».
+      La huella de la tarjeta (`payments.card_fingerprint`, `payment_methods.card_fingerprint`) ya no sale (NUNCA_SE_EXPORTA toma «fingerprint»). Y una
+      prueba desde un worktree sin `PRUEBAS_DB_CONT` ya no toca `tlprueba-db-1` (`pruebas/lib/base-explicita.cjs`; guardián `baseExplicitaEnWorktree`).
+      **Segunda revisión de Fable (2 dic), arreglado encima:** el lector quita los comentarios solo fuera de los textos (`'…'` con `''`, `E'…'` con
+      `\'`, `$tag$…$tag$`; el cuerpo de un `do $$`/función se lee como SQL), así un `'a -- b'`, un apóstrofo dentro de `$m$…$m$` o un `E'it\'s'` ya
+      no esconden lo que sigue; un archivo que termina con un texto, un `$tag$` o un comentario sin cerrar pone en rojo mapaDeDatos y
+      archivoPorColumna (falla cerrada). «Todas las columnas» cuenta solo un `*`/`x.*` que es elemento de la lista (detrás de `select`, `distinct`
+      o coma; delante de coma, `from` o el final): `a * b` y `count( * )` no. La misma regla de la base explícita vale para lo que toca la base
+      fuera de una prueba (`subir.mjs` al levantarla, `servir.sh`, `base.sh`, `q.sh`, `fakecompose.sh`; `contenedorParaTocar`), y con
+      `ALREVES_SOLO_TEXTOS` en un worktree `cerrarVentanas` no borra nada; el guardián mira también `scripts/ci` y los `.sh` de `pruebas`. Lo que el
+      lector aún no ve va en DA-27, abajo.
+      (3) `appeals.hidden_reason` sigue fuera entera, decisión anotada en REVISION (22 nov, «Decide tú» 1): lo que la persona vio sale
+      por la columna original. (5) sigue en su propia línea, abajo (es decisión del fundador, no código).
+- [ ] **→ 9u** · **Decisión del fundador: `business_members.hidden_reason` en «Descargar mis datos» (de la línea de arriba, 2 dic):** hoy SALE en el
+      archivo del miembro (el motivo por el que To'Latino lo quitó de la página del negocio; lo pinta el Panel del dueño). Está en REVISION (22 nov,
+      «Decide tú» 1). Si decide que no salga: en `packages/db/mapa-de-datos.json`, «notas» `sale: false` y en «archivo» de `business_members` pasarla a
+      «no» como «nota» (el guardián `archivoPorColumna` exige las dos).
+- [x] **→ después de abrir (DA-26)** · **El contenido de un jsonb del archivo no se filtra por dentro (2 dic, revisión de Fable de 2ff71eb):** «archivo» decide
+      columna por columna; una columna jsonb que sale (`operations.details`, `chat_threads.context`, `support_messages.vars` y las demás de «sale» de
+      tipo jsonb) sale ENTERA. Hoy lo que guardan es de la persona o lo que su pantalla ya muestra (auditoría del 22 nov), pero una llave nueva que
+      escriba el equipo o el sistema dentro de uno de esos jsonb saldría sin que nada lo clasifique. Camino: una lista de llaves permitidas por
+      columna jsonb (como «archivo», un nivel más adentro) y su guardián sobre lo que escribe cada `jsonb_build_object` / `||` en esas columnas.
+- [x] **→ después de abrir (DA-27)** · **Dos formas de migración que el lector de columnas todavía no ve (2 dic, revisión de Fable de 53f0702):**
+      `columnasMigraciones` (guardianes `mapaDeDatos` y `archivoPorColumna`) lee las migraciones sin correrlas. (1) Un `execute format('alter table
+      %I add column …', t)` con la tabla en una variable: el guardián falla con un `execute` que NOMBRA una tabla que sale en el archivo, pero con la
+      tabla en una variable no sabe cuál es. (2) `create table x (like y including all)`: la tabla nueva no recibe las columnas de `y` (el «like»
+      se salta como si fuera una restricción). Revisado el 2 dic: las dos formas existen, pero solo sobre tablas que no salen en ningún archivo
+      (0133: las particiones de `app_events` con «like app_events»; 0137: las `*_analitica_dia_cache` con «create table %I as select» y su
+      `refreshed_at`); los demás `execute format` con la tabla en variable cambian restricciones o solo cuentan filas. Y la prueba `nota9u2`
+      compara «archivo» con `information_schema` de la base real, así que una columna que el lector no vea igual la caza la prueba. Camino:
+      que el guardián falle con cualquier `execute` de texto armado (format, ||) sin la nota «archivoPorColumna: no cambia columnas», y que un
+      «like y» copie las columnas de y.
 - [x] **→ 9u** · **La nota «interna» no sale del equipo: lo que encontró la revisión aparte (21 nov) y no es un cambio de etiqueta.**
       (1) **«Descargar mis datos» exporta columnas donde cae una nota interna** (`lib/datos/exportar.ts` hace `select *` de las tablas del mapa y solo
       quita las columnas de otra persona, las de `equipo` y `NUNCA_SE_EXPORTA`): `claims.reason` (aplicar un reclamo, `Colas.tsx`),

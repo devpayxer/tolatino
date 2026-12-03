@@ -10,7 +10,8 @@ set -euo pipefail
 RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
 SALIDA="${PRUEBAS_SALIDA:-${TMPDIR:-/tmp}/tolatino-pruebas}"
 SEC="${PRUEBAS_SECRETOS:-$SALIDA/secretos.env}"
-DB_CONT="${PRUEBAS_DB_CONT:-tlprueba-db-1}"; MEDIOS_CONT="${PRUEBAS_MEDIOS_CONT:-tlprueba-medios-1}"
+# 2 dic · La base con la regla de pruebas/lib/base-explicita.cjs: en un worktree sin PRUEBAS_DB_CONT se niega (tlprueba-db-1 es la de otro).
+DB_CONT="$(node "$RAIZ/pruebas/lib/base-explicita.cjs")" || exit 2; MEDIOS_CONT="${PRUEBAS_MEDIOS_CONT:-tlprueba-medios-1}"
 PUERTO="${PRUEBAS_DB_PUERTO:-5432}"; S3="${PRUEBAS_S3_PUERTO:-3900}"; WEB="${PRUEBAS_WEB_PUERTO:-3902}"
 mkdir -p "$SALIDA"; umask 077; touch "$SEC"; chmod 600 "$SEC"
 existe() { docker ps -a --format '{{.Names}}' | grep -qx "$1"; }

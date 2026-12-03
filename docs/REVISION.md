@@ -6934,3 +6934,14 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   autor sale «Se restó» si ese voto le había dado puntos. Las pruebas automáticas (fusion9b) lo ensayan uno por uno, también en cadena. Ayuda al día
   (ES/EN): admin-privacidad, comunidad-vecinos-seguir-bloquear-y-mensajes, comunidad-comentar-votar-y-encuestas, resenas y
   comunidad-puntos-rangos-y-tabla.
+
+## «Descargar mis datos»: lo que sale va por una lista de columnas (2 dic) — subiendo al sandbox (3 dic)
+- **Qué cambió:** lo que trae el archivo de una persona (y el que arma el equipo en Usuarios 360°, y el catálogo del archivo del negocio) ya no
+  depende de cómo se llama cada dato: hay una lista, tabla por tabla, de lo que sale. Un dato nuevo que nadie clasificó no sale. Hoy sale lo mismo que
+  antes, salvo la huella de la tarjeta (el identificador de Stripe de tu tarjeta), que ya no sale: la persona sigue recibiendo la marca y los 4
+  últimos números. **Qué mirar:** nada nuevo en pantalla.
+- **Decide tú (sale hoy, como antes; no son notas del equipo ni datos de otra persona):** (a) de una foto que la persona subió, los datos de su
+  revisión automática (`rev_capa`, `rev_at`, `rev_intentos`, `rev_siguiente`; su `rev_motivo`, solo donde la persona lo ve); (b) de su caso de Soporte, la prioridad, a quién se escaló y el
+  plazo (`priority`, `escalated_to`, `sla_due_at`); (c) de un correo que la persona mandó a Soporte, las marcas técnicas del correo (`spf`, `dkim`,
+  `spam`, `virus`). Lo dejé saliendo porque es sobre ella y es lo que la ley pide entregar; si prefieres que no salga, es una línea por dato en el
+  mapa de datos (`packages/db/mapa-de-datos.json`, «archivo»).

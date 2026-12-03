@@ -126,6 +126,7 @@ const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
    el árbol de referencia, tras 130 s de guardianes y con la corrida del CI ya lanzada (que hubo que cancelar): ~5 min perdidos sin saber antes que faltaba
    disco. Mismo mensaje y misma cuenta que pruebas/correr.mjs; nada se borra solo (para eso, node pruebas/correr.mjs --limpiar). Guardián discoLibreAntesDeEmpezar. */
 const DISCO = createRequire(import.meta.url)("../../pruebas/lib/disco.cjs");
+const BASE_EXPLICITA = createRequire(import.meta.url)("../../pruebas/lib/base-explicita.cjs");
 /** → { ok, linea }: «CORRIÓ: disco: …» o «FALTA: poco disco libre …» (con qué ocupa espacio y cómo liberarlo). conCopia: va a correr alguna prueba al revés. */
 export function comprobarDisco({ conCopia = false, conSalida = true, env = process.env, comprobar = (o) => DISCO.comprobar(o) } = {}) {
   const d = comprobar({ raiz: RAIZ, conCopia, conSalida, env });
@@ -1502,7 +1503,9 @@ export function ioPruebas() {
    y de Garage y se espera a pg_isready); si no se logra, «la base local de pruebas no contesta: …» y NO corre ninguna prueba. Nunca para ni recrea
    un contenedor, y no crea uno que no existe (una base nueva está vacía: bash pruebas/servir/base.sh, una vez). io inyectable (los casos). */
 export const ESPERA_BASE_MS = 90_000;
-export async function asegurarBase({ io = ioBase() } = {}) {
+export async function asegurarBase({ io } = {}) {
+  // 2 dic · En un worktree sin PRUEBAS_DB_CONT, ioBase se niega (tlprueba-db-1 es la base de otro): se dice y no corre nada.
+  if (!io) { try { io = ioBase(); } catch (e) { return no(String(e?.message ?? e)); } }
   const hizo = [], contesta = async () => { try { return (await io.listo()) === true; } catch { return false; } };
   if (await contesta()) return { ok: true, hizo };
   let vivo = false;
@@ -1529,8 +1532,10 @@ export async function asegurarBase({ io = ioBase() } = {}) {
 }
 
 /** Lo que asegurarBase lee y lanza de verdad (docker, pg_isready, dockerd). */
-export function ioBase(env = process.env) {
-  const dbCont = env.PRUEBAS_DB_CONT || "tlprueba-db-1", mediosCont = env.PRUEBAS_MEDIOS_CONT || "tlprueba-medios-1";
+/** 2 dic · La base con la regla de pruebas/lib/base-explicita.cjs (la de ENT.DB, sin la excepción de solo textos): con PRUEBAS_DB_CONT, esa; en un
+    worktree sin ella, error; en la copia principal y el CI, tlprueba-db-1. Guardián baseExplicitaEnWorktree. */
+export function ioBase(env = process.env, raiz = RAIZ) {
+  const B = BASE_EXPLICITA, dbCont = B.contenedorParaTocar(env, B.esWorktree(raiz)), mediosCont = env.PRUEBAS_MEDIOS_CONT || "tlprueba-medios-1";
   const salida = resolve(env.PRUEBAS_SALIDA || join(tmpdir(), "tolatino-pruebas")), registro = join(salida, "dockerd.log");
   const dk = (args, ms = 20_000) => execFileSync("docker", args, { encoding: "utf8", timeout: ms, stdio: ["ignore", "pipe", "pipe"] });
   return {
@@ -2902,6 +2907,13 @@ async function casos() {
       ok(!r.ok && /docker start tlprueba-db-1 falló.*no space left/.test(r.motivo), "asegurarBase: docker start falla → motivo con su salida");
       b = BD({ base: false }); r = await b.run();
       ok(!r.ok && /pg_isready no contesta/.test(r.motivo), "asegurarBase: arrancado pero sin contestar → motivo (nunca ok)");
+      // 2 dic · En un worktree (un ARCHIVO .git) sin PRUEBAS_DB_CONT, ioBase se niega: tlprueba-db-1 es la base de otro. En la copia principal, la de siempre.
+      const wt = mkdtempSync(join(tmpdir(), "subir-wt-")), cp = mkdtempSync(join(tmpdir(), "subir-cp-"));
+      writeFileSync(join(wt, ".git"), "gitdir: /x\n"); mkdirSync(join(cp, ".git"));
+      const ib = (env, raiz) => { try { return ioBase(env, raiz).dbCont; } catch (e) { return `ERROR ${e.message}`; } };
+      ok(/^ERROR .*worktree y falta PRUEBAS_DB_CONT/.test(ib({}, wt)) && /^ERROR /.test(ib({ ALREVES_SOLO_TEXTOS: "1" }, wt)) && ib({ PRUEBAS_DB_CONT: "mia-db" }, wt) === "mia-db" && ib({}, cp) === "tlprueba-db-1",
+        "ioBase: en un worktree sin PRUEBAS_DB_CONT se niega (también con ALREVES_SOLO_TEXTOS); con ella, esa; en la copia principal, tlprueba-db-1");
+      rmSync(wt, { recursive: true, force: true }); rmSync(cp, { recursive: true, force: true });
       let q = await PA({ base: async () => ({ ok: false, motivo: "Docker no está corriendo y no pude arrancarlo (x)" }) });
       ok(falto(q, /^FALTA: la base local de pruebas no contesta: Docker no está corriendo/) && !q.reg.correr.length && !q.reg.migr.length, "pruebasAqui: la base local no contesta → FALTA «la base local de pruebas no contesta: …» y no corre ninguna prueba");
       q = await PA({ base: async () => ({ ok: true, hizo: ["arranqué dockerd", "docker start tlprueba-db-1"] }) });

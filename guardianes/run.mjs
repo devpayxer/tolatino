@@ -146,26 +146,114 @@ function deducirParametros(q, tipos) {
   }
   return out;
 }
-/* 9d · Tablas y columnas de las migraciones (create table, cada «add column» de un alter, nombres entre comillas y «rename to»), para el mapa de
-   datos. Devuelve { cols: Map(tabla → Set(columna)), renombre: Map(viejo → nuevo) }. */
+/* 9d · Tablas y columnas de las migraciones, para el mapa de datos y el archivo (mapaDeDatos, archivoPorColumna). Devuelve { cols: Map(tabla →
+   Set(columna)), renombre: Map(viejo → nuevo), refsUsers: [archivo, tabla, columna][], ejecuta: [archivo, línea, texto][], sinCerrar:
+   [archivo, qué][] } (lo lee sqlParaLeer: comentarios solo fuera de comillas; un archivo con algo sin cerrar hace fallar a los dos guardianes).
+   refsUsers va con el nombre FINAL de cada tabla (un «rename to» mueve sus columnas y sus llaves a users; el nombre viejo deja de existir).
+   2 dic (revisión de 2ff71eb) · Lee las formas que antes no veía: «create table» en una línea, con «public.» o entre comillas; «alter table x add
+   detalle» sin «column»; un comentario /* … *\/ delante; la orden dentro de un «do $$ … $$»; «drop column» (la quita) y «rename column» (quita la
+   vieja, pone la nueva), en el orden en que van; «references public.users» y «foreign key (…) references users» aparte. Lo que está dentro de un
+   texto entre comillas (un «execute format('alter table …')») no se lee como orden: va en «ejecuta» (lo revisa archivoPorColumna). `dir`: para los
+   casos del guardián. */
+/* 2 dic (revisión de 53f0702) · Lo que el lector de las migraciones lee de un archivo: los comentarios (-- y /* … *\/) quitados SOLO fuera de
+   comillas; el interior de cada texto ('…' con '' dentro, E'…' con \' dentro, y $tag$…$tag$ que no es código) en blanco; los cuerpos de código
+   ($$ tras «do» o «as»: un «do $$ … $$» o una función) se leen como SQL, con sus propios textos y comentarios. Así un «comment on … is 'a -- b'», un
+   apóstrofo dentro de $m$…$m$ o un E'it\'s' ya no dejan el resto del archivo «dentro de un texto». Si el archivo termina con un texto, un $tag$ o un
+   comentario sin cerrar, `abierto` lo dice y el guardián falla (falla cerrada: no se adivina qué quedó dentro). */
+function sqlParaLeer(crudo) {
+  const n = crudo.length, out = [], pila = [];
+  let i = 0, abierto = null;
+  const blanco = (s) => s.replace(/[^\n]/g, " ");
+  while (i < n) {
+    const ch = crudo[i], dos = crudo.slice(i, i + 2);
+    if (dos === "--") { const j = crudo.indexOf("\n", i); const k = j < 0 ? n : j; out.push(blanco(crudo.slice(i, k))); i = k; continue; }
+    if (dos === "/*") {
+      let d = 0, j = i;
+      for (; j < n; j++) { if (crudo.startsWith("/*", j)) { d++; j++; } else if (crudo.startsWith("*/", j)) { d--; j++; if (d === 0) { j++; break; } } }
+      if (d > 0) { abierto = abierto ?? "un comentario /* sin cerrar"; j = n; }
+      out.push(blanco(crudo.slice(i, j))); i = j; continue;
+    }
+    if (ch === '"') { const j = crudo.indexOf('"', i + 1); if (j < 0) { abierto = abierto ?? "un nombre entre comillas dobles sin cerrar"; out.push(blanco(crudo.slice(i))); break; } out.push(crudo.slice(i, j + 1)); i = j + 1; continue; }
+    if (ch === "'" || ((ch === "e" || ch === "E") && crudo[i + 1] === "'" && !/\w/.test(crudo[i - 1] ?? ""))) {
+      const esc = ch !== "'", ini = esc ? i + 1 : i;
+      let j = ini + 1, cerrado = false;
+      while (j < n) {
+        if (esc && crudo[j] === "\\") { j += 2; continue; }
+        if (crudo[j] === "'") { if (crudo[j + 1] === "'") { j += 2; continue; } cerrado = true; break; }
+        j++;
+      }
+      if (!cerrado) { abierto = abierto ?? `un texto sin cerrar (${crudo.slice(i, i + 30).replace(/\s+/g, " ")}…)`; out.push(blanco(crudo.slice(i))); break; }
+      out.push((esc ? " " : "") + "'" + blanco(crudo.slice(ini + 1, j)) + "'"); i = j + 1; continue;
+    }
+    const dm = ch === "$" && !/\w/.test(crudo[i - 1] ?? "") ? /^\$([A-Za-z_][A-Za-z0-9_]*)?\$/.exec(crudo.slice(i, i + 64)) : null;
+    if (dm) {
+      const tag = dm[0];
+      if (pila.at(-1) === tag) { pila.pop(); out.push(blanco(tag)); i += tag.length; continue; }
+      const antes = out.slice(-80).join("").slice(-60).toLowerCase();
+      if (/\b(do|as)\s*$|\bdo\s+language\s+\w+\s*$/.test(antes)) { pila.push(tag); out.push(blanco(tag)); i += tag.length; continue; }
+      const j = crudo.indexOf(tag, i + tag.length);
+      if (j < 0) { abierto = abierto ?? `un texto ${tag} sin cerrar`; out.push(blanco(crudo.slice(i))); break; }
+      out.push(" '" + blanco(tag).slice(2) + blanco(crudo.slice(i + tag.length, j)) + "'" + blanco(tag).slice(1)); i = j + tag.length; continue;
+    }
+    out.push(ch); i++;
+  }
+  if (!abierto && pila.length) abierto = `un cuerpo ${pila.at(-1)} sin cerrar`;
+  return { t: out.join(""), abierto };
+}
 let _cols = null;
-function columnasMigraciones() {
-  if (_cols) return _cols;
-  const cols = new Map(), renombre = new Map(), refsUsers = [], pon = (t, c) => (cols.get(t) ?? cols.set(t, new Set()).get(t)).add(c);
-  for (const x of readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).sort()) {
-    const t = readFileSync(`packages/db/migrations/${x}`, "utf8").replace(/--.*$/gm, "");
-    for (const m of t.matchAll(/create (?:unlogged )?table (?:if not exists )?(\w+)\s*\(([\s\S]*?)\n\)/gi))
-      for (const d of defsTabla(m[2])) { const c = /^"?(\w+)"?\s+[a-z]/i.exec(d); if (c && !/^(primary|unique|check|foreign|constraint|exclude|like)$/i.test(c[1])) { pon(m[1], c[1]); if (/\breferences users\b/i.test(d)) refsUsers.push([x, m[1], c[1]]); } }
-    for (const st of t.split(";")) {
-      const a = /^\s*alter table (?:if exists )?(?:only )?(\w+)\b/i.exec(st);
-      if (!a) continue;
-      for (const m of st.matchAll(/add column (?:if not exists )?"?(\w+)"?([^,]*)/gi)) { pon(a[1], m[1]); if (/\breferences users\b/i.test(m[2])) refsUsers.push([x, a[1], m[1]]); }
-      for (const m of st.matchAll(/rename column "?(\w+)"? to "?(\w+)"?/gi)) pon(a[1], m[2]);
-      const r = /rename to (\w+)/i.exec(st); if (r) renombre.set(a[1], r[1]);
+const NOM_SQL = "(?:public\\.)?\"?([a-z_][a-z0-9_]*)\"?";
+const NO_ES_COLUMNA = /^(primary|unique|check|foreign|constraint|exclude|like)$/i;
+const A_USERS = /\breferences\s+(?:public\.)?"?users"?\b/i;
+/* Una persona sin llave foránea: user_id o <algo>_user_id de tipo uuid (lo que apunta a users aunque nadie escribió «references»). */
+const SIN_LLAVE = (c, def) => /^(user_id|\w+_user_id)$/.test(c) && /^(?:"?\w+"?\s+)?uuid\b/i.test(def.trim()) && !/\breferences\b/i.test(def);
+function columnasMigraciones(dir = "packages/db/migrations") {
+  if (_cols && dir === "packages/db/migrations") return _cols;
+  const cols = new Map(), renombre = new Map(), ejecuta = [], sinCerrar = [];
+  let refsUsers = [];
+  const de = (t) => cols.get(t) ?? cols.set(t, new Set()).get(t), pon = (t, c) => de(t).add(c);
+  const quitar = (t, c) => { cols.get(t)?.delete(c); refsUsers = refsUsers.filter(([, tb, co]) => !(tb === t && co === c)); };
+  const enTexto = (s, i) => (s.slice(0, i).match(/'/g) ?? []).length % 2 === 1;
+  const cierre = (s, i) => { let d = 0, q = false; for (let j = i; j < s.length; j++) { const ch = s[j]; if (ch === "'") q = !q; else if (!q && ch === "(") d++; else if (!q && ch === ")" && --d === 0) return j; } return -1; };
+  const partes = (s) => { const r = []; let d = 0, q = false, a = ""; for (const ch of s) { if (ch === "'") q = !q; if (!q && ch === "(") d++; if (!q && ch === ")") d--; if (!q && ch === "," && d === 0) { r.push(a.trim()); a = ""; } else a += ch; } if (a.trim()) r.push(a.trim()); return r; };
+  const RE_CREATE = new RegExp(`create (?:unlogged )?table (?:if not exists )?${NOM_SQL}\\s*\\(`, "gi");
+  const RE_ALTER = new RegExp(`alter table (?:if exists )?(?:only )?${NOM_SQL}\\s+`, "gi");
+  const RE_FK = /^(?:constraint "?\w+"? )?foreign key\s*\(([^)]*)\)\s*references\s+(?:public\.)?"?users"?\b/i;
+  for (const x of readdirSync(dir).filter((y) => y.endsWith(".sql")).sort()) {
+    const crudo = readFileSync(`${dir}/${x}`, "utf8");
+    for (const m of crudo.matchAll(/\bexecute\b(?!\s+(?:function|procedure)\b)[^;]*/gi)) ejecuta.push([x, crudo.slice(0, m.index).split("\n").length, m[0], crudo.split("\n").slice(Math.max(0, crudo.slice(0, m.index).split("\n").length - 3), crudo.slice(0, m.index).split("\n").length).join("\n")]);
+    const leido = sqlParaLeer(crudo), t = leido.t.toLowerCase();
+    if (leido.abierto) sinCerrar.push([x, leido.abierto]);
+    // Cada orden por separado (los «;» fuera de comillas), en orden: lo de dentro de un «do $$ begin … end $$» también.
+    const ordenes = []; { let q = false, a = ""; for (const ch of t) { if (ch === "'") q = !q; if (!q && ch === ";") { ordenes.push(a); a = ""; } else a += ch; } ordenes.push(a); }
+    for (const st of ordenes) {
+      for (const m of st.matchAll(RE_CREATE)) {
+        if (enTexto(st, m.index)) continue;
+        const a = m.index + m[0].length - 1, b = cierre(st, a); if (b < 0) continue;
+        for (const d of partes(st.slice(a + 1, b))) {
+          const fk = RE_FK.exec(d);
+          if (fk) { for (const c of fk[1].split(",")) refsUsers.push([x, m[1], c.trim().replace(/"/g, "")]); continue; }
+          const c = /^"?(\w+)"?\s+[a-z]/i.exec(d);
+          if (c && !NO_ES_COLUMNA.test(c[1])) { pon(m[1], c[1]); if (A_USERS.test(d) || SIN_LLAVE(c[1], d)) refsUsers.push([x, m[1], c[1]]); }
+        }
+      }
+      const alts = [...st.matchAll(RE_ALTER)].filter((m) => !enTexto(st, m.index));
+      alts.forEach((m, i) => {
+        let tb = m[1];
+        const resto = st.slice(m.index + m[0].length, i + 1 < alts.length ? alts[i + 1].index : undefined).replace(/\s+/g, " ").trim();
+        for (const acc of partes(resto)) {
+          let k;
+          if ((k = /^rename to "?(\w+)"?/.exec(acc))) { renombre.set(tb, k[1]); for (const c of cols.get(tb) ?? []) pon(k[1], c); cols.delete(tb); refsUsers = refsUsers.map(([f, t0, c]) => [f, t0 === tb ? k[1] : t0, c]); tb = k[1]; continue; }
+          if ((k = /^add (?:constraint "?\w+"? )?foreign key ?\(([^)]*)\) ?references (?:public\.)?"?users"?\b/.exec(acc))) { for (const c of k[1].split(",")) refsUsers.push([x, tb, c.trim().replace(/"/g, "")]); continue; }
+          if ((k = /^add (?:column )?(?:if not exists )?"?(\w+)"? (.*)$/.exec(acc)) && !NO_ES_COLUMNA.test(k[1])) { pon(tb, k[1]); if (A_USERS.test(k[2]) || SIN_LLAVE(k[1], k[2])) refsUsers.push([x, tb, k[1]]); continue; }
+          if ((k = /^drop (?:column )?(?:if exists )?"?(\w+)"?/.exec(acc)) && !/^(constraint|default|not|expression|identity)$/.test(k[1])) { quitar(tb, k[1]); continue; }
+          if ((k = /^rename (?:column )?"?(\w+)"? to "?(\w+)"?/.exec(acc)) && !/^(constraint|to)$/.test(k[1])) { const ref = refsUsers.some(([, t0, c0]) => t0 === tb && c0 === k[1]); quitar(tb, k[1]); pon(tb, k[2]); if (ref) refsUsers.push([x, tb, k[2]]); }
+        }
+      });
     }
   }
-  for (const [v, n] of renombre) for (const c of cols.get(v) ?? []) pon(n, c);
-  return (_cols = { cols, renombre, refsUsers });
+  const r = { cols, renombre, refsUsers, ejecuta, sinCerrar };
+  if (dir === "packages/db/migrations") _cols = r;
+  return r;
 }
 /* Las definiciones de una tabla separadas por las comas de primer nivel (varias columnas en una línea; un check con comas dentro). */
 function defsTabla(cuerpo) {
@@ -7837,9 +7925,10 @@ const guardianes = {
     const mapa = leerMapa(), tablas = mapa.tablas ?? {}, sinP = mapa.sinPersona ?? {};
     for (const x of problemasMapa(mapa)) falla(G, MJ, 0, x);
     if (!existsSync(SEMILLA_MAPA) || readFileSync(SEMILLA_MAPA, "utf8") !== semillaMapa(mapa)) falla(G, SEMILLA_MAPA, 0, "no es la que sale del mapa (corre node scripts/datos/mapa.mjs)");
-    const enMapa = new Set(filasMapa(mapa).map((f) => `${f.tabla}.${f.columna}`)), { cols: tipos, renombre } = columnasMigraciones();
+    const enMapa = new Set(filasMapa(mapa).map((f) => `${f.tabla}.${f.columna}`)), { cols: tipos } = columnasMigraciones();
+    for (const [f, que] of columnasMigraciones().sinCerrar) falla(G, `packages/db/migrations/${f}`, 0, `mapa: la migración termina con ${que}; lo que sigue no se puede leer`);
     for (const [x, tb0, co] of columnasMigraciones().refsUsers) {
-      const c = `${renombre.get(tb0) ?? tb0}.${co}`;
+      const c = `${tb0}.${co}`; // 2 dic · refsUsers ya va con el nombre de la tabla al final (columnasMigraciones sigue cada «rename to»)
       if (!enMapa.has(c)) falla(G, `packages/db/migrations/${x}`, 0, `${c} apunta a una persona y no está en el mapa de datos (${MJ}): qué se exporta, qué se borra y por qué se guarda`);
     }
     for (const c of inv.categorias.flatMap((k) => k.tablas)) { const tb = c.split(".")[0]; if (!tablas[tb] && !sinP[tb]) falla(G, MJ, 0, `${tb} está en el inventario (${c}) y no en el mapa de datos`); }
@@ -10444,7 +10533,7 @@ const guardianes = {
     if (!/f\.rol !== "persona"/.test(dc)) falla(G, X, 0, "solo las reglas de la persona exportan (nunca las del equipo)");
     if (!/NUNCA_SE_EXPORTA\.test\(k\)/.test(cuerpoFn(x, "limpiar")) || !/Buffer\.isBuffer\(v\)/.test(cuerpoFn(x, "limpiar"))) falla(G, X, 0, "nunca salen huellas, cifrados, tokens ni binarios");
     const nunca = /export const NUNCA_SE_EXPORTA = (\/.*\/);/.exec(sinComent(MP))?.[1] ?? "";
-    for (const k of ["token_hash", "phone_enc", "code_hash", "public_key", "geom", "credential_id"]) if (!nunca || !new RegExp(nunca.slice(1, -1)).test(k)) falla(G, MP, 0, `NUNCA_SE_EXPORTA deja salir «${k}»`);
+    for (const k of ["token_hash", "phone_enc", "code_hash", "public_key", "geom", "credential_id", "card_fingerprint"]) if (!nunca || !new RegExp(nunca.slice(1, -1)).test(k)) falla(G, MP, 0, `NUNCA_SE_EXPORTA deja salir «${k}»`);
     const qs = dn.match(/`[^`]*`/g) ?? [];
     if (qs.length < 5) falla(G, X, 0, "no encuentro las consultas del archivo del negocio");
     for (const q of qs) {
@@ -10538,6 +10627,141 @@ const guardianes = {
     if (!/3c · pausas\.cot, pausas\.staff, equipo\[\]\.hidden y ver\.selloNote/.test(e) || !/«internas» · \$\{k\} no sale/.test(e)) falla(G, E, 0, "nota9u2 mira que pausas.cot, pausas.staff, equipo[].hidden y ver.selloNote viajen solo a lo que los pinta, y que las «internas» no salgan del archivo");
     if (!/cat\.every\(\(x\) => !\('hidden_by' in x\)\)/.test(e) || !/NO viaja a \$\{u\} \(no lo pinta\)/.test(e)) falla(G, E, 0, "nota9u2 mira el catálogo sin hidden_by y que el motivo de To’Latino no viaje a las pantallas que no lo pintan");
     if (!/information_schema\.columns/.test(e) || !/ES_NOTA\.test\(/.test(e) || !/ok\(sinClasificar\.length === 0, `ninguna nota sin clasificar/.test(e) || !/ok\(fantasmas\.length === 0/.test(e) || !/mapa-de-datos\.json/.test(e)) falla(G, E, 0, "la prueba recorre information_schema.columns de cada tabla exportada con ES_NOTA y falla si una nota queda sin clasificar");
+  },
+
+  /* 2 dic (LAUNCH 9u, «Notas con otro nombre») · archivoPorColumna: lo que sale en un archivo («Descargar mis datos», el del equipo en Usuarios
+     360°, su vista previa, lo de cada cuenta fusionada y el catálogo del archivo del negocio) se decide por TABLA Y COLUMNA, nunca por cómo se llama
+     la columna. Antes la puerta era el nombre (ES_NOTA: reason, note…): una nota del equipo guardada como «detail», «comment» o en un jsonb salía.
+     - UNA fuente: «archivo» de packages/db/mapa-de-datos.json, tabla → { sale: [...], no: { columna: clave de «$no» } }. Toda columna de toda tabla
+       que sale en un archivo (las del mapa con «exporta» y items), según las migraciones, está una vez (en «sale» o en «no»), y nada más: una
+       columna nueva sin clasificar pone esto en rojo el mismo día que se escribe su migración (y, si llegara a la base igual, no sale).
+     - Coherente con lo demás: «notas» con sale false → «no» (nota); las que salen o salen por fila → «sale»; «internas» → «no» (interna); lo que
+       NUNCA_SE_EXPORTA toma → «no» (nunca) y «nunca» solo eso; «otra» solo una columna que apunta a una persona y no es la del archivo; la columna
+       de la persona sale; una columna con nombre de nota en «sale» está en «notas».
+     - El código: mapa.ts lee ARCHIVO de MAPA.archivo y columnaSale es solo «está en sale»; limpiar() deja pasar una columna de una tabla SOLO si
+       columnaSale (antes de todo lo demás); cada «select *» del archivo lleva su tabla.
+     Lo que no se sabe sin la base (cada columna de information_schema clasificada; una columna nueva con un nombre cualquiera y un texto del
+     equipo no sale del ZIP) lo comprueba pruebas/e2e/nota9u2.cjs. Al revés: alreves9u2. */
+  archivoPorColumna() {
+    const G = "archivoPorColumna", MJ = "packages/db/mapa-de-datos.json", MP = "apps/web/lib/datos/mapa.ts", X = "apps/web/lib/datos/exportar.ts", E = "pruebas/e2e/nota9u2.cjs";
+    for (const f of [MJ, MP, X]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    let M;
+    try { M = JSON.parse(readFileSync(MJ, "utf8")); } catch { return falla(G, MJ, 0, "el mapa de datos no se lee"); }
+    const A = M.archivo ?? {}, NO = A.$no ?? {}, notas = M.notas ?? {}, internas = M.internas ?? {};
+    const mp = sinComent(MP), lit = (n) => { const l = new RegExp(`export const ${n} = (\\/.*\\/);`).exec(mp)?.[1]; return l ? new RegExp(l.slice(1, -1)) : null; };
+    const ES_NOTA = lit("ES_NOTA"), NUNCA = lit("NUNCA_SE_EXPORTA");
+    if (!ES_NOTA || !NUNCA) return falla(G, MP, 0, "no encuentro ES_NOTA ni NUNCA_SE_EXPORTA");
+    if (!A.$fuente || !["otra", "nunca", "nota", "interna", "equipo"].every((k) => typeof NO[k] === "string" && NO[k].length > 10)) falla(G, MJ, 0, "«archivo» necesita su $fuente y el porqué de cada clave de «$no» (otra, nunca, nota, interna, equipo)");
+    // Las tablas que salen en un archivo: las del mapa con «exporta» (de la persona) y items (el catálogo del negocio, «select i.*»).
+    const exporta = new Map();
+    for (const [t, def] of Object.entries(M.tablas ?? {})) for (const r of def.reglas ?? []) if (r.exporta && !r.telefono) (exporta.get(t) ?? exporta.set(t, new Set()).get(t)).add(r.col);
+    if (!exporta.has("items")) exporta.set("items", new Set());
+    if (exporta.size < 60) falla(G, MJ, 0, `solo ${exporta.size} tablas salen en un archivo: el mapa ya no se lee bien`);
+    const { cols: COLS, refsUsers, ejecuta, sinCerrar } = columnasMigraciones();
+    // Falla cerrada (2 dic): un archivo que termina dentro de un texto, un $tag$ o un comentario esconde lo que sigue; no se adivina qué quedó dentro.
+    for (const [f, que] of sinCerrar) falla(G, `packages/db/migrations/${f}`, 0, `archivo: la migración termina con ${que}; lo que sigue no se puede leer (arréglala o cierra lo abierto)`);
+    const aPersona = new Set(refsUsers.map(([, t, c]) => `${t}.${c}`));
+    for (const [t, def] of Object.entries(M.tablas ?? {})) for (const r of def.reglas ?? []) if (!r.telefono) aPersona.add(`${t}.${r.col}`);
+    const tablas = Object.keys(A).filter((k) => !k.startsWith("$"));
+    for (const t of tablas) if (!exporta.has(t)) falla(G, MJ, 0, `archivo: ${t} no sale en ningún archivo (sobra o le falta su «exporta» en el mapa)`);
+    let n = 0;
+    for (const [t, propias] of exporta) {
+      const def = A[t], cols = COLS.get(t);
+      if (!cols) { falla(G, MJ, 0, `archivo: ${t} no existe en las migraciones`); continue; }
+      if (!def || !Array.isArray(def.sale) || typeof def.no !== "object" || Array.isArray(def.no)) { falla(G, MJ, 0, `archivo: falta ${t} (sale en un archivo y ninguna de sus columnas está clasificada: ${[...cols].join(", ")})`); continue; }
+      const sale = new Set(def.sale), no = def.no;
+      if (sale.size !== def.sale.length) falla(G, MJ, 0, `archivo: ${t}: una columna dos veces en «sale»`);
+      for (const c of cols) {
+        n++;
+        const k = `${t}.${c}`;
+        if (!sale.has(c) && !(c in no)) falla(G, MJ, 0, `archivo: ${k} no está clasificada (sale o no, y por qué): una columna nueva de una tabla que sale en «Descargar mis datos»`);
+        if (sale.has(c) && c in no) falla(G, MJ, 0, `archivo: ${k} está en «sale» y en «no»`);
+      }
+      for (const c of [...sale, ...Object.keys(no)]) if (!cols.has(c)) falla(G, MJ, 0, `archivo: ${t}.${c} no existe en las migraciones`);
+      for (const [c, v] of Object.entries(no)) if (!(v in NO) || v.startsWith("$")) falla(G, MJ, 0, `archivo: ${t}.${c}: «${v}» no es una clave de «$no»`);
+      for (const c of cols) {
+        const k = `${t}.${c}`, nota = notas[k], v = no[c];
+        if (nota && nota.sale === false && v !== "nota") falla(G, MJ, 0, `archivo: ${k} es una nota interna («notas»: sale false): va en «no» como nota`);
+        if (nota && nota.sale !== false && !sale.has(c)) falla(G, MJ, 0, `archivo: ${k} sale según «notas» (${JSON.stringify(nota.sale)}): va en «sale»`);
+        if (!nota && v === "nota") falla(G, MJ, 0, `archivo: ${k} dice «nota» y no está en «notas» (con su «ve»)`);
+        if (sale.has(c) && ES_NOTA.test(c) && !nota) falla(G, MJ, 0, `archivo: ${k} tiene nombre de nota y sale sin estar en «notas» (dónde la ve la persona)`);
+        if (k in internas && v !== "interna") falla(G, MJ, 0, `archivo: ${k} está en «internas»: va en «no» como interna`);
+        if (v === "interna" && !(k in internas)) falla(G, MJ, 0, `archivo: ${k} dice «interna» y no está en «internas» (con su porqué)`);
+        if (NUNCA.test(c) && v !== "nunca") falla(G, MJ, 0, `archivo: ${k} es de lo que nunca sale (NUNCA_SE_EXPORTA): va en «no» como nunca`);
+        if (v === "nunca" && !NUNCA.test(c)) falla(G, MJ, 0, `archivo: ${k} dice «nunca» y NUNCA_SE_EXPORTA no la toma`);
+        if (v === "otra" && (!aPersona.has(k) || propias.has(c))) falla(G, MJ, 0, `archivo: ${k} dice «otra» y no apunta a otra persona (ni llave a users ni columna del mapa, o es la de la persona del archivo)`);
+        if (propias.has(c) && !sale.has(c)) falla(G, MJ, 0, `archivo: ${k} es la columna de la persona de su archivo: sale`);
+      }
+    }
+    if (n < 900) falla(G, MJ, 0, `solo ${n} columnas de las tablas que salen: las migraciones ya no se leen bien`);
+    // 2 dic · Lo que las migraciones no dejan leer: un «execute» que cambia columnas (add, drop o rename, no una restricción) de una tabla que sale.
+    // El lector no sabe qué columna queda: o se escribe la orden suelta, o se anota «archivoPorColumna: no cambia columnas» (con el porqué) en esa
+    // línea o en las dos de arriba.
+    for (const [f, linea, txt, cerca] of ejecuta) {
+      const s = txt.toLowerCase();
+      if (!/\balter\s+table\b/.test(s) || !/\b(add|drop|rename)\b(?!\s+(constraint|default|not\b|index|trigger)\b)/.test(s)) continue;
+      const tabla = [...exporta.keys()].find((tb) => new RegExp(`\\b${tb}\\b`).test(s));
+      if (tabla && !/archivoPorColumna: no cambia columnas/.test(cerca)) falla(G, `packages/db/migrations/${f}`, linea, `un «execute» cambia columnas de ${tabla} (sale en un archivo) y el lector de las migraciones no lo ve: escribe la orden suelta, o anota «archivoPorColumna: no cambia columnas» con su porqué`);
+    }
+    // El código: una sola puerta, la lista.
+    if (!/import MAPA from "\.\.\/\.\.\/\.\.\/\.\.\/packages\/db\/mapa-de-datos\.json"/.test(mp) || !/export const ARCHIVO\b[\s\S]{0,200}?ARCHIVO_MAPA\)/.test(mp) || !/const ARCHIVO_MAPA = [^\n]*\)\.archivo;/.test(mp)
+      || !/export const columnaSale = \(tabla: string, col: string\): boolean => ARCHIVO\.get\(tabla\)\?\.has\(col\) === true;/.test(mp)) falla(G, MP, 0, "ARCHIVO sale de «archivo» del mapa de datos y columnaSale es solo «está en sale» de su tabla");
+    const lim = cuerpoFn(sinComent(X), "limpiar"), i1 = lim.indexOf("if (tabla && !columnaSale(tabla, k)) continue;"), i2 = lim.indexOf("o[k] =");
+    if (i1 < 0 || i2 < 0 || i1 > i2) falla(G, X, 0, "limpiar: una columna de una tabla sale SOLO si columnaSale (antes de escribirla en la fila)");
+    // 2 dic · «Todas las columnas» en cualquier lugar de la lista (select *, o.*, «select o.number, o.*»): cada consulta que lo hace lleva su tabla, y
+    // el código se niega a armar una que no (conSuTabla, en porPartes y en vistaPrevia).
+    const x = sinComent(X), TODAS = /(?:\bselect|\bdistinct|,)\s*(?:\w+\.)?\*\s*(?:,|\bfrom\b|$)/i;
+    if (!x.includes("export const TODAS_LAS_COLUMNAS = /(?:\\bselect|\\bdistinct|,)\\s*(?:\\w+\\.)?\\*\\s*(?:,|\\bfrom\\b|$)/i;") || !/if \(!q\.tabla && TODAS_LAS_COLUMNAS\.test\(q\.sql\)\) throw/.test(x)
+      || !/^\s+conSuTabla\(q\);$/m.test(cuerpoFn(x, "vistaPrevia")) || !/conSuTabla\(q\);/.test(x.slice(x.indexOf("async function* porPartes"), x.indexOf("async function* porPartes") + 200)))
+      falla(G, X, 0, "conSuTabla: el archivo y la vista previa se niegan a armar una consulta con «todas las columnas» sin su tabla");
+    const consultas = [...cuerpoFn(x, "datosDeCuenta").split("out.push({").slice(1).map((q) => [q.slice(0, q.indexOf("});")), /\btabla: /]),
+      ...cuerpoFn(x, "datosDeNegocio").split("\n    L(").slice(1).map((q) => [q.trim().replace(/\s*\];?\s*\}?\s*$/, "").replace(/\),?$/, ""), /`\s*,\s*"\w+"(\s*,\s*\[[^\]]*\])?$/])];
+    if (consultas.length < 8) falla(G, X, 0, `encontré ${consultas.length} consultas del archivo: el patrón ya no las ve`);
+    for (const [q, conTabla] of consultas) {
+      // 2 dic (revisión de ce797cf) · Lo interpolado se quita sin dejar nada: con « x » en su lugar, «p.*${banderasDeNotas(…)} from» no contaba.
+      const sqls = (q.match(/`[^`]*`/g) ?? []).map((s) => s.replace(/\$\{[^}]*\}/g, ""));
+      if (sqls.some((s) => TODAS.test(s)) && !conTabla.test(q)) falla(G, X, 0, `una consulta del archivo trae todas las columnas sin su tabla («${q.trim().slice(0, 50)}…»): pasa por limpiar sin la lista de lo que sale`);
+    }
+    if (!existsSync(E)) return falla(G, E, 0, "falta la prueba contra la base");
+    const e = readFileSync(E, "utf8");
+    if (!/MAPA\.archivo/.test(e) || !/ok\(sinArchivo\.length === 0/.test(e) || !/ok\(fantasmasArchivo\.length === 0/.test(e) || !/add column if not exists \$\{COLN\}/.test(e) || !/columna nueva sin clasificar no sale/.test(e))
+      falla(G, E, 0, "nota9u2: cada columna de information_schema de las tablas que salen está en «archivo» (y ninguna de más), y una columna nueva con otro nombre y una nota del equipo no sale del ZIP");
+  },
+
+  /* 2 dic · baseExplicitaEnWorktree: una prueba corrida desde un worktree (la copia de trabajo de un encargo, con su base) sin PRUEBAS_DB_CONT tocaba
+     tlprueba-db-1, la base de otro; las pruebas al revés que rompen la base a propósito (alreves9u2: quita un check, agrega una columna) la rompían
+     para quien la usaba. Pasó dos veces el 2 dic. ENT.DB (pruebas/lib/entorno.cjs) sale de pruebas/lib/base-explicita.cjs: con PRUEBAS_DB_CONT, esa;
+     en un worktree sin ella, error (salvo la pasada de solo textos, que no toca la base); en la copia principal y el CI, la de siempre. Se comprueba
+     corriendo la función (en un contexto propio: el archivo de hoy, no uno en caché) y que ninguna prueba arme su propio «|| 'tlprueba-db-1'». Al
+     revés: alreves9u2. */
+  baseExplicitaEnWorktree() {
+    const G = "baseExplicitaEnWorktree", F = "pruebas/lib/base-explicita.cjs", E = "pruebas/lib/entorno.cjs";
+    for (const f of [F, E]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    const mod = { exports: {} };
+    try { new Function("require", "module", "exports", readFileSync(F, "utf8"))(createRequire(import.meta.url), mod, mod.exports); } catch (e) { return falla(G, F, 0, `no carga: ${e.message}`); }
+    const { contenedorDeLaBase: cb, POR_DEFECTO } = mod.exports, prueba = (env, wt) => { try { return cb(env, wt); } catch { return "ERROR"; } };
+    if (typeof cb !== "function" || POR_DEFECTO !== "tlprueba-db-1") return falla(G, F, 0, "contenedorDeLaBase y POR_DEFECTO");
+    if (prueba({}, true) !== "ERROR") falla(G, F, 0, "en un worktree sin PRUEBAS_DB_CONT la prueba se niega a tocar la base (si no, toca tlprueba-db-1, la de otro)");
+    if (prueba({ PRUEBAS_DB_CONT: "mia-db" }, true) !== "mia-db" || prueba({ PRUEBAS_DB_CONT: "mia-db" }, false) !== "mia-db") falla(G, F, 0, "con PRUEBAS_DB_CONT, esa base");
+    if (prueba({}, false) !== "tlprueba-db-1" || prueba({ ALREVES_SOLO_TEXTOS: "1" }, true) !== "tlprueba-db-1") falla(G, F, 0, "en la copia principal (y en la pasada de solo textos) la base de siempre");
+    // 2 dic (revisión de 53f0702) · Lo que toca la base fuera de una prueba (cerrarVentanas, subir.mjs, los .sh) no tiene la excepción de solo textos.
+    const pt = mod.exports.contenedorParaTocar, toca = (env, wt) => { try { return pt(env, wt); } catch { return "ERROR"; } };
+    if (typeof pt !== "function" || toca({ ALREVES_SOLO_TEXTOS: "1" }, true) !== "ERROR" || toca({}, true) !== "ERROR" || toca({ PRUEBAS_DB_CONT: "mia-db" }, true) !== "mia-db" || toca({}, false) !== "tlprueba-db-1")
+      falla(G, F, 0, "contenedorParaTocar: en un worktree sin PRUEBAS_DB_CONT se niega también con ALREVES_SOLO_TEXTOS (cerrarVentanas no borra nada en la base de otro)");
+    if (!/require\.main === module\) \{\n\s+try \{ process\.stdout\.write\(contenedorParaTocar\(process\.env, esWorktree\(path\.resolve\(__dirname, '\.\.', '\.\.'\)\)\) \+ '\\n'\); \}\n\s+catch \(e\) \{ process\.stderr\.write\(`✗ \$\{e\.message\}\\n`\); process\.exit\(2\); \}/.test(readFileSync(F, "utf8")))
+      falla(G, F, 0, "la línea de órdenes de base-explicita.cjs (la que leen los .sh) escribe el contenedor de contenedorParaTocar, o el motivo y sale con 2");
+    if (!/const DB = \(\(\) => \{ try \{ return BASE_EXPLICITA\.contenedorParaTocar\(process\.env, BASE_EXPLICITA\.esWorktree\(RAIZ\)\); \} catch \{ return null; \} \}\)\(\);/.test(readFileSync("pruebas/correr.mjs", "utf8"))) falla(G, "pruebas/correr.mjs", 0, "el corredor (cerrarVentanas) toma la base con contenedorParaTocar (con ALREVES_SOLO_TEXTOS en un worktree no borra nada)");
+    const SB = "scripts/ci/subir.mjs", sb = existsSync(SB) ? readFileSync(SB, "utf8") : "";
+    if (!sb.includes("const B = BASE_EXPLICITA, dbCont = B.contenedorParaTocar(env, B.esWorktree(raiz)), mediosCont") || !sb.includes("  if (!io) { try { io = ioBase(); } catch (e) { return no(String(e?.message ?? e)); } }\n"))
+      falla(G, SB, 0, "ioBase toma la base con contenedorParaTocar, y asegurarBase dice el motivo si se niega (en un worktree sin PRUEBAS_DB_CONT no levanta ni toca tlprueba-db-1)");
+    if (!/^\s+get DB\(\) \{ const B = require\('\.\/base-explicita\.cjs'\); return B\.contenedorDeLaBase\(process\.env, B\.esWorktree\(RAIZ\)\); \},$/m.test(readFileSync(E, "utf8"))) falla(G, E, 0, "ENT.DB sale de base-explicita.cjs (contenedorDeLaBase con esWorktree de la raíz)");
+    for (const f of archivos.filter((x) => /^(pruebas|scripts\/ci)\/.*\.(c?js|mjs|sh)$/.test(x) && x !== F)) {
+      // (Un caso de una prueba al revés —un renglón que empieza con «[»— lleva ese texto a propósito: es el defecto que siembra.)
+      readFileSync(f, "utf8").split("\n").forEach((l, i) => {
+        if (!/^\s*\[/.test(l) && /PRUEBAS_DB_CONT\s*(\|\||\?\?)\s*['"`]tlprueba-db-1|\$\{PRUEBAS_DB_CONT:?[-=]\s*["']?tlprueba-db-1/.test(l))
+          falla(G, f, i + 1, `arma su propia base por defecto (${f.endsWith(".sh") ? '${PRUEBAS_DB_CONT:-tlprueba-db-1}' : "PRUEBAS_DB_CONT || 'tlprueba-db-1'"}): ${f.endsWith(".sh") ? 'DB_CONT="$(node pruebas/lib/base-explicita.cjs)" || exit 2' : f.startsWith("pruebas/") ? "usa ENT.DB" : "usa contenedorParaTocar de pruebas/lib/base-explicita.cjs"}`);
+      });
+    }
   },
 
   /* 9u-2 · guardianNombreUnico: dos guardianes con el mismo nombre en este objeto no fallan: el segundo REEMPLAZA al primero en silencio (9u-2

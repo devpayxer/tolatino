@@ -50,7 +50,8 @@ module.exports = {
   B: PU.url,
   P: PU.p,
   PUERTO: PU.puerto,
-  DB: process.env.PRUEBAS_DB_CONT || 'tlprueba-db-1',
+  // 2 dic · En un worktree, sin PRUEBAS_DB_CONT, no hay base por defecto: se niega (pruebas/lib/base-explicita.cjs; guardián baseExplicitaEnWorktree).
+  get DB() { const B = require('./base-explicita.cjs'); return B.contenedorDeLaBase(process.env, B.esWorktree(RAIZ)); },
   get TOK() { return sec('BARRIDO_TOKEN'); },
   sec,
   rec: (x) => path.join(REC, x),
