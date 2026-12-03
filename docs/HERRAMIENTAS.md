@@ -149,3 +149,11 @@ SMS · WhatsApp API · envío de correo (SES) · Stripe · tiendas Apple ($99/a�
   `telNuevo(q1)`) es el único generador: saca los libres con una consulta, avisa al pasar del 90 % ocupado (una vez por proceso) y su error final dice la orden
   que recrea la base local: `docker rm -f <base> && docker volume rm <base>-data && <variables PRUEBAS_*> bash pruebas/servir/base.sh`. Los números de
   cuentas purgadas o fusionadas ya salen libres (su `users.phone` queda vacío). Guardián `telefonoPruebaAvisaLlena`; al revés: `alreves9btel`.
+
+## La sesión arranca lista (3 dic, decisión del fundador, punto 2)
+- `.claude/hooks/session-start.sh` corre al arrancar o reanudar cada sesión en la nube (`.claude/settings.json`, SessionStart; solo con
+  `CLAUDE_CODE_REMOTE=true`, en primer plano: la sesión empieza cuando termina, ~5 s si no hay nada que hacer). Levanta Docker si no corre y arranca los
+  contenedores de pruebas parados (`tlprueba-db-1`, `tlprueba-medios-1`) y espera a que la base conteste; instala las dependencias solo si cambió lo que
+  decide qué se instala (hash en `node_modules/.session-start.sha256` y en `pruebas/herramientas/node_modules/`); avisa con menos de 6 GB libres. Nunca
+  borra nada: las órdenes para liberar disco las da `scripts/ci/subir.mjs`. Así una roja local por equipo (base apagada tras un reinicio, como la del
+  guardián `bateriaCompaFija` del 3 dic) no se confunde con una del código. Guardián `sesionArrancaLista`; al revés: `alrevesArranque` (11 casos).

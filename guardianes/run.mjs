@@ -25270,6 +25270,36 @@ const guardianes = {
     if (vistos < 8) falla(G, "pruebas", 0, `esperaba ver al menos 8 date_trunc('month', …) en las pruebas; vi ${vistos}: ¿el guardián dejó de mirar?`);
   },
 
+
+  /* 3 dic · Decisión del fundador (punto 2 de «terminar más rápido»): la sesión en la nube arranca lista. Hoy salieron rojas falsas por el
+     equipo y no por el código (la base local apagada tras un reinicio: bateriaCompaFija con ECONNREFUSED 5432; el disco lleno). El arranque
+     (.claude/hooks/session-start.sh, registrado en SessionStart de .claude/settings.json) levanta dockerd, arranca tlprueba-db-1 y
+     tlprueba-medios-1 si están parados y espera a la base (pg_isready), instala dependencias solo si cambió lo que decide qué se instala
+     (pnpm install --frozen-lockfile con su huella sha256sum) y avisa del disco (df). Fuera de la nube no hace nada (CLAUDE_CODE_REMOTE) y
+     nunca borra nada solo (ni rm -rf, ni docker rm, ni git worktree remove). Al revés: alrevesArranque. */
+  sesionArrancaLista() {
+    const G = "sesionArrancaLista", S = ".claude/settings.json", H = ".claude/hooks/session-start.sh";
+    let cfg = null;
+    try { cfg = JSON.parse(readFileSync(S, "utf8")); } catch { return falla(G, S, 0, "no se lee como JSON"); }
+    const cmds = (cfg?.hooks?.SessionStart ?? []).flatMap((x) => x?.hooks ?? []).filter((h) => h?.type === "command").map((h) => String(h.command ?? ""));
+    if (!cmds.some((c) => c.includes(H))) falla(G, S, 0, `SessionStart no corre ${H}`);
+    if (!existsSync(H)) return falla(G, H, 0, "no existe");
+    if (!(statSync(H).mode & 0o111)) falla(G, H, 0, "no es ejecutable");
+    const t = readFileSync(H, "utf8"), sin = t.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");   // lo que corre, sin comentarios
+    const pide = [
+      [/^\[ "\$\{CLAUDE_CODE_REMOTE:-\}" = "true" \] \|\| exit 0$/m, "solo corre en la nube (CLAUDE_CODE_REMOTE)"],
+      [/if ! docker info[^\n]*; then\s*\n\s*\(nohup dockerd /, "levanta dockerd si no corre"],
+      [/for c in tlprueba-db-1 tlprueba-medios-1; do[\s\S]*?docker start "\$c"/, "arranca la base y los medios de pruebas si están parados"],
+      [/docker exec tlprueba-db-1 pg_isready -q[^\n]*&& break/, "espera a que la base conteste (pg_isready)"],
+      [/hashes=node_modules\/\.session-start\.sha256[\s\S]*?if ! sha256sum --check --status "\$hashes"[^\n]*; then[\s\S]*?pnpm install --frozen-lockfile/, "instala con pnpm install --frozen-lockfile solo si cambió su huella"],
+      [/manifiestos=\([^)]*pnpm-lock\.yaml[^)]*\)/, "la huella incluye pnpm-lock.yaml"],
+      [/libre=\$\(df -Pm \/ [^\n]*\)[\s\S]*?"\$libre" -lt \d+/, "avisa del disco libre (df)"],
+      [/exit 0\s*$/, "termina en exit 0 (un aviso nunca bloquea la sesión)"],
+    ];
+    for (const [re, que] of pide) if (!re.test(sin)) falla(G, H, 0, `falta: ${que}`);
+    for (const [re, que] of [[/\brm\s+-[a-z]*r/, "rm -r"], [/docker\s+(rm|volume\s+rm|system\s+prune)/, "borrar contenedores o volúmenes"], [/git\s+worktree\s+remove/, "quitar worktrees"], [/"async"\s*:\s*true/, "modo asíncrono (la sesión arrancaría antes que la base)"]])
+      if (re.test(sin)) falla(G, H, 0, `el arranque no hace ${que}: solo avisa`);
+  },
 };
 
 /* AO 5b · lib/noticias-comun.ts real (no importa nada), para correr las tablas de casos de los guardianes de las noticias. */
