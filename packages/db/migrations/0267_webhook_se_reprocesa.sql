@@ -13,7 +13,10 @@
 -- Revisión de Fable de e59d2ad (3 dic; esta migración todavía no salió de su rama):
 -- (4) tried_at: cuándo se intentó por última vez; el barrido espera más entre intentos (10 minutos, el doble cada vez, hasta 6 horas).
 -- (5) object_id y stripe_created (el `created` del evento): un evento que dice el estado de un objeto (la cuenta, la disputa, el payout) no se aplica si
---     ya se procesó otro del mismo objeto creado después (un reintento viejo, o Stripe que los entrega fuera de orden). Los de antes se llenan del payload.
+--     ya se APLICÓ otro del mismo objeto creado después (un reintento viejo, o Stripe que los entrega fuera de orden). Los de antes se llenan del payload.
+--     applied_at: cuándo su estado quedó escrito (en la misma transacción, con el objeto tomado); processed_at puede esperar al aviso que va después del
+--     commit (el de la disputa), y el orden se mira con applied_at para que el más nuevo, ya escrito y esperando su aviso, cuente. Los de antes ya
+--     procesados cuentan como aplicados.
 -- (6) parked_at · El corte: los eventos que ya estaban sin procesar ANTES de esta migración (de cuando el reintento respondía «repetido» sin aplicarlos)
 --     no entran de golpe en el barrido: quedan apartados, cada uno con su alerta webhook_stuck para revisarlo a mano (míralo en Stripe; si todavía
 --     importa, el equipo lo resuelve). Una entrega de Stripe de uno apartado sí se aplica, y su alerta se cierra sola. Solo la primera vez que corre.
@@ -27,6 +30,7 @@ alter table stripe_events add column if not exists attempts integer not null def
 alter table stripe_events add column if not exists tried_at timestamptz;
 alter table stripe_events add column if not exists object_id text;
 alter table stripe_events add column if not exists stripe_created bigint;
+alter table stripe_events add column if not exists applied_at timestamptz;
 do $$
 begin
   if not exists (select 1 from information_schema.columns where table_schema = current_schema() and table_name = 'stripe_events' and column_name = 'parked_at') then
@@ -37,7 +41,8 @@ end $$;
 -- stripe_events es chica en el sandbox y vacía en producción (no se ha abierto): se llena de una vez.
 update stripe_events set object_id = left(payload->'data'->'object'->>'id', 200), stripe_created = case when jsonb_typeof(payload->'created') = 'number' then (payload->>'created')::bigint end
  where object_id is null and payload->'data'->'object'->>'id' is not null;
-create index if not exists stripe_events_objeto_idx on stripe_events (object_id, stripe_created) where processed_at is not null and object_id is not null;
+update stripe_events set applied_at = processed_at where applied_at is null and processed_at is not null and object_id is not null;
+create index if not exists stripe_events_objeto_idx on stripe_events (object_id, stripe_created) where applied_at is not null and object_id is not null;
 create index if not exists stripe_events_pendientes_idx on stripe_events (received_at, id) where processed_at is null;
 
 -- money_alerts es diminuta (una fila por incidente del dinero): el check se valida al momento.

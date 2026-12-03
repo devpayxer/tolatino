@@ -25,9 +25,16 @@ async function abrirCaso(c: PoolClient, disputa: string, negocio: string | null,
                  on conflict (queue, subject_kind, subject_id) where status = 'open' do nothing`, [disputa, negocio, ciudad]);
 }
 
-/* Registra (o pone al día) una disputa. Idempotente por el id de Stripe. */
-export async function registrarDisputa(x: { stripeId: string; pi: string; amount: number; reason: string; dueBy: string | null; status?: string; simulated?: boolean }) {
-  const r = await tx(async (c) => {
+/* Registra (o pone al día) una disputa. Idempotente por el id de Stripe.
+   3 dic (tercera revisión de Fable, B1) · En dos partes: registrarDisputaEn (en la transacción de quien llama: el webhook la corre en la suya, con la disputa
+   tomada) y avisarDisputa (después del commit). registrarDisputa las une (el simulador). */
+type DatosDisputa = { stripeId: string; pi: string; amount: number; reason: string; dueBy: string | null; status?: string; simulated?: boolean };
+export async function registrarDisputa(x: DatosDisputa) {
+  const r = await tx((c) => registrarDisputaEn(c, x));
+  return { ...r, avisado: await avisarDisputa(r, x.amount) };
+}
+export async function registrarDisputaEn(c: PoolClient, x: DatosDisputa): Promise<{ id: string; nuevo: boolean; biz: string | null; op: string | null }> {
+  {
     const p = (await c.query<{ id: string; op: string; biz: string; city: string | null }>(
       `select id::text, operation_id::text as op, business_id as biz, city_id as city from payments where stripe_payment_intent = $1`, [x.pi])).rows[0];
     const st = ESTADO_STRIPE[x.status ?? "needs_response"] ?? "needs_response";
@@ -44,31 +51,41 @@ export async function registrarDisputa(x: { stripeId: string; pi: string; amount
         [d.id, p?.city ?? null, JSON.stringify({ monto: money(x.amount), motivo: (MOTIVO[x.reason] ?? MOTIVO.general!).es })]);
     }
     return { ...d, biz: p?.biz ?? null, op: p?.op ?? null };
-  });
-  // 3 dic (revisión de Fable de e59d2ad, M4) · El aviso al negocio sale después del commit: si se cortaba (o no quedaba), el reintento del webhook ya no
-  // la veía nueva y el negocio no se enteraba nunca. Ahora va con su llave (unaVez: una vez por disputa y dueño) cada vez que llega un evento de la
-  // disputa, y dice si quedó: el webhook falla si no y el reintento lo manda. avisado: undefined si no hay a quién avisar.
-  let avisado: boolean | undefined;
-  if (r.biz && r.op) {
-    const num = (await db().query<{ n: string }>(`select number as n from operations where id = $1::bigint`, [r.op])).rows[0]?.n ?? "";
-    avisado = await (await import("./avisos")).avisarNegocio(r.biz, "biz_dispute", { num, monto: money(x.amount) }, { href: `/panel/${r.biz}/cobros`, unaVez: `disputa-${r.id}` }).catch(() => false);
   }
-  return { ...r, avisado };
+}
+// 3 dic (revisión de Fable de e59d2ad, M4) · El aviso al negocio sale después del commit: si se cortaba (o no quedaba), el reintento del webhook ya no
+  // la veía nueva y el negocio no se enteraba nunca. Ahora va con su llave (unaVez: una vez por disputa y dueño) cada vez que llega un evento de la
+// disputa, y dice si quedó: el webhook falla si no y el reintento lo manda. undefined si no hay a quién avisar.
+export async function avisarDisputa(r: { id: string; biz: string | null; op: string | null }, monto: number): Promise<boolean | undefined> {
+  if (!r.biz || !r.op) return undefined;
+  const num = (await db().query<{ n: string }>(`select number as n from operations where id = $1::bigint`, [r.op])).rows[0]?.n ?? "";
+  return (await import("./avisos")).avisarNegocio(r.biz, "biz_dispute", { num, monto: money(monto) }, { href: `/panel/${r.biz}/cobros`, unaVez: `disputa-${r.id}` }).catch(() => false);
 }
 
 /* Resultado del banco (webhook charge.dispute.closed, o el simulador): ganada o perdida. Avisa al dueño.
    21 nov (9t2) · Si el banco la cierra (ganada, perdida o devuelta), su caso en Colas «Disputas con el banco» se cierra en la MISMA transacción (una vez:
    solo el abierto) con su auditoría de solo inserción, quién: «sistema». Antes quedaba abierto hasta que alguien lo decidiera a mano. */
 const CERRADA: Record<string, { decision: string; es: string }> = { won: { decision: "ganada", es: "ganada" }, lost: { decision: "perdida", es: "perdida" }, accepted: { decision: "aceptada", es: "devuelta al cliente" } };
+/* 3 dic (tercera revisión de Fable, B1 y m1) · En dos partes, como registrarDisputa: cerrarDisputaEn (en la transacción de quien llama) y
+   avisarCierreDisputa (después del commit). Si la disputa todavía no está en el libro (el cierre llegó antes que ella), lanza: el webhook lo reintenta
+   después del created (antes quedaba procesado sin hacer nada y, con M1, «superaba» al created: la disputa no entraba nunca). */
+type Cierre = { id: string; biz: string | null; op: string | null; antes: string; city: string | null; st: string };
 export async function cerrarDisputa(stripeId: string, status: string) {
+  const d = await tx((c) => cerrarDisputaEn(c, stripeId, status));
+  if (d) await avisarCierreDisputa(d);
+}
+export async function cerrarDisputaEn(c: PoolClient, stripeId: string, status: string): Promise<Cierre | null> {
   const st = ESTADO_STRIPE[status] ?? status;
-  if (!["won", "lost", "accepted", "under_review", "needs_response"].includes(st)) return;
-  const d = await tx(async (c) => {
+  if (!["won", "lost", "accepted", "under_review", "needs_response"].includes(st)) return null;
+  {
     const d = (await c.query<{ id: string; biz: string | null; op: string | null; antes: string; city: string | null }>(
       `update disputes d set status = $2, closed_at = case when $2 in ('won', 'lost', 'accepted') then coalesce(d.closed_at, now()) else d.closed_at end, updated_at = now()
         from (select id, status as antes from disputes where stripe_dispute_id = $1) x where d.id = x.id and d.status <> $2 and x.antes not in ('won', 'lost', 'accepted')
         returning d.id::text, d.business_id as biz, d.operation_id::text as op, x.antes, d.city_id as city`, [stripeId, st])).rows[0];
-    if (!d) return null;
+    if (!d) {
+      if (!(await c.query(`select 1 from disputes where stripe_dispute_id = $1`, [stripeId])).rowCount) throw new Error("la disputa todavía no está en el libro (el cierre llegó antes)");
+      return null;
+    }
     if (st === "lost") await c.query(`update payments set failure_code = 'dispute_lost', updated_at = now() where id = (select payment_id from disputes where id = $1::bigint)`, [d.id]);
     if (st === "won") await c.query(`update payments set failure_code = 'dispute_won', updated_at = now() where id = (select payment_id from disputes where id = $1::bigint)`, [d.id]);
     const k = CERRADA[st];
@@ -79,9 +96,11 @@ export async function cerrarDisputa(stripeId: string, status: string) {
       if (q) await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, before, after) values ('system', null, 'disputa.cerrada_banco', 'dispute', $1, $2, $3::jsonb, $4::jsonb)`,
         [d.id, d.city, JSON.stringify({ disputa: d.antes, caso: "abierto" }), JSON.stringify({ disputa: st, caso: "cerrado", quien: "sistema", cola: q.id })]);
     }
-    return d;
-  });
-  if (!d) return;
+    return { ...d, st };
+  }
+}
+export async function avisarCierreDisputa(d: Cierre) {
+  const st = d.st;
   if (["won", "lost"].includes(st) && d.biz && d.op) {
     const num = (await db().query<{ n: string }>(`select number as n from operations where id = $1::bigint`, [d.op])).rows[0]?.n ?? "";
     await (await import("./avisos")).avisarNegocio(d.biz, "biz_dispute_end", { num, resultado: st === "won" ? { es: "el banco nos dio la razón, el dinero se queda", en: "the bank sided with us, the money stays" } : { es: "el banco le dio la razón al cliente", en: "the bank sided with the customer" } }, { href: `/panel/${d.biz}/cobros` }).catch(() => undefined);

@@ -14,7 +14,11 @@
 //   6. (M3) El primero sigue vivo con su reclamo vencido y otro lo toma: al terminar (falle o aplique), el primero no suelta ni marca el reclamo del otro.
 //   7. La disputa (M4): el aviso al negocio que no quedó hace fallar la entrega y el reintento lo manda, con su llave. (M1) Un evento viejo (reintentado o
 //      que llega tarde) no pisa el estado más nuevo de la disputa; ni lanzados a la vez.
-//   8. (M2) Un evento apartado (de antes del corte de la 0267) no entra en el barrido.
+//   8. (M2) Un evento apartado (de antes del corte de la 0267) no entra en el barrido; (m6) si Stripe lo entrega y se aplica, su alerta se cierra en el acto.
+//   9. (B1, tercera revisión de Fable) 12 eventos de estado a la vez: todos 200 y el pool sigue respondiendo (antes, el candado de sesión en una conexión
+//      aparte lo vaciaba). (m1) El cierre de una disputa antes que la disputa: falla y se aplica después. (m3) Dos del mismo objeto con el mismo `created`:
+//      se aplican los dos, en orden. (m5) El aviso que no quedó porque falta su plantilla: alerta y el evento queda aplicado. (m2) Un evento con miles de
+//      intentos no tumba el barrido. Y el recibo de Pro con la misma llave no sale dos veces.
 // El barrido se acota a los eventos de esta prueba (barrerEventos({ solo })): no toca los pendientes de las demás.
 // Uso: DATABASE_URL=… node pruebas/e2e/webhook9t.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 require('../lib/entorno.cjs');
@@ -67,7 +71,10 @@ const COB = { ...cobros, devolucionFallidaEnStripe: async (re, motivo, monto) =>
   if (gancho) await gancho(re);
   return cobros.devolucionFallidaEnStripe(re, motivo, monto);
 } };
-const EV = cargar('apps/web/lib/stripe-eventos.ts', { '@/lib/db': D, '@/lib/disputas': DI, '@/lib/cobros': COB, '@/lib/dinero-alertas': alertas });
+// m5 · plantillaFalta (lib/avisos), la real contra la base; `faltan` hace como si una plantilla no estuviera.
+const faltan = new Set();
+const AV = { plantillaFalta: async (tpl) => faltan.has(tpl) || !(await D.db().query(`select 1 from notif_templates where key = $1`, [tpl])).rowCount };
+const EV = cargar('apps/web/lib/stripe-eventos.ts', { '@/lib/db': D, '@/lib/disputas': DI, '@/lib/cobros': COB, '@/lib/dinero-alertas': alertas, '@/lib/avisos': AV });
 process.env.STRIPE_WEBHOOK_SECRET = `whsec_prueba_w9t_${RUN}`;
 const stripe = cargar('apps/web/lib/pagos/stripe.ts');
 class Resp { constructor(b, i) { this.body = b; this.status = i?.status ?? 200; } static json(j) { const r = new Resp(JSON.stringify(j)); r.j = j; return r; } }
@@ -322,6 +329,68 @@ async function tel() {
     const b = await barrer(), e = await fila(id);
     ok(!e.hecho && e.intentos === 0 && !b.err, `el barrido no lo toma: queda para revisarlo a mano con su alerta (${JSON.stringify(e)})`);
     await db.query(`update stripe_events set processed_at = now(), error = 'prueba: revisado a mano' where id = $1`, [id]);
+    // m6 · Uno apartado con su alerta que Stripe vuelve a entregar y se aplica (0 intentos: queda en 1): la alerta se cierra en el acto.
+    const id2 = `evt_fake_w9t8b_${RUN}`, ev2 = { id: id2, type: 'charge.refund.updated', data: { object: { id: `re_fake_w9t8b_${RUN}`, object: 'refund', status: 'succeeded' } } };
+    await db.query(`insert into stripe_events (id, type, payload, parked_at) values ($1, $2, $3::jsonb, now())`, [id2, ev2.type, JSON.stringify(ev2)]);
+    await alertas.alertar('webhook_stuck', id2, { monto: 0, detalle: { es: 'prueba (apartado)', en: 'test (parked)' } });
+    const w = await webhook(ev2);
+    ok(w.st === 200 && (await fila(id2)).hecho && await ultNota('webhook_stuck', id2) === 'resuelta_sola', `el apartado que Stripe entrega se aplica y su alerta se cierra en el acto (${await ultNota('webhook_stuck', id2)})`);
+  }
+
+  console.log('9 · Tercera revisión: el pool con muchos a la vez (B1), el cierre antes que la disputa (m1), el mismo created (m3), la plantilla que falta (m5)');
+  {
+    const T = Math.floor(Date.now() / 1000);
+    const disp = (d, pi, st, creado, id, type = 'charge.dispute.updated') => ({ id, type, created: creado, data: { object: { id: d, object: 'dispute', payment_intent: pi, amount: 2000,
+      reason: 'fraudulent', status: st, evidence_details: { due_by: T + 7 * 86400 } } } });
+    const disputa = async (d) => q1(`select status, id::text from disputes where stripe_dispute_id = $1`, [d]);
+    const evRow = async (id) => q1(`select processed_at is not null as hecho, error from stripe_events where id = $1`, [id]);
+    // B1 · 12 eventos de estado a la vez (cada uno con su objeto: la tanda de account.updated, los payout.* del martes) y, mientras, el pool responde.
+    const cuentas = Array.from({ length: 12 }, (_, i) => ({ id: `evt_fake_w9t9p${i}_${RUN}`, type: 'account.updated', created: T, data: { object: { id: `acct_fake_w9t_${RUN}_${i}`, object: 'account',
+      charges_enabled: true, payouts_enabled: true, requirements: { currently_due: [] } } } }));
+    const t0 = Date.now();
+    const [res, ping] = await Promise.all([Promise.all(cuentas.map((e) => webhook(e))), (async () => { await dormir(30); const s = Date.now(); await db.query('select 1'); return Date.now() - s; })()]);
+    const sts = res.map((r) => r.st), hechos = await n1(`select count(*)::int as n from stripe_events where id like $1 and processed_at is not null`, [`evt_fake_w9t9p%_${RUN}`]);
+    ok(sts.every((s) => s === 200) && hechos === 12 && ping < 2500, `12 a la vez: todos 200 (${[...new Set(sts)].join(',')}), los 12 aplicados (${hechos}) y el pool respondió en ${ping} ms (${Date.now() - t0} ms en total)`);
+    // m1 · El cierre llega antes que la disputa: falla (no queda procesado sin hacer nada) y, después del created, se aplica.
+    const f = await devolucionHecha(), d1 = `dp_fake_w9t_${RUN}_9a`;
+    const C = disp(d1, f.pi, 'won', T + 60, `evt_fake_w9t9c_${RUN}`, 'charge.dispute.closed'), A = disp(d1, f.pi, 'needs_response', T, `evt_fake_w9t9a_${RUN}`, 'charge.dispute.created');
+    const w1 = await webhook(C);
+    ok(w1.st === 500 && !(await evRow(C.id)).hecho && /todavía no está en el libro/.test((await evRow(C.id)).error ?? '') && !(await disputa(d1)),
+      `el cierre antes que la disputa: 500, sin procesar (antes: procesado sin hacer nada y «superaba» al created) (${w1.st})`);
+    const w2 = await webhook(A), w3 = await webhook(C);
+    ok(w2.st === 200 && w3.st === 200 && (await disputa(d1)).status === 'won' && (await evRow(A.id)).error === null && (await evRow(C.id)).hecho,
+      `después del created, el reintento del cierre la cierra (${(await disputa(d1))?.status})`);
+    // m3 · Dos eventos del mismo objeto con el mismo created: se aplican los dos, en el orden en que llegan.
+    const g = await devolucionHecha(), d2 = `dp_fake_w9t_${RUN}_9b`;
+    const X = disp(d2, g.pi, 'needs_response', T, `evt_fake_w9t9x_${RUN}`, 'charge.dispute.created'), Y = disp(d2, g.pi, 'under_review', T, `evt_fake_w9t9y_${RUN}`);
+    const s1 = (await webhook(X)).st, e1 = (await disputa(d2)).status, s2 = (await webhook(Y)).st;
+    ok(s1 === 200 && s2 === 200 && e1 === 'needs_response' && (await disputa(d2)).status === 'under_review' && (await evRow(X.id)).error === null && (await evRow(Y.id)).error === null,
+      `el mismo created: los dos se aplican, en orden (${e1} → ${(await disputa(d2)).status}; ninguno «superado»)`);
+    // m5 · El aviso de la disputa no quedó porque falta su plantilla (reintentar no lo arregla): UNA alerta notice_stuck y el evento queda aplicado.
+    const h = await devolucionHecha(), d3 = `dp_fake_w9t_${RUN}_9c`, Z = disp(d3, h.pi, 'needs_response', T, `evt_fake_w9t9z_${RUN}`, 'charge.dispute.created');
+    faltan.add('biz_dispute'); avisoFalla = 1;
+    const w4 = await webhook(Z);
+    faltan.delete('biz_dispute'); avisoFalla = 0;
+    ok(w4.st === 200 && (await evRow(Z.id)).hecho && await alertasDe('notice_stuck', `webhook:${Z.id}`) === 1 && (await disputa(d3)).status === 'needs_response',
+      `falta la plantilla: el evento queda aplicado (${w4.st}) con UNA alerta notice_stuck (antes: fallaba para siempre)`);
+    // m2 · Un evento con miles de intentos: el barrido no desborda (power acotado) y lo intenta.
+    const idm = `evt_fake_w9t9m_${RUN}`, evm = { id: idm, type: 'charge.refund.updated', data: { object: { id: `re_fake_w9t9m_${RUN}`, object: 'refund', status: 'succeeded' } } };
+    await db.query(`insert into stripe_events (id, type, payload, attempts, tried_at) values ($1, $2, $3::jsonb, 2000, now() - interval '7 hours')`, [idm, evm.type, JSON.stringify(evm)]);
+    await db.query(`update stripe_events set received_at = timestamptz '2001-01-01' where id = $1`, [idm]);
+    const bm = await barrer();
+    ok(!/out of range|overflow/i.test(bm.err) && (await fila(idm)).hecho, `2000 intentos: el barrido no desborda y lo aplica (${bm.err || `${bm.n} aplicados`})`);
+  }
+
+  console.log('10 · El recibo de Pro con la misma llave no sale dos veces');
+  {
+    const CI = cargar('apps/web/lib/correo/index.ts', { '../db': D, '../entorno': { ENTORNO: 'pruebas', secretoAuth: () => 'x' }, './ses': { enviarSES: async () => ({ ok: true }), sesListo: () => false },
+      './plantillas': { marco: () => ({ html: '<p>recibo</p>', text: 'recibo' }) } });
+    const RC = cargar('apps/web/lib/correo/recibos.ts', { '../db': D, '../pedir': {}, './index': CI, './plantillas': { marco: () => ({ html: '<p>recibo</p>', text: 'recibo' }) } });
+    await db.query(`update users set email = $2, email_verified = true where id = $1`, [u, `w9t-${RUN}@example.com`]);
+    const idem = `w9t-pro-${RUN}`;
+    await RC.reciboPro(b, u, 3000, new Date(Date.now() + 30 * 86400000).toISOString(), 'VISA ·· 4242', idem);
+    await RC.reciboPro(b, u, 3000, new Date(Date.now() + 30 * 86400000).toISOString(), 'VISA ·· 4242', idem);
+    ok(await n1(`select count(*)::int as n from email_outbox where idem_key = $1`, [`rcpt-${idem}`]) === 1, 'reciboPro dos veces con la misma llave: un solo correo (email_outbox.idem_key)');
   }
 
   // Nada de esta prueba queda sin aplicar (el barrido de otra no lo encuentra).

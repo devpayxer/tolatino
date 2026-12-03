@@ -2618,6 +2618,18 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       (10 min, el doble cada vez, hasta 6 h) y el evento ya alertado no deja roja la tarea `stripeEventos`. (M6) `din9t4` (7): los eventos con la
       verificación ya 'verificada', dos veces y a la vez con la hoja, contra la base. (M7) El barrido de `webhook9t` acotado a sus eventos
       (`barrerEventos({ solo })`); `webhook9t` asignada en `pruebas/reparto.json`.
+      **Tercera revisión de Fable (77a3e27, 3 dic):** (B1) el candado de sesión por objeto en una conexión aparte vaciaba el pool (max 10) con 10 o más
+      eventos de estado a la vez (los `payout.*` del martes): ahora mirar, aplicar y marcar van en UNA transacción y UNA conexión con
+      `pg_advisory_xact_lock` (los handlers de estado reciben la conexión: `aplicarEstado`, `registrarDisputaEn`, `cerrarDisputaEn`, `registrarPayout(…, c)`);
+      el orden se mira con `stripe_events.applied_at` (escrito con el estado), no con `processed_at`, que espera al aviso de la disputa. (m1) El cierre de
+      una disputa que todavía no está en el libro lanza y se reintenta. (m2) El exponente de la espera, acotado (`least(…, 10)`). (m3) El mismo `created`:
+      los dos se aplican, en orden (probado). (m5) Un aviso que no quedó porque falta su plantilla alerta (`notice_stuck webhook:<evento>`) y el evento
+      queda aplicado; lo pasajero lanza. (m6) La alerta de un evento apartado se cierra al aplicarse. reciboPro con la misma llave: un correo (probado).
+- [ ] **→ 9t** · **Al elegir la base de producción: los candados de sesión de Postgres no funcionan detrás de un pooler en modo transacción (3 dic,
+      tercera revisión de Fable de 77a3e27, m4):** `pg_advisory_lock` (de sesión) queda en la conexión del servidor que el pooler (PgBouncer en modo
+      transaction, el pooler de un proveedor gestionado) le da a otra petición: no protege nada y puede quedar puesto. Hoy el código no usa ninguno (el
+      webhook pasó a `pg_advisory_xact_lock`); los de transacción (`pg_advisory_xact_lock`, en todo el dinero) sí funcionan. Si producción va detrás de un
+      pooler en modo transacción, un guardián que prohíba `pg_advisory_lock(` fuera de las pruebas. (3 dic)
 - [ ] **→ 9t** · **Dinero (después de abrir): la devolución de la cola de Soporte (`sop-q`) que Stripe da por fallida resta lo que quizá nunca se sumó
       (3 dic, revisión de Fable de 546e024, m4):** en `sop-q<cola>` lo devuelto de la solicitud (`help_requests.refunded_cents`) lo suma el paso 3 de
       Colas, después de que la devolución sale, no quien la cierra. `devolucionFallidaEnStripe` resta su monto de la solicitud (con `greatest(0, …)`): si

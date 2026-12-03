@@ -252,6 +252,9 @@ después llega el reintento de un aviso anterior («todavía no»), el anterior 
 | Sigue sin aplicarse después de 8 intentos | Sale la alerta **Evento de Stripe sin aplicar** entre las alertas del dinero, con el evento, su tipo y el último error: míralo en Stripe. El barrido lo sigue intentando; la alerta se cierra sola cuando se aplica («Cerrada sola: el evento de Stripe se aplicó en un reintento.»). |
 | Una devolución que Stripe dio por fallida y su alerta no se abrió (la entrega se cortó a la mitad) | La entrega repetida abre la alerta «Devolución que Stripe dio por fallida»; una sola por devolución. |
 | El aviso al negocio de una disputa, o el del cobro de Pro, no salió (la entrega se cortó después de anotarlo) | La entrega repetida lo manda; una sola vez por dueño. |
+| El aviso de una disputa o del cobro de Pro no salió porque falta su plantilla | Reintentar no lo arregla: el evento queda aplicado y sale la alerta **Un aviso que no llegó** (con el evento). Avisa a mano y revisa la plantilla. |
+| Stripe manda el cierre de una disputa antes que la disputa | El cierre espera: se aplica cuando la disputa ya está en el libro (el reintento de Stripe o el barrido). |
+| Llegan muchos eventos a la vez (los pagos al banco del martes) | Se aplican todos; los de la misma cuenta, disputa o pago al banco, de uno en uno y en su orden. |
 | Eventos que ya estaban sin aplicar antes del 3 dic | No entran en el barrido: cada uno tiene su alerta **Evento de Stripe sin aplicar** («quedó sin aplicar desde antes del 3 dic»). Míralo en Stripe y, si todavía importa, resuélvelo a mano. Si Stripe lo vuelve a mandar, se aplica y la alerta se cierra sola. |
 | Un evento que ya tiene su alerta sigue fallando | El barrido lo sigue intentando (cada 6 horas como mucho), pero ya no deja la tarea en rojo en Sistema › Tareas: la alerta lo dice. La tarea en rojo es por fallos nuevos. |
 
@@ -528,6 +531,9 @@ charge» and then the retry of an earlier notice («not yet») arrives, the earl
 | It is still unapplied after 8 attempts | The **Unapplied Stripe event** alert shows among the money alerts, with the event, its type and the last error: check it in Stripe. The sweep keeps trying; the alert closes by itself once it applies («Closed by itself: the Stripe event was applied on a retry.»). |
 | A refund Stripe marked as failed whose alert didn't open (the delivery was cut off halfway) | The repeated delivery opens the «Refund Stripe marked as failed» alert; only one per refund. |
 | The business's dispute notice, or the Pro charge notice, didn't go out (the delivery was cut off after recording it) | The repeated delivery sends it; only once per owner. |
+| The dispute notice or the Pro charge notice didn't go out because its template is missing | Retrying won't fix it: the event stays applied and the **A notice that didn’t arrive** alert shows (with the event). Notify by hand and check the template. |
+| Stripe sends a dispute's closing before the dispute | The closing waits: it is applied once the dispute is in the ledger (Stripe's retry or the sweep). |
+| Many events arrive at once (Tuesday's bank payouts) | They are all applied; those of the same account, dispute or bank payout, one at a time and in order. |
 | Events that were already unapplied before Dec 3 | They don't enter the sweep: each has its **Unapplied Stripe event** alert («was left unapplied from before Dec 3»). Check it in Stripe and, if it still matters, resolve it by hand. If Stripe sends it again, it applies and the alert closes by itself. |
 | An event that already has its alert keeps failing | The sweep keeps trying (every 6 hours at most), but it no longer leaves the task red in System › Tasks: the alert says it. A red task means new failures. |
 

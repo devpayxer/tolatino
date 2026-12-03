@@ -182,6 +182,13 @@ export async function avisarMuchos(ids: string[], tpl: string, v: { es: Vars; en
   } catch { /* un aviso nunca rompe la acción que lo dispara */ }
 }
 
+/* 3 dic (tercera revisión de Fable de 77a3e27, m5) · ¿Falta la plantilla del aviso? Es lo que hace que avisar dé false por algo que reintentar no arregla
+   (la persona sale de business_members, que no queda sin su usuario). Quien reintenta un aviso (el webhook de Stripe) lo mira antes de fallar el evento:
+   si falta, alerta y sigue. Si la base falla, lanza (es pasajero: que se reintente). */
+export async function plantillaFalta(tpl: string): Promise<boolean> {
+  return !(await db().query(`select 1 from notif_templates where key = $1`, [tpl])).rowCount;
+}
+
 /* Los dueños activos de un negocio (para los avisos al negocio). */
 /* 25 nov (revisión de 621f214) · Dice si quedó (como avisar): el grupo apagado por el negocio cuenta como quedó; si la lista de dueños no se pudo leer o
    el aviso de alguno no quedó, false. */

@@ -12303,7 +12303,8 @@ const guardianes = {
       if (!/\('pagos_banco_dia', 1, 5, 2, [^\n]*\n[^\n]*\n\s*false,/.test(m)) falla(G, M, 0, "pagos_banco_dia nace en 2 (martes) y no se edita en Configuración");
       if (!/raise exception 'de un pago al banco solo cambian su estado, la llegada y el fallo'/.test(m) || !/raise exception 'un pago al banco no se borra \(estados\)'/.test(m)) falla(G, M, 0, "el libro de payouts no se borra ni cambia su monto (trigger)");
     }
-    if (!existsSync(W) || !/case "payout\.paid":/.test(readFileSync(W, "utf8")) || !/registrarPayout\(ev\.account, o\)/.test(readFileSync(W, "utf8"))) falla(G, W, 0, "el webhook payout.* escribe el libro de payouts");
+    // 3 dic (B1) · El webhook lo manda a aplicarEstado (la transacción del payout): el case en los dos, y registrarPayout con su conexión.
+    if (!existsSync(W) || !/case "payout\.paid":/.test(cuerpoFn(sinComent(W), "aplicar")) || !/case "payout\.paid":/.test(cuerpoFn(sinComent(W), "aplicarEstado")) || !/registrarPayout\(ev\.account, o, c\)/.test(readFileSync(W, "utf8"))) falla(G, W, 0, "el webhook payout.* escribe el libro de payouts");
     if (!/\["pagosAlBanco", async \(\) => \(await import\("\.\/pagos-banco"\)\)\.pagarAlBanco\(\)\]/.test(sinComent("apps/web/lib/barrido.ts"))) falla(G, "apps/web/lib/barrido.ts", 0, "los pagos al banco del simulador corren en el barrido (los martes)");
   },
 
@@ -20047,19 +20048,22 @@ const guardianes = {
     if (!/insert into stripe_events \(id, type, account, payload, object_id, stripe_created\) values \(\$1, \$2, \$3, \$4::jsonb, \$5, \$6::bigint\) on conflict \(id\) do nothing`/.test(pe) || !/return reclamarYAplicar\(ev\);/.test(pe) || /returning/.test(pe))
       falla(G, L, 0, "procesarEvento: anota el evento una vez y SIEMPRE pasa por el reclamo (un evento ya anotado y sin procesar se vuelve a aplicar)");
     // (Revisión de Fable de e59d2ad, M3) Soltar y marcar, solo con el reclamo propio (claimed_at devuelto).
-    const iRe = ra.search(/update stripe_events set claimed_at = clock_timestamp\(\), tried_at = clock_timestamp\(\), attempts = attempts \+ 1\s+where id = \$1 and processed_at is null and \(claimed_at is null or claimed_at < now\(\) - make_interval\(mins => \$2::int\)\) returning attempts as intentos, claimed_at::text as reclamo`, \[ev\.id, RECLAMO_MIN\]/);
-    const iAp = ra.indexOf("else await aplicar(ev);"), iCatch = ra.indexOf("} catch (e) {", iAp), iFin = ra.indexOf("update stripe_events set processed_at = now(), error = $3, claimed_at = null where id = $1 and claimed_at = $2::timestamptz and processed_at is null`, [ev.id, r.reclamo, nota]");
-    if (iRe < 0 || iAp < iRe || iCatch < iAp || iFin < iCatch || !ra.includes('return e?.hecho ? "repetido" : "ocupado";')
-      || !/update stripe_events set error = \$2, claimed_at = null where id = \$1 and claimed_at = \$3::timestamptz and processed_at is null`,\s*\[ev\.id, [^\n]*, r\.reclamo\]\);\s*return "error";/.test(ra.slice(iCatch)))
-      falla(G, L, 0, "reclamarYAplicar: reclama con un update atómico (sin procesar; sin reclamo o con uno viejo) antes de aplicar; sin reclamo, «repetido» solo si ya se procesó; si aplicar falla, suelta el reclamo y devuelve «error»; soltar y marcar, solo con su reclamo");
+    const iRe = ra.search(/update stripe_events set claimed_at = clock_timestamp\(\), tried_at = clock_timestamp\(\), attempts = attempts \+ 1\s+where id = \$1 and processed_at is null and \(claimed_at is null or claimed_at < now\(\) - make_interval\(mins => \$2::int\)\) returning attempts as intentos, claimed_at::text as reclamo, parked_at is not null as apartado`, \[ev\.id, RECLAMO_MIN\]/);
+    const iTry = ra.indexOf("  try {", iRe), iAp = ra.indexOf("await aplicar(ev);\n      await marcar(db(), ev.id, r.reclamo, null);"), iCatch = ra.indexOf("} catch (e) {", iAp);
+    // (M3) Soltar y marcar, solo con su reclamo: marcar mira claimed_at = el devuelto.
+    if (iRe < 0 || iTry < iRe || iAp < iTry || iCatch < iAp || !ra.includes('return e?.hecho ? "repetido" : "ocupado";')
+      || !/update stripe_events set processed_at = now\(\), error = \$3, claimed_at = null where id = \$1 and claimed_at = \$2::timestamptz and processed_at is null`, \[id, reclamo, nota\]/.test(cuerpoFn(l, "marcar"))
+      || !/update stripe_events set error = \$2, claimed_at = null where id = \$1 and claimed_at = \$3::timestamptz and processed_at is null`,\s*\[ev\.id, [^\n]*, r\.reclamo\]\);\s*return "error";/.test(ra.slice(iCatch))
+      || !/if \(r\.intentos > 1 \|\| r\.apartado\) await \(await import\("@\/lib\/dinero-alertas"\)\)\.cerrarAlertaSola\("webhook_stuck", ev\.id, CERRADA_EVENTO\)/.test(ra))
+      falla(G, L, 0, "reclamarYAplicar: reclama con un update atómico (sin procesar; sin reclamo o con uno viejo) antes de aplicar; sin reclamo, «repetido» solo si ya se procesó; si aplicar (o marcar) falla, suelta el reclamo y devuelve «error»; soltar y marcar, solo con su reclamo; el que tenía su alerta (o estaba apartado) la cierra al aplicarse");
     if (!/export const RECLAMO_MIN = \d+, ESPERA_MIN = \d+, TOPE_INTENTOS = \d+, ESPERA_MAX_MIN = \d+;/.test(l)) falla(G, L, 0, "RECLAMO_MIN, ESPERA_MIN, TOPE_INTENTOS y ESPERA_MAX_MIN escritos");
     // (M5) Espera creciente por intentos; el que ya tiene su alerta no deja la tarea roja (los fallos nuevos sí). (M2) Los apartados, no.
     const iTope = be.indexOf("if ((e?.intentos ?? 0) >= TOPE_INTENTOS) {"), trasTope = iTope < 0 ? "" : be.slice(iTope, be.indexOf("throw new Error(", iTope));
     if (!/where processed_at is null and received_at < now\(\) - make_interval\(mins => \$1::int\) and \(claimed_at is null or claimed_at < now\(\) - make_interval\(mins => \$2::int\)\)/.test(be)
-      || !/and parked_at is null and \(tried_at is null or tried_at < now\(\) - make_interval\(mins => least\(\$4::float8, \$1::float8 \* power\(2, greatest\(attempts - 1, 0\)\)\)::int\)\)/.test(be)
+      || !/and parked_at is null and \(tried_at is null or tried_at < now\(\) - make_interval\(mins => least\(\$4::float8, \$1::float8 \* power\(2, least\(greatest\(attempts - 1, 0\), 10\)\)\)::int\)\)/.test(be)
       || !be.includes('B = new U.Fallos("stripeEventos")') || !/await U\.porTandas\(B, \d+, /.test(be) || !/and not \(id = any\(\$3::text\[\]\)\)\s+order by attempts, received_at, id limit \d+`/.test(be) || !be.includes("{ clave: (x) => x.id }") || !be.includes("await reclamarYAplicar(")
       || !/alertar\("webhook_stuck", x\.id, /.test(trasTope) || !/\n\s*return;\n\s*\}\n\s*$/.test(trasTope) || !be.includes("B.fin();"))
-      falla(G, L, 0, "barrerEventos: los pendientes de más de ESPERA_MIN minutos (y su espera creciente) se aplican con el mismo reclamo, cada uno por su cuenta (los de menos intentos primero y por tandas), sin los apartados; el que pasa de TOPE_INTENTOS alerta webhook_stuck y ya no deja la tarea roja");
+      falla(G, L, 0, "barrerEventos: los pendientes de más de ESPERA_MIN minutos (y su espera creciente, con el exponente acotado: sin desbordar) se aplican con el mismo reclamo, cada uno por su cuenta (los de menos intentos primero y por tandas), sin los apartados; el que pasa de TOPE_INTENTOS alerta webhook_stuck y ya no deja la tarea roja");
     if (!sinComent(BA).includes('["stripeEventos", async () => { await (await import("./stripe-eventos")).barrerEventos(); }]')) falla(G, BA, 0, "el barrido central no aplica los eventos de Stripe pendientes (tarea stripeEventos)");
     // aplicar idempotente: la verificación que ya está 'verificada' (una entrega que se cortó antes de seguirla) sigue igual.
     for (const [ev, ks] of [["payment_intent.succeeded", "'renovacion', 'renta', 'plan', 'patrocinio'"], ["payment_intent.amount_capturable_updated", "'en_sesion', 'renta'"]]) {
@@ -20111,21 +20115,42 @@ const guardianes = {
     for (const c of casos) if (EST.has(c) === SIN.has(c)) falla(G, L, 0, `aplicar escucha ${c} y no está en UNA de las dos listas (ESTADO_POR_OBJETO: dice el estado de un objeto; SIN_ORDEN: mira su estado en el libro)`);
     for (const c of ["account.updated", "charge.dispute.created", "charge.dispute.updated", "charge.dispute.closed", "payout.created", "payout.updated", "payout.paid", "payout.failed", "payout.canceled"])
       if (!EST.has(c)) falla(G, L, 0, `${c} escribe el estado del objeto tal cual: va en ESTADO_POR_OBJETO`);
-    if (!/const obj = ESTADO_POR_OBJETO\.has\(ev\.type\) \? objetoDe\(ev\) : null;/.test(ra) || !/if \(k\) await k\.query\(`select pg_advisory_lock\(hashtext\('stripe-objeto:' \|\| \$1\)\)`, \[obj\]\);/.test(ra)
-      || !/if \(obj && await superado\(ev, obj\)\) nota = "superado[^"]*";\s+else await aplicar\(ev\);/.test(ra) || !/pg_advisory_unlock\(hashtext\('stripe-objeto:' \|\| \$1\)\)/.test(ra)
-      || ra.indexOf("update stripe_events set processed_at = now()") > ra.indexOf("} finally {") || ra.indexOf("update stripe_events set processed_at = now()") < 0)
-      falla(G, L, 0, "reclamarYAplicar: un evento de ESTADO_POR_OBJETO se mira y se aplica con su objeto tomado (y se marca antes de soltarlo), y no se aplica si ya hay uno más nuevo");
-    if (!/select 1 from stripe_events where object_id = \$1 and processed_at is not null and stripe_created > \$2::bigint and id <> \$3 and type = any\(\$4::text\[\]\) limit 1/.test(su))
-      falla(G, L, 0, "superado: otro evento del mismo objeto, ya procesado y creado después");
+    // B1 · Mirar, aplicar y marcar en UNA transacción y UNA conexión con el objeto tomado (pg_advisory_xact_lock): sin candado de sesión en una conexión
+    // aparte (vaciaba el pool con 10 a la vez), y aplicarEstado solo usa la conexión de la transacción.
+    const ae = cuerpoFn(l, "aplicarEstado"), iX = ra.indexOf("const { despues, nota } = await tx(async (c) => {"), iL = ra.indexOf("await c.query(`select pg_advisory_xact_lock(hashtext('stripe-objeto:' || $1))`, [obj]);");
+    // El orden se mira con applied_at (escrito con el estado, en la misma transacción): el más nuevo que espera su aviso para quedar procesado cuenta.
+    const iS = ra.indexOf("if (await superado(c, ev, obj)) {"), iE = ra.indexOf("d = await aplicarEstado(c, ev);", iS), iA = ra.indexOf("await c.query(`update stripe_events set applied_at = coalesce(applied_at, now()) where id = $1`, [ev.id]);", iE);
+    const iM = ra.indexOf("if (!d) await marcar(c, ev.id, r.reclamo, n);", iA);
+    if (!/const obj = ESTADO_POR_OBJETO\.has\(ev\.type\) \? objetoDe\(ev\) : null;/.test(ra) || iX < 0 || iL < iX || iS < iL || iE < iS || iA < iE || iM < iA
+      || !/d = await avisoDeEstado\(c, ev\);/.test(ra.slice(iS, iE)) || !/if \(despues\) \{ await despues\(\); await marcar\(db\(\), ev\.id, r\.reclamo, nota\); \}/.test(ra) || /pg_advisory_lock\(|pg_advisory_unlock\(|db\(\)\.connect\(\)/.test(l)
+      || /\bdb\(\)|\btx\(/.test(ae) || !/registrarPayout\(ev\.account, o, c\)/.test(ae) || !/registrarDisputaEn\(c, /.test(ae) || !/cerrarDisputaEn\(c, /.test(ae))
+      falla(G, L, 0, "reclamarYAplicar: un evento de ESTADO_POR_OBJETO se mira, se aplica y se marca en UNA transacción con su objeto tomado (pg_advisory_xact_lock, sin candado de sesión ni conexión aparte), y no se aplica si ya hay uno más nuevo");
+    for (const c of ["account.updated", "charge.dispute.created", "charge.dispute.closed", "payout.paid"])
+      if (!new RegExp(`case "${c.replace(/\./g, "\\.")}":`).test(ae)) falla(G, L, 0, `aplicarEstado no aplica ${c} (los de ESTADO_POR_OBJETO van por la transacción del objeto)`);
+    if (!/select 1 from stripe_events where object_id = \$1 and applied_at is not null and stripe_created > \$2::bigint and id <> \$3 and type = any\(\$4::text\[\]\) limit 1/.test(su) || !/return !!\(await c\.query\(/.test(su))
+      falla(G, L, 0, "superado: otro evento del mismo objeto, ya aplicado (applied_at) y creado después (en la transacción del objeto)");
+    {
+      const sql = readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).map((y) => readFileSync(`packages/db/migrations/${y}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+      if (!/alter table stripe_events add column if not exists applied_at timestamptz;/.test(sql) || !/update stripe_events set applied_at = processed_at where applied_at is null and processed_at is not null and object_id is not null;/.test(sql)
+        || !/on stripe_events \(object_id, stripe_created\) where applied_at is not null and object_id is not null;/.test(sql))
+        falla(G, "packages/db/migrations", 0, "stripe_events.applied_at (los de antes ya procesados cuentan como aplicados) y su índice por objeto");
+    }
+    // m1 · El cierre de una disputa que todavía no está en el libro lanza (no queda procesado sin hacer nada: «superaría» al created).
+    if (!/if \(!\(await c\.query\(`select 1 from disputes where stripe_dispute_id = \$1`, \[stripeId\]\)\)\.rowCount\) throw new Error\(/.test(cuerpoFn(sinComent(DI), "cerrarDisputaEn")))
+      falla(G, DI, 0, "cerrarDisputaEn: el cierre de una disputa que todavía no está en el libro lanza (se reintenta después del created)");
     if (!/insert into stripe_events \(id, type, account, payload, object_id, stripe_created\)/.test(cuerpoFn(l, "procesarEvento"))) falla(G, L, 0, "procesarEvento anota el objeto y el created del evento");
     // M4 · Los avisos después del commit: con su llave y diciendo si quedaron.
-    const rd = cuerpoFn(sinComent(DI), "registrarDisputa"), cr = cuerpoFn(sinComent(SU), "completarRenovacion");
-    if (/if \(r\.nuevo && r\.biz/.test(rd) || !/avisarNegocio\(r\.biz, "biz_dispute", [^\n]*unaVez: `disputa-\$\{r\.id\}` \}\)\.catch\(\(\) => false\);/.test(rd) || !rd.includes("return { ...r, avisado };")
-      || !/if \(d\.avisado === false\) throw new Error\(/.test(ap))
-      falla(G, DI, 0, "registrarDisputa: el aviso al negocio va con su llave en cada evento (no solo al nacer) y dice si quedó; el webhook falla si no");
+    // m5 · Si no quedó por algo que reintentar no arregla (falta la plantilla), alerta y sigue; si no, lanza (el reintento lo manda).
+    const rd = cuerpoFn(sinComent(DI), "avisarDisputa"), cr = cuerpoFn(sinComent(SU), "completarRenovacion"), aq = cuerpoFn(l, "avisoQueNoQuedo");
+    if (/r\.nuevo/.test(rd) || !/avisarNegocio\(r\.biz, "biz_dispute", [^\n]*unaVez: `disputa-\$\{r\.id\}` \}\)\.catch\(\(\) => false\);/.test(rd)
+      || !/if \(\(await avisarDisputa\(d, monto\)\) === false\) await avisoQueNoQuedo\(ev, "biz_dispute", /.test(ae))
+      falla(G, DI, 0, "avisarDisputa: el aviso al negocio va con su llave en cada evento (no solo al nacer) y dice si quedó; el webhook falla si no (o alerta si falta la plantilla)");
+    if (!/if \(!\(await \(await import\("@\/lib\/avisos"\)\)\.plantillaFalta\(tpl\)\)\) throw new Error\(/.test(aq) || !/alertar\("notice_stuck", `webhook:\$\{ev\.id\}`, /.test(aq)
+      || !/return !\(await db\(\)\.query\(`select 1 from notif_templates where key = \$1`, \[tpl\]\)\)\.rowCount;/.test(cuerpoFn(sinComent("apps/web/lib/avisos.ts"), "plantillaFalta")))
+      falla(G, L, 0, "avisoQueNoQuedo: el aviso que no quedó lanza (el reintento lo manda) salvo si falta su plantilla: entonces alerta notice_stuck y el evento queda aplicado");
     if (!/if \(!ev\.rowCount\) \{[\s\S]*?return y\?\.hasta \? \{ monto: y\.monto, hasta: y\.hasta, pm: s\.card_pm, payer: s\.payer_user_id, idem: a\.idem \} : null;\s*\}/.test(cr)
       || !/`pro-cobrado-\$\{hecho\.idem\}`\)\.catch\(\(\) => false\);/.test(cr) || !cr.includes("return quedo;")
-      || !/if \(a\?\.kind === "renovacion" && \(await \(await import\("@\/lib\/suscripcion"\)\)\.completarRenovacion\(a\.biz, String\(o\.id\)\)\) === false\) throw new Error\(/.test(ap))
+      || !/if \(a\?\.kind === "renovacion" && \(await \(await import\("@\/lib\/suscripcion"\)\)\.completarRenovacion\(a\.biz, String\(o\.id\)\)\) === false\)\s+await avisoQueNoQuedo\(ev, "pro_charged", /.test(ap))
       falla(G, SU, 0, "completarRenovacion: con el cobro ya anotado vuelve a pedir el aviso (con su llave) y el recibo, y dice si el aviso quedó; el webhook falla si no");
   },
 
@@ -20134,9 +20159,10 @@ const guardianes = {
   disputaCierraSuCaso() {
     const G = "disputaCierraSuCaso", DI = "apps/web/lib/disputas.ts";
     if (!existsSync(DI)) return falla(G, DI, 0, "falta lib/disputas.ts");
-    const f = cuerpoFn(sinComent(DI), "cerrarDisputa");
-    const iTx = f.indexOf("await tx(async (c) =>"), iD = f.indexOf("update disputes d set status"), iQ = f.indexOf("update queue_items set status = 'decided'");
-    if (iTx < 0 || iD < iTx || iQ < iD || !/where queue = 'disputa' and subject_kind = 'dispute' and subject_id = \$1 and status = 'open' returning/.test(f) || !/values \('system', null, 'disputa\.cerrada_banco'/.test(f) || !/quien: "sistema"/.test(f)) falla(G, DI, 0, "cerrarDisputa cierra el caso de la cola en su transacción, una vez, con auditoría del sistema");
+    // 3 dic (B1) · En dos partes: cerrarDisputaEn (en la transacción de quien llama: cerrarDisputa la abre; el webhook, la suya con la disputa tomada).
+    const f = cuerpoFn(sinComent(DI), "cerrarDisputaEn"), cd = cuerpoFn(sinComent(DI), "cerrarDisputa");
+    const iTx = cd.indexOf("await tx((c) => cerrarDisputaEn(c, stripeId, status))"), iD = f.indexOf("update disputes d set status"), iQ = f.indexOf("update queue_items set status = 'decided'");
+    if (iTx < 0 || iD < 0 || iQ < iD || /\bdb\(\)|\btx\(/.test(f) || !/where queue = 'disputa' and subject_kind = 'dispute' and subject_id = \$1 and status = 'open' returning/.test(f) || !/values \('system', null, 'disputa\.cerrada_banco'/.test(f) || !/quien: "sistema"/.test(f)) falla(G, DI, 0, "cerrarDisputa cierra el caso de la cola en su transacción, una vez, con auditoría del sistema");
   },
 
   /* Fotos a la medida (F2a, 20 nov): toda foto de datos que se pinta pide la variante que le toca a su caja (packages/ui/src/foto.ts: fotoSrc / fotoFondo /

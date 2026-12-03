@@ -6,8 +6,9 @@
      payout.paid · payout.failed · payout.canceled
    FIN DE LA LISTA */
 import "server-only";
+import type { PoolClient } from "pg";
 import { db, tx } from "@/lib/db";
-import { cerrarDisputa, registrarDisputa } from "@/lib/disputas";
+import { avisarCierreDisputa, avisarDisputa, cerrarDisputaEn, registrarDisputaEn } from "@/lib/disputas";
 
 /* Los eventos de Stripe (webhook: app/api/stripe/webhook/route.ts, que solo verifica la firma y llama aquí). Cada evento se guarda una vez y se aplica al
    libro propio: la cuenta del negocio, cobros cancelados o capturados fuera de la app, devoluciones (también la que Stripe da por fallida después:
@@ -48,46 +49,67 @@ export async function procesarEvento(ev: Ev, cuerpo: string): Promise<Procesado>
   return reclamarYAplicar(ev);
 }
 
-/* El reclamo y la aplicación de un evento ya anotado (la entrega de Stripe o el barrido). */
+/* El reclamo y la aplicación de un evento ya anotado (la entrega de Stripe o el barrido).
+   3 dic (tercera revisión de Fable, B1) · Un evento de ESTADO_POR_OBJETO se mira, se aplica y se marca en UNA transacción y en UNA conexión, con el objeto
+   tomado por pg_advisory_xact_lock (se suelta solo al terminar la transacción). Antes era un candado de sesión en una conexión aparte mientras lo demás
+   usaba otras del mismo pool: con 10 o más a la vez (los payout.* del martes, una tanda de account.updated) el pool quedaba vacío y todos fallaban. Lo que
+   va después del commit (el aviso de la disputa) corre fuera del candado y el evento se marca después de él. */
 export async function reclamarYAplicar(ev: Ev): Promise<Procesado> {
-  const r = (await db().query<{ intentos: number; reclamo: string }>(
+  const r = (await db().query<{ intentos: number; reclamo: string; apartado: boolean }>(
     `update stripe_events set claimed_at = clock_timestamp(), tried_at = clock_timestamp(), attempts = attempts + 1
-      where id = $1 and processed_at is null and (claimed_at is null or claimed_at < now() - make_interval(mins => $2::int)) returning attempts as intentos, claimed_at::text as reclamo`, [ev.id, RECLAMO_MIN])).rows[0];
+      where id = $1 and processed_at is null and (claimed_at is null or claimed_at < now() - make_interval(mins => $2::int)) returning attempts as intentos, claimed_at::text as reclamo, parked_at is not null as apartado`, [ev.id, RECLAMO_MIN])).rows[0];
   if (!r) {
     const e = (await db().query<{ hecho: boolean }>(`select processed_at is not null as hecho from stripe_events where id = $1`, [ev.id])).rows[0];
     return e?.hecho ? "repetido" : "ocupado";
   }
   const obj = ESTADO_POR_OBJETO.has(ev.type) ? objetoDe(ev) : null;
-  const k = obj ? await db().connect() : null;
   try {
-    if (k) await k.query(`select pg_advisory_lock(hashtext('stripe-objeto:' || $1))`, [obj]);
-    let nota: string | null = null;
-    try {
-      if (obj && await superado(ev, obj)) nota = "superado: ya se aplicó un evento más nuevo del mismo objeto";
-      else await aplicar(ev);
-    } catch (e) {
-      // Suelta el reclamo (solo si sigue siendo suyo): el reintento de Stripe (o el barrido) lo vuelve a tomar sin esperar los RECLAMO_MIN minutos.
-      await db().query(`update stripe_events set error = $2, claimed_at = null where id = $1 and claimed_at = $3::timestamptz and processed_at is null`,
-        [ev.id, String((e as Error)?.message ?? e).slice(0, 300), r.reclamo]);
-      return "error";
+    if (obj) {
+      const { despues, nota } = await tx(async (c) => {
+        await c.query(`select pg_advisory_xact_lock(hashtext('stripe-objeto:' || $1))`, [obj]);
+        let d: (() => Promise<void>) | null, n: string | null = null;
+        if (await superado(c, ev, obj)) {
+          // Su estado no se escribe; el aviso de la disputa (con su llave: uno por disputa) sí, por si el suyo no quedó en una entrega anterior.
+          n = "superado: ya se aplicó un evento más nuevo del mismo objeto";
+          d = await avisoDeEstado(c, ev);
+        } else {
+          d = await aplicarEstado(c, ev);
+          // Aplicado (applied_at) en la misma transacción que su estado: es lo que mira superado (processed_at puede esperar al aviso de después).
+          await c.query(`update stripe_events set applied_at = coalesce(applied_at, now()) where id = $1`, [ev.id]);
+        }
+        if (!d) await marcar(c, ev.id, r.reclamo, n);
+        return { despues: d, nota: n };
+      });
+      if (despues) { await despues(); await marcar(db(), ev.id, r.reclamo, nota); }
+    } else {
+      await aplicar(ev);
+      await marcar(db(), ev.id, r.reclamo, null);
     }
-    // Procesado solo si el reclamo sigue siendo suyo (si pasó de RECLAMO_MIN y otro lo tomó, lo marca ese; aplicar es idempotente).
-    await db().query(`update stripe_events set processed_at = now(), error = $3, claimed_at = null where id = $1 and claimed_at = $2::timestamptz and processed_at is null`, [ev.id, r.reclamo, nota]);
-  } finally {
-    if (k) { await k.query(`select pg_advisory_unlock(hashtext('stripe-objeto:' || $1))`, [obj]).catch(() => undefined); k.release(); }
+  } catch (e) {
+    // Suelta el reclamo (solo si sigue siendo suyo): el reintento de Stripe (o el barrido) lo vuelve a tomar sin esperar los RECLAMO_MIN minutos.
+    await db().query(`update stripe_events set error = $2, claimed_at = null where id = $1 and claimed_at = $3::timestamptz and processed_at is null`,
+      [ev.id, String((e as Error)?.message ?? e).slice(0, 300), r.reclamo]);
+    return "error";
   }
-  // El que llegó a alertar (webhook_stuck) se cierra solo al aplicarse (y, si esto se corta, cerrarAlertasResueltas lo cierra).
-  if (r.intentos > 1) await (await import("@/lib/dinero-alertas")).cerrarAlertaSola("webhook_stuck", ev.id, CERRADA_EVENTO).catch(() => false);
+  // El que llegó a alertar (webhook_stuck: pasó del tope, o estaba apartado desde la 0267) se cierra solo al aplicarse (y, si esto se corta,
+  // cerrarAlertasResueltas lo cierra).
+  if (r.intentos > 1 || r.apartado) await (await import("@/lib/dinero-alertas")).cerrarAlertaSola("webhook_stuck", ev.id, CERRADA_EVENTO).catch(() => false);
   return "aplicado";
 }
 export const CERRADA_EVENTO = { es: "Cerrada sola: el evento de Stripe se aplicó en un reintento.", en: "Closed by itself: the Stripe event was applied on a retry." };
 
-/* M1 · ¿Ya se procesó otro evento del mismo objeto (de los que dicen su estado) creado DESPUÉS que este? Sin `created` (un evento sin fecha), no se sabe:
+/* Procesado solo si el reclamo sigue siendo suyo (si pasó de RECLAMO_MIN y otro lo tomó, lo marca ese; aplicar es idempotente). */
+async function marcar(c: Pick<PoolClient, "query">, id: string, reclamo: string, nota: string | null) {
+  await c.query(`update stripe_events set processed_at = now(), error = $3, claimed_at = null where id = $1 and claimed_at = $2::timestamptz and processed_at is null`, [id, reclamo, nota]);
+}
+
+/* M1 · ¿Ya se aplicó otro evento del mismo objeto (de los que dicen su estado) creado DESPUÉS que este? (applied_at: escrito en la transacción del
+   objeto, aunque todavía espere su aviso para quedar procesado.) Sin `created` (un evento sin fecha), no se sabe:
    se aplica. Con la misma fecha, también (no se puede decir cuál es el último). */
-async function superado(ev: Ev, obj: string): Promise<boolean> {
+async function superado(c: PoolClient, ev: Ev, obj: string): Promise<boolean> {
   const creado = creadoDe(ev);
   if (creado === null) return false;
-  return !!(await db().query(`select 1 from stripe_events where object_id = $1 and processed_at is not null and stripe_created > $2::bigint and id <> $3 and type = any($4::text[]) limit 1`,
+  return !!(await c.query(`select 1 from stripe_events where object_id = $1 and applied_at is not null and stripe_created > $2::bigint and id <> $3 and type = any($4::text[]) limit 1`,
     [obj, creado, ev.id, [...ESTADO_POR_OBJETO]])).rowCount;
 }
 
@@ -103,7 +125,7 @@ export async function barrerEventos(o: { solo?: string[] } = {}): Promise<number
   await U.porTandas(B, 50, async (vistos) => (await db().query<Pend>(
     `select id, type, account, payload, attempts as intentos, error from stripe_events
       where processed_at is null and received_at < now() - make_interval(mins => $1::int) and (claimed_at is null or claimed_at < now() - make_interval(mins => $2::int))
-        and parked_at is null and (tried_at is null or tried_at < now() - make_interval(mins => least($4::float8, $1::float8 * power(2, greatest(attempts - 1, 0)))::int))
+        and parked_at is null and (tried_at is null or tried_at < now() - make_interval(mins => least($4::float8, $1::float8 * power(2, least(greatest(attempts - 1, 0), 10)))::int))
         and ($5::text[] is null or id = any($5::text[]))
         and not (id = any($3::text[]))
       order by attempts, received_at, id limit 50`, [ESPERA_MIN, RECLAMO_MIN, vistos, ESPERA_MAX_MIN, o.solo ?? null])).rows, (x) => `evento ${x.id}`, async (x) => {
@@ -128,17 +150,18 @@ export async function barrerEventos(o: { solo?: string[] } = {}): Promise<number
 export async function aplicar(ev: Ev) {
   const o = ev.data.object;
   switch (ev.type) {
-    case "account.updated": {
-      const req = (o.requirements as { currently_due?: string[] } | undefined)?.currently_due ?? [];
-      const ext = (o.external_accounts as { data?: { last4?: string }[] } | undefined)?.data?.[0]?.last4 ?? null;
-      const cargos = !!o.charges_enabled, pagos = !!o.payouts_enabled;
-      await db().query(`update stripe_accounts set charges_enabled = $2, payouts_enabled = $3, requirements = $4::jsonb, bank_last4 = coalesce($5, bank_last4),
-                               status = case when $2 and $3 and jsonb_array_length($4::jsonb) = 0 then 'enabled' when $2 or jsonb_array_length($4::jsonb) > 0 then 'restricted' else 'pending' end, updated_at = now()
-                         where stripe_account_id = $1`, [String(o.id), cargos, pagos, JSON.stringify(req.slice(0, 20)), ext]);
-      // La cuenta propia de una silla rentada (3d).
-      await db().query(`update member_payout_accounts set charges_enabled = $2, payouts_enabled = $3, requirements = $4::jsonb, bank_last4 = coalesce($5, bank_last4),
-                               status = case when $2 and $3 and jsonb_array_length($4::jsonb) = 0 then 'enabled' when $2 or jsonb_array_length($4::jsonb) > 0 then 'restricted' else 'pending' end, updated_at = now()
-                         where stripe_account_id = $1`, [String(o.id), cargos, pagos, JSON.stringify(req.slice(0, 20)), ext]);
+    // Los que dicen el estado de un objeto (ESTADO_POR_OBJETO): aplicarEstado, en una transacción (reclamarYAplicar la abre con el objeto tomado).
+    case "account.updated":
+    case "charge.dispute.created":
+    case "charge.dispute.updated":
+    case "charge.dispute.closed":
+    case "payout.created":
+    case "payout.updated":
+    case "payout.paid":
+    case "payout.failed":
+    case "payout.canceled": {
+      const d = await tx((c) => aplicarEstado(c, ev));
+      if (d) await d();
       return;
     }
     case "payment_intent.canceled":
@@ -163,7 +186,9 @@ export async function aplicar(ev: Ev) {
            select biz, kind from u union all
            select business_id, kind from payment_actions where pi = $1::text and status = 'verificada' and kind in ('renovacion', 'renta', 'plan', 'patrocinio') limit 1`, [String(o.id)])).rows[0];
         // 3 dic (M4) · Si el aviso al dueño no queda, el evento falla y el reintento lo manda (completarRenovacion lo vuelve a pedir con su llave).
-        if (a?.kind === "renovacion" && (await (await import("@/lib/suscripcion")).completarRenovacion(a.biz, String(o.id))) === false) throw new Error("el aviso del cobro de Pro no quedó");
+        // 3 dic (m5) · Si no quedó por algo que no se arregla reintentando (falta la plantilla), alerta al equipo y sigue (avisoQueNoQuedo).
+        if (a?.kind === "renovacion" && (await (await import("@/lib/suscripcion")).completarRenovacion(a.biz, String(o.id))) === false)
+          await avisoQueNoQuedo(ev, "pro_charged", { es: "del cobro de Pro al dueño", en: "about the Pro charge to the owner" }, a.biz);
         if (a?.kind === "renta") await (await import("@/lib/rentas")).trasVerificacionRenta(String(o.id));
         if (a?.kind === "plan") await (await import("@/lib/planes")).trasVerificacionPlan(String(o.id));
         if (a?.kind === "patrocinio") await (await import("@/lib/patrocinio")).trasVerificacionPat(String(o.id));
@@ -191,26 +216,6 @@ export async function aplicar(ev: Ev) {
       await (await import("@/lib/cobros")).devolucionFallidaEnStripe(o.id, String(o.failure_reason ?? "failed"), Number(o.amount ?? 0));
       return;
     }
-    case "charge.dispute.created":
-    case "charge.dispute.updated": {
-      // Disputa (2r): queda en el libro (disputes), abre el caso en la cola «Disputas con el banco» y avisa al dueño.
-      const due = Number((o.evidence_details as { due_by?: number } | undefined)?.due_by ?? 0);
-      // 3 dic (M4) · El aviso al negocio va con su llave: si no queda, el evento falla y el reintento lo manda (una vez).
-      const d = await registrarDisputa({ stripeId: String(o.id), pi: String(o.payment_intent ?? ""), amount: Number(o.amount ?? 0), reason: String(o.reason ?? "general"), dueBy: due ? new Date(due * 1000).toISOString() : null, status: String(o.status ?? "needs_response") });
-      if (d.avisado === false) throw new Error("el aviso de la disputa al negocio no quedó");
-      return;
-    }
-    case "charge.dispute.closed":
-      await cerrarDisputa(String(o.id), String(o.status ?? ""));
-      return;
-    // 9k · Pagos al banco de una cuenta conectada (el martes): el libro propio (payouts) se pone al día; la conciliación lo compara cada día.
-    case "payout.created":
-    case "payout.updated":
-    case "payout.paid":
-    case "payout.failed":
-    case "payout.canceled":
-      if (ev.account) await (await import("@/lib/pagos-banco")).registrarPayout(ev.account, o);
-      return;
     // 9k · 3-D Secure: el banco confirmó una verificación (la persona pudo cerrar la app antes de volver): queda verificada; si era la renovación
     // de Pro, el período se completa (una sola vez por cobro).
     // 27 nov (LAUNCH 9q) · También el depósito de una renta al recogerla: la renta sigue sola (una vez: solo quien la pasa a verificada; la hoja que llega
@@ -225,4 +230,72 @@ export async function aplicar(ev: Ev) {
     }
     default: return;
   }
+}
+
+/* Los que dicen el estado de un objeto (ESTADO_POR_OBJETO), en la transacción c (B1: la misma conexión que tiene el objeto tomado). Devuelve lo que va
+   después del commit (el aviso de la disputa), o null. */
+export async function aplicarEstado(c: PoolClient, ev: Ev): Promise<(() => Promise<void>) | null> {
+  const o = ev.data.object;
+  switch (ev.type) {
+    case "account.updated": {
+      const req = (o.requirements as { currently_due?: string[] } | undefined)?.currently_due ?? [];
+      const ext = (o.external_accounts as { data?: { last4?: string }[] } | undefined)?.data?.[0]?.last4 ?? null;
+      const cargos = !!o.charges_enabled, pagos = !!o.payouts_enabled;
+      await c.query(`update stripe_accounts set charges_enabled = $2, payouts_enabled = $3, requirements = $4::jsonb, bank_last4 = coalesce($5, bank_last4),
+                               status = case when $2 and $3 and jsonb_array_length($4::jsonb) = 0 then 'enabled' when $2 or jsonb_array_length($4::jsonb) > 0 then 'restricted' else 'pending' end, updated_at = now()
+                         where stripe_account_id = $1`, [String(o.id), cargos, pagos, JSON.stringify(req.slice(0, 20)), ext]);
+      // La cuenta propia de una silla rentada (3d).
+      await c.query(`update member_payout_accounts set charges_enabled = $2, payouts_enabled = $3, requirements = $4::jsonb, bank_last4 = coalesce($5, bank_last4),
+                               status = case when $2 and $3 and jsonb_array_length($4::jsonb) = 0 then 'enabled' when $2 or jsonb_array_length($4::jsonb) > 0 then 'restricted' else 'pending' end, updated_at = now()
+                         where stripe_account_id = $1`, [String(o.id), cargos, pagos, JSON.stringify(req.slice(0, 20)), ext]);
+      return null;
+    }
+    case "charge.dispute.created":
+    case "charge.dispute.updated": {
+      // Disputa (2r): queda en el libro (disputes), abre el caso en la cola «Disputas con el banco» y avisa al dueño.
+      const due = Number((o.evidence_details as { due_by?: number } | undefined)?.due_by ?? 0), monto = Number(o.amount ?? 0);
+      const d = await registrarDisputaEn(c, { stripeId: String(o.id), pi: String(o.payment_intent ?? ""), amount: monto, reason: String(o.reason ?? "general"), dueBy: due ? new Date(due * 1000).toISOString() : null, status: String(o.status ?? "needs_response") });
+      // 3 dic (M4) · El aviso al negocio va con su llave, después del commit: si no queda, el evento falla y el reintento lo manda (una vez); (m5) si no
+      // quedó por algo que no se arregla reintentando (falta la plantilla), alerta al equipo y sigue.
+      return async () => {
+        if ((await avisarDisputa(d, monto)) === false) await avisoQueNoQuedo(ev, "biz_dispute", { es: "de la disputa al negocio", en: "about the dispute to the business" }, d.biz);
+      };
+    }
+    case "charge.dispute.closed": {
+      // 3 dic (m1) · Si la disputa todavía no está en el libro (el cierre llegó antes que ella), cerrarDisputaEn lanza: se reintenta después (no queda
+      // procesado: si no, «superaría» al created y la disputa no entraría nunca).
+      const d = await cerrarDisputaEn(c, String(o.id), String(o.status ?? ""));
+      return d ? () => avisarCierreDisputa(d) : null;
+    }
+    // 9k · Pagos al banco de una cuenta conectada (el martes): el libro propio (payouts) se pone al día; la conciliación lo compara cada día.
+    case "payout.created":
+    case "payout.updated":
+    case "payout.paid":
+    case "payout.failed":
+    case "payout.canceled":
+      if (ev.account) await (await import("@/lib/pagos-banco")).registrarPayout(ev.account, o, c);
+      return null;
+  }
+  return null;
+}
+
+/* El aviso de un evento de estado que no se aplica por «superado»: el de la disputa (created / updated), con su llave, leído de la disputa en el libro. */
+async function avisoDeEstado(c: PoolClient, ev: Ev): Promise<(() => Promise<void>) | null> {
+  if (ev.type !== "charge.dispute.created" && ev.type !== "charge.dispute.updated") return null;
+  const o = ev.data.object, monto = Number(o.amount ?? 0);
+  const d = (await c.query<{ id: string; biz: string | null; op: string | null }>(`select id::text, business_id as biz, operation_id::text as op from disputes where stripe_dispute_id = $1`, [String(o.id)])).rows[0];
+  if (!d) return null;
+  return async () => {
+    if ((await avisarDisputa(d, monto)) === false) await avisoQueNoQuedo(ev, "biz_dispute", { es: "de la disputa al negocio", en: "about the dispute to the business" }, d.biz);
+  };
+}
+
+/* 3 dic (tercera revisión de Fable, m5) · Un aviso que sale después del commit y no quedó: si es por algo pasajero (la base, la red), el evento falla y el
+   reintento lo manda (lanza); si es por algo que reintentar no arregla (falta la plantilla del aviso), reintentar no sirve: alerta al equipo de dinero
+   (notice_stuck webhook:<evento>, una) y el evento queda aplicado. Si no se puede saber (la base falla), lanza. */
+async function avisoQueNoQuedo(ev: Ev, tpl: string, que: { es: string; en: string }, negocio: string | null) {
+  if (!(await (await import("@/lib/avisos")).plantillaFalta(tpl))) throw new Error(`el aviso ${que.es} no quedó`);
+  await (await import("@/lib/dinero-alertas")).alertar("notice_stuck", `webhook:${ev.id}`, { monto: 0, negocio, detalle: {
+    es: `El aviso ${que.es} (evento de Stripe ${ev.id}, ${ev.type}) no se pudo mandar: falta su plantilla (${tpl}). El evento se aplicó; avisa a mano y revisa las plantillas.`,
+    en: `The notice ${que.en} (Stripe event ${ev.id}, ${ev.type}) could not be sent: its template is missing (${tpl}). The event was applied; notify by hand and check the templates.` } });
 }
