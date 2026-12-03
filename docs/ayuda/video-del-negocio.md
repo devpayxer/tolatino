@@ -19,7 +19,7 @@ Audiencia: negocio. Tema: panel._
   muestra la caja **HOY** con eso (en la tarjeta ya no hay anillo sobre el logo; el anillo sigue en la página del negocio). Tocar la caja
   abre «Hoy en el barrio» de ese negocio: cada publicación de hoy a pantalla completa, con **Ver la página**.
   Pasar a la siguiente: tocar a la derecha (o la flecha); volver: tocar a la izquierda; cerrar: la X o Esc.
-- **Instagram:** «Tus historias de Instagram» sale como **Pronto**; todavía no se conecta.
+- **Instagram:** en la web, «Tus historias de Instagram» sale como **Pronto**; todavía no se conecta. Dentro de las apps esa fila no aparece.
 
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
@@ -62,7 +62,7 @@ Audiencia: negocio. Tema: panel._
 - **The TODAY box (formerly the ring):** when the Pro business posted in **Updates** in the last 24 h, its result card shows the **TODAY** box with it
   (the card no longer has a ring on the logo; the ring stays on the business page). Tapping the box opens that business's «Today nearby»: each post from today full screen, with **See the page**. Next: tap the right side
   (or the arrow); back: tap the left side; close: the X or Esc.
-- **Instagram:** «Your Instagram stories» shows as **Coming soon**; it does not connect yet.
+- **Instagram:** on the web, «Your Instagram stories» shows as **Coming soon**; it does not connect yet. Inside the apps that row does not appear.
 
 ### What happens in each case
 | Case | What happens |
