@@ -2576,13 +2576,19 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       organizador desde hace N días» (y en rojo pasado el plazo), de Liquidaciones con «Una devolución de boletos falló y no se ha resuelto», del Inicio con
       «PAGO RETENIDO POR UNA DEVOLUCIÓN» y del panel del organizador con la fecha RETENIDA y su motivo; ampliar `din9t10b` (navegador) con el botón y con la
       falta de «Resuelta». No se hizo en la revisión de 4481db6: no había disco para construir la app junto a las pruebas al revés. (2 dic)
-- [ ] **→ 9t** · **Dinero (después de abrir): una disputa que nace en el mismo instante en que alguien marca «Devuelta por fuera» (2 dic, 0266, revisiones
-      de Fable de 35dc2bf y d46aac2):** el bloqueo mutuo ya no existe: todo camino que toca el cobro y la devolución toma el cobro primero
-      (`refunds_al_banco`, `fallarDevolucionPago`, `devolucionFallidaEnStripe`, «Devolver otra vez»); «Devuelta por fuera» solo toma la devolución. Y si el
-      banco llega mientras una marca espera su fila, la salta sin error (la disputa se anota igual). Queda: «Devuelta por fuera» se niega con una disputa
-      ABIERTA en el cobro, pero la mira sin el candado del cobro; una disputa que el webhook anota en ese mismo instante no la frena, y si después se pierde
-      a la persona le llegaría dos veces (por fuera y por el banco): el equipo lo pelea en la respuesta a la disputa con la nota de por fuera. Arreglo: que
-      `devueltaPorFuera` y la anotación de una disputa nueva tomen el candado del cobro. (3 dic)
+- [x] **→ 9t** · **Dinero (después de abrir): una disputa que nace en el mismo instante en que alguien marca «Devuelta por fuera» (2 dic, 0266, revisiones
+      de Fable de 35dc2bf, d46aac2 y c6b39c6) — cerrado el 3 dic:** quien cambia una devolución toma el cobro antes que la devolución, el orden de
+      `refunds_al_banco`: `fallarDevolucionPago`, `devolucionFallidaEnStripe`, `cerrarDevolucionPago` (este, después del candado de su caso de Soporte o de
+      Ayuda con la cita, como quien la anota), `cerrarDevolucionBoletos`, `fallarDevolucionBoletos`, «Devolver otra vez» (`anotarDevolucionPago`) y
+      «Devuelta por fuera» (`devueltaPorFuera`). El de «por fuera» choca con el alta de una disputa (la FK `disputes.payment_id` → `payments` toma FOR KEY
+      SHARE): la disputa que entra a la vez espera, o la marca la ve y se rechaza. Si el banco llega mientras una marca espera su fila, la salta sin error.
+      Guardián martesMiraFallidas; `din9t10` parte 10. Lo que no cambia: si la persona abre la disputa DESPUÉS de que se le pagó por fuera, el banco le
+      devuelve otra vez y el equipo lo pelea en la respuesta a la disputa con la nota de por fuera.
+- [ ] **→ 9t** · **Dinero (después de abrir): una disputa sin cobro no frena «Devuelta por fuera» (3 dic, revisión de Fable de c6b39c6; anterior a 0266):**
+      `registrarDisputa` anota `payment_id` nulo cuando no encuentra el cobro por su `payment_intent` (llegó antes, o es de otra cuenta). Esa disputa no la
+      ve `refunds_por_fuera` (0266, que mira `d.payment_id = old.payment_id`) ni `refunds_al_banco`: con una abierta así, «Devuelta por fuera» se deja y,
+      si se pierde, a la persona le llega dos veces. Arreglo: unir la disputa a su cobro cuando aparece (por `stripe_payment_intent`) y que la alerta de
+      disputas sin cobro salga al equipo de dinero. (3 dic)
 - [ ] **→ 9q** · **Dinero por clase: lo que solo se comprueba con Stripe de verdad (de «lo que queda después de 9t8», 2 dic):** (e) suscribir el endpoint del
       webhook a los 14 eventos, también de cuentas conectadas (es la línea «El webhook de Stripe de verdad», Paquete 9-1); (f) confirmar con la cuenta real
       que `GET /v1/refunds?payment_intent=` devuelve la metadata de una devolución de la plataforma (la del patrocinio): stripe-mock lo valida contra la

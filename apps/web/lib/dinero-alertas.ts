@@ -555,6 +555,11 @@ export async function devueltaPorFuera(s: Staff, id: string, nota: string, E2: (
   const usd = money(a.amt);
   try {
     const hecho = await tx(async (c) => {
+      // (Revisión de Fable de c6b39c6, a) El cobro PRIMERO. Depende de que disputes.payment_id tenga su FK a payments (0042): el alta de una disputa toma
+      // FOR KEY SHARE sobre el cobro y choca con este FOR UPDATE. Así una disputa que se anota a la vez espera a que esta marca termine, o esta marca la ve
+      // (refunds_por_fuera, en la sentencia siguiente) y se rechaza. Sin esa FK esto no bastaría. El mismo orden que refunds_al_banco (cobro, devolución).
+      // Guardián martesMiraFallidas.
+      await c.query(`select 1 from payments p where p.id = (select f.payment_id from refunds f where f.id = $1::bigint) for update`, [a.sujeto]);
       const u = await c.query(`update refunds set outside_by = $2::uuid, outside_note = $3 where id = $1::bigint and status = 'failed' and outside_at is null`, [a.sujeto, s.id, n]);
       if (!u.rowCount) return false;
       await auditar(c, { actor: s.id, action: "dinero.alerta.devuelta_por_fuera", targetKind: "money_alert", targetId: id, city: a.city,

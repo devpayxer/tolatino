@@ -378,6 +378,9 @@ export function dineroDevolucion(e: EstadoDev, monto: number): Bi {
 export async function cerrarDevolucionBoletos(refundId: string, stripeId: string | null, porConsulta = false): Promise<boolean> {
   const { devueltoDelLibro } = await import("./cobros");
   await tx(async (c) => {
+    // (Revisión de Fable de c6b39c6, b) El cobro PRIMERO, como fallarDevolucionBoletos y refunds_al_banco: sin él, la devolución y después el cobro
+    // (devueltoDelLibro) contra el cobro y después la devolución. Guardián martesMiraFallidas.
+    await c.query(`select 1 from payments p where p.id = (select r.payment_id from refunds r where r.id = $1::bigint) for update`, [refundId]);
     const u = (await c.query<{ pid: string; amt: number; op: string; city: string | null }>(
       `update refunds r set status = 'done', stripe_refund_id = coalesce(r.stripe_refund_id, $2), done_at = now(), last_error = null from payments p
         where r.id = $1::bigint and r.status = 'pending' and p.id = r.payment_id returning r.payment_id::text as pid, r.amount_cents as amt, p.operation_id::text as op, p.city_id as city`, [refundId, stripeId])).rows[0];
@@ -396,6 +399,9 @@ export async function cerrarDevolucionBoletos(refundId: string, stripeId: string
 export async function fallarDevolucionBoletos(refundId: string, codigo: string): Promise<boolean> {
   const nunca = codigo !== "consulta_fallido";
   const h = await tx(async (c) => {
+    // (Revisión de Fable de c6b39c6, b) El cobro PRIMERO: al pasar a 'failed', la base (refunds_fallida_al_banco, 0266) pide el cobro; el cierre de una
+    // disputa lo toma antes que las devoluciones. Guardián martesMiraFallidas.
+    await c.query(`select 1 from payments p where p.id = (select r.payment_id from refunds r where r.id = $1::bigint) for update`, [refundId]);
     const r = (await c.query<{ id: string; amt: number; idem: string; biz: string | null; city: string | null; op: string }>(
       `update refunds r set status = 'failed', last_error = $2, idem_key = left(r.idem_key, 180) || '~fallida-' || r.id::text from payments p
         where r.id = $1::bigint and r.status = 'pending' and r.manual_at is null and p.id = r.payment_id

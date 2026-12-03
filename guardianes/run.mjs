@@ -21157,10 +21157,19 @@ const guardianes = {
       falla(G, MG, 0, "refunds_al_banco: salta la que alguien resolvió mientras esperaba su fila (por fuera, a mano), antes de auditar y sumar");
     // (Revisión de Fable de d46aac2, M3) Quien pasa una devolución a 'failed' toma el cobro PRIMERO (la base pide el cobro en refunds_fallida_al_banco;
     // el cierre de una disputa lo toma antes que las devoluciones): con el mismo orden no hay bloqueo mutuo.
-    for (const [fn, re] of [["fallarDevolucionPago", /select 1 from payments p where p\.id = \(select r\.payment_id from refunds r where r\.id = \$1::bigint\) for update/], ["devolucionFallidaEnStripe", /select 1 from payments p where p\.id = \(select r\.payment_id from refunds r where r\.status = 'done' and r\.stripe_refund_id = \$1\) for update/]]) {
-      const cu = cuerpoFn(sinComent("apps/web/lib/cobros.ts"), fn), iL = cu.search(re), iU = cu.search(/update refunds/);
-      if (iL < 0 || iU < 0 || iL > iU) falla(G, "apps/web/lib/cobros.ts", 0, `${fn}: toma el candado del cobro ANTES que la devolución (el mismo orden que refunds_al_banco: sin bloqueo mutuo)`);
+    // (Revisión de Fable de c6b39c6, b) También quien la cierra ('done', de pagos y de boletos) y quien da por fallida una de boletos; y «Devuelta por fuera» (a):
+    // el cobro antes que la devolución (su FOR UPDATE choca con el FOR KEY SHARE del alta de una disputa, por la FK disputes.payment_id → payments).
+    const COB = /select 1 from payments p where p\.id = \(select [rf]\.payment_id from refunds [rf] where [rf]\.id = \$1::bigint\) for update/;
+    for (const [arch, fn, re] of [["apps/web/lib/cobros.ts", "fallarDevolucionPago", COB], ["apps/web/lib/cobros.ts", "devolucionFallidaEnStripe", /select 1 from payments p where p\.id = \(select r\.payment_id from refunds r where r\.status = 'done' and r\.stripe_refund_id = \$1\) for update/],
+        ["apps/web/lib/cobros.ts", "cerrarDevolucionPago", COB], ["apps/web/lib/boletos-despues.ts", "cerrarDevolucionBoletos", COB], ["apps/web/lib/boletos-despues.ts", "fallarDevolucionBoletos", COB], [DA, "devueltaPorFuera", COB]]) {
+      const cu = cuerpoFn(sinComent(arch), fn), iL = cu.search(re), iU = cu.search(/update refunds/);
+      if (iL < 0 || iU < 0 || iL > iU) falla(G, arch, 0, `${fn}: toma el candado del cobro ANTES que la devolución (el mismo orden que refunds_al_banco: sin bloqueo mutuo)`);
     }
+    // cerrarDevolucionPago: el caso (Soporte, Ayuda con la cita) ANTES del cobro, como quien la anota.
+    { const cu = cuerpoFn(sinComent("apps/web/lib/cobros.ts"), "cerrarDevolucionPago"), iK = cu.search(/await bloquearCaso\(c, k\.idem\);/), iL = cu.search(COB);
+      const bc = cuerpoFn(sinComent("apps/web/lib/cobros.ts"), "bloquearCaso");
+      if (iK < 0 || iL < 0 || iK > iL || !/from help_requests where id = \$1::bigint for update/.test(bc) || !/support_refunds r on r\.case_id = c\.id where r\.idem_key = \$1 for update of c/.test(bc))
+        falla(G, "apps/web/lib/cobros.ts", 0, "cerrarDevolucionPago: el candado del caso (Soporte, Ayuda con la cita) antes que el del cobro, como quien la anota"); }
     if (!/perform refunds_al_banco\(new\.payment_id\)/.test(sq("disputes_devuelve_fallidas")) || !/if tg_op = 'INSERT' or old\.status is distinct from 'failed' then perform refunds_al_banco\(new\.payment_id\)/.test(sq("refunds_fallida_al_banco"))
         || !/create trigger refunds_fallida_al_banco after insert or update of status on refunds for each row when \(new\.status = 'failed'\) execute function refunds_fallida_al_banco\(\);/.test(mig))
       falla(G, MG, 0, "refunds_al_banco corre al cerrarse la disputa Y al pasar la devolución a 'failed' (la disputa pudo cerrarse antes)");

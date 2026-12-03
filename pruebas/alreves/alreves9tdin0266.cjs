@@ -11,7 +11,7 @@ const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ;
 const MG = 'packages/db/migrations/0266_martes_espera_devolucion_fallida.sql', LQ = 'apps/web/lib/evt-liquidacion.ts', DA = 'apps/web/lib/dinero-alertas.ts';
-const CB = 'apps/web/lib/cobros.ts', LA = 'apps/web/app/admin/Liquidaciones.tsx', PL = 'apps/web/app/admin/Planes.tsx', IN = 'apps/web/app/admin/page.tsx';
+const CB = 'apps/web/lib/cobros.ts', BD = 'apps/web/lib/boletos-despues.ts', LA = 'apps/web/app/admin/Liquidaciones.tsx', PL = 'apps/web/app/admin/Planes.tsx', IN = 'apps/web/app/admin/page.tsx';
 const M = 'martesMiraFallidas', O = 'devolverOtraVezUnaVez';
 const casos = [
   // La base
@@ -59,8 +59,9 @@ const casos = [
   [M, PL, '...(a.revisar || a.suyoNeg || a.sinResolver || a.estado === "resuelta" ? [] :', '...(a.revisar || a.suyoNeg || a.estado === "resuelta" ? [] :', 'Planes: sin «Resuelta»'],
   [M, PL, 'acts: dinero && (a.estado !== "resuelta" || a.sinResolver) ?', 'acts: dinero && a.estado !== "resuelta" ?', 'Planes: sin «Resuelta»'],
   [M, DA, `select f.amount_cents from refunds f where f.id = a.subject_id::bigint and f.status = 'failed' and evt_liq_fallida_abierta(f.id)\n`, `select f.amount_cents from refunds f where f.id = a.subject_id::bigint and f.status = 'failed' and f.outside_at is null\n`, 'con LA regla (evt_liq_fallida_abierta)'],
-  // (Revisión de Fable de d46aac2) M1: por fuera con una disputa abierta (la base, la alerta, la pantalla); M2: el banco pisa una resuelta mientras esperaba
-  // su fila; M3: quien pasa a 'failed' toma la devolución antes que el cobro (bloqueo mutuo con refunds_al_banco).
+  // (Revisión de Fable de d46aac2) Las reglas: M1, «Devuelta por fuera» no se marca con una disputa abierta en el cobro (la base, la alerta, la pantalla);
+  // M2, refunds_al_banco salta la que alguien resolvió mientras esperaba su fila; M3 (y revisión de c6b39c6, a y b), quien cambia una devolución
+  // (fallida, hecha o por fuera) toma el cobro ANTES que la devolución, el orden de refunds_al_banco, y al cerrar una de pagos el caso antes que el cobro.
   [M, MG, "    if exists (select 1 from disputes d where d.payment_id = old.payment_id and d.status in ('needs_response', 'under_review')) then\n", "    if false then\n", 'con una disputa abierta en el cobro'],
   [M, DA, "\n                 and not exists (select 1 from disputes d where d.payment_id = f.payment_id and d.status in ('needs_response', 'under_review'))) end as \"porFuera\"", ') end as "porFuera"', 'no se ofrece con una disputa abierta'],
   [M, DA, 'else false end as "porFueraEspera"', 'else null end as "porFueraEspera_x"', 'no se ofrece con una disputa abierta'],
@@ -69,6 +70,12 @@ const casos = [
   [M, MG, '    continue when not found;\n', '', 'salta la que alguien resolvió'],
   [M, CB, "    await c.query(`select 1 from payments p where p.id = (select r.payment_id from refunds r where r.id = $1::bigint) for update`, [r.id]);\n", '', 'fallarDevolucionPago: toma el candado del cobro ANTES'],
   [M, CB, "    await c.query(`select 1 from payments p where p.id = (select r.payment_id from refunds r where r.status = 'done' and r.stripe_refund_id = $1) for update`, [stripeRefundId]);\n", '', 'devolucionFallidaEnStripe: toma el candado del cobro ANTES'],
+  [M, DA, "      await c.query(`select 1 from payments p where p.id = (select f.payment_id from refunds f where f.id = $1::bigint) for update`, [a.sujeto]);\n", '', 'devueltaPorFuera: toma el candado del cobro ANTES'],
+  [M, CB, "    await c.query(`select 1 from payments p where p.id = (select r.payment_id from refunds r where r.id = $1::bigint) for update`, [id]);\n", '', 'cerrarDevolucionPago: toma el candado del cobro ANTES'],
+  [M, CB, "    if (k) await bloquearCaso(c, k.idem);\n", '', 'el candado del caso (Soporte, Ayuda con la cita) antes'],
+  [M, CB, "if (ay) { await c.query(`select 1 from help_requests where id = $1::bigint for update`, [ay[1]]); return; }", 'if (ay) return;', 'el candado del caso (Soporte, Ayuda con la cita) antes'],
+  [M, BD, "    await c.query(`select 1 from payments p where p.id = (select r.payment_id from refunds r where r.id = $1::bigint) for update`, [refundId]);\n", '', 'cerrarDevolucionBoletos: toma el candado del cobro ANTES'],
+  [M, BD, "    await c.query(`select 1 from payments p where p.id = (select r.payment_id from refunds r where r.id = $1::bigint) for update`, [refundId]);\n    const r = ", '    const r = ', 'fallarDevolucionBoletos: toma el candado del cobro ANTES'],
   [M, LQ, '    if (x.hk === "devolucion") return E2(', '    if (x.hk === "devolucion_x") return E2(', "soltarLiquidacion: una retención 'devolucion' no se suelta a mano"],
   [M, LQ, '      await retenerAuto(s.id, "devolucion"); retenidas++;\n      return;\n', '      return;\n', 'la tarea no sale fallida'],
   [M, IN, '(await import("@/lib/evt-liquidacion")).retenidasPorDevolucion(s)', 'null', 'sale en el Inicio del Super Admin'],
