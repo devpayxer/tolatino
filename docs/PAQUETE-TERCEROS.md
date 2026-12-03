@@ -60,17 +60,27 @@ El repo ya prevé tres sitios. Nunca el chat.
 **Qué sale de ahí y dónde se guarda**
 - CLOUDFLARE_API_TOKEN → sitio A (secreto del entorno de Claude Code; cloudflare.sh:6).
 - CLOUDFLARE_ZONA_ID (no es secreto) → variable de entorno o del repo (cloudflare.sh:7). Si Claude puede leerlo con el token: por confirmar.
-- Más adelante, ORIGEN_CERT lo crea Claude: firma la solicitud que publica la app y la sella (infra/comun/secretos.json; LAUNCH 1800).
+- ORIGEN_CERT lo crea Claude: firma la solicitud que publica el servidor y la sella (infra/comun/secretos.json; el certificado es público, la llave nunca sale).
+
+**Estado (3 dic): pasos 1 a 5 hechos.** La zona tolatino.com está activa en Cloudflare (plan gratis, id `e2ab3d914653870b6440608f8ff2ee12`, no es secreto) y https://pruebas.tolatino.com contesta. No hay token (pasos 6 y 7): lo de Cloudflare lo aplica Claude por el **conector de Cloudflare** con los mismos datos que leería `cloudflare.sh` (`infra/produccion/cloudflare/reglas.json`). El token solo hará falta para producción por script.
+
+Lo que hay hoy en Cloudflare (y está escrito en `reglas.json`):
+- DNS: `pruebas` A → el sandbox, con proxy. `tolatino.com` y `www` siguen en Vercel (la v1) **sin proxy**: el SSL de la zona y las reglas no les tocan. MX, SPF, DMARC y Brevo sin tocar.
+- Ajustes de la zona: SSL «Full (strict)», HTTPS siempre, TLS mínimo 1.2.
+- Excepción temporal (fase de configuración): `pruebas.tolatino.com` en SSL «flexible» hasta que su origen tenga certificado (`config_temporal`).
+- WAF: sin desafío para `/.well-known/`, el webhook de Stripe, tiendas, pases y canales. Límite: 40 cada 10 s por IP a las acciones del servidor (el plan gratis solo deja método y ruta). Caché: `/_next/static/` un año, `/medios/n/` lo que diga nginx, `/teselas/` 7 días.
 
 **Qué hago yo después, solo**
-- `scripts/produccion/cloudflare.sh dns | ajustes | reglas | origen` y `infra/produccion/cloudflare/reglas.json`: DNS de pruebas.tolatino.com, «Full (strict)», HTTPS siempre, WAF que no desafía a Apple/Google/Stripe, límite por IP, caché.
-- `infra/pruebas/deploy.sh`: Let's Encrypt, nginx en 443, TOLATINO_URL y cookies secure (LAUNCH 1207).
+- `infra/pruebas/deploy.sh`: el origen cifrado. La llave nace en el servidor y no sale; la solicitud queda en `/estado/csr.txt`; Claude la firma con Cloudflare Origin CA (por el conector, o `cloudflare.sh origen https://pruebas.tolatino.com/estado pruebas.tolatino.com` con token), la sella (`sellar.sh sellar pruebas sandbox ORIGEN_CERT`) y nginx enciende el 443 solo con un certificado de esa llave. Después se quita la excepción «flexible» (`config_temporal: []` + `cloudflare.sh config` o el conector). No es Let's Encrypt: con Cloudflare delante, el certificado de origen dura 15 años y no se renueva.
+- `TOLATINO_URL=https://pruebas.tolatino.com` en el compose; cookies Secure y HSTS (un día, sin preload) en cuanto el origen sirva 443.
+- Para producción (9p): `cloudflare.sh dns IP_APP` cambia `@` y `www` a la app (hoy no se toca: siguen en Vercel).
 - Lanzar el workflow «Tiendas» (`.github/workflows/tiendas.yml`) y verlo en Integraciones › Lecturas del CI (LAUNCH 1386).
 - El paso 8-0.2 del tablero se marca solo cuando pruebas.tolatino.com contesta por HTTPS (paquete.ts).
 - Desbloquea 9p (fase9-apertura.md §9p): enlaces universales, llaves en iPhone, Web Push, pase de Wallet.
 
 **Qué puede salir mal**
-- Mientras no haya HTTPS, las cuatro apps abren su página «Sin señal» y los pasos de passkeys/Web Push/Wallet no se pueden probar (LAUNCH 1207, 1310, 1334).
+- Mientras no haya HTTPS, las cuatro apps abren su página «Sin señal» y los pasos de passkeys/Web Push/Wallet no se pueden probar (LAUNCH 1207, 1310, 1334). _3 dic: ya hay HTTPS hasta Cloudflare; falta el tramo Cloudflare → servidor (el certificado de origen)._
+- Si un certificado de origen no casa con la llave del servidor (p. ej. el servidor se reconstruyó y nació otra llave), deploy.sh no lo instala, avisa en /estado/ y el 443 no se enciende: con la zona en strict, el sandbox daría error 526 si ya no hubiera excepción. Se arregla firmando la solicitud nueva.
 - Cloudflare gratis corta cuerpos en 100 MB: un .aab o dSYM mayor no pasaría (LAUNCH 1407).
 - Cloudflare gratis no separa la caché por Accept: afecta a WebP (LAUNCH 2583); fotos borradas pueden seguir en el borde (2571, 2626).
 - Vercel (l. 7) y Supabase viejo (l. 12) se borran solo el día que tolatino.com apunte a producción, no antes (fase9-apertura.md §6 #31).

@@ -7006,3 +7006,19 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 - **Decisión tuya (pequeña):** en Liquidaciones, una fecha que el sistema retuvo solo (disputa, cuenta, devolución) sigue mostrando el botón rojo
   «Retener»: sirve para pasarla a retención manual, que ya no se suelta sola. Funciona así a propósito, pero el nombre puede confundir. Por defecto
   se queda; si prefieres, se cambia por «Retener a mano».
+
+## El sandbox por https://pruebas.tolatino.com (3 dic, Paquete 8-0) — Cloudflare hecho; el certificado del servidor, por subir
+
+- **Ya está (Cloudflare):** `pruebas.tolatino.com` va por Cloudflare con candado; HTTPS siempre (quien entre por http:// salta a https://), TLS 1.2 o
+  más, el cortafuegos que no desafía a Apple, Google, Stripe ni las tiendas, el límite por IP de las acciones sin cuenta y la caché de lo que no
+  cambia. `tolatino.com` y `www` siguen donde estaban (Vercel), sin tocar; el correo tampoco. Todo escrito en el repo
+  (`infra/produccion/cloudflare/reglas.json`). Hecho por Opus con el conector de Cloudflare.
+- **Lo que falta (sin hacer nada tú):** el tramo Cloudflare → servidor todavía va sin cifrar (una excepción «flexible» solo para el sandbox). En orden:
+  el servidor crea su llave y publica su solicitud; Claude la firma con Cloudflare; el certificado llega sellado; el servidor enciende el 443; se quita
+  la excepción. Hasta entonces las cookies salen sin «Secure» y no hay HSTS (no se nota en pantalla).
+- **Qué mirar en el teléfono** (Safari, sin Wi-Fi y con Wi-Fi):
+  1. Escribe `pruebas.tolatino.com` a secas: debe abrir con el candado, en `https://`.
+  2. Entra con Marisol (570) 555-0122: el código sale en pantalla como siempre y la sesión se queda al cerrar y abrir Safari.
+  3. Repartidor en la web: al compartir la ruta, Safari debe **pedirte la ubicación** (antes decía «este navegador no da tu ubicación»).
+  4. Cuando te avise que el certificado del servidor está puesto: lo mismo otra vez; nada debe cambiar a la vista.
+- **Para después (no hace falta tu OK ahora):** cerrar el sandbox con tu correo (decisión de arriba, nº 0) y que la IP del servidor deje de contestar.

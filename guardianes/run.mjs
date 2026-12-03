@@ -11807,6 +11807,66 @@ const guardianes = {
     for (const b of n.matchAll(/location [^{]*\{([^}]*)\}/g)) if (/add_header (?!X-Robots-Tag)/.test(b[1]) && !/add_header X-Robots-Tag "noindex, nofollow" always;/.test(b[1])) falla(G, N, 0, "una ubicación con su propio add_header repite X-Robots-Tag noindex (nginx no lo hereda)");
   },
 
+  /* 3 dic · origenHttps (Paquete 8-0: el sandbox en https://pruebas.tolatino.com detrás de Cloudflare «Full (strict)»; LAUNCH «Paquete 8-0»). La clase:
+     algo que sigue apuntando a la IP del sandbox o a nuestro dominio por http, o un origen que deja de ser cifrado. (1) Ningún archivo de la app, las
+     apps, la infraestructura, los scripts ni el CI nombra la IP del sandbox (2.31.196.167) ni una IP pública por http:// — salvo el rescate del sandbox
+     (.github/workflows/sandbox-rescate.yml), que entra por la IP a propósito, sin Cloudflare de por medio; (2) ninguna dirección http:// a tolatino.com
+     ni a sus subdominios; (3) las cuatro apps (apps.json) y el sandbox (TOLATINO_URL, PASSKEY_ORIGENES del compose) por https; (4) nginx del sandbox:
+     el 443 con el certificado de origen (tolatino-ssl.conf dentro del server), la IP real solo de Cloudflare, HSTS solo por https y sin preload ni
+     includeSubDomains, X-Forwarded-Proto = $scheme (nunca el que manda el cliente); (5) deploy.sh: la llave nace en el servidor con umask 077 y nunca se
+     copia fuera de /etc/tolatino, el certificado solo se instala si es vigente y de ESA llave, y todo antes de «nginx -t»; (6) Cloudflare (reglas.json):
+     strict, HTTPS siempre, TLS ≥ 1.2, y la única excepción posible es el sandbox en «flexible» mientras su origen no tiene certificado.
+     Prueba: pruebas/infra/origen-https.test.sh. Al revés: alrevesOrigenHttps. */
+  origenHttps() {
+    const G = "origenHttps", IP = "2.31.196.167", RESCATE = ".github/workflows/sandbox-rescate.yml";
+    const privada = (ip) => /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|0\.0\.0\.0$|169\.254\.)/.test(ip);
+    for (const f of archivos) {
+      if (!/^(apps|packages|services|infra|scripts|\.github)\//.test(f) || /(^|\/)node_modules\//.test(f) || !/\.(tsx?|jsx?|mjs|cjs|json|sh|ya?ml|conf|toml|env|py|swift|java|kt|kts|gradle|xml|plist|html)$|\/[^./]+$/.test(f)) continue;
+      let t; try { t = readFileSync(f, "utf8"); } catch { continue; }
+      t.split("\n").forEach((l, i) => {
+        if (f !== RESCATE && l.includes(IP)) falla(G, f, i + 1, "la IP del sandbox: el sandbox es https://pruebas.tolatino.com (Cloudflare delante); por la IP no hay HTTPS ni WAF");
+        for (const m of l.matchAll(/http:\/\/(\d{1,3}(?:\.\d{1,3}){3})/g)) if (f !== RESCATE && !privada(m[1])) falla(G, f, i + 1, `http:// a una IP pública (${m[1]}): sin cifrar y sin Cloudflare`);
+        if (/http:\/\/([a-z0-9-]+\.)*tolatino\.com\b/i.test(l)) falla(G, f, i + 1, "una dirección http:// a tolatino.com: siempre https");
+      });
+    }
+    const A = "apps/mobile/apps.json", Y = "infra/pruebas/docker-compose.yml", N = "infra/pruebas/nginx-pruebas.conf", D = "infra/pruebas/deploy.sh", R = "infra/produccion/cloudflare/reglas.json";
+    const srv = existsSync(A) ? JSON.parse(readFileSync(A, "utf8")).servidor ?? {} : {};
+    if (srv.pruebas !== "https://pruebas.tolatino.com" || !/^https:\/\//.test(srv.produccion ?? "")) falla(G, A, 0, "las cuatro apps van a https://pruebas.tolatino.com (pruebas) y a https en producción");
+    const y = existsSync(Y) ? readFileSync(Y, "utf8") : "";
+    if (!/\n      TOLATINO_URL: \$\{TOLATINO_URL:-https:\/\/pruebas\.tolatino\.com\}\n/.test(y) || !/\n      PASSKEY_ORIGENES: \$\{PASSKEY_ORIGENES:-https:\/\/pruebas\.tolatino\.com\}\n/.test(y))
+      falla(G, Y, 0, "la app del sandbox sabe su dirección: TOLATINO_URL y PASSKEY_ORIGENES con https://pruebas.tolatino.com");
+    const n = existsSync(N) ? readFileSync(N, "utf8").replace(/#.*$/gm, "") : "";
+    const srvN = n.slice(n.indexOf("server {"));
+    if (!/^include \/etc\/nginx\/tolatino-cloudflare\.conf;$/m.test(n.slice(0, n.indexOf("server {")))) falla(G, N, 0, "nginx del sandbox: la IP real del vecino solo desde Cloudflare (include tolatino-cloudflare.conf antes del server)");
+    if (!/\n    listen 80 default_server;\n    listen \[::\]:80 default_server;\n\s*include \/etc\/nginx\/tolatino-ssl\.conf;\n/.test(srvN)) falla(G, N, 0, "nginx del sandbox: el 443 con el certificado de origen (include tolatino-ssl.conf en el server)");
+    const hsts = /map \$https \$tolatino_hsts \{ on "([^"]*)"; default ""; \}/.exec(n)?.[1];
+    if (!hsts || !/^max-age=\d+$/.test(hsts) || !/\n    add_header Strict-Transport-Security \$tolatino_hsts always;\n/.test(srvN)) falla(G, N, 0, "HSTS solo por https (map $https) y prudente: max-age y nada más (sin preload ni includeSubDomains)");
+    if (/preload|includeSubDomains/i.test(n)) falla(G, N, 0, "HSTS sin preload ni includeSubDomains (preload no se deshace; tolatino.com sigue en otro sitio)");
+    for (const m of n.matchAll(/proxy_set_header X-Forwarded-Proto ([^;]+);/g)) if (m[1] !== "$scheme") falla(G, N, 0, `X-Forwarded-Proto ${m[1]}: tiene que ser $scheme (el que manda el cliente se puede inventar; con él las cookies Secure)`);
+    const d = existsSync(D) ? readFileSync(D, "utf8").split("\n").filter((l) => !/^\s*#/.test(l)).join("\n") : "";
+    const fn = /\norigen_https\(\) \{\n([\s\S]*?)\n\}\n/.exec(d)?.[1] ?? "";
+    if (!fn) falla(G, D, 0, "deploy.sh prepara el origen cifrado (origen_https)");
+    else {
+      if (!/\( umask 077; openssl genpkey [^\n]*-out "\$ORIGEN_LLAVE\.nueva"/.test(fn) || !/chmod 600 "\$ORIGEN_LLAVE"/.test(fn) || !/if \[ ! -s "\$ORIGEN_LLAVE" \]; then/.test(fn))
+        falla(G, D, 0, "la llave del origen nace UNA vez en el servidor (si no existe), con umask 077 y 600");
+      if (!/^ORIGEN_LLAVE=\/etc\/tolatino\/origen\.key;/m.test(d) || /(cp|install|cat|mv|tee|scp|curl)[^\n]*"\$ORIGEN_LLAVE"(?!\.nueva)[^\n]*(\/var\/www|\$e\/|estado)/.test(fn) || /\$ORIGEN_LLAVE[^\n]*>\s*"?\$e\//.test(fn))
+        falla(G, D, 0, "la llave del origen vive en /etc/tolatino y nunca se copia a /estado/ ni sale del servidor (solo la solicitud)");
+      if (!/openssl x509 -in "\$nuevo" -noout -checkend 86400/.test(fn) || !/openssl x509 -in "\$nuevo" -noout -pubkey[^\n]*\)" = "\$pub_llave" \]/.test(fn) || !/pub_llave=\$\(openssl pkey -in "\$ORIGEN_LLAVE" -pubout/.test(fn))
+        falla(G, D, 0, "el certificado de origen solo se instala si es vigente y de la llave de ESTE servidor (si no, el 443 se cae en strict)");
+      if (!/\[ -s "\$ORIGEN_CERT_PEM" \] && \[ "\$\(openssl x509 -in "\$ORIGEN_CERT_PEM" -noout -pubkey[^\n]*\)" = "\$pub_llave" \]; then\n\s*printf 'listen 443 ssl/.test(fn) || !/: > "\$n\/tolatino-ssl\.conf"/.test(fn))
+        falla(G, D, 0, "el 443 se enciende solo con el certificado de esta llave; sin él, tolatino-ssl.conf vacío (solo el 80)");
+      if (!/set_real_ip_from[\s\S]*real_ip_header CF-Connecting-IP;/.test(fn) || !/infra\/comun\/cloudflare-rangos\.txt/.test(fn)) falla(G, D, 0, "la IP real del vecino solo desde los rangos de Cloudflare del repo");
+    }
+    const iO = d.indexOf("\norigen_https || aviso "), iN = d.indexOf("\nif nginx -t; then\n");
+    if (iO < 0 || iN < 0 || iO > iN) falla(G, D, 0, "origen_https se llama (con «|| aviso») antes de «nginx -t»: un fallo nunca corta el despliegue");
+    const r = existsSync(R) ? JSON.parse(readFileSync(R, "utf8")) : {};
+    if (r.ssl !== "strict" || r.always_use_https !== "on" || r.min_tls_version !== "1.2") falla(G, R, 0, "Cloudflare: SSL «Full (strict)», HTTPS siempre y TLS ≥ 1.2");
+    const ct = r.config_temporal ?? [];
+    if (ct.length > 1 || ct.some((c) => c.expresion !== '(http.host eq "pruebas.tolatino.com")' || !["flexible", "full"].includes(c.ssl)))
+      falla(G, R, 0, "la única excepción a strict es el sandbox (http.host eq \"pruebas.tolatino.com\") mientras su origen no tiene certificado");
+    if ((r.dns ?? []).some((x) => x.nombre === "pruebas" && x.proxied !== true)) falla(G, R, 0, "pruebas.tolatino.com detrás de Cloudflare (proxied)");
+  },
+
   /* 9h · listaConPermiso (la lista de la landing y los teléfonos: Opus; fase9-apertura.md §4 9h, §6 #14): (1) early_access no guarda el teléfono otra vez, ni IP,
      ni dispositivo (la cuenta verificada ya lo tiene, decisión E); no se borra salvo la purga a los 30 días; (2) anotarse pasa por el código de entrada de
      siempre (verificarCodigo: topes por teléfono y por dirección) y las acciones de la landing miran mismoOrigen; (3) la landing usa las dos líneas fijas de
