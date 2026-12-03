@@ -532,12 +532,41 @@ export function funcionesDe(texto) {
     apps/web/lib/datos/mapa.ts, que clasifica cada una en «notas» de packages/db/mapa-de-datos.json) que una migración crea: `alter table T … add column C` y las
     columnas de `create table T (…)`. Sin comentarios ni textos entre comillas. → [{ tabla, columna }] (sin repetir). */
 export const RE_COLUMNA_NOTA = /(^|_)(reason|note|notes|motivo|nota|notas)$/;
+/** Quita comentarios (-- y /* *​/ anidados) y textos entre comillas simples en UNA sola pasada que sigue las comillas: un «--» dentro de un texto no es un comentario, ni un
+    «'» dentro de un comentario abre un texto. Los textos quedan como '' y los identificadores entre comillas dobles se conservan. */
+export function sinComentariosNiTextos(t) {
+  const n = t.length;
+  let o = "", i = 0;
+  while (i < n) {
+    const c = t[i], d = t[i + 1];
+    if (c === "-" && d === "-") { while (i < n && t[i] !== "\n") i++; o += " "; }
+    else if (c === "/" && d === "*") {
+      let h = 1; i += 2;
+      while (i < n && h) { if (t[i] === "/" && t[i + 1] === "*") { h++; i += 2; } else if (t[i] === "*" && t[i + 1] === "/") { h--; i += 2; } else i++; }
+      o += " ";
+    } else if (c === "'") {
+      i++;
+      while (i < n) { if (t[i] === "'") { if (t[i + 1] === "'") { i += 2; continue; } break; } i++; }
+      i++; o += "''";
+    } else if (c === '"') { let j = i + 1; while (j < n && t[j] !== '"') j++; o += t.slice(i, j + 1); i = j + 1; }
+    else { o += c; i++; }
+  }
+  return o;
+}
+// [esquema.]tabla: se toma la tabla (una migración puede decir «alter table app.foo»).
+const TABLA_SQL = '(?:"?[a-z_][a-z0-9_]*"?\\s*\\.\\s*)?"?([a-z_][a-z0-9_]*)"?';
+const PALABRA_DE_RESTRICCION = /^(constraint|primary|foreign|unique|check|exclude)$/i;
 export function columnasDeNota(texto) {
-  const t = String(texto ?? "").replace(/\/\*[\s\S]*?\*\//g, " ").replace(/--[^\n]*/g, " ").replace(/'(?:[^']|'')*'/g, "''"), out = new Map();
+  const t = sinComentariosNiTextos(String(texto ?? "")), out = new Map();
   const ver = (tabla, col) => { if (RE_COLUMNA_NOTA.test(col)) out.set(`${tabla}.${col}`, { tabla, columna: col }); };
-  for (const m of t.matchAll(/\balter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?(?:"?public"?\.)?"?([a-z_][a-z0-9_]*)"?([^;]*)/gi))
-    for (const c of m[2].matchAll(/\badd\s+column\s+(?:if\s+not\s+exists\s+)?"?([a-z_][a-z0-9_]*)"?/gi)) ver(m[1].toLowerCase(), c[1].toLowerCase());
-  for (const m of t.matchAll(/\bcreate\s+(?:unlogged\s+|temp(?:orary)?\s+)?table\s+(?:if\s+not\s+exists\s+)?(?:"?public"?\.)?"?([a-z_][a-z0-9_]*)"?\s*\(/gi)) {
+  for (const m of t.matchAll(new RegExp(`\\balter\\s+table\\s+(?:if\\s+exists\\s+)?(?:only\\s+)?${TABLA_SQL}([^;]*)`, "gi"))) {
+    const tabla = m[1].toLowerCase();
+    // add [column] [if not exists] C   (sin «column» no puede ser constraint, primary, unique, foreign, check ni exclude)
+    for (const c of m[2].matchAll(/\badd\s+(column\s+)?(?:if\s+not\s+exists\s+)?"?([a-z_][a-z0-9_]*)"?/gi)) if (c[1] || !PALABRA_DE_RESTRICCION.test(c[2])) ver(tabla, c[2].toLowerCase());
+    // rename [column] A to C   (la columna que se llama C después)
+    for (const c of m[2].matchAll(/\brename\s+(?:column\s+)?"?[a-z_][a-z0-9_]*"?\s+to\s+"?([a-z_][a-z0-9_]*)"?/gi)) ver(tabla, c[1].toLowerCase());
+  }
+  for (const m of t.matchAll(new RegExp(`\\bcreate\\s+(?:unlogged\\s+|temp(?:orary)?\\s+)?table\\s+(?:if\\s+not\\s+exists\\s+)?${TABLA_SQL}\\s*\\(`, "gi"))) {
     let d = 1, cur = "";
     const defs = [];
     for (let i = m.index + m[0].length; i < t.length; i++) {
@@ -1516,17 +1545,29 @@ export function correrCorredor({ nombres, url, topeMs = topeCorredorMs(), lanzar
   });
 }
 
+/** 3 dic · La DATABASE_URL de un secretos.env (base.sh la reescribe al crear la base) y dónde está ese archivo (como entorno.cjs: PRUEBAS_SECRETOS o <salida>/secretos.env). */
+export const leerDatabaseUrl = (texto) => /^DATABASE_URL=(.+)$/m.exec(String(texto ?? ""))?.[1]?.trim() || null;
+export const secretosDe = (env = process.env) => env.PRUEBAS_SECRETOS || join(resolve(env.PRUEBAS_SALIDA || join(tmpdir(), "tolatino-pruebas")), "secretos.env");
+
 /** Lo que pruebasAqui lee y lanza de verdad (inyectable: los casos le dan uno de mentira, como buscarEvidencia con ioReal). */
 export function ioPruebas() {
   return {
+    // 3 dic · Los teléfonos de prueba: la cuenta, la orden y la recreación salen de telefono-base.cjs (SIN cargar entorno.cjs: copiaría secretos.env a este proceso y los
+    // hijos heredarían una clave que base.sh cambia al recrear). Se cuenta en el MISMO contenedor que la orden borra; tras recrear se relee la DATABASE_URL nueva.
     telefonos: {
-      contar: () => { const TL = createRequire(import.meta.url)("../../pruebas/lib/telefono-libre.cjs"); return { ocupados: TL.contarOcupados(), total: TL.TOTAL, umbral: TL.UMBRAL }; },
-      orden: () => createRequire(import.meta.url)("../../pruebas/lib/telefono-libre.cjs").ordenRecrear(),
+      contar: () => { const TB = createRequire(import.meta.url)("../../pruebas/lib/telefono-base.cjs"); return { ocupados: TB.contarOcupados(process.env), total: TB.TOTAL, umbral: TB.UMBRAL }; },
+      orden: () => createRequire(import.meta.url)("../../pruebas/lib/telefono-base.cjs").ordenRecrear(process.env),
       recrear: () => {
-        try { execFileSync("bash", ["-c", createRequire(import.meta.url)("../../pruebas/lib/telefono-libre.cjs").ordenRecrear()], { cwd: RAIZ, encoding: "utf8", timeout: 600_000, stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 }); return { ok: true }; }
-        catch (e) { return { ok: false, motivo: String(e?.stderr || e?.message || e).trim().split("\n").slice(-1)[0].slice(0, 200) }; }
+        try {
+          execFileSync("bash", ["-c", createRequire(import.meta.url)("../../pruebas/lib/telefono-base.cjs").ordenRecrear(process.env)], { cwd: RAIZ, encoding: "utf8", timeout: 600_000, stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
+        } catch (e) { return { ok: false, motivo: String(e?.stderr || e?.message || e).trim().split("\n").slice(-1)[0].slice(0, 200) }; }
+        // base.sh dejó la clave nueva en secretos.env: los hijos (las pruebas) la heredan de este proceso, no la vieja.
+        try { const u = leerDatabaseUrl(readFileSync(secretosDe(process.env), "utf8")); if (u) process.env.DATABASE_URL = u; else return { ok: false, motivo: "la base se recreó pero secretos.env no trae DATABASE_URL" }; }
+        catch (e) { return { ok: false, motivo: `la base se recreó pero no pude releer secretos.env (${String(e?.message ?? e).split("\n")[0].slice(0, 100)})` }; }
+        return { ok: true };
       },
       base: async () => await asegurarBase(),
+      servidorVivo: () => { try { return servidorEn(urlLocal())?.ok === true; } catch { return false; } },
     },
     url: () => urlLocal(),
     puertos: (url) => createRequire(import.meta.url)("../../pruebas/lib/puertos.cjs").resolver({ PRUEBAS_URL: url }),
@@ -1643,18 +1684,22 @@ export async function servidorListo({ cabeza = "HEAD", io = ioPruebas() }) {
 
 /** 3 dic · Antes de la parte local: ¿pasaron del 90 % los teléfonos de prueba 570-555 de la base local? → { ok, linea } (linea vacía si todo bien). io = { contar() → ocupados,
     total, umbral, orden() → la orden que recrea la base, recrear() → { ok, motivo }, base() → asegurarBase (la base nueva contesta) }; todo inyectable. */
-export async function cuidarTelefonos({ io }) {
+export async function cuidarTelefonos({ io, necesitaServidor = false }) {
   let c;
   try { c = await io.contar(); } catch (e) { return { ok: true, linea: `SALTADO: no pude contar los teléfonos de prueba 570-555 de la base local (${String(e?.message ?? e).split("\n")[0].slice(0, 120)}); sigo sin recrearla` }; }
   const ocupados = Number(c?.ocupados), total = Number(c?.total), umbral = Number(c?.umbral);
   if (!Number.isFinite(ocupados) || !(total > 0) || !(umbral > 0)) return { ok: true, linea: "SALTADO: la cuenta de teléfonos de prueba 570-555 no es un número; sigo sin recrear la base" };
   if (!(ocupados >= total * umbral)) return { ok: true, linea: "" };
-  const orden = io.orden(), pct = Math.round((ocupados / total) * 100);
+  let orden;
+  try { orden = io.orden(); } catch (e) { return { ok: false, linea: `FALTA: teléfonos de prueba 570-555: ${ocupados} de ${total} ocupados y no puedo armar la orden que recrea la base (${String(e?.message ?? e).split("\n")[0].slice(0, 160)}); ninguna prueba corrió` }; }
+  const pct = Math.round((ocupados / total) * 100);
   const r = await io.recrear();
   if (!r?.ok) return { ok: false, linea: `FALTA: teléfonos de prueba 570-555: ${ocupados} de ${total} ocupados (${pct} %, pasa del ${Math.round(umbral * 100)} %) y no pude recrear la base local (${r?.motivo ?? "sin motivo"}); ninguna prueba corrió. Hazlo a mano: ${orden}` };
   const b = await io.base();
   if (!b?.ok) return { ok: false, linea: `FALTA: recreé la base local (teléfonos 570-555: ${ocupados} de ${total}) y no contesta: ${b?.motivo ?? "sin motivo"}; ninguna prueba corrió` };
-  return { ok: true, linea: `CORRIÓ: teléfonos de prueba 570-555: ${ocupados} de ${total} ocupados (${pct} %, pasa del ${Math.round(umbral * 100)} %): recreé la base local (${orden}) y sigo` };
+  // base.sh pone una clave NUEVA a la base: un servidor de desarrollo ya levantado sigue con la vieja y sus pruebas saldrían rojas por una razón equivocada.
+  if (necesitaServidor && io.servidorVivo && (await io.servidorVivo()) === true) return { ok: false, linea: `FALTA: reinicia el servidor de desarrollo (la base cambió de clave): recreé la base local por los teléfonos de prueba 570-555 (${ocupados} de ${total} ocupados) y el servidor que contesta sigue con la clave vieja; arráncalo otra vez con «next dev» desde este árbol y repite la orden; ninguna prueba corrió` };
+  return { ok: true, linea: `CORRIÓ: teléfonos de prueba 570-555: ${ocupados} de ${total} ocupados (${pct} %, pasa del ${Math.round(umbral * 100)} %): recreé la base local (${orden}) y sigo (DATABASE_URL nueva para las pruebas)` };
 }
 
 /** Las pruebas de lo tocado, aquí: si hay alguna de punta a punta, el servidor de desarrollo de ESTE árbol con su base al día y calentarlo (las al
@@ -1672,7 +1717,7 @@ export async function pruebasAqui({ pruebas, cabeza = "HEAD", archivos = [], dec
   // 3 dic · Los teléfonos de prueba 570-555 (10 000): al pasar del 90 % ocupados, las pruebas que piden un número nuevo fallan por una razón equivocada. Se recrea la base
   // sola con la orden de telefono-libre.cjs (ordenRecrear) y se sigue; si no se puede contar, se dice y se sigue; si recrearla falla, ninguna prueba corre.
   if (io.telefonos) {
-    const tf = await cuidarTelefonos({ io: io.telefonos });
+    const tf = await cuidarTelefonos({ io: io.telefonos, necesitaServidor: e2e.length > 0 });
     if (tf.linea) di(tf.ok, tf.linea);
     if (!tf.ok) return false;
   }
@@ -3060,6 +3105,25 @@ async function casos() {
       ok(falto(q, /^FALTA: teléfonos de prueba 570-555/) && !q.reg.correr.length, "pruebasAqui: no se pudo recrear la base de teléfonos → FALTA y no corre ninguna prueba");
       q = await PA({ telefonos: TF({ ocupados: 100 }).io });
       ok(q.bien && !q.dichas.some((z) => /teléfonos de prueba/.test(z.linea)), "pruebasAqui: teléfonos bien → ni una línea de más");
+      // La base recreada trae clave NUEVA: un servidor de desarrollo ya levantado sigue con la vieja → FALTA (solo si hay pruebas de punta a punta); la orden se arma sin shell injection.
+      const SV = (vivo) => ({ ...TF({ ocupados: 9400 }).io, servidorVivo: async () => vivo });
+      r = await cuidarTelefonos({ io: SV(true), necesitaServidor: true });
+      ok(!r.ok && /^FALTA: reinicia el servidor de desarrollo \(la base cambió de clave\)/.test(r.linea), "teléfonos de prueba: recreada y con un servidor levantado con la clave vieja → FALTA «reinicia el servidor (la base cambió de clave)»");
+      r = await cuidarTelefonos({ io: SV(true), necesitaServidor: false }); const r2 = await cuidarTelefonos({ io: SV(false), necesitaServidor: true });
+      ok(r.ok && r2.ok && /DATABASE_URL nueva/.test(r.linea), "teléfonos de prueba: sin pruebas de punta a punta, o sin servidor levantado → sigue");
+      q = await PA({ telefonos: SV(true) }); // la prueba por defecto de PA es de punta a punta
+      ok(falto(q, /^FALTA: reinicia el servidor de desarrollo \(la base cambió de clave\)/) && !q.reg.correr.length, "pruebasAqui: base recreada con servidor de la clave vieja → FALTA y no corre");
+      r = await cuidarTelefonos({ io: { ...TF({ ocupados: 9400 }).io, orden: () => { throw new Error("nombre no válido"); } } });
+      ok(!r.ok && /no puedo armar la orden.*nombre no válido/.test(r.linea), "teléfonos de prueba: sin poder armar la orden → FALTA (no recrea a ciegas)");
+      {
+        const TB = createRequire(import.meta.url)("../../pruebas/lib/telefono-base.cjs");
+        const o = TB.ordenRecrear({ PRUEBAS_DB_CONT: "mi-db_1.x", PRUEBAS_SALIDA: "/a b/it's" });
+        ok(o === "docker rm -f 'mi-db_1.x' && docker volume rm 'mi-db_1.x-data' && PRUEBAS_SALIDA='/a b/it'\\''s' PRUEBAS_DB_CONT='mi-db_1.x' bash pruebas/servir/base.sh" && TB.ordenRecrear({}).startsWith("docker rm -f 'tlprueba-db-1' && "), "ordenRecrear: contenedor y valores PRUEBAS_* entre comillas");
+        let malos = 0; for (const n of ["x; rm -rf /", "a b", "$(id)", "-x", "A", "", "a`b"]) { try { if (n === "") { TB.ordenRecrear({ PRUEBAS_DB_CONT: n }); malos++; } else { TB.ordenRecrear({ PRUEBAS_DB_CONT: n }); malos++; } } catch { /* bien */ } }
+        ok(malos === 1 && !(() => { try { TB.dbDe({}); return false; } catch { return true; } })(), "ordenRecrear: un nombre de contenedor con algo fuera de [a-z0-9_.-] da error (solo el vacío cae en el de por defecto)");
+        ok(leerDatabaseUrl("A=1\nDATABASE_URL=postgres://u:p@127.0.0.1:5432/tolatino\nB=2") === "postgres://u:p@127.0.0.1:5432/tolatino" && leerDatabaseUrl("X=1") === null && leerDatabaseUrl("DATABASE_URL=") === null
+          && secretosDe({ PRUEBAS_SECRETOS: "/z/s.env" }) === "/z/s.env" && secretosDe({ PRUEBAS_SALIDA: "/o" }) === "/o/secretos.env", "secretos.env: la DATABASE_URL nueva se relee de donde base.sh la escribe");
+      }
     }
     {
       // AY (28 nov) · El CI sale a la vez que las pruebas locales; una roja aquí (o sin poder correrlas) lo cancela; en verde se sigue.
@@ -3202,6 +3266,11 @@ async function casos() {
         && cn("create table if not exists t_nueva (\n id uuid primary key,\n status_reason text not null default 'a, b',\n note text,\n reason_key text,\n constraint c check (note <> ''),\n motivo text\n);") === "t_nueva.motivo,t_nueva.note,t_nueva.status_reason"
         && cn("-- alter table x add column reason text;\n/* alter table y add column nota text; */ select 'add column note';") === "" && cn("alter table x add column notes_count int, add column denote text;") === ""
         && cn("alter table x alter column reason set not null; alter table x rename column a to b;") === "", "columnasDeNota: lee add column y las de create table con nombre de nota; ni comentarios, ni textos, ni reason_key/notes_count/denote, ni alter column");
+      // 3 dic · Formas que daban verdes falsos: add sin COLUMN, rename column … to, un «--» dentro de un texto, esquema.tabla.
+      ok(cn("alter table x add reason text") === "x.reason" && cn("alter table x add if not exists note text, add constraint c check (a > 1), add primary key (note), add unique (reason), add foreign key (a) references b(c), add check (note is not null)") === "x.note", "columnasDeNota: «add C» sin COLUMN, sin confundirse con constraint, primary, unique, foreign ni check");
+      ok(cn("alter table x rename column a to reason;\nalter table y rename b to motivo;\nalter table z rename to nota;\nalter table w rename constraint a to note") === "x.reason,y.motivo", "columnasDeNota: rename [column] A to C da la columna C (y rename to / rename constraint no)");
+      ok(cn("comment on table x is 'a -- b';\nalter table y add column nota text;") === "y.nota" && cn("select 'it''s -- /*'; alter table y add column note text; /* ' */ alter table z add column reason text;") === "y.note,z.reason" && cn("-- it's\nalter table y add column notes text;") === "y.notes" && cn("alter table y add column note text; -- add column reason") === "y.note", "columnasDeNota: un «--» o «/*» dentro de un texto no es un comentario, ni un «'» dentro de un comentario abre un texto");
+      ok(cn("alter table app.foo add column reason text; alter table public.bar add column note text; alter table \"s\".\"baz\" add column motivo text; create table app.t (id int, nota text);") === "bar.note,baz.motivo,foo.reason,t.nota", "columnasDeNota: esquema.tabla da la tabla (no el esquema)");
       const MN = "packages/db/migrations/0300_n.sql", MS = "packages/db/migrations/0301_s.sql";
       const catN = catalogoDe(["pruebas/e2e/nota9u2.cjs", "pruebas/alreves/alreves9u2.cjs", "pruebas/alreves/alreves1a.cjs"]);
       const migrN = { texto: (f) => (f === MN ? "alter table soporte add column if not exists staff_note text;" : f === MS ? "alter table soporte add column kind text;" : ""), antes: () => null };

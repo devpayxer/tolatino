@@ -97,12 +97,12 @@ SMS · WhatsApp API · envío de correo (SES) · Stripe · tiendas Apple ($99/a�
   aquí en paralelo; una roja local (o no poder correrlas) la cancela con `gh run cancel` y lo dice (nada más se lanza); en verde se espera al CI y
   solo se declara éxito cuando terminaron las dos cosas. Ctrl-C/SIGTERM mientras corren las dos también la cancela; si la cancelación falla, se dice a
   gritos con la orden a mano. Antes de correr pruebas locales comprueba la base (`pg_isready` en `tlprueba-db-1`): si Docker o los contenedores estaban
-  caídos arranca `dockerd` y hace `docker start` (nunca para ni recrea), y si no contesta para con «la base local de pruebas no contesta: …».
+  caídos arranca `dockerd` y hace `docker start` (nunca para ni recrea, salvo `cuidarTelefonos` por teléfonos de prueba llenos, más abajo), y si no contesta para con «la base local de pruebas no contesta: …».
   **Cuatro arreglos (3 dic):** (1) tras un reinicio, si `docker start` dice `mkdir …/io.containerd.runtime.v2.task/moby/<id>: file exists`, borra solo ese
   directorio (estado de ejecución del contenedor, tras comprobar que el id es el de Docker) y reintenta una vez; cualquier otro error se informa igual.
   (2) `--dirigida`, `--repaso`, `--subir` y `--local` paran con un árbol con cambios sin commit **listando los archivos** y avisando que pueden ser restos de
   un «al revés» cortado por un reinicio (no restaura solo). (3) Antes de la parte local, si los teléfonos de prueba 570-555 pasan del 90 %, recrea la base
-  local con la orden de `pruebas/lib/telefono-libre.cjs` y lo dice en una línea; y el motivo de una excepción en el corredor del «al revés» (`motivoDeOtraCosa`)
+  local con la orden de `pruebas/lib/telefono-base.cjs` (sin efectos al cargarse: `subir.mjs` no carga `entorno.cjs`; cuenta en el mismo contenedor que borra, nunca por `DATABASE_URL`; nombre validado y valores entre comillas), relee la `DATABASE_URL` nueva de `secretos.env` para las pruebas hijas y, si hay pruebas de punta a punta y un servidor levantado con la clave vieja, para con «reinicia el servidor (la base cambió de clave)»; lo dice en una línea; y el motivo de una excepción en el corredor del «al revés» (`motivoDeOtraCosa`)
   ya no se corta a 200 caracteres. (4) Una migración que añade una columna `reason`/`*_reason`/`note`/`*_note`/`notes`/`motivo`/`*_motivo`/`nota`/`*_nota`/`notas`
   arrastra `nota9u2` y `alreves9u2` a la parte local; el guardián `columnaDeNotaClasificada` exige que toda columna así de una tabla que sale en «Descargar
   mis datos» esté en «notas» del mapa de datos (las de tablas que nunca salen no se clasifican, como en `nota9u2`).

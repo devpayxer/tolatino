@@ -19012,10 +19012,16 @@ const guardianes = {
     const G = "telefonoPruebaAvisaLlena", L = "pruebas/lib/telefono-libre.cjs", NN = "pruebas/lib/negocio-nuevo.cjs";
     if (!existsSync(L)) return falla(G, L, 0, "falta el ayudante de los teléfonos de prueba");
     const t = sinComent(L);
-    if (!/UMBRAL = 0\.9\b/.test(t) || !/if \(!\(ocupados >= TOTAL \* UMBRAL\)\) return false;/.test(t)) falla(G, L, 0, "el aviso salta al pasar del 90 % ocupado (UMBRAL = 0.9 sobre TOTAL)");
+    const TBF = "pruebas/lib/telefono-base.cjs";
+    if (!existsSync(TBF)) return falla(G, TBF, 0, "falta telefono-base.cjs (el umbral, la cuenta y la orden que recrea la base, sin efectos al cargarse)");
+    const tb = sinComent(TBF);
+    if (!/require\('\.\/telefono-base\.cjs'\)/.test(t)) falla(G, L, 0, "telefono-libre.cjs toma TOTAL, UMBRAL, SQL_OCUPADOS y ordenRecrear de telefono-base.cjs (una sola fuente)");
+    if (/require\(['"]\.\/entorno\.cjs['"]\)/.test(tb)) falla(G, TBF, 0, "telefono-base.cjs no carga entorno.cjs (scripts/ci/subir.mjs lo lee y no debe copiar secretos.env a su entorno)");
+    if (!/UMBRAL = 0\.9\b/.test(tb) || !/if \(!\(ocupados >= TOTAL \* UMBRAL\)\) return false;/.test(t)) falla(G, L, 0, "el aviso salta al pasar del 90 % ocupado (UMBRAL = 0.9 sobre TOTAL)");
     if (!/if \(revisado\) return false;\s*revisado = true;/.test(t)) falla(G, L, 0, "el aviso sale una sola vez por proceso (revisado)");
     if ((t.match(/Recrea la base local: \$\{ordenRecrear\(\)\}/g) ?? []).length < 2) falla(G, L, 0, "el aviso y el error final dicen la misma orden (ordenRecrear()) para recrear la base local");
-    if (!/docker rm -f \$\{ENT\.DB\} && docker volume rm \$\{ENT\.DB\}-data && /.test(t) || !/bash pruebas\/servir\/base\.sh`;/.test(t)) falla(G, L, 0, "la orden recrea de verdad la base local: quita el contenedor y su volumen y corre pruebas/servir/base.sh");
+    if (!/docker rm -f \$\{entre\(DB\)\} && docker volume rm \$\{entre\(DB \+ '-data'\)\} && /.test(tb) || !/bash pruebas\/servir\/base\.sh`;/.test(tb)) falla(G, L, 0, "la orden recrea de verdad la base local: quita el contenedor y su volumen y corre pruebas/servir/base.sh");
+    if (!/execFileSync\('docker', \['exec', '-i', dbDe\(env\), 'psql'/.test(tb) || /DATABASE_URL/.test(tb.replace(/leerDatabaseUrl[^\n]*/, "")) || !/NOMBRE = \/\^\[a-z0-9\]\[a-z0-9_\.-\]\*\$\/;/.test(tb) || !/if \(!NOMBRE\.test\(n\)\) throw/.test(tb) || !/\$\{k\}=\$\{entre\(env\[k\]\)\}/.test(tb)) falla(G, TBF, 0, "la cuenta de teléfonos sale del MISMO contenedor que ordenRecrear borra (docker exec en dbDe(env), nunca DATABASE_URL), el nombre del contenedor se valida y cada valor PRUEBAS_* va entre comillas");
     if ((t.match(/if \(prefijo === PREFIJO\) avisarSiLlena\(/g) ?? []).length < 2) falla(G, L, 0, "telefonoLibre y telefonosLibres avisan al pasar del 90 %");
     if (!/if \(!revisado\) avisarSiLlena\(/.test(t)) falla(G, L, 0, "telNuevo avisa al pasar del 90 %");
     if (!/throw new Error\(mensajeSinLibres\(/.test(t)) falla(G, L, 0, "el error final de «no queda un teléfono libre» sale de mensajeSinLibres (con la orden)");
@@ -21762,9 +21768,15 @@ const guardianes = {
       if (/\b(checkout|restore|reset|clean|stash)\b/.test(ms.replace(/git checkout -- <archivo>/, ""))) falla(G, S, 0, "mensajeArbolSucio no restaura nada: solo avisa (la restauración la decide quien mira el diff)");
       // (3) teléfonos de prueba 570-555: la cuenta y la orden salen de telefono-libre.cjs, y se miran después de levantar la base y antes del servidor.
       const ip = /export function ioPruebas\([\s\S]*?\n\}\n/.exec(s)?.[0] ?? "";
-      if (!/TL\.contarOcupados\(\)/.test(ip) || !/total: TL\.TOTAL, umbral: TL\.UMBRAL/.test(ip) || (ip.match(/\.ordenRecrear\(\)/g) ?? []).length < 2) falla(G, S, 0, "ioPruebas.telefonos cuenta con contarOcupados, usa TOTAL y UMBRAL de telefono-libre.cjs y recrea con SU ordenRecrear (una sola fuente)");
+      if (!/TB\.contarOcupados\(process\.env\)/.test(ip) || !/total: TB\.TOTAL, umbral: TB\.UMBRAL/.test(ip) || (ip.match(/\.ordenRecrear\(process\.env\)/g) ?? []).length !== 2 || !/telefono-base\.cjs/.test(ip)) falla(G, S, 0, "ioPruebas.telefonos cuenta con contarOcupados (en el contenedor que se borra), usa TOTAL y UMBRAL de telefono-base.cjs y recrea con SU ordenRecrear (una sola fuente)");
+      if (/entorno\.cjs|telefono-libre\.cjs/.test(s.replace(/\/\*[\s\S]*?\*\//g, ""))) falla(G, S, 0, "subir.mjs no carga entorno.cjs ni telefono-libre.cjs (copiarían secretos.env a este proceso: los hijos heredarían una clave que base.sh cambia al recrear la base); lee telefono-base.cjs");
+      if (!/process\.env\.DATABASE_URL = u;/.test(ip) || !/leerDatabaseUrl\(readFileSync\(secretosDe\(process\.env\), "utf8"\)\)/.test(ip) || !/servidorVivo: \(\) =>/.test(ip)) falla(G, S, 0, "tras recrear la base se relee la DATABASE_URL nueva (secretos.env) para las pruebas hijas, y cuidarTelefonos puede saber si hay un servidor levantado con la clave vieja");
+      if (!/await cuidarTelefonos\(\{ io: io\.telefonos, necesitaServidor: e2e\.length > 0 \}\)/.test(s) || !/necesitaServidor && io\.servidorVivo && \(await io\.servidorVivo\(\)\) === true\) return \{ ok: false/.test(s)) falla(G, S, 0, "con pruebas de punta a punta y un servidor levantado, recrear la base para con «reinicia el servidor (la base cambió de clave)»");
+      // La ÚNICA recreación de la base pasa por ordenRecrear dentro de ioPruebas.telefonos (AY: nunca para ni recrea, salvo por teléfonos llenos); ioBase y asegurarBase no recrean.
+      const abib = /export async function asegurarBase\([\s\S]*?\n\}/.exec(s)?.[0] + /export function ioBase\([\s\S]*?\n\}/.exec(s)?.[0];
+      if ((s.slice(0, s.indexOf("\nasync function casos()")).match(/ordenRecrear\(/g) ?? []).length !== 2 || (ip.match(/ordenRecrear\(/g) ?? []).length !== 2 || /ordenRecrear|bash pruebas\/servir\/base\.sh(?! --sin-datos)|docker rm|volume rm/.test(abib.replace(/\/\/[^\n]*/g, ""))) falla(G, S, 0, "AY: la única recreación de la base pasa por ordenRecrear dentro de ioPruebas.telefonos (cuidarTelefonos, por teléfonos llenos); ioBase y asegurarBase no recrean ni paran nada");
       const pa = /export async function pruebasAqui\([\s\S]*?\n\}\n/.exec(s)?.[0] ?? "";
-      const ib0 = pa.indexOf("await io.base()"), it0 = pa.indexOf("await cuidarTelefonos({ io: io.telefonos })"), is0 = pa.indexOf("await servidorListo(");
+      const ib0 = pa.indexOf("await io.base()"), it0 = pa.indexOf("await cuidarTelefonos({ io: io.telefonos, necesitaServidor: e2e.length > 0 })"), is0 = pa.indexOf("await servidorListo(");
       if (!(ib0 >= 0 && it0 > ib0 && is0 > it0) || !/if \(!tf\.ok\) return false;/.test(pa)) falla(G, S, 0, "pruebasAqui mira los teléfonos de prueba tras levantar la base y ANTES de comprobar el servidor (la base recreada no es la que el servidor miró); si no puede, no corre nada");
       const cu = /export async function cuidarTelefonos\([\s\S]*?\n\}\n/.exec(s)?.[0] ?? "";
       if (!/if \(!\(ocupados >= total \* umbral\)\) return \{ ok: true, linea: "" \};/.test(cu)) falla(G, S, 0, "cuidarTelefonos recrea la base solo al pasar del umbral (ocupados >= total × umbral)");
@@ -22094,7 +22106,7 @@ const guardianes = {
     if (!pa.includes("  const base = await io.base();\n  if (!base?.ok) return di(false, `FALTA: la base local de pruebas no contesta: ${base?.motivo") || !iop.includes("    base: () => asegurarBase(),\n")
       || !ab.includes("  if (await contesta()) return { ok: true, hizo };\n  let vivo = false;") || !ab.includes("await io.arrancarDocker()") || !ab.includes("let r = await io.iniciar(c.nombre);") || (ab.match(/await io\.iniciar\(c\.nombre\)/g) ?? []).length !== 2 || !ab.includes("pg_isready no contesta")
       || !ib.includes('"pg_isready"') || !ib.includes('spawn("dockerd", []') || !ib.includes('dk(["start", n]') || /\["(stop|rm|kill|restart|down|run|create|compose)"/.test(ib) || /\b(stop|rm|kill|restart)\b/.test(ab.replace(/\/\/[^\n]*/g, "")))
-      falla(G, S, 0, "AY: antes de correr pruebas aquí la base local contesta (pg_isready), o se levanta (dockerd, docker start) o se dice «la base local de pruebas no contesta: …» y no corre nada; nunca para ni recrea contenedores");
+      falla(G, S, 0, "AY: antes de correr pruebas aquí la base local contesta (pg_isready), o se levanta (dockerd, docker start) o se dice «la base local de pruebas no contesta: …» y no corre nada; nunca para ni recrea contenedores (salvo cuidarTelefonos, por teléfonos de prueba llenos: ordenRecrear)");
     if (!adl.includes('if (sinLocal) { io.decir("SALTADO: pruebas locales (--sin-local)"); return true; }') || !adl.includes("pruebasAqui({ pruebas: correr, cabeza: head, archivos, decir: (x) => io.decir(x.linea), io: io.pruebas });")
       || !/if \(!io\.limpio\(\)\) \{ if \(ci\) await ci\.cancelar\([^\n]*io\.decir\("FALTA: las pruebas locales dejaron el árbol cambiado[^\n]*return false; \}/.test(adl))
       falla(G, S, 0, "--sin-local se dice («SALTADO: pruebas locales (--sin-local)»), y con una roja aquí no se lanza");
