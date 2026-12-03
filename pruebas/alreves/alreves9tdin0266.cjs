@@ -20,12 +20,18 @@ const casos = [
   [M, MG, "(o.details->>'event_date_id')::bigint = fid and r.status = 'failed' and evt_liq_fallida_abierta(r.id)", "(o.details->>'event_date_id')::bigint = fid and r.status = 'failed' and r.manual_at is null", 'con LA regla (evt_liq_fallida_abierta)'],
   // La disputa perdida o aceptada (el banco ya devolvió)
   [M, MG, "or (tg_op = 'UPDATE' and old.status in ('lost', 'accepted'))", "", 'disputes_devuelve_fallidas'],
-  [M, MG, "r.amount_cents <= new.amount_cents and evt_liq_fallida_abierta(r.id)", "evt_liq_fallida_abierta(r.id)", 'disputes_devuelve_fallidas'],
-  [M, MG, "  select 'system', null, 'dinero.devolucion.devuelta_por_el_banco',", "  select 'system', null, 'dinero.devolucion.otra_cosa',", 'disputes_devuelve_fallidas'],
+  [M, MG, "    exit when usado + r.amount_cents > tope;\n", "", 'refunds_al_banco: resuelve por SUMA'],
+  [M, MG, "    usado := usado + r.amount_cents; n := n + 1;", "    n := n + 1;", 'refunds_al_banco: resuelve por SUMA'],
+  [M, MG, "  select p.city_id into ciudad from payments p where p.id = pid for update;", "  select p.city_id into ciudad from payments p where p.id = pid;", 'refunds_al_banco: resuelve por SUMA'],
+  [M, MG, "    values ('system', null, 'dinero.devolucion.devuelta_por_el_banco',", "    values ('system', null, 'dinero.devolucion.otra_cosa',", 'refunds_al_banco: resuelve por SUMA'],
+  [M, MG, "  perform refunds_al_banco(new.payment_id);\n  return new;\nend $$;\ndrop trigger if exists disputes_devuelve_fallidas", "  return new;\nend $$;\ndrop trigger if exists disputes_devuelve_fallidas", 'al pasar la devolución a'],
+  [M, MG, "create trigger refunds_fallida_al_banco after insert or update of status on refunds for each row when (new.status = 'failed') execute function refunds_fallida_al_banco();\n", "", 'al pasar la devolución a'],
+  [M, MG, "  if old.status in ('won', 'lost', 'accepted') and new.status is distinct from old.status then", "  if old.status in ('won') and new.status is distinct from old.status then", 'disputes_terminal'],
+  [M, MG, "create trigger disputes_terminal before update of status on disputes for each row execute function disputes_terminal();\n", "", 'disputes_terminal'],
   [M, MG, "create trigger disputes_devuelve_fallidas after insert or update of status on disputes for each row execute function disputes_devuelve_fallidas();\n", "", 'disputes_devuelve_fallidas'],
   [M, MG, "    if (new.chargeback_at, new.chargeback_dispute_id) is distinct from (old.chargeback_at, old.chargeback_dispute_id) then raise exception", "    if new.chargeback_at is distinct from old.chargeback_at then raise exception", 'lo del banco no cambia'],
   [M, MG, "    if new.retry_of is not null and exists (select 1 from refunds f where f.id = new.retry_of and f.chargeback_at is not null) then\n", "    if false then\n", 'una que devolvió el banco no se devuelve otra vez'],
-  [M, MG, "d.status in ('lost', 'accepted') and d.amount_cents >= old.amount_cents", "d.status in ('lost', 'accepted')", 'por al menos lo que falló'],
+  [M, MG, "x.chargeback_at is not null and x.id <> old.id) + old.amount_cents", "x.chargeback_at is not null and x.id <> old.id) * 0", 'sin pasar de lo que suman las disputas'],
   [M, MG, 'evt_liq_fallidas(new.event_date_id) > 0 then', 'evt_liq_fallidas(new.event_date_id) > 99 then', "la base no deja pasar a 'paying'"],
   [M, MG, 'create trigger event_settlements_fallidas before update on event_settlements for each row execute function event_settlements_fallidas();\n', '', 'sin el trigger event_settlements_fallidas'],
   [M, MG, "    if new.retry_of is not null and exists (select 1 from refunds f where f.id = new.retry_of and f.outside_at is not null) then\n", "    if false then\n", 'una devuelta por fuera no se devuelve otra vez'],
@@ -55,7 +61,8 @@ const casos = [
   [M, DA, `select f.amount_cents from refunds f where f.id = a.subject_id::bigint and f.status = 'failed' and evt_liq_fallida_abierta(f.id)) end as "porFuera"`, `select f.amount_cents from refunds f where f.id = a.subject_id::bigint and f.status = 'failed' and f.outside_at is null) end as "porFuera"`, 'con LA regla (evt_liq_fallida_abierta)'],
   [M, LQ, '    if (x.hk === "devolucion") return E2(', '    if (x.hk === "devolucion_x") return E2(', "soltarLiquidacion: una retención 'devolucion' no se suelta a mano"],
   [M, LQ, '      await retenerAuto(s.id, "devolucion"); retenidas++;\n      return;\n', '      return;\n', 'la tarea no sale fallida'],
-  [M, IN, '(await import("@/lib/evt-liquidacion")).retenidasPorDevolucion()', 'null', 'sale en el Inicio del Super Admin'],
+  [M, IN, '(await import("@/lib/evt-liquidacion")).retenidasPorDevolucion(s)', 'null', 'sale en el Inicio del Super Admin'],
+  [M, LQ, "        and (cardinality($1::text[]) = 0 or s.city_id = any($1::text[]))`, [s.cities])", "`, [s.cities])", 'sale en el Inicio del Super Admin'],
 ];
 const soloTextos = !!process.env.ALREVES_SOLO_TEXTOS;
 let bien = 0, total = 0;

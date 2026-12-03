@@ -14,6 +14,10 @@
 -- (3) (Revisión de Fable de 4481db6) La que el banco ya le devolvió a la persona: una disputa PERDIDA o ACEPTADA sobre ese cobro, por al menos lo que falló,
 --     la resuelve sin marca falsa de «por fuera»: chargeback_dispute_id/chargeback_at (la base las pone en el trigger de disputes, una vez, con su AuditEntry de sistema;
 --     nunca cambian). evt_liq_calc ya cuenta la disputa perdida (lo del organizador no cambia). No se devuelve otra vez ni se marca por fuera después.
+--     (Revisión de Fable de 35dc2bf) Por SUMA y en los dos órdenes: refunds_al_banco(cobro) resuelve las fallidas sin resolver de ese cobro, de la más
+--     vieja a la más nueva, mientras lo ya resuelto por el banco en ese cobro más la fila no pase de lo que suman sus disputas perdidas o aceptadas; corre al
+--     cerrarse una disputa Y al pasar una devolución a 'failed' (la disputa pudo cerrarse antes). Con el candado del cobro. Una disputa cerrada (ganada,
+--     perdida o aceptada) ya no cambia de estado en la base (disputes_terminal; antes solo lo cuidaba lib/disputas).
 -- (4) evt_devolucion_alerta_dias (Configuración › Eventos, 14): una retención 'devolucion' de más de esos días sale en el Inicio del Super Admin y en la alerta.
 -- compatible: columnas nuevas que admiten null (outside_*, chargeback_*), un trigger nuevo en disputes que solo escribe esas columnas y la auditoría, una clave de
 -- configuración nueva (la app anterior no las escribe; el trigger nuevo solo las mira), funciones nuevas, evt_liq_calc con la misma
@@ -58,8 +62,10 @@ begin
   if new.chargeback_dispute_id is not null or new.chargeback_at is not null then
     if new.chargeback_dispute_id is null or old.status <> 'failed' or new.status <> 'failed' or old.manual_at is not null or old.outside_at is not null or new.outside_by is not null
        or exists (select 1 from refunds x where x.retry_of = old.id)
-       or not exists (select 1 from disputes d where d.id = new.chargeback_dispute_id and d.payment_id = old.payment_id and d.status in ('lost', 'accepted') and d.amount_cents >= old.amount_cents) then
-      raise exception 'por_banco: solo la última fallida sin resolver de ese cobro, con una disputa perdida o aceptada por al menos lo que falló';
+       or not exists (select 1 from disputes d where d.id = new.chargeback_dispute_id and d.payment_id = old.payment_id and d.status in ('lost', 'accepted'))
+       or (select coalesce(sum(x.amount_cents), 0) from refunds x where x.payment_id = old.payment_id and x.chargeback_at is not null and x.id <> old.id) + old.amount_cents
+          > (select coalesce(sum(d.amount_cents), 0) from disputes d where d.payment_id = old.payment_id and d.status in ('lost', 'accepted')) then
+      raise exception 'por_banco: solo la última fallida sin resolver de ese cobro, y sin pasar de lo que suman sus disputas perdidas o aceptadas';
     end if;
     new.chargeback_at := now();
     return new;
@@ -98,25 +104,58 @@ create or replace function evt_liq_fallidas(fid bigint) returns integer language
    where o.kind = 'tickets' and (o.details->>'event_date_id')::bigint = fid and r.status = 'failed' and evt_liq_fallida_abierta(r.id)
 $$;
 
--- (3) La disputa perdida o aceptada: el banco ya le devolvió a la persona; sus fallidas de boletos sin resolver (por hasta su monto) quedan resueltas por el
---     banco, con su AuditEntry de sistema (insert-only). Una vez: solo al pasar a perdida/aceptada.
+-- (3) La disputa perdida o aceptada: el banco ya le devolvió a la persona. refunds_al_banco(cobro): con el candado del cobro, las fallidas de boletos sin
+--     resolver de ese cobro, de la más vieja a la más nueva, MIENTRAS lo ya resuelto por el banco en ese cobro + la fila no pase de lo que suman sus
+--     disputas perdidas o aceptadas; cada una con su AuditEntry de sistema (insert-only). Corre al cerrarse la disputa y al pasar una devolución a 'failed'.
+create or replace function refunds_al_banco(pid bigint) returns integer language plpgsql as $$
+declare tope int; usado int; did bigint; dst text; ciudad text; r record; n int := 0;
+begin
+  if pid is null then return 0; end if;
+  select p.city_id into ciudad from payments p where p.id = pid for update;
+  select coalesce(sum(d.amount_cents), 0)::int into tope from disputes d where d.payment_id = pid and d.status in ('lost', 'accepted');
+  if tope = 0 then return 0; end if;
+  select d.id, d.status into did, dst from disputes d where d.payment_id = pid and d.status in ('lost', 'accepted') order by d.closed_at desc nulls last, d.id desc limit 1;
+  select coalesce(sum(x.amount_cents), 0)::int into usado from refunds x where x.payment_id = pid and x.chargeback_at is not null;
+  for r in select x.id, x.amount_cents from refunds x where x.payment_id = pid and x.status = 'failed' and evt_liq_fallida_abierta(x.id) order by x.created_at, x.id loop
+    exit when usado + r.amount_cents > tope;
+    update refunds set chargeback_dispute_id = did where id = r.id;
+    insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after, reason)
+    values ('system', null, 'dinero.devolucion.devuelta_por_el_banco', 'refund', r.id::text, ciudad,
+            jsonb_build_object('disputa', did, 'monto_cents', r.amount_cents, 'estado', 'devuelta por el banco (disputa ' || case when dst = 'lost' then 'perdida' else 'aceptada' end || ')'),
+            'El banco ya le devolvió el dinero a la persona por una disputa sobre ese cobro.');
+    usado := usado + r.amount_cents; n := n + 1;
+  end loop;
+  return n;
+end $$;
+
 create or replace function disputes_devuelve_fallidas() returns trigger language plpgsql as $$
 begin
   if new.payment_id is null or new.status not in ('lost', 'accepted') or (tg_op = 'UPDATE' and old.status in ('lost', 'accepted')) then return new; end if;
-  with u as (
-    update refunds r set chargeback_dispute_id = new.id
-     where r.payment_id = new.payment_id and r.amount_cents <= new.amount_cents and evt_liq_fallida_abierta(r.id)
-    returning r.id, r.amount_cents
-  )
-  insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after, reason)
-  select 'system', null, 'dinero.devolucion.devuelta_por_el_banco', 'refund', u.id::text, new.city_id,
-         jsonb_build_object('disputa', new.id, 'monto_cents', u.amount_cents, 'estado', 'devuelta por el banco (disputa ' || case when new.status = 'lost' then 'perdida' else 'aceptada' end || ')'),
-         'El banco ya le devolvió el dinero a la persona por una disputa sobre ese cobro.'
-    from u;
+  perform refunds_al_banco(new.payment_id);
   return new;
 end $$;
 drop trigger if exists disputes_devuelve_fallidas on disputes;
 create trigger disputes_devuelve_fallidas after insert or update of status on disputes for each row execute function disputes_devuelve_fallidas();
+
+-- La devolución que pasa a 'failed' DESPUÉS de que la disputa se cerró: la misma regla.
+create or replace function refunds_fallida_al_banco() returns trigger language plpgsql as $$
+begin
+  if tg_op = 'INSERT' or old.status is distinct from 'failed' then perform refunds_al_banco(new.payment_id); end if;
+  return new;
+end $$;
+drop trigger if exists refunds_fallida_al_banco on refunds;
+create trigger refunds_fallida_al_banco after insert or update of status on refunds for each row when (new.status = 'failed') execute function refunds_fallida_al_banco();
+
+-- Una disputa cerrada (ganada, perdida o aceptada) no cambia de estado.
+create or replace function disputes_terminal() returns trigger language plpgsql as $$
+begin
+  if old.status in ('won', 'lost', 'accepted') and new.status is distinct from old.status then
+    raise exception 'disputa_terminal: una disputa cerrada (%) no cambia de estado', old.status;
+  end if;
+  return new;
+end $$;
+drop trigger if exists disputes_terminal on disputes;
+create trigger disputes_terminal before update of status on disputes for each row execute function disputes_terminal();
 
 create or replace function event_settlements_fallidas() returns trigger language plpgsql as $$
 begin

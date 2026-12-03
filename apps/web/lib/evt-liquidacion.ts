@@ -108,10 +108,12 @@ export async function liquidar(): Promise<{ pagadas: number; retenidas: number }
 /* (Revisión de Fable de 4481db6, 3) Las fechas cuyo martes lleva más de evt_devolucion_alerta_dias (Configuración › Eventos) retenido por una devolución
    de boletos fallida sin resolver: el Inicio del Super Admin lo dice (y la alerta de cada devolución, con sus días). Sin salida automática: decisión del
    fundador (REVISION). */
-export async function retenidasPorDevolucion(): Promise<{ n: number; dias: number }> {
+// (Revisión de Fable de 35dc2bf) Solo las de las ciudades de quien mira (sin ciudades: todas, como el resto del Super Admin).
+export async function retenidasPorDevolucion(s: Pick<Staff, "cities">): Promise<{ n: number; dias: number }> {
   const x = (await db().query<{ n: number; dias: number }>(
     `select count(*)::int as n, ${cfgSql("evt_devolucion_alerta_dias")}::int as dias from event_settlements s
-      where s.status = 'held' and s.hold_kind = 'devolucion' and s.held_at <= now() - make_interval(days => ${cfgSql("evt_devolucion_alerta_dias")})`)).rows[0];
+      where s.status = 'held' and s.hold_kind = 'devolucion' and s.held_at <= now() - make_interval(days => ${cfgSql("evt_devolucion_alerta_dias")})
+        and (cardinality($1::text[]) = 0 or s.city_id = any($1::text[]))`, [s.cities])).rows[0];
   return { n: Number(x?.n ?? 0), dias: Number(x?.dias ?? 14) };
 }
 async function retenerAuto(id: string, hold: "nuevo" | "disputa" | "cuenta" | "devolucion") {

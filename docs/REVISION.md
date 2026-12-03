@@ -6928,7 +6928,8 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   y ya no se puede devolver otra vez.
 - **Tras la revisión de Fable (Opus lo escribió):** para que el pago no quede retenido para siempre ni se suelte mintiendo: en esa alerta ya no está
   «Resuelta» a secas (el servidor también lo rechaza); «Soltar» en Liquidaciones no la suelta (sale sola); si perdemos o aceptamos una disputa por ese
-  cobro, el banco ya le devolvió a la persona y la devolución queda resuelta sola (dice que fue el banco, queda en la auditoría; no se marca «por fuera»);
+  cobro, el banco ya le devolvió a la persona y la devolución queda resuelta sola (dice que fue el banco, queda en la auditoría; no se marca «por fuera»;
+  cuenta lo que suman las disputas del cobro y da igual si la disputa se cerró antes o después);
   si lleva más de 14 días (Configuración › Eventos) sale en el Inicio del Super Admin y en rojo en su alerta.
 - **Qué mirar (cuando suba):** Super Admin › Planes › Ingresos › Alertas, en una «Devolución que Stripe dio por fallida» de boletos: «Devolver otra vez» y
   «Devuelta por fuera», sin «Resuelta», y «retiene el pago del organizador desde hace N días». Super Admin › Eventos y boletos › Liquidaciones: la fecha

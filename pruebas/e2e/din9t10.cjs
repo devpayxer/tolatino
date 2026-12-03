@@ -155,8 +155,8 @@ async function tel() {
   }
   // Una devolución de boletos por la cancelación (el organizador: la comisión se cede), hecha en Stripe y después dada por fallida (webhook): la alerta.
   // antes: lo que pasa entre que Stripe la hizo y la da por fallida (la parte 6 (ii): el martes se paga en medio).
-  async function fallida(O, monto = 2000, cede = 300, antes = null) {
-    const idem = `evtcx-${O.cx}-${O.op}`;
+  async function fallida(O, monto = 2000, cede = 300, antes = null, suf = '') {
+    const idem = `evtcx-${O.cx}-${O.op}${suf}`;
     const rf = (await q1(`insert into refunds (payment_id, amount_cents, reason, initiated_by, status, idem_key, fee_absorbed_by) values ($1::bigint, $2, 'Evento cancelado', 'event_cancelled', 'pending', $3, 'platform') returning id::text`, [O.p, monto, idem])).id;
     const l = (await q1(`insert into operation_lines (operation_id, name, qty, unit_price_cents, line_total_cents) values ($1::bigint, '{"es":"Extra","en":"Extra"}'::jsonb, 1, $2, $2) returning id::text`, [O.op, monto])).id;
     await db.query(`insert into ticket_refund_lines (refund_id, operation_id, line_id, city_id, amount_cents, fee_kept_cents, fee_waived_cents) values ($1::bigint, $2::bigint, $3::bigint, 'hzl', $4, 0, $5)`, [rf, O.op, l, monto, cede]);
@@ -610,16 +610,16 @@ async function tel() {
       && await n1(`select count(*)::int as n from audit_entries where action = 'evento.liquidacion.soltar' and target_id = $1`, [L.id]) === 0,
       `«Soltar» una retención por devolución no se deja: sale sola al resolverla (${rs.msg})`);
     // (e) La antigüedad: más de evt_devolucion_alerta_dias (14) retenida → el Inicio la cuenta y la alerta lo dice; 13 días, todavía no.
-    const viejas0 = (await LQ.retenidasPorDevolucion()).n;
+    const viejas0 = (await LQ.retenidasPorDevolucion(S)).n;
     await crudo((k) => k.query(`update event_settlements set held_at = now() - interval '13 days' where id = $1::bigint`, [L.id]));
-    const g13 = await LQ.retenidasPorDevolucion(), a13 = (await filaAlerta('refund_failed', F.rf))?.retiene;
+    const g13 = await LQ.retenidasPorDevolucion(S), a13 = (await filaAlerta('refund_failed', F.rf))?.retiene;
     await crudo((k) => k.query(`update event_settlements set held_at = now() - interval '15 days' where id = $1::bigint`, [L.id]));
-    const g15 = await LQ.retenidasPorDevolucion(), a15 = (await filaAlerta('refund_failed', F.rf))?.retiene;
-    ok(g13.dias === 14 && g13.n === viejas0 && a13?.dias === 13 && a13.vieja === false && g15.n === viejas0 + 1 && a15?.dias === 15 && a15.vieja === true,
-      `más de 14 días retenida: sale en el Inicio (${viejas0}→${g15.n}) y la alerta lo dice (${a13?.dias} días: ${a13?.vieja}; ${a15?.dias}: ${a15?.vieja})`);
+    const g15 = await LQ.retenidasPorDevolucion(S), g15z = await LQ.retenidasPorDevolucion({ cities: ['zz-otra'] }), a15 = (await filaAlerta('refund_failed', F.rf))?.retiene;
+    ok(g13.dias === 14 && g13.n === viejas0 && a13?.dias === 13 && a13.vieja === false && g15.n === viejas0 + 1 && g15z.n === 0 && a15?.dias === 15 && a15.vieja === true,
+      `más de 14 días retenida: sale en el Inicio de quien tiene la ciudad (${viejas0}→${g15.n}; otra ciudad: ${g15z.n}) y la alerta lo dice (${a13?.dias} días: ${a13?.vieja}; ${a15?.dias}: ${a15?.vieja})`);
     await alertas.devueltaPorFuera(S2, a, 'Se le mandó un cheque.');
     await liquidarHasta(O.fid, 'paid');
-    ok((await liqDe(O.fid))?.st === 'paid' && (await LQ.retenidasPorDevolucion()).n === viejas0, 'resuelta, el martes sale y deja de contar en el Inicio');
+    ok((await liqDe(O.fid))?.st === 'paid' && (await LQ.retenidasPorDevolucion(S)).n === viejas0, 'resuelta, el martes sale y deja de contar en el Inicio');
 
     // (c) La disputa PERDIDA sobre ese cobro (el banco ya le devolvió a la persona): la resuelve, sin marca de «por fuera», con su auditoría; una disputa
     //     por menos de lo que falló, no.
@@ -652,6 +652,30 @@ async function tel() {
       'una disputa perdida por menos de lo que falló no la resuelve');
     await liquidarHasta(OC.fid, 'paid');
     ok((await liqDe(OC.fid))?.hk !== 'devolucion' && (await liqDe(OC.fid))?.st === 'paid', `el martes de esa fecha ya no espera (${(await liqDe(OC.fid))?.st}, neto ${(await liqDe(OC.fid))?.net})`);
+
+    // (f) El orden al revés: la disputa se perdió ANTES de que Stripe diera la devolución por fallida → al pasar a 'failed' ya queda resuelta por el banco.
+    const bF = await nuevoNeg();
+    const OF = await ordenBoletos(5000, 500, { biz: bF, dias: -12 });
+    await db.query(`insert into disputes (stripe_dispute_id, payment_id, operation_id, business_id, city_id, amount_cents, status, closed_at, simulated) values ($1, $2::bigint, $3::bigint, $4, 'hzl', 2000, 'lost', now(), true)`, [`dp_fake_0266_${hex()}`, OF.p, OF.op, bF]);
+    const FF = await fallida(OF);
+    const RF = await q1(`select chargeback_at is not null as banco, status from refunds where id = $1::bigint`, [FF.rf]);
+    ok(RF.banco && RF.status === 'failed' && await fallidasDe(OF.fid) === 0 && await n1(`select count(*)::int as n from audit_entries where action = 'dinero.devolucion.devuelta_por_el_banco' and target_id = $1`, [FF.rf]) === 1,
+      'disputa perdida ANTES y la devolución fallida DESPUÉS: al pasar a fallida ya queda resuelta por el banco, con su auditoría');
+    // (g) Por SUMA: un cobro de 5000 con dos fallidas de 2000 y una disputa perdida de 2000 → solo la más vieja; otra disputa de 2000 → la otra también.
+    const bG = await nuevoNeg();
+    const OG = await ordenBoletos(5000, 500, { biz: bG, dias: -12 });
+    const G1 = await fallida(OG, 2000, 300, null, '-a'), G2 = await fallida(OG, 2000, 300, null, '-b');
+    await db.query(`insert into disputes (stripe_dispute_id, payment_id, operation_id, business_id, city_id, amount_cents, status, closed_at, simulated) values ($1, $2::bigint, $3::bigint, $4, 'hzl', 2000, 'lost', now(), true)`, [`dp_fake_0266_${hex()}`, OG.p, OG.op, bG]);
+    const banco = async (id) => (await q1(`select chargeback_at is not null as b from refunds where id = $1::bigint`, [id])).b;
+    ok(await banco(G1.rf) && !(await banco(G2.rf)) && await fallidasDe(OG.fid) === 1, 'dos fallidas de 2000 y una disputa de 2000: solo se resuelve la más vieja (no las dos)');
+    const crG = await falla(() => db.query(`update refunds set chargeback_dispute_id = (select chargeback_dispute_id from refunds where id = $2::bigint) where id = $1::bigint`, [G2.rf, G1.rf]));
+    ok(/por_banco: solo la última fallida sin resolver de ese cobro, y sin pasar/.test(crG), `y la base no deja marcar la otra a mano con esa disputa (${crG.slice(0, 60)})`);
+    await db.query(`insert into disputes (stripe_dispute_id, payment_id, operation_id, business_id, city_id, amount_cents, status, simulated) values ($1, $2::bigint, $3::bigint, $4, 'hzl', 2000, 'needs_response', true)`, [`dp_fake_0266_${hex()}`, OG.p, OG.op, bG]);
+    await db.query(`update disputes set status = 'accepted', closed_at = now() where payment_id = $1::bigint and status = 'needs_response'`, [OG.p]);
+    ok(await banco(G2.rf) && await fallidasDe(OG.fid) === 0, 'otra disputa aceptada de 2000: la segunda también');
+    // Una disputa cerrada no cambia de estado (la base).
+    const term = await falla(() => db.query(`update disputes set status = 'won' where payment_id = $1::bigint and status = 'lost'`, [OG.p]));
+    ok(/disputa_terminal/.test(term) && await n1(`select count(*)::int as n from disputes where payment_id = $1::bigint and status = 'won'`, [OG.p]) === 0, `una disputa perdida no pasa a ganada (${term.slice(0, 60)})`);
 
     // (d) La carrera: la devolución falla entre la selección de liquidar y su paso a 'paying'. La base lo frena dentro de la transacción; liquidar retiene
     //     con su motivo y la tarea NO sale fallida. (El fallo se siembra con un trigger de la prueba que corre antes que event_settlements_fallidas.)

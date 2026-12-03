@@ -38,7 +38,7 @@ export default async function Inicio({ searchParams }: { searchParams: Promise<{
     `select count(*) filter (where x.sin_dueno > 0)::int as dias, coalesce(sum(x.sin_dueno), 0)::int as n, coalesce(sum(x.diferencia_cents) filter (where x.sin_dueno > 0), 0)::text as c
        from generate_series((now() at time zone 'UTC')::date - 14, (now() at time zone 'UTC')::date - 1, interval '1 day') g, conciliacion_del_dia(g::date) x`)).rows[0] : null;
   // (Revisión de Fable de 4481db6, 3) · Un martes retenido por una devolución de boletos fallida que nadie resuelve en evt_devolucion_alerta_dias (Configuración › Eventos).
-  const rd = s.puede("tx", "ver") ? await (await import("@/lib/evt-liquidacion")).retenidasPorDevolucion() : null;
+  const rd = s.puede("tx", "ver") ? await (await import("@/lib/evt-liquidacion")).retenidasPorDevolucion(s) : null;
   return (
     <>
       <Titulo eyebrow="SUPER ADMIN · INICIO" titulo={`Hola, ${s.first_name}`} sub="Todo lo de aquí sale de la base real del servidor de pruebas." />

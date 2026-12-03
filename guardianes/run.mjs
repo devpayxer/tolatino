@@ -21142,10 +21142,22 @@ const guardianes = {
     if (!/\(o\.details->>'event_date_id'\)::bigint = fid/.test(fa) || !/evt_liq_fallida_abierta\(r\.id\)/.test(fa)) falla(G, MG, 0, "evt_liq_fallidas: las de la fecha que se liquida, con LA regla (evt_liq_fallida_abierta)");
     // (D) La disputa perdida o aceptada: el banco ya devolvió. La base la marca (una vez, con su AuditEntry de sistema) y lo del banco no cambia.
     const dv = sq("disputes_devuelve_fallidas");
-    if (!/new\.status not in \('lost', 'accepted'\) or \(tg_op = 'UPDATE' and old\.status in \('lost', 'accepted'\)\)/.test(dv) || !/update refunds r set chargeback_dispute_id = new\.id/.test(dv)
-        || !/r\.amount_cents <= new\.amount_cents and evt_liq_fallida_abierta\(r\.id\)/.test(dv) || !/insert into audit_entries \(actor_kind[\s\S]*'system'[\s\S]*'dinero\.devolucion\.devuelta_por_el_banco'/.test(dv)
+    if (!/new\.status not in \('lost', 'accepted'\) or \(tg_op = 'UPDATE' and old\.status in \('lost', 'accepted'\)\)/.test(dv)
         || !/create trigger disputes_devuelve_fallidas after insert or update of status on disputes for each row execute function disputes_devuelve_fallidas\(\);/.test(mig))
-      falla(G, MG, 0, "disputes_devuelve_fallidas: una disputa perdida o aceptada (por al menos lo que falló) resuelve la fallida sin resolver, una vez y con su auditoría de sistema");
+      falla(G, MG, 0, "disputes_devuelve_fallidas: una disputa perdida o aceptada resuelve las fallidas sin resolver de su cobro (refunds_al_banco), una vez y con su auditoría de sistema");
+    // (Revisión de Fable de 35dc2bf) Por SUMA (lo ya resuelto por el banco + la fila ≤ lo que suman las disputas perdidas o aceptadas), de la más vieja a la más
+    // nueva, con el candado del cobro; también al pasar una devolución a 'failed' (la disputa pudo cerrarse antes); y una disputa cerrada no cambia de estado.
+    const ab2 = sq("refunds_al_banco");
+    if (!/from payments p where p\.id = pid for update/.test(ab2) || !/sum\(d\.amount_cents\), 0\)::int into tope from disputes d where d\.payment_id = pid and d\.status in \('lost', 'accepted'\)/.test(ab2)
+        || !/into usado from refunds x where x\.payment_id = pid and x\.chargeback_at is not null/.test(ab2) || !/evt_liq_fallida_abierta\(x\.id\) order by x\.created_at, x\.id loop/.test(ab2)
+        || !/exit when usado \+ r\.amount_cents > tope;/.test(ab2) || !/usado := usado \+ r\.amount_cents;/.test(ab2) || !/'system', null, 'dinero\.devolucion\.devuelta_por_el_banco'/.test(ab2))
+      falla(G, MG, 0, "refunds_al_banco: resuelve por SUMA (lo resuelto por el banco + la fila ≤ las disputas perdidas o aceptadas del cobro), de la más vieja a la más nueva, con el candado del cobro y su auditoría");
+    if (!/perform refunds_al_banco\(new\.payment_id\)/.test(sq("disputes_devuelve_fallidas")) || !/if tg_op = 'INSERT' or old\.status is distinct from 'failed' then perform refunds_al_banco\(new\.payment_id\)/.test(sq("refunds_fallida_al_banco"))
+        || !/create trigger refunds_fallida_al_banco after insert or update of status on refunds for each row when \(new\.status = 'failed'\) execute function refunds_fallida_al_banco\(\);/.test(mig))
+      falla(G, MG, 0, "refunds_al_banco corre al cerrarse la disputa Y al pasar la devolución a 'failed' (la disputa pudo cerrarse antes)");
+    if (!/if old\.status in \('won', 'lost', 'accepted'\) and new\.status is distinct from old\.status then\s+raise exception/.test(sq("disputes_terminal"))
+        || !/create trigger disputes_terminal before update of status on disputes for each row execute function disputes_terminal\(\);/.test(mig))
+      falla(G, MG, 0, "disputes_terminal: una disputa cerrada (ganada, perdida o aceptada) no cambia de estado en la base");
     if (!/if new\.status = 'paying' and old\.status is distinct from 'paying' and evt_liq_fallidas\(new\.event_date_id\) > 0 then\s+raise exception/.test(sq("event_settlements_fallidas")))
       falla(G, MG, 0, "event_settlements_fallidas: la base no deja pasar a 'paying' una fecha con una devolución de boletos fallida sin resolver");
     if (!/create trigger event_settlements_fallidas before update on event_settlements for each row execute function event_settlements_fallidas\(\);/.test(mig)) falla(G, MG, 0, "event_settlements: sin el trigger event_settlements_fallidas");
@@ -21160,7 +21172,7 @@ const guardianes = {
       [/if new\.retry_of is not null and exists \(select 1 from refunds f where f\.id = new\.retry_of and f\.chargeback_at is not null\) then\s+raise exception/, "una que devolvió el banco no se devuelve otra vez"],
       [/if \(new\.chargeback_at, new\.chargeback_dispute_id\) is distinct from \(old\.chargeback_at, old\.chargeback_dispute_id\) then raise exception/, "lo del banco no cambia"],
       [/or new\.outside_at is not null or new\.outside_by is not null then raise exception 'por_banco/, "una que devolvió el banco no se marca por fuera"],
-      [/d\.status in \('lost', 'accepted'\) and d\.amount_cents >= old\.amount_cents/, "lo del banco solo con una disputa perdida o aceptada por al menos lo que falló"],
+      [/x\.chargeback_at is not null and x\.id <> old\.id\) \+ old\.amount_cents\s+> \(select coalesce\(sum\(d\.amount_cents\), 0\) from disputes d where d\.payment_id = old\.payment_id and d\.status in \('lost', 'accepted'\)\)/, "lo del banco, sin pasar de lo que suman las disputas perdidas o aceptadas del cobro"],
       [/new\.chargeback_at := now\(\);/, "la hora del banco la pone la base"],
     ]) if (!re.test(pf)) falla(G, MG, 0, `refunds_por_fuera: ${msg}`);
     if (!/create trigger refunds_por_fuera before insert or update on refunds for each row execute function refunds_por_fuera\(\);/.test(mig)) falla(G, MG, 0, "refunds: sin el trigger refunds_por_fuera");
@@ -21184,7 +21196,7 @@ const guardianes = {
     if (!/\} catch \(e\) \{\s*if \(!\/evt_liq_fallida:\/\.test\(String\(\(e as Error\)\?\.message \?\? ""\)\)\) throw e;\s*await retenerAuto\(s\.id, "devolucion"\)/.test(li)) falla(G, LQ, 0, "liquidar: si la base frena 'paying' (evt_liq_fallida, una carrera), se retiene por 'devolucion' y la tarea no sale fallida");
     const so = cuerpoFn(lq, "soltarLiquidacion"), iS = so.search(/if \(x\.hk === "devolucion"\) return E2\("[^"]*sale sola al resolver la devolución[^"]*", "[^"]{20,}"\)/), iU = so.search(/update event_settlements set status = 'pending'/);
     if (iS < 0 || iU < 0 || iS > iU) falla(G, LQ, 0, "soltarLiquidacion: una retención 'devolucion' no se suelta a mano (sale sola al resolver la devolución), antes de soltar");
-    if (!/evt_devolucion_alerta_dias/.test(cuerpoFn(lq, "retenidasPorDevolucion")) || !/retenidasPorDevolucion\(\)/.test(sinComent("apps/web/app/admin/page.tsx")) || !/"evt_devolucion_alerta_dias"/.test(sinComent("apps/web/lib/config.ts"))
+    if (!/evt_devolucion_alerta_dias/.test(cuerpoFn(lq, "retenidasPorDevolucion")) || !/retenidasPorDevolucion\(s\)/.test(sinComent("apps/web/app/admin/page.tsx")) || !/cardinality\(\$1::text\[\]\) = 0 or s\.city_id = any\(\$1::text\[\]\)/.test(cuerpoFn(lq, "retenidasPorDevolucion")) || !/"evt_devolucion_alerta_dias"/.test(sinComent("apps/web/lib/config.ts"))
         || !/'evt_devolucion_alerta_dias', 1, 90, 14,/.test(mig)) falla(G, LQ, 0, "la retención 'devolucion' de más de evt_devolucion_alerta_dias (Configuración) sale en el Inicio del Super Admin");
     for (const [fn, re] of [["liquidar", /update event_settlements set status = 'paying'/], ["pagarUna", /pasarela\.transferir\(/]]) if (!re.test(cuerpoFn(lq, fn))) falla(G, LQ, 0, `${fn}: no encontré dónde ${fn === "liquidar" ? "pasa a 'paying'" : "transfiere"} (el guardián lo busca ahí)`);
     if ((lq.match(/update event_settlements set status = 'paying'/g) ?? []).length !== 1 || (lq.match(/pasarela\.transferir\(/g) ?? []).length !== 1) falla(G, LQ, 0, "evt-liquidacion: un solo paso a 'paying' (liquidar) y una sola transferencia (pagarUna)");
