@@ -5636,6 +5636,19 @@ hecha o apagada por su interruptor con la decisión del fundador._
 - [ ] **→ 9w-4** · **Pedido de un negocio con repartidor independiente (9w-2):** 9w-2 cobra los tramos de To'Latino (Envíos y Mandao) y no tocó el
       cobro de los pedidos de un negocio. Cuando el despacho de 9w-4 le dé un independiente a un pedido de un negocio, falta decidir y construir quién
       paga el viaje (el negocio, el cliente o los dos), cómo entra al libro y la propina de un repartidor fijo (hoy se queda en el pedido del negocio).
+- [ ] **→ 9w-12** · **`payout.failed` después de `paid` se pierde (revisión de 9w-2):** Stripe puede mandar `payout.failed` días después de `paid`
+      (el banco lo devuelve tarde), y hoy `driver_payouts` solo pasa a fallido desde «en camino». Falta permitir `paid → failed` en la tabla y en
+      `driver_payouts_antes` (con la vuelta al saldo y la reversión de siempre); como mínimo, que llegue una alerta al equipo de dinero.
+- [ ] **→ 9w-12** · **Un pago que Stripe rechaza se queda en «creado» (revisión de 9w-2):** ningún camino pasa un pago de `created` a `failed`. Un
+      rechazo definitivo de la transferencia debe dejarlo fallido (el dinero sigue en el saldo); uno reintentable, rotar la llave
+      (`llaveDe(idem, key_n)`, como 9t7). Si la transferencia salió y el payout al banco se rechazó, el dinero queda en la cuenta Express del
+      repartidor: reintentar el payout o revertir la transferencia, con su alerta.
+- [ ] **→ 9w-12** · **El lunes pierde lo que entra entre el cálculo y el candado (revisión de 9w-2):** `pagarSemana` calcula lo disponible antes de
+      que `driver_payouts_antes` tome el saldo; si entra un «Cobrar ahora» en medio, el semanal choca con «no sobregira» y esa persona se queda
+      sin pago esa vuelta. El monto lo tiene que poner la base, dentro de `driver_payouts_antes`, con el saldo ya tomado.
+- [ ] **→ 9w-12** · **Un cobro de tramo que quedó pendiente sin respuesta de Stripe (revisión de 9w-2):** la retención sin respuesta sigue
+      `pending` y se reintenta con la misma llave cuando la persona vuelve a pedir; si no vuelve (o nadie toma el tramo), queda pendiente sin
+      intento. La consulta por `tl_intencion` (la línea de 23 h de arriba) tiene que encontrarla en Stripe y soltarla o cerrarla.
 - [ ] **→ 9w-12** · **Paquete AZ #3 (Stripe real del repartidor, 9w-2):** Express para personas, Instant Payouts y formularios de impuestos (1099)
       encendidos en la cuenta de Stripe; la prueba de contrato de `abrirCuentaRepartidor`, `transferir` y `revertirTransferencia` contra stripe-mock
       corre en el CI (no aquí). Hasta entonces el simulador.
