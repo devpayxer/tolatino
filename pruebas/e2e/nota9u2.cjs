@@ -170,6 +170,10 @@ const ADM = '5705550199';
     pon('leg_charge_refunds.reason', (x) => `with c as (insert into leg_charges (leg_id, kind, city_id, payer_user, amount_cents, driver_cents, platform_cents, driver_user, pi, transfer_group, status, refunded_cents, idem_key, simulated, captured_at)
         values (${LEG}, 'tip', 'hzl', '${UA}', 300, 300, 0, '${UA}', 'pi_sim_n9u2-${RUN}', 'leg-${LEG}', 'refunded', 300, 'tramo:n9u2-${RUN}', true, now()) returning id)
       insert into leg_charge_refunds (charge_id, city_id, amount_cents, status, reason, idem_key, stripe_refund_id, done_at) select id, 'hzl', 300, 'done', '${x}', 'dev-n9u2-${RUN}', 're_sim_n9u2-${RUN}', now() from c`);
+    // Un pago de la persona con sus cuatro ids internos (transfer_id, payout_id, reversal_id, idempotency_key): pagos_de_repartidor.json trae su fila
+    // y la comprobación de «internas» tiene dónde buscar (un pago revertido lleva los tres ids de Stripe y sus fechas).
+    R(`insert into driver_payouts (user_id, city_id, kind, amount_cents, stripe_account_id, transfer_id, payout_id, reversal_id, status, idempotency_key, simulated, transferred_at, failed_at, reversed_at)
+      values ('${UA}', 'hzl', 'instant', 500, 'acct_sim_n9u2-${RUN}', 'tr_sim_n9u2-${RUN}', 'po_sim_n9u2-${RUN}', 'trr_sim_n9u2-${RUN}', 'reversed', 'n9u2-pago-${RUN}', true, now(), now(), now())`);
     // Las de código fijo (la base solo acepta su lista): la nota única no cabe; se comprueba que la COLUMNA no salga.
     R(`insert into business_members (business_id, kind, display_name, user_id, status, removed_reason, removed_at) values ('agua-hielo-cristal', '${kind}', 'Nota Interna', '${UA}', 'removed', 'declined', now())`);
     R(`insert into business_referrals (promoter_user_id, code, business_id, city_id, status, reason) values ('${UA}', '${COD}', '${NEG.id}', 'hzl', 'rechazado', 'auto_referido')`);
