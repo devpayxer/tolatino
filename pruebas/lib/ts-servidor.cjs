@@ -13,6 +13,9 @@ const DOBLE_LLAVES = { llaveYa: delEntorno, llave: async (n) => delEntorno(n), o
 // TOLATINO_ENTORNO. Así lo que solo ejercen ellas (cobros, suscripcion, revision-pasarela…) salía «sin ejecutar». Al cargar ESA db.ts con
 // PRUEBAS_ANOTAR_SQL puesta, se le da el entorno de pruebas mientras se evalúa, y nada más: el resto del proceso sigue con el suyo.
 function evaluar(rel, js, mod, req) {
+  // 4 dic (9w-7b) · La db.ts REAL lee la DATABASE_URL del proceso; antes de evaluarla, la regla de la base de pruebas/lib/entorno.cjs (en un worktree, solo la
+  // de SU base, la de su salida; si no, se quita del proceso y db() dice «Falta DATABASE_URL»). Guardián pruebaConfirmaSoloEnSuBase.
+  if (rel.replace(/\\/g, '/').endsWith('apps/web/lib/db.ts')) require('./entorno.cjs');
   const esDb = rel.replace(/\\/g, '/').endsWith('apps/web/lib/db.ts') && !!process.env.PRUEBAS_ANOTAR_SQL;
   const antes = process.env.TOLATINO_ENTORNO;
   if (esDb) process.env.TOLATINO_ENTORNO = 'pruebas';

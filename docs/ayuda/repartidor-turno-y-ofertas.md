@@ -12,8 +12,9 @@ fijos de un negocio. Hecha para el teléfono. Versión: 4 dic 2026. Audiencia: v
 - **Aceptar necesita señal.** Si no hay conexión, la app lo dice y la oferta sigue ahí hasta que venza; nunca se guarda para después.
 - **Rechazar no te castiga.** Eliges un motivo (o no) y la app vuelve a **Buscando pedidos**. No pierdes puntos ni se te desconecta.
 - **El viaje, paso a paso:** **Llegué al lugar** → **Revisa lo que llevas** (marcas lo que recibes y tomas la foto) → **Recogí** → **Llegué** →
-  **Entregado** (en mano con el código de 4 números que te da quien recibe, o en la puerta con una foto). Al final ves **Ganaste $…** si te paga
-  To'Latino (entra a tu saldo en **Ganancias**), o **Tu negocio te paga lo acordado** si el viaje es de tu negocio.
+  **Entregado** (en mano con el código de 4 números que te da quien recibe, o en la puerta con una foto). Al final ves **Ganaste $…** cuando el pago
+  ya está confirmado: si te paga To'Latino, cuando ya entró a tu saldo en **Ganancias** (antes dice **Por confirmar**); si el viaje es de tu
+  negocio, lo acordado con él (**Tu negocio te paga lo acordado**).
 - **Nadie recibe.** En la entrega, si nadie sale, espera 5 minutos después de tocar **Llegué** y toca **Nadie recibe: llevarlo de vuelta**.
   Llevas el paquete al lugar de recogida (la app te da **Navegar**), tomas la foto y tocas **Devuelto**.
 - **Una foto por paso.** La primera foto de cada paso (recoger, dejar en la puerta, devolver) es la que queda; cuando ya está, la app dice
@@ -63,8 +64,9 @@ fijos de un negocio. Hecha para el teléfono. Versión: 4 dic 2026. Audiencia: v
 - **Declining does not penalize you.** You choose a reason (or not) and the app goes back to **Looking for orders**. You lose no points and are
   not taken offline.
 - **The trip, step by step:** **I'm here** → **Check what you carry** (tick what you receive and take the photo) → **Picked up** → **I'm here** →
-  **Delivered** (by hand with the 4-digit code the receiver gives you, or at the door with a photo). At the end you see **You earned $…** if
-  To'Latino pays you (it goes to your balance in **Earnings**), or **Your business pays you what you agreed** if the trip is from your business.
+  **Delivered** (by hand with the 4-digit code the receiver gives you, or at the door with a photo). At the end you see **You earned $…** once
+  the pay is confirmed: if To'Latino pays you, once it is in your balance in **Earnings** (before that it says **To be confirmed**); if the trip
+  is from your business, what you agreed with it (**Your business pays you what you agreed**).
 - **No one is there.** At the drop-off, if nobody comes out, wait 5 minutes after tapping **I'm here** and tap **No one is there: take it back**.
   Take the package back to the pickup place (the app gives you **Navigate**), take the photo and tap **Returned**.
 - **One photo per step.** The first photo of each step (pickup, leaving at the door, returning) is the one that counts; once it is in, the app

@@ -156,15 +156,15 @@ export function bloquesViaje(a: ArgsViaje): Bloque[] {
     pasoSigue(E2("Devuelto", "Returned"), "check", !lista, () => a.paso("returned"));
     probl();
   } else if (v.estado === "delivered" || v.estado === "returned") {
-    // Entregado o devuelto (2f): lo que gana este viaje, como lo dice el servidor (miViaje, con el criterio de la oferta: PAGO_SQL por d.kind). La pantalla
-    // no lo calcula ni lo toma de la cotización (A2, 9w-7b; guardián viajeSoloDelRepartidor).
+    // Entregado o devuelto (2f): lo que gana este viaje, SOLO si el servidor tiene un monto confirmado (miViaje: al independiente, lo asentado en su libro;
+    // al fijo, lo acordado con su negocio). Sin eso, sin cifra: ni «Ganaste» ni la cotización (A2 y revisión de Fable, 9w-7b; guardián viajeSoloDelRepartidor).
     const dev = v.estado === "returned", deTL = v.pago.de === "tolatino";
     const gana = v.pago.cents != null ? money(v.pago.cents) : null;
     B.push({ type: "head", eye: `${dev ? E2("DEVUELTO", "RETURNED") : E2("ENTREGADO", "DELIVERED")} · ${eye}`, t: gana ? E2(`Ganaste ${gana}`, `You earned ${gana}`) : dev ? E2("Devuelto", "Returned") : E2("Entregado", "Delivered"),
       s: dev ? E2("Lo dejaste donde lo recogiste.", "You left it where you picked it up.") : E2("Buen trabajo.", "Nice work.") });
     B.push({ type: "kv", items: [{ k: E2("VIAJE", "TRIP"), v: dev ? E2("Devuelto", "Returned") : E2("Entregado", "Delivered") }, { k: E2("MILLAS", "MILES"), v: mi(v.millas) },
-      { k: E2("PAGO DEL VIAJE", "TRIP PAY"), v: gana ?? E2("Lo acordado con tu negocio", "What you agreed with your business") }] });
-    B.push({ type: "note", tone: "ink", icon: "info", t: deTL ? E2("Tu pago del viaje entra a tu saldo en Ganancias.", "Your trip pay goes to your balance in Earnings.") : E2("Tu negocio te paga lo acordado.", "Your business pays you what you agreed.") });
+      { k: E2("PAGO DEL VIAJE", "TRIP PAY"), v: gana ?? (deTL ? E2("Por confirmar", "To be confirmed") : E2("Lo acordado con tu negocio", "What you agreed with your business")) }] });
+    B.push({ type: "note", tone: "ink", icon: "info", t: deTL ? (gana ? E2("Ya está en tu saldo de Ganancias.", "It is already in your Earnings balance.") : E2("Tu pago del viaje aparece en Ganancias cuando se confirma.", "Your trip pay shows in Earnings once it is confirmed.")) : E2("Tu negocio te paga lo acordado.", "Your business pays you what you agreed.") });
     B.push({ type: "acts", items: [{ l: E2("Terminar", "Finish"), v: "secondary", off: a.pend, onClick: a.terminar }, { l: E2("Seguir conectado", "Stay online"), v: "primary", off: a.pend, onClick: a.seguir }] });
   } else {
     // Cualquier otro estado (buscando, ofrecido, cancelado, sin repartidor) no es un viaje suyo que pintar: miViaje no lo da; si llegara, solo «volver».

@@ -54,38 +54,33 @@ async function preparar() {
 }
 
 // 4 dic (9w-7b) · La prueba que SE GUARDA (dlv9w7: el servidor tiene que ver lo preparado): publicar() confirma lo que va, y cerrar() —siempre, en el
-// «finally»— revierte lo que quedó abierto, termina lo creado (los envíos se cancelan, los repartidores de prueba se dan de baja y desconectan, su cuenta
-// de cobro queda restringida; nada se borra) y devuelve los interruptores y driver_indep_requisitos a como estaban. NADA de DDL: los independientes
-// cumplen los requisitos de verdad (tres documentos aprobados, antecedentes «clear» y su cuenta de cobro), solo ellos. Guardián pruebaConfirmaSoloEnSuBase.
-const FLAGS = ['reparto.envios', 'reparto.mandao', 'reparto.independientes'];
+// «finally», y también si la cortan (SIGINT/SIGTERM)— revierte lo que quedó abierto y DESHACE lo confirmado (revisión de Fable): con la foto de la base de
+// antes (pruebas/lib/deshacer-base.cjs) borra las filas que escribieron la prueba y el servidor, devuelve las que cambiaron (los interruptores) y repone
+// las que se quitaron; después compara cada tabla con la foto y, si alguna difiere, falla. driver_indep_requisitos (el esquema) vuelve a la de antes si
+// cambió. NADA de DDL: los independientes cumplen los requisitos de verdad (tres documentos aprobados, antecedentes «clear» y su cuenta de cobro).
+// Guardián pruebaConfirmaSoloEnSuBase.
 async function prepararGuardado() {
+  const DES = require('./deshacer-base.cjs');
+  const F = await DES.foto(ENT.DBURL);
   const C = await conectarBase();
-  const flags = (await C.query(`select key, enabled, scope from feature_flags where key = any($1::text[])`, [FLAGS])).rows;
   const fn = (await C.query(`select pg_get_functiondef('driver_indep_requisitos(uuid)'::regprocedure) as d`)).rows[0].d;
   await C.query('begin');
   const X = await armar(C, { papeles: 'reales' });
   const publicar = async () => { await C.query('commit'); await C.query('begin'); };
-  let cerrado = false;
-  const cerrar = async () => {
-    if (cerrado) return; cerrado = true;
-    const fallas = [], avisos = [];
-    const paso = async (que, q, p = [], grave = true) => { try { await C.query(q, p); } catch (e) { (grave ? fallas : avisos).push(`${que}: ${String(e.message).slice(0, 160)}`); } };
+  let cerrado = null;
+  const cerrar = () => (cerrado ??= (async () => {
+    const fallas = [];
     await C.query('rollback').catch(() => {});
-    // Lo que quedó abierto de lo que pidió la prueba: se cancela con su motivo (quien lo pidió; un tramo ya recogido no se cancela: queda anotado).
-    const vivos = (await C.query(`select l.id::text, s.business_id is not null as neg from delivery_legs l join shipments s on s.operation_id = l.operation_id
-      where s.requested_by = $1::uuid and not tramo_terminado(l.status) order by l.id`, [X.pide]).catch(() => ({ rows: [] }))).rows;
-    for (const l of vivos) await paso(`cancelar el tramo ${l.id}`, `select (tramo_mover($1::bigint, 'cancelled', $2::uuid, $3, null, 'Prueba terminada')).id`, [l.id, X.pide, l.neg ? 'business' : 'requester'], false);
-    const reps = [X.uFijo, X.uIndep, X.uOtroRep];
-    await paso('dar de baja a los repartidores de prueba', `update delivery_drivers set status = 'removed', online = false where user_id = any($1::uuid[]) and status <> 'removed'`, [reps]);
-    await paso('desconectar sus perfiles', `update driver_profiles set online = false, indep_receiving = false, indep_status = 'ended' where user_id = any($1::uuid[])`, [reps]);
-    await paso('restringir su cuenta de cobro', `update driver_stripe_accounts set status = 'restricted', payouts_enabled = false where user_id = any($1::uuid[])`, [reps]);
-    for (const f of flags) await paso(`devolver ${f.key}`, `update feature_flags set enabled = $2, scope = $3 where key = $1`, [f.key, f.enabled, f.scope]);
+    let r = null;
+    try { r = await DES.deshacer(C, F); } catch (e) { fallas.push(`deshacer lo confirmado: ${String(e.message).slice(0, 200)}`); await C.query('rollback').catch(() => {}); }
+    if (r?.distintas.length) fallas.push(`la base no quedó como en la foto: ${r.distintas.slice(0, 8).join(', ')}`);
     const hoy = (await C.query(`select pg_get_functiondef('driver_indep_requisitos(uuid)'::regprocedure) as d`).catch(() => ({ rows: [{ d: null }] }))).rows[0].d;
-    if (hoy !== fn) { fallas.push('driver_indep_requisitos cambió durante la prueba: se devuelve a la de antes'); await paso('devolver driver_indep_requisitos', fn); }
+    if (hoy !== fn) { fallas.push('driver_indep_requisitos cambió durante la prueba: se devuelve a la de antes'); await C.query(fn).catch((e) => fallas.push(`devolver driver_indep_requisitos: ${e.message}`)); }
+    await DES.soltar(F);
     await C.end().catch(() => {});
-    for (const a of avisos) console.error(`  ⚠ ${a}`);
     if (fallas.length) throw new Error(`no se pudo dejar la base como estaba: ${fallas.join(' · ')}`);
-  };
+    return r;
+  })());
   // Cortada a mano (Ctrl-C, el tope del corredor): también deja la base como estaba.
   const corte = (sig) => { cerrar().catch((e) => console.error(`✗ ${e.message}`)).finally(() => process.exit(sig === 'SIGINT' ? 130 : 143)); };
   process.once('SIGINT', corte); process.once('SIGTERM', corte);

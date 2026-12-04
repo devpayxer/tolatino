@@ -26,6 +26,8 @@ const espera = async (f, v, n = 80) => { for (let i = 0; i < n; i++) { const x =
 const shot = async (p, nombre) => { await p.waitForTimeout(500); await p.screenshot({ path: path.join(OUT, `${nombre}.png`) }); };
 const tel10 = (u) => sql(`select right(phone, 10) from users where id = '${u}'`);
 const usd = (c) => `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
+// ¿El texto muestra ESE monto? ($6 no es parte de $6.50.)
+const dice = (t, c) => new RegExp(usd(c).replace(/[$.]/g, '\\$&') + '(?!\\.?\\d)').test(t);
 
 (async () => {
   let X = null, br = null; const err = [];
@@ -122,6 +124,15 @@ const usd = (c) => `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits
     ok(!t4.includes('Ganaste') && !t4.includes(usd(q4)) && t4.includes('Lo acordado con tu negocio'), `2f del fijo: sin el pago del independiente (${usd(q4)}): «Lo acordado con tu negocio»`);
     ok(!t4.includes('entra a tu saldo en Ganancias'), '2f del fijo: no le dice que entra a su saldo de To’Latino');
     await shot(pF, '2f-fijo');
+    // 9w-7b (revisión de Fable, 4) · Con lo acordado (driver_terms aceptados): «Ganaste» con ESO, nunca la cotización.
+    await atrasar(`insert into driver_terms (driver_id, business_id, city_id, shift, pay_per_delivery_cents, pay_period, proposed_by, accepted_at)
+      values ($1::bigint, $2, 'hzl', 'Tarde', 650, 'weekly', $3::uuid, now())`, [X.fijo, NEG, admin]); await publicar();
+    await pF.goto(B + `/repartidor?v=${e41.id}`);
+    ok(await visible(pF, 'Ganaste $6.50'), '2f del fijo con lo acordado: «Ganaste $6.50» (lo de sus términos)');
+    const t4b = await pF.locator('body').innerText();
+    ok(!dice(t4b, q4) && t4b.includes('Tu negocio te paga lo acordado.') && !t4b.includes('saldo de Ganancias'), `2f del fijo con lo acordado: nunca la cotización (${usd(q4)}) y le paga su negocio`);
+    await shot(pF, '2f-fijo-acordado');
+    await atrasar(`update driver_terms set ended_at = now(), ended_reason = 'Prueba' where driver_id = $1::bigint and ended_at is null`, [X.fijo]); await publicar();
     await boton(pF, 'Seguir conectado').click(); await publicar();
     await D.conectar(uFijo, false); await suelta(`update delivery_drivers set online = false where user_id = $1`, [uFijo]); await publicar();
 
@@ -183,10 +194,21 @@ const usd = (c) => `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits
     ok(await leg(m1.id) === 'at_dropoff', 'la base: sigue en la puerta');
     await shot(pI, '2d');
     await pI.locator('input:not([type=file])').last().fill(codigo); await boton(pI, 'Entregado').click();
-    ok(await visible(pI, 'Ganaste'), '2f · «Entregado» con lo que ganó');
+    // 9w-7b (revisión de Fable, 3) · «Ganaste» solo con un monto confirmado (su libro): recién entregado, lo retenido y la cotización NO son un pago.
+    ok(await visible(pI, 'Por confirmar'), '2f · «Entregado» sin cifra mientras su libro no tenga el pago');
     ok(await leg(m1.id) === 'delivered', 'la base: entregado'); await publicar();
-    ok((await pI.locator('body').innerText()).includes(usd(oi.pago.cents)), '2f · lo que ganó es el pago que decía la oferta');
+    const t2f = await pI.locator('body').innerText();
+    ok(!t2f.includes('Ganaste') && !t2f.includes(usd(oi.pago.cents)) && t2f.includes('Tu pago del viaje aparece en Ganancias cuando se confirma.'), `2f · ni «Ganaste» ni la cotización (${usd(oi.pago.cents)}) sin el asiento del libro`);
     await shot(pI, '2f');
+    // Con el cobro capturado y su asiento en el libro (driver_ledger, que pone la base desde el cobro), «Ganaste» con ESE monto (otro que la cotización).
+    await atrasar(`update leg_charges set status = 'captured', captured_at = now(), driver_user = $2::uuid, driver_cents = 375, platform_cents = amount_cents - 375
+      where leg_id = $1::bigint and kind = 'leg' and status = 'held'`, [m1.id, uIndep]);
+    await suelta(`insert into driver_ledger (kind, charge_id) select 'delivery_pay', id from leg_charges where leg_id = $1::bigint and kind = 'leg' and status = 'captured'`, [m1.id]); await publicar();
+    await pI.goto(B + `/repartidor?v=${m1.id}`);
+    ok(await visible(pI, 'Ganaste $3.75'), '2f · con el asiento del libro: «Ganaste $3.75» (lo asentado, no la cotización)');
+    const t2l = await pI.locator('body').innerText();
+    ok(t2l.includes('Ya está en tu saldo de Ganancias.') && (oi.pago.cents === 375 || !dice(t2l, oi.pago.cents)), '2f · «ya está en tu saldo» y sin el monto de la cotización');
+    await shot(pI, '2f-libro');
     ok(await leg(m2.id) === 'searching', 'entregada la ida, la vuelta empieza a buscar sola');
     await E.moverTramo({ ...persona, papel: 'requester' }, m2.id, 'cancelled'); await publicar();
     await boton(pI, 'Seguir conectado').click(); ok(await visible(pI, 'Buscando pedidos'), '«Seguir conectado» vuelve a buscar');
@@ -209,7 +231,7 @@ const usd = (c) => `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits
     ok(!mal.ok, 'una foto de otro viaje no vale como prueba');
     await foto(pI); ok(await espera(() => sql(`select count(*) from delivery_leg_proofs where leg_id = ${d1.id} and kind = 'puerta'`), '1') === '1', 'la foto de la puerta queda en la base');
     await shot(pI, '2e');
-    await boton(pI, 'Entregado').click(); ok(await visible(pI, 'Ganaste') && await leg(d1.id) === 'delivered', 'entregado en la puerta');
+    await boton(pI, 'Entregado').click(); ok(await visible(pI, 'Por confirmar') && await leg(d1.id) === 'delivered', 'entregado en la puerta (sin cifra: su libro aún no tiene el pago)');
     await boton(pI, 'Seguir conectado').click();
 
     // ───────────── 9w-7b (A4) · Nadie recibe: a los 5 minutos, de vuelta al origen (devuelto, con foto) ─────────────
@@ -231,7 +253,9 @@ const usd = (c) => `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits
     await foto(pI); ok(await espera(() => sql(`select count(*) from delivery_leg_proofs where leg_id = ${r1.id} and kind = 'devuelto'`), '1') === '1', 'la foto de la devolución queda en la base');
     await boton(pI, 'Devuelto').click();
     ok(await visible(pI, 'Lo dejaste donde lo recogiste.') && await espera(() => leg(r1.id), 'returned') === 'returned', '«Devuelto»: la base lo anota');
-    ok(/DEVUELTO/.test(await pI.locator('body').innerText()), 'la pantalla final dice «DEVUELTO», no «Entregado»');
+    const tdv = await pI.locator('body').innerText();
+    ok(/DEVUELTO/.test(tdv), 'la pantalla final dice «DEVUELTO», no «Entregado»');
+    ok(!tdv.includes('Ganaste') && tdv.includes('Por confirmar'), '«Devuelto» sin «Ganaste»: lo de la vuelta no está confirmado en su libro');
     await shot(pI, 'devuelto');
     await boton(pI, 'Seguir conectado').click();
 
@@ -270,7 +294,11 @@ const usd = (c) => `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits
   } catch (x) { console.error('✗', x.message); process.exitCode = 1; }
   finally {
     if (br) await br.close().catch(() => {});
-    // Siempre: revierte lo abierto (nunca confirma), termina lo creado y devuelve los interruptores y driver_indep_requisitos como estaban.
-    if (X) await X.cerrar().catch((e) => { console.error('✗', e.message); process.exitCode = 1; });
+    // Siempre, bien o mal: revierte lo abierto (nunca confirma) y deshace lo confirmado con la foto de antes; la base queda como estaba (cada tabla se
+    // compara con la foto: mismas filas, misma huella). Sin sus filas y sin sus interruptores.
+    if (X) {
+      const r = await X.cerrar().catch((e) => { console.error('✗', e.message); process.exitCode = 1; return null; });
+      if (r) console.log(`  ✓ la base quedó como estaba: ${r.borradas} filas de la prueba borradas, ${r.devueltas} devueltas a su valor, ${r.repuestas} repuestas; todas las tablas iguales a la foto`);
+    }
   }
 })();

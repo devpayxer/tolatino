@@ -64,16 +64,16 @@ export async function guardarPunto(userId: string, lat: number, lng: number): Pr
 
 /* ── El viaje (tramo) que lleva ── */
 /* Lo que ve la pantalla del viaje: la vista del tramo (tramoDelRepartidor) SIN el pago de la cotización, y lo que el servidor decide aquí: la forma de
-   entrega, las pruebas que ya quedaron (para no pedir otra foto del mismo paso) y el pago del viaje con el MISMO criterio que la oferta (PAGO_SQL, por
-   d.kind). Al independiente, mejor que la cotización: lo que el libro ya le abonó (driver_ledger) o, si aún no, lo retenido de verdad (leg_charges);
-   al fijo, lo acordado con su negocio (driver_terms) o nada. La pantalla solo lo formatea (guardián viajeSoloDelRepartidor). */
+   entrega, las pruebas que ya quedaron (para no pedir otra foto del mismo paso) y el pago del viaje SOLO si hay un monto confirmado: al independiente, lo
+   que su libro ya le asentó por este tramo (driver_ledger: entrega y vuelta); al fijo, lo acordado con su negocio (PAGO_SQL, el MISMO criterio que la
+   oferta: driver_terms vigentes). Sin eso, null y la pantalla no pone cifra: ni lo retenido ni la cotización son un pago hecho (revisión de Fable,
+   9w-7b). La pantalla solo lo formatea (guardián viajeSoloDelRepartidor). */
 export type Viaje = Omit<TramoRepartidor, "pagoCents"> & { modo: "hand" | "door"; pruebas: string[]; pago: { cents: number | null; de: "tolatino" | "negocio" } };
 const EN_CURSO = `('accepted', 'at_pickup', 'picked_up', 'at_dropoff', 'returning')`;
 const EN_CURSO_O_TERMINADO = `('accepted', 'at_pickup', 'picked_up', 'at_dropoff', 'returning', 'delivered', 'returned')`;
-const PAGO_DEL_VIAJE = `case when d.kind = 'independent' then coalesce(
-    (select sum(g.amount_cents)::int from driver_ledger g where g.leg_id = l.id and g.user_id = d.user_id and g.kind in ('delivery_pay', 'return_pay')),
-    (select sum(c.driver_cents)::int from leg_charges c where c.leg_id = l.id and c.kind in ('leg', 'return') and c.status in ('held', 'captured', 'partially_refunded')),
-    ${PAGO_SQL}) else ${PAGO_SQL} end`;
+const PAGO_DEL_VIAJE = `case when d.kind = 'independent' then
+    (select sum(g.amount_cents)::int from driver_ledger g where g.leg_id = l.id and g.user_id = d.user_id and g.kind in ('delivery_pay', 'return_pay'))
+    else ${PAGO_SQL} end`;
 /* El tramo SUYO: el que lleva en curso, o el que pidió la pantalla (?v=) si es suyo y está en curso, entregado o devuelto (para «Entregado»). Un tramo
    ajeno —buscando, ofrecido a otros, de otra persona, cancelado— no sale nunca por aquí (A1, 9w-7b): con un ?v= que no es suyo, su viaje en curso o nada. */
 export async function miViaje(userId: string, pedido: string | null): Promise<Viaje | null> {

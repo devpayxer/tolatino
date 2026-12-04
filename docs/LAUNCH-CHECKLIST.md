@@ -5848,9 +5848,15 @@ hecha o apagada por su interruptor con la decisión del fundador._
 - [ ] **→ 9w-12** · **`tramoDelRepartidor` (lib/reparto-envios.ts) sigue dando el nombre corto de la recogida en un tramo buscando u ofrecido
       (hallado en 9w-7b):** desde la app ya no se llega (miViaje exige que el tramo sea SUYO y esté en curso, entregado o devuelto; guardián
       `viajeSoloDelRepartidor`), pero la función por sí sola no lo acota. Que lo acote ella y su caso al revés en `alrevesTramos`.
-- [ ] **→ 9w-8** · **La base de pruebas de la copia principal (`tlprueba-db-1`) quedó con datos de dlv9w7 (9w-7, antes de 9w-7b):** usuarios,
-      interruptores `reparto.*` y `driver_indep_requisitos` reemplazada, confirmados desde un worktree. Está en cuarentena; rehacerla limpia
-      (`docker rm` del contenedor y su volumen + `pruebas/servir/base.sh`) antes de usarla. 9w-7b dejó el guardián `pruebaConfirmaSoloEnSuBase`.
-- [ ] **→ 9w-8** · **El dinero de un viaje devuelto no se comprobó (9w-7b):** dlv9w7 lleva un tramo hasta «Devuelto» (con su foto) y la pantalla
-      muestra el pago del servidor, pero nadie comprueba que la vuelta cree su cargo `leg_charges` kind 'return' y su `driver_ledger` 'return_pay'
-      (0269). Caso de punta a punta en Ganancias (9w-8) que cuadre a $0.00.
+- [ ] **→ 9w-8** · **«Ganaste» del independiente espera su asiento en el libro (revisión de Fable a 9w-7b):** la pantalla final solo pone cifra con un
+      monto confirmado (`driver_ledger` de ese tramo; al fijo, lo acordado); sin él dice «Por confirmar». Hoy nadie llama `asentarEntrega` /
+      `asentarCobros` (lib/repartidor-dinero.ts) al entregar ni crea el cobro `return` al devolver, así que el independiente siempre ve «Por
+      confirmar» hasta 9w-8. Al conectarlo: caso de punta a punta en Ganancias que cuadre a $0.00 (entrega, vuelta, propina), y decidir si
+      `partially_refunded` y un `clawback` cambian lo que se muestra.
+- [ ] **→ 9w-8** · **El pago del fijo se lee con los términos VIGENTES (revisión de Fable a 9w-7b, 4):** un viaje viejo abierto con `?v=` cambia de
+      monto si el negocio cambia lo acordado, o pasa a «Lo acordado con tu negocio» si los termina (la oferta usa el mismo criterio). Guardar el monto
+      acordado en el tramo al aceptar, o leer los términos vigentes a la hora de la entrega.
+- [ ] **→ 9w-12** · **Fuera de `pruebas/`, dos herramientas leen `process.env.DATABASE_URL` sin la regla del worktree (revisión de Fable a 9w-7b):**
+      `scripts/compa/bateria/servidor.mjs` (si ya viene en el entorno no carga `entorno.cjs`) y `scripts/carga/` (solo CI, `carga-db`). Que pasen por
+      `urlDeLaBase` y que el guardián `pruebaConfirmaSoloEnSuBase` mire también `scripts/`. Además: las fotos que dlv9w7 sube a Garage quedan en su
+      cubo (la base sí queda como estaba).

@@ -10902,7 +10902,15 @@ const guardianes = {
      commit por su cuenta y cierra con X.cerrar() en su «finally». (c) DDL: reemplazar una función de la base (create or replace function de una migración)
      solo en una función que abre su transacción y no confirma (y a la que no llama una que confirma); una función o un trigger que crea la prueba se quita
      (drop … if exists) en el mismo archivo; «disable trigger» vuelve en la misma orden (enable) o se deshace (rollback) enseguida. Los renglones que
-     empiezan con «[» (casos sembrados de un al revés) no cuentan. Al revés: alreves9w7. */
+     empiezan con «[» (casos sembrados de un al revés) no cuentan. Al revés: alreves9w7.
+     Revisión de Fable (4 dic, 9w-7b): (a) «la salida por defecto» se decide por la RUTA resuelta de los secretos (pruebas/correr.mjs pasa siempre
+     PRUEBAS_SALIDA, también la de por defecto) y la DATABASE_URL que queda en el proceso pasa por urlDeLaBase o se quita (la db.ts real la lee de
+     process.env: ts-servidor.cjs carga entorno.cjs antes de evaluarla); en un worktree con otra base, URL vacía o sin PRUEBAS_DB_PUERTO, error;
+     base.sh y servir.sh exigen salida, base y Garage propios (--salida-propia) y servir.sh pasa la URL de sus secretos por urlDeLaBase (--url);
+     tampoco ENT.env.DATABASE_URL ni «const { DATABASE_URL } = process.env». (b) commit también en «.finally(() => …)» / «.catch(() => …)», en
+     cualquier caja, con «;» o «work/transaction», o dentro de un texto de varias órdenes. (c) el DDL cuenta en cualquier parte del texto de una
+     llamada a la base (también execSync con psql -c). Lo que «atrasar» inserta con los triggers apagados y publicar() confirma son datos de prueba en
+     SU base: cerrar() de prepararGuardado los quita al terminar (dlv9w7 lo comprueba). */
   pruebaConfirmaSoloEnSuBase() {
     const G = "pruebaConfirmaSoloEnSuBase", F = "pruebas/lib/base-explicita.cjs", E = "pruebas/lib/entorno.cjs", PU = "pruebas/lib/puertos.cjs", SV = "pruebas/servir/servir.sh";
     for (const f of [F, E, PU, SV]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
@@ -10914,26 +10922,54 @@ const guardianes = {
     if (typeof B.urlDeLaBase !== "function") falla(G, F, 0, "falta urlDeLaBase (la URL de la base con la regla de ENT.DB)");
     else {
       if (url({ DATABASE_URL: U(5492) }, true) !== "ERROR") falla(G, F, 0, "en un worktree sin PRUEBAS_DB_CONT, la URL se niega (si no, la de la salida por defecto es la de otro)");
-      if (url({ DATABASE_URL: U(5432), PRUEBAS_DB_CONT: "mia-db" }, true) !== "ERROR") falla(G, F, 0, "en un worktree, una URL al puerto de la base de siempre (5432) con otro contenedor se niega");
+      if (url({ DATABASE_URL: U(5432), PRUEBAS_DB_CONT: "mia-db" }, true) !== "ERROR" || url({ DATABASE_URL: U(5432), PRUEBAS_DB_CONT: "mia-db", PRUEBAS_DB_PUERTO: "5432" }, true) !== "ERROR")
+        falla(G, F, 0, "en un worktree, una URL al puerto de la base de siempre (5432) con otro contenedor se niega (también si PRUEBAS_DB_PUERTO dice 5432)");
       if (url({ DATABASE_URL: U(5493), PRUEBAS_DB_CONT: "mia-db", PRUEBAS_DB_PUERTO: "5492" }, false) !== "ERROR") falla(G, F, 0, "la URL a otro puerto que PRUEBAS_DB_PUERTO se niega");
       if (url({ DATABASE_URL: U(5492), PRUEBAS_DB_CONT: "mia-db", PRUEBAS_DB_PUERTO: "5492" }, true) !== U(5492)) falla(G, F, 0, "control: la URL de SU base pasa");
       if (url({ DATABASE_URL: U(5432) }, false) !== U(5432) || url({ ALREVES_SOLO_TEXTOS: "1", DATABASE_URL: U(5432) }, true) !== "") falla(G, F, 0, "en la copia principal la de siempre; en la pasada de solo textos de un worktree, ninguna");
+      if (url({ PRUEBAS_DB_CONT: "mia-db", PRUEBAS_DB_PUERTO: "5492" }, true) !== "ERROR") falla(G, F, 0, "en un worktree con otra base, sin URL se niega (pg caería en localhost:5432, la de siempre)");
+      if (url({ DATABASE_URL: U(5492), PRUEBAS_DB_CONT: "mia-db" }, true) !== "ERROR") falla(G, F, 0, "en un worktree con otra base, sin PRUEBAS_DB_PUERTO se niega (no hay con qué comparar la URL)");
     }
+    // La salida «por defecto» por la RUTA resuelta (el corredor pasa siempre PRUEBAS_SALIDA), y la salida propia de base.sh / servir.sh.
+    const DEF = join(carpetaTemporal(), "tolatino-pruebas");
+    const otro = (env, wt) => { try { return B.secretosDeOtro(env, wt); } catch { return "ERROR"; } };
+    if (typeof B.secretosDeOtro !== "function" || otro({ PRUEBAS_SALIDA: DEF, PRUEBAS_DB_CONT: "mia-db" }, true) !== true || otro({ PRUEBAS_DB_CONT: "mia-db" }, true) !== true
+        || otro({ PRUEBAS_SALIDA: DEF + "/", PRUEBAS_DB_CONT: "mia-db" }, true) !== true || otro({ PRUEBAS_SALIDA: "/tmp/mia", PRUEBAS_DB_CONT: "mia-db" }, true) !== false
+        || otro({ PRUEBAS_SALIDA: DEF, PRUEBAS_DB_CONT: "tlprueba-db-1" }, true) !== false || otro({ PRUEBAS_SALIDA: DEF }, false) !== false)
+      falla(G, F, 0, "secretosDeOtro: en un worktree, los secretos de la salida por defecto (por su RUTA, también con PRUEBAS_SALIDA puesta a ella) son de otro, salvo tlprueba-db-1 a propósito");
+    const propia = (env, wt) => { try { B.salidaPropia(env, wt); return "OK"; } catch { return "ERROR"; } };
+    const MIA = { PRUEBAS_SALIDA: "/tmp/mia", PRUEBAS_DB_CONT: "mia-db", PRUEBAS_DB_PUERTO: "5492", PRUEBAS_MEDIOS_CONT: "mia-medios", PRUEBAS_S3_PUERTO: "4000" };
+    if (typeof B.salidaPropia !== "function" || propia(MIA, true) !== "OK" || propia({ ...MIA, PRUEBAS_SALIDA: DEF }, true) !== "ERROR" || propia({ ...MIA, PRUEBAS_SALIDA: "" }, true) !== "ERROR"
+        || propia({ ...MIA, PRUEBAS_MEDIOS_CONT: "" }, true) !== "ERROR" || propia({ ...MIA, PRUEBAS_S3_PUERTO: "3900" }, true) !== "ERROR" || propia({ ...MIA, PRUEBAS_DB_PUERTO: "" }, true) !== "ERROR"
+        || propia({}, false) !== "OK" || propia({ PRUEBAS_DB_CONT: "tlprueba-db-1" }, true) !== "OK" || propia({}, true) !== "ERROR")
+      falla(G, F, 0, "salidaPropia: en un worktree con otra base, salida (por su ruta), puerto de la base y Garage propios; en la copia principal, nada");
+    for (const sh of ["pruebas/servir/base.sh", SV]) {
+      const x = readFileSync(sh, "utf8"), i = x.search(/^node "\$RAIZ\/pruebas\/lib\/base-explicita\.cjs" --salida-propia \|\| exit 2$/m), w = x.search(/^mkdir -p "\$SALIDA/m);
+      if (i < 0 || w < 0 || i > w) falla(G, sh, 0, "en un worktree, sin salida, base y Garage propios se niega ANTES de escribir nada (base-explicita.cjs --salida-propia antes del primer mkdir de la salida)");
+    }
+    if (!/^DATABASE_URL="\$\(sed -n 's\/\^DATABASE_URL=\/\/p' "\$SEC" \| tail -1\)" node "\$RAIZ\/pruebas\/lib\/base-explicita\.cjs" --url \|\| exit 2$/m.test(readFileSync(SV, "utf8"))) falla(G, SV, 0, "servir.sh pasa la DATABASE_URL de sus secretos por urlDeLaBase antes de arrancar (base-explicita.cjs --url)");
+    const ts = existsSync("pruebas/lib/ts-servidor.cjs") ? readFileSync("pruebas/lib/ts-servidor.cjs", "utf8") : "";
+    if (!/^function evaluar\(rel, js, mod, req\) \{\n(?:\s*\/\/[^\n]*\n)*\s*if \(rel\.replace\(\/\\\\\/g, '\/'\)\.endsWith\('apps\/web\/lib\/db\.ts'\)\) require\('\.\/entorno\.cjs'\);/m.test(ts))
+      falla(G, "pruebas/lib/ts-servidor.cjs", 0, "antes de evaluar la db.ts REAL (lee process.env.DATABASE_URL), ts-servidor.cjs carga entorno.cjs (la regla de la base)");
     const e = readFileSync(E, "utf8");
-    if (!/^\s+get DBURL\(\) \{ const B = require\('\.\/base-explicita\.cjs'\); return B\.urlDeLaBase\(process\.env, B\.esWorktree\(RAIZ\)\); \},$/m.test(e)) falla(G, E, 0, "ENT.DBURL sale de base-explicita.cjs (urlDeLaBase con esWorktree de la raíz)");
-    if (!/if \(process\.env\[k\] === undefined && !\(k === 'DATABASE_URL' && EN_WORKTREE && SALIDA_POR_DEFECTO\)\) process\.env\[k\] = v;/.test(e) || !/const SALIDA_POR_DEFECTO = !process\.env\.PRUEBAS_SALIDA && !process\.env\.PRUEBAS_SECRETOS;/.test(e))
-      falla(G, E, 0, "en un worktree, entorno.cjs no copia la DATABASE_URL de la salida por defecto (la de la copia principal)");
+    if (!/^\s+get DBURL\(\) \{ if \(DBURL_NEGADA\) throw new Error\(DBURL_NEGADA\); return BASE\.urlDeLaBase\(process\.env, EN_WORKTREE\); \},$/m.test(e) || !/^const BASE = require\('\.\/base-explicita\.cjs'\);$/m.test(e) || !/^const EN_WORKTREE = BASE\.esWorktree\(RAIZ\);$/m.test(e))
+      falla(G, E, 0, "ENT.DBURL sale de base-explicita.cjs (urlDeLaBase con esWorktree de la raíz) y dice por qué se quitó la URL");
+    if (!/if \(process\.env\[k\] === undefined && !\(k === 'DATABASE_URL' && SECRETOS_DE_OTRO\)\) process\.env\[k\] = v;/.test(e) || !/^const SECRETOS_DE_OTRO = BASE\.secretosDeOtro\(\{ \.\.\.process\.env, PRUEBAS_SECRETOS: SECRETOS \}, EN_WORKTREE\);$/m.test(e) || /!process\.env\.PRUEBAS_SALIDA/.test(e))
+      falla(G, E, 0, "en un worktree, entorno.cjs no copia la DATABASE_URL de los secretos por defecto, decidido por la RUTA resuelta (secretosDeOtro), no por si PRUEBAS_SALIDA está puesta");
+    if (!/^if \(EN_WORKTREE && process\.env\.DATABASE_URL !== undefined\) \{\n\s+try \{ if \(!BASE\.urlDeLaBase\(process\.env, true\)\) delete process\.env\.DATABASE_URL; \}\n\s+catch \(e\) \{ DBURL_NEGADA = e\.message; delete process\.env\.DATABASE_URL; \}\n\}$/m.test(e))
+      falla(G, E, 0, "en un worktree, la DATABASE_URL que queda en el proceso pasa por urlDeLaBase y, si se niega, se quita (si no, llega a la db.ts real)");
     const ps = (env, wt) => { try { return PP.resolverParaServir(env, wt).puerto; } catch { return "ERROR"; } };
     if (typeof PP.resolverParaServir !== "function" || ps({}, true) !== "ERROR" || ps({ PRUEBAS_WEB_PUERTO: "4002" }, true) !== "ERROR" || ps({ PRUEBAS_URL: "http://localhost:3140" }, true) !== 3140 || ps({}, false) !== 3100)
       falla(G, PU, 0, "resolverParaServir: en un worktree, sin PRUEBAS_URL/PRUEBAS_PUERTO se niega (PRUEBAS_WEB_PUERTO es el de Garage); en la copia principal, :3100");
     if (!/^PUERTOS="\$\(node "\$RAIZ\/pruebas\/lib\/puertos\.cjs" --sh --servir\)" \|\| exit 2$/m.test(readFileSync(SV, "utf8"))) falla(G, SV, 0, "servir.sh toma su puerto con puertos.cjs --sh --servir (en un worktree, el de SU servidor)");
     const pr = archivos.filter((x) => /^pruebas\/.*\.(c?js|mjs)$/.test(x));
-    const sinCasos = (t) => t.split("\n").map((l) => (/^\s*\[/.test(l) || /^\s*\/\//.test(l) ? "" : l)).join("\n");
+    const sinCasos = (t) => t.split("\n").map((l) => (/^\s*\[\s*['"`]/.test(l) || /^\s*\/\//.test(l) ? "" : l)).join("\n");
     const linea = (t, i) => t.slice(0, i).split("\n").length;
     for (const f of pr) {
       if (f === F) continue;
       const t = sinCasos(readFileSync(f, "utf8"));
-      for (const m of t.matchAll(/process\.env(?:\.DATABASE_URL\b|\[\s*['"`]DATABASE_URL['"`]\s*\])(?!\s*=[^=])/g)) falla(G, f, linea(t, m.index), "lee process.env.DATABASE_URL: la URL de la base es ENT.DBURL (pruebas/lib/base-explicita.cjs, la regla del worktree)");
+      if (f === E) continue;   // entorno.cjs la valida y la quita
+      for (const m of t.matchAll(/(?:process\.env|\bENT\.env|\bE\.env)(?:\.DATABASE_URL\b|\[\s*['"`]DATABASE_URL['"`]\s*\])(?!\s*=[^=])|\{[^{}]*\bDATABASE_URL\b[^{}]*\}\s*=\s*(?:process\.env|\w+\.env)\b/g)) falla(G, f, linea(t, m.index), "lee la DATABASE_URL del proceso: la URL de la base es ENT.DBURL (pruebas/lib/base-explicita.cjs, la regla del worktree)");
     }
     // Una máscara del código: cadenas, plantillas, comentarios y expresiones regulares en blanco (mismo largo), para contar llaves y buscar palabras de código.
     const mascara = (t) => {
@@ -10959,7 +10995,10 @@ const guardianes = {
       return o.join("");
     };
     const cierre = (m, a) => { let p = 0; for (let k = a; k < m.length; k++) { if (m[k] === "{") p++; else if (m[k] === "}" && --p === 0) return k; } return m.length; };
-    const COMMIT = /\.query\(\s*(['"`])commit\1\s*\)/gi;
+    // Una orden a la base (query, sql, psql…, o execSync con psql) cuyo texto lleva «commit» en cualquier caja, con «;», «work» o «transaction», o al final de
+    // un texto de varias órdenes.
+    const LLAMADA = String.raw`\.?\b(?:query|suelta|sql|sqlErr|sqlAsync|psql|q1|v1|execSync|spawnSync|execFileSync)\(\s*`;
+    const COMMIT = new RegExp(LLAMADA + String.raw`(['"\`])(?:(?!\1)[\s\S])*?(?<![\w-])commit(?:\s+(?:work|transaction))?\s*(?:;|\1)`, "gi");
     // Las funciones de la base que crea una migración (reemplazarlas en una prueba que confirma las deja cambiadas para todos).
     const deLaBase = new Set();
     for (const x of readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql"))) for (const m of readFileSync(`packages/db/migrations/${x}`, "utf8").matchAll(/create or replace function (\w+)\(/gi)) deLaBase.add(m[1].toLowerCase());
@@ -10971,12 +11010,22 @@ const guardianes = {
         const a = m.indexOf("{", k.index); if (a < 0) continue; unidades.push([k.index, cierre(m, a), k[1] ?? k[2]]);
       }
       const unidadDe = (i) => unidades.find(([a, b]) => i >= a && i <= b) ?? [0, t.length, "(el archivo)"];
-      // Una orden que se EJECUTA (el texto empieza el argumento de una llamada a la base), no un texto que un al revés escribe en una migración.
-      const ejecutada = (i) => /\b(?:query|suelta|sql|sqlErr|sqlAsync|atrasar|falla|psql|v1|q1)\(\s*[`'"]\s*$/.test(t.slice(Math.max(0, i - 40), i));
-      // (b) commit dentro de finally / catch.
-      for (const k of m.matchAll(/\b(finally|catch)\b\s*(\([^)]*\))?\s*\{/g)) {
-        const a = k.index + k[0].length - 1, b = cierre(m, a), cuerpo = t.slice(a, b);
-        for (const c of cuerpo.matchAll(COMMIT)) falla(G, f, linea(t, a + c.index), `confirma (commit) dentro de un «${k[1]}»: si la prueba falló, guarda lo que quedaba a medias; en el ${k[1]} se deshace (rollback / X.cerrar())`);
+      // Una orden que se EJECUTA: el texto está DENTRO del texto de una llamada a la base (en cualquier parte: «begin; create or replace function …», o
+      // execSync con psql -c), no un texto que un al revés escribe en una migración.
+      const textos = [];
+      for (const k of t.matchAll(/\b(?:query|suelta|sql|sqlErr|sqlAsync|atrasar|falla|psql|v1|q1|execSync|spawnSync|execFileSync)\(\s*([`'"])/g)) {
+        const a = k.index + k[0].length, q = k[1]; let j = a;
+        while (j < t.length && t[j] !== q) j += t[j] === "\\" ? 2 : 1;
+        textos.push([a, j]);
+      }
+      const ejecutada = (i) => textos.some(([a, b]) => i >= a && i < b);
+      const parentesis = (a) => { let p = 0; for (let k = a; k < m.length; k++) { if (m[k] === "(") p++; else if (m[k] === ")" && --p === 0) return k; } return m.length; };
+      // (b) commit dentro de finally / catch: el bloque «finally {» / «catch (e) {» y el argumento de «.finally(() => …)» / «.catch(() => …)».
+      const bloques = [];
+      for (const k of m.matchAll(/\b(finally|catch)\b\s*(\([^)]*\))?\s*\{/g)) if (m[k.index - 1] !== ".") bloques.push([k[1], k.index + k[0].length - 1, cierre(m, k.index + k[0].length - 1)]);
+      for (const k of m.matchAll(/\.(finally|catch)\s*\(/g)) bloques.push([k[1], k.index + k[0].length - 1, parentesis(k.index + k[0].length - 1)]);
+      for (const [nom, a, b] of bloques) {
+        for (const c of t.slice(a, b).matchAll(COMMIT)) falla(G, f, linea(t, a + c.index), `confirma (commit) dentro de un «${nom}»: si la prueba falló, guarda lo que quedaba a medias; en el ${nom} se deshace (rollback / X.cerrar())`);
       }
       const usaHelper = /require\(['"`][./]*(?:lib\/)?(?:envios|papeles)-prueba\.cjs['"`]\)/.test(t) && !/^pruebas\/lib\/(envios|papeles)-prueba\.cjs$/.test(f);
       if (usaHelper) {
@@ -11018,8 +11067,14 @@ const guardianes = {
     if (!/^async function prepararGuardado\(\) \{/m.test(readFileSync("pruebas/lib/envios-prueba.cjs", "utf8"))) falla(G, "pruebas/lib/envios-prueba.cjs", 0, "falta prepararGuardado (la prueba que se guarda: publicar() y cerrar() que devuelve todo)");
     else {
       const pg = readFileSync("pruebas/lib/envios-prueba.cjs", "utf8"), cg = pg.slice(pg.indexOf("async function prepararGuardado() {"), pg.indexOf("\n}\n", pg.indexOf("async function prepararGuardado() {")));
-      if (!/await C\.query\('rollback'\)/.test(cg) || !/update feature_flags set enabled = \$2, scope = \$3 where key = \$1/.test(cg) || !/pg_get_functiondef\('driver_indep_requisitos\(uuid\)'::regprocedure\)/.test(cg) || !/status = 'removed'/.test(cg))
-        falla(G, "pruebas/lib/envios-prueba.cjs", 0, "prepararGuardado › cerrar(): revierte lo abierto, devuelve los interruptores y driver_indep_requisitos y da de baja lo creado");
+      // Revisión de Fable (9w-7b): cerrar() no deja datos confirmados: deshace todo con la foto de antes y compara cada tabla con ella.
+      const iFoto = cg.indexOf("const F = await DES.foto(ENT.DBURL);"), iBegin = cg.indexOf("await C.query('begin');");
+      if (!/await C\.query\('rollback'\)/.test(cg) || iFoto < 0 || iBegin < iFoto || !/r = await DES\.deshacer\(C, F\)/.test(cg) || !/if \(r\?\.distintas\.length\) fallas\.push/.test(cg)
+          || !/pg_get_functiondef\('driver_indep_requisitos\(uuid\)'::regprocedure\)/.test(cg) || !/process\.once\('SIGTERM', corte\)/.test(cg))
+        falla(G, "pruebas/lib/envios-prueba.cjs", 0, "prepararGuardado › cerrar(): revierte lo abierto, deshace lo confirmado con la foto de ANTES (tomada antes de empezar) y falla si alguna tabla no quedó igual; devuelve driver_indep_requisitos; también al cortarla");
+      const DB_ = "pruebas/lib/deshacer-base.cjs", db_ = existsSync(DB_) ? readFileSync(DB_, "utf8") : "";
+      if (!/begin isolation level repeatable read read only/.test(db_) || !/set local session_replication_role = replica/.test(db_) || !/where age\(xmin\) <= \$1::int/.test(db_) || !/res\.distintas\.push/.test(db_) || !/a\.n !== b\.n \|\| a\.h !== b\.h/.test(db_))
+        falla(G, DB_, 0, "deshacer-base.cjs: la foto en REPEATABLE READ, borra lo escrito desde la foto, devuelve lo cambiado y compara cada tabla (filas y huella) con la foto");
     }
   },
 
@@ -11043,7 +11098,8 @@ const guardianes = {
     const pt = mod.exports.contenedorParaTocar, toca = (env, wt) => { try { return pt(env, wt); } catch { return "ERROR"; } };
     if (typeof pt !== "function" || toca({ ALREVES_SOLO_TEXTOS: "1" }, true) !== "ERROR" || toca({}, true) !== "ERROR" || toca({ PRUEBAS_DB_CONT: "mia-db" }, true) !== "mia-db" || toca({}, false) !== "tlprueba-db-1")
       falla(G, F, 0, "contenedorParaTocar: en un worktree sin PRUEBAS_DB_CONT se niega también con ALREVES_SOLO_TEXTOS (cerrarVentanas no borra nada en la base de otro)");
-    if (!/require\.main === module\) \{\n\s+try \{ process\.stdout\.write\(contenedorParaTocar\(process\.env, esWorktree\(path\.resolve\(__dirname, '\.\.', '\.\.'\)\)\) \+ '\\n'\); \}\n\s+catch \(e\) \{ process\.stderr\.write\(`✗ \$\{e\.message\}\\n`\); process\.exit\(2\); \}/.test(readFileSync(F, "utf8")))
+    // 4 dic (9w-7b) · La línea de órdenes también tiene --salida-propia y --url; sin argumento, el contenedor como siempre.
+    if (!/require\.main === module\) \{\n\s+const wt = esWorktree\(path\.resolve\(__dirname, '\.\.', '\.\.'\)\), arg = process\.argv\[2\] \?\? '';\n\s+try \{\n(?:\s+(?:if|else if) \(arg === '--[a-z-]+'\) [^\n]+\n){2}\s+else process\.stdout\.write\(contenedorParaTocar\(process\.env, wt\) \+ '\\n'\);\n\s+\} catch \(e\) \{ process\.stderr\.write\(`✗ \$\{e\.message\}\\n`\); process\.exit\(2\); \}/.test(readFileSync(F, "utf8")))
       falla(G, F, 0, "la línea de órdenes de base-explicita.cjs (la que leen los .sh) escribe el contenedor de contenedorParaTocar, o el motivo y sale con 2");
     if (!/const DB = \(\(\) => \{ try \{ return BASE_EXPLICITA\.contenedorParaTocar\(process\.env, BASE_EXPLICITA\.esWorktree\(RAIZ\)\); \} catch \{ return null; \} \}\)\(\);/.test(readFileSync("pruebas/correr.mjs", "utf8"))) falla(G, "pruebas/correr.mjs", 0, "el corredor (cerrarVentanas) toma la base con contenedorParaTocar (con ALREVES_SOLO_TEXTOS en un worktree no borra nada)");
     const SB = "scripts/ci/subir.mjs", sb = existsSync(SB) ? readFileSync(SB, "utf8") : "";
@@ -26376,13 +26432,17 @@ const guardianes = {
     if (/'searching'|'offered'|'cancelled'|'no_driver'/.test(mv)) falla(G, TU, 0, "miViaje no da un tramo buscando, ofrecido, cancelado o sin repartidor");
     const i1 = mv.search(/from delivery_legs l join delivery_drivers d on d\.id = l\.driver_id/), i2 = mv.indexOf("tramoDelRepartidor(");
     if (i1 < 0 || i2 < 0 || i2 < i1) falla(G, TU, 0, "miViaje: primero comprueba que el tramo es SUYO (delivery_drivers d on d.id = l.driver_id) y solo después lo pinta con tramoDelRepartidor");
-    for (const f of codigo.filter((x) => /^apps\/web\/app\/.*\.tsx?$/.test(x) && x !== TU)) if (/\btramoDelRepartidor\(/.test(sinComent(f))) falla(G, f, 0, "tramoDelRepartidor (que da también tramos buscando u ofrecidos) solo se llama desde miViaje, que antes exige que sea suyo");
+    // (También un envoltorio en apps/web/lib: solo la define reparto-envios.ts y solo la llama miViaje; revisión de Fable, 9w-7b.)
+    for (const f of codigo.filter((x) => /^apps\/web\/.*\.tsx?$/.test(x) && x !== TU && x !== "apps/web/lib/reparto-envios.ts")) if (/\btramoDelRepartidor\b/.test(sinComent(f))) falla(G, f, 0, "tramoDelRepartidor (que da también tramos buscando u ofrecidos) solo se llama desde miViaje, que antes exige que sea suyo");
     // (3) El dinero del viaje: el criterio de la oferta, del servidor.
     if (!/^export const PAGO_SQL = `case when d\.kind = 'independent' then q\.driver_pay_cents/m.test(of)) falla(G, OF, 0, "PAGO_SQL (el pago de la oferta por d.kind) se exporta para que la pantalla del viaje use el MISMO criterio");
     if (!/import \{[^}]*\bPAGO_SQL\b[^}]*\} from "@\/lib\/repartidor-ofertas";/.test(tu)) falla(G, TU, 0, "turno.ts usa PAGO_SQL de lib/repartidor-ofertas.ts (no un criterio propio)");
     const pv = /const PAGO_DEL_VIAJE = `([\s\S]*?)`;/.exec(tu)?.[1] ?? "";
-    if (!/^case when d\.kind = 'independent' then coalesce\(/.test(pv) || !/from driver_ledger g where g\.leg_id = l\.id and g\.user_id = d\.user_id/.test(pv) || !/from leg_charges c where c\.leg_id = l\.id/.test(pv) || (pv.match(/\$\{PAGO_SQL\}/g) ?? []).length !== 2 || !/\) else \$\{PAGO_SQL\} end$/.test(pv.trim()))
-      falla(G, TU, 0, "PAGO_DEL_VIAJE: al independiente, lo del libro (driver_ledger) o lo retenido (leg_charges) y si no, PAGO_SQL; al fijo, PAGO_SQL (lo acordado con su negocio)");
+    // Revisión de Fable (9w-7b): «Ganaste» solo con un monto CONFIRMADO. Al independiente, lo asentado en su libro (driver_ledger) y nada más: ni lo
+    // retenido (leg_charges) ni la cotización; al fijo, PAGO_SQL (lo acordado con su negocio).
+    if (!/^case when d\.kind = 'independent' then\s+\(select sum\(g\.amount_cents\)::int from driver_ledger g where g\.leg_id = l\.id and g\.user_id = d\.user_id and g\.kind in \('delivery_pay', 'return_pay'\)\)\s+else \$\{PAGO_SQL\} end$/.test(pv.trim())
+        || /leg_charges|driver_pay_cents|customer_price|coalesce/.test(pv))
+      falla(G, TU, 0, "PAGO_DEL_VIAJE: al independiente, solo lo asentado en su libro (driver_ledger), sin lo retenido ni la cotización; al fijo, PAGO_SQL (lo acordado con su negocio)");
     if (!/\$\{PAGO_DEL_VIAJE\} as cents/.test(mv)) falla(G, TU, 0, "miViaje da el pago con PAGO_DEL_VIAJE");
     if (!/export type Viaje = Omit<TramoRepartidor, "pagoCents">/.test(tu) || !/const \{ pagoCents: _cotizacion, \.\.\.vista \} = v;/.test(mv)) falla(G, TU, 0, "el Viaje no lleva la cotización (pagoCents): la pantalla solo tiene el pago que decide el servidor");
     // (4) La pantalla.
@@ -26395,7 +26455,9 @@ const guardianes = {
     const fin = bv.slice(bv.search(/\} else if \(v\.estado === "delivered" \|\| v\.estado === "returned"\) \{/));
     const resto = fin.slice(fin.indexOf("} else {"));
     if (!resto.startsWith("} else {") || /Ganaste|ENTREGADO|money\(/.test(resto)) falla(G, TB, 0, "cualquier otro estado no pinta un viaje ni dinero");
-    if (!/deTL \? E2\("Tu pago del viaje entra a tu saldo en Ganancias\./.test(bv) || !/const dev = v\.estado === "returned", deTL = v\.pago\.de === "tolatino";/.test(bv)) falla(G, TB, 0, "«entra a tu saldo» solo si le paga To'Latino (v.pago.de); al fijo, «Tu negocio te paga lo acordado»");
+    if (!/deTL \? \(gana \? E2\("Ya está en tu saldo de Ganancias\."/.test(bv) || !/: E2\("Tu pago del viaje aparece en Ganancias cuando se confirma\."/.test(bv) || !/const dev = v\.estado === "returned", deTL = v\.pago\.de === "tolatino";/.test(bv)) falla(G, TB, 0, "«en tu saldo» solo si le paga To'Latino (v.pago.de) y hay monto; sin monto, «aparece cuando se confirma»; al fijo, «Tu negocio te paga lo acordado»");
+    if (!/t: gana \? E2\(`Ganaste \$\{gana\}`, `You earned \$\{gana\}`\) : dev \? E2\("Devuelto", "Returned"\) : E2\("Entregado", "Delivered"\)/.test(bv) || !/v: gana \?\? \(deTL \? E2\("Por confirmar", "To be confirmed"\)/.test(bv))
+      falla(G, TB, 0, "«Ganaste» solo con monto del servidor; sin él, «Entregado»/«Devuelto» y «Por confirmar» (nunca una cifra que nadie confirmó)");
   },
 
   /* 3 dic (9w-3) · telefonoNuncaSale: el teléfono de la otra persona (y del origen) de un Envío o un Mandao se guarda CIFRADO (shipment_parties.phone_enc
