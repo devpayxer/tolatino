@@ -1,6 +1,6 @@
 # Super Admin › Pagos a repartidores · Driver payouts
 
-_Pantallas: Super Admin › Pagos a repartidores (llega en 9w-9), Planes › Ingresos › Conciliación y alertas del dinero, Sistema › Configuración › Dinero y
+_Pantallas: Super Admin › Pagos a repartidores (todavía sin pantalla), Planes › Ingresos › Conciliación y alertas del dinero, Sistema › Configuración › Dinero y
 Sistema › Interruptores («repartidor.dinero», «repartidor.cobrar_ahora»). Permiso: ver con «Transacciones: ver»; devolver, ajustar, reclamar y pausar
 con «Transacciones: aprobar». Versión: 4 dic 2026. Audiencia: equipo. Tema: equipo._
 
@@ -44,7 +44,7 @@ con «Transacciones: aprobar». Versión: 4 dic 2026. Audiencia: equipo. Tema: e
 
 ## English
 
-_Screens: Super Admin › Driver payouts (arrives in 9w-9), Plans › Revenue › Reconciliation and money alerts, System › Settings › Money and System ›
+_Screens: Super Admin › Driver payouts (no screen yet), Plans › Revenue › Reconciliation and money alerts, System › Settings › Money and System ›
 Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view with «Transactions: view»; refund, adjust, claw back and pause with
 «Transactions: approve». Version: Dec 4, 2026._
 
