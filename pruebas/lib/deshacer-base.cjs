@@ -1,8 +1,9 @@
 // 4 dic (9w-7b, revisión de Fable) · Deshacer lo que una prueba CONFIRMÓ en la base (la que se guarda: dlv9w7 y prepararGuardado de envios-prueba.cjs).
 // El servidor solo ve lo confirmado, así que la prueba confirma; al terminar —bien o mal— la base tiene que quedar como estaba: sin sus filas, sin sus
 // interruptores y sin nada que el servidor escribió mientras tanto. Cómo:
-// - foto(url): antes de empezar, el número de transacción de ese momento (x0) y una conexión aparte en REPEATABLE READ que se queda con la foto de la
-//   base de ANTES (no escribe nada; solo lee al final).
+// - foto(url): antes de empezar, una conexión aparte en REPEATABLE READ que se queda con la foto de la base de ANTES (no escribe nada; solo lee al
+//   final) y el número de transacción donde termina esa foto (x0 = el xmax de SU instantánea: todo lo confirmado antes está en la foto, todo lo que
+//   venga después tiene xmin >= x0).
 // - deshacer(C, f): en una transacción con los triggers apagados (session_replication_role = replica; solo en la base de pruebas), por cada tabla: las
 //   filas escritas desde x0 (age(xmin)) que no existían en la foto se borran; las que existían y cambiaron vuelven a su valor de la foto; las que la
 //   prueba quitó vuelven. Después compara TODAS las tablas con la foto (cuántas filas y su huella md5): si alguna difiere, lo dice.
@@ -14,8 +15,12 @@
 //   (de la prueba, del servidor y de cualquier otro). En el CI lo es (una base por parte, una prueba a la vez). No lo es con «correr.mjs --paralelo»
 //   sobre una base (el carril al revés también la usa), con dos corridas a la vez o con alguien usando el servidor de desarrollo de esa base. Lo que
 //   se puede ver, se niega ANTES de confirmar nada: foto() toma un candado de la base (otra prueba que se deshace a la vez no arranca) y no empieza si
-//   otra conexión tiene una transacción que escribe abierta; deshacer() lo vuelve a mirar y lo dice (res.ajenas). Lo que no se puede ver (otro que
-//   escribe y confirma entre medias) no lo impide nadie: por eso el aviso.
+//   en el instante exacto de la foto hay una transacción que escribe abierta (las que la instantánea ve en curso: sus filas quedarían fuera de la
+//   foto Y fuera de la ventana); deshacer() lo vuelve a mirar y lo dice (res.ajenas). Lo que no se puede ver (otro que escribe y confirma entre
+//   medias) no lo impide nadie: por eso el aviso.
+// Con los triggers apagados la base no avisa al servidor de que los interruptores y la configuración volvieron (los disparadores *_avisa de 0133 y
+// 0139): el deshacer manda él mismo NOTIFY tl_config y ciudades al confirmar (lo que escucha lib/cambios-config.ts), para que cada proceso olvide su
+// copia al momento y la prueba siguiente no vea «reparto.*» encendido 15-60 s más.
 //
 // 4 dic (segunda revisión de Fable) · Los valores van y vuelven como TEXTO, columna por columna (col::text → $n::tipo), no por jsonb: así una geometría
 // o un número vuelven idénticos. La llave no se toca al devolver (ya es igual) ni ninguna columna de identidad ALWAYS (Postgres no deja: «can only be
@@ -53,11 +58,24 @@ async function foto(url, o = {}) {
     // El candado de «esta base se está deshaciendo»: de sesión (se suelta al cerrar C0, también si el proceso muere).
     if (!(await C0.query(`select pg_try_advisory_lock(hashtext('tolatino.deshacer-base')) as ok`)).rows[0].ok)
       throw new Error('otra prueba que se deshace (deshacer-base.cjs) ya está usando esta base: no es solo de esta corrida. Espera a que termine o usa otra base.');
-    const otras = await ajenas(C0, o.esperaMs ?? 15000);
-    if (otras.length) throw new Error(`la base no es solo de esta prueba: otra conexión tiene una transacción que escribe abierta (${otras.slice(0, 3).join(' · ')}). El deshacer borraría o devolvería también lo suyo: no se empieza.`);
-    const x0 = (await C0.query('select txid_current()::text as x')).rows[0].x;
-    await C0.query('begin isolation level repeatable read read only');
-    let tablas = (await C0.query(TABLAS)).rows;   // la primera consulta fija la foto
+    // La foto, y con ella la comprobación: si alguien está escribiendo justo en ese instante, se suelta, se espera y se vuelve a tomar; al vencer la
+    // espera, si es otra conexión a esta base, no se empieza (lo demás que vea la instantánea —un autovacuum— no toca filas).
+    let x0 = null;
+    for (const fin = Date.now() + (o.esperaMs ?? 15000); ;) {
+      await C0.query('begin isolation level repeatable read read only');
+      const s = (await C0.query(`select pg_snapshot_xmax(s)::text as x, (select count(*)::int from pg_snapshot_xip(s)) as n from pg_current_snapshot() s`)).rows[0];   // la primera consulta fija la foto
+      x0 = s.x;
+      // Dos cosas, las dos DESPUÉS de fijar la foto: las transacciones que la instantánea ve en curso (xip: confirmarían con xmin < x0, fuera de la
+      // ventana) y las de otra conexión a esta base que ya escribieron (las de xid >= x0 no salen en xip, pero son de otro: la base no es solo suya).
+      const otras = (await C0.query(AJENAS)).rows.map((r) => r.quien);
+      if (!s.n && !otras.length) break;
+      if (Date.now() >= fin) {
+        if (otras.length) throw new Error(`la base no es solo de esta prueba: otra conexión tiene una transacción que escribe abierta (${otras.slice(0, 3).join(' · ')}). El deshacer borraría o devolvería también lo suyo: no se empieza.`);
+        break;
+      }
+      await C0.query('rollback'); await dormir(250);
+    }
+    let tablas = (await C0.query(TABLAS)).rows;
     if (o.solo) tablas = tablas.filter((x) => o.solo.includes(`${x.s}.${x.t}`));
     return { C0, x0: BigInt(x0), tablas };
   } catch (e) { await C0.end().catch(() => {}); throw e; }
@@ -105,10 +123,12 @@ async function deshacer(C, f, o = {}) {
       const antes = new Map((await f.C0.query(`select ${K} as k, ${V} as v from ${q} where ${K} = any($1::text[])`, [nuevas])).rows.map((r) => [r.k, r.v]));
       const borrar = nuevas.filter((k) => !antes.has(k));
       if (borrar.length) res.borradas += (await C.query(`delete from ${q} where ${K} = any($1::text[])`, [borrar])).rowCount ?? 0;
+      // Por la llave (usa su índice: los valores de la llave van en la misma fila de texto).
+      const porLlave = cols.map((c, i) => (pk.includes(c.c) ? `${id(c.c)} = ${deTexto(i, '$1')}` : null)).filter(Boolean).join(' and ');
       // Ni la llave (ya es igual) ni una identidad ALWAYS (no se puede cambiar; si otra cosa la cambió, la comparación lo dice).
-      const poner = cols.map((c, i) => (pk.includes(c.c) || c.siempre ? null : `${id(c.c)} = ${deTexto(i, '$2')}`)).filter(Boolean);
-      for (const [k, v] of antes) {
-        if (poner.length) res.devueltas += (await C.query(`update ${q} set ${poner.join(', ')} where ${K} = $1`, [k, v])).rowCount ?? 0;
+      const poner = cols.map((c, i) => (pk.includes(c.c) || c.siempre ? null : `${id(c.c)} = ${deTexto(i, '$1')}`)).filter(Boolean);
+      for (const v of antes.values()) {
+        if (poner.length) res.devueltas += (await C.query(`update ${q} set ${poner.join(', ')} where ${porLlave}`, [v])).rowCount ?? 0;
       }
     }
     // Las que la prueba quitó (estaban en la foto y ya no están): vuelven, con su misma llave.
@@ -119,15 +139,22 @@ async function deshacer(C, f, o = {}) {
       }
     }
   }
+  // Los disparadores están apagados: el aviso de «cambió la configuración» (interruptores, ciudades…) lo manda el deshacer; llega al confirmar.
+  await C.query(`select pg_notify('tl_config', 'deshacer'), pg_notify('ciudades', 'deshacer')`);
   await C.query('commit');
-  // La base, igual que en la foto: cada tabla, mismas filas y misma huella.
+  res.distintas = await comparar(C, f);
+  return res;
+}
+// La base, igual que en la foto: cada tabla, mismas filas y misma huella. Devuelve las que difieren («esquema.tabla (filas antes → ahora)»).
+async function comparar(C, f) {
+  const distintas = [];
   for (const { s, t } of f.tablas) {
     const q = `${id(s)}.${id(t)}`;
     const [a, b] = [await huella(f.C0, q), await huella(C, q)];
-    if (a.n !== b.n || a.h !== b.h) res.distintas.push(`${s}.${t} (${a.n} → ${b.n})`);
+    if (a.n !== b.n || a.h !== b.h) distintas.push(`${s}.${t} (${a.n} → ${b.n})`);
   }
-  return res;
+  return distintas;
 }
 const soltar = async (f) => { await f.C0.query('rollback').catch(() => {}); await f.C0.end().catch(() => {}); };
 
-module.exports = { foto, deshacer, soltar };
+module.exports = { foto, deshacer, comparar, soltar };

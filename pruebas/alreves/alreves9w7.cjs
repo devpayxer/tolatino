@@ -86,6 +86,12 @@ const casos = [
   ['pruebaConfirmaSoloEnSuBase', '(6) reponer sin «overriding system value»', DSB, ') overriding system value values (', ') values (', true],
   ['pruebaConfirmaSoloEnSuBase', '(6) devolver tocando la llave de identidad', DSB, 'pk.includes(c.c) || c.siempre ? null :', 'false ? null :', true],
   ['pruebaConfirmaSoloEnSuBase', '(6) sin el candado de la base', DSB, "pg_try_advisory_lock(hashtext('tolatino.deshacer-base'))", 'pg_try_advisory_lock(1)', true],
+  // Tercera vuelta (revisión de Opus): el aviso al servidor, la comprobación después de la foto y la comparación.
+  ['pruebaConfirmaSoloEnSuBase', '(6) el deshacer no avisa al servidor (los interruptores siguen encendidos en su memoria)', DSB, "await C.query(`select pg_notify('tl_config', 'deshacer'), pg_notify('ciudades', 'deshacer')`);", '', true],
+  ['pruebaConfirmaSoloEnSuBase', '(6) el deshacer avisa por un solo canal', DSB, ", pg_notify('ciudades', 'deshacer')`", '`', true],
+  ['pruebaConfirmaSoloEnSuBase', '(6) el servidor escucha un canal que el deshacer no avisa', 'apps/web/lib/cambios-config.ts', 'c.query("listen tl_config; listen ciudades")', 'c.query("listen tl_config; listen ciudades; listen otro")', true],
+  ['pruebaConfirmaSoloEnSuBase', '(6) no esperar a quien escribe al tomar la foto', DSB, 'if (!s.n && !otras.length) break;', 'if (true) break;', true],
+  ['pruebaConfirmaSoloEnSuBase', '(6) la comparación ciega (la foto contra sí misma)', DSB, 'const [a, b] = [await huella(f.C0, q), await huella(C, q)];', 'const [a, b] = [await huella(f.C0, q), await huella(f.C0, q)];', true],
   ['pruebaConfirmaSoloEnSuBase', '(6) cerrar() calla que otro escribía', EP, 'if (r?.ajenas.length) fallas.push', 'if (false) fallas.push', true],
   ['pruebaConfirmaSoloEnSuBase', '(6) cerrar() no falla si una tabla quedó distinta', EP, 'if (r?.distintas.length) fallas.push', 'if (false) fallas.push', true],
   ['pruebaConfirmaSoloEnSuBase', 'control: el finally comenta el commit', DLV, 'const r = await X.cerrar().catch(', "// X.C.query('commit') nunca aquí\n      const r = await X.cerrar().catch(", false],

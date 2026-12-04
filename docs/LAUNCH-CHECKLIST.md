@@ -5867,6 +5867,10 @@ hecha o apagada por su interruptor con la decisión del fundador._
       no ponga en `--paralelo` una prueba que se deshace (y corregir su ayuda), y que el tope de tiempo del corredor (SIGKILL directo) deje la base
       marcada para deshacerla al empezar la siguiente (como `base-rota.cjs`). Tampoco se devuelven secuencias, vistas materializadas (2) ni una tabla
       creada después de la foto.
+      Y dos bordes más (revisión de Opus, tercera vuelta): (a) dos filas previas que INTERCAMBIAN un valor único: devolver la primera choca con la
+      segunda, el deshacer se revierte entero y `cerrar()` falla en rojo con la base sucia (arreglo: devolver en dos pasadas o reintentar las que
+      chocan); (b) el trabajo en segundo plano del servidor (`after()`, una subida en vuelo) que confirma DESPUÉS de la comparación queda en la base
+      sin aviso (durante el deshacer, la comparación lo dice).
 - [ ] **→ 9w-12** · **Fuera de `pruebas/`, dos herramientas leen `process.env.DATABASE_URL` sin la regla del worktree (revisión de Fable a 9w-7b):**
       `scripts/compa/bateria/servidor.mjs` (si ya viene en el entorno no carga `entorno.cjs`) y `scripts/carga/` (solo CI, `carga-db`). Que pasen por
       `urlDeLaBase` y que el guardián `pruebaConfirmaSoloEnSuBase` mire también `scripts/`. Además: las fotos que dlv9w7 sube a Garage quedan en su

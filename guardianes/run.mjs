@@ -11073,16 +11073,31 @@ const guardianes = {
           || !/pg_get_functiondef\('driver_indep_requisitos\(uuid\)'::regprocedure\)/.test(cg) || !/process\.once\('SIGTERM', corte\)/.test(cg))
         falla(G, "pruebas/lib/envios-prueba.cjs", 0, "prepararGuardado › cerrar(): revierte lo abierto, deshace lo confirmado con la foto de ANTES (tomada antes de empezar) y falla si alguna tabla no quedó igual; devuelve driver_indep_requisitos; también al cortarla");
       const DB_ = "pruebas/lib/deshacer-base.cjs", db_ = existsSync(DB_) ? readFileSync(DB_, "utf8") : "";
-      if (!/begin isolation level repeatable read read only/.test(db_) || !/set local session_replication_role = replica/.test(db_) || !/where age\(xmin\) <= \$1::int/.test(db_) || !/res\.distintas\.push/.test(db_) || !/a\.n !== b\.n \|\| a\.h !== b\.h/.test(db_))
+      if (!/begin isolation level repeatable read read only/.test(db_) || !/set local session_replication_role = replica/.test(db_) || !/where age\(xmin\) <= \$1::int/.test(db_) || !/distintas\.push/.test(db_) || !/a\.n !== b\.n \|\| a\.h !== b\.h/.test(db_))
         falla(G, DB_, 0, "deshacer-base.cjs: la foto en REPEATABLE READ, borra lo escrito desde la foto, devuelve lo cambiado y compara cada tabla (filas y huella) con la foto");
       // Segunda revisión de Fable (4 dic): 278 tablas tienen «id generated always as identity». Devolver no toca la llave ni una identidad ALWAYS;
       // reponer inserta con «overriding system value»; las generadas (stored) no se escriben; los valores van como texto, columna por columna. Y la
       // base es solo de la prueba: candado de la base y nadie con una transacción que escribe abierta ANTES de empezar; al deshacer se dice.
       if (!/\) overriding system value values \(/.test(db_) || !/\.filter\(\(c\) => !c\.gen\)/.test(db_) || !/pk\.includes\(c\.c\) \|\| c\.siempre \? null :/.test(db_) || /jsonb_populate_record/.test(db_))
         falla(G, DB_, 0, "deshacer-base.cjs: devolver no toca la llave ni una identidad ALWAYS, reponer usa «overriding system value», las columnas generadas no se escriben y nada pasa por jsonb (alrevesDeshacer lo ejerce con otp_codes y help_chunks)");
-      if (!/select pg_try_advisory_lock\(hashtext\('tolatino\.deshacer-base'\)\) as ok/.test(db_) || !/const otras = await ajenas\(C0, o\.esperaMs \?\? 15000\);\n\s+if \(otras\.length\) throw new Error\(/.test(db_) || !/backend_xid is not null/.test(db_)
+      if (!/select pg_try_advisory_lock\(hashtext\('tolatino\.deshacer-base'\)\) as ok/.test(db_) || !/if \(otras\.length\) throw new Error\(/.test(db_) || !/backend_xid is not null/.test(db_)
           || !/res\.ajenas = await ajenas\(C, /.test(db_) || !/set local lock_timeout = '30s'/.test(db_) || !/if \(r\?\.ajenas\.length\) fallas\.push/.test(cg))
         falla(G, DB_, 0, "deshacer-base.cjs: la base es solo de la prueba (candado de la base y nadie más con una transacción que escribe, ANTES de la foto; al deshacer se mira otra vez y cerrar() lo dice), y un bloqueo no espera sin fin");
+      // Tercera vuelta (revisión de Opus, 4 dic): (1) con los triggers apagados nadie avisa al servidor de que los interruptores volvieron: el deshacer
+      // manda NOTIFY tl_config y ciudades (los dos canales de lib/cambios-config.ts) justo antes de confirmar; (2) la comprobación de «alguien más
+      // escribe» va DESPUÉS de fijar la foto, con lo que su instantánea ve en curso, y x0 es el xmax de esa instantánea (sin hueco entre x0 y la foto);
+      // (3) la comparación con la foto es una función aparte (comparar) que el al revés ejerce con una fila cambiada.
+      const cc = existsSync("apps/web/lib/cambios-config.ts") ? readFileSync("apps/web/lib/cambios-config.ts", "utf8") : "";
+      const canales = [...(/c\.query\("((?:listen \w+;? ?)+)"\)/.exec(cc)?.[1] ?? "").matchAll(/listen (\w+)/g)].map((m) => m[1]);
+      if (!canales.length) falla(G, "apps/web/lib/cambios-config.ts", 0, "no encuentro los canales que escucha el servidor (c.query(\"listen …\")): el deshacer tiene que avisar por los mismos");
+      const iAviso = db_.search(/await C\.query\(`select pg_notify\('tl_config', 'deshacer'\), pg_notify\('ciudades', 'deshacer'\)`\);\n\s+await C\.query\('commit'\);/);
+      if (iAviso < 0 || canales.some((c) => !new RegExp(`pg_notify\\('${c}', 'deshacer'\\)`).test(db_)))
+        falla(G, DB_, 0, `deshacer-base.cjs: con los triggers apagados, el deshacer avisa al servidor por los canales que escucha (${canales.join(", ") || "tl_config, ciudades"}) justo antes de su commit; si no, los interruptores siguen encendidos en la memoria de cada proceso 15-60 s`);
+      const iBeginF = db_.indexOf("await C0.query('begin isolation level repeatable read read only');"), iXip = db_.indexOf("pg_snapshot_xmax(s)::text as x, (select count(*)::int from pg_snapshot_xip(s)) as n from pg_current_snapshot() s"), iOtras = db_.indexOf("const otras = (await C0.query(AJENAS))");
+      if (iBeginF < 0 || iXip < iBeginF || iOtras < iXip || !/if \(!s\.n && !otras\.length\) break;/.test(db_) || /txid_current\(\)[^\n]*\n[^\n]*begin isolation level/.test(db_))
+        falla(G, DB_, 0, "deshacer-base.cjs › foto(): x0 es el xmax de la instantánea de la foto y «alguien más escribe» se mira DESPUÉS de fijarla (lo que ve en curso y las otras conexiones con transacción que escribe)");
+      if (!/res\.distintas = await comparar\(C, f\);/.test(db_) || !/^async function comparar\(C, f\) \{/m.test(db_) || !/const \[a, b\] = \[await huella\(f\.C0, q\), await huella\(C, q\)\];/.test(db_) || !/module\.exports = \{ foto, deshacer, comparar, soltar \};/.test(db_))
+        falla(G, DB_, 0, "deshacer-base.cjs: la comparación con la foto es comparar(C, f) (la foto contra la base de AHORA), la usa el deshacer y la ejerce alrevesDeshacer");
       if (!existsSync("pruebas/alreves/alrevesDeshacer.cjs")) falla(G, "pruebas/alreves/alrevesDeshacer.cjs", 0, "falta el al revés con base del deshacer (una fila previa de una tabla con identidad, cambiada y borrada, vuelve igual)");
     }
   },
