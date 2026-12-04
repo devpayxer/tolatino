@@ -7,6 +7,9 @@ repartidores del propio negocio. Hecha para el teléfono. Versión: 11 nov 2026.
 ## Qué hace
 - **Solo durante una entrega.** Tu ubicación se comparte desde que tocas **Voy por el pedido** (o **Recogí, voy en camino**, si no tocaste el
   primero) hasta que tocas **Entregado**. Antes y después, nada: ni cuando estás «en línea» esperando, ni entre entregas.
+- **Si repartes como independiente**, mientras estás **en línea** y sin un viaje se manda también tu último punto (uno solo, sin historial) para que
+  el despacho te ofrezca viajes cercanos; lo ve solo el servidor, no el negocio ni el cliente. Si te desconectas, deja de mandarse. A quien reparte en el
+  equipo de un negocio le sigue valiendo lo de arriba.
 - **Quién la ve:** el **negocio** de ese pedido desde que empiezas (para saber cuándo llegas a recoger) y el **cliente** de ese pedido desde
   **Recogí** (solo dónde vas ahora, no por dónde pasaste). Nadie más. El equipo de To'Latino solo puede ver el recorrido de una entrega con un
   motivo escrito (por ejemplo, un reclamo), y queda anotado.
@@ -46,6 +49,9 @@ repartidores del propio negocio. Hecha para el teléfono. Versión: 11 nov 2026.
 ### What it does
 - **Only during a delivery.** Your location is shared from when you tap **I'm going for the order** (or **Picked up, on my way**, if you did
   not tap the first) until you tap **Delivered**. Before and after, nothing: not when you are «online» waiting, nor between deliveries.
+- **If you deliver as an independent**, while you are **online** with no trip your last point is also sent (just one, no history) so dispatch can offer
+  you nearby trips; only the server sees it, not the business or the customer. If you go offline it stops. For drivers on a business's team the above
+  still holds.
 - **Who sees it:** the **business** of that order from when you start (to know when you arrive to pick up) and the **customer** of that order
   from **Picked up** (only where you are going now, not where you have been). Nobody else. The To'Latino team can only see a delivery's route
   with a written reason (for example, a claim), and it is logged.

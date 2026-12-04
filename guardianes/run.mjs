@@ -26484,6 +26484,47 @@ const guardianes = {
       falla(G, TB, 0, "«Ganaste» solo con monto del servidor; sin él, «Entregado»/«Devuelto» y «Por confirmar» (nunca una cifra que nadie confirmó)");
   },
 
+  /* 4 dic (9w-8) · gananciasSoloDelLibro: la pantalla de Ganancias y Cuenta de la app del Repartidor enseña SOLO lo que el servidor dice; el dinero sale del
+     libro y se mueve con el código de dinero que ya existe. (1) El saldo, lo disponible y lo retenido salen de miSaldo (lib/repartidor-dinero.ts: driver_balances,
+     la caché que escribe el disparador del libro); lib/repartidor-ganancias.ts no suma el libro para sacar un saldo ni lee driver_balances por su cuenta, y solo
+     LEE: la única escritura es la vista previa de «Cobrar ahora» (probar), un pago de prueba dentro de una transacción que SIEMPRE se revierte (lanza Deshacer
+     tras el insert; el cargo lo pone el disparador de la base, no una fórmula de aquí). (2) Las pantallas (cuenta-bloques.ts) no hacen cuentas con el dinero:
+     formatean lo que llega (money(x.campo)), sin sumar, multiplicar, redondear ni reducir. (3) Cobrar y asentar se hacen con lo de 9w-2: cobrarAhora solo desde
+     repCobrarAhora (que no recibe un cargo ni un saldo del cliente: solo el monto pedido y el token de ESE intento, y el servidor decide) y asentarEntrega solo
+     desde repTramoPaso, después de «Entregado» o «Devuelto» (la prueba de un tramo ya cobrado no asienta dos veces: lo decide el libro). (4) La invitación con
+     términos se pide con el teléfono de la sesión (nunca uno que mande el cliente). Al revés: alreves9w8. */
+  gananciasSoloDelLibro() {
+    const G = "gananciasSoloDelLibro", GA = "apps/web/lib/repartidor-ganancias.ts", CB = "apps/web/app/repartidor/cuenta-bloques.ts", AC = "apps/web/app/repartidor/acciones.ts";
+    for (const f of [GA, CB, AC]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    const ga = sinComent(GA), cb = sinComent(CB), ac = sinComent(AC);
+    // (1) El libro.
+    if (!/import \{[^}]*\bmiSaldo\b[^}]*\} from "\.\/repartidor-dinero";/.test(ga) || !/H\.conperfil \? miSaldo\(userId\) : Promise\.resolve\(null\)/.test(ga)) falla(G, GA, 0, "el saldo sale de miSaldo (el libro), no de un cálculo propio");
+    if (/driver_balances/.test(ga)) falla(G, GA, 0, "Ganancias no lee driver_balances por su cuenta: el saldo es de miSaldo");
+    for (const m of ga.matchAll(/from driver_ledger/g)) if (!/select 1\s*$/.test(ga.slice(Math.max(0, m.index - 12), m.index)) && !/\bkind (?:in|=) /.test(ga.slice(m.index, m.index + 320))) falla(G, GA, 0, "una suma del libro sin decir QUÉ asientos (viaje, devolución, cancelación, propina) parece un saldo calculado aquí: el saldo es de miSaldo");
+    const escr = [...ga.matchAll(/\b(insert\s+into|update|delete\s+from)\s+(\w+)/gi)].filter((m) => !/^(?:set|only)$/i.test(m[2]));
+    if (escr.length !== 1 || !/^insert\s+into$/i.test(escr[0][1]) || escr[0][2] !== "driver_payouts") falla(G, GA, 0, "Ganancias solo LEE: su única escritura es el pago de prueba de la vista previa (insert into driver_payouts, que se revierte)");
+    const pr = cuerpoFn(ga, "probar");
+    if (!pr) falla(G, GA, 0, "falta probar (la vista previa de «Cobrar ahora»)");
+    else {
+      if (!/await tx\(async \(c\) => \{[\s\S]*insert into driver_payouts[\s\S]*throw new Deshacer\(/.test(pr) || /\bcommit\b|return\s+\w+\.rows/.test(pr.replace(/return \{ error[^}]*\}/g, ""))) falla(G, GA, 0, "probar: el pago de prueba va dentro de tx y la transacción siempre se revierte (lanza Deshacer tras el insert; nada se devuelve ni se confirma)");
+      if (!/'vista:' \|\| gen_random_uuid\(\)::text/.test(pr) || !/returning fee_cents as cargo/.test(pr)) falla(G, GA, 0, "probar: el cargo es el que pone la base (returning fee_cents) y la llave del intento de prueba nunca es la de un cobro real");
+      if (/\b(?:bps|fee_bps|cargo\s*=|\*\s*0\.|\/\s*10000)\b/.test(pr)) falla(G, GA, 0, "probar no calcula el cargo: lo pone el disparador de la base");
+    }
+    // (2) La pantalla no hace cuentas con el dinero.
+    if (/\.reduce\(|\bMath\.\w+\(/.test(cb)) falla(G, CB, 0, "cuenta-bloques.ts no suma ni redondea: lo que se ve lo dice el servidor");
+    for (const m of cb.matchAll(/\bmoney\(([^()]*(?:\([^()]*\)[^()]*)*)\)/g)) if (/[+*\/]|[\w\]\)]\s-\s*[\w(]/.test(m[1]) || !/^[\w.?!\[\]]+(?: \?\? 0)?$/.test(m[1].trim())) falla(G, CB, 0, `cuenta-bloques.ts formatea un monto que no viene tal cual del servidor: money(${m[1]})`);
+    // (3) Cobrar y asentar.
+    const llamCobrar = [...ac.matchAll(/\bcobrarAhora\(/g)].length, cobro = cuerpoFn(ac, "repCobrarAhora");
+    if (llamCobrar !== 1 || !cobro || !/cobrarAhora\(u\.id, Number\(centavos\), String\(token \?\? ""\)\)/.test(cobro)) falla(G, AC, 0, "cobrarAhora se llama una sola vez, desde repCobrarAhora, con el usuario de la sesión, el monto pedido y el token de ese intento");
+    if (/export async function repCobrarAhora\([^)]*(?:cargo|saldo|fee|total|disponible)/i.test(ac)) falla(G, AC, 0, "repCobrarAhora no recibe un cargo, un saldo ni un total del cliente");
+    const tp = cuerpoFn(ac, "repTramoPaso");
+    if (!tp || [...ac.matchAll(/\basentarEntrega\(/g)].length !== 1 || !/if \(r\.ok && \(a === "delivered" \|\| a === "returned"\)\) await asentarEntrega\(String\(tramo\)\)/.test(tp)) falla(G, AC, 0, "asentarEntrega se llama una sola vez, desde repTramoPaso, y solo tras «Entregado» o «Devuelto» que salió bien");
+    for (const f of codigo.filter((x) => /^apps\/web\/(?:app|components)\/.*\.tsx?$/.test(x) && x !== AC)) { const t = sinComent(f); if (/\b(?:asentarEntrega|cobrarAhora)\(/.test(t)) falla(G, f, 0, "cobrar y asentar se piden solo desde las acciones del repartidor (acciones.ts)"); }
+    // (4) La invitación se pide con el teléfono de la sesión.
+    const inv = cuerpoFn(ac, "repInvitacion");
+    if (!inv || !/const u = await quien\(\);/.test(inv) || !/invitacionConTerminos\(u\.phone, String\(codigo \?\? ""\)\)/.test(inv) || /export async function repInvitacion\([^)]*(?:tel|phone)/i.test(ac)) falla(G, AC, 0, "repInvitacion usa el teléfono de la sesión (u.phone); el cliente solo manda el código");
+  },
+
   /* 3 dic (9w-3) · telefonoNuncaSale: el teléfono de la otra persona (y del origen) de un Envío o un Mandao se guarda CIFRADO (shipment_parties.phone_enc
      con su huella y sus dos últimos dígitos) y NUNCA sale del servidor: ninguna vista, lista, link ni respuesta lleva un teléfono; a lo sumo «••23».
      (1) La tabla no tiene una columna de teléfono en claro. (2) En el código, phone_enc y phone_hash solo aparecen al insertar (cifrar/huella), nadie

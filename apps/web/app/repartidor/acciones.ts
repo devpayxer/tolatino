@@ -7,6 +7,10 @@ import { detPanel, hrefCliente, KIND_REPARTO } from "@/lib/reparto-comun";
 import { reanudar, type RutaToken } from "@/lib/ruta";
 import { codigoTramo, moverTramo, pruebaTramo, type Estado } from "@/lib/reparto-envios";
 import { guardarPunto, ponerEnLinea, ponerFuente } from "./turno";
+import { abrirCuentaRepartidor, asentarEntrega, cobrarAhora } from "@/lib/repartidor-dinero";
+import { invitacionConTerminos, misMovimientos, vistaCobrarAhora, type InvitacionVista, type VistaCobro } from "@/lib/repartidor-ganancias";
+import { responderTerminos } from "@/lib/repartidor-terminos";
+import type { Movimiento } from "@/lib/repartidor-dinero";
 
 /* App To'Latino Repartidor: cada acción la hace el repartidor con su cuenta, sobre lo que el negocio le asignó. */
 type Bi = { es: string; en: string };
@@ -146,6 +150,10 @@ export async function repTramoPaso(tramo: string, a: Estado, o: { bolsa?: { revi
   if (!PASOS_TRAMO.includes(a)) return { ok: false, msg: { es: "Ese paso no existe.", en: "That step does not exist." } };
   const hora = PASOS_CON_HORA.includes(a) && typeof o.hora === "string" ? o.hora : null;
   const r = await moverTramo({ userId: u.id, papel: "driver" }, String(tramo ?? ""), a, { bolsa: o.bolsa ?? null, horaTelefono: hora });
+  // 9w-8 · Entregado o devuelto: el libro asienta lo CAPTURADO de ese tramo (asentarEntrega, 9w-2: una vez por cobro, la propina retenida se cobra al mismo
+  // repartidor). Sin cobro capturado no asienta nada y el viaje sigue «por confirmar». Si falla, el viaje ya quedó: no se deshace (el aviso del servidor
+  // lo reintenta el barrido), y nunca se le dice «no» a quien ya entregó.
+  if (r.ok && (a === "delivered" || a === "returned")) await asentarEntrega(String(tramo)).catch(() => 0);
   return r.ok ? { ok: true } : r;
 }
 export async function repTramoCodigo(tramo: string, codigo: string): Promise<R> {
@@ -158,5 +166,42 @@ export async function repTramoPrueba(tramo: string, tipo: "recogida" | "puerta" 
   const u = await quien();
   if (!u) return NO;
   const r = await pruebaTramo(u.id, String(tramo ?? ""), tipo, String(media ?? ""));
+  return r.ok ? { ok: true } : r;
+}
+
+/* ════════ 9w-8 · Ganancias y Cuenta ════════
+   El servidor decide todos los montos (lib/repartidor-ganancias.ts y lib/repartidor-dinero.ts): aquí solo se pide y se dice en palabras lo que respondió. */
+/* «Cobrar ahora»: el monto que pide es el que vio (el servidor lo vuelve a poner a prueba: no deja más de lo disponible ni más veces de las de la tarifa);
+   `token` es el del intento: dos toques con el mismo token son el MISMO pago. */
+type Mal = Extract<R, { ok: false }>;
+export async function repCobrarAhora(centavos: number, token: string): Promise<{ ok: true; monto: number; cargo: number; estado: string } | { ok: false; msg: Bi; sinSesion?: true }> {
+  const u = await quien();
+  if (!u) return NO as Mal;
+  const r = await cobrarAhora(u.id, Number(centavos), String(token ?? ""));
+  return r.ok ? { ok: true, monto: r.monto, cargo: r.cargo, estado: r.estado } : r;
+}
+export async function repVistaCobro(): Promise<VistaCobro | null> {
+  const u = await quien();
+  return u ? vistaCobrarAhora(u.id) : null;
+}
+export async function repMovimientos(cursor: string | null): Promise<{ filas: Movimiento[]; siguiente: string | null } | null> {
+  const u = await quien();
+  return u ? misMovimientos(u.id, typeof cursor === "string" ? cursor : null) : null;
+}
+/* El enlace para conectar (o seguir conectando) su cuenta de pagos. */
+export async function repCuentaPagos(): Promise<{ ok: true; enlace: string } | { ok: false; msg: Bi; sinSesion?: true }> {
+  const u = await quien();
+  if (!u) return NO as Mal;
+  return abrirCuentaRepartidor(u.id);
+}
+/* Lo que el negocio le propone a quien trae un código (antes de entrar al equipo): solo con el teléfono de su sesión. */
+export async function repInvitacion(codigo: string): Promise<InvitacionVista | null> {
+  const u = await quien();
+  return u ? invitacionConTerminos(u.phone, String(codigo ?? "")) : null;
+}
+export async function repTerminos(id: string, acepta: boolean): Promise<R> {
+  const u = await quien();
+  if (!u) return NO;
+  const r = await responderTerminos(u.id, String(id ?? ""), acepta === true);
   return r.ok ? { ok: true } : r;
 }

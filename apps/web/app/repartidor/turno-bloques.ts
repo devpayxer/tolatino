@@ -66,14 +66,15 @@ export function bloquesTurno(a: { E2: Tr; t: Turno; nombre: string; pend: boolea
     s: on ? E2("Te avisamos en cuanto llegue uno. Deja la app abierta.", "We tell you as soon as one arrives. Keep the app open.") : E2("Elige de dónde recibir pedidos y conéctate.", "Choose where to receive orders from and go online.") });
   if (t.suspendido) B.push({ type: "note", tone: "danger", icon: "lock", t: E2("Tu cuenta de repartidor está suspendida: no puedes conectarte ni recibir ofertas. Te mandamos el motivo y hasta cuándo.", "Your driver account is suspended: you cannot go online or get offers. We sent you the reason and until when.") });
   if (on && a.sinUbic) B.push({ type: "note", tone: "warn", icon: "pin", t: E2("Sin tu ubicación no te llegan pedidos de To'Latino. Actívala en los ajustes del teléfono.", "Without your location you do not get To'Latino orders. Turn it on in the phone settings.") });
-  B.push({ type: "rows", k: `${E2("RECIBIR PEDIDOS DE", "RECEIVE ORDERS FROM")} · ${t.fuentes.filter((f) => f.receiving && f.puede).length}/${t.fuentes.length}`,
+  if (!t.fuentes.length) B.push({ type: "note", tone: "ink", icon: "info", t: E2("Todavía no recibes pedidos de ningún lugar. Entra a un negocio con un código o termina tu alta en Cuenta.", "You do not receive orders from anywhere yet. Join a business with a code or finish your sign-up in Account.") });
+  else B.push({ type: "rows", k: `${E2("RECIBIR PEDIDOS DE", "RECEIVE ORDERS FROM")} · ${t.fuentes.filter((f) => f.receiving && f.puede).length}/${t.fuentes.length}`,
     items: t.fuentes.map((f): Fila => ({ key: f.id, icon: f.kind === "independent" ? "truck" : "store", t: fnom(f), s: fsub(f), tgOn: f.receiving && f.puede, onTg: () => a.fuente(f.id, !(f.receiving && f.puede)), lock: !f.puede })) });
   B.push({ type: "rows", items: [{ icon: "users", t: E2("Unirme a un negocio con un código", "Join a business with a code"), chev: true, onClick: a.unirme }] });
   if (on) {
     B.push({ type: "acts", items: [{ l: E2("Desconectarme", "Go offline"), v: "secondary", off: a.pend, onClick: a.desconectar }] });
   } else {
     B.push({ type: "acts", items: [{ l: E2("Conectarme", "Go online"), v: "primary", icon: "truck", off: a.pend || !hay || t.suspendido, onClick: a.conectar }] });
-    if (!hay && !t.suspendido) B.push({ type: "note", tone: "ink", icon: "info", t: E2("Prende al menos un lugar de donde recibir pedidos.", "Turn on at least one place to receive orders from.") });
+    if (!hay && !t.suspendido && t.fuentes.length) B.push({ type: "note", tone: "ink", icon: "info", t: E2("Prende al menos un lugar de donde recibir pedidos.", "Turn on at least one place to receive orders from.") });
   }
   return B;
 }
