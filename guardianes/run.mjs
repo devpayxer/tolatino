@@ -4228,10 +4228,9 @@ const guardianes = {
      una declaración repetida o una llave sin cerrar → falla. */
   scriptsSeLeen() {
     const G = "scriptsSeLeen";
-    for (const f of codigo.filter((x) => /^(scripts|infra)\/.*\.(cjs|mjs)$/.test(x))) {
-      try { execSync(`node --check ${JSON.stringify(f)}`, { stdio: ["ignore", "ignore", "pipe"] }); }
-      catch (e) { falla(G, f, 0, `no se puede leer (node --check): ${String(e.stderr ?? e.message).split("\n").find((l) => /Error/.test(l)) ?? "error de sintaxis"}`); }
-    }
+    // 4 dic · Los `node --check` van de 4 en 4 (uno por archivo, antes en serie por un shell cada uno: ~6 s); los mismos archivos y la misma salida, en el mismo orden.
+    const lista = codigo.filter((x) => /^(scripts|infra)\/.*\.(cjs|mjs)$/.test(x));
+    for (const [f, err] of nodeCheckEnParalelo(lista)) if (err !== null) falla(G, f, 0, `no se puede leer (node --check): ${String(err).split("\n").find((l) => /Error/.test(l)) ?? "error de sintaxis"}`);
   },
 
   /* En un pedido (kind 'order') la hora de listo (ready_at) y la de respuesta (respond_by) pueden venir vacías: un pedido viejo o de la
@@ -25321,6 +25320,20 @@ const guardianes = {
       if (re.test(sin)) falla(G, H, 0, `el arranque no hace ${que}: solo avisa`);
   },
 };
+
+/* 4 dic · `node --check` de cada archivo de la lista, de 4 en 4 en un solo proceso auxiliar (la pasada pide el resultado ya hecho, no una promesa). Devuelve
+   [[archivo, stderr | null]] en el orden de la lista; stderr es null si el archivo se lee, y el texto de error de node si no (o el motivo si ni arrancó). */
+function nodeCheckEnParalelo(lista, alaVez = 4) {
+  if (!lista.length) return [];
+  const codigoAux = `const { spawn } = require("child_process"); const fs = require("fs"); const L = JSON.parse(fs.readFileSync(0, "utf8")); const R = new Array(L.length); let i = 0;
+    const uno = (k) => new Promise((ok) => { const ch = spawn(process.execPath, ["--check", L[k]], { stdio: ["ignore", "ignore", "pipe"] }); let e = ""; ch.stderr.on("data", (d) => { e += d; });
+      ch.on("error", (x) => { R[k] = "no arrancó: " + x.message; ok(); }); ch.on("close", (c) => { R[k] = c === 0 ? null : e || "error de sintaxis"; ok(); }); });
+    Promise.all(Array.from({ length: ${alaVez} }, async () => { while (i < L.length) await uno(i++); })).then(() => { process.stdout.write(JSON.stringify(R)); });`;
+  const r = lanzar(process.execPath, ["-e", codigoAux], { input: JSON.stringify(lista), encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  let res; try { res = JSON.parse(r.stdout); } catch { res = null; }
+  if (!Array.isArray(res) || res.length !== lista.length) return lista.map((f) => [f, `no pude correr node --check: ${String(r.stderr || r.error?.message || "sin salida").slice(0, 160)}`]);
+  return lista.map((f, k) => [f, res[k]]);
+}
 
 /* AO 5b · lib/noticias-comun.ts real (no importa nada), para correr las tablas de casos de los guardianes de las noticias. */
 function noticiasComunReal(G, C) {
