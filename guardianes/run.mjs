@@ -27011,11 +27011,20 @@ const guardianes = {
     // (3b) Ningún resultado de cobrarTramo se tira (no lanza: dice ok o por qué no). Cada llamada se guarda en una variable.
     for (const m of di.matchAll(/\bcobrarTramo\(/g)) { const antes = di.slice(Math.max(0, m.index - 40), m.index); if (/function\s+$/.test(antes)) continue; if (!/(?:const|let)\s+\w+\s*=\s*await\s+$/.test(antes)) falla(G, DI, di.slice(0, m.index).split("\n").length, "el resultado de cobrarTramo se tira: dice ok o por qué no (no lanza); guárdalo y haz algo con el «no» (alertarAsiento, o reintentar)"); }
     const pr = cuerpoFn(di, "cobrarPropina"), ae = cuerpoFn(di, "asentarEntrega"), bc = cuerpoFn(di, "capturasTramoAlLibro"), bp = cuerpoFn(di, "barrerPagos");
-    if (!/await cobrarPropina\(p\.id, drv, t\)/.test(ae) || !/const r = await cobrarTramo\(cobro, drv\);\s*if \(r\.ok\) return;/.test(pr) || !/if \(e\?\.st === "held" && \/\^cobrar:\/\.test\(e\.fc \?\? ""\)\) return;\s*await alertarAsiento\(tramo, `cobro-tramo:\$\{cobro\}`/.test(pr))
+    if (!/await cobrarPropina\(p\.id, drv, t\)/.test(ae) || !/const r = await cobrarTramo\(cobro, drv\);\s*if \(r\.ok\) return true;/.test(pr) || !/if \(e\?\.st === "held" && \/\^cobrar:\/\.test\(e\.fc \?\? ""\)\) return false;\s*await alertarAsiento\(tramo, `cobro-tramo:\$\{cobro\}`/.test(pr))
       falla(G, DI, 0, "la propina de «Entregado» que no se cobró deja su alerta (cobro-tramo:<cobro>), salvo «sin respuesta», que reintenta el barrido");
-    if (!/const r = await cobrarTramo\(x\.id, x\.drv\);\s*if \(r\.ok\) \{ await asentarSiToca\(x\.tramo\); return; \}/.test(bc) || !/await alertarAsiento\(x\.tramo, `cobro-tramo:\$\{x\.id\}`/.test(bc)
+    if (!/const r = await cobrarTramo\(x\.id, x\.drv\);\s*if \(r\.ok\) \{ await asentarYCerrar\(x\.tramo\); return; \}/.test(bc) || !/await alertarAsiento\(x\.tramo, `cobro-tramo:\$\{x\.id\}`/.test(bc)
         || !/not exists \(select 1 from driver_ledger g where g\.idempotency_key = 'cargo:' \|\| c\.id\)/.test(bc) || !/await capturasTramoAlLibro\(B\);/.test(bp))
       falla(G, DI, 0, "el barrido asienta la captura que reintentó y salió, alerta el «no» que no es «sin respuesta», y su red asienta todo cobro capturado sin su asiento (cargo:<cobro>)");
+    // 4 dic (revisión 3 de 9w-8, M1) · (1b) la propina retenida de un tramo entregado sin intento se cobra y se asienta; y la alerta asiento-tramo:<tramo> solo se
+    // cierra sola si el barrido asentó algo y al tramo no le queda una propina retenida (antes la red la cerraba con la propina todavía sin cobrar).
+    const ayc = cuerpoFn(di, "asentarYCerrar");
+    if (!/where c\.kind = 'tip' and c\.status = 'held' and c\.failure_code is null and c\.pi is not null and c\.updated_at < now\(\) - interval '5 minutes'\s+and l\.status in \('delivered', 'returned'\)/.test(bc)
+        || !/if \(x\.drv && await cobrarPropina\(x\.id, x\.drv, x\.tramo\)\) await asentarYCerrar\(x\.tramo\);/.test(bc) || !/try \{ await asentarYCerrar\(x\.tramo\); \} catch/.test(bc))
+      falla(G, DI, 0, "el barrido cobra y asienta la propina retenida de un tramo entregado que nadie intentó cobrar (sin failure_code, quieta 5 minutos), y la red asienta con asentarYCerrar");
+    if (!/const n = await asentarSiToca\(tramo\);\s*if \(n && !\(await db\(\)\.query\(`select 1 from leg_charges where leg_id = \$1::bigint and kind = 'tip' and status = 'held' limit 1`, \[tramo\]\)\)\.rowCount\)\s*await \(await import\("\.\/dinero-alertas"\)\)\.cerrarAlertaSola\("gateway_review", `asiento-tramo:\$\{tramo\}`/.test(ayc)
+        || [...di.matchAll(/cerrarAlertaSola\("gateway_review", `asiento-tramo:/g)].length !== 1)
+      falla(G, DI, 0, "la alerta asiento-tramo:<tramo> se cierra sola solo tras asentar algo y sin una propina retenida en el tramo (asentarYCerrar, el único que la cierra)");
     const st = cuerpoFn(di, "asentarSiToca");
     if (!/\(c\.kind in \('cancel', 'return'\) or l\.status in \('delivered', 'returned'\)\)/.test(st) || !/on conflict \(idempotency_key\) do nothing/.test(st)) falla(G, DI, 0, "la red asienta solo lo que ya toca (tramo entregado o devuelto, o el cobro de una cancelación o una vuelta), una vez por cobro");
     for (const f of codigo.filter((x) => /^apps\/web\/(?:app|components)\/.*\.tsx?$/.test(x) && x !== AC)) { const t = sinComent(f); if (/\b(?:asentarEntrega|cobrarAhora)\(/.test(t)) falla(G, f, 0, "cobrar y asentar se piden solo desde las acciones del repartidor (acciones.ts)"); }
@@ -27054,6 +27063,9 @@ const guardianes = {
         if (!/^\(\)\s*=>/.test(v)) { falla(G, f, linea, `onTg por referencia (${corto}): escribe la flecha ahí, con su pendiente («if (!<pendientes>[<clave>]) …») y su tgBusy`); continue; }
         const g = /^\(\)\s*=>\s*\{\s*if\s*\(\s*!\s*([\w.]+)\[([^\]]+)\]\s*\)/.exec(v);
         if (!g) { falla(G, f, linea, `onTg sin esperar a que termine SU acción (${corto}): empieza con «if (!<pendientes>[<clave>])» (un pendiente por interruptor)`); continue; }
+        // 4 dic (revisión 3 de 9w-8, m7) · La acción va DENTRO de ese if y no hay nada más: «if (!p[k]) {} accion()» (el if vacío) no protege.
+        const resto = /^\s*(?:\{([^{}]*)\}|([^;{}]+;))\s*\}$/.exec(v.slice(g[0].length)), cuerpo = (resto?.[1] ?? resto?.[2] ?? "").trim();
+        if (!resto || !/\w\s*\(/.test(cuerpo)) { falla(G, f, linea, `onTg con la acción fuera de su if (${corto}): «() => { if (!<pendientes>[<clave>]) <acción>; }», sin nada después del if`); continue; }
         const fila = t.slice(Math.max(0, t.lastIndexOf("({", m.index)), m.index);
         const b = /\btgBusy:\s*!!\s*([\w.]+)\[([^\]]+)\]/.exec(fila);
         if (!b || b[1] !== g[1] || b[2].trim() !== g[2].trim()) falla(G, f, linea, `el interruptor no se ve ocupado mientras su acción corre: su fila lleva «tgBusy: !!${g[1]}[${g[2].trim()}]» (el mismo pendiente que espera onTg)`);

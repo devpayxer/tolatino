@@ -5958,12 +5958,25 @@ guardián `pruebasSinFotosDeInternet` y su al revés). Lo que queda:
       «pagosRepartidor») asienta todo cobro capturado de los últimos 14 días sin su asiento `cargo:<cobro>`, solo de tramos entregados o devueltos (o de
       cancelación y vuelta), y cierra sola la alerta `asiento-tramo:<tramo>`. Índice `leg_charges_por_asentar` (0274). Guardián `gananciasSoloDelLibro` (3b),
       al revés `alreves9w8`, punta a punta `dlv9w8` (7b).
-- [ ] **→ 9w-12** · **Lo que la red del barrido de 9w-8 no cubre (segunda revisión de Opus):** (a) una propina RETENIDA de un tramo entregado que nunca se
-      intentó cobrar (el toque de «Entregado» se cortó antes de `cobrarPropina`) sigue retenida: el barrido solo reintenta las que dicen «sin respuesta»
-      (`failure_code` `cobrar:%`); falta reintentar `asentarEntrega` para tramos entregados con propina retenida sin intento. (b) Una captura «sin
-      respuesta» que nunca sale se reintenta para siempre sin alerta propia (es de 9w-2). (c) Lo capturado hace más de 14 días sin asiento (la ventana de la
-      red) solo lo ve `driver_libro_cuadra`, que no compara cobros con el libro. (d) `asentarEntrega` cobra la propina en Stripe dentro de la respuesta del
-      toque; pasarlo al barrido o a segundo plano.
+- [ ] **→ 9w-12** · **Lo que la red del barrido de 9w-8 no cubre (segunda y tercera revisión):** ~~(a) la propina RETENIDA de un tramo entregado que nunca se
+      intentó cobrar~~ (hecho, revisión 3, M1: el barrido la cobra y la asienta a los 5 minutos, paso 1b de `capturasTramoAlLibro`, y la alerta
+      `asiento-tramo:` ya no se cierra mientras quede una propina retenida; `asentarYCerrar`, al revés en `alreves9w8`, caso E de dlv9w8 7b). (a2) Si al tramo
+      no le queda un cobro `leg` capturado (sin repartidor que cobrar), la propina sigue retenida y la alerta abierta: falta decidir a quién va. (b) Una
+      captura «sin respuesta» que nunca sale se reintenta para siempre sin alerta propia (es de 9w-2). (c) Lo capturado hace más de 14 días sin asiento (la
+      ventana de la red) solo lo ve `driver_libro_cuadra`, que no compara cobros con el libro. (d) `asentarEntrega` cobra la propina en Stripe dentro de la
+      respuesta del toque; pasarlo al barrido o a segundo plano.
+- [ ] **→ 9w-12** · **Las alertas del asiento del repartidor (revisión 3 de 9w-8, m2 y m3):** (m2) `alertar` es una vez por sujeto: si la red falla, la
+      alerta `asiento-tramo:` se cierra sola y el tramo vuelve a fallar, no hay alerta nueva (queda solo como fallida en Sistema › Tareas); reabrir la alerta
+      cerrada sola cuando el mismo sujeto vuelve a fallar. (m3) Un tramo que no se puede asentar vuelve a los primeros 200 de la red en cada vuelta durante
+      14 días: con más de 200 atascados taparía a los demás; saltar los que fallaron hace poco (una marca de reintento) u ordenar por el último intento.
+- [ ] **→ 9w-12** · **Cancelación: `asentarCobros` frente a `asentarSiToca` (revisión 3 de 9w-8, m4; es de 9w-2):** `cobrarAlRepartidor` asienta con
+      `asentarCobros`, que no mira el estado del tramo: al cobrar una cancelación asienta también el cobro `leg` capturado de ese tramo, cosa que la red
+      (`asentarSiToca`, solo lo que ya toca) no haría. Decidir cuál de las dos reglas vale (¿se le paga el viaje al repartidor si se cancela tras
+      «Recogí»?) y dejar una sola, con su guardián.
+- [ ] **→ 9w-10** · **El interruptor de las fuentes y su prueba (revisión 3 de 9w-8, m5 y m6):** (m5) un refresco ajeno que llegue con datos de antes de la
+      escritura, justo al terminar la acción, puede mostrar un instante el valor viejo (el siguiente lo corrige): llevar una versión del turno y no aplicar
+      uno más viejo que lo escrito. (m6) dlv9w7 cuenta como petición del interruptor cualquier acción `(texto, booleano)` de `/repartidor` (p. ej.
+      `repTerminos`); en ese paso no se dispara otra, pero filtrar por el id de la acción (`next-action`) la haría exacta.
 - [ ] **→ 9w-10** · **Pruebas al revés que siembran en una definición vieja: lo que `alrevesSinDefinicionVieja` aún no ve (segunda revisión de 9w-8):**
       tres casos de `alrevesLibro` sembraban en la 0269 lo que hoy define la 0274 (`driver_payouts_antes`), salían «no cazado» y nadie lo vio porque el
       guardián no leía la forma `[guardián, 'qué', ARCHIVO, …]`; y `pagoRepartidorUnaVez` leía la 0269 a mano (no la última). Hecho: los casos apuntan a la

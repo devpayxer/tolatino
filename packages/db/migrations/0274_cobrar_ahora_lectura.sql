@@ -126,5 +126,7 @@ begin
 end $$;
 
 create index if not exists leg_charges_por_asentar on leg_charges (captured_at, id) where driver_cents > 0 and status in ('captured', 'partially_refunded', 'refunded');
+-- La propina retenida que nadie intentó cobrar (capturasTramoAlLibro, paso 1b; revisión 3 de 9w-8, M1): pocas filas, por antigüedad.
+create index if not exists leg_charges_propinas_retenidas on leg_charges (updated_at, id) where kind = 'tip' and status = 'held' and failure_code is null;
 
 commit;

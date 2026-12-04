@@ -7190,4 +7190,5 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 - **9w-8 · Pieza nueva del sistema (interruptor ocupado):** el interruptor del bloque `rows` (`packages/ui`) tiene un estado «ocupado» (`tgBusy`): mientras
   se guarda lo que tocaste se ve a media opacidad y no responde a otro toque. Lo usa «Recibir pedidos de» en la app del Repartidor. Míralo en el teléfono:
   Inicio › desconectado › toca el interruptor de To'Latino; un instante a media opacidad y vuelve. Si prefieres otra forma de «ocupado», se cambia en un
-  solo lugar.
+  solo lugar. Capturas sobre el build servido, normal y ocupado (con la acción retrasada 5 s), en teléfono y escritorio:
+  `tgbusy-telefono-normal`, `tgbusy-telefono-ocupado`, `tgbusy-escritorio-normal` y `tgbusy-escritorio-ocupado` (4 dic, entregadas con la revisión 3).

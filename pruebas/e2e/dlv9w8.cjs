@@ -280,6 +280,20 @@ const HOY = `(now() at time zone 'America/New_York')::date`, LUNES = `date_trunc
     ok(!eC2 && (await asientos(legC)).n === 2, 'C · otra vuelta del barrido no asienta dos veces (la llave cargo:<cobro>)');
     const saldoI1 = (await v1(`select coalesce((select balance_cents from driver_balances where user_id = $1), 0)::int as b`, [uIndep])).b;
     ok(saldoI1 - saldoI0 === 550 + 300 + 450, `el saldo de Inés subió exactamente lo asentado (${usd(saldoI1 - saldoI0)}): lo guarda el libro`);
+    // (E) 4 dic (revisión 3 de 9w-8, M1; antes del D, que deja a Inés con un tramo en curso) · «Entregado» se cortó antes de cobrar la propina: el viaje capturado sin asiento, la propina RETENIDA sin intento
+    // (sin failure_code) y la alerta asiento-tramo:<tramo> abierta. La red asienta el viaje pero NO cierra la alerta (falta la propina); a los 5 minutos el
+    // barrido cobra la propina, la asienta y entonces sí la cierra. Antes la red la cerraba con la propina sin cobrar y nadie más la veía.
+    const legE = await entregado(250), tipE = await propinaDe(legE, 120, 'held');
+    await RDp.alertarAsiento(legE, `asiento-tramo:${legE}`, 'el toque se cortó', 'the tap was cut');
+    const eE = await barrer(), aE = await asientos(legE), qE = await cobroDe(tipE.id);
+    ok(!eE && aE.n === 1 && aE.s === 250 && qE.st === 'held' && !CERRADAS.includes(`asiento-tramo:${legE}`),
+      `E · la red asienta el viaje ($2.50) y NO cierra la alerta del tramo: la propina sigue retenida${eE ? ' · ' + eE : ''}`);
+    await atrasar(`update leg_charges set updated_at = now() - interval '6 minutes' where id = $1::bigint`, [tipE.id]);
+    const eE2 = await barrer(), aE2 = await asientos(legE), qE2 = await cobroDe(tipE.id);
+    ok(!eE2 && qE2.st === 'captured' && aE2.n === 2 && aE2.tip === 120 && aE2.s === 370 && CERRADAS.includes(`asiento-tramo:${legE}`),
+      `E · quieta 5 minutos, el barrido cobra la propina sin intento, la asienta ($1.20) y entonces cierra la alerta${eE2 ? ' · ' + eE2 : ''}`);
+    const eE3 = await barrer();
+    ok(!eE3 && (await asientos(legE)).n === 2, 'E · otra vuelta no cobra ni asienta dos veces');
     // (D) La red NO adelanta lo de un tramo en camino: lo capturado al «Recogí» espera a «Entregado».
     const fD = await X.foto(pide);
     const nD = await nuevo(persona, { ciudad: 'hzl', tipo: 'send', fotoId: fD, miLugar: lugar(P.sur, `${400 + (nTr++)} S Church St`), valorCents: 4000 });

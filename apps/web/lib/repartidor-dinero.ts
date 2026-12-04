@@ -222,13 +222,14 @@ export async function asentarEntrega(tramo: string | number): Promise<number> {
 /* 4 dic (revisión de Opus a 9w-8, B1) · La propina retenida de un tramo entregado, al repartidor que lo llevó. cobrarTramo NO lanza: dice ok o por qué no (antes
    ese «no» se tiraba y nadie se enteraba). Sin respuesta de Stripe (la captura pudo salir: el cobro sigue retenido con failure_code «cobrar:…») no se alerta
    todavía: el barrido la reintenta y, si sale, la asienta (capturasTramoAlLibro). Cualquier otro «no» (rechazo, de otro repartidor, ya no retenido) deja una
-   alerta de dinero, una vez por cobro. */
-async function cobrarPropina(cobro: string, drv: string, tramo: string): Promise<void> {
+   alerta de dinero, una vez por cobro. Devuelve si quedó cobrada. */
+async function cobrarPropina(cobro: string, drv: string, tramo: string): Promise<boolean> {
   const r = await cobrarTramo(cobro, drv);
-  if (r.ok) return;
+  if (r.ok) return true;
   const e = (await db().query<{ st: string; fc: string | null }>(`select status as st, failure_code as fc from leg_charges where id = $1::bigint`, [cobro])).rows[0];
-  if (e?.st === "held" && /^cobrar:/.test(e.fc ?? "")) return;
+  if (e?.st === "held" && /^cobrar:/.test(e.fc ?? "")) return false;
   await alertarAsiento(tramo, `cobro-tramo:${cobro}`, `la propina (cobro ${cobro}) no se cobró: ${r.msg.es}`, `the tip (charge ${cobro}) was not collected: ${r.msg.en}`);
+  return false;
 }
 /* Lo que el repartidor ganó y NO llegó a su libro: alerta al equipo de dinero (gateway_review, una vez por sujeto; no se cierra sola). Nunca lanza: si la alerta
    tampoco se anota, queda en el registro del servidor. `sujeto`: asiento-tramo:<tramo> (el asiento lanzó) o cobro-tramo:<cobro> (el cobro no salió y no es
@@ -624,30 +625,45 @@ export async function simResultadoPago(payout: string, estado: "paid" | "failed"
    la que dice otro «no» (no es «sin respuesta») deja su alerta, una vez por cobro.
    (2) La red: todo cobro capturado con algo para el repartidor y sin su asiento (cargo:<cobro>), de los últimos 14 días, se asienta (asentarCobros: idempotente
    por esa llave). Solo cuando ya toca: el tramo entregado o devuelto, o el cobro de una cancelación o de una vuelta (esos se asientan al cobrarse); lo de un
-   tramo en camino espera a «Entregado». Lo que no se puede asentar queda fallido en la tarea (Sistema › Tareas) y con su alerta. */
+   tramo en camino espera a «Entregado». Lo que no se puede asentar queda fallido en la tarea (Sistema › Tareas) y con su alerta.
+   (1b) 4 dic (revisión 3 de 9w-8, M1) · La propina RETENIDA de un tramo entregado o devuelto que nadie intentó cobrar (el toque de «Entregado» se cortó o lanzó
+   antes de cobrarla): se cobra al repartidor que llevó el tramo (el de su cobro capturado) y se asienta. Solo sin failure_code (lo de soltar y lo «sin
+   respuesta» van por su camino) y quieta más de 5 minutos (no pisa el toque en curso).
+   La alerta asiento-tramo:<tramo> se cierra sola solo cuando el barrido asentó algo y al tramo ya NO le queda una propina retenida (asentarYCerrar). */
 export async function capturasTramoAlLibro(fuera?: import("./barrido-uno").Fallos): Promise<void> {
   const B = fuera ?? new (await import("./barrido-uno")).Fallos("capturasTramo");
   const caps = (await db().query<{ id: string; drv: string; tramo: string }>(`select c.id::text, c.driver_user::text as drv, c.leg_id::text as tramo from leg_charges c where c.status = 'held' and c.driver_user is not null
       and c.failure_code like 'cobrar:%' and c.updated_at < now() - interval '1 minute' order by c.updated_at, c.id limit 200`)).rows;
   await B.cada(caps, (x) => `captura ${x.id}`, async (x) => {
     const r = await cobrarTramo(x.id, x.drv);
-    if (r.ok) { await asentarSiToca(x.tramo); return; }
+    if (r.ok) { await asentarYCerrar(x.tramo); return; }
     const e = (await db().query<{ st: string; fc: string | null }>(`select status as st, failure_code as fc from leg_charges where id = $1::bigint`, [x.id])).rows[0];
     if (!(e?.st === "held" && /^cobrar:/.test(e.fc ?? ""))) await alertarAsiento(x.tramo, `cobro-tramo:${x.id}`, `el cobro ${x.id} no se pudo cobrar: ${r.msg.es}`, `charge ${x.id} could not be collected: ${r.msg.en}`);
   });
+  const props = (await db().query<{ id: string; drv: string | null; tramo: string }>(`select c.id::text, c.leg_id::text as tramo, (select b.driver_user::text from leg_charges b
+      where b.leg_id = c.leg_id and b.kind = 'leg' and b.status in ('captured', 'partially_refunded', 'refunded') order by b.id desc limit 1) as drv
+      from leg_charges c join delivery_legs l on l.id = c.leg_id
+     where c.kind = 'tip' and c.status = 'held' and c.failure_code is null and c.pi is not null and c.updated_at < now() - interval '5 minutes'
+       and l.status in ('delivered', 'returned') order by c.updated_at, c.id limit 200`)).rows;
+  await B.cada(props, (x) => `propina ${x.id}`, async (x) => { if (x.drv && await cobrarPropina(x.id, x.drv, x.tramo)) await asentarYCerrar(x.tramo); });
   const red = (await db().query<{ tramo: string }>(`select c.leg_id::text as tramo, min(c.captured_at) as t from leg_charges c left join delivery_legs l on l.id = c.leg_id
       where c.driver_cents > 0 and c.status in ('captured', 'partially_refunded', 'refunded') and c.captured_at >= now() - interval '14 days'
         and (c.kind in ('cancel', 'return') or l.status in ('delivered', 'returned'))
         and not exists (select 1 from driver_ledger g where g.idempotency_key = 'cargo:' || c.id)
       group by c.leg_id order by min(c.captured_at), c.leg_id limit 200`)).rows;
   await B.cada(red, (x) => `asiento ${x.tramo}`, async (x) => {
-    try {
-      // Lo asentó: si el toque de «Entregado» había dejado su alerta (asiento-tramo:<tramo>), se cierra sola con la nota.
-      if (await asentarSiToca(x.tramo)) await (await import("./dinero-alertas")).cerrarAlertaSola("gateway_review", `asiento-tramo:${x.tramo}`,
-        { es: "Cerrada sola: el barrido lo asentó en el libro del repartidor.", en: "Closed by itself: the sweep posted it to the driver's ledger." }).catch(() => undefined);
-    } catch (e) { await alertarAsiento(x.tramo, `asiento-tramo:${x.tramo}`, String((e as Error)?.message ?? e), String((e as Error)?.message ?? e)); throw e; }
+    try { await asentarYCerrar(x.tramo); } catch (e) { await alertarAsiento(x.tramo, `asiento-tramo:${x.tramo}`, String((e as Error)?.message ?? e), String((e as Error)?.message ?? e)); throw e; }
   });
   if (!fuera) B.fin();
+}
+/* Asienta lo que ya toca del tramo y, si asentó algo y al tramo no le queda una propina retenida, cierra sola la alerta asiento-tramo:<tramo> que dejó el
+   toque de «Entregado». Con la propina todavía retenida NO se cierra: lo del repartidor aún no está completo (revisión 3 de 9w-8, M1). */
+async function asentarYCerrar(tramo: string): Promise<number> {
+  const n = await asentarSiToca(tramo);
+  if (n && !(await db().query(`select 1 from leg_charges where leg_id = $1::bigint and kind = 'tip' and status = 'held' limit 1`, [tramo])).rowCount)
+    await (await import("./dinero-alertas")).cerrarAlertaSola("gateway_review", `asiento-tramo:${tramo}`,
+      { es: "Cerrada sola: el barrido lo asentó en el libro del repartidor.", en: "Closed by itself: the sweep posted it to the driver's ledger." }).catch(() => undefined);
+  return n;
 }
 /* Asienta lo capturado de un tramo SOLO si ya toca (entregado o devuelto; o los cobros de cancelación o vuelta, que se asientan al cobrarse). */
 async function asentarSiToca(tramo: string): Promise<number> {
