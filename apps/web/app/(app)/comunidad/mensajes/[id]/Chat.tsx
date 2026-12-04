@@ -16,6 +16,7 @@ import { subirFotoMensaje } from "@/lib/subir-foto";
 import { LineaTr, useTraducir } from "../../../Traducir";
 import { MAX_MENSAJE } from "@/lib/comunidad-filtro";
 import { hace, rango } from "@/lib/comunidad-comun";
+import { useAhora } from "@/lib/ahora";
 import type { Conversacion, MsjV } from "@/lib/mensajes-vecinos";
 import { dmAnteriores, dmEnviar, dmNuevos, dmReportar } from "../../acciones";
 import { Avatar, LINE, MONO, Marco, useAncho, useComUi, type ComUi, type YoCom } from "../../Marco";
@@ -34,6 +35,7 @@ type Bi = { es: string; en: string };
 const primero = (n: string) => n.split(/\s+/)[0] ?? n;
 
 export function Chat({ es, yo, ciudad, c }: { es: boolean; yo: YoCom; ciudad: string; c: Conversacion | null }) {
+  const ahora = useAhora(); // 4 dic · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx; CI 47199074230, error 418 en com5c)
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useComUi(yo), D = useAncho() >= 1024;
   const vec = useVecinoAcciones(es, ui);
@@ -129,7 +131,7 @@ export function Chat({ es, yo, ciudad, c }: { es: boolean; yo: YoCom; ciudad: st
                 {m.oculto ? <span>{E2("Mensaje oculto por To'Latino", "Message hidden by To'Latino")}</span> : quitada ? <span>{E2("Foto quitada por To’Latino.", "Photo removed by To’Latino.")}</span> : x.body ? <span>{x.body}</span> : null}
               </div>
               {x.translate ? <LineaTr t={x.translate} mt={0} /> : null}
-              <span style={{ font: `600 8.5px ${MONO}`, letterSpacing: ".06em", color: "rgba(11,14,18,.6)" }}>{m.fotoEst === "revision" && m.mio ? E2("EN REVISIÓN · ", "UNDER REVIEW · ") : ""}{hace(m.at, es).toUpperCase()}</span>
+              <span style={{ font: `600 8.5px ${MONO}`, letterSpacing: ".06em", color: "rgba(11,14,18,.6)" }}>{m.fotoEst === "revision" && m.mio ? E2("EN REVISIÓN · ", "UNDER REVIEW · ") : ""}{hace(m.at, es, ahora).toUpperCase()}</span>
             </div>
           );
         })}

@@ -21,8 +21,10 @@ export const TIPO: Record<"pregunta" | "recomendacion" | "encuesta" | "publicaci
   publicacion: { es: "Publicación", en: "Post", ic: "news", s: { es: "Un aviso, una foto, algo del barrio", en: "A notice, a photo, local news" } },
 };
 
-/* «Ahora · 12 min · 3 h · Ayer · 4 días» (prototipo agoS). */
-export function hace(iso: string, es: boolean, ahora = Date.now()) {
+/* «Ahora · 12 min · 3 h · Ayer · 4 días» (prototipo agoS). `ahora` sin valor por defecto (4 dic, CI 47199074230): con «= Date.now()» cada lado ponía su
+   reloj y, si el minuto cambiaba entre el HTML del servidor y la hidratación, React daba el error 418 (com5c en /comunidad/mensajes). En un componente
+   del cliente va useAhora() (lib/ahora.tsx); en el servidor, Date.now(). Guardián ahoraDeLaHidratacion. */
+export function hace(iso: string, es: boolean, ahora: number) {
   const h = (ahora - new Date(iso).getTime()) / 3_600_000;
   if (h < 0.02) return es ? "Ahora" : "Now";
   if (h < 1) return `${Math.max(1, Math.round(h * 60))} min`;

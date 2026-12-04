@@ -77,7 +77,8 @@ const pedir = async (m, lines) => {
   await clic(m.getByText('Foto de la balanza').first()); await m.screenshot({ path: OUT + 's3-asi-lo-pesaron-m.png', fullPage: true });
   await clic(m.getByRole('button', { name: 'Está bien, cobrar $31.25' }));
   ok(await espera(() => sql(`select status || '|' || amount_cents || '|' || held_cents || '|' || fee_cents from payments where operation_id = ${O1}`), 'captured|3125|3657|313') === 'captured|3125|3657|313', 'cobrado $31.25 de $36.57 retenidos · se liberan $5.32 · comisión 10 % de lo vendido');
-  ok(sql(`select count(*) from notifications where tpl = 'merc_cobrado' and ref_id = '${N1}'`) === '1', 'aviso: «Se cobraron $31.25 · se liberan $5.32»');
+  // 4 dic · El aviso sale DESPUÉS del cobro (lib/mercado.ts avisa cuando el cobro ya quedó): se espera, no se mira en el mismo instante (CI 47199074230, iPad).
+  ok(await espera(() => sql(`select count(*) from notifications where tpl = 'merc_cobrado' and ref_id = '${N1}'`), '1') === '1', 'aviso: «Se cobraron $31.25 · se liberan $5.32»');
   await h.goto(B + `/panel/${M}/hoy?det=merc:${N1}`); await clic(D.getByRole('button', { name: 'Está listo' }));
   await espera(() => sql(`select status_detail from operations where id = ${O1}`), 'listo');
   await clic(D.getByRole('button', { name: 'Lo recogió' }));

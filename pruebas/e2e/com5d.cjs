@@ -75,6 +75,10 @@ const saludImg = () => { try { return JSON.parse(execSync(`curl -s -m 3 localhos
   const ap = await tel(); await entrar(ap, A); const RA = vecino(A, 'Yaritza');
   const RB = uid(HB); vecino(HB, 'Héctor');
   const rp = []; for (let i = 0; i < R.length; i++) { const p = await tel(); rp.push({ p, id: await preparar(p, R[i], `Rep${i + 1}`, i < 5) }); }
+  // 4 dic · El tope de fotos por hora (lib/fotos-revision.ts topeSubidas: cuenta nueva, 10 públicas) cuenta lo que esta prueba subió en una vuelta
+  // anterior (--reintentar, o repetirla en la misma base): a la tercera, /api/medios contesta 429 y la publicación sale sin foto (sección 13).
+  // Punto de partida propio, como com5a: lo que sus vecinos subieron en la última hora queda fuera de la ventana.
+  sql(`update media set created_at = created_at - interval '2 hours' where created_at > now() - interval '1 hour' and uploaded_by in (${rp.map((x) => `'${x.id}'`).join(', ')})`);
   const sp = await tel(); const SPID = []; for (let i = 0; i < SP.length; i++) SPID.push(await preparar(sp, SP[i], `Mismo${i + 1}`));
   const mp = await tel(); const RM = await preparar(mp, M, 'Moisés');
   const vp = await tel(); const RV = await preparar(vp, V, 'Valeria');
@@ -252,6 +256,10 @@ const saludImg = () => { try { return JSON.parse(execSync(`curl -s -m 3 localhos
   // ── 11 · Votos desde un mismo dispositivo (tres cuentas) → no cuentan y el barrido lo marca en Fraude ──
   for (let i = 0; i < W.length; i++) { await entrar(wp, W[i]); await wp.goto(B + '/comunidad/p/' + PB); await clic(wp.getByRole('button', { name: 'Votar a favor' }).first()); await espera(async () => sql(`select count(*) from com_votes where target_kind = 'post' and target_id = ${PB} and user_id = '${WID[i]}'`) === '1'); }
   ok(sql(`select up_n from com_posts where id = ${PB}`) === '1', 'tres votos de un mismo dispositivo cuentan como uno');
+  // 4 dic · El barrido pone una marca «red» por persona y minuto (moderacion.ts). Si la corrida repite la prueba (--reintentar), la marca del intento
+  // anterior tiene segundos y el barrido no marca de nuevo (CI 47199074230, iPhone SE: la segunda vuelta cayó aquí). Se espera a que salga de ese
+  // minuto (sin tocar mod_flags, que es solo de inserción); en una corrida limpia no hay marca y no espera nada.
+  await espera(() => sql(`select count(*) from mod_flags where target_kind = 'user' and target_id = '${RB}' and rule_key = 'red' and created_at > now() - interval '1 minute'`) === '0', 70000);
   barrido();
   ok(await espera(() => sql(`select count(*) from mod_flags where target_kind = 'user' and target_id = '${RB}' and rule_key = 'red' and created_at > '${T0}'`) !== '0'), 'el barrido marca la posible red de votos (repUsr)');
   await adA.goto(B + '/admin/confianza?tab=fraud'); await adA.getByText('REDES Y RÁFAGAS · 30 DÍAS').waitFor();

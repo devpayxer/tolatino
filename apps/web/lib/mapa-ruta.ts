@@ -22,7 +22,7 @@ export function zoomQueCabe(centro: LL, puntos: LL[], max = 17, min = 11): numbe
 }
 
 /* «Hace N min» de la última posición (sin hora de llegada inventada: solo cuándo se vio por última vez). */
-export function haceCuanto(iso: string, es: boolean, ahora = Date.now()): string {
+export function haceCuanto(iso: string, es: boolean, ahora: number): string {
   const s = Math.max(0, Math.round((ahora - Date.parse(iso)) / 1000));
   if (s < 60) return es ? "hace segundos" : "seconds ago";
   const m = Math.round(s / 60);

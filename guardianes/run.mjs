@@ -9807,9 +9807,24 @@ const guardianes = {
      la hidratación: useAhora() de lib/ahora.tsx (la raíz pone <AhoraProvider t={Date.now()}>). Con Date.now() en cada lado, cuando el minuto
      cambiaba entre el HTML del servidor y la hidratación React daba el error 418 y volvía a pintar la página (adm7i lo vio en /soporte). Falla:
      «Date.now() - new Date(…)» / «Date.now() - Date.parse(…)» en un archivo "use client" (en el servidor y en las acciones está bien), o la raíz sin
-     el proveedor. Al revés (alreves9b1): volver a poner Date.now() en el «hace» de Soporte o quitar el proveedor de la raíz. */
+     el proveedor. Al revés (alreves9b1): volver a poner Date.now() en el «hace» de Soporte o quitar el proveedor de la raíz.
+     4 dic · La misma clase escondida en una función de lib: hace(iso, es, ahora = Date.now()) de lib/comunidad-comun.ts, llamada sin «ahora» desde 9
+     componentes del cliente (Comunidad, mensajes, Inicio…), tomaba el reloj de cada lado: com5c cayó con el 418 en /comunidad/mensajes (CI 47199074230,
+     iPhone SE) y con el reloj del navegador 3 min adelante sale siempre. Falla también: un componente "use client" que importa de @/lib/… una función
+     con un parámetro «= Date.now()» (el «ahora» se pasa siempre: useAhora() en el cliente, Date.now() en el servidor). Al revés (alreves9b1): devolverle
+     el «= Date.now()» a hace o a haceCuanto (lib/mapa-ruta.ts). */
   ahoraDeLaHidratacion() {
     const G = "ahoraDeLaHidratacion", RZ = "apps/web/app/layout.tsx", AH = "apps/web/lib/ahora.tsx";
+    // Las funciones exportadas de un archivo de lib con un parámetro que toma el reloj por defecto («ahora = Date.now()»).
+    const conReloj = new Map();
+    const delReloj = (lib) => {
+      if (!conReloj.has(lib)) {
+        const s = new Set();
+        for (const m of sinComent(lib).matchAll(/export (?:async )?function (\w+)\s*(?:<[^>]*>)?\(([^{]*?)\)\s*(?::[^{]*)?\{/g)) if (/=\s*Date\.now\(\)/.test(m[2])) s.add(m[1]);
+        conReloj.set(lib, s);
+      }
+      return conReloj.get(lib);
+    };
     for (const f of codigo) {
       if (!/^(apps\/web|packages\/ui)\/.*\.(tsx?|jsx?)$/.test(f)) continue;
       const t = sinComent(f);
@@ -9819,6 +9834,12 @@ const guardianes = {
         if (/Date\.now\(\)\s*-\s*(new Date\(|Date\.parse\()/.test(l) || /new Date\(\)\.getTime\(\)\s*-\s*(new Date\(|Date\.parse\()/.test(l))
           falla(G, f, i + 1, "tiempo relativo con el reloj de cada lado: usa const ahora = useAhora() (lib/ahora.tsx), el mismo en el servidor y en la hidratación");
       });
+      for (const m of t.matchAll(/import \{([^}]*)\} from "@\/lib\/([\w/.-]+)"/g)) {
+        const lib = [".ts", ".tsx"].map((x) => `apps/web/lib/${m[2]}${x}`).find((x) => existsSync(x));
+        if (!lib) continue;
+        const malas = m[1].split(",").map((x) => x.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0]).filter((n) => n && delReloj(lib).has(n));
+        for (const n of malas) falla(G, f, t.slice(0, m.index).split("\n").length, `${n} (${lib}) toma «ahora = Date.now()» por defecto: en un componente del cliente cada lado pone su reloj y, si el minuto cambia antes de la hidratación, React da el error 418. Quita el valor por defecto y pasa useAhora() (lib/ahora.tsx)`);
+      }
     }
     if (!existsSync(AH) || !/export function useAhora\(\)/.test(readFileSync(AH, "utf8"))) falla(G, AH, 0, "falta useAhora (lib/ahora.tsx)");
     if (!existsSync(RZ) || !/<AhoraProvider t=\{Date\.now\(\)\}>\{children\}/.test(sinComent(RZ))) falla(G, RZ, 0, "la raíz tiene que envolver la app con <AhoraProvider t={Date.now()}> (lib/ahora.tsx)");
@@ -19724,16 +19745,32 @@ const guardianes = {
      TODAS las pruebas cambia el tiempo de todas». Ahora: (4) en Chromium, una sesión del protocolo por página que para SOLO las imágenes
      (Fetch.enable con resourceType «Image», http y https): la de afuera se contesta con la foto, la local sigue; cada página nueva (newPage, las que se
      abren solas, la primera de launchPersistentContext) antes de que la prueba la use; ninguna ruta de Playwright salvo en otro motor (WebKit, sin ese
-     protocolo); (5) fotosfuera9t mide de verdad que la caché del navegador sigue encendida con la precarga (y que sin nada en medio la medida sirve). */
+     protocolo); (5) fotosfuera9t mide de verdad que la caché del navegador sigue encendida con la precarga (y que sin nada en medio la medida sirve).
+     4 dic · WebKit tampoco lleva ruta (la programada del 3 dic, CI 47199074230, solo en los anchos de WebKit: fotosfuera9t, tra4w y fe4ia; la ruta de
+     WebKit también para toda petición y apaga la caché). Ahora: (6) en WebKit el navegador sale por un proxy de la misma precarga (launch con `proxy`;
+     localhost, 127.0.0.1 y [::1] directo, sin pasar por él) que contesta la IMAGEN de afuera con la foto y deja seguir lo demás (o al proxy de la prueba);
+     lo de afuera por TLS con un certificado propio de un día (contextos de WebKit con ignoreHTTPSErrors); (7) fotosfuera9t mide la caché contando las
+     veces que le llega un script «immutable» a un servidor suyo (transferSize no sirve en WebKit: da bytes también en la segunda). */
   pruebasSinFotosDeInternet() {
     const G = "pruebasSinFotosDeInternet", P = "pruebas/lib/sin-internet-precarga.cjs", C = "pruebas/correr.mjs", T = "pruebas/e2e/fotosfuera9t.cjs", A = "pruebas/reparto.json";
     for (const f of [P, C, T, A]) if (!existsSync(f)) return falla(G, f, 0, "falta la pieza de «ninguna prueba espera una foto de internet»");
     const p = sinComent(P);
     if (!p.includes("const EXTERNA = /^https?:\\/\\/(?!(?:localhost|127\\.0\\.0\\.1|\\[::1\\])(?:[:/]|$))/i;")) falla(G, P, 0, "EXTERNA es todo http(s) que no es esta máquina: solo localhost, 127.0.0.1 y [::1] quedan fuera de la ruta");
-    if (!/if \(route\.request\(\)\.resourceType\(\) === 'image'\) return route\.fulfill\(\{ status: 200, contentType: FOTO\.contentType, body: FOTO\.body/.test(p) || !/return route\.fallback\(\);/.test(p))
-      falla(G, P, 0, "la ruta contesta al momento TODA imagen de afuera con la foto propia (fulfill 200) y deja seguir lo demás (fallback), sin abortar ni esperar a la red");
-    if (!p.includes("if (motor !== 'chromium') { await ctx.route(EXTERNA, contestar); return ctx; }") || (p.match(/\.route\(/g) ?? []).length !== 1 || /routeFromHAR|setCacheDisabled|\.unroute/.test(p))
-      falla(G, P, 0, "una ruta de Playwright SOLO en otro motor (WebKit): en Chromium para toda petición, también las locales, y apaga la caché (CI 47112016905: svc4h2, tra4w y compa7e)");
+    if (!/if \(motor !== 'chromium'\) return ctx;\s*\n\s*ctx\.on\('page'/.test(p) || /\.route\(|routeFromHAR|setCacheDisabled|\.unroute|setExtraHTTPHeaders/.test(p))
+      falla(G, P, 0, "ninguna ruta de Playwright en ningún motor: en Chromium y en WebKit para toda petición, también las locales, y apaga la caché (CI 47112016905: svc4h2, tra4w y compa7e; CI 47199074230: fotosfuera9t, tra4w y fe4ia en WebKit)");
+    // WebKit: el proxy del navegador. Lo local va directo; la imagen de afuera, con la foto; lo demás sigue (o al proxy de la prueba).
+    if (!p.includes("const LOCALES = 'localhost,127.0.0.1,[::1]';") || !p.includes("return { ...o, proxy: { server: `http://127.0.0.1:${puerto}`, bypass: [LOCALES, o.proxy?.bypass].filter(Boolean).join(',') } };"))
+      falla(G, P, 0, "en WebKit el navegador sale por el proxy de la precarga y SOLO lo de afuera pasa por él: localhost, 127.0.0.1 y [::1] van directo (bypass), también con el proxy que puso la prueba");
+    if (!p.includes("const esImagen = (req) => req.headers['sec-fetch-dest'] === 'image' || (req.headers.accept ?? '').startsWith('image/');")
+      || !p.includes("if (esImagen(req)) { res.writeHead(200, { 'content-type': FOTO.contentType, 'cache-control': 'no-store', 'content-length': FOTO.body.length }); return res.end(FOTO.body); }")
+      || !/if \(esImagen\(req\)\) \{[^\n]*\}\n\s*seguir\(req, res, url, arriba\);/.test(p) || !p.includes("if (!EXTERNA.test(url)) { res.writeHead(502); return res.end(); }"))
+      falla(G, P, 0, "el proxy de WebKit contesta al momento TODA imagen de afuera con la foto propia (200, su tipo) y deja seguir lo demás a su destino, sin abortar ni esperar a la red");
+    if (!/const seguir = \(req, res, url, arriba\) => \{[\s\S]*?\n  if \(!arriba\) return mandar\(\{\}\);\n  const up = new URL\(arriba\);\n  if \(!seguro\) return mandar\(\{ host: up\.hostname, port: Number\(up\.port\) \|\| 80, path: url \}\);\n  const c = http\.request\(\{ host: up\.hostname, port: Number\(up\.port\) \|\| 80, method: 'CONNECT', path: `\$\{u\.hostname\}:\$\{puerto\}` \}\);/.test(p))
+      falla(G, P, 0, "lo que no es imagen sigue a SU destino: directo, o por el proxy que la prueba le puso al navegador (fotosfuera9t cuelga la red así); nunca se cambia de camino");
+    if (!/srv\.on\('connect', \(req, sock, head\) => \{[\s\S]*?new tls\.TLSSocket\(sock, \{ isServer: true, key, cert, ALPNProtocols: \['http\/1\.1'\] \}\);[\s\S]*?dentro\.emit\('connection', t\);/.test(p)
+      || !p.includes("const dentro = http.createServer((req, res) => atender(req, res, `https://${req.headers.host}${req.url}`, arriba));")
+      || !p.includes("const conCertificado = (o) => ({ ...(o ?? {}), ignoreHTTPSErrors: true });"))
+      falla(G, P, 0, "lo de afuera por TLS (las fotos de la semilla son https) se abre en el proxy con su certificado y cada petición se contesta como las de http; los contextos de WebKit aceptan ese certificado (ignoreHTTPSErrors)");
     // El renglón de los patrones se lee tal cual: sinComent toma el «/*'» de 'http://*' por el comienzo de un comentario.
     if (!readFileSync(P, "utf8").split("\n").includes("const SOLO_IMAGENES = [{ urlPattern: 'http://*', resourceType: 'Image', requestStage: 'Request' }, { urlPattern: 'https://*', resourceType: 'Image', requestStage: 'Request' }];")
       || !p.includes("await s.send('Fetch.enable', { patterns: SOLO_IMAGENES });") || (p.match(/Fetch\.enable/g) ?? []).length !== 1)
@@ -19744,8 +19781,10 @@ const guardianes = {
     if (!p.includes("s.on('Fetch.requestPaused', parada(s));") || !p.includes("ctx.newPage = async (...a) => { const p = await np(...a); await cubrirPagina(p); return p; };")
       || !p.includes("ctx.on('page', (p) => { cubrirPagina(p).catch(() => {}); });") || !p.includes("for (const p of ctx.pages()) await cubrirPagina(p);"))
       falla(G, P, 0, "cada página de Chromium queda cubierta antes de usarla: newPage espera la sesión; las que se abren solas y la primera de launchPersistentContext también");
-    if (!/const P = Object\.getPrototypeOf\(pw\.chromium\);/.test(p) || !/P\.launch = async function \(\.\.\.a\) \{ return cubrirNavegador\(await launch\.apply\(this, a\), this\.name\(\)\); \};/.test(p)
-      || !/P\.launchPersistentContext = async function \(\.\.\.a\) \{ return cubrir\(await persistente\.apply\(this, a\), this\.name\(\)\); \};/.test(p) || !/b\.newContext = async \(\.\.\.a\) => cubrir\(await nc\(\.\.\.a\), motor\);/.test(p))
+    if (!/const P = Object\.getPrototypeOf\(pw\.chromium\);/.test(p)
+      || !p.includes("P.launch = async function (...a) { if (this.name() !== 'chromium') a = [await conProxy(a[0]), ...a.slice(1)]; return cubrirNavegador(await launch.apply(this, a), this.name()); };")
+      || !p.includes("P.launchPersistentContext = async function (...a) { if (this.name() !== 'chromium') a = [a[0], conCertificado(await conProxy(a[1])), ...a.slice(2)]; return cubrir(await persistente.apply(this, a), this.name()); };")
+      || !p.includes("b.newContext = async (...a) => cubrir(await nc(...(motor === 'chromium' ? a : [conCertificado(a[0]), ...a.slice(1)])), motor);"))
       falla(G, P, 0, "se cubre en el PROTOTIPO de BrowserType (launch → newContext del navegador, y launchPersistentContext), con el motor de cada uno: chromium, webkit y lo que la precarga del dispositivo envuelve");
     if (/process\.env/.test(p)) falla(G, P, 0, "la precarga no se apaga con ninguna variable de entorno (su prueba mide el defecto en un proceso sin NODE_OPTIONS)");
     const c = sinComent(C);
@@ -19755,7 +19794,8 @@ const guardianes = {
       falla(G, C, 0, "correr.mjs pone la precarga a TODA prueba del carril de punta a punta (envDe), PRIMERA en NODE_OPTIONS (antes que la del dispositivo), y a ninguna suite al revés (su NODE_OPTIONS entra en la huella del árbol)");
     const t = sinComent(T);
     if (!/delete env\.NODE_OPTIONS/.test(t) || !/proxy: \{ server: 'http:\/\/127\.0\.0\.1:' \+ puerto/.test(t) || !/sin-internet-precarga\.cjs/.test(t)) falla(G, T, 0, "fotosfuera9t mide el defecto (sin NODE_OPTIONS, con la red hacia afuera colgada) y el arreglo (con la precarga que puso correr.mjs)");
-    if (!/ok\(sin\.cache === 0,/.test(t) || !/ok\(con\.every\(\(f\) => f\.cache === 0\),/.test(t) || !/performance\.clearResourceTimings\(\); performance\.setResourceTimingBufferSize\(1000\);/.test(t))
+    if (!/ok\(sin\.cache === 0,/.test(t) || !/ok\(con\.every\(\(f\) => f\.cache === 0\),/.test(t) || !t.includes("if (q.url === '/m.js') { veces++; s.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'public, max-age=31536000, immutable' });")
+      || !t.includes("const cache = cargas === 2 ? veces - 1 : -1;") || !/for \(let i = 0; i < 2; i\+\+\) await new Promise\(\(ok\) => \{ const x = document\.createElement\('script'\);/.test(t) || !/veces = 0;\n\s*const q = await c\.newPage\(\);/.test(t))
       falla(G, T, 0, "fotosfuera9t mide de verdad que con la precarga la caché del navegador sigue encendida (y que sin nada en medio la medida sirve)");
     let enParte = false;
     try { enParte = JSON.parse(readFileSync(A, "utf8")).partes.some((x) => Array.isArray(x) && x.includes("fotosfuera9t")); } catch { /* sin reparto legible: no está */ }

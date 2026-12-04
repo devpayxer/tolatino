@@ -67,6 +67,9 @@ const traerVar = (p, u, accept = 'image/avif,image/webp,image/apng,image/*,*/*;q
     const vec = await mk({ viewport: { width: 390, height: 844 } }, '5705557008');
     // 22 nov · Eventos: una dueña con Pro y su evento de «noche» (la semilla); evtGuardar mandada a mano con la foto de ayuda en el cartel.
     const SAB = 'sabor-dominicano', sab = await mk({ viewport: { width: 1360, height: 900 } }, '5705550133');
+    // 4 dic · /api/ayuda/foto tiene su tope (20 por hora por persona) y lo cuenta también lo que estas personas subieron en una vuelta anterior
+    // (--reintentar, o repetir la prueba en la misma base): contestaba 429 y la foto no llegaba. Punto de partida propio, como ayu4if.
+    sql(`update media set created_at = created_at - interval '2 hours' where private and created_at > now() - interval '1 hour' and uploaded_by in (select id from users where phone in ('+15705550122', '+15705550244', '+15705557008', '+15705550133'))`);
     const XM = await fotoAyuda(m), XD = await fotoAyuda(doc), XV = await fotoAyuda(vec), XS = await fotoAyuda(sab);
     ok(XM.ok && XD.ok && XV.ok && XS.ok && [XM, XD, XV, XS].every((x) => /^user\|[^|]+\|visible\|true\|privado\/a\//.test(fila(x.id))), 'el atajo: fotos privadas de ayuda (privado/a/), a nombre de quien las subió');
     const DOC = sql(`select id from users where phone = '+15705550244'`), MID = sql(`select id from business_members where business_id = '${S}' and user_id = '${DOC}' and kind = 'owner'`);

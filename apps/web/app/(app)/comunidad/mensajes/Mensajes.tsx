@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
 import { RefrescoVivo } from "@/app/_vivo/RefrescoVivo";
 import { hace } from "@/lib/comunidad-comun";
+import { useAhora } from "@/lib/ahora";
 import type { Conv } from "@/lib/mensajes-vecinos";
 import { dmLista } from "../acciones";
 import { Avatar, LINE, MONO, Marco, useAncho, useComUi, type YoCom } from "../Marco";
@@ -18,6 +19,7 @@ type N = "Icon" | "Button";
 const { Icon, Button } = UI as unknown as Record<N, ComponentType<any>>;
 
 export function Mensajes({ es, yo, ciudad, d }: { es: boolean; yo: YoCom; ciudad: string; d: { items: Conv[]; mas: string | null } }) {
+  const ahora = useAhora(); // 4 dic · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx; CI 47199074230, error 418 en com5c)
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useComUi(yo), D = useAncho() >= 1024;
   const [items, setItems] = useState(d.items), [mas, setMas] = useState(d.mas), [busy, setBusy] = useState(false);
@@ -45,7 +47,7 @@ export function Mensajes({ es, yo, ciudad, d }: { es: boolean; yo: YoCom; ciudad
               style={{ padding: "13px 16px", borderTop: i ? LINE : "none", display: "flex", gap: 12, alignItems: "center", cursor: "pointer", background: x.unread ? "rgba(75,55,245,.04)" : "var(--tl-white)" }}>
               <Avatar foto={x.otro.foto} ini={x.otro.ini} size={44} />
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span style={{ font: "700 13.5px Manrope,sans-serif" }}>{x.otro.nombre}</span><span style={{ font: `600 9px ${MONO}`, color: "rgba(11,14,18,.6)", flex: "none" }}>{hace(x.at, es).toUpperCase()}</span></div>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span style={{ font: "700 13.5px Manrope,sans-serif" }}>{x.otro.nombre}</span><span style={{ font: `600 9px ${MONO}`, color: "rgba(11,14,18,.6)", flex: "none" }}>{hace(x.at, es, ahora).toUpperCase()}</span></div>
                 <div style={{ marginTop: 3, font: `${x.unread ? 700 : 500} 12.5px/1.4 Manrope,sans-serif`, color: "rgba(11,14,18,.65)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                   {(x.mio ? E2("Tú: ", "You: ") : "") + (x.oculto ? E2("Mensaje oculto por To'Latino", "Message hidden by To'Latino") : x.last === "Foto · Photo" ? E2("Foto", "Photo") : x.last)}
                 </div>

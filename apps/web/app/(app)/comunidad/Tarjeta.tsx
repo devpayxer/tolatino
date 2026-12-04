@@ -7,6 +7,7 @@ import * as UI from "@tolatino/ui";
 import { useState, type ComponentType } from "react";
 import { LINEA911 } from "@/lib/comunidad-filtro";
 import { hace, marcaAnfitrion, rango, type Pub } from "@/lib/comunidad-comun";
+import { useAhora } from "@/lib/ahora";
 import { Avatar, MONO } from "./Marco";
 import type { Tr } from "../Traducir";
 
@@ -28,6 +29,7 @@ const dias = (iso: string, es: boolean) => {
 export function Tarjeta({ p, es, full, tr, onOpen, onMenu, onVote, onPoll, onSave, onShare, onBiz, onAuthor }: {
   p: Pub; es: boolean; full?: boolean; tr?: Tr; onOpen?: Fn; onMenu?: Fn; onVote: (v: 1 | -1) => void; onPoll: (i: number) => void; onSave: Fn; onShare: Fn; onBiz: (id: string) => void; onAuthor?: Fn;
 }) {
+  const ahora = useAhora(); // 4 dic · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx; CI 47199074230, error 418 en com5c)
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const [ix, setIx] = useState(0);
   // AO · Una voz de la casa lleva SIEMPRE su marca junto al nombre (en el lugar del rango, que nunca se le pinta).
@@ -41,7 +43,7 @@ export function Tarjeta({ p, es, full, tr, onOpen, onMenu, onVote, onPoll, onSav
       pin={p.fijada ? (p.kind === "pregunta" ? E2("PREGUNTA DE LA SEMANA · FIJADA", "QUESTION OF THE WEEK · PINNED") : E2("FIJADA", "PINNED")) : undefined}
       avatar={a.foto ? `${fotoFondo(a.foto, 40)} center/cover` : undefined} avatarColor={a.oficial ? "var(--tl-ink)" : "var(--tl-desk)"}
       initials={a.foto ? undefined : <span style={{ color: a.oficial ? "var(--tl-white)" : "var(--tl-ink)" }}>{a.ini}</span>} onAuthor={onAuthor}
-      name={p.mia ? `${a.nombre}${E2(" · tú", " · you")}` : a.nombre} rank={rk} time={hace(p.at, es)} place={lugar} placeColor={p.invitado ? "var(--tl-pro-ink)" : undefined}
+      name={p.mia ? `${a.nombre}${E2(" · tú", " · you")}` : a.nombre} rank={rk} time={hace(p.at, es, ahora)} place={lugar} placeColor={p.invitado ? "var(--tl-pro-ink)" : undefined}
       solved={p.kind === "pregunta" && p.resuelta ? E2("Resuelta", "Solved") : undefined} edited={p.editada && !p.resuelta ? E2("Editada", "Edited") : undefined}
       onMenu={onMenu} menuLabel={E2("Opciones", "Options")} body={t.body} translate={t.translate} bodyFont={full ? "500 16px/1.55" : "500 15px/1.5"} onOpen={onOpen}
       vote={{ score: p.score, voted: p.miVoto !== 0, onUp: () => onVote(1), onDown: () => onVote(-1), upColor: p.miVoto === 1 ? "var(--tl-action)" : undefined, downColor: p.miVoto === -1 ? "var(--tl-danger)" : undefined,

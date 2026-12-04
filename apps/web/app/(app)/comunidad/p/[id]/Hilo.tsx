@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { MAX_COMENTARIO } from "@/lib/comunidad-filtro";
 import { hace, marcaAnfitrion, rango, type Pub } from "@/lib/comunidad-comun";
+import { useAhora } from "@/lib/ahora";
 import type { Cm, Hilo as H, NegocioCm, OrdenHilo, Rec } from "@/lib/comunidad-hilo";
 import { MONO, type ComUi, type YoCom } from "../../Marco";
 import { comBorrarCm, comComentar, comHilo, comMeSirvio, comNegocios, comRespuestas, comVotarCm, comReportar } from "../../acciones";
@@ -34,6 +35,7 @@ const fondo = (u: string | null, w: number) => (u ? fotoFondo(u, w) : undefined)
 const primero = (n: string) => n.split(/\s+/)[0] ?? n;
 
 export function Hilo({ es, yo, pub, h0, orden, ui, D, tr }: { es: boolean; yo: YoCom; pub: Pub; h0: H; orden: OrdenHilo; ui: ComUi; D: boolean; tr: Tr }) {
+  const ahora = useAhora(); // 4 dic · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx; CI 47199074230, error 418 en com5c)
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter();
   const [h, setH] = useState(h0), [extra, setExtra] = useState<Cm[]>([]), [mas, setMas] = useState(h0.mas);
@@ -167,7 +169,7 @@ export function Hilo({ es, yo, pub, h0, orden, ui, D, tr }: { es: boolean; yo: Y
   const respuesta = (root: Cm, r: Cm, kids?: Cm[], cont?: boolean): Record<string, unknown> => {
     const t = tr("com_comment", r.id, r.lang, r.body, r.mia), m = /^(@\S+)\s*([\s\S]*)$/.exec(t.body);
     return {
-      key: r.id, ...quien(r), time: hace(r.at, es), hasText: !!r.body.trim() || !!r.replyTo, at: m ? m[1] : r.replyTo ? `@${primero(r.replyTo.nombre)}` : "", text: m ? m[2] : t.body, translate: t.translate,
+      key: r.id, ...quien(r), time: hace(r.at, es, ahora), hasText: !!r.body.trim() || !!r.replyTo, at: m ? m[1] : r.replyTo ? `@${primero(r.replyTo.nombre)}` : "", text: m ? m[2] : t.body, translate: t.translate,
       business: r.negocio ? { name: r.negocio.nombre, meta: es ? r.negocio.meta.es : r.negocio.meta.en, verified: r.negocio.verificado, image: r.negocio.foto ?? undefined, onClick: () => router.push(`/n/${r.negocio!.id}`) } : null,
       vote: { score: String(r.up), onUp: () => void votar(r, 1), upColor: r.miVoto === 1 ? "var(--tl-action)" : undefined, scoreColor: r.miVoto === 1 ? "var(--tl-action)" : undefined },
       replyLabel: E2("Responder", "Reply"), onReply: h.cerrados ? undefined : () => responder(root, r), onMenu: () => menu(r, false), menuLabel: E2("Opciones de la respuesta", "Reply options"),
@@ -226,7 +228,7 @@ export function Hilo({ es, yo, pub, h0, orden, ui, D, tr }: { es: boolean; yo: Y
       {hiloDe(c)}
     </div>) : (
     <div key={c.id} id={`c${c.id}`}>
-      <CommentCard screenLabel="Publicación · comentario" bg={c.mia ? "rgba(75,55,245,.03)" : "var(--tl-white)"} {...quien(c)} time={hace(c.at, es).toUpperCase()}
+      <CommentCard screenLabel="Publicación · comentario" bg={c.mia ? "rgba(75,55,245,.03)" : "var(--tl-white)"} {...quien(c)} time={hace(c.at, es, ahora).toUpperCase()}
         best={c.mejor ? E2(`LE SIRVIÓ A ${primero(pub.autor.nombre).toUpperCase()}`, `HELPED ${primero(pub.autor.nombre).toUpperCase()}`) : undefined} {...cuerpo(c)}
         business={c.negocio ? { name: c.negocio.nombre, meta: es ? c.negocio.meta.es : c.negocio.meta.en, verified: c.negocio.verificado, image: c.negocio.foto ?? undefined, onClick: () => router.push(`/n/${c.negocio!.id}`) } : null}
         actions={acciones(c)}>
@@ -242,7 +244,7 @@ export function Hilo({ es, yo, pub, h0, orden, ui, D, tr }: { es: boolean; yo: Y
     <div data-screen-label="Publicación · hilo" style={{ display: "flex", flexDirection: "column", gap: 12, padding: D ? 0 : "12px 16px 0" }}>
       {T && (
         <div id={`c${T.id}`}>
-          <TopAnswer screenLabel="Publicación · la más votada" kicker={kick} {...quien(T)} time={hace(T.at, es).toUpperCase()} {...cuerpo(T)}
+          <TopAnswer screenLabel="Publicación · la más votada" kicker={kick} {...quien(T)} time={hace(T.at, es, ahora).toUpperCase()} {...cuerpo(T)}
             business={T.negocio ? { name: T.negocio.nombre, image: fondo(T.negocio.foto, 54), verified: T.negocio.verificado, meta: es ? T.negocio.meta.es : T.negocio.meta.en, cta: E2("Ver", "View"), onOpen: () => router.push(`/n/${T.negocio!.id}`) } : null}
             actions={acciones(T)}>
             {cajita(T)}{hiloDe(T)}
