@@ -258,7 +258,7 @@ async function parteA() {
     // 7b. Pausar pagos (Repartidor 360°): motivo, su propia cuenta, la ciudad del rol
     console.log('\n7b. Pausar pagos de un repartidor');
     const D = cargar('apps/web/lib/repartidor-dinero.ts', { './db': base, './admin': { auditar: async (_c, a) => { auditados.push(a); } }, './cobro-fuera': { SIN_RESPUESTA: new Set() }, './pagos/pasarela': { pasarela: {} }, './pagos/verificacion': {}, './cobros': {} });
-    const uRep = (await C.query(`select id::text from users u where id <> $1 and not exists (select 1 from driver_stripe_accounts a where a.user_id = u.id) order by u.created_at, u.id limit 1`, [uid])).rows[0].id;
+    const uRep = (await C.query(`select id::text from users u where id <> $1 and not exists (select 1 from driver_stripe_accounts a where a.user_id = u.id) and not exists (select 1 from driver_profiles p where p.user_id = u.id) order by u.created_at, u.id limit 1`, [uid])).rows[0].id;
     await C.query(`insert into driver_profiles (user_id, city_id, display_name) values ($1, 'hzl', 'Prueba pausa')`, [uRep]);
     await C.query(`insert into driver_stripe_accounts (user_id, city_id, stripe_account_id, simulated) values ($1, 'hzl', 'acct_sim_9w9pausa', true)`, [uRep]);
     const aud0 = auditados.length;

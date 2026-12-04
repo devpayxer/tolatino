@@ -5891,6 +5891,16 @@ hecha o apagada por su interruptor con la decisión del fundador._
       Un aviso pendiente en la base (`notify_after`) lo cerraría.
 - [ ] **→ 9w-12** · **Llamada oculta, antes de encender Telnyx real** (revisión 2 de 9w-6, 4 dic; detalle en el informe 9w6-revision2): (1) presupuesto global de avisos «sin intento» por hora/día con guardián y caso (hoy rotando el número se agota el tope del mes y se apaga «Llamar» en todas las ciudades); (2) `llamadaSoloEEUU` pasa de lista negra a exigir la lista blanca entera (faltan 257/387/460, 5XX/6XX no geográficos) y `cuerpoVoz`/`V.comando` solo aceptan números que pasaron `numeroParaPuentear`; (3) revisar 621/729/465 en la lista; (4) prueba de la liberación de la reserva del tope por el barrido; (5) `transfer` aceptado y vencido sin `reject` deja costo 0; (6) el botón solo si el destino es llamable; (7) Telnyx guarda el registro con los dos números (aviso de privacidad) y tarifa máxima en el perfil de salida.
 
+- [ ] **→ 9b** · **Lo que dejó la revisión de 9w-9 (4 dic, Opus; detalle en el informe 9w9-revision2):** (1) dos casos dudosos del patrón
+      «`return no(` después de escribir dentro de tx()»: `reservas.ts` › `rsvRetener` (si la hora nueva falla, la persona pierde la mesa retenida) y
+      `vecinos.ts` › `bienvenida` (la ciudad queda guardada aunque la zona falle y otra ciudad se atasca); (2) el guardián `sinRetornoTrasEscribir`
+      ata cada bloque a la última función exportada: no ve un tx en una función privada, un segundo tx en una función de la lista, escrituras por
+      helpers ni salidas de error que no sean `return no(`; (3) `pruebaSinDesempate` no ve `created_at desc limit 1` (33 en pruebas/), otras
+      columnas que empatan ni apps/; (4) `trianguloReparto` aún acepta `ok(x === x, …)` y un interruptor solo nombrado; (5) la línea final del
+      resumen del arnés no dice «CORTADA».
+- [ ] **→ 9w-9** · **Tarifas, lo que quedó a medias (revisión de 9w-9):** «a partir de» se compara con el reloj de Node (debe ser el de la base);
+      la regla de «Cobrar ahora» no corre en la primera tarifa de una ciudad; con la ciudad cerrada y el mal tiempo prendido ya no se puede apagar
+      hasta que venza (24 h como mucho): apagar debe poder siempre.
 ## Confirmación programada del 3 dic (47199074230) — encargo «noche» (4 dic), lo que quedó anotado
 La causa común de casi todas sus rojas en iPhone SE y iPad: la ruta de `pruebas/lib/sin-internet-precarga.cjs` en WebKit (interceptaba todo,
 apagaba la caché y cortaba ~1 de cada 10 cuerpos multipart: «[subida] sin archivo»). Ya no hay ruta en WebKit (proxy local por navegador,
