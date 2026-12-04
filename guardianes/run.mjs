@@ -11976,6 +11976,15 @@ const guardianes = {
       }
     }
     if (existsSync(H) && !/EL DINERO NO CUADRA/.test(readFileSync(H, "utf8")) || existsSync(H) && !/conciliacion_del_dia\(g::date\)/.test(readFileSync(H, "utf8"))) falla(G, H, 0, "el Inicio del Super Admin dice «el dinero no cuadra» desde conciliacion_del_dia");
+    // 3 dic (9w-2) · El dinero del repartidor independiente también se concilia (libro ↔ Stripe): los cargos de cada tramo (leg_charges) con los cobros, lo
+    // devuelto de un tramo (leg_charge_refunds) con las devoluciones, la transferencia de cada pago (driver_payouts) con las transferencias, la reversión de
+    // un pago fallido (driver_payout_reversals, la intención hecha) con las reversiones, y los payouts de las cuentas de repartidores (driver_stripe_accounts).
+    for (const [re, que] of [[/from leg_charges where pi is not null and status <> 'pending'/, "los cargos de los tramos (leg_charges)"],
+      [/from leg_charge_refunds d where d\.status = 'done'/, "lo devuelto de un tramo (leg_charge_refunds)"],
+      [/from driver_payouts\s+where transfer_id is not null/, "la transferencia de cada pago a un repartidor (driver_payouts)"],
+      [/from driver_payout_reversals\s+where status = 'done' and stripe_reversal_id is not null/, "la reversión de un pago fallido a un repartidor (driver_payout_reversals)"],
+      [/union select stripe_account_id from driver_stripe_accounts where simulated = \$1::boolean and payouts_enabled/, "los payouts de las cuentas de los repartidores (driver_stripe_accounts)"]])
+      if (!re.test(c)) falla(G, C, 0, `la conciliación no compara ${que}`);
   },
 
   /* 9k · tresDSecure (L355, L382, L759): cuando el banco pide verificar, el cobro no se suelta ni se pide otra tarjeta: la verificación queda a nombre de quien
@@ -25633,6 +25642,185 @@ const guardianes = {
     if (dk === 0 || dk !== dkt) falla(G, H, 0, "cada docker info/inspect/start/exec con «timeout N» (un dockerd a medias colgaría el arranque)");
     for (const [re, que] of [[/\brm\s+-[a-z]*r/, "rm -r"], [/docker\s+(rm|volume\s+rm|system\s+prune)/, "borrar contenedores o volúmenes"], [/git\s+worktree\s+remove/, "quitar worktrees"], [/"async"\s*:\s*true/, "modo asíncrono (la sesión arrancaría antes que la base)"]])
       if (re.test(sin)) falla(G, H, 0, `el arranque no hace ${que}: solo avisa`);
+  },
+  /* ══════════ 3 dic (9w-2) · El dinero del repartidor independiente (migración 0269, lib/repartidor-dinero.ts; plan repartidor-envios-mandao.md §2.5 y §3).
+     Seis guardianes por clase, más la parte del repartidor en conciliacionDiaria (libro ↔ Stripe) y en Costos (costosConnect). Al revés: alrevesLibro;
+     con la base: pruebas/e2e/rep9w2.cjs (la semana de 200 tramos que cuadra en cero). ══════════ */
+
+  /* 3 dic (9w-2) · libroRepartidorSoloInsercion: el libro del repartidor (driver_ledger) nunca se edita ni se borra (un error se corrige con otro asiento,
+     con nota y auditoría), y de sus cobros, devoluciones, pagos, reversiones y cuentas nada se borra (estados). (1) Los triggers en la base (before update or
+     delete → reparto_solo_insercion; nada se borra en los demás) y el de truncate; (2) ninguna migración los quita sin volver a ponerlos ni los desactiva;
+     (3) ningún código hace update/delete/truncate del libro, ni delete/truncate de los demás; (4) solo lib/repartidor-dinero.ts escribe el libro (y la base,
+     desde sus triggers). */
+  libroRepartidorSoloInsercion() {
+    const G = "libroRepartidorSoloInsercion", MIG = "packages/db/migrations", RD = "apps/web/lib/repartidor-dinero.ts";
+    const migs = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => [`${MIG}/${x}`, readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")]);
+    const todo = migs.map(([, t]) => t).join("\n");
+    const TRG = [["driver_ledger_inmutable", "before update or delete on driver_ledger for each row execute function reparto_solo_insercion\\(\\)"],
+      ["driver_ledger_sin_truncate", "before truncate on driver_ledger for each statement execute function reparto_solo_insercion\\(\\)"]];
+    for (const tb of ["leg_charges", "leg_charge_refunds", "driver_payouts", "driver_payout_reversals"]) {
+      TRG.push([`${tb}_antes`, `before insert or update or delete on ${tb} for each row execute function ${tb}_antes\\(\\)`]);
+      TRG.push([`${tb}_sin_truncate`, `before truncate on ${tb} for each statement execute function reparto_solo_insercion\\(\\)`]);
+      if (!new RegExp(`if tg_op = 'DELETE' then raise exception '${tb}: nada se borra \\(estados\\)'`).test(ultimaFn(`${tb}_antes`))) falla(G, MIG, 0, `${tb}_antes: nada se borra (estados)`);
+    }
+    TRG.push(["driver_stripe_accounts_antes", "before insert or update or delete on driver_stripe_accounts for each row execute function driver_stripe_accounts_antes\\(\\)"]);
+    for (const [trg, cuerpo] of TRG) {
+      if (!new RegExp(`create trigger ${trg} ${cuerpo};`).test(todo)) falla(G, MIG, 0, `falta el trigger ${trg}`);
+      const tb = /on (\w+) for each/.exec(cuerpo.replace(/\\/g, ""))[1];
+      for (const [f, t] of migs) {
+        if ((t.match(new RegExp(`drop trigger (?:if exists )?${trg} on ${tb}`, "g")) ?? []).length > (t.match(new RegExp(`create trigger ${trg} `, "g")) ?? []).length) falla(G, f, 0, `quita ${trg} y no lo vuelve a poner`);
+        if (new RegExp(`alter table (?:if exists )?${tb} disable trigger`, "i").test(t)) falla(G, f, 0, `desactiva los triggers de ${tb}`);
+      }
+    }
+    const LIBRO = /\b(?:update|delete\s+from|truncate(?:\s+table)?)\s+(?:only\s+)?driver_ledger\b/gi;
+    const BORRA = /\b(?:delete\s+from|truncate(?:\s+table)?)\s+(?:only\s+)?(leg_charges|leg_charge_refunds|driver_payouts|driver_payout_reversals|driver_stripe_accounts|driver_balances)\b/gi;
+    for (const f of archivos.filter((x) => /^(apps|scripts|infra|services|packages\/db)\//.test(x) && /\.(tsx?|mjs|cjs|js|sql|sh)$/.test(x))) {
+      const t = /\.sql$/.test(f) ? readFileSync(f, "utf8").replace(/--.*$/gm, "") : sinComent(f);
+      for (const m of t.matchAll(LIBRO)) falla(G, f, t.slice(0, m.index).split("\n").length, `«${m[0]}»: el libro del repartidor es solo de inserción (se corrige con otro asiento)`);
+      for (const m of t.matchAll(BORRA)) falla(G, f, t.slice(0, m.index).split("\n").length, `«${m[0]}»: ${m[1]} no se borra (estados)`);
+      if (/^apps\//.test(f) && f !== RD && /insert into driver_ledger\b/.test(t)) falla(G, f, 0, "escribe el libro del repartidor fuera de lib/repartidor-dinero.ts (y de la base)");
+    }
+  },
+
+  /* 3 dic (9w-2) · saldoEsElLibro: el saldo del repartidor es un DERIVADO del libro, nunca una columna que alguien escribe. (1) driver_balances solo la
+     escribe driver_ledger_despues (con la marca tl.saldo_libro, que nadie más pone) y su trigger lanza sin ella; nunca baja de cero (check); (2) ningún
+     código escribe driver_balances; (3) lo que la persona ve y lo que se paga sale de driver_saldo/driver_disponible (la base), no de sumas en el servidor;
+     (4) el barrido mira cada vuelta que el saldo guardado sea la suma del libro (driver_libro_cuadra) y si no, alerta. */
+  saldoEsElLibro() {
+    const G = "saldoEsElLibro", MIG = "packages/db/migrations", RD = "apps/web/lib/repartidor-dinero.ts";
+    if (!existsSync(RD)) return falla(G, RD, 0, "falta lib/repartidor-dinero.ts");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    if (!/balance_cents bigint not null default 0 check \(balance_cents >= 0\)/.test(todo)) falla(G, MIG, 0, "driver_balances.balance_cents nunca baja de cero (check)");
+    if (!/if coalesce\(current_setting\('tl\.saldo_libro', true\), ''\) <> '1' then\s+raise exception 'driver_balances es un derivado del libro/.test(ultimaFn("driver_balances_antes"))
+      || !/create trigger driver_balances_antes before insert or update or delete on driver_balances for each row execute function driver_balances_antes\(\);/.test(todo))
+      falla(G, MIG, 0, "driver_balances_antes lanza si no lo escribe el libro (tl.saldo_libro)");
+    const de = ultimaFn("driver_ledger_despues");
+    if (!/perform set_config\('tl\.saldo_libro', '1', true\);\s+insert into driver_balances as b/.test(de) || !/balance_cents = b\.balance_cents \+ excluded\.balance_cents/.test(de) || !/perform set_config\('tl\.saldo_libro', '', true\);/.test(de)
+      || !/create trigger driver_ledger_despues after insert on driver_ledger for each row execute function driver_ledger_despues\(\);/.test(todo))
+      falla(G, MIG, 0, "driver_ledger_despues suma cada asiento al saldo (con su marca, y la quita)");
+    if (!/select coalesce\(\(select b\.balance_cents from driver_balances b where b\.user_id = u\), 0\)/.test(ultimaFn("driver_saldo")) || !/greatest\(0, driver_saldo\(u\) - driver_retenido\(u\)\)/.test(ultimaFn("driver_disponible")))
+      falla(G, MIG, 0, "driver_saldo lee el derivado; driver_disponible = saldo menos lo retenido, nunca negativo");
+    for (const f of archivos.filter((x) => /^(apps|scripts|infra|services|packages\/db)\//.test(x) && /\.(tsx?|mjs|cjs|js|sql|sh)$/.test(x))) {
+      const t = /\.sql$/.test(f) ? readFileSync(f, "utf8").replace(/--.*$/gm, "").replace(/create or replace function driver_ledger_despues\(\)[\s\S]*?\$\$[\s\S]*?\$\$/g, "") : sinComent(f);
+      if (/\b(?:insert into|update|delete from)\s+driver_balances\b/i.test(t)) falla(G, f, 0, "escribe driver_balances: el saldo es el libro (driver_ledger_despues)");
+      if (/set_config\('tl\.saldo_libro'/.test(t)) falla(G, f, 0, "pone la marca tl.saldo_libro fuera de driver_ledger_despues");
+    }
+    const rd = sinComent(RD);
+    if (!/driver_saldo\(\$1::uuid\)::text as saldo, driver_disponible\(\$1::uuid\)::text as disp, driver_retenido\(\$1::uuid\)::text as ret/.test(cuerpoFn(rd, "saldoDe")) || /sum\([^)]*amount_cents\)[^`]*from driver_ledger/.test(rd))
+      falla(G, RD, 0, "el saldo que se ve sale de la base (driver_saldo, driver_disponible, driver_retenido), no de sumar el libro en el servidor");
+    if (!/from driver_libro_cuadra\(\)/.test(cuerpoFn(rd, "barrerPagos")) || !/alertar\("gateway_review", `saldo-repartidor:\$\{x\.u\}`/.test(cuerpoFn(rd, "barrerPagos")))
+      falla(G, RD, 0, "el barrido compara el saldo guardado con la suma del libro (driver_libro_cuadra) y alerta si no cuadra");
+  },
+
+  /* 3 dic (9w-2) · propinaIntegra: la propina es 100 % del repartidor que llevó el tramo. (1) En la base: el check leg_charges_propina (repartidor = monto,
+     plataforma 0, tope, sin cotización) y leg_charges_antes la iguala al nacer y solo la deja cobrar al repartidor del tramo; (2) su asiento es el monto
+     del repartidor del cobro (driver_ledger_antes, que pone el monto desde el cobro); (3) el servidor no le aplica comisión ni regla de cobro y la propina
+     se cobra con el repartidor del tramo (asentarEntrega). */
+  propinaIntegra() {
+    const G = "propinaIntegra", MIG = "packages/db/migrations", RD = "apps/web/lib/repartidor-dinero.ts";
+    if (!existsSync(RD)) return falla(G, RD, 0, "falta lib/repartidor-dinero.ts");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    if (!/constraint leg_charges_propina check \(kind <> 'tip' or \(driver_cents = amount_cents and platform_cents = 0 and amount_cents <= 20000 and quote_id is null\)\)/.test(todo)
+      || !/constraint leg_charges_cuenta check \(platform_cents = amount_cents - driver_cents\)/.test(todo)) falla(G, MIG, 0, "leg_charges: la propina es entera del repartidor (check leg_charges_propina) y la plataforma es lo que queda");
+    const lc = ultimaFn("leg_charges_antes");
+    if (!/new\.driver_cents := new\.amount_cents;/.test(lc) || !/new\.platform_cents := new\.amount_cents - new\.driver_cents;/.test(lc)
+      || !/raise exception 'leg_charges: la propina es del repartidor que llevó el tramo %'/.test(lc) || !/raise exception 'leg_charges: la propina la paga quien pagó el tramo'/.test(lc))
+      falla(G, MIG, 0, "leg_charges_antes: la propina entera al repartidor, la paga quien pagó el tramo y se cobra solo para el repartidor que lo llevó");
+    if (!/new\.user_id := c\.driver_user; new\.city_id := c\.city_id; new\.leg_id := c\.leg_id; new\.amount_cents := c\.driver_cents;/.test(ultimaFn("driver_ledger_antes")))
+      falla(G, MIG, 0, "driver_ledger_antes: el asiento de un cobro (la propina incluida) es lo del repartidor de ese cobro, al repartidor de ese cobro");
+    const rd = sinComent(RD);
+    if (/fee_rules|comision|commission|application_fee/i.test(rd)) falla(G, RD, 0, "el dinero de los tramos no pasa por reglas de comisión: lo de To'Latino lo pone la cotización y la propina va entera");
+    if (!/when 'tip' then 'tip'/.test(cuerpoFn(rd, "asentarCobros")) || !/c\.driver_cents, c\.leg_id, c\.id, 'cargo:' \|\| c\.id/.test(cuerpoFn(rd, "asentarCobros")))
+      falla(G, RD, 0, "asentarCobros: la propina entra al libro como 'tip' con lo del repartidor del cobro");
+    if (!/kind = 'tip' and l\.status = 'held'[\s\S]*await cobrarTramo\(p\.id, drv\)/.test(cuerpoFn(rd, "asentarEntrega")))
+      falla(G, RD, 0, "asentarEntrega: la propina retenida se cobra para el repartidor que llevó el tramo");
+  },
+
+  /* 3 dic (9w-2) · pagoRepartidorUnaVez: a cada repartidor se le paga una vez por semana y cada pago sale una vez. (1) La base: un pago semanal por persona
+     y semana (índice único y llave weekly:<persona>:<semana>), sus asientos con su llave (pago:, cargo-pago:, pago-fallido:) y solo desde la base (marca
+     tl.pago_repartidor); (2) el servidor crea el semanal con on conflict do nothing (dos barridos a la vez pagan uno) y manda con las llaves del pago
+     (drvpay-<pago>, drvpo-<pago>), solo mientras Stripe las recuerda (sent_at, HORAS_LLAVE_STRIPE). */
+  pagoRepartidorUnaVez() {
+    const G = "pagoRepartidorUnaVez", MIG = "packages/db/migrations", RD = "apps/web/lib/repartidor-dinero.ts";
+    if (!existsSync(RD)) return falla(G, RD, 0, "falta lib/repartidor-dinero.ts");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    if (!/create unique index if not exists driver_payouts_una_semana on driver_payouts \(user_id, week\) where kind = 'weekly';/.test(todo)
+      || !/constraint driver_payouts_llave check \(kind <> 'weekly' or idempotency_key = 'weekly:' \|\| user_id::text \|\| ':' \|\| week\)/.test(todo)
+      || !/idempotency_key\s+text not null unique/.test(todo)) falla(G, MIG, 0, "driver_payouts: un semanal por persona y semana (índice único y su llave) y cada llave una vez");
+    const dd = ultimaFn("driver_payouts_despues");
+    for (const k of ["'pago:' || new.id", "'cargo-pago:' || new.id", "'pago-fallido:' || new.id"]) if (!dd.includes(k)) falla(G, MIG, 0, `driver_payouts_despues: el asiento con su llave ${k}`);
+    if (!/perform set_config\('tl\.pago_repartidor', '1', true\);/.test(dd) || !/if coalesce\(current_setting\('tl\.pago_repartidor', true\), ''\) <> '1' then raise exception/.test(ultimaFn("driver_ledger_antes")))
+      falla(G, MIG, 0, "los asientos de un pago los escribe solo la base (tl.pago_repartidor)");
+    if (!/raise exception 'driver_payouts: transferencia, payout y vuelta se escriben una vez'/.test(ultimaFn("driver_payouts_antes"))) falla(G, MIG, 0, "driver_payouts: la transferencia, el payout y la vuelta se escriben una vez");
+    for (const f of archivos.filter((x) => /^(apps|scripts|infra|services)\//.test(x) && /\.(tsx?|mjs|cjs|js|sh)$/.test(x)))
+      if (/set_config\('tl\.pago_repartidor'/.test(sinComent(f))) falla(G, f, 0, "pone la marca tl.pago_repartidor fuera de la base");
+    const rd = sinComent(RD), ps = cuerpoFn(rd, "pagarSemana"), ep = cuerpoFn(rd, "ejecutarPago");
+    if (!/'weekly:' \|\| \$1 \|\| ':' \|\| \$2 from \(select driver_disponible\(\$1::uuid\)::int as d\) z where d > 0\s+on conflict do nothing/.test(ps)) falla(G, RD, 0, "pagarSemana: el semanal con su llave, lo disponible de la base y on conflict do nothing");
+    if (!/idem: `drvpay-\$\{id\}`/.test(ep) || !/idem: `drvpo-\$\{id\}`/.test(ep)) falla(G, RD, 0, "ejecutarPago: la transferencia y el payout con la llave del pago (drvpay-, drvpo-)");
+    const iM = ep.search(/update driver_payouts set sent_at = coalesce\(sent_at, now\(\)\) where id = \$1::bigint and status = 'created' and \(sent_at is null or sent_at > now\(\) - make_interval\(hours => \$2::int\)\)/), iT = ep.indexOf("pasarela.transferir(");
+    if (iM < 0 || iT < 0 || iM > iT || !/if \(!marca\.rowCount\) \{[\s\S]*?alertar\("transfer_stuck"[\s\S]*?return;/.test(ep)) falla(G, RD, 0, "ejecutarPago: anota la primera vez que se manda (sent_at) y, pasada la llave, alerta y no vuelve a mandar");
+    if (!/update driver_payouts d set payout_id = \$2, status = 'in_transit' where d\.id = \$1::bigint and d\.status = 'created'/.test(ep)) falla(G, RD, 0, "ejecutarPago: «en camino» una vez (where status = 'created')");
+  },
+
+  /* 3 dic (9w-2) · cobrarAhoraNoSobregira: «Cobrar ahora» nunca paga más de lo disponible. (1) La base, al crear el pago: toma el saldo (for update) ANTES
+     de calcular, pone el cargo (tarifa vigente), cuenta las veces del día en la hora de la ciudad y lanza si monto + cargo > driver_disponible (lo de un
+     tramo en disputa y lo de un pago fallido sin revertir no cuentan); (2) el servidor no manda cargo ni cuenta: pide el monto con la llave del toque
+     (instant:<persona>:<toque>, on conflict do nothing: dos toques son el mismo pago); (3) el semanal paga lo disponible de la base. */
+  cobrarAhoraNoSobregira() {
+    const G = "cobrarAhoraNoSobregira", RD = "apps/web/lib/repartidor-dinero.ts", MIG = "packages/db/migrations";
+    if (!existsSync(RD)) return falla(G, RD, 0, "falta lib/repartidor-dinero.ts");
+    const pa = ultimaFn("driver_payouts_antes");
+    const iL = pa.search(/perform 1 from driver_balances b where b\.user_id = new\.user_id for update;/), iD = pa.search(/disp := driver_disponible\(new\.user_id\);/), iR = pa.search(/if new\.amount_cents::bigint \+ new\.fee_cents > disp then\s+raise exception 'driver_payouts: no sobregira/);
+    if (iL < 0 || iD < iL || iR < iD) falla(G, MIG, 0, "driver_payouts_antes: toma el saldo, mira lo disponible y lanza «no sobregira» si monto + cargo pasa");
+    if (!/new\.fee_cents := case when new\.amount_cents <= r\.cashout_threshold_cents then r\.cashout_fixed_cents/.test(pa) || !/if hoy >= r\.cashout_per_day then raise exception/.test(pa) || !/new\.fee_cents := 0;/.test(pa))
+      falla(G, MIG, 0, "driver_payouts_antes: el cargo y las veces del día los pone la base (el semanal, sin cargo)");
+    const re = ultimaFn("driver_retenido");
+    if (!/d\.leg_charge_id = l\.charge_id and d\.status in \('needs_response', 'under_review'\)/.test(re) || !/p\.status = 'failed' and p\.transfer_id is not null and p\.reversal_id is null/.test(re))
+      falla(G, MIG, 0, "driver_retenido: lo de un tramo con disputa abierta y lo de un pago fallido sin revertir no se cobran");
+    const ca = cuerpoFn(sinComent(RD), "cobrarAhora");
+    if (!/insert into driver_payouts \(user_id, city_id, kind, amount_cents, stripe_account_id, idempotency_key, requested_by\) values \(\$1::uuid, null, 'instant', \$2, null, \$3, \$1::uuid\)\s+on conflict \(idempotency_key\) do nothing/.test(ca)
+      || !/`instant:\$\{yo\}:\$\{token\}`/.test(ca) || /fee_cents\s*[,)]\s*values/.test(ca)) falla(G, RD, 0, "cobrarAhora: pide solo el monto, con la llave del toque (dos toques, un pago); el cargo lo pone la base");
+  },
+
+  /* 3 dic (9w-2) · sinRepartidorSinCobro: lo de un tramo se cobra SOLO cuando un repartidor lo recogió. (1) La base: check leg_charges_sin_repartidor_sin_cobro
+     y leg_charges_antes lanza al pasar a cobrado sin repartidor; el libro solo acredita cobros capturados con repartidor; (2) cobrarTramo escribe el
+     repartidor ANTES de capturar en Stripe; (3) sinRepartidor suelta (soltarSuelta, que dice lo que pasó) y nunca captura. */
+  sinRepartidorSinCobro() {
+    const G = "sinRepartidorSinCobro", RD = "apps/web/lib/repartidor-dinero.ts", MIG = "packages/db/migrations";
+    if (!existsSync(RD)) return falla(G, RD, 0, "falta lib/repartidor-dinero.ts");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    if (!/constraint leg_charges_sin_repartidor_sin_cobro check \(status not in \('captured', 'refunded', 'partially_refunded'\) or \(driver_user is not null and captured_at is not null and pi is not null\)\)/.test(todo))
+      falla(G, MIG, 0, "leg_charges: sin repartidor no hay cobro (check leg_charges_sin_repartidor_sin_cobro)");
+    if (!/if new\.driver_user is null then raise exception 'leg_charges: sin repartidor no se cobra/.test(ultimaFn("leg_charges_antes"))) falla(G, MIG, 0, "leg_charges_antes: no pasa a cobrado sin repartidor");
+    if (!/c\.status not in \('captured', 'partially_refunded', 'refunded'\) or c\.driver_user is null then\s+raise exception 'driver_ledger: el cobro % no está capturado con repartidor'/.test(ultimaFn("driver_ledger_antes")))
+      falla(G, MIG, 0, "driver_ledger_antes: solo acredita cobros capturados con repartidor");
+    const rd = sinComent(RD), ct = cuerpoFn(rd, "cobrarTramo"), sr = cuerpoFn(rd, "sinRepartidor");
+    const iD = ct.search(/update leg_charges set driver_user = \$2::uuid where id = \$1::bigint and status = 'held' and \(driver_user is null or driver_user = \$2::uuid\)/), iK = ct.indexOf("pasarela.capturarPlataforma(");
+    if (iD < 0 || iK < 0 || iD > iK || !/if \(!t\.rowCount\) return no\(/.test(ct)) falla(G, RD, 0, "cobrarTramo: el repartidor (una vez) antes de capturar en Stripe");
+    if (!/soltarSuelta\(c\.pi, /.test(sr) || /capturar|pasarela\.liberar\(/.test(sr) || !/if \(r\.e === "liberada"\)/.test(sr)) falla(G, RD, 0, "sinRepartidor: suelta por soltarSuelta (marca suelto solo lo que se soltó) y nunca captura");
+    if ((rd.match(/pasarela\.capturarPlataforma\(/g) ?? []).length !== 1) falla(G, RD, 0, "un solo lugar captura lo de un tramo (cobrarTramo)");
+  },
+
+  /* 3 dic (9w-2) · costosConnect (la parte Connect del guardián Costos de PLAN §5): lo que Stripe cobra por las cuentas Express de los repartidores, sus
+     payouts y los pagos al momento se estima cada día (connect_costo_mes, con sus costos en Configuración), sale en el reporte diario y, si pasa del aviso
+     del mes (connect_tope_mes_cents), alerta al equipo de dinero (connect_cost, una vez al mes). */
+  costosConnect() {
+    const G = "costosConnect", MIG = "packages/db/migrations", RD = "apps/web/lib/repartidor-dinero.ts", CF = "apps/web/lib/config.ts", DA = "apps/web/lib/dinero-alertas.ts", RP = "apps/web/lib/reporte-diario.ts", B = "apps/web/lib/barrido.ts", PT = "apps/web/app/admin/Planes.tsx";
+    for (const f of [RD, CF, DA, RP, B, PT]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    for (const k of ["connect_cuenta_mes_cents", "connect_pago_cents", "connect_instant_bp", "connect_tope_mes_cents"]) {
+      if (!new RegExp(`\\('${k}', \\d+, \\d+, \\d+,`).test(todo)) falla(G, MIG, 0, `falta la clave ${k} en config_keys`);
+      if (!new RegExp(`"${k}"`).test(sinComent(CF))) falla(G, CF, 0, `ClaveConfig no tiene ${k}`);
+    }
+    const cm = ultimaFn("connect_costo_mes");
+    if (!/cfg_int\('connect_cuenta_mes_cents'\)/.test(cm) || !/cfg_int\('connect_pago_cents'\)/.test(cm) || !/cfg_int\('connect_instant_bp'\)/.test(cm) || !/x\.payout_id is not null/.test(cm))
+      falla(G, MIG, 0, "connect_costo_mes estima cuentas, payouts y pagos al momento con los costos de Configuración");
+    if (!/'connect_cost'/.test(todo) || !/\| "connect_cost"/.test(sinComent(DA)) || !/connect_cost: E2\(/.test(readFileSync(PT, "utf8"))) falla(G, DA, 0, "la alerta connect_cost existe en la base, en TipoAlerta y en Planes");
+    const cc = cuerpoFn(sinComent(RD), "costoConnect");
+    if (!/from connect_costo_mes\(\) c/.test(cc) || !/if \(x\.tope > 0 && x\.costo > x\.tope\) await \(await import\("\.\/dinero-alertas"\)\)\.alertar\("connect_cost", `connect:\$\{r\.mes\}`/.test(cc))
+      falla(G, RD, 0, "costoConnect: lo estimado del mes y, sobre el aviso, la alerta connect_cost (una vez al mes)");
+    if (!/\["costoConnect", async \(\) => \(await import\("\.\/repartidor-dinero"\)\)\.costoConnect\(\)\]/.test(sinComent(B))) falla(G, B, 0, "el barrido central estima el costo de Connect (costoConnect)");
+    if (!/from connect_costo_mes\(\) c/.test(sinComent(RP)) || !/Connect del mes \$\{usd\(b\.guardianes\.connect_cents\)\}/.test(sinComent(RP))) falla(G, RP, 0, "el reporte diario dice el costo de Connect del mes y su aviso");
   },
 };
 
