@@ -57,7 +57,7 @@ const libro = (id, capa, decision, motivo, puntaje, dias = 0) => sql(`insert int
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); const p = await ctx.newPage();
     const TA = telLibre(); await entrarComo(p, TA, { nombre: 'Yolotzin', apellido: 'Quetzal' });
     const A = uid(TA); sql(`update users set created_at = now() - interval '30 days' where id = '${A}'`);
-    const NEG = sql(`select id from businesses where city_id = 'hzl' and status = 'active' order by created_at limit 1`);
+    const NEG = sql(`select id from businesses where city_id = 'hzl' and status = 'active' order by created_at, id limit 1`);
     sql(`insert into business_members (business_id, user_id, kind, status, display_name) values ('${NEG}', '${A}', 'owner', 'active', 'Yolotzin') on conflict do nothing`);
     // Sus fotos sin publicar: retenida (capa 2 no segura), rechazada (capa 1, desnudez), rechazada con apelación en la prueba (capa 2, documento) y oculta por reportes.
     const M1 = media({ owner: ['user', A], uploader: A, st: 'review', capa: 'c2', motivo: 'no_segura', nota: 'En revisión antes de publicarse.' });

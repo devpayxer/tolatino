@@ -1,0 +1,54 @@
+"use server";
+/* 9w-9 · Super Admin › Repartidores › Tarifas (Tarifas-Admin.dc.html): guardar una tarifa nueva, anular la programada, prender o apagar el mal tiempo y
+   simular un viaje. El permiso («Planes › aprobar» para cambiar, «Planes › ver» para ver y simular) y la ciudad del rol los vuelve a exigir lib/reparto-tarifas.ts;
+   aquí solo se leen los argumentos. Todo cambio de dinero pide su motivo y queda en la auditoría (guardián adminDineroConMotivo). El simulador no
+   calcula: llama a simularViaje, que llama a cotizacion_calcular, la cuenta con la que cotiza de verdad (guardián simuladorEsLaCotizacion). */
+import { revalidatePath } from "next/cache";
+import { staff } from "@/lib/admin";
+import { anularTarifa, horasValidas, malTiempo, nuevaTarifa, simularViaje, type Simulado, type ValoresTarifa } from "@/lib/reparto-tarifas";
+import type { ResAdm } from "./acciones-colas";
+import { idioma } from "@/lib/idioma";
+import { dosIdiomas } from "@/lib/dos-idiomas";
+
+const listo = () => revalidatePath("/admin/repartidores/tarifas");
+const sinSesion = (E2: (a: string, b: string) => string): ResAdm => ({ ok: false, mensaje: E2("Tu sesión no sirve para esto.", "Your session can't do this.") });
+
+export async function tarifaGuardar(ciudad: string, valores: ValoresTarifa, zonaExtraCents: number | null, motivo: string, vista: string | null, desde: string | null, aPartirDe: string | null = null): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s) return sinSesion(E2);
+  const r = await nuevaTarifa(s, String(ciudad ?? ""), valores, String(motivo ?? ""), vista ? String(vista) : null, { desde: desde ? String(desde) : null, aPartirDe: aPartirDe ? String(aPartirDe) : null, zonaExtraCents: zonaExtraCents ?? null });
+  if (!r.ok) return { ok: false, mensaje: E2(r.msg.es, r.msg.en) };
+  listo();
+  return { ok: true, mensaje: E2("Tarifa guardada · ya la ven los repartidores", "Rate saved · drivers see it now") };
+}
+export async function tarifaAnular(ciudad: string, id: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s) return sinSesion(E2);
+  const r = await anularTarifa(s, String(ciudad ?? ""), String(id ?? ""), String(motivo ?? ""));
+  if (!r.ok) return { ok: false, mensaje: E2(r.msg.es, r.msg.en) };
+  listo();
+  return { ok: true, mensaje: E2("Tarifa programada anulada", "Scheduled rate canceled") };
+}
+export async function tarifaMalTiempo(ciudad: string, prender: boolean, horas: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s) return sinSesion(E2);
+  // Las horas son un número entero de 1 o 2 cifras tal cual: «.5», «-3», «1h» o vacío no se interpretan (no se limpian caracteres).
+  const h = horasValidas(horas);
+  if (prender === true && h === null) return { ok: false, mensaje: E2("Escribe las horas como un número entero, de 1 a 24.", "Write the hours as a whole number, from 1 to 24.") };
+  const r = await malTiempo(s, String(ciudad ?? ""), prender === true, prender === true ? (h as number) : 0, String(motivo ?? ""));
+  if (!r.ok) return { ok: false, mensaje: E2(r.msg.es, r.msg.en) };
+  listo();
+  return { ok: true, mensaje: prender ? E2("Mal tiempo prendido", "Bad weather on") : E2("Mal tiempo apagado", "Bad weather off") };
+}
+export async function tarifaSimular(ciudad: string, valores: ValoresTarifa, a: { millas: number; subtotalCents: number; pico: boolean; zona: boolean; zonaExtraCents: number | null; lluvia: boolean; base: string | null }):
+  Promise<{ ok: true; nueva: Simulado; actual: Simulado | null } | { ok: false; mensaje: string }> {
+  const es = (await idioma()) !== "en", E2 = (x: string, y: string) => dosIdiomas(es, x, y);
+  const s = await staff();
+  if (!s) return { ok: false, mensaje: sinSesion(E2).mensaje ?? "" };
+  const r = await simularViaje(s, String(ciudad ?? ""), valores, { millas: Number(a?.millas), subtotalCents: Number(a?.subtotalCents), pico: a?.pico === true, zona: a?.zona === true,
+    zonaExtraCents: a?.zonaExtraCents == null ? null : Number(a.zonaExtraCents), lluvia: a?.lluvia === true, base: a?.base ? String(a.base) : null });
+  return r.ok ? r : { ok: false, mensaje: E2(r.msg.es, r.msg.en) };
+}

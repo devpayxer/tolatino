@@ -16612,7 +16612,8 @@ const guardianes = {
       [A + "acciones-crecimiento.ts", ["enlaceCrear", "enlaceRetirar", "enlaceEscaneos", "campanaCrear", "campanaContar", "campanaAprobar", "campanaRetirar", "destacadoBuscar", "destacadoEvtBuscar", "promotorNombrar", "codigoRetirar", "landingFecha"],
         "enlaces, campañas, búsquedas, promotores (su persona: equipoNoActuaSobreSuPersona) y la fecha de la portada: no son de un negocio"],
       [A + "acciones-conciliacion.ts", ["conciliarOtraVez", "alertaPreguntar"], "conciliar otra vez un día entero o preguntar a la pasarela (la misma consulta del barrido, sin elegir nada); la nota de una diferencia pasa por notaDiferencia"],
-      [A + "acciones-repartidores.ts", ["dlvAbrir", "dlvSancionar", "dlvLevantar"], "lo de una persona repartidora (su persona: equipoNoActuaSobreSuPersona); abrir una incidencia no decide nada"],
+      [A + "acciones-tarifas.ts", ["tarifaGuardar", "tarifaAnular", "tarifaMalTiempo", "tarifaSimular"], "la tarifa de una ciudad y su simulador: no son de un negocio ni de una persona (el dinero: adminDineroConMotivo)"],
+      [A + "acciones-repartidores.ts", ["dlvAbrir", "dlvSancionar", "dlvLevantar", "dlvPausarPagos"], "lo de una persona repartidora (su persona: equipoNoActuaSobreSuPersona; pausarPagos lo pregunta con esSuPersona); abrir una incidencia no decide nada"],
       [ACO, ["colaVisibilidad", "feriadoEquipo", "quitarFeriadoEquipo"], "quién ve cada cola y los feriados del equipo: no son de un caso"],
       [ACF, ["decidirRepUsr", "reglaCambiar", "reglaParams", "terminoAgregar", "terminoApagar", "limiteCambiar", "traduccionTope"], "una persona (su persona: equipoNoActuaSobreSuPersona) o las reglas de la auto-moderación"],
       [ACT, ["loteReportados"], "lee la lista; cada uno lo decide loteOcultarUno"],
@@ -26129,8 +26130,8 @@ const guardianes = {
       const i = t.indexOf(`export async function ${fn}(`), j = t.indexOf("\nexport ", i + 10), c = i < 0 ? "" : t.slice(i, j < 0 ? undefined : j);
       if (!c) { falla(G, L, 0, `falta ${fn}`); continue; }
       if (!/const m = String\(motivo \?\? ""\)\.replace\(\/\\s\+\/g, " "\)\.trim\(\);\n\s+if \(m\.length < 3 \|\| m\.length > 200\) return no\(/.test(c)) falla(G, L, 0, `${fn}: pide el motivo (de 3 a 200) antes de nada`);
-      if (!/await auditar\(c, \{[^\n]*reason: m \}\);/.test(c)) falla(G, L, 0, `${fn}: la auditoría lleva el motivo (reason: m)`);
-      if (!/, s\.id, m\]/.test(c)) falla(G, L, 0, `${fn}: la fila guarda quién (s.id) y el motivo (m)`);
+      if (!/await auditar\(c, \{[\s\S]*?reason: m \}\);/.test(c)) falla(G, L, 0, `${fn}: la auditoría lleva el motivo (reason: m)`);
+      if (!/, s\.id, m(?:, aPartir)?\]/.test(c)) falla(G, L, 0, `${fn}: la fila guarda quién (s.id) y el motivo (m)`);
       if (!/if \(!s\.puede\("plan", "aprobar"\)\) return no\(/.test(c)) falla(G, L, 0, `${fn}: solo el equipo con «Planes › aprobar»`);
       if (fn === "nuevaTarifa" && (!/await c\.query\(`select pg_advisory_xact_lock\(hashtext\('tarifa:' \|\| \$1\)\)`, \[ciudad\]\);\n\s+const antes = [^\n]*order by r\.id desc limit 1`/.test(c) || !/if \(\(antes\?\.id \?\? null\) !== \(vista \?\? null\)\) return no\(/.test(c)))
         falla(G, L, 0, "nuevaTarifa: con el candado de la ciudad y la versión que vio quien la cambia (la última, también una programada): dos cambios a la vez no se pisan");
@@ -26138,8 +26139,8 @@ const guardianes = {
       if (fn === "nuevaTarifa" && !/if \(desde && desde\.getTime\(\) > Date\.now\(\) \+ TOPE_DIAS \* 86_400_000 - 60_000\)/.test(c)) falla(G, L, 0, "nuevaTarifa: la fecha de inicio, como mucho a 90 días (TOPE_DIAS), dicho en palabras");
       if (fn === "anularTarifa" && (!/await c\.query\(`select pg_advisory_xact_lock\(hashtext\('tarifa:' \|\| \$1\)\)`, \[ciudad\]\);/.test(c) || !/if \(r\.vigor\) return no\(/.test(c)))
         falla(G, L, 0, "anularTarifa: con el candado de la ciudad, y solo una que todavía no entró en vigor");
-      if (fn === "nuevaTarifa" && (!/having coalesce\(\$2::timestamptz, now\(\)\) < max\(r\.effective_from\)`/.test(c) || !/if \(prog\?\.cuando\) return no\(`Hay una tarifa programada para el /.test(c)
-          || c.indexOf("having coalesce($2::timestamptz") < c.indexOf("pg_advisory_xact_lock(hashtext('tarifa:'")))
+      if (fn === "nuevaTarifa" && (!/having coalesce\(\(select r2\.effective_from from delivery_rates r2 where r2\.id = \$3::bigint and r2\.city_id = \$1\), \$2::timestamptz, now\(\)\) < max\(r\.effective_from\)`/.test(c) || !/if \(prog\?\.cuando\) return no\(`Hay una tarifa programada para el /.test(c)
+          || c.indexOf("having coalesce((select r2.effective_from") < c.indexOf("pg_advisory_xact_lock(hashtext('tarifa:'")))
         falla(G, L, 0, "nuevaTarifa: bajo el candado, rechaza empezar antes que una tarifa ya programada («hay una tarifa programada para el…»)");
     }
   },
@@ -26241,6 +26242,188 @@ const guardianes = {
       falla(G, "packages/db/migrations", 0, "cotizar_tramo: al cliente se le cobra con las millas de recogida → entrega (qc, con viaje); el acercamiento lo paga To'Latino, no el cliente (decisión pendiente del fundador)");
   },
 
+  /* 4 dic (9w-9) · simuladorEsLaCotizacion: el simulador de Super Admin › Tarifas NO hace su propia cuenta: llama a la misma función de la base con la que
+     cotizar_tramo cotiza de verdad. (1) lib/reparto-tarifas.ts › simularViaje llama a calcularConLaBase, que hace `select cotizacion_calcular(` sobre la tarifa
+     que se edita (jsonb_populate_record de delivery_rates) y no multiplica ni suma montos (solo el supuesto de minutos del simulador); simularViaje vuelve a
+     validar los valores con valorMalo, la misma regla de nuevaTarifa. (2) cotizar_tramo usa cotizacion_calcular (la cuenta, una sola). (3) Ningún otro archivo
+     de apps/ nombra cotizacion_calcular ni calcula con montos de la tarifa; la acción tarifaSimular solo llama a simularViaje. (4) La pantalla (Tarifas.tsx) no
+     opera con dinero: el total, las líneas, el cargo, el servicio y el margen son los de la respuesta (sim.nueva…), sin sumas, productos ni reduce de montos.
+     Al revés: alrevesTarifasAdmin. */
+  simuladorEsLaCotizacion() {
+    const G = "simuladorEsLaCotizacion", L = "apps/web/lib/reparto-tarifas.ts", A = "apps/web/app/admin/acciones-tarifas.ts", P = "apps/web/app/admin/Tarifas.tsx";
+    if (![L, A, P].every((f) => existsSync(f))) { falla(G, [L, A, P].find((f) => !existsSync(f)), 0, "no existe"); return; }
+    const t = sinComent(L), calc = cuerpoFn(t, "calcularConLaBase"), sim = cuerpoFn(t, "simularViaje");
+    if (!calc || !/select cotizacion_calcular\(jsonb_populate_record\(null::delivery_rates, \$1::jsonb\), \$2::numeric, \$3::integer, \$4::boolean, \$5::integer, \$6::boolean, \$7::integer\) as q/.test(calc)) falla(G, L, 0, "calcularConLaBase: el simulador llama a cotizacion_calcular (la cuenta de la base) con la tarifa que se edita");
+    if (calc && /_cents\s*[*+/-]|[*+/-]\s*\w+\.\w*_cents|\.reduce\(/.test(calc.replace(/Math\.round\(a\.millas \* SIM_MIN_POR_MILLA \+ SIM_MIN_BASE\)/, ""))) falla(G, L, 0, "calcularConLaBase: hace cuentas con montos (la cuenta es solo de cotizacion_calcular)");
+    if (!sim || !/await calcularConLaBase\(valores, /.test(sim) || !/const malo = valorMalo\(valores\);\n\s+if \(malo\) return malo;/.test(sim)) falla(G, L, 0, "simularViaje: valida con valorMalo (como nuevaTarifa) y calcula con calcularConLaBase");
+    if (!/const malo = valorMalo\(v\);\n\s+if \(malo\) return malo;/.test(cuerpoFn(t, "nuevaTarifa") || t.slice(t.indexOf("export async function nuevaTarifa("), t.indexOf("const TOPE_DIAS")))) falla(G, L, 0, "nuevaTarifa valida con valorMalo, la misma regla del simulador");
+    if (!/q := cotizacion_calcular\(r, /.test(ultimaFn("cotizar_tramo"))) falla(G, "packages/db/migrations", 0, "cotizar_tramo: la cotización de verdad usa cotizacion_calcular (la misma del simulador)");
+    for (const f of archivos.filter((x) => /^apps\/.+\.tsx?$/.test(x) && x !== L)) {
+      const s = sinComent(f);
+      if (/\bcotizacion_calcular\b/.test(s)) falla(G, f, 0, "nombra cotizacion_calcular: solo lib/reparto-tarifas.ts la llama (el simulador y la cotización comparten una cuenta)");
+    }
+    const a = sinComent(A), ts = cuerpoFn(a, "tarifaSimular") || a.slice(a.indexOf("export async function tarifaSimular("));
+    if (!/await simularViaje\(s, /.test(ts) || /cotizacion_calcular|\bdb\(\)|\btx\(/.test(ts)) falla(G, A, 0, "tarifaSimular solo llama a simularViaje (sin cuenta ni consulta propia)");
+    const p = sinComent(P);
+    if (!/await tarifaSimular\(vista\.ciudad\.id, R, /.test(p)) falla(G, P, 0, "la pantalla de Tarifas le pregunta al servidor (tarifaSimular) lo que dice el simulador");
+    // Los montos del simulador (totalCents, cargoCents, servicioCents, margenCents y el cents de cada línea) solo se ENSEÑAN: dinero(x), dinero(Math.abs(margen)) y el
+    // signo del margen. Se quitan esas formas y NO puede quedar ninguna otra mención de esos campos, con el nombre de variable que sea (un alias, un destructurado,
+    // una cuenta en otra función): cualquier otra cosa es dinero que la pantalla calcula por su cuenta. Y ni reduce ni Math.* sobre montos.
+    const resto = p.replace(/dinero\(\s*(?:Math\.abs\(\s*)?(?:n|sim\.actual|sim\.nueva|l)\??\.(?:totalCents|cargoCents|servicioCents|margenCents|cents)\s*\)?\s*\)/g, "dinero(·)").replace(/\bn\.margenCents < 0/g, "·");
+    for (const m of resto.matchAll(/\b(?:totalCents|cargoCents|servicioCents|margenCents)\b|\.cents\b|\.reduce\(/g))
+      falla(G, P, resto.slice(0, m.index).split("\n").length, `«${m[0]}»: la pantalla usa un monto del simulador fuera de dinero(…) (enseña lo que dijo la base, no lo recalcula ni lo guarda en otra variable)`);
+    if (/\b(per_mile_cents|base_cents|floor_cents|peak_cents)\b\s*[*]|[*]\s*\w+\.(?:per_mile_cents|base_cents)/.test(p)) falla(G, P, 0, "la pantalla multiplica montos de la tarifa (la cuenta es de la base)");
+  },
+
+  /* 4 dic (9w-9) · adminDineroConMotivo: todo cambio de dinero del Super Admin pide su motivo y queda auditado, en las dos capas. (1) Las funciones de lib que
+     cambian dinero (nuevaTarifa, anularTarifa, malTiempo, devolverTramo, asientoDelEquipo, pausarPagos) piden permiso, un motivo de 3 letras como mínimo y lo
+     pasan a auditar (reason: m). (2) Solo las llaman las acciones del admin (app/admin/acciones-*.ts), y cada acción que las llama recibe el motivo como
+     parámetro (`motivo`, o `nota` en el asiento), comprueba la sesión (staff()) y se lo pasa a la función; ninguna lo fija en el código ni lo manda vacío.
+     (3) Ninguna pantalla (.tsx del admin) las llama directo: van por la acción. Al revés: alrevesTarifasAdmin. */
+  adminDineroConMotivo() {
+    const G = "adminDineroConMotivo";
+    const DINERO = [["nuevaTarifa", "apps/web/lib/reparto-tarifas.ts", "motivo"], ["anularTarifa", "apps/web/lib/reparto-tarifas.ts", "motivo"], ["malTiempo", "apps/web/lib/reparto-tarifas.ts", "motivo"],
+      ["devolverTramo", "apps/web/lib/repartidor-dinero.ts", "motivo"], ["asientoDelEquipo", "apps/web/lib/repartidor-dinero.ts", "nota"], ["pausarPagos", "apps/web/lib/repartidor-dinero.ts", "motivo"]];
+    for (const [fn, f, p] of DINERO) {
+      if (!existsSync(f)) { falla(G, f, 0, "no existe"); continue; }
+      const t = sinComent(f), i = t.indexOf(`export async function ${fn}(`), j = t.indexOf("\nexport ", i + 10), c = i < 0 ? "" : t.slice(i, j < 0 ? undefined : j);
+      if (!c) { falla(G, f, 0, `falta ${fn}`); continue; }
+      if (!/s\.puede\("(?:plan|tx)", "aprobar"\)/.test(c)) falla(G, f, 0, `${fn}: pide permiso de aprobar`);
+      if (!new RegExp(`(?:motivo|x\\.nota) \\?\\? ""\\)\\.replace\\(\\/\\\\s\\+\\/g, " "\\)\\.trim\\(\\)`).test(c) || !/\b(?:m|n)\.length < 3/.test(c)) falla(G, f, 0, `${fn}: pide el ${p} (3 letras como mínimo) antes de nada`);
+      if (!/await auditar\(c, \{[\s\S]*?reason: m/.test(c)) falla(G, f, 0, `${fn}: la auditoría lleva el ${p} (reason: m)`);
+    }
+    const nombres = DINERO.map(([n]) => n), RE = new RegExp(`\\b(${nombres.join("|")})\\(`, "g");
+    for (const f of archivos.filter((x) => /^apps\/web\/(app|lib)\/.+\.tsx?$/.test(x) && !/^apps\/web\/lib\/(reparto-tarifas|repartidor-dinero)\.ts$/.test(x))) {
+      const t = sinComent(f);
+      if (!RE.test(t)) continue;
+      RE.lastIndex = 0;
+      if (!/^apps\/web\/app\/admin\/acciones-[a-z-]+\.ts$/.test(f)) { for (const m of t.matchAll(RE)) falla(G, f, t.slice(0, m.index).split("\n").length, `llama a ${m[1]} fuera de una acción del admin (app/admin/acciones-*.ts): el dinero se cambia con su motivo, por la acción`); continue; }
+      for (const fn of t.split(/\n(?=export async function )/).filter((x) => x.startsWith("export async function "))) {
+        const usa = nombres.find((n) => new RegExp(`\\b${n}\\(`).test(fn));
+        if (!usa) continue;
+        const nom = /^export async function (\w+)/.exec(fn)[1], par = DINERO.find(([n]) => n === usa)[2];
+        const firma = /\(([^)]*)\)/.exec(fn)?.[1] ?? "";
+        if (!new RegExp(`\\b${par}\\b`).test(firma)) falla(G, f, 0, `${nom} llama a ${usa} sin recibir el ${par} (todo cambio de dinero lleva su motivo)`);
+        if (!/const s = await staff\(\);/.test(fn) || !/if \(!s\b/.test(fn)) falla(G, f, 0, `${nom}: comprueba la sesión (staff())`);
+        const llamada = new RegExp(`\\b${usa}\\(([\\s\\S]*?)\\);?\\n`).exec(fn)?.[1] ?? "";
+        if (!new RegExp(`String\\(${par} \\?\\? ""\\)`).test(llamada) || /,\s*(?:""|''|``)\s*(?:[,)]|$)/.test(llamada)) falla(G, f, 0, `${nom}: le pasa a ${usa} el ${par} que recibió (String(${par} ?? "")), no uno fijo ni vacío`);
+      }
+    }
+  },
+
+  /* 4 dic (9w-9) · trianguloReparto: cada opción de Super Admin › Tarifas y cada interruptor del reparto se refleja en lo que ven repartidores y clientes, y
+     tiene su efecto probado (plan §6.6). (1) Cada campo que la pantalla de Tarifas edita (las columnas de TARJETAS) existe en CAMPOS del servidor y tiene una
+     línea en EFECTOS de pruebas/e2e/tar9w9.cjs; cada columna de CAMPOS que la pantalla no edita está en PRESERVADOS (una tarifa nueva la copia igual).
+     (2) Cada interruptor «reparto.*» o «repartidor.*» que crea una migración (feature_flags) nace apagado y acotable por ciudad, está en INTERRUPTORES de la
+     misma prueba, y otra suite (e2e o al revés) prueba su efecto (nombra la clave). (3) La pantalla de Tarifas está en la pestaña de Repartidores y la ve
+     solo quien tiene «Planes › ver». Al revés: alrevesTarifasAdmin. */
+  trianguloReparto() {
+    const G = "trianguloReparto", L = "apps/web/lib/reparto-tarifas.ts", P = "apps/web/app/admin/Tarifas.tsx", T = "pruebas/e2e/tar9w9.cjs";
+    if (![L, P, T].every((f) => existsSync(f))) { falla(G, [L, P, T].find((f) => !existsSync(f)), 0, "no existe"); return; }
+    const lib = sinComent(L), pan = sinComent(P), prueba = readFileSync(T, "utf8");
+    const campos = [...(/const CAMPOS: \[[^\n]*\n([\s\S]*?)\n\];/.exec(lib)?.[1] ?? "").matchAll(/\["(\w+)", "(?:int|dec|bool)"/g)].map((m) => m[1]);
+    const lista = (n) => [...(new RegExp(`const ${n} = \\[([\\s\\S]*?)\\];`).exec(prueba)?.[1] ?? "").matchAll(/'([\w.]+)'/g)].map((m) => m[1]);
+    const EFECTOS = lista("EFECTOS"), PRES = lista("PRESERVADOS"), INT = lista("INTERRUPTORES");
+    if (campos.length < 20) falla(G, L, 0, "no pude leer CAMPOS de la tarifa");
+    const enPantalla = new Set([...pan.matchAll(/\{ k: "(\w+)", es: /g)].map((m) => m[1]));
+    const sw = new Set([...pan.matchAll(/sw: "(\w+)"/g)].map((m) => m[1]));
+    for (const k of enPantalla) if (k !== "zone_cents" && !campos.includes(k)) falla(G, P, 0, `la pantalla edita «${k}» y el servidor no lo conoce (CAMPOS)`);
+    for (const k of sw) if (k !== "mal_tiempo" && !campos.includes(k)) falla(G, P, 0, `la pantalla tiene el interruptor «${k}» y el servidor no lo conoce (CAMPOS)`);
+    const efecto = (k) => (k === "zone_cents" ? "zone_extra" : k);
+    for (const k of [...enPantalla, ...sw]) if (k !== "mal_tiempo" && !EFECTOS.includes(efecto(k))) falla(G, T, 0, `el campo «${k}» de la pantalla de Tarifas no tiene su efecto probado (EFECTOS)`);
+    for (const k of campos) if (!enPantalla.has(k) && !sw.has(k) && !PRES.includes(k)) falla(G, T, 0, `la columna «${k}» de la tarifa ni se edita en la pantalla ni está en PRESERVADOS (una tarifa nueva la copia igual)`);
+    // (1b) Estar en EFECTOS no basta: cada campo tiene una ASERCIÓN real en la prueba (una línea `ok(<condición>, '<campo>: …')` cuya condición compara algo:
+    // ===, !==, <, >, .test(, .ok o .length). Un `ok(true, 'campo: …')` o borrar la línea deja el campo sin efecto probado y cae.
+    const lineasOk = prueba.split("\n").filter((l) => /^\s*ok\(/.test(l));
+    for (const k of EFECTOS) {
+      const b0 = (x) => x;
+      const conAserc = lineasOk.some((l) => { const m = new RegExp(`,\\s*['\`]([^'\`:]*\\b${b0(k)}\\b[^'\`:]*):`).exec(l); return !!m && /(===|!==|\s[<>]=?\s|\.test\(|\.ok\b|\.length)/.test(l.slice(0, m.index)); });
+      if (!conAserc) falla(G, T, 0, `el efecto de «${k}» no tiene una aserción real en la prueba (una línea ok(<comparación>, '${k}: …')): estar en EFECTOS no basta`);
+    }
+    for (const k of EFECTOS) if (!campos.includes(k) && k !== "zone_extra") falla(G, T, 0, `EFECTOS nombra «${k}», que no es una columna de la tarifa`);
+    const migs = readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).sort().map((x) => [x, readFileSync(`packages/db/migrations/${x}`, "utf8").replace(/--.*$/gm, "")]);
+    const flags = new Map();
+    for (const [x, t] of migs) for (const f of t.matchAll(/\('((?:reparto|repartidor)\.[a-z_]+)', (true|false)/g)) {
+      const cab = [...t.slice(0, f.index).matchAll(/insert into feature_flags \(([^)]*)\)/gi)].pop();
+      if (cab) flags.set(f[1], [x, f[2], cab[1]]);
+    }
+    for (const [k, [x, ini, cols]] of flags) {
+      if (ini !== "false") falla(G, `packages/db/migrations/${x}`, 0, `${k} nace prendido (los interruptores del reparto nacen apagados, también en producción)`);
+      if (!/\bscopable\b/.test(cols)) falla(G, `packages/db/migrations/${x}`, 0, `${k} no se acota por ciudad (scopable): el Super Admin lo controla por ciudad`);
+      if (!INT.includes(k)) falla(G, T, 0, `el interruptor ${k} no está en INTERRUPTORES de la prueba de Tarifas`);
+      const prueban = archivos.filter((f) => /^pruebas\/(e2e|alreves)\/[^/]+\.cjs$/.test(f) && f !== T && readFileSync(f, "utf8").split("\n").some((l) => l.includes(k) && /\bok\(|\bassert|expect\(|flag_en_ciudad|feature_flags|raise exception/.test(l)));
+      if (!prueban.length) falla(G, "pruebas", 0, `ninguna suite prueba el efecto del interruptor ${k} (nombra la clave en una prueba de punta a punta o al revés)`);
+    }
+    for (const k of INT) if (!flags.has(k)) falla(G, T, 0, `INTERRUPTORES nombra ${k}, que ninguna migración crea`);
+    const rep = sinComent("apps/web/app/admin/Repartidores.tsx"), pg = sinComent("apps/web/app/admin/repartidores/page.tsx");
+    if (!/router\.push\(`\$\{path\}\/tarifas`\)/.test(rep) || !/tarifas=\{s\.puede\("plan", "ver"\)\}/.test(pg)) falla(G, "apps/web/app/admin/Repartidores.tsx", 0, "la pestaña «Tarifas» de Repartidores (solo con «Planes › ver»)");
+    if (!/requerir\("plan", "ver"\)/.test(sinComent("apps/web/app/admin/repartidores/tarifas/page.tsx"))) falla(G, "apps/web/app/admin/repartidores/tarifas/page.tsx", 0, "la página de Tarifas exige «Planes › ver» (requerir)");
+  },
+
+
+  /* 4 dic (9w-9, revisión de Opus) · pruebaSinDesempate: una prueba que elige «la primera cuenta» con `order by created_at limit 1` a secas es inestable: la semilla
+     crea muchas filas en la misma transacción con el mismo created_at, y cuál sale primero cambia con el plan o el orden físico (tar9w9 dio 67/68 una vez). Toda
+     elección «la primera» en pruebas/ desempata por id (`order by created_at, id`). Al revés: alrevesTarifasAdmin. */
+  pruebaSinDesempate() {
+    const G = "pruebaSinDesempate";
+    for (const f of archivos.filter((x) => /^pruebas\/.+\.(?:cjs|mjs|js)$/.test(x) && x !== "pruebas/alreves/alrevesTarifasAdmin.cjs")) {
+      const t = readFileSync(f, "utf8");
+      for (const m of t.matchAll(/order by (?:\w+\.)?created_at(?: asc)? limit 1\b/gi))
+        falla(G, f, t.slice(0, m.index).split("\n").length, `«${m[0]}»: sin desempate (empata en la semilla): «order by created_at, id limit n»`);
+    }
+  },
+
+  /* 4 dic (9w-9, revisión de Opus B1) · sinRetornoTrasEscribir: dentro de un `tx(async (c) => …)` ningún `return no(…)` va DESPUÉS de escribir. tx() solo deshace
+     con una excepción: un `return` lleva a commit, y lo escrito antes queda confirmado aunque la persona vea un error (nuevaTarifa guardaba una tarifa sin zonas,
+     sin horas pico y sin auditoría cuando el extra de la zona no cabía). La clase: toda comprobación se hace ANTES del primer insert/update/delete (o auditar(c, …)),
+     o se lanza un error (throw) para que se deshaga. Recorre todo apps/web/lib y apps/web/app. Lo que ya tiene su motivo va en ACEPTADOS (archivo|función → por qué).
+     Al revés: alrevesTarifasAdmin. */
+  sinRetornoTrasEscribir() {
+    const G = "sinRetornoTrasEscribir";
+    // Pendientes de auditar (4 dic, 9w-9): cada uno escribe y luego sale con «return no(…)»; muchos serán un update que no tocó nada (inocuo) y otros
+    // confirman media operación. Están en LAUNCH («→ 9w-9» · 9w-9b). La lista solo baja: uno nuevo cae, y uno que ya no está sin quitarlo de aquí, también.
+    const ACEPTADOS = new Map(["apps/web/app/admin/acciones-colas.ts|decidirSop", "apps/web/app/admin/acciones-colas.ts|reponerSop", "apps/web/lib/ayuda.ts|pedirAyuda", "apps/web/lib/ayuda.ts|pedirRevisionAyuda", "apps/web/lib/comunidad-hilo.ts|votarEncuesta", "apps/web/lib/jobs.ts|aplicar", "apps/web/lib/mensajes.ts|enviarCliente", "apps/web/lib/pases/pases.ts|disponible", "apps/web/lib/platos-guardados.ts|guardarPlato", "apps/web/lib/puerta-equipo.ts|aceptarPortero", "apps/web/lib/repartidor-ofertas.ts|aceptarOferta", "apps/web/lib/repartidor.ts|aceptarInvitacion", "apps/web/lib/repartidor.ts|pasoRepartidor", "apps/web/lib/resenas.ts|guardarResena", "apps/web/lib/resenas.ts|quitarResena", "apps/web/lib/reservas.ts|rsvCliente", "apps/web/lib/reservas.ts|rsvEnviar", "apps/web/lib/reservas.ts|rsvRetener", "apps/web/lib/soporte-equipo.ts|estadoMacro", "apps/web/lib/soporte-equipo.ts|ocultarMensaje", "apps/web/lib/suscripcion.ts|extenderPrueba", "apps/web/lib/suscripcion.ts|quitarCortesia", "apps/web/lib/vecinos.ts|bienvenida"].map((k) => [k, "pendiente de auditar (LAUNCH, 9w-9b)"]));
+    const vistos = new Set();
+    const saltaTexto = (s, i) => { // devuelve el índice después del texto que empieza en i (comilla, apóstrofo o plantilla con ${…})
+      const q = s[i];
+      for (let j = i + 1; j < s.length; j++) {
+        if (s[j] === "\\") { j++; continue; }
+        if (q === "`" && s[j] === "$" && s[j + 1] === "{") { let d = 1; j += 2; for (; j < s.length && d; j++) { if (s[j] === "{") d++; else if (s[j] === "}") d--; else if (s[j] === "`" || s[j] === '"' || s[j] === "'") { j = saltaTexto(s, j) - 1; } } j--; continue; }
+        if (s[j] === q) return j + 1;
+      }
+      return s.length;
+    };
+    const cuerpo = (s, i) => { // desde la «{» en i hasta su «}»
+      let d = 0;
+      for (let j = i; j < s.length; j++) {
+        const c = s[j];
+        if (c === '"' || c === "'" || c === "`") { j = saltaTexto(s, j) - 1; continue; }
+        if (c === "{") d++; else if (c === "}" && --d === 0) return s.slice(i, j + 1);
+      }
+      return s.slice(i);
+    };
+    const ESCRIBE = /\.query(?:<[^(]*?>)?\(\s*[`"']\s*(?:insert|update|delete)\b|\bauditar\(c\b/i;
+    let bloques = 0;
+    for (const f of archivos.filter((x) => /^apps\/web\/(lib|app)\/.+\.tsx?$/.test(x))) {
+      const s = sinComent(f);
+      if (!/\btx\(async \(/.test(s)) continue;
+      for (const m of s.matchAll(/\btx\(async \((\w+)[^)]*\)\s*=>\s*\{/g)) {
+        bloques++;
+        const ini = m.index + m[0].length - 1, b = cuerpo(s, ini), c = m[1];
+        const esc = new RegExp(ESCRIBE.source.replace("auditar\\(c\\b", `auditar\\(${c}\\b`).replace("\\.query", `\\b${c}\\.query`), "i").exec(b);
+        if (!esc) continue;
+        const despues = b.slice(esc.index + esc[0].length);
+        const r = /\breturn no\(/.exec(despues);
+        if (!r) continue;
+        const lin = s.slice(0, ini + esc.index + esc[0].length + r.index).split("\n").length;
+        const fn = [...s.slice(0, ini).matchAll(/export async function (\w+)/g)].pop()?.[1] ?? "?";
+        if (ACEPTADOS.has(`${f}|${fn}`)) { vistos.add(`${f}|${fn}`); continue; }
+        falla(G, f, lin, `${fn}: un «return no(…)» DESPUÉS de escribir dentro de tx(): el return confirma lo escrito (tx solo deshace con una excepción). Comprueba antes del primer insert/update, o lanza un error`);
+      }
+    }
+    for (const k of ACEPTADOS.keys()) if (!vistos.has(k)) falla(G, k.split("|")[0], 0, `${k.split("|")[1]} ya no escribe y luego devuelve no(…): quítala de ACEPTADOS (la lista solo baja)`);
+    if (bloques < 20) falla(G, "apps/web", 0, `el recorrido solo encontró ${bloques} bloques tx(async …): el extractor está roto (un extractor que no ve nada no puede dar verde)`);
+  },
 
   /* 3 dic · Decisión del fundador (punto 2 de «terminar más rápido»): la sesión en la nube arranca lista. Hoy salieron rojas falsas por el
      equipo y no por el código (la base local apagada tras un reinicio: bateriaCompaFija con ECONNREFUSED 5432; el disco lleno). El arranque
