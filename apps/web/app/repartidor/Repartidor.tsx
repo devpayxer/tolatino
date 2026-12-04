@@ -8,9 +8,11 @@ import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } fro
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition, type ComponentType } from "react";
 import type { EntregaRep, MiRep, PasoRep } from "@/lib/repartidor";
-import type { OfertaRep } from "@/lib/repartidor-ofertas";
-import { choferAbordoAccion, choferPasoAccion, repAceptar, repEnLinea, repEscribir, repOfertaAceptar, repOfertaRechazar, repPaso, repProblema, repRutaReanudar, repSalir } from "./acciones";
-import { subirFotoEntrega } from "@/lib/subir-foto";
+import type { OfertaRep, OfertaTramo } from "@/lib/repartidor-ofertas";
+import type { Turno, Viaje } from "./turno";
+import { bloquesOferta, bloquesTurno, bloquesViaje, MOTIVOS_RECHAZO, ofertaDePedido, ofertaDeViaje, type OfertaVista } from "./turno-bloques";
+import { choferAbordoAccion, choferPasoAccion, repAceptar, repConectar, repEscribir, repFuente, repOfertaAceptar, repOfertaRechazar, repPaso, repProblema, repPunto, repRutaReanudar, repSalir, repTramoAceptar, repTramoCodigo, repTramoPaso, repTramoPrueba, repTramoRechazar, repTramoSoltar } from "./acciones";
+import { subirFotoEntrega, subirFotoViaje } from "@/lib/subir-foto";
 import { guardarTurno, leerCola, guardarCola, type Cola } from "./sin-conexion/local";
 import { alCambiarRed, sinRed } from "@/lib/nativo/senal";
 import { useAvisos, usePermiso } from "@/app/_cascara/HojaPermiso";
@@ -36,9 +38,11 @@ const AT = (es: unknown): Record<string, string> => { const E2 = (a: string, b: 
 // 9n · Lo que el repartidor le puede escribir al cliente (las mismas frases del servidor, lib/repartidor-ofertas.ts FRASES).
 const FRASE = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["afuera", E2("Llegué, estoy afuera.", "I'm here, I'm outside.")], ["puerta", E2("Estoy en la puerta, ¿me abres?", "I'm at the door, can you open?")], ["direccion", E2("No encuentro la dirección.", "I can't find the address.")], ["cinco", E2("Llego en unos 5 minutos.", "About 5 minutes out.")], ["texto", E2("Otro mensaje", "Another message")]]; };
 type RutaAbierta = { numero: string; negocio: string; desde: string; ultima: string | null };
-export function Repartidor({ es, t, p, nombre, tel, equipos, entregas, ganancias, salidas, s, rutas = [], ofertas = [], sancion = null }: {
+export function Repartidor({ es, t, p, nombre, tel, equipos, entregas, ganancias, salidas, s, rutas = [], ofertas = [], sancion = null, turno, viaje = null, ofertasViaje = [], pagoNeg = {} }: {
   es: boolean; t: Tab; p: string | null; nombre: string; tel: string; equipos: MiRep[]; entregas: EntregaRep[]; ganancias: Gan[]; salidas: SalidaC[]; s: string | null; rutas?: RutaAbierta[];
   ofertas?: OfertaRep[]; sancion?: "suspension" | "baneo" | null;
+  // 9w-7 · El turno (fuentes y conexión), el viaje en curso, las ofertas de viajes y lo acordado con cada negocio (todo del servidor).
+  turno: Turno; viaje?: Viaje | null; ofertasViaje?: OfertaTramo[]; pagoNeg?: Record<string, number>;
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), [pend, start] = useTransition();
@@ -54,16 +58,23 @@ export function Repartidor({ es, t, p, nombre, tel, equipos, entregas, ganancias
   const fotoRef = useRef<HTMLInputElement>(null);
   // 9n · La cuenta regresiva de las ofertas: los segundos los da el servidor; aquí solo se descuentan desde que llegaron.
   const [t0, setT0] = useState(0), [tick, setTick] = useState(0);
-  useEffect(() => { setT0(Date.now()); setTick(Date.now()); }, [ofertas]);
+  useEffect(() => { setT0(Date.now()); setTick(Date.now()); }, [ofertas, ofertasViaje]);
+  const hayOfertas = ofertas.length + ofertasViaje.length;
   useEffect(() => {
-    if (!ofertas.length) return;
+    if (!hayOfertas) return;
     const i = setInterval(() => setTick(Date.now()), 1000);
     return () => clearInterval(i);
-  }, [ofertas.length]);
-  const quedan = (o: OfertaRep) => Math.max(0, o.seg - (t0 ? Math.floor((tick - t0) / 1000) : 0));
-  const vencida = ofertas.some((o) => quedan(o) === 0);
+  }, [hayOfertas]);
+  const quedan = (o: { seg: number }) => Math.max(0, o.seg - (t0 ? Math.floor((tick - t0) / 1000) : 0));
+  const vencida = [...ofertas, ...ofertasViaje].some((o) => quedan(o) === 0);
   useEffect(() => { if (vencida) router.refresh(); }, [vencida]); // eslint-disable-line react-hooks/exhaustive-deps
   const ir = (q: string) => router.push("/repartidor" + q);
+  // 9w-7 · El turno y el viaje: lo que la persona escribe o marca (el servidor decide todo lo demás).
+  const [rechazando, setRechazando] = useState<string | null>(null), [motivoR, setMotivoR] = useState("");
+  const [unir, setUnir] = useState(false);
+  const [check, setCheck] = useState(false), [fotoV, setFotoV] = useState<string | null>(null), [codV, setCodV] = useState(""), [subV, setSubV] = useState(false);
+  const [soltando, setSoltando] = useState(false), [motivoS, setMotivoS] = useState("");
+  useEffect(() => { setCheck(false); setFotoV(null); setCodV(""); setSoltando(false); setMotivoS(""); }, [viaje?.id, viaje?.estado]);
   // 8e · La ubicación durante la entrega. Empieza SOLO con el token que da el servidor en el paso que inicia la entrega («Voy por el pedido» o
   // «Recogí»), o al reanudarla si la app se cerró; para al marcar «Entregado» o cuando el servidor ya no tiene la entrega activa. La hoja previa
   // del permiso sale antes de que el sistema pregunte. Mientras hay entrega activa, la pantalla se queda encendida.
@@ -95,13 +106,38 @@ export function Repartidor({ es, t, p, nombre, tel, equipos, entregas, ganancias
     const c = await leerCola();
     if (!c.length || sinRed()) { setCola(c); return; }
     const resto: Cola = [];
-    for (const x of c) { try { const r = await repPaso(x.numero, x.paso, x.efectivo); if (r.ok && r.ruta) iniciar(r.ruta); } catch { resto.push(x); } }
+    for (const x of c) {
+      try {
+        // 9w-7 · Un paso de un viaje (llegué): va con la hora del teléfono de cuando se tocó; si el viaje ya no es suyo, la base lo dice y se descarta.
+        if (x.paso === "tramo" && x.a) { await repTramoPaso(x.numero, x.a as "at_pickup" | "at_dropoff", { hora: new Date(x.at).toISOString() }); continue; }
+        const r = await repPaso(x.numero, x.paso as PasoRep, x.efectivo); if (r.ok && r.ruta) iniciar(r.ruta);
+      } catch { resto.push(x); }
+    }
     await guardarCola(resto); setCola(resto);
     if (resto.length < c.length) router.refresh();
   }, [router, iniciar]);
   // 8a · En la app: lo pendiente y las entregas del turno quedan en el teléfono para abrir sin señal (/repartidor/sin-conexion).
   useEffect(() => { void guardarTurno(entregas, es); }, [entregas, es]);
   useEffect(() => { void enviarCola(); const on = () => void enviarCola(); const quitar = alCambiarRed((r) => { if (r) on(); }); const i = setInterval(on, 15000); return () => { quitar(); clearInterval(i); }; }, [enviarCola]);
+  // 9w-7 · «¿Sigues ahí?»: mientras está conectado, el teléfono manda su ÚLTIMO punto cada 30 s (la base guarda solo ese, sin historial) y la pantalla
+  // pregunta por ofertas nuevas cada 8 s (además del aviso). Sin conexión no manda nada; sin permiso de ubicación, lo dice.
+  useEffect(() => {
+    if (!turno.enLinea || !turno.perfil) return;
+    let vivo = true;
+    const mandar = () => {
+      if (sinRed() || typeof navigator === "undefined" || !navigator.geolocation) return;
+      navigator.geolocation.getCurrentPosition((x) => { if (vivo) { setSinUbic(null); void repPunto(x.coords.latitude, x.coords.longitude).catch(() => undefined); } }, () => { if (vivo) setSinUbic("negado"); }, { maximumAge: 20000, timeout: 10000 });
+    };
+    mandar();
+    const i = setInterval(mandar, 30000);
+    return () => { vivo = false; clearInterval(i); };
+  }, [turno.enLinea, turno.perfil]);
+  const buscando = turno.enLinea && !viaje && !p && t === "inicio";
+  useEffect(() => {
+    if (!buscando) return;
+    const i = setInterval(() => { if (document.visibilityState === "visible" && !sinRed()) router.refresh(); }, 8000);
+    return () => clearInterval(i);
+  }, [buscando]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const run = (f: () => Promise<{ ok: boolean; msg?: { es: string; en: string } }>, ok: string, luego?: () => void) => start(async () => {
     setErr("");
@@ -130,7 +166,71 @@ export function Repartidor({ es, t, p, nombre, tel, equipos, entregas, ganancias
   };
 
   const B: Bloque[] = [];
-  const eq = equipos[0] ?? null;
+  // 9w-7 · Quien reparte solo como independiente de To'Latino no tiene equipo de negocio, pero sí turno: «eq» es su fuente (para la barra de abajo y el inicio).
+  // Con «Unirme a un negocio con un código» abierto no hay «eq»: sale el formulario del código.
+  const hayFuentes = turno.fuentes.length > 0;
+  const eq: MiRep | null = unir ? null : equipos[0] ?? (hayFuentes ? { id: "", negocio: { id: "", nombre: "To'Latino", tel: null }, vehiculo: null, enLinea: turno.enLinea } : null);
+  // 9w-7 · Conectarse (la hoja previa del permiso de ubicación, una vez; sin ubicación igual se conecta, y lo dice) y las fuentes.
+  const conectar = () => void conPermiso("ubicacion", () => run(() => repConectar(true), E2("Conectado. Buscando pedidos.", "Online. Looking for orders."), () => { void avisos.ofrecer(); }),
+    () => { setSinUbic("no"); run(() => repConectar(true), E2("Conectado. Buscando pedidos.", "Online. Looking for orders.")); });
+  const desconectar = () => run(() => repConectar(false), E2("Desconectado.", "Offline."));
+  // 9w-7 · Un paso del viaje. «Llegué» se guarda sin señal y se envía solo (con la hora del teléfono); recoger, entregar y devolver necesitan señal: el
+  // servidor revisa la foto y el código en el momento. «Aceptar» una oferta tampoco se encola.
+  const sinSenalMsg = E2("Necesitas señal para este paso: el servidor revisa la foto o el código. Muévete a donde haya señal.", "You need signal for this step: the server checks the photo or code. Move to where there is signal.");
+  const pasoViaje = (a: "at_pickup" | "picked_up" | "at_dropoff" | "delivered" | "returned") => {
+    if (!viaje) return;
+    const v = viaje, cola = a === "at_pickup" || a === "at_dropoff", hora = new Date().toISOString();
+    const guardar = async () => { const c = [...(await leerCola()), { numero: v.id, paso: "tramo" as const, a, at: Date.now() }]; await guardarCola(c); setCola(c); setToast(E2("Sin señal: se guardó y se envía solo.", "No signal: saved, it sends on its own.")); };
+    if (sinRed()) { if (cola) void guardar(); else setErr(sinSenalMsg); return; }
+    start(async () => {
+      setErr("");
+      if (a === "delivered" && v.modo === "hand") {
+        const c = await repTramoCodigo(v.id, codV).catch(() => null);
+        if (!c) { setErr(sinSenalMsg); return; }
+        if (!c.ok) { setErr(es ? c.msg.es : c.msg.en); return; }
+      }
+      const r = await repTramoPaso(v.id, a, { bolsa: a === "picked_up" ? { revisados: 1, total: 1 } : null, hora }).catch(() => null);
+      if (!r) { if (cola) await guardar(); else setErr(sinSenalMsg); return; }
+      if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); router.refresh(); return; }
+      if (a === "delivered" || a === "returned") { vibrar("hecho"); router.push(`/repartidor?v=${v.id}`); }
+      setToast(a === "at_pickup" ? E2("Avisamos que llegaste.", "We told them you arrived.") : a === "picked_up" ? E2("Recogido. Ahora, a entregar.", "Picked up. Now, deliver it.") : a === "at_dropoff" ? E2("Avisamos que llegaste.", "We told them you arrived.") : E2("Entregado. Gracias.", "Delivered. Thanks."));
+      router.refresh();
+    });
+  };
+  const tomarFotoViaje = (f: File | null | undefined) => {
+    if (!f || !viaje) return;
+    const tipo = viaje.estado === "at_pickup" ? "recogida" : viaje.estado === "at_dropoff" ? "puerta" : "devuelto";
+    setSubV(true); setErr("");
+    const mal = () => { setSubV(false); setErr(E2("No se pudo subir la foto. Revisa tu señal.", "Could not upload the photo. Check your signal.")); };
+    void subirFotoViaje(viaje.id, f).then(async (r) => {
+      if (!r.ok || !r.id) { setSubV(false); setErr(r.mensaje ? (es ? r.mensaje.es : r.mensaje.en) : E2("No se pudo subir la foto. Revisa tu señal.", "Could not upload the photo. Check your signal.")); return; }
+      const g = await repTramoPrueba(viaje.id, tipo, r.id).catch(() => null);
+      setSubV(false);
+      if (!g) { mal(); return; }
+      if (!g.ok) { setErr(es ? g.msg.es : g.msg.en); return; }
+      setFotoV(r.id); setToast(E2("Foto lista.", "Photo ready."));
+    }, mal);
+  };
+  const soltarViaje = () => viaje && run(() => repTramoSoltar(viaje.id, motivoS, new Date().toISOString()), E2("Lo soltaste. Se lo ofrecemos a otra persona.", "You released it. We offer it to someone else."), () => { setSoltando(false); router.push("/repartidor"); });
+  // 9w-7 · Las ofertas (de viajes y de pedidos del negocio) pasan por UN solo pintor, bloquesOferta: pago, millas y zona SIEMPRE a la vista.
+  const vistas: OfertaVista[] = [...ofertasViaje.map((o) => ofertaDeViaje(o, E2)), ...ofertas.map((o) => ofertaDePedido(o, pagoNeg, E2))];
+  const aceptarOferta = (o: OfertaVista) => start(async () => {
+    setErr("");
+    if (sinRed()) { setErr(E2("Para aceptar un pedido necesitas conexión.", "You need a connection to accept an order.")); return; }
+    const r = await (o.clase === "viaje" ? repTramoAceptar(o.id) : repOfertaAceptar(o.id)).catch(() => null);
+    if (!r) { setErr(E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.")); return; }
+    if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); router.refresh(); return; }
+    if (o.clase === "pedido") { if (r.ruta) iniciar(r.ruta); setToast(E2("Es tuyo. El negocio ya sabe que vas por él.", "It is yours. The business knows you are on the way.")); router.push(`/repartidor?p=${ofertas.find((x) => x.id === o.id)?.numero ?? ""}`); }
+    else { setToast(E2("Es tuyo. Ve a recogerlo.", "It is yours. Go pick it up.")); router.push("/repartidor"); }
+    router.refresh();
+  });
+  const rechazarOferta = (o: OfertaVista) => start(async () => {
+    setErr("");
+    const r = await (o.clase === "viaje" ? repTramoRechazar(o.id, motivoR) : repOfertaRechazar(o.id, motivoR)).catch(() => null);
+    if (!r) { setErr(E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.")); return; }
+    if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); router.refresh(); return; }
+    setToast(E2("Rechazada.", "Declined.")); setRechazando(null); setMotivoR(""); router.refresh();
+  });
   // 9n · La foto de la entrega: se toma con la cámara del teléfono, se sube privada y queda lista para «Entregado».
   const tomarFoto = (numero: string, f: File | null | undefined) => {
     if (!f) return;
@@ -178,12 +278,17 @@ export function Repartidor({ es, t, p, nombre, tel, equipos, entregas, ganancias
       B.push({ type: "chips", k: E2("¿VA TARDE?", "RUNNING LATE?"), help: E2("A CADA PASAJERO LE LLEGA LA HORA NUEVA", "EVERY PASSENGER GETS THE NEW TIME"), items: [10, 15, 20, 30, 45, 60].map((m) => ({ l: `${m} min`, v: "filter", onClick: () => run(() => choferPasoAccion(x.run, "tarde", m), E2("Avisamos la hora nueva.", "We sent the new time.")) })) });
     }
     if (x.st === "departed") B.push({ type: "acts", items: [{ l: E2("Llegó", "Arrived"), v: "primary", icon: "check", off: pend, onClick: () => run(() => choferPasoAccion(x.run, "llego"), E2("Listo: viaje terminado.", "Done: trip finished."), () => ir("")) }] });
+  } else if (viaje && !det && t === "inicio") {
+    // 9w-7 · R-001 2a–2f: el viaje en curso, un paso a la vez.
+    B.push(...bloquesViaje({ E2, v: viaje, err, pend, enCola: cola.some((c) => c.numero === viaje.id), check, setCheck, fotoId: fotoV, subiendo: subV, tomarFoto: () => fotoRef.current?.click(),
+      codigo: codV, setCodigo: setCodV, soltando, motivo: motivoS, setMotivo: setMotivoS, pedirSoltar: () => setSoltando(true), cancelarSoltar: () => { setSoltando(false); setMotivoS(""); }, soltar: soltarViaje,
+      paso: pasoViaje, navegar: (dir) => abrirComoLlegar({ dir }), problema: () => router.push("/soporte/reportar"), terminar: () => run(() => repConectar(false), E2("Desconectado.", "Offline."), () => router.push("/repartidor")), seguir: () => router.push("/repartidor") }));
   } else if (!eq && !det) {
     // DLV-ONB: entrar al equipo con el código del negocio.
     B.push({ type: "head", eye: "TO'LATINO REPARTIDOR", t: E2(`Hola, ${nombre}`, `Hi, ${nombre}`), s: E2("Para repartir, entra al equipo del negocio con el código que te dio. Usa este mismo teléfono.", "To deliver, join the business team with the code they gave you. Use this same phone.") });
     B.push({ type: "field", k: E2("CÓDIGO DEL NEGOCIO · 6 LETRAS Y NÚMEROS", "BUSINESS CODE · 6 LETTERS AND NUMBERS"), val: cod, onChange: (v: string) => setCod(v.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6)) });
     B.push({ type: "chips", k: E2("¿CÓMO REPARTES?", "HOW DO YOU DELIVER?"), items: VEH(es).map(([k, a]) => ({ l: a, v: veh === k ? "selected" : "filter", onClick: () => setVeh(k) })) });
-    B.push({ type: "acts", items: [{ l: pend ? E2("Entrando…", "Joining…") : E2("Entrar al equipo", "Join the team"), v: "primary", icon: "check", off: pend || cod.length !== 6, onClick: () => run(() => repAceptar(cod, veh), E2("Listo: ya eres parte del equipo.", "Done: you are on the team.")) }] });
+    B.push({ type: "acts", items: [{ l: pend ? E2("Entrando…", "Joining…") : E2("Entrar al equipo", "Join the team"), v: "primary", icon: "check", off: pend || cod.length !== 6, onClick: () => run(() => repAceptar(cod, veh), E2("Listo: ya eres parte del equipo.", "Done: you are on the team."), () => setUnir(false)) }, ...(unir ? [{ l: E2("Volver", "Back"), v: "secondary", onClick: () => setUnir(false) }] : [])] });
     B.push({ type: "note", tone: "ink", icon: "shield", t: E2(`Entraste con ${tel.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "($1) $2-$3")}. El código solo sirve con el teléfono que te invitó el negocio.`, `Signed in as ${tel.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "($1) $2-$3")}. The code only works with the phone the business invited.`) });
     B.push({ type: "rows", items: filasCuenta });
   } else if (det) {
@@ -263,28 +368,17 @@ export function Repartidor({ es, t, p, nombre, tel, equipos, entregas, ganancias
     }
   } else if (t === "inicio") {
     const hoy = ganancias[0] && ganancias[0].dia === new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }) ? ganancias[0] : { entregas: 0, propinas: 0, efectivo: 0 };
-    B.push({ type: "head", eye: `${E2("REPARTES PARA", "DELIVERING FOR")} ${eq!.negocio.nombre.toUpperCase()}`, t: eq!.enLinea ? E2("Estás en línea", "You are online") : E2("Estás fuera de línea", "You are offline"),
-      s: eq!.enLinea ? E2("El negocio ve que puedes llevar pedidos.", "The business sees you can take orders.") : E2("Ponte en línea para que el negocio te asigne pedidos.", "Go online so the business can assign you orders.") });
-    if (sancion) B.push({ type: "note", tone: "danger", icon: "lock", t: sancion === "baneo" ? E2("Tu cuenta ya no puede repartir en To’Latino.", "Your account can no longer deliver on To’Latino.")
-      : E2("Tu cuenta de repartidor está suspendida: no puedes ponerte en línea ni recibir ofertas. Te mandamos el motivo y hasta cuándo.", "Your driver account is suspended: you cannot go online or get offers. We sent you the reason and until when.") });
-    // 9n · DLV-OFERTA: las ofertas del negocio con su cuenta regresiva. «Aceptar» empieza la entrega (el negocio y el cliente te ven desde aquí).
-    for (const o of ofertas) {
-      const q = quedan(o);
-      B.push({ type: "note", tone: q <= 10 ? "warn" : "info", icon: "clock", t: o.mercado ? E2(`${o.negocio.nombre} te ofrece un pedido del mercado · quedan ${q} s`, `${o.negocio.nombre} offers you a market order · ${q} s left`) : E2(`${o.negocio.nombre} te ofrece un pedido · quedan ${q} s`, `${o.negocio.nombre} offers you an order · ${q} s left`) });
-      B.push({ type: "kv", items: [{ k: E2("RECOGES EN", "PICK UP AT"), v: o.negocio.direccion ?? o.negocio.nombre }, { k: E2("LLEVAS A", "DELIVER TO"), v: `${o.calle ?? "—"}${o.mi != null ? ` · ${o.mi} mi` : ""}` },
-        { k: E2("PAGO", "PAYMENT"), v: o.efectivo != null ? E2(`Cobrar ${money(o.efectivo)} en efectivo`, `Collect ${money(o.efectivo)} cash`) : E2("Pagado", "Paid") }, { k: E2("PROPINA", "TIP"), v: o.propina ? money(o.propina) : "—" },
-        { k: E2("LLEVAS", "YOU CARRY"), v: `${o.items} ${o.items === 1 ? E2("artículo", "item") : E2("artículos", "items")}` }] });
-      B.push({ type: "acts", items: [{ l: E2("Aceptar", "Accept"), v: "primary", icon: "check", off: pend || q === 0, onClick: () => start(async () => {
-        setErr("");
-        const r = await repOfertaAceptar(o.id).catch(() => null);
-        if (!r) { setErr(E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.")); return; }
-        if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); router.refresh(); return; }
-        if (r.ruta) iniciar(r.ruta);
-        setToast(E2("Es tuyo. El negocio ya sabe que vas por él.", "It is yours. The business knows you are on the way.")); router.push(`/repartidor?p=${o.numero}`); router.refresh();
-      }) }, { l: E2("Rechazar", "Decline"), v: "secondary", off: pend, onClick: () => run(() => repOfertaRechazar(o.id, ""), E2("Rechazada.", "Declined.")) }] });
+    // 9w-7 · R-001 «Desconectado» y «Buscando pedidos»: de dónde recibe, conectarse, lo de hoy. Las ofertas abiertas van ARRIBA de todo (con su cuenta regresiva).
+    if (vistas.length) {
+      const o = vistas[0]!;
+      B.push(...bloquesOferta({ E2, o, quedan: quedan(o), pend, rechazando: rechazando === o.id, motivo: motivoR, motivos: MOTIVOS_RECHAZO(E2),
+        aceptar: () => aceptarOferta(o), pedirRechazo: () => { setRechazando(o.id); setMotivoR(""); }, rechazar: () => rechazarOferta(o), cancelarRechazo: () => setRechazando(null), elegirMotivo: setMotivoR }));
+      if (vistas.length > 1) B.push({ type: "note", tone: "ink", icon: "info", t: E2(`Tienes ${vistas.length - 1} oferta${vistas.length > 2 ? "s" : ""} más esperando. Primero decide esta.`, `You have ${vistas.length - 1} more offer${vistas.length > 2 ? "s" : ""} waiting. Decide this one first.`) });
     }
-    B.push({ type: "rows", items: [{ icon: "truck", t: E2("En línea", "Online"), s: eq!.enLinea ? E2("Toca para terminar tu turno", "Tap to end your shift") : E2("Toca para empezar tu turno", "Tap to start your shift"), tgOn: eq!.enLinea,
-      onTg: () => run(() => repEnLinea(eq!.id, !eq!.enLinea), eq!.enLinea ? E2("Fuera de línea.", "Offline.") : E2("En línea.", "Online."), eq!.enLinea ? undefined : () => { void avisos.ofrecer(); }) }] });
+    if (!vistas.length) {
+    B.push(...bloquesTurno({ E2, t: turno, nombre, pend, hoy, sinUbic, conectar, desconectar, unirme: () => setUnir(true),
+      fuente: (id, on) => run(() => repFuente(id, on), on ? E2("Listo: recibirás pedidos de ahí.", "Done: you will receive orders from there.") : E2("Listo: ya no recibirás pedidos de ahí.", "Done: you will no longer receive orders from there.")) }));
+    if (sancion && !turno.suspendido) B.push({ type: "note", tone: "danger", icon: "lock", t: sancion === "baneo" ? E2("Tu cuenta ya no puede repartir en To’Latino.", "Your account can no longer deliver on To’Latino.") : E2("Tu cuenta de repartidor está suspendida.", "Your driver account is suspended.") });
     B.push({ type: "kpis", cols: "repeat(3,minmax(0,1fr))", items: [
       { k: E2("ENTREGAS HOY", "DELIVERIES TODAY"), v: String(hoy.entregas), bg: "var(--tl-ink)", fg: "var(--tl-white)" },
       { k: E2("PROPINAS", "TIPS"), v: money(hoy.propinas) },
@@ -294,6 +388,7 @@ export function Repartidor({ es, t, p, nombre, tel, equipos, entregas, ganancias
     if (salidas.length) B.push({ type: "rows", k: `${E2("TUS SALIDAS", "YOUR DEPARTURES")} · ${salidas.length}`, items: salidas.map(filaS) });
     if (activas.length || !salidas.length) B.push(activas.length ? { type: "rows", k: E2(`AHORA · ${activas.length}`, `NOW · ${activas.length}`), items: activas.map(fila) }
       : { type: "empty", icon: "truck", t: E2("Sin entregas ahora", "No deliveries now"), s: E2("Cuando el negocio te asigne una, sale aquí y te llega un mensaje.", "When the business assigns one, it shows here and you get a message.") });
+    }
   } else if (t === "pedidos") {
     B.push({ type: "head", t: E2("Pedidos", "Orders"), s: E2("Tus entregas activas y las de hoy.", "Your active deliveries and today's.") });
     B.push(activas.length ? { type: "rows", k: E2("ACTIVOS", "ACTIVE"), items: activas.map(fila) } : { type: "empty", icon: "truck", t: E2("Sin entregas activas", "No active deliveries"), s: E2("Ponte en línea en Inicio.", "Go online in Home.") });
@@ -312,7 +407,7 @@ export function Repartidor({ es, t, p, nombre, tel, equipos, entregas, ganancias
     B.push({ type: "rows", items: filasCuenta });
   }
   // El error de la última acción, debajo del encabezado (en el detalle va junto a los botones).
-  if (err && !det) { const i = B.findIndex((b) => b.type === "head"); B.splice(i + 1, 0, { type: "note", tone: "danger", icon: "warning", t: err }); }
+  if (err && !det && !(viaje && t === "inicio")) { const i = B.findIndex((b) => b.type === "head"); B.splice(i + 1, 0, { type: "note", tone: "danger", icon: "warning", t: err }); }
   // 8e · La banda «Compartiendo tu ubicación» (hueco #6 del plan: compuesta con la nota del sistema, fija arriba): mientras hay una entrega con la
   // ruta abierta. Verde con la hora de la última posición que llegó al servidor; sin señal, cuántas esperan; si el teléfono no comparte, por qué.
   const band: Bloque | null = !abierta ? null
@@ -331,7 +426,7 @@ export function Repartidor({ es, t, p, nombre, tel, equipos, entregas, ganancias
       </div>
       {avisos.hoja}
       {hojaPermiso}
-      <input ref={fotoRef} type="file" accept="image/*" capture="environment" hidden aria-hidden="true" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (p) tomarFoto(p, f); }} />
+      <input ref={fotoRef} type="file" accept="image/*" capture="environment" hidden aria-hidden="true" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (p) tomarFoto(p, f); else tomarFotoViaje(f); }} />
 
       {toast && <div role="status" className="fixed bottom-[104px] left-1/2 z-[90] w-[calc(100%-40px)] max-w-[380px] -translate-x-1/2 rounded-[14px] bg-ink px-4 py-3 text-center text-[13px] font-bold text-white">{toast}</div>}
       {eq && <div className="fixed inset-x-0 bottom-0 z-40 bg-white/95 backdrop-blur-[14px]">

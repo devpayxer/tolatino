@@ -1,0 +1,83 @@
+# Tu turno, las ofertas y el viaje · Your shift, offers and the trip
+
+_Pantallas: To'Latino Repartidor (`/repartidor`: **Desconectado**, **Buscando pedidos**, **Nuevo pedido** con su cuenta regresiva, y el viaje con
+**Llegué al lugar**, **Recogí**, **Llegué** y **Entregado**). Para quien reparte en To'Latino por su cuenta (independiente) y para los repartidores
+fijos de un negocio. Hecha para el teléfono. Versión: 4 dic 2026. Audiencia: vecino. Tema: pedidos._
+
+## Qué hace
+- **Conectarte.** En **Inicio** eliges de dónde recibir pedidos (**To'Latino** si estás aprobado como independiente, y cada negocio donde eres
+  fijo) y tocas **Conectarme**. Con la app abierta ves **Buscando pedidos**. Si no prendes ningún lugar, **Conectarme** no se deja tocar.
+- **La oferta.** Cuando llega un pedido ves **cuánto pagan**, las **millas**, la **zona** (calles sin número), de dónde recoges, a dónde llevas y lo
+  que llevas, **antes** de aceptar. Arriba dice **Quedan N s para aceptar**: ese tiempo lo cuenta el servidor, no tu teléfono.
+- **Aceptar necesita señal.** Si no hay conexión, la app lo dice y la oferta sigue ahí hasta que venza; nunca se guarda para después.
+- **Rechazar no te castiga.** Eliges un motivo (o no) y la app vuelve a **Buscando pedidos**. No pierdes puntos ni se te desconecta.
+- **El viaje, paso a paso:** **Llegué al lugar** → **Revisa lo que llevas** (marcas lo que recibes y tomas la foto) → **Recogí** → **Llegué** →
+  **Entregado** (en mano con el código de 4 números que te da quien recibe, o en la puerta con una foto). Al final ves **Ganaste $…**.
+- **Soltar este viaje.** Antes de recoger puedes soltarlo con un motivo; lo ve soporte y el viaje vuelve a ofrecerse a otra persona.
+- **Sin señal.** **Llegué al lugar** y **Llegué** se guardan en el teléfono y se envían solos al volver la señal, con la hora en que los tocaste.
+  **Aceptar**, **Recogí** y **Entregado** necesitan señal.
+- **Tu ubicación.** Mientras estás conectado y sin viaje, la app manda tu último punto cada tanto para ofrecerte pedidos cerca (se guarda uno
+  solo, sin historial). Con un viaje en curso sigue lo de **Tu ubicación durante la entrega**.
+
+## Cómo se usa
+1. Abre **Inicio**, revisa **Recibir pedidos de** y toca **Conectarme**.
+2. Cuando suene la oferta, mira el pago, las millas y la zona. **Aceptar** o **Rechazar**.
+3. Ve a recoger. **Llegué al lugar**, revisa lo que llevas, toma la foto y toca **Recogí**.
+4. Lleva el pedido. **Llegué**, pide el código (o deja en la puerta y toma la foto) y toca **Entregado**.
+5. Toca **Seguir conectado** para el próximo, o **Terminar** para desconectarte.
+
+## Qué pasa en cada caso
+| Caso | Qué pasa |
+|---|---|
+| La oferta vence | Desaparece y vuelves a **Buscando pedidos**; si otra persona la aceptó antes, también. |
+| Hay más de una oferta | Ves una a la vez; la app avisa que hay más esperando. |
+| El código no es | **Ese código no es. Pídeselo otra vez.** El viaje no se marca entregado. |
+| La foto no es de este viaje | No se acepta; toma otra desde el viaje en curso. |
+| Cuenta suspendida | **Conectarme** no se puede tocar y no recibes ofertas; te mandamos el motivo y hasta cuándo. |
+| Se cierra la app | Al abrirla vuelves a tu viaje en curso. |
+
+## Preguntas frecuentes
+- **¿Por qué no veo el nombre ni el teléfono de la otra persona antes de recoger?** Para protegerla; ya con el paquete en la mano ves la entrega completa.
+- **¿Cuánto gano?** Lo dice la oferta antes de aceptar. Si es de tu negocio, dice **Lo acordado con tu negocio**.
+- **¿Rechazar baja mi puntuación?** No.
+
+## English
+
+### What it does
+- **Going online.** In **Home** you choose where to receive orders from (**To'Latino** if you are approved as an independent, and each business
+  where you are on the team) and tap **Go online**. With the app open you see **Looking for orders**. If you turn no place on, **Go online**
+  cannot be tapped.
+- **The offer.** When an order comes you see **what it pays**, the **miles**, the **area** (streets without numbers), where you pick up, where
+  you take it and what you carry, **before** accepting. At the top it says **N s left to accept**: the server counts that time, not your phone.
+- **Accepting needs signal.** Without a connection the app says so and the offer stays until it expires; it is never saved for later.
+- **Declining does not penalize you.** You choose a reason (or not) and the app goes back to **Looking for orders**. You lose no points and are
+  not taken offline.
+- **The trip, step by step:** **I'm here** → **Check what you carry** (tick what you receive and take the photo) → **Picked up** → **I'm here** →
+  **Delivered** (by hand with the 4-digit code the receiver gives you, or at the door with a photo). At the end you see **You earned $…**.
+- **Release this trip.** Before pickup you can release it with a reason; support sees it and the trip is offered to someone else.
+- **No signal.** **I'm here** is saved on the phone and sent by itself when the signal returns, with the time you tapped it. **Accept**,
+  **Picked up** and **Delivered** need signal.
+- **Your location.** While you are online and without a trip, the app sends your last point now and then to offer you nearby orders (only one
+  is kept, no history). With a trip in progress it follows **Your location during a delivery**.
+
+### How to use it
+1. Open **Home**, check **Receive orders from** and tap **Go online**.
+2. When the offer comes, look at the pay, miles and area. **Accept** or **Decline**.
+3. Go to the pickup. **I'm here**, check what you carry, take the photo and tap **Picked up**.
+4. Take the order. **I'm here**, ask for the code (or leave it at the door and take the photo) and tap **Delivered**.
+5. Tap **Stay online** for the next one, or **Finish** to go offline.
+
+### What happens in each case
+| Case | What happens |
+|---|---|
+| The offer expires | It disappears and you go back to **Looking for orders**; same if someone else accepted it first. |
+| More than one offer | You see one at a time; the app tells you there are more waiting. |
+| The code is wrong | **That code is not right. Ask for it again.** The trip is not marked delivered. |
+| The photo is not from this trip | It is not accepted; take another from the trip in progress. |
+| Suspended account | **Go online** cannot be tapped and you get no offers; we send you the reason and until when. |
+| The app closes | When you open it you return to your trip in progress. |
+
+### FAQ
+- **Why don't I see the other person's name or phone before pickup?** To protect them; with the package in hand you see the full delivery.
+- **How much do I earn?** The offer says so before you accept. If it is from your business, it says **What you agreed with your business**.
+- **Does declining lower my score?** No.

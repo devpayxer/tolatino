@@ -5701,13 +5701,13 @@ hecha o apagada por su interruptor con la decisión del fundador._
       como promete el inventario; las cotizaciones atadas siguen la retención del viaje; al borrar la cuenta se vacía la dirección de quien pidió
       en `shipment_parties` y se terminan sus `mandao_recurrences` (hoy el mapa de datos los seudonimiza). Al fusionar cuentas,
       `shipments.requested_by` no se mueve (fusión «no»): decidir si se mueve.
-- [ ] **→ 9w-7** · **La foto de prueba atada a su envío (revisión de 9w-3):** hoy `delivery_leg_proofs` exige una foto privada de quien sube, pero
+- [x] **→ 9w-7 (hecho 4 dic)** · **La foto de prueba atada a su envío (revisión de 9w-3):** hoy `delivery_leg_proofs` exige una foto privada de quien sube, pero
       no que sea de ESE envío: falta que la subida la guarde con `owner_id` = el `operation_id` del tramo, `unique (media_id)` en las pruebas (una
       foto no prueba dos tramos) y que sea reciente (subida en el tramo en curso, no una vieja de la galería). _La base ya lo exige (9w-4, 0271):_
       `delivery_leg_proofs_antes` pide `media.owner_id` = la operación del tramo y la foto tomada después de que este repartidor aceptó, e índice
       único `delivery_leg_proofs_una_foto`; guardián `fotoDeEnvioPrivada` ampliado, al revés en `alrevesTramos`. **Falta (9w-7):** la subida:
       `app/api/repartidor/foto` hoy solo acepta pedidos de comida o del mercado (`NUM_REPARTO`); con la app del repartidor por tramos tiene que
-      aceptar el tramo en curso (EN-/MD-) y guardar `owner_id` = su operación. Hasta entonces un Envío o Mandao no tiene por dónde subir la foto.
+      aceptar el tramo en curso (EN-/MD-) y guardar `owner_id` = su operación. Hasta entonces un Envío o Mandao no tiene por dónde subir la foto. _Hecho en 9w-7:_ `app/api/repartidor/foto?viaje=<tramo>` guarda `owner_id` = la operación del tramo (`subirFotoViaje`); lo prueba `dlv9w7` (la foto de otro tramo se rechaza).
 - [ ] **→ 9w-11** · **La acción única del link no se gasta a medias (revisión de 9w-3):** hoy la otra persona puede gastar su única acción sin
       completar lo que falta (pone la hora y no la dirección, y el envío queda esperando sin link útil). El servidor calcula lo pendiente (dirección,
       hora o las dos) y rechaza, sin gastar la acción, lo que no lo completa.
@@ -5758,7 +5758,7 @@ hecha o apagada por su interruptor con la decisión del fundador._
       antecedentes «clear») y la cuenta de cobro, y crea el interruptor `reparto.independientes`; al juntar las ramas, `alrevesDespacho` A5 (hoy simula el seguro vencido sustituyendo esa función dentro de su transacción, con
       `tl.prueba_sin_papeles`) tiene que correr también con un documento vencido de verdad, y el guardián `independienteConPapeles` gana la lista de
       lo que 9w-5 exige.
-- [ ] **→ 9w-7** · **Las pantallas del despacho (9w-4 sin pantallas):** en la app del repartidor, la oferta con su cuenta regresiva (los segundos de
+- [x] **→ 9w-7 (hecho 4 dic)** · **Las pantallas del despacho (9w-4 sin pantallas):** en la app del repartidor, la oferta con su cuenta regresiva (los segundos de
       `misOfertasTramo`, que cuenta la base: nunca el reloj del teléfono), «Aceptar» (exige conexión: sin red no se encola) y «Rechazar» con motivo,
       «Soltar» antes de recoger, conectarse (`conectar`) y el último punto cada tanto mientras está en línea y sin tramo (`miPunto`; con tramo sigue
       `lib/ruta.ts`), «¿Sigues ahí?» y el aviso `drv_oferta_tramo`. Y su ayuda en `docs/ayuda/` (cómo llegan las ofertas, por qué rechazar no castiga,
@@ -5796,13 +5796,13 @@ hecha o apagada por su interruptor con la decisión del fundador._
       les abra su búsqueda (o los vuelva a «programado»), y el guardián que lo compruebe.
 - [ ] **→ 9w-12** · **`leg_charges.leg_id` sin llave foránea (revisión de 9w-4):** `leg_charges_dueno` (0271) se salta un cobro cuyo `leg_id` no está
       en `delivery_legs` (las pruebas de 9w-2 usan ids sintéticos). Con la FK de 9w-12 (`not valid` + `validate`), quitar ese atajo.
-- [ ] **→ 9w-7** · **La posición que no se apaga si la app muere (revisión de 9w-4):** desconectarse borra el punto, pero si la app se cierra sin
+- [ ] **→ 9w-12** · **La posición que no se apaga si la app muere (revisión de 9w-4):** desconectarse borra el punto, pero si la app se cierra sin
       decirlo el repartidor queda «en línea» con su último punto (lo filtra `despacho_punto_seg` para ofrecer, pero sigue figurando conectado). Al
       hacer la app: el latido, y que el barrido lo desconecte pasado el plazo.
-- [ ] **→ 9w-7** · **Un viaje a la vez en los dos sentidos (revisión de 9w-4):** `despacho_aceptar` mira `repartidor_ocupado` (tramos y pedidos), pero
+- [ ] **→ 9w-12** · **Un viaje a la vez en los dos sentidos (revisión de 9w-4):** `despacho_aceptar` mira `repartidor_ocupado` (tramos y pedidos), pero
       `aceptarOferta` y `asignarRepartidor` de 0144 (los pedidos de comida y mercado) no miran los tramos: quien lleva un Envío puede tomar un pedido.
       Que los dos caminos pregunten lo mismo (`repartidor_ocupado`) y su caso al revés.
-- [ ] **→ 9w-7** · **Aceptar no vuelve a mirar el interruptor (revisión de 9w-4):** `despacho_aceptar` vuelve a exigir los papeles del independiente
+- [ ] **→ 9w-12** · **Aceptar no vuelve a mirar el interruptor (revisión de 9w-4):** `despacho_aceptar` vuelve a exigir los papeles del independiente
       pero no `despacho_indep_permitido` (el interruptor `reparto.independientes` de su ciudad): si se apaga con una oferta abierta, se puede aceptar.
 - [ ] **→ 9w-9** · **Historial de posición indirecto (revisión de 9w-4):** `delivery_leg_events.geom` (el punto de cada paso) y
       `delivery_offer_targets.eta_s` (la llegada estimada al ofrecer) dicen dónde estaba el repartidor. Darles su plazo y purga (`ubic_retener_dias`)
@@ -5831,3 +5831,14 @@ hecha o apagada por su interruptor con la decisión del fundador._
 - [ ] **→ 9w-11** · **«Nadie lo tomó» y el proceso que se cae (revisión de 9w-4):** el aviso sale después de soltar el dinero; si el proceso muere
       entre `despacho_agotar` y el aviso de un tramo sin nada retenido, no se vuelve a avisar (lo retenido sí se reintenta, y avisa al soltarse).
       Un aviso pendiente en la base (`notify_after`) lo cerraría.
+
+- [ ] **→ 9w-10** · **Piezas del sistema de diseño que la app del repartidor (9w-7) no tiene y no se inventaron:** el mapa de la ruta con la parada,
+      el anillo de la cuenta regresiva de la oferta (hoy es la banda «Quedan N s para aceptar»), el teclado grande de 4 números para el código y el
+      conmutador de turno con su estado (hoy son una fila con interruptor y los botones Conectarme/Desconectarme). Cuando existan, se cambian en
+      `turno-bloques.ts` sin tocar el servidor. Además: la oferta no trae los minutos estimados (`OfertaTramo` no los da; no se mostró ninguno).
+- [ ] **→ 9w-12** · **Desconectarse no borra el último punto (hallado en 9w-7):** la base conserva `driver_profiles.last_geom` al desconectar (el
+      guardián `rutaSoloDeLosTres` solo deja tocarlo a `lib/ruta.ts`). Que `conectar(false)` o el barrido lo deje en nulo y su caso al revés.
+- [ ] **→ 9w-8** · **Ayuda de ubicación para independientes (9w-7):** `docs/ayuda/repartidor-ubicacion.md` dice «solo durante una entrega»; con el
+      despacho, el último punto se manda también mientras está en línea y sin viaje (uno solo, sin historial). Alinear ese artículo.
+- [ ] **→ 9w-8** · **Ganancias, Cuenta y Unirme (momentos 3a a 3c) siguen siendo las pestañas de siempre:** 9w-8 las rehace; 9w-7 solo comprobó
+      que se abren y que el turno no se rompe.

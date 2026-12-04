@@ -25525,6 +25525,13 @@ const guardianes = {
       ["fn:tramos_soltar_de", "select * into d from delivery_drivers where id = p_driver", "suelta los tramos de ESA fila (la que dejó de estar activa o la de la persona sancionada), fija o independiente; el negocio sale del envío"],
       ["fn:driver_sanctions_suelta_tramos", "for d in select x.id from delivery_drivers x where x.user_id = new.user_id", "una suspensión o un baneo de To'Latino suelta lo que la persona lleva por TODAS sus filas, fijas e independiente"],
       ["fn:despacho_sin_dueno", "join delivery_drivers d on d.id = l.driver_id", "la red del barrido: tramos en curso de una fila que ya no está activa o de una persona sancionada, fija o independiente"],
+      // 9w-7 · La app del repartidor (app/repartidor/turno.ts): todo es de la persona que entra (d.user_id = $1), en todas sus fuentes.
+      ["apps/web/app/repartidor/turno.ts", "select d.id::text, d.kind, b.name as nombre, d.receiving, d.online from delivery_drivers d left join businesses b on b.id = d.business_id", "«Recibir pedidos de»: TODAS las filas de la persona (left join: la independiente no tiene negocio) y cada una dice su kind"],
+      ["apps/web/app/repartidor/turno.ts", "select kind from delivery_drivers where id = $1::bigint and user_id = $2 and status = 'active'", "la fila que la persona prende o apaga es SUYA (id y user_id) y se lee su kind para decidir qué interruptor mover (receiving o indep_receiving)"],
+      ["apps/web/app/repartidor/turno.ts", "update delivery_drivers set receiving = $3, online = online and $3 where id = $1::bigint and user_id = $2", "solo una fila FIJA de la persona (la independiente se decide arriba por kind y su interruptor vive en el perfil); «online» no sube: el trigger delivery_drivers_fuente lo baja sin «receiving»"],
+      ["apps/web/app/repartidor/turno.ts", "select l.id::text from delivery_legs l join delivery_drivers d on d.id = l.driver_id where d.user_id = $1 and l.status in", "el viaje en curso de ESA persona (d.user_id = $1, d.id = l.driver_id), fijo o independiente: el tramo no supone negocio"],
+      ["apps/web/app/repartidor/turno.ts", "select b.name as negocio, k.pay_per_delivery_cents as c from delivery_drivers d join driver_terms k on k.driver_id = d.id join businesses b on b.id = d.business_id", "lo acordado (driver_terms) existe SOLO para filas fijas con negocio: el inner join con businesses deja fuera al independiente a propósito (no tiene términos; su pago es la cotización)"],
+      ["apps/web/app/api/repartidor/foto/route.ts", "select l.operation_id::text as id from delivery_legs l join delivery_drivers d on d.id = l.driver_id", "la foto de un viaje la sube quien lo lleva ESE tramo (d.id = l.driver_id y d.user_id = la sesión), fijo o independiente"],
     ];
     const usados = new Set();
     let vistos = 0;
@@ -26170,6 +26177,42 @@ const guardianes = {
       const r = JSON.parse(readFileSync("packages/db/mapa-de-datos.json", "utf8"))?.tablas?.delivery_drivers?.reglas?.find((x) => x.col === "user_id");
       if (!r || !/when status = 'active' then 'removed'/.test(String(r.set?.status ?? ""))) falla(G, "packages/db/mapa-de-datos.json", 0, "la purga de la cuenta deja su fila de repartidor 'removed' (y así suelta sus tramos)");
     } catch { falla(G, "packages/db/mapa-de-datos.json", 0, "no se pudo leer el mapa de datos"); }
+  },
+
+  /* 4 dic (9w-7) · ofertaDiceCuantoPaga: TODA oferta que ve el repartidor (un viaje de Envío o Mandao y un pedido de su negocio) muestra, ANTES de aceptar,
+     cuánto paga, las millas y la zona (plan repartidor-envios-mandao.md §5.2: sin eso nadie decide). (1) Hay UN solo pintor de ofertas, bloquesOferta
+     (app/repartidor/turno-bloques.ts), y pone el pago, las millas y la zona en sus bloques ANTES de la acción «Aceptar». (2) Los dos armadores
+     (ofertaDeViaje, ofertaDePedido) llenan pago, millas y zona; el pago de un viaje es el de la cotización (o lo acordado con el negocio), tal cual: la pantalla
+     no calcula dinero. (3) «Aceptar» una oferta se llama desde UN solo lugar de la app (aceptarOferta en Repartidor.tsx): ninguna pantalla acepta sin pasar por
+     lo que se mostró. Al revés: alreves9w7. */
+  ofertaDiceCuantoPaga() {
+    const G = "ofertaDiceCuantoPaga", T = "apps/web/app/repartidor/turno-bloques.ts", R = "apps/web/app/repartidor/Repartidor.tsx";
+    if (!existsSync(T) || !existsSync(R)) return falla(G, T, 0, "faltan turno-bloques.ts o Repartidor.tsx");
+    const t = sinComent(T), r = sinComent(R);
+    const tipo = /export type OfertaVista = \{([\s\S]*?)\n\};/.exec(t)?.[1] ?? "";
+    for (const c of ["pago", "millas", "zona"]) if (!new RegExp(`\\b${c}: string`).test(tipo)) falla(G, T, 0, `OfertaVista no tiene «${c}» (lo que se ve antes de aceptar)`);
+    const pintor = cuerpoFn(t, "bloquesOferta");
+    if (!pintor) return falla(G, T, 0, "no encuentro bloquesOferta (el único pintor de ofertas)");
+    const aceptar = pintor.search(/onClick: a\.aceptar/);
+    const dice = (campo, rotulo) => pintor.search(new RegExp(`E2\\("${rotulo}", "[^"]+"\\)[^\\n]*\\bo\\.${campo}\\b|\\bo\\.${campo}\\b[^\\n]*E2\\("${rotulo}"`));
+    for (const [c, rot] of [["pago", "PAGAS"], ["millas", "MILLAS"], ["zona", "ZONA"]]) {
+      const i = dice(c, rot);
+      if (i < 0) falla(G, T, 0, `bloquesOferta no muestra «${c}» con su rótulo (${rot})`);
+      else if (aceptar >= 0 && i > aceptar) falla(G, T, 0, `bloquesOferta pone «${c}» después de «Aceptar»: se tiene que ver antes`);
+    }
+    if (aceptar < 0) falla(G, T, 0, "bloquesOferta no tiene la acción Aceptar (a.aceptar)");
+    for (const [fn, pago] of [["ofertaDeViaje", /pago\b[^\n]*o\.pago\.cents/], ["ofertaDePedido", /pagoNeg\[o\.negocio\.nombre\]/]]) {
+      const c = cuerpoFn(t, fn);
+      if (!c) { falla(G, T, 0, `falta ${fn}`); continue; }
+      for (const k of ["pago", "millas", "zona"]) if (!new RegExp(`\\b${k}\\b`).test(c.slice(c.indexOf("return {"))) && !new RegExp(`\\b${k}[:,]`).test(c)) falla(G, T, 0, `${fn} no llena «${k}»`);
+      if (!pago.test(c)) falla(G, T, 0, `${fn}: el pago sale de ${fn === "ofertaDeViaje" ? "la cotización (o.pago.cents)" : "lo acordado con el negocio (driver_terms)"}`);
+      if (/o\.pago\.cents\s*[*\/+\-]|[*\/]\s*o\.pago\.cents|Math\.\w+\(\s*o\.pago/.test(c) || /(?:acordado|propina)\s*[*\/]/.test(c)) falla(G, T, 0, `${fn} hace cuentas con el dinero: el servidor lo dice, la pantalla lo muestra`);
+    }
+    const llamadas = [...r.matchAll(/\b(?:repTramoAceptar|repOfertaAceptar)\(/g)];
+    const iA = r.indexOf("const aceptarOferta ="), acep = iA < 0 ? "" : r.slice(iA, r.indexOf("const rechazarOferta =", iA));
+    if (llamadas.length !== 2 || !acep || !/repTramoAceptar\(o\.id\)/.test(acep) || !/repOfertaAceptar\(o\.id\)/.test(acep)) falla(G, R, 0, "«Aceptar» una oferta se llama desde UN solo lugar (aceptarOferta, que recibe la oferta que se mostró)");
+    if (!/bloquesOferta\(\{/.test(r)) falla(G, R, 0, "Repartidor.tsx no pinta las ofertas con bloquesOferta");
+    if (/l: E2\("Aceptar"/.test(r)) falla(G, R, 0, "Repartidor.tsx arma su propio botón «Aceptar» (las ofertas pasan por bloquesOferta)");
   },
 
   /* 3 dic (9w-3) · telefonoNuncaSale: el teléfono de la otra persona (y del origen) de un Envío o un Mandao se guarda CIFRADO (shipment_parties.phone_enc

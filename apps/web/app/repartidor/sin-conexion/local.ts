@@ -11,7 +11,9 @@ import type { EntregaRep, PasoRep } from "@/lib/repartidor";
 import { REPARTIDOR } from "@/lib/nativo/almacen";
 import { esApp } from "@/lib/nativo/puente";
 
-export type Cola = { numero: string; paso: PasoRep; efectivo?: number; at: number }[];
+/* 9w-7 · «tramo»: un paso de un viaje (Envío o Mandao; numero = el id del tramo, a = «at_pickup» o «at_dropoff»). Solo «llegué» se encola; aceptar, recoger y
+   entregar necesitan señal. */
+export type Cola = { numero: string; paso: PasoRep | "tramo"; a?: string; efectivo?: number; at: number }[];
 type FilaCola = Cola[number] & { id: string };
 export type EntregaIsla = {
   numero: string; negocio: string; dirNegocio: string | null; cliente: string; calle: string | null; apto: string | null; zip: string | null;
@@ -24,7 +26,7 @@ export async function leerCola(): Promise<Cola> {
   try {
     const vieja = (() => { try { return JSON.parse(localStorage.getItem(VIEJA) ?? "[]") as Cola; } catch { return []; } })();
     if (vieja.length) { for (const x of vieja) await ALM.poner("cola", { ...x, id: `${x.numero}:${x.paso}:${x.at}` }); localStorage.removeItem(VIEJA); }
-    return (await ALM.todos<FilaCola>("cola")).sort((a, b) => a.at - b.at).map(({ numero, paso, efectivo, at }) => ({ numero, paso, efectivo, at }));
+    return (await ALM.todos<FilaCola>("cola")).sort((a, b) => a.at - b.at).map(({ numero, paso, a, efectivo, at }) => ({ numero, paso, ...(a ? { a } : {}), efectivo, at }));
   } catch { return []; }
 }
 export async function guardarCola(c: Cola) {
