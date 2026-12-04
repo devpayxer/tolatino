@@ -410,19 +410,29 @@ export async function pausarPagos(s: Staff, userId: string, pausar: boolean, mot
 /* ════════════════════ Los pagos ════════════════════ */
 /* «Cobrar ahora»: `token` es el del toque (la pantalla lo genera una vez por intento): dos toques con el mismo token son el MISMO pago. La base calcula el
    cargo y no deja pedir más de lo disponible ni más veces de las de la tarifa; aquí solo se pide y se manda. */
-export async function cobrarAhora(yo: string, centavos: number, token: string): Promise<{ ok: true; pago: string; monto: number; cargo: number; estado: string } | No> {
+export async function cobrarAhora(yo: string, centavos: number, token: string, cargoVisto?: number): Promise<{ ok: true; pago: string; monto: number; cargo: number; estado: string } | No> {
   if (!UUID.test(yo) || !/^[A-Za-z0-9_-]{8,64}$/.test(token)) return no("No se pudo hacer. Intenta otra vez.", "It could not be done. Try again.");
   if (!Number.isInteger(centavos) || centavos < 1 || centavos > 1000000) return no("Revisa el monto.", "Check the amount.");
+  if (cargoVisto !== undefined && (!Number.isInteger(cargoVisto) || cargoVisto < 0 || cargoVisto > 1000000)) return no("Revisa el monto.", "Check the amount.");
   // La llave del toque: la misma en el pedido y en la lectura del que ya estaba (dos toques, un pago).
   const llave = `instant:${yo}:${token}`;
+  // 9w-8 · El cargo que la persona VIO solo se compara: si la base (con la tarifa de este momento) pone otro, el pago no se escribe (la transacción se
+  // revierte) y se le dice que lo mire otra vez. Un reintento del mismo toque (la fila ya estaba) no se vuelve a comparar.
+  const CAMBIO = new Error("cargo-cambio");
   let p: { id: string; monto: number; cargo: number; estado: string };
   try {
-    p = (await db().query<{ id: string; monto: number; cargo: number; estado: string }>(
-      `insert into driver_payouts (user_id, city_id, kind, amount_cents, stripe_account_id, idempotency_key, requested_by) values ($1::uuid, null, 'instant', $2, null, $3, $1::uuid)
-       on conflict (idempotency_key) do nothing returning id::text, amount_cents as monto, fee_cents as cargo, status as estado`, [yo, centavos, llave])).rows[0]
-      ?? (await db().query<{ id: string; monto: number; cargo: number; estado: string }>(
+    p = await tx(async (c) => {
+      const nuevo = (await c.query<{ id: string; monto: number; cargo: number; estado: string }>(
+        `insert into driver_payouts (user_id, city_id, kind, amount_cents, stripe_account_id, idempotency_key, requested_by) values ($1::uuid, null, 'instant', $2, null, $3, $1::uuid)
+         on conflict (idempotency_key) do nothing returning id::text, amount_cents as monto, fee_cents as cargo, status as estado`, [yo, centavos, llave])).rows[0];
+      if (nuevo) { if (cargoVisto !== undefined && nuevo.cargo !== cargoVisto) throw CAMBIO; return nuevo; }
+      return (await c.query<{ id: string; monto: number; cargo: number; estado: string }>(
         `select id::text, amount_cents as monto, fee_cents as cargo, status as estado from driver_payouts where idempotency_key = $1 and user_id = $2::uuid`, [llave, yo])).rows[0]!;
-  } catch (e) { return { ok: false, msg: enPalabras(e) }; }
+    });
+  } catch (e) {
+    if (e === CAMBIO) return no("El cargo cambió. Míralo otra vez antes de cobrar.", "The fee changed. Look at it again before cashing out.");
+    return { ok: false, msg: enPalabras(e) };
+  }
   if (p.estado === "created") await ejecutarPago(p.id);
   const e = (await db().query<{ estado: string }>(`select status as estado from driver_payouts where id = $1::bigint`, [p.id])).rows[0]!.estado;
   return { ok: true, pago: p.id, monto: p.monto, cargo: p.cargo, estado: e };

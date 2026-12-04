@@ -26486,43 +26486,78 @@ const guardianes = {
 
   /* 4 dic (9w-8) · gananciasSoloDelLibro: la pantalla de Ganancias y Cuenta de la app del Repartidor enseña SOLO lo que el servidor dice; el dinero sale del
      libro y se mueve con el código de dinero que ya existe. (1) El saldo, lo disponible y lo retenido salen de miSaldo (lib/repartidor-dinero.ts: driver_balances,
-     la caché que escribe el disparador del libro); lib/repartidor-ganancias.ts no suma el libro para sacar un saldo ni lee driver_balances por su cuenta, y solo
-     LEE: la única escritura es la vista previa de «Cobrar ahora» (probar), un pago de prueba dentro de una transacción que SIEMPRE se revierte (lanza Deshacer
-     tras el insert; el cargo lo pone el disparador de la base, no una fórmula de aquí). (2) Las pantallas (cuenta-bloques.ts) no hacen cuentas con el dinero:
-     formatean lo que llega (money(x.campo)), sin sumar, multiplicar, redondear ni reducir. (3) Cobrar y asentar se hacen con lo de 9w-2: cobrarAhora solo desde
-     repCobrarAhora (que no recibe un cargo ni un saldo del cliente: solo el monto pedido y el token de ESE intento, y el servidor decide) y asentarEntrega solo
-     desde repTramoPaso, después de «Entregado» o «Devuelto» (la prueba de un tramo ya cobrado no asienta dos veces: lo decide el libro). (4) La invitación con
-     términos se pide con el teléfono de la sesión (nunca uno que mande el cliente). Al revés: alreves9w8. */
+     la caché que escribe el disparador del libro); lib/repartidor-ganancias.ts no suma el libro para sacar un saldo ni lee driver_balances por su cuenta, y NO
+     ESCRIBE NADA: ni un insert, update o delete, ni una transacción (la primera versión abría una vista previa que se revertía; la revisión de Opus, A2, la
+     quitó: tuplas muertas, ids gastados y un ERROR en el registro en cada vista). Lo de «Cobrar ahora» sale de driver_cobro_ahora (0275, stable), que usa
+     driver_cobro_cargo, la MISMA fórmula del disparador de driver_payouts: la fórmula no se repite en TypeScript. Cada consulta va con el usuario de la sesión
+     ($1::uuid). (2) Las pantallas (cuenta-bloques.ts y Repartidor.tsx) no hacen cuentas con el dinero: formatean lo que llega (money(x.campo)), sin sumar,
+     multiplicar, redondear ni reducir. (3) Cobrar y asentar se hacen con lo de 9w-2: cobrarAhora solo desde repCobrarAhora, que recibe el monto pedido, el token
+     de ESE intento y el cargo que la persona VIO (cargoVisto, solo para comparar: si la base pone otro, no se cobra); asentarEntrega solo desde repTramoPaso,
+     después de «Entregado» o «Devuelto», y si falla deja una alerta (alertaAsiento), no se calla. (4) La invitación con términos se pide con el teléfono de la
+     sesión. Al revés: alreves9w8. */
   gananciasSoloDelLibro() {
-    const G = "gananciasSoloDelLibro", GA = "apps/web/lib/repartidor-ganancias.ts", CB = "apps/web/app/repartidor/cuenta-bloques.ts", AC = "apps/web/app/repartidor/acciones.ts";
-    for (const f of [GA, CB, AC]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
-    const ga = sinComent(GA), cb = sinComent(CB), ac = sinComent(AC);
+    const G = "gananciasSoloDelLibro", GA = "apps/web/lib/repartidor-ganancias.ts", CB = "apps/web/app/repartidor/cuenta-bloques.ts", AC = "apps/web/app/repartidor/acciones.ts", RP = "apps/web/app/repartidor/Repartidor.tsx",
+      DI = "apps/web/lib/repartidor-dinero.ts", MG = "packages/db/migrations/0275_cobrar_ahora_lectura.sql";
+    for (const f of [GA, CB, AC, RP, DI, MG]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    const ga = sinComent(GA), cb = sinComent(CB), ac = sinComent(AC), rp = sinComent(RP), di = sinComent(DI), mg = readFileSync(MG, "utf8").replace(/--.*$/gm, "");
     // (1) El libro.
     if (!/import \{[^}]*\bmiSaldo\b[^}]*\} from "\.\/repartidor-dinero";/.test(ga) || !/H\.conperfil \? miSaldo\(userId\) : Promise\.resolve\(null\)/.test(ga)) falla(G, GA, 0, "el saldo sale de miSaldo (el libro), no de un cálculo propio");
     if (/driver_balances/.test(ga)) falla(G, GA, 0, "Ganancias no lee driver_balances por su cuenta: el saldo es de miSaldo");
     for (const m of ga.matchAll(/from driver_ledger/g)) if (!/select 1\s*$/.test(ga.slice(Math.max(0, m.index - 12), m.index)) && !/\bkind (?:in|=) /.test(ga.slice(m.index, m.index + 320))) falla(G, GA, 0, "una suma del libro sin decir QUÉ asientos (viaje, devolución, cancelación, propina) parece un saldo calculado aquí: el saldo es de miSaldo");
-    const escr = [...ga.matchAll(/\b(insert\s+into|update|delete\s+from)\s+(\w+)/gi)].filter((m) => !/^(?:set|only)$/i.test(m[2]));
-    if (escr.length !== 1 || !/^insert\s+into$/i.test(escr[0][1]) || escr[0][2] !== "driver_payouts") falla(G, GA, 0, "Ganancias solo LEE: su única escritura es el pago de prueba de la vista previa (insert into driver_payouts, que se revierte)");
-    const pr = cuerpoFn(ga, "probar");
-    if (!pr) falla(G, GA, 0, "falta probar (la vista previa de «Cobrar ahora»)");
-    else {
-      if (!/await tx\(async \(c\) => \{[\s\S]*insert into driver_payouts[\s\S]*throw new Deshacer\(/.test(pr) || /\bcommit\b|return\s+\w+\.rows/.test(pr.replace(/return \{ error[^}]*\}/g, ""))) falla(G, GA, 0, "probar: el pago de prueba va dentro de tx y la transacción siempre se revierte (lanza Deshacer tras el insert; nada se devuelve ni se confirma)");
-      if (!/'vista:' \|\| gen_random_uuid\(\)::text/.test(pr) || !/returning fee_cents as cargo/.test(pr)) falla(G, GA, 0, "probar: el cargo es el que pone la base (returning fee_cents) y la llave del intento de prueba nunca es la de un cobro real");
-      if (/\b(?:bps|fee_bps|cargo\s*=|\*\s*0\.|\/\s*10000)\b/.test(pr)) falla(G, GA, 0, "probar no calcula el cargo: lo pone el disparador de la base");
-    }
+    if (/\b(?:insert\s+into|update\s+\w+\s+set|delete\s+from)\b/i.test(ga) || /\btx\(|\bprobar\b|\bDeshacer\b|\bbegin\b|\bcommit\b|\brollback\b/.test(ga)) falla(G, GA, 0, "Ganancias solo LEE: sin insert, update, delete ni transacción (ni una «vista previa» que se revierte: escribe en tablas de solo inserción cada vez que se abre la pantalla)");
+    // Cada consulta lleva el usuario de la sesión (la clase IDOR de Ganancias).
+    const trozos = ga.split("db().query").slice(1);
+    for (const t of trozos) { const q = t.slice(0, t.search(/`,\s*\[|`\)/) < 0 ? 900 : t.search(/`,\s*\[|`\)/)); if (!/\$1::uuid|driver_cobro_ahora\(\$1|from businesses where id = \$1/.test(q)) falla(G, GA, 0, `una consulta de Ganancias sin el usuario de la sesión ($1::uuid): ${q.replace(/\s+/g, " ").slice(0, 90)}`); }
+    if (trozos.length < 8) falla(G, GA, 0, "el guardián ya no ve las consultas de Ganancias (¿cambió db().query?)");
+    if (!/\bfrom driver_cobro_ahora\(\$1::uuid\)/.test(ga)) falla(G, GA, 0, "«Cobrar ahora» se lee de driver_cobro_ahora (la base), no se calcula aquí");
+    if (/cashout_bp|cashout_fixed|cashout_threshold|\bceil\(/i.test(ga)) falla(G, GA, 0, "el cargo no se calcula en TypeScript: lo da driver_cobro_ahora (la misma fórmula del disparador)");
+    if (!/create or replace function driver_cobro_ahora\([^)]*\) returns table[\s\S]*?language plpgsql stable as/.test(mg) || !/create or replace function driver_cobro_cargo\([^)]*\) returns integer language sql stable/.test(mg)) falla(G, MG, 0, "driver_cobro_ahora y driver_cobro_cargo son stable (solo leen)");
+    const ant = /create or replace function driver_payouts_antes\(\)[\s\S]*?end \$\$;/.exec(mg)?.[0] ?? "";
+    if (!/new\.fee_cents := driver_cobro_cargo\(a\.city_id, new\.amount_cents\);/.test(ant) || /cashout_bp/.test(ant)) falla(G, MG, 0, "el disparador de driver_payouts saca el cargo de driver_cobro_cargo (una sola fórmula para la pantalla y para el cobro)");
+    const lectura = mg.slice(mg.indexOf("create or replace function driver_cobro_ahora"));
+    if (/\b(?:insert\s+into|update\s+\w+\s+set|delete\s+from|perform\s+set_config)\b/i.test(lectura)) falla(G, MG, 0, "driver_cobro_ahora no escribe");
     // (2) La pantalla no hace cuentas con el dinero.
-    if (/\.reduce\(|\bMath\.\w+\(/.test(cb)) falla(G, CB, 0, "cuenta-bloques.ts no suma ni redondea: lo que se ve lo dice el servidor");
+    for (const [f, t] of [[CB, cb], [RP, rp]]) {
+      if ((f === CB && /\.reduce\(/.test(t)) || /\bMath\.\w+\(\s*[^)]*(?:cents|Cents|monto|total|saldo|cargo|pago|propina)/i.test(t)) falla(G, f, 0, `${f.split("/").pop()} no suma ni redondea dinero: lo que se ve lo dice el servidor`);
+      if (/\.toFixed\(|\/ 100\b|\*\s*100\b|(?:cents|Cents|monto|cargo|saldo|disponible)\s*[-+*\/]\s*\w/.test(t.replace(/\$\{[^}]*\}/g, "")) && f === CB) falla(G, f, 0, `${f.split("/").pop()} hace cuentas con un monto fuera de money(...)`);
+    }
     for (const m of cb.matchAll(/\bmoney\(([^()]*(?:\([^()]*\)[^()]*)*)\)/g)) if (/[+*\/]|[\w\]\)]\s-\s*[\w(]/.test(m[1]) || !/^[\w.?!\[\]]+(?: \?\? 0)?$/.test(m[1].trim())) falla(G, CB, 0, `cuenta-bloques.ts formatea un monto que no viene tal cual del servidor: money(${m[1]})`);
     // (3) Cobrar y asentar.
-    const llamCobrar = [...ac.matchAll(/\bcobrarAhora\(/g)].length, cobro = cuerpoFn(ac, "repCobrarAhora");
-    if (llamCobrar !== 1 || !cobro || !/cobrarAhora\(u\.id, Number\(centavos\), String\(token \?\? ""\)\)/.test(cobro)) falla(G, AC, 0, "cobrarAhora se llama una sola vez, desde repCobrarAhora, con el usuario de la sesión, el monto pedido y el token de ese intento");
-    if (/export async function repCobrarAhora\([^)]*(?:cargo|saldo|fee|total|disponible)/i.test(ac)) falla(G, AC, 0, "repCobrarAhora no recibe un cargo, un saldo ni un total del cliente");
+    const cobro = cuerpoFn(ac, "repCobrarAhora");
+    if ([...ac.matchAll(/\bcobrarAhora\(/g)].length !== 1 || !cobro || !/cobrarAhora\(u\.id, Number\(centavos\), String\(token \?\? ""\), Number\(cargoVisto\)\)/.test(cobro)) falla(G, AC, 0, "cobrarAhora se llama una sola vez, desde repCobrarAhora, con el usuario de la sesión, el monto pedido, el token de ese intento y el cargo visto (solo para comparar)");
+    if (!/export async function repCobrarAhora\(centavos: number, token: string, cargoVisto: number\)/.test(ac)) falla(G, AC, 0, "repCobrarAhora recibe el monto, el token y SOLO cargoVisto (un cargo, un saldo o un total del cliente no se aceptan)");
+    if (!/cobrarAhora\(yo: string, centavos: number, token: string, cargoVisto\?: number\)/.test(di) || !/if \(nuevo\) \{ if \(cargoVisto !== undefined && nuevo\.cargo !== cargoVisto\) throw CAMBIO; return nuevo; \}/.test(di) || !/p = await tx\(async \(c\) =>/.test(di)) falla(G, DI, 0, "cobrarAhora compara el cargo que la base puso con el que la persona vio, dentro de la transacción del insert: si cambió, el pago no se escribe");
+    if (!/repCobrarAhora\(cobroAhora\.monto, llaveCobro\.current, cobroAhora\.cargo\)/.test(rp)) falla(G, RP, 0, "la pantalla manda el cargo que enseñó (cobroAhora.cargo) para que el servidor lo compare");
     const tp = cuerpoFn(ac, "repTramoPaso");
-    if (!tp || [...ac.matchAll(/\basentarEntrega\(/g)].length !== 1 || !/if \(r\.ok && \(a === "delivered" \|\| a === "returned"\)\) await asentarEntrega\(String\(tramo\)\)/.test(tp)) falla(G, AC, 0, "asentarEntrega se llama una sola vez, desde repTramoPaso, y solo tras «Entregado» o «Devuelto» que salió bien");
+    if (!tp || [...ac.matchAll(/\basentarEntrega\(/g)].length !== 1 || !/if \(r\.ok && \(a === "delivered" \|\| a === "returned"\)\) await asentarEntrega\(String\(tramo\)\)\.catch\(\(e\) => alertaAsiento\(String\(tramo\), e\)\);/.test(tp)) falla(G, AC, 0, "asentarEntrega se llama una sola vez, desde repTramoPaso, solo tras «Entregado» o «Devuelto» que salió bien, y si falla deja una alerta (alertaAsiento), no se calla");
+    if (!/async function alertaAsiento[\s\S]*?alertar\("gateway_review", `asiento-tramo:\$\{tramo\}`/.test(ac)) falla(G, AC, 0, "alertaAsiento deja una alerta de dinero (gateway_review, asiento-tramo:<tramo>) una vez por tramo");
     for (const f of codigo.filter((x) => /^apps\/web\/(?:app|components)\/.*\.tsx?$/.test(x) && x !== AC)) { const t = sinComent(f); if (/\b(?:asentarEntrega|cobrarAhora)\(/.test(t)) falla(G, f, 0, "cobrar y asentar se piden solo desde las acciones del repartidor (acciones.ts)"); }
+    if (/export async function (?:repVistaCobro|\w*[Pp]ago\w*)\(/.test(ac) && /miPago|repVistaCobro/.test(ac)) falla(G, AC, 0, "acciones de servidor sin uso: repVistaCobro y miPago se quitaron");
     // (4) La invitación se pide con el teléfono de la sesión.
     const inv = cuerpoFn(ac, "repInvitacion");
     if (!inv || !/const u = await quien\(\);/.test(inv) || !/invitacionConTerminos\(u\.phone, String\(codigo \?\? ""\)\)/.test(inv) || /export async function repInvitacion\([^)]*(?:tel|phone)/i.test(ac)) falla(G, AC, 0, "repInvitacion usa el teléfono de la sesión (u.phone); el cliente solo manda el código");
+    // (5) Acotado: la lista de viajes tiene tope de cantidad y de fechas.
+    const vd = cuerpoFn(ga, "viajesDe");
+    if (!vd || !/Math\.min\(Math\.max\(1, Math\.floor\(tope\)\), 50\)/.test(vd) || !/interval '90 days'/.test(vd) || !/limit \$2/.test(vd)) falla(G, GA, 0, "viajesDe tiene tope: hasta 50 viajes y solo los últimos 90 días");
+  },
+
+  /* 4 dic (9w-8, revisión de Opus, A4) · interruptorEsperaSuAccion: un interruptor de la app del Repartidor manda lo CONTRARIO de lo que muestra. Si lo que
+     muestra son las props del servidor, dos toques rápidos mandan el mismo valor dos veces (la pantalla aún no se refrescó) y lo dejan apagado (así falló
+     dlv9w7: «prenderla otra vez la deja recibir»). Cada onTg de apps/web/app/repartidor: (1) ignora el toque mientras la acción sigue pendiente
+     (if (!a.pend)); (2) la pantalla que lo pinta muestra lo que la persona acaba de tocar hasta que llega lo del servidor (fuenteOpt, que se limpia con el
+     turno nuevo y se deshace si la acción falla). Los interruptores del panel del negocio y del admin siguen el mismo patrón y no se revisaron (LAUNCH).
+     Al revés: alreves9w8 y el caso de dos toques de dlv9w7. */
+  interruptorEsperaSuAccion() {
+    const G = "interruptorEsperaSuAccion", RP = "apps/web/app/repartidor/Repartidor.tsx", D = "apps/web/app/repartidor";
+    for (const f of codigo.filter((x) => x.startsWith(D + "/") && /\.tsx?$/.test(x))) {
+      const t = sinComent(f);
+      for (const m of t.matchAll(/\bonTg:\s*\(\)\s*=>\s*([^\n]*)/g)) if (/!/.test(m[1]) && !/^\{\s*if \(!a\.pend\)/.test(m[1])) falla(G, f, 0, `onTg manda lo contrario de lo que ve sin esperar a que termine su acción anterior: ${m[1].slice(0, 80)} (if (!a.pend) …)`);
+    }
+    if (!existsSync(RP)) return falla(G, RP, 0, "falta Repartidor.tsx");
+    const r = sinComent(RP);
+    if (!/const \[fuenteOpt, setFuenteOpt\] = useState<Record<string, boolean>>\(\{\}\);\s*useEffect\(\(\) => \{ setFuenteOpt\(\{\}\); \}, \[turno\]\);/.test(r) || !/fuentes: turno\.fuentes\.map\(\(f\) => \(f\.id in fuenteOpt \? \{ \.\.\.f, receiving: fuenteOpt\[f\.id\]! \} : f\)\)/.test(r)
+        || !/setFuenteOpt\(\(o\) => \(\{ \.\.\.o, \[id\]: on \}\)\);/.test(r) || !/if \(!r \|\| !r\.ok\) \{ setFuenteOpt\(\(o\) => \{ const n = \{ \.\.\.o \}; delete n\[id\]; return n; \}\);/.test(r))
+      falla(G, RP, 0, "el interruptor de las fuentes muestra lo que la persona acaba de tocar (fuenteOpt) hasta que llega el turno del servidor, y lo deshace si la acción falla");
   },
 
   /* 3 dic (9w-3) · telefonoNuncaSale: el teléfono de la otra persona (y del origen) de un Envío o un Mandao se guarda CIFRADO (shipment_parties.phone_enc
@@ -26869,7 +26904,8 @@ const guardianes = {
     const pa = ultimaFn("driver_payouts_antes");
     const iL = pa.search(/perform 1 from driver_balances b where b\.user_id = new\.user_id for update;/), iD = pa.search(/disp := driver_disponible\(new\.user_id\);/), iR = pa.search(/if new\.amount_cents::bigint \+ new\.fee_cents > disp then\s+raise exception 'driver_payouts: no sobregira/);
     if (iL < 0 || iD < iL || iR < iD) falla(G, MIG, 0, "driver_payouts_antes: toma el saldo, mira lo disponible y lanza «no sobregira» si monto + cargo pasa");
-    if (!/new\.fee_cents := case when new\.amount_cents <= r\.cashout_threshold_cents then r\.cashout_fixed_cents/.test(pa) || !/if hoy >= r\.cashout_per_day then raise exception/.test(pa) || !/new\.fee_cents := 0;/.test(pa))
+    const cc = ultimaFn("driver_cobro_cargo");   // 9w-8 (0275): el cargo sale de UNA función, la que lee también la pantalla
+    if (!/new\.fee_cents := driver_cobro_cargo\(a\.city_id, new\.amount_cents\);/.test(pa) || !/case when p_monto <= r\.cashout_threshold_cents then r\.cashout_fixed_cents/.test(cc) || !/if hoy >= r\.cashout_per_day then raise exception/.test(pa) || !/new\.fee_cents := 0;/.test(pa))
       falla(G, MIG, 0, "driver_payouts_antes: el cargo y las veces del día los pone la base (el semanal, sin cargo)");
     const re = ultimaFn("driver_retenido");
     if (!/d\.leg_charge_id = l\.charge_id and d\.status in \('needs_response', 'under_review'\)/.test(re) || !/p\.status = 'failed' and p\.transfer_id is not null and p\.reversal_id is null/.test(re))

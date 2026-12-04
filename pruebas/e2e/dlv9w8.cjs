@@ -120,6 +120,10 @@ const HOY = `(now() at time zone 'America/New_York')::date`, LUNES = `date_trunc
     ok(dice(t3, recibe) && dice(t3, cargo) && dice(t3, saldoI) && t3.includes('•••• 6789') && t3.includes('En minutos'), `dice: recibes ${usd(recibe)}, cargo ${usd(cargo)}, sale de tu saldo ${usd(saldoI)}, cuenta •••• 6789`);
     ok(sql(`select count(*) from driver_payouts where user_id = '${uIndep}'`) === '0' && libro(uIndep) === saldoI, 'ver el cargo no escribe nada: ningún pago y el libro igual');
     await shot(pI, 'cobrar-ahora');
+    // El cargo que se vio solo se compara: si la base pone otro (la tarifa cambió entre la vista y el toque), no se cobra y se dice (revisión de Opus, A1).
+    const otroCargo = await X.RD.cobrarAhora(uIndep, recibe, 'prueba-cargo-visto-1', cargo - 1);
+    ok(!otroCargo.ok && /cargo cambió/.test(otroCargo.msg.es) && /fee changed/.test(otroCargo.msg.en) && (await v1(`select count(*)::int as n from driver_payouts where user_id = $1`, [uIndep])).n === 0, 'con otro cargo del que se vio: no se cobra y dice «El cargo cambió» (ES/EN); ningún pago escrito');
+    ok((await v1(`select (driver_cobro_ahora($1)).monto as m, (driver_cobro_ahora($1)).cargo as c`, [uIndep])).m === recibe && libro(uIndep) === saldoI, 'driver_cobro_ahora (solo lectura) da el mismo monto y cargo que la pantalla, sin escribir');
     const conf = boton(pI, `Cobrar ${usd(recibe)} ahora`);
     ok(await conf.isVisible(), `el botón dice lo que recibes: «Cobrar ${usd(recibe)} ahora»`);
     await conf.dblclick({ delay: 20 }).catch(() => undefined);

@@ -7145,3 +7145,8 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   3. Repartidor en la web: al compartir la ruta, Safari debe **pedirte la ubicación** (antes decía «este navegador no da tu ubicación»).
   4. El certificado del servidor ya está puesto (3 dic, noche): nada debe cambiar a la vista; si algo dejó de abrir desde esa hora, es por esto.
 - **Para después (no hace falta tu OK ahora):** cerrar el sandbox con tu correo (decisión de arriba, nº 0) y que la IP del servidor deje de contestar.
+- **9w-8 · Decisión tuya (propina en un «Devuelto»):** hoy, al devolver un paquete, el sistema también cobra al cliente la propina que quedó retenida y se la
+  asienta al repartidor, aunque no hubo entrega (`asentarEntrega` corre con `returned`). El plan solo dice que la vuelta se paga con el pago de vuelta; de
+  la propina no dice nada. ¿Se cobra al cliente una propina por un viaje que volvió, o se suelta? Mientras decides queda como está.
+- **9w-8 · Copy a mirar:** en «Unirme con un código», «<NEGOCIO> TE PROPONE» arriba de «Entrar al equipo» puede leerse como que entrar es aceptar los
+  términos; no lo es: se aceptan aparte, en Cuenta › Dónde trabajo. Mira si el texto debe decirlo.

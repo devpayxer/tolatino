@@ -1,5 +1,5 @@
 import "server-only";
-import { db, tx } from "./db";
+import { db } from "./db";
 import { KIND_REPARTO } from "./reparto-comun";
 import { miSaldo, movimientos, type Movimiento, type Saldo } from "./repartidor-dinero";
 import { terminosDeInvitacion, type Periodo, type Terminos } from "./repartidor-terminos";
@@ -12,7 +12,6 @@ import { terminosDeInvitacion, type Periodo, type Terminos } from "./repartidor-
    · «Cobrar ahora»: el cargo, el mínimo y las veces por día los pone la base (driver_payouts_antes, 0269). La vista previa le pide a LA BASE el cargo de un
      pago de prueba que se deshace al terminar (rollback): no hay una segunda fórmula aquí. Nada de esta vista queda guardado. */
 type Bi = { es: string; en: string };
-const ID = /^\d{1,18}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO = (c: string) => `to_char((${c}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 
@@ -105,68 +104,39 @@ export async function viajesDe(userId: string, tope = 10): Promise<ViajeG[]> {
             case when d.kind = 'independent' then (select sum(g.amount_cents)::int from driver_ledger g where g.leg_id = l.id and g.user_id = d.user_id and g.kind in ('delivery_pay', 'return_pay', 'cancel_pay')) end as "pagoCents",
             case when d.kind = 'independent' then coalesce((select sum(g.amount_cents)::int from driver_ledger g where g.leg_id = l.id and g.user_id = d.user_id and g.kind = 'tip'), 0) else 0 end as "propinaCents"
        from delivery_legs l join delivery_drivers d on d.id = l.driver_id join operations o on o.id = l.operation_id left join businesses b on b.id = d.business_id
-      where d.user_id = $1::uuid and l.status in ('delivered', 'returned') order by coalesce(l.returned_at, l.delivered_at) desc, l.id desc limit $2`, [userId, n])).rows;
+      where d.user_id = $1::uuid and l.status in ('delivered', 'returned') and coalesce(l.returned_at, l.delivered_at) >= now() - interval '90 days' order by coalesce(l.returned_at, l.delivered_at) desc, l.id desc limit $2`, [userId, n])).rows;
 }
 
 /* ════════ «Cobrar ahora» ════════ */
 export type VistaCobro =
   | { ok: true; monto: number; cargo: number; total: number; disponible: number; banco: string | null }
   | { ok: false; razon: "apagado" | "sin_cuenta" | "sin_instante" | "pausa" | "minimo" | "veces" | "sin_saldo" | "otra"; msg: Bi; minimoCents?: number };
-const RAZONES: [RegExp, Exclude<Extract<VistaCobro, { ok: false }>["razon"], "minimo" | "sin_saldo" | "otra">, Bi][] = [
-  [/está apagado|repartidor\.dinero|cobrar_ahora/, "apagado", { es: "Esto todavía no está disponible en tu ciudad.", en: "This is not available in your city yet." }],
-  [/en pausa/, "pausa", { es: "Tus pagos están en pausa. Escríbenos desde Ayuda.", en: "Your payouts are paused. Write to us from Help." }],
-  [/no admite pago al momento/, "sin_instante", { es: "Tu cuenta todavía no admite cobrar al momento. Agrega una tarjeta de débito en Cobros.", en: "Your account does not support instant cash out yet. Add a debit card in Payouts." }],
-  [/sin cuenta de pagos|sin tarifa/, "sin_cuenta", { es: "Conecta tu cuenta de pagos para cobrar.", en: "Connect your payout account to cash out." }],
-  [/veces hoy/, "veces", { es: "Ya cobraste las veces que se puede hoy. Mañana puedes otra vez, o espera el pago del lunes.", en: "You already cashed out as many times as allowed today. Try again tomorrow, or wait for Monday's payout." }],
-];
-class Deshacer extends Error { constructor(readonly fila: { cargo: number }) { super("vista previa"); } }
-/* El cargo de pedir `centavos` ahora, según la base: un pago de prueba dentro de una transacción que SIEMPRE se revierte. Devuelve el cargo, o por qué no. */
-async function probar(userId: string, centavos: number): Promise<{ cargo: number } | { error: string }> {
-  try {
-    await tx(async (c) => {
-      const r = await c.query<{ cargo: number }>(
-        `insert into driver_payouts (user_id, city_id, kind, amount_cents, stripe_account_id, idempotency_key, requested_by) values ($1::uuid, null, 'instant', $2, null, 'vista:' || gen_random_uuid()::text, $1::uuid)
-         returning fee_cents as cargo`, [userId, centavos]);
-      throw new Deshacer({ cargo: r.rows[0]?.cargo ?? 0 });
-    });
-    return { error: "sin fila" };
-  } catch (e) {
-    if (e instanceof Deshacer) return e.fila;
-    return { error: String((e as Error)?.message ?? e) };
-  }
-}
-/* Lo máximo que puede cobrar ahora (lo disponible menos el cargo que la base le pone a ESE monto) y lo que costaría. La base es quien dice sí o no. */
+const TEXTO: Record<Exclude<Extract<VistaCobro, { ok: false }>["razon"], "minimo" | "sin_saldo" | "otra">, Bi> = {
+  apagado: { es: "Esto todavía no está disponible en tu ciudad.", en: "This is not available in your city yet." },
+  pausa: { es: "Tus pagos están en pausa. Escríbenos desde Ayuda.", en: "Your payouts are paused. Write to us from Help." },
+  sin_instante: { es: "Tu cuenta todavía no admite cobrar al momento. Agrega una tarjeta de débito en Cobros.", en: "Your account does not support instant cash out yet. Add a debit card in Payouts." },
+  sin_cuenta: { es: "Conecta tu cuenta de pagos para cobrar.", en: "Connect your payout account to cash out." },
+  veces: { es: "Ya cobraste las veces que se puede hoy. Mañana puedes otra vez, o espera el pago del lunes.", en: "You already cashed out as many times as allowed today. Try again tomorrow, or wait for Monday's payout." },
+};
+/* Lo máximo que puede cobrar ahora y lo que costaría, o por qué no. Un solo SELECT de driver_cobro_ahora (0275, stable: no escribe nada), que usa la MISMA
+   fórmula del cargo que el disparador de driver_payouts (driver_cobro_cargo). Aquí no hay una segunda fórmula ni una escritura. */
 export async function vistaCobrarAhora(userId: string): Promise<VistaCobro> {
   if (!UUID.test(String(userId))) return { ok: false, razon: "otra", msg: { es: "No se pudo ver. Intenta otra vez.", en: "Could not check. Try again." } };
   const s = await miSaldo(userId);
-  if (!s) return { ok: false, razon: "sin_cuenta", msg: { es: "Conecta tu cuenta de pagos para cobrar.", en: "Connect your payout account to cash out." } };
-  const sin: VistaCobro = { ok: false, razon: "sin_saldo", msg: { es: "No tienes saldo disponible para cobrar ahora.", en: "You have no available balance to cash out now." } };
-  if (s.disponible < 1) return sin;
-  let monto = s.disponible;
-  for (let i = 0; i < 4 && monto >= 1; i++) {
-    const r = await probar(userId, monto);
-    if ("cargo" in r) return { ok: true, monto, cargo: r.cargo, total: monto + r.cargo, disponible: s.disponible, banco: s.cuenta?.banco ?? null };
-    const m = r.error;
-    const so = /no sobregira \(pide (\d+) \+ (\d+) y hay (\d+) disponible\)/.exec(m);
-    if (so) { monto = s.disponible - Number(so[2]); continue; }   // el cargo que dijo la base: el monto baja para que monto + cargo quepa
-    const mi = /el mínimo para cobrar ahora es (\d+)/.exec(m);
-    if (mi) { const c = Number(mi[1]); return { ok: false, razon: "minimo", minimoCents: c, msg: { es: "Tu saldo disponible todavía no llega al mínimo para cobrar ahora.", en: "Your available balance has not reached the minimum to cash out now." } }; }
-    const f = RAZONES.find(([re]) => re.test(m));
-    if (f) return { ok: false, razon: f[1], msg: f[2] };
-    return { ok: false, razon: "otra", msg: { es: "No se pudo ver. Intenta otra vez.", en: "Could not check. Try again." } };
-  }
-  return sin;
+  if (!s) return { ok: false, razon: "sin_cuenta", msg: TEXTO.sin_cuenta };
+  const f = (await db().query<{ razon: string | null; monto: number | null; cargo: number | null; disponible: string; minimo: number | null }>(
+    `select razon, monto, cargo, disponible::text, minimo from driver_cobro_ahora($1::uuid)`, [userId])).rows[0];
+  if (!f) return { ok: false, razon: "otra", msg: { es: "No se pudo ver. Intenta otra vez.", en: "Could not check. Try again." } };
+  if (f.razon === "sin_saldo") return { ok: false, razon: "sin_saldo", msg: { es: "No tienes saldo disponible para cobrar ahora.", en: "You have no available balance to cash out now." } };
+  if (f.razon === "minimo") return { ok: false, razon: "minimo", minimoCents: f.minimo ?? undefined, msg: { es: "Tu saldo disponible todavía no llega al mínimo para cobrar ahora.", en: "Your available balance has not reached the minimum to cash out now." } };
+  if (f.razon) { const t = (TEXTO as Record<string, Bi>)[f.razon]; return t ? { ok: false, razon: f.razon as keyof typeof TEXTO, msg: t } : { ok: false, razon: "otra", msg: { es: "No se pudo ver. Intenta otra vez.", en: "Could not check. Try again." } }; }
+  if (f.monto == null || f.cargo == null) return { ok: false, razon: "otra", msg: { es: "No se pudo ver. Intenta otra vez.", en: "Could not check. Try again." } };
+  return { ok: true, monto: f.monto, cargo: f.cargo, total: f.monto + f.cargo, disponible: Number(f.disponible), banco: s.cuenta?.banco ?? null };
 }
 
 /* ════════ Movimientos con cursor (la pantalla «Movimientos») ════════ */
 export async function misMovimientos(userId: string, cursor: string | null): Promise<{ filas: Movimiento[]; siguiente: string | null }> {
   return (await movimientos({ yo: userId }, userId, cursor, 30)) ?? { filas: [], siguiente: null };
-}
-
-/* Un pago (el de «Cobrar ahora» o el del lunes) por su id, solo si es suyo: lo que la pantalla enseña después de pedirlo. */
-export async function miPago(userId: string, id: string): Promise<{ monto: number; cargo: number; estado: string } | null> {
-  if (!UUID.test(String(userId)) || !ID.test(String(id))) return null;
-  return (await db().query<{ monto: number; cargo: number; estado: string }>(`select amount_cents as monto, fee_cents as cargo, status as estado from driver_payouts where id = $1::bigint and user_id = $2::uuid`, [id, userId])).rows[0] ?? null;
 }
 
 /* ════════ Cuenta ════════ */

@@ -85,6 +85,8 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
   useEffect(() => { llaveCobro.current = nuevaLlave(); }, [c]);
   const [movMas, setMovMas] = useState<Movimiento[]>([]), [movSig, setMovSig] = useState<string | null>(null);
   useEffect(() => { setMovMas([]); setMovSig(movs?.siguiente ?? null); }, [movs]);
+  const [fuenteOpt, setFuenteOpt] = useState<Record<string, boolean>>({});
+  useEffect(() => { setFuenteOpt({}); }, [turno]);
   const [invit, setInvit] = useState<InvitacionVista | null>(null);
   useEffect(() => {
     if (cod.length !== 6) { setInvit(null); return; }
@@ -407,8 +409,18 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
       if (vistas.length > 1) B.push({ type: "note", tone: "ink", icon: "info", t: E2(`Tienes ${vistas.length - 1} oferta${vistas.length > 2 ? "s" : ""} más esperando. Primero decide esta.`, `You have ${vistas.length - 1} more offer${vistas.length > 2 ? "s" : ""} waiting. Decide this one first.`) });
     }
     if (!vistas.length) {
-    B.push(...bloquesTurno({ E2, t: turno, nombre, pend, hoy, sinUbic, conectar, desconectar, unirme: () => setUnir(true),
-      fuente: (id, on) => run(() => repFuente(id, on), on ? E2("Listo: recibirás pedidos de ahí.", "Done: you will receive orders from there.") : E2("Listo: ya no recibirás pedidos de ahí.", "Done: you will no longer receive orders from there.")) }));
+    // Un interruptor manda lo contrario de lo que MUESTRA: lo que muestra incluye lo que la persona acaba de tocar (fuenteOpt) hasta que llega lo del servidor,
+    // y un toque mientras la acción sigue pendiente se ignora (dos toques rápidos no lo dejan apagado). Guardián interruptorEsperaSuAccion.
+    B.push(...bloquesTurno({ E2, t: { ...turno, fuentes: turno.fuentes.map((f) => (f.id in fuenteOpt ? { ...f, receiving: fuenteOpt[f.id]! } : f)) }, nombre, pend, hoy, sinUbic, conectar, desconectar, unirme: () => setUnir(true),
+      fuente: (id, on) => {
+        setFuenteOpt((o) => ({ ...o, [id]: on }));
+        start(async () => {
+          setErr("");
+          const r = await repFuente(id, on).catch(() => null);
+          if (!r || !r.ok) { setFuenteOpt((o) => { const n = { ...o }; delete n[id]; return n; }); setErr(!r ? E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.") : es ? r.msg.es : r.msg.en); return; }
+          setToast(on ? E2("Listo: recibirás pedidos de ahí.", "Done: you will receive orders from there.") : E2("Listo: ya no recibirás pedidos de ahí.", "Done: you will no longer receive orders from there.")); router.refresh();
+        });
+      } }));
     if (terminos.some((x) => x.estado === "propuesta")) B.push({ type: "note", tone: "info", icon: "sign", t: E2("Tu negocio te propuso lo acordado para repartir. Revísalo y acepta o rechaza.", "Your business sent you what is agreed for delivering. Review it and accept or decline."), cta: E2("Revisar", "Review"), onCta: () => ir("?t=perfil&c=trabajo") });
     if (sancion && !turno.suspendido) B.push({ type: "note", tone: "danger", icon: "lock", t: sancion === "baneo" ? E2("Tu cuenta ya no puede repartir en To’Latino.", "Your account can no longer deliver on To’Latino.") : E2("Tu cuenta de repartidor está suspendida.", "Your driver account is suspended.") });
     B.push({ type: "kpis", cols: "repeat(3,minmax(0,1fr))", items: [
@@ -432,10 +444,10 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
       if (!cobroAhora.ok) return;
       start(async () => {
         setErr("");
-        const r = await repCobrarAhora(cobroAhora.monto, llaveCobro.current).catch(() => null);
+        const r = await repCobrarAhora(cobroAhora.monto, llaveCobro.current, cobroAhora.cargo).catch(() => null);
         if (!r) { setErr(E2("No se pudo. Revisa tu señal y toca otra vez: no se cobra dos veces.", "Could not. Check your signal and tap again: it is not charged twice.")); return; }
         if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); router.refresh(); return; }
-        if (r.estado === "failed" || r.estado === "reversed") { setErr(E2("No salió. Tu dinero sigue en tu saldo.", "It did not go out. Your money is still in your balance.")); router.refresh(); return; }
+        if (r.estado === "failed" || r.estado === "reversed") { llaveCobro.current = nuevaLlave(); setErr(E2("No salió. Tu dinero sigue en tu saldo.", "It did not go out. Your money is still in your balance.")); router.refresh(); return; }
         llaveCobro.current = nuevaLlave(); setToast(E2(`Listo: ${money(r.monto)} va en camino a tu cuenta.`, `Done: ${money(r.monto)} is on its way to your account.`)); irGan(); router.refresh();
       });
     } }));

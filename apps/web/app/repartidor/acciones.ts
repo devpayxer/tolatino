@@ -8,7 +8,7 @@ import { reanudar, type RutaToken } from "@/lib/ruta";
 import { codigoTramo, moverTramo, pruebaTramo, type Estado } from "@/lib/reparto-envios";
 import { guardarPunto, ponerEnLinea, ponerFuente } from "./turno";
 import { abrirCuentaRepartidor, asentarEntrega, cobrarAhora } from "@/lib/repartidor-dinero";
-import { invitacionConTerminos, misMovimientos, vistaCobrarAhora, type InvitacionVista, type VistaCobro } from "@/lib/repartidor-ganancias";
+import { invitacionConTerminos, misMovimientos, type InvitacionVista } from "@/lib/repartidor-ganancias";
 import { responderTerminos } from "@/lib/repartidor-terminos";
 import type { Movimiento } from "@/lib/repartidor-dinero";
 
@@ -153,7 +153,7 @@ export async function repTramoPaso(tramo: string, a: Estado, o: { bolsa?: { revi
   // 9w-8 · Entregado o devuelto: el libro asienta lo CAPTURADO de ese tramo (asentarEntrega, 9w-2: una vez por cobro, la propina retenida se cobra al mismo
   // repartidor). Sin cobro capturado no asienta nada y el viaje sigue «por confirmar». Si falla, el viaje ya quedó: no se deshace (el aviso del servidor
   // lo reintenta el barrido), y nunca se le dice «no» a quien ya entregó.
-  if (r.ok && (a === "delivered" || a === "returned")) await asentarEntrega(String(tramo)).catch(() => 0);
+  if (r.ok && (a === "delivered" || a === "returned")) await asentarEntrega(String(tramo)).catch((e) => alertaAsiento(String(tramo), e));
   return r.ok ? { ok: true } : r;
 }
 export async function repTramoCodigo(tramo: string, codigo: string): Promise<R> {
@@ -173,16 +173,23 @@ export async function repTramoPrueba(tramo: string, tipo: "recogida" | "puerta" 
    El servidor decide todos los montos (lib/repartidor-ganancias.ts y lib/repartidor-dinero.ts): aquí solo se pide y se dice en palabras lo que respondió. */
 /* «Cobrar ahora»: el monto que pide es el que vio (el servidor lo vuelve a poner a prueba: no deja más de lo disponible ni más veces de las de la tarifa);
    `token` es el del intento: dos toques con el mismo token son el MISMO pago. */
+/* El asiento de un tramo entregado no salió: alerta al equipo de dinero (gateway_review, una vez por tramo; no se cierra sola) y nunca tira. */
+async function alertaAsiento(tramo: string, e: unknown): Promise<number> {
+  try {
+    const { alertar } = await import("@/lib/dinero-alertas");
+    await alertar("gateway_review", `asiento-tramo:${tramo}`, { monto: 0, detalle: {
+      es: `El tramo ${tramo} quedó entregado y su pago no se asentó en el libro del repartidor (${String((e as Error)?.message ?? e).slice(0, 120)}). Revísalo y asiéntalo a mano.`,
+      en: `Leg ${tramo} was delivered and its pay was not posted to the driver's ledger (${String((e as Error)?.message ?? e).slice(0, 120)}). Check it and post it by hand.` } });
+  } catch { /* la alerta nunca tira: lo que falla queda en el registro del servidor */ }
+  return 0;
+}
 type Mal = Extract<R, { ok: false }>;
-export async function repCobrarAhora(centavos: number, token: string): Promise<{ ok: true; monto: number; cargo: number; estado: string } | { ok: false; msg: Bi; sinSesion?: true }> {
+/* `cargoVisto` es el cargo que la persona VIO antes de confirmar: solo se compara (si la base pone otro, no se cobra), nunca es un monto ni un cargo. */
+export async function repCobrarAhora(centavos: number, token: string, cargoVisto: number): Promise<{ ok: true; monto: number; cargo: number; estado: string } | { ok: false; msg: Bi; sinSesion?: true }> {
   const u = await quien();
   if (!u) return NO as Mal;
-  const r = await cobrarAhora(u.id, Number(centavos), String(token ?? ""));
+  const r = await cobrarAhora(u.id, Number(centavos), String(token ?? ""), Number(cargoVisto));
   return r.ok ? { ok: true, monto: r.monto, cargo: r.cargo, estado: r.estado } : r;
-}
-export async function repVistaCobro(): Promise<VistaCobro | null> {
-  const u = await quien();
-  return u ? vistaCobrarAhora(u.id) : null;
 }
 export async function repMovimientos(cursor: string | null): Promise<{ filas: Movimiento[]; siguiente: string | null } | null> {
   const u = await quien();

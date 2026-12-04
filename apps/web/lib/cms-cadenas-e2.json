@@ -17332,7 +17332,7 @@
   {"id":"REP.e2-7584ecea1e5c","es":"Recogí, voy en camino","en":"Picked up, on my way","max_len":40,"locked":false,"n":1,"donde":["app/repartidor/Repartidor.tsx"]},
   {"id":"REP.e2-79741b7b6a03","es":"PROPINAS","en":"TIPS","max_len":40,"locked":false,"n":1,"donde":["app/repartidor/Repartidor.tsx"]},
   {"id":"REP.e2-7ace01c7613a","es":"Estoy en la puerta, ¿me abres?","en":"I'm at the door, can you open?","max_len":50,"locked":false,"n":1,"donde":["app/repartidor/Repartidor.tsx"]},
-  {"id":"REP.e2-7be8570eb3af","es":"No se pudo. Revisa tu señal.","en":"Could not. Check your signal.","max_len":50,"locked":false,"n":8,"donde":["app/(puerta)/puerta/Inicio.tsx","app/(puerta)/puerta/Puerta.tsx","app/e/[code]/AceptarEquipo.tsx","app/repartidor/Repartidor.tsx"]},
+  {"id":"REP.e2-7be8570eb3af","es":"No se pudo. Revisa tu señal.","en":"Could not. Check your signal.","max_len":50,"locked":false,"n":9,"donde":["app/(puerta)/puerta/Inicio.tsx","app/(puerta)/puerta/Puerta.tsx","app/e/[code]/AceptarEquipo.tsx","app/repartidor/Repartidor.tsx"]},
   {"id":"REP.e2-7c18cf3a7960","es":"Tu cuenta de repartidor está suspendida.","en":"Your driver account is suspended.","max_len":60,"locked":false,"n":1,"donde":["app/repartidor/Repartidor.tsx"]},
   {"id":"REP.e2-7cb7e1cc4e84","es":"Moto","en":"Motorbike","max_len":40,"locked":false,"n":2,"donde":["app/repartidor/Repartidor.tsx","app/repartidor/cuenta-bloques.ts"]},
   {"id":"REP.e2-7d76a30f5a71","es":"Toca el timbre","en":"Ring the bell","max_len":40,"locked":false,"n":1,"donde":["app/repartidor/Repartidor.tsx"]},

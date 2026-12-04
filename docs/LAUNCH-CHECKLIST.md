@@ -5857,6 +5857,20 @@ hecha o apagada por su interruptor con la decisión del fundador._
       `return` al devolver**; (c) **un barrido** que asiente los tramos entregados cuyo asiento falló o se perdió (el `.catch(() => 0)` de
       `repTramoPaso` lo calla; el viaje ya quedó entregado); (d) decidir si `partially_refunded` y un `clawback` cambian lo que se muestra; y un caso
       de punta a punta que cuadre a $0.00 (entrega, vuelta, propina) cuando existan (a) y (b).
+- [ ] **→ 9w-12** · **El barrido de tramos entregados sin asiento (revisión de Opus a 9w-8, A3):** si `asentarEntrega` falla en «Entregado»/«Devuelto»,
+      9w-8 deja una alerta de dinero (`gateway_review`, sujeto `asiento-tramo:<tramo>`, una vez por tramo, que se cierra a mano) y el viaje queda «Por
+      confirmar». Nadie lo reintenta solo todavía: falta el barrido que asiente esos tramos (idempotente por la llave del cobro) y cierre la alerta. Menor:
+      `asentarEntrega` cobra la propina en Stripe dentro de la respuesta del toque; pasarlo al barrido o a segundo plano.
+- [ ] **→ 9w-10** · **Interruptores con el mismo patrón en el panel y el admin (9w-8, A4):** el de las fuentes de la app del Repartidor ya muestra lo que
+      se tocó y espera su acción (guardián `interruptorEsperaSuAccion`, solo `apps/web/app/repartidor`). Decenas de `onTg: () => run(… !x.on …)` del panel
+      del negocio y del Super Admin mandan lo contrario de las props sin esperar: dos toques rápidos pueden dejarlos al revés. No se revisaron (fuera de
+      este encargo); si el patrón es real allí, un solo arreglo en el bloque `rows` de `packages/ui` (esperar a que `pend` baje) y extender el guardián.
+- [x] **→ 9w-8** · **INESTABLE `dlv9w7` «prenderla otra vez la deja recibir» (arreglada en 9w-8):** era un fallo real de la pantalla (dos toques mandaban el
+      mismo valor sobre props viejas). Arreglo en la pantalla (`fuenteOpt` + ignorar el toque mientras la acción está pendiente) y en la prueba (espera a
+      la pantalla, y un caso de dos toques rápidos).
+- [ ] **→ 9w-10** · **Llave del intento tras un pago fallido y «Entregado» del fijo (menores de la revisión de Opus):** la llave del intento de «Cobrar
+      ahora» ya se renueva tras un pago `failed` (M4); falta: sin cuenta y con saldo $0 Ganancias no enseña «Conectar» (M6) y la prueba de punta a punta de
+      «Devuelto» con asiento y de dos pestañas con tokens distintos (M8).
 - [ ] **→ 9w-10** · **El pago del fijo se lee con los términos VIGENTES (revisión de Fable a 9w-7b, 4):** un viaje viejo abierto con `?v=` cambia de
       monto si el negocio cambia lo acordado, o pasa a «Lo acordado con tu negocio» si los termina (la oferta usa el mismo criterio). Guardar el monto
       acordado en el tramo al aceptar, o leer los términos vigentes a la hora de la entrega.
@@ -5866,10 +5880,10 @@ hecha o apagada por su interruptor con la decisión del fundador._
 - [ ] **→ 9w-10** · **Piezas que 9w-8 no tiene en el sistema de diseño y no inventó:** subir un documento y su fecha de vencimiento, el aviso de
       antecedentes con «Acepto», el alta del independiente (§6.1: no hay diseño), elegir el monto de «Cobrar ahora» (hoy cobra el máximo que alcanza;
       el servidor ya acepta cualquier monto válido) y los impuestos (1099) del independiente.
-- [ ] **→ 9w-12** · **Revisión por otro modelo de la vista previa de «Cobrar ahora» (9w-8):** `probar()` (lib/repartidor-ganancias.ts) inserta un pago
-      de prueba en `driver_payouts` dentro de una transacción que SIEMPRE se revierte (lanza `Deshacer` tras el insert) para leer el cargo que pone el
-      disparador de la base, sin una segunda fórmula. Toca el camino del dinero: debe revisarlo un modelo distinto del que lo escribió (regla 14); mirar
-      también que el insert de prueba no active efectos laterales (notificaciones, secuencias) y su costo con muchos pagos.
+- [x] **→ 9w-12** · **La vista previa de «Cobrar ahora» ya no escribe (revisión de Opus a 9w-8, A2):** la primera versión (`probar()`, un pago de prueba
+      dentro de una transacción revertida) se QUITÓ. Ahora la pantalla lee `driver_cobro_ahora(persona)` (migración 0275, `stable`, un solo select) y el
+      disparador de `driver_payouts` y la pantalla comparten `driver_cobro_cargo(ciudad, monto)`: una sola fórmula. Falta que un modelo distinto del que
+      la escribió revise 0275 (toca el disparador del dinero: `driver_payouts_antes` cambia solo en esa línea) antes de producción.
 - [ ] **→ 9w-12** · **Ganancias del fijo cuenta entregas, no dinero (9w-8):** el fijo ve entregas y propinas; lo que le paga el negocio no entra a la
       app (se paga fuera). Si el producto decide llevar su pago a un libro, es lógica nueva de dinero.
 - [ ] **→ 9b** · **El deshacer de una prueba que se guarda (`pruebas/lib/deshacer-base.cjs`, dlv9w7) necesita la base para ella sola (segunda

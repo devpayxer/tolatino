@@ -69,9 +69,20 @@ const dice = (t, c) => new RegExp(usd(c).replace(/[$.]/g, '\\$&') + '(?!\\.?\\d)
     ok(await visible(pI, "To'Latino") && await visible(pI, 'Pedidos independientes'), '1a · su fuente: To’Latino, pedidos independientes');
     await shot(pI, '1a');
     const sw = pI.getByRole('switch').first();
-    await sw.click(); ok(await espera(() => sql(`select indep_receiving from driver_profiles where user_id = '${uIndep}'`), 'f') === 'f', 'apagar la fuente la apaga en su perfil');
+    // El interruptor se espera A LA PANTALLA (no solo a la base): el segundo toque sale de lo que se ve (revisión de 9w-8; antes salía de props viejas y lo dejaba apagado).
+    const marca = async (v) => { for (let i = 0; i < 40; i++) { if (await sw.getAttribute('aria-checked') === v) return true; await esp(250); } return false; };
+    const dePerfil = () => sql(`select indep_receiving from driver_profiles where user_id = '${uIndep}'`);
+    await sw.click(); ok(await espera(dePerfil, 'f') === 'f' && await marca('false'), 'apagar la fuente la apaga en su perfil y en la pantalla');
     ok(await boton(pI, 'Conectarme').isDisabled(), 'sin ninguna fuente prendida, «Conectarme» no se puede tocar');
-    await sw.click(); ok(await espera(() => sql(`select indep_receiving from driver_profiles where user_id = '${uIndep}'`), 't') === 't', 'prenderla otra vez la deja recibir');
+    await sw.click(); ok(await espera(dePerfil, 't') === 't' && await marca('true'), 'prenderla otra vez la deja recibir (en la base y en la pantalla)');
+    // Dos toques rápidos: o el segundo se ignora (la acción seguía pendiente: queda apagado) o se aplica sobre lo que se ve (queda prendido); NUNCA el mismo valor
+    // dos veces sobre props viejas, que dejaba la base distinta de lo que la persona vio. Pantalla y base dicen lo mismo, de forma estable.
+    await sw.click(); await sw.click(); await esp(3000);
+    const baseDos = sql(`select indep_receiving from driver_profiles where user_id = '${uIndep}'`), pantDos = await sw.getAttribute('aria-checked');
+    ok((baseDos === 'f' && pantDos === 'false') || (baseDos === 't' && pantDos === 'true'), `dos toques rápidos al interruptor: la pantalla (${pantDos}) y la base (${baseDos}) dicen lo mismo`);
+    await pI.reload(); await esp(1500);
+    ok(await sw.getAttribute('aria-checked') === (baseDos === 't' ? 'true' : 'false'), 'y al recargar sigue igual (lo que se vio es lo que quedó)');
+    if (baseDos === 'f') { await sw.click(); ok(await espera(dePerfil, 't') === 't' && await marca('true'), 'y un toque después lo vuelve a prender'); }
     await boton(pI, 'Conectarme').click();
     ok(await visible(pI, 'Buscando pedidos'), '1b · «Buscando pedidos»');
     ok(await espera(() => sql(`select online from driver_profiles where user_id = '${uIndep}'`), 't') === 't', 'en la base: conectada');

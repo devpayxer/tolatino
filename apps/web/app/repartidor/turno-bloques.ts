@@ -68,7 +68,7 @@ export function bloquesTurno(a: { E2: Tr; t: Turno; nombre: string; pend: boolea
   if (on && a.sinUbic) B.push({ type: "note", tone: "warn", icon: "pin", t: E2("Sin tu ubicación no te llegan pedidos de To'Latino. Actívala en los ajustes del teléfono.", "Without your location you do not get To'Latino orders. Turn it on in the phone settings.") });
   if (!t.fuentes.length) B.push({ type: "note", tone: "ink", icon: "info", t: E2("Todavía no recibes pedidos de ningún lugar. Entra a un negocio con un código o termina tu alta en Cuenta.", "You do not receive orders from anywhere yet. Join a business with a code or finish your sign-up in Account.") });
   else B.push({ type: "rows", k: `${E2("RECIBIR PEDIDOS DE", "RECEIVE ORDERS FROM")} · ${t.fuentes.filter((f) => f.receiving && f.puede).length}/${t.fuentes.length}`,
-    items: t.fuentes.map((f): Fila => ({ key: f.id, icon: f.kind === "independent" ? "truck" : "store", t: fnom(f), s: fsub(f), tgOn: f.receiving && f.puede, onTg: () => a.fuente(f.id, !(f.receiving && f.puede)), lock: !f.puede })) });
+    items: t.fuentes.map((f): Fila => ({ key: f.id, icon: f.kind === "independent" ? "truck" : "store", t: fnom(f), s: fsub(f), tgOn: f.receiving && f.puede, onTg: () => { if (!a.pend) a.fuente(f.id, !(f.receiving && f.puede)); }, lock: !f.puede })) });
   B.push({ type: "rows", items: [{ icon: "users", t: E2("Unirme a un negocio con un código", "Join a business with a code"), chev: true, onClick: a.unirme }] });
   if (on) {
     B.push({ type: "acts", items: [{ l: E2("Desconectarme", "Go offline"), v: "secondary", off: a.pend, onClick: a.desconectar }] });

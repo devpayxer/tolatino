@@ -21,7 +21,7 @@ independientes (los que trabajan por su cuenta, no los del equipo de un negocio)
   «en espera»). Luego **Hoy** y **Esta semana** (viajes, propinas y total), las barras de los **últimos 7 días**, **Por negocio**, tus **viajes** y tus
   **movimientos** (con **Ver más**). Todas las cifras las da el servidor desde tu libro; la app solo las muestra y nunca las calcula.
 - **«Cobrar ahora», paso a paso.** Toca **Cobrar ahora** en Ganancias. Ves **Recibes**, el **Cargo** y lo que **sale de tu saldo**, y a qué banco va. Si
-  lo disponible no alcanza para el monto y su cargo, la app baja el monto al máximo que sí alcanza. Confirmas con **Cobrar $… ahora**. Si la base dice que
+  lo disponible no alcanza para el monto y su cargo, la app baja el monto al máximo que sí alcanza. Confirmas con **Cobrar $… ahora**. Si mientras tanto el cargo cambió (por ejemplo, To'Latino ajustó la tarifa), **no se cobra** y la app te dice «El cargo cambió. Míralo otra vez antes de cobrar»: vuelves a verlo y confirmas con el cargo nuevo. Si la base dice que
   no se puede, la app lo explica con su razón: pagos en pausa, sin cuenta conectada, sin tarjeta para cobro al momento, por debajo del mínimo, ya
   cobraste las veces del día o no hay saldo disponible.
 - **Pago en camino y pago fallido.** Un pago que sale (**Por salir** o **En camino**) se ve arriba, con su monto y su banco. Si el banco lo devuelve,
@@ -77,7 +77,7 @@ drivers (those who work on their own, not a business's team). Version: Dec 4, 20
   **activity** (with **See more**). Every figure comes from the server and your ledger; the app only shows it and never calculates it.
 - **«Cash out now», step by step.** Tap **Cash out now** in Earnings. You see **You get**, the **Fee**, what **comes out of your balance** and which bank
   it goes to. If what is available does not cover the amount plus its fee, the app lowers the amount to the most that fits. You confirm with **Cash out
-  $… now**. If the database says it cannot be done, the app explains why: payouts paused, no connected account, no debit card for instant payouts, below
+  $… now**. If the fee changed in the meantime (for example, To'Latino adjusted the rate), **nothing is charged** and the app says «The fee changed. Look at it again before cashing out»: you see it again and confirm with the new fee. If the database says it cannot be done, the app explains why: payouts paused, no connected account, no debit card for instant payouts, below
   the minimum, you already cashed out the times allowed today, or nothing is available.
 - **Payout on its way and failed payout.** A payout that is leaving (**About to leave** or **On the way**) shows at the top with its amount and bank. If
   the bank returns it, Earnings says «Your payout of $… did not reach your bank. The money went back to your balance» and the entry stays in your list.
