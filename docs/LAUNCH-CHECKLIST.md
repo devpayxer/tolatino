@@ -5723,3 +5723,55 @@ hecha o apagada por su interruptor con la decisión del fundador._
 - [ ] **→ 9w-12** · **El barrido del despacho a escala (9w-4):** `barrerDespacho` da la ronda a lo sumo a 200 tramos buscando por minuto, uno por uno
       (cada ronda: fase, candidatos, OSRM y la oferta). Con muchas ciudades, por tandas con cursor (`lib/barrido-uno.ts › porTandas`) y la llamada a
       OSRM (`llegadas`, una por ronda) con su tope y su caché por punto; medirlo con la carga de 9w-12 antes de encender `reparto.independientes`.
+- [ ] **→ 9w-12** · **Candados cruzados en el despacho (revisión de 9w-4):** `despacho_aceptar` toma la oferta y después el tramo; `tramo_mover`
+      (soltar, reasignar, cancelar) toma el tramo y su trigger cierra las ofertas abiertas. Dos a la vez en sentido contrario pueden trabarse (40P01).
+      Tomarlos en el mismo orden (primero el tramo) o reintentar una vez ante 40P01 en `aceptarTramo`/`soltarTramo`/`reasignarTramo`; probarlo con la
+      carga de 9w-12 (el repro de la revisión: `candado.cjs`).
+- [ ] **→ 9w-12** · **Tope por llamada de vencer y agotar (revisión de 9w-4):** `despacho_vencer` y `despacho_agotar` recorren TODO lo vencido en una
+      sola llamada (`for update skip locked`, sin límite). Con miles a la vez, una llamada larga: un tope por vuelta (como la ronda, 200) y que el
+      barrido siga en la próxima.
+- [ ] **→ 9w-12** · **El costo de `despacho_candidatos` (revisión de 9w-4):** el `or p_fase = 'directa'` del filtro de distancia impide usar el índice
+      GIST de `last_geom`, y cada conectado llama funciones (`repartidor_sancionado`, `driver_puede_recibir_indep`, `repartidor_ocupado`) fila por
+      fila. Partir la consulta (directa aparte) y medirla con miles de conectados por ciudad antes de encender `reparto.independientes`.
+- [ ] **→ 9w-12** · **OSRM caído en el barrido (revisión de 9w-4):** si `llegadas` falla, cada ronda de la corrida lo vuelve a intentar (hasta 200
+      llamadas que esperan su tiempo). Cortar tras el primer fallo de la corrida y seguir con la distancia en línea recta.
+- [ ] **→ 9w-12** · **Tramos anteriores a 0271 sin `delivery_searches` (revisión de 9w-4):** un tramo que ya estaba «buscando» antes de 0271 no tiene
+      su búsqueda (nace al entrar a buscar): la ronda no sabe su plazo y nunca se agota. En el sandbox no hay; antes de producción, una migración que
+      les abra su búsqueda (o los vuelva a «programado»), y el guardián que lo compruebe.
+- [ ] **→ 9w-12** · **`leg_charges.leg_id` sin llave foránea (revisión de 9w-4):** `leg_charges_dueno` (0271) se salta un cobro cuyo `leg_id` no está
+      en `delivery_legs` (las pruebas de 9w-2 usan ids sintéticos). Con la FK de 9w-12 (`not valid` + `validate`), quitar ese atajo.
+- [ ] **→ 9w-7** · **La posición que no se apaga si la app muere (revisión de 9w-4):** desconectarse borra el punto, pero si la app se cierra sin
+      decirlo el repartidor queda «en línea» con su último punto (lo filtra `despacho_punto_seg` para ofrecer, pero sigue figurando conectado). Al
+      hacer la app: el latido, y que el barrido lo desconecte pasado el plazo.
+- [ ] **→ 9w-7** · **Un viaje a la vez en los dos sentidos (revisión de 9w-4):** `despacho_aceptar` mira `repartidor_ocupado` (tramos y pedidos), pero
+      `aceptarOferta` y `asignarRepartidor` de 0144 (los pedidos de comida y mercado) no miran los tramos: quien lleva un Envío puede tomar un pedido.
+      Que los dos caminos pregunten lo mismo (`repartidor_ocupado`) y su caso al revés.
+- [ ] **→ 9w-7** · **Aceptar no vuelve a mirar el interruptor (revisión de 9w-4):** `despacho_aceptar` vuelve a exigir los papeles del independiente
+      pero no `despacho_indep_permitido` (el interruptor `reparto.independientes` de su ciudad): si se apaga con una oferta abierta, se puede aceptar.
+- [ ] **→ 9w-9** · **Historial de posición indirecto (revisión de 9w-4):** `delivery_leg_events.geom` (el punto de cada paso) y
+      `delivery_offer_targets.eta_s` (la llegada estimada al ofrecer) dicen dónde estaba el repartidor. Darles su plazo y purga (`ubic_retener_dias`)
+      y ampliar el guardián `posicionSinHistorial` a esas columnas.
+- [ ] **→ 9w-9** · **«Descargar mis datos» y los destinatarios de las ofertas (revisión de 9w-4):** decidir si `delivery_offer_targets` sale en la
+      descarga del repartidor (las ofertas que recibió, su resultado y su motivo al rechazar: el `reason` es suyo) y agregarlo al mapa de datos.
+- [ ] **→ 9w-9** · **El 360° y las ofertas recibidas (revisión de 9w-4):** el 360° del repartidor cuenta «ofertas recibidas» por `business_id`; las de
+      tramos a un independiente no tienen negocio y no salen. Contarlas por `delivery_offer_targets`.
+- [ ] **→ 9w-10** · **Reasignar sin destino (revisión de 9w-4):** `reasignarTramo` sin destino sobre un tramo `offered` o `searching` no hace nada y
+      devuelve «hecho». Que diga «ya está buscando» (o cierre la oferta y vuelva a ofrecer) con su caso al revés.
+- [ ] **→ 9w-10** · **El quitado por el negocio vuelve a recibirlo (revisión de 9w-4):** un repartidor al que el negocio le quitó el tramo
+      (`reasignarTramo`) puede volver a recibirlo en la ronda siguiente; quien lo soltó no. Que quitado cuente como soltado para esa búsqueda.
+- [ ] **→ 9w-10** · **Reasignar del negocio sin `txAuditada` (revisión de 9w-4):** el equipo de To'Latino reasigna con su auditoría; el negocio, desde
+      su panel, todavía no deja su línea en la auditoría del panel. Con la pantalla de 9w-10, `txAuditada` como el resto del panel.
+- [ ] **→ 9w-10** · **El ritmo real de las rondas (revisión de 9w-4):** el barrido corre cada minuto; una oferta de 40 s que vence espera hasta el
+      próximo barrido para pasar al siguiente (~60 s por ronda). Medir y decidir (fundador) si la ronda siguiente sale al vencer (un aviso diferido).
+- [ ] **→ 9w-10** · **«Ya está listo» abre la vuelta antes de retener (revisión de 9w-4):** `shipments_listo_abre_vuelta` pone la vuelta a buscar
+      aunque su dinero no esté retenido; a independientes no se le ofrece sin retener (la fase espera), pero queda «buscando». Retener al marcar «Ya
+      está listo» (9w-10) o abrirla solo con lo retenido.
+- [ ] **→ 9w-10** · **La incidencia del repartidor que ya no puede (revisión de 9w-4):** si lo banean o suspenden con el paquete en la mano, queda una
+      incidencia abierta (una por envío, `delivery_incidents_una`). Si soporte la cierra sin mover el tramo, la red del barrido abre otra en la
+      siguiente vuelta: cerrar la incidencia exige mover el tramo (entregado, devuelto o cancelado) en la pantalla de soporte.
+- [ ] **→ 9w-11** · **Programado sin retención (revisión de 9w-4):** un Mandao programado que empieza a buscar sin su dinero retenido y se agota
+      avisa «nadie lo tomó» como si se hubiera soltado algo (no había nada retenido). Con el flujo de pago de 9w-11, retener antes de abrir la
+      búsqueda y el aviso que corresponda.
+- [ ] **→ 9w-11** · **«Nadie lo tomó» y el proceso que se cae (revisión de 9w-4):** el aviso sale después de soltar el dinero; si el proceso muere
+      entre `despacho_agotar` y el aviso de un tramo sin nada retenido, no se vuelve a avisar (lo retenido sí se reintenta, y avisa al soltarse).
+      Un aviso pendiente en la base (`notify_after`) lo cerraría.
