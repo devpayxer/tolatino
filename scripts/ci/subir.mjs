@@ -681,6 +681,8 @@ export function seleccionDirecta({ archivos = [], catalogo = [], buscar = () => 
     try { rutas = buscar(agujaDe(f)) ?? []; } catch { rutas = []; }
     for (const r of rutas) { const t = porArchivo.get(r); if (t) pon(t, `nombra ${agujaDe(f)}`); }
   }
+  // arreglo-t7 · Las que entran a la ruta de una pantalla cambiada (la misma regla que la dirigida).
+  for (const { ruta, rutas } of quienesEntran(archivos, buscar)) for (const r of rutas) { const t = porArchivo.get(r); if (t) pon(t, `entra a ${ruta}`); }
   for (const { prueba, por } of porMigracion({ archivos, catalogo, buscar, migr })) pon(prueba, por);
   return [...sel.values()];
 }
@@ -768,6 +770,31 @@ export function catalogoDe(rutas) {
 /** La aguja de un archivo para buscarlo en las pruebas: con su carpeta inmediata (para no casar medio repo). */
 export const agujaDe = (f) => { const p = String(f).split("/"); return p.length >= 2 ? p.slice(-2).join("/") : p[0]; };
 
+/** 4 dic (arreglo-t7, CI 47431801342) · La RUTA de la pantalla a la que pertenece un archivo de apps/web/app («/repartidor» para
+    app/repartidor/Repartidor.tsx o turno-bloques.ts): las pruebas que ENTRAN a esa ruta son de lo tocado aunque no nombren el archivo. 9w-7 cambió la
+    pantalla del Repartidor y rep2l, neg9n y merc9n (que entran a /repartidor, sin nombrar Repartidor.tsx) no se corrieron hasta la corrida entera.
+    Solo rutas fijas (sin [dinámicas]: «/n/» casaría medio repo), sin /api, sin carpetas privadas «_x» ni la raíz; sin grupos «(x)» ni paralelas «@x». */
+export function rutaDePantalla(f) {
+  const m = /^apps\/web\/app\/(.+)\/[^/]+$/.exec(String(f ?? ""));
+  if (!m) return null;
+  const segs = m[1].split("/").filter((x) => x && !/^\(.*\)$/.test(x) && !x.startsWith("@"));
+  if (!segs.length || segs[0] === "api" || segs.some((x) => x.startsWith("_") || /[\[\]]/.test(x) || !/^[a-z0-9][a-z0-9\-.]*$/i.test(x))) return null;
+  return `/${segs.join("/")}`;
+}
+/** Cómo la escribe una prueba: entre comillas (o tras «B + '») y seguida de comilla, «?», «/» o «#» («'/repartidor'», «`/repartidor?p=${n}`»). Así
+    «/repartidor» no casa «/admin/repartidores» ni «lib/repartidor.ts». */
+export const agujasDeRuta = (ruta) => (ruta ? ["'", "`", '"'].flatMap((q) => ["'", "`", '"', "?", "/", "#"].map((e) => `${q}${ruta}${e}`)) : []);
+/** Las pruebas que entran a la ruta de una pantalla cambiada: [{ ruta, rutas: [archivos de prueba] }], una búsqueda por aguja y por ruta (sin repetir). */
+export function quienesEntran(archivos, buscar) {
+  const out = [];
+  for (const ruta of [...new Set((archivos ?? []).map(rutaDePantalla).filter(Boolean))]) {
+    const rutas = new Set();
+    for (const a of agujasDeRuta(ruta)) { let r = []; try { r = buscar(a) ?? []; } catch { r = []; } for (const x of r) rutas.add(x); }
+    out.push({ ruta, rutas: [...rutas] });
+  }
+  return out;
+}
+
 /** La dirigida propuesta: las pruebas cambiadas o nuevas + las que nombran un archivo cambiado + --mas. Nunca resta.
     buscar(aguja) → rutas de pruebas que la contienen. validar(nombres) → { ok, motivo }. */
 export function dirigida({ archivos, catalogo, buscar = () => [], mas = [], validar = null, migr = null }) {
@@ -783,6 +810,8 @@ export function dirigida({ archivos, catalogo, buscar = () => [], mas = [], vali
     const entero = casa(AL_REVES_ENTERO, f);
     for (const r of rutas) { const t = porArchivo.get(r); if (t && t.archivo !== f && !(entero && t.carril === "alreves")) pon(t, `nombra ${agujaDe(f)}`); }
   }
+  // arreglo-t7 · Y las que entran a la ruta de una pantalla cambiada (rutaDePantalla).
+  for (const { ruta, rutas } of quienesEntran(archivos, buscar)) for (const r of rutas) { const t = porArchivo.get(r); if (t && !archivos.includes(t.archivo)) pon(t, `entra a ${ruta}`); }
   for (const { prueba, por } of porMigracion({ archivos, catalogo, buscar, migr })) pon(prueba, por);
   for (const n of mas) {
     if (!NOMBRE_PRUEBA.test(n)) { errores.push(`«${n}» no es un nombre de prueba`); continue; }
@@ -2992,6 +3021,19 @@ async function casos() {
   let d = dirigida({ archivos: ["apps/web/lib/eventos.ts", "pruebas/e2e/adm7i.cjs", "scripts/ci/alcance.mjs"], catalogo: cat, buscar });
   ok(d.pruebas.map((t) => t.nombre).join() === "adm7i,evt6c,alreves9vd" && !d.alrevesEntero && !d.errores.length, `la dirigida: la cambiada + las que nombran un archivo cambiado (${d.pruebas.map((t) => t.nombre).join(" ")})`);
   ok(agujaDe("apps/web/lib/eventos.ts") === "lib/eventos.ts" && agujaDe(".dockerignore") === ".dockerignore", "la aguja lleva la carpeta inmediata");
+  // arreglo-t7 · Las que ENTRAN a la ruta de una pantalla cambiada (9w-7 cambió /repartidor y rep2l, neg9n y merc9n no se corrieron).
+  ok(rutaDePantalla("apps/web/app/repartidor/turno-bloques.ts") === "/repartidor" && rutaDePantalla("apps/web/app/repartidor/sin-conexion/local.ts") === "/repartidor/sin-conexion"
+    && rutaDePantalla("apps/web/app/(app)/cuenta/page.tsx") === "/cuenta" && [ "apps/web/app/api/repartidor/foto/route.ts", "apps/web/app/_cascara/HojaPermiso.tsx", "apps/web/app/layout.tsx",
+      "apps/web/app/n/[id]/page.tsx", "apps/web/lib/repartidor.ts", "pruebas/e2e/rep2l.cjs", null].every((f) => rutaDePantalla(f) === null), "la ruta de una pantalla: fija, sin api, privadas, raíz ni dinámicas");
+  { const ag = agujasDeRuta("/repartidor");
+    ok(ag.includes("'/repartidor'") && ag.includes("`/repartidor?") && ag.includes("'/repartidor?") && !ag.some((a) => "'/admin/repartidores'".includes(a) || "lib/repartidor.ts".includes(a) || "'/repartidores'".includes(a)), "las agujas de la ruta no casan /admin/repartidores ni lib/repartidor.ts");
+    const catR = catalogoDe(["pruebas/e2e/rep2l.cjs", "pruebas/e2e/merc9n.cjs", "pruebas/e2e/adm4y.cjs", "pruebas/e2e/evt6c.cjs"]);
+    const textos = { "pruebas/e2e/rep2l.cjs": "await j.goto(B + '/repartidor');", "pruebas/e2e/merc9n.cjs": "await r.goto(B + `/repartidor?p=${NA}`);", "pruebas/e2e/adm4y.cjs": "a.goto(B + '/admin/repartidores')", "pruebas/e2e/evt6c.cjs": "lib/repartidor.ts" };
+    const busR = (a) => Object.keys(textos).filter((f) => textos[f].includes(a));
+    const dR = dirigida({ archivos: ["apps/web/app/repartidor/turno-bloques.ts"], catalogo: catR, buscar: busR }).pruebas, sR = seleccionDirecta({ archivos: ["apps/web/app/repartidor/turno-bloques.ts"], catalogo: catR, buscar: busR });
+    ok(dR.map((t) => t.nombre).sort().join() === "merc9n,rep2l" && sR.map((t) => t.nombre).sort().join() === "merc9n,rep2l" && dR.every((t) => t.por.includes("entra a /repartidor")),
+      `una pantalla cambiada trae las pruebas que entran a su ruta, en la dirigida y en lo tocado (${dR.map((t) => t.nombre).join(" ")} · ${sR.map((t) => t.nombre).join(" ")})`);
+    ok(!dirigida({ archivos: ["apps/web/lib/repartidor-x.ts"], catalogo: catR, buscar: busR }).pruebas.length, "un archivo fuera de app/ no trae las que entran a una ruta"); }
   d = dirigida({ archivos: ["guardianes/run.mjs"], catalogo: cat, buscar: () => ["pruebas/alreves/alreves9vd.cjs", "pruebas/e2e/evt6c.cjs"] });
   ok(d.pruebas.map((t) => t.nombre).join() === "evt6c", "de guardianes/run.mjs solo se suman las de punta a punta que lo nombran (las al revés corren enteras)");
   ok(d.alrevesEntero && clases(["guardianes/run.mjs"]).alrevesEntero && clases(["pruebas/lib/arbol.cjs"]).alrevesEntero && clases(["pruebas/correr.mjs"]).alrevesEntero, "toca guardianes/run.mjs (o pruebas/correr.mjs, pruebas/lib/) → al revés entero");

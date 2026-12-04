@@ -84,8 +84,11 @@ const money = require('../lib/usd.cjs'); // la regla real del dinero (lib/dinero
     for (let i = 0; i < 60 && !drv(); i++) await dormir(250);
     DID = drv();
     ok(!!DID, 'el repartidor entra al equipo del mercado con el código');
-    await r.goto(B + '/repartidor'); await clic(r.getByRole('switch').first()); await verV(r.getByText(/Estás en línea/));
-    ok(sql(`select online::text from delivery_drivers where id = ${DID}`) === 'true', 'el repartidor se pone en línea');
+    // 9w-7 · La app nueva: «Desconectado» con «Recibir pedidos de» (el mercado, prendido de fábrica) y «Conectarme» (antes, un interruptor «En línea»).
+    await r.goto(B + '/repartidor'); await verV(r.getByText('Desconectado', { exact: true }));
+    ok(/RECIBIR PEDIDOS DE · 1\/1/.test(await texto(r)) && !!(await vis(r.getByText(NOMBRE, { exact: true }))) && sql(`select receiving::text from delivery_drivers where id = ${DID}`) === 'true', 'recibe pedidos del mercado (1/1) antes de conectarse');
+    await clic(r.getByRole('button', { name: 'Conectarme', exact: true })); await verV(r.getByText('Buscando pedidos', { exact: true }));
+    ok(await espera(() => sql(`select online::text from delivery_drivers where id = ${DID}`), 'true') === 'true', 'el repartidor se pone en línea');
 
     // ── El pedido: envío con tarjeta ──
     const pedir = async (lines) => {
@@ -128,9 +131,10 @@ const money = require('../lib/usd.cjs'); // la regla real del dinero (lib/dinero
     ok(sql(`select count(*) from notifications where tpl = 'drv_oferta' and ref_id = '${NA}' and position('${CLI.slice(-4)}' in body) = 0`) === '1', 'al repartidor le llega la oferta (sin el teléfono del cliente)');
     await h.screenshot({ path: OUT + 'merc9n-a1-oferta-panel-1360.png', fullPage: true });
     // Repartidor: la oferta del mercado.
-    await r.goto(B + '/repartidor'); await verV(r.getByText(/te ofrece un pedido del mercado/));
+    // 9w-7 · La oferta es la pantalla «Nuevo pedido» (bloquesOferta): el mercado arriba («<MERCADO> · MERCADO»), cuánto gana, millas, a dónde y la cuenta regresiva.
+    await r.goto(B + '/repartidor'); await verV(r.getByText(`${NOMBRE.toUpperCase()} · MERCADO`, { exact: true }));
     const tr = await texto(r);
-    ok(/LLEVAS/.test(tr) && /3 artículos/.test(tr) && /Pagado/.test(tr) && tr.includes(NOMBRE) && tr.includes('420 N Wyoming St'), 'la oferta dice el mercado, a dónde, cuántos artículos y «Pagado»');
+    ok(/Nuevo pedido/.test(tr) && /Quedan \d+ s para aceptar/.test(tr) && /GANAS/.test(tr) && /MILLAS/.test(tr) && /LLEVAS A/.test(tr) && /3 artículos/.test(tr) && /Pagado/.test(tr) && tr.includes('420 N Wyoming St'), 'la oferta dice el mercado, cuánto gana, a dónde, cuántos artículos, «Pagado» y cuánto queda para aceptar');
     ok(!tr.includes(CLI.slice(-4)) && !tr.includes(CLI.slice(3, 6) + '-' + CLI.slice(6)), 'el repartidor nunca ve el teléfono del cliente');
     await r.screenshot({ path: OUT + 'merc9n-a2-oferta-repartidor-390.png', fullPage: true });
     await clic(r.getByRole('button', { name: 'Aceptar', exact: true })); await r.waitForURL(new RegExp(`/repartidor\\?p=${NA}`), { timeout: 20000 });
