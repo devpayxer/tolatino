@@ -32,3 +32,19 @@ cp.execSync = function (cmd, ...resto) {
   e.stderr = `  [${m[1]}] (no corrido: solo se comprueban los textos)\n`; e.stdout = ''; e.status = 1;
   throw e;
 };
+// 4 dic · Las suites que lanzan el guardián o la prueba con spawnSync('node', [...]) (y no con execSync) corrían de verdad en este modo: alreves9usql ~29 s, alrevesAltFin
+// ~13 s, alreves9u2 ~11 s y alrevesAltMesas ~6 s (el paso de textos tardaba ~30 s, atado a la más lenta) por un resultado que aquí se descarta: sin escrituras no hay
+// defecto sembrado, y lo que salga del guardián o de la prueba sobre el árbol intacto no dice nada de los textos. Se contestan como el execSync de arriba (guardián: el mismo
+// «no existe» y el mismo renglón [X]; prueba de pruebas/e2e/: su archivo tiene que existir; si no, corre de verdad y cae como antes).
+const origSpawn = cp.spawnSync;
+const sinCorrer = (stderr) => ({ status: 1, signal: null, stdout: '', stderr, output: [null, '', stderr], pid: 0 });
+cp.spawnSync = function (cmd, args, ...resto) {
+  const a = Array.isArray(args) ? args.map(String) : [];
+  if ((cmd === 'node' || cmd === process.execPath) && a[0] === 'guardianes/run.mjs') {
+    if (a[1] !== '--solo' || !a[2]) return { status: 0, signal: null, stdout: '', stderr: '', output: [null, '', ''], pid: 0 };
+    if (!existe(a[2])) console.log(`✗ ${path.basename(process.argv[1] ?? '?')}: no existe el guardián ${a[2]} en guardianes/run.mjs (¿renombrado? el caso saldría con código 2 y contaría como cazado)`);
+    return sinCorrer(`  [${a[2]}] (no corrido: solo se comprueban los textos)\n`);
+  }
+  if ((cmd === 'node' || cmd === process.execPath) && /^pruebas\/e2e\/[^/]+\.cjs$/.test(a[0] ?? '') && fs.existsSync(path.join(process.cwd(), a[0]))) return sinCorrer(`✗ ${a[0]} (no corrido: solo se comprueban los textos)\n`);
+  return origSpawn.call(this, cmd, args, ...resto);
+};

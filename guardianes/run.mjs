@@ -4228,10 +4228,9 @@ const guardianes = {
      una declaración repetida o una llave sin cerrar → falla. */
   scriptsSeLeen() {
     const G = "scriptsSeLeen";
-    for (const f of codigo.filter((x) => /^(scripts|infra)\/.*\.(cjs|mjs)$/.test(x))) {
-      try { execSync(`node --check ${JSON.stringify(f)}`, { stdio: ["ignore", "ignore", "pipe"] }); }
-      catch (e) { falla(G, f, 0, `no se puede leer (node --check): ${String(e.stderr ?? e.message).split("\n").find((l) => /Error/.test(l)) ?? "error de sintaxis"}`); }
-    }
+    // 4 dic · Los `node --check` van de 4 en 4 (uno por archivo, antes en serie por un shell cada uno: ~6 s); los mismos archivos y la misma salida, en el mismo orden.
+    const lista = codigo.filter((x) => /^(scripts|infra)\/.*\.(cjs|mjs)$/.test(x));
+    for (const [f, err] of nodeCheckEnParalelo(lista)) if (err !== null) falla(G, f, 0, `no se puede leer (node --check): ${String(err).split("\n").find((l) => /Error/.test(l)) ?? "error de sintaxis"}`);
   },
 
   /* En un pedido (kind 'order') la hora de listo (ready_at) y la de respuesta (respond_by) pueden venir vacías: un pedido viejo o de la
@@ -23421,11 +23420,19 @@ const guardianes = {
     const sano = { ...process.env };
     for (const k of [llave, "TOLATINO_BATERIA_MOTOR", "TOLATINO_BATERIA_MODELO", "TOLATINO_BATERIA_MODELO_COPILOTO", "TOLATINO_BATERIA_TOPE_LLAMADAS", "TOLATINO_ENTORNO"]) delete sano[k];
     const falsa = "no-es-una-llave-es-una-prueba";
-    const p1 = lanzar(process.execPath, [C, "--plan"], { env: { ...sano, [llave]: falsa }, encoding: "utf8", timeout: 120_000 });
+    // 4 dic · Los cinco procesos del corredor (p1 a p5) no dependen unos de otros ni de las comprobaciones de en medio: salen a la vez, de 4 en 4 (~5,5 s en serie → ~3 s,
+    // lo que tarda el más lento). Cada uno se evalúa más abajo, en el mismo sitio y con el mismo mensaje que antes.
+    const json = `${carpetaTemporal()}/guardian-bateria-${process.pid}.json`;
+    const [p1, p2, p3, p4, p5r] = lanzarEnParalelo([
+      { args: [C, "--plan"], env: { ...sano, [llave]: falsa }, timeout: 120_000 },
+      { args: [C, "--plan"], env: { ...sano, [llave]: falsa, TOLATINO_BATERIA_MOTOR: "claude" }, timeout: 120_000 },
+      { args: [C, "--plan"], env: { ...sano, TOLATINO_BATERIA_MOTOR: "claude" }, timeout: 120_000 },
+      { args: [C, "--casos"], env: sano, timeout: 120_000 },
+      ...(process.env.DATABASE_URL ? [{ args: [C, "--json", json], env: { ...sano, TOLATINO_BATERIA_MOTOR: "reglas" }, timeout: 300_000 }] : []),
+    ]);
+    const p5 = p5r ?? { status: 0, sinBase: true };
     if (p1.status !== 0 || !/^Motor: simulador /m.test(p1.stdout ?? "")) falla(G, C, 0, `con una llave en el entorno y sin la variable, el corredor tiene que elegir el simulador y no llamar a nada (--plan): salió ${p1.status} «${String(p1.stdout ?? p1.stderr).slice(0, 120)}»`);
-    const p2 = lanzar(process.execPath, [C, "--plan"], { env: { ...sano, [llave]: falsa, TOLATINO_BATERIA_MOTOR: "claude" }, encoding: "utf8", timeout: 120_000 });
     if (p2.status !== 5) falla(G, C, 0, `el motor real sin los identificadores de los modelos sale con 5 antes de llamar a nada (salió ${p2.status})`);
-    const p3 = lanzar(process.execPath, [C, "--plan"], { env: { ...sano, TOLATINO_BATERIA_MOTOR: "claude" }, encoding: "utf8", timeout: 120_000 });
     if (p3.status !== 3 || /no-es-una-llave/.test(`${p3.stdout}${p3.stderr}`)) falla(G, C, 0, `el motor real sin llave sale con 3 y lo dice, sin fallar a medias (salió ${p3.status})`);
     // 5. Tope de llamadas y ningún reintento: una sola llamada al proveedor por pregunta, dentro del envoltorio del modelo de servidor.mjs (el que usa conversacion.ts), después del tope.
     const sv = sinComent(SV), cm = sinComent(CM);
@@ -23456,14 +23463,11 @@ const guardianes = {
     if (!/trozosCompa: async \(\.\.\.a\) => \{ const r = await AY\.trozosCompa\(\.\.\.a\)/.test(sv)) falla(G, SV, 0, "la búsqueda de ayuda de la batería es la de Postgres (ayuda-indice.ts trozosCompa), no una aproximación");
     if (!/process\.env\.TOLATINO_COMPA_MOTOR = motor/.test(sv)) falla(G, SV, 0, "el motor lo elige la variable que modelo.ts ya lee (TOLATINO_COMPA_MOTOR), no un doble de motorActivo");
     // 8. La revisión: sus casos propios (buenas y malas) en verde.
-    const p4 = lanzar(process.execPath, [C, "--casos"], { env: sano, encoding: "utf8", timeout: 120_000 });
     const fin = /(\d+)\/(\d+) casos de la revisión/.exec(p4.stdout ?? "");
     if (p4.status !== 0 || !fin || fin[1] !== fin[2] || Number(fin[2]) < 90) falla(G, RC, 0, `los casos de la revisión no pasan: ${String(p4.stdout ?? "").split("\n").filter((l) => /✗/.test(l)).slice(0, 4).map((l) => l.trim()).join(" · ").slice(0, 400) || `salió ${p4.status} ${String(p4.stderr).slice(0, 160)}`}`);
     // 9. El corredor corre de verdad contra las reglas (sin red, sin clave) POR EL SERVIDOR REAL: toda pregunta corre, nada personal sale en el JSON. Llama a conversacion.ts contra la
     //    base de pruebas, así que solo corre donde hay base (DATABASE_URL: el sandbox y el carril de punta a punta); en la señal rápida del CI (sin base) corren las comprobaciones de
     //    arriba y la corrida la hacen las pruebas al revés alrevesBateriaCompa, que sí la tienen (y fallan si no hay base).
-    const json = `${carpetaTemporal()}/guardian-bateria-${process.pid}.json`;
-    const p5 = process.env.DATABASE_URL ? lanzar(process.execPath, [C, "--json", json], { env: { ...sano, TOLATINO_BATERIA_MOTOR: "reglas" }, encoding: "utf8", timeout: 300_000 }) : { status: 0, sinBase: true };
     if (p5.sinBase) { /* sin base de pruebas: ver arriba */ }
     else if (p5.status !== 0 && p5.status !== 1) falla(G, C, 0, `el corredor contra las reglas sale con 0 o 1 (salió ${p5.status}): ${String(p5.stderr || p5.stdout).slice(0, 200)}`);
     else {
@@ -25421,6 +25425,37 @@ const guardianes = {
       if (re.test(sin)) falla(G, H, 0, `el arranque no hace ${que}: solo avisa`);
   },
 };
+
+/* 4 dic · `node --check` de cada archivo de la lista, de 4 en 4 en un solo proceso auxiliar (la pasada pide el resultado ya hecho, no una promesa). Devuelve
+   [[archivo, stderr | null]] en el orden de la lista; stderr es null si el archivo se lee, y el texto de error de node si no (o el motivo si ni arrancó). */
+function nodeCheckEnParalelo(lista, alaVez = 4) {
+  if (!lista.length) return [];
+  const codigoAux = `const { spawn } = require("child_process"); const fs = require("fs"); const L = JSON.parse(fs.readFileSync(0, "utf8")); const R = new Array(L.length); let i = 0;
+    const uno = (k) => new Promise((ok) => { const ch = spawn(process.execPath, ["--check", L[k]], { stdio: ["ignore", "ignore", "pipe"] }); let e = ""; ch.stderr.on("data", (d) => { e += d; });
+      ch.on("error", (x) => { R[k] = "no arrancó: " + x.message; ok(); }); ch.on("close", (c) => { R[k] = c === 0 ? null : e || "error de sintaxis"; ok(); }); });
+    Promise.all(Array.from({ length: ${alaVez} }, async () => { while (i < L.length) await uno(i++); })).then(() => { process.stdout.write(JSON.stringify(R)); });`;
+  const r = lanzar(process.execPath, ["-e", codigoAux], { input: JSON.stringify(lista), encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  let res; try { res = JSON.parse(r.stdout); } catch { res = null; }
+  if (!Array.isArray(res) || res.length !== lista.length) return lista.map((f) => [f, `no pude correr node --check: ${String(r.stderr || r.error?.message || "sin salida").slice(0, 160)}`]);
+  return lista.map((f, k) => [f, res[k]]);
+}
+
+/* 4 dic · Varios `node <args>` a la vez (de 4 en 4) desde un solo proceso auxiliar: la pasada pide los resultados hechos, no promesas. Cada trabajo es
+   { args, env, timeout }; devuelve, en el mismo orden, { status, signal, stdout, stderr } como spawnSync con encoding utf8 (status null si lo cortó el tope). */
+function lanzarEnParalelo(trabajos, alaVez = 4) {
+  if (!trabajos.length) return [];
+  const codigoAux = `const { spawn } = require("child_process"); const fs = require("fs"); const T = JSON.parse(fs.readFileSync(0, "utf8")); const R = new Array(T.length); let i = 0;
+    const uno = (k) => new Promise((ok) => { const t = T[k]; const ch = spawn(process.execPath, t.args, { env: t.env }); let o = "", e = "", sig = null;
+      const reloj = setTimeout(() => { sig = "SIGTERM"; ch.kill("SIGTERM"); }, t.timeout);
+      ch.stdout.on("data", (d) => { o += d; }); ch.stderr.on("data", (d) => { e += d; });
+      ch.on("error", (x) => { clearTimeout(reloj); R[k] = { status: null, signal: null, stdout: o, stderr: e + String(x.message), error: String(x.message) }; ok(); });
+      ch.on("close", (c, s2) => { clearTimeout(reloj); R[k] = { status: c, signal: sig ?? s2, stdout: o, stderr: e }; ok(); }); });
+    Promise.all(Array.from({ length: ${alaVez} }, async () => { while (i < T.length) await uno(i++); })).then(() => { process.stdout.write(JSON.stringify(R)); });`;
+  const r = lanzar(process.execPath, ["-e", codigoAux], { input: JSON.stringify(trabajos), encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+  let res; try { res = JSON.parse(r.stdout); } catch { res = null; }
+  if (!Array.isArray(res) || res.length !== trabajos.length) return trabajos.map(() => ({ status: null, signal: null, stdout: "", stderr: `no pude lanzar el corredor: ${String(r.stderr || r.error?.message || "sin salida").slice(0, 160)}` }));
+  return res;
+}
 
 /* AO 5b · lib/noticias-comun.ts real (no importa nada), para correr las tablas de casos de los guardianes de las noticias. */
 function noticiasComunReal(G, C) {
