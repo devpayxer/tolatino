@@ -25466,6 +25466,10 @@ const guardianes = {
       ["fn:delivery_leg_proofs_antes", "select * into d from delivery_drivers where id = new.driver_id", "la prueba es de quien lleva ESE tramo (l.driver_id = new.driver_id y su persona), fijo o independiente"],
       ["fn:tramo_mover", "select dd.user_id from delivery_drivers dd where dd.id = case when p_to = 'accepted' then p_driver else l.driver_id end", "el repartidor que mueve es la persona de la fila que lleva ESE tramo (o la que acepta), fijo o independiente; qué fila puede aceptar lo decide delivery_legs_antes"],
       ["fn:tramo_codigo", "select * into d from delivery_drivers where id = l.driver_id", "el código lo escribe quien lleva ESE tramo (d.id = l.driver_id), fijo o independiente"],
+      // 9w-4 · El despacho por tramos: a quién se le ofrece lo deciden despacho_candidatos (acota d.kind) y despacho_ofrecer; lo demás lee la fila que YA recibió la oferta.
+      ["apps/web/lib/repartidor-ofertas.ts", "coalesce(q.trip_miles::text, '') as millas", "el aviso a cada persona de ESTA oferta (d.id = t.driver_id), fija o independiente; lo que le paga sale de d.kind (PAGO_SQL)"],
+      ["fn:repartidor_ocupado", "select exists (select 1 from delivery_drivers d join delivery_legs l on l.driver_id = d.id", "¿la PERSONA lleva algo por cualquiera de sus filas (d.user_id = u)? Un viaje a la vez por persona, fija o independiente"],
+      ["fn:despacho_aceptar", "select * into d from delivery_drivers where id = t.driver_id", "la fila que recibió ESTA oferta (d.id = t.driver_id), fija o independiente; a la independiente se le vuelven a exigir los papeles (d.kind = 'independent' → driver_puede_recibir_indep)"],
     ];
     const usados = new Set();
     let vistos = 0;
@@ -25854,6 +25858,190 @@ const guardianes = {
           falla(G, f, t.slice(0, m.index).split("\n").length, "pone el modo de entrega con un papel que no lo elige (repartidor o sistema): usa modoTramo con quien pide");
       }
       for (const m of t.matchAll(/tramo_mover\([^)`]*'(?:driver|system)'[^)`]*'(?:hand|door)'/g)) falla(G, f, t.slice(0, m.index).split("\n").length, "tramo_mover con modo de entrega como repartidor o sistema");
+    }
+  },
+
+  /* 4 dic (9w-4; plan repartidor-envios-mandao.md §4) · tramoUnSoloDueno: un tramo tiene UN dueño y solo lo gana quien acepta SU oferta. (1) La base: una
+     oferta abierta por tramo (delivery_offers_abierta_tramo), una aceptada por búsqueda (delivery_offers_un_dueno), un tramo en curso por repartidor
+     (delivery_legs_uno_en_curso) y «accepted» SOLO con la marca de despacho_aceptar (delivery_legs_dueno). (2) despacho_aceptar: candado por persona, la
+     oferta FOR UPDATE, «ya la tomó otro», el tramo FOR UPDATE y todavía ofrecido, y la marca encendida solo alrededor de tramo_mover. (3) La marca
+     tl.despacho_aceptar solo la enciende despacho_aceptar (apps, scripts, infra, services, packages/db). (4) El servidor: ningún papel pide «accepted» ni
+     «offered» por moverTramo (PUEDE) y aceptarTramo pasa por despacho_aceptar. Al revés: alrevesDespacho. */
+  tramoUnSoloDueno() {
+    const G = "tramoUnSoloDueno", MIG = "packages/db/migrations";
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    const pideBase = [
+      [/create unique index if not exists delivery_offers_abierta_tramo on delivery_offers \(leg_id\) where status = 'open' and leg_id is not null;/, "una oferta abierta por tramo (delivery_offers_abierta_tramo)"],
+      [/create unique index if not exists delivery_offers_un_dueno on delivery_offers \(search_id\) where status = 'accepted' and search_id is not null;/, "una oferta aceptada por búsqueda (delivery_offers_un_dueno)"],
+      [/create unique index if not exists delivery_legs_uno_en_curso on delivery_legs \(driver_id\) where status in \('accepted', 'at_pickup', 'picked_up', 'at_dropoff', 'returning'\);/, "un tramo en curso por repartidor (delivery_legs_uno_en_curso)"],
+      [/create trigger delivery_legs_dueno before update of status on delivery_legs for each row execute function delivery_legs_dueno\(\);/, "el trigger delivery_legs_dueno"],
+    ];
+    for (const [re, que] of pideBase) if (!re.test(todo)) falla(G, MIG, 0, `falta ${que}`);
+    for (const ix of ["delivery_offers_abierta_tramo", "delivery_offers_un_dueno", "delivery_legs_uno_en_curso"]) if (new RegExp(`drop index (?:if exists )?${ix}\\b`).test(todo)) falla(G, MIG, 0, `una migración quita ${ix}`);
+    if (/drop trigger (?:if exists )?delivery_legs_dueno on delivery_legs;(?![\s\S]*create trigger delivery_legs_dueno)/.test(todo)) falla(G, MIG, 0, "una migración quita delivery_legs_dueno y no lo vuelve a poner");
+    if (!/if new\.status = 'accepted' and old\.status is distinct from 'accepted' and current_setting\('tl\.despacho_aceptar', true\) is distinct from '1' then\s+raise exception/.test(ultimaFn("delivery_legs_dueno")))
+      falla(G, MIG, 0, "delivery_legs_dueno: «accepted» solo con la marca de despacho_aceptar");
+    const ac = ultimaFn("despacho_aceptar");
+    const pideAc = [
+      [/perform pg_advisory_xact_lock\(hashtextextended\('despacho:' \|\| p_user::text, 0\)\);/, "el candado por persona (no toma dos a la vez con dos filas)"],
+      [/select \* into f from delivery_offers where id = p_offer for update;/, "la oferta FOR UPDATE (de cincuenta a la vez gana una)"],
+      [/if f\.status = 'accepted' then raise exception 'despacho: ya la tomó otro repartidor'/, "«ya la tomó otro repartidor»"],
+      [/select \* into l from delivery_legs where id = f\.leg_id for update;\s+if l\.status <> 'offered' then raise exception/, "el tramo FOR UPDATE y todavía ofrecido"],
+      [/if repartidor_ocupado\(p_user\) then raise exception/, "uno a la vez por persona (repartidor_ocupado)"],
+      [/perform set_config\('tl\.despacho_aceptar', '1', true\);\s+perform tramo_mover\(l\.id, 'accepted', p_user, 'driver', null, null, null, d\.id, null\);\s+perform set_config\('tl\.despacho_aceptar', '', true\);/, "la marca solo alrededor de tramo_mover"],
+    ];
+    for (const [re, que] of pideAc) if (!re.test(ac)) falla(G, MIG, 0, `despacho_aceptar: ${que}`);
+    const PERMITIDA = /create or replace function despacho_aceptar\([\s\S]*?\$\$[\s\S]*?\$\$/g;
+    for (const f of archivos.filter((x) => /^(apps|scripts|infra|services|packages\/db)\//.test(x) && /\.(tsx?|mjs|cjs|js|sql|sh)$/.test(x))) {
+      const t = (/\.sql$/.test(f) ? readFileSync(f, "utf8").replace(/--.*$/gm, "") : sinComent(f)).replace(PERMITIDA, "");
+      for (const m of t.matchAll(/set_config\(\s*'tl\.despacho_aceptar'\s*,\s*'1'/g)) falla(G, f, t.slice(0, m.index).split("\n").length, "enciende la marca de aceptar fuera de despacho_aceptar");
+    }
+    const L = "apps/web/lib/reparto-envios.ts", O = "apps/web/lib/repartidor-ofertas.ts";
+    const puede = existsSync(L) ? /const PUEDE: Record<Papel, Estado\[\]> = \{([\s\S]*?)\n\};/.exec(sinComent(L))?.[1] ?? null : null;
+    if (puede === null) falla(G, L, 0, "no encuentro PUEDE (lo que cada papel pide por moverTramo)");
+    else if (/"(?:accepted|offered)"/.test(puede)) falla(G, L, 0, "moverTramo deja pedir «accepted» u «offered»: el tramo se acepta SOLO desde su oferta (despacho_aceptar)");
+    if (!existsSync(O) || !/select despacho_aceptar\(\$1::bigint, \$2::uuid\)/.test(cuerpoFn(sinComent(O), "aceptarTramo"))) falla(G, O, 0, "aceptarTramo pasa por despacho_aceptar (la base decide quién gana)");
+  },
+
+  /* 4 dic (9w-4) · ofertaVenceEnServidor: la hora de una oferta es la de la BASE. (1) despacho_ofrecer pone el vencimiento con now() y los segundos de la
+     tarifa o de oferta_seg (nadie lo manda) y su firma no recibe una hora. (2) despacho_aceptar rechaza la vencida con now() (diga lo que diga el
+     teléfono). (3) despacho_vencer cierra las vencidas y el barrido lo corre (barrerDespacho en lib/barrido.ts). (4) Las ofertas de tramos solo nacen o
+     cambian de estado con la marca tl.despacho (delivery_offers_tramo_antes), que solo encienden las funciones del despacho. (5) El servidor: aceptarTramo
+     no lleva hora, «encolado» (sin conexión) no acepta, y misOfertasTramo cuenta los segundos en la base. Al revés: alrevesDespacho. */
+  ofertaVenceEnServidor() {
+    const G = "ofertaVenceEnServidor", MIG = "packages/db/migrations", O = "apps/web/lib/repartidor-ofertas.ts", B = "apps/web/lib/barrido.ts";
+    const of = ultimaFn("despacho_ofrecer");
+    if (!/now\(\) \+ make_interval\(secs => seg\)/.test(of) || !/seg := case when aud = 'fixed' then cfg_int\('oferta_seg'\) else coalesce\(r\.accept_seconds, 40\) end;/.test(of))
+      falla(G, MIG, 0, "despacho_ofrecer: el vencimiento es now() + los segundos de la tarifa (independiente) u oferta_seg (equipo)");
+    const firma = /create or replace function despacho_ofrecer\(([^)]*)\)/.exec(readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8")).join("\n").replace(/\n\s+/g, " "))?.[1] ?? "";
+    if (/timestamptz|interval|expires|vence/i.test(firma)) falla(G, MIG, 0, `despacho_ofrecer recibe una hora o un plazo (${firma.slice(0, 80)}): la pone la base`);
+    if (!/if f\.status <> 'open' or f\.expires_at <= now\(\) then raise exception 'despacho: la oferta venció'/.test(ultimaFn("despacho_aceptar"))) falla(G, MIG, 0, "despacho_aceptar: la vencida (con la hora de la base) no se acepta");
+    if (!/where o\.status = 'open' and o\.leg_id is not null and o\.expires_at <= now\(\)/.test(ultimaFn("despacho_vencer"))) falla(G, MIG, 0, "despacho_vencer: cierra las ofertas de tramos que pasaron su hora");
+    const ta = ultimaFn("delivery_offers_tramo_antes");
+    if (!/current_setting\('tl\.despacho', true\) is distinct from '1'/.test(ta)) falla(G, MIG, 0, "delivery_offers_tramo_antes: una oferta de tramo nace o cambia solo con la marca del despacho");
+    const PERM = /create or replace function (?:despacho_\w+|delivery_legs_despacho)\([\s\S]*?\$\$[\s\S]*?\$\$/g;
+    for (const f of archivos.filter((x) => /^(apps|scripts|infra|services|packages\/db)\//.test(x) && /\.(tsx?|mjs|cjs|js|sql|sh)$/.test(x))) {
+      const t = (/\.sql$/.test(f) ? readFileSync(f, "utf8").replace(/--.*$/gm, "") : sinComent(f)).replace(PERM, "");
+      for (const m of t.matchAll(/set_config\(\s*'tl\.despacho'\s*,\s*'1'/g)) falla(G, f, t.slice(0, m.index).split("\n").length, "enciende la marca del despacho fuera de sus funciones");
+    }
+    if (!existsSync(O)) return falla(G, O, 0, "falta lib/repartidor-ofertas.ts");
+    const o = sinComent(O), ac = cuerpoFn(o, "aceptarTramo"), mis = cuerpoFn(o, "misOfertasTramo");
+    if (!/if \(o\.encolado\) return nd\(/.test(ac)) falla(G, O, 0, "aceptarTramo: un toque encolado sin conexión no acepta");
+    if (/\bDate\b|hora|expires/.test(ac)) falla(G, O, 0, "aceptarTramo lleva una hora: la de la base es la que manda");
+    if (!/ceil\(extract\(epoch from o\.expires_at - now\(\)\)\)/.test(mis) || !/o\.expires_at > now\(\)/.test(mis)) falla(G, O, 0, "misOfertasTramo: los segundos que quedan y lo vigente, con la hora de la base");
+    if (!/from despacho_vencer\(\)/.test(cuerpoFn(o, "barrerDespacho"))) falla(G, O, 0, "barrerDespacho: corre despacho_vencer");
+    if (!existsSync(B) || !/\["despacho", async \(\) => \(await import\("\.\/repartidor-ofertas"\)\)\.barrerDespacho\(\)\]/.test(sinComent(B))) falla(G, B, 0, "el barrido central corre barrerDespacho");
+  },
+
+  /* 4 dic (9w-4) · independienteConPapeles: un independiente recibe y acepta SOLO si driver_puede_recibir_indep (perfil aprobado, cuenta de cobro activa,
+     fila independiente activa, sin sanción y driver_indep_requisitos: el hueco de 9w-5 para documentos vigentes y antecedentes). (1) La función mira todo
+     eso. (2) despacho_candidatos (rama independiente) y despacho_aceptar la llaman; nadie más en el despacho decide papeles por su cuenta (ni las funciones
+     despacho_* ni lib/repartidor-ofertas.ts leen indep_status, driver_stripe_accounts, documentos o antecedentes). (3) driver_indep_requisitos no es un
+     «sí» para todos. Al revés: alrevesDespacho. */
+  independienteConPapeles() {
+    const G = "independienteConPapeles", MIG = "packages/db/migrations", O = "apps/web/lib/repartidor-ofertas.ts";
+    const p = ultimaFn("driver_puede_recibir_indep");
+    const pide = [
+      [/exists \(select 1 from driver_profiles p where p\.user_id = u and p\.indep_status = 'active'\)/, "el perfil independiente aprobado"],
+      [/exists \(select 1 from driver_stripe_accounts a where a\.user_id = u and a\.status = 'enabled' and a\.payouts_enabled and not a\.payouts_paused\)/, "la cuenta de cobro activa"],
+      [/exists \(select 1 from delivery_drivers d where d\.user_id = u and d\.kind = 'independent' and d\.status = 'active'\)/, "la fila independiente activa"],
+      [/repartidor_sancionado\(u\) is null/, "sin sanción"],
+      [/and driver_indep_requisitos\(u\)/, "los requisitos de 9w-5 (driver_indep_requisitos)"],
+    ];
+    if (!p) return falla(G, MIG, 0, "falta driver_puede_recibir_indep");
+    for (const [re, que] of pide) if (!re.test(p)) falla(G, MIG, 0, `driver_puede_recibir_indep: ${que}`);
+    if (/\bor\b/i.test(p)) falla(G, MIG, 0, "driver_puede_recibir_indep: todo es «y» (un «or» abre la puerta)");
+    if (!/where p_fase in \('uno', 'tres', 'directa'\) and d\.online[\s\S]*and driver_puede_recibir_indep\(d\.user_id\)\)/.test(ultimaFn("despacho_candidatos"))) falla(G, MIG, 0, "despacho_candidatos: un independiente es candidato solo con driver_puede_recibir_indep");
+    if (!/if d\.kind = 'independent' and not driver_puede_recibir_indep\(p_user\) then raise exception/.test(ultimaFn("despacho_aceptar"))) falla(G, MIG, 0, "despacho_aceptar: vuelve a mirar los papeles al aceptar (pueden vencer entre la oferta y el toque)");
+    const req = ultimaFn("driver_indep_requisitos").replace(/--.*$/gm, "").trim();
+    if (!req || /^select\s+(?:true|u is not null)\s*;?$/i.test(req)) falla(G, MIG, 0, "driver_indep_requisitos dice que sí a todos");
+    const vivas = new Map();
+    for (const x of readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort()) for (const m of readFileSync(`${MIG}/${x}`, "utf8").matchAll(/create or replace function (despacho_\w+)\s*\([\s\S]*?\$\$([\s\S]*?)\$\$/g)) vivas.set(m[1], m[2].replace(/--.*$/gm, ""));
+    for (const [fn, c] of vivas) if (/indep_status|driver_stripe_accounts|driver_documents|background|antecedentes/.test(c)) falla(G, `${MIG} (${fn})`, 0, "el despacho decide papeles por su cuenta: solo llama driver_puede_recibir_indep");
+    if (existsSync(O) && /indep_status|driver_stripe_accounts|driver_documents|background_checks/.test(sinComent(O))) falla(G, O, 0, "el despacho del servidor decide papeles por su cuenta: solo la base (driver_puede_recibir_indep)");
+  },
+
+  /* 4 dic (9w-4; plan §4: «sin flota externa») · sinFlotaExterna: el despacho nunca pasa un tramo a una flota de afuera (Uber Direct, DoorDash Drive,
+     Roadie…): lo llevan el equipo del negocio o independientes de To'Latino, o nadie («nadie lo tomó»). (1) Las listas cerradas de la base: la audiencia
+     de una oferta (fixed, independent), sus fases (fijo, uno, tres, directa) y el plan B del negocio (independent, wait). (2) Ni la base del despacho ni
+     el servidor del reparto nombran una flota de afuera, y lib/repartidor-ofertas.ts no llama a nadie por la red (la llegada la pide ruta-servidor a
+     OSRM). «Uber Eats» y «DoorDash» del negocio (la app externa que el negocio usa por su cuenta, who = 'external') no son despacho. */
+  sinFlotaExterna() {
+    const G = "sinFlotaExterna", MIG = "packages/db/migrations";
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    const ultimo = (re) => { let v = null; for (const m of todo.matchAll(re)) v = m[1]; return v; };
+    const lista = (v) => (v === null ? null : [...v.matchAll(/'(\w+)'/g)].map((m) => m[1]).sort().join(","));
+    const tramo = ultimo(/add constraint delivery_offers_tramo check \(([\s\S]*?)\);\n/g) ?? "";
+    const aud = lista(/and \(audience is null or audience in \(([^)]*)\)\)/.exec(tramo)?.[1] ?? null);
+    if (aud !== "fixed,independent") falla(G, MIG, 0, `delivery_offers.audience: solo el equipo o independientes (hoy: ${aud ?? "—"})`);
+    const fase = lista(/and \(phase is null or phase in \(([^)]*)\)\)/.exec(tramo)?.[1] ?? null);
+    if (fase !== "directa,fijo,tres,uno") falla(G, MIG, 0, `delivery_offers.phase: fijo, uno, tres y directa (hoy: ${fase ?? "—"})`);
+    const fb = lista(ultimo(/add constraint delivery_settings_fallback_check check \(fallback in \(([^)]*)\)\)/g));
+    if (fb !== "independent,wait") falla(G, MIG, 0, `delivery_settings.fallback: a independientes o esperar (hoy: ${fb ?? "—"})`);
+    const FLOTA = /\b(?:uber(?!_eats\b|\s+eats\b)|uber[_ ]?direct|doordash[_ ]?drive|roadie|lyft|shipt|gopuff|postmates|onfleet|flota[_ ]externa|external[_ ]fleet|third[_ ]party[_ ]fleet)\b/i;
+    for (const x of readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort()) {
+      const t = readFileSync(`${MIG}/${x}`, "utf8");
+      for (const m of t.matchAll(/create or replace function ((?:despacho_|delivery_legs_|delivery_offers|driver_puede|tramo_)\w*)\s*\([\s\S]*?\$\$([\s\S]*?)\$\$/g)) if (FLOTA.test(m[2].replace(/--.*$/gm, ""))) falla(G, `${MIG}/${x}`, 0, `${m[1]} nombra una flota de afuera`);
+    }
+    for (const f of ["apps/web/lib/repartidor-ofertas.ts", "apps/web/lib/reparto-envios.ts", "apps/web/lib/reparto-tarifas.ts", "apps/web/lib/repartidor-dinero.ts", "apps/web/lib/repartidor-auto.ts"]) {
+      if (!existsSync(f)) continue;
+      const t = sinComent(f);
+      const m = FLOTA.exec(t);
+      if (m) falla(G, f, t.slice(0, m.index).split("\n").length, `«${m[0]}»: el despacho no pasa tramos a una flota de afuera`);
+    }
+    const O = "apps/web/lib/repartidor-ofertas.ts";
+    if (existsSync(O) && /\bfetch\(|https?:\/\//.test(sinComent(O))) falla(G, O, 0, "el despacho no llama a nadie por la red (la llegada la pide lib/ruta-servidor.ts a OSRM)");
+  },
+
+  /* 4 dic (9w-4; plan §4) · posicionSinHistorial: del repartidor conectado se guarda SOLO su último punto (driver_profiles.last_geom y last_point_at),
+     nunca un historial; desconectado, nada. (1) repartidor_punto es un update del perfil en línea y nada más (sin insert). (2) driver_profiles_antes borra
+     el punto al desconectarse. (3) Ninguna tabla nueva guarda puntos de repartidores fuera de la ruta de un pedido (delivery_positions/delivery_tracks,
+     lib/ruta.ts, que vencen). (4) Ningún trigger de driver_profiles copia el punto a otra tabla. (5) El servidor (miPunto) solo llama repartidor_punto, y
+     el archivo de datos nunca exporta el punto. Al revés: alrevesDespacho. */
+  posicionSinHistorial() {
+    const G = "posicionSinHistorial", MIG = "packages/db/migrations", O = "apps/web/lib/repartidor-ofertas.ts";
+    const rp = ultimaFn("repartidor_punto").replace(/--.*$/gm, "");
+    if (!/update driver_profiles set last_geom = st_setsrid\(st_makepoint\(p_lng, p_lat\), 4326\)::geography, last_point_at = now\(\) where user_id = u and online;/.test(rp)) falla(G, MIG, 0, "repartidor_punto: solo actualiza el último punto del perfil EN LÍNEA");
+    if (/\binsert\s+into\b/i.test(rp)) falla(G, MIG, 0, "repartidor_punto inserta: el punto del conectado no deja historial");
+    if (!/if not new\.online then new\.last_geom := null; new\.last_point_at := null; end if;/.test(ultimaFn("driver_profiles_antes"))) falla(G, MIG, 0, "driver_profiles_antes: desconectado, sin punto");
+    const RUTA = new Set(["delivery_positions", "delivery_tracks", "driver_profiles"]);
+    for (const x of readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort()) {
+      const t = readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "");
+      for (const m of t.matchAll(/create table if not exists (\w+) \(([\s\S]*?)\n\);/g)) {
+        if (RUTA.has(m[1])) continue;
+        if (/(?:driver|repartidor|courier|rider)/i.test(m[1]) && /\bgeography\b|\bgeometry\b|\blat\b|\blng\b/i.test(m[2])) falla(G, `${MIG}/${x}`, 0, `${m[1]} guarda puntos de un repartidor: solo el último va en driver_profiles (y la ruta de un pedido en lib/ruta.ts)`);
+      }
+      for (const m of t.matchAll(/create or replace function (\w+)\s*\([\s\S]*?\$\$([\s\S]*?)\$\$/g)) if (/new\.last_geom/.test(m[2]) && /\binsert\s+into\b/i.test(m[2])) falla(G, `${MIG}/${x}`, 0, `${m[1]} copia el punto del repartidor a otra tabla`);
+    }
+    if (!existsSync(O) || !/select repartidor_punto\(\$1::uuid, \$2, \$3\)/.test(cuerpoFn(sinComent(O), "miPunto"))) falla(G, O, 0, "miPunto pasa por repartidor_punto (un update, nunca un historial)");
+    try { if (JSON.parse(readFileSync("packages/db/mapa-de-datos.json", "utf8")).archivo?.driver_profiles?.no?.last_geom !== "nunca") falla(G, "packages/db/mapa-de-datos.json", 0, "el punto del repartidor nunca sale en el archivo de datos"); }
+    catch { falla(G, "packages/db/mapa-de-datos.json", 0, "no se pudo leer el mapa de datos"); }
+  },
+
+  /* 4 dic (9w-4; plan §4) · rechazarNoSanciona: rechazar una oferta es un derecho: no sanciona, no baja en la fila y no desconecta. (1) despacho_rechazar
+     solo anota «declined» con su motivo (no toca last_offer_at, online, sanciones ni calificaciones). (2) despacho_vencer desconecta solo por N ofertas de
+     uno en uno VENCIDAS seguidas (un rechazo corta la racha). (3) Ninguna función de sanciones lee las ofertas, y ninguna otra función lee los rechazos
+     salvo despacho_candidatos (para no volver a ofrecer ese tramo). (4) rechazarTramo en el servidor solo llama despacho_rechazar (y da la ronda
+     siguiente). Al revés: alrevesDespacho. */
+  rechazarNoSanciona() {
+    const G = "rechazarNoSanciona", MIG = "packages/db/migrations", O = "apps/web/lib/repartidor-ofertas.ts";
+    const r = ultimaFn("despacho_rechazar").replace(/--.*$/gm, "");
+    if (!r) return falla(G, MIG, 0, "falta despacho_rechazar");
+    if (/last_offer_at|\bonline\b|sanction|sancion|strike|rating|calificaci|driver_profiles|delivery_drivers/i.test(r)) falla(G, MIG, 0, "despacho_rechazar toca la fila, la conexión o una sanción: rechazar no castiga");
+    if (!/set outcome = 'declined'/.test(r)) falla(G, MIG, 0, "despacho_rechazar: anota «declined»");
+    const v = ultimaFn("despacho_vencer").replace(/--.*$/gm, "");
+    if (!/if f\.phase = 'uno' then/.test(v) || !/count\(\*\) filter \(where z\.outcome = 'expired'\)[\s\S]*t2\.outcome is not null order by t2\.created_at desc, t2\.offer_id desc limit n\) z\) = n then/.test(v))
+      falla(G, MIG, 0, "despacho_vencer: desconecta solo por N ofertas de uno en uno vencidas seguidas (un rechazo corta la racha)");
+    const vivas = new Map();
+    for (const x of readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort()) for (const m of readFileSync(`${MIG}/${x}`, "utf8").matchAll(/create or replace function (\w+)\s*\([\s\S]*?\$\$([\s\S]*?)\$\$/g)) vivas.set(m[1], m[2].replace(/--.*$/gm, ""));
+    for (const [fn, c] of vivas) {
+      if (/sancion|sanction/i.test(fn) && /delivery_offer_targets|delivery_offers/.test(c)) falla(G, `${MIG} (${fn})`, 0, "una sanción lee las ofertas (rechazar o dejar vencer no sanciona)");
+      if (!["despacho_candidatos", "despacho_rechazar", "despacho_vencer"].includes(fn) && /outcome\s*(?:=|in)\s*\(?\s*'declined'/.test(c)) falla(G, `${MIG} (${fn})`, 0, "lee los rechazos fuera del despacho");
+    }
+    if (existsSync(O)) {
+      const c = cuerpoFn(sinComent(O), "rechazarTramo");
+      if (!/select despacho_rechazar\(\$1::bigint, \$2::uuid, \$3\)/.test(c)) falla(G, O, 0, "rechazarTramo pasa por despacho_rechazar");
+      if (/last_offer_at|online|sancion|sanction|strike|driver_profiles|delivery_drivers/i.test(c)) falla(G, O, 0, "rechazarTramo toca la fila, la conexión o una sanción");
     }
   },
 
