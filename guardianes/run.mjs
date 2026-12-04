@@ -26611,7 +26611,7 @@ const guardianes = {
       const m = /\bbuscarRepartidor\(|\.ronda\(|\bbarrerDespacho\(|despacho_candidatos\(/.exec(t);
       if (!m) continue;
       eligen++;
-      if (!/require\('\.\.\/lib\/envios-prueba\.cjs'\)/.test(t) || !/\bpreparar\(\)/.test(t))
+      if (!/require\('\.\.\/lib\/envios-prueba\.cjs'\)/.test(t) || !/\bprepar(?:ar|arGuardado)\(\)/.test(t))
         falla(G, f, t.slice(0, m.index).split("\n").length, "deja elegir al despacho sin tomar su base de envios-prueba › preparar: quién está en línea lo dejó otra prueba (CI 47337047441: Juan de app8e entró a la ronda)");
     }
     if (eligen < 2) falla(G, "pruebas", 0, `esperaba al menos 2 pruebas que dejan elegir al despacho (dsp9w4, alrevesDespacho); vi ${eligen}: ¿el guardián dejó de mirar?`);

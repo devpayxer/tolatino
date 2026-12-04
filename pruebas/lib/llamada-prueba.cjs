@@ -25,6 +25,9 @@ function montarLlamada(X, o = {}) {
 async function preparar() {
   if (!process.env.AUTH_SECRET || process.env.AUTH_SECRET.length < 32) process.env.AUTH_SECRET = `prueba-9w6-${randomBytes(24).toString('hex')}`;
   const X = await envios.preparar();
+  // Si algo de lo de abajo falla, nadie recibe X para cerrarlo: se cierra aquí (guardián pruebaConfirmaSoloEnSuBase).
+  let entregado = false;
+  try {
   const { suelta, v1, E, CIF, D, NEG, pide, indep, uIndep, P, lugar, foto, tramos, retener, nuevo } = X;
   await suelta(`update feature_flags set enabled = true, scope = 'all' where key = 'reparto.llamada_oculta'`);
   const { V, L, ALERTAS } = montarLlamada(X);
@@ -67,7 +70,9 @@ async function preparar() {
   const costoMes = async () => v1(`select llamadas, segundos::int, sin_intento, costo_cents::int as costo from llamada_costo_mes()`);
   // Lo que el simulador recibió desde el punto `antes` (para mirar una llamada).
   const ordenes = (antes) => V.ordenesSimulador().slice(antes);
+  entregado = true;
   return { ...X, V, L, ALERTAS, telLibreNuevo, config, telDe, normal, mandaoAceptado, envioAceptado, entregar, llamadas, costoMes, ordenes, montarLlamada: (o) => montarLlamada(X, o) };
+  } finally { if (!entregado) await X.cerrar(); }
 }
 
 module.exports = { preparar, montarLlamada };
