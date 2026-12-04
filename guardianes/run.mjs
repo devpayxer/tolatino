@@ -5757,7 +5757,7 @@ const guardianes = {
     const RUTAS = {
       "apps/web/app/api/mensajes/foto/[id]/route.ts": "foto", "apps/web/app/api/ayuda/foto/[id]/route.ts": "foto", "apps/web/app/api/entrega/foto/[id]/route.ts": "foto",
       "apps/web/app/api/admin/reclamo/[id]/route.ts": "foto", "apps/web/app/api/medios/privada/[id]/route.ts": "foto", "apps/web/app/api/medios/revision/[id]/route.ts": "revision",
-      "apps/web/app/api/datos/archivo/[id]/route.ts": "exportacion",
+      "apps/web/app/api/datos/archivo/[id]/route.ts": "exportacion", "apps/web/app/api/repartidor/documento/[id]/route.ts": "foto",
     };
     const LEE = /\bentregarPrivado\(|\babrirObjeto\(|\bleerObjeto\(|\bbajarExportacion\(/;
     for (const x of archivos) {
@@ -15788,6 +15788,7 @@ const guardianes = {
       ["apps/web/lib/soporte-equipo.ts", "tomar", "k.assigned_staff_id === s.id", "«ya es tuyo»: la asignación del caso"],
       ["apps/web/lib/soporte-equipo.ts", "soltar", "k.assigned_staff_id !== s.id", "«Soltar» (30 nov, «Fusión 0260: lo que queda», (2)): solo lo asignado a ESTA cuenta del equipo (la asignación del caso, no una persona)"], ["apps/web/lib/trans-publico.ts", "transPublico", "x.item === s.id", "s es una salida del transporte"],
       ["apps/web/lib/viajes.ts", "bookingViaje", "r.item === s.id", "s es una salida del viaje"], ["apps/web/lib/viajes.ts", "reservarViaje", "r.item === s.id", "s es una salida del viaje"],
+      ["apps/web/lib/repartidor-papeles.ts", "puedeVer", "equipo.id === quien", "9w-5: la fila del equipo es la de la MISMA sesión que abre el enlace (no una persona); revisar y decidir sí miran la persona con esSuPersona"],
     ];
     const QUIEN = String.raw`(?:s|s0|yo|staff|equipo|me)\.id\b|\bstaffId\b|\bstaff_id\b|\byoId\b|\bmiId\b`;
     const RE = new RegExp(String.raw`([\w.$\]\)?!]+)\s*([!=]==?)\s*(${QUIEN})|(${QUIEN})\s*([!=]==?)\s*([\w.$\[\(]+)`, "g"), usadas = new Set();
