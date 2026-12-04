@@ -94,7 +94,7 @@ const ADM = '5705550199';
   // la base (check support_messages_equipo_sin_persona, validado sobre lo que ya había): un mensaje del equipo, una nota interna o uno del sistema
   // CON la cuenta de una persona se rechaza. Cada intento va en una transacción que se deshace (si la base lo dejara pasar, no queda la fila).
   const rechaza = (q) => { try { sql(`begin; ${q}; rollback;`); return ''; } catch (e) { return String(e.stderr || e.message); } };
-  const UX = `(select id from users order by created_at limit 1)`, CX = `(select id from support_cases order by id limit 1)`;
+  const UX = `(select id from users order by created_at, id limit 1)`, CX = `(select id from support_cases order by id limit 1)`;
   const intentos = {
     'una respuesta del equipo': `insert into support_messages (case_id, city_id, sender, staff_id, user_id, body) values (${CX}, 'hzl', 'staff', ${UX}, ${UX}, 'Hola, ya lo vi.')`,
     'una nota interna': `insert into support_messages (case_id, city_id, sender, staff_id, user_id, body, internal) values (${CX}, 'hzl', 'staff', ${UX}, ${UX}, 'nota del equipo', true)`,
@@ -147,7 +147,7 @@ const ADM = '5705550199';
     pon('support_messages.hidden_reason', (x) => `insert into support_messages (case_id, city_id, sender, user_id, body, hidden_at, hidden_by, hidden_reason) values ((select id from support_cases order by id limit 1), 'hzl', 'user', '${UA}', 'Hola, una pregunta', now(), '${UA}', '${x}')`);
     pon('user_badges.reason', (x) => `insert into user_badges (user_id, badge_key, reason) values ('${UA}', 'mod', '${x}')`);
     pon('appeals.hidden_reason', (x) => `insert into appeals (user_id, target_kind, target_id, text, hidden_reason, status, decided_by, decided_at, decision_reason)
-      values ('${UA}', 'media', gen_random_uuid()::text, 'Esa foto era mia y no tenia nada malo', '${x}', 'upheld', (select id from users where id <> '${UA}' order by created_at limit 1), now(), 'Se mantiene ${tag('DEC')}')`);
+      values ('${UA}', 'media', gen_random_uuid()::text, 'Esa foto era mia y no tenia nada malo', '${x}', 'upheld', (select id from users where id <> '${UA}' order by created_at, id limit 1), now(), 'Se mantiene ${tag('DEC')}')`);
     pon('passkeys.revoked_reason', (x) => `insert into passkeys (user_id, public_key, credential_id, name, rp_id, revoked_at, revoked_by, revoked_staff, revoked_reason)
       values ('${UA}', decode(repeat('ab', 32), 'hex'), '${x}AAAAAAAAAAAAAAAA', 'Mi llave', 'localhost', now(), 'staff', '${UA}', '${x}')`);
     const M2 = R(`insert into media (owner_kind, owner_id, url, uploaded_by, status, removed_reason, removed_note, removed_at) values ('user', '${UA}', 'n/${RUN}-admin.jpg', '${UA}', 'removed', 'admin', 'Quitada por el equipo ${tag('ADM')}', now()) returning id`);

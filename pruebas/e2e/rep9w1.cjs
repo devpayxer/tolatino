@@ -156,7 +156,7 @@ const osrm = http.createServer((req, res) => {
 
     // Con el repartidor en otro punto: el origen es SU último punto en la base. Se le paga todo el viaje; el cliente paga solo recogida → entrega.
     const uRep = (await C.query(`select u.id from users u where not exists (select 1 from driver_profiles p where p.user_id = u.id)
-                                   and not exists (select 1 from driver_sanctions s where s.user_id = u.id) order by u.created_at limit 1`)).rows[0].id;
+                                   and not exists (select 1 from driver_sanctions s where s.user_id = u.id) order by u.created_at, u.id limit 1`)).rows[0].id;
     const sinPunto = await T.cotizar({ ciudad: 'hzl', tipo: 'mandao', recogida: CENTRO, entrega: NORTE, repartidor: uRep });
     ok(!sinPunto.ok && /dónde está/.test(sinPunto.msg.es) && /where that driver/.test(sinPunto.msg.en), 'un repartidor sin punto en la base: no se cotiza con origen (ES/EN)');
     await C.query(`insert into driver_profiles (user_id, city_id, display_name, online, last_geom) values ($1, 'hzl', 'Prueba rep9w1', true, st_setsrid(st_makepoint($2, $3), 4326)::geography)`, [uRep, OESTE.lng, OESTE.lat]);
