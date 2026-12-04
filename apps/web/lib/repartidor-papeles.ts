@@ -56,7 +56,8 @@ function enPalabras(e: unknown): Bi {
   if (/primero los documentos/.test(m)) return { es: "Primero necesitamos tus documentos aprobados.", en: "First we need your documents approved." };
   if (/primero la cuenta de pagos/.test(m)) return { es: "Primero conecta tu cuenta de pagos.", en: "First connect your payout account." };
   if (/consentimiento venció|aviso que ya no está vigente|sin el consentimiento/.test(m)) return { es: "Lee el aviso y da tu consentimiento otra vez.", en: "Read the disclosure and give your consent again." };
-  if (/driver_background_checks_vivo|duplicate key/.test(m)) return { es: "Ya tienes una verificación en curso.", en: "You already have a check in progress." };
+  if (/driver_documents_un_pendiente/.test(m)) return { es: "Ese documento ya se está subiendo. Espera un momento y vuelve a abrirlo.", en: "That document is already being uploaded. Wait a moment and open it again." };
+  if (/driver_background_checks_vivo/.test(m)) return { es: "Ya tienes una verificación en curso.", en: "You already have a check in progress." };
   if (/lo revisa una persona|nadie revisa su propio/.test(m)) return { es: "No tienes permiso para revisar este documento.", en: "You do not have permission to review this document." };
   if (/lo decide una persona/.test(m)) return { es: "No tienes permiso para decidir esta verificación.", en: "You do not have permission to decide this check." };
   if (/paso inválido|empieza sobre|solo se aprueba/.test(m)) return { es: "Eso ya cambió. Vuelve a abrirlo.", en: "That already changed. Open it again." };

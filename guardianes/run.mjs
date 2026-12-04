@@ -26247,6 +26247,228 @@ const guardianes = {
     if (!/\["costoConnect", async \(\) => \(await import\("\.\/repartidor-dinero"\)\)\.costoConnect\(\)\]/.test(sinComent(B))) falla(G, B, 0, "el barrido central estima el costo de Connect (costoConnect)");
     if (!/from connect_costo_mes\(\) c/.test(sinComent(RP)) || !/Connect del mes \$\{usd\(b\.guardianes\.connect_cents\)\}/.test(sinComent(RP))) falla(G, RP, 0, "el reporte diario dice el costo de Connect del mes y su aviso");
   },
+
+  /* 4 dic (9w-5) · documentoVencidoNoRecibe: quien tiene un documento vencido (o le falta uno, o su verificación de antecedentes no está «clear» y al día)
+     no recibe pedidos independientes. La base lo decide con la fecha de la CIUDAD (hoy_en_ciudad, nunca current_date): driver_documentos_vigentes (los
+     tres tipos aprobados y sin vencer), driver_antecedentes_vigentes (la más nueva, «clear» y sin pasar su renovación) y driver_papeles_vigentes (los dos);
+     driver_indep_requisitos los exige (y el trigger de driver_profiles no deja activar sin ellos); el despacho (driver_puede_recibir_indep, 9w-4) llama a
+     driver_papeles_vigentes o a driver_indep_requisitos. Al vencer, la persona queda en pausa con su motivo (driver_indep_al_dia, desde el trigger de
+     cada documento y de cada verificación, y el barrido papeles_barrido cada minuto) y vuelve sola cuando el nuevo se aprueba. Al revés: alrevesPapeles. */
+  documentoVencidoNoRecibe() {
+    const G = "documentoVencidoNoRecibe", MIG = "packages/db/migrations", B = "apps/web/lib/barrido.ts";
+    const sp = (t) => t.replace(/--.*$/gm, "").replace(/\s+/g, " ");
+    const dv = sp(ultimaFn("driver_documentos_vigentes")), av = sp(ultimaFn("driver_antecedentes_vigentes")), pv = sp(ultimaFn("driver_papeles_vigentes"));
+    if (!/count\(distinct d\.kind\) = 3 from driver_documents d where d\.user_id = u and d\.status = 'approved' and d\.kind in \('license', 'insurance', 'registration'\) and d\.expires_on >= hoy_en_ciudad\(d\.city_id\)/.test(dv))
+      falla(G, MIG, 0, "driver_documentos_vigentes: los tres tipos (licencia, seguro, registro) aprobados y sin vencer en la fecha de la ciudad");
+    if (!/c\.status = 'clear' and c\.renew_due >= hoy_en_ciudad\(c\.city_id\) from driver_background_checks c where c\.user_id = u order by c\.id desc limit 1/.test(av))
+      falla(G, MIG, 0, "driver_antecedentes_vigentes: la verificación MÁS NUEVA, «clear» y sin pasar su renovación (fecha de la ciudad)");
+    if (!/select driver_documentos_vigentes\(u\) and driver_antecedentes_vigentes\(u\)/.test(pv)) falla(G, MIG, 0, "driver_papeles_vigentes: documentos Y antecedentes vigentes");
+    if (!/driver_papeles_vigentes\(u\)/.test(sp(ultimaFn("driver_indep_requisitos")))) falla(G, MIG, 0, "driver_indep_requisitos exige driver_papeles_vigentes");
+    if (!/if new\.indep_status = 'active' and \(tg_op = 'INSERT' or old\.indep_status is distinct from 'active'\) and not driver_indep_requisitos\(new\.user_id\) then raise exception/.test(sp(ultimaFn("driver_profiles_antes"))))
+      falla(G, MIG, 0, "driver_profiles_antes: nadie queda activo como independiente sin driver_indep_requisitos");
+    const prd = ultimaFn("driver_puede_recibir_indep");
+    if (prd && !/\b(driver_papeles_vigentes|driver_indep_requisitos)\(/.test(sp(prd))) falla(G, MIG, 0, "driver_puede_recibir_indep (el despacho, 9w-4) no mira los papeles: llama a driver_papeles_vigentes(user_id) o a driver_indep_requisitos(user_id)");
+    const ad = sp(ultimaFn("driver_indep_al_dia"));
+    if (!/elsif p\.indep_status = 'active' and falta ~ '\^\(papeles:\|antecedentes\$\)' then update driver_profiles set indep_status = 'paused', indep_status_reason = falta where user_id = u;/.test(ad))
+      falla(G, MIG, 0, "driver_indep_al_dia: a quien está activo y le falta un papel, pausa con su motivo (papeles:<tipo> o antecedentes)");
+    if (!/falta := driver_papeles_falta\(u\); if falta is null then/.test(ad)) falla(G, MIG, 0, "driver_indep_al_dia: activa solo si no le falta nada (driver_papeles_falta)");
+    const pb = sp(ultimaFn("papeles_barrido"));
+    if (!/where d\.status = 'approved' and d\.expires_on < hoy_en_ciudad\(d\.city_id\)/.test(pb) || !/update driver_documents d set status = 'expired'/.test(pb)) falla(G, MIG, 0, "papeles_barrido: vence lo aprobado cuya fecha pasó (en la ciudad)");
+    if (!/where p\.indep_status = 'active' and not driver_papeles_vigentes\(p\.user_id\) limit lim loop perform driver_indep_al_dia\(u\);/.test(pb)) falla(G, MIG, 0, "papeles_barrido: quien sigue activo sin papeles se pausa (red de seguridad)");
+    if (!/perform driver_indep_al_dia\(new\.user_id\)/.test(sp(ultimaFn("driver_documents_despues")))) falla(G, MIG, 0, "driver_documents_despues: cada cambio de un documento pone al día a su persona");
+    if (!/perform driver_indep_al_dia\(new\.user_id\)/.test(sp(ultimaFn("driver_background_checks_despues")))) falla(G, MIG, 0, "driver_background_checks_despues: cada cambio de la verificación pone al día a su persona");
+    for (const fn of ["driver_documentos_vigentes", "driver_antecedentes_vigentes", "driver_papeles_falta", "driver_indep_al_dia", "papeles_barrido", "driver_documents_antes"])
+      if (/\bcurrent_date\b|now\(\)::date|\blocaltimestamp\b/.test(sp(ultimaFn(fn)))) falla(G, MIG, 0, `${fn}: «hoy» es el de la ciudad (hoy_en_ciudad), nunca current_date`);
+    if (!existsSync(B) || !/\["papeles", async \(\) => \(await import\("\.\/repartidor-papeles"\)\)\.barrerPapeles\(\)\]/.test(sinComent(B))) falla(G, B, 0, "el barrido central corre barrerPapeles (vencer, pausar, avisar)");
+    const L = "apps/web/lib/repartidor-papeles.ts";
+    if (!existsSync(L) || !/select papeles_barrido\(500\) as x/.test(cuerpoFn(sinComent(L), "barrerPapeles"))) falla(G, L, 0, "barrerPapeles llama a papeles_barrido");
+    // Nadie activa ni pausa por su papeles fuera de la base.
+    for (const f of codigo.filter((x) => /^apps\/.+\.tsx?$/.test(x))) {
+      const t = sinComent(f);
+      for (const m of t.matchAll(/update driver_profiles set indep_status = 'active'/g)) falla(G, f, t.slice(0, m.index).split("\n").length, "activa a un independiente a mano: lo hace driver_indep_al_dia en la base (con sus papeles)");
+      for (const m of t.matchAll(/update driver_documents set[^`]*?expires_on\s*=/g)) falla(G, f, t.slice(0, m.index).split("\n").length, "cambia el vencimiento de un documento: el vencimiento no se edita (se sube otro)");
+    }
+  },
+
+  /* 4 dic (9w-5) · antecedentesSinDatoSensible: To'Latino nunca guarda el SSN, la fecha de nacimiento ni el reporte: la persona los escribe en la página
+     del proveedor. De la verificación solo quedan su estado, sus fechas y los ids del proveedor; del webhook, el id, el tipo y el id del objeto (lista
+     blanca de leerEvento). Ninguna tabla de los papeles tiene una columna de esas, ningún archivo del servidor nombra esos datos y el cuerpo del evento
+     no se guarda ni va a un log. Al revés: alrevesPapeles. */
+  antecedentesSinDatoSensible() {
+    const G = "antecedentesSinDatoSensible", MIG = "packages/db/migrations", PR = "apps/web/lib/antecedentes-proveedor.ts", L = "apps/web/lib/repartidor-papeles.ts";
+    const SENS = /(^|_)(ssn|dob|sin|tin|itin)(_|$)|social_security|tax_id|birth|nacimiento|^report(_(body|json|data|content|text|pdf|url))?$|^(charges|records|payload|body|raw\w*|data|content)$|license_number|^(first|last|full|middle)_name$|^address\w*$|^zip\w*$/;
+    const TABLAS = ["driver_documents", "driver_background_consents", "driver_background_checks", "driver_background_events"];
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    for (const t of TABLAS) {
+      const def = new RegExp(`create table if not exists ${t} \\(([\\s\\S]*?)\\n\\);`).exec(todo)?.[1];
+      if (!def) { falla(G, MIG, 0, `no encuentro la tabla ${t}`); continue; }
+      for (const l of def.split("\n")) { const c = /^\s*([a-z_][a-z0-9_]*)\s+(?!check\b)/.exec(l)?.[1]; if (c && c !== "constraint" && SENS.test(c)) falla(G, MIG, 0, `${t}.${c}: un dato sensible (SSN, fecha de nacimiento, el reporte o el cuerpo del evento) no se guarda`); }
+      for (const m of todo.matchAll(new RegExp(`alter table (?:if exists )?${t}\\b[^;]*?add column (?:if not exists )?([a-z_][a-z0-9_]*)`, "g"))) if (SENS.test(m[1])) falla(G, MIG, 0, `${t}.${m[1]}: un dato sensible no se guarda`);
+    }
+    if (!existsSync(PR) || !existsSync(L)) return falla(G, PR, 0, "falta el proveedor de antecedentes o lib/repartidor-papeles.ts");
+    const pr = sinComent(PR), le = cuerpoFn(pr, "leerEvento");
+    const r = /return \{\s*id: e\.id, tipo: e\.type, objeto: ref\(o\.id\),\s*reporte: [^\n]*\n\s*invitacion: [^\n]*\n\s*candidato: [^\n]*\n\s*estado: [^\n]*\n\s*resultado: [^\n]*\n\s*\};/.exec(le);
+    if (!r) falla(G, PR, 0, "leerEvento: solo la lista blanca (id, tipo, objeto, reporte, invitación, candidato, estado, resultado), nada más del cuerpo");
+    if (/\.\.\.\s*(o|e|crudo)\b/.test(le)) falla(G, PR, 0, "leerEvento copia el cuerpo del evento entero (…): solo la lista blanca");
+    const DATO = /\b(ssn|social_security(_number)?|date_of_birth|dob|birth_?date|fecha_nacimiento|driver_license_number|license_number|zipcode)\b/i;
+    for (const f of codigo.filter((x) => /^apps\/web\/(lib|app\/api)\/.+\.tsx?$/.test(x) && /antecedentes|repartidor-papeles|repartidor\/documento/.test(x))) {
+      const t = sinComent(f);
+      const m = DATO.exec(t); if (m) falla(G, f, t.slice(0, m.index).split("\n").length, `«${m[0]}»: To'Latino no pide ni lee ese dato (lo escribe la persona en la página del proveedor)`);
+      for (const k of t.matchAll(/console\.\w+\([^)]*\b(cuerpo|crudo|body)\b/g)) falla(G, f, t.slice(0, k.index).split("\n").length, "el cuerpo del evento no va a un log");
+    }
+    if (/\b(report_body|reporte_json|insert into driver_background_events[^`]*\b(payload|body)\b)/.test(sinComent(L))) falla(G, L, 0, "el evento se anota sin su cuerpo");
+    if (/\bfetch\([^)]*\/reports\//.test(pr) || /\/v1\/reports\/[^"'`]*\b(documents|pdf)\b/.test(pr)) falla(G, PR, 0, "To'Latino nunca baja el reporte (ni su PDF)");
+  },
+
+  /* 4 dic (9w-5) · consentimientoAntesDePedir: ninguna verificación de antecedentes sin el consentimiento de ESA persona, de la versión vigente del aviso
+     (FCRA: el aviso por separado, versionado, solo de inserción) y de los últimos 30 días, usado una vez. La base lo impone al insertar
+     (driver_background_checks_antes; consent_id not null y único); el servidor inserta la fila (invitada) ANTES de pedir al proveedor, y solo
+     pedirAntecedentes la crea. Al revés: alrevesPapeles. */
+  consentimientoAntesDePedir() {
+    const G = "consentimientoAntesDePedir", MIG = "packages/db/migrations", L = "apps/web/lib/repartidor-papeles.ts", PR = "apps/web/lib/antecedentes-proveedor.ts";
+    const sp = (t) => t.replace(/--.*$/gm, "").replace(/\s+/g, " ");
+    const todo = sp(readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8")).join("\n"));
+    if (!/consent_id bigint not null unique references driver_background_consents \(id\)/.test(todo)) falla(G, MIG, 0, "driver_background_checks.consent_id: obligatorio, único (un consentimiento, una verificación) y del consentimiento");
+    if (/alter table (?:if exists )?driver_background_checks [^;]*consent_id (drop not null|type)/.test(todo) || /drop constraint (?:if exists )?driver_background_checks_consent_id_key/.test(todo)) falla(G, MIG, 0, "una migración afloja consent_id");
+    const ck = sp(ultimaFn("driver_background_checks_antes")), ins = ck.slice(0, ck.indexOf("return new; end if;") + 1);
+    const pide = [[/if c\.id is null or c\.user_id is distinct from new\.user_id then raise exception/, "el consentimiento es de la misma persona"],
+      [/if c\.disclosure_version is distinct from vigente then raise exception/, "de la versión vigente del aviso"],
+      [/if c\.accepted_at < now\(\) - interval '30 days' then raise exception/, "de los últimos 30 días"],
+      [/if new\.status <> 'invited' or new\.result is not null or new\.decision is not null/, "la verificación nace invitada, sin resultado"],
+      [/if not flag_en_ciudad\('reparto\.independientes', ciudad\) then raise exception/, "con el alta de independientes encendida en su ciudad"]];
+    for (const [re, que] of pide) if (!re.test(ins)) falla(G, MIG, 0, `driver_background_checks_antes (al insertar): ${que}`);
+    const co = sp(ultimaFn("driver_background_consents_antes"));
+    if (!/if new\.disclosure_version is distinct from vigente then raise exception/.test(co) || !/new\.accepted_at := now\(\);/.test(co)) falla(G, MIG, 0, "driver_background_consents_antes: el consentimiento es del aviso vigente y la fecha la pone la base");
+    for (const t of ["driver_background_disclosures", "driver_background_consents"])
+      if (!new RegExp(`create trigger ${t}_inmutable before update or delete on ${t} for each row execute function papeles_solo_insercion\\(\\);`).test(todo)) falla(G, MIG, 0, `${t} es solo de inserción (el texto que leyó y su «Acepto» no se editan)`);
+    if (!/char_length\(body->>'es'\) between 200 and 6000 and char_length\(body->>'en'\) between 200 and 6000/.test(todo)) falla(G, MIG, 0, "el aviso, por separado y en los dos idiomas (ES/EN)");
+    if (!existsSync(L) || !existsSync(PR)) return falla(G, L, 0, "falta lib/repartidor-papeles.ts o el proveedor");
+    const l = sinComent(L), pa = cuerpoFn(l, "pedirAntecedentes");
+    const iI = pa.indexOf("insert into driver_background_checks (user_id, city_id, consent_id, provider, package)"), iP = pa.indexOf("P.crearInvitacion(");
+    if (iI < 0 || iP < 0 || iI > iP) falla(G, L, 0, "pedirAntecedentes: primero la fila con su consentimiento (la base la acepta o no), después el proveedor");
+    for (const f of codigo.filter((x) => /^apps\/.+\.tsx?$/.test(x))) {
+      const t = sinComent(f);
+      if (f !== L && /insert into driver_background_checks\b/.test(t)) falla(G, f, 0, "solo pedirAntecedentes (lib/repartidor-papeles.ts) crea una verificación");
+      if (f !== L && f !== PR && /\bcrearInvitacion\(/.test(t)) falla(G, f, 0, "solo pedirAntecedentes pide al proveedor (crearInvitacion)");
+      for (const m of t.matchAll(/insert into driver_background_consents \([^)]*accepted_at/g)) falla(G, f, t.slice(0, m.index).split("\n").length, "la fecha del consentimiento la pone la base, no el código");
+    }
+    if ((l.match(/\bP\.crearInvitacion\(/g) ?? []).length !== 1) falla(G, L, 0, "un solo lugar pide al proveedor (pedirAntecedentes)");
+  },
+
+  /* 4 dic (9w-5) · adversaEnDosPasos: la decisión adversa por antecedentes va en DOS pasos (FCRA): el aviso previo (con la copia del reporte y el resumen
+     de derechos, lo manda el proveedor) y la espera que pone la BASE en días hábiles (antecedentes_espera_dias, 5 como mínimo); el aviso final solo pasada
+     la espera y sin una disputa abierta. «consider» nunca lo aprueba una regla ni el proveedor: lo decide una persona del equipo de Confianza
+     (conf:aprobar) que no es la persona. Las fechas y la decisión las pone la base; la marca de las funciones (tl.antecedentes) solo la encienden ellas.
+     Al revés: alrevesPapeles. */
+  adversaEnDosPasos() {
+    const G = "adversaEnDosPasos", MIG = "packages/db/migrations", L = "apps/web/lib/repartidor-papeles.ts", PR = "apps/web/lib/antecedentes-proveedor.ts";
+    const sp = (t) => t.replace(/--.*$/gm, "").replace(/\s+/g, " ");
+    const ck = sp(ultimaFn("driver_background_checks_antes"));
+    const pasos = /if not \(\((old\.status = 'invited'[\s\S]*?)\)\) then raise exception 'driver_background_checks: paso inválido/.exec(ck)?.[1] ?? "";
+    if (!pasos) falla(G, MIG, 0, "driver_background_checks_antes: la lista de pasos válidos");
+    for (const m of pasos.matchAll(/\(old\.status = '(\w+)' and new\.status in \(([^)]*)\)\)/g)) {
+      if (/'adverse_final'/.test(m[2]) && m[1] !== "adverse_pending") falla(G, MIG, 0, `el aviso final solo después del previo (de ${m[1]} a adverse_final)`);
+      if (/'adverse_pending'/.test(m[2]) && m[1] !== "consider") falla(G, MIG, 0, `la decisión adversa empieza sobre un «consider» (no desde ${m[1]})`);
+      if (m[1] === "consider" && /'clear'/.test(m[2]) && !/if old\.status in \('consider', 'adverse_pending'\) and new\.status in \('clear', 'adverse_pending'\) then if not equipo or quien is null or not equipo_puede\(quien, 'conf', 'aprobar'\) or cuenta_que_queda\(quien\) = cuenta_que_queda\(new\.user_id\) then raise exception/.test(ck))
+        falla(G, MIG, 0, "«consider» (y la decisión adversa) lo decide una persona del equipo de Confianza (marca del equipo, conf:aprobar, no su persona)");
+    }
+    const pide = [
+      [/new\.decision := old\.decision; new\.decided_by := old\.decided_by; new\.decided_at := old\.decided_at; new\.pre_adverse_at := old\.pre_adverse_at; new\.adverse_wait_until := old\.adverse_wait_until; new\.final_adverse_at := old\.final_adverse_at;/, "las fechas y la decisión las pone la base (lo que venga en la fila se ignora)"],
+      [/if new\.status = 'adverse_pending' then new\.pre_adverse_at := now\(\); new\.adverse_wait_until := dias_habiles_despues\(now\(\), coalesce\(cfg_int\('antecedentes_espera_dias'\), 7\), new\.city_id\);/, "el paso 1 pone el aviso previo y la espera en días hábiles"],
+      [/if old\.adverse_wait_until is null or now\(\) < old\.adverse_wait_until then raise exception/, "el aviso final, solo pasada la espera"],
+      [/if old\.disputed_at is not null and old\.dispute_closed_at is null then raise exception/, "el aviso final, nunca con una disputa abierta"],
+      [/if current_setting\('tl\.antecedentes', true\) is distinct from '1' then raise exception 'driver_background_checks: el estado lo cambian sus funciones'/, "el estado lo cambian solo sus funciones"],
+      [/if old\.status = 'pending' and new\.result is distinct from 'clear' then raise exception/, "solo un «clear» del proveedor aprueba solo"],
+      [/if \(new\.result, new\.decision, new\.decided_by, new\.decided_at, new\.pre_adverse_at, new\.adverse_wait_until, new\.final_adverse_at, new\.completed_at, new\.renew_due\) is distinct from/, "sin cambio de estado, lo decidido no se edita"]];
+    for (const [re, que] of pide) if (!re.test(ck)) falla(G, MIG, 0, `driver_background_checks_antes: ${que}`);
+    const todo = sp(readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8")).join("\n"));
+    if (!/constraint driver_background_checks_previo check \(status not in \('adverse_pending', 'adverse_final'\) or \(decision = 'adverse' and pre_adverse_at is not null and adverse_wait_until > pre_adverse_at\)\)/.test(todo)
+      || !/constraint driver_background_checks_final check \(\(status = 'adverse_final'\) = \(final_adverse_at is not null\) and \(final_adverse_at is null or final_adverse_at >= adverse_wait_until\)\)/.test(todo))
+      falla(G, MIG, 0, "la tabla exige el paso 1 antes del 2 y el final después de la espera (driver_background_checks_previo y _final)");
+    const k = /\('antecedentes_espera_dias', (\d+), (\d+), (\d+),/.exec(todo);
+    if (!k || Number(k[1]) < 5 || Number(k[3]) < 5) falla(G, MIG, 0, "antecedentes_espera_dias: la espera es de 5 días hábiles como mínimo");
+    const ap = sp(ultimaFn("antecedentes_aplicar"));
+    if (!/if p_status = 'clear' and k\.status <> 'pending' then return 'ignorado'; end if;/.test(ap) || /'adverse_(pending|final)'/.test(ap)) falla(G, MIG, 0, "antecedentes_aplicar: el proveedor no aprueba un «consider» ni decide la adversa");
+    if (!/where id = p_check and status = 'adverse_pending'/.test(sp(ultimaFn("antecedentes_adversa_final")))) falla(G, MIG, 0, "antecedentes_adversa_final: solo desde el aviso previo");
+    // La marca: solo la encienden las funciones de la base (ningún archivo de la app).
+    for (const f of codigo.filter((x) => /^apps\/.+\.tsx?$/.test(x))) {
+      const t = sinComent(f);
+      const m = /set_config\(\s*'tl\.antecedentes(_equipo)?'|set (local )?tl\.antecedentes/.exec(t);
+      if (m) falla(G, f, t.slice(0, m.index).split("\n").length, "enciende la marca de las funciones de antecedentes: el estado lo cambian SOLO antecedentes_aplicar, antecedentes_decidir, antecedentes_adversa_final y antecedentes_cancelar");
+      for (const m of t.matchAll(/update driver_background_checks set ((?:(?!\bwhere\b)[^`])*)/g)) if (/\bstatus\s*=/.test(m[1])) falla(G, f, t.slice(0, m.index).split("\n").length, "cambia el estado de una verificación a mano: va por sus funciones");
+    }
+    if (!existsSync(L) || !existsSync(PR)) return falla(G, L, 0, "falta lib/repartidor-papeles.ts o el proveedor");
+    const l = sinComent(L), de = cuerpoFn(l, "decidirAntecedentes");
+    const iA = de.indexOf("await P.avisoPrevio("), iD = de.indexOf("select antecedentes_decidir(");
+    if (!/if \(!s\.puede\("conf", "aprobar"\)\) return no\(/.test(de) || iA < 0 || iD < 0 || iA > iD || !/if \(await esSuPersona\(db\(\), s\.id, k\.user_id\)\) return no\(/.test(de))
+      falla(G, L, 0, "decidirAntecedentes: Confianza › aprobar, nunca sobre su persona, y el aviso previo del proveedor ANTES de la decisión adversa");
+    const br = cuerpoFn(l, "barrerPapeles"), iF = br.indexOf("await P.avisoFinal("), iB = br.indexOf("select antecedentes_adversa_final(");
+    if (iF < 0 || iB < 0 || iF > iB) falla(G, L, 0, "barrerPapeles: el aviso final del proveedor ANTES de cerrar la decisión adversa");
+    const ed = cuerpoFn(sinComent(PR), "estadoDe");
+    if (!/e\.resultado === "clear" \? \{ estado: "clear", resultado: "clear" \} : e\.resultado === "consider" \? \{ estado: "consider", resultado: "consider" \} : null/.test(ed) || /estado: "adverse/.test(ed))
+      falla(G, PR, 0, "estadoDe: el reporte del proveedor dice «clear» o «consider»; la decisión adversa nunca viene de un evento");
+  },
+
+  /* 4 dic (9w-5) · documentoNuncaPublico: los documentos del repartidor (licencia, seguro, registro) viven SOLO en privado/docs/ (nginx no sirve
+     privado/) y se ven SOLO con un enlace firmado de 5 minutos atado a ESE documento y a ESA sesión, que la ruta vuelve a mirar (quién abre y su permiso)
+     antes de entregar (el mismo 404 privado para todo lo demás). La llave del archivo no sale en lo que ven la persona ni la cola; ningún aviso ni correo
+     lleva el documento ni su enlace. Al revés: alrevesPapeles. */
+  documentoNuncaPublico() {
+    const G = "documentoNuncaPublico", MIG = "packages/db/migrations", L = "apps/web/lib/repartidor-papeles.ts", R = "apps/web/app/api/repartidor/documento/[id]/route.ts";
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    if (!/object_key\s+text check \(object_key ~ '\^privado\/docs\/\[0-9a-f\]\{8\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{4\}-\[0-9a-f\]\{12\}\\\.\(jpg\|pdf\)\$'\)/.test(todo))
+      falla(G, MIG, 0, "driver_documents.object_key: solo privado/docs/<uuid>.jpg|pdf (nunca una ruta pública)");
+    if (/alter table (?:if exists )?driver_documents [^;]*(object_key|url|public)/.test(todo)) falla(G, MIG, 0, "una migración cambia dónde vive el archivo de un documento");
+    if (!existsSync(L) || !existsSync(R)) return falla(G, L, 0, "falta lib/repartidor-papeles.ts o la ruta del documento");
+    const l = sinComent(L);
+    if (!/const id = randomUUID\(\), clave = `privado\/docs\/\$\{id\}\.\$\{esPdf \? "pdf" : "jpg"\}`;/.test(cuerpoFn(l, "guardarDocumento"))) falla(G, L, 0, "guardarDocumento: el archivo va a privado/docs/<uuid>");
+    const en = /export const ENLACE_SEG = (\d+);/.exec(l);
+    if (!en || Number(en[1]) > 300) falla(G, L, 0, "el enlace de un documento vence a los 5 minutos como mucho (ENLACE_SEG)");
+    if (!/createHmac\("sha256", s\)\.update\(`\$\{doc\}\.\$\{quien\}\.\$\{hasta\}`\)/.test(l)) falla(G, L, 0, "la firma del enlace es del documento, de quien lo abre y de su vencimiento");
+    const pe = cuerpoFn(l, "documentoParaEntregar");
+    if (!/if \(hasta < Math\.floor\(ahora \/ 1000\) \|\| hasta > Math\.floor\(ahora \/ 1000\) \+ ENLACE_SEG\) return NO;/.test(pe) || !/timingSafeEqual\(a, b\)/.test(pe) || !/!puedeVer\(d, quien, equipo\)\) return NO;/.test(pe))
+      falla(G, L, 0, "documentoParaEntregar: vencido, alargado o con otra firma no abre; y quien lo abre todavía puede verlo");
+    if (!/doc\.user_id === quien \|\| \(!!equipo && equipo\.id === quien && equipo\.puede\("dlv", "ver"\) && \(!equipo\.cities\.length \|\| equipo\.cities\.includes\(doc\.city_id\)\)\)/.test(l))
+      falla(G, L, 0, "puedeVer: su dueño, o el equipo con Repartidores › ver en la ciudad del documento");
+    for (const fn of ["misPapeles", "documentosPorRevisar"]) if (/object_key/.test(cuerpoFn(l, fn))) falla(G, L, 0, `${fn}: la llave del archivo no sale (se ve por su enlace firmado)`);
+    const r = sinComent(R);
+    if (!/const me = await yo\(\);\s*if \(!me\) return no\(\);/.test(r) || !/if \(!p\.ok\) return no\(\);/.test(r) || !/documentoParaEntregar\(id, \{ h: req\.nextUrl\.searchParams\.get\("h"\), f: req\.nextUrl\.searchParams\.get\("f"\) \}, me\.id, s\)/.test(r))
+      falla(G, R, 0, "la ruta: sin sesión o sin permiso, el mismo 404 privado; el enlace se mira con la sesión que lo abre");
+    for (const f of codigo.filter((x) => /^apps\/.+\.tsx?$/.test(x) && x !== L)) {
+      const t = sinComent(f);
+      if (/\bdriver_documents\b[^`]*\bobject_key\b|\bobject_key\b[^`]*\bdriver_documents\b/.test(t)) falla(G, f, 0, "lee la llave del archivo de un documento fuera de lib/repartidor-papeles.ts: va por su enlace firmado");
+      if (/["'`/]privado\/docs\//.test(t)) falla(G, f, 0, "nombra privado/docs/ fuera de lib/repartidor-papeles.ts (un documento no se enlaza directo)");
+      if (/^apps\/web\/lib\/(avisos|correo|sms|push|mensajes-sistema)[\w-]*\.ts$/.test(f) && /\benlaceDocumento\(/.test(t)) falla(G, f, 0, "un aviso o un correo lleva el enlace de un documento");
+    }
+    if (/avisarA\([^)]*enlaceDocumento|avisarA\([^)]*\/api\/repartidor\/documento\//.test(l)) falla(G, L, 0, "un aviso lleva el enlace de un documento");
+  },
+
+  /* 4 dic (9w-5) · antecedentesWebhookFirmado: el webhook del proveedor de antecedentes solo entra con su FIRMA (HMAC-SHA256 del cuerpo crudo, en tiempo
+     constante, verificada ANTES de leer el JSON; sin secreto, nada entra) y cada evento se aplica UNA vez (driver_background_events, único por proveedor
+     e id, en la MISMA transacción que lo aplica). El simulador solo existe fuera de producción. Al revés: alrevesPapeles. */
+  antecedentesWebhookFirmado() {
+    const G = "antecedentesWebhookFirmado", MIG = "packages/db/migrations", L = "apps/web/lib/repartidor-papeles.ts", PR = "apps/web/lib/antecedentes-proveedor.ts",
+      W = "apps/web/app/api/repartidor/antecedentes/webhook/route.ts", S = "apps/web/app/api/repartidor/antecedentes/simulador/route.ts";
+    for (const f of [L, PR, W, S]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    const pr = sinComent(PR), fv = cuerpoFn(pr, "firmaValida");
+    if (!/if \(!secreto \|\| !firma \|\| !\/\^\[a-f0-9\]\{64\}\$\/\.test\(firma\.trim\(\)\)\) return false;/.test(fv) || !/timingSafeEqual\(a, b\)/.test(fv) || !/createHmac\("sha256", secreto\)\.update\(cuerpo\)/.test(fv))
+      falla(G, PR, 0, "firmaValida: HMAC-SHA256 del cuerpo crudo, en tiempo constante; sin secreto o sin firma, no");
+    if (!/return ENTORNO === "produccion" \? "apagado" : "simulador";/.test(cuerpoFn(pr, "modoAntecedentes"))) falla(G, PR, 0, "modoAntecedentes: en producción el simulador no existe");
+    if (!/if \(ENTORNO === "produccion" && process\.env\.TOLATINO_ANTECEDENTES_SIMULADOR === "1"\) throw new Error\("CANDADO/.test(pr)) falla(G, PR, 0, "el CANDADO del simulador en producción");
+    const re = cuerpoFn(sinComent(L), "recibirEvento");
+    const iF = re.indexOf('if (!P.firmaValida(cuerpo, firma, P.secretoWebhook())) return "firma";'), iJ = re.indexOf("JSON.parse(cuerpo)");
+    if (iF < 0 || iJ < 0 || iF > iJ) falla(G, L, 0, "recibirEvento: la firma ANTES de leer el JSON");
+    if (!/select 1 from driver_background_events where provider = \$1 and event_id = \$2/.test(re) || !/on conflict \(provider, event_id\) do nothing/.test(re) || !/if \(!ins\.rowCount\) throw new Error\("evento repetido a la vez"\);/.test(re) || !/await tx\(async \(c\) =>/.test(re))
+      falla(G, L, 0, "recibirEvento: una vez por evento, en la misma transacción que lo aplica (el repetido no vuelve a aplicarse)");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    if (!/create unique index if not exists driver_background_events_una_vez on driver_background_events \(provider, event_id\);/.test(todo)) falla(G, MIG, 0, "driver_background_events: único por proveedor e id del evento");
+    if (!/create trigger driver_background_events_inmutable before update or delete on driver_background_events for each row execute function papeles_solo_insercion\(\);/.test(todo)) falla(G, MIG, 0, "driver_background_events es solo de inserción");
+    const w = sinComent(W);
+    if (!/const cuerpo = await req\.text\(\);/.test(w) || /\.json\(\)|JSON\.parse/.test(w) || !/recibirEvento\(cuerpo, req\.headers\.get\("x-checkr-signature"\)\)/.test(w)) falla(G, W, 0, "el webhook pasa el cuerpo CRUDO y la cabecera de la firma (sin leer el JSON antes)");
+    if (!/if \(modoAntecedentes\(\) !== "simulador"\) return new NextResponse\("No disponible", \{ status: 404 \}\);/.test(sinComent(S))) falla(G, S, 0, "el simulador solo existe sin proveedor real (nunca en producción)");
+    for (const f of codigo.filter((x) => /^apps\/.+\.tsx?$/.test(x) && x !== L)) if (/\binsert into driver_background_events\b|\bantecedentes_aplicar\(/.test(sinComent(f))) falla(G, f, 0, "solo recibirEvento anota y aplica un evento del proveedor (con su firma)");
+  },
+
 };
 
 /* 4 dic · `node --check` de cada archivo de la lista, de 4 en 4 en un solo proceso auxiliar (la pasada pide el resultado ya hecho, no una promesa). Devuelve

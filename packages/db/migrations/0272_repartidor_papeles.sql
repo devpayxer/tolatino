@@ -116,6 +116,8 @@ begin
     if new.object_key is null then raise exception 'driver_documents: un documento nace con su archivo privado'; end if;
     if new.expires_on <= hoy then raise exception 'driver_documents: el documento ya venció'; end if;
     if new.expires_on > hoy + interval '10 years' then raise exception 'driver_documents: la fecha de vencimiento no es válida'; end if;
+    -- Uno pendiente por tipo: el pendiente anterior queda reemplazado ANTES de entrar el nuevo (el índice driver_documents_un_pendiente lo exige al insertar).
+    update driver_documents set status = 'replaced' where user_id = new.user_id and kind = new.kind and status = 'pending';
     new.created_at := now(); new.updated_at := now();
     return new;
   end if;
@@ -167,12 +169,11 @@ begin raise exception 'driver_documents: nada se borra (status = purged)'; end $
 drop trigger if exists driver_documents_sin_vaciar on driver_documents;
 create trigger driver_documents_sin_vaciar before truncate on driver_documents for each statement execute function driver_documents_sin_vaciar();
 
--- Al subir otro del mismo tipo, el pendiente anterior queda reemplazado (uno pendiente por tipo); al aprobarse, el aprobado o vencido anterior también.
--- Después, la persona se pone al día (driver_indep_al_dia: «solicitando» → «en revisión», o vuelve a activa si estaba en pausa por sus papeles).
+-- Al aprobarse uno, el aprobado o vencido anterior del mismo tipo queda reemplazado (el pendiente anterior ya lo reemplazó driver_documents_antes al
+-- subir el nuevo). Después, la persona se pone al día (driver_indep_al_dia: «solicitando» → «en revisión», o vuelve a activa si estaba en pausa por sus papeles).
 create or replace function driver_documents_despues() returns trigger language plpgsql as $$
 begin
   if tg_op = 'INSERT' then
-    update driver_documents set status = 'replaced' where user_id = new.user_id and kind = new.kind and id < new.id and status = 'pending';
     update driver_profiles set indep_status = 'applying', indep_status_reason = null where user_id = new.user_id and indep_status = 'none';
   elsif new.status = 'approved' and old.status = 'pending' then
     update driver_documents set status = 'replaced' where user_id = new.user_id and kind = new.kind and id < new.id and status in ('approved', 'expired');
