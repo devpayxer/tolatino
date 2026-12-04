@@ -7013,6 +7013,55 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 - **Decisión tuya (pequeña):** en Liquidaciones, una fecha que el sistema retuvo solo (disputa, cuenta, devolución) sigue mostrando el botón rojo
   «Retener»: sirve para pasarla a retención manual, que ya no se suelta sola. Funciona así a propósito, pero el nombre puede confundir. Por defecto
   se queda; si prefieres, se cambia por «Retener a mano».
+- **9w-1 · Base del repartidor y la cotización (sin pantallas).** Migración 0268: perfil del repartidor, fijo o independiente (el independiente
+  no es de ningún negocio), términos del fijo, tarifa por ciudad con versiones y motivo obligatorio (no se edita ni se borra), zonas, horas pico,
+  mal tiempo y cotizaciones guardadas. Semilla de pruebas: la tarifa de Hazleton del prototipo. Nada que mirar en pantalla todavía. Para saber:
+  (1) la ruta la mide un servicio de rutas propio (OSRM) que aún no está en el sandbox: sin él no se cotiza (no se inventan millas); (2) en
+  empates exactos de medio centavo el servidor redondea hacia arriba y el prototipo a veces hacia abajo (diferencia de 1 ¢; la suma de las
+  líneas siempre da el total).
+- **Decisión tuya (9w-1, pendiente):** cuando el repartidor ya está en camino desde otro punto, las millas para llegar a la recogida (el
+  acercamiento) ¿las paga el cliente? Por ahora, lo seguro: **no**. Al repartidor se le pagan (con un tope igual a la distancia máxima del viaje) y
+  el cliente paga solo de la recogida a la entrega; la diferencia la pone To'Latino. Si decides que sí, es un cambio en la cotización.
+  En números (tarifa de Hazleton, $0.75 por milla): en un Mandao, To'Latino cobra $2.49; con 3 mi de acercamiento quedan $0.24 de esos $2.49, y
+  con el tope de 8 mi pierde unos $3.50 por viaje. El reparto de 9w-4 lo acota: ofrece primero a los repartidores cercanos.
+- **9w-1 · Privacidad de las cotizaciones (lo elegido):** la cotización no guarda dónde estaba el repartidor (se comprueba al cotizar y queda
+  solo quién y cuántas millas manejó). Las que nunca se volvieron un viaje pierden la recogida y la entrega a los 14 días (el mismo plazo que la
+  ruta del repartidor; el barrido lo hace solo, una vez, y los montos quedan). Las que sí son viaje siguen la retención del viaje (9w-12).
+- **9w-3 · Base de Envíos y Mandao (sin pantallas).** Migración 0270: el envío de un negocio (llevar, recoger, ida y vuelta) y el Mandao de
+  persona a persona (mandar, traer, entre dos, con vuelta y fijo cada semana) se parten en tramos con su máquina de estados en la base (no se
+  salta un paso, no se vuelve atrás, las horas las pone la base); código de 4 números y prueba (foto privada o en mano) por tramo; el link de la
+  otra persona (solo su hash, vence, una acción, atado al primer teléfono); lista de lo prohibido aceptada en cada envío y valor declarado hasta
+  $100, en el servidor. Todo con su interruptor apagado. Nada que mirar en pantalla todavía (el panel espera diseño, 9w-10). Hecho por Opus.
+- **Decisión tuya (9w-3, pendiente):** lo elegido por ser lo más seguro; cualquiera se cambia sin romper nada.
+  (1) Un Mandao no es de ningún negocio: el envío guarda el negocio solo cuando es un Envío.
+  (2) Ida y vuelta: el tramo 1 recoge donde el cliente; el tramo 2 devuelve después de «Ya está listo» (que solo se marca con lo recogido).
+  (3) El teléfono de la otra persona se guarda solo cifrado; lo más que se muestra es «••23».
+  (4) La dirección que puso la otra persona se le muestra al resto solo con la calle, sin el número; el repartidor ve calle y distancia antes de
+  aceptar y la dirección completa solo mientras lleva el tramo.
+  (5) El punto de cada paso del tramo lo toma la base de la ubicación del repartidor en línea (no lo manda el teléfono).
+  (6) La lista de lo prohibido es una sola para todo To'Latino, con versiones; valor declarado máximo $100.
+  (7) Un repartidor independiente solo toma tramos de su ciudad.
+  (8) La vuelta de un Mandao se abre sola al entregarse la ida; la de un Envío espera al despacho de 9w-4.
+  (9) Al borrar la cuenta, por ahora la dirección y el «cada semana» de quien pidió se seudonimizan; vaciarlos va a 9w-12 (LAUNCH). Al fusionar
+  cuentas, quien pidió el envío no se mueve.
+  (10) La forma de entrega (en mano con el código o en la puerta con foto) la elige quien pide; el repartidor nunca. El repartidor no cancela
+  el envío: lo suelta para que lo tome otro; solo al recoger puede negarse (algo prohibido o abierto, plan §3.8) y eso sí lo cancela.
+- **9w-2 · Dinero del repartidor independiente (sin pantallas, interruptores apagados).** Migración 0269: el libro del repartidor (solo
+  inserción; el saldo es su suma, lo calcula la base y nunca baja de cero), cuentas Express de personas (simulador), cada tramo de To'Latino se
+  retiene al pedir, se cobra al recoger y se suelta si nadie lo toma; propina 100 % al repartidor; pago del lunes (uno por persona y semana aunque el
+  barrido corra dos veces a la vez); «Cobrar ahora» con cargo puesto por la base, tope por día y nunca más de lo disponible (el mismo toque dos veces
+  es un solo pago); pago al banco que falla (vuelve al saldo una vez, la transferencia se revierte sola, aviso y alerta); pausa con motivo,
+  conciliación diaria y Costos › Connect. No cambia nada del cobro de los pedidos de un negocio. Probado con una semana de 200 tramos (8
+  repartidores, propinas, cancelaciones, vueltas, devoluciones, «Cobrar ahora», un pago fallido con su webhook repetido) que cuadra a $0.00. Nada
+  que mirar en pantalla todavía (Ganancias en 9w-8, Super Admin › Pagos a repartidores en 9w-9). Hecho por Opus.
+- **Decisión tuya (9w-2, pendiente):** lo elegido por ser lo más seguro; cada una se cambia sin tocar el resto.
+  (1) Lo de un tramo con una **disputa abierta** no se paga ni el lunes ni con «Cobrar ahora» hasta que se resuelve. (2) El saldo **nunca queda
+  negativo**: si hay que reclamarle algo al repartidor, se le quita como mucho lo que tiene; lo demás se gestiona fuera y se anota. Una devolución
+  al cliente **no** se le quita al repartidor (To'Latino la absorbe). (3) Si el banco devuelve un pago de «Cobrar ahora», **se le devuelve también
+  el cargo**. (4) Pasadas 23 h sin respuesta de Stripe, una transferencia, devolución o reversión deja de reenviarse sola y llega la alerta (la
+  consulta automática y el «a mano» quedan para 9w-12). (5) El pedido de un negocio con repartidor independiente, y la propina del repartidor fijo,
+  se deciden con el despacho (9w-4). (6) El aviso «Tu pago no llegó al banco» sale de un barrido que mira los pagos fallidos de los últimos 2 días
+  (si el barrido estuvo caído más de eso, la alerta del equipo igual llegó por el webhook).
 
 ## El sandbox por https://pruebas.tolatino.com (3 dic, Paquete 8-0) — hecho: cifrado de punta a punta
 

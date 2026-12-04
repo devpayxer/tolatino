@@ -42,7 +42,7 @@ export function Repartidor360({ r, puede }: { r: Rep360; puede: { editar: boolea
     plantillas: [E2("Entregas sin prueba repetidas", "Repeated deliveries without proof"), E2("Trato irrespetuoso con un cliente", "Disrespectful to a customer"), E2("Cobró de más en efectivo", "Overcharged in cash"), E2("No entregó pedidos que aceptó", "Didn’t deliver orders they accepted")],
     nota: "persona", hacer: (m, e, v) => dlvSancionar(r.id, e ?? "", v, m, abiertas[0]?.id ?? null) });
   const B: Bloque[] = [
-    { type: "head", eye: E2(`REPARTIDOR · DESDE ${r.creado}`, `DRIVER · SINCE ${r.creado}`), t: r.nombre, s: `${tel(r.tel)}${r.equipos.length ? ` · ${r.equipos.filter((e) => e.estado === "active").map((e) => e.negocio).join(", ") || E2("sin equipo activo", "no active team")}` : ""}`,
+    { type: "head", eye: E2(`REPARTIDOR · DESDE ${r.creado}`, `DRIVER · SINCE ${r.creado}`), t: r.nombre, s: `${tel(r.tel)}${r.equipos.length ? ` · ${r.equipos.filter((e) => e.estado === "active").map((e) => e.negocio ?? E2("To’Latino · independiente", "To’Latino · independent")).join(", ") || E2("sin equipo activo", "no active team")}` : ""}`,
       onBack: () => router.push("/admin/repartidores"), h1: desk ? 26 : 22 },
   ];
   // 30 nov (0258 · revisión de Fable, I2) · Su propia persona: lo dice y no ofrece sancionar ni levantar.
@@ -62,9 +62,9 @@ export function Repartidor360({ r, puede }: { r: Rep360; puede: { editar: boolea
     ...(puede.usuarios ? [{ l: E2("Ver su cuenta", "See their account"), v: "secondary", icon: "users", onClick: () => router.push(`/admin/usuarios/${r.id}`) }] : []),
   ];
   if (acts.length) B.push({ type: "acts", items: acts });
-  B.push({ type: "rows", k: E2("EQUIPOS", "TEAMS"), cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: r.equipos.map((e): Fila => ({ key: e.id, icon: "store", t: e.negocio,
+  B.push({ type: "rows", k: E2("EQUIPOS", "TEAMS"), cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: r.equipos.map((e): Fila => ({ key: e.id, icon: "store", t: e.negocio ?? E2("To’Latino · independiente", "To’Latino · independent"),
     s: [e.vehiculo ? veh[e.vehiculo] ?? e.vehiculo : null, e.desde ? E2(`desde ${e.desde}`, `since ${e.desde}`) : null, e.estado === "removed" ? E2(`salió${e.motivo ? `: ${e.motivo}` : ""}`, `left${e.motivo ? `: ${e.motivo}` : ""}`) : null].filter(Boolean).join(" · "),
-    tag: e.estado === "removed" ? E2("FUERA", "REMOVED") : e.enLinea ? E2("EN LÍNEA", "ONLINE") : null, tone: e.estado === "removed" ? "neutral" : "signal", chev: true, onClick: () => router.push(`/admin/negocios/${e.negocioId}`) })) });
+    tag: e.estado === "removed" ? E2("FUERA", "REMOVED") : e.enLinea ? E2("EN LÍNEA", "ONLINE") : null, tone: e.estado === "removed" ? "neutral" : "signal", chev: !!e.negocioId, onClick: e.negocioId ? () => router.push(`/admin/negocios/${e.negocioId}`) : undefined })) });
   B.push({ type: "rows", k: E2(`INCIDENCIAS · ${abiertas.length} ${abiertas.length === 1 ? "ABIERTA" : "ABIERTAS"}`, `INCIDENTS · ${abiertas.length} OPEN`), items: r.incid.length ? r.incid.map((i): Fila => ({ key: i.id, icon: i.kind === "accidente" ? "warning" : "truck",
     t: `${KIND_INC(E2)[i.kind] ?? E2("INCIDENCIA", "INCIDENT")}${i.numero ? ` · ${numVisible(i.numero)}` : ""}${i.negocio ? ` · ${i.negocio}` : ""}`, s: [en ? i.nota.en || i.nota.es : i.nota.es, cuandoDlv(i.at), i.status === "resolved" ? E2(`Resuelta${i.quien ? ` por ${i.quien}` : ""}: ${i.resolucion ?? ""}`, `Resolved${i.quien ? ` by ${i.quien}` : ""}: ${i.resolucion ?? ""}`) : null].filter(Boolean).join(" · "),
     tag: i.status === "open" ? E2("ABIERTA", "OPEN") : E2("RESUELTA", "RESOLVED"), tone: i.status === "open" ? "action" : "neutral", chev: false,

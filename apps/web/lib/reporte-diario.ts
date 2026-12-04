@@ -31,7 +31,7 @@ export type CuerpoReporte = {
   vueltas: null | { n: number };
   despliegue: null | { commit: string; result: string; entorno: string };
   colas: { cola: string; n: number }[]; soporte_vencidos: number;
-  guardianes: { sobreventa: number; compa_pct: number | null; errores_vivos: number };
+  guardianes: { sobreventa: number; compa_pct: number | null; errores_vivos: number; connect_cents: number; connect_tope: number };
   pendientes: { paquete: string; es: string; en: string }[];
   /* R3 · Revisión automática de las fotos públicas (AJ): lo de ayer por capa, el gasto del mes de la segunda opinión y cinco publicadas por los modelos, al azar,
      para mirar. Solo números y la dirección pública de la foto; nunca quién la subió. Ausente en los reportes de antes. */
@@ -42,7 +42,7 @@ export type CuerpoReporte = {
 export async function armarReporte(): Promise<CuerpoReporte> {
   const sla = slaCase(cfgSql);
   const AYER = `((now() at time zone 'America/New_York')::date - 1)`;
-  const [dias, neg, ops, din, mrr, err, bar, colas, sop, sv, cg, vu, con, dep] = await Promise.all([
+  const [dias, neg, ops, din, mrr, err, bar, colas, sop, sv, cg, vu, con, dep, cx] = await Promise.all([
     dbAnalisis().query<{ dia: string; ayer: string }>(`select (now() at time zone 'America/New_York')::date::text as dia, ${AYER}::text as ayer`),
     dbAnalisis().query<{ n: number; nombres: string[] }>(
       `select count(*)::int as n, coalesce((array_agg(b.name order by b.created_at))[1:5], '{}') as nombres from businesses b
@@ -75,6 +75,8 @@ export async function armarReporte(): Promise<CuerpoReporte> {
     dbAnalisis().query<{ corrio: boolean; sin_dueno: number; dif: string }>(`select corrio, sin_dueno, diferencia_cents::text as dif from conciliacion_del_dia(${AYER})`),
     // 9j · El último despliegue y su resultado (deploy_releases, 9o): solo sale lo que pasó el CI (tipos, guardianes, pruebas) y el deploy lo anota.
     dbAnalisis().query<{ commit: string; result: string; entorno: string }>(`select commit_sha as commit, result, entorno from deploy_releases order by finished_at desc, id desc limit 1`),
+    // 9w-2 · Costos › Connect: lo estimado del mes de los pagos a repartidores (connect_costo_mes, 0269) y su aviso.
+    dbAnalisis().query<{ costo: string; tope: number }>(`select c.costo_cents::text as costo, coalesce(cfg_int('connect_tope_mes_cents'), 20000) as tope from connect_costo_mes() c`),
   ]);
   // Lo que necesita del fundador: los pasos pendientes de «Lo que te toca» (Sistema › Apps). Si no se puede saber (sin red), se dice.
   let pendientes: CuerpoReporte["pendientes"] = [];
@@ -99,7 +101,7 @@ export async function armarReporte(): Promise<CuerpoReporte> {
     vueltas: { n: vu.rows[0]?.n ?? 0 },
     despliegue: dep.rows[0] ? { commit: dep.rows[0].commit.slice(0, 7), result: dep.rows[0].result, entorno: dep.rows[0].entorno } : null,                                                                                     // 9o: vuelta atrás automática (deploy_releases)
     colas: colas.rows.map((x) => ({ cola: COLAS[x.queue]?.es ?? x.queue, n: x.n })), soporte_vencidos: sop.rows[0]!.n,
-    guardianes: { sobreventa: sv.rows[0]!.n, compa_pct: cg.rows[0]?.pct ?? null, errores_vivos: err.rows[0]!.vivos },
+    guardianes: { sobreventa: sv.rows[0]!.n, compa_pct: cg.rows[0]?.pct ?? null, errores_vivos: err.rows[0]!.vivos, connect_cents: Number(cx.rows[0]?.costo ?? 0), connect_tope: cx.rows[0]?.tope ?? 0 },
     pendientes,
   };
 }
@@ -137,8 +139,8 @@ export function textoReporte(b: CuerpoReporte, es: boolean) {
     [E("Último despliegue", "Last deploy"), b.despliegue ? `${b.despliegue.commit} · ${b.despliegue.result === "ok" ? E("sirvió", "served") : b.despliegue.result === "vuelta_atras" ? E("volvió atrás", "rolled back") : E("no salió", "failed")} · ${b.despliegue.entorno}` : E("ninguno anotado", "none recorded")],
     [E("Colas vencidas", "Overdue queues"), b.colas.length ? b.colas.map((x) => `${x.cola} ${x.n}`).join(" · ") : E("ninguna", "none")], [E("Soporte fuera de plazo", "Support past deadline"), String(b.soporte_vencidos)],
     ...(b.fotos ? fotosFilas(b.fotos, E) : []),
-    [E("Guardianes en vivo", "Live guardians"), E(`sobreventa ${b.guardianes.sobreventa} · errores sin revisar ${b.guardianes.errores_vivos} · El Compa ${b.guardianes.compa_pct ?? "—"} % del tope`,
-      `overselling ${b.guardianes.sobreventa} · unreviewed errors ${b.guardianes.errores_vivos} · El Compa ${b.guardianes.compa_pct ?? "—"} % of the cap`)],
+    [E("Guardianes en vivo", "Live guardians"), E(`sobreventa ${b.guardianes.sobreventa} · errores sin revisar ${b.guardianes.errores_vivos} · El Compa ${b.guardianes.compa_pct ?? "—"} % del tope · Connect del mes ${usd(b.guardianes.connect_cents)} de ${usd(b.guardianes.connect_tope)}`,
+      `overselling ${b.guardianes.sobreventa} · unreviewed errors ${b.guardianes.errores_vivos} · El Compa ${b.guardianes.compa_pct ?? "—"} % of the cap · Connect this month ${usd(b.guardianes.connect_cents)} of ${usd(b.guardianes.connect_tope)}`)],
   ];
   const pend = b.pendientes.length ? b.pendientes.map((p) => `${p.paquete} · ${es ? p.es : p.en}`) : [E("Nada por ahora.", "Nothing for now.")];
   return { filas, pend, resumen: E(`Ayer: ${b.negocios.nuevos} negocios nuevos, ${b.operaciones.enviadas} operaciones, ${usd(b.dinero.bruto)} vendido.`, `Yesterday: ${b.negocios.nuevos} new businesses, ${b.operaciones.enviadas} transactions, ${usd(b.dinero.bruto)} sold.`) };

@@ -5593,6 +5593,7 @@ _Plan: `docs/diseno/plan/repartidor-envios-mandao.md` (§0 las piezas, §8 los b
 cierra, y la línea dice qué otros bloques la completan. Todo nace en el sandbox con su interruptor apagado de fábrica; en 9w-12 cada línea queda
 hecha o apagada por su interruptor con la decisión del fundador._
 - [ ] **→ 9b** · **`correrYBuscar` puede tardar ~16 min con la API de GitHub colgada y el cerrojo de `subir.mjs` se da por muerto a los 10 (4 dic, revisión de B):** otra subida podría tomar el cerrojo mientras la primera sigue viva. Arreglo: renovar la huella del cerrojo en cada espera larga o subir el plazo por encima del peor caso medido.
+- [ ] **→ 9b** · **Las pruebas locales de `subir.mjs` corren sobre una base sin las migraciones nuevas (4 dic, tanda 9w):** la herramienta levanta la base si está caída, pero no aplica las migraciones pendientes; la primera dirigida de la tanda 9w dio una roja falsa (`relation "driver_profiles" does not exist`). Arreglo: antes de las pruebas locales, correr `pruebas/servir/base.sh` si `schema_migrations` no tiene todas las de `packages/db/migrations/`, y un guardián que lo exija + su al revés (herramientas congeladas por BB salvo rojas).
 - [ ] **→ 9w-1** · **Repartidor independiente de To'Latino (§0 #1):** la misma app del Repartidor recibe de los negocios donde la persona es fija y
       de To'Latino como independiente (por entrega + por milla; tarifas del Super Admin); puede ser las dos cosas y prende o apaga de quién recibe.
       Base en 9w-1 (persona, fuentes, términos, tarifas versionadas, cotización del servidor con millas de OSRM); la completan 9w-7 y 9w-8 (app),
@@ -5601,11 +5602,12 @@ hecha o apagada por su interruptor con la decisión del fundador._
       separadas, retener y cobrar por tramo, propina 100 % suya (sin comisión ni cargo), pago del lunes, «Cobrar ahora», pago fallido, pausa con
       motivo y conciliación. Necesita Paquete AZ #3 (Stripe: Instant Payouts y formularios de impuestos) para lo real; el simulador alcanza para
       construir. Preguntas A-59 y C-13 a C-16.
-- [ ] **→ 9w-3** · **Envíos (§0 #2):** cualquier negocio (también el que no hace delivery) manda algo a un cliente, lo recoge o hace ida y vuelta;
+- [ ] **→ 9w-4** · **Envíos (§0 #2):** cualquier negocio (también el que no hace delivery) manda algo a un cliente, lo recoge o hace ida y vuelta;
       tramos, códigos y pruebas por tramo, link de la otra persona (solo hash, vence, una acción, atado al primer dispositivo), prohibidos y valor
-      declarado en el servidor. Base en 9w-3; la completan 9w-4 (despacho) y 9w-10 (panel del negocio, **espera diseño**). Pregunta A-57.
+      declarado en el servidor. Base hecha en 9w-3 (migración 0270, `apps/web/lib/reparto-envios.ts`, e2e `env9w3`, al revés
+      `alrevesTramos`); la completan 9w-4 (despacho) y 9w-10 (panel del negocio, **espera diseño**). Pregunta A-57.
 - [ ] **→ 9w-11** · **Mandao (§0 #3):** de persona a persona (mandar, traer, entre dos personas), con vuelta y fijo cada semana; paga quien lo pide.
-      Base en 9w-3 y despacho en 9w-4; 9w-11 hace la app de quien pide, el link y el seguimiento (diseño R-002), con El Compa que solo prellena.
+      Base hecha en 9w-3 y despacho en 9w-4; 9w-11 hace la app de quien pide, el link y el seguimiento (diseño R-002), con El Compa que solo prellena.
       Pregunta A-57.
 - [ ] **→ 9w-6** · **Llamar con número oculto (§0 #4):** Telnyx Voice, solo con el tramo activo, nadie ve el número del otro, sin grabar; sin Telnyx
       o con el interruptor apagado el botón no aparece y nunca se cae al número real. Necesita Paquete AZ #1; antes, el simulador. Es la línea
@@ -5622,3 +5624,60 @@ hecha o apagada por su interruptor con la decisión del fundador._
 - [ ] **→ 9w-10** · **Diseños que faltan del bloque 9w (plan §6.4, Paquete AZ #7):** el panel del negocio (crear y seguir Envíos, invitación con
       términos, «si no hay repartidor») y el alta del independiente no tienen diseño entregado: no se inventan (regla 7); el servidor y la base se
       construyen completos sin ellas.
+- [ ] **→ 9w-2** · **Dinero de cada tramo (9w-3 lo dejó listo):** los tramos tienen id estable (`delivery_legs.id`) y su cotización atada
+      (`delivery_legs.quote_id`, la única escritura en `delivery_quotes`); 9w-2 cuelga de ahí retener, cobrar y pagar por tramo, el cobro del
+      trabajo del negocio en el link («Arreglo $18») y quién paga (negocio o cliente). Hoy el envío no mueve dinero.
+- [ ] **→ 9w-4** · **Abrir la búsqueda de la vuelta de un Envío de ida y vuelta:** en 9w-3 la vuelta de un Mandao se abre sola al entregarse la
+      ida (si ya tiene su cotización atada); la de un Envío queda en `scheduled` tras «Ya está listo» hasta que el despacho de 9w-4 la cotice y
+      la abra.
+- [ ] **→ 9w-11** · **Mandar el link a la otra persona:** 9w-3 crea el link (solo su hash, vence, una acción, atado al primer dispositivo); falta
+      mandarlo por SMS o WhatsApp, el límite por IP de abrir y actuar sobre links, y el barrido semanal que crea los Mandaos fijos de
+      `mandao_recurrences` (saltando cuentas borradas o suspendidas; la ventana puede cruzar la medianoche: 23:00–00:30 termina al día siguiente).
+- [ ] **→ 9w-12** · **Retención de lo de Envíos y Mandao:** el punto de cada evento del tramo (`delivery_leg_events.geom`) se vacía a los 14 días
+      como promete el inventario; las cotizaciones atadas siguen la retención del viaje; al borrar la cuenta se vacía la dirección de quien pidió
+      en `shipment_parties` y se terminan sus `mandao_recurrences` (hoy el mapa de datos los seudonimiza). Al fusionar cuentas,
+      `shipments.requested_by` no se mueve (fusión «no»): decidir si se mueve.
+- [ ] **→ 9w-4** · **La foto de prueba atada a su envío (revisión de 9w-3):** hoy `delivery_leg_proofs` exige una foto privada de quien sube, pero
+      no que sea de ESE envío: falta que la subida la guarde con `owner_id` = el `operation_id` del tramo, `unique (media_id)` en las pruebas (una
+      foto no prueba dos tramos) y que sea reciente (subida en el tramo en curso, no una vieja de la galería).
+- [ ] **→ 9w-11** · **La acción única del link no se gasta a medias (revisión de 9w-3):** hoy la otra persona puede gastar su única acción sin
+      completar lo que falta (pone la hora y no la dirección, y el envío queda esperando sin link útil). El servidor calcula lo pendiente (dirección,
+      hora o las dos) y rechaza, sin gastar la acción, lo que no lo completa.
+- [ ] **→ 9w-11** · **El link se ata al dispositivo con un gesto, no al abrirlo (revisión de 9w-3):** hoy se ata en el primer GET, y la vista previa
+      de WhatsApp o del SMS puede quedárselo antes que la persona. Atar con un POST (un toque de la persona en la página), nunca con la lectura.
+- [ ] **→ 9w-10** · **Pantallas de Envíos y Mandao:** el servidor (`lib/reparto-envios.ts`) y la base están; faltan el panel del negocio, la vista
+      del link y la del repartidor (espera diseño, regla 7). Cuando haya pantalla, prueba de navegador con capturas a 390 y 1360.
+- [ ] **→ 9w-12** · **`leg_id` del dinero del repartidor sin llave foránea (9w-2):** `leg_charges`, `leg_charge_refunds` y `driver_ledger`
+      guardan `leg_id` (bigint) sin FK porque la tabla de tramos (`delivery_legs`) nace en 9w-3/9w-4. Al nacer, 9w-12 agrega la FK (`not valid` +
+      `validate`) y el guardián `libroRepartidorSoloInsercion` la exige.
+- [ ] **→ 9w-12** · **Consultar a Stripe pasadas 23 h y «a mano» (9w-2):** las devoluciones de tramo (`leg_charge_refunds`), las reversiones
+      (`driver_payout_reversals`) y las transferencias de pago (`ejecutarPago`) ya no se reenvían solas pasadas 23 h (Stripe olvida la llave a las
+      24 h): llega la alerta (devolución atascada, sin saldo para revertir, transferencia sin respuesta) y hoy se mira en Stripe. Falta lo de 9t7:
+      la consulta por `tl_intencion` (buscar la devolución, la reversión y la transferencia en Stripe y cerrarlas solas) y el «a mano» con nota en
+      el Super Admin. Las devoluciones de tramo usan la llave `dev-…`: `buscarDevolucion` (REF_DEV) tiene que reconocerla.
+- [ ] **→ 9w-8** · **Pantallas del dinero del repartidor (9w-2 sin pantallas):** Ganancias (saldo, disponible, movimientos con cursor, «Cobrar
+      ahora» con el cargo antes de confirmar) y Perfil › Cuenta de pagos (alta y estado de la cuenta Express) en la app del Repartidor. El servidor
+      (`apps/web/lib/repartidor-dinero.ts`) y su ayuda (`docs/ayuda/repartidor-ganancias-y-pagos.md`) ya están.
+- [ ] **→ 9w-9** · **Super Admin › Pagos a repartidores (9w-2 sin pantallas):** libro y saldo por persona, devolver al cliente, ajuste, reclamo,
+      pausar pagos con motivo, pagos fallidos y Costos › Connect. Las funciones (con su permiso y auditoría) y la ayuda
+      (`docs/ayuda/admin-pagos-a-repartidores.md`) ya están; Configuración › Dinero gana las claves de 0269 (tope, mínimo y cargo de «Cobrar ahora»,
+      costos de Connect).
+- [ ] **→ 9w-4** · **Pedido de un negocio con repartidor independiente (9w-2):** 9w-2 cobra los tramos de To'Latino (Envíos y Mandao) y no tocó el
+      cobro de los pedidos de un negocio. Cuando el despacho de 9w-4 le dé un independiente a un pedido de un negocio, falta decidir y construir quién
+      paga el viaje (el negocio, el cliente o los dos), cómo entra al libro y la propina de un repartidor fijo (hoy se queda en el pedido del negocio).
+- [ ] **→ 9w-12** · **`payout.failed` después de `paid` se pierde (revisión de 9w-2):** Stripe puede mandar `payout.failed` días después de `paid`
+      (el banco lo devuelve tarde), y hoy `driver_payouts` solo pasa a fallido desde «en camino». Falta permitir `paid → failed` en la tabla y en
+      `driver_payouts_antes` (con la vuelta al saldo y la reversión de siempre); como mínimo, que llegue una alerta al equipo de dinero.
+- [ ] **→ 9w-12** · **Un pago que Stripe rechaza se queda en «creado» (revisión de 9w-2):** ningún camino pasa un pago de `created` a `failed`. Un
+      rechazo definitivo de la transferencia debe dejarlo fallido (el dinero sigue en el saldo); uno reintentable, rotar la llave
+      (`llaveDe(idem, key_n)`, como 9t7). Si la transferencia salió y el payout al banco se rechazó, el dinero queda en la cuenta Express del
+      repartidor: reintentar el payout o revertir la transferencia, con su alerta.
+- [ ] **→ 9w-12** · **El lunes pierde lo que entra entre el cálculo y el candado (revisión de 9w-2):** `pagarSemana` calcula lo disponible antes de
+      que `driver_payouts_antes` tome el saldo; si entra un «Cobrar ahora» en medio, el semanal choca con «no sobregira» y esa persona se queda
+      sin pago esa vuelta. El monto lo tiene que poner la base, dentro de `driver_payouts_antes`, con el saldo ya tomado.
+- [ ] **→ 9w-12** · **Un cobro de tramo que quedó pendiente sin respuesta de Stripe (revisión de 9w-2):** la retención sin respuesta sigue
+      `pending` y se reintenta con la misma llave cuando la persona vuelve a pedir; si no vuelve (o nadie toma el tramo), queda pendiente sin
+      intento. La consulta por `tl_intencion` (la línea de 23 h de arriba) tiene que encontrarla en Stripe y soltarla o cerrarla.
+- [ ] **→ 9w-12** · **Paquete AZ #3 (Stripe real del repartidor, 9w-2):** Express para personas, Instant Payouts y formularios de impuestos (1099)
+      encendidos en la cuenta de Stripe; la prueba de contrato de `abrirCuentaRepartidor`, `transferir` y `revertirTransferencia` contra stripe-mock
+      corre en el CI (no aquí). Hasta entonces el simulador.

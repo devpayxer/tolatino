@@ -10,6 +10,9 @@ const M = 'packages/db/migrations/0141_conciliacion.sql', BA = 'apps/web/lib/bar
   AC = 'apps/web/app/(app)/pago/acciones.ts', PG = 'apps/web/app/(app)/n/[id]/pagar/Pagar.tsx', TX = 'apps/web/app/admin/acciones-tx.ts', HO = 'apps/web/app/admin/page.tsx',
   CF = 'apps/web/lib/admin-confianza.ts', MAPA = 'packages/db/mapa-de-datos.json', CS = 'scripts/contrato-stripe/correr.sh', CP = 'scripts/contrato-stripe/prueba.cjs',
   MG39 = 'packages/db/migrations/0239_aviso_que_no_llego.sql', PLT = 'apps/web/app/admin/Planes.tsx';
+// La última migración que define money_alerts_kind_check (la que lee alertasDelDinero).
+const ULTIMO_CHECK_ALERTAS = 'packages/db/migrations/' + fs.readdirSync(path.join(R, 'packages/db/migrations')).filter((f) => f.endsWith('.sql')).sort()
+  .filter((f) => /add constraint money_alerts_kind_check/.test(fs.readFileSync(path.join(R, 'packages/db/migrations', f), 'utf8'))).pop();
 const casos = [
   // conciliacionDiaria: el barrido deja de conciliar ayer, o el vigilante no corre
   ['conciliacionDiaria', BA, '["conciliacion", async () => (await import("./conciliacion")).conciliarAyer()], ', ''],
@@ -52,8 +55,9 @@ const casos = [
   // la base que abre otra alerta del mismo aviso con el otro tipo (o dos a la vez), la migración que mueve las resueltas, rompe (kind, subject_id) o deja
   // apagado el disparador de solo inserción; y cerrarAlertaSola que anota detrás de lo que el equipo resolvió.
   ['alertasDelDinero', AL, '| "extra_refund_stuck" | "notice_stuck" | "account_missing"\n', '| "extra_refund_stuck" | "account_missing"\n'],
-  // 29 nov (0249) · El check que cuenta es el de la ÚLTIMA migración que lo define (desde la 0267, con webhook_stuck): ahí se quita notice_stuck.
-  ['alertasDelDinero', 'packages/db/migrations/0267_webhook_se_reprocesa.sql', "'hold_stuck', 'extra_refund_stuck', 'notice_stuck',\n", "'hold_stuck', 'extra_refund_stuck',\n"],
+  // 29 nov (0249) · El check que cuenta es el de la ÚLTIMA migración que lo define: ahí se quita notice_stuck. 4 dic (tanda 9w) · Se busca sola (era
+  // 0249, luego 0267, ahora 0269 con connect_cost): una migración nueva que lo vuelve a definir no deja este caso sembrando donde el guardián ya no mira.
+  ['alertasDelDinero', ULTIMO_CHECK_ALERTAS, "'hold_stuck', 'extra_refund_stuck', 'notice_stuck',\n", "'hold_stuck', 'extra_refund_stuck',\n"],
   ['alertasDelDinero', PLT, 'const ALERTA = (E2: EF): Record<TipoAlerta, string> => ({', 'const ALERTA = (E2: EF): Record<string, string> => ({'],
   ['alertasDelDinero', PLT, ', notice_stuck: E2("Un aviso que no llegó", "A notice that didn’t arrive")', ''],
   ['alertasDelDinero', PLT, 'hold_stuck: E2("Retención atascada", "Stuck hold")', 'hold_stuck: E2("Retención renovada sin respuesta", "Renewed hold with no answer")'],

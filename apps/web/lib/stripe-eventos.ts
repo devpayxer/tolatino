@@ -262,15 +262,22 @@ export async function aplicarEstado(c: PoolClient, ev: Ev): Promise<Estado> {
   switch (ev.type) {
     case "account.updated": {
       const req = (o.requirements as { currently_due?: string[] } | undefined)?.currently_due ?? [];
-      const ext = (o.external_accounts as { data?: { last4?: string }[] } | undefined)?.data?.[0]?.last4 ?? null;
+      const cuentaExt = (o.external_accounts as { data?: { last4?: string; available_payout_methods?: string[] }[] } | undefined)?.data?.[0];
+      const ext = cuentaExt?.last4 ?? null;
+      // 9w-2 · La cuenta de un repartidor: si su banco (o tarjeta) acepta el pago al momento.
+      const instante = !!cuentaExt?.available_payout_methods?.includes("instant");
       const cargos = !!o.charges_enabled, pagos = !!o.payouts_enabled;
       const n = (await c.query(`update stripe_accounts set charges_enabled = $2, payouts_enabled = $3, requirements = $4::jsonb, bank_last4 = coalesce($5, bank_last4),
                                status = case when $2 and $3 and jsonb_array_length($4::jsonb) = 0 then 'enabled' when $2 or jsonb_array_length($4::jsonb) > 0 then 'restricted' else 'pending' end, updated_at = now()
                          where stripe_account_id = $1`, [String(o.id), cargos, pagos, JSON.stringify(req.slice(0, 20)), ext])).rowCount ?? 0;
       // La cuenta propia de una silla rentada (3d).
+      // 9w-2 · O (si no es de una silla) la cuenta de pagos de un repartidor independiente (persona): pagos, pago al momento y lo que pide Stripe. Aquí
+      // mismo, como las otras dos (4 dic, tanda 9w: el import de lib/repartidor-dinero desde aquí no lo resolvían las pruebas que cargan este archivo).
       const m = (await c.query(`update member_payout_accounts set charges_enabled = $2, payouts_enabled = $3, requirements = $4::jsonb, bank_last4 = coalesce($5, bank_last4),
                                status = case when $2 and $3 and jsonb_array_length($4::jsonb) = 0 then 'enabled' when $2 or jsonb_array_length($4::jsonb) > 0 then 'restricted' else 'pending' end, updated_at = now()
-                         where stripe_account_id = $1`, [String(o.id), cargos, pagos, JSON.stringify(req.slice(0, 20)), ext])).rowCount ?? 0;
+                         where stripe_account_id = $1`, [String(o.id), cargos, pagos, JSON.stringify(req.slice(0, 20)), ext])).rowCount || (await c.query(`update driver_stripe_accounts set payouts_enabled = $2, instant_enabled = $3, requirements = $4::jsonb, bank_last4 = coalesce($5, bank_last4),
+                               status = case when $2 and jsonb_array_length($4::jsonb) = 0 then 'enabled' when jsonb_array_length($4::jsonb) > 0 then 'restricted' else 'pending' end
+                         where stripe_account_id = $1`, [String(o.id), pagos, instante, JSON.stringify(req.slice(0, 20)), ext && /^[0-9]{4}$/.test(ext) ? ext : null])).rowCount || 0;
       /* 3 dic (n1) · Una cuenta sin fila todavía (acciones-cobros y sillas crean la cuenta en Stripe ANTES de insertar su fila): no se marca aplicado (no
          «supera» a nadie) y queda procesado sin reintentar. No hace falta reintentarlo: la fila nace con el estado de una cuenta recién creada (sin cobros
          ni pagos, pendiente), que es lo que dice Stripe hasta que la persona entra al alta, y el enlace del alta se pide DESPUÉS de insertar la fila: todo

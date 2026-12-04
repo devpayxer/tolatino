@@ -111,7 +111,7 @@ export type MiRep = { id: string; negocio: { id: string; nombre: string; tel: st
 export async function misEquipos(userId: string): Promise<MiRep[]> {
   return (await db().query<{ id: string; nid: string; nnombre: string; ntel: string | null; vehiculo: Vehiculo | null; online: boolean }>(
     `select d.id::text, b.id as nid, b.name as nnombre, b.phone as ntel, d.vehicle as vehiculo, d.online from delivery_drivers d join businesses b on b.id = d.business_id
-      where d.user_id = $1 and d.status = 'active' order by d.accepted_at`, [userId])).rows.map((x) => ({ id: x.id, negocio: { id: x.nid, nombre: x.nnombre, tel: x.ntel }, vehiculo: x.vehiculo, enLinea: x.online }));
+      where d.user_id = $1 and d.status = 'active' and d.kind = 'fixed' order by d.accepted_at`, [userId])).rows.map((x) => ({ id: x.id, negocio: { id: x.nid, nombre: x.nnombre, tel: x.ntel }, vehiculo: x.vehiculo, enLinea: x.online }));
 }
 
 export async function aceptarInvitacion(userId: string, tel: string, codigo: string, vehiculo: string): Promise<ResR & { negocio?: string }> {
@@ -125,7 +125,7 @@ export async function aceptarInvitacion(userId: string, tel: string, codigo: str
   return tx(async (c) => {
     const d = (await c.query<{ id: string; phone: string; vivo: boolean; negocio: string; city: string }>(
       `select d.id::text, d.phone, d.invite_expires_at > now() as vivo, d.business_id as negocio, b.city_id as city from delivery_drivers d join businesses b on b.id = d.business_id
-        where d.invite_code = $1 and d.status = 'invited' for update of d`, [k])).rows[0];
+        where d.invite_code = $1 and d.status = 'invited' and d.kind = 'fixed' for update of d`, [k])).rows[0];
     const malo = async () => { await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, after) values ('user', $1, 'repartidor.codigo_malo', 'driver', '{}'::jsonb)`, [userId]); };
     if (!d) { await malo(); return no("Ese código no existe o ya se usó. Pídele al negocio uno nuevo.", "That code does not exist or was already used. Ask the business for a new one."); }
     if (!d.vivo) return no("Ese código venció. Pídele al negocio uno nuevo.", "That code expired. Ask the business for a new one.");
@@ -329,10 +329,10 @@ export async function misGanancias(userId: string) {
       group by 1 order by 1 desc`, [userId])).rows;
 }
 
-/* Salir de un equipo (perfil del repartidor). */
+/* Salir de un equipo (perfil del repartidor). Solo una fila de fijo: dejar de ser independiente es del perfil (driver_profiles), no de aquí. */
 export async function salirEquipo(userId: string, id: string): Promise<ResR> {
   const act = (await db().query<{ n: number }>(`select count(*)::int as n from operations o join delivery_drivers d on d.id = o.driver_id where d.id = $1::bigint and d.user_id = $2 and o.status = 'confirmed'`, [id, userId])).rows[0]!.n;
   if (act) return no("Tienes entregas activas. Termínalas o pídele al negocio que las pase a otro.", "You have active deliveries. Finish them or ask the business to reassign them.");
-  const r = await db().query(`update delivery_drivers set status = 'removed', removed_at = now(), removed_reason = 'salió', online = false where id = $1::bigint and user_id = $2 and status = 'active'`, [id, userId]);
+  const r = await db().query(`update delivery_drivers set status = 'removed', removed_at = now(), removed_reason = 'salió', online = false where id = $1::bigint and user_id = $2 and status = 'active' and kind = 'fixed'`, [id, userId]);
   return r.rowCount ? { ok: true } : no("Ya no estás en ese equipo.", "You are no longer on that team.");
 }

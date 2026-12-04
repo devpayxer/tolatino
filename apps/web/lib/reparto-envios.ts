@@ -1,0 +1,578 @@
+import "server-only";
+import { createHash, randomBytes } from "node:crypto";
+import type { PoolClient } from "pg";
+import type { Staff } from "./admin";
+import { cifrar, huella } from "./cifrado";
+import { normalizarTelefono } from "./cuenta";
+import { db, tx } from "./db";
+import { cotizar } from "./reparto-tarifas";
+import type { Punto } from "./ruta-servidor";
+
+/* 9w-3 · Envíos y Mandao: la operación con tramos (decisiones AZ y BA; plan repartidor-envios-mandao.md §2.4, §3.6, §3.8 y §5; migración 0270).
+   El servidor decide TODO lo que se ve y quién lo hace; la base impone las reglas (la máquina de estados, los prohibidos, el valor declarado, el link de
+   un uso, las fotos privadas) aunque alguien se salte este archivo. Sin pantallas (9w-10 y 9w-11) y sin despacho (9w-4); el dinero de cada tramo es de
+   9w-2 (cita delivery_legs.id).
+   - Crear: un negocio (Envío) o una persona (Mandao). Interruptores reparto.envios y reparto.mandao por ciudad, apagados de fábrica. «Acepto» la lista de
+     prohibidos VIGENTE y valor declarado dentro de su tope ($100, REVISION 0b). El teléfono de la otra persona se guarda cifrado; nunca sale.
+   - Lo que ve cada quien (listas blancas, §5.2): quien pide y el negocio, lo suyo y lo que escribieron (la dirección que puso la otra persona, solo la
+     calle); el repartidor, la calle y la distancia antes de aceptar y la dirección completa solo con el tramo suyo en curso; la otra persona (link), su
+     código, el estado y el repartidor con nombre corto solo con el tramo en curso. Nadie recibe un teléfono (guardián telefonoNuncaSale): de la otra
+     persona sale «••23».
+   - El link: token de 128 bits, en la base solo su hash; vence; se ata al primer dispositivo; la acción vale una vez (guardianes linkSoloHash, linkVence,
+     linkUnaAccion). */
+type Bi = { es: string; en: string };
+type Q = Pick<PoolClient, "query">;
+const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });
+const ID = /^\d{1,18}$/, UUIDRE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, NUM_ENVIO = /^(?:E|MD)-\d{1,12}$/, TOKEN = /^[A-Za-z0-9_-]{22}$/;
+const sha = (t: string) => createHash("sha256").update(t).digest("hex");
+const ISO = (x: string) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+const ENTORNO = process.env.TOLATINO_ENTORNO ?? "pruebas";
+
+export type Servicio = "envio" | "mandao";
+export type TipoEnvio = "deliver" | "collect" | "round" | "send" | "fetch" | "between";
+export type Estado = "scheduled" | "waiting_counterpart" | "searching" | "offered" | "accepted" | "at_pickup" | "picked_up" | "at_dropoff" | "delivered" | "returning" | "returned" | "no_driver" | "cancelled";
+export type Lugar = { calle: string; apto?: string | null; zip: string; notas?: string | null; punto: Punto };
+export type Persona = { nombre: string; telefono: string; lugar?: Lugar | null };
+export type NuevoEnvio = {
+  ciudad?: string; tipo: TipoEnvio; vuelta?: boolean; que: string; categoria: string; tamano: string; marcas?: string[]; valorCents?: number;
+  cuando: "asap" | "later" | "counterpart"; ventana?: { desde: string; hasta: string } | null;
+  paga?: "business" | "counterpart"; direccionLaPone: "requester" | "counterpart"; cobroCents?: number; cobroRotulo?: string | null;
+  acepto: boolean; lista: string; fotoId?: string | null; otra: Persona; origen?: Persona | null; miLugar?: Lugar | null; clave: string;
+};
+
+const TIPOS: Record<Servicio, TipoEnvio[]> = { envio: ["deliver", "collect", "round"], mandao: ["send", "fetch", "between"] };
+const CATEGORIAS = ["comida", "llaves", "documentos", "ropa", "regalo", "otro"], TAMANOS = ["envelope", "bag", "box", "large"], MARCAS = ["hanger", "fragile", "no_fold", "signature"];
+export const VALOR_MAX_CENTS = 10_000;   // REVISION 0b (c): hasta $100, sin seguro de la mercancía (lo confirma el abogado, A-57)
+const limpio = (x: unknown, n: number) => String(x ?? "").replace(/[\u0000-\u001F\u007F]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
+const puntoOk = (p: unknown): p is Punto => { const q = p as Punto; return !!q && Number.isFinite(q.lat) && Number.isFinite(q.lng) && Math.abs(q.lat) <= 90 && Math.abs(q.lng) <= 180; };
+function lugarOk(l: Lugar | null | undefined): string | null {
+  if (!l) return null;
+  if (limpio(l.calle, 200).length < 4 || limpio(l.calle, 200).length > 120) return "calle";
+  if (!/^\d{5}$/.test(String(l.zip ?? ""))) return "zip";
+  if (l.apto && limpio(l.apto, 40).length > 20) return "apto";
+  if (l.notas && limpio(l.notas, 400).length > 160) return "notas";
+  if (!puntoOk(l.punto)) return "punto";
+  return null;
+}
+
+/* Lo que la base dice, en palabras (ES/EN). Lo desconocido se relanza. */
+function motivo(e: unknown): Bi | null {
+  const t = String((e as { message?: string })?.message ?? "");
+  const M: [RegExp, string, string][] = [
+    [/^envio: apagado/, "Esto todavía no está disponible en tu ciudad.", "This isn't available in your city yet."],
+    [/^envio: sin aceptar la lista de prohibidos/, "Acepta la lista de lo que no se manda (la más nueva) para seguir.", "Accept the list of items that can't be sent (the latest one) to continue."],
+    [/^envio: valor declarado de más/, "El valor declarado va hasta $100.", "The declared value goes up to $100."],
+    [/^envio: la foto/, "La foto de lo que mandas no es válida. Tómala otra vez.", "The photo of what you're sending isn't valid. Take it again."],
+    [/^envio: el origen y el destino son el mismo lugar/, "El origen y el destino son el mismo lugar.", "The pickup and the drop-off are the same place."],
+    [/^envio: el origen es de/, "Para «De una persona a otra», la persona que lo entrega necesita su dirección guardada.", "For \"From one person to another\", the person handing it over needs a saved address."],
+    [/^envio: la ventana ya pasó/, "Esa hora ya pasó. Escoge otra.", "That time already passed. Pick another one."],
+    [/ventana/, "La ventana es de hasta 2 horas.", "The window is up to 2 hours."],
+    [/^tramo: paso inválido/, "Ese paso ya no se puede dar.", "That step can't be taken anymore."],
+    [/^tramo: ya terminó/, "Ese viaje ya terminó.", "That trip already ended."],
+    [/^tramo: «Recogí» exige la foto/, "Toma la foto de lo que recoges.", "Take the photo of what you're picking up."],
+    [/^tramo: «Entregado» exige el código/, "Escribe el código de quien recibe.", "Enter the recipient's code."],
+    [/^tramo: «Entregado» exige la foto/, "Toma la foto en la puerta.", "Take the photo at the door."],
+    [/^tramo: se espera 5 minutos/, "Espera 5 minutos antes de volver con lo que llevas.", "Wait 5 minutes before taking it back."],
+    [/^tramo: «Devuelto» exige la foto/, "Toma la foto al devolverlo.", "Take the photo when you return it."],
+    [/lleva su motivo/, "Escribe el motivo.", "Write the reason."],
+    [/^tramo: con firma/, "Con firma se entrega en mano, con el código.", "With a signature it's handed over in person, with the code."],
+    [/^tramo: espera la dirección o la hora/, "Falta que la otra persona ponga su dirección o su hora.", "The other person still needs to add their address or time."],
+    [/^tramo: sin cotización/, "Falta el precio del viaje.", "The trip price is missing."],
+    [/^tramo: la vuelta/, "La vuelta se abre cuando toca.", "The return opens when it's time."],
+    [/^tramo: (?:un fijo solo lleva|un independiente lleva|ese repartidor no está activo|aceptar es de un repartidor)/, "Ese repartidor no puede llevar este viaje.", "That driver can't take this trip."],
+    [/^tramo: el modo de entrega lo elige/, "La forma de entrega la elige quien pide el envío.", "The delivery method is chosen by whoever requested it."],
+    [/^tramo: ese viaje no es tuyo/, "Ese viaje no existe.", "That trip doesn't exist."],
+    [/^tramo: el repartidor solo se niega al recoger/, "Para dejar el viaje, suéltalo con el motivo.", "To leave the trip, release it with the reason."],
+    [/^tramo: el modo de entrega ya no cambia/, "La forma de entrega ya no cambia.", "The delivery method can't change anymore."],
+    [/delivery_legs_uno_en_curso/, "Ese repartidor ya lleva otro viaje.", "That driver is already on another trip."],
+    [/^link: /, "Este link ya no sirve.", "This link no longer works."],
+  ];
+  for (const [re, es, en] of M) if (re.test(t)) return { es, en };
+  return null;
+}
+async function atrapa<T>(f: () => Promise<T>): Promise<T | { ok: false; msg: Bi }> {
+  try { return await f(); } catch (e) { const m = motivo(e); if (m) return { ok: false as const, msg: m }; throw e; }
+}
+
+/* ── Crear ── */
+/* Un Envío (un negocio: quien.negocio, ya validado por la ruta) o un Mandao (una persona). La misma «clave» dos veces = un solo envío (doble toque). */
+export async function crearEnvio(quien: { userId: string; negocio?: string | null }, a: NuevoEnvio):
+  Promise<{ ok: true; numero: string; id: string; tramos: string[] } | { ok: false; msg: Bi }> {
+  const servicio: Servicio = quien.negocio ? "envio" : "mandao";
+  if (!UUIDRE.test(String(quien.userId ?? ""))) return no("Entra a tu cuenta.", "Sign in to your account.");
+  if (!TIPOS[servicio].includes(a?.tipo)) return no("Elige qué quieres hacer.", "Choose what you want to do.");
+  const vuelta = servicio === "envio" ? a.tipo === "round" : !!a.vuelta;
+  const que = limpio(a.que, 200);
+  if (que.length < 2 || que.length > 80) return no("Escribe qué es (de 2 a 80 letras).", "Write what it is (2 to 80 characters).");
+  if (!CATEGORIAS.includes(a.categoria)) return no("Elige la categoría.", "Choose the category.");
+  if (!TAMANOS.includes(a.tamano)) return no("Elige el tamaño.", "Choose the size.");
+  const marcas = [...new Set(a.marcas ?? [])];
+  if (marcas.some((m) => !MARCAS.includes(m))) return no("Hay una marca que no existe.", "One of the marks doesn't exist.");
+  const valor = a.valorCents ?? 0;
+  if (!Number.isInteger(valor) || valor < 0 || valor > VALOR_MAX_CENTS) return no("El valor declarado va hasta $100.", "The declared value goes up to $100.");
+  if (a.acepto !== true || !ID.test(String(a.lista ?? ""))) return no("Acepta la lista de lo que no se manda para seguir.", "Accept the list of items that can't be sent to continue.");
+  if (!["asap", "later", "counterpart"].includes(a.cuando)) return no("Elige cuándo.", "Choose when.");
+  let desde: Date | null = null, hasta: Date | null = null;
+  if (a.cuando === "later") {
+    desde = new Date(String(a.ventana?.desde ?? "")); hasta = new Date(String(a.ventana?.hasta ?? ""));
+    if (Number.isNaN(desde.getTime()) || Number.isNaN(hasta.getTime()) || hasta <= desde || hasta.getTime() - desde.getTime() > 2 * 3_600_000) return no("La ventana es de hasta 2 horas.", "The window is up to 2 hours.");
+  }
+  const paga = servicio === "mandao" ? "requester" : a.paga;
+  if (servicio === "envio" && !["business", "counterpart"].includes(String(paga))) return no("Elige quién paga el envío.", "Choose who pays for the delivery.");
+  if (!["requester", "counterpart"].includes(a.direccionLaPone)) return no("Elige quién pone la dirección.", "Choose who adds the address.");
+  const cobro = servicio === "envio" ? a.cobroCents ?? 0 : 0, rotulo = cobro > 0 ? limpio(a.cobroRotulo, 80) : null;
+  if (!Number.isInteger(cobro) || cobro < 0 || cobro > 100_000 || (cobro > 0 && (!rotulo || rotulo.length < 2 || rotulo.length > 40))) return no("El cobro del trabajo no es válido.", "The charge for the work isn't valid.");
+  if (!UUIDRE.test(String(a.clave ?? ""))) return no("Vuelve a intentarlo.", "Try again.");
+  // Las personas: nombre, teléfono de 10 dígitos y, si toca, su dirección.
+  const per = (p: Persona | null | undefined, conLugar: boolean) => {
+    const nombre = limpio(p?.nombre, 80).replace(/\d{3,}/g, "").trim(), tel = normalizarTelefono(String(p?.telefono ?? ""));
+    if (nombre.length < 2 || nombre.length > 40) return null;
+    if (!tel) return null;
+    if (conLugar ? lugarOk(p?.lugar) !== null || !p?.lugar : !!p?.lugar && lugarOk(p.lugar) !== null) return null;
+    return { nombre, tel, lugar: p?.lugar ?? null };
+  };
+  const laPone = a.direccionLaPone === "counterpart";
+  const otra = per(a.otra, !laPone);
+  if (!otra) return no("Revisa el nombre, el teléfono y la dirección de la otra persona.", "Check the other person's name, phone and address.");
+  if (laPone && otra.lugar) return no("Si la dirección la pone la otra persona, no la escribas tú.", "If the other person adds the address, don't write it yourself.");
+  const origen = a.tipo === "between" ? per(a.origen, true) : null;
+  if (a.tipo === "between" && !origen) return no("La persona que lo entrega necesita su dirección guardada.", "The person handing it over needs a saved address.");
+  const conMiLugar = a.tipo === "send" || a.tipo === "fetch";
+  if (conMiLugar && lugarOk(a.miLugar) !== null) return no("Elige tu dirección.", "Choose your address.");
+  if (a.tipo === "send" && !UUIDRE.test(String(a.fotoId ?? ""))) return no("Toma la foto de lo que mandas.", "Take the photo of what you're sending.");
+  const r = await atrapa(() => tx(async (c) => {
+    // La misma clave: el mismo envío (doble toque o red).
+    const ya = (await c.query<{ id: string; number: string }>(`select id::text, number from operations where user_id = $1 and client_key = $2::uuid and kind in ('shipment', 'mandao')`, [quien.userId, a.clave])).rows[0];
+    if (ya) return { ok: true as const, numero: ya.number, id: ya.id, tramos: (await c.query<{ id: string }>(`select id::text from delivery_legs where operation_id = $1::bigint order by seq`, [ya.id])).rows.map((x) => x.id) };
+    let ciudad: string;
+    if (servicio === "envio") {
+      const b = (await c.query<{ city: string; geo: boolean }>(`select city_id as city, geo is not null as geo from businesses where id = $1`, [quien.negocio])).rows[0];
+      if (!b) return no("Ese negocio no existe.", "That business doesn't exist.");
+      if (!b.geo) return no("Tu negocio necesita su dirección en el mapa para mandar envíos.", "Your business needs its address on the map to send deliveries.");
+      ciudad = b.city;
+    } else {
+      ciudad = String(a.ciudad ?? "");
+      if (!(await c.query(`select 1 from cities where id = $1`, [ciudad])).rowCount) return no("Elige tu ciudad.", "Choose your city.");
+    }
+    const enc = (await c.query<{ on: boolean; lista: string; max: number }>(
+      `select flag_en_ciudad($1, $2) as on, (select id::text from shipment_prohibited_lists order by id desc limit 1) as lista,
+              (select declared_max_cents from shipment_prohibited_lists order by id desc limit 1) as max`, [servicio === "envio" ? "reparto.envios" : "reparto.mandao", ciudad])).rows[0]!;
+    if (!enc.on) return no("Esto todavía no está disponible en tu ciudad.", "This isn't available in your city yet.");
+    if (enc.lista !== String(a.lista)) return no("La lista de lo que no se manda cambió. Léela y acéptala otra vez.", "The list of items that can't be sent changed. Read it and accept it again.");
+    if (valor > enc.max) return no(`El valor declarado va hasta $${(enc.max / 100).toFixed(0)}.`, `The declared value goes up to $${(enc.max / 100).toFixed(0)}.`);
+    const numero = `${servicio === "envio" ? "E" : "MD"}-${(await c.query<{ n: string }>(`select nextval('shipment_seq')::text as n`)).rows[0]!.n}`;
+    const op = (await c.query<{ id: string }>(
+      `insert into operations (number, kind, city_id, business_id, user_id, status, scheduled_at, pay_mode, confirmed_at, client_key, is_test)
+       values ($1, $2, $3, $4, $5, 'confirmed', $6::timestamptz, 'app', now(), $7::uuid, $8) returning id::text`,
+      [numero, servicio === "envio" ? "shipment" : "mandao", ciudad, quien.negocio ?? null, quien.userId, desde?.toISOString() ?? null, a.clave, ENTORNO !== "produccion"])).rows[0]!;
+    await c.query(
+      `insert into shipments (operation_id, city_id, service, requested_by, business_id, type, back, what, category, size, marks, declared_cents, when_mode, window_start, window_end,
+                              payer, address_by, charge_cents, charge_label, prohibited_list_id, prohibited_accepted_at, photo_media_id)
+       values ($1::bigint, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::text[], $12, $13, $14::timestamptz, $15::timestamptz, $16, $17, $18, $19, $20::bigint, now(), $21::uuid)`,
+      [op.id, ciudad, servicio, quien.userId, quien.negocio ?? null, a.tipo, vuelta, que, a.categoria, a.tamano, marcas, valor, a.cuando, desde?.toISOString() ?? null, hasta?.toISOString() ?? null,
+        paga, a.direccionLaPone, cobro, rotulo, a.lista, a.tipo === "send" ? a.fotoId : null]);
+    const parte = async (rol: "requester" | "counterpart" | "origin", p: { nombre: string; tel: string | null; lugar: Lugar | null }, quienPone: "requester" | "counterpart" | null) =>
+      (await c.query<{ id: string }>(
+        `insert into shipment_parties (operation_id, city_id, role, user_id, name, phone_enc, phone_hash, phone_last2, street, apt, zip, instructions, geo, address_by)
+         values ($1::bigint, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
+                 case when $13::float8 is null then null else st_setsrid(st_makepoint($13::float8, $14::float8), 4326)::geography end, $15) returning id::text`,
+        [op.id, ciudad, rol, rol === "requester" ? quien.userId : null, p.nombre, p.tel ? cifrar(p.tel) : null, p.tel ? huella(p.tel) : null, p.tel ? p.tel.slice(-2) : null,
+          p.lugar ? limpio(p.lugar.calle, 120) : null, p.lugar?.apto ? limpio(p.lugar.apto, 20) : null, p.lugar ? p.lugar.zip : null, p.lugar?.notas ? limpio(p.lugar.notas, 160) : null,
+          p.lugar?.punto.lng ?? null, p.lugar?.punto.lat ?? null, p.lugar ? quienPone : null])).rows[0]!.id;
+    const cp = await parte("counterpart", { nombre: otra.nombre, tel: otra.tel, lugar: otra.lugar }, otra.lugar ? "requester" : null);
+    const og = origen ? await parte("origin", { nombre: origen.nombre, tel: origen.tel, lugar: origen.lugar }, "requester") : null;
+    let rq: string | null = null;
+    if (conMiLugar) {
+      const yo = (await c.query<{ n: string }>(`select coalesce(nullif(trim(coalesce(first_name, '') || ' ' || left(coalesce(last_name, ''), 1)), ''), 'Vecino') as n from users where id = $1`, [quien.userId])).rows[0];
+      rq = await parte("requester", { nombre: yo?.n ?? "Vecino", tel: null, lugar: a.miLugar! }, "requester");
+    }
+    // Los tramos de su tipo (la base lo comprueba al terminar: shipments_completo).
+    const P = (id: string | null) => (id ? ["party", id] : ["business", null]);
+    const ida: [string, string | null, string, string | null] =
+      a.tipo === "deliver" ? [...P(null), ...P(cp)] as never : a.tipo === "collect" || a.tipo === "round" ? [...P(cp), ...P(null)] as never
+        : a.tipo === "send" ? [...P(rq), ...P(cp)] as never : a.tipo === "fetch" ? [...P(cp), ...P(rq)] as never : [...P(og), ...P(cp)] as never;
+    const espera = !otra.lugar || a.cuando === "counterpart";
+    const tramo = async (seq: number, t: [string, string | null, string, string | null], estado: string) =>
+      (await c.query<{ id: string }>(`insert into delivery_legs (operation_id, seq, city_id, pickup_kind, pickup_party_id, dropoff_kind, dropoff_party_id, status)
+                                      values ($1::bigint, $2, $3, $4, $5::bigint, $6, $7::bigint, $8) returning id::text`, [op.id, seq, ciudad, t[0], t[1], t[2], t[3], estado])).rows[0]!.id;
+    const tramos = [await tramo(1, ida, espera ? "waiting_counterpart" : "scheduled")];
+    if (vuelta) tramos.push(await tramo(2, [ida[2], ida[3], ida[0], ida[1]], "scheduled"));
+    return { ok: true as const, numero, id: op.id, tramos };
+  }));
+  return r;
+}
+
+/* Cotiza los tramos que ya tienen sus dos puntos y todavía no tienen precio, y ata cada cotización a su tramo (tramo_atar_cotizacion: la única
+   escritura de delivery_quotes de este bloque). La ruta la mide el servidor (cotizar → OSRM); un tramo que no se cotiza queda sin precio y lo dice. */
+export async function cotizarTramos(opId: string, por: string | null = null): Promise<{ ok: true; tramos: { id: string; cotizacion: string; precioCents: number }[] } | { ok: false; msg: Bi }> {
+  if (!ID.test(String(opId))) return no("Ese envío no existe.", "That delivery doesn't exist.");
+  const ls = (await db().query<{ id: string; ciudad: string; servicio: Servicio; plat: number; plng: number; dlat: number; dlng: number }>(
+    `select l.id::text, l.city_id as ciudad, s.service as servicio, st_y(l.pickup::geometry) as plat, st_x(l.pickup::geometry) as plng, st_y(l.dropoff::geometry) as dlat, st_x(l.dropoff::geometry) as dlng
+       from delivery_legs l join shipments s on s.operation_id = l.operation_id
+      where l.operation_id = $1::bigint and l.quote_id is null and l.pickup is not null and l.dropoff is not null and l.status in ('scheduled', 'waiting_counterpart') order by l.seq`, [opId])).rows;
+  const out: { id: string; cotizacion: string; precioCents: number }[] = [];
+  for (const l of ls) {
+    const q = await cotizar({ ciudad: l.ciudad, tipo: l.servicio, recogida: { lat: l.plat, lng: l.plng }, entrega: { lat: l.dlat, lng: l.dlng }, por });
+    if (!q.ok) return { ok: false as const, msg: q.msg };
+    await db().query(`select tramo_atar_cotizacion($1::bigint, $2::bigint)`, [l.id, q.cot.id]);
+    out.push({ id: l.id, cotizacion: q.cot.id, precioCents: q.cot.precioClienteCents });
+  }
+  return { ok: true as const, tramos: out };
+}
+
+/* ── Mover el tramo ── */
+export type Papel = "requester" | "business" | "driver" | "admin" | "system";
+/* Lo que cada papel puede pedir; la base decide si el paso existe y si tiene lo que exige. El repartidor llega al tramo con el despacho (9w-4: aceptar),
+   no por aquí. El repartidor no cancela el envío: lo suelta («searching», con su motivo) o, al recoger, se niega (algo prohibido o abierto, plan §3.8):
+   «cancelled» solo desde «at_pickup» (la base lo exige). */
+const PUEDE: Record<Papel, Estado[]> = {
+  requester: ["cancelled"],
+  business: ["cancelled"],
+  driver: ["at_pickup", "picked_up", "at_dropoff", "delivered", "returning", "returned", "searching", "cancelled"],
+  admin: ["searching", "scheduled", "cancelled", "no_driver"],
+  system: ["searching", "offered", "accepted", "no_driver", "scheduled", "cancelled"],
+};
+/* El modo de entrega (en mano con el código, o en la puerta con foto) lo eligen quien pide, el negocio o el equipo; nunca el repartidor ni el sistema. */
+const ELIGE_MODO: Papel[] = ["requester", "business", "admin"];
+type QuienTramo = { userId: string | null; papel: Papel; negocio?: string | null; staff?: Staff | null };
+/* El tramo, si es de quien pregunta (de otra persona = no existe). */
+async function tramoDeQuien(quien: QuienTramo, legId: string) {
+  const l = (await db().query<{ op: string; ciudad: string; pide: string; negocio: string | null; repartidor: string | null; estado: Estado }>(
+    `select l.operation_id::text as op, l.city_id as ciudad, s.requested_by::text as pide, s.business_id as negocio, d.user_id::text as repartidor, l.status as estado
+       from delivery_legs l join shipments s on s.operation_id = l.operation_id left join delivery_drivers d on d.id = l.driver_id where l.id = $1::bigint`, [legId])).rows[0];
+  const mio = !!l && (quien.papel === "system"
+    || (quien.papel === "requester" && l.negocio === null && l.pide === quien.userId)
+    || (quien.papel === "business" && !!quien.negocio && l.negocio === quien.negocio)
+    || (quien.papel === "driver" && l.repartidor === quien.userId)
+    || (quien.papel === "admin" && !!quien.staff?.puede("tx", "aprobar") && (!quien.staff.cities.length || quien.staff.cities.includes(l.ciudad))));
+  return l && mio ? l : null;
+}
+export async function moverTramo(quien: QuienTramo, legId: string, a: Estado,
+  o: { nota?: string | null; bolsa?: { revisados: number; total: number } | null; horaTelefono?: string | null; repartidor?: string | null; modo?: "hand" | "door" | null } = {}):
+  Promise<{ ok: true; estado: Estado } | { ok: false; msg: Bi }> {
+  if (!ID.test(String(legId))) return no("Ese viaje no existe.", "That trip doesn't exist.");
+  if (!PUEDE[quien.papel]?.includes(a)) return no("Ese paso no es tuyo.", "That step isn't yours.");
+  // El modo no se ignora en silencio: si lo pide quien no lo elige, se rechaza.
+  if (o.modo != null && !ELIGE_MODO.includes(quien.papel)) return no("La forma de entrega la elige quien pide el envío.", "The delivery method is chosen by whoever requested it.");
+  if (quien.papel !== "system" && !UUIDRE.test(String(quien.userId ?? ""))) return no("Entra a tu cuenta.", "Sign in to your account.");
+  const l = await tramoDeQuien(quien, legId);
+  if (!l) return no("Ese viaje no existe.", "That trip doesn't exist.");
+  if (quien.papel === "driver" && a === "cancelled" && l.estado !== "at_pickup") return no("Para dejar el viaje, suéltalo con el motivo.", "To leave the trip, release it with the reason.");
+  if (quien.papel === "admin" && limpio(o.nota, 400).length < 3) return no("Escribe el motivo.", "Write the reason.");
+  const nota = o.nota ? limpio(o.nota, 200) : null;
+  const bolsa = o.bolsa && Number.isInteger(o.bolsa.revisados) && Number.isInteger(o.bolsa.total) && o.bolsa.total >= 1 && o.bolsa.total <= 50 && o.bolsa.revisados >= 0 && o.bolsa.revisados <= o.bolsa.total
+    ? { bolsa: { revisados: o.bolsa.revisados, total: o.bolsa.total } } : null;
+  const hora = o.horaTelefono && !Number.isNaN(new Date(o.horaTelefono).getTime()) ? new Date(o.horaTelefono).toISOString() : null;
+  return atrapa(async () => {
+    // El punto del evento lo pone la base: el último que tiene del repartidor (nunca uno que mande el teléfono).
+    const r = (await db().query<{ status: Estado }>(
+      `select (tramo_mover($1::bigint, $2, $3::uuid, $4, $5::timestamptz, $6, $7::jsonb, $8::bigint, $9)).status`,
+      [legId, a, quien.papel === "system" ? null : quien.userId, quien.papel, hora, nota, bolsa ? JSON.stringify(bolsa) : null, a === "accepted" ? o.repartidor ?? null : null, o.modo ?? null])).rows[0]!;
+    return { ok: true as const, estado: r.status };
+  });
+}
+
+/* Cambiar la forma de entrega (en mano o en la puerta) sin cambiar de paso: quien pide, el negocio o el equipo (con su motivo). La base no deja si ya
+   no se puede (entregado o con «Firma»). */
+export async function modoTramo(quien: QuienTramo, legId: string, modo: "hand" | "door", nota?: string | null): Promise<{ ok: true } | { ok: false; msg: Bi }> {
+  if (!ID.test(String(legId))) return no("Ese viaje no existe.", "That trip doesn't exist.");
+  if (!ELIGE_MODO.includes(quien.papel)) return no("La forma de entrega la elige quien pide el envío.", "The delivery method is chosen by whoever requested it.");
+  if (modo !== "hand" && modo !== "door") return no("Elige en mano o en la puerta.", "Choose in hand or at the door.");
+  if (!UUIDRE.test(String(quien.userId ?? ""))) return no("Entra a tu cuenta.", "Sign in to your account.");
+  if (quien.papel === "admin" && limpio(nota, 400).length < 3) return no("Escribe el motivo.", "Write the reason.");
+  if (!(await tramoDeQuien(quien, legId))) return no("Ese viaje no existe.", "That trip doesn't exist.");
+  return atrapa(async () => {
+    await db().query(`select (tramo_modo($1::bigint, $2, $3::uuid, $4, $5)).id`, [legId, modo, quien.userId, quien.papel, nota ? limpio(nota, 200) : null]);
+    return { ok: true as const };
+  });
+}
+
+/* El repartidor escribe el código que le dicen en la entrega. Nunca se le devuelve el código; al quinto equivocado se bloquea (soporte). */
+export async function codigoTramo(userId: string, legId: string, codigo: string): Promise<{ ok: true } | { ok: false; msg: Bi; bloqueado?: true }> {
+  if (!ID.test(String(legId)) || !UUIDRE.test(String(userId))) return no("Ese viaje no existe.", "That trip doesn't exist.");
+  const k = String(codigo ?? "").replace(/\D/g, "");
+  if (k.length !== 4) return no("El código es de 4 números.", "The code is 4 digits.");
+  try {
+    const r = (await db().query<{ r: string }>(`select tramo_codigo($1::bigint, $2::uuid, $3) as r`, [legId, userId, k])).rows[0]!.r;
+    if (r === "ok") return { ok: true };
+    if (r === "bloqueado") return { ok: false, bloqueado: true, msg: { es: "Demasiados intentos. Llama a soporte desde «Problema».", en: "Too many tries. Call support from \"Problem\"." } };
+    return no("Ese código no es. Pídeselo otra vez.", "That code isn't right. Ask for it again.");
+  } catch (e) {
+    if (/^tramo: el código lo escribe/.test(String((e as Error)?.message))) return no("Ese viaje no existe.", "That trip doesn't exist.");
+    throw e;
+  }
+}
+
+/* Una prueba con foto (al recoger, en la puerta, al devolver): la foto ya subió PRIVADA (privado/e/, la sube el repartidor del tramo) y la base lo
+   comprueba (guardián fotoDeEnvioPrivada). */
+export async function pruebaTramo(userId: string, legId: string, tipo: "recogida" | "puerta" | "devuelto", mediaId: string): Promise<{ ok: true } | { ok: false; msg: Bi }> {
+  if (!ID.test(String(legId)) || !UUIDRE.test(String(userId)) || !UUIDRE.test(String(mediaId)) || !["recogida", "puerta", "devuelto"].includes(tipo)) return no("Esa foto no es válida.", "That photo isn't valid.");
+  try {
+    const n = (await db().query(
+      `insert into delivery_leg_proofs (leg_id, operation_id, city_id, kind, media_id, driver_id, actor_id)
+       select l.id, l.operation_id, l.city_id, $2, $3::uuid, l.driver_id, $4::uuid from delivery_legs l join delivery_drivers d on d.id = l.driver_id
+        where l.id = $1::bigint and d.user_id = $4::uuid on conflict (leg_id, kind) do nothing`, [legId, tipo, mediaId, userId])).rowCount;
+    return n ? { ok: true } : (await db().query(`select 1 from delivery_leg_proofs p join delivery_drivers d on d.id = p.driver_id where p.leg_id = $1::bigint and p.kind = $2 and d.user_id = $3::uuid`, [legId, tipo, userId])).rowCount
+      ? { ok: true } : no("Ese viaje no existe.", "That trip doesn't exist.");
+  } catch (e) {
+    if (/^prueba: /.test(String((e as Error)?.message))) return no("Esa foto no va en este paso.", "That photo doesn't go in this step.");
+    throw e;
+  }
+}
+
+/* «Ya está listo» (Envío de ida y vuelta): abre la vuelta cuando la ida se entregó. La retención del tramo 2 (9w-2) y su búsqueda (9w-4) siguen de aquí. */
+export async function envioListo(negocio: string, numero: string): Promise<{ ok: true } | { ok: false; msg: Bi }> {
+  if (!NUM_ENVIO.test(String(numero))) return no("Ese envío no existe.", "That delivery doesn't exist.");
+  const s = (await db().query<{ op: string; listo: boolean }>(`select s.operation_id::text as op, s.ready_at is not null as listo from shipments s join operations o on o.id = s.operation_id
+     where o.number = $1 and s.business_id = $2 and s.type = 'round'`, [numero, negocio])).rows[0];
+  if (!s) return no("Ese envío no existe.", "That delivery doesn't exist.");
+  if (s.listo) return no("Ya lo marcaste como listo.", "You already marked it as ready.");
+  try {
+    const n = (await db().query(`update shipments set ready_at = now() where operation_id = $1::bigint and ready_at is null`, [s.op])).rowCount;
+    return n ? { ok: true } : no("Ya lo marcaste como listo.", "You already marked it as ready.");
+  } catch (e) {
+    if (/«Ya está listo»/.test(String((e as Error)?.message))) return no("Primero se recoge: marca «Ya está listo» cuando el trabajo esté hecho.", "It has to be picked up first: mark \"Ready\" when the work is done.");
+    throw e;
+  }
+}
+
+/* ── El link de la otra persona ── */
+/* Un link nuevo (quien pide o su negocio): 128 bits al azar; la base guarda SOLO su hash. El de la otra persona (o el del origen) reemplaza al anterior
+   (que queda revocado); «Compartir» (follow) solo sigue el envío. Vence a los 7 días, o 24 horas después de terminar (lo pone la base). El token solo
+   sale aquí, para mandarlo (mensaje o «Compartir»); nunca se vuelve a leer. */
+export async function nuevoLink(quien: { userId: string; negocio?: string | null }, numero: string, papel: "counterpart" | "origin" | "follow"):
+  Promise<{ ok: true; token: string; ruta: string } | { ok: false; msg: Bi }> {
+  if (!NUM_ENVIO.test(String(numero)) || !["counterpart", "origin", "follow"].includes(papel)) return no("Ese envío no existe.", "That delivery doesn't exist.");
+  const token = randomBytes(16).toString("base64url");
+  return tx(async (c) => {
+    const s = (await c.query<{ op: string; parte: string | null; vivo: boolean }>(
+      `select s.operation_id::text as op, (select p.id::text from shipment_parties p where p.operation_id = s.operation_id and p.role = $3) as parte, o.status = 'confirmed' as vivo
+         from shipments s join operations o on o.id = s.operation_id
+        where o.number = $1 and (case when $4::text is null then s.business_id is null and s.requested_by = $2::uuid else s.business_id = $4 end) for update of s`,
+      [numero, quien.userId, papel, quien.negocio ?? null])).rows[0];
+    if (!s) return no("Ese envío no existe.", "That delivery doesn't exist.");
+    if (!s.vivo) return no("Ese envío ya terminó.", "That delivery already ended.");
+    if (papel !== "follow" && !s.parte) return no("Ese envío no tiene esa persona.", "That delivery doesn't have that person.");
+    if (papel !== "follow") await c.query(`update shipment_links set revoked_at = now(), revoked_by = $3::uuid where operation_id = $1::bigint and role = $2 and revoked_at is null`, [s.op, papel, quien.userId]);
+    await c.query(`insert into shipment_links (operation_id, city_id, role, party_id, token_hash, created_by, expires_at) select $1::bigint, s.city_id, $2, $3::bigint, $4, $5::uuid, now() + interval '7 days' from shipments s where s.operation_id = $1::bigint`,
+      [s.op, papel, papel === "follow" ? null : s.parte, sha(token), quien.userId]);
+    return { ok: true as const, token, ruta: `/envio/${token}` };
+  });
+}
+
+/* Revocar un link (quien pide, su negocio o el Super Admin). */
+export async function revocarLink(quien: { userId: string; negocio?: string | null; staff?: Staff | null }, numero: string, papel: "counterpart" | "origin" | "follow"): Promise<{ ok: true } | { ok: false; msg: Bi }> {
+  if (!NUM_ENVIO.test(String(numero))) return no("Ese envío no existe.", "That delivery doesn't exist.");
+  const admin = !!quien.staff?.puede("tx", "aprobar");
+  const n = (await db().query(
+    `update shipment_links k set revoked_at = now(), revoked_by = $2::uuid from shipments s join operations o on o.id = s.operation_id
+      where k.operation_id = s.operation_id and o.number = $1 and k.role = $3 and k.revoked_at is null
+        and ($5::boolean and (cardinality($6::text[]) = 0 or s.city_id = any ($6::text[])) or (case when $4::text is null then s.business_id is null and s.requested_by = $2::uuid else s.business_id = $4 end))`,
+    [numero, quien.userId, papel, quien.negocio ?? null, admin, quien.staff?.cities ?? []])).rowCount;
+  return n ? { ok: true } : no("Ese link ya no está.", "That link is no longer there.");
+}
+
+/* Abrir el link: vivo y en el PRIMER dispositivo que lo abrió (dispositivo = la cookie que la ruta le pone; aquí solo su huella). Otro dispositivo, un
+   link vencido o revocado: no abre (y no dice por qué: «Este link ya no abre»). */
+export async function verLink(token: string, dispositivo: string): Promise<{ ok: true; envio: VistaLink } | { ok: false; msg: Bi }> {
+  if (!TOKEN.test(String(token)) || String(dispositivo ?? "").length < 16) return no("Este link ya no abre.", "This link no longer opens.");
+  const k = (await db().query<{ id: string | null }>(`select (link_abrir($1, $2)).id::text as id`, [sha(token), huella(`link:${dispositivo}`)])).rows[0];
+  if (!k?.id) return no("Este link ya no abre.", "This link no longer opens.");
+  const v = await vistaLink(db(), k.id);
+  return v ? { ok: true, envio: v } : no("Este link ya no abre.", "This link no longer opens.");
+}
+
+/* La acción del link (una vez): la otra persona pone su dirección y, si se la dejaron, su hora. Después el link solo sigue el envío. */
+export async function actuarLink(token: string, dispositivo: string, d: { lugar?: Lugar | null; ventana?: { desde: string; hasta: string } | null }): Promise<{ ok: true } | { ok: false; msg: Bi }> {
+  if (!TOKEN.test(String(token)) || String(dispositivo ?? "").length < 16) return no("Este link ya no sirve.", "This link no longer works.");
+  if (d.lugar && lugarOk(d.lugar) !== null) return no("Revisa tu dirección.", "Check your address.");
+  let desde: Date | null = null, hasta: Date | null = null;
+  if (d.ventana) {
+    desde = new Date(String(d.ventana.desde)); hasta = new Date(String(d.ventana.hasta));
+    if (Number.isNaN(desde.getTime()) || Number.isNaN(hasta.getTime()) || hasta <= desde || hasta.getTime() - desde.getTime() > 2 * 3_600_000) return no("La ventana es de hasta 2 horas.", "The window is up to 2 hours.");
+  }
+  const accion = d.lugar && d.ventana ? "address_time" : d.lugar ? "address" : d.ventana ? "time" : "confirm";
+  const r = await atrapa(() => tx(async (c) => {
+    const k = (await c.query<{ op: string; parte: string }>(`select (x).operation_id::text as op, (x).party_id::text as parte from (select link_actuar($1, $2, $3) as x) y`,
+      [sha(token), huella(`link:${dispositivo}`), accion])).rows[0]!;
+    const s = (await c.query<{ pone: string; cuando: string; ventana: boolean; geo: boolean }>(
+      `select s.address_by as pone, s.when_mode as cuando, s.window_start is not null as ventana, p.geo is not null as geo
+         from shipments s join shipment_parties p on p.id = $2::bigint where s.operation_id = $1::bigint`, [k.op, k.parte])).rows[0]!;
+    if (d.lugar) {
+      if (s.pone !== "counterpart" || s.geo) throw new Error("link: la dirección ya está");
+      await c.query(`update shipment_parties set street = $2, apt = $3, zip = $4, instructions = $5, geo = st_setsrid(st_makepoint($6, $7), 4326)::geography, address_by = 'counterpart' where id = $1::bigint`,
+        [k.parte, limpio(d.lugar.calle, 120), d.lugar.apto ? limpio(d.lugar.apto, 20) : null, d.lugar.zip, d.lugar.notas ? limpio(d.lugar.notas, 160) : null, d.lugar.punto.lng, d.lugar.punto.lat]);
+    }
+    if (desde && hasta) {
+      if (s.cuando !== "counterpart" || s.ventana) throw new Error("link: la hora ya está");
+      await c.query(`update shipments set window_start = $2::timestamptz, window_end = $3::timestamptz where operation_id = $1::bigint`, [k.op, desde.toISOString(), hasta.toISOString()]);
+      await c.query(`update operations set scheduled_at = $2::timestamptz, updated_at = now() where id = $1::bigint`, [k.op, desde.toISOString()]);
+    }
+    // Con lo que faltaba ya puesto, el tramo 1 deja de esperar: queda programado (la búsqueda la abre el despacho, 9w-4, con el dinero retenido, 9w-2).
+    const uno = (await c.query<{ id: string; listo: boolean }>(
+      `select l.id::text, l.pickup is not null and l.dropoff is not null and (s.when_mode <> 'counterpart' or s.window_start is not null) as listo
+         from delivery_legs l join shipments s on s.operation_id = l.operation_id where l.operation_id = $1::bigint and l.seq = 1 and l.status = 'waiting_counterpart'`, [k.op])).rows[0];
+    if (uno?.listo) await c.query(`select tramo_mover($1::bigint, 'scheduled', null, 'counterpart')`, [uno.id]);
+    return { ok: true as const, op: k.op };
+  }));
+  if (!r.ok) return r;
+  // El precio de los tramos que ya tienen sus dos puntos (después de la transacción: la ruta la mide el servidor).
+  await cotizarTramos(r.op).catch(() => null);
+  return { ok: true };
+}
+
+/* ── Lo que ve cada quien (listas blancas) ── */
+const CALLE = (x: string) => `calle_sin_numero(${x})`;   // la calle sin el número (la base quita todo pedazo con un dígito; si no queda calle, nada)
+const CORTO = (x: string) => `(split_part(btrim(${x}), ' ', 1) || coalesce(' ' || left(nullif(split_part(btrim(${x}), ' ', 2), ''), 1) || '.', ''))`;   // «María G.»
+const ACTIVO = `('accepted', 'at_pickup', 'picked_up', 'at_dropoff', 'returning')`;
+export type LugarVisto = { quien: "negocio" | "tu" | "otra" | "origen"; nombre: string | null; calle: string | null; completa: { calle: string; apto: string | null; zip: string; notas: string | null } | null };
+export type TramoVisto = {
+  id: string; seq: number; estado: Estado; desde: string; recogida: LugarVisto; entrega: LugarVisto; codigo: string | null; precioCents: number | null; millas: number | null;
+  repartidor: { nombre: string; vehiculo: string | null } | null; pasos: { estado: Estado; at: string }[];
+};
+export type EnvioVisto = {
+  numero: string; servicio: Servicio; tipo: TipoEnvio; vuelta: boolean; que: string; categoria: string; tamano: string; marcas: string[]; valorCents: number;
+  cuando: string; ventana: { desde: string; hasta: string } | null; paga: string; cobro: { cents: number; rotulo: string } | null; estado: string;
+  otra: { nombre: string; tel: string; laPone: boolean } ; tramos: TramoVisto[];
+};
+export type VistaLink = Omit<EnvioVisto, "otra" | "valorCents"> & { de: string; soyQuienPaga: boolean; puedoActuar: boolean };
+
+// Un lugar del tramo visto por alguien: «completa» solo si ese alguien la puede ver; la calle sin número siempre que haya dirección.
+const LUGAR = (k: string, pid: string, completa: string) => `case when ${k} = 'business' then jsonb_build_object('quien', 'negocio', 'nombre', b.name, 'calle', ${CALLE("b.address")}, 'completa', null)
+  else (select jsonb_build_object('quien', case p.role when 'requester' then 'tu' when 'origin' then 'origen' else 'otra' end, 'nombre', ${CORTO("p.name")}, 'calle', ${CALLE("p.street")},
+               'completa', case when p.street is not null and (${completa}) then jsonb_build_object('calle', p.street, 'apto', p.apt, 'zip', p.zip, 'notas', p.instructions) end)
+          from shipment_parties p where p.id = ${pid}) end`;
+// Los tramos de una operación (una sola consulta, sin N+1). verCompleta(p): SQL sobre la persona p; codigo: quién recibe en este punto de vista.
+const TRAMOS = (completa: string, codigo: string, precio: string) => `coalesce((select jsonb_agg(jsonb_build_object(
+    'id', l.id::text, 'seq', l.seq, 'estado', l.status, 'desde', ${ISO("l.status_at")},
+    'recogida', ${LUGAR("l.pickup_kind", "l.pickup_party_id", completa)}, 'entrega', ${LUGAR("l.dropoff_kind", "l.dropoff_party_id", completa)},
+    'codigo', case when not tramo_terminado(l.status) and (${codigo}) then (select k.code from delivery_leg_codes k where k.leg_id = l.id and k.locked_at is null) end,
+    'precioCents', case when ${precio} then q.customer_price_cents end, 'millas', q.trip_miles,
+    'repartidor', case when l.status in ${ACTIVO} then (select jsonb_build_object('nombre', ${CORTO("coalesce(dp.display_name, d.display_name)")},
+        'vehiculo', nullif(concat_ws(' ', dp.vehicle_color, dp.vehicle_make, dp.vehicle_model), ''))
+        from delivery_drivers d left join driver_profiles dp on dp.user_id = d.user_id where d.id = l.driver_id) end,
+    'pasos', coalesce((select jsonb_agg(jsonb_build_object('estado', e.to_status, 'at', ${ISO("e.at")}) order by e.id) from delivery_leg_events e where e.leg_id = l.id), '[]'::jsonb))
+    order by l.seq)
+  from delivery_legs l left join delivery_quotes q on q.id = l.quote_id where l.operation_id = s.operation_id), '[]'::jsonb)`;
+const COMUN = `o.number as numero, s.service as servicio, s.type as tipo, s.back as vuelta, s.what as que, s.category as categoria, s.size as tamano, s.marks as marcas,
+  s.when_mode as cuando, case when s.window_start is null then null else jsonb_build_object('desde', ${ISO("s.window_start")}, 'hasta', ${ISO("s.window_end")}) end as ventana,
+  s.payer as paga, case when s.charge_cents > 0 then jsonb_build_object('cents', s.charge_cents, 'rotulo', s.charge_label) end as cobro, o.status as estado`;
+
+/* Quien pidió un Mandao. Ve lo suyo y lo que escribió; de la otra persona, el nombre y «••23»; la dirección que ella puso, solo la calle. */
+export async function envioDeQuienPide(userId: string, numero: string): Promise<EnvioVisto | null> {
+  if (!UUIDRE.test(String(userId)) || !NUM_ENVIO.test(String(numero))) return null;
+  return (await db().query<EnvioVisto>(
+    `select ${COMUN}, s.declared_cents as "valorCents",
+            (select jsonb_build_object('nombre', ${CORTO("p.name")}, 'tel', '••' || p.phone_last2, 'laPone', s.address_by = 'counterpart') from shipment_parties p where p.operation_id = s.operation_id and p.role = 'counterpart') as otra,
+            ${TRAMOS("p.address_by = 'requester'", "l.dropoff_kind = 'party' and exists (select 1 from shipment_parties r where r.id = l.dropoff_party_id and r.role = 'requester')", "true")} as tramos
+       from shipments s join operations o on o.id = s.operation_id left join businesses b on b.id = s.business_id
+      where o.number = $1 and s.requested_by = $2::uuid and s.business_id is null`, [numero, userId])).rows[0] ?? null;
+}
+
+/* El negocio, de SUS envíos (la ruta ya validó que la persona es del negocio). Igual que quien pide; el código, el de lo que le llega al negocio. */
+export async function envioDelNegocio(negocio: string, numero: string): Promise<EnvioVisto | null> {
+  if (!NUM_ENVIO.test(String(numero))) return null;
+  return (await db().query<EnvioVisto>(
+    `select ${COMUN}, s.declared_cents as "valorCents",
+            (select jsonb_build_object('nombre', ${CORTO("p.name")}, 'tel', '••' || p.phone_last2, 'laPone', s.address_by = 'counterpart') from shipment_parties p where p.operation_id = s.operation_id and p.role = 'counterpart') as otra,
+            ${TRAMOS("p.address_by = 'requester'", "l.dropoff_kind = 'business'", "true")} as tramos
+       from shipments s join operations o on o.id = s.operation_id join businesses b on b.id = s.business_id
+      where o.number = $1 and s.business_id = $2`, [numero, negocio])).rows[0] ?? null;
+}
+
+/* Mis envíos (quien pide) o los del negocio, por cursor (created_at, id), sin N+1. */
+export async function listaEnvios(de: { userId: string } | { negocio: string }, antes: string | null = null, n = 20): Promise<{ filas: { numero: string; servicio: Servicio; tipo: TipoEnvio; que: string; estado: string; creado: string }[]; siguiente: string | null }> {
+  const [t = "", id = ""] = String(antes ?? "").split("|");
+  const cur = antes && !Number.isNaN(new Date(t).getTime()) && ID.test(id) ? [new Date(t).toISOString(), id] : [null, null];
+  const lim = Math.min(Math.max(1, Math.trunc(n)), 50);
+  type F = { numero: string; servicio: Servicio; tipo: TipoEnvio; que: string; estado: string; creado: string; k: string };
+  const filas = "userId" in de
+    ? (await db().query<F>(
+      `select o.number as numero, s.service as servicio, s.type as tipo, s.what as que, o.status as estado, ${ISO("s.created_at")} as creado,
+              to_char(s.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') || '|' || s.operation_id as k
+         from shipments s join operations o on o.id = s.operation_id
+        where s.requested_by = $1::uuid and s.business_id is null and ($2::timestamptz is null or (s.created_at, s.operation_id) < ($2::timestamptz, $3::bigint))
+        order by s.created_at desc, s.operation_id desc limit $4`, [de.userId, cur[0], cur[1], lim + 1])).rows
+    : (await db().query<F>(
+      `select o.number as numero, s.service as servicio, s.type as tipo, s.what as que, o.status as estado, ${ISO("s.created_at")} as creado,
+              to_char(s.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') || '|' || s.operation_id as k
+         from shipments s join operations o on o.id = s.operation_id
+        where s.business_id = $1 and ($2::timestamptz is null or (s.created_at, s.operation_id) < ($2::timestamptz, $3::bigint))
+        order by s.created_at desc, s.operation_id desc limit $4`, [de.negocio, cur[0], cur[1], lim + 1])).rows;
+  const mas = filas.length > lim;
+  return { filas: filas.slice(0, lim).map(({ k: _k, ...f }) => f), siguiente: mas ? filas[lim - 1]!.k : null };
+}
+
+/* El repartidor, de un tramo: antes de aceptarlo (ofrecido o buscando) solo la calle de cada punto y las millas; con el tramo SUYO en curso, la
+   dirección completa y el nombre corto; terminado, otra vez solo la calle. Nunca un teléfono, nunca el código de quien recibe. */
+export type TramoRepartidor = { id: string; numero: string; servicio: Servicio; que: string; tamano: string; marcas: string[]; estado: Estado; millas: number | null; pagoCents: number | null;
+  recogida: LugarVisto; entrega: LugarVisto; vuelta: { seq: number; de: number } };
+export async function tramoDelRepartidor(userId: string, legId: string): Promise<TramoRepartidor | null> {
+  if (!UUIDRE.test(String(userId)) || !ID.test(String(legId))) return null;
+  const COMPLETA = `l.driver_id is not null and l.status in ${ACTIVO} and exists (select 1 from delivery_drivers dd where dd.id = l.driver_id and dd.user_id = $2::uuid)`;
+  return (await db().query<TramoRepartidor>(
+    `select l.id::text, o.number as numero, s.service as servicio, s.what as que, s.size as tamano, s.marks as marcas, l.status as estado, q.trip_miles::float8 as millas, q.driver_pay_cents as "pagoCents",
+            ${LUGAR("l.pickup_kind", "l.pickup_party_id", COMPLETA)} as recogida, ${LUGAR("l.dropoff_kind", "l.dropoff_party_id", COMPLETA)} as entrega,
+            jsonb_build_object('seq', l.seq, 'de', case when s.back then 2 else 1 end) as vuelta
+       from delivery_legs l join shipments s on s.operation_id = l.operation_id join operations o on o.id = s.operation_id
+       left join businesses b on b.id = s.business_id left join delivery_quotes q on q.id = l.quote_id
+      where l.id = $1::bigint
+        and (exists (select 1 from delivery_drivers dd where dd.id = l.driver_id and dd.user_id = $2::uuid)
+             -- Buscando u ofrecido: solo un repartidor activo que lo podría tomar (independiente de la ciudad del tramo, o fijo del negocio).
+             or (l.status in ('searching', 'offered')
+                 and exists (select 1 from delivery_drivers dd where dd.user_id = $2::uuid and dd.status = 'active'
+                               and ((dd.kind = 'independent' and dd.city_id = l.city_id) or (dd.kind = 'fixed' and dd.business_id = s.business_id)))))`, [legId, userId])).rows[0] ?? null;
+}
+
+/* Lo que enseña el link (Envio-Link.dc.html): quién lo manda (nombre corto o el negocio), qué es, la ventana, los pasos, SU código si recibe, el repartidor
+   solo con el tramo en curso, el precio solo si le toca pagar. Ni teléfonos ni la dirección del otro. */
+async function vistaLink(c: Q, linkId: string): Promise<VistaLink | null> {
+  return (await c.query<VistaLink>(
+    `select ${COMUN},
+            coalesce(b.name, (select ${CORTO("coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), 'Vecino')")} from users u where u.id = s.requested_by)) as de,
+            k.role = 'counterpart' and s.payer = 'counterpart' as "soyQuienPaga", k.role = 'counterpart' and k.acted_at is null and o.status = 'confirmed' as "puedoActuar",
+            ${TRAMOS("p.id = k.party_id", "l.dropoff_party_id = k.party_id", "k.role = 'counterpart' and s.payer = 'counterpart'")} as tramos
+       from shipment_links k join shipments s on s.operation_id = k.operation_id join operations o on o.id = s.operation_id left join businesses b on b.id = s.business_id
+      where k.id = $1::bigint`, [linkId])).rows[0] ?? null;
+}
+
+/* Super Admin › Envíos y Mandao: el envío con su línea de tiempo (quién y cuándo, con la nota). Sin teléfonos. Ciudad del equipo. */
+export async function envioAdmin(s: Staff, numero: string): Promise<(EnvioVisto & { eventos: { tramo: number; de: string | null; a: string; papel: string; at: string; nota: string | null }[] }) | null> {
+  if (!s.puede("tx", "ver") || !NUM_ENVIO.test(String(numero))) return null;
+  return (await db().query(
+    `select ${COMUN}, s.declared_cents as "valorCents",
+            (select jsonb_build_object('nombre', ${CORTO("p.name")}, 'tel', '••' || p.phone_last2, 'laPone', s.address_by = 'counterpart') from shipment_parties p where p.operation_id = s.operation_id and p.role = 'counterpart') as otra,
+            ${TRAMOS("true", "false", "true")} as tramos,
+            coalesce((select jsonb_agg(jsonb_build_object('tramo', l.seq, 'de', e.from_status, 'a', e.to_status, 'papel', e.actor_role, 'at', ${ISO("e.at")}, 'nota', e.note) order by e.id)
+                        from delivery_leg_events e join delivery_legs l on l.id = e.leg_id where e.operation_id = s.operation_id), '[]'::jsonb) as eventos
+       from shipments s join operations o on o.id = s.operation_id left join businesses b on b.id = s.business_id
+      where o.number = $1 and (cardinality($2::text[]) = 0 or s.city_id = any ($2::text[]))`, [numero, s.cities])).rows[0] ?? null;
+}
+
+/* ── «Repetir cada semana» (Mandao programado) ── */
+export async function repetirCadaSemana(userId: string, numero: string): Promise<{ ok: true; id: string } | { ok: false; msg: Bi }> {
+  if (!UUIDRE.test(String(userId)) || !NUM_ENVIO.test(String(numero))) return no("Ese Mandao no existe.", "That Mandao doesn't exist.");
+  try {
+    const r = (await db().query<{ id: string }>(
+      `insert into mandao_recurrences (city_id, user_id, source_operation_id, weekday, window_start, window_end, next_on)
+       select s.city_id, s.requested_by, s.operation_id, extract(dow from s.window_start at time zone ci.timezone)::smallint,
+              (s.window_start at time zone ci.timezone)::time, (s.window_end at time zone ci.timezone)::time, ((s.window_start at time zone ci.timezone)::date + 7)
+         from shipments s join operations o on o.id = s.operation_id join cities ci on ci.id = s.city_id
+        where o.number = $1 and s.requested_by = $2::uuid and s.service = 'mandao'
+       on conflict (source_operation_id) do nothing returning id::text`, [numero, userId])).rows[0];
+    if (r) return { ok: true, id: r.id };
+    const ya = (await db().query<{ id: string }>(`select r.id::text from mandao_recurrences r join operations o on o.id = r.source_operation_id where o.number = $1 and r.user_id = $2::uuid`, [numero, userId])).rows[0];
+    return ya ? { ok: true, id: ya.id } : no("Ese Mandao no existe.", "That Mandao doesn't exist.");
+  } catch (e) {
+    if (/^mandao: «cada semana»/.test(String((e as Error)?.message))) return no("Solo se repite un Mandao programado (con día y hora).", "Only a scheduled Mandao (with a day and time) can repeat.");
+    throw e;
+  }
+}
+/* Pausar, seguir o quitar (terminar) un «cada semana» propio. Nada se borra. */
+export async function cambiarRepeticion(userId: string, id: string, a: "paused" | "active" | "ended"): Promise<{ ok: true } | { ok: false; msg: Bi }> {
+  if (!UUIDRE.test(String(userId)) || !ID.test(String(id)) || !["paused", "active", "ended"].includes(a)) return no("Eso ya no está.", "That's no longer there.");
+  const n = (await db().query(
+    `update mandao_recurrences set status = $3, ended_reason = case when $3 = 'ended' then 'Quitado por quien lo pidió' end
+      where id = $1::bigint and user_id = $2::uuid and status <> 'ended' and status <> $3`, [id, userId, a])).rowCount;
+  return n ? { ok: true } : no("Eso ya no está.", "That's no longer there.");
+}

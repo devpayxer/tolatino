@@ -139,6 +139,13 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         ["errores", async () => (await import("./errores/vivo")).barrerErrores()],
         // 8e · La purga de la ruta del repartidor: posiciones de más de ubic_retener_dias (14 por defecto); la entrega queda con su resumen.
         ["ruta", async () => (await import("./ruta")).purgarRutas()],
+        // 9w-1 · Las cotizaciones que nunca fueron tramo pierden recogida y entrega a los ubic_retener_dias (privacidad; los montos quedan).
+        ["cotizaciones", async () => (await import("./reparto-tarifas")).purgarCotizaciones()],
+        // 9w-2 · El dinero de los repartidores independientes: el pago del lunes (una vez por persona y semana), los pagos creados que faltan mandar, los
+        // fallidos (se revierte la transferencia y se avisa), las devoluciones de tramos pendientes y si el saldo es la suma del libro. Y el costo de Connect
+        // del mes contra su aviso. Con «repartidor.dinero» apagado no hay nada que hacer (la base no deja crear cobros ni pagos).
+        ["pagosRepartidor", async () => (await import("./repartidor-dinero")).barrerPagos()],
+        ["costoConnect", async () => (await import("./repartidor-dinero")).costoConnect()],
         // 8g · Wallet: los avisos a Apple y Google que quedaron pendientes o con reintento, y el certificado del pase que vence.
         ["pases", async () => (await import("./pases/pases")).barrerPases()],
         ["beta", async () => (await import("./beta")).barrerBeta()],

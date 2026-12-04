@@ -44,8 +44,9 @@ export async function registrarPayout(cuenta: string, o: Record<string, unknown>
   const llega = Number(o.arrival_date ?? 0) ? new Date(Number(o.arrival_date) * 1000).toISOString().slice(0, 10) : null;
   return !!(await (c ?? db()).query(
     `insert into payouts (stripe_payout_id, stripe_account_id, business_id, city_id, amount_cents, status, arrival_date, failure_code)
-     select $1::text, $2::text, a.business_id, b.city_id, $3::int, $4::text, $5::date, $6::text from (select 1) x
+     select $1::text, $2::text, a.business_id, coalesce(b.city_id, r.city_id), $3::int, $4::text, $5::date, $6::text from (select 1) x
        left join stripe_accounts a on a.stripe_account_id = $2::text left join businesses b on b.id = a.business_id
+       left join driver_stripe_accounts r on r.stripe_account_id = $2::text   -- 9w-2 · el payout de un repartidor independiente (su ciudad)
      on conflict (stripe_payout_id) do update set status = case when payouts.status in ('paid', 'failed', 'canceled') then payouts.status else excluded.status end,
        arrival_date = coalesce(excluded.arrival_date, payouts.arrival_date), failure_code = coalesce(excluded.failure_code, payouts.failure_code)`,
     [id, cuenta, Math.max(0, Math.round(Number(o.amount ?? 0))), estado, llega, o.failure_code ? String(o.failure_code).slice(0, 60) : null])).rowCount;

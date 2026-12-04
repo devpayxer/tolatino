@@ -120,7 +120,10 @@ Los nombres son propuesta: el bloque que escribe cada migración los cierra leye
 - **`delivery_quotes`** (solo inserción): `leg_id`, `city_id`, `rate_id`, millas (**ruta del servidor**, OSRM propio; nunca lo que diga el
   teléfono), minutos, líneas (`jsonb`: entrega, millas, minutos, pico, zona, mal tiempo, «para llegar al mínimo»), `driver_pay_cents`,
   `customer_price_cents`, `platform_fee_cents`, `expires_at`. **La cotización guardada manda:** lo que se cobra y lo que se paga sale de esta
-  fila, nunca se recalcula después. Una tarifa nueva no cambia una cotización ya hecha.
+  fila, nunca se recalcula después. Una tarifa nueva no cambia una cotización ya hecha. (9w-1, revisión 2) El origen del repartidor se comprueba al
+  cotizar (< 100 m de su último punto en la base) y **no se guarda**: queda `driver_user` con los metros. Una cotización que nunca fue tramo pierde
+  recogida y entrega a los `ubic_retener_dias` (barrido «cotizaciones», una vez; los montos quedan). Una tarifa nueva no empieza antes que una ya
+  programada.
 
 ### 2.4 Envíos y Mandao: una operación con tramos
 - **`operations.kind`** suma `shipment` (Envío) y `mandao`. Siguen valiendo recibos, ayuda, soporte, disputas y conciliación sin tocarlos.
@@ -535,7 +538,9 @@ de otro, asiento sin tramo, propina con comisión, devolución después de pagar
 
 ### 9w-3 · Base: tramos, Envíos, Mandao, códigos, link — Opus / alto
 **Qué:** §2.4: `operations.kind`, `shipments`, `shipment_parties`, `delivery_legs`, eventos, códigos por tramo, pruebas por tramo,
-`shipment_links`, `mandao_recurrences`, prohibidos y valor declarado en el servidor, RLS. **No toca:** el despacho.
+`shipment_links`, `mandao_recurrences`, prohibidos y valor declarado en el servidor, RLS. **No toca:** el despacho. **Lo deja 9w-1:** atar la
+cotización al tramo es la única escritura de `delivery_quotes` (`leg_id`, una vez); la retención de las atadas (9w-12) tendrá que tocar
+`delivery_quotes_antes` con su migración.
 **Guardianes:** `tramoConEstadoValido` (la máquina de estados vive en la base) · `telefonoNuncaSale` (ningún DTO ni aviso lleva un teléfono de
 `shipment_parties` o de un usuario) · `linkSoloHash`, `linkVence`, `linkUnaAccion` · `envioConProhibidosAceptados` · `fotoDeEnvioPrivada`.
 **Al revés:** `alrevesEnvios` (abrir el link vencido, en otro dispositivo, dos veces la acción; leer el envío de otro negocio; ver la dirección
@@ -581,6 +586,13 @@ es el del libro en tres escenarios (sin viajes, con pago en tránsito, con pago 
 **Guardianes:** triángulo (cada interruptor y cada tarifa tiene su efecto probado) · `adminDineroConMotivo` · `simuladorEsLaCotizacion` (el
 simulador de Tarifas llama a la misma función que cotiza de verdad: no hay una segunda cuenta en el cliente).
 **Hecho:** captura en computadora y en teléfono contra el tablero; cambiar la tarifa cambia la siguiente cotización y no las anteriores.
+**Lo que deja 9w-1 para aquí:** (1) una hora pico que cruza la medianoche (p. ej. 10 PM–2 AM) hoy no cabe: la base exige `ends > starts`; la
+pantalla la parte en dos ventanas (10 PM–12 AM del día y 12–2 AM del día siguiente) o se cambia la regla con su migración; (2) la pantalla pide
+`ultimaTarifa` al abrir y se la pasa a `nuevaTarifa` (si otra persona cambió la tarifa entretanto, no se pisa: pide volver a abrirla);
+(3) el estado del «mal tiempo» se lee con `mal_tiempo_en` (la decisión más nueva que cubre el momento), el mismo que usa la cotización;
+(4) si el formulario enseña un ejemplo calculado con los montos que se están editando, su archivo se añade a `FORMULARIOS` del guardián
+`cotizacionManda` (hoy vacía), con su porqué; nombrar o mostrar los montos ya está permitido; (5) con una tarifa programada, la pantalla ofrece
+cambiar «a partir de» su fecha (`nuevaTarifa` rechaza empezar antes, con el mensaje ES/EN).
 
 ### 9w-10 · Panel del negocio — Sonnet / medio · **espera diseño**
 **Qué:** §6.3. **Hecho:** capturas en teléfono y computadora; un Envío de ida y vuelta completo desde el panel.
@@ -602,7 +614,7 @@ Triángulo en las cuatro puntas · casos límite de §3.6 · revisión de seguri
 abogado y del contador aplicadas · `docs/ayuda/` ES/EN: `repartidor-independiente`, `repartidor-ganancias-y-pagos`, `repartidor-documentos`,
 `envios-del-negocio`, `mandao`, `link-de-entrega`, `llamar-sin-ver-el-numero`, `admin-tarifas-de-reparto`, `admin-pagos-a-repartidores`, y las
 que cambian (`repartidor`, `panel-entrega`, `admin-repartidores`) · declaración de datos de las tiendas · lista de REVISION para el fundador ·
-confirmación completa. **Hecho:** LAUNCH sin líneas `9w` pendientes, o cada una apagada por su interruptor con la decisión del fundador.
+retención de las `delivery_quotes` atadas a un tramo (siguen la del tramo; las que nunca fueron tramo ya las purga 9w-1: `cotizacion_purgar` desde el barrido, a los `ubic_retener_dias`, vacía recogida y entrega una vez; el origen del repartidor no se guarda nunca). Ojo: purgar las atadas exige tocar el trigger `delivery_quotes_antes` (hoy solo deja atar el tramo y la purga de las que nunca fueron tramo), con su migración, su caso al revés y el guardián tarifaSoloInsercion al día · confirmación completa. **Hecho:** LAUNCH sin líneas `9w` pendientes, o cada una apagada por su interruptor con la decisión del fundador.
 
 ---
 

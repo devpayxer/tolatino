@@ -1,0 +1,218 @@
+import "server-only";
+import { auditar, type Staff } from "./admin";
+import { db, tx } from "./db";
+import { puntoDelRepartidor } from "./ruta";
+import { rutaServidor, puntoValido, type Punto } from "./ruta-servidor";
+
+/* 9w-1 · Tarifas de los repartidores independientes y la cotización (decisiones AZ y BA; plan repartidor-envios-mandao.md §2.3; migración 0268).
+   - La tarifa es por ciudad y versionada: vale la última con effective_from <= ahora. Un cambio es una fila NUEVA con su motivo (obligatorio) y su
+     AuditEntry; nada se edita ni se borra (la base lo impone: guardianes tarifaSoloInsercion y tarifaConMotivo). Las zonas y las horas pico cuelgan de
+     su versión: una tarifa nueva copia las de la anterior salvo que traiga las suyas.
+   - Cotizar: el servidor mide la ruta (lib/ruta-servidor.ts, OSRM propio) y la base hace la cuenta y guarda la fila (cotizar_tramo → cotizacion_calcular,
+     0268). Lo que se cobra y lo que se paga sale de esa fila; una tarifa nueva no la mueve (guardián cotizacionManda). La distancia NUNCA llega del
+     cliente: cotizar() recibe puntos, no millas (guardián millasDelServidor).
+   - Quién cambia una tarifa: el equipo con «Planes › aprobar» (las comisiones viven ahí) en una ciudad suya. Sin pantalla todavía (Super Admin › Tarifas
+     es 9w-9). */
+type Bi = { es: string; en: string };
+const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });
+
+export type ValoresTarifa = {
+  base_cents: number; per_mile_cents: number; per_minute_on: boolean; per_minute_cents: number; floor_cents: number;
+  peak_on: boolean; peak_cents: number; zone_on: boolean; rain_cents: number;
+  fee_cents: number; fee_miles: number; fee_extra_cents: number; service_bp: number; service_min_cents: number;
+  max_miles: number; accept_seconds: number; search_minutes: number; quote_ttl_minutes: number;
+  envio_fee_cents: number; mandao_fee_cents: number; cancel_cents: number;
+  cashout_fixed_cents: number; cashout_threshold_cents: number; cashout_bp: number; cashout_min_cents: number; cashout_per_day: number;
+};
+// Los campos y sus límites (los mismos CHECK de la base; aquí para decirlo en palabras antes de llegar a ella).
+const CAMPOS: [keyof ValoresTarifa, "int" | "dec" | "bool", number, number][] = [
+  ["base_cents", "int", 0, 5000], ["per_mile_cents", "int", 0, 1000], ["per_minute_on", "bool", 0, 1], ["per_minute_cents", "int", 0, 500], ["floor_cents", "int", 0, 5000],
+  ["peak_on", "bool", 0, 1], ["peak_cents", "int", 0, 2000], ["zone_on", "bool", 0, 1], ["rain_cents", "int", 0, 2000],
+  ["fee_cents", "int", 0, 5000], ["fee_miles", "dec", 0, 50], ["fee_extra_cents", "int", 0, 1000], ["service_bp", "int", 0, 3000], ["service_min_cents", "int", 0, 2000],
+  ["max_miles", "dec", 0.5, 50], ["accept_seconds", "int", 10, 120], ["search_minutes", "int", 1, 120], ["quote_ttl_minutes", "int", 1, 1440],
+  ["envio_fee_cents", "int", 0, 2000], ["mandao_fee_cents", "int", 0, 2000], ["cancel_cents", "int", 0, 2000],
+  ["cashout_fixed_cents", "int", 0, 1000], ["cashout_threshold_cents", "int", 0, 100000], ["cashout_bp", "int", 0, 1000], ["cashout_min_cents", "int", 0, 10000], ["cashout_per_day", "int", 0, 10],
+];
+const COLS = CAMPOS.map(([k]) => k);
+
+export type Tarifa = ValoresTarifa & { id: string; ciudad: string; desde: string; motivo: string };
+export async function tarifaVigente(ciudad: string): Promise<Tarifa | null> {
+  return (await db().query<Tarifa>(
+    `select r.id::text, r.city_id as ciudad, to_char(r.effective_from at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as desde, r.reason as motivo,
+            r.base_cents, r.per_mile_cents, r.per_minute_on, r.per_minute_cents, r.floor_cents, r.peak_on, r.peak_cents, r.zone_on, r.rain_cents, r.fee_cents, r.fee_miles::float8 as fee_miles, r.fee_extra_cents, r.service_bp, r.service_min_cents, r.max_miles::float8 as max_miles, r.accept_seconds, r.search_minutes, r.quote_ttl_minutes, r.envio_fee_cents, r.mandao_fee_cents, r.cancel_cents, r.cashout_fixed_cents, r.cashout_threshold_cents, r.cashout_bp, r.cashout_min_cents, r.cashout_per_day
+       from delivery_rates r where r.city_id = $1 and r.effective_from <= now() and not exists (select 1 from delivery_rate_voids v where v.rate_id = r.id) order by r.effective_from desc, r.id desc limit 1`, [ciudad])).rows[0] ?? null;
+}
+
+export type Zona = { nombre: string; extraCents: number; poligono: Punto[] };
+export type Pico = { dias: number[]; desde: string; hasta: string };
+/* La última versión de la tarifa de la ciudad, contando las programadas a futuro (la que la pantalla enseña y desde la que se edita). */
+export async function ultimaTarifa(ciudad: string): Promise<string | null> {
+  return (await db().query<{ id: string }>(`select r.id::text from delivery_rates r where r.city_id = $1 and not exists (select 1 from delivery_rate_voids v where v.rate_id = r.id) order by r.id desc limit 1`, [ciudad])).rows[0]?.id ?? null;
+}
+
+/* Una tarifa nueva para la ciudad (vale desde ahora o desde `desde`, que no puede ser pasado). zonas/picos = null: copia las de la última versión.
+   `vista`: la última versión que vio quien la cambia (ultimaTarifa; null si la ciudad no tenía). Con el candado de la ciudad, dos cambios a la vez no
+   se pisan: si entretanto entró otra versión (también una programada a futuro), este no entra y se le pide volver a abrirla. */
+export async function nuevaTarifa(s: Staff, ciudad: string, v: ValoresTarifa, motivo: string, vista: string | null, o: { desde?: string | null; zonas?: Zona[] | null; picos?: Pico[] | null } = {}):
+  Promise<{ ok: true; id: string } | { ok: false; msg: Bi }> {
+  if (!s.puede("plan", "aprobar")) return no("No tienes permiso para cambiar tarifas.", "You don't have permission to change rates.");
+  if (s.cities.length && !s.cities.includes(ciudad)) return no("Esa ciudad no es tuya.", "That city isn't yours.");
+  const m = String(motivo ?? "").replace(/\s+/g, " ").trim();
+  if (m.length < 3 || m.length > 200) return no("Escribe por qué cambia la tarifa (de 3 a 200 letras).", "Write why the rate changes (3 to 200 characters).");
+  for (const [k, t, a, b] of CAMPOS) {
+    const x = v?.[k] as unknown;
+    if (t === "bool" ? typeof x !== "boolean" : typeof x !== "number" || !Number.isFinite(x) || x < a || x > b || (t === "int" && !Number.isInteger(x)) || (t === "dec" && Math.round(x * 10) !== x * 10))
+      return no(`El valor de «${k}» no es válido.`, `The value for “${k}” is not valid.`);
+  }
+  const desde = o.desde ? new Date(o.desde) : null;
+  if (desde && (Number.isNaN(desde.getTime()) || desde.getTime() < Date.now() - 60_000)) return no("La fecha de inicio no puede ser pasada.", "The start date can't be in the past.");
+  // Como mucho a 90 días (lo mismo exige la base: delivery_rates_tope). Una fecha tecleada mal congelaría la ciudad.
+  if (desde && desde.getTime() > Date.now() + TOPE_DIAS * 86_400_000 - 60_000)
+    return no(`La fecha de inicio puede ser como mucho en ${TOPE_DIAS} días.`, `The start date can be at most ${TOPE_DIAS} days ahead.`);
+  for (const z of o.zonas ?? []) {
+    const n = String(z?.nombre ?? "").trim();
+    if (n.length < 2 || n.length > 40 || !Number.isInteger(z?.extraCents) || z.extraCents < 0 || z.extraCents > 2000 || !Array.isArray(z?.poligono) || z.poligono.length < 3 || z.poligono.length > 200 || !z.poligono.every(puntoValido))
+      return no("Una zona no es válida.", "A zone is not valid.");
+  }
+  for (const p of o.picos ?? []) {
+    if (!Array.isArray(p?.dias) || !p.dias.length || !p.dias.every((d) => Number.isInteger(d) && d >= 0 && d <= 6) || !/^\d\d:\d\d$/.test(String(p?.desde)) || !/^\d\d:\d\d$/.test(String(p?.hasta)) || p.hasta <= p.desde)
+      return no("Una hora pico no es válida.", "A peak window is not valid.");
+  }
+  return tx(async (c) => {
+    if (!(await c.query(`select 1 from cities where id = $1`, [ciudad])).rowCount) return no("Esa ciudad no existe.", "That city doesn't exist.");
+    await c.query(`select pg_advisory_xact_lock(hashtext('tarifa:' || $1))`, [ciudad]);
+    const antes = (await c.query<{ id: string }>(`select r.id::text from delivery_rates r where r.city_id = $1 and not exists (select 1 from delivery_rate_voids v where v.rate_id = r.id) order by r.id desc limit 1`, [ciudad])).rows[0] ?? null;
+    if ((antes?.id ?? null) !== (vista ?? null)) return no("Alguien cambió esta tarifa mientras la editabas. Vuelve a abrirla para ver la nueva.", "Someone changed this rate while you were editing it. Open it again to see the new one.");
+    // Una tarifa nueva nunca empieza antes que una ya programada (la vigente es la de effective_from más reciente: quedaría tapada sin avisar).
+    const prog = (await c.query<{ cuando: string | null }>(
+      `select to_char(max(r.effective_from) at time zone coalesce(min(ci.timezone), 'America/New_York'), 'YYYY-MM-DD HH24:MI') as cuando
+         from delivery_rates r join cities ci on ci.id = r.city_id where r.city_id = $1 and not exists (select 1 from delivery_rate_voids v where v.rate_id = r.id) having coalesce($2::timestamptz, now()) < max(r.effective_from)`,
+      [ciudad, desde ? desde.toISOString() : null])).rows[0];
+    if (prog?.cuando) return no(`Hay una tarifa programada para el ${prog.cuando}; cámbiala a partir de esa fecha.`, `There is a rate scheduled for ${prog.cuando}; change it from that date on.`);
+    const id = (await c.query<{ id: string }>(
+      `insert into delivery_rates (city_id, effective_from, base_cents, per_mile_cents, per_minute_on, per_minute_cents, floor_cents, peak_on, peak_cents, zone_on, rain_cents, fee_cents, fee_miles, fee_extra_cents, service_bp, service_min_cents, max_miles, accept_seconds, search_minutes, quote_ttl_minutes, envio_fee_cents, mandao_fee_cents, cancel_cents, cashout_fixed_cents, cashout_threshold_cents, cashout_bp, cashout_min_cents, cashout_per_day,
+                                   created_by, reason)
+       values ($1, coalesce($2::timestamptz, now()), $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29::uuid, $30) returning id::text`,
+      [ciudad, desde ? desde.toISOString() : null, ...COLS.map((k) => v[k]), s.id, m])).rows[0]!.id;
+    if (o.zonas) {
+      for (const z of o.zonas) {
+        const anillo = [...z.poligono, z.poligono[0]!].map((p) => `${p.lng} ${p.lat}`).join(", ");
+        await c.query(`insert into delivery_rate_zones (rate_id, name, extra_cents, area) values ($1::bigint, $2, $3, st_geogfromtext($4))`, [id, z.nombre.trim(), z.extraCents, `SRID=4326;POLYGON((${anillo}))`]);
+      }
+    } else if (antes) await c.query(`insert into delivery_rate_zones (rate_id, name, extra_cents, area) select $1::bigint, z.name, z.extra_cents, z.area from delivery_rate_zones z where z.rate_id = $2::bigint order by z.id`, [id, antes.id]);
+    if (o.picos) {
+      for (const p of o.picos) await c.query(`insert into delivery_rate_peaks (rate_id, days, starts, ends) values ($1::bigint, $2::smallint[], $3::time, $4::time)`, [id, p.dias, p.desde, p.hasta]);
+    } else if (antes) await c.query(`insert into delivery_rate_peaks (rate_id, days, starts, ends) select $1::bigint, k.days, k.starts, k.ends from delivery_rate_peaks k where k.rate_id = $2::bigint order by k.id`, [id, antes.id]);
+    await auditar(c, { actor: s.id, action: "reparto.tarifa.nueva", targetKind: "delivery_rate", targetId: id, city: ciudad, before: antes ? { tarifa: antes.id } : undefined, after: { tarifa: id, ...v, desde: desde?.toISOString() ?? null }, reason: m });
+    return { ok: true as const, id };
+  });
+}
+
+const TOPE_DIAS = 90;
+
+/* Anular una tarifa PROGRAMADA (que todavía no entró en vigor), sin editarla: un registro con quién y motivo (delivery_rate_voids) y su auditoría. La
+   anulada no cuenta nunca (ni vigente, ni última, ni programada). Una que ya entró en vigor no se anula: se cambia con una tarifa nueva. */
+export async function anularTarifa(s: Staff, ciudad: string, id: string, motivo: string): Promise<{ ok: true } | { ok: false; msg: Bi }> {
+  if (!s.puede("plan", "aprobar")) return no("No tienes permiso para cambiar tarifas.", "You don't have permission to change rates.");
+  if (s.cities.length && !s.cities.includes(ciudad)) return no("Esa ciudad no es tuya.", "That city isn't yours.");
+  const m = String(motivo ?? "").replace(/\s+/g, " ").trim();
+  if (m.length < 3 || m.length > 200) return no("Escribe por qué se anula (de 3 a 200 letras).", "Write why it is canceled (3 to 200 characters).");
+  if (!/^\d{1,18}$/.test(String(id))) return no("Esa tarifa no existe.", "That rate doesn't exist.");
+  return tx(async (c) => {
+    await c.query(`select pg_advisory_xact_lock(hashtext('tarifa:' || $1))`, [ciudad]);
+    const r = (await c.query<{ ya: boolean; vigor: boolean }>(
+      `select exists (select 1 from delivery_rate_voids v where v.rate_id = r.id) as ya, r.effective_from <= clock_timestamp() + interval '1 minute' as vigor from delivery_rates r where r.id = $1::bigint and r.city_id = $2`,
+      [id, ciudad])).rows[0];
+    if (!r || r.ya) return no("Esa tarifa no existe o ya estaba anulada.", "That rate doesn't exist or was already canceled.");
+    if (r.vigor) return no("Esa tarifa ya entró en vigor o entra en menos de un minuto: no se anula, se cambia con una nueva.", "That rate is already in effect or starts in less than a minute: it can't be canceled, change it with a new one.");
+    await c.query(`insert into delivery_rate_voids (rate_id, city_id, created_by, reason) values ($1::bigint, $2, $3::uuid, $4)`, [id, ciudad, s.id, m]);
+    await auditar(c, { actor: s.id, action: "reparto.tarifa.anulada", targetKind: "delivery_rate", targetId: id, city: ciudad, after: { anulada: id }, reason: m });
+    return { ok: true as const };
+  });
+}
+
+/* «Mal tiempo» por ciudad: prenderlo exige hora de fin (hasta 24 h); apagarlo antes, una fila nueva. Con motivo y auditoría. */
+export async function malTiempo(s: Staff, ciudad: string, prender: boolean, horas: number, motivo: string): Promise<{ ok: true } | { ok: false; msg: Bi }> {
+  if (!s.puede("plan", "aprobar")) return no("No tienes permiso para cambiar tarifas.", "You don't have permission to change rates.");
+  if (s.cities.length && !s.cities.includes(ciudad)) return no("Esa ciudad no es tuya.", "That city isn't yours.");
+  const m = String(motivo ?? "").replace(/\s+/g, " ").trim();
+  if (m.length < 3 || m.length > 200) return no("Escribe el motivo (de 3 a 200 letras).", "Write the reason (3 to 200 characters).");
+  if (prender && !(Number.isInteger(horas) && horas >= 1 && horas <= 24)) return no("Di hasta cuándo: de 1 a 24 horas.", "Say until when: 1 to 24 hours.");
+  return tx(async (c) => {
+    if (!(await c.query(`select 1 from cities where id = $1`, [ciudad])).rowCount) return no("Esa ciudad no existe.", "That city doesn't exist.");
+    const r = (await c.query<{ id: string }>(
+      `insert into delivery_rate_weather (city_id, is_on, ends_at, created_by, reason) values ($1, $2, case when $2 then now() + make_interval(hours => $3) end, $4, $5) returning id::text`,
+      [ciudad, prender, horas, s.id, m])).rows[0]!;
+    await auditar(c, { actor: s.id, action: prender ? "reparto.mal_tiempo.prender" : "reparto.mal_tiempo.apagar", targetKind: "delivery_rate_weather", targetId: r.id, city: ciudad, after: prender ? { horas } : {}, reason: m });
+    return { ok: true as const };
+  });
+}
+
+/* ── Cotizar ── */
+export type TipoCotizacion = "pedido" | "envio" | "mandao";
+export type Linea = { k: "base" | "miles" | "minutes" | "peak" | "zone" | "rain" | "floor"; cents: number; miles?: number; minutes?: number; rate_cents?: number };
+export type Cotizacion = { id: string; tarifa: string; millas: number; millasViaje: number; minutos: number; lineas: Linea[]; pagoRepartidorCents: number; cargoClienteCents: number;
+  servicioCents: number; precioClienteCents: number; plataformaCents: number; vence: string; vencida: boolean };
+type FilaCot = { id: string; tarifa: string; millas: string; viaje: string; minutos: number; lineas: Linea[]; pago: number; cargo: number; servicio: number; precio: number; plataforma: number; vence: string; vencida: boolean };
+const COT_COLS = `q.id::text, q.rate_id::text as tarifa, q.miles::text as millas, q.trip_miles::text as viaje, q.minutes as minutos, q.lines as lineas, q.driver_pay_cents as pago,
+  q.customer_fee_cents as cargo, q.service_cents as servicio, q.customer_price_cents as precio, q.platform_cents as plataforma,
+  to_char(q.expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as vence, q.expires_at <= now() as vencida`;
+const aCot = (q: FilaCot): Cotizacion => ({ id: q.id, tarifa: q.tarifa, millas: Number(q.millas), millasViaje: Number(q.viaje), minutos: q.minutos, lineas: q.lineas,
+  pagoRepartidorCents: q.pago, cargoClienteCents: q.cargo, servicioCents: q.servicio, precioClienteCents: q.precio, plataformaCents: q.plataforma, vence: q.vence, vencida: q.vencida });
+const UUIDRE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/* La cotización de un tramo, guardada. La ruta la mide el servidor; quien llama solo dice los puntos (los de la base: el negocio, la dirección guardada)
+   y, si ya lo hay, QUIÉN reparte: su origen es el último punto que la base guarda de él (driver_profiles.last_geom, en línea), nunca un punto que llegue
+   de afuera. El repartidor cobra todo lo que maneja (con el acercamiento, que tiene tope); el cliente, solo recogida → entrega. */
+export async function cotizar(a: { ciudad: string; tipo: TipoCotizacion; recogida: Punto; entrega: Punto; repartidor?: string | null; subtotalCents?: number; por?: string | null }):
+  Promise<{ ok: true; cot: Cotizacion } | { ok: false; msg: Bi; reintentar?: true }> {
+  if (!["pedido", "envio", "mandao"].includes(a.tipo)) return no("Ese tipo de viaje no existe.", "That kind of trip doesn't exist.");
+  const sub = a.subtotalCents ?? 0;
+  if (!Number.isInteger(sub) || sub < 0 || sub > 10_000_000) return no("El subtotal no es válido.", "The subtotal is not valid.");
+  const quien = a.repartidor ?? null;
+  if (quien !== null && !UUIDRE.test(quien)) return no("Ese repartidor no existe.", "That driver doesn't exist.");
+  // Si el repartidor se movió más de 100 m entre leer su punto y cotizar, la base lo rechaza («reparto: origen»): se vuelve a leer y se cotiza otra
+  // vez, una sola. Si vuelve a pasar, el error dice que se reintente (reintentar: true).
+  for (let intento = 0; ; intento++) {
+    const origen: Punto | null = quien === null ? null : await puntoDelRepartidor(quien);
+    if (quien !== null && !origen) return no("No sabemos dónde está ese repartidor ahora.", "We don't know where that driver is right now.");
+    const ruta = await rutaServidor(a.recogida, a.entrega, origen);
+    if (!ruta) return no("No pudimos calcular la ruta. Intenta otra vez en un momento.", "We couldn't calculate the route. Try again in a moment.");
+    try {
+      const q = (await db().query<FilaCot>(
+        `select ${COT_COLS}
+           from cotizar_tramo($1, $2, st_setsrid(st_makepoint($3, $4), 4326)::geography, st_setsrid(st_makepoint($5, $6), 4326)::geography, $7::uuid,
+                              case when $8::float8 is null then null else st_setsrid(st_makepoint($8::float8, $9::float8), 4326)::geography end,
+                              $10::integer, $11::integer, $12::integer, $13::integer, now(), $14::uuid) q`,
+        [a.ciudad, a.tipo, a.recogida.lng, a.recogida.lat, a.entrega.lng, a.entrega.lat, quien, origen?.lng ?? null, origen?.lat ?? null,
+          ruta.metros, ruta.viajeMetros, ruta.viajeSegundos, sub, a.por ?? null])).rows[0]!;
+      return { ok: true, cot: aCot(q) };
+    } catch (e) {
+      const t = String((e as { message?: string })?.message ?? "");
+      const [mi, max] = (t.match(/[\d.]+/g) ?? []).map(Number);
+      if (t.startsWith("reparto: muy lejos")) return no(`Muy lejos: ${mi ?? "?"} mi (hasta ${max ?? "?"} mi).`, `Too far: ${mi ?? "?"} mi (up to ${max ?? "?"} mi).`);
+      if (t.startsWith("reparto: repartidor muy lejos"))
+        return no(`El repartidor está muy lejos de la recogida: ${mi ?? "?"} mi (hasta ${max ?? "?"} mi).`, `The driver is too far from the pickup: ${mi ?? "?"} mi (up to ${max ?? "?"} mi).`);
+      if (t.startsWith("reparto: origen") && quien !== null && intento === 0) continue;
+      if (t.startsWith("reparto: origen"))
+        return { ok: false as const, reintentar: true as const, msg: { es: "El repartidor se está moviendo. Vuelve a cotizar en un momento.", en: "The driver is moving. Quote again in a moment." } };
+      if (t.startsWith("reparto: sin tarifa")) return no("Todavía no hay repartidores de To'Latino en esta ciudad.", "There are no To'Latino drivers in this city yet.");
+      throw e;
+    }
+  }
+}
+
+/* La purga del barrido: las cotizaciones que nunca fueron tramo, vencidas hace más de ubic_retener_dias, pierden recogida y entrega (cotizacion_purgar). */
+export async function purgarCotizaciones(): Promise<number> {
+  let total = 0;
+  for (let i = 0; i < 20; i++) { const n = (await db().query<{ n: number }>(`select cotizacion_purgar(5000) as n`)).rows[0]?.n ?? 0; total += n; if (n < 5000) break; }
+  return total;
+}
+
+/* Una cotización ya hecha, tal como se guardó (lo que el cobro y el libro leen: nunca la recalculan). Por defecto, solo si sigue viva (expires_at): una
+   vencida no se cobra, se vuelve a cotizar. `aunVencida` es para leer la historia (el libro, una disputa). */
+export async function cotizacionGuardada(id: string, o: { aunVencida?: boolean } = {}): Promise<Cotizacion | null> {
+  if (!/^\d{1,18}$/.test(String(id))) return null;
+  const q = (await db().query<FilaCot>(`select ${COT_COLS} from delivery_quotes q where q.id = $1::bigint`, [id])).rows[0];
+  return q && (o.aunVencida || !q.vencida) ? aCot(q) : null;
+}
