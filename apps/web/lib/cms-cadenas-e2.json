@@ -4301,6 +4301,7 @@
   {"id":"ADM-PLANES.e2-53398e6564ef","es":"PRUEBA","en":"TRIAL","max_len":40,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
   {"id":"ADM-PLANES.e2-53463e3599d7","es":"COBROS DE PRO · 8 SEMANAS","en":"PRO CHARGES · 8 WEEKS","max_len":40,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
   {"id":"ADM-PLANES.e2-5398032d7e07","es":"3 intentos en 7 días","en":"3 attempts in 7 days","max_len":40,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
+  {"id":"ADM-PLANES.e2-53ba1b6868b1","es":"Costo de Connect del mes sobre el aviso","en":"Monthly Connect cost over the alert","max_len":60,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
   {"id":"ADM-PLANES.e2-53bfed5df624","es":"Stripe no respondió: vuelve a conciliarlo","en":"Stripe didn’t respond: reconcile it again","max_len":70,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
   {"id":"ADM-PLANES.e2-570048d45a54","es":"Qué vale de lo que tiene Stripe","en":"What counts of what Stripe has","max_len":50,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
   {"id":"ADM-PLANES.e2-5a0f5813bbfc","es":"Ingresos","en":"Revenue","max_len":40,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},

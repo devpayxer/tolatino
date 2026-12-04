@@ -44,7 +44,12 @@ async function libro(desde: Date, hasta: Date, ids: { pi: string[]; re: string[]
     // Cobros: los del rango y los que Stripe nombra (aunque se hayan escrito en otro día).
     db().query<FilaPago>(`select stripe_payment_intent as pi, status, amount_cents as amount, held_cents as held, refunded_cents as refunded, business_id as biz, city_id as city, id::text,
                                  to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at
-                            from payments where stripe_payment_intent is not null and ((created_at >= $1::timestamptz and created_at < $2::timestamptz) or stripe_payment_intent = any($3::text[]))`, [a, b, ids.pi]),
+                            from payments where stripe_payment_intent is not null and ((created_at >= $1::timestamptz and created_at < $2::timestamptz) or stripe_payment_intent = any($3::text[]))
+                          -- 9w-2 · Los cobros de los tramos de repartidores independientes (cargos separados, leg_charges): los mismos estados que payments.
+                          union all
+                          select pi, status, amount_cents, amount_cents, refunded_cents, null::text, city_id, 'tramo-' || id::text,
+                                 to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
+                            from leg_charges where pi is not null and status <> 'pending' and ((created_at >= $1::timestamptz and created_at < $2::timestamptz) or pi = any($3::text[]))`, [a, b, ids.pi]),
     db().query<{ pi: string; status: string; biz: string | null; city: string | null }>(`select pi, status, business_id as biz, city_id as city from payment_actions where pi = any($1::text[]) or (created_at >= $2::timestamptz and created_at < $3::timestamptz)`, [ids.pi, a, b]),
     // Cobros directos a To'Latino: el plan Pro y (C-002) los patrocinios (sponsorship_payments, solo inserción). De un patrocinio, también lo devuelto
     // de ese mismo cobro (0175: su fila 'devolucion'); de Pro, null (no se mira).
@@ -66,18 +71,28 @@ async function libro(desde: Date, hasta: Date, ids: { pi: string[]; re: string[]
        union all
        select g.stripe_refund_id, g.amount_cents, g.business_id, g.city_id, to_char(g.done_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
          from gateway_refunds g where g.medio = 'refund' and g.status = 'done' and g.stripe_refund_id is not null
-          and ((g.done_at >= $1::timestamptz and g.done_at < $2::timestamptz) or g.stripe_refund_id = any($3::text[]))`, [a, b, ids.re]),
-    db().query<{ id: string; amount: number; biz: string; city: string; at: string }>(
+          and ((g.done_at >= $1::timestamptz and g.done_at < $2::timestamptz) or g.stripe_refund_id = any($3::text[]))
+       -- 9w-2 · Lo devuelto de un cobro de tramo (leg_charge_refunds).
+       union all
+       select d.stripe_refund_id, d.amount_cents, null::text, d.city_id, to_char(d.done_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
+         from leg_charge_refunds d where d.status = 'done' and ((d.done_at >= $1::timestamptz and d.done_at < $2::timestamptz) or d.stripe_refund_id = any($3::text[]))`, [a, b, ids.re]),
+    db().query<{ id: string; amount: number; biz: string | null; city: string | null; at: string }>(
       `select transfer_id as id, net_cents as amount, business_id as biz, city_id as city, to_char(paid_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at from event_settlements
         where transfer_id is not null and ((paid_at >= $1::timestamptz and paid_at < $2::timestamptz) or transfer_id = any($3::text[]))
        -- 9t6 · La transferencia que Stripe hizo de más (decidida en una gateway_review) también está en el libro: con su reversión.
        union all select stripe_id, amount_cents, business_id, city_id, to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from gateway_refunds
-        where medio = 'reversal' and status <> 'failed' and ((created_at >= $1::timestamptz and created_at < $2::timestamptz) or stripe_id = any($3::text[]))`, [a, b, ids.tr]),
-    db().query<{ id: string; amount: number; biz: string; city: string; at: string }>(
+        where medio = 'reversal' and status <> 'failed' and ((created_at >= $1::timestamptz and created_at < $2::timestamptz) or stripe_id = any($3::text[]))
+       -- 9w-2 · Lo transferido a la cuenta de un repartidor para su pago (driver_payouts).
+       union all select transfer_id, amount_cents, null::text, city_id, to_char(transferred_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from driver_payouts
+        where transfer_id is not null and ((transferred_at >= $1::timestamptz and transferred_at < $2::timestamptz) or transfer_id = any($3::text[]))`, [a, b, ids.tr]),
+    db().query<{ id: string; amount: number; biz: string | null; city: string | null; at: string }>(
       `select stripe_reversal_id as id, amount_cents as amount, business_id as biz, city_id as city, to_char(done_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at from event_settlement_reversals
         where status = 'done' and stripe_reversal_id is not null and ((done_at >= $1::timestamptz and done_at < $2::timestamptz) or stripe_reversal_id = any($3::text[]))
        union all select stripe_refund_id, amount_cents, business_id, city_id, to_char(done_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from gateway_refunds
-        where medio = 'reversal' and status = 'done' and stripe_refund_id is not null and ((done_at >= $1::timestamptz and done_at < $2::timestamptz) or stripe_refund_id = any($3::text[]))`, [a, b, ids.trr]),
+        where medio = 'reversal' and status = 'done' and stripe_refund_id is not null and ((done_at >= $1::timestamptz and done_at < $2::timestamptz) or stripe_refund_id = any($3::text[]))
+       -- 9w-2 · La transferencia de un pago fallido a un repartidor, revertida (driver_payout_reversals, la intención hecha).
+       union all select stripe_reversal_id, amount_cents, null::text, city_id, to_char(done_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') from driver_payout_reversals
+        where status = 'done' and stripe_reversal_id is not null and ((done_at >= $1::timestamptz and done_at < $2::timestamptz) or stripe_reversal_id = any($3::text[]))`, [a, b, ids.trr]),
     db().query<{ id: string; amount: number; status: string; biz: string | null; city: string | null; at: string }>(
       `select stripe_payout_id as id, amount_cents as amount, status, business_id as biz, city_id as city, to_char(created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at from payouts
         where (created_at >= $1::timestamptz and created_at < $2::timestamptz) or stripe_payout_id = any($3::text[])`, [a, b, ids.po]),
@@ -187,7 +202,9 @@ export async function conciliarDia(dia: string, quien: { por: "barrido" } | { po
   let diffs: Diferencia[] = [], error: string | null = null, sN = 0, lN = 0, sC = 0, lC = 0;
   const counts: Record<string, { stripe: number; libro: number }> = {};
   try {
-    const cuentas = (await db().query<{ a: string }>(`select stripe_account_id as a from stripe_accounts where simulated = $1::boolean and payouts_enabled order by business_id limit 20000`, [modo === "simulador"])).rows.map((x) => x.a);
+    // 9w-2 · Y las cuentas de los repartidores independientes (sus payouts los manda To'Latino).
+    const cuentas = (await db().query<{ a: string }>(`select a from (select stripe_account_id as a from stripe_accounts where simulated = $1::boolean and payouts_enabled
+                                                        union select stripe_account_id from driver_stripe_accounts where simulated = $1::boolean and payouts_enabled) x order by a limit 20000`, [modo === "simulador"])).rows.map((x) => x.a);
     const st = await pasarela.delDia(new Date(ini.getTime() - DIA), new Date(fin.getTime() + DIA), cuentas);
     // Qué objetos de Stripe son del día: se vuelve a pedir solo la ventana del día (barato en el simulador; con Stripe, la misma paginación).
     const hoy = await pasarela.delDia(ini, fin, cuentas);

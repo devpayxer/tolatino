@@ -15,6 +15,14 @@ const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); console.log('  �
   const e = await pasarela.cuentaLeer(acct); ok(e && typeof e.cargos === 'boolean' && Array.isArray(e.pide), 'leer estado de la cuenta');
   ok(await pasarela.cuentaPagos(acct, true), 'pausar pagos al banco: calendario manual (accounts)');
   ok(await pasarela.cuentaPagos(acct, false), 'reanudar pagos: semanal los martes (accounts)');
+  // 9w-2 · El repartidor independiente: su cuenta Express de PERSONA (solo transfers, pagos manuales), su estado (con el pago al momento) y el payout que
+  // To'Latino manda desde su cuenta (Stripe-Account): el del lunes (standard) y «Cobrar ahora» (instant).
+  const dacct = await pasarela.cuentaRepartidorCrear('00000000-0000-4000-8000-000000000002', 'Pedro R'); ok(/^acct_/.test(dacct), 'repartidor: cuenta Express de persona, solo transfers, pagos manuales (accounts)');
+  const de = await pasarela.cuentaRepartidorLeer(dacct); ok(de && typeof de.pagos === 'boolean' && typeof de.instante === 'boolean' && Array.isArray(de.pide), 'repartidor: leer su cuenta (pagos y pago al momento)');
+  const po1 = await pasarela.pagarCuentaRepartidor({ cuenta: dacct, centavos: 4200, instante: false, idem: 'drvpo-c1-' + Date.now(), meta: { driver_payout: '1', tl_intencion: 'driver_payouts:1' } });
+  ok(po1.ok && /^po_/.test(po1.id), 'repartidor: payout standard desde su cuenta (payouts con Stripe-Account)');
+  const po2 = await pasarela.pagarCuentaRepartidor({ cuenta: dacct, centavos: 2500, instante: true, idem: 'drvpo-c2-' + Date.now(), meta: { driver_payout: '2', tl_intencion: 'driver_payouts:2' } });
+  ok(po2.ok && /^po_/.test(po2.id), 'repartidor: payout instant («Cobrar ahora»)');
   const dir = await pasarela.cobrarDirecto({ centavos: 1499, pm: 'pm_card_visa', cliente: null, idem: 'contrato-pro-' + Date.now(), meta: { business_id: 'sabor-dominicano', kind: 'pro' } });
   ok(dir.ok || /requires_/.test(dir.codigo), 'cobro de Pro: payment_intents off_session con confirm (parámetros válidos)');
   const r = await pasarela.retener({ centavos: 2500, comision: 220, destino: acct, pm: 'pm_card_visa', cliente: null, idem: 'contrato-' + Date.now(), meta: { order: '1001', business_id: 'sabor-dominicano' } });

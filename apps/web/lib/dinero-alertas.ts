@@ -36,7 +36,9 @@ export type TipoAlerta = "refund_stuck" | "transfer_reversal_stuck" | "dispute_d
   | "transfer_stuck" | "charge_stuck" | "offsession_stuck" | "offsession_unapplied" | "gateway_review" | "hold_stuck" | "extra_refund_stuck" | "notice_stuck" | "account_missing"
   /* 3 dic (0267) · webhook_stuck: un evento de Stripe que no se pudo aplicar después de stripe-eventos › TOPE_INTENTOS intentos (sujeto: el id del evento);
      se cierra sola cuando se aplica (el barrido lo sigue intentando). */
-  | "webhook_stuck";
+  | "webhook_stuck"
+  /* 4 dic (0269, 9w-2) · connect_cost: el costo estimado de Connect del mes (pagos a repartidores) pasó connect_tope_mes_cents (sujeto connect:<AAAA-MM>). */
+  | "connect_cost";
 type Bi = { es: string; en: string };
 const QUE: Record<TipoAlerta, Bi> = {
   refund_stuck: { es: "una devolución atascada", en: "a stuck refund" }, transfer_reversal_stuck: { es: "una transferencia sin saldo para revertir", en: "a transfer that cannot be reversed" },
@@ -53,6 +55,7 @@ const QUE: Record<TipoAlerta, Bi> = {
   notice_stuck: { es: "un aviso que no llegó", en: "a notice that did not arrive" },
   account_missing: { es: "un negocio con planes y sin su cuenta de cobro", en: "a business with plans and no payout account" },
   webhook_stuck: { es: "un evento de Stripe que no se pudo aplicar", en: "a Stripe event that could not be applied" },
+  connect_cost: { es: "el costo de Connect del mes pasó su aviso", en: "this month's Connect cost went over its alert" },
 };
 import { usd as money } from "./dinero-comun";
 
@@ -76,7 +79,7 @@ export async function alertar(kind: TipoAlerta, sujeto: string, x: { monto: numb
    cierra solo») con sujeto capturado:<tabla>:<id>, que no se cierra sola (no tiene «Elegir cuál vale»: alguien mira en Stripe y con la persona si cuadra y
    la marca resuelta). Sin cobrado o con el mismo monto, nada. Nunca tira: lo que falla queda en el registro. Sin migración (gateway_review ya existe).
    Guardián liberarMira. */
-export async function alertarOtroMonto(tabla: "payments" | "sponsorships" | "event_sponsorships", id: string, pedido: number, cobrado: number | null | undefined,
+export async function alertarOtroMonto(tabla: "payments" | "sponsorships" | "event_sponsorships" | "leg_charges", id: string, pedido: number, cobrado: number | null | undefined,
   x: { que: Bi; negocio?: string | null; ciudad?: string | null }): Promise<void> {
   if (cobrado == null || cobrado === pedido) return;
   try {

@@ -5642,3 +5642,37 @@ hecha o apagada por su interruptor con la decisión del fundador._
       de WhatsApp o del SMS puede quedárselo antes que la persona. Atar con un POST (un toque de la persona en la página), nunca con la lectura.
 - [ ] **→ 9w-10** · **Pantallas de Envíos y Mandao:** el servidor (`lib/reparto-envios.ts`) y la base están; faltan el panel del negocio, la vista
       del link y la del repartidor (espera diseño, regla 7). Cuando haya pantalla, prueba de navegador con capturas a 390 y 1360.
+- [ ] **→ 9w-12** · **`leg_id` del dinero del repartidor sin llave foránea (9w-2):** `leg_charges`, `leg_charge_refunds` y `driver_ledger`
+      guardan `leg_id` (bigint) sin FK porque la tabla de tramos (`delivery_legs`) nace en 9w-3/9w-4. Al nacer, 9w-12 agrega la FK (`not valid` +
+      `validate`) y el guardián `libroRepartidorSoloInsercion` la exige.
+- [ ] **→ 9w-12** · **Consultar a Stripe pasadas 23 h y «a mano» (9w-2):** las devoluciones de tramo (`leg_charge_refunds`), las reversiones
+      (`driver_payout_reversals`) y las transferencias de pago (`ejecutarPago`) ya no se reenvían solas pasadas 23 h (Stripe olvida la llave a las
+      24 h): llega la alerta (devolución atascada, sin saldo para revertir, transferencia sin respuesta) y hoy se mira en Stripe. Falta lo de 9t7:
+      la consulta por `tl_intencion` (buscar la devolución, la reversión y la transferencia en Stripe y cerrarlas solas) y el «a mano» con nota en
+      el Super Admin. Las devoluciones de tramo usan la llave `dev-…`: `buscarDevolucion` (REF_DEV) tiene que reconocerla.
+- [ ] **→ 9w-8** · **Pantallas del dinero del repartidor (9w-2 sin pantallas):** Ganancias (saldo, disponible, movimientos con cursor, «Cobrar
+      ahora» con el cargo antes de confirmar) y Perfil › Cuenta de pagos (alta y estado de la cuenta Express) en la app del Repartidor. El servidor
+      (`apps/web/lib/repartidor-dinero.ts`) y su ayuda (`docs/ayuda/repartidor-ganancias-y-pagos.md`) ya están.
+- [ ] **→ 9w-9** · **Super Admin › Pagos a repartidores (9w-2 sin pantallas):** libro y saldo por persona, devolver al cliente, ajuste, reclamo,
+      pausar pagos con motivo, pagos fallidos y Costos › Connect. Las funciones (con su permiso y auditoría) y la ayuda
+      (`docs/ayuda/admin-pagos-a-repartidores.md`) ya están; Configuración › Dinero gana las claves de 0269 (tope, mínimo y cargo de «Cobrar ahora»,
+      costos de Connect).
+- [ ] **→ 9w-4** · **Pedido de un negocio con repartidor independiente (9w-2):** 9w-2 cobra los tramos de To'Latino (Envíos y Mandao) y no tocó el
+      cobro de los pedidos de un negocio. Cuando el despacho de 9w-4 le dé un independiente a un pedido de un negocio, falta decidir y construir quién
+      paga el viaje (el negocio, el cliente o los dos), cómo entra al libro y la propina de un repartidor fijo (hoy se queda en el pedido del negocio).
+- [ ] **→ 9w-12** · **`payout.failed` después de `paid` se pierde (revisión de 9w-2):** Stripe puede mandar `payout.failed` días después de `paid`
+      (el banco lo devuelve tarde), y hoy `driver_payouts` solo pasa a fallido desde «en camino». Falta permitir `paid → failed` en la tabla y en
+      `driver_payouts_antes` (con la vuelta al saldo y la reversión de siempre); como mínimo, que llegue una alerta al equipo de dinero.
+- [ ] **→ 9w-12** · **Un pago que Stripe rechaza se queda en «creado» (revisión de 9w-2):** ningún camino pasa un pago de `created` a `failed`. Un
+      rechazo definitivo de la transferencia debe dejarlo fallido (el dinero sigue en el saldo); uno reintentable, rotar la llave
+      (`llaveDe(idem, key_n)`, como 9t7). Si la transferencia salió y el payout al banco se rechazó, el dinero queda en la cuenta Express del
+      repartidor: reintentar el payout o revertir la transferencia, con su alerta.
+- [ ] **→ 9w-12** · **El lunes pierde lo que entra entre el cálculo y el candado (revisión de 9w-2):** `pagarSemana` calcula lo disponible antes de
+      que `driver_payouts_antes` tome el saldo; si entra un «Cobrar ahora» en medio, el semanal choca con «no sobregira» y esa persona se queda
+      sin pago esa vuelta. El monto lo tiene que poner la base, dentro de `driver_payouts_antes`, con el saldo ya tomado.
+- [ ] **→ 9w-12** · **Un cobro de tramo que quedó pendiente sin respuesta de Stripe (revisión de 9w-2):** la retención sin respuesta sigue
+      `pending` y se reintenta con la misma llave cuando la persona vuelve a pedir; si no vuelve (o nadie toma el tramo), queda pendiente sin
+      intento. La consulta por `tl_intencion` (la línea de 23 h de arriba) tiene que encontrarla en Stripe y soltarla o cerrarla.
+- [ ] **→ 9w-12** · **Paquete AZ #3 (Stripe real del repartidor, 9w-2):** Express para personas, Instant Payouts y formularios de impuestos (1099)
+      encendidos en la cuenta de Stripe; la prueba de contrato de `abrirCuentaRepartidor`, `transferir` y `revertirTransferencia` contra stripe-mock
+      corre en el CI (no aquí). Hasta entonces el simulador.

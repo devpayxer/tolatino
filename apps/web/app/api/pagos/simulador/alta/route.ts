@@ -17,6 +17,13 @@ export async function GET(req: NextRequest) {
     const a = await simularAltaSilla(u.id, cuenta);
     return a ? new NextResponse(null, { status: 303, headers: { location: a } }) : new NextResponse("Enlace no válido", { status: 400 });
   }
+  // 9w-2 · La cuenta de pagos de un repartidor independiente: solo esa persona la completa.
+  if (cuenta.startsWith("acct_sim_drv-")) {
+    const u = await yo();
+    if (!u) return new NextResponse("Sin acceso", { status: 403 });
+    const a = await (await import("@/lib/repartidor-dinero")).simAltaRepartidor(u.id, cuenta);
+    return a ? new NextResponse(null, { status: 303, headers: { location: a } }) : new NextResponse("Enlace no válido", { status: 400 });
+  }
   const m = /^acct_sim_([a-z0-9-]{1,80})$/.exec(cuenta);
   if (!m || !/^\/panel\/[a-z0-9-]{1,80}\/cobros\?vuelta=1$/.test(volver)) return new NextResponse("Enlace no válido", { status: 400 });
   const a = await accesoPanel(m[1]!, "pay");
