@@ -5856,6 +5856,17 @@ hecha o apagada por su interruptor con la decisión del fundador._
 - [ ] **→ 9w-8** · **El pago del fijo se lee con los términos VIGENTES (revisión de Fable a 9w-7b, 4):** un viaje viejo abierto con `?v=` cambia de
       monto si el negocio cambia lo acordado, o pasa a «Lo acordado con tu negocio» si los termina (la oferta usa el mismo criterio). Guardar el monto
       acordado en el tramo al aceptar, o leer los términos vigentes a la hora de la entrega.
+- [ ] **→ 9w-8** · **El fijo en «Devuelto» ve «Ganaste $<lo acordado>» (segunda revisión de Fable a 9w-7b):** `PAGO_DEL_VIAJE` le da `PAGO_SQL`
+      (lo acordado POR ENTREGA) en cualquier estado, también `returned`. Nadie decidió qué paga el negocio por una vuelta: decidirlo y, mientras
+      tanto, que el fijo devuelto vea «Lo acordado con tu negocio» sin cifra. dlv9w7 solo prueba la vuelta con la independiente.
+- [ ] **→ 9b** · **El deshacer de una prueba que se guarda (`pruebas/lib/deshacer-base.cjs`, dlv9w7) necesita la base para ella sola (segunda
+      revisión de Fable a 9w-7b):** borra o devuelve TODO lo escrito desde su foto, sea de quien sea. En el CI lo es (una base por parte, una prueba a
+      la vez). Hoy se niega antes de empezar si otra prueba que se deshace ya tiene la base (candado) o si otra conexión tiene una transacción que
+      escribe abierta, y lo dice al deshacer; lo que NO ve: otro que escribe y confirma entre medias (`correr.mjs --paralelo` sobre una base, cuya
+      ayuda dice «los dos carriles no se pisan»; dos corridas a la vez; alguien usando el servidor de desarrollo de esa base). Falta: que el corredor
+      no ponga en `--paralelo` una prueba que se deshace (y corregir su ayuda), y que el tope de tiempo del corredor (SIGKILL directo) deje la base
+      marcada para deshacerla al empezar la siguiente (como `base-rota.cjs`). Tampoco se devuelven secuencias, vistas materializadas (2) ni una tabla
+      creada después de la foto.
 - [ ] **→ 9w-12** · **Fuera de `pruebas/`, dos herramientas leen `process.env.DATABASE_URL` sin la regla del worktree (revisión de Fable a 9w-7b):**
       `scripts/compa/bateria/servidor.mjs` (si ya viene en el entorno no carga `entorno.cjs`) y `scripts/carga/` (solo CI, `carga-db`). Que pasen por
       `urlDeLaBase` y que el guardián `pruebaConfirmaSoloEnSuBase` mire también `scripts/`. Además: las fotos que dlv9w7 sube a Garage quedan en su

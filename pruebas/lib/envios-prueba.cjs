@@ -74,6 +74,7 @@ async function prepararGuardado() {
     let r = null;
     try { r = await DES.deshacer(C, F); } catch (e) { fallas.push(`deshacer lo confirmado: ${String(e.message).slice(0, 200)}`); await C.query('rollback').catch(() => {}); }
     if (r?.distintas.length) fallas.push(`la base no quedó como en la foto: ${r.distintas.slice(0, 8).join(', ')}`);
+    if (r?.ajenas.length) fallas.push(`la base no era solo de esta prueba: otra conexión escribía al deshacer (${r.ajenas.slice(0, 3).join(' · ')})`);
     const hoy = (await C.query(`select pg_get_functiondef('driver_indep_requisitos(uuid)'::regprocedure) as d`).catch(() => ({ rows: [{ d: null }] }))).rows[0].d;
     if (hoy !== fn) { fallas.push('driver_indep_requisitos cambió durante la prueba: se devuelve a la de antes'); await C.query(fn).catch((e) => fallas.push(`devolver driver_indep_requisitos: ${e.message}`)); }
     await DES.soltar(F);

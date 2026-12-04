@@ -12,7 +12,7 @@ const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } el
 
 const T = 'apps/web/app/repartidor/turno-bloques.ts', RP = 'apps/web/app/repartidor/Repartidor.tsx', TU = 'apps/web/app/repartidor/turno.ts', PG = 'apps/web/app/repartidor/page.tsx';
 const TS = 'pruebas/lib/ts-servidor.cjs', OFE = 'apps/web/lib/repartidor-ofertas.ts';
-const DLV = 'pruebas/e2e/dlv9w7.cjs', REP = 'pruebas/e2e/rep9w1.cjs', ENV = 'pruebas/lib/entorno.cjs', BE = 'pruebas/lib/base-explicita.cjs', EP = 'pruebas/lib/envios-prueba.cjs';
+const DLV = 'pruebas/e2e/dlv9w7.cjs', REP = 'pruebas/e2e/rep9w1.cjs', ENV = 'pruebas/lib/entorno.cjs', BE = 'pruebas/lib/base-explicita.cjs', EP = 'pruebas/lib/envios-prueba.cjs', DSB = 'pruebas/lib/deshacer-base.cjs';
 const KP = '{ k: E2("GANAS", "YOU EARN"), v: o.pago, bg: "var(--tl-ink)", fg: "var(--tl-white)" }, ';
 const casos = [
   // [guardián, qué se siembra, archivo, texto a cambiar, por qué, debe caer]
@@ -82,6 +82,11 @@ const casos = [
   ['pruebaConfirmaSoloEnSuBase', 'control: .catch(() => rollback)', REP, 'new Client({ connectionString: ENT.DBURL });', "new Client({ connectionString: ENT.DBURL });\n  const fin3 = (p) => p.catch(() => C.query('rollback'));", false],
   ['pruebaConfirmaSoloEnSuBase', 'control: una columna «committed» en una consulta de un finally', REP, 'new Client({ connectionString: ENT.DBURL });', "new Client({ connectionString: ENT.DBURL });\n  const fin4 = async () => { try { await C.query('select 1'); } finally { await C.query('select 1 as committed'); } };", false],
   ['pruebaConfirmaSoloEnSuBase', '(6) cerrar() sin deshacer lo confirmado', EP, 'try { r = await DES.deshacer(C, F); }', 'try { r = { distintas: [] }; }', true],
+  // Segunda revisión de Fable (4 dic): las tablas con identidad ALWAYS y la base solo de la prueba (de verdad, con base: alrevesDeshacer).
+  ['pruebaConfirmaSoloEnSuBase', '(6) reponer sin «overriding system value»', DSB, ') overriding system value values (', ') values (', true],
+  ['pruebaConfirmaSoloEnSuBase', '(6) devolver tocando la llave de identidad', DSB, 'pk.includes(c.c) || c.siempre ? null :', 'false ? null :', true],
+  ['pruebaConfirmaSoloEnSuBase', '(6) sin el candado de la base', DSB, "pg_try_advisory_lock(hashtext('tolatino.deshacer-base'))", 'pg_try_advisory_lock(1)', true],
+  ['pruebaConfirmaSoloEnSuBase', '(6) cerrar() calla que otro escribía', EP, 'if (r?.ajenas.length) fallas.push', 'if (false) fallas.push', true],
   ['pruebaConfirmaSoloEnSuBase', '(6) cerrar() no falla si una tabla quedó distinta', EP, 'if (r?.distintas.length) fallas.push', 'if (false) fallas.push', true],
   ['pruebaConfirmaSoloEnSuBase', 'control: el finally comenta el commit', DLV, 'const r = await X.cerrar().catch(', "// X.C.query('commit') nunca aquí\n      const r = await X.cerrar().catch(", false],
   ['pruebaConfirmaSoloEnSuBase', 'control: un texto con DDL que no se ejecuta', REP, 'new Client({ connectionString: ENT.DBURL });', "new Client({ connectionString: ENT.DBURL });\n  const NOTA = 'create or replace function tl_prueba_9w7b() es lo que NO se hace';", false],

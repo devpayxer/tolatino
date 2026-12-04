@@ -11075,6 +11075,15 @@ const guardianes = {
       const DB_ = "pruebas/lib/deshacer-base.cjs", db_ = existsSync(DB_) ? readFileSync(DB_, "utf8") : "";
       if (!/begin isolation level repeatable read read only/.test(db_) || !/set local session_replication_role = replica/.test(db_) || !/where age\(xmin\) <= \$1::int/.test(db_) || !/res\.distintas\.push/.test(db_) || !/a\.n !== b\.n \|\| a\.h !== b\.h/.test(db_))
         falla(G, DB_, 0, "deshacer-base.cjs: la foto en REPEATABLE READ, borra lo escrito desde la foto, devuelve lo cambiado y compara cada tabla (filas y huella) con la foto");
+      // Segunda revisión de Fable (4 dic): 278 tablas tienen «id generated always as identity». Devolver no toca la llave ni una identidad ALWAYS;
+      // reponer inserta con «overriding system value»; las generadas (stored) no se escriben; los valores van como texto, columna por columna. Y la
+      // base es solo de la prueba: candado de la base y nadie con una transacción que escribe abierta ANTES de empezar; al deshacer se dice.
+      if (!/\) overriding system value values \(/.test(db_) || !/\.filter\(\(c\) => !c\.gen\)/.test(db_) || !/pk\.includes\(c\.c\) \|\| c\.siempre \? null :/.test(db_) || /jsonb_populate_record/.test(db_))
+        falla(G, DB_, 0, "deshacer-base.cjs: devolver no toca la llave ni una identidad ALWAYS, reponer usa «overriding system value», las columnas generadas no se escriben y nada pasa por jsonb (alrevesDeshacer lo ejerce con otp_codes y help_chunks)");
+      if (!/select pg_try_advisory_lock\(hashtext\('tolatino\.deshacer-base'\)\) as ok/.test(db_) || !/const otras = await ajenas\(C0, o\.esperaMs \?\? 15000\);\n\s+if \(otras\.length\) throw new Error\(/.test(db_) || !/backend_xid is not null/.test(db_)
+          || !/res\.ajenas = await ajenas\(C, /.test(db_) || !/set local lock_timeout = '30s'/.test(db_) || !/if \(r\?\.ajenas\.length\) fallas\.push/.test(cg))
+        falla(G, DB_, 0, "deshacer-base.cjs: la base es solo de la prueba (candado de la base y nadie más con una transacción que escribe, ANTES de la foto; al deshacer se mira otra vez y cerrar() lo dice), y un bloqueo no espera sin fin");
+      if (!existsSync("pruebas/alreves/alrevesDeshacer.cjs")) falla(G, "pruebas/alreves/alrevesDeshacer.cjs", 0, "falta el al revés con base del deshacer (una fila previa de una tabla con identidad, cambiada y borrada, vuelve igual)");
     }
   },
 
