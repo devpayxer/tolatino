@@ -235,6 +235,16 @@ export async function puntoDelRepartidor(userId: string): Promise<{ lat: number;
     `select st_y(p.last_geom::geometry) as lat, st_x(p.last_geom::geometry) as lng from driver_profiles p where p.user_id = $1::uuid and p.online and p.last_geom is not null`, [userId])).rows[0] ?? null;
 }
 
+/* 9w-4 · Los últimos puntos de varios repartidores EN LÍNEA (una consulta): el despacho los usa para pedir a OSRM la llegada de cada candidato a la
+   recogida (lib/repartidor-ofertas.ts › ronda). Solo para el servidor, igual que puntoDelRepartidor. */
+export async function puntosDeRepartidores(userIds: string[]): Promise<Map<string, { lat: number; lng: number }>> {
+  const ids = userIds.filter((u) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(u)).slice(0, 100);
+  if (!ids.length) return new Map();
+  const r = await db().query<{ u: string; lat: number; lng: number }>(
+    `select p.user_id::text as u, st_y(p.last_geom::geometry) as lat, st_x(p.last_geom::geometry) as lng from driver_profiles p where p.user_id = any($1::uuid[]) and p.online and p.last_geom is not null`, [ids]);
+  return new Map(r.rows.map((x) => [x.u, { lat: x.lat, lng: x.lng }]));
+}
+
 /* La purga (barrido central): posiciones de más de ubic_retener_dias; las entregas quedan con su resumen. */
 export async function purgarRutas(): Promise<number> {
   let total = 0;

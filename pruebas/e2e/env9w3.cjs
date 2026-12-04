@@ -7,7 +7,8 @@
 //   2. Los otros caminos: entregar en la puerta (foto), no estaba (volver al origen tras 5 minutos, devuelto con foto), cancelar la ida de un Mandao con
 //      vuelta (la vuelta se cancela y la operación también), soltar un tramo aceptado (con motivo, vuelve a buscar).
 //   3. La línea de tiempo: un evento por paso, con quién, el punto del repartidor (el de la base) y la bolsa; nunca un teléfono en las vistas.
-// El dinero de cada tramo (retener, cobrar) es de 9w-2; el despacho (ofrecer, aceptar) de 9w-4: aquí los da el «sistema».
+// El dinero de cada tramo (retener, cobrar) es de 9w-2; el despacho (ofrecer, aceptar) de 9w-4: aquí se acepta por su camino real (una oferta dirigida
+// del equipo y el repartidor la acepta: envios-prueba › asignar); las rondas y las fases las recorre pruebas/e2e/dsp9w4.cjs.
 // Uso: DATABASE_URL=… node pruebas/e2e/env9w3.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 require('../lib/entorno.cjs');
 const { preparar } = require('../lib/envios-prueba.cjs');
@@ -20,7 +21,7 @@ const RUTA = 'accepted → at_pickup → picked_up → at_dropoff → delivered'
   let X = null;
   try {
     X = await preparar();
-    const { E, v1, suelta, atrasar, NEG, pide, fijo, uFijo, indep, uIndep, P, lugar, nuevo, tramos, estado, abrir, recorrer, foto } = X;
+    const { E, asignar, v1, suelta, atrasar, NEG, pide, fijo, uFijo, indep, uIndep, P, lugar, nuevo, tramos, estado, abrir, recorrer, foto } = X;
     const negocio = { userId: pide, negocio: NEG }, persona = { userId: pide };
     const hecha = async (op) => (await v1(`select status from operations where id = $1::bigint`, [op])).status;
     const eventos = async (leg) => (await suelta(`select to_status as a, actor_role as papel, geom is not null as punto, detail from delivery_leg_events where leg_id = $1::bigint order by id`, [leg])).rows;
@@ -35,7 +36,7 @@ const RUTA = 'accepted → at_pickup → picked_up → at_dropoff → delivered'
     ok((await recorrer(d1.id, fijo, uFijo)).join(' → ') === RUTA, `con el fijo del negocio: ${RUTA}`);
     ok(await hecha(d.id) === 'done', 'la operación queda hecha');
     const ev = await eventos(d1.id);
-    ok(ev.map((x) => x.a).join(',') === 'scheduled,searching,accepted,at_pickup,picked_up,at_dropoff,delivered', `un evento por paso (${ev.length})`);
+    ok(ev.map((x) => x.a).join(',') === 'scheduled,searching,offered,accepted,at_pickup,picked_up,at_dropoff,delivered', `un evento por paso (${ev.length})`);
     ok(ev.filter((x) => x.papel === 'driver').every((x) => x.punto) && ev.filter((x) => x.papel !== 'driver').every((x) => !x.punto), 'los pasos del repartidor llevan su punto (el de la base); los demás no');
     ok(ev.find((x) => x.a === 'picked_up')?.detail?.bolsa?.revisados === 3, '«Revisa la bolsa» (3 de 3) queda en el evento de «Recogí»');
     const vd = await E.envioDelNegocio(NEG, d.numero);
@@ -71,7 +72,8 @@ const RUTA = 'accepted → at_pickup → picked_up → at_dropoff → delivered'
     ok(await estado(r2.id) === 'scheduled' && await hecha(r.id) === 'confirmed', 'la vuelta sigue programada (espera «Ya está listo») y la operación sigue viva');
     ok(!(await E.moverTramo({ userId: null, papel: 'system' }, r2.id, 'searching')).ok, 'sin «Ya está listo», la vuelta no se busca');
     ok((await E.envioListo(NEG, r.numero)).ok && !(await E.envioListo(NEG, r.numero)).ok, '«Ya está listo»: una vez');
-    ok((await abrir(r.id, r2.id)).ok, 'la vuelta: cotizada y buscando');
+    // 9w-4 (0271): la vuelta ya se cotizó con la ida; «Ya está listo» la abre sola (como la de un Mandao al entregar la ida).
+    ok((await tramos(r.id))[1].q && await estado(r2.id) === 'searching', '«Ya está listo» abre la vuelta sola (ya cotizada): buscando');
     ok((await recorrer(r2.id, fijo, uFijo)).join(' → ') === RUTA && await hecha(r.id) === 'done', 'la vuelta recorrida; la operación queda hecha');
 
     console.log('\n4. Mandao «Mandar algo» (con la foto de lo que se manda)');
@@ -116,16 +118,16 @@ const RUTA = 'accepted → at_pickup → picked_up → at_dropoff → delivered'
     const n = await nuevo(negocio, { tipo: 'deliver', paga: 'business' });
     const [n1] = await tramos(n.id);
     await abrir(n.id, n1.id);
-    await E.moverTramo({ userId: null, papel: 'system' }, n1.id, 'accepted', { repartidor: fijo });
+    await asignar(n1.id, fijo);
     await E.moverTramo({ userId: uFijo, papel: 'driver' }, n1.id, 'at_pickup');
-    await E.pruebaTramo(uFijo, n1.id, 'recogida', await foto(uFijo));
+    await E.pruebaTramo(uFijo, n1.id, 'recogida', await foto(uFijo, { leg: n1.id }));
     await E.moverTramo({ userId: uFijo, papel: 'driver' }, n1.id, 'picked_up');
     await E.moverTramo({ userId: uFijo, papel: 'driver' }, n1.id, 'at_dropoff');
     ok(!(await E.moverTramo({ userId: uFijo, papel: 'driver' }, n1.id, 'returning')).ok, 'volver antes de 5 minutos en la puerta: no');
     await atrasar(`update delivery_legs set at_dropoff_at = now() - interval '6 minutes' where id = $1::bigint`, [n1.id]);
     ok((await E.moverTramo({ userId: uFijo, papel: 'driver' }, n1.id, 'returning', { nota: 'No abrió nadie' })).ok, 'a los 5 minutos: vuelve al origen');
     ok(!(await E.moverTramo({ userId: uFijo, papel: 'driver' }, n1.id, 'returned')).ok, '«Devuelto» sin foto: no');
-    await E.pruebaTramo(uFijo, n1.id, 'devuelto', await foto(uFijo));
+    await E.pruebaTramo(uFijo, n1.id, 'devuelto', await foto(uFijo, { leg: n1.id }));
     ok((await E.moverTramo({ userId: uFijo, papel: 'driver' }, n1.id, 'returned')).ok && await hecha(n.id) === 'done', 'devuelto con su foto; la operación termina');
     // Cancelar la ida de un Mandao con vuelta: la vuelta se cancela y la operación también (cancelada por el sistema).
     const k = await nuevo(persona, { ciudad: 'hzl', tipo: 'fetch', vuelta: true, miLugar: lugar(P.sur, '300 S Church St') });
@@ -136,7 +138,7 @@ const RUTA = 'accepted → at_pickup → picked_up → at_dropoff → delivered'
     const t = await nuevo(negocio, { tipo: 'deliver', paga: 'business' });
     const [t1] = await tramos(t.id);
     await abrir(t.id, t1.id);
-    await E.moverTramo({ userId: null, papel: 'system' }, t1.id, 'accepted', { repartidor: fijo });
+    await asignar(t1.id, fijo);
     ok(!(await E.moverTramo({ userId: uFijo, papel: 'driver' }, t1.id, 'searching')).ok, 'soltarlo sin motivo: no');
     ok((await E.moverTramo({ userId: uFijo, papel: 'driver' }, t1.id, 'searching', { nota: 'Se me pinchó una goma' })).ok
       && (await v1(`select driver_id from delivery_legs where id = $1::bigint`, [t1.id])).driver_id === null, 'con motivo: vuelve a buscar, sin repartidor');

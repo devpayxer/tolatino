@@ -7,6 +7,7 @@ import { normalizarTelefono } from "./cuenta";
 import { db, tx } from "./db";
 import { cotizar } from "./reparto-tarifas";
 import type { Punto } from "./ruta-servidor";
+import { esSuNegocio, esSuPersona } from "./su-persona";
 
 /* 9w-3 · Envíos y Mandao: la operación con tramos (decisiones AZ y BA; plan repartidor-envios-mandao.md §2.4, §3.6, §3.8 y §5; migración 0270).
    El servidor decide TODO lo que se ve y quién lo hace; la base impone las reglas (la máquina de estados, los prohibidos, el valor declarado, el link de
@@ -82,6 +83,8 @@ function motivo(e: unknown): Bi | null {
     [/^tramo: (?:un fijo solo lleva|un independiente lleva|ese repartidor no está activo|aceptar es de un repartidor)/, "Ese repartidor no puede llevar este viaje.", "That driver can't take this trip."],
     [/^tramo: el modo de entrega lo elige/, "La forma de entrega la elige quien pide el envío.", "The delivery method is chosen by whoever requested it."],
     [/^tramo: ese viaje no es tuyo/, "Ese viaje no existe.", "That trip doesn't exist."],
+    [/^despacho: ya no puedes mover este viaje/, "Tu cuenta de repartidor ya no puede seguir con este viaje: soporte te llama para terminarlo.", "Your driver account can no longer continue this trip: support will call you to finish it."],
+    [/^despacho: ese viaje ya se cobró/, "Ese viaje ya se cobró: lo resuelve soporte.", "That trip was already charged: support handles it."],
     [/^tramo: el repartidor solo se niega al recoger/, "Para dejar el viaje, suéltalo con el motivo.", "To leave the trip, release it with the reason."],
     [/^tramo: el modo de entrega ya no cambia/, "La forma de entrega ya no cambia.", "The delivery method can't change anymore."],
     [/delivery_legs_uno_en_curso/, "Ese repartidor ya lleva otro viaje.", "That driver is already on another trip."],
@@ -230,12 +233,16 @@ const PUEDE: Record<Papel, Estado[]> = {
   business: ["cancelled"],
   driver: ["at_pickup", "picked_up", "at_dropoff", "delivered", "returning", "returned", "searching", "cancelled"],
   admin: ["searching", "scheduled", "cancelled", "no_driver"],
-  system: ["searching", "offered", "accepted", "no_driver", "scheduled", "cancelled"],
+  // 9w-4: «offered» y «accepted» ya no van por aquí: la oferta la crea despacho_ofrecer y el tramo se acepta SOLO desde ella (despacho_aceptar, la base
+  // lo exige: delivery_legs_dueno). Ver lib/repartidor-ofertas.ts.
+  system: ["searching", "no_driver", "scheduled", "cancelled"],
 };
 /* El modo de entrega (en mano con el código, o en la puerta con foto) lo eligen quien pide, el negocio o el equipo; nunca el repartidor ni el sistema. */
 const ELIGE_MODO: Papel[] = ["requester", "business", "admin"];
 type QuienTramo = { userId: string | null; papel: Papel; negocio?: string | null; staff?: Staff | null };
 /* El tramo, si es de quien pregunta (de otra persona = no existe). */
+const SUYO_P_ES = "En ese viaje está tu cuenta (lo pidió o lo lleva): lo decide otra persona del equipo.", SUYO_P_EN = "Your account is part of that trip (it requested it or delivers it): another team member decides it.";
+const SUYO_N_ES = "Ese viaje es de un negocio tuyo: lo decide otra persona del equipo.", SUYO_N_EN = "That trip belongs to a business of yours: another team member decides it.";
 async function tramoDeQuien(quien: QuienTramo, legId: string) {
   const l = (await db().query<{ op: string; ciudad: string; pide: string; negocio: string | null; repartidor: string | null; estado: Estado }>(
     `select l.operation_id::text as op, l.city_id as ciudad, s.requested_by::text as pide, s.business_id as negocio, d.user_id::text as repartidor, l.status as estado
@@ -257,6 +264,11 @@ export async function moverTramo(quien: QuienTramo, legId: string, a: Estado,
   if (quien.papel !== "system" && !UUIDRE.test(String(quien.userId ?? ""))) return no("Entra a tu cuenta.", "Sign in to your account.");
   const l = await tramoDeQuien(quien, legId);
   if (!l) return no("Ese viaje no existe.", "That trip doesn't exist.");
+  // 4 dic (revisión de 9w-4, A5) · El equipo no mueve un viaje de su persona (lo pidió o lo lleva) ni de un negocio suyo. equipoNoActuaSobreSuNegocio.
+  if (quien.papel === "admin") {
+    if (await esSuPersona(db(), String(quien.userId), l.pide, l.repartidor)) return no(SUYO_P_ES, SUYO_P_EN);
+    if (await esSuNegocio(db(), String(quien.userId), l.negocio)) return no(SUYO_N_ES, SUYO_N_EN);
+  }
   if (quien.papel === "driver" && a === "cancelled" && l.estado !== "at_pickup") return no("Para dejar el viaje, suéltalo con el motivo.", "To leave the trip, release it with the reason.");
   if (quien.papel === "admin" && limpio(o.nota, 400).length < 3) return no("Escribe el motivo.", "Write the reason.");
   const nota = o.nota ? limpio(o.nota, 200) : null;
@@ -280,7 +292,12 @@ export async function modoTramo(quien: QuienTramo, legId: string, modo: "hand" |
   if (modo !== "hand" && modo !== "door") return no("Elige en mano o en la puerta.", "Choose in hand or at the door.");
   if (!UUIDRE.test(String(quien.userId ?? ""))) return no("Entra a tu cuenta.", "Sign in to your account.");
   if (quien.papel === "admin" && limpio(nota, 400).length < 3) return no("Escribe el motivo.", "Write the reason.");
-  if (!(await tramoDeQuien(quien, legId))) return no("Ese viaje no existe.", "That trip doesn't exist.");
+  const l = await tramoDeQuien(quien, legId);
+  if (!l) return no("Ese viaje no existe.", "That trip doesn't exist.");
+  if (quien.papel === "admin") {
+    if (await esSuPersona(db(), String(quien.userId), l.pide, l.repartidor)) return no(SUYO_P_ES, SUYO_P_EN);
+    if (await esSuNegocio(db(), String(quien.userId), l.negocio)) return no(SUYO_N_ES, SUYO_N_EN);
+  }
   return atrapa(async () => {
     await db().query(`select (tramo_modo($1::bigint, $2, $3::uuid, $4, $5)).id`, [legId, modo, quien.userId, quien.papel, nota ? limpio(nota, 200) : null]);
     return { ok: true as const };
@@ -315,7 +332,11 @@ export async function pruebaTramo(userId: string, legId: string, tipo: "recogida
     return n ? { ok: true } : (await db().query(`select 1 from delivery_leg_proofs p join delivery_drivers d on d.id = p.driver_id where p.leg_id = $1::bigint and p.kind = $2 and d.user_id = $3::uuid`, [legId, tipo, userId])).rowCount
       ? { ok: true } : no("Ese viaje no existe.", "That trip doesn't exist.");
   } catch (e) {
-    if (/^prueba: /.test(String((e as Error)?.message))) return no("Esa foto no va en este paso.", "That photo doesn't go in this step.");
+    // 9w-4 (0271): la foto es de ESTE envío, tomada en este viaje y una sola vez (también si dos llegan a la vez: el índice único).
+    const m = String((e as Error)?.message), c = (e as { code?: string; constraint?: string });
+    if (/^prueba: (la foto es de este envío|la foto se toma en este viaje|esa foto ya prueba)/.test(m) || (c?.code === "23505" && c?.constraint === "delivery_leg_proofs_una_foto"))
+      return no("Esa foto no sirve: tómala ahora, en este viaje.", "That photo won't work: take it now, on this trip.");
+    if (/^prueba: /.test(m)) return no("Esa foto no va en este paso.", "That photo doesn't go in this step.");
     throw e;
   }
 }

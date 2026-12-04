@@ -120,6 +120,7 @@
     "shipments": { "reglas": [ { "col": "requested_by", "accion": "seudonimizar", "porque": "ley", "exporta": "envios_y_mandaos", "fusion": "no" } ] },
     "shipment_parties": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "ley", "fusion": "no" } ] },
     "delivery_leg_events": { "reglas": [ { "col": "actor_id", "accion": "guardar", "porque": "auditoria", "fusion": "no" } ] },
+    "delivery_offer_targets": { "reglas": [ { "col": "user_id", "accion": "guardar", "porque": "auditoria", "fusion": "no" } ] },
     "delivery_leg_proofs": { "reglas": [ { "col": "actor_id", "accion": "guardar", "porque": "ley", "fusion": "no" } ] },
     "shipment_links": { "reglas": [ { "col": "created_by", "accion": "guardar", "porque": "auditoria", "fusion": "no" }, { "col": "revoked_by", "accion": "guardar", "porque": "auditoria", "fusion": "no" } ] },
     "mandao_recurrences": { "reglas": [ { "col": "user_id", "accion": "seudonimizar", "porque": "ley", "exporta": "mandao_cada_semana", "fusion": "no" } ] },

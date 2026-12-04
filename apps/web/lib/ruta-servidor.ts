@@ -33,3 +33,22 @@ export async function rutaServidor(recogida: Punto, entrega: Punto, origen: Punt
     return null;
   }
 }
+
+/* 9w-4 · Cuánto tarda cada repartidor en llegar a la recogida (segundos), con la tabla de OSRM: solo ORDENA a los candidatos del despacho (§4.3), nunca
+   paga ni cobra. Sin OSRM, o si no contesta, null: el despacho ordena por la distancia que mide la base (y lo dice). Un valor por origen (null si OSRM no
+   encontró camino desde ese). */
+export async function llegadas(origenes: Punto[], destino: Punto): Promise<(number | null)[] | null> {
+  const b = base();
+  if (!b || !origenes.length || origenes.length > 25 || !puntoValido(destino) || !origenes.every(puntoValido)) return null;
+  const pts = [...origenes, destino].map((p) => `${p.lng.toFixed(6)},${p.lat.toFixed(6)}`).join(";");
+  const fuentes = origenes.map((_, i) => i).join(";");
+  try {
+    const r = await fetch(b + `/table/v1/driving/${pts}?sources=${fuentes}&destinations=${origenes.length}&annotations=duration`, { signal: AbortSignal.timeout(ESPERA_MS), cache: "no-store" });
+    if (!r.ok) return null;
+    const j = (await r.json()) as { code?: string; durations?: (number | null)[][] };
+    if (j.code !== "Ok" || !Array.isArray(j.durations) || j.durations.length !== origenes.length) return null;
+    return j.durations.map((fila) => { const s = Array.isArray(fila) ? fila[0] : null; return typeof s === "number" && Number.isFinite(s) && s >= 0 ? Math.round(s) : null; });
+  } catch {
+    return null;
+  }
+}

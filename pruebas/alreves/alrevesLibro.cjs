@@ -351,6 +351,8 @@ async function aLaVez() {
 }
 
 // ── B. Los guardianes ──
+// leg_charges_antes vive en la 0271 desde la revisión de 9w-4 (A2: el cobro sin dueño al soltar); los casos de su cuerpo siembran ahí (M71).
+const M71 = 'packages/db/migrations/0271_despacho_tramos.sql';
 const MIG = 'packages/db/migrations/0269_repartidor_dinero.sql', RD = 'apps/web/lib/repartidor-dinero.ts', CO = 'apps/web/lib/conciliacion.ts', BA = 'apps/web/lib/barrido.ts', RP = 'apps/web/lib/reporte-diario.ts';
 const ANCLA = 'const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });';
 const extra = (q) => `${ANCLA}\nexport const sembrado = () => \`${q}\`;`;
@@ -366,9 +368,9 @@ const casos = [
   ['saldoEsElLibro', 'el saldo sin la marca del libro', MIG, "  if coalesce(current_setting('tl.saldo_libro', true), '') <> '1' then\n    raise exception 'driver_balances es un derivado del libro", "  if false then\n    raise exception 'driver_balances es un derivado del libro", true],
   ['saldoEsElLibro', 'el saldo que se suma en el servidor', RD, 'driver_saldo($1::uuid)::text as saldo', '(select sum(l.amount_cents) from driver_ledger l where l.user_id = $1::uuid)::text as saldo', true],
   ['saldoEsElLibro', 'el barrido que ya no compara saldo y libro', RD, 'from driver_libro_cuadra() order by user_id limit 20', 'from driver_balances where false limit 20', true],
-  ['propinaIntegra', 'la propina con comisión en la base', MIG, "      new.city_id := base.city_id; new.operation_id := base.operation_id; new.driver_cents := new.amount_cents;", "      new.city_id := base.city_id; new.operation_id := base.operation_id; new.driver_cents := (new.amount_cents * 9) / 10;", true],
+  ['propinaIntegra', 'la propina con comisión en la base', M71, "      new.city_id := base.city_id; new.operation_id := base.operation_id; new.driver_cents := new.amount_cents;", "      new.city_id := base.city_id; new.operation_id := base.operation_id; new.driver_cents := (new.amount_cents * 9) / 10;", true],
   ['propinaIntegra', 'el check de la propina entera, quitado', MIG, "  constraint leg_charges_propina check (kind <> 'tip' or (driver_cents = amount_cents and platform_cents = 0 and amount_cents <= 20000 and quote_id is null)),\n", '', true],
-  ['propinaIntegra', 'la propina para cualquier repartidor', MIG, "        raise exception 'leg_charges: la propina es del repartidor que llevó el tramo %', new.leg_id;", '        null;', true],
+  ['propinaIntegra', 'la propina para cualquier repartidor', M71, "        raise exception 'leg_charges: la propina es del repartidor que llevó el tramo %', new.leg_id;", '        null;', true],
   ['propinaIntegra', 'una regla de comisión en el dinero de los tramos', RD, ANCLA, extra("select bp from fee_rules where kind = 'tip'"), true],
   ['pagoRepartidorUnaVez', 'dos pagos del lunes por persona y semana', MIG, "create unique index if not exists driver_payouts_una_semana on driver_payouts (user_id, week) where kind = 'weekly';", "create index if not exists driver_payouts_una_semana on driver_payouts (user_id, week) where kind = 'weekly';", true],
   ['pagoRepartidorUnaVez', 'el lunes sin «on conflict do nothing»', RD, "where d > 0\n       on conflict do nothing`", "where d > 0`", true],

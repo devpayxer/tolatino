@@ -23,6 +23,8 @@ const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } })
 type No = ReturnType<typeof no>;
 const ISO = (c: string) => `to_char((${c}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 const ID = /^[0-9]{1,18}$/;
+// Las vueltas del barrido del despacho para soltar lo retenido de un tramo sin repartidor antes de dejarlo con su alerta (como cobros › SUELTA_INTENTOS).
+const SUELTA_VUELTAS = 3;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /* Lo que la base dice (sus raise) en palabras para la persona. Nunca se muestra el error crudo. */
@@ -169,21 +171,42 @@ export async function cobrarTramo(cobro: string, repartidor: string): Promise<{ 
    fallido. Se suelta por la regla de las retenciones sueltas (cobros › soltarSuelta: dice lo que pasó y alerta una vez si Stripe no la suelta o ya la había
    cobrado; sin repartidor la base no deja quedar «cobrado»). Devuelve cuántos cobros se soltaron. */
 export async function sinRepartidor(tramo: string | number): Promise<number> {
+  return (await sinRepartidorDetalle(tramo)).soltados;
+}
+/* 4 dic (revisión de 9w-4, A1) · Lo mismo, diciendo lo que quedó: `quedan` (retenidos que NO se soltaron) y `deja` (alguno ya no se vuelve a intentar:
+   Stripe ya lo había cobrado, o pasó sus SUELTA_INTENTOS vueltas; el equipo tiene su alerta hold_stuck). Cada vuelta queda en su failure_code
+   (soltar:<n>, soltar:cobrada): el barrido del despacho la vuelve a intentar mientras SOLTAR_OTRA_VEZ_SQL, y quien avisa a la persona solo dice «se soltó»
+   con quedan = 0. */
+export const SOLTAR_OTRA_VEZ_SQL = `coalesce(c.failure_code, '') !~ '^soltar:(cobrada|[${SUELTA_VUELTAS}-9])'`;
+/* Los tramos «nadie lo tomó» con algo retenido que todavía toca volver a soltar (el barrido del despacho, revisión de 9w-4 A1; leg_charges_pendientes). */
+export async function tramosPorSoltar(): Promise<string[]> {
+  return (await db().query<{ leg: string }>(
+    `select x.id::text as leg from delivery_legs x
+      where x.status = 'no_driver' and x.id in (select c.leg_id from leg_charges c where c.status in ('held', 'pending') and c.pi is not null and ${SOLTAR_OTRA_VEZ_SQL})
+      order by x.id limit 200`)).rows.map((x) => x.leg);
+}
+export async function sinRepartidorDetalle(tramo: string | number): Promise<{ soltados: number; quedan: number; deja: boolean }> {
   const t = String(tramo);
-  if (!ID.test(t)) return 0;
+  if (!ID.test(t)) return { soltados: 0, quedan: 0, deja: false };
   // 4 dic (revisión de 9w-2) · La que quedó sin respuesta (failure_code puesto) pudo retenerse en Stripe: no se marca fallida a ciegas (sigue pendiente y la
   // consulta por tl_intencion de 9w-12 la cierra; LAUNCH).
   await db().query(`update leg_charges set status = 'failed', failure_code = 'sin_repartidor' where leg_id = $1::bigint and status = 'pending' and pi is null and failure_code is null`, [t]);
-  const L = (await db().query<{ id: string; pi: string; monto: number; quien: string; ciudad: string }>(
-    `select c.id::text, c.pi, c.amount_cents as monto, c.payer_user::text as quien, c.city_id as ciudad from leg_charges c where c.leg_id = $1::bigint and c.status in ('held', 'pending') and c.pi is not null order by c.id`, [t])).rows;
+  const L = (await db().query<{ id: string; pi: string; monto: number; quien: string; ciudad: string; fc: string | null }>(
+    `select c.id::text, c.pi, c.amount_cents as monto, c.payer_user::text as quien, c.city_id as ciudad, c.failure_code as fc from leg_charges c
+      where c.leg_id = $1::bigint and c.status in ('held', 'pending') and c.pi is not null and ${SOLTAR_OTRA_VEZ_SQL} order by c.id`, [t])).rows;
   const { soltarSuelta } = await import("./cobros");
-  let n = 0;
+  let n = 0, deja = false;
   for (const c of L) {
-    const r = await soltarSuelta(c.pi, { que: { es: `El tramo ${t} sin repartidor (cobro ${c.id})`, en: `Leg ${t} with no driver (charge ${c.id})` }, monto: c.monto, persona: c.quien, ciudad: c.ciudad, luego: "nadie" });
-    if (r.e === "liberada") { const u = await db().query(`update leg_charges set status = 'released' where id = $1::bigint and status in ('held', 'pending')`, [c.id]); n += u.rowCount ?? 0; }
-    // «cobrada» o «retenida»: no se marca suelto (el libro no afirma lo que no pasó); la alerta hold_stuck ya la tiene el equipo.
+    const vuelta = Number(/^soltar:(\d+)$/.exec(c.fc ?? "")?.[1] ?? 0) + 1, ultimo = vuelta >= SUELTA_VUELTAS;
+    const r = await soltarSuelta(c.pi, { que: { es: `El tramo ${t} sin repartidor (cobro ${c.id})`, en: `Leg ${t} with no driver (charge ${c.id})` }, monto: c.monto, persona: c.quien, ciudad: c.ciudad,
+      luego: ultimo ? "deja" : "sigue", ultimo });
+    if (r.e === "liberada") { const u = await db().query(`update leg_charges set status = 'released' where id = $1::bigint and status in ('held', 'pending')`, [c.id]); n += u.rowCount ?? 0; continue; }
+    // «cobrada» o «retenida»: no se marca suelto (el libro no afirma lo que no pasó); la vuelta queda anotada para el barrido.
+    await db().query(`update leg_charges set failure_code = $2 where id = $1::bigint and status in ('held', 'pending')`, [c.id, r.e === "cobrada" ? "soltar:cobrada" : `soltar:${vuelta}`]);
+    if (r.e === "cobrada" || ultimo) deja = true;
   }
-  return n;
+  const quedan = (await db().query<{ n: number }>(`select count(*)::int as n from leg_charges c where c.leg_id = $1::bigint and c.status in ('held', 'pending') and c.pi is not null`, [t])).rows[0]?.n ?? 0;
+  return { soltados: n, quedan, deja: deja || (quedan > 0 && L.length === 0) };
 }
 
 /* Entregado: cobra la propina retenida (al mismo repartidor) y asienta en su libro lo de cada cobro capturado del tramo. Una vez por cobro (la llave
