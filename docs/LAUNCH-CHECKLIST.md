@@ -5597,11 +5597,12 @@ hecha o apagada por su interruptor con la decisión del fundador._
       separadas, retener y cobrar por tramo, propina 100 % suya (sin comisión ni cargo), pago del lunes, «Cobrar ahora», pago fallido, pausa con
       motivo y conciliación. Necesita Paquete AZ #3 (Stripe: Instant Payouts y formularios de impuestos) para lo real; el simulador alcanza para
       construir. Preguntas A-59 y C-13 a C-16.
-- [ ] **→ 9w-3** · **Envíos (§0 #2):** cualquier negocio (también el que no hace delivery) manda algo a un cliente, lo recoge o hace ida y vuelta;
+- [ ] **→ 9w-4** · **Envíos (§0 #2):** cualquier negocio (también el que no hace delivery) manda algo a un cliente, lo recoge o hace ida y vuelta;
       tramos, códigos y pruebas por tramo, link de la otra persona (solo hash, vence, una acción, atado al primer dispositivo), prohibidos y valor
-      declarado en el servidor. Base en 9w-3; la completan 9w-4 (despacho) y 9w-10 (panel del negocio, **espera diseño**). Pregunta A-57.
+      declarado en el servidor. Base hecha en 9w-3 (migración 0270, `apps/web/lib/reparto-envios.ts`, e2e `env9w3`, al revés
+      `alrevesTramos`); la completan 9w-4 (despacho) y 9w-10 (panel del negocio, **espera diseño**). Pregunta A-57.
 - [ ] **→ 9w-11** · **Mandao (§0 #3):** de persona a persona (mandar, traer, entre dos personas), con vuelta y fijo cada semana; paga quien lo pide.
-      Base en 9w-3 y despacho en 9w-4; 9w-11 hace la app de quien pide, el link y el seguimiento (diseño R-002), con El Compa que solo prellena.
+      Base hecha en 9w-3 y despacho en 9w-4; 9w-11 hace la app de quien pide, el link y el seguimiento (diseño R-002), con El Compa que solo prellena.
       Pregunta A-57.
 - [ ] **→ 9w-6** · **Llamar con número oculto (§0 #4):** Telnyx Voice, solo con el tramo activo, nadie ve el número del otro, sin grabar; sin Telnyx
       o con el interruptor apagado el botón no aparece y nunca se cae al número real. Necesita Paquete AZ #1; antes, el simulador. Es la línea
@@ -5618,3 +5619,18 @@ hecha o apagada por su interruptor con la decisión del fundador._
 - [ ] **→ 9w-10** · **Diseños que faltan del bloque 9w (plan §6.4, Paquete AZ #7):** el panel del negocio (crear y seguir Envíos, invitación con
       términos, «si no hay repartidor») y el alta del independiente no tienen diseño entregado: no se inventan (regla 7); el servidor y la base se
       construyen completos sin ellas.
+- [ ] **→ 9w-2** · **Dinero de cada tramo (9w-3 lo dejó listo):** los tramos tienen id estable (`delivery_legs.id`) y su cotización atada
+      (`delivery_legs.quote_id`, la única escritura en `delivery_quotes`); 9w-2 cuelga de ahí retener, cobrar y pagar por tramo, el cobro del
+      trabajo del negocio en el link («Arreglo $18») y quién paga (negocio o cliente). Hoy el envío no mueve dinero.
+- [ ] **→ 9w-4** · **Abrir la búsqueda de la vuelta de un Envío de ida y vuelta:** en 9w-3 la vuelta de un Mandao se abre sola al entregarse la
+      ida (si ya tiene su cotización atada); la de un Envío queda en `scheduled` tras «Ya está listo» hasta que el despacho de 9w-4 la cotice y
+      la abra.
+- [ ] **→ 9w-11** · **Mandar el link a la otra persona:** 9w-3 crea el link (solo su hash, vence, una acción, atado al primer dispositivo); falta
+      mandarlo por SMS o WhatsApp, el límite por IP de abrir y actuar sobre links, y el barrido semanal que crea los Mandaos fijos de
+      `mandao_recurrences` (saltando cuentas borradas o suspendidas).
+- [ ] **→ 9w-12** · **Retención de lo de Envíos y Mandao:** el punto de cada evento del tramo (`delivery_leg_events.geom`) se vacía a los 14 días
+      como promete el inventario; las cotizaciones atadas siguen la retención del viaje; al borrar la cuenta se vacía la dirección de quien pidió
+      en `shipment_parties` y se terminan sus `mandao_recurrences` (hoy el mapa de datos los seudonimiza). Al fusionar cuentas,
+      `shipments.requested_by` no se mueve (fusión «no»): decidir si se mueve.
+- [ ] **→ 9w-10** · **Pantallas de Envíos y Mandao:** el servidor (`lib/reparto-envios.ts`) y la base están; faltan el panel del negocio, la vista
+      del link y la del repartidor (espera diseño, regla 7). Cuando haya pantalla, prueba de navegador con capturas a 390 y 1360.

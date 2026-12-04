@@ -7027,6 +7027,23 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 - **9w-1 · Privacidad de las cotizaciones (lo elegido):** la cotización no guarda dónde estaba el repartidor (se comprueba al cotizar y queda
   solo quién y cuántas millas manejó). Las que nunca se volvieron un viaje pierden la recogida y la entrega a los 14 días (el mismo plazo que la
   ruta del repartidor; el barrido lo hace solo, una vez, y los montos quedan). Las que sí son viaje siguen la retención del viaje (9w-12).
+- **9w-3 · Base de Envíos y Mandao (sin pantallas).** Migración 0270: el envío de un negocio (llevar, recoger, ida y vuelta) y el Mandao de
+  persona a persona (mandar, traer, entre dos, con vuelta y fijo cada semana) se parten en tramos con su máquina de estados en la base (no se
+  salta un paso, no se vuelve atrás, las horas las pone la base); código de 4 números y prueba (foto privada o en mano) por tramo; el link de la
+  otra persona (solo su hash, vence, una acción, atado al primer teléfono); lista de lo prohibido aceptada en cada envío y valor declarado hasta
+  $100, en el servidor. Todo con su interruptor apagado. Nada que mirar en pantalla todavía (el panel espera diseño, 9w-10). Hecho por Opus.
+- **Decisión tuya (9w-3, pendiente):** lo elegido por ser lo más seguro; cualquiera se cambia sin romper nada.
+  (1) Un Mandao no es de ningún negocio: el envío guarda el negocio solo cuando es un Envío.
+  (2) Ida y vuelta: el tramo 1 recoge donde el cliente; el tramo 2 devuelve después de «Ya está listo» (que solo se marca con lo recogido).
+  (3) El teléfono de la otra persona se guarda solo cifrado; lo más que se muestra es «••23».
+  (4) La dirección que puso la otra persona se le muestra al resto solo con la calle, sin el número; el repartidor ve calle y distancia antes de
+  aceptar y la dirección completa solo mientras lleva el tramo.
+  (5) El punto de cada paso del tramo lo toma la base de la ubicación del repartidor en línea (no lo manda el teléfono).
+  (6) La lista de lo prohibido es una sola para todo To'Latino, con versiones; valor declarado máximo $100.
+  (7) Un repartidor independiente solo toma tramos de su ciudad.
+  (8) La vuelta de un Mandao se abre sola al entregarse la ida; la de un Envío espera al despacho de 9w-4.
+  (9) Al borrar la cuenta, por ahora la dirección y el «cada semana» de quien pidió se seudonimizan; vaciarlos va a 9w-12 (LAUNCH). Al fusionar
+  cuentas, quien pidió el envío no se mueve.
 
 ## El sandbox por https://pruebas.tolatino.com (3 dic, Paquete 8-0) — hecho: cifrado de punta a punta
 
