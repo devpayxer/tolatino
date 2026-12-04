@@ -28,7 +28,7 @@ async function base() {
   let X = null;
   try {
     X = await require('../lib/envios-prueba.cjs').preparar();
-    const { E, v1, suelta, falla, atrasar, NEG, OTRO_NEG, pide, otroUsuario, fijo, uFijo, indep, uIndep, otroRep, uOtroRep, lista, foto, nuevo, tramos, estado, abrir, recorrer, P, lugar } = X;
+    const { E, asignar, v1, suelta, falla, atrasar, NEG, OTRO_NEG, pide, otroUsuario, fijo, uFijo, indep, uIndep, otroRep, uOtroRep, lista, foto, nuevo, tramos, estado, abrir, recorrer, P, lugar } = X;
     const negocio = { userId: pide, negocio: NEG }, persona = { userId: pide };
     const sistema = { userId: null, papel: 'system' }, rep = (u) => ({ userId: u, papel: 'driver' });
 
@@ -43,7 +43,7 @@ async function base() {
     const sc = await falla(`select tramo_mover($1::bigint, 'searching', null, 'system')`, [d1.id]);
     ok(/sin cotización/.test(sc ?? ''), `buscar repartidor sin precio: «${corto(sc)}»`);
     await abrir(d.id, d1.id);
-    await E.moverTramo(sistema, d1.id, 'accepted', { repartidor: fijo });
+    await asignar(d1.id, fijo);
     await E.moverTramo(rep(uFijo), d1.id, 'at_pickup');
     const sinFoto = await falla(`select tramo_mover($1::bigint, 'picked_up', $2::uuid, 'driver')`, [d1.id, uFijo]);
     ok(/«Recogí» exige la foto/.test(sinFoto ?? ''), `«Recogí» sin la foto: «${corto(sinFoto)}»`);
@@ -74,18 +74,22 @@ async function base() {
     ok(/solo de inserción/.test((await falla(`delete from delivery_leg_events where leg_id = $1::bigint`, [d1.id])) ?? ''), 'ni se borra');
     ok(/solo de inserción/.test((await falla(`delete from delivery_leg_proofs where leg_id = $1::bigint`, [d1.id])) ?? ''), 'una prueba no se borra');
     const ev = (await v1(`select count(*)::int as n from delivery_leg_events where leg_id = $1::bigint`, [d1.id])).n;
-    ok(ev === 8, `cada paso dejó su evento (${ev}: nacer, buscar, aceptar, llegué, recogí, llegué, volver, devuelto)`);
+    ok(ev === 9, `cada paso dejó su evento (${ev}: nacer, buscar, ofrecer, aceptar, llegué, recogí, llegué, volver, devuelto)`);
     // Un fijo con un Mandao; dos tramos a la vez.
     const m = await nuevo(persona, { ciudad: 'hzl', tipo: 'fetch', miLugar: lugar(P.sur, '300 S Church St') });
     const [m1] = await tramos(m.id);
     await abrir(m.id, m1.id);
     const fm = await E.moverTramo(sistema, m1.id, 'accepted', { repartidor: fijo });
     ok(!fm.ok && /un fijo solo lleva los de su negocio/.test((await falla(`select tramo_mover($1::bigint, 'accepted', null, 'system', null, null, null, $2::bigint)`, [m1.id, fijo])) ?? ''), 'un fijo no lleva un Mandao (solo los de su negocio)');
-    await E.moverTramo(sistema, m1.id, 'accepted', { repartidor: indep });
+    ok(!(await asignar(m1.id, fijo)).ok, 'ni por el despacho (un fijo no es candidato de un Mandao)');
+    await asignar(m1.id, indep);
     const m2 = await nuevo(persona, { ciudad: 'hzl', tipo: 'fetch', miLugar: lugar(P.sur, '300 S Church St') });
     const [m2a] = await tramos(m2.id);
     await abrir(m2.id, m2a.id);
-    const dos = await falla(`select tramo_mover($1::bigint, 'accepted', null, 'system', null, null, null, $2::bigint)`, [m2a.id, indep]);
+    // 9w-4: el despacho ni se lo ofrece (está ocupado), y aun saltándose la marca de la oferta, la base tiene un tramo en curso por repartidor.
+    ok(!(await asignar(m2a.id, indep)).ok, 'un repartidor ocupado no recibe otra oferta');
+    ok(/se acepta solo desde su oferta/.test((await falla(`select tramo_mover($1::bigint, 'accepted', null, 'system', null, null, null, $2::bigint)`, [m2a.id, indep])) ?? ''), 'aceptar sin oferta no existe');
+    const dos = await falla(`select set_config('tl.despacho_aceptar', '1', true), tramo_mover($1::bigint, 'accepted', null, 'system', null, null, null, $2::bigint)`, [m2a.id, indep]);
     ok(/uno_en_curso|duplicate/.test(dos ?? ''), `un repartidor, un tramo a la vez: «${corto(dos)}»`);
     ok(!(await E.moverTramo(rep(uOtroRep), m1.id, 'at_pickup')).ok, 'otro repartidor no mueve un tramo que no es suyo');
     ok(!(await E.moverTramo({ userId: otroUsuario, papel: 'requester' }, m1.id, 'cancelled', { nota: 'x' })).ok, 'otra persona no cancela un Mandao ajeno');
@@ -153,7 +157,7 @@ async function base() {
     const [k1] = await tramos(k.id);
     const Lk = await E.nuevoLink(negocio, k.numero, 'counterpart');
     await abrir(k.id, k1.id);
-    await E.moverTramo(sistema, k1.id, 'accepted', { repartidor: fijo });
+    await asignar(k1.id, fijo);
     const codigo = (await v1(`select code from delivery_leg_codes where leg_id = $1::bigint`, [k1.id])).code;
     const vr = await E.tramoDelRepartidor(uFijo, k1.id), vn = await E.envioDelNegocio(NEG, k.numero), vk = await E.verLink(Lk.token, 'dispositivo-de-rosa-0005');
     ok(vr && !('codigo' in vr) && !JSON.stringify(vr).includes(`"${codigo}"`), 'el repartidor nunca recibe el código');
@@ -181,7 +185,10 @@ async function base() {
     const [f1] = await tramos(f.id);
     await abrir(f.id, f1.id);
     // El fijo sigue con el tramo bloqueado de A4 (uno a la vez): este lo lleva el independiente de la ciudad.
-    ok((await E.moverTramo(sistema, f1.id, 'accepted', { repartidor: indep })).ok, 'control: un independiente de la ciudad acepta un Envío (cuál, lo decide el despacho, 9w-4)');
+    // 9w-4: un Envío de un negocio con equipo va a independientes solo si el negocio lo eligió (delivery_settings.fallback) y con el dinero retenido.
+    ok(!(await asignar(f1.id, indep)).ok, 'un Envío de un negocio con equipo no va a un independiente si el negocio no lo eligió');
+    await suelta(`update delivery_settings set fallback = 'independent' where business_id = $1`, [NEG]);
+    ok((await asignar(f1.id, indep)).ok, 'control: con «a independientes» elegido, un independiente de la ciudad acepta un Envío');
     await E.moverTramo(rep(uIndep), f1.id, 'at_pickup');
     for (const [forma, o] of [['pública', { privada: false }], ['fuera de privado/e/', { url: 'n/foto-publica.jpg' }], ['de otra cosa (no de una entrega)', { kind: 'post' }]]) {
       const id = await foto(uIndep, o);
@@ -245,7 +252,7 @@ async function base() {
     const antes = await E.tramoDelRepartidor(uIndep, s1.id);
     ok(antes && antes.recogida.completa === null && antes.entrega.completa === null && antes.recogida.calle === 'S Church St' && antes.entrega.calle === 'N Laurel St',
       `antes de aceptar, el repartidor ve la calle sin el número (${antes?.recogida.calle}, ${antes?.entrega.calle}) y las millas, no la dirección`);
-    await E.moverTramo(sistema, s1.id, 'accepted', { repartidor: otroRep });
+    await asignar(s1.id, otroRep);
     ok((await E.tramoDelRepartidor(uIndep, s1.id)) === null, 'aceptado por otro: los demás ya no lo ven');
     const suyo = await E.tramoDelRepartidor(uOtroRep, s1.id);
     ok(suyo && suyo.entrega.completa?.calle === '77 N Laurel St' && suyo.entrega.completa?.apto === '2B', 'quien lo aceptó ve la dirección completa (el tramo en curso)');
@@ -301,8 +308,9 @@ async function base() {
     const uNuevo = await X.usuario('Tito');
     await perfil(uNuevo, 'Tito Prueba');
     const nuevoRep = (await v1(`insert into delivery_drivers (kind, user_id, display_name, status) values ('independent', $1, 'Tito Prueba', 'active') returning id::text`, [uNuevo])).id;
+    await X.conPapeles(uNuevo);
     ok((await E.moverTramo(rep(uOtroRep), s1.id, 'searching', { nota: 'Se me pinchó una goma' })).ok, 'control: el repartidor suelta el tramo con su motivo');
-    ok((await E.moverTramo(sistema, s1.id, 'accepted', { repartidor: nuevoRep })).ok, 'otro lo toma');
+    ok((await asignar(s1.id, nuevoRep)).ok, 'otro lo toma');
     const ajeno = await falla(`select tramo_mover($1::bigint, 'at_pickup', $2::uuid, 'driver')`, [s1.id, uOtroRep]);
     ok(/ese viaje no es tuyo/.test(ajeno ?? ''), `el que lo soltó lo mueve en la base: «${corto(ajeno)}»`);
     ok(/ese viaje no es tuyo/.test((await falla(`select tramo_mover($1::bigint, 'accepted', $2::uuid, 'driver', null, null, null, $3::bigint)`, [mc1.id, uOtroRep, nuevoRep])) ?? ''),
@@ -399,7 +407,7 @@ const casos = [
   ['tramoConEstadoValido', 'el modo se cambia a mano, sin la marca', MIG, "  if new.delivery_mode is distinct from old.delivery_mode and current_setting('tl.tramo_modo', true) is distinct from '1' then", "  if false then", true],
   ['tramoConEstadoValido', 'el servidor deja que el repartidor elija el modo', LE, 'const ELIGE_MODO: Papel[] = ["requester", "business", "admin"];', 'const ELIGE_MODO: Papel[] = ["requester", "business", "admin", "driver"];', true],
   ['tramoConEstadoValido', 'el servidor ignora el modo en vez de rechazarlo', LE, '  if (o.modo != null && !ELIGE_MODO.includes(quien.papel)) return no(', '  if (false && o.modo != null && !ELIGE_MODO.includes(quien.papel)) return no(', true],
-  ['tramoConEstadoValido', 'la prueba pone el modo como sistema (lo que tapó el hallazgo)', 'pruebas/lib/envios-prueba.cjs', "'accepted', { repartidor: rep }));", "'accepted', { repartidor: rep, modo }));", true],
+  ['tramoConEstadoValido', 'la prueba pone el modo como sistema (lo que tapó el hallazgo)', 'pruebas/lib/envios-prueba.cjs', "papel: 'system' }, leg, 'searching');", "papel: 'system' }, leg, 'searching', { modo: 'door' });", true],
   ['tramoConEstadoValido', 'control: el negocio elige el modo en una prueba', 'pruebas/lib/envios-prueba.cjs', "    // La forma de entrega la elige quien pide", "    const _c = (l) => E.moverTramo({ userId: null, papel: 'business', negocio: NEG }, l, 'cancelled', { modo: 'door' });\n    // La forma de entrega la elige quien pide", false],
   // tramoSoloAQuienPuede: la calle sin número y quién lee un tramo antes de aceptar.
   ['tramoSoloAQuienPuede', 'la calle solo pierde un número que va al principio', MIG, "tok ~ '[0-9#]'", "tok ~ '^[0-9]+$'", true],

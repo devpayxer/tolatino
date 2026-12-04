@@ -4,6 +4,11 @@
 // reparto.envios y reparto.mandao encendidos SOLO dentro de la transacción, un negocio de Hazleton (sabor-dominicano), quien pide, un fijo del negocio y
 // un independiente (los dos en línea con su punto), y lo que hace falta para recorrer un tramo: abrirlo (cotizar y buscar), aceptarlo, la foto privada,
 // el código que dice quien recibe y «Entregado».
+// 9w-4 · Un tramo se acepta SOLO desde su oferta (0271, delivery_legs_dueno): «asignar» es el camino real (una oferta dirigida del equipo, con motivo, por
+// lib/repartidor-ofertas.ts › reasignarTramo, y quien la recibe la acepta con aceptarTramo). Los independientes de prueba quedan «con papeles»: los
+// requisitos de 9w-5 (driver_indep_requisitos, que hoy dice que no a todos) se sustituyen DENTRO de la transacción por «todos menos los que la prueba
+// ponga en tl.prueba_sin_papeles» (así se simula un seguro vencido), su cuenta de cobro activa y «recibir independiente» encendido. D = el despacho real
+// (repartidor-ofertas.ts) con los avisos y el dinero de 9w-2 anotados en AVISOS y SUELTOS (no salen).
 const path = require('path');
 const { randomUUID } = require('crypto');
 const ENT = require('./entorno.cjs');
@@ -40,7 +45,9 @@ async function preparar() {
   const CIF = cargar('apps/web/lib/cifrado.ts');
   const E = cargar('apps/web/lib/reparto-envios.ts', { './db': B, './cifrado': CIF, './cuenta': { normalizarTelefono: normalizar }, './reparto-tarifas': T, './admin': {}, './ruta-servidor': {} });
 
-  await suelta(`update feature_flags set enabled = true, scope = 'all' where key in ('reparto.envios', 'reparto.mandao')`);
+  await suelta(`update feature_flags set enabled = true, scope = 'all' where key in ('reparto.envios', 'reparto.mandao', 'reparto.independientes')`);
+  await suelta(`create or replace function driver_indep_requisitos(u uuid) returns boolean language sql stable as $f$
+    select u is not null and position(u::text in coalesce(current_setting('tl.prueba_sin_papeles', true), '')) = 0 $f$`);
   if (!(await v1(`select id from delivery_rates where city_id = 'hzl' limit 1`))) throw new Error('Hazleton no tiene tarifa: falta la semilla de pruebas (infra/pruebas/semilla/0066_tarifas.sql)');
   const NEG = (await v1(`select id from businesses where id = 'sabor-dominicano' and geo is not null`))?.id ?? (await v1(`select id from businesses where city_id = 'hzl' and geo is not null order by id limit 1`)).id;
   const OTRO_NEG = (await v1(`select id from businesses where city_id = 'hzl' and geo is not null and id <> $1 order by id limit 1`, [NEG])).id;
@@ -50,10 +57,44 @@ async function preparar() {
     values ($1, 'hzl', $2, 'Toyota', 'Corolla', 'Gris', true, st_setsrid(st_makepoint($3, $4), 4326)::geography)`, [u, n, p.lng, p.lat]);
   const uFijo = await usuario('Fito'), uIndep = await usuario('Inés'), uOtroRep = await usuario('Omar');
   await conPerfil(uFijo, 'Fito Prueba', P.centro); await conPerfil(uIndep, 'Inés Prueba', P.sur); await conPerfil(uOtroRep, 'Omar Prueba', P.norte);
-  const fijo = (await v1(`insert into delivery_drivers (business_id, user_id, display_name, phone, status, accepted_at) values ($1, $2, 'Fito Prueba', null, 'active', now()) returning id::text`, [NEG, uFijo])).id;
+  const fijo = (await v1(`insert into delivery_drivers (business_id, user_id, display_name, phone, status, accepted_at, online) values ($1, $2, 'Fito Prueba', null, 'active', now(), true) returning id::text`, [NEG, uFijo])).id;
   const indep = (await v1(`insert into delivery_drivers (kind, user_id, display_name, status) values ('independent', $1, 'Inés Prueba', 'active') returning id::text`, [uIndep])).id;
   const otroRep = (await v1(`insert into delivery_drivers (kind, user_id, display_name, status) values ('independent', $1, 'Omar Prueba', 'active') returning id::text`, [uOtroRep])).id;
   const lista = (await v1(`select id::text from shipment_prohibited_lists order by id desc limit 1`)).id;
+  // Los independientes, con papeles (arriba), su cuenta de cobro y «recibir» encendido; su punto, fresco.
+  const conPapeles = async (u) => {
+    await suelta(`insert into driver_stripe_accounts (user_id, stripe_account_id, status, payouts_enabled, simulated) values ($1, $2, 'enabled', true, true)`, [u, `acct_sim_prueba_${u.slice(0, 8)}`]);
+    await suelta(`update driver_profiles set indep_status = 'active', indep_receiving = true where user_id = $1`, [u]);
+  };
+  await conPapeles(uIndep); await conPapeles(uOtroRep);
+  const punto = (u, p) => suelta(`select repartidor_punto($1::uuid, $2, $3)`, [u, p.lat, p.lng]);
+  await punto(uIndep, P.sur); await punto(uOtroRep, P.norte); await punto(uFijo, P.centro);
+  const admin = await usuario('Ada');
+  // El despacho real, con lo que sale (avisos) y el dinero (9w-2) anotados.
+  const AVISOS = [], SUELTOS = [];
+  const D = cargar('apps/web/lib/repartidor-ofertas.ts', { './db': B, './admin': { auditar: async () => {} }, './reparto-comun': {},
+    './ruta': { puntosDeRepartidores: async (ids) => new Map((await suelta(`select user_id::text as u, st_y(last_geom::geometry) as lat, st_x(last_geom::geometry) as lng from driver_profiles where user_id = any($1::uuid[]) and online and last_geom is not null`, [ids])).rows.map((x) => [x.u, { lat: x.lat, lng: x.lng }])) },
+    './config': { valor: async (k) => Number((await v1(`select cfg_int($1) as v`, [k])).v) },
+    './ruta-servidor': { puntoValido: (p) => !!p && Number.isFinite(p.lat) && Number.isFinite(p.lng), llegadas: async (o) => o.map((_, i) => 300 + 60 * i) },
+    './avisos': { avisar: async (u, tpl, v) => { AVISOS.push({ u, tpl, v }); return true; }, avisarNegocio: async (n, tpl, v) => { AVISOS.push({ n, tpl, v }); return true; } },
+    './repartidor-dinero': { sinRepartidor: async (t) => { SUELTOS.push(String(t)); return 0; } } });
+  const STAFF = { userId: admin, staff: { puede: () => true, cities: [] } };
+  // El dinero del tramo RETENIDO (9w-2), sin Stripe: lo que exige el despacho para ofrecer a un independiente.
+  const retener = async (leg) => {
+    if ((await v1(`select count(*)::int as n from leg_charges where leg_id = $1::bigint and kind = 'leg' and status = 'held'`, [leg])).n) return;
+    await atrasar(`insert into leg_charges (leg_id, kind, city_id, operation_id, payer_user, quote_id, amount_cents, driver_cents, platform_cents, transfer_group, status, idem_key, pi, held_at, simulated)
+      select l.id, 'leg', l.city_id, l.operation_id, s.requested_by, l.quote_id, 1000, 800, 200, 'leg-' || l.id, 'held', 'prueba-leg-' || l.id, 'pi_sim_prueba_' || l.id, now(), true
+        from delivery_legs l join shipments s on s.operation_id = l.operation_id where l.id = $1::bigint`, [leg]);
+  };
+  // Asignar = el camino real: una oferta dirigida del equipo (con motivo) y quien la recibe la acepta. Devuelve lo que devolvería moverTramo.
+  const asignar = async (leg, rep) => {
+    const d = await v1(`select user_id::text as u, kind from delivery_drivers where id = $1::bigint`, [rep]);
+    if (d.kind === 'independent') await retener(leg);
+    const o = await D.reasignarTramo(STAFF, leg, 'Prueba: asignar', rep);
+    if (!o.ok) return o;
+    const a = await D.aceptarTramo(d.u, o.oferta);
+    return a.ok ? { ok: true, estado: 'accepted' } : a;
+  };
 
   // Una foto privada (privado/e/, owner_kind delivery), como la sube app/api/repartidor/foto. `o` cambia lo que haga falta para el caso al revés.
   const foto = async (quien, o = {}) => (await v1(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status, private) values ($1, $2, 'prueba', $3, $4, 'visible', $5) returning id::text`,
@@ -64,7 +105,7 @@ async function preparar() {
     acepto: true, lista, otra: { nombre: 'Rosa Gómez', telefono: telOtra(nTel++), lugar: lugar(P.norte) }, clave: randomUUID(), ...a });
   const tramos = async (op) => (await suelta(`select id::text, seq, status, quote_id::text as q from delivery_legs where operation_id = $1::bigint order by seq`, [op])).rows;
   const estado = async (leg) => (await v1(`select status from delivery_legs where id = $1::bigint`, [leg])).status;
-  // Abrir: la cotización (si falta) y «buscando» (lo hará el despacho, 9w-4, con el dinero retenido, 9w-2).
+  // Abrir: la cotización (si falta) y «buscando» (en la app, buscarRepartidor de 9w-4 con el dinero retenido, 9w-2).
   const abrir = async (op, leg) => { const c = await E.cotizarTramos(op); if (!c.ok) throw new Error(`cotizar: ${c.msg.es}`); return E.moverTramo({ userId: null, papel: 'system' }, leg, 'searching'); };
   // Recorrer un tramo con un repartidor: aceptar → llegué → foto → recogí → llegué → código (o foto en la puerta) → entregado.
   const recorrer = async (leg, rep, uRep, modo = 'hand') => {
@@ -76,7 +117,7 @@ async function preparar() {
       const m = await E.modoTramo(w.neg ? { userId: w.pide, papel: 'business', negocio: w.neg } : { userId: w.pide, papel: 'requester' }, leg, modo);
       if (!m.ok) throw new Error(`forma de entrega: ${m.msg.es}`);
     }
-    await paso(await E.moverTramo({ userId: null, papel: 'system' }, leg, 'accepted', { repartidor: rep }));
+    await paso(await asignar(leg, rep));
     await paso(await E.moverTramo({ userId: uRep, papel: 'driver' }, leg, 'at_pickup'));
     const f1 = await E.pruebaTramo(uRep, leg, 'recogida', await foto(uRep)); if (!f1.ok) throw new Error(`foto al recoger: ${f1.msg.es}`);
     await paso(await E.moverTramo({ userId: uRep, papel: 'driver' }, leg, 'picked_up', { bolsa: { revisados: 3, total: 3 } }));
@@ -94,7 +135,7 @@ async function preparar() {
   // los triggers apagados (session_replication_role = replica, solo en este savepoint). Solo en pruebas.
   const atrasar = (q, p = []) => enFila(() => conSp(async () => { await C.query('set local session_replication_role = replica'); try { return await C.query(q, p); } finally { await C.query('set local session_replication_role = origin'); } }));
   const cerrar = async () => { await C.query('rollback').catch(() => {}); await C.end().catch(() => {}); };
-  return { C, B, E, T, CIF, suelta, falla, v1, atrasar, cerrar, NEG, OTRO_NEG, pide, otroUsuario, fijo, uFijo, indep, uIndep, otroRep, uOtroRep, lista, foto, nuevo, tramos, estado, abrir, recorrer, P, lugar, telOtra, randomUUID, usuario };
+  return { C, B, E, T, CIF, D, AVISOS, SUELTOS, asignar, retener, punto, admin, STAFF, conPapeles, suelta, falla, v1, atrasar, cerrar, NEG, OTRO_NEG, pide, otroUsuario, fijo, uFijo, indep, uIndep, otroRep, uOtroRep, lista, foto, nuevo, tramos, estado, abrir, recorrer, P, lugar, telOtra, randomUUID, usuario };
 }
 
 module.exports = { preparar, P, lugar, telOtra };
