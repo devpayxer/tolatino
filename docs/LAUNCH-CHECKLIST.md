@@ -5945,3 +5945,7 @@ guardián `pruebasSinFotosDeInternet` y su al revés). Lo que queda:
       `scripts/compa/bateria/servidor.mjs` (si ya viene en el entorno no carga `entorno.cjs`) y `scripts/carga/` (solo CI, `carga-db`). Que pasen por
       `urlDeLaBase` y que el guardián `pruebaConfirmaSoloEnSuBase` mire también `scripts/`. Además: las fotos que dlv9w7 sube a Garage quedan en su
       cubo (la base sí queda como estaba).
+- [ ] **→ 9w-12** · **beta8f INESTABLE en la corrida 47431801342 (parte 5/12, 4 dic):** cayó una vez en la sección 14 («Ya está en la lista» → activo) y
+      pasó al repetirla. La causa no se vio: la línea que debía decirla (qué quedó en la base, qué dijo la pantalla) reventó antes por su propia consulta
+      (`audit_entries.created_at` no existe; la columna es `at`). Arreglada la consulta (arreglo-t7); falta la causa cuando vuelva a caer, con esa línea.
+      No toca al Repartidor ni a 9w-6/9w-7.
