@@ -9,7 +9,7 @@
 -- operación con tramos, operations.driver_id es DERIVADO del tramo (trigger; nadie lo escribe a mano), así que lo que ya lee 0035/0144/0177 (el 360°,
 -- incidencias, sanciones) lo ve igual.
 --
--- (0) Interruptor reparto.independientes por ciudad, APAGADO de fábrica: sin él nadie ofrece un tramo a un independiente. Configuración › Repartidor:
+-- (0) Interruptor reparto.independientes por ciudad (lo crea 0272, 9w-5; apagado de fábrica): sin él nadie ofrece un tramo a un independiente. Configuración › Repartidor:
 --     minutos antes de una ventana programada (20, R-002), segundos que vale el último punto (120), ofertas vencidas seguidas que desconectan (3) y
 --     cuántos a la vez cuando la ronda se agota (3).
 -- (1) delivery_settings.fallback: si el equipo del negocio no puede, «independent» (a los independientes) o «wait» (espera a que uno se libere). Ningún
@@ -31,6 +31,10 @@
 --     despacho_punto_seg no es candidato.
 -- (7) Programados: despacho_programados abre el tramo 1 de lo programado 20 minutos antes de su ventana. La vuelta (tramo 2) la abre 0270; el despacho
 --     se la ofrece primero a quien llevó la ida si sigue libre.
+-- (8) La vuelta de un Envío de ida y vuelta: «Ya está listo» (shipments.ready_at) la abre sola si ya tiene su cotización atada, como la de un Mandao al
+--     entregar la ida (0270). Sin cotización sigue programada hasta que quien la cotiza la abra (buscarRepartidor).
+-- (9) La foto de una prueba es de ESE envío: media.owner_id = la operación del tramo, tomada después de que este repartidor aceptó el tramo (no una
+--     vieja de la galería) y una sola vez (una foto no prueba dos pasos: índice único). Lo demás de 0270 sigue igual (fotoDeEnvioPrivada).
 -- compatible: delivery_offers solo SUMA columnas nulas (la app anterior las deja en null: leg_id nulo = una oferta de 0144, como hasta hoy) y su
 -- business_id admite nulo solo con un tramo (check); la app anterior siempre lo manda. delivery_settings suma una columna con valor de fábrica. El
 -- trigger nuevo de operations solo mira envíos y Mandaos (la app anterior no los crea). delivery_legs_dueno solo frena «accepted», que la app anterior
@@ -40,10 +44,7 @@ set local lock_timeout = '5s';
 set local statement_timeout = '1min';
 
 -- ════════════════════ (0) Interruptor y Configuración › Repartidor ════════════════════
-insert into feature_flags (key, enabled, scopable, note) values
-  ('reparto.independientes', false, true, '9w-4 · Ofrecer tramos (Envíos y Mandao) a repartidores independientes de To''Latino. Apagado de fábrica; por ciudad.')
-on conflict (key) do nothing;
-
+-- El interruptor reparto.independientes lo crea 0272 (9w-5), apagado de fábrica. Mientras no exista, flag_en_ciudad dice que no: nadie ofrece a independientes.
 insert into config_keys (key, min, max, def, unit, section, label, help, editable, bloqueo, edit_in, sort) values
   ('despacho_programado_min', 5, 120, 20, '{"es":"minutos","en":"minutes"}', 'repartidor', '{"es":"Envío o Mandao programado · se busca repartidor antes de la ventana","en":"Scheduled delivery · driver search starts before the window"}',
     '{"es":"Cuántos minutos antes de que empiece la ventana se empieza a buscar repartidor («Buscamos repartidor 20 minutos antes»).","en":"How many minutes before the window starts the driver search begins (\"We look for a driver 20 minutes before\")."}', true, null, null, 1010),
@@ -521,6 +522,50 @@ begin
   update driver_profiles set last_geom = st_setsrid(st_makepoint(p_lng, p_lat), 4326)::geography, last_point_at = now() where user_id = u and online;
   return found;
 end $$;
+
+-- ════════════════════ (8) La vuelta de un Envío: «Ya está listo» la abre ════════════════════
+create or replace function shipments_listo_abre_vuelta() returns trigger language plpgsql as $$
+declare dos delivery_legs;
+begin
+  select * into dos from delivery_legs where operation_id = new.operation_id and seq = 2 for update;
+  if dos.id is not null and dos.status = 'scheduled' and dos.quote_id is not null then
+    perform tramo_mover(dos.id, 'searching', null, 'system', null, 'Ya está listo: buscamos quien lo devuelva', null, null, null);
+  end if;
+  return null;
+end $$;
+drop trigger if exists shipments_listo_abre_vuelta on shipments;
+create trigger shipments_listo_abre_vuelta after update of ready_at on shipments for each row
+  when (old.ready_at is null and new.ready_at is not null and new.type = 'round') execute function shipments_listo_abre_vuelta();
+
+-- ════════════════════ (9) La foto de la prueba es de ESE envío ════════════════════
+create or replace function delivery_leg_proofs_antes() returns trigger language plpgsql as $$
+declare l delivery_legs; m media; d delivery_drivers;
+begin
+  select * into l from delivery_legs where id = new.leg_id;
+  if l.id is null or l.driver_id is distinct from new.driver_id then raise exception 'prueba: es del repartidor de ese tramo'; end if;
+  select * into d from delivery_drivers where id = new.driver_id;
+  if d.user_id is distinct from new.actor_id then raise exception 'prueba: la sube el repartidor del tramo'; end if;
+  if l.status <> (case new.kind when 'recogida' then 'at_pickup' when 'devuelto' then 'returning' else 'at_dropoff' end) then
+    raise exception 'prueba: % no va en el estado %', new.kind, l.status;
+  end if;
+  if new.kind = 'codigo' and not exists (select 1 from delivery_leg_codes c where c.leg_id = l.id and c.verified_at is not null and c.locked_at is null) then
+    raise exception 'prueba: el código no se verificó';
+  end if;
+  if new.media_id is not null then
+    select * into m from media where id = new.media_id;
+    if m.id is null or not m.private or m.url not like 'privado/e/%' or m.owner_kind <> 'delivery' or m.status <> 'visible' or m.uploaded_by is distinct from new.actor_id then
+      raise exception 'prueba: la foto es privada (privado/e/) y del repartidor';
+    end if;
+    if m.owner_id is distinct from l.operation_id::text then raise exception 'prueba: la foto es de este envío'; end if;
+    if m.created_at < coalesce((select max(e.at) from delivery_leg_events e where e.leg_id = l.id and e.to_status = 'accepted'), now()) then
+      raise exception 'prueba: la foto se toma en este viaje, no una vieja';
+    end if;
+    if exists (select 1 from delivery_leg_proofs p where p.media_id = new.media_id) then raise exception 'prueba: esa foto ya prueba otro paso'; end if;
+  end if;
+  new.operation_id := l.operation_id; new.city_id := l.city_id; new.at := now();
+  return new;
+end $$;
+create unique index if not exists delivery_leg_proofs_una_foto on delivery_leg_proofs (media_id) where media_id is not null;
 
 -- ════════════════════ Avisos ════════════════════
 insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, app, biz_pref, title, body) values

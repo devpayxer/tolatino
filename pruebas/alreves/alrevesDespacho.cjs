@@ -156,7 +156,7 @@ async function base() {
     ok(!pasoViejo.ok && /ese viaje no es tuyo/.test((await falla(`select tramo_mover($1::bigint, 'at_pickup', $2::uuid, 'driver')`, [m1.id, uIndep])) ?? ''), 'su «llegué» encolado sin conexión, con el tramo ya de otro: la base lo rechaza');
     // Después de recoger no se suelta ni se reasigna.
     await E.moverTramo(rep(uOtroRep), m1.id, 'at_pickup');
-    await E.pruebaTramo(uOtroRep, m1.id, 'recogida', await foto(uOtroRep));
+    await E.pruebaTramo(uOtroRep, m1.id, 'recogida', await foto(uOtroRep, { leg: m1.id }));
     await E.moverTramo(rep(uOtroRep), m1.id, 'picked_up', { bolsa: { revisados: 1, total: 1 } });
     const tras = await D.soltarTramo(uOtroRep, m1.id, 'Ya no puedo');
     ok(!tras.ok && /recogido/.test(tras.msg.es) && await estado(m1.id) === 'picked_up', `soltar después de recoger: «${msg(tras)}»`);
@@ -199,7 +199,7 @@ async function base() {
     await E.codigoTramo(uOtroRep, m1.id, (await v1(`select code from delivery_leg_codes where leg_id = $1::bigint`, [m1.id])).code);
     await E.moverTramo(rep(uOtroRep), m1.id, 'delivered');
     await E.moverTramo(rep(uIndep), m21.id, 'at_pickup');
-    await E.pruebaTramo(uIndep, m21.id, 'recogida', await foto(uIndep));
+    await E.pruebaTramo(uIndep, m21.id, 'recogida', await foto(uIndep, { leg: m21.id }));
     await E.moverTramo(rep(uIndep), m21.id, 'picked_up', { bolsa: { revisados: 1, total: 1 } });
     await E.moverTramo(rep(uIndep), m21.id, 'at_dropoff');
     await E.codigoTramo(uIndep, m21.id, (await v1(`select code from delivery_leg_codes where leg_id = $1::bigint`, [m21.id])).code);

@@ -317,7 +317,11 @@ export async function pruebaTramo(userId: string, legId: string, tipo: "recogida
     return n ? { ok: true } : (await db().query(`select 1 from delivery_leg_proofs p join delivery_drivers d on d.id = p.driver_id where p.leg_id = $1::bigint and p.kind = $2 and d.user_id = $3::uuid`, [legId, tipo, userId])).rowCount
       ? { ok: true } : no("Ese viaje no existe.", "That trip doesn't exist.");
   } catch (e) {
-    if (/^prueba: /.test(String((e as Error)?.message))) return no("Esa foto no va en este paso.", "That photo doesn't go in this step.");
+    // 9w-4 (0271): la foto es de ESTE envío, tomada en este viaje y una sola vez (también si dos llegan a la vez: el índice único).
+    const m = String((e as Error)?.message), c = (e as { code?: string; constraint?: string });
+    if (/^prueba: (la foto es de este envío|la foto se toma en este viaje|esa foto ya prueba)/.test(m) || (c?.code === "23505" && c?.constraint === "delivery_leg_proofs_una_foto"))
+      return no("Esa foto no sirve: tómala ahora, en este viaje.", "That photo won't work: take it now, on this trip.");
+    if (/^prueba: /.test(m)) return no("Esa foto no va en este paso.", "That photo doesn't go in this step.");
     throw e;
   }
 }

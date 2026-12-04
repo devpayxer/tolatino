@@ -26186,6 +26186,7 @@ const guardianes = {
   /* 3 dic (9w-3) · fotoDeEnvioPrivada: las fotos de un Envío o un Mandao (lo que se manda, al recoger, en la puerta, al devolver) son PRIVADAS: media con
      private, en privado/e/ (nginx no lo sirve; se ven por la ruta que revisa quién mira), owner_kind 'delivery', visibles y subidas por quien toca (quien
      pide o el repartidor del tramo). La base lo exige al guardarlas (shipments_antes y delivery_leg_proofs_antes); las pruebas son solo de inserción.
+     9w-4: la de una prueba es de ESE envío (owner_id = la operación), tomada en este viaje y una sola vez (0271).
      Al revés: alrevesTramos. */
   fotoDeEnvioPrivada() {
     const G = "fotoDeEnvioPrivada", MIG = "packages/db/migrations";
@@ -26193,12 +26194,17 @@ const guardianes = {
     const s = PRIV.exec(ultimaFn("shipments_antes")), p = PRIV.exec(ultimaFn("delivery_leg_proofs_antes"));
     if (!s || s[1] !== "requested_by") falla(G, MIG, 0, "shipments_antes: la foto de lo que se manda es privada (privado/e/, owner_kind delivery, visible) y de quien pide");
     if (!p || p[1] !== "actor_id") falla(G, MIG, 0, "delivery_leg_proofs_antes: la foto de la prueba es privada (privado/e/, owner_kind delivery, visible) y del repartidor del tramo");
+    // 9w-4 (0271): y es de ESE envío, tomada en este viaje (después de aceptar el tramo) y una sola vez.
+    const pf = ultimaFn("delivery_leg_proofs_antes");
+    if (!/if m\.owner_id is distinct from l\.operation_id::text then raise exception/.test(pf)) falla(G, MIG, 0, "delivery_leg_proofs_antes: la foto de la prueba es de ESE envío (media.owner_id = la operación del tramo)");
+    if (!/if m\.created_at < coalesce\(\(select max\(e\.at\) from delivery_leg_events e where e\.leg_id = l\.id and e\.to_status = 'accepted'\), now\(\)\) then\s+raise exception/.test(pf)) falla(G, MIG, 0, "delivery_leg_proofs_antes: la foto se toma en este viaje (después de aceptar), no una vieja");
     const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
     const pide = [
       [/create trigger delivery_leg_proofs_antes before insert on delivery_leg_proofs for each row execute function delivery_leg_proofs_antes\(\);/, "delivery_leg_proofs_antes corre al insertar"],
       [/create trigger delivery_leg_proofs_inmutable before update or delete on delivery_leg_proofs for each row execute function envio_solo_insercion\(\);/, "las pruebas son solo de inserción"],
       [/check \(\(kind = 'codigo'\) = \(media_id is null\)\)/, "toda prueba con foto lleva su foto (salvo la del código)"],
       [/constraint shipments_foto check \(not \(service = 'mandao' and type = 'send'\) or photo_media_id is not null\)/, "el Mandao «Mandar algo» lleva la foto de lo que se manda"],
+      [/create unique index if not exists delivery_leg_proofs_una_foto on delivery_leg_proofs \(media_id\) where media_id is not null;/, "una foto no prueba dos pasos (índice único)"],
     ];
     for (const [re, que] of pide) if (!re.test(todo)) falla(G, MIG, 0, que);
     const R = "apps/web/app/api/repartidor/foto/route.ts";

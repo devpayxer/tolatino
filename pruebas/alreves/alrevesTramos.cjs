@@ -47,7 +47,7 @@ async function base() {
     await E.moverTramo(rep(uFijo), d1.id, 'at_pickup');
     const sinFoto = await falla(`select tramo_mover($1::bigint, 'picked_up', $2::uuid, 'driver')`, [d1.id, uFijo]);
     ok(/«Recogí» exige la foto/.test(sinFoto ?? ''), `«Recogí» sin la foto: «${corto(sinFoto)}»`);
-    await E.pruebaTramo(uFijo, d1.id, 'recogida', await foto(uFijo));
+    await E.pruebaTramo(uFijo, d1.id, 'recogida', await foto(uFijo, { leg: d1.id }));
     await E.moverTramo(rep(uFijo), d1.id, 'picked_up');
     ok(/paso inválido/.test((await falla(`select tramo_mover($1::bigint, 'cancelled', $2::uuid, 'business', null, 'Ya no')`, [d1.id, pide])) ?? ''), 'con el paquete en la mano ya no se cancela');
     await E.moverTramo(rep(uFijo), d1.id, 'at_dropoff');
@@ -63,7 +63,7 @@ async function base() {
     await E.moverTramo(rep(uFijo), d1.id, 'returning', { nota: 'No abrió' });
     const dev = await falla(`select tramo_mover($1::bigint, 'returned', $2::uuid, 'driver')`, [d1.id, uFijo]);
     ok(/«Devuelto» exige la foto/.test(dev ?? ''), `«Devuelto» sin la foto: «${corto(dev)}»`);
-    await E.pruebaTramo(uFijo, d1.id, 'devuelto', await foto(uFijo));
+    await E.pruebaTramo(uFijo, d1.id, 'devuelto', await foto(uFijo, { leg: d1.id }));
     await E.moverTramo(rep(uFijo), d1.id, 'returned');
     const term = await falla(`select tramo_mover($1::bigint, 'searching', null, 'system')`, [d1.id]);
     ok(/ya terminó/.test(term ?? ''), `un tramo terminado no se mueve: «${corto(term)}»`);
@@ -165,7 +165,7 @@ async function base() {
     ok(vk.ok && vk.envio.tramos[0].codigo === codigo, 'la otra persona (recibe) lo ve en su link');
     await E.moverTramo(rep(uFijo), k1.id, 'at_pickup');
     ok(/no va en el estado/.test((await falla(`insert into delivery_leg_proofs (leg_id, operation_id, city_id, kind, driver_id, actor_id) values ($1::bigint, $2::bigint, 'hzl', 'codigo', $3::bigint, $4::uuid)`, [k1.id, k.id, fijo, uFijo])) ?? ''), 'la prueba del código no se escribe a mano (ni en otro estado)');
-    await E.pruebaTramo(uFijo, k1.id, 'recogida', await foto(uFijo));
+    await E.pruebaTramo(uFijo, k1.id, 'recogida', await foto(uFijo, { leg: k1.id }));
     await E.moverTramo(rep(uFijo), k1.id, 'picked_up');
     await E.moverTramo(rep(uFijo), k1.id, 'at_dropoff');
     ok(/no se verificó/.test((await falla(`insert into delivery_leg_proofs (leg_id, operation_id, city_id, kind, driver_id, actor_id) values ($1::bigint, $2::bigint, 'hzl', 'codigo', $3::bigint, $4::uuid)`, [k1.id, k.id, fijo, uFijo])) ?? ''), 'ni en la puerta sin verificarlo');
@@ -191,12 +191,28 @@ async function base() {
     ok((await asignar(f1.id, indep)).ok, 'control: con «a independientes» elegido, un independiente de la ciudad acepta un Envío');
     await E.moverTramo(rep(uIndep), f1.id, 'at_pickup');
     for (const [forma, o] of [['pública', { privada: false }], ['fuera de privado/e/', { url: 'n/foto-publica.jpg' }], ['de otra cosa (no de una entrega)', { kind: 'post' }]]) {
-      const id = await foto(uIndep, o);
+      const id = await foto(uIndep, { ...o, leg: f1.id });
       const e = await falla(`insert into delivery_leg_proofs (leg_id, operation_id, city_id, kind, media_id, driver_id, actor_id) values ($1::bigint, $2::bigint, 'hzl', 'recogida', $3::uuid, $4::bigint, $5::uuid)`, [f1.id, f.id, id, indep, uIndep]);
       ok(/la foto es privada/.test(e ?? ''), `una foto ${forma} como prueba: «${corto(e)}»`);
     }
-    ok(/la foto es privada/.test((await falla(`insert into delivery_leg_proofs (leg_id, operation_id, city_id, kind, media_id, driver_id, actor_id) values ($1::bigint, $2::bigint, 'hzl', 'recogida', $3::uuid, $4::bigint, $5::uuid)`, [f1.id, f.id, await foto(uOtroRep), indep, uIndep])) ?? ''), 'ni la foto que subió otra persona');
-    ok(!(await E.pruebaTramo(uOtroRep, f1.id, 'recogida', await foto(uOtroRep))).ok, 'otro repartidor no sube la prueba de un tramo ajeno');
+    ok(/la foto es privada/.test((await falla(`insert into delivery_leg_proofs (leg_id, operation_id, city_id, kind, media_id, driver_id, actor_id) values ($1::bigint, $2::bigint, 'hzl', 'recogida', $3::uuid, $4::bigint, $5::uuid)`, [f1.id, f.id, await foto(uOtroRep, { leg: f1.id }), indep, uIndep])) ?? ''), 'ni la foto que subió otra persona');
+    ok(!(await E.pruebaTramo(uOtroRep, f1.id, 'recogida', await foto(uOtroRep, { leg: f1.id }))).ok, 'otro repartidor no sube la prueba de un tramo ajeno');
+    // 9w-4 (0271): la foto es de ESE envío, tomada en este viaje y una sola vez.
+    const noSirve = (r) => !r.ok && /no sirve/.test(r.msg.es) && /won't work/.test(r.msg.en);
+    ok(noSirve(await E.pruebaTramo(uIndep, f1.id, 'recogida', await foto(uIndep, { op: '1' }))), 'la foto de otro envío no prueba este (ES/EN)');
+    ok(noSirve(await E.pruebaTramo(uIndep, f1.id, 'recogida', await foto(uIndep, { leg: f1.id, antes: '1 hour' }))), 'ni una vieja de la galería (tomada antes de aceptar el tramo)');
+    const buena = await foto(uIndep, { leg: f1.id });
+    ok((await E.pruebaTramo(uIndep, f1.id, 'recogida', buena)).ok, 'control: la de este envío, tomada ahora, sí');
+    await E.moverTramo(rep(uIndep), f1.id, 'picked_up', { bolsa: { revisados: 3, total: 3 } });
+    await E.moverTramo(rep(uIndep), f1.id, 'at_dropoff');
+    ok(noSirve(await E.pruebaTramo(uIndep, f1.id, 'puerta', buena)), 'una foto no prueba dos pasos');
+    // Dos a la vez (sin el trigger, que no ve la otra aún): el índice único deja una.
+    // (atrasar no sirve aquí: su «finally» corre en la transacción ya abortada y tapa el error; el savepoint va a mano)
+    await X.C.query('savepoint dos_a_la_vez'); await X.C.query('set local session_replication_role = replica');
+    const aLaVez = await X.C.query(`insert into delivery_leg_proofs (leg_id, operation_id, city_id, kind, media_id, driver_id, actor_id) values ($1::bigint, $2::bigint, 'hzl', 'puerta', $3::uuid, $4::bigint, $5::uuid)`,
+      [f1.id, f.id, buena, indep, uIndep]).then(() => null, (e) => String(e.message));
+    await X.C.query('rollback to savepoint dos_a_la_vez'); await X.C.query('set local session_replication_role = origin');
+    ok(/delivery_leg_proofs_una_foto/.test(aLaVez ?? ''), `y si dos llegan a la vez, el índice único deja una («${corto(aLaVez)}»)`);
     const sPub = await nuevo(persona, { ciudad: 'hzl', tipo: 'send', fotoId: await foto(pide, { privada: false }), miLugar: lugar(P.sur, '300 S Church St') });
     ok(!sPub.ok && /foto/.test(sPub.msg.es), `un Mandao «Mandar algo» con la foto pública no nace: «${sPub.ok ? 'nació' : sPub.msg.es}»`);
     const sAjena = await nuevo(persona, { ciudad: 'hzl', tipo: 'send', fotoId: await foto(otroUsuario), miLugar: lugar(P.sur, '300 S Church St') });
@@ -272,7 +288,7 @@ async function base() {
 
     console.log('\nA8. Lo que cazó la revisión de 9w-3 (Fable)');
     // 1. El repartidor no elige «en la puerta» para saltarse el código (el de A4 está bloqueado tras 5 equivocados).
-    await E.pruebaTramo(uFijo, k1.id, 'puerta', await foto(uFijo));
+    await E.pruebaTramo(uFijo, k1.id, 'puerta', await foto(uFijo, { leg: k1.id }));
     const sinCodigo = await E.moverTramo(rep(uFijo), k1.id, 'delivered', { modo: 'door' });
     ok(!sinCodigo.ok && /forma de entrega/.test(sinCodigo.msg.es) && /delivery method/.test(sinCodigo.msg.en), `el repartidor pide «en la puerta» con el código bloqueado: «${sinCodigo.ok ? 'entregado' : sinCodigo.msg.es}»`);
     const sinCodigoBase = await falla(`select tramo_mover($1::bigint, 'delivered', $2::uuid, 'driver', null, null, null, null, 'door')`, [k1.id, uFijo]);
@@ -342,7 +358,7 @@ async function base() {
 }
 
 // ── B. Los guardianes ──
-const MIG = 'packages/db/migrations/0270_envios_mandao_tramos.sql', LE = 'apps/web/lib/reparto-envios.ts', TE = 'apps/web/lib/repartidor-terminos.ts';
+const MIG = 'packages/db/migrations/0270_envios_mandao_tramos.sql', M71 = 'packages/db/migrations/0271_despacho_tramos.sql', LE = 'apps/web/lib/reparto-envios.ts', TE = 'apps/web/lib/repartidor-terminos.ts';
 const ANCLA = 'const ENTORNO = process.env.TOLATINO_ENTORNO ?? "pruebas";';
 const extra = (q) => `${ANCLA}\nexport const sembrado = () => \`${q}\`;`;
 const FIN = '  return n ? { ok: true } : no("Eso ya no está.", "That\'s no longer there.");\n}\n';
@@ -392,10 +408,13 @@ const casos = [
   ['envioConProhibidosAceptados', 'la base sin el interruptor', MIG, "    if not flag_en_ciudad(case new.service when 'envio' then 'reparto.envios' else 'reparto.mandao' end, new.city_id) then", '    if false then', true],
   ['envioConProhibidosAceptados', 'control: el servidor lee la lista', LE, ANCLA, extra('select items from shipment_prohibited_lists order by id desc limit 1'), false],
   ['fotoDeEnvioPrivada', 'la foto de lo que se manda, pública', MIG, "      if m.id is null or not m.private or m.url not like 'privado/e/%' or m.owner_kind <> 'delivery' or m.status <> 'visible' or m.uploaded_by is distinct from new.requested_by then", '      if m.id is null or m.uploaded_by is distinct from new.requested_by then', true],
-  ['fotoDeEnvioPrivada', 'la foto de la prueba fuera de privado/e/', MIG, "    if m.id is null or not m.private or m.url not like 'privado/e/%' or m.owner_kind <> 'delivery' or m.status <> 'visible' or m.uploaded_by is distinct from new.actor_id then", "    if m.id is null or not m.private or m.owner_kind <> 'delivery' or m.status <> 'visible' or m.uploaded_by is distinct from new.actor_id then", true],
+  ['fotoDeEnvioPrivada', 'la foto de la prueba fuera de privado/e/', M71, "    if m.id is null or not m.private or m.url not like 'privado/e/%' or m.owner_kind <> 'delivery' or m.status <> 'visible' or m.uploaded_by is distinct from new.actor_id then", "    if m.id is null or not m.private or m.owner_kind <> 'delivery' or m.status <> 'visible' or m.uploaded_by is distinct from new.actor_id then", true],
   ['fotoDeEnvioPrivada', 'las pruebas que se editan', MIG, 'create trigger delivery_leg_proofs_inmutable before update or delete on delivery_leg_proofs for each row execute function envio_solo_insercion();', '', true],
   ['fotoDeEnvioPrivada', 'el código vuelve pública una foto', TE, ANCLA_TE, extraTE('update media set private = false where id = $1'), true],
   ['fotoDeEnvioPrivada', 'una prueba sin foto', MIG, "  check ((kind = 'codigo') = (media_id is null))", '  check (true)', true],
+  ['fotoDeEnvioPrivada', 'la foto de otro envío como prueba (9w-4)', M71, "    if m.owner_id is distinct from l.operation_id::text then raise exception 'prueba: la foto es de este envío'; end if;\n", '', true],
+  ['fotoDeEnvioPrivada', 'una foto vieja de la galería como prueba (9w-4)', M71, "    if m.created_at < coalesce((select max(e.at) from delivery_leg_events e where e.leg_id = l.id and e.to_status = 'accepted'), now()) then", '    if false then', true],
+  ['fotoDeEnvioPrivada', 'una foto que prueba dos pasos (9w-4)', M71, 'create unique index if not exists delivery_leg_proofs_una_foto on delivery_leg_proofs (media_id) where media_id is not null;', '', true],
   ['fotoDeEnvioPrivada', 'control: el código lee si una foto es privada', TE, ANCLA_TE, extraTE('select private from media where id = $1'), false],
   ['tarifaSoloInsercion', 'atar el tramo y cambiar el vencimiento de la cotización', MIG, '  update delivery_quotes set leg_id = l.id where id = q.id;', "  update delivery_quotes set leg_id = l.id, expires_at = now() + interval '1 day' where id = q.id;", true],
   ['tarifaSoloInsercion', 'atar una cotización que ya era de otro tramo', MIG, '  if q.id is null or q.leg_id is not null or q.purged_at is not null then raise exception', '  if q.id is null or q.purged_at is not null then raise exception', true],

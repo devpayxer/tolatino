@@ -51,6 +51,8 @@ async function preparar() {
   const v1 = async (q, p = []) => (await suelta(q, p)).rows[0];
   const { T, CIF, E } = montar(B);
 
+  // reparto.independientes lo crea 0272 (9w-5); si la base aún no lo tiene, nace aquí (dentro de la transacción que se deshace).
+  await suelta(`insert into feature_flags (key, enabled) values ('reparto.independientes', false) on conflict (key) do nothing`);
   await suelta(`update feature_flags set enabled = true, scope = 'all' where key in ('reparto.envios', 'reparto.mandao', 'reparto.independientes')`);
   await suelta(`create or replace function driver_indep_requisitos(u uuid) returns boolean language sql stable as $f$
     select u is not null and position(u::text in coalesce(current_setting('tl.prueba_sin_papeles', true), '')) = 0 $f$`);
@@ -102,9 +104,11 @@ async function preparar() {
     return a.ok ? { ok: true, estado: 'accepted' } : a;
   };
 
-  // Una foto privada (privado/e/, owner_kind delivery), como la sube app/api/repartidor/foto. `o` cambia lo que haga falta para el caso al revés.
-  const foto = async (quien, o = {}) => (await v1(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status, private) values ($1, $2, 'prueba', $3, $4, 'visible', $5) returning id::text`,
-    [randomUUID(), o.kind ?? 'delivery', o.url ?? `privado/e/${randomUUID()}.jpg`, quien, o.privada ?? true])).id;
+  // Una foto privada (privado/e/, owner_kind delivery), como la sube app/api/repartidor/foto. Con `leg`, es de ESE envío (owner_id = su operación, 0271);
+  // `o` cambia lo que haga falta para el caso al revés (`op`: de otra operación; `antes`: tomada hace ese rato, p. ej. '1 hour').
+  const foto = async (quien, o = {}) => (await v1(`insert into media (id, owner_kind, owner_id, url, uploaded_by, status, private, created_at)
+    values ($1, $2, coalesce($6::text, (select operation_id::text from delivery_legs where id = $7::bigint), 'prueba'), $3, $4, 'visible', $5, now() - $8::interval) returning id::text`,
+    [randomUUID(), o.kind ?? 'delivery', o.url ?? `privado/e/${randomUUID()}.jpg`, quien, o.privada ?? true, o.op ?? null, o.leg ?? null, o.antes ?? '0 seconds'])).id;
   let nTel = Math.floor(Math.random() * 9000);
   // Un envío nuevo (lo de base + lo que cambie el caso).
   const nuevo = (quien, a) => E.crearEnvio(quien, { que: 'Llaves de la casa', categoria: 'llaves', tamano: 'envelope', valorCents: 0, cuando: 'asap', direccionLaPone: 'requester',
@@ -125,14 +129,14 @@ async function preparar() {
     }
     await paso(await asignar(leg, rep));
     await paso(await E.moverTramo({ userId: uRep, papel: 'driver' }, leg, 'at_pickup'));
-    const f1 = await E.pruebaTramo(uRep, leg, 'recogida', await foto(uRep)); if (!f1.ok) throw new Error(`foto al recoger: ${f1.msg.es}`);
+    const f1 = await E.pruebaTramo(uRep, leg, 'recogida', await foto(uRep, { leg })); if (!f1.ok) throw new Error(`foto al recoger: ${f1.msg.es}`);
     await paso(await E.moverTramo({ userId: uRep, papel: 'driver' }, leg, 'picked_up', { bolsa: { revisados: 3, total: 3 } }));
     await paso(await E.moverTramo({ userId: uRep, papel: 'driver' }, leg, 'at_dropoff'));
     if (modo === 'hand') {
       const k = (await v1(`select code from delivery_leg_codes where leg_id = $1::bigint`, [leg])).code;
       const r = await E.codigoTramo(uRep, leg, k); if (!r.ok) throw new Error(`código: ${r.msg.es}`);
     } else {
-      const f2 = await E.pruebaTramo(uRep, leg, 'puerta', await foto(uRep)); if (!f2.ok) throw new Error(`foto en la puerta: ${f2.msg.es}`);
+      const f2 = await E.pruebaTramo(uRep, leg, 'puerta', await foto(uRep, { leg })); if (!f2.ok) throw new Error(`foto en la puerta: ${f2.msg.es}`);
     }
     await paso(await E.moverTramo({ userId: uRep, papel: 'driver' }, leg, 'delivered'));
     return pasos;

@@ -72,7 +72,8 @@ const RUTA = 'accepted → at_pickup → picked_up → at_dropoff → delivered'
     ok(await estado(r2.id) === 'scheduled' && await hecha(r.id) === 'confirmed', 'la vuelta sigue programada (espera «Ya está listo») y la operación sigue viva');
     ok(!(await E.moverTramo({ userId: null, papel: 'system' }, r2.id, 'searching')).ok, 'sin «Ya está listo», la vuelta no se busca');
     ok((await E.envioListo(NEG, r.numero)).ok && !(await E.envioListo(NEG, r.numero)).ok, '«Ya está listo»: una vez');
-    ok((await abrir(r.id, r2.id)).ok, 'la vuelta: cotizada y buscando');
+    // 9w-4 (0271): la vuelta ya se cotizó con la ida; «Ya está listo» la abre sola (como la de un Mandao al entregar la ida).
+    ok((await tramos(r.id))[1].q && await estado(r2.id) === 'searching', '«Ya está listo» abre la vuelta sola (ya cotizada): buscando');
     ok((await recorrer(r2.id, fijo, uFijo)).join(' → ') === RUTA && await hecha(r.id) === 'done', 'la vuelta recorrida; la operación queda hecha');
 
     console.log('\n4. Mandao «Mandar algo» (con la foto de lo que se manda)');
@@ -119,14 +120,14 @@ const RUTA = 'accepted → at_pickup → picked_up → at_dropoff → delivered'
     await abrir(n.id, n1.id);
     await asignar(n1.id, fijo);
     await E.moverTramo({ userId: uFijo, papel: 'driver' }, n1.id, 'at_pickup');
-    await E.pruebaTramo(uFijo, n1.id, 'recogida', await foto(uFijo));
+    await E.pruebaTramo(uFijo, n1.id, 'recogida', await foto(uFijo, { leg: n1.id }));
     await E.moverTramo({ userId: uFijo, papel: 'driver' }, n1.id, 'picked_up');
     await E.moverTramo({ userId: uFijo, papel: 'driver' }, n1.id, 'at_dropoff');
     ok(!(await E.moverTramo({ userId: uFijo, papel: 'driver' }, n1.id, 'returning')).ok, 'volver antes de 5 minutos en la puerta: no');
     await atrasar(`update delivery_legs set at_dropoff_at = now() - interval '6 minutes' where id = $1::bigint`, [n1.id]);
     ok((await E.moverTramo({ userId: uFijo, papel: 'driver' }, n1.id, 'returning', { nota: 'No abrió nadie' })).ok, 'a los 5 minutos: vuelve al origen');
     ok(!(await E.moverTramo({ userId: uFijo, papel: 'driver' }, n1.id, 'returned')).ok, '«Devuelto» sin foto: no');
-    await E.pruebaTramo(uFijo, n1.id, 'devuelto', await foto(uFijo));
+    await E.pruebaTramo(uFijo, n1.id, 'devuelto', await foto(uFijo, { leg: n1.id }));
     ok((await E.moverTramo({ userId: uFijo, papel: 'driver' }, n1.id, 'returned')).ok && await hecha(n.id) === 'done', 'devuelto con su foto; la operación termina');
     // Cancelar la ida de un Mandao con vuelta: la vuelta se cancela y la operación también (cancelada por el sistema).
     const k = await nuevo(persona, { ciudad: 'hzl', tipo: 'fetch', vuelta: true, miLugar: lugar(P.sur, '300 S Church St') });

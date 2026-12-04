@@ -28,7 +28,7 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
       const p = [];
       const paso = async (a, o) => { const r = await E.moverTramo(rep(u), leg, a, o); p.push(r.ok ? r.estado : `✗ ${r.msg.es}`); };
       await paso('at_pickup');
-      await E.pruebaTramo(u, leg, 'recogida', await foto(u));
+      await E.pruebaTramo(u, leg, 'recogida', await foto(u, { leg: leg }));
       await paso('picked_up', { bolsa: { revisados: 1, total: 1 } });
       await paso('at_dropoff');
       await E.codigoTramo(u, leg, (await v1(`select code from delivery_leg_codes where leg_id = $1::bigint`, [leg])).code);
