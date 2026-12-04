@@ -15,7 +15,7 @@ const casos = [
   [Y, "run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/8\n", "run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/3\n", 'corre --grupo alreves --parte i/8'],
   [Y, "    name: punta a punta · al revés · ${{ matrix.parte }}/8\n", "    name: punta a punta · al revés · ${{ matrix.parte }}\n", 'el nombre de cada parte es «· i/8»'],
   [Y, "          if [ -n \"$SOLO\" ]; then node pruebas/correr.mjs --comprobar $SOLO; fi\n", "          echo \"$SOLO\"\n"],
-  [Y, "    needs: [cambios, web]\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && (inputs.alcance || 'todo') != 'pantallas' }}\n    runs-on: ubuntu-latest\n    timeout-minutes: 300", "    needs: [web]\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && (inputs.alcance || 'todo') != 'pantallas' }}\n    runs-on: ubuntu-latest\n    timeout-minutes: 300"],
+  [Y, "    needs: [cambios, web]\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' && (inputs.alcance || 'todo') != 'pantallas' }}\n    runs-on: ubuntu-latest\n    timeout-minutes: 300", "    needs: [web]\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' && (inputs.alcance || 'todo') != 'pantallas' }}\n    runs-on: ubuntu-latest\n    timeout-minutes: 300"],
   [C, "process.exit(sel.length ? 0 : 2); }", "process.exit(0); }"],
   [C, "  sel = nombres.map((n) => catalogo.find((t) => t.nombre === n.replace(/\\.(cjs|mjs|sh)$/, \"\")) ?? (console.error(`no existe: ${n}`), process.exit(2)));", "  sel = nombres.map((n) => catalogo.find((t) => t.nombre === n.replace(/\\.(cjs|mjs|sh)$/, \"\"))).filter(Boolean);"],
   // 24 nov · La dirigida en 8 partes.

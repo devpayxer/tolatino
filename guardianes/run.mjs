@@ -38,6 +38,9 @@ if (!solo || /^(cadenaConLlave|lineaFijaBloqueada|cmsConLimite|cuentaBorradaBili
 // 22 nov (tanda 6a) · La herramienta de subida, para subidaConHerramienta (si no carga, el guardián lo dice; no tumba a los demás).
 let SUBIR = null;
 if (!solo || solo === "subidaConHerramienta" || solo === "columnaDeNotaClasificada") { try { SUBIR = await import("../scripts/ci/subir.mjs"); } catch (e) { SUBIR = { error: String(e?.message ?? e) }; } }
+// 4 dic (decisión BE) · El reuso de una corrida completa del mismo árbol en un push a main, para reusoDeCorrida (si no carga, el guardián lo dice).
+let REUSO = null;
+if (!solo || solo === "reusoDeCorrida") { try { REUSO = await import("../scripts/ci/reuso.mjs"); } catch (e) { REUSO = { error: String(e?.message ?? e) }; } }
 // 22 nov · La batería de El Compa (scripts/compa/bateria), para bateriaCompaFija (si no carga, el guardián lo dice; no tumba a los demás).
 import { spawnSync as lanzar } from "node:child_process";
 import { tmpdir as carpetaTemporal } from "node:os";
@@ -10051,7 +10054,7 @@ const guardianes = {
       } }
     // 20 nov · «todas las fases» solo se deja de correr en la regresión cuando la confirmación la corre (confirmar=si y sin «solo»): la primera
     // pasada de «dos veces seguidas» es el mismo comando en base nueva. Lo que se teme: que se quite sin que nadie más la corra.
-    if (!rg.includes("\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && (inputs.alcance || 'todo') != 'pantallas' && !(inputs.confirmar == 'si' && inputs.solo == '') }}\n") || !j.includes('(k === "regresion" && process.env.CONFIRMAR === "si" && !(process.env.SOLO || "").trim())')) falla(G, Y, 0, "«regresion»: «todas las fases» solo se omite con confirmar=si y sin «solo» (la corre «confirmación · dos veces seguidas»), y solo entonces «tuberia» la perdona");
+    if (!rg.includes("\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' && (inputs.alcance || 'todo') != 'pantallas' && !(inputs.confirmar == 'si' && inputs.solo == '') }}\n") || !j.includes('(k === "regresion" && process.env.CONFIRMAR === "si" && !(process.env.SOLO || "").trim())')) falla(G, Y, 0, "«regresion»: «todas las fases» solo se omite con confirmar=si y sin «solo» (la corre «confirmación · dos veces seguidas»), y solo entonces «tuberia» la perdona");
     if (!/- name: Primera pasada\n\s+run: node pruebas\/correr\.mjs --grupo fase1,fase2,fase3,fase4,fase5,fase6,fase7,fase8,fase9,varios \$\{\{ matrix\.nombre == 'barajada' && format\('--barajar \{0\}', inputs\.semilla\) \|\| '' \}\} --parte/.test(cf)) falla(G, Y, 0, "«confirmacion»: la primera pasada corre todas las fases (en orden; barajada solo en su carril)");
     if (!/\n  confirmacion:\n[\s\S]*?inputs\.confirmar == 'si'/.test(y)) falla(G, Y, 0, "falta el trabajo «confirmacion» (dos veces seguidas y barajada, a mano con confirmar=si)");
     // 9c · La punta a punta entera en los anchos extremos, de noche (L1511): el trabajo «anchos» corre programado y cuenta en «tuberia».
@@ -10181,14 +10184,16 @@ const guardianes = {
       else CC.forEach(([que, , , ok], i) => { if (r[i]?.ok !== ok) falla(G, CO, 0, `${que}: ${ok ? "tiene que confirmar" : "NO puede confirmar"} el código (dijo ${JSON.stringify(r[i]).slice(0, 140)})`); });
     }
     // La única vía para apagar un carril largo en un push: «!= 'documentos'» de «cambios», en la línea exacta de cada trabajo.
+    // 4 dic (decisión BE) · Y, en los tres carriles largos, «reusa == ''» de «cambios» (un push a main cuyo árbol ya pasó entero): sus condiciones
+    // las fija el guardián reusoDeCorrida; aquí, que sea la línea exacta y nada más.
     const IFS = {
       web: "    needs: cambios\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' }}\n",
       contratos: "    needs: cambios\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' }}\n",
       imagenes: "    needs: cambios\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' }}\n",
       basedatos: "    needs: cambios\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' }}\n",
-      alreves: "    needs: [cambios, web]\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && (inputs.alcance || 'todo') != 'pantallas' }}\n",
-      regresion: "    needs: [cambios, web]\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && (inputs.alcance || 'todo') != 'pantallas' && !(inputs.confirmar == 'si' && inputs.solo == '') }}\n",
-      dispositivos: "    needs: [cambios, web]\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && (inputs.alcance || 'todo') != 'regresion' }}\n",
+      alreves: "    needs: [cambios, web]\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' && (inputs.alcance || 'todo') != 'pantallas' }}\n",
+      regresion: "    needs: [cambios, web]\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' && (inputs.alcance || 'todo') != 'pantallas' && !(inputs.confirmar == 'si' && inputs.solo == '') }}\n",
+      dispositivos: "    needs: [cambios, web]\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' && (inputs.alcance || 'todo') != 'regresion' }}\n",
     };
     for (const [k, linea] of Object.entries(IFS)) {
       const b = job(k);
@@ -10210,12 +10215,110 @@ const guardianes = {
     const tu = job("tuberia");
     if (!/needs: \[[^\]]*\bcambios\b/.test(tu)) falla(G, Y, 0, "«tuberia» depende de «cambios» (si el alcance no se pudo calcular, la tubería es roja)");
     if (!tu.includes("SOLO_DOCUMENTOS: ${{ github.event_name == 'push' && needs.cambios.outputs.alcance == 'documentos' && 'si' || 'no' }}")) falla(G, Y, 0, "«tuberia» solo perdona lo saltado por documentos en un push");
-    if (!tu.includes('const porDocs = docs && (k === "alreves" || k === "regresion" || k === "dispositivos");') || !/\|\| \(k === "anchos" && process\.env\.ANCHOS !== "si"\) \|\| porDocs;/.test(tu)) falla(G, Y, 0, "«tuberia» perdona por documentos solo al revés, regresión y dispositivos");
+    if (!tu.includes('const porDocs = docs && (k === "alreves" || k === "regresion" || k === "dispositivos");') || !/\|\| \(k === "anchos" && process\.env\.ANCHOS !== "si"\) \|\| porDocs \|\| porReuso;/.test(tu)) falla(G, Y, 0, "«tuberia» perdona por documentos solo al revés, regresión y dispositivos");
     if (!tu.includes('"solo documentos: " + process.env.N_DOCUMENTOS + " archivos; los carriles largos no corren por diseño"') || !/console\.log\("::notice::" \+ m\)/.test(tu)) falla(G, Y, 0, "«tuberia» dice con todas las letras «solo documentos: N archivos; los carriles largos no corren por diseño»");
     // 22 nov · Su verde no quiere decir «todo corrió»: el nombre no lo promete y el resumen dice qué corrió, qué no y si fue una pasada completa.
     if (/\n    name: [^\n]*nada saltado/.test(tu) || !tu.includes('"CORRIÓ: " + (corrio.join(", ") || "nada")') || !tu.includes('"NO CORRIÓ: " + (noCorrio.join(", ") || "nada")')
       || !tu.includes('"esta corrida NO es una pasada completa: al revés, la regresión entera o los dispositivos no corrieron en ella"') || !/for \(const l of lineas\) \{ console\.log\(l\); console\.log\("::notice::" \+ l\); \}/.test(tu) || !/GITHUB_STEP_SUMMARY/.test(tu))
       falla(G, Y, 0, "«tuberia» no promete «nada saltado» y su resumen dice con todas las letras qué corrió, qué no corrió y si fue una pasada completa (registro, avisos y resumen de la corrida)");
+  },
+
+  /* 4 dic · Decisión BE · reusoDeCorrida: un push a main cuyo ÁRBOL ya pasó entero (la dirigida completa de subir.mjs --dirigida, u otro push) no
+     repite los carriles largos (scripts/ci/reuso.mjs en «cambios»; «reusa» apaga al revés, «todas las fases» y los dispositivos; «la tubería» lo dice).
+     Lo que se teme es que se vuelva un hueco: reusar una dirigida con «solo», un segundo intento, una roja o cancelada, una de pull_request, programada,
+     de otro repo o de un fork, de otro árbol (según la API o según git), vieja, incompleta, que a su vez reusó, o esta misma; reusar cuando la API o git
+     fallan; reusar fuera de un push a main o en uno de solo documentos; que el reuso apague otro trabajo (tipos, build, guardianes, seguridad, web…);
+     o que «la tubería» perdone lo saltado sin un reuso de verdad o sin decirlo. Las condiciones se prueban aquí con casos PROPIOS (no los del
+     script). Al revés: alrevesReuso. */
+  reusoDeCorrida() {
+    const G = "reusoDeCorrida", Y = ".github/workflows/ci.yml", S = "scripts/ci/reuso.mjs";
+    if (!existsSync(Y) || !existsSync(S)) return falla(G, S, 0, "falta scripts/ci/reuso.mjs o ci.yml");
+    if (!REUSO || REUSO.error || typeof REUSO.corridaReusable !== "function" || typeof REUSO.buscarReuso !== "function") return falla(G, S, 0, `reuso.mjs no carga o no exporta corridaReusable y buscarReuso (${REUSO?.error ?? ""})`);
+    const y = readFileSync(Y, "utf8"), sc = sinComent(S);
+    // (1) Las condiciones, con casos propios.
+    const h = (c) => c.repeat(40), RP = "dueno/repo", T = h("a"), AHORA = Date.parse("2026-12-04T12:00:00Z");
+    const J = (name, conclusion = "success", extra = {}) => ({ name, status: "completed", conclusion, ...extra });
+    const DSP = ["iphone-se", "iphone-15", "iphone-15-pro-max", "pixel", "galaxy", "ipad", "escritorio-1024", "escritorio-1280", "escritorio-1440"];
+    const js = ({ e = "entradas: alcance=todo · solo=«» · aprobar=no · medir=no", mas = [], cambia = (x) => x } = {}) => cambia([J("alcance (todo o solo documentos)", "success", { steps: [{ name: e }, ...mas] }), J("verificación · señal rápida (x)"), J("verificación · contratos (x)"),
+      J("verificación · imágenes y x"), J("verificación · base real (x)"), J("tipos · build · guardianes"), J("seguridad · x"), J("web · x"), ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => J(`punta a punta · al revés · ${i}/8`)),
+      ...Array.from({ length: 12 }, (_, i) => J(`punta a punta · todas las fases · ${i + 1}/12`)), ...DSP.map((d) => J(`dispositivo · ${d}`)), J("confirmación · x", "skipped"), J("punta a punta · ancho x", "skipped"), J("la tubería (x)")]);
+    const run = (x = {}) => ({ id: 40, path: ".github/workflows/ci.yml", repository: { full_name: RP }, head_repository: { full_name: RP }, event: "workflow_dispatch", head_branch: "claude/x", head_sha: h("1"),
+      head_commit: { tree_id: T }, status: "completed", conclusion: "success", run_attempt: 1, run_started_at: "2026-12-04T11:30:00Z", ...x });
+    const C = (r, t = js(), x = {}) => { try { return REUSO.corridaReusable(r, t, { arbol: T, arbolDeRun: T, repo: RP, corridaActual: 99, ahora: AHORA, ...x }); } catch (e) { return { ok: true, motivo: `revienta: ${e.message}` }; } };
+    const sin = (re) => (x) => x.filter((j) => !re.test(j.name)), cambia = (re, c) => (x) => x.map((j) => (re.test(j.name) ? { ...j, conclusion: c } : j));
+    const CASOS = [
+      ["la dirigida completa del mismo árbol, primer intento, en verde", run(), js(), {}, true],
+      ["otro árbol según git", run(), js(), { arbolDeRun: h("b") }, false],
+      ["otro árbol según la API", run({ head_commit: { tree_id: h("b") } }), js(), {}, false],
+      ["el segundo intento", run({ run_attempt: 2 }), js(), {}, false],
+      ["una dirigida con «solo»", run(), js({ e: "entradas: alcance=regresion · solo=«evt6c» · aprobar=no · medir=no" }), {}, false],
+      ["alcance=todo con «solo»", run(), js({ e: "entradas: alcance=todo · solo=«evt6c» · aprobar=no · medir=no" }), {}, false],
+      ["aprobar=si", run(), js({ e: "entradas: alcance=todo · solo=«» · aprobar=si · medir=no" }), {}, false],
+      ["sin el paso de las entradas", run(), js({ e: "Run actions/checkout@v4" }), {}, false],
+      ["de pull_request", run({ event: "pull_request" }), js(), {}, false],
+      ["programada", run({ event: "schedule" }), js(), {}, false],
+      ["roja", run({ conclusion: "failure" }), js(), {}, false],
+      ["cancelada", run({ conclusion: "cancelled" }), js(), {}, false],
+      ["sin terminar", run({ status: "in_progress", conclusion: null }), js(), {}, false],
+      ["de un fork", run({ head_repository: { full_name: "otro/repo" } }), js(), {}, false],
+      ["de otro repo", run({ repository: { full_name: "otro/repo" } }), js(), {}, false],
+      ["de otro flujo", run({ path: ".github/workflows/carga.yml" }), js(), {}, false],
+      ["esta misma corrida", run({ id: 99 }), js(), {}, false],
+      ["de hace dos días", run({ run_started_at: "2026-12-02T11:30:00Z" }), js(), {}, false],
+      ["sin un dispositivo", run(), js({ cambia: sin(/^dispositivo · ipad$/) }), {}, false],
+      ["con un dispositivo saltado", run(), js({ cambia: cambia(/^dispositivo · ipad$/, "skipped") }), {}, false],
+      ["sin una parte de «todas las fases»", run(), js({ cambia: sin(/todas las fases · 7\/12$/) }), {}, false],
+      ["con «al revés» saltado", run(), js({ cambia: cambia(/^punta a punta · al revés /, "skipped") }), {}, false],
+      ["con la tubería roja", run(), js({ cambia: cambia(/^la tubería /, "failure") }), {}, false],
+      ["que a su vez reusó", run(), js({ mas: [{ name: `reuso: corrida 7 · árbol ${T}` }] }), {}, false],
+      ["sin trabajos", run(), [], {}, false],
+    ];
+    for (const [que, r, t, x, debe] of CASOS) { const v = C(r, t, x); if (!!v?.ok !== debe) falla(G, S, 0, `${que}: ${debe ? "tiene que poder reusarse" : "NO puede reusarse"} (dijo ${JSON.stringify(v).slice(0, 140)})`); }
+    if (!(REUSO.VENTANA_H > 0 && REUSO.VENTANA_H <= 24)) falla(G, S, 0, `una corrida vale para reusar como mucho 24 h (VENTANA_H = ${REUSO.VENTANA_H})`);
+    // buscarReuso: solo un push a main que no es de solo documentos, y cualquier error de la API o de git = no reusa.
+    const arboles = { [h("9")]: T, [h("1")]: T, [h("2")]: h("b") };
+    const git = (x) => { if (!(x in arboles)) throw new Error("git: no está"); return arboles[x]; };
+    const api = (corridas, t = { 40: js() }) => ({ corridas: () => corridas, trabajos1: (id) => { if (!(id in t)) throw new Error("HTTP 502"); return t[id]; } });
+    const B = (x = {}) => { try { return REUSO.buscarReuso({ evento: "push", ref: "refs/heads/main", sha: h("9"), alcance: "todo", repo: RP, corridaActual: 99, api: api([run()]), arbolDe: git, ahora: AHORA, ...x }); } catch (e) { return { ok: true, motivo: `revienta: ${e.message}` }; } };
+    const BUSCA = [
+      ["un push a main con la dirigida completa del mismo árbol", {}, true],
+      ["programada", { evento: "schedule" }, false], ["a mano", { evento: "workflow_dispatch" }, false], ["pull_request", { evento: "pull_request" }, false],
+      ["un push a otra rama", { ref: "refs/heads/pruebas" }, false], ["un push de solo documentos", { alcance: "documentos" }, false],
+      ["la API falla al listar", { api: { corridas: () => { throw new Error("HTTP 502"); }, trabajos1: () => js() } }, false],
+      ["la API no da una lista", { api: { corridas: () => ({ message: "Bad credentials" }), trabajos1: () => js() } }, false],
+      ["la API falla al leer los trabajos", { api: api([run()], {}) }, false],
+      ["git no puede leer el commit de la candidata", { api: api([run({ head_sha: h("3") })]) }, false],
+      ["git dice otro árbol que la API", { api: api([run({ head_sha: h("2") })]) }, false],
+      ["git no puede leer este commit", { sha: h("4") }, false],
+      ["sin API", { api: null }, false],
+      ["la única candidata es esta misma", { api: api([run({ id: 99 })], { 99: js() }) }, false],
+    ];
+    for (const [que, x, debe] of BUSCA) { const v = B(x); if (!!v?.ok !== debe || (debe && v.corrida !== "40")) falla(G, S, 0, `buscarReuso con ${que}: ${debe ? "reusa la corrida" : "NO reusa"} (dijo ${JSON.stringify(v).slice(0, 140)})`); }
+    // (2) El script: la API de solo lectura del primer intento (lista completa), y la salida una vez, al final, vacía si no reusa.
+    if (!/import \{ ENTRADAS_ENTERAS, trabajosCompletos \} from "\.\/corrida\.mjs";/.test(sc)) falla(G, S, 0, "las entradas enteras y la pasada completa salen de scripts/ci/corrida.mjs (ENTRADAS_ENTERAS y trabajosCompletos), las mismas de la puerta de producción");
+    if (!sc.includes("pide(`repos/${repo}/actions/runs/${id}/attempts/1/jobs?per_page=100`)") || !sc.includes("if (!Array.isArray(d?.jobs) || d.total_count !== d.jobs.length) throw new Error("))
+      falla(G, S, 0, "los trabajos que se miran son los del PRIMER intento (attempts/1/jobs) y la lista entera (si no, lanza y no reusa)");
+    if ((sc.match(/appendFileSync\(/g) ?? []).length !== 1 || !sc.includes('const reusa = r.ok && /^\\d+$/.test(r.corrida) && SHA40.test(r.arbol ?? "") ? r.corrida : "", arbol = reusa ? r.arbol : "";')
+      || !sc.includes("if (e.GITHUB_OUTPUT) appendFileSync(e.GITHUB_OUTPUT, `reusa=${reusa}\\narbol=${arbol}\\n`);") || !sc.includes("api: e.GH_TOKEN ? apiReuso({ repo: e.REPO }) : null"))
+      falla(G, S, 0, "reuso.mjs escribe su salida UNA vez y al final: reusa=<corrida> solo si buscarReuso dijo que sí, si no vacío (y sin token, sin API)");
+    // (3) ci.yml: «cambios» lo calcula (si cae, vacío) y lo pone en el nombre de un paso; solo los tres carriles largos lo miran; «la tubería» lo dice.
+    const job = (n) => new RegExp(`\\n  ${n}:\\n[\\s\\S]*?(?=\\n  [a-z]+:\\n|$)`).exec(y)?.[0] ?? "";
+    const ca = job("cambios");
+    if (!ca.includes('\n      - id: reuso\n        env: { EVENTO: "${{ github.event_name }}", REF: "${{ github.ref }}", SHA: "${{ github.sha }}", REPO: "${{ github.repository }}", CORRIDA: "${{ github.run_id }}", ALCANCE: "${{ steps.calcular.outputs.alcance }}", GH_TOKEN: "${{ github.token }}" }\n        run: node scripts/ci/reuso.mjs || echo "reusa=" >> "$GITHUB_OUTPUT"\n')
+      || !ca.includes("\n      reusa: ${{ steps.reuso.outputs.reusa }}\n      reusa_arbol: ${{ steps.reuso.outputs.arbol }}\n") || ca.indexOf("- id: reuso") < ca.indexOf("- id: calcular"))
+      falla(G, Y, 0, "«cambios» calcula el reuso tras el alcance con node scripts/ci/reuso.mjs (evento, ref, sha, repo, corrida, alcance y el token de solo lectura) y, si cae, «reusa» queda vacío");
+    if (!ca.includes(`\n      - name: "reuso: \${{ steps.reuso.outputs.reusa != '' && format('corrida {0} · árbol {1}', steps.reuso.outputs.reusa, steps.reuso.outputs.arbol) || 'no' }}"\n`))
+      falla(G, Y, 0, "el reuso va en el nombre de un paso de «cambios» («reuso: corrida N · árbol T»): así una corrida que reusó no se reusa y --vigilar lo dice");
+    const usos = [...y.matchAll(/needs\.cambios\.outputs\.reusa\b[^\n]*/g)].map((m) => m[0]);
+    const largos = ["alreves", "regresion", "dispositivos"].filter((k) => job(k).includes("needs.cambios.outputs.reusa == ''"));
+    if (largos.length !== 3 || usos.filter((u) => u.startsWith("needs.cambios.outputs.reusa == ''")).length !== 3 || usos.length !== 4 || /needs\.cambios\.outputs\.reusa\s*!=/.test(y))
+      falla(G, Y, 0, "solo los tres carriles largos (al revés, «todas las fases» y dispositivos) se apagan con «reusa == ''»; ningún otro trabajo (tipos, build, guardianes, seguridad, web…) lo mira, y «la tubería» lo lee una vez");
+    const tu = job("tuberia");
+    if (!tu.includes("REUSA: ${{ github.event_name == 'push' && needs.cambios.outputs.reusa || '' }}") || !tu.includes("REUSA_ARBOL: ${{ github.event_name == 'push' && needs.cambios.outputs.reusa_arbol || '' }}")
+      || !tu.includes('const reusa = /^\\d+$/.test(process.env.REUSA || "") && /^[0-9a-f]{40}$/.test(process.env.REUSA_ARBOL || "") ? process.env.REUSA : "";')
+      || !tu.includes('const porReuso = !!reusa && !docs && (k === "alreves" || k === "regresion" || k === "dispositivos");')
+      || !tu.includes('const deReuso = "reusa la corrida " + reusa + " (mismo árbol " + process.env.REUSA_ARBOL + ")";') || !tu.includes('console.log("::notice::" + deReuso);'))
+      falla(G, Y, 0, "«la tubería» perdona lo saltado por el reuso solo en un push, solo en los tres carriles largos y con un reuso de verdad (corrida y árbol), y lo dice: «reusa la corrida N (mismo árbol T)»");
   },
 
   /* 22 nov · La lista de archivos de git con -z. Sin él, git devuelve un nombre con ñ, acento o comillas entre comillas y con escapes
@@ -22656,7 +22759,20 @@ const guardianes = {
     const o5 = SUBIR.ordenDirigida?.({ rama: "r", nombres: ["a1x", "a2x", "a3x", "a4x", "a5x"], esE2e: todas }) ?? [], o0 = SUBIR.ordenDirigida?.({ rama: "r", nombres: ["a1x", "a2x", "a3x", "a4x", "a5x"], esE2e: () => false }) ?? [];
     if (!o.includes(`partes=${SUBIR.PARTES_DIRIGIDA_CHICA}`) || !o0.includes(`partes=${SUBIR.PARTES_DIRIGIDA_CHICA}`) || !o5.includes(`partes=${SUBIR.PARTES_DIRIGIDA}`) || !o.includes("alcance=regresion") || o.slice(0, 3).join(" ") !== "workflow run ci.yml")
       falla(G, S, 0, "la dirigida va siempre en partes: ordenDirigida lleva alcance=regresion y partes=PARTES_DIRIGIDA_CHICA (hasta 4 de punta a punta) o PARTES_DIRIGIDA (más)");
-    if ((s.match(/["']workflow["'],\s*["']run["'],\s*["']ci\.yml["']/g) ?? []).length !== 1) falla(G, S, 0, "ci.yml se lanza desde un solo sitio (ordenDirigida)");
+    // 4 dic (decisión BE) · Dos órdenes y nada más: ordenCompleta (--dirigida: alcance=todo, sin «solo», en PARTES_DIRIGIDA partes; la reusa el push
+    // a main del mismo árbol) y ordenDirigida (el repaso, con «solo»). --dirigida usa la completa; --subir exige como evidencia una corrida COMPLETA.
+    {
+      const LANZA = /["']workflow["'],\s*["']run["'],\s*["']ci\.yml["']/g, una = (t) => (t.match(LANZA) ?? []).length === 1;
+      const oc = /export function ordenCompleta\([\s\S]*?\n\}/.exec(s)?.[0] ?? "", od = /export function ordenDirigida\([\s\S]*?\n\}/.exec(s)?.[0] ?? "";
+      if ((s.match(LANZA) ?? []).length !== 2 || !una(oc) || !una(od)) falla(G, S, 0, "ci.yml se lanza desde dos sitios y nada más: ordenCompleta (--dirigida) y ordenDirigida (el repaso)");
+      const ocv = SUBIR.ordenCompleta?.({ rama: "r" }) ?? [];
+      if (ocv.join(" ") !== `workflow run ci.yml --repo ${SUBIR.REPO} --ref r -f alcance=todo -f partes=${SUBIR.PARTES_DIRIGIDA}`) falla(G, S, 0, "BE: --dirigida lanza una corrida COMPLETA: ordenCompleta da alcance=todo y partes=PARTES_DIRIGIDA, sin «solo» ni nada más");
+      const dg3 = /async function cmdDirigida\([\s\S]*?\n\}/.exec(s)?.[0] ?? "";
+      if (!dg3.includes("const o = ordenCompleta({ rama, repo });") || /ordenDirigida\(/.test(dg3)) falla(G, S, 0, "BE: --dirigida lanza la corrida COMPLETA (ordenCompleta), no la regresión de lo propuesto con «solo» (ordenDirigida es del repaso)");
+      const be3 = /export async function buscarEvidencia\([\s\S]*?\n\}/.exec(s)?.[0] ?? "", ec3 = /export function evaluarCorrida\([\s\S]*?\n\}/.exec(s)?.[0] ?? "";
+      if (!/evaluarCorrida\(\{ run: r, [^\n]*, completa: true, reintento \}\)/.test(be3) || !ec3.includes("const t = trabajosCompletos(trabajos);\n      if (!t.ok) return no("))
+        falla(G, S, 0, "BE: --subir exige como evidencia una corrida COMPLETA de ese árbol (buscarEvidencia con completa: true y evaluarCorrida con trabajosCompletos); con «solo», solo el repaso de la cadena (AU)");
+    }
     // 4. La clase «despliegue» cubre lo que leen deploy.sh (sus «$REPO/…»), compose (contexto y receta de cada build) y el trabajo «imagenes».
     const y = readFileSync(Y, "utf8"), img = /\n  imagenes:\n[\s\S]*?(?=\n  [a-z]+:\n|$)/.exec(y)?.[0] ?? "";
     const leidas = [[".dockerignore", "la huella de la imagen"]];

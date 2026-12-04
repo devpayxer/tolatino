@@ -63,7 +63,12 @@ const casos = [
   [S, 'export const PARTES_DIRIGIDA_CHICA = 4;', 'export const PARTES_DIRIGIDA_CHICA = 1;', 'la dirigida va siempre en partes'],
   [S, '(e2e <= PARTES_DIRIGIDA_CHICA ? PARTES_DIRIGIDA_CHICA : PARTES_DIRIGIDA)', '(e2e <= PARTES_DIRIGIDA_CHICA ? PARTES_DIRIGIDA_CHICA : PARTES_DIRIGIDA_CHICA)', 'la dirigida va siempre en partes'],
   [S, 'const partes = partesDirigida(nombres.filter((n) => esE2e(n)).length);', 'const partes = partesDirigida(nombres.length);', 'la dirigida va siempre en partes'],
-  [S, '  gh(...args);\n', '  gh(...args);\n  gh("workflow", "run", "ci.yml", "--repo", repo, "--ref", rama);\n', 'ci.yml se lanza desde un solo sitio'],
+  [S, '  gh(...args);\n', '  gh(...args);\n  gh("workflow", "run", "ci.yml", "--repo", repo, "--ref", rama);\n', 'ci.yml se lanza desde dos sitios y nada más'],
+  // 4 dic · Decisión BE: --dirigida lanza la corrida COMPLETA (sin «solo») y --subir solo acepta una completa como evidencia (o la cadena del repaso).
+  [S, '"-f", "alcance=todo", "-f", `partes=${PARTES_DIRIGIDA}`];', '"-f", "alcance=todo", "-f", `partes=${PARTES_DIRIGIDA}`, "-f", "solo=evt6c"];', 'BE: --dirigida lanza una corrida COMPLETA'],
+  [S, '"-f", "alcance=todo", "-f", `partes=${PARTES_DIRIGIDA}`];', '"-f", "alcance=regresion", "-f", `partes=${PARTES_DIRIGIDA}`];', 'BE: --dirigida lanza una corrida COMPLETA'],
+  [S, '  const o = ordenCompleta({ rama, repo });\n', '  const o = ordenDirigida({ rama, repo, nombres: p.d.pruebas.map((t) => t.nombre) });\n', 'BE: --dirigida lanza la corrida COMPLETA (ordenCompleta)'],
+  [S, 'propuesta: p.d.pruebas, completa: true, reintento });', 'propuesta: p.d.pruebas, completa: false, reintento });', 'BE: --subir exige como evidencia una corrida COMPLETA'],
   // La clase «despliegue» cubre lo que leen deploy.sh, compose y el trabajo «imagenes».
   [S, '/^\\.dockerignore$/, ', '', 'la clase despliegue no cubre .dockerignore'],
   [S, '/^scripts\\/semilla\\/demos\\//, ', '', 'la clase despliegue no cubre scripts/semilla/demos'],
