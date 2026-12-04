@@ -209,7 +209,7 @@ $$;
 --   fijo:    los fijos del negocio, activos, en línea (con «receiving»).
 --   uno:     independientes con papeles (driver_puede_recibir_indep), en línea, de la ciudad, con su último punto fresco y dentro del radio de la tarifa,
 --            que no la han visto en esta búsqueda.
---   tres:    lo mismo, aunque ya la hayan visto (no la rechazaron): los más cercanos a la vez.
+--   tres:    lo mismo, aunque ya la hayan visto (no la rechazaron ni la soltaron): los más cercanos a la vez.
 --   directa: el negocio o el equipo reasigna a alguien en concreto: un fijo del negocio o un independiente con papeles, en línea.
 -- `primero`: en la vuelta (tramo 2), quien llevó la ida.
 create or replace function despacho_candidatos(p_leg bigint, p_fase text)
@@ -239,6 +239,8 @@ returns table (driver_id bigint, user_id uuid, kind text, metros integer, ultima
   select c.id, c.user_id, c.kind, c.metros, c.last_offer_at, c.primero from c
    where repartidor_sancionado(c.user_id) is null and not repartidor_ocupado(c.user_id)
      and (p_fase = 'directa' or not exists (select 1 from delivery_offer_targets t where t.leg_id = c.leg and t.user_id = c.user_id and t.outcome = 'declined'))
+     -- Quien lo soltó (antes de recoger) no lo vuelve a recibir solo: su evento de soltar lo dice (el negocio o el equipo sí se lo pueden reasignar).
+     and (p_fase = 'directa' or not exists (select 1 from delivery_leg_events e where e.leg_id = c.leg and e.actor_id = c.user_id and e.actor_role = 'driver' and e.to_status = 'searching'))
      and (p_fase <> 'uno' or not exists (select 1 from delivery_offer_targets t join delivery_offers o on o.id = t.offer_id where o.search_id = c.busq and t.user_id = c.user_id))
    order by c.primero desc, c.metros nulls last, c.last_offer_at nulls first, c.id
    limit case when p_fase in ('uno', 'tres') then 10 else 100 end
@@ -346,6 +348,8 @@ begin
   perform pg_advisory_xact_lock(hashtextextended('despacho:' || p_user::text, 0));
   select * into f from delivery_offers where id = p_offer for update;
   if f.id is null or f.leg_id is null then raise exception 'despacho: esa oferta no existe'; end if;
+  -- La que esta misma persona tomó y después se le quitó (reasignada) o soltó: «ya no está», no «la tomó otro».
+  if f.status = 'accepted' and exists (select 1 from delivery_drivers x where x.id = f.accepted_driver and x.user_id = p_user) then raise exception 'despacho: ese pedido ya no está'; end if;
   if f.status = 'accepted' then raise exception 'despacho: ya la tomó otro repartidor'; end if;
   if f.status = 'cancelled' then raise exception 'despacho: ese pedido ya no está'; end if;
   if f.status <> 'open' or f.expires_at <= now() then raise exception 'despacho: la oferta venció'; end if;
