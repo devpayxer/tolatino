@@ -190,8 +190,9 @@ export const pasarela = {
       const ya = (await db().query<{ status: string }>(`select status from sim_intents where id = $1`, [id])).rows[0];
       if (ya && ya.status !== "requires_action") return ya.status === "failed" ? { ok: false, codigo: "card_declined", mensaje: traducir("card_declined") } : { ok: true, pi: id, estado: "retenido", marca: m[1]!, ultimos4: m[2]!, huella: h };
       const r = simRechazo(m[2]!), pide = m[2] === SIM_3DS;
-      if (!ya) await db().query(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, card) values ($1, $2, 0, 'tolatino', $3, $4) on conflict (id) do nothing`,
-        [id, x.centavos, r ? "failed" : pide ? "requires_action" : "requires_capture", x.pm]);
+      // 9w-2 · Con su metadata (como Stripe): el cobro de un tramo se busca por su tl_intencion igual que los demás.
+      if (!ya) await db().query(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, card, metadata) values ($1, $2, 0, 'tolatino', $3, $4, $5::jsonb) on conflict (id) do nothing`,
+        [id, x.centavos, r ? "failed" : pide ? "requires_action" : "requires_capture", x.pm, JSON.stringify(x.meta)]);
       if (r) return { ok: false, codigo: r, mensaje: traducir(r) };
       if (pide) return { ok: true, pi: id, estado: "accion", secreto: secretoSim(id), marca: m[1]!, ultimos4: m[2]!, huella: h,
         verificar: x.usuario ? await registrarAccion({ pi: id, base: x.idem, idem, quien: x.usuario, kind: "en_sesion", monto: x.centavos, pm: x.pm, secreto: secretoSim(id) }) : undefined };
@@ -490,6 +491,63 @@ export const pasarela = {
     const a = await stripe<{ charges_enabled: boolean; payouts_enabled: boolean; requirements?: { currently_due?: string[] }; external_accounts?: { data?: { last4?: string }[] } }>(
       "GET", `/v1/accounts/${encodeURIComponent(cuenta)}`);
     return { cargos: a.charges_enabled, pagos: a.payouts_enabled, pide: a.requirements?.currently_due ?? [], banco: a.external_accounts?.data?.[0]?.last4 ?? null };
+  },
+
+  /* ── 9w-2 · El repartidor independiente: su cuenta Express de PERSONA (solo recibe transferencias de To'Latino; sin cobros con tarjeta) con pagos
+     MANUALES: To'Latino manda el pago del lunes (standard, gratis) y el «Cobrar ahora» (instant). El dinero de los tramos queda en la plataforma
+     (cargos separados, transfer_group leg-<tramo>) hasta el pago. ── */
+  async cuentaRepartidorCrear(usuario: string, nombre: string): Promise<string> {
+    if (modoPago() === "simulador") return `acct_sim_drv-${usuario}`;
+    const a = await stripe<{ id: string }>("POST", "/v1/accounts", {
+      type: "express", country: "US", capabilities: { transfers: { requested: true } }, business_type: "individual",
+      business_profile: { name: nombre, mcc: "4215", product_description: "Entregas a domicilio en To'Latino · Deliveries on To'Latino" }, metadata: { driver_user: usuario },
+      settings: { payouts: { schedule: { interval: "manual" } } },
+    }, { idem: `acct-drv-${usuario}` });
+    return a.id;
+  },
+  async cuentaRepartidorLeer(cuenta: string): Promise<(EstadoCuenta & { instante: boolean }) | null> {
+    if (cuenta.startsWith("acct_sim_")) return null; // el simulador escribe el estado al completar el alta
+    const a = await stripe<{ charges_enabled: boolean; payouts_enabled: boolean; requirements?: { currently_due?: string[] }; external_accounts?: { data?: { last4?: string; available_payout_methods?: string[] }[] } }>(
+      "GET", `/v1/accounts/${encodeURIComponent(cuenta)}`);
+    const ext = a.external_accounts?.data?.[0];
+    return { cargos: a.charges_enabled, pagos: a.payouts_enabled, pide: a.requirements?.currently_due ?? [], banco: ext?.last4 ?? null, instante: !!ext?.available_payout_methods?.includes("instant") };
+  },
+  /* El pago al banco desde la cuenta del repartidor (Stripe-Account), del saldo que se le acaba de transferir. Idempotente por `idem` (uno por pago del
+     libro, driver_payouts). En el simulador nace «pending» en sim_payouts: llega cuando simPayoutResultado lo dice (la prueba, o el barrido el día que
+     llega); como Stripe, la misma llave con otro monto o destino es un error. */
+  async pagarCuentaRepartidor(x: { cuenta: string; centavos: number; instante: boolean; idem: string; meta: Record<string, string> }): Promise<{ ok: true; id: string; estado: string; llega: string | null } | { ok: false; codigo: string }> {
+    if ((modoPago() === "simulador") !== x.cuenta.startsWith("acct_sim_")) return { ok: false, codigo: "modo" };
+    if (modoPago() === "simulador") {
+      const id = `po_sim_${x.idem}`.slice(0, 200);
+      await db().query(`insert into sim_payouts (id, destination, amount_cents, status, arrival_date) values ($1, $2, $3, 'pending', (now() at time zone 'America/New_York')::date + $4::int) on conflict (id) do nothing`,
+        [id, x.cuenta, x.centavos, x.instante ? 0 : 2]);
+      const p = (await db().query<{ amount_cents: number; destination: string; status: string; llega: string }>(
+        `select amount_cents, destination, status, to_char(arrival_date, 'YYYY-MM-DD') as llega from sim_payouts where id = $1`, [id])).rows[0];
+      return p && p.amount_cents === x.centavos && p.destination === x.cuenta ? { ok: true, id, estado: p.status, llega: p.llega } : { ok: false, codigo: "idempotency_error" };
+    }
+    if (modoPago() === "apagado") return { ok: false, codigo: "apagado" };
+    try {
+      const p = await stripe<{ id: string; status: string; arrival_date?: number }>("POST", "/v1/payouts",
+        { amount: x.centavos, currency: "usd", method: x.instante ? "instant" : "standard", metadata: x.meta }, { idem: x.idem, cuenta: x.cuenta });
+      return { ok: true, id: p.id, estado: p.status, llega: p.arrival_date ? new Date(p.arrival_date * 1000).toISOString().slice(0, 10) : null };
+    } catch (e) { return { ok: false, codigo: e instanceof ErrorStripe ? e.codigo ?? e.tipo : "error" }; }
+  },
+  /* Simulador: el banco contesta el payout de un repartidor (llegó o lo devolvió). Solo sandbox; una vez (de «pending»). Devuelve el objeto como lo
+     mandaría el webhook (payout.paid / payout.failed) para que el libro lo registre por el mismo camino. */
+  async simPayoutResultado(id: string, estado: "paid" | "failed"): Promise<{ id: string; cuenta: string; objeto: Record<string, unknown> } | null> {
+    if (modoPago() !== "simulador" || !id.startsWith("po_sim_")) return null;
+    const p = (await db().query<{ destination: string; amount_cents: number; status: string; llega: string }>(
+      `update sim_payouts set status = $2 where id = $1 and status = 'pending' returning destination, amount_cents, status, extract(epoch from arrival_date::timestamp)::bigint::text as llega`, [id, estado])).rows[0]
+      ?? (await db().query<{ destination: string; amount_cents: number; status: string; llega: string }>(
+        `select destination, amount_cents, status, extract(epoch from arrival_date::timestamp)::bigint::text as llega from sim_payouts where id = $1`, [id])).rows[0];
+    if (!p) return null;
+    return { id, cuenta: p.destination, objeto: { id, status: p.status, amount: p.amount_cents, arrival_date: Number(p.llega), failure_code: p.status === "failed" ? "account_closed" : null } };
+  },
+  /* Simulador: los payouts de repartidores que ya «llegaron» (pendientes con su día de llegada cumplido). Solo lectura; el barrido los da por pagados. */
+  async simPayoutsRepartidorQueLlegan(tope: number): Promise<string[]> {
+    if (modoPago() !== "simulador") return [];
+    return (await db().query<{ id: string }>(`select id from sim_payouts where status = 'pending' and destination like 'acct\_sim\_drv-%' and arrival_date <= (now() at time zone 'America/New_York')::date order by created_at, id limit $1`,
+      [Math.min(Math.max(1, tope), 500)])).rows.map((x) => x.id);
   },
 
   /* Cliente de Stripe de la persona (para guardar tarjetas). */

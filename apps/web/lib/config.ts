@@ -93,6 +93,8 @@ export type ClaveConfig =
   | "destacados_evt_por_ciudad"
   // 9k · Dinero: pagos al banco (martes), la conciliación diaria, las alertas, 3-D Secure y la señal de la tarjeta (0141; Configuración › Dinero)
   | "pagos_banco_dia" | "conciliacion_hora" | "dinero_alerta_intentos" | "disputa_alerta_dias" | "verificacion_min" | "tarjeta_cuentas_senal"
+  // 9w-2 · el pago del lunes a los repartidores independientes y el costo de Connect (0269)
+  | "repartidor_pago_dia" | "connect_cuenta_mes_cents" | "connect_pago_cents" | "connect_instant_bp" | "connect_tope_mes_cents"
   // 9l · Avisos y canales: reintentos del SMS, el tope global de remitentes, STOP, Soporte por WhatsApp, pedido tarde y las retenciones de SMS y correo (0142)
   | "sms_reintentos" | "sms_reintento_min" | "canal_remitentes_min" | "canal_stop_propia" | "soporte_whatsapp" | "pedido_tarde_min" | "retener_sms_dias" | "retener_correo_entrante_dias"
   // 9i · Ciudades: el aviso de apertura a la lista de espera, por partes (0139; Configuración › Ciudades)

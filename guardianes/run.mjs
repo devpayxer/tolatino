@@ -4030,7 +4030,9 @@ const guardianes = {
     if (!/update tickets set status = 'void'/.test(cuerpoFn(sinComent(L), "anularPorCobro")) || !/\.soltarSuelta\(pi, /.test(cuerpoFn(sinComent(L), "anularPorCobro"))) falla(G, L, 0, "anularPorCobro: anula los boletos y libera la tarjeta");
     // C-002 (0175) · lib/patrocinio.ts también retiene y captura en la plataforma: su propio cobro directo a To'Latino en sesión, con 3-D Secure
     // (no son boletos; patrocinioDelServidor vigila que capture exactamente el precio del servidor y que suelte lo retenido si algo falla).
-    for (const x of codigo) if (/^apps\/web\/.*\.tsx?$/.test(x) && x !== L && x !== "apps/web/lib/pagos/pasarela.ts" && x !== "apps/web/lib/patrocinio.ts" && /capturarPlataforma\(|retenerPlataforma\(/.test(sinComent(x))) falla(G, x, 0, "solo lib/boletos.ts cobra boletos");
+    // 9w-2 · lib/repartidor-dinero.ts también: el cargo separado de cada tramo de un repartidor independiente (retenerTramo / cobrarTramo; sus guardianes
+    // sinRepartidorSinCobro y propinaIntegra miran que solo se cobra con repartidor y que la base pone el monto).
+    for (const x of codigo) if (/^apps\/web\/.*\.tsx?$/.test(x) && x !== L && x !== "apps/web/lib/pagos/pasarela.ts" && x !== "apps/web/lib/patrocinio.ts" && x !== "apps/web/lib/repartidor-dinero.ts" && /capturarPlataforma\(|retenerPlataforma\(/.test(sinComent(x))) falla(G, x, 0, "solo lib/boletos.ts cobra boletos");
     // 9t9 · Con su orden antes del tope (barridoUnoPorUno).
     if (!/o\.kind not in \('market_order', 'hold', 'tickets'\)\s+order by p\.held_at nulls first, p\.id limit 20/.test(readFileSync("apps/web/lib/cobros.ts", "utf8"))) falla(G, "apps/web/lib/cobros.ts", 0, "repararPagos no toca boletos (los repara repararBoletos, que captura sin comisión de destino)");
   },
@@ -4363,7 +4365,9 @@ const guardianes = {
       if (!/^apps\/web\/.*\.tsx?$/.test(x)) continue;
       const tx = sinComent(x);
       // 9t6 · lib/revision-pasarela.ts revierte (nunca transfiere) la transferencia que Stripe hizo DE MÁS, decidida en una gateway_review (devolucionSobraEnDosPasos).
-      if (x !== L && x !== "apps/web/lib/pagos/pasarela.ts" && (x === "apps/web/lib/revision-pasarela.ts" ? /pasarela\.transferir\(/ : /pasarela\.transferir\(|revertirTransferencia\(/).test(tx)) falla(G, x, 0, "solo lib/evt-liquidacion.ts transfiere al organizador");
+      // 9w-2 · lib/repartidor-dinero.ts transfiere a la cuenta de un REPARTIDOR (su pago, uno por semana: pagoRepartidorUnaVez) y revierte la de un pago
+      // fallido (con su intención: devolucionPreguntaALaPasarela); nunca a un organizador.
+      if (x !== L && x !== "apps/web/lib/pagos/pasarela.ts" && x !== "apps/web/lib/repartidor-dinero.ts" && (x === "apps/web/lib/revision-pasarela.ts" ? /pasarela\.transferir\(/ : /pasarela\.transferir\(|revertirTransferencia\(/).test(tx)) falla(G, x, 0, "solo lib/evt-liquidacion.ts transfiere al organizador");
       for (const q of tx.match(/`[^`]*`/g) ?? []) if (/update event_settlements set[^`]*\b(gross_cents|fee_cents|refunded_cents|disputed_cents|base_cents|carry_cents|net_cents|destination)\s*=/.test(q)) falla(G, x, 0, "los montos de una liquidación los pone la base, nunca la app");
     }
     if (existsSync(R) && !/liq\.liquidar\(\)/.test(readFileSync(R, "utf8"))) falla(G, R, 0, "la liquidación del martes corre en el barrido");
@@ -20005,7 +20009,9 @@ const guardianes = {
     if (!existsSync(BA) || !/\["devolucionesPago", \(\) => cobros\.barrerDevolucionesPago\(\)\]/.test(sinComent(BA))) falla(G, BA, 0, "las devoluciones que quedaron a medias se terminan en el barrido central (barrerDevolucionesPago)");
     // Nadie más devuelve: solo los dos pasos de cobros, los de boletos (6d) y el patrocinio (la base decide el monto al terminar, antes de la pasarela).
     // 9t6 · Y la devolución de lo que Stripe cobró DE MÁS (gateway_refunds: anotada en la decisión, mandada con su llave en ejecutarDevolucionSobra).
-    const PERMITIDOS = { [CB]: ["ejecutarDevolucionPago"], "apps/web/lib/boletos-despues.ts": ["ejecutarDevolucion"], "apps/web/lib/patrocinio.ts": ["ejecutarDevolucionPat"], "apps/web/lib/revision-pasarela.ts": ["ejecutarDevolucionSobra"] };
+    const PERMITIDOS = { [CB]: ["ejecutarDevolucionPago"], "apps/web/lib/boletos-despues.ts": ["ejecutarDevolucion"], "apps/web/lib/patrocinio.ts": ["ejecutarDevolucionPat"], "apps/web/lib/revision-pasarela.ts": ["ejecutarDevolucionSobra"],
+      // 9w-2 · La devolución de un cargo de tramo (leg_charge_refunds: anotada en devolverTramo, mandada con su llave en ejecutarDevolucionTramo).
+      "apps/web/lib/repartidor-dinero.ts": ["ejecutarDevolucionTramo"] };
     for (const f of codigo) {
       if (!/^apps\/web\/(lib|app)\/.+\.tsx?$/.test(f) || f.startsWith("apps/web/lib/pagos/")) continue;
       const s = sinComent(f);
@@ -20572,7 +20578,10 @@ const guardianes = {
     // (1) Por clase: cada llamada que devuelve o revierte, con su marca antes y su dato.
     const PA = "apps/web/lib/patrocinio.ts";
     const TABLA = { [CB]: { ejecutarDevolucionPago: "refunds" }, [BO]: { ejecutarDevolucion: "refunds" }, [LQ]: { ejecutarReversion: "event_settlement_reversals" }, [RV]: { ejecutarDevolucionSobra: "gateway_refunds" },
-      [PA]: { ejecutarDevolucionPat: "sponsorship_refunds" } };
+      [PA]: { ejecutarDevolucionPat: "sponsorship_refunds" },
+      // 9w-2 · La devolución de un cargo de tramo y la reversión del pago fallido a un repartidor: la parte (1) (marca y dato); la consulta pasada la llave
+      // y «Resolver a mano» de estas dos son de 9w-12 (LAUNCH): hasta entonces, pasada la llave alertan y no se vuelven a mandar.
+      "apps/web/lib/repartidor-dinero.ts": { ejecutarDevolucionTramo: "leg_charge_refunds", ejecutarReversionRepartidor: "driver_payout_reversals" } };
     const PENDIENTE = {};
     for (const f of codigo) {
       if (!/^apps\/web\/(lib|app)\/.+\.tsx?$/.test(f) || f.startsWith("apps/web/lib/pagos/")) continue;
@@ -22143,7 +22152,8 @@ const guardianes = {
       if (f === LQ || f === "apps/web/lib/pagos/pasarela.ts") continue;
       const t = sinComent(f);
       if (/update\s+event_settlements\b[^`]*?\bstatus\s*=\s*'paying'\s*(?:,|where)/.test(t)) falla(G, f, 0, "pasa una liquidación a 'paying' fuera de liquidar (que mira las devoluciones fallidas)");
-      if (/pasarela\.transferir\(/.test(t) && /^(apps|services)\//.test(f) && !/^apps\/web\/lib\/pagos\//.test(f)) falla(G, f, 0, "le transfiere al organizador fuera de evt-liquidacion › pagarUna");
+      // 9w-2 · El pago de un repartidor (lib/repartidor-dinero.ts › ejecutarPago) no es de un organizador: lo vigila pagoRepartidorUnaVez.
+      if (/pasarela\.transferir\(/.test(t) && /^(apps|services)\//.test(f) && !/^apps\/web\/lib\/pagos\//.test(f) && f !== "apps/web/lib/repartidor-dinero.ts") falla(G, f, 0, "le transfiere al organizador fuera de evt-liquidacion › pagarUna");
     }
     // (D) La carrera: la base frena 'paying' dentro de la transacción; liquidar lo retiene (no tumba la tarea). «Soltar» no suelta una 'devolucion'.
     if (!/\} catch \(e\) \{\s*if \(!\/evt_liq_fallida:\/\.test\(String\(\(e as Error\)\?\.message \?\? ""\)\)\) throw e;\s*await retenerAuto\(s\.id, "devolucion"\)/.test(li)) falla(G, LQ, 0, "liquidar: si la base frena 'paying' (evt_liq_fallida, una carrera), se retiene por 'devolucion' y la tarea no sale fallida");

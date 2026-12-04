@@ -41,11 +41,12 @@ export async function registrarDisputaEn(c: PoolClient, x: DatosDisputa): Promis
     // m1 · El estado de antes (para la auditoría del cierre, si este evento la deja ganada, perdida o devuelta).
     const antes = (await c.query<{ st: string }>(`select status as st from disputes where stripe_dispute_id = $1 for update`, [x.stripeId])).rows[0]?.st ?? null;
     const dq = await c.query<{ id: string; nuevo: boolean; st: string; city: string | null }>(
-      `insert into disputes (stripe_dispute_id, payment_id, operation_id, business_id, city_id, amount_cents, reason, status, evidence_due_by, simulated)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+      `insert into disputes (stripe_dispute_id, payment_id, operation_id, business_id, city_id, amount_cents, reason, status, evidence_due_by, simulated, leg_charge_id)
+       values ($1, $2, $3, $4, coalesce($5, (select l.city_id from leg_charges l where l.pi = $11::text)), $6, $7, $8, $9, $10, (select l.id from leg_charges l where l.pi = $11::text))
        on conflict (stripe_dispute_id) do update set status = case when disputes.status in ('won', 'lost', 'accepted') then disputes.status else excluded.status end, updated_at = now()
        returning id::text, (xmax = 0) as nuevo, status as st, city_id as city`,
-      [x.stripeId, p?.id ?? null, p?.op ?? null, p?.biz ?? null, p?.city ?? null, Math.max(0, Math.round(x.amount)), MOTIVO[x.reason] ? x.reason : "general", st, x.dueBy, !!x.simulated]);
+      // 9w-2 · $11: el intento; si es el cobro de un tramo (leg_charges), la disputa queda atada a él (su dinero no se cobra mientras siga abierta).
+      [x.stripeId, p?.id ?? null, p?.op ?? null, p?.biz ?? null, p?.city ?? null, Math.max(0, Math.round(x.amount)), MOTIVO[x.reason] ? x.reason : "general", st, x.dueBy, !!x.simulated, x.pi]);
     const d = dq.rows[0]!;
     if (d.nuevo) {
       if (p) await c.query(`update payments set failure_code = 'dispute', updated_at = now() where id = $1::bigint`, [p.id]);

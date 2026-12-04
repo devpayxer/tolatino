@@ -1,0 +1,563 @@
+import "server-only";
+import type { PoolClient } from "pg";
+import { auditar, type Staff } from "./admin";
+import { db, tx } from "./db";
+import { usd } from "./dinero-comun";
+import { SIN_RESPUESTA } from "./cobro-fuera";
+import { pasarela } from "./pagos/pasarela";
+import { pideVerificar } from "./pagos/verificacion";
+
+/* 9w-2 · El dinero del repartidor independiente (decisiones AZ y BA, 3 dic; plan repartidor-envios-mandao.md §2.5 y §3; migración 0269). Sin pantallas:
+   las del repartidor (Ganancias, «Cobrar ahora») son 9w-8 y las del Super Admin (Pagos a repartidores) 9w-9; este archivo es lo que ellas llaman.
+   · Cargos y transferencias SEPARADOS (como los boletos): cada tramo se cobra a la plataforma (transfer_group leg-<tramo>), se retiene al pedir, se cobra al
+     «Recogí» SOLO con repartidor (sinRepartidorSinCobro) y se suelta si nadie lo tomó. Lo que se cobra y lo que gana el repartidor lo pone la base desde la
+     cotización guardada (0268); el cliente nunca manda montos (salvo la propina, que es 100 % del repartidor: propinaIntegra).
+   · El libro (driver_ledger) es solo inserción; el saldo es su derivado (driver_balances, lo escribe el trigger del libro; nunca baja de cero: saldoEsElLibro).
+   · El pago del lunes: uno por persona y semana ISO (weekly:<persona>:<semana>; pagoRepartidorUnaVez). «Cobrar ahora»: la base calcula el cargo, cuenta las
+     veces del día y no deja pedir más de lo disponible (cobrarAhoraNoSobregira). Transferencia (idem drvpay-<pago>) y payout desde la cuenta del repartidor
+     (idem drvpo-<pago>); un payout que falla devuelve el dinero al saldo (asiento payout_failed, una vez) y la transferencia se revierte.
+   · Todo detrás de «repartidor.dinero» (y «repartidor.cobrar_ahora»), apagados de fábrica: la base no cobra tramos ni paga a nadie mientras lo estén.
+   · No toca el cobro de los pedidos que no usan independientes (payments / cobros.ts). Cómo se ata el pedido de comida con independiente es de 9w-4. */
+type Bi = { es: string; en: string };
+const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });
+type No = ReturnType<typeof no>;
+const ISO = (c: string) => `to_char((${c}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+const ID = /^[0-9]{1,18}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/* Lo que la base dice (sus raise) en palabras para la persona. Nunca se muestra el error crudo. */
+function enPalabras(e: unknown): Bi {
+  const m = String((e as Error)?.message ?? e);
+  if (/está apagado|repartidor\.dinero|cobrar_ahora/.test(m)) return { es: "Esto todavía no está disponible en tu ciudad.", en: "This is not available in your city yet." };
+  if (/no sobregira/.test(m)) return { es: "Eso es más de lo que tienes disponible para cobrar.", en: "That is more than you have available to cash out." };
+  if (/veces hoy/.test(m)) return { es: "Ya cobraste las veces que se puede hoy. Mañana puedes otra vez, o espera el pago del lunes.", en: "You already cashed out as many times as allowed today. Try again tomorrow, or wait for Monday's payout." };
+  if (/el mínimo para cobrar/.test(m)) return { es: "El monto es menor que el mínimo para cobrar ahora.", en: "The amount is below the minimum to cash out now." };
+  if (/en pausa/.test(m)) return { es: "Tus pagos están en pausa. Escríbenos desde Ayuda.", en: "Your payouts are paused. Write to us from Help." };
+  if (/sin cuenta de pagos|no admite pago al momento/.test(m)) return { es: "Conecta tu cuenta de pagos (y una tarjeta de débito para cobrar al momento).", en: "Connect your payout account (and a debit card to cash out instantly)." };
+  if (/venció/.test(m)) return { es: "El precio venció. Vuelve a pedirlo.", en: "The price expired. Ask for it again." };
+  return { es: "No se pudo hacer. Intenta otra vez.", en: "It could not be done. Try again." };
+}
+
+/* ════════════════════ La cuenta Express de la persona ════════════════════ */
+/* El enlace para conectar (o seguir conectando) su cuenta de pagos. Solo la persona (la pantalla pasa su id de la sesión), con perfil de repartidor. */
+export async function abrirCuentaRepartidor(userId: string): Promise<{ ok: true; enlace: string } | No> {
+  if (!UUID.test(userId)) return no("No encontramos tu perfil de repartidor.", "We could not find your driver profile.");
+  const p = (await db().query<{ nombre: string; on: boolean; acct: string | null }>(
+    `select p.display_name as nombre, repartidor_dinero_on(p.user_id) as on, a.stripe_account_id as acct
+       from driver_profiles p left join driver_stripe_accounts a on a.user_id = p.user_id where p.user_id = $1::uuid`, [userId])).rows[0];
+  if (!p) return no("No encontramos tu perfil de repartidor.", "We could not find your driver profile.");
+  if (!p.on) return no("Esto todavía no está disponible en tu ciudad.", "This is not available in your city yet.");
+  let acct = p.acct;
+  if (!acct) {
+    const nueva = await pasarela.cuentaRepartidorCrear(userId, p.nombre);
+    // Dos toques a la vez: la cuenta es la misma (idem acct-drv-<persona>) y la fila, una.
+    await db().query(`insert into driver_stripe_accounts (user_id, city_id, stripe_account_id, simulated) values ($1::uuid, null, $2, $3) on conflict (user_id) do nothing`,
+      [userId, nueva, nueva.startsWith("acct_sim_")]);
+    acct = (await db().query<{ a: string }>(`select stripe_account_id as a from driver_stripe_accounts where user_id = $1::uuid`, [userId])).rows[0]!.a;
+  }
+  return { ok: true, enlace: await pasarela.cuentaEnlace(acct, "/repartidor?t=pagos&vuelta=1", "/repartidor?t=pagos") };
+}
+
+/* Simulador del sandbox: completar el alta de la cuenta del repartidor (la ruta /api/pagos/simulador/alta, solo esa persona). Banco y tarjeta de
+   prueba: queda lista para el lunes y para cobrar al momento. Devuelve a dónde volver, o null si el enlace no es suyo. */
+export async function simAltaRepartidor(userId: string, cuenta: string): Promise<string | null> {
+  if (pasarela.modo() !== "simulador" || cuenta !== `acct_sim_drv-${userId}`) return null;
+  await tx(async (c) => {
+    const u = await c.query(`update driver_stripe_accounts set status = 'enabled', payouts_enabled = true, instant_enabled = true, requirements = '[]'::jsonb, bank_last4 = '6789'
+                              where user_id = $1::uuid and stripe_account_id = $2 and simulated and status <> 'enabled' returning city_id`, [userId, cuenta]);
+    if (u.rowCount) await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('user', $1, 'repartidor.cuenta_pagos', 'user', $1, $2, '{"modo":"simulador"}'::jsonb)`,
+      [userId, u.rows[0]!.city_id]);
+  });
+  return "/repartidor?t=pagos&vuelta=1";
+}
+
+/* El webhook account.updated de una cuenta de repartidor (en la transacción del evento). Devuelve si escribió su fila. */
+export async function cuentaRepartidorDesdeStripe(c: PoolClient, o: Record<string, unknown>): Promise<boolean> {
+  const req = (o.requirements as { currently_due?: string[] } | undefined)?.currently_due ?? [];
+  const ext = (o.external_accounts as { data?: { last4?: string; available_payout_methods?: string[] }[] } | undefined)?.data?.[0];
+  const pagos = !!o.payouts_enabled, l4 = ext?.last4 && /^[0-9]{4}$/.test(ext.last4) ? ext.last4 : null;
+  return ((await c.query(`update driver_stripe_accounts set payouts_enabled = $2, instant_enabled = $3, requirements = $4::jsonb, bank_last4 = coalesce($5, bank_last4),
+                                 status = case when $2 and jsonb_array_length($4::jsonb) = 0 then 'enabled' when jsonb_array_length($4::jsonb) > 0 then 'restricted' else 'pending' end
+                           where stripe_account_id = $1`, [String(o.id), pagos, !!ext?.available_payout_methods?.includes("instant"), JSON.stringify(req.slice(0, 20)), l4])).rowCount ?? 0) > 0;
+}
+
+/* ════════════════════ El cobro de cada tramo ════════════════════ */
+export type ClaseCobro = "leg" | "tip" | "return" | "cancel";
+export type Retenido = { ok: true; cobro: string; monto: number; estado: "retenido" | "verificar"; verificar?: unknown } | No;
+/* Retener lo de un tramo (o su propina, su vuelta o su cancelación). Primero la intención en el libro (leg_charges 'pending', con su llave: la misma llave
+   es el mismo cobro), luego Stripe (retenerPlataforma, idem tramo-<cobro>). Montos: los pone la base desde la cotización; la propina, su monto (entero al
+   repartidor). Lo llaman el pedido de comida con independiente (9w-4), Envíos y Mandao (9w-10, 9w-11). */
+export async function retenerTramo(x: { tramo: string | number; clase: ClaseCobro; quien: string; pm: string; llave: string; cotizacion?: string | number | null;
+  operacion?: string | number | null; propinaCents?: number; cliente?: string | null }): Promise<Retenido> {
+  const tramo = String(x.tramo);
+  if (!ID.test(tramo) || !UUID.test(x.quien) || !/^[A-Za-z0-9:_-]{3,120}$/.test(x.llave)) return no("Faltan datos del envío.", "Delivery details are missing.");
+  if (x.clase === "tip" && !(Number.isInteger(x.propinaCents) && x.propinaCents! >= 1 && x.propinaCents! <= 20000)) return no(`La propina va de ${usd(1)} a ${usd(20000)}.`, `The tip goes from ${usd(1)} to ${usd(20000)}.`);
+  if (x.clase !== "tip" && (x.cotizacion == null || !ID.test(String(x.cotizacion)))) return no("Falta el precio del envío.", "The delivery price is missing.");
+  let fila: { id: string; monto: number; estado: string; pi: string | null; ciudad: string };
+  try {
+    fila = await tx(async (c) => {
+      const ins = await c.query<{ id: string; monto: number; estado: string; pi: string | null; ciudad: string }>(
+        `insert into leg_charges (leg_id, kind, city_id, operation_id, payer_user, quote_id, amount_cents, driver_cents, platform_cents, transfer_group, idem_key, simulated)
+         values ($1::bigint, $2, null, $3::bigint, $4::uuid, $5::bigint, $6::int, $6::int, 0, null, $7, $8)
+         on conflict (idem_key) do nothing returning id::text, amount_cents as monto, status as estado, pi, city_id as ciudad`,
+        [tramo, x.clase, x.operacion == null ? null : String(x.operacion), x.quien, x.clase === "tip" ? null : String(x.cotizacion), x.clase === "tip" ? x.propinaCents! : 1, `tramo:${x.llave}`, pasarela.modo() === "simulador"]);
+      if (ins.rows[0]) return ins.rows[0];
+      const ya = (await c.query<{ id: string; monto: number; estado: string; pi: string | null; ciudad: string; tramo: string; clase: string; quien: string }>(
+        `select id::text, amount_cents as monto, status as estado, pi, city_id as ciudad, leg_id::text as tramo, kind as clase, payer_user::text as quien from leg_charges where idem_key = $1`, [`tramo:${x.llave}`])).rows[0]!;
+      // La misma llave para otro tramo, otra clase u otra persona es un error (como Stripe con Idempotency-Key).
+      if (ya.tramo !== tramo || ya.clase !== x.clase || ya.quien !== x.quien) throw new Error("llave de otro cobro");
+      return ya;
+    });
+  } catch (e) { return { ok: false, msg: enPalabras(e) }; }
+  if (fila.estado === "held") return { ok: true, cobro: fila.id, monto: fila.monto, estado: "retenido" };
+  if (fila.estado !== "pending") return no("Ese cobro ya terminó. Vuelve a intentarlo.", "That charge already ended. Try again.");
+  const r = await pasarela.retenerPlataforma({ centavos: fila.monto, pm: x.pm, cliente: x.cliente ?? null, idem: `tramo-${fila.id}`, grupo: `leg-${tramo}`,
+    meta: { leg_charge: fila.id, leg: tramo, kind: x.clase, tl_intencion: `leg_charges:${fila.id}` }, usuario: { id: x.quien, ciudad: fila.ciudad } });
+  if (!r.ok) {
+    await db().query(`update leg_charges set status = 'failed', failure_code = $2 where id = $1::bigint and status = 'pending'`, [fila.id, String(r.codigo).slice(0, 60)]);
+    return { ok: false, msg: r.mensaje };
+  }
+  if (r.estado === "accion") {
+    // El banco pide verificar: el cobro queda pendiente con su intento (nunca se suelta ni se pide otra tarjeta); la hoja lo confirma y se vuelve a llamar
+    // con la MISMA llave (no cobra dos veces).
+    const v = pideVerificar(r);
+    await db().query(`update leg_charges set pi = $2 where id = $1::bigint and pi is null`, [fila.id, r.pi]);
+    return { ok: true, cobro: fila.id, monto: fila.monto, estado: "verificar", verificar: v?.verificar };
+  }
+  await db().query(`update leg_charges set pi = $2, status = 'held' where id = $1::bigint and status = 'pending'`, [fila.id, r.pi]);
+  return { ok: true, cobro: fila.id, monto: fila.monto, estado: "retenido" };
+}
+
+/* Cobrar lo retenido al «Recogí»: SOLO con repartidor (la base lo impone). La propina, solo al repartidor que llevó el tramo. Idempotente. */
+export async function cobrarTramo(cobro: string, repartidor: string): Promise<{ ok: true } | No> {
+  if (!ID.test(cobro) || !UUID.test(repartidor)) return no("Falta el repartidor.", "The driver is missing.");
+  const c = (await db().query<{ pi: string | null; monto: number; estado: string; drv: string | null; clase: string; tramo: string }>(
+    `select pi, amount_cents as monto, status as estado, driver_user::text as drv, kind as clase, leg_id::text as tramo from leg_charges where id = $1::bigint`, [cobro])).rows[0];
+  if (!c) return no("No encontramos ese cobro.", "We could not find that charge.");
+  if (["captured", "partially_refunded", "refunded"].includes(c.estado)) return c.drv === repartidor ? { ok: true } : no("Ese cobro es de otro repartidor.", "That charge belongs to another driver.");
+  if (c.estado !== "held" || !c.pi) return no("Ese cobro no está retenido.", "That charge is not on hold.");
+  // La propina, solo al repartidor que llevó el tramo: se mira ANTES de cobrar en Stripe (la base lo vuelve a imponer al marcarla cobrada).
+  if (c.clase === "tip" && !(await db().query(`select 1 from leg_charges b where b.leg_id = $1::bigint and b.kind = 'leg' and b.driver_user = $2::uuid and b.status in ('captured', 'partially_refunded', 'refunded')`, [c.tramo, repartidor])).rowCount)
+    return no("La propina es del repartidor que llevó el pedido.", "The tip belongs to the driver who delivered the order.");
+  // El repartidor primero (una vez), luego Stripe, luego el estado: sin repartidor la base no deja quedar «cobrado».
+  const t = await db().query(`update leg_charges set driver_user = $2::uuid where id = $1::bigint and status = 'held' and (driver_user is null or driver_user = $2::uuid)`, [cobro, repartidor]);
+  if (!t.rowCount) return no("Ese cobro es de otro repartidor.", "That charge belongs to another driver.");
+  const r = await pasarela.capturarPlataforma(c.pi, c.monto);
+  if (!r.ok) {
+    await db().query(`update leg_charges set status = 'failed', failure_code = $2 where id = $1::bigint and status = 'held'`, [cobro, r.codigo.slice(0, 60)]);
+    return no("El banco no dejó cobrar este envío.", "The bank did not allow charging this delivery.");
+  }
+  const k = await db().query<{ ciudad: string }>(`update leg_charges set status = 'captured' where id = $1::bigint and status = 'held' returning city_id as ciudad`, [cobro]);
+  // Stripe ya lo tenía capturado con otro monto (un reintento o una respuesta perdida): el equipo de dinero lo sabe, una vez por cobro.
+  await (await import("./dinero-alertas")).alertarOtroMonto("leg_charges", cobro, c.monto, r.cobrado, { ciudad: k.rows[0]?.ciudad ?? null,
+    que: { es: `El tramo ${c.tramo} (cobro ${cobro})`, en: `Leg ${c.tramo} (charge ${cobro})` } });
+  return { ok: true };
+}
+
+/* Nadie tomó el tramo (o se canceló antes de recoger): se suelta todo lo retenido del tramo, nunca se cobra. Lo pendiente que no llegó a Stripe queda
+   fallido. Se suelta por la regla de las retenciones sueltas (cobros › soltarSuelta: dice lo que pasó y alerta una vez si Stripe no la suelta o ya la había
+   cobrado; sin repartidor la base no deja quedar «cobrado»). Devuelve cuántos cobros se soltaron. */
+export async function sinRepartidor(tramo: string | number): Promise<number> {
+  const t = String(tramo);
+  if (!ID.test(t)) return 0;
+  await db().query(`update leg_charges set status = 'failed', failure_code = 'sin_repartidor' where leg_id = $1::bigint and status = 'pending' and pi is null`, [t]);
+  const L = (await db().query<{ id: string; pi: string; monto: number; quien: string; ciudad: string }>(
+    `select c.id::text, c.pi, c.amount_cents as monto, c.payer_user::text as quien, c.city_id as ciudad from leg_charges c where c.leg_id = $1::bigint and c.status in ('held', 'pending') and c.pi is not null order by c.id`, [t])).rows;
+  const { soltarSuelta } = await import("./cobros");
+  let n = 0;
+  for (const c of L) {
+    const r = await soltarSuelta(c.pi, { que: { es: `El tramo ${t} sin repartidor (cobro ${c.id})`, en: `Leg ${t} with no driver (charge ${c.id})` }, monto: c.monto, persona: c.quien, ciudad: c.ciudad, luego: "nadie" });
+    if (r.e === "liberada") { const u = await db().query(`update leg_charges set status = 'released' where id = $1::bigint and status in ('held', 'pending')`, [c.id]); n += u.rowCount ?? 0; }
+    // «cobrada» o «retenida»: no se marca suelto (el libro no afirma lo que no pasó); la alerta hold_stuck ya la tiene el equipo.
+  }
+  return n;
+}
+
+/* Entregado: cobra la propina retenida (al mismo repartidor) y asienta en su libro lo de cada cobro capturado del tramo. Una vez por cobro (la llave
+   cargo:<cobro>): repetir no paga dos veces. Devuelve cuántos asientos nuevos. */
+export async function asentarEntrega(tramo: string | number): Promise<number> {
+  const t = String(tramo);
+  if (!ID.test(t)) return 0;
+  const drv = (await db().query<{ d: string }>(`select l.driver_user::text as d from leg_charges l where l.leg_id = $1::bigint and l.kind = 'leg' and l.status in ('captured', 'partially_refunded', 'refunded') order by l.id desc limit 1`, [t])).rows[0]?.d;
+  if (drv) for (const p of (await db().query<{ id: string }>(`select l.id::text from leg_charges l where l.leg_id = $1::bigint and l.kind = 'tip' and l.status = 'held' order by l.id`, [t])).rows) await cobrarTramo(p.id, drv);
+  return asentarCobros(t);
+}
+async function asentarCobros(tramo: string): Promise<number> {
+  return (await db().query(
+    `insert into driver_ledger (user_id, city_id, kind, amount_cents, leg_id, charge_id, idempotency_key)
+     select c.driver_user, c.city_id, case c.kind when 'leg' then 'delivery_pay' when 'tip' then 'tip' when 'return' then 'return_pay' else 'cancel_pay' end,
+            c.driver_cents, c.leg_id, c.id, 'cargo:' || c.id
+       from leg_charges c where c.leg_id = $1::bigint and c.status in ('captured', 'partially_refunded', 'refunded') and c.driver_cents > 0 order by c.id
+     on conflict (idempotency_key) do nothing`, [tramo])).rowCount ?? 0;
+}
+
+/* Cancelación con el repartidor en camino (o la vuelta de lo que no se pudo entregar): su propio cargo, retenido y cobrado al momento, entero al
+   repartidor (la base pone el monto de la tarifa de la cotización), y su asiento. */
+export async function cobrarAlRepartidor(x: { tramo: string | number; clase: "cancel" | "return"; quien: string; pm: string; llave: string; cotizacion: string | number; repartidor: string; cliente?: string | null }): Promise<{ ok: true; cobro: string; monto: number } | No> {
+  const r = await retenerTramo({ tramo: x.tramo, clase: x.clase, quien: x.quien, pm: x.pm, llave: x.llave, cotizacion: x.cotizacion, cliente: x.cliente });
+  if (!r.ok) return r;
+  if (r.estado !== "retenido") return no("El banco pide verificar este cobro.", "The bank asks to verify this charge.");
+  const c = await cobrarTramo(r.cobro, x.repartidor);
+  if (!c.ok) return c;
+  await asentarCobros(String(x.tramo));
+  return { ok: true, cobro: r.cobro, monto: r.monto };
+}
+
+/* Devolver al cliente (todo o parte) de un cobro de tramo: desde la plataforma (es un cargo separado), con su intención y su llave antes de Stripe. Al
+   repartidor no se le quita nada (To'Latino absorbe; un reclamo al repartidor es reclamarAlRepartidor, aparte). Solo el equipo con «Transacciones ›
+   aprobar», con motivo y auditoría. */
+export async function devolverTramo(s: Staff, cobro: string, centavos: number, motivo: string, llave: string): Promise<{ ok: true } | No> {
+  if (!s.puede("tx", "aprobar")) return no("No tienes permiso para devolver dinero.", "You do not have permission to refund money.");
+  const m = String(motivo ?? "").replace(/\s+/g, " ").trim();
+  if (m.length < 3 || m.length > 200) return no("Escribe el motivo (de 3 a 200 letras).", "Write the reason (3 to 200 characters).");
+  if (!ID.test(cobro) || !Number.isInteger(centavos) || centavos < 1 || !/^[A-Za-z0-9:_-]{3,120}$/.test(llave)) return no("Revisa el monto.", "Check the amount.");
+  let d: { id: string; pi: string; estado: string; ciudad: string };
+  try {
+    d = await tx(async (c) => {
+      const ins = (await c.query<{ id: string; ciudad: string }>(
+        `insert into leg_charge_refunds (charge_id, city_id, amount_cents, reason, idem_key, created_by) values ($1::bigint, null, $2, $3, $4, $5::uuid)
+         on conflict (idem_key) do nothing returning id::text, city_id as ciudad`, [cobro, centavos, m, `dev:${llave}`, s.id])).rows[0];
+      if (ins) await auditar(c, { actor: s.id, action: "repartidor.devolver_tramo", targetKind: "leg_charge", targetId: cobro, city: ins.ciudad, after: { monto: usd(centavos) }, reason: m });
+      return (await c.query<{ id: string; pi: string; estado: string; ciudad: string }>(
+        `select r.id::text, c.pi, r.status as estado, r.city_id as ciudad from leg_charge_refunds r join leg_charges c on c.id = r.charge_id where r.idem_key = $1 and r.charge_id = $2::bigint`, [`dev:${llave}`, cobro])).rows[0]!;
+    });
+  } catch (e) { return { ok: false, msg: /más de lo cobrado/.test(String((e as Error)?.message)) ? { es: "No se puede devolver más de lo cobrado.", en: "You cannot refund more than was charged." } : enPalabras(e) }; }
+  if (d.estado === "done") return { ok: true };
+  const e = await ejecutarDevolucionTramo(d.id);
+  if (e === "done") return { ok: true };
+  return e === "pending" ? no("La devolución va en camino. Si Stripe no contesta, la volvemos a intentar solos.", "The refund is on its way. If Stripe does not answer, we will try again on our own.")
+    : no("Stripe no aceptó la devolución. El equipo de dinero ya lo sabe.", "Stripe did not accept the refund. The money team already knows.");
+}
+
+/* La devolución de un tramo como intención (9t7, como refunds): que se manda (sent_at) y su dato buscable (gateway_ref) ANTES de la pasarela, en una
+   sentencia; la llave de la fila mientras Stripe la recuerda (HORAS_LLAVE_STRIPE). done: salió (ahora o antes); pending: en camino (sin respuesta, o
+   pasada la llave: alerta refund_stuck y una persona la mira en Stripe; la consulta automática y «Resolver a mano» de estas son 9w-12, LAUNCH); failed:
+   Stripe dijo que no (alerta). Una resuelta a mano nunca se vuelve a mandar. Lo llaman devolverTramo y el barrido. */
+type Dv = { id: string; st: "pending" | "done" | "failed"; mano: boolean; amt: number; idem: string; kn: number; pi: string; vieja: boolean; n: number; city: string; tramo: string };
+const leerDv = async (id: string) => (await db().query<Dv>(
+  `select r.id::text, r.status as st, r.manual_at is not null as mano, r.amount_cents as amt, r.idem_key as idem, r.key_n as kn, c.pi, r.attempts as n, r.city_id as city, c.leg_id::text as tramo,
+          coalesce(r.key_from, r.created_at) <= now() - make_interval(hours => $2::int) as vieja
+     from leg_charge_refunds r join leg_charges c on c.id = r.charge_id where r.id = $1::bigint`, [id, (await import("./cobros")).HORAS_LLAVE_STRIPE])).rows[0];
+export async function ejecutarDevolucionTramo(id: string): Promise<"done" | "pending" | "failed"> {
+  const r = ID.test(id) ? await leerDv(id) : undefined;
+  if (!r) return "failed";
+  if (r.st !== "pending") return r.st;
+  if (r.mano) return "pending";
+  const A = await import("./dinero-alertas");
+  if (r.vieja) {
+    await A.alertar("refund_stuck", `leg_charge_refunds:${r.id}`, { monto: r.amt, ciudad: r.city, detalle: {
+      es: `La devolución ${r.id} de un envío (tramo ${r.tramo}) lleva más de un día sin cerrarse. Ya no se vuelve a mandar sola: búscala en Stripe y, si salió, anótala.`,
+      en: `Delivery refund ${r.id} (leg ${r.tramo}) has been open for more than a day. It is no longer resent on its own: look for it in Stripe and, if it went out, record it.` } }).catch(() => undefined);
+    return "pending";
+  }
+  const m = (await db().query<{ gref: string | null }>(`update leg_charge_refunds set gateway_ref = case when sent_at is null then 'leg_charge_refunds:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now() where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref`, [r.id])).rows[0];
+  if (!m) return ((await leerDv(r.id))?.st ?? "failed");
+  const { llaveDe } = await import("./cobros");
+  // Un cargo de la plataforma (cargos y transferencias separados): sin transferencia ni comisión que revertir; al repartidor no se le quita nada.
+  const g = await pasarela.devolver(r.pi, r.amt, llaveDe(r.idem, r.kn), { plataforma: true, ...(m.gref ? { meta: { tl_intencion: m.gref } } : {}) }).catch(() => ({ ok: false as const, id: undefined, codigo: "error" }));
+  if (g.ok && g.id) return (await cerrarDevolucionTramo(r, g.id)) ? "done" : ((await leerDv(r.id))?.st ?? "pending");
+  const codigo = String(g.codigo ?? "error").slice(0, 60);
+  if (SIN_RESPUESTA.has(codigo) || g.ok) {
+    await db().query(`update leg_charge_refunds set attempts = least(10000, attempts + 1), last_error = left($2, 120) where id = $1::bigint and status = 'pending' and manual_at is null`, [r.id, codigo]);
+    if (r.n + 1 >= 5) await A.alertar("refund_stuck", `leg_charge_refunds:${r.id}`, { monto: r.amt, ciudad: r.city, detalle: {
+      es: `La devolución ${r.id} de un envío no sale (${codigo}). El barrido la sigue intentando con la misma llave.`, en: `Delivery refund ${r.id} is not going through (${codigo}). The sweep keeps trying with the same key.` } }).catch(() => undefined);
+    return "pending";
+  }
+  const f = await db().query(`update leg_charge_refunds set status = 'failed', attempts = least(10000, attempts + 1), last_error = left($2, 120) where id = $1::bigint and status = 'pending' and manual_at is null`, [r.id, codigo]);
+  if (f.rowCount) await A.alertar("refund_failed", `leg_charge_refunds:${r.id}`, { monto: r.amt, ciudad: r.city, detalle: {
+    es: `Stripe no aceptó la devolución ${r.id} de un envío (tramo ${r.tramo}): ${codigo}. Revísala en Stripe y con quien pagó.`, en: `Stripe did not accept delivery refund ${r.id} (leg ${r.tramo}): ${codigo}. Check it in Stripe and with the payer.` } }).catch(() => undefined);
+  return f.rowCount ? "failed" : ((await leerDv(r.id))?.st ?? "pending");
+}
+
+/* El «sí» de la pasarela: UNA vez, en una transacción, la devolución hecha (la base suma lo devuelto al cobro) y su auditoría. */
+async function cerrarDevolucionTramo(r: Dv, refund: string): Promise<boolean> {
+  const ok = await tx(async (c) => {
+    const u = await c.query(`update leg_charge_refunds set status = 'done', stripe_refund_id = $2, last_error = null where id = $1::bigint and status = 'pending' and manual_at is null`, [r.id, refund]);
+    if (!u.rowCount) return false;
+    await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('system', null, 'repartidor.devolucion_hecha', 'leg_charge', $1, $2, $3::jsonb)`,
+      [r.tramo, r.city, JSON.stringify({ devolucion: r.id, monto: usd(r.amt), refund, intencion: `leg_charge_refunds:${r.id}` })]);
+    return true;
+  });
+  if (ok) await (await import("./dinero-alertas")).cerrarAlertaSola("refund_stuck", `leg_charge_refunds:${r.id}`, { es: `Cerrada sola: salió (${refund}).`, en: `Closed by itself: it went out (${refund}).` }).catch(() => undefined);
+  return ok;
+}
+
+/* ════════════════════ El saldo y los movimientos ════════════════════ */
+export type Saldo = { saldo: number; disponible: number; retenido: number; cuenta: { estado: string; pagos: boolean; instante: boolean; banco: string | null; pausada: boolean } | null };
+async function saldoDe(userId: string): Promise<Saldo> {
+  const r = (await db().query<{ saldo: string; disp: string; ret: string; estado: string | null; pagos: boolean | null; instante: boolean | null; banco: string | null; pausada: boolean | null }>(
+    `select driver_saldo($1::uuid)::text as saldo, driver_disponible($1::uuid)::text as disp, driver_retenido($1::uuid)::text as ret,
+            a.status as estado, a.payouts_enabled as pagos, a.instant_enabled as instante, a.bank_last4 as banco, a.payouts_paused as pausada
+       from (select 1) x left join driver_stripe_accounts a on a.user_id = $1::uuid`, [userId])).rows[0]!;
+  return { saldo: Number(r.saldo), disponible: Number(r.disp), retenido: Number(r.ret),
+    cuenta: r.estado ? { estado: r.estado, pagos: !!r.pagos, instante: !!r.instante, banco: r.banco, pausada: !!r.pausada } : null };
+}
+/* El de la persona misma: `yo` es el id de la sesión y solo ve el suyo (ver el de otro = null). */
+export async function miSaldo(yo: string, de: string = yo): Promise<Saldo | null> {
+  if (!UUID.test(yo) || yo !== de) return null;
+  return saldoDe(yo);
+}
+/* El del equipo (Super Admin › Pagos a repartidores, 9w-9): con «Transacciones › ver». */
+export async function saldoRepartidor(s: Staff, userId: string): Promise<Saldo | null> {
+  if (!s.puede("tx", "ver") || !UUID.test(userId)) return null;
+  return saldoDe(userId);
+}
+
+export type Movimiento = { id: string; clase: string; monto: number; tramo: string | null; pago: string | null; nota: string | null; at: string };
+/* Los movimientos del libro, de lo más nuevo a lo más viejo, por cursor (created_at, id). Solo los suyos (o el equipo con «Transacciones › ver»). */
+export async function movimientos(quien: { yo: string } | { staff: Staff }, userId: string, cursor: string | null = null, tope = 30): Promise<{ filas: Movimiento[]; siguiente: string | null } | null> {
+  if (!UUID.test(userId)) return null;
+  if ("yo" in quien ? quien.yo !== userId : !quien.staff.puede("tx", "ver")) return null;
+  const n = Math.min(Math.max(1, Math.floor(tope)), 100);
+  const c = cursor && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z\|[0-9]{1,18}$/.test(cursor) ? cursor.split("|") : null;
+  // La nota del equipo solo la ve el equipo: una consulta fija por cada quien (nunca el texto armado).
+  const V = [userId, c?.[0] ?? null, c?.[1] ?? null, n + 1];
+  const r = ("yo" in quien
+    ? await db().query<Movimiento & { k: string }>(
+      `select l.id::text, l.kind as clase, l.amount_cents as monto, l.leg_id::text as tramo, l.payout_id::text as pago, null::text as nota, ${ISO("l.created_at")} as at,
+              to_char(l.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') || '|' || l.id as k
+         from driver_ledger l where l.user_id = $1::uuid and ($2::timestamptz is null or (l.created_at, l.id) < ($2::timestamptz, $3::bigint))
+        order by l.created_at desc, l.id desc limit $4`, V)
+    : await db().query<Movimiento & { k: string }>(
+      `select l.id::text, l.kind as clase, l.amount_cents as monto, l.leg_id::text as tramo, l.payout_id::text as pago, l.note as nota, ${ISO("l.created_at")} as at,
+              to_char(l.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') || '|' || l.id as k
+         from driver_ledger l where l.user_id = $1::uuid and ($2::timestamptz is null or (l.created_at, l.id) < ($2::timestamptz, $3::bigint))
+        order by l.created_at desc, l.id desc limit $4`, V)).rows;
+  const filas = r.slice(0, n).map(({ k: _k, ...x }) => x);
+  return { filas, siguiente: r.length > n ? r[n - 1]!.k : null };
+}
+
+/* ════════════════════ Ajustes y reclamos (el equipo) ════════════════════ */
+/* Un ajuste (+ o −) o un reclamo (−, de un tramo) en el libro: «Transacciones › aprobar», con nota (3 a 300) y auditoría en la misma transacción. Nunca deja
+   el saldo bajo cero (la base lo impide): lo que no alcance se gestiona fuera, con nota. Idempotente por `llave`. */
+export async function asientoDelEquipo(s: Staff, x: { repartidor: string; clase: "adjustment" | "clawback"; centavos: number; nota: string; llave: string; tramo?: string | number | null }): Promise<{ ok: true } | No> {
+  if (!s.puede("tx", "aprobar")) return no("No tienes permiso para mover el saldo de un repartidor.", "You do not have permission to change a driver's balance.");
+  const m = String(x.nota ?? "").replace(/\s+/g, " ").trim();
+  if (m.length < 3 || m.length > 300) return no("Escribe la nota (de 3 a 300 letras).", "Write the note (3 to 300 characters).");
+  if (!UUID.test(x.repartidor) || !Number.isInteger(x.centavos) || x.centavos === 0 || Math.abs(x.centavos) > 100000 || !/^[A-Za-z0-9:_-]{3,120}$/.test(x.llave)) return no("Revisa el monto.", "Check the amount.");
+  if (x.clase === "clawback" && (x.centavos > 0 || x.tramo == null || !ID.test(String(x.tramo)))) return no("Un reclamo es un monto negativo de un tramo.", "A clawback is a negative amount from a leg.");
+  try {
+    await tx(async (c) => {
+      const ins = (await c.query<{ ciudad: string }>(
+        `insert into driver_ledger (user_id, city_id, kind, amount_cents, leg_id, idempotency_key, note, created_by) values ($1::uuid, null, $2, $3, $4::bigint, $5, $6, $7::uuid)
+         on conflict (idempotency_key) do nothing returning city_id as ciudad`, [x.repartidor, x.clase, x.centavos, x.tramo == null ? null : String(x.tramo), `equipo:${x.llave}`, m, s.id])).rows[0];
+      if (ins) await auditar(c, { actor: s.id, action: x.clase === "clawback" ? "repartidor.reclamo" : "repartidor.ajuste", targetKind: "user", targetId: x.repartidor, city: ins.ciudad,
+        after: { monto: usd(x.centavos), tramo: x.tramo ?? null }, reason: m });
+    });
+  } catch (e) {
+    return { ok: false, msg: /balance_cents|driver_balances_balance_cents_check/.test(String((e as Error)?.message)) ? { es: "Eso dejaría el saldo bajo cero. Reclama lo que alcanza y anota el resto.", en: "That would leave the balance below zero. Claim what is available and note the rest." } : enPalabras(e) };
+  }
+  return { ok: true };
+}
+
+/* Pausar (o reanudar) los pagos de un repartidor: «Transacciones › aprobar», con motivo y auditoría. Lo que ya va en camino sigue; no sale nada nuevo. */
+export async function pausarPagos(s: Staff, userId: string, pausar: boolean, motivo: string): Promise<{ ok: true } | No> {
+  if (!s.puede("tx", "aprobar")) return no("No tienes permiso para pausar pagos.", "You do not have permission to pause payouts.");
+  const m = String(motivo ?? "").replace(/\s+/g, " ").trim();
+  if (m.length < 3 || m.length > 200) return no("Escribe el motivo (de 3 a 200 letras).", "Write the reason (3 to 200 characters).");
+  if (!UUID.test(userId)) return no("No encontramos esa cuenta.", "We could not find that account.");
+  const n = await tx(async (c) => {
+    const u = await c.query<{ ciudad: string }>(
+      `update driver_stripe_accounts set payouts_paused = $2, paused_reason = case when $2 then $3 else null end, paused_by = case when $2 then $4::uuid else null end, paused_at = case when $2 then now() else null end
+        where user_id = $1::uuid and payouts_paused <> $2 returning city_id as ciudad`, [userId, pausar, m, s.id]);
+    if (u.rowCount) await auditar(c, { actor: s.id, action: pausar ? "repartidor.pagos_pausa" : "repartidor.pagos_reanuda", targetKind: "user", targetId: userId, city: u.rows[0]!.ciudad, reason: m });
+    return u.rowCount ?? 0;
+  });
+  return n ? { ok: true } : no("Esa cuenta ya estaba así.", "That account was already like that.");
+}
+
+/* ════════════════════ Los pagos ════════════════════ */
+/* «Cobrar ahora»: `token` es el del toque (la pantalla lo genera una vez por intento): dos toques con el mismo token son el MISMO pago. La base calcula el
+   cargo y no deja pedir más de lo disponible ni más veces de las de la tarifa; aquí solo se pide y se manda. */
+export async function cobrarAhora(yo: string, centavos: number, token: string): Promise<{ ok: true; pago: string; monto: number; cargo: number; estado: string } | No> {
+  if (!UUID.test(yo) || !/^[A-Za-z0-9_-]{8,64}$/.test(token)) return no("No se pudo hacer. Intenta otra vez.", "It could not be done. Try again.");
+  if (!Number.isInteger(centavos) || centavos < 1 || centavos > 1000000) return no("Revisa el monto.", "Check the amount.");
+  let p: { id: string; monto: number; cargo: number; estado: string };
+  try {
+    p = (await db().query<{ id: string; monto: number; cargo: number; estado: string }>(
+      `insert into driver_payouts (user_id, city_id, kind, amount_cents, stripe_account_id, idempotency_key, requested_by) values ($1::uuid, null, 'instant', $2, null, $3, $1::uuid)
+       on conflict (idempotency_key) do nothing returning id::text, amount_cents as monto, fee_cents as cargo, status as estado`, [yo, centavos, `instant:${yo}:${token}`])).rows[0]
+      ?? (await db().query<{ id: string; monto: number; cargo: number; estado: string }>(
+        `select id::text, amount_cents as monto, fee_cents as cargo, status as estado from driver_payouts where idempotency_key = $1 and user_id = $2::uuid`, [`instant:${yo}:${token}`, yo])).rows[0]!;
+  } catch (e) { return { ok: false, msg: enPalabras(e) }; }
+  if (p.estado === "created") await ejecutarPago(p.id);
+  const e = (await db().query<{ estado: string }>(`select status as estado from driver_payouts where id = $1::bigint`, [p.id])).rows[0]!.estado;
+  return { ok: true, pago: p.id, monto: p.monto, cargo: p.cargo, estado: e };
+}
+
+/* La semana que paga el lunes (la anterior, ISO) en la hora del Este. */
+export async function semanaAPagar(): Promise<{ semana: string; esDia: boolean }> {
+  const r = (await db().query<{ semana: string; dia: number; toca: number }>(
+    `select to_char((now() at time zone 'America/New_York') - interval '7 days', 'IYYY-"W"IW') as semana, extract(isodow from now() at time zone 'America/New_York')::int as dia,
+            coalesce(cfg_int('repartidor_pago_dia'), 1) as toca`)).rows[0]!;
+  return { semana: r.semana, esDia: r.dia === r.toca };
+}
+/* El pago del lunes: a cada repartidor con cuenta lista, sin pausa y con algo disponible, lo disponible. Una fila por persona y semana (la base: índice
+   único y la llave weekly:<persona>:<semana>): dos barridos a la vez, o el mismo dos veces, pagan una. Devuelve cuántos pagos nuevos. */
+export async function pagarSemana(o: { semana?: string; forzar?: boolean } = {}): Promise<number> {
+  const s = await semanaAPagar();
+  if (!s.esDia && !o.forzar) return 0;
+  const semana = o.semana && /^\d{4}-W\d{2}$/.test(o.semana) ? o.semana : s.semana;
+  const L = (await db().query<{ u: string }>(
+    `select a.user_id::text as u from driver_stripe_accounts a join driver_balances b on b.user_id = a.user_id
+      where a.status = 'enabled' and a.payouts_enabled and not a.payouts_paused and b.balance_cents > 0 and repartidor_dinero_on(a.user_id)
+        and not exists (select 1 from driver_payouts p where p.user_id = a.user_id and p.kind = 'weekly' and p.week = $1)
+      order by a.user_id limit 5000`, [semana])).rows;
+  let n = 0;
+  await (await import("./barrido-uno")).cadaUno("pagoLunes", L, (x) => x.u, async (x) => {
+    const r = await db().query(
+      `insert into driver_payouts (user_id, city_id, kind, week, amount_cents, stripe_account_id, idempotency_key)
+       select $1::uuid, null, 'weekly', $2, d, null, 'weekly:' || $1 || ':' || $2 from (select driver_disponible($1::uuid)::int as d) z where d > 0
+       on conflict do nothing`, [x.u, semana]);
+    n += r.rowCount ?? 0;
+  });
+  return n;
+}
+
+/* Manda un pago creado: la transferencia a la cuenta del repartidor (idem drvpay-<pago>) y el payout desde ella (idem drvpo-<pago>). Reintentar es seguro
+   (las mismas llaves) mientras Stripe las recuerda: la primera vez que se manda queda en sent_at (una vez) y, pasadas HORAS_LLAVE_STRIPE, ya no se vuelve
+   a mandar solo (podría pagar dos veces): alerta transfer_stuck y una persona lo mira en Stripe (la consulta automática es 9w-12, LAUNCH). Lo que Stripe
+   no contesta queda «creado» y el barrido lo vuelve a mandar; a los 5 intentos avisa al equipo y sigue intentando dentro de la ventana. */
+export async function ejecutarPago(id: string): Promise<void> {
+  const p = (await db().query<{ u: string; acct: string; monto: number; kind: string; tr: string | null; ciudad: string; intentos: number }>(
+    `select user_id::text as u, stripe_account_id as acct, amount_cents as monto, kind, transfer_id as tr, city_id as ciudad, attempts as intentos from driver_payouts where id = $1::bigint and status = 'created'`, [id])).rows[0];
+  if (!p) return;
+  const { HORAS_LLAVE_STRIPE } = await import("./cobros");
+  const marca = await db().query(`update driver_payouts set sent_at = coalesce(sent_at, now()) where id = $1::bigint and status = 'created' and (sent_at is null or sent_at > now() - make_interval(hours => $2::int))`, [id, HORAS_LLAVE_STRIPE]);
+  if (!marca.rowCount) {
+    await (await import("./dinero-alertas")).alertar("transfer_stuck", `driver_payouts:${id}`, { monto: p.monto, ciudad: p.ciudad, detalle: {
+      es: `El pago ${id} a un repartidor lleva más de un día sin salir. Ya no se manda solo: búscalo en Stripe (transferencia drvpay-${id}, payout drvpo-${id}); el dinero sigue apartado de su saldo.`,
+      en: `Payout ${id} to a driver has not gone out for more than a day. It is no longer sent on its own: look for it in Stripe (transfer drvpay-${id}, payout drvpo-${id}); the money stays set aside from their balance.` } }).catch(() => undefined);
+    return;
+  }
+  const meta = { driver_payout: id, driver_user: p.u, tl_intencion: `driver_payouts:${id}` };
+  const falla = async (codigo: string) => {
+    await db().query(`update driver_payouts set attempts = least(attempts + 1, 50), failure_code = $2 where id = $1::bigint and status = 'created'`, [id, codigo.slice(0, 60)]);
+    if (p.intentos + 1 >= 5) await (await import("./dinero-alertas")).alertar("transfer_stuck", `driver_payouts:${id}`, { monto: p.monto, ciudad: p.ciudad, detalle: {
+      es: `El pago ${id} a un repartidor no sale (${codigo}). El barrido lo sigue intentando; el dinero sigue apartado de su saldo.`,
+      en: `Payout ${id} to a driver is not going through (${codigo}). The sweep keeps trying; the money stays set aside from their balance.` } }).catch(() => undefined);
+  };
+  let tr = p.tr;
+  if (!tr) {
+    const t = await pasarela.transferir({ centavos: p.monto, destino: p.acct, grupo: `drvpago-${id}`, idem: `drvpay-${id}`, meta });
+    if (!t.ok || !t.id) return falla(t.codigo ?? "transferencia");
+    await db().query(`update driver_payouts set transfer_id = $2 where id = $1::bigint and transfer_id is null`, [id, t.id]);
+    tr = t.id;
+  }
+  const po = await pasarela.pagarCuentaRepartidor({ cuenta: p.acct, centavos: p.monto, instante: p.kind === "instant", idem: `drvpo-${id}`, meta });
+  if (!po.ok) return falla(po.codigo);
+  const banco = await tx(async (c) => {
+    const u = await c.query<{ banco: string | null }>(`update driver_payouts d set payout_id = $2, status = 'in_transit' where d.id = $1::bigint and d.status = 'created'
+                                                        returning (select a.bank_last4 from driver_stripe_accounts a where a.user_id = d.user_id) as banco`, [id, po.id]);
+    // El payout en el libro de pagos al banco (0141), por el mismo camino que el webhook: la conciliación lo compara y su estado pasa al pago por trigger.
+    await (await import("./pagos-banco")).registrarPayout(p.acct, { id: po.id, status: po.estado, amount: p.monto, arrival_date: po.llega ? Date.parse(`${po.llega}T12:00:00Z`) / 1000 : 0 }, c);
+    return u.rowCount ? u.rows[0]!.banco : undefined;
+  });
+  if (banco !== undefined) await (await import("./avisos")).avisar(p.u, "drv_pago_enviado", { monto: usd(p.monto), banco: banco ?? "····", llega: p.kind === "instant" ? "minutos" : "1 a 2 días hábiles", llega_en: p.kind === "instant" ? "in minutes" : "in 1 to 2 business days" },
+    { href: "/repartidor?t=ganancias", unaVez: `drv-po:${id}` }).catch(() => undefined);
+}
+
+/* Lo que pasa cuando un pago falló (lo dejó así el trigger desde payouts): la base ya devolvió monto y cargo al saldo (asiento payout_failed, una vez) y
+   anotó la reversión de su transferencia (driver_payout_reversals, una por pago). Aquí: avisar a la persona (una vez) y al equipo (una alerta por pago) y
+   mandar la reversión. Sin transferencia el dinero nunca salió y la base ya lo dejó «devuelto». */
+export async function pagoFallido(id: string): Promise<void> {
+  const p = (await db().query<{ u: string; monto: number; ciudad: string; codigo: string | null; rev: string | null }>(
+    `select d.user_id::text as u, d.amount_cents as monto, d.city_id as ciudad, d.failure_code as codigo,
+            (select v.id::text from driver_payout_reversals v where v.payout_id = d.id and v.status = 'pending' and v.manual_at is null) as rev
+       from driver_payouts d where d.id = $1::bigint and d.status in ('failed', 'reversed') and d.failed_at is not null`, [id])).rows[0];
+  if (!p) return;
+  await (await import("./avisos")).avisar(p.u, "drv_pago_fallido", { monto: usd(p.monto) }, { href: "/repartidor?t=pagos", unaVez: `drv-po-falla:${id}` }).catch(() => undefined);
+  await (await import("./dinero-alertas")).alertar("payout_failed", `driver_payouts:${id}`, { monto: p.monto, ciudad: p.ciudad, detalle: {
+    es: `El banco devolvió el pago ${id} a un repartidor (${p.codigo ?? "sin código"}). El dinero volvió a su saldo; revisa su cuenta de pagos.`,
+    en: `The bank returned payout ${id} to a driver (${p.codigo ?? "no code"}). The money went back to their balance; check their payout account.` } }).catch(() => undefined);
+  if (p.rev) await ejecutarReversionRepartidor(p.rev);
+}
+
+/* La reversión de la transferencia de un pago fallido, como intención (9t7, como event_settlement_reversals): que se manda y su dato buscable ANTES de la
+   pasarela, en una sentencia; la llave de la fila mientras Stripe la recuerda. Hecha: la base deja el pago «devuelto» con su id. Pasada la llave: alerta
+   transfer_reversal_stuck (una persona la mira en Stripe; la consulta automática es 9w-12). Una resuelta a mano nunca se vuelve a mandar. */
+type Rv = { id: string; st: "pending" | "done" | "failed"; mano: boolean; amt: number; idem: string; kn: number; tr: string; vieja: boolean; n: number; city: string; pago: string };
+const leerRv = async (id: string) => (await db().query<Rv>(
+  `select v.id::text, v.status as st, v.manual_at is not null as mano, v.amount_cents as amt, v.idem_key as idem, v.key_n as kn, v.transfer_id as tr, v.attempts as n, v.city_id as city,
+          v.payout_id::text as pago, coalesce(v.key_from, v.created_at) <= now() - make_interval(hours => $2::int) as vieja
+     from driver_payout_reversals v where v.id = $1::bigint`, [id, (await import("./cobros")).HORAS_LLAVE_STRIPE])).rows[0];
+export async function ejecutarReversionRepartidor(id: string): Promise<boolean> {
+  const r = ID.test(id) ? await leerRv(id) : undefined;
+  if (!r || r.st !== "pending") return r?.st === "done";
+  if (r.mano) return false;
+  const A = await import("./dinero-alertas");
+  if (r.vieja) {
+    await A.alertar("transfer_reversal_stuck", `driver_payout_reversals:${r.id}`, { monto: r.amt, ciudad: r.city, detalle: {
+      es: `La reversión de la transferencia del pago ${r.pago} a un repartidor lleva más de un día sin cerrarse. Ya no se manda sola: búscala en Stripe (${r.tr}).`,
+      en: `The reversal of the transfer of driver payout ${r.pago} has been open for more than a day. It is no longer sent on its own: look for it in Stripe (${r.tr}).` } }).catch(() => undefined);
+    return false;
+  }
+  const m = (await db().query<{ gref: string | null }>(`update driver_payout_reversals set gateway_ref = case when sent_at is null then 'driver_payout_reversals:' || id else gateway_ref end, sent_at = coalesce(sent_at, now()), last_sent_at = now() where id = $1::bigint and status = 'pending' and manual_at is null returning gateway_ref as gref`, [r.id])).rows[0];
+  if (!m) return false;
+  const { llaveDe } = await import("./cobros");
+  const x = await pasarela.revertirTransferencia(r.tr, r.amt, llaveDe(r.idem, r.kn), m.gref ? { tl_intencion: m.gref } : undefined).catch(() => ({ ok: false as const, id: undefined, codigo: "error" }));
+  if (!x.ok || !x.id) {
+    await db().query(`update driver_payout_reversals set attempts = least(10000, attempts + 1), last_error = left($2, 120) where id = $1::bigint and status = 'pending' and manual_at is null`, [r.id, x.codigo ?? "error"]);
+    if (r.n + 1 >= 5) await A.alertar("transfer_reversal_stuck", `driver_payout_reversals:${r.id}`, { monto: r.amt, ciudad: r.city, detalle: {
+      es: `La reversión de la transferencia del pago ${r.pago} a un repartidor no sale (${x.codigo ?? "error"}). El barrido la sigue intentando con la misma llave.`,
+      en: `The reversal of the transfer of driver payout ${r.pago} is not going through (${x.codigo ?? "error"}). The sweep keeps trying with the same key.` } }).catch(() => undefined);
+    return false;
+  }
+  return cerrarReversionRepartidor(r, x.id);
+}
+/* El «sí» de la pasarela: UNA vez, en una transacción, la reversión hecha (la base deja el pago «devuelto») y su auditoría. */
+async function cerrarReversionRepartidor(r: Rv, trr: string): Promise<boolean> {
+  const ok = await tx(async (c) => {
+    const u = await c.query(`update driver_payout_reversals set status = 'done', stripe_reversal_id = $2, last_error = null where id = $1::bigint and status = 'pending' and manual_at is null`, [r.id, trr]);
+    if (!u.rowCount) return false;
+    await c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after) values ('system', null, 'repartidor.pago_revertido', 'driver_payout', $1, $2, $3::jsonb)`,
+      [r.pago, r.city, JSON.stringify({ monto: usd(r.amt), reversion: trr, intencion: `driver_payout_reversals:${r.id}` })]);
+    return true;
+  });
+  if (ok) await (await import("./dinero-alertas")).cerrarAlertaSola("transfer_reversal_stuck", `driver_payout_reversals:${r.id}`, { es: `Cerrada sola: Stripe hizo la reversión (${trr}).`, en: `Closed by itself: Stripe made the reversal (${trr}).` }).catch(() => undefined);
+  return ok;
+}
+
+/* Simulador: el banco del sandbox contesta un payout de repartidor (la prueba, o el barrido cuando «llega»), por el mismo camino que el webhook. */
+export async function simResultadoPago(payout: string, estado: "paid" | "failed"): Promise<boolean> {
+  const r = await pasarela.simPayoutResultado(payout, estado);
+  if (!r) return false;
+  return (await import("./pagos-banco")).registrarPayout(r.cuenta, r.objeto);
+}
+
+/* El barrido (lib/barrido.ts «pagosRepartidor»): el lunes, el pago de la semana; luego lo creado se manda, lo fallido se revierte, las devoluciones de
+   tramos pendientes se mandan y, en el sandbox, los payouts que ya «llegaron» se dan por pagados. Cada elemento por su cuenta (barrido-uno). */
+export async function barrerPagos(): Promise<void> {
+  const U = await import("./barrido-uno"), B = new U.Fallos("pagosRepartidor");
+  await B.uno("lunes", () => pagarSemana());
+  const creados = (await db().query<{ id: string }>(`select id::text from driver_payouts where status = 'created' order by created_at, id limit 500`)).rows;
+  await B.cada(creados, (x) => `pago ${x.id}`, (x) => ejecutarPago(x.id));
+  // Los fallidos de los últimos dos días (el aviso y la alerta son una vez; la reversión pendiente se manda), y las reversiones que quedaron en camino.
+  const fallidos = (await db().query<{ id: string }>(`select d.id::text from driver_payouts d where d.failed_at >= now() - interval '2 days' order by d.failed_at, d.id limit 500`)).rows;
+  await B.cada(fallidos, (x) => `fallido ${x.id}`, (x) => pagoFallido(x.id));
+  const revs = (await db().query<{ id: string }>(`select v.id::text from driver_payout_reversals v where v.status = 'pending' and v.manual_at is null order by coalesce(v.key_from, v.created_at), v.id limit 500`)).rows;
+  await B.cada(revs, (x) => `reversión ${x.id}`, (x) => ejecutarReversionRepartidor(x.id));
+  const devs = (await db().query<{ id: string }>(`select r.id::text from leg_charge_refunds r where r.status = 'pending' and r.manual_at is null order by coalesce(r.key_from, r.created_at), r.id limit 500`)).rows;
+  await B.cada(devs, (x) => `devolución ${x.id}`, (x) => ejecutarDevolucionTramo(x.id));
+  if (pasarela.modo() === "simulador") for (const po of await pasarela.simPayoutsRepartidorQueLlegan(500)) await B.uno(`llega ${po}`, () => simResultadoPago(po, "paid"));
+  // El saldo guardado es la suma del libro: si no, alerta (no se corrige solo: el libro manda y una persona mira por qué).
+  await B.uno("cuadra", async () => {
+    const m = (await db().query<{ u: string; saldo: string; libro: string }>(`select user_id::text as u, saldo::text, libro::text from driver_libro_cuadra() order by user_id limit 20`)).rows;
+    for (const x of m) await (await import("./dinero-alertas")).alertar("gateway_review", `saldo-repartidor:${x.u}`, { monto: Number(x.libro) - Number(x.saldo), detalle: {
+      es: `El saldo guardado de un repartidor (${usd(Number(x.saldo))}) no es la suma de su libro (${usd(Number(x.libro))}).`, en: `A driver's stored balance (${usd(Number(x.saldo))}) is not the sum of their ledger (${usd(Number(x.libro))}).` } });
+  });
+  B.fin();
+}
+
+/* ════════════════════ Costos › Connect ════════════════════ */
+/* Lo estimado del mes (connect_costo_mes, 0269) y, si pasa del aviso de Configuración, la alerta al equipo de dinero (una vez al mes). */
+export async function costoConnect(): Promise<{ cuentas: number; pagos: number; instante: number; costo: number; tope: number }> {
+  const r = (await db().query<{ cuentas: number; pagos: number; instante: string; costo: string; tope: number; mes: string }>(
+    `select c.cuentas, c.pagos, c.instante_cents::text as instante, c.costo_cents::text as costo, coalesce(cfg_int('connect_tope_mes_cents'), 20000) as tope,
+            to_char(now() at time zone 'America/New_York', 'YYYY-MM') as mes from connect_costo_mes() c`)).rows[0]!;
+  const x = { cuentas: r.cuentas, pagos: r.pagos, instante: Number(r.instante), costo: Number(r.costo), tope: r.tope };
+  if (x.tope > 0 && x.costo > x.tope) await (await import("./dinero-alertas")).alertar("connect_cost", `connect:${r.mes}`, { monto: x.costo, detalle: {
+    es: `El costo estimado de Connect del mes (${usd(x.costo)}: ${x.cuentas} cuentas, ${x.pagos} pagos) pasó el aviso de ${usd(x.tope)}.`,
+    en: `This month's estimated Connect cost (${usd(x.costo)}: ${x.cuentas} accounts, ${x.pagos} payouts) went over the ${usd(x.tope)} alert.` } });
+  return x;
+}
