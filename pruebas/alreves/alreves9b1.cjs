@@ -18,6 +18,9 @@ const casos = [
   ['borrarCuentaEnCadaApp', 'apps/web/app/repartidor/Repartidor.tsx', '    B.push({ type: "rows", items: filasCuenta });\n  }\n', '  }\n'],
   // ahoraDeLaHidratacion: «hace N min» con el reloj de cada lado (error 418 al cambiar el minuto), o la raíz sin el proveedor del «ahora»
   ['ahoraDeLaHidratacion', 'apps/web/app/(app)/soporte/Soporte.tsx', 'Math.max(0, ahora - new Date(iso).getTime())', 'Math.max(0, Date.now() - new Date(iso).getTime())'],
+  // 4 dic · … o escondida en una función de lib que el cliente importa y que toma el reloj por defecto (com5c, 418 en /comunidad/mensajes, CI 47199074230)
+  ['ahoraDeLaHidratacion', 'apps/web/lib/comunidad-comun.ts', 'export function hace(iso: string, es: boolean, ahora: number) {', 'export function hace(iso: string, es: boolean, ahora = Date.now()) {'],
+  ['ahoraDeLaHidratacion', 'apps/web/lib/mapa-ruta.ts', 'export function haceCuanto(iso: string, es: boolean, ahora: number): string {', 'export function haceCuanto(iso: string, es: boolean, ahora: number = Date.now()): string {'],
   ['ahoraDeLaHidratacion', 'apps/web/app/layout.tsx', '<AhoraProvider t={Date.now()}>{children}<Suspense fallback={null}><BarraNavegacion /></Suspense><Arranque /><FocoHojas /><Vitales /><AvisoFoto /></AhoraProvider>', '{children}<Suspense fallback={null}><BarraNavegacion /></Suspense><Arranque /><FocoHojas /><Vitales /><AvisoFoto />'],
   // listaPuertaCoherente: la lista de la noche vuelve a contar solo in_n en una reserva terminada («Entró 1» que el servidor rechaza)
   ['listaPuertaCoherente', 'apps/web/lib/noche-reservas.ts', "case when o.status = 'done' then o.party_size else coalesce((o.details->>'in_n')::int, 0) end as entraron", "coalesce((o.details->>'in_n')::int, 0) as entraron"],

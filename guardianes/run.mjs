@@ -38,6 +38,9 @@ if (!solo || /^(cadenaConLlave|lineaFijaBloqueada|cmsConLimite|cuentaBorradaBili
 // 22 nov (tanda 6a) · La herramienta de subida, para subidaConHerramienta (si no carga, el guardián lo dice; no tumba a los demás).
 let SUBIR = null;
 if (!solo || solo === "subidaConHerramienta" || solo === "columnaDeNotaClasificada") { try { SUBIR = await import("../scripts/ci/subir.mjs"); } catch (e) { SUBIR = { error: String(e?.message ?? e) }; } }
+// 4 dic (decisión BE) · El reuso de una corrida completa del mismo árbol en un push a main, para reusoDeCorrida (si no carga, el guardián lo dice).
+let REUSO = null;
+if (!solo || solo === "reusoDeCorrida") { try { REUSO = await import("../scripts/ci/reuso.mjs"); } catch (e) { REUSO = { error: String(e?.message ?? e) }; } }
 // 22 nov · La batería de El Compa (scripts/compa/bateria), para bateriaCompaFija (si no carga, el guardián lo dice; no tumba a los demás).
 import { spawnSync as lanzar } from "node:child_process";
 import { tmpdir as carpetaTemporal } from "node:os";
@@ -1060,7 +1063,7 @@ const guardianes = {
     for (const f of readdirSync("packages/db/migrations").filter((x) => x.endsWith(".sql")).map((x) => `packages/db/migrations/${x}`)) {
       readFileSync(f, "utf8").split("\n").forEach((l, i) => { if (/\('(sal_|biz_sal_)[a-z_]+'/.test(l) && /\{(negocio|servicio|svc|cliente)\}/.test(l)) falla("privacidadSalud", f, i + 1, "un aviso de Salud no lleva {negocio}, {servicio} ni {cliente}: tiene que ser neutro"); });
     }
-    const PERMITIDOS = new Set(["apps/web/lib/citas-salud.ts", "apps/web/lib/citas-panel.ts", "apps/web/lib/citas-flujo.ts", "apps/web/lib/citas-pro.ts", "apps/web/lib/cifrado.ts", "apps/web/lib/viajes.ts", "apps/web/lib/envios.ts", "apps/web/lib/ninos-privado.ts", "apps/web/lib/visitas-inm.ts", "apps/web/lib/compa/canales.ts", "apps/web/lib/push/cola.ts", "apps/web/lib/beta.ts", "apps/web/lib/pases/pases.ts", "apps/web/lib/equipo/dos-pasos.ts", "apps/web/lib/sms/index.ts"]); // 9l: el teléfono y el texto cifrados de un SMS se abren solo para mandarlo (el único camino de los SMS) // 9j: el secreto del TOTP del equipo se abre solo para comprobar un código // 8f: el correo de Apple del tester se abre solo para invitarlo por la API y mostrarlo tapado // 8c: el token de push y el contenido cifrado se abren solo para mandarlos · 7h: el teléfono cifrado de una entrada de WhatsApp/SMS (para contestar a ese teléfono) · 4ie: la dirección cifrada de la prueba en casa (crear y ver confirmada) · crear · ver en el panel · borrar a los 30 d · 4y-2: el destinatario de la caja (crear en viajes, ver en envios) // 8g: el token de push del teléfono de Wallet (pass_devices.push_token_enc), solo para mandarle el aviso de cambio
+    const PERMITIDOS = new Set(["apps/web/lib/citas-salud.ts", "apps/web/lib/citas-panel.ts", "apps/web/lib/citas-flujo.ts", "apps/web/lib/citas-pro.ts", "apps/web/lib/cifrado.ts", "apps/web/lib/viajes.ts", "apps/web/lib/envios.ts", "apps/web/lib/ninos-privado.ts", "apps/web/lib/visitas-inm.ts", "apps/web/lib/compa/canales.ts", "apps/web/lib/push/cola.ts", "apps/web/lib/beta.ts", "apps/web/lib/pases/pases.ts", "apps/web/lib/equipo/dos-pasos.ts", "apps/web/lib/sms/index.ts", "apps/web/lib/llamada-puente.ts"]); // 9w-6: el teléfono cifrado de la otra persona de un Envío/Mandao se abre solo para la orden de puentear la llamada con número oculto (no se devuelve ni se anota) // 9l: el teléfono y el texto cifrados de un SMS se abren solo para mandarlo (el único camino de los SMS) // 9j: el secreto del TOTP del equipo se abre solo para comprobar un código // 8f: el correo de Apple del tester se abre solo para invitarlo por la API y mostrarlo tapado // 8c: el token de push y el contenido cifrado se abren solo para mandarlos · 7h: el teléfono cifrado de una entrada de WhatsApp/SMS (para contestar a ese teléfono) · 4ie: la dirección cifrada de la prueba en casa (crear y ver confirmada) · crear · ver en el panel · borrar a los 30 d · 4y-2: el destinatario de la caja (crear en viajes, ver en envios) // 8g: el token de push del teléfono de Wallet (pass_devices.push_token_enc), solo para mandarle el aviso de cambio
     for (const f of codigo) {
       if (!/^apps\/web\/.*\.tsx?$/.test(f) || PERMITIDOS.has(f)) continue;
       readFileSync(f, "utf8").split("\n").forEach((l, i) => { if (/note_enc|descifrar\(/.test(l)) falla("privacidadSalud", f, i + 1, "la nota cifrada de una cita (op_private) solo se toca en lib/citas-salud o lib/citas-pro (crear), lib/citas-panel (ver) o lib/citas-flujo (borrar a los 30 d)"); });
@@ -6268,9 +6271,14 @@ const guardianes = {
     if (existsSync(M)) for (const fn of ["compa_inbound_antes", "compa_outbound_antes"]) if (!/texto_con_secretos\(coalesce\(new\.body, ''\)\)/.test(ultimaFn(fn))) falla(G, M, 0, `${fn}: la base rechaza tarjeta o SSN`);
   },
 
+  /* 4 dic (revisión de 9w-6 en la base principal) · ordenSinTexto llega también a las PRUEBAS y los scripts (pruebas/, scripts/): alrevesLlamada salió
+     verde en una base nueva y rojo en la principal porque su ayudante ordenaba por «id» siendo «id::text» (el ayudante de las llamadas de un tramo,
+     pruebas/lib/llamada-prueba.cjs): con los ids de la principal (más dígitos que los de una base recién hecha, p. ej. 999 → 1000) la «última» llamada era
+     otra. Una prueba que depende de cuántos dígitos tiene un id depende del estado de la base. Las 42 consultas de pruebas/ y scripts/ con la misma
+     forma, calificadas («order by tabla.id»). Al revés: alrevesLlamada. */
   ordenSinTexto() {
     const G = "ordenSinTexto";
-    for (const x of codigo.filter((f) => /^apps\/web\/(lib|app)\/.*\.tsx?$/.test(f))) {
+    for (const x of archivos.filter((f) => /^apps\/web\/(lib|app)\/.*\.tsx?$/.test(f) || /^(pruebas|scripts)\/.*\.[cm]?js$/.test(f))) {
       for (const q of sinComent(x).match(/`[^`]*`/g) ?? []) {
         const sel = /^`\s*select\s+([\s\S]*?)\s+from\s/i.exec(q);
         if (!sel) continue;
@@ -9804,9 +9812,24 @@ const guardianes = {
      la hidratación: useAhora() de lib/ahora.tsx (la raíz pone <AhoraProvider t={Date.now()}>). Con Date.now() en cada lado, cuando el minuto
      cambiaba entre el HTML del servidor y la hidratación React daba el error 418 y volvía a pintar la página (adm7i lo vio en /soporte). Falla:
      «Date.now() - new Date(…)» / «Date.now() - Date.parse(…)» en un archivo "use client" (en el servidor y en las acciones está bien), o la raíz sin
-     el proveedor. Al revés (alreves9b1): volver a poner Date.now() en el «hace» de Soporte o quitar el proveedor de la raíz. */
+     el proveedor. Al revés (alreves9b1): volver a poner Date.now() en el «hace» de Soporte o quitar el proveedor de la raíz.
+     4 dic · La misma clase escondida en una función de lib: hace(iso, es, ahora = Date.now()) de lib/comunidad-comun.ts, llamada sin «ahora» desde 9
+     componentes del cliente (Comunidad, mensajes, Inicio…), tomaba el reloj de cada lado: com5c cayó con el 418 en /comunidad/mensajes (CI 47199074230,
+     iPhone SE) y con el reloj del navegador 3 min adelante sale siempre. Falla también: un componente "use client" que importa de @/lib/… una función
+     con un parámetro «= Date.now()» (el «ahora» se pasa siempre: useAhora() en el cliente, Date.now() en el servidor). Al revés (alreves9b1): devolverle
+     el «= Date.now()» a hace o a haceCuanto (lib/mapa-ruta.ts). */
   ahoraDeLaHidratacion() {
     const G = "ahoraDeLaHidratacion", RZ = "apps/web/app/layout.tsx", AH = "apps/web/lib/ahora.tsx";
+    // Las funciones exportadas de un archivo de lib con un parámetro que toma el reloj por defecto («ahora = Date.now()»).
+    const conReloj = new Map();
+    const delReloj = (lib) => {
+      if (!conReloj.has(lib)) {
+        const s = new Set();
+        for (const m of sinComent(lib).matchAll(/export (?:async )?function (\w+)\s*(?:<[^>]*>)?\(([^{]*?)\)\s*(?::[^{]*)?\{/g)) if (/=\s*Date\.now\(\)/.test(m[2])) s.add(m[1]);
+        conReloj.set(lib, s);
+      }
+      return conReloj.get(lib);
+    };
     for (const f of codigo) {
       if (!/^(apps\/web|packages\/ui)\/.*\.(tsx?|jsx?)$/.test(f)) continue;
       const t = sinComent(f);
@@ -9816,6 +9839,12 @@ const guardianes = {
         if (/Date\.now\(\)\s*-\s*(new Date\(|Date\.parse\()/.test(l) || /new Date\(\)\.getTime\(\)\s*-\s*(new Date\(|Date\.parse\()/.test(l))
           falla(G, f, i + 1, "tiempo relativo con el reloj de cada lado: usa const ahora = useAhora() (lib/ahora.tsx), el mismo en el servidor y en la hidratación");
       });
+      for (const m of t.matchAll(/import \{([^}]*)\} from "@\/lib\/([\w/.-]+)"/g)) {
+        const lib = [".ts", ".tsx"].map((x) => `apps/web/lib/${m[2]}${x}`).find((x) => existsSync(x));
+        if (!lib) continue;
+        const malas = m[1].split(",").map((x) => x.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0]).filter((n) => n && delReloj(lib).has(n));
+        for (const n of malas) falla(G, f, t.slice(0, m.index).split("\n").length, `${n} (${lib}) toma «ahora = Date.now()» por defecto: en un componente del cliente cada lado pone su reloj y, si el minuto cambia antes de la hidratación, React da el error 418. Quita el valor por defecto y pasa useAhora() (lib/ahora.tsx)`);
+      }
     }
     if (!existsSync(AH) || !/export function useAhora\(\)/.test(readFileSync(AH, "utf8"))) falla(G, AH, 0, "falta useAhora (lib/ahora.tsx)");
     if (!existsSync(RZ) || !/<AhoraProvider t=\{Date\.now\(\)\}>\{children\}/.test(sinComent(RZ))) falla(G, RZ, 0, "la raíz tiene que envolver la app con <AhoraProvider t={Date.now()}> (lib/ahora.tsx)");
@@ -10043,19 +10072,23 @@ const guardianes = {
     const rg = /\n  regresion:\n[\s\S]*?(?=\n  [a-z]+:\n|$)/.exec(y)?.[0] ?? "", al = /\n  alreves:\n[\s\S]*?(?=\n  [a-z]+:\n|$)/.exec(y)?.[0] ?? "";
     if (!rg.includes("'--grupo fase1,fase2,fase3,fase4,fase5,fase6,fase7,fase8,fase9,varios'")) falla(G, Y, 0, "la regresión no corre «--grupo fase1,…,varios» (toda la punta a punta en el orden de las fases)");
     // 22 nov (tanda 4) · «al revés» en su trabajo, en partes fijas (su --parte i/n y su nombre «· i/n»; «partes» no lo cambia). 24 nov · En 6.
-    if (!al.includes("\n        parte: [1, 2, 3, 4, 5, 6]\n") || (al.match(/--parte /g) ?? []).length !== 1 || !al.includes("run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/6\n") || !al.includes("    name: punta a punta · al revés · ${{ matrix.parte }}/6\n"))
-      falla(G, Y, 0, "«alreves»: las pruebas al revés corren en su trabajo, en 6 partes (--grupo alreves --parte i/6, nombre «· i/6»)");
+    if (!al.includes("\n        parte: [1, 2, 3, 4, 5, 6, 7, 8]\n") || (al.match(/--parte /g) ?? []).length !== 1 || !al.includes("run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/8\n") || !al.includes("    name: punta a punta · al revés · ${{ matrix.parte }}/8\n"))
+      falla(G, Y, 0, "«alreves»: las pruebas al revés corren en su trabajo, en 8 partes (--grupo alreves --parte i/8, nombre «· i/8»)");
     // 20 nov · Reparto en partes (input «partes»): cada carril largo (regresión, confirmación, anchos) en n trabajos con base nueva, por posición
     // (--parte i/n). Se permite porque cada prueba prepara sus datos (precondicionPropia); lo que se teme es un reparto a medias: una parte que no
     // corre (la matriz sin la parte o un --parte fijo) o un carril que se reparte y otro no.
     const cf = /\n  confirmacion:\n[\s\S]*?(?=\n  [a-z]+:\n|$)/.exec(y)?.[0] ?? "", an0 = /\n  anchos:\n[\s\S]*?(?=\n  [a-z]+:\n|$)/.exec(y)?.[0] ?? "";
     // 22 nov (tanda 4) · 8 partes por omisión (por la asignación de pruebas/reparto.json), 4 o 1 a mano.
-    const PM = "parte: ${{ fromJSON((inputs.partes || '8') == '8' && '[1,2,3,4,5,6,7,8]' || ((inputs.partes || '8') == '4' && '[1,2,3,4]' || '[1]')) }}", PA = "--parte ${{ matrix.parte }}/${{ inputs.partes || '8' }}";
-    for (const [k, t, n, pa] of [["regresion", rg, 1, PA], ["confirmacion", cf, 2, PA], ["anchos", an0, 1, PA]]) {
+    // 4 dic · La regresión (push y dirigida) va en 12 por omisión (la asignación de pruebas/reparto.json es de 12); la confirmación (2 × 8) y los anchos
+    // (3 × 8) siguen en 8 aunque «partes» valga 12, para no pasar del tope de la cuenta: su n sale de «inputs.partes == '12' && '8' || inputs.partes || '8'».
+    const N8 = "(inputs.partes == '12' && '8' || inputs.partes || '8')", N12 = "(inputs.partes || '12')";
+    const PM12 = `parte: \${{ fromJSON(${N12} == '12' && '[1,2,3,4,5,6,7,8,9,10,11,12]' || (${N12} == '8' && '[1,2,3,4,5,6,7,8]' || (${N12} == '4' && '[1,2,3,4]' || '[1]'))) }}`;
+    const PM8 = `parte: \${{ fromJSON(${N8} == '8' && '[1,2,3,4,5,6,7,8]' || (${N8} == '4' && '[1,2,3,4]' || '[1]')) }}`;
+    for (const [k, t, n, pa, PM] of [["regresion", rg, 1, "--parte ${{ matrix.parte }}/${{ inputs.partes || '12' }}", PM12], ["confirmacion", cf, 2, `--parte \${{ matrix.parte }}/\${{ ${N8} }}`, PM8], ["anchos", an0, 1, `--parte \${{ matrix.parte }}/\${{ ${N8} }}`, PM8]]) {
       if (!t.includes(PM)) falla(G, Y, 0, `«${k}» no reparte su matriz en las partes pedidas (${PM})`);
       if (t.split(pa).length - 1 !== n || (t.match(/--parte /g) ?? []).length !== n) falla(G, Y, 0, `«${k}»: cada corrida lleva ${pa} (ni fija ni olvidada)`);
     }
-    if (!/\n      partes:\n[\s\S]*?options: \["1", "4", "8"\]\n\s*default: "8"\n/.test(y)) falla(G, Y, 0, "falta el input «partes» (1, 4 u 8; 8 por omisión)");
+    if (!/\n      partes:\n[\s\S]*?options: \["1", "4", "8", "12"\]\n\s*default: "12"\n/.test(y)) falla(G, Y, 0, "falta el input «partes» (1, 4, 8 o 12; 12 por omisión: la regresión; la confirmación y los anchos se quedan en 8)");
     // 22 nov (tanda 4) · La cuenta tiene un tope de trabajos a la vez: la confirmación (2 × 8) y los anchos (3 × 8) no piden más de lo que cabe.
     // 3 dic · Con GitHub Pro el tope pasa de ~20 a ~40: confirmación 16 (antes 12) y anchos 12 (antes 4).
     if (!/\n    strategy:\n      fail-fast: false\n      max-parallel: 16\n/.test(cf)) falla(G, Y, 0, "«confirmacion» con max-parallel: 16 (2 × 8 partes + al revés 6 + dispositivos 9 + 1 = 32, dentro del tope de ~40 de GitHub Pro)");
@@ -10086,7 +10119,7 @@ const guardianes = {
       } }
     // 20 nov · «todas las fases» solo se deja de correr en la regresión cuando la confirmación la corre (confirmar=si y sin «solo»): la primera
     // pasada de «dos veces seguidas» es el mismo comando en base nueva. Lo que se teme: que se quite sin que nadie más la corra.
-    if (!rg.includes("\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && (inputs.alcance || 'todo') != 'pantallas' && !(inputs.confirmar == 'si' && inputs.solo == '') }}\n") || !j.includes('(k === "regresion" && process.env.CONFIRMAR === "si" && !(process.env.SOLO || "").trim())')) falla(G, Y, 0, "«regresion»: «todas las fases» solo se omite con confirmar=si y sin «solo» (la corre «confirmación · dos veces seguidas»), y solo entonces «tuberia» la perdona");
+    if (!rg.includes("\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' && (inputs.alcance || 'todo') != 'pantallas' && !(inputs.confirmar == 'si' && inputs.solo == '') }}\n") || !j.includes('(k === "regresion" && process.env.CONFIRMAR === "si" && !(process.env.SOLO || "").trim())')) falla(G, Y, 0, "«regresion»: «todas las fases» solo se omite con confirmar=si y sin «solo» (la corre «confirmación · dos veces seguidas»), y solo entonces «tuberia» la perdona");
     if (!/- name: Primera pasada\n\s+run: node pruebas\/correr\.mjs --grupo fase1,fase2,fase3,fase4,fase5,fase6,fase7,fase8,fase9,varios \$\{\{ matrix\.nombre == 'barajada' && format\('--barajar \{0\}', inputs\.semilla\) \|\| '' \}\} --parte/.test(cf)) falla(G, Y, 0, "«confirmacion»: la primera pasada corre todas las fases (en orden; barajada solo en su carril)");
     if (!/\n  confirmacion:\n[\s\S]*?inputs\.confirmar == 'si'/.test(y)) falla(G, Y, 0, "falta el trabajo «confirmacion» (dos veces seguidas y barajada, a mano con confirmar=si)");
     // 9c · La punta a punta entera en los anchos extremos, de noche (L1511): el trabajo «anchos» corre programado y cuenta en «tuberia».
@@ -10181,7 +10214,7 @@ const guardianes = {
       const run = (x = {}) => ({ id: 1, head_sha: SH, event: "push", head_branch: "main", path: ".github/workflows/ci.yml", repository: { full_name: RP }, head_repository: { full_name: RP }, status: "completed", conclusion: "success", ...x });
       const j = (name, conclusion = "success", status = "completed") => ({ name, status, conclusion });
       const base = () => [j("alcance (todo o solo documentos)"), j("verificación · señal rápida (tipos · guardianes · textos)"), j("verificación · contratos (Stripe · WhatsApp y SMS · push · tiendas · OIDC · Wallet · SES)"), j("verificación · imágenes y producción como código"), j("verificación · base real (migraciones · ayuda · legales · cadenas · semilla)"), j("tipos · build · guardianes"), j("seguridad · Semgrep (reglas propias) · dependencias"), j("web · build una vez para todos los grupos"),
-        ...[1, 2, 3, 4, 5, 6].map((i) => j(`punta a punta · al revés · ${i}/6`)), ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => j(`punta a punta · todas las fases · ${i}/8`)), ...disp.map((d) => j(`dispositivo · ${d}`)),
+        ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => j(`punta a punta · al revés · ${i}/8`)), ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((i) => j(`punta a punta · todas las fases · ${i}/12`)), ...disp.map((d) => j(`dispositivo · ${d}`)),
         j("confirmación · ${{ matrix.nombre }}", "skipped"), j("punta a punta · ancho ${{ matrix.id }}", "skipped"), j("la tubería (verde si todo lo que esta corrida pide salió en verde; el resumen dice qué no corrió)")];
       const sin = (re) => base().filter((x) => !re.test(x.name)), con = (re, c, st) => base().map((x) => (re.test(x.name) ? j(x.name, c, st) : x));
       const CC = [
@@ -10190,10 +10223,10 @@ const guardianes = {
         ["un push de solo documentos (web, regresión y dispositivos saltados)", run(), base().map((x) => (/^(web|punta a punta · (al|todas)|dispositivo) /.test(x.name) ? j(x.name, "skipped") : x)), false],
         ["regresión saltada", run(), con(/^punta a punta · todas las fases/, "skipped"), false],
         ["otro carril de punta a punta saltado (solo confirmación y anchos pueden faltar)", run(), [...base(), j("punta a punta · otro carril", "skipped")], false],
-        ["falta una parte de «al revés»", run(), sin(/^punta a punta · al revés · 6\/6$/), false],
-        ["una parte repetida en lugar de otra", run(), base().map((x) => (x.name === "punta a punta · al revés · 6/6" ? j("punta a punta · al revés · 5/6") : x)), false],
-        ["una parte roja", run(), con(/^punta a punta · todas las fases · 2\/8$/, "failure"), false],
-        ["falta una de las 8 partes de «todas las fases»", run(), sin(/^punta a punta · todas las fases · 8\/8$/), false],
+        ["falta una parte de «al revés»", run(), sin(/^punta a punta · al revés · 6\/8$/), false],
+        ["una parte repetida en lugar de otra", run(), base().map((x) => (x.name === "punta a punta · al revés · 6/8" ? j("punta a punta · al revés · 5/8") : x)), false],
+        ["una parte roja", run(), con(/^punta a punta · todas las fases · 2\/12$/, "failure"), false],
+        ["falta una de las 12 partes de «todas las fases»", run(), sin(/^punta a punta · todas las fases · 12\/12$/), false],
         ["falta un dispositivo", run(), sin(/^dispositivo · galaxy$/), false],
         ["un dispositivo cancelado", run(), con(/^dispositivo · ipad$/, "cancelled"), false],
         ["un trabajo en curso", run(), con(/^seguridad /, null, "in_progress"), false],
@@ -10216,14 +10249,16 @@ const guardianes = {
       else CC.forEach(([que, , , ok], i) => { if (r[i]?.ok !== ok) falla(G, CO, 0, `${que}: ${ok ? "tiene que confirmar" : "NO puede confirmar"} el código (dijo ${JSON.stringify(r[i]).slice(0, 140)})`); });
     }
     // La única vía para apagar un carril largo en un push: «!= 'documentos'» de «cambios», en la línea exacta de cada trabajo.
+    // 4 dic (decisión BE) · Y, en los tres carriles largos, «reusa == ''» de «cambios» (un push a main cuyo árbol ya pasó entero): sus condiciones
+    // las fija el guardián reusoDeCorrida; aquí, que sea la línea exacta y nada más.
     const IFS = {
       web: "    needs: cambios\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' }}\n",
       contratos: "    needs: cambios\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' }}\n",
       imagenes: "    needs: cambios\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' }}\n",
       basedatos: "    needs: cambios\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' }}\n",
-      alreves: "    needs: [cambios, web]\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && (inputs.alcance || 'todo') != 'pantallas' }}\n",
-      regresion: "    needs: [cambios, web]\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && (inputs.alcance || 'todo') != 'pantallas' && !(inputs.confirmar == 'si' && inputs.solo == '') }}\n",
-      dispositivos: "    needs: [cambios, web]\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && (inputs.alcance || 'todo') != 'regresion' }}\n",
+      alreves: "    needs: [cambios, web]\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' && (inputs.alcance || 'todo') != 'pantallas' }}\n",
+      regresion: "    needs: [cambios, web]\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' && (inputs.alcance || 'todo') != 'pantallas' && !(inputs.confirmar == 'si' && inputs.solo == '') }}\n",
+      dispositivos: "    needs: [cambios, web]\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' && (inputs.alcance || 'todo') != 'regresion' }}\n",
     };
     for (const [k, linea] of Object.entries(IFS)) {
       const b = job(k);
@@ -10245,12 +10280,110 @@ const guardianes = {
     const tu = job("tuberia");
     if (!/needs: \[[^\]]*\bcambios\b/.test(tu)) falla(G, Y, 0, "«tuberia» depende de «cambios» (si el alcance no se pudo calcular, la tubería es roja)");
     if (!tu.includes("SOLO_DOCUMENTOS: ${{ github.event_name == 'push' && needs.cambios.outputs.alcance == 'documentos' && 'si' || 'no' }}")) falla(G, Y, 0, "«tuberia» solo perdona lo saltado por documentos en un push");
-    if (!tu.includes('const porDocs = docs && (k === "alreves" || k === "regresion" || k === "dispositivos");') || !/\|\| \(k === "anchos" && process\.env\.ANCHOS !== "si"\) \|\| porDocs;/.test(tu)) falla(G, Y, 0, "«tuberia» perdona por documentos solo al revés, regresión y dispositivos");
+    if (!tu.includes('const porDocs = docs && (k === "alreves" || k === "regresion" || k === "dispositivos");') || !/\|\| \(k === "anchos" && process\.env\.ANCHOS !== "si"\) \|\| porDocs \|\| porReuso;/.test(tu)) falla(G, Y, 0, "«tuberia» perdona por documentos solo al revés, regresión y dispositivos");
     if (!tu.includes('"solo documentos: " + process.env.N_DOCUMENTOS + " archivos; los carriles largos no corren por diseño"') || !/console\.log\("::notice::" \+ m\)/.test(tu)) falla(G, Y, 0, "«tuberia» dice con todas las letras «solo documentos: N archivos; los carriles largos no corren por diseño»");
     // 22 nov · Su verde no quiere decir «todo corrió»: el nombre no lo promete y el resumen dice qué corrió, qué no y si fue una pasada completa.
     if (/\n    name: [^\n]*nada saltado/.test(tu) || !tu.includes('"CORRIÓ: " + (corrio.join(", ") || "nada")') || !tu.includes('"NO CORRIÓ: " + (noCorrio.join(", ") || "nada")')
       || !tu.includes('"esta corrida NO es una pasada completa: al revés, la regresión entera o los dispositivos no corrieron en ella"') || !/for \(const l of lineas\) \{ console\.log\(l\); console\.log\("::notice::" \+ l\); \}/.test(tu) || !/GITHUB_STEP_SUMMARY/.test(tu))
       falla(G, Y, 0, "«tuberia» no promete «nada saltado» y su resumen dice con todas las letras qué corrió, qué no corrió y si fue una pasada completa (registro, avisos y resumen de la corrida)");
+  },
+
+  /* 4 dic · Decisión BE · reusoDeCorrida: un push a main cuyo ÁRBOL ya pasó entero (la dirigida completa de subir.mjs --dirigida, u otro push) no
+     repite los carriles largos (scripts/ci/reuso.mjs en «cambios»; «reusa» apaga al revés, «todas las fases» y los dispositivos; «la tubería» lo dice).
+     Lo que se teme es que se vuelva un hueco: reusar una dirigida con «solo», un segundo intento, una roja o cancelada, una de pull_request, programada,
+     de otro repo o de un fork, de otro árbol (según la API o según git), vieja, incompleta, que a su vez reusó, o esta misma; reusar cuando la API o git
+     fallan; reusar fuera de un push a main o en uno de solo documentos; que el reuso apague otro trabajo (tipos, build, guardianes, seguridad, web…);
+     o que «la tubería» perdone lo saltado sin un reuso de verdad o sin decirlo. Las condiciones se prueban aquí con casos PROPIOS (no los del
+     script). Al revés: alrevesReuso. */
+  reusoDeCorrida() {
+    const G = "reusoDeCorrida", Y = ".github/workflows/ci.yml", S = "scripts/ci/reuso.mjs";
+    if (!existsSync(Y) || !existsSync(S)) return falla(G, S, 0, "falta scripts/ci/reuso.mjs o ci.yml");
+    if (!REUSO || REUSO.error || typeof REUSO.corridaReusable !== "function" || typeof REUSO.buscarReuso !== "function") return falla(G, S, 0, `reuso.mjs no carga o no exporta corridaReusable y buscarReuso (${REUSO?.error ?? ""})`);
+    const y = readFileSync(Y, "utf8"), sc = sinComent(S);
+    // (1) Las condiciones, con casos propios.
+    const h = (c) => c.repeat(40), RP = "dueno/repo", T = h("a"), AHORA = Date.parse("2026-12-04T12:00:00Z");
+    const J = (name, conclusion = "success", extra = {}) => ({ name, status: "completed", conclusion, ...extra });
+    const DSP = ["iphone-se", "iphone-15", "iphone-15-pro-max", "pixel", "galaxy", "ipad", "escritorio-1024", "escritorio-1280", "escritorio-1440"];
+    const js = ({ e = "entradas: alcance=todo · solo=«» · aprobar=no · medir=no", mas = [], cambia = (x) => x } = {}) => cambia([J("alcance (todo o solo documentos)", "success", { steps: [{ name: e }, ...mas] }), J("verificación · señal rápida (x)"), J("verificación · contratos (x)"),
+      J("verificación · imágenes y x"), J("verificación · base real (x)"), J("tipos · build · guardianes"), J("seguridad · x"), J("web · x"), ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => J(`punta a punta · al revés · ${i}/8`)),
+      ...Array.from({ length: 12 }, (_, i) => J(`punta a punta · todas las fases · ${i + 1}/12`)), ...DSP.map((d) => J(`dispositivo · ${d}`)), J("confirmación · x", "skipped"), J("punta a punta · ancho x", "skipped"), J("la tubería (x)")]);
+    const run = (x = {}) => ({ id: 40, path: ".github/workflows/ci.yml", repository: { full_name: RP }, head_repository: { full_name: RP }, event: "workflow_dispatch", head_branch: "claude/x", head_sha: h("1"),
+      head_commit: { tree_id: T }, status: "completed", conclusion: "success", run_attempt: 1, run_started_at: "2026-12-04T11:30:00Z", ...x });
+    const C = (r, t = js(), x = {}) => { try { return REUSO.corridaReusable(r, t, { arbol: T, arbolDeRun: T, repo: RP, corridaActual: 99, ahora: AHORA, ...x }); } catch (e) { return { ok: true, motivo: `revienta: ${e.message}` }; } };
+    const sin = (re) => (x) => x.filter((j) => !re.test(j.name)), cambia = (re, c) => (x) => x.map((j) => (re.test(j.name) ? { ...j, conclusion: c } : j));
+    const CASOS = [
+      ["la dirigida completa del mismo árbol, primer intento, en verde", run(), js(), {}, true],
+      ["otro árbol según git", run(), js(), { arbolDeRun: h("b") }, false],
+      ["otro árbol según la API", run({ head_commit: { tree_id: h("b") } }), js(), {}, false],
+      ["el segundo intento", run({ run_attempt: 2 }), js(), {}, false],
+      ["una dirigida con «solo»", run(), js({ e: "entradas: alcance=regresion · solo=«evt6c» · aprobar=no · medir=no" }), {}, false],
+      ["alcance=todo con «solo»", run(), js({ e: "entradas: alcance=todo · solo=«evt6c» · aprobar=no · medir=no" }), {}, false],
+      ["aprobar=si", run(), js({ e: "entradas: alcance=todo · solo=«» · aprobar=si · medir=no" }), {}, false],
+      ["sin el paso de las entradas", run(), js({ e: "Run actions/checkout@v4" }), {}, false],
+      ["de pull_request", run({ event: "pull_request" }), js(), {}, false],
+      ["programada", run({ event: "schedule" }), js(), {}, false],
+      ["roja", run({ conclusion: "failure" }), js(), {}, false],
+      ["cancelada", run({ conclusion: "cancelled" }), js(), {}, false],
+      ["sin terminar", run({ status: "in_progress", conclusion: null }), js(), {}, false],
+      ["de un fork", run({ head_repository: { full_name: "otro/repo" } }), js(), {}, false],
+      ["de otro repo", run({ repository: { full_name: "otro/repo" } }), js(), {}, false],
+      ["de otro flujo", run({ path: ".github/workflows/carga.yml" }), js(), {}, false],
+      ["esta misma corrida", run({ id: 99 }), js(), {}, false],
+      ["de hace dos días", run({ run_started_at: "2026-12-02T11:30:00Z" }), js(), {}, false],
+      ["sin un dispositivo", run(), js({ cambia: sin(/^dispositivo · ipad$/) }), {}, false],
+      ["con un dispositivo saltado", run(), js({ cambia: cambia(/^dispositivo · ipad$/, "skipped") }), {}, false],
+      ["sin una parte de «todas las fases»", run(), js({ cambia: sin(/todas las fases · 7\/12$/) }), {}, false],
+      ["con «al revés» saltado", run(), js({ cambia: cambia(/^punta a punta · al revés /, "skipped") }), {}, false],
+      ["con la tubería roja", run(), js({ cambia: cambia(/^la tubería /, "failure") }), {}, false],
+      ["que a su vez reusó", run(), js({ mas: [{ name: `reuso: corrida 7 · árbol ${T}` }] }), {}, false],
+      ["sin trabajos", run(), [], {}, false],
+    ];
+    for (const [que, r, t, x, debe] of CASOS) { const v = C(r, t, x); if (!!v?.ok !== debe) falla(G, S, 0, `${que}: ${debe ? "tiene que poder reusarse" : "NO puede reusarse"} (dijo ${JSON.stringify(v).slice(0, 140)})`); }
+    if (!(REUSO.VENTANA_H > 0 && REUSO.VENTANA_H <= 24)) falla(G, S, 0, `una corrida vale para reusar como mucho 24 h (VENTANA_H = ${REUSO.VENTANA_H})`);
+    // buscarReuso: solo un push a main que no es de solo documentos, y cualquier error de la API o de git = no reusa.
+    const arboles = { [h("9")]: T, [h("1")]: T, [h("2")]: h("b") };
+    const git = (x) => { if (!(x in arboles)) throw new Error("git: no está"); return arboles[x]; };
+    const api = (corridas, t = { 40: js() }) => ({ corridas: () => corridas, trabajos1: (id) => { if (!(id in t)) throw new Error("HTTP 502"); return t[id]; } });
+    const B = (x = {}) => { try { return REUSO.buscarReuso({ evento: "push", ref: "refs/heads/main", sha: h("9"), alcance: "todo", repo: RP, corridaActual: 99, api: api([run()]), arbolDe: git, ahora: AHORA, ...x }); } catch (e) { return { ok: true, motivo: `revienta: ${e.message}` }; } };
+    const BUSCA = [
+      ["un push a main con la dirigida completa del mismo árbol", {}, true],
+      ["programada", { evento: "schedule" }, false], ["a mano", { evento: "workflow_dispatch" }, false], ["pull_request", { evento: "pull_request" }, false],
+      ["un push a otra rama", { ref: "refs/heads/pruebas" }, false], ["un push de solo documentos", { alcance: "documentos" }, false],
+      ["la API falla al listar", { api: { corridas: () => { throw new Error("HTTP 502"); }, trabajos1: () => js() } }, false],
+      ["la API no da una lista", { api: { corridas: () => ({ message: "Bad credentials" }), trabajos1: () => js() } }, false],
+      ["la API falla al leer los trabajos", { api: api([run()], {}) }, false],
+      ["git no puede leer el commit de la candidata", { api: api([run({ head_sha: h("3") })]) }, false],
+      ["git dice otro árbol que la API", { api: api([run({ head_sha: h("2") })]) }, false],
+      ["git no puede leer este commit", { sha: h("4") }, false],
+      ["sin API", { api: null }, false],
+      ["la única candidata es esta misma", { api: api([run({ id: 99 })], { 99: js() }) }, false],
+    ];
+    for (const [que, x, debe] of BUSCA) { const v = B(x); if (!!v?.ok !== debe || (debe && v.corrida !== "40")) falla(G, S, 0, `buscarReuso con ${que}: ${debe ? "reusa la corrida" : "NO reusa"} (dijo ${JSON.stringify(v).slice(0, 140)})`); }
+    // (2) El script: la API de solo lectura del primer intento (lista completa), y la salida una vez, al final, vacía si no reusa.
+    if (!/import \{ ENTRADAS_ENTERAS, trabajosCompletos \} from "\.\/corrida\.mjs";/.test(sc)) falla(G, S, 0, "las entradas enteras y la pasada completa salen de scripts/ci/corrida.mjs (ENTRADAS_ENTERAS y trabajosCompletos), las mismas de la puerta de producción");
+    if (!sc.includes("pide(`repos/${repo}/actions/runs/${id}/attempts/1/jobs?per_page=100`)") || !sc.includes("if (!Array.isArray(d?.jobs) || d.total_count !== d.jobs.length) throw new Error("))
+      falla(G, S, 0, "los trabajos que se miran son los del PRIMER intento (attempts/1/jobs) y la lista entera (si no, lanza y no reusa)");
+    if ((sc.match(/appendFileSync\(/g) ?? []).length !== 1 || !sc.includes('const reusa = r.ok && /^\\d+$/.test(r.corrida) && SHA40.test(r.arbol ?? "") ? r.corrida : "", arbol = reusa ? r.arbol : "";')
+      || !sc.includes("if (e.GITHUB_OUTPUT) appendFileSync(e.GITHUB_OUTPUT, `reusa=${reusa}\\narbol=${arbol}\\n`);") || !sc.includes("api: e.GH_TOKEN ? apiReuso({ repo: e.REPO }) : null"))
+      falla(G, S, 0, "reuso.mjs escribe su salida UNA vez y al final: reusa=<corrida> solo si buscarReuso dijo que sí, si no vacío (y sin token, sin API)");
+    // (3) ci.yml: «cambios» lo calcula (si cae, vacío) y lo pone en el nombre de un paso; solo los tres carriles largos lo miran; «la tubería» lo dice.
+    const job = (n) => new RegExp(`\\n  ${n}:\\n[\\s\\S]*?(?=\\n  [a-z]+:\\n|$)`).exec(y)?.[0] ?? "";
+    const ca = job("cambios");
+    if (!ca.includes('\n      - id: reuso\n        env: { EVENTO: "${{ github.event_name }}", REF: "${{ github.ref }}", SHA: "${{ github.sha }}", REPO: "${{ github.repository }}", CORRIDA: "${{ github.run_id }}", ALCANCE: "${{ steps.calcular.outputs.alcance }}", GH_TOKEN: "${{ github.token }}" }\n        run: node scripts/ci/reuso.mjs || echo "reusa=" >> "$GITHUB_OUTPUT"\n')
+      || !ca.includes("\n      reusa: ${{ steps.reuso.outputs.reusa }}\n      reusa_arbol: ${{ steps.reuso.outputs.arbol }}\n") || ca.indexOf("- id: reuso") < ca.indexOf("- id: calcular"))
+      falla(G, Y, 0, "«cambios» calcula el reuso tras el alcance con node scripts/ci/reuso.mjs (evento, ref, sha, repo, corrida, alcance y el token de solo lectura) y, si cae, «reusa» queda vacío");
+    if (!ca.includes(`\n      - name: "reuso: \${{ steps.reuso.outputs.reusa != '' && format('corrida {0} · árbol {1}', steps.reuso.outputs.reusa, steps.reuso.outputs.arbol) || 'no' }}"\n`))
+      falla(G, Y, 0, "el reuso va en el nombre de un paso de «cambios» («reuso: corrida N · árbol T»): así una corrida que reusó no se reusa y --vigilar lo dice");
+    const usos = [...y.matchAll(/needs\.cambios\.outputs\.reusa\b[^\n]*/g)].map((m) => m[0]);
+    const largos = ["alreves", "regresion", "dispositivos"].filter((k) => job(k).includes("needs.cambios.outputs.reusa == ''"));
+    if (largos.length !== 3 || usos.filter((u) => u.startsWith("needs.cambios.outputs.reusa == ''")).length !== 3 || usos.length !== 4 || /needs\.cambios\.outputs\.reusa\s*!=/.test(y))
+      falla(G, Y, 0, "solo los tres carriles largos (al revés, «todas las fases» y dispositivos) se apagan con «reusa == ''»; ningún otro trabajo (tipos, build, guardianes, seguridad, web…) lo mira, y «la tubería» lo lee una vez");
+    const tu = job("tuberia");
+    if (!tu.includes("REUSA: ${{ github.event_name == 'push' && needs.cambios.outputs.reusa || '' }}") || !tu.includes("REUSA_ARBOL: ${{ github.event_name == 'push' && needs.cambios.outputs.reusa_arbol || '' }}")
+      || !tu.includes('const reusa = /^\\d+$/.test(process.env.REUSA || "") && /^[0-9a-f]{40}$/.test(process.env.REUSA_ARBOL || "") ? process.env.REUSA : "";')
+      || !tu.includes('const porReuso = !!reusa && !docs && (k === "alreves" || k === "regresion" || k === "dispositivos");')
+      || !tu.includes('const deReuso = "reusa la corrida " + reusa + " (mismo árbol " + process.env.REUSA_ARBOL + ")";') || !tu.includes('console.log("::notice::" + deReuso);'))
+      falla(G, Y, 0, "«la tubería» perdona lo saltado por el reuso solo en un push, solo en los tres carriles largos y con un reuso de verdad (corrida y árbol), y lo dice: «reusa la corrida N (mismo árbol T)»");
   },
 
   /* 22 nov · La lista de archivos de git con -z. Sin él, git devuelve un nombre con ñ, acento o comillas entre comillas y con escapes
@@ -13896,7 +14029,7 @@ const guardianes = {
       const ent = (t = "entradas: alcance=todo · solo=«» · aprobar=no · medir=no") => [{ name: "Run actions/checkout@v4" }, { name: "Run node scripts/ci/alcance.mjs || echo \"alcance=todo\" >> \"$GITHUB_OUTPUT\"" }, { name: t }];
       const DSP = ["iphone-se", "iphone-15", "iphone-15-pro-max", "pixel", "galaxy", "ipad", "escritorio-1024", "escritorio-1280", "escritorio-1440"];
       const base = (e) => [j("alcance (todo o solo documentos)", "success", ent(e)), j("verificación · señal rápida (tipos · guardianes · textos)"), j("verificación · contratos (Stripe · WhatsApp y SMS · push · tiendas · OIDC · Wallet · SES)"), j("verificación · imágenes y producción como código"), j("verificación · base real (migraciones · ayuda · legales · cadenas · semilla)"), j("tipos · build · guardianes"), j("seguridad · Semgrep (reglas propias) · dependencias"), j("web · build una vez para todos los grupos"),
-        ...[1, 2, 3, 4, 5, 6].map((i) => j(`punta a punta · al revés · ${i}/6`)), ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => j(`punta a punta · todas las fases · ${i}/8`)), ...DSP.map((d) => j(`dispositivo · ${d}`)),
+        ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => j(`punta a punta · al revés · ${i}/8`)), ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((i) => j(`punta a punta · todas las fases · ${i}/12`)), ...DSP.map((d) => j(`dispositivo · ${d}`)),
         j("confirmación · ${{ matrix.nombre }}", "skipped"), j("punta a punta · ancho ${{ matrix.id }}", "skipped"), j("la tubería (verde si todo lo que esta corrida pide salió en verde; el resumen dice qué no corrió)")];
       const conConf = () => [...base().filter((x) => !/^(punta a punta · todas las fases|confirmación)/.test(x.name)), ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap((i) => [j(`confirmación · dos veces seguidas · ${i}/8`), j(`confirmación · barajada · ${i}/8`)])];
       const CP = [
@@ -13917,7 +14050,7 @@ const guardianes = {
         ["corrida roja", run({ conclusion: "failure" }), base(), false],
         ["falta un dispositivo", run(), base().filter((x) => x.name !== "dispositivo · pixel"), false],
         ["un trabajo de la verificación saltado (contratos)", run(), base().map((x) => (/^verificación · contratos/.test(x.name) ? j(x.name, "skipped") : x)), false],
-        ["una parte de «al revés» saltada", run(), base().map((x) => (x.name === "punta a punta · al revés · 2/6" ? j(x.name, "skipped") : x)), false],
+        ["una parte de «al revés» saltada", run(), base().map((x) => (x.name === "punta a punta · al revés · 2/8" ? j(x.name, "skipped") : x)), false],
         ["confirmar=si con la barajada incompleta", run({ event: "workflow_dispatch" }), conConf().filter((x) => x.name !== "confirmación · barajada · 8/8"), false],
         ["sin trabajos", run(), [], false],
       ];
@@ -16479,7 +16612,8 @@ const guardianes = {
       [A + "acciones-crecimiento.ts", ["enlaceCrear", "enlaceRetirar", "enlaceEscaneos", "campanaCrear", "campanaContar", "campanaAprobar", "campanaRetirar", "destacadoBuscar", "destacadoEvtBuscar", "promotorNombrar", "codigoRetirar", "landingFecha"],
         "enlaces, campañas, búsquedas, promotores (su persona: equipoNoActuaSobreSuPersona) y la fecha de la portada: no son de un negocio"],
       [A + "acciones-conciliacion.ts", ["conciliarOtraVez", "alertaPreguntar"], "conciliar otra vez un día entero o preguntar a la pasarela (la misma consulta del barrido, sin elegir nada); la nota de una diferencia pasa por notaDiferencia"],
-      [A + "acciones-repartidores.ts", ["dlvAbrir", "dlvSancionar", "dlvLevantar"], "lo de una persona repartidora (su persona: equipoNoActuaSobreSuPersona); abrir una incidencia no decide nada"],
+      [A + "acciones-tarifas.ts", ["tarifaGuardar", "tarifaAnular", "tarifaMalTiempo", "tarifaSimular"], "la tarifa de una ciudad y su simulador: no son de un negocio ni de una persona (el dinero: adminDineroConMotivo)"],
+      [A + "acciones-repartidores.ts", ["dlvAbrir", "dlvSancionar", "dlvLevantar", "dlvPausarPagos"], "lo de una persona repartidora (su persona: equipoNoActuaSobreSuPersona; pausarPagos lo pregunta con esSuPersona); abrir una incidencia no decide nada"],
       [ACO, ["colaVisibilidad", "feriadoEquipo", "quitarFeriadoEquipo"], "quién ve cada cola y los feriados del equipo: no son de un caso"],
       [ACF, ["decidirRepUsr", "reglaCambiar", "reglaParams", "terminoAgregar", "terminoApagar", "limiteCambiar", "traduccionTope"], "una persona (su persona: equipoNoActuaSobreSuPersona) o las reglas de la auto-moderación"],
       [ACT, ["loteReportados"], "lee la lista; cada uno lo decide loteOcultarUno"],
@@ -18242,7 +18376,7 @@ const guardianes = {
      24 nov · Más rápida, nunca más floja (decisión AM): (3) la dirigida va en 8 partes (PARTES_DIRIGIDA de scripts/ci/subir.mjs; ci.yml acepta 8), y en 4 si lleva 4 o menos de punta a punta
      (PARTES_DIRIGIDA_CHICA; ci.yml acepta 4 y su matriz abre 4);
      (4) «todas las fases» (y «anchos») corren solo las de punta a punta de «solo» (--sin-alreves: las al revés las corre su carril entero; 43 de las
-     283 de 45422260550 corrían dos veces) y el corredor lo cumple de verdad; (5) «al revés» va en 6 partes POR TIEMPO (pruebas/reparto-alreves.json,
+     283 de 45422260550 corrían dos veces) y el corredor lo cumple de verdad; (5) «al revés» va en 8 partes POR TIEMPO (pruebas/reparto-alreves.json,
      medido de los registros): cada suite en una parte y una sola, la parte la de la biblioteca, y ninguna pasa de 4/3 del óptimo posible (la cota de
      LPT; por posición, la más larga tenía 417 s contra una cota de 308); el archivo de duraciones al día (una suite que ya no existe, rojo; más de
      10 sin medir, rojo). */
@@ -18253,21 +18387,22 @@ const guardianes = {
     const rg = job("regresion"), al = job("alreves"), ca = job("cambios"), an = job("anchos");
     // 22 nov (tanda 4) · «al revés» en su propio trabajo, con partes fijas: ni «partes» ni «solo» lo cambian (una dirigida corre «al revés» entero,
     // decisiones AD/AF). Su nombre «· i/n» es el que scripts/ci/corrida.mjs cuenta. 24 nov · En 6 (antes 3).
-    if (!al.includes("\n      matrix:\n        parte: [1, 2, 3, 4, 5, 6]\n") || /inputs\.(partes|solo)/.test(al)) falla(G, Y, 0, "«alreves»: 6 partes fijas (matrix parte: [1, 2, 3, 4, 5, 6]); ni «partes» ni «solo» lo cambian");
-    if (!al.includes("run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/6\n")) falla(G, Y, 0, "«alreves»: corre --grupo alreves --parte i/6 (entero, también en una dirigida)");
-    if (!al.includes("    name: punta a punta · al revés · ${{ matrix.parte }}/6\n")) falla(G, Y, 0, "«alreves»: el nombre de cada parte es «· i/6» (scripts/ci/corrida.mjs cuenta las partes por el nombre)");
+    if (!al.includes("\n      matrix:\n        parte: [1, 2, 3, 4, 5, 6, 7, 8]\n") || /inputs\.(partes|solo)/.test(al)) falla(G, Y, 0, "«alreves»: 8 partes fijas (matrix parte: [1, 2, 3, 4, 5, 6, 7, 8]); ni «partes» ni «solo» lo cambian");
+    if (!al.includes("run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/8\n")) falla(G, Y, 0, "«alreves»: corre --grupo alreves --parte i/8 (entero, también en una dirigida)");
+    if (!al.includes("    name: punta a punta · al revés · ${{ matrix.parte }}/8\n")) falla(G, Y, 0, "«alreves»: el nombre de cada parte es «· i/8» (scripts/ci/corrida.mjs cuenta las partes por el nombre)");
     // 24 nov · La dirigida en 8 partes (la orden la arma subir.mjs con PARTES_DIRIGIDA; ci.yml tiene que aceptarla), y la chica (hasta 4 de punta a
     // punta) en 4 (PARTES_DIRIGIDA_CHICA): ci.yml acepta "4" y la matriz de «todas las fases» abre [1,2,3,4] (sin eso, la chica no lanza o queda 1/4 sola).
     { const S = "scripts/ci/subir.mjs", sub = existsSync(S) ? sinComent(S) : "";
-      if (!/^export const PARTES_DIRIGIDA = 8;$/m.test(sub)) falla(G, S, 0, "la dirigida va en 8 partes (export const PARTES_DIRIGIDA = 8), repartidas por tiempo");
-      if (!/\n      partes:\n[\s\S]*?options: \[[^\]]*"8"[^\]]*\]/.test(y)) falla(G, Y, 0, "el input «partes» de ci.yml acepta 8 (la dirigida va en 8)");
+      if (!/^export const PARTES_DIRIGIDA = 12;$/m.test(sub)) falla(G, S, 0, "la dirigida va en 12 partes (export const PARTES_DIRIGIDA = 12), repartidas por tiempo");
+      if (!/\n      partes:\n[\s\S]*?options: \[[^\]]*"12"[^\]]*\]/.test(y)) falla(G, Y, 0, "el input «partes» de ci.yml acepta 12 (la dirigida va en 12)");
       if (/^export const PARTES_DIRIGIDA_CHICA = 4;$/m.test(sub)) {
         if (!/\n      partes:\n[\s\S]*?options: \[[^\]]*"4"[^\]]*\]/.test(y)) falla(G, Y, 0, "el input «partes» de ci.yml acepta 4 (la dirigida chica va en 4)");
-        if (!rg.includes("(inputs.partes || '8') == '4' && '[1,2,3,4]'")) falla(G, Y, 0, "la matriz de «todas las fases» abre [1,2,3,4] con partes=4 (la dirigida chica)");
+        if (!rg.includes("(inputs.partes || '12') == '4' && '[1,2,3,4]'")) falla(G, Y, 0, "la matriz de «todas las fases» abre [1,2,3,4] con partes=4 (la dirigida chica)");
       } }
     // 24 nov · «todas las fases» y «anchos» corren solo las de punta a punta: las al revés de «solo» no se repiten fuera de su carril.
-    const SA = "--parte ${{ matrix.parte }}/${{ inputs.partes || '8' }} --reintentar --sin-alreves\n";
-    for (const [k, t] of [["regresion", rg], ["anchos", an]]) {
+    // 4 dic · La regresión lleva «inputs.partes || '12'»; los anchos siguen en 8 (inputs.partes == '12' && '8' || …).
+    const SA12 = "--parte ${{ matrix.parte }}/${{ inputs.partes || '12' }} --reintentar --sin-alreves\n", SA8 = "--parte ${{ matrix.parte }}/${{ (inputs.partes == '12' && '8' || inputs.partes || '8') }} --reintentar --sin-alreves\n";
+    for (const [k, t, SA] of [["regresion", rg, SA12], ["anchos", an, SA8]]) {
       if (t.split(SA).length - 1 !== 1 || (t.match(/--sin-alreves/g) ?? []).length !== 1) falla(G, Y, 0, `«${k}»: su corrida lleva --sin-alreves (las al revés de «solo» las corre su carril entero, no se repiten aquí)`);
       if (/contains\(inputs\.solo, 'alreves'\)|apt-get install -y -q age\b/.test(t)) falla(G, Y, 0, `«${k}»: sin el paso de age para pruebas al revés (aquí ya no corre ninguna)`);
     }
@@ -18283,7 +18418,7 @@ const guardianes = {
     const lista = (a) => { try { return (/existen: (.*)$/m.exec(execSync(`node ${C} ${a} --comprobar`, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 30_000 }))?.[1] ?? "").trim().split(" ").filter(Boolean); } catch { return null; } };
     const e2eUna = archivos.find((f) => /^pruebas\/e2e\/[a-z][^/_]*\.cjs$/.test(f))?.split("/").pop().replace(/\.cjs$/, "");
     if (una && e2eUna) { const v = lista(`${una} ${e2eUna} --sin-alreves`); if (!v || v.join(" ") !== e2eUna) falla(G, C, 0, `--sin-alreves deja fuera las pruebas al revés de la selección (con ${una} ${e2eUna} corre: ${(v ?? ["(no corrió)"]).join(" ")})`); }
-    // 24 nov · «al revés» en 6 partes por tiempo: cada suite una vez, la parte de la biblioteca, ninguna por encima de la cota de LPT.
+    // 24 nov · «al revés» en 8 partes por tiempo: cada suite una vez, la parte de la biblioteca, ninguna por encima de la cota de LPT.
     let RP = null; try { RP = createRequire(import.meta.url)("../pruebas/lib/reparto.cjs"); } catch (e) { return falla(G, "pruebas/lib/reparto.cjs", 0, `no carga: ${String(e?.message ?? e).slice(0, 160)}`); }
     const AR = RP.ARCHIVO_ALREVES ?? "pruebas/reparto-alreves.json";
     let dur = null; try { dur = JSON.parse(readFileSync(AR, "utf8")); } catch (e) { falla(G, AR, 0, `falta o no se deja leer (las duraciones del carril «al revés»: node scripts/ci/repartir.mjs --alreves --duraciones …): ${String(e?.message ?? e).slice(0, 120)}`); }
@@ -18291,24 +18426,24 @@ const guardianes = {
     if (!todas?.length) return falla(G, C, 0, "--grupo alreves --comprobar no da la lista de las suites al revés");
     if (dur) for (const x of RP.comprobarAlReves?.(dur, todas) ?? [{ falla: true, msg: "falta comprobarAlReves en pruebas/lib/reparto.cjs" }]) { if (x.falla) falla(G, AR, 0, x.msg); else avisos.push(`[${G}] ${AR} — ${x.msg}`); }
     const segAl = (x) => { const v = Number(dur?.seg?.[x]); return Number.isFinite(v) && v >= 0 ? v : 60; };
-    const partes = [1, 2, 3, 4, 5, 6].map((i) => lista(`--grupo alreves --parte ${i}/6`));
-    if (partes.some((v) => !v)) return falla(G, C, 0, "--grupo alreves --parte i/6 --comprobar no corre (una parte vacía o rota)");
+    const partes = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => lista(`--grupo alreves --parte ${i}/8`));
+    if (partes.some((v) => !v)) return falla(G, C, 0, "--grupo alreves --parte i/8 --comprobar no corre (una parte vacía o rota)");
     const juntas = partes.flat();
-    if (juntas.length !== todas.length || new Set(juntas).size !== todas.length || todas.some((x) => !juntas.includes(x))) falla(G, C, 0, `las 6 partes de «al revés» corren ${juntas.length} suites (${new Set(juntas).size} distintas) de ${todas.length}: cada una, una vez`);
-    partes.forEach((v, k) => { const esp = RP.parteAlReves?.(process.cwd(), todas, k + 1, 6); if (JSON.stringify(v) !== JSON.stringify(esp)) falla(G, C, 0, `--grupo alreves --parte ${k + 1}/6 no corre la parte ${k + 1} del reparto por tiempo (${AR}): corre ${v.slice(0, 5).join(" ")}…`); });
-    const tot = todas.reduce((t, x) => t + segAl(x), 0), mayor = Math.max(...todas.map(segAl)), cota = Math.ceil((4 / 3) * Math.max(tot / 6, mayor)), cargas = partes.map((v) => v.reduce((t, x) => t + segAl(x), 0));
-    if (Math.max(...cargas) > cota) falla(G, C, 0, `«al revés» no va por tiempo: la parte más larga suma ${Math.max(...cargas)} s y LPT nunca pasa de ${cota} s (4/3 de máx(media ${Math.round(tot / 6)} s, la suite más larga ${mayor} s)); partes: ${cargas.join(" ")}`);
+    if (juntas.length !== todas.length || new Set(juntas).size !== todas.length || todas.some((x) => !juntas.includes(x))) falla(G, C, 0, `las 8 partes de «al revés» corren ${juntas.length} suites (${new Set(juntas).size} distintas) de ${todas.length}: cada una, una vez`);
+    partes.forEach((v, k) => { const esp = RP.parteAlReves?.(process.cwd(), todas, k + 1, 8); if (JSON.stringify(v) !== JSON.stringify(esp)) falla(G, C, 0, `--grupo alreves --parte ${k + 1}/8 no corre la parte ${k + 1} del reparto por tiempo (${AR}): corre ${v.slice(0, 5).join(" ")}…`); });
+    const tot = todas.reduce((t, x) => t + segAl(x), 0), mayor = Math.max(...todas.map(segAl)), cota = Math.ceil((4 / 3) * Math.max(tot / 8, mayor)), cargas = partes.map((v) => v.reduce((t, x) => t + segAl(x), 0));
+    if (Math.max(...cargas) > cota) falla(G, C, 0, `«al revés» no va por tiempo: la parte más larga suma ${Math.max(...cargas)} s y LPT nunca pasa de ${cota} s (4/3 de máx(media ${Math.round(tot / 8)} s, la suite más larga ${mayor} s)); partes: ${cargas.join(" ")}`);
     // 29 nov · Y con un reparto de PRUEBA, fijo y con duraciones desiguales: la comprobación de arriba depende de las duraciones reales del día (con las de hoy,
-    // quitar el reparto por tiempo ya no deja una parte desbalanceada y no se cazaba). Aquí dos suites de 50 s caen juntas en la parte 1 si se reparte por
+    // quitar el reparto por tiempo ya no deja una parte desbalanceada y no se cazaba). Aquí dos suites de 50 s (la 0 y la 8) caen juntas en la parte 1 si se reparte por
     // posición (100 s contra una cota de 67), y por tiempo quedan separadas.
     {
       const nodeRequire = createRequire(import.meta.url), fsx = nodeRequire("node:fs"), osx = nodeRequire("node:os");
-      const sel = Array.from({ length: 24 }, (_, k) => `zz-sint-${String(k).padStart(2, "0")}`), seg = Object.fromEntries(sel.map((x, k) => [x, k % 6 === 0 && k < 12 ? 50 : 1]));
+      const sel = Array.from({ length: 24 }, (_, k) => `zz-sint-${String(k).padStart(2, "0")}`), seg = Object.fromEntries(sel.map((x, k) => [x, k % 8 === 0 && k < 16 ? 50 : 1]));
       const dir = fsx.mkdtempSync(join(osx.tmpdir(), "reparto-sintetico-"));
       try {
         fsx.mkdirSync(join(dir, "pruebas"), { recursive: true }); fsx.writeFileSync(join(dir, AR), JSON.stringify({ seg }));
-        const tot2 = sel.reduce((t, x) => t + seg[x], 0), cota2 = Math.ceil((4 / 3) * Math.max(tot2 / 6, 50));
-        const porArchivo = [1, 2, 3, 4, 5, 6].map((i) => RP.parteAlReves(dir, sel, i, 6)), porFuncion = RP.repartirPorTiempo({ sel, n: 6, seg, orden: sel }).partes;
+        const tot2 = sel.reduce((t, x) => t + seg[x], 0), cota2 = Math.ceil((4 / 3) * Math.max(tot2 / 8, 50));
+        const porArchivo = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => RP.parteAlReves(dir, sel, i, 8)), porFuncion = RP.repartirPorTiempo({ sel, n: 8, seg, orden: sel }).partes;
         for (const [que, ps] of [["parteAlReves", porArchivo], ["repartirPorTiempo", porFuncion]]) {
           const c2 = ps.map((v) => (v ?? []).reduce((t, x) => t + seg[x], 0));
           if ((ps.flat().length !== sel.length) || Math.max(...c2) > cota2) falla(G, "pruebas/lib/reparto.cjs", 0, `«al revés» no va por tiempo: la parte más larga suma ${Math.max(...c2)} s y LPT nunca pasa de ${cota2} s con un reparto de prueba fijo (${que}; partes: ${c2.join(" ")})`);
@@ -18340,6 +18475,10 @@ const guardianes = {
     const n = rep?.partes?.length ?? 0, GR = "--grupo fase1,fase2,fase3,fase4,fase5,fase6,fase7,fase8,fase9,varios";
     const corre = (a) => { try { return (/existen: (.*)$/m.exec(execSync(`node ${C} ${a} --comprobar`, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 30_000 }))?.[1] ?? "").trim().split(" ").filter(Boolean); } catch { return null; } };
     const cat = RP.catalogo(process.cwd());
+    // 4 dic · Con el reparto recién rebalanceado (LPT) la asignación guardada y el reparto por tiempo dan lo mismo: quitar la rama de la asignación ya no
+    // se vería en lo que corre cada parte, así que se mira también el texto del corredor (la entera con la n de la asignación usa parteDe, con la barajada fuera).
+    if (!/if \(!flag\("--barajar"\) && carril === "e2e" && RP\.esEntera\(RAIZ, nombres\) && RP\.leer\(RAIZ\)\?\.partes\?\.length === n\) \{ parte = RP\.parteDe\(/.test(sinComent(C)))
+      falla(G, C, 0, `--parte 1/${n} de la punta a punta no corre la parte 1 de ${A}: el corredor ya no usa la asignación guardada (parteDe) sin barajar y con su n`);
     if (n > 1) {
       const todas = [];
       for (let i = 1; i <= n; i++) {
@@ -18352,8 +18491,11 @@ const guardianes = {
       if (todas.length && (todas.length !== cat.length || new Set(todas).size !== cat.length)) falla(G, C, 0, `las ${n} partes corren ${todas.length} pruebas (${new Set(todas).size} distintas) de ${cat.length}: cada una, una vez`);
       const b = corre(`${GR} --parte 1/${n} --barajar 7`);
       if (!b || JSON.stringify(b) === JSON.stringify(RP.parteDe(process.cwd(), rep, cat, 1, n))) falla(G, C, 0, "--barajar no puede usar la asignación (es el detector de dependencias de orden: reparte al azar)");
-      const otra = corre(`${GR} --parte 1/${n + 1}`), posOtra = cat.filter((_, k) => k % (n + 1) === 0);
-      if (!otra || JSON.stringify(otra) !== JSON.stringify(posOtra)) falla(G, C, 0, `con otra n (--parte 1/${n + 1}) el corredor reparte por posición`);
+      // 4 dic · Con otra n (la confirmación va en 8 y la asignación es de 12) la entera va POR TIEMPO (parteSubconjunto), no por posición (partes de 26–40 min).
+      for (const k of [n + 1, 8]) {
+        const otra = corre(`${GR} --parte 1/${k}`), esp = k === n ? null : RP.parteSubconjunto(process.cwd(), rep, cat, 1, k);
+        if (k !== n && (!otra || !esp || JSON.stringify(otra) !== JSON.stringify(esp))) falla(G, C, 0, `con otra n (--parte 1/${k}) el corredor reparte por tiempo (parteSubconjunto), no por la asignación de ${n} ni por posición`);
+      }
     }
     // 24 nov · Una dirigida (una selección que no es la punta a punta entera), por tiempo. La muestra: una de cada tres del catálogo más sus
     // requisitos (cerrada: ningún requisito corre por dentro, así el tiempo de cada parte es el de sus pruebas), en 8 partes como la dirigida.
@@ -19741,7 +19883,7 @@ const guardianes = {
     if (!/if \(!revisado\) avisarSiLlena\(/.test(t)) falla(G, L, 0, "telNuevo avisa al pasar del 90 %");
     if (!/throw new Error\(mensajeSinLibres\(/.test(t)) falla(G, L, 0, "el error final de «no queda un teléfono libre» sale de mensajeSinLibres (con la orden)");
     if (existsSync(NN) && !/^[^/\n]*TL\.avisarSiLlena\(/m.test(readFileSync(NN, "utf8"))) falla(G, NN, 0, "telLibre avisa al pasar del 90 % (avisarSiLlena de telefono-libre.cjs)");
-    // 30 nov (main 46363417182, al revés 1/6: «users_phone_key» en fusion9b) · Dos asignadores del mismo proceso no dan el mismo número: fusion9b toma 50
+    // 30 nov (main 46363417182, al revés 1/8: «users_phone_key» en fusion9b) · Dos asignadores del mismo proceso no dan el mismo número: fusion9b toma 50
     // libres de golpe y los usa poco a poco; telLibre elegía uno libre EN LA BASE que podía ser de esa pila. Todos miran lo ya entregado y anotan lo que dan.
     if (!/const entregados = new Set\(\);/.test(t) || !/!yaEntregado\(prefijo \+ x\)/.test(t) || !/return out\.slice\(0, cuantos\)\.map\(entregar\);/.test(t)) falla(G, L, 0, "libresDesde (telefonoLibre y telefonosLibres) salta lo ya entregado en este proceso (yaEntregado) y anota lo que da (entregar): si no, dos asignadores dan el mismo número");
     if (!/!yaEntregado\(PREFIJO \+ x\)\) return entregar\('\+1' \+ PREFIJO \+ x\);/.test(t)) falla(G, L, 0, "telNuevo salta lo ya entregado en este proceso y anota lo que da (entregar)");
@@ -19820,16 +19962,32 @@ const guardianes = {
      TODAS las pruebas cambia el tiempo de todas». Ahora: (4) en Chromium, una sesión del protocolo por página que para SOLO las imágenes
      (Fetch.enable con resourceType «Image», http y https): la de afuera se contesta con la foto, la local sigue; cada página nueva (newPage, las que se
      abren solas, la primera de launchPersistentContext) antes de que la prueba la use; ninguna ruta de Playwright salvo en otro motor (WebKit, sin ese
-     protocolo); (5) fotosfuera9t mide de verdad que la caché del navegador sigue encendida con la precarga (y que sin nada en medio la medida sirve). */
+     protocolo); (5) fotosfuera9t mide de verdad que la caché del navegador sigue encendida con la precarga (y que sin nada en medio la medida sirve).
+     4 dic · WebKit tampoco lleva ruta (la programada del 3 dic, CI 47199074230, solo en los anchos de WebKit: fotosfuera9t, tra4w y fe4ia; la ruta de
+     WebKit también para toda petición y apaga la caché). Ahora: (6) en WebKit el navegador sale por un proxy de la misma precarga (launch con `proxy`;
+     localhost, 127.0.0.1 y [::1] directo, sin pasar por él) que contesta la IMAGEN de afuera con la foto y deja seguir lo demás (o al proxy de la prueba);
+     lo de afuera por TLS con un certificado propio de un día (contextos de WebKit con ignoreHTTPSErrors); (7) fotosfuera9t mide la caché contando las
+     veces que le llega un script «immutable» a un servidor suyo (transferSize no sirve en WebKit: da bytes también en la segunda). */
   pruebasSinFotosDeInternet() {
     const G = "pruebasSinFotosDeInternet", P = "pruebas/lib/sin-internet-precarga.cjs", C = "pruebas/correr.mjs", T = "pruebas/e2e/fotosfuera9t.cjs", A = "pruebas/reparto.json";
     for (const f of [P, C, T, A]) if (!existsSync(f)) return falla(G, f, 0, "falta la pieza de «ninguna prueba espera una foto de internet»");
     const p = sinComent(P);
     if (!p.includes("const EXTERNA = /^https?:\\/\\/(?!(?:localhost|127\\.0\\.0\\.1|\\[::1\\])(?:[:/]|$))/i;")) falla(G, P, 0, "EXTERNA es todo http(s) que no es esta máquina: solo localhost, 127.0.0.1 y [::1] quedan fuera de la ruta");
-    if (!/if \(route\.request\(\)\.resourceType\(\) === 'image'\) return route\.fulfill\(\{ status: 200, contentType: FOTO\.contentType, body: FOTO\.body/.test(p) || !/return route\.fallback\(\);/.test(p))
-      falla(G, P, 0, "la ruta contesta al momento TODA imagen de afuera con la foto propia (fulfill 200) y deja seguir lo demás (fallback), sin abortar ni esperar a la red");
-    if (!p.includes("if (motor !== 'chromium') { await ctx.route(EXTERNA, contestar); return ctx; }") || (p.match(/\.route\(/g) ?? []).length !== 1 || /routeFromHAR|setCacheDisabled|\.unroute/.test(p))
-      falla(G, P, 0, "una ruta de Playwright SOLO en otro motor (WebKit): en Chromium para toda petición, también las locales, y apaga la caché (CI 47112016905: svc4h2, tra4w y compa7e)");
+    if (!/if \(motor !== 'chromium'\) return ctx;\s*\n\s*ctx\.on\('page'/.test(p) || /\.route\(|routeFromHAR|setCacheDisabled|\.unroute|setExtraHTTPHeaders/.test(p))
+      falla(G, P, 0, "ninguna ruta de Playwright en ningún motor: en Chromium y en WebKit para toda petición, también las locales, y apaga la caché (CI 47112016905: svc4h2, tra4w y compa7e; CI 47199074230: fotosfuera9t, tra4w y fe4ia en WebKit)");
+    // WebKit: el proxy del navegador. Lo local va directo; la imagen de afuera, con la foto; lo demás sigue (o al proxy de la prueba).
+    if (!p.includes("const LOCALES = 'localhost,127.0.0.1,[::1]';") || !p.includes("return { ...o, proxy: { server: `http://127.0.0.1:${puerto}`, bypass: [LOCALES, o.proxy?.bypass].filter(Boolean).join(',') } };"))
+      falla(G, P, 0, "en WebKit el navegador sale por el proxy de la precarga y SOLO lo de afuera pasa por él: localhost, 127.0.0.1 y [::1] van directo (bypass), también con el proxy que puso la prueba");
+    if (!p.includes("const esImagen = (req) => req.headers['sec-fetch-dest'] === 'image' || (req.headers.accept ?? '').startsWith('image/');")
+      || !p.includes("if (esImagen(req)) { res.writeHead(200, { 'content-type': FOTO.contentType, 'cache-control': 'no-store', 'content-length': FOTO.body.length }); return res.end(FOTO.body); }")
+      || !/if \(esImagen\(req\)\) \{[^\n]*\}\n\s*seguir\(req, res, url, arriba\);/.test(p) || !p.includes("if (!EXTERNA.test(url)) { res.writeHead(502); return res.end(); }"))
+      falla(G, P, 0, "el proxy de WebKit contesta al momento TODA imagen de afuera con la foto propia (200, su tipo) y deja seguir lo demás a su destino, sin abortar ni esperar a la red");
+    if (!/const seguir = \(req, res, url, arriba\) => \{[\s\S]*?\n  if \(!arriba\) return mandar\(\{\}\);\n  const up = new URL\(arriba\);\n  if \(!seguro\) return mandar\(\{ host: up\.hostname, port: Number\(up\.port\) \|\| 80, path: url \}\);\n  const c = http\.request\(\{ host: up\.hostname, port: Number\(up\.port\) \|\| 80, method: 'CONNECT', path: `\$\{u\.hostname\}:\$\{puerto\}` \}\);/.test(p))
+      falla(G, P, 0, "lo que no es imagen sigue a SU destino: directo, o por el proxy que la prueba le puso al navegador (fotosfuera9t cuelga la red así); nunca se cambia de camino");
+    if (!/srv\.on\('connect', \(req, sock, head\) => \{[\s\S]*?new tls\.TLSSocket\(sock, \{ isServer: true, key, cert, ALPNProtocols: \['http\/1\.1'\] \}\);[\s\S]*?dentro\.emit\('connection', t\);/.test(p)
+      || !p.includes("const dentro = http.createServer((req, res) => atender(req, res, `https://${req.headers.host}${req.url}`, arriba));")
+      || !p.includes("const conCertificado = (o) => ({ ...(o ?? {}), ignoreHTTPSErrors: true });"))
+      falla(G, P, 0, "lo de afuera por TLS (las fotos de la semilla son https) se abre en el proxy con su certificado y cada petición se contesta como las de http; los contextos de WebKit aceptan ese certificado (ignoreHTTPSErrors)");
     // El renglón de los patrones se lee tal cual: sinComent toma el «/*'» de 'http://*' por el comienzo de un comentario.
     if (!readFileSync(P, "utf8").split("\n").includes("const SOLO_IMAGENES = [{ urlPattern: 'http://*', resourceType: 'Image', requestStage: 'Request' }, { urlPattern: 'https://*', resourceType: 'Image', requestStage: 'Request' }];")
       || !p.includes("await s.send('Fetch.enable', { patterns: SOLO_IMAGENES });") || (p.match(/Fetch\.enable/g) ?? []).length !== 1)
@@ -19840,8 +19998,10 @@ const guardianes = {
     if (!p.includes("s.on('Fetch.requestPaused', parada(s));") || !p.includes("ctx.newPage = async (...a) => { const p = await np(...a); await cubrirPagina(p); return p; };")
       || !p.includes("ctx.on('page', (p) => { cubrirPagina(p).catch(() => {}); });") || !p.includes("for (const p of ctx.pages()) await cubrirPagina(p);"))
       falla(G, P, 0, "cada página de Chromium queda cubierta antes de usarla: newPage espera la sesión; las que se abren solas y la primera de launchPersistentContext también");
-    if (!/const P = Object\.getPrototypeOf\(pw\.chromium\);/.test(p) || !/P\.launch = async function \(\.\.\.a\) \{ return cubrirNavegador\(await launch\.apply\(this, a\), this\.name\(\)\); \};/.test(p)
-      || !/P\.launchPersistentContext = async function \(\.\.\.a\) \{ return cubrir\(await persistente\.apply\(this, a\), this\.name\(\)\); \};/.test(p) || !/b\.newContext = async \(\.\.\.a\) => cubrir\(await nc\(\.\.\.a\), motor\);/.test(p))
+    if (!/const P = Object\.getPrototypeOf\(pw\.chromium\);/.test(p)
+      || !p.includes("P.launch = async function (...a) { if (this.name() !== 'chromium') a = [await conProxy(a[0]), ...a.slice(1)]; return cubrirNavegador(await launch.apply(this, a), this.name()); };")
+      || !p.includes("P.launchPersistentContext = async function (...a) { if (this.name() !== 'chromium') a = [a[0], conCertificado(await conProxy(a[1])), ...a.slice(2)]; return cubrir(await persistente.apply(this, a), this.name()); };")
+      || !p.includes("b.newContext = async (...a) => cubrir(await nc(...(motor === 'chromium' ? a : [conCertificado(a[0]), ...a.slice(1)])), motor);"))
       falla(G, P, 0, "se cubre en el PROTOTIPO de BrowserType (launch → newContext del navegador, y launchPersistentContext), con el motor de cada uno: chromium, webkit y lo que la precarga del dispositivo envuelve");
     if (/process\.env/.test(p)) falla(G, P, 0, "la precarga no se apaga con ninguna variable de entorno (su prueba mide el defecto en un proceso sin NODE_OPTIONS)");
     const c = sinComent(C);
@@ -19851,7 +20011,8 @@ const guardianes = {
       falla(G, C, 0, "correr.mjs pone la precarga a TODA prueba del carril de punta a punta (envDe), PRIMERA en NODE_OPTIONS (antes que la del dispositivo), y a ninguna suite al revés (su NODE_OPTIONS entra en la huella del árbol)");
     const t = sinComent(T);
     if (!/delete env\.NODE_OPTIONS/.test(t) || !/proxy: \{ server: 'http:\/\/127\.0\.0\.1:' \+ puerto/.test(t) || !/sin-internet-precarga\.cjs/.test(t)) falla(G, T, 0, "fotosfuera9t mide el defecto (sin NODE_OPTIONS, con la red hacia afuera colgada) y el arreglo (con la precarga que puso correr.mjs)");
-    if (!/ok\(sin\.cache === 0,/.test(t) || !/ok\(con\.every\(\(f\) => f\.cache === 0\),/.test(t) || !/performance\.clearResourceTimings\(\); performance\.setResourceTimingBufferSize\(1000\);/.test(t))
+    if (!/ok\(sin\.cache === 0,/.test(t) || !/ok\(con\.every\(\(f\) => f\.cache === 0\),/.test(t) || !t.includes("if (q.url === '/m.js') { veces++; s.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'public, max-age=31536000, immutable' });")
+      || !t.includes("const cache = cargas === 2 ? veces - 1 : -1;") || !/for \(let i = 0; i < 2; i\+\+\) await new Promise\(\(ok\) => \{ const x = document\.createElement\('script'\);/.test(t) || !/veces = 0;\n\s*const q = await c\.newPage\(\);/.test(t))
       falla(G, T, 0, "fotosfuera9t mide de verdad que con la precarga la caché del navegador sigue encendida (y que sin nada en medio la medida sirve)");
     let enParte = false;
     try { enParte = JSON.parse(readFileSync(A, "utf8")).partes.some((x) => Array.isArray(x) && x.includes("fotosfuera9t")); } catch { /* sin reparto legible: no está */ }
@@ -20107,7 +20268,7 @@ const guardianes = {
     if ((c.match(/await correrUna\(t\)/g) ?? []).length !== 2) falla(G, C, 0, "una prueba se corre una vez y, si falla, UNA vez más (ni más ni un bucle)");
     if (!/else r = \{ \.\.\.r2, error: `\$\{r2\.error\} · dos veces seguidas/.test(c)) falla(G, C, 0, "la que falla dos veces es roja");
     if (!/console\.log\(`INESTABLES \(\$\{inestables\.length\}\)/.test(c) || !/GITHUB_STEP_SUMMARY/.test(c) || !/inestables\.json/.test(c)) falla(G, C, 0, "las inestables se dicen: al final de la corrida, en inestables.json y en el resumen del trabajo");
-    if (y.split("--parte ${{ matrix.parte }}/${{ inputs.partes || '8' }} --reintentar").length - 1 !== 4 || (y.match(/--reintentar/g) ?? []).length !== 4) falla(G, Y, 0, "los cuatro carriles largos del CI (regresión, las dos pasadas de la confirmación y los anchos) llevan --reintentar");
+    if (y.split("--parte ${{ matrix.parte }}/${{ inputs.partes || '12' }} --reintentar").length - 1 !== 1 || y.split("--parte ${{ matrix.parte }}/${{ (inputs.partes == '12' && '8' || inputs.partes || '8') }} --reintentar").length - 1 !== 3 || (y.match(/--reintentar/g) ?? []).length !== 4) falla(G, Y, 0, "los cuatro carriles largos del CI (regresión, las dos pasadas de la confirmación y los anchos) llevan --reintentar");
   },
   /* 9t · subidaReintenta (20 nov, confirmación 44734711575, msg9t en el iPhone SE): una foto normal recién elegida llegó al servidor sin
      archivo («No llegó la foto», 400). La app la reintenta UNA vez con el archivo original (lib/subir-foto.ts, mandar) y el servidor deja dicho
@@ -22903,7 +23064,20 @@ const guardianes = {
     const o5 = SUBIR.ordenDirigida?.({ rama: "r", nombres: ["a1x", "a2x", "a3x", "a4x", "a5x"], esE2e: todas }) ?? [], o0 = SUBIR.ordenDirigida?.({ rama: "r", nombres: ["a1x", "a2x", "a3x", "a4x", "a5x"], esE2e: () => false }) ?? [];
     if (!o.includes(`partes=${SUBIR.PARTES_DIRIGIDA_CHICA}`) || !o0.includes(`partes=${SUBIR.PARTES_DIRIGIDA_CHICA}`) || !o5.includes(`partes=${SUBIR.PARTES_DIRIGIDA}`) || !o.includes("alcance=regresion") || o.slice(0, 3).join(" ") !== "workflow run ci.yml")
       falla(G, S, 0, "la dirigida va siempre en partes: ordenDirigida lleva alcance=regresion y partes=PARTES_DIRIGIDA_CHICA (hasta 4 de punta a punta) o PARTES_DIRIGIDA (más)");
-    if ((s.match(/["']workflow["'],\s*["']run["'],\s*["']ci\.yml["']/g) ?? []).length !== 1) falla(G, S, 0, "ci.yml se lanza desde un solo sitio (ordenDirigida)");
+    // 4 dic (decisión BE) · Dos órdenes y nada más: ordenCompleta (--dirigida: alcance=todo, sin «solo», en PARTES_DIRIGIDA partes; la reusa el push
+    // a main del mismo árbol) y ordenDirigida (el repaso, con «solo»). --dirigida usa la completa; --subir exige como evidencia una corrida COMPLETA.
+    {
+      const LANZA = /["']workflow["'],\s*["']run["'],\s*["']ci\.yml["']/g, una = (t) => (t.match(LANZA) ?? []).length === 1;
+      const oc = /export function ordenCompleta\([\s\S]*?\n\}/.exec(s)?.[0] ?? "", od = /export function ordenDirigida\([\s\S]*?\n\}/.exec(s)?.[0] ?? "";
+      if ((s.match(LANZA) ?? []).length !== 2 || !una(oc) || !una(od)) falla(G, S, 0, "ci.yml se lanza desde dos sitios y nada más: ordenCompleta (--dirigida) y ordenDirigida (el repaso)");
+      const ocv = SUBIR.ordenCompleta?.({ rama: "r" }) ?? [];
+      if (ocv.join(" ") !== `workflow run ci.yml --repo ${SUBIR.REPO} --ref r -f alcance=todo -f partes=${SUBIR.PARTES_DIRIGIDA}`) falla(G, S, 0, "BE: --dirigida lanza una corrida COMPLETA: ordenCompleta da alcance=todo y partes=PARTES_DIRIGIDA, sin «solo» ni nada más");
+      const dg3 = /async function cmdDirigida\([\s\S]*?\n\}/.exec(s)?.[0] ?? "";
+      if (!dg3.includes("const o = ordenCompleta({ rama, repo });") || /ordenDirigida\(/.test(dg3)) falla(G, S, 0, "BE: --dirigida lanza la corrida COMPLETA (ordenCompleta), no la regresión de lo propuesto con «solo» (ordenDirigida es del repaso)");
+      const be3 = /export async function buscarEvidencia\([\s\S]*?\n\}/.exec(s)?.[0] ?? "", ec3 = /export function evaluarCorrida\([\s\S]*?\n\}/.exec(s)?.[0] ?? "";
+      if (!/evaluarCorrida\(\{ run: r, [^\n]*, completa: true, reintento \}\)/.test(be3) || !ec3.includes("const t = trabajosCompletos(trabajos);\n      if (!t.ok) return no("))
+        falla(G, S, 0, "BE: --subir exige como evidencia una corrida COMPLETA de ese árbol (buscarEvidencia con completa: true y evaluarCorrida con trabajosCompletos); con «solo», solo el repaso de la cadena (AU)");
+    }
     // 4. La clase «despliegue» cubre lo que leen deploy.sh (sus «$REPO/…»), compose (contexto y receta de cada build) y el trabajo «imagenes».
     const y = readFileSync(Y, "utf8"), img = /\n  imagenes:\n[\s\S]*?(?=\n  [a-z]+:\n|$)/.exec(y)?.[0] ?? "";
     const leidas = [[".dockerignore", "la huella de la imagen"]];
@@ -25547,13 +25721,17 @@ const guardianes = {
      bucles, objetos «{ archivo, viejo }»), una constante calculada con archivoUltimaFn/ultimaDef (esas ya siguen a la función), y las pruebas que
      reescriben el archivo con otro mecanismo (replace sobre el texto leído, sed). Las tuplas que no se pudieron leer se cuentan en un aviso. Dos pisos
      (regla 10: desconfiar de un «limpio»): al menos 400 tuplas leídas y 40 dentro del cuerpo de una función, o el guardián dejó de mirar. Al revés:
-     alrevesAlrevesDefinicionVieja. */
+     alrevesAlrevesDefinicionVieja.
+     4 dic (CI 47420164396, alrevesllaves rojo) · Lo mismo con una RESTRICCIÓN: la 0273 volvió a crear store_secrets_kind_check (la lista entera, con
+     telnyx_voz_app) y el caso de secretoConDueno siguió sembrando su defecto en la de la 0213; el guardián lee la última y no lo vio. Ahora también: si
+     textoViejo cae dentro de «add constraint X … ;» y una migración POSTERIOR vuelve a hacer «add constraint X», y el guardián del caso nombra X, falla
+     igual (con la restricción y el archivo vigente). Piso propio: al menos 1 caso dentro de una restricción, o dejó de mirar. */
   alrevesSinDefinicionVieja() {
     const G = "alrevesSinDefinicionVieja", DM = "packages/db/migrations", DA = "pruebas/alreves";
     if (!existsSync(DA) || !existsSync(DM)) return falla(G, DA, 0, "falta pruebas/alreves o packages/db/migrations");
     const migs = readdirSync(DM).filter((x) => x.endsWith(".sql")).sort();
     const txt = new Map(migs.map((m) => [m, leerDisco(`${DM}/${m}`, "utf8")]));
-    const spans = new Map(), defs = new Map();
+    const spans = new Map(), defs = new Map(), restr = new Map(), defsR = new Map();
     for (const [m, t] of txt) {
       const sp = [];
       for (const x of t.matchAll(/\bcreate\s+(?:or\s+replace\s+)?function\s+(?:public\.)?"?([a-z_]\w*)"?\s*\(/gi)) {
@@ -25565,14 +25743,22 @@ const guardianes = {
         defs.get(fn).add(m);
       }
       spans.set(m, sp);
+      const rs = [];
+      for (const x of t.matchAll(/\badd\s+constraint\s+"?([a-z_]\w*)"?/gi)) {
+        const nom = x[1].toLowerCase(), fin = t.indexOf(";", x.index);
+        rs.push({ nom, ini: x.index, fin: fin < 0 ? t.length : fin });
+        if (!defsR.has(nom)) defsR.set(nom, new Set());
+        defsR.get(nom).add(m);
+      }
+      restr.set(m, rs);
     }
     // Un literal de texto (o varios unidos con «+») en la posición i; null si no se deja leer sin ejecutar nada (plantilla con ${…}, otra cosa).
-    const literal = (t, i) => {
+    const literalY = (t, i) => {
       let s = "", k = i, hubo = false;
       for (;;) {
         while (/\s/.test(t[k] ?? "")) k++;
         const q = t[k];
-        if (q !== "'" && q !== '"' && q !== "`") return hubo ? s : null;
+        if (q !== "'" && q !== '"' && q !== "`") return hubo ? [s, k] : null;
         let j = k + 1, crudo = "";
         for (; j < t.length && t[j] !== q; j++) {
           if (t[j] === "\\") { crudo += t[j] + (t[j + 1] ?? ""); j++; continue; }
@@ -25584,7 +25770,27 @@ const guardianes = {
         s += v; hubo = true; k = j + 1;
         let m = k; while (/\s/.test(t[m] ?? "")) m++;
         if (t[m] === "+") { k = m + 1; continue; }
-        return s;
+        return [s, k];
+      }
+    };
+    const literal = (t, i) => literalY(t, i)?.[0] ?? null;
+    // 4 dic · La forma «[guardián, ARCHIVO, [[buscar, poner], …]]» (alrevesllaves y otras): cada «buscar». null si algo no se deja leer.
+    const pares = (t, i) => {
+      const out = []; let k = i + 1;
+      const ws = () => { while (/\s/.test(t[k] ?? "")) k++; };
+      for (;;) {
+        ws();
+        if (t[k] === "]") return out.length ? out : null;
+        if (t[k] !== "[") return null;
+        const a = literalY(t, k + 1); if (!a) return null;
+        k = a[1]; ws(); if (t[k] !== ",") return null;
+        const b = literalY(t, k + 1); if (!b) return null;
+        k = b[1]; ws(); if (t[k] !== "]") return null;
+        k++; ws();
+        out.push(a[0]);
+        if (t[k] === ",") { k++; continue; }
+        if (t[k] === "]") return out;
+        return null;
       }
     };
     const fuente = leerDisco("guardianes/run.mjs", "utf8");
@@ -25599,7 +25805,7 @@ const guardianes = {
       const c = cuerpoDe(guardian);
       return !!c && /\bultimaFn\(/.test(c) && new RegExp(`["'\`]${fn}["'\`]`).test(c);
     };
-    let leidas = 0, enCuerpo = 0, ilegibles = 0, sinGuardian = 0;
+    let leidas = 0, enCuerpo = 0, enRestr = 0, ilegibles = 0, sinGuardian = 0;
     for (const f of readdirSync(DA).filter((x) => x.endsWith(".cjs")).sort()) {
       const t = leerDisco(`${DA}/${f}`, "utf8");
       const lineaDe = (i) => t.slice(0, i).split("\n").length;
@@ -25613,24 +25819,60 @@ const guardianes = {
       for (const m of t.matchAll(re)) {
         const mig = m[5] ?? cte.get(m[6]);
         if (!mig || !txt.has(mig)) continue;
-        const viejo = literal(t, m.index + m[0].length);
-        if (viejo === null) { ilegibles++; continue; }
-        leidas++;
-        const pos = viejo ? txt.get(mig).indexOf(viejo) : -1;
-        if (pos < 0) continue;
-        const sp = spans.get(mig).find((s) => pos >= s.ini && pos < s.fin);
-        if (!sp) continue;
-        enCuerpo++;
-        const vigente = [...(defs.get(sp.fn) ?? [])].filter((x) => x > mig).sort().pop();
-        if (!vigente) continue;
-        const guardian = m[2] ?? (m[3] ? cad.get(m[3]) : null) ?? null;
-        if (!guardian) { sinGuardian++; continue; }
-        if (!leeUltima(guardian, sp.fn)) continue;
-        falla(G, `${DA}/${f}`, lineaDe(m.index), `el caso del guardián «${guardian}» inyecta su defecto dentro de la función ${sp.fn} en ${DM}/${mig}, pero hoy la define ${DM}/${vigente} (la última, la que lee el guardián con ultimaFn): el defecto no se ve y el caso sale «no cazado». Apunta el caso al archivo vigente (archivoUltimaFn("${sp.fn}") de pruebas/lib/ultima-fn.cjs).`);
+        const ini = m.index + m[0].length;
+        const viejos = t[ini] === "[" ? pares(t, ini) : ((v) => (v === null ? null : [v]))(literal(t, ini));
+        if (viejos === null) { ilegibles++; continue; }
+        for (const viejo of viejos) {
+          leidas++;
+          const pos = viejo ? txt.get(mig).indexOf(viejo) : -1;
+          if (pos < 0) continue;
+          const rx = restr.get(mig).find((s) => pos >= s.ini && pos < s.fin);
+          if (rx) {
+            enRestr++;
+            const vigR = [...(defsR.get(rx.nom) ?? [])].filter((x) => x > mig).sort().pop();
+            const gR = m[2] ?? (m[3] ? cad.get(m[3]) : null) ?? null;
+            if (vigR && !gR) sinGuardian++;
+            else if (vigR && (cuerpoDe(gR) ?? "").includes(rx.nom))
+              falla(G, `${DA}/${f}`, lineaDe(m.index), `el caso del guardián «${gR}» inyecta su defecto dentro de la restricción ${rx.nom} en ${DM}/${mig}, pero hoy la vuelve a crear ${DM}/${vigR} (la última, la que lee el guardián): el defecto no se ve y el caso sale «no cazado». Apunta el caso al archivo vigente (archivoUltimaRestriccion de pruebas/lib/ultima-fn.cjs)`);
+            continue;
+          }
+          const sp = spans.get(mig).find((s) => pos >= s.ini && pos < s.fin);
+          if (!sp) continue;
+          enCuerpo++;
+          const vigente = [...(defs.get(sp.fn) ?? [])].filter((x) => x > mig).sort().pop();
+          if (!vigente) continue;
+          const guardian = m[2] ?? (m[3] ? cad.get(m[3]) : null) ?? null;
+          if (!guardian) { sinGuardian++; continue; }
+          if (!leeUltima(guardian, sp.fn)) continue;
+          falla(G, `${DA}/${f}`, lineaDe(m.index), `el caso del guardián «${guardian}» inyecta su defecto dentro de la función ${sp.fn} en ${DM}/${mig}, pero hoy la define ${DM}/${vigente} (la última, la que lee el guardián con ultimaFn): el defecto no se ve y el caso sale «no cazado». Apunta el caso al archivo vigente (archivoUltimaFn("${sp.fn}") de pruebas/lib/ultima-fn.cjs).`);
+        }
       }
     }
-    if (leidas < 400 || enCuerpo < 40) falla(G, DA, 0, `esperaba leer al menos 400 casos con archivo de migración (${leidas}) y 40 dentro del cuerpo de una función (${enCuerpo}): ¿cambió la forma de las pruebas o el guardián dejó de mirar?`);
+    if (leidas < 400 || enCuerpo < 40 || enRestr < 1) falla(G, DA, 0, `esperaba leer al menos 400 casos con archivo de migración (${leidas}), 40 dentro del cuerpo de una función (${enCuerpo}) y 1 dentro de una restricción (${enRestr}): ¿cambió la forma de las pruebas o el guardián dejó de mirar?`);
     if (ilegibles || sinGuardian) avisos.push(`[${G}] ${DA} — fuera de lo que mira: ${ilegibles} caso(s) con texto no literal y ${sinGuardian} sin el nombre del guardián resuelto (ver el comentario del guardián)`);
+  },
+
+  /* 4 dic (CI 47420164396, prov9v rojo dos veces: TimeoutError en «2 · Pegar la llave pública») · accionDeLlavePorFila: ninguna prueba toca la acción de
+     una llave de Sistema › Integraciones (Poner la llave, Rotar, Probar, Retirar, Subir archivo, Reemplazar, Comprobar) por su POSICIÓN en la lista
+     («getByText('Poner la llave', …).nth(4)», .first(), .last()). La lista es la cerrada del llavero y crece: 9w-6 sumó «Telnyx · aplicación de
+     llamadas» y nth(4) dejó de ser la pública de Stripe (verde en la rama que no la tenía, rojo al juntarse). La acción se toca en SU fila, por el
+     nombre de la llave (enFila en prov9v y app8a). Mira pruebas/**\/*.{cjs,mjs,js} que abren /admin/sistema/integraciones (menos pruebas/alreves/,
+     que lleva el defecto como texto). Piso: al menos 4 pruebas
+     que la abren y 8 acciones tocadas por fila (enFila), o dejó de mirar. Al revés: alrevesllaves. */
+  accionDeLlavePorFila() {
+    const G = "accionDeLlavePorFila";
+    const ACC = ["Poner la llave", "Rotar", "Probar", "Retirar", "Subir archivo", "Reemplazar", "Comprobar"];
+    const re = new RegExp(`getByText\\(\\s*(['"\`])(${ACC.join("|")})\\1\\s*(?:,\\s*\\{[^}]*\\}\\s*)?\\)\\s*\\.(nth|first|last)\\(`, "g");
+    let pruebas = 0, porFila = 0;
+    for (const f of archivos.filter((x) => /^pruebas\/.+\.(cjs|mjs|js)$/.test(x) && !x.startsWith("pruebas/alreves/"))) {   // las al revés llevan el defecto como texto
+      const t = readFileSync(f, "utf8");
+      if (!t.includes("/admin/sistema/integraciones")) continue;
+      pruebas++;
+      porFila += [...t.matchAll(/\benFila\(\s*\w+\s*,/g)].length;
+      for (const m of t.matchAll(re))
+        falla(G, f, t.slice(0, m.index).split("\n").length, `«${m[2]}».${m[3]}(…): la acción de una llave por su posición en la lista; la lista del llavero crece y la posición cambia de llave (prov9v, 4 dic). Tócala en su fila: enFila(página, 'nombre de la llave', '${m[2]}')`);
+    }
+    if (pruebas < 4 || porFila < 8) falla(G, "pruebas", 0, `esperaba al menos 4 pruebas que abren Sistema › Integraciones (${pruebas}) y 8 acciones tocadas por fila con enFila (${porFila}): ¿el guardián dejó de mirar?`);
   },
 
   /* 2 dic (main 46819799479 y 46925305029 rojos con el mismo commit que antes pasaba) · fechasDePruebaSinMesCalendario: ninguna prueba arma una fecha con
@@ -25737,6 +25979,10 @@ const guardianes = {
       ["fn:tramos_soltar_de", "select * into d from delivery_drivers where id = p_driver", "suelta los tramos de ESA fila (la que dejó de estar activa o la de la persona sancionada), fija o independiente; el negocio sale del envío"],
       ["fn:driver_sanctions_suelta_tramos", "for d in select x.id from delivery_drivers x where x.user_id = new.user_id", "una suspensión o un baneo de To'Latino suelta lo que la persona lleva por TODAS sus filas, fijas e independiente"],
       ["fn:despacho_sin_dueno", "join delivery_drivers d on d.id = l.driver_id", "la red del barrido: tramos en curso de una fila que ya no está activa o de una persona sancionada, fija o independiente"],
+      // 9w-6 · La llamada con número oculto: quien llama o contesta como repartidor es la persona de la fila que lleva ESE tramo (d.id = l.driver_id).
+      ["apps/web/lib/llamada.ts", "select exists (select 1 from delivery_drivers d where d.id = l.driver_id and d.user_id = $2::uuid) as rep", "¿la persona lleva ESE tramo? (para dibujar «Llamar»), fija o independiente; la base lo vuelve a exigir en llamada_intentar"],
+      ["fn:llamada_quien_es", "left join delivery_drivers d on d.id = l.driver_id", "quien llama como repartidor es la persona de la fila que lleva ESE tramo (d.user_id), fija o independiente; el negocio sale del envío (lo miran llamada_intentar y llamada_tomar)"],
+      ["fn:llamada_destino", "from delivery_drivers d join users u on u.id = d.user_id where d.id = l.driver_id", "el teléfono de quien lleva ESE tramo, fijo o independiente, solo para puentear la llamada"],
       // 9w-7 · La app del repartidor (app/repartidor/turno.ts): todo es de la persona que entra (d.user_id = $1), en todas sus fuentes.
       ["apps/web/app/repartidor/turno.ts", "select d.id::text, d.kind, b.name as nombre, d.receiving, d.online from delivery_drivers d left join businesses b on b.id = d.business_id", "«Recibir pedidos de»: TODAS las filas de la persona (left join: la independiente no tiene negocio) y cada una dice su kind"],
       ["apps/web/app/repartidor/turno.ts", "select kind from delivery_drivers where id = $1::bigint and user_id = $2 and status = 'active'", "la fila que la persona prende o apaga es SUYA (id y user_id) y se lee su kind para decidir qué interruptor mover (receiving o indep_receiving)"],
@@ -25885,8 +26131,8 @@ const guardianes = {
       const i = t.indexOf(`export async function ${fn}(`), j = t.indexOf("\nexport ", i + 10), c = i < 0 ? "" : t.slice(i, j < 0 ? undefined : j);
       if (!c) { falla(G, L, 0, `falta ${fn}`); continue; }
       if (!/const m = String\(motivo \?\? ""\)\.replace\(\/\\s\+\/g, " "\)\.trim\(\);\n\s+if \(m\.length < 3 \|\| m\.length > 200\) return no\(/.test(c)) falla(G, L, 0, `${fn}: pide el motivo (de 3 a 200) antes de nada`);
-      if (!/await auditar\(c, \{[^\n]*reason: m \}\);/.test(c)) falla(G, L, 0, `${fn}: la auditoría lleva el motivo (reason: m)`);
-      if (!/, s\.id, m\]/.test(c)) falla(G, L, 0, `${fn}: la fila guarda quién (s.id) y el motivo (m)`);
+      if (!/await auditar\(c, \{[\s\S]*?reason: m \}\);/.test(c)) falla(G, L, 0, `${fn}: la auditoría lleva el motivo (reason: m)`);
+      if (!/, s\.id, m(?:, aPartir)?\]/.test(c)) falla(G, L, 0, `${fn}: la fila guarda quién (s.id) y el motivo (m)`);
       if (!/if \(!s\.puede\("plan", "aprobar"\)\) return no\(/.test(c)) falla(G, L, 0, `${fn}: solo el equipo con «Planes › aprobar»`);
       if (fn === "nuevaTarifa" && (!/await c\.query\(`select pg_advisory_xact_lock\(hashtext\('tarifa:' \|\| \$1\)\)`, \[ciudad\]\);\n\s+const antes = [^\n]*order by r\.id desc limit 1`/.test(c) || !/if \(\(antes\?\.id \?\? null\) !== \(vista \?\? null\)\) return no\(/.test(c)))
         falla(G, L, 0, "nuevaTarifa: con el candado de la ciudad y la versión que vio quien la cambia (la última, también una programada): dos cambios a la vez no se pisan");
@@ -25894,8 +26140,8 @@ const guardianes = {
       if (fn === "nuevaTarifa" && !/if \(desde && desde\.getTime\(\) > Date\.now\(\) \+ TOPE_DIAS \* 86_400_000 - 60_000\)/.test(c)) falla(G, L, 0, "nuevaTarifa: la fecha de inicio, como mucho a 90 días (TOPE_DIAS), dicho en palabras");
       if (fn === "anularTarifa" && (!/await c\.query\(`select pg_advisory_xact_lock\(hashtext\('tarifa:' \|\| \$1\)\)`, \[ciudad\]\);/.test(c) || !/if \(r\.vigor\) return no\(/.test(c)))
         falla(G, L, 0, "anularTarifa: con el candado de la ciudad, y solo una que todavía no entró en vigor");
-      if (fn === "nuevaTarifa" && (!/having coalesce\(\$2::timestamptz, now\(\)\) < max\(r\.effective_from\)`/.test(c) || !/if \(prog\?\.cuando\) return no\(`Hay una tarifa programada para el /.test(c)
-          || c.indexOf("having coalesce($2::timestamptz") < c.indexOf("pg_advisory_xact_lock(hashtext('tarifa:'")))
+      if (fn === "nuevaTarifa" && (!/having coalesce\(\(select r2\.effective_from from delivery_rates r2 where r2\.id = \$3::bigint and r2\.city_id = \$1\), \$2::timestamptz, now\(\)\) < max\(r\.effective_from\)`/.test(c) || !/if \(prog\?\.cuando\) return no\(`Hay una tarifa programada para el /.test(c)
+          || c.indexOf("having coalesce((select r2.effective_from") < c.indexOf("pg_advisory_xact_lock(hashtext('tarifa:'")))
         falla(G, L, 0, "nuevaTarifa: bajo el candado, rechaza empezar antes que una tarifa ya programada («hay una tarifa programada para el…»)");
     }
   },
@@ -25997,6 +26243,188 @@ const guardianes = {
       falla(G, "packages/db/migrations", 0, "cotizar_tramo: al cliente se le cobra con las millas de recogida → entrega (qc, con viaje); el acercamiento lo paga To'Latino, no el cliente (decisión pendiente del fundador)");
   },
 
+  /* 4 dic (9w-9) · simuladorEsLaCotizacion: el simulador de Super Admin › Tarifas NO hace su propia cuenta: llama a la misma función de la base con la que
+     cotizar_tramo cotiza de verdad. (1) lib/reparto-tarifas.ts › simularViaje llama a calcularConLaBase, que hace `select cotizacion_calcular(` sobre la tarifa
+     que se edita (jsonb_populate_record de delivery_rates) y no multiplica ni suma montos (solo el supuesto de minutos del simulador); simularViaje vuelve a
+     validar los valores con valorMalo, la misma regla de nuevaTarifa. (2) cotizar_tramo usa cotizacion_calcular (la cuenta, una sola). (3) Ningún otro archivo
+     de apps/ nombra cotizacion_calcular ni calcula con montos de la tarifa; la acción tarifaSimular solo llama a simularViaje. (4) La pantalla (Tarifas.tsx) no
+     opera con dinero: el total, las líneas, el cargo, el servicio y el margen son los de la respuesta (sim.nueva…), sin sumas, productos ni reduce de montos.
+     Al revés: alrevesTarifasAdmin. */
+  simuladorEsLaCotizacion() {
+    const G = "simuladorEsLaCotizacion", L = "apps/web/lib/reparto-tarifas.ts", A = "apps/web/app/admin/acciones-tarifas.ts", P = "apps/web/app/admin/Tarifas.tsx";
+    if (![L, A, P].every((f) => existsSync(f))) { falla(G, [L, A, P].find((f) => !existsSync(f)), 0, "no existe"); return; }
+    const t = sinComent(L), calc = cuerpoFn(t, "calcularConLaBase"), sim = cuerpoFn(t, "simularViaje");
+    if (!calc || !/select cotizacion_calcular\(jsonb_populate_record\(null::delivery_rates, \$1::jsonb\), \$2::numeric, \$3::integer, \$4::boolean, \$5::integer, \$6::boolean, \$7::integer\) as q/.test(calc)) falla(G, L, 0, "calcularConLaBase: el simulador llama a cotizacion_calcular (la cuenta de la base) con la tarifa que se edita");
+    if (calc && /_cents\s*[*+/-]|[*+/-]\s*\w+\.\w*_cents|\.reduce\(/.test(calc.replace(/Math\.round\(a\.millas \* SIM_MIN_POR_MILLA \+ SIM_MIN_BASE\)/, ""))) falla(G, L, 0, "calcularConLaBase: hace cuentas con montos (la cuenta es solo de cotizacion_calcular)");
+    if (!sim || !/await calcularConLaBase\(valores, /.test(sim) || !/const malo = valorMalo\(valores\);\n\s+if \(malo\) return malo;/.test(sim)) falla(G, L, 0, "simularViaje: valida con valorMalo (como nuevaTarifa) y calcula con calcularConLaBase");
+    if (!/const malo = valorMalo\(v\);\n\s+if \(malo\) return malo;/.test(cuerpoFn(t, "nuevaTarifa") || t.slice(t.indexOf("export async function nuevaTarifa("), t.indexOf("const TOPE_DIAS")))) falla(G, L, 0, "nuevaTarifa valida con valorMalo, la misma regla del simulador");
+    if (!/q := cotizacion_calcular\(r, /.test(ultimaFn("cotizar_tramo"))) falla(G, "packages/db/migrations", 0, "cotizar_tramo: la cotización de verdad usa cotizacion_calcular (la misma del simulador)");
+    for (const f of archivos.filter((x) => /^apps\/.+\.tsx?$/.test(x) && x !== L)) {
+      const s = sinComent(f);
+      if (/\bcotizacion_calcular\b/.test(s)) falla(G, f, 0, "nombra cotizacion_calcular: solo lib/reparto-tarifas.ts la llama (el simulador y la cotización comparten una cuenta)");
+    }
+    const a = sinComent(A), ts = cuerpoFn(a, "tarifaSimular") || a.slice(a.indexOf("export async function tarifaSimular("));
+    if (!/await simularViaje\(s, /.test(ts) || /cotizacion_calcular|\bdb\(\)|\btx\(/.test(ts)) falla(G, A, 0, "tarifaSimular solo llama a simularViaje (sin cuenta ni consulta propia)");
+    const p = sinComent(P);
+    if (!/await tarifaSimular\(vista\.ciudad\.id, R, /.test(p)) falla(G, P, 0, "la pantalla de Tarifas le pregunta al servidor (tarifaSimular) lo que dice el simulador");
+    // Los montos del simulador (totalCents, cargoCents, servicioCents, margenCents y el cents de cada línea) solo se ENSEÑAN: dinero(x), dinero(Math.abs(margen)) y el
+    // signo del margen. Se quitan esas formas y NO puede quedar ninguna otra mención de esos campos, con el nombre de variable que sea (un alias, un destructurado,
+    // una cuenta en otra función): cualquier otra cosa es dinero que la pantalla calcula por su cuenta. Y ni reduce ni Math.* sobre montos.
+    const resto = p.replace(/dinero\(\s*(?:Math\.abs\(\s*)?(?:n|sim\.actual|sim\.nueva|l)\??\.(?:totalCents|cargoCents|servicioCents|margenCents|cents)\s*\)?\s*\)/g, "dinero(·)").replace(/\bn\.margenCents < 0/g, "·");
+    for (const m of resto.matchAll(/\b(?:totalCents|cargoCents|servicioCents|margenCents)\b|\.cents\b|\.reduce\(/g))
+      falla(G, P, resto.slice(0, m.index).split("\n").length, `«${m[0]}»: la pantalla usa un monto del simulador fuera de dinero(…) (enseña lo que dijo la base, no lo recalcula ni lo guarda en otra variable)`);
+    if (/\b(per_mile_cents|base_cents|floor_cents|peak_cents)\b\s*[*]|[*]\s*\w+\.(?:per_mile_cents|base_cents)/.test(p)) falla(G, P, 0, "la pantalla multiplica montos de la tarifa (la cuenta es de la base)");
+  },
+
+  /* 4 dic (9w-9) · adminDineroConMotivo: todo cambio de dinero del Super Admin pide su motivo y queda auditado, en las dos capas. (1) Las funciones de lib que
+     cambian dinero (nuevaTarifa, anularTarifa, malTiempo, devolverTramo, asientoDelEquipo, pausarPagos) piden permiso, un motivo de 3 letras como mínimo y lo
+     pasan a auditar (reason: m). (2) Solo las llaman las acciones del admin (app/admin/acciones-*.ts), y cada acción que las llama recibe el motivo como
+     parámetro (`motivo`, o `nota` en el asiento), comprueba la sesión (staff()) y se lo pasa a la función; ninguna lo fija en el código ni lo manda vacío.
+     (3) Ninguna pantalla (.tsx del admin) las llama directo: van por la acción. Al revés: alrevesTarifasAdmin. */
+  adminDineroConMotivo() {
+    const G = "adminDineroConMotivo";
+    const DINERO = [["nuevaTarifa", "apps/web/lib/reparto-tarifas.ts", "motivo"], ["anularTarifa", "apps/web/lib/reparto-tarifas.ts", "motivo"], ["malTiempo", "apps/web/lib/reparto-tarifas.ts", "motivo"],
+      ["devolverTramo", "apps/web/lib/repartidor-dinero.ts", "motivo"], ["asientoDelEquipo", "apps/web/lib/repartidor-dinero.ts", "nota"], ["pausarPagos", "apps/web/lib/repartidor-dinero.ts", "motivo"]];
+    for (const [fn, f, p] of DINERO) {
+      if (!existsSync(f)) { falla(G, f, 0, "no existe"); continue; }
+      const t = sinComent(f), i = t.indexOf(`export async function ${fn}(`), j = t.indexOf("\nexport ", i + 10), c = i < 0 ? "" : t.slice(i, j < 0 ? undefined : j);
+      if (!c) { falla(G, f, 0, `falta ${fn}`); continue; }
+      if (!/s\.puede\("(?:plan|tx)", "aprobar"\)/.test(c)) falla(G, f, 0, `${fn}: pide permiso de aprobar`);
+      if (!new RegExp(`(?:motivo|x\\.nota) \\?\\? ""\\)\\.replace\\(\\/\\\\s\\+\\/g, " "\\)\\.trim\\(\\)`).test(c) || !/\b(?:m|n)\.length < 3/.test(c)) falla(G, f, 0, `${fn}: pide el ${p} (3 letras como mínimo) antes de nada`);
+      if (!/await auditar\(c, \{[\s\S]*?reason: m/.test(c)) falla(G, f, 0, `${fn}: la auditoría lleva el ${p} (reason: m)`);
+    }
+    const nombres = DINERO.map(([n]) => n), RE = new RegExp(`\\b(${nombres.join("|")})\\(`, "g");
+    for (const f of archivos.filter((x) => /^apps\/web\/(app|lib)\/.+\.tsx?$/.test(x) && !/^apps\/web\/lib\/(reparto-tarifas|repartidor-dinero)\.ts$/.test(x))) {
+      const t = sinComent(f);
+      if (!RE.test(t)) continue;
+      RE.lastIndex = 0;
+      if (!/^apps\/web\/app\/admin\/acciones-[a-z-]+\.ts$/.test(f)) { for (const m of t.matchAll(RE)) falla(G, f, t.slice(0, m.index).split("\n").length, `llama a ${m[1]} fuera de una acción del admin (app/admin/acciones-*.ts): el dinero se cambia con su motivo, por la acción`); continue; }
+      for (const fn of t.split(/\n(?=export async function )/).filter((x) => x.startsWith("export async function "))) {
+        const usa = nombres.find((n) => new RegExp(`\\b${n}\\(`).test(fn));
+        if (!usa) continue;
+        const nom = /^export async function (\w+)/.exec(fn)[1], par = DINERO.find(([n]) => n === usa)[2];
+        const firma = /\(([^)]*)\)/.exec(fn)?.[1] ?? "";
+        if (!new RegExp(`\\b${par}\\b`).test(firma)) falla(G, f, 0, `${nom} llama a ${usa} sin recibir el ${par} (todo cambio de dinero lleva su motivo)`);
+        if (!/const s = await staff\(\);/.test(fn) || !/if \(!s\b/.test(fn)) falla(G, f, 0, `${nom}: comprueba la sesión (staff())`);
+        const llamada = new RegExp(`\\b${usa}\\(([\\s\\S]*?)\\);?\\n`).exec(fn)?.[1] ?? "";
+        if (!new RegExp(`String\\(${par} \\?\\? ""\\)`).test(llamada) || /,\s*(?:""|''|``)\s*(?:[,)]|$)/.test(llamada)) falla(G, f, 0, `${nom}: le pasa a ${usa} el ${par} que recibió (String(${par} ?? "")), no uno fijo ni vacío`);
+      }
+    }
+  },
+
+  /* 4 dic (9w-9) · trianguloReparto: cada opción de Super Admin › Tarifas y cada interruptor del reparto se refleja en lo que ven repartidores y clientes, y
+     tiene su efecto probado (plan §6.6). (1) Cada campo que la pantalla de Tarifas edita (las columnas de TARJETAS) existe en CAMPOS del servidor y tiene una
+     línea en EFECTOS de pruebas/e2e/tar9w9.cjs; cada columna de CAMPOS que la pantalla no edita está en PRESERVADOS (una tarifa nueva la copia igual).
+     (2) Cada interruptor «reparto.*» o «repartidor.*» que crea una migración (feature_flags) nace apagado y acotable por ciudad, está en INTERRUPTORES de la
+     misma prueba, y otra suite (e2e o al revés) prueba su efecto (nombra la clave). (3) La pantalla de Tarifas está en la pestaña de Repartidores y la ve
+     solo quien tiene «Planes › ver». Al revés: alrevesTarifasAdmin. */
+  trianguloReparto() {
+    const G = "trianguloReparto", L = "apps/web/lib/reparto-tarifas.ts", P = "apps/web/app/admin/Tarifas.tsx", T = "pruebas/e2e/tar9w9.cjs";
+    if (![L, P, T].every((f) => existsSync(f))) { falla(G, [L, P, T].find((f) => !existsSync(f)), 0, "no existe"); return; }
+    const lib = sinComent(L), pan = sinComent(P), prueba = readFileSync(T, "utf8");
+    const campos = [...(/const CAMPOS: \[[^\n]*\n([\s\S]*?)\n\];/.exec(lib)?.[1] ?? "").matchAll(/\["(\w+)", "(?:int|dec|bool)"/g)].map((m) => m[1]);
+    const lista = (n) => [...(new RegExp(`const ${n} = \\[([\\s\\S]*?)\\];`).exec(prueba)?.[1] ?? "").matchAll(/'([\w.]+)'/g)].map((m) => m[1]);
+    const EFECTOS = lista("EFECTOS"), PRES = lista("PRESERVADOS"), INT = lista("INTERRUPTORES");
+    if (campos.length < 20) falla(G, L, 0, "no pude leer CAMPOS de la tarifa");
+    const enPantalla = new Set([...pan.matchAll(/\{ k: "(\w+)", es: /g)].map((m) => m[1]));
+    const sw = new Set([...pan.matchAll(/sw: "(\w+)"/g)].map((m) => m[1]));
+    for (const k of enPantalla) if (k !== "zone_cents" && !campos.includes(k)) falla(G, P, 0, `la pantalla edita «${k}» y el servidor no lo conoce (CAMPOS)`);
+    for (const k of sw) if (k !== "mal_tiempo" && !campos.includes(k)) falla(G, P, 0, `la pantalla tiene el interruptor «${k}» y el servidor no lo conoce (CAMPOS)`);
+    const efecto = (k) => (k === "zone_cents" ? "zone_extra" : k);
+    for (const k of [...enPantalla, ...sw]) if (k !== "mal_tiempo" && !EFECTOS.includes(efecto(k))) falla(G, T, 0, `el campo «${k}» de la pantalla de Tarifas no tiene su efecto probado (EFECTOS)`);
+    for (const k of campos) if (!enPantalla.has(k) && !sw.has(k) && !PRES.includes(k)) falla(G, T, 0, `la columna «${k}» de la tarifa ni se edita en la pantalla ni está en PRESERVADOS (una tarifa nueva la copia igual)`);
+    // (1b) Estar en EFECTOS no basta: cada campo tiene una ASERCIÓN real en la prueba (una línea `ok(<condición>, '<campo>: …')` cuya condición compara algo:
+    // ===, !==, <, >, .test(, .ok o .length). Un `ok(true, 'campo: …')` o borrar la línea deja el campo sin efecto probado y cae.
+    const lineasOk = prueba.split("\n").filter((l) => /^\s*ok\(/.test(l));
+    for (const k of EFECTOS) {
+      const b0 = (x) => x;
+      const conAserc = lineasOk.some((l) => { const m = new RegExp(`,\\s*['\`]([^'\`:]*\\b${b0(k)}\\b[^'\`:]*):`).exec(l); return !!m && /(===|!==|\s[<>]=?\s|\.test\(|\.ok\b|\.length)/.test(l.slice(0, m.index)); });
+      if (!conAserc) falla(G, T, 0, `el efecto de «${k}» no tiene una aserción real en la prueba (una línea ok(<comparación>, '${k}: …')): estar en EFECTOS no basta`);
+    }
+    for (const k of EFECTOS) if (!campos.includes(k) && k !== "zone_extra") falla(G, T, 0, `EFECTOS nombra «${k}», que no es una columna de la tarifa`);
+    const migs = readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).sort().map((x) => [x, readFileSync(`packages/db/migrations/${x}`, "utf8").replace(/--.*$/gm, "")]);
+    const flags = new Map();
+    for (const [x, t] of migs) for (const f of t.matchAll(/\('((?:reparto|repartidor)\.[a-z_]+)', (true|false)/g)) {
+      const cab = [...t.slice(0, f.index).matchAll(/insert into feature_flags \(([^)]*)\)/gi)].pop();
+      if (cab) flags.set(f[1], [x, f[2], cab[1]]);
+    }
+    for (const [k, [x, ini, cols]] of flags) {
+      if (ini !== "false") falla(G, `packages/db/migrations/${x}`, 0, `${k} nace prendido (los interruptores del reparto nacen apagados, también en producción)`);
+      if (!/\bscopable\b/.test(cols)) falla(G, `packages/db/migrations/${x}`, 0, `${k} no se acota por ciudad (scopable): el Super Admin lo controla por ciudad`);
+      if (!INT.includes(k)) falla(G, T, 0, `el interruptor ${k} no está en INTERRUPTORES de la prueba de Tarifas`);
+      const prueban = archivos.filter((f) => /^pruebas\/(e2e|alreves)\/[^/]+\.cjs$/.test(f) && f !== T && readFileSync(f, "utf8").split("\n").some((l) => l.includes(k) && /\bok\(|\bassert|expect\(|flag_en_ciudad|feature_flags|raise exception/.test(l)));
+      if (!prueban.length) falla(G, "pruebas", 0, `ninguna suite prueba el efecto del interruptor ${k} (nombra la clave en una prueba de punta a punta o al revés)`);
+    }
+    for (const k of INT) if (!flags.has(k)) falla(G, T, 0, `INTERRUPTORES nombra ${k}, que ninguna migración crea`);
+    const rep = sinComent("apps/web/app/admin/Repartidores.tsx"), pg = sinComent("apps/web/app/admin/repartidores/page.tsx");
+    if (!/router\.push\(`\$\{path\}\/tarifas`\)/.test(rep) || !/tarifas=\{s\.puede\("plan", "ver"\)\}/.test(pg)) falla(G, "apps/web/app/admin/Repartidores.tsx", 0, "la pestaña «Tarifas» de Repartidores (solo con «Planes › ver»)");
+    if (!/requerir\("plan", "ver"\)/.test(sinComent("apps/web/app/admin/repartidores/tarifas/page.tsx"))) falla(G, "apps/web/app/admin/repartidores/tarifas/page.tsx", 0, "la página de Tarifas exige «Planes › ver» (requerir)");
+  },
+
+
+  /* 4 dic (9w-9, revisión de Opus) · pruebaSinDesempate: una prueba que elige «la primera cuenta» con `order by created_at limit 1` a secas es inestable: la semilla
+     crea muchas filas en la misma transacción con el mismo created_at, y cuál sale primero cambia con el plan o el orden físico (tar9w9 dio 67/68 una vez). Toda
+     elección «la primera» en pruebas/ desempata por id (`order by created_at, id`). Al revés: alrevesTarifasAdmin. */
+  pruebaSinDesempate() {
+    const G = "pruebaSinDesempate";
+    for (const f of archivos.filter((x) => /^pruebas\/.+\.(?:cjs|mjs|js)$/.test(x) && x !== "pruebas/alreves/alrevesTarifasAdmin.cjs")) {
+      const t = readFileSync(f, "utf8");
+      for (const m of t.matchAll(/order by (?:\w+\.)?created_at(?: asc)? limit 1\b/gi))
+        falla(G, f, t.slice(0, m.index).split("\n").length, `«${m[0]}»: sin desempate (empata en la semilla): «order by created_at, id limit n»`);
+    }
+  },
+
+  /* 4 dic (9w-9, revisión de Opus B1) · sinRetornoTrasEscribir: dentro de un `tx(async (c) => …)` ningún `return no(…)` va DESPUÉS de escribir. tx() solo deshace
+     con una excepción: un `return` lleva a commit, y lo escrito antes queda confirmado aunque la persona vea un error (nuevaTarifa guardaba una tarifa sin zonas,
+     sin horas pico y sin auditoría cuando el extra de la zona no cabía). La clase: toda comprobación se hace ANTES del primer insert/update/delete (o auditar(c, …)),
+     o se lanza un error (throw) para que se deshaga. Recorre todo apps/web/lib y apps/web/app. Lo que ya tiene su motivo va en ACEPTADOS (archivo|función → por qué).
+     Al revés: alrevesTarifasAdmin. */
+  sinRetornoTrasEscribir() {
+    const G = "sinRetornoTrasEscribir";
+    // Pendientes de auditar (4 dic, 9w-9): cada uno escribe y luego sale con «return no(…)»; muchos serán un update que no tocó nada (inocuo) y otros
+    // confirman media operación. Están en LAUNCH («→ 9w-9» · 9w-9b). La lista solo baja: uno nuevo cae, y uno que ya no está sin quitarlo de aquí, también.
+    const ACEPTADOS = new Map(["apps/web/app/admin/acciones-colas.ts|decidirSop", "apps/web/app/admin/acciones-colas.ts|reponerSop", "apps/web/lib/ayuda.ts|pedirAyuda", "apps/web/lib/ayuda.ts|pedirRevisionAyuda", "apps/web/lib/comunidad-hilo.ts|votarEncuesta", "apps/web/lib/jobs.ts|aplicar", "apps/web/lib/mensajes.ts|enviarCliente", "apps/web/lib/pases/pases.ts|disponible", "apps/web/lib/platos-guardados.ts|guardarPlato", "apps/web/lib/puerta-equipo.ts|aceptarPortero", "apps/web/lib/repartidor-ofertas.ts|aceptarOferta", "apps/web/lib/repartidor.ts|aceptarInvitacion", "apps/web/lib/repartidor.ts|pasoRepartidor", "apps/web/lib/resenas.ts|guardarResena", "apps/web/lib/resenas.ts|quitarResena", "apps/web/lib/reservas.ts|rsvCliente", "apps/web/lib/reservas.ts|rsvEnviar", "apps/web/lib/reservas.ts|rsvRetener", "apps/web/lib/soporte-equipo.ts|estadoMacro", "apps/web/lib/soporte-equipo.ts|ocultarMensaje", "apps/web/lib/suscripcion.ts|extenderPrueba", "apps/web/lib/suscripcion.ts|quitarCortesia", "apps/web/lib/vecinos.ts|bienvenida"].map((k) => [k, "pendiente de auditar (LAUNCH, 9w-9b)"]));
+    const vistos = new Set();
+    const saltaTexto = (s, i) => { // devuelve el índice después del texto que empieza en i (comilla, apóstrofo o plantilla con ${…})
+      const q = s[i];
+      for (let j = i + 1; j < s.length; j++) {
+        if (s[j] === "\\") { j++; continue; }
+        if (q === "`" && s[j] === "$" && s[j + 1] === "{") { let d = 1; j += 2; for (; j < s.length && d; j++) { if (s[j] === "{") d++; else if (s[j] === "}") d--; else if (s[j] === "`" || s[j] === '"' || s[j] === "'") { j = saltaTexto(s, j) - 1; } } j--; continue; }
+        if (s[j] === q) return j + 1;
+      }
+      return s.length;
+    };
+    const cuerpo = (s, i) => { // desde la «{» en i hasta su «}»
+      let d = 0;
+      for (let j = i; j < s.length; j++) {
+        const c = s[j];
+        if (c === '"' || c === "'" || c === "`") { j = saltaTexto(s, j) - 1; continue; }
+        if (c === "{") d++; else if (c === "}" && --d === 0) return s.slice(i, j + 1);
+      }
+      return s.slice(i);
+    };
+    const ESCRIBE = /\.query(?:<[^(]*?>)?\(\s*[`"']\s*(?:insert|update|delete)\b|\bauditar\(c\b/i;
+    let bloques = 0;
+    for (const f of archivos.filter((x) => /^apps\/web\/(lib|app)\/.+\.tsx?$/.test(x))) {
+      const s = sinComent(f);
+      if (!/\btx\(async \(/.test(s)) continue;
+      for (const m of s.matchAll(/\btx\(async \((\w+)[^)]*\)\s*=>\s*\{/g)) {
+        bloques++;
+        const ini = m.index + m[0].length - 1, b = cuerpo(s, ini), c = m[1];
+        const esc = new RegExp(ESCRIBE.source.replace("auditar\\(c\\b", `auditar\\(${c}\\b`).replace("\\.query", `\\b${c}\\.query`), "i").exec(b);
+        if (!esc) continue;
+        const despues = b.slice(esc.index + esc[0].length);
+        const r = /\breturn no\(/.exec(despues);
+        if (!r) continue;
+        const lin = s.slice(0, ini + esc.index + esc[0].length + r.index).split("\n").length;
+        const fn = [...s.slice(0, ini).matchAll(/export async function (\w+)/g)].pop()?.[1] ?? "?";
+        if (ACEPTADOS.has(`${f}|${fn}`)) { vistos.add(`${f}|${fn}`); continue; }
+        falla(G, f, lin, `${fn}: un «return no(…)» DESPUÉS de escribir dentro de tx(): el return confirma lo escrito (tx solo deshace con una excepción). Comprueba antes del primer insert/update, o lanza un error`);
+      }
+    }
+    for (const k of ACEPTADOS.keys()) if (!vistos.has(k)) falla(G, k.split("|")[0], 0, `${k.split("|")[1]} ya no escribe y luego devuelve no(…): quítala de ACEPTADOS (la lista solo baja)`);
+    if (bloques < 20) falla(G, "apps/web", 0, `el recorrido solo encontró ${bloques} bloques tx(async …): el extractor está roto (un extractor que no ve nada no puede dar verde)`);
+  },
 
   /* 3 dic · Decisión del fundador (punto 2 de «terminar más rápido»): la sesión en la nube arranca lista. Hoy salieron rojas falsas por el
      equipo y no por el código (la base local apagada tras un reinicio: bateriaCompaFija con ECONNREFUSED 5432; el disco lleno). El arranque
@@ -26345,6 +26773,32 @@ const guardianes = {
       const t = (/\.sql$/.test(f) ? sql(readFileSync(f, "utf8")) : sinComent(f)).replace(PERM, "");
       for (const m of t.matchAll(/set_config\(\s*'tl\.cobro_sin_dueno'\s*,\s*'1'/g)) falla(G, f, t.slice(0, m.index).split("\n").length, "enciende la marca que deja un cobro sin repartidor fuera del despacho");
     }
+  },
+
+  /* 4 dic (CI 47337047441, parte 1/8, roja dos veces) · repartidoresEnLineaDeLaPrueba: las rondas del despacho eligen entre los CONECTADOS (los fijos del
+     negocio en línea, los independientes de la ciudad), así que una prueba que mira a quién le llegó una oferta depende de quién más está en línea. app8e
+     deja a Juan activo, en línea y libre en Sabor Dominicano; corrida antes en la misma parte, la ronda del equipo de dsp9w4 fue a Juan, Fito y Dora. La
+     clase: toda prueba que deja elegir al despacho (buscarRepartidor, ronda, barrerDespacho o despacho_candidatos) toma su base de envios-prueba ›
+     preparar, y preparar, ANTES de dar de alta a sus repartidores y dentro de su transacción, deja fuera de línea a los demás: las filas de sus dos
+     negocios y de su ciudad, y los perfiles de su ciudad. Piso: al menos 2 pruebas que eligen. Al revés: alrevesDespacho. */
+  repartidoresEnLineaDeLaPrueba() {
+    const G = "repartidoresEnLineaDeLaPrueba", EP = "pruebas/lib/envios-prueba.cjs";
+    if (!existsSync(EP)) return falla(G, EP, 0, "falta pruebas/lib/envios-prueba.cjs");
+    const ep = readFileSync(EP, "utf8").replace(/^\s*\/\/.*$/gm, ""), pr = ep.slice(ep.indexOf("async function preparar("));
+    const alta = pr.search(/insert into delivery_drivers/), d = pr.search(/update delivery_drivers set online = false where online and \(business_id in \(\$1, \$2\) or city_id = 'hzl'\)`, \[NEG, OTRO_NEG\]\)/),
+      p = pr.search(/update driver_profiles set online = false where online and city_id = 'hzl'/);
+    if (d < 0 || alta < 0 || d > alta) falla(G, EP, 0, "preparar: antes de dar de alta a sus repartidores, fuera de línea las filas de sus dos negocios y de Hazleton (otra prueba pudo dejar a uno en línea y libre)");
+    if (p < 0 || alta < 0 || p > alta) falla(G, EP, 0, "preparar: antes de dar de alta a sus repartidores, fuera de línea los perfiles de Hazleton (los independientes que otra prueba dejó conectados)");
+    let eligen = 0;
+    for (const f of archivos.filter((x) => /^pruebas\/(e2e|alreves)\/.+\.(cjs|mjs)$/.test(x))) {
+      const t = readFileSync(f, "utf8").replace(/^\s*\/\/.*$/gm, "");
+      const m = /\bbuscarRepartidor\(|\.ronda\(|\bbarrerDespacho\(|despacho_candidatos\(/.exec(t);
+      if (!m) continue;
+      eligen++;
+      if (!/require\('\.\.\/lib\/envios-prueba\.cjs'\)/.test(t) || !/\bprepar(?:ar|arGuardado)\(\)/.test(t))
+        falla(G, f, t.slice(0, m.index).split("\n").length, "deja elegir al despacho sin tomar su base de envios-prueba › preparar: quién está en línea lo dejó otra prueba (CI 47337047441: Juan de app8e entró a la ronda)");
+    }
+    if (eligen < 2) falla(G, "pruebas", 0, `esperaba al menos 2 pruebas que dejan elegir al despacho (dsp9w4, alrevesDespacho); vi ${eligen}: ¿el guardián dejó de mirar?`);
   },
 
   /* 4 dic (revisión de 9w-4, A3) · quienLiberaLiberaTramos: quien ya no puede repartir suelta también sus TRAMOS, no solo sus pedidos. Antes, quitar del
@@ -27249,6 +27703,239 @@ const guardianes = {
     if (!/const cuerpo = await req\.text\(\);/.test(w) || /\.json\(\)|JSON\.parse/.test(w) || !/recibirEvento\(cuerpo, req\.headers\.get\("x-checkr-signature"\)\)/.test(w)) falla(G, W, 0, "el webhook pasa el cuerpo CRUDO y la cabecera de la firma (sin leer el JSON antes)");
     if (!/if \(modoAntecedentes\(\) !== "simulador"\) return new NextResponse\("No disponible", \{ status: 404 \}\);/.test(sinComent(S))) falla(G, S, 0, "el simulador solo existe sin proveedor real (nunca en producción)");
     for (const f of codigo.filter((x) => /^apps\/.+\.tsx?$/.test(x) && x !== L)) if (/\binsert into driver_background_events\b|\bantecedentes_aplicar\(/.test(sinComent(f))) falla(G, f, 0, "solo recibirEvento anota y aplica un evento del proveedor (con su firma)");
+  },
+
+  /* 4 dic (9w-6, decisión AZ; plan repartidor-envios-mandao.md §5.1) · llamadaSoloConTramoActivo: llamar con número oculto existe SOLO con el tramo activo
+     (de «Aceptado» a «Entregado», y la vuelta al origen) y con el interruptor reparto.llamada_oculta de la ciudad, APAGADO de fábrica. La base lo decide en
+     los DOS momentos: al tocar «Llamar» (llamada_intentar: interruptor, tramo activo, las dos partes de ese tramo, quién es quien llama, tope por viaje,
+     ráfaga y tope del mes) y al entrar la llamada (llamada_tomar: el intento vencido no puentea; con el tramo terminado, apagado, sin la otra parte o con
+     el tope, queda «bloqueada»). Solo esas funciones escriben masked_calls (marca tl.llamada) y solo lib/llamada.ts las llama. Al revés: alrevesLlamada. */
+  llamadaSoloConTramoActivo() {
+    const G = "llamadaSoloConTramoActivo", MIG = "packages/db/migrations", L = "apps/web/lib/llamada.ts";
+    if (!existsSync(L)) return falla(G, L, 0, "falta el archivo");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    if (!/\('reparto\.llamada_oculta', false, true,/.test(todo) || /update feature_flags set enabled = true[^;]*reparto\.llamada_oculta/.test(todo)) falla(G, MIG, 0, "reparto.llamada_oculta nace APAGADO (y ninguna migración lo enciende)");
+    if (!/^\s*select s in \('accepted', 'at_pickup', 'picked_up', 'at_dropoff', 'returning'\)\s*$/.test(ultimaFn("llamada_tramo_activo"))) falla(G, MIG, 0, "llamada_tramo_activo: solo aceptado, en camino a recoger, recogido, en la entrega y de vuelta (ni buscando ni entregado)");
+    const it = ultimaFn("llamada_intentar");
+    for (const [re, m] of [[/if not flag_en_ciudad\('reparto\.llamada_oculta', l\.city_id\) then raise exception 'llamada: apagada'/, "el interruptor de la ciudad del tramo"],
+      [/if not llamada_tramo_activo\(l\.status\) then raise exception 'llamada: el viaje no está activo'/, "el tramo activo"],
+      [/if not llamada_par_valido\(p_leg, p_de, p_a\) then raise exception/, "las dos partes de ESE tramo"],
+      [/if not llamada_quien_es\(p_leg, p_de, p_user, p_hash\) then raise exception 'llamada: no es parte de este viaje'/, "quién es quien llama (llamada_quien_es)"],
+      [/where l0\.id = p_leg for share of l0;/, "el tramo leído con su candado"],
+      [/if n >= coalesce\(cfg_int\('llamada_max_tramo'\), 6\) then raise exception 'llamada: tope del viaje'/, "el tope por viaje"],
+      [/if n >= coalesce\(cfg_int\('llamada_rafaga_10min'\), 4\) then raise exception 'llamada: espera'/, "la ráfaga"],
+      [/if not llamada_bajo_tope\(\) then raise exception 'llamada: tope del mes'/, "el tope del mes"]]) if (!re.test(it)) falla(G, MIG, 0, `llamada_intentar: falta ${m}`);
+    // Revisión 4 dic · Quién llama, en UNA función que miran los dos momentos (al tocar «Llamar» y al entrar la llamada).
+    const qe = ultimaFn("llamada_quien_es");
+    for (const [re, m] of [[/when 'driver' then p_user is not null and d\.user_id is not distinct from p_user/, "el repartidor es quien lleva ese tramo"],
+      [/when 'requester' then p_user is not null and s\.requested_by is not distinct from p_user/, "quien pidió es quien pidió ese Mandao"],
+      [/m\.business_id = s\.business_id and m\.user_id = p_user and m\.status = 'active' and m\.panel_off_at is null/, "alguien activo, con su panel, del negocio de ese Envío"],
+      [/when 'counterpart' then p_hash is not null and exists \(select 1 from shipment_parties p where p\.id in \(l\.pickup_party_id, l\.dropoff_party_id\) and p\.role = p_de and p\.phone_hash = p_hash\)/, "quien recibe o entrega, por la huella de SU teléfono"],
+      [/when 'origin' then p_hash is not null and exists \(select 1 from shipment_parties p where p\.id in \(l\.pickup_party_id, l\.dropoff_party_id\) and p\.role = p_de and p\.phone_hash = p_hash\)/, "quien entrega, por la huella de SU teléfono"],
+      [/else false end/, "cualquier otro papel, no"]]) if (!re.test(qe)) falla(G, MIG, 0, `llamada_quien_es: falta ${m}`);
+    if (!/return llamada_intentar\(p_leg, k\.papel, 'driver', null, k\.h, p_provider\);/.test(ultimaFn("llamada_intentar_link")) || !/x\.expires_at > now\(\) and x\.role in \('counterpart', 'origin'\)/.test(ultimaFn("llamada_intentar_link")))
+      falla(G, MIG, 0, "llamada_intentar_link: el link vivo de quien recibe o entrega, y el mismo llamada_intentar (todas sus reglas)");
+    const tm = ultimaFn("llamada_tomar");
+    if (!/if k\.expires_at < clock_timestamp\(\) then\s+update masked_calls set status = 'expired'/.test(tm)) falla(G, MIG, 0, "llamada_tomar: un intento vencido no puentea");
+    if (!/when not llamada_tramo_activo\(st\) then 'viaje_terminado' when not flag_en_ciudad\('reparto\.llamada_oculta', ciudad\) then 'apagada'/.test(tm) || !/when not llamada_par_valido\(k\.leg_id, k\.caller_role, k\.callee_role\) then 'sin_parte'\s+when not llamada_quien_es\(k\.leg_id, k\.caller_role, k\.caller_user, k\.caller_hash\) then 'sin_parte' when not llamada_bajo_tope\(\) then 'tope_mes' end;/.test(tm) || !/update masked_calls set status = 'blocked'/.test(tm))
+      falla(G, MIG, 0, "llamada_tomar: al entrar la llamada vuelve a mirar el tramo, el interruptor, las partes, quién llama (llamada_quien_es) y el tope (si no, «bloqueada»)");
+    // Revisión 4 dic · El tope del mes con lo reservado: las llamadas en curso cuentan por lo más que pueden costar, y al tomar se mira bajo un candado de todas.
+    if (!/\+ \(select count\(\*\) from masked_calls m where m\.status in \('bridging', 'connected'\)\) \* llamada_costo\(coalesce\(cfg_int\('llamada_max_min'\), 10\) \* 60\)/.test(ultimaFn("llamada_bajo_tope"))
+        || !/perform pg_advisory_xact_lock\(hashtext\('llamada:tope'\)\);\n\s+motivo := case/.test(tm))
+      falla(G, MIG, 0, "el tope del mes cuenta lo reservado por las llamadas en curso, y llamada_tomar lo mira bajo el candado «llamada:tope» (varias a la vez no lo pasan)");
+    const an = ultimaFn("masked_calls_antes");
+    if (!/if current_setting\('tl\.llamada', true\) is distinct from '1' then raise exception/.test(an)) falla(G, MIG, 0, "masked_calls: solo sus funciones la escriben (marca tl.llamada)");
+    const l = sinComent(L), dp = cuerpoFn(l, "disponibles");
+    if (!/llamada_tramo_activo\(l\.status\) and flag_en_ciudad\('reparto\.llamada_oculta', l\.city_id\) and llamada_bajo_tope\(\)/.test(dp)) falla(G, L, 0, "disponibles: el botón «Llamar» con la misma regla que la base (tramo activo, interruptor y tope)");
+    for (const f of codigo.filter((x) => /^apps\/.+\.tsx?$/.test(x))) {
+      const t = sinComent(f);
+      if (/\b(?:insert into|update|delete from) masked_calls\b|set_config\(\s*'tl\.llamada'/.test(t)) falla(G, f, 0, "masked_calls solo la escriben sus funciones de la base");
+      if (f !== L && /\bllamada_(?:intentar|intentar_link|tomar|evento|sin_intento|barrido)\(/.test(t)) falla(G, f, 0, "solo lib/llamada.ts pide, toma y cierra una llamada");
+    }
+  },
+
+  /* 4 dic (9w-6) · llamadaSinNumeros: en la llamada con número oculto nadie ve el número del otro. A quien toca «Llamar» le sale SOLO el número de
+     To'Latino; la base no guarda un número (ni de quien llama ni de quien contesta: de quien llama, la huella, que se vacía al día); el evento del
+     webhook se lee por una LISTA BLANCA (del teléfono de quien llama, solo su huella); el número de la otra parte lo abre SOLO lib/llamada-puente.ts para la
+     orden de puentear; el Super Admin ve papeles, duración y costo; nada va a un registro del servidor. Al revés: alrevesLlamada. */
+  llamadaSinNumeros() {
+    const G = "llamadaSinNumeros", MIG = "packages/db/migrations", L = "apps/web/lib/llamada.ts", PU = "apps/web/lib/llamada-puente.ts", V = "apps/web/lib/voz-proveedor.ts",
+      R = "apps/web/app/api/llamada/route.ts", W = "apps/web/app/api/llamada/telnyx/route.ts", S = "apps/web/app/api/llamada/simulador/route.ts";
+    for (const f of [L, PU, V, R, W, S]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    for (const tb of ["masked_calls", "masked_call_events", "masked_call_costs", "masked_call_unknowns"]) {
+      const def = new RegExp(`create table if not exists ${tb} \\(([\\s\\S]*?)\\n\\);`).exec(todo)?.[1];
+      if (def === undefined) { falla(G, MIG, 0, `no encuentro la tabla ${tb}`); continue; }
+      const cols = [...def.matchAll(/^\s*([a-z_]\w*)\s/gm)].map((m) => m[1]).filter((c) => c !== "constraint").concat([...todo.matchAll(new RegExp(`alter table (?:if exists )?${tb} add column (?:if not exists )?(\\w+)`, "g"))].map((m) => m[1]));
+      for (const c of cols) if (/phone|tel|numero|number|from|^to$|caller_id|^ani$|^dnis$|payload|body|^raw/i.test(c)) falla(G, MIG, 0, `${tb}.${c}: la llamada no guarda un número ni el cuerpo del evento`);
+    }
+    if (!/caller_hash\s+text check \(caller_hash ~ '\^\[a-f0-9\]\{64\}\$'\)/.test(todo)) falla(G, MIG, 0, "masked_calls.caller_hash: la huella (64 hex), nunca el número");
+    if (!/update masked_calls m set caller_hash = null from x where m\.id = x\.id returning 1/.test(ultimaFn("llamada_barrido")) || !/update masked_call_unknowns m set caller_hash = null from x where m\.id = x\.id returning 1/.test(ultimaFn("llamada_barrido"))) falla(G, MIG, 0, "llamada_barrido vacía las huellas de más de un día (las de las llamadas y las de las que entraron sin intento)");
+    const v = sinComent(V), le = cuerpoFn(v, "leerEventoVoz");
+    if (!/const de = direccion === "incoming" \? txt\(\(p as \{ from\?: unknown \}\)\.from, 20\) : "";/.test(le) || !/deHuella: \/\^\\\+1\\d\{10\}\$\/\.test\(de\) \? huella\(de\) : null,/.test(le)) falla(G, V, 0, "leerEventoVoz: del teléfono de quien llama sale SOLO su huella");
+    const ret = /return \{([\s\S]*?)\n  \};/.exec(le)?.[1] ?? "";
+    const claves = [...ret.matchAll(/(?:^|,)\s*([a-zA-Z]+)\s*(?=[:,]|$)/gm)].map((m) => m[1]).sort().join(",");
+    if (claves !== "deHuella,direccion,estado,id,llamada,motivo,segundos,tipo") falla(G, V, 0, `leerEventoVoz devuelve una LISTA BLANCA (id, tipo, llamada, dirección, estado, huella, segundos, motivo): ${claves}`);
+    if (!/aHuella: o\.accion === "transfer" \? huella\(o\.a\) : null, muestra: o\.accion === "transfer" \? de : null,/.test(cuerpoFn(v, "comando"))) falla(G, V, 0, "el simulador anota la HUELLA del número al que puentea (nunca el número)");
+    const l = sinComent(L);
+    if ((l.match(/return \{ ok: true, numero, vence: r\.vence \};/g) ?? []).length !== 1 || /return \{ ok: true[^}]*\b(?:tel|telefono|phone|a|destino)\b/.test(l)) falla(G, L, 0, "«Llamar» devuelve SOLO el número de To'Latino y hasta cuándo vale");
+    if (!/const prov = V\.proveedorVoz\(\), numero = V\.numeroVoz\(\);/.test(cuerpoFn(l, "pedirLlamada")) || !/const prov = V\.proveedorVoz\(\), numero = V\.numeroVoz\(\);/.test(cuerpoFn(l, "pedirLlamadaDesdeLink"))) falla(G, L, 0, "el número que se devuelve es el de To'Latino (numeroVoz)");
+    if (/\bshipment_parties\b|\bphone_(?:enc|hash)\b|\bdescifrar\b/.test(l)) falla(G, L, 0, "lib/llamada.ts no lee ni abre el teléfono de la otra persona (lo compara la base; lo abre solo llamada-puente.ts para puentear)");
+    if ((l.match(/\bnumeroParaPuentear\(/g) ?? []).length !== 1 || !/const d = await numeroParaPuentear\(id\);\n\s+if \("a" in d\) \{\n\s+const st = V\.estadoCliente\(\{ k: id \}\);\n\s+ok = await V\.comando\(e\.llamada, \{ accion: "transfer", a: d\.a, /.test(l) || (l.match(/\bd\.a\b/g) ?? []).length !== 1)
+      falla(G, L, 0, "el número de la otra parte va SOLO a la orden de puentear");
+    const vt = cuerpoFn(l, "llamadasDelTramo");
+    if (/phone|tel\b|caller_hash|call_ref|caller_user/.test(vt)) falla(G, L, 0, "llamadasDelTramo (Super Admin): papeles, estado, duración y costo; sin números, huellas ni cuentas");
+    if (!/select tel, enc from llamada_destino\(\$1::bigint\)/.test(sinComent(PU))) falla(G, PU, 0, "llamada-puente.ts: el número sale de llamada_destino (solo de una llamada ya tomada)");
+    if (!/where m\.id = p_id and m\.status = 'bridging'/.test(ultimaFn("llamada_destino"))) falla(G, MIG, 0, "llamada_destino: solo de una llamada YA tomada (bridging)");
+    const r = sinComent(R);
+    if (!/NextResponse\.json\(\{ ok: true, numero: r\.numero, vence: r\.vence \}\)/.test(r)) falla(G, R, 0, "la ruta de «Llamar» contesta solo el número de To'Latino y hasta cuándo vale");
+    for (const f of codigo.filter((x) => /^apps\/.+\.tsx?$/.test(x))) {
+      const t = sinComent(f);
+      if (f !== L && f !== PU && /\bnumeroParaPuentear\b/.test(t)) falla(G, f, 0, "solo lib/llamada.ts pide el número para puentear");
+      if (f !== PU && /\bllamada_destino\(/.test(t)) falla(G, f, 0, "solo lib/llamada-puente.ts lee a quién puentear");
+      if ([L, PU, V, R, W, S].includes(f) && /console\.(log|info|warn|error|debug)/.test(t)) falla(G, f, 0, "la llamada no escribe en el registro del servidor (ni números ni eventos)");
+    }
+  },
+
+  /* 4 dic (9w-6) · llamadaSinGrabar: la llamada con número oculto NO se graba ni se transcribe. Las órdenes a Telnyx son solo contestar, puentear, decir el
+     mensaje corto y colgar (ninguna de grabar ni opción de grabación); ninguna tabla tiene columna para una grabación. Al revés: alrevesLlamada. */
+  llamadaSinGrabar() {
+    const G = "llamadaSinGrabar", MIG = "packages/db/migrations", V = "apps/web/lib/voz-proveedor.ts", CP = "apps/web/lib/compa/canales-proveedor.ts", L = "apps/web/lib/llamada.ts";
+    for (const f of [V, CP, L]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    const GRABA = /\brecord(?!_type\b)|[Tt]ranscri|[Gg]rabaci|[Gg]rabar|[Rr]ecording|audio_url|media_url|stream_url|\bfork/; // sin /i: «Record<…>» es el tipo de TypeScript
+    const v = sinComent(V), cp = sinComent(CP);
+    const tipo = /\nexport type OrdenVoz =\n((?:\s+\|[^\n]*\n)+)/.exec(cp)?.[1] ?? "";
+    if (!/^\s+\| \{ accion: "answer"; estado: string \}\n\s+\| \{ accion: "reject" \}\n\s+\| \{ accion: "transfer"; a: string; limiteSeg: number; estado: string \}\n\s+\| \{ accion: "speak"; texto: string; idioma: "es-US" \| "en-US"; estado: string \}\n\s+\| \{ accion: "hangup" \};\n$/.test(tipo))
+      falla(G, CP, 0, "las órdenes de la voz (OrdenVoz) son solo contestar, rechazar, puentear, hablar y colgar");
+    if (!/^export type Orden = OrdenVoz;$/m.test(v)) falla(G, V, 0, "voz-proveedor.ts usa las órdenes de canales-proveedor.ts (OrdenVoz), sin otras");
+    const ov = cuerpoFn(cp, "ordenVozTelnyx") + cuerpoFn(cp, "cuerpoVoz") + tipo;
+    if (!/export async function ordenVozTelnyx\(llamada: string, o: OrdenVoz, clave: string\)/.test(ov) || !/actions\/\$\{o\.accion\}`/.test(ov)) falla(G, CP, 0, "ordenVozTelnyx: solo las órdenes de OrdenVoz");
+    for (const [f, t] of [[V, v], [CP, ov], [L, sinComent(L)]]) if (GRABA.test(t)) falla(G, f, 0, `una orden u opción de grabar o transcribir la llamada: «${GRABA.exec(t)[0]}»`);
+    const sql = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    for (const tb of ["masked_calls", "masked_call_events", "masked_call_costs", "masked_call_unknowns"]) {
+      const def = new RegExp(`create table if not exists ${tb} \\(([\\s\\S]*?)\\n\\);`).exec(sql)?.[1] ?? "";
+      const cols = [...def.matchAll(/^\s*([a-z_]\w*)\s/gm)].map((m) => m[1]).concat([...sql.matchAll(new RegExp(`alter table (?:if exists )?${tb} add column (?:if not exists )?(\\w+)`, "g"))].map((m) => m[1]));
+      for (const c of cols) if (/record|audio|grab|transcri|media|voice/i.test(c)) falla(G, MIG, 0, `${tb}.${c}: la llamada no se graba (ni columna para ello)`);
+    }
+    for (const f of codigo.filter((x) => /^apps\/.+\.tsx?$/.test(x) && x !== CP)) if (/\/actions\/(?:record|transcription)|record_start|transcription_start/.test(sinComent(f))) falla(G, f, 0, "una orden de grabar o transcribir una llamada");
+  },
+
+  /* 4 dic (9w-6) · nuncaAlNumeroReal: sin Telnyx (o en producción sin sus tres llaves) la llamada queda APAGADA: el botón no aparece, el servidor no deja
+     intentar y quedan los mensajes de la app. Nunca se cae al número real: el puente muestra SIEMPRE el número de To'Latino (from = numeroVoz), si no
+     sale se da por fallida y se cuelga, y ninguna pantalla de la llamada arma un «tel:» con el teléfono de alguien. El simulador no existe en producción.
+     Solo lib/voz-proveedor.ts manda órdenes de voz (por canales-proveedor.ts, el único que habla con Telnyx). Al revés: alrevesLlamada. */
+  nuncaAlNumeroReal() {
+    const G = "nuncaAlNumeroReal", V = "apps/web/lib/voz-proveedor.ts", CP = "apps/web/lib/compa/canales-proveedor.ts", L = "apps/web/lib/llamada.ts", S = "apps/web/app/api/llamada/simulador/route.ts";
+    for (const f of [V, CP, L, S]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    const v = sinComent(V), l = sinComent(L), cp = sinComent(CP);
+    const mv = cuerpoFn(v, "modoVoz");
+    if (!/if \(vozTelnyxLista\(\)\) return "telnyx";\n\s+return ENTORNO === "produccion" \? "apagado" : "simulador";/.test(mv)) falla(G, V, 0, "modoVoz: Telnyx solo con sus llaves; si no, en producción APAGADO (el simulador no existe allí)");
+    if (!/return !!\(llaveYa\("TELNYX_API_KEY"\) && llaveYa\("TELNYX_PUBLIC_KEY"\) && numeroSms\(\) && \/\^\\d\{6,30\}\$\/\.test\(llaveYa\("TELNYX_VOZ_APP"\) \?\? ""\)\);/.test(cuerpoFn(cp, "vozTelnyxLista")))
+      falla(G, CP, 0, "vozTelnyxLista: la llave, la llave pública, el número de To'Latino y la configuración PROPIA de la voz (la aplicación de Call Control), las cuatro");
+    if (!/return m === "telnyx" \? numeroSms\(\) : m === "simulador" \? NUMERO_SIMULADOR : null;/.test(cuerpoFn(v, "numeroVoz"))) falla(G, V, 0, "numeroVoz: el número de To'Latino (real o el de prueba), o ninguno si está apagado");
+    if (!/if \(!base \|\| ENTORNO === "produccion"\) return null;/.test(cuerpoFn(v, "llaveSimulador"))) falla(G, V, 0, "la llave del simulador no existe en producción");
+    const co = cuerpoFn(v, "comando"), cv = cuerpoFn(cp, "cuerpoVoz");
+    if (!/const m = modoVoz\(\), de = numeroVoz\(\);\n\s+if \(m === "apagado" \|\| !de /.test(co) || !/muestra: o\.accion === "transfer" \? de : null,/.test(co)) falla(G, V, 0, "comando: apagado no manda nada; el simulador muestra el número de To'Latino (numeroVoz)");
+    if (!/const de = numeroSms\(\);\n\s+if \(!de \|\| /.test(cv) || !/to: o\.a, from: de, /.test(cv) || (cv.match(/\bfrom:/g) ?? []).length !== 1) falla(G, CP, 0, "cuerpoVoz: el puente muestra SIEMPRE el número de To'Latino (from = numeroSms), o no sale");
+    for (const fn of ["pedirLlamada", "pedirLlamadaDesdeLink"]) if (!/if \(!prov \|\| !numero\) return no\(/.test(cuerpoFn(l, fn))) falla(G, L, 0, `${fn}: sin proveedor de voz, no hay llamada (y nunca otro número)`);
+    if (!/if \(!V\.proveedorVoz\(\) \|\|/.test(cuerpoFn(l, "llamadaDisponible"))) falla(G, L, 0, "llamadaDisponible: sin proveedor de voz, sin botón");
+    if (!/if \(!ok\) \{\n\s+try \{ await db\(\)\.query\(`select llamada_evento\(\$1::bigint, 'fallo', null, \$2\)`, \[id, motivo\]\); \} catch \{[^}]*\}\n\s+await V\.comando\(e\.llamada, \{ accion: "reject" \}/.test(l))
+      falla(G, L, 0, "si el puente no sale, la llamada se da por fallida (con su motivo) y se rechaza sin contestar (nunca a otro número)");
+    // Revisión 4 dic · Después de confirmar la transacción, abrir el número o mandar el puente puede fallar: try/catch, y entonces fallida y rechazada.
+    if (!/let ok = false, motivo = "sin_puente";\n\s+try \{\n\s+const d = await numeroParaPuentear\(id\);[\s\S]*?\} catch \{\n\s+ok = false; motivo = "error";\n\s+\}\n\s+if \(!ok\) \{/.test(cuerpoFn(l, "recibirEventoVoz")))
+      falla(G, L, 0, "recibirEventoVoz: abrir el número y mandar el puente van en try/catch (si algo lanza: fallida y rechazada, nunca colgada a medias)");
+    if (!/if \(V\.modoVoz\(\) !== "simulador" \|\|/.test(cuerpoFn(l, "simularLlamada"))) falla(G, L, 0, "simularLlamada: solo con el simulador");
+    if (!/if \(modoVoz\(\) !== "simulador"\) return new NextResponse\("No disponible", \{ status: 404 \}\);/.test(sinComent(S))) falla(G, S, 0, "la ruta del simulador solo existe con el simulador (nunca en producción)");
+    for (const f of codigo.filter((x) => /^apps\/.+\.tsx?$/.test(x))) {
+      const t = sinComent(f);
+      if (f !== V && /\b(?:ordenVozTelnyx|vozTelnyxLista)\b/.test(t) && f !== CP) falla(G, f, 0, "solo lib/voz-proveedor.ts manda órdenes de voz a Telnyx");
+      if (/from "(?:@\/lib|\.{1,2}(?:\/\.\.)*(?:\/lib)?)\/llamada"/.test(t) && /["'`]tel:|tel:\$\{/.test(t)) falla(G, f, 0, "una pantalla de la llamada arma un «tel:» con un teléfono: solo el número de To'Latino que devuelve «Llamar»");
+    }
+  },
+
+  /* 4 dic (9w-6) · llamadaWebhookFirmado: el webhook de la voz (/api/llamada/telnyx) solo entra con la firma Ed25519 de Telnyx sobre «hora|cuerpo» crudo
+     (la de los avisos, firmaTelnyx), verificada ANTES de leer el JSON, con la hora dentro de la ventana; sin llave, nada entra. Cada evento se aplica UNA
+     vez (masked_call_events, único por proveedor e id, en la misma transacción). Al revés: alrevesLlamada. */
+  llamadaWebhookFirmado() {
+    const G = "llamadaWebhookFirmado", MIG = "packages/db/migrations", V = "apps/web/lib/voz-proveedor.ts", L = "apps/web/lib/llamada.ts", W = "apps/web/app/api/llamada/telnyx/route.ts";
+    for (const f of [V, L, W]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    const v = sinComent(V), fv = cuerpoFn(v, "firmaVozValida");
+    if (!/if \(m === "telnyx"\) return firmaTelnyx\(cuerpo, firma, hora, ahora, VENTANA_SEG\)\.ok;/.test(fv) || !/ok = sig\.length === 64 && verify\(null, Buffer\.concat\(\[Buffer\.from\(`\$\{hora\}\|`, "utf8"\), cuerpo\]\), k, sig\);/.test(fv) || !/return ok && Math\.abs\(ahora - Number\(hora\)\) <= VENTANA_SEG;/.test(fv) || !/if \(!k \|\| !firma \|\| !hora/.test(fv))
+      falla(G, V, 0, "firmaVozValida: Ed25519 sobre «hora|cuerpo», con la hora en la ventana; sin llave, no");
+    if (!/^export const VENTANA_SEG = 300;$/m.test(v)) falla(G, V, 0, "la ventana de la firma es de 5 minutos");
+    const re = cuerpoFn(sinComent(L), "recibirEventoVoz");
+    const iF = re.indexOf("V.firmaVozValida(cuerpo, firma, hora, Math.floor(Date.now() / 1000))"), iJ = re.indexOf("JSON.parse(");
+    if (iF < 0 || iJ < 0 || iF > iJ) falla(G, L, 0, "recibirEventoVoz: la firma ANTES de leer el JSON");
+    if (!/hacer = await tx\(async \(c\) =>/.test(re) || !/select 1 from masked_call_events where provider = \$1 and event_id = \$2/.test(re) || !/insert into masked_call_events \(provider, event_id, kind, call_id, outcome\)/.test(re) || !/\(x as \{ code\?: string \}\)\?\.code === "23505"\) return "repetido";/.test(re))
+      falla(G, L, 0, "recibirEventoVoz: una vez por evento, en la misma transacción que lo aplica (el repetido no vuelve a aplicarse)");
+    const sql = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    if (!/create unique index if not exists masked_call_events_una_vez on masked_call_events \(provider, event_id\);/.test(sql)) falla(G, MIG, 0, "masked_call_events: único por proveedor e id del evento");
+    if (!/if tg_op <> 'INSERT' then raise exception 'masked_call_events es solo de inserción'/.test(ultimaFn("masked_call_events_antes"))) falla(G, MIG, 0, "masked_call_events es solo de inserción");
+    const w = sinComent(W);
+    if (!/const cuerpo = Buffer\.from\(await req\.arrayBuffer\(\)\);/.test(w) || /\.json\(\)|JSON\.parse|\.text\(\)/.test(w) || !/recibirEventoVoz\(cuerpo, req\.headers\.get\("telnyx-signature-ed25519"\), req\.headers\.get\("telnyx-timestamp"\)\)/.test(w))
+      falla(G, W, 0, "el webhook pasa el cuerpo CRUDO y las cabeceras de la firma (sin leer el JSON antes)");
+    // Revisión 4 dic · Un evento FIRMADO que no es de una llamada no es un 400 (Telnyx lo reintentaría): se ignora, se anota una vez y contesta 200.
+    if ((w.match(/status: 400/g) ?? []).length !== 1 || !/if \(r === "firma"\) return new NextResponse\("firma", \{ status: 400 \}\);/.test(w)) falla(G, W, 0, "solo la firma mala es un 400; el firmado que no es de una llamada contesta 200 (ignorado)");
+    if (!/if \(!e\) \{[\s\S]*?insert into masked_call_events \(provider, event_id, kind, call_id, outcome\) values \(\$1, \$2, \$3, null, 'ignorado'\) on conflict do nothing[\s\S]*?return r\.rowCount \? "ignorado" : "repetido";\n\s+\}/.test(re))
+      falla(G, L, 0, "recibirEventoVoz: el firmado que no es de una llamada se anota una vez («ignorado») y no se aplica");
+    for (const f of codigo.filter((x) => /^apps\/.+\.tsx?$/.test(x) && x !== L)) if (/\binsert into masked_call_events\b|\brecibirEventoVoz\(/.test(sinComent(f)) && f !== W) falla(G, f, 0, "solo el webhook (y el simulador, por recibirEventoVoz) aplica un evento de la voz");
+  },
+
+  /* 4 dic (9w-6, revisión) · llamadaSinIntentoNoGasta: quien marca el número de To'Latino SIN intento vigente recibe, a lo más, el mensaje corto (contestar
+     cuesta). La base decide (llamada_sin_intento) y NO se contesta (se rechaza: nada gasta) sin la huella de quien llama, con el tope del mes alcanzado, con
+     el interruptor apagado en todas las ciudades o si ese teléfono ya llamó así llamada_sin_intento_dia veces en 24 horas; solo la contestada cuenta en lo
+     del mes. El servidor solo contesta con «contestada»; si no, la orden es rechazar. Las huellas de esas llamadas se vacían al día. Al revés: alrevesLlamada. */
+  llamadaSinIntentoNoGasta() {
+    const G = "llamadaSinIntentoNoGasta", MIG = "packages/db/migrations", L = "apps/web/lib/llamada.ts", CP = "apps/web/lib/compa/canales-proveedor.ts";
+    for (const f of [L, CP]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    const si = ultimaFn("llamada_sin_intento");
+    for (const [re, m] of [[/motivo := case when p_hash is null then 'sin_huella'/, "sin la huella de quien llama, no se contesta"],
+      [/when not llamada_bajo_tope\(\) then 'tope_mes'/, "con el tope del mes, no se contesta"],
+      [/when not exists \(select 1 from feature_flags f where f\.key = 'reparto\.llamada_oculta' and f\.enabled and \(f\.scope = 'all' or \(f\.scope = 'city' and cardinality\(f\.cities\) > 0\)\)\) then 'apagada'/, "con la llamada apagada en todas las ciudades, no se contesta"],
+      [/when n >= coalesce\(cfg_int\('llamada_sin_intento_dia'\), \d+\) then 'repite'/, "el teléfono que repite (Configuración), no se contesta"],
+      [/u\.caller_hash = p_hash and u\.created_at > now\(\) - interval '1 day'/, "lo que repite, contado por huella en 24 horas"],
+      [/else 'contestada' end;/, "solo lo demás se contesta"],
+      [/insert into masked_call_unknowns \(caller_hash, outcome\) values \(p_hash, motivo\);\n\s+if motivo = 'contestada' then\n\s+insert into masked_call_costs/, "solo la contestada cuenta en lo del mes"]]) if (!re.test(si)) falla(G, MIG, 0, `llamada_sin_intento: ${m}`);
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    if (!/\('llamada_sin_intento_dia', 0, 10, \d+,/.test(todo)) falla(G, MIG, 0, "falta el límite por teléfono en Configuración (llamada_sin_intento_dia)");
+    if (!/update masked_call_unknowns m set caller_hash = null/.test(ultimaFn("llamada_barrido"))) falla(G, MIG, 0, "las huellas de las llamadas sin intento se vacían al día");
+    if (!/tg_op = 'DELETE' then raise exception 'masked_call_unknowns: nada se borra'/.test(ultimaFn("masked_call_unknowns_antes")) || !/new\.caller_hash is not null\) then\n\s+raise exception 'masked_call_unknowns: solo se vacía la huella'/.test(ultimaFn("masked_call_unknowns_antes")))
+      falla(G, MIG, 0, "masked_call_unknowns: solo inserción (y vaciar la huella)");
+    const re = cuerpoFn(sinComent(L), "recibirEventoVoz");
+    if (!/const r = \(await c\.query<\{ r: string \}>\(`select llamada_sin_intento\(\$1\) as r`, \[e\.deHuella\]\)\)\.rows\[0\]\?\.r;\n\s+if \(r === "contestada"\) \{ outcome = "sin_intento"; h\.aviso = true; \} else \{ outcome = "rechazada"; h\.rechazar = true; \}/.test(re))
+      falla(G, L, 0, "recibirEventoVoz: sin intento, la base decide; solo «contestada» se contesta, lo demás se rechaza");
+    if ((re.match(/accion: "answer"/g) ?? []).length !== 1 || !/\} else if \(hacer\.rechazar\) await V\.comando\(e\.llamada, \{ accion: "reject" \}, `tl-\$\{e\.id\}-reject`\);\n\s+else if \(hacer\.aviso\) await V\.comando\(e\.llamada, \{ accion: "answer",/.test(re))
+      falla(G, L, 0, "recibirEventoVoz: una sola orden de contestar (la del mensaje corto, con «contestada»); rechazar antes que contestar");
+    if (!/if \(o\.accion === "reject"\) c\.cause = "CALL_REJECTED";/.test(cuerpoFn(sinComent(CP), "cuerpoVoz"))) falla(G, CP, 0, "cuerpoVoz: rechazar sin contestar (cause CALL_REJECTED)");
+  },
+
+  /* 4 dic (9w-6, revisión) · llamadaSoloEEUU: el puente marca SOLO a un número de EE. UU. continental, por LISTA BLANCA de códigos de área (los 48 estados y
+     DC): nunca el Caribe ni los territorios (809, 829, 849, 876, 787, 939…), Alaska o Hawái, Canadá, los gratuitos, los de tarifa especial (900, 976) ni los
+     no geográficos. Si no pasa, no se puentea y la llamada queda fallida con su motivo («destino»). Telnyx, además, con su perfil de salida solo EE. UU.
+     (LAUNCH › 9w-12). Al revés: alrevesLlamada. */
+  llamadaSoloEEUU() {
+    const G = "llamadaSoloEEUU", PU = "apps/web/lib/llamada-puente.ts", L = "apps/web/lib/llamada.ts";
+    for (const f of [PU, L]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    const pu = readFileSync(PU, "utf8");
+    const bloque = (/const AREAS_EEUU = new Set\(\(([\s\S]*?)\)\.split\(" "\)\);/.exec(pu) ?? [])[1];
+    if (bloque === undefined) return falla(G, PU, 0, "falta la lista blanca AREAS_EEUU (los códigos de área de EE. UU. continental)");
+    const lista = bloque.replace(/\/\*[\s\S]*?\*\//g, "").replace(/["+\s]+/g, " ").trim().split(" ").filter(Boolean);
+    const FUERA = new Set(("242 246 264 268 284 340 345 441 473 649 658 664 670 671 684 721 758 767 784 787 809 829 849 868 869 876 939 " +   // el Caribe y los territorios
+      "808 907 " +   // Hawái y Alaska
+      "800 833 844 855 866 877 888 880 881 882 883 884 885 886 887 889 822 " +   // gratuitos
+      "900 976 500 521 522 523 524 525 526 527 528 529 533 544 566 577 588 600 622 700 710 456 555 211 311 411 511 611 711 811 911 " +   // tarifa especial, no geográficos y N11
+      "204 226 236 249 250 263 289 306 343 354 365 367 368 382 403 416 418 428 431 437 438 450 468 474 506 514 519 548 579 581 584 587 604 613 639 647 672 683 705 709 742 753 778 780 782 807 819 825 867 873 879 902 905 942").split(" "));   // Canadá
+    for (const x of lista) {
+      if (!/^[2-9]\d{2}$/.test(x)) falla(G, PU, 0, `AREAS_EEUU: «${x}» no es un código de área`);
+      else if (FUERA.has(x)) falla(G, PU, 0, `AREAS_EEUU: ${x} no es de EE. UU. continental (Caribe, territorios, Alaska, Hawái, Canadá, gratuito o de tarifa especial)`);
+    }
+    if (new Set(lista).size < 300 || !["570", "484", "610", "272", "215"].every((x) => lista.includes(x))) falla(G, PU, 0, `AREAS_EEUU: la lista entera de EE. UU. continental (${new Set(lista).size} códigos; con los de las ciudades: 570, 484, 610, 272, 215)`);
+    const p = sinComent(PU);
+    if (!/const m = \/\^\\\+1\(\[2-9\]\\d\{2\}\)\(\[2-9\]\\d\{6\}\)\$\/\.exec\(String\(t \?\? ""\)\);\n\s+return !!m && AREAS_EEUU\.has\(m\[1\]!\);/.test(cuerpoFn(p, "destinoEEUU")))
+      falla(G, PU, 0, "destinoEEUU: +1, un código de la lista blanca y un número local de la NANPA");
+    if (!/return destinoEEUU\(t\) \? \{ a: t \} : \{ motivo: "destino" \};/.test(cuerpoFn(p, "numeroParaPuentear")) || (p.match(/\{ a: t \}/g) ?? []).length !== 1)
+      falla(G, PU, 0, "numeroParaPuentear: solo un destino de EE. UU. continental sale; si no, el motivo «destino»");
+    if (!/\} else motivo = d\.motivo;/.test(cuerpoFn(sinComent(L), "recibirEventoVoz"))) falla(G, L, 0, "recibirEventoVoz: el destino que no pasa queda como motivo de la llamada fallida");
   },
 
 };

@@ -45,7 +45,7 @@ async function funcional() {
     // Lo PREVIO (confirmado antes de la foto): tres códigos de hace 3 horas y dos trozos de ayuda.
     const otp = (n) => una(`insert into otp_codes (phone, code_hash, attempts, ip, created_at, expires_at) values ($1, $2, 0, '2001:db8::7'::inet, now() - interval '3 hours', now() - interval '170 minutes') returning id::text`, [TEL, `alrevesDeshacer-${n}`]);
     const a = (await otp('a')).id, b = (await otp('b')).id; await otp('c');
-    const slug = (await una(`select slug from help_articles order by slug limit 1`))?.slug, tarifa = (await una(`select id::text, city_id from delivery_rates order by id limit 1`));
+    const slug = (await una(`select slug from help_articles order by slug limit 1`))?.slug, tarifa = (await una(`select id::text, city_id from delivery_rates order by delivery_rates.id limit 1`));
     if (!slug || !tarifa) { ok(false, `la base no tiene ${slug ? 'tarifas de reparto (delivery_rates)' : 'ayuda indexada (help_articles)'}: corre «bash pruebas/servir/base.sh» entero (migraciones, semilla y ayuda)`); return false; }
     const trozo = (n) => una(`insert into help_chunks (slug, lang, ord, sec, nivel, title, heading, body, audience) values ($1, 'es', $2, 0, 2, 'Prueba del deshacer', $3, 'Texto de antes con acentuación', 'equipo') returning id::text`, [slug, ORD + n, `Trozo ${n}`]);
     const h1 = (await trozo(1)).id, h2 = (await trozo(2)).id;

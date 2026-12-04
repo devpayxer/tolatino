@@ -82,10 +82,14 @@ const traerVar = (p, u, accept = 'image/avif,image/webp,image/apng,image/*,*/*;q
     await d.goto(B + P + `/hoy?det=ped:${N1}`); await det.getByText(/vence en \d+ s/).first().waitFor();
     await d.screenshot({ path: OUT + 'neg9n-1-oferta-panel-1360.png' });
     const rCtx = await b.newContext(M), r = await rCtx.newPage(); watch(r, 'repartidor'); await entrar(r, REP);
-    await r.goto(B + '/repartidor'); await r.getByText(/te ofrece un pedido · quedan \d+ s/).first().waitFor();
-    ok((await r.getByText(/te ofrece un pedido · quedan \d+ s/).count()) === 1, 'una sola oferta abierta (la de esta corrida)');
-    const s1 = Number((await r.getByText(/quedan \d+ s/).first().innerText()).match(/quedan (\d+) s/)[1]); await dormir(2200);
-    const s2 = Number((await r.getByText(/quedan \d+ s/).first().innerText()).match(/quedan (\d+) s/)[1]);
+    // 9w-7 · La oferta es la pantalla «Nuevo pedido» (bloquesOferta): de qué negocio, cuánto paga, millas y zona, y la cuenta regresiva; una a la vez y,
+    // si hay más, «Tienes N ofertas más esperando».
+    await r.goto(B + '/repartidor'); await r.getByText(/^Quedan \d+ s para aceptar$/).first().waitFor();
+    const tOf = (await r.locator('body').innerText()).replace(/\s+/g, ' ');
+    ok((await r.getByText('Nuevo pedido', { exact: true }).count()) === 1 && !/oferta(s)? más esperando/.test(tOf), 'una sola oferta abierta (la de esta corrida)');
+    ok(tOf.includes('SABOR DOMINICANO · PEDIDO') && tOf.includes('Te lo ofrecemos a ti.') && /GANAS/.test(tOf) && /MILLAS/.test(tOf) && tOf.includes('101 W Oak St') && /\d+ artículos?/.test(tOf), 'la oferta dice de qué negocio, cuánto gana, millas, a qué calle y cuántos artículos, antes de aceptar');
+    const s1 = Number((await r.getByText(/^Quedan \d+ s para aceptar$/).first().innerText()).match(/Quedan (\d+) s/)[1]); await dormir(2200);
+    const s2 = Number((await r.getByText(/^Quedan \d+ s para aceptar$/).first().innerText()).match(/Quedan (\d+) s/)[1]);
     ok(s1 > 0 && s1 <= 60 && s2 < s1, `la cuenta regresiva baja (${s1} → ${s2} s; el servidor dice cuánto queda)`);
     await r.screenshot({ path: OUT + 'neg9n-1-oferta-390.png', fullPage: true });
     await clic(r.getByRole('button', { name: 'Aceptar', exact: true }));
@@ -192,12 +196,15 @@ const traerVar = (p, u, accept = 'image/avif,image/webp,image/apng,image/*,*/*;q
     ok(await espera(() => sql(`select repartidor_sancionado('${RU}')`), 'suspension') === 'suspension', 'suspendido 1 día');
     ok(await espera(() => sql(`select count(*) from notifications where user_id = '${RU}' and tpl = 'drv_sancion'`), '1') === '1' && sql(`select online::text from delivery_drivers where id = ${DID}`) === 'false', 'le llega el motivo y queda fuera de línea');
     await r.goto(B + '/repartidor'); await r.getByText(/Tu cuenta de repartidor está suspendida/).first().waitFor();
-    await clic(r.getByRole('switch').first()); await r.getByText(/está suspendida\. Te avisamos el motivo/).first().waitFor();
-    ok(sql(`select online::text from delivery_drivers where id = ${DID}`) === 'false', 'suspendido: no se pone en línea'); await r.screenshot({ path: OUT + 'neg9n-4-suspendido-390.png', fullPage: true });
+    // 9w-7 · Suspendido: «Conectarme» no se puede tocar y la base tampoco lo deja en línea aunque se lo pidan directo (el servidor decide).
+    ok(await r.getByRole('button', { name: 'Conectarme', exact: true }).first().isDisabled(), 'suspendido: «Conectarme» no se puede tocar');
+    sql(`update delivery_drivers set online = true where id = ${DID}`);
+    ok(sql(`select online::text from delivery_drivers where id = ${DID}`) === 'false', 'suspendido: no se pone en línea (ni pidiéndoselo a la base)'); await r.screenshot({ path: OUT + 'neg9n-4-suspendido-390.png', fullPage: true });
     await a.goto(B + `/admin/repartidores/${RU}`); await clic(a.getByRole('button', { name: 'Levantar', exact: true }));
     await clic(a.getByText('Se aclaró con el negocio', { exact: true })); await clic(a.getByRole('button', { name: 'Levantar', exact: true }));
     ok(await espera(() => sql(`select coalesce(repartidor_sancionado('${RU}'), '-')`), '-') === '-', 'levantada: ya puede repartir');
-    await r.goto(B + '/repartidor'); await r.getByText(/Estás fuera de línea/).first().waitFor(); await clic(r.getByRole('switch').first());
+    await r.goto(B + '/repartidor'); await r.getByText('Desconectado', { exact: true }).first().waitFor(); ok(!(await vis(r.getByText(/Tu cuenta de repartidor está suspendida/))), 'levantada: ya no dice «suspendida»');
+    await clic(r.getByRole('button', { name: 'Conectarme', exact: true })); await r.getByText('Buscando pedidos', { exact: true }).first().waitFor();
     ok(await espera(() => sql(`select online::text from delivery_drivers where id = ${DID}`), 'true') === 'true', 'levantada: se pone en línea otra vez');
     const a3 = await (await b.newContext(M)).newPage(); await entrar(a3, ADM); await a3.goto(B + `/admin/repartidores/${RU}`); await a3.getByText('SANCIONES').first().waitFor();
     await a3.screenshot({ path: OUT + 'neg9n-4-360-390.png', fullPage: true }); ok(true, 'el 360° a 390');
@@ -230,7 +237,9 @@ const traerVar = (p, u, accept = 'image/avif,image/webp,image/apng,image/*,*/*;q
     const N5 = pedido(5); await d.goto(B + P + `/hoy?det=ped:${N5}`); await det.getByText(/¿QUIÉN LO LLEVA\?/).first().waitFor();
     await clic(det.locator('div', { hasText: new RegExp(`^Rolando Neg${ID}`) }).getByRole('button', { name: 'Ofrecer', exact: true }));
     await espera(() => sql(`select count(*) from delivery_offers f join operations o on o.id = f.operation_id where o.number = '${N5}'`), '1');
-    await r.goto(B + '/repartidor'); await clic(r.getByRole('button', { name: 'Rechazar', exact: true }));
+    // 9w-7 · «Rechazar» pide el motivo (opcional) y se confirma con el segundo «Rechazar».
+    await r.goto(B + '/repartidor'); await clic(r.getByRole('button', { name: 'Rechazar', exact: true })); await r.getByText('¿POR QUÉ LA RECHAZAS? · OPCIONAL', { exact: true }).first().waitFor();
+    await clic(r.getByText('Ahora no puedo', { exact: true })); await clic(r.getByRole('button', { name: 'Rechazar', exact: true }));
     ok(await espera(() => sql(`select f.status from delivery_offers f join operations o on o.id = f.operation_id where o.number = '${N5}'`), 'expired') === 'expired', 'Rolando rechaza la oferta que era solo para él: se cierra');
     await dormir(800);
     ok(sql(`select count(*) from notifications n join users u on u.id = n.user_id where u.phone = '+1${DUENO}' and n.tpl = 'biz_oferta_vencio' and n.ref_id = '${N5}'`) === '0', 'con «Pedidos» apagado, «Nadie aceptó» no le llega (lo sigue viendo en el panel)');

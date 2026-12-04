@@ -118,7 +118,7 @@ if (opt("--parte")) {
   const RP = createRequire(import.meta.url)("./lib/reparto.cjs"), i = +m[1], n = +m[2], nombres = sel.map((t) => t.nombre);
   const carril = sel.length && sel.every((t) => t.carril === sel[0].carril) ? sel[0].carril : null;
   let parte = null, como = "";
-  if (!flag("--barajar") && carril === "e2e" && RP.esEntera(RAIZ, nombres)) { parte = RP.parteDe(RAIZ, RP.leer(RAIZ), nombres, i, n); como = `por la asignación de ${RP.ARCHIVO}`; }
+  if (!flag("--barajar") && carril === "e2e" && RP.esEntera(RAIZ, nombres) && RP.leer(RAIZ)?.partes?.length === n) { parte = RP.parteDe(RAIZ, RP.leer(RAIZ), nombres, i, n); como = `por la asignación de ${RP.ARCHIVO}`; }
   else if (!flag("--barajar") && carril === "e2e") { parte = RP.parteSubconjunto(RAIZ, RP.leer(RAIZ), nombres, i, n); como = `por tiempo (LPT con las duraciones de ${RP.ARCHIVO})`; }
   else if (!flag("--barajar") && carril === "alreves") { parte = RP.parteAlReves(RAIZ, nombres, i, n); como = `por tiempo (LPT con las duraciones de ${RP.ARCHIVO_ALREVES})`; }
   if (parte) { sel = parte.map((x) => catalogo.find((t) => t.nombre === x)); console.log(`--parte ${i}/${n} · ${como} (${sel.length} pruebas)`); }

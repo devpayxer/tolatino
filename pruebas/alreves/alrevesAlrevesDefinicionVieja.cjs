@@ -6,14 +6,18 @@
 // apuntado al archivo vigente (la 0260), (2) el mismo texto viejo con un guardián que lee el archivo a mano y no con ultimaFn (la mutación de la vieja sí
 // la caza ese guardián), (3) el mismo texto en la 0183 fuera de un cuerpo de función (la restricción). Cada caso reescribe UNA vez la prueba, corre el
 // guardián solo y la restaura (try/finally). No toca la base: solo escribe un archivo y lo devuelve.
+// 4 dic (CI 47420164396) · Lo mismo con una RESTRICCIÓN y con la forma «[guardián, ARCHIVO, [[buscar, poner]]]»: el caso de secretoConDueno de alrevesllaves
+// vuelve a sembrar su defecto en el check de store_secrets de la 0213 (la 0273 lo rehízo) y tiene que caer; control: el mismo caso con la ruta de la vigente.
 // Uso: node pruebas/alreves/alrevesAlrevesDefinicionVieja.cjs
 const ENT = require('../lib/entorno.cjs');
 const fs = require('fs'), path = require('path'), { execSync } = require('child_process');
 const R = ENT.RAIZ, G = 'alrevesSinDefinicionVieja';
 const P = 'pruebas/alreves/alreves9tevt.cjs';
 const V0183 = 'packages/db/migrations/0183_destacar_eventos.sql', V0260 = 'packages/db/migrations/0260_el_equipo_no_actua_sobre_su_negocio.sql';
+const LL = 'pruebas/alreves/alrevesllaves.cjs', V0213 = 'packages/db/migrations/0213_llavero_proveedores.sql', V0273 = 'packages/db/migrations/0273_llamada_oculta.sql';
+const CHK = "  ['secretoConDueno', CHK, [[\"'correo_sns_tema', 'anthropic_api_key'))\", \"'correo_sns_tema'))\"]]],";
 const TUPLA = "  [T, REG, \">= public.cfg_int('destacados_evt_por_ciudad') then raise exception 'destacados_evt_tope'\"";
-// [qué, texto a cambiar, texto nuevo, debe caer (true) o no (false), lo que tiene que decir el renglón]
+// [qué, texto a cambiar, texto nuevo, debe caer (true) o no (false), lo que tiene que decir el renglón, (la prueba que se reescribe; si falta, alreves9tevt)]
 const casos = [
   ['la constante de alreves9tevt vuelve a apuntar a la 0183 (la definición vieja de featured_reglas)', "const REG = ultimaDef('featured_reglas');", `const REG = '${V0183}';`, true, ['alreves9tevt.cjs', 'featured_reglas', '0183_destacar_eventos.sql', '0260_el_equipo_no_actua_sobre_su_negocio.sql']],
   ['un caso con la ruta de la 0183 escrita en la tupla (sin constante)', TUPLA, TUPLA.replace('REG', `'${V0183}'`), true, ['alreves9tevt.cjs', 'featured_reglas', '0183_destacar_eventos.sql', '0260_']],
@@ -22,6 +26,9 @@ const casos = [
   ['un caso con su descripción entre el guardián y la ruta de la 0183 (la forma de alrevesLibro)', TUPLA, TUPLA.replace('[T, REG', `[T, 'el tope sin mirar', '${V0183}'`), true, ['alreves9tevt.cjs', 'featured_reglas', '0183_destacar_eventos.sql', '0260_']],
   ['control: la misma ruta literal, pero la de la 0260 (la vigente)', TUPLA, TUPLA.replace('REG', `'${V0260}'`), false, []],
   ['control: el texto viejo en la 0183 con un guardián que lee el archivo a mano (no ultimaFn de esa función)', TUPLA, TUPLA.replace('[T, REG', `['mensajeSoloAQuienTeSigue', '${V0183}'`), false, []],
+  ['el caso de secretoConDueno vuelve a sembrar en el check de store_secrets de la 0213 (la 0273 lo rehízo)', CHK, CHK.replace('CHK', 'MIG'), true, ['alrevesllaves.cjs', 'store_secrets_kind_check', '0213_llavero_proveedores.sql', '0273_llamada_oculta.sql'], LL],
+  ['lo mismo con la ruta de la 0213 escrita en la tupla', CHK, CHK.replace('CHK', `'${V0213}'`), true, ['alrevesllaves.cjs', 'store_secrets_kind_check', '0273_'], LL],
+  ['control: la ruta de la 0273 (la vigente) escrita en la tupla', CHK, CHK.replace('CHK', `'${V0273}'`), false, [], LL],
   ['control: un texto de la 0183 que NO está dentro del cuerpo de una función (la restricción de «fijar»)', "[T, MIG, \"event_id is not null and business_id is null and mode = 'fijar'\"", `[T, '${V0183}', "event_id is not null and business_id is null and mode = 'fijar'"`, false, []],
 ];
 let bien = 0, total = 0;
@@ -29,12 +36,12 @@ const correr = () => {
   try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return ''; }
   catch (e) { return String(e.stderr).split('\n').find((x) => x.trim().startsWith(`[${G}]`)) ?? '(salió con error pero sin renglón del guardián)'; }
 };
-const ruta = path.join(R, P);
-if (!fs.existsSync(ruta)) { console.log(`  ✗ no existe ${P}`); process.exit(1); }
-const orig = fs.readFileSync(ruta, 'utf8');
-for (const [que, a, b, debeCaer, dice] of casos) {
+for (const [que, a, b, debeCaer, dice, PX = P] of casos) {
   total++;
-  if (!orig.includes(a)) { console.log(`  ✗ no encontré el texto a cambiar en ${P}: ${a.slice(0, 70)}`); continue; }
+  const ruta = path.join(R, PX);
+  if (!fs.existsSync(ruta)) { console.log(`  ✗ no existe ${PX}`); continue; }
+  const orig = fs.readFileSync(ruta, 'utf8');
+  if (!orig.includes(a)) { console.log(`  ✗ no encontré el texto a cambiar en ${PX}: ${a.slice(0, 70)}`); continue; }
   let linea;
   try { fs.writeFileSync(ruta, orig.replace(a, () => b)); linea = correr(); } finally { fs.writeFileSync(ruta, orig); }
   const cayo = !!linea, faltan = debeCaer ? dice.filter((x) => !linea.includes(x)) : [];

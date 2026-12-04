@@ -26,6 +26,10 @@ async function pedir(m) {
 }
 async function mandar(d, num, fee, gov, extra) {
   await d.goto(B + `/panel/${L}/hoy?det=cita:${num}`);
+  // 4 dic · El detalle se pinta después de la página (en el iPad, la ventana sobre Hoy; CI 47199074230 y 47084321966): mirar «Pasó la consulta» en el
+  // instante del goto daba «no está» con el detalle todavía vacío, se saltaba el toque y «TU HONORARIO» no salía nunca. Primero el detalle de ESTA cita
+  // en uno de sus dos estados (la consulta por pasar, o ya el total por escribir); después se decide.
+  await verV(detalle(d).getByRole('button', { name: 'Pasó la consulta' }).or(detalle(d).getByLabel('TU HONORARIO', { exact: true })));
   if (await vis(detalle(d).getByRole('button', { name: 'Pasó la consulta' }))) { await clic(detalle(d).getByRole('button', { name: 'Pasó la consulta' })); }
   await verV(detalle(d).getByLabel('TU HONORARIO', { exact: true }));
   await (await vis(detalle(d).getByLabel('TU HONORARIO', { exact: true }))).fill(String(fee));

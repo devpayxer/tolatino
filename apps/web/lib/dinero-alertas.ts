@@ -38,7 +38,10 @@ export type TipoAlerta = "refund_stuck" | "transfer_reversal_stuck" | "dispute_d
      se cierra sola cuando se aplica (el barrido lo sigue intentando). */
   | "webhook_stuck"
   /* 4 dic (0269, 9w-2) · connect_cost: el costo estimado de Connect del mes (pagos a repartidores) pasó connect_tope_mes_cents (sujeto connect:<AAAA-MM>). */
-  | "connect_cost";
+  | "connect_cost"
+  /* 4 dic (0273, 9w-6) · voz_cost: el costo estimado de las llamadas con número oculto del mes llegó al 80 % de llamada_tope_mes_cents (sujeto voz:<AAAA-MM>);
+     al 100 % la base ya no deja llamar. */
+  | "voz_cost";
 type Bi = { es: string; en: string };
 const QUE: Record<TipoAlerta, Bi> = {
   refund_stuck: { es: "una devolución atascada", en: "a stuck refund" }, transfer_reversal_stuck: { es: "una transferencia sin saldo para revertir", en: "a transfer that cannot be reversed" },
@@ -56,6 +59,7 @@ const QUE: Record<TipoAlerta, Bi> = {
   account_missing: { es: "un negocio con planes y sin su cuenta de cobro", en: "a business with plans and no payout account" },
   webhook_stuck: { es: "un evento de Stripe que no se pudo aplicar", en: "a Stripe event that could not be applied" },
   connect_cost: { es: "el costo de Connect del mes pasó su aviso", en: "this month's Connect cost went over its alert" },
+  voz_cost: { es: "las llamadas con número oculto llegaron al 80 % del tope del mes", en: "masked calls reached 80% of the monthly cap" },
 };
 import { usd as money } from "./dinero-comun";
 

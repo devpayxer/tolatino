@@ -3,27 +3,23 @@
 _Actualizado: 4 dic 2026 (mañana: ver «Ahora»). Antes: 30 nov 2026 (tarde). Antes: 28 nov 2026 (noche). Antes: 28 nov 2026 (tarde). Antes: 27 nov 2026 (05:00 UTC). Antes: 26 nov 2026 (09:40 UTC). Antes: 24 nov 2026 (tarde). Antes: 21 nov 2026 (media mañana). Antes: 20 nov 2026 (tarde). Antes: 14 nov 2026 (9o hecho en su rama: producción como código y ensayada —el ensayo en máquinas no corrió—; ver «Fase 9 · 9o» al final. Antes: 9g). Plan de la Fase 9: `docs/diseno/plan/fase9-apertura.md`._
 
 ## Ahora (léelo primero: ≤60 líneas; lo de abajo de «Ramas» es historia y no hace falta leerla)
-_4 dic 2026, mañana. La sesión que orquesta sigue viva y se compacta (BD); esto es por si hay que retomar._
+_4 dic 2026, tarde. La sesión que orquesta sigue viva y se compacta (BD); esto es por si hay que retomar._
 
 **Dónde está cada cosa**
-- `main` = `pruebas` = 1d4e22f (tanda 9w-1/2/3 + 0266–0270), en verde. Rama de trabajo `claude/vibrant-franklin-krutwa`: documentos encima (BD, BE).
-- Encargos abiertos (worktrees en el scratchpad de la sesión; si se perdieron, las ramas mandan):
-  - `encargo-9w-4` (despacho por tramos, migración 0271): Opus aplica la revisión A1–A5. Base tl-9w4, puertos 5485/3950/3952.
-  - `encargo-9w-5` (papeles y antecedentes, 0272): hecho y revisado. Base tl-9w5, 5486/3960/3962.
-  - `encargo-noche` (arreglar la confirmación programada roja 2–3 dic: `ayu4m`, anchos iPad/iPhone SE, inestables `pro4l2`, `compa7d`): Opus. 5489/3970/3972.
-  - `claude/alreves-partes` (CI: punta a punta en 12 partes en push y dirigida, al revés en 8; tope ≤36 trabajos): Sonnet.
-- 0271 y 0272 no están en `main`: aún se pueden editar. 0266–0270 ya no.
+- `main` = `pruebas` = e01c4e4: 9w-4 + 9w-5 (0271, 0272) y el paquete del CI (punta a punta en 12 partes + **BE**), en verde. Medido: corrida
+  completa en la rama 25 min; la de `main` reusó ese verde y tardó **5 min** (antes ~25).
+- Tanda en curso en la rama de trabajo: 9w-6 llamada oculta (0273, revisada por Fable dos veces; lo que falta antes de Telnyx real está en
+  LAUNCH → 9w-12) + arreglos de la confirmación programada (`encargo-noche`).
+- Encargo abierto: `encargo-9w-7` (app del repartidor; Sonnet la hizo, Opus aplica la 2.ª revisión de Fable: la clase «prueba que escribe en la
+  base de otro» por el corredor, `base.sh`/`servir.sh` en worktree, «Ganaste» sin monto confirmado). Base tl-9w7, 5492/4000/4002.
+- `tlprueba-db-1` se rehízo desde cero el 4 dic (la había ensuciado una prueba de 9w-7; OK del fundador).
 
 **Lo que sigue, en orden**
-1. Integrar 9w-4 + 9w-5 en la rama de trabajo (conflictos: mapa-de-datos.json → `node scripts/datos/mapa.mjs`, registro de guardianes,
-   reparto, LAUNCH; `driver_puede_recibir_indep` llama a `driver_indep_requisitos`), `bash pruebas/servir/base.sh` para migrar la base local,
-   `node scripts/ci/subir.mjs --dirigida` → (`--repaso` si rojo) → `--subir` → `--vigilar <sha>`.
-2. Subir el arreglo de la noche por el mismo camino (puede ir en la misma tanda si llega a tiempo).
-3. CI, solo y con corrida completa en la rama: las partes nuevas + **BE** (dirigida completa y `main` que reusa el verde del mismo árbol).
-   Encargo de Opus sobre `claude/alreves-partes` cuando Sonnet termine. Medir y anotar los minutos reales.
-4. Lanzar a la vez: 9w-6 llamada oculta (Opus) y las pantallas 9w-7 turno/oferta, 9w-8 ganancias, 9w-9 tarifas (Sonnet; dinero de 9w-9 con
-   Opus). Plan: `docs/diseno/plan/repartidor-envios-mandao.md` §8 y «### 9w-N». 9w-10 espera diseño; 9w-11 usa R-002; 9w-12 cierre.
-5. Después: 9p y lo que bloquea la apertura en LAUNCH.
+1. Subir la tanda 9w-6 + noche: `node scripts/ci/subir.mjs --dirigida` (ahora completa) → `--subir` → `--vigilar <sha>`; anotar minutos.
+2. Integrar 9w-7 cuando pase la revisión; captura al fundador.
+3. Lanzar 9w-8 ganancias (Sonnet, después de 9w-7: comparten Repartidor.tsx) y 9w-9 tarifas (Sonnet; el dinero lo revisa Opus).
+   Plan: `docs/diseno/plan/repartidor-envios-mandao.md` §8 y «### 9w-N». 9w-10 espera diseño; 9w-11 usa R-002; 9w-12 cierre.
+4. Después: 9p y lo que bloquea la apertura en LAUNCH.
 
 **Del fundador (no frena)**: `docs/REVISION.md` empieza con «Para revisar — lista corta». Lo que más acorta la apertura: responder (a) qué
 trámites de terceros empezaron (Stripe, Telnyx 10DLC, Apple/Google/D-U-N-S, abogado/contador, producción), (b) qué bloquea la apertura, (c)
@@ -31,7 +27,7 @@ si se abre sin todo 9w.
 
 **Cómo se trabaja (BB, BD, BE)**: encargos en paralelo, uno por pieza independiente, cada uno con su worktree, base y puertos; informes ≤15
 líneas con el detalle en archivo; lo sensible lo revisa otro modelo; los documentos suben dentro del commit de la tanda, no sueltos;
-herramientas congeladas salvo rojas y lo aprobado (partes + BE).
+herramientas congeladas salvo rojas y lo aprobado.
 
 ## Ramas (léelo antes de nada)
 - **`main`** = la rama de trabajo de la v2 y la que debe ser **rama por defecto** del

@@ -39,6 +39,9 @@ const R = (n, col) => sql(`select ${col} from rentals r join operations o on o.i
   // ── 2. Panel: sin licencia revisada ni millas, no se entrega ──
   await h.goto(B + `/panel/${D}/hoy?det=renta:${T}`); await h.getByText('ANTES DE ENTREGARLA').first().waitFor();
   const btn = detalle(h).getByRole('button', { name: 'La recogió' });
+  // 4 dic · «ANTES DE ENTREGARLA» sale primero en Hoy; el detalle (en el iPad, la ventana encima) se pinta después: se espera su botón antes de
+  // mirarlo (CI 47199074230: vis() daba null y la prueba caía con «reading 'isDisabled'»).
+  ok(await espera(btn), '«La recogió» en el detalle');
   ok(await (await vis(btn)).isDisabled() || (await (await vis(btn)).getAttribute('aria-disabled')) === 'true', '«La recogió» apagado sin licencia ni millas');
   await clic(detalle(h).getByRole('switch', { name: 'Revisé la licencia y la edad (21+)' })); await llenar(h.getByPlaceholder('48210'), '48210');
   await h.screenshot({ path: OUT + 'v3-panel-recoger-d.png', fullPage: true });

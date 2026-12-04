@@ -378,7 +378,7 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
     ok(coi.rep === `coi|open|${x.D}` && coi.caso === 1 && res.ok && res.coi === 1, `la reseña de conflicto de interés que se quedó abre un reporte «coi» a nombre de la cuenta fusionada (no de quien aplicó la fusión) y un caso en Reportes de contenido (${coi.rep}, ${coi.caso} caso)`);
     ok(!(await q1(`select 1 as x from content_reports where target_kind = 'review' and target_id = $1 and reporter_user_id = $2`, [R2, x.B])),
       'quien aplicó la fusión no tiene la reseña como «reportada»: su lugar para reportarla está libre');
-    const fus = (await q(`select id::text, nivel from fusionadas_en($1::uuid) order by nivel, id`, [x.H])).rows.map((r) => `${r.id === x.D ? 'D' : r.id === x.E ? 'E' : r.id}:${r.nivel}`).join(',');
+    const fus = (await q(`select id::text, nivel from fusionadas_en($1::uuid) order by nivel, fusionadas_en.id`, [x.H])).rows.map((r) => `${r.id === x.D ? 'D' : r.id === x.E ? 'E' : r.id}:${r.nivel}`).join(',');
     ok(fus === 'D:1,E:2', `fusionadas_en(H), en cadena: D en el nivel 1 y E en el 2 (${fus})`);
     const hist = (await q(`select target_id from sanctions where target_kind = 'user' and target_id = any (sus_cuentas($1::uuid)) order by starts_at`, [x.H])).rows.map((r) => r.target_id === x.D ? 'D' : r.target_id === x.E ? 'E' : 'H');
     ok(hist.join(',') === 'D,E', `el historial de sanciones de la que queda trae las de sus fusionadas, en cadena (la escalera no se reinicia): ${hist.join(',') || 'ninguna'}`);
@@ -968,7 +968,7 @@ const CIFRAS = `select coalesce(cp.followers_n, 0) as followers_n, coalesce(cp.f
       await q(`update users set delete_at = now() - interval '1 day', status = 'deleted', phone = null where id = $1`, [H6]);
       await q(`insert into purge_runs (user_id, city_id, delete_at, started_at, finished_at, tables_n, rows_n, pending_n, businesses_n, media_n, ok, is_test) values ($1, 'hzl', now() - interval '1 day', now(), now(), 1, 1, 0, 0, 0, true, true)`, [H6]);
       await q(`update users set purged_at = now() where id = $1`, [H6]);
-      const marca6 = (await q(`select id::text, root_purged_at is not null as m from users where id = any ($1::uuid[]) order by id`, [[E6, D6]])).rows;
+      const marca6 = (await q(`select id::text, root_purged_at is not null as m from users where id = any ($1::uuid[]) order by users.id`, [[E6, D6]])).rows;
       const plan6 = (await q(`explain select u.id from users u where u.root_purged_at is not null and u.purged_at is null order by u.root_purged_at, u.id limit 5`)).rows.map((r) => r['QUERY PLAN']).join(' ');
       ok(rE6.ok && rD6.ok && marca6.length === 2 && marca6.every((r) => r.m) && /users_fusionada_sin_purgar_idx/.test(plan6),
         `la purga de una cuenta cuya fusionada quedó sin purgar (la app anterior): la base señala sus dos fusionadas (en cadena) al ponerle su marca, y el barrido las lee por su índice (${/Index Scan using users_fusionada_sin_purgar_idx/.test(plan6) ? 'users_fusionada_sin_purgar_idx' : plan6.slice(0, 80)})`);

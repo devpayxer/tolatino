@@ -87,7 +87,7 @@ if (!soloTextos) {
     const trabajos = (x = {}) => {
       const j = (name, conclusion = 'success') => ({ name, status: 'completed', conclusion });
       let js = [j('alcance (todo o solo documentos)'), j('verificación · señal rápida (tipos · guardianes · textos)'), j('verificación · contratos (Stripe · WhatsApp y SMS · push · tiendas · OIDC · Wallet · SES)'), j('verificación · imágenes y producción como código'), j('verificación · base real (migraciones · ayuda · legales · cadenas · semilla)'), j('tipos · build · guardianes'), j('seguridad · Semgrep (reglas propias) · dependencias'), j('web · build una vez para todos los grupos'),
-        ...[1, 2, 3, 4, 5, 6].map((i) => j(`punta a punta · al revés · ${i}/6`)), ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => j(`punta a punta · todas las fases · ${i}/8`)),
+        ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => j(`punta a punta · al revés · ${i}/8`)), ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => j(`punta a punta · todas las fases · ${i}/8`)),
         ...['iphone-se', 'iphone-15', 'iphone-15-pro-max', 'pixel', 'galaxy', 'ipad', 'escritorio-1024', 'escritorio-1280', 'escritorio-1440'].map((d) => j(`dispositivo · ${d}`)),
         j('confirmación · ${{ matrix.nombre }}', 'skipped'), j('punta a punta · ancho ${{ matrix.id }}', 'skipped'), j('la tubería (verde si todo lo que esta corrida pide salió en verde; el resumen dice qué no corrió)')];
       if (x.saltados) js = js.map((t) => (x.saltados.test(t.name) ? j(t.name, 'skipped') : t));
@@ -125,7 +125,7 @@ if (!soloTextos) {
       ['la corrida del código todavía en curso', { antes: c0, despues: c1, mundo: { [c0]: [corrida(c0, { status: 'in_progress', conclusion: null })] } }, 'todo', c0],
       ['la corrida del código fue a su vez de solo documentos (carriles saltados) aunque salió verde', { antes: c0, despues: c1, mundo: { [c0]: [corrida(c0, {}, { saltados: DOCS })] } }, 'todo', c0],
       ['la corrida del código saltó solo los dispositivos', { antes: c0, despues: c1, mundo: { [c0]: [corrida(c0, {}, { saltados: /^dispositivo /, })] } }, 'todo', c0],
-      ['a la corrida del código le falta una parte de «al revés»', { antes: c0, despues: c1, mundo: { [c0]: [corrida(c0, {}, { sin: /^punta a punta · al revés · 6\/6$/ })] } }, 'todo', c0],
+      ['a la corrida del código le falta una parte de «al revés»', { antes: c0, despues: c1, mundo: { [c0]: [corrida(c0, {}, { sin: /^punta a punta · al revés · 6\/8$/ })] } }, 'todo', c0],
       ['la única corrida verde del código es de pull_request', { antes: c0, despues: c1, mundo: { [c0]: [corrida(c0, { event: 'pull_request' })] } }, 'todo', c0],
       ['la única corrida verde del código es a mano', { antes: c0, despues: c1, mundo: { [c0]: [corrida(c0, { event: 'workflow_dispatch' })] } }, 'todo', c0],
       ['la única corrida verde del código es de otra rama', { antes: c0, despues: c1, mundo: { [c0]: [corrida(c0, { head_branch: 'trabajo' })] } }, 'todo', c0],
@@ -212,11 +212,11 @@ const casos = [
   // El CI: «cambios» sin su red, otra vía para saltar un carril, verificar apagable, un filtro de archivos en «on:».
   [Y, 'run: node scripts/ci/alcance.mjs || echo "alcance=todo" >> "$GITHUB_OUTPUT"', 'run: node scripts/ci/alcance.mjs', 'falta el trabajo «cambios»'],
   [Y, 'run: node scripts/ci/alcance.mjs || echo "alcance=todo" >> "$GITHUB_OUTPUT"', 'run: node scripts/ci/alcance.mjs || echo "alcance=documentos" >> "$GITHUB_OUTPUT"', 'falta el trabajo «cambios»'],
-  [Y, "!= 'documentos' && (inputs.alcance || 'todo') != 'pantallas' }}", "!= 'documentos' && github.event_name != 'push' && (inputs.alcance || 'todo') != 'pantallas' }}", '«alreves» se apaga en un push solo por el alcance'],
-  [Y, "!= 'documentos' && (inputs.alcance || 'todo') != 'pantallas' && !(inputs.confirmar", "!= 'documentos' && github.event_name != 'push' && (inputs.alcance || 'todo') != 'pantallas' && !(inputs.confirmar", '«regresion» se apaga en un push solo por el alcance'],
+  [Y, "!= 'documentos' && needs.cambios.outputs.reusa == '' && (inputs.alcance || 'todo') != 'pantallas' }}", "!= 'documentos' && needs.cambios.outputs.reusa == '' && github.event_name != 'push' && (inputs.alcance || 'todo') != 'pantallas' }}", '«alreves» se apaga en un push solo por el alcance'],
+  [Y, "!= 'documentos' && needs.cambios.outputs.reusa == '' && (inputs.alcance || 'todo') != 'pantallas' && !(inputs.confirmar", "!= 'documentos' && needs.cambios.outputs.reusa == '' && github.event_name != 'push' && (inputs.alcance || 'todo') != 'pantallas' && !(inputs.confirmar", '«regresion» se apaga en un push solo por el alcance'],
   [Y, '      - name: Regresión de todas las fases en base nueva\n', "      - name: Regresión de todas las fases en base nueva\n        if: ${{ github.event_name != 'push' }}\n", 'otra vía para no correr en un push'],
   [Y, '      - name: Regresión de al revés en base nueva\n', "      - name: Regresión de al revés en base nueva\n        if: ${{ github.event_name != 'push' }}\n", 'otra vía para no correr en un push'],
-  [Y, "needs.cambios.outputs.alcance != 'documentos' && (inputs.alcance || 'todo') != 'regresion'", "needs.cambios.outputs.alcance == 'todo' && (inputs.alcance || 'todo') != 'regresion'", '«dispositivos» se apaga en un push solo por el alcance'],
+  [Y, "needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' && (inputs.alcance || 'todo') != 'regresion'", "needs.cambios.outputs.alcance == 'todo' && needs.cambios.outputs.reusa == '' && (inputs.alcance || 'todo') != 'regresion'", '«dispositivos» se apaga en un push solo por el alcance'],
   [Y, "    name: web · build una vez para todos los grupos\n    needs: cambios\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' }}\n    runs-on", "    name: web · build una vez para todos los grupos\n    needs: cambios\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && !contains(github.event.head_commit.message, 'docs') }}\n    runs-on", '«web» se apaga en un push solo por el alcance'],
   [Y, '  push:\n    branches: [main]\n', '  push:\n    branches: [main]\n    paths-ignore: ["docs/**"]\n', 'no filtra por archivos'],
   [Y, '  rapida:\n    name: verificación · señal rápida (tipos · guardianes · textos)\n', "  rapida:\n    name: verificación · señal rápida (tipos · guardianes · textos)\n    needs: cambios\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' }}\n", '«rapida» corre siempre'],

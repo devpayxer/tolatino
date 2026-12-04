@@ -81,7 +81,7 @@ const noOk = (r, m) => ok(r && r.ok === false && r.mensaje && r.mensaje.es && r.
     noOk(await A.especialAgregar(B, { kind: 'vacation', desde: await dia(B, 6), hasta: await dia(B, 7), cerrado: true }), 'con 50 días por delante ya no entran más');
 
     console.log('   · Sello de verificación');
-    const sello = async () => filas(`select id::text, status from verification_requests where business_id = $1 order by id`, [B]);
+    const sello = async () => filas(`select id::text, status from verification_requests where business_id = $1 order by verification_requests.id`, [B]);
     ok((await A.selloPedir(B)).ok, 'pedir el sello');
     let v = await sello();
     igual(v.map((x) => x.status), ['review'], 'queda una solicitud en revisión');
@@ -102,7 +102,7 @@ const noOk = (r, m) => ok(r && r.ok === false && r.mensaje && r.mensaje.es && r.
     console.log('   · Licencias');
     const S9 = await P.negocio('NEG-SALUD', dueno); BS = S9.id; saludes.push(BS);
     ok((await A.licenciaAgregar(BS, 'md')).ok && (await A.licenciaAgregar(BS, 'pac')).ok, 'agregar dos licencias del catálogo (médico y asistente)');
-    const lic = await filas(`select id::text, kind, status from licenses where business_id = $1 order by id`, [BS]);
+    const lic = await filas(`select id::text, kind, status from licenses where business_id = $1 order by licenses.id`, [BS]);
     igual(lic.map((x) => `${x.kind}/${x.status}`), ['md/review', 'pac/review'], 'quedan en revisión');
     ok((await A.licenciaQuitar(BS, lic[0].id)).ok, 'quitar una (queda otra)');
     igual((await q1(`select status from licenses where id = $1::bigint`, [lic[0].id])).status, 'withdrawn', 'queda «withdrawn» (nada se borra)');
@@ -125,7 +125,7 @@ const noOk = (r, m) => ok(r && r.ok === false && r.mensaje && r.mensaje.es && r.
     const s3 = await S.servicioGuardar(B, 'new', svc({ name: 'Tinte', en: 'Color', sec: secId, newSec: '', price: 60 }));
     noOk(s2, 'sin categoría (ni elegida ni nueva) se rechaza');
     ok(s2b.ok && s3.ok, 'otros dos servicios en la misma categoría');
-    const orden = async () => (await filas(`select id::text from items where business_id = $1 and module = 'svc' and removed_at is null order by sort, id`, [B])).map((x) => x.id);
+    const orden = async () => (await filas(`select id::text from items where business_id = $1 and module = 'svc' and removed_at is null order by sort, items.id`, [B])).map((x) => x.id);
     igual(await orden(), [s1.id, s2b.id, s3.id], 'orden: Corte, Barba, Tinte');
     ok((await S.servicioMover(B, s3.id, -1)).ok, 'ordenar: «Tinte» sube');
     igual(await orden(), [s1.id, s3.id, s2b.id], 'ahora: Corte, Tinte, Barba');

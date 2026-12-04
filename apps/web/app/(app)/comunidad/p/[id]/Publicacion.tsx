@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
 import { reglas } from "@/lib/comunidad-filtro";
 import { hace, marcaAnfitrion, rango, type Pub } from "@/lib/comunidad-comun";
+import { useAhora } from "@/lib/ahora";
 import type { Publicacion as P } from "@/lib/comunidad";
 import type { Hilo as H, OrdenHilo } from "@/lib/comunidad-hilo";
 import { Avatar, MONO, Marco, Reglas, useAncho, useComUi, type YoCom } from "../../Marco";
@@ -23,6 +24,7 @@ type N = "Icon" | "Button";
 const { Icon, Button } = UI as unknown as Record<N, ComponentType<any>>;
 
 export function Publicacion({ es, yo, ciudad, d, h, orden, nueva, editada, crisis = false }: { es: boolean; yo: YoCom; ciudad: string; d: P | null; h: H | null; orden: OrdenHilo; nueva: boolean; editada: boolean; crisis?: boolean }) {
+  const ahora = useAhora(); // 4 dic · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx; CI 47199074230, error 418 en com5c)
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useComUi(yo), D = useAncho() >= 1024, tr = useTraducir(es);
   const [pub, setPub] = useState<Pub | null>(d?.pub ?? null);
@@ -43,7 +45,7 @@ export function Publicacion({ es, yo, ciudad, d, h, orden, nueva, editada, crisi
   }
   const a = pub.autor;
   return (
-    <Marco es={es} yo={yo} ui={ui} code="APP-COM-POST" titulo={E2("Publicación", "Post")} sub={`${ciudad.toUpperCase()} · ${hace(pub.at, es).toUpperCase()}`} back="/comunidad"
+    <Marco es={es} yo={yo} ui={ui} code="APP-COM-POST" titulo={E2("Publicación", "Post")} sub={`${ciudad.toUpperCase()} · ${hace(pub.at, es, ahora).toUpperCase()}`} back="/comunidad"
       aside={<>
         {!a.oficial && (
           <div data-screen-label="Publicación · autor" style={{ borderRadius: 18, background: "var(--tl-white)", border: "1px solid rgba(11,14,18,.08)", padding: 16 }}>

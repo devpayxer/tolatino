@@ -6,7 +6,9 @@
 //   - guardián: se inyecta el defecto, el guardián debe fallar con SU renglón ([pruebasSinFotosDeInternet]); se restaura;
 //   - de verdad (sin servidor ni red): la precarga cargada en un proceso aparte, con un «playwright» de juguete, debe dejar en Chromium cada página con
 //     la sesión que para SOLO imágenes antes de devolverla (newPage, la que se abre sola, la primera de launchPersistentContext) y ninguna ruta; la imagen
-//     de afuera contestada con una foto y la local que sigue; en WebKit, la ruta de antes. Los casos marcados «verdad» también la tienen que hacer caer.
+//     de afuera contestada con una foto y la local que sigue; en WebKit (4 dic, CI 47199074230), ninguna ruta: el navegador sale por el proxy de la
+//     precarga (lo local directo), que contesta de verdad la imagen de afuera con la foto (http y, por TLS, https), lleva lo demás a su destino (aquí,
+//     al proxy que la prueba puso) y rechaza lo local; sus contextos con ignoreHTTPSErrors. Los casos marcados «verdad» también la tienen que hacer caer.
 // Con ALREVES_SOLO_TEXTOS (pruebas/alreves/textos.cjs) la precarga contesta por su cuenta el `node guardianes/run.mjs --solo X`: no hay defecto sembrado
 // ni se corre lo de verdad.
 const ENT = require('../lib/entorno.cjs');
@@ -20,9 +22,10 @@ if (!soloTextos) LOTE.preparar([G], R); // con el árbol limpio, antes del prime
 const casos = [
   [P, "(?:localhost|127\\.0\\.0\\.1|\\[::1\\])", "(?:localhost|127\\.0\\.0\\.1|\\[::1\\]|[a-z0-9.-]*pexels\\.com)", true],
   [P, "const EXTERNA = /^https?:\\/\\/(?!", "const EXTERNA = /^https:\\/\\/images\\.pexels\\.com\\/(?!", true],
-  // Chromium: lo de la primera versión (una ruta para todo lo de afuera) vuelve → para toda petición y apaga la caché (CI 47112016905).
-  [P, "  if (motor !== 'chromium') { await ctx.route(EXTERNA, contestar); return ctx; }\n", "  await ctx.route(EXTERNA, contestar);\n  if (motor !== 'chromium') return ctx;\n", true],
-  [P, "  if (motor !== 'chromium') { await ctx.route(EXTERNA, contestar); return ctx; }\n", "  await ctx.route(EXTERNA, contestar); return ctx;\n", true],
+  // Lo de la primera versión (una ruta para todo lo de afuera) vuelve, en los dos motores o solo en WebKit → para toda petición y apaga la caché
+  // (CI 47112016905 en Chromium; CI 47199074230 en WebKit).
+  [P, "  if (motor !== 'chromium') return ctx; // WebKit", "  await ctx.route(EXTERNA, (r) => r.fallback());\n  if (motor !== 'chromium') return ctx; // WebKit", true],
+  [P, "  if (motor !== 'chromium') return ctx; // WebKit", "  if (motor !== 'chromium') { await ctx.route(EXTERNA, (r) => r.fallback()); return ctx; } // WebKit", true],
   // El navegador para más que las imágenes (todo, o todo lo de un patrón sin tipo).
   [P, "{ urlPattern: 'http://*', resourceType: 'Image', requestStage: 'Request' }, { urlPattern: 'https://*', resourceType: 'Image', requestStage: 'Request' }", "{ urlPattern: '*', requestStage: 'Request' }", true],
   [P, "{ urlPattern: 'https://*', resourceType: 'Image', requestStage: 'Request' }];", "{ urlPattern: 'https://*', requestStage: 'Request' }];", true],
@@ -33,12 +36,20 @@ const casos = [
   [P, "const p = await np(...a); await cubrirPagina(p); return p;", "const p = await np(...a); cubrirPagina(p).catch(() => {}); return p;", true],
   [P, "  ctx.on('page', (p) => { cubrirPagina(p).catch(() => {}); }); // las que se abren solas (window.open, target=_blank)\n", "", true],
   [P, "  for (const p of ctx.pages()) await cubrirPagina(p); // la primera página de launchPersistentContext\n", "", true],
-  [P, "    P.launch = async function (...a) { return cubrirNavegador(await launch.apply(this, a), this.name()); };\n", "", true],
-  [P, "    P.launchPersistentContext = async function (...a) { return cubrir(await persistente.apply(this, a), this.name()); };\n", "", true],
-  [P, "  b.newContext = async (...a) => cubrir(await nc(...a), motor);\n", "", true],
-  // WebKit (otro motor): la ruta de antes.
-  [P, "if (route.request().resourceType() === 'image') return route.fulfill(", "if (route.request().resourceType() === 'image') return route.abort(); if (0) return route.fulfill(", true],
-  [P, "  return route.fallback();\n", "  return route.continue();\n", true],
+  [P, "    P.launch = async function (...a) { if (this.name() !== 'chromium') a = [await conProxy(a[0]), ...a.slice(1)]; return cubrirNavegador(await launch.apply(this, a), this.name()); };\n", "", true],
+  [P, "    P.launchPersistentContext = async function (...a) { if (this.name() !== 'chromium') a = [a[0], conCertificado(await conProxy(a[1])), ...a.slice(2)]; return cubrir(await persistente.apply(this, a), this.name()); };\n", "", true],
+  [P, "  b.newContext = async (...a) => cubrir(await nc(...(motor === 'chromium' ? a : [conCertificado(a[0]), ...a.slice(1)])), motor);\n", "", true],
+  // WebKit: el navegador sin el proxy de la precarga; lo local por el proxy (sin bypass); el contexto sin aceptar su certificado.
+  [P, "if (this.name() !== 'chromium') a = [await conProxy(a[0]), ...a.slice(1)]; ", "", true],
+  [P, "bypass: [LOCALES, o.proxy?.bypass]", "bypass: [o.proxy?.bypass]", true],
+  [P, "({ ...(o ?? {}), ignoreHTTPSErrors: true })", "({ ...(o ?? {}) })", true],
+  // El proxy: la imagen de afuera no se contesta (sigue a la red), o solo la que trae un Accept de imagen; lo local se contesta con la foto; lo que no
+  // es imagen no llega a su destino (ni al proxy de la prueba); lo de TLS no se abre.
+  [P, "  if (esImagen(req)) { res.writeHead(200,", "  if (false && esImagen(req)) { res.writeHead(200,", true],
+  [P, "req.headers['sec-fetch-dest'] === 'image' || (req.headers.accept", "(req.headers.accept", true],
+  [P, "  if (!EXTERNA.test(url)) { res.writeHead(502); return res.end(); }", "", true],
+  [P, "  if (!arriba) return mandar({});\n", "  return mandar({});\n", true],
+  [P, "    dentro.emit('connection', t);\n", "    sock.destroy();\n", true],
   [P, "{\n  const orig = Module._load;", "if (process.env.PRUEBAS_FOTOS_DE_INTERNET !== '1') {\n  const orig = Module._load;", false],
   // correr.mjs: sin la precarga en el carril de punta a punta; DESPUÉS de la del dispositivo; también al carril al revés (rompe la huella del árbol).
   [C, ' : t.carril === "e2e" ? { ...ENV, NODE_OPTIONS: `${SIN_INTERNET} ${ENV.NODE_OPTIONS ?? ""}`.trim() } : ENV);', ' : ENV);', false],
@@ -48,6 +59,9 @@ const casos = [
   // fotosfuera9t deja de medir la caché del navegador (lo que cazó la ruta de la primera versión) o deja de comprobar que la medida sirve.
   [T, '    ok(con.every((f) => f.cache === 0), ', '    ok(true || con.every((f) => f.cache === 0), ', false],
   [T, '    ok(sin.cache === 0, ', '    ok(true || sin.cache === 0, ', false],
+  // … o mide con algo que en WebKit no distingue (los bytes de transferSize), o no cuenta lo que le llega al medidor.
+  [T, '    const cache = cargas === 2 ? veces - 1 : -1;', '    const cache = 0;', false],
+  [T, "  if (q.url === '/m.js') { veces++; ", "  if (q.url === '/m.js') { ", false],
   [A, '   "fotosfuera9t",\n', '', false],
 ];
 
@@ -68,8 +82,8 @@ class Ctx {
   abrir() { const p = new Page(this); this.paginas.push(p); for (const f of this.h.page ?? []) f(p); return p; }
   async newPage() { await espera(); return this.abrir(); }
 }
-class Br { constructor(m) { this.m = m; } async newContext() { return new Ctx(this.m, false); } }
-class BT { constructor(m) { this.m = m; } name() { return this.m; } async launch() { return new Br(this.m); } async launchPersistentContext() { return new Ctx(this.m, true); } }
+class Br { constructor(m, o) { this.m = m; this.opciones = o; } async newContext(o) { const c = new Ctx(this.m, false); c.opciones = o; return c; } }
+class BT { constructor(m) { this.m = m; } name() { return this.m; } async launch(o) { return new Br(this.m, o); } async launchPersistentContext(d, o) { const c = new Ctx(this.m, true); c.opciones = o; return c; } }
 const pw = { chromium: new BT('chromium'), webkit: new BT('webkit') };
 const base = Module._load;
 Module._load = function (req, ...r) { return req === 'playwright' ? pw : base.call(this, req, ...r); };
@@ -107,20 +121,49 @@ require(process.argv[1]);
     }
     if (pg.envios.filter(([m]) => m !== 'Fetch.enable').length !== AFUERA.length + LOCAL.length) f.push('no contestó todas las imágenes paradas');
   }
-  // WebKit (sin ese protocolo): la ruta de antes, para lo de afuera; contesta la imagen y deja seguir lo demás.
-  const wc = await (await webkit.launch()).newContext();
-  const re = wc.rutas[0]?.[0];
-  if (wc.rutas.length !== 1 || !(re instanceof RegExp)) f.push('WebKit sin la ruta de EXTERNA: ' + wc.rutas.length);
-  else {
-    for (const u of AFUERA) if (!re.test(u)) f.push('WebKit: la ruta no cubre ' + u);
-    for (const u of LOCAL) if (re.test(u)) f.push('WebKit: la ruta cubre lo local ' + u);
-    const hecho = [];
-    const ruta = (tipo) => ({ request: () => ({ resourceType: () => tipo }), fulfill: async (o) => hecho.push(['fulfill', o]), fallback: async () => hecho.push(['fallback']), continue: async () => hecho.push(['continue']), abort: async () => hecho.push(['abort']) });
-    await wc.rutas[0][1](ruta('image')); await wc.rutas[0][1](ruta('script'));
-    const [a, z] = hecho;
-    if (!a || a[0] !== 'fulfill' || a[1].status !== 200 || !/^image\\//.test(a[1].contentType) || !(a[1].body?.length > 60)) f.push('WebKit: la imagen de afuera no se contesta con la foto propia: ' + JSON.stringify(a?.[0]));
-    if (!z || z[0] !== 'fallback') f.push('WebKit: lo que no es imagen no sigue con fallback: ' + JSON.stringify(z?.[0]));
+  // WebKit: ninguna ruta; el navegador sale por el proxy de la precarga (con el proxy de la prueba arriba) y lo local va directo; el contexto acepta
+  // su certificado. Lo de verdad: peticiones reales a ese proxy, como las haría el navegador.
+  const http = require('http'), tls = require('tls');
+  const llegaron = [];
+  const arriba = http.createServer((q, s) => { llegaron.push(q.url); s.writeHead(200, { 'content-type': 'text/plain' }); s.end('arriba'); });
+  await new Promise((r) => arriba.listen(0, '127.0.0.1', r));
+  const wb = await webkit.launch({ proxy: { server: 'http://127.0.0.1:' + arriba.address().port } });
+  const wc = await wb.newContext({ viewport: { width: 390, height: 844 } });
+  if (wc.rutas.length) f.push('WebKit con ruta de Playwright (para toda petición y apaga la caché): ' + wc.rutas.length);
+  if (!wc.opciones || wc.opciones.ignoreHTTPSErrors !== true || !wc.opciones.viewport) f.push('WebKit: el contexto no acepta el certificado del proxy (o pierde sus opciones): ' + JSON.stringify(wc.opciones));
+  const px = wb.opciones && wb.opciones.proxy, pb = String((px && px.bypass) || '').split(',');
+  const puerto = px && /^http:[/][/]127[.]0[.]0[.]1:[0-9]+$/.test(px.server) ? Number(px.server.split(':').pop()) : 0;
+  if (!puerto || puerto === arriba.address().port) f.push('WebKit: el navegador no sale por el proxy de la precarga: ' + JSON.stringify(px));
+  for (const h of ['localhost', '127.0.0.1', '[::1]']) if (!pb.includes(h)) f.push('WebKit: lo local pasa por el proxy (falta ' + h + ' en bypass): ' + JSON.stringify(px));
+  const pc2 = await webkit.launchPersistentContext('/tmp/x', {});
+  if (pc2.rutas.length || !pc2.opciones || !pc2.opciones.proxy || pc2.opciones.ignoreHTTPSErrors !== true) f.push('WebKit: launchPersistentContext sin el proxy o sin aceptar su certificado: ' + JSON.stringify(pc2.opciones));
+  if (puerto) {
+    const leer = (x) => new Promise((ok) => { const b = []; x.on('data', (d) => b.push(d)); x.on('end', () => ok({ estado: x.statusCode, tipo: x.headers['content-type'] || '', n: Buffer.concat(b).length, txt: Buffer.concat(b).toString('latin1').slice(0, 20) })); });
+    const plano = (url, headers) => new Promise((ok) => { const q = http.request({ host: '127.0.0.1', port: puerto, path: url, headers }, (x) => leer(x).then(ok)); q.on('error', (e) => ok({ estado: 0, error: e.message })); q.setTimeout(5000, () => { q.destroy(); ok({ estado: 0, error: 'sin respuesta' }); }); q.end(); });
+    const seguro = (host, ruta, headers) => new Promise((ok) => {
+      const fin = (r) => ok(r);
+      const c = http.request({ host: '127.0.0.1', port: puerto, method: 'CONNECT', path: host + ':443' });
+      c.on('connect', (r, sock) => {
+        const t = tls.connect({ socket: sock, servername: host, rejectUnauthorized: false }, () => {
+          const q = http.request({ createConnection: () => t, host, path: ruta, headers: { host, ...headers } }, (x) => leer(x).then(fin));
+          q.on('error', (e) => fin({ estado: 0, error: e.message })); q.end();
+        });
+        t.on('error', (e) => fin({ estado: 0, error: e.message }));
+      });
+      c.on('error', (e) => fin({ estado: 0, error: e.message }));
+      c.setTimeout(5000, () => { c.destroy(); fin({ estado: 0, error: 'sin respuesta' }); });
+      c.end();
+    });
+    const foto = (r) => r.estado === 200 && r.tipo.startsWith('image/') && r.n > 80;
+    const IMG = { accept: 'image/webp,image/*;q=0.8,*/*;q=0.5', 'sec-fetch-dest': 'image' };
+    let r = await plano('http://otra.example.com/x.png', IMG); if (!foto(r)) f.push('WebKit: la imagen de afuera (http) no se contesta con la foto: ' + JSON.stringify(r));
+    r = await plano('http://otra.example.com/y.png', { accept: '*/*', 'sec-fetch-dest': 'image' }); if (!foto(r)) f.push('WebKit: la imagen de afuera sin Accept de imagen (Sec-Fetch-Dest) no se contesta con la foto: ' + JSON.stringify(r));
+    r = await seguro('images.pexels.com', '/photos/1/a.jpeg', IMG); if (!foto(r)) f.push('WebKit: la imagen de afuera por TLS (las de la semilla) no se contesta con la foto: ' + JSON.stringify(r));
+    r = await plano('http://otra.example.com/pagina', { accept: 'text/html', 'sec-fetch-dest': 'document' });
+    if (r.estado !== 200 || r.txt !== 'arriba' || !llegaron.includes('http://otra.example.com/pagina')) f.push('WebKit: lo que no es imagen no sigue a su destino (aquí, el proxy de la prueba): ' + JSON.stringify(r));
+    for (const u of ['http://localhost/a.png', 'http://127.0.0.1/medios/b.webp', 'http://[::1]/c']) { r = await plano(u, IMG); if (r.estado !== 502) f.push('WebKit: el proxy contesta lo local (tiene que ir directo): ' + u + ' → ' + JSON.stringify(r)); }
   }
+  arriba.close();
   console.log(JSON.stringify(f));
 })().catch((e) => { console.log(JSON.stringify(['el proceso cayó: ' + String(e.message).slice(0, 200)])); });`;
 const verdad = () => {
@@ -138,7 +181,7 @@ const correr = () => {
 // Sin defecto: el guardián en verde y lo de verdad en verde (si no, «cae con el defecto» no diría nada).
 {
   total++; const r = correr(); if (!r[0] && !r[1]) { bien++; console.log('  ✓ sin defecto, el guardián en verde'); } else console.log(`  ✗ sin defecto, el guardián falla: ${r[1]}`);
-  if (!soloTextos) { total++; const f = verdad(); if (!f.length) { bien++; console.log('  ✓ de verdad, sin defecto: en Chromium cada página para solo imágenes antes de usarla y sin ruta, la de afuera con la foto y la local sigue; en WebKit la ruta'); } else console.log(`  ✗ de verdad, sin defecto, falla: ${f.join('; ').slice(0, 300)}`); }
+  if (!soloTextos) { total++; const f = verdad(); if (!f.length) { bien++; console.log('  ✓ de verdad, sin defecto: en Chromium cada página para solo imágenes antes de usarla y sin ruta, la de afuera con la foto y la local sigue; en WebKit sin ruta, el proxy de la precarga con lo local directo'); } else console.log(`  ✗ de verdad, sin defecto, falla: ${f.join('; ').slice(0, 300)}`); }
 }
 for (const [f, a, b, conVerdad] of casos) {
   const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8');

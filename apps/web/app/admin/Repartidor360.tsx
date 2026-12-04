@@ -6,7 +6,8 @@ import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } fro
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { Rep360 } from "@/lib/repartidor-admin";
-import { dlvAbrir, dlvLevantar, dlvResolver, dlvSancionar } from "./acciones-repartidores";
+import type { Movimiento, Saldo } from "@/lib/repartidor-dinero";
+import { dlvAbrir, dlvLevantar, dlvPausarPagos, dlvResolver, dlvSancionar } from "./acciones-repartidores";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
 import { KIND_INC, cuandoDlv as cuandoEs } from "./Repartidores";
@@ -22,7 +23,7 @@ const EST = (E2: EF): Record<string, string> => ({ Entregado: E2("ENTREGADO", "D
 const money = (c: number) => `$${(c / 100).toFixed(2)}`;
 const tel = (p: string) => p.replace(/^\+1(\d{3})(\d{3})(\d{4})$/, "($1) $2-$3");
 
-export function Repartidor360({ r, puede }: { r: Rep360; puede: { editar: boolean; sancionar: boolean; banear: boolean; usuarios: boolean } }) {
+export function Repartidor360({ r, saldo = null, libro = [], puede }: { r: Rep360; saldo?: Saldo | null; libro?: Movimiento[]; puede: { editar: boolean; sancionar: boolean; banear: boolean; usuarios: boolean; pausar?: boolean } }) {
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x", veh = VEH(E2), sk = SK(E2), pr = PR(E2), est = EST(E2);
   const cuandoDlv = (iso: string) => cuandoEs(iso, en);
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
@@ -62,6 +63,21 @@ export function Repartidor360({ r, puede }: { r: Rep360; puede: { editar: boolea
     ...(puede.usuarios ? [{ l: E2("Ver su cuenta", "See their account"), v: "secondary", icon: "users", onClick: () => router.push(`/admin/usuarios/${r.id}`) }] : []),
   ];
   if (acts.length) B.push({ type: "acts", items: acts });
+  // 9w-9 · Dinero: saldo, disponible, retenido, cuenta de pagos y el libro. Pausar o reanudar pagos pide el motivo (queda en la auditoría).
+  if (saldo) {
+    const pausada = !!saldo.cuenta?.pausada;
+    B.push({ type: "kpis", cols: desk ? "repeat(4,minmax(0,1fr))" : "repeat(2,minmax(0,1fr))", items: [
+      { k: E2("SALDO", "BALANCE"), v: money(saldo.saldo), bg: "var(--tl-ink)", fg: "var(--tl-white)" }, { k: E2("DISPONIBLE", "AVAILABLE"), v: money(saldo.disponible) },
+      { k: E2("RETENIDO", "HELD"), v: money(saldo.retenido) }, { k: E2("PAGOS", "PAYOUTS"), v: !saldo.cuenta ? E2("SIN CUENTA", "NO ACCOUNT") : pausada ? E2("PAUSADOS", "PAUSED") : saldo.cuenta.pagos ? E2("ACTIVOS", "ACTIVE") : E2("PENDIENTE", "PENDING") },
+    ] });
+    if (puede.pausar && saldo.cuenta) B.push({ type: "acts", items: [{ l: pausada ? E2("Reanudar pagos", "Resume payouts") : E2("Pausar pagos", "Pause payouts"), v: pausada ? "secondary" : "danger", icon: "lock",
+      onClick: () => setConf({ titulo: pausada ? E2("Reanudar los pagos", "Resume payouts") : E2("Pausar los pagos", "Pause payouts"), cta: pausada ? E2("Reanudar", "Resume") : E2("Pausar", "Pause"), peligro: !pausada,
+        sub: E2("El motivo queda en la auditoría. Mientras estén pausados no sale ningún pago a su banco; su saldo no cambia.", "The reason stays in the audit log. While paused no payout goes to their bank; their balance does not change."),
+        plantillas: [E2("Revisión de la cuenta", "Account review"), E2("Datos bancarios por confirmar", "Bank details to confirm")], nota: "persona", hacer: (m) => dlvPausarPagos(r.id, !pausada, m) }) }] });
+    B.push({ type: "rows", k: E2("LIBRO · ÚLTIMOS MOVIMIENTOS", "LEDGER · LATEST ENTRIES"), cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: libro.length ? libro.map((m): Fila => ({ key: m.id, icon: "dollar", t: `${m.monto < 0 ? "-" : ""}${money(Math.abs(m.monto))} · ${m.clase}`,
+      s: [cuandoDlv(m.at), m.nota].filter(Boolean).join(" · "), tag: m.monto < 0 ? E2("SALIDA", "OUT") : E2("ENTRADA", "IN"), tone: m.monto < 0 ? "neutral" : "signal", chev: false }))
+      : [{ icon: "check", t: E2("Sin movimientos todavía", "No entries yet"), chev: false, compact: true }] });
+  }
   B.push({ type: "rows", k: E2("EQUIPOS", "TEAMS"), cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: r.equipos.map((e): Fila => ({ key: e.id, icon: "store", t: e.negocio ?? E2("To’Latino · independiente", "To’Latino · independent"),
     s: [e.vehiculo ? veh[e.vehiculo] ?? e.vehiculo : null, e.desde ? E2(`desde ${e.desde}`, `since ${e.desde}`) : null, e.estado === "removed" ? E2(`salió${e.motivo ? `: ${e.motivo}` : ""}`, `left${e.motivo ? `: ${e.motivo}` : ""}`) : null].filter(Boolean).join(" · "),
     tag: e.estado === "removed" ? E2("FUERA", "REMOVED") : e.enLinea ? E2("EN LÍNEA", "ONLINE") : null, tone: e.estado === "removed" ? "neutral" : "signal", chev: !!e.negocioId, onClick: e.negocioId ? () => router.push(`/admin/negocios/${e.negocioId}`) : undefined })) });

@@ -35,6 +35,8 @@ export const TIPOS = {
   telnyx_api_key: { es: "Telnyx · llave de la API", en: "Telnyx · API key", ext: [], forma: "texto" },
   telnyx_public_key: { es: "Telnyx · llave pública de los avisos", en: "Telnyx · webhook public key", ext: [], forma: "texto" },
   telnyx_from: { es: "Telnyx · número que manda los SMS", en: "Telnyx · sending number", ext: [], forma: "texto" },
+  // 9w-6 · La configuración propia de la voz (la llamada con número oculto): el ID de la aplicación de Call Control. Sin ella la voz queda apagada.
+  telnyx_voz_app: { es: "Telnyx · aplicación de llamadas (Call Control)", en: "Telnyx · call application (Call Control)", ext: [], forma: "texto" },
   whatsapp_app_secret: { es: "WhatsApp · secreto de la app", en: "WhatsApp · app secret", ext: [], forma: "texto" },
   whatsapp_verify_token: { es: "WhatsApp · palabra de verificación de los avisos", en: "WhatsApp · webhook verify token", ext: [], forma: "texto" },
   whatsapp_token: { es: "WhatsApp · token permanente", en: "WhatsApp · permanent token", ext: [], forma: "texto" },
@@ -60,6 +62,7 @@ export const PROVEEDORES = {
   telnyx_api_key: { prov: "telnyx" },
   telnyx_public_key: { prov: "telnyx" },
   telnyx_from: { prov: "telnyx" },
+  telnyx_voz_app: { prov: "telnyx" },
   whatsapp_app_secret: { prov: "whatsapp" },
   whatsapp_verify_token: { prov: "whatsapp" },
   whatsapp_token: { prov: "whatsapp" },
@@ -103,6 +106,7 @@ export function revisarTexto(tipo: TipoProveedor, crudo: string, entorno: string
       break;
     }
     case "telnyx_from": if (!/^\+1\d{10}$/.test(v)) e = mal("El número va con +1 y sus 10 dígitos (por ejemplo +15705550100).", "The number goes with +1 and its 10 digits (for example +15705550100)."); break;
+    case "telnyx_voz_app": if (!/^\d{6,30}$/.test(v)) e = mal("El ID de la aplicación de Call Control son solo números (en Telnyx › Voice › Programmable Voice).", "The Call Control application ID is only numbers (in Telnyx › Voice › Programmable Voice)."); break;
     case "whatsapp_app_secret": if (!/^[a-f0-9]{32,64}$/i.test(v)) e = mal("No es el secreto de la app de Meta (32 letras y números, en la configuración básica de la app).", "It is not the Meta app secret (32 letters and numbers, in the app's basic settings)."); break;
     case "whatsapp_verify_token": if (!/^[A-Za-z0-9._~-]{16,128}$/.test(v)) e = mal("La palabra de verificación lleva de 16 a 128 letras, números, punto, guion o guion bajo.", "The verify token takes 16 to 128 letters, numbers, dot, dash or underscore."); break;
     case "whatsapp_token": if (!/^EA[A-Za-z0-9]{40,1000}$/.test(v)) e = mal("No es un token de Meta (empieza con EA).", "It is not a Meta token (it starts with EA)."); break;

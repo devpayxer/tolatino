@@ -118,7 +118,7 @@ const cerradaSola = (kind, sujeto) => n1(`select count(*)::int as n from money_a
 // Por acción, objeto y su tipo (los ids de tablas distintas se repiten).
 const auditadas = (accion, id, tipo) => n1(`select count(*)::int as n from audit_entries where action = $1 and target_id = $2 and target_kind = $3`, [accion, String(id), tipo]);
 const intenciones = (kind, ref) => db.query(`select id::text, status as st, idem_key as k, sent_at is not null as mandada, gateway_ref as gref, stripe_pi as pi, last_error as err, hold_pi as hold
-                                              from offsession_charges where kind = $1 and ref_id = $2 order by id`, [kind, String(ref)]).then((r) => r.rows);
+                                              from offsession_charges where kind = $1 and ref_id = $2 order by offsession_charges.id`, [kind, String(ref)]).then((r) => r.rows);
 const avisosDe = (tpl, a) => avisados.filter((x) => x[2] === tpl && x[1] === a).length;
 // Teléfonos de prueba: SIEMPRE +1570555xxxx, al azar, que no existan en la base ni sean de los que otra prueba o la semilla usa por su número.
 async function tel() {
@@ -316,7 +316,7 @@ async function planSinRespuesta(X, paso, min = 25 * 60) {
   console.log('3 · Pro: «se mandó» antes de la llamada y la consulta');
   const pmDe = async (u, b) => { const pm = `pm_fake_${RUN}_${b}`; await db.query(`insert into payment_methods (user_id, stripe_pm_id, brand, last4, exp) values ($1, $2, 'visa', '4242', '12/30')`, [u, pm]); return pm; };
   const proSub = (b) => q1(`select status, failed_attempts::int as n, to_char(current_period_end at time zone 'UTC', 'YYYY-MM-DD') as fin from subscriptions where business_id = $1`, [b]);
-  const cobrosPro = (b) => db.query(`select id::text, status, idem_key as k, sent_at is not null as mandada, gateway_ref as gref, stripe_pi as pi, last_error as err from subscription_charges where business_id = $1 order by id`, [b]).then((r) => r.rows);
+  const cobrosPro = (b) => db.query(`select id::text, status, idem_key as k, sent_at is not null as mandada, gateway_ref as gref, stripe_pi as pi, last_error as err from subscription_charges where business_id = $1 order by subscription_charges.id`, [b]).then((r) => r.rows);
   const nEv = (b, kind) => n1(`select count(*)::int as n from subscription_events where business_id = $1 and kind = $2`, [b, kind]);
   async function proSinRespuesta(paso) {
     const b = (await datos('NEG-FOOD')).b, pm = await pmDe(X.u, b);

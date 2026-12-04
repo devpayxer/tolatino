@@ -170,9 +170,9 @@ const H = 3600_000;
     console.log('2 · Cada archivo por sus filas (por tandas contra índices), con su cursor, su margen y su aviso');
     let ultimaPasada = null;
     const pasada = async () => {
-      if (!ultimaPasada) console.log('  ! la vuelta no devolvió su pasada; las pasadas que hay: ' + JSON.stringify((await q(`select id::text, started_at, finished_at, now() as ahora from media_orphan_passes order by id desc limit 5`)).rows));
+      if (!ultimaPasada) console.log('  ! la vuelta no devolvió su pasada; las pasadas que hay: ' + JSON.stringify((await q(`select id::text, started_at, finished_at, now() as ahora from media_orphan_passes order by media_orphan_passes.id desc limit 5`)).rows));
       return q1(`select id::text, prefix, after_key, finished_at is not null as fin, seen_n, live_n, recent_n, pending_n, removed_n, unexplained_n, failed_n, alert_at is not null as avisada, alert_n, run_seen_n
-                   from media_orphan_passes where ($1::bigint is null or id = $1::bigint) order by id desc limit 1`, [ultimaPasada]);
+                   from media_orphan_passes where ($1::bigint is null or id = $1::bigint) order by media_orphan_passes.id desc limit 1`, [ultimaPasada]);
     };
     const anot = async (k) => q1(`select state, reason, last_error, removed_at is not null as fuera, first_pass_id::text as p1, last_pass_id::text as p2 from media_orphans where key = $1`, [k]);
     // Cada vuelta; la que encuentra el archivo que el almacén no deja sacar sale con error (después de guardar su cursor): se anota y se sigue.
@@ -279,7 +279,7 @@ const H = 3600_000;
     // minuto. Esa vuelta no recorre nada (y Salud dice cuándo empieza la siguiente).
     const espera = await vuelta({ ahora: T0, tope: 1000, margenMin: 60 });
     const S2 = await AH.huerfanasAdmin();
-    ok(espera && espera.pasada === null && espera.vistos === 0 && (await q1(`select id::text from media_orphan_passes order by id desc limit 1`)).id === p1.id && !!S2.proxima && new Date(S2.proxima).getTime() > Date.now(),
+    ok(espera && espera.pasada === null && espera.vistos === 0 && (await q1(`select id::text from media_orphan_passes order by media_orphan_passes.id desc limit 1`)).id === p1.id && !!S2.proxima && new Date(S2.proxima).getTime() > Date.now(),
       `la pasada siguiente no empieza antes de una hora: esa vuelta no recorre nada y Sistema › Salud dice cuándo empieza (${S2.proxima})`);
     await q(`update media_orphan_passes set started_at = started_at - interval '2 hours' where id = $1`, [p1.id]);
 

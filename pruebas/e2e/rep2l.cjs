@@ -43,9 +43,11 @@ const restaurar = () => { try { sql(`update delivery_settings set delivery=false
   await j.goto(B + '/repartidor'); await j.getByText(/CÓDIGO DEL NEGOCIO/).first().waitFor();
   await j.screenshot({ path: OUT + 'r2-onb-m.png', fullPage: true });
   await j.locator('input').first().fill(codigo.toLowerCase()); await clic(j.getByText('Moto', { exact: true })); await clic(j.getByText('Entrar al equipo', { exact: true }));
-  await j.getByText(/Estás fuera de línea/).first().waitFor();
+  // 9w-7 · La app nueva: «Desconectado» con «Recibir pedidos de» (su negocio, prendido de fábrica) y «Conectarme» (antes, un interruptor «En línea»).
+  await j.getByText('Desconectado', { exact: true }).first().waitFor();
   ok(sql(`select status || '|' || vehicle || '|' || (invite_code is null) from delivery_drivers where phone = '+1${JUAN_TEL}' and status <> 'removed'`) === 'active|moto|true', 'Juan entra al equipo (moto); el código ya no sirve');
-  await clic(j.getByRole('switch').first()); await j.getByText(/Estás en línea/).first().waitFor(); ok(sql(`select online from delivery_drivers where phone = '+1${JUAN_TEL}' and status <> 'removed'`) === 't', 'en línea');
+  ok(sql(`select online::text || '|' || receiving::text from delivery_drivers where phone = '+1${JUAN_TEL}' and status <> 'removed'`) === 'false|true' && /RECIBIR PEDIDOS DE · 1\/1/.test(await j.locator('body').innerText()) && !!(await vis(j.getByText('Sabor Dominicano', { exact: true }))), 'desconectado, recibiendo pedidos de Sabor Dominicano (1/1)');
+  await clic(j.getByRole('button', { name: 'Conectarme', exact: true })); await j.getByText('Buscando pedidos', { exact: true }).first().waitFor(); ok(sql(`select online from delivery_drivers where phone = '+1${JUAN_TEL}' and status <> 'removed'`) === 't', 'en línea («Conectarme» → «Buscando pedidos»)');
   await j.screenshot({ path: OUT + 'r3-inicio-m.png', fullPage: true });
   // 4 · Marisol pide a domicilio, efectivo al recibir
   const m = await (await b.newContext({ ...devices['iPhone 13'] })).newPage(); watch(m, 'cliente'); globalThis.__p.push(m);

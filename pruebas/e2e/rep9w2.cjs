@@ -118,7 +118,7 @@ const usd = (c) => `$${(Number(c) / 100).toFixed(2)}`;
     const saldosLunes = (await v1(`select coalesce(sum(driver_saldo(u)), 0)::int as s from unnest($1::uuid[]) u`, [D])).s;
     ok(saldosLunes === 0, `después del lunes, ningún saldo queda (${usd(saldosLunes)})`);
     // El banco devuelve uno; los demás llegan.
-    const pos = (await suelta(`select id::text, payout_id from driver_payouts where user_id = any($1::uuid[]) and status = 'in_transit' order by id`, [D])).rows;
+    const pos = (await suelta(`select id::text, payout_id from driver_payouts where user_id = any($1::uuid[]) and status = 'in_transit' order by driver_payouts.id`, [D])).rows;
     const cae = pos[pos.length - 1];
     const quien = (await v1(`select user_id::text as u, amount_cents as m, fee_cents as f from driver_payouts where id = $1`, [cae.id]));
     ok(await RD.simResultadoPago(cae.payout_id, 'failed'), 'el banco devuelve un payout (webhook payout.failed por el mismo camino)');

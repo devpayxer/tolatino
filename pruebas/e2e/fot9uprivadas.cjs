@@ -126,7 +126,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     await c.query(`update media set purged_at = now(), status = 'removed' where id = $1::uuid`, [A]);
     ok(await por(subio) === 'no' && await por(dueno) === 'no', 'una foto purgada → nadie');
     // La solicitud: cada negocio al que se mandó, y quien la pidió.
-    const s = await q1(`select id::text, user_id::text as u from service_requests where user_id <> $1::uuid order by id limit 1`, [ajeno]);
+    const s = await q1(`select id::text, user_id::text as u from service_requests where user_id <> $1::uuid order by service_requests.id limit 1`, [ajeno]);
     if (s) {
       await c.query(`insert into request_targets (request_id, business_id) values ($1::bigint, $2) on conflict do nothing`, [s.id, op.negocio]);
       const S = await foto({ kind: 'request', owner: s.id, subio: s.u });
@@ -170,7 +170,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
 
     // ── 3. barrerPrivadas: una foto de antes bajo n/ ──
     const jpg = await sharp({ create: { width: 800, height: 600, channels: 3, background: { r: 120, g: 90, b: 60 } } }).jpeg().toBuffer();
-    const s2 = await q1(`select id::text, user_id::text as u from service_requests order by id limit 1`);
+    const s2 = await q1(`select id::text, user_id::text as u from service_requests order by service_requests.id limit 1`);
     const VIEJA = randomUUID();
     await foto({ id: VIEJA, kind: 'request', owner: s2.id, subio: s2.u, url: urlDe(VIEJA), privada: false, sinC2: true, at: '2000-01-01' });
     await c.query(`update media set w = 800 where id = $1::uuid`, [VIEJA]);

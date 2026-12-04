@@ -19,8 +19,8 @@ const enReparto = [
 ];
 // Defectos en el corredor y en la biblioteca (texto).
 const casos = [
-  ['pruebas/correr.mjs', '  if (!flag("--barajar") && carril === "e2e" && RP.esEntera(RAIZ, nombres)) {', '  if (false) {', 'de la punta a punta no corre la parte 1 de pruebas/reparto.json'],
-  ['pruebas/correr.mjs', '  if (!flag("--barajar") && carril === "e2e" && RP.esEntera(RAIZ, nombres)) {', '  if (carril === "e2e" && RP.esEntera(RAIZ, nombres)) {', '--barajar no puede usar la asignación'],
+  ['pruebas/correr.mjs', '  if (!flag("--barajar") && carril === "e2e" && RP.esEntera(RAIZ, nombres) && RP.leer(RAIZ)?.partes?.length === n) {', '  if (false) {', 'de la punta a punta no corre la parte 1 de pruebas/reparto.json'],
+  ['pruebas/correr.mjs', '  if (!flag("--barajar") && carril === "e2e" && RP.esEntera(RAIZ, nombres) && RP.leer(RAIZ)?.partes?.length === n) {', '  if (carril === "e2e" && RP.esEntera(RAIZ, nombres)) {', '--barajar no puede usar la asignación'],
   // 24 nov · Una dirigida: por posición, barajada por tiempo, la biblioteca por posición, sin los requiere o sin su orden.
   ['pruebas/correr.mjs', '  else if (!flag("--barajar") && carril === "e2e") { parte = RP.parteSubconjunto(', '  else if (false) { parte = RP.parteSubconjunto(', 'una dirigida (una selección que no es la punta a punta entera) no va por tiempo'],
   ['pruebas/correr.mjs', '  else if (!flag("--barajar") && carril === "e2e") { parte = RP.parteSubconjunto(', '  else if (carril === "e2e") { parte = RP.parteSubconjunto(', 'una dirigida barajada no puede ir por tiempo'],

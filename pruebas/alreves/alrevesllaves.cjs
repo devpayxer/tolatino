@@ -10,6 +10,7 @@ const LP = 'apps/web/lib/llaves-proveedores.ts', LV = 'apps/web/lib/tiendas/llav
   UIF = 'apps/web/app/admin/IntegracionesProveedores.tsx', PG = 'apps/web/app/admin/sistema/integraciones/page.tsx', BQ = 'packages/ui/src/panel/Bloques.tsx',
   SV = 'pruebas/servir/servir.sh', PU = 'pruebas/lib/puertos.cjs', SIM = 'scripts/proveedores-sim/sim.cjs', E2E = 'pruebas/e2e/prov9v.cjs',
   INS = 'apps/web/instrumentation.ts', OP = 'apps/web/lib/origen-pruebas.ts', MIG = 'packages/db/migrations/0213_llavero_proveedores.sql', SJ = 'infra/comun/secretos.json', PQ = 'apps/web/lib/tiendas/paquete.ts';
+const CHK = require('../lib/ultima-fn.cjs').archivoUltimaRestriccion('store_secrets_kind_check');
 // [guardián, archivo, [[buscar, poner], …]]
 const casos = [
   // llaveProveedorUnSoloLector: process.env a mano; el entorno ya no manda; la copia sin releer; el arranque no las carga; store_secrets sin aviso; el
@@ -42,7 +43,8 @@ const casos = [
   ['secretoConDueno', SJ, [[', "llavero": "telnyx_api_key" }', ' }']]],
   ['secretoConDueno', SJ, [['"WHATSAPP_WABA_ID": { "origen": "sellado", "maquina": "app", "recuperacion": false, "llavero": "whatsapp_waba_id" }', '"WHATSAPP_WABA_ID": { "origen": "config", "llavero": "whatsapp_waba_id" }']]],
   ['secretoConDueno', SJ, [['"llavero": "ses_secret_access_key"', '"llavero": "ses_secret_key"']]],
-  ['secretoConDueno', MIG, [["'correo_sns_tema', 'anthropic_api_key'));", "'correo_sns_tema'));"]]],
+  // 4 dic · El check de store_secrets se siembra en la migración que lo crea por ÚLTIMA vez (la 0273 lo rehízo y el de la 0213 ya no se cazaba).
+  ['secretoConDueno', CHK, [["'correo_sns_tema', 'anthropic_api_key'))", "'correo_sns_tema'))"]]],
   // proveedoresSimuladorAislado (la contraparte de «Probar»): servir.sh sin una de las tres direcciones; una dirección que ya no está «prohibida» en producción; un puerto que
   // falta en la tabla; el simulador que escucha en todas las interfaces, que lee el entorno o que anota el valor de la llave en vez de su huella; prov9v que ya no lo usa
   ['proveedoresSimuladorAislado', SV, [['TELNYX_API_BASE=http://127.0.0.1:$P_PROVTELNYX ', '']]],
@@ -91,6 +93,10 @@ const casos = [
   ['proveedoresSimuladorAislado', SIM, [[" && f.firmados === [...new Set(firmados)].sort().join(';')", '']]],
   ['proveedoresSimuladorAislado', SIM, [['else if (!k || !buenas.anthropic.has(huella(k))) { est = 401;', 'else if (!k) { est = 401;']]],
   ['proveedoresSimuladorAislado', SIM, [["u.pathname !== '/v1/models') { est = 404;", "!['/v1/models', '/v1/messages'].includes(u.pathname)) { est = 404;"]]],
+  // accionDeLlavePorFila (4 dic, CI 47420164396): la acción de una llave por su posición en la lista (nth/first/last) en vez de en su fila; la lista crece
+  ['accionDeLlavePorFila', E2E, [["await enFila(pa, 'Stripe · llave pública', 'Poner la llave').click();", "await pa.getByText('Poner la llave', { exact: true }).nth(4).click();"]]],
+  ['accionDeLlavePorFila', 'pruebas/e2e/app8a.cjs', [["await enFila(pa, APNS, 'Retirar').click();", "await pa.getByText('Retirar', { exact: true }).first().click();"]]],
+  ['accionDeLlavePorFila', E2E, [["await enFila(pa, 'Telnyx · llave de la API', 'Probar').click();", "await pa.getByText(\"Probar\").last().click();"]]],
 ];
 const crear = [
   // proveedoresSimuladorAislado: la app nombrando el simulador de las pruebas
@@ -116,7 +122,7 @@ const informe = (g, que, [falla, out]) => { total++; console.log(`  ${falla ? '�
 const ok = (x, m) => { total++; if (x) bien++; console.log(`  ${x ? '✓' : '✗'} ${m}`); };
 
 // Antes de inyectar: los tres guardianes pasan limpios (si no, «falla» no probaría nada).
-for (const g of ['llaveProveedorUnSoloLector', 'llaveProveedorSinFuga', 'secretoConDueno', 'proveedoresSimuladorAislado']) ok(!correr(g)[0], `${g} pasa limpio antes de inyectar`);
+for (const g of ['llaveProveedorUnSoloLector', 'llaveProveedorSinFuga', 'secretoConDueno', 'proveedoresSimuladorAislado', 'accionDeLlavePorFila']) ok(!correr(g)[0], `${g} pasa limpio antes de inyectar`);
 
 for (const [g, f, cambios] of casos) {
   const ruta = path.join(R, f);
@@ -128,6 +134,18 @@ for (const [g, f, cambios] of casos) {
   fs.writeFileSync(ruta, t);
   let r; try { r = correr(g); } finally { fs.writeFileSync(ruta, orig); }
   informe(g, f.split('/').pop(), r);
+}
+// Controles que NO deben caer: tocar por posición algo que no es la acción de una llave (la confirmación de «Retirar» ya abierta, una plantilla).
+const controles = [
+  ['accionDeLlavePorFila', E2E, [["await pa.getByText('Ya no se usa', { exact: true }).first().click();", "await pa.getByText('Ya no se usa', { exact: true }).nth(0).click();"]]],
+];
+for (const [g, f, cambios] of controles) {
+  const ruta = path.join(R, f), orig = fs.readFileSync(ruta, 'utf8');
+  if (cambios.some(([a]) => !orig.includes(a))) { ok(false, `control de ${g}: no encontré el texto a cambiar en ${f}`); continue; }
+  let t = orig; for (const [a, b] of cambios) t = t.replace(a, () => b);
+  fs.writeFileSync(ruta, t);
+  let r; try { r = correr(g); } finally { fs.writeFileSync(ruta, orig); }
+  ok(!r[0], `${g} control (${f.split('/').pop()}): no cae${r[1] ? ' · CAYÓ: ' + r[1].trim().slice(0, 150) : ''}`);
 }
 for (const [g, f, c, debe] of crear) {
   const ruta = path.join(R, f);

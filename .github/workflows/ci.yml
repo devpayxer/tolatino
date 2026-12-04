@@ -53,10 +53,10 @@ on:
         options: ["no", "si"]
         default: "no"
       partes:
-        description: "En cuántos trabajos paralelos se reparte cada carril largo de punta a punta (cada parte en su base nueva; cada prueba prepara sus datos; la punta a punta entera con 8, por la asignación de pruebas/reparto.json; una dirigida, por tiempo); «al revés» va siempre en 6"
+        description: "En cuántos trabajos paralelos se reparte cada carril largo de punta a punta (cada parte en su base nueva; cada prueba prepara sus datos; la punta a punta entera con 12, por la asignación de pruebas/reparto.json; una dirigida, por tiempo); «al revés» va siempre en 8"
         type: choice
-        options: ["1", "4", "8"]
-        default: "8"
+        options: ["1", "4", "8", "12"]
+        default: "12"
 
 permissions:
   contents: read
@@ -84,11 +84,24 @@ jobs:
       n: ${{ steps.calcular.outputs.n }}
       ancla: ${{ steps.calcular.outputs.ancla }}
       corrida: ${{ steps.calcular.outputs.corrida }}
+      reusa: ${{ steps.reuso.outputs.reusa }}
+      reusa_arbol: ${{ steps.reuso.outputs.arbol }}
     steps:
       - uses: actions/checkout@v4
       - id: calcular
         env: { EVENTO: "${{ github.event_name }}", ANTES: "${{ github.event.before }}", DESPUES: "${{ github.sha }}", REPO: "${{ github.repository }}", GH_TOKEN: "${{ github.token }}" }
         run: node scripts/ci/alcance.mjs || echo "alcance=todo" >> "$GITHUB_OUTPUT"
+      # 4 dic · Decisión BE · Un push a main cuyo ÁRBOL ya pasó entero (una corrida de ci.yml de este repo, a mano o de push, alcance=todo sin «solo»,
+      # en verde en su PRIMER intento, con todos sus carriles largos en verde y de hace menos de 24 h) no repite al revés, «todas las fases» ni los
+      # dispositivos: «reusa» lleva el número de esa corrida. Lo decide scripts/ci/reuso.mjs con la API (token de solo lectura) y git; cualquier duda o
+      # error = vacío = corrida entera; si el script cae, vacío. Programada, a mano y pull_request: nunca. Guardián reusoDeCorrida; al revés: alrevesReuso.
+      - id: reuso
+        env: { EVENTO: "${{ github.event_name }}", REF: "${{ github.ref }}", SHA: "${{ github.sha }}", REPO: "${{ github.repository }}", CORRIDA: "${{ github.run_id }}", ALCANCE: "${{ steps.calcular.outputs.alcance }}", GH_TOKEN: "${{ github.token }}" }
+        run: node scripts/ci/reuso.mjs || echo "reusa=" >> "$GITHUB_OUTPUT"
+      # El reuso va también en el NOMBRE de un paso (la API enseña los nombres de los pasos, no las salidas): reuso.mjs lo lee para no encadenar
+      # un reuso sobre otro, y subir.mjs --vigilar para decir de dónde salió el verde.
+      - name: "reuso: ${{ steps.reuso.outputs.reusa != '' && format('corrida {0} · árbol {1}', steps.reuso.outputs.reusa, steps.reuso.outputs.arbol) || 'no' }}"
+        run: echo "si esta corrida reusa los carriles largos de otra, va en el nombre de este paso"
       # 22 nov · La API no enseña las entradas de una corrida a mano: van en el NOMBRE de este paso, que sí enseña. La puerta de producción
       # (promover.sh → scripts/ci/corrida.mjs) exige «alcance=todo · solo=«» · aprobar=no · medir=no».
       # 22 nov · Revisión del CI (B2) · Una dirigida con una prueba que no existe se para AQUÍ, antes de que arranque ningún carril (un nombre
@@ -383,10 +396,16 @@ jobs:
   # (16–21 min). En 6 por tiempo (pruebas/reparto-alreves.json, la escribe scripts/ci/repartir.mjs --alreves desde los registros) cada parte suma
   # ~231 s: unos 8,5 min por trabajo (en 6 por posición la más larga tendría 417 s). Cada parte sigue con su pasada real al principio y al final y
   # su árbol idéntico (guardianes alrevesArbolIdentico y alrevesPasadaFinal).
+  # 4 dic · En 8 partes (antes 6), con GitHub Pro (tope ~24 medidos a la vez). Medido con pruebas/reparto-alreves.json (200 suites, 3052 s en serie,
+  # la más larga 259 s) y el mismo LPT: parte más larga en 6 = 509 s, en 8 = 382 s, en 10 = 306 s, en 12 = 259 s (el suelo es la suite más larga:
+  # 14 o 16 partes ya no bajan). Con ~270 s fijos por parte (3 min de preparación y las dos pasadas reales) el trabajo dura 779 s en 6, 652 s en 8
+  # (-127 s), 576 s en 10 (-76 s más) y 529 s en 12 (-47 s más): cada par de trabajos extra rinde menos. En un push coinciden 8 + 8 + 9 + 1 = 26 (con
+  # 6 eran 24, el tope medido); 8 es lo que baja el reloj sin pasar mucho del tope (10 serían 28 y 12, 30, con trabajos en cola). Guardianes
+  # dirigidaEnPartes y alrevesArbolIdentico fijan el 8. (4 dic, después: con «todas las fases» en 12 en un push coinciden 8 + 12 + 9 + 1 = 30.)
   alreves:
-    name: punta a punta · al revés · ${{ matrix.parte }}/6
+    name: punta a punta · al revés · ${{ matrix.parte }}/8
     needs: [cambios, web]
-    if: ${{ needs.cambios.outputs.alcance != 'documentos' && (inputs.alcance || 'todo') != 'pantallas' }}
+    if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' && (inputs.alcance || 'todo') != 'pantallas' }}
     runs-on: ubuntu-latest
     timeout-minutes: 300
     # 20 nov · Los textos de las pruebas al revés ya se comprobaron en «tipos · build · guardianes» (alrevesConSuTexto): aquí no se repiten al
@@ -395,7 +414,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [1, 2, 3, 4, 5, 6]
+        parte: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       # Historia completa: las pruebas al revés de 8a leen versiones viejas de archivos con «git show <sha>».
       - uses: actions/checkout@v4
@@ -415,7 +434,7 @@ jobs:
       - name: age para las pruebas al revés de 9o
         run: sudo apt-get install -y -q age >/dev/null
       - name: Regresión de al revés en base nueva
-        run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/6
+        run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/8
       - name: Subidas que llegaron sin archivo (si hubo; el servidor dice qué recibió)
         if: always()
         run: grep -h "\[subida\]" "$RUNNER_TEMP/salida/server.log" 2>/dev/null | tail -n 20 | cut -c1-300 || true
@@ -445,7 +464,7 @@ jobs:
   # 24 nov · Una dirigida (solo=…) corre aquí SOLO sus pruebas de punta a punta (--sin-alreves): las al revés que nombre ya las corre entero el
   # carril «al revés» (antes corrían dos veces: 43 de las 283 de 45422260550). Y sus partes van por TIEMPO (LPT con las duraciones de
   # pruebas/reparto.json, cada requisito junto y antes), no por posición: aquella dirigida tuvo 4 partes de 26 a 40 min y tardó 46 min. Si «solo» trae
-  # la punta a punta entera, va por la asignación guardada como un push. La dirigida va en 8 partes (scripts/ci/subir.mjs, PARTES_DIRIGIDA).
+  # la punta a punta entera, va por la asignación guardada como un push. La dirigida va en 12 partes (scripts/ci/subir.mjs, PARTES_DIRIGIDA).
   # Guardianes dirigidaEnPartes y repartoAsignado.
   # Cuántos trabajos coinciden. 3 dic · Con GitHub Pro (activado por el fundador el 3 dic) el tope de la cuenta pasa de ~20 a ~40 trabajos a la
   # vez, y las matrices se abren: dispositivos 9 (antes 3), confirmación 16 (antes 12), anchos 12 (antes 4). Tras la verificación (7 trabajos de
@@ -457,15 +476,15 @@ jobs:
   # ~3,5 de build; «al revés» ~8,5 min ya no lo toca); dirigida chica (6 pruebas) ~12 min (lo marca «al revés»: 3,5 + 8,5); la de 283 de
   # 45422260550, ~22 min como un push (era la punta a punta entera por la asignación más las al revés, que ya no se repiten).
   regresion:
-    name: punta a punta · todas las fases${{ (inputs.partes || '8') != '1' && format(' · {0}/{1}', matrix.parte, inputs.partes || '8') || '' }}
+    name: punta a punta · todas las fases${{ (inputs.partes || '12') != '1' && format(' · {0}/{1}', matrix.parte, inputs.partes || '12') || '' }}
     needs: [cambios, web]
-    if: ${{ needs.cambios.outputs.alcance != 'documentos' && (inputs.alcance || 'todo') != 'pantallas' && !(inputs.confirmar == 'si' && inputs.solo == '') }}
+    if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' && (inputs.alcance || 'todo') != 'pantallas' && !(inputs.confirmar == 'si' && inputs.solo == '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 300
     strategy:
       fail-fast: false
       matrix:
-        parte: ${{ fromJSON((inputs.partes || '8') == '8' && '[1,2,3,4,5,6,7,8]' || ((inputs.partes || '8') == '4' && '[1,2,3,4]' || '[1]')) }}
+        parte: ${{ fromJSON((inputs.partes || '12') == '12' && '[1,2,3,4,5,6,7,8,9,10,11,12]' || ((inputs.partes || '12') == '8' && '[1,2,3,4,5,6,7,8]' || ((inputs.partes || '12') == '4' && '[1,2,3,4]' || '[1]'))) }}
     steps:
       # Historia completa, como siempre (24 nov: ya no corren aquí pruebas al revés, que leen versiones viejas con «git show <sha>»).
       - uses: actions/checkout@v4
@@ -482,7 +501,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/entorno-pruebas
       - name: Regresión de todas las fases en base nueva
-        run: node pruebas/correr.mjs ${{ inputs.solo != '' && inputs.solo || '--grupo fase1,fase2,fase3,fase4,fase5,fase6,fase7,fase8,fase9,varios' }} --parte ${{ matrix.parte }}/${{ inputs.partes || '8' }} --reintentar --sin-alreves
+        run: node pruebas/correr.mjs ${{ inputs.solo != '' && inputs.solo || '--grupo fase1,fase2,fase3,fase4,fase5,fase6,fase7,fase8,fase9,varios' }} --parte ${{ matrix.parte }}/${{ inputs.partes || '12' }} --reintentar --sin-alreves
       - name: Subidas que llegaron sin archivo (si hubo; el servidor dice qué recibió)
         if: always()
         run: grep -h "\[subida\]" "$RUNNER_TEMP/salida/server.log" 2>/dev/null | tail -n 20 | cut -c1-300 || true
@@ -509,7 +528,7 @@ jobs:
   # La confirmación de 9b-1 (solo a mano, confirmar=si): toda la punta a punta DOS veces seguidas sobre la misma base (lo que una corrida no limpia) y,
   # en otra base, una vez barajada (lo que depende del orden). Cada una en su trabajo: juntas pasarían de las 6 horas que da GitHub.
   confirmacion:
-    name: confirmación · ${{ matrix.nombre }}${{ (inputs.partes || '8') != '1' && format(' · {0}/{1}', matrix.parte, inputs.partes || '8') || '' }}
+    name: confirmación · ${{ matrix.nombre }}${{ (inputs.partes == '12' && '8' || inputs.partes || '8') != '1' && format(' · {0}/{1}', matrix.parte, (inputs.partes == '12' && '8' || inputs.partes || '8')) || '' }}
     needs: web
     if: ${{ inputs.confirmar == 'si' && (inputs.alcance || 'todo') != 'pantallas' }}
     runs-on: ubuntu-latest
@@ -522,7 +541,7 @@ jobs:
       max-parallel: 16
       matrix:
         nombre: ["dos veces seguidas", "barajada"]
-        parte: ${{ fromJSON((inputs.partes || '8') == '8' && '[1,2,3,4,5,6,7,8]' || ((inputs.partes || '8') == '4' && '[1,2,3,4]' || '[1]')) }}
+        parte: ${{ fromJSON((inputs.partes == '12' && '8' || inputs.partes || '8') == '8' && '[1,2,3,4,5,6,7,8]' || ((inputs.partes == '12' && '8' || inputs.partes || '8') == '4' && '[1,2,3,4]' || '[1]')) }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -538,10 +557,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/entorno-pruebas
       - name: Primera pasada
-        run: node pruebas/correr.mjs --grupo fase1,fase2,fase3,fase4,fase5,fase6,fase7,fase8,fase9,varios ${{ matrix.nombre == 'barajada' && format('--barajar {0}', inputs.semilla) || '' }} --parte ${{ matrix.parte }}/${{ inputs.partes || '8' }} --reintentar
+        run: node pruebas/correr.mjs --grupo fase1,fase2,fase3,fase4,fase5,fase6,fase7,fase8,fase9,varios ${{ matrix.nombre == 'barajada' && format('--barajar {0}', inputs.semilla) || '' }} --parte ${{ matrix.parte }}/${{ (inputs.partes == '12' && '8' || inputs.partes || '8') }} --reintentar
       - name: Segunda pasada, en la MISMA base
         if: ${{ matrix.nombre == 'dos veces seguidas' }}
-        run: node pruebas/correr.mjs --grupo fase1,fase2,fase3,fase4,fase5,fase6,fase7,fase8,fase9,varios --parte ${{ matrix.parte }}/${{ inputs.partes || '8' }} --reintentar
+        run: node pruebas/correr.mjs --grupo fase1,fase2,fase3,fase4,fase5,fase6,fase7,fase8,fase9,varios --parte ${{ matrix.parte }}/${{ (inputs.partes == '12' && '8' || inputs.partes || '8') }} --reintentar
       - name: Subidas que llegaron sin archivo (si hubo; el servidor dice qué recibió)
         if: always()
         run: grep -h "\[subida\]" "$RUNNER_TEMP/salida/server.log" 2>/dev/null | tail -n 20 | cut -c1-300 || true
@@ -568,12 +587,12 @@ jobs:
   dispositivos:
     name: dispositivo · ${{ matrix.id }}
     needs: [cambios, web]
-    if: ${{ needs.cambios.outputs.alcance != 'documentos' && (inputs.alcance || 'todo') != 'regresion' }}
+    if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' && (inputs.alcance || 'todo') != 'regresion' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     # 22 nov · Revisión del CI (B5) · Cada dispositivo en su trabajo y su base (las capturas aprobadas se tomaron así). Con el tope de ~20 iban
     # 3 a la vez (3 tandas de 3–5 min). 3 dic · Con GitHub Pro (tope ~40) van los 9 a la vez: una sola tanda de 3–5 min (~10 min menos de
-    # carril) y en un push coinciden 6 + 8 + 9 + 1 = 24.
+    # carril) y en un push coinciden 6 + 8 + 9 + 1 = 24 (4 dic: con «al revés» en 8, 8 + 8 + 9 + 1 = 26).
     strategy:
       fail-fast: false
       max-parallel: 9
@@ -625,7 +644,7 @@ jobs:
   # 375), la tableta (iPad, 820) y el escritorio más angosto (1024); los anchos de en medio los cubren la regresión de siempre (390 y 1360) y
   # disp9b + capturas + axe en los 9. El repo es público: el CI no cuesta minutos. A mano: anchos=si.
   anchos:
-    name: punta a punta · ancho ${{ matrix.id }}${{ (inputs.partes || '8') != '1' && format(' · {0}/{1}', matrix.parte, inputs.partes || '8') || '' }}
+    name: punta a punta · ancho ${{ matrix.id }}${{ (inputs.partes == '12' && '8' || inputs.partes || '8') != '1' && format(' · {0}/{1}', matrix.parte, (inputs.partes == '12' && '8' || inputs.partes || '8')) || '' }}
     needs: web
     if: ${{ github.event_name == 'schedule' || inputs.anchos == 'si' }}
     runs-on: ubuntu-latest
@@ -638,7 +657,7 @@ jobs:
       max-parallel: 12
       matrix:
         id: [iphone-se, ipad, escritorio-1024]
-        parte: ${{ fromJSON((inputs.partes || '8') == '8' && '[1,2,3,4,5,6,7,8]' || ((inputs.partes || '8') == '4' && '[1,2,3,4]' || '[1]')) }}
+        parte: ${{ fromJSON((inputs.partes == '12' && '8' || inputs.partes || '8') == '8' && '[1,2,3,4,5,6,7,8]' || ((inputs.partes == '12' && '8' || inputs.partes || '8') == '4' && '[1,2,3,4]' || '[1]')) }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -655,7 +674,7 @@ jobs:
       - uses: ./.github/actions/entorno-pruebas
       # 24 nov · Con «solo», solo las de punta a punta: las al revés no dependen del ancho y las corre su carril (guardián dirigidaEnPartes).
       - name: Toda la punta a punta en ${{ matrix.id }}, en base nueva
-        run: node pruebas/correr.mjs ${{ inputs.solo != '' && inputs.solo || '--grupo fase1,fase2,fase3,fase4,fase5,fase6,fase7,fase8,fase9,varios' }} --dispositivo ${{ matrix.id }} --parte ${{ matrix.parte }}/${{ inputs.partes || '8' }} --reintentar --sin-alreves
+        run: node pruebas/correr.mjs ${{ inputs.solo != '' && inputs.solo || '--grupo fase1,fase2,fase3,fase4,fase5,fase6,fase7,fase8,fase9,varios' }} --dispositivo ${{ matrix.id }} --parte ${{ matrix.parte }}/${{ (inputs.partes == '12' && '8' || inputs.partes || '8') }} --reintentar --sin-alreves
       - name: Subidas que llegaron sin archivo (si hubo; el servidor dice qué recibió)
         if: always()
         run: grep -h "\[subida\]" "$RUNNER_TEMP/salida/server.log" 2>/dev/null | tail -n 20 | cut -c1-300 || true
@@ -739,20 +758,27 @@ jobs:
           SOLO: ${{ inputs.solo }}
           ANCLA: ${{ needs.cambios.outputs.ancla }}
           CORRIDA_CODIGO: ${{ needs.cambios.outputs.corrida }}
+          REUSA: ${{ github.event_name == 'push' && needs.cambios.outputs.reusa || '' }}
+          REUSA_ARBOL: ${{ github.event_name == 'push' && needs.cambios.outputs.reusa_arbol || '' }}
         run: |
           echo "$RESULTADOS" | node -e '
             const n = JSON.parse(require("fs").readFileSync(0, "utf8")), a = process.env.ALCANCE; let mal = 0;
             const docs = process.env.SOLO_DOCUMENTOS === "si";
             if (docs) { const m = "solo documentos: " + process.env.N_DOCUMENTOS + " archivos; los carriles largos no corren por diseño"; console.log(m); console.log("::notice::" + m); }
+            // 4 dic · Decisión BE · Un push a main que reusa una corrida completa del MISMO árbol (lo decidió «cambios» con scripts/ci/reuso.mjs).
+            const reusa = /^\d+$/.test(process.env.REUSA || "") && /^[0-9a-f]{40}$/.test(process.env.REUSA_ARBOL || "") ? process.env.REUSA : "";
+            const deReuso = "reusa la corrida " + reusa + " (mismo árbol " + process.env.REUSA_ARBOL + ")";
+            if (reusa) { console.log(deReuso + ": al revés, la regresión y los dispositivos no se repiten"); console.log("::notice::" + deReuso); }
             for (const [k, v] of Object.entries(n)) {
               const porDocs = docs && (k === "alreves" || k === "regresion" || k === "dispositivos");
-              const parcial = (a === "pantallas" && (k === "alreves" || k === "regresion")) || (k === "regresion" && process.env.CONFIRMAR === "si" && !(process.env.SOLO || "").trim()) || (a === "regresion" && k === "dispositivos") || (k === "confirmacion" && process.env.CONFIRMAR !== "si") || (k === "anchos" && process.env.ANCHOS !== "si") || porDocs;
+              const porReuso = !!reusa && !docs && (k === "alreves" || k === "regresion" || k === "dispositivos");
+              const parcial = (a === "pantallas" && (k === "alreves" || k === "regresion")) || (k === "regresion" && process.env.CONFIRMAR === "si" && !(process.env.SOLO || "").trim()) || (a === "regresion" && k === "dispositivos") || (k === "confirmacion" && process.env.CONFIRMAR !== "si") || (k === "anchos" && process.env.ANCHOS !== "si") || porDocs || porReuso;
               const ok = v.result === "success" || (v.result === "skipped" && parcial);
-              console.log((ok ? "✓ " : "✗ ") + k + " · " + v.result + (v.result === "skipped" && parcial ? (porDocs ? " (a propósito: solo documentos)" : " (a propósito: alcance " + a + ")") : ""));
+              console.log((ok ? "✓ " : "✗ ") + k + " · " + v.result + (v.result === "skipped" && parcial ? (porDocs ? " (a propósito: solo documentos)" : porReuso ? " (a propósito: " + deReuso + ")" : " (a propósito: alcance " + a + ")") : ""));
               if (!ok) mal++;
             }
             // 22 nov · Qué corrió y qué no, con todas las letras (el verde de esta tubería no quiere decir «todo corrió»).
-            const por = (k) => (docs && (k === "alreves" || k === "regresion" || k === "dispositivos") ? "solo documentos" : k === "confirmacion" ? "no se pidió confirmar=si" : k === "anchos" ? "ni programada ni anchos=si" : k === "regresion" && process.env.CONFIRMAR === "si" ? "la corre la confirmación" : a !== "todo" ? "alcance " + a : "sin motivo: cuenta como rojo");
+            const por = (k) => (docs && (k === "alreves" || k === "regresion" || k === "dispositivos") ? "solo documentos" : reusa && (k === "alreves" || k === "regresion" || k === "dispositivos") ? deReuso : k === "confirmacion" ? "no se pidió confirmar=si" : k === "anchos" ? "ni programada ni anchos=si" : k === "regresion" && process.env.CONFIRMAR === "si" ? "la corre la confirmación" : a !== "todo" ? "alcance " + a : "sin motivo: cuenta como rojo");
             const corrio = Object.entries(n).filter(([, x]) => x.result === "success").map(([k]) => k);
             const noCorrio = Object.entries(n).filter(([, x]) => x.result === "skipped").map(([k]) => k + " (" + por(k) + ")");
             const solo = (process.env.SOLO || "").trim();
@@ -761,7 +787,7 @@ jobs:
               "CORRIÓ: " + (corrio.join(", ") || "nada"),
               "NO CORRIÓ: " + (noCorrio.join(", ") || "nada") + (solo ? " · y la regresión corrió SOLO estas pruebas: " + solo.slice(0, 300) : ""),
               largos ? "pasada completa de un push: al revés y la regresión (todas sus partes) y los 9 dispositivos corrieron" + (n.confirmacion?.result === "success" ? ", y también la confirmación" : "; la confirmación completa de AD (dos veces seguidas + barajada) NO corrió")
-                : "esta corrida NO es una pasada completa: al revés, la regresión entera o los dispositivos no corrieron en ella" + (docs && process.env.ANCLA ? "; el código de este commit es el de " + process.env.ANCLA.slice(0, 12) + ", que confirmó la corrida " + process.env.CORRIDA_CODIGO : ""),
+                : "esta corrida NO es una pasada completa: al revés, la regresión entera o los dispositivos no corrieron en ella" + (docs && process.env.ANCLA ? "; el código de este commit es el de " + process.env.ANCLA.slice(0, 12) + ", que confirmó la corrida " + process.env.CORRIDA_CODIGO : "") + (reusa && !docs ? "; " + deReuso + ", que los corrió enteros y en verde en su primer intento" : ""),
             ];
             for (const l of lineas) { console.log(l); console.log("::notice::" + l); }
             try { require("fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, "### Qué corrió en esta corrida\n\n" + lineas.map((l) => "- " + l).join("\n") + "\n"); } catch {}
