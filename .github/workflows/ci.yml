@@ -383,8 +383,14 @@ jobs:
   # (16–21 min). En 6 por tiempo (pruebas/reparto-alreves.json, la escribe scripts/ci/repartir.mjs --alreves desde los registros) cada parte suma
   # ~231 s: unos 8,5 min por trabajo (en 6 por posición la más larga tendría 417 s). Cada parte sigue con su pasada real al principio y al final y
   # su árbol idéntico (guardianes alrevesArbolIdentico y alrevesPasadaFinal).
+  # 4 dic · En 8 partes (antes 6), con GitHub Pro (tope ~24 medidos a la vez). Medido con pruebas/reparto-alreves.json (200 suites, 3052 s en serie,
+  # la más larga 259 s) y el mismo LPT: parte más larga en 6 = 509 s, en 8 = 382 s, en 10 = 306 s, en 12 = 259 s (el suelo es la suite más larga:
+  # 14 o 16 partes ya no bajan). Con ~270 s fijos por parte (3 min de preparación y las dos pasadas reales) el trabajo dura 779 s en 6, 652 s en 8
+  # (-127 s), 576 s en 10 (-76 s más) y 529 s en 12 (-47 s más): cada par de trabajos extra rinde menos. En un push coinciden 8 + 8 + 9 + 1 = 26 (con
+  # 6 eran 24, el tope medido); 8 es lo que baja el reloj sin pasar mucho del tope (10 serían 28 y 12, 30, con trabajos en cola). Guardianes
+  # dirigidaEnPartes y alrevesArbolIdentico fijan el 8.
   alreves:
-    name: punta a punta · al revés · ${{ matrix.parte }}/6
+    name: punta a punta · al revés · ${{ matrix.parte }}/8
     needs: [cambios, web]
     if: ${{ needs.cambios.outputs.alcance != 'documentos' && (inputs.alcance || 'todo') != 'pantallas' }}
     runs-on: ubuntu-latest
@@ -395,7 +401,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [1, 2, 3, 4, 5, 6]
+        parte: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       # Historia completa: las pruebas al revés de 8a leen versiones viejas de archivos con «git show <sha>».
       - uses: actions/checkout@v4
@@ -415,7 +421,7 @@ jobs:
       - name: age para las pruebas al revés de 9o
         run: sudo apt-get install -y -q age >/dev/null
       - name: Regresión de al revés en base nueva
-        run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/6
+        run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/8
       - name: Subidas que llegaron sin archivo (si hubo; el servidor dice qué recibió)
         if: always()
         run: grep -h "\[subida\]" "$RUNNER_TEMP/salida/server.log" 2>/dev/null | tail -n 20 | cut -c1-300 || true
@@ -573,7 +579,7 @@ jobs:
     timeout-minutes: 40
     # 22 nov · Revisión del CI (B5) · Cada dispositivo en su trabajo y su base (las capturas aprobadas se tomaron así). Con el tope de ~20 iban
     # 3 a la vez (3 tandas de 3–5 min). 3 dic · Con GitHub Pro (tope ~40) van los 9 a la vez: una sola tanda de 3–5 min (~10 min menos de
-    # carril) y en un push coinciden 6 + 8 + 9 + 1 = 24.
+    # carril) y en un push coinciden 6 + 8 + 9 + 1 = 24 (4 dic: con «al revés» en 8, 8 + 8 + 9 + 1 = 26).
     strategy:
       fail-fast: false
       max-parallel: 9

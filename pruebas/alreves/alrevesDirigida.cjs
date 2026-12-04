@@ -2,18 +2,18 @@
 // validados antes de arrancar los carriles. Cada caso siembra un defecto en ci.yml o en el corredor; el guardián debe fallar con SU renglón
 // ([dirigidaEnPartes]); se restaura.
 // 24 nov · Y lo de la dirigida más rápida (decisión AM: más rápido, nunca más flojo): la dirigida en 8 partes, «todas las fases» y «anchos» sin
-// las al revés (--sin-alreves), y «al revés» en 6 partes por tiempo (pruebas/reparto-alreves.json). Los casos nuevos exigen además SU mensaje.
+// las al revés (--sin-alreves), y «al revés» en 8 partes por tiempo (pruebas/reparto-alreves.json). Los casos nuevos exigen además SU mensaje.
 const { execSync } = require('child_process');
 const fs = require('fs'), path = require('path');
 const R = path.resolve(__dirname, '..', '..');
 const G = 'dirigidaEnPartes', Y = '.github/workflows/ci.yml', C = 'pruebas/correr.mjs', L = 'pruebas/lib/reparto.cjs', A = 'pruebas/reparto-alreves.json';
 const casos = [
   // 22 nov (tanda 4) · «al revés» en su trabajo con partes fijas: que «partes» o «solo» lo cambien, una parte menos, su --parte o su nombre.
-  [Y, "      matrix:\n        parte: [1, 2, 3, 4, 5, 6]\n", "      matrix:\n        parte: ${{ fromJSON((inputs.partes || '8') == '1' && '[1]' || '[1, 2, 3, 4, 5, 6]') }}\n", '6 partes fijas'],
-  [Y, "      matrix:\n        parte: [1, 2, 3, 4, 5, 6]\n", "      matrix:\n        parte: [1, 2, 3]\n", '6 partes fijas'],
-  [Y, "run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/6\n", "run: node pruebas/correr.mjs ${{ inputs.solo != '' && inputs.solo || '--grupo alreves' }} --parte ${{ matrix.parte }}/6\n"],
-  [Y, "run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/6\n", "run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/3\n", 'corre --grupo alreves --parte i/6'],
-  [Y, "    name: punta a punta · al revés · ${{ matrix.parte }}/6\n", "    name: punta a punta · al revés · ${{ matrix.parte }}\n", 'el nombre de cada parte es «· i/6»'],
+  [Y, "      matrix:\n        parte: [1, 2, 3, 4, 5, 6, 7, 8]\n", "      matrix:\n        parte: ${{ fromJSON((inputs.partes || '8') == '1' && '[1]' || '[1, 2, 3, 4, 5, 6, 7, 8]') }}\n", '8 partes fijas'],
+  [Y, "      matrix:\n        parte: [1, 2, 3, 4, 5, 6, 7, 8]\n", "      matrix:\n        parte: [1, 2, 3]\n", '8 partes fijas'],
+  [Y, "run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/8\n", "run: node pruebas/correr.mjs ${{ inputs.solo != '' && inputs.solo || '--grupo alreves' }} --parte ${{ matrix.parte }}/8\n"],
+  [Y, "run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/8\n", "run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/3\n", 'corre --grupo alreves --parte i/8'],
+  [Y, "    name: punta a punta · al revés · ${{ matrix.parte }}/8\n", "    name: punta a punta · al revés · ${{ matrix.parte }}\n", 'el nombre de cada parte es «· i/8»'],
   [Y, "          if [ -n \"$SOLO\" ]; then node pruebas/correr.mjs --comprobar $SOLO; fi\n", "          echo \"$SOLO\"\n"],
   [Y, "    needs: [cambios, web]\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && (inputs.alcance || 'todo') != 'pantallas' }}\n    runs-on: ubuntu-latest\n    timeout-minutes: 300", "    needs: [web]\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && (inputs.alcance || 'todo') != 'pantallas' }}\n    runs-on: ubuntu-latest\n    timeout-minutes: 300"],
   [C, "process.exit(sel.length ? 0 : 2); }", "process.exit(0); }"],

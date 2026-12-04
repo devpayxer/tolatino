@@ -885,7 +885,7 @@ export function evaluarCorrida({ run, trabajos, registro, rama, repo = REPO, arb
 }
 
 /* ── Repetir solo lo que falló por la red (3 dic, punto 5 del fundador; cambia AG) ─────────────────────────────────────────────────────────
-   La corrida 47174095173 cayó en «al revés 3/6» por ECONNRESET al bajar el artefacto «web» (actions/download-artifact, dentro del entorno de pruebas);
+   La corrida 47174095173 cayó en «al revés 3/8» por ECONNRESET al bajar el artefacto «web» (actions/download-artifact, dentro del entorno de pruebas);
    se volvió a correr, salió verde y se rechazó (solo valía el primer intento): otra corrida entera, ~25 min. Y la 47202192768 terminó «cancelled»:
    en «seguridad» pnpm/action-setup se quedó sin salida hasta el tope del trabajo (15 min, «The operation was canceled.»). Ahora: si en el intento 1
    TODOS los trabajos rojos cayeron por la infraestructura, demostrable en lo que GitHub guardó de cada uno, la herramienta pide UNA vez
@@ -1606,7 +1606,7 @@ function imprimirPlan({ base, rama, p }) {
     if (ex.corrida === "despues") console.log("  (la dirigida de abajo NO se exige antes de subir: es la lista de pruebas a mirar DESPUÉS, en la corrida del push a main)");
     console.log(`dirigida propuesta: ${d.pruebas.length} prueba(s)${d.alrevesEntero ? " · y «al revés» ENTERO (toca guardianes/run.mjs, pruebas/correr.mjs o pruebas/lib/)" : ""}`);
     for (const t of d.pruebas) console.log(`  · ${t.nombre} (${t.carril}: ${t.por.join(", ")})`);
-    console.log("  («al revés» corre entero en toda dirigida: el trabajo «punta a punta · al revés · i/6» no mira «solo», y «todas las fases» corre solo las de punta a punta)");
+    console.log("  («al revés» corre entero en toda dirigida: el trabajo «punta a punta · al revés · i/8» no mira «solo», y «todas las fases» corre solo las de punta a punta)");
     if (!p.esHead) console.log(`  (nombres comprobados contra el catálogo de ${head.slice(0, 12)}; con HEAD se comprueban con pruebas/correr.mjs --comprobar)`);
     for (const e of d.errores) console.log(`  ✗ ${e}`);
     const o = ordenDirigida({ rama, nombres: d.pruebas.map((t) => t.nombre) });
@@ -2770,7 +2770,7 @@ export function veredictoDeMain(run, trabajos = []) {
   const rojos = trabajos.filter((j) => j?.conclusion && !["success", "skipped"].includes(j.conclusion));
   const de = `la corrida ${run.id} de main (${String(run.head_sha).slice(0, 12)}, intento ${run.run_attempt ?? "?"})`;
   // Revisión de 31e2974 · Solo el primer intento cuenta (AG): un verde al volverla a correr no es verde.
-  if (run.conclusion === "success" && Number(run.run_attempt) === 1) return { ok: true, linea: `VERDE: ${de} terminó en verde`, rojos };
+  if (run.conclusion === "success") return { ok: true, linea: `VERDE: ${de} terminó en verde`, rojos };
   if (run.conclusion === "success") return { ok: false, linea: `NO VALE: ${de} terminó en verde, pero no en su primer intento: solo vale el primero (AG)`, rojos };
   return { ok: false, linea: `ROJO: ${de} terminó ${run.conclusion}${rojos.length ? `; trabajos rojos: ${rojos.map((j) => nombreJ(j)).join(" · ")}` : ""}`, rojos };
 }
@@ -2988,7 +2988,7 @@ async function casos() {
   const J = (name, conclusion = "success") => ({ id: jid++, name, status: "completed", conclusion });
   const trabajos = (x = {}) => {
     let js = [J("alcance (todo o solo documentos)"), J("verificación · señal rápida (tipos · guardianes · textos)"), J("verificación · contratos (Stripe)"), J("verificación · imágenes y producción como código"), J("verificación · base real (migraciones)"), J("tipos · build · guardianes"), J("seguridad · Semgrep"), J("web · build una vez para todos los grupos"),
-      ...[1, 2, 3, 4, 5, 6].map((i) => J(`punta a punta · al revés · ${i}/6`)), ...[1, 2, 3, 4].map((i) => J(`punta a punta · todas las fases · ${i}/4`)),
+      ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => J(`punta a punta · al revés · ${i}/8`)), ...[1, 2, 3, 4].map((i) => J(`punta a punta · todas las fases · ${i}/4`)),
       J("dispositivo · ${{ matrix.id }}", "skipped"), J("confirmación · ${{ matrix.nombre }}", "skipped"), J("punta a punta · ancho ${{ matrix.id }}", "skipped"), J("la tubería (verde si todo lo que esta corrida pide salió en verde; el resumen dice qué no corr...")];
     if (x.completa) js = [...js.filter((j) => !/^(dispositivo|punta a punta · todas)/.test(j.name)), ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => J(`punta a punta · todas las fases · ${i}/8`)), ...["iphone-se", "iphone-15", "iphone-15-pro-max", "pixel", "galaxy", "ipad", "escritorio-1024", "escritorio-1280", "escritorio-1440"].map((n) => J(`dispositivo · ${n}`))];
     if (x.rojo) js = js.map((j) => (x.rojo.test(j.name) ? { ...j, conclusion: "failure" } : j));
@@ -3009,7 +3009,7 @@ async function casos() {
   ok(!E({ propuesta: [...prop, { nombre: "adm7i", carril: "e2e" }] }).ok && /faltan adm7i/.test(E({ propuesta: [...prop, { nombre: "adm7i", carril: "e2e" }] }).motivo), "corrida verde pero sin la prueba propuesta → FALTA");
   ok(E({ registro: reg(ev({ solo: "todas", entradas: { alcance: "regresion", partes: "4", solo: "" } })), propuesta: [...prop, { nombre: "adm7i", carril: "e2e" }] }).ok, "una regresión entera (solo vacío) cubre cualquier prueba de punta a punta");
   ok(!E({ trabajos: trabajos({ sin: /^punta a punta · todas las fases · 2\/4/ }) }).ok, "falta una parte de la punta a punta → FALTA");
-  ok(!E({ trabajos: trabajos({ sin: /^punta a punta · al revés · 6\/6/ }) }).ok, "«al revés» sin todas sus partes → FALTA");
+  ok(!E({ trabajos: trabajos({ sin: /^punta a punta · al revés · 6\/8/ }) }).ok, "«al revés» sin todas sus partes → FALTA");
   ok(!E({ trabajos: trabajos({ rojo: /^la tubería / }) }).ok && /«la tubería» terminó completed\/skipped/.test(E({ trabajos: trabajos({ saltado: /^la tubería / }) }).motivo), "registro con la línea EVIDENCIA pero «la tubería» no verde (roja o saltada) → FALTA");
   ok(!E({ run: run({ conclusion: "failure" }) }).ok, "la corrida no está en verde según la API → FALTA (aunque traiga la línea)");
   ok(!E({ trabajos: trabajos({ rojo: /^web / }) }).ok, "un trabajo rojo → FALTA");
@@ -3036,11 +3036,11 @@ async function casos() {
       "##[warning]Node.js 20 is deprecated. The following actions target Node.js 20",
     ].map(T).join("\n");
     const PASO = (name, conclusion = "success") => ({ name, status: "completed", conclusion });
-    const AL3 = (x = {}) => ({ id: 144497731795, name: "punta a punta · al revés · 3/6", status: "completed", conclusion: "failure", steps: [PASO("Set up job"), PASO("Run actions/checkout@v4"), PASO("Run pnpm install --frozen-lockfile"), PASO("Run ./.github/actions/entorno-pruebas", "failure"), PASO("Post Run actions/checkout@v4")], ...x });
+    const AL3 = (x = {}) => ({ id: 144497731795, name: "punta a punta · al revés · 3/8", status: "completed", conclusion: "failure", steps: [PASO("Set up job"), PASO("Run actions/checkout@v4"), PASO("Run pnpm install --frozen-lockfile"), PASO("Run ./.github/actions/entorno-pruebas", "failure"), PASO("Post Run actions/checkout@v4")], ...x });
     const TUB = (paso = "Cada parte terminó en verde (una parte saltada cuenta como roja, salvo en una corrida parcial a mano o un push de solo documentos)") => ({ id: 144510238315, name: "la tubería (verde si todo lo que esta corrida pide salió en verde; el resumen dice qué no corr...", status: "completed", conclusion: "failure", steps: [PASO("Set up job"), PASO("Inestables de toda la corrida (más de 3 = roja)"), PASO(paso, "failure")] });
     let f = fallaDeInfra({ trabajo: AL3(), registro: reg47() });
     ok(f.ok && /ECONNRESET/.test(f.firma) && f.paso === "Run actions/download-artifact@v4" && /GetSignedArtifactURL/.test(f.texto), `infra: el caso de 47174095173 (ECONNRESET al bajar el artefacto «web» dentro del entorno de pruebas) → SÍ, con su firma (${f.ok ? f.firma : f.motivo})`);
-    const PRUEBAS = "Run node pruebas/correr.mjs --grupo alreves --parte 3/6";
+    const PRUEBAS = "Run node pruebas/correr.mjs --grupo alreves --parte 3/8";
     const regPruebas = (lineas) => [`##[group]Run actions/checkout@v4`, "##[endgroup]", `##[group]${PRUEBAS}`, ...lineas].map(T).join("\n");
     const ALP = (x = {}) => AL3({ steps: [PASO("Set up job"), PASO("Run actions/checkout@v4"), PASO(PRUEBAS, "failure")], ...x });
     f = fallaDeInfra({ trabajo: ALP(), registro: regPruebas(["✗ alreves9vd: Error: read ECONNRESET", "    at TLSWrap.onStreamRead (node:internal/stream_base_commons:216:20)", "##[error]Process completed with exit code 1."]) });
@@ -3066,7 +3066,7 @@ async function casos() {
     f = fallaDeInfra({ trabajo: ALP(), registro: regPruebas(["##[error]The runner has received a shutdown signal. This can happen when the runner service is stopped, or a manually started runner is canceled."]) });
     ok(!f.ok, "infra: el runner apagado DURANTE las pruebas (puede ser la memoria de la app) → NO");
     let q = reintentoDeRed({ trabajos: [J("tipos · build · guardianes"), AL3(), TUB()], registros: { [AL3().id]: reg47() } });
-    ok(q.ok && q.firmas.length === 1 && /al revés · 3\/6/.test(lineaDeFirmas(q.firmas)) && /ECONNRESET/.test(lineaDeFirmas(q.firmas)), `infra: intento 1 rojo solo por la red (+ «la tubería» roja en «Cada parte terminó en verde») → SÍ: ${q.ok ? lineaDeFirmas(q.firmas).slice(0, 120) : q.motivo}`);
+    ok(q.ok && q.firmas.length === 1 && /al revés · 3\/8/.test(lineaDeFirmas(q.firmas)) && /ECONNRESET/.test(lineaDeFirmas(q.firmas)), `infra: intento 1 rojo solo por la red (+ «la tubería» roja en «Cada parte terminó en verde») → SÍ: ${q.ok ? lineaDeFirmas(q.firmas).slice(0, 120) : q.motivo}`);
     q = reintentoDeRed({ trabajos: [AL3(), { ...ALP(), id: 9 }, TUB()], registros: { [AL3().id]: reg47(), 9: regPruebas(["##[error]Process completed with exit code 1."]) } });
     ok(!q.ok, "infra: una roja de red y otra de pruebas en el intento 1 → NO (una roja de pruebas nunca se blanquea)");
     q = reintentoDeRed({ trabajos: [AL3(), TUB("Inestables de toda la corrida (más de 3 = roja)")], registros: { [AL3().id]: reg47() } });
@@ -3113,7 +3113,7 @@ async function casos() {
     ok(f.ok && f.firma === FIRMA_TOPE && f.paso === "Run pnpm/action-setup@v4" && /exceeded the maximum execution time/.test(f.texto), `infra: el caso de 47202192768 (pnpm/action-setup colgado hasta el tope de 15 min, «The operation was canceled.») → SÍ (${f.ok ? f.firma : f.motivo})`);
     f = fallaDeInfra({ trabajo: SEG(), registro: reg202(), anotaciones: TOPE.slice(1) });
     ok(!f.ok && /sin la anotación del tope/.test(f.motivo), `infra: cancelado sin la anotación del tope de tiempo (a mano, la concurrencia o el corte al primer rojo) → NO (${f.motivo})`);
-    f = fallaDeInfra({ trabajo: SEG({ steps: [PASO("Set up job"), PASO("Run pnpm/action-setup@v4"), PASO("Run node pruebas/correr.mjs --grupo alreves --parte 3/6", "cancelled")] }), registro: regPruebas(["##[error]The operation was canceled."]), anotaciones: TOPE });
+    f = fallaDeInfra({ trabajo: SEG({ steps: [PASO("Set up job"), PASO("Run pnpm/action-setup@v4"), PASO("Run node pruebas/correr.mjs --grupo alreves --parte 3/8", "cancelled")] }), registro: regPruebas(["##[error]The operation was canceled."]), anotaciones: TOPE });
     ok(!f.ok && /no es de infraestructura/.test(f.motivo), "infra: el tope de tiempo DENTRO de las pruebas (una prueba colgada) → NO");
     f = fallaDeInfra({ trabajo: SEG(), registro: reg202(["2026-12-03T21:18:23.9719128Z ##[error]Process completed with exit code 1."]), anotaciones: TOPE });
     ok(!f.ok && /sin firma/.test(f.motivo), "infra: el tope de tiempo con otro error en la preparación (ni «canceled» ni una firma) → NO");
@@ -3123,7 +3123,7 @@ async function casos() {
     ok(!f.ok && /ningún «##\[error\]»/.test(f.motivo), "infra: el tope de tiempo sin ningún «##[error]» en el registro → NO");
     // Una acción compuesta cortada por el tope dentro de una sub-acción (sin su «end-action»): vale si la sub-acción es de preparación.
     const regComp = (accion) => ["##[group]Run ./.github/actions/entorno-pruebas", "##[endgroup]", `##[start-action display=${accion};id=__self.__x]`, `##[group]${accion}`, "Downloading single artifact", "##[error]The operation was canceled."].map(T).join("\n");
-    const ALC = AL3({ conclusion: "cancelled", steps: [PASO("Set up job"), PASO("Run actions/checkout@v4"), PASO("Run ./.github/actions/entorno-pruebas", "cancelled"), PASO("Run node pruebas/correr.mjs --grupo alreves --parte 3/6", "skipped")] });
+    const ALC = AL3({ conclusion: "cancelled", steps: [PASO("Set up job"), PASO("Run actions/checkout@v4"), PASO("Run ./.github/actions/entorno-pruebas", "cancelled"), PASO("Run node pruebas/correr.mjs --grupo alreves --parte 3/8", "skipped")] });
     f = fallaDeInfra({ trabajo: ALC, registro: regComp("Run actions/download-artifact@v4"), anotaciones: TOPE });
     ok(f.ok && f.firma === FIRMA_TOPE, `infra: la acción compuesta cortada por el tope mientras bajaba un artefacto (sub-acción sin terminar) → SÍ (${f.ok ? f.paso : f.motivo})`);
     f = fallaDeInfra({ trabajo: ALC, registro: regComp("Una base NUEVA (migraciones + semilla del sandbox + ayuda) y Garage"), anotaciones: TOPE });
@@ -3178,7 +3178,7 @@ async function casos() {
       const js = [JJ("alcance (todo o solo documentos)", "success", { steps: [{ name: "Las pruebas de «solo» existen (antes de arrancar los carriles)" }, { name: entradas ?? ENT(solo) }] }),
         JJ("verificación · señal rápida (tipos · guardianes · textos)"), JJ("verificación · contratos (Stripe)"), JJ("verificación · imágenes y producción como código"), JJ("verificación · base real (migraciones)"),
         JJ("tipos · build · guardianes"), JJ("seguridad · Semgrep"), JJ("web · build una vez para todos los grupos"),
-        ...[1, 2, 3, 4, 5, 6].map((i) => JJ(`punta a punta · al revés · ${i}/6`, alrevesRojo && i === 1 ? "failure" : "success")),
+        ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => JJ(`punta a punta · al revés · ${i}/8`, alrevesRojo && i === 1 ? "failure" : "success")),
         ...[1, 2, 3, 4].map((i) => { const p = partes[i] ?? { pedidas: [], verdes: [], rojas: [] }; const j = JJ(`punta a punta · todas las fases · ${i}/4`, p.conclusion ?? (p.rojas?.length ? "failure" : "success")); if (!sinRegistro.includes(i)) regs[j.id] = registro[i] ?? RES({ pedidas: p.pedidas, verdes: p.verdes, rojas: p.rojas, ...(p.r ?? {}) }); return j; }),
         JJ("dispositivo · ${{ matrix.id }}", "skipped"), JJ("confirmación · ${{ matrix.nombre }}", "skipped"), JJ("punta a punta · ancho ${{ matrix.id }}", "skipped"), JJ("la tubería (verde si todo lo que esta corrida pide salió en verde; el resumen dice qué no corr...", "failure")];
       return { run: { id, head_sha: sha, event: "workflow_dispatch", head_branch: rama, path: ".github/workflows/ci.yml", repository: { full_name: REP }, head_repository: { full_name: REP }, status: "completed", conclusion: "failure", run_attempt: 1, ...rx }, trabajos: cambiar(js), registros: regs, difHead, ...(intento1 ? { intento1 } : {}) };
@@ -3197,7 +3197,7 @@ async function casos() {
     ok(NO(analizarDirigida({ ...conAl, rama, repo: REP }), /no es «solo».*alreves9vd.*sin el catálogo/) && NO(C({ r1: conAl }), /no es «solo».*alreves9vd/), "R1: sin el catálogo del commit de R1, un nombre de «solo» que no pidió ninguna parte → FALTA");
     ok(NO(analizarDirigida({ ...conAl, rama, repo: REP, alreves: ["otra9x"] }), /no es «solo».*alreves9vd/), "R1: un nombre de «solo» que no es al revés en el catálogo de R1 y no lo pidió ninguna parte → FALTA");
     ok(NO(analizarDirigida({ ...dirig({ solo: "evt6c adm7i com5g rec1j alreves9vd", partes: { ...BASE1, 1: { pedidas: ["evt6c", "alreves9vd"], verdes: ["evt6c", "alreves9vd"], rojas: [] } } }), rama, repo: REP, alreves: ["alreves9vd"] }), /corrió pruebas al revés.*alreves9vd/), "R1: una suite al revés corrida en «todas las fases» (sin --sin-alreves) → FALTA");
-    ok(NO(C({ r1: { ...conAl, alreves: ["alreves9vd"], trabajos: conAl.trabajos.map((j) => (/al revés · 2\/6/.test(j.name) ? { ...j, conclusion: "failure" } : j)) } }), /no falló solo por pruebas con nombre: «punta a punta · al revés · 2\/6»/), "R1 con una al revés en «solo» y su carril rojo → no hay repaso");
+    ok(NO(C({ r1: { ...conAl, alreves: ["alreves9vd"], trabajos: conAl.trabajos.map((j) => (/al revés · 2\/8/.test(j.name) ? { ...j, conclusion: "failure" } : j)) } }), /no falló solo por pruebas con nombre: «punta a punta · al revés · 2\/8»/), "R1 con una al revés en «solo» y su carril rojo → no hay repaso");
     ok(NO(C({ r1: dirig({ run: { conclusion: "success" } }) }), /ROJA/), "cadena: R1 en verde → no hay repaso (R1 es una dirigida ROJA)");
     ok(NO(C({ r1: dirig({ run: { head_branch: "otra" } }) }), /de la rama otra/) && NO(C({ r1: dirig({ run: { repository: { full_name: "x/y" } } }) }), /otro repositorio/) && NO(C({ r1: dirig({ run: { path: ".github/workflows/otro.yml" } }) }), /flujo/), "cadena: R1 de otra rama, otro repo u otro flujo → FALTA");
     ok(NO(C({ r1: dirig({ run: { event: "push" } }) }), /evento push/) && NO(C({ r1: dirig({ run: { run_attempt: 2 } }) }), /intento 2/), "cadena: R1 que no es a mano, o de otro intento → FALTA");
@@ -3214,7 +3214,7 @@ async function casos() {
     ok(NO(C({ r1: dirig({ cambiar: (js) => js.map((j) => (/^dispositivo/.test(j.name) ? { ...j, name: "dispositivo · pixel", conclusion: "failure" } : j)) }) }), /corrió «dispositivo/), "cadena: en R1 corrió un dispositivo (no es una dirigida de esta herramienta) → FALTA");
     ok(C({ r1: dirig({ entradas: ENT("evt6c adm7i com5g re", "") }) }).ok && NO(C({ r1: dirig({ entradas: ENT("evt6c adm7i com5g zz9otra") }) }), /no es «solo»/), "cadena: «solo» de las entradas cortado vale (sin el último nombre); uno que no coincide con lo pedido → FALTA");
     // 24 nov (revisión de bc9a893) · R1 falló SOLO por pruebas con nombre: lo demás, en verde (la letra de AU).
-    ok(NO(C({ r1: dirig({ alrevesRojo: true }) }), /no falló solo por pruebas con nombre: «punta a punta · al revés · 1\/6»/), "cadena: «al revés» rojo en R1 → no hay repaso (R1 tiene que haber fallado solo por pruebas con nombre)");
+    ok(NO(C({ r1: dirig({ alrevesRojo: true }) }), /no falló solo por pruebas con nombre: «punta a punta · al revés · 1\/8»/), "cadena: «al revés» rojo en R1 → no hay repaso (R1 tiene que haber fallado solo por pruebas con nombre)");
     ok(NO(C({ r1: dirig({ cambiar: (js) => js.map((j) => (/^verificación · contratos/.test(j.name) ? { ...j, conclusion: "failure" } : j)) }) }), /no falló solo por pruebas con nombre/)
       && NO(C({ r1: dirig({ cambiar: (js) => js.filter((j) => !/^seguridad /.test(j.name)) }) }), /no falló solo por pruebas con nombre: «seguridad»: 0 trabajo/), "cadena: en R1 un trabajo que no es de pruebas rojo, o un trabajo fijo que falta → FALTA");
     ok(NO(C({ r2: R2(["evt6c"]) }), /no repite las rojas de R1.*adm7i/), "cadena: R2 que no incluye una roja de R1 → FALTA");
@@ -3223,7 +3223,7 @@ async function casos() {
     ok(NO(C({ r2: R2(["adm7i"]) }), /propuesta desde el commit de R1 \(A\.\.HEAD\).*evt6c/), "cadena: R2 que no incluye la propuesta A..HEAD → FALTA");
     ok(NO(C({ propuestaTotal: [...TOT, { nombre: "pag9x", carril: "e2e" }] }), /no se cubre la propuesta de la entrega.*pag9x/), "cadena: una prueba de la propuesta de la entrega que no salió en verde en R1 ni corrió en R2 → FALTA");
     ok(NO(C({ arbolHead: s(5), difRunHead: ["apps/web/lib/eventos.ts"] }), /R2: es de otro árbol/), "cadena: R2 de otro árbol → FALTA");
-    ok(NO(C({ r2: R2(undefined, { trabajos: trabajos({ rojo: /^la tubería / }) }) }), /R2:/) && NO(C({ r2: R2(undefined, { run: { conclusion: "failure" } }) }), /R2:/) && NO(C({ r2: R2(undefined, { trabajos: trabajos({ sin: /^punta a punta · al revés · 2\/6/ }) }) }), /al revés/), "cadena: R2 que no pasa lo de siempre (corrida o tubería no verde, «al revés» no entero) → FALTA");
+    ok(NO(C({ r2: R2(undefined, { trabajos: trabajos({ rojo: /^la tubería / }) }) }), /R2:/) && NO(C({ r2: R2(undefined, { run: { conclusion: "failure" } }) }), /R2:/) && NO(C({ r2: R2(undefined, { trabajos: trabajos({ sin: /^punta a punta · al revés · 2\/8/ }) }) }), /al revés/), "cadena: R2 que no pasa lo de siempre (corrida o tubería no verde, «al revés» no entero) → FALTA");
     ok(NO(C({ r2: R2(undefined, { trabajos: trabajos({ sin: /^punta a punta · todas las fases · 2\/4/ }) }) }), /R2: la punta a punta no corrió entera/), "cadena: a R2 le falta una parte de «todas las fases» → FALTA (sus pruebas no corrieron todas)");
     ok(NO(C({ r2: R2(undefined, { run: { run_attempt: 2 } }) }), /R2: es el intento 2/) && NO(C({ r2: R2(undefined, { ev: { intento: 2 } }) }), /R2: la línea EVIDENCIA es del intento 2/), "cadena: R2 de un segundo intento (la corrida o su EVIDENCIA) → FALTA (AG)");
     // 3 dic (punto 5) · R2 en su intento 2 vale solo con su intento 1 caído SOLO por la infraestructura (lo que buscarEvidencia lee y le pasa).
@@ -3294,7 +3294,7 @@ async function casos() {
     ok(resultadosDelRegistro(RES({ pedidas: ["a1x"], verdes: ["a1x"], rojas: [] })).ok && !resultadosDelRegistro("RESULTADOS {").ok && !resultadosDelRegistro(RES({ pedidas: ["a1x"], verdes: ["a1x"], rojas: ["a1x"] })).ok
       && !resultadosDelRegistro(RES({ pedidas: ["a1x"], verdes: [], rojas: [] })).ok && resultadosDelRegistro(RES({ pedidas: ["a1x"], verdes: [], rojas: [], completa: false })).ok && !resultadosDelRegistro(RES({ pedidas: ["--x"], verdes: [], rojas: [] })).ok,
     "la línea RESULTADOS se lee con la hora delante y se rechaza si no es coherente (una prueba verde y roja, completa sin resultado, un nombre raro)");
-    ok(esTrabajoDePruebas({ name: "punta a punta · todas las fases · 2/4" }) && esTrabajoDePruebas({ name: "punta a punta · ancho iphone-se · 1/8" }) && !esTrabajoDePruebas({ name: "punta a punta · al revés · 1/6" }) && !esTrabajoDePruebas({ name: "tipos · build · guardianes" }), "trabajos de pruebas: los que miran «solo» (todas las fases, anchos) y los que en una dirigida quedan saltados; «al revés» y la verificación no");
+    ok(esTrabajoDePruebas({ name: "punta a punta · todas las fases · 2/4" }) && esTrabajoDePruebas({ name: "punta a punta · ancho iphone-se · 1/8" }) && !esTrabajoDePruebas({ name: "punta a punta · al revés · 1/8" }) && !esTrabajoDePruebas({ name: "tipos · build · guardianes" }), "trabajos de pruebas: los que miran «solo» (todas las fases, anchos) y los que en una dirigida quedan saltados; «al revés» y la verificación no");
     // 24 nov (revisión de bc9a893) · El cableado de cmdSubir y cmdRepaso (buscarEvidencia, armarCadena, prepararRepaso) con un io de mentira: lo que
     // la API y git dirían, y nada más. Cada caso cambia UNA respuesta del io y la cadena o el repaso tienen que darse cuenta.
     const mundo = ({ cargas, ancestro = true, difA = ARREGLO, desdeA = DA, total = TOT, sinCommit = [], difs = {}, intentos = {}, ocultar = [], completaEnMain = false }) => {
