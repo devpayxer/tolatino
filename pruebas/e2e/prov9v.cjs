@@ -17,6 +17,14 @@ const entrar = async (p, tel) => { await p.goto(B + '/entrar'); sql(`delete from
 let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; console.log('  ✓', m); };
 const texto = async (p) => (await p.innerText('body')).replace(/\s+/g, ' ');
 const boton = (p, t) => p.locator('button, [role=button]').filter({ hasText: t instanceof RegExp ? t : new RegExp(`^${t}$`) });
+// 4 dic (CI 47420164396) · La acción de UNA llave se toca en SU fila (por el nombre de la llave), nunca por su posición en la lista: la lista es la cerrada
+// del llavero y crece (9w-6 sumó «Telnyx · aplicación de llamadas» y «Poner la llave».nth(4) dejó de ser la pública de Stripe). La fila es el
+// contenedor más hondo que tiene el nombre y la acción. Guardián: accionDeLlavePorFila.
+const enFila = (p, nombre, accion) => p.locator('div').filter({ has: p.getByText(nombre, { exact: true }) }).filter({ has: p.getByText(accion, { exact: true }) }).last().getByText(accion, { exact: true });
+// Cuántas llaves tiene un proveedor, de la lista cerrada del llavero (la misma que pinta la pestaña), no un número escrito aquí.
+const LLAVERO = fs.readFileSync(ENT.RAIZ + '/apps/web/lib/tiendas/llavero.ts', 'utf8');
+const deProv = (prov) => [...LLAVERO.matchAll(new RegExp(`^\\s+[a-z_]+: \\{ prov: "${prov}" \\}`, 'gm'))].length;
+const nombreDe = (tipo) => { const m = new RegExp(`^\\s+${tipo}: \\{ es: "([^"]+)"`, 'm').exec(LLAVERO); if (!m) throw new Error(`el llavero no nombra ${tipo}`); return m[1]; };
 const ADM = '5705550199', DAYANA = '5705550677', V = 'van-express-nyc';
 const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15';
 const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
@@ -67,7 +75,7 @@ const lecturasTabla = () => Number(sql(`select pg_stat_force_next_flush(); selec
   ok(!(await pkEnPago()).includes('pk_test_'), 'antes: el pago del viaje no trae ninguna llave pública de Stripe');
 
   console.log('2 · Pegar la llave pública: el código otra vez, el campo oculto, la forma y el entorno en el servidor');
-  await pa.getByText('Poner la llave', { exact: true }).nth(4).click(); // Telnyx (3 filas) y después Stripe: secreta, PÚBLICA
+  await enFila(pa, 'Stripe · llave pública', 'Poner la llave').click();
   await pa.getByText('Stripe · llave pública').first().waitFor();
   ok((await texto(pa)).includes('Aquí va la llave de PRUEBA (test)'), 'la hoja dice que en este entorno va la llave de prueba');
   const cod = await pedirCodigo();
@@ -115,7 +123,7 @@ const lecturasTabla = () => Number(sql(`select pg_stat_force_next_flush(); selec
   ok(sql(`select count(*) from store_secret_reads r join store_secrets s on s.id = r.secret_id where s.kind = 'stripe_publishable_key' and r.purpose like 'proveedores:%'`) === '1', 'el proceso anotó UNA lectura al abrir esa versión (no una por petición)');
 
   console.log('5 · Rotar: la nueva se usa al instante; la anterior queda retirada');
-  await pa.getByText('Rotar', { exact: true }).first().click(); await pa.getByText('Stripe · llave pública').first().waitFor();
+  await enFila(pa, 'Stripe · llave pública', 'Rotar').click(); await pa.getByText('Stripe · llave pública').first().waitFor();
   await new Promise((r) => setTimeout(r, 31000)); // ESPERA-FIJA: otro código al mismo teléfono solo se manda 30 s después del anterior (como al entrar)
   const cod2 = await pedirCodigo(); await pa.getByRole('textbox', { name: 'CÓDIGO DE 6 NÚMEROS' }).fill(cod2);
   const PK2 = 'pk_test_' + al(40);
@@ -129,13 +137,13 @@ const lecturasTabla = () => Number(sql(`select pg_stat_force_next_flush(); selec
 
   console.log('6 · Probar: la llave que se usa hoy, contra su proveedor; anotado sin el valor');
   ok(await pa.getByText('Probar', { exact: true }).count() === 0, 'la llave pública no tiene «Probar» (no hay una lectura que la use sin mandar nada)');
-  await pa.getByText('Poner la llave', { exact: true }).first().click(); await pa.getByText('Telnyx · llave de la API').first().waitFor(); // Telnyx · llave de la API
+  await enFila(pa, 'Telnyx · llave de la API', 'Poner la llave').click(); await pa.getByText('Telnyx · llave de la API').first().waitFor();
   await new Promise((r) => setTimeout(r, 31000)); // ESPERA-FIJA: otro código al mismo teléfono solo se manda 30 s después del anterior
   const cod3 = await pedirCodigo(); await pa.getByRole('textbox', { name: 'CÓDIGO DE 6 NÚMEROS' }).fill(cod3);
   const TK = 'KEY' + al(48);
   await pegar(TK, 'Llave de Telnyx de prueba 9v');
-  await pa.getByText(/TELNYX · SMS \(EL CÓDIGO PARA ENTRAR\) · 2 DE 3/).waitFor({ timeout: 20000 });
-  await pa.getByText('Probar', { exact: true }).first().click();
+  await pa.getByText(new RegExp(`TELNYX · SMS \\(EL CÓDIGO PARA ENTRAR\\) · 2 DE ${deProv('telnyx')}`)).waitFor({ timeout: 20000 });
+  await enFila(pa, 'Telnyx · llave de la API', 'Probar').click();
   await pa.getByText(/El proveedor no aceptó la llave|El proveedor no contestó|El proveedor contestó con un error|La llave sirve/).first().waitFor({ timeout: 20000 });
   const pr = sql(`select fingerprint || '|' || source || '|' || ok::text || '|' || result from store_secret_checks where kind = 'telnyx_api_key' order by id desc limit 1`).split('|');
   ok(pr[0] === sha(TK) && pr[1] === 'llavero' && /^(sirve|rechazada|sin_permiso|sin_conexion|http_\d{3})$/.test(pr[3]), `Probar: anotado con la huella de la llave en uso, de dónde vino y el resultado (${pr[2]}, ${pr[3]})`);
@@ -151,7 +159,7 @@ const lecturasTabla = () => Number(sql(`select pg_stat_force_next_flush(); selec
 
   console.log('8 · Retirar: deja de usarse al instante');
   await lista();
-  await pa.getByText('Retirar', { exact: true }).nth(1).click(); // Telnyx (la primera viva), Stripe pública (la segunda)
+  await enFila(pa, 'Stripe · llave pública', 'Retirar').click();
   await pa.getByText(/Retirar Stripe · llave pública/).first().waitFor();
   await pa.getByText('Ya no se usa', { exact: true }).first().click(); await boton(pa, 'Retirar').last().click();
   await pa.getByText(/versión 2 retirada/).first().waitFor({ timeout: 20000 });
@@ -163,7 +171,7 @@ const lecturasTabla = () => Number(sql(`select pg_stat_force_next_flush(); selec
   await pt.goto(B + '/admin/sistema/integraciones?tab=proveedores'); await pt.getByText(/STRIPE · COBROS CON TARJETA · \d DE 3/).waitFor({ timeout: 20000 });
   ok(await pt.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'a 390: sin desborde horizontal');
   await pt.screenshot({ path: OUT + 'v-proveedores-390.png', fullPage: true });
-  await pt.getByText('Poner la llave', { exact: true }).nth(1).click(); await pt.getByText('Mandar el código', { exact: true }).waitFor();
+  await enFila(pt, 'Stripe · llave pública', 'Poner la llave').click(); await pt.getByText('Mandar el código', { exact: true }).waitFor();
   await pt.screenshot({ path: OUT + 'v-pegar-390.png', fullPage: true });
   await pt.context().close();
 
@@ -183,11 +191,9 @@ const lecturasTabla = () => Number(sql(`select pg_stat_force_next_flush(); selec
     const r = await pa.evaluate(async ([tipo, codigo, motivo, valor]) => { const f = new FormData(); f.set('tipo', tipo); f.set('codigo', codigo); f.set('motivo', motivo); f.set('valor', valor); return (await fetch('/api/admin/llavero', { method: 'POST', body: f })).json(); }, [tipo, c.codigoPrueba, motivo, valor]);
     ok(r.ok === true && r.huella === sha(valor), `${tipo}: guardada, la huella que vuelve es la de lo pegado`);
   };
-  const ORDEN = ['telnyx_api_key', 'stripe_secret_key', 'ses_access_key_id', 'ses_secret_access_key', 'whatsapp_token', 'whatsapp_waba_id', 'anthropic_api_key']; // las filas con «Probar», en el orden de la pantalla
   const probarUI = async (pg, tipo, esperado) => {
     await pg.goto(B + '/admin/sistema/integraciones?tab=proveedores'); await pg.getByText(/STRIPE · COBROS CON TARJETA · \d DE 3/).waitFor({ timeout: 20000 });
-    const vivas = sql(`select kind from store_secrets where retired_at is null`).split('\n');
-    await pg.getByText('Probar', { exact: true }).nth(ORDEN.filter((k) => vivas.includes(k)).indexOf(tipo)).click();
+    await enFila(pg, nombreDe(tipo), 'Probar').click();
     await pg.getByText(esperado).first().waitFor({ timeout: 20000 });
   };
   const SIRVE = 'La llave sirve: el proveedor contestó.', RECHAZA = 'El proveedor no aceptó la llave: está revocada o se copió mal.';

@@ -25508,13 +25508,17 @@ const guardianes = {
      bucles, objetos «{ archivo, viejo }»), una constante calculada con archivoUltimaFn/ultimaDef (esas ya siguen a la función), y las pruebas que
      reescriben el archivo con otro mecanismo (replace sobre el texto leído, sed). Las tuplas que no se pudieron leer se cuentan en un aviso. Dos pisos
      (regla 10: desconfiar de un «limpio»): al menos 400 tuplas leídas y 40 dentro del cuerpo de una función, o el guardián dejó de mirar. Al revés:
-     alrevesAlrevesDefinicionVieja. */
+     alrevesAlrevesDefinicionVieja.
+     4 dic (CI 47420164396, alrevesllaves rojo) · Lo mismo con una RESTRICCIÓN: la 0273 volvió a crear store_secrets_kind_check (la lista entera, con
+     telnyx_voz_app) y el caso de secretoConDueno siguió sembrando su defecto en la de la 0213; el guardián lee la última y no lo vio. Ahora también: si
+     textoViejo cae dentro de «add constraint X … ;» y una migración POSTERIOR vuelve a hacer «add constraint X», y el guardián del caso nombra X, falla
+     igual (con la restricción y el archivo vigente). Piso propio: al menos 1 caso dentro de una restricción, o dejó de mirar. */
   alrevesSinDefinicionVieja() {
     const G = "alrevesSinDefinicionVieja", DM = "packages/db/migrations", DA = "pruebas/alreves";
     if (!existsSync(DA) || !existsSync(DM)) return falla(G, DA, 0, "falta pruebas/alreves o packages/db/migrations");
     const migs = readdirSync(DM).filter((x) => x.endsWith(".sql")).sort();
     const txt = new Map(migs.map((m) => [m, leerDisco(`${DM}/${m}`, "utf8")]));
-    const spans = new Map(), defs = new Map();
+    const spans = new Map(), defs = new Map(), restr = new Map(), defsR = new Map();
     for (const [m, t] of txt) {
       const sp = [];
       for (const x of t.matchAll(/\bcreate\s+(?:or\s+replace\s+)?function\s+(?:public\.)?"?([a-z_]\w*)"?\s*\(/gi)) {
@@ -25526,14 +25530,22 @@ const guardianes = {
         defs.get(fn).add(m);
       }
       spans.set(m, sp);
+      const rs = [];
+      for (const x of t.matchAll(/\badd\s+constraint\s+"?([a-z_]\w*)"?/gi)) {
+        const nom = x[1].toLowerCase(), fin = t.indexOf(";", x.index);
+        rs.push({ nom, ini: x.index, fin: fin < 0 ? t.length : fin });
+        if (!defsR.has(nom)) defsR.set(nom, new Set());
+        defsR.get(nom).add(m);
+      }
+      restr.set(m, rs);
     }
     // Un literal de texto (o varios unidos con «+») en la posición i; null si no se deja leer sin ejecutar nada (plantilla con ${…}, otra cosa).
-    const literal = (t, i) => {
+    const literalY = (t, i) => {
       let s = "", k = i, hubo = false;
       for (;;) {
         while (/\s/.test(t[k] ?? "")) k++;
         const q = t[k];
-        if (q !== "'" && q !== '"' && q !== "`") return hubo ? s : null;
+        if (q !== "'" && q !== '"' && q !== "`") return hubo ? [s, k] : null;
         let j = k + 1, crudo = "";
         for (; j < t.length && t[j] !== q; j++) {
           if (t[j] === "\\") { crudo += t[j] + (t[j + 1] ?? ""); j++; continue; }
@@ -25545,7 +25557,27 @@ const guardianes = {
         s += v; hubo = true; k = j + 1;
         let m = k; while (/\s/.test(t[m] ?? "")) m++;
         if (t[m] === "+") { k = m + 1; continue; }
-        return s;
+        return [s, k];
+      }
+    };
+    const literal = (t, i) => literalY(t, i)?.[0] ?? null;
+    // 4 dic · La forma «[guardián, ARCHIVO, [[buscar, poner], …]]» (alrevesllaves y otras): cada «buscar». null si algo no se deja leer.
+    const pares = (t, i) => {
+      const out = []; let k = i + 1;
+      const ws = () => { while (/\s/.test(t[k] ?? "")) k++; };
+      for (;;) {
+        ws();
+        if (t[k] === "]") return out.length ? out : null;
+        if (t[k] !== "[") return null;
+        const a = literalY(t, k + 1); if (!a) return null;
+        k = a[1]; ws(); if (t[k] !== ",") return null;
+        const b = literalY(t, k + 1); if (!b) return null;
+        k = b[1]; ws(); if (t[k] !== "]") return null;
+        k++; ws();
+        out.push(a[0]);
+        if (t[k] === ",") { k++; continue; }
+        if (t[k] === "]") return out;
+        return null;
       }
     };
     const fuente = leerDisco("guardianes/run.mjs", "utf8");
@@ -25560,7 +25592,7 @@ const guardianes = {
       const c = cuerpoDe(guardian);
       return !!c && /\bultimaFn\(/.test(c) && new RegExp(`["'\`]${fn}["'\`]`).test(c);
     };
-    let leidas = 0, enCuerpo = 0, ilegibles = 0, sinGuardian = 0;
+    let leidas = 0, enCuerpo = 0, enRestr = 0, ilegibles = 0, sinGuardian = 0;
     for (const f of readdirSync(DA).filter((x) => x.endsWith(".cjs")).sort()) {
       const t = leerDisco(`${DA}/${f}`, "utf8");
       const lineaDe = (i) => t.slice(0, i).split("\n").length;
@@ -25574,24 +25606,60 @@ const guardianes = {
       for (const m of t.matchAll(re)) {
         const mig = m[5] ?? cte.get(m[6]);
         if (!mig || !txt.has(mig)) continue;
-        const viejo = literal(t, m.index + m[0].length);
-        if (viejo === null) { ilegibles++; continue; }
-        leidas++;
-        const pos = viejo ? txt.get(mig).indexOf(viejo) : -1;
-        if (pos < 0) continue;
-        const sp = spans.get(mig).find((s) => pos >= s.ini && pos < s.fin);
-        if (!sp) continue;
-        enCuerpo++;
-        const vigente = [...(defs.get(sp.fn) ?? [])].filter((x) => x > mig).sort().pop();
-        if (!vigente) continue;
-        const guardian = m[2] ?? (m[3] ? cad.get(m[3]) : null) ?? null;
-        if (!guardian) { sinGuardian++; continue; }
-        if (!leeUltima(guardian, sp.fn)) continue;
-        falla(G, `${DA}/${f}`, lineaDe(m.index), `el caso del guardián «${guardian}» inyecta su defecto dentro de la función ${sp.fn} en ${DM}/${mig}, pero hoy la define ${DM}/${vigente} (la última, la que lee el guardián con ultimaFn): el defecto no se ve y el caso sale «no cazado». Apunta el caso al archivo vigente (archivoUltimaFn("${sp.fn}") de pruebas/lib/ultima-fn.cjs).`);
+        const ini = m.index + m[0].length;
+        const viejos = t[ini] === "[" ? pares(t, ini) : ((v) => (v === null ? null : [v]))(literal(t, ini));
+        if (viejos === null) { ilegibles++; continue; }
+        for (const viejo of viejos) {
+          leidas++;
+          const pos = viejo ? txt.get(mig).indexOf(viejo) : -1;
+          if (pos < 0) continue;
+          const rx = restr.get(mig).find((s) => pos >= s.ini && pos < s.fin);
+          if (rx) {
+            enRestr++;
+            const vigR = [...(defsR.get(rx.nom) ?? [])].filter((x) => x > mig).sort().pop();
+            const gR = m[2] ?? (m[3] ? cad.get(m[3]) : null) ?? null;
+            if (vigR && !gR) sinGuardian++;
+            else if (vigR && (cuerpoDe(gR) ?? "").includes(rx.nom))
+              falla(G, `${DA}/${f}`, lineaDe(m.index), `el caso del guardián «${gR}» inyecta su defecto dentro de la restricción ${rx.nom} en ${DM}/${mig}, pero hoy la vuelve a crear ${DM}/${vigR} (la última, la que lee el guardián): el defecto no se ve y el caso sale «no cazado». Apunta el caso al archivo vigente (archivoUltimaRestriccion de pruebas/lib/ultima-fn.cjs)`);
+            continue;
+          }
+          const sp = spans.get(mig).find((s) => pos >= s.ini && pos < s.fin);
+          if (!sp) continue;
+          enCuerpo++;
+          const vigente = [...(defs.get(sp.fn) ?? [])].filter((x) => x > mig).sort().pop();
+          if (!vigente) continue;
+          const guardian = m[2] ?? (m[3] ? cad.get(m[3]) : null) ?? null;
+          if (!guardian) { sinGuardian++; continue; }
+          if (!leeUltima(guardian, sp.fn)) continue;
+          falla(G, `${DA}/${f}`, lineaDe(m.index), `el caso del guardián «${guardian}» inyecta su defecto dentro de la función ${sp.fn} en ${DM}/${mig}, pero hoy la define ${DM}/${vigente} (la última, la que lee el guardián con ultimaFn): el defecto no se ve y el caso sale «no cazado». Apunta el caso al archivo vigente (archivoUltimaFn("${sp.fn}") de pruebas/lib/ultima-fn.cjs).`);
+        }
       }
     }
-    if (leidas < 400 || enCuerpo < 40) falla(G, DA, 0, `esperaba leer al menos 400 casos con archivo de migración (${leidas}) y 40 dentro del cuerpo de una función (${enCuerpo}): ¿cambió la forma de las pruebas o el guardián dejó de mirar?`);
+    if (leidas < 400 || enCuerpo < 40 || enRestr < 1) falla(G, DA, 0, `esperaba leer al menos 400 casos con archivo de migración (${leidas}), 40 dentro del cuerpo de una función (${enCuerpo}) y 1 dentro de una restricción (${enRestr}): ¿cambió la forma de las pruebas o el guardián dejó de mirar?`);
     if (ilegibles || sinGuardian) avisos.push(`[${G}] ${DA} — fuera de lo que mira: ${ilegibles} caso(s) con texto no literal y ${sinGuardian} sin el nombre del guardián resuelto (ver el comentario del guardián)`);
+  },
+
+  /* 4 dic (CI 47420164396, prov9v rojo dos veces: TimeoutError en «2 · Pegar la llave pública») · accionDeLlavePorFila: ninguna prueba toca la acción de
+     una llave de Sistema › Integraciones (Poner la llave, Rotar, Probar, Retirar, Subir archivo, Reemplazar, Comprobar) por su POSICIÓN en la lista
+     («getByText('Poner la llave', …).nth(4)», .first(), .last()). La lista es la cerrada del llavero y crece: 9w-6 sumó «Telnyx · aplicación de
+     llamadas» y nth(4) dejó de ser la pública de Stripe (verde en la rama que no la tenía, rojo al juntarse). La acción se toca en SU fila, por el
+     nombre de la llave (enFila en prov9v y app8a). Mira pruebas/**\/*.{cjs,mjs,js} que abren /admin/sistema/integraciones (menos pruebas/alreves/,
+     que lleva el defecto como texto). Piso: al menos 4 pruebas
+     que la abren y 8 acciones tocadas por fila (enFila), o dejó de mirar. Al revés: alrevesllaves. */
+  accionDeLlavePorFila() {
+    const G = "accionDeLlavePorFila";
+    const ACC = ["Poner la llave", "Rotar", "Probar", "Retirar", "Subir archivo", "Reemplazar", "Comprobar"];
+    const re = new RegExp(`getByText\\(\\s*(['"\`])(${ACC.join("|")})\\1\\s*(?:,\\s*\\{[^}]*\\}\\s*)?\\)\\s*\\.(nth|first|last)\\(`, "g");
+    let pruebas = 0, porFila = 0;
+    for (const f of archivos.filter((x) => /^pruebas\/.+\.(cjs|mjs|js)$/.test(x) && !x.startsWith("pruebas/alreves/"))) {   // las al revés llevan el defecto como texto
+      const t = readFileSync(f, "utf8");
+      if (!t.includes("/admin/sistema/integraciones")) continue;
+      pruebas++;
+      porFila += [...t.matchAll(/\benFila\(\s*\w+\s*,/g)].length;
+      for (const m of t.matchAll(re))
+        falla(G, f, t.slice(0, m.index).split("\n").length, `«${m[2]}».${m[3]}(…): la acción de una llave por su posición en la lista; la lista del llavero crece y la posición cambia de llave (prov9v, 4 dic). Tócala en su fila: enFila(página, 'nombre de la llave', '${m[2]}')`);
+    }
+    if (pruebas < 4 || porFila < 8) falla(G, "pruebas", 0, `esperaba al menos 4 pruebas que abren Sistema › Integraciones (${pruebas}) y 8 acciones tocadas por fila con enFila (${porFila}): ¿el guardián dejó de mirar?`);
   },
 
   /* 2 dic (main 46819799479 y 46925305029 rojos con el mismo commit que antes pasaba) · fechasDePruebaSinMesCalendario: ninguna prueba arma una fecha con

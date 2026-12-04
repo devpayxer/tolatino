@@ -20,6 +20,9 @@ const AND = 'Mozilla/5.0 (Linux; Android 14; Pixel 6a) AppleWebKit/537.36 (KHTML
 const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15';
 const rot = (app, plat, build) => ` TLApp/${app}/${plat}/1.0.0 (${build})`;
 const boton = (p, t) => p.locator('button, [role=button]').filter({ hasText: t instanceof RegExp ? t : new RegExp(`^${t}$`) });
+// 4 dic · La acción de una llave, en SU fila (por su nombre), nunca por posición: la lista cerrada del llavero crece. Guardián: accionDeLlavePorFila.
+const enFila = (p, nombre, accion) => p.locator('div').filter({ has: p.getByText(nombre, { exact: true }) }).filter({ has: p.getByText(accion, { exact: true }) }).last().getByText(accion, { exact: true });
+const APNS = 'Apple · llave de avisos (APNs)', ASC = 'App Store Connect · llave de la API';
 const ruta = (p) => new URL(p.url()).pathname + new URL(p.url()).search;
 // El puente simulado (solo en el marco de arriba): lo que inyecta la cáscara de iOS (webkit.messageHandlers.bridge + PluginHeaders).
 const PUENTE = `if (window === window.top) {
@@ -221,7 +224,7 @@ const PUENTE = `if (window === window.top) {
   pa.on('response', async (r) => { try { if (r.request().resourceType() !== 'image') respuestas.push(await r.text()); } catch { /* sin cuerpo */ } });
   await pa.goto(B + '/admin/sistema/integraciones'); await pa.getByText('LLAVES DE LAS TIENDAS · 0 DE 9').waitFor();
   await pa.screenshot({ path: OUT + 'a8a-llavero-vacio-1360.png', fullPage: true });
-  await pa.getByText('Subir archivo', { exact: true }).nth(1).click(); // APNs (segunda fila)
+  await enFila(pa, APNS, 'Subir archivo').click();
   await pa.getByText('Apple · llave de avisos (APNs)').first().waitFor();
   sql(`delete from otp_codes where purpose = 'login'`); // el límite por IP de la hora (20) cuenta las entradas de esta prueba
   await pa.getByText('Mandar el código', { exact: true }).click();
@@ -252,14 +255,14 @@ const PUENTE = `if (window === window.top) {
   ok(sql(`select fingerprint from store_secrets where kind = 'apns_key' and retired_at is null`) === H1, 'la base guarda la huella sha256 del archivo');
   ok(sql(`select position(convert_to('${cuerpo1}', 'UTF8') in blob_enc) from store_secrets where kind = 'apns_key'`) === '0' && sql(`select substr(encode(blob_enc, 'escape'), 1, 4) from store_secrets where kind = 'apns_key'`) === 'TLK1', 'en la base, solo el sobre cifrado (TLK1…), nunca el texto');
   ok(sql(`select count(*) from audit_entries where action = 'llavero.subir' and after::text like '%${H1.slice(0, 16)}%' and at >= '${T0}'`) === '1' && sql(`select count(*) from audit_entries where action like 'llavero.%' and (after::text like '%PRIVATE%' or after::text like '%${cuerpo1.slice(0, 20)}%')`) === '0', 'la auditoría dice la huella, nunca el contenido');
-  await pa.getByText('Comprobar', { exact: true }).first().click();
+  await enFila(pa, APNS, 'Comprobar').click();
   await pa.getByText('El sobre abre y la huella coincide.').waitFor();
   ok(sql(`select "by" || '|' || ok::text from store_secret_reads`) === 'servidor|true', 'comprobar abre el sobre en el servidor y queda anotado (store_secret_reads)');
   let rech = ''; try { sql(`delete from store_secrets`); } catch (e) { rech = String(e.stderr ?? e.message); } ok(/no se borra/.test(rech), 'la base no deja borrar una llave');
   rech = ''; try { sql(`update store_secret_reads set ok = false`); } catch (e) { rech = String(e.stderr ?? e.message); } ok(/solo de inserción/.test(rech), 'las lecturas son de solo inserción');
   rech = ''; try { sql(`update store_secrets set fingerprint = repeat('a', 64)`); } catch (e) { rech = String(e.stderr ?? e.message); } ok(/solo se retira/.test(rech), 'de una llave solo se retira (no se cambia la huella ni el sobre)');
   // Reemplazar.
-  await pa.getByText('Reemplazar', { exact: true }).first().click();
+  await enFila(pa, APNS, 'Reemplazar').click();
   await new Promise((r) => setTimeout(r, 31000)); // ESPERA-FIJA: otro código al mismo teléfono solo se manda 30 s después del anterior (como al entrar)
   await pa.getByText('Mandar el código', { exact: true }).click(); await pa.getByText(/MODO PRUEBAS · tu código es \d{6}/).waitFor();
   const cod2 = /tu código es (\d{6})/.exec(await texto(pa))[1];
@@ -272,12 +275,12 @@ const PUENTE = `if (window === window.top) {
   ok(T.includes(`v2 · SHA-256 ${corta(H2)}`) && T.includes('RETIRADAS · 180 DÍAS') && T.includes('Reemplazada por la versión 2'), 'reemplazar: la v2 viva, la v1 retirada con su motivo');
   ok(!(await pa.content()).includes(cuerpo2), 'tampoco el contenido de la nueva');
   // Retirar.
-  await pa.getByText('Retirar', { exact: true }).first().click();
+  await enFila(pa, APNS, 'Retirar').click();
   await pa.getByText('Ya no se usa', { exact: true }).first().click(); await boton(pa, 'Retirar').last().click();
   await pa.getByText(/versión 2 retirada/).first().waitFor();
   ok(sql(`select count(*) from store_secrets where retired_at is null`) === '0' && sql(`select count(*) from audit_entries where action = 'llavero.retirar'`) !== '0', 'retirar: ninguna viva, en la auditoría con motivo');
   // Un archivo que no es una llave .p8.
-  await pa.getByText('Subir archivo', { exact: true }).first().click();
+  await enFila(pa, ASC, 'Subir archivo').click();
   await new Promise((r) => setTimeout(r, 31000)); // ESPERA-FIJA: otro código al mismo teléfono solo se manda 30 s después del anterior
   await pa.getByText('Mandar el código', { exact: true }).click(); await pa.getByText(/MODO PRUEBAS · tu código es \d{6}/).waitFor();
   const cod3 = /tu código es (\d{6})/.exec(await texto(pa))[1];

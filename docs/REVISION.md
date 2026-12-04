@@ -7130,6 +7130,9 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 - **9w-6 · revisión en la base principal (4 dic):** una prueba de la llamada salía roja solo en la base de muchos datos: el ayudante de la prueba
   ordenaba los números de llamada como texto («1000» antes que «999») y miraba la llamada equivocada. No era la app. Arreglado en la clase: el
   guardián que ya cuidaba esto en la app ahora mira también las pruebas y los scripts (42 consultas corregidas en 19 archivos). Nada que mirar.
+  Después, dos rojas más del CI por la llave nueva de Telnyx (la de la aplicación de llamadas): una prueba tocaba «Poner la llave» por su lugar en
+  la lista (con una llave más, tocaba otra) y una prueba al revés rompía la lista de tipos vieja de la base (la 0273 la rehízo). Ahora las pruebas
+  tocan cada llave por su nombre y dos guardianes cuidan las dos cosas. Nada que mirar.
 - **Decisión tuya (9w-6, pendiente):** lo elegido por ser lo más seguro y reversible; cada número se cambia en Configuración sin tocar código.
   (1) **El cortafuegos de Cloudflare** tiene que dejar pasar los avisos de Telnyx a `/api/llamada/telnyx` (igual que hoy los del SMS): ¿lo abro
   cuando llegue el Paquete AZ #1? Mientras: cerrado (en el sandbox no hace falta: corre el simulador). (2) **Límites:** «Llamar» vale 60 s; 6

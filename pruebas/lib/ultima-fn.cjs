@@ -14,4 +14,15 @@ function archivoUltimaFn(nombre) {
   if (!f) throw new Error(`ninguna migración define ${nombre}()`);
   return f;
 }
-module.exports = { archivoUltimaFn };
+// 4 dic · Lo mismo con una restricción («add constraint <nombre>»): la 0273 volvió a crear store_secrets_kind_check y el caso de secretoConDueno siguió
+// rompiendo la de la 0213 (alrevesllaves rojo en el CI). El guardián alrevesSinDefinicionVieja lo caza; con esto el caso sigue a la restricción solo.
+function archivoUltimaRestriccion(nombre) {
+  const re = new RegExp(`add constraint ${nombre}\\b`);
+  let f = null;
+  for (const x of fs.readdirSync(path.join(RAIZ, DIR)).filter((y) => y.endsWith('.sql')).sort()) {
+    if (re.test(fs.readFileSync(path.join(RAIZ, DIR, x), 'utf8'))) f = `${DIR}/${x}`;
+  }
+  if (!f) throw new Error(`ninguna migración crea la restricción ${nombre}`);
+  return f;
+}
+module.exports = { archivoUltimaFn, archivoUltimaRestriccion };
