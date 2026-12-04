@@ -7076,7 +7076,9 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   queda **activa sola** (sin un paso más del equipo). (3) La espera entre el aviso previo y la decisión adversa final es de **7 días hábiles**
   (nunca menos de 5). (4) Los antecedentes se **renuevan cada año**. (5) La copia de un documento reemplazado o vencido se **borra a los 90 días**
   (queda la fila con su estado; pregunta A-61 al abogado). (6) Aprobar documentos lo hace quien tiene Repartidores › aprobar; decidir antecedentes,
-  quien tiene Confianza › aprobar.
+  quien tiene Confianza › aprobar. (7) El archivo de un documento solo lo abren su dueño y quien lo revisa (Repartidores › aprobar); soporte y lectura
+  ven la cola, no la foto. (8) Si la persona disputó el reporte, el aviso final nunca sale solo: lo decide una persona de Confianza (si el
+  proveedor corrige el reporte, queda la señal para ella). Revisión de Fable (4 dic): cinco arreglos antes de subir, hechos por Opus.
 
 ## El sandbox por https://pruebas.tolatino.com (3 dic, Paquete 8-0) — hecho: cifrado de punta a punta
 

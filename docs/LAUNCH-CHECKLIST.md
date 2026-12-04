@@ -5640,6 +5640,34 @@ hecha o apagada por su interruptor con la decisión del fundador._
       «Ver» con `enlaceDocumento` del equipo, aprobar o rechazar con su motivo), Confianza (decidir «consider» y la decisión adversa con
       `decidirAntecedentes`; Repartidor 360° con `antecedentesDe`) y Configuración › Repartidor (`docs_rep_retener_dias`, `antecedentes_espera_dias`,
       `antecedentes_renovar_dias`). Funciones con permiso, ciudad, «nunca sobre su persona» y auditoría ya están; falta su ayuda de admin.
+- [ ] **→ 9w-12** · **Antecedentes: avisar al proveedor con la fila bloqueada (revisión 9w-5):** `decidirAntecedentes` y el aviso final del barrido
+      (`lib/repartidor-papeles.ts`) llaman al proveedor y DESPUÉS bloquean la verificación. Con el proveedor real: `for update` de la fila, volver a
+      mirar su estado y recién entonces llamar al proveedor (con su llave de idempotencia), para que dos decisiones a la vez no manden dos cartas.
+- [ ] **→ 9w-12** · **Antecedentes: el mapa de eventos de Checkr (revisión 9w-5):** hoy `estadoDe` trata `report.suspended` como cancelada (en Checkr
+      es una pausa: falta información de la persona) y `report.resumed` como cierre de la disputa (en Checkr no lo es necesariamente). Verificarlo con su
+      documentación al conectar el adaptador real y corregir el mapa (y su caso al revés).
+- [ ] **→ 9w-12** · **Antecedentes: sin espera entre verificaciones (revisión 9w-5):** tras una adversa final, una vencida o una cancelada se puede
+      pedir otra al momento (cada una cuesta $30–55). Poner una espera mínima o un tope por persona antes de encender el servicio real.
+- [ ] **→ 9w-12** · **Pregunta A-54 al abogado: los días hábiles y los feriados (revisión 9w-5):** `dias_habiles_despues` (0272) cuenta de lunes a
+      viernes y no descuenta feriados. Si el abogado dice que sí, la tabla de feriados por ciudad entra en la espera de la decisión adversa.
+- [ ] **→ 9b** · **Lista blanca de formatos en todas las subidas (revisión 9w-5, clase previa):** sharp acepta SVG (y otros formatos) como entrada; las
+      subidas (fotos, documentos del repartidor, mensajes) deben mirar `metadata().format` contra una lista (jpeg, png, webp, heic) antes de re-codificar.
+- [ ] **→ 9w-12** · **Escala del barrido de los papeles (revisión 9w-5):** `papeles_barrido` evalúa `driver_papeles_vigentes` por cada activo cada minuto
+      (y la vuelta nueva, `driver_indep_requisitos` por cada persona en el alta o en pausa); y el aviso «por vencer» toma siempre los mismos 500, así que
+      los siguientes nunca reciben aviso. Marca de «avisado» por tramo o cursor, y la red de seguridad por tandas rotativas.
+- [ ] **→ 9w-12** · **Cuenta borrada con papeles en curso (revisión 9w-5):** al borrar la cuenta, sus documentos pendientes siguen en la cola del equipo
+      y su verificación no se cancela con el proveedor. Al borrar: sacar los pendientes de la cola (estado) y cancelar la verificación con el proveedor.
+- [ ] **→ 9w-12** · **Webhook de antecedentes sin tope sin content-length (revisión 9w-5):** `req.text()` lee el cuerpo entero aunque no traiga
+      `content-length`; leerlo con tope por partes como `leerFormulario` antes de medirlo.
+- [ ] **→ 9w-12** · **Ampliar `antecedentesSinDatoSensible` con el adaptador real (revisión 9w-5):** hoy mira los archivos con «antecedentes»,
+      «repartidor-papeles» o «repartidor/documento» en el nombre; con el adaptador de Checkr, incluir sus archivos y cazar `JSON.stringify` del evento o
+      del reporte hacia la auditoría o un log.
+- [ ] **→ 9w-12** · **Archivo huérfano de un documento (revisión 9w-5):** si el proceso muere entre `guardarObjeto` y el insert de `driver_documents`,
+      el archivo queda en `privado/docs/` sin fila. Barrido de huérfanos de ese prefijo (como `almacenSinHuerfanas`).
+- [ ] **→ 9w-9** · **`antecedentes_cancelar` sin permiso ni auditoría (revisión 9w-5):** hoy solo la usa el servidor cuando el proveedor no pudo crear
+      la invitación. Cuando el Super Admin la exponga («retirar la verificación»), con Confianza › aprobar, su ciudad, «nunca sobre su persona» y auditoría.
+- [ ] **→ 9w-9** · **El motivo «antecedentes» de la pausa solo lo ve Confianza (revisión 9w-5, plan §5.5.5):** `indep_status_reason` = «antecedentes»
+      no debe salir en Colas, el 360° ni ninguna vista de quien no tiene Confianza › ver; a los demás, «en pausa por sus papeles».
 - [ ] **→ 9w-12** · **Un PDF del repartidor se guarda tal cual (9w-5):** la foto se vuelve a codificar sin metadatos; el PDF no (solo se mira que
       empiece con `%PDF-`). Se entrega privado, con `nosniff` y solo a su dueño o al equipo, pero puede traer JavaScript o metadatos. Decidir si se
       convierte a imagen o se limpia antes de guardar, o si se entrega como descarga (`attachment`) con `Content-Security-Policy: sandbox`.
