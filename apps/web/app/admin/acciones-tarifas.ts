@@ -5,7 +5,7 @@
    calcula: llama a simularViaje, que llama a cotizacion_calcular, la cuenta con la que cotiza de verdad (guardián simuladorEsLaCotizacion). */
 import { revalidatePath } from "next/cache";
 import { staff } from "@/lib/admin";
-import { anularTarifa, malTiempo, nuevaTarifa, simularViaje, type Simulado, type ValoresTarifa } from "@/lib/reparto-tarifas";
+import { anularTarifa, horasValidas, malTiempo, nuevaTarifa, simularViaje, type Simulado, type ValoresTarifa } from "@/lib/reparto-tarifas";
 import type { ResAdm } from "./acciones-colas";
 import { idioma } from "@/lib/idioma";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -13,11 +13,11 @@ import { dosIdiomas } from "@/lib/dos-idiomas";
 const listo = () => revalidatePath("/admin/repartidores/tarifas");
 const sinSesion = (E2: (a: string, b: string) => string): ResAdm => ({ ok: false, mensaje: E2("Tu sesión no sirve para esto.", "Your session can't do this.") });
 
-export async function tarifaGuardar(ciudad: string, valores: ValoresTarifa, zonaExtraCents: number | null, motivo: string, vista: string | null, desde: string | null): Promise<ResAdm> {
+export async function tarifaGuardar(ciudad: string, valores: ValoresTarifa, zonaExtraCents: number | null, motivo: string, vista: string | null, desde: string | null, aPartirDe: string | null = null): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s) return sinSesion(E2);
-  const r = await nuevaTarifa(s, String(ciudad ?? ""), valores, String(motivo ?? ""), vista ? String(vista) : null, { desde: desde ? String(desde) : null, zonaExtraCents: zonaExtraCents ?? null });
+  const r = await nuevaTarifa(s, String(ciudad ?? ""), valores, String(motivo ?? ""), vista ? String(vista) : null, { desde: desde ? String(desde) : null, aPartirDe: aPartirDe ? String(aPartirDe) : null, zonaExtraCents: zonaExtraCents ?? null });
   if (!r.ok) return { ok: false, mensaje: E2(r.msg.es, r.msg.en) };
   listo();
   return { ok: true, mensaje: E2("Tarifa guardada · ya la ven los repartidores", "Rate saved · drivers see it now") };
@@ -35,7 +35,10 @@ export async function tarifaMalTiempo(ciudad: string, prender: boolean, horas: s
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s) return sinSesion(E2);
-  const r = await malTiempo(s, String(ciudad ?? ""), prender === true, Number(String(horas ?? "").replace(/\D/g, "") || 0), String(motivo ?? ""));
+  // Las horas son un número entero de 1 o 2 cifras tal cual: «.5», «-3», «1h» o vacío no se interpretan (no se limpian caracteres).
+  const h = horasValidas(horas);
+  if (prender === true && h === null) return { ok: false, mensaje: E2("Escribe las horas como un número entero, de 1 a 24.", "Write the hours as a whole number, from 1 to 24.") };
+  const r = await malTiempo(s, String(ciudad ?? ""), prender === true, prender === true ? (h as number) : 0, String(motivo ?? ""));
   if (!r.ok) return { ok: false, mensaje: E2(r.msg.es, r.msg.en) };
   listo();
   return { ok: true, mensaje: prender ? E2("Mal tiempo prendido", "Bad weather on") : E2("Mal tiempo apagado", "Bad weather off") };

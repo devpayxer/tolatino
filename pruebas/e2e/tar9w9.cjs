@@ -52,7 +52,7 @@ async function parteA() {
   const auditados = [];
   const RUTA = cargar('apps/web/lib/ruta.ts', { './db': base, './admin': { auditar: async () => {} }, './config': { valores: async () => ({}) }, './reparto-comun': cargar('apps/web/lib/reparto-comun.ts') });
   const T = cargar('apps/web/lib/reparto-tarifas.ts', { './db': base, './ruta-servidor': RS, './ruta': RUTA, './admin': { auditar: async (_c, a) => { auditados.push(a); } } });
-  const uid = (await C.query(`select id from users order by created_at limit 1`)).rows[0].id;
+  const uid = (await C.query(`select id from users order by created_at, id limit 1`)).rows[0].id;
   const S1 = { id: uid, puede: () => true, cities: [] };
   const CENTRO = { lat: 40.9580, lng: -75.9720 }, ORIGEN = { lat: 40.9700, lng: -75.9790 }, DESTINO = { lat: 40.9150, lng: -75.9450 };
   try {
@@ -134,6 +134,8 @@ async function parteA() {
     ok(linea(await cot('envio', CENTRO, ORIGEN), 'zone') === 200, 'zone_on prendido: recoger en el Centro suma la zona (+$2.00)');
     await guardarCon({ zone_on: true }, { zonaExtraCents: 500 });
     ok(linea(await cot('envio', CENTRO, ORIGEN), 'zone') === 500 && (await ver()).zonas[0].extraCents === 500, 'zone_extra: el extra de la zona cambia a +$5.00 (misma zona, versión nueva)');
+    const aZ = auditados.filter((x) => x.action === 'reparto.tarifa.nueva').pop();
+    ok(aZ && aZ.before.zonas[0].extra === 200 && aZ.after.zonas[0].extra === 500 && Array.isArray(aZ.after.picos) && Array.isArray(aZ.before.picos), 'la auditoría guarda el cambio de zona (antes +$2.00, después +$5.00) y las horas pico');
     await guardarCon({ zone_on: false });
     ok(linea(await cot('envio', CENTRO, ORIGEN), 'zone') === undefined, 'zone_on apagado: sin zona');
     await guardarCon({ rain_cents: 250 });
@@ -169,8 +171,9 @@ async function parteA() {
     ok(!lejos.ok && /Muy lejos/.test(lejos.msg.es), `max_miles: con 0.5 mi, este viaje ya no se cotiza («${lejos.ok ? '' : lejos.msg.es}»)`);
     await guardarCon({ max_miles: 8 });
     await guardarCon({ accept_seconds: 90 });
-    const fn = (await C.query(`select count(*)::int as n from pg_proc where prosrc like '%r.accept_seconds%'`)).rows[0].n;
-    ok(vals.accept_seconds === 90 && (await T.tarifaVigente('hzl')).accept_seconds === 90 && fn > 0, 'accept_seconds: la tarifa vigente trae 90 s y la oferta de despacho (0271) los lee de ella');
+    const fn = (await C.query(`select count(*)::int as n from pg_proc where proname = 'despacho_ofrecer' and prosrc like '%r.accept_seconds%'`)).rows[0].n;
+    const dsp = require('fs').readFileSync(path.join(RAIZ, 'pruebas/alreves/alrevesDespacho.cjs'), 'utf8');
+    ok(vals.accept_seconds === 90 && (await T.tarifaVigente('hzl')).accept_seconds === 90 && fn === 1 && dsp.includes('ok(dura === acc'), 'accept_seconds: la tarifa vigente trae 90 s, despacho_ofrecer (0271) los lee de ella y alrevesDespacho prueba que la oferta vence a esos segundos');
 
     // 5. Hora pico que cruza la medianoche: se parte en dos ventanas, sin migración
     console.log('\n5. Una hora pico de 10 PM a 2 AM');
@@ -197,11 +200,19 @@ async function parteA() {
     ok(!antes2.ok && /programada/.test(antes2.msg.es) && /scheduled/.test(antes2.msg.en), 'cambiarla sin la fecha: «hay una tarifa programada…» (ES/EN)');
     const desde = await T.nuevaTarifa(S1, 'hzl', { ...Xg.valores, per_mile_cents: 85 }, 'A partir de su fecha', Xg.ultima, { desde: Xg.programada.desde });
     ok(desde.ok, 'cambiarla «a partir de» la fecha de la programada sí entra');
+    const Xh2 = await T.tarifaParaEditar(S1, 'hzl');
+    const porId = await T.nuevaTarifa(S1, 'hzl', { ...Xh2.valores, per_mile_cents: 86 }, 'A partir de su id', Xh2.ultima, { aPartirDe: Xh2.programada.id });
+    const filaP = (await C.query(`select (select effective_from from delivery_rates where id = $1::bigint) = (select effective_from from delivery_rates where id = $2::bigint) as igual`, [Xh2.programada.id, porId.id ?? 0])).rows[0];
+    ok(porId.ok && filaP.igual, 'cambiarla por su id: la nueva nace con la fecha EXACTA de la base (sin recortar microsegundos)');
+    ok(!(await T.nuevaTarifa(S1, 'hzl', Xh2.valores, 'Id que no existe', (await T.tarifaParaEditar(S1, 'hzl')).ultima, { aPartirDe: '999999999' })).ok, 'por un id que no existe, no entra');
     const Xh = await T.tarifaParaEditar(S1, 'hzl');
     const an = await T.anularTarifa(S1, 'hzl', Xh.ultima, 'Se programó por error');
     const Xi = await T.tarifaParaEditar(S1, 'hzl');
     ok(an.ok && Xi.ultima !== Xh.ultima && Xi.historial.some((h) => h.anulada && h.motivo === 'Se programó por error'), 'anular la programada: deja de contar y el historial dice quién y por qué');
-    ok(!(await T.anularTarifa(S1, 'hzl', Xi.ultima, 'x ')).ok, 'una que ya está en vigor no se anula (ni sin motivo)');
+    const vig = (await C.query(`select id::text from delivery_rates where city_id = 'hzl' and effective_from <= now() order by effective_from desc, delivery_rates.id desc limit 1`)).rows[0].id;
+    const anuV = await T.anularTarifa(S1, 'hzl', vig, 'Se programó por error');
+    ok(!anuV.ok && /ya entró en vigor/.test(anuV.msg.es) && /already in effect/.test(anuV.msg.en), 'una que ya está en vigor no se anula (motivo válido: lo rechaza la regla de «en vigor», no la del motivo)' + (anuV.ok ? '' : ' «' + anuV.msg.es + '»'));
+    ok(!(await T.anularTarifa(S1, 'hzl', vig, 'x ')).ok && (await C.query(`select 1 from delivery_rate_voids where rate_id = $1::bigint`, [vig])).rowCount === 0, 'y sin motivo tampoco (y la vigente no quedó anulada)');
 
     // 7. Ciudad sin abrir
     console.log('\n7. Ciudad sin abrir');
@@ -214,16 +225,53 @@ async function parteA() {
     ok(Xb.puedeCambiar === true && Xb.ciudad.abierta === true, 'una ciudad en beta sí se edita (ya recibe a sus invitados; la tarifa se afina antes de abrir)');
     await C.query(`update cities set status = 'on' where id = 'hzl'`);
 
+    // 7a. Lo que el servidor comprueba aunque la pantalla no lo ofrezca (revisión de Opus)
+    console.log('\n7a. Servidor: nada a medias, horas, ciudad cerrada, fecha pasada, «Cobrar ahora», picos que se pisan');
+    ok(['.5', '-3', '', ' ', '1h', '1 2', '123', 'x'].every((h) => T.horasValidas(h) === null) && T.horasValidas('3') === 3 && T.horasValidas(' 12 ') === 12 && T.horasValidas(5) === null, 'las horas del mal tiempo: «.5», «-3», «1h», vacío y «123» se rechazan; «3» y «12» valen');
+    await C.query(`update cities set status = 'soon' where id = 'hzl'`);
+    const aCer = await T.anularTarifa(S1, 'hzl', '1', 'Con la ciudad cerrada'), mCer = await T.malTiempo(S1, 'hzl', true, 2, 'Con la ciudad cerrada');
+    ok(!aCer.ok && /no está abierta/.test(aCer.msg.es) && !mCer.ok && /no está abierta/.test(mCer.msg.es) && /isn't open/.test(mCer.msg.en), 'anular y mal tiempo también piden la ciudad abierta (en el servidor)');
+    await C.query(`update cities set status = 'on' where id = 'hzl'`);
+    for (let i = 0; i < 4; i++) { const xp = await T.tarifaParaEditar(S1, 'hzl'); if (!xp.programada) break; await T.anularTarifa(S1, 'hzl', xp.programada.id, 'Limpiar las programadas de prueba'); }
+    const Xz = await T.tarifaParaEditar(S1, 'hzl');
+    ok(!Xz.programada, 'sin tarifas programadas antes de seguir (las anuladas de la sección 6)');
+    const nTar = async () => (await C.query(`select count(*)::int as n from delivery_rates where city_id = 'hzl'`)).rows[0].n;
+    const pasada = await T.nuevaTarifa(S1, 'hzl', Xz.valores, 'Fecha pasada', Xz.ultima, { desde: new Date(Date.now() - 5000).toISOString() });
+    ok(!pasada.ok && /pasada/.test(pasada.msg.es), 'una fecha de inicio apenas en el pasado (5 s) se rechaza');
+    const sinTx = { ...S1, puede: (r, a) => r === 'plan' || (r === 'tx' && false) };
+    const n0 = await nTar(), cash = await T.nuevaTarifa(sinTx, 'hzl', { ...Xz.valores, cashout_bp: Xz.valores.cashout_bp + 10 }, 'Cambio de Cobrar ahora', Xz.ultima);
+    ok(!cash.ok && /Cobrar ahora/.test(cash.msg.es) && (await nTar()) === n0, 'los montos de «Cobrar ahora» piden también «Transacciones › aprobar» (y no se escribió nada)');
+    const solape = await T.nuevaTarifa(S1, 'hzl', Xz.valores, 'Picos que se pisan', Xz.ultima, { picos: [{ dias: [1], desde: '10:00', hasta: '14:00' }, { dias: [1, 2], desde: '13:00', hasta: '16:00' }] });
+    ok(!solape.ok && /se pisan/.test(solape.msg.es) && (await nTar()) === n0, 'dos horas pico que se pisan el mismo día no se guardan');
+    // Nada a medias: con DOS zonas, cambiar «el» extra no se puede; la tarifa tampoco se guarda a medias (antes del insert, no después).
+    const dos = await T.nuevaTarifa(S1, 'hzl', Xz.valores, 'Dos zonas de prueba', Xz.ultima, { zonas: [
+      { nombre: 'Norte', extraCents: 100, poligono: [{ lat: 40.97, lng: -75.99 }, { lat: 40.97, lng: -75.97 }, { lat: 40.99, lng: -75.97 }] },
+      { nombre: 'Sur', extraCents: 300, poligono: [{ lat: 40.90, lng: -75.99 }, { lat: 40.90, lng: -75.97 }, { lat: 40.92, lng: -75.97 }] }] });
+    ok(dos.ok, 'una tarifa con dos zonas entra (por la API, la pantalla no las edita)');
+    const Xd = await T.tarifaParaEditar(S1, 'hzl'), nd = await nTar(), ad = auditados.length;
+    const medio = await T.nuevaTarifa(S1, 'hzl', Xd.valores, 'Extra con dos zonas', Xd.ultima, { zonaExtraCents: 500 });
+    ok(!medio.ok && /una sola zona/.test(medio.msg.es) && (await nTar()) === nd && auditados.length === ad && (await T.tarifaParaEditar(S1, 'hzl')).ultima === Xd.ultima, 'extra de zona con dos zonas: se rechaza ANTES de escribir (ni tarifa nueva, ni auditoría, la última sigue igual)');
+    const Xv = await T.tarifaParaEditar(S1, 'hzl');
+    const vuelta = await T.nuevaTarifa(S1, 'hzl', Xv.valores, 'Una zona otra vez', Xv.ultima, { zonas: [{ nombre: 'Centro', extraCents: 200, poligono: [{ lat: 40.95, lng: -75.98 }, { lat: 40.95, lng: -75.96 }, { lat: 40.97, lng: -75.96 }] }] });
+    ok(vuelta.ok, 'se vuelve a una zona (para seguir con las demás comprobaciones)');
+
     // 7b. Pausar pagos (Repartidor 360°): motivo, su propia cuenta, la ciudad del rol
     console.log('\n7b. Pausar pagos de un repartidor');
     const D = cargar('apps/web/lib/repartidor-dinero.ts', { './db': base, './admin': { auditar: async (_c, a) => { auditados.push(a); } }, './cobro-fuera': { SIN_RESPUESTA: new Set() }, './pagos/pasarela': { pasarela: {} }, './pagos/verificacion': {}, './cobros': {} });
-    const uRep = (await C.query(`select id::text from users u where id <> $1 and not exists (select 1 from driver_stripe_accounts a where a.user_id = u.id) order by created_at limit 1`, [uid])).rows[0].id;
+    const uRep = (await C.query(`select id::text from users u where id <> $1 and not exists (select 1 from driver_stripe_accounts a where a.user_id = u.id) order by u.created_at, u.id limit 1`, [uid])).rows[0].id;
     await C.query(`insert into driver_profiles (user_id, city_id, display_name) values ($1, 'hzl', 'Prueba pausa')`, [uRep]);
     await C.query(`insert into driver_stripe_accounts (user_id, city_id, stripe_account_id, simulated) values ($1, 'hzl', 'acct_sim_9w9pausa', true)`, [uRep]);
     const aud0 = auditados.length;
     ok(!(await D.pausarPagos(S1, uRep, true, 'ab')).ok, 'pausar pagos sin motivo (menos de 3 letras) no pasa');
     ok(!(await D.pausarPagos({ ...S1, puede: (s, a) => a === 'ver' }, uRep, true, 'Revisión de la cuenta')).ok, 'pausar pagos sin permiso (Transacciones › aprobar) no pasa');
     ok(!(await D.pausarPagos(S1, uid, true, 'Revisión de la cuenta')).ok, 'su propia cuenta no la pausa');
+    const ot = await D.pausarPagos({ ...S1, cities: ['rdg'] }, uRep, true, 'Revisión de la cuenta');
+    ok(!ot.ok && /ciudad tuya/.test(ot.msg.es) && /isn't in one of your cities/.test(ot.msg.en), 'otra ciudad: lo dice claro (no «ya estaba así»)');
+    const uSin = (await C.query(`select id::text from users u where id not in ($1, $2) and not exists (select 1 from driver_stripe_accounts a where a.user_id = u.id) order by u.created_at, u.id limit 1`, [uid, uRep])).rows[0].id;
+    const sc = await D.pausarPagos(S1, uSin, true, 'Revisión de la cuenta');
+    ok(!sc.ok && /cuenta de pagos/.test(sc.msg.es), 'sin cuenta de pagos: lo dice (no «ya estaba así»)');
+    ok(!(await D.saldoRepartidor({ ...S1, cities: ['rdg'] }, uRep)) && !!(await D.saldoRepartidor(S1, uRep)) && !!(await D.saldoRepartidor({ ...S1, cities: ['hzl'] }, uRep)), 'el saldo de una persona solo lo ve el equipo de su ciudad');
+    ok((await D.movimientos({ staff: { ...S1, cities: ['rdg'] } }, uRep)) === null && (await D.movimientos({ staff: S1 }, uRep)) !== null, 'y su libro también');
     ok(!(await D.pausarPagos({ ...S1, cities: ['rdg'] }, uRep, true, 'Revisión de la cuenta')).ok && (await C.query(`select payouts_paused from driver_stripe_accounts where user_id = $1`, [uRep])).rows[0].payouts_paused === false, 'una ciudad que no es la del rol no la pausa');
     ok(auditados.length === aud0, 'lo que no pasó no dejó auditoría');
     ok((await D.pausarPagos(S1, uRep, true, 'Revisión de la cuenta')).ok, 'pausar con motivo, con permiso y en su ciudad pasa');
@@ -247,7 +295,7 @@ async function parteA() {
     const cfg = (await C.query(`select key, editable from config_keys where key = any ($1)`, [['despacho_programado_min', 'despacho_punto_seg', 'despacho_vencidas_desconectan', 'despacho_ronda_n', 'docs_rep_retener_dias', 'antecedentes_espera_dias', 'antecedentes_renovar_dias', 'repartidor_pago_dia', 'connect_cuenta_mes_cents', 'connect_pago_cents', 'connect_instant_bp', 'connect_tope_mes_cents']])).rows;
     ok(cfg.length === 12 && cfg.every((x) => x.editable === (x.key !== 'repartidor_pago_dia')), `Configuración trae las 12 claves del reparto, editables salvo el día del pago (fijo los lunes por decisión del fundador) (${cfg.length})`);
   } catch (e) {
-    fallas++; console.log(`  ✗ la parte A se cortó: ${e.stack || e.message}`);
+    checks++; fallas++; console.log(`  ✗ CORTADA la parte A tras ${checks - 1} comprobaciones: ${e.stack || e.message}`);
   } finally {
     await C.query('rollback').catch(() => {});
     await C.end().catch(() => {});
@@ -314,8 +362,8 @@ async function parteB() {
 }
 
 (async () => {
-  try { await parteA(); } catch (e) { fallas++; console.log(`✗ parte A: ${e.stack || e.message}`); }
-  if (!process.env.TAR9W9_SOLO_A) { try { await parteB(); } catch (e) { fallas++; console.log(`✗ parte B: ${e.stack || e.message}`); } }
+  try { await parteA(); } catch (e) { checks++; fallas++; console.log(`✗ CORTADA parte A: ${e.stack || e.message}`); }
+  if (!process.env.TAR9W9_SOLO_A) { try { await parteB(); } catch (e) { checks++; fallas++; console.log(`✗ CORTADA parte B: ${e.stack || e.message}`); } }
   console.log(`\n${fallas ? '✗' : '✓'} tar9w9: ${checks - fallas}/${checks} comprobaciones`);
   process.exit(fallas ? 1 : 0);
 })();

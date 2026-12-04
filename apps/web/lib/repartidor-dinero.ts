@@ -325,6 +325,13 @@ async function cerrarDevolucionTramo(r: Dv, refund: string): Promise<boolean> {
 }
 
 /* ════════════════════ El saldo y los movimientos ════════════════════ */
+/* 9w-9 · El saldo y el libro de una persona solo los ve el equipo de SU ciudad (sin ciudades en el rol: todas). La ciudad de la persona es la de su perfil
+   de repartidor o la de su cuenta de pagos. */
+async function esDeSuCiudad(s: Staff, userId: string): Promise<boolean> {
+  const C = s.cities ?? [];
+  if (!C.length) return true;
+  return ((await db().query(`select 1 from driver_profiles where user_id = $1::uuid and city_id = any($2::text[]) union all select 1 from driver_stripe_accounts where user_id = $1::uuid and city_id = any($2::text[])`, [userId, C])).rowCount ?? 0) > 0;
+}
 export type Saldo = { saldo: number; disponible: number; retenido: number; cuenta: { estado: string; pagos: boolean; instante: boolean; banco: string | null; pausada: boolean } | null };
 async function saldoDe(userId: string): Promise<Saldo> {
   const r = (await db().query<{ saldo: string; disp: string; ret: string; estado: string | null; pagos: boolean | null; instante: boolean | null; banco: string | null; pausada: boolean | null }>(
@@ -341,7 +348,7 @@ export async function miSaldo(yo: string, de: string = yo): Promise<Saldo | null
 }
 /* El del equipo (Super Admin › Pagos a repartidores, 9w-9): con «Transacciones › ver». */
 export async function saldoRepartidor(s: Staff, userId: string): Promise<Saldo | null> {
-  if (!s.puede("tx", "ver") || !UUID.test(userId)) return null;
+  if (!s.puede("tx", "ver") || !UUID.test(userId) || !(await esDeSuCiudad(s, userId))) return null;
   return saldoDe(userId);
 }
 
@@ -350,6 +357,7 @@ export type Movimiento = { id: string; clase: string; monto: number; tramo: stri
 export async function movimientos(quien: { yo: string } | { staff: Staff }, userId: string, cursor: string | null = null, tope = 30): Promise<{ filas: Movimiento[]; siguiente: string | null } | null> {
   if (!UUID.test(userId)) return null;
   if ("yo" in quien ? quien.yo !== userId : !quien.staff.puede("tx", "ver")) return null;
+  if (!("yo" in quien) && !(await esDeSuCiudad(quien.staff, userId))) return null;
   const n = Math.min(Math.max(1, Math.floor(tope)), 100);
   const c = cursor && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z\|[0-9]{1,18}$/.test(cursor) ? cursor.split("|") : null;
   // La nota del equipo solo la ve el equipo: una consulta fija por cada quien (nunca el texto armado).
@@ -405,8 +413,15 @@ export async function pausarPagos(s: Staff, userId: string, pausar: boolean, mot
       `update driver_stripe_accounts set payouts_paused = $2, paused_reason = case when $2 then $3 else null end, paused_by = case when $2 then $4::uuid else null end, paused_at = case when $2 then now() else null end
         where user_id = $1::uuid and payouts_paused <> $2 and (cardinality($5::text[]) = 0 or city_id = any($5::text[])) returning city_id as ciudad`, [userId, pausar, m, s.id, s.cities]);
     if (u.rowCount) await auditar(c, { actor: s.id, action: pausar ? "repartidor.pagos_pausa" : "repartidor.pagos_reanuda", targetKind: "user", targetId: userId, city: u.rows[0]!.ciudad, reason: m });
-    return u.rowCount ?? 0;
+    if (u.rowCount) return 1;
+    // Nada cambió: decir por qué (no es de su ciudad, no tiene cuenta de pagos, o ya estaba así), no siempre «ya estaba así».
+    const a = (await c.query<{ ciudad: string }>(`select city_id as ciudad from driver_stripe_accounts where user_id = $1::uuid`, [userId])).rows[0];
+    if (!a) return "sinCuenta" as const;
+    if (s.cities.length && !s.cities.includes(a.ciudad)) return "otraCiudad" as const;
+    return 0;
   });
+  if (n === "sinCuenta") return no("Ese repartidor todavía no tiene cuenta de pagos.", "That driver doesn't have a payout account yet.");
+  if (n === "otraCiudad") return no("Esa cuenta no es de una ciudad tuya.", "That account isn't in one of your cities.");
   if (n === "suyo") return no("Esa cuenta es tuya, o se juntó con la tuya: lo decide otra persona del equipo.", "That account is yours, or was merged with yours: another team member decides it.");
   return n ? { ok: true } : no("Esa cuenta ya estaba así.", "That account was already like that.");
 }

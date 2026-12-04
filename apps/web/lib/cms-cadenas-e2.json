@@ -545,6 +545,7 @@
   {"id":"ADM-ACCIONES-PLANES.e2-ffbee592812e","es":"El motivo va hasta 300 letras.","en":"The reason can be up to 300 characters.","max_len":60,"locked":false,"n":1,"donde":["app/admin/acciones-planes.ts"]},
   {"id":"ADM-ACCIONES-REPARTIDORES.e2-57edca8c3e60","es":"Tu rol solo puede ver Repartidores.","en":"Your role can only view Couriers.","max_len":60,"locked":false,"n":2,"donde":["app/admin/acciones-repartidores.ts"]},
   {"id":"ADM-ACCIONES-REPARTIDORES.e2-8dfa8969a155","es":"Tu rol no sanciona repartidores.","en":"Your role does not sanction couriers.","max_len":60,"locked":false,"n":2,"donde":["app/admin/acciones-repartidores.ts"]},
+  {"id":"ADM-ACCIONES-TARIFAS.e2-186be1751772","es":"Escribe las horas como un número entero, de 1 a 24.","en":"Write the hours as a whole number, from 1 to 24.","max_len":80,"locked":false,"n":1,"donde":["app/admin/acciones-tarifas.ts"]},
   {"id":"ADM-ACCIONES-TARIFAS.e2-71794690fc6b","es":"Mal tiempo prendido","en":"Bad weather on","max_len":40,"locked":false,"n":1,"donde":["app/admin/acciones-tarifas.ts"]},
   {"id":"ADM-ACCIONES-TARIFAS.e2-7bdf8ed52a30","es":"Tu sesión no sirve para esto.","en":"Your session can't do this.","max_len":50,"locked":false,"n":1,"donde":["app/admin/acciones-tarifas.ts"]},
   {"id":"ADM-ACCIONES-TARIFAS.e2-ae543ed1162d","es":"Tarifa programada anulada","en":"Scheduled rate canceled","max_len":40,"locked":false,"n":1,"donde":["app/admin/acciones-tarifas.ts"]},

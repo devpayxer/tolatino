@@ -184,7 +184,7 @@ function equipo(...tels) {
 function direccion(tel) {
   const u = `(select id from users where phone = '+1${tel}')`;
   if (sql(`select count(*) from user_addresses where user_id = ${u} and removed_at is null and is_default`) !== '0') return;
-  const vieja = sql(`select id from user_addresses where user_id = ${u} and removed_at is null order by created_at limit 1`);
+  const vieja = sql(`select id from user_addresses where user_id = ${u} and removed_at is null order by created_at, id limit 1`);
   if (vieja) { sql(`update user_addresses set is_default = true, updated_at = now() where id = '${vieja}'`); return; }
   sql(`insert into user_addresses (user_id, label, street, apt, zip, city_id, is_default, geo, geo_quality) values (${u}, 'casa', '420 N Wyoming St', 'Apt 2', '18201', 'hzl', true, st_geogfromtext('POINT(-75.97818 40.95560)'), 'numero')`);
 }

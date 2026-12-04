@@ -28,6 +28,21 @@ const casos = [
   ['adminDineroConMotivo', 'una acción de tarifas no recibe el motivo', A, 'export async function tarifaAnular(ciudad: string, id: string, motivo: string)', 'export async function tarifaAnular(ciudad: string, id: string)', true],
   ['adminDineroConMotivo', 'una pantalla llama a pausarPagos directo', 'apps/web/app/admin/Repartidor360.tsx', 'const money =', 'const _p = () => pausarPagos(null as never, "", true, "");\nconst money =', true],
   ['adminDineroConMotivo', 'control: la acción de pagos manda el motivo recibido', AR, 'if (!r.ok) return no(es ? r.msg.es : r.msg.en);', 'if (!r.ok) return no(es ? r.msg.es : r.msg.en); /* motivo */', false],
+  // ── pruebaSinDesempate (la inestabilidad de tar9w9) ──
+  ['pruebaSinDesempate', 'una prueba elige «la primera cuenta» sin desempate', T, 'select id from users order by created_at, id limit 1', 'select id from users order by created_at limit 1', true],
+  ['pruebaSinDesempate', 'control: la misma elección con desempate', T, 'select id from users order by created_at, id limit 1', 'select id from users order by created_at, id limit 1 ', false],
+  // ── sinRetornoTrasEscribir (revisión de Opus, B1) ──
+  ['sinRetornoTrasEscribir', 'un return no(…) después del insert de la tarifa', L, '    if (picos) {\n      for (const p of picos) await c.query(', '    if (picos && !picos.length) return no("x", "x");\n    if (picos) {\n      for (const p of picos) await c.query(', true],
+  ['sinRetornoTrasEscribir', 'otro archivo: un return no(…) después del update de pausarPagos', D, '    if (u.rowCount) return 1;', '    if (u.rowCount) return no("x", "x");', true],
+  ['sinRetornoTrasEscribir', 'control: el return no(…) va ANTES del insert', L, '    let aPartir: string | null = null;', '    if (!s) return no("x", "x");\n    let aPartir: string | null = null;', false],
+  // ── adminDineroConMotivo: «ni vacío» (la comprobación que nunca corría) ──
+  ['adminDineroConMotivo', 'una acción conserva el motivo y manda un argumento vacío', A, 'String(ciudad ?? ""), String(id ?? ""), String(motivo ?? ""));', 'String(ciudad ?? ""), String(id ?? ""), String(motivo ?? ""), "");', true],
+  // ── trianguloReparto: la aserción, no solo el nombre ──
+  ['trianguloReparto', 'el efecto de un campo ya no compara nada (ok(true, …))', T, "ok((await cot('pedido')).pagoRepartidorCents === b0.pagoRepartidorCents + 100, 'base_cents:", "ok(true, 'base_cents:", true],
+  // ── simuladorEsLaCotizacion: cualquier cuenta de montos en la pantalla ──
+  ['simuladorEsLaCotizacion', 'la pantalla guarda el simulador en un alias y calcula', P, '  const pill = (on: boolean)', '  const _t = sim?.nueva; const _x = _t ? _t.totalCents * 2 : 0;\n  const pill = (on: boolean)', true],
+  ['simuladorEsLaCotizacion', 'la pantalla suma al total que enseña', P, '{n ? dinero(n.totalCents) : "—"}', '{n ? dinero(n.totalCents + 100) : "—"}', true],
+  ['simuladorEsLaCotizacion', 'control: un comentario en la pantalla nombra totalCents', P, '  const pill = (on: boolean)', '  // totalCents se enseña tal cual\n  const pill = (on: boolean)', false],
   // ── trianguloReparto ──
   ['trianguloReparto', 'un campo de la pantalla sin su efecto probado', T, "'per_mile_cents', ", '', true],
   ['trianguloReparto', 'una columna sin editar ni preservar', T, "'search_minutes', ", '', true],
