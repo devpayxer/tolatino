@@ -114,7 +114,11 @@ export async function retenerTramo(x: { tramo: string | number; clase: ClaseCobr
   const r = await pasarela.retenerPlataforma({ centavos: fila.monto, pm: x.pm, cliente: x.cliente ?? null, idem: `tramo-${fila.id}`, grupo: `leg-${tramo}`,
     meta: { leg_charge: fila.id, leg: tramo, kind: x.clase, tl_intencion: `leg_charges:${fila.id}` }, usuario: { id: x.quien, ciudad: fila.ciudad } });
   if (!r.ok) {
-    await db().query(`update leg_charges set status = 'failed', failure_code = $2 where id = $1::bigint and status = 'pending'`, [fila.id, String(r.codigo).slice(0, 60)]);
+    // 4 dic (revisión de 9w-2) · Sin respuesta, no se sabe si Stripe retuvo: el cobro sigue pendiente (la base no deja otro del mismo tramo) y el reintento
+    // va con la MISMA llave (tramo-<cobro>), que en Stripe es la misma retención. «failed» solo con un rechazo de verdad.
+    const sinRespuesta = SIN_RESPUESTA.has(String(r.codigo));
+    await db().query(`update leg_charges set status = case when $3 then status else 'failed' end, failure_code = $2 where id = $1::bigint and status = 'pending'`,
+      [fila.id, String(r.codigo).slice(0, 60), sinRespuesta]);
     return { ok: false, msg: r.mensaje };
   }
   if (r.estado === "accion") {
@@ -124,7 +128,7 @@ export async function retenerTramo(x: { tramo: string | number; clase: ClaseCobr
     await db().query(`update leg_charges set pi = $2 where id = $1::bigint and pi is null`, [fila.id, r.pi]);
     return { ok: true, cobro: fila.id, monto: fila.monto, estado: "verificar", verificar: v?.verificar };
   }
-  await db().query(`update leg_charges set pi = $2, status = 'held' where id = $1::bigint and status = 'pending'`, [fila.id, r.pi]);
+  await db().query(`update leg_charges set pi = $2, status = 'held', failure_code = null where id = $1::bigint and status = 'pending'`, [fila.id, r.pi]);
   return { ok: true, cobro: fila.id, monto: fila.monto, estado: "retenido" };
 }
 
@@ -143,13 +147,30 @@ export async function cobrarTramo(cobro: string, repartidor: string): Promise<{ 
   const t = await db().query(`update leg_charges set driver_user = $2::uuid where id = $1::bigint and status = 'held' and (driver_user is null or driver_user = $2::uuid)`, [cobro, repartidor]);
   if (!t.rowCount) return no("Ese cobro es de otro repartidor.", "That charge belongs to another driver.");
   const r = await pasarela.capturarPlataforma(c.pi, c.monto);
+  let cobrado = r.ok ? r.cobrado : undefined;
   if (!r.ok) {
-    await db().query(`update leg_charges set status = 'failed', failure_code = $2 where id = $1::bigint and status = 'held'`, [cobro, r.codigo.slice(0, 60)]);
-    return no("El banco no dejó cobrar este envío.", "The bank did not allow charging this delivery.");
+    const { capturaSinRespuesta, soltarSuelta } = await import("./cobros");
+    const codigo = r.codigo;
+    // 4 dic (revisión de 9w-2) · Sin respuesta, Stripe pudo haber capturado: el cobro sigue retenido (la base no deja otro del mismo tramo) y se reintenta
+    // con la misma llave (cap-<intento>): el «Recogí» otra vez o el barrido (barrerPagos). Nunca «failed» a ciegas.
+    if (capturaSinRespuesta(r)) {
+      await db().query(`update leg_charges set failure_code = $2 where id = $1::bigint and status = 'held'`, [cobro, `cobrar:${r.codigo}`.slice(0, 60)]);
+      return no("El banco no respondió. Lo intentamos otra vez en un momento.", "The bank did not respond. We will try again in a moment.");
+    }
+    // Un rechazo de verdad (cancelado, vencido): se suelta la retención por la regla de las sueltas (como anularPorCobro en boletos). Soltada = 'released';
+    // si Stripe ya la había cobrado, queda cobrada con lo que capturó (y su alerta); si no se suelta, sigue retenida con la alerta hold_stuck.
+    const k = (await db().query<{ quien: string; ciudad: string }>(`select payer_user::text as quien, city_id as ciudad from leg_charges where id = $1::bigint`, [cobro])).rows[0];
+    const s = await soltarSuelta(c.pi, { que: { es: `El tramo ${c.tramo} (cobro ${cobro}; la captura no se completó: ${codigo.slice(0, 60)})`, en: `Leg ${c.tramo} (charge ${cobro}; the capture did not complete: ${codigo.slice(0, 60)})` },
+      monto: c.monto, persona: k?.quien ?? null, ciudad: k?.ciudad ?? null, luego: "nadie" });
+    if (s.e !== "cobrada") {
+      if (s.e === "liberada") await db().query(`update leg_charges set status = 'released', failure_code = $2 where id = $1::bigint and status = 'held'`, [cobro, codigo.slice(0, 60)]);
+      return no("El banco no dejó cobrar este envío.", "The bank did not allow charging this delivery.");
+    }
+    cobrado = s.cobrado;
   }
-  const k = await db().query<{ ciudad: string }>(`update leg_charges set status = 'captured' where id = $1::bigint and status = 'held' returning city_id as ciudad`, [cobro]);
+  const k = await db().query<{ ciudad: string }>(`update leg_charges set status = 'captured', failure_code = null where id = $1::bigint and status = 'held' returning city_id as ciudad`, [cobro]);
   // Stripe ya lo tenía capturado con otro monto (un reintento o una respuesta perdida): el equipo de dinero lo sabe, una vez por cobro.
-  await (await import("./dinero-alertas")).alertarOtroMonto("leg_charges", cobro, c.monto, r.cobrado, { ciudad: k.rows[0]?.ciudad ?? null,
+  await (await import("./dinero-alertas")).alertarOtroMonto("leg_charges", cobro, c.monto, cobrado, { ciudad: k.rows[0]?.ciudad ?? null,
     que: { es: `El tramo ${c.tramo} (cobro ${cobro})`, en: `Leg ${c.tramo} (charge ${cobro})` } });
   return { ok: true };
 }
@@ -160,7 +181,9 @@ export async function cobrarTramo(cobro: string, repartidor: string): Promise<{ 
 export async function sinRepartidor(tramo: string | number): Promise<number> {
   const t = String(tramo);
   if (!ID.test(t)) return 0;
-  await db().query(`update leg_charges set status = 'failed', failure_code = 'sin_repartidor' where leg_id = $1::bigint and status = 'pending' and pi is null`, [t]);
+  // 4 dic (revisión de 9w-2) · La que quedó sin respuesta (failure_code puesto) pudo retenerse en Stripe: no se marca fallida a ciegas (sigue pendiente y la
+  // consulta por tl_intencion de 9w-12 la cierra; LAUNCH).
+  await db().query(`update leg_charges set status = 'failed', failure_code = 'sin_repartidor' where leg_id = $1::bigint and status = 'pending' and pi is null and failure_code is null`, [t]);
   const L = (await db().query<{ id: string; pi: string; monto: number; quien: string; ciudad: string }>(
     `select c.id::text, c.pi, c.amount_cents as monto, c.payer_user::text as quien, c.city_id as ciudad from leg_charges c where c.leg_id = $1::bigint and c.status in ('held', 'pending') and c.pi is not null order by c.id`, [t])).rows;
   const { soltarSuelta } = await import("./cobros");
@@ -544,6 +567,10 @@ export async function barrerPagos(): Promise<void> {
   await B.cada(fallidos, (x) => `fallido ${x.id}`, (x) => pagoFallido(x.id));
   const revs = (await db().query<{ id: string }>(`select v.id::text from driver_payout_reversals v where v.status = 'pending' and v.manual_at is null order by coalesce(v.key_from, v.created_at), v.id limit 500`)).rows;
   await B.cada(revs, (x) => `reversión ${x.id}`, (x) => ejecutarReversionRepartidor(x.id));
+  // 4 dic (revisión de 9w-2) · Las capturas de tramo que Stripe no contestó: otra vez con la misma llave (cobrarTramo; ya con repartidor).
+  const caps = (await db().query<{ id: string; drv: string }>(`select c.id::text, c.driver_user::text as drv from leg_charges c where c.status = 'held' and c.driver_user is not null
+      and c.failure_code like 'cobrar:%' and c.updated_at < now() - interval '1 minute' order by c.updated_at, c.id limit 200`)).rows;
+  await B.cada(caps, (x) => `captura ${x.id}`, async (x) => { await cobrarTramo(x.id, x.drv); });
   const devs = (await db().query<{ id: string }>(`select r.id::text from leg_charge_refunds r where r.status = 'pending' and r.manual_at is null order by coalesce(r.key_from, r.created_at), r.id limit 500`)).rows;
   await B.cada(devs, (x) => `devolución ${x.id}`, (x) => ejecutarDevolucionTramo(x.id));
   if (pasarela.modo() === "simulador") for (const po of await pasarela.simPayoutsRepartidorQueLlegan(500)) await B.uno(`llega ${po}`, () => simResultadoPago(po, "paid"));

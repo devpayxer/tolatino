@@ -7,6 +7,9 @@
 //      sin repartidor no se cobra; el saldo de otro no se ve; con una disputa abierta lo de ese tramo no se cobra (ni al momento ni el lunes); devolver
 //      después de pagarle al repartidor no le quita nada ni deja su saldo bajo cero (y no se devuelve más de lo cobrado); el doble webhook de un payout
 //      fallido vuelve el dinero una vez y revierte una vez; el doble toque en «Cobrar ahora» es un pago y las veces del día tienen tope; apagado, nada.
+//      A12 y A13 (4 dic, revisión de 9w-2): la retención y la captura de un tramo que Stripe no contesta (tarjetas ···· 0404 y ···· 0408 del simulador)
+//      siguen pendiente y retenida, sin otro cobro del mismo tramo, y el reintento con la misma llave es el mismo dinero; un rechazo de verdad queda
+//      fallido (la retención) o soltado (la captura).
 //      A11 es «a la vez» de verdad (dos conexiones): lo que necesitan se guarda (un repartidor de prueba, is_test) con los interruptores encendidos un
 //      momento y se dejan como estaban al final; dos barridos del lunes a la vez pagan uno; dos toques a la vez con la misma llave, un pago; dos pedidos
 //      a la vez por todo lo disponible, uno paga y el otro «no sobregira».
@@ -201,6 +204,53 @@ async function base() {
     const x5 = await RD.cobrarAhora(F9, 100, `poco-${base}`);
     ok(!x5.ok, 'y lo que pasa del mínimo o de las veces no sale');
     ok(!(await RD.cobrarAhora(F9, 600, 'corto')).ok, 'un toque sin su llave no paga');
+
+    // 4 dic (revisión de 9w-2) · «Sin respuesta» con las tarjetas del simulador (pasarela.ts): ···· 0404 nada sale; ···· 0408 sale y la respuesta se pierde.
+    console.log('\nA12. La retención de un tramo que Stripe no contesta');
+    const CALLA = 'pm_sim_visa_0404', COBRA_CALLA = 'pm_sim_visa_0408';
+    const q12 = await M.cotizacion(v1, 2700), leg12 = base + 920;
+    const r12 = await RD.retenerTramo({ tramo: leg12, clase: 'leg', quien: cli, pm: COBRA_CALLA, llave: `calla-${base}`, cotizacion: q12.id });
+    const f12 = await v1(`select id::text, status, pi from leg_charges where idem_key = $1`, [`tramo:calla-${base}`]);
+    ok(!r12.ok && f12?.status === 'pending' && f12.pi === null, `sin respuesta, el cobro sigue pendiente, no «fallido» (Stripe pudo retener) («${f12?.status}»)`);
+    const r12x = await RD.retenerTramo({ tramo: leg12, clase: 'leg', quien: cli, pm: M.PM, llave: `calla-otra-${base}`, cotizacion: q12.id });
+    ok(!r12x.ok && (await v1(`select count(*)::int as n from leg_charges where leg_id = $1`, [leg12])).n === 1, 'y la base no deja otro cobro del mismo tramo (sería una segunda retención)');
+    const r12b = await RD.retenerTramo({ tramo: leg12, clase: 'leg', quien: cli, pm: COBRA_CALLA, llave: `calla-${base}`, cotizacion: q12.id });
+    ok(r12b.ok && r12b.estado === 'retenido' && r12b.cobro === f12.id, `el reintento con la misma llave es el mismo cobro y queda retenido (${JSON.stringify(r12b).slice(0, 80)})`);
+    ok((await v1(`select count(*)::int as n from sim_intents where metadata->>'leg' = $1`, [String(leg12)])).n === 1
+      && (await v1(`select pi from leg_charges where id = $1`, [f12.id])).pi === `pi_sim_tramo-${f12.id}`, 'una sola retención en el simulador, con la llave tramo-<cobro>');
+    const leg12c = base + 921, q12c = await M.cotizacion(v1, 2700);
+    const r12c = await RD.retenerTramo({ tramo: leg12c, clase: 'leg', quien: cli, pm: CALLA, llave: `calla-nada-${base}`, cotizacion: q12c.id });
+    ok(!r12c.ok && (await RD.sinRepartidor(leg12c)) === 0 && (await v1(`select status from leg_charges where leg_id = $1`, [leg12c])).status === 'pending',
+      'sin respuesta y nadie lo toma: no se marca fallido a ciegas (sigue pendiente para la consulta)');
+    const leg12d = base + 922, q12d = await M.cotizacion(v1, 2700);
+    const r12d = await RD.retenerTramo({ tramo: leg12d, clase: 'leg', quien: cli, pm: 'pm_sim_visa_0002', llave: `rechazo-${base}`, cotizacion: q12d.id });
+    ok(!r12d.ok && (await v1(`select status from leg_charges where leg_id = $1`, [leg12d])).status === 'failed', 'un rechazo de verdad sí queda fallido');
+
+    console.log('\nA13. La captura de un tramo que Stripe no contesta, y la rechazada');
+    const D13 = await M.repartidor(v1, RD, 'Dani');
+    const leg13 = base + 923, q13 = await M.cotizacion(v1, 2800);
+    const h13 = await RD.retenerTramo({ tramo: leg13, clase: 'leg', quien: cli, pm: M.PM, llave: `cap-${base}`, cotizacion: q13.id });
+    const pi13 = (await v1(`select pi from leg_charges where id = $1`, [h13.cobro])).pi;
+    await v1(`update sim_intents set card = $2 where id = $1 returning id`, [pi13, CALLA]);
+    const c13 = await RD.cobrarTramo(h13.cobro, D13);
+    const g13 = await v1(`select status, failure_code from leg_charges where id = $1`, [h13.cobro]);
+    ok(!c13.ok && g13.status === 'held' && g13.failure_code === 'cobrar:red', `sin respuesta, el cobro sigue retenido, no «fallido» («${g13.status}», ${g13.failure_code})`);
+    const r13x = await RD.retenerTramo({ tramo: leg13, clase: 'leg', quien: cli, pm: M.PM, llave: `cap-otra-${base}`, cotizacion: q13.id });
+    ok(!r13x.ok && (await v1(`select count(*)::int as n from leg_charges where leg_id = $1`, [leg13])).n === 1, 'y la base no deja otro cobro del mismo tramo (sería un doble cobro)');
+    await v1(`update sim_intents set card = $2 where id = $1 returning id`, [pi13, COBRA_CALLA]);
+    const c13b = await RD.cobrarTramo(h13.cobro, D13);
+    ok(!c13b.ok && (await v1(`select status from leg_charges where id = $1`, [h13.cobro])).status === 'held' && (await v1(`select status from sim_intents where id = $1`, [pi13])).status === 'succeeded',
+      'Stripe captura y la respuesta se pierde: sigue retenido en el libro');
+    const c13c = await RD.cobrarTramo(h13.cobro, D13);
+    const s13 = await v1(`select status, captured_cents from sim_intents where id = $1`, [pi13]);
+    ok(c13c.ok && (await v1(`select status from leg_charges where id = $1`, [h13.cobro])).status === 'captured' && s13.captured_cents === (await v1(`select amount_cents from leg_charges where id = $1`, [h13.cobro])).amount_cents,
+      `el reintento con la misma llave lo encuentra cobrado: cobrado una vez (${s13.captured_cents})`);
+    const leg13r = base + 924, q13r = await M.cotizacion(v1, 2800);
+    const h13r = await RD.retenerTramo({ tramo: leg13r, clase: 'leg', quien: cli, pm: M.PM, llave: `cap-rechazo-${base}`, cotizacion: q13r.id });
+    const pi13r = (await v1(`select pi from leg_charges where id = $1`, [h13r.cobro])).pi;
+    await v1(`update sim_intents set status = 'canceled' where id = $1 returning id`, [pi13r]);
+    const c13r = await RD.cobrarTramo(h13r.cobro, D13);
+    ok(!c13r.ok && (await v1(`select status from leg_charges where id = $1`, [h13r.cobro])).status === 'released', 'un rechazo de verdad suelta la retención (soltarSuelta) y queda «soltado», no «fallido»');
 
   } catch (e) {
     ok(false, `la parte A se cortó: ${e.stack || e.message}`);

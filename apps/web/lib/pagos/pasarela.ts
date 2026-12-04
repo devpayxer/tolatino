@@ -189,10 +189,14 @@ export const pasarela = {
       const id = `pi_sim_${idem}`, h = huellaSim(m[1]!, m[2]!);
       const ya = (await db().query<{ status: string }>(`select status from sim_intents where id = $1`, [id])).rows[0];
       if (ya && ya.status !== "requires_action") return ya.status === "failed" ? { ok: false, codigo: "card_declined", mensaje: traducir("card_declined") } : { ok: true, pi: id, estado: "retenido", marca: m[1]!, ultimos4: m[2]!, huella: h };
+      // 4 dic (9w-2) · «Sin respuesta» como los demás cobros (9t5): ···· 0404 nada sale; ···· 0408 la retención sale y la respuesta se pierde (el siguiente
+      // intento con la misma llave dice «retenido», como Stripe con Idempotency-Key).
+      if (m[2] === SIM_CALLA) return { ok: false, codigo: "red", mensaje: SIN_RESPUESTA_SIM };
       const r = simRechazo(m[2]!), pide = m[2] === SIM_3DS;
       // 9w-2 · Con su metadata (como Stripe): el cobro de un tramo se busca por su tl_intencion igual que los demás.
       if (!ya) await db().query(`insert into sim_intents (id, amount_cents, fee_cents, destination, status, card, metadata) values ($1, $2, 0, 'tolatino', $3, $4, $5::jsonb) on conflict (id) do nothing`,
         [id, x.centavos, r ? "failed" : pide ? "requires_action" : "requires_capture", x.pm, JSON.stringify(x.meta)]);
+      if (!ya && m[2] === SIM_COBRA_Y_CALLA) return { ok: false, codigo: "red", mensaje: SIN_RESPUESTA_SIM };
       if (r) return { ok: false, codigo: r, mensaje: traducir(r) };
       if (pide) return { ok: true, pi: id, estado: "accion", secreto: secretoSim(id), marca: m[1]!, ultimos4: m[2]!, huella: h,
         verificar: x.usuario ? await registrarAccion({ pi: id, base: x.idem, idem, quien: x.usuario, kind: "en_sesion", monto: x.centavos, pm: x.pm, secreto: secretoSim(id) }) : undefined };
@@ -218,8 +222,11 @@ export const pasarela = {
   async capturarPlataforma(pi: string, centavos: number): Promise<Captura> {
     if (pi.startsWith("pi_sim_")) {
       // 25 nov · Lo ya capturado no se vuelve a escribir (como Stripe): vuelve con lo que se capturó de verdad.
+      // 4 dic (9w-2) · ···· 0404 no captura y no contesta; ···· 0408 captura y la respuesta se pierde (como pasarela.cobrar).
+      const l4 = SIM_PM.exec((await db().query<{ card: string | null }>(`select card from sim_intents where id = $1`, [pi])).rows[0]?.card ?? "")?.[2];
+      if (l4 === SIM_CALLA) return { ok: false, codigo: "red" };
       const r = await db().query(`update sim_intents set status = 'succeeded', captured_cents = $2 where id = $1 and status = 'requires_capture'`, [pi, centavos]);
-      if (r.rowCount) return { ok: true };
+      if (r.rowCount) return l4 === SIM_COBRA_Y_CALLA ? { ok: false, codigo: "red" } : { ok: true };
       const s = (await db().query<{ status: string; captured_cents: number }>(`select status, captured_cents from sim_intents where id = $1`, [pi])).rows[0];
       return s?.status === "succeeded" ? { ok: true, cobrado: s.captured_cents } : { ok: false, codigo: s?.status ?? "no_existe" };
     }
