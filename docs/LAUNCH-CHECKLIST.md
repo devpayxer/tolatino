@@ -5618,7 +5618,13 @@ hecha o apagada por su interruptor con la decisión del fundador._
       `llamada-puente.ts`, las órdenes de voz en `compa/canales-proveedor.ts` (probadas contra la especificación de Telnyx en
       `scripts/contrato-canales`), rutas `/api/llamada` (GET/POST), `/api/llamada/telnyx` (webhook) y `/api/llamada/simulador`; e2e `lla9w6`, al
       revés `alrevesLlamada` (154 casos); guardianes `llamadaSoloConTramoActivo`, `llamadaSinNumeros`, `llamadaSinGrabar`, `nuncaAlNumeroReal` y
-      `llamadaWebhookFirmado`. Las pantallas y lo real quedan en las líneas de abajo._
+      `llamadaWebhookFirmado`. Las pantallas y lo real quedan en las líneas de abajo._ — _Revisión de Fable (4 dic), arreglada: sin intento no se
+      contesta (se rechaza, nada gasta) con el tope del mes, apagada en todas las ciudades, sin huella o si el teléfono repite más de
+      `llamada_sin_intento_dia` (tabla `masked_call_unknowns`); el puente solo a EE. UU. continental (lista blanca de códigos de área, motivo
+      «destino»); try/catch después de confirmar (motivo «error»); `llamada_tomar` vuelve a mirar quién llama (`llamada_quien_es`); la voz pide su
+      propia llave `telnyx_voz_app`; el firmado desconocido contesta 200 (ignorado y anotado); el tope cuenta lo reservado por las llamadas en curso y la
+      otra pata que cuelga normal con segundos cuenta aunque falte su «contestó». Guardianes nuevos `llamadaSinIntentoNoGasta` y `llamadaSoloEEUU`;
+      e2e 30, al revés 220._
 - [ ] **→ 9w-7** · **«Llamar» en la app del repartidor (9w-6):** el botón en el detalle del tramo con `GET /api/llamada?tramo=` (a quién puede
       llamar; vacío = sin botón) y `POST /api/llamada` (`{ tramo, a }` → solo el número de To'Latino y hasta cuándo vale: la app abre el marcador con
       ESE número). Sin componente propio en el sistema de diseño para «Llamar con número oculto»: preguntar antes de inventarlo. En el sandbox, la
@@ -5632,9 +5638,15 @@ hecha o apagada por su interruptor con la decisión del fundador._
       costo; sin números) en el detalle del envío, y el costo del mes (`costoLlamadas`) en Costos. La alerta `voz_cost` y el renglón del reporte
       diario ya salen.
 - [ ] **→ 9w-12** · **Telnyx Voice real (Paquete AZ #1, 9w-6):** en la cuenta de Telnyx, una aplicación de Call Control con el webhook
-      `https://<dominio>/api/llamada/telnyx` y el número de To'Latino (el mismo `TELNYX_FROM` del SMS) asignado a ella para voz; la excepción del
+      `https://<dominio>/api/llamada/telnyx` y el número de To'Latino (el mismo `TELNYX_FROM` del SMS) asignado a ella para voz; su ID en Integraciones
+      › Llaves (`telnyx_voz_app`: sin él la voz sigue apagada aunque estén las llaves del SMS; el Paquete 9-1 de Telnyx no la exige hoy porque el SMS
+      no la necesita: sumarla a la lista de la voz cuando se encienda); la excepción del
       cortafuegos de Cloudflare para `/api/llamada/telnyx` (decisión en REVISION); medir el costo real por minuto y del número y ajustarlo en
       Configuración; una llamada real de punta a punta (contestada, no contestada y sin intento) antes de encender el interruptor.
+- [ ] **→ 9w-12** · **Telnyx: el perfil de salida de la voz solo EE. UU. (revisión 9w-6):** en la cuenta de Telnyx, el «Outbound Voice Profile» de la
+      aplicación de Call Control con destinos SOLO de EE. UU. (sin el Caribe, Canadá, internacional ni números de tarifa especial) y un tope de gasto
+      diario. El servidor ya solo puentea a EE. UU. continental (lista blanca de `lib/llamada-puente.ts`, guardián `llamadaSoloEEUU`); el perfil es la
+      segunda llave, del lado de Telnyx. Comprobarlo con una llamada real a un número del Caribe (tiene que rechazarse).
 - [ ] **→ 9w-12** · **Llamar en los pedidos de comida y del mercado (9w-6):** esos pedidos no usan tramos (decisión de 0271), así que la llamada con
       número oculto hoy cubre solo Envíos y Mandao. Decidir si se extiende (repartidor ↔ cliente del pedido) con las mismas reglas.
 - [ ] **→ 9w-12** · **La ayuda de El Compa «Llamar sin ver el número» (9w-6):** `docs/ayuda/` en ES/EN (qué hace, cómo se usa, el mensaje corto si
@@ -5677,6 +5689,11 @@ hecha o apagada por su interruptor con la decisión del fundador._
       pedir otra al momento (cada una cuesta $30–55). Poner una espera mínima o un tope por persona antes de encender el servicio real.
 - [ ] **→ 9w-12** · **Pregunta A-54 al abogado: los días hábiles y los feriados (revisión 9w-5):** `dias_habiles_despues` (0272) cuenta de lunes a
       viernes y no descuenta feriados. Si el abogado dice que sí, la tabla de feriados por ciudad entra en la espera de la decisión adversa.
+- [ ] **→ 9b** · **`TOLATINO_ENTORNO` sin valor cae a «local» (revisión 9w-6, clase previa):** `apps/web/lib/entorno.ts:5` hace
+      `ENTORNO = TOLATINO_ENTORNO || "local"`; un servidor de producción sin la variable sería «local» y los simuladores (el de la voz, que firma con
+      una llave derivada de `AUTH_SECRET`; los de pagos, SMS y correo) existirían. Hoy lo tapan el compose de producción (la pone) y las llaves reales.
+      Además `infra/ensayo` usa `TOLATINO_ENTORNO=ensayo`, que el tipo `Entorno` no contempla. Arreglo de clase: candado de arranque que exija un valor
+      conocido (con «ensayo» en el tipo) fuera del desarrollo local, y su guardián + al revés.
 - [ ] **→ 9b** · **Lista blanca de formatos en todas las subidas (revisión 9w-5, clase previa):** sharp acepta SVG (y otros formatos) como entrada; las
       subidas (fotos, documentos del repartidor, mensajes) deben mirar `metadata().format` contra una lista (jpeg, png, webp, heic) antes de re-codificar.
 - [ ] **→ 9w-12** · **Escala del barrido de los papeles (revisión 9w-5):** `papeles_barrido` evalúa `driver_papeles_vigentes` por cada activo cada minuto

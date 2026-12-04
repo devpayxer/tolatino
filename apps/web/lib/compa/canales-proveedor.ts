@@ -182,22 +182,26 @@ export async function mandar(p: Proveedor, de: string, para: string, texto: stri
 }
 
 /* 9w-6 · La VOZ de Telnyx (la llamada con número oculto; quien decide es lib/voz-proveedor.ts): la misma cuenta, la misma llave pública de los avisos
-   (la firma: firmaTelnyx) y el mismo número de To'Latino (numeroSms). Aquí lo que toca las llaves y la dirección de Telnyx: si las tres están, y UNA
-   orden a una llamada (Call Control v2), con el cuerpo que el contrato (scripts/contrato-canales) prueba contra la especificación. Solo cuatro órdenes:
-   contestar, puentear, decir el mensaje corto y colgar; ninguna de grabar ni opción de grabación (guardián llamadaSinGrabar). */
+   (la firma: firmaTelnyx) y el mismo número de To'Latino (numeroSms), MÁS su configuración propia: la aplicación de Call Control (TELNYX_VOZ_APP, del
+   llavero; el número tiene que estar en ella para que entren las llamadas). Sin ella la voz queda apagada aunque estén las llaves del SMS. Aquí lo que
+   toca las llaves y la dirección de Telnyx: si están las cuatro, y UNA orden a una llamada (Call Control v2), con el cuerpo que el contrato
+   (scripts/contrato-canales) prueba contra la especificación. Solo cinco órdenes: contestar, rechazar sin contestar (no gasta), puentear, decir el
+   mensaje corto y colgar; ninguna de grabar ni opción de grabación (guardián llamadaSinGrabar). */
 export type OrdenVoz =
   | { accion: "answer"; estado: string }
+  | { accion: "reject" }
   | { accion: "transfer"; a: string; limiteSeg: number; estado: string }
   | { accion: "speak"; texto: string; idioma: "es-US" | "en-US"; estado: string }
   | { accion: "hangup" };
 export function vozTelnyxLista(): boolean {
-  return !!(llaveYa("TELNYX_API_KEY") && llaveYa("TELNYX_PUBLIC_KEY") && numeroSms());
+  return !!(llaveYa("TELNYX_API_KEY") && llaveYa("TELNYX_PUBLIC_KEY") && numeroSms() && /^\d{6,30}$/.test(llaveYa("TELNYX_VOZ_APP") ?? ""));
 }
 /* El cuerpo de cada orden. command_id = la clave (Telnyx ignora la misma orden dos veces). El puente muestra SIEMPRE el número de To'Latino (from), nunca
    el de quien llama, y se corta solo al tope. La voz del mensaje: Polly neural de EE. UU. (Lupe en español, Joanna en inglés). */
 function cuerpoVoz(o: OrdenVoz, clave: string): Record<string, unknown> | null {
   const c: Record<string, unknown> = { command_id: clave.slice(0, 120) };
   if (o.accion === "answer") c.client_state = o.estado;
+  if (o.accion === "reject") c.cause = "CALL_REJECTED";
   if (o.accion === "speak") Object.assign(c, { payload: o.texto, voice: o.idioma === "es-US" ? "AWS.Polly.Lupe-Neural" : "AWS.Polly.Joanna-Neural", language: o.idioma, client_state: o.estado });
   if (o.accion === "transfer") {
     const de = numeroSms();

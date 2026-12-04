@@ -6,14 +6,14 @@ import { ENTORNO } from "./entorno";
 
 /* 9w-6 · Telnyx Voice (la llamada con número oculto; plan repartidor-envios-mandao.md §5.1 y §7.1). EL ÚNICO archivo que decide la voz de Telnyx (las
    llaves, la dirección y la firma de Telnyx viven en lib/compa/canales-proveedor.ts, como las del SMS). El resto (lib/llamada.ts) no sabe cuál corre: el
-   simulador propio del sandbox o el real (la misma cuenta del SMS: la llave, la llave pública de los avisos y el número de To'Latino, del llavero; llegan
-   con el Paquete AZ #1). CANDADO: en producción el simulador no
-   existe; sin las tres llaves, la llamada queda APAGADA (el botón no aparece y nunca se cae al número real).
+   simulador propio del sandbox o el real (la misma cuenta del SMS: la llave, la llave pública de los avisos y el número de To'Latino, MÁS la aplicación de
+   Call Control de la voz, del llavero; llegan con el Paquete AZ #1). CANDADO: en producción el simulador no existe; sin las cuatro, la llamada queda
+   APAGADA (el botón no aparece y nunca se cae al número real).
    · Firma: Telnyx firma «{telnyx-timestamp}|{cuerpo}» con Ed25519. Se verifica ANTES de leer el JSON; la hora va dentro de lo firmado y una vieja (o del
      futuro) es una repetición. Sin llave, nada entra (nunca «sin firma = vale»). El simulador firma igual, con su llave derivada del secreto de la app.
    · Lo que se lee de un evento es una LISTA BLANCA (leerEventoVoz): su id, su tipo, el id de la llamada, la dirección, el estado que pusimos, los segundos y
      el motivo. Del teléfono de quien llama sale SOLO su huella (lib/cifrado.ts): el número no se guarda, no va a un registro ni a una respuesta.
-   · Las órdenes (comando): contestar, puentear (transfer) mostrando el número de To'Latino, decir el mensaje corto y colgar (su cuerpo lo arma
+   · Las órdenes (comando): contestar, rechazar sin contestar, puentear (transfer) mostrando el número de To'Latino, decir el mensaje corto y colgar (su cuerpo lo arma
      canales-proveedor.ts, probado contra la especificación de Telnyx). NUNCA grabar: ninguna orden ni opción de grabación (guardián llamadaSinGrabar). */
 export type ModoVoz = "telnyx" | "simulador" | "apagado";
 export function modoVoz(): ModoVoz {

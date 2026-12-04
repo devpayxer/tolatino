@@ -123,14 +123,21 @@ const cuerpoDe = (spec, ruta, metodo) => { const op = spec.paths[ruta]?.[metodo]
   delete process.env.WHATSAPP_WABA_ID;
   ok((await P.probarMeta()).resultado === 'falta_waba', 'probarMeta: sin el ID de la cuenta no se llama');
   process.env.WHATSAPP_WABA_ID = '900800700600';
-  // ── 9w-6 · Telnyx Voice (Call Control): POST /v2/calls/{call_control_id}/actions/{answer|transfer|speak|hangup}, el cuerpo que arma cuerpoVoz ──
+  // ── 9w-6 · Telnyx Voice (Call Control): POST /v2/calls/{call_control_id}/actions/{answer|reject|transfer|speak|hangup}, el cuerpo que arma cuerpoVoz ──
   delete process.env.TELNYX_FROM;
+  process.env.TELNYX_VOZ_APP = '1494404757140276705';
   ok(!P.vozTelnyxLista(), 'vozTelnyxLista: sin el número de To\'Latino, la voz no está lista');
   process.env.TELNYX_FROM = '+15705559001';
-  ok(P.vozTelnyxLista(), 'vozTelnyxLista: con la llave, la llave pública y el número, sí');
+  delete process.env.TELNYX_VOZ_APP;
+  ok(!P.vozTelnyxLista(), 'vozTelnyxLista: con las llaves del SMS pero sin la aplicación de Call Control (la de la voz), no está lista');
+  process.env.TELNYX_VOZ_APP = 'no-es-un-id';
+  ok(!P.vozTelnyxLista(), 'vozTelnyxLista: con una aplicación de Call Control mal escrita, no está lista');
+  process.env.TELNYX_VOZ_APP = '1494404757140276705';
+  ok(P.vozTelnyxLista(), 'vozTelnyxLista: con la llave, la llave pública, el número y la aplicación de la voz, sí');
   const LL = 'v3:prueba-llamada-0001', st = Buffer.from(JSON.stringify({ k: '42' })).toString('base64');
   for (const [o, mira] of [
     [{ accion: 'answer', estado: st }, (c) => c.client_state === st],
+    [{ accion: 'reject' }, (c) => c.cause === 'CALL_REJECTED' && Object.keys(c).sort().join() === 'cause,command_id'],
     [{ accion: 'transfer', a: '+15705550122', limiteSeg: 600, estado: st }, (c) => c.to === '+15705550122' && c.from === '+15705559001' && c.timeout_secs === 30 && c.time_limit_secs === 600 && c.target_leg_client_state === st && !Object.keys(c).some((k) => /record/.test(k))],
     [{ accion: 'speak', texto: 'No tienes un pedido activo.', idioma: 'es-US', estado: st }, (c) => c.payload && c.voice === 'AWS.Polly.Lupe-Neural' && c.language === 'es-US'],
     [{ accion: 'speak', texto: "You don't have an active order.", idioma: 'en-US', estado: st }, (c) => c.voice === 'AWS.Polly.Joanna-Neural' && c.language === 'en-US'],

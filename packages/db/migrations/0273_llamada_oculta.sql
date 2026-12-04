@@ -5,7 +5,9 @@
 -- Cómo va una llamada: la persona toca «Llamar» → el servidor comprueba EN ESE MOMENTO que es parte de un tramo activo (aceptado y sin entregar) y deja un
 -- INTENTO de 60 s (llamada_intentar). La app marca el número de To'Latino; Telnyx avisa al servidor (webhook firmado), que reconoce a quien llama por la
 -- HUELLA de su teléfono (nunca el número), toma el intento (llamada_tomar, una vez, volviendo a mirar el tramo) y puentea con la otra parte mostrando el
--- número de To'Latino. Sin intento vigente: un mensaje corto («No tienes un pedido activo») y cuelga.
+-- número de To'Latino. Sin intento vigente: un mensaje corto («No tienes un pedido activo») y cuelga; pero NO se contesta (se rechaza sin gastar) con el
+-- tope del mes alcanzado, con el interruptor apagado en todas las ciudades, sin el teléfono de quien llama o si ese teléfono ya llamó así más de lo que
+-- dice Configuración en el día (llamada_sin_intento).
 --
 -- (0) Interruptor reparto.llamada_oculta por ciudad, APAGADO de fábrica (también en producción). Apagado o sin Telnyx: el botón no aparece, quedan los
 --     mensajes de la app y nunca se cae al número real.
@@ -17,6 +19,11 @@
 --     y costo (el costo lo calcula la base al terminar, no quien escribe). Solo sus funciones la cambian (marca tl.llamada), con su máquina de estados.
 -- (3) masked_call_events: cada evento del webhook UNA vez (único por proveedor e id), sin su cuerpo. Solo inserción.
 -- (4) masked_call_costs: lo del mes (llamadas, segundos, llamadas sin intento y costo), derivado: lo escriben los triggers, nadie más.
+-- (5) masked_call_unknowns: cada llamada que entró sin intento (contestada con el mensaje corto o rechazada, con su motivo), con la huella de quien llamó
+--     (se vacía al día) para el límite por teléfono. Solo inserción (y vaciar la huella).
+-- (6) Revisión (4 dic): llamada_quien_es (quién llama) se vuelve a mirar al tomar; el tope cuenta lo que está en curso (reservado al tomar, por el
+--     tope de minutos); la otra pata que cuelga normal con segundos cuenta aunque el «contestó» no haya llegado; el destino solo de EE. UU. continental
+--     (lib/llamada-puente.ts); la llave «telnyx_voz_app» (la aplicación de Call Control) es la configuración propia de la voz en el llavero.
 -- compatible: tablas y funciones nuevas; la app anterior no las lee. money_alerts suma 'voz_cost' (check ampliado con «not valid» y validación aparte).
 begin;
 set local lock_timeout = '5s';
@@ -41,6 +48,9 @@ insert into config_keys (key, min, max, def, unit, section, label, help, editabl
   ('llamada_max_min', 1, 30, 10, '{"es":"minutos","en":"minutes"}', 'repartidor', '{"es":"Llamada oculta · minutos por llamada","en":"Masked call · minutes per call"}',
     '{"es":"La llamada se corta sola al llegar a estos minutos.","en":"The call ends by itself after these minutes."}',
     true, null, null, 1033),
+  ('llamada_sin_intento_dia', 0, 10, 2, '{"es":"llamadas al día","en":"calls per day"}', 'repartidor', '{"es":"Llamada oculta · llamadas sin «Llamar» que se contestan","en":"Masked call · calls without «Call» that get answered"}',
+    '{"es":"Si alguien marca el número de To''Latino sin tocar «Llamar», se le contesta con un mensaje corto hasta estas veces al día por teléfono. Después (y con el tope del mes o la llamada apagada) no se contesta: no gasta.","en":"If someone dials the To''Latino number without tapping «Call», a short message answers up to this many times a day per phone. After that (and at the monthly cap or with calling off) it is not answered: it costs nothing."}',
+    true, null, null, 1034),
   ('llamada_costo_min_mils', 0, 100, 10, '{"es":"milésimas de dólar por minuto","en":"thousandths of a dollar per minute"}', 'dinero', '{"es":"Costo de la llamada oculta · por minuto","en":"Masked call cost · per minute"}',
     '{"es":"Lo que Telnyx cobra por cada minuto de llamada, las dos patas juntas (10 = 1 centavo). Solo para estimar el costo, el tope y la alerta.","en":"What Telnyx charges per minute of call, both legs together (10 = 1 cent). Only to estimate the cost, the cap and the alert."}',
     true, null, null, 961),
@@ -60,6 +70,16 @@ alter table money_alerts add constraint money_alerts_kind_check
                   'transfer_stuck', 'charge_stuck', 'offsession_stuck', 'offsession_unapplied', 'gateway_review', 'hold_stuck', 'extra_refund_stuck', 'notice_stuck',
                   'account_missing', 'webhook_stuck', 'connect_cost', 'voz_cost')) not valid;
 alter table money_alerts validate constraint money_alerts_kind_check;
+
+-- El llavero acepta la configuración propia de la voz: la aplicación de Call Control de Telnyx (telnyx_voz_app). Sin ella, la voz queda apagada aunque
+-- estén las llaves del SMS (lib/compa/canales-proveedor.ts › vozTelnyxLista). Diminuta: se valida al momento.
+alter table store_secrets drop constraint if exists store_secrets_kind_check;
+alter table store_secrets add constraint store_secrets_kind_check check (kind in ('asc_api_key', 'apns_key', 'fcm_service_account', 'play_service_account',
+  'android_upload_keystore', 'ios_dist_cert', 'pass_type_cert', 'google_wallet_sa', 'pass_type_csr', 'github_token',
+  'stripe_secret_key', 'stripe_publishable_key', 'stripe_webhook_secret', 'telnyx_api_key', 'telnyx_public_key', 'telnyx_from', 'telnyx_voz_app',
+  'whatsapp_app_secret', 'whatsapp_verify_token', 'whatsapp_token', 'whatsapp_waba_id', 'ses_access_key_id', 'ses_secret_access_key',
+  'correo_sns_tema', 'anthropic_api_key')) not valid;
+alter table store_secrets validate constraint store_secrets_kind_check;
 
 -- ════════════════════ (2) El intento y la llamada ════════════════════
 create table if not exists masked_calls (
@@ -157,8 +177,12 @@ language sql stable as $$
          coalesce(c.cost_cents, 0) + coalesce(cfg_int('llamada_numero_mes_cents'), 100)
     from (select llamada_mes(now()) as m) x left join masked_call_costs c on c.month = coalesce(date_trunc('month', p_mes)::date, x.m)
 $$;
+-- Bajo el tope: lo del mes MÁS lo reservado por las llamadas en curso (cada una, lo más que puede costar: el tope de minutos). Así varias a la vez no
+-- pasan el tope (llamada_tomar lo mira con un candado de todas).
 create or replace function llamada_bajo_tope() returns boolean language sql stable as $$
-  select (select costo_cents from llamada_costo_mes()) < coalesce(cfg_int('llamada_tope_mes_cents'), 5000)
+  select (select costo_cents from llamada_costo_mes())
+         + (select count(*) from masked_calls m where m.status in ('bridging', 'connected')) * llamada_costo(coalesce(cfg_int('llamada_max_min'), 10) * 60)
+         < coalesce(cfg_int('llamada_tope_mes_cents'), 5000)
 $$;
 
 create or replace function masked_calls_antes() returns trigger language plpgsql as $$
@@ -229,6 +253,19 @@ end $$;
 drop trigger if exists masked_calls_despues on masked_calls;
 create trigger masked_calls_despues after update of status on masked_calls for each row execute function masked_calls_despues();
 
+-- ¿Quien llama es quien dice ser EN ESTE TRAMO? El repartidor que lo lleva, quien pidió ese Mandao, alguien activo (con su panel) del negocio de ese
+-- Envío, o la persona que recibe o entrega en ese tramo con ESE teléfono (su huella). Lo miran llamada_intentar y, otra vez, llamada_tomar.
+create or replace function llamada_quien_es(p_leg bigint, p_de text, p_user uuid, p_hash text) returns boolean language sql stable as $$
+  select coalesce((select case p_de
+      when 'driver' then p_user is not null and d.user_id is not distinct from p_user
+      when 'requester' then p_user is not null and s.requested_by is not distinct from p_user
+      when 'business' then p_user is not null and exists (select 1 from business_members m where m.business_id = s.business_id and m.user_id = p_user and m.status = 'active' and m.panel_off_at is null)
+      when 'counterpart' then p_hash is not null and exists (select 1 from shipment_parties p where p.id in (l.pickup_party_id, l.dropoff_party_id) and p.role = p_de and p.phone_hash = p_hash)
+      when 'origin' then p_hash is not null and exists (select 1 from shipment_parties p where p.id in (l.pickup_party_id, l.dropoff_party_id) and p.role = p_de and p.phone_hash = p_hash)
+      else false end
+    from delivery_legs l join shipments s on s.operation_id = l.operation_id left join delivery_drivers d on d.id = l.driver_id where l.id = p_leg), false)
+$$;
+
 -- «Llamar»: el intento. La base vuelve a mirar TODO en este momento: el interruptor de la ciudad del tramo, el tramo activo, que las dos partes sean de
 -- ese tramo, quién es quien llama (el repartidor de ese tramo, quien pidió ese Mandao, alguien activo del negocio de ese Envío, o la persona del tramo
 -- con ESE teléfono), el tope por viaje, la ráfaga y el tope del mes. Un intento vivo por teléfono.
@@ -238,19 +275,12 @@ declare l record; n integer; nuevo bigint;
 begin
   if p_hash is null or p_hash !~ '^[a-f0-9]{64}$' then raise exception 'llamada: sin el teléfono de quien llama'; end if;
   if p_provider is null or p_provider not in ('telnyx', 'simulador') then raise exception 'llamada: sin proveedor'; end if;
-  select l0.id, l0.status, l0.city_id, l0.operation_id, l0.pickup_party_id as pp, l0.dropoff_party_id as dp, d.user_id as rep, s.requested_by as pide, s.business_id as neg
-    into l from delivery_legs l0 join shipments s on s.operation_id = l0.operation_id left join delivery_drivers d on d.id = l0.driver_id
-   where l0.id = p_leg for share of l0;
+  select l0.id, l0.status, l0.city_id, l0.operation_id into l from delivery_legs l0 where l0.id = p_leg for share of l0;
   if l.id is null then raise exception 'llamada: no es parte de este viaje'; end if;
   if not flag_en_ciudad('reparto.llamada_oculta', l.city_id) then raise exception 'llamada: apagada'; end if;
   if not llamada_tramo_activo(l.status) then raise exception 'llamada: el viaje no está activo'; end if;
   if not llamada_par_valido(p_leg, p_de, p_a) then raise exception 'llamada: no es parte de este viaje'; end if;
-  if (p_de = 'driver' and p_user is distinct from l.rep)
-     or (p_de = 'requester' and p_user is distinct from l.pide)
-     or (p_de = 'business' and not exists (select 1 from business_members m where m.business_id = l.neg and m.user_id = p_user and m.status = 'active' and m.panel_off_at is null))
-     or (p_de in ('counterpart', 'origin') and not exists (select 1 from shipment_parties p where p.id in (l.pp, l.dp) and p.role = p_de and p.phone_hash = p_hash)) then
-    raise exception 'llamada: no es parte de este viaje';
-  end if;
+  if not llamada_quien_es(p_leg, p_de, p_user, p_hash) then raise exception 'llamada: no es parte de este viaje'; end if;
   perform pg_advisory_xact_lock(hashtext('llamada:' || p_hash));
   select count(*) into n from masked_calls where leg_id = p_leg and caller_role = p_de and claimed_at is not null;
   if n >= coalesce(cfg_int('llamada_max_tramo'), 6) then raise exception 'llamada: tope del viaje'; end if;
@@ -281,11 +311,11 @@ begin
 end $$;
 
 -- A quién puentear: el teléfono de la otra parte de una llamada YA tomada (bridging), para la orden de puentear y nada más. El de una persona con cuenta
--- (el repartidor, quien pidió) o el público del negocio sale tal cual; el de la otra persona de un Envío o un Mandao sale CIFRADO (lo abre solo
+-- (el repartidor, quien pidió; solo si está verificado) o el público del negocio sale tal cual; el de la otra persona de un Envío o un Mandao sale CIFRADO (lo abre solo
 -- apps/web/lib/llamada-puente.ts, que no lo devuelve ni lo anota).
 create or replace function llamada_destino(p_id bigint) returns table (tel text, enc bytea) language sql stable as $$
-  select case m.callee_role when 'driver' then (select u.phone from delivery_drivers d join users u on u.id = d.user_id where d.id = l.driver_id)
-                            when 'requester' then (select u.phone from users u where u.id = s.requested_by)
+  select case m.callee_role when 'driver' then (select u.phone from delivery_drivers d join users u on u.id = d.user_id where d.id = l.driver_id and u.phone_verified_at is not null)
+                            when 'requester' then (select u.phone from users u where u.id = s.requested_by and u.phone_verified_at is not null)
                             when 'business' then (select b.phone from businesses b where b.id = s.business_id) end,
          case when m.callee_role in ('counterpart', 'origin') then
            (select p.phone_enc from shipment_parties p where p.id in (l.pickup_party_id, l.dropoff_party_id) and p.role = m.callee_role limit 1) end
@@ -293,7 +323,8 @@ create or replace function llamada_destino(p_id bigint) returns table (tel text,
    where m.id = p_id and m.status = 'bridging'
 $$;
 
--- Entra la llamada al número de To'Latino (webhook): el intento vivo de ESA huella, una vez, y la base vuelve a mirar el tramo, el interruptor y el tope.
+-- Entra la llamada al número de To'Latino (webhook): el intento vivo de ESA huella, una vez, y la base vuelve a mirar el tramo, el interruptor, las dos
+-- partes, quién llama (llamada_quien_es: el repartidor reasignado o el negocio sin panel ya no) y el tope (con lo reservado, bajo un candado de todas).
 -- Nada (sin intento, vencido o el tramo ya terminó) = no hay a quién puentear: el servidor dice «No tienes un pedido activo» y cuelga.
 create or replace function llamada_tomar(p_hash text, p_ref text, p_provider text) returns table (id bigint, leg_id bigint, caller_role text, callee_role text, max_seg integer)
 language plpgsql as $$
@@ -310,8 +341,10 @@ begin
     return;
   end if;
   select l.status, l.city_id into st, ciudad from delivery_legs l where l.id = k.leg_id for share;
+  perform pg_advisory_xact_lock(hashtext('llamada:tope'));
   motivo := case when not llamada_tramo_activo(st) then 'viaje_terminado' when not flag_en_ciudad('reparto.llamada_oculta', ciudad) then 'apagada'
-                 when not llamada_par_valido(k.leg_id, k.caller_role, k.callee_role) then 'sin_parte' when not llamada_bajo_tope() then 'tope_mes' end;
+                 when not llamada_par_valido(k.leg_id, k.caller_role, k.callee_role) then 'sin_parte'
+                 when not llamada_quien_es(k.leg_id, k.caller_role, k.caller_user, k.caller_hash) then 'sin_parte' when not llamada_bajo_tope() then 'tope_mes' end;
   if motivo is not null then
     update masked_calls set status = 'blocked', call_ref = p_ref, end_reason = motivo where masked_calls.id = k.id;
     perform set_config('tl.llamada', '0', true);
@@ -323,18 +356,21 @@ begin
 end $$;
 
 -- Lo que dice el proveedor de una llamada puenteada: contestó, colgó (con los segundos que el proveedor midió) o falló. Un paso que ya no aplica (un
--- evento repetido o fuera de orden) se ignora, no rompe.
+-- evento repetido o fuera de orden) se ignora, no rompe. «colgada_contestada» = la otra pata terminó normal con segundos: sí contestó, aunque el aviso de
+-- «contestó» no haya llegado (o llegue después): cuenta como hecha, con su costo (nunca en 0 con tiempo que se cobra).
 create or replace function llamada_evento(p_id bigint, p_que text, p_seg integer, p_motivo text) returns text language plpgsql as $$
 declare k masked_calls; a text;
 begin
   select * into k from masked_calls where id = p_id for update;
   if k.id is null then return 'ignorado'; end if;
   a := case when p_que = 'contestada' and k.status = 'bridging' then 'connected'
-            when p_que = 'colgada' and k.status = 'connected' then 'completed'
+            when p_que in ('colgada', 'colgada_contestada') and k.status = 'connected' then 'completed'
+            when p_que = 'colgada_contestada' and k.status = 'bridging' and coalesce(p_seg, 0) > 0 then 'completed'
             when p_que = 'colgada' and k.status = 'bridging' then 'missed'
             when p_que = 'fallo' and k.status in ('bridging', 'connected') then 'failed' end;
   if a is null then return 'ignorado'; end if;
   perform set_config('tl.llamada', '1', true);
+  if a = 'completed' and k.status = 'bridging' then update masked_calls set status = 'connected' where id = p_id; end if;
   update masked_calls set status = a, duration_sec = case when a = 'completed' then p_seg end,
          end_reason = case when a in ('missed', 'failed', 'completed') then left(nullif(regexp_replace(lower(coalesce(p_motivo, '')), '[^a-z_]', '_', 'g'), ''), 40) end
    where id = p_id;
@@ -350,7 +386,7 @@ create table if not exists masked_call_events (
   kind        text not null check (kind ~ '^[a-z_.]{3,60}$'),
   call_id     bigint references masked_calls (id),
   city_id     text references cities (id),                 -- la ciudad de la llamada (la pone la base); nula si entró sin intento
-  outcome     text not null check (outcome in ('aplicado', 'ignorado', 'sin_intento')),
+  outcome     text not null check (outcome in ('aplicado', 'ignorado', 'sin_intento', 'rechazada')),
   created_at  timestamptz not null default now()
 );
 create unique index if not exists masked_call_events_una_vez on masked_call_events (provider, event_id);
@@ -368,13 +404,56 @@ create trigger masked_call_events_antes before insert or update or delete on mas
 drop trigger if exists masked_call_events_sin_truncate on masked_call_events;
 create trigger masked_call_events_sin_truncate before truncate on masked_call_events for each statement execute function envio_solo_insercion();
 
--- Una llamada que entró sin intento vigente (el mensaje corto): cuenta en lo del mes.
-create or replace function llamada_sin_intento() returns void language plpgsql as $$
+-- (5) Las llamadas que entraron sin intento vigente: una fila cada una, contestada o rechazada, con su motivo. La huella de quien llamó (nunca el número)
+-- se vacía al día (llamada_barrido). Solo inserción; lo único que cambia es vaciar la huella.
+create table if not exists masked_call_unknowns (
+  id           bigint generated always as identity primary key,
+  caller_hash  text check (caller_hash ~ '^[a-f0-9]{64}$'),
+  outcome      text not null check (outcome in ('contestada', 'tope_mes', 'apagada', 'repite', 'sin_huella')),
+  created_at   timestamptz not null default now()
+);
+create index if not exists masked_call_unknowns_huella on masked_call_unknowns (caller_hash, created_at) where caller_hash is not null;
+create index if not exists masked_call_unknowns_vacia on masked_call_unknowns (created_at) where caller_hash is not null;
+create or replace function masked_call_unknowns_antes() returns trigger language plpgsql as $$
 begin
+  if tg_op = 'DELETE' then raise exception 'masked_call_unknowns: nada se borra'; end if;
+  if current_setting('tl.llamada', true) is distinct from '1' then raise exception 'masked_call_unknowns: la escriben las funciones de la llamada'; end if;
+  if tg_op = 'UPDATE' and ((new.id, new.outcome, new.created_at) is distinct from (old.id, old.outcome, old.created_at) or new.caller_hash is not null) then
+    raise exception 'masked_call_unknowns: solo se vacía la huella';
+  end if;
+  if tg_op = 'INSERT' then new.created_at := now(); end if;
+  return new;
+end $$;
+drop trigger if exists masked_call_unknowns_antes on masked_call_unknowns;
+create trigger masked_call_unknowns_antes before insert or update or delete on masked_call_unknowns for each row execute function masked_call_unknowns_antes();
+drop trigger if exists masked_call_unknowns_sin_truncate on masked_call_unknowns;
+create trigger masked_call_unknowns_sin_truncate before truncate on masked_call_unknowns for each statement execute function envio_solo_insercion();
+
+-- Una llamada que entró sin intento vigente. ¿Se contesta con el mensaje corto? NO (se rechaza: nada gasta) sin la huella de quien llama, con el tope del
+-- mes alcanzado, con el interruptor apagado en todas las ciudades, o si esa huella ya llamó así llamada_sin_intento_dia veces en 24 horas (contestadas o
+-- no). Contestada, cuenta en lo del mes (medio minuto de una pata). Devuelve 'contestada' o el motivo.
+create or replace function llamada_sin_intento(p_hash text) returns text language plpgsql as $$
+declare n integer; motivo text;
+begin
+  if p_hash is not null and p_hash !~ '^[a-f0-9]{64}$' then p_hash := null; end if;
+  if p_hash is not null then perform pg_advisory_xact_lock(hashtext('llamada:' || p_hash)); end if;
+  perform pg_advisory_xact_lock(hashtext('llamada:tope'));
+  if p_hash is not null then
+    select count(*) into n from masked_call_unknowns u where u.caller_hash = p_hash and u.created_at > now() - interval '1 day';
+  end if;
+  motivo := case when p_hash is null then 'sin_huella'
+                 when not llamada_bajo_tope() then 'tope_mes'
+                 when not exists (select 1 from feature_flags f where f.key = 'reparto.llamada_oculta' and f.enabled and (f.scope = 'all' or (f.scope = 'city' and cardinality(f.cities) > 0))) then 'apagada'
+                 when n >= coalesce(cfg_int('llamada_sin_intento_dia'), 2) then 'repite'
+                 else 'contestada' end;
   perform set_config('tl.llamada', '1', true);
-  insert into masked_call_costs as c (month, unknown_calls, cost_cents) values (llamada_mes(now()), 1, ceil(coalesce(cfg_int('llamada_costo_min_mils'), 10) / 20.0)::bigint)
-    on conflict (month) do update set unknown_calls = c.unknown_calls + 1, cost_cents = c.cost_cents + excluded.cost_cents;
+  insert into masked_call_unknowns (caller_hash, outcome) values (p_hash, motivo);
+  if motivo = 'contestada' then
+    insert into masked_call_costs as c (month, unknown_calls, cost_cents) values (llamada_mes(now()), 1, ceil(coalesce(cfg_int('llamada_costo_min_mils'), 10) / 20.0)::bigint)
+      on conflict (month) do update set unknown_calls = c.unknown_calls + 1, cost_cents = c.cost_cents + excluded.cost_cents;
+  end if;
   perform set_config('tl.llamada', '0', true);
+  return motivo;
 end $$;
 
 -- El barrido (cada minuto): vence los intentos, cierra lo que quedó colgado (sin aviso del proveedor) y vacía las huellas de más de un día.
@@ -395,6 +474,9 @@ begin
   with x as (select id from masked_calls where caller_hash is not null and status <> 'intent' and created_at < now() - interval '1 day' order by id limit lim * 10),
        u as (update masked_calls m set caller_hash = null from x where m.id = x.id returning 1)
   select count(*) into h from u;
+  with x as (select id from masked_call_unknowns where caller_hash is not null and created_at < now() - interval '1 day' order by created_at limit lim * 10),
+       u as (update masked_call_unknowns m set caller_hash = null from x where m.id = x.id returning 1)
+  select h + count(*) into h from u;
   perform set_config('tl.llamada', '0', true);
   return jsonb_build_object('vencidos', v, 'cerradas', c, 'huellas', h);
 end $$;

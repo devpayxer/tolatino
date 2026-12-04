@@ -7137,6 +7137,17 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   escribió quien pidió el envío: si ese teléfono está mal, no puede llamar (le quedan los mensajes del link). (6) **El mensaje corto** dice: «No
   tienes un pedido activo. Si lo tienes, toca Llamar en la app de To'Latino y marca otra vez.» (y en inglés), con voz de Amazon Polly por Telnyx.
   (7) Los **pedidos de comida y del mercado** todavía no tienen llamada oculta (no usan tramos): ¿se extiende? (LAUNCH → 9w-12).
+- **9w-6 · Revisión de Fable (4 dic), arreglada antes de subir (Opus).** (a) **Quien marca sin tocar «Llamar»** oye el mensaje corto, pero NO se
+  contesta (se rechaza: no gasta nada) si se llegó al tope del mes, si la llamada está apagada en todas las ciudades, si el número viene oculto o de
+  fuera, o si ese teléfono ya llamó así **2 veces en el día** (Configuración › Repartidor, de 0 a 10). (b) **Solo se pone en contacto con números de
+  EE. UU. continental** (los 48 estados y DC; nunca el Caribe, Canadá, Alaska, Hawái ni números de tarifa especial): si no, la llamada queda fallida
+  («destino»). (c) Al entrar la llamada se vuelve a mirar **quién llama** (si a la persona del negocio le apagaron el panel, o cambió el repartidor,
+  ya no se puentea). (d) El tope del mes cuenta **lo reservado** por las llamadas en curso (cada una, lo más que puede costar: 10 minutos), así que
+  varias a la vez no lo pasan; y una llamada que se habló cuenta aunque se pierda el aviso de «contestó». (e) La voz de Telnyx pide su **propia
+  llave** (la aplicación de Call Control) además de las del SMS. (f) **Para que lo sepas:** el «Llamar» vale 60 s de fábrica, pero Configuración lo
+  deja de 30 a **120 s**; durante ese tiempo, quien marque desde ESE teléfono es puenteado (alguien que conozca el teléfono de la persona y lo
+  falsifique tendría esa ventana; no sale de las partes del viaje). (g) Las llamadas sin intento no llevan ciudad (no se sabe de dónde llaman):
+  `masked_call_unknowns` y `masked_call_costs` van sin `city_id`, igual que antes.
 
 ## El sandbox por https://pruebas.tolatino.com (3 dic, Paquete 8-0) — hecho: cifrado de punta a punta
 

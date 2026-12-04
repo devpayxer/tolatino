@@ -4,7 +4,8 @@
 //   1. Un Mandao aceptado por Inés: ella ve «Llamar» a quien lo pidió y a la persona que entrega; toca «Llamar» y le sale SOLO el número de To'Latino;
 //      marca y el servidor la puentea con la otra persona (al número de ella, mostrando el de To'Latino); 75 s, 2 centavos, sin número guardado.
 //   2. La otra persona, desde su link, llama a Inés; quien pidió también (no contesta: «no contestó», sin costo).
-//   3. Un número desconocido: el mensaje corto (español, inglés) y cuelga; cuenta en el costo del mes.
+//   3. Un número desconocido: el mensaje corto (español, inglés) y cuelga; cuenta en el costo del mes. El mismo número, pasado el límite del día
+//      (Configuración, 2), ya no se contesta: se rechaza y no gasta (revisión 4 dic).
 //   4. Un Envío del negocio: el repartidor llama al negocio (su teléfono público).
 //   5. Entregado: ya no hay «Llamar»; el intento que quedó vivo no puentea. El barrido vence los intentos y vacía las huellas; el costo del mes y su alerta.
 // Uso: DATABASE_URL=… node pruebas/e2e/lla9w6.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
@@ -59,12 +60,19 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     console.log('\n3. Un número desconocido');
     const c0 = await costoMes();
     antes = V.ordenesSimulador().length;
-    const s4 = await L.simularLlamada(await telLibreNuevo());
+    const desconocido = await telLibreNuevo();
+    const s4 = await L.simularLlamada(desconocido);
     const o4 = ordenes(antes).map((x) => x.accion).join(' → ');
     ok(s4?.resultado === 'sin_intento' && o4 === 'answer → speak → speak → hangup', `contesta To'Latino, dice el mensaje corto (español, inglés) y cuelga (${o4})`);
     ok(ordenes(antes).filter((x) => x.accion === 'speak').every((x) => !/\d{4}/.test(x.texto)), 'el mensaje no dice ningún número');
     const c1 = await costoMes();
     ok(c1.sin_intento === c0.sin_intento + 1 && c1.costo > c0.costo, 'cuenta en el costo del mes');
+    const s4b = await L.simularLlamada(desconocido);
+    antes = V.ordenesSimulador().length;
+    const s4c = await L.simularLlamada(desconocido);
+    const c2 = await costoMes();
+    ok(s4b?.resultado === 'sin_intento' && s4c?.resultado === 'rechazada' && ordenes(antes).map((x) => x.accion).join() === 'reject' && c2.sin_intento === c1.sin_intento + 1,
+      `el mismo número otra vez: el mensaje corto; la 3.ª en el día se rechaza sin contestar y no cuenta (${s4b?.resultado}, ${s4c?.resultado})`);
 
     console.log('\n4. Un Envío: el repartidor llama al negocio');
     const telNeg = await telLibreNuevo();

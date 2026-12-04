@@ -4,8 +4,12 @@
 //      SIMULADOR de Telnyx (eventos firmados por el mismo camino que el webhook): llamar después de entregar (o antes de aceptar); con el intento de otra
 //      persona; sin intento; desde un número desconocido (o sin número, o de fuera); la ráfaga; el tope por viaje; el intento vencido; el interruptor
 //      apagado; el tope del mes; quien no es parte del tramo; escribir la base a mano; la firma mala, vieja, del futuro, de otra llave o con el cuerpo
-//      cambiado; el evento repetido; producción sin llaves (apagado); el puente que no sale (se da por fallida y se cuelga, nunca otro número).
-//   B. Cada guardián nuevo (llamadaSoloConTramoActivo, llamadaSinNumeros, llamadaSinGrabar, nuncaAlNumeroReal, llamadaWebhookFirmado) caza SU defecto
+//      cambiado; el evento repetido; producción sin llaves (apagado); el puente que no sale (se da por fallida y se rechaza, nunca otro número).
+//      Revisión (4 dic): sin intento NO se contesta con el tope, apagada en todas, sin huella o si el teléfono repite (nada gasta); un destino fuera de
+//      EE. UU. continental no se puentea («destino»); si abrir el número lanza, fallida («error»); al entrar se vuelve a mirar quién llama; el tope
+//      cuenta lo reservado; la otra pata que cuelga normal con segundos cuenta; el firmado desconocido se ignora (200) y se anota; la voz pide su app.
+//   B. Cada guardián nuevo (llamadaSoloConTramoActivo, llamadaSinNumeros, llamadaSinGrabar, nuncaAlNumeroReal, llamadaWebhookFirmado,
+//      llamadaSinIntentoNoGasta, llamadaSoloEEUU) caza SU defecto
 //      sembrado ([guardián] en la salida) y un control que no debe caer; se restaura siempre y los guardianes quedan limpios.
 // Uso: PRUEBAS_DB_CONT=… DATABASE_URL=… node pruebas/alreves/alrevesLlamada.cjs   (la parte A se salta en la pasada de solo textos)
 const ENT = require('../lib/entorno.cjs');
@@ -40,6 +44,9 @@ async function base() {
     const ahora = () => Math.floor(Date.now() / 1000);
     // Ninguna persona de esta prueba se queda sin «Llamar» por la ráfaga de la sección anterior.
     const sinRafaga = () => atrasar(`update masked_calls set created_at = now() - interval '11 minutes' where created_at > now() - interval '11 minutes'`);
+    // Las llamadas sin intento que se contestan por teléfono al día: alto en las secciones que no las prueban (A13 prueba el límite).
+    await config('llamada_sin_intento_dia', 10);
+    const accs = (a0) => ordenes(a0).map((x) => x.accion).join();
 
     console.log('\nA1. Después de entregar (o antes de aceptar) no hay llamada');
     const m1 = await mandaoAceptado();
@@ -90,6 +97,12 @@ async function base() {
     r = await L.pedirLlamada({ userId: uLupe, negocio: NEG }, e2.leg, 'driver');
     ok(r.ok, 'control: alguien activo del negocio del Envío llama a su repartidor');
     await suelta(`update business_members set panel_off_at = now(), panel_off_by = $2::uuid, panel_off_reason = 'prueba 9w-6' where id = $1::uuid`, [mLupe, pide]);
+    // Revisión 4 dic · Su intento quedó vivo; al entrar la llamada la base vuelve a mirar quién es (llamada_quien_es): ya no es del negocio.
+    a = desde(); s = await marcar(await telDe(uLupe));
+    ok(!ordenes(a).some((x) => x.accion === 'transfer') && (await llamadas(e2.leg)).at(-1)?.status === 'blocked' && (await llamadas(e2.leg)).at(-1)?.motivo === 'sin_parte',
+      `le apagan el panel con su intento vivo: al marcar no se puentea («bloqueada: sin_parte») (${accs(a)})`);
+    ok((await v1(`select llamada_quien_es($1::bigint, 'business', $2::uuid, null) as q`, [e2.leg, uLupe])).q === false && (await v1(`select llamada_quien_es($1::bigint, 'driver', $2::uuid, null) as q`, [e2.leg, uOtroRep])).q === false
+      && (await v1(`select llamada_quien_es($1::bigint, 'driver', null, null) as q`, [e2.leg])).q === false, 'la base sola: llamada_quien_es dice no a quien ya no es del negocio, al otro repartidor y a nadie');
     r = await L.pedirLlamada({ userId: uLupe, negocio: NEG }, e2.leg, 'driver');
     ok(!r.ok, `con su acceso al panel apagado, ya no llama (${msg(r)})`);
     e = await falla(`select llamada_intentar($1::bigint, 'business', 'driver', $2::uuid, $3, 'simulador')`, [e2.leg, uLupe, CIF.huella(await telDe(uLupe))]);
@@ -145,17 +158,48 @@ async function base() {
     ev = V.eventoSimulado('call.answered', { call_control_id: `${ref}-b`, direction: 'outgoing', client_state: V.estadoCliente({ k: id3 }) });
     await L.recibirEventoVoz(ev.cuerpo, ev.firma, ev.hora);
     ok((await llamadas(m3.leg)).at(-1)?.status === 'missed', 'un «contestada» que llega tarde (fuera de orden) se ignora');
+    // Revisión 4 dic · Mientras una llamada está en curso, el tope del mes la cuenta por lo más que puede costar (reservado al tomarla).
+    await sinRafaga();
+    await L.pedirLlamada({ userId: uIndep }, m3.leg, 'counterpart');
+    const ref3b = `v3:prueba-${randomUUID()}`;
+    ev = V.eventoSimulado('call.initiated', { call_control_id: ref3b, direction: 'incoming', from: telInes, to: V.numeroVoz() });
+    await L.recibirEventoVoz(ev.cuerpo, ev.firma, ev.hora);
+    const id3b = (await llamadas(m3.leg)).at(-1).id;
+    const reserva = (await v1(`select llamada_costo(coalesce(cfg_int('llamada_max_min'), 10) * 60) as n`)).n;
+    await config('llamada_tope_mes_cents', (await costoMes()).costo + reserva);
+    ok((await L.llamadaDisponible({ userId: pide }, m3.leg)).length === 0 && !(await L.pedirLlamada({ userId: pide }, m3.leg, 'driver')).ok, `con una llamada en curso que reserva ${reserva} ¢ y el tope justo en el mes + la reserva: nadie más llama`);
+    await config('llamada_tope_mes_cents', (await costoMes()).costo + reserva + 1);
+    ok((await L.llamadaDisponible({ userId: pide }, m3.leg)).length > 0, 'control: con un centavo más de tope, sí');
+    await config('llamada_tope_mes_cents', 5000);
+    // Revisión 4 dic · La otra pata cuelga normal con 40 s sin que llegara su «contestó»: cuenta como hecha, con su costo (no «no contestó» en 0).
+    const c3 = await costoMes();
+    ev = V.eventoSimulado('call.hangup', { call_control_id: `${ref3b}-b`, direction: 'outgoing', client_state: V.estadoCliente({ k: id3b }), hangup_cause: 'normal_clearing',
+      start_time: new Date(Date.now() - 40_000).toISOString(), end_time: new Date().toISOString() });
+    await L.recibirEventoVoz(ev.cuerpo, ev.firma, ev.hora);
+    const f3 = (await llamadas(m3.leg)).at(-1);
+    ok(f3.status === 'completed' && f3.d === 40 && f3.c === 1 && (await costoMes()).costo === c3.costo + 1 && (await costoMes()).llamadas === c3.llamadas + 1, `la otra pata colgó normal con 40 s sin su «contestó»: hecha, 40 s, 1 ¢ en el mes (${f3.status}, ${f3.d} s, ${f3.c} ¢)`);
+    await L.pedirLlamada({ userId: uIndep }, m3.leg, 'counterpart');
+    const ref3c = `v3:prueba-${randomUUID()}`;
+    ev = V.eventoSimulado('call.initiated', { call_control_id: ref3c, direction: 'incoming', from: telInes, to: V.numeroVoz() });
+    await L.recibirEventoVoz(ev.cuerpo, ev.firma, ev.hora);
+    const id3c = (await llamadas(m3.leg)).at(-1).id;
+    ev = V.eventoSimulado('call.hangup', { call_control_id: `${ref3c}-b`, direction: 'outgoing', client_state: V.estadoCliente({ k: id3c }), hangup_cause: 'timeout',
+      start_time: new Date(Date.now() - 30_000).toISOString(), end_time: new Date().toISOString() });
+    await L.recibirEventoVoz(ev.cuerpo, ev.firma, ev.hora);
+    ok((await llamadas(m3.leg)).at(-1)?.status === 'missed' && (await llamadas(m3.leg)).at(-1)?.c === 0, 'control: la otra pata que no contestó (timeout): «no contestó», sin costo');
     await entregar(m3.leg);
 
     console.log('\nA4. Un número desconocido, sin número o de fuera');
-    for (const [que, tel] of [['desconocido', await telLibreNuevo()], ['de fuera de EE. UU.', '+5215512345678'], ['sin número (privado)', null]]) {
+    for (const [que, tel, contesta] of [['desconocido', await telLibreNuevo(), true], ['de fuera de EE. UU.', '+5215512345678', false], ['sin número (privado)', null, false]]) {
       const c0 = await costoMes();
       a = desde();
       const pl = { call_control_id: `v3:prueba-${randomUUID()}`, direction: 'incoming', to: V.numeroVoz() };
       if (tel) pl.from = tel;
       ev = V.eventoSimulado('call.initiated', pl);
       const rr = await L.recibirEventoVoz(ev.cuerpo, ev.firma, ev.hora);
-      ok(rr === 'ok' && ordenes(a).map((x) => x.accion).join() === 'answer' && (await costoMes()).sin_intento === c0.sin_intento + 1, `${que}: To'Latino contesta para el mensaje corto, no puentea, y cuenta en el mes`);
+      const c1 = await costoMes();
+      if (contesta) ok(rr === 'ok' && accs(a) === 'answer' && c1.sin_intento === c0.sin_intento + 1 && c1.costo > c0.costo, `${que}: To'Latino contesta para el mensaje corto, no puentea, y cuenta en el mes`);
+      else ok(rr === 'ok' && accs(a) === 'reject' && c1.sin_intento === c0.sin_intento && c1.costo === c0.costo, `${que}: sin huella no se contesta (se rechaza: nada gasta) (${accs(a)})`);
     }
 
     console.log('\nA5. La ráfaga: «Llamar» muchas veces seguidas');
@@ -194,9 +238,21 @@ async function base() {
     ok((await L.llamadaDisponible({ userId: uIndep }, m7.leg)).length === 0, 'apagado: sin «Llamar»');
     r = await L.pedirLlamada({ userId: pide }, m7.leg, 'driver');
     ok(!r.ok && /no está disponible/.test(r.msg.es), `apagado: tocar «Llamar» (${msg(r)})`);
+    let c7 = await costoMes();
     a = desde(); s = await marcar(telInes);
-    ok(s?.resultado === 'sin_intento' && !ordenes(a).some((x) => x.accion === 'transfer') && (await llamadas(m7.leg)).at(-1)?.motivo === 'apagada', 'el intento de antes de apagar no puentea («bloqueada: apagada»)');
-    await suelta(`update feature_flags set enabled = true where key = 'reparto.llamada_oculta'`);
+    ok(s?.resultado === 'rechazada' && accs(a) === 'reject' && (await llamadas(m7.leg)).at(-1)?.motivo === 'apagada' && (await costoMes()).costo === c7.costo,
+      `el intento de antes de apagar no puentea («bloqueada: apagada»), y apagada en todas no se contesta: nada gasta (${accs(a)})`);
+    a = desde(); s = await marcar(await telLibreNuevo());
+    ok(s?.resultado === 'rechazada' && accs(a) === 'reject' && (await costoMes()).costo === c7.costo, `apagada en todas: un desconocido no recibe el mensaje corto (se rechaza) (${accs(a)})`);
+    await suelta(`update feature_flags set enabled = true, scope = 'percent', percent = 50 where key = 'reparto.llamada_oculta'`);
+    a = desde(); s = await marcar(await telLibreNuevo());
+    ok(s?.resultado === 'rechazada' && accs(a) === 'reject', 'encendida «por porcentaje» (que la llamada no usa: ninguna ciudad la tiene): tampoco se contesta');
+    await suelta(`update feature_flags set enabled = true, scope = 'city', cities = '{rdg}' where key = 'reparto.llamada_oculta'`);
+    c7 = await costoMes();
+    a = desde(); s = await marcar(await telLibreNuevo());
+    ok(s?.resultado === 'sin_intento' && accs(a) === 'answer,speak,speak,hangup' && (await costoMes()).costo > c7.costo, 'control: encendida en otra ciudad (Reading), el desconocido recibe el mensaje corto');
+    ok((await L.llamadaDisponible({ userId: uIndep }, m7.leg)).length === 0, 'y en Hazleton (apagada) sigue sin «Llamar»');
+    await suelta(`update feature_flags set enabled = true, scope = 'all', cities = '{}', percent = 100 where key = 'reparto.llamada_oculta'`);
     await entregar(m7.leg);
 
     console.log('\nA8. El tope del mes');
@@ -207,8 +263,14 @@ async function base() {
     ok((await L.llamadaDisponible({ userId: uIndep }, m8.leg)).length === 0, 'tope alcanzado: sin «Llamar»');
     r = await L.pedirLlamada({ userId: pide }, m8.leg, 'driver');
     ok(!r.ok && /no está disponible/.test(r.msg.es), `tope alcanzado: tocar «Llamar» (${msg(r)})`);
+    const c8 = await costoMes();
     a = desde(); s = await marcar(telInes);
-    ok(s?.resultado === 'sin_intento' && (await llamadas(m8.leg)).at(-1)?.motivo === 'tope_mes', 'el intento de antes del tope no puentea («bloqueada: tope_mes»)');
+    ok(s?.resultado === 'rechazada' && accs(a) === 'reject' && (await llamadas(m8.leg)).at(-1)?.motivo === 'tope_mes', `el intento de antes del tope no puentea («bloqueada: tope_mes») y no se contesta (${accs(a)})`);
+    a = desde(); s = await marcar(await telLibreNuevo());
+    ok(s?.resultado === 'rechazada' && accs(a) === 'reject', `tope alcanzado: un desconocido tampoco recibe el mensaje corto (se rechaza) (${accs(a)})`);
+    const c8b = await costoMes();
+    ok(c8b.costo === c8.costo && c8b.sin_intento === c8.sin_intento, `pasado el tope, nada gasta (${c8.costo} → ${c8b.costo} ¢)`);
+    ok((await v1(`select count(*)::int as n from masked_call_unknowns where outcome = 'tope_mes' and created_at > now() - interval '1 minute'`)).n >= 2, 'y quedan anotadas como rechazadas por el tope');
     await config('llamada_tope_mes_cents', 5000);
     await entregar(m8.leg);
 
@@ -245,6 +307,17 @@ async function base() {
     ok(!!e && /solo de inserción/.test(e), `editar un evento del webhook (${corto(e)})`);
     e = await falla(`delete from masked_call_events where id = (select max(id) from masked_call_events)`);
     ok(!!e && /solo de inserción/.test(e), `borrar un evento del webhook (${corto(e)})`);
+    e = await falla(`insert into masked_call_unknowns (caller_hash, outcome) values (null, 'contestada')`);
+    ok(!!e && /la escriben las funciones/.test(e), `anotar a mano una llamada sin intento (${corto(e)})`);
+    const idU = (await v1(`select max(id)::text as id from masked_call_unknowns`)).id;
+    e = await conMarca(`update masked_call_unknowns set outcome = 'contestada' where id = ${Number(idU)}`);
+    ok(!!e && /solo se vacía la huella/.test(e), `cambiar lo que pasó con una llamada sin intento (${corto(e)})`);
+    e = await conMarca(`update masked_call_unknowns set caller_hash = '${'c'.repeat(64)}' where id = ${Number(idU)}`);
+    ok(!!e && /solo se vacía la huella/.test(e), `escribir otra huella (${corto(e)})`);
+    e = await conMarca(`delete from masked_call_unknowns where id = ${Number(idU)}`);
+    ok(!!e && /nada se borra/.test(e), `borrar una llamada sin intento (${corto(e)})`);
+    e = await falla(`truncate masked_call_unknowns`);
+    ok(!!e, `vaciar la tabla de las llamadas sin intento (${corto(e)})`);
     ok((await v1(`select llamada_evento($1::bigint, 'contestada', null, null) as r`, [id9])).r === 'ignorado', 'un «contestada» sobre un intento (sin tomar) se ignora');
     const ok9 = !(await falla(`select llamada_destino($1::bigint)`, [id9])) && !(await v1(`select count(*)::int as n from llamada_destino($1::bigint)`, [id9])).n;
     ok(ok9, 'a quién puentear: nada para una llamada que no está tomada');
@@ -269,13 +342,27 @@ async function base() {
     const idEv = JSON.parse(f.cuerpo.toString('utf8')).data.id;
     ok((await v1(`select count(*)::int as n from masked_call_events where event_id = $1`, [idEv])).n === 1, 'y se anotó una sola vez');
     ok(await L.recibirEventoVoz(Buffer.from('{"data":'), null, null) === 'firma', 'basura sin firma: no se lee');
+    // Revisión 4 dic · Firmado pero no es de una llamada: se ignora y se anota UNA vez (200 en la ruta; Telnyx no lo reintenta). Nada se aplica.
     const fj = firmado(LLAVE_SIM, ahora(), { id: 'no valido con espacios' });
-    ok(await L.recibirEventoVoz(fj.cuerpo, fj.firma, fj.hora) === 'json', 'firmado pero fuera de la lista blanca: no se aplica');
-    // Con Telnyx real (sus tres llaves): la llave del simulador no vale; la de Telnyx sí.
+    const hj = createHash('sha256').update(fj.cuerpo).digest('hex');
+    ok(await L.recibirEventoVoz(fj.cuerpo, fj.firma, fj.hora) === 'ignorado' && (await v1(`select count(*)::int as n from masked_call_events where event_id = $1 and outcome = 'ignorado' and call_id is null`, [hj])).n === 1,
+      'firmado pero fuera de la lista blanca (id mal escrito): ignorado y anotado una vez (por la huella del cuerpo)');
+    ok(await L.recibirEventoVoz(fj.cuerpo, fj.firma, fj.hora) === 'repetido', 'el mismo otra vez: «repetido» (no se anota dos veces)');
+    const fu = firmado(LLAVE_SIM, ahora(), { event_type: 'call.machine.detection.ended', payload: {} });
+    const idU2 = JSON.parse(fu.cuerpo.toString('utf8')).data.id;
+    ok(await L.recibirEventoVoz(fu.cuerpo, fu.firma, fu.hora) === 'ignorado' && (await v1(`select kind from masked_call_events where event_id = $1`, [idU2])).kind === 'call.machine.detection.ended',
+      'un tipo de evento que no es de la llamada (sin su id): ignorado, anotado con su id y su tipo');
+    const hora0 = String(ahora()), basura = Buffer.from('esto no es JSON', 'utf8');
+    const fb = sign(null, Buffer.concat([Buffer.from(`${hora0}|`, 'utf8'), basura]), LLAVE_SIM).toString('base64');
+    ok(await L.recibirEventoVoz(basura, fb, hora0) === 'ignorado' && (await v1(`select kind from masked_call_events where event_id = $1`, [createHash('sha256').update(basura).digest('hex')])).kind === 'desconocido',
+      'firmado pero ni siquiera JSON: ignorado y anotado («desconocido»), sin su cuerpo');
+    // Con Telnyx real (sus cuatro llaves: las tres del SMS y la aplicación de la voz): la llave del simulador no vale; la de Telnyx sí.
     const kt = generateKeyPairSync('ed25519');
     const pub = kt.publicKey.export({ format: 'der', type: 'spki' }).subarray(12).toString('base64');
-    const T = montarLlamada({ llaves: { TELNYX_API_KEY: 'llave-de-prueba', TELNYX_PUBLIC_KEY: pub, TELNYX_FROM: '+15705550199' } });   // GUARDIAN-OK: llaves de mentira para montar el modo Telnyx (ninguna orden sale en esta prueba)
-    ok(T.V.modoVoz() === 'telnyx' && T.V.numeroVoz() === '+15705550199', 'con las tres llaves: Telnyx real y su número');
+    const T = montarLlamada({ llaves: { TELNYX_API_KEY: 'llave-de-prueba', TELNYX_PUBLIC_KEY: pub, TELNYX_FROM: '+15705550199', TELNYX_VOZ_APP: '1234567890123' } });   // GUARDIAN-OK: llaves de mentira para montar el modo Telnyx (ninguna orden sale en esta prueba)
+    ok(T.V.modoVoz() === 'telnyx' && T.V.numeroVoz() === '+15705550199', 'con las cuatro llaves: Telnyx real y su número');
+    const T3 = montarLlamada({ llaves: { TELNYX_API_KEY: 'llave-de-prueba', TELNYX_PUBLIC_KEY: pub, TELNYX_FROM: '+15705550199' } });   // GUARDIAN-OK: llaves de mentira (las del SMS, sin la de la voz)
+    ok(T3.V.modoVoz() === 'simulador', 'con las llaves del SMS pero sin la aplicación de Call Control: no es Telnyx real (en el sandbox, el simulador)');
     f = firmado(LLAVE_SIM, ahora());
     ok(await T.L.recibirEventoVoz(f.cuerpo, f.firma, f.hora) === 'firma', 'con Telnyx real, un evento firmado por el simulador no entra');
     f = firmado(kt.privateKey, ahora());
@@ -283,7 +370,7 @@ async function base() {
     f = firmado(kt.privateKey, ahora() - 400);
     ok(await T.L.recibirEventoVoz(f.cuerpo, f.firma, f.hora) === 'firma', 'con Telnyx real, el viejo no entra');
     ok(T.V.eventoSimulado('call.hangup', {}) === null, 'con Telnyx real, el simulador no firma nada');
-    const T2 = montarLlamada({ llaves: { TELNYX_API_KEY: 'llave-de-prueba', TELNYX_PUBLIC_KEY: pub, TELNYX_FROM: '5705550199' } });   // GUARDIAN-OK: llaves de mentira (un número mal escrito)
+    const T2 = montarLlamada({ llaves: { TELNYX_API_KEY: 'llave-de-prueba', TELNYX_PUBLIC_KEY: pub, TELNYX_FROM: '5705550199', TELNYX_VOZ_APP: '1234567890123' } });   // GUARDIAN-OK: llaves de mentira (un número mal escrito)
     ok(T2.V.modoVoz() === 'simulador', 'con un número de To\'Latino mal escrito, no es Telnyx real (en el sandbox, el simulador)');
 
     console.log('\nA11. Producción sin llaves: apagado, nunca otro número');
@@ -299,9 +386,11 @@ async function base() {
     ok(await PR.V.comando('v3:prueba-orden-0001', { accion: 'hangup' }, 'x') === false, 'ninguna orden sale');
     const PR2 = montarLlamada({ entorno: 'produccion', llaves: { TELNYX_API_KEY: 'k', TELNYX_PUBLIC_KEY: pub } });   // GUARDIAN-OK: llaves de mentira (sin el número)
     ok(PR2.V.modoVoz() === 'apagado', 'producción con la llave pero sin el número de To\'Latino: apagado');
+    const PR3 = montarLlamada({ entorno: 'produccion', llaves: { TELNYX_API_KEY: 'k', TELNYX_PUBLIC_KEY: pub, TELNYX_FROM: '+15705550199' } });   // GUARDIAN-OK: llaves de mentira (las del SMS, sin la de la voz)
+    ok(PR3.V.modoVoz() === 'apagado' && PR3.V.numeroVoz() === null, 'producción con las llaves del SMS pero sin la aplicación de Call Control (la de la voz): apagado');
     await entregar(m11.leg);
 
-    console.log('\nA12. El puente que no sale: fallida y colgada');
+    console.log('\nA12. El puente que no sale: fallida y rechazada');
     await sinRafaga();
     const { cargar } = require('../lib/ts-servidor.cjs');
     const Vmal = { ...V, comando: async (ll, o, k) => (o.accion === 'transfer' ? false : V.comando(ll, o, k)) };
@@ -310,12 +399,65 @@ async function base() {
     const m12 = await mandaoAceptado();
     await Lmal.pedirLlamada({ userId: uIndep }, m12.leg, 'counterpart');
     a = desde(); s = await Lmal.simularLlamada(telInes);
-    ok((await llamadas(m12.leg)).at(-1)?.status === 'failed' && (await llamadas(m12.leg)).at(-1)?.motivo === 'sin_puente', 'el puente no salió: la llamada queda «fallida (sin_puente)»');
-    ok(ordenes(a).map((x) => x.accion).join() === 'hangup', 'y se cuelga: ninguna otra orden (nunca otro número)');
+    ok((await llamadas(m12.leg)).at(-1)?.status === 'failed' && (await llamadas(m12.leg)).at(-1)?.motivo === 'sin_puente' && s?.resultado === 'fallo', 'el puente no salió: la llamada queda «fallida (sin_puente)»');
+    ok(accs(a) === 'reject', 'y se rechaza sin contestar: ninguna otra orden (nunca otro número)');
+    await entregar(m12.leg);
+    // Revisión 4 dic · Abrir el número LANZA (la base o el descifrado fallan después de confirmar la transacción): fallida «error» y rechazada.
+    const Llanza = cargar('apps/web/lib/llamada.ts', { './db': X.B, './cifrado': X.CIF, './voz-proveedor': V,
+      './llamada-puente': { numeroParaPuentear: async () => { throw new Error('se cayó la base'); } }, './dinero-alertas': { alertar: async () => true } });
+    const m12b = await mandaoAceptado();
+    await Llanza.pedirLlamada({ userId: uIndep }, m12b.leg, 'counterpart');
+    a = desde(); s = await Llanza.simularLlamada(telInes);
+    ok((await llamadas(m12b.leg)).at(-1)?.status === 'failed' && (await llamadas(m12b.leg)).at(-1)?.motivo === 'error' && accs(a) === 'reject', `abrir el número lanza: «fallida (error)» y rechazada (${accs(a)})`);
+    await entregar(m12b.leg);
+    // Revisión 4 dic · Solo EE. UU. continental: el Caribe, Canadá, Alaska, los gratuitos y los de tarifa especial no se puentean («destino»).
+    const PUr = cargar('apps/web/lib/llamada-puente.ts', { './db': X.B, './cifrado': X.CIF });
+    const fuera = ['+18095550123', '+18295550123', '+18765550123', '+17875550123', '+19395550123', '+16715550123', '+19075550123', '+18085550123', '+14165550123', '+16045550123',
+      '+18005550123', '+18885550123', '+19005550123', '+19765550123', '+15005550123', '+17005550123', '+12115550123', '+15701550123', '+5215512345678', '+1570555012'];
+    const malos = fuera.filter((t) => PUr.destinoEEUU(t));
+    ok(!malos.length, `destinoEEUU dice no al Caribe, territorios, Alaska, Hawái, Canadá, gratuitos, tarifa especial y números mal formados (${malos.join(', ') || 'ninguno pasa'})`);
+    const buenos = ['+15705550123', '+14845550123', '+16105550123', '+12155550123', '+12125550123', '+13055550123', '+12025550123', '+19725550123'];
+    ok(buenos.every((t) => PUr.destinoEEUU(t)), 'control: los de las ciudades (570, 484, 610, 215) y otros de EE. UU. continental, sí');
+    await suelta(`update businesses set phone = '+18765550123' where id = $1`, [NEG]);
+    const e12b = await envioAceptado();
+    await L.pedirLlamada({ userId: uFijo }, e12b.leg, 'business');
+    a = desde(); s = await marcar(await telDe(uFijo));
+    ok((await llamadas(e12b.leg)).at(-1)?.status === 'failed' && (await llamadas(e12b.leg)).at(-1)?.motivo === 'destino' && accs(a) === 'reject',
+      `el negocio con un teléfono de Jamaica (876): no se puentea, «fallida (destino)» y rechazada (${accs(a)})`);
+    await suelta(`update businesses set phone = '+15705550188' where id = $1`, [NEG]);
+    await sinRafaga();
+    await L.pedirLlamada({ userId: uFijo }, e12b.leg, 'business');
+    a = desde(); s = await marcar(await telDe(uFijo), { segundos: 12 });
+    ok(s?.estado === 'completed' && ordenes(a).find((x) => x.accion === 'transfer')?.aHuella === CIF.huella('+15705550188'), 'control: con un teléfono de Hazleton (570), sí se puentea');
+    await entregar(e12b.leg, uFijo);
     // Sin el teléfono de la otra parte (el negocio sin teléfono público): no hay «Llamar» al negocio.
     await suelta(`update businesses set phone = null where id = $1`, [NEG]);
     const e12 = await envioAceptado();
     ok(!(await L.llamadaDisponible({ userId: uFijo }, e12.leg)).includes('business') && !(await L.pedirLlamada({ userId: uFijo }, e12.leg, 'business')).ok, 'el negocio sin teléfono público: no hay «Llamar» al negocio');
+    await entregar(e12.leg, uFijo);
+
+    console.log('\nA13. El mismo teléfono que llama sin intento una y otra vez');
+    await config('llamada_sin_intento_dia', 2);
+    const rep13 = await telLibreNuevo(), h13 = CIF.huella(rep13);
+    const c13 = await costoMes();
+    const seq = [];
+    for (let i = 0; i < 3; i++) { a = desde(); s = await marcar(rep13); seq.push(`${s?.resultado}:${accs(a)}`); }
+    ok(seq.join(' | ') === 'sin_intento:answer,speak,speak,hangup | sin_intento:answer,speak,speak,hangup | rechazada:reject', `con el límite en 2 al día: 2 veces el mensaje corto, la 3.ª se rechaza sin contestar (${seq.join(' | ')})`);
+    const c13b = await costoMes();
+    ok(c13b.sin_intento === c13.sin_intento + 2, `solo las 2 contestadas cuentan en el mes (${c13.sin_intento} → ${c13b.sin_intento})`);
+    ok((await v1(`select string_agg(outcome, ',' order by id) as o from masked_call_unknowns where caller_hash = $1`, [h13])).o === 'contestada,contestada,repite', 'anotadas: contestada, contestada, repite');
+    a = desde(); s = await marcar(await telLibreNuevo());
+    ok(s?.resultado === 'sin_intento' && accs(a) === 'answer,speak,speak,hangup', 'control: el límite es por teléfono; otro número sí recibe el mensaje corto');
+    await atrasar(`update masked_call_unknowns set created_at = now() - interval '25 hours' where caller_hash = $1`, [h13]);
+    a = desde(); s = await marcar(rep13);
+    ok(s?.resultado === 'sin_intento' && accs(a) === 'answer,speak,speak,hangup', 'pasadas 24 horas, ese teléfono vuelve a recibir el mensaje corto');
+    const bar = await L.barrerLlamadas();
+    ok(bar.huellas >= 3 && (await v1(`select count(*)::int as n from masked_call_unknowns where caller_hash = $1 and created_at < now() - interval '1 day'`, [h13])).n === 0, `el barrido vacía las huellas de más de un día (${bar.huellas})`);
+    await config('llamada_sin_intento_dia', 0);
+    a = desde(); s = await marcar(await telLibreNuevo());
+    ok(s?.resultado === 'rechazada' && accs(a) === 'reject', 'con el límite en 0: ninguna llamada sin intento se contesta');
+    e = await falla(`select llamada_sin_intento('no-es-una-huella')`);
+    ok(!e && (await v1(`select outcome from masked_call_unknowns order by id desc limit 1`)).outcome === 'sin_huella', 'la base sola: una huella mal escrita cuenta como sin huella (no se contesta)');
   } catch (e) {
     ok(false, `se cortó: ${e.stack || e.message}`);
   } finally {
@@ -338,7 +480,12 @@ const casos = [
   ['llamadaSoloConTramoActivo', 'una migración lo enciende', MIG, FIN_MIG, alFinalMig("update feature_flags set enabled = true where key = 'reparto.llamada_oculta';"), true],
   ['llamadaSoloConTramoActivo', 'el intento sin mirar el tramo', MIG, "  if not llamada_tramo_activo(l.status) then raise exception 'llamada: el viaje no está activo'; end if;\n", '', true],
   ['llamadaSoloConTramoActivo', 'el intento sin el interruptor', MIG, "  if not flag_en_ciudad('reparto.llamada_oculta', l.city_id) then raise exception 'llamada: apagada'; end if;\n", '', true],
-  ['llamadaSoloConTramoActivo', 'cualquier repartidor llama', MIG, "if (p_de = 'driver' and p_user is distinct from l.rep)\n     or (p_de = 'requester'", "if (p_de = 'requester'", true],
+  ['llamadaSoloConTramoActivo', 'cualquier repartidor llama', MIG, "      when 'driver' then p_user is not null and d.user_id is not distinct from p_user\n", '', true],
+  ['llamadaSoloConTramoActivo', 'el negocio sin mirar su panel', MIG, "m.status = 'active' and m.panel_off_at is null)\n      when 'counterpart'", "m.status = 'active')\n      when 'counterpart'", true],
+  ['llamadaSoloConTramoActivo', 'el intento sin mirar quién llama', MIG, "  if not llamada_quien_es(p_leg, p_de, p_user, p_hash) then raise exception 'llamada: no es parte de este viaje'; end if;\n", '', true],
+  ['llamadaSoloConTramoActivo', 'al entrar no vuelve a mirar quién llama', MIG, "\n                 when not llamada_quien_es(k.leg_id, k.caller_role, k.caller_user, k.caller_hash) then 'sin_parte'", '', true],
+  ['llamadaSoloConTramoActivo', 'el tope sin lo reservado', MIG, "         + (select count(*) from masked_calls m where m.status in ('bridging', 'connected')) * llamada_costo(coalesce(cfg_int('llamada_max_min'), 10) * 60)\n", '', true],
+  ['llamadaSoloConTramoActivo', 'al tomar, el tope sin su candado', MIG, "  perform pg_advisory_xact_lock(hashtext('llamada:tope'));\n  motivo := case", '  motivo := case', true],
   ['llamadaSoloConTramoActivo', 'sin la ráfaga', MIG, "  if n >= coalesce(cfg_int('llamada_rafaga_10min'), 4) then raise exception 'llamada: espera'; end if;\n", '', true],
   ['llamadaSoloConTramoActivo', 'al entrar no vuelve a mirar el tramo', MIG, "when not llamada_tramo_activo(st) then 'viaje_terminado' when", 'when', true],
   ['llamadaSoloConTramoActivo', 'el intento vencido puentea', MIG, "  if k.expires_at < clock_timestamp() then\n    update masked_calls set status = 'expired' where masked_calls.id = k.id;\n    perform set_config('tl.llamada', '0', true);\n    return;\n  end if;\n", '', true],
@@ -348,13 +495,16 @@ const casos = [
   ['llamadaSoloConTramoActivo', 'el código escribe la tabla', TE, ANCLA_TE, extraTE("export const sembrado = () => `update masked_calls set status = 'expired' where id = $1`;"), true],
   ['llamadaSoloConTramoActivo', 'control: otro archivo lee las llamadas', TE, ANCLA_TE, extraTE('export const sembrado = () => `select status from masked_calls where leg_id = $1`;'), false],
   ['llamadaSinNumeros', 'una columna con el teléfono', MIG, '  caller_hash   text check', '  caller_phone  text,\n  caller_hash   text check', true],
-  ['llamadaSinNumeros', 'el evento guarda su cuerpo', MIG, "  outcome     text not null check (outcome in ('aplicado', 'ignorado', 'sin_intento')),", "  payload     jsonb,\n  outcome     text not null check (outcome in ('aplicado', 'ignorado', 'sin_intento')),", true],
+  ['llamadaSinNumeros', 'el evento guarda su cuerpo', MIG, "  outcome     text not null check (outcome in ('aplicado', 'ignorado', 'sin_intento', 'rechazada')),", "  payload     jsonb,\n  outcome     text not null check (outcome in ('aplicado', 'ignorado', 'sin_intento', 'rechazada')),", true],
+  ['llamadaSinNumeros', 'la llamada sin intento guarda el número', MIG, '  caller_hash  text check', '  caller_phone text,\n  caller_hash  text check', true],
+  ['llamadaSinNumeros', 'la huella de las sin intento no se vacía', MIG, '       u as (update masked_call_unknowns m set caller_hash = null from x where m.id = x.id returning 1)', '       u as (select 1 from x)', true],
   ['llamadaSinNumeros', 'una columna añadida con el número', MIG, FIN_MIG, alFinalMig('alter table masked_calls add column if not exists to_number text;'), true],
   ['llamadaSinNumeros', 'la huella no se vacía', MIG, '       u as (update masked_calls m set caller_hash = null from x where m.id = x.id returning 1)', '       u as (select 1 from x)', true],
   ['llamadaSinNumeros', 'el evento lleva el número', V, '    id: d.id, tipo: d.event_type, llamada,', '    id: d.id, tipo: d.event_type, de, llamada,', true],
   ['llamadaSinNumeros', 'la huella de cualquier dirección', V, 'const de = direccion === "incoming" ? txt((p as { from?: unknown }).from, 20) : "";', 'const de = txt((p as { from?: unknown }).from, 20);', true],
   ['llamadaSinNumeros', 'el simulador anota el número', V, 'aHuella: o.accion === "transfer" ? huella(o.a) : null,', 'aHuella: o.accion === "transfer" ? o.a : null,', true],
   ['llamadaSinNumeros', '«Llamar» devuelve el número del otro', L, '    return { ok: true, numero, vence: r.vence };', '    return { ok: true, numero, vence: r.vence, a: params[1] as string };', true],
+  ['llamadaSinNumeros', 'el puente con otro número que el de la base', L, 'ok = await V.comando(e.llamada, { accion: "transfer", a: d.a, ', 'ok = await V.comando(e.llamada, { accion: "transfer", a: d.a ?? e.llamada, ', true],
   ['llamadaSinNumeros', 'llamada.ts lee el teléfono de la otra persona', L, ANCLA_TE, 'const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });\nexport const sembrado = () => `select phone_hash from shipment_parties where id = $1`;', true],
   ['llamadaSinNumeros', 'el número del puente a un registro', PU, '  const t = r?.tel ?? descifrar(r?.enc);\n', '  const t = r?.tel ?? descifrar(r?.enc);\n  console.log("puente", t);\n', true],
   ['llamadaSinNumeros', 'el Super Admin ve la huella', L, 'm.duration_sec as duracion, m.cost_cents as "costoCents", m.end_reason as motivo', 'm.duration_sec as duracion, m.cost_cents as "costoCents", m.end_reason as motivo, m.caller_hash as huella', true],
@@ -368,21 +518,27 @@ const casos = [
   ['llamadaSinGrabar', 'contestar grabando', CP, '  if (o.accion === "answer") c.client_state = o.estado;', '  if (o.accion === "answer") Object.assign(c, { client_state: o.estado, record_channels: "dual" });', true],
   ['llamadaSinGrabar', 'una columna para la grabación', MIG, '  end_reason    text check', '  recording_url text,\n  end_reason    text check', true],
   ['llamadaSinGrabar', 'otro archivo pide transcribir', TE, ANCLA_TE, extraTE('export const sembrado = (id: string) => `/v2/calls/${id}/actions/transcription_start`;'), true],
+  ['llamadaSinGrabar', 'una columna de grabación en las sin intento', MIG, "  outcome      text not null check (outcome in ('contestada',", "  audio_ref    text,\n  outcome      text not null check (outcome in ('contestada',", true],
   ['llamadaSinGrabar', 'control: un Record de TypeScript', TE, ANCLA_TE, extraTE('export const sembrado = (x: Record<string, number>) => x;'), false],
   ['nuncaAlNumeroReal', 'el simulador en producción', V, 'return ENTORNO === "produccion" ? "apagado" : "simulador";', 'return "simulador";', true],
-  ['nuncaAlNumeroReal', 'Telnyx sin la llave pública', CP, 'return !!(llaveYa("TELNYX_API_KEY") && llaveYa("TELNYX_PUBLIC_KEY") && numeroSms());', 'return !!(llaveYa("TELNYX_API_KEY") && numeroSms());', true],
+  ['nuncaAlNumeroReal', 'Telnyx sin la llave pública', CP, ' && llaveYa("TELNYX_PUBLIC_KEY") && numeroSms() && /^\\d{6,30}$/', ' && numeroSms() && /^\\d{6,30}$/', true],
+  ['nuncaAlNumeroReal', 'la voz con solo las llaves del SMS', CP, ' && numeroSms() && /^\\d{6,30}$/.test(llaveYa("TELNYX_VOZ_APP") ?? ""));', ' && numeroSms());', true],
   ['nuncaAlNumeroReal', 'el puente muestra otro número', CP, 'Object.assign(c, { to: o.a, from: de, ', 'Object.assign(c, { to: o.a, from: o.estado, ', true],
   ['nuncaAlNumeroReal', 'sin el número de To\'Latino, puentea con otro', CP, '    const de = numeroSms();\n', '    const de = numeroSms() ?? o.a;\n', true],
   ['nuncaAlNumeroReal', 'el simulador muestra el número del otro', V, 'muestra: o.accion === "transfer" ? de : null,', 'muestra: o.accion === "transfer" ? o.a : null,', true],
   ['nuncaAlNumeroReal', 'apagado manda igual', V, '  if (m === "apagado" || !de || ', '  if (!de || ', true],
   ['nuncaAlNumeroReal', '«Llamar» sin proveedor', L, '  if (!prov || !numero) return no("Llamar no está disponible ahora. Escríbele por la app.", "Calling isn\'t available right now. Message them in the app.");\n  if (!UUID.test', '  if (!UUID.test', true],
-  ['nuncaAlNumeroReal', 'el puente que no sale queda colgado', L, "      await db().query(`select llamada_evento($1::bigint, 'fallo', null, 'sin_puente')`, [hacer.puentear.id]);\n", '', true],
+  ['nuncaAlNumeroReal', 'el puente que no sale queda colgado', L, "      try { await db().query(`select llamada_evento($1::bigint, 'fallo', null, $2)`, [id, motivo]); } catch { /* sin base: el barrido la cierra (sin_aviso) */ }\n", '', true],
+  ['nuncaAlNumeroReal', 'el puente que no sale se contesta', L, '      await V.comando(e.llamada, { accion: "reject" }, `tl-${id}-reject`);', '      await V.comando(e.llamada, { accion: "hangup" }, `tl-${id}-hangup`);', true],
+  ['nuncaAlNumeroReal', 'abrir el número sin try/catch', L, '    try {\n      const d = await numeroParaPuentear(id);', '    if (id) {\n      const d = await numeroParaPuentear(id);', true],
   ['nuncaAlNumeroReal', 'la llave del simulador en producción', V, '  if (!base || ENTORNO === "produccion") return null;', '  if (!base) return null;', true],
   ['nuncaAlNumeroReal', 'la ruta del simulador siempre', S, '  if (modoVoz() !== "simulador") return new NextResponse("No disponible", { status: 404 });\n', '', true],
   ['nuncaAlNumeroReal', 'otro archivo manda órdenes de voz', TE, ANCLA_TE, `import { ordenVozTelnyx } from "./compa/canales-proveedor";\n${extraTE('export const sembrado = () => ordenVozTelnyx("x", "hangup", {});')}`, true],
   ['nuncaAlNumeroReal', 'una pantalla de la llamada con «tel:»', TE, ANCLA_TE, `import { pedirLlamada } from "./llamada";\n${extraTE('export const sembrado = (t: string) => [pedirLlamada, `tel:${t}`];')}`, true],
   ['nuncaAlNumeroReal', 'control: el número de To\'Latino en el código', TE, ANCLA_TE, `import { numeroVoz } from "./voz-proveedor";\n${extraTE('export const sembrado = () => numeroVoz();')}`, false],
-  ['llamadaWebhookFirmado', 'el JSON antes de la firma', L, '  if (!prov || !V.firmaVozValida(cuerpo, firma, hora, Math.floor(Date.now() / 1000))) return "firma";\n  let crudo: unknown;\n  try { crudo = JSON.parse(cuerpo.toString("utf8")); } catch { return "json"; }', '  let crudo: unknown;\n  try { crudo = JSON.parse(cuerpo.toString("utf8")); } catch { return "json"; }\n  if (!prov || !V.firmaVozValida(cuerpo, firma, hora, Math.floor(Date.now() / 1000))) return "firma";', true],
+  ['llamadaWebhookFirmado', 'el JSON antes de la firma', L, '  if (!prov || !V.firmaVozValida(cuerpo, firma, hora, Math.floor(Date.now() / 1000))) return "firma";\n  let crudo: unknown = null;\n  try { crudo = JSON.parse(cuerpo.toString("utf8")); } catch { crudo = null; }', '  let crudo: unknown = null;\n  try { crudo = JSON.parse(cuerpo.toString("utf8")); } catch { crudo = null; }\n  if (!prov || !V.firmaVozValida(cuerpo, firma, hora, Math.floor(Date.now() / 1000))) return "firma";', true],
+  ['llamadaWebhookFirmado', 'el firmado desconocido es un 400', W, '  return NextResponse.json({ ok: true, ...(r === "repetido"', '  if (r === "ignorado") return new NextResponse("evento", { status: 400 });\n  return NextResponse.json({ ok: true, ...(r === "repetido"', true],
+  ['llamadaWebhookFirmado', 'el firmado desconocido no se anota', L, " values ($1, $2, $3, null, 'ignorado') on conflict do nothing`, [prov, id, tipo]);", " values ($1, $2, $3, null, 'ignorado')`, [prov, id, tipo]).catch(() => ({ rowCount: 1 }));", true],
   ['llamadaWebhookFirmado', 'la hora sin ventana', V, '  return ok && Math.abs(ahora - Number(hora)) <= VENTANA_SEG;', '  return ok;', true],
   ['llamadaWebhookFirmado', 'una ventana de una hora', V, 'export const VENTANA_SEG = 300;', 'export const VENTANA_SEG = 3600;', true],
   ['llamadaWebhookFirmado', 'Telnyx real sin su firma', V, '  if (m === "telnyx") return firmaTelnyx(cuerpo, firma, hora, ahora, VENTANA_SEG).ok;\n', '', true],
@@ -392,6 +548,24 @@ const casos = [
   ['llamadaWebhookFirmado', 'otro archivo anota eventos', TE, ANCLA_TE, extraTE("export const sembrado = () => `insert into masked_call_events (provider, event_id, kind, outcome) values ('telnyx', $1, $2, 'aplicado')`;"), true],
   ['llamadaWebhookFirmado', 'control: otro archivo lee los eventos', TE, ANCLA_TE, extraTE('export const sembrado = () => `select outcome from masked_call_events where call_id = $1`;'), false],
 ];
+casos.push(
+  ['llamadaSinIntentoNoGasta', 'sin intento y sin huella, se contesta', MIG, "motivo := case when p_hash is null then 'sin_huella'\n                 when", 'motivo := case when', true],
+  ['llamadaSinIntentoNoGasta', 'con el tope del mes, se contesta', MIG, "                 when not llamada_bajo_tope() then 'tope_mes'\n", '', true],
+  ['llamadaSinIntentoNoGasta', 'apagada en todas, se contesta', MIG, "                 when not exists (select 1 from feature_flags f where f.key = 'reparto.llamada_oculta' and f.enabled and (f.scope = 'all' or (f.scope = 'city' and cardinality(f.cities) > 0))) then 'apagada'\n", '', true],
+  ['llamadaSinIntentoNoGasta', 'el que repite, se contesta', MIG, "                 when n >= coalesce(cfg_int('llamada_sin_intento_dia'), 2) then 'repite'\n", '', true],
+  ['llamadaSinIntentoNoGasta', 'la rechazada cuenta en el mes', MIG, "  if motivo = 'contestada' then\n    insert into masked_call_costs", "  if true then\n    insert into masked_call_costs", true],
+  ['llamadaSinIntentoNoGasta', 'las sin intento se borran', MIG, "  if tg_op = 'DELETE' then raise exception 'masked_call_unknowns: nada se borra'; end if;\n", '', true],
+  ['llamadaSinIntentoNoGasta', 'el servidor contesta siempre', L, 'if (r === "contestada") { outcome = "sin_intento"; h.aviso = true; } else { outcome = "rechazada"; h.rechazar = true; }', 'outcome = "sin_intento"; h.aviso = true;', true],
+  ['llamadaSinIntentoNoGasta', 'rechazar con otra causa', CP, '  if (o.accion === "reject") c.cause = "CALL_REJECTED";', '  if (o.accion === "reject") c.cause = "USER_BUSY";', true],
+  ['llamadaSinIntentoNoGasta', 'control: otro archivo cuenta las sin intento', TE, ANCLA_TE, extraTE('export const sembrado = () => `select count(*) from masked_call_unknowns where outcome = $1`;'), false],
+  ['llamadaSoloEEUU', 'el Caribe en la lista blanca', PU, '/* PA */ "215 ', '/* PA */ "809 215 ', true],
+  ['llamadaSoloEEUU', 'Canadá en la lista blanca', PU, '/* NY */ "212 ', '/* NY */ "416 212 ', true],
+  ['llamadaSoloEEUU', 'Alaska en la lista blanca', PU, '/* WY */ "307"', '/* WY */ "307 907"', true],
+  ['llamadaSoloEEUU', 'cualquier +1 pasa', PU, '  return !!m && AREAS_EEUU.has(m[1]!);', '  return !!m;', true],
+  ['llamadaSoloEEUU', 'el destino que no pasa sale igual', PU, '  return destinoEEUU(t) ? { a: t } : { motivo: "destino" };', '  return { a: t };', true],
+  ['llamadaSoloEEUU', 'el motivo del destino se pierde', L, '} else motivo = d.motivo;', '}', true],
+  ['llamadaSoloEEUU', 'control: otro archivo nombra un número del Caribe', TE, ANCLA_TE, extraTE("export const sembrado = () => '+18095550123';"), false],
+);
 const correr = (G) => {
   try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return [false, '']; }
   catch (e) { const l = String(e.stderr).split('\n').find((x) => x.trim().startsWith(`[${G}]`)) ?? ''; return [!!l, l]; }

@@ -127,7 +127,7 @@ export type ClaveConfig =
   // 9w-5 · papeles del repartidor independiente: cuánto se guarda el archivo que ya no vale, la espera de la decisión adversa (días hábiles) y la renovación (0272)
   | "docs_rep_retener_dias" | "antecedentes_espera_dias" | "antecedentes_renovar_dias"
   // 9w-6 · llamada con número oculto: el intento, los límites y los Costos (0273)
-  | "llamada_intento_seg" | "llamada_max_tramo" | "llamada_rafaga_10min" | "llamada_max_min" | "llamada_costo_min_mils" | "llamada_numero_mes_cents" | "llamada_tope_mes_cents";
+  | "llamada_intento_seg" | "llamada_max_tramo" | "llamada_rafaga_10min" | "llamada_max_min" | "llamada_sin_intento_dia" | "llamada_costo_min_mils" | "llamada_numero_mes_cents" | "llamada_tope_mes_cents";
 
 type Bi = { es: string; en: string };
 const TTL_MS = 15_000;
