@@ -145,13 +145,15 @@ const casos = [
   [S, '  if (!d.pedir) { console.log(`  sin reintento de red: ${d.motivo}`); return null; }\n', '', 'volver a correr solo en reintentarRed'],
   [S, '  // d.\n', '  // d.\n  gh("api", "-X", "POST", `repos/${repo}/actions/runs/1/rerun`);\n', 'volver a correr solo en reintentarRed'],
   [S, '  if (r.conclusion === "failure" || r.conclusion === "cancelled") { const r2 = await reintentarRed({ repo, run: r }); if (r2) r = r2; }', '  { const r2 = await reintentarRed({ repo, run: r }); if (r2) r = r2; }', 'volver a correr solo en reintentarRed'],
-  // 3 dic · La corrida cortada al primer rojo (vigía de ci.yml) termina «cancelled»: main en rojo, y --vigilar dice CORTADA sin buscar reemplazo.
+  // 3 dic · La corrida cancelada con un trabajo rojo: main en rojo, y --vigilar dice «CANCELADA con un trabajo rojo» sin buscar reemplazo.
   [S, '  if (r.conclusion === "cancelled") return { estado: "rojo"', '  if (false) return { estado: "rojo"', 'los casos de subir.mjs no pasan'],
-  [S, '    if (corte.length) { io.decir(`CORTADA al primer rojo:', '    if (false) { io.decir(`CORTADA al primer rojo:', 'los casos de subir.mjs no pasan'],
+  [S, '    if (corte.length) { io.decir(`CANCELADA con un trabajo rojo:', '    if (false) { io.decir(`CANCELADA con un trabajo rojo:', 'los casos de subir.mjs no pasan'],
+  // Revisión de baaabc7 · Un fallo suelto de la API al leer los trabajos de una cancelada se reintenta una vez antes de dar rojo.
+  [S, 'catch { await io.esperar(); try { jc = await io.trabajos(run.id); } catch (e) {', 'catch (e) { {', 'los casos de subir.mjs no pasan'],
   [S, '!/^(la tubería|cortar al primer rojo)/.test(nombreJ(j)) && ["failure", "timed_out"].includes(j?.conclusion));', '["failure", "timed_out"].includes(j?.conclusion));', 'los casos de subir.mjs no pasan'],
   [S, '/^La constancia del corte/.test(String(p?.name ?? "")) && p?.conclusion === "success"));', '/^La constancia del corte/.test(String(p?.name ?? ""))));', 'los casos de subir.mjs no pasan'],
   [S, '  return constancia ? [', '  return false ? [', 'los casos de subir.mjs no pasan'],
-  [S, 'cualquier duda = roja, no busco reemplazo`); break; }', 'cualquier duda = roja, no busco reemplazo`); jc = []; }', 'los casos de subir.mjs no pasan'],
+  [S, 'cualquier duda = roja, no busco reemplazo`); break; } }', 'cualquier duda = roja, no busco reemplazo`); jc = []; } }', 'los casos de subir.mjs no pasan'],
   // 3 dic (punto 5, revisión) · El tope de tiempo en la preparación (47202192768), las anotaciones, lo cancelado por otra cosa, las inestables, la lista cerrada.
   [S, 'tope = cancelado && avisos.find((m) => TOPE_DEL_TRABAJO.test(m));', 'tope = cancelado;', 'los casos de subir.mjs no pasan'],
   [S, '    if (tope && CANCELADA.test(e.texto)) {', '    if (CANCELADA.test(e.texto)) {', 'los casos de subir.mjs no pasan'],
@@ -203,6 +205,26 @@ const casos = [
   [S, '      if (leerInstantanea(await io.mensaje(tip))) {', '      if (false) {', 'los casos de subir.mjs no pasan'],
   [S, '    return SHA40.test(t ?? "") && t === i.arbol && arbolDe(i.origen) === t ? i.origen : sha;', '    return i.origen;', 'los casos de subir.mjs no pasan'],
   [S, '  if (sueltas?.length) out.push(', '  if (false) out.push(', 'los casos de subir.mjs no pasan'],
+  // Revisión del punto 3 · H1 el cerrojo (vacío recién creado, apartar antes de borrar, soltar solo el suyo, tope de red), H2 despliegue entre main y
+  // pruebas, H3 ramas archivo/*, H4 avance rápido desde la copia principal, H5 la vuelta que no entra.
+  [S, ': Date.now() - visto.mtimeMs > 30_000;', ': true;', 'los casos de subir.mjs no pasan'],
+  [S, '  if (!mismo) { try { linkSync(aparte, ruta); }', '  if (false) { try { linkSync(aparte, ruta); }', 'los casos de subir.mjs no pasan'],
+  [S, '  try { renameSync(ruta, aparte); } catch { return; /* otro lo quitó */ }\n  let mismo = false;', '  try { rmSync(ruta); } catch { return; /* otro lo quitó */ }\n  let mismo = true;', 'los casos de subir.mjs no pasan'],
+  [S, 'if (JSON.parse(readFileSync(ruta, "utf8"))?.huella === huella) rmSync(ruta, { force: true });', 'rmSync(ruta, { force: true });', 'los casos de subir.mjs no pasan'],
+  [S, 'spawnSync("git", a, { cwd: RAIZ, encoding: "utf8", timeout: RED_MS })', 'spawnSync("git", a, { cwd: RAIZ, encoding: "utf8" })', 'la instantánea habla con origin con tope'],
+  [S, 'const s = gitRed("ls-remote", "origin", `refs/heads/${rama}`)', 'const s = git("ls-remote", "origin", `refs/heads/${rama}`)', 'la instantánea habla con origin con tope'],
+  [S, 'try { gitRed("fetch", "-q", "origin", s); }', 'try { git("fetch", "-q", "origin", s); }', 'la instantánea habla con origin con tope'],
+  [S, 'const RED_MS = 30_000;', 'const RED_MS = 900_000;', 'la instantánea habla con origin con tope'],
+  [S, '  if (entre && entre.main !== entre.pruebas && entre.despliegue?.length) {', '  if (false) {', 'los casos de subir.mjs no pasan'],
+  [S, '  return entre && entre.main !== entre.pruebas && entre.despliegue?.length && entre.headEsMain && !cl.includes("despliegue") ? [...cl, "despliegue"] : cl;', '  return cl;', 'los casos de subir.mjs no pasan'],
+  [S, '"origin/pruebas", "HEAD"), entre,', '"origin/pruebas", "HEAD"),', 'un despliegue a medias no deja empujar main y pruebas juntos'],
+  [S, 'planDeEmpuje({ clases: clasesDelEmpuje(p.c.clases, entre), ', 'planDeEmpuje({ clases: p.c.clases, ', 'un despliegue a medias no deja empujar main y pruebas juntos'],
+  [S, ' || /^archivo\\//.test(r);', ';', 'empujeDeInstantanea: solo un commit'],
+  [S, '    if (propia && SHA40.test(tip ?? "") && (await io.esAncestro(tip, head)) === true) {', '    if (false) {', 'los casos de subir.mjs no pasan'],
+  [S, ', propia: !!local && local === rama, ', ', propia: false, ', 'lanzarCorrida dice a conInstantanea si la rama remota es la de la copia principal'],
+  [S, '            e = await vuelta(t2);', '            e = e;', 'los casos de subir.mjs no pasan'],
+  [S, '!leerInstantanea(await io.mensaje(t2))))', 'true))', 'los casos de subir.mjs no pasan'],
+  [S, '            if (a3 === ab) { io.decir(', '            if (false) { io.decir(', 'los casos de subir.mjs no pasan'],
   [S, '    if (propia && remotaEsAncestro) pasos.push(', '    if (true) pasos.push(', 'los casos de subir.mjs no pasan'],
   // 3 dic (revisión del punto 3) · --plan sin red: ni git ls-remote en su camino.
   [S, 'rama = ramaDeTrabajo({ sinRed: true }).remota;', 'rama = ramaDeTrabajo().remota;', '--plan no usa la red'],

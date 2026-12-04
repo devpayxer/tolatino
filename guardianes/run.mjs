@@ -22521,8 +22521,18 @@ const guardianes = {
     {
       const H40 = "a".repeat(40), e = SUBIR.empujeDeInstantanea;
       if (edi && (!edi.includes('return ["push", "origin", `${sha}:refs/heads/${rama}`];') || typeof e !== "function" || e({ sha: H40, rama: "claude/x" })?.join(" ") !== `push origin ${H40}:refs/heads/claude/x`
-        || ["main", "pruebas", "produccion", "archivo/v1-produccion", ""].some((r) => e({ sha: H40, rama: r }) !== null) || e({ sha: "HEAD", rama: "claude/x" }) !== null || e({ sha: `+${H40}`, rama: "claude/x" }) !== null))
-        falla(G, S, 0, "empujeDeInstantanea: solo un commit (sha de 40) a la rama remota de trabajo, sin forzar; nunca a main, pruebas ni producción");
+        || ["main", "pruebas", "produccion", "archivo/v1-produccion", "archivo/v1-web", ""].some((r) => e({ sha: H40, rama: r }) !== null) || e({ sha: "HEAD", rama: "claude/x" }) !== null || e({ sha: `+${H40}`, rama: "claude/x" }) !== null))
+        falla(G, S, 0, "empujeDeInstantanea: solo un commit (sha de 40) a la rama remota de trabajo, sin forzar; nunca a main, pruebas, producción ni archivo/*");
+    }
+    // Revisión del punto 3 (H1, H4) · Con el cerrojo de la instantánea, lo que habla con origin lleva tope (gitRed y el push con timeout: RED_MS ≤ 60 s):
+    // una red colgada no deja al dueño vivo más de 10 min con él. Y la corrida de la copia principal sabe que la rama es la suya (avance rápido de HEAD).
+    {
+      const ii = /\nfunction ioInstantanea\(\) \{[\s\S]*?\n\}/.exec(s)?.[0] ?? "", red = Number(/\nconst RED_MS = ([\d_]+);/.exec(s)?.[1]?.replace(/_/g, ""));
+      if (!ii || !(red > 0 && red <= 60_000) || !/\nconst gitRed = \(\.\.\.a\) => execFileSync\("git", a, \{[^}]*\btimeout: RED_MS\b/.test(s) || /\bgit\("(ls-remote|fetch|push)"|tenerCommit\(/.test(ii)
+        || !ii.includes('gitRed("ls-remote", "origin", `refs/heads/${rama}`)') || !ii.includes('gitRed("fetch", "-q", "origin", s)') || !ii.includes('spawnSync("git", a, { cwd: RAIZ, encoding: "utf8", timeout: RED_MS })'))
+        falla(G, S, 0, "la instantánea habla con origin con tope (gitRed y el push con timeout: RED_MS ≤ 60 s): una red colgada no deja al dueño del cerrojo más de 10 min");
+      if (!/\n  const local = git\("branch", "--show-current"\)\.trim\(\);\n  return conInstantanea\(\{[^\n]*, propia: !!local && local === rama, /.test(s))
+        falla(G, S, 0, "lanzarCorrida dice a conInstantanea si la rama remota es la de la copia principal (propia): desde ahí, avance rápido de HEAD sin instantánea");
     }
     // 3 dic (revisión del punto 3) · --plan no usa la red: la rama remota de trabajo sale de refs/remotes/origin (el último fetch), no de git ls-remote.
     if (!/rama = ramaDeTrabajo\(\{ sinRed: true \}\)\.remota;/.test(s) || !/if \(sinRed\) remotas = git\("for-each-ref"/.test(s)) falla(G, S, 0, "--plan no usa la red: la rama remota de trabajo sale de refs/remotes/origin (ramaDeTrabajo({ sinRed: true })), no de git ls-remote");
@@ -22587,6 +22597,10 @@ const guardianes = {
       // (2) un árbol con cambios sin commit para --dirigida, --repaso y --local con la lista de archivos (nunca restaura solo), y --subir con la suya en comprobarBase.
       if ((s.match(/const m = mensajeArbolSucio\(estadoSucio\(\)\); if \(m\) \{ console\.log\([^;]*; return 1; \}/g) ?? []).length < 3) falla(G, S, 0, "--dirigida, --repaso y --local paran con el árbol sucio y listan los archivos (mensajeArbolSucio) en vez de «cambios sin commit» a secas");
       if (!/comprobarBase\(\{ limpio: !git\("status", "--porcelain"\)\.trim\(\), sucios: estadoSucio\(\), /.test(s)) falla(G, S, 0, "--subir pasa a comprobarBase los archivos sucios (sucios: estadoSucio()) para listarlos");
+      // Revisión del punto 3 (H2) · Con un despliegue entre origin/pruebas y origin/main (otra subida espera sus imágenes), --subir no empuja main y pruebas
+      // juntos: comprobarBase recibe lo que hay entre ambas (entreMainYPruebas) y el plan sale de clasesDelEmpuje con eso.
+      if (!/, entre = entreMainYPruebas\(head\);/.test(s) || !/pruebasEsAncestro: gitOk\("merge-base", "--is-ancestor", "origin\/pruebas", "HEAD"\), entre,/.test(s) || !/planDeEmpuje\(\{ clases: clasesDelEmpuje\(p\.c\.clases, entre\), /.test(s))
+        falla(G, S, 0, "--subir mira lo que hay entre origin/pruebas y origin/main (entreMainYPruebas) en comprobarBase y en el plan (clasesDelEmpuje): un despliegue a medias no deja empujar main y pruebas juntos");
       const ms = /export function mensajeArbolSucio\([\s\S]*?\n\}\n/.exec(s)?.[0] ?? "";
       if (/\b(checkout|restore|reset|clean|stash)\b/.test(ms.replace(/git checkout -- <archivo>/, ""))) falla(G, S, 0, "mensajeArbolSucio no restaura nada: solo avisa (la restauración la decide quien mira el diff)");
       // (3) teléfonos de prueba 570-555: la cuenta y la orden salen de telefono-libre.cjs, y se miran después de levantar la base y antes del servidor.

@@ -5584,6 +5584,9 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       ese día quedó detrás de Cloudflare con HTTPS y la prueba («sin HTTPS») cayó dos veces. _Hecho (3 dic):_ `URL_DOMINIO_PRUEBAS` en
       lib/tiendas/direcciones.ts (TIENDAS_DOMINIO_URL solo fuera de producción, prohibida en producción), servir.sh la apunta a un puerto local donde nadie
       escucha y fich8i exige ECONNREFUSED. Guardián `servidorSinInternetEnPruebas`; al revés en alreves8h (8 casos).
+- [ ] **→ 9b** · **Artefactos sin el intento en el nombre (3 dic, revisión del punto 5 de `subir.mjs`):** el reintento de red (`rerun-failed-jobs`)
+      vuelve a correr los trabajos rojos con los mismos nombres de artefacto; un intento 2 tras un trabajo que llegó a subir su artefacto choca por
+      nombre. No se tocó; mirarlo en el primer reintento real (y, si choca, poner el intento en el nombre del artefacto en ci.yml).
 
 ## Repartidor independiente, Envíos y Mandao (decisión AZ, 3 dic) — bloque 9w
 _Plan: `docs/diseno/plan/repartidor-envios-mandao.md` (§0 las piezas, §8 los bloques). Una línea por pieza; el destino es el bloque que la
