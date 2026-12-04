@@ -23,7 +23,7 @@
       "propositos": ["cuenta", "funcionamiento", "seguridad", "avisos"],
       "ligado": true, "opcional": false,
       "apps": ["cliente", "negocio", "delivery", "checkin"],
-      "tablas": ["users.phone", "users.phone_verified_at", "otp_codes.phone", "business_members.phone", "delivery_drivers.phone", "job_applications.phone", "chat_threads.phone_shared_at", "phone_messages.phone_enc", "phone_messages.phone_hash", "door_staff.phone_enc", "door_staff.phone_hash", "door_staff.phone_last4", "compa_canal_consent.phone_hash", "sms_outbox.to_enc", "sms_outbox.to_hash", "sms_outbox.to_last4"],
+      "tablas": ["users.phone", "users.phone_verified_at", "otp_codes.phone", "business_members.phone", "delivery_drivers.phone", "job_applications.phone", "chat_threads.phone_shared_at", "phone_messages.phone_enc", "phone_messages.phone_hash", "door_staff.phone_enc", "door_staff.phone_hash", "door_staff.phone_last4", "compa_canal_consent.phone_hash", "sms_outbox.to_enc", "sms_outbox.to_hash", "sms_outbox.to_last4", "shipment_parties.phone_enc", "shipment_parties.phone_hash", "shipment_parties.phone_last2"],
       "guarda": { "es": "Mientras tengas la cuenta. Los códigos de entrada vencen a los 10 minutos.", "en": "While you have the account. Sign-in codes expire after 10 minutes." }
     },
     {
@@ -59,7 +59,7 @@
       "propositos": ["funcionamiento"],
       "ligado": true, "opcional": true,
       "apps": ["cliente", "delivery"],
-      "tablas": ["user_addresses.street", "user_homes.address_id"],
+      "tablas": ["user_addresses.street", "user_homes.address_id", "shipment_parties.street"],
       "guarda": { "es": "Mientras las tengas guardadas; las borras en Mi cuenta › Direcciones.", "en": "While you keep them saved; delete them in My account › Addresses." }
     },
     {
@@ -83,7 +83,7 @@
       "propositos": ["funcionamiento", "seguridad"],
       "ligado": true, "opcional": false,
       "apps": ["delivery"],
-      "tablas": ["delivery_positions.geom", "delivery_tracks.last_geom", "driver_profiles.last_geom"],
+      "tablas": ["delivery_positions.geom", "delivery_tracks.last_geom", "driver_profiles.last_geom", "delivery_leg_events.geom"],
       "guarda": { "es": "14 días (por si hay una disputa de la entrega); después solo la distancia y el tiempo.", "en": "14 days (in case of a delivery dispute); after that only distance and time." }
     },
     {
@@ -95,7 +95,7 @@
       "propositos": ["funcionamiento"],
       "ligado": true, "opcional": true,
       "apps": ["cliente", "negocio"],
-      "tablas": ["media.url", "users.photo_url", "users.photo_removed_reason", "business_members.photo_url", "support_messages.photo_media_id"],
+      "tablas": ["media.url", "users.photo_url", "users.photo_removed_reason", "business_members.photo_url", "support_messages.photo_media_id", "shipments.photo_media_id"],
       "guarda": { "es": "Mientras las tengas publicadas; al quitarlas o borrar la cuenta, se borran.", "en": "While they are published; when you remove them or delete your account, they are deleted." }
     },
     {
@@ -233,6 +233,9 @@
   ],
   "$noPersonales": "Columnas que el guardián privacidadCoherente encuentra por su nombre (teléfono, correo, geom, fotos, mensajes…) y que NO son datos personales de la persona que usa la app, con su porqué. Cada una nueva se clasifica aquí o en una categoría de arriba.",
   "noPersonales": {
+    "shipments.address_by": "Quién pone la dirección de la otra persona en un Envío o un Mandao («requester» o «counterpart»): una opción, no la dirección.",
+    "shipment_parties.address_by": "Quién escribió esa dirección («requester» o «counterpart»): una opción, no la dirección.",
+    "shipment_parties.address_at": "Cuándo se puso la dirección de un Envío o un Mandao: una hora, no la dirección.",
     "com_host_questions.body": "La pregunta del día que el equipo escribe para las voces de la casa (anfitriones del barrio): no es de una persona.",
     "geo_points.street": "Datos públicos de direcciones de EE. UU. (Censo TIGER, ZCTA y los puntos que publican condados y estados por OpenAddresses) para autocompletar y ubicar: no son de una persona ni de quien usa la app.",
     "geo_points.geom": "Datos públicos de direcciones de EE. UU. (Censo TIGER, ZCTA y los puntos que publican condados y estados por OpenAddresses) para autocompletar y ubicar: no son de una persona ni de quien usa la app.",

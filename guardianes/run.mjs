@@ -25328,6 +25328,15 @@ const guardianes = {
       ["apps/web/lib/ruta.ts", "o.business_id as biz, b.name as negocio, d.id::text as did, o.stage", "la ruta en vivo del pedido que lleva esa persona, fijo o independiente; el negocio sale del pedido"],
       ["fn:delivery_drivers_fuente", "if new.kind = 'fixed' then", "es la regla misma: decide por kind (fijo con negocio, independiente con su perfil)"],
       ["fn:driver_terms_antes", "select * into d from delivery_drivers where id = new.driver_id", "exige d.kind = 'fixed' y el mismo negocio: los términos son solo del fijo"],
+      // 9w-3 · Envíos y Mandao: el tramo lo lleva una fila de delivery_drivers (la que aceptó); quién es y qué puede ver sale del TRAMO, no del negocio del repartidor.
+      ["apps/web/lib/reparto-envios.ts", "s.business_id as negocio, d.user_id::text as repartidor, l.status as estado", "moverTramo: ¿la persona es quien lleva ESE tramo (d.id = l.driver_id)?, fijo o independiente; el negocio sale del envío"],
+      ["apps/web/lib/reparto-envios.ts", "l.driver_id, $4::uuid from delivery_legs l join delivery_drivers d on d.id = l.driver_id", "la prueba la sube quien lleva ESE tramo (d.id = l.driver_id), fijo o independiente; la base lo vuelve a exigir (delivery_leg_proofs_antes)"],
+      ["apps/web/lib/reparto-envios.ts", "select 1 from delivery_leg_proofs p join delivery_drivers d on d.id = p.driver_id", "¿esa prueba ya la subió esa persona? (repetir el toque), fijo o independiente"],
+      ["apps/web/lib/reparto-envios.ts", "from delivery_drivers d left join driver_profiles dp on dp.user_id = d.user_id where d.id = l.driver_id", "el nombre corto y el carro de quien lleva ESE tramo (solo en curso), fijo o independiente"],
+      ["apps/web/lib/reparto-envios.ts", "exists (select 1 from delivery_drivers dd where dd.id = l.driver_id and dd.user_id = $2::uuid)", "tramoDelRepartidor: la dirección completa solo para quien lleva ESE tramo en curso (dd.id = l.driver_id), fijo o independiente"],
+      ["fn:delivery_legs_antes", "select * into d from delivery_drivers where id = new.driver_id", "aceptar: un fijo solo los de su negocio (d.kind = 'fixed' y d.business_id), un independiente los de su ciudad (d.kind = 'independent' y d.city_id)"],
+      ["fn:delivery_leg_proofs_antes", "select * into d from delivery_drivers where id = new.driver_id", "la prueba es de quien lleva ESE tramo (l.driver_id = new.driver_id y su persona), fijo o independiente"],
+      ["fn:tramo_codigo", "select * into d from delivery_drivers where id = l.driver_id", "el código lo escribe quien lleva ESE tramo (d.id = l.driver_id), fijo o independiente"],
     ];
     const usados = new Set();
     let vistos = 0;
@@ -25411,10 +25420,17 @@ const guardianes = {
       falla(G, MIG, 0, "delivery_rate_hija: una zona o una hora pico solo nace con su tarifa (r.created_at <> now() → lanza), en las dos tablas");
     if (!/new\.created_at := now\(\);/.test(ultimaFn("delivery_rates_antes")) || !/create trigger delivery_rates_antes before insert on delivery_rates for each row execute function delivery_rates_antes\(\);/.test(todo))
       falla(G, MIG, 0, "delivery_rates_antes: la hora en que nace una tarifa la pone la base (no se escribe)");
+    // 9w-3 · Atar la cotización a su tramo: lo ÚNICO que tramo_atar_cotizacion escribe en delivery_quotes es leg_id = el tramo, en la cotización sin tramo
+    // (lo demás lo impone delivery_quotes_antes). Un update más, otra columna o sin comprobar que la cotización está libre → falla.
+    const atar = ultimaFn("tramo_atar_cotizacion").replace(/--.*$/gm, "");
+    if ((atar.match(/update delivery_quotes/g) ?? []).length !== 1 || !/\n\s*update delivery_quotes set leg_id = l\.id where id = q\.id;\n/.test(atar)
+        || !/if q\.id is null or q\.leg_id is not null or q\.purged_at is not null then raise exception/.test(atar) || !/if l\.quote_id is not null then raise exception/.test(atar))
+      falla(G, MIG, 0, "tramo_atar_cotizacion: solo «update delivery_quotes set leg_id = l.id where id = q.id», una vez, de una cotización sin tramo ni purga, en un tramo sin cotización");
     const RE = /\b(?:update|delete\s+from|truncate(?:\s+table)?)\s+(?:only\s+)?(delivery_rates|delivery_rate_zones|delivery_rate_peaks|delivery_rate_weather|delivery_rate_voids|delivery_quotes)\b/gi;
     for (const f of archivos.filter((x) => /^(apps|scripts|infra|services|packages\/db)\//.test(x) && /\.(tsx?|mjs|cjs|js|sql|sh)$/.test(x))) {
-      // La única excepción: el update de la purga dentro de cotizacion_purgar (su forma la comprueba arriba). Su marca no se pone en ningún otro lado.
-      const t = (/\.sql$/.test(f) ? readFileSync(f, "utf8").replace(/--.*$/gm, "") : sinComent(f)).replace(/create or replace function cotizacion_purgar\([\s\S]*?\$\$[\s\S]*?\$\$/g, "");
+      // Las únicas excepciones: el update de la purga dentro de cotizacion_purgar y el de atar el tramo dentro de tramo_atar_cotizacion (9w-3; sus
+      // formas se comprueban arriba y abajo). La marca de la purga no se pone en ningún otro lado.
+      const t = (/\.sql$/.test(f) ? readFileSync(f, "utf8").replace(/--.*$/gm, "") : sinComent(f)).replace(/create or replace function (?:cotizacion_purgar|tramo_atar_cotizacion)\([\s\S]*?\$\$[\s\S]*?\$\$/g, "");
       for (const m of t.matchAll(/tl\.cotizacion_purga/g)) if (!/current_setting\('tl\.cotizacion_purga', true\) = '1'/.test(t.slice(m.index - 17, m.index + 40)))
         falla(G, f, t.slice(0, m.index).split("\n").length, "pone la marca de la purga de cotizaciones: solo cotizacion_purgar");
       for (const m of t.matchAll(RE)) falla(G, f, t.slice(0, m.index).split("\n").length, `«${m[0]}»: ${m[1]} es solo de inserción (un cambio es una fila nueva con su motivo)`);
@@ -25623,6 +25639,228 @@ const guardianes = {
     if (dk === 0 || dk !== dkt) falla(G, H, 0, "cada docker info/inspect/start/exec con «timeout N» (un dockerd a medias colgaría el arranque)");
     for (const [re, que] of [[/\brm\s+-[a-z]*r/, "rm -r"], [/docker\s+(rm|volume\s+rm|system\s+prune)/, "borrar contenedores o volúmenes"], [/git\s+worktree\s+remove/, "quitar worktrees"], [/"async"\s*:\s*true/, "modo asíncrono (la sesión arrancaría antes que la base)"]])
       if (re.test(sin)) falla(G, H, 0, `el arranque no hace ${que}: solo avisa`);
+  },
+  /* 3 dic (9w-3) · tramoConEstadoValido: el estado de un tramo (delivery_legs) solo cambia por la máquina de estados EN LA BASE. (1) tramo_paso_valido tiene
+     exactamente los pasos del plan (§2.4) y el check de status, los 13 estados. (2) delivery_legs_antes exige la marca de tramo_mover para cambiar el
+     estado, solo pasos válidos, nada después de terminar, y lo que pide cada paso (la cotización para buscar, la foto para «Recogí», el código o la foto
+     de la puerta para «Entregado», 5 minutos para volver, la foto al devolver). (3) La marca solo la pone tramo_mover; ningún código (apps, scripts,
+     infra, services) escribe delivery_legs; en las migraciones solo tramo_mover, tramo_atar_cotizacion y shipment_parties_despues. (4) Cada paso deja
+     su evento (delivery_leg_events, solo inserción). Al revés: alrevesTramos. */
+  tramoConEstadoValido() {
+    const G = "tramoConEstadoValido", MIG = "packages/db/migrations";
+    const PASOS = ["scheduled>searching", "scheduled>cancelled", "waiting_counterpart>scheduled", "waiting_counterpart>searching", "waiting_counterpart>cancelled",
+      "searching>offered", "searching>accepted", "searching>no_driver", "searching>cancelled", "offered>accepted", "offered>searching", "offered>no_driver", "offered>cancelled",
+      "accepted>at_pickup", "accepted>searching", "accepted>cancelled", "at_pickup>picked_up", "at_pickup>searching", "at_pickup>cancelled", "picked_up>at_dropoff",
+      "at_dropoff>delivered", "at_dropoff>returning", "returning>returned", "no_driver>searching", "no_driver>scheduled", "no_driver>cancelled"];
+    const ESTADOS = ["scheduled", "waiting_counterpart", "searching", "offered", "accepted", "at_pickup", "picked_up", "at_dropoff", "delivered", "returning", "returned", "no_driver", "cancelled"];
+    const pv = ultimaFn("tramo_paso_valido");
+    const vistos = [...pv.matchAll(/\('(\w+)', '(\w+)'\)/g)].map((m) => `${m[1]}>${m[2]}`);
+    if (!pv || JSON.stringify([...vistos].sort()) !== JSON.stringify([...PASOS].sort())) falla(G, MIG, 0, `tramo_paso_valido: los pasos no son los del plan (sobran: ${vistos.filter((x) => !PASOS.includes(x)).join(", ") || "—"}; faltan: ${PASOS.filter((x) => !vistos.includes(x)).join(", ") || "—"})`);
+    if (!/create or replace function tramo_terminado\(s text\) returns boolean language sql immutable as \$\$ select s in \('delivered', 'returned', 'cancelled'\) \$\$;/.test(readdirSync(MIG).filter((y) => y.endsWith(".sql")).map((x) => readFileSync(`${MIG}/${x}`, "utf8")).join("\n")))
+      falla(G, MIG, 0, "tramo_terminado: entregado, devuelto y cancelado (y nada más)");
+    const migs = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => [`${MIG}/${x}`, readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")]);
+    const todo = migs.map(([, t]) => t).join("\n");
+    const chk = /create table if not exists delivery_legs \([\s\S]*?status\s+text not null default 'scheduled' check \(status in \(([^)]*)\)\)/.exec(todo);
+    if (!chk || JSON.stringify([...chk[1].matchAll(/'(\w+)'/g)].map((m) => m[1]).sort()) !== JSON.stringify([...ESTADOS].sort())) falla(G, MIG, 0, "delivery_legs.status: el check tiene los 13 estados del plan");
+    const a = ultimaFn("delivery_legs_antes");
+    const pide = [
+      [/if current_setting\('tl\.tramo_mover', true\) is distinct from '1' then raise exception/, "el estado solo cambia con la marca de tramo_mover"],
+      [/if not tramo_paso_valido\(old\.status, new\.status\) then raise exception/, "solo pasos válidos (tramo_paso_valido)"],
+      [/if tramo_terminado\(old\.status\) then raise exception/, "un tramo terminado no cambia"],
+      [/if new\.status not in \('scheduled', 'waiting_counterpart'\) or \(new\.seq = 2 and new\.status <> 'scheduled'\) then raise exception/, "nace programado o esperando (la vuelta, programada)"],
+      [/if new\.status = 'searching' then\s+if old\.quote_id is null then raise exception/, "sin cotización atada no se busca repartidor"],
+      [/if new\.status = 'picked_up' and not exists \(select 1 from delivery_leg_proofs p where p\.leg_id = old\.id and p\.kind = 'recogida' and p\.driver_id = old\.driver_id\) then\s+raise exception/, "«Recogí» exige la foto del repartidor del tramo"],
+      [/if new\.status = 'delivered' and not exists \(select 1 from delivery_leg_proofs p where p\.leg_id = old\.id and p\.driver_id = old\.driver_id\s+and p\.kind = case new\.delivery_mode when 'hand' then 'codigo' else 'puerta' end\) then\s+raise exception/, "«Entregado» exige el código (en mano) o la foto (en la puerta)"],
+      [/if new\.status = 'returning' and old\.at_dropoff_at > now\(\) - interval '5 minutes' then raise exception/, "volver al origen después de 5 minutos en la entrega"],
+      [/if new\.status = 'returned' and not exists \(select 1 from delivery_leg_proofs p where p\.leg_id = old\.id and p\.kind = 'devuelto' and p\.driver_id = old\.driver_id\) then\s+raise exception/, "«Devuelto» exige la foto"],
+      [/if tg_op = 'DELETE' then raise exception/, "nada se borra"],
+    ];
+    for (const [re, que] of pide) if (!re.test(a)) falla(G, MIG, 0, `delivery_legs_antes: ${que}`);
+    if (!/create trigger delivery_legs_antes before insert or update or delete on delivery_legs for each row execute function delivery_legs_antes\(\);/.test(todo)
+        || !/create trigger delivery_legs_sin_truncate before truncate on delivery_legs for each statement/.test(todo)) falla(G, MIG, 0, "delivery_legs: sus triggers (antes de insertar, cambiar o borrar; y sin truncate)");
+    for (const [f, t] of migs) if (/alter table (?:if exists )?delivery_legs disable trigger/i.test(t)) falla(G, f, 0, "desactiva los triggers de delivery_legs");
+    // La marca: solo tramo_mover la enciende (y la apaga al terminar).
+    const mv = ultimaFn("tramo_mover");
+    if (!/perform set_config\('tl\.tramo_mover', '1', true\);[\s\S]*update delivery_legs set status = p_to,[\s\S]*perform set_config\('tl\.tramo_mover', '', true\);/.test(mv)) falla(G, MIG, 0, "tramo_mover: enciende su marca, cambia el estado y la apaga");
+    const ev = ultimaFn("delivery_legs_despues");
+    if (!/if new\.status is not distinct from old\.status then return null; end if;[\s\S]*insert into delivery_leg_events \(leg_id, operation_id, city_id, from_status, to_status, actor_id, actor_role, device_at, geom, note, detail\)/.test(ev)
+        || !/create trigger delivery_legs_despues after insert or update on delivery_legs for each row execute function delivery_legs_despues\(\);/.test(todo)
+        || !/create trigger delivery_leg_events_inmutable before update or delete on delivery_leg_events for each row execute function envio_solo_insercion\(\);/.test(todo))
+      falla(G, MIG, 0, "cada paso deja su evento (delivery_legs_despues → delivery_leg_events, solo inserción)");
+    const PERMITIDAS = /create or replace function (?:tramo_mover|tramo_atar_cotizacion|shipment_parties_despues)\([\s\S]*?\$\$[\s\S]*?\$\$/g;
+    for (const f of archivos.filter((x) => /^(apps|scripts|infra|services|packages\/db)\//.test(x) && /\.(tsx?|mjs|cjs|js|sql|sh)$/.test(x))) {
+      const t = (/\.sql$/.test(f) ? readFileSync(f, "utf8").replace(/--.*$/gm, "") : sinComent(f)).replace(PERMITIDAS, "");
+      for (const m of t.matchAll(/set_config\('tl\.tramo_mover', '1'/g)) falla(G, f, t.slice(0, m.index).split("\n").length, "enciende la marca de tramo_mover fuera de tramo_mover");
+      for (const m of t.matchAll(/\b(?:update|delete\s+from|truncate(?:\s+table)?)\s+(?:only\s+)?delivery_legs\b/gi)) falla(G, f, t.slice(0, m.index).split("\n").length, `«${m[0]}»: el tramo cambia solo por tramo_mover (estado) o tramo_atar_cotizacion (precio)`);
+    }
+    const L = "apps/web/lib/reparto-envios.ts";
+    if (!existsSync(L) || !/select \(tramo_mover\(\$1::bigint, \$2, \$3::uuid, \$4, \$5::timestamptz, \$6, \$7::jsonb, \$8::bigint, \$9\)\)\.status/.test(cuerpoFn(sinComent(L), "moverTramo")))
+      falla(G, L, 0, "moverTramo pasa por tramo_mover (la base decide el paso y pone el punto)");
+  },
+
+  /* 3 dic (9w-3) · telefonoNuncaSale: el teléfono de la otra persona (y del origen) de un Envío o un Mandao se guarda CIFRADO (shipment_parties.phone_enc
+     con su huella y sus dos últimos dígitos) y NUNCA sale del servidor: ninguna vista, lista, link ni respuesta lleva un teléfono; a lo sumo «••23».
+     (1) La tabla no tiene una columna de teléfono en claro. (2) En el código, phone_enc y phone_hash solo aparecen al insertar (cifrar/huella), nadie
+     descifra en un archivo que lee shipment_parties y phone_last2 solo sale como «'••' || p.phone_last2». (3) Las vistas de lib/reparto-envios.ts no
+     leen el teléfono de la cuenta (users.phone) ni de un repartidor. Al revés: alrevesTramos. */
+  telefonoNuncaSale() {
+    const G = "telefonoNuncaSale", MIG = "packages/db/migrations";
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    const tb = /create table if not exists shipment_parties \(([\s\S]*?)\n\);/.exec(todo)?.[1] ?? "";
+    if (!/phone_enc\s+bytea check/.test(tb) || !/phone_hash\s+text check \(phone_hash ~ '\^\[a-f0-9\]\{64\}\$'\)/.test(tb) || !/phone_last2\s+text check \(phone_last2 ~ '\^\[0-9\]\{2\}\$'\)/.test(tb))
+      falla(G, MIG, 0, "shipment_parties: el teléfono va cifrado (phone_enc bytea), con su huella (64 hex) y sus dos últimos dígitos");
+    for (const m of (tb + "\n" + [...todo.matchAll(/alter table (?:if exists )?shipment_parties add column (?:if not exists )?(\w+)/g)].map((x) => x[1] + " x").join("\n")).matchAll(/^\s*(\w*(?:phone|tel|telefono|celular)\w*)\s/gim))
+      if (!/^phone_(?:enc|hash|last2)$/.test(m[1])) falla(G, MIG, 0, `shipment_parties.${m[1]}: un teléfono solo se guarda cifrado (phone_enc), su huella y sus dos últimos dígitos`);
+    for (const f of codigo.filter((x) => /^apps\/.+\.tsx?$/.test(x))) {
+      const t = sinComent(f);
+      if (!/\bshipment_parties\b/.test(t)) continue;
+      if (/\bdescifrar\s*\(/.test(t)) falla(G, f, 0, "descifra en un archivo que lee shipment_parties: el teléfono de la otra persona no se descifra para mostrarlo (los avisos, 9w-11, lo hacen en su propio archivo)");
+      const sinInsert = t.replace(/insert into shipment_parties \([^)]*\)/g, "");
+      for (const m of sinInsert.matchAll(/\bphone_(?:enc|hash)\b/g)) falla(G, f, t.slice(0, t.indexOf(m[0])).split("\n").length, `lee ${m[0]} de la otra persona: solo se escribe al crear el envío`);
+      for (const m of sinInsert.matchAll(/\bphone_last2\b/g)) if (!/'••' \|\| p\.$/.test(sinInsert.slice(Math.max(0, m.index - 12), m.index))) falla(G, f, 0, "phone_last2 sale solo como «'••' || p.phone_last2»");
+    }
+    const L = "apps/web/lib/reparto-envios.ts";
+    if (!existsSync(L)) return falla(G, L, 0, "falta");
+    const l = sinComent(L);
+    // Las vistas (desde los trozos de SQL de lo que ve cada quien hasta el final): ni un teléfono. Lo de arriba es lo que ENTRA al crear (se cifra).
+    const iV = l.indexOf("const CALLE = ");
+    if (iV < 0) falla(G, L, 0, "no encuentro las vistas (const CALLE = …)");
+    for (const m of l.slice(Math.max(iV, 0)).matchAll(/\b(?:\w+\.)?(?:phone|telefono|tel_enc|to_phone\w*)\b(?!_)/g)) falla(G, L, l.slice(0, iV + m.index).split("\n").length, `«${m[0]}»: las vistas de un envío no llevan un teléfono`);
+    if (!/p\.tel \? cifrar\(p\.tel\) : null, p\.tel \? huella\(p\.tel\) : null, p\.tel \? p\.tel\.slice\(-2\) : null/.test(cuerpoFn(l, "crearEnvio"))) falla(G, L, 0, "crearEnvio guarda el teléfono cifrado, su huella y sus dos últimos dígitos");
+  },
+
+  /* 3 dic (9w-3) · linkSoloHash: el link de la otra persona lleva un token de 128 bits al azar y la base guarda SOLO su hash (shipment_links.token_hash,
+     sha256 en hex, único). Nada guarda el token en claro: ni una columna, ni un log. Se busca, se abre y se actúa por el hash. Al revés: alrevesTramos. */
+  linkSoloHash() {
+    const G = "linkSoloHash", MIG = "packages/db/migrations", L = "apps/web/lib/reparto-envios.ts";
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    const tb = /create table if not exists shipment_links \(([\s\S]*?)\n\);/.exec(todo)?.[1] ?? "";
+    if (!/token_hash\s+text not null unique check \(token_hash ~ '\^\[a-f0-9\]\{64\}\$'\)/.test(tb)) falla(G, MIG, 0, "shipment_links.token_hash: sha256 en hex, único y obligatorio");
+    const cols = [...tb.matchAll(/^\s*(\w+)\s/gm)].map((m) => m[1]).concat([...todo.matchAll(/alter table (?:if exists )?shipment_links add column (?:if not exists )?(\w+)/g)].map((m) => m[1]));
+    for (const c of cols) if (/token|secret|clave|link_url/i.test(c) && c !== "token_hash") falla(G, MIG, 0, `shipment_links.${c}: el token no se guarda (solo su hash)`);
+    if (!/p_hash !~ '\^\[a-f0-9\]\{64\}\$'/.test(ultimaFn("link_abrir")) || !/where token_hash = p_hash/.test(ultimaFn("link_abrir")) || !/where token_hash = p_hash/.test(ultimaFn("link_actuar")))
+      falla(G, MIG, 0, "link_abrir y link_actuar buscan por el hash");
+    if (!existsSync(L)) return falla(G, L, 0, "falta");
+    const l = sinComent(L);
+    if (!/const sha = \(t: string\) => createHash\("sha256"\)\.update\(t\)\.digest\("hex"\);/.test(l)) falla(G, L, 0, "sha() es sha256 en hex");
+    const nl = cuerpoFn(l, "nuevoLink");
+    if (!/const token = randomBytes\(16\)\.toString\("base64url"\);/.test(nl) || !/\[s\.op, papel, papel === "follow" \? null : s\.parte, sha\(token\), quien\.userId\]/.test(nl)) falla(G, L, 0, "nuevoLink: 128 bits al azar y a la base solo sha(token)");
+    if (!/link_abrir\(\$1, \$2\)\)\.id::text as id`, \[sha\(token\), huella\(`link:\$\{dispositivo\}`\)\]/.test(cuerpoFn(l, "verLink"))) falla(G, L, 0, "verLink abre por sha(token) y la huella del dispositivo");
+    if (!/link_actuar\(\$1, \$2, \$3\) as x\) y`,\s+\[sha\(token\), huella\(`link:\$\{dispositivo\}`\), accion\]/.test(cuerpoFn(l, "actuarLink"))) falla(G, L, 0, "actuarLink actúa por sha(token) y la huella del dispositivo");
+    for (const m of l.matchAll(/console\.\w+\([^)]*\btoken\b/g)) falla(G, L, l.slice(0, m.index).split("\n").length, "el token no va a un log");
+    for (const f of codigo.filter((x) => /^apps\/.+\.tsx?$/.test(x) && x !== L)) if (/insert into shipment_links\b/.test(sinComent(f))) falla(G, f, 0, "solo lib/reparto-envios.ts (nuevoLink) crea links");
+  },
+
+  /* 3 dic (9w-3) · linkVence: un link vence. Nace con 7 días como mucho (la base lo impone: shipment_links_tope y el trigger), nunca se alarga, no abre
+     ni actúa vencido o revocado, y cuando el envío termina vence en 24 horas. Al revés: alrevesTramos. */
+  linkVence() {
+    const G = "linkVence", MIG = "packages/db/migrations", L = "apps/web/lib/reparto-envios.ts";
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    const tb = /create table if not exists shipment_links \(([\s\S]*?)\n\);/.exec(todo)?.[1] ?? "";
+    if (!/expires_at\s+timestamptz not null,/.test(tb) || !/constraint shipment_links_tope check \(expires_at > created_at and expires_at <= created_at \+ interval '7 days'\)/.test(tb)) falla(G, MIG, 0, "shipment_links: expires_at obligatorio y a 7 días como mucho (shipment_links_tope)");
+    if (/drop constraint (?:if exists )?shipment_links_tope;(?![\s\S]*add constraint shipment_links_tope)/.test(todo)) falla(G, MIG, 0, "una migración quita shipment_links_tope y no la vuelve a poner");
+    const a = ultimaFn("shipment_links_antes");
+    if (!/if new\.expires_at is null or new\.expires_at <= now\(\) or new\.expires_at > now\(\) \+ interval '7 days' then raise exception/.test(a)) falla(G, MIG, 0, "shipment_links_antes: nace vivo y con 7 días como mucho");
+    if (!/if new\.expires_at > old\.expires_at then raise exception/.test(a)) falla(G, MIG, 0, "shipment_links_antes: el vencimiento nunca se alarga");
+    if (!/if k\.id is null or k\.revoked_at is not null or k\.expires_at <= now\(\) then return null; end if;/.test(ultimaFn("link_abrir"))) falla(G, MIG, 0, "link_abrir: vencido o revocado no abre");
+    if (!/if k\.id is null or k\.revoked_at is not null or k\.expires_at <= now\(\) then raise exception/.test(ultimaFn("link_actuar"))) falla(G, MIG, 0, "link_actuar: vencido o revocado no actúa");
+    if (!/update shipment_links set expires_at = least\(expires_at, now\(\) \+ interval '24 hours'\) where operation_id = new\.operation_id and revoked_at is null;/.test(ultimaFn("delivery_legs_despues"))) falla(G, MIG, 0, "al terminar el envío, sus links vencen en 24 horas");
+    if (!existsSync(L)) return falla(G, L, 0, "falta");
+    const l = sinComent(L);
+    for (const m of l.matchAll(/interval '(\d+) (day|days|hour|hours)'/g)) if ((/day/.test(m[2]) ? Number(m[1]) * 24 : Number(m[1])) > 7 * 24) falla(G, L, l.slice(0, m.index).split("\n").length, `«${m[0]}»: un link vence a los 7 días como mucho`);
+    if (!/now\(\) \+ interval '7 days' from shipments s/.test(cuerpoFn(l, "nuevoLink"))) falla(G, L, 0, "nuevoLink: vence a los 7 días");
+  },
+
+  /* 3 dic (9w-3) · linkUnaAccion: el link se ata al PRIMER dispositivo que lo abre (otro no lo abre) y su acción (poner la dirección o la hora, confirmar)
+     vale UNA vez, solo en el link de la otra persona, vivo y desde ese dispositivo. La base lo impone (link_abrir, link_actuar y shipment_links_antes);
+     el código solo revoca, nunca toca la acción ni el dispositivo a mano. Al revés: alrevesTramos. */
+  linkUnaAccion() {
+    const G = "linkUnaAccion", MIG = "packages/db/migrations", L = "apps/web/lib/reparto-envios.ts";
+    const ab = ultimaFn("link_abrir"), ac = ultimaFn("link_actuar"), a = ultimaFn("shipment_links_antes");
+    if (!/if k\.device_hash is not null and k\.device_hash <> p_device then return null; end if;/.test(ab) || !/set device_hash = coalesce\(device_hash, p_device\)/.test(ab)) falla(G, MIG, 0, "link_abrir: se ata al primer dispositivo; otro no abre");
+    const pide = [[/if k\.device_hash is distinct from p_device then raise exception/, "desde el dispositivo atado"], [/if k\.role <> 'counterpart' then raise exception/, "solo el link de la otra persona"],
+      [/if k\.acted_at is not null then raise exception/, "una vez"], [/update shipment_links set acted_at = now\(\), action = p_action where id = k\.id/, "la deja hecha"]];
+    for (const [re, que] of pide) if (!re.test(ac)) falla(G, MIG, 0, `link_actuar: ${que}`);
+    const pideT = [[/if old\.device_hash is not null and new\.device_hash is distinct from old\.device_hash then raise exception/, "el dispositivo no cambia"],
+      [/if old\.acted_at is not null then raise exception 'link: la acción ya se hizo/, "la acción, una vez"], [/if old\.device_hash is null then raise exception/, "sin dispositivo atado no hay acción"],
+      [/if old\.revoked_at is not null or old\.expires_at <= now\(\) then raise exception 'link: vencido o revocado'/, "vencido o revocado no actúa"],
+      [/new\.acted_at := null; new\.action := null; new\.revoked_at := null; new\.revoked_by := null;/, "nace sin acción"]];
+    for (const [re, que] of pideT) if (!re.test(a)) falla(G, MIG, 0, `shipment_links_antes: ${que}`);
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    if (!/create trigger shipment_links_antes before insert or update or delete on shipment_links for each row execute function shipment_links_antes\(\);/.test(todo)
+        || !/constraint shipment_links_accion check \(\(acted_at is null\) = \(action is null\) and \(acted_at is null or role = 'counterpart'\)\)/.test(todo))
+      falla(G, MIG, 0, "shipment_links: su trigger y el check de la acción (solo del link de la otra persona)");
+    for (const f of codigo.filter((x) => /^apps\/.+\.tsx?$/.test(x))) {
+      const t = sinComent(f);
+      for (const m of t.matchAll(/update shipment_links\b[^`]*?\bset\b([^`]*?)(?:\bwhere\b|\bfrom\b)/g))
+        if (/\b(?:acted_at|action|device_hash|first_opened_at|opens|expires_at)\s*=/.test(m[1])) falla(G, f, t.slice(0, m.index).split("\n").length, "toca la acción, el dispositivo o el vencimiento de un link a mano: solo link_abrir y link_actuar (la base)");
+    }
+    if (existsSync(L)) {
+      const ac2 = cuerpoFn(sinComent(L), "actuarLink");
+      if (ac2.search(/link_actuar\(/) < 0 || ac2.search(/link_actuar\(/) > ac2.search(/update shipment_parties set street/)) falla(G, L, 0, "actuarLink: primero link_actuar (una vez), después la dirección, en la misma transacción");
+    }
+  },
+
+  /* 3 dic (9w-3) · envioConProhibidosAceptados: nadie crea un Envío o un Mandao sin aceptar la lista de prohibidos VIGENTE (la más nueva, con la hora de la
+     base) y con el valor declarado dentro de su tope (hasta $100, REVISION 0b: sin seguro de la mercancía, sin recetas). La base lo impone
+     (shipments_antes) aunque el servidor se lo salte; la lista es solo de inserción y su tope nunca pasa de $100; con el interruptor apagado en la ciudad no
+     nace nada. Al revés: alrevesTramos. */
+  envioConProhibidosAceptados() {
+    const G = "envioConProhibidosAceptados", MIG = "packages/db/migrations", L = "apps/web/lib/reparto-envios.ts";
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    const pideM = [
+      [/prohibited_list_id\s+bigint not null references shipment_prohibited_lists \(id\)/, "shipments.prohibited_list_id obligatorio"],
+      [/prohibited_accepted_at timestamptz not null/, "shipments.prohibited_accepted_at obligatorio"],
+      [/declared_cents\s+integer not null default 0 check \(declared_cents between 0 and 10000\)/, "shipments.declared_cents entre 0 y $100"],
+      [/declared_max_cents integer not null check \(declared_max_cents between 0 and 10000\)/, "el tope de la lista nunca pasa de $100"],
+      [/create trigger shipment_prohibited_lists_inmutable before update or delete on shipment_prohibited_lists for each row execute function envio_solo_insercion\(\);/, "la lista de prohibidos es solo de inserción"],
+      [/create trigger shipments_antes before insert or update or delete on shipments for each row execute function shipments_antes\(\);/, "shipments_antes corre al insertar, cambiar y borrar"],
+      [/insert into feature_flags \(key, enabled, scopable, note\) values\s+\('reparto\.envios', false, true,[^\n]*\n\s+\('reparto\.mandao', false, true,/, "los interruptores reparto.envios y reparto.mandao nacen apagados"],
+    ];
+    for (const [re, que] of pideM) if (!re.test(todo)) falla(G, MIG, 0, que);
+    if (/update feature_flags set enabled = true where key in? ?\(?'reparto\.(?:envios|mandao)'/.test(todo)) falla(G, MIG, 0, "una migración enciende reparto.envios o reparto.mandao: se encienden desde el Super Admin");
+    const a = ultimaFn("shipments_antes");
+    const pide = [
+      [/if not flag_en_ciudad\(case new\.service when 'envio' then 'reparto\.envios' else 'reparto\.mandao' end, new\.city_id\) then\s+raise exception 'envio: apagado/, "con el interruptor apagado en la ciudad no nace"],
+      [/select \* into lista from shipment_prohibited_lists order by id desc limit 1;\s+if lista\.id is null or new\.prohibited_list_id is distinct from lista\.id then raise exception 'envio: sin aceptar la lista de prohibidos vigente'/, "acepta la lista VIGENTE"],
+      [/if new\.declared_cents > lista\.declared_max_cents then raise exception 'envio: valor declarado de más/, "valor declarado dentro del tope de la lista"],
+      [/new\.prohibited_accepted_at := now\(\);/, "la hora de la aceptación la pone la base"],
+      [/raise exception 'shipments: lo pedido no se edita'/, "lo pedido (la aceptación incluida) no se edita"],
+    ];
+    for (const [re, que] of pide) if (!re.test(a)) falla(G, MIG, 0, `shipments_antes: ${que}`);
+    if (!existsSync(L)) return falla(G, L, 0, "falta");
+    const l = sinComent(L), cr = cuerpoFn(l, "crearEnvio");
+    if (!/export const VALOR_MAX_CENTS = 10_000;/.test(l)) falla(G, L, 0, "VALOR_MAX_CENTS = 10_000 ($100)");
+    if (!/if \(a\.acepto !== true \|\| !ID\.test\(String\(a\.lista \?\? ""\)\)\) return no\(/.test(cr) || !/if \(enc\.lista !== String\(a\.lista\)\) return no\(/.test(cr)
+        || !/valor > VALOR_MAX_CENTS\) return no\(/.test(cr) || !/if \(valor > enc\.max\) return no\(/.test(cr) || !/if \(!enc\.on\) return no\(/.test(cr))
+      falla(G, L, 0, "crearEnvio: «Acepto» la lista vigente, el valor dentro del tope y el interruptor de la ciudad, antes de crear (con su mensaje ES/EN)");
+  },
+
+  /* 3 dic (9w-3) · fotoDeEnvioPrivada: las fotos de un Envío o un Mandao (lo que se manda, al recoger, en la puerta, al devolver) son PRIVADAS: media con
+     private, en privado/e/ (nginx no lo sirve; se ven por la ruta que revisa quién mira), owner_kind 'delivery', visibles y subidas por quien toca (quien
+     pide o el repartidor del tramo). La base lo exige al guardarlas (shipments_antes y delivery_leg_proofs_antes); las pruebas son solo de inserción.
+     Al revés: alrevesTramos. */
+  fotoDeEnvioPrivada() {
+    const G = "fotoDeEnvioPrivada", MIG = "packages/db/migrations";
+    const PRIV = /if m\.id is null or not m\.private or m\.url not like 'privado\/e\/%' or m\.owner_kind <> 'delivery' or m\.status <> 'visible' or m\.uploaded_by is distinct from new\.(\w+) then\s+raise exception/;
+    const s = PRIV.exec(ultimaFn("shipments_antes")), p = PRIV.exec(ultimaFn("delivery_leg_proofs_antes"));
+    if (!s || s[1] !== "requested_by") falla(G, MIG, 0, "shipments_antes: la foto de lo que se manda es privada (privado/e/, owner_kind delivery, visible) y de quien pide");
+    if (!p || p[1] !== "actor_id") falla(G, MIG, 0, "delivery_leg_proofs_antes: la foto de la prueba es privada (privado/e/, owner_kind delivery, visible) y del repartidor del tramo");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    const pide = [
+      [/create trigger delivery_leg_proofs_antes before insert on delivery_leg_proofs for each row execute function delivery_leg_proofs_antes\(\);/, "delivery_leg_proofs_antes corre al insertar"],
+      [/create trigger delivery_leg_proofs_inmutable before update or delete on delivery_leg_proofs for each row execute function envio_solo_insercion\(\);/, "las pruebas son solo de inserción"],
+      [/check \(\(kind = 'codigo'\) = \(media_id is null\)\)/, "toda prueba con foto lleva su foto (salvo la del código)"],
+      [/constraint shipments_foto check \(not \(service = 'mandao' and type = 'send'\) or photo_media_id is not null\)/, "el Mandao «Mandar algo» lleva la foto de lo que se manda"],
+    ];
+    for (const [re, que] of pide) if (!re.test(todo)) falla(G, MIG, 0, que);
+    const R = "apps/web/app/api/repartidor/foto/route.ts";
+    if (existsSync(R) && !/privado\/e\//.test(sinComent(R))) falla(G, R, 0, "la foto del repartidor se sube a privado/e/");
+    for (const f of codigo.filter((x) => /^apps\/.+\.tsx?$/.test(x))) {
+      const t = sinComent(f);
+      for (const m of t.matchAll(/update media\b[^`]*?\bset\b[^`]*?\bprivate\s*=\s*(?:false|\$\d)/g)) falla(G, f, t.slice(0, m.index).split("\n").length, "vuelve pública una foto: las de un envío son privadas siempre");
+      if (/\b(?:photo_media_id|delivery_leg_proofs)\b/.test(t) && /["'`]\/medios\/privado\/e\//.test(t)) falla(G, f, 0, "una foto de un envío no se enlaza directo (/medios/privado/ no se sirve): va por su ruta con permiso");
+    }
   },
 };
 
