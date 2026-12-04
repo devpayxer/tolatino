@@ -184,7 +184,7 @@ async function plan(X) {
                          values ($1::bigint, $2, $3, 'hzl', $4::bigint, 14900, 2, 2, 540, 5, $5::date, null, $5::date, $6) returning id::text`, [op, X.b, X.u, it, h, X.pm])).id;
   return { id, num, op, pref: `plan-${id}-` };
 }
-const intencion = (kind, ref) => q1(`select id::text, status as st, stripe_pi as pi, last_error as err from offsession_charges where kind = $1 and ref_id = $2 order by id desc limit 1`, [kind, String(ref)]);
+const intencion = (kind, ref) => q1(`select id::text, status as st, stripe_pi as pi, last_error as err from offsession_charges where kind = $1 and ref_id = $2 order by offsession_charges.id desc limit 1`, [kind, String(ref)]);
 // Un plan cuyo cobro quedó sin respuesta y la consulta (pasadas 25 h) halló `H` en Stripe (varios, otro monto…): su gateway_review.
 async function planEnRevision(X, H) {
   const L = await plan(X);
@@ -197,7 +197,7 @@ async function planEnRevision(X, H) {
   await CF.barrerCobrosFuera();
   return { ...L, a, ref, alerta: await idAlerta('gateway_review', ref) };
 }
-const devsDe = (t, id) => db.query(`select id::text, stripe_id as stripe, status as st, amount_cents as n, plataforma, attempts::int as intentos, idem_key as k, stripe_refund_id as re, last_error as err from gateway_refunds where subject_kind = $1 and subject_id = $2::bigint order by id`, [t, id]).then((r) => r.rows);
+const devsDe = (t, id) => db.query(`select id::text, stripe_id as stripe, status as st, amount_cents as n, plataforma, attempts::int as intentos, idem_key as k, stripe_refund_id as re, last_error as err from gateway_refunds where subject_kind = $1 and subject_id = $2::bigint order by gateway_refunds.id`, [t, id]).then((r) => r.rows);
 const revisiones = (t, id) => n1(`select count(*)::int as n from gateway_reviews where subject_kind = $1 and subject_id = $2::bigint`, [t, id]);
 
 (async () => {
@@ -532,7 +532,7 @@ const revisiones = (t, id) => n1(`select count(*)::int as n from gateway_reviews
 
   // La base: una decisión no se cambia ni se borra; una devolución viva por objeto de Stripe.
   {
-    const g = await q1(`select id::text from gateway_reviews order by id desc limit 1`);
+    const g = await q1(`select id::text from gateway_reviews order by gateway_reviews.id desc limit 1`);
     let e1 = null; try { await db.query(`update gateway_reviews set note = 'otra' where id = $1::bigint`, [g.id]); } catch (e) { e1 = e.message; }
     const d = await q1(`select review_id::text as r, subject_kind as t, subject_id::text as s, medio, plataforma, stripe_id as x, amount_cents as n, business_id as b, city_id as c from gateway_refunds where status = 'done' order by id desc limit 1`);
     let e2 = null; try { await db.query(`insert into gateway_refunds (review_id, subject_kind, subject_id, medio, plataforma, stripe_id, amount_cents, idem_key, business_id, city_id) values ($1::bigint, $2, $3::bigint, $4, $5, $6, $7, $8, $9, $10)`, [d.r, d.t, d.s, d.medio, d.plataforma, d.x, d.n, `gwr-otra-${hex()}`, d.b, d.c]); } catch (e) { e2 = e.message; }
@@ -541,7 +541,7 @@ const revisiones = (t, id) => n1(`select count(*)::int as n from gateway_reviews
     const malo = async (found) => { try { await db.query(`insert into gateway_checks (subject_kind, subject_id, lookup, origin, result, found_n, found) values ('offsession_charges', 1, 'offsession_charges:1', 'barrido', 'varios', 2, $1::jsonb)`, [JSON.stringify(found)]); return null; } catch (e) { return e.message; } };
     const bueno = { id: 'pi_fake_9t6_forma', estado: 'hecho', centavos: 100, creado: '2026-11-20T20:14:00Z' };
     const e3 = await malo([{ id: 'pi_fake_9t6_forma' }]), e4 = await malo(Array.from({ length: 21 }, () => bueno)), e5 = await malo([{ ...bueno, centavos: -1 }]), e6 = await malo([{ ...bueno, otra: 1 }]);
-    const ck = await q1(`select id::text from gateway_checks where found is not null order by id desc limit 1`);
+    const ck = await q1(`select id::text from gateway_checks where found is not null order by gateway_checks.id desc limit 1`);
     let e7 = null; try { await db.query(`update gateway_checks set found = '[]'::jsonb where id = $1::bigint`, [ck.id]); } catch (e) { e7 = e.message; }
     ok([e3, e4, e5, e6].every((e) => /gateway_checks_found_forma/.test(e ?? '')) && /solo de inserción/.test(e7 ?? ''), 'la base: el detalle de lo hallado tiene forma y tope (20), y no se cambia');
   }

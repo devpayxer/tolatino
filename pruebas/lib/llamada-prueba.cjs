@@ -63,7 +63,7 @@ async function preparar() {
     }
   };
   const llamadas = async (leg) => (await suelta(`select id::text, caller_role as de, callee_role as a, status, duration_sec as d, cost_cents as c, end_reason as motivo, caller_hash is not null as huella
-    from masked_calls where leg_id = $1::bigint order by id`, [leg])).rows;
+    from masked_calls where leg_id = $1::bigint order by masked_calls.id`, [leg])).rows;
   const costoMes = async () => v1(`select llamadas, segundos::int, sin_intento, costo_cents::int as costo from llamada_costo_mes()`);
   // Lo que el simulador recibió desde el punto `antes` (para mirar una llamada).
   const ordenes = (antes) => V.ordenesSimulador().slice(antes);

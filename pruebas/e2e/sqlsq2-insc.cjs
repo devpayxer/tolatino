@@ -170,7 +170,7 @@ const fecha = (n) => hoyCiudad('America/New_York', new Date(Date.now() + n * 864
     noMsg(await Fi.esperaAccion(Nn, sem, null, '999999999'), 'una edad que no existe');
     noMsg(await Fi.esperaAccion(E, cl, null, bLleno), 'una edad que es de otro negocio');
     noMsg(await Fi.esperaAccion(tienda.id, cl, null, null), 'un negocio que no es de inscripciones');
-    const ent = async (u, b) => (await q1(`select id::text, status from waitlist_entries where user_id = $1::uuid and band_id = $2::bigint order by id desc limit 1`, [u, b]));
+    const ent = async (u, b) => (await q1(`select id::text, status from waitlist_entries where user_id = $1::uuid and band_id = $2::bigint order by waitlist_entries.id desc limit 1`, [u, b]));
     const W1 = await ent(w1, bLleno);
     igual(W1.status, 'waiting', 'queda esperando');
     await P.sinSesion(); await P.sesion(w2);

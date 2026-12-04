@@ -506,7 +506,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
   console.log('4 · Rentas 3-D Secure, dos detalles: el depósito que nadie soltó (B) y el intento que el banco frenó (C)');
   const Q = await datos('NEG-HOGAR');
   const intR = (rid) => q1(`select id::text, idem_key as k, status as st, last_error as err, hold_pi as hold, hold_end as fin, hold_claim_at is not null as tomado, closed_at is not null as cerrada
-                              from offsession_charges where kind = 'renta' and ref_id = $1 order by id desc limit 1`, [String(rid)]);
+                              from offsession_charges where kind = 'renta' and ref_id = $1 order by offsession_charges.id desc limit 1`, [String(rid)]);
   const atrasarCierre = (id, min = CF.GRACIA_DEPOSITO_MIN + 1) => crudo((k) => k.query(`update offsession_charges set closed_at = closed_at - make_interval(mins => $2::int) where id = $1::bigint`, [id, min]));
   const atrasarToma = (id, min = CF.GRACIA_DEPOSITO_MIN + 1) => crudo((k) => k.query(`update offsession_charges set hold_claim_at = hold_claim_at - make_interval(mins => $2::int) where id = $1::bigint`, [id, min]));
   const alertaSuelta = (pi) => q1(`select detail->>'es' as es from money_alerts where kind = 'hold_stuck' and subject_id = $1`, [`suelta:${pi}`]);
@@ -1450,7 +1450,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
   {
     const S7 = await datos('NEG-HOGAR');
     const verifDe = (pi) => q1(`select kind, status as st, base_idem as base, operation_id::text as op, expires_at > now() + interval '11 hours' as horas from payment_actions where pi = $1`, [pi]);
-    const intDe = (rid, para) => q1(`select id::text, idem_key as k, status as st, last_error as err, sent_at is not null as mandada from offsession_charges where kind = 'renta' and ref_id = $1 and purpose like $2 order by id desc limit 1`, [String(rid), para]);
+    const intDe = (rid, para) => q1(`select id::text, idem_key as k, status as st, last_error as err, sent_at is not null as mandada from offsession_charges where kind = 'renta' and ref_id = $1 and purpose like $2 order by offsession_charges.id desc limit 1`, [String(rid), para]);
     const confirma = async (pi) => { P.abiertos.set(pi, 'succeeded'); await db.query(`update payment_actions set status = 'verificada' where pi = $1 and status = 'pendiente'`, [pi]); };
     const vence = (pi) => db.query(`update payment_actions set expires_at = now() - interval '1 minute' where pi = $1`, [pi]);
     const eventos = (op, kind) => n1(`select count(*)::int as n from operation_events where operation_id = $1::bigint and kind = $2`, [op, kind]);
@@ -1725,7 +1725,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
     const confirma = async (pi) => { P.abiertos.set(pi, 'succeeded'); await db.query(`update payment_actions set status = 'verificada' where pi = $1 and status = 'pendiente'`, [pi]); };
     const vence = (pi) => db.query(`update payment_actions set expires_at = now() - interval '1 minute' where pi = $1`, [pi]);
     const avisosA = (tpl, quien, num) => avisados.filter((a) => a[0] === quien && a[2] === tpl && a[4]?.ref?.[1] === num);
-    const intT = (rid) => q1(`select id::text, status as st, last_error as err from offsession_charges where kind = 'renta' and ref_id = $1 and purpose like 'tarde%' order by id desc limit 1`, [String(rid)]);
+    const intT = (rid) => q1(`select id::text, status as st, last_error as err from offsession_charges where kind = 'renta' and ref_id = $1 and purpose like 'tarde%' order by offsession_charges.id desc limit 1`, [String(rid)]);
     const pmPlan = async (id) => (await q1(`select payment_method as pm from plan_subscriptions where id = $1::bigint`, [id])).pm;
     // Una vuelta del barrido central en su orden (barrido.ts: planes antes que cobrosFuera).
     const vuelta = async () => { await PL.barrerPlanes(); await CF.barrerCobrosFuera(); };
@@ -2014,7 +2014,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
     const patS = (id) => q1(`select status as st, renew_note as nota, auto_renew as ren from sponsorships where id = $1::bigint`, [id]);
     const nuevosZ = (id) => db.query(`select id::text, status as st, auto_renew as ren from sponsorships where renewed_from = $1::bigint`, [id]).then((r) => r.rows);
     const libroZ = (idem) => q1(`select count(*)::int as n, max(pi) as pi from sponsorship_payments where idem_key like $1 || '%'`, [idem]);
-    const intZ = (id) => q1(`select id::text, status as st, last_error as err, stripe_pi as pi, detail from offsession_charges where kind = 'patrocinio_negocio' and ref_id = $1 order by id desc limit 1`, [String(id)]);
+    const intZ = (id) => q1(`select id::text, status as st, last_error as err, stripe_pi as pi, detail from offsession_charges where kind = 'patrocinio_negocio' and ref_id = $1 order by offsession_charges.id desc limit 1`, [String(id)]);
     const aLaVez = async (id) => n1(`select patrocinio_a_la_vez('hzl', 'NEG-BELL', now(), now() + interval '1 day', null) - patrocinio_a_la_vez('hzl', 'NEG-BELL', now(), now() + interval '1 day', $1::bigint) as n`, [id]);
     const avB = (tpl, b) => avisados.filter((a) => a[2] === tpl && a[1] === b);
     const avU = (tpl, u) => avisados.filter((a) => a[0] === 'u' && a[2] === tpl && a[1] === u);
@@ -2292,7 +2292,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
     const paso = async (kind, ref) => (await db.query(`select fail_step as f, fail_step_at is not null as at from offsession_charges where kind = $1 and ref_id = $2 order by id`, [kind, String(ref)])).rows;
     // Pasada la gracia del barrido (GRACIA_DEPOSITO_MIN): closed_at lo pone la base; aquí, con sus disparadores apagados en esta conexión.
     const envejecer = (id) => crudo((k) => k.query(`update offsession_charges set closed_at = now() - make_interval(mins => $2::int) where id = $1::bigint`, [id, CF.GRACIA_DEPOSITO_MIN + 1]));
-    const idDe = async (kind, ref) => (await q1(`select id::text from offsession_charges where kind = $1 and ref_id = $2 order by id desc limit 1`, [kind, String(ref)])).id;
+    const idDe = async (kind, ref) => (await q1(`select id::text from offsession_charges where kind = $1 and ref_id = $2 order by offsession_charges.id desc limit 1`, [kind, String(ref)])).id;
     const esperaCandado11 = async (patron) => { for (let i = 0; i < 100; i++) { await new Promise((r) => setTimeout(r, 50)); if (await n1(`select count(*)::int as n from pg_stat_activity where wait_event_type = 'Lock' and query like $1`, [patron]) > 0) return true; } return false; };
     {
       // (1) El proceso se corta entre rechazar la intención del mes («no» del banco) y contar el fallo: el siguiente barrido del plan lo aplica ANTES de
@@ -2589,7 +2589,7 @@ const rnt = (rid) => q1(`select status as st, days::int as dias, card_failed as 
   console.log('12 · 29 nov (LAUNCH 9q «0249: lo que queda» (1), 0253): el aviso de un «no» o de la espera del plan que no queda espera su turno, cada vez más espaciado, hasta la alerta de las 24 h');
   {
     const S12 = await datos('NEG-HOGAR');
-    const idDe = async (kind, ref) => (await q1(`select id::text from offsession_charges where kind = $1 and ref_id = $2 order by id desc limit 1`, [kind, String(ref)])).id;
+    const idDe = async (kind, ref) => (await q1(`select id::text from offsession_charges where kind = $1 and ref_id = $2 order by offsession_charges.id desc limit 1`, [kind, String(ref)])).id;
     const intentosDe = (quien, tpl) => fallidos.filter((x) => x[0] === quien && x[1] === tpl).length;
     const avisosA = (tpl, quien, num) => avisados.filter((a) => a[0] === quien && a[2] === tpl && a[4]?.ref?.[1] === num);
     // Lo aplicado de un «no»: su paso, los intentos contados, en cuántos segundos le toca (null: ya) y cuánto le falta a su tope (las 24 h desde que se aplicó).

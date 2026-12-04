@@ -7127,6 +7127,9 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   simulador propio del sandbox; en producción, sin las llaves, queda apagado y nunca se cae al número real. Probado de punta a punta (29
   comprobaciones) y al revés (154 casos); el cuerpo de cada orden, contra la especificación oficial de Telnyx. Nada que mirar en pantalla todavía
   (botones en 9w-7, 9w-10 y 9w-11). Hecho por Opus.
+- **9w-6 · revisión en la base principal (4 dic):** una prueba de la llamada salía roja solo en la base de muchos datos: el ayudante de la prueba
+  ordenaba los números de llamada como texto («1000» antes que «999») y miraba la llamada equivocada. No era la app. Arreglado en la clase: el
+  guardián que ya cuidaba esto en la app ahora mira también las pruebas y los scripts (42 consultas corregidas en 19 archivos). Nada que mirar.
 - **Decisión tuya (9w-6, pendiente):** lo elegido por ser lo más seguro y reversible; cada número se cambia en Configuración sin tocar código.
   (1) **El cortafuegos de Cloudflare** tiene que dejar pasar los avisos de Telnyx a `/api/llamada/telnyx` (igual que hoy los del SMS): ¿lo abro
   cuando llegue el Paquete AZ #1? Mientras: cerrado (en el sandbox no hace falta: corre el simulador). (2) **Límites:** «Llamar» vale 60 s; 6

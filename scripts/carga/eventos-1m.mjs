@@ -85,7 +85,7 @@ const ab = DUENO ? await pta.abrirPuerta(DUENO, G.fecha, "Carga", null, null) : 
 if (!ab.ok) anotar("puerta", { linea: "L869", que: `no se pudo abrir la puerta: ${ab.msg?.es}`, valor: 1, tope: 0, unidad: "error" });
 else {
   const ctx = await pta.accesoPuerta(DUENO, ab.sesion);
-  const B = await q(`select id::text, qr_ver as ver, admits from tickets where event_date_id = $1::bigint and status = 'valid' order by id limit 400`, [G.fecha]);
+  const B = await q(`select id::text, qr_ver as ver, admits from tickets where event_date_id = $1::bigint and status = 'valid' order by tickets.id limit 400`, [G.fecha]);
   let k = 0;
   await medir("puerta-escanear", { linea: "L869", presupuesto: 150, veces: Math.min(100, Math.max(5, GRANDE / 4 - 10)), que: "escanear un QR en línea (50 mil boletos en la fecha)" },
     async () => { const b = B[k++]; if (!b) throw new Error("no quedan boletos para escanear"); return pta.escanearQR(ctx, await qr.firmarQR({ id: b.id, fecha: G.fecha, ver: b.ver, admits: b.admits }), { id: randomUUID(), at: Date.now(), dir: "in" }, true); });
@@ -106,7 +106,7 @@ else {
   // Y el de la fecha grande (5 veces lo del presupuesto), solo anotado.
   await medir("paquete-50k", { linea: "L898", presupuesto: null, veces: 3, calentar: 1, que: `paquete sin conexión de la fecha grande (${GRANDE.toLocaleString("es-US")} boletos)` }, () => paq.armarPaquete(ctx, null, null, true, true));
   const lote = (await uno(`select cfg_int('puerta_sync_lote') as n`)).n;
-  const C = await q(`select id::text, qr_ver as ver, admits from tickets where event_date_id = $1::bigint and status = 'valid' order by id desc limit 500`, [G.fecha]);
+  const C = await q(`select id::text, qr_ver as ver, admits from tickets where event_date_id = $1::bigint and status = 'valid' order by tickets.id desc limit 500`, [G.fecha]);
   const escaneos = await Promise.all(C.map(async (b) => ({ id: randomUUID(), at: Date.now() - 60_000, tipo: "qr", qr: await qr.firmarQR({ id: b.id, fecha: G.fecha, ver: b.ver, admits: b.admits }), dir: "in", res: "valid", entro: true })));
   await medir("subir-500", { linea: "L898", presupuesto: 2000, veces: 1, calentar: 0, que: `subir 500 escaneos sin conexión (en subidas de ${lote})` }, async () => {
     for (let i = 0; i < escaneos.length; i += lote) { const r = await sync.aplicarCola(DUENO, ab.sesion, null, Date.now(), escaneos.slice(i, i + lote)); if (!r.ok) throw new Error(JSON.stringify(r.msg ?? r)); }

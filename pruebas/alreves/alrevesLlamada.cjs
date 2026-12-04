@@ -468,7 +468,7 @@ async function base() {
 // ── B. Los guardianes ──
 const MIG = 'packages/db/migrations/0273_llamada_oculta.sql', L = 'apps/web/lib/llamada.ts', V = 'apps/web/lib/voz-proveedor.ts', PU = 'apps/web/lib/llamada-puente.ts',
   CP = 'apps/web/lib/compa/canales-proveedor.ts', RT = 'apps/web/app/api/llamada/route.ts', W = 'apps/web/app/api/llamada/telnyx/route.ts', S = 'apps/web/app/api/llamada/simulador/route.ts',
-  TE = 'apps/web/lib/repartidor-terminos.ts';
+  TE = 'apps/web/lib/repartidor-terminos.ts', PRL = 'pruebas/lib/llamada-prueba.cjs';
 const ANCLA_TE = 'const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });';
 const extraTE = (x) => `${ANCLA_TE}\n${x}`;
 const FIN_MIG = '\ncommit;\n';
@@ -565,6 +565,10 @@ casos.push(
   ['llamadaSoloEEUU', 'el destino que no pasa sale igual', PU, '  return destinoEEUU(t) ? { a: t } : { motivo: "destino" };', '  return { a: t };', true],
   ['llamadaSoloEEUU', 'el motivo del destino se pierde', L, '} else motivo = d.motivo;', '}', true],
   ['llamadaSoloEEUU', 'control: otro archivo nombra un número del Caribe', TE, ANCLA_TE, extraTE("export const sembrado = () => '+18095550123';"), false],
+  // 4 dic · El ayudante de las pruebas ordenaba «id::text» como texto (verde en una base nueva, rojo en la principal): ordenSinTexto llega a pruebas/.
+  ['ordenSinTexto', 'el ayudante de la prueba ordena el texto del id', PRL, 'from masked_calls where leg_id = $1::bigint order by masked_calls.id`', 'from masked_calls where leg_id = $1::bigint order by id`', true],
+  ['ordenSinTexto', 'un script ordena el texto del id', 'scripts/carga/planes-1m.mjs', 'order by items.id', 'order by id', true],
+  ['ordenSinTexto', 'control: el ayudante ordena por la columna calificada y desc', PRL, 'from masked_calls where leg_id = $1::bigint order by masked_calls.id`', 'from masked_calls where leg_id = $1::bigint order by masked_calls.id desc`', false],
 );
 const correr = (G) => {
   try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return [false, '']; }

@@ -300,7 +300,7 @@ async function base() {
       return { u, d };
     };
     const numDe = async (op) => (await v1(`select number from operations where id = $1::bigint`, [op])).number;
-    const cobroDe = (leg) => v1(`select id::text, status, driver_user::text as du, failure_code as fc from leg_charges where leg_id = $1::bigint and kind = 'leg' order by id desc limit 1`, [leg]);
+    const cobroDe = (leg) => v1(`select id::text, status, driver_user::text as du, failure_code as fc from leg_charges where leg_id = $1::bigint and kind = 'leg' order by leg_charges.id desc limit 1`, [leg]);
     const nadieDe = (num) => AVISOS.filter((a) => /^(biz_)?env_nadie/.test(a.tpl) && a.v?.num === num).map((a) => a.tpl);
     const agotar = (leg) => atrasar(`update delivery_searches set started_at = now() - interval '1 hour', deadline_at = now() - interval '1 second' where leg_id = $1::bigint and ended_at is null`, [leg]);
     const conMandao = async () => { const x = await mandao(); const [t] = await tramos(x.id); await abrirConDinero(x.id, t.id); return { op: x.id, leg: t.id }; };
@@ -469,7 +469,7 @@ async function aLaVez() {
     }
     const B = { db: () => S, tx: async (f) => { await S.query('begin'); try { const r = await f(S); await S.query('commit'); return r; } catch (e) { await S.query('rollback'); throw e; } } };
     const { E } = montar(B);
-    const lista = (await v1(`select id::text from shipment_prohibited_lists order by id desc limit 1`)).id;
+    const lista = (await v1(`select id::text from shipment_prohibited_lists order by shipment_prohibited_lists.id desc limit 1`)).id;
     const env = await E.crearEnvio({ userId: quien, negocio: NEG }, { tipo: 'deliver', paga: 'business', que: 'Llaves de la casa', categoria: 'llaves', tamano: 'envelope', valorCents: 0, cuando: 'asap',
       direccionLaPone: 'requester', acepto: true, lista, otra: { nombre: 'Rosa Gómez', telefono: '(570) 555-0199', lugar: lugar({ lat: 40.975, lng: -75.985 }) }, clave: randomUUID() });
     if (!env.ok) throw new Error(`crear el envío: ${env.msg.es}`);

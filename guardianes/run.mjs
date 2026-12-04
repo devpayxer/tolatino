@@ -6271,9 +6271,14 @@ const guardianes = {
     if (existsSync(M)) for (const fn of ["compa_inbound_antes", "compa_outbound_antes"]) if (!/texto_con_secretos\(coalesce\(new\.body, ''\)\)/.test(ultimaFn(fn))) falla(G, M, 0, `${fn}: la base rechaza tarjeta o SSN`);
   },
 
+  /* 4 dic (revisión de 9w-6 en la base principal) · ordenSinTexto llega también a las PRUEBAS y los scripts (pruebas/, scripts/): alrevesLlamada salió
+     verde en una base nueva y rojo en la principal porque su ayudante ordenaba por «id» siendo «id::text» (el ayudante de las llamadas de un tramo,
+     pruebas/lib/llamada-prueba.cjs): con los ids de la principal (más dígitos que los de una base recién hecha, p. ej. 999 → 1000) la «última» llamada era
+     otra. Una prueba que depende de cuántos dígitos tiene un id depende del estado de la base. Las 42 consultas de pruebas/ y scripts/ con la misma
+     forma, calificadas («order by tabla.id»). Al revés: alrevesLlamada. */
   ordenSinTexto() {
     const G = "ordenSinTexto";
-    for (const x of codigo.filter((f) => /^apps\/web\/(lib|app)\/.*\.tsx?$/.test(f))) {
+    for (const x of archivos.filter((f) => /^apps\/web\/(lib|app)\/.*\.tsx?$/.test(f) || /^(pruebas|scripts)\/.*\.[cm]?js$/.test(f))) {
       for (const q of sinComent(x).match(/`[^`]*`/g) ?? []) {
         const sel = /^`\s*select\s+([\s\S]*?)\s+from\s/i.exec(q);
         if (!sel) continue;

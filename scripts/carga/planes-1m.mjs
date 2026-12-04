@@ -16,7 +16,7 @@ const PL = n(1_000_000);
 
 if (!process.argv.includes("--sin-generar") && !(await meta("planes"))) {
   const u = (await uno(`select id::text from users order by created_at limit 1`))?.id ?? "00000000-0000-0000-0000-000000000000";
-  const it = (await uno(`select id::text from items order by id limit 1`))?.id ?? "1";
+  const it = (await uno(`select id::text from items order by items.id limit 1`))?.id ?? "1";
   // Cada plan con su cita de plan (operations kind 'plan'); el día de hoy en Nueva York (las cinco ciudades están en esa zona).
   await porLotes("planes y sus citas", PL, `
     with o as (

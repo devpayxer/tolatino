@@ -194,7 +194,7 @@ const atrasar = (id, min) => db.query(`update refunds set created_at = created_a
     const c = await cobro(X), k = `t9t-${crypto.randomUUID()}`;
     P.plan = ['no'];
     const r = await cobros.devolverPago({ paymentId: c.p, centavos: 5000, por: 'policy', actorId: null, motivo: 'Cancelación a tiempo', idem: k });
-    const f = await q1(`select id::text, status from refunds where payment_id = $1::bigint order by id desc limit 1`, [c.p]);
+    const f = await q1(`select id::text, status from refunds where payment_id = $1::bigint order by refunds.id desc limit 1`, [c.p]);
     const al = Number((await q1(`select count(*)::int as n from money_alerts where kind = 'refund_stuck' and subject_id = $1`, [f.id])).n);
     ok(!r.ok && f.status === 'failed' && al === 1, 'una devolución por política que Stripe rechaza queda fallida y avisa al equipo de dinero');
   }

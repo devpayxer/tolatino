@@ -35,7 +35,7 @@ const noOk = (r, m) => ok(r && r.ok === false && r.mensaje && r.mensaje.es && r.
     const rE = await cat('Entradas'), rF = await cat('Fuertes'), rP = await cat('Postres');
     ok(rE.ok && rF.ok && rP.ok && rE.id && rF.id && rP.id, 'crear tres categorías (cada una trae su id)');
     const [E, F, Po] = [rE.id, rF.id, rP.id];
-    igual((await filas(`select id::text from item_sections where business_id = $1 and removed_at is null order by sort, id`, [B])).map((x) => x.id), [E, F, Po], 'quedan en el orden en que se crearon');
+    igual((await filas(`select id::text from item_sections where business_id = $1 and removed_at is null order by sort, item_sections.id`, [B])).map((x) => x.id), [E, F, Po], 'quedan en el orden en que se crearon');
     const r1 = await M.categoriaGuardar(B, F, { name: 'Platos fuertes', en: 'Mains', avail: 'siempre', av: null, visible: true });
     ok(r1.ok, 'editar: renombrar «Fuertes»');
     const nf = (await q1(`select name from item_sections where id = $1::bigint`, [F])).name;
@@ -48,9 +48,9 @@ const noOk = (r, m) => ok(r && r.ok === false && r.mensaje && r.mensaje.es && r.
     igual(await acc('menu.categoria.ocultar') + await acc('menu.categoria.mostrar'), 2, 'cada cambio de visibilidad deja su línea en la auditoría');
     noOk(await M.categoriaVisible(B, '999999999', false), 'ocultar una que no existe');
     ok((await M.categoriaMover(B, Po, -1)).ok, 'ordenar: «Postres» sube');
-    igual((await filas(`select id::text from item_sections where business_id = $1 and removed_at is null order by sort, id`, [B])).map((x) => x.id), [E, Po, F], 'el orden nuevo: Entradas, Postres, Platos fuertes');
+    igual((await filas(`select id::text from item_sections where business_id = $1 and removed_at is null order by sort, item_sections.id`, [B])).map((x) => x.id), [E, Po, F], 'el orden nuevo: Entradas, Postres, Platos fuertes');
     await M.categoriaMover(B, E, -1);
-    igual((await filas(`select id::text from item_sections where business_id = $1 and removed_at is null order by sort, id`, [B])).map((x) => x.id), [E, Po, F], 'la primera no sube más (no cambia nada)');
+    igual((await filas(`select id::text from item_sections where business_id = $1 and removed_at is null order by sort, item_sections.id`, [B])).map((x) => x.id), [E, Po, F], 'la primera no sube más (no cambia nada)');
 
     // ── 2 · Platos ──
     console.log('2 · Platos: guardar con foto, inventario, ordenar, duplicar');
@@ -91,7 +91,7 @@ const noOk = (r, m) => ok(r && r.ok === false && r.mensaje && r.mensaje.es && r.
     noOk(await M.platoCuenta(B, p1.id, -1), 'restar a un plato que no se cuenta se rechaza');
 
     // Ordenar: E tiene p1, p2, p3 (en ese orden)
-    const ordenE = async () => (await filas(`select id::text from items where business_id = $1 and section_id = $2::bigint and removed_at is null order by sort, id`, [B, E])).map((x) => x.id);
+    const ordenE = async () => (await filas(`select id::text from items where business_id = $1 and section_id = $2::bigint and removed_at is null order by sort, items.id`, [B, E])).map((x) => x.id);
     igual(await ordenE(), [p1.id, p2.id, p3.id], 'antes de ordenar: Pollo, Arroz, Tostones');
     ok((await M.platoMover(B, p3.id, -1)).ok, 'ordenar: «Tostones» sube');
     igual(await ordenE(), [p1.id, p3.id, p2.id], 'ahora: Pollo, Tostones, Arroz');
@@ -148,10 +148,10 @@ const noOk = (r, m) => ok(r && r.ok === false && r.mensaje && r.mensaje.es && r.
     ok(g1.ok && g1.id, 'crear el grupo «Término» con dos opciones y dos platos');
     const gr = await q1(`select name->>'es' as n, required, max_pick, options from option_groups where id = $1::bigint`, [g1.id]);
     ok(gr.n === 'Término' && gr.required === true && gr.max_pick === 1 && gr.options.length === 2 && gr.options[1].cents === 150, 'el grupo guarda nombre, «obligatorio», tope y opciones (la segunda con +$1.50)');
-    igual((await filas(`select id::text from items where $1::bigint = any(group_ids) order by id`, [g1.id])).map((x) => x.id), [p1.id, p3.id].sort((a, b) => a - b), 'lo usan los dos platos');
+    igual((await filas(`select id::text from items where $1::bigint = any(group_ids) order by items.id`, [g1.id])).map((x) => x.id), [p1.id, p3.id].sort((a, b) => a - b), 'lo usan los dos platos');
     const g1b = await M.grupoGuardar(B, g1.id, { es: 'Término de la carne', en: 'Doneness', req: false, max: 2, o: [op('Medio', 0), op('Bien cocido', 0), op('Poco cocido', 0)], use: [p3.id, p2.id] });
     ok(g1b.ok, 'editar el grupo: nombre, 3 opciones y otros platos');
-    igual((await filas(`select id::text from items where $1::bigint = any(group_ids) order by id`, [g1.id])).map((x) => x.id), [p3.id, p2.id].sort((a, b) => a - b), 'entra «Arroz», sale «Pollo», «Tostones» sigue');
+    igual((await filas(`select id::text from items where $1::bigint = any(group_ids) order by items.id`, [g1.id])).map((x) => x.id), [p3.id, p2.id].sort((a, b) => a - b), 'entra «Arroz», sale «Pollo», «Tostones» sigue');
     igual(await q1(`select name->>'es' as n, required, max_pick, jsonb_array_length(options) as k from option_groups where id = $1::bigint`, [g1.id]), { n: 'Término de la carne', required: false, max_pick: 2, k: 3 }, 'el grupo quedó editado');
     noOk(await M.grupoGuardar(B, '999999999', { es: 'Fantasma', en: 'Ghost', req: false, max: 1, o: [op('A', 0)], use: [] }), 'editar un grupo que no existe');
     noOk(await M.grupoGuardar(B, 'new', { es: 'Vacío', en: 'Empty', req: false, max: 1, o: [], use: [] }), 'un grupo sin opciones se rechaza');

@@ -73,7 +73,7 @@ async function preparar() {
   const fijo = (await v1(`insert into delivery_drivers (business_id, user_id, display_name, phone, status, accepted_at, online) values ($1, $2, 'Fito Prueba', null, 'active', now(), true) returning id::text`, [NEG, uFijo])).id;
   const indep = (await v1(`insert into delivery_drivers (kind, user_id, display_name, status) values ('independent', $1, 'Inés Prueba', 'active') returning id::text`, [uIndep])).id;
   const otroRep = (await v1(`insert into delivery_drivers (kind, user_id, display_name, status) values ('independent', $1, 'Omar Prueba', 'active') returning id::text`, [uOtroRep])).id;
-  const lista = (await v1(`select id::text from shipment_prohibited_lists order by id desc limit 1`)).id;
+  const lista = (await v1(`select id::text from shipment_prohibited_lists order by shipment_prohibited_lists.id desc limit 1`)).id;
   // Los independientes, con papeles (arriba), su cuenta de cobro y «recibir» encendido; su punto, fresco.
   const conPapeles = async (u) => {
     await suelta(`insert into driver_stripe_accounts (user_id, stripe_account_id, status, payouts_enabled, simulated) values ($1, $2, 'enabled', true, true)`, [u, `acct_sim_prueba_${u.slice(0, 8)}`]);

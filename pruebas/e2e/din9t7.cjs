@@ -433,7 +433,7 @@ const revDe = (id) => q1(`select status as st, gateway_ref as gref, sent_at is n
     const f = await devDe(k);
     let e1 = null; try { await db.query(`update refunds set gateway_ref = 'refunds:1' where id = $1::bigint`, [f.id]); } catch (e) { e1 = e.message; }
     let e2 = null; try { await db.query(`update refunds set key_from = now(), key_n = 1 where id = $1::bigint`, [f.id]); } catch (e) { e2 = e.message; }
-    const ck = (await q1(`select id::text from gateway_checks order by id desc limit 1`)).id;
+    const ck = (await q1(`select id::text from gateway_checks order by gateway_checks.id desc limit 1`)).id;
     let e3 = null; try { await db.query(`insert into gateway_reviews (subject_kind, subject_id, check_id, decision, amount_cents, staff_id, note) values ('refunds', $1::bigint, $2::bigint, 'ninguno', 500, $3, 'Ninguna vale.')`, [f.id, ck, staffU]); } catch (e) { e3 = e.message; }
     let e4 = null; try { await db.query(`update gateway_refunds set manual_at = now(), manual_by = $1, manual_note = 'Otra vez.' where manual_at is not null and id = (select id from gateway_refunds where manual_at is not null order by id desc limit 1)`, [staffU]); } catch (e) { e4 = e.message; }
     ok(/gateway_ref se anota una vez/.test(e1 ?? '') && /devolucion_llave/.test(e2 ?? '') && /gateway_reviews_devolucion_solo_vale/.test(e3 ?? '') && /ya se resolvió a mano/.test(e4 ?? ''),

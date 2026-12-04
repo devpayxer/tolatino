@@ -140,7 +140,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
 
     // ── 4 · evtAforo ──
     {
-      const tt = await q1(`select id::text from ticket_types where event_id = $1::bigint and not off order by id limit 1`, [ev.id]);
+      const tt = await q1(`select id::text from ticket_types where event_id = $1::bigint and not off order by ticket_types.id limit 1`, [ev.id]);
       const lleno = async (inicio) => { const F = await fecha(inicio, '0 minutes'); await replica(() => c.query(`insert into ticket_stock (ticket_type_id, event_date_id, city_id, quantity, sold_n) values ($1::bigint, $2::bigint, $3, 10, 10)`, [tt.id, F, ev.city])); return F; };
       const F1 = await lleno('2 hours'), F2 = await lleno('3 hours');
       sinVeneno(); rompe = (_b, ref) => ref?.[1] === F1;
@@ -272,7 +272,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
         sinVeneno(); veneno = (t, p) => /from event_settlement_reversals r join event_settlements s on s\.id = r\.settlement_id where r\.id = \$1::bigint/.test(t) && !!rota && String(p[0]) === rota;
         const msg = await corre(() => LQ.revertirDeudas());
         despues = null;
-        const R = await qs(`select id::text, status, settlement_id::text as s from event_settlement_reversals where business_id = $1 order by id`, [O]);
+        const R = await qs(`select id::text, status, settlement_id::text as s from event_settlement_reversals where business_id = $1 order by event_settlement_reversals.id`, [O]);
         ok(R.length === 2 && R[0].id === rota && R.map((r) => r.status).join(',') === 'pending,done', `evtAjustes: dos reversiones anotadas; la primera lanza y la segunda se manda y queda hecha (${R.map((r) => r.status).join(',')})`);
         ok(R.length === 2 && resumen(msg, 'evtAjustes', `reversion ${R[0].id}`), `evtAjustes: la tarea sale fallida diciendo cuál («${msg.slice(0, 140)}»)`);
         const mias = mandadas.filter((m) => /^tr_9t9b_/.test(m[0]));
