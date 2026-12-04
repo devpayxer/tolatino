@@ -77,6 +77,6 @@ const restaurar = () => { try { sql(`update business_hours set ranges='[["11:00"
   await a.goto(B + '/admin/notificaciones?tab=rules'); await a.getByText('Horas de silencio').first().waitFor(); ok(true, 'reglas');
   // Móvil admin
   const am = await (await b.newContext({ ...devices['iPhone 13'] })).newPage(); watch(am, 'admin-m'); globalThis.__p.push(am);
-  await entrar(am, '5705550199'); await am.goto(B + '/admin/notificaciones'); await am.getByText('Pedido aceptado').first().waitFor(); await am.screenshot({ path: OUT + 'j5-admin-m.png', fullPage: true });
+  await entrar(am, '5705550199'); await am.goto(B + '/admin/notificaciones'); await am.getByText('Pedido aceptado').first().waitFor(); await am.screenshot({ path: OUT + 'j5-admin-m.png' }); // 4 dic: sin fullPage: con los avisos de 9w la lista en teléfono pasa el alto que Chromium puede capturar («Unable to capture screenshot», dos veces en main 47337047441); la captura es evidencia, no una comprobación
   ok(err.length === 0, 'sin errores: ' + err.join(' | ')); restaurar(); await b.close(); console.log('OK');
 })().catch(async e => { console.error(e); try { for (const p of globalThis.__p || []) { await p.screenshot({ path: OUT + 'fail-' + Math.random().toString(36).slice(2, 6) + '.png' }); console.log('url', p.url()); } } catch {} restaurar(); process.exit(1); });
