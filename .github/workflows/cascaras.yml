@@ -42,10 +42,15 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with: { version: 10.28.0 }
+      - name: pnpm 10.28.0 (tope de 60 s y un segundo intento; 47202192768 se quedó 15 min en pnpm/action-setup)
+        timeout-minutes: 3
+        run: |
+          p() { perl -e 'alarm shift; exec @ARGV' 60 npm install -g --prefix "$RUNNER_TEMP/pnpm" --no-audit --no-fund --loglevel=error pnpm@10.28.0; }
+          p || { echo "::warning::pnpm no se instaló en 60 s (o falló): segundo intento" >&2; sleep 5; p; }
+          echo "$RUNNER_TEMP/pnpm/bin" >> "$GITHUB_PATH" && "$RUNNER_TEMP/pnpm/bin/pnpm" --version
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
+        timeout-minutes: 3
       - run: pnpm install --frozen-lockfile
       - name: Lo nativo es lo que sale de apps.json
         run: node apps/mobile/scripts/generar.mjs --verificar
@@ -89,6 +94,7 @@ jobs:
             apps/mobile/android/app/build/outputs/apk/*/debug/*.apk
             capturas-android/
           retention-days: 14
+        timeout-minutes: 5
 
   cascara-ios:
     name: cáscaras · iOS (4 targets, simulador, sin firma)
@@ -96,10 +102,15 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with: { version: 10.28.0 }
+      - name: pnpm 10.28.0 (tope de 60 s y un segundo intento; 47202192768 se quedó 15 min en pnpm/action-setup)
+        timeout-minutes: 3
+        run: |
+          p() { perl -e 'alarm shift; exec @ARGV' 60 npm install -g --prefix "$RUNNER_TEMP/pnpm" --no-audit --no-fund --loglevel=error pnpm@10.28.0; }
+          p || { echo "::warning::pnpm no se instaló en 60 s (o falló): segundo intento" >&2; sleep 5; p; }
+          echo "$RUNNER_TEMP/pnpm/bin" >> "$GITHUB_PATH" && "$RUNNER_TEMP/pnpm/bin/pnpm" --version
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
+        timeout-minutes: 3
       - run: pnpm install --frozen-lockfile
       - name: Lo nativo es lo que sale de apps.json
         run: node apps/mobile/scripts/generar.mjs --verificar
@@ -131,3 +142,4 @@ jobs:
           name: cascaras-ios
           path: capturas-ios/
           retention-days: 14
+        timeout-minutes: 5

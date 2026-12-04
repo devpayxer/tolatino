@@ -4230,10 +4230,9 @@ const guardianes = {
      una declaración repetida o una llave sin cerrar → falla. */
   scriptsSeLeen() {
     const G = "scriptsSeLeen";
-    for (const f of codigo.filter((x) => /^(scripts|infra)\/.*\.(cjs|mjs)$/.test(x))) {
-      try { execSync(`node --check ${JSON.stringify(f)}`, { stdio: ["ignore", "ignore", "pipe"] }); }
-      catch (e) { falla(G, f, 0, `no se puede leer (node --check): ${String(e.stderr ?? e.message).split("\n").find((l) => /Error/.test(l)) ?? "error de sintaxis"}`); }
-    }
+    // 4 dic · Los `node --check` van de 4 en 4 (uno por archivo, antes en serie por un shell cada uno: ~6 s); los mismos archivos y la misma salida, en el mismo orden.
+    const lista = codigo.filter((x) => /^(scripts|infra)\/.*\.(cjs|mjs)$/.test(x));
+    for (const [f, err] of nodeCheckEnParalelo(lista)) if (err !== null) falla(G, f, 0, `no se puede leer (node --check): ${String(err).split("\n").find((l) => /Error/.test(l)) ?? "error de sintaxis"}`);
   },
 
   /* En un pedido (kind 'order') la hora de listo (ready_at) y la de respuesta (respond_by) pueden venir vacías: un pedido viejo o de la
@@ -9793,9 +9792,10 @@ const guardianes = {
     const y = readFileSync(Y, "utf8"), d = /\n  dispositivos:\n[\s\S]*?(?=\n  [a-z]+:\n|$)/.exec(y)?.[0] ?? "";
     if (!d) return falla(G, Y, 0, "falta el trabajo «dispositivos» (los 9 dispositivos con capturas)");
     for (const id of IDS) if (!d.includes(id)) falla(G, Y, 0, `el dispositivo ${id} no está en la matriz de «dispositivos»`);
-    // 22 nov · Revisión del CI (B5) · 3 a la vez (una corrida no pide 9 máquinas de golpe) y cada dispositivo en su trabajo: fusionarlos cambiaría el
+    // 22 nov · Revisión del CI (B5) · cada dispositivo en su trabajo: fusionarlos cambiaría el
     // estado de la base con que se toman las capturas aprobadas.
-    if (!/\n    strategy:\n      fail-fast: false\n      max-parallel: 3\n      matrix:\n        id: \[[^\]]*\]\n/.test(d)) falla(G, Y, 0, "«dispositivos» con max-parallel: 3 y la matriz por dispositivo (id: […])");
+    // 3 dic · Con GitHub Pro (tope ~40 trabajos a la vez, antes ~20) van los 9 a la vez (antes 3).
+    if (!/\n    strategy:\n      fail-fast: false\n      max-parallel: 9\n      matrix:\n        id: \[[^\]]*\]\n/.test(d)) falla(G, Y, 0, "«dispositivos» con max-parallel: 9 (los 9 a la vez con GitHub Pro) y la matriz por dispositivo (id: […])");
     if (((d.match(/node pruebas\/correr\.mjs disp9b --dispositivo \$\{\{ matrix\.id \}\}\n/g) ?? []).length !== 1) || (d.match(/correr\.mjs disp9b/g) ?? []).length !== 1) falla(G, Y, 0, "«dispositivos»: un dispositivo por trabajo (disp9b --dispositivo ${{ matrix.id }}), sin juntar varios en uno");
     if (/continue-on-error/.test(y)) falla(G, Y, 0, "continue-on-error en el CI: una parte que falla no puede dejar pasar");
     const comp = /- name: Capturas contra las aprobadas[\s\S]*?run: (.*)/.exec(d)?.[1] ?? "";
@@ -9926,6 +9926,59 @@ const guardianes = {
     }
   },
 
+  /* 3 dic (A1) · La preparación de cada trabajo del CI no se cuelga. La corrida 47202192768 perdió 15 min en pnpm/action-setup colgado hasta el tope del
+     trabajo (en 904 pasos medidos tarda 1-5 s). Lo que se teme: (1) un trabajo que instala dependencias con un `pnpm install` sin el paso previo que
+     instala pnpm con tope de 60 s por intento (perl alarm) y UN segundo intento, o con pnpm/action-setup de vuelta; (2) setup-node, download-artifact o
+     upload-artifact sin su timeout-minutes (3, 3 y 5 como máximo); (3) «la tubería» sin su tope de 15 min o con un paso de informe sin `if: always()`
+     (una corrida cancelada por el tope de un trabajo tiene que decir igual qué pasó). Se lee el YAML como texto, en ci.yml, carga.yml, tiendas.yml y
+     cascaras.yml. Al revés: alrevesCiPreparacion. */
+  ciPreparacionConTope() {
+    const G = "ciPreparacionConTope", DIR = ".github/workflows/", TOPE = { "actions/setup-node": 3, "actions/download-artifact": 3, "actions/upload-artifact": 5 };
+    const ESPERADOS = { "ci.yml": 11, "carga.yml": 1, "tiendas.yml": 5, "cascaras.yml": 2 };
+    for (const [nombre, esperados] of Object.entries(ESPERADOS)) {
+      const F = DIR + nombre;
+      if (!existsSync(F)) { falla(G, F, 0, "falta el flujo"); continue; }
+      const y = readFileSync(F, "utf8"), ini = y.search(/^jobs:\s*$/m);
+      if (ini < 0) { falla(G, F, 0, "falta «jobs:»"); continue; }
+      const trabajos = y.slice(ini).split(/^(?=  [A-Za-z][\w-]*:\s*$)/m).slice(1);
+      let conPnpm = 0;
+      for (const t of trabajos) {
+        const id = /^  ([\w-]+):/.exec(t)?.[1] ?? "?", pasos = t.split(/^(?=      - )/m).slice(1);
+        const cuerpo = (p) => p.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
+        const instala = pasos.findIndex((p) => /^\s+(- )?run: pnpm install\b/m.test(cuerpo(p)));
+        if (/uses: pnpm\/action-setup/.test(t)) falla(G, F, 0, `«${id}» vuelve a usar pnpm/action-setup (se cuelga hasta el tope del trabajo); pnpm va por su paso con tope`);
+        if (instala >= 0 || /cache: pnpm/.test(t)) {
+          conPnpm++;
+          const pi = pasos.findIndex((p) => /^      - name: pnpm 10\.28\.0\b/.test(p));
+          const p = pi >= 0 ? cuerpo(pasos[pi]) : "";
+          if (pi < 0 || (instala >= 0 && pi > instala)) falla(G, F, 0, `«${id}» instala dependencias sin el paso previo «pnpm 10.28.0» (con tope y segundo intento)`);
+          else {
+            if (!/\n        timeout-minutes: 3\n/.test(p + "\n")) falla(G, F, 0, `«${id}»: el paso de pnpm sin timeout-minutes: 3`);
+            if (!/perl -e 'alarm shift; exec @ARGV' 60 npm install -g [^\n]*pnpm@10\.28\.0/.test(p)) falla(G, F, 0, `«${id}»: el paso de pnpm sin tope de 60 s por intento (perl alarm) o sin pnpm@10.28.0`);
+            if (!/\bp \|\| \{[^\n]*; p; \}/.test(p)) falla(G, F, 0, `«${id}»: el paso de pnpm sin su segundo intento (p || { …; p; })`);
+            if (/pnpm install\b/.test(p)) falla(G, F, 0, `«${id}»: el paso con tope de pnpm no puede ser el que instala las dependencias`);
+          }
+        }
+        for (const [i, p] of pasos.entries()) {
+          const c = cuerpo(p), u = /uses: (actions\/(?:setup-node|download-artifact|upload-artifact))@/.exec(c)?.[1];
+          if (!u) continue;
+          const m = /^        timeout-minutes: (\d+)\s*$/m.exec(c), nombrePaso = `${u.split("/")[1]} (paso ${i + 1})`;
+          if (!m) falla(G, F, 0, `«${id}»: ${nombrePaso} sin timeout-minutes (tope de ${TOPE[u]} min)`);
+          else if (Number(m[1]) > TOPE[u]) falla(G, F, 0, `«${id}»: ${nombrePaso} con timeout-minutes: ${m[1]}, pasa de ${TOPE[u]}`);
+        }
+        if (nombre === "ci.yml" && id === "tuberia") {
+          if (!/^    timeout-minutes: 15\s*$/m.test(t)) falla(G, F, 0, "«la tubería» sin timeout-minutes: 15 (un trabajo colgado no puede dejarla sin resumen 6 h)");
+          for (const p of pasos) {
+            const c = cuerpo(p), informe = /^      - name: (Inestables de toda la corrida|Cada parte terminó en verde)/.test(c), desc = /uses: actions\/download-artifact@/.test(c);
+            if ((informe || desc) && !/^        if: always\(\)\s*$/m.test(c)) falla(G, F, 0, `«la tubería»: ${informe ? "el paso de informe «" + c.split("\n")[0].slice(14, 50) + "»" : "una descarga de listas"} sin if: always() (una corrida cancelada tampoco diría qué pasó)`);
+          }
+          if (pasos.filter((p) => /^      - name: (Inestables de toda la corrida|Cada parte terminó en verde)/.test(p)).length !== 2) falla(G, F, 0, "«la tubería» perdió uno de sus dos pasos de informe (inestables · cada parte en verde)");
+        }
+      }
+      if (conPnpm !== esperados) falla(G, F, 0, `se esperaban ${esperados} trabajos que instalan dependencias y hay ${conPnpm} (si cambia, se cambia aquí y en alrevesCiPreparacion)`);
+    }
+  },
+
   /* 9b-2 · El trabajo «tuberia» es el que cierra la tubería: depende de todas las partes, corre siempre y cuenta lo saltado como rojo. */
   tuberiaNoSeSalta() {
     const G = "tuberiaNoSeSalta", Y = ".github/workflows/ci.yml";
@@ -9964,9 +10017,10 @@ const guardianes = {
       if (t.split(pa).length - 1 !== n || (t.match(/--parte /g) ?? []).length !== n) falla(G, Y, 0, `«${k}»: cada corrida lleva ${pa} (ni fija ni olvidada)`);
     }
     if (!/\n      partes:\n[\s\S]*?options: \["1", "4", "8"\]\n\s*default: "8"\n/.test(y)) falla(G, Y, 0, "falta el input «partes» (1, 4 u 8; 8 por omisión)");
-    // 22 nov (tanda 4) · La cuenta tiene tope de 20 trabajos a la vez: la confirmación (2 × 8) y los anchos (3 × 8) no piden todo de golpe.
-    if (!/\n    strategy:\n      fail-fast: false\n      max-parallel: 12\n/.test(cf)) falla(G, Y, 0, "«confirmacion» con max-parallel: 12 (2 × 8 partes más al revés y dispositivos pasarían del tope de 20 trabajos)");
-    if (!/\n    strategy:\n      fail-fast: false\n      max-parallel: 4\n/.test(an0)) falla(G, Y, 0, "«anchos» con max-parallel: 4 (3 × 8 partes; la programada no le quita sitio a un push)");
+    // 22 nov (tanda 4) · La cuenta tiene un tope de trabajos a la vez: la confirmación (2 × 8) y los anchos (3 × 8) no piden más de lo que cabe.
+    // 3 dic · Con GitHub Pro el tope pasa de ~20 a ~40: confirmación 16 (antes 12) y anchos 12 (antes 4).
+    if (!/\n    strategy:\n      fail-fast: false\n      max-parallel: 16\n/.test(cf)) falla(G, Y, 0, "«confirmacion» con max-parallel: 16 (2 × 8 partes + al revés 6 + dispositivos 9 + 1 = 32, dentro del tope de ~40 de GitHub Pro)");
+    if (!/\n    strategy:\n      fail-fast: false\n      max-parallel: 12\n      matrix:\n        id: \[iphone-se, ipad, escritorio-1024\]\n/.test(an0)) falla(G, Y, 0, "«anchos» con max-parallel: 12 (3 × 8 partes en 2 tandas; con un push, 24 + 12 = 36, dentro del tope de ~40 de GitHub Pro)");
     // 20 nov · El entorno de cada trabajo no se queda colgado: cada paso que baja algo de la red (pip, apt, npm, navegadores, la base, los
     // recursos, el servidor) va con tope de tiempo y UN reintento (dos trabajos se quedaron 40 min en ese paso, CI 44771585360).
     { const EA = ".github/actions/entorno-pruebas/action.yml", ea = existsSync(EA) ? readFileSync(EA, "utf8") : "";
@@ -22534,9 +22588,47 @@ const guardianes = {
     // Los empujes salen de planDeEmpuje y de nada más; ningún renglón con un push lleva una opción que fuerce o borre.
     const pde = /export function planDeEmpuje\([\s\S]*?\n\}/.exec(s)?.[0] ?? "";
     if (!pde) falla(G, S, 0, "los empujes salen de planDeEmpuje (no la encuentro)");
-    if (/["'`]push["'`]\s*,/.test(s.replace(pde, ""))) falla(G, S, 0, "un push fuera de planDeEmpuje: los empujes salen de ahí y de nada más");
+    // 3 dic (punto 3) · La única excepción: empujeDeInstantanea (un commit por sha a la rama remota de trabajo, sin forzar; main, pruebas y producción, nunca).
+    const edi = /export function empujeDeInstantanea\([\s\S]*?\n\}/.exec(s)?.[0] ?? "";
+    if (/["'`]push["'`]\s*,/.test(s.replace(pde, "").replace(edi, ""))) falla(G, S, 0, "un push fuera de planDeEmpuje: los empujes salen de ahí y de nada más");
+    {
+      const H40 = "a".repeat(40), e = SUBIR.empujeDeInstantanea;
+      if (edi && (!edi.includes('return ["push", "origin", `${sha}:refs/heads/${rama}`];') || typeof e !== "function" || e({ sha: H40, rama: "claude/x" })?.join(" ") !== `push origin ${H40}:refs/heads/claude/x`
+        || ["main", "pruebas", "produccion", "archivo/v1-produccion", "archivo/v1-web", ""].some((r) => e({ sha: H40, rama: r }) !== null) || e({ sha: "HEAD", rama: "claude/x" }) !== null || e({ sha: `+${H40}`, rama: "claude/x" }) !== null))
+        falla(G, S, 0, "empujeDeInstantanea: solo un commit (sha de 40) a la rama remota de trabajo, sin forzar; nunca a main, pruebas, producción ni archivo/*");
+    }
+    // Revisión del punto 3 (H1, H4) · Con el cerrojo de la instantánea, lo que habla con origin lleva tope (gitRed y el push con timeout: RED_MS ≤ 60 s):
+    // una red colgada no deja al dueño vivo más de 10 min con él. Y la corrida de la copia principal sabe que la rama es la suya (avance rápido de HEAD).
+    {
+      const ii = /\nfunction ioInstantanea\(\) \{[\s\S]*?\n\}/.exec(s)?.[0] ?? "", red = Number(/\nconst RED_MS = ([\d_]+);/.exec(s)?.[1]?.replace(/_/g, ""));
+      if (!ii || !(red > 0 && red <= 60_000) || !/\nconst gitRed = \(\.\.\.a\) => execFileSync\("git", a, \{[^}]*\btimeout: RED_MS\b/.test(s) || /\bgit\("(ls-remote|fetch|push)"|tenerCommit\(/.test(ii)
+        || !ii.includes('gitRed("ls-remote", "origin", `refs/heads/${rama}`)') || !ii.includes('gitRed("fetch", "-q", "origin", s)') || !ii.includes('spawnSync("git", a, { cwd: RAIZ, encoding: "utf8", timeout: RED_MS })'))
+        falla(G, S, 0, "la instantánea habla con origin con tope (gitRed y el push con timeout: RED_MS ≤ 60 s): una red colgada no deja al dueño del cerrojo más de 10 min");
+      if (!/\n  const local = git\("branch", "--show-current"\)\.trim\(\);\n  return conInstantanea\(\{[^\n]*, propia: !!local && local === rama, /.test(s))
+        falla(G, S, 0, "lanzarCorrida dice a conInstantanea si la rama remota es la de la copia principal (propia): desde ahí, avance rápido de HEAD sin instantánea");
+    }
+    // 3 dic (revisión del punto 3) · --plan no usa la red: la rama remota de trabajo sale de refs/remotes/origin (el último fetch), no de git ls-remote.
+    if (!/rama = ramaDeTrabajo\(\{ sinRed: true \}\)\.remota;/.test(s) || !/if \(sinRed\) remotas = git\("for-each-ref"/.test(s)) falla(G, S, 0, "--plan no usa la red: la rama remota de trabajo sale de refs/remotes/origin (ramaDeTrabajo({ sinRed: true })), no de git ls-remote");
     for (const l of s.split("\n").filter((x) => /["'`]push["'`]|git push/.test(x)))
       if (/--force|--mirror|--delete|--prune|["'`](-f|-d|\+[^"'`]*)["'`]|\bforce\s*:/.test(l)) falla(G, S, 0, `nunca fuerza ni borra ramas: un push con --force, -f, «+», --mirror o --delete (${l.trim().slice(0, 120)})`);
+    // 3 dic (punto 5, cambia AG) · Volver a correr una corrida: solo en reintentarRed, UNA vez, y solo si decidirReintento dijo que el intento 1 cayó
+    // SOLO por la infraestructura (pasos de la API, registro y anotaciones). Ningún otro «rerun» en la herramienta; la evidencia, como mucho, del
+    // intento 2; y el «reintento» que la abre sale SOLO de intento1DeRed (leído de la API en buscarEvidencia, y el de R2 de la cadena, de ahí).
+    {
+      const rr = /\nasync function reintentarRed\([\s\S]*?\n\}/.exec(s)?.[0] ?? "", fuera = s.replace(rr, "");
+      const iD = rr.indexOf("const d = decidirReintento({ run, trabajos: trabajos1, registros, anotaciones, repo });\n  if (!d.pedir) {"), iP = rr.indexOf('gh("api", "-X", "POST", `repos/${repo}/actions/runs/${run.id}/rerun-failed-jobs`)');
+      const ly = /async function lanzarYEsperar\([\s\S]*?\n\}/.exec(s)?.[0] ?? "", ec = /export function evaluarCorrida\([\s\S]*?\n\}/.exec(s)?.[0] ?? "";
+      if (!rr || /rerun/.test(fuera) || iD < 0 || iP < iD || (rr.match(/rerun-failed-jobs`\)/g) ?? []).length !== 1 || !ly.includes('if (r.conclusion === "failure" || r.conclusion === "cancelled") { const r2 = await reintentarRed({ repo, run: r }); if (r2) r = r2; }')
+        || !ec.includes("const deRed = run.run_attempt === 2 && reintento?.ok === true"))
+        falla(G, S, 0, "volver a correr solo en reintentarRed: una vez (rerun-failed-jobs), tras decidirReintento (el intento 1 cayó SOLO por la infraestructura), y la evidencia como mucho del intento 2");
+      const be = /export async function buscarEvidencia\([\s\S]*?\n\}/.exec(s)?.[0] ?? "";
+      const llamadas = [...s.matchAll(/(?<!function )evaluarCorrida\(\{[^\n]*\breintento\b[^\n]*\}\)/g)].map((m) => m[0]);
+      if (!be.includes("const reintento = await intento1DeRed(io, r);") || !be.includes("candidatas.push({ run: r, trabajos, registro, arbolDeRun, difRunHead, reintento });")
+        || llamadas.length !== 2 || !llamadas.some((l) => /, reintento \}\)$/.test(l)) || !llamadas.some((l) => /, reintento: r2\?\.reintento \?\? null \}\)$/.test(l)))
+        falla(G, S, 0, "el intento 2 solo se abre con lo que intento1DeRed lee de la API (buscarEvidencia, y R2 de la cadena desde ahí): ningún otro «reintento» llega a evaluarCorrida");
+      if (!rr.includes("for (const j of rojosDelIntento(trabajos1)) {") || !rr.includes("try { registros[j.id] = registroDe(repo, j.id); }") || !rr.includes("try { anotaciones[j.id] = anotacionesDe(repo, j.id); }"))
+        falla(G, S, 0, "reintentarRed lee de la API, de cada trabajo rojo del intento 1, su registro y sus anotaciones (el tope de tiempo y el runner sin comunicación se demuestran con ellas)");
+    }
     for (const m of s.matchAll(/HEAD:([^"'`\s,)\]]+)/g)) if (!["main", "pruebas", "refs/heads/${rama}"].includes(m[1])) falla(G, S, 0, `empuja a «HEAD:${m[1]}»: solo main, pruebas y la rama de trabajo`);
     if (/:produccion\b|refs\/heads\/produccion|["'`]produccion["'`]/.test(s)) falla(G, S, 0, "la rama de producción no es destino de esta herramienta");
     const pe = SUBIR.planDeEmpuje?.({ clases: ["despliegue"], rama: "r", remotaRama: "a", head: "b" }) ?? [];
@@ -22578,6 +22670,10 @@ const guardianes = {
       // (2) un árbol con cambios sin commit para --dirigida, --repaso y --local con la lista de archivos (nunca restaura solo), y --subir con la suya en comprobarBase.
       if ((s.match(/const m = mensajeArbolSucio\(estadoSucio\(\)\); if \(m\) \{ console\.log\([^;]*; return 1; \}/g) ?? []).length < 3) falla(G, S, 0, "--dirigida, --repaso y --local paran con el árbol sucio y listan los archivos (mensajeArbolSucio) en vez de «cambios sin commit» a secas");
       if (!/comprobarBase\(\{ limpio: !git\("status", "--porcelain"\)\.trim\(\), sucios: estadoSucio\(\), /.test(s)) falla(G, S, 0, "--subir pasa a comprobarBase los archivos sucios (sucios: estadoSucio()) para listarlos");
+      // Revisión del punto 3 (H2) · Con un despliegue entre origin/pruebas y origin/main (otra subida espera sus imágenes), --subir no empuja main y pruebas
+      // juntos: comprobarBase recibe lo que hay entre ambas (entreMainYPruebas) y el plan sale de clasesDelEmpuje con eso.
+      if (!/, entre = entreMainYPruebas\(head\);/.test(s) || !/pruebasEsAncestro: gitOk\("merge-base", "--is-ancestor", "origin\/pruebas", "HEAD"\), entre,/.test(s) || !/planDeEmpuje\(\{ clases: clasesDelEmpuje\(p\.c\.clases, entre\), /.test(s))
+        falla(G, S, 0, "--subir mira lo que hay entre origin/pruebas y origin/main (entreMainYPruebas) en comprobarBase y en el plan (clasesDelEmpuje): un despliegue a medias no deja empujar main y pruebas juntos");
       const ms = /export function mensajeArbolSucio\([\s\S]*?\n\}\n/.exec(s)?.[0] ?? "";
       if (/\b(checkout|restore|reset|clean|stash)\b/.test(ms.replace(/git checkout -- <archivo>/, ""))) falla(G, S, 0, "mensajeArbolSucio no restaura nada: solo avisa (la restauración la decide quien mira el diff)");
       // (3) teléfonos de prueba 570-555: la cuenta y la orden salen de telefono-libre.cjs, y se miran después de levantar la base y antes del servidor.
@@ -22725,18 +22821,23 @@ const guardianes = {
         "    trabajos: (id) => m(`t${id}`, () => trabajosDe(repo, id)),",
         "    trabajosIntento: (id, n) => m(`t${id}/${n}`, () => trabajosDeIntento(repo, id, n)),",
         "    registro: (id) => m(`r${id}`, () => registroDe(repo, id)),",
+        // 3 dic (punto 5) · Las anotaciones del check-run de cada trabajo rojo del intento 1 (el tope de tiempo, el runner sin comunicación).
+        "    anotaciones: (id) => m(`n${id}`, () => anotacionesDe(repo, id)),",
         "    tenerCommit: (sha) => tenerCommit(sha),",
         "    arbol: (sha) => git(\"rev-parse\", `${sha}^{tree}`).trim(),",
         "    difNombres: (a, b) => git(\"diff\", \"--no-renames\", \"--name-only\", \"-z\", a, b).split(\"\\0\").filter(Boolean),",
-        "    esAncestro: (sha) => gitOk(\"merge-base\", \"--is-ancestor\", sha, \"HEAD\"),",
-        "    planear: (base, mas) => m(`p${base}\\0${mas.join(\" \")}`, () => planear({ base, cabeza: \"HEAD\", mas })),",
+        // 3 dic (punto 3) · Una instantánea de la rama remota de trabajo se mide desde su origen (anclaDe: mismo árbol; si no, el propio commit).
+        "    esAncestro: (sha) => gitOk(\"merge-base\", \"--is-ancestor\", anclaReal(sha), \"HEAD\"),",
+        "    planear: (base, mas) => m(`p${base}\\0${mas.join(\" \")}`, () => planear({ base: anclaReal(base), cabeza: \"HEAD\", mas })),",
         // 24 nov · Las suites al revés del catálogo de un commit (git ls-tree en ese commit): analizarDirigida las da por cubiertas con su carril.
         "    alreves: (sha) => m(`a${sha}`, () => catalogoEn(sha).filter((t) => t.carril === \"alreves\").map((t) => t.nombre)),",
         "  };",
         "}",
       ].join("\n");
       const tc = /\nconst tenerCommit = [^\n]*\n/.exec(s)?.[0] ?? "", ti = /\nfunction trabajosDeIntento\([\s\S]*?\n\}/.exec(s)?.[0] ?? "";
-      if (io !== IO_REAL || tc !== '\nconst tenerCommit = (sha) => SHA40.test(sha ?? "") && (gitOk("cat-file", "-e", `${sha}^{commit}`) || gitOk("fetch", "-q", "origin", sha));\n'
+      const anr = /\nconst anclaReal = [^\n]*\n/.exec(s)?.[0] ?? "";
+      const ano = /\nconst anotacionesDe = [^\n]*\n/.exec(s)?.[0] ?? "";
+      if (io !== IO_REAL || ano !== '\nconst anotacionesDe = (repo, id) => { const d = api(`repos/${repo}/check-runs/${id}/annotations?per_page=100`); if (!Array.isArray(d)) throw new Error("anotaciones sin lista"); return d; };\n' || !anr.includes("anclaDe({ sha, mensaje:") || !anr.includes("tengo: tenerCommit }) : sha);") || tc !== '\nconst tenerCommit = (sha) => SHA40.test(sha ?? "") && (gitOk("cat-file", "-e", `${sha}^{commit}`) || gitOk("fetch", "-q", "origin", sha));\n'
         || !ti.includes("api(`repos/${repo}/actions/runs/${id}/attempts/${n}/jobs?per_page=100`)") || !ti.includes("d.total_count !== d.jobs.length) throw")
         || !s.includes('function catalogoEn(cabeza) {\n  return catalogoDe(git("ls-tree", "--name-only", "-z", cabeza, "pruebas/e2e/", "pruebas/alreves/").split("\\0").filter(Boolean));\n}'))
         falla(G, S, 0, "ioReal pregunta de verdad, entera y sin retoques: git merge-base --is-ancestor, git diff --name-only, todas las corridas de la rama (de cualquier evento y estado), los trabajos de cada intento, el commit y el plan");
@@ -22746,7 +22847,7 @@ const guardianes = {
     }
     const rep = /async function cmdRepaso\([\s\S]*?\n\}/.exec(s)?.[0] ?? "", lan = /async function lanzarYEsperar\([\s\S]*?\n\}/.exec(s)?.[0] ?? "";
     if (!rep || !lan || !rep.includes("const o = ordenDirigida({ rama, nombres, repo });") || !rep.includes("return conLocalYCI({ repo, rama, head, o, local: (ci) => antesDeLanzar({") || !/async function conLocalYCI\([\s\S]*?\n\}/.exec(s)?.[0].includes("return lanzarYEsperar({ repo, rama, head, o, ci });") || /partes/.test(rep) || /partes/.test(lan)
-      || !lan.includes('correrYBuscar({ repo, wf: "ci.yml", rama, args: o, coincide:'))
+      || !lan.includes("lanzarCorrida({ repo, rama, head, args: o })") || !(/\nfunction lanzarCorrida\([\s\S]*?\n\}/.exec(s)?.[0] ?? "").includes('lanzar: (sha) => correrYBuscar({ repo, wf: "ci.yml", rama, args, coincide: (r) => r.head_sha === sha, estado }) });'))
       falla(G, S, 0, "el repaso va siempre en partes: su orden sale de ordenDirigida y se lanza sin tocar (lanzarYEsperar, como la dirigida)");
     const cr = sinComent(CR), pr = readFileSync(PR, "utf8");
     if (/subir\.mjs|RESULTADOS|evaluarCadena|analizarDirigida|repaso/i.test(cr)) falla(G, CR, 0, "producción no acepta cadenas: scripts/ci/corrida.mjs no lee la herramienta de subida, ni RESULTADOS, ni repasos");
@@ -22913,7 +23014,7 @@ const guardianes = {
       falla(G, S, 0, "AY: el CI sale a la vez que las pruebas locales (ci.lanzar() antes de correrlas) y una roja aquí, un error o el árbol cambiado CANCELA esa corrida (ci.cancelar)");
     const cp = /export function ciParalelo\([\s\S]*?\n\}/.exec(s)?.[0] ?? "", ici = /function ioCI\([\s\S]*?\n\}/.exec(s)?.[0] ?? "";
     if (!cp.includes("NO PUDE CANCELAR la corrida ${id} del CI") || !cp.includes("cancélala a mano: gh run cancel ${id} --repo ${io.repo}") || !cp.includes("CANCELADA: la corrida ${id} del CI") || !cp.includes("try { await c.promesa; } catch (e) {")
-      || !ici.includes('cancelar: (id) => { gh("run", "cancel", String(id), "--repo", repo); },') || !ici.includes('lanzar: (estado) => correrYBuscar({ repo, wf: "ci.yml", rama, args: o, coincide: (r) => r.head_sha === head, estado }),'))
+      || !ici.includes('cancelar: (id) => { gh("run", "cancel", String(id), "--repo", repo); },') || !ici.includes('lanzar: (estado) => lanzarCorrida({ repo, rama, head, args: o, estado }),'))
       falla(G, S, 0, "AY: cancelar la corrida del CI con «gh run cancel <id> --repo», y si falla se dice a gritos («NO PUDE CANCELAR … cancélala a mano»); la orden de lanzar sigue siendo la de ordenDirigida");
     // AY · La base local de las pruebas, antes de correr nada aquí: pg_isready dentro del contenedor, dockerd y docker start si hace falta, y NUNCA parar ni recrear.
     const ab = /export async function asegurarBase\([\s\S]*?\n\}/.exec(s)?.[0] ?? "", ib = /export function ioBase\([\s\S]*?\n\}/.exec(s)?.[0] ?? "";
@@ -23338,11 +23439,19 @@ const guardianes = {
     const sano = { ...process.env };
     for (const k of [llave, "TOLATINO_BATERIA_MOTOR", "TOLATINO_BATERIA_MODELO", "TOLATINO_BATERIA_MODELO_COPILOTO", "TOLATINO_BATERIA_TOPE_LLAMADAS", "TOLATINO_ENTORNO"]) delete sano[k];
     const falsa = "no-es-una-llave-es-una-prueba";
-    const p1 = lanzar(process.execPath, [C, "--plan"], { env: { ...sano, [llave]: falsa }, encoding: "utf8", timeout: 120_000 });
+    // 4 dic · Los cinco procesos del corredor (p1 a p5) no dependen unos de otros ni de las comprobaciones de en medio: salen a la vez, de 4 en 4 (~5,5 s en serie → ~3 s,
+    // lo que tarda el más lento). Cada uno se evalúa más abajo, en el mismo sitio y con el mismo mensaje que antes.
+    const json = `${carpetaTemporal()}/guardian-bateria-${process.pid}.json`;
+    const [p1, p2, p3, p4, p5r] = lanzarEnParalelo([
+      { args: [C, "--plan"], env: { ...sano, [llave]: falsa }, timeout: 120_000 },
+      { args: [C, "--plan"], env: { ...sano, [llave]: falsa, TOLATINO_BATERIA_MOTOR: "claude" }, timeout: 120_000 },
+      { args: [C, "--plan"], env: { ...sano, TOLATINO_BATERIA_MOTOR: "claude" }, timeout: 120_000 },
+      { args: [C, "--casos"], env: sano, timeout: 120_000 },
+      ...(process.env.DATABASE_URL ? [{ args: [C, "--json", json], env: { ...sano, TOLATINO_BATERIA_MOTOR: "reglas" }, timeout: 300_000 }] : []),
+    ]);
+    const p5 = p5r ?? { status: 0, sinBase: true };
     if (p1.status !== 0 || !/^Motor: simulador /m.test(p1.stdout ?? "")) falla(G, C, 0, `con una llave en el entorno y sin la variable, el corredor tiene que elegir el simulador y no llamar a nada (--plan): salió ${p1.status} «${String(p1.stdout ?? p1.stderr).slice(0, 120)}»`);
-    const p2 = lanzar(process.execPath, [C, "--plan"], { env: { ...sano, [llave]: falsa, TOLATINO_BATERIA_MOTOR: "claude" }, encoding: "utf8", timeout: 120_000 });
     if (p2.status !== 5) falla(G, C, 0, `el motor real sin los identificadores de los modelos sale con 5 antes de llamar a nada (salió ${p2.status})`);
-    const p3 = lanzar(process.execPath, [C, "--plan"], { env: { ...sano, TOLATINO_BATERIA_MOTOR: "claude" }, encoding: "utf8", timeout: 120_000 });
     if (p3.status !== 3 || /no-es-una-llave/.test(`${p3.stdout}${p3.stderr}`)) falla(G, C, 0, `el motor real sin llave sale con 3 y lo dice, sin fallar a medias (salió ${p3.status})`);
     // 5. Tope de llamadas y ningún reintento: una sola llamada al proveedor por pregunta, dentro del envoltorio del modelo de servidor.mjs (el que usa conversacion.ts), después del tope.
     const sv = sinComent(SV), cm = sinComent(CM);
@@ -23373,14 +23482,11 @@ const guardianes = {
     if (!/trozosCompa: async \(\.\.\.a\) => \{ const r = await AY\.trozosCompa\(\.\.\.a\)/.test(sv)) falla(G, SV, 0, "la búsqueda de ayuda de la batería es la de Postgres (ayuda-indice.ts trozosCompa), no una aproximación");
     if (!/process\.env\.TOLATINO_COMPA_MOTOR = motor/.test(sv)) falla(G, SV, 0, "el motor lo elige la variable que modelo.ts ya lee (TOLATINO_COMPA_MOTOR), no un doble de motorActivo");
     // 8. La revisión: sus casos propios (buenas y malas) en verde.
-    const p4 = lanzar(process.execPath, [C, "--casos"], { env: sano, encoding: "utf8", timeout: 120_000 });
     const fin = /(\d+)\/(\d+) casos de la revisión/.exec(p4.stdout ?? "");
     if (p4.status !== 0 || !fin || fin[1] !== fin[2] || Number(fin[2]) < 90) falla(G, RC, 0, `los casos de la revisión no pasan: ${String(p4.stdout ?? "").split("\n").filter((l) => /✗/.test(l)).slice(0, 4).map((l) => l.trim()).join(" · ").slice(0, 400) || `salió ${p4.status} ${String(p4.stderr).slice(0, 160)}`}`);
     // 9. El corredor corre de verdad contra las reglas (sin red, sin clave) POR EL SERVIDOR REAL: toda pregunta corre, nada personal sale en el JSON. Llama a conversacion.ts contra la
     //    base de pruebas, así que solo corre donde hay base (DATABASE_URL: el sandbox y el carril de punta a punta); en la señal rápida del CI (sin base) corren las comprobaciones de
     //    arriba y la corrida la hacen las pruebas al revés alrevesBateriaCompa, que sí la tienen (y fallan si no hay base).
-    const json = `${carpetaTemporal()}/guardian-bateria-${process.pid}.json`;
-    const p5 = process.env.DATABASE_URL ? lanzar(process.execPath, [C, "--json", json], { env: { ...sano, TOLATINO_BATERIA_MOTOR: "reglas" }, encoding: "utf8", timeout: 300_000 }) : { status: 0, sinBase: true };
     if (p5.sinBase) { /* sin base de pruebas: ver arriba */ }
     else if (p5.status !== 0 && p5.status !== 1) falla(G, C, 0, `el corredor contra las reglas sale con 0 o 1 (salió ${p5.status}): ${String(p5.stderr || p5.stdout).slice(0, 200)}`);
     else {
@@ -26138,6 +26244,37 @@ const guardianes = {
     if (!/from connect_costo_mes\(\) c/.test(sinComent(RP)) || !/Connect del mes \$\{usd\(b\.guardianes\.connect_cents\)\}/.test(sinComent(RP))) falla(G, RP, 0, "el reporte diario dice el costo de Connect del mes y su aviso");
   },
 };
+
+/* 4 dic · `node --check` de cada archivo de la lista, de 4 en 4 en un solo proceso auxiliar (la pasada pide el resultado ya hecho, no una promesa). Devuelve
+   [[archivo, stderr | null]] en el orden de la lista; stderr es null si el archivo se lee, y el texto de error de node si no (o el motivo si ni arrancó). */
+function nodeCheckEnParalelo(lista, alaVez = 4) {
+  if (!lista.length) return [];
+  const codigoAux = `const { spawn } = require("child_process"); const fs = require("fs"); const L = JSON.parse(fs.readFileSync(0, "utf8")); const R = new Array(L.length); let i = 0;
+    const uno = (k) => new Promise((ok) => { const ch = spawn(process.execPath, ["--check", L[k]], { stdio: ["ignore", "ignore", "pipe"] }); let e = ""; ch.stderr.on("data", (d) => { e += d; });
+      ch.on("error", (x) => { R[k] = "no arrancó: " + x.message; ok(); }); ch.on("close", (c) => { R[k] = c === 0 ? null : e || "error de sintaxis"; ok(); }); });
+    Promise.all(Array.from({ length: ${alaVez} }, async () => { while (i < L.length) await uno(i++); })).then(() => { process.stdout.write(JSON.stringify(R)); });`;
+  const r = lanzar(process.execPath, ["-e", codigoAux], { input: JSON.stringify(lista), encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  let res; try { res = JSON.parse(r.stdout); } catch { res = null; }
+  if (!Array.isArray(res) || res.length !== lista.length) return lista.map((f) => [f, `no pude correr node --check: ${String(r.stderr || r.error?.message || "sin salida").slice(0, 160)}`]);
+  return lista.map((f, k) => [f, res[k]]);
+}
+
+/* 4 dic · Varios `node <args>` a la vez (de 4 en 4) desde un solo proceso auxiliar: la pasada pide los resultados hechos, no promesas. Cada trabajo es
+   { args, env, timeout }; devuelve, en el mismo orden, { status, signal, stdout, stderr } como spawnSync con encoding utf8 (status null si lo cortó el tope). */
+function lanzarEnParalelo(trabajos, alaVez = 4) {
+  if (!trabajos.length) return [];
+  const codigoAux = `const { spawn } = require("child_process"); const fs = require("fs"); const T = JSON.parse(fs.readFileSync(0, "utf8")); const R = new Array(T.length); let i = 0;
+    const uno = (k) => new Promise((ok) => { const t = T[k]; const ch = spawn(process.execPath, t.args, { env: t.env }); let o = "", e = "", sig = null;
+      const reloj = setTimeout(() => { sig = "SIGTERM"; ch.kill("SIGTERM"); }, t.timeout);
+      ch.stdout.on("data", (d) => { o += d; }); ch.stderr.on("data", (d) => { e += d; });
+      ch.on("error", (x) => { clearTimeout(reloj); R[k] = { status: null, signal: null, stdout: o, stderr: e + String(x.message), error: String(x.message) }; ok(); });
+      ch.on("close", (c, s2) => { clearTimeout(reloj); R[k] = { status: c, signal: sig ?? s2, stdout: o, stderr: e }; ok(); }); });
+    Promise.all(Array.from({ length: ${alaVez} }, async () => { while (i < T.length) await uno(i++); })).then(() => { process.stdout.write(JSON.stringify(R)); });`;
+  const r = lanzar(process.execPath, ["-e", codigoAux], { input: JSON.stringify(trabajos), encoding: "utf8", maxBuffer: 256 * 1024 * 1024 });
+  let res; try { res = JSON.parse(r.stdout); } catch { res = null; }
+  if (!Array.isArray(res) || res.length !== trabajos.length) return trabajos.map(() => ({ status: null, signal: null, stdout: "", stderr: `no pude lanzar el corredor: ${String(r.stderr || r.error?.message || "sin salida").slice(0, 160)}` }));
+  return res;
+}
 
 /* AO 5b · lib/noticias-comun.ts real (no importa nada), para correr las tablas de casos de los guardianes de las noticias. */
 function noticiasComunReal(G, C) {

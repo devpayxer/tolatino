@@ -161,7 +161,7 @@ function worktreesUnidos(raiz) {
 }
 
 /* El texto de la negativa: qué ocupa espacio y cómo liberarlo, con órdenes exactas. Solo mira y dice; nada se borra solo. */
-function mensajeFalta({ raiz, comprobados, copiaMB, conCopia, simulado }) {
+function mensajeFalta({ raiz, comprobados, copiaMB, conCopia, simulado, parados }) {
   const L = [];
   const mal = comprobados.filter((c) => !c.ok);
   L.push(`poco disco libre: no lancé nada (ni guardianes ni la corrida del CI)${simulado ? ' [espacio SIMULADO con ' + SIMULADO + ']' : ''}`);
@@ -179,7 +179,7 @@ function mensajeFalta({ raiz, comprobados, copiaMB, conCopia, simulado }) {
   const total = viejas.filter((c) => c.borrable).reduce((s, c) => s + (c.mb ?? 0), 0);
   if (total) L.push(`   (borraría ~${total} MB)`);
   L.push('2. Contenedores de pruebas parados y sus volúmenes (se pierde su base: se recrea con bash pruebas/servir/base.sh):');
-  const par = contenedoresParados(raiz);
+  const par = parados !== undefined ? parados : contenedoresParados(raiz);
   if (par === null || !par.length) L.push(`   (${par === null ? 'no pude preguntar a Docker' : 'ninguno parado ahora'}) mira: docker ps -a --filter "name=tlprueba-" --filter "status=exited"`);
   L.push('   por cada uno parado: docker rm -v <nombre> && docker volume rm <nombre>-data');
   for (const n of par ?? []) L.push(`   docker rm -v ${n} && docker volume rm ${n}-data   (el volumen puede no existir: es el de las bases)`);
@@ -206,8 +206,10 @@ function mensajeFalta({ raiz, comprobados, copiaMB, conCopia, simulado }) {
      libre     inyectable: (dir) => MB libres (o null)
      copiaMB   inyectable: lo que ocupa la copia (los casos)
      env       el entorno (PRUEBAS_DISCO_LIBRE_SIMULADO_MB)
+     parados   inyectable (3 dic): los contenedores tlprueba-* parados que el mensaje lista ([] ninguno, null «no pude preguntar a Docker»); sin
+               darlo, se le pregunta a Docker. Los casos lo dan para no depender de lo que haya parado en la máquina.
    → { ok, comprobados: [{ dirs, libreMB, necesitaMB, ok, porque }], copiaMB, mensaje }. Si no se puede medir un disco, NO se niega (no se sabe): dice que no pudo. */
-function comprobar({ raiz, conCopia = false, conSalida = true, salida, tmp = os.tmpdir(), libre, copiaMB, env = process.env } = {}) {
+function comprobar({ raiz, conCopia = false, conSalida = true, salida, tmp = os.tmpdir(), libre, copiaMB, env = process.env, parados } = {}) {
   const sal = path.resolve(salida || env.PRUEBAS_SALIDA || path.join(tmp, 'tolatino-pruebas'));
   const copia = conCopia ? (copiaMB ?? estimarCopiaMB(raiz)) : 0;
   const mide = (d) => { const m = libre ? libre(d) : libreMB(d, { env }).mb; return Number.isFinite(m) ? m : null; };
@@ -220,7 +222,7 @@ function comprobar({ raiz, conCopia = false, conSalida = true, salida, tmp = os.
   else pedidos.push(delTmp, delSal);
   const comprobados = pedidos.map((p) => { const l = mide(p.dirs[0]); return { ...p, libreMB: l, simulado, ok: l === null || l >= p.necesitaMB }; });
   const ok = comprobados.every((c) => c.ok);
-  return { ok, comprobados, copiaMB: copia, mensaje: ok ? '' : mensajeFalta({ raiz, comprobados, copiaMB: copia, conCopia, simulado }) };
+  return { ok, comprobados, copiaMB: copia, mensaje: ok ? '' : mensajeFalta({ raiz, comprobados, copiaMB: copia, conCopia, simulado, parados }) };
 }
 
 /* La línea de una comprobación en verde (para decirlo en la salida). */

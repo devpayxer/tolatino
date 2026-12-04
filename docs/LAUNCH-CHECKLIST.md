@@ -5584,11 +5584,15 @@ arriba NO entraron en esta pasada (era el bloque más grande de la fase): siguen
       ese día quedó detrás de Cloudflare con HTTPS y la prueba («sin HTTPS») cayó dos veces. _Hecho (3 dic):_ `URL_DOMINIO_PRUEBAS` en
       lib/tiendas/direcciones.ts (TIENDAS_DOMINIO_URL solo fuera de producción, prohibida en producción), servir.sh la apunta a un puerto local donde nadie
       escucha y fich8i exige ECONNREFUSED. Guardián `servidorSinInternetEnPruebas`; al revés en alreves8h (8 casos).
+- [ ] **→ 9b** · **Artefactos sin el intento en el nombre (3 dic, revisión del punto 5 de `subir.mjs`):** el reintento de red (`rerun-failed-jobs`)
+      vuelve a correr los trabajos rojos con los mismos nombres de artefacto; un intento 2 tras un trabajo que llegó a subir su artefacto choca por
+      nombre. No se tocó; mirarlo en el primer reintento real (y, si choca, poner el intento en el nombre del artefacto en ci.yml).
 
 ## Repartidor independiente, Envíos y Mandao (decisión AZ, 3 dic) — bloque 9w
 _Plan: `docs/diseno/plan/repartidor-envios-mandao.md` (§0 las piezas, §8 los bloques). Una línea por pieza; el destino es el bloque que la
 cierra, y la línea dice qué otros bloques la completan. Todo nace en el sandbox con su interruptor apagado de fábrica; en 9w-12 cada línea queda
 hecha o apagada por su interruptor con la decisión del fundador._
+- [ ] **→ 9b** · **`correrYBuscar` puede tardar ~16 min con la API de GitHub colgada y el cerrojo de `subir.mjs` se da por muerto a los 10 (4 dic, revisión de B):** otra subida podría tomar el cerrojo mientras la primera sigue viva. Arreglo: renovar la huella del cerrojo en cada espera larga o subir el plazo por encima del peor caso medido.
 - [ ] **→ 9w-1** · **Repartidor independiente de To'Latino (§0 #1):** la misma app del Repartidor recibe de los negocios donde la persona es fija y
       de To'Latino como independiente (por entrega + por milla; tarifas del Super Admin); puede ser las dos cosas y prende o apaga de quién recibe.
       Base en 9w-1 (persona, fuentes, términos, tarifas versionadas, cotización del servidor con millas de OSRM); la completan 9w-7 y 9w-8 (app),
