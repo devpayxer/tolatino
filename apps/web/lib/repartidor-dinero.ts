@@ -203,23 +203,24 @@ export async function cobrarAlRepartidor(x: { tramo: string | number; clase: "ca
   return { ok: true, cobro: r.cobro, monto: r.monto };
 }
 
-/* Devolver al cliente (todo o parte) de un cobro de tramo: desde la plataforma (es un cargo separado), con su intención y su llave antes de Stripe. Al
+/* Devolver al cliente (todo o parte) de un cobro de tramo: desde la plataforma (es un cargo separado), con su intención y su llave antes de Stripe (la
+   llave de la fila, dev-<llave>, es la que va a Stripe: sin «:», como los ids que arma el simulador). Al
    repartidor no se le quita nada (To'Latino absorbe; un reclamo al repartidor es reclamarAlRepartidor, aparte). Solo el equipo con «Transacciones ›
    aprobar», con motivo y auditoría. */
 export async function devolverTramo(s: Staff, cobro: string, centavos: number, motivo: string, llave: string): Promise<{ ok: true } | No> {
   if (!s.puede("tx", "aprobar")) return no("No tienes permiso para devolver dinero.", "You do not have permission to refund money.");
   const m = String(motivo ?? "").replace(/\s+/g, " ").trim();
   if (m.length < 3 || m.length > 200) return no("Escribe el motivo (de 3 a 200 letras).", "Write the reason (3 to 200 characters).");
-  if (!ID.test(cobro) || !Number.isInteger(centavos) || centavos < 1 || !/^[A-Za-z0-9:_-]{3,120}$/.test(llave)) return no("Revisa el monto.", "Check the amount.");
+  if (!ID.test(cobro) || !Number.isInteger(centavos) || centavos < 1 || !/^[A-Za-z0-9_-]{3,120}$/.test(llave)) return no("Revisa el monto.", "Check the amount.");
   let d: { id: string; pi: string; estado: string; ciudad: string };
   try {
     d = await tx(async (c) => {
       const ins = (await c.query<{ id: string; ciudad: string }>(
         `insert into leg_charge_refunds (charge_id, city_id, amount_cents, reason, idem_key, created_by) values ($1::bigint, null, $2, $3, $4, $5::uuid)
-         on conflict (idem_key) do nothing returning id::text, city_id as ciudad`, [cobro, centavos, m, `dev:${llave}`, s.id])).rows[0];
+         on conflict (idem_key) do nothing returning id::text, city_id as ciudad`, [cobro, centavos, m, `dev-${llave}`, s.id])).rows[0];
       if (ins) await auditar(c, { actor: s.id, action: "repartidor.devolver_tramo", targetKind: "leg_charge", targetId: cobro, city: ins.ciudad, after: { monto: usd(centavos) }, reason: m });
       return (await c.query<{ id: string; pi: string; estado: string; ciudad: string }>(
-        `select r.id::text, c.pi, r.status as estado, r.city_id as ciudad from leg_charge_refunds r join leg_charges c on c.id = r.charge_id where r.idem_key = $1 and r.charge_id = $2::bigint`, [`dev:${llave}`, cobro])).rows[0]!;
+        `select r.id::text, c.pi, r.status as estado, r.city_id as ciudad from leg_charge_refunds r join leg_charges c on c.id = r.charge_id where r.idem_key = $1 and r.charge_id = $2::bigint`, [`dev-${llave}`, cobro])).rows[0]!;
     });
   } catch (e) { return { ok: false, msg: /más de lo cobrado/.test(String((e as Error)?.message)) ? { es: "No se puede devolver más de lo cobrado.", en: "You cannot refund more than was charged." } : enPalabras(e) }; }
   if (d.estado === "done") return { ok: true };
@@ -530,7 +531,7 @@ export async function simResultadoPago(payout: string, estado: "paid" | "failed"
 export async function barrerPagos(): Promise<void> {
   const U = await import("./barrido-uno"), B = new U.Fallos("pagosRepartidor");
   await B.uno("lunes", () => pagarSemana());
-  const creados = (await db().query<{ id: string }>(`select id::text from driver_payouts where status = 'created' order by created_at, id limit 500`)).rows;
+  const creados = (await db().query<{ id: string }>(`select p.id::text from driver_payouts p where p.status = 'created' order by p.created_at, p.id limit 500`)).rows;
   await B.cada(creados, (x) => `pago ${x.id}`, (x) => ejecutarPago(x.id));
   // Los fallidos de los últimos dos días (el aviso y la alerta son una vez; la reversión pendiente se manda), y las reversiones que quedaron en camino.
   const fallidos = (await db().query<{ id: string }>(`select d.id::text from driver_payouts d where d.failed_at >= now() - interval '2 days' order by d.failed_at, d.id limit 500`)).rows;

@@ -457,9 +457,14 @@ create trigger driver_ledger_antes before insert on driver_ledger for each row e
 create or replace function driver_ledger_despues() returns trigger language plpgsql as $$
 begin
   perform set_config('tl.saldo_libro', '1', true);
-  insert into driver_balances as b (user_id, city_id, balance_cents, entries, last_entry_id, updated_at)
-  values (new.user_id, new.city_id, new.amount_cents, 1, new.id, now())
-  on conflict (user_id) do update set balance_cents = b.balance_cents + excluded.balance_cents, entries = b.entries + 1, last_entry_id = excluded.last_entry_id, updated_at = now();
+  -- Primero sumar a la fila que ya hay (un «insert … on conflict» revisa el check sobre la fila propuesta: un asiento negativo fallaría aunque el saldo
+  -- alcance); la primera vez, la fila nueva (y si otra la creó en medio, se suma a esa).
+  update driver_balances b set balance_cents = b.balance_cents + new.amount_cents, entries = b.entries + 1, last_entry_id = new.id, updated_at = now() where b.user_id = new.user_id;
+  if not found then
+    insert into driver_balances as b (user_id, city_id, balance_cents, entries, last_entry_id, updated_at)
+    values (new.user_id, new.city_id, new.amount_cents, 1, new.id, now())
+    on conflict (user_id) do update set balance_cents = b.balance_cents + excluded.balance_cents, entries = b.entries + 1, last_entry_id = excluded.last_entry_id, updated_at = now();
+  end if;
   perform set_config('tl.saldo_libro', '', true);
   return null;
 end $$;

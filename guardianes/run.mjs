@@ -25695,7 +25695,8 @@ const guardianes = {
       || !/create trigger driver_balances_antes before insert or update or delete on driver_balances for each row execute function driver_balances_antes\(\);/.test(todo))
       falla(G, MIG, 0, "driver_balances_antes lanza si no lo escribe el libro (tl.saldo_libro)");
     const de = ultimaFn("driver_ledger_despues");
-    if (!/perform set_config\('tl\.saldo_libro', '1', true\);\s+insert into driver_balances as b/.test(de) || !/balance_cents = b\.balance_cents \+ excluded\.balance_cents/.test(de) || !/perform set_config\('tl\.saldo_libro', '', true\);/.test(de)
+    if (!/perform set_config\('tl\.saldo_libro', '1', true\);[\s\S]*?update driver_balances b set balance_cents = b\.balance_cents \+ new\.amount_cents, entries = b\.entries \+ 1, last_entry_id = new\.id, updated_at = now\(\) where b\.user_id = new\.user_id;\s+if not found then\s+insert into driver_balances as b/.test(de)
+      || !/balance_cents = b\.balance_cents \+ excluded\.balance_cents/.test(de) || !/perform set_config\('tl\.saldo_libro', '', true\);/.test(de)
       || !/create trigger driver_ledger_despues after insert on driver_ledger for each row execute function driver_ledger_despues\(\);/.test(todo))
       falla(G, MIG, 0, "driver_ledger_despues suma cada asiento al saldo (con su marca, y la quita)");
     if (!/select coalesce\(\(select b\.balance_cents from driver_balances b where b\.user_id = u\), 0\)/.test(ultimaFn("driver_saldo")) || !/greatest\(0, driver_saldo\(u\) - driver_retenido\(u\)\)/.test(ultimaFn("driver_disponible")))
