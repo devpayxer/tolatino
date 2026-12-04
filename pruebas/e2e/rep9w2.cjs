@@ -138,9 +138,12 @@ const usd = (c) => `$${(Number(c) / 100).toFixed(2)}`;
     const ids = { legs: [base, base + 599] };
     const L = await v1(`select coalesce(sum(amount_cents), 0)::bigint as cobrado, coalesce(sum(driver_cents), 0)::bigint as repartidor, coalesce(sum(platform_cents), 0)::bigint as plataforma, count(*)::int as n
                           from leg_charges where leg_id between $1 and $2 and status in ('captured', 'partially_refunded', 'refunded')`, ids.legs);
-    const S = await v1(`select coalesce(sum(i.captured_cents), 0)::bigint as s from sim_intents i join leg_charges c on c.pi = i.id where c.leg_id between $1 and $2 and i.status = 'succeeded'`, ids.legs);
+    // 4 dic (revisión de 9w-2) · Lo del simulador se suma SOLO del simulador (por la metadata «leg» que la pasarela le pone a cada intento, como Stripe), sin
+    // pasar por leg_charges: así (1) compara dos fuentes y no el libro consigo mismo.
+    const TRAMO = `case when i.metadata->>'leg' ~ '^[0-9]{1,18}$' then (i.metadata->>'leg')::bigint end between $1 and $2`;
+    const S = await v1(`select coalesce(sum(i.captured_cents), 0)::bigint as s, count(*)::int as n from sim_intents i where i.status = 'succeeded' and ${TRAMO}`, ids.legs);
     const Rl = await v1(`select coalesce(sum(r.amount_cents), 0)::bigint as s from leg_charge_refunds r join leg_charges c on c.id = r.charge_id where c.leg_id between $1 and $2 and r.status = 'done'`, ids.legs);
-    const Rs = await v1(`select coalesce(sum(x.amount_cents), 0)::bigint as s from sim_refunds x join leg_charges c on c.pi = x.payment_intent where c.leg_id between $1 and $2`, ids.legs);
+    const Rs = await v1(`select coalesce(sum(x.amount_cents), 0)::bigint as s from sim_refunds x join sim_intents i on i.id = x.payment_intent where ${TRAMO}`, ids.legs);
     const Tl = await v1(`select coalesce(sum(amount_cents), 0)::bigint as s from driver_payouts where user_id = any($1::uuid[]) and transfer_id is not null`, [D]);
     const Ts = await v1(`select coalesce(sum(t.amount_cents), 0)::bigint as s from sim_transfers t where t.destination in (select stripe_account_id from driver_stripe_accounts where user_id = any($1::uuid[]))`, [D]);
     const Vl = await v1(`select coalesce(sum(v.amount_cents), 0)::bigint as s from driver_payout_reversals v join driver_payouts p on p.id = v.payout_id where p.user_id = any($1::uuid[]) and v.status = 'done'`, [D]);
@@ -152,15 +155,17 @@ const usd = (c) => `$${(Number(c) / 100).toFixed(2)}`;
     const Li = await v1(`select coalesce(sum(amount_cents), 0)::bigint as s, coalesce(sum(amount_cents) filter (where kind in ('delivery_pay', 'tip', 'return_pay', 'cancel_pay')), 0)::bigint as entra from driver_ledger where user_id = any($1::uuid[])`, [D]);
     const N = (x) => Number(x.s ?? x);
     console.log(`    ${L.n} cobros · cobrado ${usd(L.cobrado)} (repartidores ${usd(L.repartidor)}, To'Latino ${usd(L.plataforma)}) · devuelto ${usd(N(Rl))} · transferido ${usd(N(Tl))} − revertido ${usd(N(Vl))} · pagado ${usd(N(Pl))} · cargos ${usd(N(Fe))} · saldos ${usd(N(Sa))}`);
-    ok(Number(L.cobrado) === N(S), `(1) lo cobrado en el libro = lo capturado en el simulador (${usd(L.cobrado)} / ${usd(N(S))})`);
+    ok(Number(L.cobrado) === N(S) && L.n === S.n, `(1) lo cobrado en el libro = lo capturado en el simulador (${usd(L.cobrado)} / ${usd(N(S))}; ${L.n} / ${S.n} cobros)`);
     ok(N(Rl) === N(Rs) && N(Rl) > 0, `(1) lo devuelto en el libro = lo devuelto en el simulador (${usd(N(Rl))} / ${usd(N(Rs))})`);
     ok(N(Tl) === N(Ts) && N(Vl) === N(Vs), `(1) transferido y revertido iguales en el libro y en el simulador (${usd(N(Tl))}/${usd(N(Ts))}, ${usd(N(Vl))}/${usd(N(Vs))})`);
     ok(N(Pl) === N(Ps) && N(Pl) === N(Tl) - N(Vl), `(1) lo pagado al banco = lo pagado en el simulador = lo transferido neto (${usd(N(Pl))})`);
     ok(N(Li) === N(Sa) && (await v1(`select count(*)::int as n from driver_libro_cuadra() where user_id = any($1::uuid[])`, [D])).n === 0, `(2) el saldo guardado es la suma del libro (${usd(N(Sa))})`);
     ok(Number(Li.entra) === Number(L.repartidor), `(3a) lo que entró a los libros = lo de los repartidores en los cobros (${usd(Li.entra)})`);
     ok(Number(Li.entra) - (N(Tl) - N(Vl)) - N(Fe) - N(Sa) === 0, `(3) lo de los repartidores − transferido neto − cargos − saldos = ${usd(Number(Li.entra) - (N(Tl) - N(Vl)) - N(Fe) - N(Sa))}`);
-    const cero = Number(L.cobrado) - N(Rl) - (N(Tl) - N(Vl)) - (Number(L.plataforma) - N(Rl) + N(Fe)) - N(Sa);
-    ok(cero === 0, `(4) cobrado − devuelto − transferido neto − lo de To'Latino − saldos = ${usd(cero)}`);
+    // (4) Con el dinero del SIMULADOR (lo que de verdad entró, salió y se transfirió): lo que queda en la plataforma = lo de To'Latino según el libro
+    // (su parte de los cobros − lo devuelto + los cargos de «Cobrar ahora») + lo que todavía se les debe a los repartidores (sus saldos).
+    const cero = N(S) - N(Rs) - (N(Ts) - N(Vs)) - (Number(L.plataforma) - N(Rl) + N(Fe)) - N(Sa);
+    ok(cero === 0, `(4) cobrado − devuelto − transferido neto (simulador) − lo de To'Latino − saldos (libro) = ${usd(cero)}`);
     const cx = await v1(`select cuentas, pagos, costo_cents::int as costo from connect_costo_mes()`);
     ok(cx.cuentas >= 8 && cx.pagos >= 11 && cx.costo > 0, `Costos › Connect del mes: ${cx.cuentas} cuentas, ${cx.pagos} pagos, ${usd(cx.costo)}`);
   } catch (e) {
