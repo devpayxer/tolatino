@@ -7027,6 +7027,22 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
 - **9w-1 · Privacidad de las cotizaciones (lo elegido):** la cotización no guarda dónde estaba el repartidor (se comprueba al cotizar y queda
   solo quién y cuántas millas manejó). Las que nunca se volvieron un viaje pierden la recogida y la entrega a los 14 días (el mismo plazo que la
   ruta del repartidor; el barrido lo hace solo, una vez, y los montos quedan). Las que sí son viaje siguen la retención del viaje (9w-12).
+- **9w-2 · Dinero del repartidor independiente (sin pantallas, interruptores apagados).** Migración 0269: el libro del repartidor (solo
+  inserción; el saldo es su suma, lo calcula la base y nunca baja de cero), cuentas Express de personas (simulador), cada tramo de To'Latino se
+  retiene al pedir, se cobra al recoger y se suelta si nadie lo toma; propina 100 % al repartidor; pago del lunes (uno por persona y semana aunque el
+  barrido corra dos veces a la vez); «Cobrar ahora» con cargo puesto por la base, tope por día y nunca más de lo disponible (el mismo toque dos veces
+  es un solo pago); pago al banco que falla (vuelve al saldo una vez, la transferencia se revierte sola, aviso y alerta); pausa con motivo,
+  conciliación diaria y Costos › Connect. No cambia nada del cobro de los pedidos de un negocio. Probado con una semana de 200 tramos (8
+  repartidores, propinas, cancelaciones, vueltas, devoluciones, «Cobrar ahora», un pago fallido con su webhook repetido) que cuadra a $0.00. Nada
+  que mirar en pantalla todavía (Ganancias en 9w-8, Super Admin › Pagos a repartidores en 9w-9). Hecho por Opus.
+- **Decisión tuya (9w-2, pendiente):** lo elegido por ser lo más seguro; cada una se cambia sin tocar el resto.
+  (1) Lo de un tramo con una **disputa abierta** no se paga ni el lunes ni con «Cobrar ahora» hasta que se resuelve. (2) El saldo **nunca queda
+  negativo**: si hay que reclamarle algo al repartidor, se le quita como mucho lo que tiene; lo demás se gestiona fuera y se anota. Una devolución
+  al cliente **no** se le quita al repartidor (To'Latino la absorbe). (3) Si el banco devuelve un pago de «Cobrar ahora», **se le devuelve también
+  el cargo**. (4) Pasadas 23 h sin respuesta de Stripe, una transferencia, devolución o reversión deja de reenviarse sola y llega la alerta (la
+  consulta automática y el «a mano» quedan para 9w-12). (5) El pedido de un negocio con repartidor independiente, y la propina del repartidor fijo,
+  se deciden con el despacho (9w-4). (6) El aviso «Tu pago no llegó al banco» sale de un barrido que mira los pagos fallidos de los últimos 2 días
+  (si el barrido estuvo caído más de eso, la alerta del equipo igual llegó por el webhook).
 
 ## El sandbox por https://pruebas.tolatino.com (3 dic, Paquete 8-0) — hecho: cifrado de punta a punta
 
