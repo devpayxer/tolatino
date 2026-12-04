@@ -23,6 +23,16 @@ const lugar = (p, calle = '120 N Wyoming St') => ({ calle, apto: '2B', zip: '182
 const telOtra = (n) => `(570) 555-${String(1000 + (n % 9000)).padStart(4, '0')}`;
 const normalizar = (x) => { const d = String(x ?? '').replace(/\D/g, ''); const t = d.length === 11 && d[0] === '1' ? d.slice(1) : d; return /^[2-9]\d{9}$/.test(t) ? `+1${t}` : null; };
 
+// Los archivos REALES de Envíos (reparto-envios.ts, reparto-tarifas.ts, cifrado.ts) sobre la base que se les dé (B: { db, tx }). El OSRM de mentira: 2 mi y
+// 5 min, siempre (las millas las mide el servidor; aquí solo importa que haya ruta). También lo usa la parte «a la vez» de alrevesDespacho (datos guardados).
+function montar(B) {
+  const T = cargar('apps/web/lib/reparto-tarifas.ts', { './db': B, './admin': { auditar: async () => {} },
+    './ruta-servidor': { rutaServidor: async () => ({ metros: 3219, viajeMetros: 3219, viajeSegundos: 300 }), puntoValido: () => true }, './ruta': { puntoDelRepartidor: async () => null } });
+  const CIF = cargar('apps/web/lib/cifrado.ts');
+  const E = cargar('apps/web/lib/reparto-envios.ts', { './db': B, './cifrado': CIF, './cuenta': { normalizarTelefono: normalizar }, './reparto-tarifas': T, './admin': {}, './ruta-servidor': {} });
+  return { T, CIF, E };
+}
+
 async function preparar() {
   if (!process.env.DATABASE_URL) throw new Error('falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)');
   const { Client } = require(path.join(RAIZ, 'apps/web/node_modules/pg'));
@@ -39,11 +49,7 @@ async function preparar() {
   const B = { db: () => ({ query: suelta }), tx: (f) => enFila(() => conSp(async () => { const r = await f(C); await C.query('set constraints all immediate'); await C.query('set constraints all deferred'); return r; })) };
   const falla = async (q, p = []) => { try { await suelta(q, p); return null; } catch (e) { return String(e.message); } };
   const v1 = async (q, p = []) => (await suelta(q, p)).rows[0];
-  // El OSRM de mentira: 2 mi y 5 min, siempre (las millas las mide el servidor; aquí solo importa que haya ruta).
-  const T = cargar('apps/web/lib/reparto-tarifas.ts', { './db': B, './admin': { auditar: async () => {} },
-    './ruta-servidor': { rutaServidor: async () => ({ metros: 3219, viajeMetros: 3219, viajeSegundos: 300 }), puntoValido: () => true }, './ruta': { puntoDelRepartidor: async () => null } });
-  const CIF = cargar('apps/web/lib/cifrado.ts');
-  const E = cargar('apps/web/lib/reparto-envios.ts', { './db': B, './cifrado': CIF, './cuenta': { normalizarTelefono: normalizar }, './reparto-tarifas': T, './admin': {}, './ruta-servidor': {} });
+  const { T, CIF, E } = montar(B);
 
   await suelta(`update feature_flags set enabled = true, scope = 'all' where key in ('reparto.envios', 'reparto.mandao', 'reparto.independientes')`);
   await suelta(`create or replace function driver_indep_requisitos(u uuid) returns boolean language sql stable as $f$
@@ -75,7 +81,7 @@ async function preparar() {
   const D = cargar('apps/web/lib/repartidor-ofertas.ts', { './db': B, './admin': { auditar: async () => {} }, './reparto-comun': {},
     './ruta': { puntosDeRepartidores: async (ids) => new Map((await suelta(`select user_id::text as u, st_y(last_geom::geometry) as lat, st_x(last_geom::geometry) as lng from driver_profiles where user_id = any($1::uuid[]) and online and last_geom is not null`, [ids])).rows.map((x) => [x.u, { lat: x.lat, lng: x.lng }])) },
     './config': { valor: async (k) => Number((await v1(`select cfg_int($1) as v`, [k])).v) },
-    './ruta-servidor': { puntoValido: (p) => !!p && Number.isFinite(p.lat) && Number.isFinite(p.lng), llegadas: async (o) => o.map((_, i) => 300 + 60 * i) },
+    './ruta-servidor': { puntoValido: (p) => !!p && Number.isFinite(p.lat) && Number.isFinite(p.lng) && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180, llegadas: async (o) => o.map((_, i) => 300 + 60 * i) },
     './avisos': { avisar: async (u, tpl, v) => { AVISOS.push({ u, tpl, v }); return true; }, avisarNegocio: async (n, tpl, v) => { AVISOS.push({ n, tpl, v }); return true; } },
     './repartidor-dinero': { sinRepartidor: async (t) => { SUELTOS.push(String(t)); return 0; } } });
   const STAFF = { userId: admin, staff: { puede: () => true, cities: [] } };
@@ -138,4 +144,4 @@ async function preparar() {
   return { C, B, E, T, CIF, D, AVISOS, SUELTOS, asignar, retener, punto, admin, STAFF, conPapeles, suelta, falla, v1, atrasar, cerrar, NEG, OTRO_NEG, pide, otroUsuario, fijo, uFijo, indep, uIndep, otroRep, uOtroRep, lista, foto, nuevo, tramos, estado, abrir, recorrer, P, lugar, telOtra, randomUUID, usuario };
 }
 
-module.exports = { preparar, P, lugar, telOtra };
+module.exports = { preparar, montar, P, lugar, telOtra };

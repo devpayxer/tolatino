@@ -7,7 +7,8 @@
 //   2. Los otros caminos: entregar en la puerta (foto), no estaba (volver al origen tras 5 minutos, devuelto con foto), cancelar la ida de un Mandao con
 //      vuelta (la vuelta se cancela y la operación también), soltar un tramo aceptado (con motivo, vuelve a buscar).
 //   3. La línea de tiempo: un evento por paso, con quién, el punto del repartidor (el de la base) y la bolsa; nunca un teléfono en las vistas.
-// El dinero de cada tramo (retener, cobrar) es de 9w-2; el despacho (ofrecer, aceptar) de 9w-4: aquí los da el «sistema».
+// El dinero de cada tramo (retener, cobrar) es de 9w-2; el despacho (ofrecer, aceptar) de 9w-4: aquí se acepta por su camino real (una oferta dirigida
+// del equipo y el repartidor la acepta: envios-prueba › asignar); las rondas y las fases las recorre pruebas/e2e/dsp9w4.cjs.
 // Uso: DATABASE_URL=… node pruebas/e2e/env9w3.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 require('../lib/entorno.cjs');
 const { preparar } = require('../lib/envios-prueba.cjs');
