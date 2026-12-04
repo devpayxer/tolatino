@@ -9789,9 +9789,10 @@ const guardianes = {
     const y = readFileSync(Y, "utf8"), d = /\n  dispositivos:\n[\s\S]*?(?=\n  [a-z]+:\n|$)/.exec(y)?.[0] ?? "";
     if (!d) return falla(G, Y, 0, "falta el trabajo «dispositivos» (los 9 dispositivos con capturas)");
     for (const id of IDS) if (!d.includes(id)) falla(G, Y, 0, `el dispositivo ${id} no está en la matriz de «dispositivos»`);
-    // 22 nov · Revisión del CI (B5) · 3 a la vez (una corrida no pide 9 máquinas de golpe) y cada dispositivo en su trabajo: fusionarlos cambiaría el
+    // 22 nov · Revisión del CI (B5) · cada dispositivo en su trabajo: fusionarlos cambiaría el
     // estado de la base con que se toman las capturas aprobadas.
-    if (!/\n    strategy:\n      fail-fast: false\n      max-parallel: 3\n      matrix:\n        id: \[[^\]]*\]\n/.test(d)) falla(G, Y, 0, "«dispositivos» con max-parallel: 3 y la matriz por dispositivo (id: […])");
+    // 3 dic · Con GitHub Pro (tope ~40 trabajos a la vez, antes ~20) van los 9 a la vez (antes 3).
+    if (!/\n    strategy:\n      fail-fast: false\n      max-parallel: 9\n      matrix:\n        id: \[[^\]]*\]\n/.test(d)) falla(G, Y, 0, "«dispositivos» con max-parallel: 9 (los 9 a la vez con GitHub Pro) y la matriz por dispositivo (id: […])");
     if (((d.match(/node pruebas\/correr\.mjs disp9b --dispositivo \$\{\{ matrix\.id \}\}\n/g) ?? []).length !== 1) || (d.match(/correr\.mjs disp9b/g) ?? []).length !== 1) falla(G, Y, 0, "«dispositivos»: un dispositivo por trabajo (disp9b --dispositivo ${{ matrix.id }}), sin juntar varios en uno");
     if (/continue-on-error/.test(y)) falla(G, Y, 0, "continue-on-error en el CI: una parte que falla no puede dejar pasar");
     const comp = /- name: Capturas contra las aprobadas[\s\S]*?run: (.*)/.exec(d)?.[1] ?? "";
@@ -9960,9 +9961,10 @@ const guardianes = {
       if (t.split(pa).length - 1 !== n || (t.match(/--parte /g) ?? []).length !== n) falla(G, Y, 0, `«${k}»: cada corrida lleva ${pa} (ni fija ni olvidada)`);
     }
     if (!/\n      partes:\n[\s\S]*?options: \["1", "4", "8"\]\n\s*default: "8"\n/.test(y)) falla(G, Y, 0, "falta el input «partes» (1, 4 u 8; 8 por omisión)");
-    // 22 nov (tanda 4) · La cuenta tiene tope de 20 trabajos a la vez: la confirmación (2 × 8) y los anchos (3 × 8) no piden todo de golpe.
-    if (!/\n    strategy:\n      fail-fast: false\n      max-parallel: 12\n/.test(cf)) falla(G, Y, 0, "«confirmacion» con max-parallel: 12 (2 × 8 partes más al revés y dispositivos pasarían del tope de 20 trabajos)");
-    if (!/\n    strategy:\n      fail-fast: false\n      max-parallel: 4\n/.test(an0)) falla(G, Y, 0, "«anchos» con max-parallel: 4 (3 × 8 partes; la programada no le quita sitio a un push)");
+    // 22 nov (tanda 4) · La cuenta tiene un tope de trabajos a la vez: la confirmación (2 × 8) y los anchos (3 × 8) no piden más de lo que cabe.
+    // 3 dic · Con GitHub Pro el tope pasa de ~20 a ~40: confirmación 16 (antes 12) y anchos 12 (antes 4).
+    if (!/\n    strategy:\n      fail-fast: false\n      max-parallel: 16\n/.test(cf)) falla(G, Y, 0, "«confirmacion» con max-parallel: 16 (2 × 8 partes + al revés 6 + dispositivos 9 + 1 = 32, dentro del tope de ~40 de GitHub Pro)");
+    if (!/\n    strategy:\n      fail-fast: false\n      max-parallel: 12\n      matrix:\n        id: \[iphone-se, ipad, escritorio-1024\]\n/.test(an0)) falla(G, Y, 0, "«anchos» con max-parallel: 12 (3 × 8 partes en 2 tandas; con un push, 24 + 12 = 36, dentro del tope de ~40 de GitHub Pro)");
     // 20 nov · El entorno de cada trabajo no se queda colgado: cada paso que baja algo de la red (pip, apt, npm, navegadores, la base, los
     // recursos, el servidor) va con tope de tiempo y UN reintento (dos trabajos se quedaron 40 min en ese paso, CI 44771585360).
     { const EA = ".github/actions/entorno-pruebas/action.yml", ea = existsSync(EA) ? readFileSync(EA, "utf8") : "";
