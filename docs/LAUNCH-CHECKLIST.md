@@ -5613,9 +5613,65 @@ hecha o apagada por su interruptor con la decisión del fundador._
 - [ ] **→ 9w-6** · **Llamar con número oculto (§0 #4):** Telnyx Voice, solo con el tramo activo, nadie ve el número del otro, sin grabar; sin Telnyx
       o con el interruptor apagado el botón no aparece y nunca se cae al número real. Necesita Paquete AZ #1; antes, el simulador. Es la línea
       «Llamada y mensaje enmascarados» de «Repartidor (bloque 2l)», aquí por pieza. Pregunta A-58.
-- [ ] **→ 9w-5** · **Papeles del independiente (§0 #5):** licencia y seguro del carro con vencimiento (aviso a 30, 7 y 1 día; pausa sola al vencer),
+- [ ] **→ 9w-12** · **Papeles del independiente (§0 #5):** licencia y seguro del carro con vencimiento (aviso a 30, 7 y 1 día; pausa sola al vencer),
       verificación de antecedentes (servicio pagado nuevo; recomendado Checkr) con aviso FCRA por separado, consentimiento y decisión adversa en
-      dos pasos; nada sensible se guarda en To'Latino. Necesita Paquete AZ #2 para lo real. Preguntas A-54 y A-55.
+      dos pasos; nada sensible se guarda en To'Latino. Base hecha en 9w-5 (migración 0272, `apps/web/lib/repartidor-papeles.ts` y
+      `antecedentes-proveedor.ts` con el simulador, e2e `pap9w5`, al revés `alrevesPapeles`); la completan 9w-4 (el despacho llama a
+      `driver_papeles_vigentes`), 9w-8 y 9w-9 (pantallas) y 9w-12 (el servicio real con el Paquete AZ #2). Preguntas A-54, A-55 y A-61.
+- [x] **→ 9w-4** · **El despacho mira los papeles (9w-5):** _Hecho (4 dic, al juntar 9w-4 y 9w-5): 0271 `driver_puede_recibir_indep` llama a `driver_indep_requisitos`, que 0272 redefine con los papeles; el interruptor es el mismo (`reparto.independientes`, lo crea 0272); guardián `documentoVencidoNoRecibe` en verde._ `driver_puede_recibir_indep` llama a `driver_papeles_vigentes(user_id)` (documentos
+      aprobados y sin vencer en la fecha de la ciudad, y antecedentes «clear» al día) o a `driver_indep_requisitos(user_id)` (eso más la cuenta de
+      pagos). El guardián `documentoVencidoNoRecibe` ya lo exige en cuanto la función existe. 0272 redefine `driver_indep_requisitos` (papeles y
+      cuenta de pagos habilitada y sin pausa) y usa el interruptor `reparto.independientes`: si 9w-4 usa otro nombre o redefine esas funciones,
+      unirlas al juntar las ramas.
+- [ ] **→ 9w-12** · **El servicio de antecedentes de verdad (9w-5, Paquete AZ #2):** el adaptador de Checkr en `lib/antecedentes-proveedor.ts`
+      (candidato e invitación con llave de idempotencia `bgc-<verificación>`, el aviso previo y el final por su API de decisión adversa, con la copia
+      del reporte y el resumen de derechos), la llave en el llavero de proveedores, el secreto del webhook (`X-Checkr-Signature`), la regla de
+      Cloudflare que no desafía `/api/repartidor/antecedentes/webhook` y el modo «checkr» con su candado. Hoy en producción la verificación queda
+      apagada (nadie la puede pedir) y el simulador no existe.
+- [ ] **→ 9w-8** · **Pantallas del alta del independiente (9w-5 sin pantallas, espera diseño 9w-10):** Cuenta › Documentos (subir con tipo y fecha
+      de vencimiento, estado, motivo del rechazo, «Ver» por su enlace firmado), el aviso de antecedentes en su pantalla propia con «Acepto», abrir la
+      página del proveedor y, en el sandbox, el botón del simulador (`POST /api/repartidor/antecedentes/simulador`). El servidor (`misPapeles`,
+      `guardarDocumento`, `enlaceDocumento`, `avisoAntecedentes`, `consentirAntecedentes`, `pedirAntecedentes`) ya está; falta la ayuda
+      `docs/ayuda/repartidor-documentos-y-antecedentes.md` (ES/EN) y la prueba de navegador de la subida (`POST /api/repartidor/documento`, hoy probada
+      por su lib con el archivo en el disco) con capturas a 390 y 1360.
+- [ ] **→ 9w-8** · **Aviso de renovación de antecedentes (9w-5):** hoy, al pasar `renew_due` la verificación vence y la persona queda en pausa
+      («antecedentes») sin aviso previo. Falta el aviso a 30 y 7 días (como los documentos) y pedir la nueva con un consentimiento nuevo desde la
+      pantalla.
+- [ ] **→ 9w-9** · **Super Admin de los papeles (9w-5 sin pantallas):** Colas › Repartidores (documentos por revisar con `documentosPorRevisar`,
+      «Ver» con `enlaceDocumento` del equipo, aprobar o rechazar con su motivo), Confianza (decidir «consider» y la decisión adversa con
+      `decidirAntecedentes`; Repartidor 360° con `antecedentesDe`) y Configuración › Repartidor (`docs_rep_retener_dias`, `antecedentes_espera_dias`,
+      `antecedentes_renovar_dias`). Funciones con permiso, ciudad, «nunca sobre su persona» y auditoría ya están; falta su ayuda de admin.
+- [ ] **→ 9w-12** · **Antecedentes: avisar al proveedor con la fila bloqueada (revisión 9w-5):** `decidirAntecedentes` y el aviso final del barrido
+      (`lib/repartidor-papeles.ts`) llaman al proveedor y DESPUÉS bloquean la verificación. Con el proveedor real: `for update` de la fila, volver a
+      mirar su estado y recién entonces llamar al proveedor (con su llave de idempotencia), para que dos decisiones a la vez no manden dos cartas.
+- [ ] **→ 9w-12** · **Antecedentes: el mapa de eventos de Checkr (revisión 9w-5):** hoy `estadoDe` trata `report.suspended` como cancelada (en Checkr
+      es una pausa: falta información de la persona) y `report.resumed` como cierre de la disputa (en Checkr no lo es necesariamente). Verificarlo con su
+      documentación al conectar el adaptador real y corregir el mapa (y su caso al revés).
+- [ ] **→ 9w-12** · **Antecedentes: sin espera entre verificaciones (revisión 9w-5):** tras una adversa final, una vencida o una cancelada se puede
+      pedir otra al momento (cada una cuesta $30–55). Poner una espera mínima o un tope por persona antes de encender el servicio real.
+- [ ] **→ 9w-12** · **Pregunta A-54 al abogado: los días hábiles y los feriados (revisión 9w-5):** `dias_habiles_despues` (0272) cuenta de lunes a
+      viernes y no descuenta feriados. Si el abogado dice que sí, la tabla de feriados por ciudad entra en la espera de la decisión adversa.
+- [ ] **→ 9b** · **Lista blanca de formatos en todas las subidas (revisión 9w-5, clase previa):** sharp acepta SVG (y otros formatos) como entrada; las
+      subidas (fotos, documentos del repartidor, mensajes) deben mirar `metadata().format` contra una lista (jpeg, png, webp, heic) antes de re-codificar.
+- [ ] **→ 9w-12** · **Escala del barrido de los papeles (revisión 9w-5):** `papeles_barrido` evalúa `driver_papeles_vigentes` por cada activo cada minuto
+      (y la vuelta nueva, `driver_indep_requisitos` por cada persona en el alta o en pausa); y el aviso «por vencer» toma siempre los mismos 500, así que
+      los siguientes nunca reciben aviso. Marca de «avisado» por tramo o cursor, y la red de seguridad por tandas rotativas.
+- [ ] **→ 9w-12** · **Cuenta borrada con papeles en curso (revisión 9w-5):** al borrar la cuenta, sus documentos pendientes siguen en la cola del equipo
+      y su verificación no se cancela con el proveedor. Al borrar: sacar los pendientes de la cola (estado) y cancelar la verificación con el proveedor.
+- [ ] **→ 9w-12** · **Webhook de antecedentes sin tope sin content-length (revisión 9w-5):** `req.text()` lee el cuerpo entero aunque no traiga
+      `content-length`; leerlo con tope por partes como `leerFormulario` antes de medirlo.
+- [ ] **→ 9w-12** · **Ampliar `antecedentesSinDatoSensible` con el adaptador real (revisión 9w-5):** hoy mira los archivos con «antecedentes»,
+      «repartidor-papeles» o «repartidor/documento» en el nombre; con el adaptador de Checkr, incluir sus archivos y cazar `JSON.stringify` del evento o
+      del reporte hacia la auditoría o un log.
+- [ ] **→ 9w-12** · **Archivo huérfano de un documento (revisión 9w-5):** si el proceso muere entre `guardarObjeto` y el insert de `driver_documents`,
+      el archivo queda en `privado/docs/` sin fila. Barrido de huérfanos de ese prefijo (como `almacenSinHuerfanas`).
+- [ ] **→ 9w-9** · **`antecedentes_cancelar` sin permiso ni auditoría (revisión 9w-5):** hoy solo la usa el servidor cuando el proveedor no pudo crear
+      la invitación. Cuando el Super Admin la exponga («retirar la verificación»), con Confianza › aprobar, su ciudad, «nunca sobre su persona» y auditoría.
+- [ ] **→ 9w-9** · **El motivo «antecedentes» de la pausa solo lo ve Confianza (revisión 9w-5, plan §5.5.5):** `indep_status_reason` = «antecedentes»
+      no debe salir en Colas, el 360° ni ninguna vista de quien no tiene Confianza › ver; a los demás, «en pausa por sus papeles».
+- [ ] **→ 9w-12** · **Un PDF del repartidor se guarda tal cual (9w-5):** la foto se vuelve a codificar sin metadatos; el PDF no (solo se mira que
+      empiece con `%PDF-`). Se entrega privado, con `nosniff` y solo a su dueño o al equipo, pero puede traer JavaScript o metadatos. Decidir si se
+      convierte a imagen o se limpia antes de guardar, o si se entrega como descarga (`attachment`) con `Content-Security-Policy: sandbox`.
 - [x] **→ 9w-4** · **Si nadie lo toma (§0 #6):** tras los minutos de búsqueda de la tarifa, el tramo pasa a «nadie lo tomó», se libera o devuelve
       el dinero y se avisa; ya recogido sin quien reciba, vuelve al origen. Sin Uber Direct: 9w-4 quita todo rastro de `uber` (guardián
       `sinFlotaExterna`). Despacho por tramos con un solo dueño y vencimiento en el servidor. _Hecho (4 dic, 9w-4):_ 0271 `despacho_agotar` pasa
@@ -5624,7 +5680,7 @@ hecha o apagada por su interruptor con la decisión del fundador._
       (9w-3, `returning`). No había código de `uber` (el `uber_eats` que queda es la app externa del propio negocio, no una flota): el guardián
       `sinFlotaExterna` cierra las listas de a quién y en qué fase se ofrece. Un solo dueño (`tramoUnSoloDueno`) y vencimiento en la base
       (`ofertaVenceEnServidor`); al revés en `alrevesDespacho`, e2e `dsp9w4`. Avisar también a la otra persona: línea → 9w-11.
-- [ ] **→ 9w-12** · **Abogado y contador del bloque 9w:** las preguntas A-52 a A-60 (`docs/legal/para-el-abogado.md`) y C-13 a C-16
+- [ ] **→ 9w-12** · **Abogado y contador del bloque 9w:** las preguntas A-52 a A-61 (`docs/legal/para-el-abogado.md`) y C-13 a C-16
       (`para-el-contador.md`), sumadas al Paquete 9-2 (`docs/PAQUETE-TERCEROS.md` §13, Paquete AZ #4). Sin las respuestas de A-52 (figura del
       independiente) y A-53 (seguro) no se encienden independientes en producción (plan §10 #5). 9w-12 aplica las respuestas.
 - [ ] **→ 9w-10** · **Diseños que faltan del bloque 9w (plan §6.4, Paquete AZ #7):** el panel del negocio (crear y seguir Envíos, invitación con

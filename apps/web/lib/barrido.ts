@@ -146,6 +146,9 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // del mes contra su aviso. Con «repartidor.dinero» apagado no hay nada que hacer (la base no deja crear cobros ni pagos).
         ["pagosRepartidor", async () => (await import("./repartidor-dinero")).barrerPagos()],
         ["costoConnect", async () => (await import("./repartidor-dinero")).costoConnect()],
+        // 9w-5 · Los papeles del independiente: vence lo que pasó su fecha y PAUSA a quien se quedó sin papeles, avisa a 30, 7 y 1 día, manda el aviso
+        // final de las decisiones adversas cuya espera terminó y purga los archivos que ya no valen (docs_rep_retener_dias).
+        ["papeles", async () => (await import("./repartidor-papeles")).barrerPapeles()],
         // 8g · Wallet: los avisos a Apple y Google que quedaron pendientes o con reintento, y el certificado del pase que vence.
         ["pases", async () => (await import("./pases/pases")).barrerPases()],
         ["beta", async () => (await import("./beta")).barrerBeta()],
