@@ -348,6 +348,9 @@ begin
   elsif (new.pickup::text, new.dropoff::text) is distinct from (old.pickup::text, old.dropoff::text) then
     raise exception 'tramo: los puntos no cambian después de cotizar';
   end if;
+  if new.delivery_mode is distinct from old.delivery_mode and current_setting('tl.tramo_modo', true) is distinct from '1' then
+    raise exception 'tramo: el modo de entrega lo elige quien pide o recibe (tramo_mover)';
+  end if;
   if new.delivery_mode is distinct from old.delivery_mode and old.status not in ('scheduled', 'waiting_counterpart', 'searching', 'offered', 'accepted', 'at_pickup', 'picked_up', 'at_dropoff') then
     raise exception 'tramo: el modo de entrega ya no cambia';
   end if;
@@ -756,8 +759,18 @@ begin
   if p_role = 'driver' then select pr.last_geom into punto from driver_profiles pr where pr.user_id = p_actor and pr.online; end if;
   if p_device_at is not null and (p_device_at > now() + interval '5 minutes' or p_device_at < now() - interval '24 hours') then raise exception 'tramo: hora del teléfono fuera de rango'; end if;
   if p_to <> 'accepted' and p_driver is not null then raise exception 'tramo: el repartidor llega al aceptar'; end if;
+  -- El modo de entrega (en mano con el código, o en la puerta con foto) lo elige quien pide o recibe; nunca el repartidor ni el sistema (si no, el
+  -- repartidor se salta el código).
+  if p_mode is not null and p_role not in ('requester', 'counterpart', 'business', 'admin') then raise exception 'tramo: el modo de entrega lo elige quien pide o recibe'; end if;
   select * into l from delivery_legs where id = p_leg for update;
   if l.id is null then raise exception 'tramo: no existe'; end if;
+  -- El repartidor: solo el de ESTE tramo (al aceptar, el que llega). Uno que lo soltó no lo mueve aunque otro lo haya tomado en medio.
+  if p_role = 'driver' and p_actor is distinct from (select dd.user_id from delivery_drivers dd where dd.id = case when p_to = 'accepted' then p_driver else l.driver_id end) then
+    raise exception 'tramo: ese viaje no es tuyo';
+  end if;
+  -- El repartidor no cancela el envío: lo suelta (vuelve a buscar). Solo se niega al recoger, con su motivo (algo prohibido o abierto; plan §3.8).
+  if p_role = 'driver' and p_to = 'cancelled' and l.status <> 'at_pickup' then raise exception 'tramo: el repartidor solo se niega al recoger'; end if;
+  perform set_config('tl.tramo_modo', case when p_mode is null then '' else '1' end, true);
   perform set_config('tl.tramo_mover', '1', true);
   perform set_config('tl.tramo_actor', coalesce(p_actor::text, ''), true);
   perform set_config('tl.tramo_rol', p_role, true);
@@ -769,7 +782,42 @@ begin
                            delivery_mode = coalesce(p_mode, delivery_mode)
    where id = p_leg returning * into l;
   perform set_config('tl.tramo_mover', '', true);
+  perform set_config('tl.tramo_modo', '', true);
   return l;
+end $$;
+
+-- Cambiar solo el modo de entrega, sin cambiar de paso: quien pide, la otra persona (su link), el negocio o el equipo. Pasa por tramo_mover con el
+-- mismo estado (no deja evento: el estado no cambió).
+create or replace function tramo_modo(p_leg bigint, p_mode text, p_actor uuid, p_role text, p_note text default null)
+returns delivery_legs language plpgsql as $$
+declare l delivery_legs;
+begin
+  if p_mode is null or p_mode not in ('hand', 'door') then raise exception 'tramo: modo de entrega %', p_mode; end if;
+  select * into l from delivery_legs where id = p_leg for update;
+  if l.id is null then raise exception 'tramo: no existe'; end if;
+  return tramo_mover(p_leg, l.status, p_actor, p_role, null, p_note, null, null, p_mode);
+end $$;
+
+-- La calle sin el número, para quien no debe ver la dirección (el repartidor antes de aceptar, el link, la otra parte): fuera todo pedazo con un
+-- dígito o «#» y las palabras de apartamento; de lo que separan las comas, el primer pedazo que queda con letras. Si no queda una calle limpia, nada.
+create or replace function calle_sin_numero(p text) returns text language plpgsql immutable parallel safe as $$
+declare seg text; tok text; quedan text[]; limpia text;
+begin
+  if p is null then return null; end if;
+  foreach seg in array regexp_split_to_array(p, '[,;\n]') loop
+    quedan := '{}';
+    foreach tok in array regexp_split_to_array(btrim(seg), '\s+') loop
+      tok := regexp_replace(tok, '^[.,;:()''"-]+|[,;:()''"-]+$', '', 'g');
+      if tok = '' or tok ~ '[0-9#]' or lower(rtrim(tok, '.')) in ('apt', 'apto', 'apartment', 'apartamento', 'unit', 'unidad', 'ste', 'suite', 'no', 'num',
+                                                                 'lot', 'bldg', 'piso', 'fl', 'floor', 'rm', 'room', 'po', 'box') then
+        continue;
+      end if;
+      quedan := quedan || tok;
+    end loop;
+    limpia := btrim(array_to_string(quedan, ' '));
+    if limpia ~ '[A-Za-zÀ-ÿ]{2}' then return left(limpia, 80); end if;
+  end loop;
+  return null;
 end $$;
 
 -- Después de cada tramo nuevo o de cada paso: el código de quien recibe (al nacer), el evento, y lo que sigue. La vuelta de un Mandao se abre sola al

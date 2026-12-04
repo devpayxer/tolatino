@@ -80,6 +80,10 @@ function motivo(e: unknown): Bi | null {
     [/^tramo: sin cotización/, "Falta el precio del viaje.", "The trip price is missing."],
     [/^tramo: la vuelta/, "La vuelta se abre cuando toca.", "The return opens when it's time."],
     [/^tramo: (?:un fijo solo lleva|un independiente lleva|ese repartidor no está activo|aceptar es de un repartidor)/, "Ese repartidor no puede llevar este viaje.", "That driver can't take this trip."],
+    [/^tramo: el modo de entrega lo elige/, "La forma de entrega la elige quien pide el envío.", "The delivery method is chosen by whoever requested it."],
+    [/^tramo: ese viaje no es tuyo/, "Ese viaje no existe.", "That trip doesn't exist."],
+    [/^tramo: el repartidor solo se niega al recoger/, "Para dejar el viaje, suéltalo con el motivo.", "To leave the trip, release it with the reason."],
+    [/^tramo: el modo de entrega ya no cambia/, "La forma de entrega ya no cambia.", "The delivery method can't change anymore."],
     [/delivery_legs_uno_en_curso/, "Ese repartidor ya lleva otro viaje.", "That driver is already on another trip."],
     [/^link: /, "Este link ya no sirve.", "This link no longer works."],
   ];
@@ -219,7 +223,8 @@ export async function cotizarTramos(opId: string, por: string | null = null): Pr
 /* ── Mover el tramo ── */
 export type Papel = "requester" | "business" | "driver" | "admin" | "system";
 /* Lo que cada papel puede pedir; la base decide si el paso existe y si tiene lo que exige. El repartidor llega al tramo con el despacho (9w-4: aceptar),
-   no por aquí. */
+   no por aquí. El repartidor no cancela el envío: lo suelta («searching», con su motivo) o, al recoger, se niega (algo prohibido o abierto, plan §3.8):
+   «cancelled» solo desde «at_pickup» (la base lo exige). */
 const PUEDE: Record<Papel, Estado[]> = {
   requester: ["cancelled"],
   business: ["cancelled"],
@@ -227,22 +232,32 @@ const PUEDE: Record<Papel, Estado[]> = {
   admin: ["searching", "scheduled", "cancelled", "no_driver"],
   system: ["searching", "offered", "accepted", "no_driver", "scheduled", "cancelled"],
 };
-export async function moverTramo(quien: { userId: string | null; papel: Papel; negocio?: string | null; staff?: Staff | null }, legId: string, a: Estado,
-  o: { nota?: string | null; bolsa?: { revisados: number; total: number } | null; horaTelefono?: string | null; repartidor?: string | null; modo?: "hand" | "door" | null } = {}):
-  Promise<{ ok: true; estado: Estado } | { ok: false; msg: Bi }> {
-  if (!ID.test(String(legId))) return no("Ese viaje no existe.", "That trip doesn't exist.");
-  if (!PUEDE[quien.papel]?.includes(a)) return no("Ese paso no es tuyo.", "That step isn't yours.");
-  if (quien.papel !== "system" && !UUIDRE.test(String(quien.userId ?? ""))) return no("Entra a tu cuenta.", "Sign in to your account.");
+/* El modo de entrega (en mano con el código, o en la puerta con foto) lo eligen quien pide, el negocio o el equipo; nunca el repartidor ni el sistema. */
+const ELIGE_MODO: Papel[] = ["requester", "business", "admin"];
+type QuienTramo = { userId: string | null; papel: Papel; negocio?: string | null; staff?: Staff | null };
+/* El tramo, si es de quien pregunta (de otra persona = no existe). */
+async function tramoDeQuien(quien: QuienTramo, legId: string) {
   const l = (await db().query<{ op: string; ciudad: string; pide: string; negocio: string | null; repartidor: string | null; estado: Estado }>(
     `select l.operation_id::text as op, l.city_id as ciudad, s.requested_by::text as pide, s.business_id as negocio, d.user_id::text as repartidor, l.status as estado
        from delivery_legs l join shipments s on s.operation_id = l.operation_id left join delivery_drivers d on d.id = l.driver_id where l.id = $1::bigint`, [legId])).rows[0];
-  // De otra persona = no existe.
   const mio = !!l && (quien.papel === "system"
     || (quien.papel === "requester" && l.negocio === null && l.pide === quien.userId)
     || (quien.papel === "business" && !!quien.negocio && l.negocio === quien.negocio)
     || (quien.papel === "driver" && l.repartidor === quien.userId)
     || (quien.papel === "admin" && !!quien.staff?.puede("tx", "aprobar") && (!quien.staff.cities.length || quien.staff.cities.includes(l.ciudad))));
-  if (!l || !mio) return no("Ese viaje no existe.", "That trip doesn't exist.");
+  return l && mio ? l : null;
+}
+export async function moverTramo(quien: QuienTramo, legId: string, a: Estado,
+  o: { nota?: string | null; bolsa?: { revisados: number; total: number } | null; horaTelefono?: string | null; repartidor?: string | null; modo?: "hand" | "door" | null } = {}):
+  Promise<{ ok: true; estado: Estado } | { ok: false; msg: Bi }> {
+  if (!ID.test(String(legId))) return no("Ese viaje no existe.", "That trip doesn't exist.");
+  if (!PUEDE[quien.papel]?.includes(a)) return no("Ese paso no es tuyo.", "That step isn't yours.");
+  // El modo no se ignora en silencio: si lo pide quien no lo elige, se rechaza.
+  if (o.modo != null && !ELIGE_MODO.includes(quien.papel)) return no("La forma de entrega la elige quien pide el envío.", "The delivery method is chosen by whoever requested it.");
+  if (quien.papel !== "system" && !UUIDRE.test(String(quien.userId ?? ""))) return no("Entra a tu cuenta.", "Sign in to your account.");
+  const l = await tramoDeQuien(quien, legId);
+  if (!l) return no("Ese viaje no existe.", "That trip doesn't exist.");
+  if (quien.papel === "driver" && a === "cancelled" && l.estado !== "at_pickup") return no("Para dejar el viaje, suéltalo con el motivo.", "To leave the trip, release it with the reason.");
   if (quien.papel === "admin" && limpio(o.nota, 400).length < 3) return no("Escribe el motivo.", "Write the reason.");
   const nota = o.nota ? limpio(o.nota, 200) : null;
   const bolsa = o.bolsa && Number.isInteger(o.bolsa.revisados) && Number.isInteger(o.bolsa.total) && o.bolsa.total >= 1 && o.bolsa.total <= 50 && o.bolsa.revisados >= 0 && o.bolsa.revisados <= o.bolsa.total
@@ -254,6 +269,21 @@ export async function moverTramo(quien: { userId: string | null; papel: Papel; n
       `select (tramo_mover($1::bigint, $2, $3::uuid, $4, $5::timestamptz, $6, $7::jsonb, $8::bigint, $9)).status`,
       [legId, a, quien.papel === "system" ? null : quien.userId, quien.papel, hora, nota, bolsa ? JSON.stringify(bolsa) : null, a === "accepted" ? o.repartidor ?? null : null, o.modo ?? null])).rows[0]!;
     return { ok: true as const, estado: r.status };
+  });
+}
+
+/* Cambiar la forma de entrega (en mano o en la puerta) sin cambiar de paso: quien pide, el negocio o el equipo (con su motivo). La base no deja si ya
+   no se puede (entregado o con «Firma»). */
+export async function modoTramo(quien: QuienTramo, legId: string, modo: "hand" | "door", nota?: string | null): Promise<{ ok: true } | { ok: false; msg: Bi }> {
+  if (!ID.test(String(legId))) return no("Ese viaje no existe.", "That trip doesn't exist.");
+  if (!ELIGE_MODO.includes(quien.papel)) return no("La forma de entrega la elige quien pide el envío.", "The delivery method is chosen by whoever requested it.");
+  if (modo !== "hand" && modo !== "door") return no("Elige en mano o en la puerta.", "Choose in hand or at the door.");
+  if (!UUIDRE.test(String(quien.userId ?? ""))) return no("Entra a tu cuenta.", "Sign in to your account.");
+  if (quien.papel === "admin" && limpio(nota, 400).length < 3) return no("Escribe el motivo.", "Write the reason.");
+  if (!(await tramoDeQuien(quien, legId))) return no("Ese viaje no existe.", "That trip doesn't exist.");
+  return atrapa(async () => {
+    await db().query(`select (tramo_modo($1::bigint, $2, $3::uuid, $4, $5)).id`, [legId, modo, quien.userId, quien.papel, nota ? limpio(nota, 200) : null]);
+    return { ok: true as const };
   });
 }
 
@@ -392,7 +422,7 @@ export async function actuarLink(token: string, dispositivo: string, d: { lugar?
 }
 
 /* ── Lo que ve cada quien (listas blancas) ── */
-const CALLE = (x: string) => `nullif(regexp_replace(${x}, '^\\s*[0-9]+[A-Za-z]?(-[0-9]+)?\\s+', ''), '')`;   // la calle sin el número
+const CALLE = (x: string) => `calle_sin_numero(${x})`;   // la calle sin el número (la base quita todo pedazo con un dígito; si no queda calle, nada)
 const CORTO = (x: string) => `(split_part(btrim(${x}), ' ', 1) || coalesce(' ' || left(nullif(split_part(btrim(${x}), ' ', 2), ''), 1) || '.', ''))`;   // «María G.»
 const ACTIVO = `('accepted', 'at_pickup', 'picked_up', 'at_dropoff', 'returning')`;
 export type LugarVisto = { quien: "negocio" | "tu" | "otra" | "origen"; nombre: string | null; calle: string | null; completa: { calle: string; apto: string | null; zip: string; notas: string | null } | null };
@@ -486,8 +516,12 @@ export async function tramoDelRepartidor(userId: string, legId: string): Promise
             jsonb_build_object('seq', l.seq, 'de', case when s.back then 2 else 1 end) as vuelta
        from delivery_legs l join shipments s on s.operation_id = l.operation_id join operations o on o.id = s.operation_id
        left join businesses b on b.id = s.business_id left join delivery_quotes q on q.id = l.quote_id
-      where l.id = $1::bigint and (l.status in ('searching', 'offered')
-            or exists (select 1 from delivery_drivers dd where dd.id = l.driver_id and dd.user_id = $2::uuid))`, [legId, userId])).rows[0] ?? null;
+      where l.id = $1::bigint
+        and (exists (select 1 from delivery_drivers dd where dd.id = l.driver_id and dd.user_id = $2::uuid)
+             -- Buscando u ofrecido: solo un repartidor activo que lo podría tomar (independiente de la ciudad del tramo, o fijo del negocio).
+             or (l.status in ('searching', 'offered')
+                 and exists (select 1 from delivery_drivers dd where dd.user_id = $2::uuid and dd.status = 'active'
+                               and ((dd.kind = 'independent' and dd.city_id = l.city_id) or (dd.kind = 'fixed' and dd.business_id = s.business_id)))))`, [legId, userId])).rows[0] ?? null;
 }
 
 /* Lo que enseña el link (Envio-Link.dc.html): quién lo manda (nombre corto o el negocio), qué es, la ventana, los pasos, SU código si recibe, el repartidor

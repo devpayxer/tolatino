@@ -70,7 +70,13 @@ async function preparar() {
   const recorrer = async (leg, rep, uRep, modo = 'hand') => {
     const pasos = [];
     const paso = async (r) => { pasos.push(r.ok ? r.estado : `✗ ${r.msg.es}`); if (!r.ok) throw new Error(`${pasos.join(' → ')}`); };
-    await paso(await E.moverTramo({ userId: null, papel: 'system' }, leg, 'accepted', { repartidor: rep, modo }));
+    // La forma de entrega la elige quien pide (el negocio en un Envío, la persona en un Mandao); nunca el sistema ni el repartidor.
+    if (modo !== 'hand') {
+      const w = await v1(`select s.requested_by::text as pide, s.business_id as neg from delivery_legs l join shipments s on s.operation_id = l.operation_id where l.id = $1::bigint`, [leg]);
+      const m = await E.modoTramo(w.neg ? { userId: w.pide, papel: 'business', negocio: w.neg } : { userId: w.pide, papel: 'requester' }, leg, modo);
+      if (!m.ok) throw new Error(`forma de entrega: ${m.msg.es}`);
+    }
+    await paso(await E.moverTramo({ userId: null, papel: 'system' }, leg, 'accepted', { repartidor: rep }));
     await paso(await E.moverTramo({ userId: uRep, papel: 'driver' }, leg, 'at_pickup'));
     const f1 = await E.pruebaTramo(uRep, leg, 'recogida', await foto(uRep)); if (!f1.ok) throw new Error(`foto al recoger: ${f1.msg.es}`);
     await paso(await E.moverTramo({ userId: uRep, papel: 'driver' }, leg, 'picked_up', { bolsa: { revisados: 3, total: 3 } }));
