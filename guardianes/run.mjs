@@ -38,6 +38,9 @@ if (!solo || /^(cadenaConLlave|lineaFijaBloqueada|cmsConLimite|cuentaBorradaBili
 // 22 nov (tanda 6a) · La herramienta de subida, para subidaConHerramienta (si no carga, el guardián lo dice; no tumba a los demás).
 let SUBIR = null;
 if (!solo || solo === "subidaConHerramienta" || solo === "columnaDeNotaClasificada") { try { SUBIR = await import("../scripts/ci/subir.mjs"); } catch (e) { SUBIR = { error: String(e?.message ?? e) }; } }
+// 4 dic (decisión BE) · El reuso de una corrida completa del mismo árbol en un push a main, para reusoDeCorrida (si no carga, el guardián lo dice).
+let REUSO = null;
+if (!solo || solo === "reusoDeCorrida") { try { REUSO = await import("../scripts/ci/reuso.mjs"); } catch (e) { REUSO = { error: String(e?.message ?? e) }; } }
 // 22 nov · La batería de El Compa (scripts/compa/bateria), para bateriaCompaFija (si no carga, el guardián lo dice; no tumba a los demás).
 import { spawnSync as lanzar } from "node:child_process";
 import { tmpdir as carpetaTemporal } from "node:os";
@@ -10043,19 +10046,23 @@ const guardianes = {
     const rg = /\n  regresion:\n[\s\S]*?(?=\n  [a-z]+:\n|$)/.exec(y)?.[0] ?? "", al = /\n  alreves:\n[\s\S]*?(?=\n  [a-z]+:\n|$)/.exec(y)?.[0] ?? "";
     if (!rg.includes("'--grupo fase1,fase2,fase3,fase4,fase5,fase6,fase7,fase8,fase9,varios'")) falla(G, Y, 0, "la regresión no corre «--grupo fase1,…,varios» (toda la punta a punta en el orden de las fases)");
     // 22 nov (tanda 4) · «al revés» en su trabajo, en partes fijas (su --parte i/n y su nombre «· i/n»; «partes» no lo cambia). 24 nov · En 6.
-    if (!al.includes("\n        parte: [1, 2, 3, 4, 5, 6]\n") || (al.match(/--parte /g) ?? []).length !== 1 || !al.includes("run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/6\n") || !al.includes("    name: punta a punta · al revés · ${{ matrix.parte }}/6\n"))
-      falla(G, Y, 0, "«alreves»: las pruebas al revés corren en su trabajo, en 6 partes (--grupo alreves --parte i/6, nombre «· i/6»)");
+    if (!al.includes("\n        parte: [1, 2, 3, 4, 5, 6, 7, 8]\n") || (al.match(/--parte /g) ?? []).length !== 1 || !al.includes("run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/8\n") || !al.includes("    name: punta a punta · al revés · ${{ matrix.parte }}/8\n"))
+      falla(G, Y, 0, "«alreves»: las pruebas al revés corren en su trabajo, en 8 partes (--grupo alreves --parte i/8, nombre «· i/8»)");
     // 20 nov · Reparto en partes (input «partes»): cada carril largo (regresión, confirmación, anchos) en n trabajos con base nueva, por posición
     // (--parte i/n). Se permite porque cada prueba prepara sus datos (precondicionPropia); lo que se teme es un reparto a medias: una parte que no
     // corre (la matriz sin la parte o un --parte fijo) o un carril que se reparte y otro no.
     const cf = /\n  confirmacion:\n[\s\S]*?(?=\n  [a-z]+:\n|$)/.exec(y)?.[0] ?? "", an0 = /\n  anchos:\n[\s\S]*?(?=\n  [a-z]+:\n|$)/.exec(y)?.[0] ?? "";
     // 22 nov (tanda 4) · 8 partes por omisión (por la asignación de pruebas/reparto.json), 4 o 1 a mano.
-    const PM = "parte: ${{ fromJSON((inputs.partes || '8') == '8' && '[1,2,3,4,5,6,7,8]' || ((inputs.partes || '8') == '4' && '[1,2,3,4]' || '[1]')) }}", PA = "--parte ${{ matrix.parte }}/${{ inputs.partes || '8' }}";
-    for (const [k, t, n, pa] of [["regresion", rg, 1, PA], ["confirmacion", cf, 2, PA], ["anchos", an0, 1, PA]]) {
+    // 4 dic · La regresión (push y dirigida) va en 12 por omisión (la asignación de pruebas/reparto.json es de 12); la confirmación (2 × 8) y los anchos
+    // (3 × 8) siguen en 8 aunque «partes» valga 12, para no pasar del tope de la cuenta: su n sale de «inputs.partes == '12' && '8' || inputs.partes || '8'».
+    const N8 = "(inputs.partes == '12' && '8' || inputs.partes || '8')", N12 = "(inputs.partes || '12')";
+    const PM12 = `parte: \${{ fromJSON(${N12} == '12' && '[1,2,3,4,5,6,7,8,9,10,11,12]' || (${N12} == '8' && '[1,2,3,4,5,6,7,8]' || (${N12} == '4' && '[1,2,3,4]' || '[1]'))) }}`;
+    const PM8 = `parte: \${{ fromJSON(${N8} == '8' && '[1,2,3,4,5,6,7,8]' || (${N8} == '4' && '[1,2,3,4]' || '[1]')) }}`;
+    for (const [k, t, n, pa, PM] of [["regresion", rg, 1, "--parte ${{ matrix.parte }}/${{ inputs.partes || '12' }}", PM12], ["confirmacion", cf, 2, `--parte \${{ matrix.parte }}/\${{ ${N8} }}`, PM8], ["anchos", an0, 1, `--parte \${{ matrix.parte }}/\${{ ${N8} }}`, PM8]]) {
       if (!t.includes(PM)) falla(G, Y, 0, `«${k}» no reparte su matriz en las partes pedidas (${PM})`);
       if (t.split(pa).length - 1 !== n || (t.match(/--parte /g) ?? []).length !== n) falla(G, Y, 0, `«${k}»: cada corrida lleva ${pa} (ni fija ni olvidada)`);
     }
-    if (!/\n      partes:\n[\s\S]*?options: \["1", "4", "8"\]\n\s*default: "8"\n/.test(y)) falla(G, Y, 0, "falta el input «partes» (1, 4 u 8; 8 por omisión)");
+    if (!/\n      partes:\n[\s\S]*?options: \["1", "4", "8", "12"\]\n\s*default: "12"\n/.test(y)) falla(G, Y, 0, "falta el input «partes» (1, 4, 8 o 12; 12 por omisión: la regresión; la confirmación y los anchos se quedan en 8)");
     // 22 nov (tanda 4) · La cuenta tiene un tope de trabajos a la vez: la confirmación (2 × 8) y los anchos (3 × 8) no piden más de lo que cabe.
     // 3 dic · Con GitHub Pro el tope pasa de ~20 a ~40: confirmación 16 (antes 12) y anchos 12 (antes 4).
     if (!/\n    strategy:\n      fail-fast: false\n      max-parallel: 16\n/.test(cf)) falla(G, Y, 0, "«confirmacion» con max-parallel: 16 (2 × 8 partes + al revés 6 + dispositivos 9 + 1 = 32, dentro del tope de ~40 de GitHub Pro)");
@@ -10086,7 +10093,7 @@ const guardianes = {
       } }
     // 20 nov · «todas las fases» solo se deja de correr en la regresión cuando la confirmación la corre (confirmar=si y sin «solo»): la primera
     // pasada de «dos veces seguidas» es el mismo comando en base nueva. Lo que se teme: que se quite sin que nadie más la corra.
-    if (!rg.includes("\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && (inputs.alcance || 'todo') != 'pantallas' && !(inputs.confirmar == 'si' && inputs.solo == '') }}\n") || !j.includes('(k === "regresion" && process.env.CONFIRMAR === "si" && !(process.env.SOLO || "").trim())')) falla(G, Y, 0, "«regresion»: «todas las fases» solo se omite con confirmar=si y sin «solo» (la corre «confirmación · dos veces seguidas»), y solo entonces «tuberia» la perdona");
+    if (!rg.includes("\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' && (inputs.alcance || 'todo') != 'pantallas' && !(inputs.confirmar == 'si' && inputs.solo == '') }}\n") || !j.includes('(k === "regresion" && process.env.CONFIRMAR === "si" && !(process.env.SOLO || "").trim())')) falla(G, Y, 0, "«regresion»: «todas las fases» solo se omite con confirmar=si y sin «solo» (la corre «confirmación · dos veces seguidas»), y solo entonces «tuberia» la perdona");
     if (!/- name: Primera pasada\n\s+run: node pruebas\/correr\.mjs --grupo fase1,fase2,fase3,fase4,fase5,fase6,fase7,fase8,fase9,varios \$\{\{ matrix\.nombre == 'barajada' && format\('--barajar \{0\}', inputs\.semilla\) \|\| '' \}\} --parte/.test(cf)) falla(G, Y, 0, "«confirmacion»: la primera pasada corre todas las fases (en orden; barajada solo en su carril)");
     if (!/\n  confirmacion:\n[\s\S]*?inputs\.confirmar == 'si'/.test(y)) falla(G, Y, 0, "falta el trabajo «confirmacion» (dos veces seguidas y barajada, a mano con confirmar=si)");
     // 9c · La punta a punta entera en los anchos extremos, de noche (L1511): el trabajo «anchos» corre programado y cuenta en «tuberia».
@@ -10181,7 +10188,7 @@ const guardianes = {
       const run = (x = {}) => ({ id: 1, head_sha: SH, event: "push", head_branch: "main", path: ".github/workflows/ci.yml", repository: { full_name: RP }, head_repository: { full_name: RP }, status: "completed", conclusion: "success", ...x });
       const j = (name, conclusion = "success", status = "completed") => ({ name, status, conclusion });
       const base = () => [j("alcance (todo o solo documentos)"), j("verificación · señal rápida (tipos · guardianes · textos)"), j("verificación · contratos (Stripe · WhatsApp y SMS · push · tiendas · OIDC · Wallet · SES)"), j("verificación · imágenes y producción como código"), j("verificación · base real (migraciones · ayuda · legales · cadenas · semilla)"), j("tipos · build · guardianes"), j("seguridad · Semgrep (reglas propias) · dependencias"), j("web · build una vez para todos los grupos"),
-        ...[1, 2, 3, 4, 5, 6].map((i) => j(`punta a punta · al revés · ${i}/6`)), ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => j(`punta a punta · todas las fases · ${i}/8`)), ...disp.map((d) => j(`dispositivo · ${d}`)),
+        ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => j(`punta a punta · al revés · ${i}/8`)), ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((i) => j(`punta a punta · todas las fases · ${i}/12`)), ...disp.map((d) => j(`dispositivo · ${d}`)),
         j("confirmación · ${{ matrix.nombre }}", "skipped"), j("punta a punta · ancho ${{ matrix.id }}", "skipped"), j("la tubería (verde si todo lo que esta corrida pide salió en verde; el resumen dice qué no corrió)")];
       const sin = (re) => base().filter((x) => !re.test(x.name)), con = (re, c, st) => base().map((x) => (re.test(x.name) ? j(x.name, c, st) : x));
       const CC = [
@@ -10190,10 +10197,10 @@ const guardianes = {
         ["un push de solo documentos (web, regresión y dispositivos saltados)", run(), base().map((x) => (/^(web|punta a punta · (al|todas)|dispositivo) /.test(x.name) ? j(x.name, "skipped") : x)), false],
         ["regresión saltada", run(), con(/^punta a punta · todas las fases/, "skipped"), false],
         ["otro carril de punta a punta saltado (solo confirmación y anchos pueden faltar)", run(), [...base(), j("punta a punta · otro carril", "skipped")], false],
-        ["falta una parte de «al revés»", run(), sin(/^punta a punta · al revés · 6\/6$/), false],
-        ["una parte repetida en lugar de otra", run(), base().map((x) => (x.name === "punta a punta · al revés · 6/6" ? j("punta a punta · al revés · 5/6") : x)), false],
-        ["una parte roja", run(), con(/^punta a punta · todas las fases · 2\/8$/, "failure"), false],
-        ["falta una de las 8 partes de «todas las fases»", run(), sin(/^punta a punta · todas las fases · 8\/8$/), false],
+        ["falta una parte de «al revés»", run(), sin(/^punta a punta · al revés · 6\/8$/), false],
+        ["una parte repetida en lugar de otra", run(), base().map((x) => (x.name === "punta a punta · al revés · 6/8" ? j("punta a punta · al revés · 5/8") : x)), false],
+        ["una parte roja", run(), con(/^punta a punta · todas las fases · 2\/12$/, "failure"), false],
+        ["falta una de las 12 partes de «todas las fases»", run(), sin(/^punta a punta · todas las fases · 12\/12$/), false],
         ["falta un dispositivo", run(), sin(/^dispositivo · galaxy$/), false],
         ["un dispositivo cancelado", run(), con(/^dispositivo · ipad$/, "cancelled"), false],
         ["un trabajo en curso", run(), con(/^seguridad /, null, "in_progress"), false],
@@ -10216,14 +10223,16 @@ const guardianes = {
       else CC.forEach(([que, , , ok], i) => { if (r[i]?.ok !== ok) falla(G, CO, 0, `${que}: ${ok ? "tiene que confirmar" : "NO puede confirmar"} el código (dijo ${JSON.stringify(r[i]).slice(0, 140)})`); });
     }
     // La única vía para apagar un carril largo en un push: «!= 'documentos'» de «cambios», en la línea exacta de cada trabajo.
+    // 4 dic (decisión BE) · Y, en los tres carriles largos, «reusa == ''» de «cambios» (un push a main cuyo árbol ya pasó entero): sus condiciones
+    // las fija el guardián reusoDeCorrida; aquí, que sea la línea exacta y nada más.
     const IFS = {
       web: "    needs: cambios\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' }}\n",
       contratos: "    needs: cambios\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' }}\n",
       imagenes: "    needs: cambios\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' }}\n",
       basedatos: "    needs: cambios\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' }}\n",
-      alreves: "    needs: [cambios, web]\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && (inputs.alcance || 'todo') != 'pantallas' }}\n",
-      regresion: "    needs: [cambios, web]\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && (inputs.alcance || 'todo') != 'pantallas' && !(inputs.confirmar == 'si' && inputs.solo == '') }}\n",
-      dispositivos: "    needs: [cambios, web]\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && (inputs.alcance || 'todo') != 'regresion' }}\n",
+      alreves: "    needs: [cambios, web]\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' && (inputs.alcance || 'todo') != 'pantallas' }}\n",
+      regresion: "    needs: [cambios, web]\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' && (inputs.alcance || 'todo') != 'pantallas' && !(inputs.confirmar == 'si' && inputs.solo == '') }}\n",
+      dispositivos: "    needs: [cambios, web]\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' && (inputs.alcance || 'todo') != 'regresion' }}\n",
     };
     for (const [k, linea] of Object.entries(IFS)) {
       const b = job(k);
@@ -10245,12 +10254,110 @@ const guardianes = {
     const tu = job("tuberia");
     if (!/needs: \[[^\]]*\bcambios\b/.test(tu)) falla(G, Y, 0, "«tuberia» depende de «cambios» (si el alcance no se pudo calcular, la tubería es roja)");
     if (!tu.includes("SOLO_DOCUMENTOS: ${{ github.event_name == 'push' && needs.cambios.outputs.alcance == 'documentos' && 'si' || 'no' }}")) falla(G, Y, 0, "«tuberia» solo perdona lo saltado por documentos en un push");
-    if (!tu.includes('const porDocs = docs && (k === "alreves" || k === "regresion" || k === "dispositivos");') || !/\|\| \(k === "anchos" && process\.env\.ANCHOS !== "si"\) \|\| porDocs;/.test(tu)) falla(G, Y, 0, "«tuberia» perdona por documentos solo al revés, regresión y dispositivos");
+    if (!tu.includes('const porDocs = docs && (k === "alreves" || k === "regresion" || k === "dispositivos");') || !/\|\| \(k === "anchos" && process\.env\.ANCHOS !== "si"\) \|\| porDocs \|\| porReuso;/.test(tu)) falla(G, Y, 0, "«tuberia» perdona por documentos solo al revés, regresión y dispositivos");
     if (!tu.includes('"solo documentos: " + process.env.N_DOCUMENTOS + " archivos; los carriles largos no corren por diseño"') || !/console\.log\("::notice::" \+ m\)/.test(tu)) falla(G, Y, 0, "«tuberia» dice con todas las letras «solo documentos: N archivos; los carriles largos no corren por diseño»");
     // 22 nov · Su verde no quiere decir «todo corrió»: el nombre no lo promete y el resumen dice qué corrió, qué no y si fue una pasada completa.
     if (/\n    name: [^\n]*nada saltado/.test(tu) || !tu.includes('"CORRIÓ: " + (corrio.join(", ") || "nada")') || !tu.includes('"NO CORRIÓ: " + (noCorrio.join(", ") || "nada")')
       || !tu.includes('"esta corrida NO es una pasada completa: al revés, la regresión entera o los dispositivos no corrieron en ella"') || !/for \(const l of lineas\) \{ console\.log\(l\); console\.log\("::notice::" \+ l\); \}/.test(tu) || !/GITHUB_STEP_SUMMARY/.test(tu))
       falla(G, Y, 0, "«tuberia» no promete «nada saltado» y su resumen dice con todas las letras qué corrió, qué no corrió y si fue una pasada completa (registro, avisos y resumen de la corrida)");
+  },
+
+  /* 4 dic · Decisión BE · reusoDeCorrida: un push a main cuyo ÁRBOL ya pasó entero (la dirigida completa de subir.mjs --dirigida, u otro push) no
+     repite los carriles largos (scripts/ci/reuso.mjs en «cambios»; «reusa» apaga al revés, «todas las fases» y los dispositivos; «la tubería» lo dice).
+     Lo que se teme es que se vuelva un hueco: reusar una dirigida con «solo», un segundo intento, una roja o cancelada, una de pull_request, programada,
+     de otro repo o de un fork, de otro árbol (según la API o según git), vieja, incompleta, que a su vez reusó, o esta misma; reusar cuando la API o git
+     fallan; reusar fuera de un push a main o en uno de solo documentos; que el reuso apague otro trabajo (tipos, build, guardianes, seguridad, web…);
+     o que «la tubería» perdone lo saltado sin un reuso de verdad o sin decirlo. Las condiciones se prueban aquí con casos PROPIOS (no los del
+     script). Al revés: alrevesReuso. */
+  reusoDeCorrida() {
+    const G = "reusoDeCorrida", Y = ".github/workflows/ci.yml", S = "scripts/ci/reuso.mjs";
+    if (!existsSync(Y) || !existsSync(S)) return falla(G, S, 0, "falta scripts/ci/reuso.mjs o ci.yml");
+    if (!REUSO || REUSO.error || typeof REUSO.corridaReusable !== "function" || typeof REUSO.buscarReuso !== "function") return falla(G, S, 0, `reuso.mjs no carga o no exporta corridaReusable y buscarReuso (${REUSO?.error ?? ""})`);
+    const y = readFileSync(Y, "utf8"), sc = sinComent(S);
+    // (1) Las condiciones, con casos propios.
+    const h = (c) => c.repeat(40), RP = "dueno/repo", T = h("a"), AHORA = Date.parse("2026-12-04T12:00:00Z");
+    const J = (name, conclusion = "success", extra = {}) => ({ name, status: "completed", conclusion, ...extra });
+    const DSP = ["iphone-se", "iphone-15", "iphone-15-pro-max", "pixel", "galaxy", "ipad", "escritorio-1024", "escritorio-1280", "escritorio-1440"];
+    const js = ({ e = "entradas: alcance=todo · solo=«» · aprobar=no · medir=no", mas = [], cambia = (x) => x } = {}) => cambia([J("alcance (todo o solo documentos)", "success", { steps: [{ name: e }, ...mas] }), J("verificación · señal rápida (x)"), J("verificación · contratos (x)"),
+      J("verificación · imágenes y x"), J("verificación · base real (x)"), J("tipos · build · guardianes"), J("seguridad · x"), J("web · x"), ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => J(`punta a punta · al revés · ${i}/8`)),
+      ...Array.from({ length: 12 }, (_, i) => J(`punta a punta · todas las fases · ${i + 1}/12`)), ...DSP.map((d) => J(`dispositivo · ${d}`)), J("confirmación · x", "skipped"), J("punta a punta · ancho x", "skipped"), J("la tubería (x)")]);
+    const run = (x = {}) => ({ id: 40, path: ".github/workflows/ci.yml", repository: { full_name: RP }, head_repository: { full_name: RP }, event: "workflow_dispatch", head_branch: "claude/x", head_sha: h("1"),
+      head_commit: { tree_id: T }, status: "completed", conclusion: "success", run_attempt: 1, run_started_at: "2026-12-04T11:30:00Z", ...x });
+    const C = (r, t = js(), x = {}) => { try { return REUSO.corridaReusable(r, t, { arbol: T, arbolDeRun: T, repo: RP, corridaActual: 99, ahora: AHORA, ...x }); } catch (e) { return { ok: true, motivo: `revienta: ${e.message}` }; } };
+    const sin = (re) => (x) => x.filter((j) => !re.test(j.name)), cambia = (re, c) => (x) => x.map((j) => (re.test(j.name) ? { ...j, conclusion: c } : j));
+    const CASOS = [
+      ["la dirigida completa del mismo árbol, primer intento, en verde", run(), js(), {}, true],
+      ["otro árbol según git", run(), js(), { arbolDeRun: h("b") }, false],
+      ["otro árbol según la API", run({ head_commit: { tree_id: h("b") } }), js(), {}, false],
+      ["el segundo intento", run({ run_attempt: 2 }), js(), {}, false],
+      ["una dirigida con «solo»", run(), js({ e: "entradas: alcance=regresion · solo=«evt6c» · aprobar=no · medir=no" }), {}, false],
+      ["alcance=todo con «solo»", run(), js({ e: "entradas: alcance=todo · solo=«evt6c» · aprobar=no · medir=no" }), {}, false],
+      ["aprobar=si", run(), js({ e: "entradas: alcance=todo · solo=«» · aprobar=si · medir=no" }), {}, false],
+      ["sin el paso de las entradas", run(), js({ e: "Run actions/checkout@v4" }), {}, false],
+      ["de pull_request", run({ event: "pull_request" }), js(), {}, false],
+      ["programada", run({ event: "schedule" }), js(), {}, false],
+      ["roja", run({ conclusion: "failure" }), js(), {}, false],
+      ["cancelada", run({ conclusion: "cancelled" }), js(), {}, false],
+      ["sin terminar", run({ status: "in_progress", conclusion: null }), js(), {}, false],
+      ["de un fork", run({ head_repository: { full_name: "otro/repo" } }), js(), {}, false],
+      ["de otro repo", run({ repository: { full_name: "otro/repo" } }), js(), {}, false],
+      ["de otro flujo", run({ path: ".github/workflows/carga.yml" }), js(), {}, false],
+      ["esta misma corrida", run({ id: 99 }), js(), {}, false],
+      ["de hace dos días", run({ run_started_at: "2026-12-02T11:30:00Z" }), js(), {}, false],
+      ["sin un dispositivo", run(), js({ cambia: sin(/^dispositivo · ipad$/) }), {}, false],
+      ["con un dispositivo saltado", run(), js({ cambia: cambia(/^dispositivo · ipad$/, "skipped") }), {}, false],
+      ["sin una parte de «todas las fases»", run(), js({ cambia: sin(/todas las fases · 7\/12$/) }), {}, false],
+      ["con «al revés» saltado", run(), js({ cambia: cambia(/^punta a punta · al revés /, "skipped") }), {}, false],
+      ["con la tubería roja", run(), js({ cambia: cambia(/^la tubería /, "failure") }), {}, false],
+      ["que a su vez reusó", run(), js({ mas: [{ name: `reuso: corrida 7 · árbol ${T}` }] }), {}, false],
+      ["sin trabajos", run(), [], {}, false],
+    ];
+    for (const [que, r, t, x, debe] of CASOS) { const v = C(r, t, x); if (!!v?.ok !== debe) falla(G, S, 0, `${que}: ${debe ? "tiene que poder reusarse" : "NO puede reusarse"} (dijo ${JSON.stringify(v).slice(0, 140)})`); }
+    if (!(REUSO.VENTANA_H > 0 && REUSO.VENTANA_H <= 24)) falla(G, S, 0, `una corrida vale para reusar como mucho 24 h (VENTANA_H = ${REUSO.VENTANA_H})`);
+    // buscarReuso: solo un push a main que no es de solo documentos, y cualquier error de la API o de git = no reusa.
+    const arboles = { [h("9")]: T, [h("1")]: T, [h("2")]: h("b") };
+    const git = (x) => { if (!(x in arboles)) throw new Error("git: no está"); return arboles[x]; };
+    const api = (corridas, t = { 40: js() }) => ({ corridas: () => corridas, trabajos1: (id) => { if (!(id in t)) throw new Error("HTTP 502"); return t[id]; } });
+    const B = (x = {}) => { try { return REUSO.buscarReuso({ evento: "push", ref: "refs/heads/main", sha: h("9"), alcance: "todo", repo: RP, corridaActual: 99, api: api([run()]), arbolDe: git, ahora: AHORA, ...x }); } catch (e) { return { ok: true, motivo: `revienta: ${e.message}` }; } };
+    const BUSCA = [
+      ["un push a main con la dirigida completa del mismo árbol", {}, true],
+      ["programada", { evento: "schedule" }, false], ["a mano", { evento: "workflow_dispatch" }, false], ["pull_request", { evento: "pull_request" }, false],
+      ["un push a otra rama", { ref: "refs/heads/pruebas" }, false], ["un push de solo documentos", { alcance: "documentos" }, false],
+      ["la API falla al listar", { api: { corridas: () => { throw new Error("HTTP 502"); }, trabajos1: () => js() } }, false],
+      ["la API no da una lista", { api: { corridas: () => ({ message: "Bad credentials" }), trabajos1: () => js() } }, false],
+      ["la API falla al leer los trabajos", { api: api([run()], {}) }, false],
+      ["git no puede leer el commit de la candidata", { api: api([run({ head_sha: h("3") })]) }, false],
+      ["git dice otro árbol que la API", { api: api([run({ head_sha: h("2") })]) }, false],
+      ["git no puede leer este commit", { sha: h("4") }, false],
+      ["sin API", { api: null }, false],
+      ["la única candidata es esta misma", { api: api([run({ id: 99 })], { 99: js() }) }, false],
+    ];
+    for (const [que, x, debe] of BUSCA) { const v = B(x); if (!!v?.ok !== debe || (debe && v.corrida !== "40")) falla(G, S, 0, `buscarReuso con ${que}: ${debe ? "reusa la corrida" : "NO reusa"} (dijo ${JSON.stringify(v).slice(0, 140)})`); }
+    // (2) El script: la API de solo lectura del primer intento (lista completa), y la salida una vez, al final, vacía si no reusa.
+    if (!/import \{ ENTRADAS_ENTERAS, trabajosCompletos \} from "\.\/corrida\.mjs";/.test(sc)) falla(G, S, 0, "las entradas enteras y la pasada completa salen de scripts/ci/corrida.mjs (ENTRADAS_ENTERAS y trabajosCompletos), las mismas de la puerta de producción");
+    if (!sc.includes("pide(`repos/${repo}/actions/runs/${id}/attempts/1/jobs?per_page=100`)") || !sc.includes("if (!Array.isArray(d?.jobs) || d.total_count !== d.jobs.length) throw new Error("))
+      falla(G, S, 0, "los trabajos que se miran son los del PRIMER intento (attempts/1/jobs) y la lista entera (si no, lanza y no reusa)");
+    if ((sc.match(/appendFileSync\(/g) ?? []).length !== 1 || !sc.includes('const reusa = r.ok && /^\\d+$/.test(r.corrida) && SHA40.test(r.arbol ?? "") ? r.corrida : "", arbol = reusa ? r.arbol : "";')
+      || !sc.includes("if (e.GITHUB_OUTPUT) appendFileSync(e.GITHUB_OUTPUT, `reusa=${reusa}\\narbol=${arbol}\\n`);") || !sc.includes("api: e.GH_TOKEN ? apiReuso({ repo: e.REPO }) : null"))
+      falla(G, S, 0, "reuso.mjs escribe su salida UNA vez y al final: reusa=<corrida> solo si buscarReuso dijo que sí, si no vacío (y sin token, sin API)");
+    // (3) ci.yml: «cambios» lo calcula (si cae, vacío) y lo pone en el nombre de un paso; solo los tres carriles largos lo miran; «la tubería» lo dice.
+    const job = (n) => new RegExp(`\\n  ${n}:\\n[\\s\\S]*?(?=\\n  [a-z]+:\\n|$)`).exec(y)?.[0] ?? "";
+    const ca = job("cambios");
+    if (!ca.includes('\n      - id: reuso\n        env: { EVENTO: "${{ github.event_name }}", REF: "${{ github.ref }}", SHA: "${{ github.sha }}", REPO: "${{ github.repository }}", CORRIDA: "${{ github.run_id }}", ALCANCE: "${{ steps.calcular.outputs.alcance }}", GH_TOKEN: "${{ github.token }}" }\n        run: node scripts/ci/reuso.mjs || echo "reusa=" >> "$GITHUB_OUTPUT"\n')
+      || !ca.includes("\n      reusa: ${{ steps.reuso.outputs.reusa }}\n      reusa_arbol: ${{ steps.reuso.outputs.arbol }}\n") || ca.indexOf("- id: reuso") < ca.indexOf("- id: calcular"))
+      falla(G, Y, 0, "«cambios» calcula el reuso tras el alcance con node scripts/ci/reuso.mjs (evento, ref, sha, repo, corrida, alcance y el token de solo lectura) y, si cae, «reusa» queda vacío");
+    if (!ca.includes(`\n      - name: "reuso: \${{ steps.reuso.outputs.reusa != '' && format('corrida {0} · árbol {1}', steps.reuso.outputs.reusa, steps.reuso.outputs.arbol) || 'no' }}"\n`))
+      falla(G, Y, 0, "el reuso va en el nombre de un paso de «cambios» («reuso: corrida N · árbol T»): así una corrida que reusó no se reusa y --vigilar lo dice");
+    const usos = [...y.matchAll(/needs\.cambios\.outputs\.reusa\b[^\n]*/g)].map((m) => m[0]);
+    const largos = ["alreves", "regresion", "dispositivos"].filter((k) => job(k).includes("needs.cambios.outputs.reusa == ''"));
+    if (largos.length !== 3 || usos.filter((u) => u.startsWith("needs.cambios.outputs.reusa == ''")).length !== 3 || usos.length !== 4 || /needs\.cambios\.outputs\.reusa\s*!=/.test(y))
+      falla(G, Y, 0, "solo los tres carriles largos (al revés, «todas las fases» y dispositivos) se apagan con «reusa == ''»; ningún otro trabajo (tipos, build, guardianes, seguridad, web…) lo mira, y «la tubería» lo lee una vez");
+    const tu = job("tuberia");
+    if (!tu.includes("REUSA: ${{ github.event_name == 'push' && needs.cambios.outputs.reusa || '' }}") || !tu.includes("REUSA_ARBOL: ${{ github.event_name == 'push' && needs.cambios.outputs.reusa_arbol || '' }}")
+      || !tu.includes('const reusa = /^\\d+$/.test(process.env.REUSA || "") && /^[0-9a-f]{40}$/.test(process.env.REUSA_ARBOL || "") ? process.env.REUSA : "";')
+      || !tu.includes('const porReuso = !!reusa && !docs && (k === "alreves" || k === "regresion" || k === "dispositivos");')
+      || !tu.includes('const deReuso = "reusa la corrida " + reusa + " (mismo árbol " + process.env.REUSA_ARBOL + ")";') || !tu.includes('console.log("::notice::" + deReuso);'))
+      falla(G, Y, 0, "«la tubería» perdona lo saltado por el reuso solo en un push, solo en los tres carriles largos y con un reuso de verdad (corrida y árbol), y lo dice: «reusa la corrida N (mismo árbol T)»");
   },
 
   /* 22 nov · La lista de archivos de git con -z. Sin él, git devuelve un nombre con ñ, acento o comillas entre comillas y con escapes
@@ -13685,7 +13792,7 @@ const guardianes = {
       const ent = (t = "entradas: alcance=todo · solo=«» · aprobar=no · medir=no") => [{ name: "Run actions/checkout@v4" }, { name: "Run node scripts/ci/alcance.mjs || echo \"alcance=todo\" >> \"$GITHUB_OUTPUT\"" }, { name: t }];
       const DSP = ["iphone-se", "iphone-15", "iphone-15-pro-max", "pixel", "galaxy", "ipad", "escritorio-1024", "escritorio-1280", "escritorio-1440"];
       const base = (e) => [j("alcance (todo o solo documentos)", "success", ent(e)), j("verificación · señal rápida (tipos · guardianes · textos)"), j("verificación · contratos (Stripe · WhatsApp y SMS · push · tiendas · OIDC · Wallet · SES)"), j("verificación · imágenes y producción como código"), j("verificación · base real (migraciones · ayuda · legales · cadenas · semilla)"), j("tipos · build · guardianes"), j("seguridad · Semgrep (reglas propias) · dependencias"), j("web · build una vez para todos los grupos"),
-        ...[1, 2, 3, 4, 5, 6].map((i) => j(`punta a punta · al revés · ${i}/6`)), ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => j(`punta a punta · todas las fases · ${i}/8`)), ...DSP.map((d) => j(`dispositivo · ${d}`)),
+        ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => j(`punta a punta · al revés · ${i}/8`)), ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((i) => j(`punta a punta · todas las fases · ${i}/12`)), ...DSP.map((d) => j(`dispositivo · ${d}`)),
         j("confirmación · ${{ matrix.nombre }}", "skipped"), j("punta a punta · ancho ${{ matrix.id }}", "skipped"), j("la tubería (verde si todo lo que esta corrida pide salió en verde; el resumen dice qué no corrió)")];
       const conConf = () => [...base().filter((x) => !/^(punta a punta · todas las fases|confirmación)/.test(x.name)), ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap((i) => [j(`confirmación · dos veces seguidas · ${i}/8`), j(`confirmación · barajada · ${i}/8`)])];
       const CP = [
@@ -13706,7 +13813,7 @@ const guardianes = {
         ["corrida roja", run({ conclusion: "failure" }), base(), false],
         ["falta un dispositivo", run(), base().filter((x) => x.name !== "dispositivo · pixel"), false],
         ["un trabajo de la verificación saltado (contratos)", run(), base().map((x) => (/^verificación · contratos/.test(x.name) ? j(x.name, "skipped") : x)), false],
-        ["una parte de «al revés» saltada", run(), base().map((x) => (x.name === "punta a punta · al revés · 2/6" ? j(x.name, "skipped") : x)), false],
+        ["una parte de «al revés» saltada", run(), base().map((x) => (x.name === "punta a punta · al revés · 2/8" ? j(x.name, "skipped") : x)), false],
         ["confirmar=si con la barajada incompleta", run({ event: "workflow_dispatch" }), conConf().filter((x) => x.name !== "confirmación · barajada · 8/8"), false],
         ["sin trabajos", run(), [], false],
       ];
@@ -18031,7 +18138,7 @@ const guardianes = {
      24 nov · Más rápida, nunca más floja (decisión AM): (3) la dirigida va en 8 partes (PARTES_DIRIGIDA de scripts/ci/subir.mjs; ci.yml acepta 8), y en 4 si lleva 4 o menos de punta a punta
      (PARTES_DIRIGIDA_CHICA; ci.yml acepta 4 y su matriz abre 4);
      (4) «todas las fases» (y «anchos») corren solo las de punta a punta de «solo» (--sin-alreves: las al revés las corre su carril entero; 43 de las
-     283 de 45422260550 corrían dos veces) y el corredor lo cumple de verdad; (5) «al revés» va en 6 partes POR TIEMPO (pruebas/reparto-alreves.json,
+     283 de 45422260550 corrían dos veces) y el corredor lo cumple de verdad; (5) «al revés» va en 8 partes POR TIEMPO (pruebas/reparto-alreves.json,
      medido de los registros): cada suite en una parte y una sola, la parte la de la biblioteca, y ninguna pasa de 4/3 del óptimo posible (la cota de
      LPT; por posición, la más larga tenía 417 s contra una cota de 308); el archivo de duraciones al día (una suite que ya no existe, rojo; más de
      10 sin medir, rojo). */
@@ -18042,21 +18149,22 @@ const guardianes = {
     const rg = job("regresion"), al = job("alreves"), ca = job("cambios"), an = job("anchos");
     // 22 nov (tanda 4) · «al revés» en su propio trabajo, con partes fijas: ni «partes» ni «solo» lo cambian (una dirigida corre «al revés» entero,
     // decisiones AD/AF). Su nombre «· i/n» es el que scripts/ci/corrida.mjs cuenta. 24 nov · En 6 (antes 3).
-    if (!al.includes("\n      matrix:\n        parte: [1, 2, 3, 4, 5, 6]\n") || /inputs\.(partes|solo)/.test(al)) falla(G, Y, 0, "«alreves»: 6 partes fijas (matrix parte: [1, 2, 3, 4, 5, 6]); ni «partes» ni «solo» lo cambian");
-    if (!al.includes("run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/6\n")) falla(G, Y, 0, "«alreves»: corre --grupo alreves --parte i/6 (entero, también en una dirigida)");
-    if (!al.includes("    name: punta a punta · al revés · ${{ matrix.parte }}/6\n")) falla(G, Y, 0, "«alreves»: el nombre de cada parte es «· i/6» (scripts/ci/corrida.mjs cuenta las partes por el nombre)");
+    if (!al.includes("\n      matrix:\n        parte: [1, 2, 3, 4, 5, 6, 7, 8]\n") || /inputs\.(partes|solo)/.test(al)) falla(G, Y, 0, "«alreves»: 8 partes fijas (matrix parte: [1, 2, 3, 4, 5, 6, 7, 8]); ni «partes» ni «solo» lo cambian");
+    if (!al.includes("run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/8\n")) falla(G, Y, 0, "«alreves»: corre --grupo alreves --parte i/8 (entero, también en una dirigida)");
+    if (!al.includes("    name: punta a punta · al revés · ${{ matrix.parte }}/8\n")) falla(G, Y, 0, "«alreves»: el nombre de cada parte es «· i/8» (scripts/ci/corrida.mjs cuenta las partes por el nombre)");
     // 24 nov · La dirigida en 8 partes (la orden la arma subir.mjs con PARTES_DIRIGIDA; ci.yml tiene que aceptarla), y la chica (hasta 4 de punta a
     // punta) en 4 (PARTES_DIRIGIDA_CHICA): ci.yml acepta "4" y la matriz de «todas las fases» abre [1,2,3,4] (sin eso, la chica no lanza o queda 1/4 sola).
     { const S = "scripts/ci/subir.mjs", sub = existsSync(S) ? sinComent(S) : "";
-      if (!/^export const PARTES_DIRIGIDA = 8;$/m.test(sub)) falla(G, S, 0, "la dirigida va en 8 partes (export const PARTES_DIRIGIDA = 8), repartidas por tiempo");
-      if (!/\n      partes:\n[\s\S]*?options: \[[^\]]*"8"[^\]]*\]/.test(y)) falla(G, Y, 0, "el input «partes» de ci.yml acepta 8 (la dirigida va en 8)");
+      if (!/^export const PARTES_DIRIGIDA = 12;$/m.test(sub)) falla(G, S, 0, "la dirigida va en 12 partes (export const PARTES_DIRIGIDA = 12), repartidas por tiempo");
+      if (!/\n      partes:\n[\s\S]*?options: \[[^\]]*"12"[^\]]*\]/.test(y)) falla(G, Y, 0, "el input «partes» de ci.yml acepta 12 (la dirigida va en 12)");
       if (/^export const PARTES_DIRIGIDA_CHICA = 4;$/m.test(sub)) {
         if (!/\n      partes:\n[\s\S]*?options: \[[^\]]*"4"[^\]]*\]/.test(y)) falla(G, Y, 0, "el input «partes» de ci.yml acepta 4 (la dirigida chica va en 4)");
-        if (!rg.includes("(inputs.partes || '8') == '4' && '[1,2,3,4]'")) falla(G, Y, 0, "la matriz de «todas las fases» abre [1,2,3,4] con partes=4 (la dirigida chica)");
+        if (!rg.includes("(inputs.partes || '12') == '4' && '[1,2,3,4]'")) falla(G, Y, 0, "la matriz de «todas las fases» abre [1,2,3,4] con partes=4 (la dirigida chica)");
       } }
     // 24 nov · «todas las fases» y «anchos» corren solo las de punta a punta: las al revés de «solo» no se repiten fuera de su carril.
-    const SA = "--parte ${{ matrix.parte }}/${{ inputs.partes || '8' }} --reintentar --sin-alreves\n";
-    for (const [k, t] of [["regresion", rg], ["anchos", an]]) {
+    // 4 dic · La regresión lleva «inputs.partes || '12'»; los anchos siguen en 8 (inputs.partes == '12' && '8' || …).
+    const SA12 = "--parte ${{ matrix.parte }}/${{ inputs.partes || '12' }} --reintentar --sin-alreves\n", SA8 = "--parte ${{ matrix.parte }}/${{ (inputs.partes == '12' && '8' || inputs.partes || '8') }} --reintentar --sin-alreves\n";
+    for (const [k, t, SA] of [["regresion", rg, SA12], ["anchos", an, SA8]]) {
       if (t.split(SA).length - 1 !== 1 || (t.match(/--sin-alreves/g) ?? []).length !== 1) falla(G, Y, 0, `«${k}»: su corrida lleva --sin-alreves (las al revés de «solo» las corre su carril entero, no se repiten aquí)`);
       if (/contains\(inputs\.solo, 'alreves'\)|apt-get install -y -q age\b/.test(t)) falla(G, Y, 0, `«${k}»: sin el paso de age para pruebas al revés (aquí ya no corre ninguna)`);
     }
@@ -18072,7 +18180,7 @@ const guardianes = {
     const lista = (a) => { try { return (/existen: (.*)$/m.exec(execSync(`node ${C} ${a} --comprobar`, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 30_000 }))?.[1] ?? "").trim().split(" ").filter(Boolean); } catch { return null; } };
     const e2eUna = archivos.find((f) => /^pruebas\/e2e\/[a-z][^/_]*\.cjs$/.test(f))?.split("/").pop().replace(/\.cjs$/, "");
     if (una && e2eUna) { const v = lista(`${una} ${e2eUna} --sin-alreves`); if (!v || v.join(" ") !== e2eUna) falla(G, C, 0, `--sin-alreves deja fuera las pruebas al revés de la selección (con ${una} ${e2eUna} corre: ${(v ?? ["(no corrió)"]).join(" ")})`); }
-    // 24 nov · «al revés» en 6 partes por tiempo: cada suite una vez, la parte de la biblioteca, ninguna por encima de la cota de LPT.
+    // 24 nov · «al revés» en 8 partes por tiempo: cada suite una vez, la parte de la biblioteca, ninguna por encima de la cota de LPT.
     let RP = null; try { RP = createRequire(import.meta.url)("../pruebas/lib/reparto.cjs"); } catch (e) { return falla(G, "pruebas/lib/reparto.cjs", 0, `no carga: ${String(e?.message ?? e).slice(0, 160)}`); }
     const AR = RP.ARCHIVO_ALREVES ?? "pruebas/reparto-alreves.json";
     let dur = null; try { dur = JSON.parse(readFileSync(AR, "utf8")); } catch (e) { falla(G, AR, 0, `falta o no se deja leer (las duraciones del carril «al revés»: node scripts/ci/repartir.mjs --alreves --duraciones …): ${String(e?.message ?? e).slice(0, 120)}`); }
@@ -18080,24 +18188,24 @@ const guardianes = {
     if (!todas?.length) return falla(G, C, 0, "--grupo alreves --comprobar no da la lista de las suites al revés");
     if (dur) for (const x of RP.comprobarAlReves?.(dur, todas) ?? [{ falla: true, msg: "falta comprobarAlReves en pruebas/lib/reparto.cjs" }]) { if (x.falla) falla(G, AR, 0, x.msg); else avisos.push(`[${G}] ${AR} — ${x.msg}`); }
     const segAl = (x) => { const v = Number(dur?.seg?.[x]); return Number.isFinite(v) && v >= 0 ? v : 60; };
-    const partes = [1, 2, 3, 4, 5, 6].map((i) => lista(`--grupo alreves --parte ${i}/6`));
-    if (partes.some((v) => !v)) return falla(G, C, 0, "--grupo alreves --parte i/6 --comprobar no corre (una parte vacía o rota)");
+    const partes = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => lista(`--grupo alreves --parte ${i}/8`));
+    if (partes.some((v) => !v)) return falla(G, C, 0, "--grupo alreves --parte i/8 --comprobar no corre (una parte vacía o rota)");
     const juntas = partes.flat();
-    if (juntas.length !== todas.length || new Set(juntas).size !== todas.length || todas.some((x) => !juntas.includes(x))) falla(G, C, 0, `las 6 partes de «al revés» corren ${juntas.length} suites (${new Set(juntas).size} distintas) de ${todas.length}: cada una, una vez`);
-    partes.forEach((v, k) => { const esp = RP.parteAlReves?.(process.cwd(), todas, k + 1, 6); if (JSON.stringify(v) !== JSON.stringify(esp)) falla(G, C, 0, `--grupo alreves --parte ${k + 1}/6 no corre la parte ${k + 1} del reparto por tiempo (${AR}): corre ${v.slice(0, 5).join(" ")}…`); });
-    const tot = todas.reduce((t, x) => t + segAl(x), 0), mayor = Math.max(...todas.map(segAl)), cota = Math.ceil((4 / 3) * Math.max(tot / 6, mayor)), cargas = partes.map((v) => v.reduce((t, x) => t + segAl(x), 0));
-    if (Math.max(...cargas) > cota) falla(G, C, 0, `«al revés» no va por tiempo: la parte más larga suma ${Math.max(...cargas)} s y LPT nunca pasa de ${cota} s (4/3 de máx(media ${Math.round(tot / 6)} s, la suite más larga ${mayor} s)); partes: ${cargas.join(" ")}`);
+    if (juntas.length !== todas.length || new Set(juntas).size !== todas.length || todas.some((x) => !juntas.includes(x))) falla(G, C, 0, `las 8 partes de «al revés» corren ${juntas.length} suites (${new Set(juntas).size} distintas) de ${todas.length}: cada una, una vez`);
+    partes.forEach((v, k) => { const esp = RP.parteAlReves?.(process.cwd(), todas, k + 1, 8); if (JSON.stringify(v) !== JSON.stringify(esp)) falla(G, C, 0, `--grupo alreves --parte ${k + 1}/8 no corre la parte ${k + 1} del reparto por tiempo (${AR}): corre ${v.slice(0, 5).join(" ")}…`); });
+    const tot = todas.reduce((t, x) => t + segAl(x), 0), mayor = Math.max(...todas.map(segAl)), cota = Math.ceil((4 / 3) * Math.max(tot / 8, mayor)), cargas = partes.map((v) => v.reduce((t, x) => t + segAl(x), 0));
+    if (Math.max(...cargas) > cota) falla(G, C, 0, `«al revés» no va por tiempo: la parte más larga suma ${Math.max(...cargas)} s y LPT nunca pasa de ${cota} s (4/3 de máx(media ${Math.round(tot / 8)} s, la suite más larga ${mayor} s)); partes: ${cargas.join(" ")}`);
     // 29 nov · Y con un reparto de PRUEBA, fijo y con duraciones desiguales: la comprobación de arriba depende de las duraciones reales del día (con las de hoy,
-    // quitar el reparto por tiempo ya no deja una parte desbalanceada y no se cazaba). Aquí dos suites de 50 s caen juntas en la parte 1 si se reparte por
+    // quitar el reparto por tiempo ya no deja una parte desbalanceada y no se cazaba). Aquí dos suites de 50 s (la 0 y la 8) caen juntas en la parte 1 si se reparte por
     // posición (100 s contra una cota de 67), y por tiempo quedan separadas.
     {
       const nodeRequire = createRequire(import.meta.url), fsx = nodeRequire("node:fs"), osx = nodeRequire("node:os");
-      const sel = Array.from({ length: 24 }, (_, k) => `zz-sint-${String(k).padStart(2, "0")}`), seg = Object.fromEntries(sel.map((x, k) => [x, k % 6 === 0 && k < 12 ? 50 : 1]));
+      const sel = Array.from({ length: 24 }, (_, k) => `zz-sint-${String(k).padStart(2, "0")}`), seg = Object.fromEntries(sel.map((x, k) => [x, k % 8 === 0 && k < 16 ? 50 : 1]));
       const dir = fsx.mkdtempSync(join(osx.tmpdir(), "reparto-sintetico-"));
       try {
         fsx.mkdirSync(join(dir, "pruebas"), { recursive: true }); fsx.writeFileSync(join(dir, AR), JSON.stringify({ seg }));
-        const tot2 = sel.reduce((t, x) => t + seg[x], 0), cota2 = Math.ceil((4 / 3) * Math.max(tot2 / 6, 50));
-        const porArchivo = [1, 2, 3, 4, 5, 6].map((i) => RP.parteAlReves(dir, sel, i, 6)), porFuncion = RP.repartirPorTiempo({ sel, n: 6, seg, orden: sel }).partes;
+        const tot2 = sel.reduce((t, x) => t + seg[x], 0), cota2 = Math.ceil((4 / 3) * Math.max(tot2 / 8, 50));
+        const porArchivo = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => RP.parteAlReves(dir, sel, i, 8)), porFuncion = RP.repartirPorTiempo({ sel, n: 8, seg, orden: sel }).partes;
         for (const [que, ps] of [["parteAlReves", porArchivo], ["repartirPorTiempo", porFuncion]]) {
           const c2 = ps.map((v) => (v ?? []).reduce((t, x) => t + seg[x], 0));
           if ((ps.flat().length !== sel.length) || Math.max(...c2) > cota2) falla(G, "pruebas/lib/reparto.cjs", 0, `«al revés» no va por tiempo: la parte más larga suma ${Math.max(...c2)} s y LPT nunca pasa de ${cota2} s con un reparto de prueba fijo (${que}; partes: ${c2.join(" ")})`);
@@ -18129,6 +18237,10 @@ const guardianes = {
     const n = rep?.partes?.length ?? 0, GR = "--grupo fase1,fase2,fase3,fase4,fase5,fase6,fase7,fase8,fase9,varios";
     const corre = (a) => { try { return (/existen: (.*)$/m.exec(execSync(`node ${C} ${a} --comprobar`, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 30_000 }))?.[1] ?? "").trim().split(" ").filter(Boolean); } catch { return null; } };
     const cat = RP.catalogo(process.cwd());
+    // 4 dic · Con el reparto recién rebalanceado (LPT) la asignación guardada y el reparto por tiempo dan lo mismo: quitar la rama de la asignación ya no
+    // se vería en lo que corre cada parte, así que se mira también el texto del corredor (la entera con la n de la asignación usa parteDe, con la barajada fuera).
+    if (!/if \(!flag\("--barajar"\) && carril === "e2e" && RP\.esEntera\(RAIZ, nombres\) && RP\.leer\(RAIZ\)\?\.partes\?\.length === n\) \{ parte = RP\.parteDe\(/.test(sinComent(C)))
+      falla(G, C, 0, `--parte 1/${n} de la punta a punta no corre la parte 1 de ${A}: el corredor ya no usa la asignación guardada (parteDe) sin barajar y con su n`);
     if (n > 1) {
       const todas = [];
       for (let i = 1; i <= n; i++) {
@@ -18141,8 +18253,11 @@ const guardianes = {
       if (todas.length && (todas.length !== cat.length || new Set(todas).size !== cat.length)) falla(G, C, 0, `las ${n} partes corren ${todas.length} pruebas (${new Set(todas).size} distintas) de ${cat.length}: cada una, una vez`);
       const b = corre(`${GR} --parte 1/${n} --barajar 7`);
       if (!b || JSON.stringify(b) === JSON.stringify(RP.parteDe(process.cwd(), rep, cat, 1, n))) falla(G, C, 0, "--barajar no puede usar la asignación (es el detector de dependencias de orden: reparte al azar)");
-      const otra = corre(`${GR} --parte 1/${n + 1}`), posOtra = cat.filter((_, k) => k % (n + 1) === 0);
-      if (!otra || JSON.stringify(otra) !== JSON.stringify(posOtra)) falla(G, C, 0, `con otra n (--parte 1/${n + 1}) el corredor reparte por posición`);
+      // 4 dic · Con otra n (la confirmación va en 8 y la asignación es de 12) la entera va POR TIEMPO (parteSubconjunto), no por posición (partes de 26–40 min).
+      for (const k of [n + 1, 8]) {
+        const otra = corre(`${GR} --parte 1/${k}`), esp = k === n ? null : RP.parteSubconjunto(process.cwd(), rep, cat, 1, k);
+        if (k !== n && (!otra || !esp || JSON.stringify(otra) !== JSON.stringify(esp))) falla(G, C, 0, `con otra n (--parte 1/${k}) el corredor reparte por tiempo (parteSubconjunto), no por la asignación de ${n} ni por posición`);
+      }
     }
     // 24 nov · Una dirigida (una selección que no es la punta a punta entera), por tiempo. La muestra: una de cada tres del catálogo más sus
     // requisitos (cerrada: ningún requisito corre por dentro, así el tiempo de cada parte es el de sus pruebas), en 8 partes como la dirigida.
@@ -19530,7 +19645,7 @@ const guardianes = {
     if (!/if \(!revisado\) avisarSiLlena\(/.test(t)) falla(G, L, 0, "telNuevo avisa al pasar del 90 %");
     if (!/throw new Error\(mensajeSinLibres\(/.test(t)) falla(G, L, 0, "el error final de «no queda un teléfono libre» sale de mensajeSinLibres (con la orden)");
     if (existsSync(NN) && !/^[^/\n]*TL\.avisarSiLlena\(/m.test(readFileSync(NN, "utf8"))) falla(G, NN, 0, "telLibre avisa al pasar del 90 % (avisarSiLlena de telefono-libre.cjs)");
-    // 30 nov (main 46363417182, al revés 1/6: «users_phone_key» en fusion9b) · Dos asignadores del mismo proceso no dan el mismo número: fusion9b toma 50
+    // 30 nov (main 46363417182, al revés 1/8: «users_phone_key» en fusion9b) · Dos asignadores del mismo proceso no dan el mismo número: fusion9b toma 50
     // libres de golpe y los usa poco a poco; telLibre elegía uno libre EN LA BASE que podía ser de esa pila. Todos miran lo ya entregado y anotan lo que dan.
     if (!/const entregados = new Set\(\);/.test(t) || !/!yaEntregado\(prefijo \+ x\)/.test(t) || !/return out\.slice\(0, cuantos\)\.map\(entregar\);/.test(t)) falla(G, L, 0, "libresDesde (telefonoLibre y telefonosLibres) salta lo ya entregado en este proceso (yaEntregado) y anota lo que da (entregar): si no, dos asignadores dan el mismo número");
     if (!/!yaEntregado\(PREFIJO \+ x\)\) return entregar\('\+1' \+ PREFIJO \+ x\);/.test(t)) falla(G, L, 0, "telNuevo salta lo ya entregado en este proceso y anota lo que da (entregar)");
@@ -19896,7 +20011,7 @@ const guardianes = {
     if ((c.match(/await correrUna\(t\)/g) ?? []).length !== 2) falla(G, C, 0, "una prueba se corre una vez y, si falla, UNA vez más (ni más ni un bucle)");
     if (!/else r = \{ \.\.\.r2, error: `\$\{r2\.error\} · dos veces seguidas/.test(c)) falla(G, C, 0, "la que falla dos veces es roja");
     if (!/console\.log\(`INESTABLES \(\$\{inestables\.length\}\)/.test(c) || !/GITHUB_STEP_SUMMARY/.test(c) || !/inestables\.json/.test(c)) falla(G, C, 0, "las inestables se dicen: al final de la corrida, en inestables.json y en el resumen del trabajo");
-    if (y.split("--parte ${{ matrix.parte }}/${{ inputs.partes || '8' }} --reintentar").length - 1 !== 4 || (y.match(/--reintentar/g) ?? []).length !== 4) falla(G, Y, 0, "los cuatro carriles largos del CI (regresión, las dos pasadas de la confirmación y los anchos) llevan --reintentar");
+    if (y.split("--parte ${{ matrix.parte }}/${{ inputs.partes || '12' }} --reintentar").length - 1 !== 1 || y.split("--parte ${{ matrix.parte }}/${{ (inputs.partes == '12' && '8' || inputs.partes || '8') }} --reintentar").length - 1 !== 3 || (y.match(/--reintentar/g) ?? []).length !== 4) falla(G, Y, 0, "los cuatro carriles largos del CI (regresión, las dos pasadas de la confirmación y los anchos) llevan --reintentar");
   },
   /* 9t · subidaReintenta (20 nov, confirmación 44734711575, msg9t en el iPhone SE): una foto normal recién elegida llegó al servidor sin
      archivo («No llegó la foto», 400). La app la reintenta UNA vez con el archivo original (lib/subir-foto.ts, mandar) y el servidor deja dicho
@@ -22692,7 +22807,20 @@ const guardianes = {
     const o5 = SUBIR.ordenDirigida?.({ rama: "r", nombres: ["a1x", "a2x", "a3x", "a4x", "a5x"], esE2e: todas }) ?? [], o0 = SUBIR.ordenDirigida?.({ rama: "r", nombres: ["a1x", "a2x", "a3x", "a4x", "a5x"], esE2e: () => false }) ?? [];
     if (!o.includes(`partes=${SUBIR.PARTES_DIRIGIDA_CHICA}`) || !o0.includes(`partes=${SUBIR.PARTES_DIRIGIDA_CHICA}`) || !o5.includes(`partes=${SUBIR.PARTES_DIRIGIDA}`) || !o.includes("alcance=regresion") || o.slice(0, 3).join(" ") !== "workflow run ci.yml")
       falla(G, S, 0, "la dirigida va siempre en partes: ordenDirigida lleva alcance=regresion y partes=PARTES_DIRIGIDA_CHICA (hasta 4 de punta a punta) o PARTES_DIRIGIDA (más)");
-    if ((s.match(/["']workflow["'],\s*["']run["'],\s*["']ci\.yml["']/g) ?? []).length !== 1) falla(G, S, 0, "ci.yml se lanza desde un solo sitio (ordenDirigida)");
+    // 4 dic (decisión BE) · Dos órdenes y nada más: ordenCompleta (--dirigida: alcance=todo, sin «solo», en PARTES_DIRIGIDA partes; la reusa el push
+    // a main del mismo árbol) y ordenDirigida (el repaso, con «solo»). --dirigida usa la completa; --subir exige como evidencia una corrida COMPLETA.
+    {
+      const LANZA = /["']workflow["'],\s*["']run["'],\s*["']ci\.yml["']/g, una = (t) => (t.match(LANZA) ?? []).length === 1;
+      const oc = /export function ordenCompleta\([\s\S]*?\n\}/.exec(s)?.[0] ?? "", od = /export function ordenDirigida\([\s\S]*?\n\}/.exec(s)?.[0] ?? "";
+      if ((s.match(LANZA) ?? []).length !== 2 || !una(oc) || !una(od)) falla(G, S, 0, "ci.yml se lanza desde dos sitios y nada más: ordenCompleta (--dirigida) y ordenDirigida (el repaso)");
+      const ocv = SUBIR.ordenCompleta?.({ rama: "r" }) ?? [];
+      if (ocv.join(" ") !== `workflow run ci.yml --repo ${SUBIR.REPO} --ref r -f alcance=todo -f partes=${SUBIR.PARTES_DIRIGIDA}`) falla(G, S, 0, "BE: --dirigida lanza una corrida COMPLETA: ordenCompleta da alcance=todo y partes=PARTES_DIRIGIDA, sin «solo» ni nada más");
+      const dg3 = /async function cmdDirigida\([\s\S]*?\n\}/.exec(s)?.[0] ?? "";
+      if (!dg3.includes("const o = ordenCompleta({ rama, repo });") || /ordenDirigida\(/.test(dg3)) falla(G, S, 0, "BE: --dirigida lanza la corrida COMPLETA (ordenCompleta), no la regresión de lo propuesto con «solo» (ordenDirigida es del repaso)");
+      const be3 = /export async function buscarEvidencia\([\s\S]*?\n\}/.exec(s)?.[0] ?? "", ec3 = /export function evaluarCorrida\([\s\S]*?\n\}/.exec(s)?.[0] ?? "";
+      if (!/evaluarCorrida\(\{ run: r, [^\n]*, completa: true, reintento \}\)/.test(be3) || !ec3.includes("const t = trabajosCompletos(trabajos);\n      if (!t.ok) return no("))
+        falla(G, S, 0, "BE: --subir exige como evidencia una corrida COMPLETA de ese árbol (buscarEvidencia con completa: true y evaluarCorrida con trabajosCompletos); con «solo», solo el repaso de la cadena (AU)");
+    }
     // 4. La clase «despliegue» cubre lo que leen deploy.sh (sus «$REPO/…»), compose (contexto y receta de cada build) y el trabajo «imagenes».
     const y = readFileSync(Y, "utf8"), img = /\n  imagenes:\n[\s\S]*?(?=\n  [a-z]+:\n|$)/.exec(y)?.[0] ?? "";
     const leidas = [[".dockerignore", "la huella de la imagen"]];

@@ -7,7 +7,10 @@
                                                                      orden exacta de «gh workflow run», y qué falta para subir.
      --dirigida [--mas "a b"]      lanza la dirigida (SIEMPRE en partes, decisión AM) en la rama de trabajo, espera sondeando y dice por trabajo
                                    verde/rojo/inestable; de un trabajo rojo, sus 30 últimas líneas útiles. No empuja HEAD. Solo reintenta lo de la red
-                                   (abajo, «reintento de red»).
+                                   (abajo, «reintento de red»). 4 dic (decisión BE) · la dirigida es una corrida COMPLETA (ordenCompleta: alcance=todo,
+                                   sin «solo», en PARTES_DIRIGIDA partes; dispositivos incluidos), no la regresión de lo propuesto: el push a main del
+                                   mismo árbol la reusa (scripts/ci/reuso.mjs) en vez de repetir los carriles largos. Las pruebas de lo tocado siguen
+                                   corriendo aquí a la vez (AY). --repaso no cambia (las rojas + lo tocado, con «solo»).
        varios encargos a la vez    3 dic (punto 3 del fundador) · desde cualquier worktree (rama local que no existe en origin, o HEAD separada) y sin
                                    hacer fila: la corrida va a la RAMA REMOTA DE TRABAJO (SUBIR_RAMA_REMOTA; si no, la local si existe en origin; si no,
                                    la de la copia principal; nunca main, pruebas ni producción). Si su punta no es HEAD, --dirigida y --repaso empujan
@@ -21,6 +24,8 @@
                                    cadena (lo estricto); con ellas, toca la dirigida entera.
      --subir [--ensayo]            a. árbol limpio y al día con origin/main · b. tipos, guardianes y textos sobre ese árbol · c. evidencia del CI
                                    para ESE árbol · d. empuja sin forzar (main primero si hay despliegue) · e. espera a que el sandbox lo sirva.
+                                   4 dic (decisión BE) · la evidencia de c. es una corrida COMPLETA en verde de ese árbol (buscarEvidencia pasa
+                                   completa: true; una dirigida con «solo» ya no vale sola), o la cadena del repaso (AU) que ya existía.
                                    Con --ensayo hace a–c y dice qué empujaría. Cada comprobación imprime «CORRIÓ: …» o «FALTA: …».
        vía rápida de diseño        23 nov (decisión AL, aprobada por el fundador): si la entrega es SOLO de diseño (clase «diseno»: todo lo que no
                                    es documento de trabajo cae en la lista blanca DISENO, nada en NUNCA_DISENO ni con una palabra de
@@ -149,7 +154,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { DOCUMENTOS, veredicto } from "./alcance.mjs";
-import { carrilCompleto, trabajosCompletos } from "./corrida.mjs";
+import { carrilCompleto, DISPOSITIVOS, trabajosCompletos } from "./corrida.mjs";
+import { reusoDe } from "./reuso.mjs";
 
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 /* 29 nov · El disco se mira ANTES de lanzar nada local (pruebas/lib/disco.cjs: el mínimo medido y su porqué). El 29 nov el corredor cayó con ENOSPC al copiar
@@ -164,12 +170,13 @@ export function comprobarDisco({ conCopia = false, conSalida = true, env = proce
 }
 export const REPO = "devpayxer/tolatino";
 // Decisión AM: una dirigida va SIEMPRE en partes (las de una parte tardaban 86–128 min). Guardián subidaConHerramienta.
-// 24 nov · En 8, repartidas POR TIEMPO (pruebas/correr.mjs, LPT con pruebas/reparto.json): en 4 por posición, la de 283 pruebas de 45422260550 tuvo
+// 24 nov · En 8 (4 dic: en 12), repartidas POR TIEMPO (pruebas/correr.mjs, LPT con pruebas/reparto.json): en 4 por posición, la de 283 pruebas de 45422260550 tuvo
 // partes de 26 a 40 min. Guardián dirigidaEnPartes.
-export const PARTES_DIRIGIDA = 8;
+export const PARTES_DIRIGIDA = 12;
 // 24 nov (medido: dirigida 45491710105, 3 pruebas de punta a punta, 18 min) · Con 4 o menos de punta a punta, 8 partes dejaban 5 vacías que ocupan
 // máquinas: las de «al revés» esperaron 4 min en cola y son el camino crítico. Hasta 4, van en PARTES_DIRIGIDA_CHICA (4: sigue en partes, decisión
-// AM, y ci.yml solo acepta 1, 4 u 8). Las al revés no cuentan: corren enteras en su carril de 6. Guardián subidaConHerramienta.
+// AM, y ci.yml solo acepta 1, 4, 8 o 12). Las al revés no cuentan: corren enteras en su carril de 8. 4 dic (decisión BE): la dirigida
+// de --dirigida es completa y va siempre en PARTES_DIRIGIDA; la chica queda para la de --repaso. Guardián subidaConHerramienta.
 export const PARTES_DIRIGIDA_CHICA = 4;
 /** Cuántas partes pide la dirigida: 4 si lleva 4 o menos de punta a punta, si no PARTES_DIRIGIDA. */
 export const partesDirigida = (e2e) => (e2e <= PARTES_DIRIGIDA_CHICA ? PARTES_DIRIGIDA_CHICA : PARTES_DIRIGIDA);
@@ -799,6 +806,13 @@ export function ordenDirigida({ rama, nombres, repo = REPO, esE2e = esE2eDelRepo
   const partes = partesDirigida(nombres.filter((n) => esE2e(n)).length);
   return ["workflow", "run", "ci.yml", "--repo", repo, "--ref", rama, "-f", "alcance=regresion", "-f", `partes=${partes}`, "-f", `solo=${nombres.join(" ")}`];
 }
+/** 4 dic (decisión BE) · La orden de --dirigida: una corrida COMPLETA de ci.yml en la rama de trabajo (alcance=todo, sin «solo»: la punta a punta
+    entera por la asignación de pruebas/reparto.json, «al revés» entero y los 9 dispositivos), en PARTES_DIRIGIDA partes. Es la que reusa el push a
+    main del mismo árbol (scripts/ci/reuso.mjs). El repaso sigue con ordenDirigida. Sin rama, no hay orden. */
+export function ordenCompleta({ rama, repo = REPO }) {
+  if (!rama) return null;
+  return ["workflow", "run", "ci.yml", "--repo", repo, "--ref", rama, "-f", "alcance=todo", "-f", `partes=${PARTES_DIRIGIDA}`];
+}
 const comoTexto = (args) => "gh " + args.map((a) => (/^[\w./=:@-]+$/.test(a) ? a : `'${a.replace(/'/g, "'\\''")}'`)).join(" ");
 
 /* ── La evidencia ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -870,9 +884,9 @@ export function evaluarCorrida({ run, trabajos, registro, rama, repo = REPO, arb
     if (completa) {
       const ent = ev.entradas ?? {};
       const entera = ev.evento === "push" || ((ent.alcance ?? "todo") === "todo" && !String(ent.solo ?? "").trim());
-      if (!entera || ev.solo !== "todas") return no("la entrega toca .github/: hace falta una corrida COMPLETA (alcance=todo, sin «solo») de ese árbol (decisión AM)");
+      if (!entera || ev.solo !== "todas") return no("hace falta una corrida COMPLETA (alcance=todo, sin «solo») de ese árbol (decisiones BE y, si la entrega toca .github/, AM)");
       const t = trabajosCompletos(trabajos);
-      if (!t.ok) return no(`la entrega toca .github/ y la corrida no es completa: ${t.motivo}`);
+      if (!t.ok) return no(`la corrida no es completa: ${t.motivo}`);
     }
     const regOk = carrilCompleto(trabajos, "punta a punta · todas las fases").ok || carrilCompleto(trabajos, "confirmación · dos veces seguidas").ok;
     const cubre = (p) => p.carril === "alreves" || (regOk && (ev.solo === "todas" || ev.solo.includes(p.nombre)));
@@ -885,7 +899,7 @@ export function evaluarCorrida({ run, trabajos, registro, rama, repo = REPO, arb
 }
 
 /* ── Repetir solo lo que falló por la red (3 dic, punto 5 del fundador; cambia AG) ─────────────────────────────────────────────────────────
-   La corrida 47174095173 cayó en «al revés 3/6» por ECONNRESET al bajar el artefacto «web» (actions/download-artifact, dentro del entorno de pruebas);
+   La corrida 47174095173 cayó en «al revés 3/8» por ECONNRESET al bajar el artefacto «web» (actions/download-artifact, dentro del entorno de pruebas);
    se volvió a correr, salió verde y se rechazó (solo valía el primer intento): otra corrida entera, ~25 min. Y la 47202192768 terminó «cancelled»:
    en «seguridad» pnpm/action-setup se quedó sin salida hasta el tope del trabajo (15 min, «The operation was canceled.»). Ahora: si en el intento 1
    TODOS los trabajos rojos cayeron por la infraestructura, demostrable en lo que GitHub guardó de cada uno, la herramienta pide UNA vez
@@ -1088,9 +1102,17 @@ export function analizarDirigida({ run, trabajos, registros = {}, rama, repo = R
     if (!Array.isArray(trabajos) || !trabajos.length) return no("sin trabajos");
     const en = entradasDe(trabajos);
     if (!en.ok) return en;
-    if (en.alcance !== "regresion" || en.vacio) return no(`no es una dirigida (alcance=${en.alcance}${en.vacio ? ", sin «solo»" : ""}; una dirigida es alcance=regresion con «solo»)`);
-    const otro = trabajos.find((j) => OTROS_DE_PRUEBAS.test(nombreJ(j)) && !saltado(j));
-    if (otro) return no(`corrió «${nombreJ(otro).slice(0, 60)}»: en una dirigida solo corren pruebas en «${TRABAJO_REGRESION}» (anchos, confirmación y dispositivos saltados)`);
+    // 4 dic (decisión BE) · Dos formas de dirigida: la de antes (alcance=regresion con «solo»; también un repaso rojo) y la COMPLETA de hoy
+    // (alcance=todo, sin «solo», con el paso de las entradas entero: ordenCompleta). En la completa corren además los 9 dispositivos, que tienen que
+    // estar todos y en verde (si no, no falló solo por pruebas con nombre); anchos y confirmación, saltados en las dos.
+    const completa = en.alcance === "todo" && en.vacio && en.entera;
+    if (!completa && (en.alcance !== "regresion" || en.vacio)) return no(`no es una dirigida (alcance=${en.alcance}${en.vacio ? ", sin «solo»" : ""}; una dirigida es la completa, alcance=todo sin «solo», o alcance=regresion con «solo»)`);
+    const otro = trabajos.find((j) => OTROS_DE_PRUEBAS.test(nombreJ(j)) && !saltado(j) && !(completa && /^dispositivo /.test(nombreJ(j))));
+    if (otro) return no(`corrió «${nombreJ(otro).slice(0, 60)}»: en una dirigida solo corren pruebas en «${TRABAJO_REGRESION}» (y, en la completa, los dispositivos; anchos y confirmación saltados)`);
+    if (completa) {
+      const malD = DISPOSITIVOS.find((d) => { const k = trabajos.filter((j) => nombreJ(j) === `dispositivo · ${d}`); return k.length !== 1 || !verde(k[0]); });
+      if (malD) return no(`no falló solo por pruebas con nombre: «dispositivo · ${malD}» no está una vez y en verde (en la dirigida completa corren los 9)`);
+    }
     const ajeno = trabajos.find((j) => !esDeRegresion(j) && !/^la tubería /.test(nombreJ(j)) && !OTROS_DE_PRUEBAS.test(nombreJ(j)) && !verde(j));
     if (ajeno) return no(`no falló solo por pruebas con nombre: «${nombreJ(ajeno).slice(0, 60)}» terminó ${ajeno?.status}/${ajeno?.conclusion} (todo lo que no es «${TRABAJO_REGRESION}» ni «la tubería» tiene que estar en verde; AU)`);
     const fijo = faltaFijo(trabajos);
@@ -1115,7 +1137,7 @@ export function analizarDirigida({ run, trabajos, registros = {}, rama, repo = R
     const repetidas = [...pedidas].filter((t) => alr.has(t));
     if (repetidas.length) return no(`«${TRABAJO_REGRESION}» corrió pruebas al revés (${repetidas.slice(0, 4).join(" ")}): las corre su carril entero (--sin-alreves)`);
     const fuera = en.solo.filter((t) => !pedidas.has(t) && !alr.has(t));
-    if (fuera.length || (en.entera && [...pedidas].some((t) => !en.solo.includes(t)))) return no(`lo que pidieron las partes no es «solo» de la corrida (${fuera.slice(0, 4).join(" ") || "sobran pedidas"}${fuera.length && alreves === null ? "; sin el catálogo del commit de R1 no sé cuáles son al revés" : ""})`);
+    if (fuera.length || (!completa && en.entera && [...pedidas].some((t) => !en.solo.includes(t)))) return no(`lo que pidieron las partes no es «solo» de la corrida (${fuera.slice(0, 4).join(" ") || "sobran pedidas"}${fuera.length && alreves === null ? "; sin el catálogo del commit de R1 no sé cuáles son al revés" : ""})`);
     return { ok: true, id: run.id, sha: run.head_sha, solo: [...pedidas], verdes: [...verdes], rojas: [...rojas], inestables: [...inestables] };
   } catch (err) {
     return no(`error: ${motivoDe(err)}`);
@@ -1325,7 +1347,9 @@ export async function buscarEvidencia({ p, rama, repo = REPO, arbolHead, io }) {
     let registro = "";
     if (tub.length === 1) { try { registro = await io.registro(tub[0].id); } catch { motivos.push(`${r.id}: no pude leer el registro de «la tubería»`); continue; } }
     const reintento = await intento1DeRed(io, r);
-    const v = evaluarCorrida({ run: r, trabajos, registro, rama, repo, arbolHead, arbolDeRun, difRunHead, propuesta: p.d.pruebas, completa: p.ex.corrida === "completa", reintento });
+    // 4 dic (decisión BE) · Siempre una corrida COMPLETA (alcance=todo, sin «solo», todos sus carriles y dispositivos): la dirigida con «solo» ya no
+    // es evidencia sola; lo que sí sigue valiendo con «solo» es el repaso de la cadena (abajo, AU).
+    const v = evaluarCorrida({ run: r, trabajos, registro, rama, repo, arbolHead, arbolDeRun, difRunHead, propuesta: p.d.pruebas, completa: true, reintento });
     if (v.ok) return { hallada: r, cadena: null, motivos, motivosCadena, firmas: v.firmas ?? null };
     motivos.push(`${r.id}: ${v.motivo}`);
     candidatas.push({ run: r, trabajos, registro, arbolDeRun, difRunHead, reintento });
@@ -1606,16 +1630,16 @@ function imprimirPlan({ base, rama, p }) {
     if (ex.corrida === "despues") console.log("  (la dirigida de abajo NO se exige antes de subir: es la lista de pruebas a mirar DESPUÉS, en la corrida del push a main)");
     console.log(`dirigida propuesta: ${d.pruebas.length} prueba(s)${d.alrevesEntero ? " · y «al revés» ENTERO (toca guardianes/run.mjs, pruebas/correr.mjs o pruebas/lib/)" : ""}`);
     for (const t of d.pruebas) console.log(`  · ${t.nombre} (${t.carril}: ${t.por.join(", ")})`);
-    console.log("  («al revés» corre entero en toda dirigida: el trabajo «punta a punta · al revés · i/6» no mira «solo», y «todas las fases» corre solo las de punta a punta)");
+    console.log("  («al revés» corre entero en toda dirigida: el trabajo «punta a punta · al revés · i/8» no mira «solo», y «todas las fases» corre solo las de punta a punta)");
     if (!p.esHead) console.log(`  (nombres comprobados contra el catálogo de ${head.slice(0, 12)}; con HEAD se comprueban con pruebas/correr.mjs --comprobar)`);
     for (const e of d.errores) console.log(`  ✗ ${e}`);
-    const o = ordenDirigida({ rama, nombres: d.pruebas.map((t) => t.nombre) });
-    if (ex.corrida === "completa") console.log(`orden: gh workflow run ci.yml --repo ${REPO} --ref ${rama} -f alcance=todo  (toca .github/: corrida COMPLETA, decisión AM)`);
-    else console.log(o ? `orden: ${comoTexto(o)}` : "orden: ninguna (nada del diff nombra una prueba: añade --mas \"…\")");
+    // 4 dic (decisión BE) · --dirigida lanza siempre la corrida COMPLETA; la propuesta de arriba es lo que corre aquí antes y lo que se mira en ella.
+    const o = ordenCompleta({ rama });
+    console.log(o ? `orden (--dirigida, corrida COMPLETA, decisión BE${ex.corrida === "completa" ? "; toca .github/, AM" : ""}): ${comoTexto(o)}` : "orden: ninguna (sin rama de trabajo)");
   }
   console.log("qué falta para subir:");
   console.log(`  · local, sobre el árbol limpio: ${ex.locales.map((k) => (k === "build" ? `build de la web (${PASOS_LOCALES.build[0]} ${PASOS_LOCALES.build[1].join(" ")})` : k)).join(", ")}`);
-  console.log(`  · CI: ${ex.corrida === "ninguna" ? "nada (solo documentos)" : ex.corrida === "despues" ? "nada ANTES de subir (vía rápida de diseño, AL): la punta a punta y «al revés» corren DESPUÉS, en la corrida del push a main; lo que cacen se arregla en el bloque siguiente" : ex.corrida === "completa" ? "una corrida COMPLETA en verde de este árbol en la rama de trabajo" : "la dirigida de arriba en verde, de este árbol (o uno que difiera solo en documentos de trabajo)"}`);
+  console.log(`  · CI: ${ex.corrida === "ninguna" ? "nada (solo documentos)" : ex.corrida === "despues" ? "nada ANTES de subir (vía rápida de diseño, AL): la punta a punta y «al revés» corren DESPUÉS, en la corrida del push a main; lo que cacen se arregla en el bloque siguiente" : ex.corrida === "completa" ? "una corrida COMPLETA en verde de este árbol en la rama de trabajo" : "la dirigida COMPLETA (node scripts/ci/subir.mjs --dirigida) en verde, de este árbol (o uno que difiera solo en documentos de trabajo; decisión BE), o una dirigida roja + su repaso en verde (AU)"}`);
   if (cod?.pruebasAqui) console.log(`  · por la vía rápida de código (AV): en vez de la dirigida, main en verde y las pruebas de lo tocado aquí, contra el servidor de desarrollo de este árbol (${urlLocal()}, con su base al día)`);
   if (c.clases.includes("sensible")) console.log("  · sensible: lo revisa un modelo distinto del que lo escribió (regla 14; esta herramienta no lo puede comprobar)");
   console.log(`  · empuje: ${ex.mainPrimero ? "main primero, esperar «verificación · imágenes» en verde, después pruebas" : "git push --atomic origin HEAD:main HEAD:pruebas"}`);
@@ -2380,8 +2404,11 @@ async function cmdDirigida({ mas, sinLocal = false }) {
   try { git("fetch", "-q", "origin", "main"); } catch (e) { throw new SinGithub(`git fetch falló: ${motivoDe(e)}`); }
   const p = await planear({ base: "origin/main", cabeza: "HEAD", mas });
   if (p.d.errores.length) { for (const e of p.d.errores) console.log(`✗ ${e}`); console.log("no se lanzó nada"); return 1; }
-  const nombres = p.d.pruebas.map((t) => t.nombre), o = ordenDirigida({ rama, nombres, repo });
-  if (!o) { console.log("FALTA: la dirigida está vacía (nada del diff nombra una prueba): añade --mas \"…\""); return 1; }
+  // 4 dic (decisión BE) · La corrida del CI es COMPLETA (ordenCompleta: alcance=todo, sin «solo»); la propuesta solo dice qué corre aquí antes (AV/AY)
+  // y qué mirar en la corrida. El push a main del mismo árbol la reusa en vez de repetir los carriles largos.
+  const o = ordenCompleta({ rama, repo });
+  if (!o) { console.log("FALTA: sin rama de trabajo no hay corrida"); return 1; }
+  console.log(`dirigida COMPLETA (decisión BE): toda la punta a punta en ${PARTES_DIRIGIDA} partes, «al revés» entero y los 9 dispositivos · lo tocado: ${p.d.pruebas.map((t) => t.nombre).join(" ") || "(nada del diff nombra una prueba)"}`);
   // AV · Antes de lanzar nada en GitHub, la parte directa de la selección corre aquí (salvo --sin-local, dicho).
   return conLocalYCI({ repo, rama, head, o, local: (ci) => antesDeLanzar({ archivos: p.archivos, head, sinLocal, ci }) });
 }
@@ -2627,7 +2654,7 @@ export async function decidirSubida({ io, ensayo = false, sinViaRapida = false, 
     // 3 dic (punto 5) · Una corrida verde en su intento 2 tras un reintento de red: se dice, con la firma que lo demostró en el intento 1.
     linea(hallada ? { ok: true, linea: `CORRIÓ: evidencia del CI · corrida ${hallada.id} (${hallada.event}, ${hallada.head_sha.slice(0, 12)}) en verde${firmas?.length ? ` en su intento 2, tras el reintento de red (punto 5): el intento 1 cayó solo por la infraestructura · ${lineaDeFirmas(firmas)}` : ""}, de este árbol${hallada.head_sha === p.head ? "" : " salvo documentos de trabajo"}` }
       : cadena ? { ok: true, linea: `CORRIÓ: evidencia del CI encadenada (decisión AU) · R1 = dirigida ${cadena.r1.id} roja (${cadena.r1.head_sha.slice(0, 12)}; rojas: ${cadena.v.rojas.join(" ")}) + R2 = repaso ${cadena.r2.id} en verde, de este árbol${cadena.r2.head_sha === p.head ? "" : " salvo documentos de trabajo"}` }
-      : { ok: false, linea: `FALTA: evidencia del CI para este árbol (${p.ex.corrida === "completa" ? "corrida COMPLETA" : "la dirigida propuesta, o una dirigida roja + su repaso en verde"} en ${io.rama}) · ${motivos.slice(0, 3).join(" · ") || "ninguna corrida en verde en la rama"}` });
+      : { ok: false, linea: `FALTA: evidencia del CI para este árbol (${p.ex.corrida === "completa" ? "corrida COMPLETA" : "la dirigida COMPLETA (--dirigida, decisión BE), o una dirigida roja + su repaso en verde"} en ${io.rama}) · ${motivos.slice(0, 3).join(" · ") || "ninguna corrida en verde en la rama"}` });
     // Los motivos de la cadena, aparte: detrás de los de las corridas verdes no se veían.
     if (!hallada && !cadena) for (const m of motivosCadena.slice(0, 4)) io.decir(`  cadena ${m}`);
   }
@@ -2778,6 +2805,9 @@ export function veredictoDeMain(run, trabajos = []) {
 export function avisoSoloDocumentos(trabajos = []) {
   const largos = (trabajos ?? []).filter((j) => /^(punta a punta|dispositivo) /.test(nombreJ(j)));
   if (largos.some((j) => j?.conclusion && j.conclusion !== "skipped")) return "";
+  // 4 dic (decisión BE) · Un push que reusó una corrida completa del mismo árbol (el paso «reuso: corrida N · árbol T» de su trabajo «alcance»).
+  const ru = reusoDe(trabajos);
+  if (ru) return `AVISO: en esta corrida no corrieron los carriles largos: reusa la corrida ${ru.corrida} (mismo árbol ${ru.arbol.slice(0, 12)}), que los corrió enteros y en verde en su primer intento (decisión BE; scripts/ci/reuso.mjs)`;
   return "AVISO: en esta corrida no corrieron los carriles largos (punta a punta, al revés, dispositivos): ¿un push de solo documentos de trabajo? Su verde no dice nada de ellos; lo de main lo dice la corrida de main del último cambio de código";
 }
 /** 3 dic · Por qué una corrida cancelada es roja: un trabajo en failure o timed_out, sin contar «la tubería» ni «cortar al primer rojo»; o la
@@ -2976,10 +3006,10 @@ async function casos() {
   const o = ordenDirigida({ rama, nombres: ["evt6c", "adm7i"] });
   ok(o.join(" ") === `workflow run ci.yml --repo ${REP} --ref ${rama} -f alcance=regresion -f partes=${PARTES_DIRIGIDA_CHICA} -f solo=evt6c adm7i` && PARTES_DIRIGIDA_CHICA >= 4, "la orden de la dirigida: siempre alcance=regresion y en partes (2 de punta a punta: 4)");
   { const cinco = ["evt6c", "adm7i", "com5g", "rec1j", "pagos2d"], e = (n) => !/^alreves/.test(n);
-    ok(ordenDirigida({ rama, nombres: cinco, esE2e: e }).includes(`partes=${PARTES_DIRIGIDA}`), "5 de punta a punta: PARTES_DIRIGIDA (8)");
+    ok(ordenDirigida({ rama, nombres: cinco, esE2e: e }).includes(`partes=${PARTES_DIRIGIDA}`), "5 de punta a punta: PARTES_DIRIGIDA (12)");
     ok(ordenDirigida({ rama, nombres: ["evt6c", "alreves9a", "alreves9b", "alreves9c", "alreves9d", "alreves9e"], esE2e: e }).includes(`partes=${PARTES_DIRIGIDA_CHICA}`), "las al revés no cuentan para las partes (corren en su carril de 6)");
     ok(ordenDirigida({ rama, nombres: ["alreves9a"], esE2e: e }).includes(`partes=${PARTES_DIRIGIDA_CHICA}`), "sin ninguna de punta a punta: sigue en partes (4), nunca 1");
-    ok([0, 1, 4, 5, 99].every((k) => [PARTES_DIRIGIDA_CHICA, PARTES_DIRIGIDA].includes(partesDirigida(k)) && partesDirigida(k) >= 4), "partesDirigida da siempre 4 u 8"); }
+    ok([0, 1, 4, 5, 99].every((k) => [PARTES_DIRIGIDA_CHICA, PARTES_DIRIGIDA].includes(partesDirigida(k)) && partesDirigida(k) >= 4), "partesDirigida da siempre 4 o 12"); }
   ok(ordenDirigida({ rama, nombres: [] }) === null, "sin pruebas no hay orden (la dirigida vacía no lanza la regresión entera)");
   // La evidencia.
   const NO = (v, re) => !v.ok && re.test(v.motivo);
@@ -2988,7 +3018,7 @@ async function casos() {
   const J = (name, conclusion = "success") => ({ id: jid++, name, status: "completed", conclusion });
   const trabajos = (x = {}) => {
     let js = [J("alcance (todo o solo documentos)"), J("verificación · señal rápida (tipos · guardianes · textos)"), J("verificación · contratos (Stripe)"), J("verificación · imágenes y producción como código"), J("verificación · base real (migraciones)"), J("tipos · build · guardianes"), J("seguridad · Semgrep"), J("web · build una vez para todos los grupos"),
-      ...[1, 2, 3, 4, 5, 6].map((i) => J(`punta a punta · al revés · ${i}/6`)), ...[1, 2, 3, 4].map((i) => J(`punta a punta · todas las fases · ${i}/4`)),
+      ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => J(`punta a punta · al revés · ${i}/8`)), ...[1, 2, 3, 4].map((i) => J(`punta a punta · todas las fases · ${i}/4`)),
       J("dispositivo · ${{ matrix.id }}", "skipped"), J("confirmación · ${{ matrix.nombre }}", "skipped"), J("punta a punta · ancho ${{ matrix.id }}", "skipped"), J("la tubería (verde si todo lo que esta corrida pide salió en verde; el resumen dice qué no corr...")];
     if (x.completa) js = [...js.filter((j) => !/^(dispositivo|punta a punta · todas)/.test(j.name)), ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => J(`punta a punta · todas las fases · ${i}/8`)), ...["iphone-se", "iphone-15", "iphone-15-pro-max", "pixel", "galaxy", "ipad", "escritorio-1024", "escritorio-1280", "escritorio-1440"].map((n) => J(`dispositivo · ${n}`))];
     if (x.rojo) js = js.map((j) => (x.rojo.test(j.name) ? { ...j, conclusion: "failure" } : j));
@@ -3009,7 +3039,7 @@ async function casos() {
   ok(!E({ propuesta: [...prop, { nombre: "adm7i", carril: "e2e" }] }).ok && /faltan adm7i/.test(E({ propuesta: [...prop, { nombre: "adm7i", carril: "e2e" }] }).motivo), "corrida verde pero sin la prueba propuesta → FALTA");
   ok(E({ registro: reg(ev({ solo: "todas", entradas: { alcance: "regresion", partes: "4", solo: "" } })), propuesta: [...prop, { nombre: "adm7i", carril: "e2e" }] }).ok, "una regresión entera (solo vacío) cubre cualquier prueba de punta a punta");
   ok(!E({ trabajos: trabajos({ sin: /^punta a punta · todas las fases · 2\/4/ }) }).ok, "falta una parte de la punta a punta → FALTA");
-  ok(!E({ trabajos: trabajos({ sin: /^punta a punta · al revés · 6\/6/ }) }).ok, "«al revés» sin todas sus partes → FALTA");
+  ok(!E({ trabajos: trabajos({ sin: /^punta a punta · al revés · 6\/8/ }) }).ok, "«al revés» sin todas sus partes → FALTA");
   ok(!E({ trabajos: trabajos({ rojo: /^la tubería / }) }).ok && /«la tubería» terminó completed\/skipped/.test(E({ trabajos: trabajos({ saltado: /^la tubería / }) }).motivo), "registro con la línea EVIDENCIA pero «la tubería» no verde (roja o saltada) → FALTA");
   ok(!E({ run: run({ conclusion: "failure" }) }).ok, "la corrida no está en verde según la API → FALTA (aunque traiga la línea)");
   ok(!E({ trabajos: trabajos({ rojo: /^web / }) }).ok, "un trabajo rojo → FALTA");
@@ -3036,11 +3066,11 @@ async function casos() {
       "##[warning]Node.js 20 is deprecated. The following actions target Node.js 20",
     ].map(T).join("\n");
     const PASO = (name, conclusion = "success") => ({ name, status: "completed", conclusion });
-    const AL3 = (x = {}) => ({ id: 144497731795, name: "punta a punta · al revés · 3/6", status: "completed", conclusion: "failure", steps: [PASO("Set up job"), PASO("Run actions/checkout@v4"), PASO("Run pnpm install --frozen-lockfile"), PASO("Run ./.github/actions/entorno-pruebas", "failure"), PASO("Post Run actions/checkout@v4")], ...x });
+    const AL3 = (x = {}) => ({ id: 144497731795, name: "punta a punta · al revés · 3/8", status: "completed", conclusion: "failure", steps: [PASO("Set up job"), PASO("Run actions/checkout@v4"), PASO("Run pnpm install --frozen-lockfile"), PASO("Run ./.github/actions/entorno-pruebas", "failure"), PASO("Post Run actions/checkout@v4")], ...x });
     const TUB = (paso = "Cada parte terminó en verde (una parte saltada cuenta como roja, salvo en una corrida parcial a mano o un push de solo documentos)") => ({ id: 144510238315, name: "la tubería (verde si todo lo que esta corrida pide salió en verde; el resumen dice qué no corr...", status: "completed", conclusion: "failure", steps: [PASO("Set up job"), PASO("Inestables de toda la corrida (más de 3 = roja)"), PASO(paso, "failure")] });
     let f = fallaDeInfra({ trabajo: AL3(), registro: reg47() });
     ok(f.ok && /ECONNRESET/.test(f.firma) && f.paso === "Run actions/download-artifact@v4" && /GetSignedArtifactURL/.test(f.texto), `infra: el caso de 47174095173 (ECONNRESET al bajar el artefacto «web» dentro del entorno de pruebas) → SÍ, con su firma (${f.ok ? f.firma : f.motivo})`);
-    const PRUEBAS = "Run node pruebas/correr.mjs --grupo alreves --parte 3/6";
+    const PRUEBAS = "Run node pruebas/correr.mjs --grupo alreves --parte 3/8";
     const regPruebas = (lineas) => [`##[group]Run actions/checkout@v4`, "##[endgroup]", `##[group]${PRUEBAS}`, ...lineas].map(T).join("\n");
     const ALP = (x = {}) => AL3({ steps: [PASO("Set up job"), PASO("Run actions/checkout@v4"), PASO(PRUEBAS, "failure")], ...x });
     f = fallaDeInfra({ trabajo: ALP(), registro: regPruebas(["✗ alreves9vd: Error: read ECONNRESET", "    at TLSWrap.onStreamRead (node:internal/stream_base_commons:216:20)", "##[error]Process completed with exit code 1."]) });
@@ -3066,7 +3096,7 @@ async function casos() {
     f = fallaDeInfra({ trabajo: ALP(), registro: regPruebas(["##[error]The runner has received a shutdown signal. This can happen when the runner service is stopped, or a manually started runner is canceled."]) });
     ok(!f.ok, "infra: el runner apagado DURANTE las pruebas (puede ser la memoria de la app) → NO");
     let q = reintentoDeRed({ trabajos: [J("tipos · build · guardianes"), AL3(), TUB()], registros: { [AL3().id]: reg47() } });
-    ok(q.ok && q.firmas.length === 1 && /al revés · 3\/6/.test(lineaDeFirmas(q.firmas)) && /ECONNRESET/.test(lineaDeFirmas(q.firmas)), `infra: intento 1 rojo solo por la red (+ «la tubería» roja en «Cada parte terminó en verde») → SÍ: ${q.ok ? lineaDeFirmas(q.firmas).slice(0, 120) : q.motivo}`);
+    ok(q.ok && q.firmas.length === 1 && /al revés · 3\/8/.test(lineaDeFirmas(q.firmas)) && /ECONNRESET/.test(lineaDeFirmas(q.firmas)), `infra: intento 1 rojo solo por la red (+ «la tubería» roja en «Cada parte terminó en verde») → SÍ: ${q.ok ? lineaDeFirmas(q.firmas).slice(0, 120) : q.motivo}`);
     q = reintentoDeRed({ trabajos: [AL3(), { ...ALP(), id: 9 }, TUB()], registros: { [AL3().id]: reg47(), 9: regPruebas(["##[error]Process completed with exit code 1."]) } });
     ok(!q.ok, "infra: una roja de red y otra de pruebas en el intento 1 → NO (una roja de pruebas nunca se blanquea)");
     q = reintentoDeRed({ trabajos: [AL3(), TUB("Inestables de toda la corrida (más de 3 = roja)")], registros: { [AL3().id]: reg47() } });
@@ -3093,7 +3123,8 @@ async function casos() {
     // El cableado: buscarEvidencia lee el intento 1 de la API (trabajosIntento y el registro de cada rojo) y lo pasa a evaluarCorrida.
     const pruebasCab = { d: { pruebas: prop }, ex: { corrida: "dirigida" } };
     const ioB = ({ t1 = tr1, regs1 = rg1, r = run({ run_attempt: 2 }) } = {}) => {
-      const tj = trabajos(), tub = tj.find((j) => /^la tubería /.test(j.name)), regs = { ...regs1, [tub.id]: reg(ev({ intento: r.run_attempt })) };
+      // 4 dic (decisión BE) · La evidencia de --subir es una corrida COMPLETA: el intento 2 de una completa.
+      const tj = trabajos({ completa: true }), tub = tj.find((j) => /^la tubería /.test(j.name)), regs = { ...regs1, [tub.id]: reg(ev({ intento: r.run_attempt, solo: "todas", entradas: { alcance: "todo", partes: "12", solo: "" } })) };
       return { corridas: () => [r], tenerCommit: () => true, arbol: () => ARBOL, difNombres: () => [], trabajos: () => tj, registro: (id) => { if (!(id in regs)) throw new Error("sin registro"); return regs[id]; },
         trabajosIntento: (id, n) => { if (n !== 1 || !t1) throw new Error("sin ese intento"); return t1; } };
     };
@@ -3113,7 +3144,7 @@ async function casos() {
     ok(f.ok && f.firma === FIRMA_TOPE && f.paso === "Run pnpm/action-setup@v4" && /exceeded the maximum execution time/.test(f.texto), `infra: el caso de 47202192768 (pnpm/action-setup colgado hasta el tope de 15 min, «The operation was canceled.») → SÍ (${f.ok ? f.firma : f.motivo})`);
     f = fallaDeInfra({ trabajo: SEG(), registro: reg202(), anotaciones: TOPE.slice(1) });
     ok(!f.ok && /sin la anotación del tope/.test(f.motivo), `infra: cancelado sin la anotación del tope de tiempo (a mano, la concurrencia o el corte al primer rojo) → NO (${f.motivo})`);
-    f = fallaDeInfra({ trabajo: SEG({ steps: [PASO("Set up job"), PASO("Run pnpm/action-setup@v4"), PASO("Run node pruebas/correr.mjs --grupo alreves --parte 3/6", "cancelled")] }), registro: regPruebas(["##[error]The operation was canceled."]), anotaciones: TOPE });
+    f = fallaDeInfra({ trabajo: SEG({ steps: [PASO("Set up job"), PASO("Run pnpm/action-setup@v4"), PASO("Run node pruebas/correr.mjs --grupo alreves --parte 3/8", "cancelled")] }), registro: regPruebas(["##[error]The operation was canceled."]), anotaciones: TOPE });
     ok(!f.ok && /no es de infraestructura/.test(f.motivo), "infra: el tope de tiempo DENTRO de las pruebas (una prueba colgada) → NO");
     f = fallaDeInfra({ trabajo: SEG(), registro: reg202(["2026-12-03T21:18:23.9719128Z ##[error]Process completed with exit code 1."]), anotaciones: TOPE });
     ok(!f.ok && /sin firma/.test(f.motivo), "infra: el tope de tiempo con otro error en la preparación (ni «canceled» ni una firma) → NO");
@@ -3123,7 +3154,7 @@ async function casos() {
     ok(!f.ok && /ningún «##\[error\]»/.test(f.motivo), "infra: el tope de tiempo sin ningún «##[error]» en el registro → NO");
     // Una acción compuesta cortada por el tope dentro de una sub-acción (sin su «end-action»): vale si la sub-acción es de preparación.
     const regComp = (accion) => ["##[group]Run ./.github/actions/entorno-pruebas", "##[endgroup]", `##[start-action display=${accion};id=__self.__x]`, `##[group]${accion}`, "Downloading single artifact", "##[error]The operation was canceled."].map(T).join("\n");
-    const ALC = AL3({ conclusion: "cancelled", steps: [PASO("Set up job"), PASO("Run actions/checkout@v4"), PASO("Run ./.github/actions/entorno-pruebas", "cancelled"), PASO("Run node pruebas/correr.mjs --grupo alreves --parte 3/6", "skipped")] });
+    const ALC = AL3({ conclusion: "cancelled", steps: [PASO("Set up job"), PASO("Run actions/checkout@v4"), PASO("Run ./.github/actions/entorno-pruebas", "cancelled"), PASO("Run node pruebas/correr.mjs --grupo alreves --parte 3/8", "skipped")] });
     f = fallaDeInfra({ trabajo: ALC, registro: regComp("Run actions/download-artifact@v4"), anotaciones: TOPE });
     ok(f.ok && f.firma === FIRMA_TOPE, `infra: la acción compuesta cortada por el tope mientras bajaba un artefacto (sub-acción sin terminar) → SÍ (${f.ok ? f.paso : f.motivo})`);
     f = fallaDeInfra({ trabajo: ALC, registro: regComp("Una base NUEVA (migraciones + semilla del sandbox + ayuda) y Garage"), anotaciones: TOPE });
@@ -3178,7 +3209,7 @@ async function casos() {
       const js = [JJ("alcance (todo o solo documentos)", "success", { steps: [{ name: "Las pruebas de «solo» existen (antes de arrancar los carriles)" }, { name: entradas ?? ENT(solo) }] }),
         JJ("verificación · señal rápida (tipos · guardianes · textos)"), JJ("verificación · contratos (Stripe)"), JJ("verificación · imágenes y producción como código"), JJ("verificación · base real (migraciones)"),
         JJ("tipos · build · guardianes"), JJ("seguridad · Semgrep"), JJ("web · build una vez para todos los grupos"),
-        ...[1, 2, 3, 4, 5, 6].map((i) => JJ(`punta a punta · al revés · ${i}/6`, alrevesRojo && i === 1 ? "failure" : "success")),
+        ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => JJ(`punta a punta · al revés · ${i}/8`, alrevesRojo && i === 1 ? "failure" : "success")),
         ...[1, 2, 3, 4].map((i) => { const p = partes[i] ?? { pedidas: [], verdes: [], rojas: [] }; const j = JJ(`punta a punta · todas las fases · ${i}/4`, p.conclusion ?? (p.rojas?.length ? "failure" : "success")); if (!sinRegistro.includes(i)) regs[j.id] = registro[i] ?? RES({ pedidas: p.pedidas, verdes: p.verdes, rojas: p.rojas, ...(p.r ?? {}) }); return j; }),
         JJ("dispositivo · ${{ matrix.id }}", "skipped"), JJ("confirmación · ${{ matrix.nombre }}", "skipped"), JJ("punta a punta · ancho ${{ matrix.id }}", "skipped"), JJ("la tubería (verde si todo lo que esta corrida pide salió en verde; el resumen dice qué no corr...", "failure")];
       return { run: { id, head_sha: sha, event: "workflow_dispatch", head_branch: rama, path: ".github/workflows/ci.yml", repository: { full_name: REP }, head_repository: { full_name: REP }, status: "completed", conclusion: "failure", run_attempt: 1, ...rx }, trabajos: cambiar(js), registros: regs, difHead, ...(intento1 ? { intento1 } : {}) };
@@ -3197,7 +3228,7 @@ async function casos() {
     ok(NO(analizarDirigida({ ...conAl, rama, repo: REP }), /no es «solo».*alreves9vd.*sin el catálogo/) && NO(C({ r1: conAl }), /no es «solo».*alreves9vd/), "R1: sin el catálogo del commit de R1, un nombre de «solo» que no pidió ninguna parte → FALTA");
     ok(NO(analizarDirigida({ ...conAl, rama, repo: REP, alreves: ["otra9x"] }), /no es «solo».*alreves9vd/), "R1: un nombre de «solo» que no es al revés en el catálogo de R1 y no lo pidió ninguna parte → FALTA");
     ok(NO(analizarDirigida({ ...dirig({ solo: "evt6c adm7i com5g rec1j alreves9vd", partes: { ...BASE1, 1: { pedidas: ["evt6c", "alreves9vd"], verdes: ["evt6c", "alreves9vd"], rojas: [] } } }), rama, repo: REP, alreves: ["alreves9vd"] }), /corrió pruebas al revés.*alreves9vd/), "R1: una suite al revés corrida en «todas las fases» (sin --sin-alreves) → FALTA");
-    ok(NO(C({ r1: { ...conAl, alreves: ["alreves9vd"], trabajos: conAl.trabajos.map((j) => (/al revés · 2\/6/.test(j.name) ? { ...j, conclusion: "failure" } : j)) } }), /no falló solo por pruebas con nombre: «punta a punta · al revés · 2\/6»/), "R1 con una al revés en «solo» y su carril rojo → no hay repaso");
+    ok(NO(C({ r1: { ...conAl, alreves: ["alreves9vd"], trabajos: conAl.trabajos.map((j) => (/al revés · 2\/8/.test(j.name) ? { ...j, conclusion: "failure" } : j)) } }), /no falló solo por pruebas con nombre: «punta a punta · al revés · 2\/8»/), "R1 con una al revés en «solo» y su carril rojo → no hay repaso");
     ok(NO(C({ r1: dirig({ run: { conclusion: "success" } }) }), /ROJA/), "cadena: R1 en verde → no hay repaso (R1 es una dirigida ROJA)");
     ok(NO(C({ r1: dirig({ run: { head_branch: "otra" } }) }), /de la rama otra/) && NO(C({ r1: dirig({ run: { repository: { full_name: "x/y" } } }) }), /otro repositorio/) && NO(C({ r1: dirig({ run: { path: ".github/workflows/otro.yml" } }) }), /flujo/), "cadena: R1 de otra rama, otro repo u otro flujo → FALTA");
     ok(NO(C({ r1: dirig({ run: { event: "push" } }) }), /evento push/) && NO(C({ r1: dirig({ run: { run_attempt: 2 } }) }), /intento 2/), "cadena: R1 que no es a mano, o de otro intento → FALTA");
@@ -3214,7 +3245,7 @@ async function casos() {
     ok(NO(C({ r1: dirig({ cambiar: (js) => js.map((j) => (/^dispositivo/.test(j.name) ? { ...j, name: "dispositivo · pixel", conclusion: "failure" } : j)) }) }), /corrió «dispositivo/), "cadena: en R1 corrió un dispositivo (no es una dirigida de esta herramienta) → FALTA");
     ok(C({ r1: dirig({ entradas: ENT("evt6c adm7i com5g re", "") }) }).ok && NO(C({ r1: dirig({ entradas: ENT("evt6c adm7i com5g zz9otra") }) }), /no es «solo»/), "cadena: «solo» de las entradas cortado vale (sin el último nombre); uno que no coincide con lo pedido → FALTA");
     // 24 nov (revisión de bc9a893) · R1 falló SOLO por pruebas con nombre: lo demás, en verde (la letra de AU).
-    ok(NO(C({ r1: dirig({ alrevesRojo: true }) }), /no falló solo por pruebas con nombre: «punta a punta · al revés · 1\/6»/), "cadena: «al revés» rojo en R1 → no hay repaso (R1 tiene que haber fallado solo por pruebas con nombre)");
+    ok(NO(C({ r1: dirig({ alrevesRojo: true }) }), /no falló solo por pruebas con nombre: «punta a punta · al revés · 1\/8»/), "cadena: «al revés» rojo en R1 → no hay repaso (R1 tiene que haber fallado solo por pruebas con nombre)");
     ok(NO(C({ r1: dirig({ cambiar: (js) => js.map((j) => (/^verificación · contratos/.test(j.name) ? { ...j, conclusion: "failure" } : j)) }) }), /no falló solo por pruebas con nombre/)
       && NO(C({ r1: dirig({ cambiar: (js) => js.filter((j) => !/^seguridad /.test(j.name)) }) }), /no falló solo por pruebas con nombre: «seguridad»: 0 trabajo/), "cadena: en R1 un trabajo que no es de pruebas rojo, o un trabajo fijo que falta → FALTA");
     ok(NO(C({ r2: R2(["evt6c"]) }), /no repite las rojas de R1.*adm7i/), "cadena: R2 que no incluye una roja de R1 → FALTA");
@@ -3223,7 +3254,7 @@ async function casos() {
     ok(NO(C({ r2: R2(["adm7i"]) }), /propuesta desde el commit de R1 \(A\.\.HEAD\).*evt6c/), "cadena: R2 que no incluye la propuesta A..HEAD → FALTA");
     ok(NO(C({ propuestaTotal: [...TOT, { nombre: "pag9x", carril: "e2e" }] }), /no se cubre la propuesta de la entrega.*pag9x/), "cadena: una prueba de la propuesta de la entrega que no salió en verde en R1 ni corrió en R2 → FALTA");
     ok(NO(C({ arbolHead: s(5), difRunHead: ["apps/web/lib/eventos.ts"] }), /R2: es de otro árbol/), "cadena: R2 de otro árbol → FALTA");
-    ok(NO(C({ r2: R2(undefined, { trabajos: trabajos({ rojo: /^la tubería / }) }) }), /R2:/) && NO(C({ r2: R2(undefined, { run: { conclusion: "failure" } }) }), /R2:/) && NO(C({ r2: R2(undefined, { trabajos: trabajos({ sin: /^punta a punta · al revés · 2\/6/ }) }) }), /al revés/), "cadena: R2 que no pasa lo de siempre (corrida o tubería no verde, «al revés» no entero) → FALTA");
+    ok(NO(C({ r2: R2(undefined, { trabajos: trabajos({ rojo: /^la tubería / }) }) }), /R2:/) && NO(C({ r2: R2(undefined, { run: { conclusion: "failure" } }) }), /R2:/) && NO(C({ r2: R2(undefined, { trabajos: trabajos({ sin: /^punta a punta · al revés · 2\/8/ }) }) }), /al revés/), "cadena: R2 que no pasa lo de siempre (corrida o tubería no verde, «al revés» no entero) → FALTA");
     ok(NO(C({ r2: R2(undefined, { trabajos: trabajos({ sin: /^punta a punta · todas las fases · 2\/4/ }) }) }), /R2: la punta a punta no corrió entera/), "cadena: a R2 le falta una parte de «todas las fases» → FALTA (sus pruebas no corrieron todas)");
     ok(NO(C({ r2: R2(undefined, { run: { run_attempt: 2 } }) }), /R2: es el intento 2/) && NO(C({ r2: R2(undefined, { ev: { intento: 2 } }) }), /R2: la línea EVIDENCIA es del intento 2/), "cadena: R2 de un segundo intento (la corrida o su EVIDENCIA) → FALTA (AG)");
     // 3 dic (punto 5) · R2 en su intento 2 vale solo con su intento 1 caído SOLO por la infraestructura (lo que buscarEvidencia lee y le pasa).
@@ -3294,7 +3325,7 @@ async function casos() {
     ok(resultadosDelRegistro(RES({ pedidas: ["a1x"], verdes: ["a1x"], rojas: [] })).ok && !resultadosDelRegistro("RESULTADOS {").ok && !resultadosDelRegistro(RES({ pedidas: ["a1x"], verdes: ["a1x"], rojas: ["a1x"] })).ok
       && !resultadosDelRegistro(RES({ pedidas: ["a1x"], verdes: [], rojas: [] })).ok && resultadosDelRegistro(RES({ pedidas: ["a1x"], verdes: [], rojas: [], completa: false })).ok && !resultadosDelRegistro(RES({ pedidas: ["--x"], verdes: [], rojas: [] })).ok,
     "la línea RESULTADOS se lee con la hora delante y se rechaza si no es coherente (una prueba verde y roja, completa sin resultado, un nombre raro)");
-    ok(esTrabajoDePruebas({ name: "punta a punta · todas las fases · 2/4" }) && esTrabajoDePruebas({ name: "punta a punta · ancho iphone-se · 1/8" }) && !esTrabajoDePruebas({ name: "punta a punta · al revés · 1/6" }) && !esTrabajoDePruebas({ name: "tipos · build · guardianes" }), "trabajos de pruebas: los que miran «solo» (todas las fases, anchos) y los que en una dirigida quedan saltados; «al revés» y la verificación no");
+    ok(esTrabajoDePruebas({ name: "punta a punta · todas las fases · 2/4" }) && esTrabajoDePruebas({ name: "punta a punta · ancho iphone-se · 1/8" }) && !esTrabajoDePruebas({ name: "punta a punta · al revés · 1/8" }) && !esTrabajoDePruebas({ name: "tipos · build · guardianes" }), "trabajos de pruebas: los que miran «solo» (todas las fases, anchos) y los que en una dirigida quedan saltados; «al revés» y la verificación no");
     // 24 nov (revisión de bc9a893) · El cableado de cmdSubir y cmdRepaso (buscarEvidencia, armarCadena, prepararRepaso) con un io de mentira: lo que
     // la API y git dirían, y nada más. Cada caso cambia UNA respuesta del io y la cadena o el repaso tienen que darse cuenta.
     const mundo = ({ cargas, ancestro = true, difA = ARREGLO, desdeA = DA, total = TOT, sinCommit = [], difs = {}, intentos = {}, ocultar = [], completaEnMain = false }) => {
@@ -3325,6 +3356,35 @@ async function casos() {
     const B = async (x = {}) => buscarEvidencia({ p: plan(x), rama, repo: REP, arbolHead: ARBOL, io: mundo({ cargas: [dirig(), R2()], ...x }) });
     let b = await B();
     ok(!b.hallada && b.cadena?.r1.id === 70 && b.cadena?.r2.id === 77, `cableado: --subir encuentra la cadena R1 (70) + R2 (77) con lo que dicen la API y git (${b.cadena ? "vale" : b.motivosCadena.join(" · ")})`);
+    // 4 dic (decisión BE) · La evidencia directa es una corrida COMPLETA: una dirigida verde con «solo» que cubre toda la propuesta ya no vale sola;
+    // la completa del mismo árbol sí; y R1 puede ser la dirigida completa (alcance=todo, sin «solo», con sus 9 dispositivos en verde).
+    {
+      const DSP9 = ["iphone-se", "iphone-15", "iphone-15-pro-max", "pixel", "galaxy", "ipad", "escritorio-1024", "escritorio-1280", "escritorio-1440"];
+      const soloTodo = R2(TOT.filter((t) => t.carril === "e2e").map((t) => t.nombre));
+      b = await buscarEvidencia({ p: plan(), rama, repo: REP, arbolHead: ARBOL, io: mundo({ cargas: [soloTodo] }) });
+      ok(!b.hallada && /corrida COMPLETA/.test(b.motivos.join()), `BE: una dirigida verde con «solo» que cubre toda la propuesta ya no es evidencia sola (${b.hallada ? "la aceptó" : b.motivos.join(" · ").slice(0, 120)})`);
+      const completaV = { run: run(), trabajos: trabajos({ completa: true }), registro: reg(ev({ solo: "todas", entradas: { alcance: "todo", partes: "12", solo: "" } })), arbolDeRun: ARBOL, difRunHead: [] };
+      b = await buscarEvidencia({ p: plan(), rama, repo: REP, arbolHead: ARBOL, io: mundo({ cargas: [completaV] }) });
+      ok(b.hallada?.id === 77, `BE: la corrida COMPLETA verde del mismo árbol, primer intento → es la evidencia (${b.hallada ? "vale" : b.motivos.join(" · ").slice(0, 160)})`);
+      b = await buscarEvidencia({ p: plan(), rama, repo: REP, arbolHead: ARBOL, io: mundo({ cargas: [{ ...completaV, trabajos: trabajos({ completa: true, sin: /^dispositivo · pixel$/ }) }] }) });
+      ok(!b.hallada && /dispositivo · pixel/.test(b.motivos.join()), "BE: una «completa» a la que le falta un dispositivo no es evidencia");
+      b = await buscarEvidencia({ p: plan(), rama, repo: REP, arbolHead: ARBOL, io: mundo({ cargas: [{ ...completaV, run: run({ run_attempt: 2 }) }] }) });
+      ok(!b.hallada && /intento 2/.test(b.motivos.join()), "BE: la completa en su intento 2 sin un intento 1 caído solo por la red → no es evidencia");
+      const ENTC = "entradas: alcance=todo · solo=«» · aprobar=no · medir=no";
+      const dComp = (x = {}) => dirig({ entradas: ENTC, cambiar: (js) => [...js.filter((j) => !/^dispositivo /.test(j.name)), ...DSP9.map((d) => JJ(`dispositivo · ${d}`, x.dispRojo === d ? "failure" : "success"))].filter((j) => !(x.sinDisp && j.name === `dispositivo · ${x.sinDisp}`)), ...x });
+      const aC = analizarDirigida({ ...dComp(), rama, repo: REP });
+      ok(aC.ok && aC.rojas.join() === "adm7i" && aC.verdes.sort().join() === "com5g,evt6c,rec1j", `BE: R1 puede ser la dirigida completa (alcance=todo, sin «solo», dispositivos en verde) → sus rojas y sus verdes (${aC.ok ? "vale" : aC.motivo})`);
+      ok(NO(analizarDirigida({ ...dComp({ dispRojo: "galaxy" }), rama, repo: REP }), /no falló solo por pruebas con nombre: «dispositivo · galaxy»/) && NO(analizarDirigida({ ...dComp({ sinDisp: "ipad" }), rama, repo: REP }), /«dispositivo · ipad» no está/),
+        "BE: R1 completa con un dispositivo rojo o ausente → no hay repaso");
+      ok(NO(analizarDirigida({ ...dirig({ entradas: ENTC }), rama, repo: REP }), /dispositivo · iphone-se/) && NO(analizarDirigida({ ...dirig({ entradas: "entradas: alcance=todo · solo=«" }), rama, repo: REP }), /no es una dirigida/)
+        && NO(analizarDirigida({ ...dirig({ entradas: "entradas: alcance=pantallas · solo=«» · aprobar=no · medir=no" }), rama, repo: REP }), /no es una dirigida/), "BE: alcance=todo sin sus dispositivos, con las entradas cortadas o alcance=pantallas → no es R1");
+      b = await B({ cargas: [dComp(), R2()] });
+      ok(!b.hallada && b.cadena?.r1.id === 70, `BE: la cadena acepta la dirigida completa roja como R1 + el repaso en verde (${b.cadena ? "vale" : b.motivosCadena.join(" · ").slice(0, 160)})`);
+      const oc = ordenCompleta({ rama, repo: REP });
+      ok(oc?.join(" ") === `workflow run ci.yml --repo ${REP} --ref ${rama} -f alcance=todo -f partes=${PARTES_DIRIGIDA}` && !oc.some((x) => /^solo=/.test(x)) && ordenCompleta({ rama: "" }) === null, "BE: --dirigida lanza la corrida COMPLETA (alcance=todo, sin «solo», en PARTES_DIRIGIDA partes)");
+      const T40 = "c".repeat(40), conReuso = [{ name: "alcance (todo o solo documentos)", conclusion: "success", steps: [{ name: `reuso: corrida 4321 · árbol ${T40}` }] }, { name: "punta a punta · al revés · 1/8", conclusion: "skipped" }];
+      ok(/reusa la corrida 4321 \(mismo árbol cccccccccccc\)/.test(avisoSoloDocumentos(conReuso)) && /solo documentos/.test(avisoSoloDocumentos([conReuso[1]])), "BE: --vigilar dice de dónde sale el verde de un push que reusó (no lo confunde con uno de solo documentos)");
+    }
     b = await B({ desdeA: [...DA, { nombre: "zz1x", carril: "e2e", por: ["nombra lib/zz.ts"] }] });
     ok(!b.cadena && /propuesta desde el commit de R1 \(A\.\.HEAD\).*zz1x/.test(b.motivosCadena.join()), "cableado: la propuesta desde A sale de io.planear(A) (una prueba de A..HEAD que R2 no corrió → no hay cadena)");
     b = await B({ total: [...TOT, { nombre: "pag9x", carril: "e2e" }] });
