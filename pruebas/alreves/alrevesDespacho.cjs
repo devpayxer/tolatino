@@ -26,7 +26,7 @@ const corto = (e) => String(e ?? 'pasó').replace(/^.*?(despacho|tramo|operation
 // ── A. La base ──
 async function base() {
   if (SOLO_TEXTOS) return;
-  if (!process.env.DATABASE_URL) { ok(false, 'falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); return; }
+  if (!ENT.DBURL) { ok(false, 'falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); return; }
   console.log(`base: ${ENT.DB}`);
   let X = null;
   try {
@@ -443,12 +443,12 @@ async function base() {
 
 // ── A2. A la vez, de verdad: 50 aceptan la misma oferta (datos de prueba guardados, interruptor encendido un momento y devuelto como estaba) ──
 async function aLaVez() {
-  if (SOLO_TEXTOS || !process.env.DATABASE_URL) return;
+  if (SOLO_TEXTOS || !ENT.DBURL) return;
   const { Client } = require(path.join(R, 'apps/web/node_modules/pg'));
   const { montar, lugar } = require('../lib/envios-prueba.cjs');
   const tel = require('../lib/telefono-libre.cjs');
   const { randomUUID } = require('crypto');
-  const S = new Client({ connectionString: process.env.DATABASE_URL });
+  const S = new Client({ connectionString: ENT.DBURL });
   await S.connect();
   const otros = [];
   let flags = null, leg = null, quien = null, filas = [];
@@ -478,7 +478,7 @@ async function aLaVez() {
     const s = await E.moverTramo({ userId: null, papel: 'system' }, leg, 'searching'); if (!s.ok) throw new Error(`buscar: ${s.msg.es}`);
     ok((await v1(`select despacho_fase($1::bigint) as f`, [leg])).f === 'fijo' && (await v1(`select count(*)::int as n from despacho_candidatos($1::bigint, 'fijo')`, [leg])).n === N, `fase del equipo con sus ${N} en línea`);
     const of = (await v1(`select despacho_ofrecer($1::bigint, 'fijo', $2::bigint[])::text as id`, [leg, filas.map((x) => x.d)])).id;
-    for (let i = 0; i < N; i++) { const k = new Client({ connectionString: process.env.DATABASE_URL }); await k.connect(); otros.push(k); }
+    for (let i = 0; i < N; i++) { const k = new Client({ connectionString: ENT.DBURL }); await k.connect(); otros.push(k); }
     await Promise.all(otros.map((k) => k.query('select 1')));
     const res = await Promise.allSettled(otros.map((k, i) => k.query(`select despacho_aceptar($1::bigint, $2::uuid)::text as t`, [of, filas[i].u])));
     const ganan = res.map((r, i) => (r.status === 'fulfilled' ? i : -1)).filter((i) => i >= 0);

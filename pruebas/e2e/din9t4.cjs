@@ -76,12 +76,12 @@
 //      flujo que llega tarde, abrir el plan, el barrido central de los planes); dos a la vez cuentan un intento; el último turno no pasa de las 24 h y ahí la
 //      alerta notice_stuck de siempre, una vez. La base: los intentos de uno en uno, con su turno, solo mientras hay avisos debidos; avisos nuevos, de cero.
 // Uso: DATABASE_URL=… node pruebas/e2e/din9t4.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
-const { RAIZ } = require('../lib/entorno.cjs');
+const ENT = require('../lib/entorno.cjs'), { RAIZ } = ENT;
 const { cargar } = require('../lib/ts-servidor.cjs');
 const fs = require('fs'), path = require('path');
 const { hoyCiudad } = require('../lib/hoy-ciudad.cjs');
 const crypto = require('crypto');
-if (!process.env.DATABASE_URL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
+if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
 
 let fallas = 0, checks = 0;
 const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}`); } };

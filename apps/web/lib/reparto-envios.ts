@@ -329,8 +329,12 @@ export async function pruebaTramo(userId: string, legId: string, tipo: "recogida
       `insert into delivery_leg_proofs (leg_id, operation_id, city_id, kind, media_id, driver_id, actor_id)
        select l.id, l.operation_id, l.city_id, $2, $3::uuid, l.driver_id, $4::uuid from delivery_legs l join delivery_drivers d on d.id = l.driver_id
         where l.id = $1::bigint and d.user_id = $4::uuid on conflict (leg_id, kind) do nothing`, [legId, tipo, mediaId, userId])).rowCount;
-    return n ? { ok: true } : (await db().query(`select 1 from delivery_leg_proofs p join delivery_drivers d on d.id = p.driver_id where p.leg_id = $1::bigint and p.kind = $2 and d.user_id = $3::uuid`, [legId, tipo, userId])).rowCount
-      ? { ok: true } : no("Ese viaje no existe.", "That trip doesn't exist.");
+    if (n) return { ok: true };
+    // Ya hay prueba de ese paso (la primera es la que queda de evidencia): la MISMA foto otra vez es un reintento (ok); OTRA foto no la reemplaza y se dice
+    // (9w-7b, A5: antes respondía ok y la pantalla la daba por «lista»).
+    const ya = (await db().query<{ m: string }>(`select p.media_id::text as m from delivery_leg_proofs p join delivery_drivers d on d.id = p.driver_id where p.leg_id = $1::bigint and p.kind = $2 and d.user_id = $3::uuid`, [legId, tipo, userId])).rows[0];
+    if (!ya) return no("Ese viaje no existe.", "That trip doesn't exist.");
+    return ya.m === String(mediaId).toLowerCase() ? { ok: true } : no("Ya quedó la foto de este paso: esa es la que vale.", "The photo for this step is already in: that one counts.");
   } catch (e) {
     // 9w-4 (0271): la foto es de ESTE envío, tomada en este viaje y una sola vez (también si dos llegan a la vez: el índice único).
     const m = String((e as Error)?.message), c = (e as { code?: string; constraint?: string });

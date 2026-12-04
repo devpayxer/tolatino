@@ -33,12 +33,63 @@ function montar(B) {
   return { T, CIF, E };
 }
 
-async function preparar() {
-  if (!process.env.DATABASE_URL) throw new Error('falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)');
+// La conexión a la base de ESTA corrida: la URL sale de ENT.DBURL (pruebas/lib/base-explicita.cjs › urlDeLaBase: en un worktree, solo la de su base).
+async function conectarBase() {
+  const url = ENT.DBURL;
+  if (!url) throw new Error('falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)');
   const { Client } = require(path.join(RAIZ, 'apps/web/node_modules/pg'));
-  const C = new Client({ connectionString: process.env.DATABASE_URL });
+  const C = new Client({ connectionString: url });
   await C.connect();
+  return C;
+}
+
+// La prueba que SE DESHACE (la de casi todas): una transacción que cerrar() revierte. Solo aquí, dentro de ella, los requisitos de 9w-5
+// (driver_indep_requisitos) se sustituyen por «todos menos los de tl.prueba_sin_papeles»: el cambio de la función nunca se confirma.
+async function preparar() {
+  const C = await conectarBase();
   await C.query('begin');
+  await C.query(`create or replace function driver_indep_requisitos(u uuid) returns boolean language sql stable as $f$
+    select u is not null and position(u::text in coalesce(current_setting('tl.prueba_sin_papeles', true), '')) = 0 $f$`);
+  return armar(C, { papeles: 'prueba' });
+}
+
+// 4 dic (9w-7b) · La prueba que SE GUARDA (dlv9w7: el servidor tiene que ver lo preparado): publicar() confirma lo que va, y cerrar() —siempre, en el
+// «finally», y también si la cortan (SIGINT/SIGTERM)— revierte lo que quedó abierto y DESHACE lo confirmado (revisión de Fable): con la foto de la base de
+// antes (pruebas/lib/deshacer-base.cjs) borra las filas que escribieron la prueba y el servidor, devuelve las que cambiaron (los interruptores) y repone
+// las que se quitaron; después compara cada tabla con la foto y, si alguna difiere, falla. driver_indep_requisitos (el esquema) vuelve a la de antes si
+// cambió. NADA de DDL: los independientes cumplen los requisitos de verdad (tres documentos aprobados, antecedentes «clear» y su cuenta de cobro).
+// Guardián pruebaConfirmaSoloEnSuBase.
+async function prepararGuardado() {
+  const DES = require('./deshacer-base.cjs');
+  const F = await DES.foto(ENT.DBURL);
+  const C = await conectarBase();
+  const fn = (await C.query(`select pg_get_functiondef('driver_indep_requisitos(uuid)'::regprocedure) as d`)).rows[0].d;
+  await C.query('begin');
+  const X = await armar(C, { papeles: 'reales' });
+  const publicar = async () => { await C.query('commit'); await C.query('begin'); };
+  let cerrado = null;
+  const cerrar = () => (cerrado ??= (async () => {
+    const fallas = [];
+    await C.query('rollback').catch(() => {});
+    let r = null;
+    try { r = await DES.deshacer(C, F); } catch (e) { fallas.push(`deshacer lo confirmado: ${String(e.message).slice(0, 200)}`); await C.query('rollback').catch(() => {}); }
+    if (r?.distintas.length) fallas.push(`la base no quedó como en la foto: ${r.distintas.slice(0, 8).join(', ')}`);
+    if (r?.ajenas.length) fallas.push(`la base no era solo de esta prueba: otra conexión escribía al deshacer (${r.ajenas.slice(0, 3).join(' · ')})`);
+    const hoy = (await C.query(`select pg_get_functiondef('driver_indep_requisitos(uuid)'::regprocedure) as d`).catch(() => ({ rows: [{ d: null }] }))).rows[0].d;
+    if (hoy !== fn) { fallas.push('driver_indep_requisitos cambió durante la prueba: se devuelve a la de antes'); await C.query(fn).catch((e) => fallas.push(`devolver driver_indep_requisitos: ${e.message}`)); }
+    await DES.soltar(F);
+    await C.end().catch(() => {});
+    if (fallas.length) throw new Error(`no se pudo dejar la base como estaba: ${fallas.join(' · ')}`);
+    return r;
+  })());
+  // Cortada a mano (Ctrl-C, el tope del corredor): también deja la base como estaba.
+  const corte = (sig) => { cerrar().catch((e) => console.error(`✗ ${e.message}`)).finally(() => process.exit(sig === 'SIGINT' ? 130 : 143)); };
+  process.once('SIGINT', corte); process.once('SIGTERM', corte);
+  return { ...X, publicar, cerrar };
+}
+
+// Lo común de las dos (sin DDL y sin confirmar nada): la conexión C ya está en su transacción.
+async function armar(C, o) {
   let sp = 0;
   const conSp = async (f) => { const n = `s${++sp}`; await C.query(`savepoint ${n}`); try { const r = await f(); await C.query(`release savepoint ${n}`); return r; } catch (e) { await C.query(`rollback to savepoint ${n}`); throw e; } };
   let cola = Promise.resolve();
@@ -49,13 +100,14 @@ async function preparar() {
   const B = { db: () => ({ query: suelta }), tx: (f) => enFila(() => conSp(async () => { const r = await f(C); await C.query('set constraints all immediate'); await C.query('set constraints all deferred'); return r; })) };
   const falla = async (q, p = []) => { try { await suelta(q, p); return null; } catch (e) { return String(e.message); } };
   const v1 = async (q, p = []) => (await suelta(q, p)).rows[0];
+  // El tiempo dentro de UNA transacción no corre (now() es fijo): para «5 minutos en la puerta» o «un link vencido» se mueven las horas guardadas con
+  // los triggers apagados (session_replication_role = replica, solo en este savepoint). Solo en pruebas.
+  const atrasar = (q, p = []) => enFila(() => conSp(async () => { await C.query('set local session_replication_role = replica'); try { return await C.query(q, p); } finally { await C.query('set local session_replication_role = origin'); } }));
   const { T, CIF, E } = montar(B);
 
-  // reparto.independientes lo crea 0272 (9w-5); si la base aún no lo tiene, nace aquí (dentro de la transacción que se deshace).
+  // reparto.independientes lo crea 0272 (9w-5); si la base aún no lo tiene, nace aquí (en la transacción; la que se guarda lo devuelve al cerrar).
   await suelta(`insert into feature_flags (key, enabled) values ('reparto.independientes', false) on conflict (key) do nothing`);
   await suelta(`update feature_flags set enabled = true, scope = 'all' where key in ('reparto.envios', 'reparto.mandao', 'reparto.independientes')`);
-  await suelta(`create or replace function driver_indep_requisitos(u uuid) returns boolean language sql stable as $f$
-    select u is not null and position(u::text in coalesce(current_setting('tl.prueba_sin_papeles', true), '')) = 0 $f$`);
   if (!(await v1(`select id from delivery_rates where city_id = 'hzl' limit 1`))) throw new Error('Hazleton no tiene tarifa: falta la semilla de pruebas (infra/pruebas/semilla/0066_tarifas.sql)');
   const NEG = (await v1(`select id from businesses where id = 'sabor-dominicano' and geo is not null`))?.id ?? (await v1(`select id from businesses where city_id = 'hzl' and geo is not null order by id limit 1`)).id;
   const OTRO_NEG = (await v1(`select id from businesses where city_id = 'hzl' and geo is not null and id <> $1 order by id limit 1`, [NEG])).id;
@@ -75,14 +127,27 @@ async function preparar() {
   const otroRep = (await v1(`insert into delivery_drivers (kind, user_id, display_name, status) values ('independent', $1, 'Omar Prueba', 'active') returning id::text`, [uOtroRep])).id;
   const lista = (await v1(`select id::text from shipment_prohibited_lists order by shipment_prohibited_lists.id desc limit 1`)).id;
   // Los independientes, con papeles (arriba), su cuenta de cobro y «recibir» encendido; su punto, fresco.
+  const admin = await usuario('Ada');
+  // En la prueba que se guarda, los papeles de verdad (solo de esta persona): los tres documentos aprobados y vigentes, y los antecedentes «clear».
+  const papelesReales = async (u) => {
+    for (const k of ['license', 'insurance', 'registration']) {
+      await atrasar(`insert into driver_documents (user_id, city_id, kind, object_key, content_type, bytes, expires_on, status, reviewed_by, reviewed_at)
+        values ($1, 'hzl', $2, $3, 'image/jpeg', 2048, current_date + 200, 'approved', $4, now())`, [u, k, `privado/docs/${randomUUID()}.jpg`, admin]);
+    }
+    const ok = (await atrasar(`insert into driver_background_consents (user_id, city_id, disclosure_version)
+      select $1, 'hzl', version from driver_background_disclosures order by created_at desc limit 1 returning id::text`, [u])).rows[0];
+    if (!ok) throw new Error('la base no tiene el aviso de antecedentes (0272)');
+    await atrasar(`insert into driver_background_checks (user_id, city_id, consent_id, provider, package, status, result, completed_at, renew_due)
+      values ($1, 'hzl', $2::bigint, 'simulador', 'basico', 'clear', 'clear', now(), current_date + 300)`, [u, ok.id]);
+  };
   const conPapeles = async (u) => {
+    if (o.papeles === 'reales') await papelesReales(u);
     await suelta(`insert into driver_stripe_accounts (user_id, stripe_account_id, status, payouts_enabled, simulated) values ($1, $2, 'enabled', true, true)`, [u, `acct_sim_prueba_${u.slice(0, 8)}`]);
     await suelta(`update driver_profiles set indep_status = 'active', indep_receiving = true where user_id = $1`, [u]);
   };
   await conPapeles(uIndep); await conPapeles(uOtroRep);
   const punto = (u, p) => suelta(`select repartidor_punto($1::uuid, $2, $3)`, [u, p.lat, p.lng]);
   await punto(uIndep, P.sur); await punto(uOtroRep, P.norte); await punto(uFijo, P.centro);
-  const admin = await usuario('Ada');
   // El despacho real, con lo que sale (avisos) y el dinero (9w-2) anotados.
   const AVISOS = [], SUELTOS = [];
   // «Nadie lo tomó» suelta el dinero con el sinRepartidorDetalle REAL de 9w-2 (cuenta lo que quedó y anota cada vuelta en failure_code); lo único de
@@ -102,14 +167,16 @@ async function preparar() {
     './repartidor-dinero': { tramosPorSoltar: RD.tramosPorSoltar, sinRepartidorDetalle: async (t) => { SUELTOS.push(String(t)); return RD.sinRepartidorDetalle(t); } } });
   const STAFF = { userId: admin, staff: { puede: () => true, cities: [] } };
   // El dinero del tramo RETENIDO (9w-2), sin Stripe: lo que exige el despacho para ofrecer a un independiente. Otra vez (lo anterior ya suelto), con
-  // su propia llave y su propio pi.
+  // su propia llave y su propio pi. Los montos, los de SU cotización (como los pone leg_charges_antes: lo que paga quien pide y lo del repartidor).
   const retener = async (leg) => {
     if ((await v1(`select count(*)::int as n from leg_charges where leg_id = $1::bigint and kind = 'leg' and status = 'held'`, [leg])).n) return;
     await atrasar(`insert into leg_charges (leg_id, kind, city_id, operation_id, payer_user, quote_id, amount_cents, driver_cents, platform_cents, transfer_group, status, idem_key, pi, held_at, simulated)
-      select l.id, 'leg', l.city_id, l.operation_id, s.requested_by, l.quote_id, 1000, 800, 200, 'leg-' || l.id, 'held', 'prueba-leg-' || l.id || x.suf, 'pi_sim_prueba_' || l.id || x.suf, now(), true
-        from delivery_legs l join shipments s on s.operation_id = l.operation_id
+      select l.id, 'leg', l.city_id, l.operation_id, s.requested_by, l.quote_id, q.customer_price_cents, q.driver_pay_cents, q.customer_price_cents - q.driver_pay_cents,
+             'leg-' || l.id, 'held', 'prueba-leg-' || l.id || x.suf, 'pi_sim_prueba_' || l.id || x.suf, now(), true
+        from delivery_legs l join shipments s on s.operation_id = l.operation_id join delivery_quotes q on q.id = l.quote_id
         cross join lateral (select case when count(*) = 0 then '' else '_' || count(*) end as suf from leg_charges c where c.leg_id = l.id) x
        where l.id = $1::bigint`, [leg]);
+    if (!(await v1(`select count(*)::int as n from leg_charges where leg_id = $1::bigint and kind = 'leg' and status = 'held'`, [leg])).n) throw new Error(`retener: el tramo ${leg} no tiene cotización`);
   };
   // Asignar = el camino real: una oferta dirigida del equipo (con motivo) y quien la recibe la acepta. Devuelve lo que devolvería moverTramo.
   const asignar = async (leg, rep) => {
@@ -158,11 +225,8 @@ async function preparar() {
     await paso(await E.moverTramo({ userId: uRep, papel: 'driver' }, leg, 'delivered'));
     return pasos;
   };
-  // El tiempo dentro de UNA transacción no corre (now() es fijo): para «5 minutos en la puerta» o «un link vencido» se mueven las horas guardadas con
-  // los triggers apagados (session_replication_role = replica, solo en este savepoint). Solo en pruebas.
-  const atrasar = (q, p = []) => enFila(() => conSp(async () => { await C.query('set local session_replication_role = replica'); try { return await C.query(q, p); } finally { await C.query('set local session_replication_role = origin'); } }));
   const cerrar = async () => { await C.query('rollback').catch(() => {}); await C.end().catch(() => {}); };
   return { C, B, E, T, CIF, D, RD, AVISOS, SUELTOS, SUELTA, asignar, retener, punto, admin, STAFF, conPapeles, suelta, falla, v1, atrasar, cerrar, NEG, OTRO_NEG, pide, otroUsuario, fijo, uFijo, indep, uIndep, otroRep, uOtroRep, lista, foto, nuevo, tramos, estado, abrir, recorrer, P, lugar, telOtra, randomUUID, usuario };
 }
 
-module.exports = { preparar, montar, P, lugar, telOtra };
+module.exports = { preparar, prepararGuardado, montar, P, lugar, telOtra };

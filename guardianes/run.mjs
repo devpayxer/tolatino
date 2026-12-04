@@ -13,7 +13,7 @@ var _L = new Map(), _SC = new Map();
 const SIN_CACHE = process.env.GUARDIANES_SIN_CACHE === "1";
 const execSync = (...a) => { try { return ejecutar(...a); } finally { _L.clear(); _SC.clear(); } };
 var readFileSync = (f, o) => { if (SIN_CACHE || typeof f !== "string" || o !== "utf8") return leerDisco(f, o); let v = _L.get(f); if (v === undefined) { v = leerDisco(f, o); _L.set(f, v); } return v; };
-import { dirname, join } from "node:path";
+import { dirname, join, resolve as rutaAbs } from "node:path";
 import { AUDIENCIAS, TEMAS, audienciaPorNombre, faseInterna, leerAyuda } from "../scripts/ayuda/forma.mjs";
 // 8i · Las fichas y la privacidad: el guardián usa el MISMO código que genera las salidas (y fija aquí lo que no se puede aflojar).
 import { LIMITES as LIMITES_FICHAS, SUPERLATIVOS as SUPERLATIVOS_FICHA, salida as salidaFichas } from "../apps/mobile/scripts/fichas.mjs";
@@ -7996,7 +7996,7 @@ const guardianes = {
       // 9b-1 · En TODOS los estados de la entrada, no solo en Perfil: sin equipo (antes de entrar a uno o después de salir del último) no hay
       // barra de abajo ni Perfil, y la cuenta de revisión que perdía su equipo no llegaba a Borrar mi cuenta (fich8i en una base nueva).
       delivery: [["apps/web/app/repartidor/Repartidor.tsx", /const filasCuenta: Fila\[\] = \[\s*\{[^\n]*onClick: \(\) => router\.push\("\/cuenta\/ajustes"\)/],
-        ["apps/web/app/repartidor/Repartidor.tsx", /\} else if \(!eq && !det\) \{(?:(?!\} else if \(det\))[\s\S])*B\.push\(\{ type: "rows", items: filasCuenta \}\)/],
+        ["apps/web/app/repartidor/Repartidor.tsx", /\} else if \(!conApp && !det\) \{(?:(?!\} else if \(det\))[\s\S])*B\.push\(\{ type: "rows", items: filasCuenta \}\)/],
         ["apps/web/app/repartidor/Repartidor.tsx", /\} else \{\s*B\.push\(\{ type: "head", t: nombre,(?:(?!\n  \}\n)[\s\S])*B\.push\(\{ type: "rows", items: filasCuenta \}\)/]],
       checkin: [["apps/web/app/(puerta)/puerta/Inicio.tsx", /key: "cuenta", icon: "shield"[^\n]*onClick: \(\) => router\.push\("\/cuenta\/ajustes"\)/], ["apps/web/app/(puerta)/puerta/Puerta.tsx", /key: "cuenta", icon: "shield"[^\n]*onClick: \(\) => router\.push\("\/cuenta\/ajustes"\)/]],
     };
@@ -11025,6 +11025,216 @@ const guardianes = {
       falla(G, E, 0, "nota9u2: cada columna de information_schema de las tablas que salen está en «archivo» (y ninguna de más), y una columna nueva con otro nombre y una nota del equipo no sale del ZIP");
   },
 
+  /* 4 dic (9w-7b) · pruebaConfirmaSoloEnSuBase: una prueba que CONFIRMA datos lo hace solo en la base de su corrida y deja la base como estaba. Lo cazó
+     dlv9w7 (9w-7): desde un worktree, sin PRUEBAS_DB_CONT, se conectó con process.env.DATABASE_URL (la de la salida POR DEFECTO, que entorno.cjs copiaba:
+     tlprueba-db-1, la de otro), confirmó usuarios, interruptores y un driver_indep_requisitos reemplazado (los papeles del independiente, apagados para
+     siempre) ANTES de su primer ENT.DB, y su «finally» hacía commit. (a) La URL sale de base-explicita.cjs (urlDeLaBase: en un worktree sin PRUEBAS_DB_CONT,
+     error; con la URL de la base de siempre o de otro puerto, error) y se lee por ENT.DBURL; entorno.cjs no copia DATABASE_URL de la salida por defecto en
+     un worktree; ningún archivo de pruebas/ lee process.env.DATABASE_URL. servir.sh, en un worktree, exige el puerto de SU servidor (puertos.cjs --servir).
+     (b) Ningún commit dentro de un «finally» o un «catch»; un archivo que usa los helpers que se deshacen (envios-prueba.cjs, papeles-prueba.cjs) no hace
+     commit por su cuenta y cierra con X.cerrar() en su «finally». (c) DDL: reemplazar una función de la base (create or replace function de una migración)
+     solo en una función que abre su transacción y no confirma (y a la que no llama una que confirma); una función o un trigger que crea la prueba se quita
+     (drop … if exists) en el mismo archivo; «disable trigger» vuelve en la misma orden (enable) o se deshace (rollback) enseguida. Los renglones que
+     empiezan con «[» (casos sembrados de un al revés) no cuentan. Al revés: alreves9w7.
+     Revisión de Fable (4 dic, 9w-7b): (a) «la salida por defecto» se decide por la RUTA resuelta de los secretos (pruebas/correr.mjs pasa siempre
+     PRUEBAS_SALIDA, también la de por defecto) y la DATABASE_URL que queda en el proceso pasa por urlDeLaBase o se quita (la db.ts real la lee de
+     process.env: ts-servidor.cjs carga entorno.cjs antes de evaluarla); en un worktree con otra base, URL vacía o sin PRUEBAS_DB_PUERTO, error;
+     base.sh y servir.sh exigen salida, base y Garage propios (--salida-propia) y servir.sh pasa la URL de sus secretos por urlDeLaBase (--url);
+     tampoco ENT.env.DATABASE_URL ni «const { DATABASE_URL } = process.env». (b) commit también en «.finally(() => …)» / «.catch(() => …)», en
+     cualquier caja, con «;» o «work/transaction», o dentro de un texto de varias órdenes. (c) el DDL cuenta en cualquier parte del texto de una
+     llamada a la base (también execSync con psql -c). Lo que «atrasar» inserta con los triggers apagados y publicar() confirma son datos de prueba en
+     SU base: cerrar() de prepararGuardado los quita al terminar (dlv9w7 lo comprueba). */
+  pruebaConfirmaSoloEnSuBase() {
+    const G = "pruebaConfirmaSoloEnSuBase", F = "pruebas/lib/base-explicita.cjs", E = "pruebas/lib/entorno.cjs", PU = "pruebas/lib/puertos.cjs", SV = "pruebas/servir/servir.sh";
+    for (const f of [F, E, PU, SV]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    const carga = (f) => { const mod = { exports: {} }; new Function("require", "module", "exports", "__dirname", readFileSync(f, "utf8"))(createRequire(rutaAbs(f)), mod, mod.exports, dirname(rutaAbs(f))); return mod.exports; };
+    let B, PP; try { B = carga(F); PP = carga(PU); } catch (e) { return falla(G, F, 0, `no carga: ${e.message}`); }
+    // (a) La URL de la base.
+    const url = (env, wt) => { try { return B.urlDeLaBase(env, wt); } catch { return "ERROR"; } };
+    const U = (p) => `postgres://u:x@127.0.0.1:${p}/tolatino`;
+    if (typeof B.urlDeLaBase !== "function") falla(G, F, 0, "falta urlDeLaBase (la URL de la base con la regla de ENT.DB)");
+    else {
+      if (url({ DATABASE_URL: U(5492) }, true) !== "ERROR") falla(G, F, 0, "en un worktree sin PRUEBAS_DB_CONT, la URL se niega (si no, la de la salida por defecto es la de otro)");
+      if (url({ DATABASE_URL: U(5432), PRUEBAS_DB_CONT: "mia-db" }, true) !== "ERROR" || url({ DATABASE_URL: U(5432), PRUEBAS_DB_CONT: "mia-db", PRUEBAS_DB_PUERTO: "5432" }, true) !== "ERROR")
+        falla(G, F, 0, "en un worktree, una URL al puerto de la base de siempre (5432) con otro contenedor se niega (también si PRUEBAS_DB_PUERTO dice 5432)");
+      if (url({ DATABASE_URL: U(5493), PRUEBAS_DB_CONT: "mia-db", PRUEBAS_DB_PUERTO: "5492" }, false) !== "ERROR") falla(G, F, 0, "la URL a otro puerto que PRUEBAS_DB_PUERTO se niega");
+      if (url({ DATABASE_URL: U(5492), PRUEBAS_DB_CONT: "mia-db", PRUEBAS_DB_PUERTO: "5492" }, true) !== U(5492)) falla(G, F, 0, "control: la URL de SU base pasa");
+      if (url({ DATABASE_URL: U(5432) }, false) !== U(5432) || url({ ALREVES_SOLO_TEXTOS: "1", DATABASE_URL: U(5432) }, true) !== "") falla(G, F, 0, "en la copia principal la de siempre; en la pasada de solo textos de un worktree, ninguna");
+      if (url({ PRUEBAS_DB_CONT: "mia-db", PRUEBAS_DB_PUERTO: "5492" }, true) !== "ERROR") falla(G, F, 0, "en un worktree con otra base, sin URL se niega (pg caería en localhost:5432, la de siempre)");
+      if (url({ DATABASE_URL: U(5492), PRUEBAS_DB_CONT: "mia-db" }, true) !== "ERROR") falla(G, F, 0, "en un worktree con otra base, sin PRUEBAS_DB_PUERTO se niega (no hay con qué comparar la URL)");
+    }
+    // La salida «por defecto» por la RUTA resuelta (el corredor pasa siempre PRUEBAS_SALIDA), y la salida propia de base.sh / servir.sh.
+    const DEF = join(carpetaTemporal(), "tolatino-pruebas");
+    const otro = (env, wt) => { try { return B.secretosDeOtro(env, wt); } catch { return "ERROR"; } };
+    if (typeof B.secretosDeOtro !== "function" || otro({ PRUEBAS_SALIDA: DEF, PRUEBAS_DB_CONT: "mia-db" }, true) !== true || otro({ PRUEBAS_DB_CONT: "mia-db" }, true) !== true
+        || otro({ PRUEBAS_SALIDA: DEF + "/", PRUEBAS_DB_CONT: "mia-db" }, true) !== true || otro({ PRUEBAS_SALIDA: "/tmp/mia", PRUEBAS_DB_CONT: "mia-db" }, true) !== false
+        || otro({ PRUEBAS_SALIDA: DEF, PRUEBAS_DB_CONT: "tlprueba-db-1" }, true) !== false || otro({ PRUEBAS_SALIDA: DEF }, false) !== false)
+      falla(G, F, 0, "secretosDeOtro: en un worktree, los secretos de la salida por defecto (por su RUTA, también con PRUEBAS_SALIDA puesta a ella) son de otro, salvo tlprueba-db-1 a propósito");
+    const propia = (env, wt) => { try { B.salidaPropia(env, wt); return "OK"; } catch { return "ERROR"; } };
+    const MIA = { PRUEBAS_SALIDA: "/tmp/mia", PRUEBAS_DB_CONT: "mia-db", PRUEBAS_DB_PUERTO: "5492", PRUEBAS_MEDIOS_CONT: "mia-medios", PRUEBAS_S3_PUERTO: "4000" };
+    if (typeof B.salidaPropia !== "function" || propia(MIA, true) !== "OK" || propia({ ...MIA, PRUEBAS_SALIDA: DEF }, true) !== "ERROR" || propia({ ...MIA, PRUEBAS_SALIDA: "" }, true) !== "ERROR"
+        || propia({ ...MIA, PRUEBAS_MEDIOS_CONT: "" }, true) !== "ERROR" || propia({ ...MIA, PRUEBAS_S3_PUERTO: "3900" }, true) !== "ERROR" || propia({ ...MIA, PRUEBAS_DB_PUERTO: "" }, true) !== "ERROR"
+        || propia({}, false) !== "OK" || propia({ PRUEBAS_DB_CONT: "tlprueba-db-1" }, true) !== "OK" || propia({}, true) !== "ERROR")
+      falla(G, F, 0, "salidaPropia: en un worktree con otra base, salida (por su ruta), puerto de la base y Garage propios; en la copia principal, nada");
+    for (const sh of ["pruebas/servir/base.sh", SV]) {
+      const x = readFileSync(sh, "utf8"), i = x.search(/^node "\$RAIZ\/pruebas\/lib\/base-explicita\.cjs" --salida-propia \|\| exit 2$/m), w = x.search(/^mkdir -p "\$SALIDA/m);
+      if (i < 0 || w < 0 || i > w) falla(G, sh, 0, "en un worktree, sin salida, base y Garage propios se niega ANTES de escribir nada (base-explicita.cjs --salida-propia antes del primer mkdir de la salida)");
+    }
+    if (!/^DATABASE_URL="\$\(sed -n 's\/\^DATABASE_URL=\/\/p' "\$SEC" \| tail -1\)" node "\$RAIZ\/pruebas\/lib\/base-explicita\.cjs" --url \|\| exit 2$/m.test(readFileSync(SV, "utf8"))) falla(G, SV, 0, "servir.sh pasa la DATABASE_URL de sus secretos por urlDeLaBase antes de arrancar (base-explicita.cjs --url)");
+    const ts = existsSync("pruebas/lib/ts-servidor.cjs") ? readFileSync("pruebas/lib/ts-servidor.cjs", "utf8") : "";
+    if (!/^function evaluar\(rel, js, mod, req\) \{\n(?:\s*\/\/[^\n]*\n)*\s*if \(rel\.replace\(\/\\\\\/g, '\/'\)\.endsWith\('apps\/web\/lib\/db\.ts'\)\) require\('\.\/entorno\.cjs'\);/m.test(ts))
+      falla(G, "pruebas/lib/ts-servidor.cjs", 0, "antes de evaluar la db.ts REAL (lee process.env.DATABASE_URL), ts-servidor.cjs carga entorno.cjs (la regla de la base)");
+    const e = readFileSync(E, "utf8");
+    if (!/^\s+get DBURL\(\) \{ if \(DBURL_NEGADA\) throw new Error\(DBURL_NEGADA\); return BASE\.urlDeLaBase\(process\.env, EN_WORKTREE\); \},$/m.test(e) || !/^const BASE = require\('\.\/base-explicita\.cjs'\);$/m.test(e) || !/^const EN_WORKTREE = BASE\.esWorktree\(RAIZ\);$/m.test(e))
+      falla(G, E, 0, "ENT.DBURL sale de base-explicita.cjs (urlDeLaBase con esWorktree de la raíz) y dice por qué se quitó la URL");
+    if (!/if \(process\.env\[k\] === undefined && !\(k === 'DATABASE_URL' && SECRETOS_DE_OTRO\)\) process\.env\[k\] = v;/.test(e) || !/^const SECRETOS_DE_OTRO = BASE\.secretosDeOtro\(\{ \.\.\.process\.env, PRUEBAS_SECRETOS: SECRETOS \}, EN_WORKTREE\);$/m.test(e) || /!process\.env\.PRUEBAS_SALIDA/.test(e))
+      falla(G, E, 0, "en un worktree, entorno.cjs no copia la DATABASE_URL de los secretos por defecto, decidido por la RUTA resuelta (secretosDeOtro), no por si PRUEBAS_SALIDA está puesta");
+    if (!/^if \(EN_WORKTREE && process\.env\.DATABASE_URL !== undefined\) \{\n\s+try \{ if \(!BASE\.urlDeLaBase\(process\.env, true\)\) delete process\.env\.DATABASE_URL; \}\n\s+catch \(e\) \{ DBURL_NEGADA = e\.message; delete process\.env\.DATABASE_URL; \}\n\}$/m.test(e))
+      falla(G, E, 0, "en un worktree, la DATABASE_URL que queda en el proceso pasa por urlDeLaBase y, si se niega, se quita (si no, llega a la db.ts real)");
+    const ps = (env, wt) => { try { return PP.resolverParaServir(env, wt).puerto; } catch { return "ERROR"; } };
+    if (typeof PP.resolverParaServir !== "function" || ps({}, true) !== "ERROR" || ps({ PRUEBAS_WEB_PUERTO: "4002" }, true) !== "ERROR" || ps({ PRUEBAS_URL: "http://localhost:3140" }, true) !== 3140 || ps({}, false) !== 3100)
+      falla(G, PU, 0, "resolverParaServir: en un worktree, sin PRUEBAS_URL/PRUEBAS_PUERTO se niega (PRUEBAS_WEB_PUERTO es el de Garage); en la copia principal, :3100");
+    if (!/^PUERTOS="\$\(node "\$RAIZ\/pruebas\/lib\/puertos\.cjs" --sh --servir\)" \|\| exit 2$/m.test(readFileSync(SV, "utf8"))) falla(G, SV, 0, "servir.sh toma su puerto con puertos.cjs --sh --servir (en un worktree, el de SU servidor)");
+    const pr = archivos.filter((x) => /^pruebas\/.*\.(c?js|mjs)$/.test(x));
+    const sinCasos = (t) => t.split("\n").map((l) => (/^\s*\[\s*['"`]/.test(l) || /^\s*\/\//.test(l) ? "" : l)).join("\n");
+    const linea = (t, i) => t.slice(0, i).split("\n").length;
+    for (const f of pr) {
+      if (f === F) continue;
+      const t = sinCasos(readFileSync(f, "utf8"));
+      if (f === E) continue;   // entorno.cjs la valida y la quita
+      for (const m of t.matchAll(/(?:process\.env|\bENT\.env|\bE\.env)(?:\.DATABASE_URL\b|\[\s*['"`]DATABASE_URL['"`]\s*\])(?!\s*=[^=])|\{[^{}]*\bDATABASE_URL\b[^{}]*\}\s*=\s*(?:process\.env|\w+\.env)\b/g)) falla(G, f, linea(t, m.index), "lee la DATABASE_URL del proceso: la URL de la base es ENT.DBURL (pruebas/lib/base-explicita.cjs, la regla del worktree)");
+    }
+    // Una máscara del código: cadenas, plantillas, comentarios y expresiones regulares en blanco (mismo largo), para contar llaves y buscar palabras de código.
+    const mascara = (t) => {
+      const o = t.split(""); let i = 0; const n = t.length; let ult = "";
+      const blanco = (a, b) => { for (let k = a; k < b; k++) if (o[k] !== "\n") o[k] = " "; };
+      const plantilla = (a) => { let k = a + 1; while (k < n) { if (t[k] === "\\") { k += 2; continue; } if (t[k] === "`") return k + 1; if (t[k] === "$" && t[k + 1] === "{") { blanco(a + 1, k); k = codigo(k + 2, true); a = k - 1; continue; } k++; } return n; };
+      const codigo = (a, enPlantilla) => {
+        let k = a, prof = 0;
+        while (k < n) {
+          const c = t[k];
+          if (c === "/" && t[k + 1] === "/") { const j = t.indexOf("\n", k); blanco(k, j < 0 ? n : j); k = j < 0 ? n : j; continue; }
+          if (c === "/" && t[k + 1] === "*") { const j = t.indexOf("*/", k + 2); blanco(k, j < 0 ? n : j + 2); k = j < 0 ? n : j + 2; continue; }
+          if (c === "'" || c === '"') { let j = k + 1; while (j < n && t[j] !== c && t[j] !== "\n") j += t[j] === "\\" ? 2 : 1; blanco(k + 1, j); k = j + 1; ult = "x"; continue; }
+          if (c === "`") { const j = plantilla(k); blanco(k + 1, j - 1); k = j; ult = "x"; continue; }
+          if (c === "/" && /[(,=:[!&|?{};+\-*%<>~^]|^$/.test(ult)) { let j = k + 1, clase = false; while (j < n && t[j] !== "\n") { if (t[j] === "\\") { j += 2; continue; } if (t[j] === "[") clase = true; else if (t[j] === "]") clase = false; else if (t[j] === "/" && !clase) break; j++; } blanco(k + 1, j); k = j + 1; ult = "x"; continue; }
+          if (enPlantilla) { if (c === "{") prof++; else if (c === "}") { if (prof === 0) return k + 1; prof--; } }
+          if (!/\s/.test(c)) ult = /[\w$)\]]/.test(c) ? "x" : c;
+          k++;
+        }
+        return n;
+      };
+      codigo(0, false);
+      return o.join("");
+    };
+    const cierre = (m, a) => { let p = 0; for (let k = a; k < m.length; k++) { if (m[k] === "{") p++; else if (m[k] === "}" && --p === 0) return k; } return m.length; };
+    // Una orden a la base (query, sql, psql…, o execSync con psql) cuyo texto lleva «commit» en cualquier caja, con «;», «work» o «transaction», o al final de
+    // un texto de varias órdenes.
+    const LLAMADA = String.raw`\.?\b(?:query|suelta|sql|sqlErr|sqlAsync|psql|q1|v1|execSync|spawnSync|execFileSync)\(\s*`;
+    const COMMIT = new RegExp(LLAMADA + String.raw`(['"\`])(?:(?!\1)[\s\S])*?(?<![\w-])commit(?:\s+(?:work|transaction))?\s*(?:;|\1)`, "gi");
+    // Las funciones de la base que crea una migración (reemplazarlas en una prueba que confirma las deja cambiadas para todos).
+    const deLaBase = new Set();
+    for (const x of readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql"))) for (const m of readFileSync(`packages/db/migrations/${x}`, "utf8").matchAll(/create or replace function (\w+)\(/gi)) deLaBase.add(m[1].toLowerCase());
+    let vistos = 0;
+    for (const f of pr) {
+      const crudo = readFileSync(f, "utf8"), t = sinCasos(crudo), m = mascara(t);
+      const unidades = [];   // [inicio, fin, nombre] de cada función de primer nivel (o la del archivo entero)
+      for (const k of m.matchAll(/^(?:async )?function (\w+)\s*\(|^(?:const|let) (\w+) = (?:async )?(?:\([^)]*\)|\w+) =>/gm)) {
+        const a = m.indexOf("{", k.index); if (a < 0) continue; unidades.push([k.index, cierre(m, a), k[1] ?? k[2]]);
+      }
+      const unidadDe = (i) => unidades.find(([a, b]) => i >= a && i <= b) ?? [0, t.length, "(el archivo)"];
+      // Una orden que se EJECUTA: el texto está DENTRO del texto de una llamada a la base (en cualquier parte: «begin; create or replace function …», o
+      // execSync con psql -c), no un texto que un al revés escribe en una migración.
+      const textos = [];
+      for (const k of t.matchAll(/\b(?:query|suelta|sql|sqlErr|sqlAsync|atrasar|falla|psql|v1|q1|execSync|spawnSync|execFileSync)\(\s*([`'"])/g)) {
+        const a = k.index + k[0].length, q = k[1]; let j = a;
+        while (j < t.length && t[j] !== q) j += t[j] === "\\" ? 2 : 1;
+        textos.push([a, j]);
+      }
+      const ejecutada = (i) => textos.some(([a, b]) => i >= a && i < b);
+      const parentesis = (a) => { let p = 0; for (let k = a; k < m.length; k++) { if (m[k] === "(") p++; else if (m[k] === ")" && --p === 0) return k; } return m.length; };
+      // (b) commit dentro de finally / catch: el bloque «finally {» / «catch (e) {» y el argumento de «.finally(() => …)» / «.catch(() => …)».
+      const bloques = [];
+      for (const k of m.matchAll(/\b(finally|catch)\b\s*(\([^)]*\))?\s*\{/g)) if (m[k.index - 1] !== ".") bloques.push([k[1], k.index + k[0].length - 1, cierre(m, k.index + k[0].length - 1)]);
+      for (const k of m.matchAll(/\.(finally|catch)\s*\(/g)) bloques.push([k[1], k.index + k[0].length - 1, parentesis(k.index + k[0].length - 1)]);
+      for (const [nom, a, b] of bloques) {
+        for (const c of t.slice(a, b).matchAll(COMMIT)) falla(G, f, linea(t, a + c.index), `confirma (commit) dentro de un «${nom}»: si la prueba falló, guarda lo que quedaba a medias; en el ${nom} se deshace (rollback / X.cerrar())`);
+      }
+      const usaHelper = /require\(['"`][./]*(?:lib\/)?(?:envios|papeles)-prueba\.cjs['"`]\)/.test(t) && !/^pruebas\/lib\/(envios|papeles)-prueba\.cjs$/.test(f);
+      if (usaHelper) {
+        vistos++;
+        // La transacción del helper: un commit en la función que llama a preparar(), o sobre su conexión (C, X.C). Un cliente propio de la prueba (alrevesDespacho
+        // › aLaVez: su «tx» con begin/commit/rollback y lo creado terminado en su finally) no es la del helper.
+        for (const c of t.matchAll(COMMIT)) {
+          const u = unidadDe(c.index), suya = /\bprepar(?:ar|arGuardado)\(/.test(m.slice(u[0], u[1])), sobreC = /(?:^|[^\w$.])(?:\w+\.)?C$/.test(t.slice(Math.max(0, c.index - 12), c.index));
+          if (suya || sobreC) falla(G, f, linea(t, c.index), "confirma por su cuenta la transacción de un helper que se deshace (envios-prueba / papeles-prueba): para que el servidor vea los datos, prepararGuardado y su publicar()");
+        }
+        if (/\bprepar(?:ar|arGuardado)\(/.test(m)) {
+          const fin = [...m.matchAll(/\bfinally\s*\{/g)].map((k) => t.slice(k.index, cierre(m, k.index + k[0].length - 1)));
+          if (!fin.some((x) => /\.cerrar\(\)/.test(x))) falla(G, f, 0, "usa preparar()/prepararGuardado() sin X.cerrar() en su «finally»: lo abierto queda (o se confirma) si la prueba falla");
+        }
+      }
+      // (c) DDL.
+      const unidad = unidadDe;
+      const ddl = [], confirma = [];
+      for (const c of t.matchAll(COMMIT)) confirma.push(unidad(c.index));
+      for (const d of t.matchAll(/create or replace function (\w+)\s*\(/gi)) {
+        if (!ejecutada(d.index)) continue;
+        const nom = d[1].toLowerCase(), u = unidad(d.index), cuerpo = t.slice(u[0], u[1]);
+        if (deLaBase.has(nom)) {
+          ddl.push(u);
+          if (!/\.query\(\s*(['"`])begin\1\s*\)/.test(cuerpo)) falla(G, f, linea(t, d.index), `reemplaza ${nom} (una función de la base) fuera de una transacción que abre la misma función: se queda cambiada para todos`);
+          if (COMMIT.test(cuerpo)) falla(G, f, linea(t, d.index), `reemplaza ${nom} (una función de la base) en una función que confirma: se queda cambiada para todos (DDL confirmado)`);
+          COMMIT.lastIndex = 0;
+        } else if (!new RegExp(`drop function if exists ${nom}\\b`, "i").test(t)) falla(G, f, linea(t, d.index), `crea la función ${nom} y no la quita (drop function if exists) en el mismo archivo`);
+      }
+      for (const d of t.matchAll(/create (?:or replace )?trigger (\w+)/gi)) if (ejecutada(d.index) && !new RegExp(`drop trigger if exists ${d[1]}\\b`, "i").test(t)) falla(G, f, linea(t, d.index), `crea el trigger ${d[1]} y no lo quita (drop trigger if exists) en el mismo archivo`);
+      for (const d of t.matchAll(/disable trigger (\w+)/gi)) {
+        const l = linea(t, d.index), cerca = t.split("\n").slice(l - 1, l + 3).join("\n");
+        if (!new RegExp(`enable trigger ${d[1]}\\b`, "i").test(t.split("\n")[l - 1]) && !/['"`]rollback['"`]/.test(cerca)) falla(G, f, l, `apaga el trigger ${d[1]} y no lo vuelve a prender en la misma orden (enable) ni lo deshace (rollback) enseguida`);
+      }
+      for (const u of new Set(confirma)) for (const d of new Set(ddl)) if (u !== d && d[2] !== "(el archivo)" && new RegExp(`\\b${d[2]}\\(`).test(t.slice(u[0], u[1])))
+        falla(G, f, linea(t, u[0]), `${u[2]} confirma y llama a ${d[2]}, que reemplaza una función de la base: el DDL quedaría confirmado`);
+    }
+    if (vistos < 6) falla(G, "pruebas", 0, `esperaba ver al menos 6 pruebas con los helpers que se deshacen (envios-prueba, papeles-prueba); vi ${vistos}: ¿el guardián dejó de mirar?`);
+    if (!/^async function prepararGuardado\(\) \{/m.test(readFileSync("pruebas/lib/envios-prueba.cjs", "utf8"))) falla(G, "pruebas/lib/envios-prueba.cjs", 0, "falta prepararGuardado (la prueba que se guarda: publicar() y cerrar() que devuelve todo)");
+    else {
+      const pg = readFileSync("pruebas/lib/envios-prueba.cjs", "utf8"), cg = pg.slice(pg.indexOf("async function prepararGuardado() {"), pg.indexOf("\n}\n", pg.indexOf("async function prepararGuardado() {")));
+      // Revisión de Fable (9w-7b): cerrar() no deja datos confirmados: deshace todo con la foto de antes y compara cada tabla con ella.
+      const iFoto = cg.indexOf("const F = await DES.foto(ENT.DBURL);"), iBegin = cg.indexOf("await C.query('begin');");
+      if (!/await C\.query\('rollback'\)/.test(cg) || iFoto < 0 || iBegin < iFoto || !/r = await DES\.deshacer\(C, F\)/.test(cg) || !/if \(r\?\.distintas\.length\) fallas\.push/.test(cg)
+          || !/pg_get_functiondef\('driver_indep_requisitos\(uuid\)'::regprocedure\)/.test(cg) || !/process\.once\('SIGTERM', corte\)/.test(cg))
+        falla(G, "pruebas/lib/envios-prueba.cjs", 0, "prepararGuardado › cerrar(): revierte lo abierto, deshace lo confirmado con la foto de ANTES (tomada antes de empezar) y falla si alguna tabla no quedó igual; devuelve driver_indep_requisitos; también al cortarla");
+      const DB_ = "pruebas/lib/deshacer-base.cjs", db_ = existsSync(DB_) ? readFileSync(DB_, "utf8") : "";
+      if (!/begin isolation level repeatable read read only/.test(db_) || !/set local session_replication_role = replica/.test(db_) || !/where age\(xmin\) <= \$1::int/.test(db_) || !/distintas\.push/.test(db_) || !/a\.n !== b\.n \|\| a\.h !== b\.h/.test(db_))
+        falla(G, DB_, 0, "deshacer-base.cjs: la foto en REPEATABLE READ, borra lo escrito desde la foto, devuelve lo cambiado y compara cada tabla (filas y huella) con la foto");
+      // Segunda revisión de Fable (4 dic): 278 tablas tienen «id generated always as identity». Devolver no toca la llave ni una identidad ALWAYS;
+      // reponer inserta con «overriding system value»; las generadas (stored) no se escriben; los valores van como texto, columna por columna. Y la
+      // base es solo de la prueba: candado de la base y nadie con una transacción que escribe abierta ANTES de empezar; al deshacer se dice.
+      if (!/\) overriding system value values \(/.test(db_) || !/\.filter\(\(c\) => !c\.gen\)/.test(db_) || !/pk\.includes\(c\.c\) \|\| c\.siempre \? null :/.test(db_) || /jsonb_populate_record/.test(db_))
+        falla(G, DB_, 0, "deshacer-base.cjs: devolver no toca la llave ni una identidad ALWAYS, reponer usa «overriding system value», las columnas generadas no se escriben y nada pasa por jsonb (alrevesDeshacer lo ejerce con otp_codes y help_chunks)");
+      if (!/select pg_try_advisory_lock\(hashtext\('tolatino\.deshacer-base'\)\) as ok/.test(db_) || !/if \(otras\.length\) throw new Error\(/.test(db_) || !/backend_xid is not null/.test(db_)
+          || !/res\.ajenas = await ajenas\(C, /.test(db_) || !/set local lock_timeout = '30s'/.test(db_) || !/if \(r\?\.ajenas\.length\) fallas\.push/.test(cg))
+        falla(G, DB_, 0, "deshacer-base.cjs: la base es solo de la prueba (candado de la base y nadie más con una transacción que escribe, ANTES de la foto; al deshacer se mira otra vez y cerrar() lo dice), y un bloqueo no espera sin fin");
+      // Tercera vuelta (revisión de Opus, 4 dic): (1) con los triggers apagados nadie avisa al servidor de que los interruptores volvieron: el deshacer
+      // manda NOTIFY tl_config y ciudades (los dos canales de lib/cambios-config.ts) justo antes de confirmar; (2) la comprobación de «alguien más
+      // escribe» va DESPUÉS de fijar la foto, con lo que su instantánea ve en curso, y x0 es el xmax de esa instantánea (sin hueco entre x0 y la foto);
+      // (3) la comparación con la foto es una función aparte (comparar) que el al revés ejerce con una fila cambiada.
+      const cc = existsSync("apps/web/lib/cambios-config.ts") ? readFileSync("apps/web/lib/cambios-config.ts", "utf8") : "";
+      const canales = [...(/c\.query\("((?:listen \w+;? ?)+)"\)/.exec(cc)?.[1] ?? "").matchAll(/listen (\w+)/g)].map((m) => m[1]);
+      if (!canales.length) falla(G, "apps/web/lib/cambios-config.ts", 0, "no encuentro los canales que escucha el servidor (c.query(\"listen …\")): el deshacer tiene que avisar por los mismos");
+      const iAviso = db_.search(/await C\.query\(`select pg_notify\('tl_config', 'deshacer'\), pg_notify\('ciudades', 'deshacer'\)`\);\n\s+await C\.query\('commit'\);/);
+      if (iAviso < 0 || canales.some((c) => !new RegExp(`pg_notify\\('${c}', 'deshacer'\\)`).test(db_)))
+        falla(G, DB_, 0, `deshacer-base.cjs: con los triggers apagados, el deshacer avisa al servidor por los canales que escucha (${canales.join(", ") || "tl_config, ciudades"}) justo antes de su commit; si no, los interruptores siguen encendidos en la memoria de cada proceso 15-60 s`);
+      const iBeginF = db_.indexOf("await C0.query('begin isolation level repeatable read read only');"), iXip = db_.indexOf("pg_snapshot_xmax(s)::text as x, (select count(*)::int from pg_snapshot_xip(s)) as n from pg_current_snapshot() s"), iOtras = db_.indexOf("const otras = (await C0.query(AJENAS))");
+      if (iBeginF < 0 || iXip < iBeginF || iOtras < iXip || !/if \(!s\.n && !otras\.length\) break;/.test(db_) || /txid_current\(\)[^\n]*\n[^\n]*begin isolation level/.test(db_))
+        falla(G, DB_, 0, "deshacer-base.cjs › foto(): x0 es el xmax de la instantánea de la foto y «alguien más escribe» se mira DESPUÉS de fijarla (lo que ve en curso y las otras conexiones con transacción que escribe)");
+      if (!/res\.distintas = await comparar\(C, f\);/.test(db_) || !/^async function comparar\(C, f\) \{/m.test(db_) || !/const \[a, b\] = \[await huella\(f\.C0, q\), await huella\(C, q\)\];/.test(db_) || !/module\.exports = \{ foto, deshacer, comparar, soltar \};/.test(db_))
+        falla(G, DB_, 0, "deshacer-base.cjs: la comparación con la foto es comparar(C, f) (la foto contra la base de AHORA), la usa el deshacer y la ejerce alrevesDeshacer");
+      if (!existsSync("pruebas/alreves/alrevesDeshacer.cjs")) falla(G, "pruebas/alreves/alrevesDeshacer.cjs", 0, "falta el al revés con base del deshacer (una fila previa de una tabla con identidad, cambiada y borrada, vuelve igual)");
+    }
+  },
+
   /* 2 dic · baseExplicitaEnWorktree: una prueba corrida desde un worktree (la copia de trabajo de un encargo, con su base) sin PRUEBAS_DB_CONT tocaba
      tlprueba-db-1, la base de otro; las pruebas al revés que rompen la base a propósito (alreves9u2: quita un check, agrega una columna) la rompían
      para quien la usaba. Pasó dos veces el 2 dic. ENT.DB (pruebas/lib/entorno.cjs) sale de pruebas/lib/base-explicita.cjs: con PRUEBAS_DB_CONT, esa;
@@ -11045,7 +11255,8 @@ const guardianes = {
     const pt = mod.exports.contenedorParaTocar, toca = (env, wt) => { try { return pt(env, wt); } catch { return "ERROR"; } };
     if (typeof pt !== "function" || toca({ ALREVES_SOLO_TEXTOS: "1" }, true) !== "ERROR" || toca({}, true) !== "ERROR" || toca({ PRUEBAS_DB_CONT: "mia-db" }, true) !== "mia-db" || toca({}, false) !== "tlprueba-db-1")
       falla(G, F, 0, "contenedorParaTocar: en un worktree sin PRUEBAS_DB_CONT se niega también con ALREVES_SOLO_TEXTOS (cerrarVentanas no borra nada en la base de otro)");
-    if (!/require\.main === module\) \{\n\s+try \{ process\.stdout\.write\(contenedorParaTocar\(process\.env, esWorktree\(path\.resolve\(__dirname, '\.\.', '\.\.'\)\)\) \+ '\\n'\); \}\n\s+catch \(e\) \{ process\.stderr\.write\(`✗ \$\{e\.message\}\\n`\); process\.exit\(2\); \}/.test(readFileSync(F, "utf8")))
+    // 4 dic (9w-7b) · La línea de órdenes también tiene --salida-propia y --url; sin argumento, el contenedor como siempre.
+    if (!/require\.main === module\) \{\n\s+const wt = esWorktree\(path\.resolve\(__dirname, '\.\.', '\.\.'\)\), arg = process\.argv\[2\] \?\? '';\n\s+try \{\n(?:\s+(?:if|else if) \(arg === '--[a-z-]+'\) [^\n]+\n){2}\s+else process\.stdout\.write\(contenedorParaTocar\(process\.env, wt\) \+ '\\n'\);\n\s+\} catch \(e\) \{ process\.stderr\.write\(`✗ \$\{e\.message\}\\n`\); process\.exit\(2\); \}/.test(readFileSync(F, "utf8")))
       falla(G, F, 0, "la línea de órdenes de base-explicita.cjs (la que leen los .sh) escribe el contenedor de contenedorParaTocar, o el motivo y sale con 2");
     if (!/const DB = \(\(\) => \{ try \{ return BASE_EXPLICITA\.contenedorParaTocar\(process\.env, BASE_EXPLICITA\.esWorktree\(RAIZ\)\); \} catch \{ return null; \} \}\)\(\);/.test(readFileSync("pruebas/correr.mjs", "utf8"))) falla(G, "pruebas/correr.mjs", 0, "el corredor (cerrarVentanas) toma la base con contenedorParaTocar (con ALREVES_SOLO_TEXTOS en un worktree no borra nada)");
     const SB = "scripts/ci/subir.mjs", sb = existsSync(SB) ? readFileSync(SB, "utf8") : "";
@@ -23366,7 +23577,7 @@ const guardianes = {
     if (!/env\.PRUEBAS_URL/.test(pu) || !/env\.PRUEBAS_PUERTO/.test(pu) || !/no coinciden/.test(pu) || !/const SERVIDOR = 3100;/.test(pu)) falla(G, "pruebas/lib/puertos.cjs", 0, "la cuenta del puerto: sale de PRUEBAS_URL (o de PRUEBAS_PUERTO si es la única), 3100 por defecto, y si las dos no coinciden da error antes de arrancar");
     if (!/require\('\.\/puertos\.cjs'\)\.resolver\(\)/.test(en) || !/B: PU\.url,/.test(en)) falla(G, "pruebas/lib/entorno.cjs", 0, "ENT.B ya no sale de pruebas/lib/puertos.cjs (PRUEBAS_URL)");
     const sv = leer("pruebas/servir/servir.sh");
-    if (!/pruebas\/lib\/puertos\.cjs" --sh\)" \|\| exit 2/.test(sv) || !/fuser -k "\$PUERTO\/tcp"/.test(sv) || !/VARS=\(PORT=\$PUERTO /.test(sv)) falla(G, "pruebas/servir/servir.sh", 0, "el puerto del servidor y lo que se mata salen de pruebas/lib/puertos.cjs (PRUEBAS_URL, 3100 por defecto), no de un número escrito");
+    if (!/pruebas\/lib\/puertos\.cjs" --sh --servir\)" \|\| exit 2/.test(sv) || !/fuser -k "\$PUERTO\/tcp"/.test(sv) || !/VARS=\(PORT=\$PUERTO /.test(sv)) falla(G, "pruebas/servir/servir.sh", 0, "el puerto del servidor y lo que se mata salen de pruebas/lib/puertos.cjs (PRUEBAS_URL, 3100 por defecto), no de un número escrito");
     const co = leer("pruebas/correr.mjs");
     if (!/"\.\/lib\/puertos\.cjs"\)\.resolver\(process\.env\)/.test(co) || !/SERVIDOR\.url/.test(co)) falla(G, "pruebas/correr.mjs", 0, "el corredor pregunta la salud en la dirección de pruebas/lib/puertos.cjs (PRUEBAS_URL), no en una escrita");
     /* Los simuladores y servicios de las pruebas (push 4401–4403, App Store Connect 4404, Wallet 4405/4406, GitHub 4407, Play 4408, «SNS» 4409, moderación 8790, video 8791,
@@ -25748,7 +25959,7 @@ const guardianes = {
       // 9w-3 · Envíos y Mandao: el tramo lo lleva una fila de delivery_drivers (la que aceptó); quién es y qué puede ver sale del TRAMO, no del negocio del repartidor.
       ["apps/web/lib/reparto-envios.ts", "s.business_id as negocio, d.user_id::text as repartidor, l.status as estado", "moverTramo: ¿la persona es quien lleva ESE tramo (d.id = l.driver_id)?, fijo o independiente; el negocio sale del envío"],
       ["apps/web/lib/reparto-envios.ts", "l.driver_id, $4::uuid from delivery_legs l join delivery_drivers d on d.id = l.driver_id", "la prueba la sube quien lleva ESE tramo (d.id = l.driver_id), fijo o independiente; la base lo vuelve a exigir (delivery_leg_proofs_antes)"],
-      ["apps/web/lib/reparto-envios.ts", "select 1 from delivery_leg_proofs p join delivery_drivers d on d.id = p.driver_id", "¿esa prueba ya la subió esa persona? (repetir el toque), fijo o independiente"],
+      ["apps/web/lib/reparto-envios.ts", "select p.media_id::text as m from delivery_leg_proofs p join delivery_drivers d on d.id = p.driver_id", "¿la prueba de ese paso ya está y es de esa persona? La MISMA foto es un reintento; otra no la reemplaza (9w-7b). Fijo o independiente"],
       ["apps/web/lib/reparto-envios.ts", "from delivery_drivers d left join driver_profiles dp on dp.user_id = d.user_id where d.id = l.driver_id", "el nombre corto y el carro de quien lleva ESE tramo (solo en curso), fijo o independiente"],
       ["apps/web/lib/reparto-envios.ts", "exists (select 1 from delivery_drivers dd where dd.id = l.driver_id and dd.user_id = $2::uuid)", "tramoDelRepartidor: la dirección completa solo para quien lleva ESE tramo en curso (dd.id = l.driver_id), fijo o independiente"],
       ["fn:delivery_legs_antes", "select * into d from delivery_drivers where id = new.driver_id", "aceptar: un fijo solo los de su negocio (d.kind = 'fixed' y d.business_id), un independiente los de su ciudad (d.kind = 'independent' y d.city_id)"],
@@ -25770,6 +25981,11 @@ const guardianes = {
       ["apps/web/lib/llamada.ts", "select exists (select 1 from delivery_drivers d where d.id = l.driver_id and d.user_id = $2::uuid) as rep", "¿la persona lleva ESE tramo? (para dibujar «Llamar»), fija o independiente; la base lo vuelve a exigir en llamada_intentar"],
       ["fn:llamada_quien_es", "left join delivery_drivers d on d.id = l.driver_id", "quien llama como repartidor es la persona de la fila que lleva ESE tramo (d.user_id), fija o independiente; el negocio sale del envío (lo miran llamada_intentar y llamada_tomar)"],
       ["fn:llamada_destino", "from delivery_drivers d join users u on u.id = d.user_id where d.id = l.driver_id", "el teléfono de quien lleva ESE tramo, fijo o independiente, solo para puentear la llamada"],
+      // 9w-7 · La app del repartidor (app/repartidor/turno.ts): todo es de la persona que entra (d.user_id = $1), en todas sus fuentes.
+      ["apps/web/app/repartidor/turno.ts", "select d.id::text, d.kind, b.name as nombre, d.receiving, d.online from delivery_drivers d left join businesses b on b.id = d.business_id", "«Recibir pedidos de»: TODAS las filas de la persona (left join: la independiente no tiene negocio) y cada una dice su kind"],
+      ["apps/web/app/repartidor/turno.ts", "select kind from delivery_drivers where id = $1::bigint and user_id = $2 and status = 'active'", "la fila que la persona prende o apaga es SUYA (id y user_id) y se lee su kind para decidir qué interruptor mover (receiving o indep_receiving)"],
+      ["apps/web/app/repartidor/turno.ts", "update delivery_drivers set receiving = $3, online = online and $3 where id = $1::bigint and user_id = $2", "solo una fila FIJA de la persona (la independiente se decide arriba por kind y su interruptor vive en el perfil); «online» no sube: el trigger delivery_drivers_fuente lo baja sin «receiving»"],
+      ["apps/web/app/api/repartidor/foto/route.ts", "select l.operation_id::text as id, exists (select 1 from delivery_leg_proofs p where p.leg_id = l.id", "la foto de un viaje la sube quien lo lleva ESE tramo (d.id = l.driver_id y d.user_id = la sesión), fijo o independiente"],
     ];
     const usados = new Set();
     let vistos = 0;
@@ -26441,6 +26657,102 @@ const guardianes = {
       const r = JSON.parse(readFileSync("packages/db/mapa-de-datos.json", "utf8"))?.tablas?.delivery_drivers?.reglas?.find((x) => x.col === "user_id");
       if (!r || !/when status = 'active' then 'removed'/.test(String(r.set?.status ?? ""))) falla(G, "packages/db/mapa-de-datos.json", 0, "la purga de la cuenta deja su fila de repartidor 'removed' (y así suelta sus tramos)");
     } catch { falla(G, "packages/db/mapa-de-datos.json", 0, "no se pudo leer el mapa de datos"); }
+  },
+
+  /* 4 dic (9w-7) · ofertaDiceCuantoPaga: TODA oferta que ve el repartidor (un viaje de Envío o Mandao y un pedido de su negocio) muestra, ANTES de aceptar,
+     cuánto paga, las millas y la zona (plan repartidor-envios-mandao.md §5.2: sin eso nadie decide). (1) Hay UN solo pintor de ofertas, bloquesOferta
+     (app/repartidor/turno-bloques.ts), y pone el pago, las millas y la zona en sus bloques ANTES de la acción «Aceptar». (2) Los dos armadores
+     (ofertaDeViaje, ofertaDePedido) llenan pago, millas y zona; el pago de un viaje es el de la cotización (o lo acordado con el negocio), tal cual: la pantalla
+     no calcula dinero. (3) «Aceptar» una oferta se llama desde UN solo lugar de la app (aceptarOferta en Repartidor.tsx): ninguna pantalla acepta sin pasar por
+     lo que se mostró. 9w-7b · El rótulo del dinero es «GANAS» (lo que gana el repartidor; «PAGAS» decía que él paga). Lo acordado con el negocio viene del
+     servidor EN la oferta (OfertaRep.acordado, de driver_terms de SU fila del equipo; antes la pantalla lo buscaba por el nombre del negocio y dos negocios con
+     el mismo nombre se cruzaban). «Aceptar» desde cualquier archivo de apps/web/app (no solo Repartidor.tsx) pasa por aceptarOferta. Al revés: alreves9w7. */
+  ofertaDiceCuantoPaga() {
+    const G = "ofertaDiceCuantoPaga", T = "apps/web/app/repartidor/turno-bloques.ts", R = "apps/web/app/repartidor/Repartidor.tsx";
+    if (!existsSync(T) || !existsSync(R)) return falla(G, T, 0, "faltan turno-bloques.ts o Repartidor.tsx");
+    const t = sinComent(T), r = sinComent(R);
+    const tipo = /export type OfertaVista = \{([\s\S]*?)\n\};/.exec(t)?.[1] ?? "";
+    for (const c of ["pago", "millas", "zona"]) if (!new RegExp(`\\b${c}: string`).test(tipo)) falla(G, T, 0, `OfertaVista no tiene «${c}» (lo que se ve antes de aceptar)`);
+    const pintor = cuerpoFn(t, "bloquesOferta");
+    if (!pintor) return falla(G, T, 0, "no encuentro bloquesOferta (el único pintor de ofertas)");
+    const aceptar = pintor.search(/onClick: a\.aceptar/);
+    const dice = (campo, rotulo) => pintor.search(new RegExp(`E2\\("${rotulo}", "[^"]+"\\)[^\\n]*\\bo\\.${campo}\\b|\\bo\\.${campo}\\b[^\\n]*E2\\("${rotulo}"`));
+    if (/E2\("PAGAS"/.test(t)) falla(G, T, 0, "el rótulo del dinero del repartidor es «GANAS» (o «TE PAGAN»): «PAGAS» dice que él paga");
+    for (const [c, rot] of [["pago", "(?:GANAS|TE PAGAN)"], ["millas", "MILLAS"], ["zona", "ZONA"]]) {
+      const i = dice(c, rot);
+      if (i < 0) falla(G, T, 0, `bloquesOferta no muestra «${c}» con su rótulo (${rot})`);
+      else if (aceptar >= 0 && i > aceptar) falla(G, T, 0, `bloquesOferta pone «${c}» después de «Aceptar»: se tiene que ver antes`);
+    }
+    if (aceptar < 0) falla(G, T, 0, "bloquesOferta no tiene la acción Aceptar (a.aceptar)");
+    for (const [fn, pago] of [["ofertaDeViaje", /pago\b[^\n]*o\.pago\.cents/], ["ofertaDePedido", /const acordado = o\.acordado;/]]) {
+      const c = cuerpoFn(t, fn);
+      if (!c) { falla(G, T, 0, `falta ${fn}`); continue; }
+      for (const k of ["pago", "millas", "zona"]) if (!new RegExp(`\\b${k}\\b`).test(c.slice(c.indexOf("return {"))) && !new RegExp(`\\b${k}[:,]`).test(c)) falla(G, T, 0, `${fn} no llena «${k}»`);
+      if (!pago.test(c)) falla(G, T, 0, `${fn}: el pago sale de ${fn === "ofertaDeViaje" ? "la cotización (o.pago.cents)" : "lo acordado con el negocio que dice el servidor (o.acordado, de driver_terms)"}`);
+      if (/pagoNeg|negocio\.nombre\]/.test(c)) falla(G, T, 0, `${fn}: el monto no se busca por el nombre del negocio (dos negocios pueden llamarse igual): o.acordado`);
+      if (/o\.pago\.cents\s*[*\/+\-]|[*\/]\s*o\.pago\.cents|Math\.\w+\(\s*o\.pago/.test(c) || /(?:acordado|propina)\s*[*\/]/.test(c)) falla(G, T, 0, `${fn} hace cuentas con el dinero: el servidor lo dice, la pantalla lo muestra`);
+    }
+    const OF = "apps/web/lib/repartidor-ofertas.ts", of = existsSync(OF) ? sinComent(OF) : "";
+    if (!/acordado: number \| null/.test(/export type OfertaRep = \{[^\n]*/.exec(of)?.[0] ?? "") || !/\(select k\.pay_per_delivery_cents from driver_terms k where k\.driver_id = d\.id and k\.accepted_at is not null and k\.ended_at is null\) as acordado/.test(cuerpoFn(of, "misOfertas")))
+      falla(G, OF, 0, "misOfertas: lo acordado con ESE negocio (driver_terms de su fila del equipo, d.id) va en la oferta (acordado)");
+    // Ningún otro archivo de la app acepta una oferta por su cuenta (ni con las acciones ni con la lib).
+    for (const f of codigo.filter((x) => /^apps\/web\/app\/.*\.tsx?$/.test(x) && x !== R && x !== "apps/web/app/repartidor/acciones.ts"))
+      if (/\b(?:repTramoAceptar|repOfertaAceptar|aceptarTramo|aceptarOferta)\(/.test(sinComent(f))) falla(G, f, 0, "acepta una oferta fuera de aceptarOferta (Repartidor.tsx): toda oferta se acepta después de mostrar cuánto paga");
+    const llamadas = [...r.matchAll(/\b(?:repTramoAceptar|repOfertaAceptar)\(/g)];
+    const iA = r.indexOf("const aceptarOferta ="), acep = iA < 0 ? "" : r.slice(iA, r.indexOf("const rechazarOferta =", iA));
+    if (llamadas.length !== 2 || !acep || !/repTramoAceptar\(o\.id\)/.test(acep) || !/repOfertaAceptar\(o\.id\)/.test(acep)) falla(G, R, 0, "«Aceptar» una oferta se llama desde UN solo lugar (aceptarOferta, que recibe la oferta que se mostró)");
+    if (!/bloquesOferta\(\{/.test(r)) falla(G, R, 0, "Repartidor.tsx no pinta las ofertas con bloquesOferta");
+    if (/l: E2\("Aceptar"/.test(r)) falla(G, R, 0, "Repartidor.tsx arma su propio botón «Aceptar» (las ofertas pasan por bloquesOferta)");
+  },
+
+  /* 4 dic (9w-7b) · viajeSoloDelRepartidor: la pantalla del viaje (app/repartidor) enseña SOLO un tramo del repartidor, y el dinero que dice sale del
+     servidor con el criterio de la oferta. Dos clases que cazó la revisión de 9w-7: (A1) un tramo ajeno visible por id —?v=<id> le daba a cualquier
+     repartidor activo de la ciudad (o del negocio) un tramo buscando u ofrecido a otros, con nombre corto, calle, millas y pago, y lo pintaba «Entregado ·
+     Ganaste $X»; los ids son secuenciales—; (A2) un monto del viaje que no sale del criterio del servidor —«Ganaste» tomaba la cotización del
+     independiente también para el fijo, al que le paga su negocio—. (1) miViaje (turno.ts) lee el tramo por d.user_id de la sesión y, con ?v=, solo en
+     curso, entregado o devuelto; nunca buscando, ofrecido, cancelado o sin repartidor. (2) tramoDelRepartidor solo se llama desde miViaje en la app.
+     (3) El pago lo da miViaje con PAGO_SQL de lib/repartidor-ofertas.ts (el de la oferta, por d.kind) y, para el independiente, primero lo del libro
+     (driver_ledger) y lo retenido (leg_charges); el Viaje no lleva la cotización (pagoCents). (4) bloquesViaje no hace cuentas ni lee la cotización: formatea
+     v.pago.cents, y «Entregado»/«Devuelto» son ramas explícitas (otro estado no pinta un viaje). Al revés: alreves9w7 (y el caso ?v= ajeno de dlv9w7). */
+  viajeSoloDelRepartidor() {
+    const G = "viajeSoloDelRepartidor", TU = "apps/web/app/repartidor/turno.ts", TB = "apps/web/app/repartidor/turno-bloques.ts", OF = "apps/web/lib/repartidor-ofertas.ts";
+    for (const f of [TU, TB, OF]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    const tu = sinComent(TU), tb = sinComent(TB), of = sinComent(OF);
+    const mv = cuerpoFn(tu, "miViaje");
+    if (!mv) return falla(G, TU, 0, "falta miViaje");
+    if (!/where d\.user_id = \$1::uuid and case when \$2::bigint is null then l\.status in \$\{EN_CURSO\}\s+else l\.id = \$2::bigint and l\.status in \$\{EN_CURSO_O_TERMINADO\} end/.test(mv))
+      falla(G, TU, 0, "miViaje: el tramo se lee por d.user_id de la sesión; con ?v=, solo en curso, entregado o devuelto (un tramo ajeno, buscando u ofrecido no sale)");
+    if (!/const EN_CURSO = `\('accepted', 'at_pickup', 'picked_up', 'at_dropoff', 'returning'\)`;/.test(tu) || !/const EN_CURSO_O_TERMINADO = `\('accepted', 'at_pickup', 'picked_up', 'at_dropoff', 'returning', 'delivered', 'returned'\)`;/.test(tu))
+      falla(G, TU, 0, "EN_CURSO: los cinco estados en curso; EN_CURSO_O_TERMINADO: esos más entregado y devuelto; ninguno con buscando ni ofrecido");
+    if (/'searching'|'offered'|'cancelled'|'no_driver'/.test(mv)) falla(G, TU, 0, "miViaje no da un tramo buscando, ofrecido, cancelado o sin repartidor");
+    const i1 = mv.search(/from delivery_legs l join delivery_drivers d on d\.id = l\.driver_id/), i2 = mv.indexOf("tramoDelRepartidor(");
+    if (i1 < 0 || i2 < 0 || i2 < i1) falla(G, TU, 0, "miViaje: primero comprueba que el tramo es SUYO (delivery_drivers d on d.id = l.driver_id) y solo después lo pinta con tramoDelRepartidor");
+    // (También un envoltorio en apps/web/lib: solo la define reparto-envios.ts y solo la llama miViaje; revisión de Fable, 9w-7b.)
+    for (const f of codigo.filter((x) => /^apps\/web\/.*\.tsx?$/.test(x) && x !== TU && x !== "apps/web/lib/reparto-envios.ts")) if (/\btramoDelRepartidor\b/.test(sinComent(f))) falla(G, f, 0, "tramoDelRepartidor (que da también tramos buscando u ofrecidos) solo se llama desde miViaje, que antes exige que sea suyo");
+    // (3) El dinero del viaje: el criterio de la oferta, del servidor.
+    if (!/^export const PAGO_SQL = `case when d\.kind = 'independent' then q\.driver_pay_cents/m.test(of)) falla(G, OF, 0, "PAGO_SQL (el pago de la oferta por d.kind) se exporta para que la pantalla del viaje use el MISMO criterio");
+    if (!/import \{[^}]*\bPAGO_SQL\b[^}]*\} from "@\/lib\/repartidor-ofertas";/.test(tu)) falla(G, TU, 0, "turno.ts usa PAGO_SQL de lib/repartidor-ofertas.ts (no un criterio propio)");
+    const pv = /const PAGO_DEL_VIAJE = `([\s\S]*?)`;/.exec(tu)?.[1] ?? "";
+    // Revisión de Fable (9w-7b): «Ganaste» solo con un monto CONFIRMADO. Al independiente, lo asentado en su libro (driver_ledger) y nada más: ni lo
+    // retenido (leg_charges) ni la cotización; al fijo, PAGO_SQL (lo acordado con su negocio).
+    if (!/^case when d\.kind = 'independent' then\s+\(select sum\(g\.amount_cents\)::int from driver_ledger g where g\.leg_id = l\.id and g\.user_id = d\.user_id and g\.kind in \('delivery_pay', 'return_pay'\)\)\s+else \$\{PAGO_SQL\} end$/.test(pv.trim())
+        || /leg_charges|driver_pay_cents|customer_price|coalesce/.test(pv))
+      falla(G, TU, 0, "PAGO_DEL_VIAJE: al independiente, solo lo asentado en su libro (driver_ledger), sin lo retenido ni la cotización; al fijo, PAGO_SQL (lo acordado con su negocio)");
+    if (!/\$\{PAGO_DEL_VIAJE\} as cents/.test(mv)) falla(G, TU, 0, "miViaje da el pago con PAGO_DEL_VIAJE");
+    if (!/export type Viaje = Omit<TramoRepartidor, "pagoCents">/.test(tu) || !/const \{ pagoCents: _cotizacion, \.\.\.vista \} = v;/.test(mv)) falla(G, TU, 0, "el Viaje no lleva la cotización (pagoCents): la pantalla solo tiene el pago que decide el servidor");
+    // (4) La pantalla.
+    const bv = cuerpoFn(tb, "bloquesViaje");
+    if (!bv) return falla(G, TB, 0, "falta bloquesViaje");
+    if (/pagoCents|driver_pay|cotizaci/.test(bv)) falla(G, TB, 0, "bloquesViaje no lee la cotización: el pago es v.pago (del servidor)");
+    if (/v\.pago\.cents\s*[*\/+\-]|[*\/+\-]\s*v\.pago\.cents|Math\.\w+\(\s*v\.pago/.test(bv)) falla(G, TB, 0, "bloquesViaje hace cuentas con el dinero: el servidor lo dice, la pantalla lo muestra");
+    for (const m of bv.matchAll(/money\(([^)]*)\)/g)) if (m[1].trim() !== "v.pago.cents") falla(G, TB, 0, `bloquesViaje formatea un monto que no es v.pago.cents: money(${m[1]})`);
+    if (!/\} else if \(v\.estado === "delivered" \|\| v\.estado === "returned"\) \{/.test(bv)) falla(G, TB, 0, "«Entregado»/«Devuelto» es una rama explícita (antes el «else» pintaba «Entregado · Ganaste» para buscando, ofrecido o cancelado)");
+    const fin = bv.slice(bv.search(/\} else if \(v\.estado === "delivered" \|\| v\.estado === "returned"\) \{/));
+    const resto = fin.slice(fin.indexOf("} else {"));
+    if (!resto.startsWith("} else {") || /Ganaste|ENTREGADO|money\(/.test(resto)) falla(G, TB, 0, "cualquier otro estado no pinta un viaje ni dinero");
+    if (!/deTL \? \(gana \? E2\("Ya está en tu saldo de Ganancias\."/.test(bv) || !/: E2\("Tu pago del viaje aparece en Ganancias cuando se confirma\."/.test(bv) || !/const dev = v\.estado === "returned", deTL = v\.pago\.de === "tolatino";/.test(bv)) falla(G, TB, 0, "«en tu saldo» solo si le paga To'Latino (v.pago.de) y hay monto; sin monto, «aparece cuando se confirma»; al fijo, «Tu negocio te paga lo acordado»");
+    if (!/t: gana \? E2\(`Ganaste \$\{gana\}`, `You earned \$\{gana\}`\) : dev \? E2\("Devuelto", "Returned"\) : E2\("Entregado", "Delivered"\)/.test(bv) || !/v: gana \?\? \(deTL \? E2\("Por confirmar", "To be confirmed"\)/.test(bv))
+      falla(G, TB, 0, "«Ganaste» solo con monto del servidor; sin él, «Entregado»/«Devuelto» y «Por confirmar» (nunca una cifra que nadie confirmó)");
   },
 
   /* 3 dic (9w-3) · telefonoNuncaSale: el teléfono de la otra persona (y del origen) de un Envío o un Mandao se guarda CIFRADO (shipment_parties.phone_enc

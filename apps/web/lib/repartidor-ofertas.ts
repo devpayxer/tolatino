@@ -68,13 +68,16 @@ export async function cancelarOferta(negocio: string, numero: string, alGuardar?
 }
 
 /* ── El repartidor: sus ofertas abiertas ── */
-export type OfertaRep = { id: string; numero: string; negocio: { nombre: string; direccion: string | null }; calle: string | null; mi: number | null; seg: number;
+/* acordado: lo acordado con ESE negocio por entrega (driver_terms vigentes de su fila del equipo), del servidor; null si no hay (9w-7b, M1: antes la
+   pantalla lo buscaba por el nombre del negocio). */
+export type OfertaRep = { id: string; numero: string; negocio: { nombre: string; direccion: string | null }; acordado: number | null; calle: string | null; mi: number | null; seg: number;
   total: number; propina: number; efectivo: number | null; items: number; paraTi: boolean; mercado: boolean };
 export async function misOfertas(userId: string): Promise<OfertaRep[]> {
   if (!(await db().query(`select 1 from delivery_drivers where user_id = $1 and status = 'active' limit 1`, [userId])).rowCount) return [];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const r = await db().query<{ id: string; numero: string; bname: string; baddr: string | null; det: Record<string, any>; seg: number; total: number; tip: number; pay: string; items: number; para: boolean; merc: boolean }>(
+  const r = await db().query<{ id: string; numero: string; bname: string; baddr: string | null; det: Record<string, any>; seg: number; total: number; tip: number; pay: string; items: number; para: boolean; merc: boolean; acordado: number | null }>(
     `select f.id::text, o.number as numero, b.name as bname, b.address as baddr, o.details as det, ceil(extract(epoch from f.expires_at - now()))::int as seg,
+            (select k.pay_per_delivery_cents from driver_terms k where k.driver_id = d.id and k.accepted_at is not null and k.ended_at is null) as acordado,
             o.total_cents as total, o.tip_cents as tip, o.pay_mode as pay, o.kind = 'market_order' as merc,
             (select coalesce(sum(l.qty), 0)::int from operation_lines l where l.operation_id = o.id and (o.kind = 'order' or l.status = 'ok')) as items,
             f.driver_id is not null as para
@@ -84,7 +87,7 @@ export async function misOfertas(userId: string): Promise<OfertaRep[]> {
         and (f.driver_id = d.id or (f.driver_id is null and d.online))
         and not exists (select 1 from delivery_offer_replies x where x.offer_id = f.id and x.driver_id = d.id)
       order by f.expires_at limit 10`, [userId]);
-  return r.rows.map((x) => ({ id: x.id, numero: x.numero, negocio: { nombre: x.bname, direccion: x.baddr }, calle: x.det?.to?.street ?? null, mi: x.det?.to?.mi ?? null, seg: Math.max(0, x.seg),
+  return r.rows.map((x) => ({ id: x.id, numero: x.numero, negocio: { nombre: x.bname, direccion: x.baddr }, acordado: x.acordado ?? null, calle: x.det?.to?.street ?? null, mi: x.det?.to?.mi ?? null, seg: Math.max(0, x.seg),
     total: x.total, propina: x.tip, efectivo: x.pay === "entrega" ? x.total : null, items: x.items, paraTi: x.para, mercado: x.merc }));
 }
 
@@ -316,8 +319,9 @@ async function avisosDeOferta(ofertaId: string): Promise<AvisoRep[]> {
        left join businesses b on b.id = s.business_id left join delivery_quotes q on q.id = l.quote_id join delivery_drivers d on d.id = t.driver_id
       where t.offer_id = $1::bigint`, [ofertaId])).rows.map((x) => ({ uid: x.uid, vars: { pago: x.pago, millas: x.millas, calle: x.calle, seg: x.seg } }));
 }
-/* Lo que paga el tramo a ESE repartidor: el independiente, la cotización (9w-1); el fijo, lo acordado con su negocio (driver_terms vigentes), o nada. */
-const PAGO_SQL = `case when d.kind = 'independent' then q.driver_pay_cents
+/* Lo que paga el tramo a ESE repartidor: el independiente, la cotización (9w-1); el fijo, lo acordado con su negocio (driver_terms vigentes), o nada.
+   Lo usan la oferta, su aviso y la pantalla del viaje (app/repartidor/turno.ts › miViaje): UN criterio (guardián viajeSoloDelRepartidor). */
+export const PAGO_SQL = `case when d.kind = 'independent' then q.driver_pay_cents
   else (select k.pay_per_delivery_cents from driver_terms k where k.driver_id = d.id and k.accepted_at is not null and k.ended_at is null) end`;
 
 /* Abrir la búsqueda de un tramo ya cotizado (lo llaman Envíos y Mandao, 9w-10 y 9w-11, con el cobro ya retenido; y el barrido con lo programado) y dar la

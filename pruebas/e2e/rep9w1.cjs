@@ -12,12 +12,12 @@
 //      con el repartidor en otro punto (su último punto en la base), se le paga todo el viaje y el cliente paga lo mismo que sin él (solo recogida →
 //      entrega; los minutos, desde la recogida); más de 8 mi, «Muy lejos»; sin OSRM, ninguna cotización.
 // Uso: DATABASE_URL=… node pruebas/e2e/rep9w1.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
-require('../lib/entorno.cjs');
+const ENT = require('../lib/entorno.cjs');
 const path = require('path'), http = require('http');
 const { cargar } = require('../lib/ts-servidor.cjs');
 const RAIZ = path.resolve(__dirname, '..', '..');
 const { Client } = require(path.join(RAIZ, 'apps/web/node_modules/pg'));
-if (!process.env.DATABASE_URL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
+if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
 
 let fallas = 0, checks = 0;
 const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}`); } };
@@ -68,7 +68,7 @@ const osrm = http.createServer((req, res) => {
 (async () => {
   await new Promise((r) => osrm.listen(0, '127.0.0.1', r));
   process.env.OSRM_URL = `http://127.0.0.1:${osrm.address().port}`;
-  const C = new Client({ connectionString: process.env.DATABASE_URL });
+  const C = new Client({ connectionString: ENT.DBURL });
   await C.connect();
   await C.query('begin');
   // ./db de la transacción única (todo se deshace al final): db() y tx() hablan con este mismo cliente.

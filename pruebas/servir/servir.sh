@@ -18,6 +18,9 @@ set -euo pipefail
 RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
 SALIDA="${PRUEBAS_SALIDA:-${TMPDIR:-/tmp}/tolatino-pruebas}"
 SEC="${PRUEBAS_SECRETOS:-$SALIDA/secretos.env}"
+# 4 dic (9w-7b) · En un worktree con su propia base: salida, base y Garage propios, ANTES de escribir nada (si no, se pisan el secretos.env, el perfil
+# y los registros de la copia principal y se arranca con su base). Guardián pruebaConfirmaSoloEnSuBase.
+node "$RAIZ/pruebas/lib/base-explicita.cjs" --salida-propia || exit 2
 case "$(cd "$(dirname "$SEC")" 2>/dev/null && pwd || echo /)" in "$RAIZ"|"$RAIZ"/*) echo "✗ $SEC está dentro del repo: tiene que quedar fuera" >&2; exit 1;; esac
 mkdir -p "$SALIDA/cap"
 PERFIL="${1:-}"
@@ -26,7 +29,8 @@ case "$PERFIL" in completo|basico) ;; *) echo "perfil desconocido: $PERFIL (comp
 echo "$PERFIL" > "$SALIDA/perfil"
 # El puerto sale de PRUEBAS_URL (o de PRUEBAS_PUERTO; sin ninguna, 3100) con la MISMA cuenta que las pruebas y el corredor: pruebas/lib/puertos.cjs.
 # Si las dos variables no coinciden, el motivo sale por stderr y esto se detiene aquí, antes de construir o apagar nada.
-PUERTOS="$(node "$RAIZ/pruebas/lib/puertos.cjs" --sh)" || exit 2
+# 4 dic (9w-7b) · --servir: en un worktree, sin PRUEBAS_URL/PRUEBAS_PUERTO se niega (:3100 es el de la copia principal; PRUEBAS_WEB_PUERTO es el de Garage).
+PUERTOS="$(node "$RAIZ/pruebas/lib/puertos.cjs" --sh --servir)" || exit 2
 eval "$PUERTOS"
 # 2 dic · La base con la regla de pruebas/lib/base-explicita.cjs: en un worktree sin PRUEBAS_DB_CONT se niega (tlprueba-db-1 es la de otro).
 DB_CONT="$(node "$RAIZ/pruebas/lib/base-explicita.cjs")" || exit 2; MEDIOS_CONT="${PRUEBAS_MEDIOS_CONT:-tlprueba-medios-1}"
@@ -52,6 +56,8 @@ if ! tiene TELNYX_PUBLIC_KEY || [ ! -s "$SALIDA/telnyx-prueba.pem" ]; then
 fi
 # La base y Garage: si base.sh los creó, ya dejó DATABASE_URL y la llave de Garage aquí.
 tiene DATABASE_URL || { echo "✗ falta DATABASE_URL en $SEC: corre primero «bash pruebas/servir/base.sh» (crea la base local y lo anota)" >&2; exit 1; }
+# 4 dic (9w-7b) · La URL con la que arranca el servidor, con la regla de las pruebas (en un worktree: la de SU base y su puerto).
+DATABASE_URL="$(sed -n 's/^DATABASE_URL=//p' "$SEC" | tail -1)" node "$RAIZ/pruebas/lib/base-explicita.cjs" --url || exit 2
 if ! tiene MEDIOS_KEY_ID && docker ps --format '{{.Names}}' | grep -qx "$MEDIOS_CONT"; then
   OUT=$(docker exec "$MEDIOS_CONT" /garage key create "pruebas-$(date +%s)")
   ID=$(echo "$OUT" | awk -F': *' '/Key ID/ {print $2; exit}' | tr -d '[:space:]'); SK=$(echo "$OUT" | awk -F': *' '/Secret key/ {print $2; exit}' | tr -d '[:space:]')

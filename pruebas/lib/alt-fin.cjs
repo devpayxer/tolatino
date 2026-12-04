@@ -1,10 +1,10 @@
 // 9t (28 nov, LAUNCH «Cuando el cliente no contesta a “otra salida / otra hora”, nadie se entera») · Lo común de las pruebas altfin-*: la base de pruebas, una
 // pasarela de mentira, los avisos anotados (en vez de mandarse) y los módulos REALES de dinero (cobros, devolucion-cancelar) para que el barrido de cada
 // vertical suelte la retención de verdad. Cada prueba arma SU negocio, SU cliente y SUS reservas, y barre filtrado por su negocio y su número.
-require('./entorno.cjs');
+const ENT = require('./entorno.cjs');
 const { cargar, cargarApp } = require('./ts-servidor.cjs');
 const crypto = require('crypto');
-if (!process.env.DATABASE_URL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
+if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
 const { esFijo } = require('./telefonos-fijos.cjs');
 
 const hex = () => crypto.randomBytes(6).toString('hex');

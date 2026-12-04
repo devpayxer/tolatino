@@ -21,7 +21,7 @@ const { cargar, cargarApp } = require('../lib/ts-servidor.cjs');
 const { telefonosLibres } = require('../lib/telefono-libre.cjs');
 const crypto = require('crypto');
 const { Client } = require(require.resolve('pg', { paths: [ENT.RAIZ + '/apps/web'] }));
-if (!process.env.DATABASE_URL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
+if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
 const iSolo = process.argv.indexOf('--solo');
 const SOLO = iSolo < 0 ? null : String(process.argv[iSolo + 1] ?? '').split(',').filter(Boolean);
 const corre = (k) => !SOLO || SOLO.includes(k);
@@ -319,7 +319,7 @@ const equipo = (id) => ({ id, role: 'admin', roleName: 'Admin', cities: [], ciud
       const pts = async (u, ref) => Number((await q1(`select coalesce(sum(delta), 0)::int as n from points_entries where user_id = $1 and ref_kind = 'com_best' and ref_id = $2`, [u, ref])).n);
       ok(await pts(A, `${P1}:${cA1}`) === 10 && await pts(B, `${P2}:${cB2}`) === 10, 'antes: Ana tiene los 10 de P1 y Beto los 10 de P2');
       // Dos conexiones: T1 cambia P1 de Ana a Beto; T2 cambia P2 de Beto a Ana. Cada una se detiene antes de sumar (pts_sumar).
-      const ca = new Client({ connectionString: process.env.DATABASE_URL }), cb = new Client({ connectionString: process.env.DATABASE_URL });
+      const ca = new Client({ connectionString: ENT.DBURL }), cb = new Client({ connectionString: ENT.DBURL });
       await ca.connect(); await cb.connect();
       const llego = [false, false], suelta = [], puerta = [new Promise((r) => { suelta[0] = r; }), new Promise((r) => { suelta[1] = r; })];
       const conPuerta = (cl, i) => ({ query: async (s, p) => { if (/pts_sumar/.test(s)) { llego[i] = true; await puerta[i]; } return cl.query(s, p); } });

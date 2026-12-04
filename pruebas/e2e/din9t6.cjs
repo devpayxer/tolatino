@@ -15,12 +15,12 @@
 //      trae su monto, su fecha y si vale (y por qué no: otro monto, no salió); la zona de la ciudad; una consulta vieja sin detalle ofrece los ids como
 //      antes; y la decisión NO usa el detalle guardado: vuelve a preguntar (lo que ya no está en Stripe no vale aunque la hoja lo haya mostrado).
 // Uso: DATABASE_URL=… node pruebas/e2e/din9t6.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
-require('../lib/entorno.cjs');
+const ENT = require('../lib/entorno.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
 const { hoyCiudad } = require('../lib/hoy-ciudad.cjs');
 const { esFijo } = require('../lib/telefonos-fijos.cjs');
 const crypto = require('crypto');
-if (!process.env.DATABASE_URL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
+if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
 
 let fallas = 0, checks = 0;
 const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}`); } };

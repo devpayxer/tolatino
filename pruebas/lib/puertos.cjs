@@ -56,12 +56,23 @@ function resolver(env = process.env) {
   return { url, puerto, desp, p: pp };
 }
 
-module.exports = { NOMINAL, SERVIDOR, resolver };
+module.exports = { NOMINAL, SERVIDOR, resolver, resolverParaServir };
 
-// Para bash (servir.sh): node pruebas/lib/puertos.cjs --sh  →  PUERTO=3120 P_APNS=4421 … (una por renglón; se evalúa). Con error sale 2 y dice el motivo.
+// 4 dic (9w-7b) · El servidor que se sirve (servir.sh) en un worktree: sin PRUEBAS_URL ni PRUEBAS_PUERTO caía en :3100, el de la copia principal, y servir.sh
+// mata lo que escucha ahí (fuser -k) y deja corriendo uno contra la base que le toque. Pasó en 9w-7: se pasó PRUEBAS_WEB_PUERTO, que es el puerto web de
+// Garage (las fotos, base.sh), no el de la app. En un worktree, el puerto del servidor se dice siempre. Guardián pruebaConfirmaSoloEnSuBase; al revés: alreves9w7.
+function resolverParaServir(env, enWorktree) {
+  if (enWorktree && !(env.PRUEBAS_URL || '').trim() && !(env.PRUEBAS_PUERTO || '').trim()) {
+    throw new Error(`esta copia del repo es un worktree y falta PRUEBAS_URL: sin ella se serviría en :${SERVIDOR}, el servidor de la copia principal (y se apagaría). ` +
+      `Corre con PRUEBAS_URL=http://localhost:<puerto> (a 20 o más de los demás). PRUEBAS_WEB_PUERTO es el puerto web de Garage (las fotos), no el de la app.`);
+  }
+  return resolver(env);
+}
+
+// Para bash (servir.sh): node pruebas/lib/puertos.cjs --sh --servir  →  PUERTO=3120 P_APNS=4421 … (una por renglón; se evalúa). Con error sale 2 y dice el motivo.
 if (require.main === module) {
   try {
-    const r = resolver();
+    const r = process.argv.includes('--servir') ? resolverParaServir(process.env, require('./base-explicita.cjs').esWorktree(require('path').resolve(__dirname, '..', '..'))) : resolver();
     if (process.argv.includes('--sh')) { console.log(`PUERTO=${r.puerto}`); for (const [k, v] of Object.entries(r.p)) if (k !== 'servidor') console.log(`P_${k.toUpperCase()}=${v}`); }
     else console.log(JSON.stringify(r, null, 1));
   } catch (e) { console.error(`✗ ${e.message}`); process.exit(2); }

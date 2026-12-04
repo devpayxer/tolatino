@@ -9,9 +9,9 @@
 //   4. Permisos: sin sesión, de otro sitio, o sin esa parte del panel, nada cambia.
 // Precondiciones propias (corre dos veces seguidas): su dueña, sus negocios y su equipo nuevos en cada corrida.
 // Uso: node pruebas/e2e/sqlpanel9b-panel.cjs   (la base y DATABASE_URL, como las demás: $PRUEBAS_SECRETOS)
-require('../lib/entorno.cjs');
+const ENT = require('../lib/entorno.cjs');
 const { panelAcciones } = require('../lib/panel-acciones.cjs');
-if (!process.env.DATABASE_URL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
+if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
 
 let fallas = 0, checks = 0;
 const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}`); } };

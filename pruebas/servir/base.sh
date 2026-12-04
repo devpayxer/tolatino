@@ -6,12 +6,16 @@
 #   bash pruebas/servir/base.sh             contenedores + migraciones + semilla
 #   bash pruebas/servir/base.sh --sin-datos contenedores solamente
 # Una base NUEVA al lado: PRUEBAS_SALIDA=… PRUEBAS_DB_CONT=otra-db PRUEBAS_DB_PUERTO=5433 PRUEBAS_MEDIOS_CONT=otro-medios PRUEBAS_S3_PUERTO=3910 PRUEBAS_WEB_PUERTO=3912.
+# (PRUEBAS_S3_PUERTO y PRUEBAS_WEB_PUERTO son los de Garage, las fotos; el puerto de la APP lo dice PRUEBAS_URL al servir: pruebas/lib/puertos.cjs.)
 set -euo pipefail
 RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
 SALIDA="${PRUEBAS_SALIDA:-${TMPDIR:-/tmp}/tolatino-pruebas}"
 SEC="${PRUEBAS_SECRETOS:-$SALIDA/secretos.env}"
 # 2 dic · La base con la regla de pruebas/lib/base-explicita.cjs: en un worktree sin PRUEBAS_DB_CONT se niega (tlprueba-db-1 es la de otro).
 DB_CONT="$(node "$RAIZ/pruebas/lib/base-explicita.cjs")" || exit 2; MEDIOS_CONT="${PRUEBAS_MEDIOS_CONT:-tlprueba-medios-1}"
+# 4 dic (9w-7b) · En un worktree con su propia base: salida, base y Garage propios (si no, se escribe el secretos.env y el garage.toml de la copia
+# principal y se arranca con su base). Guardián pruebaConfirmaSoloEnSuBase.
+node "$RAIZ/pruebas/lib/base-explicita.cjs" --salida-propia || exit 2
 PUERTO="${PRUEBAS_DB_PUERTO:-5432}"; S3="${PRUEBAS_S3_PUERTO:-3900}"; WEB="${PRUEBAS_WEB_PUERTO:-3902}"
 mkdir -p "$SALIDA"; umask 077; touch "$SEC"; chmod 600 "$SEC"
 existe() { docker ps -a --format '{{.Names}}' | grep -qx "$1"; }

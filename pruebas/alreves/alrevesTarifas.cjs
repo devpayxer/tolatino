@@ -21,11 +21,11 @@ const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } el
 // ── A. La base ──
 async function base() {
   if (SOLO_TEXTOS) return;
-  if (!process.env.DATABASE_URL) { ok(false, 'falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); return; }
+  if (!ENT.DBURL) { ok(false, 'falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); return; }
   console.log(`base: ${ENT.DB}`);
   const { cargar } = require('../lib/ts-servidor.cjs');
   const { Client } = require(path.join(R, 'apps/web/node_modules/pg'));
-  const C = new Client({ connectionString: process.env.DATABASE_URL });
+  const C = new Client({ connectionString: ENT.DBURL });
   await C.connect();
   await C.query('begin');
   let sp = 0;
@@ -264,7 +264,7 @@ async function base() {
     console.log('\nA6. Dos cambios de tarifa a la vez no se pisan');
     // A la vez, de verdad: dos conexiones aparte (antes de que esta transacción tome el candado de la ciudad). La segunda espera mientras la primera no termina.
     const SA = { id: ADM, role: 'admin', cities: [], puede: () => true };
-    const conexion = async () => { const c = new Client({ connectionString: process.env.DATABASE_URL }); await c.connect(); otros.push(c); await c.query('begin'); return c; };
+    const conexion = async () => { const c = new Client({ connectionString: ENT.DBURL }); await c.connect(); otros.push(c); await c.query('begin'); return c; };
     const libDe = (c) => cargar('apps/web/lib/reparto-tarifas.ts', { './db': { db: () => c, tx: (f) => f(c) }, './admin': SIN_AUDITAR, './ruta-servidor': { rutaServidor: async () => null, puntoValido: () => true }, './ruta': { puntoDelRepartidor: async () => null } });
     const C2 = await conexion(), C3 = await conexion();
     const vistaFuera = await libDe(C2).ultimaTarifa('hzl');

@@ -3,9 +3,9 @@
 // REALES de lib cargados por pruebas/lib/ts-servidor.cjs contra la base de pruebas; personas, negocios y equipo con el prefijo `sq2-` (corren dos veces seguidas),
 // y las comprobaciones (ok / igual / noOk). Teléfonos SOLO por telefono-libre.cjs.
 const crypto = require('crypto');
-require('./entorno.cjs');
+const ENT = require('./entorno.cjs');
 const { panelAcciones } = require('./panel-acciones.cjs');
-if (!process.env.DATABASE_URL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
+if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
 
 function arnes() {
   const P = panelAcciones(), q1 = P.q1, db = P.db;

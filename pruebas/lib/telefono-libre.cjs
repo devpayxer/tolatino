@@ -41,8 +41,10 @@ function sqlLibres(prefijo, k, limite = VENTANA) {
     where not exists (select 1 from users u where u.phone = '+1${prefijo}' || lpad(g::text, ${L}, '0')) order by o limit ${limite}) z`;
 }
 // El psql del equipo contra DATABASE_URL (~45 ms) cuando existe; si no, el del contenedor (`docker exec`, ~140 ms: fusion9b pide ~25 teléfonos por corrida).
-let psqlLocal = !!process.env.DATABASE_URL;
-const conexion = () => { const u = new URL(process.env.DATABASE_URL); return { PGHOST: u.hostname, PGPORT: u.port || '5432', PGUSER: decodeURIComponent(u.username), PGPASSWORD: decodeURIComponent(u.password), PGDATABASE: u.pathname.slice(1) }; }; // la contraseña por el entorno, no por la línea de órdenes
+// 4 dic (9w-7b) · La URL por ENT.DBURL (base-explicita.cjs: en un worktree, solo la de SU base); si se niega, el del contenedor (ENT.DB, que también se niega).
+const urlBase = () => { try { return ENT.DBURL; } catch { return ''; } };
+let psqlLocal = !!urlBase();
+const conexion = () => { const u = new URL(urlBase()); return { PGHOST: u.hostname, PGPORT: u.port || '5432', PGUSER: decodeURIComponent(u.username), PGPASSWORD: decodeURIComponent(u.password), PGDATABASE: u.pathname.slice(1) }; }; // la contraseña por el entorno, no por la línea de órdenes
 const psql = (q) => {
   if (psqlLocal) {
     try { return execFileSync('psql', ['-At', '-v', 'ON_ERROR_STOP=1'], { input: q, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ...conexion() } }).toString().trim(); }

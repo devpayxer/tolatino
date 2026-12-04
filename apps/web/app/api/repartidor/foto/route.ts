@@ -21,12 +21,30 @@ export async function POST(req: NextRequest) {
   const me = await yo();
   if (!me) return err(401, "Entra para subir la foto.", "Sign in to upload the photo.");
   if (!mediosListos()) return err(503, "Las fotos no están disponibles en este momento.", "Photos are not available right now.");
+  // 9w-7 · O la foto de un viaje (?viaje=): el tramo en curso de quien sube; dueña la operación del envío (la base exige que la foto sea de ESE envío, tomada en
+  // este viaje y una sola vez: delivery_leg_proofs_antes). El tramo ya entregado no recibe fotos nuevas. 9w-7b (M3) · Solo en un paso que lleva foto (en la
+  // recogida, en la puerta, al devolver) y si ese paso todavía no tiene la suya: nada de fotos privadas huérfanas.
+  const viaje = String(req.nextUrl.searchParams.get("viaje") ?? "");
   const numero = String(req.nextUrl.searchParams.get("numero") ?? "");
-  if (!NUM_REPARTO.test(numero)) return err(400, "Ese pedido no existe.", "That order does not exist.");
-  const o = (await db().query<{ id: string }>(
-    `select o.id::text from operations o join delivery_drivers d on d.id = o.driver_id
-      where o.number = $1 and d.user_id = $2 and d.status = 'active' and ${repartoSql("o")} and o.status = 'confirmed'`, [numero, me.id])).rows[0];
-  if (!o) return err(404, "Este pedido ya no es tuyo.", "This order is no longer yours.");
+  let o: { id: string } | undefined;
+  if (viaje) {
+    if (!/^\d{1,18}$/.test(viaje)) return err(400, "Ese viaje no existe.", "That trip does not exist.");
+    const t = (await db().query<{ id: string; ya: boolean }>(
+      `select l.operation_id::text as id, exists (select 1 from delivery_leg_proofs p where p.leg_id = l.id and p.driver_id = l.driver_id
+                and p.kind = case l.status when 'at_pickup' then 'recogida' when 'returning' then 'devuelto' else 'puerta' end) as ya
+         from delivery_legs l join delivery_drivers d on d.id = l.driver_id
+        where l.id = $1::bigint and d.user_id = $2 and d.status = 'active'
+          and (l.status in ('at_pickup', 'returning') or (l.status = 'at_dropoff' and l.delivery_mode = 'door'))`, [viaje, me.id])).rows[0];
+    if (!t) return err(404, "Este viaje ya no es tuyo o este paso no lleva foto.", "This trip is no longer yours or this step takes no photo.");
+    if (t.ya) return err(409, "Ya quedó la foto de este paso: esa es la que vale.", "The photo for this step is already in: that one counts.");
+    o = { id: t.id };
+  } else {
+    if (!NUM_REPARTO.test(numero)) return err(400, "Ese pedido no existe.", "That order does not exist.");
+    o = (await db().query<{ id: string }>(
+      `select o.id::text from operations o join delivery_drivers d on d.id = o.driver_id
+        where o.number = $1 and d.user_id = $2 and d.status = 'active' and ${repartoSql("o")} and o.status = 'confirmed'`, [numero, me.id])).rows[0];
+    if (!o) return err(404, "Este pedido ya no es tuyo.", "This order is no longer yours.");
+  }
   if (Number(req.headers.get("content-length") ?? 0) > MAX + 4096) return err(413, "La foto pesa demasiado (máximo 12 MB).", "The photo is too large (12 MB max).");
   const n = (await db().query<{ n: number }>(`select count(*)::int as n from media where uploaded_by = $1 and owner_kind = 'delivery' and created_at > now() - interval '1 hour'`, [me.id])).rows[0]?.n ?? 0;
   if (n >= 30) return err(429, "Subiste muchas fotos seguidas. Prueba en un rato.", "Too many photos in a row. Try again later.");
