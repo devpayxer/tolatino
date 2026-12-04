@@ -1,6 +1,6 @@
 # To'Latino v2 — Dónde estamos / cómo retomar
 
-_Actualizado: 30 nov 2026 (tarde: ver el primer punto de «Estado»). Antes: 28 nov 2026 (noche). Antes: 28 nov 2026 (tarde). Antes: 27 nov 2026 (05:00 UTC). Antes: 26 nov 2026 (09:40 UTC). Antes: 24 nov 2026 (tarde). Antes: 21 nov 2026 (media mañana). Antes: 20 nov 2026 (tarde). Antes: 14 nov 2026 (9o hecho en su rama: producción como código y ensayada —el ensayo en máquinas no corrió—; ver «Fase 9 · 9o» al final. Antes: 9g). Plan de la Fase 9: `docs/diseno/plan/fase9-apertura.md`._
+_Actualizado: 4 dic 2026 (madrugada: ver el primer punto de «Estado»). Antes: 30 nov 2026 (tarde). Antes: 28 nov 2026 (noche). Antes: 28 nov 2026 (tarde). Antes: 27 nov 2026 (05:00 UTC). Antes: 26 nov 2026 (09:40 UTC). Antes: 24 nov 2026 (tarde). Antes: 21 nov 2026 (media mañana). Antes: 20 nov 2026 (tarde). Antes: 14 nov 2026 (9o hecho en su rama: producción como código y ensayada —el ensayo en máquinas no corrió—; ver «Fase 9 · 9o» al final. Antes: 9g). Plan de la Fase 9: `docs/diseno/plan/fase9-apertura.md`._
 
 ## Ramas (léelo antes de nada)
 - **`main`** = la rama de trabajo de la v2 y la que debe ser **rama por defecto** del
@@ -20,6 +20,18 @@ _Actualizado: 30 nov 2026 (tarde: ver el primer punto de «Estado»). Antes: 28 
   `claude/*` viejas siguen existiendo pero no se usan.
 
 ## Estado
+- **4 dic (madrugada) · `main` = `pruebas` = 2041bf7 (tanda 9w: 9w-1 + 9w-2 + 9w-3, migraciones 0266–0270), servido; vigilando su corrida.**
+  Plan BB (fundador, 3 dic): pasos 1 (subir lo escrito: sandbox estricto, gancho de arranque, A0 GitHub Pro = 24 trabajos a la vez, A1 plazos del CI,
+  B puntos 3/5) y 3 (los 3 guardianes lentos, e9dc9ae) hechos y en verde. Paso 2 (al revés en 8 partes) **aparcado con datos** en
+  `worktree-agent-a2cf49b84126dd9df` (62eda0e, c2e85cc): con Pro la punta a punta 6/8 (~20:30) pasaría a ser el camino crítico; no se sube sin
+  repartir antes la punta a punta. **Tanda 9w** (Opus construyó y arregló; Fable revisó 9w-2/9w-3 por ser dinero y permisos): repartidor
+  independiente (perfil, cuenta Stripe Connect, libro y saldo, pagos semanales e instantáneos con reintento por la misma llave, devoluciones por
+  tramo) y envíos Mandao por tramos (`tramo_mover` solo de quien puede, cancelar solo desde `at_pickup` con motivo, recurrencias que cruzan
+  medianoche); guardianes `tramoSoloAQuienPuede`, `cadaSemanaCruzaMedianoche` y la llamada única a la pasarela; `devolucionPreguntaALaPasarela`
+  mira dentro de cada función (cazó un mensaje copiado en 0269). La dirigida cazó 5 rojas reales y nota9u2 (las 4 notas internas y un pago con sus
+  ids internos); repaso en verde (47282480857). **Ahorro de tokens (BC):** 2 encargos a la vez como mucho, Opus solo para lo sensible, una ronda de
+  revisión, sesiones cortas. **Siguiente:** 9w restante (9w-4, 9w-8…9w-12, con su interruptor apagado), 9p, lo que bloquea la apertura en LAUNCH;
+  tres decisiones del fundador abiertas (paquetes de terceros empezados, la línea «bloquea la apertura», si la apertura espera a todo 9w).
 - **30 nov (tarde) · `main` = `pruebas` = a0dc646 (0263), servido; vigilando su corrida. Antes, en verde en main: consultas 2.ª tanda (1933234,
   46393358735), memoria de fotos 0262 (fe0d894, 46403564172) y 0260 (8d05e44, 46416082241).** **0260** (Opus, revisado por Fable en dos rondas; M1–M13
   cerrados): nadie del equipo actúa sobre su propio negocio (dueña o miembro con panel, toda la persona) ni modera lo suyo; «Tomar» / «Asignar a…» sin lo
