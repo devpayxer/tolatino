@@ -123,6 +123,33 @@ const cuerpoDe = (spec, ruta, metodo) => { const op = spec.paths[ruta]?.[metodo]
   delete process.env.WHATSAPP_WABA_ID;
   ok((await P.probarMeta()).resultado === 'falta_waba', 'probarMeta: sin el ID de la cuenta no se llama');
   process.env.WHATSAPP_WABA_ID = '900800700600';
+  // ── 9w-6 · Telnyx Voice (Call Control): POST /v2/calls/{call_control_id}/actions/{answer|transfer|speak|hangup}, el cuerpo que arma cuerpoVoz ──
+  delete process.env.TELNYX_FROM;
+  ok(!P.vozTelnyxLista(), 'vozTelnyxLista: sin el número de To\'Latino, la voz no está lista');
+  process.env.TELNYX_FROM = '+15705559001';
+  ok(P.vozTelnyxLista(), 'vozTelnyxLista: con la llave, la llave pública y el número, sí');
+  const LL = 'v3:prueba-llamada-0001', st = Buffer.from(JSON.stringify({ k: '42' })).toString('base64');
+  for (const [o, mira] of [
+    [{ accion: 'answer', estado: st }, (c) => c.client_state === st],
+    [{ accion: 'transfer', a: '+15705550122', limiteSeg: 600, estado: st }, (c) => c.to === '+15705550122' && c.from === '+15705559001' && c.timeout_secs === 30 && c.time_limit_secs === 600 && c.target_leg_client_state === st && !Object.keys(c).some((k) => /record/.test(k))],
+    [{ accion: 'speak', texto: 'No tienes un pedido activo.', idioma: 'es-US', estado: st }, (c) => c.payload && c.voice === 'AWS.Polly.Lupe-Neural' && c.language === 'es-US'],
+    [{ accion: 'speak', texto: "You don't have an active order.", idioma: 'en-US', estado: st }, (c) => c.voice === 'AWS.Polly.Joanna-Neural' && c.language === 'en-US'],
+    [{ accion: 'hangup' }, (c) => Object.keys(c).join() === 'command_id'],
+  ]) {
+    const ruta = `/calls/{call_control_id}/actions/${o.accion}`;
+    ok(!!TX.paths[ruta]?.post, `Telnyx: la especificación publica POST ${ruta}`);
+    ultimo = null;
+    ok(await P.ordenVozTelnyx(LL, o, `tl-42-${o.accion}`), `ordenVozTelnyx (${o.accion}): la orden sale`);
+    ok(ultimo.metodo === 'POST' && ultimo.ruta === `/v2/calls/${encodeURIComponent(LL)}/actions/${o.accion}` && ultimo.h.authorization === 'Bearer KEY_PRUEBA' && ultimo.cuerpo.command_id === `tl-42-${o.accion}`, `Telnyx (${o.accion}): POST a la llamada con Bearer y su command_id`);
+    const ev = validar(TX, cuerpoDe(TX, ruta, 'post'), ultimo.cuerpo);
+    ok(!ev.length && mira(ultimo.cuerpo), `Telnyx (${o.accion}): el cuerpo cumple la especificación${ev.length ? ' — ' + ev.join('; ') : ''}`);
+  }
+  const lim = (() => { const x = cuerpoDe(TX, '/calls/{call_control_id}/actions/transfer', 'post'); return (x.$ref ? ref(TX, x.$ref) : x).properties.time_limit_secs; })();
+  ok(lim.minimum <= 60 && lim.maximum >= 1800, 'Telnyx: time_limit_secs admite de 60 s a 30 min (el tope de la llamada)');
+  ultimo = null;
+  ok(!(await P.ordenVozTelnyx(LL, { accion: 'transfer', a: '5705550122', limiteSeg: 600, estado: st }, 'tl-x')) && ultimo === null, 'ordenVozTelnyx: un número que no es E.164 de EE. UU. no se marca (nada sale)');
+  delete process.env.TELNYX_FROM;
+  ok(!(await P.ordenVozTelnyx(LL, { accion: 'transfer', a: '+15705550122', limiteSeg: 600, estado: st }, 'tl-y')) && ultimo === null, 'ordenVozTelnyx: sin el número de To\'Latino el puente no sale (nunca con otro)');
   srv.close();
   console.log('\ncontrato de los canales ✓');
 })().catch((e) => { console.error(e); process.exit(1); });

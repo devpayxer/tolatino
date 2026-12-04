@@ -1,6 +1,6 @@
 {
  "nota": "Generado por scripts/ci/repartir.mjs (no se edita a mano). Lo usa pruebas/correr.mjs --parte i/n cuando n coincide; guardián repartoAsignado.",
- "fuente": "regenerado el 29 nov sin rebalancear: las de antes conservan su parte y su duración (corrida 45923655073 de main, f74c8bb); asigna fusion9b (duración medida en local, 1 s) y huerf9b (medida en local, 1,2 s); asigna revcopia9b (30 nov, medida en local con el corredor, 12 s); asigna sqlpanel9b-menu y sqlpanel9b-panel (30 nov, medidas en local, 5 s); asigna equipo9b (medida en local, 15 s, 30 nov, tras la revisión final de Fable); asigna sqlsq2-insc, sqlsq2-novedades, sqlsq2-puerta, sqlsq2-autos y sqlsq2-repartidor (30 nov, 2.ª tanda de consultas sin ejecutar, medidas en local con el corredor, 5-6 s); asigna equipo9b2 (30 nov, medida en local con el corredor, 14 s; 0260); asigna webhook9t (3 dic, 0267 tras la revisión de Fable de e59d2ad, medida en local, 3 s); asigna fotosfuera9t (3 dic, ninguna prueba espera una foto de internet; medida en local con el corredor, 20 s); asigna rep9w1 (3 dic, 9w-1, medida en local con el corredor, 1 s); asigna env9w3 (3 dic, 9w-3, a la parte 6 (la más corta), medida en local, 1 s); asigna rep9w2 (4 dic, 9w-2, la semana de 200 tramos, en la parte de rep9w1; medida en local, 4,3 s); asigna pap9w5 (4 dic, 9w-5, los papeles del repartidor, a la parte de env9w3; medida en local, 1 s; 3 s con margen)",
+ "fuente": "regenerado el 29 nov sin rebalancear: las de antes conservan su parte y su duración (corrida 45923655073 de main, f74c8bb); asigna fusion9b (duración medida en local, 1 s) y huerf9b (medida en local, 1,2 s); asigna revcopia9b (30 nov, medida en local con el corredor, 12 s); asigna sqlpanel9b-menu y sqlpanel9b-panel (30 nov, medidas en local, 5 s); asigna equipo9b (medida en local, 15 s, 30 nov, tras la revisión final de Fable); asigna sqlsq2-insc, sqlsq2-novedades, sqlsq2-puerta, sqlsq2-autos y sqlsq2-repartidor (30 nov, 2.ª tanda de consultas sin ejecutar, medidas en local con el corredor, 5-6 s); asigna equipo9b2 (30 nov, medida en local con el corredor, 14 s; 0260); asigna webhook9t (3 dic, 0267 tras la revisión de Fable de e59d2ad, medida en local, 3 s); asigna fotosfuera9t (3 dic, ninguna prueba espera una foto de internet; medida en local con el corredor, 20 s); asigna rep9w1 (3 dic, 9w-1, medida en local con el corredor, 1 s); asigna env9w3 (3 dic, 9w-3, a la parte 6 (la más corta), medida en local, 1 s); asigna rep9w2 (4 dic, 9w-2, la semana de 200 tramos, en la parte de rep9w1; medida en local, 4,3 s); asigna pap9w5 (4 dic, 9w-5, los papeles del repartidor, a la parte de env9w3; medida en local, 1 s; 3 s con margen); asigna lla9w6 (4 dic, 9w-6, la llamada con número oculto, a la parte de pap9w5; medida en local, 1,3 s; 3 s con margen)",
  "dinamicos": [
   "compa7d"
  ],
@@ -235,7 +235,8 @@
    "ana9g",
    "tarAK",
    "vid001",
-   "pap9w5"
+   "pap9w5",
+   "lla9w6"
   ],
   [
    "a11y9c",
@@ -503,6 +504,7 @@
   "dsp9w4": 2,
   "env9w3": 2,
   "pap9w5": 3,
+  "lla9w6": 3,
   "equipo9b": 15,
   "equipo9b2": 14,
   "evt9t": 16,
