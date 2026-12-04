@@ -25336,6 +25336,7 @@ const guardianes = {
       ["apps/web/lib/reparto-envios.ts", "exists (select 1 from delivery_drivers dd where dd.id = l.driver_id and dd.user_id = $2::uuid)", "tramoDelRepartidor: la dirección completa solo para quien lleva ESE tramo en curso (dd.id = l.driver_id), fijo o independiente"],
       ["fn:delivery_legs_antes", "select * into d from delivery_drivers where id = new.driver_id", "aceptar: un fijo solo los de su negocio (d.kind = 'fixed' y d.business_id), un independiente los de su ciudad (d.kind = 'independent' y d.city_id)"],
       ["fn:delivery_leg_proofs_antes", "select * into d from delivery_drivers where id = new.driver_id", "la prueba es de quien lleva ESE tramo (l.driver_id = new.driver_id y su persona), fijo o independiente"],
+      ["fn:tramo_mover", "select dd.user_id from delivery_drivers dd where dd.id = case when p_to = 'accepted' then p_driver else l.driver_id end", "el repartidor que mueve es la persona de la fila que lleva ESE tramo (o la que acepta), fijo o independiente; qué fila puede aceptar lo decide delivery_legs_antes"],
       ["fn:tramo_codigo", "select * into d from delivery_drivers where id = l.driver_id", "el código lo escribe quien lleva ESE tramo (d.id = l.driver_id), fijo o independiente"],
     ];
     const usados = new Set();
@@ -25645,7 +25646,9 @@ const guardianes = {
      estado, solo pasos válidos, nada después de terminar, y lo que pide cada paso (la cotización para buscar, la foto para «Recogí», el código o la foto
      de la puerta para «Entregado», 5 minutos para volver, la foto al devolver). (3) La marca solo la pone tramo_mover; ningún código (apps, scripts,
      infra, services) escribe delivery_legs; en las migraciones solo tramo_mover, tramo_atar_cotizacion y shipment_parties_despues. (4) Cada paso deja
-     su evento (delivery_leg_events, solo inserción). Al revés: alrevesTramos. */
+     su evento (delivery_leg_events, solo inserción). (5) Revisión de 9w-3: el modo de entrega (en la puerta = sin código) lo eligen quien pide, la
+     otra persona, el negocio o el equipo, nunca el repartidor ni el sistema (en la base, en lib/reparto-envios.ts y en las pruebas que no son al revés);
+     el repartidor que mueve es el de ESE tramo; el repartidor no cancela el envío salvo negarse al recoger. Al revés: alrevesTramos. */
   tramoConEstadoValido() {
     const G = "tramoConEstadoValido", MIG = "packages/db/migrations";
     const PASOS = ["scheduled>searching", "scheduled>cancelled", "waiting_counterpart>scheduled", "waiting_counterpart>searching", "waiting_counterpart>cancelled",
@@ -25682,6 +25685,16 @@ const guardianes = {
     // La marca: solo tramo_mover la enciende (y la apaga al terminar).
     const mv = ultimaFn("tramo_mover");
     if (!/perform set_config\('tl\.tramo_mover', '1', true\);[\s\S]*update delivery_legs set status = p_to,[\s\S]*perform set_config\('tl\.tramo_mover', '', true\);/.test(mv)) falla(G, MIG, 0, "tramo_mover: enciende su marca, cambia el estado y la apaga");
+    // (5) El modo de entrega y quién mueve.
+    const pideMv = [
+      [/if p_mode is not null and p_role not in \('requester', 'counterpart', 'business', 'admin'\) then raise exception/, "el modo de entrega solo lo ponen quien pide, la otra persona, el negocio o el equipo (nunca el repartidor ni el sistema)"],
+      [/if p_role = 'driver' and p_actor is distinct from \(select dd\.user_id from delivery_drivers dd where dd\.id = case when p_to = 'accepted' then p_driver else l\.driver_id end\) then\s+raise exception/, "el repartidor que mueve es el de ESE tramo (o el que acepta)"],
+      [/if p_role = 'driver' and p_to = 'cancelled' and l\.status <> 'at_pickup' then raise exception/, "el repartidor no cancela el envío (lo suelta); solo se niega al recoger"],
+      [/perform set_config\('tl\.tramo_modo', case when p_mode is null then '' else '1' end, true\);[\s\S]*update delivery_legs set status = p_to,[\s\S]*perform set_config\('tl\.tramo_modo', '', true\);/, "enciende la marca del modo solo con un modo, y la apaga"],
+    ];
+    for (const [re, que] of pideMv) if (!re.test(mv)) falla(G, MIG, 0, `tramo_mover: ${que}`);
+    if (!/if new\.delivery_mode is distinct from old\.delivery_mode and current_setting\('tl\.tramo_modo', true\) is distinct from '1' then\s+raise exception/.test(a))
+      falla(G, MIG, 0, "delivery_legs_antes: el modo de entrega solo cambia con la marca de tramo_mover (tl.tramo_modo)");
     const ev = ultimaFn("delivery_legs_despues");
     if (!/if new\.status is not distinct from old\.status then return null; end if;[\s\S]*insert into delivery_leg_events \(leg_id, operation_id, city_id, from_status, to_status, actor_id, actor_role, device_at, geom, note, detail\)/.test(ev)
         || !/create trigger delivery_legs_despues after insert or update on delivery_legs for each row execute function delivery_legs_despues\(\);/.test(todo)
@@ -25691,11 +25704,29 @@ const guardianes = {
     for (const f of archivos.filter((x) => /^(apps|scripts|infra|services|packages\/db)\//.test(x) && /\.(tsx?|mjs|cjs|js|sql|sh)$/.test(x))) {
       const t = (/\.sql$/.test(f) ? readFileSync(f, "utf8").replace(/--.*$/gm, "") : sinComent(f)).replace(PERMITIDAS, "");
       for (const m of t.matchAll(/set_config\('tl\.tramo_mover', '1'/g)) falla(G, f, t.slice(0, m.index).split("\n").length, "enciende la marca de tramo_mover fuera de tramo_mover");
+      for (const m of t.matchAll(/set_config\('tl\.tramo_modo',/g)) falla(G, f, t.slice(0, m.index).split("\n").length, "toca la marca del modo de entrega fuera de tramo_mover");
       for (const m of t.matchAll(/\b(?:update|delete\s+from|truncate(?:\s+table)?)\s+(?:only\s+)?delivery_legs\b/gi)) falla(G, f, t.slice(0, m.index).split("\n").length, `«${m[0]}»: el tramo cambia solo por tramo_mover (estado) o tramo_atar_cotizacion (precio)`);
     }
     const L = "apps/web/lib/reparto-envios.ts";
     if (!existsSync(L) || !/select \(tramo_mover\(\$1::bigint, \$2, \$3::uuid, \$4, \$5::timestamptz, \$6, \$7::jsonb, \$8::bigint, \$9\)\)\.status/.test(cuerpoFn(sinComent(L), "moverTramo")))
       falla(G, L, 0, "moverTramo pasa por tramo_mover (la base decide el paso y pone el punto)");
+    if (existsSync(L)) {
+      const tl = sinComent(L);
+      if (!/const ELIGE_MODO: Papel\[\] = \["requester", "business", "admin"\];/.test(tl)) falla(G, L, 0, "ELIGE_MODO: el modo de entrega lo eligen quien pide, el negocio o el equipo (nunca driver ni system)");
+      if (!/if \(o\.modo != null && !ELIGE_MODO\.includes\(quien\.papel\)\) return no\(/.test(cuerpoFn(tl, "moverTramo"))) falla(G, L, 0, "moverTramo: rechaza (no ignora) el modo de entrega de quien no lo elige");
+    }
+    // Las pruebas que no son al revés nunca ponen el modo como repartidor o sistema (eso tapó que el repartidor se saltaba el código).
+    for (const f of archivos.filter((x) => /^pruebas\/(?!alreves\/).+\.c?[jt]s$/.test(x))) {
+      const t = readFileSync(f, "utf8");
+      for (const m of t.matchAll(/\bmoverTramo\(/g)) {
+        let i = m.index + m[0].length, hondo = 1;
+        while (i < t.length && hondo > 0) { if (t[i] === "(") hondo++; else if (t[i] === ")") hondo--; i++; }
+        const llamada = t.slice(m.index, i);
+        if (/\bmodo\b/.test(llamada) && !/papel: ['"](?:requester|business|admin)['"]/.test(llamada))
+          falla(G, f, t.slice(0, m.index).split("\n").length, "pone el modo de entrega con un papel que no lo elige (repartidor o sistema): usa modoTramo con quien pide");
+      }
+      for (const m of t.matchAll(/tramo_mover\([^)`]*'(?:driver|system)'[^)`]*'(?:hand|door)'/g)) falla(G, f, t.slice(0, m.index).split("\n").length, "tramo_mover con modo de entrega como repartidor o sistema");
+    }
   },
 
   /* 3 dic (9w-3) · telefonoNuncaSale: el teléfono de la otra persona (y del origen) de un Envío o un Mandao se guarda CIFRADO (shipment_parties.phone_enc
@@ -25861,6 +25892,23 @@ const guardianes = {
       for (const m of t.matchAll(/update media\b[^`]*?\bset\b[^`]*?\bprivate\s*=\s*(?:false|\$\d)/g)) falla(G, f, t.slice(0, m.index).split("\n").length, "vuelve pública una foto: las de un envío son privadas siempre");
       if (/\b(?:photo_media_id|delivery_leg_proofs)\b/.test(t) && /["'`]\/medios\/privado\/e\//.test(t)) falla(G, f, 0, "una foto de un envío no se enlaza directo (/medios/privado/ no se sirve): va por su ruta con permiso");
     }
+  },
+  /* 4 dic (revisión de 9w-3) · tramoSoloAQuienPuede: antes de aceptar, un tramo de Envío o Mandao (1) solo lo lee un repartidor ACTIVO que lo podría
+     tomar (independiente de la ciudad del tramo, o fijo del negocio del envío), no cualquier cuenta que recorra ids; y (2) la dirección sale como la
+     calle sin el número: la base (calle_sin_numero) quita TODO pedazo con un dígito o «#» y las palabras de apartamento, y si no queda calle no da nada
+     («123-B Main St», «#45 Oak St», «N 123 Main St», «Apt 2, 123 Main» salían enteras). Al revés: alrevesTramos. */
+  tramoSoloAQuienPuede() {
+    const G = "tramoSoloAQuienPuede", MIG = "packages/db/migrations", L = "apps/web/lib/reparto-envios.ts";
+    const cs = ultimaFn("calle_sin_numero").replace(/--.*$/gm, "");
+    if (!/if tok = '' or tok ~ '\[0-9#\]' or lower\(rtrim\(tok, '\.'\)\) in \('apt',[^)]*\) then\s+continue;/.test(cs)) falla(G, MIG, 0, "calle_sin_numero: fuera todo pedazo con un dígito o «#» y las palabras de apartamento");
+    if (!/if limpia ~ '\[A-Za-zÀ-ÿ\]\{2\}' then return left\(limpia, 80\); end if;\s+end loop;\s+return null;/.test(cs)) falla(G, MIG, 0, "calle_sin_numero: si no queda una calle limpia, nada (null)");
+    if (!existsSync(L)) return;
+    const t = sinComent(L);
+    if (!/const CALLE = \(x: string\) => `calle_sin_numero\(\$\{x\}\)`;/.test(t)) falla(G, L, 0, "CALLE pasa por calle_sin_numero (la base), no por una expresión propia");
+    for (const m of t.matchAll(/regexp_replace\([^)]*\b(?:street|address)\b/g)) falla(G, L, t.slice(0, m.index).split("\n").length, "recorta la dirección con una expresión propia: usa CALLE (calle_sin_numero)");
+    const tr = cuerpoFn(t, "tramoDelRepartidor");
+    if (!/l\.status in \('searching', 'offered'\)\s+and exists \(select 1 from delivery_drivers dd where dd\.user_id = \$2::uuid and dd\.status = 'active'\s+and \(\(dd\.kind = 'independent' and dd\.city_id = l\.city_id\) or \(dd\.kind = 'fixed' and dd\.business_id = s\.business_id\)\)\)/.test(tr))
+      falla(G, L, 0, "tramoDelRepartidor: buscando u ofrecido, solo un repartidor activo que lo podría tomar (independiente de la ciudad o fijo del negocio)");
   },
 };
 

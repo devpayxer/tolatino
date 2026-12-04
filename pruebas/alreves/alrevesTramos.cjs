@@ -7,7 +7,9 @@
 //      equivocado (al quinto se bloquea, y bloqueado no entra ni con el bueno); una foto pública, fuera de privado/e/ o de otra persona; un envío sin
 //      aceptar la lista vigente, con el valor declarado de más o con el interruptor apagado; lo pedido editado; un teléfono en lo que sale; leer el
 //      envío de otro (persona, negocio o repartidor); la dirección completa antes de aceptar; un fijo con un Mandao; dos tramos a la vez.
-//   B. Cada guardián nuevo (tramoConEstadoValido, telefonoNuncaSale, linkSoloHash, linkVence, linkUnaAccion, envioConProhibidosAceptados,
+//      A8 (revisión de 9w-3): el repartidor elige «en la puerta» para saltarse el código; la calle con su número («123-B», «#45», «N 123»,
+//      «Apt 2, 123»); leer un tramo buscando sin ser un repartidor que lo podría tomar; mover un tramo que soltó; cancelar el envío en camino.
+//   B. Cada guardián nuevo (tramoConEstadoValido, tramoSoloAQuienPuede, telefonoNuncaSale, linkSoloHash, linkVence, linkUnaAccion, envioConProhibidosAceptados,
 //      fotoDeEnvioPrivada) y lo que 9w-3 cambió de tarifaSoloInsercion cazan SU defecto sembrado ([guardián] en la salida) y un control que no debe caer;
 //      se restaura siempre y los guardianes quedan limpios.
 // Uso: PRUEBAS_DB_CONT=… DATABASE_URL=… node pruebas/alreves/alrevesTramos.cjs   (la parte A se salta en la pasada de solo textos)
@@ -55,7 +57,7 @@ async function base() {
     ok(/5 minutos/.test(pronto ?? ''), `volver al origen antes de 5 minutos: «${corto(pronto)}»`);
     const horas = await falla(`update delivery_legs set at_dropoff_at = now() - interval '1 hour' where id = $1::bigint`, [d1.id]);
     ok(/las horas las pone la base/.test(horas ?? ''), `escribir la hora de «llegué» a mano (para saltarse los 5 minutos): «${corto(horas)}»`);
-    const puerta = await falla(`update delivery_legs set delivery_mode = 'door' where id = $1::bigint`, [d1.id]);
+    const puerta = (await E.modoTramo({ ...negocio, papel: 'business' }, d1.id, 'door')).ok ? null : 'no';
     ok(puerta === null && /«Entregado» exige la foto en la puerta/.test((await falla(`select tramo_mover($1::bigint, 'delivered', $2::uuid, 'driver')`, [d1.id, uFijo])) ?? ''), 'en la puerta, «Entregado» exige la foto');
     await atrasar(`update delivery_legs set at_dropoff_at = now() - interval '6 minutes' where id = $1::bigint`, [d1.id]);
     await E.moverTramo(rep(uFijo), d1.id, 'returning', { nota: 'No abrió' });
@@ -260,6 +262,59 @@ async function base() {
     ok(!igual.ok && /mismo lugar/.test(igual.msg.es), `«De una persona a otra» al mismo lugar: «${igual.ok ? 'nació' : igual.msg.es}»`);
     const rp = await E.repetirCadaSemana(pide, s.numero);
     ok(!rp.ok && /programado/.test(rp.msg.es), '«cada semana» solo de un Mandao programado');
+
+    console.log('\nA8. Lo que cazó la revisión de 9w-3 (Fable)');
+    // 1. El repartidor no elige «en la puerta» para saltarse el código (el de A4 está bloqueado tras 5 equivocados).
+    await E.pruebaTramo(uFijo, k1.id, 'puerta', await foto(uFijo));
+    const sinCodigo = await E.moverTramo(rep(uFijo), k1.id, 'delivered', { modo: 'door' });
+    ok(!sinCodigo.ok && /forma de entrega/.test(sinCodigo.msg.es) && /delivery method/.test(sinCodigo.msg.en), `el repartidor pide «en la puerta» con el código bloqueado: «${sinCodigo.ok ? 'entregado' : sinCodigo.msg.es}»`);
+    const sinCodigoBase = await falla(`select tramo_mover($1::bigint, 'delivered', $2::uuid, 'driver', null, null, null, null, 'door')`, [k1.id, uFijo]);
+    ok(/el modo de entrega lo elige/.test(sinCodigoBase ?? ''), `en la base tampoco: «${corto(sinCodigoBase)}»`);
+    ok(/el modo de entrega lo elige/.test((await falla(`select tramo_modo($1::bigint, 'door', null, 'system')`, [k1.id])) ?? ''), 'ni el sistema elige el modo');
+    ok(/el modo de entrega lo elige/.test((await falla(`update delivery_legs set delivery_mode = 'door' where id = $1::bigint`, [k1.id])) ?? ''), 'ni a mano');
+    ok(!(await E.modoTramo(rep(uFijo), k1.id, 'door')).ok && await estado(k1.id) === 'at_dropoff', 'ni por modoTramo; el tramo sigue en la entrega, sin entregar');
+    ok((await E.modoTramo({ ...negocio, papel: 'business' }, k1.id, 'door')).ok && (await E.modoTramo({ ...negocio, papel: 'business' }, k1.id, 'hand')).ok,
+      'control: el negocio (quien pide) sí elige la forma de entrega');
+    // 2. La calle sin número: fuera todo pedazo con un dígito; si no queda calle, nada.
+    const calles = [['123-B Main St', 'Main St'], ['#45 Oak St', 'Oak St'], ['N 123 Main St', 'N Main St'], ['Apt 2, 123 Main', 'Main'], ['12345', null], ['Apt 4B', null]];
+    const vistas = (await suelta(`select calle_sin_numero(x) as c from unnest($1::text[]) with ordinality t(x, n) order by n`, [calles.map((c) => c[0])])).rows.map((r) => r.c);
+    for (const [i, [de, a]] of calles.entries()) ok(vistas[i] === a, `«${de}» → ${vistas[i] === null ? 'nada' : `«${vistas[i]}»`}`);
+    const mc = await nuevo(persona, { ciudad: 'hzl', tipo: 'send', fotoId: await foto(pide), miLugar: lugar(P.sur, '123-B Main St'), lista: v2,
+      otra: { nombre: 'Rosa Gómez', telefono: '570 555 0131', lugar: lugar(P.norte, 'Apt 2, 123 Main') } });
+    const [mc1] = await tramos(mc.id);
+    await abrir(mc.id, mc1.id);
+    const vm = await E.tramoDelRepartidor(uIndep, mc1.id);
+    ok(vm && vm.recogida.calle === 'Main St' && vm.entrega.calle === 'Main' && !/123/.test(JSON.stringify(vm)), `el repartidor antes de aceptar: «${vm?.recogida.calle}», «${vm?.entrega.calle}» (sin 123)`);
+    const vml = await E.verLink((await E.nuevoLink(persona, mc.numero, 'counterpart')).token, 'dispositivo-de-rosa-0008');
+    ok(vml.ok && vml.envio.tramos[0].recogida.calle === 'Main St' && !/123/.test(JSON.stringify(vml.envio.tramos[0].recogida)), 'el link de la otra persona: la calle de quien manda, sin 123');
+    // 3. tramoDelRepartidor: solo un repartidor activo que lo podría tomar.
+    ok((await E.tramoDelRepartidor(otroUsuario, mc1.id)) === null, 'alguien que no es repartidor no lee un tramo buscando (null)');
+    ok((await E.tramoDelRepartidor(uFijo, mc1.id)) === null, 'un fijo de un negocio no lee un Mandao buscando');
+    const perfil = (u, n) => suelta(`insert into driver_profiles (user_id, city_id, display_name, vehicle_make, vehicle_model, vehicle_color, online, last_geom)
+      values ($1, 'hzl', $2, 'Toyota', 'Corolla', 'Gris', true, st_setsrid(st_makepoint($3, $4), 4326)::geography)`, [u, n, P.sur.lng, P.sur.lat]);
+    const uPausa = await X.usuario('Paco');
+    await perfil(uPausa, 'Paco Prueba');
+    await suelta(`insert into delivery_drivers (kind, user_id, display_name, status) values ('independent', $1, 'Paco Prueba', 'removed')`, [uPausa]);
+    ok((await E.tramoDelRepartidor(uPausa, mc1.id)) === null, 'un independiente dado de baja tampoco');
+    ok(!!(await E.tramoDelRepartidor(uIndep, mc1.id)), 'control: un independiente activo de la ciudad sí');
+    // 4. La base ata al repartidor con su tramo: el que lo soltó no lo mueve si otro lo tomó en medio.
+    const uNuevo = await X.usuario('Tito');
+    await perfil(uNuevo, 'Tito Prueba');
+    const nuevoRep = (await v1(`insert into delivery_drivers (kind, user_id, display_name, status) values ('independent', $1, 'Tito Prueba', 'active') returning id::text`, [uNuevo])).id;
+    ok((await E.moverTramo(rep(uOtroRep), s1.id, 'searching', { nota: 'Se me pinchó una goma' })).ok, 'control: el repartidor suelta el tramo con su motivo');
+    ok((await E.moverTramo(sistema, s1.id, 'accepted', { repartidor: nuevoRep })).ok, 'otro lo toma');
+    const ajeno = await falla(`select tramo_mover($1::bigint, 'at_pickup', $2::uuid, 'driver')`, [s1.id, uOtroRep]);
+    ok(/ese viaje no es tuyo/.test(ajeno ?? ''), `el que lo soltó lo mueve en la base: «${corto(ajeno)}»`);
+    ok(/ese viaje no es tuyo/.test((await falla(`select tramo_mover($1::bigint, 'accepted', $2::uuid, 'driver', null, null, null, $3::bigint)`, [mc1.id, uOtroRep, nuevoRep])) ?? ''),
+      'ni acepta a nombre de otro repartidor');
+    // 8. El repartidor no cancela el envío entero: lo suelta; solo al recoger se niega (plan §3.8), con su motivo.
+    const cancela = await E.moverTramo(rep(uNuevo), s1.id, 'cancelled', { nota: 'Ya no quiero' });
+    ok(!cancela.ok && /suéltalo/.test(cancela.msg.es), `el repartidor cancela el envío en camino: «${cancela.ok ? 'cancelado' : cancela.msg.es}»`);
+    const cancelaBase = await falla(`select tramo_mover($1::bigint, 'cancelled', $2::uuid, 'driver', null, 'Ya no quiero')`, [s1.id, uNuevo]);
+    ok(/solo se niega al recoger/.test(cancelaBase ?? ''), `en la base tampoco: «${corto(cancelaBase)}»`);
+    ok(await estado(s1.id) === 'accepted', 'el tramo sigue aceptado');
+    await E.moverTramo(rep(uNuevo), s1.id, 'at_pickup');
+    ok((await E.moverTramo(rep(uNuevo), s1.id, 'cancelled', { nota: 'Es algo prohibido' })).ok, 'control: al recoger se niega (algo prohibido), con su motivo');
   } catch (e) {
     ok(false, `la parte A se cortó: ${e.stack || e.message}`);
   } finally {
@@ -326,6 +381,21 @@ const casos = [
   ['tarifaSoloInsercion', 'atar el tramo y cambiar el vencimiento de la cotización', MIG, '  update delivery_quotes set leg_id = l.id where id = q.id;', "  update delivery_quotes set leg_id = l.id, expires_at = now() + interval '1 day' where id = q.id;", true],
   ['tarifaSoloInsercion', 'atar una cotización que ya era de otro tramo', MIG, '  if q.id is null or q.leg_id is not null or q.purged_at is not null then raise exception', '  if q.id is null or q.purged_at is not null then raise exception', true],
   ['tarifaSoloInsercion', 'control: tramo_atar_cotizacion tal cual (la excepción de 9w-3)', LE, ANCLA, extra('select tramo_atar_cotizacion($1, $2)'), false],
+  // Revisión de 9w-3 (Fable): el modo de entrega, el repartidor de ESE tramo y que no cancele el envío.
+  ['tramoConEstadoValido', 'el repartidor elige «en la puerta» (se salta el código)', MIG, "p_role not in ('requester', 'counterpart', 'business', 'admin') then raise", "p_role not in ('requester', 'counterpart', 'business', 'admin', 'driver') then raise", true],
+  ['tramoConEstadoValido', 'la base no ata al repartidor con su tramo', MIG, "  if p_role = 'driver' and p_actor is distinct from", "  if false and p_role = 'driver' and p_actor is distinct from", true],
+  ['tramoConEstadoValido', 'el repartidor cancela el envío en camino', MIG, "  if p_role = 'driver' and p_to = 'cancelled' and l.status <> 'at_pickup' then", "  if p_role = 'driver' and p_to = 'cancelled' and l.status not in ('accepted', 'at_pickup') then", true],
+  ['tramoConEstadoValido', 'el modo se cambia a mano, sin la marca', MIG, "  if new.delivery_mode is distinct from old.delivery_mode and current_setting('tl.tramo_modo', true) is distinct from '1' then", "  if false then", true],
+  ['tramoConEstadoValido', 'el servidor deja que el repartidor elija el modo', LE, 'const ELIGE_MODO: Papel[] = ["requester", "business", "admin"];', 'const ELIGE_MODO: Papel[] = ["requester", "business", "admin", "driver"];', true],
+  ['tramoConEstadoValido', 'el servidor ignora el modo en vez de rechazarlo', LE, '  if (o.modo != null && !ELIGE_MODO.includes(quien.papel)) return no(', '  if (false && o.modo != null && !ELIGE_MODO.includes(quien.papel)) return no(', true],
+  ['tramoConEstadoValido', 'la prueba pone el modo como sistema (lo que tapó el hallazgo)', 'pruebas/lib/envios-prueba.cjs', "'accepted', { repartidor: rep }));", "'accepted', { repartidor: rep, modo }));", true],
+  ['tramoConEstadoValido', 'control: el negocio elige el modo en una prueba', 'pruebas/lib/envios-prueba.cjs', "    // La forma de entrega la elige quien pide", "    const _c = (l) => E.moverTramo({ userId: null, papel: 'business', negocio: NEG }, l, 'cancelled', { modo: 'door' });\n    // La forma de entrega la elige quien pide", false],
+  // tramoSoloAQuienPuede: la calle sin número y quién lee un tramo antes de aceptar.
+  ['tramoSoloAQuienPuede', 'la calle solo pierde un número que va al principio', MIG, "tok ~ '[0-9#]'", "tok ~ '^[0-9]+$'", true],
+  ['tramoSoloAQuienPuede', 'sin calle limpia, la dirección entera', MIG, "    if limpia ~ '[A-Za-zÀ-ÿ]{2}' then return left(limpia, 80); end if;", "    if limpia ~ '[A-Za-zÀ-ÿ]{2}' then return left(limpia, 80); end if;\n    return p;", true],
+  ['tramoSoloAQuienPuede', 'el servidor recorta la calle con su propia expresión', LE, "const CALLE = (x: string) => `calle_sin_numero(${x})`;", "const CALLE = (x: string) => `nullif(regexp_replace(${x}, '^[0-9]+ ', ''), '')`;", true],
+  ['tramoSoloAQuienPuede', 'cualquier cuenta lee un tramo buscando', LE, "where dd.user_id = $2::uuid and dd.status = 'active'", "where dd.user_id = $2::uuid", true],
+  ['tramoSoloAQuienPuede', 'control: otra consulta que usa la calle de la base', LE, ANCLA, extra('select calle_sin_numero(p.street) from shipment_parties p'), false],
 ];
 const correr = (G) => {
   try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return [false, '']; }
