@@ -159,6 +159,17 @@ const ADM = '5705550199';
     T['photo_reports.note'] = tag('PRN');
     pon('recommendations.decision_reason', (x) => `insert into recommendations (by_user_id, city_id, business_name, note, status, decision_reason) values ('${UA}', 'hzl', 'Colmado Nota', 'Lo recomiendo ${tag('REC')}', 'declined', '${x}')`);
     T['recommendations.note'] = tag('REC');
+    // 4 dic (tanda 9w) · Las del repartidor independiente (0268, 0269), en filas válidas de la cuenta A (con los triggers apagados la fila lleva lo que la
+    // base pondría: su ciudad, y el saldo del asiento para que el saldo siga siendo la suma del libro).
+    pon('driver_profiles.indep_status_reason', (x) => `insert into driver_profiles (user_id, city_id, display_name, indep_status, indep_status_reason) values ('${UA}', 'hzl', 'Nota Interna', 'paused', '${x}')`);
+    pon('driver_stripe_accounts.paused_reason', (x) => `insert into driver_stripe_accounts (user_id, city_id, stripe_account_id, simulated, payouts_paused, paused_reason, paused_by, paused_at)
+      values ('${UA}', 'hzl', 'acct_sim_n9u2-${RUN}', true, true, '${x}', '${UA}', now())`);
+    pon('driver_ledger.note', (x) => `insert into driver_ledger (user_id, city_id, kind, amount_cents, idempotency_key, created_by, note) values ('${UA}', 'hzl', 'adjustment', 100, 'n9u2-ajuste-${RUN}', '${UA}', '${x}');
+      insert into driver_balances (user_id, city_id, balance_cents, entries, last_entry_id) select '${UA}', 'hzl', 100, 1, max(id) from driver_ledger where user_id = '${UA}'`);
+    const LEG = sql(`select (extract(epoch from now()) * 1000)::bigint`);
+    pon('leg_charge_refunds.reason', (x) => `with c as (insert into leg_charges (leg_id, kind, city_id, payer_user, amount_cents, driver_cents, platform_cents, driver_user, pi, transfer_group, status, refunded_cents, idem_key, simulated, captured_at)
+        values (${LEG}, 'tip', 'hzl', '${UA}', 300, 300, 0, '${UA}', 'pi_sim_n9u2-${RUN}', 'leg-${LEG}', 'refunded', 300, 'tramo:n9u2-${RUN}', true, now()) returning id)
+      insert into leg_charge_refunds (charge_id, city_id, amount_cents, status, reason, idem_key, stripe_refund_id, done_at) select id, 'hzl', 300, 'done', '${x}', 'dev-n9u2-${RUN}', 're_sim_n9u2-${RUN}', now() from c`);
     // Las de código fijo (la base solo acepta su lista): la nota única no cabe; se comprueba que la COLUMNA no salga.
     R(`insert into business_members (business_id, kind, display_name, user_id, status, removed_reason, removed_at) values ('agua-hielo-cristal', '${kind}', 'Nota Interna', '${UA}', 'removed', 'declined', now())`);
     R(`insert into business_referrals (promoter_user_id, code, business_id, city_id, status, reason) values ('${UA}', '${COD}', '${NEG.id}', 'hzl', 'rechazado', 'auto_referido')`);
@@ -174,7 +185,8 @@ const ADM = '5705550199';
     T['claims.note'] = tag('CLN');
     const INTERNAS_TEXTO = ['business_members.panel_off_reason', 'chat_threads.compa_off_reason', 'city_beta_invites.reason', 'delivery_drivers.removed_reason', 'door_staff.removed_reason',
       'promo_codes.retired_reason', 'support_messages.hidden_reason', 'user_badges.reason', 'appeals.hidden_reason', 'passkeys.revoked_reason', 'media.rev_nota', 'media.check_note',
-      'photo_reports.decision_reason', 'recommendations.decision_reason', 'claims.reason (aprobado)'];
+      'photo_reports.decision_reason', 'recommendations.decision_reason', 'claims.reason (aprobado)', 'driver_profiles.indep_status_reason', 'driver_stripe_accounts.paused_reason',
+      'driver_ledger.note', 'leg_charge_refunds.reason'];
     const SALEN = ['media.removed_note (admin)', 'photo_reports.note', 'recommendations.note', 'claims.reason (rechazado)', 'claims.note'];
     // Cada interna de texto libre del mapa tiene su caso aquí (una nueva sin caso pone esto en rojo).
     const libres = internas.filter((k) => !['business_members.removed_reason', 'follows.ended_reason', 'business_referrals.reason', 'compa_conversations.handoff_reason', 'push_tokens.revoked_reason', 'support_email_in.reason', 'media.removed_reason'].includes(k));
