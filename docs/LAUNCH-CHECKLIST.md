@@ -5627,7 +5627,7 @@ hecha o apagada por su interruptor con la decisión del fundador._
       la abra.
 - [ ] **→ 9w-11** · **Mandar el link a la otra persona:** 9w-3 crea el link (solo su hash, vence, una acción, atado al primer dispositivo); falta
       mandarlo por SMS o WhatsApp, el límite por IP de abrir y actuar sobre links, y el barrido semanal que crea los Mandaos fijos de
-      `mandao_recurrences` (saltando cuentas borradas o suspendidas).
+      `mandao_recurrences` (saltando cuentas borradas o suspendidas; la ventana puede cruzar la medianoche: 23:00–00:30 termina al día siguiente).
 - [ ] **→ 9w-12** · **Retención de lo de Envíos y Mandao:** el punto de cada evento del tramo (`delivery_leg_events.geom`) se vacía a los 14 días
       como promete el inventario; las cotizaciones atadas siguen la retención del viaje; al borrar la cuenta se vacía la dirección de quien pidió
       en `shipment_parties` y se terminan sus `mandao_recurrences` (hoy el mapa de datos los seudonimiza). Al fusionar cuentas,

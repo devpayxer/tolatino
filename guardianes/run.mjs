@@ -25910,6 +25910,18 @@ const guardianes = {
     if (!/l\.status in \('searching', 'offered'\)\s+and exists \(select 1 from delivery_drivers dd where dd\.user_id = \$2::uuid and dd\.status = 'active'\s+and \(\(dd\.kind = 'independent' and dd\.city_id = l\.city_id\) or \(dd\.kind = 'fixed' and dd\.business_id = s\.business_id\)\)\)/.test(tr))
       falla(G, L, 0, "tramoDelRepartidor: buscando u ofrecido, solo un repartidor activo que lo podría tomar (independiente de la ciudad o fijo del negocio)");
   },
+  /* 4 dic (9w-3) · cadaSemanaCruzaMedianoche: «Repetir cada semana» guarda la ventana del Mandao como horas de la ciudad (time); una ventana de hasta 2
+     horas puede cruzar la medianoche (23:00–00:30) y el check «window_end > window_start» la rechazaba (env9w3 cayó a las 8 PM de Hazleton, con la
+     ventana a las 22:17–00:17). La tabla la admite con «+ 24 horas» y una prueba al revés la crea a las 23:00. Al revés: alrevesTramos. */
+  cadaSemanaCruzaMedianoche() {
+    const G = "cadaSemanaCruzaMedianoche", MIG = "packages/db/migrations";
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    const t = /create table if not exists mandao_recurrences \(([\s\S]*?)\n\);/.exec(todo)?.[1] ?? "";
+    if (!t) return falla(G, MIG, 0, "falta mandao_recurrences");
+    if (/check \(window_end > window_start/.test(t)) falla(G, MIG, 0, "mandao_recurrences: la ventana no se corta en la medianoche (window_end > window_start rechaza 23:00–00:30)");
+    if (!/constraint mandao_recurrences_ventana check \(window_end <> window_start\s+and \(case when window_end > window_start then window_end - window_start else window_end - window_start \+ interval '24 hours' end\) <= interval '2 hours'\)/.test(t))
+      falla(G, MIG, 0, "mandao_recurrences_ventana: hasta 2 horas, y cruzando la medianoche suma 24 horas");
+  },
 };
 
 /* AO 5b · lib/noticias-comun.ts real (no importa nada), para correr las tablas de casos de los guardianes de las noticias. */

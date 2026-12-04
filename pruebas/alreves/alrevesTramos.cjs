@@ -9,7 +9,7 @@
 //      envío de otro (persona, negocio o repartidor); la dirección completa antes de aceptar; un fijo con un Mandao; dos tramos a la vez.
 //      A8 (revisión de 9w-3): el repartidor elige «en la puerta» para saltarse el código; la calle con su número («123-B», «#45», «N 123»,
 //      «Apt 2, 123»); leer un tramo buscando sin ser un repartidor que lo podría tomar; mover un tramo que soltó; cancelar el envío en camino.
-//   B. Cada guardián nuevo (tramoConEstadoValido, tramoSoloAQuienPuede, telefonoNuncaSale, linkSoloHash, linkVence, linkUnaAccion, envioConProhibidosAceptados,
+//   B. Cada guardián nuevo (tramoConEstadoValido, tramoSoloAQuienPuede, cadaSemanaCruzaMedianoche, telefonoNuncaSale, linkSoloHash, linkVence, linkUnaAccion, envioConProhibidosAceptados,
 //      fotoDeEnvioPrivada) y lo que 9w-3 cambió de tarifaSoloInsercion cazan SU defecto sembrado ([guardián] en la salida) y un control que no debe caer;
 //      se restaura siempre y los guardianes quedan limpios.
 // Uso: PRUEBAS_DB_CONT=… DATABASE_URL=… node pruebas/alreves/alrevesTramos.cjs   (la parte A se salta en la pasada de solo textos)
@@ -284,7 +284,7 @@ async function base() {
     const [mc1] = await tramos(mc.id);
     await abrir(mc.id, mc1.id);
     const vm = await E.tramoDelRepartidor(uIndep, mc1.id);
-    ok(vm && vm.recogida.calle === 'Main St' && vm.entrega.calle === 'Main' && !/123/.test(JSON.stringify(vm)), `el repartidor antes de aceptar: «${vm?.recogida.calle}», «${vm?.entrega.calle}» (sin 123)`);
+    ok(vm && vm.recogida.calle === 'Main St' && vm.entrega.calle === 'Main' && !/123/.test(JSON.stringify([vm.recogida, vm.entrega])), `el repartidor antes de aceptar: «${vm?.recogida.calle}», «${vm?.entrega.calle}» (sin 123)`);
     const vml = await E.verLink((await E.nuevoLink(persona, mc.numero, 'counterpart')).token, 'dispositivo-de-rosa-0008');
     ok(vml.ok && vml.envio.tramos[0].recogida.calle === 'Main St' && !/123/.test(JSON.stringify(vml.envio.tramos[0].recogida)), 'el link de la otra persona: la calle de quien manda, sin 123');
     // 3. tramoDelRepartidor: solo un repartidor activo que lo podría tomar.
@@ -315,6 +315,17 @@ async function base() {
     ok(await estado(s1.id) === 'accepted', 'el tramo sigue aceptado');
     await E.moverTramo(rep(uNuevo), s1.id, 'at_pickup');
     ok((await E.moverTramo(rep(uNuevo), s1.id, 'cancelled', { nota: 'Es algo prohibido' })).ok, 'control: al recoger se niega (algo prohibido), con su motivo');
+    // «Repetir cada semana» con la ventana que cruza la medianoche (23:00–00:30 en Hazleton): se guarda (antes, el check la rechazaba).
+    const noche = (await v1(`select ((current_date + 2) + time '23:00') at time zone ci.timezone as d from cities ci where ci.id = 'hzl'`)).d;
+    const mn = await nuevo(persona, { ciudad: 'hzl', tipo: 'fetch', cuando: 'later', ventana: { desde: new Date(noche).toISOString(), hasta: new Date(new Date(noche).getTime() + 90 * 60_000).toISOString() },
+      miLugar: lugar(P.sur, '300 S Church St'), lista: v2 });
+    const rn = mn.ok ? await E.repetirCadaSemana(pide, mn.numero) : { ok: false, msg: mn.msg };
+    const vn8 = rn.ok ? await v1(`select to_char(window_start, 'HH24:MI') || '-' || to_char(window_end, 'HH24:MI') as v from mandao_recurrences where id = $1::bigint`, [rn.id]) : null;
+    ok(rn.ok && vn8?.v === '23:00-00:30', `«cada semana» de 23:00 a 00:30 (cruza la medianoche): ${rn.ok ? vn8?.v : rn.msg.es}`);
+    const mn2 = await nuevo(persona, { ciudad: 'hzl', tipo: 'fetch', cuando: 'later', ventana: { desde: new Date(noche).toISOString(), hasta: new Date(new Date(noche).getTime() + 60 * 60_000).toISOString() },
+      miLugar: lugar(P.sur, '300 S Church St'), lista: v2 });
+    const largo = await falla(`insert into mandao_recurrences (city_id, user_id, source_operation_id, weekday, window_start, window_end, next_on) values ('hzl', $1::uuid, $2::bigint, 5, '23:00', '02:00', current_date + 7)`, [pide, mn2.ok ? mn2.id : '0']);
+    ok(/mandao_recurrences_ventana/.test(largo ?? ''), `y más de 2 horas cruzando la medianoche (23:00–02:00), no: «${corto(largo)}»`);
   } catch (e) {
     ok(false, `la parte A se cortó: ${e.stack || e.message}`);
   } finally {
@@ -396,6 +407,9 @@ const casos = [
   ['tramoSoloAQuienPuede', 'el servidor recorta la calle con su propia expresión', LE, "const CALLE = (x: string) => `calle_sin_numero(${x})`;", "const CALLE = (x: string) => `nullif(regexp_replace(${x}, '^[0-9]+ ', ''), '')`;", true],
   ['tramoSoloAQuienPuede', 'cualquier cuenta lee un tramo buscando', LE, "where dd.user_id = $2::uuid and dd.status = 'active'", "where dd.user_id = $2::uuid", true],
   ['tramoSoloAQuienPuede', 'control: otra consulta que usa la calle de la base', LE, ANCLA, extra('select calle_sin_numero(p.street) from shipment_parties p'), false],
+  ['cadaSemanaCruzaMedianoche', 'la ventana semanal se corta en la medianoche', MIG, "  constraint mandao_recurrences_ventana check (window_end <> window_start", "  check (window_end > window_start and window_end - window_start <= interval '2 hours'),\n  constraint mandao_recurrences_ventana check (window_end <> window_start", true],
+  ['cadaSemanaCruzaMedianoche', 'control: un comentario con el check viejo', MIG, "  constraint mandao_recurrences_ventana check (window_end <> window_start", "  -- antes: check (window_end > window_start and window_end - window_start <= interval '2 hours')\n  constraint mandao_recurrences_ventana check (window_end <> window_start", false],
+  ['cadaSemanaCruzaMedianoche', 'la ventana semanal sin tope de 2 horas', MIG, "else window_end - window_start + interval '24 hours' end) <= interval '2 hours'),", "else window_end - window_start + interval '24 hours' end) <= interval '12 hours'),", true],
 ];
 const correr = (G) => {
   try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return [false, '']; }

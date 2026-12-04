@@ -639,7 +639,9 @@ create table if not exists mandao_recurrences (
   updated_at          timestamptz not null default now(),
   ended_at            timestamptz,
   ended_reason        text check (char_length(ended_reason) <= 200),
-  check (window_end > window_start and window_end - window_start <= interval '2 hours'),
+  -- La ventana (hasta 2 horas, en la hora de la ciudad) puede cruzar la medianoche: 23:00–00:30 termina al día siguiente (el barrido de 9w-11 lo sabe).
+  constraint mandao_recurrences_ventana check (window_end <> window_start
+    and (case when window_end > window_start then window_end - window_start else window_end - window_start + interval '24 hours' end) <= interval '2 hours'),
   check ((status = 'ended') = (ended_at is not null)),
   check (status <> 'active' or next_on is not null)
 );
