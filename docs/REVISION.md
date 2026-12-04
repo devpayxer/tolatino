@@ -7062,6 +7062,21 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   consulta automática y el «a mano» quedan para 9w-12). (5) El pedido de un negocio con repartidor independiente, y la propina del repartidor fijo,
   se deciden con el despacho (9w-4). (6) El aviso «Tu pago no llegó al banco» sale de un barrido que mira los pagos fallidos de los últimos 2 días
   (si el barrido estuvo caído más de eso, la alerta del equipo igual llegó por el webhook).
+- **9w-5 · Documentos y antecedentes del repartidor independiente (sin pantallas, interruptor apagado).** Migración 0272: licencia, seguro y
+  registro del carro se suben privados (la foto se vuelve a codificar sin metadatos; nunca hay enlace público: el dueño o el equipo de su ciudad
+  ven el archivo por un enlace firmado de 5 minutos), el equipo los aprueba o rechaza con motivo (nunca los de su propia persona), avisos a 30, 7 y
+  1 día del vencimiento y, al vencer, la persona queda en pausa sola y vuelve sola cuando aprueban el nuevo. Antecedentes por el simulador del
+  proveedor: aviso aparte, «Acepto» guardado con su versión antes de poder pedir, webhook firmado y que no cuenta dos veces, «consider» siempre lo
+  decide una persona de Confianza, y la decisión adversa en dos pasos (aviso previo, espera, decisión final). En To'Latino no se guarda número de
+  seguro social, fecha de nacimiento ni el reporte: solo el estado y el id del proveedor. Probado de punta a punta (solicita → activa → vence el
+  seguro → pausa sola → aprueban el nuevo → activa) y al revés (138 casos). Nada que mirar en pantalla todavía (pantallas en 9w-8 y 9w-9). Hecho por
+  Opus.
+- **Decisión tuya (9w-5, pendiente):** lo elegido por ser lo más seguro; cada número se cambia en Configuración sin tocar código.
+  (1) Se piden los **tres** documentos (licencia, seguro, registro) más los antecedentes «clear» y la cuenta de pagos. (2) Con todo eso, la persona
+  queda **activa sola** (sin un paso más del equipo). (3) La espera entre el aviso previo y la decisión adversa final es de **7 días hábiles**
+  (nunca menos de 5). (4) Los antecedentes se **renuevan cada año**. (5) La copia de un documento reemplazado o vencido se **borra a los 90 días**
+  (queda la fila con su estado; pregunta A-61 al abogado). (6) Aprobar documentos lo hace quien tiene Repartidores › aprobar; decidir antecedentes,
+  quien tiene Confianza › aprobar.
 
 ## El sandbox por https://pruebas.tolatino.com (3 dic, Paquete 8-0) — hecho: cifrado de punta a punta
 

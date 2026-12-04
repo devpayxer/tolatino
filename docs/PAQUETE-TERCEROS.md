@@ -516,7 +516,7 @@ Paquete 8-3 (declaraciones; con la pantalla lado a lado de Sistema › Apps › 
 - «Llamar con número oculto (§0 #4)» (→ 9w-6) · «Llamada y mensaje enmascarados» (→ 9w-6, en «Repartidor (bloque 2l)»)
 - «Papeles del independiente (§0 #5)» (→ 9w-5)
 - «Dinero del independiente (§0 #1)» (→ 9w-2)
-- «Abogado y contador del bloque 9w» (→ 9w-12): preguntas A-52 a A-60 y C-13 a C-16
+- «Abogado y contador del bloque 9w» (→ 9w-12): preguntas A-52 a A-61 y C-13 a C-16
 - «Diseños que faltan del bloque 9w» (→ 9w-10)
 
 **Qué necesitas a mano**
@@ -534,7 +534,7 @@ Paquete 8-3 (declaraciones; con la pantalla lado a lado de Sistema › Apps › 
    (nunca al chat).
 3. **Stripe:** activa Instant Payouts y los formularios de impuestos (1099) de Connect, y actualiza el perfil de la plataforma («pagamos a
    repartidores»).
-4. **Abogado y contador:** reenvíales `docs/legal/para-el-abogado.md` y `para-el-contador.md`; ya traen las preguntas nuevas A-52 a A-60 y
+4. **Abogado y contador:** reenvíales `docs/legal/para-el-abogado.md` y `para-el-contador.md`; ya traen las preguntas nuevas A-52 a A-61 y
    C-13 a C-16 (tema «Repartidores independientes, Envíos y Mandao»).
 5. **Seguro:** pide una cotización a un corredor (responsabilidad por autos que no son de To'Latino y accidente ocupacional; plan §10 #5). Se
    decide con la respuesta del abogado (A-53).

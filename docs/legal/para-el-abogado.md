@@ -1,6 +1,6 @@
 # Para el abogado · For the lawyer
 
-_Documento para el abogado de Pennsylvania. Versión: 23 nov 2026; preguntas A-52 a A-60 sumadas el 3 dic 2026 (decisión AZ). Son preguntas, no asesoría. Español primero; la versión en inglés está completa al final, bajo «English»._
+_Documento para el abogado de Pennsylvania. Versión: 23 nov 2026; preguntas A-52 a A-60 sumadas el 3 dic 2026 (decisión AZ) y A-61 el 4 dic 2026. Son preguntas, no asesoría. Español primero; la versión en inglés está completa al final, bajo «English»._
 
 ## Qué es To'Latino
 
@@ -38,8 +38,8 @@ Bloquea abrir: «sí» = sin su respuesta no abrimos con esa parte encendida y a
 | Mensajes de texto y WhatsApp | 2 (A-43 – A-44) | 2 |
 | Inteligencia artificial | 3 (A-45 – A-47) | 1 |
 | Licencias de software y propiedad intelectual | 4 (A-48 – A-51) | 2 |
-| Repartidores independientes, Envíos y Mandao (decisión AZ) | 9 (A-52 – A-60) | 0 |
-| **Total** | **60** | **34** |
+| Repartidores independientes, Envíos y Mandao (decisión AZ) | 10 (A-52 – A-61) | 0 |
+| **Total** | **61** | **34** |
 
 ## Las preguntas
 
@@ -815,7 +815,7 @@ _Para nosotros: LAUNCH «Abogado y contador del bloque 9w»; «Papeles del indep
 
 **La pregunta.** Para verificar los antecedentes del repartidor independiente, ¿qué debe decir el aviso por separado, cómo se pide el consentimiento, cómo es el proceso de decisión adversa (aviso previo, espera, aviso final), qué antecedentes pueden pesar y hasta cuántos años atrás?
 
-**Qué hace hoy To'Latino.** Todavía no está construido: es el plan del bloque 9w (decisión AZ, 3 dic), que se construye primero en el entorno de pruebas con su interruptor apagado. Se usaría un servicio especializado (el recomendado es Checkr). La persona ve primero una pantalla que solo trae el aviso, da su consentimiento con fecha y versión, y escribe sus datos sensibles en la página del servicio, no en To'Latino. To'Latino guarda solo el estado (aprobado, a revisar, decisión adversa…), nunca el número de Seguro Social, la fecha de nacimiento ni el reporte. Un resultado «a revisar» lo decide una persona del equipo, nunca una regla. Renovación anual con nuevo consentimiento.
+**Qué hace hoy To'Latino.** Construido el 4 dic en el entorno de pruebas, con su interruptor apagado y un simulador en lugar del servicio (el recomendado es Checkr; el real llega con su contrato). El aviso es un borrador, versionado: el texto que usted apruebe será una versión nueva y el consentimiento queda atado a la versión que la persona leyó. La persona ve primero una pantalla que solo trae el aviso, da su consentimiento con fecha y versión, y escribe sus datos sensibles en la página del servicio, no en To'Latino. To'Latino guarda solo el estado (aprobado, a revisar, decisión adversa…), nunca el número de Seguro Social, la fecha de nacimiento ni el reporte. Un resultado «a revisar» lo decide una persona del equipo, nunca una regla. La decisión adversa va en dos pasos: el aviso previo (con la copia del reporte y el resumen de derechos, que manda el servicio), una espera que pone el sistema en días hábiles (7 por defecto, nunca menos de 5) y el aviso final, que no sale mientras la persona tenga una disputa abierta con el servicio. El consentimiento vale 30 días y una sola verificación. Renovación anual con nuevo consentimiento.
 
 **Qué asumimos.** Que la espera entre el aviso previo y el final es de 7 días hábiles y que el servicio manda las cartas.
 
@@ -909,6 +909,20 @@ _Para nosotros: LAUNCH «Abogado y contador del bloque 9w»; «Dinero del indepe
 
 _Para nosotros: LAUNCH «Abogado y contador del bloque 9w»; «Si nadie lo toma (§0 #6)»._
 
+#### A-61 · Copias de la licencia, el seguro y el registro del repartidor
+
+**La pregunta.** Para el repartidor independiente pedimos foto o PDF de su licencia de conducir, del seguro del vehículo y del registro, con su fecha de vencimiento, y una persona del equipo los revisa. ¿Cuánto tiempo podemos o debemos guardar esas copias (la vigente, las vencidas o reemplazadas, y las de una cuenta borrada)? ¿Hay alguna regla de Pennsylvania o federal sobre guardar la imagen de una licencia de conducir? ¿Qué debe decir el texto de privacidad?
+
+**Qué hace hoy To'Latino.** Construido el 4 dic en el entorno de pruebas, con su interruptor apagado. Las copias van a un almacén privado que nunca se publica; la foto se vuelve a guardar sin sus metadatos (sin la ubicación de la cámara). Solo la ven la persona y el equipo con permiso, por un enlace que vence en 5 minutos, y cada vez que alguien del equipo la abre queda anotado. La copia que ya no vale (vencida, reemplazada o rechazada) se borra del almacén a los 90 días, y la de una cuenta borrada, 90 días después de borrarse; de cada documento queda solo el tipo, el estado y las fechas.
+
+**Qué asumimos.** Que 90 días después de que deja de valer basta para resolver una queja o un reclamo y que no hace falta guardar más tiempo la imagen.
+
+**Qué cambiaría según la respuesta.** El plazo (es un número que el equipo cambia sin tocar el código), qué se guarda de cada documento y el texto de privacidad.
+
+**Bloquea abrir: una parte (afecta a una función o categoría; esa parte espera su respuesta y el fundador decide si abre sin ella).**
+
+_Para nosotros: LAUNCH «Abogado y contador del bloque 9w»; «Papeles del independiente (§0 #5)»._
+
 ## Lo que ya decidió el fundador y no se pregunta
 
 Lo siguiente ya está decidido; no hace falta que lo cuestione, salvo que su respuesta a alguna pregunta lo contradiga (entonces dígalo).
@@ -922,7 +936,7 @@ Lo siguiente ya está decidido; no hace falta que lo cuestione, salvo que su res
 - **Decisión R2.** Si alguien reclama un negocio que ya tiene dueño, el dueño actual ve el aviso en su panel y tiene 7 días para responder; después solo un administrador puede aprobar el cambio.
 - **Decisión O.** Se construye lo propio y se paga solo lo que no se puede replicar (por eso el traductor y la revisión de fotos corren en servidores propios y la analítica es propia).
 - **Decisión AJ.** Las fotos públicas se revisan solas, en cuatro capas; al fundador solo llegan las apelaciones. Las fotos privadas (mensajes, ayuda, entrega, reclamo) nunca salen de casa. Lo que se pregunta en A-11 es si es legal, no si se hace.
-- **Decisión AZ.** Antes de abrir entran el repartidor independiente de To'Latino (además del repartidor de cada negocio), los Envíos de los negocios, Mandao (de persona a persona) y la llamada con número oculto; lo que se pregunta en A-52 a A-60 es cómo se hace legalmente, no si se hace. No se usa una flota externa (Uber Direct).
+- **Decisión AZ.** Antes de abrir entran el repartidor independiente de To'Latino (además del repartidor de cada negocio), los Envíos de los negocios, Mandao (de persona a persona) y la llamada con número oculto; lo que se pregunta en A-52 a A-61 es cómo se hace legalmente, no si se hace. No se usa una flota externa (Uber Direct).
 - **Decisión C2.** Los servidores de producción estarán en EE. UU. con el proveedor más barato el día que se encienda; el entorno de pruebas (solo datos de ejemplo) está en Alemania.
 - **Otras decisiones (sin letra: están en el plan y en la lista de pendientes).** Hogar: el fundador decidió no mostrar la ley HIC; el servidor topa el depósito (ver A-15). Iglesias: diezmo y donativo en línea no se construyen. Eventos: no hay venta en la puerta ni promotores que vendan cortesías. Salud y Profesionales: nada se cobra en la app.
 
@@ -992,6 +1006,7 @@ Para nosotros: cuando lleguen las respuestas, cada línea de la lista de pendien
 | A-58 · Llamadas con número oculto y números de personas sin cuenta | «Abogado y contador del bloque 9w»; «Llamar con número oculto (§0 #4)» |
 | A-59 · Cargos y transferencias separadas: ¿transmisor de dinero? | «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)» |
 | A-60 · Ubicación del repartidor conectado sin pedido | «Abogado y contador del bloque 9w»; «Si nadie lo toma (§0 #6)» |
+| A-61 · Copias de la licencia, el seguro y el registro del repartidor | «Abogado y contador del bloque 9w»; «Papeles del independiente (§0 #5)» |
 
 
 ## English
@@ -1032,8 +1047,8 @@ Blocks opening: "yes" = without your answer we do not open with that part turned
 | Text messages and WhatsApp | 2 (A-43 – A-44) | 2 |
 | Artificial intelligence | 3 (A-45 – A-47) | 1 |
 | Software licenses and intellectual property | 4 (A-48 – A-51) | 2 |
-| Independent drivers, Shipments and Mandao (decision AZ) | 9 (A-52 – A-60) | 0 |
-| **Total** | **60** | **34** |
+| Independent drivers, Shipments and Mandao (decision AZ) | 10 (A-52 – A-61) | 0 |
+| **Total** | **61** | **34** |
 
 ### The questions
 
@@ -1809,7 +1824,7 @@ _For us: LAUNCH «Abogado y contador del bloque 9w»; «Papeles del independient
 
 **The question.** To check the independent driver's background, what must the standalone disclosure say, how is consent obtained, how does the adverse-action process work (pre-adverse notice, waiting period, final notice), which records may count and how many years back?
 
-**What To'Latino does today.** Not built yet: it is the plan for block 9w (decision AZ, Dec 3), built first in the test environment with its switch off. A specialized service would be used (Checkr is recommended). The person first sees a screen with only the disclosure, gives consent with date and version, and types their sensitive data on the service's page, not on To'Latino. To'Latino keeps only the status (clear, consider, adverse action…), never the Social Security number, date of birth or the report. A "consider" result is decided by a team member, never by a rule. Yearly renewal with new consent.
+**What To'Latino does today.** Built on Dec 4 in the test environment, with its switch off and a simulator in place of the service (Checkr is recommended; the real one comes with its contract). The disclosure is a versioned draft: the text you approve will be a new version, and each consent is tied to the version the person read. The person first sees a screen with only the disclosure, gives consent with date and version, and types their sensitive data on the service's page, not on To'Latino. To'Latino keeps only the status (clear, consider, adverse action…), never the Social Security number, date of birth or the report. A "consider" result is decided by a team member, never by a rule. Adverse action takes two steps: the pre-adverse notice (with the copy of the report and the summary of rights, sent by the service), a wait set by the system in business days (7 by default, never fewer than 5) and the final notice, which is not sent while the person has an open dispute with the service. A consent is valid for 30 days and for one check only. Yearly renewal with new consent.
 
 **What we assume.** That the wait between the pre-adverse and the final notice is 7 business days and that the service sends the letters.
 
@@ -1903,6 +1918,20 @@ _For us: LAUNCH «Abogado y contador del bloque 9w»; «Dinero del independiente
 
 _For us: LAUNCH «Abogado y contador del bloque 9w»; «Si nadie lo toma (§0 #6)»._
 
+##### A-61 · Copies of the driver's license, insurance and registration
+
+**The question.** For the independent driver we ask for a photo or PDF of their driver's license, vehicle insurance and registration, with their expiration date, and a team member reviews them. How long may or must we keep those copies (the current one, the expired or replaced ones, and those of a deleted account)? Is there any Pennsylvania or federal rule about keeping the image of a driver's license? What must the privacy text say?
+
+**What To'Latino does today.** Built on Dec 4 in the test environment, with its switch off. The copies go to private storage that is never published; the photo is saved again without its metadata (without the camera's location). Only the person and the team members with permission see it, through a link that expires in 5 minutes, and each time a team member opens it, it is logged. A copy that no longer counts (expired, replaced or rejected) is deleted from storage after 90 days, and the copies of a deleted account 90 days after it was deleted; only the type, status and dates of each document remain.
+
+**What we assume.** That 90 days after it stops counting is enough to resolve a complaint or a claim and that the image need not be kept longer.
+
+**What would change depending on the answer.** The period (a number the team changes without touching the code), what is kept of each document and the privacy text.
+
+**Blocks opening: one part (affects a feature or category; that part waits for your answer and the founder decides whether to open without it).**
+
+_For us: LAUNCH «Abogado y contador del bloque 9w»; «Papeles del independiente (§0 #5)»._
+
 ### What the founder has already decided and is not asked
 
 The following is already decided; you need not question it, unless your answer to a question contradicts it (then please say so).
@@ -1916,7 +1945,7 @@ The following is already decided; you need not question it, unless your answer t
 - **Decision R2.** If someone claims a business that already has an owner, the current owner sees the notice in their panel and has 7 days to respond; after that only an administrator can approve the change.
 - **Decision O.** We build our own and pay only for what cannot be replicated (hence the translator and photo review run on our own servers and analytics are our own).
 - **Decision AJ.** Public photos are reviewed automatically in four layers; only appeals reach the founder. Private photos (messages, help, delivery, claims) never leave our servers. What A-11 asks is whether it is lawful, not whether to do it.
-- **Decision AZ.** Before opening, To'Latino's independent delivery driver (in addition to each business's own driver), businesses' Shipments, Mandao (person to person) and masked calling are added; A-52 to A-60 ask how to do it lawfully, not whether to do it. No external fleet (Uber Direct) is used.
+- **Decision AZ.** Before opening, To'Latino's independent delivery driver (in addition to each business's own driver), businesses' Shipments, Mandao (person to person) and masked calling are added; A-52 to A-61 ask how to do it lawfully, not whether to do it. No external fleet (Uber Direct) is used.
 - **Decision C2.** Production servers will be in the U.S. with the cheapest provider on the day they are turned on; the test environment (sample data only) is in Germany.
 - **Other decisions (no letter: they are in the plan and the checklist).** Home: the founder decided not to display the HIC law; the server caps the deposit (see A-15). Churches: online tithes and donations are not built. Events: no door sales and no promoters selling comps. Health and Professionals: nothing is charged in the app.
 
@@ -1986,3 +2015,4 @@ For us: when the answers arrive, each line of our pending list (LAUNCH) is close
 | A-58 · Masked calls and phone numbers of people without an account | «Abogado y contador del bloque 9w»; «Llamar con número oculto (§0 #4)» |
 | A-59 · Separate charges and transfers: money transmitter? | «Abogado y contador del bloque 9w»; «Dinero del independiente (§0 #1)» |
 | A-60 · Location of a signed-in driver without an order | «Abogado y contador del bloque 9w»; «Si nadie lo toma (§0 #6)» |
+| A-61 · Copies of the driver's license, insurance and registration | «Abogado y contador del bloque 9w»; «Papeles del independiente (§0 #5)» |
