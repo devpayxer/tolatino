@@ -8,6 +8,7 @@ import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import type { ComponentType } from "react";
 import { hace, rango } from "@/lib/comunidad-comun";
+import { useAhora } from "@/lib/ahora";
 import { CUANDO_PATIO, LINEA_PUNTOS, REGLAS_PUNTOS, type MiRango } from "@/lib/puntos-comun";
 import { LINE, MONO, Marco, useAncho, useComUi, type YoCom } from "../Marco";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -19,6 +20,7 @@ const CARD = { borderRadius: 18, background: "var(--tl-white)", border: "1px sol
 const K = { font: `700 10px ${MONO}`, letterSpacing: ".2em", color: "rgba(11,14,18,.6)" } as const;
 
 export function Rango({ es, yo, d }: { es: boolean; yo: YoCom; d: MiRango }) {
+  const ahora = useAhora(); // 4 dic · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx; CI 47199074230, error 418 en com5c)
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useComUi(yo), D = useAncho() >= 1024;
   const rk = rango(d.n), sig = d.siguiente, R = d.rangos;
@@ -104,7 +106,7 @@ export function Rango({ es, yo, d }: { es: boolean; yo: YoCom; d: MiRango }) {
             <div style={K}>{E2("TUS PUNTOS", "YOUR POINTS")}</div>
             {d.log.map((x, i) => (
               <div key={i} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "10px 0", borderTop: i ? LINE : "none", marginTop: i ? 0 : 6 }}>
-                <div style={{ minWidth: 0 }}><div style={{ font: "600 13px/1.4 Manrope,sans-serif" }}>{es ? x.t.es : x.t.en}</div><div style={{ marginTop: 2, font: `600 9px ${MONO}`, letterSpacing: ".06em", color: "rgba(11,14,18,.6)" }}>{hace(x.at, es).toUpperCase()}</div></div>
+                <div style={{ minWidth: 0 }}><div style={{ font: "600 13px/1.4 Manrope,sans-serif" }}>{es ? x.t.es : x.t.en}</div><div style={{ marginTop: 2, font: `600 9px ${MONO}`, letterSpacing: ".06em", color: "rgba(11,14,18,.6)" }}>{hace(x.at, es, ahora).toUpperCase()}</div></div>
                 <span style={{ font: "800 13px Sora,sans-serif", color: x.v < 0 ? "var(--tl-danger)" : "var(--tl-open-text)", flex: "none" }}>{x.v > 0 ? `+${x.v}` : `−${Math.abs(x.v)}`}</span>
               </div>))}
           </div>

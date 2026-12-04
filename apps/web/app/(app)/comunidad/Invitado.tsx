@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import type { ComponentType } from "react";
 import { LINEA_FIJA } from "@/lib/comunidad-filtro";
 import { hace, TIPO } from "@/lib/comunidad-comun";
+import { useAhora } from "@/lib/ahora";
 import type { ResumenInvitado } from "@/lib/comunidad";
 import { MONO, useAncho } from "./Marco";
 import { dosIdiomas } from "@/lib/dos-idiomas";
@@ -16,6 +17,7 @@ type N = "Icon" | "Button";
 const { Icon, Button } = UI as unknown as Record<N, ComponentType<any>>;
 
 export function Invitado({ es, ciudad, d }: { es: boolean; ciudad: string; d: ResumenInvitado }) {
+  const ahora = useAhora(); // 4 dic · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx; CI 47199074230, error 418 en com5c)
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), D = useAncho() >= 1024;
   const entrar = () => router.push(`/entrar?volver=${encodeURIComponent("/comunidad")}`);
@@ -37,7 +39,7 @@ export function Invitado({ es, ciudad, d }: { es: boolean; ciudad: string; d: Re
         <div key={i} style={{ padding: "14px 16px", borderBottom: "1px solid rgba(11,14,18,.07)" }}>
           <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
             <span style={{ width: 34, height: 34, borderRadius: 99, background: "var(--tl-desk)", display: "grid", placeItems: "center", flex: "none" }}><Icon name={TIPO[x.kind].ic} size={15} color="rgba(11,14,18,.6)" /></span>
-            <div style={{ flex: 1, minWidth: 0, font: "700 13px Manrope,sans-serif" }}>{E2("Un vecino", "A neighbor")} <span style={{ font: `600 10.5px ${MONO}`, color: "rgba(11,14,18,.6)" }}>{`· ${ACT[x.kind]} · ${hace(x.at, es).toUpperCase()}`}</span></div>
+            <div style={{ flex: 1, minWidth: 0, font: "700 13px Manrope,sans-serif" }}>{E2("Un vecino", "A neighbor")} <span style={{ font: `600 10.5px ${MONO}`, color: "rgba(11,14,18,.6)" }}>{`· ${ACT[x.kind]} · ${hace(x.at, es, ahora).toUpperCase()}`}</span></div>
           </div>
           <div aria-hidden style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 6 }}>
             <span style={{ height: 10, borderRadius: 6, background: "rgba(11,14,18,.07)", width: "92%" }} /><span style={{ height: 10, borderRadius: 6, background: "rgba(11,14,18,.07)", width: "64%" }} />

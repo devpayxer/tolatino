@@ -9765,9 +9765,24 @@ const guardianes = {
      la hidratación: useAhora() de lib/ahora.tsx (la raíz pone <AhoraProvider t={Date.now()}>). Con Date.now() en cada lado, cuando el minuto
      cambiaba entre el HTML del servidor y la hidratación React daba el error 418 y volvía a pintar la página (adm7i lo vio en /soporte). Falla:
      «Date.now() - new Date(…)» / «Date.now() - Date.parse(…)» en un archivo "use client" (en el servidor y en las acciones está bien), o la raíz sin
-     el proveedor. Al revés (alreves9b1): volver a poner Date.now() en el «hace» de Soporte o quitar el proveedor de la raíz. */
+     el proveedor. Al revés (alreves9b1): volver a poner Date.now() en el «hace» de Soporte o quitar el proveedor de la raíz.
+     4 dic · La misma clase escondida en una función de lib: hace(iso, es, ahora = Date.now()) de lib/comunidad-comun.ts, llamada sin «ahora» desde 9
+     componentes del cliente (Comunidad, mensajes, Inicio…), tomaba el reloj de cada lado: com5c cayó con el 418 en /comunidad/mensajes (CI 47199074230,
+     iPhone SE) y con el reloj del navegador 3 min adelante sale siempre. Falla también: un componente "use client" que importa de @/lib/… una función
+     con un parámetro «= Date.now()» (el «ahora» se pasa siempre: useAhora() en el cliente, Date.now() en el servidor). Al revés (alreves9b1): devolverle
+     el «= Date.now()» a hace o a haceCuanto (lib/mapa-ruta.ts). */
   ahoraDeLaHidratacion() {
     const G = "ahoraDeLaHidratacion", RZ = "apps/web/app/layout.tsx", AH = "apps/web/lib/ahora.tsx";
+    // Las funciones exportadas de un archivo de lib con un parámetro que toma el reloj por defecto («ahora = Date.now()»).
+    const conReloj = new Map();
+    const delReloj = (lib) => {
+      if (!conReloj.has(lib)) {
+        const s = new Set();
+        for (const m of sinComent(lib).matchAll(/export (?:async )?function (\w+)\s*(?:<[^>]*>)?\(([^{]*?)\)\s*(?::[^{]*)?\{/g)) if (/=\s*Date\.now\(\)/.test(m[2])) s.add(m[1]);
+        conReloj.set(lib, s);
+      }
+      return conReloj.get(lib);
+    };
     for (const f of codigo) {
       if (!/^(apps\/web|packages\/ui)\/.*\.(tsx?|jsx?)$/.test(f)) continue;
       const t = sinComent(f);
@@ -9777,6 +9792,12 @@ const guardianes = {
         if (/Date\.now\(\)\s*-\s*(new Date\(|Date\.parse\()/.test(l) || /new Date\(\)\.getTime\(\)\s*-\s*(new Date\(|Date\.parse\()/.test(l))
           falla(G, f, i + 1, "tiempo relativo con el reloj de cada lado: usa const ahora = useAhora() (lib/ahora.tsx), el mismo en el servidor y en la hidratación");
       });
+      for (const m of t.matchAll(/import \{([^}]*)\} from "@\/lib\/([\w/.-]+)"/g)) {
+        const lib = [".ts", ".tsx"].map((x) => `apps/web/lib/${m[2]}${x}`).find((x) => existsSync(x));
+        if (!lib) continue;
+        const malas = m[1].split(",").map((x) => x.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0]).filter((n) => n && delReloj(lib).has(n));
+        for (const n of malas) falla(G, f, t.slice(0, m.index).split("\n").length, `${n} (${lib}) toma «ahora = Date.now()» por defecto: en un componente del cliente cada lado pone su reloj y, si el minuto cambia antes de la hidratación, React da el error 418. Quita el valor por defecto y pasa useAhora() (lib/ahora.tsx)`);
+      }
     }
     if (!existsSync(AH) || !/export function useAhora\(\)/.test(readFileSync(AH, "utf8"))) falla(G, AH, 0, "falta useAhora (lib/ahora.tsx)");
     if (!existsSync(RZ) || !/<AhoraProvider t=\{Date\.now\(\)\}>\{children\}/.test(sinComent(RZ))) falla(G, RZ, 0, "la raíz tiene que envolver la app con <AhoraProvider t={Date.now()}> (lib/ahora.tsx)");

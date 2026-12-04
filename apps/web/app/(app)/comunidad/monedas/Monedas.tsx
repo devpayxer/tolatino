@@ -9,6 +9,7 @@ import * as UI from "@tolatino/ui";
 import { useRouter } from "next/navigation";
 import { useState, type ComponentType } from "react";
 import { hace } from "@/lib/comunidad-comun";
+import { useAhora } from "@/lib/ahora";
 import { matrizTexto } from "@/lib/qr/matriz";
 import { LINEA_MONEDAS, NOTA_CANJE, REGLAS_MONEDAS, SIN_VALOR, type CuponVecino, type MiCanje, type MisMonedas, type Movimiento } from "@/lib/monedas-comun";
 import { monCanjear, monCupones, monMisCupones, monMovimientos } from "../acciones";
@@ -24,6 +25,7 @@ const K = { font: `700 10px ${MONO}`, letterSpacing: ".2em", color: "rgba(11,14,
 const dia = (iso: string, es: boolean) => new Date(iso).toLocaleDateString(es ? "es-US" : "en-US", { day: "numeric", month: "long", timeZone: "America/New_York" });
 
 export function Monedas({ es, yo, d }: { es: boolean; yo: YoCom; d: MisMonedas }) {
+  const ahora = useAhora(); // 4 dic · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx; CI 47199074230, error 418 en com5c)
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), ui = useComUi(yo), D = useAncho() >= 1024;
   const [saldo, setSaldo] = useState(d.saldo);
@@ -198,7 +200,7 @@ export function Monedas({ es, yo, d }: { es: boolean; yo: YoCom; d: MisMonedas }
             <div style={K}>{E2("MOVIMIENTOS", "ACTIVITY")}</div>
             {log.filas.map((x, i) => (
               <div key={x.id} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "10px 0", borderTop: i ? LINE : "none", marginTop: i ? 0 : 6 }}>
-                <div style={{ minWidth: 0 }}><div style={{ font: "600 13px/1.4 Manrope,sans-serif" }}>{t(x.t)}</div><div style={{ marginTop: 2, font: `600 9px ${MONO}`, letterSpacing: ".06em", color: "rgba(11,14,18,.6)" }}>{hace(x.at, es).toUpperCase()}</div></div>
+                <div style={{ minWidth: 0 }}><div style={{ font: "600 13px/1.4 Manrope,sans-serif" }}>{t(x.t)}</div><div style={{ marginTop: 2, font: `600 9px ${MONO}`, letterSpacing: ".06em", color: "rgba(11,14,18,.6)" }}>{hace(x.at, es, ahora).toUpperCase()}</div></div>
                 <span style={{ font: "800 13px Sora,sans-serif", color: x.v < 0 ? "var(--tl-danger)" : "var(--tl-open-text)", flex: "none" }}>{x.v > 0 ? `+${x.v}` : `−${Math.abs(x.v)}`}</span>
               </div>))}
             {log.mas && <div style={{ marginTop: 8, display: "flex" }}><Button variant="secondary" size="sm" block onClick={() => mas("log")}>{E2("Ver más", "See more")}</Button></div>}

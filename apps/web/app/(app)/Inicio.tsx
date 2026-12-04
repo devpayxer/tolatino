@@ -10,6 +10,7 @@ import type { Cat, Fila } from "@/lib/directorio";
 import type { Historia } from "@/lib/hoy-comun";
 import type { OficialPortada } from "@/lib/comunidad-portada";
 import { hace } from "@/lib/comunidad-comun";
+import { useAhora } from "@/lib/ahora";
 import { HoyCarrusel } from "./HoyCarrusel";
 import type { TarjetaEvt } from "@/lib/evt-publico";
 import { dinero } from "@/lib/evt-comun";
@@ -27,6 +28,7 @@ export function Inicio({ h, bloques, aviso = null, anuncios = [], semana = [], c
   h: Record<string, string>; bloques: { key: BloqueHome; on: boolean }[]; aviso?: string | null; anuncios?: Anuncio[]; semana?: TarjetaEvt[]; cats: Cat[]; inicio: string[]; abierto: Fila[]; t: Textos; es: boolean; hoy: Historia[]; oficial: OficialPortada | null; conSesion: boolean; lugar: string;
   mapa?: { centro: [number, number]; puntos: { lat: number; lng: number; pro: boolean }[]; rad: number } | null;
 }) {
+  const ahora = useAhora(); // 4 dic · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx; CI 47199074230, error 418 en com5c)
   const router = useRouter();
   const bloqueOn = (k: BloqueHome) => bloques.find((b) => b.key === k)?.on !== false;
   const orden = bloques.map((b) => b.key);
@@ -112,7 +114,7 @@ export function Inicio({ h, bloques, aviso = null, anuncios = [], semana = [], c
               {oficial && (
                 <FeedPost author={es ? oficial.nombre.es : oficial.nombre.en} avatar={<Foto src={oficial.foto} alt="" ancho={40} width={40} height={40} style={{ width: 40, height: 40, borderRadius: 99, flex: "none", display: "block" }} />}
                   action={oficial.kind === "pregunta" ? h.pregunto : oficial.kind === "encuesta" ? h.encuesta : h.aviso}
-                  time={hace(oficial.at, es).toUpperCase()} place={lugar} body={oficial.body} stats={[{ icon: "chat", value: oficial.cms }, { icon: "like", value: oficial.up }]} />
+                  time={hace(oficial.at, es, ahora).toUpperCase()} place={lugar} body={oficial.body} stats={[{ icon: "chat", value: oficial.cms }, { icon: "like", value: oficial.up }]} />
               )}
               <div className={`flex flex-col gap-2.5 px-5 pb-[18px] lg:flex-row lg:items-center lg:gap-4 ${oficial ? "" : "pt-[18px]"}`}>
                 <div className="flex-1 text-pretty text-[12.5px] font-medium leading-[1.5] text-ink/60">{h.comunidadSub}</div>
