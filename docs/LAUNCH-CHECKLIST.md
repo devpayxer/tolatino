@@ -5842,3 +5842,15 @@ hecha o apagada por su interruptor con la decisión del fundador._
       despacho, el último punto se manda también mientras está en línea y sin viaje (uno solo, sin historial). Alinear ese artículo.
 - [ ] **→ 9w-8** · **Ganancias, Cuenta y Unirme (momentos 3a a 3c) siguen siendo las pestañas de siempre:** 9w-8 las rehace; 9w-7 solo comprobó
       que se abren y que el turno no se rompe.
+- [ ] **→ 9w-8** · **El fijo sin lo acordado ve una oferta sin monto (revisión de 9w-7, M2b; decisión de producto):** si el negocio no fijó
+      `driver_terms.pay_per_delivery_cents`, la oferta dice «Lo acordado con tu negocio» en vez de una cifra, y «Entregado» igual. Lo más seguro
+      (no inventar un monto) es lo de hoy; falta decidir si el panel del negocio exige el pago por entrega al invitar a un fijo, y su caso al revés.
+- [ ] **→ 9w-12** · **`tramoDelRepartidor` (lib/reparto-envios.ts) sigue dando el nombre corto de la recogida en un tramo buscando u ofrecido
+      (hallado en 9w-7b):** desde la app ya no se llega (miViaje exige que el tramo sea SUYO y esté en curso, entregado o devuelto; guardián
+      `viajeSoloDelRepartidor`), pero la función por sí sola no lo acota. Que lo acote ella y su caso al revés en `alrevesTramos`.
+- [ ] **→ 9w-8** · **La base de pruebas de la copia principal (`tlprueba-db-1`) quedó con datos de dlv9w7 (9w-7, antes de 9w-7b):** usuarios,
+      interruptores `reparto.*` y `driver_indep_requisitos` reemplazada, confirmados desde un worktree. Está en cuarentena; rehacerla limpia
+      (`docker rm` del contenedor y su volumen + `pruebas/servir/base.sh`) antes de usarla. 9w-7b dejó el guardián `pruebaConfirmaSoloEnSuBase`.
+- [ ] **→ 9w-8** · **El dinero de un viaje devuelto no se comprobó (9w-7b):** dlv9w7 lleva un tramo hasta «Devuelto» (con su foto) y la pantalla
+      muestra el pago del servidor, pero nadie comprueba que la vuelta cree su cargo `leg_charges` kind 'return' y su `driver_ledger` 'return_pay'
+      (0269). Caso de punta a punta en Ganancias (9w-8) que cuadre a $0.00.

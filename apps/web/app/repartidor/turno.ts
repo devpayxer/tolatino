@@ -1,6 +1,6 @@
 import "server-only";
 import { db } from "@/lib/db";
-import { conectar, miPunto } from "@/lib/repartidor-ofertas";
+import { conectar, miPunto, PAGO_SQL } from "@/lib/repartidor-ofertas";
 import { enLinea as enLineaFila, sancionVigente } from "@/lib/repartidor";
 import { tramoDelRepartidor, type TramoRepartidor } from "@/lib/reparto-envios";
 
@@ -63,24 +63,33 @@ export async function guardarPunto(userId: string, lat: number, lng: number): Pr
 }
 
 /* ── El viaje (tramo) que lleva ── */
-export type Viaje = TramoRepartidor & { modo: "hand" | "door" };
-/* El tramo en curso, o el que pidió la pantalla (?v=) si es suyo (para «Entregado»). Nunca el de otra persona (tramoDelRepartidor lo filtra). */
+/* Lo que ve la pantalla del viaje: la vista del tramo (tramoDelRepartidor) SIN el pago de la cotización, y lo que el servidor decide aquí: la forma de
+   entrega, las pruebas que ya quedaron (para no pedir otra foto del mismo paso) y el pago del viaje con el MISMO criterio que la oferta (PAGO_SQL, por
+   d.kind). Al independiente, mejor que la cotización: lo que el libro ya le abonó (driver_ledger) o, si aún no, lo retenido de verdad (leg_charges);
+   al fijo, lo acordado con su negocio (driver_terms) o nada. La pantalla solo lo formatea (guardián viajeSoloDelRepartidor). */
+export type Viaje = Omit<TramoRepartidor, "pagoCents"> & { modo: "hand" | "door"; pruebas: string[]; pago: { cents: number | null; de: "tolatino" | "negocio" } };
+const EN_CURSO = `('accepted', 'at_pickup', 'picked_up', 'at_dropoff', 'returning')`;
+const EN_CURSO_O_TERMINADO = `('accepted', 'at_pickup', 'picked_up', 'at_dropoff', 'returning', 'delivered', 'returned')`;
+const PAGO_DEL_VIAJE = `case when d.kind = 'independent' then coalesce(
+    (select sum(g.amount_cents)::int from driver_ledger g where g.leg_id = l.id and g.user_id = d.user_id and g.kind in ('delivery_pay', 'return_pay')),
+    (select sum(c.driver_cents)::int from leg_charges c where c.leg_id = l.id and c.kind in ('leg', 'return') and c.status in ('held', 'captured', 'partially_refunded')),
+    ${PAGO_SQL}) else ${PAGO_SQL} end`;
+/* El tramo SUYO: el que lleva en curso, o el que pidió la pantalla (?v=) si es suyo y está en curso, entregado o devuelto (para «Entregado»). Un tramo
+   ajeno —buscando, ofrecido a otros, de otra persona, cancelado— no sale nunca por aquí (A1, 9w-7b): con un ?v= que no es suyo, su viaje en curso o nada. */
 export async function miViaje(userId: string, pedido: string | null): Promise<Viaje | null> {
   if (!UUIDT.test(String(userId))) return null;
-  const id = pedido && ID.test(pedido) ? pedido
-    : (await db().query<{ id: string }>(
-      `select l.id::text from delivery_legs l join delivery_drivers d on d.id = l.driver_id where d.user_id = $1 and l.status in ('accepted', 'at_pickup', 'picked_up', 'at_dropoff', 'returning') order by l.id limit 1`, [userId])).rows[0]?.id ?? null;
-  if (!id) return null;
-  const v = await tramoDelRepartidor(userId, id);
+  type F = { id: string; modo: "hand" | "door"; pruebas: string[]; cents: number | null; de: "tolatino" | "negocio" };
+  const leer = async (id: string | null) => (await db().query<F>(
+    `select l.id::text, l.delivery_mode as modo, ${PAGO_DEL_VIAJE} as cents, case when d.kind = 'independent' then 'tolatino' else 'negocio' end as de,
+            coalesce((select array_agg(p.kind order by p.kind) from delivery_leg_proofs p where p.leg_id = l.id and p.driver_id = l.driver_id), '{}') as pruebas
+       from delivery_legs l join delivery_drivers d on d.id = l.driver_id left join delivery_quotes q on q.id = l.quote_id
+      where d.user_id = $1::uuid and case when $2::bigint is null then l.status in ${EN_CURSO}
+                                          else l.id = $2::bigint and l.status in ${EN_CURSO_O_TERMINADO} end
+      order by l.id limit 1`, [userId, id])).rows[0] ?? null;
+  const f = (pedido && ID.test(pedido) ? await leer(pedido) : null) ?? await leer(null);
+  if (!f) return null;
+  const v = await tramoDelRepartidor(userId, f.id);
   if (!v) return null;
-  const modo = (await db().query<{ m: "hand" | "door" }>(`select delivery_mode as m from delivery_legs where id = $1::bigint`, [id])).rows[0]?.m ?? "hand";
-  return { ...v, modo };
-}
-
-/* Lo acordado con su negocio (driver_terms vigentes): lo que se le muestra en la oferta de su equipo. Por nombre del negocio (la oferta de pedido lo trae así). */
-export async function pagoPorNegocio(userId: string): Promise<Record<string, number>> {
-  const r = await db().query<{ negocio: string; c: number }>(
-    `select b.name as negocio, k.pay_per_delivery_cents as c from delivery_drivers d join driver_terms k on k.driver_id = d.id join businesses b on b.id = d.business_id
-      where d.user_id = $1 and d.status = 'active' and k.accepted_at is not null and k.ended_at is null`, [userId]);
-  return Object.fromEntries(r.rows.map((x) => [x.negocio, x.c]));
+  const { pagoCents: _cotizacion, ...vista } = v;
+  return { ...vista, modo: f.modo, pruebas: f.pruebas, pago: { cents: f.cents, de: f.de } };
 }

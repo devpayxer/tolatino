@@ -14,12 +14,12 @@
 //   6. «Ya cobrado» con el objeto todavía esperándolo (CI de 9t4, plan4f): el plan se pone al día sin cobrar otra vez; la renta y el patrocinio avisan al
 //      equipo (no se quedan mudos en cada barrido).
 // Uso: DATABASE_URL=… node pruebas/e2e/din9t5.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
-require('../lib/entorno.cjs');
+const ENT = require('../lib/entorno.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
 const { hoyCiudad } = require('../lib/hoy-ciudad.cjs');
 const { esFijo } = require('../lib/telefonos-fijos.cjs');
 const crypto = require('crypto');
-if (!process.env.DATABASE_URL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
+if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
 
 let fallas = 0, checks = 0;
 const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}`); } };

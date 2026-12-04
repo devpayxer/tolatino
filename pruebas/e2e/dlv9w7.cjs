@@ -3,14 +3,18 @@
 // cuenta regresiva · 2a ir a recoger · 2b en el negocio (revisa lo que llevas, foto) · 2c ir a entregar · 2d entregar en mano con el código · 2e dejar en la puerta
 // con foto · 2f «Entregado» · 3a Ganancias · 3b Cuenta · 3c unirme con un código (el diseño de Ganancias y Cuenta se rehace en 9w-8: aquí se ve lo que hay).
 // Tres personas: Inés (independiente), Fito (fijo de sabor-dominicano) y Omar (suspendido). Lo que se prepara (cuentas, perfiles, envíos, ofertas) pasa por los
-// archivos REALES de 9w-1…9w-4 (pruebas/lib/envios-prueba.cjs, en una transacción que aquí SE GUARDA para que el servidor la vea); lo que la persona toca, por la
-// pantalla. Casos: aceptar sin conexión (no se encola), «Llegué» sin conexión (se guarda y se envía solo), código malo, oferta vencida, rechazar con motivo (no
-// sanciona), soltar antes de recoger, un viaje a la vez, la foto de otro viaje no sirve, suspendido.
+// archivos REALES de 9w-1…9w-4 (pruebas/lib/envios-prueba.cjs › prepararGuardado: lo que va se publica para que el servidor lo vea, SIN DDL y sin apagar los
+// requisitos de nadie —los independientes tienen sus papeles de verdad—; al terminar, pase lo que pase, cerrar() revierte lo abierto, termina lo creado y
+// devuelve los interruptores como estaban); lo que la persona toca, por la pantalla. Casos: aceptar sin conexión (no se encola), «Llegué» sin conexión (se
+// guarda y se envía solo), código malo, oferta vencida, rechazar con motivo (no sanciona), soltar antes de recoger, un viaje a la vez, la foto de otro viaje
+// no sirve, suspendido. 9w-7b: un ?v= de un tramo ajeno no enseña nada; el fijo llega a «Entregado» sin el pago del independiente; la foto de un paso es una;
+// «nadie recibe»: a los 5 minutos se lleva de vuelta (devuelto, con foto).
+// En un worktree exige su base (PRUEBAS_DB_CONT, la URL de su salida: pruebas/lib/base-explicita.cjs) y su servidor (PRUEBAS_URL).
 // Uso: PRUEBAS_URL=http://localhost:3140 … node pruebas/e2e/dlv9w7.cjs   (CAP9W7=carpeta para las capturas; por defecto <salida>/cap/9w7/)
 const ENT = require('../lib/entorno.cjs');
 const path = require('path'), fs = require('fs'), { execSync } = require('child_process');
 const { chromium, devices } = require('playwright');
-const { preparar } = require('../lib/envios-prueba.cjs');
+const { prepararGuardado } = require('../lib/envios-prueba.cjs');
 const OUT = process.env.CAP9W7 || path.join(ENT.S, 'cap', '9w7'); fs.mkdirSync(OUT, { recursive: true });
 const B = ENT.B;
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`).toString().trim();
@@ -26,9 +30,10 @@ const usd = (c) => `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits
 (async () => {
   let X = null, br = null; const err = [];
   try {
-    X = await preparar();
-    const { C, E, D, v1, suelta, atrasar, retener, uIndep, uFijo, uOtroRep, pide, admin, NEG, nuevo, tramos, lugar, P } = X;
-    const publicar = async () => { await C.query('commit'); await C.query('begin'); };
+    // La base de ESTE encargo, antes de tocar nada (en un worktree sin PRUEBAS_DB_CONT, se niega aquí).
+    ENT.DB; ENT.DBURL;
+    X = await prepararGuardado();
+    const { E, D, v1, suelta, atrasar, retener, uIndep, uFijo, uOtroRep, pide, admin, NEG, nuevo, tramos, lugar, P, publicar } = X;
     const persona = { userId: pide }, negocio = { userId: pide, negocio: NEG };
     // Todos desconectados al empezar (preparar los deja en línea); Inés con su punto en la recogida.
     for (const u of [uIndep, uFijo, uOtroRep]) await D.conectar(u, false);
@@ -42,6 +47,18 @@ const usd = (c) => `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits
     const jpg = await require(path.join(ENT.RAIZ, 'apps/web/node_modules/sharp'))({ create: { width: 320, height: 240, channels: 3, background: { r: 200, g: 120, b: 60 } } }).jpeg().toBuffer();
     const foto = (p) => p.locator('input[type=file]').first().setInputFiles({ name: 'foto.jpg', mimeType: 'image/jpeg', buffer: jpg });
     const leg = (id) => sql(`select status from delivery_legs where id = ${id}`);
+    // Subir una foto por la ruta, como la pantalla (para ver qué contesta el servidor cuando la pantalla ya no ofrece el botón).
+    const subirPorRuta = (p, id) => p.evaluate(async ([id, b64]) => { const fd = new FormData(); fd.append('foto', new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: 'image/jpeg' }), 'foto.jpg');
+      return (await fetch('/api/repartidor/foto?viaje=' + id, { method: 'POST', body: fd })).status; }, [id, jpg.toString('base64')]);
+    // Un viaje en la pantalla, de «Aceptar» a «Llegué» en la entrega (en mano: el código lo pide la entrega).
+    const hastaLaEntrega = async (p, id) => {
+      await boton(p, 'Aceptar').click(); ok(await visible(p, 'Llegué al lugar'), 'aceptado: «Ir a recoger»');
+      await boton(p, 'Llegué al lugar').click(); ok(await espera(() => leg(id), 'at_pickup') === 'at_pickup', 'llegó a recoger');
+      await p.getByRole('checkbox').first().click(); await foto(p);
+      ok(await espera(() => sql(`select count(*) from delivery_leg_proofs where leg_id = ${id} and kind = 'recogida'`), '1') === '1', 'la foto de la recogida queda');
+      await boton(p, 'Recogí').click(); ok(await espera(() => leg(id), 'picked_up') === 'picked_up', 'recogido');
+      await boton(p, 'Llegué').click(); ok(await espera(() => leg(id), 'at_dropoff') === 'at_dropoff', 'llegó a entregar');
+    };
 
     // ───────────── 1a/1b · Inés: desconectada, elige de dónde, se conecta, busca ─────────────
     console.log('\n1. El turno de Inés (independiente)');
@@ -83,6 +100,29 @@ const usd = (c) => `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits
     await atrasar(`update delivery_offers set expires_at = now() - interval '1 second' where leg_id = $1::bigint`, [e21.id]); await publicar();
     await pF.reload(); ok(await visible(pF, 'Buscando pedidos') && !(await pF.getByText('Aceptar', { exact: true }).first().isVisible().catch(() => false)), 'oferta vencida: ya no se puede aceptar (queda «Buscando pedidos»)');
     await D.barrerDespacho(); await E.moverTramo({ ...negocio, papel: 'business' }, e21.id, 'cancelled'); await publicar();
+    // 9w-7b (A1) · Un ?v= con el id de un tramo que NO es suyo (buscando, de su mismo negocio: tramoDelRepartidor se lo daría para la oferta) no enseña nada.
+    const e3 = await nuevo(negocio, { tipo: 'deliver', paga: 'business' }); const [e31] = await tramos(e3.id); await E.cotizarTramos(e3.id);
+    ok((await E.moverTramo({ userId: null, papel: 'system' }, e31.id, 'searching')).ok, 'un tramo de su negocio, buscando (de nadie)'); await publicar();
+    const num3 = sql(`select o.number from operations o where o.id = ${e3.id}`);
+    await pF.goto(B + `/repartidor?v=${e31.id}`); await esp(1200);
+    const t3 = await pF.locator('body').innerText();
+    ok(!t3.includes(num3) && !/ENTREGADO|Ganaste|PAGO DEL VIAJE/.test(t3), `?v= de un tramo que no es suyo: ni su número ni «Entregado · Ganaste» (${num3})`);
+    await shot(pF, 'v-ajeno');
+    await E.moverTramo({ ...negocio, papel: 'business' }, e31.id, 'cancelled'); await publicar();
+    await pF.goto(B + '/repartidor');
+    // 9w-7b (A2) · Fito llega a «Entregado»: le paga su negocio (sin driver_terms: «lo acordado»), nunca el pago del independiente de la cotización.
+    const e4 = await nuevo(negocio, { tipo: 'deliver', paga: 'business' }); const [e41] = await tramos(e4.id); await E.cotizarTramos(e4.id); await D.buscarRepartidor(e41.id); await publicar();
+    ok(await visible(pF, 'Aceptar', 60), 'otra oferta de su equipo para Fito');
+    const q4 = Number((await v1(`select q.driver_pay_cents as c from delivery_legs l join delivery_quotes q on q.id = l.quote_id where l.id = $1::bigint`, [e41.id])).c);
+    await hastaLaEntrega(pF, e41.id);
+    const k4 = sql(`select code from delivery_leg_codes where leg_id = ${e41.id}`);
+    await pF.locator('input:not([type=file])').last().fill(k4); await boton(pF, 'Entregado').click();
+    ok(await visible(pF, 'Tu negocio te paga lo acordado.') && await leg(e41.id) === 'delivered', '2f del fijo: entregado, y le paga su negocio');
+    const t4 = await pF.locator('body').innerText();
+    ok(!t4.includes('Ganaste') && !t4.includes(usd(q4)) && t4.includes('Lo acordado con tu negocio'), `2f del fijo: sin el pago del independiente (${usd(q4)}): «Lo acordado con tu negocio»`);
+    ok(!t4.includes('entra a tu saldo en Ganancias'), '2f del fijo: no le dice que entra a su saldo de To’Latino');
+    await shot(pF, '2f-fijo');
+    await boton(pF, 'Seguir conectado').click(); await publicar();
     await D.conectar(uFijo, false); await suelta(`update delivery_drivers set online = false where user_id = $1`, [uFijo]); await publicar();
 
     // ───────────── 1d · Inés: un Mandao de ida y vuelta ─────────────
@@ -95,6 +135,8 @@ const usd = (c) => `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits
     ok(oi && oi.pago.de === 'tolatino' && oi.vuelta.seq === 1 && oi.vuelta.de === 2, 'el servidor dice: paga To’Latino, ida 1 de 2');
     const txt = await pI.locator('body').innerText();
     ok(txt.includes(usd(oi.pago.cents)) && /IDA Y VUELTA/.test(txt) && txt.includes(`${oi.millas.toFixed(1)} mi`) && txt.includes(oi.recogida), `1d · dice ${usd(oi.pago.cents)}, las millas, la zona y «ida y vuelta 1 de 2» antes de aceptar`);
+    ok(/GANAS/.test(txt) && !/PAGAS/.test(txt), '1d · el rótulo del dinero dice «GANAS» (lo que gana el repartidor)');
+    ok(!txt.includes('Rosa'), '1d · antes de aceptar, ningún nombre (ni el corto): solo la zona y las millas');
     const s1 = Number(/Quedan (\d+) s/.exec(txt)[1]); await esp(3200);
     ok(Number(/Quedan (\d+) s/.exec(await pI.locator('body').innerText())[1]) < s1, 'la cuenta regresiva baja');
     await shot(pI, '1d');
@@ -105,7 +147,8 @@ const usd = (c) => `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits
     await boton(pI, 'Aceptar').click();
     ok(await visible(pI, 'Llegué al lugar'), '2a · aceptó: «Ir a recoger»');
     ok(await leg(m1.id) === 'accepted' && sql(`select d.user_id = '${uIndep}' from delivery_legs l join delivery_drivers d on d.id = l.driver_id where l.id = ${m1.id}`) === 't', 'la base: el tramo es de Inés');
-    ok(!(await pI.locator('body').innerText()).includes('Rosa Gómez'), '2a · sin nombres ni teléfonos de la otra persona antes de recoger');
+    const t2a = await pI.locator('body').innerText();
+    ok(!t2a.includes('Rosa Gómez') && !/\(570\) 555|570-555|5705/.test(t2a), '2a · aceptado: de la otra persona, a lo sumo el nombre corto; nunca el nombre entero ni el teléfono');
     await shot(pI, '2a');
     // «Llegué» sin señal: se guarda y se envía solo.
     await cI.setOffline(true); await boton(pI, 'Llegué al lugar').click();
@@ -118,6 +161,14 @@ const usd = (c) => `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits
     await pI.getByRole('checkbox').first().click();
     await foto(pI); ok(await visible(pI, 'Foto lista.') || await visible(pI, 'Foto de la recogida lista'), 'la foto sube y queda atada al viaje');
     ok(sql(`select count(*) from delivery_leg_proofs where leg_id = ${m1.id} and kind = 'recogida'`) === '1', 'la base: la prueba de la recogida es de ESTE viaje');
+    // 9w-7b (A5) · La foto de un paso es UNA (la de la evidencia): ya no se ofrece «Otra foto»; otra por la ruta o por la lib se rechaza en palabras.
+    ok(await pI.getByRole('button', { name: 'Otra foto' }).count() === 0 && await pI.getByRole('button', { name: 'Tomar foto' }).count() === 0, 'con la foto ya tomada, no se ofrece otra');
+    ok(await subirPorRuta(pI, m1.id) === 409, 'otra foto del mismo paso por la ruta: 409 (no queda una foto privada huérfana)');
+    await publicar();   // la hora de la transacción, la de ahora (la foto se «toma» después de aceptar)
+    const otraR = await E.pruebaTramo(uIndep, m1.id, 'recogida', await X.foto(uIndep, { leg: m1.id }));
+    ok(!otraR.ok && /Ya quedó la foto de este paso/.test(otraR.msg.es) && /already in/.test(otraR.msg.en), 'otra foto del mismo paso: «Ya quedó la foto de este paso» (ES/EN), no un «ok» que la ignora');
+    await pI.reload(); ok(await visible(pI, 'Foto de la recogida lista'), 'al volver a abrir, la foto que quedó se ve «lista» (la dice el servidor)');
+    await pI.getByRole('checkbox').first().click();
     await shot(pI, '2b');
     await boton(pI, 'Recogí').click(); ok(await visible(pI, 'Llegué'), '2c · recogido: «Ir a entregar»');
     ok(await leg(m1.id) === 'picked_up', 'la base: recogido');
@@ -161,6 +212,29 @@ const usd = (c) => `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits
     await boton(pI, 'Entregado').click(); ok(await visible(pI, 'Ganaste') && await leg(d1.id) === 'delivered', 'entregado en la puerta');
     await boton(pI, 'Seguir conectado').click();
 
+    // ───────────── 9w-7b (A4) · Nadie recibe: a los 5 minutos, de vuelta al origen (devuelto, con foto) ─────────────
+    console.log('\n4b. Inés: nadie recibe → lo lleva de vuelta');
+    const r = await nuevo(persona, { ciudad: 'hzl', tipo: 'fetch', miLugar: lugar(P.sur, '12 W Broad St') });
+    const [r1] = await tramos(r.id); await E.cotizarTramos(r.id); await retener(r1.id); await D.buscarRepartidor(r1.id); await publicar();
+    ok(await visible(pI, 'Quedan', 60), 'la oferta llega');
+    await hastaLaEntrega(pI, r1.id);
+    ok(await visible(pI, 'Nadie recibe: llevarlo de vuelta'), 'en la entrega: «Nadie recibe: llevarlo de vuelta»');
+    await boton(pI, 'Nadie recibe: llevarlo de vuelta').click();
+    ok(await visible(pI, 'Espera 5 minutos antes de volver con lo que llevas.'), 'antes de 5 minutos en la puerta, la base no deja volver (y lo dice)');
+    ok(await leg(r1.id) === 'at_dropoff', 'la base: sigue en la puerta');
+    await atrasar(`update delivery_legs set at_dropoff_at = now() - interval '6 minutes' where id = $1::bigint`, [r1.id]); await publicar();
+    await boton(pI, 'Nadie recibe: llevarlo de vuelta').click();
+    ok(await visible(pI, 'Llévalo de vuelta'), '«Llévalo de vuelta»: al lugar donde lo recogió');
+    ok(await espera(() => leg(r1.id), 'returning') === 'returning', 'la base: de vuelta');
+    ok(await boton(pI, 'Devuelto').isDisabled(), '«Devuelto» exige la foto al devolver');
+    await shot(pI, 'devolver');
+    await foto(pI); ok(await espera(() => sql(`select count(*) from delivery_leg_proofs where leg_id = ${r1.id} and kind = 'devuelto'`), '1') === '1', 'la foto de la devolución queda en la base');
+    await boton(pI, 'Devuelto').click();
+    ok(await visible(pI, 'Lo dejaste donde lo recogiste.') && await espera(() => leg(r1.id), 'returned') === 'returned', '«Devuelto»: la base lo anota');
+    ok(/DEVUELTO/.test(await pI.locator('body').innerText()), 'la pantalla final dice «DEVUELTO», no «Entregado»');
+    await shot(pI, 'devuelto');
+    await boton(pI, 'Seguir conectado').click();
+
     // ───────────── Soltar antes de recoger ─────────────
     console.log('\n5. Soltar un viaje antes de recoger');
     const s = await nuevo(persona, { ciudad: 'hzl', tipo: 'fetch', miLugar: lugar(P.sur, '9 E Broad St') });
@@ -194,5 +268,9 @@ const usd = (c) => `$${(c / 100).toLocaleString('en-US', { minimumFractionDigits
     ok(err.filter((x) => !/geolocation|Geolocation/.test(x)).length === 0, 'sin errores de la página' + (err.length ? ': ' + err.slice(0, 3).join(' | ') : ''));
     console.log('\n✓ dlv9w7: los 13 momentos y sus casos');
   } catch (x) { console.error('✗', x.message); process.exitCode = 1; }
-  finally { if (br) await br.close().catch(() => {}); if (X) { await X.C.query('commit').catch(() => {}); await X.C.end().catch(() => {}); } }
+  finally {
+    if (br) await br.close().catch(() => {});
+    // Siempre: revierte lo abierto (nunca confirma), termina lo creado y devuelve los interruptores y driver_indep_requisitos como estaban.
+    if (X) await X.cerrar().catch((e) => { console.error('✗', e.message); process.exitCode = 1; });
+  }
 })();

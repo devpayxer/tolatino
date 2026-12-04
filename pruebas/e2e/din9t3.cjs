@@ -11,11 +11,11 @@
 //   5. Ayuda de la cita con un «no» de Stripe en una parte: no se reabre si otra parte salió; la persona ve lo que de verdad salió.
 //   6. El webhook: cada evento que escucha está en su lista escrita.
 // Uso: DATABASE_URL=… node pruebas/e2e/din9t3.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
-require('../lib/entorno.cjs');
+const ENT = require('../lib/entorno.cjs');
 const { cargar, RAIZ } = require('../lib/ts-servidor.cjs');
 const { hoyCiudad } = require('../lib/hoy-ciudad.cjs');
 const crypto = require('crypto'), fs = require('fs'), path = require('path');
-if (!process.env.DATABASE_URL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
+if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
 
 let fallas = 0, checks = 0;
 const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}`); } };

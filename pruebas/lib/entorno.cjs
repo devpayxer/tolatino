@@ -22,7 +22,11 @@ const leer = (f) => {
   for (const l of fs.readFileSync(f, 'utf8').split('\n')) { const m = /^([A-Z][A-Z0-9_]*)=(.*)$/.exec(l); if (m) out[m[1]] = m[2]; }
   return out;
 };
-for (const [k, v] of Object.entries(leer(SECRETOS))) if (process.env[k] === undefined) process.env[k] = v;
+// 4 dic (9w-7b) · En un worktree, la DATABASE_URL de la salida POR DEFECTO es la de la copia principal (tlprueba-db-1, la de otro): no se copia. Con la
+// salida propia (PRUEBAS_SALIDA o PRUEBAS_SECRETOS) sí. La URL se lee siempre por ENT.DBURL (base-explicita.cjs › urlDeLaBase). Guardián pruebaConfirmaSoloEnSuBase.
+const SALIDA_POR_DEFECTO = !process.env.PRUEBAS_SALIDA && !process.env.PRUEBAS_SECRETOS;
+const EN_WORKTREE = require('./base-explicita.cjs').esWorktree(RAIZ);
+for (const [k, v] of Object.entries(leer(SECRETOS))) if (process.env[k] === undefined && !(k === 'DATABASE_URL' && EN_WORKTREE && SALIDA_POR_DEFECTO)) process.env[k] = v;
 
 const falta = (k) => { throw new Error(`falta ${k}: corre primero «bash pruebas/servir/servir.sh» (escribe ${SECRETOS})`); };
 const sec = (k) => process.env[k] || falta(k);
@@ -52,6 +56,8 @@ module.exports = {
   PUERTO: PU.puerto,
   // 2 dic · En un worktree, sin PRUEBAS_DB_CONT, no hay base por defecto: se niega (pruebas/lib/base-explicita.cjs; guardián baseExplicitaEnWorktree).
   get DB() { const B = require('./base-explicita.cjs'); return B.contenedorDeLaBase(process.env, B.esWorktree(RAIZ)); },
+  // 4 dic (9w-7b) · La URL de la base (pg, psql): la de base-explicita.cjs, con la misma regla que ENT.DB. Ninguna prueba lee process.env.DATABASE_URL directo.
+  get DBURL() { const B = require('./base-explicita.cjs'); return B.urlDeLaBase(process.env, B.esWorktree(RAIZ)); },
   get TOK() { return sec('BARRIDO_TOKEN'); },
   sec,
   rec: (x) => path.join(REC, x),

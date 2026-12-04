@@ -8,7 +8,7 @@ import { misEntregas, misEquipos, misGanancias, sancionVigente } from "@/lib/rep
 import { misOfertas, misOfertasTramo } from "@/lib/repartidor-ofertas";
 import { misRutas } from "@/lib/ruta";
 import { Repartidor } from "./Repartidor";
-import { miTurno, miViaje, pagoPorNegocio } from "./turno";
+import { miTurno, miViaje } from "./turno";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "To'Latino Repartidor" };
@@ -22,11 +22,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
   const p = typeof sp.p === "string" && NUM_REPARTO.test(sp.p) ? sp.p : null; // 9n · también el envío del mercado (M-6101)
   // 8e · Las entregas con la ruta abierta (la banda «Compartiendo tu ubicación» y el teléfono que vuelve a compartir si la app se cerró).
   // 9n · Las ofertas abiertas (con los segundos que quedan, del servidor) y si tiene una sanción vigente.
-  // 9w-7 · Y el turno (de dónde recibe y si está conectado), las ofertas de viajes (Envío y Mandao), lo acordado con cada negocio y el viaje en curso (o el de ?v=, suyo).
-  const [equipos, entregas, salidas, rutas, ofertas, sancion, turno, ofertasViaje, pagoNeg, viaje] = await Promise.all([misEquipos(u.id), misEntregas(u.id), misSalidas(u.id), misRutas(u.id), misOfertas(u.id), sancionVigente(u.id),
-    miTurno(u.id), misOfertasTramo(u.id), pagoPorNegocio(u.id), miViaje(u.id, typeof sp.v === "string" ? sp.v : null)]);
+  // 9w-7 · Y el turno (de dónde recibe y si está conectado), las ofertas de viajes (Envío y Mandao; lo acordado con cada negocio ya viene en la oferta) y el viaje en curso (o el de ?v=, suyo).
+  const [equipos, entregas, salidas, rutas, ofertas, sancion, turno, ofertasViaje, viaje] = await Promise.all([misEquipos(u.id), misEntregas(u.id), misSalidas(u.id), misRutas(u.id), misOfertas(u.id), sancionVigente(u.id),
+    miTurno(u.id), misOfertasTramo(u.id), miViaje(u.id, typeof sp.v === "string" ? sp.v : null)]);
   const s = typeof sp.s === "string" && /^\d{1,18}$/.test(sp.s) ? sp.s : null;
   const ganancias = t === "ganancias" || t === "inicio" ? await misGanancias(u.id) : [];
-  return <Repartidor es={lang === "es"} t={t} p={p} nombre={u.first_name} tel={u.phone} equipos={equipos} entregas={entregas} ganancias={ganancias} salidas={salidas} s={s} rutas={rutas} ofertas={ofertas} sancion={sancion} turno={turno} viaje={viaje} ofertasViaje={ofertasViaje} pagoNeg={pagoNeg} />;
+  return <Repartidor es={lang === "es"} t={t} p={p} nombre={u.first_name} tel={u.phone} equipos={equipos} entregas={entregas} ganancias={ganancias} salidas={salidas} s={s} rutas={rutas} ofertas={ofertas} sancion={sancion} turno={turno} viaje={viaje} ofertasViaje={ofertasViaje} />;
 
 }

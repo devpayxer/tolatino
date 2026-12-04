@@ -26,7 +26,8 @@ case "$PERFIL" in completo|basico) ;; *) echo "perfil desconocido: $PERFIL (comp
 echo "$PERFIL" > "$SALIDA/perfil"
 # El puerto sale de PRUEBAS_URL (o de PRUEBAS_PUERTO; sin ninguna, 3100) con la MISMA cuenta que las pruebas y el corredor: pruebas/lib/puertos.cjs.
 # Si las dos variables no coinciden, el motivo sale por stderr y esto se detiene aquí, antes de construir o apagar nada.
-PUERTOS="$(node "$RAIZ/pruebas/lib/puertos.cjs" --sh)" || exit 2
+# 4 dic (9w-7b) · --servir: en un worktree, sin PRUEBAS_URL/PRUEBAS_PUERTO se niega (:3100 es el de la copia principal; PRUEBAS_WEB_PUERTO es el de Garage).
+PUERTOS="$(node "$RAIZ/pruebas/lib/puertos.cjs" --sh --servir)" || exit 2
 eval "$PUERTOS"
 # 2 dic · La base con la regla de pruebas/lib/base-explicita.cjs: en un worktree sin PRUEBAS_DB_CONT se niega (tlprueba-db-1 es la de otro).
 DB_CONT="$(node "$RAIZ/pruebas/lib/base-explicita.cjs")" || exit 2; MEDIOS_CONT="${PRUEBAS_MEDIOS_CONT:-tlprueba-medios-1}"

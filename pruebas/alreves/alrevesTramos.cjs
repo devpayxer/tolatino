@@ -23,7 +23,7 @@ const corto = (e) => (e ?? 'pasó').slice(0, 90);
 // ── A. La base ──
 async function base() {
   if (SOLO_TEXTOS) return;
-  if (!process.env.DATABASE_URL) { ok(false, 'falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); return; }
+  if (!ENT.DBURL) { ok(false, 'falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); return; }
   console.log(`base: ${ENT.DB}`);
   let X = null;
   try {

@@ -7117,6 +7117,12 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   quien tiene Confianza › aprobar. (7) El archivo de un documento solo lo abren su dueño y quien lo revisa (Repartidores › aprobar); soporte y lectura
   ven la cola, no la foto. (8) Si la persona disputó el reporte, el aviso final nunca sale solo: lo decide una persona de Confianza (si el
   proveedor corrige el reporte, queda la señal para ella). Revisión de Fable (4 dic): cinco arreglos antes de subir, hechos por Opus.
+- **9w-7 · La app del Repartidor: turno, oferta, viaje y «Entregado» (con los arreglos de la revisión, 9w-7b).** Qué mirar en el teléfono, en
+  `/repartidor` con un repartidor de prueba: (1) la oferta dice **GANAS** con el monto antes de «Aceptar» (al fijo, lo acordado con su negocio);
+  (2) el viaje paso a paso; en la recogida y en la puerta, una sola foto por paso («lista», sin «Otra foto»); (3) en la entrega, **Nadie recibe:
+  llevarlo de vuelta** (la base lo deja a los 5 minutos y antes lo dice) → Navegar al origen → foto → **Devuelto**; (4) al final, **Ganaste $…**
+  solo si paga To'Latino; al fijo, «Tu negocio te paga lo acordado»; (5) abrir el link de un viaje que no es tuyo dice «Ese viaje ya no está».
+  Hecho por Sonnet (9w-7) y Opus (9w-7b: lo que toca datos personales, dinero y la base de pruebas).
 
 ## El sandbox por https://pruebas.tolatino.com (3 dic, Paquete 8-0) — hecho: cifrado de punta a punta
 

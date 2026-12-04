@@ -14,10 +14,10 @@ const { hoyCiudad } = require('./hoy-ciudad.cjs');
 const RAIZ = ENT.RAIZ;
 
 async function preparar() {
-  if (!process.env.DATABASE_URL) throw new Error('falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)');
+  if (!ENT.DBURL) throw new Error('falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)');
   if (!process.env.AUTH_SECRET || process.env.AUTH_SECRET.length < 32) process.env.AUTH_SECRET = `prueba-9w5-${randomBytes(24).toString('hex')}`;
   const { Client } = require(path.join(RAIZ, 'apps/web/node_modules/pg'));
-  const C = new Client({ connectionString: process.env.DATABASE_URL });
+  const C = new Client({ connectionString: ENT.DBURL });
   await C.connect();
   await C.query('begin');
   let sp = 0;

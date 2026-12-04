@@ -10,7 +10,7 @@ import { useCallback, useEffect, useRef, useState, useTransition, type Component
 import type { EntregaRep, MiRep, PasoRep } from "@/lib/repartidor";
 import type { OfertaRep, OfertaTramo } from "@/lib/repartidor-ofertas";
 import type { Turno, Viaje } from "./turno";
-import { bloquesOferta, bloquesTurno, bloquesViaje, MOTIVOS_RECHAZO, ofertaDePedido, ofertaDeViaje, type OfertaVista } from "./turno-bloques";
+import { bloquesOferta, bloquesTurno, bloquesViaje, MOTIVOS_RECHAZO, ofertaDePedido, ofertaDeViaje, type OfertaVista, type PasoViaje } from "./turno-bloques";
 import { choferAbordoAccion, choferPasoAccion, repAceptar, repConectar, repEscribir, repFuente, repOfertaAceptar, repOfertaRechazar, repPaso, repProblema, repPunto, repRutaReanudar, repSalir, repTramoAceptar, repTramoCodigo, repTramoPaso, repTramoPrueba, repTramoRechazar, repTramoSoltar } from "./acciones";
 import { subirFotoEntrega, subirFotoViaje } from "@/lib/subir-foto";
 import { guardarTurno, leerCola, guardarCola, type Cola } from "./sin-conexion/local";
@@ -38,11 +38,11 @@ const AT = (es: unknown): Record<string, string> => { const E2 = (a: string, b: 
 // 9n · Lo que el repartidor le puede escribir al cliente (las mismas frases del servidor, lib/repartidor-ofertas.ts FRASES).
 const FRASE = (es: unknown): [string, string][] => { const E2 = (a: string, b: string) => dosIdiomas(es, a, b); return [["afuera", E2("Llegué, estoy afuera.", "I'm here, I'm outside.")], ["puerta", E2("Estoy en la puerta, ¿me abres?", "I'm at the door, can you open?")], ["direccion", E2("No encuentro la dirección.", "I can't find the address.")], ["cinco", E2("Llego en unos 5 minutos.", "About 5 minutes out.")], ["texto", E2("Otro mensaje", "Another message")]]; };
 type RutaAbierta = { numero: string; negocio: string; desde: string; ultima: string | null };
-export function Repartidor({ es, t, p, nombre, tel, equipos, entregas, ganancias, salidas, s, rutas = [], ofertas = [], sancion = null, turno, viaje = null, ofertasViaje = [], pagoNeg = {} }: {
+export function Repartidor({ es, t, p, nombre, tel, equipos, entregas, ganancias, salidas, s, rutas = [], ofertas = [], sancion = null, turno, viaje = null, ofertasViaje = [] }: {
   es: boolean; t: Tab; p: string | null; nombre: string; tel: string; equipos: MiRep[]; entregas: EntregaRep[]; ganancias: Gan[]; salidas: SalidaC[]; s: string | null; rutas?: RutaAbierta[];
   ofertas?: OfertaRep[]; sancion?: "suspension" | "baneo" | null;
   // 9w-7 · El turno (fuentes y conexión), el viaje en curso, las ofertas de viajes y lo acordado con cada negocio (todo del servidor).
-  turno: Turno; viaje?: Viaje | null; ofertasViaje?: OfertaTramo[]; pagoNeg?: Record<string, number>;
+  turno: Turno; viaje?: Viaje | null; ofertasViaje?: OfertaTramo[];
 }) {
   const E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const router = useRouter(), [pend, start] = useTransition();
@@ -109,13 +109,14 @@ export function Repartidor({ es, t, p, nombre, tel, equipos, entregas, ganancias
     for (const x of c) {
       try {
         // 9w-7 · Un paso de un viaje (llegué): va con la hora del teléfono de cuando se tocó; si el viaje ya no es suyo, la base lo dice y se descarta.
-        if (x.paso === "tramo" && x.a) { await repTramoPaso(x.numero, x.a as "at_pickup" | "at_dropoff", { hora: new Date(x.at).toISOString() }); continue; }
-        const r = await repPaso(x.numero, x.paso as PasoRep, x.efectivo); if (r.ok && r.ruta) iniciar(r.ruta);
+        // 9w-7b (M6) · Sin sesión (venció mientras no había señal) NO se descarta: se queda en la cola y se pide entrar; solo un «no» de la base lo descarta.
+        if (x.paso === "tramo" && x.a) { const r = await repTramoPaso(x.numero, x.a as "at_pickup" | "at_dropoff", { hora: new Date(x.at).toISOString() }); if (!r.ok && r.sinSesion) { resto.push(x); setErr(es ? r.msg.es : r.msg.en); } continue; }
+        const r = await repPaso(x.numero, x.paso as PasoRep, x.efectivo); if (!r.ok && r.sinSesion) { resto.push(x); setErr(es ? r.msg.es : r.msg.en); continue; } if (r.ok && r.ruta) iniciar(r.ruta);
       } catch { resto.push(x); }
     }
     await guardarCola(resto); setCola(resto);
     if (resto.length < c.length) router.refresh();
-  }, [router, iniciar]);
+  }, [router, iniciar, es]);
   // 8a · En la app: lo pendiente y las entregas del turno quedan en el teléfono para abrir sin señal (/repartidor/sin-conexion).
   useEffect(() => { void guardarTurno(entregas, es); }, [entregas, es]);
   useEffect(() => { void enviarCola(); const on = () => void enviarCola(); const quitar = alCambiarRed((r) => { if (r) on(); }); const i = setInterval(on, 15000); return () => { quitar(); clearInterval(i); }; }, [enviarCola]);
@@ -166,10 +167,11 @@ export function Repartidor({ es, t, p, nombre, tel, equipos, entregas, ganancias
   };
 
   const B: Bloque[] = [];
-  // 9w-7 · Quien reparte solo como independiente de To'Latino no tiene equipo de negocio, pero sí turno: «eq» es su fuente (para la barra de abajo y el inicio).
-  // Con «Unirme a un negocio con un código» abierto no hay «eq»: sale el formulario del código.
+  // 9w-7 · Quien reparte solo como independiente de To'Latino no tiene equipo de negocio, pero sí turno: con un equipo O con una fuente hay app (la barra de
+  // abajo y el inicio). Con «Unirme a un negocio con un código» abierto, no: sale el formulario del código. (9w-7b, M8: ya no se arma un equipo falso con
+  // id «»; nada manda el id de una fila que no existe.)
   const hayFuentes = turno.fuentes.length > 0;
-  const eq: MiRep | null = unir ? null : equipos[0] ?? (hayFuentes ? { id: "", negocio: { id: "", nombre: "To'Latino", tel: null }, vehiculo: null, enLinea: turno.enLinea } : null);
+  const conApp = !unir && (equipos.length > 0 || hayFuentes);
   // 9w-7 · Conectarse (la hoja previa del permiso de ubicación, una vez; sin ubicación igual se conecta, y lo dice) y las fuentes.
   const conectar = () => void conPermiso("ubicacion", () => run(() => repConectar(true), E2("Conectado. Buscando pedidos.", "Online. Looking for orders."), () => { void avisos.ofrecer(); }),
     () => { setSinUbic("no"); run(() => repConectar(true), E2("Conectado. Buscando pedidos.", "Online. Looking for orders.")); });
@@ -177,7 +179,7 @@ export function Repartidor({ es, t, p, nombre, tel, equipos, entregas, ganancias
   // 9w-7 · Un paso del viaje. «Llegué» se guarda sin señal y se envía solo (con la hora del teléfono); recoger, entregar y devolver necesitan señal: el
   // servidor revisa la foto y el código en el momento. «Aceptar» una oferta tampoco se encola.
   const sinSenalMsg = E2("Necesitas señal para este paso: el servidor revisa la foto o el código. Muévete a donde haya señal.", "You need signal for this step: the server checks the photo or code. Move to where there is signal.");
-  const pasoViaje = (a: "at_pickup" | "picked_up" | "at_dropoff" | "delivered" | "returned") => {
+  const pasoViaje = (a: PasoViaje) => {
     if (!viaje) return;
     const v = viaje, cola = a === "at_pickup" || a === "at_dropoff", hora = new Date().toISOString();
     const guardar = async () => { const c = [...(await leerCola()), { numero: v.id, paso: "tramo" as const, a, at: Date.now() }]; await guardarCola(c); setCola(c); setToast(E2("Sin señal: se guardó y se envía solo.", "No signal: saved, it sends on its own.")); };
@@ -189,11 +191,14 @@ export function Repartidor({ es, t, p, nombre, tel, equipos, entregas, ganancias
         if (!c) { setErr(sinSenalMsg); return; }
         if (!c.ok) { setErr(es ? c.msg.es : c.msg.en); return; }
       }
-      const r = await repTramoPaso(v.id, a, { bolsa: a === "picked_up" ? { revisados: 1, total: 1 } : null, hora }).catch(() => null);
+      // La revisión de lo que lleva: un envío declara UNA cosa (shipments.what, la fila «Lo que llevas»); se manda lo que la persona marcó de esa lista.
+      const piezas = [v.que];
+      const r = await repTramoPaso(v.id, a, { bolsa: a === "picked_up" ? { revisados: check ? piezas.length : 0, total: piezas.length } : null, hora: cola ? hora : null }).catch(() => null);
       if (!r) { if (cola) await guardar(); else setErr(sinSenalMsg); return; }
       if (!r.ok) { setErr(es ? r.msg.es : r.msg.en); router.refresh(); return; }
       if (a === "delivered" || a === "returned") { vibrar("hecho"); router.push(`/repartidor?v=${v.id}`); }
-      setToast(a === "at_pickup" ? E2("Avisamos que llegaste.", "We told them you arrived.") : a === "picked_up" ? E2("Recogido. Ahora, a entregar.", "Picked up. Now, deliver it.") : a === "at_dropoff" ? E2("Avisamos que llegaste.", "We told them you arrived.") : E2("Entregado. Gracias.", "Delivered. Thanks."));
+      setToast(a === "at_pickup" ? E2("Avisamos que llegaste.", "We told them you arrived.") : a === "picked_up" ? E2("Recogido. Ahora, a entregar.", "Picked up. Now, deliver it.") : a === "at_dropoff" ? E2("Avisamos que llegaste.", "We told them you arrived.")
+        : a === "returning" ? E2("Avisamos que nadie recibió. Llévalo de vuelta.", "We told them no one was there. Take it back.") : a === "returned" ? E2("Devuelto. Gracias.", "Returned. Thanks.") : E2("Entregado. Gracias.", "Delivered. Thanks."));
       router.refresh();
     });
   };
@@ -213,7 +218,7 @@ export function Repartidor({ es, t, p, nombre, tel, equipos, entregas, ganancias
   };
   const soltarViaje = () => viaje && run(() => repTramoSoltar(viaje.id, motivoS, new Date().toISOString()), E2("Lo soltaste. Se lo ofrecemos a otra persona.", "You released it. We offer it to someone else."), () => { setSoltando(false); router.push("/repartidor"); });
   // 9w-7 · Las ofertas (de viajes y de pedidos del negocio) pasan por UN solo pintor, bloquesOferta: pago, millas y zona SIEMPRE a la vista.
-  const vistas: OfertaVista[] = [...ofertasViaje.map((o) => ofertaDeViaje(o, E2)), ...ofertas.map((o) => ofertaDePedido(o, pagoNeg, E2))];
+  const vistas: OfertaVista[] = [...ofertasViaje.map((o) => ofertaDeViaje(o, E2)), ...ofertas.map((o) => ofertaDePedido(o, E2))];
   const aceptarOferta = (o: OfertaVista) => start(async () => {
     setErr("");
     if (sinRed()) { setErr(E2("Para aceptar un pedido necesitas conexión.", "You need a connection to accept an order.")); return; }
@@ -283,7 +288,7 @@ export function Repartidor({ es, t, p, nombre, tel, equipos, entregas, ganancias
     B.push(...bloquesViaje({ E2, v: viaje, err, pend, enCola: cola.some((c) => c.numero === viaje.id), check, setCheck, fotoId: fotoV, subiendo: subV, tomarFoto: () => fotoRef.current?.click(),
       codigo: codV, setCodigo: setCodV, soltando, motivo: motivoS, setMotivo: setMotivoS, pedirSoltar: () => setSoltando(true), cancelarSoltar: () => { setSoltando(false); setMotivoS(""); }, soltar: soltarViaje,
       paso: pasoViaje, navegar: (dir) => abrirComoLlegar({ dir }), problema: () => router.push("/soporte/reportar"), terminar: () => run(() => repConectar(false), E2("Desconectado.", "Offline."), () => router.push("/repartidor")), seguir: () => router.push("/repartidor") }));
-  } else if (!eq && !det) {
+  } else if (!conApp && !det) {
     // DLV-ONB: entrar al equipo con el código del negocio.
     B.push({ type: "head", eye: "TO'LATINO REPARTIDOR", t: E2(`Hola, ${nombre}`, `Hi, ${nombre}`), s: E2("Para repartir, entra al equipo del negocio con el código que te dio. Usa este mismo teléfono.", "To deliver, join the business team with the code they gave you. Use this same phone.") });
     B.push({ type: "field", k: E2("CÓDIGO DEL NEGOCIO · 6 LETRAS Y NÚMEROS", "BUSINESS CODE · 6 LETTERS AND NUMBERS"), val: cod, onChange: (v: string) => setCod(v.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6)) });
@@ -429,7 +434,7 @@ export function Repartidor({ es, t, p, nombre, tel, equipos, entregas, ganancias
       <input ref={fotoRef} type="file" accept="image/*" capture="environment" hidden aria-hidden="true" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (p) tomarFoto(p, f); else tomarFotoViaje(f); }} />
 
       {toast && <div role="status" className="fixed bottom-[104px] left-1/2 z-[90] w-[calc(100%-40px)] max-w-[380px] -translate-x-1/2 rounded-[14px] bg-ink px-4 py-3 text-center text-[13px] font-bold text-white">{toast}</div>}
-      {eq && <div className="fixed inset-x-0 bottom-0 z-40 bg-white/95 backdrop-blur-[14px]">
+      {conApp && <div className="fixed inset-x-0 bottom-0 z-40 bg-white/95 backdrop-blur-[14px]">
         <BottomNav items={[{ id: "inicio", label: E2("INICIO", "HOME"), icon: "home" }, { id: "pedidos", label: E2("PEDIDOS", "ORDERS"), icon: "truck" }, { id: "ganancias", label: E2("GANANCIAS", "EARNINGS"), icon: "wallet" }, { id: "perfil", label: E2("PERFIL", "PROFILE"), icon: "users" }]}
           active={p ? "pedidos" : t} onChange={(id: string) => ir(id === "inicio" ? "" : `?t=${id}`)} homeIndicator={false} />
       </div>}

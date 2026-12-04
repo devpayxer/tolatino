@@ -6,6 +6,7 @@
 #   bash pruebas/servir/base.sh             contenedores + migraciones + semilla
 #   bash pruebas/servir/base.sh --sin-datos contenedores solamente
 # Una base NUEVA al lado: PRUEBAS_SALIDA=… PRUEBAS_DB_CONT=otra-db PRUEBAS_DB_PUERTO=5433 PRUEBAS_MEDIOS_CONT=otro-medios PRUEBAS_S3_PUERTO=3910 PRUEBAS_WEB_PUERTO=3912.
+# (PRUEBAS_S3_PUERTO y PRUEBAS_WEB_PUERTO son los de Garage, las fotos; el puerto de la APP lo dice PRUEBAS_URL al servir: pruebas/lib/puertos.cjs.)
 set -euo pipefail
 RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
 SALIDA="${PRUEBAS_SALIDA:-${TMPDIR:-/tmp}/tolatino-pruebas}"

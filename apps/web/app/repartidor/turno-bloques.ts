@@ -27,8 +27,8 @@ export function ofertaDeViaje(o: OfertaTramo, E2: Tr): OfertaVista {
     eye: `${o.servicio === "mandao" ? "MANDAO" : E2("ENVÍO", "DELIVERY")}${o.vuelta.de === 2 ? ` · ${E2("IDA Y VUELTA", "ROUND TRIP")} ${o.vuelta.seq} ${E2("DE", "OF")} 2` : ""}`,
     recoges: o.recogida ?? "—", llevas: o.entrega ?? "—", tags: [o.que, t[o.tamano] ?? o.tamano, ...o.marcas.map((x) => m[x] ?? x)].filter(Boolean) };
 }
-export function ofertaDePedido(o: OfertaRep, pagoNeg: Record<string, number>, E2: Tr): OfertaVista {
-  const acordado = pagoNeg[o.negocio.nombre];
+export function ofertaDePedido(o: OfertaRep, E2: Tr): OfertaVista {
+  const acordado = o.acordado;
   const base = acordado != null ? money(acordado) : E2("Lo acordado con tu negocio", "What you agreed with your business");
   return { id: o.id, clase: "pedido", aTodos: false, seg: o.seg, pago: o.propina ? `${base} + ${money(o.propina)} ${E2("de propina", "tip")}` : base, millas: mi(o.mi), zona: o.calle ?? "—",
     eye: `${o.negocio.nombre.toUpperCase()} · ${o.mercado ? E2("MERCADO", "MARKET") : E2("PEDIDO", "ORDER")}`, recoges: o.negocio.direccion ?? o.negocio.nombre, llevas: o.calle ?? "—",
@@ -40,7 +40,7 @@ export function bloquesOferta(a: { E2: Tr; o: OfertaVista; quedan: number; pend:
   B.push({ type: "head", eye: o.eye, t: E2("Nuevo pedido", "New order"), s: o.aTodos ? E2("Se lo ofrecemos a varios: el primero que acepta se lo lleva.", "We offered it to several drivers: the first to accept gets it.") : E2("Te lo ofrecemos a ti.", "We offered it to you.") });
   B.push({ type: "note", tone: a.quedan <= 10 ? "warn" : "info", icon: "clock", t: a.quedan > 0 ? E2(`Quedan ${a.quedan} s para aceptar`, `${a.quedan} s left to accept`) : E2("La oferta venció", "The offer expired") });
   // Lo que importa antes de aceptar: cuánto pagan, cuántas millas y por dónde (la calle, sin número ni nombres).
-  B.push({ type: "kpis", cols: "repeat(2,minmax(0,1fr))", items: [{ k: E2("PAGAS", "YOU EARN"), v: o.pago, bg: "var(--tl-ink)", fg: "var(--tl-white)" }, { k: E2("MILLAS", "MILES"), v: o.millas }] });
+  B.push({ type: "kpis", cols: "repeat(2,minmax(0,1fr))", items: [{ k: E2("GANAS", "YOU EARN"), v: o.pago, bg: "var(--tl-ink)", fg: "var(--tl-white)" }, { k: E2("MILLAS", "MILES"), v: o.millas }] });
   B.push({ type: "kv", items: [{ k: E2("ZONA", "AREA"), v: o.zona }, { k: E2("RECOGES EN", "PICK UP AT"), v: o.recoges }, { k: E2("LLEVAS A", "DELIVER TO"), v: o.llevas }] });
   if (o.tags.length) B.push({ type: "chips", k: E2("LO QUE LLEVAS", "WHAT YOU CARRY"), items: o.tags.map((l) => ({ l, v: "filter" })) });
   if (!a.rechazando) {
@@ -84,10 +84,11 @@ const lugar = (l: LugarVisto, E2: Tr) => {
   const dir = c ? [c.calle, c.apto, c.zip].filter(Boolean).join(", ") : l.calle ?? "—";
   return { nombre: l.nombre ?? (l.quien === "negocio" ? E2("El negocio", "The business") : l.quien === "tu" ? E2("Quien pide", "Who requested it") : E2("La otra persona", "The other person")), dir, notas: c?.notas ?? null, nav: dir };
 };
+export type PasoViaje = "at_pickup" | "picked_up" | "at_dropoff" | "delivered" | "returning" | "returned";
 export type ArgsViaje = {
   E2: Tr; v: Viaje; err: string; pend: boolean; enCola: boolean; check: boolean; setCheck: (b: boolean) => void; fotoId: string | null; subiendo: boolean; tomarFoto: Fn;
   codigo: string; setCodigo: (c: string) => void; soltando: boolean; motivo: string; setMotivo: (m: string) => void; pedirSoltar: Fn; cancelarSoltar: Fn; soltar: Fn;
-  paso: (a: "at_pickup" | "picked_up" | "at_dropoff" | "delivered" | "returned") => void; navegar: (dir: string) => void; problema: Fn; terminar: Fn; seguir: Fn;
+  paso: (a: PasoViaje) => void; navegar: (dir: string) => void; problema: Fn; terminar: Fn; seguir: Fn;
 };
 export function bloquesViaje(a: ArgsViaje): Bloque[] {
   const { E2, v } = a, B: Bloque[] = [];
@@ -99,6 +100,9 @@ export function bloquesViaje(a: ArgsViaje): Bloque[] {
   const probl = () => B.push({ type: "acts", items: [{ l: E2("Problema", "Problem"), v: "secondary", icon: "warning", onClick: a.problema }] });
   const err = () => { if (a.err) B.push({ type: "note", tone: "danger", icon: "warning", t: a.err }); };
   const TAMt = TAM(E2), MAR = MARCA(E2);
+  const fotoPaso = (lista: boolean, tLista: string, tFalta: string): Fila => ({ icon: "image", t: lista ? tLista : tFalta,
+    s: E2("Solo la ven quien pidió, el negocio y To'Latino.", "Only the requester, the business and To'Latino see it."), tag: lista ? E2("LISTA", "READY") : undefined, tone: "signal", chev: false, compact: true,
+    acts: lista ? undefined : [{ l: a.subiendo ? E2("Subiendo…", "Uploading…") : E2("Tomar foto", "Take photo"), v: "primary", icon: "image", off: a.subiendo || a.pend, onClick: a.tomarFoto }] });
   const queLleva = (): Fila => ({ icon: "bag", t: v.que, s: [TAMt[v.tamano] ?? v.tamano, ...v.marcas.map((m) => MAR[m] ?? m)].join(" · "), chev: false, compact: true });
   if (v.estado === "accepted") {
     B.push({ type: "head", eye: `1 · ${E2("RECOGER", "PICK UP")} · ${eye}`, t: rec.nombre, s: rec.dir });
@@ -113,13 +117,13 @@ export function bloquesViaje(a: ArgsViaje): Bloque[] {
       B.push({ type: "note", tone: "ink", icon: "info", t: E2("Solo se suelta antes de recoger. Se lo ofrecemos a otra persona y no se te vuelve a ofrecer.", "You can only release it before picking up. We offer it to someone else and it is not offered to you again.") });
     }
   } else if (v.estado === "at_pickup") {
+    const lista = !!a.fotoId || v.pruebas.includes("recogida");
     B.push({ type: "head", eye: `1 · ${E2("RECOGER", "PICK UP")} · ${eye}`, t: E2("Revisa lo que llevas", "Check what you carry"), s: rec.nombre });
     B.push({ type: "rows", k: E2("LO QUE LLEVAS", "WHAT YOU CARRY"), items: [{ ...queLleva(), sel: { on: a.check, onClick: () => a.setCheck(!a.check) } }] });
-    B.push({ type: "rows", items: [{ icon: "image", t: a.fotoId ? E2("Foto de la recogida lista", "Pickup photo ready") : E2("Foto de lo que recoges", "Photo of what you pick up"),
-      s: E2("Solo la ven quien pidió, el negocio y To'Latino.", "Only the requester, the business and To'Latino see it."), tag: a.fotoId ? E2("LISTA", "READY") : undefined, tone: "signal", chev: false, compact: true,
-      acts: [{ l: a.subiendo ? E2("Subiendo…", "Uploading…") : a.fotoId ? E2("Otra foto", "Retake") : E2("Tomar foto", "Take photo"), v: a.fotoId ? "secondary" : "primary", icon: "image", off: a.subiendo || a.pend, onClick: a.tomarFoto }] }] });
+    // La foto de un paso es UNA (la que queda de evidencia): ya tomada, no se ofrece otra (A5, 9w-7b).
+    B.push({ type: "rows", items: [fotoPaso(lista, E2("Foto de la recogida lista", "Pickup photo ready"), E2("Foto de lo que recoges", "Photo of what you pick up"))] });
     err(); sinCola();
-    pasoSigue(E2("Recogí", "Picked up"), "check", !a.check || !a.fotoId, () => a.paso("picked_up"));
+    pasoSigue(E2("Recogí", "Picked up"), "check", !a.check || !lista, () => a.paso("picked_up"));
     probl();
   } else if (v.estado === "picked_up") {
     B.push({ type: "head", eye: `2 · ${E2("ENTREGAR", "DELIVER")} · ${eye}`, t: ent.nombre, s: ent.dir });
@@ -129,32 +133,43 @@ export function bloquesViaje(a: ArgsViaje): Bloque[] {
     pasoSigue(E2("Llegué", "I'm here"), "pin", false, () => a.paso("at_dropoff"));
     probl();
   } else if (v.estado === "at_dropoff") {
+    const lista = !!a.fotoId || v.pruebas.includes("puerta");
     B.push({ type: "head", eye: `2 · ${E2("ENTREGAR", "DELIVER")} · ${eye}`, t: v.modo === "hand" ? E2("Entregar en mano", "Hand it over") : E2("Dejar en la puerta", "Leave at the door"), s: ent.dir });
     if (v.modo === "hand") {
       B.push({ type: "field", k: E2("PÍDELE SU CÓDIGO · 4 NÚMEROS", "ASK FOR THEIR CODE · 4 DIGITS"), val: a.codigo, onChange: (c: string) => a.setCodigo(c.replace(/\D/g, "").slice(0, 4)),
         help: E2("Lo ve quien recibe en su pantalla. Tú nunca lo ves.", "The person receiving sees it on their screen. You never see it.") });
     } else {
-      B.push({ type: "rows", items: [{ icon: "image", t: a.fotoId ? E2("Foto de la puerta lista", "Door photo ready") : E2("Foto de lo que dejas en la puerta", "Photo of what you leave at the door"),
-        s: E2("Solo la ven quien pidió, el negocio y To'Latino.", "Only the requester, the business and To'Latino see it."), tag: a.fotoId ? E2("LISTA", "READY") : undefined, tone: "signal", chev: false, compact: true,
-        acts: [{ l: a.subiendo ? E2("Subiendo…", "Uploading…") : a.fotoId ? E2("Otra foto", "Retake") : E2("Tomar foto", "Take photo"), v: a.fotoId ? "secondary" : "primary", icon: "image", off: a.subiendo || a.pend, onClick: a.tomarFoto }] }] });
+      B.push({ type: "rows", items: [fotoPaso(lista, E2("Foto de la puerta lista", "Door photo ready"), E2("Foto de lo que dejas en la puerta", "Photo of what you leave at the door"))] });
     }
     err(); sinCola();
-    pasoSigue(E2("Entregado", "Delivered"), "check", v.modo === "hand" ? a.codigo.length !== 4 : !a.fotoId, () => a.paso("delivered"));
+    pasoSigue(E2("Entregado", "Delivered"), "check", v.modo === "hand" ? a.codigo.length !== 4 : !lista, () => a.paso("delivered"));
+    // Nadie recibe: después de 5 minutos en la puerta (la base lo cuenta y lo exige), se lleva de vuelta al origen (A4, 9w-7b).
+    B.push({ type: "acts", items: [{ l: E2("Nadie recibe: llevarlo de vuelta", "No one is there: take it back"), v: "secondary", icon: "truck", off: a.pend || a.enCola, onClick: () => a.paso("returning") }] });
+    B.push({ type: "note", tone: "ink", icon: "clock", t: E2("Si nadie recibe, espera 5 minutos en la puerta antes de llevarlo de vuelta.", "If no one is there, wait 5 minutes at the door before taking it back.") });
     probl();
   } else if (v.estado === "returning") {
+    const lista = !!a.fotoId || v.pruebas.includes("devuelto");
     B.push({ type: "head", eye: `${E2("VUELTA", "RETURN")} · ${eye}`, t: E2("Llévalo de vuelta", "Take it back"), s: rec.dir });
-    B.push({ type: "rows", items: [{ icon: "image", t: a.fotoId ? E2("Foto de la devolución lista", "Return photo ready") : E2("Foto al devolverlo", "Photo when you return it"), tag: a.fotoId ? E2("LISTA", "READY") : undefined, tone: "signal", chev: false, compact: true,
-      acts: [{ l: a.subiendo ? E2("Subiendo…", "Uploading…") : E2("Tomar foto", "Take photo"), v: a.fotoId ? "secondary" : "primary", icon: "image", off: a.subiendo || a.pend, onClick: a.tomarFoto }] }] });
+    B.push({ type: "rows", items: [{ icon: "pin", t: rec.dir, s: rec.nombre, chev: false, compact: true, acts: [{ l: E2("Navegar", "Navigate"), v: "secondary", icon: "pin", onClick: () => a.navegar(rec.nav) }] },
+      fotoPaso(lista, E2("Foto de la devolución lista", "Return photo ready"), E2("Foto al devolverlo", "Photo when you return it"))] });
     err(); sinCola();
-    pasoSigue(E2("Devuelto", "Returned"), "check", !a.fotoId, () => a.paso("returned"));
+    pasoSigue(E2("Devuelto", "Returned"), "check", !lista, () => a.paso("returned"));
     probl();
-  } else {
-    // Entregado (2f): lo que ganó este viaje, tal como lo calculó la cotización del servidor.
-    const gana = v.pagoCents != null ? money(v.pagoCents) : null;
-    B.push({ type: "head", eye: `${E2("ENTREGADO", "DELIVERED")} · ${eye}`, t: gana ? E2(`Ganaste ${gana}`, `You earned ${gana}`) : E2("Entregado", "Delivered"), s: E2("Buen trabajo.", "Nice work.") });
-    B.push({ type: "kv", items: [{ k: E2("VIAJE", "TRIP"), v: v.estado === "returned" ? E2("Devuelto", "Returned") : E2("Entregado", "Delivered") }, { k: E2("MILLAS", "MILES"), v: mi(v.millas) }, { k: E2("PAGO DEL VIAJE", "TRIP PAY"), v: gana ?? E2("Lo acordado con tu negocio", "What you agreed with your business") }] });
-    B.push({ type: "note", tone: "ink", icon: "info", t: v.pagoCents != null ? E2("Tu pago del viaje entra a tu saldo en Ganancias.", "Your trip pay goes to your balance in Earnings.") : E2("Tu negocio te paga lo acordado.", "Your business pays you what you agreed.") });
+  } else if (v.estado === "delivered" || v.estado === "returned") {
+    // Entregado o devuelto (2f): lo que gana este viaje, como lo dice el servidor (miViaje, con el criterio de la oferta: PAGO_SQL por d.kind). La pantalla
+    // no lo calcula ni lo toma de la cotización (A2, 9w-7b; guardián viajeSoloDelRepartidor).
+    const dev = v.estado === "returned", deTL = v.pago.de === "tolatino";
+    const gana = v.pago.cents != null ? money(v.pago.cents) : null;
+    B.push({ type: "head", eye: `${dev ? E2("DEVUELTO", "RETURNED") : E2("ENTREGADO", "DELIVERED")} · ${eye}`, t: gana ? E2(`Ganaste ${gana}`, `You earned ${gana}`) : dev ? E2("Devuelto", "Returned") : E2("Entregado", "Delivered"),
+      s: dev ? E2("Lo dejaste donde lo recogiste.", "You left it where you picked it up.") : E2("Buen trabajo.", "Nice work.") });
+    B.push({ type: "kv", items: [{ k: E2("VIAJE", "TRIP"), v: dev ? E2("Devuelto", "Returned") : E2("Entregado", "Delivered") }, { k: E2("MILLAS", "MILES"), v: mi(v.millas) },
+      { k: E2("PAGO DEL VIAJE", "TRIP PAY"), v: gana ?? E2("Lo acordado con tu negocio", "What you agreed with your business") }] });
+    B.push({ type: "note", tone: "ink", icon: "info", t: deTL ? E2("Tu pago del viaje entra a tu saldo en Ganancias.", "Your trip pay goes to your balance in Earnings.") : E2("Tu negocio te paga lo acordado.", "Your business pays you what you agreed.") });
     B.push({ type: "acts", items: [{ l: E2("Terminar", "Finish"), v: "secondary", off: a.pend, onClick: a.terminar }, { l: E2("Seguir conectado", "Stay online"), v: "primary", off: a.pend, onClick: a.seguir }] });
+  } else {
+    // Cualquier otro estado (buscando, ofrecido, cancelado, sin repartidor) no es un viaje suyo que pintar: miViaje no lo da; si llegara, solo «volver».
+    B.push({ type: "head", eye: "TO'LATINO REPARTIDOR", t: E2("Ese viaje ya no está", "That trip is no longer there"), s: E2("Vuelve a tu turno.", "Go back to your shift.") });
+    B.push({ type: "acts", items: [{ l: E2("Volver", "Back"), v: "primary", onClick: a.seguir }] });
   }
   return B;
 }

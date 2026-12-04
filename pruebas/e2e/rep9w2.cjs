@@ -10,12 +10,12 @@
 //   del libro; (3) lo que entró a los repartidores = lo transferido neto + los cargos de «Cobrar ahora» + lo que queda en sus saldos; (4) lo cobrado − lo
 //   devuelto − lo transferido neto − lo que queda a To'Latino − los saldos = 0.
 // Uso: DATABASE_URL=… node pruebas/e2e/rep9w2.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
-require('../lib/entorno.cjs');
+const ENT = require('../lib/entorno.cjs');
 const path = require('path');
 const RAIZ = path.resolve(__dirname, '..', '..');
 const { Client } = require(path.join(RAIZ, 'apps/web/node_modules/pg'));
 const M = require('../lib/repartidor-dinero.cjs');
-if (!process.env.DATABASE_URL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
+if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
 if (process.env.STRIPE_SECRET_KEY) { console.error('✗ esta prueba corre contra el simulador: quita STRIPE_SECRET_KEY'); process.exit(1); }
 
 let fallas = 0, checks = 0;
@@ -23,7 +23,7 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
 const usd = (c) => `$${(Number(c) / 100).toFixed(2)}`;
 
 (async () => {
-  const C = new Client({ connectionString: process.env.DATABASE_URL });
+  const C = new Client({ connectionString: ENT.DBURL });
   await C.connect();
   await C.query('begin');
   let sp = 0, cola = Promise.resolve();

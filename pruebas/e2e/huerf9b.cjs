@@ -19,7 +19,7 @@ const ENT = require('../lib/entorno.cjs');
 require('../lib/base-rota.cjs').devolver();
 const { cargar } = require('../lib/ts-servidor.cjs');
 const crypto = require('crypto');
-if (!process.env.DATABASE_URL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
+if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
 process.env.MEDIOS_S3_URL = process.env.MEDIOS_S3_URL || `http://127.0.0.1:${process.env.PRUEBAS_S3_PUERTO || 3900}`;
 
 let fallas = 0, checks = 0;

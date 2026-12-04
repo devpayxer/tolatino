@@ -10,8 +10,9 @@ import { guardarPunto, ponerEnLinea, ponerFuente } from "./turno";
 
 /* App To'Latino Repartidor: cada acción la hace el repartidor con su cuenta, sobre lo que el negocio le asignó. */
 type Bi = { es: string; en: string };
-type R = { ok: true; negocio?: string; ruta?: RutaToken | null; tramo?: string } | { ok: false; msg: Bi };
-const NO: R = { ok: false, msg: { es: "Entra para seguir.", en: "Sign in to continue." } };
+// sinSesion: la respuesta es «entra para seguir» (no un «no» de la base): la cola sin señal del teléfono no descarta ese paso (9w-7b, M6).
+type R = { ok: true; negocio?: string; ruta?: RutaToken | null; tramo?: string } | { ok: false; msg: Bi; sinSesion?: true };
+const NO: R = { ok: false, sinSesion: true, msg: { es: "Entra para seguir.", en: "Sign in to continue." } };
 async function quien() { if (!(await mismoOrigen())) return null; return yo(); }
 
 export async function repAceptar(codigo: string, vehiculo: string): Promise<R> {
@@ -135,13 +136,16 @@ export async function repTramoSoltar(tramo: string, motivo: string, hora: string
   const r = await soltarTramo(u.id, String(tramo ?? ""), String(motivo ?? ""), typeof hora === "string" ? hora : null);
   return r.ok ? { ok: true } : r;
 }
-const PASOS_TRAMO: Estado[] = ["at_pickup", "picked_up", "at_dropoff", "delivered", "returned"];
-/* Un paso del viaje. La hora que se manda es la del teléfono (la base la acota); un paso repetido no daña (la base lo rechaza en palabras). */
+const PASOS_TRAMO: Estado[] = ["at_pickup", "picked_up", "at_dropoff", "delivered", "returning", "returned"];
+// Solo «Llegué» se encola sin señal: es el único paso que lleva la hora del teléfono (la de cuando se tocó; la base la acota y la guarda como device_at).
+const PASOS_CON_HORA: Estado[] = ["at_pickup", "at_dropoff"];
+/* Un paso del viaje; un paso repetido no daña (la base lo rechaza en palabras). «Nadie recibe» (returning) lo deja la base después de 5 minutos en la puerta. */
 export async function repTramoPaso(tramo: string, a: Estado, o: { bolsa?: { revisados: number; total: number } | null; hora?: string | null } = {}): Promise<R> {
   const u = await quien();
   if (!u) return NO;
   if (!PASOS_TRAMO.includes(a)) return { ok: false, msg: { es: "Ese paso no existe.", en: "That step does not exist." } };
-  const r = await moverTramo({ userId: u.id, papel: "driver" }, String(tramo ?? ""), a, { bolsa: o.bolsa ?? null, horaTelefono: typeof o.hora === "string" ? o.hora : null });
+  const hora = PASOS_CON_HORA.includes(a) && typeof o.hora === "string" ? o.hora : null;
+  const r = await moverTramo({ userId: u.id, papel: "driver" }, String(tramo ?? ""), a, { bolsa: o.bolsa ?? null, horaTelefono: hora });
   return r.ok ? { ok: true } : r;
 }
 export async function repTramoCodigo(tramo: string, codigo: string): Promise<R> {

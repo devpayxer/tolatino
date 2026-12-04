@@ -14,7 +14,7 @@
 const ENT = require('../lib/entorno.cjs');
 const { configLista } = require('../lib/config-lista.cjs');
 const { Client } = require(require.resolve('pg', { paths: [ENT.RAIZ + '/apps/web'] }));
-if (!process.env.DATABASE_URL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
+if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
 const B = ENT.B;
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 TLApp/checkin/ios/1.0.0 (5)';
 const K = 'app_min_build_checkin_ios';
@@ -24,7 +24,7 @@ const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 const sonda = async () => { const r = await fetch(B + '/puerta', { redirect: 'manual', headers: { 'user-agent': UA } }); return /\/app\/actualizar/.test(r.headers.get('location') ?? '') ? 'V1' : 'V0'; };
 
 (async () => {
-  const a = new Client({ connectionString: process.env.DATABASE_URL }), b = new Client({ connectionString: process.env.DATABASE_URL });
+  const a = new Client({ connectionString: ENT.DBURL }), b = new Client({ connectionString: ENT.DBURL });
   await a.connect(); await b.connect();
   const q = async (sql, p) => (await b.query(sql, p)).rows;
   const flag0 = (await q(`select enabled from feature_flags where key = 'app.cascara.checkin'`))[0]?.enabled === true;

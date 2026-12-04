@@ -28,8 +28,8 @@ let n = 0, malas = 0;
 const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; console.log('  ✗', m); } };
 
 (async () => {
-  if (!process.env.DATABASE_URL) { console.log('  ✗ falta DATABASE_URL (la base de la corrida)'); process.exit(1); }
-  const c = new Client({ connectionString: process.env.DATABASE_URL });
+  if (!ENT.DBURL) { console.log('  ✗ falta DATABASE_URL (la base de la corrida)'); process.exit(1); }
+  const c = new Client({ connectionString: ENT.DBURL });
   await c.connect();
   // El código abre sus propias transacciones (tx, connect + begin/commit): aquí son puntos de guardado DENTRO de la transacción de la prueba.
   let sp = 0;

@@ -12,7 +12,7 @@
 //   5. Lo que no es nuestro (Pexels de la semilla) nunca se toca; lo que el dueño quita él mismo ('owner') no retira nada; una foto que vuelve como
 //      destino «privado» (rev_sin_c2) no vuelve a un lugar público; una purga retira para siempre; el libro no se borra ni se reabre.
 // Guardián fotosTextoComun (al revés: alreves9utexto). En el CI corre en el carril de punta a punta (hay base); aquí con DATABASE_URL de una base de pruebas.
-require('../lib/entorno.cjs');
+const ENT = require('../lib/entorno.cjs');
 const path = require('path'), { randomUUID } = require('crypto');
 const { cargar, RAIZ } = require('../lib/ts-servidor.cjs');
 const { Client } = require(path.join(RAIZ, 'apps/web/node_modules/pg'));
@@ -20,8 +20,8 @@ let n = 0, malas = 0;
 const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; console.log('  ✗', m); } };
 
 (async () => {
-  if (!process.env.DATABASE_URL) { console.log('  ✗ falta DATABASE_URL (la base de la corrida)'); process.exit(1); }
-  const c = new Client({ connectionString: process.env.DATABASE_URL });
+  if (!ENT.DBURL) { console.log('  ✗ falta DATABASE_URL (la base de la corrida)'); process.exit(1); }
+  const c = new Client({ connectionString: ENT.DBURL });
   await c.connect();
   // El código abre sus propias transacciones (tx): aquí son puntos de guardado DENTRO de la transacción de la prueba.
   let sp = 0;

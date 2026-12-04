@@ -26,12 +26,12 @@ const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } el
 // ── A. La base ──
 async function base() {
   if (SOLO_TEXTOS) return;
-  if (!process.env.DATABASE_URL) { ok(false, 'falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); return; }
+  if (!ENT.DBURL) { ok(false, 'falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); return; }
   if (process.env.STRIPE_SECRET_KEY) { ok(false, 'esta prueba corre contra el simulador: quita STRIPE_SECRET_KEY'); return; }
   console.log(`base: ${ENT.DB}`);
   const M = require('../lib/repartidor-dinero.cjs');
   const { Client } = require(path.join(R, 'apps/web/node_modules/pg'));
-  const C = new Client({ connectionString: process.env.DATABASE_URL });
+  const C = new Client({ connectionString: ENT.DBURL });
   await C.connect();
   await C.query('begin');
   let sp = 0, cola = Promise.resolve();
@@ -267,7 +267,7 @@ async function base() {
 
 // ── A11. A la vez (dos conexiones), después de A1–A10 (esa transacción tiene tomados los interruptores hasta que se deshace) ──
 async function aLaVez() {
-  if (SOLO_TEXTOS || !process.env.DATABASE_URL || process.env.STRIPE_SECRET_KEY) return;
+  if (SOLO_TEXTOS || !ENT.DBURL || process.env.STRIPE_SECRET_KEY) return;
   const M = require('../lib/repartidor-dinero.cjs');
   const { Client } = require(path.join(R, 'apps/web/node_modules/pg'));
   const otros = [];
@@ -275,7 +275,7 @@ async function aLaVez() {
   const base = (Date.now() % 1_000_000_000) * 1000 + 500;
   try {
     console.log('\nA11. A la vez, de verdad (dos conexiones)');
-    const S = new Client({ connectionString: process.env.DATABASE_URL }); await S.connect(); otros.push(S);
+    const S = new Client({ connectionString: ENT.DBURL }); await S.connect(); otros.push(S);
     const enS = { db: () => S, tx: async (f) => f(S) };
     const MS = M.montar(enS);
     flagsAntes = (await S.query(`select key, enabled, scope from feature_flags where key in ('repartidor.dinero', 'repartidor.cobrar_ahora')`)).rows;
@@ -287,7 +287,7 @@ async function aLaVez() {
       const r = await MS.RD.retenerTramo({ tramo: leg, clase: 'leg', quien: cliS, pm: M.PM, llave: `av-${leg}`, cotizacion: q.id });
       await MS.RD.cobrarTramo(r.cobro, G); await MS.RD.asentarEntrega(leg);
     }
-    const conexion = async () => { const c = new Client({ connectionString: process.env.DATABASE_URL }); await c.connect(); otros.push(c); await c.query('begin'); return c; };
+    const conexion = async () => { const c = new Client({ connectionString: ENT.DBURL }); await c.connect(); otros.push(c); await c.query('begin'); return c; };
     const libDe = (c) => M.montar({ db: () => c, tx: async (f) => f(c) }).RD;
     const espera = () => new Promise((r) => setTimeout(r, 800));
     // Dos pedidos a la vez por todo lo disponible (llaves distintas).

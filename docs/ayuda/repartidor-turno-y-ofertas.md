@@ -1,7 +1,7 @@
 # Tu turno, las ofertas y el viaje · Your shift, offers and the trip
 
 _Pantallas: To'Latino Repartidor (`/repartidor`: **Desconectado**, **Buscando pedidos**, **Nuevo pedido** con su cuenta regresiva, y el viaje con
-**Llegué al lugar**, **Recogí**, **Llegué** y **Entregado**). Para quien reparte en To'Latino por su cuenta (independiente) y para los repartidores
+**Llegué al lugar**, **Recogí**, **Llegué**, **Entregado** y, si nadie recibe, **Devuelto**). Para quien reparte en To'Latino por su cuenta (independiente) y para los repartidores
 fijos de un negocio. Hecha para el teléfono. Versión: 4 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
@@ -12,7 +12,12 @@ fijos de un negocio. Hecha para el teléfono. Versión: 4 dic 2026. Audiencia: v
 - **Aceptar necesita señal.** Si no hay conexión, la app lo dice y la oferta sigue ahí hasta que venza; nunca se guarda para después.
 - **Rechazar no te castiga.** Eliges un motivo (o no) y la app vuelve a **Buscando pedidos**. No pierdes puntos ni se te desconecta.
 - **El viaje, paso a paso:** **Llegué al lugar** → **Revisa lo que llevas** (marcas lo que recibes y tomas la foto) → **Recogí** → **Llegué** →
-  **Entregado** (en mano con el código de 4 números que te da quien recibe, o en la puerta con una foto). Al final ves **Ganaste $…**.
+  **Entregado** (en mano con el código de 4 números que te da quien recibe, o en la puerta con una foto). Al final ves **Ganaste $…** si te paga
+  To'Latino (entra a tu saldo en **Ganancias**), o **Tu negocio te paga lo acordado** si el viaje es de tu negocio.
+- **Nadie recibe.** En la entrega, si nadie sale, espera 5 minutos después de tocar **Llegué** y toca **Nadie recibe: llevarlo de vuelta**.
+  Llevas el paquete al lugar de recogida (la app te da **Navegar**), tomas la foto y tocas **Devuelto**.
+- **Una foto por paso.** La primera foto de cada paso (recoger, dejar en la puerta, devolver) es la que queda; cuando ya está, la app dice
+  **lista** y no pide otra.
 - **Soltar este viaje.** Antes de recoger puedes soltarlo con un motivo; lo ve soporte y el viaje vuelve a ofrecerse a otra persona.
 - **Sin señal.** **Llegué al lugar** y **Llegué** se guardan en el teléfono y se envían solos al volver la señal, con la hora en que los tocaste.
   **Aceptar**, **Recogí** y **Entregado** necesitan señal.
@@ -33,12 +38,17 @@ fijos de un negocio. Hecha para el teléfono. Versión: 4 dic 2026. Audiencia: v
 | Hay más de una oferta | Ves una a la vez; la app avisa que hay más esperando. |
 | El código no es | **Ese código no es. Pídeselo otra vez.** El viaje no se marca entregado. |
 | La foto no es de este viaje | No se acepta; toma otra desde el viaje en curso. |
+| Ese paso ya tiene su foto | **Ya quedó la foto de este paso: esa es la que vale.** No se cambia. |
+| Nadie recibe y no han pasado 5 minutos | **Espera 5 minutos antes de volver con lo que llevas.** El viaje sigue en la entrega. |
+| Abres un viaje que ya no es tuyo | **Ese viaje ya no está**: no ves sus datos ni su pago. |
 | Cuenta suspendida | **Conectarme** no se puede tocar y no recibes ofertas; te mandamos el motivo y hasta cuándo. |
 | Se cierra la app | Al abrirla vuelves a tu viaje en curso. |
 
 ## Preguntas frecuentes
-- **¿Por qué no veo el nombre ni el teléfono de la otra persona antes de recoger?** Para protegerla; ya con el paquete en la mano ves la entrega completa.
-- **¿Cuánto gano?** Lo dice la oferta antes de aceptar. Si es de tu negocio, dice **Lo acordado con tu negocio**.
+- **¿Qué veo de las personas?** Antes de aceptar, solo la zona (calles sin número). Al aceptar, el nombre corto de quien entrega el paquete (por
+  ejemplo «Rosa G.») y la dirección completa de la entrega. El teléfono y el nombre completo de la otra persona no salen nunca: así se protege.
+- **¿Cuánto gano?** Lo dice la oferta (**GANAS**) antes de aceptar. Si es de tu negocio, dice lo acordado con él; si no hay un monto acordado,
+  **Lo acordado con tu negocio**.
 - **¿Rechazar baja mi puntuación?** No.
 
 ## English
@@ -53,7 +63,12 @@ fijos de un negocio. Hecha para el teléfono. Versión: 4 dic 2026. Audiencia: v
 - **Declining does not penalize you.** You choose a reason (or not) and the app goes back to **Looking for orders**. You lose no points and are
   not taken offline.
 - **The trip, step by step:** **I'm here** → **Check what you carry** (tick what you receive and take the photo) → **Picked up** → **I'm here** →
-  **Delivered** (by hand with the 4-digit code the receiver gives you, or at the door with a photo). At the end you see **You earned $…**.
+  **Delivered** (by hand with the 4-digit code the receiver gives you, or at the door with a photo). At the end you see **You earned $…** if
+  To'Latino pays you (it goes to your balance in **Earnings**), or **Your business pays you what you agreed** if the trip is from your business.
+- **No one is there.** At the drop-off, if nobody comes out, wait 5 minutes after tapping **I'm here** and tap **No one is there: take it back**.
+  Take the package back to the pickup place (the app gives you **Navigate**), take the photo and tap **Returned**.
+- **One photo per step.** The first photo of each step (pickup, leaving at the door, returning) is the one that counts; once it is in, the app
+  says **ready** and does not ask for another.
 - **Release this trip.** Before pickup you can release it with a reason; support sees it and the trip is offered to someone else.
 - **No signal.** **I'm here** is saved on the phone and sent by itself when the signal returns, with the time you tapped it. **Accept**,
   **Picked up** and **Delivered** need signal.
@@ -74,10 +89,15 @@ fijos de un negocio. Hecha para el teléfono. Versión: 4 dic 2026. Audiencia: v
 | More than one offer | You see one at a time; the app tells you there are more waiting. |
 | The code is wrong | **That code is not right. Ask for it again.** The trip is not marked delivered. |
 | The photo is not from this trip | It is not accepted; take another from the trip in progress. |
+| That step already has its photo | **The photo for this step is already in: that one counts.** It is not replaced. |
+| No one is there and 5 minutes have not passed | **Wait 5 minutes before taking it back.** The trip stays at the drop-off. |
+| You open a trip that is no longer yours | **That trip is no longer there**: you see neither its details nor its pay. |
 | Suspended account | **Go online** cannot be tapped and you get no offers; we send you the reason and until when. |
 | The app closes | When you open it you return to your trip in progress. |
 
 ### FAQ
-- **Why don't I see the other person's name or phone before pickup?** To protect them; with the package in hand you see the full delivery.
-- **How much do I earn?** The offer says so before you accept. If it is from your business, it says **What you agreed with your business**.
+- **What do I see about people?** Before accepting, only the area (streets without numbers). Once you accept, the short name of whoever hands
+  you the package (for example "Rosa G.") and the full delivery address. The other person's phone and full name never show: that protects them.
+- **How much do I earn?** The offer says so (**YOU EARN**) before you accept. If it is from your business, it shows what you agreed with it; if
+  there is no agreed amount, **What you agreed with your business**.
 - **Does declining lower my score?** No.

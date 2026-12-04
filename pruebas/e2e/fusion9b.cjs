@@ -44,7 +44,7 @@ const ENT = require('../lib/entorno.cjs');
 require('../lib/base-rota.cjs').devolver();
 const { cargar, cargarApp } = require('../lib/ts-servidor.cjs');
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
-if (!process.env.DATABASE_URL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
+if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
 
 let fallas = 0, checks = 0;
 // --solo: las secciones en el orden en que corren. 0 a 4b (índices 0 a 6) comparten transacción; la 5 es aparte.

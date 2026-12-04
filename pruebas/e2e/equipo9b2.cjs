@@ -38,7 +38,7 @@ require('../lib/base-rota.cjs').devolver();
 const { cargar, cargarApp } = require('../lib/ts-servidor.cjs');
 const { telefonosLibres } = require('../lib/telefono-libre.cjs');
 const crypto = require('crypto');
-if (!process.env.DATABASE_URL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
+if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
 const iSolo = process.argv.indexOf('--solo');
 const SOLO = iSolo < 0 ? null : String(process.argv[iSolo + 1] ?? '').split(',').filter(Boolean);
 const corre = (k) => !SOLO || SOLO.includes(k);
