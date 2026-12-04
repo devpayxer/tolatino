@@ -248,19 +248,29 @@ export async function conectar(userId: string, on: boolean): Promise<Bien<{ enLi
    tramo en curso sigue lo de lib/ruta.ts. Desconectado no se guarda nada. */
 export async function miPunto(userId: string, p: { lat: number; lng: number }): Promise<Bien> {
   if (!UUIDT.test(String(userId)) || !puntoValido(p)) return nd("No pudimos leer tu ubicación.", "We could not read your location.");
-  const r = (await db().query<{ ok: boolean }>(`select repartidor_punto($1::uuid, $2, $3) as ok`, [userId, p.lat, p.lng])).rows[0]!;
-  return r.ok ? { ok: true } : nd("Conéctate para compartir tu ubicación.", "Go online to share your location.");
+  const r = await db().query<{ ok: boolean }>(`select repartidor_punto($1::uuid, $2, $3) as ok`, [userId, p.lat, p.lng]).then((x) => x.rows[0]!.ok, () => null);
+  if (r === null) return nd("No pudimos leer tu ubicación.", "We could not read your location.");
+  return r ? { ok: true } : nd("Conéctate para compartir tu ubicación.", "Go online to share your location.");
 }
 
 /* ── El orden: llegada real y equidad ── */
 export type Candidato = { driver: string; uid: string; kind: "fixed" | "independent"; metros: number | null; ultima: string | null; primero: boolean; eta: number | null };
-/* Quien llegue antes primero; con llegadas PAREJAS (misma franja de 2 minutos), quien lleva más sin recibir oferta (last_offer_at; nunca = primero). En la
-   vuelta, quien llevó la ida va delante. Sin OSRM (eta null), la distancia que mide la base. Puro: lo prueba el al revés. */
-export const PAREJO_SEG = 120;
+/* Quien llegue antes primero; con llegadas PAREJAS (a menos de 2 minutos de la más rápida), quien lleva más sin recibir oferta (last_offer_at; nunca =
+   primero), y después los demás por llegada. En la vuelta, quien llevó la ida va delante. Sin OSRM (eta null), lo mismo con la distancia que mide la base
+   (parejos: a menos de 1 km del más cercano), detrás de los que tienen llegada. Puro: lo prueba el al revés. */
+export const PAREJO_SEG = 120, PAREJO_M = 1000;
 export function ordenarCandidatos(c: Candidato[]): Candidato[] {
-  const franja = (x: Candidato) => (x.eta != null ? Math.floor(x.eta / PAREJO_SEG) : x.metros != null ? 1e6 + Math.floor(x.metros / 1000) : 2e6);
   const t = (x: Candidato) => (x.ultima ? Date.parse(x.ultima) : 0);
-  return [...c].sort((a, b) => Number(b.primero) - Number(a.primero) || franja(a) - franja(b) || t(a) - t(b) || (a.eta ?? Infinity) - (b.eta ?? Infinity) || (a.metros ?? Infinity) - (b.metros ?? Infinity) || Number(a.driver) - Number(b.driver));
+  const porMedida = (L: Candidato[], m: (x: Candidato) => number, umbral: number) => {
+    if (!L.length) return [];
+    const min = Math.min(...L.map(m));
+    const parejos = L.filter((x) => m(x) <= min + umbral).sort((a, b) => t(a) - t(b) || m(a) - m(b) || Number(a.driver) - Number(b.driver));
+    const lejos = L.filter((x) => m(x) > min + umbral).sort((a, b) => m(a) - m(b) || t(a) - t(b) || Number(a.driver) - Number(b.driver));
+    return [...parejos, ...lejos];
+  };
+  const grupo = (L: Candidato[]) => [...porMedida(L.filter((x) => x.eta != null), (x) => x.eta!, PAREJO_SEG),
+    ...porMedida(L.filter((x) => x.eta == null), (x) => x.metros ?? Number.MAX_SAFE_INTEGER, PAREJO_M)];
+  return [...grupo(c.filter((x) => x.primero)), ...grupo(c.filter((x) => !x.primero))];
 }
 
 /* Una ronda: la fase que toca, sus candidatos (la base), el orden (aquí) y la oferta (la base la crea si cada uno sigue siendo candidato). Devuelve la

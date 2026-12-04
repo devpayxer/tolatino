@@ -25950,7 +25950,7 @@ const guardianes = {
     ];
     if (!p) return falla(G, MIG, 0, "falta driver_puede_recibir_indep");
     for (const [re, que] of pide) if (!re.test(p)) falla(G, MIG, 0, `driver_puede_recibir_indep: ${que}`);
-    if (/\bor\b/i.test(p)) falla(G, MIG, 0, "driver_puede_recibir_indep: todo es «y» (un «or» abre la puerta)");
+    if (/\bor\b/i.test(p.replace(/--.*$/gm, ""))) falla(G, MIG, 0, "driver_puede_recibir_indep: todo es «y» (un «or» abre la puerta)");
     if (!/where p_fase in \('uno', 'tres', 'directa'\) and d\.online[\s\S]*and driver_puede_recibir_indep\(d\.user_id\)\)/.test(ultimaFn("despacho_candidatos"))) falla(G, MIG, 0, "despacho_candidatos: un independiente es candidato solo con driver_puede_recibir_indep");
     if (!/if d\.kind = 'independent' and not driver_puede_recibir_indep\(p_user\) then raise exception/.test(ultimaFn("despacho_aceptar"))) falla(G, MIG, 0, "despacho_aceptar: vuelve a mirar los papeles al aceptar (pueden vencer entre la oferta y el toque)");
     const req = ultimaFn("driver_indep_requisitos").replace(/--.*$/gm, "").trim();
