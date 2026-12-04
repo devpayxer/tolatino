@@ -6,6 +6,7 @@ import { usd } from "./dinero-comun";
 import { SIN_RESPUESTA } from "./cobro-fuera";
 import { pasarela } from "./pagos/pasarela";
 import { pideVerificar } from "./pagos/verificacion";
+import { esSuPersona } from "./su-persona";
 
 /* 9w-2 · El dinero del repartidor independiente (decisiones AZ y BA, 3 dic; plan repartidor-envios-mandao.md §2.5 y §3; migración 0269). Sin pantallas:
    las del repartidor (Ganancias, «Cobrar ahora») son 9w-8 y las del Super Admin (Pagos a repartidores) 9w-9; este archivo es lo que ellas llaman.
@@ -398,12 +399,15 @@ export async function pausarPagos(s: Staff, userId: string, pausar: boolean, mot
   if (m.length < 3 || m.length > 200) return no("Escribe el motivo (de 3 a 200 letras).", "Write the reason (3 to 200 characters).");
   if (!UUID.test(userId)) return no("No encontramos esa cuenta.", "We could not find that account.");
   const n = await tx(async (c) => {
+    // 9w-9 · Su propia cuenta (o una que se juntó con la suya) la decide otra persona del equipo; y solo las ciudades de su rol.
+    if (await esSuPersona(c, s.id, userId)) return "suyo" as const;
     const u = await c.query<{ ciudad: string }>(
       `update driver_stripe_accounts set payouts_paused = $2, paused_reason = case when $2 then $3 else null end, paused_by = case when $2 then $4::uuid else null end, paused_at = case when $2 then now() else null end
-        where user_id = $1::uuid and payouts_paused <> $2 returning city_id as ciudad`, [userId, pausar, m, s.id]);
+        where user_id = $1::uuid and payouts_paused <> $2 and (cardinality($5::text[]) = 0 or city_id = any($5::text[])) returning city_id as ciudad`, [userId, pausar, m, s.id, s.cities]);
     if (u.rowCount) await auditar(c, { actor: s.id, action: pausar ? "repartidor.pagos_pausa" : "repartidor.pagos_reanuda", targetKind: "user", targetId: userId, city: u.rows[0]!.ciudad, reason: m });
     return u.rowCount ?? 0;
   });
+  if (n === "suyo") return no("Esa cuenta es tuya, o se juntó con la tuya: lo decide otra persona del equipo.", "That account is yours, or was merged with yours: another team member decides it.");
   return n ? { ok: true } : no("Esa cuenta ya estaba así.", "That account was already like that.");
 }
 

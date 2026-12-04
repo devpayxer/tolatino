@@ -9,5 +9,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const sp = await searchParams, tab = sp.tab === "incid" ? "incid" : "lista";
   const f = leerFiltroDlv(sp);
   const [l, inc] = await Promise.all([tab === "lista" ? listaRepartidores(s, f) : null, tab === "incid" ? incidencias(s, sp.todas !== "1") : null]);
-  return <Repartidores tab={tab} f={f} lista={l} incid={inc} todas={sp.todas === "1"} puede={{ editar: s.puede("dlv", "editar"), sancionar: s.puede("dlv", "retirar") }} />;
+  return <Repartidores tab={tab} f={f} lista={l} incid={inc} todas={sp.todas === "1"} puede={{ editar: s.puede("dlv", "editar"), sancionar: s.puede("dlv", "retirar") }} tarifas={s.puede("plan", "ver")} />;
 }

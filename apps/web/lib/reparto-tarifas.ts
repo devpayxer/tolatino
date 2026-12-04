@@ -34,6 +34,43 @@ const CAMPOS: [keyof ValoresTarifa, "int" | "dec" | "bool", number, number][] = 
   ["cashout_fixed_cents", "int", 0, 1000], ["cashout_threshold_cents", "int", 0, 100000], ["cashout_bp", "int", 0, 1000], ["cashout_min_cents", "int", 0, 10000], ["cashout_per_day", "int", 0, 10],
 ];
 const COLS = CAMPOS.map(([k]) => k);
+/* Las columnas de la tarifa para un select (texto fijo, para que la comprobación de consultas lo prepare; el guardián simuladorEsLaCotizacion y la prueba lo cotejan con CAMPOS). */
+const COLS_SQL = `r.base_cents, r.per_mile_cents, r.per_minute_on, r.per_minute_cents, r.floor_cents, r.peak_on, r.peak_cents, r.zone_on, r.rain_cents, r.fee_cents, r.fee_miles::float8 as fee_miles, r.fee_extra_cents, r.service_bp, r.service_min_cents, r.max_miles::float8 as max_miles, r.accept_seconds, r.search_minutes, r.quote_ttl_minutes, r.envio_fee_cents, r.mandao_fee_cents, r.cancel_cents, r.cashout_fixed_cents, r.cashout_threshold_cents, r.cashout_bp, r.cashout_min_cents, r.cashout_per_day`;
+
+/* 9w-9 · Los valores de una tarifa, uno por uno (la misma regla para guardar y para simular: lo que se simula es lo que se podría guardar). */
+function valorMalo(v: ValoresTarifa) {
+  for (const [k, t, a, b] of CAMPOS) {
+    const x = v?.[k] as unknown;
+    if (t === "bool" ? typeof x !== "boolean" : typeof x !== "number" || !Number.isFinite(x) || x < a || x > b || (t === "int" && !Number.isInteger(x)) || (t === "dec" && Math.round(x * 10) !== x * 10))
+      return no(`El valor de «${k}» no es válido.`, `The value for “${k}” is not valid.`);
+  }
+  return null;
+}
+/* Los campos y sus límites, para que la pantalla no ofrezca lo que el servidor rechaza (el servidor los vuelve a exigir). */
+export const LIMITES_TARIFA: Record<string, { tipo: "int" | "dec" | "bool"; min: number; max: number }> = Object.fromEntries(CAMPOS.map(([k, tipo, min, max]) => [k, { tipo, min, max }]));
+
+/* 9w-9 · Una hora pico que cruza la medianoche (10 PM–2 AM) no cabe en una fila (la base exige ends > starts): se parte en dos ventanas, la de la noche
+   hasta las 24:00 del día y la de la madrugada desde las 00:00 del día siguiente. Sin migración: '24:00' es una hora válida de `time`, y la cotización
+   mira `hora < ends`, así que cubre hasta el último segundo. Un «hasta» igual a «desde» no es una ventana. */
+export const HORA_PICO = /^(?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)$/;
+export function partirPico(p: Pico): Pico[] {
+  if (!Array.isArray(p?.dias) || !HORA_PICO.test(String(p?.desde)) || !HORA_PICO.test(String(p?.hasta)) || p.hasta >= p.desde) return [p];
+  const noche: Pico = { dias: p.dias, desde: p.desde, hasta: "24:00" };
+  if (p.hasta === "00:00") return [noche];
+  return [noche, { dias: [...new Set(p.dias.map((d) => (d + 1) % 7))].sort((a, b) => a - b), desde: "00:00", hasta: p.hasta }];
+}
+/* Lo contrario, para enseñarla: la ventana que acaba a las 24:00 y la que empieza a las 00:00 del día siguiente vuelven a ser una («22:00–02:00»). */
+export function unirPicos(picos: Pico[]): (Pico & { cruza: boolean })[] {
+  const usados = new Set<number>(), fuera: (Pico & { cruza: boolean })[] = [];
+  picos.forEach((n, i) => {
+    if (n.hasta !== "24:00" || usados.has(i)) return;
+    const sig = [...new Set(n.dias.map((d) => (d + 1) % 7))].sort((a, b) => a - b).join();
+    const j = picos.findIndex((m, k) => k !== i && !usados.has(k) && m.desde === "00:00" && [...m.dias].sort((a, b) => a - b).join() === sig);
+    if (j < 0) return;
+    usados.add(i); usados.add(j); fuera.push({ dias: n.dias, desde: n.desde, hasta: picos[j]!.hasta, cruza: true });
+  });
+  return [...picos.filter((_, i) => !usados.has(i)).map((p) => ({ ...p, cruza: false })), ...fuera];
+}
 
 export type Tarifa = ValoresTarifa & { id: string; ciudad: string; desde: string; motivo: string };
 export async function tarifaVigente(ciudad: string): Promise<Tarifa | null> {
@@ -53,17 +90,14 @@ export async function ultimaTarifa(ciudad: string): Promise<string | null> {
 /* Una tarifa nueva para la ciudad (vale desde ahora o desde `desde`, que no puede ser pasado). zonas/picos = null: copia las de la última versión.
    `vista`: la última versión que vio quien la cambia (ultimaTarifa; null si la ciudad no tenía). Con el candado de la ciudad, dos cambios a la vez no
    se pisan: si entretanto entró otra versión (también una programada a futuro), este no entra y se le pide volver a abrirla. */
-export async function nuevaTarifa(s: Staff, ciudad: string, v: ValoresTarifa, motivo: string, vista: string | null, o: { desde?: string | null; zonas?: Zona[] | null; picos?: Pico[] | null } = {}):
+export async function nuevaTarifa(s: Staff, ciudad: string, v: ValoresTarifa, motivo: string, vista: string | null, o: { desde?: string | null; zonas?: Zona[] | null; picos?: Pico[] | null; zonaExtraCents?: number | null } = {}):
   Promise<{ ok: true; id: string } | { ok: false; msg: Bi }> {
   if (!s.puede("plan", "aprobar")) return no("No tienes permiso para cambiar tarifas.", "You don't have permission to change rates.");
   if (s.cities.length && !s.cities.includes(ciudad)) return no("Esa ciudad no es tuya.", "That city isn't yours.");
   const m = String(motivo ?? "").replace(/\s+/g, " ").trim();
   if (m.length < 3 || m.length > 200) return no("Escribe por qué cambia la tarifa (de 3 a 200 letras).", "Write why the rate changes (3 to 200 characters).");
-  for (const [k, t, a, b] of CAMPOS) {
-    const x = v?.[k] as unknown;
-    if (t === "bool" ? typeof x !== "boolean" : typeof x !== "number" || !Number.isFinite(x) || x < a || x > b || (t === "int" && !Number.isInteger(x)) || (t === "dec" && Math.round(x * 10) !== x * 10))
-      return no(`El valor de «${k}» no es válido.`, `The value for “${k}” is not valid.`);
-  }
+  const malo = valorMalo(v);
+  if (malo) return malo;
   const desde = o.desde ? new Date(o.desde) : null;
   if (desde && (Number.isNaN(desde.getTime()) || desde.getTime() < Date.now() - 60_000)) return no("La fecha de inicio no puede ser pasada.", "The start date can't be in the past.");
   // Como mucho a 90 días (lo mismo exige la base: delivery_rates_tope). Una fecha tecleada mal congelaría la ciudad.
@@ -74,12 +108,17 @@ export async function nuevaTarifa(s: Staff, ciudad: string, v: ValoresTarifa, mo
     if (n.length < 2 || n.length > 40 || !Number.isInteger(z?.extraCents) || z.extraCents < 0 || z.extraCents > 2000 || !Array.isArray(z?.poligono) || z.poligono.length < 3 || z.poligono.length > 200 || !z.poligono.every(puntoValido))
       return no("Una zona no es válida.", "A zone is not valid.");
   }
-  for (const p of o.picos ?? []) {
-    if (!Array.isArray(p?.dias) || !p.dias.length || !p.dias.every((d) => Number.isInteger(d) && d >= 0 && d <= 6) || !/^\d\d:\d\d$/.test(String(p?.desde)) || !/^\d\d:\d\d$/.test(String(p?.hasta)) || p.hasta <= p.desde)
+  const picos = o.picos ? o.picos.flatMap(partirPico) : null;
+  for (const p of picos ?? []) {
+    if (!Array.isArray(p?.dias) || !p.dias.length || !p.dias.every((d) => Number.isInteger(d) && d >= 0 && d <= 6) || !HORA_PICO.test(String(p?.desde)) || !HORA_PICO.test(String(p?.hasta)) || p.hasta <= p.desde)
       return no("Una hora pico no es válida.", "A peak window is not valid.");
   }
+  if (o.zonaExtraCents != null && (!Number.isInteger(o.zonaExtraCents) || o.zonaExtraCents < 0 || o.zonaExtraCents > 2000)) return no("El extra de la zona no es válido.", "The zone extra is not valid.");
   return tx(async (c) => {
-    if (!(await c.query(`select 1 from cities where id = $1`, [ciudad])).rowCount) return no("Esa ciudad no existe.", "That city doesn't exist.");
+    const abierta = (await c.query<{ status: string }>(`select status from cities where id = $1`, [ciudad])).rows[0];
+    if (!abierta) return no("Esa ciudad no existe.", "That city doesn't exist.");
+    // 9w-9 · Ciudad sin abrir: su tarifa no se edita (la semilla y el alta de la ciudad la ponen; aquí solo cambia una ciudad abierta o en beta: una ciudad en beta ya recibe a sus invitados y su tarifa se afina antes de abrir).
+    if (abierta.status !== "on" && abierta.status !== "beta") return no("Esa ciudad todavía no está abierta: su tarifa no se edita.", "That city isn't open yet: its rate can't be edited.");
     await c.query(`select pg_advisory_xact_lock(hashtext('tarifa:' || $1))`, [ciudad]);
     const antes = (await c.query<{ id: string }>(`select r.id::text from delivery_rates r where r.city_id = $1 and not exists (select 1 from delivery_rate_voids v where v.rate_id = r.id) order by r.id desc limit 1`, [ciudad])).rows[0] ?? null;
     if ((antes?.id ?? null) !== (vista ?? null)) return no("Alguien cambió esta tarifa mientras la editabas. Vuelve a abrirla para ver la nueva.", "Someone changed this rate while you were editing it. Open it again to see the new one.");
@@ -99,9 +138,13 @@ export async function nuevaTarifa(s: Staff, ciudad: string, v: ValoresTarifa, mo
         const anillo = [...z.poligono, z.poligono[0]!].map((p) => `${p.lng} ${p.lat}`).join(", ");
         await c.query(`insert into delivery_rate_zones (rate_id, name, extra_cents, area) values ($1::bigint, $2, $3, st_geogfromtext($4))`, [id, z.nombre.trim(), z.extraCents, `SRID=4326;POLYGON((${anillo}))`]);
       }
-    } else if (antes) await c.query(`insert into delivery_rate_zones (rate_id, name, extra_cents, area) select $1::bigint, z.name, z.extra_cents, z.area from delivery_rate_zones z where z.rate_id = $2::bigint order by z.id`, [id, antes.id]);
-    if (o.picos) {
-      for (const p of o.picos) await c.query(`insert into delivery_rate_peaks (rate_id, days, starts, ends) values ($1::bigint, $2::smallint[], $3::time, $4::time)`, [id, p.dias, p.desde, p.hasta]);
+    } else if (antes) {
+      // El extra de la zona (si la pantalla lo cambió) solo vale con UNA zona: con varias, cuál de ellas es ambiguo y esta pantalla no las edita.
+      if (o.zonaExtraCents != null && (await c.query(`select 1 from delivery_rate_zones where rate_id = $1::bigint`, [antes.id])).rowCount !== 1) return no("Solo se cambia el extra cuando la ciudad tiene una sola zona.", "The extra can only change when the city has a single zone.");
+      await c.query(`insert into delivery_rate_zones (rate_id, name, extra_cents, area) select $1::bigint, z.name, coalesce($3::integer, z.extra_cents), z.area from delivery_rate_zones z where z.rate_id = $2::bigint order by z.id`, [id, antes.id, o.zonaExtraCents ?? null]);
+    }
+    if (picos) {
+      for (const p of picos) await c.query(`insert into delivery_rate_peaks (rate_id, days, starts, ends) values ($1::bigint, $2::smallint[], $3::time, $4::time)`, [id, p.dias, p.desde, p.hasta]);
     } else if (antes) await c.query(`insert into delivery_rate_peaks (rate_id, days, starts, ends) select $1::bigint, k.days, k.starts, k.ends from delivery_rate_peaks k where k.rate_id = $2::bigint order by k.id`, [id, antes.id]);
     await auditar(c, { actor: s.id, action: "reparto.tarifa.nueva", targetKind: "delivery_rate", targetId: id, city: ciudad, before: antes ? { tarifa: antes.id } : undefined, after: { tarifa: id, ...v, desde: desde?.toISOString() ?? null }, reason: m });
     return { ok: true as const, id };
@@ -215,4 +258,94 @@ export async function cotizacionGuardada(id: string, o: { aunVencida?: boolean }
   if (!/^\d{1,18}$/.test(String(id))) return null;
   const q = (await db().query<FilaCot>(`select ${COT_COLS} from delivery_quotes q where q.id = $1::bigint`, [id])).rows[0];
   return q && (o.aunVencida || !q.vencida) ? aCot(q) : null;
+}
+
+/* ── 9w-9 · Super Admin › Tarifas (Tarifas-Admin.dc.html; plan repartidor-envios-mandao.md §6.5) ──
+   Lo que la pantalla lee: la última versión de la ciudad (la que se edita, programadas incluidas), la vigente, la programada, la zona, las horas pico, el
+   mal tiempo de AHORA (mal_tiempo_en, la misma función que usa la cotización: la decisión más nueva que cubre el momento) y el historial con quién y por qué.
+   Lo que la pantalla NO hace: ninguna cuenta. El simulador llama a simularViaje, que llama a cotizacion_calcular, la MISMA función de la base con la que
+   cotizar_tramo cotiza de verdad (guardián simuladorEsLaCotizacion). */
+export type CambioTarifa = { k: string; antes: number | boolean | null; despues: number | boolean };
+export type EntradaHistorial = { id: string; cuando: string; quien: string; motivo: string; inicial: boolean; anulada: boolean; programada: boolean; cambios: CambioTarifa[] };
+export type VistaTarifa = {
+  ciudad: { id: string; nombre: string; abierta: boolean };
+  ultima: string | null; desde: string | null; valores: ValoresTarifa | null;
+  programada: { id: string; cuando: string; desde: string } | null;
+  zonas: { nombre: string; extraCents: number }[]; picos: (Pico & { cruza: boolean })[];
+  malTiempo: { prendido: boolean; hasta: string | null };
+  historial: EntradaHistorial[];
+  puedeCambiar: boolean;
+};
+export type CiudadTarifa = { id: string; nombre: string; abierta: boolean };
+export async function ciudadesDeTarifas(s: Staff): Promise<CiudadTarifa[]> {
+  return (await db().query<CiudadTarifa>(`select id, name as nombre, status in ('on', 'beta') as abierta from cities where $1::text[] = '{}' or id = any ($1::text[]) order by sort, name`, [s.cities])).rows;
+}
+export async function tarifaParaEditar(s: Staff, ciudad: string): Promise<VistaTarifa | null> {
+  if (!s.puede("plan", "ver")) return null;
+  if (s.cities.length && !s.cities.includes(ciudad)) return null;
+  const c = (await db().query<{ id: string; nombre: string; abierta: boolean }>(`select id, name as nombre, status in ('on', 'beta') as abierta from cities where id = $1`, [ciudad])).rows[0];
+  if (!c) return null;
+  type Fila = ValoresTarifa & { id: string; creada: string; cuando: string; desde: string; quien: string; motivo: string; programada: boolean };
+  const filas = (await db().query<Fila>(
+    `select r.id::text, to_char(r.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as creada, to_char(r.effective_from at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as desde,
+            to_char(r.effective_from at time zone coalesce(ci.timezone, 'America/New_York'), 'YYYY-MM-DD HH24:MI') as cuando,
+            coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '—') as quien, r.reason as motivo,
+            r.effective_from > now() as programada, ${COLS_SQL}
+       from delivery_rates r join cities ci on ci.id = r.city_id left join users u on u.id = r.created_by
+      where r.city_id = $1 and not exists (select 1 from delivery_rate_voids v where v.rate_id = r.id) order by r.id desc limit 12`, [ciudad])).rows;
+  // Las anuladas no cuentan como tarifa (ni vigente, ni última, ni programada): salen en el historial como lo que son, un aviso con quién y por qué.
+  const anuladas = (await db().query<{ id: string; cuando: string; quien: string; motivo: string }>(
+    `select v.rate_id::text as id, to_char(v.created_at at time zone coalesce(ci.timezone, 'America/New_York'), 'YYYY-MM-DD HH24:MI') as cuando,
+            coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || left(coalesce(u.last_name, ''), 1)), ''), '—') as quien, v.reason as motivo
+       from delivery_rate_voids v join cities ci on ci.id = v.city_id left join users u on u.id = v.created_by where v.city_id = $1 order by v.id desc limit 5`, [ciudad])).rows;
+  const ultima = filas[0] ?? null, prog = filas.find((f) => f.programada) ?? null;
+  const zonas = ultima ? (await db().query<{ nombre: string; extraCents: number }>(`select name as nombre, extra_cents as "extraCents" from delivery_rate_zones where rate_id = $1::bigint order by id`, [ultima.id])).rows : [];
+  const picos = ultima ? (await db().query<Pico>(
+    `select days::int[] as dias, to_char(starts, 'HH24:MI') as desde, case when ends = time '24:00' then '24:00' else to_char(ends, 'HH24:MI') end as hasta from delivery_rate_peaks where rate_id = $1::bigint order by id`, [ultima.id])).rows : [];
+  const mt = (await db().query<{ on: boolean; hasta: string | null }>(
+    `select mal_tiempo_en($1, now()) as on, (select to_char(w.ends_at at time zone coalesce(ci.timezone, 'America/New_York'), 'YYYY-MM-DD HH24:MI') from delivery_rate_weather w join cities ci on ci.id = w.city_id
+        where w.city_id = $1 and w.starts_at <= now() and (not w.is_on or w.ends_at > now()) order by w.id desc limit 1) as hasta`, [ciudad])).rows[0]!;
+  const sacar = (f: Fila): ValoresTarifa => Object.fromEntries(COLS.map((k) => [k, f[k as keyof Fila]])) as unknown as ValoresTarifa;
+  const historial: EntradaHistorial[] = filas.slice(0, 10).map((f, i) => {
+    const ant = filas[i + 1] ?? null;
+    return { id: f.id, cuando: f.cuando, quien: f.quien, motivo: f.motivo, inicial: !ant, anulada: false, programada: f.programada,
+      cambios: ant ? COLS.filter((k) => f[k as keyof Fila] !== ant[k as keyof Fila]).map((k) => ({ k, antes: ant[k as keyof Fila] as number | boolean, despues: f[k as keyof Fila] as number | boolean })) : [] };
+  });
+  const anul: EntradaHistorial[] = anuladas.map((x) => ({ id: `v${x.id}`, cuando: x.cuando, quien: x.quien, motivo: x.motivo, inicial: false, anulada: true, programada: false, cambios: [] }));
+  const mal = mt.on ? { prendido: true, hasta: mt.hasta } : { prendido: false, hasta: null };
+  return { ciudad: c, ultima: ultima?.id ?? null, desde: ultima?.desde ?? null, valores: ultima ? sacar(ultima) : null, programada: prog ? { id: prog.id, cuando: prog.cuando, desde: prog.desde } : null,
+    zonas, picos: unirPicos(picos), malTiempo: mal, historial: [...historial, ...anul].sort((x, y) => (x.cuando < y.cuando ? 1 : -1)), puedeCambiar: s.puede("plan", "aprobar") && c.abierta };
+}
+
+/* El simulador de un viaje: la cuenta es la de la base (cotizacion_calcular, la que usa cotizar_tramo). `nueva` = los valores que se están editando;
+   `actual` = la última versión guardada de la ciudad (lo que se ve tachado). Las millas son lo único que el simulador pone a mano; los minutos son un
+   supuesto del simulador (6 + 5 por milla, como el prototipo): en una cotización de verdad salen de la ruta del servidor. */
+export type Simulado = { lineas: Linea[]; totalCents: number; cargoCents: number; servicioCents: number; margenCents: number };
+const SIM_MIN_BASE = 6, SIM_MIN_POR_MILLA = 5;
+async function calcularConLaBase(valores: ValoresTarifa, a: { millas: number; subtotalCents: number; pico: boolean; zonaCents: number | null; lluvia: boolean }): Promise<Simulado> {
+  const mins = Math.round(a.millas * SIM_MIN_POR_MILLA + SIM_MIN_BASE);
+  const q = (await db().query<{ q: { lines: Linea[]; total: number; fee: number; svc: number; margin: number } }>(
+    `select cotizacion_calcular(jsonb_populate_record(null::delivery_rates, $1::jsonb), $2::numeric, $3::integer, $4::boolean, $5::integer, $6::boolean, $7::integer) as q`,
+    [JSON.stringify(valores), a.millas, mins, a.pico, a.zonaCents, a.lluvia, a.subtotalCents])).rows[0]!.q;
+  return { lineas: q.lines, totalCents: q.total, cargoCents: q.fee, servicioCents: q.svc, margenCents: q.margin };
+}
+export async function simularViaje(s: Staff, ciudad: string, valores: ValoresTarifa, a: { millas: number; subtotalCents: number; pico: boolean; zona: boolean; zonaExtraCents?: number | null; lluvia: boolean; base: string | null }):
+  Promise<{ ok: true; nueva: Simulado; actual: Simulado | null } | { ok: false; msg: Bi }> {
+  if (!s.puede("plan", "ver")) return no("No tienes permiso para ver tarifas.", "You don't have permission to see rates.");
+  if (s.cities.length && !s.cities.includes(ciudad)) return no("Esa ciudad no es tuya.", "That city isn't yours.");
+  const malo = valorMalo(valores);
+  if (malo) return malo;
+  if (!Number.isFinite(a.millas) || a.millas < 0.1 || a.millas > 50 || Math.round(a.millas * 10) !== a.millas * 10) return no("Las millas no son válidas.", "The miles are not valid.");
+  if (!Number.isInteger(a.subtotalCents) || a.subtotalCents < 0 || a.subtotalCents > 10_000_000) return no("El pedido no es válido.", "The order is not valid.");
+  if (a.zonaExtraCents != null && (!Number.isInteger(a.zonaExtraCents) || a.zonaExtraCents < 0 || a.zonaExtraCents > 2000)) return no("El extra de la zona no es válido.", "The zone extra is not valid.");
+  if (a.base !== null && !/^\d{1,18}$/.test(String(a.base))) return no("Esa tarifa no existe.", "That rate doesn't exist.");
+  const zonaBase = a.base ? (await db().query<{ z: number | null }>(`select max(z.extra_cents) as z from delivery_rate_zones z where z.rate_id = $1::bigint and z.city_id = $2`, [a.base, ciudad])).rows[0]?.z ?? null : null;
+  const zonaCents = a.zona ? (a.zonaExtraCents ?? zonaBase) : null;
+  const nueva = await calcularConLaBase(valores, { millas: a.millas, subtotalCents: a.subtotalCents, pico: a.pico, zonaCents, lluvia: a.lluvia });
+  let actual: Simulado | null = null;
+  if (a.base) {
+    const g = (await db().query<ValoresTarifa>(`select ${COLS_SQL} from delivery_rates r where r.id = $1::bigint and r.city_id = $2`, [a.base, ciudad])).rows[0];
+    if (g) actual = await calcularConLaBase(g, { millas: a.millas, subtotalCents: a.subtotalCents, pico: a.pico, zonaCents: a.zona ? zonaBase : null, lluvia: a.lluvia });
+  }
+  return { ok: true, nueva, actual };
 }

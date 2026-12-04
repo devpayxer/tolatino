@@ -1,0 +1,232 @@
+"use client";
+/* 9w-9 · Super Admin › Repartidores › Tarifas (Tarifas-Admin.dc.html, teléfono y computadora; plan repartidor-envios-mandao.md §6.5). Cinco tarjetas (lo que
+   gana el independiente · extras · lo que paga el cliente · Envíos y Mandaos · límites) con pasos de − / + y un punto en lo cambiado; el simulador de
+   un viaje; «N cambios sin guardar» → revisar → motivo obligatorio → «Tarifa guardada · ya la ven los repartidores»; e Historial.
+   La pantalla NO calcula dinero: el simulador manda lo que se edita a tarifaSimular, que llama a cotizacion_calcular (la cuenta de la base con la que
+   cotiza de verdad cotizar_tramo; guardián simuladorEsLaCotizacion). Los pasos solo mueven un valor dentro de los límites que el servidor vuelve a exigir.
+   Compuesta con PanelBloques, ConfirmarMotivo y las piezas QtyStepper y Tag del sistema (packages/ui); lo que falta del diseño va a LAUNCH → 9w-10. */
+import { PanelBloques, type PanelBloqueT as Bloque } from "@tolatino/ui";
+import * as UI from "@tolatino/ui";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type ComponentType } from "react";
+import type { CiudadTarifa, Simulado, ValoresTarifa, VistaTarifa } from "@/lib/reparto-tarifas";
+import { tarifaAnular, tarifaGuardar, tarifaMalTiempo, tarifaSimular } from "./acciones-tarifas";
+import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
+import { useE2 } from "./idioma-admin";
+
+type N = "QtyStepper" | "Tag" | "Button";
+const { QtyStepper, Tag, Button } = UI as unknown as Record<N, ComponentType<any>>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type EF = (es: string, en: string) => string;
+type Lim = Record<string, { tipo: "int" | "dec" | "bool"; min: number; max: number }>;
+type Campo = { k: string; es: string; en: string; sEs: string; sEn: string; paso: number; f: "$" | "%" | "mi" | "s"; sw?: string };
+// Los campos del diseño, por tarjeta (la clave es la columna de la tarifa; el paso, lo que mueve un toque).
+const TARJETAS: { es: string; en: string; filas: Campo[] }[] = [
+  { es: "Lo que gana el independiente", en: "What the independent earns", filas: [
+    { k: "base_cents", es: "Por entrega", en: "Per delivery", sEs: "Por cada viaje que hace", sEn: "For every trip", paso: 25, f: "$" },
+    { k: "per_mile_cents", es: "Por milla", en: "Per mile", sEs: "Todo el viaje: al negocio y a la casa del cliente", sEn: "The whole trip: to the business and to the customer's home", paso: 5, f: "$" },
+    { k: "per_minute_cents", es: "Por minuto", en: "Per minute", sEs: "Cuenta desde que recoge", sEn: "Counts from pickup", paso: 1, f: "$", sw: "per_minute_on" },
+    { k: "floor_cents", es: "Mínimo por entrega", en: "Minimum per delivery", sEs: "Si la suma da menos, se le paga esto", sEn: "If the sum comes to less, this is what they're paid", paso: 25, f: "$" } ] },
+  { es: "Extras", en: "Extras", filas: [
+    { k: "peak_cents", es: "Hora pico", en: "Peak hours", sEs: "", sEn: "", paso: 25, f: "$", sw: "peak_on" },
+    { k: "zone_cents", es: "Zona con más pedidos", en: "Busy zone", sEs: "", sEn: "", paso: 25, f: "$", sw: "zone_on" },
+    { k: "rain_cents", es: "Mal tiempo", en: "Bad weather", sEs: "Lo prendes cuando llueve o nieva", sEn: "You turn it on when it rains or snows", paso: 25, f: "$", sw: "mal_tiempo" } ] },
+  { es: "Lo que paga el cliente", en: "What the customer pays", filas: [
+    { k: "fee_cents", es: "Cargo de delivery", en: "Delivery fee", sEs: "Hasta las primeras millas", sEn: "Up to the first miles", paso: 25, f: "$" },
+    { k: "fee_miles", es: "Millas incluidas", en: "Miles included", sEs: "En el cargo de delivery", sEn: "In the delivery fee", paso: 1, f: "mi" },
+    { k: "fee_extra_cents", es: "Por milla extra", en: "Per extra mile", sEs: "Después de las incluidas", sEn: "After the included ones", paso: 5, f: "$" },
+    { k: "service_bp", es: "Cargo de servicio", en: "Service fee", sEs: "Del pedido · es lo de To’Latino", sEn: "Of the order · it's To’Latino's share", paso: 100, f: "%" },
+    { k: "service_min_cents", es: "Servicio mínimo", en: "Minimum service fee", sEs: "En pedidos chicos", sEn: "On small orders", paso: 25, f: "$" } ] },
+  { es: "Envíos y Mandaos", en: "Shipments and Mandaos", filas: [
+    { k: "envio_fee_cents", es: "Cargo por envío de negocio", en: "Fee per business shipment", sEs: "Por viaje · se suma a lo que gana el repartidor", sEn: "Per trip · added to what the driver earns", paso: 25, f: "$" },
+    { k: "mandao_fee_cents", es: "Cargo por Mandao", en: "Fee per Mandao", sEs: "Por viaje · entre personas", sEn: "Per trip · between people", paso: 25, f: "$" } ] },
+  { es: "Límites", en: "Limits", filas: [
+    { k: "max_miles", es: "Distancia máxima", en: "Maximum distance", sEs: "Más lejos no se ofrece a independientes", sEn: "Farther than this isn't offered to independents", paso: 1, f: "mi" },
+    { k: "accept_seconds", es: "Tiempo para aceptar", en: "Time to accept", sEs: "Después pasa al siguiente", sEn: "Then it goes to the next one", paso: 5, f: "s" } ] },
+];
+const NOMBRE: Record<string, (E2: EF) => string> = Object.fromEntries(TARJETAS.flatMap((t) => t.filas.flatMap((c) => [[c.k, (E2: EF) => E2(c.es, c.en)], ...(c.sw && c.sw !== "mal_tiempo" ? [[c.sw, (E2: EF) => E2(c.es, c.en)]] : [])])));
+const dec = (n: number) => (Math.round(n * 100) / 100).toFixed(2);
+const dinero = (c: number) => `$${dec(c / 100)}`;
+const DIAS = (E2: (es: string, en: string) => string) => [E2("dom", "Sun"), E2("lun", "Mon"), E2("mar", "Tue"), E2("mié", "Wed"), E2("jue", "Thu"), E2("vie", "Fri"), E2("sáb", "Sat")];
+const hora12 = (h: string) => { const [a, b] = h.split(":").map(Number) as [number, number]; const x = a % 24; return `${x % 12 === 0 ? 12 : x % 12}${b ? `:${String(b).padStart(2, "0")}` : ""} ${x < 12 ? "AM" : "PM"}`; };
+
+export function Tarifas({ ciudades, vista, limites }: { ciudades: CiudadTarifa[]; vista: VistaTarifa; limites: Lim }) {
+  const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x";
+  const guardada = vista.valores, zonaGuardada = vista.zonas.length === 1 ? vista.zonas[0]!.extraCents : null;
+  const [R, setR] = useState<ValoresTarifa | null>(guardada), [zona, setZona] = useState<number | null>(zonaGuardada);
+  const [mi, setMi] = useState(3), [sub, setSub] = useState(3000), [ex, setEx] = useState({ peak: true, zone: true, rain: false });
+  const [sim, setSim] = useState<{ nueva: Simulado; actual: Simulado | null } | null>(null), [simErr, setSimErr] = useState<string | null>(null);
+  const [conf, setConf] = useState<Confirmar | null>(null), [revisar, setRevisar] = useState(false), [toast, setToast] = useToast();
+  const seq = useRef(0);
+  // El estado que llega del servidor (otra ciudad, o guardado) vuelve a poner el formulario en lo guardado.
+  useEffect(() => { setR(vista.valores); setZona(vista.zonas.length === 1 ? vista.zonas[0]!.extraCents : null); }, [vista]);
+  const rr = R as unknown as Record<string, number | boolean> | null, gg = guardada as unknown as Record<string, number | boolean> | null;
+  // El simulador: cada cambio le pregunta al servidor (que llama a la cuenta de la base). El último que se pidió es el que se pinta.
+  useEffect(() => {
+    if (!R) return;
+    const n = ++seq.current;
+    const t = setTimeout(async () => {
+      const r = await tarifaSimular(vista.ciudad.id, R, { millas: mi, subtotalCents: sub, pico: ex.peak, zona: ex.zone, zonaExtraCents: zona, lluvia: ex.rain, base: vista.ultima });
+      if (n !== seq.current) return;
+      if (r.ok) { setSim({ nueva: r.nueva, actual: r.actual }); setSimErr(null); } else setSimErr(r.mensaje);
+    }, 120);
+    return () => clearTimeout(t);
+  }, [R, zona, mi, sub, ex, vista.ciudad.id, vista.ultima]);
+
+  const tab = (l: string, href: string, on = false) => ({ l, on, onClick: () => router.push(href) });
+  const cab: Bloque[] = [
+    { type: "head", eye: E2("SUPER ADMIN · REPARTIDORES", "SUPER ADMIN · DRIVERS"), t: E2("Tarifas de repartidores", "Driver rates"), h1: desk ? 26 : 22,
+      s: E2("Lo que gana el repartidor independiente, lo que paga el cliente y lo que queda para To’Latino, por ciudad. Cada cambio pide su motivo y queda en el historial.", "What the independent driver earns, what the customer pays and what is left for To’Latino, by city. Every change asks for a reason and goes in the history.") },
+    { type: "tabs", items: [tab(E2("Repartidores", "Drivers"), "/admin/repartidores"), tab(E2("Incidencias", "Incidents"), "/admin/repartidores?tab=incid"), tab(E2("Tarifas", "Rates"), "/admin/repartidores/tarifas", true)] },
+    { type: "chips", items: ciudades.map((c) => ({ l: c.abierta ? c.nombre : E2(`${c.nombre} · pronto`, `${c.nombre} · soon`), v: c.id === vista.ciudad.id ? "selected" : "filter",
+      onClick: () => (c.abierta ? router.push(`/admin/repartidores/tarifas?ciudad=${c.id}`) : setToast(E2(`${c.nombre} todavía no está abierta`, `${c.nombre} isn't open yet`))) })) },
+  ];
+  const pagina = (...b: (Bloque | null | false)[]) => <div style={{ display: "flex", flexDirection: "column", gap: 14 }}><PanelBloques bloques={[...cab, ...b]} h1={desk ? 26 : 22} /><Toast t={toast} desk={desk} /></div>;
+  const cm = <PanelBloques bloques={[{ type: "head", eye: E2("TARIFAS", "RATES"), t: vista.ciudad.nombre, onBack: () => { setConf(null); setRevisar(false); }, h1: desk ? 26 : 22 }]} />;
+
+  if (!R || !guardada || !rr || !gg) return pagina({ type: "empty", icon: "truck", t: E2("Esta ciudad todavía no tiene tarifa", "This city has no rate yet"), s: E2("La tarifa de una ciudad la pone la semilla o su alta; aquí solo se cambia una que ya existe.", "A city's rate comes from the seed or its setup; here you only change one that exists.") });
+
+  // ── Lo cambiado, dicho con palabras (nada se calcula: se comparan y se nombran) ──
+  const fmt = (k: string, v: number | boolean | null) => {
+    if (typeof v === "boolean") return v ? E2("prendido", "on") : E2("apagado", "off");
+    if (v === null) return "—";
+    const c = TARJETAS.flatMap((t) => t.filas).find((x) => x.k === k || x.sw === k);
+    return !c ? String(v) : c.f === "$" ? dinero(v) : c.f === "%" ? `${v / 100}%` : c.f === "mi" ? `${v} mi` : `${v} s`;
+  };
+  const nombre = (k: string) => NOMBRE[k]?.(E2) ?? k;
+  const cambios: { k: string; t: string }[] = [];
+  for (const k of Object.keys(gg)) if (rr[k] !== gg[k]) cambios.push({ k, t: typeof gg[k] === "boolean" ? `${nombre(k)} · ${fmt(k, rr[k]!)}` : `${nombre(k)} ${fmt(k, gg[k]!)} → ${fmt(k, rr[k]!)}` });
+  if (zona !== zonaGuardada && zona !== null) cambios.push({ k: "zone_cents", t: `${E2("Zona con más pedidos", "Busy zone")} ${dinero(zonaGuardada ?? 0)} → ${dinero(zona)}` });
+  const sucio = cambios.length > 0, puede = vista.puedeCambiar;
+  const lim = (k: string) => limites[k] ?? { tipo: "int" as const, min: 0, max: 100000 };
+  const mover = (k: string, paso: number) => setR((r) => {
+    if (!r) return r;
+    const l = lim(k), a = r as unknown as Record<string, number>, n = Math.round((a[k]! + paso) * 100) / 100;
+    return { ...r, [k]: Math.min(l.max, Math.max(l.min, n)) } as ValoresTarifa;
+  });
+  const moverZona = (paso: number) => setZona((z) => Math.min(2000, Math.max(0, (z ?? 0) + paso)));
+  const interruptor = (sw: string) => setR((r) => (r ? ({ ...r, [sw]: !(r as unknown as Record<string, boolean>)[sw] } as ValoresTarifa) : r));
+
+  // ── Guardar, anular y mal tiempo: siempre con motivo ──
+  const hecho = (m: string) => { setToast(m); setConf(null); setRevisar(false); router.refresh(); };
+  const aviso = vista.programada ? E2(`Tus cambios empiezan el ${vista.programada.cuando}, cuando entra la tarifa que ya está programada.`, `Your changes start on ${vista.programada.cuando}, when the already scheduled rate takes effect.`)
+    : E2("Se aplica a los pedidos nuevos desde ahora. Los que ya van en camino se pagan como se ofrecieron.", "It applies to new orders from now on. Orders already on their way are paid as they were offered.");
+  const guardar = (): Confirmar => ({ titulo: E2(`Guardar la tarifa de ${vista.ciudad.nombre}`, `Save ${vista.ciudad.nombre}'s rate`), cta: E2("Guardar", "Save"), sub: aviso,
+    plantillas: [E2("Subió la gasolina", "Gas prices went up"), E2("Más repartidores en línea que pedidos", "More drivers online than orders"), E2("Pocos repartidores para la demanda", "Too few drivers for the demand")],
+    nota: "interna", hacer: async (m) => { const r = await tarifaGuardar(vista.ciudad.id, R, zona !== zonaGuardada ? zona : null, m, vista.ultima, vista.programada?.desde ?? null); return r; } });
+  const alternarMal = (): Confirmar => vista.malTiempo.prendido
+    ? { titulo: E2("Apagar el mal tiempo", "Turn off bad weather"), cta: E2("Apagar", "Turn off"), sub: E2("Los viajes que se coticen desde ahora ya no llevan el extra.", "Trips quoted from now on no longer carry the extra."), plantillas: [E2("Ya paró la lluvia", "The rain stopped")], nota: "interna", hacer: (m) => tarifaMalTiempo(vista.ciudad.id, false, "0", m) }
+    : { titulo: E2("Prender el mal tiempo", "Turn on bad weather"), cta: E2("Prender", "Turn on"), sub: E2("Suma el extra a los viajes que se coticen desde ahora, hasta la hora que digas (de 1 a 24 horas).", "Adds the extra to trips quoted from now on, until the time you say (1 to 24 hours)."),
+      valor: { k: E2("HORAS QUE DURA (1 A 24)", "HOURS IT LASTS (1 TO 24)"), ini: "4", max: 2 }, plantillas: [E2("Nieve en la tarde", "Snow this afternoon"), E2("Lluvia fuerte", "Heavy rain")], nota: "interna", hacer: (m, _e, v) => tarifaMalTiempo(vista.ciudad.id, true, v, m) };
+  const anular = (): Confirmar => ({ titulo: E2("Anular la tarifa programada", "Cancel the scheduled rate"), cta: E2("Anular", "Cancel"), peligro: true, sub: E2("No entra en vigor y sigue la que ya valía. Queda en el historial.", "It doesn't take effect and the current one stays. It stays in the history."),
+    plantillas: [E2("Se programó por error", "Scheduled by mistake")], nota: "interna", hacer: (m) => tarifaAnular(vista.ciudad.id, vista.programada!.id, m) });
+
+  if (conf) return <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>{cm}<ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={(r) => hecho(r.mensaje ?? E2("Listo.", "Done."))} /><Toast t={toast} desk={desk} /></div>;
+  if (revisar) return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
+      {cm}
+      <PanelBloques bloques={[{ type: "rows", k: E2("LO QUE CAMBIA", "WHAT CHANGES"), items: cambios.map((c) => ({ key: c.k, t: c.t, compact: true })) }, { type: "note", tone: "info", icon: "info", t: aviso }]} />
+      <ConfirmarMotivo c={guardar()} desk={desk} onBack={() => setRevisar(false)} onDone={(r) => hecho(r.mensaje ?? E2("Tarifa guardada · ya la ven los repartidores", "Rate saved · drivers see it now"))} />
+      <Toast t={toast} desk={desk} />
+    </div>);
+
+  // ── Una fila: punto en lo cambiado, nombre, nota, interruptor y paso ──
+  const picoTxt = vista.picos.length ? vista.picos.map((p) => `${hora12(p.desde)}–${hora12(p.hasta)}${p.dias.length === 7 ? "" : ` (${p.dias.map((d) => DIAS(E2)[d]).join(", ")})`}`).join(en ? " and " : " y ") : E2("Todavía no hay ventanas de hora pico", "No peak windows yet");
+  const zonaTxt = vista.zonas.length ? vista.zonas.map((z) => `${z.nombre}${vista.zonas.length > 1 ? ` +${dinero(z.extraCents)}` : ""}`).join(", ") : E2("Todavía no hay una zona dibujada", "No zone drawn yet");
+  const fila = (c: Campo, i: number) => {
+    const esZona = c.k === "zone_cents", esLluvia = c.sw === "mal_tiempo";
+    const on = esLluvia ? vista.malTiempo.prendido : c.sw ? !!rr[c.sw] : true;
+    const valor = esZona ? zona : (rr[c.k] as number);
+    const cambiado = esZona ? zona !== zonaGuardada : esLluvia ? rr[c.k] !== gg[c.k] : rr[c.k] !== gg[c.k] || (!!c.sw && rr[c.sw] !== gg[c.sw]);
+    const sub = c.k === "peak_cents" ? picoTxt : esZona ? zonaTxt : E2(c.sEs, c.sEn);
+    const paso = esZona ? moverZona : (p: number) => mover(c.k, p);
+    const sinPaso = esZona && zona === null;
+    return (
+      <div key={c.k} style={{ display: "flex", alignItems: "center", gap: 12, padding: "11px 0", borderTop: i ? "1px solid rgba(11,14,18,.07)" : "none" }}>
+        <span aria-hidden style={{ width: 6, height: 6, borderRadius: 99, background: cambiado ? "var(--tl-signal)" : "transparent", flex: "none" }} data-cambiado={cambiado ? "1" : "0"} />
+        <div style={{ flex: 1, minWidth: 0, opacity: on ? 1 : 0.45 }}><div style={{ font: "700 14px/1.3 Manrope,sans-serif" }}>{E2(c.es, c.en)}</div>{sub ? <div style={{ marginTop: 2, font: "600 12px/1.4 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{sub}</div> : null}</div>
+        {c.sw ? <button type="button" role="switch" aria-checked={on} aria-label={E2(c.es, c.en)} disabled={!puede || (esZona && vista.zonas.length === 0)}
+          onClick={() => (esLluvia ? setConf(alternarMal()) : interruptor(c.sw!))} style={{ width: 40, height: 24, borderRadius: 99, border: 0, padding: 0, background: on ? "var(--tl-open)" : "rgba(11,14,18,.18)", position: "relative", flex: "none", cursor: puede ? "pointer" : "default", transition: "background .15s" }}>
+          <span style={{ position: "absolute", top: 3, left: on ? 19 : 3, width: 18, height: 18, borderRadius: 99, background: "var(--tl-white)", boxShadow: "0 1px 3px rgba(11,14,18,.3)", transition: "left .15s" }} /></button> : null}
+        {!sinPaso && valor !== null ? <div style={{ opacity: on || esLluvia ? 1 : 0.45 }}><QtyStepper value={fmt(c.k, valor)} size="sm" decLabel={`${E2(c.es, c.en)} −`} incLabel={`${E2(c.es, c.en)} +`} onDec={() => puede && (on || esLluvia) && paso(-c.paso)} onInc={() => puede && (on || esLluvia) && paso(c.paso)} /></div> : null}
+      </div>);
+  };
+  const tarjeta = (t: (typeof TARJETAS)[number]) => (
+    <div key={t.es} style={{ background: "var(--tl-white)", borderRadius: 20, border: "1px solid rgba(11,14,18,.08)", padding: "6px 16px 8px" }}>
+      <div style={{ padding: "12px 0 6px", font: "800 17px Sora,sans-serif", letterSpacing: "-.02em" }}>{E2(t.es, t.en)}</div>
+      {t.filas.map(fila)}
+      {t.es === "Lo que gana el independiente" ? <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "11px 0", borderTop: "1px solid rgba(11,14,18,.07)" }}><span style={{ width: 6, height: 6, flex: "none" }} />
+        <div style={{ flex: 1 }}><div style={{ font: "700 14px/1.3 Manrope,sans-serif" }}>{E2("Propina", "Tip")}</div><div style={{ marginTop: 2, font: "600 12px/1.4 Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{E2("100% del repartidor", "100% to the driver")}</div></div><Tag tone="signal">{E2("SIEMPRE", "ALWAYS")}</Tag></div> : null}
+    </div>);
+  const historial = (
+    <div style={{ background: "var(--tl-white)", borderRadius: 20, border: "1px solid rgba(11,14,18,.08)", padding: "6px 16px 8px" }}>
+      <div style={{ padding: "12px 0 6px", font: "800 17px Sora,sans-serif", letterSpacing: "-.02em" }}>{E2("Historial", "History")}</div>
+      {vista.historial.map((h, i) => {
+        const que = h.anulada ? E2("Se anuló la tarifa programada", "The scheduled rate was canceled") : h.inicial ? E2(`Tarifa inicial de ${vista.ciudad.nombre}`, `Initial rate for ${vista.ciudad.nombre}`)
+          : (h.cambios.length ? h.cambios.slice(0, 2).map((c) => (typeof c.despues === "boolean" ? `${nombre(c.k)} · ${fmt(c.k, c.despues)}` : `${nombre(c.k)} ${fmt(c.k, c.antes)} → ${fmt(c.k, c.despues)}`)).join(" · ") + (h.cambios.length > 2 ? ` · +${h.cambios.length - 2}` : "") : E2("Zona u horas pico", "Zone or peak hours"));
+        return (
+          <div key={h.id} style={{ display: "flex", gap: 12, padding: "11px 0", borderTop: i ? "1px solid rgba(11,14,18,.07)" : "none" }}>
+            <span style={{ width: 28, height: 28, borderRadius: 9, background: "var(--tl-ink)", color: "var(--tl-white)", display: "grid", placeItems: "center", font: "800 10px Sora,sans-serif", flex: "none" }}>{h.quien.slice(0, 2).toUpperCase()}</span>
+            <div style={{ flex: 1, minWidth: 0 }}><div style={{ font: "700 13.5px/1.35 Manrope,sans-serif" }}>{que}{h.programada ? <span style={{ marginLeft: 8 }}><Tag tone="signal">{E2("PROGRAMADA", "SCHEDULED")}</Tag></span> : null}</div>
+              <div style={{ marginTop: 2, font: "600 12px Manrope,sans-serif", color: "rgba(11,14,18,.6)" }}>{h.motivo} · {h.quien}</div></div>
+            <span style={{ font: "700 9.5px 'JetBrains Mono',monospace", letterSpacing: ".06em", color: "rgba(11,14,18,.6)", whiteSpace: "nowrap" }}>{h.cuando.slice(5)}</span>
+          </div>);
+      })}
+    </div>);
+  // ── El simulador: lo que se ve sale de la respuesta de la base ──
+  const pill = (on: boolean) => ({ background: on ? "var(--tl-white)" : "rgba(255,255,255,.08)", color: on ? "var(--tl-ink)" : "var(--tl-white)" });
+  const chip = (l: string, on: boolean, f: () => void, borde = false) => <button key={l} type="button" aria-pressed={on} onClick={f} style={{ padding: "7px 12px", borderRadius: 999, border: borde ? "1px solid rgba(255,255,255,.25)" : 0, ...pill(on), font: "700 12px Manrope,sans-serif", cursor: "pointer", minHeight: 32 }}>{l}</button>;
+  const LIN: Record<string, (l: Simulado["lineas"][number]) => string> = {
+    base: () => E2("Por entrega", "Per delivery"), miles: (l) => E2(`Por millas · ${l.miles} mi × ${dinero(l.rate_cents ?? 0)}`, `Per mile · ${l.miles} mi × ${dinero(l.rate_cents ?? 0)}`),
+    minutes: (l) => E2(`Por minutos · ${l.minutes} min × ${dinero(l.rate_cents ?? 0)}`, `Per minute · ${l.minutes} min × ${dinero(l.rate_cents ?? 0)}`), peak: () => E2("Hora pico", "Peak hours"),
+    zone: () => E2(`Zona ${vista.zonas[0]?.nombre ?? ""}`.trim(), `${vista.zonas[0]?.nombre ?? ""} zone`.trim()), rain: () => E2("Mal tiempo", "Bad weather"), floor: () => E2("Para llegar al mínimo", "To reach the minimum") };
+  const n = sim?.nueva, perd = n ? n.margenCents < 0 : false;
+  const simulador = (
+    <div style={{ background: "var(--tl-ink)", color: "var(--tl-white)", borderRadius: 22, padding: 18, display: "flex", flexDirection: "column", gap: 14 }} data-simulador="1">
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}><span style={{ font: "700 9.5px 'JetBrains Mono',monospace", letterSpacing: ".16em", color: "rgba(255,255,255,.6)" }}>{E2("SIMULADOR · UN VIAJE", "SIMULATOR · ONE TRIP")}</span>{sucio ? <span style={{ font: "700 9.5px 'JetBrains Mono',monospace", letterSpacing: ".1em", color: "var(--tl-pro)" }}>{E2("CON TUS CAMBIOS", "WITH YOUR CHANGES")}</span> : null}</div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}><span style={{ font: "600 12px Manrope,sans-serif", color: "rgba(255,255,255,.65)" }}>{E2("Distancia", "Distance")}</span><div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{[1, 3, 5, 8].map((v) => chip(`${v} mi`, mi === v, () => setMi(v)))}</div></div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}><span style={{ font: "600 12px Manrope,sans-serif", color: "rgba(255,255,255,.65)" }}>{E2("Pedido", "Order")}</span><div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{[1500, 3000, 5000].map((v) => chip(E2(`Pedido $${v / 100}`, `Order $${v / 100}`), sub === v, () => setSub(v)))}</div></div>
+      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+        {R.peak_on ? chip(`${ex.peak ? "✓ " : ""}${E2("Hora pico", "Peak hours")}`, ex.peak, () => setEx((x) => ({ ...x, peak: !x.peak })), true) : null}
+        {R.zone_on && vista.zonas.length ? chip(`${ex.zone ? "✓ " : ""}${E2(`Zona ${vista.zonas[0]!.nombre}`, `${vista.zonas[0]!.nombre} zone`)}`, ex.zone, () => setEx((x) => ({ ...x, zone: !x.zone })), true) : null}
+        {chip(`${ex.rain ? "✓ " : ""}${E2("Mal tiempo", "Bad weather")}`, ex.rain, () => setEx((x) => ({ ...x, rain: !x.rain })), true)}
+      </div>
+      {simErr ? <div role="alert" style={{ font: "600 12.5px Manrope,sans-serif", color: "var(--tl-ds-fde8e6)" }}>{simErr}</div> : null}
+      <div style={{ paddingTop: 12, borderTop: "1px solid rgba(255,255,255,.12)" }}>
+        <div style={{ font: "700 9px 'JetBrains Mono',monospace", letterSpacing: ".14em", color: "rgba(255,255,255,.6)" }}>{E2("EL REPARTIDOR GANA", "THE DRIVER EARNS")}</div>
+        <div style={{ marginTop: 6, display: "flex", alignItems: "baseline", gap: 10, flexWrap: "wrap" }}><span data-sim="total" style={{ font: "800 34px/1 Sora,sans-serif", letterSpacing: "-.04em" }}>{n ? dinero(n.totalCents) : "—"}</span><span style={{ font: "600 12.5px Manrope,sans-serif", color: "var(--tl-signal)" }}>{E2("+ su propina", "+ their tip")}</span>
+          {sucio && sim?.actual ? <span style={{ marginLeft: "auto", font: "700 12px 'JetBrains Mono',monospace", color: "rgba(255,255,255,.55)", textDecoration: "line-through" }}>{dinero(sim.actual.totalCents)}</span> : null}</div>
+        <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 5 }}>{n?.lineas.map((l, i) => <div key={`${l.k}${i}`} style={{ display: "flex", justifyContent: "space-between", gap: 10, font: "600 12.5px Manrope,sans-serif", color: "rgba(255,255,255,.8)" }}><span>{LIN[l.k]?.(l) ?? l.k}</span><span style={{ fontFamily: "'JetBrains Mono',monospace" }}>{dinero(l.cents)}</span></div>)}</div>
+      </div>
+      <div style={{ paddingTop: 12, borderTop: "1px solid rgba(255,255,255,.12)", display: "flex", flexDirection: "column", gap: 5, font: "600 12.5px Manrope,sans-serif", color: "rgba(255,255,255,.8)" }}>
+        <div style={{ display: "flex", justifyContent: "space-between" }}><span>{E2("El cliente paga de delivery", "The customer pays for delivery")}</span><span data-sim="fee" style={{ fontFamily: "'JetBrains Mono',monospace" }}>{n ? dinero(n.cargoCents) : "—"}</span></div>
+        <div style={{ display: "flex", justifyContent: "space-between" }}><span>{E2("Cargo de servicio", "Service fee")}</span><span style={{ fontFamily: "'JetBrains Mono',monospace" }}>{n ? dinero(n.servicioCents) : "—"}</span></div>
+      </div>
+      <div style={{ padding: "12px 14px", borderRadius: 14, background: perd ? "rgba(192,57,43,.22)" : "rgba(0,229,196,.14)", display: "flex", alignItems: "center", gap: 10 }}>
+        <div style={{ flex: 1 }}><div style={{ font: "700 9px 'JetBrains Mono',monospace", letterSpacing: ".14em", color: perd ? "var(--tl-ds-fde8e6)" : "var(--tl-signal)" }}>{perd ? E2("TO’LATINO PIERDE", "TO’LATINO LOSES") : E2("TO’LATINO GANA", "TO’LATINO EARNS")}</div>
+          <div style={{ marginTop: 4, font: "600 12px Manrope,sans-serif", color: perd ? "var(--tl-ds-fde8e6)" : "var(--tl-signal)" }}>{perd ? E2("En este viaje To’Latino pone dinero", "On this trip To’Latino puts in money") : E2("Lo que queda después de pagarle al repartidor", "What's left after paying the driver")}</div></div>
+        <span data-sim="margen" style={{ font: "800 22px Sora,sans-serif", color: perd ? "var(--tl-ds-fde8e6)" : "var(--tl-signal)" }}>{n ? `${perd ? "−" : ""}${dinero(Math.abs(n.margenCents))}` : "—"}</span>
+      </div>
+    </div>);
+
+  const notas: Bloque[] = [];
+  if (!vista.ciudad.abierta) notas.push({ type: "note", tone: "warn", icon: "lock", t: E2("Esta ciudad todavía no está abierta: su tarifa no se edita.", "This city isn't open yet: its rate can't be edited.") });
+  else if (!puede) notas.push({ type: "note", tone: "warn", icon: "lock", t: E2("Tu rol puede ver las tarifas pero no cambiarlas (hace falta «Planes › aprobar»).", "Your role can see the rates but not change them (it needs “Plans › approve”).") });
+  if (vista.programada) notas.push({ type: "note", tone: "info", icon: "clock", t: E2(`Hay una tarifa programada para el ${vista.programada.cuando}. Lo que cambies aquí empieza ese día.`, `A rate is scheduled for ${vista.programada.cuando}. What you change here starts that day.`),
+    cta: puede ? E2("Anular la programada", "Cancel the scheduled one") : undefined, onCta: puede ? () => setConf(anular()) : undefined });
+  const cuerpo = (
+    <div style={{ display: "grid", gridTemplateColumns: desk ? "minmax(0,1fr) 340px" : "minmax(0,1fr)", gap: 16, alignItems: "start" }}>
+      <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: 12 }}>{TARJETAS.map(tarjeta)}{historial}</div>
+      <div style={{ minWidth: 0, position: desk ? "sticky" : "static", top: 16, display: "flex", flexDirection: "column", gap: 12 }}>{simulador}</div>
+    </div>);
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 14, paddingBottom: sucio ? (desk ? 84 : 150) : 0 }}>
+      <PanelBloques bloques={[...cab, ...notas, { type: "pieza", el: cuerpo }]} h1={desk ? 26 : 22} />
+      {sucio && puede ? (
+        <div role="region" aria-label={E2("Cambios sin guardar", "Unsaved changes")} style={{ position: "fixed", left: 0, right: 0, bottom: desk ? 0 : 74, zIndex: 40, padding: "12px 16px", background: "var(--tl-white)", borderTop: "1px solid rgba(11,14,18,.1)", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          <span style={{ flex: 1, minWidth: 140, font: "700 13.5px Manrope,sans-serif" }}>{E2(`${cambios.length} ${cambios.length === 1 ? "cambio sin guardar" : "cambios sin guardar"}`, `${cambios.length} unsaved ${cambios.length === 1 ? "change" : "changes"}`)}</span>
+          <Button variant="ghost" size="md" onClick={() => { setR(guardada); setZona(zonaGuardada); }}>{E2("Descartar", "Discard")}</Button>
+          <Button variant="primary" size="md" onClick={() => setRevisar(true)}>{E2("Revisar y guardar", "Review and save")}</Button>
+        </div>) : null}
+      <Toast t={toast} desk={desk} />
+    </div>);
+}

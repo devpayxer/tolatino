@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { requerir } from "@/lib/admin";
 import { rep360 } from "@/lib/repartidor-admin";
+import { movimientos, saldoRepartidor } from "@/lib/repartidor-dinero";
 import { Repartidor360 } from "../../Repartidor360";
 
 /* 9n · ADM-DLV · 360° de un repartidor (por persona): equipos, cifras, entregas con su prueba, incidencias y sanciones. */
@@ -9,6 +10,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { id } = await params;
   const r = await rep360(s, id);
   if (!r) notFound();
+  // 9w-9 · Dinero (solo con Transacciones › ver): saldo, retenido, cuenta de pagos y los últimos movimientos del libro.
+  const saldo = await saldoRepartidor(s, id), libro = saldo ? await movimientos({ staff: s }, id, null, 8) : null;
   // 30 nov (0258 · revisión de Fable, I2) · Su propia persona: sin sancionar ni levantar (sancionar y levantarSancion lo vuelven a exigir).
-  return <Repartidor360 r={r} puede={{ editar: s.puede("dlv", "editar"), sancionar: s.puede("dlv", "retirar") && !r.suya, banear: s.role === "admin", usuarios: s.puede("usr", "ver") }} />;
+  return <Repartidor360 r={r} saldo={saldo} libro={libro?.filas ?? []} puede={{ editar: s.puede("dlv", "editar"), sancionar: s.puede("dlv", "retirar") && !r.suya, banear: s.role === "admin", usuarios: s.puede("usr", "ver"), pausar: s.puede("tx", "aprobar") }} />;
 }
