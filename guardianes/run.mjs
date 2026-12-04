@@ -26250,7 +26250,7 @@ const guardianes = {
 
   /* 4 dic (9w-5) · documentoVencidoNoRecibe: quien tiene un documento vencido (o le falta uno, o su verificación de antecedentes no está «clear» y al día)
      no recibe pedidos independientes. La base lo decide con la fecha de la CIUDAD (hoy_en_ciudad, nunca current_date): driver_documentos_vigentes (los
-     tres tipos aprobados y sin vencer), driver_antecedentes_vigentes (la más nueva, «clear» y sin pasar su renovación) y driver_papeles_vigentes (los dos);
+     tres tipos aprobados y sin vencer), driver_antecedentes_vigentes (la más nueva con resultado, «clear» y sin pasar su renovación) y driver_papeles_vigentes (los dos);
      driver_indep_requisitos los exige (y el trigger de driver_profiles no deja activar sin ellos); el despacho (driver_puede_recibir_indep, 9w-4) llama a
      driver_papeles_vigentes o a driver_indep_requisitos. Al vencer, la persona queda en pausa con su motivo (driver_indep_al_dia, desde el trigger de
      cada documento y de cada verificación, y el barrido papeles_barrido cada minuto) y vuelve sola cuando el nuevo se aprueba. Al revés: alrevesPapeles. */
@@ -26260,8 +26260,8 @@ const guardianes = {
     const dv = sp(ultimaFn("driver_documentos_vigentes")), av = sp(ultimaFn("driver_antecedentes_vigentes")), pv = sp(ultimaFn("driver_papeles_vigentes"));
     if (!/count\(distinct d\.kind\) = 3 from driver_documents d where d\.user_id = u and d\.status = 'approved' and d\.kind in \('license', 'insurance', 'registration'\) and d\.expires_on >= hoy_en_ciudad\(d\.city_id\)/.test(dv))
       falla(G, MIG, 0, "driver_documentos_vigentes: los tres tipos (licencia, seguro, registro) aprobados y sin vencer en la fecha de la ciudad");
-    if (!/c\.status = 'clear' and c\.renew_due >= hoy_en_ciudad\(c\.city_id\) from driver_background_checks c where c\.user_id = u order by c\.id desc limit 1/.test(av))
-      falla(G, MIG, 0, "driver_antecedentes_vigentes: la verificación MÁS NUEVA, «clear» y sin pasar su renovación (fecha de la ciudad)");
+    if (!/c\.status = 'clear' and c\.renew_due >= hoy_en_ciudad\(c\.city_id\) from driver_background_checks c where c\.user_id = u and c\.completed_at is not null order by c\.id desc limit 1/.test(av))
+      falla(G, MIG, 0, "driver_antecedentes_vigentes: la verificación MÁS NUEVA CON RESULTADO (completed_at), «clear» y sin pasar su renovación (fecha de la ciudad): pedir la renovación no pausa a quien sigue al día; un «consider» nuevo sí manda");
     if (!/select driver_documentos_vigentes\(u\) and driver_antecedentes_vigentes\(u\)/.test(pv)) falla(G, MIG, 0, "driver_papeles_vigentes: documentos Y antecedentes vigentes");
     if (!/driver_papeles_vigentes\(u\)/.test(sp(ultimaFn("driver_indep_requisitos")))) falla(G, MIG, 0, "driver_indep_requisitos exige driver_papeles_vigentes");
     if (!/if new\.indep_status = 'active' and \(tg_op = 'INSERT' or old\.indep_status is distinct from 'active'\) and not driver_indep_requisitos\(new\.user_id\) then raise exception/.test(sp(ultimaFn("driver_profiles_antes"))))
@@ -26275,6 +26275,8 @@ const guardianes = {
     const pb = sp(ultimaFn("papeles_barrido"));
     if (!/where d\.status = 'approved' and d\.expires_on < hoy_en_ciudad\(d\.city_id\)/.test(pb) || !/update driver_documents d set status = 'expired'/.test(pb)) falla(G, MIG, 0, "papeles_barrido: vence lo aprobado cuya fecha pasó (en la ciudad)");
     if (!/where p\.indep_status = 'active' and not driver_papeles_vigentes\(p\.user_id\) limit lim loop perform driver_indep_al_dia\(u\);/.test(pb)) falla(G, MIG, 0, "papeles_barrido: quien sigue activo sin papeles se pausa (red de seguridad)");
+    if (!/where \(p\.indep_status in \('applying', 'review'\) or \(p\.indep_status = 'paused' and p\.indep_status_reason ~ '\^\(papeles:\|antecedentes\$\)'\)\) and driver_indep_requisitos\(p\.user_id\) limit lim loop if driver_indep_al_dia\(u\) = 'active'/.test(pb))
+      falla(G, MIG, 0, "papeles_barrido: quien ya cumple todo (lo último fue la cuenta de pagos, que no dispara nada) y sigue en el alta o en pausa por sus papeles se activa");
     if (!/perform driver_indep_al_dia\(new\.user_id\)/.test(sp(ultimaFn("driver_documents_despues")))) falla(G, MIG, 0, "driver_documents_despues: cada cambio de un documento pone al día a su persona");
     if (!/perform driver_indep_al_dia\(new\.user_id\)/.test(sp(ultimaFn("driver_background_checks_despues")))) falla(G, MIG, 0, "driver_background_checks_despues: cada cambio de la verificación pone al día a su persona");
     for (const fn of ["driver_documentos_vigentes", "driver_antecedentes_vigentes", "driver_papeles_falta", "driver_indep_al_dia", "papeles_barrido", "driver_documents_antes"])
@@ -26357,7 +26359,8 @@ const guardianes = {
 
   /* 4 dic (9w-5) · adversaEnDosPasos: la decisión adversa por antecedentes va en DOS pasos (FCRA): el aviso previo (con la copia del reporte y el resumen
      de derechos, lo manda el proveedor) y la espera que pone la BASE en días hábiles (antecedentes_espera_dias, 5 como mínimo); el aviso final solo pasada
-     la espera y sin una disputa abierta. «consider» nunca lo aprueba una regla ni el proveedor: lo decide una persona del equipo de Confianza
+     la espera y sin una disputa abierta (tras una disputa, aunque se cierre, el final lo decide una persona de Confianza: el reporte pudo cambiar y su
+     corrección queda como señal, revised_result). «consider» nunca lo aprueba una regla ni el proveedor: lo decide una persona del equipo de Confianza
      (conf:aprobar) que no es la persona. Las fechas y la decisión las pone la base; la marca de las funciones (tl.antecedentes) solo la encienden ellas.
      Al revés: alrevesPapeles. */
   adversaEnDosPasos() {
@@ -26377,6 +26380,7 @@ const guardianes = {
       [/if new\.status = 'adverse_pending' then new\.pre_adverse_at := now\(\); new\.adverse_wait_until := dias_habiles_despues\(now\(\), coalesce\(cfg_int\('antecedentes_espera_dias'\), 7\), new\.city_id\);/, "el paso 1 pone el aviso previo y la espera en días hábiles"],
       [/if old\.adverse_wait_until is null or now\(\) < old\.adverse_wait_until then raise exception/, "el aviso final, solo pasada la espera"],
       [/if old\.disputed_at is not null and old\.dispute_closed_at is null then raise exception/, "el aviso final, nunca con una disputa abierta"],
+      [/if old\.disputed_at is not null then if not equipo or quien is null or not equipo_puede\(quien, 'conf', 'aprobar'\) or cuenta_que_queda\(quien\) = cuenta_que_queda\(new\.user_id\) then raise exception/, "tras una disputa, el aviso final lo decide una persona de Confianza (nunca el barrido)"],
       [/if current_setting\('tl\.antecedentes', true\) is distinct from '1' then raise exception 'driver_background_checks: el estado lo cambian sus funciones'/, "el estado lo cambian solo sus funciones"],
       [/if old\.status = 'pending' and new\.result is distinct from 'clear' then raise exception/, "solo un «clear» del proveedor aprueba solo"],
       [/if \(new\.result, new\.decision, new\.decided_by, new\.decided_at, new\.pre_adverse_at, new\.adverse_wait_until, new\.final_adverse_at, new\.completed_at, new\.renew_due\) is distinct from/, "sin cambio de estado, lo decidido no se edita"]];
@@ -26388,8 +26392,11 @@ const guardianes = {
     const k = /\('antecedentes_espera_dias', (\d+), (\d+), (\d+),/.exec(todo);
     if (!k || Number(k[1]) < 5 || Number(k[3]) < 5) falla(G, MIG, 0, "antecedentes_espera_dias: la espera es de 5 días hábiles como mínimo");
     const ap = sp(ultimaFn("antecedentes_aplicar"));
-    if (!/if p_status = 'clear' and k\.status <> 'pending' then return 'ignorado'; end if;/.test(ap) || /'adverse_(pending|final)'/.test(ap)) falla(G, MIG, 0, "antecedentes_aplicar: el proveedor no aprueba un «consider» ni decide la adversa");
-    if (!/where id = p_check and status = 'adverse_pending'/.test(sp(ultimaFn("antecedentes_adversa_final")))) falla(G, MIG, 0, "antecedentes_adversa_final: solo desde el aviso previo");
+    if (!/if p_status = 'clear' and k\.status <> 'pending' then return 'ignorado'; end if;/.test(ap) || /set status = '(adverse|clear|consider)|p_status not in \([^)]*adverse/.test(ap)
+      || /'adverse_final'/.test(ap)) falla(G, MIG, 0, "antecedentes_aplicar: el proveedor no aprueba un «consider» ni decide la adversa");
+    if (!/if p_status in \('clear', 'consider'\) and k\.disputed_at is not null and k\.status in \('consider', 'adverse_pending'\) then perform set_config\('tl\.antecedentes', '1', true\); update driver_background_checks set revised_result = p_status, revised_at = now\(\)/.test(ap))
+      falla(G, MIG, 0, "antecedentes_aplicar: el reporte corregido tras una disputa queda como señal (revised_result) para Confianza, sin decidir nada");
+    if (!/where id = p_check and status = 'adverse_pending' and disputed_at is null/.test(sp(ultimaFn("antecedentes_adversa_final")))) falla(G, MIG, 0, "antecedentes_adversa_final: solo desde el aviso previo y sin disputa (tras una disputa decide una persona)");
     // La marca: solo la encienden las funciones de la base (ningún archivo de la app).
     for (const f of codigo.filter((x) => /^apps\/.+\.tsx?$/.test(x))) {
       const t = sinComent(f);
@@ -26404,13 +26411,18 @@ const guardianes = {
       falla(G, L, 0, "decidirAntecedentes: Confianza › aprobar, nunca sobre su persona, y el aviso previo del proveedor ANTES de la decisión adversa");
     const br = cuerpoFn(l, "barrerPapeles"), iF = br.indexOf("await P.avisoFinal("), iB = br.indexOf("select antecedentes_adversa_final(");
     if (iF < 0 || iB < 0 || iF > iB) falla(G, L, 0, "barrerPapeles: el aviso final del proveedor ANTES de cerrar la decisión adversa");
+    if (!/where k\.status = 'adverse_pending' and k\.adverse_wait_until <= now\(\) and k\.disputed_at is null order by/.test(br) || /dispute_closed_at/.test(br))
+      falla(G, L, 0, "barrerPapeles: el barrido manda el aviso final solo si NUNCA hubo disputa (tras una disputa, aunque se cierre, decide Confianza)");
+    const iF2 = de.indexOf("await P.avisoFinal("), iD2 = de.indexOf("select antecedentes_decidir(");
+    if (iF2 < 0 || iF2 > iD2 || !/if \(!k\.cerrada\) return no\(/.test(de)) falla(G, L, 0, "decidirAntecedentes: el aviso final tras la disputa, con la disputa cerrada y el aviso del proveedor ANTES de cerrar la decisión");
     const ed = cuerpoFn(sinComent(PR), "estadoDe");
     if (!/e\.resultado === "clear" \? \{ estado: "clear", resultado: "clear" \} : e\.resultado === "consider" \? \{ estado: "consider", resultado: "consider" \} : null/.test(ed) || /estado: "adverse/.test(ed))
       falla(G, PR, 0, "estadoDe: el reporte del proveedor dice «clear» o «consider»; la decisión adversa nunca viene de un evento");
   },
 
   /* 4 dic (9w-5) · documentoNuncaPublico: los documentos del repartidor (licencia, seguro, registro) viven SOLO en privado/docs/ (nginx no sirve
-     privado/) y se ven SOLO con un enlace firmado de 5 minutos atado a ESE documento y a ESA sesión, que la ruta vuelve a mirar (quién abre y su permiso)
+     privado/) y se ven SOLO con un enlace firmado de 5 minutos atado a ESE documento y a ESA sesión, que la ruta vuelve a mirar (quién abre y su permiso:
+     su dueño o quien tiene Repartidores › aprobar en su ciudad, nunca solo «ver»)
      antes de entregar (el mismo 404 privado para todo lo demás). La llave del archivo no sale en lo que ven la persona ni la cola; ningún aviso ni correo
      lleva el documento ni su enlace. Al revés: alrevesPapeles. */
   documentoNuncaPublico() {
@@ -26428,8 +26440,8 @@ const guardianes = {
     const pe = cuerpoFn(l, "documentoParaEntregar");
     if (!/if \(hasta < Math\.floor\(ahora \/ 1000\) \|\| hasta > Math\.floor\(ahora \/ 1000\) \+ ENLACE_SEG\) return NO;/.test(pe) || !/timingSafeEqual\(a, b\)/.test(pe) || !/!puedeVer\(d, quien, equipo\)\) return NO;/.test(pe))
       falla(G, L, 0, "documentoParaEntregar: vencido, alargado o con otra firma no abre; y quien lo abre todavía puede verlo");
-    if (!/doc\.user_id === quien \|\| \(!!equipo && equipo\.id === quien && equipo\.puede\("dlv", "ver"\) && \(!equipo\.cities\.length \|\| equipo\.cities\.includes\(doc\.city_id\)\)\)/.test(l))
-      falla(G, L, 0, "puedeVer: su dueño, o el equipo con Repartidores › ver en la ciudad del documento");
+    if (!/doc\.user_id === quien \|\| \(!!equipo && equipo\.id === quien && equipo\.puede\("dlv", "aprobar"\) && \(!equipo\.cities\.length \|\| equipo\.cities\.includes\(doc\.city_id\)\)\)/.test(l))
+      falla(G, L, 0, "puedeVer: su dueño, o el equipo con Repartidores › APROBAR (quien revisa) en la ciudad del documento; Repartidores › ver no abre el archivo (mínimo privilegio)");
     for (const fn of ["misPapeles", "documentosPorRevisar"]) if (/object_key/.test(cuerpoFn(l, fn))) falla(G, L, 0, `${fn}: la llave del archivo no sale (se ve por su enlace firmado)`);
     const r = sinComent(R);
     if (!/const me = await yo\(\);\s*if \(!me\) return no\(\);/.test(r) || !/if \(!p\.ok\) return no\(\);/.test(r) || !/documentoParaEntregar\(id, \{ h: req\.nextUrl\.searchParams\.get\("h"\), f: req\.nextUrl\.searchParams\.get\("f"\) \}, me\.id, s\)/.test(r))

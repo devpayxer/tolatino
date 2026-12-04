@@ -127,9 +127,10 @@ function secretoEnlaces(): string | null {
 }
 const firmaDe = (doc: string, quien: string, hasta: number, s: string) => createHmac("sha256", s).update(`${doc}.${quien}.${hasta}`).digest("hex");
 
-/* ¿Puede esta persona ver este documento? Su dueño, o alguien del equipo con Repartidores › ver en la ciudad del documento. */
+/* ¿Puede esta persona ver este documento? Su dueño, o alguien del equipo con Repartidores › APROBAR (quien lo revisa) en la ciudad del documento. Mínimo
+   privilegio: Repartidores › ver (soporte, ciudad, lectura, moderación) ve la cola, nunca el archivo de una licencia. */
 const puedeVer = (doc: { user_id: string; city_id: string }, quien: string, equipo: Staff | null) =>
-  doc.user_id === quien || (!!equipo && equipo.id === quien && equipo.puede("dlv", "ver") && (!equipo.cities.length || equipo.cities.includes(doc.city_id)));
+  doc.user_id === quien || (!!equipo && equipo.id === quien && equipo.puede("dlv", "aprobar") && (!equipo.cities.length || equipo.cities.includes(doc.city_id)));
 
 /* Pedir el enlace (la pantalla lo pide al tocar «Ver»): null si no existe, ya se purgó o no le toca (lo mismo para los tres). */
 export async function enlaceDocumento(quien: string, docId: string, equipo: Staff | null = null, ahora = Date.now()): Promise<{ url: string; vence: number } | null> {
@@ -317,12 +318,14 @@ export async function recibirEvento(cuerpo: string, firma: string | null): Promi
 }
 
 /* La decisión de una persona del equipo de Confianza (conf:aprobar) sobre un «consider»: aprobar, o empezar la decisión adversa (paso 1: el proveedor
-   manda el aviso previo con la copia del reporte y el resumen de derechos; la base pone la espera en días hábiles). Tras una disputa, aprobar. */
+   manda el aviso previo con la copia del reporte y el resumen de derechos; la base pone la espera en días hábiles). Tras una disputa (el reporte pudo
+   cambiar: la señal «revisado»), aprobar o mandar el aviso final (paso 2: nunca lo manda el barrido si hubo disputa). */
 export async function decidirAntecedentes(s: Staff, checkId: string, decision: unknown): Promise<{ ok: true; estado: string } | No> {
   if (!s.puede("conf", "aprobar")) return no("No tienes permiso para decidir verificaciones.", "You do not have permission to decide checks.");
-  if (!ID.test(checkId) || (decision !== "approve" && decision !== "adverse")) return no("Esa verificación ya no está.", "That check is no longer there.");
-  const k = (await db().query<{ user_id: string; city_id: string; status: string; report_ref: string | null }>(
-    `select user_id::text, city_id, status, report_ref from driver_background_checks where id = $1::bigint`, [checkId])).rows[0];
+  if (!ID.test(checkId) || (decision !== "approve" && decision !== "adverse" && decision !== "adverse_final")) return no("Esa verificación ya no está.", "That check is no longer there.");
+  const k = (await db().query<{ user_id: string; city_id: string; status: string; report_ref: string | null; disputa: boolean; cerrada: boolean; espera: boolean }>(
+    `select user_id::text, city_id, status, report_ref, disputed_at is not null as disputa, dispute_closed_at is not null as cerrada,
+            adverse_wait_until <= now() as espera from driver_background_checks where id = $1::bigint`, [checkId])).rows[0];
   if (!k || (s.cities.length && !s.cities.includes(k.city_id))) return no("Esa verificación ya no está.", "That check is no longer there.");
   if (await esSuPersona(db(), s.id, k.user_id)) return no("Esa verificación es tuya, o de una cuenta que se juntó con la tuya: la decide otra persona del equipo.", "That check is yours, or from an account merged with yours: another team member decides it.");
   if (decision === "adverse") {
@@ -330,14 +333,23 @@ export async function decidirAntecedentes(s: Staff, checkId: string, decision: u
     const av = await P.avisoPrevio(k.report_ref, `pre-${checkId}`);
     if (!av.ok) return no("El proveedor no pudo mandar el aviso previo. Intenta otra vez.", "The provider could not send the pre-adverse notice. Try again.");
   }
+  if (decision === "adverse_final") {
+    if (k.status !== "adverse_pending" || !k.disputa) return no("Eso ya cambió. Vuelve a abrirlo.", "That already changed. Open it again.");
+    if (!k.cerrada) return no("La disputa sigue abierta con el proveedor: espera a que la cierre.", "The dispute is still open with the provider: wait until it closes it.");
+    if (!k.espera) return no("La espera de la decisión adversa no ha terminado.", "The adverse action waiting period has not ended.");
+    const af = await P.avisoFinal(k.report_ref, `fin-${checkId}`);
+    if (!af.ok) return no("El proveedor no pudo mandar el aviso final. Intenta otra vez.", "The provider could not send the final notice. Try again.");
+  }
   try {
     const estado = await tx(async (c) => {
       const x = (await c.query<{ x: string }>(`select antecedentes_decidir($1::bigint, $2::uuid, $3) as x`, [checkId, s.id, decision])).rows[0]!.x;
-      await auditar(c, { actor: s.id, action: decision === "approve" ? "repartidor.antecedentes.aprobar" : "repartidor.antecedentes.adversa_previo", targetKind: "user", targetId: k.user_id,
-        city: k.city_id, after: { decision: decision === "approve" ? "aprobada" : "aviso previo de decisión adversa", ref: { verificacion: checkId, estado: x } } });
+      await auditar(c, { actor: s.id, action: decision === "approve" ? "repartidor.antecedentes.aprobar" : decision === "adverse" ? "repartidor.antecedentes.adversa_previo" : "repartidor.antecedentes.adversa_final",
+        targetKind: "user", targetId: k.user_id, city: k.city_id,
+        after: { decision: decision === "approve" ? "aprobada" : decision === "adverse" ? "aviso previo de decisión adversa" : "aviso final de decisión adversa (tras la disputa)", ref: { verificacion: checkId, estado: x } } });
       return x;
     });
     if (decision === "adverse") await avisarA(k.user_id, "drv_antecedentes_aviso", {}, `bgc-previo:${checkId}`);
+    if (decision === "adverse_final") await avisarA(k.user_id, "drv_antecedentes_aviso", {}, `bgc-final:${checkId}`);
     return { ok: true, estado };
   } catch (e) {
     return { ok: false, msg: enPalabras(e) };
@@ -345,10 +357,13 @@ export async function decidirAntecedentes(s: Staff, checkId: string, decision: u
 }
 
 /* El estado de la verificación para el equipo (Repartidor 360°, 9w-9): solo el estado y sus fechas, y solo para Confianza (conf:ver). */
-export async function antecedentesDe(s: Staff, userId: string): Promise<{ estado: string; resultado: string | null; previo: string | null; espera: string | null; final: string | null; renovar: string | null } | null> {
+export async function antecedentesDe(s: Staff, userId: string): Promise<{ estado: string; resultado: string | null; previo: string | null; espera: string | null; final: string | null; renovar: string | null;
+  disputa: string | null; disputaCerrada: string | null; revisado: string | null } | null> {
   if (!s.puede("conf", "ver") || !UUID.test(userId)) return null;
-  const r = (await db().query<{ estado: string; resultado: string | null; previo: string | null; espera: string | null; final: string | null; renovar: string | null; city_id: string }>(
-    `select status as estado, result as resultado, ${ISO("pre_adverse_at")} as previo, ${ISO("adverse_wait_until")} as espera, ${ISO("final_adverse_at")} as final, renew_due::text as renovar, city_id
+  const r = (await db().query<{ estado: string; resultado: string | null; previo: string | null; espera: string | null; final: string | null; renovar: string | null;
+    disputa: string | null; disputaCerrada: string | null; revisado: string | null; city_id: string }>(
+    `select status as estado, result as resultado, ${ISO("pre_adverse_at")} as previo, ${ISO("adverse_wait_until")} as espera, ${ISO("final_adverse_at")} as final, renew_due::text as renovar,
+            ${ISO("disputed_at")} as disputa, ${ISO("dispute_closed_at")} as "disputaCerrada", revised_result as revisado, city_id
        from driver_background_checks where user_id = $1::uuid order by id desc limit 1`, [userId])).rows[0];
   if (!r || (s.cities.length && !s.cities.includes(r.city_id))) return null;
   const { city_id: _c, ...x } = r;
@@ -374,8 +389,12 @@ export async function simCompletarAntecedentes(userId: string, invitacion: strin
    adversas cuya espera terminó (sin disputa abierta) y la purga de los archivos que ya no valen. */
 export async function barrerPapeles(): Promise<{ vencidos: number; avisos: number; finales: number; purgados: number }> {
   const U = await import("./barrido-uno"), B = new U.Fallos("papeles");
-  const v = (await db().query<{ x: { documentos: number; verificaciones: number; pausados: number } }>(`select papeles_barrido(500) as x`)).rows[0]!.x;
+  const v = (await db().query<{ x: { documentos: number; verificaciones: number; pausados: number; activados: string[] } }>(`select papeles_barrido(500) as x`)).rows[0]!.x;
   let avisos = 0, finales = 0, purgados = 0;
+  // Quien el barrido activó (ya cumplía todo; lo último fue la cuenta de pagos): su aviso, una vez por activación (la hora en que quedó activa).
+  const activados = v.activados?.length ? (await db().query<{ u: string; t: string }>(
+    `select user_id::text as u, extract(epoch from indep_status_at)::bigint::text as t from driver_profiles where user_id = any($1::uuid[]) and indep_status = 'active'`, [v.activados])).rows : [];
+  await B.cada(activados, (a) => a.u, async (a) => { await avisarA(a.u, "drv_indep_activo", {}, `indep-activo:${a.u}:${a.t}`); avisos++; });
   // Los avisos: lo aprobado que vence en 30 días o menos (y lo que venció hoy), de quien sigue en el alta o activo.
   const vencen = (await db().query<{ id: string; user_id: string; kind: TipoDoc; vence: string; dias: number; status: string }>(
     `select d.id::text, d.user_id::text, d.kind, d.expires_on::text as vence, d.expires_on - hoy_en_ciudad(d.city_id) as dias, d.status
@@ -391,10 +410,11 @@ export async function barrerPapeles(): Promise<{ vencidos: number; avisos: numbe
     await avisarA(d.user_id, "drv_doc_vence", { doc: NOMBRE_DOC[d.kind], fecha: f.es, fecha_en: f.en }, `doc-vence:${d.id}:${tramo}`);
     avisos++;
   });
-  // Paso 2 de la decisión adversa: el aviso final (lo manda el proveedor), y después la base (que vuelve a exigir la espera y que no haya disputa).
+  // Paso 2 de la decisión adversa: el aviso final (lo manda el proveedor), y después la base (que vuelve a exigir la espera). Con una disputa, nunca el
+  // barrido: lo decide una persona de Confianza (decidirAntecedentes, «adverse_final»).
   const due = (await db().query<{ id: string; report_ref: string | null; user_id: string; city_id: string }>(
     `select k.id::text, k.report_ref, k.user_id::text, k.city_id from driver_background_checks k
-      where k.status = 'adverse_pending' and k.adverse_wait_until <= now() and (k.disputed_at is null or k.dispute_closed_at is not null) order by k.adverse_wait_until, k.id limit 50`)).rows;
+      where k.status = 'adverse_pending' and k.adverse_wait_until <= now() and k.disputed_at is null order by k.adverse_wait_until, k.id limit 50`)).rows;
   await B.cada(due, (k) => k.id, async (k) => {
     if (!(await P.avisoFinal(k.report_ref, `fin-${k.id}`)).ok) throw new Error("el proveedor no mandó el aviso final");
     await tx(async (c) => {

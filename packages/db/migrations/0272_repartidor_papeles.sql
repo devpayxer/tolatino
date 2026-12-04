@@ -13,12 +13,14 @@
 --     inserción, con fecha y versión) y la verificación (driver_background_checks): NO nace sin un consentimiento de la misma persona, reciente, de la
 --     versión vigente y sin usar. Los datos sensibles (SSN, fecha de nacimiento) los escribe la persona en la página del proveedor; aquí solo el estado y
 --     los ids del proveedor. «consider» lo decide una persona del equipo (conf:aprobar), nunca una regla. Decisión adversa en dos pasos: aviso previo,
---     espera de N días hábiles que pone la base, aviso final (solo pasada la espera y sin disputa abierta). Cada cambio de estado pasa por sus funciones.
+--     espera de N días hábiles que pone la base, aviso final (solo pasada la espera y sin disputa abierta; tras una disputa lo decide una persona de
+--     Confianza, nunca el barrido, y el reporte corregido queda como señal en revised_result). Cada cambio de estado pasa por sus funciones.
 -- (4) driver_background_events: lo que avisa el proveedor (webhook firmado), SOLO INSERCIÓN e idempotente por (proveedor, id del evento). Sin el cuerpo.
 -- (5) Lo que exige ser independiente activo (driver_indep_requisitos, 0268/0269): documentos aprobados y vigentes, antecedentes «clear» vigentes y la
 --     cuenta de pagos habilitada. driver_papeles_vigentes(u) (documentos y antecedentes) es la que llama el despacho (9w-4: driver_puede_recibir_indep).
 --     driver_indep_al_dia(u) activa a quien ya cumple y PAUSA a quien deja de cumplir por sus papeles (y lo vuelve a activar cuando vuelven a valer).
--- (6) papeles_barrido(): vence documentos y verificaciones y pausa a quien se quedó sin papeles (el barrido central, cada minuto).
+-- (6) papeles_barrido(): vence documentos y verificaciones, pausa a quien se quedó sin papeles y activa a quien ya cumple todo (el barrido central,
+--     cada minuto).
 -- compatible: tablas y funciones nuevas que la app anterior no usa; driver_indep_requisitos solo deja pasar a quien cumple TODO (hasta hoy, nadie).
 begin;
 set local lock_timeout = '5s';
@@ -251,6 +253,8 @@ create table if not exists driver_background_checks (
   final_adverse_at   timestamptz,
   disputed_at        timestamptz,
   dispute_closed_at  timestamptz,
+  revised_result     text check (revised_result in ('clear', 'consider')),
+  revised_at         timestamptz,
   completed_at       timestamptz,
   renew_due          date,
   created_at         timestamptz not null default now(),
@@ -261,7 +265,8 @@ create table if not exists driver_background_checks (
   constraint driver_background_checks_decision check ((decision is null) = (decided_by is null) and (decision is null) = (decided_at is null)),
   constraint driver_background_checks_previo check (status not in ('adverse_pending', 'adverse_final')
                        or (decision = 'adverse' and pre_adverse_at is not null and adverse_wait_until > pre_adverse_at)),
-  constraint driver_background_checks_final check ((status = 'adverse_final') = (final_adverse_at is not null) and (final_adverse_at is null or final_adverse_at >= adverse_wait_until))
+  constraint driver_background_checks_final check ((status = 'adverse_final') = (final_adverse_at is not null) and (final_adverse_at is null or final_adverse_at >= adverse_wait_until)),
+  constraint driver_background_checks_revisado check ((revised_result is null) = (revised_at is null) and (revised_result is null or disputed_at is not null))
 );
 create unique index if not exists driver_background_checks_vivo on driver_background_checks (user_id) where status in ('invited', 'pending', 'consider', 'adverse_pending');
 create unique index if not exists driver_background_checks_reporte on driver_background_checks (provider, report_ref) where report_ref is not null;
@@ -271,11 +276,14 @@ create index if not exists driver_background_checks_persona on driver_background
 create index if not exists driver_background_checks_espera on driver_background_checks (adverse_wait_until) where status = 'adverse_pending';
 create index if not exists driver_background_checks_renovar on driver_background_checks (renew_due) where status = 'clear';
 create index if not exists driver_background_checks_revisar on driver_background_checks (city_id, updated_at, id) where status in ('consider', 'adverse_pending');
+-- Quien sigue en el alta o en pausa (el barrido mira si ya cumple todo: la cuenta de pagos no dispara nada aquí).
+create index if not exists driver_profiles_indep_por_activar on driver_profiles (user_id) where indep_status in ('applying', 'review', 'paused');
 
--- Una verificación vigente: la más nueva de la persona está «clear» y no pasó su renovación.
+-- Una verificación vigente: la más nueva de la persona CON RESULTADO (completed_at) está «clear» y no pasó su renovación. Pedir la renovación (una
+-- invitada o en curso, sin resultado) no quita la «clear» que sigue al día; un «consider» o una adversa nuevos sí mandan.
 create or replace function driver_antecedentes_vigentes(u uuid) returns boolean language sql stable as $$
   select coalesce((select c.status = 'clear' and c.renew_due >= hoy_en_ciudad(c.city_id)
-                     from driver_background_checks c where c.user_id = u order by c.id desc limit 1), false)
+                     from driver_background_checks c where c.user_id = u and c.completed_at is not null order by c.id desc limit 1), false)
 $$;
 
 -- El estado lo cambian SOLO estas funciones (marca tl.antecedentes); quién decide «consider» y la adversa, también la marca tl.antecedentes_equipo.
@@ -320,8 +328,9 @@ begin
        is distinct from (old.result, old.decision, old.decided_by, old.decided_at, old.pre_adverse_at, old.adverse_wait_until, old.final_adverse_at, old.completed_at, old.renew_due) then
       raise exception 'driver_background_checks: lo decidido no se edita (la espera y la renovación las pone la base)';
     end if;
-    if (new.disputed_at, new.dispute_closed_at) is distinct from (old.disputed_at, old.dispute_closed_at) and current_setting('tl.antecedentes', true) is distinct from '1' then
-      raise exception 'driver_background_checks: la disputa la anota el proveedor';
+    if (new.disputed_at, new.dispute_closed_at, new.revised_result, new.revised_at) is distinct from (old.disputed_at, old.dispute_closed_at, old.revised_result, old.revised_at)
+       and current_setting('tl.antecedentes', true) is distinct from '1' then
+      raise exception 'driver_background_checks: la disputa y el reporte corregido los anota el proveedor';
     end if;
     new.updated_at := now();
     return new;
@@ -339,6 +348,7 @@ begin
   new.decision := old.decision; new.decided_by := old.decided_by; new.decided_at := old.decided_at;
   new.pre_adverse_at := old.pre_adverse_at; new.adverse_wait_until := old.adverse_wait_until; new.final_adverse_at := old.final_adverse_at;
   new.completed_at := old.completed_at; new.renew_due := old.renew_due;
+  new.revised_result := old.revised_result; new.revised_at := old.revised_at;
   if old.result is not null then new.result := old.result; end if;
   if old.status in ('pending', 'invited') and new.status not in ('clear', 'consider') then new.result := old.result; end if;
   -- «consider» lo decide una PERSONA del equipo (conf:aprobar), nunca una regla; y la decisión adversa también.
@@ -367,6 +377,13 @@ begin
     -- Paso 2: el aviso final, solo pasada la espera y sin una disputa abierta.
     if old.adverse_wait_until is null or now() < old.adverse_wait_until then raise exception 'driver_background_checks: la espera de la decisión adversa no ha terminado'; end if;
     if old.disputed_at is not null and old.dispute_closed_at is null then raise exception 'driver_background_checks: hay una disputa abierta con el proveedor'; end if;
+    -- Tras una disputa el reporte pudo cambiar: el final lo decide una PERSONA de Confianza (antecedentes_decidir), nunca el barrido.
+    if old.disputed_at is not null then
+      if not equipo or quien is null or not equipo_puede(quien, 'conf', 'aprobar') or cuenta_que_queda(quien) = cuenta_que_queda(new.user_id) then
+        raise exception 'driver_background_checks: tras una disputa, la decisión final la toma una persona de Confianza';
+      end if;
+      new.decided_by := quien; new.decided_at := now();
+    end if;
     new.final_adverse_at := now();
   end if;
   if new.status = 'expired' and old.status = 'clear' and old.renew_due >= hoy_en_ciudad(new.city_id) then raise exception 'driver_background_checks: todavía no toca renovar'; end if;
@@ -391,6 +408,23 @@ begin
   select * into k from driver_background_checks where id = p_check for update;
   if k.id is null then raise exception 'antecedentes: la verificación % no existe', p_check; end if;
   if p_status not in ('pending', 'clear', 'consider', 'expired', 'cancelled', 'dispute', 'dispute_closed') then raise exception 'antecedentes: estado del proveedor inválido (%)', p_status; end if;
+  -- Lo que llegó antes de tiempo NO se anota: se lanza, el webhook contesta 500 y el proveedor lo reintenta (cuando ya se pueda aplicar).
+  if p_status = 'dispute' and k.status in ('invited', 'pending') then raise exception 'antecedentes: la disputa llegó antes que el reporte (el proveedor reintenta)'; end if;
+  if p_status = 'dispute_closed' and k.disputed_at is null then raise exception 'antecedentes: el cierre de la disputa llegó antes que la disputa (el proveedor reintenta)'; end if;
+  -- Fuera de orden: el reporte llegó antes que la invitación completada. Primero en curso y después el resultado, aquí mismo.
+  if p_status in ('clear', 'consider') and k.status = 'invited' then
+    perform set_config('tl.antecedentes', '1', true);
+    update driver_background_checks set status = 'pending' where id = k.id;
+    perform set_config('tl.antecedentes', '0', true);
+    k.status := 'pending';
+  end if;
+  -- El reporte corregido tras una disputa: queda la señal (revised_result) para Confianza, que decide; no aprueba ni cierra nada solo.
+  if p_status in ('clear', 'consider') and k.disputed_at is not null and k.status in ('consider', 'adverse_pending') then
+    perform set_config('tl.antecedentes', '1', true);
+    update driver_background_checks set revised_result = p_status, revised_at = now(), report_ref = coalesce(report_ref, p_report) where id = k.id;
+    perform set_config('tl.antecedentes', '0', true);
+    return 'aplicado';
+  end if;
   if p_status = 'clear' and k.status <> 'pending' then return 'ignorado'; end if;            -- un «clear» tardío sobre un «consider» no lo aprueba
   if p_status = 'consider' and k.status <> 'pending' then return 'ignorado'; end if;
   if p_status = 'pending' and k.status <> 'invited' then return 'ignorado'; end if;
@@ -408,28 +442,34 @@ begin
   return 'aplicado';
 end $$;
 
--- La decisión de una persona del equipo sobre un «consider» (o tras una disputa): aprobar o empezar la decisión adversa (paso 1).
+-- La decisión de una persona del equipo sobre un «consider»: aprobar o empezar la decisión adversa (paso 1). Tras una disputa (el reporte pudo cambiar:
+-- revised_result), aprobar o mandar el aviso final (paso 2, pasada la espera y con la disputa cerrada; el trigger lo vuelve a exigir).
 create or replace function antecedentes_decidir(p_check bigint, p_staff uuid, p_decision text) returns text language plpgsql as $$
-declare k driver_background_checks;
+declare k driver_background_checks; a text;
 begin
   select * into k from driver_background_checks where id = p_check for update;
   if k.id is null then raise exception 'antecedentes: la verificación % no existe', p_check; end if;
-  if p_decision not in ('approve', 'adverse') then raise exception 'antecedentes: decisión inválida'; end if;
+  if p_decision not in ('approve', 'adverse', 'adverse_final') then raise exception 'antecedentes: decisión inválida'; end if;
   if p_decision = 'adverse' and k.status <> 'consider' then raise exception 'antecedentes: la decisión adversa empieza sobre un «consider»'; end if;
   if p_decision = 'approve' and k.status not in ('consider', 'adverse_pending') then raise exception 'antecedentes: solo se aprueba un «consider» (o tras la disputa)'; end if;
+  if p_decision = 'adverse_final' and (k.status <> 'adverse_pending' or k.disputed_at is null) then
+    raise exception 'antecedentes: el aviso final lo decide el equipo solo tras una disputa (sin disputa lo manda el barrido)';
+  end if;
+  a := case p_decision when 'approve' then 'clear' when 'adverse' then 'adverse_pending' else 'adverse_final' end;
   perform set_config('tl.antecedentes', '1', true);
   perform set_config('tl.antecedentes_equipo', '1', true);
-  update driver_background_checks set status = case p_decision when 'approve' then 'clear' else 'adverse_pending' end, decided_by = p_staff where id = k.id;
+  update driver_background_checks set status = a, decided_by = p_staff where id = k.id;
   perform set_config('tl.antecedentes_equipo', '0', true);
   perform set_config('tl.antecedentes', '0', true);
-  return case p_decision when 'approve' then 'clear' else 'adverse_pending' end;
+  return a;
 end $$;
 
--- Paso 2 de la decisión adversa: el aviso final (el barrido, pasada la espera y sin disputa abierta; el trigger lo vuelve a exigir).
+-- Paso 2 de la decisión adversa: el aviso final (el barrido, pasada la espera y SIN disputa; el trigger lo vuelve a exigir). Con una disputa, nunca:
+-- lo decide una persona de Confianza (antecedentes_decidir).
 create or replace function antecedentes_adversa_final(p_check bigint) returns text language plpgsql as $$
 begin
   perform set_config('tl.antecedentes', '1', true);
-  update driver_background_checks set status = 'adverse_final' where id = p_check and status = 'adverse_pending';
+  update driver_background_checks set status = 'adverse_final' where id = p_check and status = 'adverse_pending' and disputed_at is null;
   perform set_config('tl.antecedentes', '0', true);
   return (select status from driver_background_checks where id = p_check);
 end $$;
@@ -523,7 +563,7 @@ create trigger driver_background_checks_despues after update of status on driver
 -- Vence lo aprobado cuya fecha pasó (en la ciudad), vence las verificaciones que tocaba renovar y pone al día (pausa) a cada persona afectada.
 -- Por tandas (lim): lo que quede, la vuelta siguiente.
 create or replace function papeles_barrido(lim integer default 500) returns jsonb language plpgsql as $$
-declare nd integer; nc integer; np integer := 0; u uuid;
+declare nd integer; nc integer; np integer := 0; u uuid; act uuid[] := '{}';
 begin
   with v as (select d.id from driver_documents d where d.status = 'approved' and d.expires_on < hoy_en_ciudad(d.city_id)
               order by d.expires_on, d.id limit lim for update skip locked),
@@ -539,7 +579,14 @@ begin
   for u in select p.user_id from driver_profiles p where p.indep_status = 'active' and not driver_papeles_vigentes(p.user_id) limit lim loop
     perform driver_indep_al_dia(u); np := np + 1;
   end loop;
-  return jsonb_build_object('documentos', nd, 'verificaciones', nc, 'pausados', np);
+  -- Quien ya cumple todo y sigue en el alta o en pausa por sus papeles (lo último en arreglarse fue la cuenta de pagos, que no dispara nada aquí): se
+  -- activa. Índice driver_profiles_indep_por_activar; a quien activa lo devuelve para su aviso.
+  for u in select p.user_id from driver_profiles p
+            where (p.indep_status in ('applying', 'review') or (p.indep_status = 'paused' and p.indep_status_reason ~ '^(papeles:|antecedentes$)'))
+              and driver_indep_requisitos(p.user_id) limit lim loop
+    if driver_indep_al_dia(u) = 'active' then act := act || u; end if;
+  end loop;
+  return jsonb_build_object('documentos', nd, 'verificaciones', nc, 'pausados', np, 'activados', to_jsonb(act));
 end $$;
 
 -- ════════════════════ Avisos al repartidor ════════════════════

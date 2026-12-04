@@ -93,7 +93,7 @@ async function preparar() {
     if (!p.ok) throw new Error(`pedir: ${p.msg.es}`);
     return { ...p, inv: new URL(p.url, 'http://x').searchParams.get('inv'), consentimiento: c.consentimiento };
   };
-  const verif = async (id) => v1(`select status, result, decision, decided_by::text, pre_adverse_at, adverse_wait_until, final_adverse_at, report_ref, renew_due::text from driver_background_checks where id = $1::bigint`, [id]);
+  const verif = async (id) => v1(`select status, result, decision, decided_by::text, revised_result, disputed_at, pre_adverse_at, adverse_wait_until, final_adverse_at, report_ref, renew_due::text from driver_background_checks where id = $1::bigint`, [id]);
   const cerrar = async () => { await C.query('rollback').catch(() => {}); await C.end().catch(() => {}); fs.rmSync(dir, { recursive: true, force: true }); };
   return { C, B, P, PAP, M, almacen, avisos, suelta, falla, v1, atrasar, cerrar, usuario, repartidor, equipo, ana, bea, rafa, sole, cris, archivo, fecha, subir, aprobar, estado, banco, papelesListos, pedir, verif };
 }
