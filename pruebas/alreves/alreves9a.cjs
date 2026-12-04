@@ -1,5 +1,5 @@
 // Prueba al revés de los guardianes de 9a: pruebaSinSecretos, sinEnConstruccion, revisionVeCiudadAbierta, launchConDestino (y su caso al
-// derecho: «→ 9w-3» pasa), e2eEnElRepo, internasSembradas y la parte nueva de pedidoHorasOpcionales («antes de las null»). Se inyecta el defecto, el guardián
+// derecho: «→ 9w-3» pasa), e2eEnElRepo, internasSembradas, dobleDeCadaImport y la parte nueva de pedidoHorasOpcionales («antes de las null»). Se inyecta el defecto, el guardián
 // debe fallar con SU mensaje ([nombre]); se restaura. «crear»: se crea el archivo, se corre y se borra. Los secretos de mentira se arman en
 // el momento (este archivo no lleva ninguno).
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
@@ -41,6 +41,8 @@ const casos = [
   ['e2eEnElRepo', PR, '# ', '# Prueba nueva `zzpq9q` que nadie subió.\n# '],
   // internasSembradas: una tabla con internas sin su fila sembrada en nota9u2
   ['internasSembradas', 'pruebas/e2e/nota9u2.cjs', 'insert into driver_documents (', 'insert into driver_documentz ('],
+  // dobleDeCadaImport: la lib gana un import y la prueba no le pasa su doble
+  ['dobleDeCadaImport', 'pruebas/e2e/barr9t9b.cjs', ", './admin': {}, './ruta-servidor': {} });", ", './ruta-servidor': {} });"],
   // pedidoHorasOpcionales (9a): la hora de respuesta interpolada tal cual
   ['pedidoHorasOpcionales', PED, 'Si no respondes antes de las ${plazo}, se cancela solo.`', 'Si no respondes antes de las ${x.responde}, se cancela solo.`'],
 ];

@@ -543,7 +543,7 @@ const ok = (x, m) => { if (x) { n++; console.log('  ✓', m); } else { malas++; 
     // ── 28 · ofertas: dos ofertas de reparto que vencieron; el aviso al negocio de la primera lanza → el de la segunda sale ──
     {
       const OF = cargar('apps/web/lib/repartidor-ofertas.ts', { './config': {}, './db': base, './reparto-comun': { detPanel: (x) => x, KIND_REPARTO: "('order')", listoParaRepartoSql: () => 'true', NUM_REPARTO: /x/ },
-        './ruta': {}, './avisos': AVISOS });
+        './ruta': {}, './avisos': AVISOS, './admin': {}, './ruta-servidor': {} }); // las de 9w-4 (despacho): vencerOfertas no las usa (su-persona la carga real el cargador)
       const [o1, o2] = await opsLibres(2);
       for (const o of [o1, o2]) await replica(() => c.query(`insert into delivery_offers (operation_id, business_id, city_id, expires_at, status) values ($1::bigint, $2, $3, now() - interval '1 minute', 'open')`, [o.id, o.biz, o.city]));
       sinVeneno(); rompe = (b, ref) => b === o1.biz && ref?.[1] === o1.num;

@@ -8179,6 +8179,33 @@ const guardianes = {
     for (const t of tablas) if (!new RegExp(`insert into ${t}\\b`).test(n)) falla(G, N, 0, `la tabla «${t}» tiene columnas internas y nota9u2 no le siembra una fila (insert into ${t}): sus datos saldrían vacíos`);
   },
 
+  /* 4 dic · Una prueba que carga una lib del servidor con dobles (pruebas/lib/ts-servidor.cjs: cargar(lib, { './x': doble })) pasa un doble por
+     CADA import relativo que no es de tipos, salvo los que el cargador resuelve solo (AUTO, la misma lista que ts-servidor.cjs). Si la lib gana un
+     import, la prueba se cae al cargar («importa ./admin: pásalo en stubs»): pasó con repartidor-ofertas.ts en 9w-4 (barr9t9b) y solo lo vio el CI.
+     Solo mira los dobles escritos en el sitio (objeto literal sin «...»). Al revés (alreves9a): quitar un doble de barr9t9b. */
+  dobleDeCadaImport() {
+    const G = "dobleDeCadaImport";
+    const AUTO = /(^|\/)(barrido-uno|periodo-pro|origen-pruebas|dinero-comun|llave-sql|su-persona|dos-idiomas|idioma|llaves-proveedores)$/;
+    const archivos = [], andar = (d) => { for (const f of readdirSync(d)) { const p = `${d}/${f}`; if (f === "node_modules") continue; if (statSync(p).isDirectory()) andar(p); else if (f.endsWith(".cjs")) archivos.push(p); } };
+    andar("pruebas");
+    let vistos = 0;
+    for (const a of archivos) {
+      const t = readFileSync(a, "utf8");
+      for (const m of t.matchAll(/cargar\('(apps\/web\/lib\/[^']+\.ts)',\s*\{/g)) {
+        if (t[m.index - 1] === '"') continue; // dentro de un texto (los casos de un al revés)
+        const i = m.index + m[0].length - 1; let d = 0, j = i;
+        for (; j < t.length; j++) { if (t[j] === "{") d++; else if (t[j] === "}" && --d === 0) break; }
+        const obj = t.slice(i, j + 1);
+        if (obj.includes("...") || !existsSync(m[1])) continue;
+        vistos++;
+        const claves = new Set([...obj.matchAll(/['"](\.{1,2}\/[^'"]+)['"]\s*:/g)].map((x) => x[1]));
+        const faltan = [...readFileSync(m[1], "utf8").matchAll(/^import\s+(?!type\b)[^;]*?from\s+["'](\.{1,2}\/[^"']+)["']/gm)].map((x) => x[1]).filter((x) => !AUTO.test(x) && !claves.has(x));
+        if (faltan.length) falla(G, a, t.slice(0, m.index).split("\n").length, `carga ${m[1]} sin doble para ${faltan.join(", ")}: la prueba se caería al cargar (pásalos en stubs)`);
+      }
+    }
+    if (vistos < 100) falla(G, "pruebas/", 0, `solo ${vistos} cargas con dobles: ¿cambió la forma de llamar a cargar?`);
+  },
+
   /* 8i · Las cuentas de revisión, acotadas (fase8-apps.md §6 #24): es una entrada SIN SMS. El código fijo se lee del entorno SOLO por uno de los
      cuatro nombres REVISION_CODIGO_{APP} (nunca otra variable), es de 6 dígitos, vale solo para el teléfono de una cuenta ACTIVA con el
      interruptor encendido (en producción, además, app.tiendas.publico: Fase 9), se vuelve a revisar al verificar, tiene su tope por hora, se
