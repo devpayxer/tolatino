@@ -7044,6 +7044,8 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   (8) La vuelta de un Mandao se abre sola al entregarse la ida; la de un Envío espera al despacho de 9w-4.
   (9) Al borrar la cuenta, por ahora la dirección y el «cada semana» de quien pidió se seudonimizan; vaciarlos va a 9w-12 (LAUNCH). Al fusionar
   cuentas, quien pidió el envío no se mueve.
+  (10) La forma de entrega (en mano con el código o en la puerta con foto) la elige quien pide; el repartidor nunca. El repartidor no cancela
+  el envío: lo suelta para que lo tome otro; solo al recoger puede negarse (algo prohibido o abierto, plan §3.8) y eso sí lo cancela.
 
 ## El sandbox por https://pruebas.tolatino.com (3 dic, Paquete 8-0) — hecho: cifrado de punta a punta
 

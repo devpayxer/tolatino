@@ -5632,5 +5632,13 @@ hecha o apagada por su interruptor con la decisión del fundador._
       como promete el inventario; las cotizaciones atadas siguen la retención del viaje; al borrar la cuenta se vacía la dirección de quien pidió
       en `shipment_parties` y se terminan sus `mandao_recurrences` (hoy el mapa de datos los seudonimiza). Al fusionar cuentas,
       `shipments.requested_by` no se mueve (fusión «no»): decidir si se mueve.
+- [ ] **→ 9w-4** · **La foto de prueba atada a su envío (revisión de 9w-3):** hoy `delivery_leg_proofs` exige una foto privada de quien sube, pero
+      no que sea de ESE envío: falta que la subida la guarde con `owner_id` = el `operation_id` del tramo, `unique (media_id)` en las pruebas (una
+      foto no prueba dos tramos) y que sea reciente (subida en el tramo en curso, no una vieja de la galería).
+- [ ] **→ 9w-11** · **La acción única del link no se gasta a medias (revisión de 9w-3):** hoy la otra persona puede gastar su única acción sin
+      completar lo que falta (pone la hora y no la dirección, y el envío queda esperando sin link útil). El servidor calcula lo pendiente (dirección,
+      hora o las dos) y rechaza, sin gastar la acción, lo que no lo completa.
+- [ ] **→ 9w-11** · **El link se ata al dispositivo con un gesto, no al abrirlo (revisión de 9w-3):** hoy se ata en el primer GET, y la vista previa
+      de WhatsApp o del SMS puede quedárselo antes que la persona. Atar con un POST (un toque de la persona en la página), nunca con la lectura.
 - [ ] **→ 9w-10** · **Pantallas de Envíos y Mandao:** el servidor (`lib/reparto-envios.ts`) y la base están; faltan el panel del negocio, la vista
       del link y la del repartidor (espera diseño, regla 7). Cuando haya pantalla, prueba de navegador con capturas a 390 y 1360.
