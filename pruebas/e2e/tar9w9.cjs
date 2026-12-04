@@ -14,7 +14,7 @@ const path = require('path'), http = require('http'), { execSync } = require('ch
 const { cargar } = require('../lib/ts-servidor.cjs');
 const RAIZ = path.resolve(__dirname, '..', '..');
 const { Client } = require(path.join(RAIZ, 'apps/web/node_modules/pg'));
-if (!process.env.DATABASE_URL) { console.error('✗ falta DATABASE_URL'); process.exit(1); }
+if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL'); process.exit(1); }
 let fallas = 0, checks = 0;
 const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}`); } };
 
@@ -42,7 +42,7 @@ async function parteA() {
   console.log('A. La librería real contra la base (una transacción que se deshace)');
   await new Promise((r) => osrm.listen(0, '127.0.0.1', r));
   process.env.OSRM_URL = `http://127.0.0.1:${osrm.address().port}`;
-  const C = new Client({ connectionString: process.env.DATABASE_URL });
+  const C = new Client({ connectionString: ENT.DBURL });
   await C.connect();
   await C.query('begin');
   let sp = 0;
