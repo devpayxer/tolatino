@@ -167,6 +167,9 @@ declare q delivery_quotes; base leg_charges; cancel integer;
 begin
   if tg_op = 'DELETE' then raise exception 'leg_charges: nada se borra (estados)'; end if;
   if tg_op = 'INSERT' then
+    -- El mismo cobro pedido otra vez (la misma llave): no es otro ni se vuelve a revisar (la cotización pudo vencer); la fila no se escribe y quien
+    -- pidió lee la que quedó («on conflict do nothing» no alcanza: este trigger corre antes de mirar la llave).
+    if exists (select 1 from leg_charges x where x.idem_key = new.idem_key) then return null; end if;
     if not repartidor_dinero_on(new.payer_user) then raise exception 'leg_charges: el dinero de los repartidores está apagado (repartidor.dinero)'; end if;
     if new.status <> 'pending' or new.pi is not null or new.driver_user is not null or new.refunded_cents <> 0 then
       raise exception 'leg_charges: un cobro nace pendiente, sin intento, sin repartidor y sin devoluciones';
@@ -278,6 +281,8 @@ declare c leg_charges; ya bigint;
 begin
   if tg_op = 'DELETE' then raise exception 'leg_charge_refunds: nada se borra (estados)'; end if;
   if tg_op = 'INSERT' then
+    -- La misma devolución pedida otra vez (la misma llave): no es otra; la fila no se escribe y quien pidió lee la que quedó.
+    if exists (select 1 from leg_charge_refunds x where x.idem_key = new.idem_key) then return null; end if;
     -- El cobro, tomado: dos devoluciones a la vez no pasan de lo cobrado.
     select * into c from leg_charges x where x.id = new.charge_id for update;
     if c.id is null or c.status not in ('captured', 'partially_refunded') then raise exception 'leg_charge_refunds: el cobro % no está cobrado', new.charge_id; end if;
@@ -502,6 +507,9 @@ declare a driver_stripe_accounts; r delivery_rates; tz text; hoy integer; disp b
 begin
   if tg_op = 'DELETE' then raise exception 'driver_payouts: nada se borra (estados)'; end if;
   if tg_op = 'INSERT' then
+    -- El mismo pago pedido otra vez (la misma llave, o el semanal de esa persona y semana): no es otro; la fila no se escribe.
+    if exists (select 1 from driver_payouts x where x.idempotency_key = new.idempotency_key
+                  or (new.kind = 'weekly' and x.kind = 'weekly' and x.user_id = new.user_id and x.week = new.week)) then return null; end if;
     if new.status <> 'created' or new.transfer_id is not null or new.payout_id is not null or new.reversal_id is not null or new.attempts <> 0 or new.sent_at is not null then
       raise exception 'driver_payouts: un pago nace creado, sin transferencia ni payout';
     end if;
@@ -512,8 +520,12 @@ begin
     if a.payouts_paused then raise exception 'driver_payouts: los pagos de % están en pausa', new.user_id; end if;
     if new.kind = 'instant' and not a.instant_enabled then raise exception 'driver_payouts: la cuenta de % no admite pago al momento', new.user_id; end if;
     new.stripe_account_id := a.stripe_account_id; new.simulated := a.simulated; new.city_id := a.city_id;
+    if new.kind = 'weekly' then new.idempotency_key := 'weekly:' || new.user_id::text || ':' || new.week; end if;
     -- El saldo de la persona, tomado: dos pagos a la vez se esperan (y el segundo ve el saldo que dejó el primero).
     perform 1 from driver_balances b where b.user_id = new.user_id for update;
+    -- El MISMO pago que otro ya hizo mientras se esperaba (dos barridos del lunes, el doble toque con la misma llave): no es otro pago, ni un «no
+    -- sobregira»; la fila no se escribe (como «on conflict do nothing») y quien pidió lee la que quedó.
+    if exists (select 1 from driver_payouts x where x.idempotency_key = new.idempotency_key) then return null; end if;
     if new.kind = 'instant' then
       r := reparto_tarifa_vigente(a.city_id);
       if r.id is null then raise exception 'driver_payouts: sin tarifa en %', a.city_id; end if;

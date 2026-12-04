@@ -25749,7 +25749,12 @@ const guardianes = {
       || !/constraint driver_payouts_llave check \(kind <> 'weekly' or idempotency_key = 'weekly:' \|\| user_id::text \|\| ':' \|\| week\)/.test(todo)
       || !/idempotency_key\s+text not null unique/.test(todo)) falla(G, MIG, 0, "driver_payouts: un semanal por persona y semana (índice único y su llave) y cada llave una vez");
     const dd = ultimaFn("driver_payouts_despues");
-    for (const k of ["'pago:' || new.id", "'cargo-pago:' || new.id", "'pago-fallido:' || new.id"]) if (!dd.includes(k)) falla(G, MIG, 0, `driver_payouts_despues: el asiento con su llave ${k}`);
+    for (const [re, k] of [[/'payout', -new\.amount_cents, new\.id, 'pago:' \|\| new\.id\);/, "pago:"], [/'cashout_fee', -new\.fee_cents, new\.id, 'cargo-pago:' \|\| new\.id\);/, "cargo-pago:"],
+      [/'payout_failed', new\.amount_cents \+ new\.fee_cents, new\.id, 'pago-fallido:' \|\| new\.id\)\s+on conflict \(idempotency_key\) do nothing;/, "pago-fallido:"]])
+      if (!re.test(dd)) falla(G, MIG, 0, `driver_payouts_despues: el asiento con su llave ${k}<pago> (una por pago)`);
+    for (const t of ["leg_charges", "leg_charge_refunds", "driver_payouts"])
+      if (!new RegExp(`if tg_op = 'INSERT' then\\s+(?:--[^\\n]*\\n\\s*)*if exists \\(select 1 from ${t} x where x\\.(?:idem_key|idempotency_key) = new\\.(?:idem_key|idempotency_key)`).test(readFileSync(MIG + "/0269_repartidor_dinero.sql", "utf8")))
+        falla(G, MIG, 0, `${t}_antes: lo pedido otra vez con la misma llave no es otro (la fila no se escribe, antes de cualquier otra regla)`);
     if (!/perform set_config\('tl\.pago_repartidor', '1', true\);/.test(dd) || !/if coalesce\(current_setting\('tl\.pago_repartidor', true\), ''\) <> '1' then raise exception/.test(ultimaFn("driver_ledger_antes")))
       falla(G, MIG, 0, "los asientos de un pago los escribe solo la base (tl.pago_repartidor)");
     if (!/raise exception 'driver_payouts: transferencia, payout y vuelta se escriben una vez'/.test(ultimaFn("driver_payouts_antes"))) falla(G, MIG, 0, "driver_payouts: la transferencia, el payout y la vuelta se escriben una vez");
@@ -25780,7 +25785,8 @@ const guardianes = {
       falla(G, MIG, 0, "driver_retenido: lo de un tramo con disputa abierta y lo de un pago fallido sin revertir no se cobran");
     const ca = cuerpoFn(sinComent(RD), "cobrarAhora");
     if (!/insert into driver_payouts \(user_id, city_id, kind, amount_cents, stripe_account_id, idempotency_key, requested_by\) values \(\$1::uuid, null, 'instant', \$2, null, \$3, \$1::uuid\)\s+on conflict \(idempotency_key\) do nothing/.test(ca)
-      || !/`instant:\$\{yo\}:\$\{token\}`/.test(ca) || /fee_cents\s*[,)]\s*values/.test(ca)) falla(G, RD, 0, "cobrarAhora: pide solo el monto, con la llave del toque (dos toques, un pago); el cargo lo pone la base");
+      || !/const llave = `instant:\$\{yo\}:\$\{token\}`;/.test(ca) || !/\[yo, centavos, llave\]\)\)\.rows\[0\]/.test(ca) || !/where idempotency_key = \$1 and user_id = \$2::uuid`, \[llave, yo\]/.test(ca) || /fee_cents\s*[,)]\s*values/.test(ca))
+      falla(G, RD, 0, "cobrarAhora: pide solo el monto, con la llave del toque (dos toques, un pago); el cargo lo pone la base");
   },
 
   /* 3 dic (9w-2) · sinRepartidorSinCobro: lo de un tramo se cobra SOLO cuando un repartidor lo recogió. (1) La base: check leg_charges_sin_repartidor_sin_cobro

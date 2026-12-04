@@ -222,7 +222,11 @@ export async function devolverTramo(s: Staff, cobro: string, centavos: number, m
       return (await c.query<{ id: string; pi: string; estado: string; ciudad: string }>(
         `select r.id::text, c.pi, r.status as estado, r.city_id as ciudad from leg_charge_refunds r join leg_charges c on c.id = r.charge_id where r.idem_key = $1 and r.charge_id = $2::bigint`, [`dev-${llave}`, cobro])).rows[0]!;
     });
-  } catch (e) { return { ok: false, msg: /más de lo cobrado/.test(String((e as Error)?.message)) ? { es: "No se puede devolver más de lo cobrado.", en: "You cannot refund more than was charged." } : enPalabras(e) }; }
+  } catch (e) {
+    const t = String((e as Error)?.message);
+    return { ok: false, msg: /más de lo cobrado/.test(t) ? { es: "No se puede devolver más de lo cobrado.", en: "You cannot refund more than was charged." }
+      : /no está cobrado/.test(t) ? { es: "Ese cobro ya no tiene nada que devolver.", en: "That charge has nothing left to refund." } : enPalabras(e) };
+  }
   if (d.estado === "done") return { ok: true };
   const e = await ejecutarDevolucionTramo(d.id);
   if (e === "done") return { ok: true };
@@ -373,13 +377,15 @@ export async function pausarPagos(s: Staff, userId: string, pausar: boolean, mot
 export async function cobrarAhora(yo: string, centavos: number, token: string): Promise<{ ok: true; pago: string; monto: number; cargo: number; estado: string } | No> {
   if (!UUID.test(yo) || !/^[A-Za-z0-9_-]{8,64}$/.test(token)) return no("No se pudo hacer. Intenta otra vez.", "It could not be done. Try again.");
   if (!Number.isInteger(centavos) || centavos < 1 || centavos > 1000000) return no("Revisa el monto.", "Check the amount.");
+  // La llave del toque: la misma en el pedido y en la lectura del que ya estaba (dos toques, un pago).
+  const llave = `instant:${yo}:${token}`;
   let p: { id: string; monto: number; cargo: number; estado: string };
   try {
     p = (await db().query<{ id: string; monto: number; cargo: number; estado: string }>(
       `insert into driver_payouts (user_id, city_id, kind, amount_cents, stripe_account_id, idempotency_key, requested_by) values ($1::uuid, null, 'instant', $2, null, $3, $1::uuid)
-       on conflict (idempotency_key) do nothing returning id::text, amount_cents as monto, fee_cents as cargo, status as estado`, [yo, centavos, `instant:${yo}:${token}`])).rows[0]
+       on conflict (idempotency_key) do nothing returning id::text, amount_cents as monto, fee_cents as cargo, status as estado`, [yo, centavos, llave])).rows[0]
       ?? (await db().query<{ id: string; monto: number; cargo: number; estado: string }>(
-        `select id::text, amount_cents as monto, fee_cents as cargo, status as estado from driver_payouts where idempotency_key = $1 and user_id = $2::uuid`, [`instant:${yo}:${token}`, yo])).rows[0]!;
+        `select id::text, amount_cents as monto, fee_cents as cargo, status as estado from driver_payouts where idempotency_key = $1 and user_id = $2::uuid`, [llave, yo])).rows[0]!;
   } catch (e) { return { ok: false, msg: enPalabras(e) }; }
   if (p.estado === "created") await ejecutarPago(p.id);
   const e = (await db().query<{ estado: string }>(`select status as estado from driver_payouts where id = $1::bigint`, [p.id])).rows[0]!.estado;
