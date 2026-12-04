@@ -8167,6 +8167,18 @@ const guardianes = {
     });
   },
 
+  /* 4 dic · Cada tabla con columnas «internas» del mapa de datos (packages/db/mapa-de-datos.json) tiene su fila sembrada en nota9u2: si no,
+     «descargar mis datos» trae 0 filas de esa tabla y la comprobación de internas no tiene dónde buscar (pasó dos veces: driver_payouts en 9w-2
+     y driver_documents en 9w-5, y solo lo cazó la punta a punta en el CI). Al revés (alreves9a): una tabla de internas sin su «insert into». */
+  internasSembradas() {
+    const G = "internasSembradas", M = "packages/db/mapa-de-datos.json", N = "pruebas/e2e/nota9u2.cjs";
+    if (!existsSync(M) || !existsSync(N)) return falla(G, N, 0, "falta el mapa de datos o nota9u2");
+    const tablas = [...new Set(Object.keys(JSON.parse(readFileSync(M, "utf8")).internas ?? {}).filter((k) => !k.startsWith("$")).map((k) => k.split(".")[0]))];
+    if (tablas.length < 5) falla(G, M, 0, `solo ${tablas.length} tablas con «internas»: ¿se perdió la lista?`);
+    const n = readFileSync(N, "utf8");
+    for (const t of tablas) if (!new RegExp(`insert into ${t}\\b`).test(n)) falla(G, N, 0, `la tabla «${t}» tiene columnas internas y nota9u2 no le siembra una fila (insert into ${t}): sus datos saldrían vacíos`);
+  },
+
   /* 8i · Las cuentas de revisión, acotadas (fase8-apps.md §6 #24): es una entrada SIN SMS. El código fijo se lee del entorno SOLO por uno de los
      cuatro nombres REVISION_CODIGO_{APP} (nunca otra variable), es de 6 dígitos, vale solo para el teléfono de una cuenta ACTIVA con el
      interruptor encendido (en producción, además, app.tiendas.publico: Fase 9), se vuelve a revisar al verificar, tiene su tope por hora, se
