@@ -22,6 +22,9 @@ El código está construido y probado contra simuladores. Lo que falta para abri
 7. **Paquete 9-5 · Esta lista** (lo de abajo, paso a paso) y tus tres OK: encender producción, mandar las apps a revisión y abrir las cinco ciudades.
 
 ## Decisiones pendientes (no se inventaron: se esperan aquí)
+- **4 dic · Tres respuestas para planear la apertura (no frenan el trabajo):** (a) cuáles de los paquetes de arriba ya empezaste (Stripe, Telnyx
+  10DLC, Apple/Google/D-U-N-S, abogado y contador, producción); (b) la línea entre «bloquea la apertura» y «después de abrir» en LAUNCH; (c) si la
+  apertura espera a todo 9w. Mientras tanto (lo más seguro y reversible): 9w se sigue construyendo con su interruptor apagado y no frena la apertura.
 0. **El sandbox cerrado a quien no está en la lista (30 nov, tu pregunta).** DECISIÓN TOMADA (lo más seguro y reversible): con el Paquete 8-0,
    `pruebas.tolatino.com` pide tu correo y te manda un código antes de mostrar nada (Cloudflare Access, gratis hasta 50 personas); solo entran los
    correos que digas, y la IP del servidor deja de responder (solo acepta lo que llega por Cloudflare). Quedan abiertas solo las rutas de los avisos
