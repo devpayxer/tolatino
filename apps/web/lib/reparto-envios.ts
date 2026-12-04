@@ -230,7 +230,9 @@ const PUEDE: Record<Papel, Estado[]> = {
   business: ["cancelled"],
   driver: ["at_pickup", "picked_up", "at_dropoff", "delivered", "returning", "returned", "searching", "cancelled"],
   admin: ["searching", "scheduled", "cancelled", "no_driver"],
-  system: ["searching", "offered", "accepted", "no_driver", "scheduled", "cancelled"],
+  // 9w-4: «offered» y «accepted» ya no van por aquí: la oferta la crea despacho_ofrecer y el tramo se acepta SOLO desde ella (despacho_aceptar, la base
+  // lo exige: delivery_legs_dueno). Ver lib/repartidor-ofertas.ts.
+  system: ["searching", "no_driver", "scheduled", "cancelled"],
 };
 /* El modo de entrega (en mano con el código, o en la puerta con foto) lo eligen quien pide, el negocio o el equipo; nunca el repartidor ni el sistema. */
 const ELIGE_MODO: Papel[] = ["requester", "business", "admin"];

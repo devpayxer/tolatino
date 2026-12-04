@@ -1,9 +1,11 @@
 import "server-only";
 import type { PoolClient } from "pg";
+import { auditar, type Staff } from "./admin";
 import { valor } from "./config";
 import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { detPanel, KIND_REPARTO, listoParaRepartoSql, NUM_REPARTO } from "./reparto-comun";
 import { empezar as empezarRuta, type RutaToken } from "./ruta";
+import { puntoValido } from "./ruta-servidor";
 
 /* 9n · La oferta con cuenta regresiva a los repartidores del negocio (fase9 §6 #21; apps-delivery-checkin.md §1.3 DLV-OFERTA) y lo que el
    repartidor le escribe al cliente (§6 #20: sin llamada directa ni enmascarada, nunca el teléfono del cliente).
@@ -35,9 +37,9 @@ export async function ofrecer(negocio: string, numero: string, actorId: string |
     if (!o.listo) return no("El pedido del mercado se ofrece cuando está listo: pesado y con el OK del cliente si hacía falta.", "A market order is offered once it is ready: weighed and with the customer's OK if needed.");
     if (o.who === "external") return no("Este negocio entrega con una app externa.", "This business delivers with an external app.");
     if (o.driver) return no("Ese pedido ya tiene repartidor.", "That order already has a driver.");
-    if ((await c.query(`select 1 from delivery_offers where operation_id = $1::bigint and status = 'open' and expires_at > now()`, [o.id])).rowCount) return no("Ya hay una oferta abierta para ese pedido.", "There is already an open offer for that order.");
+    if ((await c.query(`select 1 from delivery_offers where operation_id = $1::bigint and leg_id is null and status = 'open' and expires_at > now()`, [o.id])).rowCount) return no("Ya hay una oferta abierta para ese pedido.", "There is already an open offer for that order.");
     // Una oferta vencida que el barrido todavía no cerró se cierra aquí (una abierta por pedido).
-    await c.query(`update delivery_offers set status = 'expired' where operation_id = $1::bigint and status = 'open'`, [o.id]);
+    await c.query(`update delivery_offers set status = 'expired' where operation_id = $1::bigint and leg_id is null and status = 'open'`, [o.id]);
     const D = (await c.query<{ id: string; uid: string }>(
       `select id::text, user_id::text as uid from delivery_drivers where business_id = $1 and status = 'active' and user_id is not null and repartidor_sancionado(user_id) is null
           and ($2::bigint is null and online or id = $2::bigint)`, [negocio, driverId])).rows;
@@ -55,11 +57,11 @@ export async function ofertaDe(negocio: string, numero: string): Promise<{ id: s
     `select f.id::text, greatest(0, ceil(extract(epoch from f.expires_at - now())))::int as seg, d.display_name as a,
             (select count(*)::int from delivery_offer_replies r where r.offer_id = f.id) as rechazos
        from delivery_offers f join operations o on o.id = f.operation_id left join delivery_drivers d on d.id = f.driver_id
-      where o.business_id = $1 and o.number = $2 and f.status = 'open' and f.expires_at > now()`, [negocio, numero])).rows[0] ?? null;
+      where o.business_id = $1 and o.number = $2 and f.leg_id is null and f.status = 'open' and f.expires_at > now()`, [negocio, numero])).rows[0] ?? null;
 }
 export async function cancelarOferta(negocio: string, numero: string, alGuardar?: AlGuardar): Promise<ResO> {
   return txAuditada(alGuardar, async (c): Promise<ResO> => {
-    const r = await c.query(`update delivery_offers f set status = 'cancelled' from operations o where o.id = f.operation_id and o.business_id = $1 and o.number = $2 and f.status = 'open'`, [negocio, String(numero ?? "")]);
+    const r = await c.query(`update delivery_offers f set status = 'cancelled' from operations o where o.id = f.operation_id and o.business_id = $1 and o.number = $2 and f.leg_id is null and f.status = 'open'`, [negocio, String(numero ?? "")]);
     return r.rowCount ? { ok: true } : no("Esa oferta ya no está abierta.", "That offer is no longer open.");
   });
 }
@@ -77,7 +79,7 @@ export async function misOfertas(userId: string): Promise<OfertaRep[]> {
             f.driver_id is not null as para
        from delivery_offers f join delivery_drivers d on d.business_id = f.business_id and d.user_id = $1 and d.status = 'active'
        join operations o on o.id = f.operation_id join businesses b on b.id = f.business_id
-      where f.status = 'open' and f.expires_at > now() and o.driver_id is null and repartidor_sancionado($1::uuid) is null and ${listoParaRepartoSql("o")}
+      where f.leg_id is null and f.status = 'open' and f.expires_at > now() and o.driver_id is null and repartidor_sancionado($1::uuid) is null and ${listoParaRepartoSql("o")}
         and (f.driver_id = d.id or (f.driver_id is null and d.online))
         and not exists (select 1 from delivery_offer_replies x where x.offer_id = f.id and x.driver_id = d.id)
       order by f.expires_at limit 10`, [userId]);
@@ -91,7 +93,7 @@ async function cerrarSiNadie(c: PoolClient, ofertaId: string): Promise<{ negocio
     `select f.business_id as negocio, o.number as numero,
             (select count(*)::int from delivery_drivers d where d.business_id = f.business_id and d.status = 'active' and (f.driver_id = d.id or (f.driver_id is null and d.online))
                 and not exists (select 1 from delivery_offer_replies x where x.offer_id = f.id and x.driver_id = d.id)) as quedan
-       from delivery_offers f join operations o on o.id = f.operation_id where f.id = $1::bigint and f.status = 'open'`, [ofertaId])).rows[0];
+       from delivery_offers f join operations o on o.id = f.operation_id where f.id = $1::bigint and f.leg_id is null and f.status = 'open'`, [ofertaId])).rows[0];
   if (!f || f.quedan > 0) return null;
   await c.query(`update delivery_offers set status = 'expired' where id = $1::bigint and status = 'open'`, [ofertaId]);
   return { negocio: f.negocio, numero: f.numero };
@@ -102,7 +104,7 @@ export async function aceptarOferta(userId: string, ofertaId: string): Promise<R
   if (!ID.test(ofertaId)) return no("Esa oferta no existe.", "That offer does not exist.");
   return tx(async (c) => {
     const f = (await c.query<{ id: string; op: string; negocio: string; driver: string | null; vivo: boolean; status: string }>(
-      `select id::text, operation_id::text as op, business_id as negocio, driver_id::text as driver, expires_at > now() as vivo, status from delivery_offers where id = $1::bigint for update`, [ofertaId])).rows[0];
+      `select id::text, operation_id::text as op, business_id as negocio, driver_id::text as driver, expires_at > now() as vivo, status from delivery_offers where id = $1::bigint and leg_id is null for update`, [ofertaId])).rows[0];
     if (!f) return no("Esa oferta no existe.", "That offer does not exist.");
     if (f.status === "accepted") return no("Ya la tomó otro repartidor.", "Another driver already took it.");
     if (f.status !== "open" || !f.vivo) return no("Esa oferta ya venció.", "That offer already expired.");
@@ -127,7 +129,7 @@ export async function aceptarOferta(userId: string, ofertaId: string): Promise<R
 export async function rechazarOferta(userId: string, ofertaId: string, motivo: string): Promise<ResO & { vencio?: { negocio: string; numero: string } }> {
   if (!ID.test(ofertaId)) return no("Esa oferta no existe.", "That offer does not exist.");
   return tx(async (c) => {
-    const f = (await c.query<{ id: string; negocio: string; driver: string | null }>(`select id::text, business_id as negocio, driver_id::text as driver from delivery_offers where id = $1::bigint and status = 'open' for update`, [ofertaId])).rows[0];
+    const f = (await c.query<{ id: string; negocio: string; driver: string | null }>(`select id::text, business_id as negocio, driver_id::text as driver from delivery_offers where id = $1::bigint and leg_id is null and status = 'open' for update`, [ofertaId])).rows[0];
     if (!f) return { ok: true } as const; // ya venció o la tomó otro: nada que rechazar
     const d = (await c.query<{ id: string }>(`select id::text from delivery_drivers where business_id = $1 and user_id = $2 and status = 'active'`, [f.negocio, userId])).rows[0];
     if (!d || (f.driver && f.driver !== d.id)) return no("Esa oferta no es para ti.", "That offer is not for you.");
@@ -140,7 +142,7 @@ export async function rechazarOferta(userId: string, ofertaId: string, motivo: s
 /* Barrido: las ofertas que vencieron se cierran y el negocio lo sabe (una vez por oferta: el cambio de estado es el candado). */
 export async function vencerOfertas(): Promise<number> {
   const r = await db().query<{ negocio: string; numero: string }>(
-    `update delivery_offers f set status = 'expired' from operations o where o.id = f.operation_id and f.status = 'open' and f.expires_at <= now()
+    `update delivery_offers f set status = 'expired' from operations o where o.id = f.operation_id and f.leg_id is null and f.status = 'open' and f.expires_at <= now()
       returning f.business_id as negocio, o.number as numero`);
   const { avisarNegocio } = await import("./avisos");
   // 27 nov (9t9, los barridos que no son de dinero, 2ª tanda) · Cada aviso por su cuenta (lib/barrido-uno.ts), sin tragar el error: la oferta ya venció
@@ -188,4 +190,247 @@ export async function mensajesDelPedido(opId: string): Promise<{ t: Bi; at: stri
   const r = await db().query<{ kind: string; body: string | null; at: string }>(
     `select kind, body, to_char(at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as at from delivery_messages where operation_id = $1::bigint order by at`, [opId]);
   return r.rows.map((x) => ({ t: x.kind === "texto" ? { es: x.body ?? "", en: x.body ?? "" } : FRASES[x.kind as keyof typeof FRASES] ?? { es: "", en: "" }, at: x.at }));
+}
+
+/* ════════════════════ 9w-4 · El despacho por tramos (plan repartidor-envios-mandao.md §4; migración 0271) ════════════════════
+   TODO lo decide la base (despacho_fase, despacho_candidatos, despacho_ofrecer, despacho_aceptar, despacho_rechazar, despacho_vencer, despacho_agotar):
+   aquí solo se ordena a los candidatos por llegada real (OSRM, lib/ruta-servidor.ts › llegadas) y equidad, y se avisa. Sin pantallas (9w-7).
+   · Fases: los fijos del negocio primero (a todos los en línea a la vez), luego independientes de uno en uno, luego a los más cercanos a la vez; al pasar
+     los minutos de búsqueda de la tarifa, «nadie lo tomó»: el dinero retenido se suelta (9w-2) y se avisa. Sin flota externa (sinFlotaExterna).
+   · Un independiente solo recibe si driver_puede_recibir_indep (independienteConPapeles). Aceptar es una sentencia con candado (tramoUnSoloDueno) y la
+     hora que manda es la de la base (ofertaVenceEnServidor). Rechazar no sanciona (rechazarNoSanciona). La posición: solo el último punto
+     (posicionSinHistorial).
+   · Aceptar EXIGE conexión: un toque encolado sin conexión no acepta. Los pasos encolados del viaje van por reparto-envios › moverTramo con la hora del
+     teléfono; si el tramo ya es de otro, la base lo rechaza («ese viaje no es tuyo») y aquí se dice en palabras. */
+const UUIDT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+type Bien<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi };
+type AvisoRep = { uid: string; vars: Record<string, string> };
+const nd = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });
+
+/* Lo que dice la base (sus raise «despacho: …» y «tramo: …»), en palabras. Nunca el error crudo. */
+function enPalabras(e: unknown): Bi {
+  const m = String((e as Error)?.message ?? e);
+  const T: [RegExp, string, string][] = [
+    [/ya la tomó otro/, "Ya la tomó otro repartidor.", "Another driver already took it."],
+    [/ese pedido ya no está|no está buscando/, "Ese pedido ya no está.", "That order is no longer available."],
+    [/la oferta venció/, "Esa oferta ya venció.", "That offer already expired."],
+    [/no es para ti|esa oferta no existe/, "Esa oferta no es para ti.", "That offer is not for you."],
+    [/ya la rechazaste/, "Ya la rechazaste.", "You already declined it."],
+    [/tus papeles no están al día/, "Tus papeles no están al día: revisa tus documentos en Cuenta.", "Your paperwork is not up to date: check your documents in Account."],
+    [/no estás disponible/, "Conéctate para recibir pedidos.", "Go online to receive orders."],
+    [/ya llevas un viaje|uno_en_curso/, "Ya llevas un viaje. Termínalo primero.", "You already have a trip. Finish it first."],
+    [/ese viaje no es tuyo/, "Este viaje ya no es tuyo: se le pasó a otro repartidor.", "This trip is no longer yours: it went to another driver."],
+    [/soltarlo antes de recoger lleva su motivo/, "Escribe por qué lo sueltas.", "Write why you are releasing it."],
+    [/paso inválido \((picked_up|at_dropoff|returning) → searching\)/, "Con el pedido recogido ya no se suelta: usa «Problema» para hablar con soporte.", "Once picked up it cannot be released: use \"Problem\" to talk to support."],
+    [/hora del teléfono fuera de rango/, "La hora de tu teléfono no está bien. Ponla en automático e intenta otra vez.", "Your phone's time is off. Set it to automatic and try again."],
+    [/reasignar es del negocio|reasigna a su equipo|a una persona/, "Ese repartidor no se puede elegir aquí.", "That driver cannot be chosen here."],
+    [/no puede recibir este tramo|no puede ir a un independiente/, "Esa persona no puede recibir este viaje ahora.", "That person cannot receive this trip now."],
+    [/la búsqueda se agotó/, "La búsqueda ya terminó.", "The search already ended."],
+  ];
+  for (const [re, es, en] of T) if (re.test(m)) return { es, en };
+  return { es: "No se pudo hacer. Intenta otra vez.", en: "It could not be done. Try again." };
+}
+async function atrapa<T extends { ok: true }>(f: () => Promise<T>): Promise<T | { ok: false; msg: Bi }> {
+  try { return await f(); } catch (e) { return { ok: false, msg: enPalabras(e) }; }
+}
+
+/* ── El repartidor: conectado y su último punto ── */
+/* Conectarse o desconectarse (la app del repartidor, 9w-7). Desconectado, la base borra su punto (driver_profiles_antes). Con una suspensión no se queda
+   en línea (la base lo impone). */
+export async function conectar(userId: string, on: boolean): Promise<Bien<{ enLinea: boolean }>> {
+  if (!UUIDT.test(String(userId))) return nd("Entra a tu cuenta.", "Sign in to your account.");
+  const r = (await db().query<{ on: boolean }>(`update driver_profiles set online = $2 where user_id = $1::uuid returning online as on`, [userId, on === true])).rows[0];
+  if (!r) return nd("Primero completa tu perfil de repartidor.", "First complete your driver profile.");
+  if (on && !r.on) return nd("Tu cuenta de repartidor está suspendida.", "Your driver account is suspended.");
+  return { ok: true, enLinea: r.on };
+}
+/* El punto que manda el teléfono cada tanto (conectado y sin pedido). Se guarda SOLO el último (repartidor_punto: un update, nunca un historial); con un
+   tramo en curso sigue lo de lib/ruta.ts. Desconectado no se guarda nada. */
+export async function miPunto(userId: string, p: { lat: number; lng: number }): Promise<Bien> {
+  if (!UUIDT.test(String(userId)) || !puntoValido(p)) return nd("No pudimos leer tu ubicación.", "We could not read your location.");
+  const r = (await db().query<{ ok: boolean }>(`select repartidor_punto($1::uuid, $2, $3) as ok`, [userId, p.lat, p.lng])).rows[0]!;
+  return r.ok ? { ok: true } : nd("Conéctate para compartir tu ubicación.", "Go online to share your location.");
+}
+
+/* ── El orden: llegada real y equidad ── */
+export type Candidato = { driver: string; uid: string; kind: "fixed" | "independent"; metros: number | null; ultima: string | null; primero: boolean; eta: number | null };
+/* Quien llegue antes primero; con llegadas PAREJAS (misma franja de 2 minutos), quien lleva más sin recibir oferta (last_offer_at; nunca = primero). En la
+   vuelta, quien llevó la ida va delante. Sin OSRM (eta null), la distancia que mide la base. Puro: lo prueba el al revés. */
+export const PAREJO_SEG = 120;
+export function ordenarCandidatos(c: Candidato[]): Candidato[] {
+  const franja = (x: Candidato) => (x.eta != null ? Math.floor(x.eta / PAREJO_SEG) : x.metros != null ? 1e6 + Math.floor(x.metros / 1000) : 2e6);
+  const t = (x: Candidato) => (x.ultima ? Date.parse(x.ultima) : 0);
+  return [...c].sort((a, b) => Number(b.primero) - Number(a.primero) || franja(a) - franja(b) || t(a) - t(b) || (a.eta ?? Infinity) - (b.eta ?? Infinity) || (a.metros ?? Infinity) - (b.metros ?? Infinity) || Number(a.driver) - Number(b.driver));
+}
+
+/* Una ronda: la fase que toca, sus candidatos (la base), el orden (aquí) y la oferta (la base la crea si cada uno sigue siendo candidato). Devuelve la
+   oferta y a quién avisar, o la fase si no hay a quién ofrecer ('espera', 'agotada'). */
+export async function ronda(legId: string): Promise<{ oferta: string; avisos: AvisoRep[] } | { fase: string | null }> {
+  if (!ID.test(String(legId))) return { fase: null };
+  const fase = (await db().query<{ f: string | null }>(`select despacho_fase($1::bigint) as f`, [legId])).rows[0]?.f ?? null;
+  if (!fase || fase === "espera" || fase === "agotada") return { fase };
+  const C = (await db().query<Candidato & { plat: number; plng: number }>(
+    `select c.driver_id::text as driver, c.user_id::text as uid, c.kind, c.metros, ${ISO8("c.ultima_oferta")} as ultima, c.primero, null::int as eta,
+            st_y(l.pickup::geometry) as plat, st_x(l.pickup::geometry) as plng
+       from despacho_candidatos($1::bigint, $2) c join delivery_legs l on l.id = $1::bigint`, [legId, fase])).rows;
+  if (!C.length) return { fase: "espera" };
+  let elegidos: Candidato[];
+  if (fase === "fijo") elegidos = C;   // el equipo del negocio: a todos los en línea a la vez (como 0144)
+  else {
+    // La llegada real (OSRM) desde el último punto de cada uno (lib/ruta.ts lo lee; nunca sale). Sin OSRM o sin punto: la distancia de la base.
+    const pts = await (await import("./ruta")).puntosDeRepartidores(C.map((x) => x.uid));
+    const conPunto = C.filter((x) => pts.has(x.uid));
+    const { llegadas } = await import("./ruta-servidor");
+    const etas = conPunto.length ? await llegadas(conPunto.map((x) => pts.get(x.uid)!), { lat: C[0]!.plat, lng: C[0]!.plng }) : null;
+    if (etas) conPunto.forEach((x, i) => { x.eta = etas[i] ?? null; });
+    const orden = ordenarCandidatos(C);
+    elegidos = fase === "uno" ? orden.slice(0, 1) : orden.slice(0, await valor("despacho_ronda_n"));
+  }
+  const r = await atrapa(async () => ({ ok: true as const, id: (await db().query<{ id: string }>(
+    `select despacho_ofrecer($1::bigint, $2, $3::bigint[], $4::int[])::text as id`, [legId, fase, elegidos.map((x) => x.driver), elegidos.map((x) => x.eta)])).rows[0]!.id }));
+  if (!r.ok) return { fase };   // otro proceso ofreció a la vez, o alguien dejó de ser candidato: la próxima vuelta del barrido lo reintenta
+  return { oferta: r.id, avisos: await avisosDeOferta(r.id) };
+}
+const ISO8 = (x: string) => `to_char((${x}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+
+/* Lo que dice el aviso de una oferta: cuánto paga, millas y la calle de la recogida (sin número). Una consulta. */
+async function avisosDeOferta(ofertaId: string): Promise<AvisoRep[]> {
+  return (await db().query<{ uid: string; pago: string; millas: string; calle: string; seg: string }>(
+    `select t.user_id::text as uid, coalesce('$' || to_char(${PAGO_SQL} / 100.0, 'FM9990.00'), '') as pago, coalesce(q.trip_miles::text, '') as millas,
+            coalesce(case when l.pickup_kind = 'business' then calle_sin_numero(b.address) else (select calle_sin_numero(p.street) from shipment_parties p where p.id = l.pickup_party_id) end, '') as calle,
+            greatest(0, ceil(extract(epoch from o.expires_at - now())))::int::text as seg
+       from delivery_offer_targets t join delivery_offers o on o.id = t.offer_id join delivery_legs l on l.id = t.leg_id join shipments s on s.operation_id = l.operation_id
+       left join businesses b on b.id = s.business_id left join delivery_quotes q on q.id = l.quote_id join delivery_drivers d on d.id = t.driver_id
+      where t.offer_id = $1::bigint`, [ofertaId])).rows.map((x) => ({ uid: x.uid, vars: { pago: x.pago, millas: x.millas, calle: x.calle, seg: x.seg } }));
+}
+/* Lo que paga el tramo a ESE repartidor: el independiente, la cotización (9w-1); el fijo, lo acordado con su negocio (driver_terms vigentes), o nada. */
+const PAGO_SQL = `case when d.kind = 'independent' then q.driver_pay_cents
+  else (select k.pay_per_delivery_cents from driver_terms k where k.driver_id = d.id and k.accepted_at is not null and k.ended_at is null) end`;
+
+/* Abrir la búsqueda de un tramo ya cotizado (lo llaman Envíos y Mandao, 9w-10 y 9w-11, con el cobro ya retenido; y el barrido con lo programado) y dar la
+   primera ronda. */
+export async function buscarRepartidor(legId: string): Promise<Bien<{ oferta: string | null }>> {
+  if (!ID.test(String(legId))) return nd("Ese viaje no existe.", "That trip doesn't exist.");
+  const est = (await db().query<{ s: string }>(`select status as s from delivery_legs where id = $1::bigint`, [legId])).rows[0]?.s;
+  if (!est) return nd("Ese viaje no existe.", "That trip doesn't exist.");
+  if (est !== "searching") {
+    const m = await atrapa(async () => { await db().query(`select (tramo_mover($1::bigint, 'searching', null, 'system')).id`, [legId]); return { ok: true as const }; });
+    if (!m.ok) return m;
+  }
+  const r = await ronda(legId);
+  if ("oferta" in r) await avisarOferta(r.avisos, legId);
+  return { ok: true, oferta: "oferta" in r ? r.oferta : null };
+}
+async function avisarOferta(avisos: AvisoRep[], legId: string) {
+  const { avisar } = await import("./avisos");
+  for (const a of avisos) await avisar(a.uid, "drv_oferta_tramo", a.vars, { href: "/repartidor", ref: ["leg", legId] }).catch(() => undefined);
+}
+
+/* ── El repartidor: sus ofertas de tramos ── */
+/* Lo que ve ANTES de aceptar (lista blanca, plan §5.2): cuánto le paga y de quién, millas, la calle de cada punto sin el número, qué es y su tamaño, si es
+   ida o vuelta, y los segundos que quedan SEGÚN EL SERVIDOR. Ni la dirección completa, ni nombres, ni teléfonos. Una consulta. */
+export type OfertaTramo = { id: string; tramo: string; numero: string; servicio: "envio" | "mandao"; que: string; tamano: string; marcas: string[];
+  pago: { cents: number | null; de: "tolatino" | "negocio" }; millas: number | null; recogida: string | null; entrega: string | null; vuelta: { seq: number; de: number }; seg: number; aTodos: boolean };
+export async function misOfertasTramo(userId: string): Promise<OfertaTramo[]> {
+  if (!UUIDT.test(String(userId))) return [];
+  const LUGAR = (k: string, pid: string) => `case when ${k} = 'business' then calle_sin_numero(b.address) else (select calle_sin_numero(p.street) from shipment_parties p where p.id = ${pid}) end`;
+  return (await db().query<OfertaTramo>(
+    `select o.id::text, l.id::text as tramo, op.number as numero, s.service as servicio, s.what as que, s.size as tamano, s.marks as marcas,
+            jsonb_build_object('cents', ${PAGO_SQL}, 'de', case when d.kind = 'independent' then 'tolatino' else 'negocio' end) as pago,
+            q.trip_miles::float8 as millas, ${LUGAR("l.pickup_kind", "l.pickup_party_id")} as recogida, ${LUGAR("l.dropoff_kind", "l.dropoff_party_id")} as entrega,
+            jsonb_build_object('seq', l.seq, 'de', case when s.back then 2 else 1 end) as vuelta,
+            greatest(0, ceil(extract(epoch from o.expires_at - now())))::int as seg, o.phase in ('fijo', 'tres') as "aTodos"
+       from delivery_offer_targets t join delivery_offers o on o.id = t.offer_id join delivery_drivers d on d.id = t.driver_id
+       join delivery_legs l on l.id = t.leg_id join shipments s on s.operation_id = l.operation_id join operations op on op.id = s.operation_id
+       left join businesses b on b.id = s.business_id left join delivery_quotes q on q.id = l.quote_id
+      where t.user_id = $1::uuid and t.outcome is null and o.status = 'open' and o.expires_at > now() and l.status = 'offered'
+      order by o.expires_at limit 10`, [userId])).rows;
+}
+
+/* «Aceptar»: exige conexión (un toque encolado sin conexión no acepta: la oferta pudo vencer o ser de otro). La base decide todo con su candado y su
+   hora; el teléfono no manda ninguna. */
+export async function aceptarTramo(userId: string, ofertaId: string, o: { encolado?: boolean } = {}): Promise<Bien<{ tramo: string }>> {
+  if (o.encolado) return nd("Para aceptar un pedido necesitas conexión.", "You need a connection to accept an order.");
+  if (!UUIDT.test(String(userId)) || !ID.test(String(ofertaId))) return nd("Esa oferta no existe.", "That offer does not exist.");
+  return atrapa(async () => ({ ok: true as const, tramo: (await db().query<{ t: string }>(`select despacho_aceptar($1::bigint, $2::uuid)::text as t`, [ofertaId, userId])).rows[0]!.t }));
+}
+/* «Rechazar»: anotado con su motivo; ese tramo no se le vuelve a ofrecer. NO sanciona ni baja en la fila. Si todos la rechazaron, sigue la ronda. */
+export async function rechazarTramo(userId: string, ofertaId: string, motivo: string): Promise<Bien> {
+  if (!UUIDT.test(String(userId)) || !ID.test(String(ofertaId))) return nd("Esa oferta no existe.", "That offer does not exist.");
+  const r = await atrapa(async () => ({ ok: true as const, vuelve: (await db().query<{ v: boolean }>(
+    `select despacho_rechazar($1::bigint, $2::uuid, $3) as v`, [ofertaId, userId, String(motivo ?? "").replace(/\s+/g, " ").trim().slice(0, 120) || null])).rows[0]!.v }));
+  if (!r.ok) return r;
+  if (r.vuelve) await siguiente((await db().query<{ l: string }>(`select leg_id::text as l from delivery_offers where id = $1::bigint`, [ofertaId])).rows[0]!.l);
+  return { ok: true };
+}
+async function siguiente(legId: string) {
+  const r = await ronda(legId);
+  if ("oferta" in r) await avisarOferta(r.avisos, legId);
+}
+
+/* «Soltar» el tramo ANTES de recoger, con su motivo (queda en su línea de tiempo y en su historial; cuenta para sanciones si se repite: 9w-9 lo enseña).
+   Después de recoger no se suelta (la base no tiene ese paso): «Problema» → soporte. Vuelve a buscar sin él (no se le ofrece otra vez: queda como
+   rechazado para ese tramo). */
+export async function soltarTramo(userId: string, legId: string, motivo: string, horaTelefono: string | null = null): Promise<Bien> {
+  if (!UUIDT.test(String(userId)) || !ID.test(String(legId))) return nd("Ese viaje no existe.", "That trip doesn't exist.");
+  const nota = String(motivo ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+  if (nota.length < 3) return nd("Escribe por qué lo sueltas.", "Write why you are releasing it.");
+  const hora = horaTelefono && !Number.isNaN(new Date(horaTelefono).getTime()) ? new Date(horaTelefono).toISOString() : null;
+  const r = await atrapa(async () => { await db().query(`select (tramo_mover($1::bigint, 'searching', $2::uuid, 'driver', $3::timestamptz, $4)).id`, [legId, userId, hora, nota]); return { ok: true as const }; });
+  if (r.ok) await siguiente(legId);
+  return r;
+}
+
+/* Quitar y reasignar: el negocio (sus Envíos, a su equipo) o el Super Admin (con permiso de Transacciones y en su ciudad), con motivo y auditoría. Sin «a»,
+   el tramo vuelve a buscar; con «a», se le ofrece a esa persona (que acepta o no: nadie queda asignado sin aceptar). Después de recoger, no. */
+const PASO_ES: Record<string, string> = { searching: "Buscando repartidor", offered: "Ofrecido", accepted: "Aceptado", at_pickup: "En la recogida" };
+export async function reasignarTramo(quien: { userId: string; negocio?: string | null; staff?: Staff | null }, legId: string, motivo: string, a: string | null = null): Promise<Bien<{ oferta: string | null }>> {
+  if (!UUIDT.test(String(quien.userId)) || !ID.test(String(legId)) || (a !== null && !ID.test(a))) return nd("Ese viaje no existe.", "That trip doesn't exist.");
+  const nota = String(motivo ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+  if (nota.length < 3) return nd("Escribe el motivo.", "Write the reason.");
+  const l = (await db().query<{ ciudad: string; negocio: string | null; estado: string; drv: string | null; numero: string }>(
+    `select l.city_id as ciudad, s.business_id as negocio, l.status as estado, l.driver_id::text as drv, o.number as numero
+       from delivery_legs l join shipments s on s.operation_id = l.operation_id join operations o on o.id = l.operation_id where l.id = $1::bigint`, [legId])).rows[0];
+  const papel = quien.staff ? "admin" : "business";
+  const puede = !!l && (quien.staff ? quien.staff.puede("tx", "aprobar") && (!quien.staff.cities.length || quien.staff.cities.includes(l.ciudad)) : !!quien.negocio && l.negocio === quien.negocio);
+  if (!l || !puede) return nd("Ese viaje no existe.", "That trip doesn't exist.");
+  const r = await atrapa(async () => tx(async (c) => {
+    if (["accepted", "at_pickup"].includes(l.estado)) await c.query(`select (tramo_mover($1::bigint, 'searching', $2::uuid, $3, null, $4)).id`, [legId, quien.userId, papel, nota]);
+    const oferta = a ? (await c.query<{ id: string }>(`select despacho_ofrecer($1::bigint, 'directa', array[$2::bigint], null, $3::uuid, $4, $5)::text as id`, [legId, a, quien.userId, papel, nota])).rows[0]!.id : null;
+    if (quien.staff) await auditar(c, { actor: quien.userId, action: "reparto.reasignar", targetKind: "delivery_leg", targetId: legId, city: l.ciudad, before: { repartidor: l.drv, paso: PASO_ES[l.estado] ?? "—" }, after: { a }, reason: nota });
+    return { ok: true as const, oferta };
+  }));
+  if (!r.ok) return r;
+  if (r.oferta) await avisarOferta(await avisosDeOferta(r.oferta), legId);
+  else await siguiente(legId);
+  return r;
+}
+
+/* ── El barrido (cada minuto) ──
+   1. Lo programado empieza a buscar despacho_programado_min antes de su ventana (y quien pidió lo sabe).
+   2. Las ofertas vencidas se cierran EN LA BASE; quien dejó vencer varias seguidas queda desconectado con «¿Sigues ahí?».
+   3. Las búsquedas que pasaron sus minutos: «nadie lo tomó»: se suelta el dinero retenido del tramo (9w-2) y se avisa a quien pidió (y al negocio).
+   4. Cada tramo buscando sin oferta abierta: su siguiente ronda. Cada tramo por su cuenta (lib/barrido-uno.ts): uno que falla no frena a los demás. */
+export async function barrerDespacho(): Promise<number> {
+  const U = await import("./barrido-uno"), B = new U.Fallos("despacho");
+  const { avisar, avisarNegocio } = await import("./avisos");
+  const P = (await db().query<{ leg: string; uid: string; num: string }>(
+    `select x.leg_id::text as leg, s.requested_by::text as uid, o.number as num from despacho_programados() x join shipments s on s.operation_id = x.operation_id join operations o on o.id = x.operation_id`)).rows;
+  await B.cada(P, (x) => `programado ${x.leg}`, async (x) => { await avisar(x.uid, "env_buscando", { num: x.num }, { href: "/avisos", ref: ["leg", x.leg], unaVez: `env_buscando:${x.leg}` }); });
+  const V = (await db().query<{ leg: string; u: string | null }>(`select leg_id::text as leg, desconectado::text as u from despacho_vencer()`)).rows;
+  const n = await valor("despacho_vencidas_desconectan");
+  await B.cada(V.filter((x) => x.u), (x) => `sigues ${x.u}`, async (x) => { await avisar(x.u!, "drv_sigues_ahi", { n: String(n) }, { href: "/repartidor" }); });
+  const A = (await db().query<{ leg: string; uid: string; num: string; biz: string | null }>(
+    `select x.leg_id::text as leg, s.requested_by::text as uid, o.number as num, s.business_id as biz from despacho_agotar() x join shipments s on s.operation_id = x.operation_id join operations o on o.id = x.operation_id`)).rows;
+  await B.cada(A, (x) => `nadie ${x.leg}`, async (x) => {
+    await (await import("./repartidor-dinero")).sinRepartidor(x.leg);
+    if (x.biz) await avisarNegocio(x.biz, "biz_env_nadie", { num: x.num }, { href: `/panel/${x.biz}/hoy`, ref: ["leg", x.leg], unaVez: `env_nadie:${x.leg}` });
+    else await avisar(x.uid, "env_nadie", { num: x.num }, { href: "/avisos", ref: ["leg", x.leg], unaVez: `env_nadie:${x.leg}` });
+  });
+  const L = (await db().query<{ leg: string }>(
+    `select l.id::text as leg from delivery_legs l where l.status = 'searching' order by l.searching_at, l.id limit 200`)).rows;
+  let ofertas = 0;
+  await B.cada(L, (x) => `ronda ${x.leg}`, async (x) => { const r = await ronda(x.leg); if ("oferta" in r) { ofertas++; await avisarOferta(r.avisos, x.leg); } });
+  B.fin();
+  return P.length + V.length + A.length + ofertas;
 }

@@ -216,6 +216,9 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // 9n · Repartidor y colas: las ofertas que vencieron (el negocio lo sabe), la foto de la entrega a los días de Configuración y el «tomado» que vence.
         ["ofertas", async () => (await import("./repartidor-ofertas")).vencerOfertas()], ["fotosEntrega", async () => (await import("./repartidor-barrido")).purgarFotosEntrega()],
         ["colasTomado", async () => (await import("./repartidor-barrido")).soltarTomados()],
+        // 9w-4 · El despacho por tramos: lo programado empieza a buscar, las ofertas vencen en la base, «nadie lo tomó» suelta el dinero y avisa, y cada
+        // tramo buscando recibe su siguiente ronda.
+        ["despacho", async () => (await import("./repartidor-ofertas")).barrerDespacho()],
         // 9t · Mensajes: la foto que se subió y no se mandó en 24 h sale del almacén privado (la fila queda con purged_at).
         ["fotosSinEnviar", async () => (await import("./mensajes-purga")).purgarFotosSinEnviar()],
         // Fotos a la medida (decisión AI): las fotos públicas de antes (o a las que les faltó alguna variante) reciben sus variantes WebP, de a una
