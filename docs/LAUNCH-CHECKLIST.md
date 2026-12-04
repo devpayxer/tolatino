@@ -5681,3 +5681,28 @@ hecha o apagada por su interruptor con la decisión del fundador._
 - [ ] **→ 9w-12** · **Paquete AZ #3 (Stripe real del repartidor, 9w-2):** Express para personas, Instant Payouts y formularios de impuestos (1099)
       encendidos en la cuenta de Stripe; la prueba de contrato de `abrirCuentaRepartidor`, `transferir` y `revertirTransferencia` contra stripe-mock
       corre en el CI (no aquí). Hasta entonces el simulador.
+
+## Confirmación programada del 3 dic (47199074230) — encargo «noche» (4 dic), lo que quedó anotado
+La causa común de casi todas sus rojas en iPhone SE y iPad: la ruta de `pruebas/lib/sin-internet-precarga.cjs` en WebKit (interceptaba todo,
+apagaba la caché y cortaba ~1 de cada 10 cuerpos multipart: «[subida] sin archivo»). Ya no hay ruta en WebKit (proxy local por navegador,
+guardián `pruebasSinFotosDeInternet` y su al revés). Lo que queda:
+- [ ] **→ 9b** · **Rutas propias de las pruebas en WebKit:** app8a, app8e, cat9n2, dlvsrv, dm9t, expeq9t, fich8i, llave8d, mapa, merc9n, nav9t,
+      rev9u2, tarAK, wal8g y `negocio-nuevo.cjs` ponen su propio `route()`. En WebKit esa ruta tiene el mismo efecto que tenía la precarga (todo
+      pasa por ella, sin caché, y una subida multipart puede llegar cortada). Pasar cada una a lo que no intercepta (servidor simulado o el proxy
+      de la precarga) y dejar un guardián que no deje `route()` en una prueba que corre en los anchos de WebKit y sube archivos.
+- [ ] **→ 9b** · **fetch de las pruebas reusa la conexión que el servidor está cerrando (keep-alive de 5 s):** sale «other side closed»
+      (`UND_ERR_SOCKET`) antes de mandar. avi9l y compa7h (el barrido) lo repiten una vez, cada una por su cuenta. Falta el arreglo de la clase en
+      `pruebas/lib/entorno.cjs` (un despachador con keep-alive por debajo del del servidor para todo fetch de las pruebas) con su guardián y su al
+      revés, y quitar los dos reintentos locales.
+- [ ] **→ 9b** · **Pruebas que no aguantan su propio reintento:** com5d cayó en la segunda vuelta porque la marca «red» del primer intento tenía
+      segundos y el barrido marca una vez por persona y minuto; y a la tercera vuelta en la misma base, el tope de fotos por hora de cuenta nueva
+      contestaba 429 (arreglados los dos: espera a que salga del minuto y deja fuera de la ventana lo que sus vecinos subieron; ayu4m y sop7b
+      llevan lo mismo para sus topes de fotos por hora). Revisar por clase
+      las pruebas que miden «algo nuevo después de T0» sobre una regla con ventana (una marca por minuto, un tope por hora) y que `--reintentar`
+      puede repetir en segundos.
+- [ ] **→ 9b** · **`(await vis(x)).accion(` sin esperar a que se pinte:** `vis()` devuelve null si el elemento aún no está, y la prueba cae
+      con «Cannot read properties of null» en vez de esperar (veh4y y pro4l2 en el iPad, arreglados con `espera`/`verV`). Son 256 usos en 121
+      archivos: un guardián que los prohíba todos hoy no se puede cumplir; pasar `vis()` a esperar (o a fallar con el nombre de lo que no apareció)
+      en `pruebas/lib` y medir en una corrida completa.
+- [ ] **→ 9b** · **fich8i en iPhone SE (`networkidle` sin llegar, línea 91):** con la precarga nueva pasa aquí 2 de 2; no se pudo probar que la
+      causa fuera la ruta de la precarga. Si vuelve a caer en una confirmación, cambiar esa espera por la del elemento que la prueba necesita.
