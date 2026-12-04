@@ -118,8 +118,9 @@ const TEXTO: Record<Exclude<Extract<VistaCobro, { ok: false }>["razon"], "minimo
   sin_cuenta: { es: "Conecta tu cuenta de pagos para cobrar.", en: "Connect your payout account to cash out." },
   veces: { es: "Ya cobraste las veces que se puede hoy. Mañana puedes otra vez, o espera el pago del lunes.", en: "You already cashed out as many times as allowed today. Try again tomorrow, or wait for Monday's payout." },
 };
-/* Lo máximo que puede cobrar ahora y lo que costaría, o por qué no. Un solo SELECT de driver_cobro_ahora (0275, stable: no escribe nada), que usa la MISMA
-   fórmula del cargo que el disparador de driver_payouts (driver_cobro_cargo). Aquí no hay una segunda fórmula ni una escritura. */
+/* Lo máximo que puede cobrar ahora y lo que costaría, o por qué no. Un solo SELECT de driver_cobro_ahora (0274, stable: no escribe nada), que usa la MISMA
+   fórmula del cargo que el disparador de driver_payouts (driver_cobro_cargo). Aquí no hay una segunda fórmula ni una escritura. Sin tarifa en su ciudad
+   (sin_tarifa) es lo mismo que apagado para la persona: «Cobrar ahora» no está disponible ahí. */
 export async function vistaCobrarAhora(userId: string): Promise<VistaCobro> {
   if (!UUID.test(String(userId))) return { ok: false, razon: "otra", msg: { es: "No se pudo ver. Intenta otra vez.", en: "Could not check. Try again." } };
   const s = await miSaldo(userId);
@@ -129,7 +130,8 @@ export async function vistaCobrarAhora(userId: string): Promise<VistaCobro> {
   if (!f) return { ok: false, razon: "otra", msg: { es: "No se pudo ver. Intenta otra vez.", en: "Could not check. Try again." } };
   if (f.razon === "sin_saldo") return { ok: false, razon: "sin_saldo", msg: { es: "No tienes saldo disponible para cobrar ahora.", en: "You have no available balance to cash out now." } };
   if (f.razon === "minimo") return { ok: false, razon: "minimo", minimoCents: f.minimo ?? undefined, msg: { es: "Tu saldo disponible todavía no llega al mínimo para cobrar ahora.", en: "Your available balance has not reached the minimum to cash out now." } };
-  if (f.razon) { const t = (TEXTO as Record<string, Bi>)[f.razon]; return t ? { ok: false, razon: f.razon as keyof typeof TEXTO, msg: t } : { ok: false, razon: "otra", msg: { es: "No se pudo ver. Intenta otra vez.", en: "Could not check. Try again." } }; }
+  const razon = f.razon === "sin_tarifa" ? "apagado" : f.razon;
+  if (razon) { const t = (TEXTO as Record<string, Bi>)[razon]; return t ? { ok: false, razon: razon as keyof typeof TEXTO, msg: t } : { ok: false, razon: "otra", msg: { es: "No se pudo ver. Intenta otra vez.", en: "Could not check. Try again." } }; }
   if (f.monto == null || f.cargo == null) return { ok: false, razon: "otra", msg: { es: "No se pudo ver. Intenta otra vez.", en: "Could not check. Try again." } };
   return { ok: true, monto: f.monto, cargo: f.cargo, total: f.monto + f.cargo, disponible: Number(f.disponible), banco: s.cuenta?.banco ?? null };
 }

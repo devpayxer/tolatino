@@ -85,8 +85,13 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
   useEffect(() => { llaveCobro.current = nuevaLlave(); }, [c]);
   const [movMas, setMovMas] = useState<Movimiento[]>([]), [movSig, setMovSig] = useState<string | null>(null);
   useEffect(() => { setMovMas([]); setMovSig(movs?.siguiente ?? null); }, [movs]);
+  // Los interruptores de «Recibir pedidos de» (revisión de Opus a 9w-8, B2): lo que la persona acaba de tocar (fuenteOpt) se ve hasta que llega el turno del
+  // servidor; cada interruptor tiene SU pendiente (fuenteEnCurso, síncrono: dos toques en el mismo cuadro no pasan los dos; fuentePend, lo que se pinta:
+  // el interruptor se ve ocupado y no se puede tocar hasta que su acción termina). Un turno nuevo borra lo tocado de los que ya terminaron, no de los que
+  // siguen en camino (el refresco de una acción anterior no lo devuelve al valor viejo). Guardián interruptorEsperaSuAccion.
   const [fuenteOpt, setFuenteOpt] = useState<Record<string, boolean>>({});
-  useEffect(() => { setFuenteOpt({}); }, [turno]);
+  const fuenteEnCurso = useRef(new Set<string>()), [fuentePend, setFuentePend] = useState<Record<string, true>>({});
+  useEffect(() => { setFuenteOpt((o) => Object.fromEntries(Object.entries(o).filter(([id]) => fuenteEnCurso.current.has(id)))); }, [turno]);
   const [invit, setInvit] = useState<InvitacionVista | null>(null);
   useEffect(() => {
     if (cod.length !== 6) { setInvit(null); return; }
@@ -409,17 +414,17 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
       if (vistas.length > 1) B.push({ type: "note", tone: "ink", icon: "info", t: E2(`Tienes ${vistas.length - 1} oferta${vistas.length > 2 ? "s" : ""} más esperando. Primero decide esta.`, `You have ${vistas.length - 1} more offer${vistas.length > 2 ? "s" : ""} waiting. Decide this one first.`) });
     }
     if (!vistas.length) {
-    // Un interruptor manda lo contrario de lo que MUESTRA: lo que muestra incluye lo que la persona acaba de tocar (fuenteOpt) hasta que llega lo del servidor,
-    // y un toque mientras la acción sigue pendiente se ignora (dos toques rápidos no lo dejan apagado). Guardián interruptorEsperaSuAccion.
+    // Un interruptor manda lo contrario de lo que MUESTRA (lo tocado, fuenteOpt, o el turno del servidor) y, mientras SU acción corre, se ve ocupado y un toque
+    // más se ignora: dos toques rápidos no mandan dos veces el mismo valor. Guardián interruptorEsperaSuAccion.
     B.push(...bloquesTurno({ E2, t: { ...turno, fuentes: turno.fuentes.map((f) => (f.id in fuenteOpt ? { ...f, receiving: fuenteOpt[f.id]! } : f)) }, nombre, pend, hoy, sinUbic, conectar, desconectar, unirme: () => setUnir(true),
-      fuente: (id, on) => {
-        setFuenteOpt((o) => ({ ...o, [id]: on }));
-        start(async () => {
-          setErr("");
-          const r = await repFuente(id, on).catch(() => null);
-          if (!r || !r.ok) { setFuenteOpt((o) => { const n = { ...o }; delete n[id]; return n; }); setErr(!r ? E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.") : es ? r.msg.es : r.msg.en); return; }
-          setToast(on ? E2("Listo: recibirás pedidos de ahí.", "Done: you will receive orders from there.") : E2("Listo: ya no recibirás pedidos de ahí.", "Done: you will no longer receive orders from there.")); router.refresh();
-        });
+      ocupadas: fuentePend,
+      fuente: async (id, on) => {
+        if (fuenteEnCurso.current.has(id)) return;
+        fuenteEnCurso.current.add(id); setFuentePend((o) => ({ ...o, [id]: true })); setFuenteOpt((o) => ({ ...o, [id]: on })); setErr("");
+        const r = await repFuente(id, on).catch(() => null);
+        fuenteEnCurso.current.delete(id); setFuentePend((o) => { const n = { ...o }; delete n[id]; return n; });
+        if (!r || !r.ok) { setFuenteOpt((o) => { const n = { ...o }; delete n[id]; return n; }); setErr(!r ? E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.") : es ? r.msg.es : r.msg.en); return; }
+        setToast(on ? E2("Listo: recibirás pedidos de ahí.", "Done: you will receive orders from there.") : E2("Listo: ya no recibirás pedidos de ahí.", "Done: you will no longer receive orders from there.")); router.refresh();
       } }));
     if (terminos.some((x) => x.estado === "propuesta")) B.push({ type: "note", tone: "info", icon: "sign", t: E2("Tu negocio te propuso lo acordado para repartir. Revísalo y acepta o rechaza.", "Your business sent you what is agreed for delivering. Review it and accept or decline."), cta: E2("Revisar", "Review"), onCta: () => ir("?t=perfil&c=trabajo") });
     if (sancion && !turno.suspendido) B.push({ type: "note", tone: "danger", icon: "lock", t: sancion === "baneo" ? E2("Tu cuenta ya no puede repartir en To’Latino.", "Your account can no longer deliver on To’Latino.") : E2("Tu cuenta de repartidor está suspendida.", "Your driver account is suspended.") });

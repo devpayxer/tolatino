@@ -215,8 +215,29 @@ export async function asentarEntrega(tramo: string | number): Promise<number> {
   const t = String(tramo);
   if (!ID.test(t)) return 0;
   const drv = (await db().query<{ d: string }>(`select l.driver_user::text as d from leg_charges l where l.leg_id = $1::bigint and l.kind = 'leg' and l.status in ('captured', 'partially_refunded', 'refunded') order by l.id desc limit 1`, [t])).rows[0]?.d;
-  if (drv) for (const p of (await db().query<{ id: string }>(`select l.id::text from leg_charges l where l.leg_id = $1::bigint and l.kind = 'tip' and l.status = 'held' order by l.id`, [t])).rows) await cobrarTramo(p.id, drv);
+  if (drv) for (const p of (await db().query<{ id: string }>(`select l.id::text from leg_charges l where l.leg_id = $1::bigint and l.kind = 'tip' and l.status = 'held' order by l.id`, [t])).rows) await cobrarPropina(p.id, drv, t);
   return asentarCobros(t);
+}
+/* 4 dic (revisión de Opus a 9w-8, B1) · La propina retenida de un tramo entregado, al repartidor que lo llevó. cobrarTramo NO lanza: dice ok o por qué no (antes
+   ese «no» se tiraba y nadie se enteraba). Sin respuesta de Stripe (la captura pudo salir: el cobro sigue retenido con failure_code «cobrar:…») no se alerta
+   todavía: el barrido la reintenta y, si sale, la asienta (capturasTramoAlLibro). Cualquier otro «no» (rechazo, de otro repartidor, ya no retenido) deja una
+   alerta de dinero, una vez por cobro. */
+async function cobrarPropina(cobro: string, drv: string, tramo: string): Promise<void> {
+  const r = await cobrarTramo(cobro, drv);
+  if (r.ok) return;
+  const e = (await db().query<{ st: string; fc: string | null }>(`select status as st, failure_code as fc from leg_charges where id = $1::bigint`, [cobro])).rows[0];
+  if (e?.st === "held" && /^cobrar:/.test(e.fc ?? "")) return;
+  await alertarAsiento(tramo, `cobro-tramo:${cobro}`, `la propina (cobro ${cobro}) no se cobró: ${r.msg.es}`, `the tip (charge ${cobro}) was not collected: ${r.msg.en}`);
+}
+/* Lo que el repartidor ganó y NO llegó a su libro: alerta al equipo de dinero (gateway_review, una vez por sujeto; no se cierra sola). Nunca lanza: si la alerta
+   tampoco se anota, queda en el registro del servidor. `sujeto`: asiento-tramo:<tramo> (el asiento lanzó) o cobro-tramo:<cobro> (el cobro no salió y no es
+   «sin respuesta», que reintenta el barrido). */
+export async function alertarAsiento(tramo: string, sujeto: string, es: string, en: string): Promise<void> {
+  try {
+    await (await import("./dinero-alertas")).alertar("gateway_review", sujeto, { monto: 0, detalle: {
+      es: `Lo del repartidor en el tramo ${tramo} no llegó a su libro (${es.slice(0, 160)}). Revísalo en Stripe y con el repartidor.`,
+      en: `The driver's pay for leg ${tramo} did not reach their ledger (${en.slice(0, 160)}). Check it in Stripe and with the driver.` } });
+  } catch (x) { console.error(`[asiento] tramo ${tramo} (${sujeto}): la alerta no se anotó: ${String((x as Error)?.message ?? x).slice(0, 200)}`); }
 }
 async function asentarCobros(tramo: string): Promise<number> {
   return (await db().query(
@@ -578,6 +599,49 @@ export async function simResultadoPago(payout: string, estado: "paid" | "failed"
   return (await import("./pagos-banco")).registrarPayout(r.cuenta, r.objeto);
 }
 
+/* Lo capturado de los tramos que tiene que llegar al libro del repartidor (parte del barrido «pagosRepartidor»; sola, para las pruebas).
+   (1) 4 dic (revisión de 9w-2) · Las capturas de tramo que Stripe no contestó: otra vez con la misma llave (cobrarTramo; ya con repartidor). 4 dic (revisión
+   de Opus a 9w-8, B1) · La que sale se ASIENTA (antes quedaba cobrada al cliente y fuera del libro del repartidor, sin alerta: el hueco ya estaba desde 9w-2);
+   la que dice otro «no» (no es «sin respuesta») deja su alerta, una vez por cobro.
+   (2) La red: todo cobro capturado con algo para el repartidor y sin su asiento (cargo:<cobro>), de los últimos 14 días, se asienta (asentarCobros: idempotente
+   por esa llave). Solo cuando ya toca: el tramo entregado o devuelto, o el cobro de una cancelación o de una vuelta (esos se asientan al cobrarse); lo de un
+   tramo en camino espera a «Entregado». Lo que no se puede asentar queda fallido en la tarea (Sistema › Tareas) y con su alerta. */
+export async function capturasTramoAlLibro(fuera?: import("./barrido-uno").Fallos): Promise<void> {
+  const B = fuera ?? new (await import("./barrido-uno")).Fallos("capturasTramo");
+  const caps = (await db().query<{ id: string; drv: string; tramo: string }>(`select c.id::text, c.driver_user::text as drv, c.leg_id::text as tramo from leg_charges c where c.status = 'held' and c.driver_user is not null
+      and c.failure_code like 'cobrar:%' and c.updated_at < now() - interval '1 minute' order by c.updated_at, c.id limit 200`)).rows;
+  await B.cada(caps, (x) => `captura ${x.id}`, async (x) => {
+    const r = await cobrarTramo(x.id, x.drv);
+    if (r.ok) { await asentarSiToca(x.tramo); return; }
+    const e = (await db().query<{ st: string; fc: string | null }>(`select status as st, failure_code as fc from leg_charges where id = $1::bigint`, [x.id])).rows[0];
+    if (!(e?.st === "held" && /^cobrar:/.test(e.fc ?? ""))) await alertarAsiento(x.tramo, `cobro-tramo:${x.id}`, `el cobro ${x.id} no se pudo cobrar: ${r.msg.es}`, `charge ${x.id} could not be collected: ${r.msg.en}`);
+  });
+  const red = (await db().query<{ tramo: string }>(`select c.leg_id::text as tramo, min(c.captured_at) as t from leg_charges c left join delivery_legs l on l.id = c.leg_id
+      where c.driver_cents > 0 and c.status in ('captured', 'partially_refunded', 'refunded') and c.captured_at >= now() - interval '14 days'
+        and (c.kind in ('cancel', 'return') or l.status in ('delivered', 'returned'))
+        and not exists (select 1 from driver_ledger g where g.idempotency_key = 'cargo:' || c.id)
+      group by c.leg_id order by min(c.captured_at), c.leg_id limit 200`)).rows;
+  await B.cada(red, (x) => `asiento ${x.tramo}`, async (x) => {
+    try {
+      // Lo asentó: si el toque de «Entregado» había dejado su alerta (asiento-tramo:<tramo>), se cierra sola con la nota.
+      if (await asentarSiToca(x.tramo)) await (await import("./dinero-alertas")).cerrarAlertaSola("gateway_review", `asiento-tramo:${x.tramo}`,
+        { es: "Cerrada sola: el barrido lo asentó en el libro del repartidor.", en: "Closed by itself: the sweep posted it to the driver's ledger." }).catch(() => undefined);
+    } catch (e) { await alertarAsiento(x.tramo, `asiento-tramo:${x.tramo}`, String((e as Error)?.message ?? e), String((e as Error)?.message ?? e)); throw e; }
+  });
+  if (!fuera) B.fin();
+}
+/* Asienta lo capturado de un tramo SOLO si ya toca (entregado o devuelto; o los cobros de cancelación o vuelta, que se asientan al cobrarse). */
+async function asentarSiToca(tramo: string): Promise<number> {
+  return (await db().query(
+    `insert into driver_ledger (user_id, city_id, kind, amount_cents, leg_id, charge_id, idempotency_key)
+     select c.driver_user, c.city_id, case c.kind when 'leg' then 'delivery_pay' when 'tip' then 'tip' when 'return' then 'return_pay' else 'cancel_pay' end,
+            c.driver_cents, c.leg_id, c.id, 'cargo:' || c.id
+       from leg_charges c left join delivery_legs l on l.id = c.leg_id
+      where c.leg_id = $1::bigint and c.status in ('captured', 'partially_refunded', 'refunded') and c.driver_cents > 0
+        and (c.kind in ('cancel', 'return') or l.status in ('delivered', 'returned')) order by c.id
+     on conflict (idempotency_key) do nothing`, [tramo])).rowCount ?? 0;
+}
+
 /* El barrido (lib/barrido.ts «pagosRepartidor»): el lunes, el pago de la semana; luego lo creado se manda, lo fallido se revierte, las devoluciones de
    tramos pendientes se mandan y, en el sandbox, los payouts que ya «llegaron» se dan por pagados. Cada elemento por su cuenta (barrido-uno). */
 export async function barrerPagos(): Promise<void> {
@@ -590,10 +654,7 @@ export async function barrerPagos(): Promise<void> {
   await B.cada(fallidos, (x) => `fallido ${x.id}`, (x) => pagoFallido(x.id));
   const revs = (await db().query<{ id: string }>(`select v.id::text from driver_payout_reversals v where v.status = 'pending' and v.manual_at is null order by coalesce(v.key_from, v.created_at), v.id limit 500`)).rows;
   await B.cada(revs, (x) => `reversión ${x.id}`, (x) => ejecutarReversionRepartidor(x.id));
-  // 4 dic (revisión de 9w-2) · Las capturas de tramo que Stripe no contestó: otra vez con la misma llave (cobrarTramo; ya con repartidor).
-  const caps = (await db().query<{ id: string; drv: string }>(`select c.id::text, c.driver_user::text as drv from leg_charges c where c.status = 'held' and c.driver_user is not null
-      and c.failure_code like 'cobrar:%' and c.updated_at < now() - interval '1 minute' order by c.updated_at, c.id limit 200`)).rows;
-  await B.cada(caps, (x) => `captura ${x.id}`, async (x) => { await cobrarTramo(x.id, x.drv); });
+  await capturasTramoAlLibro(B);
   const devs = (await db().query<{ id: string }>(`select r.id::text from leg_charge_refunds r where r.status = 'pending' and r.manual_at is null order by coalesce(r.key_from, r.created_at), r.id limit 500`)).rows;
   await B.cada(devs, (x) => `devolución ${x.id}`, (x) => ejecutarDevolucionTramo(x.id));
   if (pasarela.modo() === "simulador") for (const po of await pasarela.simPayoutsRepartidorQueLlegan(500)) await B.uno(`llega ${po}`, () => simResultadoPago(po, "paid"));

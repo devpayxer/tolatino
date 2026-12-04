@@ -44,6 +44,10 @@ independientes (los que trabajan por su cuenta, no los del equipo de un negocio)
 - **Tus pagos están en pausa:** el equipo de To'Latino puede pausar los pagos de una cuenta (por ejemplo, si Stripe pide revisar algo). Lo que ya va en
   camino sigue; lo nuevo espera. Escríbenos desde Ayuda.
 - **Nadie tomó el pedido:** al cliente se le suelta lo retenido y no se cobra nada.
+- **El banco no contestó al cobrar la propina** cuando marcaste «Entregado»: tu viaje sí queda en tu saldo; la propina se vuelve a cobrar sola en unos
+  minutos y, cuando sale, entra a tu saldo. No tienes que hacer nada. Si el banco del cliente la **rechaza**, esa propina no se cobró y no entra; el equipo
+  de To'Latino lo ve y lo revisa.
+- **Algo que ya se cobró no llegó a tu saldo** (un corte justo al entregar): se asienta solo en unos minutos, una sola vez.
 - **Solo tú ves tu saldo y tus movimientos.** Nadie más del lado de los repartidores los ve. Del equipo de To'Latino, solo quien tiene el permiso de
   transacciones.
 
@@ -99,6 +103,10 @@ drivers (those who work on their own, not a business's team). Version: Dec 4, 20
 - **Your payouts are paused:** the To'Latino team can pause an account's payouts (for example, if Stripe asks to review something). What is already on
   its way continues; new payouts wait. Write to us from Help.
 - **Nobody took the order:** the customer's hold is released and nothing is charged.
+- **The bank did not answer when charging the tip** as you marked «Delivered»: your trip does go to your balance; the tip is charged again on its own
+  within minutes and, when it goes through, it goes to your balance. You do not have to do anything. If the customer's bank **declines** it, that tip was not
+  charged and does not come in; the To'Latino team sees it and reviews it.
+- **Something already charged did not reach your balance** (a cut right when delivering): it is posted on its own within minutes, only once.
 - **Only you see your balance and activity.** No other driver sees them. On the To'Latino team, only those with the transactions permission.
 
 ### FAQ

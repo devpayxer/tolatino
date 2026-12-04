@@ -353,13 +353,16 @@ async function aLaVez() {
 // ── B. Los guardianes ──
 // leg_charges_antes vive en la 0271 desde la revisión de 9w-4 (A2: el cobro sin dueño al soltar); los casos de su cuerpo siembran ahí (M71).
 const M71 = 'packages/db/migrations/0271_despacho_tramos.sql';
+// 4 dic (segunda revisión de 9w-8) · driver_payouts_antes se volvió a definir en 0274 (el cargo con driver_cobro_cargo): los guardianes leen la ÚLTIMA definición
+// (ultimaFn), así que sus defectos se siembran ahí (sembrados en 0269 ya no los ve nadie: tres casos de aquí caían en ac3bb4a).
+const MP = 'packages/db/migrations/0274_cobrar_ahora_lectura.sql';
 const MIG = 'packages/db/migrations/0269_repartidor_dinero.sql', RD = 'apps/web/lib/repartidor-dinero.ts', CO = 'apps/web/lib/conciliacion.ts', BA = 'apps/web/lib/barrido.ts', RP = 'apps/web/lib/reporte-diario.ts';
 const ANCLA = 'const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });';
 const extra = (q) => `${ANCLA}\nexport const sembrado = () => \`${q}\`;`;
 // [guardián, forma, archivo, texto a cambiar, defecto, debe caer]
 const casos = [
   ['libroRepartidorSoloInsercion', 'el libro sin su trigger de solo inserción', MIG, 'create trigger driver_ledger_inmutable before update or delete on driver_ledger for each row execute function reparto_solo_insercion();', '', true],
-  ['libroRepartidorSoloInsercion', 'los pagos sin «nada se borra»', MIG, "if tg_op = 'DELETE' then raise exception 'driver_payouts: nada se borra (estados)'; end if;", '', true],
+  ['libroRepartidorSoloInsercion', 'los pagos sin «nada se borra»', MP, "if tg_op = 'DELETE' then raise exception 'driver_payouts: nada se borra (estados)'; end if;", '', true],
   ['libroRepartidorSoloInsercion', 'un código que corrige el libro con un update', RD, ANCLA, extra("update driver_ledger set amount_cents = 0 where id = $1"), true],
   ['libroRepartidorSoloInsercion', 'un código que borra un cobro de tramo', RD, ANCLA, extra("delete from leg_charges where id = $1"), true],
   ['libroRepartidorSoloInsercion', 'control: leer el libro', RD, ANCLA, extra("select amount_cents from driver_ledger where id = $1"), false],
@@ -378,15 +381,15 @@ const casos = [
   ['pagoRepartidorUnaVez', 'mandar pasada la llave', RD, " and (sent_at is null or sent_at > now() - make_interval(hours => $2::int))`, [id, HORAS_LLAVE_STRIPE]);", "`, [id]);", true],
   ['pagoRepartidorUnaVez', 'el pago fallido que vuelve dos veces al saldo', MIG, "'payout_failed', new.amount_cents + new.fee_cents, new.id, 'pago-fallido:' || new.id)", "'payout_failed', new.amount_cents + new.fee_cents, new.id, 'pago-fallido:' || new.id || ':' || clock_timestamp())", true],
   ['pagoRepartidorUnaVez', 'la misma devolución pedida otra vez, revisada como otra', MIG, "    if exists (select 1 from leg_charge_refunds x where x.idem_key = new.idem_key) then return null; end if;\n", '', true],
-  ['pagoRepartidorUnaVez', 'el mismo pago pedido otra vez, revisado como otro', MIG, "    if exists (select 1 from driver_payouts x where x.idempotency_key = new.idempotency_key\n", "    if exists (select 1 from driver_payouts x where false\n", true],
+  ['pagoRepartidorUnaVez', 'el mismo pago pedido otra vez, revisado como otro', MP, "    if exists (select 1 from driver_payouts x where x.idempotency_key = new.idempotency_key\n", "    if exists (select 1 from driver_payouts x where false\n", true],
   // 4 dic (revisión de 9w-2) · Lo que este archivo manda a Stripe va UNA vez y en su función (los guardianes de boletos y organizadores lo eximen entero).
   ['pagoRepartidorUnaVez', 'otra transferencia fuera de ejecutarPago', RD, ANCLA, `${ANCLA}\nexport async function otraT(d: string) { return pasarela.transferir({ centavos: 1, destino: d, grupo: "x", idem: "x", meta: {} }); }`, true],
   ['pagoRepartidorUnaVez', 'otra reversión fuera de su función', RD, ANCLA, `${ANCLA}\nexport async function otraR(t: string) { return pasarela.revertirTransferencia(t, 1, "x"); }`, true],
   ['pagoRepartidorUnaVez', 'otra retención fuera de retenerTramo', RD, ANCLA, `${ANCLA}\nexport async function otraH(pm: string) { return pasarela.retenerPlataforma({ centavos: 1, pm, idem: "x", grupo: "x", meta: {} }); }`, true],
   ['pagoRepartidorUnaVez', 'la pasarela con otro nombre', RD, ANCLA, `${ANCLA}\nconst P2 = pasarela;`, true],
   ['pagoRepartidorUnaVez', 'control: leer el modo de la pasarela', RD, ANCLA, `${ANCLA}\nexport const modoDeLaPasarela = () => pasarela.modo();`, false],
-  ['cobrarAhoraNoSobregira', 'sin tomar el saldo antes de mirar', MIG, '    perform 1 from driver_balances b where b.user_id = new.user_id for update;\n', '', true],
-  ['cobrarAhoraNoSobregira', 'sin el cargo en la cuenta de lo disponible', MIG, '    if new.amount_cents::bigint + new.fee_cents > disp then', '    if new.amount_cents::bigint > disp + 100 then', true],
+  ['cobrarAhoraNoSobregira', 'sin tomar el saldo antes de mirar', MP, '    perform 1 from driver_balances b where b.user_id = new.user_id for update;\n', '', true],
+  ['cobrarAhoraNoSobregira', 'sin el cargo en la cuenta de lo disponible', MP, '    if new.amount_cents::bigint + new.fee_cents > disp then', '    if new.amount_cents::bigint > disp + 100 then', true],
   ['cobrarAhoraNoSobregira', 'la disputa abierta que sí se cobra', MIG, " and d.status in ('needs_response', 'under_review')", " and d.status in ('lost')", true],
   ['cobrarAhoraNoSobregira', 'el doble toque como dos pagos', RD, '`instant:${yo}:${token}`', '`instant:${yo}:${token}:${Date.now()}`', true],
   ['sinRepartidorSinCobro', 'el check «sin repartidor no hay cobro», quitado', MIG, "  constraint leg_charges_sin_repartidor_sin_cobro check (status not in ('captured', 'refunded', 'partially_refunded') or (driver_user is not null and captured_at is not null and pi is not null)),\n", '', true],

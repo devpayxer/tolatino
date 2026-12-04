@@ -4,7 +4,8 @@
 // pago fallido (el dinero vuelve al saldo; lo del pago fallido queda en espera). Además: «Cobrar ahora» (la vista previa no escribe nada, el cargo es el de la base,
 // dos toques son un solo pago, el mínimo), movimientos con «Ver más», lo del repartidor fijo (por negocio, lo acordado, invitación con términos que acepta y
 // rechaza, la invitación con el código antes de entrar al equipo), Documentos (aprobado, por vencer, rechazado), Cobros (conectar con el simulador, en pausa) y
-// «Entregado» con el asiento del libro (9w-8 conecta asentarEntrega: «Ganaste» solo con lo capturado; sin captura, «Por confirmar»). ES y EN.
+// «Entregado» con el asiento del libro (9w-8 conecta asentarEntrega: «Ganaste» solo con lo capturado; sin captura, «Por confirmar»), y (7b) lo capturado que llega al
+// libro aunque Stripe no conteste o rechace la propina (el barrido y su red). ES y EN.
 // Lo que se prepara pasa por los archivos REALES de 9w-1…9w-5 (pruebas/lib/envios-prueba.cjs › prepararGuardado: se publica lo que el servidor tiene que ver, sin
 // DDL; al terminar, pase lo que pase, cerrar() deja la base como estaba: pruebas/lib/deshacer-base.cjs). Lo que la persona toca, por la pantalla.
 // En un worktree exige su base (PRUEBAS_DB_CONT, la URL de su salida: pruebas/lib/base-explicita.cjs) y su servidor (PRUEBAS_URL).
@@ -223,6 +224,74 @@ const HOY = `(now() at time zone 'America/New_York')::date`, LUNES = `date_trunc
     await shot(pI, '2f-libro');
     await boton(pI, 'Seguir conectado').click(); await D.conectar(uIndep, false); await publicar();
     await cI.close();
+
+    // ───────────── 7b · Lo capturado llega al libro aunque Stripe no conteste o rechace (revisión de Opus a 9w-8, B1) ─────────────
+    // El código REAL de lib/repartidor-dinero.ts (asentarEntrega, el barrido capturasTramoAlLibro) contra esta base; de mentira solo Stripe (lo que contesta cada
+    // captura, por pi), soltar una retención y la alerta (se anota aquí). Antes: el «no» de la propina se tiraba sin alerta, y la captura que el barrido
+    // reintentaba y salía quedaba cobrada al cliente y fuera del libro del repartidor (el hueco ya estaba desde 9w-2).
+    console.log('\n7b. La propina que Stripe no contestó, la que rechazó, y la red del barrido');
+    // En línea otra vez y con su punto (el 7 la desconectó y desconectarse borra el punto): solo así el despacho le da los tramos.
+    await D.conectar(uIndep, true); if (!(await D.miPunto(uIndep, P.sur)).ok) throw new Error('el punto de Inés'); await publicar();
+    const STRIPE = {}, ALERTAS = [], CERRADAS = [];
+    const RDp = cargar('apps/web/lib/repartidor-dinero.ts', { './db': X.B, './admin': { auditar: async () => {} }, './cobro-fuera': { SIN_RESPUESTA: new Set() }, './pagos/verificacion': {},
+      './pagos/pasarela': { pasarela: { modo: () => 'simulador', capturarPlataforma: async (pi) => (STRIPE[pi] ?? []).shift() ?? { ok: true }, simPayoutsRepartidorQueLlegan: async () => [] } },
+      './cobros': { capturaSinRespuesta: (r) => !!r && !r.ok && r.codigo === 'red', soltarSuelta: async () => ({ e: 'liberada' }) },
+      './dinero-alertas': { alertar: async (k, sj, x) => { ALERTAS.push({ k, sj, x }); return true; }, alertarOtroMonto: async () => {}, cerrarAlertaSola: async (k, sj) => { CERRADAS.push(sj); return true; } } });
+    const entregado = async (pago) => {
+      const f = await X.foto(pide);
+      const e = await nuevo(persona, { ciudad: 'hzl', tipo: 'send', fotoId: f, miLugar: lugar(P.sur, `${400 + (nTr++)} S Church St`), valorCents: 4000 });
+      const [e1] = await tramos(e.id); await abrir(e.id, e1.id);
+      const pasos = await recorrer(e1.id, X.indep, uIndep); if (pasos[pasos.length - 1] !== 'delivered') throw new Error('el viaje no llegó a «delivered»: ' + pasos.join(' → '));
+      await atrasar(`update leg_charges set status = 'captured', captured_at = now(), driver_user = $2::uuid, driver_cents = $3, platform_cents = amount_cents - $3 where leg_id = $1::bigint and kind = 'leg' and status = 'held'`, [e1.id, uIndep, pago]);
+      return e1.id;
+    };
+    const propinaDe = async (leg, cents, estado) => (await atrasar(`insert into leg_charges (leg_id, kind, city_id, operation_id, payer_user, amount_cents, driver_cents, platform_cents, transfer_group, status, idem_key, pi, held_at, captured_at, driver_user, simulated)
+        select l.id, 'tip', l.city_id, l.operation_id, s.requested_by, $2::int, $2::int, 0, 'leg-' || l.id, $3::text, 'prueba-b1-tip-' || l.id, 'pi_sim_b1_' || l.id, now(),
+               case when $3::text = 'captured' then now() end, case when $3::text = 'captured' then $4::uuid end, true
+          from delivery_legs l join shipments s on s.operation_id = l.operation_id where l.id = $1::bigint returning id::text as id, pi`, [leg, cents, estado, uIndep])).rows[0];
+    const asientos = async (leg) => (await v1(`select count(*)::int as n, coalesce(sum(amount_cents), 0)::int as s, coalesce(sum(amount_cents) filter (where kind = 'tip'), 0)::int as tip from driver_ledger where leg_id = $1::bigint`, [leg]));
+    const cobroDe = async (id) => v1(`select status as st, coalesce(failure_code, '') as fc from leg_charges where id = $1::bigint`, [id]);
+    const saldoI0 = (await v1(`select coalesce((select balance_cents from driver_balances where user_id = $1), 0)::int as b`, [uIndep])).b;
+    const barrer = async () => { try { await RDp.capturasTramoAlLibro(); return ''; } catch (x) { return String(x.message); } };
+
+    // (A) Stripe no contesta la captura de la propina al «Entregado»: se asienta el viaje, la propina queda retenida para el barrido, sin alerta todavía.
+    const legA = await entregado(400), tipA = await propinaDe(legA, 150, 'held');
+    STRIPE[tipA.pi] = [{ ok: false, codigo: 'red' }];
+    ok(await RDp.asentarEntrega(legA) === 1 && (await asientos(legA)).s === 400, 'A · Stripe no contesta la propina: «Entregado» asienta el viaje ($4) y nada más');
+    const qA = await cobroDe(tipA.id);
+    ok(qA.st === 'held' && /^cobrar:/.test(qA.fc) && !ALERTAS.length, `A · la propina sigue retenida («${qA.fc}») para el barrido, sin alerta (puede haber salido)`);
+    await atrasar(`update leg_charges set updated_at = now() - interval '2 minutes' where id = $1::bigint`, [tipA.id]);
+    const eA = await barrer();
+    const aA = await asientos(legA), qA2 = await cobroDe(tipA.id);
+    ok(!eA && qA2.st === 'captured' && aA.tip === 150 && aA.s === 550, `A · el barrido la reintenta, sale y la ASIENTA: propina $1.50 en el libro (antes quedaba cobrada y fuera del libro)${eA ? ' · ' + eA : ''}`);
+    // (B) Stripe RECHAZA la propina: no hay dinero que asentar, pero el equipo de dinero lo sabe (una alerta por cobro).
+    const legB = await entregado(300), tipB = await propinaDe(legB, 200, 'held');
+    STRIPE[tipB.pi] = [{ ok: false, codigo: 'canceled' }];
+    ok(await RDp.asentarEntrega(legB) === 1 && (await asientos(legB)).tip === 0, 'B · Stripe rechaza la propina: «Entregado» asienta el viaje, la propina no');
+    const aB = ALERTAS.filter((x) => x.sj === `cobro-tramo:${tipB.id}`);
+    ok(aB.length === 1 && aB[0].k === 'gateway_review' && aB[0].x.detalle.es.includes(`tramo ${legB}`) && aB[0].x.detalle.en.includes(`leg ${legB}`) && (await cobroDe(tipB.id)).st === 'released',
+      'B · deja UNA alerta de dinero (gateway_review, cobro-tramo:<cobro>, ES/EN) y la retención queda soltada');
+    // (C) La red: lo capturado de un tramo entregado que no llegó al libro (un corte, el hueco de antes) se asienta solo, una vez, y cierra su alerta.
+    const legC = await entregado(350); await propinaDe(legC, 100, 'captured');
+    ok((await asientos(legC)).n === 0, 'C · un tramo entregado con lo capturado (viaje y propina) y SIN asientos');
+    const eC = await barrer(), aC = await asientos(legC);
+    ok(!eC && aC.n === 2 && aC.s === 450 && CERRADAS.includes(`asiento-tramo:${legC}`), `C · la red del barrido lo asienta (viaje $3.50 + propina $1) y cierra la alerta del tramo${eC ? ' · ' + eC : ''}`);
+    const eC2 = await barrer();
+    ok(!eC2 && (await asientos(legC)).n === 2, 'C · otra vuelta del barrido no asienta dos veces (la llave cargo:<cobro>)');
+    const saldoI1 = (await v1(`select coalesce((select balance_cents from driver_balances where user_id = $1), 0)::int as b`, [uIndep])).b;
+    ok(saldoI1 - saldoI0 === 550 + 300 + 450, `el saldo de Inés subió exactamente lo asentado (${usd(saldoI1 - saldoI0)}): lo guarda el libro`);
+    // (D) La red NO adelanta lo de un tramo en camino: lo capturado al «Recogí» espera a «Entregado».
+    const fD = await X.foto(pide);
+    const nD = await nuevo(persona, { ciudad: 'hzl', tipo: 'send', fotoId: fD, miLugar: lugar(P.sur, `${400 + (nTr++)} S Church St`), valorCents: 4000 });
+    const [d1] = await tramos(nD.id); await abrir(nD.id, d1.id);
+    const asg = await X.asignar(d1.id, X.indep); if (!asg.ok) throw new Error('asignar: ' + asg.msg.es);
+    await E.moverTramo({ userId: uIndep, papel: 'driver' }, d1.id, 'at_pickup');
+    await E.pruebaTramo(uIndep, d1.id, 'recogida', await X.foto(uIndep, { leg: d1.id }));
+    const rD = await E.moverTramo({ userId: uIndep, papel: 'driver' }, d1.id, 'picked_up', { bolsa: { revisados: 3, total: 3 } }); if (!rD.ok) throw new Error('recogí: ' + rD.msg.es);
+    await atrasar(`update leg_charges set status = 'captured', captured_at = now(), driver_user = $2::uuid, driver_cents = 500, platform_cents = amount_cents - 500 where leg_id = $1::bigint and kind = 'leg' and status = 'held'`, [d1.id, uIndep]);
+    const eD2 = await barrer();
+    ok(!eD2 && (await asientos(d1.id)).n === 0, 'D · lo capturado de un tramo en camino (recogido) no se asienta antes de «Entregado»');
+    await D.conectar(uIndep, false); await publicar();
 
     // ───────────── 8 · El repartidor fijo (Fito): por negocio, lo acordado y la invitación con términos ─────────────
     console.log('\n8. Fito (fijo): por negocio, lo acordado y la invitación con términos');

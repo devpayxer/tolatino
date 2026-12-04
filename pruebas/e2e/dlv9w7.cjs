@@ -69,20 +69,41 @@ const dice = (t, c) => new RegExp(usd(c).replace(/[$.]/g, '\\$&') + '(?!\\.?\\d)
     ok(await visible(pI, "To'Latino") && await visible(pI, 'Pedidos independientes'), '1a · su fuente: To’Latino, pedidos independientes');
     await shot(pI, '1a');
     const sw = pI.getByRole('switch').first();
-    // El interruptor se espera A LA PANTALLA (no solo a la base): el segundo toque sale de lo que se ve (revisión de 9w-8; antes salía de props viejas y lo dejaba apagado).
+    // El interruptor se espera A LA PANTALLA (no solo a la base): el toque sale de lo que se ve (revisión de 9w-8; antes salía de props viejas y lo dejaba apagado).
+    // Segunda revisión (B2): mientras SU acción corre se ve ocupado (aria-busy) y un toque más se ignora; cuando termina, el siguiente sale de lo que se ve.
     const marca = async (v) => { for (let i = 0; i < 40; i++) { if (await sw.getAttribute('aria-checked') === v) return true; await esp(250); } return false; };
+    const libre = async () => { for (let i = 0; i < 80; i++) { if (await sw.getAttribute('aria-busy') !== 'true') return true; await esp(125); } return false; };
+    const ocupado = async () => { for (let i = 0; i < 20; i++) { if (await sw.getAttribute('aria-busy') === 'true') return true; await esp(50); } return false; };
     const dePerfil = () => sql(`select indep_receiving from driver_profiles where user_id = '${uIndep}'`);
-    await sw.click(); ok(await espera(dePerfil, 'f') === 'f' && await marca('false'), 'apagar la fuente la apaga en su perfil y en la pantalla');
+    // Las peticiones de la acción del interruptor (repFuente(id, on): el cuerpo es [id, true|false]), contadas en el navegador; con `lenta` se retrasan para que
+    // el segundo toque caiga con la primera todavía en camino.
+    const pedidas = []; let lenta = 0;
+    const mira = async (route) => { const q = route.request(); const m = q.method() === 'POST' && q.headers()['next-action'] ? /^\[\s*"[^"]+"\s*,\s*(true|false)\s*\]$/.exec(q.postData() ?? '') : null;
+      if (m) { pedidas.push(m[1] === 'true'); if (lenta) await esp(lenta); } await route.continue(); };
+    await pI.route('**/repartidor**', mira);
+    await sw.click(); ok(await sw.getAttribute('aria-checked') === 'false', 'al tocar, la pantalla cambia al momento (lo que se tocó)');
+    ok(await espera(dePerfil, 'f') === 'f' && await libre() && await marca('false'), 'apagar la fuente la apaga en su perfil y en la pantalla, y el interruptor queda libre');
     ok(await boton(pI, 'Conectarme').isDisabled(), 'sin ninguna fuente prendida, «Conectarme» no se puede tocar');
-    await sw.click(); ok(await espera(dePerfil, 't') === 't' && await marca('true'), 'prenderla otra vez la deja recibir (en la base y en la pantalla)');
-    // Dos toques rápidos: o el segundo se ignora (la acción seguía pendiente: queda apagado) o se aplica sobre lo que se ve (queda prendido); NUNCA el mismo valor
-    // dos veces sobre props viejas, que dejaba la base distinta de lo que la persona vio. Pantalla y base dicen lo mismo, de forma estable.
-    await sw.click(); await sw.click(); await esp(3000);
-    const baseDos = sql(`select indep_receiving from driver_profiles where user_id = '${uIndep}'`), pantDos = await sw.getAttribute('aria-checked');
-    ok((baseDos === 'f' && pantDos === 'false') || (baseDos === 't' && pantDos === 'true'), `dos toques rápidos al interruptor: la pantalla (${pantDos}) y la base (${baseDos}) dicen lo mismo`);
+    await sw.click(); ok(await espera(dePerfil, 't') === 't' && await libre() && await marca('true'), 'prenderla otra vez la deja recibir (en la base y en la pantalla)');
+    ok(pedidas.join(',') === 'false,true', `dos toques espaciados: dos peticiones, cada una con lo contrario de lo que se veía (${pedidas.join(',')})`);
+    // Dos toques rápidos con la primera acción en camino (1.5 s). Solo hay dos finales legítimos: el segundo se ignoró (UNA petición, false; base y pantalla
+    // apagadas) o llegó después de la primera (DOS peticiones, false y true; base y pantalla prendidas). Mandar dos veces el mismo valor, o que base y pantalla
+    // no digan lo mismo, es el fallo. Con la primera retrasada, el segundo toque cae mientras corre: tiene que ser el primer final, y verse ocupado.
+    pedidas.length = 0; lenta = 1500;
+    await sw.click(); ok(await ocupado(), 'mientras su acción corre, el interruptor se ve ocupado (aria-busy)');
+    await sw.click({ force: true }); await esp(300); await sw.click({ force: true });
+    ok(await libre(), 'cuando su acción termina, el interruptor queda libre');
+    await esp(1500);
+    const baseDos = dePerfil(), pantDos = await sw.getAttribute('aria-checked'), pidio = pedidas.join(',');
+    const ignorado = pidio === 'false' && baseDos === 'f' && pantDos === 'false', despues = pidio === 'false,true' && baseDos === 't' && pantDos === 'true';
+    ok(ignorado || despues, `toques rápidos: un final legítimo (peticiones ${pidio || 'ninguna'}, base ${baseDos}, pantalla ${pantDos})`);
+    ok(ignorado, 'con la primera todavía en camino, los toques de más se ignoran: UNA sola petición, y base y pantalla apagadas');
+    lenta = 0;
     await pI.reload(); await esp(1500);
-    ok(await sw.getAttribute('aria-checked') === (baseDos === 't' ? 'true' : 'false'), 'y al recargar sigue igual (lo que se vio es lo que quedó)');
-    if (baseDos === 'f') { await sw.click(); ok(await espera(dePerfil, 't') === 't' && await marca('true'), 'y un toque después lo vuelve a prender'); }
+    ok(await sw.getAttribute('aria-checked') === 'false' && await sw.getAttribute('aria-busy') !== 'true', 'y al recargar sigue igual (lo que se vio es lo que quedó) y libre');
+    pedidas.length = 0;
+    await sw.click(); ok(await espera(dePerfil, 't') === 't' && await libre() && await marca('true') && pedidas.join(',') === 'true', 'y un toque después lo vuelve a prender (una petición, true)');
+    await pI.unroute('**/repartidor**', mira);
     await boton(pI, 'Conectarme').click();
     ok(await visible(pI, 'Buscando pedidos'), '1b · «Buscando pedidos»');
     ok(await espera(() => sql(`select online from driver_profiles where user_id = '${uIndep}'`), 't') === 't', 'en la base: conectada');

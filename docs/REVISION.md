@@ -7150,3 +7150,7 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   la propina no dice nada. ¿Se cobra al cliente una propina por un viaje que volvió, o se suelta? Mientras decides queda como está.
 - **9w-8 · Copy a mirar:** en «Unirme con un código», «<NEGOCIO> TE PROPONE» arriba de «Entrar al equipo» puede leerse como que entrar es aceptar los
   términos; no lo es: se aceptan aparte, en Cuenta › Dónde trabajo. Mira si el texto debe decirlo.
+- **9w-8 · Pieza nueva del sistema (interruptor ocupado):** el interruptor del bloque `rows` (`packages/ui`) tiene un estado «ocupado» (`tgBusy`): mientras
+  se guarda lo que tocaste se ve a media opacidad y no responde a otro toque. Lo usa «Recibir pedidos de» en la app del Repartidor. Míralo en el teléfono:
+  Inicio › desconectado › toca el interruptor de To'Latino; un instante a media opacidad y vuelve. Si prefieres otra forma de «ocupado», se cambia en un
+  solo lugar.

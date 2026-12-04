@@ -17,6 +17,9 @@ const TUPLA = "  [T, REG, \">= public.cfg_int('destacados_evt_por_ciudad') then 
 const casos = [
   ['la constante de alreves9tevt vuelve a apuntar a la 0183 (la definición vieja de featured_reglas)', "const REG = ultimaDef('featured_reglas');", `const REG = '${V0183}';`, true, ['alreves9tevt.cjs', 'featured_reglas', '0183_destacar_eventos.sql', '0260_el_equipo_no_actua_sobre_su_negocio.sql']],
   ['un caso con la ruta de la 0183 escrita en la tupla (sin constante)', TUPLA, TUPLA.replace('REG', `'${V0183}'`), true, ['alreves9tevt.cjs', 'featured_reglas', '0183_destacar_eventos.sql', '0260_']],
+  // 4 dic (segunda revisión de 9w-8) · la forma [guardián, 'qué', ARCHIVO, viejo, …] (la de alrevesLibro) no la leía: tres casos de alrevesLibro sembraban en la
+  // 0269 lo que hoy define la 0274 y nadie lo vio. Ahora la descripción entre el guardián y el archivo se salta.
+  ['un caso con su descripción entre el guardián y la ruta de la 0183 (la forma de alrevesLibro)', TUPLA, TUPLA.replace('[T, REG', `[T, 'el tope sin mirar', '${V0183}'`), true, ['alreves9tevt.cjs', 'featured_reglas', '0183_destacar_eventos.sql', '0260_']],
   ['control: la misma ruta literal, pero la de la 0260 (la vigente)', TUPLA, TUPLA.replace('REG', `'${V0260}'`), false, []],
   ['control: el texto viejo en la 0183 con un guardián que lee el archivo a mano (no ultimaFn de esa función)', TUPLA, TUPLA.replace('[T, REG', `['mensajeSoloAQuienTeSigue', '${V0183}'`), false, []],
   ['control: un texto de la 0183 que NO está dentro del cuerpo de una función (la restricción de «fijar»)', "[T, MIG, \"event_id is not null and business_id is null and mode = 'fijar'\"", `[T, '${V0183}', "event_id is not null and business_id is null and mode = 'fijar'"`, false, []],

@@ -1,17 +1,25 @@
--- 0275 · Bloque 9w-8 (revisión de Opus, A2) · La pantalla de «Cobrar ahora» LEE el cargo y lo máximo que se puede cobrar con la MISMA fórmula que el disparador
+-- 0274 · Bloque 9w-8 (revisión de Opus, A2) · La pantalla de «Cobrar ahora» LEE el cargo y lo máximo que se puede cobrar con la MISMA fórmula que el disparador
 -- de driver_payouts, sin insertar nada (antes la vista previa abría una transacción de escritura que se revertía: tuplas muertas, ids gastados, WAL y un ERROR
--- en el registro por cada vista). Idempotente; solo expande; nada se borra (estados).
--- (1) driver_cobro_cargo(ciudad, monto): el cargo de «Cobrar ahora» (fijo hasta el umbral, porcentaje después) con la tarifa vigente de la ciudad; null sin tarifa.
--- (2) driver_payouts_antes: la misma función de 0269 con UNA sola diferencia: el cargo sale de driver_cobro_cargo (antes, la fórmula escrita ahí).
--- (3) driver_cobro_ahora(persona): una fila con la razón por la que no se puede (apagado, sin_cuenta, pausa, sin_instante, veces, sin_saldo, minimo) o, si
--- se puede, lo máximo a cobrar (monto + cargo cabe en lo disponible), su cargo y lo disponible. stable: no escribe nada.
--- compatible: driver_payouts_antes calcula el MISMO cargo con la MISMA fórmula (solo la llama desde una función nueva, stable, que lee la misma tarifa) y el resto de su cuerpo es igual byte a byte; la app anterior escribe lo mismo y recibe lo mismo; las dos funciones nuevas solo se suman.
+-- en el registro por cada vista). Idempotente; solo expande; nada se borra (estados). (Se escribió como 0275 y se renumeró a 0274 antes de subir: el orden
+-- de aplicación es el del nombre y 9w-9 no trae migración.)
+-- (1) driver_cobro_cargo(tarifa, monto): el cargo de «Cobrar ahora» (fijo hasta el umbral, porcentaje después) con ESA fila de la tarifa. Recibe la fila, no la
+--     ciudad: quien la llama ya leyó la tarifa vigente UNA vez y el mínimo, las veces por día y el cargo salen de la misma lectura.
+-- (2) driver_payouts_antes: la misma función de 0269 con UNA sola diferencia: el cargo sale de driver_cobro_cargo(r, monto) (antes, la fórmula escrita ahí),
+--     con la misma r que ya usaba para el mínimo y las veces por día.
+-- (3) driver_cobro_ahora(persona): una fila con la razón por la que no se puede (apagado, sin_cuenta, sin_tarifa, pausa, sin_instante, veces, sin_saldo, minimo)
+--     o, si se puede, lo máximo a cobrar (monto + cargo cabe en lo disponible), su cargo y lo disponible. stable: no escribe nada.
+-- (4) revisión de Opus (B1): el índice de la red del barrido (capturasTramoAlLibro: lo capturado para el repartidor que no llegó a su libro), por fecha de
+--     captura y solo con lo que lleva algo para el repartidor.
+-- compatible: driver_payouts_antes calcula el MISMO cargo con la MISMA fórmula y el resto de su cuerpo es igual byte a byte; la app anterior escribe lo mismo y
+-- recibe lo mismo; las funciones y el índice nuevos solo se suman.
 begin;
+set local lock_timeout = '5s';
+set local statement_timeout = '1min';
 
-create or replace function driver_cobro_cargo(p_city text, p_monto integer) returns integer language sql stable as $$
-  select case when p_monto <= r.cashout_threshold_cents then r.cashout_fixed_cents
+create or replace function driver_cobro_cargo(r delivery_rates, p_monto integer) returns integer language sql immutable as $$
+  select case when r.id is null or p_monto is null then null
+              when p_monto <= r.cashout_threshold_cents then r.cashout_fixed_cents
               else ceil(p_monto::numeric * r.cashout_bp / 10000)::integer end
-    from reparto_tarifa_vigente(p_city) r where r.id is not null
 $$;
 
 create or replace function driver_payouts_antes() returns trigger language plpgsql as $$
@@ -42,7 +50,7 @@ begin
       r := reparto_tarifa_vigente(a.city_id);
       if r.id is null then raise exception 'driver_payouts: sin tarifa en %', a.city_id; end if;
       if new.amount_cents < r.cashout_min_cents then raise exception 'driver_payouts: el mínimo para cobrar ahora es % centavos', r.cashout_min_cents; end if;
-      new.fee_cents := driver_cobro_cargo(a.city_id, new.amount_cents);   -- la MISMA fórmula que lee la pantalla (driver_cobro_ahora)
+      new.fee_cents := driver_cobro_cargo(r, new.amount_cents);   -- la MISMA fórmula (y la MISMA lectura de la tarifa) que lee la pantalla (driver_cobro_ahora)
       select c.timezone into tz from cities c where c.id = a.city_id;
       select count(*) into hoy from driver_payouts x where x.user_id = new.user_id and x.kind = 'instant' and x.status not in ('failed', 'reversed')
          and (x.created_at at time zone coalesce(tz, 'America/New_York'))::date = (now() at time zone coalesce(tz, 'America/New_York'))::date;
@@ -100,7 +108,7 @@ begin
   if a.payouts_paused then razon := 'pausa'; return next; return; end if;
   if not a.instant_enabled then razon := 'sin_instante'; return next; return; end if;
   r := reparto_tarifa_vigente(a.city_id);
-  if r.id is null then razon := 'sin_cuenta'; return next; return; end if;
+  if r.id is null then razon := 'sin_tarifa'; return next; return; end if;
   minimo := r.cashout_min_cents;
   select c.timezone into tz from cities c where c.id = a.city_id;
   select count(*) into hoy from driver_payouts x where x.user_id = u and x.kind = 'instant' and x.status not in ('failed', 'reversed')
@@ -113,8 +121,10 @@ begin
   if m2 > r.cashout_threshold_cents then m := greatest(coalesce(m, 0), m2); end if;
   if m is null or m < 1 then razon := 'sin_saldo'; return next; return; end if;
   if m < r.cashout_min_cents then razon := 'minimo'; return next; return; end if;
-  monto := m::integer; cargo := driver_cobro_cargo(a.city_id, monto);
+  monto := m::integer; cargo := driver_cobro_cargo(r, monto);
   return next;
 end $$;
+
+create index if not exists leg_charges_por_asentar on leg_charges (captured_at, id) where driver_cents > 0 and status in ('captured', 'partially_refunded', 'refunded');
 
 commit;
