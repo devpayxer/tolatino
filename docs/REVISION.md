@@ -7,6 +7,41 @@ Cuentas de prueba: vecino Marisol (570) 555-0122 · dueño de Sabor Dominicano P
 
 Marca cada punto: ✅ bien · ✏️ cambiar (con lo que quieras) · ❓ duda.
 
+## Para revisar — lista corta (4 dic)
+Resumen para el teléfono: solo lo que sigue abierto, con la opción que se tomó mientras tanto. El detalle está en las secciones largas de abajo. Nada de esto frena el trabajo.
+
+**1. Decisiones que esperan tu respuesta**
+- 4 dic (a)(b)(c) · apertura: ¿qué paquetes de terceros ya empezaste?, ¿qué bloquea la apertura y qué va «después»?, ¿la apertura espera a 9w? Mientras: 9w se construye apagado y no frena (ver § Decisiones pendientes).
+- 9w-1 · ¿el cliente paga las millas de acercamiento del repartidor? Mientras: no, las pone To'Latino (ver § 9w-1).
+- 9w-2 · seis reglas del dinero del repartidor (disputa abierta no se paga, saldo nunca negativo, cargo devuelto, 23 h sin Stripe, etc.). Mientras: lo más seguro (ver § 9w-2).
+- 9w-3 · diez reglas de Envíos y Mandao (teléfono cifrado, dirección solo con calle, un repartidor solo en su ciudad, etc.). Mientras: lo elegido en la sección (ver § 9w-3).
+- 0b · cuatro dudas de 9w (antecedentes, Apple Pay después de abrir, valor declarado $100 y sin recetas, 15 min de búsqueda). Mientras: la recomendación del plan; falta tu diseño del panel de Envíos.
+- Devolución de boletos fallida (§ Dinero 2 dic): 4 retención cuando no hay a quién devolver (hoy retenido y alerta a los 14 días), 5 retener el pago entero o solo lo fallido (hoy entero), 6 reparto de lo que devuelve el banco (hoy se para en la primera que no cabe), 7 «Devuelta por fuera» con monto menor (hoy cuenta entera).
+- Liquidaciones: ¿el botón «Retener» pasa a «Retener a mano»? Mientras: se queda «Retener».
+- Descargar mis datos: ¿sale o no (a) datos de revisión de fotos, (b) prioridad y plazo de Soporte, (c) marcas técnicas del correo? Mientras: salen.
+- Cómo entras a producción el primer día: la llave de Telnyx tiene que llegar por variable de entorno que cifro yo y luego borras, o se construye otro código de arranque (§ Cómo llegan las llaves).
+- Abierto ahora, 3 versiones (A, B, C; recomiendo B), y Vitrina: medidas de toque, grises al 60 %, horarios libres, carrusel o rejilla, «Cotizar» en vez de «Ordenar» (§ Inicio · Abierto ahora; § Vitrina). Mientras: todo como está.
+- El sandbox cerrado a tu lista de correos (0) y el límite de fotos a la vez (recomiendo 3; hoy 2). Mientras: abierto como hoy (confirmar si ya se cerró con el 8-0) y 2 fotos.
+- Fotos privadas (§ 21 nov): si el equipo las ve siempre o solo con caso, y cuánto se guardan. Mientras: solo con caso abierto, sin borrar (confirmar).
+- Sin prisa: El Compa ante «contesta solo en inglés», «la cita de mi mamá», texto de «Pagar» apagado al renovar, portada de categoría más arriba en el teléfono (§ El Compa 23 nov; § Mosaicos 24 nov).
+- Viejas de la lista (1, 2, 4, 6, 7, 8, 9, 10, 11 y 5): alergias en el menú, pantalla de invitación `/e/{código}`, qué prometían reseñas, Novedades, Jobs, Mi cuenta (confirmar cuáles ya contestaste; mientras: se quedó lo construido sin prometer lo que no existe).
+- Tandas de dinero del 21–22 nov («cosas para ti»: 3.ª a 10.ª tanda, § Dinero) y las decisiones «puedes cambiar» del 28–30 nov (fusión de cuentas, dueño que no reseña su negocio) (confirmar).
+
+**2. Qué mirar en el sandbox** (nada consta como revisado: no hay ni un OK marcado en el archivo; se listan lo nuevo y lo que lleva «mirar»)
+- Cuenta/seguridad: Safari en `pruebas.tolatino.com`: candado y https, entrar con Marisol (570) 555-0122, y en Repartidor web que pida la ubicación (ver § El sandbox por https).
+- Super Admin › Planes › Ingresos › Alertas: «Devolver otra vez» y «Devuelta por fuera» (sin nota no guarda); › Eventos › Liquidaciones: fecha RETENIDA con su motivo (ver § Dinero 2 dic; § Pantallas a medias).
+- Panel › Cobros › PAGOS DE EVENTOS: el pago retenido se lee sin culpa (ver § Pantallas a medias).
+- Comida: `/c/comida`, `/negocios`, `/buscar?q=pollo`: la tarjeta Vitrina (corazón, +N fotos, fila Free) en teléfono y escritorio (ver § Tarjeta Vitrina). Pedir con cita con foto y abrirla desde el panel (ver § Fotos privadas).
+- Envíos/Repartidor: nada visible aún en 9w (solo base, sin pantallas); en apps de tienda ya no sale «Tus historias de Instagram» en Panel › Video (ver § Pantallas a medias).
+- Panel: tocar «+» cinco veces seguidas en Deporte › Pase de un día debe dar +5; el panel espera tu diseño para Envíos (ver § Fotos privadas; § 0b).
+- Super Admin: Catálogo › categoría › «Portada de la página» (cambiar y volver a la de fábrica); Colas y Usuarios 360° de una cuenta propia sin botones; alerta del almacén de fotos «Sin explicar» (ver § Cambiar la portada; § Fusión de cuentas).
+- Cuenta: Mi cuenta y la ficha en los 9 aparatos tras las capturas renovadas; pie de la web encendido en Inicio, Negocios, Eventos y la ficha (ver § Capturas aprobadas; § Mosaicos 24 nov).
+- Resto de lo marcado «mirar» entre el 16 y el 25 nov (demos, ofertas, búsqueda, mensajes con fotos, 44 px, anfitriones, mosaicos) (confirmar si ya lo viste; ver § Fase 9 · 9t y las secciones de 17 a 25 nov).
+
+**3. Lo de terceros que tarda** (detalle en `docs/PAQUETE-TERCEROS.md`, 12 terceros; orden recomendado)
+- Dominio y Cloudflare (Paquete 8-0: el sandbox ya va cifrado; falta cerrarlo a tu correo) · Telnyx con registro 10DLC (semanas) y Meta/WhatsApp · Apple Developer, Google Play, Firebase y D-U-N-S (tarda; 53 líneas de LAUNCH) · abogado (50 preguntas, 34 bloquean) y contador (12, 9 bloquean) y agente DMCA · Stripe (verificación y Connect) · Amazon SES y Anthropic (llave para medir El Compa) · proveedor y proyecto de producción · token de GitHub (opcional: bloquear empujes forzados).
+- Cuatro cosas que solo tú sabes: dónde está `tolatino.com`, si To'Latino ya es LLC con D-U-N-S, quién es el abogado y el contador, y los precios y plazos.
+
 ## Lo que te toca, en orden (actualizado 15 nov)
 El código está construido y probado contra simuladores. Lo que falta para abrir depende de cuentas tuyas o de terceros. Las llaves van siempre por el
 **formulario seguro de secretos del entorno** (nunca por el chat); cada paquete trae su lista de toques para el teléfono (`docs/diseno/plan/fase9-apertura.md`,
