@@ -106,11 +106,15 @@ export function buscarReuso({ evento, ref, sha, alcance = "todo", repo, corridaA
     const lista = api.corridas();
     if (!Array.isArray(lista)) return no("la API respondió algo que no es una lista de corridas");
     const motivos = [];
-    const candidatas = lista.filter((r) => r?.head_commit?.tree_id === arbol && String(r?.id) !== String(corridaActual)).slice(0, TOPE_CANDIDATAS);
-    for (const r of candidatas) {
-      // Lo barato primero (sin red): una corrida que ya no vale por evento, intento, conclusión, repo u hora no se mira a fondo.
+    // Lo barato primero (sin red) y ANTES del tope: una corrida que no vale por evento, intento, conclusión, repo u hora no ocupa un lugar
+    // del tope (si no, unas pull_request o programadas recientes del mismo árbol desplazaban a la buena; revisión de BE, 4 dic).
+    const candidatas = [];
+    for (const r of lista.filter((x) => x?.head_commit?.tree_id === arbol && String(x?.id) !== String(corridaActual))) {
       const previa = corridaCandidata(r, { arbol, repo, corridaActual, ahora });
       if (!previa.ok) { motivos.push(`${r?.id}: ${previa.motivo}`); continue; }
+      if (candidatas.length < TOPE_CANDIDATAS) candidatas.push(r);
+    }
+    for (const r of candidatas) {
       let arbolDeRun = "";
       try { arbolDeRun = arbolDe(r.head_sha); } catch (e) { motivos.push(`${r.id}: git no pudo leer su commit (${String(e?.message ?? e).split("\n")[0].slice(0, 80)})`); continue; }
       const c = corridaReusable(r, api.trabajos1(r.id), { arbol, arbolDeRun, repo, corridaActual, ahora });

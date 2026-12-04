@@ -4,6 +4,7 @@ Todo lo que se decide «después / al lanzar / cuando esté listo» se anota aqu
 en el momento. Se marca solo cuando está hecho de verdad.
 
 ## Infraestructura
+- [ ] **→ 9o** · **El reuso del CI confía en quien escribe en el repo (revisión de BE, 4 dic):** quien puede empujar puede fabricar una corrida «completa» con un ci.yml o un `scripts/ci/reuso.mjs` trucado y luego empujar ese árbol a `main` para que lo reuse; no es un hueco nuevo (ese mismo acceso ya cambia ci.yml en `main`) y `corrida.mjs --produccion` rechaza las corridas que reusaron. Antes de abrir: `main` y `produccion` protegidas (solo la herramienta empuja, sin forzar) y la lista de quién escribe revisada.
 - [ ] **→ 9t** · **Vercel (5 nov 2026):** el fundador desconectó el repo del proyecto de
       Vercel para parar los correos de «Preview deployment failed». El proyecto
       sigue sirviendo la v1 (tolatino.com y el sitio de pruebas viejo).
