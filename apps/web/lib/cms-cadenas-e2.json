@@ -4395,6 +4395,7 @@
   {"id":"ADM-PLANES.e2-cc4f3f9dd8c8","es":"Se le devolvió por transferencia bancaria; comprobante en el caso.","en":"Refunded by bank transfer; receipt in the case.","max_len":100,"locked":false,"n":2,"donde":["app/admin/Planes.tsx"]},
   {"id":"ADM-PLANES.e2-d2b264ae1db5","es":"Cómo se resolvió","en":"How it was resolved","max_len":40,"locked":false,"n":2,"donde":["app/admin/Planes.tsx"]},
   {"id":"ADM-PLANES.e2-d3ce8fa20bbb","es":"Negocio con planes y sin cuenta de cobro","en":"Business with plans and no payout account","max_len":70,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
+  {"id":"ADM-PLANES.e2-d53bcf2b6fbb","es":"Llamadas con número oculto cerca del tope del mes","en":"Masked calls near the monthly cap","max_len":80,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
   {"id":"ADM-PLANES.e2-d563df9157cc","es":"Transferencia sin saldo para revertir","en":"Transfer with no balance to reverse","max_len":60,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
   {"id":"ADM-PLANES.e2-d6830fd546c1","es":"libro","en":"ledger","max_len":40,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},
   {"id":"ADM-PLANES.e2-d8fe3653b13c","es":"DIFERENCIAS DEL","en":"DIFFERENCES FOR","max_len":40,"locked":false,"n":1,"donde":["app/admin/Planes.tsx"]},

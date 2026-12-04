@@ -1,0 +1,270 @@
+import "server-only";
+import { createHash } from "node:crypto";
+import type { Staff } from "./admin";
+import { huella } from "./cifrado";
+import { usd } from "./dinero-comun";
+import { db, tx } from "./db";
+import { numeroParaPuentear } from "./llamada-puente";
+import * as V from "./voz-proveedor";
+
+/* 9w-6 · Llamar con número oculto (decisión AZ; plan repartidor-envios-mandao.md §5.1; migración 0273). Entre el repartidor y la otra parte del tramo:
+   quien recibe o entrega (la persona del Envío o del Mandao, desde su link), el negocio de un Envío y, en un Mandao, quien lo pidió. SOLO con el tramo
+   activo (de «Aceptado» a «Entregado»), y lo decide la base en dos momentos: al tocar «Llamar» (llamada_intentar) y al entrar la llamada
+   (llamada_tomar). Sin Telnyx (lib/voz-proveedor.ts) o con el interruptor «reparto.llamada_oculta» apagado, el botón no aparece y quedan los mensajes
+   de la app: NUNCA se cae al número real.
+   · Nadie ve el número del otro: a la persona solo le sale el número de To'Latino (numeroVoz); el del otro lo busca el servidor al puentear (lib/llamada-puente.ts) y
+     va SOLO a la orden de Telnyx. De quien llama se guarda su huella (60 s de intento; se vacía al día). No se graba. El registro: duración y costo.
+   · Límites: llamadas por persona en un viaje, «Llamar» seguidos (ráfaga) y el tope del mes (Costos; alerta voz_cost al 80 %). */
+type Bi = { es: string; en: string };
+const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });
+const ID = /^\d{1,18}$/, UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, TOKEN = /^[A-Za-z0-9_-]{22}$/;
+export type Papel = "driver" | "requester" | "business" | "counterpart" | "origin";
+const PAPELES: Papel[] = ["driver", "requester", "business", "counterpart", "origin"];
+const esPapel = (x: unknown): x is Papel => typeof x === "string" && (PAPELES as string[]).includes(x);
+
+/* Lo que la base dice, en palabras (ES/EN). Lo desconocido se relanza. */
+function enPalabras(e: unknown): Bi | null {
+  const t = String((e as Error)?.message ?? e);
+  const M: [RegExp, string, string][] = [
+    [/^llamada: (apagada|tope del mes|sin proveedor)/, "Llamar no está disponible ahora. Escríbele por la app.", "Calling isn't available right now. Message them in the app."],
+    [/^llamada: el viaje no está activo/, "Este viaje ya no está activo.", "This trip is no longer active."],
+    [/^llamada: no es parte de este viaje/, "No puedes llamar en este viaje.", "You can't call on this trip."],
+    [/^llamada: tope del viaje/, "Ya hiciste las llamadas de este viaje. Escríbele por la app.", "You already made this trip's calls. Message them in the app."],
+    [/^llamada: espera/, "Tocaste «Llamar» muchas veces. Espera unos minutos o escríbele por la app.", "You tapped «Call» many times. Wait a few minutes or message them in the app."],
+    [/^llamada: sin el teléfono/, "Tu cuenta no tiene un teléfono verificado.", "Your account doesn't have a verified phone."],
+    [/^llamada: el link ya no sirve/, "Este link ya no sirve.", "This link no longer works."],
+  ];
+  for (const [re, es, en] of M) if (re.test(t)) return { es, en };
+  return null;
+}
+
+/* ── ¿Hay botón? ── */
+/* A quién puede llamar esta persona en este tramo (para dibujar «Llamar»). Vacío = sin botón: sin proveedor, con el interruptor apagado, con el tramo no
+   activo, con el tope del mes, o si no es parte del tramo. Lo mismo que vuelve a mirar llamada_intentar. */
+export type Quien = { userId: string; negocio?: string | null };
+export async function llamadaDisponible(quien: Quien, legId: string): Promise<Papel[]> {
+  if (!V.proveedorVoz() || !UUID.test(String(quien.userId)) || !ID.test(String(legId))) return [];
+  const de = await papelDe(quien, legId);
+  return de ? disponibles(legId, de) : [];
+}
+async function disponibles(legId: string, de: Papel): Promise<Papel[]> {
+  const r = (await db().query<{ a: Papel[] | null }>(
+    `select array_agg(x.a order by x.n) as a from delivery_legs l
+       cross join lateral unnest(array['driver', 'requester', 'business', 'counterpart', 'origin']) with ordinality as x(a, n)
+      where l.id = $1::bigint and llamada_tramo_activo(l.status) and flag_en_ciudad('reparto.llamada_oculta', l.city_id) and llamada_bajo_tope()
+        and llamada_par_valido(l.id, $2, x.a)`, [legId, de])).rows[0];
+  return (r?.a ?? []).filter(esPapel);
+}
+/* El papel de una persona (con su cuenta) en el tramo: su repartidor, quien pidió el Mandao, o alguien activo del negocio del Envío (si la pantalla del
+   panel pasa su negocio). La base lo vuelve a comprobar al intentar. */
+async function papelDe(quien: Quien, legId: string): Promise<Papel | null> {
+  const r = (await db().query<{ rep: boolean; pide: boolean; neg: boolean }>(
+    `select exists (select 1 from delivery_drivers d where d.id = l.driver_id and d.user_id = $2::uuid) as rep,
+            s.service = 'mandao' and s.requested_by = $2::uuid as pide,
+            s.service = 'envio' and $3::text is not null and s.business_id = $3::text
+              and exists (select 1 from business_members m where m.business_id = s.business_id and m.user_id = $2::uuid and m.status = 'active' and m.panel_off_at is null) as neg
+       from delivery_legs l join shipments s on s.operation_id = l.operation_id where l.id = $1::bigint`, [legId, quien.userId, quien.negocio ?? null])).rows[0];
+  return !r ? null : r.rep ? "driver" : r.pide ? "requester" : r.neg ? "business" : null;
+}
+
+/* ── «Llamar» ── */
+/* La persona con su cuenta (el repartidor en su app, quien pidió el Mandao, el negocio en su panel). Devuelve SOLO el número de To'Latino que su teléfono
+   va a marcar y hasta cuándo vale. Su propio teléfono (el verificado de su cuenta) es el que la base reconoce cuando entra la llamada. */
+export type Intento = { ok: true; numero: string; vence: string } | { ok: false; msg: Bi };
+export async function pedirLlamada(quien: Quien, legId: string, a: string): Promise<Intento> {
+  const prov = V.proveedorVoz(), numero = V.numeroVoz();
+  if (!prov || !numero) return no("Llamar no está disponible ahora. Escríbele por la app.", "Calling isn't available right now. Message them in the app.");
+  if (!UUID.test(String(quien.userId)) || !ID.test(String(legId)) || !esPapel(a)) return no("No puedes llamar en este viaje.", "You can't call on this trip.");
+  const de = await papelDe(quien, legId);
+  if (!de) return no("No puedes llamar en este viaje.", "You can't call on this trip.");
+  const tel = (await db().query<{ t: string | null }>(`select phone as t from users where id = $1::uuid and phone_verified_at is not null`, [quien.userId])).rows[0]?.t ?? null;
+  if (!tel || !/^\+1\d{10}$/.test(tel)) return no("Tu cuenta no tiene un teléfono verificado.", "Your account doesn't have a verified phone.");
+  const h = huella(tel);
+  return intentar(() => db().query<{ id: string }>(`select llamada_intentar($1::bigint, $2, $3, $4::uuid, $5, $6)::text as id`, [legId, de, a, quien.userId, h, prov]), numero);
+}
+/* La otra persona, desde SU link (vivo, atado a su dispositivo, el de quien recibe o entrega; el de «Compartir» no llama). Su teléfono es el que quien
+   pidió escribió: la base (llamada_intentar_link) compara la huella guardada con la del teléfono que marca; aquí no se lee ni se abre. */
+export async function pedirLlamadaDesdeLink(token: string, dispositivo: string, legId: string): Promise<Intento> {
+  const prov = V.proveedorVoz(), numero = V.numeroVoz();
+  if (!prov || !numero) return no("Llamar no está disponible ahora. Escríbele por la app.", "Calling isn't available right now. Message them in the app.");
+  if (!TOKEN.test(String(token)) || String(dispositivo ?? "").length < 16 || !ID.test(String(legId))) return no("Este link ya no sirve.", "This link no longer works.");
+  const t = createHash("sha256").update(token).digest("hex"), d = huella(`link:${dispositivo}`);
+  return intentar(() => db().query<{ id: string }>(`select llamada_intentar_link($1::bigint, $2, $3, $4)::text as id`, [legId, t, d, prov]), numero);
+}
+/* El intento en la base (una consulta) y, en otra, hasta cuándo vale: una fila que inserta una función no se ve en la misma consulta que la llama. */
+async function intentar(pedir: () => Promise<{ rows: { id: string }[] }>, numero: string): Promise<Intento> {
+  try {
+    const id = (await pedir()).rows[0]?.id;
+    const r = id ? (await db().query<{ vence: string }>(`select to_char(expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as vence from masked_calls where id = $1::bigint`, [id])).rows[0] : null;
+    if (!r) return no("Llamar no está disponible ahora. Escríbele por la app.", "Calling isn't available right now. Message them in the app.");
+    return { ok: true, numero, vence: r.vence };
+  } catch (e) {
+    const m = enPalabras(e);
+    if (m) return { ok: false, msg: m };
+    throw e;
+  }
+}
+
+/* ── El webhook de Telnyx (y del simulador, por el mismo camino) ── */
+const AVISO: Record<"es" | "en", string> = {
+  es: "No tienes un pedido activo. Si lo tienes, toca Llamar en la app de To'Latino y marca otra vez.",
+  en: "You don't have an active order. If you do, tap Call in the To'Latino app and dial again.",
+};
+export type Recibido = "firma" | "ignorado" | "repetido" | "ok";
+/* Verifica la firma ANTES de leer el JSON; cada evento una vez (masked_call_events, único por proveedor e id; el repetido no se vuelve a aplicar). Lo de la
+   base va en una transacción con su evento; las órdenes a Telnyx, después. Un evento FIRMADO que no es de una llamada (otro tipo, sin el id de la llamada,
+   o ni siquiera JSON) se ignora y se anota una vez (sin su cuerpo): 200, para que Telnyx no lo reintente. Sin intento vigente, la base decide si se
+   contesta con el mensaje corto o se rechaza sin contestar (llamada_sin_intento: con el tope, apagada, sin huella o si ese teléfono repite, no gasta). */
+export async function recibirEventoVoz(cuerpo: Buffer, firma: string | null, hora: string | null): Promise<Recibido> {
+  const prov = V.proveedorVoz();
+  if (!prov || !V.firmaVozValida(cuerpo, firma, hora, Math.floor(Date.now() / 1000))) return "firma";
+  let crudo: unknown = null;
+  try { crudo = JSON.parse(cuerpo.toString("utf8")); } catch { crudo = null; }
+  const e = V.leerEventoVoz(crudo);
+  if (!e) {
+    // Su id y su tipo si los trae; si no, la huella del cuerpo (para anotarlo una vez) y «desconocido». Nada más del cuerpo.
+    const d = (crudo as { data?: { id?: unknown; event_type?: unknown } } | null)?.data;
+    const id = typeof d?.id === "string" && /^[A-Za-z0-9_-]{3,100}$/.test(d.id) ? d.id : createHash("sha256").update(cuerpo).digest("hex");
+    const tipo = typeof d?.event_type === "string" && /^[a-z_.]{3,60}$/.test(d.event_type) ? d.event_type : "desconocido";
+    const r = await db().query(`insert into masked_call_events (provider, event_id, kind, call_id, outcome) values ($1, $2, $3, null, 'ignorado') on conflict do nothing`, [prov, id, tipo]);
+    return r.rowCount ? "ignorado" : "repetido";
+  }
+  type Hacer = { puentear?: { id: string; seg: number }; aviso?: true; rechazar?: true; hablar?: "es" | "en"; colgar?: true };
+  let hacer: Hacer = {};
+  try {
+    hacer = await tx(async (c) => {
+      if ((await c.query(`select 1 from masked_call_events where provider = $1 and event_id = $2`, [prov, e.id])).rowCount) throw new Error("repetido");
+      let outcome: "aplicado" | "ignorado" | "sin_intento" | "rechazada" = "ignorado", callId: string | null = null;
+      const h: Hacer = {};
+      const k = e.estado && "k" in e.estado ? e.estado.k : null;
+      if (e.tipo === "call.initiated" && e.direccion === "incoming") {
+        const t = e.deHuella ? (await c.query<{ id: string; seg: number }>(`select id::text, max_seg as seg from llamada_tomar($1, $2, $3)`, [e.deHuella, e.llamada, prov])).rows[0] : null;
+        if (t) { outcome = "aplicado"; callId = t.id; h.puentear = { id: t.id, seg: t.seg }; }
+        else {
+          const r = (await c.query<{ r: string }>(`select llamada_sin_intento($1) as r`, [e.deHuella])).rows[0]?.r;
+          if (r === "contestada") { outcome = "sin_intento"; h.aviso = true; } else { outcome = "rechazada"; h.rechazar = true; }
+        }
+      } else if (k && ((e.tipo === "call.answered" && e.direccion === "outgoing") || e.tipo === "call.bridged")) {
+        // Contestó la otra parte (la pata que sale, o el puente hecho); la llamada que entra no cuenta como contestada por sí sola.
+        callId = k; outcome = (await c.query<{ r: string }>(`select llamada_evento($1::bigint, 'contestada', null, null) as r`, [k])).rows[0]!.r as typeof outcome;
+      } else if (k && e.tipo === "call.hangup") {
+        // La otra pata (la que sale) que termina normal y con segundos SÍ contestó, aunque su «contestó» no haya llegado: cuenta, con su costo.
+        const que = e.direccion === "outgoing" && e.motivo === "normal_clearing" && (e.segundos ?? 0) > 0 ? "colgada_contestada" : "colgada";
+        callId = k; outcome = (await c.query<{ r: string }>(`select llamada_evento($1::bigint, $2, $3::int, $4) as r`, [k, que, e.segundos, e.motivo])).rows[0]!.r as typeof outcome;
+      } else if (e.estado && "e" in e.estado && e.direccion === "incoming") {
+        // El mensaje corto a quien llamó sin intento: contestada → en español; terminó → en inglés; terminó → colgar.
+        if (e.tipo === "call.answered" && e.estado.e === "aviso") h.hablar = "es";
+        else if (e.tipo === "call.speak.ended" && e.estado.e === "es") h.hablar = "en";
+        else if (e.tipo === "call.speak.ended" && e.estado.e === "en") h.colgar = true;
+      }
+      if (callId && !(await c.query(`select 1 from masked_calls where id = $1::bigint`, [callId])).rowCount) callId = null;
+      await c.query(`insert into masked_call_events (provider, event_id, kind, call_id, outcome) values ($1, $2, $3, $4::bigint, $5)`, [prov, e.id, e.tipo, callId, outcome]);
+      return h;
+    });
+  } catch (x) {
+    if ((x as Error)?.message === "repetido" || (x as { code?: string })?.code === "23505") return "repetido";
+    throw x;
+  }
+  // Las órdenes, fuera de la transacción. Si el puente no sale (sin número, un destino fuera de EE. UU. continental, Telnyx no lo toma o algo falla),
+  // la llamada se da por fallida con su motivo y se rechaza sin contestar (nunca se marca a otro número).
+  if (hacer.puentear) {
+    const id = hacer.puentear.id;
+    let ok = false, motivo = "sin_puente";
+    try {
+      const d = await numeroParaPuentear(id);
+      if ("a" in d) {
+        const st = V.estadoCliente({ k: id });
+        ok = await V.comando(e.llamada, { accion: "transfer", a: d.a, limiteSeg: hacer.puentear.seg, estado: st }, `tl-${id}-transfer`);
+      } else motivo = d.motivo;
+    } catch {
+      ok = false; motivo = "error";
+    }
+    if (!ok) {
+      try { await db().query(`select llamada_evento($1::bigint, 'fallo', null, $2)`, [id, motivo]); } catch { /* sin base: el barrido la cierra (sin_aviso) */ }
+      await V.comando(e.llamada, { accion: "reject" }, `tl-${id}-reject`);
+    }
+  } else if (hacer.rechazar) await V.comando(e.llamada, { accion: "reject" }, `tl-${e.id}-reject`);
+  else if (hacer.aviso) await V.comando(e.llamada, { accion: "answer", estado: V.estadoCliente({ e: "aviso" }) }, `tl-${e.id}-answer`);
+  else if (hacer.hablar) await V.comando(e.llamada, { accion: "speak", texto: AVISO[hacer.hablar], idioma: hacer.hablar === "es" ? "es-US" : "en-US", estado: V.estadoCliente({ e: hacer.hablar }) }, `tl-${e.id}-speak`);
+  else if (hacer.colgar) await V.comando(e.llamada, { accion: "hangup" }, `tl-${e.id}-hangup`);
+  return "ok";
+}
+
+/* ── Simulador del sandbox: «marcar» el número de To'Latino desde el teléfono `tel` ── */
+/* Lo que haría Telnyx, firmado como él y por el mismo camino (recibirEventoVoz): entra la llamada; si el servidor puentea, la otra parte contesta (o no) y
+   cuelgan a los `segundos`; si no, contesta To'Latino, dice el mensaje corto y cuelga, o rechaza sin contestar. Solo con el simulador (nunca en producción). */
+export type Simulada = { resultado: "puenteada" | "sin_intento" | "rechazada" | "fallo"; estado: string | null; segundos: number | null; costoCents: number | null };
+export async function simularLlamada(tel: string, o: { contesta?: boolean; segundos?: number } = {}): Promise<Simulada | null> {
+  if (V.modoVoz() !== "simulador" || !/^\+1\d{10}$/.test(tel)) return null;
+  const numero = V.numeroVoz()!, A = `v3:sim-${createHash("sha256").update(`${tel}:${Date.now()}:${Math.random()}`).digest("hex").slice(0, 32)}`;
+  const mandar = async (tipo: string, payload: Record<string, unknown>) => {
+    const ev = V.eventoSimulado(tipo, payload);
+    if (!ev) throw new Error("simulador sin llave");
+    return recibirEventoVoz(ev.cuerpo, ev.firma, ev.hora);
+  };
+  const antes = V.ordenesSimulador().length;
+  await mandar("call.initiated", { call_control_id: A, direction: "incoming", from: tel, to: numero, state: "parked" });
+  const ordenes = () => V.ordenesSimulador().slice(antes).filter((x) => x.llamada === A);
+  const puente = ordenes().find((x) => x.accion === "transfer");
+  if (puente?.estado) {
+    const B = `${A}-b`, seg = Math.max(0, Math.min(Math.round(o.segundos ?? 42), 3600)), fin = Date.now(), ini = fin - seg * 1000;
+    const st = puente.estado;
+    await mandar("call.initiated", { call_control_id: B, direction: "outgoing", from: numero, state: "bridging", client_state: st });
+    if (o.contesta !== false) {
+      await mandar("call.answered", { call_control_id: B, direction: "outgoing", client_state: st });
+      await mandar("call.bridged", { call_control_id: A, direction: "incoming", client_state: st });
+      await mandar("call.hangup", { call_control_id: B, direction: "outgoing", client_state: st, hangup_cause: "normal_clearing",
+        start_time: new Date(ini).toISOString(), end_time: new Date(fin).toISOString() });
+    } else {
+      await mandar("call.hangup", { call_control_id: B, direction: "outgoing", client_state: st, hangup_cause: "timeout", start_time: new Date(fin - 30_000).toISOString(), end_time: new Date(fin).toISOString() });
+    }
+    await mandar("call.hangup", { call_control_id: A, direction: "incoming", client_state: st, hangup_cause: "normal_clearing", start_time: new Date(ini).toISOString(), end_time: new Date(fin).toISOString() });
+    const id = V.leerEstadoCliente(st);
+    const r = id && "k" in id ? (await db().query<{ s: string; d: number | null; c: number }>(`select status as s, duration_sec as d, cost_cents as c from masked_calls where id = $1::bigint`, [id.k])).rows[0] : null;
+    return { resultado: "puenteada", estado: r?.s ?? null, segundos: r?.d ?? null, costoCents: r?.c ?? null };
+  }
+  if (ordenes().some((x) => x.accion === "answer")) {
+    const aviso = V.estadoCliente({ e: "aviso" });
+    await mandar("call.answered", { call_control_id: A, direction: "incoming", client_state: aviso });
+    await mandar("call.speak.ended", { call_control_id: A, direction: "incoming", client_state: V.estadoCliente({ e: "es" }) });
+    await mandar("call.speak.ended", { call_control_id: A, direction: "incoming", client_state: V.estadoCliente({ e: "en" }) });
+    await mandar("call.hangup", { call_control_id: A, direction: "incoming", client_state: aviso, hangup_cause: "normal_clearing" });
+    return { resultado: "sin_intento", estado: null, segundos: null, costoCents: null };
+  }
+  // Rechazada sin contestar (sin intento, o el intento «bloqueado» al entrar); «fallo» = se tomó pero el puente no salió.
+  const f = (await db().query<{ s: string }>(`select status as s from masked_calls where call_ref = $1`, [A])).rows[0];
+  return { resultado: f?.s !== "failed" && ordenes().some((x) => x.accion === "reject") ? "rechazada" : "fallo", estado: f?.s ?? null, segundos: null, costoCents: null };
+}
+
+/* ── El barrido y los Costos ── */
+/* Cada minuto (lib/barrido.ts): vence los intentos, cierra lo que quedó sin aviso del proveedor, vacía las huellas de más de un día y mira el costo del mes:
+   al 80 % del tope, la alerta voz_cost al equipo de dinero (una vez al mes); al 100 % la base ya no deja intentar (el botón no aparece). */
+export async function barrerLlamadas(): Promise<{ vencidos: number; cerradas: number; huellas: number; costo: number; tope: number }> {
+  const b = (await db().query<{ x: { vencidos: number; cerradas: number; huellas: number } }>(`select llamada_barrido(500) as x`)).rows[0]!.x;
+  const c = await costoLlamadas();
+  return { ...b, costo: c.costo, tope: c.tope };
+}
+export async function costoLlamadas(): Promise<{ llamadas: number; costo: number; tope: number }> {
+  const r = (await db().query<{ llamadas: number; costo: string; tope: number; mes: string }>(
+    `select c.llamadas, c.costo_cents::text as costo, coalesce(cfg_int('llamada_tope_mes_cents'), 5000) as tope,
+            to_char(now() at time zone 'America/New_York', 'YYYY-MM') as mes from llamada_costo_mes() c`)).rows[0]!;
+  const x = { llamadas: r.llamadas, costo: Number(r.costo), tope: r.tope };
+  if (x.tope > 0 && x.costo * 100 >= x.tope * 80) {
+    await (await import("./dinero-alertas")).alertar("voz_cost", `voz:${r.mes}`, { monto: x.costo, detalle: {
+      es: `El costo estimado de las llamadas con número oculto del mes (${usd(x.costo)}: ${x.llamadas} llamadas) llegó al 80 % del tope de ${usd(x.tope)}. Al llegar al tope, «Llamar» deja de aparecer hasta el mes siguiente.`,
+      en: `This month's estimated masked-call cost (${usd(x.costo)}: ${x.llamadas} calls) reached 80% of the ${usd(x.tope)} cap. At the cap, «Call» stops showing until next month.` } });
+  }
+  return x;
+}
+
+/* ── Super Admin › Envíos y Mandao (el detalle del envío) ── */
+/* Las llamadas de un tramo: quién llamó a quién (papeles), cuándo, el estado, la duración y el costo. Sin números ni huellas. Ciudad del equipo. */
+export type LlamadaVista = { de: Papel; a: Papel; estado: string; creada: string; duracion: number | null; costoCents: number; motivo: string | null };
+export async function llamadasDelTramo(s: Staff, legId: string): Promise<LlamadaVista[]> {
+  if (!s.puede("tx", "ver") || !ID.test(String(legId))) return [];
+  return (await db().query<LlamadaVista>(
+    `select m.caller_role as de, m.callee_role as a, m.status as estado, to_char(m.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as creada,
+            m.duration_sec as duracion, m.cost_cents as "costoCents", m.end_reason as motivo
+       from masked_calls m where m.leg_id = $1::bigint and (cardinality($2::text[]) = 0 or m.city_id = any($2::text[])) order by m.id limit 100`,
+    [legId, s.cities])).rows;
+}

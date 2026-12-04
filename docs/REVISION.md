@@ -15,6 +15,7 @@ Resumen para el teléfono: solo lo que sigue abierto, con la opción que se tom�
 - 9w-1 · ¿el cliente paga las millas de acercamiento del repartidor? Mientras: no, las pone To'Latino (ver § 9w-1).
 - 9w-2 · seis reglas del dinero del repartidor (disputa abierta no se paga, saldo nunca negativo, cargo devuelto, 23 h sin Stripe, etc.). Mientras: lo más seguro (ver § 9w-2).
 - 9w-3 · diez reglas de Envíos y Mandao (teléfono cifrado, dirección solo con calle, un repartidor solo en su ciudad, etc.). Mientras: lo elegido en la sección (ver § 9w-3).
+- 9w-6 · llamar con número oculto: abrir el cortafuegos a los avisos de voz de Telnyx, los límites, el tope del mes ($50), llamar al teléfono público del negocio y si se extiende a la comida. Mientras: lo más seguro (ver § 9w-6).
 - 0b · cuatro dudas de 9w (antecedentes, Apple Pay después de abrir, valor declarado $100 y sin recetas, 15 min de búsqueda). Mientras: la recomendación del plan; falta tu diseño del panel de Envíos.
 - Devolución de boletos fallida (§ Dinero 2 dic): 4 retención cuando no hay a quién devolver (hoy retenido y alerta a los 14 días), 5 retener el pago entero o solo lo fallido (hoy entero), 6 reparto de lo que devuelve el banco (hoy se para en la primera que no cabe), 7 «Devuelta por fuera» con monto menor (hoy cuenta entera).
 - Liquidaciones: ¿el botón «Retener» pasa a «Retener a mano»? Mientras: se queda «Retener».
@@ -7117,6 +7118,36 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   quien tiene Confianza › aprobar. (7) El archivo de un documento solo lo abren su dueño y quien lo revisa (Repartidores › aprobar); soporte y lectura
   ven la cola, no la foto. (8) Si la persona disputó el reporte, el aviso final nunca sale solo: lo decide una persona de Confianza (si el
   proveedor corrige el reporte, queda la señal para ella). Revisión de Fable (4 dic): cinco arreglos antes de subir, hechos por Opus.
+- **9w-6 · Llamar con número oculto (sin pantallas, interruptor apagado).** Migración 0273. Entre el repartidor y la otra parte de un tramo de Envíos
+  o Mandao (quien recibe o entrega, quien pidió el Mandao, el negocio del Envío), SOLO de «Aceptado» a «Entregado». La persona toca «Llamar»: el
+  servidor comprueba en ese momento que es parte del tramo activo y le da solo el número de To'Latino; su teléfono lo marca y el servidor la
+  reconoce por la huella de su número (nunca el número), vuelve a mirar el tramo y la pone en contacto con la otra parte, a quien le sale el número
+  de To'Latino. Quien marca sin tocar «Llamar», con el viaje ya entregado o desde un número desconocido, oye un mensaje corto en español y en
+  inglés y se cuelga. No se graba. Se guardan quién llamó a quién (papeles), duración y costo; la huella se borra al día. Sin Telnyx (hoy) corre el
+  simulador propio del sandbox; en producción, sin las llaves, queda apagado y nunca se cae al número real. Probado de punta a punta (29
+  comprobaciones) y al revés (154 casos); el cuerpo de cada orden, contra la especificación oficial de Telnyx. Nada que mirar en pantalla todavía
+  (botones en 9w-7, 9w-10 y 9w-11). Hecho por Opus.
+- **Decisión tuya (9w-6, pendiente):** lo elegido por ser lo más seguro y reversible; cada número se cambia en Configuración sin tocar código.
+  (1) **El cortafuegos de Cloudflare** tiene que dejar pasar los avisos de Telnyx a `/api/llamada/telnyx` (igual que hoy los del SMS): ¿lo abro
+  cuando llegue el Paquete AZ #1? Mientras: cerrado (en el sandbox no hace falta: corre el simulador). (2) **Límites:** «Llamar» vale 60 s; 6
+  llamadas por persona en un viaje; 4 toques de «Llamar» en 10 minutos; 10 minutos por llamada. (3) **Costo:** 1 centavo por minuto (las dos
+  patas) y $1 al mes del número, solo para estimar; **tope del mes $50**: al llegar, «Llamar» deja de aparecer hasta el mes siguiente; alerta al
+  equipo de dinero al 80 %. (4) **El repartidor de un Envío llama al teléfono público del negocio** (el de su ficha), con el número oculto; si el
+  negocio no tiene teléfono, no hay «Llamar» al negocio. (5) **La otra persona** (quien recibe o entrega, sin cuenta) se reconoce por el teléfono que
+  escribió quien pidió el envío: si ese teléfono está mal, no puede llamar (le quedan los mensajes del link). (6) **El mensaje corto** dice: «No
+  tienes un pedido activo. Si lo tienes, toca Llamar en la app de To'Latino y marca otra vez.» (y en inglés), con voz de Amazon Polly por Telnyx.
+  (7) Los **pedidos de comida y del mercado** todavía no tienen llamada oculta (no usan tramos): ¿se extiende? (LAUNCH → 9w-12).
+- **9w-6 · Revisión de Fable (4 dic), arreglada antes de subir (Opus).** (a) **Quien marca sin tocar «Llamar»** oye el mensaje corto, pero NO se
+  contesta (se rechaza: no gasta nada) si se llegó al tope del mes, si la llamada está apagada en todas las ciudades, si el número viene oculto o de
+  fuera, o si ese teléfono ya llamó así **2 veces en el día** (Configuración › Repartidor, de 0 a 10). (b) **Solo se pone en contacto con números de
+  EE. UU. continental** (los 48 estados y DC; nunca el Caribe, Canadá, Alaska, Hawái ni números de tarifa especial): si no, la llamada queda fallida
+  («destino»). (c) Al entrar la llamada se vuelve a mirar **quién llama** (si a la persona del negocio le apagaron el panel, o cambió el repartidor,
+  ya no se puentea). (d) El tope del mes cuenta **lo reservado** por las llamadas en curso (cada una, lo más que puede costar: 10 minutos), así que
+  varias a la vez no lo pasan; y una llamada que se habló cuenta aunque se pierda el aviso de «contestó». (e) La voz de Telnyx pide su **propia
+  llave** (la aplicación de Call Control) además de las del SMS. (f) **Para que lo sepas:** el «Llamar» vale 60 s de fábrica, pero Configuración lo
+  deja de 30 a **120 s**; durante ese tiempo, quien marque desde ESE teléfono es puenteado (alguien que conozca el teléfono de la persona y lo
+  falsifique tendría esa ventana; no sale de las partes del viaje). (g) Las llamadas sin intento no llevan ciudad (no se sabe de dónde llaman):
+  `masked_call_unknowns` y `masked_call_costs` van sin `city_id`, igual que antes.
 
 ## El sandbox por https://pruebas.tolatino.com (3 dic, Paquete 8-0) — hecho: cifrado de punta a punta
 

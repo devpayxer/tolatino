@@ -391,7 +391,7 @@ en el momento. Se marca solo cuando está hecho de verdad.
 ## Repartidor (bloque 2l, 6 nov 2026)
 - [ ] **→ 9r** · **App de tienda (Capacitor)** «To'Latino Repartidor» apuntando a `/repartidor` (decisión B) con su ícono; ubicación
       en vivo con permiso del sistema (mapa en vivo para el cliente y el negocio, plan §1.4) y push. _Ubicación en vivo y mapa del cliente y del negocio: hechos en 8e (11 nov; ver «Fase 8 · 8e»); la cáscara existe desde 8a y el push desde 8c. Faltan la firma y las tiendas (8h)._ — _9a (11 nov): cáscara (8a), ubicación en vivo y mapa del cliente y del negocio (8e), push (8c) hechos. Faltan la firma y las tiendas._
-- [ ] **→ 9w-6** · **Llamada y mensaje enmascarados** (hoy el botón llama al número real del cliente, solo mientras la entrega está activa). — _Vuelve a pendiente por la decisión AZ (3 dic): llamar con número oculto (Telnyx Voice) entra antes de abrir, solo con el tramo activo, entre el repartidor y quien recibe o entrega; lo construye 9w-6 (plan `docs/diseno/plan/repartidor-envios-mandao.md` §5.1, Paquete AZ #1). El mensaje dentro de la app ya está hecho (9n, abajo) y se queda._ — **✓ 9n (14 nov), la parte del mensaje:** decisión del plan (§6 #20, R1: sin servicio de voz): «Llamar» es al negocio y al cliente se le escribe dentro de la app (frases fijas o un texto corto sin teléfonos ni enlaces; delivery_messages solo inserción; aviso ord_rep_msg). El repartidor nunca recibe el teléfono del cliente (guardián sinTelefonoAlRepartidor). Prueba neg9n paso 3.
+- [ ] **→ 9w-7** · **Llamada y mensaje enmascarados** (hoy el botón llama al número real del cliente, solo mientras la entrega está activa). — _4 dic (9w-6): el servidor de la llamada con número oculto está hecho para los tramos de Envíos y Mandao (ver «Llamar con número oculto», abajo en 9w); falta el botón en la app del repartidor (9w-7). Los pedidos de comida y del mercado no usan tramos: ver la línea «→ 9w-12 · Llamar en los pedidos de comida»._ — _Vuelve a pendiente por la decisión AZ (3 dic): llamar con número oculto (Telnyx Voice) entra antes de abrir, solo con el tramo activo, entre el repartidor y quien recibe o entrega; lo construye 9w-6 (plan `docs/diseno/plan/repartidor-envios-mandao.md` §5.1, Paquete AZ #1). El mensaje dentro de la app ya está hecho (9n, abajo) y se queda._ — **✓ 9n (14 nov), la parte del mensaje:** decisión del plan (§6 #20, R1: sin servicio de voz): «Llamar» es al negocio y al cliente se le escribe dentro de la app (frases fijas o un texto corto sin teléfonos ni enlaces; delivery_messages solo inserción; aviso ord_rep_msg). El repartidor nunca recibe el teléfono del cliente (guardián sinTelefonoAlRepartidor). Prueba neg9n paso 3.
 - [x] **→ 9n** · **Prueba de entrega** (foto, código del cliente) y **código de recogida** del negocio. — **✓ 9n (14 nov):** foto privada (privado/e/, /api/entrega/foto con permiso y auditoría) o el código del cliente con tope de intentos; código de recogida del negocio; la base exige la prueba si el negocio la pide (operations_prueba). Guardián entregaConPrueba; prueba neg9n paso 3; ayuda repartidor-prueba-de-entrega.
 - [x] **→ 9n** · **Ofertas con cuenta regresiva y asignación automática**; entregas múltiples (batch); programados con recordatorio. — **✓ 9n (14 nov):** la oferta con cuenta regresiva a uno o a todos los repartidores en línea; «Aceptar» inicia la ruta (L1267); vence a oferta_seg y el negocio lo sabe. La asignación automática, los lotes (batch) y los programados con recordatorio van en «Fase 9 · 9n» (§6 #21: lotes después de abrir). Prueba neg9n pasos 1–2.
 - [x] **→ 9n** · **Super Admin › Repartidores (ADM-DLV)**: lista, 360°, incidencias (cola) y sanciones. — **✓ 9n (14 nov):** lista con filtros y cursor, 360°, incidencias (cola «entrega», resolver con motivo) y sanciones (aviso, suspensión, baneo; levantar). Sección «dlv» en la matriz. Prueba neg9n paso 4; ayuda admin-repartidores.
@@ -5611,9 +5611,47 @@ hecha o apagada por su interruptor con la decisión del fundador._
 - [ ] **→ 9w-11** · **Mandao (§0 #3):** de persona a persona (mandar, traer, entre dos personas), con vuelta y fijo cada semana; paga quien lo pide.
       Base hecha en 9w-3 y despacho en 9w-4; 9w-11 hace la app de quien pide, el link y el seguimiento (diseño R-002), con El Compa que solo prellena.
       Pregunta A-57.
-- [ ] **→ 9w-6** · **Llamar con número oculto (§0 #4):** Telnyx Voice, solo con el tramo activo, nadie ve el número del otro, sin grabar; sin Telnyx
+- [x] **→ 9w-6** · **Llamar con número oculto (§0 #4):** Telnyx Voice, solo con el tramo activo, nadie ve el número del otro, sin grabar; sin Telnyx
       o con el interruptor apagado el botón no aparece y nunca se cae al número real. Necesita Paquete AZ #1; antes, el simulador. Es la línea
-      «Llamada y mensaje enmascarados» de «Repartidor (bloque 2l)», aquí por pieza. Pregunta A-58.
+      «Llamada y mensaje enmascarados» de «Repartidor (bloque 2l)», aquí por pieza. Pregunta A-58. — _Hecho el servidor (4 dic, 9w-6): migración
+      0273 (`masked_calls`, `masked_call_events`, `masked_call_costs`; interruptor `reparto.llamada_oculta` apagado; Configuración › Repartidor y
+      › Dinero; alerta `voz_cost` al 80 % del tope del mes), `apps/web/lib/llamada.ts`, `voz-proveedor.ts` (simulador propio firmado con Ed25519),
+      `llamada-puente.ts`, las órdenes de voz en `compa/canales-proveedor.ts` (probadas contra la especificación de Telnyx en
+      `scripts/contrato-canales`), rutas `/api/llamada` (GET/POST), `/api/llamada/telnyx` (webhook) y `/api/llamada/simulador`; e2e `lla9w6`, al
+      revés `alrevesLlamada` (154 casos); guardianes `llamadaSoloConTramoActivo`, `llamadaSinNumeros`, `llamadaSinGrabar`, `nuncaAlNumeroReal` y
+      `llamadaWebhookFirmado`. Las pantallas y lo real quedan en las líneas de abajo._ — _Revisión de Fable (4 dic), arreglada: sin intento no se
+      contesta (se rechaza, nada gasta) con el tope del mes, apagada en todas las ciudades, sin huella o si el teléfono repite más de
+      `llamada_sin_intento_dia` (tabla `masked_call_unknowns`); el puente solo a EE. UU. continental (lista blanca de códigos de área, motivo
+      «destino»); try/catch después de confirmar (motivo «error»); `llamada_tomar` vuelve a mirar quién llama (`llamada_quien_es`); la voz pide su
+      propia llave `telnyx_voz_app`; el firmado desconocido contesta 200 (ignorado y anotado); el tope cuenta lo reservado por las llamadas en curso y la
+      otra pata que cuelga normal con segundos cuenta aunque falte su «contestó». Guardianes nuevos `llamadaSinIntentoNoGasta` y `llamadaSoloEEUU`;
+      e2e 30, al revés 220._
+- [ ] **→ 9w-7** · **«Llamar» en la app del repartidor (9w-6):** el botón en el detalle del tramo con `GET /api/llamada?tramo=` (a quién puede
+      llamar; vacío = sin botón) y `POST /api/llamada` (`{ tramo, a }` → solo el número de To'Latino y hasta cuándo vale: la app abre el marcador con
+      ESE número). Sin componente propio en el sistema de diseño para «Llamar con número oculto»: preguntar antes de inventarlo. En el sandbox, la
+      llamada se prueba con `POST /api/llamada/simulador` (marca desde el teléfono de la cuenta; `?contesta=no`, `?segundos=`).
+- [ ] **→ 9w-11** · **«Llamar» desde el link de la otra persona y en la app de quien pide el Mandao (9w-6):** `pedirLlamadaDesdeLink(token,
+      dispositivo, tramo)` ya está en `lib/llamada.ts`; falta su ruta (POST con el token y el dispositivo del link, mismo origen, límite por IP) y el
+      botón en el link y en la app de quien pide (con `POST /api/llamada`).
+- [ ] **→ 9w-10** · **«Llamar» al repartidor desde el panel del negocio (Envíos) (9w-6):** `POST /api/llamada` con `negocio`; el servidor y la base
+      exigen que la persona sea del negocio, activa y con el panel encendido. Falta el botón en el panel (espera el diseño del panel de Envíos).
+- [ ] **→ 9w-9** · **Super Admin: las llamadas de un tramo y su costo (9w-6):** `llamadasDelTramo(staff, tramo)` (quién a quién, estado, duración y
+      costo; sin números) en el detalle del envío, y el costo del mes (`costoLlamadas`) en Costos. La alerta `voz_cost` y el renglón del reporte
+      diario ya salen.
+- [ ] **→ 9w-12** · **Telnyx Voice real (Paquete AZ #1, 9w-6):** en la cuenta de Telnyx, una aplicación de Call Control con el webhook
+      `https://<dominio>/api/llamada/telnyx` y el número de To'Latino (el mismo `TELNYX_FROM` del SMS) asignado a ella para voz; su ID en Integraciones
+      › Llaves (`telnyx_voz_app`: sin él la voz sigue apagada aunque estén las llaves del SMS; el Paquete 9-1 de Telnyx no la exige hoy porque el SMS
+      no la necesita: sumarla a la lista de la voz cuando se encienda); la excepción del
+      cortafuegos de Cloudflare para `/api/llamada/telnyx` (decisión en REVISION); medir el costo real por minuto y del número y ajustarlo en
+      Configuración; una llamada real de punta a punta (contestada, no contestada y sin intento) antes de encender el interruptor.
+- [ ] **→ 9w-12** · **Telnyx: el perfil de salida de la voz solo EE. UU. (revisión 9w-6):** en la cuenta de Telnyx, el «Outbound Voice Profile» de la
+      aplicación de Call Control con destinos SOLO de EE. UU. (sin el Caribe, Canadá, internacional ni números de tarifa especial) y un tope de gasto
+      diario. El servidor ya solo puentea a EE. UU. continental (lista blanca de `lib/llamada-puente.ts`, guardián `llamadaSoloEEUU`); el perfil es la
+      segunda llave, del lado de Telnyx. Comprobarlo con una llamada real a un número del Caribe (tiene que rechazarse).
+- [ ] **→ 9w-12** · **Llamar en los pedidos de comida y del mercado (9w-6):** esos pedidos no usan tramos (decisión de 0271), así que la llamada con
+      número oculto hoy cubre solo Envíos y Mandao. Decidir si se extiende (repartidor ↔ cliente del pedido) con las mismas reglas.
+- [ ] **→ 9w-12** · **La ayuda de El Compa «Llamar sin ver el número» (9w-6):** `docs/ayuda/` en ES/EN (qué hace, cómo se usa, el mensaje corto si
+      se marca sin tocar «Llamar», el tope del viaje y del mes, que no se graba) cuando estén los botones de 9w-7, 9w-10 y 9w-11.
 - [ ] **→ 9w-12** · **Papeles del independiente (§0 #5):** licencia y seguro del carro con vencimiento (aviso a 30, 7 y 1 día; pausa sola al vencer),
       verificación de antecedentes (servicio pagado nuevo; recomendado Checkr) con aviso FCRA por separado, consentimiento y decisión adversa en
       dos pasos; nada sensible se guarda en To'Latino. Base hecha en 9w-5 (migración 0272, `apps/web/lib/repartidor-papeles.ts` y
@@ -5652,6 +5690,11 @@ hecha o apagada por su interruptor con la decisión del fundador._
       pedir otra al momento (cada una cuesta $30–55). Poner una espera mínima o un tope por persona antes de encender el servicio real.
 - [ ] **→ 9w-12** · **Pregunta A-54 al abogado: los días hábiles y los feriados (revisión 9w-5):** `dias_habiles_despues` (0272) cuenta de lunes a
       viernes y no descuenta feriados. Si el abogado dice que sí, la tabla de feriados por ciudad entra en la espera de la decisión adversa.
+- [ ] **→ 9b** · **`TOLATINO_ENTORNO` sin valor cae a «local» (revisión 9w-6, clase previa):** `apps/web/lib/entorno.ts:5` hace
+      `ENTORNO = TOLATINO_ENTORNO || "local"`; un servidor de producción sin la variable sería «local» y los simuladores (el de la voz, que firma con
+      una llave derivada de `AUTH_SECRET`; los de pagos, SMS y correo) existirían. Hoy lo tapan el compose de producción (la pone) y las llaves reales.
+      Además `infra/ensayo` usa `TOLATINO_ENTORNO=ensayo`, que el tipo `Entorno` no contempla. Arreglo de clase: candado de arranque que exija un valor
+      conocido (con «ensayo» en el tipo) fuera del desarrollo local, y su guardián + al revés.
 - [ ] **→ 9b** · **Lista blanca de formatos en todas las subidas (revisión 9w-5, clase previa):** sharp acepta SVG (y otros formatos) como entrada; las
       subidas (fotos, documentos del repartidor, mensajes) deben mirar `metadata().format` contra una lista (jpeg, png, webp, heic) antes de re-codificar.
 - [ ] **→ 9w-12** · **Escala del barrido de los papeles (revisión 9w-5):** `papeles_barrido` evalúa `driver_papeles_vigentes` por cada activo cada minuto

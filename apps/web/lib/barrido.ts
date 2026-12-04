@@ -149,6 +149,9 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // 9w-5 · Los papeles del independiente: vence lo que pasó su fecha y PAUSA a quien se quedó sin papeles, avisa a 30, 7 y 1 día, manda el aviso
         // final de las decisiones adversas cuya espera terminó y purga los archivos que ya no valen (docs_rep_retener_dias).
         ["papeles", async () => (await import("./repartidor-papeles")).barrerPapeles()],
+        // 9w-6 · La llamada con número oculto: vence los intentos (60 s), cierra lo que quedó sin aviso de Telnyx, vacía las huellas de más de un día y
+        // mira el costo del mes (alerta voz_cost al 80 % del tope; al 100 % la base ya no deja llamar).
+        ["llamadas", async () => (await import("./llamada")).barrerLlamadas()],
         // 8g · Wallet: los avisos a Apple y Google que quedaron pendientes o con reintento, y el certificado del pase que vence.
         ["pases", async () => (await import("./pases/pases")).barrerPases()],
         ["beta", async () => (await import("./beta")).barrerBeta()],

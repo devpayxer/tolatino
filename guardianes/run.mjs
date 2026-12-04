@@ -1063,7 +1063,7 @@ const guardianes = {
     for (const f of readdirSync("packages/db/migrations").filter((x) => x.endsWith(".sql")).map((x) => `packages/db/migrations/${x}`)) {
       readFileSync(f, "utf8").split("\n").forEach((l, i) => { if (/\('(sal_|biz_sal_)[a-z_]+'/.test(l) && /\{(negocio|servicio|svc|cliente)\}/.test(l)) falla("privacidadSalud", f, i + 1, "un aviso de Salud no lleva {negocio}, {servicio} ni {cliente}: tiene que ser neutro"); });
     }
-    const PERMITIDOS = new Set(["apps/web/lib/citas-salud.ts", "apps/web/lib/citas-panel.ts", "apps/web/lib/citas-flujo.ts", "apps/web/lib/citas-pro.ts", "apps/web/lib/cifrado.ts", "apps/web/lib/viajes.ts", "apps/web/lib/envios.ts", "apps/web/lib/ninos-privado.ts", "apps/web/lib/visitas-inm.ts", "apps/web/lib/compa/canales.ts", "apps/web/lib/push/cola.ts", "apps/web/lib/beta.ts", "apps/web/lib/pases/pases.ts", "apps/web/lib/equipo/dos-pasos.ts", "apps/web/lib/sms/index.ts"]); // 9l: el teléfono y el texto cifrados de un SMS se abren solo para mandarlo (el único camino de los SMS) // 9j: el secreto del TOTP del equipo se abre solo para comprobar un código // 8f: el correo de Apple del tester se abre solo para invitarlo por la API y mostrarlo tapado // 8c: el token de push y el contenido cifrado se abren solo para mandarlos · 7h: el teléfono cifrado de una entrada de WhatsApp/SMS (para contestar a ese teléfono) · 4ie: la dirección cifrada de la prueba en casa (crear y ver confirmada) · crear · ver en el panel · borrar a los 30 d · 4y-2: el destinatario de la caja (crear en viajes, ver en envios) // 8g: el token de push del teléfono de Wallet (pass_devices.push_token_enc), solo para mandarle el aviso de cambio
+    const PERMITIDOS = new Set(["apps/web/lib/citas-salud.ts", "apps/web/lib/citas-panel.ts", "apps/web/lib/citas-flujo.ts", "apps/web/lib/citas-pro.ts", "apps/web/lib/cifrado.ts", "apps/web/lib/viajes.ts", "apps/web/lib/envios.ts", "apps/web/lib/ninos-privado.ts", "apps/web/lib/visitas-inm.ts", "apps/web/lib/compa/canales.ts", "apps/web/lib/push/cola.ts", "apps/web/lib/beta.ts", "apps/web/lib/pases/pases.ts", "apps/web/lib/equipo/dos-pasos.ts", "apps/web/lib/sms/index.ts", "apps/web/lib/llamada-puente.ts"]); // 9w-6: el teléfono cifrado de la otra persona de un Envío/Mandao se abre solo para la orden de puentear la llamada con número oculto (no se devuelve ni se anota) // 9l: el teléfono y el texto cifrados de un SMS se abren solo para mandarlo (el único camino de los SMS) // 9j: el secreto del TOTP del equipo se abre solo para comprobar un código // 8f: el correo de Apple del tester se abre solo para invitarlo por la API y mostrarlo tapado // 8c: el token de push y el contenido cifrado se abren solo para mandarlos · 7h: el teléfono cifrado de una entrada de WhatsApp/SMS (para contestar a ese teléfono) · 4ie: la dirección cifrada de la prueba en casa (crear y ver confirmada) · crear · ver en el panel · borrar a los 30 d · 4y-2: el destinatario de la caja (crear en viajes, ver en envios) // 8g: el token de push del teléfono de Wallet (pass_devices.push_token_enc), solo para mandarle el aviso de cambio
     for (const f of codigo) {
       if (!/^apps\/web\/.*\.tsx?$/.test(f) || PERMITIDOS.has(f)) continue;
       readFileSync(f, "utf8").split("\n").forEach((l, i) => { if (/note_enc|descifrar\(/.test(l)) falla("privacidadSalud", f, i + 1, "la nota cifrada de una cita (op_private) solo se toca en lib/citas-salud o lib/citas-pro (crear), lib/citas-panel (ver) o lib/citas-flujo (borrar a los 30 d)"); });
@@ -25653,6 +25653,10 @@ const guardianes = {
       ["fn:tramos_soltar_de", "select * into d from delivery_drivers where id = p_driver", "suelta los tramos de ESA fila (la que dejó de estar activa o la de la persona sancionada), fija o independiente; el negocio sale del envío"],
       ["fn:driver_sanctions_suelta_tramos", "for d in select x.id from delivery_drivers x where x.user_id = new.user_id", "una suspensión o un baneo de To'Latino suelta lo que la persona lleva por TODAS sus filas, fijas e independiente"],
       ["fn:despacho_sin_dueno", "join delivery_drivers d on d.id = l.driver_id", "la red del barrido: tramos en curso de una fila que ya no está activa o de una persona sancionada, fija o independiente"],
+      // 9w-6 · La llamada con número oculto: quien llama o contesta como repartidor es la persona de la fila que lleva ESE tramo (d.id = l.driver_id).
+      ["apps/web/lib/llamada.ts", "select exists (select 1 from delivery_drivers d where d.id = l.driver_id and d.user_id = $2::uuid) as rep", "¿la persona lleva ESE tramo? (para dibujar «Llamar»), fija o independiente; la base lo vuelve a exigir en llamada_intentar"],
+      ["fn:llamada_quien_es", "left join delivery_drivers d on d.id = l.driver_id", "quien llama como repartidor es la persona de la fila que lleva ESE tramo (d.user_id), fija o independiente; el negocio sale del envío (lo miran llamada_intentar y llamada_tomar)"],
+      ["fn:llamada_destino", "from delivery_drivers d join users u on u.id = d.user_id where d.id = l.driver_id", "el teléfono de quien lleva ESE tramo, fijo o independiente, solo para puentear la llamada"],
     ];
     const usados = new Set();
     let vistos = 0;
@@ -26955,6 +26959,239 @@ const guardianes = {
     if (!/const cuerpo = await req\.text\(\);/.test(w) || /\.json\(\)|JSON\.parse/.test(w) || !/recibirEvento\(cuerpo, req\.headers\.get\("x-checkr-signature"\)\)/.test(w)) falla(G, W, 0, "el webhook pasa el cuerpo CRUDO y la cabecera de la firma (sin leer el JSON antes)");
     if (!/if \(modoAntecedentes\(\) !== "simulador"\) return new NextResponse\("No disponible", \{ status: 404 \}\);/.test(sinComent(S))) falla(G, S, 0, "el simulador solo existe sin proveedor real (nunca en producción)");
     for (const f of codigo.filter((x) => /^apps\/.+\.tsx?$/.test(x) && x !== L)) if (/\binsert into driver_background_events\b|\bantecedentes_aplicar\(/.test(sinComent(f))) falla(G, f, 0, "solo recibirEvento anota y aplica un evento del proveedor (con su firma)");
+  },
+
+  /* 4 dic (9w-6, decisión AZ; plan repartidor-envios-mandao.md §5.1) · llamadaSoloConTramoActivo: llamar con número oculto existe SOLO con el tramo activo
+     (de «Aceptado» a «Entregado», y la vuelta al origen) y con el interruptor reparto.llamada_oculta de la ciudad, APAGADO de fábrica. La base lo decide en
+     los DOS momentos: al tocar «Llamar» (llamada_intentar: interruptor, tramo activo, las dos partes de ese tramo, quién es quien llama, tope por viaje,
+     ráfaga y tope del mes) y al entrar la llamada (llamada_tomar: el intento vencido no puentea; con el tramo terminado, apagado, sin la otra parte o con
+     el tope, queda «bloqueada»). Solo esas funciones escriben masked_calls (marca tl.llamada) y solo lib/llamada.ts las llama. Al revés: alrevesLlamada. */
+  llamadaSoloConTramoActivo() {
+    const G = "llamadaSoloConTramoActivo", MIG = "packages/db/migrations", L = "apps/web/lib/llamada.ts";
+    if (!existsSync(L)) return falla(G, L, 0, "falta el archivo");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    if (!/\('reparto\.llamada_oculta', false, true,/.test(todo) || /update feature_flags set enabled = true[^;]*reparto\.llamada_oculta/.test(todo)) falla(G, MIG, 0, "reparto.llamada_oculta nace APAGADO (y ninguna migración lo enciende)");
+    if (!/^\s*select s in \('accepted', 'at_pickup', 'picked_up', 'at_dropoff', 'returning'\)\s*$/.test(ultimaFn("llamada_tramo_activo"))) falla(G, MIG, 0, "llamada_tramo_activo: solo aceptado, en camino a recoger, recogido, en la entrega y de vuelta (ni buscando ni entregado)");
+    const it = ultimaFn("llamada_intentar");
+    for (const [re, m] of [[/if not flag_en_ciudad\('reparto\.llamada_oculta', l\.city_id\) then raise exception 'llamada: apagada'/, "el interruptor de la ciudad del tramo"],
+      [/if not llamada_tramo_activo\(l\.status\) then raise exception 'llamada: el viaje no está activo'/, "el tramo activo"],
+      [/if not llamada_par_valido\(p_leg, p_de, p_a\) then raise exception/, "las dos partes de ESE tramo"],
+      [/if not llamada_quien_es\(p_leg, p_de, p_user, p_hash\) then raise exception 'llamada: no es parte de este viaje'/, "quién es quien llama (llamada_quien_es)"],
+      [/where l0\.id = p_leg for share of l0;/, "el tramo leído con su candado"],
+      [/if n >= coalesce\(cfg_int\('llamada_max_tramo'\), 6\) then raise exception 'llamada: tope del viaje'/, "el tope por viaje"],
+      [/if n >= coalesce\(cfg_int\('llamada_rafaga_10min'\), 4\) then raise exception 'llamada: espera'/, "la ráfaga"],
+      [/if not llamada_bajo_tope\(\) then raise exception 'llamada: tope del mes'/, "el tope del mes"]]) if (!re.test(it)) falla(G, MIG, 0, `llamada_intentar: falta ${m}`);
+    // Revisión 4 dic · Quién llama, en UNA función que miran los dos momentos (al tocar «Llamar» y al entrar la llamada).
+    const qe = ultimaFn("llamada_quien_es");
+    for (const [re, m] of [[/when 'driver' then p_user is not null and d\.user_id is not distinct from p_user/, "el repartidor es quien lleva ese tramo"],
+      [/when 'requester' then p_user is not null and s\.requested_by is not distinct from p_user/, "quien pidió es quien pidió ese Mandao"],
+      [/m\.business_id = s\.business_id and m\.user_id = p_user and m\.status = 'active' and m\.panel_off_at is null/, "alguien activo, con su panel, del negocio de ese Envío"],
+      [/when 'counterpart' then p_hash is not null and exists \(select 1 from shipment_parties p where p\.id in \(l\.pickup_party_id, l\.dropoff_party_id\) and p\.role = p_de and p\.phone_hash = p_hash\)/, "quien recibe o entrega, por la huella de SU teléfono"],
+      [/when 'origin' then p_hash is not null and exists \(select 1 from shipment_parties p where p\.id in \(l\.pickup_party_id, l\.dropoff_party_id\) and p\.role = p_de and p\.phone_hash = p_hash\)/, "quien entrega, por la huella de SU teléfono"],
+      [/else false end/, "cualquier otro papel, no"]]) if (!re.test(qe)) falla(G, MIG, 0, `llamada_quien_es: falta ${m}`);
+    if (!/return llamada_intentar\(p_leg, k\.papel, 'driver', null, k\.h, p_provider\);/.test(ultimaFn("llamada_intentar_link")) || !/x\.expires_at > now\(\) and x\.role in \('counterpart', 'origin'\)/.test(ultimaFn("llamada_intentar_link")))
+      falla(G, MIG, 0, "llamada_intentar_link: el link vivo de quien recibe o entrega, y el mismo llamada_intentar (todas sus reglas)");
+    const tm = ultimaFn("llamada_tomar");
+    if (!/if k\.expires_at < clock_timestamp\(\) then\s+update masked_calls set status = 'expired'/.test(tm)) falla(G, MIG, 0, "llamada_tomar: un intento vencido no puentea");
+    if (!/when not llamada_tramo_activo\(st\) then 'viaje_terminado' when not flag_en_ciudad\('reparto\.llamada_oculta', ciudad\) then 'apagada'/.test(tm) || !/when not llamada_par_valido\(k\.leg_id, k\.caller_role, k\.callee_role\) then 'sin_parte'\s+when not llamada_quien_es\(k\.leg_id, k\.caller_role, k\.caller_user, k\.caller_hash\) then 'sin_parte' when not llamada_bajo_tope\(\) then 'tope_mes' end;/.test(tm) || !/update masked_calls set status = 'blocked'/.test(tm))
+      falla(G, MIG, 0, "llamada_tomar: al entrar la llamada vuelve a mirar el tramo, el interruptor, las partes, quién llama (llamada_quien_es) y el tope (si no, «bloqueada»)");
+    // Revisión 4 dic · El tope del mes con lo reservado: las llamadas en curso cuentan por lo más que pueden costar, y al tomar se mira bajo un candado de todas.
+    if (!/\+ \(select count\(\*\) from masked_calls m where m\.status in \('bridging', 'connected'\)\) \* llamada_costo\(coalesce\(cfg_int\('llamada_max_min'\), 10\) \* 60\)/.test(ultimaFn("llamada_bajo_tope"))
+        || !/perform pg_advisory_xact_lock\(hashtext\('llamada:tope'\)\);\n\s+motivo := case/.test(tm))
+      falla(G, MIG, 0, "el tope del mes cuenta lo reservado por las llamadas en curso, y llamada_tomar lo mira bajo el candado «llamada:tope» (varias a la vez no lo pasan)");
+    const an = ultimaFn("masked_calls_antes");
+    if (!/if current_setting\('tl\.llamada', true\) is distinct from '1' then raise exception/.test(an)) falla(G, MIG, 0, "masked_calls: solo sus funciones la escriben (marca tl.llamada)");
+    const l = sinComent(L), dp = cuerpoFn(l, "disponibles");
+    if (!/llamada_tramo_activo\(l\.status\) and flag_en_ciudad\('reparto\.llamada_oculta', l\.city_id\) and llamada_bajo_tope\(\)/.test(dp)) falla(G, L, 0, "disponibles: el botón «Llamar» con la misma regla que la base (tramo activo, interruptor y tope)");
+    for (const f of codigo.filter((x) => /^apps\/.+\.tsx?$/.test(x))) {
+      const t = sinComent(f);
+      if (/\b(?:insert into|update|delete from) masked_calls\b|set_config\(\s*'tl\.llamada'/.test(t)) falla(G, f, 0, "masked_calls solo la escriben sus funciones de la base");
+      if (f !== L && /\bllamada_(?:intentar|intentar_link|tomar|evento|sin_intento|barrido)\(/.test(t)) falla(G, f, 0, "solo lib/llamada.ts pide, toma y cierra una llamada");
+    }
+  },
+
+  /* 4 dic (9w-6) · llamadaSinNumeros: en la llamada con número oculto nadie ve el número del otro. A quien toca «Llamar» le sale SOLO el número de
+     To'Latino; la base no guarda un número (ni de quien llama ni de quien contesta: de quien llama, la huella, que se vacía al día); el evento del
+     webhook se lee por una LISTA BLANCA (del teléfono de quien llama, solo su huella); el número de la otra parte lo abre SOLO lib/llamada-puente.ts para la
+     orden de puentear; el Super Admin ve papeles, duración y costo; nada va a un registro del servidor. Al revés: alrevesLlamada. */
+  llamadaSinNumeros() {
+    const G = "llamadaSinNumeros", MIG = "packages/db/migrations", L = "apps/web/lib/llamada.ts", PU = "apps/web/lib/llamada-puente.ts", V = "apps/web/lib/voz-proveedor.ts",
+      R = "apps/web/app/api/llamada/route.ts", W = "apps/web/app/api/llamada/telnyx/route.ts", S = "apps/web/app/api/llamada/simulador/route.ts";
+    for (const f of [L, PU, V, R, W, S]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    for (const tb of ["masked_calls", "masked_call_events", "masked_call_costs", "masked_call_unknowns"]) {
+      const def = new RegExp(`create table if not exists ${tb} \\(([\\s\\S]*?)\\n\\);`).exec(todo)?.[1];
+      if (def === undefined) { falla(G, MIG, 0, `no encuentro la tabla ${tb}`); continue; }
+      const cols = [...def.matchAll(/^\s*([a-z_]\w*)\s/gm)].map((m) => m[1]).filter((c) => c !== "constraint").concat([...todo.matchAll(new RegExp(`alter table (?:if exists )?${tb} add column (?:if not exists )?(\\w+)`, "g"))].map((m) => m[1]));
+      for (const c of cols) if (/phone|tel|numero|number|from|^to$|caller_id|^ani$|^dnis$|payload|body|^raw/i.test(c)) falla(G, MIG, 0, `${tb}.${c}: la llamada no guarda un número ni el cuerpo del evento`);
+    }
+    if (!/caller_hash\s+text check \(caller_hash ~ '\^\[a-f0-9\]\{64\}\$'\)/.test(todo)) falla(G, MIG, 0, "masked_calls.caller_hash: la huella (64 hex), nunca el número");
+    if (!/update masked_calls m set caller_hash = null from x where m\.id = x\.id returning 1/.test(ultimaFn("llamada_barrido")) || !/update masked_call_unknowns m set caller_hash = null from x where m\.id = x\.id returning 1/.test(ultimaFn("llamada_barrido"))) falla(G, MIG, 0, "llamada_barrido vacía las huellas de más de un día (las de las llamadas y las de las que entraron sin intento)");
+    const v = sinComent(V), le = cuerpoFn(v, "leerEventoVoz");
+    if (!/const de = direccion === "incoming" \? txt\(\(p as \{ from\?: unknown \}\)\.from, 20\) : "";/.test(le) || !/deHuella: \/\^\\\+1\\d\{10\}\$\/\.test\(de\) \? huella\(de\) : null,/.test(le)) falla(G, V, 0, "leerEventoVoz: del teléfono de quien llama sale SOLO su huella");
+    const ret = /return \{([\s\S]*?)\n  \};/.exec(le)?.[1] ?? "";
+    const claves = [...ret.matchAll(/(?:^|,)\s*([a-zA-Z]+)\s*(?=[:,]|$)/gm)].map((m) => m[1]).sort().join(",");
+    if (claves !== "deHuella,direccion,estado,id,llamada,motivo,segundos,tipo") falla(G, V, 0, `leerEventoVoz devuelve una LISTA BLANCA (id, tipo, llamada, dirección, estado, huella, segundos, motivo): ${claves}`);
+    if (!/aHuella: o\.accion === "transfer" \? huella\(o\.a\) : null, muestra: o\.accion === "transfer" \? de : null,/.test(cuerpoFn(v, "comando"))) falla(G, V, 0, "el simulador anota la HUELLA del número al que puentea (nunca el número)");
+    const l = sinComent(L);
+    if ((l.match(/return \{ ok: true, numero, vence: r\.vence \};/g) ?? []).length !== 1 || /return \{ ok: true[^}]*\b(?:tel|telefono|phone|a|destino)\b/.test(l)) falla(G, L, 0, "«Llamar» devuelve SOLO el número de To'Latino y hasta cuándo vale");
+    if (!/const prov = V\.proveedorVoz\(\), numero = V\.numeroVoz\(\);/.test(cuerpoFn(l, "pedirLlamada")) || !/const prov = V\.proveedorVoz\(\), numero = V\.numeroVoz\(\);/.test(cuerpoFn(l, "pedirLlamadaDesdeLink"))) falla(G, L, 0, "el número que se devuelve es el de To'Latino (numeroVoz)");
+    if (/\bshipment_parties\b|\bphone_(?:enc|hash)\b|\bdescifrar\b/.test(l)) falla(G, L, 0, "lib/llamada.ts no lee ni abre el teléfono de la otra persona (lo compara la base; lo abre solo llamada-puente.ts para puentear)");
+    if ((l.match(/\bnumeroParaPuentear\(/g) ?? []).length !== 1 || !/const d = await numeroParaPuentear\(id\);\n\s+if \("a" in d\) \{\n\s+const st = V\.estadoCliente\(\{ k: id \}\);\n\s+ok = await V\.comando\(e\.llamada, \{ accion: "transfer", a: d\.a, /.test(l) || (l.match(/\bd\.a\b/g) ?? []).length !== 1)
+      falla(G, L, 0, "el número de la otra parte va SOLO a la orden de puentear");
+    const vt = cuerpoFn(l, "llamadasDelTramo");
+    if (/phone|tel\b|caller_hash|call_ref|caller_user/.test(vt)) falla(G, L, 0, "llamadasDelTramo (Super Admin): papeles, estado, duración y costo; sin números, huellas ni cuentas");
+    if (!/select tel, enc from llamada_destino\(\$1::bigint\)/.test(sinComent(PU))) falla(G, PU, 0, "llamada-puente.ts: el número sale de llamada_destino (solo de una llamada ya tomada)");
+    if (!/where m\.id = p_id and m\.status = 'bridging'/.test(ultimaFn("llamada_destino"))) falla(G, MIG, 0, "llamada_destino: solo de una llamada YA tomada (bridging)");
+    const r = sinComent(R);
+    if (!/NextResponse\.json\(\{ ok: true, numero: r\.numero, vence: r\.vence \}\)/.test(r)) falla(G, R, 0, "la ruta de «Llamar» contesta solo el número de To'Latino y hasta cuándo vale");
+    for (const f of codigo.filter((x) => /^apps\/.+\.tsx?$/.test(x))) {
+      const t = sinComent(f);
+      if (f !== L && f !== PU && /\bnumeroParaPuentear\b/.test(t)) falla(G, f, 0, "solo lib/llamada.ts pide el número para puentear");
+      if (f !== PU && /\bllamada_destino\(/.test(t)) falla(G, f, 0, "solo lib/llamada-puente.ts lee a quién puentear");
+      if ([L, PU, V, R, W, S].includes(f) && /console\.(log|info|warn|error|debug)/.test(t)) falla(G, f, 0, "la llamada no escribe en el registro del servidor (ni números ni eventos)");
+    }
+  },
+
+  /* 4 dic (9w-6) · llamadaSinGrabar: la llamada con número oculto NO se graba ni se transcribe. Las órdenes a Telnyx son solo contestar, puentear, decir el
+     mensaje corto y colgar (ninguna de grabar ni opción de grabación); ninguna tabla tiene columna para una grabación. Al revés: alrevesLlamada. */
+  llamadaSinGrabar() {
+    const G = "llamadaSinGrabar", MIG = "packages/db/migrations", V = "apps/web/lib/voz-proveedor.ts", CP = "apps/web/lib/compa/canales-proveedor.ts", L = "apps/web/lib/llamada.ts";
+    for (const f of [V, CP, L]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    const GRABA = /\brecord(?!_type\b)|[Tt]ranscri|[Gg]rabaci|[Gg]rabar|[Rr]ecording|audio_url|media_url|stream_url|\bfork/; // sin /i: «Record<…>» es el tipo de TypeScript
+    const v = sinComent(V), cp = sinComent(CP);
+    const tipo = /\nexport type OrdenVoz =\n((?:\s+\|[^\n]*\n)+)/.exec(cp)?.[1] ?? "";
+    if (!/^\s+\| \{ accion: "answer"; estado: string \}\n\s+\| \{ accion: "reject" \}\n\s+\| \{ accion: "transfer"; a: string; limiteSeg: number; estado: string \}\n\s+\| \{ accion: "speak"; texto: string; idioma: "es-US" \| "en-US"; estado: string \}\n\s+\| \{ accion: "hangup" \};\n$/.test(tipo))
+      falla(G, CP, 0, "las órdenes de la voz (OrdenVoz) son solo contestar, rechazar, puentear, hablar y colgar");
+    if (!/^export type Orden = OrdenVoz;$/m.test(v)) falla(G, V, 0, "voz-proveedor.ts usa las órdenes de canales-proveedor.ts (OrdenVoz), sin otras");
+    const ov = cuerpoFn(cp, "ordenVozTelnyx") + cuerpoFn(cp, "cuerpoVoz") + tipo;
+    if (!/export async function ordenVozTelnyx\(llamada: string, o: OrdenVoz, clave: string\)/.test(ov) || !/actions\/\$\{o\.accion\}`/.test(ov)) falla(G, CP, 0, "ordenVozTelnyx: solo las órdenes de OrdenVoz");
+    for (const [f, t] of [[V, v], [CP, ov], [L, sinComent(L)]]) if (GRABA.test(t)) falla(G, f, 0, `una orden u opción de grabar o transcribir la llamada: «${GRABA.exec(t)[0]}»`);
+    const sql = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    for (const tb of ["masked_calls", "masked_call_events", "masked_call_costs", "masked_call_unknowns"]) {
+      const def = new RegExp(`create table if not exists ${tb} \\(([\\s\\S]*?)\\n\\);`).exec(sql)?.[1] ?? "";
+      const cols = [...def.matchAll(/^\s*([a-z_]\w*)\s/gm)].map((m) => m[1]).concat([...sql.matchAll(new RegExp(`alter table (?:if exists )?${tb} add column (?:if not exists )?(\\w+)`, "g"))].map((m) => m[1]));
+      for (const c of cols) if (/record|audio|grab|transcri|media|voice/i.test(c)) falla(G, MIG, 0, `${tb}.${c}: la llamada no se graba (ni columna para ello)`);
+    }
+    for (const f of codigo.filter((x) => /^apps\/.+\.tsx?$/.test(x) && x !== CP)) if (/\/actions\/(?:record|transcription)|record_start|transcription_start/.test(sinComent(f))) falla(G, f, 0, "una orden de grabar o transcribir una llamada");
+  },
+
+  /* 4 dic (9w-6) · nuncaAlNumeroReal: sin Telnyx (o en producción sin sus tres llaves) la llamada queda APAGADA: el botón no aparece, el servidor no deja
+     intentar y quedan los mensajes de la app. Nunca se cae al número real: el puente muestra SIEMPRE el número de To'Latino (from = numeroVoz), si no
+     sale se da por fallida y se cuelga, y ninguna pantalla de la llamada arma un «tel:» con el teléfono de alguien. El simulador no existe en producción.
+     Solo lib/voz-proveedor.ts manda órdenes de voz (por canales-proveedor.ts, el único que habla con Telnyx). Al revés: alrevesLlamada. */
+  nuncaAlNumeroReal() {
+    const G = "nuncaAlNumeroReal", V = "apps/web/lib/voz-proveedor.ts", CP = "apps/web/lib/compa/canales-proveedor.ts", L = "apps/web/lib/llamada.ts", S = "apps/web/app/api/llamada/simulador/route.ts";
+    for (const f of [V, CP, L, S]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    const v = sinComent(V), l = sinComent(L), cp = sinComent(CP);
+    const mv = cuerpoFn(v, "modoVoz");
+    if (!/if \(vozTelnyxLista\(\)\) return "telnyx";\n\s+return ENTORNO === "produccion" \? "apagado" : "simulador";/.test(mv)) falla(G, V, 0, "modoVoz: Telnyx solo con sus llaves; si no, en producción APAGADO (el simulador no existe allí)");
+    if (!/return !!\(llaveYa\("TELNYX_API_KEY"\) && llaveYa\("TELNYX_PUBLIC_KEY"\) && numeroSms\(\) && \/\^\\d\{6,30\}\$\/\.test\(llaveYa\("TELNYX_VOZ_APP"\) \?\? ""\)\);/.test(cuerpoFn(cp, "vozTelnyxLista")))
+      falla(G, CP, 0, "vozTelnyxLista: la llave, la llave pública, el número de To'Latino y la configuración PROPIA de la voz (la aplicación de Call Control), las cuatro");
+    if (!/return m === "telnyx" \? numeroSms\(\) : m === "simulador" \? NUMERO_SIMULADOR : null;/.test(cuerpoFn(v, "numeroVoz"))) falla(G, V, 0, "numeroVoz: el número de To'Latino (real o el de prueba), o ninguno si está apagado");
+    if (!/if \(!base \|\| ENTORNO === "produccion"\) return null;/.test(cuerpoFn(v, "llaveSimulador"))) falla(G, V, 0, "la llave del simulador no existe en producción");
+    const co = cuerpoFn(v, "comando"), cv = cuerpoFn(cp, "cuerpoVoz");
+    if (!/const m = modoVoz\(\), de = numeroVoz\(\);\n\s+if \(m === "apagado" \|\| !de /.test(co) || !/muestra: o\.accion === "transfer" \? de : null,/.test(co)) falla(G, V, 0, "comando: apagado no manda nada; el simulador muestra el número de To'Latino (numeroVoz)");
+    if (!/const de = numeroSms\(\);\n\s+if \(!de \|\| /.test(cv) || !/to: o\.a, from: de, /.test(cv) || (cv.match(/\bfrom:/g) ?? []).length !== 1) falla(G, CP, 0, "cuerpoVoz: el puente muestra SIEMPRE el número de To'Latino (from = numeroSms), o no sale");
+    for (const fn of ["pedirLlamada", "pedirLlamadaDesdeLink"]) if (!/if \(!prov \|\| !numero\) return no\(/.test(cuerpoFn(l, fn))) falla(G, L, 0, `${fn}: sin proveedor de voz, no hay llamada (y nunca otro número)`);
+    if (!/if \(!V\.proveedorVoz\(\) \|\|/.test(cuerpoFn(l, "llamadaDisponible"))) falla(G, L, 0, "llamadaDisponible: sin proveedor de voz, sin botón");
+    if (!/if \(!ok\) \{\n\s+try \{ await db\(\)\.query\(`select llamada_evento\(\$1::bigint, 'fallo', null, \$2\)`, \[id, motivo\]\); \} catch \{[^}]*\}\n\s+await V\.comando\(e\.llamada, \{ accion: "reject" \}/.test(l))
+      falla(G, L, 0, "si el puente no sale, la llamada se da por fallida (con su motivo) y se rechaza sin contestar (nunca a otro número)");
+    // Revisión 4 dic · Después de confirmar la transacción, abrir el número o mandar el puente puede fallar: try/catch, y entonces fallida y rechazada.
+    if (!/let ok = false, motivo = "sin_puente";\n\s+try \{\n\s+const d = await numeroParaPuentear\(id\);[\s\S]*?\} catch \{\n\s+ok = false; motivo = "error";\n\s+\}\n\s+if \(!ok\) \{/.test(cuerpoFn(l, "recibirEventoVoz")))
+      falla(G, L, 0, "recibirEventoVoz: abrir el número y mandar el puente van en try/catch (si algo lanza: fallida y rechazada, nunca colgada a medias)");
+    if (!/if \(V\.modoVoz\(\) !== "simulador" \|\|/.test(cuerpoFn(l, "simularLlamada"))) falla(G, L, 0, "simularLlamada: solo con el simulador");
+    if (!/if \(modoVoz\(\) !== "simulador"\) return new NextResponse\("No disponible", \{ status: 404 \}\);/.test(sinComent(S))) falla(G, S, 0, "la ruta del simulador solo existe con el simulador (nunca en producción)");
+    for (const f of codigo.filter((x) => /^apps\/.+\.tsx?$/.test(x))) {
+      const t = sinComent(f);
+      if (f !== V && /\b(?:ordenVozTelnyx|vozTelnyxLista)\b/.test(t) && f !== CP) falla(G, f, 0, "solo lib/voz-proveedor.ts manda órdenes de voz a Telnyx");
+      if (/from "(?:@\/lib|\.{1,2}(?:\/\.\.)*(?:\/lib)?)\/llamada"/.test(t) && /["'`]tel:|tel:\$\{/.test(t)) falla(G, f, 0, "una pantalla de la llamada arma un «tel:» con un teléfono: solo el número de To'Latino que devuelve «Llamar»");
+    }
+  },
+
+  /* 4 dic (9w-6) · llamadaWebhookFirmado: el webhook de la voz (/api/llamada/telnyx) solo entra con la firma Ed25519 de Telnyx sobre «hora|cuerpo» crudo
+     (la de los avisos, firmaTelnyx), verificada ANTES de leer el JSON, con la hora dentro de la ventana; sin llave, nada entra. Cada evento se aplica UNA
+     vez (masked_call_events, único por proveedor e id, en la misma transacción). Al revés: alrevesLlamada. */
+  llamadaWebhookFirmado() {
+    const G = "llamadaWebhookFirmado", MIG = "packages/db/migrations", V = "apps/web/lib/voz-proveedor.ts", L = "apps/web/lib/llamada.ts", W = "apps/web/app/api/llamada/telnyx/route.ts";
+    for (const f of [V, L, W]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    const v = sinComent(V), fv = cuerpoFn(v, "firmaVozValida");
+    if (!/if \(m === "telnyx"\) return firmaTelnyx\(cuerpo, firma, hora, ahora, VENTANA_SEG\)\.ok;/.test(fv) || !/ok = sig\.length === 64 && verify\(null, Buffer\.concat\(\[Buffer\.from\(`\$\{hora\}\|`, "utf8"\), cuerpo\]\), k, sig\);/.test(fv) || !/return ok && Math\.abs\(ahora - Number\(hora\)\) <= VENTANA_SEG;/.test(fv) || !/if \(!k \|\| !firma \|\| !hora/.test(fv))
+      falla(G, V, 0, "firmaVozValida: Ed25519 sobre «hora|cuerpo», con la hora en la ventana; sin llave, no");
+    if (!/^export const VENTANA_SEG = 300;$/m.test(v)) falla(G, V, 0, "la ventana de la firma es de 5 minutos");
+    const re = cuerpoFn(sinComent(L), "recibirEventoVoz");
+    const iF = re.indexOf("V.firmaVozValida(cuerpo, firma, hora, Math.floor(Date.now() / 1000))"), iJ = re.indexOf("JSON.parse(");
+    if (iF < 0 || iJ < 0 || iF > iJ) falla(G, L, 0, "recibirEventoVoz: la firma ANTES de leer el JSON");
+    if (!/hacer = await tx\(async \(c\) =>/.test(re) || !/select 1 from masked_call_events where provider = \$1 and event_id = \$2/.test(re) || !/insert into masked_call_events \(provider, event_id, kind, call_id, outcome\)/.test(re) || !/\(x as \{ code\?: string \}\)\?\.code === "23505"\) return "repetido";/.test(re))
+      falla(G, L, 0, "recibirEventoVoz: una vez por evento, en la misma transacción que lo aplica (el repetido no vuelve a aplicarse)");
+    const sql = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    if (!/create unique index if not exists masked_call_events_una_vez on masked_call_events \(provider, event_id\);/.test(sql)) falla(G, MIG, 0, "masked_call_events: único por proveedor e id del evento");
+    if (!/if tg_op <> 'INSERT' then raise exception 'masked_call_events es solo de inserción'/.test(ultimaFn("masked_call_events_antes"))) falla(G, MIG, 0, "masked_call_events es solo de inserción");
+    const w = sinComent(W);
+    if (!/const cuerpo = Buffer\.from\(await req\.arrayBuffer\(\)\);/.test(w) || /\.json\(\)|JSON\.parse|\.text\(\)/.test(w) || !/recibirEventoVoz\(cuerpo, req\.headers\.get\("telnyx-signature-ed25519"\), req\.headers\.get\("telnyx-timestamp"\)\)/.test(w))
+      falla(G, W, 0, "el webhook pasa el cuerpo CRUDO y las cabeceras de la firma (sin leer el JSON antes)");
+    // Revisión 4 dic · Un evento FIRMADO que no es de una llamada no es un 400 (Telnyx lo reintentaría): se ignora, se anota una vez y contesta 200.
+    if ((w.match(/status: 400/g) ?? []).length !== 1 || !/if \(r === "firma"\) return new NextResponse\("firma", \{ status: 400 \}\);/.test(w)) falla(G, W, 0, "solo la firma mala es un 400; el firmado que no es de una llamada contesta 200 (ignorado)");
+    if (!/if \(!e\) \{[\s\S]*?insert into masked_call_events \(provider, event_id, kind, call_id, outcome\) values \(\$1, \$2, \$3, null, 'ignorado'\) on conflict do nothing[\s\S]*?return r\.rowCount \? "ignorado" : "repetido";\n\s+\}/.test(re))
+      falla(G, L, 0, "recibirEventoVoz: el firmado que no es de una llamada se anota una vez («ignorado») y no se aplica");
+    for (const f of codigo.filter((x) => /^apps\/.+\.tsx?$/.test(x) && x !== L)) if (/\binsert into masked_call_events\b|\brecibirEventoVoz\(/.test(sinComent(f)) && f !== W) falla(G, f, 0, "solo el webhook (y el simulador, por recibirEventoVoz) aplica un evento de la voz");
+  },
+
+  /* 4 dic (9w-6, revisión) · llamadaSinIntentoNoGasta: quien marca el número de To'Latino SIN intento vigente recibe, a lo más, el mensaje corto (contestar
+     cuesta). La base decide (llamada_sin_intento) y NO se contesta (se rechaza: nada gasta) sin la huella de quien llama, con el tope del mes alcanzado, con
+     el interruptor apagado en todas las ciudades o si ese teléfono ya llamó así llamada_sin_intento_dia veces en 24 horas; solo la contestada cuenta en lo
+     del mes. El servidor solo contesta con «contestada»; si no, la orden es rechazar. Las huellas de esas llamadas se vacían al día. Al revés: alrevesLlamada. */
+  llamadaSinIntentoNoGasta() {
+    const G = "llamadaSinIntentoNoGasta", MIG = "packages/db/migrations", L = "apps/web/lib/llamada.ts", CP = "apps/web/lib/compa/canales-proveedor.ts";
+    for (const f of [L, CP]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    const si = ultimaFn("llamada_sin_intento");
+    for (const [re, m] of [[/motivo := case when p_hash is null then 'sin_huella'/, "sin la huella de quien llama, no se contesta"],
+      [/when not llamada_bajo_tope\(\) then 'tope_mes'/, "con el tope del mes, no se contesta"],
+      [/when not exists \(select 1 from feature_flags f where f\.key = 'reparto\.llamada_oculta' and f\.enabled and \(f\.scope = 'all' or \(f\.scope = 'city' and cardinality\(f\.cities\) > 0\)\)\) then 'apagada'/, "con la llamada apagada en todas las ciudades, no se contesta"],
+      [/when n >= coalesce\(cfg_int\('llamada_sin_intento_dia'\), \d+\) then 'repite'/, "el teléfono que repite (Configuración), no se contesta"],
+      [/u\.caller_hash = p_hash and u\.created_at > now\(\) - interval '1 day'/, "lo que repite, contado por huella en 24 horas"],
+      [/else 'contestada' end;/, "solo lo demás se contesta"],
+      [/insert into masked_call_unknowns \(caller_hash, outcome\) values \(p_hash, motivo\);\n\s+if motivo = 'contestada' then\n\s+insert into masked_call_costs/, "solo la contestada cuenta en lo del mes"]]) if (!re.test(si)) falla(G, MIG, 0, `llamada_sin_intento: ${m}`);
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    if (!/\('llamada_sin_intento_dia', 0, 10, \d+,/.test(todo)) falla(G, MIG, 0, "falta el límite por teléfono en Configuración (llamada_sin_intento_dia)");
+    if (!/update masked_call_unknowns m set caller_hash = null/.test(ultimaFn("llamada_barrido"))) falla(G, MIG, 0, "las huellas de las llamadas sin intento se vacían al día");
+    if (!/tg_op = 'DELETE' then raise exception 'masked_call_unknowns: nada se borra'/.test(ultimaFn("masked_call_unknowns_antes")) || !/new\.caller_hash is not null\) then\n\s+raise exception 'masked_call_unknowns: solo se vacía la huella'/.test(ultimaFn("masked_call_unknowns_antes")))
+      falla(G, MIG, 0, "masked_call_unknowns: solo inserción (y vaciar la huella)");
+    const re = cuerpoFn(sinComent(L), "recibirEventoVoz");
+    if (!/const r = \(await c\.query<\{ r: string \}>\(`select llamada_sin_intento\(\$1\) as r`, \[e\.deHuella\]\)\)\.rows\[0\]\?\.r;\n\s+if \(r === "contestada"\) \{ outcome = "sin_intento"; h\.aviso = true; \} else \{ outcome = "rechazada"; h\.rechazar = true; \}/.test(re))
+      falla(G, L, 0, "recibirEventoVoz: sin intento, la base decide; solo «contestada» se contesta, lo demás se rechaza");
+    if ((re.match(/accion: "answer"/g) ?? []).length !== 1 || !/\} else if \(hacer\.rechazar\) await V\.comando\(e\.llamada, \{ accion: "reject" \}, `tl-\$\{e\.id\}-reject`\);\n\s+else if \(hacer\.aviso\) await V\.comando\(e\.llamada, \{ accion: "answer",/.test(re))
+      falla(G, L, 0, "recibirEventoVoz: una sola orden de contestar (la del mensaje corto, con «contestada»); rechazar antes que contestar");
+    if (!/if \(o\.accion === "reject"\) c\.cause = "CALL_REJECTED";/.test(cuerpoFn(sinComent(CP), "cuerpoVoz"))) falla(G, CP, 0, "cuerpoVoz: rechazar sin contestar (cause CALL_REJECTED)");
+  },
+
+  /* 4 dic (9w-6, revisión) · llamadaSoloEEUU: el puente marca SOLO a un número de EE. UU. continental, por LISTA BLANCA de códigos de área (los 48 estados y
+     DC): nunca el Caribe ni los territorios (809, 829, 849, 876, 787, 939…), Alaska o Hawái, Canadá, los gratuitos, los de tarifa especial (900, 976) ni los
+     no geográficos. Si no pasa, no se puentea y la llamada queda fallida con su motivo («destino»). Telnyx, además, con su perfil de salida solo EE. UU.
+     (LAUNCH › 9w-12). Al revés: alrevesLlamada. */
+  llamadaSoloEEUU() {
+    const G = "llamadaSoloEEUU", PU = "apps/web/lib/llamada-puente.ts", L = "apps/web/lib/llamada.ts";
+    for (const f of [PU, L]) if (!existsSync(f)) return falla(G, f, 0, "falta el archivo");
+    const pu = readFileSync(PU, "utf8");
+    const bloque = (/const AREAS_EEUU = new Set\(\(([\s\S]*?)\)\.split\(" "\)\);/.exec(pu) ?? [])[1];
+    if (bloque === undefined) return falla(G, PU, 0, "falta la lista blanca AREAS_EEUU (los códigos de área de EE. UU. continental)");
+    const lista = bloque.replace(/\/\*[\s\S]*?\*\//g, "").replace(/["+\s]+/g, " ").trim().split(" ").filter(Boolean);
+    const FUERA = new Set(("242 246 264 268 284 340 345 441 473 649 658 664 670 671 684 721 758 767 784 787 809 829 849 868 869 876 939 " +   // el Caribe y los territorios
+      "808 907 " +   // Hawái y Alaska
+      "800 833 844 855 866 877 888 880 881 882 883 884 885 886 887 889 822 " +   // gratuitos
+      "900 976 500 521 522 523 524 525 526 527 528 529 533 544 566 577 588 600 622 700 710 456 555 211 311 411 511 611 711 811 911 " +   // tarifa especial, no geográficos y N11
+      "204 226 236 249 250 263 289 306 343 354 365 367 368 382 403 416 418 428 431 437 438 450 468 474 506 514 519 548 579 581 584 587 604 613 639 647 672 683 705 709 742 753 778 780 782 807 819 825 867 873 879 902 905 942").split(" "));   // Canadá
+    for (const x of lista) {
+      if (!/^[2-9]\d{2}$/.test(x)) falla(G, PU, 0, `AREAS_EEUU: «${x}» no es un código de área`);
+      else if (FUERA.has(x)) falla(G, PU, 0, `AREAS_EEUU: ${x} no es de EE. UU. continental (Caribe, territorios, Alaska, Hawái, Canadá, gratuito o de tarifa especial)`);
+    }
+    if (new Set(lista).size < 300 || !["570", "484", "610", "272", "215"].every((x) => lista.includes(x))) falla(G, PU, 0, `AREAS_EEUU: la lista entera de EE. UU. continental (${new Set(lista).size} códigos; con los de las ciudades: 570, 484, 610, 272, 215)`);
+    const p = sinComent(PU);
+    if (!/const m = \/\^\\\+1\(\[2-9\]\\d\{2\}\)\(\[2-9\]\\d\{6\}\)\$\/\.exec\(String\(t \?\? ""\)\);\n\s+return !!m && AREAS_EEUU\.has\(m\[1\]!\);/.test(cuerpoFn(p, "destinoEEUU")))
+      falla(G, PU, 0, "destinoEEUU: +1, un código de la lista blanca y un número local de la NANPA");
+    if (!/return destinoEEUU\(t\) \? \{ a: t \} : \{ motivo: "destino" \};/.test(cuerpoFn(p, "numeroParaPuentear")) || (p.match(/\{ a: t \}/g) ?? []).length !== 1)
+      falla(G, PU, 0, "numeroParaPuentear: solo un destino de EE. UU. continental sale; si no, el motivo «destino»");
+    if (!/\} else motivo = d\.motivo;/.test(cuerpoFn(sinComent(L), "recibirEventoVoz"))) falla(G, L, 0, "recibirEventoVoz: el destino que no pasa queda como motivo de la llamada fallida");
   },
 
 };
