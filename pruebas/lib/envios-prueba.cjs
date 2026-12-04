@@ -59,6 +59,11 @@ async function preparar() {
   if (!(await v1(`select id from delivery_rates where city_id = 'hzl' limit 1`))) throw new Error('Hazleton no tiene tarifa: falta la semilla de pruebas (infra/pruebas/semilla/0066_tarifas.sql)');
   const NEG = (await v1(`select id from businesses where id = 'sabor-dominicano' and geo is not null`))?.id ?? (await v1(`select id from businesses where city_id = 'hzl' and geo is not null order by id limit 1`)).id;
   const OTRO_NEG = (await v1(`select id from businesses where city_id = 'hzl' and geo is not null and id <> $1 order by id limit 1`, [NEG])).id;
+  // Quién está en línea lo pone la prueba (repartidoresEnLineaDeLaPrueba): las rondas eligen entre los conectados, y otra prueba puede dejar a uno de
+  // verdad en línea y libre (CI 47337047441, parte 1/8: app8e deja a Juan activo, en línea y sin pedidos en Sabor Dominicano, y dsp9w4 vio su ronda
+  // del equipo ir a Juan, Fito y Dora). Dentro de esta transacción (se deshace): fuera de línea los demás del negocio, del otro negocio y de Hazleton.
+  await suelta(`update delivery_drivers set online = false where online and (business_id in ($1, $2) or city_id = 'hzl')`, [NEG, OTRO_NEG]);
+  await suelta(`update driver_profiles set online = false where online and city_id = 'hzl'`);
   const usuario = async (n) => (await v1(`insert into users (phone, phone_verified_at, first_name, last_name, home_city_id, is_test) values ($1, now(), $2, 'Prueba', 'hzl', true) returning id::text`, [await tel.telNuevo((q, p) => v1(q, p)), n])).id;
   const pide = await usuario('Marta'), otroUsuario = await usuario('Nora');
   const conPerfil = async (u, n, p) => suelta(`insert into driver_profiles (user_id, city_id, display_name, vehicle_make, vehicle_model, vehicle_color, online, last_geom)

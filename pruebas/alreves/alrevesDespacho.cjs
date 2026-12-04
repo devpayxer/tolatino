@@ -13,7 +13,7 @@
 //      que se conectó; el equipo no se da un tramo ni toca lo de su persona o su negocio; aceptar con el reloj de la base; cada paso del barrido aparte.
 //   A2. A la vez, de verdad (51 conexiones, datos guardados de prueba): 50 repartidores aceptan la misma oferta en el mismo instante y gana UNO.
 //   B. Cada guardián nuevo (tramoUnSoloDueno, ofertaVenceEnServidor, independienteConPapeles, sinFlotaExterna, posicionSinHistorial,
-//      rechazarNoSanciona y, de la revisión, cobroAtadoAlDueno y quienLiberaLiberaTramos) caza SU defecto sembrado ([guardián] en la salida) y un control que no debe caer; se restaura siempre y los guardianes quedan
+//      rechazarNoSanciona y, de la revisión, cobroAtadoAlDueno y quienLiberaLiberaTramos; del CI 47337047441, repartidoresEnLineaDeLaPrueba) caza SU defecto sembrado ([guardián] en la salida) y un control que no debe caer; se restaura siempre y los guardianes quedan
 //      limpios.
 // Uso: PRUEBAS_DB_CONT=… DATABASE_URL=… node pruebas/alreves/alrevesDespacho.cjs   (las partes A se saltan en la pasada de solo textos)
 const ENT = require('../lib/entorno.cjs');
@@ -571,6 +571,11 @@ const casos = [
   ['quienLiberaLiberaTramos', 'quitar del equipo sin dejar la fila inactiva', 'apps/web/lib/repartidor.ts', "update delivery_drivers set status = 'removed', removed_at = now(), removed_reason = $3,", 'update delivery_drivers set removed_at = now(), removed_reason = $3,', true],
   ['quienLiberaLiberaTramos', 'otra función que libera los pedidos de un repartidor', OF, ANCLA, `${ANCLA}\nexport async function soltarPedidosDe(id: string) { await db().query(\`update operations set driver_id = null where driver_id = $1::bigint and status = 'confirmed'\`, [id]); }`, true],
   ['quienLiberaLiberaTramos', 'control: liberar UN pedido por su id', OF, ANCLA, `${ANCLA}\nexport async function soltarPedido(id: string) { await db().query(\`update operations set driver_id = null where id = $1::bigint\`, [id]); }`, false],
+  // CI 47337047441 (parte 1/8) · Quién está en línea lo pone la prueba.
+  ['repartidoresEnLineaDeLaPrueba', 'preparar sin apagar a los fijos de otra prueba', 'pruebas/lib/envios-prueba.cjs', "  await suelta(`update delivery_drivers set online = false where online and (business_id in ($1, $2) or city_id = 'hzl')`, [NEG, OTRO_NEG]);\n", '', true],
+  ['repartidoresEnLineaDeLaPrueba', 'preparar sin apagar los perfiles conectados', 'pruebas/lib/envios-prueba.cjs', "  await suelta(`update driver_profiles set online = false where online and city_id = 'hzl'`);\n", '', true],
+  ['repartidoresEnLineaDeLaPrueba', 'una prueba que deja elegir al despacho con su propia base', 'pruebas/e2e/dsp9w4.cjs', '    X = await preparar();', '    X = await require(\'../lib/otra-base.cjs\').base();', true],
+  ['repartidoresEnLineaDeLaPrueba', 'control: el comentario de preparar, otro', 'pruebas/lib/envios-prueba.cjs', '  // Quién está en línea lo pone la prueba', '  // Quién está en línea lo decide la prueba', false],
   ['rechazarNoSanciona', 'control: el motivo más corto', MIG, "nullif(left(btrim(coalesce(p_reason, '')), 120), '')", "nullif(left(btrim(coalesce(p_reason, '')), 100), '')", false],
 ];
 const correr = (G) => {

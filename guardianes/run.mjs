@@ -26130,6 +26130,32 @@ const guardianes = {
     }
   },
 
+  /* 4 dic (CI 47337047441, parte 1/8, roja dos veces) · repartidoresEnLineaDeLaPrueba: las rondas del despacho eligen entre los CONECTADOS (los fijos del
+     negocio en línea, los independientes de la ciudad), así que una prueba que mira a quién le llegó una oferta depende de quién más está en línea. app8e
+     deja a Juan activo, en línea y libre en Sabor Dominicano; corrida antes en la misma parte, la ronda del equipo de dsp9w4 fue a Juan, Fito y Dora. La
+     clase: toda prueba que deja elegir al despacho (buscarRepartidor, ronda, barrerDespacho o despacho_candidatos) toma su base de envios-prueba ›
+     preparar, y preparar, ANTES de dar de alta a sus repartidores y dentro de su transacción, deja fuera de línea a los demás: las filas de sus dos
+     negocios y de su ciudad, y los perfiles de su ciudad. Piso: al menos 2 pruebas que eligen. Al revés: alrevesDespacho. */
+  repartidoresEnLineaDeLaPrueba() {
+    const G = "repartidoresEnLineaDeLaPrueba", EP = "pruebas/lib/envios-prueba.cjs";
+    if (!existsSync(EP)) return falla(G, EP, 0, "falta pruebas/lib/envios-prueba.cjs");
+    const ep = readFileSync(EP, "utf8").replace(/^\s*\/\/.*$/gm, ""), pr = ep.slice(ep.indexOf("async function preparar("));
+    const alta = pr.search(/insert into delivery_drivers/), d = pr.search(/update delivery_drivers set online = false where online and \(business_id in \(\$1, \$2\) or city_id = 'hzl'\)`, \[NEG, OTRO_NEG\]\)/),
+      p = pr.search(/update driver_profiles set online = false where online and city_id = 'hzl'/);
+    if (d < 0 || alta < 0 || d > alta) falla(G, EP, 0, "preparar: antes de dar de alta a sus repartidores, fuera de línea las filas de sus dos negocios y de Hazleton (otra prueba pudo dejar a uno en línea y libre)");
+    if (p < 0 || alta < 0 || p > alta) falla(G, EP, 0, "preparar: antes de dar de alta a sus repartidores, fuera de línea los perfiles de Hazleton (los independientes que otra prueba dejó conectados)");
+    let eligen = 0;
+    for (const f of archivos.filter((x) => /^pruebas\/(e2e|alreves)\/.+\.(cjs|mjs)$/.test(x))) {
+      const t = readFileSync(f, "utf8").replace(/^\s*\/\/.*$/gm, "");
+      const m = /\bbuscarRepartidor\(|\.ronda\(|\bbarrerDespacho\(|despacho_candidatos\(/.exec(t);
+      if (!m) continue;
+      eligen++;
+      if (!/require\('\.\.\/lib\/envios-prueba\.cjs'\)/.test(t) || !/\bpreparar\(\)/.test(t))
+        falla(G, f, t.slice(0, m.index).split("\n").length, "deja elegir al despacho sin tomar su base de envios-prueba › preparar: quién está en línea lo dejó otra prueba (CI 47337047441: Juan de app8e entró a la ronda)");
+    }
+    if (eligen < 2) falla(G, "pruebas", 0, `esperaba al menos 2 pruebas que dejan elegir al despacho (dsp9w4, alrevesDespacho); vi ${eligen}: ¿el guardián dejó de mirar?`);
+  },
+
   /* 4 dic (revisión de 9w-4, A3) · quienLiberaLiberaTramos: quien ya no puede repartir suelta también sus TRAMOS, no solo sus pedidos. Antes, quitar del
      equipo, salirse, suspender, banear o purgar la cuenta liberaba los pedidos de comida y mercado, y el tramo aceptado se quedaba con un dueño que ya no
      podía. (1) tramos_soltar_de: lo aceptado o en la recogida vuelve a buscar; lo ya recogido abre una incidencia (soporte). (2) La base lo llama sola: el
