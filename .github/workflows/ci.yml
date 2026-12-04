@@ -53,10 +53,10 @@ on:
         options: ["no", "si"]
         default: "no"
       partes:
-        description: "En cuántos trabajos paralelos se reparte cada carril largo de punta a punta (cada parte en su base nueva; cada prueba prepara sus datos; la punta a punta entera con 8, por la asignación de pruebas/reparto.json; una dirigida, por tiempo); «al revés» va siempre en 6"
+        description: "En cuántos trabajos paralelos se reparte cada carril largo de punta a punta (cada parte en su base nueva; cada prueba prepara sus datos; la punta a punta entera con 12, por la asignación de pruebas/reparto.json; una dirigida, por tiempo); «al revés» va siempre en 6"
         type: choice
-        options: ["1", "4", "8"]
-        default: "8"
+        options: ["1", "4", "8", "12"]
+        default: "12"
 
 permissions:
   contents: read
@@ -463,7 +463,7 @@ jobs:
   # ~3,5 de build; «al revés» ~8,5 min ya no lo toca); dirigida chica (6 pruebas) ~12 min (lo marca «al revés»: 3,5 + 8,5); la de 283 de
   # 45422260550, ~22 min como un push (era la punta a punta entera por la asignación más las al revés, que ya no se repiten).
   regresion:
-    name: punta a punta · todas las fases${{ (inputs.partes || '8') != '1' && format(' · {0}/{1}', matrix.parte, inputs.partes || '8') || '' }}
+    name: punta a punta · todas las fases${{ (inputs.partes || '12') != '1' && format(' · {0}/{1}', matrix.parte, inputs.partes || '12') || '' }}
     needs: [cambios, web]
     if: ${{ needs.cambios.outputs.alcance != 'documentos' && (inputs.alcance || 'todo') != 'pantallas' && !(inputs.confirmar == 'si' && inputs.solo == '') }}
     runs-on: ubuntu-latest
@@ -471,7 +471,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: ${{ fromJSON((inputs.partes || '8') == '8' && '[1,2,3,4,5,6,7,8]' || ((inputs.partes || '8') == '4' && '[1,2,3,4]' || '[1]')) }}
+        parte: ${{ fromJSON((inputs.partes || '12') == '12' && '[1,2,3,4,5,6,7,8,9,10,11,12]' || ((inputs.partes || '12') == '8' && '[1,2,3,4,5,6,7,8]' || ((inputs.partes || '12') == '4' && '[1,2,3,4]' || '[1]'))) }}
     steps:
       # Historia completa, como siempre (24 nov: ya no corren aquí pruebas al revés, que leen versiones viejas con «git show <sha>»).
       - uses: actions/checkout@v4
@@ -488,7 +488,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/entorno-pruebas
       - name: Regresión de todas las fases en base nueva
-        run: node pruebas/correr.mjs ${{ inputs.solo != '' && inputs.solo || '--grupo fase1,fase2,fase3,fase4,fase5,fase6,fase7,fase8,fase9,varios' }} --parte ${{ matrix.parte }}/${{ inputs.partes || '8' }} --reintentar --sin-alreves
+        run: node pruebas/correr.mjs ${{ inputs.solo != '' && inputs.solo || '--grupo fase1,fase2,fase3,fase4,fase5,fase6,fase7,fase8,fase9,varios' }} --parte ${{ matrix.parte }}/${{ inputs.partes || '12' }} --reintentar --sin-alreves
       - name: Subidas que llegaron sin archivo (si hubo; el servidor dice qué recibió)
         if: always()
         run: grep -h "\[subida\]" "$RUNNER_TEMP/salida/server.log" 2>/dev/null | tail -n 20 | cut -c1-300 || true
@@ -515,7 +515,7 @@ jobs:
   # La confirmación de 9b-1 (solo a mano, confirmar=si): toda la punta a punta DOS veces seguidas sobre la misma base (lo que una corrida no limpia) y,
   # en otra base, una vez barajada (lo que depende del orden). Cada una en su trabajo: juntas pasarían de las 6 horas que da GitHub.
   confirmacion:
-    name: confirmación · ${{ matrix.nombre }}${{ (inputs.partes || '8') != '1' && format(' · {0}/{1}', matrix.parte, inputs.partes || '8') || '' }}
+    name: confirmación · ${{ matrix.nombre }}${{ (inputs.partes == '12' && '8' || inputs.partes || '8') != '1' && format(' · {0}/{1}', matrix.parte, (inputs.partes == '12' && '8' || inputs.partes || '8')) || '' }}
     needs: web
     if: ${{ inputs.confirmar == 'si' && (inputs.alcance || 'todo') != 'pantallas' }}
     runs-on: ubuntu-latest
@@ -528,7 +528,7 @@ jobs:
       max-parallel: 16
       matrix:
         nombre: ["dos veces seguidas", "barajada"]
-        parte: ${{ fromJSON((inputs.partes || '8') == '8' && '[1,2,3,4,5,6,7,8]' || ((inputs.partes || '8') == '4' && '[1,2,3,4]' || '[1]')) }}
+        parte: ${{ fromJSON((inputs.partes == '12' && '8' || inputs.partes || '8') == '8' && '[1,2,3,4,5,6,7,8]' || ((inputs.partes == '12' && '8' || inputs.partes || '8') == '4' && '[1,2,3,4]' || '[1]')) }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -544,10 +544,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/entorno-pruebas
       - name: Primera pasada
-        run: node pruebas/correr.mjs --grupo fase1,fase2,fase3,fase4,fase5,fase6,fase7,fase8,fase9,varios ${{ matrix.nombre == 'barajada' && format('--barajar {0}', inputs.semilla) || '' }} --parte ${{ matrix.parte }}/${{ inputs.partes || '8' }} --reintentar
+        run: node pruebas/correr.mjs --grupo fase1,fase2,fase3,fase4,fase5,fase6,fase7,fase8,fase9,varios ${{ matrix.nombre == 'barajada' && format('--barajar {0}', inputs.semilla) || '' }} --parte ${{ matrix.parte }}/${{ (inputs.partes == '12' && '8' || inputs.partes || '8') }} --reintentar
       - name: Segunda pasada, en la MISMA base
         if: ${{ matrix.nombre == 'dos veces seguidas' }}
-        run: node pruebas/correr.mjs --grupo fase1,fase2,fase3,fase4,fase5,fase6,fase7,fase8,fase9,varios --parte ${{ matrix.parte }}/${{ inputs.partes || '8' }} --reintentar
+        run: node pruebas/correr.mjs --grupo fase1,fase2,fase3,fase4,fase5,fase6,fase7,fase8,fase9,varios --parte ${{ matrix.parte }}/${{ (inputs.partes == '12' && '8' || inputs.partes || '8') }} --reintentar
       - name: Subidas que llegaron sin archivo (si hubo; el servidor dice qué recibió)
         if: always()
         run: grep -h "\[subida\]" "$RUNNER_TEMP/salida/server.log" 2>/dev/null | tail -n 20 | cut -c1-300 || true
@@ -631,7 +631,7 @@ jobs:
   # 375), la tableta (iPad, 820) y el escritorio más angosto (1024); los anchos de en medio los cubren la regresión de siempre (390 y 1360) y
   # disp9b + capturas + axe en los 9. El repo es público: el CI no cuesta minutos. A mano: anchos=si.
   anchos:
-    name: punta a punta · ancho ${{ matrix.id }}${{ (inputs.partes || '8') != '1' && format(' · {0}/{1}', matrix.parte, inputs.partes || '8') || '' }}
+    name: punta a punta · ancho ${{ matrix.id }}${{ (inputs.partes == '12' && '8' || inputs.partes || '8') != '1' && format(' · {0}/{1}', matrix.parte, (inputs.partes == '12' && '8' || inputs.partes || '8')) || '' }}
     needs: web
     if: ${{ github.event_name == 'schedule' || inputs.anchos == 'si' }}
     runs-on: ubuntu-latest
@@ -644,7 +644,7 @@ jobs:
       max-parallel: 12
       matrix:
         id: [iphone-se, ipad, escritorio-1024]
-        parte: ${{ fromJSON((inputs.partes || '8') == '8' && '[1,2,3,4,5,6,7,8]' || ((inputs.partes || '8') == '4' && '[1,2,3,4]' || '[1]')) }}
+        parte: ${{ fromJSON((inputs.partes == '12' && '8' || inputs.partes || '8') == '8' && '[1,2,3,4,5,6,7,8]' || ((inputs.partes == '12' && '8' || inputs.partes || '8') == '4' && '[1,2,3,4]' || '[1]')) }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -661,7 +661,7 @@ jobs:
       - uses: ./.github/actions/entorno-pruebas
       # 24 nov · Con «solo», solo las de punta a punta: las al revés no dependen del ancho y las corre su carril (guardián dirigidaEnPartes).
       - name: Toda la punta a punta en ${{ matrix.id }}, en base nueva
-        run: node pruebas/correr.mjs ${{ inputs.solo != '' && inputs.solo || '--grupo fase1,fase2,fase3,fase4,fase5,fase6,fase7,fase8,fase9,varios' }} --dispositivo ${{ matrix.id }} --parte ${{ matrix.parte }}/${{ inputs.partes || '8' }} --reintentar --sin-alreves
+        run: node pruebas/correr.mjs ${{ inputs.solo != '' && inputs.solo || '--grupo fase1,fase2,fase3,fase4,fase5,fase6,fase7,fase8,fase9,varios' }} --dispositivo ${{ matrix.id }} --parte ${{ matrix.parte }}/${{ (inputs.partes == '12' && '8' || inputs.partes || '8') }} --reintentar --sin-alreves
       - name: Subidas que llegaron sin archivo (si hubo; el servidor dice qué recibió)
         if: always()
         run: grep -h "\[subida\]" "$RUNNER_TEMP/salida/server.log" 2>/dev/null | tail -n 20 | cut -c1-300 || true

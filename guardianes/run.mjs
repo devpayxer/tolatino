@@ -10011,12 +10011,16 @@ const guardianes = {
     // corre (la matriz sin la parte o un --parte fijo) o un carril que se reparte y otro no.
     const cf = /\n  confirmacion:\n[\s\S]*?(?=\n  [a-z]+:\n|$)/.exec(y)?.[0] ?? "", an0 = /\n  anchos:\n[\s\S]*?(?=\n  [a-z]+:\n|$)/.exec(y)?.[0] ?? "";
     // 22 nov (tanda 4) · 8 partes por omisión (por la asignación de pruebas/reparto.json), 4 o 1 a mano.
-    const PM = "parte: ${{ fromJSON((inputs.partes || '8') == '8' && '[1,2,3,4,5,6,7,8]' || ((inputs.partes || '8') == '4' && '[1,2,3,4]' || '[1]')) }}", PA = "--parte ${{ matrix.parte }}/${{ inputs.partes || '8' }}";
-    for (const [k, t, n, pa] of [["regresion", rg, 1, PA], ["confirmacion", cf, 2, PA], ["anchos", an0, 1, PA]]) {
+    // 4 dic · La regresión (push y dirigida) va en 12 por omisión (la asignación de pruebas/reparto.json es de 12); la confirmación (2 × 8) y los anchos
+    // (3 × 8) siguen en 8 aunque «partes» valga 12, para no pasar del tope de la cuenta: su n sale de «inputs.partes == '12' && '8' || inputs.partes || '8'».
+    const N8 = "(inputs.partes == '12' && '8' || inputs.partes || '8')", N12 = "(inputs.partes || '12')";
+    const PM12 = `parte: \${{ fromJSON(${N12} == '12' && '[1,2,3,4,5,6,7,8,9,10,11,12]' || (${N12} == '8' && '[1,2,3,4,5,6,7,8]' || (${N12} == '4' && '[1,2,3,4]' || '[1]'))) }}`;
+    const PM8 = `parte: \${{ fromJSON(${N8} == '8' && '[1,2,3,4,5,6,7,8]' || (${N8} == '4' && '[1,2,3,4]' || '[1]')) }}`;
+    for (const [k, t, n, pa, PM] of [["regresion", rg, 1, "--parte ${{ matrix.parte }}/${{ inputs.partes || '12' }}", PM12], ["confirmacion", cf, 2, `--parte \${{ matrix.parte }}/\${{ ${N8} }}`, PM8], ["anchos", an0, 1, `--parte \${{ matrix.parte }}/\${{ ${N8} }}`, PM8]]) {
       if (!t.includes(PM)) falla(G, Y, 0, `«${k}» no reparte su matriz en las partes pedidas (${PM})`);
       if (t.split(pa).length - 1 !== n || (t.match(/--parte /g) ?? []).length !== n) falla(G, Y, 0, `«${k}»: cada corrida lleva ${pa} (ni fija ni olvidada)`);
     }
-    if (!/\n      partes:\n[\s\S]*?options: \["1", "4", "8"\]\n\s*default: "8"\n/.test(y)) falla(G, Y, 0, "falta el input «partes» (1, 4 u 8; 8 por omisión)");
+    if (!/\n      partes:\n[\s\S]*?options: \["1", "4", "8", "12"\]\n\s*default: "12"\n/.test(y)) falla(G, Y, 0, "falta el input «partes» (1, 4, 8 o 12; 12 por omisión: la regresión; la confirmación y los anchos se quedan en 8)");
     // 22 nov (tanda 4) · La cuenta tiene un tope de trabajos a la vez: la confirmación (2 × 8) y los anchos (3 × 8) no piden más de lo que cabe.
     // 3 dic · Con GitHub Pro el tope pasa de ~20 a ~40: confirmación 16 (antes 12) y anchos 12 (antes 4).
     if (!/\n    strategy:\n      fail-fast: false\n      max-parallel: 16\n/.test(cf)) falla(G, Y, 0, "«confirmacion» con max-parallel: 16 (2 × 8 partes + al revés 6 + dispositivos 9 + 1 = 32, dentro del tope de ~40 de GitHub Pro)");
@@ -10142,7 +10146,7 @@ const guardianes = {
       const run = (x = {}) => ({ id: 1, head_sha: SH, event: "push", head_branch: "main", path: ".github/workflows/ci.yml", repository: { full_name: RP }, head_repository: { full_name: RP }, status: "completed", conclusion: "success", ...x });
       const j = (name, conclusion = "success", status = "completed") => ({ name, status, conclusion });
       const base = () => [j("alcance (todo o solo documentos)"), j("verificación · señal rápida (tipos · guardianes · textos)"), j("verificación · contratos (Stripe · WhatsApp y SMS · push · tiendas · OIDC · Wallet · SES)"), j("verificación · imágenes y producción como código"), j("verificación · base real (migraciones · ayuda · legales · cadenas · semilla)"), j("tipos · build · guardianes"), j("seguridad · Semgrep (reglas propias) · dependencias"), j("web · build una vez para todos los grupos"),
-        ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => j(`punta a punta · al revés · ${i}/8`)), ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => j(`punta a punta · todas las fases · ${i}/8`)), ...disp.map((d) => j(`dispositivo · ${d}`)),
+        ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => j(`punta a punta · al revés · ${i}/8`)), ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((i) => j(`punta a punta · todas las fases · ${i}/12`)), ...disp.map((d) => j(`dispositivo · ${d}`)),
         j("confirmación · ${{ matrix.nombre }}", "skipped"), j("punta a punta · ancho ${{ matrix.id }}", "skipped"), j("la tubería (verde si todo lo que esta corrida pide salió en verde; el resumen dice qué no corrió)")];
       const sin = (re) => base().filter((x) => !re.test(x.name)), con = (re, c, st) => base().map((x) => (re.test(x.name) ? j(x.name, c, st) : x));
       const CC = [
@@ -10153,8 +10157,8 @@ const guardianes = {
         ["otro carril de punta a punta saltado (solo confirmación y anchos pueden faltar)", run(), [...base(), j("punta a punta · otro carril", "skipped")], false],
         ["falta una parte de «al revés»", run(), sin(/^punta a punta · al revés · 6\/8$/), false],
         ["una parte repetida en lugar de otra", run(), base().map((x) => (x.name === "punta a punta · al revés · 6/8" ? j("punta a punta · al revés · 5/8") : x)), false],
-        ["una parte roja", run(), con(/^punta a punta · todas las fases · 2\/8$/, "failure"), false],
-        ["falta una de las 8 partes de «todas las fases»", run(), sin(/^punta a punta · todas las fases · 8\/8$/), false],
+        ["una parte roja", run(), con(/^punta a punta · todas las fases · 2\/12$/, "failure"), false],
+        ["falta una de las 12 partes de «todas las fases»", run(), sin(/^punta a punta · todas las fases · 12\/12$/), false],
         ["falta un dispositivo", run(), sin(/^dispositivo · galaxy$/), false],
         ["un dispositivo cancelado", run(), con(/^dispositivo · ipad$/, "cancelled"), false],
         ["un trabajo en curso", run(), con(/^seguridad /, null, "in_progress"), false],
@@ -13646,7 +13650,7 @@ const guardianes = {
       const ent = (t = "entradas: alcance=todo · solo=«» · aprobar=no · medir=no") => [{ name: "Run actions/checkout@v4" }, { name: "Run node scripts/ci/alcance.mjs || echo \"alcance=todo\" >> \"$GITHUB_OUTPUT\"" }, { name: t }];
       const DSP = ["iphone-se", "iphone-15", "iphone-15-pro-max", "pixel", "galaxy", "ipad", "escritorio-1024", "escritorio-1280", "escritorio-1440"];
       const base = (e) => [j("alcance (todo o solo documentos)", "success", ent(e)), j("verificación · señal rápida (tipos · guardianes · textos)"), j("verificación · contratos (Stripe · WhatsApp y SMS · push · tiendas · OIDC · Wallet · SES)"), j("verificación · imágenes y producción como código"), j("verificación · base real (migraciones · ayuda · legales · cadenas · semilla)"), j("tipos · build · guardianes"), j("seguridad · Semgrep (reglas propias) · dependencias"), j("web · build una vez para todos los grupos"),
-        ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => j(`punta a punta · al revés · ${i}/8`)), ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => j(`punta a punta · todas las fases · ${i}/8`)), ...DSP.map((d) => j(`dispositivo · ${d}`)),
+        ...[1, 2, 3, 4, 5, 6, 7, 8].map((i) => j(`punta a punta · al revés · ${i}/8`)), ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((i) => j(`punta a punta · todas las fases · ${i}/12`)), ...DSP.map((d) => j(`dispositivo · ${d}`)),
         j("confirmación · ${{ matrix.nombre }}", "skipped"), j("punta a punta · ancho ${{ matrix.id }}", "skipped"), j("la tubería (verde si todo lo que esta corrida pide salió en verde; el resumen dice qué no corrió)")];
       const conConf = () => [...base().filter((x) => !/^(punta a punta · todas las fases|confirmación)/.test(x.name)), ...[1, 2, 3, 4, 5, 6, 7, 8].flatMap((i) => [j(`confirmación · dos veces seguidas · ${i}/8`), j(`confirmación · barajada · ${i}/8`)])];
       const CP = [
@@ -18000,15 +18004,16 @@ const guardianes = {
     // 24 nov · La dirigida en 8 partes (la orden la arma subir.mjs con PARTES_DIRIGIDA; ci.yml tiene que aceptarla), y la chica (hasta 4 de punta a
     // punta) en 4 (PARTES_DIRIGIDA_CHICA): ci.yml acepta "4" y la matriz de «todas las fases» abre [1,2,3,4] (sin eso, la chica no lanza o queda 1/4 sola).
     { const S = "scripts/ci/subir.mjs", sub = existsSync(S) ? sinComent(S) : "";
-      if (!/^export const PARTES_DIRIGIDA = 8;$/m.test(sub)) falla(G, S, 0, "la dirigida va en 8 partes (export const PARTES_DIRIGIDA = 8), repartidas por tiempo");
-      if (!/\n      partes:\n[\s\S]*?options: \[[^\]]*"8"[^\]]*\]/.test(y)) falla(G, Y, 0, "el input «partes» de ci.yml acepta 8 (la dirigida va en 8)");
+      if (!/^export const PARTES_DIRIGIDA = 12;$/m.test(sub)) falla(G, S, 0, "la dirigida va en 12 partes (export const PARTES_DIRIGIDA = 12), repartidas por tiempo");
+      if (!/\n      partes:\n[\s\S]*?options: \[[^\]]*"12"[^\]]*\]/.test(y)) falla(G, Y, 0, "el input «partes» de ci.yml acepta 12 (la dirigida va en 12)");
       if (/^export const PARTES_DIRIGIDA_CHICA = 4;$/m.test(sub)) {
         if (!/\n      partes:\n[\s\S]*?options: \[[^\]]*"4"[^\]]*\]/.test(y)) falla(G, Y, 0, "el input «partes» de ci.yml acepta 4 (la dirigida chica va en 4)");
-        if (!rg.includes("(inputs.partes || '8') == '4' && '[1,2,3,4]'")) falla(G, Y, 0, "la matriz de «todas las fases» abre [1,2,3,4] con partes=4 (la dirigida chica)");
+        if (!rg.includes("(inputs.partes || '12') == '4' && '[1,2,3,4]'")) falla(G, Y, 0, "la matriz de «todas las fases» abre [1,2,3,4] con partes=4 (la dirigida chica)");
       } }
     // 24 nov · «todas las fases» y «anchos» corren solo las de punta a punta: las al revés de «solo» no se repiten fuera de su carril.
-    const SA = "--parte ${{ matrix.parte }}/${{ inputs.partes || '8' }} --reintentar --sin-alreves\n";
-    for (const [k, t] of [["regresion", rg], ["anchos", an]]) {
+    // 4 dic · La regresión lleva «inputs.partes || '12'»; los anchos siguen en 8 (inputs.partes == '12' && '8' || …).
+    const SA12 = "--parte ${{ matrix.parte }}/${{ inputs.partes || '12' }} --reintentar --sin-alreves\n", SA8 = "--parte ${{ matrix.parte }}/${{ (inputs.partes == '12' && '8' || inputs.partes || '8') }} --reintentar --sin-alreves\n";
+    for (const [k, t, SA] of [["regresion", rg, SA12], ["anchos", an, SA8]]) {
       if (t.split(SA).length - 1 !== 1 || (t.match(/--sin-alreves/g) ?? []).length !== 1) falla(G, Y, 0, `«${k}»: su corrida lleva --sin-alreves (las al revés de «solo» las corre su carril entero, no se repiten aquí)`);
       if (/contains\(inputs\.solo, 'alreves'\)|apt-get install -y -q age\b/.test(t)) falla(G, Y, 0, `«${k}»: sin el paso de age para pruebas al revés (aquí ya no corre ninguna)`);
     }
@@ -18081,6 +18086,10 @@ const guardianes = {
     const n = rep?.partes?.length ?? 0, GR = "--grupo fase1,fase2,fase3,fase4,fase5,fase6,fase7,fase8,fase9,varios";
     const corre = (a) => { try { return (/existen: (.*)$/m.exec(execSync(`node ${C} ${a} --comprobar`, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 30_000 }))?.[1] ?? "").trim().split(" ").filter(Boolean); } catch { return null; } };
     const cat = RP.catalogo(process.cwd());
+    // 4 dic · Con el reparto recién rebalanceado (LPT) la asignación guardada y el reparto por tiempo dan lo mismo: quitar la rama de la asignación ya no
+    // se vería en lo que corre cada parte, así que se mira también el texto del corredor (la entera con la n de la asignación usa parteDe, con la barajada fuera).
+    if (!/if \(!flag\("--barajar"\) && carril === "e2e" && RP\.esEntera\(RAIZ, nombres\) && RP\.leer\(RAIZ\)\?\.partes\?\.length === n\) \{ parte = RP\.parteDe\(/.test(sinComent(C)))
+      falla(G, C, 0, `--parte 1/${n} de la punta a punta no corre la parte 1 de ${A}: el corredor ya no usa la asignación guardada (parteDe) sin barajar y con su n`);
     if (n > 1) {
       const todas = [];
       for (let i = 1; i <= n; i++) {
@@ -18093,8 +18102,11 @@ const guardianes = {
       if (todas.length && (todas.length !== cat.length || new Set(todas).size !== cat.length)) falla(G, C, 0, `las ${n} partes corren ${todas.length} pruebas (${new Set(todas).size} distintas) de ${cat.length}: cada una, una vez`);
       const b = corre(`${GR} --parte 1/${n} --barajar 7`);
       if (!b || JSON.stringify(b) === JSON.stringify(RP.parteDe(process.cwd(), rep, cat, 1, n))) falla(G, C, 0, "--barajar no puede usar la asignación (es el detector de dependencias de orden: reparte al azar)");
-      const otra = corre(`${GR} --parte 1/${n + 1}`), posOtra = cat.filter((_, k) => k % (n + 1) === 0);
-      if (!otra || JSON.stringify(otra) !== JSON.stringify(posOtra)) falla(G, C, 0, `con otra n (--parte 1/${n + 1}) el corredor reparte por posición`);
+      // 4 dic · Con otra n (la confirmación va en 8 y la asignación es de 12) la entera va POR TIEMPO (parteSubconjunto), no por posición (partes de 26–40 min).
+      for (const k of [n + 1, 8]) {
+        const otra = corre(`${GR} --parte 1/${k}`), esp = k === n ? null : RP.parteSubconjunto(process.cwd(), rep, cat, 1, k);
+        if (k !== n && (!otra || !esp || JSON.stringify(otra) !== JSON.stringify(esp))) falla(G, C, 0, `con otra n (--parte 1/${k}) el corredor reparte por tiempo (parteSubconjunto), no por la asignación de ${n} ni por posición`);
+      }
     }
     // 24 nov · Una dirigida (una selección que no es la punta a punta entera), por tiempo. La muestra: una de cada tres del catálogo más sus
     // requisitos (cerrada: ningún requisito corre por dentro, así el tiempo de cada parte es el de sus pruebas), en 8 partes como la dirigida.
@@ -19848,7 +19860,7 @@ const guardianes = {
     if ((c.match(/await correrUna\(t\)/g) ?? []).length !== 2) falla(G, C, 0, "una prueba se corre una vez y, si falla, UNA vez más (ni más ni un bucle)");
     if (!/else r = \{ \.\.\.r2, error: `\$\{r2\.error\} · dos veces seguidas/.test(c)) falla(G, C, 0, "la que falla dos veces es roja");
     if (!/console\.log\(`INESTABLES \(\$\{inestables\.length\}\)/.test(c) || !/GITHUB_STEP_SUMMARY/.test(c) || !/inestables\.json/.test(c)) falla(G, C, 0, "las inestables se dicen: al final de la corrida, en inestables.json y en el resumen del trabajo");
-    if (y.split("--parte ${{ matrix.parte }}/${{ inputs.partes || '8' }} --reintentar").length - 1 !== 4 || (y.match(/--reintentar/g) ?? []).length !== 4) falla(G, Y, 0, "los cuatro carriles largos del CI (regresión, las dos pasadas de la confirmación y los anchos) llevan --reintentar");
+    if (y.split("--parte ${{ matrix.parte }}/${{ inputs.partes || '12' }} --reintentar").length - 1 !== 1 || y.split("--parte ${{ matrix.parte }}/${{ (inputs.partes == '12' && '8' || inputs.partes || '8') }} --reintentar").length - 1 !== 3 || (y.match(/--reintentar/g) ?? []).length !== 4) falla(G, Y, 0, "los cuatro carriles largos del CI (regresión, las dos pasadas de la confirmación y los anchos) llevan --reintentar");
   },
   /* 9t · subidaReintenta (20 nov, confirmación 44734711575, msg9t en el iPhone SE): una foto normal recién elegida llegó al servidor sin
      archivo («No llegó la foto», 400). La app la reintenta UNA vez con el archivo original (lib/subir-foto.ts, mandar) y el servidor deja dicho

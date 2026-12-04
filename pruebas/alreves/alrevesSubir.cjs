@@ -57,7 +57,7 @@ const casos = [
   [S, 'args: ["push", "origin", "HEAD:pruebas"]', 'args: ["push", "origin", "HEAD:produccion"]', 'empuja a «HEAD:produccion»'],
   [S, '  // d.\n', '  // d.\n  spawnSync("git", ["push", "origin", "HEAD:main"], { cwd: RAIZ });\n', 'un push fuera de planDeEmpuje'],
   // La dirigida, siempre en partes y desde una sola orden.
-  [S, 'export const PARTES_DIRIGIDA = 8;', 'export const PARTES_DIRIGIDA = 1;', 'la dirigida va siempre en partes'],
+  [S, 'export const PARTES_DIRIGIDA = 12;', 'export const PARTES_DIRIGIDA = 1;', 'la dirigida va siempre en partes'],
   [S, '"-f", `partes=${partes}`, ', '', 'la dirigida va siempre en partes'],
   // 24 nov · La dirigida chica (hasta 4 de punta a punta) en 4: nunca en 1, nunca contando las al revés, y con más de 4 en PARTES_DIRIGIDA
   [S, 'export const PARTES_DIRIGIDA_CHICA = 4;', 'export const PARTES_DIRIGIDA_CHICA = 1;', 'la dirigida va siempre en partes'],

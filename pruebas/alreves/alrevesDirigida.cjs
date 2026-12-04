@@ -19,14 +19,14 @@ const casos = [
   [C, "process.exit(sel.length ? 0 : 2); }", "process.exit(0); }"],
   [C, "  sel = nombres.map((n) => catalogo.find((t) => t.nombre === n.replace(/\\.(cjs|mjs|sh)$/, \"\")) ?? (console.error(`no existe: ${n}`), process.exit(2)));", "  sel = nombres.map((n) => catalogo.find((t) => t.nombre === n.replace(/\\.(cjs|mjs|sh)$/, \"\"))).filter(Boolean);"],
   // 24 nov · La dirigida en 8 partes.
-  ['scripts/ci/subir.mjs', 'export const PARTES_DIRIGIDA = 8;', 'export const PARTES_DIRIGIDA = 4;', 'la dirigida va en 8 partes'],
+  ['scripts/ci/subir.mjs', 'export const PARTES_DIRIGIDA = 12;', 'export const PARTES_DIRIGIDA = 4;', 'la dirigida va en 12 partes'],
   // 24 nov · La dirigida chica en 4: ci.yml deja de aceptar 4, o su matriz deja de abrir 4 partes
-  [Y, '        options: ["1", "4", "8"]\n', '        options: ["1", "8"]\n', 'acepta 4 (la dirigida chica va en 4)'],
-  [Y, "(inputs.partes || '8') == '4' && '[1,2,3,4]'", "(inputs.partes || '8') == '4' && '[1]'", 'abre [1,2,3,4] con partes=4'],
-  [Y, '        options: ["1", "4", "8"]\n', '        options: ["1", "4"]\n', 'acepta 8'],
+  [Y, '        options: ["1", "4", "8", "12"]\n', '        options: ["1", "8", "12"]\n', 'acepta 4 (la dirigida chica va en 4)'],
+  [Y, "(inputs.partes || '12') == '4' && '[1,2,3,4]'", "(inputs.partes || '12') == '4' && '[1]'", 'abre [1,2,3,4] con partes=4'],
+  [Y, '        options: ["1", "4", "8", "12"]\n', '        options: ["1", "4", "8"]\n', 'acepta 12'],
   // 24 nov · Las al revés de «solo» no se repiten en «todas las fases» ni en «anchos».
-  [Y, "--parte ${{ matrix.parte }}/${{ inputs.partes || '8' }} --reintentar --sin-alreves\n      - name: Subidas", "--parte ${{ matrix.parte }}/${{ inputs.partes || '8' }} --reintentar\n      - name: Subidas", '«regresion»: su corrida lleva --sin-alreves'],
-  [Y, "--dispositivo ${{ matrix.id }} --parte ${{ matrix.parte }}/${{ inputs.partes || '8' }} --reintentar --sin-alreves\n", "--dispositivo ${{ matrix.id }} --parte ${{ matrix.parte }}/${{ inputs.partes || '8' }} --reintentar\n", '«anchos»: su corrida lleva --sin-alreves'],
+  [Y, "--parte ${{ matrix.parte }}/${{ inputs.partes || '12' }} --reintentar --sin-alreves\n      - name: Subidas", "--parte ${{ matrix.parte }}/${{ inputs.partes || '12' }} --reintentar\n      - name: Subidas", '«regresion»: su corrida lleva --sin-alreves'],
+  [Y, "--dispositivo ${{ matrix.id }} --parte ${{ matrix.parte }}/${{ (inputs.partes == '12' && '8' || inputs.partes || '8') }} --reintentar --sin-alreves\n", "--dispositivo ${{ matrix.id }} --parte ${{ matrix.parte }}/${{ (inputs.partes == '12' && '8' || inputs.partes || '8') }} --reintentar\n", '«anchos»: su corrida lleva --sin-alreves'],
   [Y, "      - uses: ./.github/actions/entorno-pruebas\n      - name: Regresión de todas las fases en base nueva\n", "      - uses: ./.github/actions/entorno-pruebas\n      - name: age para las pruebas al revés de 9o\n        if: ${{ contains(inputs.solo, 'alreves') }}\n        run: sudo apt-get install -y -q age >/dev/null\n      - name: Regresión de todas las fases en base nueva\n", '«regresion»: sin el paso de age'],
   // El corredor: --sin-alreves que no quita nada, o que no se aplica.
   [C, '  sel = sel.filter((t) => t.carril !== "alreves");\n', '', '--sin-alreves deja fuera las pruebas al revés'],
