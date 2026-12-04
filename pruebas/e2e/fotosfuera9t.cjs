@@ -14,18 +14,24 @@ const B = ENT.B;
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`, { stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
 let n = 0; const ok = (c, m) => { if (!c) throw new Error('ASSERT ' + m); n++; console.log('  ✓', m); };
 const NEG = 'sabor-dominicano', DUENO = '5705550133', ADM = '5705550199';
-// Un archivo propio que el servidor sirve con caché larga (public/paginas, «immutable» en next.config.ts): el de la caché del navegador.
-const LOCAL = '/paginas/' + require('fs').readdirSync(ENT.RAIZ + '/apps/web/public/paginas').filter((x) => x.endsWith('.webp')).sort()[0];
 const PAGINAS = [[ADM, `/admin/negocios/${NEG}?tab=compa`], [DUENO, `/panel/${NEG}/compa`], [DUENO, `/panel/${NEG}/cobros/patrocinio`]];
 
 // Lo que hace cada navegador (aquí y en el proceso sin la precarga): entra con su teléfono, abre la página (goto con «load», 30 s como las pruebas) y dice
 // cuánto tardó, si venció y cómo quedaron las fotos de Pexels. Una línea JSON por página.
 const ABRIR = `
-const { chromium } = require('playwright'), { execSync } = require('child_process');
-const [B, DB, puerto, paginas, tope, local] = JSON.parse(process.argv[1]);
+const { chromium } = require('playwright'), { execSync } = require('child_process'), http = require('http');
+const [B, DB, puerto, paginas, tope] = JSON.parse(process.argv[1]);
+// La caché del navegador, medida por quien sirve: un servidor de este proceso cuenta cuántas veces le llega /m.js («immutable»). El contexto lo carga dos
+// veces como script; con la caché encendida le llega una sola. (performance.transferSize no sirve en WebKit: da los bytes también en la segunda.)
+let veces = 0;
+const medidor = http.createServer((q, s) => {
+  if (q.url === '/m.js') { veces++; s.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'public, max-age=31536000, immutable' }); return s.end('window.__m = (window.__m || 0) + 1;'); }
+  s.writeHead(200, { 'content-type': 'text/html' }); s.end('<!doctype html><title>medidor</title>');
+});
 const sql = (q) => execSync('docker exec ' + DB + ' psql -U tolatino -d tolatino -At -c "' + q + '"').toString().trim();
 const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(), [u, b]);
 (async () => {
+  await new Promise((r) => medidor.listen(0, '127.0.0.1', r));
   const br = await chromium.launch({ proxy: { server: 'http://127.0.0.1:' + puerto, bypass: 'localhost,127.0.0.1' } });
   for (const [tel, url] of paginas) {
     const c = await br.newContext({ viewport: { width: 1360, height: 900 } }), p = await c.newPage();
@@ -43,20 +49,24 @@ const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 
     // La dirección que la página pinta sigue siendo la de la semilla (el fondo o el src): nada se reescribe.
     const enLaPagina = await p.evaluate(() => [...document.querySelectorAll('*')].some((el) => /images\\.pexels\\.com/.test(getComputedStyle(el).backgroundImage) || /images\\.pexels\\.com/.test(el.currentSrc || el.src || '')));
     const texto = (await p.innerText('body').catch(() => '')).replace(/\\s+/g, ' ').slice(0, 4000);
-    // La caché del navegador para lo LOCAL: un archivo propio que se sirve «immutable», pedido dos veces; la segunda sale de la caché (0 bytes por la red).
-    // Una ruta de Playwright en el contexto la apaga (y para toda petición): así cayeron svc4h2, tra4w y compa7e (CI 47112016905).
-    const cache = await p.evaluate(async (u) => { performance.clearResourceTimings(); performance.setResourceTimingBufferSize(1000); for (let i = 0; i < 2; i++) await (await fetch(u)).arrayBuffer(); await new Promise((r) => setTimeout(r, 100)); const e = performance.getEntriesByName(new URL(u, location.href).href); return e.length >= 2 ? e[e.length - 1].transferSize : -1; }, local);
+    // La caché del navegador (lo que no es una foto de afuera no se toca): en ESTE contexto, una página del medidor (127.0.0.1, va directo) carga dos veces
+    // el mismo script «immutable»; la segunda sale de la caché y al medidor le llega una vez (cache 0). Una ruta de Playwright en el contexto la apaga (y
+    // para toda petición), en Chromium y en WebKit: así cayeron svc4h2, tra4w y compa7e (CI 47112016905) y, en WebKit, tra4w y fe4ia (CI 47199074230).
+    veces = 0;
+    const q = await c.newPage(); await q.goto('http://127.0.0.1:' + medidor.address().port + '/');
+    const cargas = await q.evaluate(async () => { for (let i = 0; i < 2; i++) await new Promise((ok) => { const x = document.createElement('script'); x.onload = x.onerror = ok; x.src = '/m.js'; document.head.appendChild(x); }); return window.__m ?? 0; });
+    const cache = cargas === 2 ? veces - 1 : -1; // -1: el script no corrió dos veces (la medida no sirve)
     console.log(JSON.stringify({ url, ms, vencio, fotos: [...fotos.values()], enLaPagina, texto, cache }));
     await c.close();
   }
-  await br.close();
+  await br.close(); medidor.close();
 })().catch((e) => { console.log(JSON.stringify({ error: String(e.message).slice(0, 300) })); process.exit(1); });`;
 const abrir = (sinPrecarga, puerto, tope, paginas = PAGINAS) => {
   // Sin la precarga: el proceso sin NODE_OPTIONS (ni esta ni la del dispositivo, que en WebKit daría por buena una página a la que solo le falta lo de
   // afuera): Chromium como hasta hoy. Con ella: el NODE_OPTIONS que puso correr.mjs, tal cual.
   const env = { ...process.env };
   if (sinPrecarga) delete env.NODE_OPTIONS;
-  const r = spawnSync(process.execPath, ['-e', ABRIR, JSON.stringify([B, ENT.DB, puerto, paginas, tope, LOCAL])], { env, encoding: 'utf8', timeout: 240000 });
+  const r = spawnSync(process.execPath, ['-e', ABRIR, JSON.stringify([B, ENT.DB, puerto, paginas, tope])], { env, encoding: 'utf8', timeout: 240000 });
   const filas = String(r.stdout).trim().split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l));
   if (r.status !== 0 || filas.some((f) => f.error)) throw new Error(`el navegador de la prueba falló (${r.status}): ${(filas.find((f) => f.error)?.error ?? String(r.stderr).slice(-400))}`);
   return filas;
@@ -75,13 +85,13 @@ const abrir = (sinPrecarga, puerto, tope, paginas = PAGINAS) => {
     const [sin] = abrir(true, puerto, 12000, PAGINAS.slice(0, 1)); // la de compa7f (la que cayó dos veces)
     ok(sin.vencio && sin.ms >= 11000, `${sin.url}: el goto vence (${sin.ms} ms) — es el rojo de la parte 4/8`);
     ok(sin.fotos.length > 0 && sin.fotos.some((f) => !f.termino), '  … y lo que falta es la foto de Pexels (pedida y sin terminar)');
-    ok(sin.cache === 0, `  … y, sin nada en medio, ${LOCAL} pedido dos veces sale la segunda de la caché del navegador (${sin.cache} bytes por la red): la medida de abajo sirve`);
+    ok(sin.cache === 0, `  … y, sin nada en medio, un script «immutable» cargado dos veces le llega una sola vez al medidor (la segunda, de la caché del navegador; ${sin.cache} de más): la medida de abajo sirve`);
 
     console.log('2 · Con la precarga (correr.mjs la pone en toda prueba): las tres páginas del rojo cargan y la foto se ve');
     ok((process.env.NODE_OPTIONS ?? '').includes('pruebas/lib/sin-internet-precarga.cjs'), 'correr.mjs puso la precarga en esta prueba (NODE_OPTIONS)');
     const con = abrir(false, puerto, 30000);
     ok(con.length === PAGINAS.length, 'las tres páginas');
-    ok(con.every((f) => f.cache === 0), `lo que no es una foto de afuera no se toca: con la precarga la caché del navegador sigue encendida (${con.map((f) => f.cache).join(', ')} bytes por la red en la segunda vez; una ruta de Playwright la apaga y para toda petición: CI 47112016905)`);
+    ok(con.every((f) => f.cache === 0), `lo que no es una foto de afuera no se toca: con la precarga la caché del navegador sigue encendida (${con.map((f) => f.cache).join(', ')} cargas de más por la red; una ruta de Playwright la apaga y para toda petición: CI 47112016905)`);
     for (const f of con) {
       ok(!f.vencio && f.ms < 15000, `${f.url}: carga en ${f.ms} ms con Pexels colgado`);
       ok(f.fotos.length > 0 && f.fotos.every((x) => x.termino && x.estado === 200 && x.bytes > 100) && f.enLaPagina, `  … sus ${f.fotos.length} foto(s) de Pexels terminan al momento (200, una foto propia) y la página sigue pidiendo la dirección de la semilla`);
