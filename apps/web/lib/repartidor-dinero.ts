@@ -71,16 +71,6 @@ export async function simAltaRepartidor(userId: string, cuenta: string): Promise
   return "/repartidor?t=pagos&vuelta=1";
 }
 
-/* El webhook account.updated de una cuenta de repartidor (en la transacción del evento). Devuelve si escribió su fila. */
-export async function cuentaRepartidorDesdeStripe(c: PoolClient, o: Record<string, unknown>): Promise<boolean> {
-  const req = (o.requirements as { currently_due?: string[] } | undefined)?.currently_due ?? [];
-  const ext = (o.external_accounts as { data?: { last4?: string; available_payout_methods?: string[] }[] } | undefined)?.data?.[0];
-  const pagos = !!o.payouts_enabled, l4 = ext?.last4 && /^[0-9]{4}$/.test(ext.last4) ? ext.last4 : null;
-  return ((await c.query(`update driver_stripe_accounts set payouts_enabled = $2, instant_enabled = $3, requirements = $4::jsonb, bank_last4 = coalesce($5, bank_last4),
-                                 status = case when $2 and jsonb_array_length($4::jsonb) = 0 then 'enabled' when jsonb_array_length($4::jsonb) > 0 then 'restricted' else 'pending' end
-                           where stripe_account_id = $1`, [String(o.id), pagos, !!ext?.available_payout_methods?.includes("instant"), JSON.stringify(req.slice(0, 20)), l4])).rowCount ?? 0) > 0;
-}
-
 /* ════════════════════ El cobro de cada tramo ════════════════════ */
 export type ClaseCobro = "leg" | "tip" | "return" | "cancel";
 export type Retenido = { ok: true; cobro: string; monto: number; estado: "retenido" | "verificar"; verificar?: unknown } | No;
