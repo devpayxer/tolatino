@@ -373,6 +373,12 @@ const casos = [
   ['pagoRepartidorUnaVez', 'el pago fallido que vuelve dos veces al saldo', MIG, "'payout_failed', new.amount_cents + new.fee_cents, new.id, 'pago-fallido:' || new.id)", "'payout_failed', new.amount_cents + new.fee_cents, new.id, 'pago-fallido:' || new.id || ':' || clock_timestamp())", true],
   ['pagoRepartidorUnaVez', 'la misma devolución pedida otra vez, revisada como otra', MIG, "    if exists (select 1 from leg_charge_refunds x where x.idem_key = new.idem_key) then return null; end if;\n", '', true],
   ['pagoRepartidorUnaVez', 'el mismo pago pedido otra vez, revisado como otro', MIG, "    if exists (select 1 from driver_payouts x where x.idempotency_key = new.idempotency_key\n", "    if exists (select 1 from driver_payouts x where false\n", true],
+  // 4 dic (revisión de 9w-2) · Lo que este archivo manda a Stripe va UNA vez y en su función (los guardianes de boletos y organizadores lo eximen entero).
+  ['pagoRepartidorUnaVez', 'otra transferencia fuera de ejecutarPago', RD, ANCLA, `${ANCLA}\nexport async function otraT(d: string) { return pasarela.transferir({ centavos: 1, destino: d, grupo: "x", idem: "x", meta: {} }); }`, true],
+  ['pagoRepartidorUnaVez', 'otra reversión fuera de su función', RD, ANCLA, `${ANCLA}\nexport async function otraR(t: string) { return pasarela.revertirTransferencia(t, 1, "x"); }`, true],
+  ['pagoRepartidorUnaVez', 'otra retención fuera de retenerTramo', RD, ANCLA, `${ANCLA}\nexport async function otraH(pm: string) { return pasarela.retenerPlataforma({ centavos: 1, pm, idem: "x", grupo: "x", meta: {} }); }`, true],
+  ['pagoRepartidorUnaVez', 'la pasarela con otro nombre', RD, ANCLA, `${ANCLA}\nconst P2 = pasarela;`, true],
+  ['pagoRepartidorUnaVez', 'control: leer el modo de la pasarela', RD, ANCLA, `${ANCLA}\nexport const modoDeLaPasarela = () => pasarela.modo();`, false],
   ['cobrarAhoraNoSobregira', 'sin tomar el saldo antes de mirar', MIG, '    perform 1 from driver_balances b where b.user_id = new.user_id for update;\n', '', true],
   ['cobrarAhoraNoSobregira', 'sin el cargo en la cuenta de lo disponible', MIG, '    if new.amount_cents::bigint + new.fee_cents > disp then', '    if new.amount_cents::bigint > disp + 100 then', true],
   ['cobrarAhoraNoSobregira', 'la disputa abierta que sí se cobra', MIG, " and d.status in ('needs_response', 'under_review')", " and d.status in ('lost')", true],

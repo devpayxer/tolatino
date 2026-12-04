@@ -25766,6 +25766,15 @@ const guardianes = {
     const iM = ep.search(/update driver_payouts set sent_at = coalesce\(sent_at, now\(\)\) where id = \$1::bigint and status = 'created' and \(sent_at is null or sent_at > now\(\) - make_interval\(hours => \$2::int\)\)/), iT = ep.indexOf("pasarela.transferir(");
     if (iM < 0 || iT < 0 || iM > iT || !/if \(!marca\.rowCount\) \{[\s\S]*?alertar\("transfer_stuck"[\s\S]*?return;/.test(ep)) falla(G, RD, 0, "ejecutarPago: anota la primera vez que se manda (sent_at) y, pasada la llave, alerta y no vuelve a mandar");
     if (!/update driver_payouts d set payout_id = \$2, status = 'in_transit' where d\.id = \$1::bigint and d\.status = 'created'/.test(ep)) falla(G, RD, 0, "ejecutarPago: «en camino» una vez (where status = 'created')");
+    /* 4 dic (revisión de 9w-2) · Los guardianes del dinero de boletos y organizadores (nadaSeCobraSinBoleto, pagoDespuesDelEvento, martesMiraFallidas)
+       eximen lib/repartidor-dinero.ts entero: aquí se cuenta lo que ese archivo manda a Stripe. Cada llamada, UNA vez y en su función (la que lleva su
+       llave, su marca y su regla): otra llamada en cualquier otro lado del archivo saltaría todo eso. */
+    for (const [metodo, fn] of [["transferir", "ejecutarPago"], ["revertirTransferencia", "ejecutarReversionRepartidor"], ["retenerPlataforma", "retenerTramo"], ["capturarPlataforma", "cobrarTramo"]]) {
+      const re = new RegExp(`\\b${metodo}\\s*\\(`, "g"), n = (rd.match(re) ?? []).length, dentro = (cuerpoFn(rd, fn).match(new RegExp(`\\bpasarela\\.${metodo}\\(`, "g")) ?? []).length;
+      if (n !== 1 || dentro !== 1) falla(G, RD, 0, `pasarela.${metodo}(…) va UNA vez en lib/repartidor-dinero.ts, dentro de ${fn} (hay ${n}; en ${fn}, ${dentro})`);
+    }
+    // Y sin otro nombre para la pasarela (un alias o pasarela["…"] se saltarían la cuenta).
+    if (/\bpasarela\s*\[|=\s*pasarela\b|\bpasarela\s+as\b/.test(rd)) falla(G, RD, 0, "la pasarela va por su nombre (sin alias ni pasarela[…]): si no, la cuenta de lo que se manda a Stripe no la ve");
   },
 
   /* 3 dic (9w-2) · cobrarAhoraNoSobregira: «Cobrar ahora» nunca paga más de lo disponible. (1) La base, al crear el pago: toma el saldo (for update) ANTES
