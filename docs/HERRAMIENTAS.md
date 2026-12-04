@@ -113,7 +113,35 @@ SMS · WhatsApp API · envío de correo (SES) · Stripe · tiendas Apple ($99/a�
   cadena de `--subir`: una corrida del CI de la rama CANCELADA cuyo commit no es el de HEAD (hay diferencia real, no solo documentos) ya no obliga a la dirigida entera
   porque una parte suya se canceló antes de arrancar y no trae la línea `RESULTADOS` (no corrió ninguna prueba); las partes que sí la traen siguen sumando sus rojas e
   inestables, y una parte que terminó sin ella (verde o roja), una roja no cancelada, o una cancelada con la cabeza de HEAD (o sin poder saber la diferencia) siguen
-  rehusándose como antes. (7) Guardián nuevo `unicaVivaSinApartar` (al revés: `alrevesUnicaViva`): de las migraciones salen los índices únicos PARCIALES vigentes
+  rehusándose como antes. **Varios encargos a la vez, sin fila (3 dic, punto 3 del fundador):** un encargo en un worktree (rama local que no existe en
+  origin, o HEAD separada) lanza su dirigida y sube solo. La corrida va a la rama remota de trabajo (`SUBIR_RAMA_REMOTA`; si no, la local si existe en origin;
+  si no, la de la copia principal; nunca main, pruebas ni producción). Si su punta no es HEAD, `--dirigida`/`--repaso` empujan una **instantánea** (commit nuevo
+  con el árbol de HEAD encima de la punta remota, `git commit-tree`, avance rápido, nunca forzado), lanzan la corrida sobre ella y empujan su **vuelta** (commit con
+  el árbol de antes): la rama conserva su árbol y su historia. Cerrojo en el directorio común de git solo durante esos segundos; una instantánea que quedó sin vuelta
+  la devuelve la subida siguiente. `--subir` acepta la corrida por **árbol** (igual que antes), desde un encargo empuja HEAD a main y pruebas sin tocar la rama
+  remota y para si lo que sube trae una instantánea sin su vuelta. **Revisión del punto 3 (3 dic):** desde la copia principal (la rama local ES la remota)
+  con la punta remota ancestro de HEAD, `--dirigida`/`--repaso` empujan HEAD en avance rápido y la corrida va directa sobre HEAD, como antes (los commits
+  llegan a origin con su historia); la instantánea queda para los worktrees o cuando el avance rápido no es posible. El cerrojo: uno vacío o ilegible solo
+  se da por muerto con más de 30 s; uno muerto se aparta con `rename` antes de borrarlo (si lo apartado no era el que se vio muerto, se devuelve); soltar
+  borra solo el de su huella; `ls-remote`, `fetch` y `push` de la instantánea con tope de 30 s. Si la vuelta no entra porque la rama se movió, se relee la
+  punta y se intenta una vez más (solo si sigue con el árbol de la instantánea y no es la de otro); si no, dice en qué árbol quedó. Ramas `archivo/*`,
+  nunca. `--subir` para (FALTA) si origin/pruebas va detrás de origin/main con un cambio de despliegue entre ambas (otra subida espera sus imágenes); con
+  HEAD = origin/main (la subida cortada en ese rato, repetida) no para y espera «verificación · imágenes» antes de empujar pruebas. Límite: las corridas no verdes de otros encargos posteriores a una roja cuentan para
+  `--repaso` y la cadena (lo estricto): con ellas, la dirigida entera. **Repetir solo lo que falló por la red (3 dic, punto 5; cambia AG):** si en el intento 1
+  de una dirigida o un repaso TODOS los trabajos rojos cayeron por la infraestructura, demostrable en lo que GitHub guardó de cada uno (el trabajo en `failure`, o
+  cancelado con la anotación de su tope de tiempo; cada paso rojo es de preparación —checkout, setup-node/python, pnpm/action-setup, cache, bajar/subir artefactos—
+  o una acción compuesta cuyas sub-acciones rojas lo son; cada `##[error]` está dentro de uno de esos pasos con una firma de la lista cerrada: ECONNRESET/ETIMEDOUT
+  y compañía, «Unable to make request», «Could not resolve host», 502/503/504, runner apagado o sin comunicación, y con el tope «The operation was canceled.»;
+  ninguna prueba INESTABLE en su registro; «la tubería» solo roja en «Cada parte terminó en verde»), la herramienta pide UNA vez `rerun-failed-jobs` y espera el
+  intento 2. Un fallo dentro de un paso de pruebas, guardianes o «al revés» nunca cuenta, aunque su salida diga ECONNRESET; una corrida cancelada a mano o con un
+  trabajo rojo, tampoco; cualquier duda = no. `--subir` acepta ese intento 2 (también como R2 de la cadena) releyendo de la API su
+  intento 1 y dice la firma hallada; el 3, nunca. R1 del repaso, `--vigilar` (main) y producción siguen con el primer intento. Comprobado contra corridas reales:
+  47174095173 (ECONNRESET al bajar el artefacto «web» en «al revés 3/6») y 47202192768 (pnpm/action-setup colgado hasta el tope de 15 min) dan SÍ; las 15 rojas o
+  canceladas de ci.yml anteriores (2 y 3 dic: pruebas rojas, inestables, canceladas sin tope) dan NO. Límite: si vuelve el corte al primer rojo de c9f8cc7 (hoy
+  aparcado), una roja de red cortaría la corrida y lo demás quedaría cancelado sin tope, así que no se repetiría. **Corrida cancelada (3 dic):** una corrida cancelada con un trabajo rojo, o a mano, termina `cancelled` (el corte al primer rojo en ci.yml quedó aparcado: hoy no hay vigía). El estado de main (freno de la vía rápida) da «rojo»
+  si la más nueva de main terminó `cancelled` (en main la concurrencia no cancela una que corre), nunca «duda»; `--vigilar` dice «CANCELADA con un trabajo rojo: …» y sale con 1
+  sin buscar reemplazo si un trabajo (sin contar «la tubería» ni «cortar al primer rojo») terminó `failure`/`timed_out` o hay constancia del corte (el que pasa su tope
+  queda `cancelled`); un fallo de la API al leer sus trabajos se reintenta una vez y, si vuelve a fallar, también roja. Solo una cancelada sin trabajo rojo busca la que la reemplazó. (7) Guardián nuevo `unicaVivaSinApartar` (al revés: `alrevesUnicaViva`): de las migraciones salen los índices únicos PARCIALES vigentes
   (`create unique index … where`, menos los que quita un `drop index`) cuya clave no nombra una fila concreta (nada que acabe en `id`, `hash`, `token`, `code`, `phone`, `pi`, `vin`, `key`,
   `device`, `from` u `of`: `store_secrets_una_viva` por `kind`, `help_edits`, `server_keys`, `compa_channel_numbers`, `com_host_sources`, `media_orphan_passes`); un archivo
   de `pruebas/e2e` que inserta en una de esas tablas tiene que apartar o devolver la fila viva en el mismo archivo (`update <tabla> set`, `delete from`, `truncate`), o

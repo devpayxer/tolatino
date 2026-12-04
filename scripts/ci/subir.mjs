@@ -2,11 +2,23 @@
 /* 22 nov · Revisión del CI (tanda 6a) · La herramienta de subida: del árbol de la rama de trabajo al sandbox sin pasos a mano.
    Medido en la semana: 13 dirigidas lanzadas con partes=1, 4 dobles, 1 con un nombre de prueba que no existía; «verde» de una corrida que no era
    del árbol que se subió; pushes a `pruebas` antes de que `main` construyera la imagen; 102 comprobaciones del sandbox lanzadas a mano.
-   Lo que hace (y lo que nunca hace: commits, empujes forzados, tocar la rama de producción):
+   Lo que hace (y lo que nunca hace: commits en la rama local, empujes forzados, reescribir historia, tocar la rama de producción):
      --plan [--base origin/main] [--cabeza <commit>] [--mas "a b"]   sin red y sin escribir: las clases de la entrega, la dirigida propuesta con la
                                                                      orden exacta de «gh workflow run», y qué falta para subir.
      --dirigida [--mas "a b"]      lanza la dirigida (SIEMPRE en partes, decisión AM) en la rama de trabajo, espera sondeando y dice por trabajo
-                                   verde/rojo/inestable; de un trabajo rojo, sus 30 últimas líneas útiles. No reintenta. No empuja.
+                                   verde/rojo/inestable; de un trabajo rojo, sus 30 últimas líneas útiles. No empuja HEAD. Solo reintenta lo de la red
+                                   (abajo, «reintento de red»).
+       varios encargos a la vez    3 dic (punto 3 del fundador) · desde cualquier worktree (rama local que no existe en origin, o HEAD separada) y sin
+                                   hacer fila: la corrida va a la RAMA REMOTA DE TRABAJO (SUBIR_RAMA_REMOTA; si no, la local si existe en origin; si no,
+                                   la de la copia principal; nunca main, pruebas ni producción). Si su punta no es HEAD, --dirigida y --repaso empujan
+                                   una INSTANTÁNEA (un commit nuevo con el árbol de HEAD encima de la punta remota, sin forzar ni reescribir), lanzan la
+                                   corrida sobre ella y enseguida empujan su VUELTA (otro commit con el árbol de antes): la rama queda con el árbol que
+                                   tenía y la historia lo guarda todo. Un cerrojo en el directorio común de git ordena a los worktrees de esta máquina
+                                   solo durante esos segundos; la corrida de otro encargo sigue en el CI. --subir busca la evidencia en la rama remota
+                                   por ÁRBOL (como siempre), desde un encargo empuja HEAD a main y pruebas sin tocar la rama remota, y para si lo que
+                                   sube trae una instantánea sin su vuelta. El repaso y la cadena miden ascendencia y diff desde el origen de la
+                                   instantánea (anclaDe). Límite: las corridas no verdes de OTROS encargos posteriores a R1 cuentan para el repaso y la
+                                   cadena (lo estricto); con ellas, toca la dirigida entera.
      --subir [--ensayo]            a. árbol limpio y al día con origin/main · b. tipos, guardianes y textos sobre ese árbol · c. evidencia del CI
                                    para ESE árbol · d. empuja sin forzar (main primero si hay despliegue) · e. espera a que el sandbox lo sirva.
                                    Con --ensayo hace a–c y dice qué empujaría. Cada comprobación imprime «CORRIÓ: …» o «FALTA: …».
@@ -54,7 +66,10 @@
      --vigilar [<sha>]             espera la corrida de ci.yml del push a main de ese commit (sin sha, el de origin/main), sondeando como --dirigida,
                                    y dice verde o rojo; en rojo, por cada trabajo rojo, sus líneas ✗ y FALLÓ. Sale 0 en verde y 1 si no.
                                    Dice el intento (verde en otro que el primero no es verde, AG); si la canceló un push más nuevo, dice
-                                   «reemplazada por X» y vigila la que cubre el commit; avisa si no corrieron los carriles largos.
+                                   «reemplazada por X» y vigila la que cubre el commit; avisa si no corrieron los carriles largos. 3 dic · Si se
+                                   canceló con un trabajo rojo (uno en failure o timed_out sin contar «la tubería» ni «cortar al primer rojo», o la
+                                   constancia de ese corte), dice «CANCELADA con un trabajo rojo: …» y sale con 1 sin buscar reemplazo (un fallo de
+                                   la API al leer sus trabajos se reintenta una vez; si vuelve a fallar, roja).
      --local [--base origin/main] [--mas "a b"]
                                    las pruebas de lo tocado aquí, como las correría la vía rápida de código, sin subir ni lanzar nada.
      --dirigida/--repaso --sin-local
@@ -103,6 +118,21 @@
      toda evidencia                24 nov (revisión de bc9a893): solo vale el PRIMER intento de una corrida (y su línea EVIDENCIA): volver a correr a
                                    mano lo que falló es otro reintento, contra AG. Y los trabajos fijos (alcance, la verificación, tipos · build ·
                                    guardianes, seguridad, web) tienen que estar y en verde, ni saltados ni ausentes.
+       reintento de red            3 dic (punto 5 del fundador, cambia AG) · si en el intento 1 de una dirigida o un repaso TODOS los trabajos rojos
+                                   cayeron por la infraestructura, demostrable en lo que GitHub guardó de cada uno (fallaDeInfra: el trabajo «failure», o
+                                   cancelado CON la anotación de su tope de tiempo; cada paso rojo de la API es de preparación —Set up job, checkout,
+                                   setup-node/python, pnpm/action-setup, cache, bajar o subir artefactos— o una acción compuesta cuyas sub-acciones rojas
+                                   o sin terminar lo son; cada «##[error]» está dentro de uno de esos pasos y trae una firma de la lista cerrada
+                                   FIRMAS_INFRA: ECONNRESET, ETIMEDOUT y compañía, «Unable to make request», «Could not resolve host», 502/503/504, el
+                                   runner apagado o sin comunicación; con el tope de tiempo, «The operation was canceled.» (la preparación colgada:
+                                   47202192768); ninguna prueba INESTABLE en su registro; «la tubería» solo roja en «Cada parte terminó en verde»), la
+                                   herramienta pide UNA vez «gh api -X POST …/runs/<id>/rerun-failed-jobs» (reintentarRed, tras decidirReintento) y
+                                   espera el intento 2. Nunca un fallo dentro de un paso de pruebas, guardianes o «al revés» (aunque su salida diga
+                                   ECONNRESET): una roja de pruebas en el intento 1 nunca se blanquea; una corrida cancelada a mano o cortada al primer
+                                   rojo por el vigía de ci.yml, tampoco; cualquier duda = no. --subir acepta el intento 2 como evidencia (y como R2 de
+                                   la cadena) solo si, leído otra vez de la API, su intento 1 pasa esa misma clasificación (intento1DeRed), y lo dice
+                                   con la firma hallada; el 3 o más, nunca. R1 del repaso sigue exigiendo el primer intento; --vigilar (main) y
+                                   producción (corrida.mjs, promover.sh), también.
      --casos                       los casos puros (sin red, sin tocar el repo); los corre el guardián subidaConHerramienta.
    Las clases solo SUMAN exigencias, nunca certifican: «sensible» es mejor esfuerzo (rutas + señales en los renglones cambiados) y lo que no
    caza sube como normal. La garantía que no depende de la clase es tipos + guardianes siempre y la evidencia del CI del mismo árbol.
@@ -112,7 +142,7 @@
    sola no vale: la conclusión de la corrida y de ese trabajo se leen de la API (como scripts/ci/corrida.mjs). Guardián subidaConHerramienta;
    al revés: alrevesSubir. */
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, writeFileSync, mkdirSync, openSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync, mkdirSync, openSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, linkSync, statSync, utimesSync } from "node:fs";
 import { EventEmitter } from "node:events";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -476,7 +506,8 @@ export function frenoDeCodigo({ main, local }) {
 /** El estado de main (revisión de 31e2974: lo más estricto). La corrida MÁS NUEVA de ci.yml en main de un push o de la programada, terminada o no
     (se piden sin status=completed). «rojo» si terminó en failure (también la programada). «verde» solo si terminó en success, en su PRIMER intento
     (AG) y de origin/main o de un ancestro que difiere solo en documentos de trabajo (cubre(sha), que da quien llama; sin él, solo el mismo sha).
-    Cualquier otra cosa (sin terminar, cancelada, otro intento, de otro commit, ninguna, la API sin responder) es «duda». */
+    3 dic · «rojo» también si terminó «cancelled» (con un trabajo rojo, o a mano: en main la concurrencia no cancela una que corre).
+    Cualquier otra cosa (sin terminar, otro intento, de otro commit, ninguna, la API sin responder) es «duda». */
 export function estadoDeMain(corridas, { repo = REPO, shaMain = null, cubre = null } = {}) {
   const r = (Array.isArray(corridas) ? [...corridas] : []).sort((a, b) => Number(b?.id) - Number(a?.id))
     .find((x) => x && x.path === ".github/workflows/ci.yml" && (x.event === "push" || x.event === "schedule") && x.head_branch === "main" && x.repository?.full_name === repo);
@@ -484,6 +515,10 @@ export function estadoDeMain(corridas, { repo = REPO, shaMain = null, cubre = nu
   const de = `${r.event === "schedule" ? "la programada" : "la del push"} ${r.id}, ${String(r.head_sha).slice(0, 12)}`;
   if (r.status !== "completed") return { estado: "duda", id: r.id, sha: r.head_sha, motivo: `la corrida más nueva de main (${de}) no terminó (${r.status})` };
   if (r.conclusion === "failure") return { estado: "rojo", id: r.id, sha: r.head_sha, motivo: `main está en rojo (corrida ${r.id}${r.event === "schedule" ? ", la programada" : ""})` };
+  // 3 dic · Una corrida cancelada con un trabajo rojo (o a mano) termina «cancelled». En main la concurrencia no cancela una corrida que corre
+  // (cancel-in-progress solo fuera de main; solo reemplaza a una EN ESPERA, que nunca es la más nueva): la más nueva de main cancelada es roja,
+  // nunca duda. (El corte al primer rojo en ci.yml quedó aparcado: hoy no hay vigía.)
+  if (r.conclusion === "cancelled") return { estado: "rojo", id: r.id, sha: r.head_sha, motivo: `main está en rojo (corrida ${r.id}${r.event === "schedule" ? ", la programada" : ""} cancelada)` };
   if (r.conclusion !== "success") return { estado: "duda", id: r.id, sha: r.head_sha, motivo: `la corrida más nueva de main (${de}) terminó ${r.conclusion}` };
   if (Number(r.run_attempt) !== 1) return { estado: "duda", id: r.id, sha: r.head_sha, motivo: `la corrida más nueva de main (${de}) salió verde en el intento ${r.run_attempt ?? "?"}: solo vale el primero (AG)` };
   // Revisión de 6eb4c17 · Otra corrida del MISMO commit que salió roja (el push rojo y después la programada verde) no se borra: una segunda pasada
@@ -799,9 +834,10 @@ export function faltaFijo(trabajos) {
 }
 
 /** ¿Esta corrida es evidencia para subir el árbol de HEAD? Todo lo que decide sale de la API (corrida y trabajos) y de git; la línea EVIDENCIA
-    solo dice el árbol y lo que se pidió, y se cruza con la API. Solo vale el PRIMER intento: volver a correr a mano lo que falló es otro
-    reintento, y va contra AG (una prueba se repite una vez, dentro de la corrida). */
-export function evaluarCorrida({ run, trabajos, registro, rama, repo = REPO, arbolHead, arbolDeRun, difRunHead, propuesta = [], completa = false }) {
+    solo dice el árbol y lo que se pidió, y se cruza con la API. Vale el PRIMER intento: volver a correr a mano lo que falló es otro reintento, y va
+    contra AG (una prueba se repite una vez, dentro de la corrida). 3 dic (punto 5, cambia AG) · y el SEGUNDO solo con «reintento»: lo que
+    reintentoDeRed dijo del intento 1 de ESTA corrida (todos sus rojos, de infraestructura, con su firma); el tercero o más, nunca. */
+export function evaluarCorrida({ run, trabajos, registro, rama, repo = REPO, arbolHead, arbolDeRun, difRunHead, propuesta = [], completa = false, reintento = null }) {
   try {
     if (!run || typeof run !== "object") return no("corrida vacía");
     if (run.path !== ".github/workflows/ci.yml") return no(`flujo ${run.path}`);
@@ -809,7 +845,8 @@ export function evaluarCorrida({ run, trabajos, registro, rama, repo = REPO, arb
     if (!rama || run.head_branch !== rama) return no(`de la rama ${run.head_branch}, no de ${rama}`);
     if (!["workflow_dispatch", "push"].includes(run.event)) return no(`evento ${run.event}`);
     if (run.status !== "completed" || run.conclusion !== "success") return no(`la corrida terminó ${run.status}/${run.conclusion}`);
-    if (run.run_attempt !== 1) return no(`es el intento ${run.run_attempt} de la corrida: solo vale el primero (volver a correr lo que falló es otro reintento, AG)`);
+    const deRed = run.run_attempt === 2 && reintento?.ok === true && Array.isArray(reintento.firmas) && reintento.firmas.length > 0;
+    if (run.run_attempt !== 1 && !deRed) return no(`es el intento ${run.run_attempt} de la corrida: solo vale el primero (volver a correr lo que falló es otro reintento, AG), o el segundo si el primero cayó SOLO por la infraestructura${run.run_attempt === 2 ? ` (${reintento?.motivo ?? "sin mirar su intento 1"})` : ""}`);
     if (!Array.isArray(trabajos) || !trabajos.length) return no("sin trabajos");
     const tub = trabajos.filter((j) => /^la tubería /.test(nombreJ(j)));
     if (tub.length !== 1) return no(`«la tubería»: ${tub.length} trabajo(s); tiene que haber uno`);
@@ -821,7 +858,7 @@ export function evaluarCorrida({ run, trabajos, registro, rama, repo = REPO, arb
     const e = evidenciaDelRegistro(registro);
     if (!e.ok) return e;
     const ev = e.ev;
-    if (Number(ev.intento) !== 1) return no(`la línea EVIDENCIA es del intento ${ev.intento}: solo vale el primero (AG)`);
+    if (Number(ev.intento) !== run.run_attempt) return no(`la línea EVIDENCIA es del intento ${ev.intento} y la corrida está en el ${run.run_attempt}: solo vale el primero (AG), o el segundo tras un reintento de red`);
     if (String(ev.corrida) !== String(run.id)) return no(`la línea EVIDENCIA es de la corrida ${ev.corrida}, no de ${run.id}`);
     if (ev.sha !== run.head_sha) return no("la línea EVIDENCIA es de otro commit que la corrida");
     if (!SHA40.test(arbolDeRun ?? "") || ev.arbol !== arbolDeRun) return no("el árbol de la línea EVIDENCIA no es el del commit de la corrida");
@@ -841,10 +878,146 @@ export function evaluarCorrida({ run, trabajos, registro, rama, repo = REPO, arb
     const cubre = (p) => p.carril === "alreves" || (regOk && (ev.solo === "todas" || ev.solo.includes(p.nombre)));
     const faltan = propuesta.filter((p) => !cubre(p));
     if (faltan.length) return no(`no corrió la dirigida propuesta: faltan ${faltan.map((p) => p.nombre).slice(0, 10).join(" ")}${regOk ? "" : " (la punta a punta no corrió entera)"}`);
-    return { ok: true, ev };
+    return { ok: true, ev, ...(deRed ? { firmas: reintento.firmas } : {}) };
   } catch (err) {
     return no(`error: ${motivoDe(err)}`);
   }
+}
+
+/* ── Repetir solo lo que falló por la red (3 dic, punto 5 del fundador; cambia AG) ─────────────────────────────────────────────────────────
+   La corrida 47174095173 cayó en «al revés 3/6» por ECONNRESET al bajar el artefacto «web» (actions/download-artifact, dentro del entorno de pruebas);
+   se volvió a correr, salió verde y se rechazó (solo valía el primer intento): otra corrida entera, ~25 min. Y la 47202192768 terminó «cancelled»:
+   en «seguridad» pnpm/action-setup se quedó sin salida hasta el tope del trabajo (15 min, «The operation was canceled.»). Ahora: si en el intento 1
+   TODOS los trabajos rojos cayeron por la infraestructura, demostrable en lo que GitHub guardó de cada uno, la herramienta pide UNA vez
+   «rerun-failed-jobs» y el intento 2 vale como evidencia. Demostrable (fallaDeInfra) =
+   (1) el trabajo terminó «failure», o «cancelled»/«timed_out» CON la anotación de GitHub de su tope de tiempo («The job has exceeded the maximum
+       execution time of …»); cancelado sin ella (a mano, por la concurrencia o por el corte al primer rojo de ci.yml), no: no se sabe qué habría dicho;
+   (2) cada paso rojo o sin terminar de la API es de preparación (PASO_INFRA: Set up job, Initialize containers, checkout, setup-node/python,
+       pnpm/action-setup, cache, bajar o subir artefactos) o una acción compuesta (.github/actions/…) cuyas sub-acciones rojas o sin terminar del
+       registro son TODAS de preparación;
+   (3) cada «##[error]» del registro está dentro de uno de esos pasos y trae una FIRMA de la lista cerrada FIRMAS_INFRA (la red, el servicio de GitHub
+       caído, el runner apagado o sin comunicación); con el tope de tiempo, «The operation was canceled.» (la preparación colgada); en el checkout,
+       además, la línea de git que sigue a la firma; y hay al menos una firma (el runner sin comunicación puede traerla solo la anotación de GitHub,
+       con el registro sin ningún «##[error]»);
+   (4) el registro no trae ninguna prueba INESTABLE (al repetir el trabajo se perdería de la cuenta de AG).
+   Nunca un paso de pruebas, guardianes o «al revés»: la API lo marca rojo y su «##[error]» no está en un paso de preparación (aunque su salida diga
+   ECONNRESET). «la tubería» puede estar roja solo en «Cada parte terminó en verde» (la consecuencia de los otros). Cualquier duda = no. Una roja de
+   pruebas en el intento 1 nunca se blanquea; el intento 3 o más nunca vale; producción (corrida.mjs, promover.sh) sigue con el primero.
+   Límite: una corrida cancelada con un trabajo rojo (si vuelve el corte al primer rojo de ci.yml, hoy aparcado) termina «cancelled» con lo que corría
+   cancelado sin el tope de tiempo: no se repite (cualquier duda = no). */
+export const PASO_INFRA = /^(Set up job|Initialize containers|Run (actions\/(checkout|setup-node|setup-python|cache|download-artifact|upload-artifact)|pnpm\/action-setup)@v\d+)$/;
+const PASO_COMPUESTO = /^Run \.\/\.github\/actions\/[A-Za-z0-9_-]+$/;
+export const FIRMAS_INFRA = Object.freeze([
+  ["red (ECONNRESET, ETIMEDOUT, ECONNREFUSED, EAI_AGAIN, ENOTFOUND…)", /\b(ECONNRESET|ETIMEDOUT|ESOCKETTIMEDOUT|ECONNREFUSED|EAI_AGAIN|ENOTFOUND|ENETUNREACH|EHOSTUNREACH)\b/],
+  ["red (socket hang up, Unable to make request, conexión cortada o sin respuesta)", /socket hang up|Unable to make request|Connection reset by peer|Connection timed out|Could not resolve host|Failed to connect to|RPC failed|early EOF/i],
+  ["servicio de GitHub caído (502, 503, 504)", /\b(Bad Gateway|Service Unavailable|Gateway Time-?out)\b/i],
+  ["runner apagado o sin comunicación", /The runner has received a shutdown signal|lost communication with the server/i],
+]);
+export const FIRMA_TOPE = "preparación colgada hasta el tope de tiempo del trabajo";
+// En el checkout, la línea con la que termina tras un error de red de git (sola no vale: tiene que haber una firma en el mismo paso).
+const CONSECUENCIA_CHECKOUT = /^The process '\/usr\/bin\/git' failed with exit code \d+$/;
+// La anotación que pone GitHub cuando un trabajo pasa su timeout-minutes (47202192768: «The job has exceeded the maximum execution time of 15m0s»).
+const TOPE_DEL_TRABAJO = /^The job (running on runner .+ )?has exceeded the maximum execution time of \d/;
+const CANCELADA = /^The operation was canceled\.?$/;
+export const firmaDe = (texto) => FIRMAS_INFRA.find(([, re]) => re.test(String(texto ?? "")))?.[0] ?? null;
+const terminoBien = (x) => x?.status === "completed" && ["success", "skipped"].includes(x?.conclusion);
+/** Los trabajos de un intento que hay que demostrar (ni verdes, ni saltados, ni «la tubería»). */
+export const rojosDelIntento = (trabajos) => (Array.isArray(trabajos) ? trabajos : []).filter((x) => !terminoBien(x) && !/^la tubería /.test(nombreJ(x)));
+
+/** Los «##[error]» del registro de un trabajo con su contexto (la sub-acción de una acción compuesta, o el paso «Run …» de arriba; antes de
+    ninguno, «Set up job»), las sub-acciones que terminaron en rojo o no terminaron (el registro se cortó dentro), y cuántas pruebas INESTABLES dice. */
+export function erroresDelRegistro(texto) {
+  let accion = null, paso = "Set up job", inestables = 0;
+  const errores = [], fallidas = [];
+  for (const l of lineasDe(texto)) {
+    let m;
+    if (/^\s*~ INESTABLE /.test(l)) inestables++;
+    if ((m = /^##\[start-action display=(.*);id=([^;\]]*)\]\s*$/.exec(l))) { accion = { display: m[1].trim(), id: m[2] }; continue; }
+    if ((m = /^##\[end-action id=([^;\]]*);outcome=([a-z_]+);conclusion=([a-z_]+)/.exec(l))) {
+      if (m[2] !== "success" && m[2] !== "skipped" || (m[3] !== "success" && m[3] !== "skipped")) fallidas.push(accion?.id === m[1] ? accion.display : `(sub-acción ${m[1]} sin su inicio)`);
+      accion = null; continue;
+    }
+    if (!accion && (m = /^##\[group\](Run .*)$/.exec(l))) { paso = m[1].trim(); continue; }
+    if ((m = /^##\[error\](.*)$/.exec(l))) errores.push({ contexto: accion ? accion.display : paso, texto: m[1].trim() });
+  }
+  if (accion) fallidas.push(accion.display);
+  return { errores, fallidas, inestables };
+}
+
+/** ¿Este trabajo rojo cayó por la infraestructura, demostrable en lo que GitHub guardó de él (pasos de la API, registro y anotaciones del
+    check-run)? → { ok, paso, firma, texto } o { ok: false, motivo }. */
+export function fallaDeInfra({ trabajo, registro, anotaciones = [] }) {
+  const n = nombreJ(trabajo).slice(0, 80), c = trabajo?.conclusion;
+  const avisos = (Array.isArray(anotaciones) ? anotaciones : []).filter((a) => a?.annotation_level === "failure").map((a) => String(a?.message ?? "").trim());
+  const cancelado = c === "cancelled" || c === "timed_out", tope = cancelado && avisos.find((m) => TOPE_DEL_TRABAJO.test(m));
+  if (trabajo?.status !== "completed" || !(c === "failure" || tope))
+    return no(`«${n}» terminó ${trabajo?.status}/${c}${cancelado ? " sin la anotación del tope de tiempo del trabajo (lo canceló otra cosa: a mano, la concurrencia o el corte al primer rojo)" : ""}: solo vale «failure», o el tope de tiempo en un paso de preparación`);
+  const pasos = Array.isArray(trabajo?.steps) ? trabajo.steps : [];
+  const rojos = pasos.filter((p) => !terminoBien(p));
+  if (!rojos.length) return no(`«${n}»: la API no dice qué paso falló`);
+  if (typeof registro !== "string" || !registro.trim()) return no(`«${n}»: sin su registro no se puede demostrar`);
+  const { errores, fallidas, inestables } = erroresDelRegistro(registro);
+  for (const p of rojos) {
+    const nom = String(p?.name ?? "");
+    if (PASO_INFRA.test(nom)) continue;
+    if (PASO_COMPUESTO.test(nom) && fallidas.length) continue;
+    return no(`«${n}»: el paso rojo «${nom.slice(0, 80)}» no es de infraestructura`);
+  }
+  const malaSub = fallidas.find((d) => !PASO_INFRA.test(d));
+  if (malaSub) return no(`«${n}»: la sub-acción roja «${malaSub.slice(0, 80)}» no es de infraestructura`);
+  if (inestables) return no(`«${n}»: su registro trae ${inestables} prueba(s) INESTABLE(S): al repetir el trabajo se perderían de la cuenta (AG)`);
+  let hallada = null;
+  for (const e of errores) {
+    if (!PASO_INFRA.test(e.contexto)) return no(`«${n}»: un error fuera de un paso de infraestructura (${e.contexto.slice(0, 60)}: ${e.texto.slice(0, 80)})`);
+    const f = firmaDe(e.texto);
+    if (f) { hallada ??= { paso: e.contexto, firma: f, texto: e.texto.slice(0, 200) }; continue; }
+    if (tope && CANCELADA.test(e.texto)) { hallada ??= { paso: e.contexto, firma: FIRMA_TOPE, texto: `${e.texto} · ${tope}`.slice(0, 200) }; continue; }
+    if (/^Run actions\/checkout@/.test(e.contexto) && CONSECUENCIA_CHECKOUT.test(e.texto) && errores.some((x) => x.contexto === e.contexto && firmaDe(x.texto))) continue;
+    return no(`«${n}»: un error sin firma de infraestructura (${e.contexto.slice(0, 60)}: ${e.texto.slice(0, 120)})`);
+  }
+  // El runner sin comunicación: lo dice la anotación de GitHub y el registro se corta sin ningún «##[error]» (nada en él la contradice).
+  if (!hallada && !errores.length && c === "failure") {
+    const a = avisos.find((m) => firmaDe(m) === FIRMAS_INFRA[3][0]);
+    if (a) hallada = { paso: String(rojos[0]?.name ?? "").slice(0, 80), firma: FIRMAS_INFRA[3][0], texto: a.slice(0, 200) };
+  }
+  if (!hallada && !errores.length) return no(`«${n}»: su registro no trae ningún «##[error]»`);
+  return hallada ? { ok: true, ...hallada } : no(`«${n}»: ninguna firma de infraestructura`);
+}
+
+/** ¿El intento 1 de una corrida cayó SOLO por la infraestructura? trabajos: los del intento 1 (attempts/1/jobs); registros y anotaciones:
+    { idTrabajo: … } de sus trabajos rojos (rojosDelIntento). Todo trabajo que no es verde ni saltado: de infraestructura (fallaDeInfra), o «la tubería»
+    roja solo en «Cada parte terminó en verde». Al menos uno de infraestructura. → { ok, firmas: [{ trabajo, paso, firma, texto }] } o { ok: false, motivo }. */
+export function reintentoDeRed({ trabajos, registros = {}, anotaciones = {} }) {
+  if (!Array.isArray(trabajos) || !trabajos.length) return no("sin los trabajos del intento 1");
+  const firmas = [];
+  for (const j of trabajos) {
+    if (terminoBien(j)) continue;
+    if (/^la tubería /.test(nombreJ(j))) {
+      const rojos = (j?.steps ?? []).filter((p) => !terminoBien(p));
+      if (j?.conclusion === "failure" && rojos.length === 1 && /^Cada parte terminó en verde/.test(String(rojos[0]?.name ?? ""))) continue;
+      return no(`«la tubería» roja por otra cosa que las partes rojas (${rojos.map((p) => p?.name).join(", ").slice(0, 120) || "sin paso rojo"})`);
+    }
+    const f = fallaDeInfra({ trabajo: j, registro: registros?.[j?.id], anotaciones: anotaciones?.[j?.id] });
+    if (!f.ok) return f;
+    firmas.push({ trabajo: nombreJ(j), paso: f.paso, firma: f.firma, texto: f.texto });
+  }
+  return firmas.length ? { ok: true, firmas } : no("ningún trabajo rojo de infraestructura");
+}
+/** La línea del resumen con las firmas halladas. */
+export const lineaDeFirmas = (firmas = []) => firmas.map((f) => `«${f.trabajo}» en «${f.paso}»: ${f.firma} («${f.texto}»)`).join(" · ");
+
+/** ¿Se pide el reintento de red de esta corrida? Solo de ci.yml de este repo, terminada en «failure» (o «cancelled»: un trabajo que pasó su tope de
+    tiempo cancela la corrida; cada trabajo cancelado se demuestra igual), en su PRIMER intento (una vez: el intento 2 ya no se repite) y con
+    reintentoDeRed en verde. → { pedir, motivo, firmas }. */
+export function decidirReintento({ run, trabajos, registros, anotaciones = {}, repo = REPO }) {
+  if (run?.path !== ".github/workflows/ci.yml" || run?.repository?.full_name !== repo) return { pedir: false, motivo: "no es ci.yml de este repositorio" };
+  if (run?.status !== "completed" || !["failure", "cancelled"].includes(run?.conclusion)) return { pedir: false, motivo: `terminó ${run?.status}/${run?.conclusion}` };
+  if (Number(run?.run_attempt) !== 1) return { pedir: false, motivo: `es el intento ${run?.run_attempt}: el reintento de red se pide una sola vez` };
+  const r = reintentoDeRed({ trabajos, registros, anotaciones });
+  if (!r.ok) return { pedir: false, motivo: r.motivo };
+  // Cancelada: solo si la explica el tope de tiempo de un trabajo en su preparación; si no, la canceló otra cosa (a mano, el corte al primer rojo).
+  if (run.conclusion === "cancelled" && !r.firmas.some((f) => f.firma === FIRMA_TOPE)) return { pedir: false, motivo: "la corrida terminó cancelled y ningún trabajo pasó su tope de tiempo en la preparación: la canceló otra cosa (a mano o el corte al primer rojo)" };
+  return { pedir: true, motivo: "", firmas: r.firmas };
 }
 
 /* ── El repaso corto tras una roja (decisión AU, 24 nov) ─────────────────────────────────────────────────────────────────────────────────── */
@@ -1051,7 +1224,7 @@ export function evaluarCadena({ r1, r2, intermedias = [], rama, repo = REPO, arb
     if (aEsAncestro !== true) return no(`el commit de R1 (${String(a.sha).slice(0, 12)}) no es ancestro de HEAD`);
     const arr = difDeArreglo(difAHead);
     if (!arr.ok) return arr;
-    const v = evaluarCorrida({ run: r2?.run, trabajos: r2?.trabajos, registro: r2?.registro, rama, repo, arbolHead, arbolDeRun, difRunHead, propuesta: [], completa: false });
+    const v = evaluarCorrida({ run: r2?.run, trabajos: r2?.trabajos, registro: r2?.registro, rama, repo, arbolHead, arbolDeRun, difRunHead, propuesta: [], completa: false, reintento: r2?.reintento ?? null });
     if (!v.ok) return no(`R2: ${v.motivo}`);
     if (!(Number(r2.run.id) > Number(a.id))) return no("R2 no es posterior a R1");
     const regOk = carrilCompleto(r2.trabajos, TRABAJO_REGRESION).ok || carrilCompleto(r2.trabajos, "confirmación · dos veces seguidas").ok;
@@ -1086,7 +1259,7 @@ export function evaluarCadena({ r1, r2, intermedias = [], rama, repo = REPO, arb
    funciones puras: dejar sin la propuesta desde A o sin la de la entrega, dar por ancestro lo que no lo es, olvidar una corrida intermedia,
    maquillar R1 o saltarse lo de las herramientas entre A y HEAD tumba un caso (guardián subidaConHerramienta; al revés: alrevesSubir).
    io: corrida(id) · corridas() (todas las de ci.yml de la rama, de cualquier evento y estado, la más nueva primero) · trabajos(id) ·
-       trabajosIntento(id, n) (los del intento n) · registro(idTrabajo) · tenerCommit(sha) · arbol(sha) · difNombres(a, b) (git diff --name-only
+       trabajosIntento(id, n) (los del intento n) · registro(idTrabajo) · anotaciones(idTrabajo) (las del check-run, para el reintento de red) · tenerCommit(sha) · arbol(sha) · difNombres(a, b) (git diff --name-only
        a b) · esAncestro(sha) (de HEAD) · planear(base, mas) (las clases y la dirigida propuesta desde «base» hasta HEAD) · alreves(sha) (las suites
        al revés del catálogo de ese commit). */
 async function registrosDe(io, trabajos) {
@@ -1123,6 +1296,20 @@ export async function armarCadena({ r1, r2, corridas, p, rama, repo = REPO, arbo
     propuestaTotal: p.d.pruebas, propuestaDesdeA, completa: p.ex.corrida === "completa" };
 }
 
+/** 3 dic (punto 5) · De una corrida en su intento 2: lo que reintentoDeRed dice de su intento 1 (sus trabajos de la API, y el registro y las
+    anotaciones de cada trabajo rojo). En otro intento, null. Sin poder leerlo, { ok: false } (y evaluarCorrida no acepta el intento 2). */
+export async function intento1DeRed(io, run) {
+  if (run?.run_attempt !== 2) return null;
+  let t1;
+  try { t1 = await io.trabajosIntento(run.id, 1); } catch (e) { return no(`no pude leer su intento 1 (${motivoDe(e)})`); }
+  const registros = {}, anotaciones = {};
+  for (const j of rojosDelIntento(t1)) {
+    try { registros[j.id] = await io.registro(j.id); } catch { /* sin registro: no se puede demostrar y se rehúsa */ }
+    try { anotaciones[j.id] = await io.anotaciones(j.id); } catch { /* sin anotaciones: el tope de tiempo o el runner sin comunicación no se demuestran */ }
+  }
+  return reintentoDeRed({ trabajos: t1, registros, anotaciones });
+}
+
 /** c. de --subir: la evidencia del CI para el árbol de HEAD. Una corrida verde que lo cubra (evaluarCorrida) o, si no, la cadena de un eslabón
     (evaluarCadena; solo en el camino de la dirigida: nunca con .github/ ni en la vía rápida). → { hallada, cadena, motivos, motivosCadena }. */
 export async function buscarEvidencia({ p, rama, repo = REPO, arbolHead, io }) {
@@ -1137,10 +1324,11 @@ export async function buscarEvidencia({ p, rama, repo = REPO, arbolHead, io }) {
     const trabajos = await io.trabajos(r.id), tub = trabajos.filter((j) => /^la tubería /.test(nombreJ(j)));
     let registro = "";
     if (tub.length === 1) { try { registro = await io.registro(tub[0].id); } catch { motivos.push(`${r.id}: no pude leer el registro de «la tubería»`); continue; } }
-    const v = evaluarCorrida({ run: r, trabajos, registro, rama, repo, arbolHead, arbolDeRun, difRunHead, propuesta: p.d.pruebas, completa: p.ex.corrida === "completa" });
-    if (v.ok) return { hallada: r, cadena: null, motivos, motivosCadena };
+    const reintento = await intento1DeRed(io, r);
+    const v = evaluarCorrida({ run: r, trabajos, registro, rama, repo, arbolHead, arbolDeRun, difRunHead, propuesta: p.d.pruebas, completa: p.ex.corrida === "completa", reintento });
+    if (v.ok) return { hallada: r, cadena: null, motivos, motivosCadena, firmas: v.firmas ?? null };
     motivos.push(`${r.id}: ${v.motivo}`);
-    candidatas.push({ run: r, trabajos, registro, arbolDeRun, difRunHead });
+    candidatas.push({ run: r, trabajos, registro, arbolDeRun, difRunHead, reintento });
   }
   if (p.ex.corrida !== "dirigida" || !candidatas.length) return { hallada: null, cadena: null, motivos, motivosCadena };
   const rojas = corridas.filter((r) => r?.event === "workflow_dispatch" && r?.status === "completed" && r?.conclusion === "failure");
@@ -1199,19 +1387,39 @@ export function mensajeArbolSucio(porcelain) {
 }
 const estadoSucio = () => git("status", "--porcelain");
 
-/** a. El árbol y la base. */
-export function comprobarBase({ limpio, mainEsAncestro, pruebasEsAncestro, sucios = null }) {
+/** a. El árbol y la base. entre (revisión del punto 3): { main, pruebas, despliegue: [archivos de clase «despliegue» entre origin/pruebas y
+    origin/main], headEsMain }: con dos subidas a la vez, una con despliegue espera «verificación · imágenes» entre su push a main y el de pruebas; si
+    otra empujara main y pruebas juntos en ese rato, pruebas recibiría el despliegue sin sus imágenes verificadas: FALTA. Con HEAD = origin/main (la
+    subida que se cortó en ese rato, repetida) no falta: el plan espera las imágenes antes de pruebas (clasesDelEmpuje). */
+export function comprobarBase({ limpio, mainEsAncestro, pruebasEsAncestro, sucios = null, sueltas = [], entre = null }) {
   const out = [];
+  if (entre && entre.main !== entre.pruebas && entre.despliegue?.length) {
+    const que = `origin/pruebas (${String(entre.pruebas).slice(0, 12)}) va detrás de origin/main (${String(entre.main).slice(0, 12)}) y lo que hay entre ambos toca el despliegue (${entre.despliegue.slice(0, 4).join(", ")}${entre.despliegue.length > 4 ? ` y ${entre.despliegue.length - 4} más` : ""})`;
+    out.push(entre.headEsMain ? { ok: true, linea: `CORRIÓ: ${que}; HEAD es origin/main: esta subida empuja pruebas solo DESPUÉS de «verificación · imágenes» en verde` }
+      : { ok: false, linea: `FALTA: ${que}: otra subida espera «verificación · imágenes» antes de empujar pruebas; empujar ahora main y pruebas juntos llevaría el despliegue a pruebas sin sus imágenes verificadas. Espera a que termine (main y pruebas iguales), ponte al día y repite la orden; si se cortó, termínala repitiendo --subir desde origin/main (con HEAD = origin/main espera las imágenes antes de pruebas)` });
+  }
+  // 3 dic · Una instantánea de la rama remota de trabajo sin su vuelta en lo que se sube: quien la unió se trajo el árbol de otro encargo.
+  if (sueltas?.length) out.push({ ok: false, linea: `FALTA: en origin/main..HEAD hay ${sueltas.length} instantánea(s) de subir.mjs sin su vuelta (${sueltas.map((x) => String(x).slice(0, 12)).join(", ")}): traen el árbol de otro encargo; deshaz esa unión (git revert -m 1 <la unión>) y une la rama remota cuando tenga la vuelta` });
   out.push(limpio ? { ok: true, linea: "CORRIÓ: git status limpio" } : { ok: false, linea: mensajeArbolSucio(sucios) ?? "FALTA: el árbol tiene cambios sin commit (git status no está limpio)" });
   out.push(mainEsAncestro ? { ok: true, linea: "CORRIÓ: HEAD desciende de origin/main" } : { ok: false, linea: "FALTA: ponerse al día: origin/main avanzó y HEAD no desciende de él (merge de origin/main, y la evidencia del CI otra vez)" });
   out.push(pruebasEsAncestro ? { ok: true, linea: "CORRIÓ: origin/pruebas es ancestro de HEAD (el empuje no necesita forzar)" } : { ok: false, linea: "FALTA: origin/pruebas no es ancestro de HEAD: el empuje necesitaría forzar y esta herramienta nunca fuerza" });
   return out;
 }
 
+/** Las clases con las que se arma el empuje: las de la entrega y, si HEAD es origin/main con un despliegue entre origin/pruebas y origin/main
+    (comprobarBase), también «despliegue» (main primero, las imágenes en verde y después pruebas). */
+export function clasesDelEmpuje(cl = [], entre = null) {
+  return entre && entre.main !== entre.pruebas && entre.despliegue?.length && entre.headEsMain && !cl.includes("despliegue") ? [...cl, "despliegue"] : cl;
+}
+
 /** d. Qué se empuja y en qué orden. Nunca forzado; con despliegue, main primero y pruebas solo después de «verificación · imágenes» en verde. */
-export function planDeEmpuje({ clases: cl, rama, remotaRama, head }) {
+export function planDeEmpuje({ clases: cl, rama, remotaRama, head, propia = true, remotaEsAncestro = true }) {
   const pasos = [];
-  if (remotaRama !== head) pasos.push({ tipo: "push", args: ["push", "origin", `HEAD:refs/heads/${rama}`] });
+  // 3 dic · Desde un encargo (rama local que no es la remota) la rama remota de trabajo no se toca; y nunca si empujarla pediría forzar.
+  if (remotaRama !== head) {
+    if (propia && remotaEsAncestro) pasos.push({ tipo: "push", args: ["push", "origin", `HEAD:refs/heads/${rama}`] });
+    else pasos.push({ tipo: "nota", linea: `NO SE TOCA: la rama remota de trabajo ${rama} (${!propia ? "la subida sale de un encargo: va directa a main y pruebas" : "su punta no es ancestro de HEAD: trae instantáneas y vueltas de los encargos; no hace falta unirla (las corridas van sobre una instantánea y la evidencia se busca por árbol)"})` });
+  }
   if (cl.includes("despliegue")) {
     pasos.push({ tipo: "push", args: ["push", "origin", "HEAD:main"] });
     pasos.push({ tipo: "esperar-imagenes" });
@@ -1235,9 +1443,15 @@ export function estadoDelSandbox(registro, head) {
 /* ── Lo de verdad (git, gh) ──────────────────────────────────────────────────────────────────────────────────────────────────────────────── */
 const git = (...a) => execFileSync("git", a, { cwd: RAIZ, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 256 * 1024 * 1024 });
 const gitOk = (...a) => { try { git(...a); return true; } catch { return false; } };
+// Revisión del punto 3 · Lo que habla con origin mientras se tiene el cerrojo de la instantánea (ls-remote, fetch, push) lleva tope: una red colgada no
+// deja al dueño vivo más de 10 min con él (los demás lo darían por muerto y entrarían a la vez).
+const RED_MS = 30_000;
+const gitRed = (...a) => execFileSync("git", a, { cwd: RAIZ, encoding: "utf8", timeout: RED_MS, stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
 const gh = (...a) => execFileSync("gh", a, { cwd: RAIZ, encoding: "utf8", timeout: 60_000, stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
 const api = (ruta) => JSON.parse(gh("api", "-H", "Accept: application/vnd.github+json", ruta));
 const registroDe = (repo, id) => gh("api", `repos/${repo}/actions/jobs/${id}/logs`);
+// 3 dic (punto 5) · Las anotaciones del check-run de un trabajo (el id del trabajo es el de su check-run): el tope de tiempo y el runner sin comunicación.
+const anotacionesDe = (repo, id) => { const d = api(`repos/${repo}/check-runs/${id}/annotations?per_page=100`); if (!Array.isArray(d)) throw new Error("anotaciones sin lista"); return d; };
 // ESPERA-FIJA: el sondeo de la API de GitHub va cada 25 s (no hay a qué engancharse para saber que una corrida terminó).
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 class SinGithub extends Error {}
@@ -1886,7 +2100,7 @@ export function ciParalelo({ io }) {
     if (!c.promesa) return true;
     if (c.run?.id) return cancelaUna(c.run.id, motivo);
     let nuevas = [];
-    try { nuevas = c.estado.antes ? io.nuevas(c.estado.antes) : []; } catch (e) { return sinId(motivo, `${causa ? `${causa}; ` : ""}tampoco pude buscarla (${motivoDe(e)})`); }
+    try { nuevas = c.estado.antes ? io.nuevas(c.estado.antes, c.estado) : []; } catch (e) { return sinId(motivo, `${causa ? `${causa}; ` : ""}tampoco pude buscarla (${motivoDe(e)})`); }
     if (!nuevas.length) return sinId(motivo, `${causa ? `${causa}; ` : ""}no la encuentro`);
     return nuevas.map((r) => cancelaUna(r.id, motivo)).every(Boolean);
   };
@@ -1898,9 +2112,10 @@ export function ioCI({ repo, rama, head, o }) {
   const cola = () => api(`repos/${repo}/actions/workflows/ci.yml/runs?event=workflow_dispatch&branch=${encodeURIComponent(rama)}&per_page=30`).workflow_runs ?? [];
   return {
     repo, texto: comoTexto(o), decir: (l) => console.log(l),
-    lanzar: (estado) => correrYBuscar({ repo, wf: "ci.yml", rama, args: o, coincide: (r) => r.head_sha === head, estado }),
+    lanzar: (estado) => lanzarCorrida({ repo, rama, head, args: o, estado }),
     cancelar: (id) => { gh("run", "cancel", String(id), "--repo", repo); },
-    nuevas: (antes) => cola().filter((r) => !antes.has(r.id) && r.head_sha === head),
+    // 3 dic · La corrida va sobre HEAD o sobre su instantánea (estado.sha): se busca la de ese commit.
+    nuevas: (antes, estado = {}) => cola().filter((r) => !antes.has(r.id) && r.head_sha === (estado.sha ?? head)),
   };
 }
 
@@ -1911,11 +2126,226 @@ function cancelarSiAbortan(ci) {
   return () => { process.off("SIGINT", f); process.off("SIGTERM", f); };
 }
 
-const ramaActual = () => {
-  const r = git("branch", "--show-current").trim();
-  if (!r || r === "main" || r === "pruebas" || /^produc/.test(r)) throw new Error(`la rama de trabajo no puede ser «${r || "(sin rama)"}»`);
+/* ── Varios encargos a la vez: la rama remota de trabajo y la instantánea (3 dic, punto 3 del fundador) ────────────────────────────────────
+   Un encargo en un worktree (rama local «subir-9w0», «worktree-agent-…» o HEAD separada) no podía lanzar su dirigida ni subir: la rama de trabajo
+   tenía que existir en origin con el mismo nombre, y desde aquí solo se puede empujar a UNA rama remota de trabajo (más main y pruebas; no se crean
+   otras). La evidencia ya iba atada al ÁRBOL (evaluarCorrida compara el árbol de la corrida con el de HEAD); lo que faltaba era poner ese árbol en la
+   rama remota sin perder nada de lo que hay en ella:
+   · la rama remota de trabajo (elegirRamaRemota): SUBIR_RAMA_REMOTA si se da; si no, la rama local si existe en origin (la copia principal, como
+     siempre); si no, la de la copia principal (git worktree list) si existe en origin. main, pruebas y producción, nunca.
+   · la instantánea (conInstantanea): si la punta remota ya es HEAD, la corrida va sobre ella (como siempre); desde la copia principal con la punta
+     ancestro de HEAD, HEAD se empuja en avance rápido y la corrida va sobre HEAD (sin instantánea, la historia llega a origin). Si no, un commit NUEVO con el árbol de
+     HEAD encima de la punta remota (git commit-tree: nada se reescribe ni se fuerza; el empuje es de avance rápido y, si la rama se movió, se repite),
+     se lanza la corrida sobre él (la que aparece con head_sha = ese commit, no otra) y enseguida la VUELTA: otro commit encima con el árbol de antes.
+     La rama queda con el mismo árbol que tenía (quien la una no trae nada) y la historia lo guarda todo. Un cerrojo en el directorio común de git
+     (todos los worktrees) hace que dos encargos de esta máquina no se pisen entre empujar y que GitHub vea la corrida; una instantánea que se quedó
+     sin vuelta (una subida cortada) la devuelve la siguiente. La corrida de otro encargo sigue en el CI mientras tanto: no hay fila.
+   · la evidencia: corridas de la rama remota cuyo commit tiene EL MISMO árbol que HEAD (todo lo demás que exige evaluarCorrida, igual). El repaso y la
+     cadena miran la ascendencia y el diff desde el commit ORIGEN de la instantánea (anclaDe: su línea «Instantánea-de», con el mismo árbol).
+   · --subir desde un encargo empuja HEAD a main y pruebas (como siempre, sin forzar) y no toca la rama remota de trabajo; y para si en
+     origin/main..HEAD hay una instantánea sin su vuelta (quien unió la rama remota en el momento justo se trajo un árbol ajeno). */
+// Revisión del punto 3 · Las ramas archivo/* (archivo/v1-*) son solo referencia: tampoco.
+const RAMA_PROHIBIDA = (r) => !r || r === "main" || r === "pruebas" || /produc/.test(r) || /^archivo\//.test(r);
+const NOMBRE_RAMA = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
+/** La rama remota de trabajo. local: git branch --show-current ("" con HEAD separada) · remotas: las ramas de origin · principal: la rama de la copia
+    principal. → { ok, remota, local, propia (la local ES la remota), por } o { ok: false, motivo }. */
+export function elegirRamaRemota({ local = "", env = {}, remotas = [], principal = "" } = {}) {
+  if (local && RAMA_PROHIBIDA(local)) return no(`la rama de trabajo no puede ser «${local}»`);
+  const hay = new Set(remotas);
+  let remota = "", por = "";
+  if (env.SUBIR_RAMA_REMOTA) {
+    remota = String(env.SUBIR_RAMA_REMOTA); por = "SUBIR_RAMA_REMOTA";
+    if (!hay.has(remota)) return no(`SUBIR_RAMA_REMOTA=${remota} no existe en origin (desde aquí no se crean ramas remotas)`);
+  } else if (local && hay.has(local)) { remota = local; por = "la rama local"; }
+  else if (principal && hay.has(principal)) { remota = principal; por = "la rama de la copia principal"; }
+  else return no(`no hay rama remota de trabajo: «${local || "(sin rama)"}» no existe en origin, ni la de la copia principal («${principal || "?"}»); pon SUBIR_RAMA_REMOTA=<una rama de trabajo que ya exista en origin>`);
+  if (RAMA_PROHIBIDA(remota) || !NOMBRE_RAMA.test(remota)) return no(`la rama remota de trabajo no puede ser «${remota}»`);
+  return { ok: true, remota, local, propia: remota === local, por };
+}
+/** sinRed (--plan, que no usa la red): las ramas de origin del último fetch (refs/remotes/origin) en vez de git ls-remote. */
+function ramaDeTrabajo({ sinRed = false } = {}) {
+  const local = git("branch", "--show-current").trim();
+  let remotas = [];
+  if (sinRed) remotas = git("for-each-ref", "--format=%(refname)", "refs/remotes/origin/").split("\n").map((r) => r.trim().slice("refs/remotes/origin/".length)).filter((r) => r && r !== "HEAD");
+  else {
+    try { remotas = git("ls-remote", "--heads", "origin").split("\n").map((l) => l.split(/\s+/)[1] ?? "").filter((r) => r.startsWith("refs/heads/")).map((r) => r.slice("refs/heads/".length)); }
+    catch (e) { throw new SinGithub(`git ls-remote falló: ${motivoDe(e)}`); }
+  }
+  let principal = "";
+  try { principal = /^branch refs\/heads\/(.+)$/m.exec(git("worktree", "list", "--porcelain").split(/\n\n/)[0] ?? "")?.[1] ?? ""; } catch { /* sin la lista: sin principal */ }
+  const r = elegirRamaRemota({ local, env: process.env, remotas, principal });
+  if (!r.ok) throw new Error(r.motivo);
   return r;
-};
+}
+
+/** Los mensajes de la instantánea y de su vuelta (las líneas «Instantánea-de», «Vuelta-de» y «Árbol» las lee anclaDe / conInstantanea). */
+export function mensajeInstantanea({ origen, arbol, local = "" }) {
+  return `subir.mjs · instantánea de ${String(origen).slice(0, 12)} para la revisión del CI (el árbol de ${local || "una HEAD separada"}; el commit siguiente la deshace)\n\nInstantánea-de: ${origen}\nÁrbol: ${arbol}\n`;
+}
+export function mensajeVuelta({ instantanea, arbol }) {
+  return `subir.mjs · vuelta de la instantánea ${String(instantanea).slice(0, 12)}: la rama queda con el árbol de antes\n\nVuelta-de: ${instantanea}\nÁrbol: ${arbol}\n`;
+}
+/** → { origen, arbol } si el mensaje es el de una instantánea; si no, null. */
+export function leerInstantanea(mensaje) {
+  const t = String(mensaje ?? ""), o = /^Instantánea-de: ([0-9a-f]{40})$/m.exec(t), a = /^Árbol: ([0-9a-f]{40})$/m.exec(t);
+  return o && a && !/^Vuelta-de: /m.test(t) ? { origen: o[1], arbol: a[1] } : null;
+}
+/** El commit con el que se mide la ascendencia y el diff de una corrida: si sha es una instantánea cuyo origen está aquí y tiene su MISMO árbol, el
+    origen; si no, el propio sha (cualquier duda = el sha: sin ascendencia, sin repaso ni cadena). */
+export function anclaDe({ sha, mensaje, arbolDe, tengo }) {
+  try {
+    const i = leerInstantanea(mensaje);
+    if (!i || !SHA40.test(sha ?? "") || tengo(i.origen) !== true) return sha;
+    const t = arbolDe(sha);
+    return SHA40.test(t ?? "") && t === i.arbol && arbolDe(i.origen) === t ? i.origen : sha;
+  } catch { return sha; }
+}
+/** Las instantáneas de una lista de commits (origin/main..HEAD: { sha, mensaje }) que no tienen su vuelta en la misma lista. */
+export function instantaneasSueltas(commits = []) {
+  const vueltas = new Set(commits.map((c) => /^Vuelta-de: ([0-9a-f]{40})$/m.exec(String(c?.mensaje ?? ""))?.[1]).filter(Boolean));
+  return commits.filter((c) => leerInstantanea(c?.mensaje) && !vueltas.has(c.sha)).map((c) => c.sha);
+}
+/** El ÚNICO empuje fuera de planDeEmpuje: un commit (sha de 40) a la rama remota de trabajo, sin forzar (avance rápido o nada). main, pruebas y
+    producción, nunca (null). Guardián subidaConHerramienta. */
+export function empujeDeInstantanea({ sha, rama }) {
+  if (!SHA40.test(sha ?? "") || RAMA_PROHIBIDA(rama) || !NOMBRE_RAMA.test(rama ?? "")) return null;
+  return ["push", "origin", `${sha}:refs/heads/${rama}`];
+}
+
+/** La corrida sobre el árbol de HEAD en la rama remota de trabajo: directa si la punta ya es HEAD; desde la copia principal (propia: la rama local ES
+    la remota) con la punta ancestro de HEAD, HEAD se empuja en avance rápido y la corrida va directa sobre HEAD (los commits llegan a origin con su
+    historia, como antes); si no (un worktree, o el avance rápido no es posible), instantánea → lanzar(sha) → vuelta (siempre, también si lanzar
+    falla). lanzar(sha) devuelve la corrida que apareció con head_sha = sha. estado.sha = el commit de la corrida. io (inyectable, los casos):
+    { cerrojo() → suelta, punta(rama), esAncestro(a, b), mensaje(sha), padres(sha), arbol(sha), commit(arbol, padre, mensaje), empujar(sha, rama) →
+    true o el motivo, decir }. */
+export async function conInstantanea({ io, rama, head, arbolHead, local = "", propia = false, lanzar, estado = {} }) {
+  if (!SHA40.test(head ?? "") || !SHA40.test(arbolHead ?? "")) throw new Error("sin el commit o el árbol de HEAD");
+  const suelta = await io.cerrojo();
+  try {
+    let tip = await io.punta(rama);
+    if (tip === head) { estado.sha = head; return await lanzar(head); }
+    // Revisión del punto 3 · La copia principal con la punta remota detrás de HEAD: avance rápido de HEAD y la corrida sobre HEAD (sin instantánea).
+    if (propia && SHA40.test(tip ?? "") && (await io.esAncestro(tip, head)) === true) {
+      const e = await io.empujar(head, rama);
+      if (e === true) { io.decir(`CORRIÓ: ${rama} en avance rápido de ${tip.slice(0, 12)} a HEAD (${head.slice(0, 12)}): la corrida va sobre HEAD, sin instantánea`); estado.sha = head; return await lanzar(head); }
+      io.decir(`  ${rama} no entró en avance rápido a HEAD (${e}): la corrida irá sobre una instantánea`);
+    }
+    let c = null, base = null;
+    for (let i = 0; i < 3 && !c; i++) {
+      if (i) tip = await io.punta(rama);
+      if (!SHA40.test(tip ?? "")) throw new Error(`la rama remota ${rama} no existe (desde aquí no se crean ramas remotas): no se lanzó nada`);
+      // Una instantánea sin su vuelta en la punta (una subida cortada): primero se devuelve.
+      if (leerInstantanea(await io.mensaje(tip))) {
+        const ps = await io.padres(tip);
+        if (ps.length !== 1) throw new Error(`la punta de ${rama} (${tip.slice(0, 12)}) parece una instantánea pero no tiene un solo padre: no la toco; no se lanzó nada`);
+        const ab = await io.arbol(ps[0]), v = await io.commit(ab, tip, mensajeVuelta({ instantanea: tip, arbol: ab }));
+        const e = await io.empujar(v, rama);
+        if (e !== true) { io.decir(`  la rama remota ${rama} se movió (${e}): otra vez`); continue; }
+        io.decir(`CORRIÓ: ${rama} estaba en una instantánea sin su vuelta (${tip.slice(0, 12)}, de una subida cortada): la devolví al árbol de antes (${v.slice(0, 12)})`);
+        tip = v;
+      }
+      const x = await io.commit(arbolHead, tip, mensajeInstantanea({ origen: head, arbol: arbolHead, local }));
+      const e = await io.empujar(x, rama);
+      if (e !== true) { io.decir(`  la rama remota ${rama} se movió (${e}): otra vez`); continue; }
+      c = x; base = tip;
+    }
+    if (!c) throw new Error(`no pude empujar la instantánea a ${rama} en 3 intentos (la rama se movía): no se lanzó nada`);
+    estado.sha = c;
+    io.decir(`CORRIÓ: instantánea ${c.slice(0, 12)} en ${rama} con el árbol de HEAD (${arbolHead.slice(0, 12)}) encima de ${base.slice(0, 12)}, sin forzar ni reescribir: la corrida va sobre ella`);
+    try { return await lanzar(c); }
+    finally {
+      let e = "", ab = "", queda = "";
+      const vuelta = async (sobre) => {
+        const v = await io.commit(ab, sobre, mensajeVuelta({ instantanea: c, arbol: ab })), r = await io.empujar(v, rama);
+        if (r === true) io.decir(`CORRIÓ: vuelta ${v.slice(0, 12)}: ${rama} vuelve al árbol que tenía (${ab.slice(0, 12)})`);
+        return r;
+      };
+      try {
+        ab = await io.arbol(base);
+        e = await vuelta(c);
+        // Revisión del punto 3 · No entró (la rama se movió): se relee la punta y se intenta UNA vez más, solo si sigue con el árbol de la instantánea
+        // y no es la instantánea de otro (encima de otra cosa, devolver el árbol pisaría lo de otro).
+        if (e !== true) {
+          const t2 = await io.punta(rama);
+          if (t2 === c || (SHA40.test(t2 ?? "") && (await io.arbol(t2)) === arbolHead && !leerInstantanea(await io.mensaje(t2)))) {
+            io.decir(`  la vuelta no entró (${e}): releo la punta (${String(t2).slice(0, 12)}) y otra vez`);
+            e = await vuelta(t2);
+          }
+          if (e !== true) {
+            const t3 = await io.punta(rama), a3 = SHA40.test(t3 ?? "") ? await io.arbol(t3) : "";
+            queda = !a3 ? `no pude leer su punta` : a3 === ab ? `su punta ${t3.slice(0, 12)} ya tiene el árbol de antes (${ab.slice(0, 12)})` : a3 === arbolHead ? `su punta ${t3.slice(0, 12)} sigue con el árbol de la instantánea (${arbolHead.slice(0, 12)})` : `su punta ${t3.slice(0, 12)} tiene otro árbol (${a3.slice(0, 12)}): ni el de antes (${ab.slice(0, 12)}) ni el de la instantánea`;
+            if (a3 === ab) { io.decir(`CORRIÓ: la vuelta no hizo falta: ${rama} se movió y ${queda}`); e = true; }
+          }
+        }
+      } catch (err) { e = motivoDe(err); }
+      if (e !== true) io.decir(`FALTA: NO PUDE DEVOLVER ${rama} (${e}): ${queda ? `${queda}; ` : ""}si la instantánea ${c.slice(0, 12)} sigue en la punta, la próxima subida la devuelve sola; mientras tanto nadie la una (git merge origin/${rama})`);
+    }
+  } finally { suelta(); }
+}
+
+/** El cerrojo de la instantánea: un archivo en el directorio común de git (lo comparten todos los worktrees), creado en exclusiva con el pid, la hora y
+    una huella propia. Se da por muerto el de un proceso muerto o de más de 10 min; el ilegible o vacío, solo si el archivo tiene más de 30 s (uno
+    recién creado y aún sin escribir es de alguien vivo). Uno muerto se quita con quitarCerrojoMuerto (rename aparte y, si no era el que se vio muerto,
+    se devuelve). suelta() borra solo si la huella del archivo es la suya. Espera hasta topeMs; si no, error (no se lanza nada). → suelta(). */
+export async function tomarCerrojo({ ruta, topeMs = 5 * 60_000, pausaMs = 5_000, ahora = Date.now, vivo = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e?.code === "EPERM"; } }, dormir = esperar, decir = (l) => console.log(l) }) {
+  const fin = ahora() + topeMs, huella = `${process.pid}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  const suelta = () => { try { if (JSON.parse(readFileSync(ruta, "utf8"))?.huella === huella) rmSync(ruta, { force: true }); } catch { /* ya no está, o no es el mío */ } };
+  let avisado = false;
+  for (;;) {
+    try { writeFileSync(ruta, JSON.stringify({ pid: process.pid, desde: ahora(), huella }) + "\n", { flag: "wx" }); return suelta; }
+    catch (e) { if (e?.code !== "EEXIST") throw e; }
+    let visto = null, d = null;
+    try { const st = statSync(ruta); visto = { ino: st.ino, mtimeMs: st.mtimeMs, texto: readFileSync(ruta, "utf8") }; } catch { continue; /* se fue entre medias */ }
+    try { d = JSON.parse(visto.texto); } catch { d = null; }
+    if (!d || typeof d !== "object") d = null;
+    const muerto = d ? !vivo(Number(d.pid)) || ahora() - Number(d.desde) > 10 * 60_000 : Date.now() - visto.mtimeMs > 30_000;
+    if (muerto) { quitarCerrojoMuerto(ruta, visto); continue; }
+    const desde = Number(d?.desde ?? visto.mtimeMs);
+    if (ahora() >= fin) throw new Error(`otro encargo (proceso ${d?.pid ?? "?"}) tiene el cerrojo de la rama remota desde hace ${Math.max(0, Math.round((ahora() - desde) / 1000))} s: no se lanzó nada; repite la orden`);
+    if (!avisado) { decir(`  espero el cerrojo de la rama remota (lo tiene el proceso ${d?.pid ?? "?"}: otro encargo poniendo su instantánea)`); avisado = true; }
+    await dormir(pausaMs);
+  }
+}
+/** Quita un cerrojo visto muerto (visto: { ino, mtimeMs, texto } del archivo cuando se juzgó) sin borrar el recién creado por otro: lo aparta con
+    rename a un nombre único; si lo apartado no es el mismo archivo (otro que también lo vio muerto ya lo quitó y creó el suyo), lo devuelve con link
+    (no pisa uno que exista); y borra lo apartado. */
+export function quitarCerrojoMuerto(ruta, visto) {
+  const aparte = `${ruta}.muerto-${process.pid}-${Math.random().toString(36).slice(2)}`;
+  try { renameSync(ruta, aparte); } catch { return; /* otro lo quitó */ }
+  let mismo = false;
+  try { const st = statSync(aparte); mismo = st.ino === visto?.ino && st.mtimeMs === visto?.mtimeMs && readFileSync(aparte, "utf8") === visto?.texto; } catch { /* no sé: se devuelve */ }
+  if (!mismo) { try { linkSync(aparte, ruta); } catch { /* ya hay otro cerrojo: ese manda */ } }
+  try { rmSync(aparte, { force: true }); } catch { /* ya no está */ }
+}
+function ioInstantanea() {
+  const comun = resolve(RAIZ, git("rev-parse", "--git-common-dir").trim());
+  return {
+    cerrojo: () => tomarCerrojo({ ruta: join(comun, "tolatino-subir-instantanea.lock") }),
+    punta: (rama) => {
+      const s = gitRed("ls-remote", "origin", `refs/heads/${rama}`).split(/\s/)[0];
+      if (SHA40.test(s) && !gitOk("cat-file", "-e", `${s}^{commit}`)) { try { gitRed("fetch", "-q", "origin", s); } catch (e) { throw new Error(`no pude traer ${s.slice(0, 12)} (${motivoDe(e)})`); } }
+      return s;
+    },
+    esAncestro: (a, b) => gitOk("merge-base", "--is-ancestor", a, b),
+    mensaje: (sha) => git("log", "-1", "--format=%B", sha),
+    padres: (sha) => git("rev-list", "--parents", "-n", "1", sha).trim().split(/\s+/).slice(1),
+    arbol: (sha) => git("rev-parse", `${sha}^{tree}`).trim(),
+    commit: (arbol, padre, mensaje) => execFileSync("git", ["commit-tree", arbol, "-p", padre], { cwd: RAIZ, encoding: "utf8", input: mensaje, stdio: ["pipe", "pipe", "pipe"] }).trim(),
+    empujar: (sha, rama) => {
+      const a = empujeDeInstantanea({ sha, rama });
+      if (!a) return "empuje no permitido";
+      const r = spawnSync("git", a, { cwd: RAIZ, encoding: "utf8", timeout: RED_MS });
+      return r.status === 0 ? true : r.error ? `git push no terminó en ${RED_MS / 1000} s (${motivoDe(r.error)})` : motivoDe(r.stderr || `git salió con ${r.status}`);
+    },
+    decir: (l) => console.log(l),
+  };
+}
+/** La corrida (gh workflow run con la orden de ordenDirigida, sin tocarla) sobre el árbol de HEAD en la rama remota de trabajo. */
+function lanzarCorrida({ repo, rama, head, args, estado = {} }) {
+  const local = git("branch", "--show-current").trim();
+  return conInstantanea({ io: ioInstantanea(), rama, head, arbolHead: git("rev-parse", `${head}^{tree}`).trim(), local, propia: !!local && local === rama, estado,
+    lanzar: (sha) => correrYBuscar({ repo, wf: "ci.yml", rama, args, coincide: (r) => r.head_sha === sha, estado }) });
+}
 
 async function correrYBuscar({ repo, wf, rama, args, coincide, estado = {} }) {
   const antes = new Set((api(`repos/${repo}/actions/workflows/${wf}/runs?event=workflow_dispatch&branch=${encodeURIComponent(rama)}&per_page=30`).workflow_runs ?? []).map((r) => r.id));
@@ -1944,11 +2374,9 @@ const utiles = (registro, n) => String(registro ?? "").split(/\r?\n/).map((l) =>
   .filter((l) => l.trim() && !/^##\[(group|endgroup)\]|^\[36;1m|^Post job cleanup|^Cleaning up orphan|^Temporarily overriding|^\/usr\/bin\/git /.test(l)).slice(-n);
 
 async function cmdDirigida({ mas, sinLocal = false }) {
-  const repo = REPO, rama = ramaActual(), head = git("rev-parse", "HEAD").trim();
+  const repo = REPO, t = ramaDeTrabajo(), rama = t.remota, head = git("rev-parse", "HEAD").trim();
   { const m = mensajeArbolSucio(estadoSucio()); if (m) { console.log(m); return 1; } }
-  let remota = "";
-  try { remota = git("ls-remote", "origin", `refs/heads/${rama}`).split(/\s/)[0]; } catch (e) { throw new SinGithub(`git ls-remote falló: ${motivoDe(e)}`); }
-  if (remota !== head) { console.log(`FALTA: la rama remota ${rama} está en ${remota.slice(0, 12) || "(no existe)"}, no en ${head.slice(0, 12)}: empújala tú (aquí no se empuja)`); return 1; }
+  decirRamaRemota(t, head);
   try { git("fetch", "-q", "origin", "main"); } catch (e) { throw new SinGithub(`git fetch falló: ${motivoDe(e)}`); }
   const p = await planear({ base: "origin/main", cabeza: "HEAD", mas });
   if (p.d.errores.length) { for (const e of p.d.errores) console.log(`✗ ${e}`); console.log("no se lanzó nada"); return 1; }
@@ -1972,16 +2400,19 @@ export async function conLocalYCI({ repo, rama, head, o, local }) {
 async function lanzarYEsperar({ repo, rama, head, o, ci = null }) {
   // AY: con «ci», la corrida ya salió (a la vez que las pruebas locales, que ya terminaron en verde); si no, se lanza ahora como antes.
   if (!ci?.promesa) console.log(`lanzo: ${comoTexto(o)}`);
-  const r0 = await (ci?.promesa ?? correrYBuscar({ repo, wf: "ci.yml", rama, args: o, coincide: (r) => r.head_sha === head }));
+  const r0 = await (ci?.promesa ?? lanzarCorrida({ repo, rama, head, args: o }));
   console.log(`corrida ${r0.id}: ${r0.html_url} · espero sondeando cada ${SONDEO_MS / 1000} s`);
-  const r = await esperarCorrida(repo, r0.id, 240);
+  let r = await esperarCorrida(repo, r0.id, 240);
+  // 3 dic (punto 5) · Roja (o cancelada por el tope de un trabajo) en el intento 1 SOLO por la infraestructura (decidirReintento): UNA vez
+  // rerun-failed-jobs y se espera el intento 2.
+  if (r.conclusion === "failure" || r.conclusion === "cancelled") { const r2 = await reintentarRed({ repo, run: r }); if (r2) r = r2; }
   const js = trabajosDe(repo, r.id);
   let inestables = "";
   const tub = js.find((j) => /^la tubería /.test(nombreJ(j)));
   if (tub) { try { inestables = (/inestables de la corrida: (\d+)[^\n]*/.exec(utiles(registroDe(repo, tub.id), 400).join("\n"))?.[0]) ?? ""; } catch { /* sin registro */ } }
   for (const j of js) console.log(`  ${verde(j) ? "verde " : j.conclusion === "skipped" ? "saltado" : "ROJO  "} ${nombreJ(j)}${j.conclusion && !["success", "skipped"].includes(j.conclusion) ? ` (${j.conclusion})` : ""}`);
   if (inestables) console.log(`  ${/: 0 /.test(inestables) ? "" : "INESTABLE · "}${inestables}`);
-  console.log(`corrida ${r.id}: ${r.conclusion}`);
+  console.log(`corrida ${r.id}${Number(r.run_attempt) > 1 ? ` (intento ${r.run_attempt})` : ""}: ${r.conclusion}`);
   for (const j of js.filter((x) => x.conclusion && !["success", "skipped"].includes(x.conclusion)).slice(0, 3)) {
     console.log(`\n── ${nombreJ(j)} · las 30 últimas líneas útiles:`);
     try { for (const l of utiles(registroDe(repo, j.id), 30)) console.log(`  ${l.slice(0, 300)}`); } catch (e) { console.log(`  (no pude leer el registro: ${motivoDe(e)})`); }
@@ -1989,7 +2420,44 @@ async function lanzarYEsperar({ repo, rama, head, o, ci = null }) {
   return r.conclusion === "success" ? 0 : 1;
 }
 
+/** 3 dic · Dónde va la corrida: la rama remota de trabajo y, si su punta no es HEAD, que irá sobre una instantánea (conInstantanea). */
+function decirRamaRemota(t, head) {
+  let punta = "";
+  try { punta = git("ls-remote", "origin", `refs/heads/${t.remota}`).split(/\s/)[0]; } catch (e) { throw new SinGithub(`git ls-remote falló: ${motivoDe(e)}`); }
+  const avance = t.propia && SHA40.test(punta ?? "") && punta !== head && gitOk("merge-base", "--is-ancestor", punta, head);
+  console.log(`rama remota de trabajo: ${t.remota} (${t.por})${t.propia ? "" : ` · desde ${t.local || "una HEAD separada"}`} · ${punta === head ? "su punta es HEAD: la corrida va sobre ella" : avance ? `su punta ${punta.slice(0, 12)} es ancestro de HEAD: avance rápido de HEAD y la corrida va sobre HEAD (sin instantánea)` : `su punta es ${punta.slice(0, 12) || "(no existe)"}: la corrida irá sobre una instantánea del árbol de HEAD (y su vuelta), sin forzar`}`);
+}
+
+/** 3 dic (punto 5, cambia AG) · El ÚNICO sitio que pide volver a correr: lee el intento 1 (trabajos y registros de los rojos), y solo si
+    decidirReintento dice que todos sus rojos cayeron por la infraestructura (con su firma), pide UNA vez rerun-failed-jobs y espera a que el intento 2
+    termine. → la corrida en su intento 2, o null (no se pidió: se dice por qué). Guardián subidaConHerramienta. */
+async function reintentarRed({ repo, run }) {
+  let trabajos1 = [];
+  try { trabajos1 = trabajosDeIntento(repo, run.id, 1); } catch (e) { console.log(`  sin reintento de red: no pude leer el intento 1 (${motivoDe(e)})`); return null; }
+  const registros = {}, anotaciones = {};
+  for (const j of rojosDelIntento(trabajos1)) {
+    try { registros[j.id] = registroDe(repo, j.id); } catch { /* sin registro: no se puede demostrar y decidirReintento lo rehúsa */ }
+    try { anotaciones[j.id] = anotacionesDe(repo, j.id); } catch { /* sin anotaciones: el tope de tiempo o el runner sin comunicación no se demuestran */ }
+  }
+  const d = decidirReintento({ run, trabajos: trabajos1, registros, anotaciones, repo });
+  if (!d.pedir) { console.log(`  sin reintento de red: ${d.motivo}`); return null; }
+  console.log(`REINTENTO DE RED (punto 5): todos los rojos del intento 1 cayeron por la infraestructura · ${lineaDeFirmas(d.firmas)}`);
+  console.log(`  pido UNA vez rerun-failed-jobs de la corrida ${run.id} y espero su intento 2 (si sale rojo, es rojo)`);
+  try { gh("api", "-X", "POST", `repos/${repo}/actions/runs/${run.id}/rerun-failed-jobs`); } catch (e) { console.log(`FALTA: no pude pedir el reintento de red (${motivoDe(e)}): la corrida queda roja`); return null; }
+  const fin = Date.now() + 240 * 60_000;
+  let fallos = 0;
+  while (Date.now() < fin) {
+    await esperar(SONDEO_MS);
+    try { const x = api(`repos/${repo}/actions/runs/${run.id}`); fallos = 0; if (Number(x.run_attempt) >= 2 && x.status === "completed") return x; }
+    catch (e) { if (++fallos >= 4) throw new SinGithub(`la API no responde (${motivoDe(e)})`); }
+  }
+  throw new SinGithub(`el intento 2 de la corrida ${run.id} no terminó en 240 min`);
+}
+
 const tenerCommit = (sha) => SHA40.test(sha ?? "") && (gitOk("cat-file", "-e", `${sha}^{commit}`) || gitOk("fetch", "-q", "origin", sha));
+
+/** 3 dic · anclaDe con git de verdad: una instantánea se mide desde su origen (mismo árbol); lo demás, desde sí mismo. */
+const anclaReal = (sha) => (SHA40.test(sha ?? "") ? anclaDe({ sha, mensaje: (() => { try { return git("log", "-1", "--format=%B", sha); } catch { return ""; } })(), arbolDe: (x) => git("rev-parse", `${x}^{tree}`).trim(), tengo: tenerCommit }) : sha);
 
 /** La API y git de verdad para buscarEvidencia y prepararRepaso (con memoria: la misma corrida, el mismo registro o la misma propuesta no se piden
     dos veces). Lo único que cmdSubir y cmdRepaso les pasan. */
@@ -2001,23 +2469,22 @@ export function ioReal(repo, rama) {
     trabajos: (id) => m(`t${id}`, () => trabajosDe(repo, id)),
     trabajosIntento: (id, n) => m(`t${id}/${n}`, () => trabajosDeIntento(repo, id, n)),
     registro: (id) => m(`r${id}`, () => registroDe(repo, id)),
+    anotaciones: (id) => m(`n${id}`, () => anotacionesDe(repo, id)),
     tenerCommit: (sha) => tenerCommit(sha),
     arbol: (sha) => git("rev-parse", `${sha}^{tree}`).trim(),
     difNombres: (a, b) => git("diff", "--no-renames", "--name-only", "-z", a, b).split("\0").filter(Boolean),
-    esAncestro: (sha) => gitOk("merge-base", "--is-ancestor", sha, "HEAD"),
-    planear: (base, mas) => m(`p${base}\0${mas.join(" ")}`, () => planear({ base, cabeza: "HEAD", mas })),
+    esAncestro: (sha) => gitOk("merge-base", "--is-ancestor", anclaReal(sha), "HEAD"),
+    planear: (base, mas) => m(`p${base}\0${mas.join(" ")}`, () => planear({ base: anclaReal(base), cabeza: "HEAD", mas })),
     alreves: (sha) => m(`a${sha}`, () => catalogoEn(sha).filter((t) => t.carril === "alreves").map((t) => t.nombre)),
   };
 }
 
 async function cmdRepaso({ id, mas, ensayo, sinLocal = false }) {
-  const repo = REPO, rama = ramaActual(), head = git("rev-parse", "HEAD").trim();
+  const repo = REPO, t = ramaDeTrabajo(), rama = t.remota, head = git("rev-parse", "HEAD").trim();
   const entera = "toca la dirigida entera: node scripts/ci/subir.mjs --dirigida";
   if (!/^\d+$/.test(String(id ?? ""))) { console.log("FALTA: --repaso <id de la corrida roja> (el número de la corrida de la dirigida que salió roja)"); return 1; }
   { const m = mensajeArbolSucio(estadoSucio()); if (m) { console.log(m); return 1; } }
-  let remota = "";
-  try { remota = git("ls-remote", "origin", `refs/heads/${rama}`).split(/\s/)[0]; } catch (e) { throw new SinGithub(`git ls-remote falló: ${motivoDe(e)}`); }
-  if (remota !== head) { console.log(`FALTA: la rama remota ${rama} está en ${remota.slice(0, 12) || "(no existe)"}, no en ${head.slice(0, 12)}: empújala tú (aquí no se empuja)`); return 1; }
+  decirRamaRemota(t, head);
   try { git("fetch", "-q", "origin", "main"); } catch (e) { throw new SinGithub(`git fetch falló: ${motivoDe(e)}`); }
   // R1, el arreglo entre A y HEAD, las corridas no verdes posteriores y la lista: todo en prepararRepaso (probado con un io de mentira en los casos).
   const r = await prepararRepaso({ id, rama, repo, mas, io: ioReal(repo, rama) });
@@ -2156,8 +2623,9 @@ export async function decidirSubida({ io, ensayo = false, sinViaRapida = false, 
   else {
     // La corrida verde que cubra la propuesta o, en el camino de la dirigida, la cadena R1 roja + R2 repaso (decisión AU): todo en buscarEvidencia
     // (io.evidencia, con la API y git de verdad de ioReal en --subir); los casos la prueban con un io de mentira.
-    const { hallada, cadena, motivos, motivosCadena } = await io.evidencia(p);
-    linea(hallada ? { ok: true, linea: `CORRIÓ: evidencia del CI · corrida ${hallada.id} (${hallada.event}, ${hallada.head_sha.slice(0, 12)}) en verde, de este árbol${hallada.head_sha === p.head ? "" : " salvo documentos de trabajo"}` }
+    const { hallada, cadena, motivos, motivosCadena, firmas = null } = await io.evidencia(p);
+    // 3 dic (punto 5) · Una corrida verde en su intento 2 tras un reintento de red: se dice, con la firma que lo demostró en el intento 1.
+    linea(hallada ? { ok: true, linea: `CORRIÓ: evidencia del CI · corrida ${hallada.id} (${hallada.event}, ${hallada.head_sha.slice(0, 12)}) en verde${firmas?.length ? ` en su intento 2, tras el reintento de red (punto 5): el intento 1 cayó solo por la infraestructura · ${lineaDeFirmas(firmas)}` : ""}, de este árbol${hallada.head_sha === p.head ? "" : " salvo documentos de trabajo"}` }
       : cadena ? { ok: true, linea: `CORRIÓ: evidencia del CI encadenada (decisión AU) · R1 = dirigida ${cadena.r1.id} roja (${cadena.r1.head_sha.slice(0, 12)}; rojas: ${cadena.v.rojas.join(" ")}) + R2 = repaso ${cadena.r2.id} en verde, de este árbol${cadena.r2.head_sha === p.head ? "" : " salvo documentos de trabajo"}` }
       : { ok: false, linea: `FALTA: evidencia del CI para este árbol (${p.ex.corrida === "completa" ? "corrida COMPLETA" : "la dirigida propuesta, o una dirigida roja + su repaso en verde"} en ${io.rama}) · ${motivos.slice(0, 3).join(" · ") || "ninguna corrida en verde en la rama"}` });
     // Los motivos de la cadena, aparte: detrás de los de las corridas verdes no se veían.
@@ -2166,17 +2634,25 @@ export async function decidirSubida({ io, ensayo = false, sinViaRapida = false, 
   return { falta, empujar: !(falta || ensayo), p, rapida, deCodigo, main };
 }
 
+/** Lo que hay entre origin/pruebas y origin/main (tras el fetch) que es de clase «despliegue» (para comprobarBase y clasesDelEmpuje). */
+function entreMainYPruebas(head) {
+  const main = git("rev-parse", "origin/main").trim(), pruebas = git("rev-parse", "origin/pruebas").trim();
+  const despliegue = main === pruebas ? [] : git("diff", "--name-only", pruebas, main).split("\n").map((f) => f.trim()).filter((f) => f && clases([f]).clases.includes("despliegue"));
+  return { main, pruebas, despliegue, headEsMain: head === main };
+}
+
 async function cmdSubir({ ensayo, sinViaRapida = false }) {
-  const repo = REPO, rama = ramaActual();
+  const repo = REPO, t = ramaDeTrabajo(), rama = t.remota;
   // a.
   try { git("fetch", "-q", "origin", "main", "pruebas"); } catch (e) { throw new SinGithub(`git fetch falló: ${motivoDe(e)}`); }
-  const head = git("rev-parse", "HEAD").trim(), arbolHead = git("rev-parse", "HEAD^{tree}").trim();
-  console.log(`subir ${head.slice(0, 12)} (árbol ${arbolHead.slice(0, 12)}) desde ${rama}${ensayo ? " · ENSAYO: no se empuja nada" : ""}`);
+  const head = git("rev-parse", "HEAD").trim(), arbolHead = git("rev-parse", "HEAD^{tree}").trim(), entre = entreMainYPruebas(head);
+  console.log(`subir ${head.slice(0, 12)} (árbol ${arbolHead.slice(0, 12)}) desde ${t.propia ? rama : `${t.local || "una HEAD separada"} (la evidencia, de la rama remota de trabajo ${rama})`}${ensayo ? " · ENSAYO: no se empuja nada" : ""}`);
   // a., b. y c. con lo de verdad: git, la API (main y la evidencia con ioReal), las comprobaciones locales y las pruebas de lo tocado.
   const d = await decidirSubida({ ensayo, sinViaRapida, io: {
     rama,
     decir: (l) => console.log(l),
-    base: () => comprobarBase({ limpio: !git("status", "--porcelain").trim(), sucios: estadoSucio(), mainEsAncestro: gitOk("merge-base", "--is-ancestor", "origin/main", "HEAD"), pruebasEsAncestro: gitOk("merge-base", "--is-ancestor", "origin/pruebas", "HEAD") }),
+    base: () => comprobarBase({ limpio: !git("status", "--porcelain").trim(), sucios: estadoSucio(), mainEsAncestro: gitOk("merge-base", "--is-ancestor", "origin/main", "HEAD"), pruebasEsAncestro: gitOk("merge-base", "--is-ancestor", "origin/pruebas", "HEAD"), entre,
+      sueltas: instantaneasSueltas(git("log", "--format=%H%x00%B%x01", "origin/main..HEAD").split("\x01").map((x) => x.replace(/^\n/, "")).filter(Boolean).map((x) => { const [sha, mensaje = ""] = x.split("\0"); return { sha, mensaje }; })) }),
     main: () => leerMain(repo),
     planear: (o) => planear({ base: "origin/main", cabeza: "HEAD", mas: [], sinViaRapida: o.sinViaRapida, main: o.main }),
     locales: (ls) => correrLocales(ls),
@@ -2187,10 +2663,10 @@ async function cmdSubir({ ensayo, sinViaRapida = false }) {
   } });
   const { falta, p, rapida, deCodigo } = d;
   const remotaRama = (() => { try { return git("ls-remote", "origin", `refs/heads/${rama}`).split(/\s/)[0]; } catch { return ""; } })();
-  const plan = planDeEmpuje({ clases: p.c.clases, rama, remotaRama, head });
+  const plan = planDeEmpuje({ clases: clasesDelEmpuje(p.c.clases, entre), rama, remotaRama, head, propia: t.propia, remotaEsAncestro: SHA40.test(remotaRama) && gitOk("merge-base", "--is-ancestor", remotaRama, "HEAD") });
   if (!d.empujar) {
     console.log(`${falta ? `no se sube: ${falta} cosa(s) FALTA` : "ensayo: todo está"} · empujaría, en este orden:`);
-    for (const s of plan) console.log(`  · ${s.tipo === "push" ? "git " + s.args.join(" ") : s.tipo === "esperar-imagenes" ? "esperar «verificación · imágenes» en verde en la corrida de ese push a main" : "git ls-remote: main y pruebas en " + head.slice(0, 12)}`);
+    for (const s of plan) console.log(`  · ${s.tipo === "push" ? "git " + s.args.join(" ") : s.tipo === "esperar-imagenes" ? "esperar «verificación · imágenes» en verde en la corrida de ese push a main" : s.tipo === "nota" ? s.linea : "git ls-remote: main y pruebas en " + head.slice(0, 12)}`);
     if (rapida) console.log(`  · y al final diría dónde corren DESPUÉS la punta a punta y «al revés» (vía rápida de ${deCodigo ? "código, AV" : "diseño, AL"}), sin esperarlas`);
     console.log(`  · y al final: ${ordenVigilar(head)}`);
     return falta ? 1 : 0;
@@ -2201,7 +2677,8 @@ async function cmdSubir({ ensayo, sinViaRapida = false }) {
       const r = spawnSync("git", s.args, { cwd: RAIZ, encoding: "utf8" });
       if (r.status !== 0) { console.log(`FALTA: git ${s.args.join(" ")} falló: ${(r.stderr || "").trim().split("\n").slice(-2).join(" · ")}`); return 1; }
       console.log(`CORRIÓ: git ${s.args.join(" ")}`);
-    } else if (s.tipo === "esperar-imagenes") {
+    } else if (s.tipo === "nota") console.log(s.linea);
+    else if (s.tipo === "esperar-imagenes") {
       let run = null;
       for (let i = 0; i < 24 && !run; i++) { await esperar(SONDEO_MS); run = (api(`repos/${repo}/actions/workflows/ci.yml/runs?event=push&branch=main&head_sha=${head}&per_page=5`).workflow_runs ?? [])[0] ?? null; }
       if (!run) { console.log("FALTA: no apareció la corrida del push a main (main quedó empujado; pruebas NO)"); return 1; }
@@ -2303,6 +2780,17 @@ export function avisoSoloDocumentos(trabajos = []) {
   if (largos.some((j) => j?.conclusion && j.conclusion !== "skipped")) return "";
   return "AVISO: en esta corrida no corrieron los carriles largos (punta a punta, al revés, dispositivos): ¿un push de solo documentos de trabajo? Su verde no dice nada de ellos; lo de main lo dice la corrida de main del último cambio de código";
 }
+/** 3 dic · Por qué una corrida cancelada es roja: un trabajo en failure o timed_out, sin contar «la tubería» ni «cortar al primer rojo»; o la
+    constancia que dejaría ese trabajo antes de cancelar (su paso «La constancia del corte…» en success: el que pasó su tope queda «cancelled»). El
+    corte al primer rojo en ci.yml quedó aparcado (hoy no hay ese trabajo); la regla queda por si vuelve. Vacío = la canceló otra cosa (en main, un
+    push más nuevo que reemplazó a la que esperaba): --vigilar busca la que la reemplazó. */
+export function cortadaAlPrimerRojo(trabajos) {
+  const js = Array.isArray(trabajos) ? trabajos : [];
+  const rojos = js.filter((j) => !/^(la tubería|cortar al primer rojo)/.test(nombreJ(j)) && ["failure", "timed_out"].includes(j?.conclusion));
+  if (rojos.length) return rojos.map((j) => `«${nombreJ(j)}» ${j.conclusion}`);
+  const constancia = js.some((j) => /^cortar al primer rojo/.test(nombreJ(j)) && (Array.isArray(j?.steps) ? j.steps : []).some((p) => /^La constancia del corte/.test(String(p?.name ?? "")) && p?.conclusion === "success"));
+  return constancia ? ["el vigía dejó su constancia del corte: un trabajo terminó cancelado por su tope de tiempo con la corrida viva; cuál, en «la tubería»"] : [];
+}
 /** La corrida que reemplazó a una cancelada (la concurrencia de ci.yml cancela la de main cuando llega otro push) y que cubre el commit: la siguiente
     corrida de ci.yml de un push a main, más nueva, cuyo commit desciende del vigilado. esAncestro(a, b): ¿a es ancestro de b? */
 export function reemplazoDe(corridas, cancelada, sha, esAncestro, repo = REPO) {
@@ -2311,7 +2799,8 @@ export function reemplazoDe(corridas, cancelada, sha, esAncestro, repo = REPO) {
 }
 
 /** --vigilar con un io inyectable (los casos le dan uno de mentira): la corrida del push a main de ESE commit; se espera a que TERMINE (sondeo propio);
-    si la canceló un push más nuevo, se dice «reemplazada por X» y se vigila la que cubre el commit; se dice el intento; se avisa si no corrieron los
+    si se canceló con un trabajo rojo (cortadaAlPrimerRojo), se dice «CANCELADA con un trabajo rojo…» y es roja; si la canceló un push más nuevo, se dice
+    «reemplazada por X» y se vigila la que cubre el commit; se dice el intento; se avisa si no corrieron los
     carriles largos. → { ok } (ok solo en verde, en el primer intento). io: { corridasDe(sha), corridasMain(), corrida(id), trabajos(id), registro(id),
     esAncestro(a, b), esperar(), decir(l) }. */
 export async function vigilar({ sha, io, repo = REPO, vueltas = { aparecer: 48, terminar: 600, reemplazo: 24, reemplazos: 5 } }) {
@@ -2334,6 +2823,12 @@ export async function vigilar({ sha, io, repo = REPO, vueltas = { aparecer: 48, 
     if (!fin) { io.decir(`FALTA: la corrida ${run.id} no terminó mientras la vigilaba: vuelve a vigilarla`); return { ok: false }; }
     run = fin;
     if (run.conclusion !== "cancelled" || n >= vueltas.reemplazos) break;
+    // 3 dic · Cancelada con un trabajo rojo: es roja, no hay reemplazo que buscar (otra corrida en verde no borra este rojo, AG). Un fallo de la API
+    // al leer sus trabajos se reintenta una vez; sin poder leerlos no sé si tenía un trabajo rojo: cualquier duda = roja.
+    let jc;
+    try { jc = await io.trabajos(run.id); } catch { await io.esperar(); try { jc = await io.trabajos(run.id); } catch (e) { io.decir(`la corrida ${run.id} se canceló y no pude leer sus trabajos (dos veces: ${motivoDe(e)}): no sé si tenía un trabajo rojo; cualquier duda = roja, no busco reemplazo`); break; } }
+    const corte = cortadaAlPrimerRojo(jc);
+    if (corte.length) { io.decir(`CANCELADA con un trabajo rojo: la corrida ${run.id} se canceló con un trabajo rojo (${corte.join(" · ")}): es roja, no busco reemplazo`); break; }
     let sig = null;
     for (let i = 0; i < vueltas.reemplazo && !sig; i++) {
       sig = reemplazoDe(await io.corridasMain(), run, sha, io.esAncestro, repo);
@@ -2524,6 +3019,144 @@ async function casos() {
   ok(!E({ completa: true }).ok, "toca .github/ y la corrida es una dirigida → FALTA (hace falta la completa)");
   ok(E({ completa: true, trabajos: trabajos({ completa: true }), registro: reg(ev({ solo: "todas", entradas: { alcance: "todo", partes: "8", solo: "" } })) }).ok, "toca .github/ y hay una corrida completa en verde de ese árbol → vale");
   ok(!E({ completa: true, trabajos: trabajos({ completa: true, sin: /^dispositivo · galaxy/ }), registro: reg(ev({ solo: "todas", entradas: { alcance: "todo", partes: "8", solo: "" } })) }).ok, "corrida «completa» a la que le falta un dispositivo → FALTA");
+  // 3 dic (punto 5, cambia AG) · Repetir solo lo que falló por la red: la clasificación de cada trabajo rojo del intento 1 (firmas sí / no), la
+  // decisión de pedir el reintento, el intento 2 como evidencia y su cableado en buscarEvidencia.
+  {
+    const T = (l) => `2026-12-03T18:32:14.3523211Z ${l}`;
+    const reg47 = (error = "##[error]Unable to download artifact(s): Failed to GetSignedArtifactURL: Unable to make request: ECONNRESET", accion = "Run actions/download-artifact@v4") => [
+      "Current runner version: '2.330.0'", "##[group]Run actions/checkout@v4", "Syncing repository: devpayxer/tolatino", "##[endgroup]",
+      "##[group]Run pnpm install --frozen-lockfile", "Done in 989ms using pnpm v10.28.0", "##[group]Run ./.github/actions/entorno-pruebas", "##[endgroup]",
+      "##[start-action display=La máquina (núcleos, memoria y carga al empezar);id=__self.__run]", "##[group]Run echo \"núcleos: $(nproc)\"; free -m; uptime", "núcleos: 4",
+      "##[end-action id=__self.__run;outcome=success;conclusion=success;duration_ms=22]",
+      `##[start-action display=${accion};id=__self.__actions_download-artifact]`, "##[group]Run actions/download-artifact@v4", "Downloading single artifact", error,
+      "If you are using self-hosted runners, please make sure your runner has access to all GitHub endpoints",
+      "##[end-action id=__self.__actions_download-artifact;outcome=failure;conclusion=failure;duration_ms=706]",
+      "##[start-action display=La web construida en su sitio;id=__self.__run_2]", "##[end-action id=__self.__run_2;outcome=skipped;conclusion=skipped;duration_ms=0]",
+      "##[group]Run grep -h \"[subida]\" \"$RUNNER_TEMP/salida/server.log\" 2>/dev/null | tail -n 20 || true", "##[group]Run actions/upload-artifact@v4", "Artifact name is valid!",
+      "##[warning]Node.js 20 is deprecated. The following actions target Node.js 20",
+    ].map(T).join("\n");
+    const PASO = (name, conclusion = "success") => ({ name, status: "completed", conclusion });
+    const AL3 = (x = {}) => ({ id: 144497731795, name: "punta a punta · al revés · 3/6", status: "completed", conclusion: "failure", steps: [PASO("Set up job"), PASO("Run actions/checkout@v4"), PASO("Run pnpm install --frozen-lockfile"), PASO("Run ./.github/actions/entorno-pruebas", "failure"), PASO("Post Run actions/checkout@v4")], ...x });
+    const TUB = (paso = "Cada parte terminó en verde (una parte saltada cuenta como roja, salvo en una corrida parcial a mano o un push de solo documentos)") => ({ id: 144510238315, name: "la tubería (verde si todo lo que esta corrida pide salió en verde; el resumen dice qué no corr...", status: "completed", conclusion: "failure", steps: [PASO("Set up job"), PASO("Inestables de toda la corrida (más de 3 = roja)"), PASO(paso, "failure")] });
+    let f = fallaDeInfra({ trabajo: AL3(), registro: reg47() });
+    ok(f.ok && /ECONNRESET/.test(f.firma) && f.paso === "Run actions/download-artifact@v4" && /GetSignedArtifactURL/.test(f.texto), `infra: el caso de 47174095173 (ECONNRESET al bajar el artefacto «web» dentro del entorno de pruebas) → SÍ, con su firma (${f.ok ? f.firma : f.motivo})`);
+    const PRUEBAS = "Run node pruebas/correr.mjs --grupo alreves --parte 3/6";
+    const regPruebas = (lineas) => [`##[group]Run actions/checkout@v4`, "##[endgroup]", `##[group]${PRUEBAS}`, ...lineas].map(T).join("\n");
+    const ALP = (x = {}) => AL3({ steps: [PASO("Set up job"), PASO("Run actions/checkout@v4"), PASO(PRUEBAS, "failure")], ...x });
+    f = fallaDeInfra({ trabajo: ALP(), registro: regPruebas(["✗ alreves9vd: Error: read ECONNRESET", "    at TLSWrap.onStreamRead (node:internal/stream_base_commons:216:20)", "##[error]Process completed with exit code 1."]) });
+    ok(!f.ok && /no es de infraestructura/.test(f.motivo), `infra: una prueba que falla con ECONNRESET en la salida de la app → NO (${f.motivo})`);
+    f = fallaDeInfra({ trabajo: AL3({ steps: [PASO("Set up job"), PASO("Run actions/download-artifact@v4", "failure")] }), registro: regPruebas(["##[error]read ECONNRESET"]) });
+    ok(!f.ok && /fuera de un paso de infraestructura/.test(f.motivo), `infra: el «##[error]» con ECONNRESET sale de un paso de pruebas (aunque la API culpe a un paso de infraestructura) → NO (${f.motivo})`);
+    f = fallaDeInfra({ trabajo: ALP(), registro: reg47() });
+    ok(!f.ok && /no es de infraestructura/.test(f.motivo), "infra: la API dice que el paso rojo es el de pruebas (aunque el registro traiga un ECONNRESET de artefacto) → NO");
+    f = fallaDeInfra({ trabajo: AL3(), registro: reg47("##[error]Unable to download artifact(s): Artifact not found for name: web") });
+    ok(!f.ok && /sin firma/.test(f.motivo), "infra: el artefacto no existe (no es la red: el trabajo que lo sube no lo subió) → NO");
+    f = fallaDeInfra({ trabajo: AL3(), registro: reg47("##[error]connect ECONNREFUSED 127.0.0.1:5432", "Una base NUEVA (migraciones + semilla del sandbox + ayuda) y Garage") });
+    ok(!f.ok && /no es de infraestructura/.test(f.motivo), "infra: un ECONNREFUSED dentro de «Una base NUEVA (migraciones…)» del entorno de pruebas (la base, no la red de GitHub) → NO");
+    f = fallaDeInfra({ trabajo: AL3({ conclusion: "cancelled" }), registro: reg47() });
+    ok(!f.ok, "infra: un trabajo cancelado (o fuera de tiempo) no se repite así → NO");
+    f = fallaDeInfra({ trabajo: AL3(), registro: "" });
+    ok(!f.ok && /sin su registro/.test(f.motivo), "infra: sin el registro no se puede demostrar → NO");
+    f = fallaDeInfra({ trabajo: AL3({ steps: [PASO("Set up job"), PASO("Run actions/checkout@v4", "failure")] }), registro: ["##[group]Run actions/checkout@v4", "##[error]fatal: unable to access 'https://github.com/devpayxer/tolatino/': Could not resolve host: github.com", "##[error]The process '/usr/bin/git' failed with exit code 128"].map(T).join("\n") });
+    ok(f.ok && /resolve host|conexión/.test(f.firma + f.texto), `infra: el checkout sin red (Could not resolve host) y la línea de git que lo sigue → SÍ (${f.ok ? f.firma : f.motivo})`);
+    f = fallaDeInfra({ trabajo: AL3({ steps: [PASO("Set up job"), PASO("Run actions/checkout@v4", "failure")] }), registro: ["##[group]Run actions/checkout@v4", "##[error]The process '/usr/bin/git' failed with exit code 128"].map(T).join("\n") });
+    ok(!f.ok, "infra: el checkout que falla sin firma de red (solo «git failed with exit code 128») → NO");
+    f = fallaDeInfra({ trabajo: AL3({ steps: [PASO("Set up job"), PASO("Run actions/setup-node@v4", "failure")] }), registro: ["##[group]Run actions/setup-node@v4", "##[error]The runner has received a shutdown signal. This can happen when the runner service is stopped, or a manually started runner is canceled."].map(T).join("\n") });
+    ok(f.ok && /runner/.test(f.firma), "infra: el runner apagado durante un paso de preparación → SÍ");
+    f = fallaDeInfra({ trabajo: ALP(), registro: regPruebas(["##[error]The runner has received a shutdown signal. This can happen when the runner service is stopped, or a manually started runner is canceled."]) });
+    ok(!f.ok, "infra: el runner apagado DURANTE las pruebas (puede ser la memoria de la app) → NO");
+    let q = reintentoDeRed({ trabajos: [J("tipos · build · guardianes"), AL3(), TUB()], registros: { [AL3().id]: reg47() } });
+    ok(q.ok && q.firmas.length === 1 && /al revés · 3\/6/.test(lineaDeFirmas(q.firmas)) && /ECONNRESET/.test(lineaDeFirmas(q.firmas)), `infra: intento 1 rojo solo por la red (+ «la tubería» roja en «Cada parte terminó en verde») → SÍ: ${q.ok ? lineaDeFirmas(q.firmas).slice(0, 120) : q.motivo}`);
+    q = reintentoDeRed({ trabajos: [AL3(), { ...ALP(), id: 9 }, TUB()], registros: { [AL3().id]: reg47(), 9: regPruebas(["##[error]Process completed with exit code 1."]) } });
+    ok(!q.ok, "infra: una roja de red y otra de pruebas en el intento 1 → NO (una roja de pruebas nunca se blanquea)");
+    q = reintentoDeRed({ trabajos: [AL3(), TUB("Inestables de toda la corrida (más de 3 = roja)")], registros: { [AL3().id]: reg47() } });
+    ok(!q.ok && /la tubería/.test(q.motivo), "infra: «la tubería» roja por las inestables (más de 3) → NO");
+    q = reintentoDeRed({ trabajos: [J("web · x", "failure"), TUB()], registros: {} });
+    ok(!q.ok, "infra: un trabajo rojo sin sus pasos ni su registro → NO");
+    ok(!reintentoDeRed({ trabajos: [J("web · x"), TUB()] }).ok && !reintentoDeRed({ trabajos: [] }).ok, "infra: sin ningún rojo de infraestructura (solo la tubería) o sin trabajos → NO");
+    const R47 = (x = {}) => ({ id: 47174095173, path: ".github/workflows/ci.yml", repository: { full_name: REP }, status: "completed", conclusion: "failure", run_attempt: 1, ...x });
+    const tr1 = [J("tipos · build · guardianes"), AL3(), TUB()], rg1 = { [AL3().id]: reg47() };
+    let dr = decidirReintento({ run: R47(), trabajos: tr1, registros: rg1, repo: REP });
+    ok(dr.pedir && dr.firmas.length === 1, "reintento: intento 1 rojo solo por la red → se pide UNA vez");
+    ok(!decidirReintento({ run: R47({ run_attempt: 2 }), trabajos: tr1, registros: rg1, repo: REP }).pedir && !decidirReintento({ run: R47({ conclusion: "success" }), trabajos: tr1, registros: rg1, repo: REP }).pedir
+      && !decidirReintento({ run: R47({ conclusion: "cancelled" }), trabajos: tr1, registros: rg1, repo: REP }).pedir && !decidirReintento({ run: R47({ path: ".github/workflows/otro.yml" }), trabajos: tr1, registros: rg1, repo: REP }).pedir,
+      "reintento: nunca en el intento 2 (una sola vez), ni verde, cancelada u otro flujo");
+    // El intento 2 como evidencia.
+    const red = reintentoDeRed({ trabajos: tr1, registros: rg1 });
+    let v = E({ run: run({ run_attempt: 2 }), registro: reg(ev({ intento: 2 })), reintento: red });
+    ok(v.ok && v.firmas?.length === 1, `evidencia: el intento 2, con el intento 1 caído solo por la red → vale y trae la firma (${v.ok ? "vale" : v.motivo})`);
+    ok(!E({ run: run({ run_attempt: 2 }), registro: reg(ev({ intento: 2 })) }).ok && /intento 2/.test(E({ run: run({ run_attempt: 2 }), registro: reg(ev({ intento: 2 })) }).motivo)
+      && !E({ run: run({ run_attempt: 2 }), registro: reg(ev({ intento: 2 })), reintento: reintentoDeRed({ trabajos: [AL3(), { ...ALP(), id: 9 }, TUB()], registros: { ...rg1, 9: regPruebas(["##[error]Process completed with exit code 1."]) } }) }).ok,
+      "evidencia: el intento 2 sin mirar el intento 1, o con una roja de pruebas en el intento 1 → FALTA");
+    ok(!E({ run: run({ run_attempt: 3 }), registro: reg(ev({ intento: 3 })), reintento: red }).ok && !E({ run: run({ run_attempt: 2 }), registro: reg(ev({ intento: 1 })), reintento: red }).ok && !E({ run: run({ run_attempt: 1 }), registro: reg(ev({ intento: 2 })) }).ok,
+      "evidencia: el intento 3 nunca; y la línea EVIDENCIA tiene que ser del mismo intento que la corrida");
+    // El cableado: buscarEvidencia lee el intento 1 de la API (trabajosIntento y el registro de cada rojo) y lo pasa a evaluarCorrida.
+    const pruebasCab = { d: { pruebas: prop }, ex: { corrida: "dirigida" } };
+    const ioB = ({ t1 = tr1, regs1 = rg1, r = run({ run_attempt: 2 }) } = {}) => {
+      const tj = trabajos(), tub = tj.find((j) => /^la tubería /.test(j.name)), regs = { ...regs1, [tub.id]: reg(ev({ intento: r.run_attempt })) };
+      return { corridas: () => [r], tenerCommit: () => true, arbol: () => ARBOL, difNombres: () => [], trabajos: () => tj, registro: (id) => { if (!(id in regs)) throw new Error("sin registro"); return regs[id]; },
+        trabajosIntento: (id, n) => { if (n !== 1 || !t1) throw new Error("sin ese intento"); return t1; } };
+    };
+    let bz = await buscarEvidencia({ p: pruebasCab, rama, repo: REP, arbolHead: ARBOL, io: ioB() });
+    ok(bz.hallada?.id === 77 && bz.firmas?.length === 1, `cableado: --subir acepta el intento 2 leyendo de la API el intento 1 caído por la red (${bz.hallada ? "vale" : bz.motivos.join(" · ")})`);
+    bz = await buscarEvidencia({ p: pruebasCab, rama, repo: REP, arbolHead: ARBOL, io: ioB({ regs1: {} }) });
+    ok(!bz.hallada && /intento 2/.test(bz.motivos.join()), "cableado: sin el registro del trabajo rojo del intento 1, el intento 2 no vale");
+    bz = await buscarEvidencia({ p: pruebasCab, rama, repo: REP, arbolHead: ARBOL, io: ioB({ t1: null }) });
+    ok(!bz.hallada && /intento 1/.test(bz.motivos.join()), "cableado: sin poder leer el intento 1, el intento 2 no vale");
+    // 3 dic (punto 5, revisión) · El tope de tiempo en la preparación (47202192768: pnpm/action-setup sin salida 15 min, la corrida «cancelled»), las
+    // anotaciones de GitHub, lo cancelado por otra cosa (a mano, el corte al primer rojo), las inestables y el runner sin comunicación.
+    const TOPE = [{ annotation_level: "failure", message: "The job has exceeded the maximum execution time of 15m0s" }, { annotation_level: "warning", message: "Node.js 20 is deprecated." }, { annotation_level: "failure", message: "The operation was canceled." }];
+    const SEG = (x = {}) => ({ id: 144596577047, name: "seguridad · Semgrep (reglas propias) · dependencias", status: "completed", conclusion: "cancelled", steps: [PASO("Set up job"), PASO("Run actions/checkout@v4"), PASO("Run pnpm/action-setup@v4", "cancelled"), PASO("Run actions/setup-node@v4", "skipped"), PASO("Dependencias (nada alto ni crítico)", "skipped"), PASO("Post Run actions/checkout@v4"), PASO("Complete job")], ...x });
+    const reg202 = (fin = ["2026-12-03T21:18:23.9719128Z ##[error]The operation was canceled."]) => ["2026-12-03T21:03:24.9763546Z 550c0d4400ae4d1bbc8cc6061f55656d16425355", "2026-12-03T21:03:25.0037171Z ##[group]Run pnpm/action-setup@v4", "2026-12-03T21:03:25.0037525Z with:", "2026-12-03T21:03:25.0039641Z ##[endgroup]",
+      "2026-12-03T21:03:25.1541967Z ##[group]Running self-installer...", "2026-12-03T21:03:25.6001260Z (Use `node --trace-deprecation ...` to show where the warning was created)", ...fin, "2026-12-03T21:18:23.9824748Z Post job cleanup."].join("\n");
+    f = fallaDeInfra({ trabajo: SEG(), registro: reg202(), anotaciones: TOPE });
+    ok(f.ok && f.firma === FIRMA_TOPE && f.paso === "Run pnpm/action-setup@v4" && /exceeded the maximum execution time/.test(f.texto), `infra: el caso de 47202192768 (pnpm/action-setup colgado hasta el tope de 15 min, «The operation was canceled.») → SÍ (${f.ok ? f.firma : f.motivo})`);
+    f = fallaDeInfra({ trabajo: SEG(), registro: reg202(), anotaciones: TOPE.slice(1) });
+    ok(!f.ok && /sin la anotación del tope/.test(f.motivo), `infra: cancelado sin la anotación del tope de tiempo (a mano, la concurrencia o el corte al primer rojo) → NO (${f.motivo})`);
+    f = fallaDeInfra({ trabajo: SEG({ steps: [PASO("Set up job"), PASO("Run pnpm/action-setup@v4"), PASO("Run node pruebas/correr.mjs --grupo alreves --parte 3/6", "cancelled")] }), registro: regPruebas(["##[error]The operation was canceled."]), anotaciones: TOPE });
+    ok(!f.ok && /no es de infraestructura/.test(f.motivo), "infra: el tope de tiempo DENTRO de las pruebas (una prueba colgada) → NO");
+    f = fallaDeInfra({ trabajo: SEG(), registro: reg202(["2026-12-03T21:18:23.9719128Z ##[error]Process completed with exit code 1."]), anotaciones: TOPE });
+    ok(!f.ok && /sin firma/.test(f.motivo), "infra: el tope de tiempo con otro error en la preparación (ni «canceled» ni una firma) → NO");
+    f = fallaDeInfra({ trabajo: SEG({ conclusion: "failure" }), registro: reg202(), anotaciones: TOPE });
+    ok(!f.ok && /sin firma/.test(f.motivo), "infra: «The operation was canceled.» en un trabajo «failure» (sin el tope) no es firma → NO");
+    f = fallaDeInfra({ trabajo: SEG(), registro: reg202([]), anotaciones: TOPE });
+    ok(!f.ok && /ningún «##\[error\]»/.test(f.motivo), "infra: el tope de tiempo sin ningún «##[error]» en el registro → NO");
+    // Una acción compuesta cortada por el tope dentro de una sub-acción (sin su «end-action»): vale si la sub-acción es de preparación.
+    const regComp = (accion) => ["##[group]Run ./.github/actions/entorno-pruebas", "##[endgroup]", `##[start-action display=${accion};id=__self.__x]`, `##[group]${accion}`, "Downloading single artifact", "##[error]The operation was canceled."].map(T).join("\n");
+    const ALC = AL3({ conclusion: "cancelled", steps: [PASO("Set up job"), PASO("Run actions/checkout@v4"), PASO("Run ./.github/actions/entorno-pruebas", "cancelled"), PASO("Run node pruebas/correr.mjs --grupo alreves --parte 3/6", "skipped")] });
+    f = fallaDeInfra({ trabajo: ALC, registro: regComp("Run actions/download-artifact@v4"), anotaciones: TOPE });
+    ok(f.ok && f.firma === FIRMA_TOPE, `infra: la acción compuesta cortada por el tope mientras bajaba un artefacto (sub-acción sin terminar) → SÍ (${f.ok ? f.paso : f.motivo})`);
+    f = fallaDeInfra({ trabajo: ALC, registro: regComp("Una base NUEVA (migraciones + semilla del sandbox + ayuda) y Garage"), anotaciones: TOPE });
+    ok(!f.ok && /no es de infraestructura/.test(f.motivo), "infra: la acción compuesta cortada por el tope dentro de «Una base NUEVA (migraciones…)» → NO");
+    // Lo inestable no se pierde, y el runner sin comunicación.
+    f = fallaDeInfra({ trabajo: AL3(), registro: reg47() + "\n" + T("  ~ INESTABLE adm7i: falló una vez (x) y pasó al repetirla") });
+    ok(!f.ok && /INESTABLE/.test(f.motivo), "infra: un trabajo de red cuyo registro trae una prueba INESTABLE → NO (al repetirlo se perdería de la cuenta, AG)");
+    const SIN_COM = [{ annotation_level: "failure", message: "The hosted runner: GitHub Actions 1000123 lost communication with the server. Anything in your workflow that terminates the runner process, starves it for CPU/Memory, or blocks its network access can cause this error." }];
+    f = fallaDeInfra({ trabajo: AL3({ steps: [PASO("Set up job"), PASO("Run actions/checkout@v4", "failure")] }), registro: ["##[group]Run actions/checkout@v4", "Syncing repository: devpayxer/tolatino"].map(T).join("\n"), anotaciones: SIN_COM });
+    ok(f.ok && /runner/.test(f.firma) && /lost communication/.test(f.texto), `infra: el runner sin comunicación (anotación de GitHub) durante la preparación, con el registro cortado sin errores → SÍ (${f.ok ? f.firma : f.motivo})`);
+    f = fallaDeInfra({ trabajo: ALP(), registro: regPruebas(["✓ adm7i"]), anotaciones: SIN_COM });
+    ok(!f.ok, "infra: el runner sin comunicación DURANTE las pruebas (puede ser la memoria de la app) → NO");
+    f = fallaDeInfra({ trabajo: AL3({ steps: [PASO("Set up job"), PASO("Run actions/checkout@v4", "failure")] }), registro: ["##[group]Run actions/checkout@v4", "##[error]Process completed with exit code 1."].map(T).join("\n"), anotaciones: SIN_COM });
+    ok(!f.ok && /sin firma/.test(f.motivo), "infra: la anotación del runner sin comunicación no tapa un «##[error]» sin firma en el registro → NO");
+    f = fallaDeInfra({ trabajo: AL3(), registro: reg47("##[error]Unable to download artifact(s): write EPIPE") });
+    ok(!f.ok, "infra: EPIPE no está en la lista cerrada (puede ser un tubo de esta máquina, no la red) → NO");
+    // La corrida entera: cancelada por el tope de un trabajo en su preparación sí; cortada al primer rojo o cancelada a mano, no.
+    const tr202 = [J("tipos · build · guardianes"), SEG(), TUB()], rg202 = { [SEG().id]: reg202() };
+    dr = decidirReintento({ run: R47({ id: 47202192768, conclusion: "cancelled" }), trabajos: tr202, registros: rg202, anotaciones: { [SEG().id]: TOPE }, repo: REP });
+    ok(dr.pedir && dr.firmas[0].firma === FIRMA_TOPE, `reintento: 47202192768 (cancelled por el tope de «seguridad» en pnpm/action-setup) → se pide, con la firma (${dr.pedir ? lineaDeFirmas(dr.firmas).slice(0, 120) : dr.motivo})`);
+    dr = decidirReintento({ run: R47({ conclusion: "cancelled" }), trabajos: tr202, registros: rg202, anotaciones: {}, repo: REP });
+    ok(!dr.pedir && /sin la anotación del tope/.test(dr.motivo), "reintento: la misma corrida sin poder leer las anotaciones → no se pide");
+    const CORTE = (x = {}) => ({ id: 5, name: "punta a punta · todas las fases · 2/8", status: "completed", conclusion: "cancelled", steps: [PASO("Set up job"), PASO("Run node pruebas/correr.mjs --grupo regresion", "cancelled")], ...x });
+    dr = decidirReintento({ run: R47({ conclusion: "cancelled" }), trabajos: [AL3(), CORTE(), { ...J("cortar al primer rojo de verdad (vigía de la corrida)"), conclusion: "cancelled" }, TUB()], registros: { [AL3().id]: reg47(), 5: regPruebas(["##[error]The operation was canceled."]) }, anotaciones: { 5: [{ annotation_level: "failure", message: "The run was canceled by @github-actions[bot]." }] }, repo: REP });
+    ok(!dr.pedir && /sin la anotación del tope/.test(dr.motivo), `reintento: una corrida CORTADA al primer rojo (lo demás cancelado por el vigía) → no se pide aunque el primer rojo sea de red (${dr.motivo})`);
+    ok(!decidirReintento({ run: R47({ conclusion: "cancelled" }), trabajos: tr1, registros: rg1, repo: REP }).pedir && /ningún trabajo pasó su tope/.test(decidirReintento({ run: R47({ conclusion: "cancelled" }), trabajos: tr1, registros: rg1, repo: REP }).motivo),
+      "reintento: cancelada sin ningún trabajo cortado por su tope (la canceló otra cosa) → no se pide");
+    // El cableado de las anotaciones: buscarEvidencia las lee del intento 1 (io.anotaciones) para el tope de tiempo.
+    bz = await buscarEvidencia({ p: pruebasCab, rama, repo: REP, arbolHead: ARBOL, io: { ...ioB({ t1: tr202, regs1: rg202 }), anotaciones: (id) => (Number(id) === SEG().id ? TOPE : []) } });
+    ok(bz.hallada?.id === 77 && bz.firmas?.[0]?.firma === FIRMA_TOPE, `cableado: --subir acepta el intento 2 de una corrida cancelada por el tope de la preparación leyendo las anotaciones del intento 1 (${bz.hallada ? "vale" : bz.motivos.join(" · ")})`);
+    bz = await buscarEvidencia({ p: pruebasCab, rama, repo: REP, arbolHead: ARBOL, io: ioB({ t1: tr202, regs1: rg202 }) });
+    ok(!bz.hallada && /anotación del tope/.test(bz.motivos.join()), "cableado: sin las anotaciones del intento 1, el tope de tiempo no se demuestra y el intento 2 no vale");
+  }
   ok(evidenciaDelRegistro(reg()).ok && !evidenciaDelRegistro('EVIDENCIA {"sha":"x"}').ok && !evidenciaDelRegistro(reg(ev({ solo: ["--grupo"] }))).ok, "la línea EVIDENCIA se lee con la hora delante y se rechaza si le falta algo");
   // 24 nov (revisión de bc9a893) · Primer intento siempre, y los trabajos fijos presentes y en verde.
   ok(NO(E({ run: run({ run_attempt: 2 }) }), /intento 2/) && NO(E({ run: run({ run_attempt: undefined }) }), /intento/), "evidencia de un segundo intento de la corrida (volver a correr lo que falló) → FALTA (AG)");
@@ -2593,6 +3226,13 @@ async function casos() {
     ok(NO(C({ r2: R2(undefined, { trabajos: trabajos({ rojo: /^la tubería / }) }) }), /R2:/) && NO(C({ r2: R2(undefined, { run: { conclusion: "failure" } }) }), /R2:/) && NO(C({ r2: R2(undefined, { trabajos: trabajos({ sin: /^punta a punta · al revés · 2\/6/ }) }) }), /al revés/), "cadena: R2 que no pasa lo de siempre (corrida o tubería no verde, «al revés» no entero) → FALTA");
     ok(NO(C({ r2: R2(undefined, { trabajos: trabajos({ sin: /^punta a punta · todas las fases · 2\/4/ }) }) }), /R2: la punta a punta no corrió entera/), "cadena: a R2 le falta una parte de «todas las fases» → FALTA (sus pruebas no corrieron todas)");
     ok(NO(C({ r2: R2(undefined, { run: { run_attempt: 2 } }) }), /R2: es el intento 2/) && NO(C({ r2: R2(undefined, { ev: { intento: 2 } }) }), /R2: la línea EVIDENCIA es del intento 2/), "cadena: R2 de un segundo intento (la corrida o su EVIDENCIA) → FALTA (AG)");
+    // 3 dic (punto 5) · R2 en su intento 2 vale solo con su intento 1 caído SOLO por la infraestructura (lo que buscarEvidencia lee y le pasa).
+    {
+      const deRed = { ok: true, firmas: [{ trabajo: "punta a punta · todas las fases · 1/4", paso: "Run actions/download-artifact@v4", firma: FIRMAS_INFRA[0][0], texto: "Unable to make request: ECONNRESET" }] };
+      const r2b = (reintento) => ({ ...R2(undefined, { run: { run_attempt: 2 }, ev: { intento: 2 } }), reintento });
+      ok(C({ r2: r2b(deRed) }).ok && NO(C({ r2: r2b(null) }), /R2: es el intento 2/) && NO(C({ r2: r2b({ ok: false, motivo: "una roja de pruebas" }) }), /R2: es el intento 2/),
+        "cadena: R2 en su intento 2 vale con el intento 1 caído solo por la red (reintento); sin él, o con una roja de pruebas en el intento 1 → FALTA");
+    }
     ok(NO(C({ r2: R2(undefined, { run: { id: 60 } , ev: { corrida: 60 } }) }), /no es posterior a R1/), "cadena: R2 anterior a R1 → FALTA");
     ok(NO(C({ completa: true }), /\.github/), "cadena: la entrega toca .github/ (completa) → la cadena no vale");
     // Lo que cambió entre A y HEAD: sin arreglo no hay repaso, y con herramientas del CI tampoco.
@@ -2868,7 +3508,14 @@ async function casos() {
         `main: el push rojo y después la programada verde del MISMO commit → duda, no verde (AG: otra pasada no cuenta) (${m.motivo})`);
     }
     ok(EM([RM(9002, "success")], { shaMain: s(1) }).estado === "duda" && EM([RM(9002, "success")], { cubre: (x) => x === s(9002) }).estado === "verde" && EM([RM(9002, "success")]).estado === "duda", "main: la verde de otro commit → duda; de un ancestro que difiere solo en documentos (cubre) → verde");
-    ok(EM([RM(9003, "cancelled")], { shaMain: s(9003) }).estado === "duda" && EM([RM(9004, "failure", { event: "workflow_dispatch" }), RM(9005, "failure", { head_branch: "x" }), RM(9006, "failure", { repository: { full_name: "x/y" } })]).estado === "duda", "main: cancelada, o solo corridas de otro evento, rama o repo → duda");
+    ok(EM([RM(9004, "failure", { event: "workflow_dispatch" }), RM(9005, "failure", { head_branch: "x" }), RM(9006, "failure", { repository: { full_name: "x/y" } })]).estado === "duda", "main: solo corridas de otro evento, rama o repo → duda");
+    // 3 dic · Una corrida cancelada (con un trabajo rojo o a mano) en main es roja: allí la concurrencia no cancela una que corre.
+    {
+      const c1 = EM([RM(9003, "cancelled")], { shaMain: s(9003) }), c2 = EM([RM(9002, "success"), RM(9003, "cancelled", { event: "schedule" })], { shaMain: s(9002) });
+      ok(c1.estado === "rojo" && /corrida 9003 cancelada\)/.test(c1.motivo) && c2.estado === "rojo" && /la programada/.test(c2.motivo) && EM([RM(9002, "success"), RM(9001, "cancelled")], { shaMain: s(9002) }).estado === "verde",
+        `main: la más nueva cancelada (push o programada) → rojo, nunca duda; una cancelada vieja no tapa la verde más nueva (${c1.motivo})`);
+      ok(frenoDeCodigo({ main: c1, local: { ok: true } }).startsWith(c1.motivo), "main cancelada: la vía rápida de código no sube (primero se arregla)");
+    }
     // leerMain, con la API y git de mentira.
     {
       const sM = s(7), urls = [];
@@ -3235,9 +3882,17 @@ async function casos() {
       f = FCI(); a = await AC({ ci: f, sinLocal: true, disco: { ok: false, linea: "FALTA: poco disco libre" } });
       ok(a.ok && !a.discos.length, "disco: --sin-local no corre nada aquí → no hay disco que mirar");
       {
-        const poco = comprobarDisco({ conCopia: true, env: { ...process.env, PRUEBAS_DISCO_LIBRE_SIMULADO_MB: "10" } }), mucho = comprobarDisco({ conCopia: true, env: { ...process.env, PRUEBAS_DISCO_LIBRE_SIMULADO_MB: "1000000" } });
-        ok(!poco.ok && /^FALTA: poco disco libre: no lancé nada/.test(poco.linea) && /node pruebas\/correr\.mjs --limpiar/.test(poco.linea) && /docker ps -a/.test(poco.linea) && /git worktree/.test(poco.linea) && mucho.ok && /^CORRIÓ: disco:/.test(mucho.linea),
-          "disco: comprobarDisco con poco espacio SIMULADO (PRUEBAS_DISCO_LIBRE_SIMULADO_MB) → FALTA con las órdenes para liberar; con mucho → CORRIÓ");
+        // 3 dic · Los contenedores parados se INYECTAN (antes se le preguntaba a Docker y el caso salía rojo o verde según lo que hubiera parado en la
+        // máquina: «docker ps -a» solo sale sin ninguno parado). Los dos textos, cada uno con su lista.
+        const SIM = { ...process.env, PRUEBAS_DISCO_LIBRE_SIMULADO_MB: "10" }, conParados = (parados) => (o) => DISCO.comprobar({ ...o, parados });
+        const poco = comprobarDisco({ conCopia: true, env: SIM, comprobar: conParados([]) }), mucho = comprobarDisco({ conCopia: true, env: { ...process.env, PRUEBAS_DISCO_LIBRE_SIMULADO_MB: "1000000" }, comprobar: conParados([]) });
+        const uno = comprobarDisco({ conCopia: true, env: SIM, comprobar: conParados(["tlprueba-zz-1"]) }), sinDocker = comprobarDisco({ conCopia: true, env: SIM, comprobar: conParados(null) });
+        const comun = (x) => !x.ok && /^FALTA: poco disco libre: no lancé nada/.test(x.linea) && /node pruebas\/correr\.mjs --limpiar/.test(x.linea) && /git worktree/.test(x.linea);
+        ok(comun(poco) && /\(ninguno parado ahora\) mira: docker ps -a --filter "name=tlprueba-"/.test(poco.linea) && !/docker rm -v tlprueba-/.test(poco.linea) && mucho.ok && /^CORRIÓ: disco:/.test(mucho.linea),
+          "disco: comprobarDisco con poco espacio SIMULADO (PRUEBAS_DISCO_LIBRE_SIMULADO_MB) y ningún contenedor parado → FALTA con las órdenes para liberar y «docker ps -a» para mirar; con mucho → CORRIÓ");
+        ok(comun(uno) && /docker rm -v tlprueba-zz-1 && docker volume rm tlprueba-zz-1-data/.test(uno.linea) && !/ninguno parado ahora/.test(uno.linea),
+          "disco: con un contenedor de pruebas parado, la orden exacta para quitarlo y su volumen (inyectado: no depende de lo que haya parado en la máquina)");
+        ok(comun(sinDocker) && /\(no pude preguntar a Docker\) mira: docker ps -a/.test(sinDocker.linea), "disco: sin poder preguntar a Docker, lo dice y da la orden para mirar");
       }
     }
     {
@@ -3349,7 +4004,7 @@ async function casos() {
       const VG = async ({ lista = [RV(10)], estados = {}, main = [], trabajos = LARGO, anc = () => false } = {}) => {
         const dichas = [], cola = Object.fromEntries(Object.entries(estados).map(([k, v]) => [k, [...v]]));
         const io = { corridasDe: async () => lista, corridasMain: async () => main, corrida: async (id) => { const c = cola[id] ?? [lista.find((r) => r.id === Number(id)) ?? null]; return c.length > 1 ? c.shift() : c[0]; },
-          trabajos: async () => trabajos, registro: async () => "", esAncestro: anc, esperar: async () => {}, decir: (l) => dichas.push(String(l)) };
+          trabajos: async (id) => (typeof trabajos === "function" ? trabajos(id) : trabajos), registro: async () => "", esAncestro: anc, esperar: async () => {}, decir: (l) => dichas.push(String(l)) };
         const v = await vigilar({ sha: sh, io, repo: REP, vueltas: { aparecer: 3, terminar: 10, reemplazo: 3, reemplazos: 3 } });
         return { v, dichas };
       };
@@ -3363,6 +4018,41 @@ async function casos() {
       ok(g.v.ok && g.dichas.some((l) => /se canceló: reemplazada por 11 \(commit /.test(l)), "--vigilar: una corrida cancelada porque llegó otro push dice «reemplazada por X» y vigila la que cubre el commit");
       g = await VG({ lista: [RV(10, { conclusion: "cancelled" })], main: [RV(11, { head_sha: s(12) })] });
       ok(!g.v.ok && g.dichas.some((l) => /no encuentro la que la reemplazó/.test(l)), "--vigilar: cancelada sin otra que cubra el commit → sale 1");
+      // 3 dic · Cancelada con un trabajo rojo: lo dice, sale 1 y no busca reemplazo (aunque haya una corrida más nueva en verde que cubra el commit).
+      const VIGIA = "cortar al primer rojo de verdad (vigía de la corrida)", CONSTANCIA = "La constancia del corte (qué trabajo y qué paso; la lee «la tubería»)", TUB = "la tubería (verde si todo lo que esta corrida pide salió en verde)";
+      const CORTADA = [{ name: "punta a punta · todas las fases · 3/8", status: "completed", conclusion: "failure" }, { name: "punta a punta · todas las fases · 1/8", status: "completed", conclusion: "cancelled" },
+        { name: VIGIA, status: "completed", conclusion: "success" }, { name: TUB, status: "completed", conclusion: "failure" }];
+      const CON_REEMPLAZO = { lista: [RV(10, { conclusion: "cancelled" })], main: [RV(11, { head_sha: s(12) })], estados: { 11: [RV(11, { head_sha: s(12) })] }, anc: () => true };
+      const sinReemplazo = (d) => !d.some((l) => /reemplazada por|no encuentro la que la reemplazó/.test(l));
+      g = await VG({ ...CON_REEMPLAZO, trabajos: CORTADA });
+      ok(!g.v.ok && g.dichas.some((l) => /^CANCELADA con un trabajo rojo: la corrida 10 .*«punta a punta · todas las fases · 3\/8» failure/.test(l)) && sinReemplazo(g.dichas) && g.dichas.some((l) => /^ROJO: /.test(l)),
+        "--vigilar: cancelada con un trabajo rojo (en failure) → «CANCELADA con un trabajo rojo: …», sale 1 y no busca reemplazo (aunque haya una verde más nueva)");
+      g = await VG({ lista: [RV(10, { conclusion: "cancelled" })], main: [RV(11, { head_sha: s(12) })], trabajos: [{ name: "seguridad · x", status: "completed", conclusion: "timed_out" }, ...CORTADA.slice(1)] });
+      ok(!g.v.ok && g.dichas.some((l) => /^CANCELADA con un trabajo rojo: .*«seguridad · x» timed_out/.test(l)), "--vigilar: cancelada con un trabajo timed_out → también CANCELADA con un trabajo rojo");
+      ok(!cortadaAlPrimerRojo([...CORTADA.slice(1), { name: "la tubería (x)", status: "completed", conclusion: "failure" }, { name: VIGIA, status: "completed", conclusion: "failure" }]).length && cortadaAlPrimerRojo(CORTADA).length === 1 && !cortadaAlPrimerRojo(null).length,
+        "--vigilar: «la tubería» y el propio vigía en rojo no cuentan como el corte (solo un trabajo de verdad en failure o timed_out)");
+      // El que cortó la corrida por su tope de tiempo queda «cancelled», igual que los que canceló el vigía: lo dice la constancia del corte del vigía.
+      const pasos = (c) => [{ name: "Vigilar los trabajos de la corrida (cada 20 s; corta en el primer rojo de verdad)", conclusion: "success" }, { name: CONSTANCIA, conclusion: c }, { name: "Cancelar la corrida (lo que corre se detiene; lo que espera no arranca)", conclusion: c }];
+      const TOPE = (c) => [{ name: "seguridad · dependencias", status: "completed", conclusion: "cancelled" }, { name: "punta a punta · todas las fases · 1/8", status: "completed", conclusion: "cancelled" }, { name: VIGIA, status: "completed", conclusion: "success", steps: pasos(c) }, { name: TUB, status: "completed", conclusion: "failure" }];
+      g = await VG({ ...CON_REEMPLAZO, trabajos: TOPE("success") });
+      ok(!g.v.ok && g.dichas.some((l) => /^CANCELADA con un trabajo rojo: la corrida 10 .*constancia del corte/.test(l)) && sinReemplazo(g.dichas),
+        "--vigilar: cortada por un trabajo que pasó su tope (todo «cancelled») → la constancia del corte lo dice: CANCELADA con un trabajo rojo, sale 1, sin reemplazo");
+      g = await VG({ ...CON_REEMPLAZO, trabajos: TOPE("skipped") });
+      ok(g.v.ok && g.dichas.some((l) => /se canceló: reemplazada por 11/.test(l)) && !g.dichas.some((l) => /^CANCELADA/.test(l)),
+        "--vigilar: cancelada sin corte (el vigía sin constancia, ningún trabajo en failure) → busca la que la reemplazó, como antes");
+      let leidas = 0;
+      g = await VG({ ...CON_REEMPLAZO, trabajos: () => { if (leidas++ < 2) throw new Error("la API no contesta"); return LARGO; } });
+      ok(!g.v.ok && leidas === 3 && g.dichas.some((l) => /no pude leer sus trabajos \(dos veces: .*cualquier duda = roja/.test(l)) && sinReemplazo(g.dichas),
+        "--vigilar: cancelada y sin poder leer sus trabajos dos veces seguidas → no sabe si tenía un trabajo rojo: roja, sin buscar reemplazo");
+      // Revisión de baaabc7 · Un fallo suelto de la API al leer los trabajos se reintenta una vez antes de dar rojo.
+      leidas = 0;
+      g = await VG({ ...CON_REEMPLAZO, trabajos: () => { if (leidas++ === 0) throw new Error("la API no contesta"); return CORTADA; } });
+      ok(!g.v.ok && g.dichas.some((l) => /^CANCELADA con un trabajo rojo: la corrida 10 /.test(l)) && !g.dichas.some((l) => /no pude leer sus trabajos/.test(l)) && sinReemplazo(g.dichas),
+        "--vigilar: un fallo suelto de la API al leer los trabajos de una cancelada se reintenta una vez (y se lee el trabajo rojo)");
+      leidas = 0;
+      g = await VG({ ...CON_REEMPLAZO, trabajos: (id) => { if (Number(id) === 10 && leidas++ === 0) throw new Error("la API no contesta"); return LARGO; } });
+      ok(g.v.ok && g.dichas.some((l) => /se canceló: reemplazada por 11/.test(l)) && !g.dichas.some((l) => /no pude leer sus trabajos/.test(l)),
+        "--vigilar: tras el reintento, una cancelada sin trabajo rojo busca la que la reemplazó, como antes");
       g = await VG({ trabajos: [{ name: "punta a punta · todas las fases · 1/8", status: "completed", conclusion: "skipped" }, { name: "web · x", status: "completed", conclusion: "success" }] });
       ok(g.v.ok && g.dichas.some((l) => /^AVISO: en esta corrida no corrieron los carriles largos/.test(l)) && !(await VG()).dichas.some((l) => /^AVISO/.test(l)), "--vigilar: avisa si no corrieron los carriles largos (un push de solo documentos)");
     }
@@ -3406,6 +4096,163 @@ async function casos() {
     const solos = []; await correrLocales(["guardianes"], (k, env) => { solos.push(env?.GUARDIANES_SIN_TEXTOS ?? ""); return Promise.resolve({ ok: true, linea: k }); });
     ok(solos.join() === "", "pasos locales: guardianes solos (entrega de documentos) siguen comprobando los textos");
   }
+  // 3 dic (punto 3) · Varios encargos a la vez: la rama remota de trabajo, la instantánea y su vuelta, el ancla, el cerrojo y lo que --subir hace desde un encargo.
+  {
+    const RT = "claude/trabajo", RM = [RT, "main", "pruebas", "archivo/v1-produccion"];
+    let e = elegirRamaRemota({ local: RT, remotas: RM, principal: RT });
+    ok(e.ok && e.remota === RT && e.propia, "rama remota: la copia principal (su rama existe en origin) usa la suya, como siempre");
+    e = elegirRamaRemota({ local: "worktree-agent-x", remotas: RM, principal: RT });
+    ok(e.ok && e.remota === RT && !e.propia && e.local === "worktree-agent-x", "rama remota: un encargo con rama local que no existe en origin usa la de la copia principal");
+    e = elegirRamaRemota({ local: "", remotas: RM, principal: RT });
+    ok(e.ok && e.remota === RT && !e.propia, "rama remota: con HEAD separada, también («(sin rama)» ya no lo para)");
+    ok(!elegirRamaRemota({ local: "x", remotas: RM, principal: "main" }).ok && !elegirRamaRemota({ local: "main", remotas: RM, principal: RT }).ok && !elegirRamaRemota({ local: "x", remotas: ["pruebas"], principal: "pruebas" }).ok,
+      "rama remota: nunca main ni pruebas (ni como local ni como la de la copia principal)");
+    ok(!elegirRamaRemota({ local: "x", remotas: RM, principal: "y" }).ok && /SUBIR_RAMA_REMOTA/.test(elegirRamaRemota({ local: "x", remotas: RM, principal: "y" }).motivo), "rama remota: sin ninguna en origin, para y dice cómo elegirla (no la crea)");
+    ok(elegirRamaRemota({ local: "x", env: { SUBIR_RAMA_REMOTA: RT }, remotas: RM }).remota === RT && !elegirRamaRemota({ local: "x", env: { SUBIR_RAMA_REMOTA: "nueva" }, remotas: RM }).ok
+      && !elegirRamaRemota({ local: "x", env: { SUBIR_RAMA_REMOTA: "archivo/v1-produccion" }, remotas: RM }).ok, "rama remota: SUBIR_RAMA_REMOTA manda, pero tiene que existir en origin y nunca la de producción");
+    const H = s(1), AH = s(2), T0 = s(3), AT = s(4);
+    ok(empujeDeInstantanea({ sha: H, rama: RT }).join(" ") === `push origin ${H}:refs/heads/${RT}` && empujeDeInstantanea({ sha: H, rama: "main" }) === null && empujeDeInstantanea({ sha: H, rama: "pruebas" }) === null
+      && empujeDeInstantanea({ sha: H, rama: "archivo/v1-produccion" }) === null && empujeDeInstantanea({ sha: "HEAD", rama: RT }) === null && empujeDeInstantanea({ sha: `+${H}`, rama: RT }) === null, "la instantánea solo se empuja a la rama remota de trabajo, por sha y sin forzar");
+    const mi = mensajeInstantanea({ origen: H, arbol: AH, local: "w" });
+    ok(leerInstantanea(mi)?.origen === H && leerInstantanea(mi)?.arbol === AH && leerInstantanea(mensajeVuelta({ instantanea: s(5), arbol: AT })) === null && leerInstantanea("commit normal\n\nÁrbol: " + AH) === null, "el mensaje de la instantánea dice su origen y su árbol (la vuelta y un commit normal, no)");
+    ok(JSON.stringify(instantaneasSueltas([{ sha: s(5), mensaje: mi }, { sha: s(6), mensaje: mensajeVuelta({ instantanea: s(5), arbol: AT }) }, { sha: s(7), mensaje: mi }])) === JSON.stringify([s(7)]), "una instantánea sin su vuelta en origin/main..HEAD se ve (con su vuelta, no)");
+    ok(comprobarBase({ limpio: true, mainEsAncestro: true, pruebasEsAncestro: true, sueltas: [s(7)] }).some((x) => !x.ok && /sin su vuelta/.test(x.linea)) && comprobarBase({ limpio: true, mainEsAncestro: true, pruebasEsAncestro: true }).every((x) => x.ok), "--subir para con una instantánea suelta en lo que se sube");
+    const arb = { [s(5)]: AH, [H]: AH, [s(8)]: s(9) };
+    ok(anclaDe({ sha: s(5), mensaje: mi, arbolDe: (x) => arb[x], tengo: () => true }) === H, "ancla: una instantánea se mide desde su origen (mismo árbol)");
+    ok(anclaDe({ sha: s(5), mensaje: mi, arbolDe: (x) => arb[x], tengo: () => false }) === s(5) && anclaDe({ sha: s(8), mensaje: mensajeInstantanea({ origen: H, arbol: s(9) }), arbolDe: (x) => arb[x], tengo: () => true }) === s(8)
+      && anclaDe({ sha: s(5), mensaje: "otro", arbolDe: (x) => arb[x], tengo: () => true }) === s(5) && anclaDe({ sha: s(5), mensaje: mi, arbolDe: () => { throw new Error("x"); }, tengo: () => true }) === s(5),
+      "ancla: sin el origen, con otro árbol, sin la línea o con un error, el propio commit (sin ascendencia: sin repaso ni cadena)");
+    ok(planDeEmpuje({ clases: [], rama: RT, remotaRama: s(2), head: H, propia: false }).every((x) => !x.args?.some((a) => a.includes(RT))) && planDeEmpuje({ clases: [], rama: RT, remotaRama: s(2), head: H, propia: false })[0].tipo === "nota"
+      && planDeEmpuje({ clases: [], rama: RT, remotaRama: s(2), head: H, remotaEsAncestro: false })[0].tipo === "nota" && planDeEmpuje({ clases: [], rama: RT, remotaRama: s(2), head: H, propia: false }).some((x) => x.args?.join(" ") === "push --atomic origin HEAD:main HEAD:pruebas"),
+      "--subir desde un encargo (o con la rama remota adelantada) no toca la rama remota de trabajo y sube a main y pruebas como siempre");
+    // conInstantanea con un git y un GitHub de mentira: la rama remota es una lista de commits.
+    const IN = ({ punta = T0, falla = 0, pendiente = false, lanzarFalla = false, anc = false, mover = null } = {}) => {
+      const commits = { [T0]: { arbol: AT, padres: [s(0)], mensaje: "base" }, [s(0)]: { arbol: s(10), padres: [], mensaje: "abuelo" } };
+      if (pendiente) commits[T0] = { arbol: s(11), padres: [s(0)], mensaje: mensajeInstantanea({ origen: s(12), arbol: s(11) }) };
+      // anc: HEAD desciende de la punta remota (la copia principal un commit por delante). mover(commits, punta) → la punta nueva, mientras corre lanzar.
+      if (anc) commits[H] = { arbol: AH, padres: [T0], mensaje: "el commit de HEAD" };
+      let n = 0, rem = punta, fallos = falla, suelto = 0;
+      const io = {
+        cerrojo: async () => () => { suelto++; },
+        punta: () => rem, esAncestro: (a, b) => anc && a === T0 && b === H, mensaje: (x) => commits[x]?.mensaje ?? "", padres: (x) => commits[x]?.padres ?? [], arbol: (x) => commits[x]?.arbol,
+        commit: (arbol, padre, mensaje) => { const x = (++n).toString(16).padStart(40, "e"); commits[x] = { arbol, padres: [padre], mensaje }; return x; },
+        empujar: (x, rama) => { if (rama !== RT || !empujeDeInstantanea({ sha: x, rama })) return "no"; if (fallos > 0) { fallos--; return "rechazado (non-fast-forward)"; } if (commits[x].padres[0] !== rem) return "rechazado (non-fast-forward)"; rem = x; return true; },
+        decir: (l) => dichas.push(l),
+      };
+      const dichas = [], lanzadas = [];
+      return { io, dichas, lanzadas, commits, rem: () => rem, suelto: () => suelto, lanzar: async (sha) => { lanzadas.push({ sha, arbolRemoto: commits[rem]?.arbol }); if (mover) rem = mover(commits, rem); if (lanzarFalla) throw new Error("no apareció"); return { id: 1, head_sha: sha }; } };
+    };
+    let f = IN({ punta: H });
+    let est = {}, r = await conInstantanea({ io: f.io, rama: RT, head: H, arbolHead: AH, lanzar: f.lanzar, estado: est });
+    ok(r.head_sha === H && est.sha === H && f.lanzadas.length === 1 && f.rem() === H && f.suelto() === 1, "instantánea: con la punta remota ya en HEAD, la corrida va directa sobre ella (como siempre)");
+    f = IN(); est = {};
+    r = await conInstantanea({ io: f.io, rama: RT, head: H, arbolHead: AH, local: "w", lanzar: f.lanzar, estado: est });
+    const c1 = f.lanzadas[0]?.sha, v1 = f.rem();
+    ok(c1 && est.sha === c1 && r.head_sha === c1 && f.lanzadas[0].arbolRemoto === AH && f.commits[c1].padres[0] === T0 && leerInstantanea(f.commits[c1].mensaje)?.origen === H,
+      "instantánea: un commit nuevo con el árbol de HEAD encima de la punta remota; la corrida va sobre él");
+    ok(v1 !== c1 && f.commits[v1].padres[0] === c1 && f.commits[v1].arbol === AT && f.suelto() === 1 && f.dichas.some((l) => /^CORRIÓ: vuelta/.test(l)), "instantánea: enseguida la vuelta, encima, con el árbol de antes (nada se pierde ni se reescribe) y se suelta el cerrojo");
+    f = IN({ lanzarFalla: true }); let err = "";
+    try { await conInstantanea({ io: f.io, rama: RT, head: H, arbolHead: AH, lanzar: f.lanzar }); } catch (x) { err = String(x?.message ?? x); }
+    ok(/no apareció/.test(err) && f.commits[f.rem()].arbol === AT && f.suelto() === 1, "instantánea: si lanzar falla, la vuelta se empuja igual y se suelta el cerrojo");
+    f = IN({ falla: 1 });
+    await conInstantanea({ io: f.io, rama: RT, head: H, arbolHead: AH, lanzar: f.lanzar });
+    ok(f.lanzadas.length === 1 && f.commits[f.rem()].arbol === AT && f.dichas.some((l) => /se movió/.test(l)), "instantánea: si la rama remota se movió, se repite sobre la punta nueva (nunca se fuerza)");
+    f = IN({ falla: 9 }); err = "";
+    try { await conInstantanea({ io: f.io, rama: RT, head: H, arbolHead: AH, lanzar: f.lanzar }); } catch (x) { err = String(x?.message ?? x); }
+    ok(/3 intentos/.test(err) && !f.lanzadas.length && f.rem() === T0, "instantánea: tras 3 rechazos no se lanza nada y la rama queda como estaba");
+    f = IN({ pendiente: true });
+    await conInstantanea({ io: f.io, rama: RT, head: H, arbolHead: AH, lanzar: f.lanzar });
+    const c2 = f.lanzadas[0]?.sha, d2 = f.commits[c2]?.padres[0];
+    ok(d2 && d2 !== T0 && f.commits[d2].padres[0] === T0 && f.commits[d2].arbol === s(10) && f.commits[f.rem()].arbol === s(10) && f.dichas.some((l) => /sin su vuelta/.test(l)),
+      "instantánea: una que quedó sin su vuelta (subida cortada) se devuelve primero; al final la rama tiene el árbol de antes de ella");
+    f = IN({ punta: "" }); err = "";
+    try { await conInstantanea({ io: f.io, rama: RT, head: H, arbolHead: AH, lanzar: f.lanzar }); } catch (x) { err = String(x?.message ?? x); }
+    ok(/no existe/.test(err) && !f.lanzadas.length, "instantánea: sin la rama remota no se crea ninguna ni se lanza nada");
+    // El cerrojo, en una carpeta temporal.
+    const dc = mkdtempSync(join(tmpdir(), "subir-cerrojo-")), rc = join(dc, "c.lock");
+    try {
+      const s1 = await tomarCerrojo({ ruta: rc, decir: () => {} });
+      let t = 0, ocupado = "";
+      try { await tomarCerrojo({ ruta: rc, topeMs: 10, pausaMs: 1, ahora: () => (t += 20), dormir: async () => {}, decir: () => {} }); } catch (x) { ocupado = String(x?.message ?? x); }
+      s1();
+      const s2 = await tomarCerrojo({ ruta: rc, decir: () => {} }); s2();
+      writeFileSync(rc, JSON.stringify({ pid: 999999999, desde: Date.now() }));
+      const s3 = await tomarCerrojo({ ruta: rc, vivo: () => false, decir: () => {} }); s3();
+      ok(/otro encargo/.test(ocupado) && !existsSync(rc), "cerrojo: uno a la vez entre los worktrees (el segundo espera y, pasado el tope, no lanza nada); el de un proceso muerto se quita");
+      // Revisión del punto 3 (H1) · (a) uno vacío o ilegible recién creado (su dueño aún no lo escribió) no se da por muerto; con más de 30 s, sí.
+      writeFileSync(rc, "");
+      let vacio = "";
+      try { await tomarCerrojo({ ruta: rc, topeMs: 0, dormir: async () => {}, decir: () => {} }); } catch (x) { vacio = String(x?.message ?? x); }
+      const vacioSigue = existsSync(rc) && readFileSync(rc, "utf8") === "";
+      const viejo = (Date.now() - 60_000) / 1000; utimesSync(rc, viejo, viejo);
+      const s4 = await tomarCerrojo({ ruta: rc, topeMs: 0, dormir: async () => {}, decir: () => {} });
+      const tomado = JSON.parse(readFileSync(rc, "utf8"));
+      ok(/otro encargo \(proceso \?\)/.test(vacio) && vacioSigue && tomado.pid === process.pid && typeof tomado.huella === "string", "cerrojo: uno vacío recién creado no se borra (dos entrarían a la vez); vacío de más de 30 s, sí");
+      // (c) suelta() borra solo el suyo: si el archivo ya es de otro (otro lo dio por muerto y creó el suyo), no lo toca.
+      writeFileSync(rc, JSON.stringify({ pid: 999999999, desde: Date.now(), huella: "de-otro" }));
+      s4();
+      ok(existsSync(rc) && JSON.parse(readFileSync(rc, "utf8")).huella === "de-otro", "cerrojo: suelta() no borra el cerrojo de otro (solo el de su huella)");
+      rmSync(rc, { force: true });
+      const s5 = await tomarCerrojo({ ruta: rc, decir: () => {} }); s5();
+      ok(!existsSync(rc), "cerrojo: suelta() borra el suyo");
+      // (b) quitar uno muerto: si lo apartado no es el que se vio muerto (otro ya lo quitó y creó el suyo), se devuelve; si es el mismo, se borra.
+      writeFileSync(rc, JSON.stringify({ pid: 999999999, desde: 1 }));
+      const st0 = statSync(rc), visto0 = { ino: st0.ino, mtimeMs: st0.mtimeMs, texto: readFileSync(rc, "utf8") };
+      rmSync(rc); writeFileSync(rc, JSON.stringify({ pid: process.pid, desde: Date.now(), huella: "nuevo" }));
+      quitarCerrojoMuerto(rc, visto0);
+      const devuelto = existsSync(rc) && JSON.parse(readFileSync(rc, "utf8")).huella === "nuevo";
+      const st1 = statSync(rc); quitarCerrojoMuerto(rc, { ino: st1.ino, mtimeMs: st1.mtimeMs, texto: readFileSync(rc, "utf8") });
+      ok(devuelto && !existsSync(rc) && !readdirSync(dc).some((x) => /muerto/.test(x)), "cerrojo: quitar uno muerto no borra el recién creado por otro (se aparta y se devuelve); el que sí estaba muerto se borra sin dejar restos");
+    } finally { rmSync(dc, { recursive: true, force: true }); }
+    // Revisión del punto 3 (H4) · Desde la copia principal con la punta remota detrás de HEAD: avance rápido de HEAD y la corrida sobre HEAD (sin instantánea).
+    f = IN({ anc: true }); est = {};
+    r = await conInstantanea({ io: f.io, rama: RT, head: H, arbolHead: AH, propia: true, lanzar: f.lanzar, estado: est });
+    ok(r.head_sha === H && est.sha === H && f.rem() === H && f.lanzadas.length === 1 && !Object.values(f.commits).some((c) => leerInstantanea(c.mensaje) || /^subir\.mjs · vuelta/.test(c.mensaje)) && f.suelto() === 1 && f.dichas.some((l) => /avance rápido/.test(l)),
+      "instantánea: desde la copia principal con la punta remota ancestro de HEAD, HEAD se empuja en avance rápido y la corrida va sobre HEAD (sin instantánea ni vuelta)");
+    f = IN({ anc: true });
+    await conInstantanea({ io: f.io, rama: RT, head: H, arbolHead: AH, propia: false, lanzar: f.lanzar });
+    ok(f.lanzadas[0]?.sha !== H && leerInstantanea(f.commits[f.lanzadas[0]?.sha]?.mensaje) && f.commits[f.rem()].arbol === AT, "instantánea: desde un worktree, aunque la punta sea ancestro de HEAD, va sobre una instantánea (y su vuelta)");
+    f = IN({ anc: true, falla: 1 });
+    await conInstantanea({ io: f.io, rama: RT, head: H, arbolHead: AH, propia: true, lanzar: f.lanzar });
+    ok(f.lanzadas.length === 1 && leerInstantanea(f.commits[f.lanzadas[0].sha]?.mensaje) && f.commits[f.rem()].arbol === AT && f.dichas.some((l) => /no entró en avance rápido/.test(l)), "instantánea: si el avance rápido no entra, va sobre una instantánea");
+    f = IN();
+    await conInstantanea({ io: f.io, rama: RT, head: H, arbolHead: AH, propia: true, lanzar: f.lanzar });
+    ok(f.lanzadas.length === 1 && leerInstantanea(f.commits[f.lanzadas[0].sha]?.mensaje), "instantánea: desde la copia principal con la punta remota que no es ancestro de HEAD, instantánea como siempre");
+    // Revisión del punto 3 (H5) · La vuelta no entra porque la rama se movió: se relee la punta y se reintenta una vez si sigue con el árbol de la
+    // instantánea (y no es la de otro); si no, el mensaje dice en qué árbol quedó.
+    const encima = (arbol, mensaje) => (cs, p) => { const x = "f".repeat(39) + "1"; cs[x] = { arbol, padres: [p], mensaje }; return x; };
+    f = IN({ mover: encima(AH, "un commit que no cambia el árbol") });
+    await conInstantanea({ io: f.io, rama: RT, head: H, arbolHead: AH, lanzar: f.lanzar });
+    ok(f.commits[f.rem()].arbol === AT && f.commits[f.rem()].padres[0] === "f".repeat(39) + "1" && f.dichas.some((l) => /releo la punta/.test(l)) && !f.dichas.some((l) => /^FALTA/.test(l)),
+      "vuelta: si la rama se movió y sigue con el árbol de la instantánea, se relee la punta y la vuelta entra a la segunda");
+    f = IN({ mover: encima(AH, mensajeInstantanea({ origen: s(13), arbol: AH })) });
+    await conInstantanea({ io: f.io, rama: RT, head: H, arbolHead: AH, lanzar: f.lanzar });
+    ok(f.rem() === "f".repeat(39) + "1" && f.dichas.some((l) => /^FALTA: NO PUDE DEVOLVER .*sigue con el árbol de la instantánea/.test(l)) && !f.dichas.some((l) => /releo la punta/.test(l)),
+      "vuelta: encima está la instantánea de otro → no se toca y el FALTA dice que la rama sigue con el árbol de la instantánea");
+    f = IN({ mover: encima(AT, "otro la devolvió") });
+    await conInstantanea({ io: f.io, rama: RT, head: H, arbolHead: AH, lanzar: f.lanzar });
+    ok(f.rem() === "f".repeat(39) + "1" && f.dichas.some((l) => /^CORRIÓ: la vuelta no hizo falta: .*ya tiene el árbol de antes/.test(l)) && !f.dichas.some((l) => /^FALTA/.test(l)),
+      "vuelta: si otro ya la devolvió (la punta tiene el árbol de antes), lo dice y no es FALTA");
+    f = IN({ mover: encima(s(13), "otro trabajo") });
+    await conInstantanea({ io: f.io, rama: RT, head: H, arbolHead: AH, lanzar: f.lanzar });
+    ok(f.rem() === "f".repeat(39) + "1" && f.dichas.some((l) => /^FALTA: NO PUDE DEVOLVER .*tiene otro árbol \(dddddddddddd\): ni el de antes/.test(l)),
+      "vuelta: encima hay otro árbol → no se toca y el FALTA dice en qué árbol quedó la rama");
+    // Revisión del punto 3 (H3) · Las ramas archivo/* (solo referencia) nunca son la rama remota de trabajo ni destino de una instantánea.
+    ok(!elegirRamaRemota({ local: "x", env: { SUBIR_RAMA_REMOTA: "archivo/v1-web" }, remotas: [...RM, "archivo/v1-web"] }).ok && !elegirRamaRemota({ local: "archivo/v1-web", remotas: [...RM, "archivo/v1-web"], principal: RT }).ok
+      && !elegirRamaRemota({ local: "x", remotas: [...RM, "archivo/v1-web"], principal: "archivo/v1-web" }).ok && empujeDeInstantanea({ sha: H, rama: "archivo/v1-web" }) === null && empujeDeInstantanea({ sha: H, rama: "archivo-no/x" })?.length === 3,
+      "rama remota: ninguna archivo/* (solo referencia), ni como local, ni por SUBIR_RAMA_REMOTA, ni como la de la copia principal");
+    // Revisión del punto 3 (H2) · Un despliegue entre origin/pruebas y origin/main (otra subida espera sus imágenes): --subir no empuja main y pruebas juntos.
+    const EN = (x) => ({ main: s(1), pruebas: s(2), despliegue: ["infra/pruebas/deploy.sh"], headEsMain: false, ...x });
+    ok(comprobarBase({ limpio: true, mainEsAncestro: true, pruebasEsAncestro: true, entre: EN() }).some((x) => !x.ok && /^FALTA: origin\/pruebas .* toca el despliegue \(infra\/pruebas\/deploy\.sh\): otra subida espera «verificación · imágenes»/.test(x.linea)),
+      "base: con un despliegue entre origin/pruebas y origin/main (otra subida espera sus imágenes) → FALTA, no se empujan main y pruebas juntos");
+    ok(comprobarBase({ limpio: true, mainEsAncestro: true, pruebasEsAncestro: true, entre: EN({ pruebas: s(1) }) }).every((x) => x.ok) && comprobarBase({ limpio: true, mainEsAncestro: true, pruebasEsAncestro: true, entre: EN({ despliegue: [] }) }).every((x) => x.ok)
+      && JSON.stringify(clasesDelEmpuje(["sensible"], EN())) === JSON.stringify(["sensible"]) && JSON.stringify(clasesDelEmpuje([], EN({ pruebas: s(1), headEsMain: true }))) === "[]",
+      "base: main y pruebas iguales, o lo de entre medias sin despliegue → nada que decir y el empuje como siempre");
+    { const b3 = comprobarBase({ limpio: true, mainEsAncestro: true, pruebasEsAncestro: true, entre: EN({ headEsMain: true }) }), pe3 = planDeEmpuje({ clases: clasesDelEmpuje([], EN({ headEsMain: true })), rama: RT, remotaRama: H, head: H });
+      ok(b3.every((x) => x.ok) && b3.some((x) => /HEAD es origin\/main: esta subida empuja pruebas solo DESPUÉS de «verificación · imágenes»/.test(x.linea)) && pe3.map((x) => x.tipo).join() === "push,esperar-imagenes,push,comprobar-ramas" && pe3[2].args.join(" ") === "push origin HEAD:pruebas",
+        "base: la subida cortada en ese rato, repetida desde origin/main → no falta y espera las imágenes antes de pruebas"); }
+    ok(clases(["infra/pruebas/deploy.sh"]).clases.includes("despliegue") && !clases(["apps/web/app/page.tsx"]).clases.includes("despliegue"), "base: lo de entre medias se mide con la misma clase «despliegue» de la herramienta");
+  }
   console.log(`\n${bien}/${total} casos de subir`);
   return bien === total;
 }
@@ -3419,7 +4266,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
     if (flag("--casos")) codigo = (await casos()) ? 0 : 1;
     else if (flag("--plan")) {
       const base = opt("--base") ?? "origin/main", cabeza = opt("--cabeza") ?? "HEAD";
-      let rama = "<rama>"; try { rama = ramaActual(); } catch { /* en main o sin rama: la orden lleva <rama> */ }
+      let rama = "<rama>"; try { rama = ramaDeTrabajo({ sinRed: true }).remota; } catch { /* en main o sin rama remota: la orden lleva <rama> */ }
       const p = await planear({ base, cabeza, mas, sinViaRapida: flag("--sin-via-rapida") });
       imprimirPlan({ base, rama, p });
       codigo = p.d.errores.length ? 1 : 0;
