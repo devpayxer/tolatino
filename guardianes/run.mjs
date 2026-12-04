@@ -16094,6 +16094,14 @@ const guardianes = {
       [ACT, "pubMoverCiudad", P, String.raw`c, s\.id, p\.autor`, /update com_posts/],
       // Sistema › Equipo: el teléfono de su propia persona no cambia su rol.
       [ACC, "agregarMiembro", P, String.raw`c, s\.id, u\.rows\[0\]\.id`, /insert into staff_members/],
+      // (4 dic · revisión de 9w-4, A5) Los tramos de Envíos y Mandao: reasignar (darse un tramo, quitárselo, uno que pidió su persona o su negocio) y
+      // moverlo o cambiar su forma de entrega con el papel del equipo.
+      [L + "repartidor-ofertas.ts", "reasignarTramo", P, String.raw`c, quien\.userId, l\.pide, l\.repartidor, l\.destino`, /tramo_mover\(|despacho_ofrecer\(/],
+      [L + "repartidor-ofertas.ts", "reasignarTramo", N, String.raw`c, quien\.userId, l\.negocio`, /tramo_mover\(|despacho_ofrecer\(/],
+      [L + "reparto-envios.ts", "moverTramo", P, String.raw`db\(\), String\(quien\.userId\), l\.pide, l\.repartidor`, /tramo_mover\(/],
+      [L + "reparto-envios.ts", "moverTramo", N, String.raw`db\(\), String\(quien\.userId\), l\.negocio`, /tramo_mover\(/],
+      [L + "reparto-envios.ts", "modoTramo", P, String.raw`db\(\), String\(quien\.userId\), l\.pide, l\.repartidor`, /tramo_modo\(/],
+      [L + "reparto-envios.ts", "modoTramo", N, String.raw`db\(\), String\(quien\.userId\), l\.negocio`, /tramo_modo\(/],
     ];
     for (const [f, fn, regla, args, escribe] of SITIOS) {
       const b = cuerpoFn(sinComent(f), fn), m = new RegExp(String.raw`\n\s*if \(await ${regla}\(${args}\)\) return [^\n]*`).exec(b);
@@ -25470,6 +25478,13 @@ const guardianes = {
       ["apps/web/lib/repartidor-ofertas.ts", "coalesce(q.trip_miles::text, '') as millas", "el aviso a cada persona de ESTA oferta (d.id = t.driver_id), fija o independiente; lo que le paga sale de d.kind (PAGO_SQL)"],
       ["fn:repartidor_ocupado", "select exists (select 1 from delivery_drivers d join delivery_legs l on l.driver_id = d.id", "¿la PERSONA lleva algo por cualquiera de sus filas (d.user_id = u)? Un viaje a la vez por persona, fija o independiente"],
       ["fn:despacho_aceptar", "select * into d from delivery_drivers where id = t.driver_id", "la fila que recibió ESTA oferta (d.id = t.driver_id), fija o independiente; a la independiente se le vuelven a exigir los papeles (d.kind = 'independent' → driver_puede_recibir_indep)"],
+      // Revisión de 9w-4 · Quien lleva el tramo (para el cobro y para soltarlo) es la fila que LO LLEVA (d.id = l.driver_id), fija o independiente.
+      ["apps/web/lib/repartidor-ofertas.ts", "(select d.user_id::text from delivery_drivers d where d.id = l.driver_id) as repartidor", "reasignarTramo: la persona que lleva ESE tramo y la del destino (d.id = $2), fija o independiente, solo para que el equipo no actúe sobre sí (esSuPersona); a quién se puede reasignar lo decide despacho_ofrecer"],
+      ["fn:delivery_legs_dueno", "select * into d from delivery_drivers where id = old.driver_id", "el repartidor que mueve ESE tramo (d.id = old.driver_id) tiene que seguir activo y sin sanción, fijo o independiente"],
+      ["fn:leg_charges_dueno", "select d.user_id into quien from delivery_drivers d where d.id = l.driver_id", "el cobro es de la persona que lleva ESE tramo (d.id = l.driver_id), fija o independiente"],
+      ["fn:tramos_soltar_de", "select * into d from delivery_drivers where id = p_driver", "suelta los tramos de ESA fila (la que dejó de estar activa o la de la persona sancionada), fija o independiente; el negocio sale del envío"],
+      ["fn:driver_sanctions_suelta_tramos", "for d in select x.id from delivery_drivers x where x.user_id = new.user_id", "una suspensión o un baneo de To'Latino suelta lo que la persona lleva por TODAS sus filas, fijas e independiente"],
+      ["fn:despacho_sin_dueno", "join delivery_drivers d on d.id = l.driver_id", "la red del barrido: tramos en curso de una fila que ya no está activa o de una persona sancionada, fija o independiente"],
     ];
     const usados = new Set();
     let vistos = 0;
@@ -25903,19 +25918,21 @@ const guardianes = {
     if (!existsSync(O) || !/select despacho_aceptar\(\$1::bigint, \$2::uuid\)/.test(cuerpoFn(sinComent(O), "aceptarTramo"))) falla(G, O, 0, "aceptarTramo pasa por despacho_aceptar (la base decide quién gana)");
   },
 
-  /* 4 dic (9w-4) · ofertaVenceEnServidor: la hora de una oferta es la de la BASE. (1) despacho_ofrecer pone el vencimiento con now() y los segundos de la
-     tarifa o de oferta_seg (nadie lo manda) y su firma no recibe una hora. (2) despacho_aceptar rechaza la vencida con now() (diga lo que diga el
-     teléfono). (3) despacho_vencer cierra las vencidas y el barrido lo corre (barrerDespacho en lib/barrido.ts). (4) Las ofertas de tramos solo nacen o
+  /* 4 dic (9w-4) · ofertaVenceEnServidor: la hora de una oferta es la de la BASE. (1) despacho_ofrecer pone el vencimiento con el reloj de la base
+     (clock_timestamp) y los segundos de la tarifa o de oferta_seg (nadie lo manda) y su firma no recibe una hora. (2) despacho_aceptar rechaza la vencida
+     con clock_timestamp después de tomar sus candados (diga lo que diga el teléfono). (3) despacho_vencer cierra las vencidas y el barrido lo corre (barrerDespacho en lib/barrido.ts). (4) Las ofertas de tramos solo nacen o
      cambian de estado con la marca tl.despacho (delivery_offers_tramo_antes), que solo encienden las funciones del despacho. (5) El servidor: aceptarTramo
      no lleva hora, «encolado» (sin conexión) no acepta, y misOfertasTramo cuenta los segundos en la base. Al revés: alrevesDespacho. */
   ofertaVenceEnServidor() {
     const G = "ofertaVenceEnServidor", MIG = "packages/db/migrations", O = "apps/web/lib/repartidor-ofertas.ts", B = "apps/web/lib/barrido.ts";
     const of = ultimaFn("despacho_ofrecer");
-    if (!/now\(\) \+ make_interval\(secs => seg\)/.test(of) || !/seg := case when aud = 'fixed' then cfg_int\('oferta_seg'\) else coalesce\(r\.accept_seconds, 40\) end;/.test(of))
-      falla(G, MIG, 0, "despacho_ofrecer: el vencimiento es now() + los segundos de la tarifa (independiente) u oferta_seg (equipo)");
+    if (!/ahora timestamptz := clock_timestamp\(\);/.test(of) || !/ahora \+ make_interval\(secs => seg\), ahora,/.test(of) || !/seg := case when aud = 'fixed' then cfg_int\('oferta_seg'\) else coalesce\(r\.accept_seconds, 40\) end;/.test(of))
+      falla(G, MIG, 0, "despacho_ofrecer: el vencimiento es el reloj de la base (clock_timestamp) + los segundos de la tarifa (independiente) u oferta_seg (equipo)");
     const firma = /create or replace function despacho_ofrecer\(([^)]*)\)/.exec(readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8")).join("\n").replace(/\n\s+/g, " "))?.[1] ?? "";
     if (/timestamptz|interval|expires|vence/i.test(firma)) falla(G, MIG, 0, `despacho_ofrecer recibe una hora o un plazo (${firma.slice(0, 80)}): la pone la base`);
-    if (!/if f\.status <> 'open' or f\.expires_at <= now\(\) then raise exception 'despacho: la oferta venció'/.test(ultimaFn("despacho_aceptar"))) falla(G, MIG, 0, "despacho_aceptar: la vencida (con la hora de la base) no se acepta");
+    // (revisión de 9w-4) Con el reloj (clock_timestamp, no el comienzo de la transacción) y DESPUÉS de tomar los candados: esperar uno no alarga la oferta.
+    const acp = ultimaFn("despacho_aceptar"), vence = acp.search(/\n\s*if f\.expires_at <= clock_timestamp\(\) then raise exception 'despacho: la oferta venció'; end if;/), cand = acp.search(/select \* into l from delivery_legs where id = f\.leg_id for update;/);
+    if (vence < 0 || cand < 0 || vence < cand) falla(G, MIG, 0, "despacho_aceptar: la vencida no se acepta, con el reloj de la base (clock_timestamp) y después de tomar los candados");
     if (!/where o\.status = 'open' and o\.leg_id is not null and o\.expires_at <= now\(\)/.test(ultimaFn("despacho_vencer"))) falla(G, MIG, 0, "despacho_vencer: cierra las ofertas de tramos que pasaron su hora");
     const ta = ultimaFn("delivery_offers_tramo_antes");
     if (!/current_setting\('tl\.despacho', true\) is distinct from '1'/.test(ta)) falla(G, MIG, 0, "delivery_offers_tramo_antes: una oferta de tramo nace o cambia solo con la marca del despacho");
@@ -25928,7 +25945,8 @@ const guardianes = {
     const o = sinComent(O), ac = cuerpoFn(o, "aceptarTramo"), mis = cuerpoFn(o, "misOfertasTramo");
     if (!/if \(o\.encolado\) return nd\(/.test(ac)) falla(G, O, 0, "aceptarTramo: un toque encolado sin conexión no acepta");
     if (/\bDate\b|hora|expires/.test(ac)) falla(G, O, 0, "aceptarTramo lleva una hora: la de la base es la que manda");
-    if (!/ceil\(extract\(epoch from o\.expires_at - now\(\)\)\)/.test(mis) || !/o\.expires_at > now\(\)/.test(mis)) falla(G, O, 0, "misOfertasTramo: los segundos que quedan y lo vigente, con la hora de la base");
+    // (revisión de 9w-4) Con el reloj de la base, como aceptar: lo que el teléfono muestra es lo que aceptar va a mirar.
+    if (!/ceil\(extract\(epoch from o\.expires_at - clock_timestamp\(\)\)\)/.test(mis) || !/o\.expires_at > clock_timestamp\(\)/.test(mis)) falla(G, O, 0, "misOfertasTramo: los segundos que quedan y lo vigente, con el reloj de la base (clock_timestamp, como aceptar)");
     if (!/from despacho_vencer\(\)/.test(cuerpoFn(o, "barrerDespacho"))) falla(G, O, 0, "barrerDespacho: corre despacho_vencer");
     if (!existsSync(B) || !/\["despacho", async \(\) => \(await import\("\.\/repartidor-ofertas"\)\)\.barrerDespacho\(\)\]/.test(sinComent(B))) falla(G, B, 0, "el barrido central corre barrerDespacho");
   },
@@ -26020,7 +26038,7 @@ const guardianes = {
 
   /* 4 dic (9w-4; plan §4) · rechazarNoSanciona: rechazar una oferta es un derecho: no sanciona, no baja en la fila y no desconecta. (1) despacho_rechazar
      solo anota «declined» con su motivo (no toca last_offer_at, online, sanciones ni calificaciones). (2) despacho_vencer desconecta solo por N ofertas de
-     uno en uno VENCIDAS seguidas (un rechazo corta la racha). (3) Ninguna función de sanciones lee las ofertas, y ninguna otra función lee los rechazos
+     uno en uno VENCIDAS seguidas (un rechazo corta la racha) y de esta conexión (revisión de 9w-4, A4: al volver a conectarse empieza de cero). (3) Ninguna función de sanciones lee las ofertas, y ninguna otra función lee los rechazos
      salvo despacho_candidatos (para no volver a ofrecer ese tramo). (4) rechazarTramo en el servidor solo llama despacho_rechazar (y da la ronda
      siguiente). Al revés: alrevesDespacho. */
   rechazarNoSanciona() {
@@ -26030,8 +26048,8 @@ const guardianes = {
     if (/last_offer_at|\bonline\b|sanction|sancion|strike|rating|calificaci|driver_profiles|delivery_drivers/i.test(r)) falla(G, MIG, 0, "despacho_rechazar toca la fila, la conexión o una sanción: rechazar no castiga");
     if (!/set outcome = 'declined'/.test(r)) falla(G, MIG, 0, "despacho_rechazar: anota «declined»");
     const v = ultimaFn("despacho_vencer").replace(/--.*$/gm, "");
-    if (!/if f\.phase = 'uno' then/.test(v) || !/count\(\*\) filter \(where z\.outcome = 'expired'\)[\s\S]*t2\.outcome is not null order by t2\.created_at desc, t2\.offer_id desc limit n\) z\) = n then/.test(v))
-      falla(G, MIG, 0, "despacho_vencer: desconecta solo por N ofertas de uno en uno vencidas seguidas (un rechazo corta la racha)");
+    if (!/if f\.phase = 'uno' then/.test(v) || !/count\(\*\) filter \(where z\.outcome = 'expired'\)[\s\S]*t2\.outcome is not null\s+and t2\.created_at >= coalesce\(\(select p\.online_at from driver_profiles p where p\.user_id = u\), '-infinity'\)\s+order by t2\.created_at desc, t2\.offer_id desc limit n\) z\) = n then/.test(v))
+      falla(G, MIG, 0, "despacho_vencer: desconecta solo por N ofertas de uno en uno vencidas seguidas DE ESTA CONEXIÓN (desde driver_profiles.online_at; un rechazo corta la racha)");
     const vivas = new Map();
     for (const x of readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort()) for (const m of readFileSync(`${MIG}/${x}`, "utf8").matchAll(/create or replace function (\w+)\s*\([\s\S]*?\$\$([\s\S]*?)\$\$/g)) vivas.set(m[1], m[2].replace(/--.*$/gm, ""));
     for (const [fn, c] of vivas) {
@@ -26043,6 +26061,75 @@ const guardianes = {
       if (!/select despacho_rechazar\(\$1::bigint, \$2::uuid, \$3\)/.test(c)) falla(G, O, 0, "rechazarTramo pasa por despacho_rechazar");
       if (/last_offer_at|online|sancion|sanction|strike|driver_profiles|delivery_drivers/i.test(c)) falla(G, O, 0, "rechazarTramo toca la fila, la conexión o una sanción");
     }
+  },
+
+  /* 4 dic (revisión de 9w-4, A2) · cobroAtadoAlDueno: el cobro de un tramo (el viaje, la vuelta, la cancelación) es de quien LLEVA el tramo. Antes, cobrarTramo
+     escribía el repartidor antes de Stripe; si Stripe no contestaba y el tramo se soltaba o reasignaba, el barrido lo cobraba para el primero (cobra uno,
+     lleva otro), y la base dejaba poner cualquier repartidor o cobrar un tramo que nadie llevaba. (1) leg_charges_dueno (antes de cada cambio): al escribir
+     el repartidor o pasar a cobrado, es el user_id del repartidor ACTUAL del tramo. (2) Soltar o quitar antes de recoger (delivery_legs_despacho) deja lo
+     retenido sin repartidor, con la marca tl.cobro_sin_dueno, y no deja soltar lo ya cobrado. (3) leg_charges_antes solo deja vaciar el repartidor con esa
+     marca, de retenido a retenido. (4) La marca no se enciende en ningún otro lugar (la base ni el código). Al revés: alrevesDespacho. */
+  cobroAtadoAlDueno() {
+    const G = "cobroAtadoAlDueno", MIG = "packages/db/migrations";
+    const sql = (t) => t.replace(/--.*$/gm, "");
+    const du = sql(ultimaFn("leg_charges_dueno"));
+    if (!/if new\.kind not in \('leg', 'return', 'cancel'\) then return new; end if;/.test(du) || !/new\.driver_user is not null and new\.driver_user is distinct from old\.driver_user\) or \(new\.status = 'captured' and old\.status <> 'captured'\)/.test(du)
+      || !/select d\.user_id into quien from delivery_drivers d where d\.id = l\.driver_id;\s+if quien is null or new\.driver_user is distinct from quien then raise exception/.test(du))
+      falla(G, MIG, 0, "leg_charges_dueno: al escribir el repartidor de un cobro del tramo (o cobrarlo), es el del repartidor que lleva el tramo ahora");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => sql(readFileSync(`${MIG}/${x}`, "utf8"))).join("\n");
+    if (!/create trigger leg_charges_dueno before update on leg_charges for each row execute function leg_charges_dueno\(\);/.test(todo)) falla(G, MIG, 0, "leg_charges_dueno corre antes de cada cambio de un cobro");
+    const lde = sql(ultimaFn("delivery_legs_despacho"));
+    if (!/if old\.status in \('accepted', 'at_pickup'\) and new\.status in \('searching', 'no_driver'\) then\s+if exists \(select 1 from leg_charges c where c\.leg_id = new\.id and c\.kind in \('leg', 'return', 'cancel'\) and c\.status in \('captured', 'partially_refunded', 'refunded'\)\) then\s+raise exception[^;]*;\s+end if;\s+perform set_config\('tl\.cobro_sin_dueno', '1', true\);\s+update leg_charges set driver_user = null where leg_id = new\.id and status = 'held' and driver_user is not null;\s+perform set_config\('tl\.cobro_sin_dueno', '', true\);/.test(lde))
+      falla(G, MIG, 0, "delivery_legs_despacho: soltar antes de recoger deja lo retenido sin repartidor (con su marca) y no suelta lo ya cobrado");
+    if (!/if old\.driver_user is not null and new\.driver_user is distinct from old\.driver_user\s+and not \(new\.driver_user is null and old\.status = 'held' and new\.status = 'held' and current_setting\('tl\.cobro_sin_dueno', true\) = '1'\) then\s+raise exception 'leg_charges: el repartidor se escribe una vez';/.test(sql(ultimaFn("leg_charges_antes"))))
+      falla(G, MIG, 0, "leg_charges_antes: el repartidor se escribe una vez; solo se vacía lo retenido con la marca del despacho");
+    const PERM = /create or replace function delivery_legs_despacho\([\s\S]*?\$\$[\s\S]*?\$\$/g;
+    for (const f of archivos.filter((x) => /^(apps|scripts|infra|services|packages\/db)\//.test(x) && /\.(tsx?|mjs|cjs|js|sql|sh)$/.test(x))) {
+      const t = (/\.sql$/.test(f) ? sql(readFileSync(f, "utf8")) : sinComent(f)).replace(PERM, "");
+      for (const m of t.matchAll(/set_config\(\s*'tl\.cobro_sin_dueno'\s*,\s*'1'/g)) falla(G, f, t.slice(0, m.index).split("\n").length, "enciende la marca que deja un cobro sin repartidor fuera del despacho");
+    }
+  },
+
+  /* 4 dic (revisión de 9w-4, A3) · quienLiberaLiberaTramos: quien ya no puede repartir suelta también sus TRAMOS, no solo sus pedidos. Antes, quitar del
+     equipo, salirse, suspender, banear o purgar la cuenta liberaba los pedidos de comida y mercado, y el tramo aceptado se quedaba con un dueño que ya no
+     podía. (1) tramos_soltar_de: lo aceptado o en la recogida vuelve a buscar; lo ya recogido abre una incidencia (soporte). (2) La base lo llama sola: el
+     trigger de delivery_drivers (la fila deja de estar activa: quitar, salir, baneo, purga) y el de driver_sanctions (suspensión o baneo). (3) La red del
+     barrido (despacho_sin_dueno en barrerDespacho). (4) El repartidor que ya no puede no mueve su tramo (delivery_legs_dueno). (5) La CLASE: en el código,
+     cada función que libera los pedidos de un repartidor (update operations … driver_id = null por repartidor) deja su fila inactiva o le pone la sanción
+     en la misma función (así pasan por los triggers); y la purga de la cuenta deja la fila 'removed'. Al revés: alrevesDespacho. */
+  quienLiberaLiberaTramos() {
+    const G = "quienLiberaLiberaTramos", MIG = "packages/db/migrations", O = "apps/web/lib/repartidor-ofertas.ts";
+    const sql = (t) => t.replace(/--.*$/gm, "");
+    const ts = sql(ultimaFn("tramos_soltar_de"));
+    if (!/x\.status in \('accepted', 'at_pickup', 'picked_up', 'at_dropoff', 'returning'\)/.test(ts) || !/if l\.status in \('accepted', 'at_pickup'\) then\s+perform tramo_mover\(l\.id, 'searching', null, 'system'/.test(ts) || !/insert into delivery_incidents/.test(ts))
+      falla(G, MIG, 0, "tramos_soltar_de: lo aceptado o en la recogida vuelve a buscar; lo ya recogido, una incidencia para soporte");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => sql(readFileSync(`${MIG}/${x}`, "utf8"))).join("\n");
+    if (!/create trigger delivery_drivers_suelta_tramos after update of status on delivery_drivers for each row\s+when \(old\.status = 'active' and new\.status <> 'active'\) execute function delivery_drivers_suelta_tramos\(\);/.test(todo)
+      || !/perform tramos_soltar_de\(new\.id,/.test(sql(ultimaFn("delivery_drivers_suelta_tramos")))) falla(G, MIG, 0, "la fila que deja de estar activa (quitar, salir, baneo, purga) suelta sus tramos (trigger de delivery_drivers)");
+    if (!/create trigger driver_sanctions_suelta_tramos after insert on driver_sanctions for each row\s+when \(new\.kind in \('suspension', 'baneo'\)\) execute function driver_sanctions_suelta_tramos\(\);/.test(todo)
+      || !/for d in select x\.id from delivery_drivers x where x\.user_id = new\.user_id[\s\S]*perform tramos_soltar_de\(d,/.test(sql(ultimaFn("driver_sanctions_suelta_tramos"))))
+      falla(G, MIG, 0, "una suspensión o un baneo suelta los tramos de todas sus filas (trigger de driver_sanctions)");
+    if (!/\(d\.status <> 'active' or repartidor_sancionado\(d\.user_id\) is not null\)[\s\S]*perform tramos_soltar_de\(x\.driver_id,/.test(sql(ultimaFn("despacho_sin_dueno")))) falla(G, MIG, 0, "despacho_sin_dueno: la red (repartidor inactivo o sancionado con un tramo en curso)");
+    if (!existsSync(O) || !/from despacho_sin_dueno\(\)/.test(cuerpoFn(sinComent(O), "barrerDespacho"))) falla(G, O, 0, "barrerDespacho corre la red (despacho_sin_dueno)");
+    if (!/if current_setting\('tl\.tramo_rol', true\) = 'driver' and new\.status <> 'accepted' and old\.driver_id is not null then\s+select \* into d from delivery_drivers where id = old\.driver_id;\s+if d\.status is distinct from 'active' or repartidor_sancionado\(d\.user_id\) is not null then raise exception/.test(sql(ultimaFn("delivery_legs_dueno"))))
+      falla(G, MIG, 0, "delivery_legs_dueno: el repartidor inactivo o sancionado no mueve su tramo");
+    // (5) La clase en el código. Piso: hoy son 2 (quitarRepartidor y la sanción de To'Latino); menos = el guardián dejó de verlas.
+    let liberan = 0;
+    for (const f of codigo.filter((x) => /^apps\/.+\.tsx?$/.test(x))) {
+      const t = sinComent(f);
+      if (!/update operations\b/.test(t)) continue;
+      for (const m of t.matchAll(/export async function (\w+)/g)) {
+        const b = cuerpoFn(t, m[1]);
+        if (!/update operations\b[^`]*\bset driver_id = null\b[^`]*\bwhere\b[^`]*(?:\bdriver_id = \$\d|\bd\.user_id = \$\d)/.test(b)) continue;
+        liberan++;
+        if (!/update delivery_drivers set status = 'removed'|insert into driver_sanctions/.test(b)) falla(G, f, t.slice(0, m.index).split("\n").length, `${m[1]}: libera los pedidos de un repartidor sin dejar su fila inactiva ni sancionarlo: sus tramos no se sueltan`);
+      }
+    }
+    if (liberan < 2) falla(G, "apps", 0, `esperaba ver al menos 2 funciones que liberan los pedidos de un repartidor (quitarRepartidor, la sanción); vi ${liberan}: ¿el guardián dejó de mirar?`);
+    try {
+      const r = JSON.parse(readFileSync("packages/db/mapa-de-datos.json", "utf8"))?.tablas?.delivery_drivers?.reglas?.find((x) => x.col === "user_id");
+      if (!r || !/when status = 'active' then 'removed'/.test(String(r.set?.status ?? ""))) falla(G, "packages/db/mapa-de-datos.json", 0, "la purga de la cuenta deja su fila de repartidor 'removed' (y así suelta sus tramos)");
+    } catch { falla(G, "packages/db/mapa-de-datos.json", 0, "no se pudo leer el mapa de datos"); }
   },
 
   /* 3 dic (9w-3) · telefonoNuncaSale: el teléfono de la otra persona (y del origen) de un Envío o un Mandao se guarda CIFRADO (shipment_parties.phone_enc
@@ -26402,7 +26489,8 @@ const guardianes = {
 
   /* 3 dic (9w-2) · sinRepartidorSinCobro: lo de un tramo se cobra SOLO cuando un repartidor lo recogió. (1) La base: check leg_charges_sin_repartidor_sin_cobro
      y leg_charges_antes lanza al pasar a cobrado sin repartidor; el libro solo acredita cobros capturados con repartidor; (2) cobrarTramo escribe el
-     repartidor ANTES de capturar en Stripe; (3) sinRepartidor suelta (soltarSuelta, que dice lo que pasó) y nunca captura. */
+     repartidor ANTES de capturar en Stripe; (3) sinRepartidor (sinRepartidorDetalle, revisión de 9w-4) suelta (soltarSuelta, que dice lo que pasó) y nunca
+     captura. */
   sinRepartidorSinCobro() {
     const G = "sinRepartidorSinCobro", RD = "apps/web/lib/repartidor-dinero.ts", MIG = "packages/db/migrations";
     if (!existsSync(RD)) return falla(G, RD, 0, "falta lib/repartidor-dinero.ts");
@@ -26412,10 +26500,11 @@ const guardianes = {
     if (!/if new\.driver_user is null then raise exception 'leg_charges: sin repartidor no se cobra/.test(ultimaFn("leg_charges_antes"))) falla(G, MIG, 0, "leg_charges_antes: no pasa a cobrado sin repartidor");
     if (!/c\.status not in \('captured', 'partially_refunded', 'refunded'\) or c\.driver_user is null then\s+raise exception 'driver_ledger: el cobro % no está capturado con repartidor'/.test(ultimaFn("driver_ledger_antes")))
       falla(G, MIG, 0, "driver_ledger_antes: solo acredita cobros capturados con repartidor");
-    const rd = sinComent(RD), ct = cuerpoFn(rd, "cobrarTramo"), sr = cuerpoFn(rd, "sinRepartidor");
+    const rd = sinComent(RD), ct = cuerpoFn(rd, "cobrarTramo"), sr = cuerpoFn(rd, "sinRepartidorDetalle");
     const iD = ct.search(/update leg_charges set driver_user = \$2::uuid where id = \$1::bigint and status = 'held' and \(driver_user is null or driver_user = \$2::uuid\)/), iK = ct.indexOf("pasarela.capturarPlataforma(");
     if (iD < 0 || iK < 0 || iD > iK || !/if \(!t\.rowCount\) return no\(/.test(ct)) falla(G, RD, 0, "cobrarTramo: el repartidor (una vez) antes de capturar en Stripe");
     if (!/soltarSuelta\(c\.pi, /.test(sr) || /capturar|pasarela\.liberar\(/.test(sr) || !/if \(r\.e === "liberada"\)/.test(sr)) falla(G, RD, 0, "sinRepartidor: suelta por soltarSuelta (marca suelto solo lo que se soltó) y nunca captura");
+    if (!/return \(await sinRepartidorDetalle\(tramo\)\)\.soltados;/.test(cuerpoFn(rd, "sinRepartidor"))) falla(G, RD, 0, "sinRepartidor es sinRepartidorDetalle (un solo camino suelta lo de un tramo sin repartidor)");
     if ((rd.match(/pasarela\.capturarPlataforma\(/g) ?? []).length !== 1) falla(G, RD, 0, "un solo lugar captura lo de un tramo (cobrarTramo)");
   },
 

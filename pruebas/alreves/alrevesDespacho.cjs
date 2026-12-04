@@ -7,10 +7,13 @@
 //      operación a mano; una segunda oferta aceptada para la misma búsqueda; una flota de afuera; rechazar que sanciona, baja en la fila o desconecta;
 //      un punto guardado sin estar en línea. Y lo que sí: las fases (el equipo primero; independientes de uno en uno; los más cercanos a la vez), el
 //      orden (llegada parecida → quien lleva más sin oferta; la vuelta a quien llevó la ida), «¿Sigues ahí?» tras N vencidas seguidas, lo programado
-//      que empieza a buscar antes de su ventana y la búsqueda que se agota («nadie lo tomó»: suelta el dinero y avisa).
+//      que empieza a buscar antes de su ventana y la búsqueda que se agota («nadie lo tomó»: suelta el dinero y avisa). De la revisión de 9w-4 (A12-A16):
+//      «nadie lo tomó» con Stripe que no suelta (no se dice «se soltó»; el barrido reintenta y, al dejarlo, avisa con el otro texto); el cobro es de quien
+//      lleva el tramo (soltar y reasignar); quien ya no puede repartir suelta sus tramos (quitar, suspender, banear, la red del barrido); la racha desde
+//      que se conectó; el equipo no se da un tramo ni toca lo de su persona o su negocio; aceptar con el reloj de la base; cada paso del barrido aparte.
 //   A2. A la vez, de verdad (51 conexiones, datos guardados de prueba): 50 repartidores aceptan la misma oferta en el mismo instante y gana UNO.
 //   B. Cada guardián nuevo (tramoUnSoloDueno, ofertaVenceEnServidor, independienteConPapeles, sinFlotaExterna, posicionSinHistorial,
-//      rechazarNoSanciona) caza SU defecto sembrado ([guardián] en la salida) y un control que no debe caer; se restaura siempre y los guardianes quedan
+//      rechazarNoSanciona y, de la revisión, cobroAtadoAlDueno y quienLiberaLiberaTramos) caza SU defecto sembrado ([guardián] en la salida) y un control que no debe caer; se restaura siempre y los guardianes quedan
 //      limpios.
 // Uso: PRUEBAS_DB_CONT=… DATABASE_URL=… node pruebas/alreves/alrevesDespacho.cjs   (las partes A se saltan en la pasada de solo textos)
 const ENT = require('../lib/entorno.cjs');
@@ -28,7 +31,7 @@ async function base() {
   let X = null;
   try {
     X = await require('../lib/envios-prueba.cjs').preparar();
-    const { E, D, AVISOS, SUELTOS, asignar, retener, STAFF, v1, suelta, falla, atrasar, NEG, OTRO_NEG, pide, fijo, uFijo, indep, uIndep, otroRep, uOtroRep, foto, nuevo, tramos, estado, abrir, recorrer, P, lugar } = X;
+    const { E, D, AVISOS, SUELTOS, SUELTA, asignar, usuario, punto, conPapeles, retener, STAFF, v1, suelta, falla, atrasar, NEG, OTRO_NEG, pide, fijo, uFijo, indep, uIndep, otroRep, uOtroRep, foto, nuevo, tramos, estado, abrir, recorrer, P, lugar } = X;
     const negocio = { userId: pide, negocio: NEG }, persona = { userId: pide };
     const rep = (u) => ({ userId: u, papel: 'driver' });
     const abierta = async (leg) => (await v1(`select id::text, phase, audience from delivery_offers where leg_id = $1::bigint and status = 'open'`, [leg])) ?? null;
@@ -235,6 +238,14 @@ async function base() {
     const pf = await perfil(uIndep);
     ok(!pf.online && !pf.punto && AVISOS.some((a) => a.u === uIndep && a.tpl === 'drv_sigues_ahi'), '2 vencidas seguidas: desconectada, sin punto y con «¿Sigues ahí?»');
     ok(!(await v1(`select online from delivery_drivers where id = $1::bigint`, [indep])).online, 'su fila independiente también queda fuera de línea');
+    // Revisión de 9w-4 (A4) · Al volver a conectarse la racha empieza de cero: cuenta solo lo ofrecido desde driver_profiles.online_at. now() no corre en
+    // la transacción (online_at = now()); lo ofrecido antes de reconectarse se lleva a antes de esa hora, como pasaría con el reloj de verdad.
+    ok((await D.conectar(uIndep, true)).ok && (await D.miPunto(uIndep, P.sur)).ok && (await perfil(uIndep)).online, 'vuelve a conectarse');
+    await atrasar(`update delivery_offer_targets set created_at = now() - interval '1 minute' where user_id = $1::uuid`, [uIndep]);
+    const v5 = await racha(); await vencerYa(v5); await D.barrerDespacho();
+    ok((await perfil(uIndep)).online, 'una vencida después de reconectarse: sigue en línea (las dos de antes de conectarse ya no cuentan)');
+    const v6 = await racha(); await vencerYa(v6); await D.barrerDespacho();
+    ok(!(await perfil(uIndep)).online, 'control: dos vencidas de esta conexión, fuera de línea otra vez');
 
     console.log('\nA8. La posición del conectado: solo el último punto');
     ok(!(await D.miPunto(uIndep, P.sur)).ok && !(await perfil(uIndep)).punto, 'desconectada: su punto no se guarda');
@@ -276,8 +287,155 @@ async function base() {
     const C = (driver, eta, ultima, o = {}) => ({ driver, uid: driver, kind: 'independent', metros: o.metros ?? 1000, ultima, primero: !!o.primero, eta });
     const orden = D.ordenarCandidatos([C('1', 100, '2026-12-04T10:00:00Z'), C('2', 150, null), C('3', 400, null), C('4', 900, '2026-12-04T09:00:00Z', { primero: true }), C('5', null, null, { metros: 500 }), C('6', 130, '2026-12-04T08:00:00Z')]).map((x) => x.driver).join(',');
     ok(orden === '4,2,6,1,3,5', `primero quien llevó la ida; en la misma franja de 2 minutos, quien nunca recibió y luego la más vieja; los sin llegada al final (${orden})`);
+
+    // ── Revisión de 9w-4: cada arreglo con su caso ──
+    // Un independiente nuevo (con perfil, papeles, cuenta de cobro y punto), libre de lo de arriba. `u0`: una cuenta que ya existe (la del equipo).
+    const nuevoRep = async (n, p, u0 = null) => {
+      const u = u0 ?? await usuario(n);
+      await suelta(`insert into driver_profiles (user_id, city_id, display_name, vehicle_make, vehicle_model, vehicle_color, online, last_geom)
+        values ($1, 'hzl', $2, 'Toyota', 'Corolla', 'Gris', true, st_setsrid(st_makepoint($3, $4), 4326)::geography)`, [u, `${n} Prueba`, p.lng, p.lat]);
+      await conPapeles(u);
+      const d = (await v1(`insert into delivery_drivers (kind, user_id, display_name, status) values ('independent', $1, $2, 'active') returning id::text`, [u, `${n} Prueba`])).id;
+      await punto(u, p);
+      return { u, d };
+    };
+    const numDe = async (op) => (await v1(`select number from operations where id = $1::bigint`, [op])).number;
+    const cobroDe = (leg) => v1(`select id::text, status, driver_user::text as du, failure_code as fc from leg_charges where leg_id = $1::bigint and kind = 'leg' order by id desc limit 1`, [leg]);
+    const nadieDe = (num) => AVISOS.filter((a) => /^(biz_)?env_nadie/.test(a.tpl) && a.v?.num === num).map((a) => a.tpl);
+    const agotar = (leg) => atrasar(`update delivery_searches set started_at = now() - interval '1 hour', deadline_at = now() - interval '1 second' where leg_id = $1::bigint and ended_at is null`, [leg]);
+    const conMandao = async () => { const x = await mandao(); const [t] = await tramos(x.id); await abrirConDinero(x.id, t.id); return { op: x.id, leg: t.id }; };
+
+    console.log('\nA12. «Nadie lo tomó» con Stripe que no suelta: no se dice «se soltó» hasta que se suelta; el barrido lo vuelve a intentar');
+    const n1 = await conMandao(), piN = `pi_sim_prueba_${n1.leg}`, numN = await numDe(n1.op);
+    SUELTA.fallan[piN] = 1; AVISOS.length = 0;
+    await agotar(n1.leg); await D.barrerDespacho();
+    const cn1 = await cobroDe(n1.leg);
+    ok(await estado(n1.leg) === 'no_driver' && cn1.status === 'held' && cn1.fc === 'soltar:1', `Stripe no lo soltó: «nadie lo tomó» y lo retenido sigue retenido, con su vuelta anotada (${cn1.status}, ${cn1.fc})`);
+    ok(nadieDe(numN).length === 0, 'y a quien pidió NO se le dice todavía «se soltó»');
+    await D.barrerDespacho();
+    ok((await cobroDe(n1.leg)).status === 'released' && JSON.stringify(nadieDe(numN)) === '["env_nadie"]', `el barrido lo vuelve a soltar y ENTONCES avisa «nadie lo tomó» (${nadieDe(numN)})`);
+    SUELTOS.length = 0; await D.barrerDespacho();
+    ok(!SUELTOS.includes(n1.leg) && nadieDe(numN).length === 1, 'ya suelto: no se vuelve a intentar ni a avisar');
+    const n2 = await conMandao(), piD = `pi_sim_prueba_${n2.leg}`, numD = await numDe(n2.op);
+    SUELTA.fallan[piD] = 9; AVISOS.length = 0;
+    await agotar(n2.leg); await D.barrerDespacho(); await D.barrerDespacho();
+    ok((await cobroDe(n2.leg)).fc === 'soltar:2' && nadieDe(numD).length === 0, 'Stripe nunca lo suelta: dos vueltas, sin aviso todavía');
+    await D.barrerDespacho();
+    const vueltas = SUELTA.pis.filter((x) => x.pi === piD).map((x) => `${x.luego}${x.ultimo ? '!' : ''}`).join(',');
+    ok(vueltas === 'sigue,sigue,deja!', `la tercera es la última (la alerta del equipo): ${vueltas}`);
+    ok(JSON.stringify(nadieDe(numD)) === '["env_nadie_retenido"]' && (await cobroDe(n2.leg)).status === 'held', 'avisa con el otro texto (lo retenido todavía no se soltó; el equipo lo revisa) y el libro no dice «suelto»');
+    SUELTOS.length = 0; await D.barrerDespacho();
+    ok(!SUELTOS.includes(n2.leg) && nadieDe(numD).length === 1, 'dejado al equipo: el barrido ya no lo intenta ni vuelve a avisar');
+    const n3 = await conMandao(), piC = `pi_sim_prueba_${n3.leg}`, numC = await numDe(n3.op);
+    SUELTA.cobrada.add(piC); AVISOS.length = 0;
+    await agotar(n3.leg); await D.barrerDespacho();
+    ok((await cobroDe(n3.leg)).fc === 'soltar:cobrada' && JSON.stringify(nadieDe(numC)) === '["env_nadie_retenido"]', 'Stripe ya lo había cobrado: no se dice «se soltó» (alerta del equipo y el otro texto)');
+
+    console.log('\nA13. El cobro es de quien lleva el tramo (soltar y reasignar con lo retenido)');
+    const R1 = await nuevoRep('Rita', P.sur), R2 = await nuevoRep('Raúl', P.centro);
+    const q = await conMandao();
+    ok((await asignar(q.leg, R1.d)).ok, 'control: Rita toma un Mandao');
+    const cq = (await cobroDe(q.leg)).id;
+    const otroDueno = await falla(`update leg_charges set driver_user = $2::uuid where id = $1::bigint`, [cq, R2.u]);
+    ok(/el cobro es de quien lleva el tramo/.test(otroDueno ?? ''), `el cobro a nombre de otro repartidor: «${corto(otroDueno)}»`);
+    ok(!(await falla(`update leg_charges set driver_user = $2::uuid where id = $1::bigint`, [cq, R1.u])), 'control: a nombre de Rita, que lo lleva (lo que cobrarTramo escribe antes de Stripe)');
+    ok(/una vez/.test((await falla(`update leg_charges set driver_user = null where id = $1::bigint`, [cq])) ?? ''), 'vaciarlo a mano: no (solo el despacho, al soltar)');
+    const suelte = await D.soltarTramo(R1.u, q.leg, 'Se me dañó el carro');
+    const qs = await v1(`select status, driver_id from delivery_legs where id = $1::bigint`, [q.leg]);
+    ok(suelte.ok && ['searching', 'offered'].includes(qs.status) && qs.driver_id === null, `Rita lo suelta antes de recoger: vuelve a buscar, sin ella (${qs.status})`);
+    const cq2 = await cobroDe(q.leg);
+    ok(cq2.status === 'held' && cq2.du === null, `lo retenido sigue retenido y ya no es de Rita (${cq2.status}, repartidor ${cq2.du})`);
+    ok(/el cobro es de quien lleva el tramo/.test((await falla(`update leg_charges set driver_user = $2::uuid where id = $1::bigint`, [cq, R1.u])) ?? ''), 'el reintento de su cobro ya no lo pone a su nombre (el tramo no es suyo)');
+    ok(/el cobro es de quien lleva el tramo|sin repartidor/.test((await falla(`update leg_charges set status = 'captured' where id = $1::bigint`, [cq])) ?? ''), 'ni se cobra un tramo que nadie lleva');
+    ok((await asignar(q.leg, R2.d)).ok, 'control: Raúl lo toma');
+    ok(/el cobro es de quien lleva el tramo/.test((await falla(`update leg_charges set driver_user = $2::uuid where id = $1::bigint`, [cq, R1.u])) ?? ''), 'a nombre de Rita, ahora que lo lleva Raúl: no');
+    const cobra = await falla(`update leg_charges set driver_user = $2::uuid, status = 'captured', captured_at = now() where id = $1::bigint`, [cq, R2.u]);
+    ok(!cobra, `control: se cobra a nombre de Raúl, que lo lleva${cobra ? ` («${corto(cobra)}»)` : ''}`);
+    const yaCobrado = await D.soltarTramo(R2.u, q.leg, 'Ya no puedo');
+    ok(!yaCobrado.ok && /ya se cobró/.test(yaCobrado.msg.es) && /already charged/.test(yaCobrado.msg.en) && await estado(q.leg) === 'accepted', `soltar un tramo ya cobrado: no («${msg(yaCobrado)}»)`);
+    ok(!(await D.reasignarTramo(STAFF, q.leg, 'Cambio de repartidor', R1.d)).ok && await estado(q.leg) === 'accepted', 'ni el equipo lo reasigna (eso es de soporte)');
+    ok(/ya se cobró/.test((await falla(`select (tramo_mover($1::bigint, 'searching', null, 'system', null, 'Prueba', null, null, null)).id`, [q.leg])) ?? ''), 'en la base tampoco');
+
+    console.log('\nA14. Quien ya no puede repartir suelta sus tramos (quitar del equipo, suspender, banear y la red del barrido)');
+    const uF2 = await usuario('Fabio');
+    await suelta(`insert into driver_profiles (user_id, city_id, display_name, vehicle_make, vehicle_model, vehicle_color, online) values ($1, 'hzl', 'Fabio Prueba', 'Toyota', 'Corolla', 'Gris', true)`, [uF2]);
+    const dF2 = (await v1(`insert into delivery_drivers (business_id, user_id, display_name, status, accepted_at, online) values ($1, $2, 'Fabio Prueba', 'active', now(), true) returning id::text`, [NEG, uF2])).id;
+    const eq = await nuevo(negocio, { tipo: 'deliver', paga: 'business' }); const [eq1] = await tramos(eq.id);
+    await abrir(eq.id, eq1.id);
+    ok((await asignar(eq1.id, dF2)).ok, 'control: Fabio, del equipo del negocio, lleva un Envío');
+    // Lo que hace quitarRepartidor (lib/repartidor.ts) con su fila.
+    await suelta(`update delivery_drivers set status = 'removed', removed_at = now(), removed_reason = 'Prueba', online = false, invite_code = null where id = $1::bigint`, [dF2]);
+    const fq = await v1(`select l.status, l.driver_id::text as d, o.driver_id::text as od from delivery_legs l join operations o on o.id = l.operation_id where l.id = $1::bigint`, [eq1.id]);
+    ok(fq.status === 'searching' && fq.d === null && fq.od === null, `el negocio lo quita del equipo: el Envío vuelve a buscar, sin él (${fq.status})`);
+    const R3 = await nuevoRep('Sara', P.norte), s3 = await conMandao();
+    ok((await asignar(s3.leg, R3.d)).ok && (await E.moverTramo(rep(R3.u), s3.leg, 'at_pickup')).ok, 'control: Sara va a recoger un Mandao');
+    await suelta(`insert into driver_sanctions (user_id, city_id, kind, until, reason, by_user) values ($1, 'hzl', 'suspension', now() + interval '1 day', 'Prueba', $2)`, [R3.u, STAFF.userId]);
+    ok(await estado(s3.leg) === 'searching', 'To\'Latino la suspende: el Mandao vuelve a buscar (sin ella)');
+    const R4 = await nuevoRep('Tito', P.centro), b4 = await conMandao();
+    await asignar(b4.leg, R4.d); await E.moverTramo(rep(R4.u), b4.leg, 'at_pickup');
+    await E.pruebaTramo(R4.u, b4.leg, 'recogida', await foto(R4.u, { leg: b4.leg }));
+    ok((await E.moverTramo(rep(R4.u), b4.leg, 'picked_up', { bolsa: { revisados: 1, total: 1 } })).ok, 'control: Tito ya recogió otro');
+    await suelta(`insert into driver_sanctions (user_id, city_id, kind, reason, by_user) values ($1, 'hzl', 'baneo', 'Prueba', $2)`, [R4.u, STAFF.userId]);
+    const incid = async () => (await v1(`select count(*)::int as n from delivery_incidents where operation_id = $1::bigint and status = 'open' and driver_user = $2::uuid`, [b4.op, R4.u])).n;
+    ok(await estado(b4.leg) === 'picked_up' && await incid() === 1, 'lo banean con el paquete en la mano: el tramo no se suelta solo; queda una incidencia abierta para soporte');
+    const sigue = await E.moverTramo(rep(R4.u), b4.leg, 'at_dropoff');
+    ok(!sigue.ok && /soporte/.test(sigue.msg.es) && /support/.test(sigue.msg.en) && await estado(b4.leg) === 'picked_up', `y él ya no lo mueve («${msg(sigue)}»)`);
+    ok(/ya no puedes mover este viaje/.test((await falla(`select (tramo_mover($1::bigint, 'at_dropoff', $2::uuid, 'driver')).id`, [b4.leg, R4.u])) ?? ''), 'en la base tampoco');
+    await D.barrerDespacho();
+    ok(await incid() === 1, 'la red del barrido no abre otra incidencia por lo mismo');
+    const R5 = await nuevoRep('Vera', P.sur), w5 = await conMandao();
+    ok((await asignar(w5.leg, R5.d)).ok, 'control: Vera toma otro');
+    await atrasar(`update delivery_drivers set status = 'removed' where id = $1::bigint`, [R5.d]);   // por un camino que no pasa por los triggers (datos viejos)
+    ok(await estado(w5.leg) === 'accepted', 'control: sin los triggers, el tramo quedó con una fila que ya no está activa');
+    await D.barrerDespacho();
+    const ws = await v1(`select status, driver_id from delivery_legs where id = $1::bigint`, [w5.leg]);
+    ok(['searching', 'offered'].includes(ws.status) && ws.driver_id === null, `la red del barrido lo suelta (despacho_sin_dueno) y vuelve a buscar (${ws.status})`);
+
+    console.log('\nA15. El equipo no actúa sobre lo suyo: darse un tramo, uno que pidió su persona o el de un negocio suyo');
+    const adm = { userId: STAFF.userId, papel: 'admin', staff: STAFF.staff };
+    const yo = await nuevoRep('Ada', P.centro, STAFF.userId), t5 = await conMandao();
+    const darse = await D.reasignarTramo(STAFF, t5.leg, 'Me lo llevo yo', yo.d);
+    ok(!darse.ok && /tu cuenta/.test(darse.msg.es) && /Your account/.test(darse.msg.en) && await estado(t5.leg) === 'searching', `darse un tramo a sí misma: «${msg(darse)}»`);
+    const R6 = await nuevoRep('Iván', P.norte);
+    const suyo = await nuevo({ userId: STAFF.userId }, { ciudad: 'hzl', tipo: 'fetch', miLugar: lugar(P.sur, '300 S Church St') });
+    const [suyo1] = await tramos(suyo.id); await abrirConDinero(suyo.id, suyo1.id);
+    const pidio = await D.reasignarTramo(STAFF, suyo1.id, 'Lo lleva otro', R6.d);
+    ok(!pidio.ok && /tu cuenta/.test(pidio.msg.es) && await estado(suyo1.id) === 'searching', `reasignar un Mandao que pidió su persona: «${msg(pidio)}»`);
+    const cancela = await E.moverTramo(adm, suyo1.id, 'cancelled', { nota: 'Prueba del equipo' });
+    ok(!cancela.ok && /tu cuenta/.test(cancela.msg.es) && await estado(suyo1.id) === 'searching', `ni cancelarlo como equipo: «${msg(cancela)}»`);
+    ok(!(await E.modoTramo(adm, suyo1.id, 'door', 'Prueba del equipo')).ok, 'ni cambiar su forma de entrega');
+    const ajeno = await conMandao();
+    ok((await D.reasignarTramo(STAFF, ajeno.leg, 'Lo lleva Iván', R6.d)).ok, 'control: uno que no es suyo, sí');
+    const en = await nuevo(negocio, { tipo: 'deliver', paga: 'business' }); const [en1] = await tramos(en.id);
+    await abrir(en.id, en1.id);
+    await suelta(`insert into business_members (business_id, user_id, kind, display_name, panel_access, status) values ($1, $2, 'staff', 'Ada Prueba', '{hoy}', 'active')`, [NEG, STAFF.userId]);
+    const deSuNeg = await D.reasignarTramo(STAFF, en1.id, 'Lo lleva otro', fijo);
+    ok(!deSuNeg.ok && /negocio tuyo/.test(deSuNeg.msg.es) && /business of yours/.test(deSuNeg.msg.en), `con panel en el negocio del Envío: «${msg(deSuNeg)}»`);
+    const cancN = await E.moverTramo(adm, en1.id, 'cancelled', { nota: 'Prueba del equipo' });
+    ok(!cancN.ok && /negocio tuyo/.test(cancN.msg.es) && await estado(en1.id) === 'searching', `ni lo cancela como equipo: «${msg(cancN)}»`);
+    await suelta(`update business_members set status = 'removed', removed_reason = 'left', removed_at = now() where business_id = $1 and user_id = $2`, [NEG, STAFF.userId]);
+
+    console.log('\nA16. Aceptar mira el reloj de la base; cada paso del barrido por su cuenta; lo programado con su índice');
+    const R7 = await nuevoRep('Kiko', P.sur), k = await conMandao();
+    const ofk = (await v1(`select despacho_ofrecer($1::bigint, 'uno', array[$2::bigint])::text as id`, [k.leg, R7.d])).id;
+    // Vence un segundo después del COMIENZO de la transacción (que empezó hace rato): con now() seguiría viva; con el reloj de la base, ya venció.
+    await atrasar(`update delivery_offers set expires_at = now() + interval '1 second' where id = $1::bigint`, [ofk]);
+    const kv = await D.aceptarTramo(R7.u, ofk);
+    ok(!kv.ok && /venció/.test(kv.msg.es) && await estado(k.leg) === 'offered', `vencida por el reloj aunque now() de la transacción diga que no: «${msg(kv)}»`);
+    const kx = await conMandao();
+    const ofx = (await v1(`select despacho_ofrecer($1::bigint, 'uno', array[$2::bigint])::text as id`, [kx.leg, R7.d])).id;
+    await vencerYa(ofx);
+    const def = (await v1(`select pg_get_functiondef('despacho_programados()'::regprocedure) as d`)).d;
+    await suelta(`${def.slice(0, def.search(/\n\s*AS \$/)).replace(/LANGUAGE \w+/i, 'LANGUAGE plpgsql')}\nAS $f$ begin raise exception 'prueba: el paso de lo programado se cae'; end $f$`);
+    let cae = null;
+    try { await D.barrerDespacho(); } catch (e2) { cae = String(e2?.message ?? e2); } finally { await suelta(def); }
+    ok(/programados/.test(cae ?? '') && (await v1(`select status from delivery_offers where id = $1::bigint`, [ofx])).status === 'expired',
+      `un paso que se cae no detiene a los demás: la oferta vencida se cerró igual y el barrido sale fallido con su resumen («${String(cae ?? 'no cayó').slice(0, 70)}»)`);
+    ok(!(await falla(`select count(*) from despacho_programados()`)), 'control: lo programado, restaurado');
+    const ix = (await v1(`select indexdef from pg_indexes where indexname = 'delivery_legs_programados'`))?.indexdef ?? '';
+    ok(/WHERE .*status = 'scheduled'/.test(ix), `lo programado se busca por su índice parcial (${ix.replace(/^.* USING /, '')})`);
   } catch (e) {
-    ok(false, `la prueba se cortó: ${e?.stack ?? e}`);
+    ok(false, `la prueba se cortó: ${e?.stack ?? e}${e?.where ? `\n    dónde (la base): ${e.where}` : ''}`);
   } finally {
     if (X) await X.cerrar();
   }
@@ -364,7 +522,11 @@ const casos = [
   ['tramoUnSoloDueno', 'el código enciende la marca de aceptar', OF, ANCLA, extra("select set_config('tl.despacho_aceptar', '1', true)"), true],
   ['tramoUnSoloDueno', 'control: un comentario que nombra la marca', OF, ANCLA, `${ANCLA}\n// set_config('tl.despacho_aceptar', '1') solo en la base`, false],
   ['ofertaVenceEnServidor', 'el vencimiento lo manda quien llama', MIG, "p_role text default 'system', p_reason text default null) returns bigint", "p_role text default 'system', p_reason text default null, p_vence timestamptz default null) returns bigint", true],
-  ['ofertaVenceEnServidor', 'aceptar sin mirar la hora', MIG, " or f.expires_at <= now() then raise exception 'despacho: la oferta venció'", " then raise exception 'despacho: la oferta venció'", true],
+  ['ofertaVenceEnServidor', 'aceptar sin mirar la hora', MIG, "  if f.expires_at <= clock_timestamp() then raise exception 'despacho: la oferta venció'; end if;\n", '', true],
+  // Revisión de 9w-4 · El reloj de la base (no el comienzo de la transacción) y después de los candados.
+  ['ofertaVenceEnServidor', 'aceptar con la hora del comienzo de la transacción', MIG, "  if f.expires_at <= clock_timestamp() then raise exception", "  if f.expires_at <= now() then raise exception", true],
+  ['ofertaVenceEnServidor', 'aceptar mira la hora antes de los candados', MIG, "  if f.expires_at <= clock_timestamp() then raise exception 'despacho: la oferta venció'; end if;\n", '', true, ACEPTA, ACEPTA.replace("\n  -- La que esta", "\n  if f.expires_at <= clock_timestamp() then raise exception 'despacho: la oferta venció'; end if;\n  -- La que esta")],
+  ['ofertaVenceEnServidor', 'la oferta nace con la hora del comienzo de la transacción', MIG, 'ahora timestamptz := clock_timestamp();', 'ahora timestamptz := now();', true],
   ['ofertaVenceEnServidor', 'el barrido sin despacho', 'apps/web/lib/barrido.ts', '["despacho", async () => (await import("./repartidor-ofertas")).barrerDespacho()],', '', true],
   ['ofertaVenceEnServidor', 'aceptar con la hora del teléfono', OF, 'o: { encolado?: boolean } = {}): Promise<Bien<{ tramo: string }>>', 'o: { encolado?: boolean; hora?: string } = {}): Promise<Bien<{ tramo: string }>>', true],
   ['ofertaVenceEnServidor', 'un «aceptar» encolado acepta', OF, '  if (o.encolado) return nd(', '  if (false && o.encolado) return nd(', true],
@@ -392,6 +554,23 @@ const casos = [
   ['rechazarNoSanciona', 'vencer cuenta los rechazos', MIG, "count(*) filter (where z.outcome = 'expired')", "count(*) filter (where z.outcome in ('expired', 'declined'))", true],
   ['rechazarNoSanciona', 'una sanción por rechazos', MIG, SEC6, `create or replace function sancion_por_rechazos(u uuid) returns integer language sql stable as $$ select count(*)::int from delivery_offer_targets t where t.user_id = u and t.outcome = 'declined' $$;\n${SEC6}`, true],
   ['rechazarNoSanciona', 'el servidor desconecta al rechazar', OF, '  if (r.vuelve) await siguiente(', '  await db().query(`update driver_profiles set online = false where user_id = $1::uuid`, [userId]);\n  if (r.vuelve) await siguiente(', true],
+  ['rechazarNoSanciona', 'la racha cuenta lo de antes de conectarse (revisión de 9w-4)', MIG, "\n                and t2.created_at >= coalesce((select p.online_at from driver_profiles p where p.user_id = u), '-infinity')", '', true],
+  // Revisión de 9w-4 (A2) · El cobro es de quien lleva el tramo.
+  ['cobroAtadoAlDueno', 'sin el trigger del dueño del cobro', MIG, 'create trigger leg_charges_dueno before update on leg_charges for each row execute function leg_charges_dueno();', '', true],
+  ['cobroAtadoAlDueno', 'el dueño se mira solo al cobrar (no al escribir el repartidor)', MIG, '(new.driver_user is not null and new.driver_user is distinct from old.driver_user) or (new.status', '(new.status', true],
+  ['cobroAtadoAlDueno', 'soltar lo ya cobrado', MIG, "c.kind in ('leg', 'return', 'cancel') and c.status in ('captured', 'partially_refunded', 'refunded')) then", "c.kind in ('leg', 'return', 'cancel') and false) then", true],
+  ['cobroAtadoAlDueno', 'vaciar el repartidor de lo ya cobrado', MIG, "new.driver_user is null and old.status = 'held' and new.status = 'held' and current_setting", "new.driver_user is null and current_setting", true],
+  ['cobroAtadoAlDueno', 'el código deja un cobro sin repartidor', OF, ANCLA, extra("select set_config('tl.cobro_sin_dueno', '1', true)"), true],
+  ['cobroAtadoAlDueno', 'control: un comentario que nombra la marca', OF, ANCLA, `${ANCLA}\n// tl.cobro_sin_dueno la enciende solo la base al soltar`, false],
+  // Revisión de 9w-4 (A3) · Quien ya no puede repartir suelta sus tramos.
+  ['quienLiberaLiberaTramos', 'la suspensión no suelta los tramos', MIG, 'create trigger driver_sanctions_suelta_tramos after insert on driver_sanctions for each row', 'create trigger driver_sanctions_suelta_tramos after insert on driver_sanctions_x for each row', true],
+  ['quienLiberaLiberaTramos', 'solo la fila quitada suelta (no la pausada ni la que se sale)', MIG, "when (old.status = 'active' and new.status <> 'active') execute function delivery_drivers_suelta_tramos();", "when (old.status = 'active' and new.status = 'removed') execute function delivery_drivers_suelta_tramos();", true],
+  ['quienLiberaLiberaTramos', 'lo ya recogido vuelve a buscar (el paquete en el aire)', MIG, "    if l.status in ('accepted', 'at_pickup') then\n      perform tramo_mover(l.id, 'searching'", "    if l.status in ('accepted', 'at_pickup', 'picked_up') then\n      perform tramo_mover(l.id, 'searching'", true],
+  ['quienLiberaLiberaTramos', 'el sancionado sigue moviendo su tramo', MIG, "if d.status is distinct from 'active' or repartidor_sancionado(d.user_id) is not null then raise exception 'despacho: ya no puedes", "if d.status is distinct from 'active' then raise exception 'despacho: ya no puedes", true],
+  ['quienLiberaLiberaTramos', 'el barrido sin la red', OF, '  const H = (await B.uno("sinDueno", async () => (await db().query<{ leg: string }>(`select leg_id::text as leg from despacho_sin_dueno()`)).rows)) ?? [];', '  const H: { leg: string }[] = [];', true],
+  ['quienLiberaLiberaTramos', 'quitar del equipo sin dejar la fila inactiva', 'apps/web/lib/repartidor.ts', "update delivery_drivers set status = 'removed', removed_at = now(), removed_reason = $3,", 'update delivery_drivers set removed_at = now(), removed_reason = $3,', true],
+  ['quienLiberaLiberaTramos', 'otra función que libera los pedidos de un repartidor', OF, ANCLA, `${ANCLA}\nexport async function soltarPedidosDe(id: string) { await db().query(\`update operations set driver_id = null where driver_id = $1::bigint and status = 'confirmed'\`, [id]); }`, true],
+  ['quienLiberaLiberaTramos', 'control: liberar UN pedido por su id', OF, ANCLA, `${ANCLA}\nexport async function soltarPedido(id: string) { await db().query(\`update operations set driver_id = null where id = $1::bigint\`, [id]); }`, false],
   ['rechazarNoSanciona', 'control: el motivo más corto', MIG, "nullif(left(btrim(coalesce(p_reason, '')), 120), '')", "nullif(left(btrim(coalesce(p_reason, '')), 100), '')", false],
 ];
 const correr = (G) => {
@@ -400,11 +579,13 @@ const correr = (G) => {
 };
 function guardianes() {
   console.log('\nB. Cada guardián caza su defecto');
-  for (const [G, forma, f, a, b, debeCaer] of casos) {
+  for (const [G, forma, f, a, b, debeCaer, a2, b2] of casos) {
     const ruta = path.join(R, f);
     const orig = fs.readFileSync(ruta, 'utf8');
-    if (!orig.includes(a)) { total++; console.log(`  ✗ ${forma}: no encontré el texto a cambiar en ${f}: ${a.slice(0, 70)}`); continue; }
-    fs.writeFileSync(ruta, orig.replace(a, () => b));
+    if (!orig.includes(a) || (a2 && !orig.includes(a2))) { total++; console.log(`  ✗ ${forma}: no encontré el texto a cambiar en ${f}: ${(orig.includes(a) ? a2 : a).slice(0, 70)}`); continue; }
+    // a2/b2: un segundo cambio en el mismo archivo (p. ej. mover una línea: quitarla de su lugar y ponerla en otro).
+    const sembrado = orig.replace(a, () => b);
+    fs.writeFileSync(ruta, a2 ? sembrado.replace(a2, () => b2) : sembrado);
     let r; try { r = correr(G); } finally { fs.writeFileSync(ruta, orig); }
     ok(r[0] === debeCaer, `${G} ${debeCaer ? 'al revés' : 'no cae'} (${forma}, ${f.split('/').pop()})${r[1] ? ' → ' + r[1].trim().slice(0, 150) : ''}`);
   }

@@ -116,7 +116,9 @@ const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas
     ok(await estado(n1.id) === 'no_driver', 'pasados los minutos de la tarifa: «nadie lo tomó»');
     ok(SUELTOS.includes(n1.id), 'el dinero retenido del tramo se suelta (sinRepartidor de 9w-2)');
     ok(AVISOS.some((a) => a.u === pide && a.tpl === 'env_nadie'), 'quien pidió lo sabe');
-    await D.conectar(uIndep, true); await D.miPunto(uIndep, P.sur);
+    ok((await v1(`select count(*)::int as n from leg_charges where leg_id = $1::bigint and status = 'held'`, [n1.id])).n === 0, 'y ya no queda nada retenido');
+    // Buscar otra vez vuelve a retener (9w-2) antes de ofrecerlo a un independiente.
+    await D.conectar(uIndep, true); await D.miPunto(uIndep, P.sur); await retener(n1.id);
     const otra = await D.buscarRepartidor(n1.id);
     ok(otra.ok && !!otra.oferta && (await v1(`select count(*)::int as n from delivery_searches where leg_id = $1::bigint`, [n1.id])).n === 2, 'buscar otra vez: una búsqueda nueva y la oferta a quien ya está en línea');
   } catch (e) {

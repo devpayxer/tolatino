@@ -6,6 +6,7 @@ import { db, tx, txAuditada, type AlGuardar } from "./db";
 import { detPanel, KIND_REPARTO, listoParaRepartoSql, NUM_REPARTO } from "./reparto-comun";
 import { empezar as empezarRuta, type RutaToken } from "./ruta";
 import { puntoValido } from "./ruta-servidor";
+import { esSuNegocio, esSuPersona } from "./su-persona";
 
 /* 9n · La oferta con cuenta regresiva a los repartidores del negocio (fase9 §6 #21; apps-delivery-checkin.md §1.3 DLV-OFERTA) y lo que el
    repartidor le escribe al cliente (§6 #20: sin llamada directa ni enmascarada, nunca el teléfono del cliente).
@@ -225,12 +226,14 @@ function enPalabras(e: unknown): Bi {
     [/hora del teléfono fuera de rango/, "La hora de tu teléfono no está bien. Ponla en automático e intenta otra vez.", "Your phone's time is off. Set it to automatic and try again."],
     [/reasignar es del negocio|reasigna a su equipo|a una persona/, "Ese repartidor no se puede elegir aquí.", "That driver cannot be chosen here."],
     [/no puede recibir este tramo|no puede ir a un independiente/, "Esa persona no puede recibir este viaje ahora.", "That person cannot receive this trip now."],
+    [/ya no puedes mover este viaje/, "Tu cuenta de repartidor ya no puede seguir con este viaje: soporte te llama para terminarlo.", "Your driver account can no longer continue this trip: support will call you to finish it."],
+    [/ese viaje ya se cobró/, "Ese viaje ya se cobró: habla con soporte para dejarlo.", "That trip was already charged: talk to support to leave it."],
     [/la búsqueda se agotó/, "La búsqueda ya terminó.", "The search already ended."],
   ];
   for (const [re, es, en] of T) if (re.test(m)) return { es, en };
   return { es: "No se pudo hacer. Intenta otra vez.", en: "It could not be done. Try again." };
 }
-async function atrapa<T extends { ok: true }>(f: () => Promise<T>): Promise<T | { ok: false; msg: Bi }> {
+async function atrapa<T extends { ok: boolean }>(f: () => Promise<T>): Promise<T | { ok: false; msg: Bi }> {
   try { return await f(); } catch (e) { return { ok: false, msg: enPalabras(e) }; }
 }
 
@@ -308,7 +311,7 @@ async function avisosDeOferta(ofertaId: string): Promise<AvisoRep[]> {
   return (await db().query<{ uid: string; pago: string; millas: string; calle: string; seg: string }>(
     `select t.user_id::text as uid, coalesce('$' || to_char(${PAGO_SQL} / 100.0, 'FM9990.00'), '') as pago, coalesce(q.trip_miles::text, '') as millas,
             coalesce(case when l.pickup_kind = 'business' then calle_sin_numero(b.address) else (select calle_sin_numero(p.street) from shipment_parties p where p.id = l.pickup_party_id) end, '') as calle,
-            greatest(0, ceil(extract(epoch from o.expires_at - now())))::int::text as seg
+            greatest(0, ceil(extract(epoch from o.expires_at - clock_timestamp())))::int::text as seg
        from delivery_offer_targets t join delivery_offers o on o.id = t.offer_id join delivery_legs l on l.id = t.leg_id join shipments s on s.operation_id = l.operation_id
        left join businesses b on b.id = s.business_id left join delivery_quotes q on q.id = l.quote_id join delivery_drivers d on d.id = t.driver_id
       where t.offer_id = $1::bigint`, [ofertaId])).rows.map((x) => ({ uid: x.uid, vars: { pago: x.pago, millas: x.millas, calle: x.calle, seg: x.seg } }));
@@ -349,11 +352,11 @@ export async function misOfertasTramo(userId: string): Promise<OfertaTramo[]> {
             jsonb_build_object('cents', ${PAGO_SQL}, 'de', case when d.kind = 'independent' then 'tolatino' else 'negocio' end) as pago,
             q.trip_miles::float8 as millas, ${LUGAR("l.pickup_kind", "l.pickup_party_id")} as recogida, ${LUGAR("l.dropoff_kind", "l.dropoff_party_id")} as entrega,
             jsonb_build_object('seq', l.seq, 'de', case when s.back then 2 else 1 end) as vuelta,
-            greatest(0, ceil(extract(epoch from o.expires_at - now())))::int as seg, o.phase in ('fijo', 'tres') as "aTodos"
+            greatest(0, ceil(extract(epoch from o.expires_at - clock_timestamp())))::int as seg, o.phase in ('fijo', 'tres') as "aTodos"
        from delivery_offer_targets t join delivery_offers o on o.id = t.offer_id join delivery_drivers d on d.id = t.driver_id
        join delivery_legs l on l.id = t.leg_id join shipments s on s.operation_id = l.operation_id join operations op on op.id = s.operation_id
        left join businesses b on b.id = s.business_id left join delivery_quotes q on q.id = l.quote_id
-      where t.user_id = $1::uuid and t.outcome is null and o.status = 'open' and o.expires_at > now() and l.status = 'offered'
+      where t.user_id = $1::uuid and t.outcome is null and o.status = 'open' and o.expires_at > clock_timestamp() and l.status = 'offered'
       order by o.expires_at limit 10`, [userId])).rows;
 }
 
@@ -392,19 +395,26 @@ export async function soltarTramo(userId: string, legId: string, motivo: string,
 }
 
 /* Quitar y reasignar: el negocio (sus Envíos, a su equipo) o el Super Admin (con permiso de Transacciones y en su ciudad), con motivo y auditoría. Sin «a»,
-   el tramo vuelve a buscar; con «a», se le ofrece a esa persona (que acepta o no: nadie queda asignado sin aceptar). Después de recoger, no. */
+   el tramo vuelve a buscar; con «a», se le ofrece a esa persona (que acepta o no: nadie queda asignado sin aceptar). Después de recoger, no.
+   4 dic (revisión de 9w-4, A5) · El equipo no actúa sobre lo suyo: ni se da un tramo a sí mismo, ni se lo quita, ni toca un envío que pidió su persona o
+   un negocio suyo (esSuPersona / esSuNegocio, antes de escribir; guardián equipoNoActuaSobreSuNegocio). */
 const PASO_ES: Record<string, string> = { searching: "Buscando repartidor", offered: "Ofrecido", accepted: "Aceptado", at_pickup: "En la recogida" };
 export async function reasignarTramo(quien: { userId: string; negocio?: string | null; staff?: Staff | null }, legId: string, motivo: string, a: string | null = null): Promise<Bien<{ oferta: string | null }>> {
   if (!UUIDT.test(String(quien.userId)) || !ID.test(String(legId)) || (a !== null && !ID.test(a))) return nd("Ese viaje no existe.", "That trip doesn't exist.");
   const nota = String(motivo ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
   if (nota.length < 3) return nd("Escribe el motivo.", "Write the reason.");
-  const l = (await db().query<{ ciudad: string; negocio: string | null; estado: string; drv: string | null; numero: string }>(
-    `select l.city_id as ciudad, s.business_id as negocio, l.status as estado, l.driver_id::text as drv, o.number as numero
-       from delivery_legs l join shipments s on s.operation_id = l.operation_id join operations o on o.id = l.operation_id where l.id = $1::bigint`, [legId])).rows[0];
+  const l = (await db().query<{ ciudad: string; negocio: string | null; estado: string; drv: string | null; numero: string; pide: string; repartidor: string | null; destino: string | null }>(
+    `select l.city_id as ciudad, s.business_id as negocio, l.status as estado, l.driver_id::text as drv, o.number as numero, s.requested_by::text as pide,
+            (select d.user_id::text from delivery_drivers d where d.id = l.driver_id) as repartidor, (select d.user_id::text from delivery_drivers d where d.id = $2::bigint) as destino
+       from delivery_legs l join shipments s on s.operation_id = l.operation_id join operations o on o.id = l.operation_id where l.id = $1::bigint`, [legId, a])).rows[0];
   const papel = quien.staff ? "admin" : "business";
   const puede = !!l && (quien.staff ? quien.staff.puede("tx", "aprobar") && (!quien.staff.cities.length || quien.staff.cities.includes(l.ciudad)) : !!quien.negocio && l.negocio === quien.negocio);
   if (!l || !puede) return nd("Ese viaje no existe.", "That trip doesn't exist.");
-  const r = await atrapa(async () => tx(async (c) => {
+  const r = await atrapa(async () => tx(async (c): Promise<Bien<{ oferta: string | null }>> => {
+    if (quien.staff) {
+      if (await esSuPersona(c, quien.userId, l.pide, l.repartidor, l.destino)) return nd("En ese viaje está tu cuenta (lo pidió, lo lleva o se lo darías): lo decide otra persona del equipo.", "Your account is part of that trip (it requested it, delivers it or would get it): another team member decides it.");
+      if (await esSuNegocio(c, quien.userId, l.negocio)) return nd("Ese viaje es de un negocio tuyo: lo decide otra persona del equipo.", "That trip belongs to a business of yours: another team member decides it.");
+    }
     if (["accepted", "at_pickup"].includes(l.estado)) await c.query(`select (tramo_mover($1::bigint, 'searching', $2::uuid, $3, null, $4)).id`, [legId, quien.userId, papel, nota]);
     const oferta = a ? (await c.query<{ id: string }>(`select despacho_ofrecer($1::bigint, 'directa', array[$2::bigint], null, $3::uuid, $4, $5)::text as id`, [legId, a, quien.userId, papel, nota])).rows[0]!.id : null;
     if (quien.staff) await auditar(c, { actor: quien.userId, action: "reparto.reasignar", targetKind: "delivery_leg", targetId: legId, city: l.ciudad, before: { repartidor: l.drv, paso: PASO_ES[l.estado] ?? "—" }, after: { a }, reason: nota });
@@ -420,27 +430,42 @@ export async function reasignarTramo(quien: { userId: string; negocio?: string |
    1. Lo programado empieza a buscar despacho_programado_min antes de su ventana (y quien pidió lo sabe).
    2. Las ofertas vencidas se cierran EN LA BASE; quien dejó vencer varias seguidas queda desconectado con «¿Sigues ahí?».
    3. Las búsquedas que pasaron sus minutos: «nadie lo tomó»: se suelta el dinero retenido del tramo (9w-2) y se avisa a quien pidió (y al negocio).
-   4. Cada tramo buscando sin oferta abierta: su siguiente ronda. Cada tramo por su cuenta (lib/barrido-uno.ts): uno que falla no frena a los demás. */
+   4. «Nadie lo tomó» con dinero que sigue retenido (el proceso murió antes de soltarlo, o Stripe no contestó): se vuelve a soltar, cada minuto, hasta
+      sus vueltas (sinRepartidorDetalle). El aviso «se soltó» sale SOLO cuando de verdad se soltó (o no había nada retenido); si se deja de intentar sin
+      soltarse, el aviso dice que el equipo lo revisa (y el equipo tiene su alerta hold_stuck).
+   5. La red: un tramo en curso cuyo repartidor ya no puede (quitado, suspendido, baneado) vuelve a buscar (despacho_sin_dueno).
+   6. Cada tramo buscando sin oferta abierta: su siguiente ronda.
+   Cada paso y cada tramo por su cuenta (lib/barrido-uno.ts): uno que lanza no corta a los demás. */
 export async function barrerDespacho(): Promise<number> {
   const U = await import("./barrido-uno"), B = new U.Fallos("despacho");
   const { avisar, avisarNegocio } = await import("./avisos");
-  const P = (await db().query<{ leg: string; uid: string; num: string }>(
-    `select x.leg_id::text as leg, s.requested_by::text as uid, o.number as num from despacho_programados() x join shipments s on s.operation_id = x.operation_id join operations o on o.id = x.operation_id`)).rows;
+  const RD = await import("./repartidor-dinero");
+  const nadie = async (x: { leg: string; uid: string; num: string; biz: string | null }, d: { quedan: number; deja: boolean }) => {
+    if (d.quedan > 0 && !d.deja) return;     // sigue retenido y el barrido lo vuelve a soltar: el aviso, cuando se sepa
+    const ret = d.quedan > 0;
+    if (x.biz) await avisarNegocio(x.biz, ret ? "biz_env_nadie_retenido" : "biz_env_nadie", { num: x.num }, { href: `/panel/${x.biz}/hoy`, ref: ["leg", x.leg], unaVez: `env_nadie:${x.leg}` });
+    else await avisar(x.uid, ret ? "env_nadie_retenido" : "env_nadie", { num: x.num }, { href: "/avisos", ref: ["leg", x.leg], unaVez: `env_nadie:${x.leg}` });
+  };
+  const DE_QUIEN = `join shipments s on s.operation_id = x.operation_id join operations o on o.id = x.operation_id`;
+  const P = (await B.uno("programados", async () => (await db().query<{ leg: string; uid: string; num: string }>(
+    `select x.leg_id::text as leg, s.requested_by::text as uid, o.number as num from despacho_programados() x ${DE_QUIEN}`)).rows)) ?? [];
   await B.cada(P, (x) => `programado ${x.leg}`, async (x) => { await avisar(x.uid, "env_buscando", { num: x.num }, { href: "/avisos", ref: ["leg", x.leg], unaVez: `env_buscando:${x.leg}` }); });
-  const V = (await db().query<{ leg: string; u: string | null }>(`select leg_id::text as leg, desconectado::text as u from despacho_vencer()`)).rows;
+  const V = (await B.uno("vencer", async () => (await db().query<{ leg: string; u: string | null }>(`select leg_id::text as leg, desconectado::text as u from despacho_vencer()`)).rows)) ?? [];
   const n = await valor("despacho_vencidas_desconectan");
   await B.cada(V.filter((x) => x.u), (x) => `sigues ${x.u}`, async (x) => { await avisar(x.u!, "drv_sigues_ahi", { n: String(n) }, { href: "/repartidor" }); });
-  const A = (await db().query<{ leg: string; uid: string; num: string; biz: string | null }>(
-    `select x.leg_id::text as leg, s.requested_by::text as uid, o.number as num, s.business_id as biz from despacho_agotar() x join shipments s on s.operation_id = x.operation_id join operations o on o.id = x.operation_id`)).rows;
-  await B.cada(A, (x) => `nadie ${x.leg}`, async (x) => {
-    await (await import("./repartidor-dinero")).sinRepartidor(x.leg);
-    if (x.biz) await avisarNegocio(x.biz, "biz_env_nadie", { num: x.num }, { href: `/panel/${x.biz}/hoy`, ref: ["leg", x.leg], unaVez: `env_nadie:${x.leg}` });
-    else await avisar(x.uid, "env_nadie", { num: x.num }, { href: "/avisos", ref: ["leg", x.leg], unaVez: `env_nadie:${x.leg}` });
-  });
-  const L = (await db().query<{ leg: string }>(
-    `select l.id::text as leg from delivery_legs l where l.status = 'searching' order by l.searching_at, l.id limit 200`)).rows;
+  const A = (await B.uno("agotar", async () => (await db().query<{ leg: string; uid: string; num: string; biz: string | null }>(
+    `select x.leg_id::text as leg, s.requested_by::text as uid, o.number as num, s.business_id as biz from despacho_agotar() x ${DE_QUIEN}`)).rows)) ?? [];
+  await B.cada(A, (x) => `nadie ${x.leg}`, async (x) => { await nadie(x, await RD.sinRepartidorDetalle(x.leg)); });
+  // A1 (revisión de 9w-4) · Lo retenido que Stripe no soltó en la vuelta anterior se vuelve a intentar aquí (idempotente: failure_code cuenta las vueltas).
+  const R = (await B.uno("retenidos", async () => (await db().query<{ leg: string; uid: string; num: string; biz: string | null }>(
+    `select x.id::text as leg, s.requested_by::text as uid, o.number as num, s.business_id as biz from delivery_legs x ${DE_QUIEN} where x.id = any($1::bigint[]) order by x.id`,
+    [await RD.tramosPorSoltar()])).rows)) ?? [];
+  await B.cada(R.filter((x) => !A.some((a) => a.leg === x.leg)), (x) => `retenido ${x.leg}`, async (x) => { await nadie(x, await RD.sinRepartidorDetalle(x.leg)); });
+  const H = (await B.uno("sinDueno", async () => (await db().query<{ leg: string }>(`select leg_id::text as leg from despacho_sin_dueno()`)).rows)) ?? [];
+  const L = (await B.uno("buscando", async () => (await db().query<{ leg: string }>(
+    `select l.id::text as leg from delivery_legs l where l.status = 'searching' order by l.searching_at, l.id limit 200`)).rows)) ?? [];
   let ofertas = 0;
   await B.cada(L, (x) => `ronda ${x.leg}`, async (x) => { const r = await ronda(x.leg); if ("oferta" in r) { ofertas++; await avisarOferta(r.avisos, x.leg); } });
   B.fin();
-  return P.length + V.length + A.length + ofertas;
+  return P.length + V.length + A.length + R.length + H.length + ofertas;
 }

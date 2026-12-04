@@ -23,10 +23,11 @@
 -- (4) Las fases: los fijos del negocio primero (a todos los en línea a la vez, hasta rep_auto_intentos ofertas); luego independientes DE UNO EN UNO
 --     (quien no la ha visto en esta búsqueda; el orden por llegada real lo pone el servidor con OSRM y la equidad con last_offer_at); si se agotan, a
 --     los N más cercanos a la vez; al vencer la búsqueda, «no_driver» (nadie lo tomó: el servidor suelta el dinero, 9w-2). Quien rechaza no vuelve a ver
---     ese tramo; rechazar NO sanciona ni baja en la fila (rechazarNoSanciona); tres vencidas seguidas desconectan («¿Sigues ahí?»).
+--     ese tramo; rechazar NO sanciona ni baja en la fila (rechazarNoSanciona); tres vencidas seguidas DE ESTA CONEXIÓN desconectan («¿Sigues ahí?»).
 -- (5) Un solo dueño (tramoUnSoloDueno): aceptar es despacho_aceptar, una sentencia con candado sobre la oferta y el tramo; la base no deja aceptar un tramo
 --     sin ella (delivery_legs_dueno) y un índice único deja UNA oferta aceptada por búsqueda. Vence EN EL SERVIDOR (ofertaVenceEnServidor): aceptar mira
---     expires_at contra la hora de la base; el teléfono solo dibuja el anillo.
+--     expires_at contra el reloj de la base (clock_timestamp, después de tomar sus candados), y la oferta nace con ese mismo reloj; el teléfono solo
+--     dibuja el anillo.
 -- (6) La posición del conectado: solo el ÚLTIMO punto (driver_profiles.last_geom, 0268), nunca un historial (posicionSinHistorial); un punto de más de
 --     despacho_punto_seg no es candidato.
 -- (7) Programados: despacho_programados abre el tramo 1 de lo programado 20 minutos antes de su ventana. La vuelta (tramo 2) la abre 0270; el despacho
@@ -35,9 +36,13 @@
 --     entregar la ida (0270). Sin cotización sigue programada hasta que quien la cotiza la abra (buscarRepartidor).
 -- (9) La foto de una prueba es de ESE envío: media.owner_id = la operación del tramo, tomada después de que este repartidor aceptó el tramo (no una
 --     vieja de la galería) y una sola vez (una foto no prueba dos pasos: índice único). Lo demás de 0270 sigue igual (fotoDeEnvioPrivada).
+-- (10) El cobro de un tramo es de quien LO LLEVA (leg_charges_dueno): al escribir su repartidor y al cobrarlo. Soltado o quitado antes de recoger, lo
+--     retenido se queda sin repartidor (leg_charges_antes de 0269 con esa única excepción) y lo cobra quien lo lleve después (cobroAtadoAlDueno).
+-- (11) Quien ya no puede (quitado, se salió, suspendido, baneado o su cuenta purgada) suelta sus tramos: lo aceptado vuelve a buscar y lo recogido abre
+--     una incidencia para soporte; triggers en delivery_drivers y driver_sanctions, y el barrido de red (quienLiberaLiberaTramos).
 -- compatible: delivery_offers solo SUMA columnas nulas (la app anterior las deja en null: leg_id nulo = una oferta de 0144, como hasta hoy) y su
 -- business_id admite nulo solo con un tramo (check); la app anterior siempre lo manda. delivery_settings suma una columna con valor de fábrica. El
--- trigger nuevo de operations solo mira envíos y Mandaos (la app anterior no los crea). delivery_legs_dueno solo frena «accepted», que la app anterior
+-- trigger nuevo de operations solo mira envíos y Mandaos (la app anterior no los crea). delivery_legs_dueno solo frena «accepted» y al repartidor que ya no puede, que la app anterior
 -- no escribe (los tramos no los lee).
 begin;
 set local lock_timeout = '5s';
@@ -281,6 +286,7 @@ end $$;
 create or replace function despacho_ofrecer(p_leg bigint, p_fase text, p_drivers bigint[], p_etas integer[] default null, p_actor uuid default null,
                                             p_role text default 'system', p_reason text default null) returns bigint language plpgsql as $$
 declare l delivery_legs; s shipments; q delivery_searches; r delivery_rates; f bigint; aud text; n integer; seg integer; d bigint; i integer := 0; k text;
+        ahora timestamptz := clock_timestamp();
 begin
   if p_fase not in ('fijo', 'uno', 'tres', 'directa') then raise exception 'despacho: fase %', p_fase; end if;
   select * into l from delivery_legs where id = p_leg for update;
@@ -322,8 +328,9 @@ begin
   r := reparto_tarifa_vigente(l.city_id);
   seg := case when aud = 'fixed' then cfg_int('oferta_seg') else coalesce(r.accept_seconds, 40) end;
   perform set_config('tl.despacho', '1', true);
-  insert into delivery_offers (operation_id, business_id, city_id, driver_id, expires_at, created_by, leg_id, search_id, audience, phase, round)
-  values (l.operation_id, s.business_id, l.city_id, null, now() + make_interval(secs => seg), p_actor, l.id, q.id, aud, p_fase,
+  -- La hora del reloj de la base (clock_timestamp), no la del comienzo de la transacción: aceptar la compara igual.
+  insert into delivery_offers (operation_id, business_id, city_id, driver_id, expires_at, created_at, created_by, leg_id, search_id, audience, phase, round)
+  values (l.operation_id, s.business_id, l.city_id, null, ahora + make_interval(secs => seg), ahora, p_actor, l.id, q.id, aud, p_fase,
           (select count(*) + 1 from delivery_offers o where o.search_id = q.id))
   returning id into f;
   foreach d in array p_drivers loop
@@ -353,7 +360,7 @@ begin
   if f.status = 'accepted' and exists (select 1 from delivery_drivers x where x.id = f.accepted_driver and x.user_id = p_user) then raise exception 'despacho: ese pedido ya no está'; end if;
   if f.status = 'accepted' then raise exception 'despacho: ya la tomó otro repartidor'; end if;
   if f.status = 'cancelled' then raise exception 'despacho: ese pedido ya no está'; end if;
-  if f.status <> 'open' or f.expires_at <= now() then raise exception 'despacho: la oferta venció'; end if;
+  if f.status <> 'open' then raise exception 'despacho: la oferta venció'; end if;
   select * into t from delivery_offer_targets where offer_id = f.id and user_id = p_user;
   if t.offer_id is null then raise exception 'despacho: esa oferta no es para ti'; end if;
   if t.outcome is not null then raise exception 'despacho: ya la rechazaste'; end if;
@@ -363,6 +370,8 @@ begin
   if repartidor_ocupado(p_user) then raise exception 'despacho: ya llevas un viaje'; end if;
   select * into l from delivery_legs where id = f.leg_id for update;
   if l.status <> 'offered' then raise exception 'despacho: ese pedido ya no está'; end if;
+  -- Con los candados ya tomados (esperar uno no alarga la oferta), el reloj de la base: vencida es vencida, diga lo que diga el teléfono.
+  if f.expires_at <= clock_timestamp() then raise exception 'despacho: la oferta venció'; end if;
   perform set_config('tl.despacho', '1', true);
   update delivery_offers set status = 'accepted', accepted_driver = d.id where id = f.id;
   update delivery_offer_targets set outcome = case when driver_id = d.id then 'accepted' else 'lost' end where offer_id = f.id and outcome is null;
@@ -393,7 +402,8 @@ begin
 end $$;
 
 -- Vencer (el barrido, cada minuto; y antes de cada ronda): las ofertas de tramos que pasaron su hora se cierran EN LA BASE y el tramo vuelve a buscar.
--- Quien dejó vencer N ofertas de uno en uno seguidas se desconecta («¿Sigues ahí?»; rechazar corta la racha). Devuelve el tramo y a quién se desconectó.
+-- Quien dejó vencer N ofertas de uno en uno seguidas se desconecta («¿Sigues ahí?»; rechazar corta la racha). La racha es de ESTA conexión (ofertas desde
+-- driver_profiles.online_at): al volver a conectarse empieza de cero. Devuelve el tramo y a quién se desconectó.
 create or replace function despacho_vencer() returns table (leg_id bigint, desconectado uuid) language plpgsql as $$
 declare f delivery_offers; u uuid; n integer := cfg_int('despacho_vencidas_desconectan');
 begin
@@ -409,7 +419,9 @@ begin
     if f.phase = 'uno' then
       for u in select t.user_id from delivery_offer_targets t where t.offer_id = f.id and t.outcome = 'expired' loop
         if (select count(*) filter (where z.outcome = 'expired') from (select t2.outcome from delivery_offer_targets t2 join delivery_offers o2 on o2.id = t2.offer_id
-              where t2.user_id = u and o2.phase = 'uno' and t2.outcome is not null order by t2.created_at desc, t2.offer_id desc limit n) z) = n then
+              where t2.user_id = u and o2.phase = 'uno' and t2.outcome is not null
+                and t2.created_at >= coalesce((select p.online_at from driver_profiles p where p.user_id = u), '-infinity')
+              order by t2.created_at desc, t2.offer_id desc limit n) z) = n then
           update driver_profiles set online = false where user_id = u and online;
           if found then desconectado := u; return next; end if;
         end if;
@@ -438,6 +450,8 @@ begin
 end $$;
 
 -- Programados: el tramo 1 de lo programado (ventana elegida) empieza a buscar despacho_programado_min antes de la ventana (y no antes). Ya cotizado.
+-- Su índice: solo los tramos 1 programados y cotizados (pocos), no todos los tramos.
+create index if not exists delivery_legs_programados on delivery_legs (operation_id) where status = 'scheduled' and seq = 1 and quote_id is not null;
 create or replace function despacho_programados() returns table (leg_id bigint, operation_id bigint) language plpgsql as $$
 declare x record;
 begin
@@ -453,10 +467,17 @@ end $$;
 
 -- ════════════════════ La base impone ════════════════════
 -- Un tramo solo se acepta por despacho_aceptar (su marca). Sin ella, ni el sistema ni nadie pone un repartidor en un tramo.
+-- Y el repartidor que ya no puede (su fila no está activa, o tiene una suspensión o un baneo vigente) no mueve su tramo: lo suelta el sistema
+-- (tramos_soltar_de) o, si ya lo recogió, lo termina soporte (quienLiberaLiberaTramos).
 create or replace function delivery_legs_dueno() returns trigger language plpgsql as $$
+declare d delivery_drivers;
 begin
   if new.status = 'accepted' and old.status is distinct from 'accepted' and current_setting('tl.despacho_aceptar', true) is distinct from '1' then
     raise exception 'despacho: un tramo se acepta solo desde su oferta (despacho_aceptar)';
+  end if;
+  if current_setting('tl.tramo_rol', true) = 'driver' and new.status <> 'accepted' and old.driver_id is not null then
+    select * into d from delivery_drivers where id = old.driver_id;
+    if d.status is distinct from 'active' or repartidor_sancionado(d.user_id) is not null then raise exception 'despacho: ya no puedes mover este viaje'; end if;
   end if;
   return new;
 end $$;
@@ -491,6 +512,16 @@ begin
     update delivery_offers set status = 'cancelled' where leg_id = new.id and status = 'open';
   end if;
   perform set_config('tl.despacho', '', true);
+  -- Soltado o quitado antes de recoger (vuelve a buscar o nadie lo tomó): lo retenido sigue retenido pero ya no es de quien lo soltó (cobrarTramo pudo
+  -- escribirlo antes de que Stripe contestara); lo cobra quien lo lleve después. Si ya se cobró, no se suelta (soporte). cobroAtadoAlDueno.
+  if old.status in ('accepted', 'at_pickup') and new.status in ('searching', 'no_driver') then
+    if exists (select 1 from leg_charges c where c.leg_id = new.id and c.kind in ('leg', 'return', 'cancel') and c.status in ('captured', 'partially_refunded', 'refunded')) then
+      raise exception 'despacho: ese viaje ya se cobró: no se suelta (soporte)';
+    end if;
+    perform set_config('tl.cobro_sin_dueno', '1', true);
+    update leg_charges set driver_user = null where leg_id = new.id and status = 'held' and driver_user is not null;
+    perform set_config('tl.cobro_sin_dueno', '', true);
+  end if;
   if new.driver_id is distinct from old.driver_id then
     nuevo := operacion_repartidor_de_tramos(new.operation_id);
     perform set_config('tl.op_repartidor', '1', true);
@@ -521,6 +552,172 @@ begin
   if p_lat is null or p_lng is null or abs(p_lat) > 90 or abs(p_lng) > 180 or p_lat = 'NaN'::float8 or p_lng = 'NaN'::float8 then raise exception 'repartidor: punto inválido'; end if;
   update driver_profiles set last_geom = st_setsrid(st_makepoint(p_lng, p_lat), 4326)::geography, last_point_at = now() where user_id = u and online;
   return found;
+end $$;
+
+-- ════════════════════ (10) El cobro es de quien lleva el tramo ════════════════════
+-- leg_charges_antes (0269) con UNA excepción: soltar antes de recoger deja lo retenido sin repartidor (marca tl.cobro_sin_dueno, solo en
+-- delivery_legs_despacho). Lo demás, igual que en 0269.
+create or replace function leg_charges_antes() returns trigger language plpgsql as $$
+declare q delivery_quotes; base leg_charges; cancel integer;
+begin
+  if tg_op = 'DELETE' then raise exception 'leg_charges: nada se borra (estados)'; end if;
+  if tg_op = 'INSERT' then
+    -- El mismo cobro pedido otra vez (la misma llave): no es otro ni se vuelve a revisar (la cotización pudo vencer); la fila no se escribe y quien
+    -- pidió lee la que quedó («on conflict do nothing» no alcanza: este trigger corre antes de mirar la llave).
+    if exists (select 1 from leg_charges x where x.idem_key = new.idem_key) then return null; end if;
+    if not repartidor_dinero_on(new.payer_user) then raise exception 'leg_charges: el dinero de los repartidores está apagado (repartidor.dinero)'; end if;
+    if new.status <> 'pending' or new.pi is not null or new.driver_user is not null or new.refunded_cents <> 0 then
+      raise exception 'leg_charges: un cobro nace pendiente, sin intento, sin repartidor y sin devoluciones';
+    end if;
+    if new.kind = 'tip' then
+      -- La propina cuelga del cobro vivo del tramo y de quien lo pagó; entera al repartidor.
+      select * into base from leg_charges b where b.leg_id = new.leg_id and b.kind = 'leg' and b.status not in ('released', 'failed') order by b.id desc limit 1;
+      if base.id is null then raise exception 'leg_charges: propina sin el cobro de su tramo %', new.leg_id; end if;
+      if base.payer_user <> new.payer_user then raise exception 'leg_charges: la propina la paga quien pagó el tramo'; end if;
+      new.city_id := base.city_id; new.operation_id := base.operation_id; new.driver_cents := new.amount_cents;
+    else
+      select * into q from delivery_quotes x where x.id = new.quote_id;
+      if q.id is null then raise exception 'leg_charges: cotización % no existe', new.quote_id; end if;
+      if q.leg_id is not null and q.leg_id <> new.leg_id then raise exception 'leg_charges: la cotización % es de otro tramo', q.id; end if;
+      new.city_id := q.city_id;
+      if new.kind = 'leg' then
+        if q.expires_at < now() then raise exception 'leg_charges: la cotización % venció', q.id; end if;
+        new.amount_cents := q.customer_price_cents; new.driver_cents := q.driver_pay_cents;
+      elsif new.kind = 'return' then
+        -- La vuelta (lo que no se pudo entregar regresa): el pago del repartidor de su cotización, sin comisión de To'Latino.
+        new.amount_cents := q.driver_pay_cents; new.driver_cents := q.driver_pay_cents;
+      else
+        -- Cancelación con el repartidor en camino: lo de la tarifa de ESA cotización, entero al repartidor.
+        select r.cancel_cents into cancel from delivery_rates r where r.id = q.rate_id;
+        if coalesce(cancel, 0) <= 0 then raise exception 'leg_charges: la tarifa de la cotización % no cobra cancelación', q.id; end if;
+        new.amount_cents := cancel; new.driver_cents := cancel;
+      end if;
+    end if;
+    new.platform_cents := new.amount_cents - new.driver_cents;
+    new.transfer_group := 'leg-' || new.leg_id;
+    new.created_at := now(); new.updated_at := now();
+    return new;
+  end if;
+  -- UPDATE: lo que se cobró, a quién y de qué no cambia; el intento y el repartidor se escriben una vez; el estado solo avanza.
+  if (new.id, new.leg_id, new.kind, new.city_id, new.operation_id, new.payer_user, new.quote_id, new.amount_cents, new.driver_cents, new.platform_cents,
+      new.transfer_group, new.idem_key, new.created_at, new.simulated)
+     is distinct from (old.id, old.leg_id, old.kind, old.city_id, old.operation_id, old.payer_user, old.quote_id, old.amount_cents, old.driver_cents, old.platform_cents,
+      old.transfer_group, old.idem_key, old.created_at, old.simulated) then
+    raise exception 'leg_charges: de un cobro solo cambian su intento, su repartidor y su estado';
+  end if;
+  if old.pi is not null and new.pi is distinct from old.pi then raise exception 'leg_charges: el intento se escribe una vez'; end if;
+  -- 9w-4: una excepción, la del despacho: soltado o quitado antes de recoger, lo RETENIDO (nunca lo cobrado) se queda sin repartidor
+  -- (delivery_legs_despacho, con su marca tl.cobro_sin_dueno); lo cobra quien lleve el tramo después.
+  if old.driver_user is not null and new.driver_user is distinct from old.driver_user
+     and not (new.driver_user is null and old.status = 'held' and new.status = 'held' and current_setting('tl.cobro_sin_dueno', true) = '1') then
+    raise exception 'leg_charges: el repartidor se escribe una vez';
+  end if;
+  if new.refunded_cents < old.refunded_cents then raise exception 'leg_charges: lo devuelto solo crece'; end if;
+  if new.status <> old.status and not (
+       (old.status = 'pending' and new.status in ('held', 'failed'))
+    or (old.status = 'held' and new.status in ('captured', 'released', 'failed'))
+    or (old.status = 'captured' and new.status in ('partially_refunded', 'refunded'))
+    or (old.status = 'partially_refunded' and new.status = 'refunded')) then
+    raise exception 'leg_charges: de % no se pasa a %', old.status, new.status;
+  end if;
+  if new.status in ('refunded', 'partially_refunded') then
+    new.status := case when new.refunded_cents >= new.amount_cents then 'refunded' else 'partially_refunded' end;
+    if new.refunded_cents = 0 then raise exception 'leg_charges: devuelto sin monto'; end if;
+  end if;
+  if new.status = 'held' and old.status <> 'held' then
+    if new.pi is null then raise exception 'leg_charges: retenido sin intento'; end if;
+    new.held_at := now();
+  end if;
+  if new.status = 'captured' and old.status <> 'captured' then
+    if new.driver_user is null then raise exception 'leg_charges: sin repartidor no se cobra (tramo %)', new.leg_id; end if;
+    if new.kind = 'tip' then
+      -- La propina va al repartidor que llevó el tramo (el del cobro capturado del tramo).
+      if not exists (select 1 from leg_charges b where b.leg_id = new.leg_id and b.kind = 'leg' and b.driver_user = new.driver_user and b.status in ('captured', 'partially_refunded', 'refunded')) then
+        raise exception 'leg_charges: la propina es del repartidor que llevó el tramo %', new.leg_id;
+      end if;
+    end if;
+    new.captured_at := now();
+  end if;
+  if new.status = 'released' and old.status <> 'released' then new.released_at := now(); end if;
+  new.updated_at := now();
+  return new;
+end $$;
+drop trigger if exists leg_charges_antes on leg_charges;
+create trigger leg_charges_antes before insert or update or delete on leg_charges for each row execute function leg_charges_antes();
+
+-- El repartidor de un cobro del tramo (el viaje, la vuelta, la cancelación) es el que LLEVA el tramo ahora: al escribirlo y al cobrarlo. Si no, uno que
+-- soltó (o a quien le quitaron el tramo) se queda con lo que lleva otro, o se cobra un tramo que nadie lleva. La propina ya mira el cobro del tramo
+-- (0269). cobroAtadoAlDueno.
+create or replace function leg_charges_dueno() returns trigger language plpgsql as $$
+declare l delivery_legs; quien uuid;
+begin
+  if new.kind not in ('leg', 'return', 'cancel') then return new; end if;
+  if not ((new.driver_user is not null and new.driver_user is distinct from old.driver_user) or (new.status = 'captured' and old.status <> 'captured')) then return new; end if;
+  select * into l from delivery_legs where id = new.leg_id;
+  if l.id is null then return new; end if;     -- el cobro de algo que todavía no es un tramo de delivery_legs (leg_id sin llave foránea: 9w-12)
+  select d.user_id into quien from delivery_drivers d where d.id = l.driver_id;
+  if quien is null or new.driver_user is distinct from quien then raise exception 'leg_charges: el cobro es de quien lleva el tramo %', new.leg_id; end if;
+  return new;
+end $$;
+drop trigger if exists leg_charges_dueno on leg_charges;
+create trigger leg_charges_dueno before update on leg_charges for each row execute function leg_charges_dueno();
+
+-- ════════════════════ (11) Quien ya no puede, suelta sus tramos ════════════════════
+-- Quitar del equipo, salirse, el baneo, la purga de la cuenta (la fila deja de estar activa) o una suspensión: lo aceptado y lo que iba a recoger vuelve
+-- a buscar (sin él); lo que ya recogió no se suelta solo: queda una incidencia abierta para soporte (la cola «entrega»). Lo llaman los triggers de
+-- delivery_drivers y driver_sanctions (ningún camino lo olvida) y el barrido (despacho_sin_dueno), de red. quienLiberaLiberaTramos.
+create or replace function tramos_soltar_de(p_driver bigint, p_motivo text) returns integer language plpgsql as $$
+declare l delivery_legs; d delivery_drivers; n integer := 0;
+begin
+  select * into d from delivery_drivers where id = p_driver;
+  if d.id is null then return 0; end if;
+  for l in select * from delivery_legs x where x.driver_id = p_driver and x.status in ('accepted', 'at_pickup', 'picked_up', 'at_dropoff', 'returning') order by x.id for update loop
+    if l.status in ('accepted', 'at_pickup') then
+      perform tramo_mover(l.id, 'searching', null, 'system', null, p_motivo, null, null, null);
+      n := n + 1;
+    elsif d.user_id is not null then
+      insert into delivery_incidents (operation_id, driver_user, driver_id, business_id, city_id, kind, note)
+      select l.operation_id, d.user_id, d.id, s.business_id, l.city_id, 'otro',
+             jsonb_build_object('es', 'El repartidor ya no puede seguir (' || p_motivo || ') y ya había recogido el envío ' || o.number || ': llámalo y ayuda a terminarlo.',
+                                'en', 'The driver can no longer continue (' || p_motivo || ') and had already picked up delivery ' || o.number || ': call them and help finish it.')
+        from shipments s join operations o on o.id = s.operation_id where s.operation_id = l.operation_id
+      on conflict do nothing;
+    end if;
+  end loop;
+  return n;
+end $$;
+
+create or replace function delivery_drivers_suelta_tramos() returns trigger language plpgsql as $$
+begin
+  perform tramos_soltar_de(new.id, case new.status when 'removed' then 'Ya no reparte con ese equipo' else 'Su cuenta de repartidor no está activa' end);
+  return null;
+end $$;
+drop trigger if exists delivery_drivers_suelta_tramos on delivery_drivers;
+create trigger delivery_drivers_suelta_tramos after update of status on delivery_drivers for each row
+  when (old.status = 'active' and new.status <> 'active') execute function delivery_drivers_suelta_tramos();
+
+create or replace function driver_sanctions_suelta_tramos() returns trigger language plpgsql as $$
+declare d bigint;
+begin
+  for d in select x.id from delivery_drivers x where x.user_id = new.user_id order by x.id loop
+    perform tramos_soltar_de(d, case new.kind when 'baneo' then 'Baneado' else 'Suspendido' end);
+  end loop;
+  return null;
+end $$;
+drop trigger if exists driver_sanctions_suelta_tramos on driver_sanctions;
+create trigger driver_sanctions_suelta_tramos after insert on driver_sanctions for each row
+  when (new.kind in ('suspension', 'baneo')) execute function driver_sanctions_suelta_tramos();
+
+-- La red del barrido: un tramo en curso cuyo repartidor ya no puede (por un camino que no pasó por los triggers: datos viejos, una sanción que se
+-- adelantó). Devuelve los tramos que volvieron a buscar.
+create or replace function despacho_sin_dueno() returns table (leg_id bigint) language plpgsql as $$
+declare x record;
+begin
+  for x in select distinct l.driver_id from delivery_legs l join delivery_drivers d on d.id = l.driver_id
+            where l.status in ('accepted', 'at_pickup', 'picked_up', 'at_dropoff', 'returning') and (d.status <> 'active' or repartidor_sancionado(d.user_id) is not null) loop
+    for leg_id in select y.id from delivery_legs y where y.driver_id = x.driver_id and y.status in ('accepted', 'at_pickup') loop return next; end loop;
+    perform tramos_soltar_de(x.driver_id, 'Su cuenta de repartidor ya no puede llevarlo');
+  end loop;
 end $$;
 
 -- ════════════════════ (8) La vuelta de un Envío: «Ya está listo» la abre ════════════════════
@@ -577,6 +774,10 @@ insert into notif_templates (key, grp, pref, sms, sms_mode, push, push_private, 
     '{"es":"No encontramos repartidor para {num}. No te cobramos: lo que se retuvo se soltó.","en":"We could not find a driver for {num}. You were not charged: the hold was released."}'),
   ('biz_env_nadie', 'biz', null, false, 'nunca', true, false, 'negocio', 'pedidos', '{"es":"Nadie tomó el envío","en":"Nobody took the delivery"}',
     '{"es":"No encontramos repartidor para el envío {num}. No se cobró nada.","en":"We could not find a driver for delivery {num}. Nothing was charged."}'),
+  ('env_nadie_retenido', 'tx', null, true, 'sin_push', true, false, 'cliente', null, '{"es":"Nadie tomó tu envío","en":"Nobody took your delivery"}',
+    '{"es":"No encontramos repartidor para {num}. Lo que se retuvo en tu tarjeta todavía no se soltó: nuestro equipo ya lo está revisando.","en":"We could not find a driver for {num}. The hold on your card has not been released yet: our team is already looking into it."}'),
+  ('biz_env_nadie_retenido', 'biz', null, false, 'nunca', true, false, 'negocio', 'pedidos', '{"es":"Nadie tomó el envío","en":"Nobody took the delivery"}',
+    '{"es":"No encontramos repartidor para el envío {num}. Lo retenido todavía no se soltó: nuestro equipo ya lo está revisando.","en":"We could not find a driver for delivery {num}. The hold has not been released yet: our team is already looking into it."}'),
   ('env_buscando', 'tx', null, false, 'nunca', true, false, 'cliente', null, '{"es":"Buscamos repartidor","en":"Looking for a driver"}',
     '{"es":"Tu {num} sale pronto: ya buscamos repartidor.","en":"Your {num} leaves soon: we are looking for a driver."}')
 on conflict (key) do nothing;
