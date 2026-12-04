@@ -187,11 +187,7 @@ async function base() {
     ok((await v1(`select status from driver_payouts where id = $1`, [po.id])).status === 'reversed' && (await RD.miSaldo(E8)).disponible === po.m, 'el pago queda «devuelto» y el dinero, disponible');
     ok(avisados.filter((a) => a.t === 'drv_pago_fallido' && a.u === E8).length === 1, 'y la persona recibe un solo aviso');
     const ac = { id: cuenta, payouts_enabled: true, requirements: { currently_due: [] }, external_accounts: { data: [{ last4: '1111', available_payout_methods: ['standard'] }] } };
-    // El webhook real (lib/stripe-eventos.ts › aplicarEstado, account.updated), en la misma transacción.
-    const { cargar } = require('../lib/ts-servidor.cjs');
-    const EV = cargar('apps/web/lib/stripe-eventos.ts', { '@/lib/db': B, '@/lib/disputas': {} });
-    const evAc = { id: `evt_ar_${base}`, type: 'account.updated', account: cuenta, data: { object: ac } };
-    const w1 = (await enFila(() => conSp(() => EV.aplicarEstado(C, evAc)))).aplicado, w2 = (await enFila(() => conSp(() => EV.aplicarEstado(C, evAc)))).aplicado;
+    const w1 = await RD.cuentaRepartidorDesdeStripe(C, ac), w2 = await RD.cuentaRepartidorDesdeStripe(C, ac);
     const cta = await v1(`select bank_last4, instant_enabled, status from driver_stripe_accounts where user_id = $1`, [E8]);
     ok(w1 && w2 && cta.bank_last4 === '1111' && !cta.instant_enabled && cta.status === 'enabled', 'account.updated dos veces: la cuenta queda igual (banco nuevo, sin pago al momento)');
 

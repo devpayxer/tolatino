@@ -138,8 +138,7 @@ const ADM = '5705550199';
       'por la hoja del equipo (interna): Negocio 360 › Equipo › Quitar acceso guarda su nota');
     pon('chat_threads.compa_off_reason', (x) => `insert into chat_threads (user_id, business_id, compa_off_at, compa_off_by, compa_off_reason) values ('${UA}', '${OTRO}', now(), '${UA}', '${x}')`);
     pon('city_beta_invites.reason', (x) => `insert into city_beta_invites (user_id, invited_by, city_id, reason) values ('${UA}', '${UA}', 'hzl', '${x}')`);
-    // 4 dic (tanda 9w) · Con los triggers apagados (replica) nadie pone la ciudad: la fila la lleva, como la pone delivery_drivers_fuente (0268, la de su negocio).
-    pon('delivery_drivers.removed_reason', (x) => `insert into delivery_drivers (business_id, city_id, display_name, user_id, status, removed_at, removed_reason) values ('${OTRO}', (select city_id from businesses where id = '${OTRO}'), 'Nota Interna', '${UA}', 'removed', now(), '${x}')`);
+    pon('delivery_drivers.removed_reason', (x) => `insert into delivery_drivers (business_id, display_name, user_id, status, removed_at, removed_reason) values ('${OTRO}', 'Nota Interna', '${UA}', 'removed', now(), '${x}')`);
     pon('door_staff.removed_reason', (x) => `insert into door_staff (phone_enc, business_id, city_id, display_name, phone_hash, phone_last4, user_id, status, removed_at, removed_reason)
       values ('\\x00'::bytea, '${OTRO}', 'hzl', 'Nota Interna', md5('${x}') || md5('${x}z'), '${A.slice(-4)}', '${UA}', 'removed', now(), '${x}')`);
     const COD = `N9${RUN.toUpperCase().replace(/[^A-Z0-9]/g, '')}`.slice(0, 12);

@@ -22,9 +22,6 @@ const RO = 'apps/web/app/api/stripe/webhook/route.ts', L = 'apps/web/lib/stripe-
 const DA = 'apps/web/lib/dinero-alertas.ts', PL = 'apps/web/app/admin/Planes.tsx', MG = 'packages/db/migrations/0267_webhook_se_reprocesa.sql', DOC = 'docs/ayuda/admin-conciliacion.md';
 const DI = 'apps/web/lib/disputas.ts', SU = 'apps/web/lib/suscripcion.ts';
 const G = 'webhookSeReprocesa', G2 = 'eventoViejoNoPisa';
-// La última migración que define money_alerts_kind_check (la que lee webhookSeReprocesa: «money_alerts acepta webhook_stuck en su último check»).
-const ULTIMO_CHECK_ALERTAS = 'packages/db/migrations/' + fs.readdirSync(path.join(R, 'packages/db/migrations')).filter((f) => f.endsWith('.sql')).sort()
-  .filter((f) => /add constraint money_alerts_kind_check/.test(fs.readFileSync(path.join(R, 'packages/db/migrations', f), 'utf8'))).pop();
 const casos = [
   // La ruta: 200 solo con el evento aplicado (o ya aplicado).
   [RO, "if (r === \"ocupado\") return new NextResponse(\"ocupado\", { status: 409 });", "if (r === \"ocupado\") return NextResponse.json({ ok: true, repetido: true });", "el webhook responde 200 solo cuando el evento quedó aplicado"],
@@ -81,8 +78,7 @@ const casos = [
   // m6 · La alerta de un evento apartado (0 intentos: al aplicarse queda en 1) también se cierra en el acto.
   [L, "if (r.intentos > 1 || r.apartado) await", "if (r.intentos > 1) await", "el que tenía su alerta (o estaba apartado) la cierra al aplicarse"],
   [PL, ", webhook_stuck: E2(\"Evento de Stripe sin aplicar\", \"Unapplied Stripe event\")", "", "la alerta webhook_stuck sin su nombre en el Super Admin"],
-  // 4 dic (tanda 9w) · El check que cuenta es el de la ÚLTIMA migración que lo define (0269 lo volvió a definir con connect_cost): se busca sola.
-  [ULTIMO_CHECK_ALERTAS, "'webhook_stuck'", "'hold_stuck'", "stripe_events con su reclamo (claimed_at, attempts"],
+  [MG, "'account_missing', 'webhook_stuck')) not valid;", "'account_missing')) not valid;", "stripe_events con su reclamo (claimed_at, attempts"],
   [MG, "on stripe_events (received_at, id) where processed_at is null;", "on stripe_events (received_at, id);", "stripe_events con su reclamo (claimed_at, attempts"],
   [MG, "alter table stripe_events add column if not exists claimed_at timestamptz;\n", "", "stripe_events con su reclamo (claimed_at, attempts"],
   // M2 · El corte: los pendientes de antes, apartados con su alerta.

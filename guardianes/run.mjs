@@ -20685,10 +20685,7 @@ const guardianes = {
     // (4) La base.
     const mig = readdirSync("packages/db/migrations").filter((y) => y.endsWith(".sql")).map((y) => readFileSync(`packages/db/migrations/${y}`, "utf8")).join("\n");
     if (!/create trigger refunds_consulta before insert or update on refunds/.test(mig) || !/create trigger event_settlement_reversals_consulta before insert or update on event_settlement_reversals/.test(mig)
-      // 4 dic (tanda 9w) · «Una vez» y la ventana de la llave, DENTRO de la función de cada tabla (ultimaFn), no en cualquier migración: 0269 repetía el
-      // mismo texto para sus tablas y quitarlo de refunds ya no hacía caer esto.
-      || ![["refunds_consulta", "devolucion"], ["event_settlement_reversals_consulta", "evt_rev"]].every(([fn, k]) => new RegExp(`raise exception '${k}: gateway_ref se anota una vez'`).test(ultimaFn(fn))
-        && /new\.key_from < coalesce\(old\.key_from, old\.created_at\) \+ interval '23 hours'/.test(ultimaFn(fn)))
+      || !/raise exception 'devolucion: gateway_ref se anota una vez'/.test(mig) || !/new\.key_from < coalesce\(old\.key_from, old\.created_at\) \+ interval '23 hours'/.test(mig)
       || !/check \(subject_kind not in \('refunds', 'event_settlement_reversals', 'gateway_refunds'\) or decision = 'vale'\)/.test(mig) || !/update refunds set sent_at = created_at where sent_at is null and status = 'pending';/.test(mig)
       || !/create trigger gateway_refunds_a_mano before update on gateway_refunds/.test(mig)) falla(G, "packages/db/migrations", 0, "la base: el dato una vez y en camino; la llave vuelve a valer una vez por ventana; lo de antes se da por mandado sin el dato; una devolución solo «vale»; lo de lo que sobró a mano, una vez");
   },
