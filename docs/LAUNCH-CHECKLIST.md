@@ -5602,10 +5602,11 @@ hecha o apagada por su interruptor con la decisión del fundador._
       separadas, retener y cobrar por tramo, propina 100 % suya (sin comisión ni cargo), pago del lunes, «Cobrar ahora», pago fallido, pausa con
       motivo y conciliación. Necesita Paquete AZ #3 (Stripe: Instant Payouts y formularios de impuestos) para lo real; el simulador alcanza para
       construir. Preguntas A-59 y C-13 a C-16.
-- [ ] **→ 9w-4** · **Envíos (§0 #2):** cualquier negocio (también el que no hace delivery) manda algo a un cliente, lo recoge o hace ida y vuelta;
+- [ ] **→ 9w-10** · **Envíos (§0 #2):** cualquier negocio (también el que no hace delivery) manda algo a un cliente, lo recoge o hace ida y vuelta;
       tramos, códigos y pruebas por tramo, link de la otra persona (solo hash, vence, una acción, atado al primer dispositivo), prohibidos y valor
       declarado en el servidor. Base hecha en 9w-3 (migración 0270, `apps/web/lib/reparto-envios.ts`, e2e `env9w3`, al revés
-      `alrevesTramos`); la completan 9w-4 (despacho) y 9w-10 (panel del negocio, **espera diseño**). Pregunta A-57.
+      `alrevesTramos`); el despacho ya está (9w-4, migración 0271, `lib/repartidor-ofertas.ts`); lo completa 9w-10 (panel del negocio, **espera
+      diseño**). Pregunta A-57.
 - [ ] **→ 9w-11** · **Mandao (§0 #3):** de persona a persona (mandar, traer, entre dos personas), con vuelta y fijo cada semana; paga quien lo pide.
       Base hecha en 9w-3 y despacho en 9w-4; 9w-11 hace la app de quien pide, el link y el seguimiento (diseño R-002), con El Compa que solo prellena.
       Pregunta A-57.
@@ -5615,9 +5616,14 @@ hecha o apagada por su interruptor con la decisión del fundador._
 - [ ] **→ 9w-5** · **Papeles del independiente (§0 #5):** licencia y seguro del carro con vencimiento (aviso a 30, 7 y 1 día; pausa sola al vencer),
       verificación de antecedentes (servicio pagado nuevo; recomendado Checkr) con aviso FCRA por separado, consentimiento y decisión adversa en
       dos pasos; nada sensible se guarda en To'Latino. Necesita Paquete AZ #2 para lo real. Preguntas A-54 y A-55.
-- [ ] **→ 9w-4** · **Si nadie lo toma (§0 #6):** tras los minutos de búsqueda de la tarifa, el tramo pasa a «nadie lo tomó», se libera o devuelve
+- [x] **→ 9w-4** · **Si nadie lo toma (§0 #6):** tras los minutos de búsqueda de la tarifa, el tramo pasa a «nadie lo tomó», se libera o devuelve
       el dinero y se avisa; ya recogido sin quien reciba, vuelve al origen. Sin Uber Direct: 9w-4 quita todo rastro de `uber` (guardián
-      `sinFlotaExterna`). Despacho por tramos con un solo dueño y vencimiento en el servidor.
+      `sinFlotaExterna`). Despacho por tramos con un solo dueño y vencimiento en el servidor. _Hecho (4 dic, 9w-4):_ 0271 `despacho_agotar` pasa
+      a `no_driver` el tramo cuya búsqueda (`delivery_searches.deadline_at`, los minutos de la tarifa) venció; `barrerDespacho` suelta lo retenido
+      (`sinRepartidor`, 9w-2) y avisa a quien pidió (`env_nadie`) o al negocio (`biz_env_nadie`); lo ya recogido sin quien reciba vuelve al origen
+      (9w-3, `returning`). No había código de `uber` (el `uber_eats` que queda es la app externa del propio negocio, no una flota): el guardián
+      `sinFlotaExterna` cierra las listas de a quién y en qué fase se ofrece. Un solo dueño (`tramoUnSoloDueno`) y vencimiento en la base
+      (`ofertaVenceEnServidor`); al revés en `alrevesDespacho`, e2e `dsp9w4`. Avisar también a la otra persona: línea → 9w-11.
 - [ ] **→ 9w-12** · **Abogado y contador del bloque 9w:** las preguntas A-52 a A-60 (`docs/legal/para-el-abogado.md`) y C-13 a C-16
       (`para-el-contador.md`), sumadas al Paquete 9-2 (`docs/PAQUETE-TERCEROS.md` §13, Paquete AZ #4). Sin las respuestas de A-52 (figura del
       independiente) y A-53 (seguro) no se encienden independientes en producción (plan §10 #5). 9w-12 aplica las respuestas.
@@ -5627,9 +5633,11 @@ hecha o apagada por su interruptor con la decisión del fundador._
 - [ ] **→ 9w-2** · **Dinero de cada tramo (9w-3 lo dejó listo):** los tramos tienen id estable (`delivery_legs.id`) y su cotización atada
       (`delivery_legs.quote_id`, la única escritura en `delivery_quotes`); 9w-2 cuelga de ahí retener, cobrar y pagar por tramo, el cobro del
       trabajo del negocio en el link («Arreglo $18») y quién paga (negocio o cliente). Hoy el envío no mueve dinero.
-- [ ] **→ 9w-4** · **Abrir la búsqueda de la vuelta de un Envío de ida y vuelta:** en 9w-3 la vuelta de un Mandao se abre sola al entregarse la
+- [x] **→ 9w-4** · **Abrir la búsqueda de la vuelta de un Envío de ida y vuelta:** en 9w-3 la vuelta de un Mandao se abre sola al entregarse la
       ida (si ya tiene su cotización atada); la de un Envío queda en `scheduled` tras «Ya está listo» hasta que el despacho de 9w-4 la cotice y
-      la abra.
+      la abra. _Hecho (4 dic, 9w-4):_ 0271 `shipments_listo_abre_vuelta`: «Ya está listo» abre la vuelta sola si ya tiene su cotización (la ata
+      `cotizarTramos` con la ida, como en Mandao) y el barrido le da su ronda, primero a quien llevó la ida. Sin cotización sigue programada hasta
+      que quien la cotiza la abra con `buscarRepartidor`; retenerla antes es de la línea «Dinero de cada tramo» (→ 9w-2). e2e `env9w3` §3.
 - [ ] **→ 9w-11** · **Mandar el link a la otra persona:** 9w-3 crea el link (solo su hash, vence, una acción, atado al primer dispositivo); falta
       mandarlo por SMS o WhatsApp, el límite por IP de abrir y actuar sobre links, y el barrido semanal que crea los Mandaos fijos de
       `mandao_recurrences` (saltando cuentas borradas o suspendidas; la ventana puede cruzar la medianoche: 23:00–00:30 termina al día siguiente).
@@ -5637,9 +5645,13 @@ hecha o apagada por su interruptor con la decisión del fundador._
       como promete el inventario; las cotizaciones atadas siguen la retención del viaje; al borrar la cuenta se vacía la dirección de quien pidió
       en `shipment_parties` y se terminan sus `mandao_recurrences` (hoy el mapa de datos los seudonimiza). Al fusionar cuentas,
       `shipments.requested_by` no se mueve (fusión «no»): decidir si se mueve.
-- [ ] **→ 9w-4** · **La foto de prueba atada a su envío (revisión de 9w-3):** hoy `delivery_leg_proofs` exige una foto privada de quien sube, pero
+- [ ] **→ 9w-7** · **La foto de prueba atada a su envío (revisión de 9w-3):** hoy `delivery_leg_proofs` exige una foto privada de quien sube, pero
       no que sea de ESE envío: falta que la subida la guarde con `owner_id` = el `operation_id` del tramo, `unique (media_id)` en las pruebas (una
-      foto no prueba dos tramos) y que sea reciente (subida en el tramo en curso, no una vieja de la galería).
+      foto no prueba dos tramos) y que sea reciente (subida en el tramo en curso, no una vieja de la galería). _La base ya lo exige (9w-4, 0271):_
+      `delivery_leg_proofs_antes` pide `media.owner_id` = la operación del tramo y la foto tomada después de que este repartidor aceptó, e índice
+      único `delivery_leg_proofs_una_foto`; guardián `fotoDeEnvioPrivada` ampliado, al revés en `alrevesTramos`. **Falta (9w-7):** la subida:
+      `app/api/repartidor/foto` hoy solo acepta pedidos de comida o del mercado (`NUM_REPARTO`); con la app del repartidor por tramos tiene que
+      aceptar el tramo en curso (EN-/MD-) y guardar `owner_id` = su operación. Hasta entonces un Envío o Mandao no tiene por dónde subir la foto.
 - [ ] **→ 9w-11** · **La acción única del link no se gasta a medias (revisión de 9w-3):** hoy la otra persona puede gastar su única acción sin
       completar lo que falta (pone la hora y no la dirección, y el envío queda esperando sin link útil). El servidor calcula lo pendiente (dirección,
       hora o las dos) y rechaza, sin gastar la acción, lo que no lo completa.
@@ -5662,9 +5674,13 @@ hecha o apagada por su interruptor con la decisión del fundador._
       pausar pagos con motivo, pagos fallidos y Costos › Connect. Las funciones (con su permiso y auditoría) y la ayuda
       (`docs/ayuda/admin-pagos-a-repartidores.md`) ya están; Configuración › Dinero gana las claves de 0269 (tope, mínimo y cargo de «Cobrar ahora»,
       costos de Connect).
-- [ ] **→ 9w-4** · **Pedido de un negocio con repartidor independiente (9w-2):** 9w-2 cobra los tramos de To'Latino (Envíos y Mandao) y no tocó el
-      cobro de los pedidos de un negocio. Cuando el despacho de 9w-4 le dé un independiente a un pedido de un negocio, falta decidir y construir quién
-      paga el viaje (el negocio, el cliente o los dos), cómo entra al libro y la propina de un repartidor fijo (hoy se queda en el pedido del negocio).
+- [ ] **→ 9w-12** · **Pedido de un negocio con repartidor independiente (9w-2; 9w-4 no lo toma):** 9w-2 cobra los tramos de To'Latino (Envíos y
+      Mandao) y no tocó el cobro de los pedidos de un negocio. 9w-4 (0271) despacha por TRAMOS (Envíos y Mandao, a fijos o independientes) y deja la
+      oferta de 0144 (comida y mercado, `delivery_offers.leg_id` nulo) solo para el equipo del negocio: un pedido de comida o del mercado todavía NO va
+      a un independiente. Para que vaya falta decidir (plan §10 #1 y #2) quién paga el viaje (el negocio, el cliente o los dos), cómo entra al libro y
+      la propina de un fijo, y construirlo sobre tramos (un pedido = un tramo del negocio a la puerta, con la ruta, el código y las pruebas de 9n
+      rehechos sobre `delivery_legs`, que es lo que 9w-7 hace en la app del repartidor). Hasta entonces `repartidor_ocupado` ya cuenta esos pedidos
+      (una persona no lleva un tramo y un pedido a la vez).
 - [ ] **→ 9w-12** · **`payout.failed` después de `paid` se pierde (revisión de 9w-2):** Stripe puede mandar `payout.failed` días después de `paid`
       (el banco lo devuelve tarde), y hoy `driver_payouts` solo pasa a fallido desde «en camino». Falta permitir `paid → failed` en la tabla y en
       `driver_payouts_antes` (con la vuelta al saldo y la reversión de siempre); como mínimo, que llegue una alerta al equipo de dinero.
@@ -5681,3 +5697,29 @@ hecha o apagada por su interruptor con la decisión del fundador._
 - [ ] **→ 9w-12** · **Paquete AZ #3 (Stripe real del repartidor, 9w-2):** Express para personas, Instant Payouts y formularios de impuestos (1099)
       encendidos en la cuenta de Stripe; la prueba de contrato de `abrirCuentaRepartidor`, `transferir` y `revertirTransferencia` contra stripe-mock
       corre en el CI (no aquí). Hasta entonces el simulador.
+- [ ] **→ 9w-5** · **El seguro vencido de verdad en el despacho (9w-4):** el despacho solo pregunta `driver_puede_recibir_indep` (0271), que llama a
+      `driver_indep_requisitos` (el hueco de 0268, hoy «no» para todos). 0272 (9w-5) la redefine con `driver_papeles_vigentes` (documentos vigentes y
+      antecedentes «clear») y la cuenta de cobro, y crea el interruptor `reparto.independientes`; al juntar las ramas, `alrevesDespacho` A5 (hoy simula el seguro vencido sustituyendo esa función dentro de su transacción, con
+      `tl.prueba_sin_papeles`) tiene que correr también con un documento vencido de verdad, y el guardián `independienteConPapeles` gana la lista de
+      lo que 9w-5 exige.
+- [ ] **→ 9w-7** · **Las pantallas del despacho (9w-4 sin pantallas):** en la app del repartidor, la oferta con su cuenta regresiva (los segundos de
+      `misOfertasTramo`, que cuenta la base: nunca el reloj del teléfono), «Aceptar» (exige conexión: sin red no se encola) y «Rechazar» con motivo,
+      «Soltar» antes de recoger, conectarse (`conectar`) y el último punto cada tanto mientras está en línea y sin tramo (`miPunto`; con tramo sigue
+      `lib/ruta.ts`), «¿Sigues ahí?» y el aviso `drv_oferta_tramo`. Y su ayuda en `docs/ayuda/` (cómo llegan las ofertas, por qué rechazar no castiga,
+      qué pasa al soltar, cuándo te desconectamos), ES/EN, para El Compa: sin ella no pasa a producción (regla 9).
+- [ ] **→ 9w-10** · **El negocio y el despacho (9w-4 sin pantallas):** en el panel del negocio, elegir qué pasa si su equipo no lo toma
+      (`delivery_settings.fallback`: «a independientes de To'Latino» o «esperar a mi equipo»; hoy «esperar» de fábrica), ver la búsqueda en vivo
+      (fase, a quién se le ofreció, cuánto falta) y reasignar a alguien de su equipo con motivo (`reasignarTramo`). Turnos y «solo los cercanos» del
+      equipo (hoy la ronda del equipo va a todos los fijos en línea a la vez, como 0144) se deciden con el panel.
+- [ ] **→ 9w-9** · **El Super Admin y el despacho (9w-4 sin pantallas):** Configuración › Repartidor gana las claves de 0271 (`despacho_programado_min`,
+      `despacho_punto_seg`, `despacho_vencidas_desconectan`, `despacho_ronda_n`) y el interruptor `reparto.independientes` por ciudad (apagado de
+      fábrica); Transacciones gana «Quitar y reasignar» con motivo (`reasignarTramo`, ya auditado) y la línea de la búsqueda (`delivery_searches`,
+      `delivery_offer_targets`). Soltar antes de recoger queda en la línea del tramo con su motivo y NO cuenta para sanciones: decidir (fundador) si
+      soltar seguido cuenta, y cuántas veces, antes de enseñarlo como regla.
+- [ ] **→ 9w-11** · **Lo programado avisa también a la otra persona (9w-4):** cuando un Mandao o Envío programado empieza a buscar (`despacho_programados`,
+      `despacho_programado_min` antes de su ventana) y cuando «nadie lo tomó», hoy se avisa a quien pidió (`env_buscando`, `env_nadie`) y al negocio
+      (`biz_env_nadie`); a la otra persona (por su link y, si hace falta, SMS) no. Va con su flujo (9w-11). El enlace de esos avisos es `/avisos` hasta
+      que existan las pantallas de Envíos y Mandao (9w-10, 9w-11).
+- [ ] **→ 9w-12** · **El barrido del despacho a escala (9w-4):** `barrerDespacho` da la ronda a lo sumo a 200 tramos buscando por minuto, uno por uno
+      (cada ronda: fase, candidatos, OSRM y la oferta). Con muchas ciudades, por tandas con cursor (`lib/barrido-uno.ts › porTandas`) y la llamada a
+      OSRM (`llegadas`, una por ronda) con su tope y su caché por punto; medirlo con la carga de 9w-12 antes de encender `reparto.independientes`.
