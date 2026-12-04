@@ -9923,6 +9923,59 @@ const guardianes = {
     }
   },
 
+  /* 3 dic (A1) · La preparación de cada trabajo del CI no se cuelga. La corrida 47202192768 perdió 15 min en pnpm/action-setup colgado hasta el tope del
+     trabajo (en 904 pasos medidos tarda 1-5 s). Lo que se teme: (1) un trabajo que instala dependencias con un `pnpm install` sin el paso previo que
+     instala pnpm con tope de 60 s por intento (perl alarm) y UN segundo intento, o con pnpm/action-setup de vuelta; (2) setup-node, download-artifact o
+     upload-artifact sin su timeout-minutes (3, 3 y 5 como máximo); (3) «la tubería» sin su tope de 15 min o con un paso de informe sin `if: always()`
+     (una corrida cancelada por el tope de un trabajo tiene que decir igual qué pasó). Se lee el YAML como texto, en ci.yml, carga.yml, tiendas.yml y
+     cascaras.yml. Al revés: alrevesCiPreparacion. */
+  ciPreparacionConTope() {
+    const G = "ciPreparacionConTope", DIR = ".github/workflows/", TOPE = { "actions/setup-node": 3, "actions/download-artifact": 3, "actions/upload-artifact": 5 };
+    const ESPERADOS = { "ci.yml": 11, "carga.yml": 1, "tiendas.yml": 5, "cascaras.yml": 2 };
+    for (const [nombre, esperados] of Object.entries(ESPERADOS)) {
+      const F = DIR + nombre;
+      if (!existsSync(F)) { falla(G, F, 0, "falta el flujo"); continue; }
+      const y = readFileSync(F, "utf8"), ini = y.search(/^jobs:\s*$/m);
+      if (ini < 0) { falla(G, F, 0, "falta «jobs:»"); continue; }
+      const trabajos = y.slice(ini).split(/^(?=  [A-Za-z][\w-]*:\s*$)/m).slice(1);
+      let conPnpm = 0;
+      for (const t of trabajos) {
+        const id = /^  ([\w-]+):/.exec(t)?.[1] ?? "?", pasos = t.split(/^(?=      - )/m).slice(1);
+        const cuerpo = (p) => p.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
+        const instala = pasos.findIndex((p) => /^\s+(- )?run: pnpm install\b/m.test(cuerpo(p)));
+        if (/uses: pnpm\/action-setup/.test(t)) falla(G, F, 0, `«${id}» vuelve a usar pnpm/action-setup (se cuelga hasta el tope del trabajo); pnpm va por su paso con tope`);
+        if (instala >= 0 || /cache: pnpm/.test(t)) {
+          conPnpm++;
+          const pi = pasos.findIndex((p) => /^      - name: pnpm 10\.28\.0\b/.test(p));
+          const p = pi >= 0 ? cuerpo(pasos[pi]) : "";
+          if (pi < 0 || (instala >= 0 && pi > instala)) falla(G, F, 0, `«${id}» instala dependencias sin el paso previo «pnpm 10.28.0» (con tope y segundo intento)`);
+          else {
+            if (!/\n        timeout-minutes: 3\n/.test(p + "\n")) falla(G, F, 0, `«${id}»: el paso de pnpm sin timeout-minutes: 3`);
+            if (!/perl -e 'alarm shift; exec @ARGV' 60 npm install -g [^\n]*pnpm@10\.28\.0/.test(p)) falla(G, F, 0, `«${id}»: el paso de pnpm sin tope de 60 s por intento (perl alarm) o sin pnpm@10.28.0`);
+            if (!/\bp \|\| \{[^\n]*; p; \}/.test(p)) falla(G, F, 0, `«${id}»: el paso de pnpm sin su segundo intento (p || { …; p; })`);
+            if (/pnpm install\b/.test(p)) falla(G, F, 0, `«${id}»: el paso con tope de pnpm no puede ser el que instala las dependencias`);
+          }
+        }
+        for (const [i, p] of pasos.entries()) {
+          const c = cuerpo(p), u = /uses: (actions\/(?:setup-node|download-artifact|upload-artifact))@/.exec(c)?.[1];
+          if (!u) continue;
+          const m = /^        timeout-minutes: (\d+)\s*$/m.exec(c), nombrePaso = `${u.split("/")[1]} (paso ${i + 1})`;
+          if (!m) falla(G, F, 0, `«${id}»: ${nombrePaso} sin timeout-minutes (tope de ${TOPE[u]} min)`);
+          else if (Number(m[1]) > TOPE[u]) falla(G, F, 0, `«${id}»: ${nombrePaso} con timeout-minutes: ${m[1]}, pasa de ${TOPE[u]}`);
+        }
+        if (nombre === "ci.yml" && id === "tuberia") {
+          if (!/^    timeout-minutes: 15\s*$/m.test(t)) falla(G, F, 0, "«la tubería» sin timeout-minutes: 15 (un trabajo colgado no puede dejarla sin resumen 6 h)");
+          for (const p of pasos) {
+            const c = cuerpo(p), informe = /^      - name: (Inestables de toda la corrida|Cada parte terminó en verde)/.test(c), desc = /uses: actions\/download-artifact@/.test(c);
+            if ((informe || desc) && !/^        if: always\(\)\s*$/m.test(c)) falla(G, F, 0, `«la tubería»: ${informe ? "el paso de informe «" + c.split("\n")[0].slice(14, 50) + "»" : "una descarga de listas"} sin if: always() (una corrida cancelada tampoco diría qué pasó)`);
+          }
+          if (pasos.filter((p) => /^      - name: (Inestables de toda la corrida|Cada parte terminó en verde)/.test(p)).length !== 2) falla(G, F, 0, "«la tubería» perdió uno de sus dos pasos de informe (inestables · cada parte en verde)");
+        }
+      }
+      if (conPnpm !== esperados) falla(G, F, 0, `se esperaban ${esperados} trabajos que instalan dependencias y hay ${conPnpm} (si cambia, se cambia aquí y en alrevesCiPreparacion)`);
+    }
+  },
+
   /* 9b-2 · El trabajo «tuberia» es el que cierra la tubería: depende de todas las partes, corre siempre y cuenta lo saltado como rojo. */
   tuberiaNoSeSalta() {
     const G = "tuberiaNoSeSalta", Y = ".github/workflows/ci.yml";

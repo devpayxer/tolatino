@@ -115,10 +115,15 @@ jobs:
       # (lo de antes) HEAD~1 no existía y esa mitad no corría aquí, solo en el carril «al revés»; ahora el guardián falla si en el CI no lo ve.
       - uses: actions/checkout@v4
         with: { fetch-depth: 2 }
-      - uses: pnpm/action-setup@v4
-        with: { version: 10.28.0 }
+      - name: pnpm 10.28.0 (tope de 60 s y un segundo intento; 47202192768 se quedó 15 min en pnpm/action-setup)
+        timeout-minutes: 3
+        run: |
+          p() { perl -e 'alarm shift; exec @ARGV' 60 npm install -g --prefix "$RUNNER_TEMP/pnpm" --no-audit --no-fund --loglevel=error pnpm@10.28.0; }
+          p || { echo "::warning::pnpm no se instaló en 60 s (o falló): segundo intento" >&2; sleep 5; p; }
+          echo "$RUNNER_TEMP/pnpm/bin" >> "$GITHUB_PATH" && "$RUNNER_TEMP/pnpm/bin/pnpm" --version
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
+        timeout-minutes: 3
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       # Los guardianes llevan dentro los textos de las pruebas al revés (alrevesConSuTexto: node pruebas/alreves/textos.cjs).
@@ -132,10 +137,15 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with: { version: 10.28.0 }
+      - name: pnpm 10.28.0 (tope de 60 s y un segundo intento; 47202192768 se quedó 15 min en pnpm/action-setup)
+        timeout-minutes: 3
+        run: |
+          p() { perl -e 'alarm shift; exec @ARGV' 60 npm install -g --prefix "$RUNNER_TEMP/pnpm" --no-audit --no-fund --loglevel=error pnpm@10.28.0; }
+          p || { echo "::warning::pnpm no se instaló en 60 s (o falló): segundo intento" >&2; sleep 5; p; }
+          echo "$RUNNER_TEMP/pnpm/bin" >> "$GITHUB_PATH" && "$RUNNER_TEMP/pnpm/bin/pnpm" --version
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
+        timeout-minutes: 3
       - run: pnpm install --frozen-lockfile
       - name: Contrato con Stripe (stripe-mock valida cada llamada contra la API oficial)
         run: |
@@ -168,10 +178,15 @@ jobs:
         run: docker build -f infra/pruebas/Dockerfile -t tolatino/web:ci .
       - name: Imagen de la base de producción se construye (Postgres + PostGIS + pgBackRest)
         run: docker build -t tolatino/base:ci infra/produccion/base
-      - uses: pnpm/action-setup@v4
-        with: { version: 10.28.0 }
+      - name: pnpm 10.28.0 (tope de 60 s y un segundo intento; 47202192768 se quedó 15 min en pnpm/action-setup)
+        timeout-minutes: 3
+        run: |
+          p() { perl -e 'alarm shift; exec @ARGV' 60 npm install -g --prefix "$RUNNER_TEMP/pnpm" --no-audit --no-fund --loglevel=error pnpm@10.28.0; }
+          p || { echo "::warning::pnpm no se instaló en 60 s (o falló): segundo intento" >&2; sleep 5; p; }
+          echo "$RUNNER_TEMP/pnpm/bin" >> "$GITHUB_PATH" && "$RUNNER_TEMP/pnpm/bin/pnpm" --version
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
+        timeout-minutes: 3
       - run: pnpm install --frozen-lockfile
       - name: Producción como código sin servidor (azul/verde, sobre sellado, recuperación, PITR de verdad con pgBackRest, la traza del sandbox, compose)
         run: |
@@ -193,10 +208,15 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with: { version: 10.28.0 }
+      - name: pnpm 10.28.0 (tope de 60 s y un segundo intento; 47202192768 se quedó 15 min en pnpm/action-setup)
+        timeout-minutes: 3
+        run: |
+          p() { perl -e 'alarm shift; exec @ARGV' 60 npm install -g --prefix "$RUNNER_TEMP/pnpm" --no-audit --no-fund --loglevel=error pnpm@10.28.0; }
+          p || { echo "::warning::pnpm no se instaló en 60 s (o falló): segundo intento" >&2; sleep 5; p; }
+          echo "$RUNNER_TEMP/pnpm/bin" >> "$GITHUB_PATH" && "$RUNNER_TEMP/pnpm/bin/pnpm" --version
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
+        timeout-minutes: 3
       - run: pnpm install --frozen-lockfile
       - name: Migraciones en una base real (dos veces, la segunda no cambia nada)
         env: { POSTGRES_PASSWORD: ci, TOLATINO_COMMIT: ci }
@@ -301,10 +321,15 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with: { version: 10.28.0 }
+      - name: pnpm 10.28.0 (tope de 60 s y un segundo intento; 47202192768 se quedó 15 min en pnpm/action-setup)
+        timeout-minutes: 3
+        run: |
+          p() { perl -e 'alarm shift; exec @ARGV' 60 npm install -g --prefix "$RUNNER_TEMP/pnpm" --no-audit --no-fund --loglevel=error pnpm@10.28.0; }
+          p || { echo "::warning::pnpm no se instaló en 60 s (o falló): segundo intento" >&2; sleep 5; p; }
+          echo "$RUNNER_TEMP/pnpm/bin" >> "$GITHUB_PATH" && "$RUNNER_TEMP/pnpm/bin/pnpm" --version
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
+        timeout-minutes: 3
       - run: pnpm install --frozen-lockfile
       - name: Dependencias (nada alto ni crítico)
         run: pnpm audit --audit-level high
@@ -325,10 +350,15 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with: { version: 10.28.0 }
+      - name: pnpm 10.28.0 (tope de 60 s y un segundo intento; 47202192768 se quedó 15 min en pnpm/action-setup)
+        timeout-minutes: 3
+        run: |
+          p() { perl -e 'alarm shift; exec @ARGV' 60 npm install -g --prefix "$RUNNER_TEMP/pnpm" --no-audit --no-fund --loglevel=error pnpm@10.28.0; }
+          p || { echo "::warning::pnpm no se instaló en 60 s (o falló): segundo intento" >&2; sleep 5; p; }
+          echo "$RUNNER_TEMP/pnpm/bin" >> "$GITHUB_PATH" && "$RUNNER_TEMP/pnpm/bin/pnpm" --version
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
+        timeout-minutes: 3
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @tolatino/web build
       # 22 nov (B4) · Sobre el build que se prueba (antes miraba otro, el de «tipos · build · guardianes»).
@@ -340,6 +370,7 @@ jobs:
           cd ../.. && tar czf "$RUNNER_TEMP/web.tgz" --exclude='apps/web/.next/cache' apps/web/.next
       - uses: actions/upload-artifact@v4
         with: { name: web, path: "${{ runner.temp }}/web.tgz", retention-days: 1, compression-level: 0 }
+        timeout-minutes: 5
 
   # Dos carriles: las pruebas al revés (tocan archivos del repo y corren los guardianes) y TODA la punta a punta en el orden de las fases, UNA a la
   # vez dentro de cada parte. Las pruebas se heredan datos (las de la fase 4 dependen de las de la 2, com5g del plan que deja free2b…): repartidas en
@@ -369,10 +400,15 @@ jobs:
       # Historia completa: las pruebas al revés de 8a leen versiones viejas de archivos con «git show <sha>».
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - uses: pnpm/action-setup@v4
-        with: { version: 10.28.0 }
+      - name: pnpm 10.28.0 (tope de 60 s y un segundo intento; 47202192768 se quedó 15 min en pnpm/action-setup)
+        timeout-minutes: 3
+        run: |
+          p() { perl -e 'alarm shift; exec @ARGV' 60 npm install -g --prefix "$RUNNER_TEMP/pnpm" --no-audit --no-fund --loglevel=error pnpm@10.28.0; }
+          p || { echo "::warning::pnpm no se instaló en 60 s (o falló): segundo intento" >&2; sleep 5; p; }
+          echo "$RUNNER_TEMP/pnpm/bin" >> "$GITHUB_PATH" && "$RUNNER_TEMP/pnpm/bin/pnpm" --version
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
+        timeout-minutes: 3
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/entorno-pruebas
       # alreves9o arma sobres de verdad (age-keygen) para el caso del sobre que no es para su servidor.
@@ -401,6 +437,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "alreves-${{ matrix.parte }}", path: "${{ runner.temp }}/subir", retention-days: 7, if-no-files-found: ignore }
+        timeout-minutes: 5
 
   # 22 nov · Revisión del CI (tanda 4) · La punta a punta en 8 partes por defecto (push, programada y a mano), cada una con la parte que le da
   # pruebas/reparto.json (por duración: ~14 min de pruebas cada una, en vez de 27–36 por posición en 4). Con confirmar=si (y sin «solo») no corre
@@ -433,10 +470,15 @@ jobs:
       # Historia completa, como siempre (24 nov: ya no corren aquí pruebas al revés, que leen versiones viejas con «git show <sha>»).
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - uses: pnpm/action-setup@v4
-        with: { version: 10.28.0 }
+      - name: pnpm 10.28.0 (tope de 60 s y un segundo intento; 47202192768 se quedó 15 min en pnpm/action-setup)
+        timeout-minutes: 3
+        run: |
+          p() { perl -e 'alarm shift; exec @ARGV' 60 npm install -g --prefix "$RUNNER_TEMP/pnpm" --no-audit --no-fund --loglevel=error pnpm@10.28.0; }
+          p || { echo "::warning::pnpm no se instaló en 60 s (o falló): segundo intento" >&2; sleep 5; p; }
+          echo "$RUNNER_TEMP/pnpm/bin" >> "$GITHUB_PATH" && "$RUNNER_TEMP/pnpm/bin/pnpm" --version
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
+        timeout-minutes: 3
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/entorno-pruebas
       - name: Regresión de todas las fases en base nueva
@@ -462,6 +504,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "regresion-${{ matrix.parte }}", path: "${{ runner.temp }}/subir", retention-days: 7, if-no-files-found: ignore }
+        timeout-minutes: 5
 
   # La confirmación de 9b-1 (solo a mano, confirmar=si): toda la punta a punta DOS veces seguidas sobre la misma base (lo que una corrida no limpia) y,
   # en otra base, una vez barajada (lo que depende del orden). Cada una en su trabajo: juntas pasarían de las 6 horas que da GitHub.
@@ -483,10 +526,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - uses: pnpm/action-setup@v4
-        with: { version: 10.28.0 }
+      - name: pnpm 10.28.0 (tope de 60 s y un segundo intento; 47202192768 se quedó 15 min en pnpm/action-setup)
+        timeout-minutes: 3
+        run: |
+          p() { perl -e 'alarm shift; exec @ARGV' 60 npm install -g --prefix "$RUNNER_TEMP/pnpm" --no-audit --no-fund --loglevel=error pnpm@10.28.0; }
+          p || { echo "::warning::pnpm no se instaló en 60 s (o falló): segundo intento" >&2; sleep 5; p; }
+          echo "$RUNNER_TEMP/pnpm/bin" >> "$GITHUB_PATH" && "$RUNNER_TEMP/pnpm/bin/pnpm" --version
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
+        timeout-minutes: 3
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/entorno-pruebas
       - name: Primera pasada
@@ -515,6 +563,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "confirmacion-${{ strategy.job-index }}", path: "${{ runner.temp }}/subir", retention-days: 7, if-no-files-found: ignore }
+        timeout-minutes: 5
 
   dispositivos:
     name: dispositivo · ${{ matrix.id }}
@@ -536,10 +585,15 @@ jobs:
           - { id: escritorio-1280, velocidad: true }
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with: { version: 10.28.0 }
+      - name: pnpm 10.28.0 (tope de 60 s y un segundo intento; 47202192768 se quedó 15 min en pnpm/action-setup)
+        timeout-minutes: 3
+        run: |
+          p() { perl -e 'alarm shift; exec @ARGV' 60 npm install -g --prefix "$RUNNER_TEMP/pnpm" --no-audit --no-fund --loglevel=error pnpm@10.28.0; }
+          p || { echo "::warning::pnpm no se instaló en 60 s (o falló): segundo intento" >&2; sleep 5; p; }
+          echo "$RUNNER_TEMP/pnpm/bin" >> "$GITHUB_PATH" && "$RUNNER_TEMP/pnpm/bin/pnpm" --version
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
+        timeout-minutes: 3
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/entorno-pruebas
       - name: Punta a punta en el dispositivo (disp9b)
@@ -556,6 +610,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "pantallas-${{ matrix.id }}", path: "${{ runner.temp }}/salida/visual/${{ matrix.id }}", retention-days: 7, if-no-files-found: ignore }
+        timeout-minutes: 5
       - name: Las capturas aprobadas también al registro (base64), para quien no pueda bajar artefactos
         if: ${{ always() && inputs.aprobar == 'si' }}
         run: |
@@ -563,6 +618,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ always() && inputs.aprobar == 'si' }}
         with: { name: "visual-aprobadas-${{ matrix.id }}", path: "pruebas/visual/*/${{ matrix.id }}.png", retention-days: 14, if-no-files-found: error }
+        timeout-minutes: 5
 
   # 9c · La punta a punta entera en los anchos extremos (LAUNCH L1511): 141 de las ~200 pruebas abren teléfono y escritorio, así que «las que
   # dependen del ancho» son casi todas. En vez de elegir, la regresión completa corre de noche (programado) en el teléfono más chico (iPhone SE,
@@ -586,10 +642,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - uses: pnpm/action-setup@v4
-        with: { version: 10.28.0 }
+      - name: pnpm 10.28.0 (tope de 60 s y un segundo intento; 47202192768 se quedó 15 min en pnpm/action-setup)
+        timeout-minutes: 3
+        run: |
+          p() { perl -e 'alarm shift; exec @ARGV' 60 npm install -g --prefix "$RUNNER_TEMP/pnpm" --no-audit --no-fund --loglevel=error pnpm@10.28.0; }
+          p || { echo "::warning::pnpm no se instaló en 60 s (o falló): segundo intento" >&2; sleep 5; p; }
+          echo "$RUNNER_TEMP/pnpm/bin" >> "$GITHUB_PATH" && "$RUNNER_TEMP/pnpm/bin/pnpm" --version
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: pnpm }
+        timeout-minutes: 3
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/entorno-pruebas
       # 24 nov · Con «solo», solo las de punta a punta: las al revés no dependen del ancho y las corre su carril (guardián dirigidaEnPartes).
@@ -616,6 +677,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "anchos-${{ matrix.id }}-${{ matrix.parte }}", path: "${{ runner.temp }}/subir", retention-days: 7, if-no-files-found: ignore }
+        timeout-minutes: 5
 
   # 22 nov · El nombre ya no promete «nada saltado»: en un push de solo documentos o en una corrida parcial a mano hay carriles que no corren a
   # propósito y la tubería sale verde igual. Lo que corrió y lo que no lo dice el resumen del último paso, con todas las letras.
@@ -625,6 +687,7 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     permissions: { contents: read, actions: read }
+    timeout-minutes: 15
     steps:
       # Decisión AG (20 nov): más de 3 inestables en una corrida = roja. El tope de pruebas/correr.mjs es por proceso y la corrida va repartida en
       # partes: la confirmación 44856657972 salió verde con 4 inestables (una por parte). Aquí se cuentan las de TODA la corrida, por nombre de prueba.
@@ -632,14 +695,25 @@ jobs:
       # registro de un trabajo no se deja leer desde dentro de la corrida (44961847914: 22 de 22 sin leer), y antes eso se callaba y salía «0»
       # (44947348390 dijo 0 con una). Un carril que terminó en verde y no trae su lista no cuenta como cero: la tubería sale roja diciéndolo.
       - uses: actions/download-artifact@v4
+        if: always()
         with: { pattern: "alreves-*", path: "${{ runner.temp }}/listas" }
+        timeout-minutes: 3
       - uses: actions/download-artifact@v4
+        if: always()
         with: { pattern: "regresion-*", path: "${{ runner.temp }}/listas" }
+        timeout-minutes: 3
       - uses: actions/download-artifact@v4
+        if: always()
         with: { pattern: "confirmacion-*", path: "${{ runner.temp }}/listas" }
+        timeout-minutes: 3
       - uses: actions/download-artifact@v4
+        if: always()
         with: { pattern: "anchos-*", path: "${{ runner.temp }}/listas" }
+        timeout-minutes: 3
+      # 3 dic · Los pasos de informe llevan «if: always()»: una corrida cancelada (un trabajo que agotó su tope deja la corrida «cancelled»,
+      # 47202192768) también tiene que decir qué corrió, qué falló y qué no terminó.
       - name: Inestables de toda la corrida (más de 3 = roja)
+        if: always()
         env: { GH_TOKEN: "${{ github.token }}", CORRIDA: "${{ github.run_id }}", INTENTO: "${{ github.run_attempt }}", REPO: "${{ github.repository }}" }
         run: |
           export LC_ALL=C.UTF-8
@@ -654,6 +728,7 @@ jobs:
           if [ "$n" -gt 3 ]; then echo "::error::$n pruebas inestables en la corrida (más de 3 = roja, decisión AG): $(paste -sd' ' "$RUNNER_TEMP/inestables-unicas.txt")"; exit 1; fi
       # 22 nov · En un push de solo documentos (lo decide «cambios»), al revés, regresión y dispositivos se saltan por diseño y se dice con todas las letras.
       - name: Cada parte terminó en verde (una parte saltada cuenta como roja, salvo en una corrida parcial a mano o un push de solo documentos)
+        if: always()
         env:
           RESULTADOS: ${{ toJSON(needs) }}
           SOLO_DOCUMENTOS: ${{ github.event_name == 'push' && needs.cambios.outputs.alcance == 'documentos' && 'si' || 'no' }}
@@ -721,3 +796,4 @@ jobs:
           '
       - uses: actions/upload-artifact@v4
         with: { name: "evidencia-${{ github.run_id }}", path: "${{ runner.temp }}/evidencia", retention-days: 30, if-no-files-found: error }
+        timeout-minutes: 5

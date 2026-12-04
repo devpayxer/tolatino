@@ -45,8 +45,8 @@ const casos = [
   ['produccionSoloAvanza', 'scripts/ci/corrida.mjs', 'PENDIENTE (lo decide el fundador): la «confirmación completa» de la decisión AD', 'la confirmación completa'],
   ['produccionSoloAvanza', '.github/workflows/ci.yml', ' · solo=«${{ inputs.solo }}» · aprobar=', ' · aprobar='],
   // 22 nov · migracionReversible: la señal rápida (antes «tipos · build · guardianes») vuelve a clonar sin el commit anterior
-  ['migracionReversible', '.github/workflows/ci.yml', '      - uses: actions/checkout@v4\n        with: { fetch-depth: 2 }\n      - uses: pnpm/action-setup@v4', '      - uses: actions/checkout@v4\n      - uses: pnpm/action-setup@v4'],
-  ['migracionReversible', '.github/workflows/ci.yml', '      - uses: actions/checkout@v4\n        with: { fetch-depth: 2 }\n      - uses: pnpm/action-setup@v4', '      - uses: actions/checkout@v4\n        with: { fetch-depth: 1 }\n      - uses: pnpm/action-setup@v4'],
+  ['migracionReversible', '.github/workflows/ci.yml', '      - uses: actions/checkout@v4\n        with: { fetch-depth: 2 }\n      - name: pnpm 10.28.0', '      - uses: actions/checkout@v4\n      - name: pnpm 10.28.0'],
+  ['migracionReversible', '.github/workflows/ci.yml', '      - uses: actions/checkout@v4\n        with: { fetch-depth: 2 }\n      - name: pnpm 10.28.0', '      - uses: actions/checkout@v4\n        with: { fetch-depth: 1 }\n      - name: pnpm 10.28.0'],
   // … la base deja anotar un despliegue de producción sin el OK
   ['produccionSoloAvanza', M, "  check (entorno <> 'produccion' or founder_ok_ref is not null),\n", ''],
   // selladoSoloSuServidor: el servidor abre sobres fuera de la lista cerrada
