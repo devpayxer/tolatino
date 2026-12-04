@@ -297,12 +297,12 @@ begin
     raise exception 'leg_charge_refunds: de una devolución solo cambian su estado, su id de Stripe, su envío y sus intentos';
   end if;
   if old.stripe_refund_id is not null and new.stripe_refund_id is distinct from old.stripe_refund_id then raise exception 'leg_charge_refunds: el id de Stripe se escribe una vez'; end if;
-  if old.gateway_ref is not null and new.gateway_ref is distinct from old.gateway_ref then raise exception 'devolucion: gateway_ref se anota una vez'; end if;
-  if new.gateway_ref is not null and new.gateway_ref <> ('leg_charge_refunds:' || new.id) then raise exception 'devolucion: gateway_ref es el de esta fila'; end if;
-  if (new.sent_at, new.gateway_ref) is distinct from (old.sent_at, old.gateway_ref) and old.status <> 'pending' then raise exception 'devolucion: solo en camino se anota que se manda'; end if;
+  if old.gateway_ref is not null and new.gateway_ref is distinct from old.gateway_ref then raise exception 'leg_charge_refunds: gateway_ref se anota una vez'; end if;
+  if new.gateway_ref is not null and new.gateway_ref <> ('leg_charge_refunds:' || new.id) then raise exception 'leg_charge_refunds: gateway_ref es el de esta fila'; end if;
+  if (new.sent_at, new.gateway_ref) is distinct from (old.sent_at, old.gateway_ref) and old.status <> 'pending' then raise exception 'leg_charge_refunds: solo en camino se anota que se manda'; end if;
   if (new.key_from, new.key_n) is distinct from (old.key_from, old.key_n) and (old.status <> 'pending' or old.manual_at is not null or old.sent_at is null
       or new.key_from is null or new.key_n <> old.key_n + 1 or new.key_from < coalesce(old.key_from, old.created_at) + interval '23 hours') then
-    raise exception 'devolucion: la llave vuelve a valer una vez por ventana, en camino y ya mandada';
+    raise exception 'leg_charge_refunds: la llave vuelve a valer una vez por ventana, en camino y ya mandada';
   end if;
   if old.manual_at is not null and new.manual_at is distinct from old.manual_at then raise exception 'leg_charge_refunds: «a mano» se anota una vez'; end if;
   if new.status <> old.status and not (old.status = 'pending' and new.status in ('done', 'failed')) then raise exception 'leg_charge_refunds: de % no se pasa a %', old.status, new.status; end if;
@@ -644,12 +644,12 @@ begin
     raise exception 'driver_payout_reversals: de una reversión solo cambian su estado, su id de Stripe, su envío y sus intentos';
   end if;
   if old.stripe_reversal_id is not null and new.stripe_reversal_id is distinct from old.stripe_reversal_id then raise exception 'driver_payout_reversals: el id de Stripe se escribe una vez'; end if;
-  if old.gateway_ref is not null and new.gateway_ref is distinct from old.gateway_ref then raise exception 'devolucion: gateway_ref se anota una vez'; end if;
-  if new.gateway_ref is not null and new.gateway_ref <> ('driver_payout_reversals:' || new.id) then raise exception 'devolucion: gateway_ref es el de esta fila'; end if;
-  if (new.sent_at, new.gateway_ref) is distinct from (old.sent_at, old.gateway_ref) and old.status <> 'pending' then raise exception 'devolucion: solo en camino se anota que se manda'; end if;
+  if old.gateway_ref is not null and new.gateway_ref is distinct from old.gateway_ref then raise exception 'driver_payout_reversals: gateway_ref se anota una vez'; end if;
+  if new.gateway_ref is not null and new.gateway_ref <> ('driver_payout_reversals:' || new.id) then raise exception 'driver_payout_reversals: gateway_ref es el de esta fila'; end if;
+  if (new.sent_at, new.gateway_ref) is distinct from (old.sent_at, old.gateway_ref) and old.status <> 'pending' then raise exception 'driver_payout_reversals: solo en camino se anota que se manda'; end if;
   if (new.key_from, new.key_n) is distinct from (old.key_from, old.key_n) and (old.status <> 'pending' or old.manual_at is not null or old.sent_at is null
       or new.key_from is null or new.key_n <> old.key_n + 1 or new.key_from < coalesce(old.key_from, old.created_at) + interval '23 hours') then
-    raise exception 'devolucion: la llave vuelve a valer una vez por ventana, en camino y ya mandada';
+    raise exception 'driver_payout_reversals: la llave vuelve a valer una vez por ventana, en camino y ya mandada';
   end if;
   if old.manual_at is not null and new.manual_at is distinct from old.manual_at then raise exception 'driver_payout_reversals: «a mano» se anota una vez'; end if;
   if new.status <> old.status and not (old.status = 'pending' and new.status in ('done', 'failed')) then raise exception 'driver_payout_reversals: de % no se pasa a %', old.status, new.status; end if;
