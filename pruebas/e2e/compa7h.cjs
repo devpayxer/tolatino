@@ -11,6 +11,11 @@ const { configLista } = require('../lib/config-lista.cjs'); // 22 nov · la Conf
 const { chromium } = require('playwright'); const { execSync } = require('child_process'); const c = require('crypto'); const fs = require('fs');
 const S = ENT.S, OUT = S + '/cap/', B = ENT.B, TOK = ENT.TOK;
 const sql = (q) => execSync(`docker exec ${ENT.DB} psql -U tolatino -d tolatino -At -c "${q.replace(/"/g, '\\"').replace(/\$/g, '\\$')}"`, { stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
+// 4 dic · El barrido se llama dos veces con pocos segundos y varias consultas en medio: fetch puede reusar la conexión que el servidor cierra
+// justo entonces (keep-alive de 5 s) y sale «other side closed» antes de mandar (CI 47199074230, iPhone SE, dos veces seguidas en la línea del
+// segundo barrido). El barrido es idempotente (retoma y purga lo que toca): se repite una vez, solo por ese error de conexión (como avi9l).
+const barrer = async () => { const o = { method: 'POST', headers: { 'x-barrido-token': TOK } };
+  try { return await fetch(B + '/api/interno/barrido', o); } catch (e) { if (/other side closed|ECONNRESET|UND_ERR_SOCKET/i.test(String(e?.cause?.code ?? '') + ' ' + String(e?.cause?.message ?? e))) return fetch(B + '/api/interno/barrido', o); throw e; } };
 const api = (p, u, b) => p.evaluate(async ([u, b]) => (await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).json(), [u, b]);
 const entrar = async (p, tel) => { await p.goto(B + '/entrar'); sql('delete from otp_codes'); const a = await api(p, '/api/cuenta/codigo', { telefono: tel }); await api(p, '/api/cuenta/verificar', { telefono: tel, codigo: a.codigoPrueba }); };
 let n = 0; const ok = (x, m) => { if (!x) throw new Error('ASSERT ' + m); n++; console.log('  ✓', m); };
@@ -434,12 +439,12 @@ const HOY = sql(`select extract(dow from now() at time zone 'America/New_York'):
   sql(`set session_replication_role = replica; update compa_inbound set estado = 'recibido', result = null, processed_at = null, conversation_id = null, attempts = 0, received_at = now() - interval '10 minutes' where id = ${idBz2}; delete from compa_outbound where inbound_id = ${idBz2}`);
   silencioDeFabrica(); // precondición propia
   sql(`update users set home_city_id = 'rdg' where id = '${MU}'`); sql(`update cities set timezone = '${noche}' where id = 'rdg'`);
-  await fetch(B + '/api/interno/barrido', { method: 'POST', headers: { 'x-barrido-token': TOK } });
+  await barrer();
   ok(sql(`select estado || '|' || result from compa_inbound where id = ${idBz2}`) === 'hecho|respuesta', 'el barrido retomó la entrada colgada');
   ok(salidas(idBz2)[0]?.s === 'silencio', 'y su respuesta tardía, de noche, no salió («silencio»)');
   sql(`update cities set timezone = '${tz0}' where id = 'rdg'`); sql(`update users set home_city_id = ${ciu0 ? `'${ciu0}'` : 'null'} where id = '${MU}'`);
   sql(`set session_replication_role = replica; update compa_inbound set received_at = now() - interval '40 days' where id = ${idBz}; update compa_outbound set created_at = now() - interval '40 days' where inbound_id = ${idBz}`);
-  await fetch(B + '/api/interno/barrido', { method: 'POST', headers: { 'x-barrido-token': TOK } });
+  await barrer();
   ok(sql(`select (body is null) || '|' || (from_enc is null) || '|' || (purged_at is not null) from compa_inbound where id = ${idBz}`) === 'true|true|true', 'a los 40 días (retención 30): sin texto ni teléfono cifrado, con la fecha de la purga');
   ok(sql(`select bool_and(body is null) from compa_outbound where inbound_id = ${idBz}`) === 't', 'y la salida sin texto');
   let rechazoDb = '';

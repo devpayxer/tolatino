@@ -39,6 +39,9 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAQ0lEQVR
   // Reloj movido para la prueba: los mensajes de corridas anteriores pasan a hace 2 h (el límite de 30 por hora es por persona). Solo en la base local.
   sql(`set session_replication_role = replica; update support_messages set at = at - interval '2 hours' where user_id in ('${MU}', '${uid(YESENIA)}', '${uid(HECTOR)}') and at > now() - interval '1 hour'`);
   cfg('soporte_casos_dia_max', 50); cfg('soporte_devolver_max_cents', null);
+  // 4 dic · Y las fotos: el tope por hora de las subidas cuenta lo que estas personas subieron en una vuelta anterior (--reintentar, o repetir la
+  // prueba en la misma base) y el caso salía sin su foto. Quedan fuera de la ventana, como ayu4if.
+  sql(`update media set created_at = created_at - interval '2 hours' where private and created_at > now() - interval '1 hour' and uploaded_by in ('${MU}', '${uid(YESENIA)}', '${uid(HECTOR)}')`);
   await configLista(); // la Configuración llegó al servidor (config-lista.cjs mira que la escucha viva)
   const br = await chromium.launch();
   const tel = async () => br.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
