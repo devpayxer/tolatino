@@ -387,6 +387,12 @@ const casos = [
   [S, '`SOLO EN EL CI (no cabe en el tope local: ~${t.s} s): ${t.nombre}`', '`solo CI: ${t.nombre}`', 'lo que no cabe en el tope local queda solo para el CI'],
   [S, '  const rec = recortarLocal(p.d.pruebas, duracionesParaLocal(p.head));', '  const rec = { correr: p.d.pruebas, soloCI: [], seg: 0 };', 'lo que no cabe en el tope local queda solo para el CI'],
   [S, '  const r = recortarLocal(sel, io.duraciones(head), { primero });', '  const r = { correr: sel, soloCI: [], seg: 0 };', 'lo que no cabe en el tope local queda solo para el CI'],
+  // arreglo-t7 (CI 47431801342: 9w-7 cambió /repartidor y rep2l, neg9n y merc9n no se corrieron) · Las que ENTRAN a la ruta de una pantalla cambiada
+  // son de lo tocado (dirigida y seleccionDirecta), también escrita en plantilla «`${B}/ruta`», y en el recorte van después de las que nombran el archivo.
+  [S, '  for (const { ruta, rutas } of quienesEntran(archivos, buscar)) for (const r of rutas) { const t = porArchivo.get(r); if (t && !archivos.includes(t.archivo)) pon(t, `entra a ${ruta}`); }', '', 'los casos de subir.mjs no pasan'],
+  [S, '  for (const { ruta, rutas } of quienesEntran(archivos, buscar)) for (const r of rutas) { const t = porArchivo.get(r); if (t) pon(t, `entra a ${ruta}`); }', '', 'los casos de subir.mjs no pasan'],
+  [S, `["'", "\`", '"', "}"].flatMap((q) =>`, `["'", "\`", '"'].flatMap((q) =>`, 'los casos de subir.mjs no pasan'],
+  [S, ': soloRuta(t) ? 3 : 2);', ': 2);', 'los casos de subir.mjs no pasan'],
   [S, 'const duracionesParaLocal = (cabeza) => ({ ...duracionesEn(cabeza), ...leerDuracionesLocales() });', 'const duracionesParaLocal = (cabeza) => ({ ...duracionesEn(cabeza) });', 'la duración LOCAL medida de cada prueba se guarda'],
   [S, '    anotar: (medidas, cortada) => anotarDuracionesLocales(medidas, { cortada }),\n', '    anotar: () => true,\n', 'la duración LOCAL medida de cada prueba se guarda'],
   [S, 'try { anotadas = io.anotar?.(r?.medidas, r?.cortada ?? null) === true; }', 'try { anotadas = false; }', 'la duración LOCAL medida de cada prueba se guarda'],

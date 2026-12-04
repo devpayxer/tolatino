@@ -561,8 +561,11 @@ export function estimarLocal(pruebas, seg = {}, tope = TOPE_LOCAL, archivos = []
 /** Antes de --dirigida y --repaso: lo que se corre aquí, dentro del tope. Primero las de «primero» (las rojas de R1), luego las cambiadas, luego las
     más cortas; las que no caben quedan solo para el CI. → { correr, soloCI, seg }. */
 export function recortarLocal(pruebas, seg = {}, { primero = [] } = {}, tope = TOPE_LOCAL) {
-  const rango = (t) => (primero.includes(t.nombre) ? 0 : (t.por ?? []).includes("cambiada") ? 1 : 2);
-  const orden = estimarLocal(pruebas, seg, tope).lista.map((t, i) => ({ ...t, i })).sort((a, b) => rango(a) - rango(b) || (rango(a) === 2 ? a.s - b.s : 0) || a.i - b.i);
+  // arreglo-t7 (revisión de Fable) · Las que SOLO entran a la ruta de una pantalla cambiada (rango 3) van después de las que nombran el archivo (2):
+  // en /admin y /panel la ruta trae ~140 y, por más cortas, dejaban «solo en el CI» a las que nombran el archivo (la roja temprana de AY).
+  const soloRuta = (t) => { const p = t.por ?? []; return p.length > 0 && p.every((x) => /^entra a \//.test(x)); };
+  const rango = (t) => (primero.includes(t.nombre) ? 0 : (t.por ?? []).includes("cambiada") ? 1 : soloRuta(t) ? 3 : 2);
+  const orden = estimarLocal(pruebas, seg, tope).lista.map((t, i) => ({ ...t, i })).sort((a, b) => rango(a) - rango(b) || (rango(a) >= 2 ? a.s - b.s : 0) || a.i - b.i);
   const correr = [], soloCI = [];
   let total = 0, conAlReves = false;
   for (const t of orden) {
@@ -781,9 +784,9 @@ export function rutaDePantalla(f) {
   if (!segs.length || segs[0] === "api" || segs.some((x) => x.startsWith("_") || /[\[\]]/.test(x) || !/^[a-z0-9][a-z0-9\-.]*$/i.test(x))) return null;
   return `/${segs.join("/")}`;
 }
-/** Cómo la escribe una prueba: entre comillas (o tras «B + '») y seguida de comilla, «?», «/» o «#» («'/repartidor'», «`/repartidor?p=${n}`»). Así
-    «/repartidor» no casa «/admin/repartidores» ni «lib/repartidor.ts». */
-export const agujasDeRuta = (ruta) => (ruta ? ["'", "`", '"'].flatMap((q) => ["'", "`", '"', "?", "/", "#"].map((e) => `${q}${ruta}${e}`)) : []);
+/** Cómo la escribe una prueba: entre comillas (o tras «B + '»), o en plantilla tras «${B}» (abre con «}»), y seguida de comilla, «?», «/» o «#»
+    («'/repartidor'», «`/repartidor?p=${n}`», «`${B}/repartidor`»). Así «/repartidor» no casa «/admin/repartidores» ni «lib/repartidor.ts». */
+export const agujasDeRuta = (ruta) => (ruta ? ["'", "`", '"', "}"].flatMap((q) => ["'", "`", '"', "?", "/", "#"].map((e) => `${q}${ruta}${e}`)) : []);
 /** Las pruebas que entran a la ruta de una pantalla cambiada: [{ ruta, rutas: [archivos de prueba] }], una búsqueda por aguja y por ruta (sin repetir). */
 export function quienesEntran(archivos, buscar) {
   const out = [];
@@ -3033,7 +3036,21 @@ async function casos() {
     const dR = dirigida({ archivos: ["apps/web/app/repartidor/turno-bloques.ts"], catalogo: catR, buscar: busR }).pruebas, sR = seleccionDirecta({ archivos: ["apps/web/app/repartidor/turno-bloques.ts"], catalogo: catR, buscar: busR });
     ok(dR.map((t) => t.nombre).sort().join() === "merc9n,rep2l" && sR.map((t) => t.nombre).sort().join() === "merc9n,rep2l" && dR.every((t) => t.por.includes("entra a /repartidor")),
       `una pantalla cambiada trae las pruebas que entran a su ruta, en la dirigida y en lo tocado (${dR.map((t) => t.nombre).join(" ")} · ${sR.map((t) => t.nombre).join(" ")})`);
-    ok(!dirigida({ archivos: ["apps/web/lib/repartidor-x.ts"], catalogo: catR, buscar: busR }).pruebas.length, "un archivo fuera de app/ no trae las que entran a una ruta"); }
+    ok(!dirigida({ archivos: ["apps/web/lib/repartidor-x.ts"], catalogo: catR, buscar: busR }).pruebas.length, "un archivo fuera de app/ no trae las que entran a una ruta");
+    // Revisión de Fable · La ruta en plantilla tras «${B}», la subruta (el cierre «/»), el layout de una sección y la ruta paralela «@x».
+    const catP = catalogoDe(["pruebas/e2e/pla1x.cjs", "pruebas/e2e/pla2x.cjs", "pruebas/e2e/sub1x.cjs", "pruebas/e2e/adm1x.cjs", "pruebas/e2e/rpt1x.cjs"]);
+    const txP = { "pruebas/e2e/pla1x.cjs": "await p.goto(`${B}/repartidor`);", "pruebas/e2e/pla2x.cjs": "await p.goto(`${B}/repartidor?p=1`);", "pruebas/e2e/sub1x.cjs": "await p.goto(B + '/repartidor/sin-conexion');",
+      "pruebas/e2e/adm1x.cjs": "await a.goto(B + '/admin/colas?cola=grupo');", "pruebas/e2e/rpt1x.cjs": "await a.goto(`${B}/admin/repartidores`); x('lib/repartidor.ts')" };
+    const busP = (a) => Object.keys(txP).filter((f) => txP[f].includes(a)), nomP = (arch) => dirigida({ archivos: arch, catalogo: catP, buscar: busP }).pruebas.map((t) => t.nombre).sort().join();
+    ok(nomP(["apps/web/app/repartidor/Repartidor.tsx"]) === "pla1x,pla2x,sub1x", `la ruta en plantilla «\`\${B}/repartidor\`» y la subruta /repartidor/sin-conexion entran; /admin/repartidores no (${nomP(["apps/web/app/repartidor/Repartidor.tsx"])})`);
+    ok(rutaDePantalla("apps/web/app/admin/layout.tsx") === "/admin" && nomP(["apps/web/app/admin/layout.tsx"]) === "adm1x,rpt1x", `el layout de una sección trae sus subrutas (${nomP(["apps/web/app/admin/layout.tsx"])})`);
+    ok(rutaDePantalla("apps/web/app/panel/@modal/editar/page.tsx") === "/panel/editar" && rutaDePantalla("apps/web/app/(cascara)/@x/app/page.tsx") === "/app", "la ruta paralela «@x» y el grupo «(x)» no son parte de la ruta");
+    // Revisión de Fable · El recorte: las que SOLO entran a la ruta van después de las que nombran el archivo (en /admin la ruta trae ~140 cortas).
+    const ruta30 = Array.from({ length: 30 }, (_, i) => ({ nombre: `ent${i}x`, carril: "e2e", por: ["entra a /admin"] })), nombran = ["nom1x", "nom2x", "nom3x"].map((n) => ({ nombre: n, carril: "e2e", por: ["nombra admin/x.tsx", "entra a /admin"] }));
+    const segR = { ...Object.fromEntries(ruta30.map((t) => [t.nombre, 5])), nom1x: 120, nom2x: 120, nom3x: 120 };
+    const RR = recortarLocal([...ruta30, ...nombran], segR);
+    ok(["nom1x", "nom2x", "nom3x"].every((n) => RR.correr.some((t) => t.nombre === n)) && RR.soloCI.length > 0 && RR.soloCI.every((t) => /^ent/.test(t.nombre)),
+      `recortar: las que nombran el archivo antes que las que solo entran a la ruta (${RR.correr.slice(0, 4).map((t) => t.nombre).join(" ")} … · solo CI ${RR.soloCI.length})`); }
   d = dirigida({ archivos: ["guardianes/run.mjs"], catalogo: cat, buscar: () => ["pruebas/alreves/alreves9vd.cjs", "pruebas/e2e/evt6c.cjs"] });
   ok(d.pruebas.map((t) => t.nombre).join() === "evt6c", "de guardianes/run.mjs solo se suman las de punta a punta que lo nombran (las al revés corren enteras)");
   ok(d.alrevesEntero && clases(["guardianes/run.mjs"]).alrevesEntero && clases(["pruebas/lib/arbol.cjs"]).alrevesEntero && clases(["pruebas/correr.mjs"]).alrevesEntero, "toca guardianes/run.mjs (o pruebas/correr.mjs, pruebas/lib/) → al revés entero");
