@@ -50,6 +50,8 @@ create table if not exists mandao_contacts (
 );
 create unique index if not exists mandao_contacts_una_viva on mandao_contacts (user_id, phone_hash) where status = 'active';
 create index if not exists mandao_contacts_persona on mandao_contacts (user_id, last_used_at desc nulls last, id desc) where status = 'active';
+-- El archivo de la persona («Descargar mis datos»), la purga y la fusión recorren TODAS sus filas (también las quitadas).
+create index if not exists mandao_contacts_cuenta on mandao_contacts (user_id, id);
 create index if not exists mandao_contacts_ciudad on mandao_contacts (city_id, created_at desc);
 create index if not exists mandao_contacts_lugar on mandao_contacts using gist (geo);
 

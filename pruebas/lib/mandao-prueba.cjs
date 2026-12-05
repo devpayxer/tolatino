@@ -50,7 +50,7 @@ async function montarMandao(X) {
 
   // Una dirección guardada de la persona (user_addresses), en ese punto.
   const casa = async (u, p = X.P.centro, calle = '118 E Broad St') => (await X.v1(`insert into user_addresses (user_id, label, street, apt, zip, city_id, is_default, geo, geo_quality)
-    values ($1::uuid, 'casa', $2, '', '18201', 'hzl', true, st_setsrid(st_makepoint($3, $4), 4326)::geography, 'numero') returning id::text`, [u, calle, p.lng, p.lat])).id;
+    values ($1::uuid, 'casa', $2, '', '18201', 'hzl', not exists (select 1 from user_addresses x where x.user_id = $1::uuid and x.is_default and x.removed_at is null), st_setsrid(st_makepoint($3, $4), 4326)::geography, 'numero') returning id::text`, [u, calle, p.lng, p.lat])).id;
   let n = 1000 + Math.floor(Math.random() * 7000);
   // Un contacto de «tu gente» (teléfono 570-555 nuevo; con la calle de LUGARES o sin dirección).
   const contacto = async (u, nombre, calle = '120 N Wyoming St') => {
@@ -73,7 +73,7 @@ async function montarMandao(X) {
     from leg_charges c join operations o on o.id = c.operation_id where o.number = $1 order by c.id`, [numero])).rows;
   // La captura del tramo al «Recogí» (la cablea 9w-12): cobrarTramo real con el repartidor del tramo.
   const capturar = async (leg, uRep) => {
-    const c = await X.v1(`select id::text from leg_charges where leg_id = $1::bigint and kind = 'leg' and status = 'held' order by id limit 1`, [leg]);
+    const c = await X.v1(`select id::text from leg_charges where leg_id = $1::bigint and kind = 'leg' and status = 'held' order by leg_charges.id limit 1`, [leg]);
     if (!c) throw new Error(`capturar: el tramo ${leg} no tiene cobro retenido`);
     const r = await RD.cobrarTramo(c.id, uRep);
     if (!r.ok) throw new Error(`capturar: ${r.msg.es}`);

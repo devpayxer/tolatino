@@ -93,6 +93,12 @@ async function base() {
     ok(/uno_en_curso|duplicate/.test(dos ?? ''), `un repartidor, un tramo a la vez: «${corto(dos)}»`);
     ok(!(await E.moverTramo(rep(uOtroRep), m1.id, 'at_pickup')).ok, 'otro repartidor no mueve un tramo que no es suyo');
     ok(!(await E.moverTramo({ userId: otroUsuario, papel: 'requester' }, m1.id, 'cancelled', { nota: 'x' })).ok, 'otra persona no cancela un Mandao ajeno');
+    // 9w-11s (0277) · Con el repartidor en camino, quien pide un Mandao cancela solo con el cargo de la cancelación ya cobrado (mandao-cliente.ts ›
+    // cancelarMandao lo cobra antes; aquí se siembra cobrado, con los triggers apagados, como lo dejaría cobrarAlRepartidor).
+    ok(!(await E.moverTramo({ userId: pide, papel: 'requester' }, m1.id, 'cancelled', { nota: 'Ya lo recogí yo' })).ok, 'cancelar con el repartidor en camino sin cobrar la cancelación, no (9w-11s)');
+    await atrasar(`insert into leg_charges (leg_id, kind, city_id, operation_id, payer_user, quote_id, amount_cents, driver_cents, platform_cents, transfer_group, idem_key, status, pi, driver_user, held_at, captured_at, simulated)
+      select l.id, 'cancel', l.city_id, l.operation_id, $2::uuid, l.quote_id, 300, 300, 0, 'leg-' || l.id, 'prueba-cancel-' || l.id, 'captured', 'pi_sim_prueba_cancel_' || l.id, $3::uuid, now(), now(), true
+        from delivery_legs l where l.id = $1::bigint`, [m1.id, pide, uIndep]);
     ok(!(await E.moverTramo({ userId: pide, papel: 'requester' }, m1.id, 'cancelled')).ok && (await E.moverTramo({ userId: pide, papel: 'requester' }, m1.id, 'cancelled', { nota: 'Ya lo recogí yo' })).ok,
       'cancelar con el repartidor en camino lleva su motivo');
 
