@@ -33,10 +33,10 @@
 //      respuesta la de su otra cuenta, ni que el autor nuevo se lleve lo que su otra cuenta votó o respondió mejor. 4b, con las funciones de la app: la que
 //      queda no sigue, no bloquea, no silencia, no marca «Me sirvió» ni «útil» lo de su fusionada (su mensaje ES/EN; quitar la marca que ya tenía, sí); y
 //      los puntos del tercero (M3): X vota lo de D, la fusión lo pasa a H y X quita su voto: se revierte en D (la cuenta que lo recibió), una sola vez.
-// Uso: node pruebas/e2e/fusion9b.cjs   (DATABASE_URL de $PRUEBAS_SECRETOS, como las demás; no necesita el servidor). Al revés: alreves9bfusion.
+// Uso: node pruebas/e2e/fusion9b.cjs   (DATABASE_URL de $PRUEBAS_SECRETOS, como las demás; no necesita el servidor). Al revés: alreves9bfusioncodigo y alreves9bfusionbase (5 dic: los dos tercios de alreves9bfusion que corren esta prueba).
 // 29 nov · `--solo <sección>[,<sección>…]` (secciones: 0, 1, 2, 2b, 3, 4, 4b, 5, las de abajo): corre ESA sección y lo que necesita antes y se detiene (las
 //   secciones 0 a 4b comparten una transacción y su estado: cada una necesita las anteriores, que corren y comprueban como siempre; lo que viene
-//   DESPUÉS no corre). La 5 no necesita nada y solo corre si se pide. Para qué: la prueba al revés (alreves9bfusion) rompe una cosa y espera UNA
+//   DESPUÉS no corre). La 5 no necesita nada y solo corre si se pide. Para qué: la prueba al revés (alreves9bfusioncodigo y alreves9bfusionbase) rompe una cosa y espera UNA
 //   comprobación; cada caso declara la sección donde sale y corre solo hasta ahí (de ~4,7 s a ~0,7-3,9 s por caso). Sin `--solo`, la prueba hace TODO,
 //   igual que siempre, y es la que corre el CI y la que cierra el al revés.
 const ENT = require('../lib/entorno.cjs');

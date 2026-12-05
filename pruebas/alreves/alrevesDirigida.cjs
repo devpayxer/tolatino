@@ -3,17 +3,21 @@
 // ([dirigidaEnPartes]); se restaura.
 // 24 nov · Y lo de la dirigida más rápida (decisión AM: más rápido, nunca más flojo): la dirigida en 8 partes, «todas las fases» y «anchos» sin
 // las al revés (--sin-alreves), y «al revés» en 8 partes por tiempo (pruebas/reparto-alreves.json). Los casos nuevos exigen además SU mensaje.
+// 5 dic · Decisión BF · «al revés» en 12 partes (antes 8), y una suite que pasa de 5/4 de la media de una parte (el suelo del carril) es roja.
 const { execSync } = require('child_process');
 const fs = require('fs'), path = require('path');
 const R = path.resolve(__dirname, '..', '..');
 const G = 'dirigidaEnPartes', Y = '.github/workflows/ci.yml', C = 'pruebas/correr.mjs', L = 'pruebas/lib/reparto.cjs', A = 'pruebas/reparto-alreves.json';
 const casos = [
   // 22 nov (tanda 4) · «al revés» en su trabajo con partes fijas: que «partes» o «solo» lo cambien, una parte menos, su --parte o su nombre.
-  [Y, "      matrix:\n        parte: [1, 2, 3, 4, 5, 6, 7, 8]\n", "      matrix:\n        parte: ${{ fromJSON((inputs.partes || '8') == '1' && '[1]' || '[1, 2, 3, 4, 5, 6, 7, 8]') }}\n", '8 partes fijas'],
-  [Y, "      matrix:\n        parte: [1, 2, 3, 4, 5, 6, 7, 8]\n", "      matrix:\n        parte: [1, 2, 3]\n", '8 partes fijas'],
-  [Y, "run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/8\n", "run: node pruebas/correr.mjs ${{ inputs.solo != '' && inputs.solo || '--grupo alreves' }} --parte ${{ matrix.parte }}/8\n"],
-  [Y, "run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/8\n", "run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/3\n", 'corre --grupo alreves --parte i/8'],
-  [Y, "    name: punta a punta · al revés · ${{ matrix.parte }}/8\n", "    name: punta a punta · al revés · ${{ matrix.parte }}\n", 'el nombre de cada parte es «· i/8»'],
+  // 5 dic · Decisión BF · En 12 partes (antes 8): una menos, las 8 de antes, o el --parte y el nombre con el número de antes.
+  [Y, "      matrix:\n        parte: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]\n", "      matrix:\n        parte: ${{ fromJSON((inputs.partes || '12') == '1' && '[1]' || '[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]') }}\n", '12 partes fijas'],
+  [Y, "      matrix:\n        parte: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]\n", "      matrix:\n        parte: [1, 2, 3]\n", '12 partes fijas'],
+  [Y, "      matrix:\n        parte: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]\n", "      matrix:\n        parte: [1, 2, 3, 4, 5, 6, 7, 8]\n", '12 partes fijas'],
+  [Y, "run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/12\n", "run: node pruebas/correr.mjs ${{ inputs.solo != '' && inputs.solo || '--grupo alreves' }} --parte ${{ matrix.parte }}/12\n"],
+  [Y, "run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/12\n", "run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/8\n", 'corre --grupo alreves --parte i/12'],
+  [Y, "    name: punta a punta · al revés · ${{ matrix.parte }}/12\n", "    name: punta a punta · al revés · ${{ matrix.parte }}\n", 'el nombre de cada parte es «· i/12»'],
+  [Y, "    name: punta a punta · al revés · ${{ matrix.parte }}/12\n", "    name: punta a punta · al revés · ${{ matrix.parte }}/8\n", 'el nombre de cada parte es «· i/12»'],
   [Y, "          if [ -n \"$SOLO\" ]; then node pruebas/correr.mjs --comprobar $SOLO; fi\n", "          echo \"$SOLO\"\n"],
   [Y, "    needs: [cambios, web]\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' && (inputs.alcance || 'todo') != 'pantallas' }}\n    runs-on: ubuntu-latest\n    timeout-minutes: 300", "    needs: [web]\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' && (inputs.alcance || 'todo') != 'pantallas' }}\n    runs-on: ubuntu-latest\n    timeout-minutes: 300"],
   [C, "process.exit(sel.length ? 0 : 2); }", "process.exit(0); }"],
@@ -51,6 +55,15 @@ for (const [f, a, b, msg] of casos) {
   fs.writeFileSync(ruta, orig.replace(a, () => b));
   let r; try { r = correr(G); } finally { fs.writeFileSync(ruta, orig); }
   informe(`${f.split('/').pop()}: ${a.slice(0, 40).replace(/\n/g, ' ')}`, r, msg);
+}
+// 5 dic · Decisión BF (punto 4) · Una suite que pasa de 5/4 de la media de una parte (el suelo del carril, como alreves9bfusion con 541 s en 8 partes): roja.
+{
+  const ruta = path.join(R, A), orig = fs.readFileSync(ruta, 'utf8');
+  try {
+    const d = JSON.parse(orig); d.seg.alreves9bfusionbase = 1000;
+    fs.writeFileSync(ruta, JSON.stringify(d, null, 1) + '\n');
+    informe('una suite de 1000 s en reparto-alreves.json', correr(G), 'alreves9bfusionbase (1000 s) pasa de 5/4 de la media de una parte');
+  } finally { fs.writeFileSync(ruta, orig); }
 }
 // 24 nov · Once suites al revés nuevas sin medir (más de 10): rojo hasta volver a medir pruebas/reparto-alreves.json.
 {

@@ -53,7 +53,7 @@ on:
         options: ["no", "si"]
         default: "no"
       partes:
-        description: "En cuántos trabajos paralelos se reparte cada carril largo de punta a punta (cada parte en su base nueva; cada prueba prepara sus datos; la punta a punta entera con 12, por la asignación de pruebas/reparto.json; una dirigida, por tiempo); «al revés» va siempre en 8"
+        description: "En cuántos trabajos paralelos se reparte cada carril largo de punta a punta (cada parte en su base nueva; cada prueba prepara sus datos; la punta a punta entera con 12, por la asignación de pruebas/reparto.json; una dirigida, por tiempo); «al revés» va siempre en 12"
         type: choice
         options: ["1", "4", "8", "12"]
         default: "12"
@@ -178,10 +178,14 @@ jobs:
       - name: Firma del correo (SES SigV4) contra el vector oficial de AWS
         run: node scripts/prueba-firma-ses/prueba.mjs
 
+  # 5 dic · Decisión BF (revisión del proceso 2, punto 6) · En un push a main que reusa una corrida completa del MISMO árbol (BE, «reusa» de «cambios»),
+  # «imágenes» tampoco se repite: era el camino crítico de esos push (6,6 de 7,3 min en la corrida de main 47493350956) y la corrida reusada la pasó en
+  # verde sobre el mismo árbol (reuso.mjs exige su «verificación · imágenes» en verde: trabajosCompletos). La compuerta «verificar» lo perdona SOLO en ese
+  # caso y lo dice. Guardián reusoDeCorrida; al revés: alrevesReuso.
   imagenes:
     name: verificación · imágenes y producción como código
     needs: cambios
-    if: ${{ needs.cambios.outputs.alcance != 'documentos' }}
+    if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -316,14 +320,19 @@ jobs:
       - name: Cada trabajo de la verificación terminó en verde (en un push de solo documentos, solo la señal rápida)
         env:
           RESULTADOS: ${{ toJSON(needs) }}
+          REUSO: ${{ github.event_name == 'push' && needs.cambios.outputs.reusa || '' }}
+          REUSO_ARBOL: ${{ github.event_name == 'push' && needs.cambios.outputs.reusa_arbol || '' }}
           SOLO_DOCUMENTOS: ${{ github.event_name == 'push' && needs.cambios.outputs.alcance == 'documentos' && 'si' || 'no' }}
         run: |
           echo "$RESULTADOS" | node -e '
             const n = JSON.parse(require("fs").readFileSync(0, "utf8")), docs = process.env.SOLO_DOCUMENTOS === "si"; let mal = 0;
+            const reusa = /^\d+$/.test(process.env.REUSO || "") && /^[0-9a-f]{40}$/.test(process.env.REUSO_ARBOL || "") ? process.env.REUSO : "";
             for (const k of ["rapida", "contratos", "imagenes", "basedatos", "web"]) {
               const r = n[k]?.result, ok = r === "success" || (docs && k !== "rapida" && r === "skipped");
-              console.log((ok ? "✓ " : "✗ ") + k + " · " + r + (ok && r === "skipped" ? " (a propósito: solo documentos)" : ""));
-              if (!ok) mal++;
+              // 5 dic · Decisión BF (punto 6) · Solo «imágenes», solo saltada, solo en un push con un reuso de verdad (corrida y árbol) y fuera de solo documentos.
+              const porReuso = !ok && !!reusa && !docs && k === "imagenes" && r === "skipped";
+              console.log((ok || porReuso ? "✓ " : "✗ ") + k + " · " + r + (ok && r === "skipped" ? " (a propósito: solo documentos)" : porReuso ? " (a propósito: reusa la corrida " + reusa + ", mismo árbol " + process.env.REUSO_ARBOL + ", que la pasó en verde)" : ""));
+              if (!ok && !porReuso) mal++;
             }
             if (mal) process.exit(1);
           '
@@ -361,28 +370,62 @@ jobs:
     if: ${{ needs.cambios.outputs.alcance != 'documentos' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # 5 dic · Decisión BF (revisión del proceso 2, punto 5) · El build (3,5 min, el ~18 % de una corrida de 20, y nada de punta a punta arranca antes)
+    # se REUSA si otra corrida reciente ya construyó en verde la misma huella de todo lo que el build lee (scripts/ci/reuso-build.mjs: el árbol menos
+    # una lista cerrada de lo que el build no lee —pruebas, guardianes, scripts/ci, docs/ salvo la LAUNCH, .github—, este trabajo y la imagen de
+    # la máquina). Casos de verdad: un push de solo herramientas o de solo pruebas, y el push a main que sigue a una dirigida. Con reuso se baja el
+    # artefacto «web» de ESA corrida, se comprueba que trae esta huella y que no sirve mapas de fuente (lo mismo que tras construir) y se sube como el
+    # de esta corrida: los carriles bajan el mismo artefacto de siempre. Ante cualquier duda (sin huella, la API falla, programada, pull_request,
+    # confirmar=si) se construye. Lectura de la API con permiso de solo lectura. Guardián reusoDelBuild; al revés: alrevesReusoBuild.
+    permissions: { contents: read, actions: read }
     steps:
       - uses: actions/checkout@v4
+      - id: build
+        env: { CONFIRMAR: "${{ inputs.confirmar }}", GH_TOKEN: "${{ github.token }}" }
+        run: node scripts/ci/reuso-build.mjs --build || echo "reusa=" >> "$GITHUB_OUTPUT"
+      # El build va en el NOMBRE de un paso (la API enseña los nombres de los pasos): otra corrida solo reusa uno que dice «aquí» (un reuso no encadena otro).
+      - name: "build: ${{ steps.build.outputs.reusa != '' && format('reusa la corrida {0}', steps.build.outputs.reusa) || 'aquí' }} · huella ${{ steps.build.outputs.huella }}"
+        run: echo "si este trabajo construyó o reusó el build de otra corrida (y la huella), va en el nombre de este paso"
       - name: pnpm 10.28.0 (tope de 60 s y un segundo intento; 47202192768 se quedó 15 min en pnpm/action-setup)
+        if: ${{ steps.build.outputs.reusa == '' }}
         timeout-minutes: 3
         run: |
           p() { perl -e 'alarm shift; exec @ARGV' 60 npm install -g --prefix "$RUNNER_TEMP/pnpm" --no-audit --no-fund --loglevel=error pnpm@10.28.0; }
           p || { echo "::warning::pnpm no se instaló en 60 s (o falló): segundo intento" >&2; sleep 5; p; }
           echo "$RUNNER_TEMP/pnpm/bin" >> "$GITHUB_PATH" && "$RUNNER_TEMP/pnpm/bin/pnpm" --version
       - uses: actions/setup-node@v4
+        if: ${{ steps.build.outputs.reusa == '' }}
         with: { node-version: 22, cache: pnpm }
         timeout-minutes: 3
       - run: pnpm install --frozen-lockfile
+        if: ${{ steps.build.outputs.reusa == '' }}
       - run: pnpm --filter @tolatino/web build
+        if: ${{ steps.build.outputs.reusa == '' }}
       # 22 nov (B4) · Sobre el build que se prueba (antes miraba otro, el de «tipos · build · guardianes»).
       - name: Ningún mapa de fuente en lo que se sirve (el build los saca a .next/mapas)
+        if: ${{ steps.build.outputs.reusa == '' }}
         run: test -z "$(find apps/web/.next/static -name '*.map' -print -quit)" && test -n "$(find apps/web/.next/standalone/apps/web/.next/mapas -name '*.map' -print -quit)"
-      - name: Empaquetar con tar (conserva los enlaces de pnpm; sin la caché del build)
+      - name: Empaquetar con tar (conserva los enlaces de pnpm; sin la caché del build) y la huella al lado
+        if: ${{ steps.build.outputs.reusa == '' }}
+        env: { HUELLA: "${{ steps.build.outputs.huella }}" }
         run: |
           cd apps/web && cp -r .next/static .next/standalone/apps/web/.next/ && cp -r public .next/standalone/apps/web/
-          cd ../.. && tar czf "$RUNNER_TEMP/web.tgz" --exclude='apps/web/.next/cache' apps/web/.next
+          cd ../.. && mkdir -p "$RUNNER_TEMP/web" && tar czf "$RUNNER_TEMP/web/web.tgz" --exclude='apps/web/.next/cache' apps/web/.next
+          printf '%s\n' "$HUELLA" > "$RUNNER_TEMP/web/huella.txt"
+      - uses: actions/download-artifact@v4
+        if: ${{ steps.build.outputs.reusa != '' }}
+        with: { name: web, path: "${{ runner.temp }}/web", run-id: "${{ steps.build.outputs.reusa }}", github-token: "${{ github.token }}" }
+        timeout-minutes: 3
+      - name: El build reusado trae ESTA huella y no sirve mapas de fuente (lo mismo que se mira tras construir)
+        if: ${{ steps.build.outputs.reusa != '' }}
+        env: { HUELLA: "${{ steps.build.outputs.huella }}" }
+        run: |
+          test -n "$HUELLA" && test "$(cat "$RUNNER_TEMP/web/huella.txt")" = "$HUELLA"
+          tar xzf "$RUNNER_TEMP/web/web.tgz" -C "$GITHUB_WORKSPACE"
+          test -z "$(find apps/web/.next/static -name '*.map' -print -quit)" && test -n "$(find apps/web/.next/standalone/apps/web/.next/mapas -name '*.map' -print -quit)"
+          echo "build reusado de la corrida ${{ steps.build.outputs.reusa }}: misma huella $HUELLA, sin mapas servidos"
       - uses: actions/upload-artifact@v4
-        with: { name: web, path: "${{ runner.temp }}/web.tgz", retention-days: 1, compression-level: 0 }
+        with: { name: web, path: "${{ runner.temp }}/web", retention-days: 1, compression-level: 0 }
         timeout-minutes: 5
 
   # Dos carriles: las pruebas al revés (tocan archivos del repo y corren los guardianes) y TODA la punta a punta en el orden de las fases, UNA a la
@@ -402,8 +445,19 @@ jobs:
   # (-127 s), 576 s en 10 (-76 s más) y 529 s en 12 (-47 s más): cada par de trabajos extra rinde menos. En un push coinciden 8 + 8 + 9 + 1 = 26 (con
   # 6 eran 24, el tope medido); 8 es lo que baja el reloj sin pasar mucho del tope (10 serían 28 y 12, 30, con trabajos en cola). Guardianes
   # dirigidaEnPartes y alrevesArbolIdentico fijan el 8. (4 dic, después: con «todas las fases» en 12 en un push coinciden 8 + 12 + 9 + 1 = 30.)
+  # 5 dic · Decisión BF (revisión del proceso 2, punto 4) · En 12 partes (antes 8). Medido en la corrida 47491467098 (20 min de reloj): la parte 1/8
+  # tardó 16,1 min y era el camino crítico, con UNA sola suite: alreves9bfusion, 541 s (319 casos) más las dos pasadas reales (96 + 96 s) y ~3,9 min
+  # de preparación; las otras siete, 10–15,7 min. Con 12 partes sin más, la parte más larga seguía siendo esa suite (el suelo: 513 s en
+  # pruebas/reparto-alreves.json, 220 suites, 4147 s en serie). Por eso se partió en tres por lo que prueba: alreves9bfusion (los 227 casos de
+  # los guardianes, en lote), alreves9bfusioncodigo (57: fusion9b con el código roto) y alreves9bfusionbase (35: fusion9b con la base rota); en
+  # local 116 + 294 + 240 s. Con las duraciones de los registros de esa corrida y LPT, la parte más larga baja de 541 s de suites a 329 s (3947 s
+  # en 12; la suite más larga ahora es alrevesEquipoPersona, 264 s, y el guardián pide que ninguna pase de 5/4 de la media): cada trabajo
+  # ~3,9 min de preparación + ~3,2 min de las dos pasadas reales + ~5,5 min de suites ≈ 12,6 min (antes 16,1): ~3,5 min menos, y «al revés» deja
+  # de marcar el final (lo marca «todas las fases», ~13–14 min). Cuántos coinciden: el 5 dic arrancaron 29 trabajos en el mismo segundo (8 + 12 + 9)
+  # más «imágenes», sin cola; ahora 12 + 12 + 9 + 1 = 34 en un push, por debajo del tope de ~40 de GitHub Pro (un push y una dirigida a la vez,
+  # 34 + 25 = 59: los que pasen de 40 esperan en cola). Guardianes dirigidaEnPartes y tuberiaNoSeSalta fijan el 12.
   alreves:
-    name: punta a punta · al revés · ${{ matrix.parte }}/8
+    name: punta a punta · al revés · ${{ matrix.parte }}/12
     needs: [cambios, web]
     if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' && (inputs.alcance || 'todo') != 'pantallas' }}
     runs-on: ubuntu-latest
@@ -414,7 +468,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [1, 2, 3, 4, 5, 6, 7, 8]
+        parte: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       # Historia completa: las pruebas al revés de 8a leen versiones viejas de archivos con «git show <sha>».
       - uses: actions/checkout@v4
@@ -434,7 +488,7 @@ jobs:
       - name: age para las pruebas al revés de 9o
         run: sudo apt-get install -y -q age >/dev/null
       - name: Regresión de al revés en base nueva
-        run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/8
+        run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/12
       - name: Subidas que llegaron sin archivo (si hubo; el servidor dice qué recibió)
         if: always()
         run: grep -h "\[subida\]" "$RUNNER_TEMP/salida/server.log" 2>/dev/null | tail -n 20 | cut -c1-300 || true
@@ -592,7 +646,7 @@ jobs:
     timeout-minutes: 40
     # 22 nov · Revisión del CI (B5) · Cada dispositivo en su trabajo y su base (las capturas aprobadas se tomaron así). Con el tope de ~20 iban
     # 3 a la vez (3 tandas de 3–5 min). 3 dic · Con GitHub Pro (tope ~40) van los 9 a la vez: una sola tanda de 3–5 min (~10 min menos de
-    # carril) y en un push coinciden 6 + 8 + 9 + 1 = 24 (4 dic: con «al revés» en 8, 8 + 8 + 9 + 1 = 26).
+    # carril) y en un push coinciden 6 + 8 + 9 + 1 = 24 (4 dic: con «al revés» en 8, 8 + 8 + 9 + 1 = 26; 5 dic: con 12 y 12, 12 + 12 + 9 + 1 = 34).
     strategy:
       fail-fast: false
       max-parallel: 9
@@ -768,7 +822,7 @@ jobs:
             // 4 dic · Decisión BE · Un push a main que reusa una corrida completa del MISMO árbol (lo decidió «cambios» con scripts/ci/reuso.mjs).
             const reusa = /^\d+$/.test(process.env.REUSA || "") && /^[0-9a-f]{40}$/.test(process.env.REUSA_ARBOL || "") ? process.env.REUSA : "";
             const deReuso = "reusa la corrida " + reusa + " (mismo árbol " + process.env.REUSA_ARBOL + ")";
-            if (reusa) { console.log(deReuso + ": al revés, la regresión y los dispositivos no se repiten"); console.log("::notice::" + deReuso); }
+            if (reusa) { console.log(deReuso + ": al revés, la regresión, los dispositivos e «imágenes» (en «verificar») no se repiten"); console.log("::notice::" + deReuso); }
             for (const [k, v] of Object.entries(n)) {
               const porDocs = docs && (k === "alreves" || k === "regresion" || k === "dispositivos");
               const porReuso = !!reusa && !docs && (k === "alreves" || k === "regresion" || k === "dispositivos");

@@ -13,7 +13,7 @@ var _L = new Map(), _SC = new Map();
 const SIN_CACHE = process.env.GUARDIANES_SIN_CACHE === "1";
 const execSync = (...a) => { try { return ejecutar(...a); } finally { _L.clear(); _SC.clear(); } };
 var readFileSync = (f, o) => { if (SIN_CACHE || typeof f !== "string" || o !== "utf8") return leerDisco(f, o); let v = _L.get(f); if (v === undefined) { v = leerDisco(f, o); _L.set(f, v); } return v; };
-import { dirname, join, resolve as rutaAbs } from "node:path";
+import { dirname, join, relative, resolve as rutaAbs, sep } from "node:path";
 import { AUDIENCIAS, TEMAS, audienciaPorNombre, faseInterna, leerAyuda } from "../scripts/ayuda/forma.mjs";
 // 8i · Las fichas y la privacidad: el guardián usa el MISMO código que genera las salidas (y fija aquí lo que no se puede aflojar).
 import { LIMITES as LIMITES_FICHAS, SUPERLATIVOS as SUPERLATIVOS_FICHA, salida as salidaFichas } from "../apps/mobile/scripts/fichas.mjs";
@@ -41,6 +41,9 @@ if (!solo || solo === "subidaConHerramienta" || solo === "columnaDeNotaClasifica
 // 4 dic (decisión BE) · El reuso de una corrida completa del mismo árbol en un push a main, para reusoDeCorrida (si no carga, el guardián lo dice).
 let REUSO = null;
 if (!solo || solo === "reusoDeCorrida") { try { REUSO = await import("../scripts/ci/reuso.mjs"); } catch (e) { REUSO = { error: String(e?.message ?? e) }; } }
+// 5 dic (decisión BF, punto 5) · El reuso del build de la web con la misma huella, para reusoDelBuild (si no carga, el guardián lo dice).
+let REUSO_BUILD = null;
+if (!solo || solo === "reusoDelBuild") { try { REUSO_BUILD = await import("../scripts/ci/reuso-build.mjs"); } catch (e) { REUSO_BUILD = { error: String(e?.message ?? e) }; } }
 // 22 nov · La batería de El Compa (scripts/compa/bateria), para bateriaCompaFija (si no carga, el guardián lo dice; no tumba a los demás).
 import { spawnSync as lanzar } from "node:child_process";
 import { tmpdir as carpetaTemporal } from "node:os";
@@ -10158,8 +10161,9 @@ const guardianes = {
     const rg = /\n  regresion:\n[\s\S]*?(?=\n  [a-z]+:\n|$)/.exec(y)?.[0] ?? "", al = /\n  alreves:\n[\s\S]*?(?=\n  [a-z]+:\n|$)/.exec(y)?.[0] ?? "";
     if (!rg.includes("'--grupo fase1,fase2,fase3,fase4,fase5,fase6,fase7,fase8,fase9,varios'")) falla(G, Y, 0, "la regresión no corre «--grupo fase1,…,varios» (toda la punta a punta en el orden de las fases)");
     // 22 nov (tanda 4) · «al revés» en su trabajo, en partes fijas (su --parte i/n y su nombre «· i/n»; «partes» no lo cambia). 24 nov · En 6.
-    if (!al.includes("\n        parte: [1, 2, 3, 4, 5, 6, 7, 8]\n") || (al.match(/--parte /g) ?? []).length !== 1 || !al.includes("run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/8\n") || !al.includes("    name: punta a punta · al revés · ${{ matrix.parte }}/8\n"))
-      falla(G, Y, 0, "«alreves»: las pruebas al revés corren en su trabajo, en 8 partes (--grupo alreves --parte i/8, nombre «· i/8»)");
+    // 5 dic · Decisión BF · En 12 (antes 8).
+    if (!al.includes("\n        parte: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]\n") || (al.match(/--parte /g) ?? []).length !== 1 || !al.includes("run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/12\n") || !al.includes("    name: punta a punta · al revés · ${{ matrix.parte }}/12\n"))
+      falla(G, Y, 0, "«alreves»: las pruebas al revés corren en su trabajo, en 12 partes (--grupo alreves --parte i/12, nombre «· i/12»)");
     // 20 nov · Reparto en partes (input «partes»): cada carril largo (regresión, confirmación, anchos) en n trabajos con base nueva, por posición
     // (--parte i/n). Se permite porque cada prueba prepara sus datos (precondicionPropia); lo que se teme es un reparto a medias: una parte que no
     // corre (la matriz sin la parte o un --parte fijo) o un carril que se reparte y otro no.
@@ -10340,7 +10344,8 @@ const guardianes = {
     const IFS = {
       web: "    needs: cambios\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' }}\n",
       contratos: "    needs: cambios\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' }}\n",
-      imagenes: "    needs: cambios\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' }}\n",
+      // 5 dic · Decisión BF (punto 6) · «imágenes» también se apaga con el reuso del mismo árbol (sus condiciones las fija reusoDeCorrida).
+      imagenes: "    needs: cambios\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' }}\n",
       basedatos: "    needs: cambios\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' }}\n",
       alreves: "    needs: [cambios, web]\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' && (inputs.alcance || 'todo') != 'pantallas' }}\n",
       regresion: "    needs: [cambios, web]\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' && (inputs.alcance || 'todo') != 'pantallas' && !(inputs.confirmar == 'si' && inputs.solo == '') }}\n",
@@ -10380,7 +10385,9 @@ const guardianes = {
      de otro repo o de un fork, de otro árbol (según la API o según git), vieja, incompleta, que a su vez reusó, o esta misma; reusar cuando la API o git
      fallan; reusar fuera de un push a main o en uno de solo documentos; que el reuso apague otro trabajo (tipos, build, guardianes, seguridad, web…);
      o que «la tubería» perdone lo saltado sin un reuso de verdad o sin decirlo. Las condiciones se prueban aquí con casos PROPIOS (no los del
-     script). Al revés: alrevesReuso. */
+     script). Al revés: alrevesReuso.
+     5 dic · Decisión BF (revisión del proceso 2, punto 6) · El reuso apaga también «verificación · imágenes y producción como código» (la corrida
+     reusada la pasó en verde sobre el mismo árbol); «verificar» la perdona solo a ella, solo en un push con un reuso de verdad, y lo dice. */
   reusoDeCorrida() {
     const G = "reusoDeCorrida", Y = ".github/workflows/ci.yml", S = "scripts/ci/reuso.mjs";
     if (!existsSync(Y) || !existsSync(S)) return falla(G, S, 0, "falta scripts/ci/reuso.mjs o ci.yml");
@@ -10460,10 +10467,16 @@ const guardianes = {
       falla(G, Y, 0, "«cambios» calcula el reuso tras el alcance con node scripts/ci/reuso.mjs (evento, ref, sha, repo, corrida, alcance y el token de solo lectura) y, si cae, «reusa» queda vacío");
     if (!ca.includes(`\n      - name: "reuso: \${{ steps.reuso.outputs.reusa != '' && format('corrida {0} · árbol {1}', steps.reuso.outputs.reusa, steps.reuso.outputs.arbol) || 'no' }}"\n`))
       falla(G, Y, 0, "el reuso va en el nombre de un paso de «cambios» («reuso: corrida N · árbol T»): así una corrida que reusó no se reusa y --vigilar lo dice");
+    // 5 dic · Decisión BF (punto 6) · Y «imágenes» (la corrida reusada la pasó en verde sobre el mismo árbol); «verificar» lo lee una vez para perdonarla.
     const usos = [...y.matchAll(/needs\.cambios\.outputs\.reusa\b[^\n]*/g)].map((m) => m[0]);
-    const largos = ["alreves", "regresion", "dispositivos"].filter((k) => job(k).includes("needs.cambios.outputs.reusa == ''"));
-    if (largos.length !== 3 || usos.filter((u) => u.startsWith("needs.cambios.outputs.reusa == ''")).length !== 3 || usos.length !== 4 || /needs\.cambios\.outputs\.reusa\s*!=/.test(y))
-      falla(G, Y, 0, "solo los tres carriles largos (al revés, «todas las fases» y dispositivos) se apagan con «reusa == ''»; ningún otro trabajo (tipos, build, guardianes, seguridad, web…) lo mira, y «la tubería» lo lee una vez");
+    const largos = ["alreves", "regresion", "dispositivos", "imagenes"].filter((k) => job(k).includes("needs.cambios.outputs.reusa == ''"));
+    if (largos.length !== 4 || usos.filter((u) => u.startsWith("needs.cambios.outputs.reusa == ''")).length !== 4 || usos.length !== 6 || /needs\.cambios\.outputs\.reusa\s*!=/.test(y))
+      falla(G, Y, 0, "solo los tres carriles largos (al revés, «todas las fases» y dispositivos) e «imágenes» se apagan con «reusa == ''»; ningún otro trabajo (tipos, build, guardianes, seguridad, contratos, base real, web…) lo mira, y «verificar» y «la tubería» lo leen una vez cada una");
+    const ve = job("verificar");
+    if (!ve.includes("REUSO: ${{ github.event_name == 'push' && needs.cambios.outputs.reusa || '' }}") || !ve.includes("REUSO_ARBOL: ${{ github.event_name == 'push' && needs.cambios.outputs.reusa_arbol || '' }}")
+      || !ve.includes('const reusa = /^\\d+$/.test(process.env.REUSO || "") && /^[0-9a-f]{40}$/.test(process.env.REUSO_ARBOL || "") ? process.env.REUSO : "";')
+      || !ve.includes('const porReuso = !ok && !!reusa && !docs && k === "imagenes" && r === "skipped";') || !ve.includes("if (!ok && !porReuso) mal++;") || !ve.includes('" (a propósito: reusa la corrida " + reusa + ", mismo árbol " + process.env.REUSO_ARBOL'))
+      falla(G, Y, 0, "«verificar» perdona «imágenes» saltada solo en un push, solo «imágenes» y con un reuso de verdad (corrida y árbol), y lo dice: «reusa la corrida N, mismo árbol T»");
     const tu = job("tuberia");
     if (!tu.includes("REUSA: ${{ github.event_name == 'push' && needs.cambios.outputs.reusa || '' }}") || !tu.includes("REUSA_ARBOL: ${{ github.event_name == 'push' && needs.cambios.outputs.reusa_arbol || '' }}")
       || !tu.includes('const reusa = /^\\d+$/.test(process.env.REUSA || "") && /^[0-9a-f]{40}$/.test(process.env.REUSA_ARBOL || "") ? process.env.REUSA : "";')
@@ -18397,7 +18410,7 @@ const guardianes = {
      empezar. Al revés: alrevesSeguro. */
   alrevesDevuelveLaBase() {
     const G = "alrevesDevuelveLaBase", BRF = "pruebas/lib/base-rota.cjs";
-    const SUYA = { alreves9bfusion: "pruebas/e2e/fusion9b.cjs", alreves9u2: "pruebas/e2e/nota9u2.cjs" }; // la prueba de punta a punta que cada suite rompe
+    const SUYA = { alreves9bfusionbase: "pruebas/e2e/fusion9b.cjs", alreves9u2: "pruebas/e2e/nota9u2.cjs" }; // la prueba de punta a punta que cada suite rompe
     if (!existsSync(BRF)) return falla(G, BRF, 0, "falta pruebas/lib/base-rota.cjs (la marca de la base rota)");
     const br = sinComent(BRF);
     if (!/const DIR = path\.join\(ENT\.S, 'base-rota'\);/.test(br) || !/for \(const r of m\.migraciones\) aplicar\(/.test(br) || !/if \(m\.sql\) aplicar\(m\.sql\);/.test(br) || !/fs\.unlinkSync\(path\.join\(DIR, f\)\);\s*decir\(/.test(br))
@@ -18418,7 +18431,7 @@ const guardianes = {
       if (!e) falla(G, f, 0, `${suite} escribe en la base y no está en el mapa de este guardián con la prueba de punta a punta que rompe (que devuelve la base antes de empezar)`);
       else if (!existsSync(e) || !/^require\('\.\.\/lib\/base-rota\.cjs'\)\.devolver\(\);$/m.test(sinComent(e))) falla(G, e, 0, `la prueba de punta a punta que rompe ${suite} devuelve antes de empezar lo que una corrida cortada dejó roto en la base (require('../lib/base-rota.cjs').devolver())`);
     }
-    if (n < 2) falla(G, "pruebas/alreves", 0, `solo ${n} suite(s) al revés escriben en la base (alreves9bfusion y alreves9u2 lo hacen): ¿este guardián dejó de verlas?`);
+    if (n < 2) falla(G, "pruebas/alreves", 0, `solo ${n} suite(s) al revés escriben en la base (alreves9bfusionbase y alreves9u2 lo hacen): ¿este guardián dejó de verlas?`);
   },
   alrevesSeguroSembrado() {
     const G = "alrevesSeguroSembrado", C = "pruebas/correr.mjs", D = "pruebas/lib/diario.cjs", P = "pruebas/lib/alreves-corredor.cjs";
@@ -18471,7 +18484,10 @@ const guardianes = {
      283 de 45422260550 corrían dos veces) y el corredor lo cumple de verdad; (5) «al revés» va en 8 partes POR TIEMPO (pruebas/reparto-alreves.json,
      medido de los registros): cada suite en una parte y una sola, la parte la de la biblioteca, y ninguna pasa de 4/3 del óptimo posible (la cota de
      LPT; por posición, la más larga tenía 417 s contra una cota de 308); el archivo de duraciones al día (una suite que ya no existe, rojo; más de
-     10 sin medir, rojo). */
+     10 sin medir, rojo).
+     5 dic · Decisión BF (revisión del proceso 2, punto 4) · «al revés» en 12 partes (antes 8), y ninguna suite pasa de 5/4 de la media de una parte
+     (la que pase es el suelo del carril y más partes no lo bajan: alreves9bfusion, 513 s, se partió en alreves9bfusion, alreves9bfusioncodigo y
+     alreves9bfusionbase). */
   dirigidaEnPartes() {
     const G = "dirigidaEnPartes", Y = ".github/workflows/ci.yml", C = "pruebas/correr.mjs";
     if (!existsSync(Y) || !existsSync(C)) return falla(G, Y, 0, "falta ci.yml o el corredor");
@@ -18479,9 +18495,11 @@ const guardianes = {
     const rg = job("regresion"), al = job("alreves"), ca = job("cambios"), an = job("anchos");
     // 22 nov (tanda 4) · «al revés» en su propio trabajo, con partes fijas: ni «partes» ni «solo» lo cambian (una dirigida corre «al revés» entero,
     // decisiones AD/AF). Su nombre «· i/n» es el que scripts/ci/corrida.mjs cuenta. 24 nov · En 6 (antes 3).
-    if (!al.includes("\n      matrix:\n        parte: [1, 2, 3, 4, 5, 6, 7, 8]\n") || /inputs\.(partes|solo)/.test(al)) falla(G, Y, 0, "«alreves»: 8 partes fijas (matrix parte: [1, 2, 3, 4, 5, 6, 7, 8]); ni «partes» ni «solo» lo cambian");
-    if (!al.includes("run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/8\n")) falla(G, Y, 0, "«alreves»: corre --grupo alreves --parte i/8 (entero, también en una dirigida)");
-    if (!al.includes("    name: punta a punta · al revés · ${{ matrix.parte }}/8\n")) falla(G, Y, 0, "«alreves»: el nombre de cada parte es «· i/8» (scripts/ci/corrida.mjs cuenta las partes por el nombre)");
+    // 5 dic · Decisión BF (revisión del proceso 2, punto 4) · En 12 (antes 8): N_AL es el número exacto, en la matriz, en --parte y en el nombre.
+    const N_AL = 12, MATRIZ_AL = `[${Array.from({ length: N_AL }, (_, k) => k + 1).join(", ")}]`;
+    if (!al.includes(`\n      matrix:\n        parte: ${MATRIZ_AL}\n`) || /inputs\.(partes|solo)/.test(al)) falla(G, Y, 0, `«alreves»: ${N_AL} partes fijas (matrix parte: ${MATRIZ_AL}); ni «partes» ni «solo» lo cambian`);
+    if (!al.includes(`run: node pruebas/correr.mjs --grupo alreves --parte \${{ matrix.parte }}/${N_AL}\n`)) falla(G, Y, 0, `«alreves»: corre --grupo alreves --parte i/${N_AL} (entero, también en una dirigida)`);
+    if (!al.includes(`    name: punta a punta · al revés · \${{ matrix.parte }}/${N_AL}\n`)) falla(G, Y, 0, `«alreves»: el nombre de cada parte es «· i/${N_AL}» (scripts/ci/corrida.mjs cuenta las partes por el nombre)`);
     // 24 nov · La dirigida en 8 partes (la orden la arma subir.mjs con PARTES_DIRIGIDA; ci.yml tiene que aceptarla), y la chica (hasta 4 de punta a
     // punta) en 4 (PARTES_DIRIGIDA_CHICA): ci.yml acepta "4" y la matriz de «todas las fases» abre [1,2,3,4] (sin eso, la chica no lanza o queda 1/4 sola).
     { const S = "scripts/ci/subir.mjs", sub = existsSync(S) ? sinComent(S) : "";
@@ -18518,24 +18536,29 @@ const guardianes = {
     if (!todas?.length) return falla(G, C, 0, "--grupo alreves --comprobar no da la lista de las suites al revés");
     if (dur) for (const x of RP.comprobarAlReves?.(dur, todas) ?? [{ falla: true, msg: "falta comprobarAlReves en pruebas/lib/reparto.cjs" }]) { if (x.falla) falla(G, AR, 0, x.msg); else avisos.push(`[${G}] ${AR} — ${x.msg}`); }
     const segAl = (x) => { const v = Number(dur?.seg?.[x]); return Number.isFinite(v) && v >= 0 ? v : 60; };
-    const partes = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => lista(`--grupo alreves --parte ${i}/8`));
-    if (partes.some((v) => !v)) return falla(G, C, 0, "--grupo alreves --parte i/8 --comprobar no corre (una parte vacía o rota)");
+    const partes = Array.from({ length: N_AL }, (_, k) => lista(`--grupo alreves --parte ${k + 1}/${N_AL}`));
+    if (partes.some((v) => !v)) return falla(G, C, 0, `--grupo alreves --parte i/${N_AL} --comprobar no corre (una parte vacía o rota)`);
     const juntas = partes.flat();
-    if (juntas.length !== todas.length || new Set(juntas).size !== todas.length || todas.some((x) => !juntas.includes(x))) falla(G, C, 0, `las 8 partes de «al revés» corren ${juntas.length} suites (${new Set(juntas).size} distintas) de ${todas.length}: cada una, una vez`);
-    partes.forEach((v, k) => { const esp = RP.parteAlReves?.(process.cwd(), todas, k + 1, 8); if (JSON.stringify(v) !== JSON.stringify(esp)) falla(G, C, 0, `--grupo alreves --parte ${k + 1}/8 no corre la parte ${k + 1} del reparto por tiempo (${AR}): corre ${v.slice(0, 5).join(" ")}…`); });
-    const tot = todas.reduce((t, x) => t + segAl(x), 0), mayor = Math.max(...todas.map(segAl)), cota = Math.ceil((4 / 3) * Math.max(tot / 8, mayor)), cargas = partes.map((v) => v.reduce((t, x) => t + segAl(x), 0));
-    if (Math.max(...cargas) > cota) falla(G, C, 0, `«al revés» no va por tiempo: la parte más larga suma ${Math.max(...cargas)} s y LPT nunca pasa de ${cota} s (4/3 de máx(media ${Math.round(tot / 8)} s, la suite más larga ${mayor} s)); partes: ${cargas.join(" ")}`);
+    if (juntas.length !== todas.length || new Set(juntas).size !== todas.length || todas.some((x) => !juntas.includes(x))) falla(G, C, 0, `las ${N_AL} partes de «al revés» corren ${juntas.length} suites (${new Set(juntas).size} distintas) de ${todas.length}: cada una, una vez`);
+    partes.forEach((v, k) => { const esp = RP.parteAlReves?.(process.cwd(), todas, k + 1, N_AL); if (JSON.stringify(v) !== JSON.stringify(esp)) falla(G, C, 0, `--grupo alreves --parte ${k + 1}/${N_AL} no corre la parte ${k + 1} del reparto por tiempo (${AR}): corre ${v.slice(0, 5).join(" ")}…`); });
+    const tot = todas.reduce((t, x) => t + segAl(x), 0), mayor = Math.max(...todas.map(segAl)), cota = Math.ceil((4 / 3) * Math.max(tot / N_AL, mayor)), cargas = partes.map((v) => v.reduce((t, x) => t + segAl(x), 0));
+    if (Math.max(...cargas) > cota) falla(G, C, 0, `«al revés» no va por tiempo: la parte más larga suma ${Math.max(...cargas)} s y LPT nunca pasa de ${cota} s (4/3 de máx(media ${Math.round(tot / N_AL)} s, la suite más larga ${mayor} s)); partes: ${cargas.join(" ")}`);
+    // 5 dic · Decisión BF · Una sola suite no puede ser el suelo del carril: con 8 partes, alreves9bfusion (513 s) ocupaba una parte entera y marcaba el
+    // final de todo el CI (16,1 min de 20 en la corrida 47491467098); subir a 12 partes no la bajaba. Ninguna suite pasa de 5/4 de la media de una parte:
+    // la que pase se parte por lo que prueba (como alreves9bfusion en alreves9bfusion, alreves9bfusioncodigo y alreves9bfusionbase), o más partes no bajan el reloj.
+    { const largas = todas.filter((x) => segAl(x) > (5 / 4) * (tot / N_AL));
+      if (largas.length) falla(G, AR, 0, `${largas.map((x) => `${x} (${segAl(x)} s)`).join(", ")} pasa de 5/4 de la media de una parte de «al revés» (${Math.round(tot / N_AL)} s en ${N_AL} partes): es el suelo del carril y más partes no lo bajan; parte la suite por lo que prueba (como alreves9bfusion en alreves9bfusion, alreves9bfusioncodigo y alreves9bfusionbase, 5 dic)`); }
     // 29 nov · Y con un reparto de PRUEBA, fijo y con duraciones desiguales: la comprobación de arriba depende de las duraciones reales del día (con las de hoy,
-    // quitar el reparto por tiempo ya no deja una parte desbalanceada y no se cazaba). Aquí dos suites de 50 s (la 0 y la 8) caen juntas en la parte 1 si se reparte por
-    // posición (100 s contra una cota de 67), y por tiempo quedan separadas.
+    // quitar el reparto por tiempo ya no deja una parte desbalanceada y no se cazaba). Aquí dos suites de 50 s (la 0 y la N_AL: 5 dic, con 12, la 0 y la 12) caen juntas en
+    // la parte 1 si se reparte por posición (100 s contra una cota de 67), y por tiempo quedan separadas.
     {
       const nodeRequire = createRequire(import.meta.url), fsx = nodeRequire("node:fs"), osx = nodeRequire("node:os");
-      const sel = Array.from({ length: 24 }, (_, k) => `zz-sint-${String(k).padStart(2, "0")}`), seg = Object.fromEntries(sel.map((x, k) => [x, k % 8 === 0 && k < 16 ? 50 : 1]));
+      const sel = Array.from({ length: 2 * N_AL }, (_, k) => `zz-sint-${String(k).padStart(2, "0")}`), seg = Object.fromEntries(sel.map((x, k) => [x, k % N_AL === 0 ? 50 : 1]));
       const dir = fsx.mkdtempSync(join(osx.tmpdir(), "reparto-sintetico-"));
       try {
         fsx.mkdirSync(join(dir, "pruebas"), { recursive: true }); fsx.writeFileSync(join(dir, AR), JSON.stringify({ seg }));
-        const tot2 = sel.reduce((t, x) => t + seg[x], 0), cota2 = Math.ceil((4 / 3) * Math.max(tot2 / 8, 50));
-        const porArchivo = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => RP.parteAlReves(dir, sel, i, 8)), porFuncion = RP.repartirPorTiempo({ sel, n: 8, seg, orden: sel }).partes;
+        const tot2 = sel.reduce((t, x) => t + seg[x], 0), cota2 = Math.ceil((4 / 3) * Math.max(tot2 / N_AL, 50));
+        const porArchivo = Array.from({ length: N_AL }, (_, k) => RP.parteAlReves(dir, sel, k + 1, N_AL)), porFuncion = RP.repartirPorTiempo({ sel, n: N_AL, seg, orden: sel }).partes;
         for (const [que, ps] of [["parteAlReves", porArchivo], ["repartirPorTiempo", porFuncion]]) {
           const c2 = ps.map((v) => (v ?? []).reduce((t, x) => t + seg[x], 0));
           if ((ps.flat().length !== sel.length) || Math.max(...c2) > cota2) falla(G, "pruebas/lib/reparto.cjs", 0, `«al revés» no va por tiempo: la parte más larga suma ${Math.max(...c2)} s y LPT nunca pasa de ${cota2} s con un reparto de prueba fijo (${que}; partes: ${c2.join(" ")})`);
@@ -18620,6 +18643,130 @@ const guardianes = {
     try { execSync(`node ${S} --casos`, { stdio: "pipe", timeout: 60_000 }); } catch (e) { falla(G, S, 0, `los casos del reparto no pasan: ${String(e.stdout ?? "").split("\n").filter((l) => /✗/.test(l)).slice(0, 3).join(" · ").slice(0, 300)}`); }
   },
 
+  /* 5 dic · Decisión BF (revisión del proceso 2, punto 5) · reusoDelBuild: el trabajo «web» no vuelve a construir la web si otra corrida reciente ya
+     construyó en verde la MISMA huella de todo lo que el build lee (scripts/ci/reuso-build.mjs --build): baja su artefacto, mira que traiga esa huella y
+     que no sirva mapas de fuente, y lo sube como el suyo. Lo que se teme es que se vuelva un hueco: una huella que no vea algo que el build lee (un
+     archivo de la web, de packages, del lockfile, la LAUNCH que viaja con el build, el propio trabajo «web» o la imagen de la máquina), que la web
+     empiece a importar de una carpeta que la huella deja fuera, reusar el build de otra huella, de un fork, de pull_request o programado, de un
+     segundo intento, viejo, rojo, que a su vez reusó (un artefacto viviría para siempre), con el artefacto vencido; reusar en una programada, en
+     pull_request o en la confirmación de producción; reusar cuando la API falla; o que en ci.yml el reuso se salte la comprobación de la huella o
+     de los mapas, o deje de subir el artefacto. Las condiciones se prueban aquí con casos PROPIOS. Al revés: alrevesReusoBuild. */
+  reusoDelBuild() {
+    const G = "reusoDelBuild", Y = ".github/workflows/ci.yml", S = "scripts/ci/reuso-build.mjs";
+    if (!existsSync(Y) || !existsSync(S)) return falla(G, S, 0, "falta scripts/ci/reuso-build.mjs o ci.yml");
+    if (!REUSO_BUILD || REUSO_BUILD.error || typeof REUSO_BUILD.huellaBuild !== "function" || typeof REUSO_BUILD.buildReusable !== "function" || typeof REUSO_BUILD.buscarBuild !== "function" || typeof REUSO_BUILD.entraAlBuild !== "function")
+      return falla(G, S, 0, `reuso-build.mjs no carga o no exporta huellaBuild, entraAlBuild, buildReusable y buscarBuild (${REUSO_BUILD?.error ?? ""})`);
+    const y = readFileSync(Y, "utf8"), sc = sinComent(S);
+    // (1) Lo que entra en la huella: la lista de fuera es CERRADA (solo lo que el build no lee) y lo demás entra.
+    const FUERA = ["pruebas/", "guardianes/", "scripts/ci/", "docs/", ".github/", ".claude/", "semgrep/", "CLAUDE.md", "README.md"];
+    if (JSON.stringify(REUSO_BUILD.FUERA_DEL_BUILD) !== JSON.stringify(FUERA) || JSON.stringify(REUSO_BUILD.DENTRO_DEL_BUILD) !== JSON.stringify(["docs/LAUNCH-CHECKLIST.md"]))
+      falla(G, S, 0, `la lista de lo que el build no lee es cerrada: ${FUERA.join(" ")} (y docs/LAUNCH-CHECKLIST.md dentro); agrandarla es decisión del fundador`);
+    for (const r of ["apps/web/app/page.tsx", "apps/mobile/lib/x.ts", "packages/ui/x.tsx", "scripts/ayuda/forma.mjs", "scripts/mapas-privados.mjs", "pnpm-lock.yaml", "package.json", ".npmrc", "tsconfig.base.json", "docs/LAUNCH-CHECKLIST.md", "infra/pruebas/Dockerfile", "services/x/y.py", "zz-nueva/archivo.ts"])
+      if (!REUSO_BUILD.entraAlBuild(r)) falla(G, S, 0, `${r} no entra en la huella del build (todo lo que no está en la lista cerrada de fuera entra)`);
+    for (const r of ["pruebas/e2e/x.cjs", "guardianes/run.mjs", "scripts/ci/subir.mjs", "docs/PROGRESS.md", ".github/workflows/ci.yml", "CLAUDE.md"])
+      if (REUSO_BUILD.entraAlBuild(r)) falla(G, S, 0, `${r} entra en la huella del build: lo que el build no lee no tiene que impedir el reuso`);
+    const h = (c) => c.repeat(40), E = (ruta, blob = h("1"), modo = "100644") => ({ modo, blob, ruta });
+    const WEB = "\n  web:\n    name: web · x\n    steps:\n      - run: pnpm --filter @tolatino/web build\n", IMG = "ubuntu24/20261201.1";
+    const ARB = [E("apps/web/app/page.tsx"), E("packages/ui/x.tsx"), E("pnpm-lock.yaml"), E("docs/LAUNCH-CHECKLIST.md"), E("pruebas/e2e/x.cjs"), E("guardianes/run.mjs"), E("scripts/ci/subir.mjs"), E("docs/PROGRESS.md")];
+    const HU = (x = {}) => { try { return REUSO_BUILD.huellaBuild({ entradas: ARB, web: WEB, imagen: IMG, ...x }); } catch (e) { return `lanza: ${e.message}`; } };
+    const h0 = HU(), cambia = (ruta) => ARB.map((e) => (e.ruta === ruta ? E(ruta, h("2")) : e));
+    if (!/^[0-9a-f]{64}$/.test(h0) || HU() !== h0) falla(G, S, 0, `huellaBuild da un sha256 y siempre el mismo para la misma entrada (dio ${String(h0).slice(0, 80)})`);
+    for (const r of ["apps/web/app/page.tsx", "packages/ui/x.tsx", "pnpm-lock.yaml", "docs/LAUNCH-CHECKLIST.md"]) if (HU({ entradas: cambia(r) }) === h0) falla(G, S, 0, `cambiar ${r} no cambia la huella del build`);
+    for (const r of ["pruebas/e2e/x.cjs", "guardianes/run.mjs", "scripts/ci/subir.mjs", "docs/PROGRESS.md"]) if (HU({ entradas: cambia(r) }) !== h0) falla(G, S, 0, `cambiar ${r} (que el build no lee) cambia la huella: un push de herramientas o pruebas no reusaría`);
+    if (HU({ entradas: ARB.map((e) => (e.ruta === "apps/web/app/page.tsx" ? E(e.ruta, e.blob, "100755") : e)) }) === h0) falla(G, S, 0, "cambiar el modo de un archivo del build no cambia la huella");
+    if (HU({ entradas: [...ARB, E("apps/web/app/nueva.tsx")] }) === h0) falla(G, S, 0, "un archivo nuevo de la web no cambia la huella");
+    if (HU({ web: WEB + "      - run: echo otro paso\n" }) === h0) falla(G, S, 0, "cambiar el trabajo «web» de ci.yml no cambia la huella");
+    if (HU({ imagen: "ubuntu24/20261208.1" }) === h0) falla(G, S, 0, "otra imagen de la máquina (otro Node) no cambia la huella");
+    if (!/^lanza/.test(HU({ imagen: "/" })) || !/^lanza/.test(HU({ web: "" })) || !/^lanza/.test(HU({ entradas: [] }))) falla(G, S, 0, "sin la imagen de la máquina, sin el trabajo «web» o sin árbol, huellaBuild lanza (sin huella no hay reuso)");
+    // (2) Las condiciones de la otra corrida, con casos propios.
+    const RP = "dueno/repo", HB = "c".repeat(64), AHORA = Date.parse("2026-12-05T12:00:00Z");
+    const PASO = (x = `build: aquí · huella ${HB}`) => ({ name: x });
+    const web = ({ c = "success", pasos = [PASO(), { name: "Run pnpm --filter @tolatino/web build", conclusion: "success" }] } = {}) => [{ name: "alcance (x)", status: "completed", conclusion: "success", steps: [] }, { name: "web · build una vez para todos los grupos", status: "completed", conclusion: c, steps: pasos }];
+    const art = (x = {}) => [{ name: "web", expired: false, size_in_bytes: 1000, ...x }];
+    const run = (x = {}) => ({ id: 40, path: ".github/workflows/ci.yml", repository: { full_name: RP }, head_repository: { full_name: RP }, event: "workflow_dispatch", head_branch: "claude/x", run_attempt: 1, status: "in_progress", conclusion: null, run_started_at: "2026-12-05T11:00:00Z", ...x });
+    const C = (r, t = web(), a = art(), x = {}) => { try { return REUSO_BUILD.buildReusable(r, t, a, { huella: HB, repo: RP, corridaActual: 99, ahora: AHORA, ...x }); } catch (e) { return { ok: true, motivo: `revienta: ${e.message}` }; } };
+    const CASOS = [
+      ["una corrida (aún en curso) cuyo «web» construyó en verde la misma huella", run(), web(), art(), {}, true],
+      ["un push a main con la misma huella", run({ event: "push", head_branch: "main", status: "completed", conclusion: "success" }), web(), art(), {}, true],
+      ["otra huella", run(), web(), art(), { huella: "d".repeat(64) }, false],
+      ["su «web» rojo", run(), web({ c: "failure" }), art(), {}, false],
+      ["su «web» sin terminar", run(), [{ ...web()[1], status: "in_progress", conclusion: null }], art(), {}, false],
+      ["su build que a su vez reusó", run(), web({ pasos: [PASO(`build: reusa la corrida 7 · huella ${HB}`), { name: "Run pnpm --filter @tolatino/web build", conclusion: "skipped" }] }), art(), {}, false],
+      ["su paso del build saltado", run(), web({ pasos: [PASO(), { name: "Run pnpm --filter @tolatino/web build", conclusion: "skipped" }] }), art(), {}, false],
+      ["sin el paso de la huella", run(), web({ pasos: [{ name: "Run pnpm --filter @tolatino/web build", conclusion: "success" }] }), art(), {}, false],
+      ["dos pasos de huella", run(), web({ pasos: [PASO(), PASO(), { name: "Run pnpm --filter @tolatino/web build", conclusion: "success" }] }), art(), {}, false],
+      ["el artefacto vencido", run(), web(), art({ expired: true }), {}, false],
+      ["sin artefacto", run(), web(), [], {}, false],
+      ["dos artefactos «web»", run(), web(), [...art(), ...art()], {}, false],
+      ["el segundo intento", run({ run_attempt: 2 }), web(), art(), {}, false],
+      ["de pull_request", run({ event: "pull_request" }), web(), art(), {}, false],
+      ["programada", run({ event: "schedule" }), web(), art(), {}, false],
+      ["de un fork", run({ head_repository: { full_name: "otro/repo" } }), web(), art(), {}, false],
+      ["de otro repo", run({ repository: { full_name: "otro/repo" } }), web(), art(), {}, false],
+      ["de otro flujo", run({ path: ".github/workflows/carga.yml" }), web(), art(), {}, false],
+      ["esta misma corrida", run({ id: 99 }), web(), art(), {}, false],
+      ["de hace un día", run({ run_started_at: "2026-12-04T11:00:00Z" }), web(), art(), {}, false],
+    ];
+    for (const [que, r, t, a, x, debe] of CASOS) { const v = C(r, t, a, x); if (!!v?.ok !== debe) falla(G, S, 0, `${que}: ${debe ? "tiene que poder reusarse" : "NO puede reusarse"} (dijo ${JSON.stringify(v).slice(0, 140)})`); }
+    if (!(REUSO_BUILD.VENTANA_BUILD_H > 0 && REUSO_BUILD.VENTANA_BUILD_H <= 20)) falla(G, S, 0, `un build vale para reusar como mucho 20 h (su artefacto dura 1 día; VENTANA_BUILD_H = ${REUSO_BUILD.VENTANA_BUILD_H})`);
+    const api = (corridas, t = { 40: web() }, a = { 40: art() }) => ({ corridas: () => corridas, trabajos1: (id) => { if (!(id in t)) throw new Error("HTTP 502"); return t[id]; }, artefactos: (id) => { if (!(id in a)) throw new Error("HTTP 502"); return a[id]; } });
+    const B = (x = {}) => { try { return REUSO_BUILD.buscarBuild({ evento: "workflow_dispatch", confirmar: "no", huella: HB, repo: RP, corridaActual: 99, api: api([run()]), ahora: AHORA, ...x }); } catch (e) { return { ok: true, motivo: `revienta: ${e.message}` }; } };
+    const BUSCA = [
+      ["una dirigida con una corrida reciente de la misma huella", {}, true], ["un push", { evento: "push" }, true],
+      ["programada", { evento: "schedule" }, false], ["pull_request", { evento: "pull_request" }, false], ["la confirmación de producción (confirmar=si)", { confirmar: "si" }, false],
+      ["la API falla al listar", { api: { corridas: () => { throw new Error("HTTP 502"); }, trabajos1: () => web(), artefactos: () => art() } }, false],
+      ["la API no da una lista", { api: { corridas: () => ({ message: "Bad credentials" }), trabajos1: () => web(), artefactos: () => art() } }, false],
+      ["la API falla al leer los trabajos", { api: api([run()], {}) }, false], ["la API falla al leer los artefactos", { api: api([run()], { 40: web() }, {}) }, false],
+      ["sin API", { api: null }, false], ["sin huella", { huella: "" }, false],
+    ];
+    for (const [que, x, debe] of BUSCA) { const v = B(x); if (!!v?.ok !== debe || (debe && v.corrida !== "40")) falla(G, S, 0, `buscarBuild con ${que}: ${debe ? "reusa la corrida" : "NO reusa"} (dijo ${JSON.stringify(v).slice(0, 140)})`); }
+    // (3) El script: la API del primer intento (lista entera) y los artefactos «web» de esa corrida; la salida una vez, al final.
+    if (!sc.includes("artefactos: (id) =>") || !sc.includes("pide(`repos/${repo}/actions/runs/${id}/artifacts?name=web&per_page=10`)") || !sc.includes("pide(`repos/${repo}/actions/runs/${id}/attempts/1/jobs?per_page=100`)"))
+      falla(G, S, 0, "el reuso del build mira los trabajos del PRIMER intento y los artefactos «web» de la otra corrida (la API de verdad)");
+    if (!sc.includes('if (e.GITHUB_OUTPUT) appendFileSync(e.GITHUB_OUTPUT, `huella=${huella}\\nreusa=${reusa}\\n`);') || !sc.includes('const reusa = r.ok && /^\\d+$/.test(r.corrida) && /^[0-9a-f]{64}$/.test(huella) ? r.corrida : "";'))
+      falla(G, S, 0, "reuso-build.mjs --build escribe su salida UNA vez y al final: reusa=<corrida> solo si buscarBuild dijo que sí y hay huella, si no vacío");
+    // El evento, el repo y la corrida, de lo que pone el runner (GITHUB_*): ningún «env» de ci.yml puede hacer pasar otro evento por un push.
+    if (!sc.includes("buscarBuild({ evento: e.GITHUB_EVENT_NAME, confirmar: e.CONFIRMAR || \"no\", huella, repo: e.GITHUB_REPOSITORY, corridaActual: e.GITHUB_RUN_ID || null, api: e.GH_TOKEN ? apiBuild({ repo: e.GITHUB_REPOSITORY }) : null })"))
+      falla(G, S, 0, "reuso-build.mjs --build toma el evento, el repo y la corrida de lo que pone el runner (GITHUB_EVENT_NAME, GITHUB_REPOSITORY, GITHUB_RUN_ID)");
+    if (!sc.includes('git("ls-tree", "-r", "-z", "--full-tree", "HEAD")') || !sc.includes("imagen: `${e.ImageOS ?? \"\"}/${e.ImageVersion ?? \"\"}`") || !sc.includes("web: trabajoWeb(readFileSync(\".github/workflows/ci.yml\", \"utf8\"))"))
+      falla(G, S, 0, "la huella sale del árbol de git de HEAD entero (-z), del trabajo «web» de ci.yml y de la imagen de la máquina (ImageOS/ImageVersion)");
+    // (4) La web no lee nada de lo que la huella deja fuera: los import/require de apps/ y packages/ (y de los scripts que no son del CI, que la web
+    // importa), lo que viaja con el build (outputFileTracingIncludes) y las rutas que arma desde process.cwd().
+    const raiz = process.cwd(), relativa = (base, esp) => relative(raiz, rutaAbs(raiz, base, esp)).split(sep).join("/");
+    for (const f of archivos.filter((x) => /^(apps|packages|scripts)\/.+\.(m?[jt]sx?|cjs)$/.test(x) && !x.includes("node_modules") && !x.startsWith("scripts/ci/"))) {
+      const t = sinComent(f), dir = dirname(f);
+      for (const m of t.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\brequire\s*\(\s*)["'`](\.{1,2}\/[^"'`]+)["'`]/g)) {
+        const destino = relativa(dir, m[1]);
+        if (!REUSO_BUILD.entraAlBuild(destino) && /^(apps|packages)\//.test(f)) falla(G, f, 0, `importa ${m[1]} (${destino}), que la huella del build deja fuera: el build lo leería y un cambio ahí reusaría un build viejo`);
+      }
+      if (/^apps\/web\//.test(f)) for (const m of t.matchAll(/join\(\s*process\.cwd\(\)\s*,\s*((?:["'][^"']+["']\s*,?\s*)+)\)/g)) {
+        const partes = [...m[1].matchAll(/["']([^"']+)["']/g)].map((x) => x[1]);
+        const destino = relativa("apps/web", partes.join("/"));
+        if (!REUSO_BUILD.entraAlBuild(destino)) falla(G, f, 0, `lee ${partes.join("/")} desde la carpeta de la web (${destino}), que la huella del build deja fuera`);
+      }
+    }
+    const nc = existsSync("apps/web/next.config.ts") ? sinComent("apps/web/next.config.ts") : "";
+    const inc = /outputFileTracingIncludes:\s*\{([^}]*)\}/.exec(nc)?.[1] ?? "";
+    for (const m of inc.matchAll(/\[([^\]]*)\]/g)) for (const x of m[1].matchAll(/["']([^"']+)["']/g)) { const d = relativa("apps/web", x[1]); if (!REUSO_BUILD.entraAlBuild(d)) falla(G, "apps/web/next.config.ts", 0, `outputFileTracingIncludes lleva ${x[1]} (${d}) en el build y la huella lo deja fuera`); }
+    // (5) ci.yml: el trabajo «web» calcula el reuso, lo dice en el nombre de un paso, construye solo sin reuso, y con reuso baja el artefacto de ESA
+    // corrida, comprueba la huella y los mapas, y sube el artefacto igual (los carriles lo bajan de esta corrida).
+    const w = REUSO_BUILD.trabajoWeb(y);
+    const NEC = [
+      ["permissions: { contents: read, actions: read }", "lee la API con permiso de solo lectura (contents y actions)"],
+      ['      - id: build\n        env: { CONFIRMAR: "${{ inputs.confirmar }}", GH_TOKEN: "${{ github.token }}" }\n        run: node scripts/ci/reuso-build.mjs --build || echo "reusa=" >> "$GITHUB_OUTPUT"\n', "calcula la huella y el reuso con node scripts/ci/reuso-build.mjs --build (y si cae, construye)"],
+      ["      - name: \"build: ${{ steps.build.outputs.reusa != '' && format('reusa la corrida {0}', steps.build.outputs.reusa) || 'aquí' }} · huella ${{ steps.build.outputs.huella }}\"\n", "dice en el nombre de un paso si construyó o de qué corrida reusa, y la huella"],
+      ["      - run: pnpm --filter @tolatino/web build\n        if: ${{ steps.build.outputs.reusa == '' }}\n", "construye cuando no reusa"],
+      ["        with: { name: web, path: \"${{ runner.temp }}/web\", run-id: \"${{ steps.build.outputs.reusa }}\", github-token: \"${{ github.token }}\" }\n", "con reuso, baja el artefacto «web» de ESA corrida"],
+      ['test -n "$HUELLA" && test "$(cat "$RUNNER_TEMP/web/huella.txt")" = "$HUELLA"', "con reuso, comprueba que el artefacto trae ESTA huella"],
+      ["        with: { name: web, path: \"${{ runner.temp }}/web\", retention-days: 1, compression-level: 0 }\n", "sube el artefacto «web» (web.tgz y huella.txt) siempre, construido o reusado"],
+    ];
+    for (const [t, que] of NEC) if (!w.includes(t)) falla(G, Y, 0, `el trabajo «web» ${que}`);
+    const MAPAS = "test -z \"$(find apps/web/.next/static -name '*.map' -print -quit)\" && test -n \"$(find apps/web/.next/standalone/apps/web/.next/mapas -name '*.map' -print -quit)\"";
+    if (w.split(MAPAS).length - 1 !== 2) falla(G, Y, 0, "el trabajo «web» mira que no se sirva ningún mapa de fuente tanto tras construir como tras bajar un build reusado");
+    const SIN = "        if: ${{ steps.build.outputs.reusa == '' }}\n", CON = "        if: ${{ steps.build.outputs.reusa != '' }}\n";
+    if (w.split(SIN).length - 1 !== 6 || w.split(CON).length - 1 !== 2 || /(steps\.build|needs\.web)\.outputs\./.test(y.replace(w, ""))) falla(G, Y, 0, "los 6 pasos del build (pnpm, Node, instalar, construir, mirar los mapas, empaquetar) corren solo sin reuso y los 2 del reuso (bajar, comprobar) solo con él; ningún otro trabajo mira el reuso del build");
+  },
+
   /* 22 nov · Revisión del CI (B4) · verificarEntero: «tipos · build · guardianes» va en trabajos paralelos (señal rápida, contratos, imágenes y
      producción como código, base real) más el build único de «web», y «verificar» queda como compuerta. Hasta hoy ningún guardián fijaba el
      contenido de esa familia (solo que «tuberia» dependiera de un trabajo llamado «verificar»): al partirla, un paso podía perderse en verde. Aquí la
@@ -18665,10 +18812,15 @@ const guardianes = {
     for (const k of FAMILIA) {
       const b = job(k);
       if (!b) { falla(G, Y, 0, `falta el trabajo «${k}» de la verificación`); continue; }
-      if (/^        if:/m.test(b)) falla(G, Y, 0, `«${k}»: un paso con «if» (un paso de la verificación no se apaga)`);
+      // 5 dic · Decisión BF (punto 5) · La única excepción: en «web», los pasos del build corren sin reuso y los del reuso con él, y nada más
+      // (reusoDelBuild fija cuáles y cuántos).
+      const PASO_IF = k === "web" ? ["${{ steps.build.outputs.reusa == '' }}", "${{ steps.build.outputs.reusa != '' }}"] : [];
+      if ([...b.matchAll(/^        if: (.*)$/gm)].some((m) => !PASO_IF.includes(m[1]))) falla(G, Y, 0, `«${k}»: un paso con «if» (un paso de la verificación no se apaga; en «web», solo el reuso del build)`);
       if (/continue-on-error/.test(b)) falla(G, Y, 0, `«${k}»: continue-on-error (un paso que falla no puede dejar pasar)`);
       const ifs = [...b.matchAll(/^    if: (.*)$/gm)].map((m) => m[1]);
-      if (ifs.length > (k === "rapida" ? 0 : 1) || (ifs.length && ifs[0] !== "${{ needs.cambios.outputs.alcance != 'documentos' }}")) falla(G, Y, 0, `«${k}»: el único «if» de la familia es el de solo documentos (y la señal rápida no lleva ninguno)`);
+      // 5 dic · Decisión BF (punto 6) · «imágenes» lleva además el reuso del mismo árbol (reusoDeCorrida fija sus condiciones).
+      const SOLO_IF = k === "imagenes" ? "${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' }}" : "${{ needs.cambios.outputs.alcance != 'documentos' }}";
+      if (ifs.length > (k === "rapida" ? 0 : 1) || (ifs.length && ifs[0] !== SOLO_IF)) falla(G, Y, 0, `«${k}»: el único «if» de la familia es el de solo documentos (y, en «imágenes», el del reuso del mismo árbol; la señal rápida no lleva ninguno)`);
     }
     // El mapa de fuente, tras el build y antes de empaquetar (mira el artefacto que se prueba).
     const w = job("web"), ib = w.indexOf("pnpm --filter @tolatino/web build"), im = w.indexOf("find apps/web/.next/static -name '*.map'"), it = w.indexOf("tar czf");
@@ -23687,7 +23839,7 @@ const guardianes = {
       const h = /const motivoDeOtraCosa = \(txt\) => \{[^\n]*\};/.exec(t)?.[0] ?? "";
       if (!/const l = \(String\(txt\)\.match\(\/✗ \.\*\/\) \|\| \[String\(txt\)\.slice\(-200\)\]\)\[0\]; return \/\^✗ excepción\/\.test\(l\) \? l : l\.slice\(0, 200\);/.test(h)) falla(G, f, 0, "motivoDeOtraCosa: corta a 200 caracteres salvo una línea «✗ excepción», que sale entera");
     }
-    if (n < 2) falla(G, "pruebas/alreves", 0, `solo ${n} al revés usan motivoDeOtraCosa (alreves9bfusion y alreves9u2): el guardián ya no ve lo que vigila`);
+    if (n < 2) falla(G, "pruebas/alreves", 0, `solo ${n} al revés usan motivoDeOtraCosa (alreves9bfusionbase y alreves9u2): el guardián ya no ve lo que vigila`);
   },
 
   /* 9vc (22 nov) · pruebasSinPuertoFijo, por clase (153 pruebas de pruebas/e2e llevaban http://localhost:3100 escrito: un agente con su servidor en otro puerto las

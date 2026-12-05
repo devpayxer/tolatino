@@ -16,9 +16,12 @@
      corrida.mjs: alcance, la verificación, seguridad, web, «la tubería», los 9 dispositivos y TODAS las partes de «al revés» y de «todas las
      fases» en verde; solo confirmación y anchos pueden quedar saltados);
    - y no reusó a su vez (su trabajo «alcance» no trae el paso «reuso: corrida …»): un reuso nunca encadena otro.
-   Lo que no cambia: tipos, build, guardianes, seguridad, contratos, imágenes, base real y web corren siempre; el despliegue a pruebas tampoco; la
+   Lo que no cambia: tipos, build, guardianes, seguridad, contratos, base real y web corren siempre; el despliegue a pruebas tampoco; la
    puerta de producción (corrida.mjs --produccion) no acepta una corrida que reusó (le faltan los carriles). Guardián reusoDeCorrida; al revés:
    alrevesReuso.
+   5 dic · Decisión BF (revisión del proceso 2, punto 6) · Con el reuso, «verificación · imágenes y producción como código» tampoco se repite (era
+   el camino crítico de esos push a main: 6,6 de 7,3 min en 47493350956): la corrida reusada la pasó en verde sobre el MISMO árbol (trabajosCompletos
+   exige su «verificación · imágenes» en verde), y la compuerta «verificar» la perdona solo con un reuso de verdad en un push.
    Uso:
      node scripts/ci/reuso.mjs              lee EVENTO, REF, SHA, REPO, CORRIDA, ALCANCE y GH_TOKEN del entorno, dice si reusa y lo escribe en
                                             $GITHUB_OUTPUT (reusa=<id de la corrida o vacío>, arbol=<árbol de SHA>), UNA vez y al final

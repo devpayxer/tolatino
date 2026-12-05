@@ -19,7 +19,7 @@
 // 3 dic · Cuatro arreglos de herramientas (cada uno con su guardián y su caso al revés aquí): (1) `docker start` tras un reinicio dice «mkdir …/moby/<id>: file exists»:
 //      se borra ESE estado (el del contenedor, nunca otra ruta) y se reintenta una vez; (2) un árbol con cambios sin commit (restos de un al revés cortado) para
 //      --dirigida/--repaso/--subir/--local LISTANDO los archivos y sin restaurar solo; (3) los teléfonos de prueba 570-555 pasados del 90 %: la base local se recrea
-//      sola antes de la parte local; y el motivo de una excepción del al revés (alreves9bfusion, alreves9u2) sale entero (guardián alrevesDiceLaExcepcion); (4) una
+//      sola antes de la parte local; y el motivo de una excepción del al revés (alreves9bfusionbase, alreves9u2) sale entero (guardián alrevesDiceLaExcepcion); (4) una
 //      migración que añade una columna de nota arrastra nota9u2 y alreves9u2, y toda columna de nota de una tabla que sale en «Descargar mis datos» está en «notas»
 //      del mapa de datos (guardián columnaDeNotaClasificada). Los casos con un 5.º elemento corren ESE guardián en vez de subidaConHerramienta.
 // 5 dic (decisión BF, «revisión del proceso 2») · Tres clases de tiempo perdido, cada una con su parte de subidaConHerramienta (5c): las migraciones pendientes a la base
@@ -46,7 +46,7 @@ if (!soloTextos) {
 }
 
 // (2) Al revés.
-const MJ = 'packages/db/mapa-de-datos.json', M211 = 'packages/db/migrations/0211_toque_unico_y_soporte_sin_persona.sql', A9U = 'pruebas/alreves/alreves9u2.cjs', A9F = 'pruebas/alreves/alreves9bfusion.cjs';
+const MJ = 'packages/db/mapa-de-datos.json', M211 = 'packages/db/migrations/0211_toque_unico_y_soporte_sin_persona.sql', A9U = 'pruebas/alreves/alreves9u2.cjs', A9F = 'pruebas/alreves/alreves9bfusionbase.cjs';
 const L211 = fs.readFileSync(path.join(R, M211), 'utf8').split('\n')[0]; // su primera línea: se le añade debajo una columna de nota sin clasificar
 const casos = [
   // La programada en su propio grupo.

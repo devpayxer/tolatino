@@ -40,6 +40,15 @@ const casos = [
   [Y, "REUSA: ${{ github.event_name == 'push' && needs.cambios.outputs.reusa || '' }}", 'REUSA: ${{ needs.cambios.outputs.reusa }}', '«la tubería» perdona'],
   [Y, 'const reusa = /^\\d+$/.test(process.env.REUSA || "") && /^[0-9a-f]{40}$/.test(process.env.REUSA_ARBOL || "") ? process.env.REUSA : "";', 'const reusa = process.env.REUSA || "";', '«la tubería» perdona'],
   [Y, 'console.log("::notice::" + deReuso);', '', '«la tubería» perdona'],
+  // 5 dic · Decisión BF (punto 6) · «imágenes» se apaga con el reuso y «verificar» la perdona: solo a ella, solo saltada, solo en un push con un reuso
+  // de verdad, y lo dice. Que perdone de más, sin el push, sin decirlo o que deje de contar; que el reuso apague otro trabajo o que «imágenes» deje de apagarse.
+  [Y, 'const porReuso = !ok && !!reusa && !docs && k === "imagenes" && r === "skipped";', 'const porReuso = !ok && !!reusa;', '«verificar» perdona «imágenes» saltada solo en un push'],
+  [Y, 'const porReuso = !ok && !!reusa && !docs && k === "imagenes" && r === "skipped";', 'const porReuso = !ok && !!reusa && !docs && (k === "imagenes" || k === "basedatos") && r === "skipped";', '«verificar» perdona «imágenes» saltada solo en un push'],
+  [Y, "REUSO: ${{ github.event_name == 'push' && needs.cambios.outputs.reusa || '' }}", 'REUSO: ${{ needs.cambios.outputs.reusa }}', '«verificar» perdona «imágenes» saltada solo en un push'],
+  [Y, '              if (!ok && !porReuso) mal++;', '              if (!ok && !porReuso && k !== "imagenes") mal++;', '«verificar» perdona «imágenes» saltada solo en un push'],
+  [Y, '" (a propósito: reusa la corrida " + reusa + ", mismo árbol " + process.env.REUSO_ARBOL', '" (a propósito)"', '«verificar» perdona «imágenes» saltada solo en un push'],
+  [Y, "    name: verificación · imágenes y producción como código\n    needs: cambios\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' }}\n", "    name: verificación · imágenes y producción como código\n    needs: cambios\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' }}\n", 'e «imágenes» se apagan'],
+  [Y, "    name: verificación · base real (migraciones · ayuda · legales · cadenas · semilla)\n    needs: cambios\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' }}\n", "    name: verificación · base real (migraciones · ayuda · legales · cadenas · semilla)\n    needs: cambios\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' }}\n", 'e «imágenes» se apagan'],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {
