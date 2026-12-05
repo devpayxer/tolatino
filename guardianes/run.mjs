@@ -87,6 +87,11 @@ const PENDIENTES_IDIOMA_TUPLA = new Set([]);
 // 26 nov (3) · Tablas exportadas que se eligen en otro archivo (ver cadenaConLlave): trinquete, solo baja.
 const PENDIENTES_IDIOMA_CRUCE = new Set([]);
 const PENDIENTES_IDIOMA_ADMIN_E = new Set([]);
+// 5 dic (9w-12e) · filaDeLista: las pruebas que aún buscan la fila con `locator('div', { has }).filter({ has })` (puede ser la lista entera: beta8f). Un
+// trinquete por archivo: solo baja; lo nuevo usa fila()/botonDeFila() de pruebas/lib/fila.cjs.
+const PENDIENTES_FILA_DIV = { "adm2i.cjs": 2, "adm7i.cjs": 1, "avisos2j.cjs": 3, "com5d.cjs": 1, "com5e.cjs": 2, "cuenta2h.cjs": 1, "din9u.cjs": 1, "dlv2f3.cjs": 1, "jobs2g.cjs": 1,
+  "llave8d.cjs": 2, "msg2p.cjs": 1, "nota9u.cjs": 1, "nov2g.cjs": 4, "ofe9n.cjs": 1, "pagos2d.cjs": 1, "pedidos2c.cjs": 3, "planes2n.cjs": 3, "push8c.cjs": 5, "rev2g.cjs": 3,
+  "rsvadmin.cjs": 1, "rsvpanel.cjs": 1, "svc3a.cjs": 2 };
 // 8i · Avisos: lo que todavía no rompe el build (9a: las secciones pendientes del Super Admin en sinEnConstruccion, hasta TOLATINO_FASE=9). Se imprimen siempre.
 const avisos = [];
 
@@ -11141,7 +11146,7 @@ const guardianes = {
      tlprueba-db-1, la de otro), confirmó usuarios, interruptores y un driver_indep_requisitos reemplazado (los papeles del independiente, apagados para
      siempre) ANTES de su primer ENT.DB, y su «finally» hacía commit. (a) La URL sale de base-explicita.cjs (urlDeLaBase: en un worktree sin PRUEBAS_DB_CONT,
      error; con la URL de la base de siempre o de otro puerto, error) y se lee por ENT.DBURL; entorno.cjs no copia DATABASE_URL de la salida por defecto en
-     un worktree; ningún archivo de pruebas/ lee process.env.DATABASE_URL. servir.sh, en un worktree, exige el puerto de SU servidor (puertos.cjs --servir).
+     un worktree; ningún archivo de pruebas/ ni de scripts/ (9w-12e: la batería de El Compa y la carga) lee process.env.DATABASE_URL. servir.sh, en un worktree, exige el puerto de SU servidor (puertos.cjs --servir).
      (b) Ningún commit dentro de un «finally» o un «catch»; un archivo que usa los helpers que se deshacen (envios-prueba.cjs, papeles-prueba.cjs) no hace
      commit por su cuenta y cierra con X.cerrar() en su «finally». (c) DDL: reemplazar una función de la base (create or replace function de una migración)
      solo en una función que abre su transacción y no confirma (y a la que no llama una que confirma); una función o un trigger que crea la prueba se quita
@@ -11209,7 +11214,11 @@ const guardianes = {
     const pr = archivos.filter((x) => /^pruebas\/.*\.(c?js|mjs)$/.test(x));
     const sinCasos = (t) => t.split("\n").map((l) => (/^\s*\[\s*['"`]/.test(l) || /^\s*\/\//.test(l) ? "" : l)).join("\n");
     const linea = (t, i) => t.slice(0, i).split("\n").length;
-    for (const f of pr) {
+    // 5 dic (9w-12e; LAUNCH, revisión de Fable a 9w-7b) · También las herramientas de scripts/ que van contra la base de pruebas (la batería de El Compa,
+    // la carga): leían process.env.DATABASE_URL sin la regla del worktree. Su URL sale de urlDeLaBase (ENT.DBURL o base-explicita.cjs directo).
+    const sc = archivos.filter((x) => /^scripts\/.*\.(c?js|mjs)$/.test(x));
+    if (sc.length < 20) falla(G, "scripts", 0, `esperaba ver al menos 20 herramientas en scripts/; vi ${sc.length}: ¿el guardián dejó de mirar?`);
+    for (const f of [...pr, ...sc]) {
       if (f === F) continue;
       const t = sinCasos(readFileSync(f, "utf8"));
       if (f === E) continue;   // entorno.cjs la valida y la quita
@@ -11283,6 +11292,11 @@ const guardianes = {
         if (/\bprepar(?:ar|arGuardado)\(/.test(m)) {
           const fin = [...m.matchAll(/\bfinally\s*\{/g)].map((k) => t.slice(k.index, cierre(m, k.index + k[0].length - 1)));
           if (!fin.some((x) => /\.cerrar\(\)/.test(x))) falla(G, f, 0, "usa preparar()/prepararGuardado() sin X.cerrar() en su «finally»: lo abierto queda (o se confirma) si la prueba falla");
+          // 5 dic (9w-12e; LAUNCH, revisión de Fable a 9w-7b) · La que se guarda y sube fotos por la pantalla (el servidor las pone en Garage): cerrar() quita
+          // sus filas de media, no el archivo. Antes de cerrar(), en el mismo «finally», las saca del almacén (pruebas/lib/almacen-quitar.cjs › quitarFotosDe).
+          if (/\bprepararGuardado\(/.test(m) && /\.setInputFiles\(/.test(m)
+              && !fin.some((x) => { const q = x.search(/\bquitarFotosDe\(/), c = x.search(/\.cerrar\(\)/); return q >= 0 && c >= 0 && q < c; }))
+            falla(G, f, 0, "la prueba que se guarda sube fotos por la pantalla (Garage) y no las saca del almacén (quitarFotosDe de almacen-quitar.cjs) antes de X.cerrar() en su «finally»: quedan archivos sin fila en el cubo");
         }
       }
       // (c) DDL.
@@ -26342,6 +26356,7 @@ const guardianes = {
 
   /* 3 dic (9w-1) · tarifaSoloInsercion: las tarifas de los independientes (delivery_rates), sus zonas, sus horas pico, el «mal tiempo» y las cotizaciones
      (delivery_quotes) nunca se editan ni se borran: un cambio es una fila nueva (la bitácora de Tarifas ES la tabla) y una cotización hecha no se mueve.
+     Lo único que se vacía son sus puntos: la que nunca fue tramo, vencida (cotizacion_purgar), y la atada, con su tramo (tramo_puntos_vaciar, 9w-12e).
      (1) Cada tabla tiene su trigger «before update or delete» que lanza (reparto_solo_insercion, o delivery_quotes_antes, que solo deja atar el tramo una
      vez: el resto de la fila igual), y delivery_rates y delivery_quotes, el de truncate. (2) Ninguna migración quita esos triggers sin volver a ponerlos
      ni los desactiva. (3) Ningún código (apps, scripts, infra, services, migraciones) hace update, delete o truncate sobre ellas. (4) Una zona o una hora
@@ -26390,9 +26405,10 @@ const guardianes = {
       falla(G, MIG, 0, "tramo_atar_cotizacion: solo «update delivery_quotes set leg_id = l.id where id = q.id», una vez, de una cotización sin tramo ni purga, en un tramo sin cotización");
     const RE = /\b(?:update|delete\s+from|truncate(?:\s+table)?)\s+(?:only\s+)?(delivery_rates|delivery_rate_zones|delivery_rate_peaks|delivery_rate_weather|delivery_rate_voids|delivery_quotes)\b/gi;
     for (const f of archivos.filter((x) => /^(apps|scripts|infra|services|packages\/db)\//.test(x) && /\.(tsx?|mjs|cjs|js|sql|sh)$/.test(x))) {
-      // Las únicas excepciones: el update de la purga dentro de cotizacion_purgar y el de atar el tramo dentro de tramo_atar_cotizacion (9w-3; sus
-      // formas se comprueban arriba y abajo). La marca de la purga no se pone en ningún otro lado.
-      const t = (/\.sql$/.test(f) ? readFileSync(f, "utf8").replace(/--.*$/gm, "") : sinComent(f)).replace(/create or replace function (?:cotizacion_purgar|tramo_atar_cotizacion)\([\s\S]*?\$\$[\s\S]*?\$\$/g, "");
+      // Las únicas excepciones: el update de la purga dentro de cotizacion_purgar, el de atar el tramo dentro de tramo_atar_cotizacion (9w-3) y el de
+      // la retención del viaje dentro de tramo_puntos_vaciar (9w-12e, 0286; su forma la mira retencionDelViaje). La marca de la purga no se pone en
+      // ningún otro lado.
+      const t = (/\.sql$/.test(f) ? readFileSync(f, "utf8").replace(/--.*$/gm, "") : sinComent(f)).replace(/create or replace function (?:cotizacion_purgar|tramo_atar_cotizacion|tramo_puntos_vaciar)\([\s\S]*?\$\$[\s\S]*?\$\$/g, "");
       for (const m of t.matchAll(/tl\.cotizacion_purga/g)) if (!/current_setting\('tl\.cotizacion_purga', true\) = '1'/.test(t.slice(m.index - 17, m.index + 40)))
         falla(G, f, t.slice(0, m.index).split("\n").length, "pone la marca de la purga de cotizaciones: solo cotizacion_purgar");
       for (const m of t.matchAll(RE)) falla(G, f, t.slice(0, m.index).split("\n").length, `«${m[0]}»: ${m[1]} es solo de inserción (un cambio es una fila nueva con su motivo)`);
@@ -26901,7 +26917,8 @@ const guardianes = {
      exactamente los pasos del plan (§2.4) y el check de status, los 13 estados. (2) delivery_legs_antes exige la marca de tramo_mover para cambiar el
      estado, solo pasos válidos, nada después de terminar, y lo que pide cada paso (la cotización para buscar, la foto para «Recogí», el código o la foto
      de la puerta para «Entregado», 5 minutos para volver, la foto al devolver). (3) La marca solo la pone tramo_mover; ningún código (apps, scripts,
-     infra, services) escribe delivery_legs; en las migraciones solo tramo_mover, tramo_atar_cotizacion y shipment_parties_despues. (4) Cada paso deja
+     infra, services) escribe delivery_legs; en las migraciones solo tramo_mover, tramo_atar_cotizacion, shipment_parties_despues y tramo_puntos_vaciar
+     (9w-12e, 0286: los dos puntos de un tramo cuyo lugar de quien pidió se purgó; su forma la mira retencionDelViaje). (4) Cada paso deja
      su evento (delivery_leg_events, solo inserción). (5) Revisión de 9w-3: el modo de entrega (en la puerta = sin código) lo eligen quien pide, la
      otra persona, el negocio o el equipo, nunca el repartidor ni el sistema (en la base, en lib/reparto-envios.ts y en las pruebas que no son al revés);
      el repartidor que mueve es el de ESE tramo; el repartidor no cancela el envío salvo negarse al recoger. Al revés: alrevesTramos. */
@@ -26958,12 +26975,12 @@ const guardianes = {
         // delivery_leg_events_antes, que solo deja la purga del punto (posicionSinHistorial mira su cuerpo entero).
         || !/^before update or delete on delivery_leg_events for each row execute function (?:envio_solo_insercion|delivery_leg_events_antes)\(\)$/.test([...todo.matchAll(/create trigger delivery_leg_events_inmutable ([^;]*);/g)].pop()?.[1] ?? ""))
       falla(G, MIG, 0, "cada paso deja su evento (delivery_legs_despues → delivery_leg_events, solo inserción)");
-    const PERMITIDAS = /create or replace function (?:tramo_mover|tramo_atar_cotizacion|shipment_parties_despues)\([\s\S]*?\$\$[\s\S]*?\$\$/g;
+    const PERMITIDAS = /create or replace function (?:tramo_mover|tramo_atar_cotizacion|shipment_parties_despues|tramo_puntos_vaciar)\([\s\S]*?\$\$[\s\S]*?\$\$/g;
     for (const f of archivos.filter((x) => /^(apps|scripts|infra|services|packages\/db)\//.test(x) && /\.(tsx?|mjs|cjs|js|sql|sh)$/.test(x))) {
       const t = (/\.sql$/.test(f) ? readFileSync(f, "utf8").replace(/--.*$/gm, "") : sinComent(f)).replace(PERMITIDAS, "");
       for (const m of t.matchAll(/set_config\('tl\.tramo_mover', '1'/g)) falla(G, f, t.slice(0, m.index).split("\n").length, "enciende la marca de tramo_mover fuera de tramo_mover");
       for (const m of t.matchAll(/set_config\('tl\.tramo_modo',/g)) falla(G, f, t.slice(0, m.index).split("\n").length, "toca la marca del modo de entrega fuera de tramo_mover");
-      for (const m of t.matchAll(/\b(?:update|delete\s+from|truncate(?:\s+table)?)\s+(?:only\s+)?delivery_legs\b/gi)) falla(G, f, t.slice(0, m.index).split("\n").length, `«${m[0]}»: el tramo cambia solo por tramo_mover (estado) o tramo_atar_cotizacion (precio)`);
+      for (const m of t.matchAll(/\b(?:update|delete\s+from|truncate(?:\s+table)?)\s+(?:only\s+)?delivery_legs\b/gi)) falla(G, f, t.slice(0, m.index).split("\n").length, `«${m[0]}»: el tramo cambia solo por tramo_mover (estado), tramo_atar_cotizacion (precio) o tramo_puntos_vaciar (la retención del viaje)`);
     }
     const L = "apps/web/lib/reparto-envios.ts";
     if (!existsSync(L) || !/select \(tramo_mover\(\$1::bigint, \$2, \$3::uuid, \$4, \$5::timestamptz, \$6, \$7::jsonb, \$8::bigint, \$9\)\)\.status/.test(cuerpoFn(sinComent(L), "moverTramo")))
@@ -26984,6 +27001,102 @@ const guardianes = {
           falla(G, f, t.slice(0, m.index).split("\n").length, "pone el modo de entrega con un papel que no lo elige (repartidor o sistema): usa modoTramo con quien pide");
       }
       for (const m of t.matchAll(/tramo_mover\([^)`]*'(?:driver|system)'[^)`]*'(?:hand|door)'/g)) falla(G, f, t.slice(0, m.index).split("\n").length, "tramo_mover con modo de entrega como repartidor o sistema");
+    }
+  },
+
+  /* 5 dic (9w-12e; LAUNCH «beta8f INESTABLE en 47431801342») · filaDeLista: el botón de la fila de UNA persona, nunca el de la lista entera. beta8f falló
+     dos veces en el CI (43519377249, 47431801342) en «Ya está en la lista» → activo: `locator('div', { has: texto }).filter({ has: botón }).last()` es
+     «el div más hondo con el texto y el botón»; tras invitar, la fila nueva de Marisol aún no estaba (el refresco en vuelo) y sí su fila QUITADA de la
+     sección 12 (sin botones), así que el div más hondo era la lista y el botón, el de Lucía: se marcó a Lucía y Marisol quedó pendiente. Reproducido
+     a mano (3/3 con el refresco 3 s más lento) y 0/4 con la fila por role=listitem. Lo que se teme: (1) las filas de PanelBloques («rows») sin
+     role=list / role=listitem (pruebas/lib/fila.cjs depende de eso); (2) fila.cjs buscando la fila por otra cosa que role=listitem; (3) la idea vieja
+     volviendo a crecer en pruebas/e2e (trinquete por archivo en PENDIENTES_FILA_DIV: solo baja; beta8f ya en cero). Al revés: alreves9w12e. */
+  filaDeLista() {
+    const G = "filaDeLista", BL = "packages/ui/src/panel/Bloques.tsx", FI = "pruebas/lib/fila.cjs", D = "pruebas/e2e";
+    const bl = existsSync(BL) ? readFileSync(BL, "utf8") : "";
+    const rows = bl.slice(bl.indexOf('case "rows": return ('), bl.indexOf("</div>);", bl.indexOf('case "rows": return (')));
+    if (!/case "rows": return \(/.test(bl) || !/<div role=\{b\.items\.length \? "list" : undefined\} style=\{\{ display: "grid", gridTemplateColumns: b\.cols/.test(rows) || !/\{b\.items\.map\(\(x, i\) => \{[^\n]*\n\s*<div key=\{x\.key \?\? i\} role="listitem" /.test(rows))
+      falla(G, BL, 0, "PanelBloques «rows»: la rejilla con role=\"list\" y cada fila (<div key=…>) con role=\"listitem\" (las pruebas buscan la fila de una persona por ahí)");
+    const fi = existsSync(FI) ? readFileSync(FI, "utf8").replace(/^\s*\/\/.*$/gm, "") : "";
+    if (!/const fila = \(p, texto\) => p\.getByRole\('listitem'\)\.filter\(\{ has: p\.getByText\(texto\) \}\);/.test(fi) || !/const botonDeFila = \(p, texto, nombre\) => fila\(p, texto\)\.filter\(/.test(fi) || /locator\('div'/.test(fi))
+      falla(G, FI, 0, "fila(p, texto) = getByRole('listitem') con ese texto, y botonDeFila sale de fila(): nunca un <div> cualquiera");
+    const re = /\.locator\('div', \{ has: [^\n]*?\}\)\.filter\(\{ has: /g, hall = {};
+    for (const f of existsSync(D) ? readdirSync(D).filter((x) => x.endsWith(".cjs")) : []) { const n = (readFileSync(`${D}/${f}`, "utf8").match(re) ?? []).length; if (n) hall[f] = n; }
+    for (const [f, n] of Object.entries(hall)) {
+      const tope = PENDIENTES_FILA_DIV[f] ?? 0;
+      if (n > tope) falla(G, `${D}/${f}`, 0, `${n} filas por «locator('div', { has }).filter({ has })» (tope ${tope}): usa fila()/botonDeFila() de pruebas/lib/fila.cjs (role=listitem); el div más hondo puede ser la lista entera y el botón, el de otra fila`);
+    }
+    for (const [f, tope] of Object.entries(PENDIENTES_FILA_DIV)) if ((hall[f] ?? 0) < tope) falla(G, "guardianes/run.mjs", 0, `PENDIENTES_FILA_DIV: ${f} ya tiene ${hall[f] ?? 0} (la lista dice ${tope}): bájalo (trinquete: solo baja)`);
+    if (hall["beta8f.cjs"]) falla(G, `${D}/beta8f.cjs`, 0, "beta8f: sus filas por botonDeFila (la causa de su INESTABLE)");
+  },
+
+  /* 5 dic (9w-12e; LAUNCH «Retención de lo de Envíos y Mandao», plan repartidor-envios-mandao.md §9w-12 «retención de las delivery_quotes atadas a un
+     tramo») · retencionDelViaje: al borrar la cuenta, la dirección de quien pidió un Envío o un Mandao (shipment_parties, role 'requester') se vacía, y
+     el viaje la sigue: los dos puntos de sus tramos (delivery_legs) y de sus cotizaciones atadas (delivery_quotes, purged_at). Antes el mapa solo
+     seudonimizaba la fila y la dirección y los puntos quedaban para siempre. Lo que se teme: (1) el mapa sin el «set» (o con otro) de shipment_parties y
+     de mandao_recurrences (status 'ended': un «cada semana» de una cuenta borrada no sigue); (2) shipment_parties_antes sin su rama de la purga (antes
+     que «la dirección se pone una vez»), que deja cambiar más que el nombre y la dirección o que vacía mientras el envío la necesita
+     (tramo_necesita_direccion → la fila espera: return null); (3) tramo_necesita_direccion sin un estado en curso o sin el programado y cotizado; (4)
+     tramo_puntos_vaciar sin su marca, con otro update o sin mirar que el lugar ya se vació; el trigger shipment_parties_purga que no la llama; (5)
+     delivery_legs_antes y delivery_quotes_antes sin su rama (con la marca: SOLO los puntos, el lugar ya vacío y el envío que ya no la necesita), o la de
+     los tramos después de las demás reglas; (6) delivery_legs_puntos sin «terminado sin puntos» o dejando un tramo en curso sin ellos; (7) la marca
+     tl.tramo_puntos_purga puesta fuera de tramo_puntos_vaciar (apps, scripts, infra, services, migraciones). De punta a punta: ret9w12e. Al revés:
+     alreves9w12e. */
+  retencionDelViaje() {
+    const G = "retencionDelViaje", MIG = "packages/db/migrations", MAPA = "packages/db/mapa-de-datos.json";
+    const sc = (x) => x.replace(/--.*$/gm, "");
+    const mapa = leerMapa();
+    const sp = mapa.tablas?.shipment_parties?.reglas?.find((r) => r.col === "user_id");
+    const SP = { name: "'Cuenta borrada'", street: "null", apt: "null", zip: "null", instructions: "null", geo: "null", address_by: "null" };
+    if (sp?.accion !== "seudonimizar" || JSON.stringify(sp.set ?? null) !== JSON.stringify(SP))
+      falla(G, MAPA, 0, "shipment_parties.user_id: seudonimizar con el lugar de quien pidió vacío («Cuenta borrada», sin calle, apto, ZIP, indicaciones, punto ni quién la puso)");
+    const mr = mapa.tablas?.mandao_recurrences?.reglas?.find((r) => r.col === "user_id");
+    if (JSON.stringify(mr?.set ?? null) !== JSON.stringify({ status: "'ended'" })) falla(G, MAPA, 0, "mandao_recurrences.user_id: la purga termina el «cada semana» (status 'ended')");
+    // (2) La rama de la purga en shipment_parties_antes, ANTES de las reglas de la dirección.
+    const pa = sc(ultimaFn("shipment_parties_antes"));
+    const COLS = "- 'name' - 'street' - 'apt' - 'zip' - 'instructions' - 'geo' - 'address_by'";
+    const rama = pa.indexOf("if tg_op = 'UPDATE' and current_setting('tl.purga', true) = 'si' and old.role = 'requester' then");
+    const una = pa.indexOf("la dirección se pone una vez");
+    if (rama < 0 || una < 0 || rama > una || !pa.includes(`if (to_jsonb(new) ${COLS}) <> (to_jsonb(old) ${COLS})`)
+        || !/or new\.name is distinct from 'Cuenta borrada' or new\.street is not null or new\.apt is not null or new\.zip is not null or new\.instructions is not null\s+or new\.geo is not null or new\.address_by is not null then\s+raise exception 'shipment_parties: la purga solo vacía/.test(pa)
+        || !/raise exception 'shipment_parties: la purga solo vacía el lugar de quien pidió';\s+end if;\s+if tramo_necesita_direccion\(old\.operation_id\) then return null; end if;\s+return new;\s+end if;/.test(pa))
+      falla(G, MIG, 0, "shipment_parties_antes: con la marca de la purga, solo el lugar de quien pidió queda «Cuenta borrada» y sin dirección (lo demás igual), antes que «la dirección se pone una vez», y espera (return null) si el envío todavía la necesita");
+    // (3) ¿El envío todavía necesita la dirección?
+    const nd = sc(ultimaFn("tramo_necesita_direccion"));
+    const EN_CURSO = ["searching", "offered", "accepted", "at_pickup", "picked_up", "at_dropoff", "returning"];
+    const ec = /l\.status in \(([^)]*)\)\s+or \(l\.status = 'scheduled' and l\.seq = 1 and l\.quote_id is not null\)/.exec(nd);
+    if (!/select exists \(select 1 from delivery_legs l where l\.operation_id = p_op/.test(nd) || !ec || JSON.stringify([...ec[1].matchAll(/'(\w+)'/g)].map((m) => m[1]).sort()) !== JSON.stringify([...EN_CURSO].sort()))
+      falla(G, MIG, 0, `tramo_necesita_direccion: un tramo en curso (${EN_CURSO.join(", ")}) o programado y cotizado (el despacho lo abrirá) necesita la dirección`);
+    // (4) tramo_puntos_vaciar y el trigger que la llama.
+    const pv = sc(ultimaFn("tramo_puntos_vaciar"));
+    if (!/select operation_id into op from shipment_parties where id = p_party and role = 'requester' and geo is null;\s+if op is null then return 0; end if;/.test(pv)
+        || !/perform set_config\('tl\.tramo_puntos_purga', '1', true\);[\s\S]*update delivery_quotes q set pickup = null, dropoff = null, purged_at = now\(\)\s+from delivery_legs l where l\.operation_id = op and \(l\.pickup_party_id = p_party or l\.dropoff_party_id = p_party\)\s+and q\.leg_id = l\.id and q\.purged_at is null returning 1[\s\S]*update delivery_legs l set pickup = null, dropoff = null\s+where l\.operation_id = op and \(l\.pickup_party_id = p_party or l\.dropoff_party_id = p_party\) and \(l\.pickup is not null or l\.dropoff is not null\) returning 1[\s\S]*perform set_config\('tl\.tramo_puntos_purga', '', true\);/.test(pv)
+        || (pv.match(/\bupdate\b/g) ?? []).length !== 2)
+      falla(G, MIG, 0, "tramo_puntos_vaciar: solo con un lugar de quien pidió ya vacío; con su marca, vacía los puntos de las cotizaciones atadas y de los tramos de ese lugar (nada más) y la apaga");
+    const migs = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => [`${MIG}/${x}`, sc(readFileSync(`${MIG}/${x}`, "utf8"))]);
+    const todo = migs.map(([, t]) => t).join("\n");
+    const trg = [...todo.matchAll(/create trigger shipment_parties_purga ([^;]*);/g)].pop()?.[1] ?? "";
+    if (!/^after update of geo on shipment_parties for each row\s+when \(old\.role = 'requester' and old\.geo is not null and new\.geo is null\) execute function shipment_parties_purga\(\)$/.test(trg)
+        || !/perform tramo_puntos_vaciar\(new\.id\);/.test(sc(ultimaFn("shipment_parties_purga"))))
+      falla(G, MIG, 0, "shipment_parties_purga: al vaciarse el lugar de quien pidió, en la misma transacción, tramo_puntos_vaciar");
+    // (5) Las ramas de los tramos y de las cotizaciones.
+    const la = sc(ultimaFn("delivery_legs_antes"));
+    const rl = la.indexOf("if tg_op = 'UPDATE' and current_setting('tl.tramo_puntos_purga', true) = '1' then");
+    if (rl < 0 || rl > la.indexOf("tl.tramo_mover") || rl > la.indexOf("if tg_op = 'INSERT'")
+        || !/if new\.pickup is null and new\.dropoff is null and \(old\.pickup is not null or old\.dropoff is not null\)\s+and \(to_jsonb\(new\) - 'pickup' - 'dropoff'\) = \(to_jsonb\(old\) - 'pickup' - 'dropoff'\)\s+and not tramo_necesita_direccion\(old\.operation_id\)\s+and exists \(select 1 from shipment_parties p where p\.id in \(old\.pickup_party_id, old\.dropoff_party_id\) and p\.role = 'requester' and p\.geo is null\) then\s+return new;\s+end if;\s+raise exception 'tramo: la purga solo vacía los dos puntos/.test(la))
+      falla(G, MIG, 0, "delivery_legs_antes: con la marca de tramo_puntos_vaciar, solo los dos puntos (lo demás igual), del lugar de quien pidió ya vacío y si el envío ya no los necesita; si no, lanza. Antes que las demás reglas");
+    const qa = sc(ultimaFn("delivery_quotes_antes"));
+    if (!/if tg_op = 'UPDATE' and current_setting\('tl\.tramo_puntos_purga', true\) = '1' and old\.leg_id is not null and new\.leg_id = old\.leg_id\s+and old\.purged_at is null and new\.pickup is null and new\.dropoff is null and new\.purged_at = now\(\)\s+and \(to_jsonb\(new\) - 'pickup' - 'dropoff' - 'purged_at'\) = \(to_jsonb\(old\) - 'pickup' - 'dropoff' - 'purged_at'\)\s+and exists \(select 1 from delivery_legs l join shipment_parties p on p\.id in \(l\.pickup_party_id, l\.dropoff_party_id\)\s+where l\.id = old\.leg_id and p\.role = 'requester' and p\.geo is null and not tramo_necesita_direccion\(l\.operation_id\)\) then return new; end if;/.test(qa))
+      falla(G, MIG, 0, "delivery_quotes_antes: con la marca de tramo_puntos_vaciar, una cotización atada pierde sus puntos una vez (purged_at; lo demás igual) solo si su tramo es de un lugar ya vacío que el envío ya no necesita");
+    // (6) El check de los puntos del tramo, su ÚLTIMA definición.
+    const ck = [...todo.matchAll(/add constraint delivery_legs_puntos (check \([\s\S]*?\)\)\)?)(?: not valid)?;/g)].pop()?.[1] ?? "";
+    if (ck.replace(/\s+/g, " ") !== "check (status in ('scheduled', 'waiting_counterpart', 'cancelled') or (pickup is not null and dropoff is not null) or (status in ('delivered', 'returned', 'no_driver') and pickup is null and dropoff is null))")
+      falla(G, MIG, 0, "delivery_legs_puntos: un tramo en curso siempre con sus dos puntos; sin ellos, solo programado, esperando, cancelado o terminado (y los dos a la vez)");
+    // (7) La marca: solo tramo_puntos_vaciar la pone.
+    for (const f of archivos.filter((x) => /^(apps|scripts|infra|services|packages\/db)\//.test(x) && /\.(tsx?|mjs|cjs|js|sql|sh)$/.test(x))) {
+      const t = (/\.sql$/.test(f) ? sc(readFileSync(f, "utf8")) : sinComent(f)).replace(/create or replace function tramo_puntos_vaciar\([\s\S]*?\$\$[\s\S]*?\$\$/g, "");
+      for (const m of t.matchAll(/tl\.tramo_puntos_purga/g)) if (!/current_setting\('tl\.tramo_puntos_purga', true\) = '1'/.test(t.slice(m.index - 17, m.index + 45)))
+        falla(G, f, t.slice(0, m.index).split("\n").length, "pone la marca de la retención del viaje (tl.tramo_puntos_purga): solo tramo_puntos_vaciar");
     }
   },
 
@@ -27180,9 +27293,9 @@ const guardianes = {
       "delivery_leg_events.geom": "posición: el punto de cada paso, vence a los ubic_retener_dias (0276)",
       "delivery_offer_targets.eta_s": "posición indirecta: la llegada estimada, vence a los ubic_retener_dias (0276)",
       "delivery_rate_zones.area": "no es posición: el polígono de una zona de la tarifa",
-      "delivery_quotes.pickup": "no es posición del repartidor: la dirección de recogida (cotizacion_purgar)", "delivery_quotes.dropoff": "no es posición del repartidor: la dirección de entrega (cotizacion_purgar)",
-      "delivery_legs.pickup": "no es posición del repartidor: la dirección de recogida del tramo", "delivery_legs.dropoff": "no es posición del repartidor: la dirección de entrega del tramo",
-      "shipment_parties.geo": "no es posición del repartidor: la dirección de quien envía o recibe",
+      "delivery_quotes.pickup": "no es posición del repartidor: la dirección de recogida (cotizacion_purgar; atada, tramo_puntos_vaciar)", "delivery_quotes.dropoff": "no es posición del repartidor: la dirección de entrega (cotizacion_purgar; atada, tramo_puntos_vaciar)",
+      "delivery_legs.pickup": "no es posición del repartidor: la dirección de recogida del tramo (sigue al lugar de quien pidió: tramo_puntos_vaciar)", "delivery_legs.dropoff": "no es posición del repartidor: la dirección de entrega del tramo (sigue al lugar de quien pidió: tramo_puntos_vaciar)",
+      "shipment_parties.geo": "no es posición del repartidor: la dirección de quien envía o recibe (la de quien pidió, con la purga de su cuenta: retencionDelViaje)",
     };
     const vistos = new Set();
     for (const m of todoMig.matchAll(/create table if not exists (\w+) \(([\s\S]*?)\n\);/g)) {

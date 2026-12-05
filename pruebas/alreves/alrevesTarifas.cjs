@@ -332,6 +332,8 @@ async function base() {
 
 // ── B. Los guardianes ──
 const MIG = 'packages/db/migrations/0268_repartidor_tarifas_cotizacion.sql', LT = 'apps/web/lib/reparto-tarifas.ts', LR = 'apps/web/lib/ruta-servidor.ts', TE = 'apps/web/lib/repartidor-terminos.ts', RP = 'apps/web/lib/repartidor.ts', FO = 'apps/web/app/api/repartidor/foto/route.ts';
+// 9w-12e · delivery_quotes_antes la redefine 0286 (la retención del viaje): los casos que la rompen van a su ÚLTIMA definición.
+const QA = require('../lib/ultima-fn.cjs').archivoUltimaFn('delivery_quotes_antes');
 const ANCLA_TE = 'const no = (es: string, en: string) => ({ ok: false as const, msg: { es, en } });';
 const extra = (q) => `${ANCLA_TE}\nexport const sembrado = () => \`${q}\`;`;
 // [guardián, forma, archivo, texto a cambiar, defecto, debe caer]
@@ -346,7 +348,7 @@ const casos = [
   ['tarifaSoloInsercion', 'el código edita una tarifa', TE, ANCLA_TE, extra('update delivery_rates set reason = $2 where id = $1'), true],
   ['tarifaSoloInsercion', 'el código borra una cotización', TE, ANCLA_TE, extra('delete from delivery_quotes where id = $1'), true],
   ['tarifaSoloInsercion', 'el trigger de las tarifas sin «update»', MIG, 'create trigger delivery_rates_inmutable before update or delete on delivery_rates', 'create trigger delivery_rates_inmutable before delete on delivery_rates', true],
-  ['tarifaSoloInsercion', 'la cotización que deja cambiar algo más que el tramo', MIG, "and (to_jsonb(new) - 'leg_id') = (to_jsonb(old) - 'leg_id') then return new; end if;", 'then return new; end if;', true],
+  ['tarifaSoloInsercion', 'la cotización que deja cambiar algo más que el tramo', QA, "and (to_jsonb(new) - 'leg_id') = (to_jsonb(old) - 'leg_id') then return new; end if;", 'then return new; end if;', true],
   ['tarifaSoloInsercion', 'las zonas sin su trigger', MIG, 'create trigger delivery_rate_zones_inmutable before update or delete on delivery_rate_zones for each row execute function reparto_solo_insercion();', '', true],
   ['tarifaSoloInsercion', 'control: el código lee una tarifa', TE, ANCLA_TE, extra('select id from delivery_rates where city_id = $1'), false],
   ['tarifaConMotivo', 'el motivo de la tarifa opcional', MIG, '  reason                  text not null check (char_length(btrim(reason)) between 3 and 200),\n  created_at              timestamptz not null default now(),\n  -- Revisión 3', '  reason                  text,\n  created_at              timestamptz not null default now(),\n  -- Revisión 3', true],
@@ -385,8 +387,8 @@ const casos = [
   // Revisión 2 de 9w-1.
   ['millasDelServidor', 'la cotización guarda el origen del repartidor (N1)', MIG, '  purged_at            timestamptz,', '  origin               geography(point, 4326),\n  purged_at            timestamptz,', true],
   ['millasDelServidor', 'cotizar() sin volver a leer el punto si el repartidor se movió (N5)', LT, '      if (t.startsWith("reparto: origen") && quien !== null && intento === 0) continue;\n', '', true],
-  ['tarifaSoloInsercion', 'la purga sin plazo (N1)', MIG, "     and old.expires_at < now() - make_interval(days => coalesce(cfg_int('ubic_retener_dias'), 14))\n", '', true],
-  ['tarifaSoloInsercion', 'la purga que deja cambiar algo más (N1)', MIG, "     and (to_jsonb(new) - 'pickup' - 'dropoff' - 'purged_at') = (to_jsonb(old) - 'pickup' - 'dropoff' - 'purged_at') then return new; end if;", '     then return new; end if;', true],
+  ['tarifaSoloInsercion', 'la purga sin plazo (N1)', QA, "     and old.expires_at < now() - make_interval(days => coalesce(cfg_int('ubic_retener_dias'), 14))\n", '', true],
+  ['tarifaSoloInsercion', 'la purga que deja cambiar algo más (N1)', QA, "     and (to_jsonb(new) - 'pickup' - 'dropoff' - 'purged_at') = (to_jsonb(old) - 'pickup' - 'dropoff' - 'purged_at') then return new; end if;", '     then return new; end if;', true],
   ['tarifaSoloInsercion', 'el barrido sin la purga de cotizaciones (N1)', 'apps/web/lib/barrido.ts', '        ["cotizaciones", async () => (await import("./reparto-tarifas")).purgarCotizaciones()],\n', '', true],
   ['tarifaSoloInsercion', 'otro archivo pone la marca de la purga (N1)', TE, ANCLA_TE, extra("select set_config('tl.cotizacion_purga', '1', true)"), true],
   ['tarifaConMotivo', 'una tarifa nueva que tapa una programada (N2)', LT, '    if (prog?.cuando) return no(', '    if (false) return no(', true],

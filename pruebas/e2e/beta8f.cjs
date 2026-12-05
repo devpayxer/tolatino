@@ -8,6 +8,7 @@
 // (simulador que valida contra la especificación), APK propio con enlace de un uso (ver no gasta; otra cuenta 404; bajar una vez; sha256), Play
 // interno pendiente en la consola, quitar con motivo; Salud (ficha, resolver, silenciar), Versiones, Reportes; Soporte (rol) no ve testers.
 const ENT = require('../lib/entorno.cjs'); // 9a · rutas del repo, salida y secretos de la corrida (nunca en el repo)
+const { botonDeFila } = require('../lib/fila.cjs'); // 9w-12e · la fila de UNA persona (role=listitem), nunca la lista entera
 const { configLista } = require('../lib/config-lista.cjs'); // 22 nov · la Configuración llegó al servidor (mira que la escucha viva), en vez de dormir 16 s
 const { chromium } = require('playwright'); const { execSync } = require('child_process'); const fs = require('fs'); const crypto = require('crypto'); const path = require('path');
 const S = ENT.S, OUT = S + '/cap/', B = ENT.B, REPO = ENT.RAIZ, TOKEN_BARRIDO = ENT.TOK;
@@ -297,7 +298,7 @@ const PUENTE = (o) => `if (window === window.top) {
     ok(await espera(() => sql(`select status || '|' || (asc_tester_id is not null) || '|' || (accepted_at is not null) from beta_testers where user_id = ${U(MARI)} and removed_at is null`) === 'activo|true|true'), 'aceptó → el barrido la suma al grupo INTERNO (activo)');
     ok([...asc.testers.values()].some((x) => x.email === 'marisol.prueba@example.com' && x.grupo === 'grp-int-6400000001'), 'en Apple: tester del grupo interno');
     await pa.goto(B + '/admin/sistema/apps?v=testers');
-    await pa.locator('div', { has: pa.getByText(/^Marisol/) }).filter({ has: boton(pa, 'Quitar') }).last().getByRole('button', { name: 'Quitar' }).click();
+    await botonDeFila(pa, /^Marisol/, 'Quitar').click();
     await pa.getByText('Terminó la prueba').click(); await boton(pa, 'Quitar').last().click();
     ok(await espera(() => sql(`select count(*) from beta_testers where user_id = ${U(MARI)} and status = 'quitado' and removed_reason = 'Terminó la prueba' and sync = 'ok'`) === '1'), 'Quitar con motivo → Apple al día');
     ok(![...asc.testers.values()].some((x) => x.email === 'marisol.prueba@example.com') && ![...asc.usuarios.values()].some((x) => x.username === 'marisol.prueba@example.com'), 'en Apple: fuera del grupo y sin el usuario de la prueba');
@@ -327,7 +328,7 @@ const PUENTE = (o) => `if (window === window.top) {
     await wy.goto(B + href); ok((await texto(wy)).includes('Ya bajaste esta app con este enlace'), 'la página lo dice');
     // Otro enlace (anula el vivo) y quitar (anula lo que quede).
     await pa.goto(B + '/admin/sistema/apps?v=testers');
-    await pa.locator('div', { has: pa.getByText(/^Yaritza/) }).filter({ has: boton(pa, 'Otro enlace') }).last().getByRole('button', { name: 'Otro enlace' }).click();
+    await botonDeFila(pa, /^Yaritza/, 'Otro enlace').click();
     await pa.getByText('No le llegó').click(); await boton(pa, 'Mandar').click(); await pa.getByText('Enlace nuevo enviado: sirve una vez.').waitFor();
     ok(sql(`select count(*) from apk_links l join beta_testers t on t.id = l.tester_id where t.user_id = ${U(YARI)} and l.used_at is null and l.revoked_at is null`) === '1', 'otro enlace: uno vivo');
 
@@ -336,12 +337,13 @@ const PUENTE = (o) => `if (window === window.top) {
     ok((await texto(pa)).includes('Play no deja agregar un correo por la API'), 'el formulario lo dice antes de invitar');
     await pa.getByText('Persona de confianza').click(); await boton(pa, 'Invitar').click(); await pa.getByText(/Anotado\. Play no deja agregar correos/).waitFor();
     ok(sql(`select status from beta_testers where user_id = ${U(MARI)} and removed_at is null`) === 'pendiente_consola', 'queda «falta en Play»');
-    await pa.locator('div', { has: pa.getByText(/^Marisol/) }).filter({ has: boton(pa, 'Ya está en la lista') }).last().getByRole('button', { name: 'Ya está en la lista' }).click();
+    await botonDeFila(pa, /^Marisol/, 'Ya está en la lista').click();
     await pa.getByText('Agregado en Play Console').click(); await boton(pa, 'Marcar').click();
-    // 9b-3 · Falló una vez en la barajada del CI (43519377249) y pasó en otras dos con el mismo orden: si vuelve a fallar, la línea dice qué quedó en la
-    // base, qué dijo la pantalla y cuántas filas de Marisol hay en la lista.
+    // 9b-3 · Falló en la barajada del CI (43519377249) y otra vez en 47431801342 (9w-12e encontró la causa: el localizador por <div> tomaba la lista
+    // entera cuando la fila nueva de Marisol aún no llegaba y su fila QUITADA de la sección 12 sí estaba, y marcaba a Lucía; ver pruebas/lib/fila.cjs).
+    // Si vuelve a fallar, la línea dice qué quedó en la base, A QUIÉN se marcó, qué dijo la pantalla y cuántas filas de Marisol hay en la lista.
     const enPlay = await espera(() => sql(`select status from beta_testers where user_id = ${U(MARI)} and removed_at is null`) === 'activo');
-    ok(enPlay, enPlay ? '«Ya está en la lista» → activo' : `«Ya está en la lista» → activo (base: ${sql(`select string_agg(id || ' ' || channel || ' ' || status || ' ' || coalesce(removed_at::text, 'vivo'), ' · ' order by id) from beta_testers where user_id = ${U(MARI)}`)}; auditoría: ${sql(`select count(*) from audit_entries where action = 'beta.en_play' and at > '${T0}'`)}; filas «Marisol» en la lista: ${await pa.getByText(/^Marisol/).count()}; la pantalla: «${(await texto(pa)).match(/(Listo: ya está[^.]*\.|Ese tester[^.]*\.|Solo un Admin[^.]*\.|Escribe el motivo\.)/)?.[0] ?? 'sin mensaje'}»)`);
+    ok(enPlay, enPlay ? '«Ya está en la lista» → activo' : `«Ya está en la lista» → activo (base: ${sql(`select string_agg(id || ' ' || channel || ' ' || status || ' ' || coalesce(removed_at::text, 'vivo'), ' · ' order by id) from beta_testers where user_id = ${U(MARI)}`)}; auditoría: ${sql(`select count(*) from audit_entries where action = 'beta.en_play' and at > '${T0}'`)}, marcado: ${sql(`select coalesce(string_agg(coalesce(u.first_name, '?'), ', '), 'nadie') from audit_entries e left join beta_testers t on t.id::text = e.target_id left join users u on u.id = t.user_id where e.action = 'beta.en_play' and e.at > '${T0}'`)}; filas «Marisol» en la lista: ${await pa.getByText(/^Marisol/).count()}; la pantalla: «${(await texto(pa)).match(/(Listo: ya está[^.]*\.|Ese tester[^.]*\.|Solo un Admin[^.]*\.|Escribe el motivo\.)/)?.[0] ?? 'sin mensaje'}»)`);
     await pa.screenshot({ path: OUT + 'b8f-testers-1360.png', fullPage: true });
     await pa.setViewportSize({ width: 390, height: 844 }); await pa.reload(); await pa.getByText('ACTIVOS').waitFor(); await pa.screenshot({ path: OUT + 'b8f-testers-390.png', fullPage: true });
     await pa.goto(B + '/admin/sistema/apps?v=versiones'); await pa.getByText(/TO'LATINO · \d+ BUILDS?/).waitFor(); await pa.screenshot({ path: OUT + 'b8f-versiones-390.png', fullPage: true });

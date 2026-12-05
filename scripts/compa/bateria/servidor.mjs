@@ -20,8 +20,12 @@ import { createRequire } from "node:module";
 import { RAIZ, TopeDeLlamadas } from "./motor.mjs";
 
 const require = createRequire(import.meta.url);
-/* La base de pruebas: DATABASE_URL del entorno o, si no, la de los secretos de la corrida local (pruebas/lib/entorno.cjs: solo rellena lo que falta). */
-if (!process.env.DATABASE_URL) { try { require("../../../pruebas/lib/entorno.cjs"); } catch { /* sin secretos: base() lo dice */ } }
+/* La base de pruebas: DATABASE_URL del entorno o, si no, la de los secretos de la corrida local (pruebas/lib/entorno.cjs: solo rellena lo que falta).
+   5 dic (9w-12e; revisión de Fable a 9w-7b) · entorno.cjs se carga SIEMPRE (antes, si DATABASE_URL ya venía en el entorno, no) y la URL es ENT.DBURL
+   (pruebas/lib/base-explicita.cjs › urlDeLaBase): en un worktree, solo la de SU base; la que no pasa la regla se quita del proceso (la db.ts real
+   tampoco la ve) y base() dice por qué. */
+let ENT = null;
+try { ENT = require("../../../pruebas/lib/entorno.cjs"); } catch { /* sin secretos: base() lo dice */ }
 const TS = require("../../../pruebas/lib/ts-servidor.cjs");
 const LIB = "apps/web/lib/compa";
 const als = new AsyncLocalStorage();
@@ -96,9 +100,10 @@ export async function conContexto(datos, f) {
 let _pg = null;
 export async function base() {
   if (_pg) return _pg;
-  if (!process.env.DATABASE_URL) throw new Error("falta DATABASE_URL (la batería llama al servidor real y necesita la base de pruebas: corre pruebas/servir/base.sh o pásala)");
+  const url = ENT ? ENT.DBURL : "";   // lanza con el motivo si la URL no es la de esta base (worktree)
+  if (!url) throw new Error("falta DATABASE_URL (la batería llama al servidor real y necesita la base de pruebas: corre pruebas/servir/base.sh o pásala)");
   const { Pool } = require(require.resolve("pg", { paths: [`${RAIZ}/apps/web`] }));
-  _pg = new Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+  _pg = new Pool({ connectionString: url, max: 2 });
   return _pg;
 }
 export async function cerrarBase() { if (_pg) { await _pg.end(); _pg = null; } }

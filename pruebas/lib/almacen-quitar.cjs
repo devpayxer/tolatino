@@ -17,4 +17,16 @@ async function quitarDelAlmacen(sql, id) {
   for (const k of claves) await A.borrarObjeto(k);
   return claves;
 }
-module.exports = { quitarDelAlmacen };
+// 5 dic (9w-12e; LAUNCH, revisión de Fable a 9w-7b) · Las fotos de entrega (privado/e/: la del repartidor y la de lo que mandas) que subieron por la
+// pantalla las personas de UNA prueba que se guarda (envios-prueba.cjs › prepararGuardado): el servidor las puso en Garage y cerrar() quita sus filas de
+// media, no el archivo. Se sacan del almacén (la maestra y sus variantes) ANTES de X.cerrar(), en su «finally». Solo las de esas personas (las creó la
+// prueba). Devuelve { fotos, archivos }. Guardián pruebaConfirmaSoloEnSuBase.
+async function quitarFotosDe(sql, usuarios) {
+  const us = [...new Set(usuarios.map(String).filter((u) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(u)))];
+  if (!us.length) return { fotos: 0, archivos: 0 };
+  const ids = sql(`select id from media where private and url like 'privado/e/%' and uploaded_by in (${us.map((u) => `'${u}'`).join(', ')})`).split('\n').filter(Boolean);
+  let archivos = 0;
+  for (const id of ids) archivos += (await quitarDelAlmacen(sql, id)).length;
+  return { fotos: ids.length, archivos };
+}
+module.exports = { quitarDelAlmacen, quitarFotosDe };
