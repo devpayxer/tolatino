@@ -26,7 +26,7 @@ async function base() {
   let X = null;
   try {
     X = await require('../lib/envios-prueba.cjs').preparar();
-    const { v1, falla, pide, otroUsuario, indep, uIndep, otroRep, recorrer, asignar, P, lugar, randomUUID } = X;
+    const { v1, falla, atrasar, pide, otroUsuario, indep, uIndep, otroRep, uOtroRep, recorrer, asignar, P, lugar, randomUUID } = X;
     const K = await require('../lib/mandao-prueba.cjs').montarMandao(X);
     const { M, E, H, RD, PAGOS, casa, contacto, base: b0, pedir, legs, cobros, capturar, cambiarTarifa, op } = K;
     const dir = await casa(pide), dirOtro = await casa(otroUsuario);
@@ -92,7 +92,20 @@ async function base() {
 
     console.log('\nA5. Cancelar gratis con el repartidor en camino');
     const [la] = await legs(ahora.numero);
+    await X.punto(uOtroRep, P.sur);   // acepta desde lejos de la recogida (cerca de ella, pasados los minutos, ya contaría como acercado)
     await asignar(la.id, otroRep);
+    // 9w-12i2 (0291, B5) · «En camino» ya no es «aceptó»: recién aceptado, cancelar es gratis (los minutos de mandao_cancelar_gratis_min) y, después,
+    // mientras el repartidor no se acerca a la recogida. Control de la gracia (sin cancelar: se pide con el cargo viejo a la vista y el servidor dice
+    // que ahora es gratis; la base no deja nacer el cobro) y, para lo que este caso prueba, el camino de verdad fuera de ella: aceptó hace más de los
+    // minutos gratis y su punto (posterior a aceptar) ya está en la recogida.
+    const r5g = await M.cancelarMandao(pide, ahora.numero, 300, randomUUID());
+    const r5gb = await falla(`insert into leg_charges (leg_id, kind, payer_user, quote_id, amount_cents, driver_cents, platform_cents, idem_key) values ($1::bigint, 'cancel', $2::uuid, $3::bigint, 1, 1, 0, 'alreves-cancel-gracia')`, [la.id, pide, la.q]);
+    ok(!r5g.ok && r5g.cargoCents === 0 && /cancelar todavía es gratis/.test(r5gb ?? '') && (await legs(ahora.numero))[0].status === 'accepted' && (await cobros(ahora.numero)).every((c) => c.kind !== 'cancel'),
+      `control: recién aceptado, cancelar con un cargo no cobra nada («${msg(r5g)}»; en la base: «${corto(r5gb)}»)`);
+    await atrasar(`update delivery_legs set accepted_at = now() - interval '5 minutes' where id = $1::bigint`, [la.id]);
+    const r5q = await M.cancelarMandao(pide, ahora.numero, 300, randomUUID());
+    ok(!r5q.ok && r5q.cargoCents === 0 && (await legs(ahora.numero))[0].status === 'accepted', `control: pasados los minutos, con el repartidor sin acercarse sigue gratis («${msg(r5q)}»)`);
+    ok(await X.enElLugar(uOtroRep, la.id, 'pickup'), 'el repartidor va a la recogida (su punto, después de aceptar)');
     const r5 = await M.cancelarMandao(pide, ahora.numero, 0, randomUUID());
     ok(!r5.ok && r5.cargoCents === 300, `«Cancelar» gratis con el repartidor en camino: «${msg(r5)}»`);
     const r5b = await falla(`select tramo_mover($1::bigint, 'cancelled', $2::uuid, 'requester', null, 'Ya no')`, [la.id, pide]);
@@ -206,6 +219,12 @@ async function base() {
     await X.enElLugar(uIndep, l12.id, 'pickup');   // 9w-12i1 · la geocerca (0290): su punto fresco en la recogida
     ok((await E.moverTramo({ userId: uIndep, papel: 'driver' }, l12.id, 'at_pickup')).ok, 'control: el repartidor llegó a recoger');
     await E.pruebaTramo(uIndep, l12.id, 'recogida', await X.foto(uIndep, { leg: l12.id }));
+    // 9w-12i2 (0291, B5) · En «Llegué a recoger» el cargo toca pasados los minutos gratis desde que aceptó. Control dentro de ellos (no se cobra ni se
+    // cancela con el cargo a la vista) y después el caso de siempre, con la aceptación de hace más de esos minutos.
+    const r12g = await M.cancelarMandao(pide, m12.numero, 300, randomUUID());
+    ok(!r12g.ok && r12g.cargoCents === 0 && (await legs(m12.numero))[0].status === 'at_pickup' && (await cobros(m12.numero)).every((c) => c.kind !== 'cancel'),
+      `control: en los minutos gratis, ni en «Llegué a recoger» se cobra («${msg(r12g)}»)`);
+    await atrasar(`update delivery_legs set accepted_at = now() - interval '5 minutes' where id = $1::bigint`, [l12.id]);
     let recoge = null;
     H.alRetener = async (o) => { if (o.meta?.kind === 'cancel') { H.alRetener = null; recoge = await E.moverTramo({ userId: uIndep, papel: 'driver' }, l12.id, 'picked_up', { bolsa: { revisados: 3, total: 3 } }); } };
     const r12 = await M.cancelarMandao(pide, m12.numero, 300, randomUUID());
@@ -217,6 +236,7 @@ async function base() {
     await asignar(l12b.id, indep);
     await X.enElLugar(uIndep, l12b.id, 'pickup');
     await E.moverTramo({ userId: uIndep, papel: 'driver' }, l12b.id, 'at_pickup');
+    await atrasar(`update delivery_legs set accepted_at = now() - interval '5 minutes' where id = $1::bigint`, [l12b.id]);   // fuera de los minutos gratis (0291)
     await E.pruebaTramo(uIndep, l12b.id, 'recogida', await X.foto(uIndep, { leg: l12b.id }));
     ok((await E.moverTramo({ userId: uIndep, papel: 'driver' }, l12b.id, 'picked_up', { bolsa: { revisados: 3, total: 3 } })).ok, 'control: el «Recogí» llegó primero');
     const m12m = await v1(`select pm, customer from mandao_orders where operation_id = $1::bigint`, [await op(m12b.numero)]);

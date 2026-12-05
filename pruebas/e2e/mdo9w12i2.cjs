@@ -255,13 +255,16 @@ const msg = (r) => (r && !r.ok ? r.msg.es : 'ok');
     await asignar(h.leg, indep);
     for (const [p, x] of [['at_pickup'], ['foto'], ['picked_up', { bolsa: { revisados: 1, total: 1 } }], ['at_dropoff']]) {
       if (p === 'foto') { const fo = await E.pruebaTramo(uIndep, h.leg, 'recogida', await X.foto(uIndep, { leg: h.leg })); if (!fo.ok) throw new Error(`foto: ${fo.msg.es}`); continue; }
+      if (p !== 'picked_up') await X.enElLugar(uIndep, h.leg, p === 'at_pickup' ? 'pickup' : 'dropoff');   // la geocerca (0290): su punto fresco en el lugar del paso
       const r = await E.moverTramo({ userId: uIndep, papel: 'driver' }, h.leg, p, x); if (!r.ok) throw new Error(`${p}: ${r.msg.es}`);
     }
     await K.capturar(h.leg);
     await atrasar(`update delivery_legs set at_dropoff_at = now() - interval '6 minutes' where id = $1::bigint`, [h.leg]);
+    await X.intento(uIndep, h.leg);   // 9w-12i1 (0290) · «Nadie recibe» exige un intento de contacto desde «Llegué» (un mensaje fijo), en la puerta
     const rv = await E.moverTramo({ userId: uIndep, papel: 'driver' }, h.leg, 'returning'); if (!rv.ok) throw new Error(`returning: ${rv.msg.es}`);
     await K.MB.retenerVuelta(h.leg);
     const fd = await E.pruebaTramo(uIndep, h.leg, 'devuelto', await X.foto(uIndep, { leg: h.leg })); if (!fd.ok) throw new Error(`foto devuelto: ${fd.msg.es}`);
+    await X.enElLugar(uIndep, h.leg, 'pickup');   // «Devuelto» se marca en el origen (0290)
     const rt = await E.moverTramo({ userId: uIndep, papel: 'driver' }, h.leg, 'returned'); if (!rt.ok) throw new Error(`returned: ${rt.msg.es}`);
     await K.MB.trasDevolver(h.leg);
     const sH = await seg(h.numero);
@@ -292,6 +295,7 @@ const msg = (r) => (r && !r.ok ? r.msg.es : 'ok');
 
     console.log('\n6. Cancelar: minutos gratis y el repartidor que no se acerca');
     const j = await pedido('Juli Cancela');
+    await punto(uIndep, P.sur);   // acepta desde lejos de la recogida (el caso 4 lo dejó en ella por la geocerca de 0290; a menos de mandao_cancelar_acerco_m ya contaría como acercado)
     const aj = await asignar(j.leg, indep);
     const tarifa = (await v1(`select r.cancel_cents as c from delivery_legs l join delivery_quotes q on q.id = l.quote_id join delivery_rates r on r.id = q.rate_id where l.id = $1::bigint`, [j.leg])).c;
     const sJ = await seg(j.numero);
@@ -320,8 +324,10 @@ const msg = (r) => (r && !r.ok ? r.msg.es : 'ok');
     ok(!cj0.ok && cj0.cargoCents === tarifa && await estadoDe(j.leg) === 'accepted', 'con «gratis» a la vista ya no se cancela gratis (se dice el cargo de ahora)');
     const freno = await falla(`select (tramo_mover($1::bigint, 'cancelled', $2::uuid, 'requester', null, 'prueba', null, null, null)).id`, [j.leg, pide]);
     ok(/cobra la cancelación/.test(freno ?? ''), 'la base tampoco lo deja cancelar sin el cobro');
-    await punto(uIndep, P.sur);
+    // La geocerca (0290): «Llegué a recoger» se marca en la recogida; después su punto se aleja y el cargo sigue (en «llegué a recoger» no depende del punto).
+    await X.enElLugar(uIndep, j.leg, 'pickup');
     const mv = await E.moverTramo({ userId: uIndep, papel: 'driver' }, j.leg, 'at_pickup');
+    await punto(uIndep, P.sur);
     ok(mv.ok && (await seg(j.numero)).cancelar.cargoCents === tarifa, '«llegué a recoger»: con cargo aunque su punto diga otra cosa');
     // Dentro de los minutos gratis se cancela de verdad sin cobrar nada.
     const k = await pedido('Kike Gratis');

@@ -58,6 +58,7 @@ async function parteA() {
     await no(await ACC.envioCancelar(m1.numero, 'Quien lo pidió nos pidió cancelarlo'), /va en camino/, 'cancelar con el repartidor en camino: no, y dice por qué');
     ok((await cobros(m1.leg)).filter((c) => c.kind === 'cancel').length === 0 && (await cobros(m1.leg)).some((c) => c.kind === 'leg' && c.status === 'held'), 'ni cobró la cancelación ni soltó lo retenido (el viaje sigue)');
     como({ ...S, id: uIndep }); await no(await ACC.envioCancelar(m1.numero, 'Lo llevo yo'), /tuyo|lo decide otra persona/, 'el equipo no cancela lo que lleva su propia cuenta');
+    await X.enElLugar(uIndep, m1.leg, 'pickup');   // la geocerca (0290): su punto fresco en la recogida
     await E.moverTramo({ userId: uIndep, papel: 'driver' }, m1.leg, 'at_pickup');
     como(S); await no(await ACC.envioCancelar(m1.numero, 'Ya llegó a recoger'), /va en camino/, 'en la recogida, tampoco', m1.leg, 'at_pickup');
     ok(AV.length === 0 && !(await nota('reparto.cancelar', m1.id)), 'ningún intento rechazado avisó ni dejó auditoría');
@@ -152,10 +153,12 @@ async function parteA() {
     console.log('\n5. El expediente de la disputa de un tramo');
     const dm = await mandao(); await abrir(dm.id, dm.leg);
     await asignar(dm.leg, indep);
+    await X.enElLugar(uIndep, dm.leg, 'pickup');   // la geocerca (0290): su punto fresco en la recogida
     await E.moverTramo({ userId: uIndep, papel: 'driver' }, dm.leg, 'at_pickup');
     const fo = await foto(uIndep, { leg: dm.leg });
     await E.pruebaTramo(uIndep, dm.leg, 'recogida', fo);
     await E.moverTramo({ userId: uIndep, papel: 'driver' }, dm.leg, 'picked_up', { bolsa: { revisados: 3, total: 3 } });
+    await X.enElLugar(uIndep, dm.leg, 'dropoff');
     await E.moverTramo({ userId: uIndep, papel: 'driver' }, dm.leg, 'at_dropoff');
     const f2 = await foto(uIndep, { leg: dm.leg });
     await E.modoTramo({ userId: pide, papel: 'requester' }, dm.leg, 'door').catch(() => null);
@@ -221,6 +224,7 @@ async function parteA() {
 
     console.log('\n8. Ya recogido no se cancela (al final: quien lo lleva queda ocupado)');
     const m2 = await aceptado();
+    await X.enElLugar(uIndep, m2.leg, 'pickup');   // la geocerca (0290): su punto fresco en la recogida
     await E.moverTramo({ userId: uIndep, papel: 'driver' }, m2.leg, 'at_pickup');
     await E.pruebaTramo(uIndep, m2.leg, 'recogida', await foto(uIndep, { leg: m2.leg }));
     const pk = await E.moverTramo({ userId: uIndep, papel: 'driver' }, m2.leg, 'picked_up', { bolsa: { revisados: 3, total: 3 } });
@@ -244,6 +248,7 @@ async function parteB() {
     const mandao = async () => { const x = await nuevo({ userId: pide }, { ciudad: 'hzl', tipo: 'fetch', miLugar: lugar(P.sur, '300 S Church St') }); const [l] = await tramos(x.id); return { ...x, leg: l.id }; };
     // Uno en la recogida (con su foto) para disputar y para ver que con el repartidor en camino no se cancela; un Envío de negocio que nadie tomó (volver a buscar); un Mandao que nadie tomó.
     const a = await mandao(); await abrir(a.id, a.leg); await asignar(a.leg, indep);
+    await X.enElLugar(uIndep, a.leg, 'pickup');   // la geocerca (0290): su punto fresco en la recogida
     await E.moverTramo({ userId: uIndep, papel: 'driver' }, a.leg, 'at_pickup');
     const fa = await foto(uIndep, { leg: a.leg }); await E.pruebaTramo(uIndep, a.leg, 'recogida', fa);
     const lcA = await v1(`select id::text from leg_charges where leg_id = $1::bigint and kind = 'leg' order by leg_charges.id desc limit 1`, [a.leg]);
