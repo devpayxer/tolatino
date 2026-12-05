@@ -127,6 +127,10 @@ const t0 = Date.now();
     ok(!p1.ok && /se está borrando/.test(p1.msg.es) && /being deleted/.test(p1.msg.en), `programar no se acepta: «${p1.ok ? 'PASÓ' : p1.msg.es}»`);
     const { r: p2 } = await pedir(pide, base(pide, sinDir, dir, { direccion: 'laPone' }));
     ok(!p2.ok && /se está borrando/.test(p2.msg.es), 'ni uno que espera la dirección de la otra persona');
+    const rc0 = (await v1(`select count(*)::int as n from mandao_recurrences where user_id = $1::uuid`, [pide])).n;
+    const rp = await M.repetirCadaSemana(pide, a.numero);
+    ok(!rp.ok && /se está borrando/.test(rp.msg.es) && (await v1(`select count(*)::int as n from mandao_recurrences where user_id = $1::uuid`, [pide])).n === rc0,
+      `ni «Repetir cada semana» desde Tus Mandaos (${rp.ok ? 'PASÓ' : rp.msg.es})`);
     const { r: p3 } = await pedir(pide, base(pide, rosa, dir));
     ok(p3.ok && p3.estado === 'buscando', `uno «ahora» sí (${p3.ok ? p3.estado : p3.msg.es})`);
   } catch (e) {

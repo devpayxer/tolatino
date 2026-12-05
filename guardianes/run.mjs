@@ -27294,7 +27294,12 @@ const guardianes = {
      (o saltándose también el Envío de un negocio); (2) pedirCadaSemana pidiendo esa semana (la mira antes de cotizar y de crear); (3) cobrarYAbrir
      reteniendo fuera de sesión; (4) nadie cancela lo que quedó programado (barrerMandao → cancelarDeCuentasEnBorrado → cancelarPorBorrado, que vuelve
      a mirar el borrado y que nada salió), o lo cancela antes de su ventana dentro de los 30 días (la persona puede arrepentirse); (5) pedirMandao
-     aceptando uno programado con el borrado pedido; (6) la prueba (pruebas/e2e/brr9w12e.cjs) sin correr lo real. Al revés: alreves9w12e. */
+     aceptando uno programado con el borrado pedido; (6) la prueba (pruebas/e2e/brr9w12e.cjs) sin correr lo real. Al revés: alreves9w12e.
+     Segunda revisión (regla 14, Opus): (7) cancelarPorBorrado miraba sin candado y cancelaba después: si en medio la persona cancelaba el borrado y un
+     repartidor aceptaba el tramo, el sistema (la base se lo deja) cancelaba un viaje en camino y soltaba lo retenido de un viaje que seguía. Ahora
+     cancelarSiBorra, en UNA transacción: primero el candado de los tramos (for update), después mira la cuenta, la operación y que nada salió, mueve
+     con la misma conexión y suelta lo retenido después de confirmar, solo de lo que canceló; cobrarYAbrir usa la misma (nunca cancelarPorSistema a
+     ciegas). (8) repetirCadaSemana no hace nacer un «cada semana» con el borrado pedido, y cobrarSemana no avisa al cancelar por el borrado. */
   mandaoDeCuentaEnBorrado() {
     const G = "mandaoDeCuentaEnBorrado", MIG = "packages/db/migrations", M = "apps/web/lib/mandao-cliente.ts", MB = "apps/web/lib/mandao-barrido.ts", E2 = "pruebas/e2e/brr9w12e.cjs";
     for (const x of [M, MB, E2]) if (!existsSync(x)) return falla(G, x, 0, "falta");
@@ -27308,12 +27313,22 @@ const guardianes = {
     const ib = sem.indexOf("if (t.borrando) {");
     if (ib < 0 || ib > sem.indexOf("cotizarResuelto(") || ib > sem.indexOf("crearEnvio(") || !/if \(t\.borrando\) \{\s*await db\(\)\.query\(`update mandao_recurrences set next_on = next_on \+ 7 \*[^`]*where id = \$1::bigint and next_on = \$2::date and status = 'active'`,\s*\[t\.id, t\.dia\]\);\s*return "saltado";\s*\}/.test(sem))
       falla(G, M, 0, "pedirCadaSemana: con el borrado pedido esa semana no sale (antes de cotizar y de crear el Mandao): la fecha avanza y devuelve «saltado», sin aviso");
-    const ic = ca.indexOf("if (o.fuera && m.borrando) { await cancelarPorSistema(m.tramos, NOTA_BORRADO); return NO_BORRADO(); }");
-    if (ic < 0 || ic > ca.indexOf("retenerTramo(")) falla(G, M, 0, "cobrarYAbrir: fuera de sesión no retiene de una cuenta que se está borrando (cancela sin cargo antes de la primera retención)");
-    if (!/if \(!m \|\| m\.estado !== "confirmed" \|\| !m\.borrando\) return false;/.test(pb) || !/if \(m\.tramos\.some\(\(t\) => t\.estado !== "scheduled" && t\.estado !== "waiting_counterpart" && t\.estado !== "cancelled"\)\) return false;/.test(pb)
-        || !/await cancelarPorSistema\(m\.tramos, NOTA_BORRADO\);/.test(pb))
-      falla(G, M, 0, "cancelarPorBorrado: vuelve a mirar que la cuenta sigue en borrado y que ningún tramo salió; cancela por el sistema (sin cargo, suelta lo retenido)");
-    if (!/if \(\(p\.cuando !== "asap" \|\| p\.direccion === "laPone"\) && \(await cuentaEnBorrado\(userId\)\)\)\s*return no\(/.test(pm) || !/select 1 from users where id = \$1::uuid and delete_at is not null/.test(cuerpoFn(m, "cuentaEnBorrado")))
+    const ic = ca.search(/if \(o\.fuera && m\.borrando\) \{\s*const b = await cancelarSiBorra\(m\.op\);\s*if \(b === "cancelado"\) return NO_BORRADO\(\);\s*if \(b === "salio"\) return NO_COBRA_BORRADO\(\);\s*\}/);
+    if (ic < 0 || ic > ca.indexOf("retenerTramo(") || /cancelarPorSistema\([^)]*NOTA_BORRADO/.test(m))
+      falla(G, M, 0, "cobrarYAbrir: fuera de sesión no retiene de una cuenta que se está borrando (cancelarSiBorra antes de la primera retención; nunca cancelarPorSistema a ciegas)");
+    const sb = cuerpoFn(m, "cancelarSiBorra"), enTx = sb.slice(sb.indexOf("await tx(async (c)"), sb.indexOf("if (!Array.isArray(r)) return r;"));
+    const kL = enTx.search(/from delivery_legs where operation_id = \$1::bigint order by seq for update`/), kU = enTx.search(/o\.status = 'confirmed' and u\.delete_at is not null`/);
+    if (!/return \(await cancelarSiBorra\(String\(opId\)\)\) === "cancelado";/.test(pb) || sb.indexOf("await tx(async (c)") < 0 || kL < 0 || kU < 0 || kL > kU
+        || !/if \(!vivo \|\| !L\.length\) return "sigue";/.test(enTx) || !/if \(L\.some\(\(t\) => t\.s !== "scheduled" && t\.s !== "waiting_counterpart" && t\.s !== "cancelled"\)\) return "salio";/.test(enTx)
+        || !/await c\.query\(`select \(tramo_mover\(\$1::bigint, 'cancelled', null, 'system', null, \$2\)\)\.id`, \[t\.id, NOTA_BORRADO\]\)/.test(enTx)
+        || /\bdb\(\)|sinRepartidorDetalle|moverTramo|cancelarPorSistema/.test(enTx) || !/if \(!Array\.isArray\(r\)\) return r;\s*for \(const t of r\) await sinRepartidorDetalle\(t\)/.test(sb))
+      falla(G, M, 0, "cancelarPorBorrado → cancelarSiBorra: en UNA transacción, el candado de los tramos ANTES de mirar la cuenta y la operación; ningún tramo salió; cancela por el sistema con la misma conexión; suelta lo retenido después, solo de lo que canceló");
+    if (!/if \(UUIDRE\.test\(String\(userId\)\) && \(await cuentaEnBorrado\(userId\)\)\) return NO_PROGRAMAR_BORRADO\(\);\s*return repetirBase\(/.test(cuerpoFn(m, "repetirCadaSemana")))
+      falla(G, M, 0, "repetirCadaSemana: con el borrado pedido no nace un «cada semana»");
+    const cs = cuerpoFn(m, "cobrarSemana");
+    if (!(cs.indexOf("if (r.borrado) return false;") >= 0 && cs.indexOf("if (r.borrado) return false;") < cs.lastIndexOf("await semanaNoSale(")))
+      falla(G, M, 0, "cobrarSemana: el Mandao de la semana cancelado por el borrado no se avisa (como en pedirCadaSemana)");
+    if (!/if \(\(p\.cuando !== "asap" \|\| p\.direccion === "laPone"\) && \(await cuentaEnBorrado\(userId\)\)\)\s*return NO_PROGRAMAR_BORRADO\(\);/.test(pm) || !/select 1 from users where id = \$1::uuid and delete_at is not null/.test(cuerpoFn(m, "cuentaEnBorrado")))
       falla(G, M, 0, "pedirMandao: con el borrado pedido no se acepta un Mandao que saldría después (programado, cada semana o esperando la dirección)");
     const mb = sinComent(MB), cd = cuerpoFn(mb, "cancelarDeCuentasEnBorrado");
     if (!/await B\.uno\("deBorrado", \(\) => cancelarDeCuentasEnBorrado\(\)\);/.test(cuerpoFn(mb, "barrerMandao"))) falla(G, MB, 0, "barrerMandao corre cancelarDeCuentasEnBorrado");

@@ -38,7 +38,7 @@ Repartidor y Puerta). Teléfono y escritorio. Versión: 5 dic 2026. Audiencia: v
 | Pediste un Envío o un Mandao | El viaje queda como «Cuenta borrada» (lo que costó, las horas y las fotos de entrega, para recibos y reclamos), sin tu dirección ni los puntos del viaje. La dirección de la otra persona no es tuya y no se toca. |
 | Tienes un Mandao en camino (buscando repartidor o ya con uno) | Sigue hasta entregarse y se cobra como siempre. Tu dirección se guarda mientras ese viaje la necesite; cuando termina o se cancela, se vacía sola. |
 | Tienes un Mandao programado para después | Mientras tu cuenta se está borrando no sale ni se cobra: cuando llega su hora (o al cumplirse los 30 días) se cancela sin cargo y se suelta lo que estaba retenido en tu tarjeta. Si cancelas el borrado antes de su hora, sale como lo pediste. |
-| Quieres programar un Mandao con el borrado pedido | No se puede: «Tu cuenta se está borrando. Cancela el borrado en Mi cuenta para programar un Mandao.» Uno para «ahora» sí. |
+| Quieres programar un Mandao, o repetir uno cada semana, con el borrado pedido | No se puede: «Tu cuenta se está borrando. Cancela el borrado en Mi cuenta para programar un Mandao.» Uno para «ahora» sí. |
 | Alguien iba a poner su dirección por el link de tu Mandao | Si la pone mientras tu cuenta se está borrando, ese Mandao se cancela sin cargo. |
 | Tenías un Mandao «cada semana» | Mientras tu cuenta se está borrando no se pide ni se cobra; si cancelas el borrado, la semana siguiente sale. Al cumplirse los 30 días se termina. |
 | Vuelves con tu número | Empiezas una cuenta nueva. |
@@ -92,7 +92,7 @@ Repartidor y Puerta). Teléfono y escritorio. Versión: 5 dic 2026. Audiencia: v
 | You requested a Delivery or a Mandao | The trip stays as "Cuenta borrada" (Deleted account) (what it cost, the times and the delivery photos, for receipts and claims), without your address or the trip's points. The other person's address is not yours and is not touched. |
 | You have a Mandao on its way (looking for a driver or already with one) | It continues until delivered and is charged as usual. Your address is kept while that trip needs it; when it ends or is cancelled, it is erased on its own. |
 | You have a Mandao scheduled for later | While your account is being deleted it is not dispatched or charged: when its time comes (or when the 30 days are up) it is cancelled at no charge and the hold on your card is released. If you cancel the deletion before its time, it goes out as you ordered it. |
-| You want to schedule a Mandao with the deletion requested | You can't: "Your account is being deleted. Cancel the deletion in My account to schedule a Mandao." One for "now" works. |
+| You want to schedule a Mandao, or repeat one every week, with the deletion requested | You can't: "Your account is being deleted. Cancel the deletion in My account to schedule a Mandao." One for "now" works. |
 | Someone was going to add their address through your Mandao link | If they add it while your account is being deleted, that Mandao is cancelled at no charge. |
 | You had a weekly Mandao | While your account is being deleted it is not requested or charged; if you cancel the deletion, the following week goes out. When the 30 days are up it ends. |
 | You come back with your number | You start a new account. |
