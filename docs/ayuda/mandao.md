@@ -1,6 +1,6 @@
 # Mandao: mandar algo de persona a persona · Mandao: send something person to person
 
-_Pantallas: To'Latino › Mandao (pedir, seguir y «Repetir cada semana»), el link que recibe la otra persona (`/envio/…`) y To'Latino Repartidor. Teléfono y escritorio. Versión: 3 dic 2026. Audiencia: vecino. Tema: pedidos._
+_Pantallas: To'Latino › Mandao (pedir, seguir y «Repetir cada semana»), el link que recibe la otra persona (`/envio/…`) y To'Latino Repartidor. Teléfono y escritorio. Versión: 5 dic 2026. Audiencia: vecino. Tema: pedidos._
 
 ## Qué hace
 Mandao lleva algo pequeño de un lugar a otro en tu ciudad con un repartidor independiente de To'Latino. Hay tres formas:
@@ -28,7 +28,7 @@ dejar que **la otra persona escoja la hora**. Un Mandao programado se puede **re
 |---|---|
 | La otra persona no pone su dirección u hora | El Mandao espera; nadie lo recoge hasta que la ponga. Puedes mandarle el link otra vez (el anterior deja de servir). |
 | Nadie acepta el viaje | Queda «sin repartidor» y puedes volver a buscar o cancelar. |
-| Cancelas con el repartidor en camino | Se pide el motivo. Ya recogido, no se cancela. |
+| Cancelas con el repartidor en camino | Cuesta el cargo de cancelación de tu ciudad (de fábrica $3), entero para el repartidor, y lo ves antes de confirmar. Antes de que alguien acepte, es gratis. Ya recogido, no se cancela. |
 | Nadie abre en la entrega | El repartidor espera 5 minutos y lo devuelve al lugar de recogida, con una foto. |
 | Pediste con vuelta y la ida no se entregó | La vuelta se cancela sola. |
 | El código se escribe mal 5 veces | Se bloquea y soporte confirma la entrega. |
@@ -69,7 +69,7 @@ You can order it **with a return** (the driver comes back with something to the 
 |---|---|
 | The other person doesn't add their address or time | The Mandao waits; nobody picks it up until they do. You can send the link again (the old one stops working). |
 | Nobody accepts the trip | It shows «no driver» and you can search again or cancel. |
-| You cancel with the driver on the way | A reason is required. Once picked up, it can't be canceled. |
+| You cancel with the driver on the way | It costs your city's cancellation fee (by default $3), all for the driver, and you see it before confirming. Before anyone accepts, it's free. Once picked up, it can't be canceled. |
 | Nobody answers at drop-off | The driver waits 5 minutes and returns it to the pickup place, with a photo. |
 | You ordered a return and the first trip wasn't delivered | The return is canceled on its own. |
 | The code is typed wrong 5 times | It locks and support confirms the delivery. |
