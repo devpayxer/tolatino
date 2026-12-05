@@ -5216,6 +5216,34 @@ const guardianes = {
     }
   },
 
+  /* ── Fase 9w · 9w-11p Mandao del cliente ── */
+  /* 9w-11p. El Compa en Mandao SOLO PREPARA el asistente: lib/mandao-compa.ts es puro (sin imports, sin red, sin base, sin sesión, sin pago) y la
+     pantalla lo llama solo para llenar el borrador, nunca junto a las acciones de pedir o pagar. Al revés: alreves9w11p. */
+  compaSoloPrellena() {
+    const G = "compaSoloPrellena", C = "apps/web/lib/mandao-compa.ts", P = "apps/web/app/(app)/mandao/Mandao.tsx";
+    if (!existsSync(C)) return falla(G, C, 0, "falta el prellenado de Mandao");
+    const c = sinComent(C);
+    if (/^\s*import\s/m.test(c) || /\b(fetch|query|mPedir|mCotizar|pedirMandao|pasarela|stripe|cookies)\s*\(|server-only|\bawait\b/i.test(c)) falla(G, C, 0, "el prellenado de El Compa es puro: sin imports, red, base, sesión ni pago");
+    if (!existsSync(P)) return;
+    const t = sinComent(P), i = t.indexOf("prellenarMandao(");
+    if (i < 0) return falla(G, P, 0, "la pantalla de Mandao debe usar el prellenado de El Compa");
+    const antes = t.lastIndexOf("const preguntarCompa", i), despues = t.indexOf("\n  };", i), fn = antes < 0 ? "" : t.slice(antes, despues < 0 ? i + 900 : despues);
+    if (!fn) return falla(G, P, 0, "El Compa entra por preguntarCompa, que solo prellena");
+    if (/\b(mPedir|mCancelar|mCalificar|mCotizar)\(/.test(fn)) falla(G, P, 0, "El Compa solo prellena: nunca pide, cobra ni confirma");
+  },
+
+  /* 9w-11p. El link de la otra persona no tiene sesión: la página y sus acciones no importan la sesión ni el origen de cuentas; usan el dispositivo y el
+     token; la página no se indexa ni manda referrer; y el precio solo se pinta si el servidor dice que a esa persona le toca pagar. Al revés: alreves9w11p. */
+  linkSinSesion() {
+    const G = "linkSinSesion", D = "apps/web/app/envio/[token]", PG = `${D}/page.tsx`, AC = `${D}/acciones.ts`, EL = `${D}/EnvioLink.tsx`;
+    for (const x of [PG, AC, EL]) if (!existsSync(x)) return falla(G, x, 0, "falta una pieza del link");
+    for (const x of [PG, AC]) { const t = sinComent(x); if (/\b(yo|mismoOrigen|sesion|getSession|requireUser)\b\s*\(/.test(t) || /from "@\/lib\/(sesion|session|auth)[^"]*"/.test(t)) falla(G, x, 0, "el link no usa la sesión de nadie: solo el token y el dispositivo"); if (!/dispositivo\(/.test(t)) falla(G, x, 0, "el link se ata al dispositivo (dispositivo(false))"); }
+    const pg = readFileSync(PG, "utf8");
+    if (!/robots:\s*\{[^}]*index:\s*false/.test(pg) || !/referrer:\s*"no-referrer"/.test(pg)) falla(G, PG, 0, "el link no se indexa ni manda referrer");
+    const e = sinComent(EL);
+    for (const m of e.matchAll(/usd\(/g)) { const ant = e.slice(Math.max(0, m.index - 260), m.index); if (!/soyQuienPaga/.test(ant)) falla(G, EL, 0, "el precio del link solo se pinta si soyQuienPaga"); }
+  },
+
   /* ── Fase 7 · 7c El motor de El Compa ── */
   /* 7c. El Compa es SOLO del servidor: todo lib/compa/* empieza con import "server-only"; una pantalla del cliente solo importa TIPOS de ahí;
      nadie llama al modelo desde el navegador (window.claude del prototipo); la llave ANTHROPIC_API_KEY solo la lee lib/compa/modelo-claude.ts
@@ -5771,7 +5799,7 @@ const guardianes = {
     const RUTAS = {
       "apps/web/app/api/mensajes/foto/[id]/route.ts": "foto", "apps/web/app/api/ayuda/foto/[id]/route.ts": "foto", "apps/web/app/api/entrega/foto/[id]/route.ts": "foto",
       "apps/web/app/api/admin/reclamo/[id]/route.ts": "foto", "apps/web/app/api/medios/privada/[id]/route.ts": "foto", "apps/web/app/api/medios/revision/[id]/route.ts": "revision",
-      "apps/web/app/api/datos/archivo/[id]/route.ts": "exportacion", "apps/web/app/api/repartidor/documento/[id]/route.ts": "foto",
+      "apps/web/app/api/datos/archivo/[id]/route.ts": "exportacion", "apps/web/app/api/repartidor/documento/[id]/route.ts": "foto", "apps/web/app/api/mandao/foto/route.ts": "foto",
     };
     const LEE = /\bentregarPrivado\(|\babrirObjeto\(|\bleerObjeto\(|\bbajarExportacion\(/;
     for (const x of archivos) {
@@ -21483,6 +21511,7 @@ const guardianes = {
     const PERMITIDO = [
       ["apps/web/app/(app)/mapa/Mapa.tsx", /t\.src/],                 // teselas del mapa: imágenes de mosaico, no fotos
       ["apps/web/app/admin/Colas.tsx", /\/api\/admin\/reclamo\//],    // documento privado de un reclamo: va por la API, sin variantes
+      ["apps/web/app/(app)/mandao/Mandao.tsx", /s\.foto/],         // la foto al recoger de TU Mandao: privada, por /api/mandao/foto, sin variantes
       ["packages/ui/src/ds/compa/CompaFrame.js", /logo/],                     // el logo estático de El Compa (assets/)
     ];
     const permitido = (f, l) => PERMITIDO.some(([a, re]) => a === f && re.test(l));
@@ -21886,7 +21915,7 @@ const guardianes = {
     // Cada pantalla que sube con subirFoto está clasificada: lo que solo ve un negocio o el equipo, «privado» (ante la duda, privado).
     const PRIV_FOTO = ["apps/web/app/(app)/cita/[num]/ayuda/AyudaCita.tsx", "apps/web/app/(app)/emergencia/Emergencia.tsx", "apps/web/app/(app)/n/[id]/cita/Booking.tsx",
       "apps/web/app/(app)/n/[id]/viaje/ViajeBooking.tsx", "apps/web/app/(app)/n/[id]/presupuestos/Presupuestos.tsx", "apps/web/app/(app)/n/[id]/preestimado/PreEstimado.tsx",
-      "apps/web/app/(app)/n/[id]/visita/Visita.tsx", "apps/web/app/panel/MercadoPanel.tsx", "apps/web/app/panel/Rentas.tsx", "apps/web/app/panel/Estimado.tsx"];
+      "apps/web/app/(app)/n/[id]/visita/Visita.tsx", "apps/web/app/panel/MercadoPanel.tsx", "apps/web/app/panel/Rentas.tsx", "apps/web/app/panel/Estimado.tsx", "apps/web/app/(app)/mandao/Mandao.tsx"];
     const PUB_FOTO = ["apps/web/app/e/[code]/AceptarEquipo.tsx", "apps/web/app/(app)/cuenta/perfil/Perfil.tsx", "apps/web/app/(app)/eventos/publicar/Publicar.tsx",
       "apps/web/app/(app)/comunidad/nuevo/Nuevo.tsx", "apps/web/app/(app)/n/[id]/resena/Escribir.tsx", "apps/web/app/panel/Equipo.tsx", "apps/web/app/panel/EventosPanel.tsx",
       "apps/web/app/panel/Autos.tsx", "apps/web/app/panel/Servicios.tsx", "apps/web/app/panel/Oficios.tsx", "apps/web/app/panel/Menu.tsx", "apps/web/app/panel/NovedadesPanel.tsx",

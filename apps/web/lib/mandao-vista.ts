@@ -1,0 +1,72 @@
+import "server-only";
+import { usd } from "./dinero-comun";
+import type { CadaSemana, Contacto, CotizacionMandao, EstadoMandao, FilaMandao as FilaSrv, SeguimientoMandao } from "./mandao-cliente";
+import type { EnvioVisto } from "./reparto-envios";
+import type { Cot, Fase, FilaMandao, Gente, Linea, Semana, Seguimiento } from "@/app/(app)/mandao/tipos";
+
+/* 9w-11 · De lo que dice el servidor (lib/mandao-cliente.ts) a lo que enseña la pantalla: solo ARMA palabras y da formato; no decide ningún precio ni ningún
+   estado (eso ya viene del servidor). La ÚNICA suma es `vistoConPropina` (el total que la persona ve = el de los tramos + la propina que escogió), y vive
+   aquí, no en la pantalla, porque el servidor exige que coincida con el suyo (pedirMandao › totalVistoCents) y lo vuelve a calcular él (guardián
+   mandaoPrecioDelServidor). */
+const DIAS = [["domingo", "Sunday"], ["lunes", "Monday"], ["martes", "Tuesday"], ["miércoles", "Wednesday"], ["jueves", "Thursday"], ["viernes", "Friday"], ["sábado", "Saturday"]] as const;
+const hh = (t: string) => { const [h = "0", m = "0"] = t.split(":"); const n = Number(h); return `${n % 12 || 12}${m !== "00" ? `:${m}` : ""}`; };
+const ampm = (t: string) => (Number(t.split(":")[0]) < 12 ? "AM" : "PM");
+export const ventanaTxt = (d: string, h: string) => (ampm(d) === ampm(h) ? `${hh(d)}–${hh(h)} ${ampm(h)}` : `${hh(d)} ${ampm(d)}–${hh(h)} ${ampm(h)}`);
+const NY = (iso: string, o: Intl.DateTimeFormatOptions, loc: string) => new Intl.DateTimeFormat(loc, { timeZone: "America/New_York", ...o }).format(new Date(iso));
+export const cuandoVentana = (v: { desde: string; hasta: string }) => {
+  const h = (loc: string) => NY(v.desde, { hour: "numeric", minute: "2-digit", hour12: true }, loc).replace(":00", "");
+  return { es: `${NY(v.desde, { weekday: "short", day: "numeric", month: "short" }, "es-US")} · ${h("es-US")}–${NY(v.hasta, { hour: "numeric", minute: "2-digit", hour12: true }, "es-US").replace(":00", "")}`,
+    en: `${NY(v.desde, { weekday: "short", month: "short", day: "numeric" }, "en-US")} · ${h("en-US")}–${NY(v.hasta, { hour: "numeric", minute: "2-digit", hour12: true }, "en-US").replace(":00", "")}` };
+};
+export const vistoConPropina = (tramosCents: number, propinaCents: number) => tramosCents + propinaCents;
+
+export const vistaGente = (c: Contacto): Gente => ({ id: c.id, nombre: c.nombre, apodo: c.comoLeDices || c.primero, tel: c.tel, calle: c.direccion ? `${c.direccion.calle}${c.direccion.apto ? `, ${c.direccion.apto}` : ""}` : null, conDireccion: !!c.direccion, lejos: c.lejos });
+const FASE: Record<EstadoMandao, Fase> = { esperando: "esperando", programado: "programado", buscando: "buscando", va_a_recoger: "recogiendo", recogiendo: "recogiendo", en_camino: "en_camino", entregado: "entregado", devuelto: "entregado", sin_repartidor: "sin_repartidor", cancelado: "cancelado" };
+export const faseDe = (e: EstadoMandao): Fase => FASE[e];
+export const vistaFila = (f: FilaSrv): FilaMandao => ({ numero: f.numero, que: f.que, fase: FASE[f.estado], para: f.origen ? `${f.origen.primero} → ${f.persona.primero}` : f.persona.primero, iniciales: (f.origen ?? f.persona).iniciales, total: usd(f.totalCents) });
+export const vistaSemana = (s: CadaSemana): Semana => ({ id: s.id, que: `${s.que} · ${s.persona.primero}`, pausa: s.estado === "paused",
+  cuando: { es: `Cada ${DIAS[s.dia]![0]} · ${ventanaTxt(s.desde, s.hasta)}`, en: `Every ${DIAS[s.dia]![1]} · ${ventanaTxt(s.desde, s.hasta)}` } });
+
+/* El desglose (paso 5): lo que dijo la cotización, con sus palabras. Cada cifra es la del servidor. */
+export function vistaCot(c: CotizacionMandao, o: { propinaCents: number; vuelta: boolean }): Cot {
+  const uno = c.tramos[0], dos = c.tramos[1];
+  const L: Linea[] = [];
+  if (uno) {
+    const base = uno.lineas.find((x) => x.k === "base"), mi = uno.lineas.find((x) => x.k === "miles");
+    const sub = base && mi ? { es: `${usd(base.cents)} por entrega + ${mi.millas ?? uno.millas} mi × ${usd(mi.tarifaCents ?? 0)}`, en: `${usd(base.cents)} per delivery + ${mi.millas ?? uno.millas} mi × ${usd(mi.tarifaCents ?? 0)}` } : null;
+    L.push({ k: "viaje", es: `Viaje · ${uno.millas} mi`, en: `Trip · ${uno.millas} mi`, cents: uno.viajeCents, sub });
+    L.push({ k: "cargo", es: "Cargo de To’Latino", en: "To’Latino fee", cents: uno.cargoCents });
+  }
+  if (dos) L.push({ k: "vuelta", es: "Vuelta", en: "Return", cents: dos.precioCents, sub: { es: "El mismo viaje de regreso", en: "The same trip back" } });
+  if (o.propinaCents) L.push({ k: "propina", es: "Propina", en: "Tip", cents: o.propinaCents });
+  const visto = vistoConPropina(c.totalCents, o.propinaCents);
+  if (!c.sinPrecio) L.push({ k: "total", es: "Total", en: "Total", cents: visto });
+  return { ok: true, maxMillas: c.maxMillas, millas: uno?.millas ?? null, sinPrecio: c.sinPrecio, lineas: L, viajeCents: c.sinPrecio ? null : c.totalCents, totalVistoCents: visto, cotizaciones: c.tramos.map((t) => t.cotizacion), vence: c.vence };
+}
+
+export function vistaSeg(s: SeguimientoMandao, e: EnvioVisto | null, o: { mandao: Contacto[]; llamar: boolean }): Seguimiento {
+  const t = e?.tramos[s.tramo.seq - 1] ?? null;
+  const nom = (x: SeguimientoMandao["de"]) => (x.quien === "tu" ? "Tú" : x.primero);
+  const cuando = s.ventana ? cuandoVentana(s.ventana) : s.cuando === "asap" ? { es: "Lo antes posible", en: "As soon as possible" } : s.cuando === "counterpart" ? { es: "La otra persona escoge la hora", en: "The other person picks the time" } : null;
+  void o.mandao;
+  return { numero: s.numero, que: s.que, tipo: s.tipo, fase: FASE[s.estado], vuelta: s.vuelta, tramo: s.tramo.seq, creado: s.creado, nota: null,
+    paraQuien: s.para.quien === "tu" ? "Tú" : s.para.primero, deQuien: nom(s.de), deDonde: s.de.quien === "tu" ? "tu casa" : `casa de ${s.de.primero}`, haciaDonde: s.para.quien === "tu" ? "ti" : s.para.primero,
+    cuando, pagado: s.pagado.totalCents ? usd(s.pagado.totalCents) : null, propina: s.pagado.propinaCents ? usd(s.pagado.propinaCents) : null,
+    codigo: s.codigo ? ("tuyo" in s.codigo ? { texto: s.codigo.tuyo, mio: true } : { texto: s.codigo.teEnsena, mio: false }) : null,
+    repartidor: s.repartidor, tramoId: t?.id ?? null, llamar: o.llamar, foto: s.fotoRecogida ? `/api/mandao/foto?numero=${encodeURIComponent(s.numero)}&tramo=${s.tramo.seq}` : null,
+    calificado: s.calificar.hecho ? { estrellas: s.calificar.hecho.estrellas } : null, puedeCalificar: s.calificar.se,
+    cancelar: s.cancelar.se ? { cargoCents: s.cancelar.cargoCents, cargo: s.cancelar.cargoCents ? usd(s.cancelar.cargoCents) : null } : null,
+    semana: s.cadaSemana && s.cadaSemana.estado === "active" ? { id: s.cadaSemana.id } : null, link: s.esperaLink, puedeSemana: s.estado === "programado" && !s.cadaSemana };
+}
+
+/* La hora de Nueva York (las cinco ciudades están en el Este): «2026-12-06» y 12 → de 12:00 a 14:00 de ese día, en UTC. Sirve a la app y al link. */
+export function ventanaISO(dia: string, hora: number): { desde: string; hasta: string } | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dia) || !Number.isInteger(hora) || hora < 6 || hora > 20) return null;
+  const aUtc = (h: number) => {
+    const g = new Date(`${dia}T${String(h).padStart(2, "0")}:00:00Z`);
+    const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" }).formatToParts(g).map((x) => [x.type, Number(x.value)]));
+    const local = Date.UTC(p.year!, p.month! - 1, p.day!, p.hour!, p.minute!);
+    return new Date(g.getTime() - (local - g.getTime())).toISOString();
+  };
+  return { desde: aUtc(hora), hasta: aUtc(hora + 2) };
+}

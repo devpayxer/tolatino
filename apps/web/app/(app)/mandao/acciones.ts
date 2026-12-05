@@ -1,0 +1,127 @@
+"use server";
+import { mismoOrigen, yo } from "@/lib/cuenta";
+import { misDirecciones } from "@/lib/direcciones";
+import { llamadaDisponible, pedirLlamada } from "@/lib/llamada";
+import { agregarContacto, cancelarMandao, calificarMandao, cotizarMandao, linkParaCompartir, mandarLink, pedirMandao, quitarCadaSemana, repetirCadaSemana, repetirMandao, type BorradorMandao, type PedidoMandao } from "@/lib/mandao-cliente";
+import { vistaCot, ventanaISO } from "@/lib/mandao-vista";
+import { ubicacion } from "@/lib/ubicacion";
+import { uuid } from "@/lib/uuid";
+import type { Bi, Cot, Entrada, Pedido } from "./tipos";
+
+/* 9w-11 · Las acciones de quien pide un Mandao. Cada una toma la sesión del servidor (nunca un id que mande la pantalla), llama a lib/mandao-cliente.ts y
+   devuelve lo que enseña la pantalla. Aquí no se calcula ningún precio: lo dice la cotización del servidor (guardián mandaoPrecioDelServidor). */
+const no = (es: string, en: string): { ok: false; msg: Bi } => ({ ok: false, msg: { es, en } });
+const NUM = /^MD-\d{1,12}$/, ID = /^\d{1,18}$/, UU = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+async function quien() {
+  if (!(await mismoOrigen())) return null;
+  return yo();
+}
+const SIN = no("Entra para seguir.", "Sign in to continue.");
+
+async function borrador(userId: string, e: Entrada): Promise<{ ok: true; b: BorradorMandao } | { ok: false; msg: Bi }> {
+  if (!["send", "fetch", "between"].includes(e?.tipo) || !UU.test(String(e.para ?? ""))) return no("Elige para quién es.", "Choose who it's for.");
+  if (e.tipo === "between" && !UU.test(String(e.de ?? ""))) return no("Elige de quién sale.", "Choose who it's from.");
+  const ciudad = (await ubicacion(await yo())).c.id;
+  let miDireccion: string | null = null;
+  if (e.tipo !== "between") {
+    const d = (await misDirecciones(userId)).find((x) => x.lat != null && x.lng != null);
+    if (!d) return no("Guarda tu dirección para pedir esto.", "Save your address to order this.");
+    miDireccion = d.id;
+  }
+  const o = e.otra;
+  const direccion: BorradorMandao["direccion"] = e.direccion === "otra" && o && o.lat != null && o.lng != null
+    ? { otra: { calle: String(o.calle).slice(0, 120), apto: o.apto ? String(o.apto).slice(0, 20) : null, zip: String(o.zip), notas: o.notas ? String(o.notas).slice(0, 160) : null, pin: { lat: o.lat, lng: o.lng } } }
+    : e.direccion === "laPone" ? "laPone" : "guardada";
+  return { ok: true, b: { ciudad, tipo: e.tipo, vuelta: !!e.vuelta, miDireccion, para: e.para, de: e.tipo === "between" ? e.de : null, direccion } };
+}
+const PROP = (c: unknown) => { const n = Number(c); return Number.isInteger(n) && n >= 0 && n <= 20000 ? n : 0; };
+
+export async function mAgregarGente(nombre: string, apodo: string, telefono: string): Promise<{ ok: true; id: string } | { ok: false; msg: Bi }> {
+  const u = await quien();
+  if (!u) return SIN;
+  const r = await agregarContacto(u.id, { nombre: String(nombre ?? ""), comoLeDices: String(apodo ?? "").trim() || null, telefono: String(telefono ?? ""), ciudad: (await ubicacion(u)).c.id });
+  return r.ok ? { ok: true, id: r.id } : r;
+}
+export async function mCotizar(e: Entrada): Promise<Cot> {
+  const u = await quien();
+  if (!u) return SIN;
+  const b = await borrador(u.id, e);
+  if (!b.ok) return b;
+  const r = await cotizarMandao(u.id, b.b);
+  if (!r.ok) return { ok: false, msg: r.msg, ...(r.lejos ? { lejos: r.lejos } : {}) };
+  return vistaCot(r.cot, { propinaCents: PROP(e.propinaCents), vuelta: !!e.vuelta });
+}
+export async function mPedir(e: Entrada): Promise<Pedido> {
+  const u = await quien();
+  if (!u) return SIN;
+  const b = await borrador(u.id, e);
+  if (!b.ok) return b;
+  if (!/^\d{1,18}$/.test(String(e.lista ?? ""))) return no("Acepta la lista de lo que no se manda.", "Accept the list of items that can't be sent.");
+  const ventana = e.cuando === "later" ? ventanaISO(e.dia, e.hora) : null;
+  if (e.cuando === "later" && !ventana) return no("Escoge el día y la hora.", "Pick the day and time.");
+  const p: PedidoMandao = { ...b.b, que: String(e.que ?? ""), categoria: e.categoria as PedidoMandao["categoria"], tamano: e.tamano, cuando: e.cuando, ventana, acepto: e.acepto === true, lista: e.lista,
+    fotoId: e.tipo === "send" && UU.test(String(e.fotoId ?? "")) ? e.fotoId : null, propinaCents: PROP(e.propinaCents), pm: String(e.pm ?? ""), cotizaciones: (e.cotizaciones ?? []).map(String), totalVistoCents: Number(e.totalVistoCents) || 0,
+    repetir: !!e.semana && e.cuando === "later", clave: UU.test(String(e.clave ?? "")) ? e.clave : uuid() };
+  const r = await pedirMandao(u.id, p);
+  if (r.ok) return { ok: true, numero: r.numero };
+  return { ok: false, msg: r.msg, ...("recotizar" in r && r.recotizar ? { precioCambio: vistaCot(r.recotizar, { propinaCents: p.propinaCents, vuelta: p.vuelta }) } : {}) };
+}
+export async function mCancelar(numero: string, cargoVistoCents: number): Promise<{ ok: true; msg: Bi } | { ok: false; msg: Bi }> {
+  const u = await quien();
+  if (!u) return SIN;
+  if (!NUM.test(String(numero))) return no("Ese Mandao no existe.", "That Mandao doesn't exist.");
+  const r = await cancelarMandao(u.id, numero, Number(cargoVistoCents) || 0, uuid());
+  if (!r.ok) return { ok: false, msg: r.cargoCents != null ? { es: "El cargo cambió: míralo y vuelve a tocar.", en: "The charge changed: take a look and tap again." } : r.msg };
+  return { ok: true, msg: r.cargoCents ? { es: "Cancelado. Parte del pago se queda para el repartidor.", en: "Cancelled. Part of the payment goes to the driver." } : { es: "Cancelado. Te devolvemos todo.", en: "Cancelled. We refund everything." } };
+}
+export async function mCalificar(numero: string, estrellas: number, propinaCents: number): Promise<{ ok: true } | { ok: false; msg: Bi }> {
+  const u = await quien();
+  if (!u) return SIN;
+  if (!NUM.test(String(numero))) return no("Ese Mandao no existe.", "That Mandao doesn't exist.");
+  const r = await calificarMandao(u.id, numero, { estrellas: Math.trunc(Number(estrellas)), propinaCents: PROP(propinaCents), llave: uuid() });
+  return r.ok ? { ok: true } : r;
+}
+export async function mQuitarSemana(id: string): Promise<{ ok: true } | { ok: false; msg: Bi }> {
+  const u = await quien();
+  if (!u) return SIN;
+  if (!ID.test(String(id))) return no("Eso ya no está.", "That's no longer there.");
+  return quitarCadaSemana(u.id, id);
+}
+export async function mRepetirSemana(numero: string): Promise<{ ok: true } | { ok: false; msg: Bi }> {
+  const u = await quien();
+  if (!u) return SIN;
+  if (!NUM.test(String(numero))) return no("Ese Mandao no existe.", "That Mandao doesn't exist.");
+  const r = await repetirCadaSemana(u.id, numero);
+  return r.ok ? { ok: true } : r;
+}
+export async function mReenviar(numero: string): Promise<{ ok: true } | { ok: false; msg: Bi }> {
+  const u = await quien();
+  if (!u) return SIN;
+  if (!NUM.test(String(numero))) return no("Ese Mandao no existe.", "That Mandao doesn't exist.");
+  return mandarLink(u.id, numero);
+}
+export async function mCompartir(numero: string): Promise<{ ok: true; ruta: string } | { ok: false; msg: Bi }> {
+  const u = await quien();
+  if (!u) return SIN;
+  if (!NUM.test(String(numero))) return no("Ese Mandao no existe.", "That Mandao doesn't exist.");
+  return linkParaCompartir(u.id, numero);
+}
+export async function mRepetir(numero: string): Promise<{ ok: true; borrador: { tipo: string; para: string | null; de: string | null; que: string; categoria: string; tamano: string; vuelta: boolean } } | { ok: false; msg: Bi }> {
+  const u = await quien();
+  if (!u) return SIN;
+  if (!NUM.test(String(numero))) return no("Ese Mandao no existe.", "That Mandao doesn't exist.");
+  const r = await repetirMandao(u.id, numero);
+  if (!r.ok) return r;
+  const b = r.borrador;
+  return { ok: true, borrador: { tipo: String(b.tipo ?? "send"), para: b.para ?? null, de: b.de ?? null, que: String(b.que ?? ""), categoria: String(b.categoria ?? "otro"), tamano: String(b.tamano ?? "bag"), vuelta: !!b.vuelta } };
+}
+/* «Llamar» con el número oculto (lib/llamada.ts): el teléfono marca el número de To'Latino, nunca el del repartidor. */
+export async function mLlamar(tramo: string): Promise<{ ok: true; numero: string } | { ok: false; msg: Bi }> {
+  const u = await quien();
+  if (!u) return SIN;
+  if (!ID.test(String(tramo))) return no("No se puede llamar ahora.", "Calling isn't possible right now.");
+  const a = await llamadaDisponible({ userId: u.id }, tramo);
+  if (!a.includes("driver")) return no("No se puede llamar ahora.", "Calling isn't possible right now.");
+  const r = await pedirLlamada({ userId: u.id }, tramo, "driver");
+  return r.ok ? { ok: true, numero: r.numero } : r;
+}
