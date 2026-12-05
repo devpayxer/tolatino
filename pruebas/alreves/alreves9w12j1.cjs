@@ -17,6 +17,10 @@ const casos = [
   ['mandaoVueltaSinIda', MC, '  if (v?.soltando) return no(', '  if (false) return no(', 'dos retenciones de la vuelta a la vez'],
   ['mandaoVueltaSinIda', MC, '    if (x.vta) await soltarVueltaSinIda(x.op, true).catch(() => 0);\n', '', 'el intento que no pasa deja la vuelta retenida'],
   ['mandaoVueltaSinIda', MC, "and c.idem_key not like 'tramo:mdo-otra:%'),", "),", 'el precio cambia a medias del intento (la vuelta de «otra vez» cuenta como guardada)'],
+  ['mandaoVueltaSinIda', MC, '      if (!v || v.soltando || v.guardada !== x.vta.guardada) throw new Error("mandao: la vuelta cambió");\n', '', 'el barrido suelta la vuelta entre el precio y el toque: la ida busca con la vuelta sin dinero'],
+  ['mandaoVueltaSinIda', MC, "    await c.query(`select id from delivery_legs where operation_id = $1::bigint order by seq for update`, [x.op]);\n    if (x.vta) {", "    if (x.vta) {", 'la vuelta se mira sin el candado de los tramos'],
+  ['mandaoVueltaSinIda', MC, "const m = await enSql(() => moverConVuelta(x, userId, null));", "const m = await enSql(async () => (await db().query<{ s: string }>(`select mandao_reintentar($1::bigint, $2::uuid) as s`, [l.id, userId])).rows[0]?.s);", '«Intentar de nuevo» mueve la ida sin mirar la vuelta bajo candado'],
+  ['mandaoVueltaSinIda', MC, "const m = await enSql(() => moverConVuelta(x, userId, { desde: d.toISOString(), hasta: h.toISOString() }));", "const m = await enSql(async () => (await db().query<{ s: string }>(`select mandao_programar($1::bigint, $2::uuid, $3::timestamptz, $4::timestamptz) as s`, [l.id, userId, d.toISOString(), h.toISOString()])).rows[0]?.s);", '«Programarlo» mueve la ida sin mirar la vuelta bajo candado'],
   ['mandaoVueltaSinIda', MB, '  await B.cada(VI, (x) => `vuelta sin ida ${x.op}`, (x) => M.soltarVueltaSinIda(x.op));\n', '', 'el barrido no suelta la vuelta'],
   // La verificación del banco que nadie terminó.
   ['mandaoVerificacionVencida', MC, "          and not exists (select 1 from payment_actions a where a.base_idem = 'tramo-' || c.id and a.expires_at > now() - interval '2 minutes')`, [id, k.op])).rows[0];", "`, [id, k.op])).rows[0];", 'se cancela con la verificación todavía viva'],
@@ -32,6 +36,10 @@ const casos = [
   ['mandaoProgramarVentanaTope', MIG, "  ('mandao_programar_ventana_max_min', 30, 120, 120, ", "  ('mandao_programar_ventana_max_min', 30, 10080, 120, ", 'la clave sin límite'],
   ['mandaoProgramarVentanaTope', MIG, "  if p_hasta - p_desde > make_interval(mins => cfg_int('mandao_programar_ventana_max_min')) then", "  if false then", 'la base acepta una ventana de días'],
   ['mandaoProgramarVentanaTope', MC, '    if (h.getTime() - d.getTime() > max * 60_000) return no(', '    if (false) return no(', 'la app no lo dice en palabras'],
+  ['mandaoProgramarVentanaTope', AC, 'Math.trunc(Number(hora)), await ventanaProgramarMin());', 'Math.trunc(Number(hora)));', 'con el tope en 60, la hoja manda 2 horas y ninguna pasa'],
+  ['mandaoProgramarVentanaTope', P, '{ventana(h, ov.ventanaMin)}', '{ventana(h)}', 'la hoja enseña 2 horas y manda otra cosa'],
+  ['mandaoProgramarVentanaTope', MC, 'programar: r!.leg!.seq === 1 && !r!.borrando, ventanaMin: await ventanaProgramarMin(),', 'programar: r!.leg!.seq === 1 && !r!.borrando, ventanaMin: 120,', 'la pantalla no sabe el tope'],
+  ['mandaoProgramarVentanaTope', V, 'hasta: aUtc(hora + Math.floor(minutos / 60), minutos % 60)', 'hasta: aUtc(hora + 2)', 'la ventana siempre de 2 horas'],
   ['mandaoProgramarVentanaTope', CF, '  | "mandao_programar_ventana_max_min";', ';', 'la clave fuera de ClaveConfig'],
   // El SMS del link dice la verdad.
   ['mandaoSmsDiceLaVerdad', AV, 'origen: { kind: "telefono", id: `mandao:${opId}` }', 'origen: { kind: "telefono", id: null }', 'el SMS no queda atado a su Mandao'],

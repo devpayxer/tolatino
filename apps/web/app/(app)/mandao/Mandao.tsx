@@ -42,7 +42,8 @@ const fmtDia = (d: Date, es: boolean, i: number) => i === 0 ? (es ? "Hoy" : "Tod
 const diaLargo = (iso: string, es: boolean) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Intl.DateTimeFormat(es ? "es-US" : "en-US", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`)) : "");
 const isoNY = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(d);
 const horaNY = () => Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hour12: false, timeZone: "America/New_York" }).format(new Date())) % 24;
-const ventana = (h: number) => `${h % 12 || 12}${h < 12 ? " AM" : ""}–${(h + 2) % 12 || 12} ${h + 2 < 12 ? "AM" : "PM"}`;
+// Revisión de 9w-12j1 · `min`: el largo de la ventana (2 horas; «Programarlo» lo trae del servidor con su tope de Configuración).
+const ventana = (h: number, min = 120) => { const f = h * 60 + min, fh = Math.floor(f / 60), fm = f % 60; return `${h % 12 || 12}${h < 12 ? " AM" : ""}–${fh % 12 || 12}${fm ? `:${String(fm).padStart(2, "0")}` : ""} ${fh < 12 ? "AM" : "PM"}`; };
 const ini = (n: string) => n.split(/\s+/).map((x) => x[0] ?? "").join("").slice(0, 2).toUpperCase();
 
 function Titulo({ t, s, atras, es }: { t: string; s: string; atras?: () => void; es: boolean }) {
@@ -329,7 +330,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
   const siguienteL = !w ? "" : w.paso < 4 ? E2("Seguir", "Continue") : !cot || !cot.ok ? E2("Pedir Mandao", "Order Mandao") : cot.tope ? E2(`Mandar link · hasta ${usd(cot.tope.conPropinaCents)}`, `Send link · up to ${usd(cot.tope.conPropinaCents)}`) : w.direccion === "laPone" || w.cuando === "counterpart" ? E2(`Pagar ${usd(cot.totalVistoCents)} y mandar link`, `Pay ${usd(cot.totalVistoCents)} and send link`) : w.cuando === "later" ? E2(`Programar · ${usd(cot.totalVistoCents)}`, `Schedule · ${usd(cot.totalVistoCents)}`) : E2(`Pedir Mandao · ${usd(cot.totalVistoCents)}`, `Order Mandao · ${usd(cot.totalVistoCents)}`);
 
   /* 9w-12i2 · «Programarlo» (nadie lo tomó): el día y la hora con las mismas piezas del paso 4 (Chip), hasta el día que deja el servidor; el precio, el suyo. */
-  const programarHoja = (s: Seguimiento, ov: { cents: number; precio: string; hastaDia: string }) => {
+  const programarHoja = (s: Seguimiento, ov: { cents: number; precio: string; hastaDia: string; ventanaMin: number }) => {
     if (!prog) return null;
     const dias = Array.from({ length: DIAS }, (_, i) => { const d = new Date(Date.now() + i * 86400000); return { i, iso: isoNY(d), l: fmtDia(d, es, i) }; }).filter((d) => d.iso <= ov.hastaDia);
     const hoyIso = isoNY(new Date()), ahora = horaNY();
@@ -342,7 +343,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
           <div style={K}>{E2("DÍA", "DAY")}</div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{dias.map((d) => <Chip key={d.iso} variant={prog.dia === d.iso ? "selected" : "filter"} onClick={() => setProg({ dia: d.iso, hora: vale(d.iso, prog.hora) ? prog.hora : 0 })}>{d.l}</Chip>)}</div>
           <div style={K}>{E2("HORA", "TIME")}</div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{VENTANAS.filter((h) => !prog.dia || vale(prog.dia, h)).map((h) => <Chip key={h} variant={prog.hora === h ? "selected" : "filter"} onClick={() => setProg({ ...prog, hora: h })}>{ventana(h)}</Chip>)}</div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>{VENTANAS.filter((h) => !prog.dia || vale(prog.dia, h)).map((h) => <Chip key={h} variant={prog.hora === h ? "selected" : "filter"} onClick={() => setProg({ ...prog, hora: h })}>{ventana(h, ov.ventanaMin)}</Chip>)}</div>
           <Nota>{E2(`Se retiene ${ov.precio} en tu tarjeta, lo mismo que pagaste. Si nadie lo toma, se suelta.`, `${ov.precio} is held on your card, the same you paid. If no one takes it, it's released.`)}</Nota>
           <div style={{ display: "flex" }}><Button variant="primary" size="lg" block disabled={pend || !prog.dia || !prog.hora} onClick={enviar}>{E2(`Programar · ${ov.precio}`, `Schedule · ${ov.precio}`)}</Button></div>
           <div style={{ display: "flex" }}><Button variant="secondary" size="lg" block onClick={() => setProg(null)}>{E2("Ahora no", "Not now")}</Button></div></div></div>

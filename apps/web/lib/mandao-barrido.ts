@@ -203,7 +203,7 @@ export async function retencionesPorVencer(): Promise<number> {
   }
   // Las que ya no hacen falta (el cobro ya no está retenido: se cobró, se soltó o venció): se cierran solas, con lo que pasó.
   const F = (await db().query<{ sujeto: string; st: string }>(
-    `select a.subject_id as sujeto, c.status as st from money_alerts a join leg_charges c on c.id = substr(a.subject_id, 11)::bigint
+    `select a.subject_id as sujeto, c.status as st from money_alerts a join leg_charges c on c.id = case when a.subject_id ~ '^mdo-vence:[0-9]{1,18}$' then substr(a.subject_id, 11)::bigint end
       where a.kind = 'hold_stuck' and a.subject_id ~ '^mdo-vence:[0-9]{1,18}$' and c.status <> 'held'
         and not exists (select 1 from money_alert_notes x where x.alert_id = a.id and x.action in ('resuelta_sola', 'resuelta', 'resuelta_a_mano'))
       order by a.id limit 200`)).rows;

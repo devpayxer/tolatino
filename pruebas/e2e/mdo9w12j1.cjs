@@ -133,6 +133,42 @@ const msg = (r) => (r && !r.ok ? r.msg.es : 'ok');
     await quieta(b.leg); await MB.barrerMandao();
     ok((await vivos(b.dos)).length === 1, 'con la ida programada, el barrido no suelta la vuelta');
 
+    // Revisión de 9w-12j1 (regla 14) · La carrera con el barrido: la persona toca «Intentar de nuevo» con la vuelta todavía retenida (el botón dice solo la
+    // ida) y, entre esa lectura y mover la ida, el barrido suelta la vuelta. Antes: la ida salía a buscar con la vuelta SIN dinero. Ahora no se mueve nada.
+    const rc0 = await pedido('Rita Carrera', { vuelta: true });
+    await nadie(rc0.leg);
+    const pR = (await seg(rc0.numero)).sinRepartidor.precioCents, vR = (await vivos(rc0.dos))[0];
+    const dbR = X.B.db, nRet = retenidos().length;
+    let cruzado = 0;
+    X.B.db = () => ({ query: async (q, p) => {
+      const r = await dbR().query(q, p);
+      if (!cruzado && /'guardada', exists/.test(q)) { cruzado = 1; X.B.db = dbR; await quieta(rc0.leg); cruzado += await M.soltarVueltaSinIda(rc0.op); }
+      return r;
+    } });
+    let rr;
+    try { rr = await M.reintentarMandao(pide, rc0.numero, pR); } finally { X.B.db = dbR; }
+    ok(cruzado === 2 && !rr.ok && /vuelta cambió/.test(msg(rr)) && /return trip changed/.test(rr.msg.en) && await estadoDe(rc0.leg) === 'no_driver' && retenidos().length === nRet
+      && (await cobro(vR.id)).status === 'released' && (await vivos(rc0.leg)).length === 0,
+      `el barrido soltó la vuelta entre el precio y el toque: la ida NO sale a buscar y nada se retiene: «${msg(rr)}» (${await estadoDe(rc0.leg)}, ${retenidos().length - nRet} retenciones)`);
+    const pR2 = (await seg(rc0.numero)).sinRepartidor.precioCents;
+    const rr2 = await M.reintentarMandao(pide, rc0.numero, pR2);
+    ok(pR2 > pR && rr2.ok && (await vivos(rc0.dos)).length === 1 && (await vivos(rc0.dos))[0].status === 'held' && (await vivos(rc0.leg)).every((c) => c.status === 'held') && (await vivos(rc0.leg)).length >= 1,
+      `con el precio de ahora (${pR2}: con la vuelta) sí: la ida busca con la ida y la vuelta retenidas`);
+    // Lo mismo con «Programarlo»: la vuelta se está soltando (marcada) cuando llega el toque.
+    const rc1 = await pedido('Rosa Carrera', { vuelta: true });
+    await nadie(rc1.leg);
+    const pS = (await seg(rc1.numero)).sinRepartidor.precioCents, vS = (await vivos(rc1.dos))[0], nRet2 = retenidos().length;
+    cruzado = 0;
+    X.B.db = () => ({ query: async (q, p) => {
+      const r = await dbR().query(q, p);
+      if (!cruzado && /'guardada', exists/.test(q)) { cruzado = 1; X.B.db = dbR; await suelta(`update leg_charges set failure_code = 'soltar:0' where id = $1::bigint`, [vS.id]); }
+      return r;
+    } });
+    let rs;
+    try { rs = await M.programarMandao(pide, rc1.numero, ventana(5), pS); } finally { X.B.db = dbR; }
+    ok(cruzado === 1 && !rs.ok && /vuelta cambió/.test(msg(rs)) && await estadoDe(rc1.leg) === 'no_driver' && retenidos().length === nRet2,
+      `«Programarlo» con la vuelta marcada para soltar en medio: no se programa ni se retiene nada: «${msg(rs)}»`);
+
     console.log('\n2. La verificación del banco que nadie terminó');
     // «Programarlo» con la verificación abandonada: antes quedaba programado sin retención.
     const c = await pedido('Caro Verifica');
@@ -216,9 +252,16 @@ const msg = (r) => (r && !r.ok ? r.msg.es : 'ok');
     await cfg('mandao_programar_ventana_max_min', 60);
     const rg2 = await M.programarMandao(pide, g.numero, ventana(5, 2), pG);
     ok(!rg2.ok && /hasta 60 minutos/.test(msg(rg2)), `con el tope de Configuración en 60, 2 horas tampoco: «${msg(rg2)}»`);
+    // Revisión de 9w-12j1 · Lo que la hoja ofrece es lo que la base acepta: el largo sale del servidor (antes la hoja mandaba siempre 2 horas: ninguna pasaba).
+    const sG = await seg(g.numero), vG = V.vistaSeg(sG, null, { mandao: [], llamar: false });
+    const wG = V.ventanaISO('2027-01-15', 10, sG.sinRepartidor.ventanaMin), wG2 = V.ventanaISO('2027-03-14', 10, 90), wG0 = V.ventanaISO('2027-01-15', 10);
+    ok(sG.sinRepartidor.ventanaMin === 60 && vG.otraVez.ventanaMin === 60 && await M.ventanaProgramarMin() === 60 && wG && new Date(wG.hasta) - new Date(wG.desde) === 3600_000 && wG.desde === '2027-01-15T15:00:00.000Z'
+      && wG2 && new Date(wG2.hasta) - new Date(wG2.desde) === 5400_000 && wG0 && new Date(wG0.hasta) - new Date(wG0.desde) === 7200_000 && V.ventanaISO('2027-01-15', 10, 600) === null,
+      `con el tope en 60, la hoja ofrece y manda ventanas de ${sG.sinRepartidor.ventanaMin} minutos (${wG?.desde} → ${wG?.hasta}); sin tope dicho, 2 horas`);
     const rg3 = await M.programarMandao(pide, g.numero, ventana(5, 1), pG);
     ok(rg3.ok && await estadoDe(g.leg) === 'scheduled', 'una hora, sí');
     await cfg('mandao_programar_ventana_max_min', 120);
+    ok(await M.ventanaProgramarMin() === 120, 'con el tope de fábrica, 2 horas');
     const fueraLim = await falla(`insert into platform_config (key, value) values ('mandao_programar_ventana_max_min', '600'::jsonb) on conflict (key) do update set value = excluded.value`);
     const valeCfg = (await v1(`select cfg_int('mandao_programar_ventana_max_min') as v`)).v;
     ok(!!fueraLim || valeCfg <= 120, `el tope tiene sus límites (30–120): ${fueraLim ? 'la base no deja 600' : `cfg_int lo deja en ${valeCfg}`}`);

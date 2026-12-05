@@ -47,5 +47,5 @@ export type Seguimiento = {
   linkNo: Bi | null;   // 9w-12i2 · su link no salió: por qué («Reenviar link»)
   linkSms: "entregado" | "en_camino" | "sin_proveedor" | "fallo" | null;   // 9w-12j1 · lo que de verdad pasó con el SMS del link (nunca «Le llegó» sin saberlo)
   // 9w-12i2 · «Nadie lo tomó»: el precio de «Intentar de nuevo» (el mismo que pagó) y si se puede programar (hasta el día hastaDia, YYYY-MM-DD en Nueva York).
-  otraVez: { cents: number; precio: string; programar: boolean; hastaDia: string } | { no: Bi } | null;
+  otraVez: { cents: number; precio: string; programar: boolean; hastaDia: string; ventanaMin: number } | { no: Bi } | null;
 };

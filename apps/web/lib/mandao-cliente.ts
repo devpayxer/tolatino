@@ -579,7 +579,8 @@ export type SeguimientoMandao = {
   // sale), «fallo» (no le llegó: va en linkNo) o null (no hay SMS atado a este Mandao: de antes de 9w-12j1)
   linkSms: "entregado" | "en_camino" | "sin_proveedor" | "fallo" | null;
   // 9w-12i2 · «Nadie lo tomó»: el precio de «Intentar de nuevo» (el mismo que pagó) y si se puede programar (la ida, hasta hastaDia); o por qué no se puede.
-  sinRepartidor: { precioCents: number; seq: number; programar: boolean; hastaDia: string } | { no: Bi } | null;
+  // ventanaMin (revisión de 9w-12j1): el largo de la ventana que «Programarlo» ofrece y manda (su tope de Configuración, hasta 2 horas).
+  sinRepartidor: { precioCents: number; seq: number; programar: boolean; hastaDia: string; ventanaMin: number } | { no: Bi } | null;
   calificar: { se: boolean; hecho: { estrellas: number; propinaCents: number } | null };
   cadaSemana: { id: string; estado: "active" | "paused" } | null;
 };
@@ -654,7 +655,7 @@ export async function seguimientoMandao(userId: string, numero: string): Promise
   if (t.estado === "no_driver" && x.opEstado === "confirmed") {
     const r = await sinRepDe(userId, numero);
     const p = r?.leg ? precioOtraVez(r) : NO_EXISTE();
-    sinRepartidor = !p.ok ? { no: p.msg } : { precioCents: p.cents, seq: r!.leg!.seq, programar: r!.leg!.seq === 1 && !r!.borrando,
+    sinRepartidor = !p.ok ? { no: p.msg } : { precioCents: p.cents, seq: r!.leg!.seq, programar: r!.leg!.seq === 1 && !r!.borrando, ventanaMin: await ventanaProgramarMin(),
       hastaDia: new Date(new Date(r!.creado).getTime() + PROGRAMA_DIAS * 86_400_000).toISOString() };
   }
   return {
@@ -832,6 +833,7 @@ const ERR_SINREP: [RegExp, string, string][] = [
   [/^mandao: la cuenta se está borrando/, NO_PROGRAMAR_BORRADO().msg.es, NO_PROGRAMAR_BORRADO().msg.en],
   [/^(?:mandao: esa hora ya no sirve|envio: la ventana ya pasó)/, "Esa hora ya no sirve. Elige otra (por lo menos 15 minutos desde ahora).", "That time no longer works. Choose another (at least 15 minutes from now)."],
   [/^mandao: la ventana es de hasta/, "Esa ventana es muy larga. Elige otra hora.", "That window is too long. Choose another time."],
+  [/^mandao: la vuelta cambió/, "Lo retenido de la vuelta cambió mientras tanto. Revisa el precio e intenta otra vez en un momento.", "The hold for the return trip changed in the meantime. Check the price and try again in a moment."],
 ];
 async function enSql<T>(f: () => Promise<T>): Promise<T | No> {
   try { return await f(); } catch (e) {
@@ -841,6 +843,27 @@ async function enSql<T>(f: () => Promise<T>): Promise<T | No> {
   }
 }
 const esNo = (x: unknown): x is No => !!x && typeof x === "object" && (x as No).ok === false;
+/* Revisión de 9w-12j1 (regla 14) · Mover la ida («Intentar de nuevo» / «Programarlo») y mirar la vuelta en UNA transacción, con el candado de los tramos
+   (por seq: el mismo orden y el mismo candado de soltarVueltaSinIda). Antes el precio se leía sin candado y la ida se movía después: si en medio el
+   barrido marcaba y soltaba la vuelta (la ida llevaba 2 minutos en «nadie lo tomó»), el intento seguía con `guardada` de la lectura vieja, NO la volvía a
+   retener, y el Mandao salía a buscar con la vuelta sin dinero. Con el candado, una de dos: el barrido marcó antes (aquí se ve: la vuelta ya no está
+   como se leyó → no se mueve nada, «la vuelta cambió») o la ida se movió antes (el barrido ve que ya no está en «nadie lo tomó» y no suelta).
+   Guardián mandaoVueltaSinIda; al revés: alreves9w12j1. */
+async function moverConVuelta(x: SinRep, userId: string, ventana: { desde: string; hasta: string } | null): Promise<string | undefined> {
+  return tx(async (c) => {
+    await c.query(`select id from delivery_legs where operation_id = $1::bigint order by seq for update`, [x.op]);
+    if (x.vta) {
+      const v = (await c.query<{ guardada: boolean; soltando: boolean }>(
+        `select exists (select 1 from leg_charges c where c.leg_id = $1::bigint and c.kind = 'leg' and not c.after_delivery and c.status = 'held' and c.failure_code is null
+                          and c.idem_key not like 'tramo:mdo-otra:%') as guardada,
+                exists (select 1 from leg_charges c where c.leg_id = $1::bigint and c.kind = 'leg' and not c.after_delivery and c.failure_code is not null
+                          and (c.status = 'held' or (c.status = 'pending' and c.pi is not null))) as soltando`, [x.vta.id])).rows[0];
+      if (!v || v.soltando || v.guardada !== x.vta.guardada) throw new Error("mandao: la vuelta cambió");
+    }
+    if (!ventana) return (await c.query<{ s: string }>(`select mandao_reintentar($1::bigint, $2::uuid) as s`, [x.leg!.id, userId])).rows[0]?.s;
+    return (await c.query<{ s: string }>(`select mandao_programar($1::bigint, $2::uuid, $3::timestamptz, $4::timestamptz) as s`, [x.leg!.id, userId, ventana.desde, ventana.hasta])).rows[0]?.s;
+  });
+}
 /* Retener lo de «otra vez» (tramo y, en la ida, la propina) con el tramo ya movido. Devuelve el resultado o el rechazo del banco. */
 async function retenerOtraVez(x: SinRep): Promise<{ ok: true; espera: boolean; verificar?: unknown } | (No & { sinRespuesta?: boolean })> {
   const l = x.leg!, k = llavesOtra(x);
@@ -887,7 +910,7 @@ export async function reintentarMandao(userId: string, numero: string, precioVis
   if (!p.ok) return p;
   if (p.cents !== precioVistoCents) return { ok: false, msg: { es: `El precio es ${usd(p.cents)}. Revísalo antes de intentar de nuevo.`, en: `The price is ${usd(p.cents)}. Check it before trying again.` }, precioCents: p.cents };
   if (!sigue) {
-    const m = await enSql(async () => (await db().query<{ s: string }>(`select mandao_reintentar($1::bigint, $2::uuid) as s`, [l.id, userId])).rows[0]?.s);
+    const m = await enSql(() => moverConVuelta(x, userId, null));
     if (esNo(m)) return m;
     if (m !== "searching") return no("Ese Mandao ya no está en «Nadie lo tomó».", "That Mandao is no longer in «No driver took it».");
   }
@@ -934,7 +957,7 @@ export async function programarMandao(userId: string, numero: string, ventana: {
   if (!p.ok) return p;
   if (p.cents !== precioVistoCents) return { ok: false, msg: { es: `El precio es ${usd(p.cents)}. Revísalo antes de programarlo.`, en: `The price is ${usd(p.cents)}. Check it before scheduling it.` }, precioCents: p.cents };
   if (!sigue) {
-    const m = await enSql(async () => (await db().query<{ s: string }>(`select mandao_programar($1::bigint, $2::uuid, $3::timestamptz, $4::timestamptz) as s`, [l.id, userId, d.toISOString(), h.toISOString()])).rows[0]?.s);
+    const m = await enSql(() => moverConVuelta(x, userId, { desde: d.toISOString(), hasta: h.toISOString() }));
     if (esNo(m)) return m;
     if (m !== "scheduled") return no("Ese Mandao ya no está en «Nadie lo tomó».", "That Mandao is no longer in «No driver took it».");
   }
@@ -947,6 +970,12 @@ export async function programarMandao(userId: string, numero: string, ventana: {
       : { es: `${r.msg.es} El Mandao se canceló sin cargo.`, en: `${r.msg.en} The Mandao was canceled at no charge.` } };
   }
   return { ok: true, estado: "programado", ...(r.espera && r.verificar ? { verificar: r.verificar } : {}) };
+}
+/* Revisión de 9w-12j1 · El largo de la ventana que «Programarlo» ofrece y manda: el tope de Configuración, nunca más de 2 horas (lo que la hoja sabe
+   decir). La hoja y mProgramar usan ESTE número: lo que se ofrece es lo que la base acepta (guardián mandaoProgramarVentanaTope). */
+export async function ventanaProgramarMin(): Promise<number> {
+  const m = Number((await db().query<{ m: number | null }>(`select cfg_int('mandao_programar_ventana_max_min') as m`)).rows[0]?.m);
+  return Number.isInteger(m) && m >= 15 ? Math.min(120, m) : 120;
 }
 const ERR_HORA = (): No => no(ERR_SINREP[4]![1], ERR_SINREP[4]![2]);
 

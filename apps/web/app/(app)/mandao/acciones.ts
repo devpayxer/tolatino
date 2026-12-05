@@ -2,7 +2,7 @@
 import { mismoOrigen, yo } from "@/lib/cuenta";
 import { misDirecciones } from "@/lib/direcciones";
 import { llamadaDisponible, pedirLlamada } from "@/lib/llamada";
-import { agregarContacto, cancelarMandao, calificarMandao, cotizarMandao, linkParaCompartir, mandarLink, pedirMandao, programarMandao, quitarCadaSemana, reintentarMandao, repetirCadaSemana, repetirMandao, revocarLinkMandao, type BorradorMandao, type OtraVez, type PedidoMandao } from "@/lib/mandao-cliente";
+import { agregarContacto, cancelarMandao, calificarMandao, cotizarMandao, linkParaCompartir, mandarLink, pedirMandao, programarMandao, quitarCadaSemana, reintentarMandao, repetirCadaSemana, repetirMandao, revocarLinkMandao, ventanaProgramarMin, type BorradorMandao, type OtraVez, type PedidoMandao } from "@/lib/mandao-cliente";
 import { vistaCot, ventanaISO } from "@/lib/mandao-vista";
 import { dentroDelTope } from "@/lib/topes";
 import { ubicacion } from "@/lib/ubicacion";
@@ -123,7 +123,8 @@ export async function mProgramar(numero: string, dia: string, hora: number, prec
   const u = await quien();
   if (!u) return SIN;
   if (!NUM.test(String(numero))) return no("Ese Mandao no existe.", "That Mandao doesn't exist.");
-  const v = ventanaISO(String(dia ?? ""), Math.trunc(Number(hora)));
+  // Revisión de 9w-12j1 · El largo de la ventana lo pone el servidor con su tope de Configuración (el mismo que la hoja enseña).
+  const v = ventanaISO(String(dia ?? ""), Math.trunc(Number(hora)), await ventanaProgramarMin());
   if (!v) return no("Escoge el día y la hora.", "Pick the day and time.");
   return otra(await programarMandao(u.id, numero, v, Math.trunc(Number(precioVistoCents))));
 }

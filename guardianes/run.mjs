@@ -30122,9 +30122,9 @@ const guardianes = {
       falla(G, MIG, 0, "leg_charges_antes: la cotización vencida solo vale para «otra vez» (su llave, su tramo, su tarifa vigente, quien lo pidió y su último paso)");
     const m = sinComent(M), ri = cuerpoFn(m, "reintentarMandao"), pg = cuerpoFn(m, "programarMandao"), po = cuerpoFn(m, "precioOtraVez"), ro = cuerpoFn(m, "retenerOtraVez");
     const orden = (t, xs) => { let k = -1; for (const x of xs) { const j = t.indexOf(x, k + 1); if (j < 0) return false; k = j; } return true; };
-    if (!orden(ri, ["precioOtraVez(x)", "if (p.cents !== precioVistoCents) return", "select mandao_reintentar(", "await retenerOtraVez(x)", 'moverTramo({ userId: null, papel: "system" }, l.id, "no_driver"', "await sinRepartidorDetalle(l.id)", "buscarRepartidor(l.id)"]))
+    if (!orden(ri, ["precioOtraVez(x)", "if (p.cents !== precioVistoCents) return", "moverConVuelta(x, userId, null)", "await retenerOtraVez(x)", 'moverTramo({ userId: null, papel: "system" }, l.id, "no_driver"', "await sinRepartidorDetalle(l.id)", "buscarRepartidor(l.id)"]))
       falla(G, M, 0, "reintentarMandao: el precio (vigente, el que vio) → mover el tramo → retener → si no pasa, vuelve a «nadie lo tomó» y suelta → buscar");
-    if (!orden(pg, ["if (x.borrando) return NO_PROGRAMAR_BORRADO();", "precioOtraVez(x)", "if (p.cents !== precioVistoCents) return", "select mandao_programar(", "await retenerOtraVez(x)", "await cancelarPorSistema("]))
+    if (!orden(pg, ["if (x.borrando) return NO_PROGRAMAR_BORRADO();", "precioOtraVez(x)", "if (p.cents !== precioVistoCents) return", "moverConVuelta(x, userId, {", "await retenerOtraVez(x)", "await cancelarPorSistema("]))
       falla(G, M, 0, "programarMandao: no con la cuenta en borrado → el precio → mover el tramo → retener → si no pasa, se cancela sin cargo");
     if (!/if \(!l\.tarifaOk\) return no\(/.test(po) || !/if \(x\.tope != null && x\.suma > x\.tope\) return no\(/.test(po) || !/if \(l\.vivos\.some\(\(k\) => !otras\.has\(k\)\)\) return no\(/.test(po) || !/cents: l\.precio \+ propinaDe\(x\)/.test(po))
       falla(G, M, 0, "precioOtraVez: el precio que pagó solo con su tarifa vigente, dentro del tope y sin lo retenido de antes sin soltar");
@@ -30517,6 +30517,13 @@ const guardianes = {
     if (!/cents: l\.precio \+ propinaDe\(x\) \+ vueltaDe\(x\)/.test(po) || !/if \(v\?\.soltando\) return no\(/.test(po) || !/if \(!v\.tarifaOk\) return no\(/.test(po))
       falla(G, M, 0, "precioOtraVez: la vuelta va en el precio, con su tarifa vigente y nunca con lo que se está soltando");
     if (!/if \(x\.vta\) await soltarVueltaSinIda\(x\.op, true\)/.test(ri)) falla(G, M, 0, "reintentarMandao: si el intento no pasa, la vuelta que alcanzó a retener se suelta ya");
+    // Revisión de 9w-12j1 (regla 14) · La ida se mueve y la vuelta se mira en UNA transacción con el candado de los tramos (el de soltarVueltaSinIda): si el
+    // barrido soltó (o marcó) la vuelta entre el precio y el toque, nada se mueve (antes la ida salía a buscar con la vuelta sin dinero).
+    const mv = cuerpoFn(m, "moverConVuelta"), pg = cuerpoFn(m, "programarMandao");
+    const iC = mv.indexOf("from delivery_legs where operation_id = $1::bigint order by seq for update"), iM = mv.indexOf('if (!v || v.soltando || v.guardada !== x.vta.guardada) throw new Error("mandao: la vuelta cambió");'), iS = mv.indexOf("select mandao_reintentar($1::bigint, $2::uuid) as s"), iP = mv.indexOf("select mandao_programar($1::bigint, $2::uuid, $3::timestamptz, $4::timestamptz) as s");
+    if (iC < 0 || iM < iC || iS < iM || iP < iM || !/return tx\(async \(c\) =>/.test(mv)) falla(G, M, 0, "moverConVuelta: en una transacción, el candado de los tramos, la vuelta como se leyó y DESPUÉS mover la ida");
+    if (!/moverConVuelta\(x, userId, null\)/.test(ri) || /select mandao_reintentar\(/.test(ri)) falla(G, M, 0, "reintentarMandao mueve la ida con moverConVuelta (bajo el candado, con la vuelta como se leyó)");
+    if (!/moverConVuelta\(x, userId, \{ desde: d\.toISOString\(\), hasta: h\.toISOString\(\) \}\)/.test(pg) || /select mandao_programar\(/.test(pg)) falla(G, M, 0, "programarMandao mueve la ida con moverConVuelta (bajo el candado, con la vuelta como se leyó)");
     if (!/'guardada', exists \(select 1 from leg_charges c where c\.leg_id = v\.id and c\.kind = 'leg' and not c\.after_delivery and c\.status = 'held' and c\.failure_code is null\s+and c\.idem_key not like 'tramo:mdo-otra:%'\)/.test(cuerpoFn(m, "sinRepDe")))
       falla(G, M, 0, "sinRepDe: solo la retención de al pedir de la vuelta se queda (la de un «otra vez» no cambia el precio a medias)");
     const b = cuerpoFn(sinComent(B), "barrerMandao");
@@ -30558,6 +30565,15 @@ const guardianes = {
     if (!/cfg_int\('mandao_programar_ventana_max_min'\)/.test(cuerpoFn(sinComent(M), "programarMandao")) || !/if \(h\.getTime\(\) - d\.getTime\(\) > max \* 60_000\) return no\(/.test(cuerpoFn(sinComent(M), "programarMandao")))
       falla(G, M, 0, "programarMandao: la ventana más larga que el tope se dice en palabras");
     if (!/"mandao_programar_ventana_max_min"/.test(readFileSync(C, "utf8"))) falla(G, C, 0, "la clave en ClaveConfig");
+    // Revisión de 9w-12j1 (regla 14) · Lo que la hoja ofrece es lo que la base acepta: con el tope por debajo de 2 horas, la hoja mandaba siempre 2 horas
+    // y ninguna pasaba (no se podía programar). El largo sale del servidor (ventanaProgramarMin: el tope, hasta 120) para la hoja y para mProgramar.
+    const A = "apps/web/app/(app)/mandao/acciones.ts", P = "apps/web/app/(app)/mandao/Mandao.tsx", V = "apps/web/lib/mandao-vista.ts";
+    if (!/cfg_int\('mandao_programar_ventana_max_min'\)/.test(cuerpoFn(sinComent(M), "ventanaProgramarMin")) || !/Math\.min\(120, m\)/.test(cuerpoFn(sinComent(M), "ventanaProgramarMin")))
+      falla(G, M, 0, "ventanaProgramarMin: el tope de Configuración, nunca más de 2 horas");
+    if (!/ventanaMin: await ventanaProgramarMin\(\)/.test(cuerpoFn(sinComent(M), "seguimientoMandao"))) falla(G, M, 0, "seguimientoMandao: el largo de la ventana va a la pantalla");
+    if (!/ventanaISO\(String\(dia \?\? ""\), Math\.trunc\(Number\(hora\)\), await ventanaProgramarMin\(\)\)/.test(cuerpoFn(sinComent(A), "mProgramar"))) falla(G, A, 0, "mProgramar: la ventana se arma con el largo del servidor");
+    if (!/hasta: aUtc\(hora \+ Math\.floor\(minutos \/ 60\), minutos % 60\)/.test(cuerpoFn(sinComent(V), "ventanaISO")) || !/ventanaMin: s\.sinRepartidor\.ventanaMin/.test(sinComent(V))) falla(G, V, 0, "ventanaISO con su largo, y la vista lo pasa");
+    if (!/\{ventana\(h, ov\.ventanaMin\)\}/.test(sinComent(P))) falla(G, P, 0, "la hoja de «Programarlo» enseña la ventana con el largo del servidor");
   },
 
   /* 5 dic (9w-12j1) · mandaoSmsDiceLaVerdad: el SMS del link dice lo que de verdad pasó. mandarLinkSms devuelve su estado (atado a su Mandao: origen

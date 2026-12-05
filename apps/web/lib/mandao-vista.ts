@@ -77,7 +77,7 @@ export function vistaSeg(s: SeguimientoMandao, e: EnvioVisto | null, o: { mandao
     semana: s.cadaSemana && s.cadaSemana.estado === "active" ? { id: s.cadaSemana.id } : null, link: s.esperaLink, retenido: s.retenido, puedeSemana: s.estado === "programado" && !s.cadaSemana,
     cancelarPorQue: porQueGratis(s.cancelar), linkVivo: s.esperaLink && s.link === "vivo", linkNo: s.esperaLink ? s.linkNo : null, linkSms: s.esperaLink ? s.linkSms : null,
     otraVez: !s.sinRepartidor ? null : "no" in s.sinRepartidor ? { no: s.sinRepartidor.no }
-      : { cents: s.sinRepartidor.precioCents, precio: usd(s.sinRepartidor.precioCents), programar: s.sinRepartidor.programar, hastaDia: new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(s.sinRepartidor.hastaDia)) } };
+      : { cents: s.sinRepartidor.precioCents, precio: usd(s.sinRepartidor.precioCents), programar: s.sinRepartidor.programar, ventanaMin: s.sinRepartidor.ventanaMin, hastaDia: new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(s.sinRepartidor.hastaDia)) } };
 }
 /* 9w-12i2 (B5) · Por qué cancelar es gratis ahora y lo que costará después (las cifras y la hora, del servidor). */
 function porQueGratis(c: SeguimientoMandao["cancelar"]): Bi | null {
@@ -93,13 +93,15 @@ function porQueGratis(c: SeguimientoMandao["cancelar"]): Bi | null {
 }
 
 /* La hora de Nueva York (las cinco ciudades están en el Este): «2026-12-06» y 12 → de 12:00 a 14:00 de ese día, en UTC. Sirve a la app y al link. */
-export function ventanaISO(dia: string, hora: number): { desde: string; hasta: string } | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dia) || !Number.isInteger(hora) || hora < 6 || hora > 20) return null;
-  const aUtc = (h: number) => {
-    const g = new Date(`${dia}T${String(h).padStart(2, "0")}:00:00Z`);
+/* Revisión de 9w-12j1 · `minutos`: el largo de la ventana (de fábrica 2 horas). «Programarlo» lo pasa con su tope de Configuración
+   (mandao_programar_ventana_max_min): con el tope por debajo de 120 la hoja mandaba siempre 2 horas y la base las rechazaba todas (no se podía programar). */
+export function ventanaISO(dia: string, hora: number, minutos = 120): { desde: string; hasta: string } | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dia) || !Number.isInteger(hora) || hora < 6 || hora > 20 || !Number.isInteger(minutos) || minutos < 15 || minutos > 120) return null;
+  const aUtc = (h: number, mi = 0) => {
+    const g = new Date(`${dia}T${String(h).padStart(2, "0")}:${String(mi).padStart(2, "0")}:00Z`);
     const p = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric" }).formatToParts(g).map((x) => [x.type, Number(x.value)]));
     const local = Date.UTC(p.year!, p.month! - 1, p.day!, p.hour!, p.minute!);
     return new Date(g.getTime() - (local - g.getTime())).toISOString();
   };
-  return { desde: aUtc(hora), hasta: aUtc(hora + 2) };
+  return { desde: aUtc(hora), hasta: aUtc(hora + Math.floor(minutos / 60), minutos % 60) };
 }
