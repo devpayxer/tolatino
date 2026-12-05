@@ -5904,6 +5904,12 @@ hecha o apagada por su interruptor con la decisión del fundador._
 - [ ] **→ 9w-9** · **Tarifas, lo que quedó a medias (revisión de 9w-9):** «a partir de» se compara con el reloj de Node (debe ser el de la base);
       la regla de «Cobrar ahora» no corre en la primera tarifa de una ciudad; con la ciudad cerrada y el mal tiempo prendido ya no se puede apagar
       hasta que venza (24 h como mucho): apagar debe poder siempre.
+- [ ] **→ 9w-12** · **Propina retenida, lo que dejó la revisión 4 de 9w-8 (Fable, 5 dic):** los 5 minutos del barrido se miden sobre la propina,
+      que «Entregado» no toca: el barrido puede coincidir con el toque y dejar una alerta `cobro-tramo:` falsa (no cobra dos veces). Medir sobre
+      `l.status_at` y tratar `captured` como cobrada en `cobrarPropina`. El guardián no ve «el repartidor de la propina sacado de cualquier cobro
+      del tramo» (lo paran `cobrarTramo` y la base).
+- [ ] **→ 9w-10** · **Guardián `interruptorEsperaSuAccion` (m7):** marca como malas dos formas legítimas (un argumento con `{}` y un texto con `;`);
+      arreglarlo antes de extenderlo a los interruptores del panel y del admin.
 ## Confirmación programada del 3 dic (47199074230) — encargo «noche» (4 dic), lo que quedó anotado
 La causa común de casi todas sus rojas en iPhone SE y iPad: la ruta de `pruebas/lib/sin-internet-precarga.cjs` en WebKit (interceptaba todo,
 apagaba la caché y cortaba ~1 de cada 10 cuerpos multipart: «[subida] sin archivo»). Ya no hay ruta en WebKit (proxy local por navegador,

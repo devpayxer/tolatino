@@ -7192,3 +7192,7 @@ Lo escribió Opus; la migración la revisó Fable (pidió un candado y una regla
   Inicio › desconectado › toca el interruptor de To'Latino; un instante a media opacidad y vuelve. Si prefieres otra forma de «ocupado», se cambia en un
   solo lugar. Capturas sobre el build servido, normal y ocupado (con la acción retrasada 5 s), en teléfono y escritorio:
   `tgbusy-telefono-normal`, `tgbusy-telefono-ocupado`, `tgbusy-escritorio-normal` y `tgbusy-escritorio-ocupado` (4 dic, entregadas con la revisión 3).
+
+- **9w-8 · Decisión (antes de producción): la propina con el viaje devuelto, reembolsado o en disputa.** Hoy el barrido la cobra igual que con
+  «Entregado» (si quien pidió la dejó y nadie la cobró en 5 min). Lo seguro y reversible en el sandbox es dejarlo así; si prefieres que en esos
+  casos no se cobre, es un cambio corto en `cobrarPropina`. Revisión de Fable, 5 dic.
