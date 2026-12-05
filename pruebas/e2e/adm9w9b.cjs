@@ -9,7 +9,7 @@
 //      tocar lo suyo; y el efecto de cada llave de Configuración › Repartidor y › Dinero y del interruptor por ciudad reparto.independientes.
 // Uso: DATABASE_URL=… node pruebas/e2e/adm9w9b.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
 const ENT = require('../lib/entorno.cjs');
-const { cargarApp } = require('../lib/ts-servidor.cjs');
+const { cargarApp, cargar } = require('../lib/ts-servidor.cjs');
 const PAPX = require('../lib/papeles-prueba.cjs');
 const ENV = require('../lib/envios-prueba.cjs');
 const LLX = require('../lib/llamada-prueba.cjs');
@@ -246,6 +246,43 @@ async function parteB() {
     const pu = (await LIB.envioDe(S, m4.numero)).tramos[0].puedeQuitar, qt = await ACC.tramoQuitar(m4.leg, 'Tarde');
     ok(f1.ok && pu === false && !qt.ok && await estado(m4.leg) === 'picked_up', `después de recoger ya no se quita (foto ${f1.ok}, puedeQuitar ${pu}, quitar «${qt.mensaje}», ${await estado(m4.leg)})`);
 
+    console.log('\n4b. (9w-12h3) La evidencia, los links y los términos del fijo');
+    como(S);
+    const eP = await LIB.envioDe(S, m4.numero), pr5 = eP.tramos[0].pruebas;
+    ok(pr5.length === 1 && pr5[0].tipo === 'recogida' && /^[0-9a-f-]{36}$/.test(pr5[0].foto) && pr5[0].purgada === false && eP.puede.fotos === true && pr5[0].repartidor === 'Tomás Prueba', 'la evidencia del tramo: la foto al recoger por su id (se abre por la ruta privada), de quién y cuándo');
+    ok(!/privado\//.test(JSON.stringify(eP)), 'el detalle nunca lleva la llave del archivo en el almacén');
+    await atrasar(`update media set purged_at = now() where id = $1::uuid`, [pr5[0].foto]);
+    ok((await LIB.envioDe(S, m4.numero)).tramos[0].pruebas[0].purgada === true, 'si el barrido ya quitó la foto, el detalle lo dice (no se ofrece abrirla)');
+    const lk = await E.nuevoLink({ userId: pide }, m4.numero, 'follow');
+    const eL = await LIB.envioDe(S, m4.numero), l0 = eL.links.find((x) => x.rol === 'follow');
+    ok(lk.ok && !!l0 && l0.vivo === true && l0.revocado === null && eL.puede.revocar === true && !JSON.stringify(eL).includes(lk.token), 'los links del envío: el de «Compartir» sale vivo, y nunca su token ni su huella');
+    como(SOLO_VER);
+    ok(!(await ACC.lkRevocar(l0.id, 'Sin permiso')).ok && (await E.mirarLink(lk.token, null)) !== 'no', 'sin «Transacciones › aprobar» no se revoca');
+    como({ ...S, cities: ['alw'] });
+    ok(!(await ACC.lkRevocar(l0.id, 'Otra ciudad')).ok && (await E.mirarLink(lk.token, null)) !== 'no', 'otra ciudad no lo revoca');
+    como({ ...S, id: pide });
+    ok(!(await ACC.lkRevocar(l0.id, 'Es mi envío')).ok && (await E.mirarLink(lk.token, null)) !== 'no', 'el equipo no revoca el link de lo que pidió su propia persona');
+    como(S);
+    ok(!(await ACC.lkRevocar(l0.id, '  ')).ok && !(await ACC.lkRevocar('nada', 'Motivo')).ok && (await E.mirarLink(lk.token, null)) !== 'no', 'sin motivo, o con un link que no existe, no se revoca');
+    const rv = await ACC.lkRevocar(l0.id, 'Se compartió por error');
+    ok(rv.ok && (await E.mirarLink(lk.token, null)) === 'no' && (await LIB.envioDe(S, m4.numero)).links.find((x) => x.id === l0.id).revocado !== null, 'revocar con motivo: el link ya no abre y el detalle lo dice');
+    ok((await nota('reparto.link.revocar', l0.id)) === 'Se compartió por error', 'y queda en la auditoría con su motivo');
+    ok(!(await ACC.lkRevocar(l0.id, 'Otra vez')).ok, 'un link ya revocado no se revoca de nuevo');
+    // Los términos del fijo, solo lectura: la propuesta, la vigente y lo terminado.
+    const TE = cargar('apps/web/lib/repartidor-terminos.ts', { './db': B });
+    const dFijo = X.fijo;
+    const t1 = await TE.proponerTerminos(X.NEG, admin, dFijo, { turno: 'Cena de lunes a viernes', pagoCents: 300, periodo: 'weekly' });
+    const tp = await LIB.terminosDe(S, X.uFijo);
+    ok(t1.ok && tp.length === 1 && tp[0].estado === 'propuesta' && tp[0].pagoCents === 300 && tp[0].periodo === 'weekly' && tp[0].turno === 'Cena de lunes a viernes' && tp[0].negocio.length > 0, 'los términos propuestos por el negocio salen como «propuesta», con turno, pago y cada cuánto');
+    await TE.responderTerminos(X.uFijo, t1.id, true);
+    const t2 = await TE.proponerTerminos(X.NEG, admin, dFijo, { turno: 'Fines de semana', pagoCents: 450, periodo: 'biweekly' });
+    await TE.responderTerminos(X.uFijo, t2.id, true);
+    const tv = await LIB.terminosDe(S, X.uFijo);
+    ok(tv.length === 2 && tv[0].estado === 'vigente' && tv[0].pagoCents === 450 && tv[1].estado === 'terminada' && tv[1].motivo === 'cambiaron' && tv[1].termino !== null, 'la vigente y la que terminó cuando el fijo aceptó otra (con su motivo)');
+    ok((await LIB.terminosDe({ ...S, puede: (a, b) => a === 'dlv' }, X.uFijo)) === null && (await LIB.terminosDe({ ...S, puede: (a, b) => a === 'tx' }, X.uFijo)) === null && (await LIB.terminosDe({ ...S, cities: ['alw'] }, X.uFijo)).length === 0 && (await LIB.terminosDe(S, 'no-es-uuid')) === null,
+      'solo con «Repartidores › ver» Y «Transacciones › ver»; de otra ciudad, nada; un id raro, nada');
+    ok((await LIB.terminosDe(S, uIndep)).length === 0, 'un independiente no tiene términos (no es de ningún negocio)');
+
     console.log('\n5. El dinero: devolver al cliente, ajuste y reclamo');
     // Un tramo entregado y cobrado de verdad (retenido por el simulador, cobrado al entregar): la devolución sale por la pasarela del simulador.
     const mm = await nuevo({ userId: pide }, { ciudad: 'hzl', tipo: 'fetch', miLugar: lugar(P.sur, '300 S Church St') });
@@ -329,6 +366,13 @@ async function parteB() {
     const fx = des.filas.find((x) => x.id === pf);
     ok(!!fx && fx.estado === 'failed' && fx.codigo === 'account_closed' && fx.monto === 4000 && fx.repartidor.startsWith('Inés') && des.enCamino === antes.enCamino + 1, 'pagos fallidos: el que el banco devolvió, con su código; y cuántos van en camino');
     ok((await LIB.pagosFallidos({ ...S, cities: ['alw'] })).filas.every((x) => x.ciudad === 'alw') && (await LIB.pagosFallidos({ ...S, puede: () => false })).filas.length === 0, 'por ciudad del rol y solo con «Transacciones › ver»');
+    // 9w-12h3 · La corrida de cada lunes y los «Cobrar ahora» por día: solo sumas, por ciudad del rol y con «Transacciones › ver».
+    await pago(uOtroRep, 'weekly', 2500, 'paid', 3);
+    const cc = await LIB.corridasYCobros(S), sem = cc.corridas.find((x) => x.semana === '2099-W01');
+    ok(!!sem && sem.pagos === 2 && sem.montoCents === 6500 && sem.pagados === 1 && sem.fallidos === 1 && sem.enCamino === 0, `la corrida de la semana: 2 pagos, $65.00, 1 pagado y 1 fallido (${JSON.stringify(sem)})`);
+    const hoyEste = cc.cobros[0];
+    ok(!!hoyEste && hoyEste.cobros >= 1 && hoyEste.montoCents >= 1000 && Object.keys(hoyEste).sort().join(',') === 'cargoCents,cobros,dia,fallidos,montoCents', 'los «Cobrar ahora» por día: cuántos y cuánto, sin una persona');
+    ok(!/[0-9a-f]{8}-[0-9a-f]{4}/.test(JSON.stringify(cc)) && (await LIB.corridasYCobros({ ...S, puede: () => false })) === null && (await LIB.corridasYCobros({ ...S, cities: ['alw'] })).corridas.every((x) => x.semana !== '2099-W01'), 'sin ningún id de persona; sin «Transacciones › ver» nada; de otra ciudad no entra lo de Hazleton');
     const iF = des.filas.findIndex((x) => x.id === pf);
     ok(!(await LIB.pagosFallidos(S, fx.cursor)).filas.some((x) => x.id === pf) && (iF === 0 || (await LIB.pagosFallidos(S, des.filas[iF - 1].cursor)).filas[0]?.id === pf), 'pagos fallidos por cursor: después de uno sigue el que viene, nunca él mismo');
     // Costos › Connect: cada llave cambia la cuenta; la fórmula la pone la base.

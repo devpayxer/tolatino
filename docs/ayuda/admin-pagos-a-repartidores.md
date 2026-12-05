@@ -54,6 +54,10 @@ con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: e
   los payouts de las cuentas de repartidores.
 - **Interruptores apagados** (de fábrica): la base no deja retener tramos ni crear pagos. «Cobrar ahora» tiene su propio interruptor.
 
+## La corrida de cada lunes y «Cobrar ahora» por día
+- En Repartidores › **Pagos y costos** hay dos listas de solo lectura, con «Transacciones: ver»: **Corrida de cada lunes** (por semana: cuántos pagos, el total, cuántos pagados, en camino o fallidos; «Con fallidos» si alguno falló) y **«Cobrar ahora» por día** (hora del este: cuántos cobros, el total y el cargo). Son sumas: no muestran personas ni cuentas. Un pago fallido se atiende en la lista de abajo, en el 360° de la persona.
+- Un rol de una ciudad ve solo las sumas de sus ciudades.
+
 ## Preguntas frecuentes
 - **¿Puedo cambiar un asiento mal puesto?** No: se corrige con un ajuste que dice por qué.
 - **¿Por qué un repartidor tiene saldo pero poco disponible?** Tiene una disputa abierta o un pago fallido cuya transferencia no ha vuelto.
@@ -118,6 +122,10 @@ Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view 
 - **Reconciliation:** the daily reconciliation also compares leg charges, their refunds, each payout's transfer, its reversals and the payouts of driver
   accounts.
 - **Switches off** (factory default): the database does not allow holding legs or creating payouts. «Cash out now» has its own switch.
+
+### Every Monday's run and “Cash out now” by day
+- In Drivers › **Payouts and costs** there are two read-only lists, with “Transactions: view”: **Every Monday's run** (per week: how many payouts, the total, how many paid, on the way or failed; “With failures” if any failed) and **“Cash out now” by day** (Eastern time: how many cash-outs, the total and the fee). They are sums: they show no people or accounts. A failed payout is handled in the list below, in the person's 360°.
+- A city role sees only the sums for its cities.
 
 ### FAQ
 - **Can I change a wrong entry?** No: it is fixed with an adjustment that says why.

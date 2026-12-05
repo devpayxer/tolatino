@@ -18,6 +18,15 @@ _Pantallas: Super Admin › Repartidores › Tarifas (y el 360° de un repartido
 - **Ciudad que no está abierta** (`soon` u `off`): se ve, no se edita. En `beta` sí se edita.
 - **Tu propia cuenta** de repartidor, o una que se juntó con la tuya: no la pausas; lo decide otra persona del equipo.
 
+## Cancelar, buscar, «Cobrar ahora» y lo que no se manda
+- **Dos tarjetas más en Tarifas.** «Cancelar, buscar y el precio que se muestra»: el cargo por cancelar con el repartidor en camino, los minutos de búsqueda y cuánto dura el precio que se le mostró a la persona. «Cobrar ahora»: el cargo fijo, el umbral, el cargo después del umbral, el mínimo para cobrar y las veces al día. Se cambian como el resto (− / +, «Revisar y guardar», motivo, «Guardar»): cada cambio es una tarifa nueva con su límite, su motivo y su auditoría. Los montos de «Cobrar ahora» piden además «Transacciones: aprobar».
+- **Lo que no se manda** (pestaña junto a Tarifas, «Repartidores › Lo que no se manda»): la lista que quien pide un Envío o un Mandao tiene que aceptar y lo más que puede declarar de valor. Un cambio es una versión nueva con su motivo; no se edita ni se borra una anterior. Quien pida después acepta la lista nueva. El valor declarado puede bajar, nunca pasar de $100 (el techo que fijó el abogado). Se mira con «Planes: ver»; se cambia con «Planes: aprobar» y un rol de todas las ciudades.
+
+## Qué pasa si… (lo nuevo)
+- **Dos personas cambian la lista a la vez:** la segunda ve «Alguien cambió esta lista» y la abre de nuevo; nada se pisa.
+- **Subes el valor declarado de $100:** no se guarda; la base lo impone igual.
+- **Bajas el valor a $50 y alguien declara $60:** no pasa; el aviso le dice «hasta $50».
+
 ## Preguntas frecuentes
 - **¿Por qué no cambió una oferta que ya estaba en camino?** Porque se paga como se ofreció.
 - **¿Puedo simular sin guardar?** Sí; el simulador no cambia nada.
@@ -39,6 +48,15 @@ _Pantallas: Super Admin › Repartidores › Tarifas (y el 360° de un repartido
 - **Peak hour crossing midnight** (say 10 pm to 2 am): stored as two windows and shown as one.
 - **A city that is not open** (`soon` or `off`): visible, not editable. `beta` is editable.
 - **Your own** driver account, or one merged with yours: you cannot pause it; another team member decides.
+
+### Cancelling, searching, “Cash out now” and what is not sent
+- **Two more cards in Rates.** “Cancel, search and the price shown”: the fee for cancelling with the driver on the way, the search minutes and how long the price shown to the person lasts. “Cash out now”: the flat fee, the threshold, the fee after the threshold, the minimum to cash out and the times per day. They change like the rest (− / +, “Review and save”, reason, “Save”): every change is a new rate with its limit, reason and audit trail. The “Cash out now” amounts also need “Transactions: approve”.
+- **What is not sent** (a tab next to Rates, “Drivers › What is not sent”): the list that whoever requests a Delivery or an Errand must accept, and the most they can declare as value. A change is a new version with its reason; an earlier one is never edited or deleted. Whoever requests next accepts the new list. The declared value can go down, never above $100 (the ceiling the lawyer set). View with “Plans: view”; change with “Plans: approve” and a role for all cities.
+
+### What happens if… (new)
+- **Two people change the list at once:** the second sees “Someone changed this list” and opens it again; nothing is overwritten.
+- **You raise the declared value above $100:** it is not saved; the database enforces it too.
+- **You lower the value to $50 and someone declares $60:** it does not go through; the message says “up to $50”.
 
 ### FAQ
 - **Why did an offer already on its way not change?** It is paid as it was offered.

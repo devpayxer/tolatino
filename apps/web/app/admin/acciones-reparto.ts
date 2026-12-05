@@ -8,6 +8,7 @@ import { staff } from "@/lib/admin";
 import { PASOS_QUITABLES } from "@/lib/admin-reparto-9w";
 import { asientoDelEquipo, devolverTramo } from "@/lib/repartidor-dinero";
 import { reasignarTramo } from "@/lib/repartidor-ofertas";
+import { revocarLinkEquipo } from "@/lib/reparto-links-admin";
 import { decidirAntecedentes, enlaceDocumento, revisarDocumento, RECHAZOS, type Rechazo } from "@/lib/repartidor-papeles";
 import { db } from "@/lib/db";
 import { esSuPersona } from "@/lib/su-persona";
@@ -78,6 +79,18 @@ export async function tramoQuitar(tramo: string, motivo: string): Promise<ResAdm
   if (!r.ok) return no(es ? r.msg.es : r.msg.en);
   listo();
   return { ok: true, mensaje: E2("Quitado. El tramo vuelve a buscar repartidor y quedó en la auditoría.", "Removed. The leg goes back to looking for a driver and it’s in the audit log.") };
+}
+
+/* 9w-12h3 · Revocar un link del envío (el de la otra persona, el de quien envía o el de «Compartir»): deja de abrir. Con motivo y auditoría; lo suyo lo decide otra persona. */
+export async function lkRevocar(link: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s || !s.puede("tx", "aprobar")) return no(E2("Tu rol no revoca links.", "Your role does not revoke links."));
+  if (!ID.test(String(link ?? ""))) return no(E2("Ese link ya no está.", "That link is no longer there."));
+  const r = await revocarLinkEquipo(s, String(link), String(motivo ?? ""));
+  if (!r.ok) return no(es ? r.msg.es : r.msg.en);
+  listo();
+  return { ok: true, mensaje: E2("Link revocado: ya no abre. Quedó en la auditoría.", "Link revoked: it no longer opens. It’s in the audit log.") };
 }
 
 /* Papeles: el enlace de 5 minutos para ver un documento (queda atado a esta sesión) y la revisión. */

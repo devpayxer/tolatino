@@ -16753,6 +16753,9 @@ const guardianes = {
       [L + "reparto-envios.ts", "moverTramo", N, String.raw`db\(\), String\(quien\.userId\), l\.negocio`, /tramo_mover\(/],
       [L + "reparto-envios.ts", "modoTramo", P, String.raw`db\(\), String\(quien\.userId\), l\.pide, l\.repartidor`, /tramo_modo\(/],
       [L + "reparto-envios.ts", "modoTramo", N, String.raw`db\(\), String\(quien\.userId\), l\.negocio`, /tramo_modo\(/],
+      // (5 dic · 9w-12h3) Revocar el link de un envío desde el Super Admin: lo pidió o lo lleva su persona, o es de un negocio suyo.
+      [L + "reparto-links-admin.ts", "revocarLinkEquipo", P, String.raw`c, s\.id, k\.pide, \.\.\.\(k\.usuarios \?\? \[\]\)`, /update shipment_links/],
+      [L + "reparto-links-admin.ts", "revocarLinkEquipo", N, String.raw`c, s\.id, k\.negocio`, /update shipment_links/],
     ];
     for (const [f, fn, regla, args, escribe] of SITIOS) {
       const b = cuerpoFn(sinComent(f), fn), m = new RegExp(String.raw`\n\s*if \(await ${regla}\(${args}\)\) return [^\n]*`).exec(b);
@@ -16860,7 +16863,7 @@ const guardianes = {
       [A + "acciones-crecimiento.ts"]: { destacadoFijar: ["fijarDestacado"], destacadoRetirar: ["retirarDestacado"], destacadoEvtFijar: ["fijarDestacadoEvento"], patrocinioTerminar: ["terminarPorAdmin"],
         patrocinioEventoTerminar: ["terminarPorAdminEvento"] },
       [A + "acciones-conciliacion.ts"]: { alertaDecidir: ["decidirRevision"], alertaNota: ["notaAlerta"], conciliacionNota: ["notaDiferencia"] }, [A + "acciones-repartidores.ts"]: { dlvResolver: ["resolverIncidencia"] },
-      [A + "acciones-reparto.ts"]: { repDevolver: ["devolverTramo"], repAjuste: [], repReclamo: [], tramoQuitar: ["reasignarTramo"] },
+      [A + "acciones-reparto.ts"]: { repDevolver: ["devolverTramo"], repAjuste: [], repReclamo: [], tramoQuitar: ["reasignarTramo"], lkRevocar: ["revocarLinkEquipo"] },
       [ACO]: { tomarCaso: ["abrir"], asignarCaso: ["repartir"], tomarLote: ["repartir"], equipoDeCola: [], tomarSiguiente: [],
         ...Object.fromEntries(["decidirSello", "decidirNuevo", "decidirLicencia", "decidirReclamo", "decidirCambio", "decidirDisputa", "decidirNoche", "decidirRenta", "decidirEstafa", "pausaEstafa", "decidirVivienda",
           "decidirMedios", "decidirVideo", "decidirRec", "decidirRep", "chatOcultarMensaje", "decidirChat", "crearSemilla"].map((x) => [x, ["abrir"]])),
@@ -16880,7 +16883,7 @@ const guardianes = {
       [A + "acciones-crecimiento.ts", ["enlaceCrear", "enlaceRetirar", "enlaceEscaneos", "campanaCrear", "campanaContar", "campanaAprobar", "campanaRetirar", "destacadoBuscar", "destacadoEvtBuscar", "promotorNombrar", "codigoRetirar", "landingFecha"],
         "enlaces, campañas, búsquedas, promotores (su persona: equipoNoActuaSobreSuPersona) y la fecha de la portada: no son de un negocio"],
       [A + "acciones-conciliacion.ts", ["conciliarOtraVez", "alertaPreguntar"], "conciliar otra vez un día entero o preguntar a la pasarela (la misma consulta del barrido, sin elegir nada); la nota de una diferencia pasa por notaDiferencia"],
-      [A + "acciones-tarifas.ts", ["tarifaGuardar", "tarifaAnular", "tarifaMalTiempo", "tarifaSimular"], "la tarifa de una ciudad y su simulador: no son de un negocio ni de una persona (el dinero: adminDineroConMotivo)"],
+      [A + "acciones-tarifas.ts", ["tarifaGuardar", "tarifaAnular", "tarifaMalTiempo", "tarifaSimular", "prohGuardar"], "la tarifa de una ciudad y su simulador, y la lista de lo que no se manda de toda la plataforma: no son de un negocio ni de una persona (el dinero: adminDineroConMotivo)"],
       [A + "acciones-repartidores.ts", ["dlvAbrir", "dlvSancionar", "dlvLevantar", "dlvPausarPagos"], "lo de una persona repartidora (su persona: equipoNoActuaSobreSuPersona; pausarPagos lo pregunta con esSuPersona); abrir una incidencia no decide nada"],
       [A + "acciones-reparto.ts", ["papelEnlace", "papelRevisar", "antDecidir"], "los papeles y los antecedentes de una persona repartidora (su persona: equipoNoActuaSobreSuPersona; revisarDocumento y decidirAntecedentes lo preguntan con esSuPersona antes de escribir); ver el archivo es un enlace de 5 minutos atado a la sesión"],
       [ACO, ["colaVisibilidad", "feriadoEquipo", "quitarFeriadoEquipo"], "quién ve cada cola y los feriados del equipo: no son de un caso"],
@@ -26630,6 +26633,48 @@ const guardianes = {
     }
   },
 
+  /* 5 dic (9w-12h3) · prohibidosYLinksDelEquipo: lo que el Super Admin controla del reparto lleva motivo y auditoría, y su tope no vuelve al código.
+     (1) lib/reparto-prohibidos.ts: nuevaListaProhibidos pide «Planes › aprobar» y el motivo (3 a 200), toma el candado y compara la versión que vio quien la
+     cambia, guarda quién y el motivo en la fila (solo inserción) y lo pasa a auditar (reason: m); ningún otro archivo de apps/ inserta en
+     shipment_prohibited_lists. (2) crearEnvio no trae un tope fijo: solo el techo legal (VALOR_TECHO_CENTS) y el tope de la lista vigente (enc.max).
+     (3) lib/reparto-links-admin.ts: revocarLinkEquipo pide «Transacciones › aprobar», el motivo (3 a 200), acota a las ciudades del rol, bloquea la fila y
+     audita con el motivo; la única otra escritura de revoked_at del equipo no existe (solo lib/reparto-envios.ts, por quien pide). Al revés: alrevesRepartoAdmin. */
+  prohibidosYLinksDelEquipo() {
+    const G = "prohibidosYLinksDelEquipo", LP = "apps/web/lib/reparto-prohibidos.ts", LK = "apps/web/lib/reparto-links-admin.ts", RE = "apps/web/lib/reparto-envios.ts";
+    for (const f of archivos.filter((x) => /^apps\/.+\.tsx?$/.test(x) && x !== LP)) {
+      const t = sinComent(f);
+      if (/insert into shipment_prohibited_lists\b/.test(t)) falla(G, f, 0, `solo ${LP} inserta una versión de la lista de prohibidos (con su motivo y su auditoría)`);
+    }
+    const parte = (t, fn) => { const i = t.indexOf(`export async function ${fn}(`), j = t.indexOf("\nexport ", i + 10); return i < 0 ? "" : t.slice(i, j < 0 ? undefined : j); };
+    if (!existsSync(LP)) falla(G, LP, 0, "no existe");
+    else {
+      const c = parte(sinComent(LP), "nuevaListaProhibidos");
+      if (!c) falla(G, LP, 0, "falta nuevaListaProhibidos");
+      else {
+        if (!/if \(!s\.puede\("plan", "aprobar"\)\) return no\(/.test(c)) falla(G, LP, 0, "nuevaListaProhibidos: solo el equipo con «Planes › aprobar»");
+        if (!/const m = String\(motivo \?\? ""\)\.replace\(\/\\s\+\/g, " "\)\.trim\(\);\n\s+if \(m\.length < 3 \|\| m\.length > 200\) return no\(/.test(c)) falla(G, LP, 0, "nuevaListaProhibidos: pide el motivo (de 3 a 200)");
+        if (!/pg_advisory_xact_lock\(hashtext\('prohibidos'\)\)/.test(c) || !/\(antes\?\.id \?\? null\) !== \(vista \?\? null\)/.test(c)) falla(G, LP, 0, "nuevaListaProhibidos: con el candado y la versión que vio quien la cambia");
+        if (!/created_by, reason\) values \(\$1::jsonb, \$2, \$3::uuid, \$4\)/.test(c)) falla(G, LP, 0, "nuevaListaProhibidos: la fila guarda quién y el motivo");
+        if (!/await auditar\(c, \{[\s\S]*?reason: m \}\);/.test(c)) falla(G, LP, 0, "nuevaListaProhibidos: la auditoría lleva el motivo (reason: m)");
+        if (!/maxCents > VALOR_TECHO_CENTS/.test(c)) falla(G, LP, 0, "nuevaListaProhibidos: el valor declarado no pasa del techo legal");
+      }
+    }
+    if (!existsSync(LK)) falla(G, LK, 0, "no existe");
+    else {
+      const c = parte(sinComent(LK), "revocarLinkEquipo");
+      if (!c) falla(G, LK, 0, "falta revocarLinkEquipo");
+      else {
+        if (!/if \(!s\.puede\("tx", "aprobar"\)\) return no\(/.test(c)) falla(G, LK, 0, "revocarLinkEquipo: solo el equipo con «Transacciones › aprobar»");
+        if (!/if \(m\.length < 3 \|\| m\.length > 200\) return no\(/.test(c)) falla(G, LK, 0, "revocarLinkEquipo: pide el motivo (de 3 a 200)");
+        if (!/\(\$2::text\[\] is null or k\.city_id = any\(\$2::text\[\]\)\) for update of k/.test(c)) falla(G, LK, 0, "revocarLinkEquipo: acota a las ciudades del rol y bloquea la fila");
+        if (!/revoked_by = \$2::uuid/.test(c) || !/await auditar\(c, \{[\s\S]*?reason: m \}\);/.test(c)) falla(G, LK, 0, "revocarLinkEquipo: guarda quién revoca y audita con el motivo");
+      }
+    }
+    for (const f of archivos.filter((x) => /^apps\/.+\.tsx?$/.test(x) && x !== LK && x !== RE)) if (/update shipment_links set revoked_at/.test(sinComent(f))) falla(G, f, 0, `solo ${RE} (quien pide) y ${LK} (el equipo, con motivo) revocan un link`);
+    const t = existsSync(RE) ? sinComent(RE) : "";
+    if (/\bVALOR_MAX_CENTS\b/.test(t) || !/\bVALOR_TECHO_CENTS\b/.test(t) || !/if \(valor > enc\.max\)/.test(t)) falla(G, RE, 0, "crearEnvio: el tope del valor declarado sale de la lista vigente (enc.max); solo el techo legal va fijo (VALOR_TECHO_CENTS)");
+  },
+
   /* 3 dic (9w-1) · cotizacionManda: el monto de un viaje se calcula UNA vez, en la base, y lo que se cobra y se paga sale de la cotización guardada.
      (1) La cuenta vive en una sola función viva (cotizacion_calcular); cotizar_tramo la usa y no hace la suya; ninguna otra función viva de las
      migraciones lee los montos de la tarifa (por entrega, por milla, mínimo, extras, cargos). (2) La propina no entra en la cuenta (va aparte, 100 % del
@@ -26890,7 +26935,7 @@ const guardianes = {
     // su persona, y un reclamo solo de un tramo que esa persona cobró y hasta lo que ganó (candado del tramo). (9) Los Costos son de toda la plataforma: solo un rol
     // de todas las ciudades. (10) Las lecturas sin N+1 (ningún await dentro de un for) y la pantalla sin nada crudo: ni códigos con «_» cambiados por espacios, ni
     // la ciudad por su id, ni «1 cuentas».
-    const PERMISO = { repDevolver: '"tx", "aprobar"', repAjuste: '"tx", "aprobar"', repReclamo: '"tx", "aprobar"', tramoQuitar: '"tx", "aprobar"', papelEnlace: '"dlv", "aprobar"', papelRevisar: '"dlv", "aprobar"', antDecidir: '"conf", "aprobar"' };
+    const PERMISO = { repDevolver: '"tx", "aprobar"', repAjuste: '"tx", "aprobar"', repReclamo: '"tx", "aprobar"', tramoQuitar: '"tx", "aprobar"', papelEnlace: '"dlv", "aprobar"', papelRevisar: '"dlv", "aprobar"', antDecidir: '"conf", "aprobar"', lkRevocar: '"tx", "aprobar"' };
     for (const c of trozos) {
       const n = /^(\w+)/.exec(c)?.[1] ?? "?", cuerpo = c.slice(0, c.search(/\n}\n/) > 0 ? c.search(/\n}\n/) : c.length);
       const pide = /s\.puede\(([^)]*)\)/.exec(cuerpo)?.[1];
@@ -28456,9 +28501,10 @@ const guardianes = {
     for (const [re, que] of pide) if (!re.test(a)) falla(G, MIG, 0, `shipments_antes: ${que}`);
     if (!existsSync(L)) return falla(G, L, 0, "falta");
     const l = sinComent(L), cr = cuerpoFn(l, "crearEnvio");
-    if (!/export const VALOR_MAX_CENTS = 10_000;/.test(l)) falla(G, L, 0, "VALOR_MAX_CENTS = 10_000 ($100)");
+    if (!/export const VALOR_TECHO_CENTS = 10_000;/.test(l)) falla(G, L, 0, "VALOR_TECHO_CENTS = 10_000 ($100, el techo del abogado; el tope vigente sale de la lista)");
+    if (/\bVALOR_MAX_CENTS\b/.test(l)) falla(G, L, 0, "el tope del valor declarado ya no está fijo en el código: sale de shipment_prohibited_lists (lo cambia el Super Admin)");
     if (!/if \(a\.acepto !== true \|\| !ID\.test\(String\(a\.lista \?\? ""\)\)\) return no\(/.test(cr) || !/if \(enc\.lista !== String\(a\.lista\)\) return no\(/.test(cr)
-        || !/valor > VALOR_MAX_CENTS\) return no\(/.test(cr) || !/if \(valor > enc\.max\) return no\(/.test(cr) || !/if \(!enc\.on\) return no\(/.test(cr))
+        || !/valor > VALOR_TECHO_CENTS\) return no\(/.test(cr) || !/if \(valor > enc\.max\) \{ const tope = /.test(cr) || !/if \(!enc\.on\) return no\(/.test(cr))
       falla(G, L, 0, "crearEnvio: «Acepto» la lista vigente, el valor dentro del tope y el interruptor de la ciudad, antes de crear (con su mensaje ES/EN)");
   },
 

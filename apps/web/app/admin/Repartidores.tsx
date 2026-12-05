@@ -38,7 +38,7 @@ export function Repartidores({ tab, f, lista, incid, todas, puede, tarifas = fal
         `${cab.total} ${cab.total === 1 ? "person delivers" : "people deliver"} for a business · ${cab.linea} online · ${cab.sancion} sanctioned · ${cab.incid} open ${cab.incid === 1 ? "incident" : "incidents"}`)
       : E2("Las personas que reparten para los negocios, sus entregas, incidencias y sanciones.", "The people who deliver for businesses, their deliveries, incidents and sanctions."), h1: desk ? 26 : 22 },
     { type: "tabs", items: [{ l: E2("Repartidores", "Drivers"), on: tab === "lista", onClick: () => router.push(path) }, { l: E2("Incidencias", "Incidents"), n: cab?.incid ? String(cab.incid) : undefined, on: tab === "incid", onClick: () => router.push(`${path}?tab=incid`) },
-      ...(tarifas ? [{ l: E2("Tarifas", "Rates"), on: false, onClick: () => router.push(`${path}/tarifas`) }] : []),
+      ...(tarifas ? [{ l: E2("Tarifas", "Rates"), on: false, onClick: () => router.push(`${path}/tarifas`) }, { l: E2("Lo que no se manda", "What can't be sent"), on: false, onClick: () => router.push(`${path}/prohibidos`) }] : []),
       // 9w-9b · Papeles por revisar (Colas › Repartidores) y los pagos y costos del dinero de los repartidores.
       { l: E2("Papeles", "Documents"), on: false, onClick: () => router.push("/admin/colas/repartidores") },
       ...(pagos ? [{ l: E2("Pagos y costos", "Payouts and costs"), on: false, onClick: () => router.push(`${path}/pagos`) }] : [])] },

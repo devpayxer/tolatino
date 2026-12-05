@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { requerir } from "@/lib/admin";
 import { rep360 } from "@/lib/repartidor-admin";
-import { tramosDeRepartidor } from "@/lib/admin-reparto-9w";
+import { terminosDe, tramosDeRepartidor } from "@/lib/admin-reparto-9w";
 import { antecedentesDe } from "@/lib/repartidor-papeles";
 import { movimientos, saldoRepartidor } from "@/lib/repartidor-dinero";
 import { Repartidor360 } from "../../Repartidor360";
@@ -16,6 +16,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const saldo = await saldoRepartidor(s, id), libro = saldo ? await movimientos({ staff: s }, id, null, 8) : null;
   // 9w-9b · Antecedentes (Confianza › ver) y los tramos de un reclamo (Transacciones › ver).
   const ant = await antecedentesDe(s, id), tramos = saldo ? await tramosDeRepartidor(s, id) : [];
+  // 9w-12h3 · Los términos del fijo con su negocio (solo lectura: Repartidores › ver y Transacciones › ver).
+  const terminos = await terminosDe(s, id);
   // 30 nov (0258 · revisión de Fable, I2) · Su propia persona: sin sancionar ni levantar (sancionar y levantarSancion lo vuelven a exigir).
-  return <Repartidor360 r={r} saldo={saldo} libro={libro?.filas ?? []} ant={ant} tramos={tramos} puede={{ editar: s.puede("dlv", "editar"), sancionar: s.puede("dlv", "retirar") && !r.suya, banear: s.role === "admin", usuarios: s.puede("usr", "ver"), pausar: s.puede("tx", "aprobar") && !r.suya }} />;
+  return <Repartidor360 r={r} saldo={saldo} libro={libro?.filas ?? []} ant={ant} tramos={tramos} terminos={terminos} puede={{ editar: s.puede("dlv", "editar"), sancionar: s.puede("dlv", "retirar") && !r.suya, banear: s.role === "admin", usuarios: s.puede("usr", "ver"), pausar: s.puede("tx", "aprobar") && !r.suya }} />;
 }
