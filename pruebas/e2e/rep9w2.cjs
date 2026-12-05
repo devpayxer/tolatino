@@ -32,6 +32,8 @@ const usd = (c) => `$${(Number(c) / 100).toFixed(2)}`;
   const suelta = (...a) => enFila(() => conSp(() => C.query(...a)));
   const B = { db: () => ({ query: suelta }), tx: (f) => enFila(() => conSp(() => f(C))) };
   const v1 = async (q, p = []) => (await suelta(q, p)).rows[0];
+  // 9w-12 · Los tramos son de verdad (llave foránea de 0278): pruebas/lib/repartidor-dinero.cjs › tramo / estadoTramo.
+  const tramoReal = (o) => M.tramo((t) => suelta(t), v1, o), aEstado = (id, e, d) => M.estadoTramo((t) => suelta(t), v1, id, e, d);
   const t0 = Date.now();
   try {
     const { RD, P, avisados } = M.montar(B);
@@ -51,13 +53,15 @@ const usd = (c) => `$${(Number(c) / 100).toFixed(2)}`;
     let sinRep = 0, propinas = 0, falloRet = 0;
     for (let i = 0; i < 200; i++) {
       const leg = base + i, q = await M.cotizacion(v1, 800 + ((i * 137) % 9000));
+      await tramoReal({ id: leg, cliente: cli, estado: i % 20 === 7 ? 'searching' : 'accepted', drv: i % 20 === 7 ? null : D[i % 8] });
       const r = await RD.retenerTramo({ tramo: leg, clase: 'leg', quien: cli, pm: M.PM, llave: `sem-${leg}`, cotizacion: q.id });
       if (!r.ok || r.estado !== 'retenido') { falloRet++; continue; }
-      if (i % 20 === 7) { sinRep += await RD.sinRepartidor(leg); continue; }
+      if (i % 20 === 7) { await aEstado(leg, 'no_driver'); sinRep += await RD.sinRepartidor(leg); continue; }
       const drv = D[i % 8];
       if (i % 4 === 0) { const t = await RD.retenerTramo({ tramo: leg, clase: 'tip', quien: cli, pm: M.PM, llave: `prop-${leg}`, propinaCents: 100 + (i % 7) * 50 }); if (t.ok) propinas++; }
       const c = await RD.cobrarTramo(r.cobro, drv);
       if (!c.ok) { falloRet++; continue; }
+      await aEstado(leg, 'delivered', drv);
       await RD.asentarEntrega(leg);
       tramos.push({ leg, drv, cobro: r.cobro, q });
     }
@@ -73,8 +77,11 @@ const usd = (c) => `$${(Number(c) / 100).toFixed(2)}`;
     let extras = 0;
     for (let k = 0; k < 10; k++) {
       const leg = base + 500 + k, q = await M.cotizacion(v1, 2000 + k * 300);
+      // La cancelación se cobra con el repartidor en camino (aceptado); la vuelta, volviendo.
+      await tramoReal({ id: leg, cliente: cli, estado: k < 5 ? 'accepted' : 'returning', drv: D[k % 8] });
       const x = await RD.cobrarAlRepartidor({ tramo: leg, clase: k < 5 ? 'cancel' : 'return', quien: cli, pm: M.PM, llave: `ext-${leg}`, cotizacion: q.id, repartidor: D[k % 8] });
       if (x.ok) extras++;
+      await aEstado(leg, k < 5 ? 'cancelled' : 'returned', D[k % 8]);   // un repartidor lleva un tramo a la vez (delivery_legs_uno_en_curso)
     }
     ok(extras === 10, `5 cancelaciones y 5 vueltas cobradas, enteras al repartidor (${extras})`);
     // Repetir la entrega no paga dos veces.

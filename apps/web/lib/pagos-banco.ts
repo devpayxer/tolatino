@@ -47,7 +47,10 @@ export async function registrarPayout(cuenta: string, o: Record<string, unknown>
      select $1::text, $2::text, a.business_id, coalesce(b.city_id, r.city_id), $3::int, $4::text, $5::date, $6::text from (select 1) x
        left join stripe_accounts a on a.stripe_account_id = $2::text left join businesses b on b.id = a.business_id
        left join driver_stripe_accounts r on r.stripe_account_id = $2::text   -- 9w-2 · el payout de un repartidor independiente (su ciudad)
-     on conflict (stripe_payout_id) do update set status = case when payouts.status in ('paid', 'failed', 'canceled') then payouts.status else excluded.status end,
+     -- 9w-12 (0278) · Fallido o cancelado no vuelven; pagado solo pasa a fallido (payout.failed días después de payout.paid: el banco lo devolvió tarde). El
+     -- pago de un repartidor sigue por su trigger (vuelve a su saldo y su transferencia se revierte). Guardián pagadoLuegoFallido.
+     on conflict (stripe_payout_id) do update set status = case when payouts.status in ('failed', 'canceled') then payouts.status
+                                                                when payouts.status = 'paid' and excluded.status <> 'failed' then payouts.status else excluded.status end,
        arrival_date = coalesce(excluded.arrival_date, payouts.arrival_date), failure_code = coalesce(excluded.failure_code, payouts.failure_code)`,
     [id, cuenta, Math.max(0, Math.round(Number(o.amount ?? 0))), estado, llega, o.failure_code ? String(o.failure_code).slice(0, 60) : null])).rowCount;
 }
