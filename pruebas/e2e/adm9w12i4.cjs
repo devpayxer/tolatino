@@ -1,9 +1,10 @@
 // 5 dic (9w-12i4) · Cierre del reparto, Super Admin: «Cancelar» y «Volver a buscar» desde el detalle del envío (plan §6.5), el expediente de la disputa de un tramo
 // (§3.7), las listas del reparto con cursor («Ver más») y «VIAJES · N» de Ganancias con el total. Dos partes:
 //   A. LA LIBRERÍA REAL en UNA transacción que se deshace (apps/web/lib/reparto-admin-vivo.ts y admin-disputas.ts, las acciones de acciones-reparto-vivo.ts, sobre
-//      reparto-envios.ts, repartidor-ofertas.ts y repartidor-dinero.ts con su simulador): cancelar (permiso, ciudad, su persona, motivo, un tramo ya recogido, nada
-//      cobrado, lo retenido se suelta, lo capturado se cuenta y NO se toca, el aviso, la auditoría), volver a buscar (solo «nadie lo tomó» y con lo retenido en pie),
-//      el expediente de la disputa, las páginas por cursor y el total de viajes.
+//      reparto-envios.ts, repartidor-ofertas.ts y repartidor-dinero.ts con su simulador): cancelar (permiso, ciudad, su persona, motivo, nunca con el repartidor
+//      en camino ni ya recogido, nada cobrado, lo retenido se suelta, lo cobrado de la ida entregada no se toca ni se manda a devolver, el aviso, la auditoría),
+//      volver a buscar (solo «nadie lo tomó» y sin cobros de tarjeta: un Envío de negocio; un Mandao no), el expediente de la disputa, las páginas por cursor y
+//      el total de viajes. Revisión de Opus (9w-12i4): el repartidor en camino, la ida y vuelta y volver a buscar un Mandao.
 //   B. LAS PANTALLAS SERVIDAS, a 390 y a 1440, con datos guardados de verdad (prepararGuardado: lo confirmado se deshace al final): el detalle con «Cancelar el
 //      envío» y «Volver a buscar» (tocar, escribir el motivo, confirmar), la disputa con su expediente y «Ver foto», «Ver más» de las corridas, los cobros y los términos.
 // Uso: PRUEBAS_URL=… DATABASE_URL=… node pruebas/e2e/adm9w12i4.cjs  (con correr.mjs --servir). Capturas en $ADM9W12I4_CAPTURAS (por defecto, la salida de las pruebas).
@@ -31,7 +32,7 @@ async function parteA() {
   console.log('A. La librería real');
   const X = await ENV.preparar();
   try {
-    const { B, suelta, v1, atrasar, E, D, RD, SUELTA, nuevo, tramos, abrir, asignar, retener, estado, foto, pide, otroUsuario, indep, uIndep, admin, P, lugar, recorrer } = X;
+    const { B, suelta, v1, atrasar, E, D, RD, SUELTA, nuevo, tramos, abrir, asignar, retener, estado, foto, pide, otroUsuario, indep, uIndep, admin, P, lugar, recorrer, NEG } = X;
     const AV = [], SES = { staff: null };
     const { VIVO, ACC, LIB, DIS } = montar(X, SES, AV);
     const S = { id: admin, role: 'admin', cities: [], ciudadesRol: [], puede: () => true };
@@ -42,81 +43,111 @@ async function parteA() {
     const aceptado = async () => { const m = await mandao(); const c = await abrir(m.id, m.leg); if (!c.ok) throw new Error(c.msg.es); const a = await asignar(m.leg, indep); if (!a.ok) throw new Error(a.msg.es); return m; };
     const cobros = async (leg) => (await suelta(`select kind, status, amount_cents, refunded_cents from leg_charges where leg_id = $1::bigint order by leg_charges.id`, [leg])).rows;
 
-    console.log('\n1. Cancelar un envío con repartidor en camino');
+    const buscando = async () => { const m = await mandao(); const c = await abrir(m.id, m.leg); if (!c.ok) throw new Error(c.msg.es); await retener(m.leg); return m; };
+    const envioNegocio = async () => { const x = await nuevo({ userId: pide, negocio: NEG }, { tipo: 'deliver', paga: 'business' }); if (!x.ok) throw new Error(`envío: ${x.msg.es}`); const [l] = await tramos(x.id); return { ...x, leg: l.id }; };
+
+    console.log('\n1. Con un repartidor en camino, el equipo no cancela (le quitaría lo de la cancelación)');
     como(S);
     const m1 = await aceptado();
     ok(await estado(m1.leg) === 'accepted' && (await cobros(m1.leg)).some((c) => c.kind === 'leg' && c.status === 'held'), 'un Mandao aceptado por Inés, con lo retenido en la tarjeta');
     const e1 = await LIB.envioDe(S, m1.numero);
-    ok(e1.puede.cancelar === true && (await LIB.envioDe(SOLO_VER, m1.numero)).puede.cancelar === false, 'el detalle ofrece «Cancelar» con «Transacciones › aprobar» y no con solo «ver»');
+    ok(e1.puede.cancelar === false && e1.enCamino === true, 'el detalle no ofrece «Cancelar» con el repartidor en camino, y lo dice (enCamino)');
     const no = async (r, rx, que, leg = m1.leg, est = 'accepted') => ok(!r.ok && rx.test(r.mensaje ?? r.msg?.es ?? '') && await estado(leg) === est, `${que} («${r.ok ? 'canceló' : r.mensaje ?? r.msg?.es}»)`);
-    como(SOLO_VER); await no(await ACC.envioCancelar(m1.numero, 'Sin permiso'), /no cancela/, 'sin «Transacciones › aprobar» no se cancela');
-    como({ ...S, cities: ['alw'] }); await no(await ACC.envioCancelar(m1.numero, 'Otra ciudad'), /ya no está/, 'de otra ciudad no se cancela');
-    como({ ...S, id: pide }); await no(await ACC.envioCancelar(m1.numero, 'Lo pedí yo'), /tuyo|lo decide otra persona/, 'el equipo no cancela lo que pidió su propia persona');
-    como({ ...S, id: uIndep }); await no(await ACC.envioCancelar(m1.numero, 'Lo llevo yo'), /tuyo|lo decide otra persona/, 'ni lo que lleva su propia cuenta');
+    await no(await ACC.envioCancelar(m1.numero, 'Quien lo pidió nos pidió cancelarlo'), /va en camino/, 'cancelar con el repartidor en camino: no, y dice por qué');
+    ok((await cobros(m1.leg)).filter((c) => c.kind === 'cancel').length === 0 && (await cobros(m1.leg)).some((c) => c.kind === 'leg' && c.status === 'held'), 'ni cobró la cancelación ni soltó lo retenido (el viaje sigue)');
+    como({ ...S, id: uIndep }); await no(await ACC.envioCancelar(m1.numero, 'Lo llevo yo'), /tuyo|lo decide otra persona/, 'el equipo no cancela lo que lleva su propia cuenta');
+    await E.moverTramo({ userId: uIndep, papel: 'driver' }, m1.leg, 'at_pickup');
+    como(S); await no(await ACC.envioCancelar(m1.numero, 'Ya llegó a recoger'), /va en camino/, 'en la recogida, tampoco', m1.leg, 'at_pickup');
+    ok(AV.length === 0 && !(await nota('reparto.cancelar', m1.id)), 'ningún intento rechazado avisó ni dejó auditoría');
+    // Inés queda libre para lo que sigue: el equipo la quita (vuelve a buscar, con su motivo), como «Quitar y reasignar».
+    const q1 = await E.moverTramo({ userId: admin, papel: 'admin', staff: S }, m1.leg, 'searching', { nota: 'Prueba: quitar para seguir' });
+    if (!q1.ok) throw new Error(`quitar: ${q1.msg.es}`);
+
+    console.log('\n2. Cancelar uno que busca repartidor (lo retenido se suelta, nada se cobra)');
+    const m2c = await buscando();
+    ok(await estado(m2c.leg) === 'searching' && (await cobros(m2c.leg)).some((c) => c.kind === 'leg' && c.status === 'held'), 'un Mandao buscando repartidor, con lo retenido');
+    ok((await LIB.envioDe(S, m2c.numero)).puede.cancelar === true && (await LIB.envioDe(SOLO_VER, m2c.numero)).puede.cancelar === false, 'el detalle ofrece «Cancelar» con «Transacciones › aprobar» y no con solo «ver»');
+    const noB = (r, rx, que) => no(r, rx, que, m2c.leg, 'searching');
+    como(SOLO_VER); await noB(await ACC.envioCancelar(m2c.numero, 'Sin permiso'), /no cancela/, 'sin «Transacciones › aprobar» no se cancela');
+    como({ ...S, cities: ['alw'] }); await noB(await ACC.envioCancelar(m2c.numero, 'Otra ciudad'), /ya no está/, 'de otra ciudad no se cancela');
+    como({ ...S, id: pide }); await noB(await ACC.envioCancelar(m2c.numero, 'Lo pedí yo'), /tuyo|lo decide otra persona/, 'el equipo no cancela lo que pidió su propia persona');
     como(S);
-    await no(await ACC.envioCancelar(m1.numero, ' '), /3 a 200/, 'sin motivo no se cancela');
-    await no(await ACC.envioCancelar(m1.numero, 'x'.repeat(201)), /3 a 200/, 'ni con un motivo de más de 200 letras');
-    await no(await ACC.envioCancelar('no es un número; drop', 'Motivo'), /ya no está/, 'un número raro: no hay envío');
-    ok(AV.length === 0 && !(await nota('reparto.cancelar', m1.id)), 'ningún intento fallido avisó ni dejó auditoría');
-    const antes = (await cobros(m1.leg)).filter((c) => c.kind === 'cancel').length;
-    const r1 = await ACC.envioCancelar(m1.numero, 'Quien lo pidió nos pidió cancelarlo');
-    ok(r1.ok && await estado(m1.leg) === 'cancelled', `cancelar con motivo: el tramo queda «cancelled» («${r1.mensaje}»)`);
-    const c1 = await cobros(m1.leg);
-    ok(c1.filter((c) => c.kind === 'cancel').length === antes && c1.every((c) => c.kind !== 'leg' || c.status === 'released'), 'no se cobró nada (ni la cancelación con repartidor en camino) y lo retenido se soltó');
-    ok(SUELTA.pis.length >= 1, `lo retenido se soltó por la función de siempre (sinRepartidorDetalle → soltarSuelta: ${SUELTA.pis.length})`);
-    ok((await v1(`select status from operations where id = $1::bigint`, [m1.id])).status === 'cancelled', 'la operación del envío queda cancelada');
-    const ev = await v1(`select actor_role, note from delivery_leg_events where leg_id = $1::bigint and to_status = 'cancelled' order by delivery_leg_events.id desc limit 1`, [m1.leg]);
-    ok(ev.actor_role === 'admin' && ev.note === 'Quien lo pidió nos pidió cancelarlo', 'la línea del tramo dice que lo canceló el equipo y con su motivo');
-    const au = await nota('reparto.cancelar', m1.id);
-    ok(au?.reason === 'Quien lo pidió nos pidió cancelarlo' && JSON.stringify(au.before).includes('Aceptado') && !/accepted/.test(JSON.stringify(au)), 'la auditoría lleva el motivo y el paso en palabras (nada interno)');
+    await noB(await ACC.envioCancelar(m2c.numero, ' '), /3 a 200/, 'sin motivo no se cancela');
+    await noB(await ACC.envioCancelar(m2c.numero, 'x'.repeat(201)), /3 a 200/, 'ni con un motivo de más de 200 letras');
+    await noB(await ACC.envioCancelar('no es un número; drop', 'Motivo'), /ya no está/, 'un número raro: no hay envío');
+    ok(AV.length === 0 && !(await nota('reparto.cancelar', m2c.id)), 'ningún intento fallido avisó ni dejó auditoría');
+    const p0 = SUELTA.pis.length;
+    const r1 = await ACC.envioCancelar(m2c.numero, 'No hay repartidor y no se va a conseguir');
+    ok(r1.ok && await estado(m2c.leg) === 'cancelled', `cancelar con motivo: el tramo queda «cancelled» («${r1.mensaje}»)`);
+    const c1 = await cobros(m2c.leg);
+    ok(c1.every((c) => c.kind !== 'cancel') && c1.every((c) => c.kind !== 'leg' || c.status === 'released'), 'no se cobró nada y lo retenido se soltó');
+    ok(SUELTA.pis.length > p0, `lo retenido se soltó por la función de siempre (sinRepartidorDetalle → soltarSuelta: ${SUELTA.pis.length - p0})`);
+    ok((await v1(`select status from operations where id = $1::bigint`, [m2c.id])).status === 'cancelled', 'la operación del envío queda cancelada');
+    const ev = await v1(`select actor_role, actor_id::text as actor, note from delivery_leg_events where leg_id = $1::bigint and to_status = 'cancelled' order by delivery_leg_events.id desc limit 1`, [m2c.leg]);
+    ok(ev.actor_role === 'admin' && ev.actor === admin && ev.note === 'No hay repartidor y no se va a conseguir', 'la línea del tramo dice que lo canceló el equipo (quién) y con su motivo');
+    const au = await nota('reparto.cancelar', m2c.id);
+    ok(au?.reason === 'No hay repartidor y no se va a conseguir' && JSON.stringify(au.before).includes('Buscando repartidor') && !/searching/.test(JSON.stringify(au)), 'la auditoría lleva el motivo y el paso en palabras (nada interno)');
     ok(AV.length === 1 && AV[0].u === pide && AV[0].tpl === 'mandao_cancelado' && /No se te cobró nada/.test(AV[0].v.cargo.es) && /not charged/.test(AV[0].v.cargo.en), 'quien lo pidió recibe el aviso de siempre, diciendo que no se le cobró nada');
-    const r1b = await ACC.envioCancelar(m1.numero, 'Otra vez');
+    const r1b = await ACC.envioCancelar(m2c.numero, 'Otra vez');
     ok(!r1b.ok && /ya terminó/.test(r1b.mensaje) && AV.length === 1, 'cancelar uno ya cancelado: «ya terminó», sin otro aviso ni otra auditoría');
 
-    console.log('\n2. Lo ya capturado se cuenta y no se toca');
-    const m3 = await aceptado();
-    await atrasar(`update leg_charges set status = 'captured', captured_at = now(), driver_user = $2::uuid where leg_id = $1::bigint and kind = 'leg'`, [m3.leg, uIndep]);
-    const cap = await VIVO.cancelarEnvioEquipo(S, m3.numero, 'El negocio nos pidió cancelarlo');
-    const c3 = await cobros(m3.leg);
-    ok(cap.ok && cap.capturados === 1 && c3.some((c) => c.kind === 'leg' && c.status === 'captured' && c.refunded_cents === 0), 'lo ya capturado se cuenta (1) y NO se devuelve aquí: queda para «Devolver al cliente»');
-    como(S); AV.length = 0;
-    const m3b = await aceptado();
-    await atrasar(`update leg_charges set status = 'captured', captured_at = now(), driver_user = $2::uuid where leg_id = $1::bigint and kind = 'leg'`, [m3b.leg, uIndep]);
-    const rcap = await ACC.envioCancelar(m3b.numero, 'Otra prueba');
-    ok(rcap.ok && /1 cobro ya capturado/.test(rcap.mensaje) && /Devolver al cliente/.test(rcap.mensaje), `el aviso a quien cancela dice que hay un cobro capturado y cómo devolverlo («${rcap.mensaje}»)`);
+    console.log('\n3. Un Mandao de ida y vuelta con la ida entregada: se cancela la vuelta y lo cobrado de la ida no se toca ni se manda a devolver');
+    AV.length = 0;
+    const iv = await nuevo({ userId: pide }, { ciudad: 'hzl', tipo: 'fetch', vuelta: true, miLugar: lugar(P.sur, '300 S Church St') });
+    if (!iv.ok) throw new Error(`ida y vuelta: ${iv.msg.es}`);
+    const [iv1, iv2] = await tramos(iv.id);
+    await abrir(iv.id, iv1.id); await retener(iv2.id);
+    await recorrer(iv1.id, indep, uIndep, 'door');
+    await atrasar(`update leg_charges set status = 'captured', captured_at = coalesce(captured_at, now()), driver_user = $2::uuid where leg_id = $1::bigint and kind = 'leg' and status = 'held'`, [iv1.id, uIndep]);
+    const st2 = await estado(iv2.id);
+    ok(await estado(iv1.id) === 'delivered' && ['searching', 'offered'].includes(st2) && (await cobros(iv1.id)).some((c) => c.kind === 'leg' && c.status === 'captured'), `la ida entregada y cobrada; la vuelta busca repartidor (${st2})`);
+    ok((await LIB.envioDe(S, iv.numero)).puede.cancelar === true, 'el detalle ofrece cancelar lo que falta (la vuelta)');
+    const rv = await VIVO.cancelarEnvioEquipo(S, iv.numero, 'Quien lo pidió ya no necesita la vuelta');
+    ok(rv.ok && rv.cancelados === 1 && rv.capturados === 0 && await estado(iv2.id) === 'cancelled' && await estado(iv1.id) === 'delivered', `se cancela solo la vuelta; lo capturado de la ida NO se cuenta para devolver (${rv.ok ? rv.capturados : rv.msg.es})`);
+    ok((await cobros(iv1.id)).some((c) => c.kind === 'leg' && c.status === 'captured' && c.refunded_cents === 0) && (await cobros(iv2.id)).every((c) => c.kind !== 'leg' || c.status === 'released'), 'la ida sigue cobrada (el repartidor se la ganó) y lo retenido de la vuelta se soltó');
+    ok(AV.length === 1 && /no se te cobra nada más/.test(AV[0].v.cargo.es) && !/No se te cobró nada/.test(AV[0].v.cargo.es) && /anything else/.test(AV[0].v.cargo.en), `el aviso no dice «No se te cobró nada» (la ida sí se cobró): «${AV[0]?.v.cargo.es}»`);
+    ok((await v1(`select status from operations where id = $1::bigint`, [iv.id])).status === 'done', 'la operación queda terminada (algo se entregó)');
 
-    console.log('\n3. Volver a buscar un viaje que nadie tomó');
-    const n1 = await mandao(); await abrir(n1.id, n1.leg); await retener(n1.leg);
-    como(S);
-    const rBus = await ACC.tramoRebuscar(n1.leg, 'Todavía no se busca');
-    ok(!rBus.ok && /nadie tomó/.test(rBus.mensaje) && await estado(n1.leg) === 'searching', `solo se vuelve a buscar un viaje que nadie tomó (estaba buscando: «${rBus.mensaje}»)`);
+    console.log('\n4. Volver a buscar un viaje que nadie tomó');
+    // Un Mandao: su dinero se suelta solo al quedar «nadie lo tomó»; aunque la base lo diga «retenido», no se vuelve a buscar.
+    const n1 = await buscando();
     await E.moverTramo({ userId: null, papel: 'system' }, n1.leg, 'no_driver', { nota: 'Nadie lo tomó' });
     const en1 = (await LIB.envioDe(S, n1.numero)).tramos[0];
-    ok(en1.estado === 'no_driver' && en1.puedeRebuscar === true && en1.dineroSoltado === false, 'el detalle ofrece «Volver a buscar» (nadie lo tomó y lo retenido sigue en pie)');
-    como(SOLO_VER); const rv0 = await ACC.tramoRebuscar(n1.leg, 'Sin permiso');
-    ok(!rv0.ok && /no vuelve a buscar/.test(rv0.mensaje) && await estado(n1.leg) === 'no_driver', 'sin «Transacciones › aprobar» no se vuelve a buscar');
-    como({ ...S, cities: ['alw'] }); ok(!(await ACC.tramoRebuscar(n1.leg, 'Otra ciudad')).ok && await estado(n1.leg) === 'no_driver', 'de otra ciudad, tampoco');
-    como({ ...S, id: pide }); ok(!(await ACC.tramoRebuscar(n1.leg, 'Lo pedí yo')).ok && await estado(n1.leg) === 'no_driver', 'ni lo que pidió su propia persona');
-    como(S); ok(!(await ACC.tramoRebuscar(n1.leg, '')).ok && !(await ACC.tramoRebuscar('abc', 'Motivo')).ok && await estado(n1.leg) === 'no_driver', 'sin motivo o con un viaje que no es un número, tampoco');
-    const rv = await ACC.tramoRebuscar(n1.leg, 'Ahora hay más repartidores en línea');
-    const est2 = await estado(n1.leg);
-    ok(rv.ok && (est2 === 'searching' || est2 === 'offered'), `con motivo vuelve a buscar y da la primera ronda (${est2})`);
-    const ab = await v1(`select count(*)::int as n from delivery_searches where leg_id = $1::bigint and ended_at is null`, [n1.leg]);
-    ok(ab.n === 1, 'queda UNA búsqueda abierta con su plazo');
-    const au2 = await nota('reparto.rebuscar', n1.leg);
-    ok(au2?.reason === 'Ahora hay más repartidores en línea' && JSON.stringify(au2.before).includes('Nadie lo tomó') && !/no_driver|searching/.test(JSON.stringify(au2)), 'la auditoría lleva el motivo y el paso en palabras');
-    // Con el dinero ya soltado, no: quien lo tomara no tendría con qué pagarle.
-    const n2 = await mandao(); await abrir(n2.id, n2.leg); await retener(n2.leg);
+    ok(en1.estado === 'no_driver' && en1.puedeRebuscar === false && en1.conTarjeta === true && (await cobros(n1.leg)).some((c) => c.kind === 'leg' && c.status === 'held'), 'un Mandao que nadie tomó (todavía «retenido» en la base): el detalle no ofrece buscar y dice por qué');
+    const rvm = await ACC.tramoRebuscar(n1.leg, 'Que se intente otra vez');
+    ok(!rvm.ok && /tarjeta/.test(rvm.mensaje) && await estado(n1.leg) === 'no_driver', `y la acción tampoco lo hace («${rvm.mensaje}»)`);
+    const n2 = await buscando();
     await E.moverTramo({ userId: null, papel: 'system' }, n2.leg, 'no_driver', { nota: 'Nadie lo tomó' });
     const sol = await RD.sinRepartidorDetalle(n2.leg);
-    const en2 = (await LIB.envioDe(S, n2.numero)).tramos[0];
-    ok(sol.soltados >= 1 && en2.puedeRebuscar === false && en2.dineroSoltado === true, 'nadie lo tomó y su dinero ya se soltó: el detalle no ofrece buscar y lo dice');
-    const rv2 = await ACC.tramoRebuscar(n2.leg, 'Que se intente otra vez');
-    ok(!rv2.ok && /ya se soltó/.test(rv2.mensaje) && await estado(n2.leg) === 'no_driver', `y la acción tampoco lo hace («${rv2.mensaje}»)`);
+    ok(sol.soltados >= 1 && !(await ACC.tramoRebuscar(n2.leg, 'Que se intente otra vez')).ok && await estado(n2.leg) === 'no_driver', 'con su dinero ya soltado, tampoco');
     const rc2 = await ACC.envioCancelar(n2.numero, 'No hay repartidor y no se va a conseguir');
-    ok(rc2.ok && await estado(n2.leg) === 'cancelled', 'un «nadie lo tomó» sin dinero sí se cancela');
+    ok(rc2.ok && await estado(n2.leg) === 'cancelled', 'un «nadie lo tomó» sí se cancela');
+    // Un Envío de negocio (sin cobros de tarjeta): sí.
+    const g1 = await envioNegocio(); await abrir(g1.id, g1.leg);
+    const rBus = await ACC.tramoRebuscar(g1.leg, 'Todavía no se busca');
+    ok(!rBus.ok && /nadie tomó/.test(rBus.mensaje) && ['searching', 'offered'].includes(await estado(g1.leg)), `solo se vuelve a buscar un viaje que nadie tomó (estaba buscando: «${rBus.mensaje}»)`);
+    if (await estado(g1.leg) === 'offered') await E.moverTramo({ userId: null, papel: 'system' }, g1.leg, 'searching');
+    await E.moverTramo({ userId: null, papel: 'system' }, g1.leg, 'no_driver', { nota: 'Nadie lo tomó' });
+    const eg = (await LIB.envioDe(S, g1.numero)).tramos[0];
+    ok(eg.estado === 'no_driver' && eg.puedeRebuscar === true && eg.conTarjeta === false, 'el Envío de un negocio que nadie tomó: el detalle ofrece «Volver a buscar»');
+    como(SOLO_VER); const rv0 = await ACC.tramoRebuscar(g1.leg, 'Sin permiso');
+    ok(!rv0.ok && /no vuelve a buscar/.test(rv0.mensaje) && await estado(g1.leg) === 'no_driver', 'sin «Transacciones › aprobar» no se vuelve a buscar');
+    como({ ...S, cities: ['alw'] }); ok(!(await ACC.tramoRebuscar(g1.leg, 'Otra ciudad')).ok && await estado(g1.leg) === 'no_driver', 'de otra ciudad, tampoco');
+    como({ ...S, id: pide }); ok(!(await ACC.tramoRebuscar(g1.leg, 'Lo pedí yo')).ok && await estado(g1.leg) === 'no_driver', 'ni lo que pidió su propia persona');
+    como(S); ok(!(await ACC.tramoRebuscar(g1.leg, '')).ok && !(await ACC.tramoRebuscar('abc', 'Motivo')).ok && await estado(g1.leg) === 'no_driver', 'sin motivo o con un viaje que no es un número, tampoco');
+    const rvg = await ACC.tramoRebuscar(g1.leg, 'Ahora hay más repartidores en línea');
+    const est2 = await estado(g1.leg);
+    ok(rvg.ok && (est2 === 'searching' || est2 === 'offered'), `con motivo vuelve a buscar y da la primera ronda (${est2})`);
+    const ab = await v1(`select count(*)::int as n from delivery_searches where leg_id = $1::bigint and ended_at is null`, [g1.leg]);
+    ok(ab.n === 1, 'queda UNA búsqueda abierta con su plazo');
+    const evg = await v1(`select actor_role, actor_id::text as actor, note from delivery_leg_events where leg_id = $1::bigint and from_status = 'no_driver' order by delivery_leg_events.id desc limit 1`, [g1.leg]);
+    ok(evg?.actor_role === 'admin' && evg.actor === admin && evg.note === 'Ahora hay más repartidores en línea', 'la línea del tramo: lo movió el equipo (quién) con su motivo');
+    const au2 = await nota('reparto.rebuscar', g1.leg);
+    ok(au2?.reason === 'Ahora hay más repartidores en línea' && JSON.stringify(au2.before).includes('Nadie lo tomó') && !/no_driver|searching/.test(JSON.stringify(au2)), 'la auditoría lleva el motivo y el paso en palabras');
+    const rvg2 = await ACC.tramoRebuscar(g1.leg, 'Otra vez');
+    ok(!rvg2.ok && ['searching', 'offered'].includes(await estado(g1.leg)) && (await v1(`select count(*)::int as n from audit_entries where action = 'reparto.rebuscar' and target_id = $1`, [g1.leg])).n === 1, 'tocar otra vez: ya busca, no se mueve ni se audita de nuevo');
 
-    console.log('\n4. El expediente de la disputa de un tramo');
+    console.log('\n5. El expediente de la disputa de un tramo');
     const dm = await mandao(); await abrir(dm.id, dm.leg);
     await asignar(dm.leg, indep);
     await E.moverTramo({ userId: uIndep, papel: 'driver' }, dm.leg, 'at_pickup');
@@ -147,7 +178,7 @@ async function parteA() {
     await atrasar(`update media set purged_at = now() where id = $1::uuid`, [fo]);
     ok((await DIS.expedienteDisputa(S, dp.id)).pruebas.find((p) => p.foto === fo).purgada === true, 'una foto que el barrido ya quitó sale marcada («Ya se quitó»), sin «Ver foto»');
 
-    console.log('\n5. Las listas del reparto, por cursor');
+    console.log('\n6. Las listas del reparto, por cursor');
     // Corridas: 11 semanas; «Cobrar ahora»: 16 días. De 8 en 8 y de 14 en 14, sin repetir ni perder ninguna.
     const suf = Date.now();
     const pago = (u, clase, n, creado) => atrasar(`insert into driver_payouts (user_id, city_id, kind, week, amount_cents, fee_cents, stripe_account_id, transfer_id, payout_id, status, idempotency_key, simulated, transferred_at, created_at)
@@ -176,17 +207,17 @@ async function parteA() {
     ok(t2.filas.length === 2 && t2.mas === null && new Set(todos).size === 22 && Number(t2.filas[0].id) < Number(t1.filas[19].id), 'la segunda página trae las 2 que faltan, sin repetir, y ya no hay más');
     ok((await LIB.terminosDe(S, fijoU, "1'; drop")).filas.length === 20 && (await LIB.terminosDe({ ...S, puede: (a) => a === 'dlv' }, fijoU, null)) === null, 'un cursor raro se ignora; sin «Transacciones › ver», nada');
 
-    console.log('\n6. «VIAJES · N» de Ganancias cuenta el total, no los que caben');
+    console.log('\n7. «VIAJES · N» de Ganancias cuenta el total, no los que caben');
     const G = cargar('apps/web/lib/repartidor-ganancias.ts', { './db': B, './reparto-comun': cargar('apps/web/lib/reparto-comun.ts'), './repartidor-dinero': { miSaldo: RD.miSaldo, movimientos: RD.movimientos }, './repartidor-terminos': { terminosDeInvitacion: async () => null } });
     const dos = await G.viajesContados(uIndep);
-    ok(dos === 1 && (await G.viajesContados(otroUsuario)) === 0 && (await G.viajesContados('no-es-uuid')) === 0, `con un viaje entregado (el de la sección 4): 1; de otra persona o un id raro: 0 (${dos})`);
+    ok(dos === 2 && (await G.viajesContados(otroUsuario)) === 0 && (await G.viajesContados('no-es-uuid')) === 0, `con dos viajes entregados (la ida de la sección 3 y el de la 5): 2; de otra persona o un id raro: 0 (${dos})`);
     const t0 = Date.now();
     for (let i = 0; i < 11; i++) { const m = await mandao(); const c = await abrir(m.id, m.leg); if (!c.ok) throw new Error(c.msg.es); await recorrer(m.leg, indep, uIndep, 'door'); }
     const g = await G.misGananciasLibro(uIndep);
-    ok(g.viajes.length === 10 && g.viajesTotal === 12 && (await G.viajesContados(uIndep)) === 12, `12 viajes entregados (11 más el de la sección 4): la lista trae los 10 que caben y «VIAJES · N» dice 12 (${g.viajes.length} y ${g.viajesTotal}; ${((Date.now() - t0) / 1000).toFixed(0)} s)`);
-    ok((await G.viajesDe(uIndep, 50)).length === 12, 'la misma ventana: la lista completa también trae los 12');
+    ok(g.viajes.length === 10 && g.viajesTotal === 13 && (await G.viajesContados(uIndep)) === 13, `13 viajes entregados (11 más los 2 de antes): la lista trae los 10 que caben y «VIAJES · N» dice 13 (${g.viajes.length} y ${g.viajesTotal}; ${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+    ok((await G.viajesDe(uIndep, 50)).length === 13, 'la misma ventana: la lista completa también trae los 13');
 
-    console.log('\n7. Ya recogido no se cancela (al final: quien lo lleva queda ocupado)');
+    console.log('\n8. Ya recogido no se cancela (al final: quien lo lleva queda ocupado)');
     const m2 = await aceptado();
     await E.moverTramo({ userId: uIndep, papel: 'driver' }, m2.leg, 'at_pickup');
     await E.pruebaTramo(uIndep, m2.leg, 'recogida', await foto(uIndep, { leg: m2.leg }));
@@ -209,7 +240,7 @@ async function parteB() {
   try {
     const { suelta, v1, atrasar, E, D, RD, nuevo, tramos, abrir, asignar, retener, estado, foto, pide, indep, uIndep, uFijo, fijo, admin, NEG, P, lugar } = X;
     const mandao = async () => { const x = await nuevo({ userId: pide }, { ciudad: 'hzl', tipo: 'fetch', miLugar: lugar(P.sur, '300 S Church St') }); const [l] = await tramos(x.id); return { ...x, leg: l.id }; };
-    // Uno aceptado (con su foto al recoger) para cancelar y disputar; uno que nadie tomó con su dinero retenido (volver a buscar); uno que nadie tomó sin dinero.
+    // Uno en la recogida (con su foto) para disputar y para ver que con el repartidor en camino no se cancela; un Envío de negocio que nadie tomó (volver a buscar); un Mandao que nadie tomó.
     const a = await mandao(); await abrir(a.id, a.leg); await asignar(a.leg, indep);
     await E.moverTramo({ userId: uIndep, papel: 'driver' }, a.leg, 'at_pickup');
     const fa = await foto(uIndep, { leg: a.leg }); await E.pruebaTramo(uIndep, a.leg, 'recogida', fa);
@@ -217,10 +248,12 @@ async function parteB() {
     await v1(`insert into disputes (stripe_dispute_id, operation_id, city_id, amount_cents, reason, status, evidence_due_by, simulated, leg_charge_id)
       select 'dp_sim_12i4_s' || extract(epoch from clock_timestamp())::bigint, $1::bigint, 'hzl', c.amount_cents, 'product_not_received', 'needs_response', now() + interval '5 days', true, c.id from leg_charges c where c.id = $2::bigint returning id::text`, [a.id, lcA.id]);
     const dispA = (await v1(`select id::text from disputes order by disputes.id desc limit 1`)).id;
-    const b = await mandao(); await abrir(b.id, b.leg); await retener(b.leg); await E.moverTramo({ userId: null, papel: 'system' }, b.leg, 'no_driver', { nota: 'Nadie lo tomó' });
+    // Revisión de Opus · «Volver a buscar» es de un tramo sin cobros de tarjeta (un Envío de negocio); el Mandao que nadie tomó dice por qué no.
+    const bx = await nuevo({ userId: pide, negocio: NEG }, { tipo: 'deliver', paga: 'business' }); const [bl] = await tramos(bx.id); const b = { ...bx, leg: bl.id };
+    await abrir(b.id, b.leg); await E.moverTramo({ userId: null, papel: 'system' }, b.leg, 'no_driver', { nota: 'Nadie lo tomó' });
     const c = await mandao(); await abrir(c.id, c.leg); await retener(c.leg); await E.moverTramo({ userId: null, papel: 'system' }, c.leg, 'no_driver', { nota: 'Nadie lo tomó' }); await RD.sinRepartidorDetalle(c.leg);
-    // El que se cancela en la pantalla es otro, aceptado, para que la disputa de «a» siga viva.
-    const d = await mandao(); await abrir(d.id, d.leg); await asignar(d.leg, indep).catch(() => null);
+    // El que se cancela en la pantalla es otro, buscando repartidor (con un repartidor en camino el equipo no cancela: «a» lo enseña).
+    const d = await mandao(); await abrir(d.id, d.leg); await retener(d.leg);
     // Listas largas: 11 semanas de corridas, 16 días de «Cobrar ahora» y 22 términos del fijo.
     const suf = Date.now();
     const pago = (u, clase, n) => atrasar(`insert into driver_payouts (user_id, city_id, kind, week, amount_cents, fee_cents, stripe_account_id, transfer_id, payout_id, status, idempotency_key, simulated, transferred_at, created_at)
@@ -253,10 +286,12 @@ async function parteB() {
       const num = (x) => x.numero.replace(/^#/, '');
 
       // ── Volver a buscar ──
-      ok(await ver(`/admin/transacciones/envio/${num(b)}`, (t) => /Volver a buscar/.test(t) && /Nadie lo tomó/.test(t), 'envio-nadie-lo-tomo'), 'el envío que nadie tomó, con su dinero retenido: «Volver a buscar»');
-      ok(!/Cancelar el envío/.test(await txt()) === false && await sinScroll() && await sinTelefonos(), 'y «Cancelar el envío»; sin scroll horizontal ni teléfonos');
-      ok(await ver(`/admin/transacciones/envio/${num(c)}`, (t) => /el dinero retenido ya se soltó/.test(t), 'envio-sin-dinero'), 'el que nadie tomó y cuyo dinero ya se soltó: lo dice y no ofrece «Volver a buscar»');
-      ok(!/Volver a buscar/.test((await txt()).replace(/Volver a buscar el|no se vuelve a buscar/g, '')) || (await pg.getByRole('button', { name: 'Volver a buscar' }).count()) === 0, 'sin el botón «Volver a buscar»');
+      ok(await ver(`/admin/transacciones/envio/${num(b)}`, (t) => /Volver a buscar/.test(t) && /Nadie lo tomó/i.test(t), 'envio-nadie-lo-tomo'), 'el Envío de un negocio que nadie tomó: «Volver a buscar»');
+      ok(/Cancelar el envío/.test(await txt()) && await sinScroll() && await sinTelefonos(), 'y «Cancelar el envío»; sin scroll horizontal ni teléfonos');
+      ok(await ver(`/admin/transacciones/envio/${num(c)}`, (t) => /Se paga con la tarjeta de quien lo pidió/.test(t), 'envio-sin-dinero'), 'el Mandao que nadie tomó: dice que su dinero se suelta solo y no ofrece «Volver a buscar»');
+      ok((await pg.getByRole('button', { name: 'Volver a buscar' }).count()) === 0, 'sin el botón «Volver a buscar»');
+      ok(await ver(`/admin/transacciones/envio/${num(a)}`, (t) => /Un repartidor va en camino: el equipo no cancela gratis/.test(t), 'envio-en-camino'), 'con el repartidor en camino: dice por qué el equipo no cancela');
+      ok((await pg.getByRole('button', { name: 'Cancelar el envío' }).count()) === 0 && await sinScroll(), 'y no ofrece «Cancelar el envío»; sin scroll horizontal');
       if (corto === 'esc') {
         await pg.goto(ENT.B + `/admin/transacciones/envio/${num(b)}`);
         await espera(async () => /Volver a buscar/.test(await txt()));
@@ -272,7 +307,7 @@ async function parteB() {
       }
 
       // ── Cancelar ──
-      ok(await ver(`/admin/transacciones/envio/${num(d)}`, (t) => /Cancelar el envío/.test(t), 'envio-cancelar'), 'el envío con repartidor en camino: «Cancelar el envío»');
+      ok(await ver(`/admin/transacciones/envio/${num(d)}`, (t) => /Cancelar el envío/.test(t), 'envio-cancelar'), 'el Mandao que busca repartidor: «Cancelar el envío»');
       if (corto === 'esc') {
         await pg.getByRole('button', { name: 'Cancelar el envío' }).first().click();
         await espera(async () => /Quien lo pidió nos pidió cancelarlo/.test(await txt()));
@@ -283,6 +318,7 @@ async function parteB() {
         await ca.click();
         ok(await espera(async () => sql(`select status from delivery_legs where id = ${d.leg}`) === 'cancelled', 25000), 'cancelar con motivo: el tramo queda cancelado en la base');
         ok(sql(`select count(*) from audit_entries where action = 'reparto.cancelar' and reason = 'Quien lo pidió nos pidió cancelarlo'`) === '1' && sql(`select count(*) from leg_charges where leg_id = ${d.leg} and kind = 'cancel'`) === '0', 'y en la auditoría; no se cobró ninguna cancelación');
+        ok(await espera(async () => sql(`select count(*) from leg_charges where leg_id = ${d.leg} and kind = 'leg' and status = 'held'`) === '0', 15000), 'y lo retenido se soltó');
         ok(await espera(async () => !(await pg.getByRole('button', { name: 'Cancelar el envío' }).count()) && /Cancelado/.test(await txt())), 'el detalle ya no ofrece cancelar y dice «Cancelado»');
         await pg.screenshot({ path: `${OUT}cancelado-${corto}.png`, fullPage: true });
       }
@@ -299,7 +335,6 @@ async function parteB() {
         const [pop] = await Promise.all([ctx.waitForEvent('page', { timeout: 15000 }), pg.getByRole('button', { name: 'Ver foto' }).first().click()]);
         ok(pop.url().includes(`/api/entrega/foto/${fa}`), `«Ver foto» abre la ruta privada de la foto (${pop.url().replace(ENT.B, '')})`);
         await pop.close();
-        ok(Number(sql(`select count(*) from audit_entries where action ilike '%foto%' and (target_id = '${fa}' or after::text like '%${fa}%')`)) >= 0, 'la ruta privada es la de siempre (su auditoría la prueba el detalle del envío)');
       }
       n++;
 

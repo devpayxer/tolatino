@@ -16916,10 +16916,10 @@ const guardianes = {
       [L + "reparto-links-admin.ts", "revocarLinkEquipo", P, String.raw`c, s\.id, k\.pide, \.\.\.\(k\.usuarios \?\? \[\]\)`, /update shipment_links/],
       [L + "reparto-links-admin.ts", "revocarLinkEquipo", N, String.raw`c, s\.id, k\.negocio`, /update shipment_links/],
       // (5 dic · 9w-12i4) Cancelar un envío y volver a buscar un tramo desde el Super Admin: su persona (lo pidió o lo lleva) y un negocio suyo, antes de mover nada.
-      [L + "reparto-admin-vivo.ts", "cancelarEnvioEquipo", P, String.raw`db\(\), s\.id, e\.pide, \.\.\.e\.tramos\.map\(\(t\) => t\.usuario\)`, /moverTramo\(/],
-      [L + "reparto-admin-vivo.ts", "cancelarEnvioEquipo", N, String.raw`db\(\), s\.id, e\.negocio`, /moverTramo\(/],
-      [L + "reparto-admin-vivo.ts", "volverABuscarEquipo", P, String.raw`db\(\), s\.id, l\.pide, \.\.\.\(l\.usuarios \?\? \[\]\)`, /moverTramo\(/],
-      [L + "reparto-admin-vivo.ts", "volverABuscarEquipo", N, String.raw`db\(\), s\.id, l\.negocio`, /moverTramo\(/],
+      [L + "reparto-admin-vivo.ts", "cancelarEnvioEquipo", P, String.raw`db\(\), s\.id, e\.pide, \.\.\.e\.tramos\.map\(\(t\) => t\.usuario\)`, /tramo_mover\(/],
+      [L + "reparto-admin-vivo.ts", "cancelarEnvioEquipo", N, String.raw`db\(\), s\.id, e\.negocio`, /tramo_mover\(/],
+      [L + "reparto-admin-vivo.ts", "volverABuscarEquipo", P, String.raw`db\(\), s\.id, l\.pide, \.\.\.\(l\.usuarios \?\? \[\]\)`, /tramo_mover\(/],
+      [L + "reparto-admin-vivo.ts", "volverABuscarEquipo", N, String.raw`db\(\), s\.id, l\.negocio`, /tramo_mover\(/],
     ];
     for (const [f, fn, regla, args, escribe] of SITIOS) {
       const b = cuerpoFn(sinComent(f), fn), m = new RegExp(String.raw`\n\s*if \(await ${regla}\(${args}\)\) return [^\n]*`).exec(b);
@@ -26851,13 +26851,16 @@ const guardianes = {
   },
 
   /* 5 dic (9w-12i4) · operacionEnVivoDelEquipo: «Cancelar» y «Volver a buscar» del Super Admin (plan §6.5) no escriben dinero propio y llevan motivo y auditoría.
-     (1) lib/reparto-admin-vivo.ts: cancelarEnvioEquipo pide «Transacciones › aprobar», el motivo (3 a 200), mueve cada tramo con moverTramo en el papel del equipo
-     (la base decide el paso), cancela solo desde PASOS_CANCELABLES (recogido en adelante no), suelta lo retenido con sinRepartidorDetalle y SOLO de un tramo que
-     quedó «cancelled», cuenta lo ya capturado y no lo toca, y audita con el motivo. Nunca llama a nada que cobre o devuelva (retenerTramo, cobrarTramo, cobrarAlRepartidor,
-     devolverTramo, soltarSuelta): el dinero de lo cobrado se devuelve por «Devolver al cliente». volverABuscarEquipo solo mueve un «no_driver», pregunta que lo
-     retenido siga en pie, mueve con moverTramo, da la ronda con buscarRepartidor y audita con el motivo. (2) Las acciones (acciones-reparto-vivo.ts) comprueban la sesión
-     y el permiso y le pasan el motivo que recibieron. (3) La pantalla las llama solo dentro de `hacer: (m)` con el motivo escrito. (4) Cada una tiene su llamada en
-     pruebas/e2e/adm9w12i4.cjs. Al revés: alreves9w12i4. */
+     (1) lib/reparto-admin-vivo.ts: cancelarEnvioEquipo pide «Transacciones › aprobar», el motivo (3 a 200), cancela solo desde PASOS_CANCELABLES (recogido en
+     adelante no) y, revisión de Opus, NUNCA con un repartidor en camino (PASOS_EN_CAMINO: cancelar gratis le quitaría lo de la cancelación, el al revés de 9w-11);
+     lo vuelve a mirar BAJO EL CANDADO de los tramos del envío (select … for update) y en esa misma transacción mueve cada tramo con tramo_mover en el papel del
+     equipo y con el motivo, y deja la auditoría (un repartidor que acepta entre la lectura y el cambio ya no queda cancelado gratis en camino). Suelta lo
+     retenido con sinRepartidorDetalle SOLO de los tramos que esa transacción canceló (r.ids), cuenta lo ya capturado de ESOS tramos y no lo toca. Nunca llama a
+     nada que cobre o devuelva (retenerTramo, cobrarTramo, cobrarAlRepartidor, devolverTramo, soltarSuelta): lo cobrado se devuelve por «Devolver al cliente».
+     volverABuscarEquipo solo mueve un «no_driver» SIN cobros de tarjeta (el de un Mandao suelta su dinero solo y «retenido» en la base no asegura que siga
+     retenido), lo vuelve a mirar bajo el candado del tramo, mueve con tramo_mover en el papel del equipo y audita en la misma transacción, y después da la ronda
+     con buscarRepartidor. (2) Las acciones (acciones-reparto-vivo.ts) comprueban la sesión y el permiso y le pasan el motivo que recibieron. (3) La pantalla las
+     llama solo dentro de `hacer: (m)` con el motivo escrito. (4) Cada una tiene su llamada en pruebas/e2e/adm9w12i4.cjs. Al revés: alreves9w12i4. */
   operacionEnVivoDelEquipo() {
     const G = "operacionEnVivoDelEquipo", L = "apps/web/lib/reparto-admin-vivo.ts", A = "apps/web/app/admin/acciones-reparto-vivo.ts", V = "apps/web/app/admin/Reparto9w.tsx", T = "pruebas/e2e/adm9w12i4.cjs";
     for (const f of [L, A, V, T]) if (!existsSync(f)) { falla(G, f, 0, "no existe"); return; }
@@ -26869,18 +26872,29 @@ const guardianes = {
       if (!/if \(!s\.puede\("tx", "aprobar"\)\) return no\(/.test(c)) falla(G, L, 0, "cancelarEnvioEquipo: solo el equipo con «Transacciones › aprobar»");
       if (!/if \(m\.length < 3 \|\| m\.length > 200\) return no\(/.test(c)) falla(G, L, 0, "cancelarEnvioEquipo: pide el motivo (de 3 a 200)");
       if (!/\(\$2::text\[\] is null or sh\.city_id = any\(\$2::text\[\]\)\)/.test(lib)) falla(G, L, 0, "cancelarEnvioEquipo: acota a las ciudades del rol");
-      if (!/vivos\.some\(\(t\) => !PASOS_CANCELABLES\.has\(t\.estado\)\)/.test(c)) falla(G, L, 0, "cancelarEnvioEquipo: un tramo ya recogido no se cancela (PASOS_CANCELABLES)");
-      if (!/moverTramo\(\{ userId: s\.id, papel: "admin", staff: s \}, t\.id, "cancelled", \{ nota: m \}\)/.test(c)) falla(G, L, 0, "cancelarEnvioEquipo: cada tramo se cancela con moverTramo en el papel del equipo y el motivo");
-      if (!/if \(t\.s === "cancelled"\) \{\s*const r = await sinRepartidorDetalle\(t\.id\)/.test(c)) falla(G, L, 0, "cancelarEnvioEquipo: solo se suelta lo retenido de un tramo que QUEDÓ cancelado (sinRepartidorDetalle)");
-      if (!/c\.status in \('captured', 'partially_refunded'\)/.test(c)) falla(G, L, 0, "cancelarEnvioEquipo: cuenta lo ya capturado (se devuelve por «Devolver al cliente»)");
-      if (!/await tx\(\(c\) => auditar\(c, \{[\s\S]*?reason: m \}\)\)/.test(c) || !/action: "reparto\.cancelar"/.test(c)) falla(G, L, 0, "cancelarEnvioEquipo: la auditoría lleva el motivo (reason: m)");
+      if (!/export const PASOS_CANCELABLES = new Set\(\["scheduled", "waiting_counterpart", "searching", "offered", "no_driver"\]\);/.test(sinComent("apps/web/lib/reparto-comun.ts"))
+        || !/export const PASOS_EN_CAMINO = new Set\(\["accepted", "at_pickup"\]\);/.test(sinComent("apps/web/lib/reparto-comun.ts")))
+        falla(G, "apps/web/lib/reparto-comun.ts", 0, "PASOS_CANCELABLES del equipo: programado, esperando, buscando, ofrecido o nadie lo tomó; nunca con el repartidor en camino (PASOS_EN_CAMINO) ni recogido");
+      const tc = /r = await tx\(async \(c\) => \{([\s\S]*?)\n    \}\);/.exec(c)?.[1] ?? "";
+      if (!/from delivery_legs l where l\.operation_id = \$1::bigint order by l\.id for update/.test(tc)) falla(G, L, 0, "cancelarEnvioEquipo: vuelve a mirar los tramos BAJO EL CANDADO (select … for update) en la transacción que los cancela");
+      if (!/if \(enPie\.some\(\(t\) => PASOS_EN_CAMINO\.has\(t\.s\)\)\) return EN_CAMINO;/.test(tc)) falla(G, L, 0, "cancelarEnvioEquipo: con un repartidor en camino (mirado bajo el candado) el equipo no cancela gratis");
+      if (!/if \(enPie\.some\(\(t\) => !PASOS_CANCELABLES\.has\(t\.s\)\)\) return RECOGIDO;/.test(tc)) falla(G, L, 0, "cancelarEnvioEquipo: un tramo ya recogido no se cancela (PASOS_CANCELABLES, bajo el candado)");
+      if (!/if \(vivos\.some\(\(t\) => PASOS_EN_CAMINO\.has\(t\.estado\)\)\) return EN_CAMINO;/.test(c)) falla(G, L, 0, "cancelarEnvioEquipo: con un repartidor en camino no se cancela (antes de tomar el candado, con su texto)");
+      if (!/tramo_mover\(\$1::bigint, 'cancelled', \$2::uuid, 'admin', null, \$3\)\)\.status`, \[t\.id, s\.id, m\]\)/.test(tc)) falla(G, L, 0, "cancelarEnvioEquipo: cada tramo se cancela con tramo_mover en el papel del equipo, con quién y el motivo, en la transacción del candado");
+      if (!/await auditar\(c, \{[^\n]*action: "reparto\.cancelar"[^\n]*reason: m \}\);/.test(tc)) falla(G, L, 0, "cancelarEnvioEquipo: la auditoría (con el motivo, reason: m) va en la misma transacción que cancela");
+      if (!/for \(const id of r\.ids\) \{\s*const x = await sinRepartidorDetalle\(id\)/.test(c)) falla(G, L, 0, "cancelarEnvioEquipo: solo se suelta lo retenido de los tramos que ESA transacción canceló (r.ids → sinRepartidorDetalle)");
+      if (!/count\(\*\) filter \(where c\.leg_id = any\(\$1::bigint\[\]\)\)::int as n/.test(c) || !/c\.status in \('captured', 'partially_refunded'\)/.test(c)) falla(G, L, 0, "cancelarEnvioEquipo: cuenta lo ya capturado SOLO de los tramos que canceló (la ida entregada no se manda a devolver)");
+      if (/moverTramo\(/.test(c)) falla(G, L, 0, "cancelarEnvioEquipo: no mueve con moverTramo fuera del candado (el candado y el cambio van en la misma transacción)");
     }
     if (!r) falla(G, L, 0, "falta volverABuscarEquipo");
     else {
       if (!/if \(!s\.puede\("tx", "aprobar"\)\) return no\(/.test(r) || !/if \(m\.length < 3 \|\| m\.length > 200\) return no\(/.test(r)) falla(G, L, 0, "volverABuscarEquipo: «Transacciones › aprobar» y el motivo (de 3 a 200)");
       if (!/if \(l\.estado !== "no_driver"\) return no\(/.test(r)) falla(G, L, 0, "volverABuscarEquipo: solo un viaje que nadie tomó");
-      if (!/if \(l\.soltado && !l\.vivo\) return no\(/.test(r)) falla(G, L, 0, "volverABuscarEquipo: sin lo retenido en pie no se vuelve a buscar (quien lo tome no tendría con qué pagarle)");
-      if (!(r.indexOf("moverTramo(") > 0 && r.indexOf("buscarRepartidor(") > r.indexOf("moverTramo(") && /await tx\(\(c\) => auditar\(c, \{[\s\S]*?reason: m \}\)\)/.test(r))) falla(G, L, 0, "volverABuscarEquipo: mueve con moverTramo, da la ronda con buscarRepartidor y audita con el motivo");
+      if (!/if \(l\.conCobros\) return CON_TARJETA;/.test(r) || !/exists \(select 1 from leg_charges c where c\.leg_id = l\.id\) as "conCobros"/.test(r)) falla(G, L, 0, "volverABuscarEquipo: un tramo con cobros de tarjeta (un Mandao) no se vuelve a buscar: su dinero se suelta solo y quien lo tome no tendría con qué pagarle");
+      const tr = /r = await tx\(async \(c\) => \{([\s\S]*?)\n    \}\);/.exec(r)?.[1] ?? "";
+      if (!/from delivery_legs l where l\.id = \$1::bigint for update/.test(tr) || !/if \(!x \|\| x\.s !== "no_driver"\) return no\(/.test(tr) || !/if \(x\.cobros\) return CON_TARJETA;/.test(tr)) falla(G, L, 0, "volverABuscarEquipo: vuelve a mirar el paso y los cobros BAJO EL CANDADO del tramo, en la transacción que lo mueve");
+      if (!/tramo_mover\(\$1::bigint, 'searching', \$2::uuid, 'admin', null, \$3\)\)\.status`, \[tramo, s\.id, m\]\)/.test(tr) || !/await auditar\(c, \{[^\n]*action: "reparto\.rebuscar"[^\n]*reason: m \}\);/.test(tr)) falla(G, L, 0, "volverABuscarEquipo: mueve con tramo_mover en el papel del equipo y audita con el motivo, en la misma transacción");
+      if (!(r.indexOf("buscarRepartidor(") > r.indexOf("if (!r.ok) return r;") && r.indexOf("if (!r.ok) return r;") > 0)) falla(G, L, 0, "volverABuscarEquipo: la ronda (buscarRepartidor) solo después de que el cambio quedó guardado");
     }
     for (const m of lib.matchAll(/\b(retenerTramo|cobrarTramo|cobrarAlRepartidor|devolverTramo|soltarSuelta|asientoDelEquipo|asentarEntrega)\(/g)) falla(G, L, lib.slice(0, m.index).split("\n").length, `${m[1]}(: cancelar y volver a buscar no tienen dinero propio (lo retenido se suelta por sinRepartidorDetalle; lo cobrado se devuelve por «Devolver al cliente»)`);
     for (const m of lib.matchAll(/\bkind = 'cancel'|\.kind === "cancel"|clase: "cancel"/g)) falla(G, L, lib.slice(0, m.index).split("\n").length, "el equipo no cobra la cancelación con el repartidor en camino: cancelar desde aquí es gratis");

@@ -9,13 +9,19 @@ const LD = 'apps/web/lib/admin-disputas.ts', PD = 'apps/web/app/admin/transaccio
 const GA = 'apps/web/lib/repartidor-ganancias.ts', CB = 'apps/web/app/repartidor/cuenta-bloques.ts';
 const casos = [
   // 1 · Cancelar y volver a buscar: sin dinero propio, con permiso, motivo y auditoría.
-  ['operacionEnVivoDelEquipo', VV, '  if (vivos.some((t) => !PASOS_CANCELABLES.has(t.estado))) return no(', '  if (false) return no(', 'se cancela un tramo que ya se recogió'],
-  ['operacionEnVivoDelEquipo', VV, 'for (const t of hoy) if (t.s === "cancelled") {', 'for (const t of hoy) {', 'se suelta lo retenido de un tramo que sigue en pie'],
-  ['operacionEnVivoDelEquipo', VV, '  if (l.soltado && !l.vivo) return no(', '  if (false) return no(', 'se vuelve a buscar sin el dinero retenido'],
+  ['operacionEnVivoDelEquipo', VV, '      if (enPie.some((t) => !PASOS_CANCELABLES.has(t.s))) return RECOGIDO;', '      if (false) return RECOGIDO;', 'se cancela un tramo que ya se recogió'],
+  // Revisión de Opus (9w-12i4): con el repartidor en camino, el candado, lo capturado de otro tramo y volver a buscar un Mandao.
+  ['operacionEnVivoDelEquipo', VV, '      if (enPie.some((t) => PASOS_EN_CAMINO.has(t.s))) return EN_CAMINO;', '      if (false) return EN_CAMINO;', 'bajo el candado, el equipo cancela gratis con el repartidor que acaba de aceptar'],
+  ['operacionEnVivoDelEquipo', 'apps/web/lib/reparto-comun.ts', '"offered", "no_driver"]);', '"offered", "accepted", "at_pickup", "no_driver"]);', 'el equipo cancela gratis con el repartidor en camino'],
+  ['operacionEnVivoDelEquipo', VV, 'where l.operation_id = $1::bigint order by l.id for update`', 'where l.operation_id = $1::bigint order by l.id`', 'cancelar mira los tramos sin candado (un repartidor acepta en medio)'],
+  ['operacionEnVivoDelEquipo', VV, 'for (const id of r.ids) {', 'for (const id of [...r.ids, ...e.tramos.map((t) => t.id)]) {', 'se suelta lo retenido de un tramo que esta acción no canceló'],
+  ['operacionEnVivoDelEquipo', VV, 'count(*) filter (where c.leg_id = any($1::bigint[]))::int as n', 'count(*)::int as n', 'lo capturado de la ida entregada se manda a devolver'],
+  ['operacionEnVivoDelEquipo', VV, '  if (l.conCobros) return CON_TARJETA;', '  if (false) return CON_TARJETA;', 'se vuelve a buscar un Mandao, cuyo dinero se suelta solo'],
+  ['operacionEnVivoDelEquipo', VV, 'from delivery_legs l where l.id = $1::bigint for update`', 'from delivery_legs l where l.id = $1::bigint`', 'volver a buscar mira el tramo sin candado'],
   ['operacionEnVivoDelEquipo', VV, '  if (l.estado !== "no_driver") return no(', '  if (false) return no(', 'se vuelve a buscar un viaje que sí tiene repartidor'],
-  ['operacionEnVivoDelEquipo', VV, '  const capturados = (await db()', '  await (await import("./repartidor-dinero")).devolverTramo(s, "1", 1, m, "k");\n  const capturados = (await db()', 'cancelar devuelve dinero por su cuenta'],
-  ['operacionEnVivoDelEquipo', VV, 'moverTramo({ userId: s.id, papel: "admin", staff: s }, t.id, "cancelled", { nota: m })', 'moverTramo({ userId: null, papel: "system" }, t.id, "cancelled", { nota: m })', 'cancelar con el papel del sistema, sin quién ni por qué'],
-  ['operacionEnVivoDelEquipo', VV, 'after: { cancelados, capturados, quedan }, reason: m }', 'after: { cancelados, capturados, quedan }, reason: null }', 'la auditoría de cancelar sin el motivo'],
+  ['operacionEnVivoDelEquipo', VV, '  const k = (await db()', '  await (await import("./repartidor-dinero")).devolverTramo(s, "1", 1, m, "k");\n  const k = (await db()', 'cancelar devuelve dinero por su cuenta'],
+  ['operacionEnVivoDelEquipo', VV, "'cancelled', $2::uuid, 'admin', null, $3)).status`, [t.id, s.id, m])", "'cancelled', null, 'system', null, $3)).status`, [t.id, m])", 'cancelar con el papel del sistema, sin quién'],
+  ['operacionEnVivoDelEquipo', VV, 'after: { cancelados: enPie.length }, reason: m });', 'after: { cancelados: enPie.length }, reason: null });', 'la auditoría de cancelar sin el motivo'],
   ['operacionEnVivoDelEquipo', VV, '  if (!s.puede("tx", "aprobar")) return no("Tu rol no cancela envíos."', '  if (false) return no("Tu rol no cancela envíos."', 'cancelar sin pedir «Transacciones › aprobar»'],
   ['operacionEnVivoDelEquipo', VV, 'const TERMINADO = new Set', "const _cobra = \"select 1 from leg_charges where kind = 'cancel'\";\nconst TERMINADO = new Set", 'el equipo cobra la cancelación con repartidor en camino'],
   ['operacionEnVivoDelEquipo', AV, 'cancelarEnvioEquipo(s, String(numero ?? ""), String(motivo ?? ""))', 'cancelarEnvioEquipo(s, String(numero ?? ""), "Cancelado")', 'la acción manda un motivo fijo'],

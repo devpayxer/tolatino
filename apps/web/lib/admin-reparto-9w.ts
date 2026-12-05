@@ -2,7 +2,7 @@ import "server-only";
 import type { Staff } from "./admin";
 import { db } from "./db";
 import { costoLlamadas, llamadasDeTramos, type LlamadaVista } from "./llamada";
-import { PASOS_CANCELABLES } from "./reparto-comun";
+import { PASOS_CANCELABLES, PASOS_EN_CAMINO } from "./reparto-comun";
 import { costoConnect } from "./repartidor-dinero";
 import { esSuNegocio, esSuPersona } from "./su-persona";
 
@@ -46,14 +46,15 @@ export type PruebaTramo = { id: string; tipo: "recogida" | "codigo" | "puerta" |
 export type TramoAdmin = {
   id: string; seq: number; estado: string; desde: string; repartidor: string | null; repartidorId: string | null; pagoRepartidor: number | null; cargoCliente: number | null;
   busquedas: Busqueda[]; eventos: EventoTramo[]; cobros: CobroTramo[]; llamadas: LlamadaVista[]; pruebas: PruebaTramo[]; puedeQuitar: boolean;
-  // 9w-12i4 · «Volver a buscar» (nadie lo tomó y lo retenido sigue en pie) y «el dinero ya se soltó» (se dice por qué no se puede).
-  puedeRebuscar: boolean; dineroSoltado: boolean;
+  // 9w-12i4 · «Volver a buscar» (nadie lo tomó y el tramo no tiene cobros de tarjeta: un Envío de negocio) y «se paga con tarjeta» (un Mandao: su dinero se
+  // suelta solo al quedar «nadie lo tomó»; se dice por qué no se vuelve a buscar). Revisión de Opus: antes se ofrecía con lo «retenido» de la base.
+  puedeRebuscar: boolean; conTarjeta: boolean;
 };
 /* 9w-12h3 · Los links del envío (de la otra persona o de quien lo sigue): nunca el token ni su huella; solo quién, cuándo vence y qué se hizo con él. */
 export type LinkEnvio = { id: string; rol: "counterpart" | "origin" | "follow"; creado: string; vence: string; abierto: string | null; aperturas: number; actuo: boolean; revocado: string | null; vivo: boolean };
 export type Envio = {
   numero: string; servicio: "envio" | "mandao"; tipo: string; ciudad: string; negocio: string | null; creado: string; tramos: TramoAdmin[]; links: LinkEnvio[];
-  suyo: boolean; puede: { devolver: boolean; quitar: boolean; llamadas: boolean; revocar: boolean; fotos: boolean; cancelar: boolean };
+  suyo: boolean; puede: { devolver: boolean; quitar: boolean; llamadas: boolean; revocar: boolean; fotos: boolean; cancelar: boolean }; enCamino: boolean;
 };
 /* 5 dic (revisión 9w-9b) · «Quitar y reasignar» sin elegir a quién (falta la pieza del diseño) solo tiene sentido con un repartidor puesto: aceptado o en la
    recogida. Buscando u ofrecido no hay a quién quitar (la función de siempre no movía nada, contestaba «bien» y dejaba una auditoría de algo que no pasó). */
@@ -67,10 +68,9 @@ export async function envioDe(s: Staff, numero: string): Promise<Envio | null> {
        from shipments sh join operations o on o.id = sh.operation_id left join businesses b on b.id = sh.business_id
       where o.number = $1 and ($2::text[] is null or sh.city_id = any($2::text[]))`, [numero, ciudades(s)])).rows[0];
   if (!e) return null;
-  const L = (await db().query<{ id: string; seq: number; estado: string; desde: string; repartidor: string | null; repartidorId: string | null; pago: number | null; cargo: number | null; usuario: string | null; soltado: boolean }>(
+  const L = (await db().query<{ id: string; seq: number; estado: string; desde: string; repartidor: string | null; repartidorId: string | null; pago: number | null; cargo: number | null; usuario: string | null; tarjeta: boolean }>(
     `select l.id::text, l.seq, l.status as estado, ${ISO("l.status_at")} as desde, d.display_name as repartidor, d.id::text as "repartidorId", q.driver_pay_cents as pago, q.customer_fee_cents as cargo, d.user_id::text as usuario,
-            (exists (select 1 from leg_charges c where c.leg_id = l.id and c.kind = 'leg' and c.status in ('released', 'failed'))
-             and not exists (select 1 from leg_charges c where c.leg_id = l.id and c.kind = 'leg' and c.status in ('held', 'pending', 'captured', 'partially_refunded', 'refunded'))) as soltado
+            exists (select 1 from leg_charges c where c.leg_id = l.id) as tarjeta
        from delivery_legs l left join delivery_drivers d on d.id = l.driver_id and (d.business_id is not null or d.kind = 'independent') left join delivery_quotes q on q.id = l.quote_id
       where l.operation_id = $1::bigint order by l.seq`, [e.op])).rows;
   const personas = [e.pide, ...L.map((l) => l.usuario)];
@@ -120,11 +120,13 @@ export async function envioDe(s: Staff, numero: string): Promise<Envio | null> {
     pruebas: pr.rows.filter((x) => x.tramo === l.id).map(({ tramo: _t, ...x }) => x),
     // Solo un tramo con repartidor (aceptado o en la recogida) se quita: sin «a quién», buscando u ofrecido no hay nadie que quitar.
     puedeQuitar: aprobar && PASOS_QUITABLES.has(l.estado) && !!l.repartidorId,
-    // 9w-12i4 · «Volver a buscar» solo para «nadie lo tomó» y con lo retenido todavía en pie (volverABuscarEquipo lo vuelve a preguntar).
-    puedeRebuscar: aprobar && l.estado === "no_driver" && !l.soltado, dineroSoltado: l.estado === "no_driver" && l.soltado,
+    // 9w-12i4 · «Volver a buscar» solo para «nadie lo tomó» sin cobros de tarjeta (volverABuscarEquipo lo vuelve a preguntar bajo el candado).
+    puedeRebuscar: aprobar && l.estado === "no_driver" && !l.tarjeta, conTarjeta: l.estado === "no_driver" && l.tarjeta,
   }));
   return { numero, servicio: e.servicio, tipo: e.tipo, ciudad: e.ciudad, negocio: e.negocio, creado: e.creado, tramos, links: lk.rows, suyo,
-    puede: { devolver: aprobar, quitar: aprobar, llamadas: s.puede("tx", "ver"), revocar: aprobar, fotos: s.puede("tx", "ver"), cancelar: aprobar && L.some((l) => PASOS_CANCELABLES.has(l.estado)) && !L.some((l) => !["delivered", "returned", "cancelled"].includes(l.estado) && !PASOS_CANCELABLES.has(l.estado)) } };
+    puede: { devolver: aprobar, quitar: aprobar, llamadas: s.puede("tx", "ver"), revocar: aprobar, fotos: s.puede("tx", "ver"), cancelar: aprobar && L.some((l) => PASOS_CANCELABLES.has(l.estado)) && !L.some((l) => !["delivered", "returned", "cancelled"].includes(l.estado) && !PASOS_CANCELABLES.has(l.estado)) },
+    // Revisión de Opus (9w-12i4) · Con un repartidor en camino el equipo no cancela (le quitaría lo de la cancelación): la pantalla dice por qué.
+    enCamino: aprobar && L.some((l) => PASOS_EN_CAMINO.has(l.estado)) };
 }
 
 /* ════════════════════ Dinero de los repartidores ════════════════════ */
