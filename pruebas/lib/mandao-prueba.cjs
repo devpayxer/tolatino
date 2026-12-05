@@ -24,7 +24,7 @@ async function montarMandao(X) {
   const PAGOS = [], SMS = [], AVISOS = [], BORRADAS = [];
   // H.alRetener(o): lo que pasa MIENTRAS Stripe retiene (el cobro ya nació en la base): un caso al revés mete ahí el toque de otra persona; si devuelve
   // algo, esa es la respuesta de Stripe (p. ej. un rechazo). H.medios: el almacén de fotos «listo» (la purga de las fotos sin Mandao borra; BORRADAS anota).
-  const H = { alRetener: null, medios: false };
+  const H = { alRetener: null, medios: false, antesDeTras: null };
   const PAS = {
     modo: () => 'simulador',
     cliente: async () => null,
@@ -40,17 +40,26 @@ async function montarMandao(X) {
     './ruta-servidor': { rutaServidor: async (a, b) => { const m = Math.round(metros(a, b) * 1.25); return { metros: m, viajeMetros: m, viajeSegundos: Math.round(m / 13) }; }, puntoValido: () => true },
     './ruta': { puntoDelRepartidor: async () => null } });
   let M = null;
+  // El geocodificador: el pin (si vino) o el punto de la calle escrita; lo demás, «no la encontramos». Como el de verdad (direcciones.ts › puntoFinal), un
+  // pin a más de 250 m de la calle que ubicó no vale (9w-12h2: la dirección del link también pasa por aquí).
+  const LUGARES = { '120 N Wyoming St': X.P.norte, '300 S Church St': X.P.sur, '45 W Broad St': X.P.oeste, '9 Lejos Rd': LEJOS };
+  const puntoFinal = async (_d, calle, _zip, pin) => {
+    const ref = LUGARES[calle];
+    if (pin) return ref && metros(pin, ref) > 250 ? { error: true } : { error: false, lat: pin.lat, lng: pin.lng };
+    return ref ? { error: false, lat: ref.lat, lng: ref.lng } : { error: true };
+  };
+  const PU = cargar('apps/web/lib/llamada-puente.ts', { './db': X.B, './cifrado': X.CIF });
   const E = cargar('apps/web/lib/reparto-envios.ts', { './db': X.B, './cifrado': X.CIF, './cuenta': { normalizarTelefono: normalizar }, './reparto-tarifas': T, './admin': {}, './ruta-servidor': {},
-    './mandao-cliente': { __esModule: true, trasLaDireccion: (op) => M.trasLaDireccion(op) } });
+    './direcciones': { puntoFinal },
+    // H.antesDeTras(op): lo que pasa entre el precio del link y la retención (9w-12h2: el tope de «la pone la otra persona» que el precio pasó).
+    './mandao-cliente': { __esModule: true, trasLaDireccion: async (op) => { if (H.antesDeTras) await H.antesDeTras(op); return M.trasLaDireccion(op); } } });
   const RD = cargar('apps/web/lib/repartidor-dinero.ts', { './db': X.B, './admin': { auditar: async () => {} }, './cobro-fuera': { SIN_RESPUESTA: new Set(['sin_respuesta']) },
     './pagos/pasarela': { pasarela: PAS }, './pagos/verificacion': { pideVerificar: () => null },
     './cobros': { soltarSuelta: async (pi) => { PAGOS.push({ que: 'soltar', pi }); return { e: 'liberada' }; }, capturaSinRespuesta: () => false, HORAS_LLAVE_STRIPE: 24, llaveDe: (a) => a },
     './dinero-alertas': { alertarOtroMonto: async () => {} }, './avisos': { avisar: async () => true } });
-  // El geocodificador: el pin (si vino) o el punto de la calle escrita; lo demás, «no la encontramos».
-  const LUGARES = { '120 N Wyoming St': X.P.norte, '300 S Church St': X.P.sur, '45 W Broad St': X.P.oeste, '9 Lejos Rd': LEJOS };
-  const G = cargar('apps/web/lib/mandao-gente.ts', { './db': X.B, './cifrado': X.CIF, './cuenta': { normalizarTelefono: normalizar }, './ruta-servidor': {},
+  const G = cargar('apps/web/lib/mandao-gente.ts', { './db': X.B, './cifrado': X.CIF, './cuenta': { normalizarTelefono: normalizar }, './ruta-servidor': {}, './llamada-puente': PU,
     './direcciones': { puntoFinal: async (_d, calle, _zip, pin) => { const p = pin ?? LUGARES[calle]; return p ? { lat: p.lat, lng: p.lng, error: null } : { lat: null, lng: null, error: 'no' }; } } });
-  const AV = cargar('apps/web/lib/mandao-avisos.ts', { './db': X.B, './cifrado': X.CIF, './sms': { enviarSms: async (x) => { SMS.push(x); return { id: String(SMS.length), estado: 'pendiente' }; } } });
+  const AV = cargar('apps/web/lib/mandao-avisos.ts', { './db': X.B, './cifrado': X.CIF, './llamada-puente': PU, './sms': { enviarSms: async (x) => { SMS.push(x); return { id: String(SMS.length), estado: 'pendiente' }; } } });
   M = cargar('apps/web/lib/mandao-cliente.ts', { './db': X.B, './mandao-gente': G, './repartidor-dinero': RD, './reparto-envios': E, './reparto-tarifas': T, './ruta-servidor': {},
     './pagos/pasarela': { pasarela: PAS }, './repartidor-ofertas': X.D, './mandao-avisos': AV,
     './avisos': { avisar: async (...a) => { AVISOS.push(a); return true; } } });
@@ -79,7 +88,7 @@ async function montarMandao(X) {
     await guardarTarjeta(u, b.pm);
     const c = await M.cotizarMandao(u, b);
     if (!c.ok) return { cot: c, r: c };
-    const r = await M.pedirMandao(u, { ...b, cotizaciones: c.cot.tramos.map((t) => t.cotizacion), totalVistoCents: c.cot.totalConPropinaCents });
+    const r = await M.pedirMandao(u, { ...b, cotizaciones: c.cot.tramos.map((t) => t.cotizacion), totalVistoCents: c.cot.totalConPropinaCents, topeVistoCents: c.cot.topeCents });
     return { cot: c, r };
   };
   const op = async (numero) => (await X.v1(`select id::text from operations where number = $1`, [numero])).id;
@@ -99,7 +108,7 @@ async function montarMandao(X) {
   };
   // El token del link que salió por SMS (el texto lleva …/envio/<token>).
   const tokenDelSms = () => { const t = /\/envio\/([A-Za-z0-9_-]{22})/.exec(SMS[SMS.length - 1]?.texto ?? ''); return t ? t[1] : null; };
-  return { M, G, E, T, RD, AV, MB, PAS, H, PAGOS, SMS, AVISOS, BORRADAS, pmDe, guardarTarjeta, LEJOS, LUGARES, casa, contacto, base, pedir, op, legs, cobros, capturar, cambiarTarifa, tokenDelSms };
+  return { M, G, E, T, RD, AV, MB, PU, PAS, H, PAGOS, SMS, AVISOS, BORRADAS, pmDe, guardarTarjeta, LEJOS, LUGARES, casa, contacto, base, pedir, op, legs, cobros, capturar, cambiarTarifa, tokenDelSms };
 }
 
 module.exports = { montarMandao, LEJOS };

@@ -95,7 +95,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
   useEffect(() => { setEst(0); setProp(0); setConf(false); setAvisoProp(null); }, [numSeg]);
 
   // El seguimiento se pone al día solo (el servidor es quien sabe): una vez cada 3 s mientras la persona lo mira y el viaje sigue.
-  const vivo = !!seguir && !["entregado", "cancelado"].includes(seguir.fase);
+  const vivo = !!seguir && !["entregado", "devuelto", "cancelado"].includes(seguir.fase);
   useEffect(() => {
     if (!vivo) return;
     const i = setInterval(() => { if (document.visibilityState === "visible") router.refresh(); }, 3000);
@@ -119,7 +119,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
   const entrada = useCallback((x: W, c: Cot | null): Entrada => ({ tipo: x.tipo, para: x.para ?? "", de: x.de, direccion: x.direccion,
     otra: x.dirVal.calle && (x.dirVal.pin ?? x.dirVal.origen) ? { calle: x.dirVal.calle, apto: "", zip: x.dirVal.zip, notas: "", lat: (x.dirVal.pin ?? x.dirVal.origen)![0], lng: (x.dirVal.pin ?? x.dirVal.origen)![1] } : null,
     categoria: x.categoria, que: x.que, tamano: x.tamano, fotoId: x.fotoId, acepto: x.acepto, lista: lista?.id ?? "", cuando: x.cuando, dia: x.dia, hora: x.hora, vuelta: x.vuelta, semana: x.semana, propinaCents: x.propinaCents, clave: clave.current,
-    pm: x.pm ?? "", cotizaciones: c && c.ok ? c.cotizaciones : [], totalVistoCents: c && c.ok ? c.totalVistoCents : 0, nota: x.nota }), [lista]);
+    pm: x.pm ?? "", cotizaciones: c && c.ok ? c.cotizaciones : [], totalVistoCents: c && c.ok ? c.totalVistoCents : 0, topeVistoCents: c && c.ok && c.tope ? c.tope.cents : null, nota: x.nota }), [lista]);
   const clavesCot = w ? JSON.stringify([w.tipo, w.para, w.de, w.direccion, w.dirVal.calle, w.dirVal.pin, w.dirVal.origen, w.vuelta, w.propinaCents, w.paso >= 1]) : "";
   useEffect(() => {
     if (!w || w.paso < 1 || !w.para || (w.tipo === "between" && !w.de)) { setCot(null); return; }
@@ -164,7 +164,8 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
 
   /* ───────── La lista «Tus Mandaos» ───────── */
   const FASE: Record<Fase, [string, string]> = { esperando: [E2("Esperando que confirme", "Waiting for them to confirm"), "action"], programado: [E2("Programado", "Scheduled"), "action"], buscando: [E2("Buscando repartidor", "Finding a driver"), "action"], recogiendo: [E2("Recogiendo", "Picking up"), "action"],
-    en_camino: [E2("En camino", "On the way"), "action"], sin_repartidor: [E2("Nadie lo tomó todavía", "No driver yet"), "danger"], entregado: [E2("Entregado", "Delivered"), "signal"], cancelado: [E2("Cancelado", "Cancelled"), "danger"] };
+    en_camino: [E2("En camino", "On the way"), "action"], volviendo: [E2("Va de vuelta", "On the way back"), "action"], sin_repartidor: [E2("Nadie lo tomó", "No driver took it"), "danger"],
+    entregado: [E2("Entregado", "Delivered"), "signal"], devuelto: [E2("Devuelto", "Returned"), "danger"], cancelado: [E2("Cancelado", "Cancelled"), "danger"] };
   const fila = (f: FilaMandao) => (
     <button key={f.numero} type="button" onClick={() => router.push(`/mandao?n=${encodeURIComponent(f.numero)}`)} style={{ ...card(), padding: "13px 14px", display: "flex", gap: 12, alignItems: "center" }}>
       <span style={{ width: 40, height: 40, borderRadius: 13, background: "var(--tl-ds-f1efea)", display: "grid", placeItems: "center", flex: "none", font: `800 12px ${SORA}` }}>{ini(f.para ?? f.que)}</span>
@@ -263,7 +264,7 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
             </>}
             {!dire && w.tipo !== "between" ? <Nota tono="danger">{E2("Para esto necesitas tu dirección guardada.", "You need your saved address for this.")} <a href={`/cuenta/direcciones?volver=${encodeURIComponent("/mandao")}`} style={{ color: "inherit", fontWeight: 800 }}>{E2("Agregar mi dirección", "Add my address")}</a></Nota> : null}
             {cot && cot.ok ? <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 14px", borderRadius: 14, background: "var(--tl-ds-f1efea)", color: "var(--tl-ink)", font: "700 13px Manrope,sans-serif" }} data-cotizacion="viaje">
-              <Icon name="pin" size={16} /><span>{cot.sinPrecio ? E2(`El precio sale cuando ${f} ponga su dirección`, `The price is set once ${f} adds their address`) : E2(`${cot.millas ?? "—"} mi · ${cot.viajeCents != null ? usd(cot.viajeCents) : "—"} el viaje`, `${cot.millas ?? "—"} mi · ${cot.viajeCents != null ? usd(cot.viajeCents) : "—"} the trip`)}</span></div>
+              <Icon name="pin" size={16} /><span>{cot.sinPrecio ? E2(`El precio sale cuando ${f} ponga su dirección${cot.tope ? ` · como máximo ${usd(cot.tope.cents)}` : ""}`, `The price is set once ${f} adds their address${cot.tope ? ` · at most ${usd(cot.tope.cents)}` : ""}`) : E2(`${cot.millas ?? "—"} mi · ${cot.viajeCents != null ? usd(cot.viajeCents) : "—"} el viaje`, `${cot.millas ?? "—"} mi · ${cot.viajeCents != null ? usd(cot.viajeCents) : "—"} the trip`)}</span></div>
               : cot && !cot.ok ? <div role="alert" data-cotizacion="lejos" style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 14px", borderRadius: 14, background: "var(--tl-danger-tint)", color: "var(--tl-danger)", font: "700 13px Manrope,sans-serif" }}><Icon name="warning" size={16} /><span>{cot.lejos ? E2(`Muy lejos para un Mandao · ${cot.lejos.millas} mi (hasta ${cot.lejos.max} mi)`, `Too far for a Mandao · ${cot.lejos.millas} mi (up to ${cot.lejos.max} mi)`) : es ? cot.msg.es : cot.msg.en}</span></div>
               : cotizando ? <div style={{ font: "600 12.5px Manrope,sans-serif", color: "var(--tl-text-3)" }}>{E2("Calculando el viaje…", "Working out the trip…")}</div> : null}
           </>) : null}
@@ -318,25 +319,30 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
   };
   const pm = w ? tarjetas.find((t) => t.pm === w.pm) ?? null : null;
   useEffect(() => { if (w && !w.pm && tarjetas.length) al({ pm: (tarjetas.find((t) => t.def) ?? tarjetas[0])?.pm ?? "" }); }, [w?.paso, tarjetas.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  const siguienteL = !w ? "" : w.paso < 4 ? E2("Seguir", "Continue") : !cot || !cot.ok ? E2("Pedir Mandao", "Order Mandao") : w.direccion === "laPone" || w.cuando === "counterpart" ? E2(`Pagar ${usd(cot.totalVistoCents)} y mandar link`, `Pay ${usd(cot.totalVistoCents)} and send link`) : w.cuando === "later" ? E2(`Programar · ${usd(cot.totalVistoCents)}`, `Schedule · ${usd(cot.totalVistoCents)}`) : E2(`Pedir Mandao · ${usd(cot.totalVistoCents)}`, `Order Mandao · ${usd(cot.totalVistoCents)}`);
+  const siguienteL = !w ? "" : w.paso < 4 ? E2("Seguir", "Continue") : !cot || !cot.ok ? E2("Pedir Mandao", "Order Mandao") : cot.tope ? E2(`Mandar link · hasta ${usd(cot.tope.conPropinaCents)}`, `Send link · up to ${usd(cot.tope.conPropinaCents)}`) : w.direccion === "laPone" || w.cuando === "counterpart" ? E2(`Pagar ${usd(cot.totalVistoCents)} y mandar link`, `Pay ${usd(cot.totalVistoCents)} and send link`) : w.cuando === "later" ? E2(`Programar · ${usd(cot.totalVistoCents)}`, `Schedule · ${usd(cot.totalVistoCents)}`) : E2(`Pedir Mandao · ${usd(cot.totalVistoCents)}`, `Order Mandao · ${usd(cot.totalVistoCents)}`);
 
   /* ───────── Seguimiento ───────── */
   const seguirVista = (s: Seguimiento) => {
     const L = (x: Bi) => (es ? x.es : x.en), pq = L(s.paraQuien), dq = L(s.deQuien), dd = L(s.deDonde), hd = L(s.haciaDonde);
-    const tag: Record<Fase, string> = { esperando: E2("ESPERANDO", "WAITING"), programado: E2("PROGRAMADO", "SCHEDULED"), buscando: E2("BUSCANDO", "FINDING"), recogiendo: E2("RECOGIENDO", "PICKING UP"), en_camino: E2("EN CAMINO", "ON THE WAY"), sin_repartidor: E2("SIN REPARTIDOR", "NO DRIVER"), entregado: E2("ENTREGADO", "DELIVERED"), cancelado: E2("CANCELADO", "CANCELLED") };
+    const tag: Record<Fase, string> = { esperando: E2("ESPERANDO", "WAITING"), programado: E2("PROGRAMADO", "SCHEDULED"), buscando: E2("BUSCANDO", "FINDING"), recogiendo: E2("RECOGIENDO", "PICKING UP"), en_camino: E2("EN CAMINO", "ON THE WAY"), volviendo: E2("VOLVIENDO", "RETURNING"), sin_repartidor: E2("SIN REPARTIDOR", "NO DRIVER"), entregado: E2("ENTREGADO", "DELIVERED"), devuelto: E2("DEVUELTO", "RETURNED"), cancelado: E2("CANCELADO", "CANCELLED") };
     const tono = FASE[s.fase][1] === "danger" ? "danger" : FASE[s.fase][1] === "signal" ? "signal" : s.fase === "programado" ? "ink" : "action";
     const titulo: Record<Fase, string> = { esperando: E2(`Esperando que ${pq} confirme`, `Waiting for ${pq} to confirm`), programado: E2("Programado", "Scheduled"), buscando: E2("Buscando repartidor", "Finding a driver"),
-      recogiendo: s.repartidor ? E2(`${s.repartidor.nombre} va a recoger`, `${s.repartidor.nombre} is going to pick up`) : E2("Van a recoger", "Pickup on the way"), en_camino: E2("En camino", "On the way"),
-      sin_repartidor: E2("Nadie lo ha tomado", "No driver has taken it"), entregado: s.tipo === "fetch" || s.paraTi ? E2("¡Ya lo tienes!", "You've got it!") : E2(`¡${pq} ya lo recibió!`, `${pq} got it!`), cancelado: E2("Mandao cancelado", "Mandao cancelled") };
+      recogiendo: s.repartidor ? E2(`${s.repartidor.nombre} va a recoger`, `${s.repartidor.nombre} is going to pick up`) : E2("Van a recoger", "Pickup on the way"), en_camino: E2("En camino", "On the way"), volviendo: E2(`Va de vuelta a ${dd}`, `On the way back to ${dd}`), devuelto: E2(`Volvió a ${dd}`, `Back at ${dd}`),
+      sin_repartidor: E2("Nadie lo tomó", "No driver took it"), entregado: s.tipo === "fetch" || s.paraTi ? E2("¡Ya lo tienes!", "You've got it!") : E2(`¡${pq} ya lo recibió!`, `${pq} got it!`), cancelado: E2("Mandao cancelado", "Mandao cancelled") };
     const sub: Record<Fase, string> = { esperando: E2("Le llegó el link por WhatsApp", "The link reached them on WhatsApp"), programado: s.cuando ? (es ? s.cuando.es : s.cuando.en) : "", buscando: E2("Se lo ofrecemos a los repartidores cercanos", "We're offering it to nearby drivers"),
-      recogiendo: "", en_camino: "", sin_repartidor: E2("Seguimos buscando. Si no, te devolvemos el pago.", "We keep looking. If not, we refund you."), entregado: "", cancelado: E2("Mira abajo lo que se cobró", "See below what was charged") };
-    const cur = { esperando: 0, programado: 1, buscando: 1, sin_repartidor: 1, recogiendo: 2, en_camino: 3, entregado: 4, cancelado: -1 }[s.fase];
-    const pasos = [s.link ? E2(`${pq} confirma`, `${pq} confirms`) : E2("Pagado", "Paid"), s.fase === "buscando" ? E2("Buscando repartidor", "Finding a driver") : E2("Repartidor", "Driver"), E2(`Recogido en ${dd}`, `Picked up at ${dd}`), E2(`Entregado a ${hd}`, `Delivered to ${hd}`)].map((label, j) => ({ label, time: "", state: j < cur ? "done" : j === cur ? "current" : "todo" }));
+      recogiendo: "", en_camino: "", volviendo: E2("Nadie lo recibió en la entrega.", "No one received it at the drop-off."), devuelto: E2("Nadie lo recibió en la entrega.", "No one received it at the drop-off."),
+      // 9w-12h2 · Nadie lo tomó: no se sigue buscando. Lo que pasó con lo retenido, con las palabras del aviso (env_nadie / env_nadie_retenido).
+      sin_repartidor: s.retenido ? E2("No encontramos repartidor. Lo que se retuvo en tu tarjeta todavía no se soltó: nuestro equipo ya lo está revisando.", "We could not find a driver. The hold on your card has not been released yet: our team is already looking into it.")
+        : E2("No encontramos repartidor. No te cobramos: lo que se retuvo se soltó.", "We could not find a driver. You were not charged: the hold was released."),
+      entregado: "", cancelado: E2("Mira abajo lo que se cobró", "See below what was charged") };
+    const cur = { esperando: 0, programado: 1, buscando: 1, sin_repartidor: 1, recogiendo: 2, en_camino: 3, volviendo: 3, entregado: 4, devuelto: 4, cancelado: -1 }[s.fase];
+    const volvio = s.fase === "volviendo" || s.fase === "devuelto";
+    const pasos = [s.link ? E2(`${pq} confirma`, `${pq} confirms`) : E2("Pagado", "Paid"), s.fase === "buscando" ? E2("Buscando repartidor", "Finding a driver") : E2("Repartidor", "Driver"), E2(`Recogido en ${dd}`, `Picked up at ${dd}`), volvio ? E2(`Devuelto a ${dd}`, `Returned to ${dd}`) : E2(`Entregado a ${hd}`, `Delivered to ${hd}`)].map((label, j) => ({ label, time: "", state: j < cur ? "done" : j === cur ? "current" : "todo" }));
     const acciones: { l: string; ic: string; v: string; on: () => void }[] = [];
     if (s.fase === "esperando" && s.link) acciones.push({ l: E2("Reenviar link", "Resend link"), ic: "share", v: "secondary", on: () => start(async () => { const r = await mReenviar(s.numero); toast(r.ok ? E2(`Link reenviado a ${pq}`, `Link resent to ${pq}`) : es ? r.msg.es : r.msg.en); }) });
-    if (!["entregado", "cancelado"].includes(s.fase)) acciones.push({ l: E2("Compartir", "Share"), ic: "share", v: "secondary", on: () => start(async () => { const r = await mCompartir(s.numero); if (r.ok) { try { await navigator.clipboard.writeText(`${window.location.origin}${r.ruta}`); } catch { /* el aviso lo dice igual */ } toast(E2("Link de seguimiento copiado", "Tracking link copied")); } else toast(es ? r.msg.es : r.msg.en); }) });
+    if (!["entregado", "devuelto", "cancelado"].includes(s.fase)) acciones.push({ l: E2("Compartir", "Share"), ic: "share", v: "secondary", on: () => start(async () => { const r = await mCompartir(s.numero); if (r.ok) { try { await navigator.clipboard.writeText(`${window.location.origin}${r.ruta}`); } catch { /* el aviso lo dice igual */ } toast(E2("Link de seguimiento copiado", "Tracking link copied")); } else toast(es ? r.msg.es : r.msg.en); }) });
     if (s.cancelar) acciones.push({ l: s.cancelar.cargo ? E2(`Cancelar · ${s.cancelar.cargo}`, `Cancel · ${s.cancelar.cargo}`) : E2("Cancelar", "Cancel"), ic: "close", v: "ghost", on: () => setConf(true) });
-    if (["entregado", "cancelado"].includes(s.fase)) acciones.push({ l: E2("Repetir este Mandao", "Repeat this Mandao"), ic: "plus", v: "primary", on: () => start(async () => {
+    if (["entregado", "devuelto", "cancelado"].includes(s.fase)) acciones.push({ l: E2("Repetir este Mandao", "Repeat this Mandao"), ic: "plus", v: "primary", on: () => start(async () => {
       const r = await mRepetir(s.numero); if (!r.ok) { toast(es ? r.msg.es : r.msg.en); return; }
       const b = r.borrador, x = w0(b.tipo as Tipo, b.para); x.paso = 2; x.de = b.de; x.categoria = b.categoria; x.que = b.que; x.tamano = b.tamano as W["tamano"]; x.vuelta = b.vuelta; x.nota = b.nota;
       x.direccion = gente.find((g) => g.id === b.para)?.conDireccion ? "guardada" : "laPone"; clave.current = uuid(); setCot(null); setW(x); }) });

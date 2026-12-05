@@ -74,7 +74,9 @@ const limpiarGeo = () => { sql(`delete from geo_streets where county = 'prueba' 
     await tap(m, 'Seguir'); ok(await ve(m, '¿Cuándo?') || await ve(m, 'Ahora'), 'paso 4: cuándo'); await shot(m, 'paso4-cuando');
     await tap(m, 'Seguir'); ok(await ve(m, 'Revisa y paga') || await ve(m, 'Pedir Mandao'), 'paso 5: revisa y paga'); await shot(m, 'paso5-revisa');
     ok(await ve(m, 'Pone su dirección') || await ve(m, 'link'), 'el precio sale cuando ella pone su dirección (sin cifras inventadas)');
-    await m.getByRole('button', { name: /^Pagar .* y mandar link$/ }).first().click();
+    // 9w-12h2 · Sin precio todavía, pero con lo más que puede costar (del servidor): «Viaje · como máximo» y el botón «Mandar link · hasta $X».
+    ok(await ve(m, 'Viaje · como máximo') && await ve(m, 'Total · como máximo'), 'el desglose dice lo más que puede costar (el tope del servidor)');
+    await m.getByRole('button', { name: /^Mandar link · hasta \$[\d,.]+$/ }).first().click();
     await esp(2500); await shot(m, 'tras-pagar');
     ok(await espera(() => sql(`select count(*) from operations where user_id = '${pide}' and kind = 'mandao'`), '1') === '1', 'el Mandao nace');
     const numero = sql(`select number from operations where user_id = '${pide}' and kind = 'mandao'`);

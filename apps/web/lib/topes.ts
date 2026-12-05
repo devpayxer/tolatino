@@ -10,7 +10,9 @@ import { db, tx } from "./db";
    - Una sola sentencia por tope (tope_sumar): dos procesos nunca leen la misma cuenta.
    - Si la base no responde, el tope dice «no» (cerrado): lo que cuida un tope no se abre porque falte el contador. */
 
-export type Scope = "errores" | "errores_dev" | "errores_ip" | "errores_descartados" | "errores_servidor" | "pase_ws" | "ruta_pos" | "qr" | "lista" | "dir" | "vivo" | "vitales" | "vitales_ip" | "vitales_descartados" | "ayuda_ediciones";
+export type Scope = "errores" | "errores_dev" | "errores_ip" | "errores_descartados" | "errores_servidor" | "pase_ws" | "ruta_pos" | "qr" | "lista" | "dir" | "vivo" | "vitales" | "vitales_ip" | "vitales_descartados" | "ayuda_ediciones"
+  // 9w-12h2 · cotizar un Mandao (por persona) y confirmar el link de la otra persona (por link): cada vez el servidor mide la ruta y deja una cotización
+  | "mandao_cotizar" | "link_confirmar";
 const clave = (k: string) => huella(`tope:${k}`).slice(0, 40);
 
 /* Suma uno (o n) a la ventana de este minuto (o de ventanaS segundos) y devuelve la cuenta. */

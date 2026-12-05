@@ -5,6 +5,7 @@ import type { Staff } from "./admin";
 import { cifrar, huella } from "./cifrado";
 import { normalizarTelefono } from "./cuenta";
 import { db, tx } from "./db";
+import { puntoFinal } from "./direcciones";
 import { cotizar } from "./reparto-tarifas";
 import type { Punto } from "./ruta-servidor";
 import { esSuNegocio, esSuPersona } from "./su-persona";
@@ -56,6 +57,9 @@ function lugarOk(l: Lugar | null | undefined): string | null {
   return null;
 }
 
+/* 9w-12h2 (M3) · Hasta cuántos días adelante empieza la hora de un Mandao, desde que se pidió: la retención de la tarjeta dura unos 7 días y el «Recogí»
+   tiene que llegar antes. Es el mismo tope de quien pide (mandao-cliente.ts › PROGRAMA_DIAS) y el de la base (0289 › shipments_ventana_tope). */
+export const VENTANA_MAX_DIAS = 6;
 /* 9w-11s · El precio que la persona vio ya no vale (la tarifa cambió entre la cotización y el pago, o venció): mandao-cliente.ts lo reconoce y recotiza. */
 export const PRECIO_CAMBIO: Bi = { es: "El precio cambió. Revisa el nuevo antes de pagar.", en: "The price changed. Check the new one before paying." };
 /* Lo que la base dice, en palabras (ES/EN). Lo desconocido se relanza. */
@@ -71,6 +75,7 @@ function motivo(e: unknown): Bi | null {
     [/^envio: el origen y el destino son el mismo lugar/, "El origen y el destino son el mismo lugar.", "The pickup and the drop-off are the same place."],
     [/^envio: el origen es de/, "Para «De una persona a otra», la persona que lo entrega necesita su dirección guardada.", "For \"From one person to another\", the person handing it over needs a saved address."],
     [/^envio: la ventana ya pasó/, "Esa hora ya pasó. Escoge otra.", "That time already passed. Pick another one."],
+    [/^envio: la ventana va hasta 6 días/, "Ese día ya queda muy lejos. Escoge uno más cercano.", "That day is too far out. Pick a closer one."],
     [/ventana/, "La ventana es de hasta 2 horas.", "The window is up to 2 hours."],
     [/^tramo: paso inválido/, "Ese paso ya no se puede dar.", "That step can't be taken anymore."],
     [/^tramo: ya terminó/, "Ese viaje ya terminó.", "That trip already ended."],
@@ -93,6 +98,10 @@ function motivo(e: unknown): Bi | null {
     [/^tramo: el modo de entrega ya no cambia/, "La forma de entrega ya no cambia.", "The delivery method can't change anymore."],
     [/delivery_legs_uno_en_curso/, "Ese repartidor ya lleva otro viaje.", "That driver is already on another trip."],
     [/^link: /, "Este link ya no sirve.", "This link no longer works."],
+    // 9w-12h2 (M1, 0289 › shipment_links_cupo): el tope de links por SMS de una persona y a un mismo número.
+    [/^mandao: tope de links \(persona\)/, "Ya mandaste muchos links hoy. Intenta mañana.", "You've sent a lot of links today. Try tomorrow."],
+    [/^mandao: tope de links \(destino_dia\)/, "Esa persona ya recibió varios links hoy. Intenta mañana.", "That person already got several links today. Try tomorrow."],
+    [/^mandao: tope de links \(destino_semana\)/, "Esa persona ya recibió varios links esta semana. Intenta en unos días.", "That person already got several links this week. Try again in a few days."],
     // 9w-11s (0277): un precio que ya no vale (la tarifa cambió, venció o es de otro viaje) se vuelve a cotizar; cancelar con el repartidor en camino cobra.
     [/^tramo: (?:la tarifa cambió|la cotización venció|esa cotización no se puede atar|la cotización es de otro)/, PRECIO_CAMBIO.es, PRECIO_CAMBIO.en],
     [/^mandao: cancelar con el repartidor en camino/, "Un repartidor ya va en camino: cancelar tiene un cargo.", "A driver is already on the way: canceling has a fee."],
@@ -386,7 +395,8 @@ export async function nuevoLink(quien: { userId: string; negocio?: string | null
   Promise<{ ok: true; token: string; ruta: string } | { ok: false; msg: Bi }> {
   if (!NUM_ENVIO.test(String(numero)) || !["counterpart", "origin", "follow"].includes(papel)) return no("Ese envío no existe.", "That delivery doesn't exist.");
   const token = randomBytes(16).toString("base64url");
-  return tx(async (c) => {
+  // 9w-12h2 (M1) · El link de la otra persona de un Mandao tiene tope (0289 › shipment_links_cupo): lleno, no nace y se dice en palabras.
+  return atrapa(() => tx(async (c) => {
     const s = (await c.query<{ op: string; parte: string | null; vivo: boolean }>(
       `select s.operation_id::text as op, (select p.id::text from shipment_parties p where p.operation_id = s.operation_id and p.role = $3) as parte, o.status = 'confirmed' as vivo
          from shipments s join operations o on o.id = s.operation_id
@@ -399,7 +409,7 @@ export async function nuevoLink(quien: { userId: string; negocio?: string | null
     await c.query(`insert into shipment_links (operation_id, city_id, role, party_id, token_hash, created_by, expires_at) select $1::bigint, s.city_id, $2, $3::bigint, $4, $5::uuid, now() + interval '7 days' from shipments s where s.operation_id = $1::bigint`,
       [s.op, papel, papel === "follow" ? null : s.parte, sha(token), quien.userId]);
     return { ok: true as const, token, ruta: `/envio/${token}` };
-  });
+  }));
 }
 
 /* Revocar un link (quien pide, su negocio o el Super Admin). */
@@ -446,6 +456,30 @@ export async function actuarLink(token: string, dispositivo: string, d: { lugar?
     if (Number.isNaN(desde.getTime()) || Number.isNaN(hasta.getTime()) || hasta <= desde || hasta.getTime() - desde.getTime() > 2 * 3_600_000) return no("La ventana es de hasta 2 horas.", "The window is up to 2 hours.");
   }
   const accion = d.lugar && d.ventana ? "address_time" : d.lugar ? "address" : d.ventana ? "time" : "confirm";
+  // 9w-12h2 (M6) · Lo que falta se mira ANTES de cotizar nada: un «Confirmar» sin la hora (o sin la dirección) no cotiza, no mide la ruta y no deja
+  // cotizaciones de prueba (antes, cada intento con dirección y sin hora cotizaba cada tramo y después se rechazaba). Lo mismo se vuelve a exigir dentro de
+  // la transacción (linkAccionCompleta). Guardián cotizarConTope.
+  const h = (await db().query<{ pone: string; cuando: string; ventana: boolean; geo: boolean; servicio: Servicio; creado: string; tope: number | null }>(
+    `select s.address_by as pone, s.when_mode as cuando, s.window_start is not null as ventana, p.geo is not null as geo, s.service as servicio, ${ISO("s.created_at")} as creado,
+            (select m.cap_cents from mandao_orders m where m.operation_id = s.operation_id) as tope
+       from shipment_links k join shipments s on s.operation_id = k.operation_id join shipment_parties p on p.id = k.party_id
+      where k.token_hash = $1 and k.device_hash = $2 and k.role = 'counterpart' and k.revoked_at is null and k.expires_at > now() and k.acted_at is null`,
+    [sha(token), huella(`link:${dispositivo}`)])).rows[0];
+  if (h) {
+    if (h.pone === "counterpart" && !h.geo && !d.lugar) return { ok: false, msg: motivo(new Error("envio: falta la dirección del link"))! };
+    if (h.cuando === "counterpart" && !h.ventana && !(desde && hasta)) return { ok: false, msg: motivo(new Error("envio: falta la hora del link"))! };
+    // 9w-12h2 (M3) · La hora que escoge la otra persona no pasa de VENTANA_MAX_DIAS desde que se pidió (la retención de la tarjeta dura unos 7 días: el
+    // «Recogí» tiene que llegar antes de que venza). La base lo vuelve a exigir (0289 › shipments_ventana_tope). Guardián ventanaConTope.
+    if (desde && h.servicio === "mandao" && desde.getTime() > new Date(h.creado).getTime() + VENTANA_MAX_DIAS * 86_400_000) return { ok: false, msg: motivo(new Error("envio: la ventana va hasta 6 días"))! };
+  }
+  // 9w-12h2 (M2) · La dirección que pone la otra persona pasa por el MISMO ubicador que las demás (direcciones.ts › puntoFinal): el punto que se cotiza y se
+  // guarda es el que ubicó el servidor para esa calle, o el pin si está cerca de ella; un pin lejos de la calle escrita (o una calle que no existe) no se
+  // guarda. Antes se guardaba el punto que mandaba el navegador, sin mirar la calle. Guardián linkDireccionUbicada.
+  if (d.lugar) {
+    const u = await puntoFinal(db(), limpio(d.lugar.calle, 120), d.lugar.zip, d.lugar.punto);
+    if (u.error || u.lat == null || u.lng == null) return no("No encontramos esa dirección. Revísala o mueve el pin a la puerta.", "We couldn't find that address. Check it or move the pin to the door.");
+    d = { ...d, lugar: { ...d.lugar, punto: { lat: u.lat, lng: u.lng } } };
+  }
   // 9w-11s · mandaoLejosNoSePide: la dirección que pone la otra persona tampoco pasa de la distancia máxima de la ciudad. Antes de guardarla, el servidor
   // cotiza cada tramo que la toca con su otro punto (la ruta la mide él): muy lejos = no se guarda y se dice. (Una cotización de prueba que no se ata la
   // purga el barrido.)
@@ -458,12 +492,18 @@ export async function actuarLink(token: string, dispositivo: string, d: { lugar?
          join shipments s on s.operation_id = k.operation_id
         where k.token_hash = $1 and k.device_hash = $2 and k.role = 'counterpart' and k.revoked_at is null and k.expires_at > now() and k.acted_at is null and l.quote_id is null
         order by l.seq`, [sha(token), huella(`link:${dispositivo}`)])).rows;
+    let suma = 0;
     for (const l of L) {
       if (l.olat == null || l.olng == null) continue;
       const otro = { lat: l.olat, lng: l.olng };
       const q = await cotizar({ ciudad: l.ciudad, tipo: l.servicio, recogida: l.soyRecogida ? d.lugar.punto : otro, entrega: l.soyRecogida ? otro : d.lugar.punto });
       if (!q.ok) return { ok: false as const, msg: q.msg };
+      suma += q.cot.precioClienteCents;
     }
+    // 9w-12h2 (M4) · El Mandao «la dirección la pone la otra persona» se pagó con un tope a la vista («hasta $X», mandao_orders.cap_cents): una dirección
+    // con la que el viaje cuesta más no se guarda (se le dice a quien la pone; quien pidió no paga más de lo que aceptó). Guardián laPoneConTope.
+    if (h?.tope != null && suma > h.tope) return no("Con esa dirección el viaje cuesta más de lo que se aceptó pagar. Pide que te manden el Mandao otra vez.",
+      "With that address the trip costs more than what was agreed. Ask them to send you the Mandao again.");
   }
   const r = await atrapa(() => tx(async (c) => {
     const k = (await c.query<{ op: string; parte: string }>(`select (x).operation_id::text as op, (x).party_id::text as parte from (select link_actuar($1, $2, $3) as x) y`,
@@ -516,7 +556,8 @@ export type EnvioVisto = {
   cuando: string; ventana: { desde: string; hasta: string } | null; paga: string; cobro: { cents: number; rotulo: string } | null; estado: string;
   otra: { nombre: string; tel: string; laPone: boolean } ; tramos: TramoVisto[];
 };
-export type VistaLink = Omit<EnvioVisto, "otra" | "valorCents"> & { de: string; soyQuienPaga: boolean; puedoActuar: boolean };
+export type VistaLink = Omit<EnvioVisto, "otra" | "valorCents"> & { de: string; soyQuienPaga: boolean; puedoActuar: boolean;
+  ventanaHasta: string | null };   // 9w-12h2 (M3) · de un Mandao: hasta cuándo puede empezar la hora que escoja (VENTANA_MAX_DIAS desde que se pidió)
 
 // Un lugar del tramo visto por alguien: «completa» solo si ese alguien la puede ver; la calle sin número siempre que haya dirección.
 const LUGAR = (k: string, pid: string, completa: string) => `case when ${k} = 'business' then jsonb_build_object('quien', 'negocio', 'nombre', b.name, 'calle', ${CALLE("b.address")}, 'completa', null)
@@ -614,6 +655,7 @@ async function vistaLink(c: Q, linkId: string): Promise<VistaLink | null> {
     `select ${COMUN},
             coalesce(b.name, (select ${CORTO("coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), 'Vecino')")} from users u where u.id = s.requested_by)) as de,
             k.role = 'counterpart' and s.payer = 'counterpart' as "soyQuienPaga", k.role = 'counterpart' and k.acted_at is null and o.status = 'confirmed' as "puedoActuar",
+            case when s.service = 'mandao' then ${ISO(`s.created_at + make_interval(days => ${VENTANA_MAX_DIAS})`)} end as "ventanaHasta",
             ${TRAMOS("p.id = k.party_id", "l.dropoff_party_id = k.party_id", "k.role = 'counterpart' and s.payer = 'counterpart'")} as tramos
        from shipment_links k join shipments s on s.operation_id = k.operation_id join operations o on o.id = s.operation_id left join businesses b on b.id = s.business_id
       where k.id = $1::bigint`, [linkId])).rows[0] ?? null;

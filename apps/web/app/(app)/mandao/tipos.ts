@@ -3,7 +3,7 @@ export type Bi = { es: string; en: string };
 export type Tipo = "send" | "fetch" | "between";
 /* «Tu gente»: las personas a quienes les mandas (o les pides) algo. El teléfono nunca llega aquí («••23»); de la dirección, la que guardó quien pide. */
 export type Gente = { id: string; nombre: string; apodo: string; tel: string; calle: string | null; conDireccion: boolean; lejos: boolean };
-export type Fase = "esperando" | "programado" | "buscando" | "recogiendo" | "en_camino" | "entregado" | "cancelado" | "sin_repartidor";
+export type Fase = "esperando" | "programado" | "buscando" | "recogiendo" | "en_camino" | "volviendo" | "entregado" | "devuelto" | "cancelado" | "sin_repartidor";
 /* Una fila de «Tus Mandaos»: lo que se dice en la tarjeta ya viene armado por el servidor (fase, total pagado, a quién). */
 export type FilaMandao = { numero: string; que: string; fase: Fase; para: string; iniciales: string; total: string };
 export type Semana = { id: string; que: string; cuando: Bi; pausa: boolean };
@@ -16,7 +16,8 @@ export type Inicio = {
 };
 /* Lo que la pantalla enseña de una cotización: las líneas ya redondas y en palabras, y el total que dijo el servidor (con la propina que se eligió). */
 export type Linea = { k: string; es: string; en: string; cents: number; sub?: Bi | null };
-export type Cot = { ok: true; maxMillas: number; millas: number | null; sinPrecio: boolean; lineas: Linea[]; viajeCents: number | null; totalVistoCents: number; cotizaciones: string[]; vence: string }
+export type Cot = { ok: true; maxMillas: number; millas: number | null; sinPrecio: boolean; lineas: Linea[]; viajeCents: number | null; totalVistoCents: number; cotizaciones: string[]; vence: string;
+    tope: { cents: number; conPropinaCents: number } | null }   // 9w-12h2 · «la pone la otra persona»: lo más que puede costar (del servidor)
   | { ok: false; msg: Bi; lejos?: { millas: number; max: number } };
 /* Lo que se manda a cotizar y a pedir. La distancia y el precio NUNCA van aquí: el servidor los mide y los dice. */
 export type Entrada = {
@@ -25,6 +26,7 @@ export type Entrada = {
   categoria: string; que: string; tamano: "envelope" | "bag" | "box" | "large"; fotoId: string | null; acepto: boolean; lista: string;
   cuando: "asap" | "later" | "counterpart"; dia: string; hora: number; vuelta: boolean; semana: boolean; propinaCents: number; clave: string;
   pm: string; cotizaciones: string[]; totalVistoCents: number;
+  topeVistoCents: number | null;   // 9w-12h2 · el tope que vio con «la pone la otra persona» (el servidor lo vuelve a calcular)
   nota: string;   // 9w-12c · «Detalle para el repartidor (opcional)», hasta 200 letras (lo valida el servidor)
 };
 export type Pedido = { ok: true; numero: string } | { ok: false; msg: Bi; precioCambio?: Cot };
@@ -35,4 +37,5 @@ export type Seguimiento = {
   codigo: { texto: string; mio: boolean } | null; repartidor: { nombre: string; vehiculo: string | null } | null; tramoId: string | null; llamar: boolean;
   foto: string | null; calificado: { estrellas: number } | null; puedeCalificar: boolean; cancelar: { cargoCents: number; cargo: string | null } | null;
   semana: { id: string } | null; link: boolean; puedeSemana: boolean;
+  retenido: boolean;   // 9w-12h2 · nadie lo tomó: ¿lo retenido en la tarjeta todavía no se soltó?
 };

@@ -5360,6 +5360,145 @@ const guardianes = {
     if (!/\[\/\^envio: falta la dirección del link\/, "[^"]+", "[^"]+"\]/.test(sinComent(L)) || !/\[\/\^envio: falta la hora del link\/, "[^"]+", "[^"]+"\]/.test(sinComent(L))) falla(G, L, 0, "lo que falta se dice en palabras (ES/EN), no «Este link ya no sirve»");
   },
 
+  /* 5 dic (9w-12h2, M1) · mandaoSmsConTope: el SMS con el link de la otra persona de un Mandao (un mensaje pagado, desde el número de To'Latino) sale SOLO
+     a un teléfono de EE. UU. continental (la lista blanca de llamada-puente.ts › destinoEEUU, sin copiarla), con tope por quien lo manda y por el número
+     que lo recibe (24 horas y 7 días, en Configuración › Repartidor), y con el nombre de quien lo manda reducido a su primer nombre (sin texto libre que
+     sirva para engañar). (1) La base: mandao_link_cupo cuenta con candados y shipment_links_cupo no deja nacer el link con un tope lleno. (2) La app lo
+     pregunta antes de crear el Mandao (pedirMandao) y antes de cada «Reenviar link» (mandarLink), y un contacto nuevo de «tu gente» es de EE. UU.
+     (3) mandarLinkSms vuelve a mirar el destino justo antes de mandar. Al revés: alreves9w12h2. */
+  mandaoSmsConTope() {
+    const G = "mandaoSmsConTope", MIG = "packages/db/migrations", AV = "apps/web/lib/mandao-avisos.ts", M = "apps/web/lib/mandao-cliente.ts", GE = "apps/web/lib/mandao-gente.ts",
+      L = "apps/web/lib/reparto-envios.ts", C = "apps/web/lib/config.ts";
+    for (const f of [AV, M, GE, L, C]) if (!existsSync(f)) return falla(G, f, 0, "falta");
+    const cu = ultimaFn("mandao_link_cupo").replace(/--.*$/gm, ""), tr = ultimaFn("shipment_links_cupo").replace(/--.*$/gm, "");
+    for (const k of ["mandao_sms_persona_dia", "mandao_sms_destino_dia", "mandao_sms_destino_semana"]) {
+      if (!cu.includes(`cfg_int('${k}')`)) falla(G, MIG, 0, `mandao_link_cupo: cuenta contra ${k} (Configuración)`);
+      if (!new RegExp(`\\| "${k}"`).test(readFileSync(C, "utf8"))) falla(G, C, 0, `ClaveConfig: falta ${k}`);
+    }
+    if ((cu.match(/pg_advisory_xact_lock\(/g) ?? []).length < 2) falla(G, MIG, 0, "mandao_link_cupo: con candado de la persona y del número (dos links a la vez no ven la misma cuenta)");
+    if (!/interval '24 hours'/.test(cu) || !/interval '7 days'/.test(cu)) falla(G, MIG, 0, "mandao_link_cupo: cuenta 24 horas y 7 días");
+    if (!/t := mandao_link_cupo\(new\.created_by, h, true\);\s+if t is not null then raise exception 'mandao: tope de links \(%\)', t;/.test(tr)) falla(G, MIG, 0, "shipment_links_cupo: el link no nace con un tope lleno (con los candados)");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    if (!/create trigger shipment_links_cupo before insert on shipment_links for each row execute function shipment_links_cupo\(\);/.test(todo)) falla(G, MIG, 0, "falta el trigger shipment_links_cupo");
+    const av = sinComent(AV), ms = cuerpoFn(av, "mandarLinkSms"), nom = cuerpoFn(av, "nombreParaSms"), cl = cuerpoFn(av, "cupoDelLink");
+    if (!/import \{ destinoEEUU \} from "\.\/llamada-puente";/.test(av)) falla(G, AV, 0, "el destino se mira con destinoEEUU de llamada-puente.ts (la misma lista blanca, sin copiarla)");
+    const iD = ms.indexOf("if (!tel || !destinoEEUU(tel)) return false;"), iS = ms.indexOf("enviarSms(");
+    if (iD < 0 || iS < 0 || iD > iS) falla(G, AV, 0, "mandarLinkSms: solo a un teléfono de EE. UU., mirado justo antes de mandar");
+    if (!/const quien = nombreParaSms\(de\);/.test(ms)) falla(G, AV, 0, "mandarLinkSms: el nombre de quien manda pasa por nombreParaSms");
+    if (!/\.split\(\/\\s\+\/\)\[0\]/.test(nom) || !/\[\^\\p\{L\}\]/.test(nom) || !/\.slice\(0, (?:1[0-5]|[2-9])\)/.test(nom)) falla(G, AV, 0, "nombreParaSms: solo el primer nombre, solo letras, hasta 15");
+    if (!/if \(!tel \|\| !destinoEEUU\(tel\)\) return SOLO_EEUU;/.test(cl) || !/mandao_link_cupo\(\$1::uuid, \$2\)/.test(cl)) falla(G, AV, 0, "cupoDelLink: EE. UU. y el tope de la base");
+    const m = sinComent(M), p = cuerpoFn(m, "pedirMandao"), ml = cuerpoFn(m, "mandarLink");
+    const iC = p.search(/if \(r\.laPone \|\| p\.cuando === "counterpart"\) \{\s+const m = await \(await import\("\.\/mandao-avisos"\)\)\.cupoDelLink\(userId, r\.otra\.telefono\);\s+if \(m\) return \{ ok: false, msg: m \};/), iE = p.indexOf("crearEnvio(");
+    if (iC < 0 || iE < 0 || iC > iE) falla(G, M, 0, "pedirMandao: con link por SMS, el destino y el tope se miran ANTES de crear y cobrar");
+    const iT = ml.indexOf("await AV.cupoDelMandao(userId, s.op);"), iN = ml.indexOf("nuevoLink(");
+    if (iT < 0 || iN < 0 || iT > iN || !/if \(tope\) return \{ ok: false, msg: tope \};/.test(ml)) falla(G, M, 0, "mandarLink: el destino y el tope se miran antes de crear el link nuevo");
+    if (!/if \(!tel \|\| !destinoEEUU\(tel\)\) return no\(/.test(cuerpoFn(sinComent(GE), "agregarContacto"))) falla(G, GE, 0, "agregarContacto: solo un teléfono de EE. UU. (destinoEEUU)");
+    const l = sinComent(L);
+    for (const t of ["persona", "destino_dia", "destino_semana"]) if (!new RegExp(`\\[/\\^mandao: tope de links \\\\\\(${t}\\\\\\)/, "[^"]+", "[^"]+"\\]`).test(l)) falla(G, L, 0, `motivo: el tope «${t}» se dice en palabras (ES/EN)`);
+    if (!/return atrapa\(\(\) => tx\(async \(c\) => \{/.test(cuerpoFn(l, "nuevoLink"))) falla(G, L, 0, "nuevoLink: lo que dice la base (el tope) sale en palabras (atrapa)");
+  },
+
+  /* 5 dic (9w-12h2, M2) · linkDireccionUbicada: la dirección que pone la otra persona por el link pasa por el mismo ubicador que las demás
+     (direcciones.ts › puntoFinal: el punto de la calle, o el pin si está cerca de ella) ANTES de cotizarla y de guardarla; lo que se cotiza y se guarda
+     es ese punto, nunca el que mandó el navegador. Al revés: alreves9w12h2. */
+  linkDireccionUbicada() {
+    const G = "linkDireccionUbicada", L = "apps/web/lib/reparto-envios.ts";
+    if (!existsSync(L)) return falla(G, L, 0, "falta");
+    const l = sinComent(L), a = cuerpoFn(l, "actuarLink");
+    if (!/import \{ puntoFinal \} from "\.\/direcciones";/.test(l)) falla(G, L, 0, "reparto-envios importa puntoFinal de direcciones.ts");
+    const iP = a.indexOf("await puntoFinal(db(), limpio(d.lugar.calle, 120), d.lugar.zip, d.lugar.punto);"), iQ = a.indexOf("cotizar("), iA = a.indexOf("link_actuar(");
+    if (iP < 0 || iQ < 0 || iA < 0 || iP > iQ || iP > iA) falla(G, L, 0, "actuarLink: la dirección se ubica (puntoFinal) antes de cotizarla y de guardarla");
+    if (!/if \(u\.error \|\| u\.lat == null \|\| u\.lng == null\) return no\(/.test(a)) falla(G, L, 0, "actuarLink: una dirección que no se ubica (o un pin lejos de la calle) no se guarda");
+    if (!/d = \{ \.\.\.d, lugar: \{ \.\.\.d\.lugar, punto: \{ lat: u\.lat, lng: u\.lng \} \} \};/.test(a)) falla(G, L, 0, "actuarLink: lo que se cotiza y se guarda es el punto que ubicó el servidor");
+  },
+
+  /* 5 dic (9w-12h2, M3) · ventanaConTope: la hora de un Mandao empieza a más tardar VENTANA_MAX_DIAS (6) días después de pedirlo, la escoja quien pide
+     (PROGRAMA_DIAS) o la otra persona por el link: la retención de la tarjeta dura unos 7 y el «Recogí» tiene que llegar antes. El mismo número en la app,
+     en el link (que enseña solo esos días) y en la base (shipments_ventana_tope, al insertar y al cambiar la hora). Al revés: alreves9w12h2. */
+  ventanaConTope() {
+    const G = "ventanaConTope", L = "apps/web/lib/reparto-envios.ts", M = "apps/web/lib/mandao-cliente.ts", EL = "apps/web/app/envio/[token]/EnvioLink.tsx", MIG = "packages/db/migrations";
+    for (const f of [L, M, EL]) if (!existsSync(f)) return falla(G, f, 0, "falta");
+    const l = sinComent(L), m = sinComent(M);
+    const n = Number(/export const VENTANA_MAX_DIAS = (\d+);/.exec(l)?.[1] ?? NaN), pd = Number(/const PROGRAMA_DIAS = (\d+);/.exec(m)?.[1] ?? NaN);
+    if (!(n >= 1 && n <= 6)) falla(G, L, 0, "VENTANA_MAX_DIAS va de 1 a 6 (la retención dura unos 7 días)");
+    if (n !== pd) falla(G, M, 0, `PROGRAMA_DIAS (${pd}) y VENTANA_MAX_DIAS (${n}) son el mismo tope`);
+    const fn = ultimaFn("shipments_ventana_tope").replace(/--.*$/gm, "");
+    const d = Number(/\+ interval '(\d+) days' then\s+raise exception 'envio: la ventana va hasta \d+ días'/.exec(fn)?.[1] ?? NaN);
+    if (d !== n) falla(G, MIG, 0, `shipments_ventana_tope: la base usa el mismo tope (${d} ≠ ${n} días)`);
+    if (!/case when tg_op = 'INSERT' then now\(\) else old\.created_at end/.test(fn)) falla(G, MIG, 0, "shipments_ventana_tope: desde que se pidió (al cambiar la hora, desde created_at)");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    if (!/create trigger shipments_ventana_tope before insert or update of window_start on shipments for each row execute function shipments_ventana_tope\(\);/.test(todo)) falla(G, MIG, 0, "falta el trigger shipments_ventana_tope");
+    const a = cuerpoFn(l, "actuarLink"), iV = a.indexOf("desde.getTime() > new Date(h.creado).getTime() + VENTANA_MAX_DIAS * 86_400_000"), iA = a.indexOf("link_actuar(");
+    if (iV < 0 || iA < 0 || iV > iA) falla(G, L, 0, "actuarLink: la hora de un Mandao con tope hacia adelante, antes de gastar la acción");
+    const iM = l.indexOf("[/^envio: la ventana va hasta 6 días/"), iC = l.indexOf("[/ventana/,");
+    if (iM < 0 || iC < 0 || iM > iC) falla(G, L, 0, "motivo: «la ventana va hasta 6 días» se dice antes que el «ventana» genérico");
+    if (!/make_interval\(days => \$\{VENTANA_MAX_DIAS\}\)/.test(cuerpoFn(l, "vistaLink"))) falla(G, L, 0, "vistaLink: dice hasta cuándo (ventanaHasta) con VENTANA_MAX_DIAS");
+    if (!/v\.ventanaHasta/.test(sinComent(EL)) || !/\.filter\(\(d\) => !topeDia \|\| d\.iso <= topeDia\)/.test(sinComent(EL))) falla(G, EL, 0, "el link enseña solo los días hasta ventanaHasta");
+  },
+
+  /* 5 dic (9w-12h2, M4) · laPoneConTope: con «la dirección la pone la otra persona» el viaje se cobra después, sin la persona en la app. Al pedir ve lo MÁS
+     que puede costar («como máximo $X»: el precio a la distancia máxima, con todos los recargos; mandao_tope_tramo) y ese tope queda en
+     mandao_orders.cap_cents (no se edita). El link no acepta una dirección que lo pase y, si aun así lo pasa, no se retiene nada (se cancela sin cargo y
+     se le dice). Al revés: alreves9w12h2. */
+  laPoneConTope() {
+    const G = "laPoneConTope", MIG = "packages/db/migrations", M = "apps/web/lib/mandao-cliente.ts", L = "apps/web/lib/reparto-envios.ts", V = "apps/web/lib/mandao-vista.ts", P = "apps/web/app/(app)/mandao/Mandao.tsx";
+    for (const f of [M, L, V, P]) if (!existsSync(f)) return falla(G, f, 0, "falta");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    if (!/alter table mandao_orders add column if not exists cap_cents integer;/.test(todo) || !/constraint mandao_orders_tope check \(cap_cents is null or cap_cents between 1 and 1000000\)/.test(todo)) falla(G, MIG, 0, "mandao_orders.cap_cents con su check");
+    const an = ultimaFn("mandao_orders_antes").replace(/--.*$/gm, "");
+    if ((an.match(/new\.seen_cents, new\.cap_cents/g) ?? []).length < 2) falla(G, MIG, 0, "mandao_orders_antes: el tope no se edita (está en las tuplas de lo que no cambia)");
+    if (!/if new\.cap_cents is not null and s\.address_by <> 'counterpart' then raise exception/.test(an)) falla(G, MIG, 0, "mandao_orders_antes: el tope es solo de «la pone la otra persona»");
+    if (!/cotizacion_calcular\(r, r\.max_miles,/.test(ultimaFn("mandao_tope_tramo"))) falla(G, MIG, 0, "mandao_tope_tramo: el precio a la distancia máxima de la ciudad (cotizacion_calcular)");
+    const m = sinComent(M), cr = cuerpoFn(m, "cotizarResuelto"), p = cuerpoFn(m, "pedirMandao"), cy = cuerpoFn(m, "cobrarYAbrir");
+    if (!/topeCents: tope, topeConPropinaCents: tope \+ propina/.test(cr)) falla(G, M, 0, "cotizarResuelto: con «la pone», el tope (y con propina) lo dice el servidor");
+    if (!/tope = await topeLaPone\(r\);\s+if \(tope == null \|\| p\.topeVistoCents !== tope\) return recotizar\(\);/.test(p)) falla(G, M, 0, "pedirMandao: el tope que vio es el del servidor (si no, lo ve otra vez)");
+    const iT = cy.search(/if \(m\.tope != null && !m\.tramos\.some\(\(t\) => t\.leg\) && m\.tramos\.reduce\(\(a, t\) => a \+ \(t\.precio \?\? 0\), 0\) > m\.tope\) \{\s+await cancelarPorSistema\(m\.tramos, "El precio pasó del tope"\);/), iR = cy.indexOf("retenerTramo(");
+    if (iT < 0 || iR < 0 || iT > iR) falla(G, M, 0, "cobrarYAbrir: lo que pasa del tope no se retiene (se cancela sin cargo), antes de retener");
+    if (!/m\.cap_cents as tope/.test(cuerpoFn(m, "pagoDe"))) falla(G, M, 0, "pagoDe lee el tope");
+    const a = cuerpoFn(sinComent(L), "actuarLink"), iS = a.indexOf("if (h?.tope != null && suma > h.tope) return no("), iA = a.indexOf("link_actuar(");
+    if (iS < 0 || iA < 0 || iS > iA || !/suma \+= q\.cot\.precioClienteCents;/.test(a)) falla(G, L, 0, "actuarLink: una dirección con la que el viaje pasa del tope no se guarda");
+    const vc = cuerpoFn(sinComent(V), "vistaCot");
+    if (!/cents: c\.topeCents/.test(vc) || !/cents: c\.topeConPropinaCents/.test(vc)) falla(G, V, 0, "vistaCot enseña el tope del servidor (sin sumar)");
+    const pg = sinComent(P);
+    if (!/topeVistoCents: c && c\.ok && c\.tope \? c\.tope\.cents : null/.test(pg) || !/como máximo \$\{usd\(cot\.tope\.cents\)\}/.test(pg)) falla(G, P, 0, "la pantalla enseña el tope y lo manda de vuelta tal cual");
+  },
+
+  /* 5 dic (9w-12h2, M6) · cotizarConTope: cada cotización mide la ruta en el servidor y deja una fila: tiene tope por minuto (topes.ts, compartido) al
+     cotizar un Mandao (por persona) y al confirmar el link (por link), y el link no cotiza nada si falta la hora o la dirección. Al revés: alreves9w12h2. */
+  cotizarConTope() {
+    const G = "cotizarConTope", T = "apps/web/lib/topes.ts", A = "apps/web/app/(app)/mandao/acciones.ts", K = "apps/web/app/envio/[token]/acciones.ts", L = "apps/web/lib/reparto-envios.ts";
+    for (const f of [T, A, K, L]) if (!existsSync(f)) return falla(G, f, 0, "falta");
+    const a = sinComent(A), k = sinComent(K);
+    const nA = Number(/const COTIZAR_MIN = (\d+);/.exec(a)?.[1] ?? NaN), nK = Number(/const CONFIRMAR_MIN = (\d+);/.exec(k)?.[1] ?? NaN);
+    if (!(nA >= 1 && nA <= 60)) falla(G, A, 0, "COTIZAR_MIN: de 1 a 60 por minuto");
+    if (!(nK >= 1 && nK <= 20)) falla(G, K, 0, "CONFIRMAR_MIN: de 1 a 20 por minuto");
+    const c = cuerpoFn(a, "mCotizar"), i1 = c.indexOf('dentroDelTope("mandao_cotizar", u.id, COTIZAR_MIN)'), i2 = c.indexOf("cotizarMandao(");
+    if (i1 < 0 || i2 < 0 || i1 > i2) falla(G, A, 0, "mCotizar: el tope por persona antes de cotizar");
+    const f = cuerpoFn(k, "lkConfirmar"), j1 = f.indexOf('dentroDelTope("link_confirmar", `link:${token}`, CONFIRMAR_MIN)'), j2 = f.indexOf("actuarLink(");
+    if (j1 < 0 || j2 < 0 || j1 > j2) falla(G, K, 0, "lkConfirmar: el tope por link antes de actuar");
+    const ac = cuerpoFn(sinComent(L), "actuarLink"), iF = ac.indexOf('if (h.cuando === "counterpart" && !h.ventana && !(desde && hasta)) return'), iD = ac.indexOf('if (h.pone === "counterpart" && !h.geo && !d.lugar) return'), iQ = ac.indexOf("cotizar(");
+    if (iF < 0 || iD < 0 || iQ < 0 || iF > iQ || iD > iQ) falla(G, L, 0, "actuarLink: lo que falta (la hora, la dirección) se dice antes de cotizar nada");
+  },
+
+  /* 5 dic (9w-12h2) · mandaoEstadoReal: cada punta dice el estado real del Mandao. «Va de vuelta» (returning) y «Devuelto» (returned) no son «En camino» ni
+     «Entregado»; «Nadie lo tomó» (no_driver) no es «Seguimos buscando» (el despacho ya no busca) y dice qué pasó con lo retenido (las palabras de los
+     avisos env_nadie y env_nadie_retenido). En la app (Mandao.tsx) y en el link (EnvioLink.tsx). Al revés: alreves9w12h2. */
+  mandaoEstadoReal() {
+    const G = "mandaoEstadoReal", M = "apps/web/lib/mandao-cliente.ts", V = "apps/web/lib/mandao-vista.ts", P = "apps/web/app/(app)/mandao/Mandao.tsx", EL = "apps/web/app/envio/[token]/EnvioLink.tsx";
+    for (const f of [M, V, P, EL]) if (!existsSync(f)) return falla(G, f, 0, "falta");
+    const m = sinComent(M), v = sinComent(V), p = sinComent(P), el = sinComent(EL);
+    if (!/returning: "volviendo"/.test(m) || !/returned: "devuelto"/.test(m) || !/no_driver: "sin_repartidor"/.test(m)) falla(G, M, 0, "MAPA: returning → volviendo, returned → devuelto, no_driver → sin_repartidor");
+    const fase = /const FASE: Record<EstadoMandao, Fase> = \{([^}]*)\}/.exec(v)?.[1] ?? "";
+    for (const [e, f] of [["volviendo", "volviendo"], ["devuelto", "devuelto"], ["sin_repartidor", "sin_repartidor"]]) if (!new RegExp(`\\b${e}: "${f}"`).test(fase)) falla(G, V, 0, `FASE: ${e} → ${f} (su propio nombre)`);
+    for (const [re, que] of [[/Seguimos buscando/, "«Seguimos buscando» con nadie que lo tomó"], [/te devolvemos el pago/, "«te devolvemos el pago» (no se cobró: se soltó)"], [/Nadie lo tomó todavía/, "«todavía»: el despacho ya no busca"]])
+      if (re.test(p)) falla(G, P, 0, `Mandao.tsx dice ${que}`);
+    if (!/s\.retenido \?/.test(p)) falla(G, P, 0, "Mandao.tsx: con nadie que lo tomó, dice si lo retenido ya se soltó (retenido)");
+    if (!/volviendo: \[E2\("Va de vuelta", "On the way back"\)/.test(p) || !/devuelto: \[E2\("Devuelto", "Returned"\)/.test(p)) falla(G, P, 0, "Mandao.tsx: «Va de vuelta» y «Devuelto» en la lista");
+    if (/no_driver: \[E2\("Buscando repartidor"/.test(el) || /Seguimos buscando/.test(el)) falla(G, EL, 0, "el link dice «Buscando repartidor» con nadie que lo tomó");
+    if (/no_driver: E2\("EN CURSO"/.test(el)) falla(G, EL, 0, "el link etiqueta «EN CURSO» un Mandao que nadie tomó");
+    if (/returning: 4/.test(el)) falla(G, EL, 0, "el link marca «Entregado» un Mandao que va de vuelta");
+  },
+
   /* 5 dic (9w-12c) · mandaoTarjetaGuardada: lo que se cobra de un Mandao sin la persona en la app (la cancelación con cargo, la propina de después, el «cada
      semana», la dirección que pone la otra persona) va con la tarjeta GUARDADA en su cliente de Stripe. (1) pedirMandao solo acepta una tarjeta guardada de
      la persona (payment_methods activa), y la pantalla la guarda siempre (MetodoPago guardarSiempre). (2) Con la persona en la app la retención la deja lista
@@ -28214,7 +28353,7 @@ const guardianes = {
       [/if \(total !== p\.totalVistoCents\) return recotizar\(\);/, "el total visto tiene que ser el del servidor (tramos + propina)"],
       [/if \(r\.laPone\) \{\s*if \(p\.cotizaciones\.length \|\| p\.totalVistoCents !== propina\) return recotizar\(\);/, "con «que la ponga ella» no hay precio: sin cotizaciones y el total es solo la propina"],
       [/cotizaciones: r\.laPone \? null : p\.cotizaciones\.map\(String\)/, "las cotizaciones se atan al crear el Mandao (misma transacción)"],
-      [/values \(\$1::bigint, \$2, \$3::uuid, \$4, \$5, \$6, \$7, \$8\)`,\s*\[x\.id, r\.ciudad, userId, p\.pm, cliente, propina, total, nota\]/, "mandao_orders guarda el total del servidor y la propina"],
+      [/values \(\$1::bigint, \$2, \$3::uuid, \$4, \$5, \$6, \$7, \$8, \$9\)`,\s*\[x\.id, r\.ciudad, userId, p\.pm, cliente, propina, total, nota, tope\]/, "mandao_orders guarda el total del servidor, la propina y el tope que se vio (9w-12h2)"],
     ];
     for (const [re, que] of exige) if (!re.test(p)) falla(G, M, 0, `pedirMandao: ${que}`);
     // 9w-12c · El total con propina también lo dice el servidor (la cotización): la vista no suma; y el «cada semana» nunca cobra más de lo que se vio.

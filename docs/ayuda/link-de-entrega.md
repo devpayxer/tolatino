@@ -29,8 +29,13 @@ Lo ves igual en el teléfono y en la computadora.
 | Quien lo pidió te lo manda otra vez | El link anterior **deja de servir** y el nuevo funciona en el primer teléfono que lo abra. Puede mandarlo hasta 5 veces al día. |
 | Ya pusiste tu dirección y tu hora | Se ponen **una sola vez**. Después el link solo sigue el envío. Si te equivocaste, avísale a quien lo pidió. |
 | Tu dirección queda muy lejos | Hay una distancia máxima por ciudad; si pasa de ahí, no se guarda y te lo dice. |
-| No pones tu dirección u hora | El envío **espera**: nadie lo recoge hasta que las pongas. |
-| Nadie recibe | El repartidor espera 5 minutos y lo devuelve al lugar de recogida, con una foto. Ves **Devuelto**. |
+| No encontramos tu dirección | Revisa la calle y el código postal, o mueve el pin a tu puerta. El pin vale **cerca de la calle** que escribiste; lejos de ella, no se guarda («No encontramos esa dirección»). El link no se gasta: lo puedes intentar otra vez. |
+| Con tu dirección el viaje cuesta más de lo que aceptaron pagar | En un Mandao donde tú pones la dirección, quien lo pidió aceptó pagar **hasta un monto**. Si con tu dirección el viaje pasa de ahí, no se guarda; pídele que te mande el Mandao otra vez. |
+| Escoges un día muy adelante | La hora de un Mandao empieza a más tardar **6 días** después de que se pidió (el link solo enseña esos días). Si ya pasó ese tiempo, pídele que te lo mande otra vez. |
+| Tocas Confirmar muchas veces seguidas | Después de 10 intentos en un minuto, espera un minuto. |
+| No pones tu dirección u hora | El envío **espera**: nadie lo recoge hasta que las pongas. Si falta una de las dos, Confirmar te dice cuál y el link no se gasta. |
+| Nadie toma el viaje | Ves **Nadie lo tomó**: no encontramos repartidor. |
+| Nadie recibe | El repartidor espera 5 minutos y lo devuelve al lugar de recogida, con una foto. Ves **Va de vuelta** y después **Devuelto**. |
 | Quien lo pidió lo cancela | Ves **Cancelado**. |
 | Es un link de **Compartir** | Solo sirve para **seguir** el envío: no pone dirección ni hora, no tiene código y no llama. |
 
@@ -80,8 +85,13 @@ app**. It looks the same on a phone and on a computer.
 | Whoever ordered sends it to you again | The previous link **stops working** and the new one works on the first phone that opens it. They can send it up to 5 times a day. |
 | You already set your address and time | They are set **only once**. After that the link only follows the delivery. If you made a mistake, tell whoever ordered. |
 | Your address is too far | There is a maximum distance per city; beyond it, it is not saved and you are told. |
-| You do not set your address or time | The delivery **waits**: nobody picks it up until you do. |
-| Nobody receives | The driver waits 5 minutes and takes it back to the pickup place, with a photo. You see **Returned**. |
+| We can't find your address | Check the street and ZIP code, or move the pin to your door. The pin counts **near the street** you wrote; far from it, it is not saved ("We couldn't find that address"). The link is not used up: you can try again. |
+| With your address the trip costs more than they agreed to pay | In a Mandao where you add the address, whoever ordered agreed to pay **up to an amount**. If with your address the trip goes over it, it is not saved; ask them to send you the Mandao again. |
+| You pick a day far ahead | A Mandao's time starts at most **6 days** after it was ordered (the link only shows those days). If that time has passed, ask them to send it again. |
+| You tap Confirm many times in a row | After 10 tries in a minute, wait a minute. |
+| You do not set your address or time | The delivery **waits**: nobody picks it up until you do. If one of the two is missing, Confirm tells you which and the link is not used up. |
+| Nobody takes the trip | You see **No one took it**: we couldn't find a driver. |
+| Nobody receives | The driver waits 5 minutes and takes it back to the pickup place, with a photo. You see **On the way back** and then **Returned**. |
 | Whoever ordered cancels it | You see **Cancelled**. |
 | It is a **Share** link | It only **follows** the delivery: it sets no address or time, has no code and does not call. |
 
