@@ -139,7 +139,9 @@ export type ClaveConfig =
   // 9w-12j1 · el largo máximo de la ventana al programar otra vez un Mandao que nadie tomó (0293; lo exige la base: mandao_programar)
   | "mandao_programar_ventana_max_min"
   // 9w-12j3 · el tope por conexión de los links de Envíos y Mandao y los días para aprobar un ajuste al saldo (0295; los impone la base)
-  | "link_ip_fallos_hora" | "link_ip_acciones_min" | "reparto_ajuste_vence_dias";
+  | "link_ip_fallos_hora" | "link_ip_acciones_min" | "reparto_ajuste_vence_dias"
+  // 9w-12k1 · el tope de «Confirmar» por link al día (0297; lo cuenta la base: link_confirmar_pasa)
+  | "link_confirmar_dia";
 
 type Bi = { es: string; en: string };
 const TTL_MS = 15_000;

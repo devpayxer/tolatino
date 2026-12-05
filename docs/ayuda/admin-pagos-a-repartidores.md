@@ -45,7 +45,8 @@ con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: e
   («repartidor.ajuste_pedido», «…_aprobado», «…_rechazado»). La base lo exige aunque alguien se salte la pantalla, y dos ajustes a la vez no pasan el tope.
 - **Repites un ajuste ya pedido (la misma llave: doble toque o la red):** dice lo que de verdad pasó con él: «Ese ajuste ya está por aprobar», «Ese
   ajuste ya se aprobó: está en el libro», «…otra persona del equipo lo rechazó: no entró al libro» o «…venció sin que nadie lo decidiera». Nunca otro
-  pedido ni otro asiento.
+  pedido ni otro asiento. Solo si es **el mismo**: el mismo repartidor, el mismo monto (y en un reclamo, el mismo tramo) y la misma persona que lo pidió. Si
+  la llave es de otro pedido: «Esa llave ya se usó para otro pedido: no se escribió nada. Recarga la página e inténtalo otra vez.»
 - **Intentas aprobar uno que ya pasó su plazo:** «Ese ajuste venció sin decidirse: no entró al libro.» Queda vencido en ese momento (no espera al barrido).
 - **El banco devuelve un payout** (también días después de darlo por pagado): el pago queda fallido, el dinero (y el cargo, si hubo) **vuelve al saldo**
   una sola vez, la transferencia se revierte sola y al repartidor le llega «Tu pago no llegó al banco». Llega la alerta **«Pago al banco que falló»**. El
@@ -160,7 +161,9 @@ Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view 
   Everything stays in the audit log. The database enforces it even if someone skips the screen, and two adjustments at once don't get past the cap.
 - **You repeat an adjustment already requested (the same key: a double tap or the network):** it says what really happened to it: «That adjustment is
   already waiting for approval», «That adjustment was already approved: it’s in the ledger», «…another team member rejected it: it didn't go into the
-  ledger» or «…expired without a decision». Never another request or another entry.
+  ledger» or «…expired without a decision». Never another request or another entry. Only if it is **the same one**: the same driver, the same amount (and
+  for a clawback, the same leg) and the same person who requested it. If the key belongs to another request: «That key was already used for another
+  request: nothing was written. Reload the page and try again.»
 - **You try to approve one past its deadline:** «That adjustment expired without a decision: it didn't go into the ledger.» It becomes expired right
   then (it doesn't wait for the sweep).
 - **The bank returns a payout** (also days after it was marked paid): the payout is failed, the money (and the fee, if any) **goes back to the balance**

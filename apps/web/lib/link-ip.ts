@@ -1,6 +1,7 @@
 import "server-only";
+import { createHash } from "node:crypto";
+import { headers } from "next/headers";
 import { huella } from "./cifrado";
-import { ipCliente } from "./cuenta";
 import { db } from "./db";
 
 /* 9w-12j3 (LAUNCH «Límite por IP para abrir y actuar sobre links de Envíos y Mandao») · El tope por CONEXIÓN de los links /envio/<token> (sin cuenta),
@@ -10,8 +11,10 @@ import { db } from "./db";
    - acciones (abrir, confirmar, llamar) por minuto: link_ip_acciones_min.
    La IP NUNCA se guarda: solo su huella (HMAC-SHA256 con la llave del entorno, lib/cifrado.ts › huella) y de IPv6 solo la red /64 (una casa o un
    teléfono cambian el resto de la dirección). Se purga a las 2 horas (link_ip_purgar, en el barrido).
-   De dónde sale la IP: lib/cuenta.ts › ipCliente (X-Real-IP). En el servidor la pone nginx con la IP real: CF-Connecting-IP SOLO si la conexión viene de
+   De dónde sale la IP: SOLO de X-Real-IP (ipReal, abajo). En el servidor la pone nginx con la IP real: CF-Connecting-IP SOLO si la conexión viene de
    un rango publicado de Cloudflare (infra/pruebas/deploy.sh › origen_https: set_real_ip_from + real_ip_header), así que nadie la inventa desde fuera.
+   9w-12k1 (LAUNCH «ipCliente cae a X-Forwarded-For si falta X-Real-IP») · Nunca X-Forwarded-For: su primer valor lo escribe quien pide (nginx le AGREGA la
+   IP real al final) y con él cada intento sería «otra conexión». Sin X-Real-IP es «sin IP» (abajo), nunca la que diga quien pide.
    Sin IP (solo pasa sin nginx delante: desarrollo y pruebas) no hay tope por conexión; los demás topes siguen. En PRODUCCIÓN una petición sin IP (o con una
    que no se entiende: nginx mal puesto, una cabecera rara) no queda sin tope: todas comparten UNA huella («sin-ip») y su tope (revisión de 9w-12j3: lo que
    cuida un tope no se abre porque falte la cabecera). Guardián linkTopePorConexion. */
@@ -32,9 +35,15 @@ export function redDeIp(ip: string): string | null {
   return `v6:${g.slice(0, 4).map((x) => parseInt(x, 16).toString(16)).join(":")}::/64`;
 }
 
+/* La IP de esta petición: la que puso nginx en X-Real-IP, y nada más. */
+export async function ipReal(): Promise<string | null> {
+  const ip = ((await headers()).get("x-real-ip") ?? "").trim();
+  return ip && /^[0-9a-fA-F:.]+$/.test(ip) ? ip : null;
+}
+
 /* La huella de la conexión de esta petición (sin IP: null fuera de producción; en producción, la huella compartida «sin-ip»). */
 export async function conexionLink(): Promise<string | null> {
-  const ip = await ipCliente(), red = ip ? redDeIp(ip) : null;
+  const ip = await ipReal(), red = ip ? redDeIp(ip) : null;
   if (!red && process.env.TOLATINO_ENTORNO === "produccion") return huella("link-ip:sin-ip");
   return red ? huella(`link-ip:${red}`) : null;
 }
@@ -62,6 +71,22 @@ export const ESPERA_CONEXION = {
   fallos: { es: "Muchos intentos desde esta conexión. Espera una hora e intenta otra vez.", en: "Too many tries from this connection. Wait an hour and try again." },
   acciones: { es: "Muchos intentos seguidos. Espera un minuto.", en: "Too many tries in a row. Wait a minute." },
 } as const;
+
+/* 9w-12k1 (LAUNCH «actuarLink podría usar el tope del día») · El tope de «Confirmar» POR LINK Y DÍA (Configuración › link_confirmar_dia, 30 de fábrica):
+   cada «Confirmar» cotiza en el servidor (la ruta de cada tramo) y el tope por minuto (rate_counters, que se purga a los 10 minutos) no frena a quien
+   insiste todo el día. Lo cuenta la base en la fila del link (0297 › link_confirmar_pasa: shipment_links.confirm_day/confirm_n, el día de Nueva York; una sola
+   sentencia, dos toques a la vez no leen la misma cuenta). No guarda nada de una persona: un número en el link, que vive lo que vive el link (7 días como
+   mucho). Solo cuenta un link vivo, de «la otra persona» y sin la acción hecha (lkConfirmar lo pregunta después de saber que es de ESTE teléfono). Lo que se
+   pasa también cuenta. Si la base no responde, no pasa (cerrado). Guardián linkConfirmarTopeDia. */
+export async function linkConfirmarPasa(token: string): Promise<boolean> {
+  try {
+    return (await db().query<{ ok: boolean | null }>(`select link_confirmar_pasa($1) as ok`, [createHash("sha256").update(String(token)).digest("hex")])).rows[0]?.ok === true;
+  } catch {
+    return false;
+  }
+}
+export const ESPERA_DIA = { es: "Este link llegó al tope de intentos de hoy. Inténtalo mañana o pide que te lo manden otra vez.",
+  en: "This link reached today's limit of tries. Try again tomorrow or ask them to send it to you again." } as const;
 
 /* El barrido: lo de más de 2 horas se purga. */
 export async function purgarConexiones(): Promise<number> {

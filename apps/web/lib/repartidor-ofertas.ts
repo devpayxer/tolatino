@@ -526,7 +526,10 @@ export async function purgarPosicionIndirecta(): Promise<number> {
    deja la conexión «rota»: no se sabe si el candado quedó tomado, así que se destruye en vez de volver al pool; también si el desbloqueo dice que no lo tenía.
    (b) De sesión y no de transacción (pg_try_advisory_xact_lock): lo protegido NO es una transacción (habla con Stripe y escribe por el pool en varias consultas
    sueltas); uno de transacción obligaría a tener c «idle in transaction» mientras Stripe contesta. (c) `esperaMs`: quien atiende a una persona (una petición web)
-   puede esperar menos; el barrido, SOLTAR_ESPERA_MS. Mientras espera tiene UNA conexión del pool (la de su candado). Guardián soltarConCandadoDeTramo. */
+   puede esperar menos; el barrido, SOLTAR_ESPERA_MS. Mientras espera tiene UNA conexión del pool (la de su candado). Guardián soltarConCandadoDeTramo.
+   9w-12k1 · Es el ÚNICO camino a sinRepartidorDetalle: también lo usan repartidor-dinero.ts (sinRepartidor, resolverCobroTramo y el barrido de pagos
+   «cancelados», con la espera del barrido), mandao-barrido.ts › trasDevolver y mandao-cliente.ts (cada cancelación y «nadie lo tomó»), estos dos con
+   SOLTAR_ESPERA_WEB_MS. Nadie lo llama dentro de una transacción. */
 export const SOLTAR_ESPERA_MS = 15_000, SOLTAR_ESPERA_WEB_MS = 5_000;
 export async function soltarTramoConCandado(tramo: string | number, o: { esperaMs?: number } = {}): Promise<{ soltados: number; quedan: number; deja: boolean }> {
   const RD = await import("./repartidor-dinero");

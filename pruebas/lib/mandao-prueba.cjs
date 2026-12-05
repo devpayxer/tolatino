@@ -8,6 +8,7 @@
 // (AVISOS) y el barrido del Mandao (MB) es el real.
 const { randomUUID } = require('crypto');
 const { cargar } = require('./ts-servidor.cjs');
+const { candadoCon } = require('./candado-tramo.cjs');
 
 const normalizar = (x) => { const d = String(x ?? '').replace(/\D/g, ''); const t = d.length === 11 && d[0] === '1' ? d.slice(1) : d; return /^[2-9]\d{9}$/.test(t) ? `+1${t}` : null; };
 const metros = (a, b) => {
@@ -22,6 +23,8 @@ async function montarMandao(X) {
   // El dinero del repartidor (9w-2) encendido SOLO dentro de la transacción (se deshace al cerrar).
   await X.suelta(`update feature_flags set enabled = true, scope = 'all' where key = 'repartidor.dinero'`);
   const PAGOS = [], SMS = [], AVISOS = [], BORRADAS = [];
+  // 9w-12k1 · Cada vez que algo suelta lo retenido de un tramo por el candado (soltarTramoConCandado): { tramo, espera } (pruebas/lib/candado-tramo.cjs).
+  const CANDADOS = [];
   // H.alRetener(o): lo que pasa MIENTRAS Stripe retiene (el cobro ya nació en la base): un caso al revés mete ahí el toque de otra persona; si devuelve
   // algo, esa es la respuesta de Stripe (p. ej. un rechazo). H.medios: el almacén de fotos «listo» (la purga de las fotos sin Mandao borra; BORRADAS anota).
   // H.smsEstado (9w-12j1): lo que contesta el proveedor de SMS de mentira (por defecto «pendiente»; «fallo» = no le llegó).
@@ -57,7 +60,10 @@ async function montarMandao(X) {
   const RD = cargar('apps/web/lib/repartidor-dinero.ts', { './db': X.B, './admin': { auditar: async () => {} }, './cobro-fuera': { SIN_RESPUESTA: new Set(['sin_respuesta']) },
     './pagos/pasarela': { pasarela: PAS }, './pagos/verificacion': { pideVerificar: () => null },
     './cobros': { soltarSuelta: async (pi) => { PAGOS.push({ que: 'soltar', pi }); return { e: 'liberada' }; }, capturaSinRespuesta: () => false, HORAS_LLAVE_STRIPE: 24, llaveDe: (a) => a },
-    './dinero-alertas': { alertarOtroMonto: async () => {} }, './avisos': { avisar: async () => true } });
+    './dinero-alertas': { alertarOtroMonto: async () => {} }, './avisos': { avisar: async () => true },
+    // 9w-12k1 · Lo retenido de un tramo se suelta SOLO por soltarTramoConCandado (el real, pruebas/lib/candado-tramo.cjs), con ESTE repartidor-dinero.ts.
+    './repartidor-ofertas': candadoCon(X.B, () => RD, CANDADOS) });
+  const CANDADO = candadoCon(X.B, () => RD, CANDADOS);
   const G = cargar('apps/web/lib/mandao-gente.ts', { './db': X.B, './cifrado': X.CIF, './cuenta': { normalizarTelefono: normalizar }, './ruta-servidor': {}, './llamada-puente': PU,
     './direcciones': { puntoFinal: async (_d, calle, _zip, pin) => { const p = pin ?? LUGARES[calle]; return p ? { lat: p.lat, lng: p.lng, error: null } : { lat: null, lng: null, error: 'no' }; } } });
   const AV = cargar('apps/web/lib/mandao-avisos.ts', { './db': X.B, './cifrado': X.CIF, './llamada-puente': PU, // 9w-12j1 · El SMS del link de un Mandao (origen mandao:<operación>) también queda en sms_outbox con el estado que contestó el proveedor de mentira: el
@@ -76,7 +82,7 @@ async function montarMandao(X) {
       return { id: String(SMS.length), estado };
     } } });
   M = cargar('apps/web/lib/mandao-cliente.ts', { './db': X.B, './mandao-gente': G, './repartidor-dinero': RD, './reparto-envios': E, './reparto-tarifas': T, './ruta-servidor': {},
-    './pagos/pasarela': { pasarela: PAS }, './repartidor-ofertas': X.D, './mandao-avisos': AV,
+    './pagos/pasarela': { pasarela: PAS }, './repartidor-ofertas': { ...X.D, soltarTramoConCandado: CANDADO.soltarTramoConCandado }, './mandao-avisos': AV,
     './avisos': { avisar: async (...a) => { AVISOS.push(a); return true; } } });
   // 9w-12j1 · Las alertas de dinero del barrido del Mandao (retenciones por vencer) se anotan en ALERTAS (una por sujeto, como money_alerts); CERRADAS, las
   // que se cierran solas.
@@ -85,7 +91,7 @@ async function montarMandao(X) {
     alertarOReabrir: async (kind, sujeto, x) => { ALERTAS.push({ kind, sujeto, x }); return true; }, alertarOtroMonto: async () => {},
     cerrarAlertaSola: async (kind, sujeto, nota) => { CERRADAS.push({ kind, sujeto, nota }); return true; } };
   const MB = cargar('apps/web/lib/mandao-barrido.ts', { './db': X.B, './fotos-privadas': { borrarConVariantes: async (url) => { BORRADAS.push(url); } }, './medios': { mediosListos: () => !!H.medios },
-    './barrido-uno': cargar('apps/web/lib/barrido-uno.ts', { './db': X.B }), './mandao-cliente': M, './repartidor-dinero': RD, './dinero-alertas': DA,
+    './barrido-uno': cargar('apps/web/lib/barrido-uno.ts', { './db': X.B }), './mandao-cliente': M, './repartidor-dinero': RD, './dinero-alertas': DA, './repartidor-ofertas': CANDADO,
     './avisos': { avisar: async (...a) => { AVISOS.push(a); return true; } } });
 
   // Una dirección guardada de la persona (user_addresses), en ese punto.
@@ -130,7 +136,7 @@ async function montarMandao(X) {
   };
   // El token del link que salió por SMS (el texto lleva …/envio/<token>).
   const tokenDelSms = () => { const t = /\/envio\/([A-Za-z0-9_-]{22})/.exec(SMS[SMS.length - 1]?.texto ?? ''); return t ? t[1] : null; };
-  return { M, G, E, T, RD, AV, MB, PU, PAS, H, PAGOS, SMS, AVISOS, BORRADAS, ALERTAS, CERRADAS, pmDe, guardarTarjeta, LEJOS, LUGARES, casa, contacto, base, pedir, op, legs, cobros, capturar, cambiarTarifa, tokenDelSms };
+  return { M, G, E, T, RD, AV, MB, PU, PAS, H, CANDADOS, PAGOS, SMS, AVISOS, BORRADAS, ALERTAS, CERRADAS, pmDe, guardarTarjeta, LEJOS, LUGARES, casa, contacto, base, pedir, op, legs, cobros, capturar, cambiarTarifa, tokenDelSms };
 }
 
 module.exports = { montarMandao, LEJOS };

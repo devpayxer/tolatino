@@ -5,9 +5,10 @@
 // (avisos) y al equipo (las alertas) queda anotado aquí para mirarlo.
 const path = require('path');
 const { cargar } = require('./ts-servidor.cjs');
+const { candadoCon } = require('./candado-tramo.cjs');
 
 function montar(B) {
-  const avisados = [];
+  const avisados = [], CANDADOS = [];
   // Como avisos.avisar: con «unaVez», la misma llave no manda otra vez (allá lo guarda la base; aquí, el registro). `repetidos` cuenta los que no salieron.
   const vistos = new Set(); let repetidos = 0;
   const avisos = { avisar: async (u, t, v, o) => { if (o?.unaVez) { if (vistos.has(o.unaVez)) { repetidos++; return false; } vistos.add(o.unaVez); } avisados.push({ u, t, v, o }); return true; },
@@ -36,11 +37,13 @@ function montar(B) {
   // 9w-12 · La consulta a la pasarela REAL (lib/consulta-pasarela.ts, contra el simulador) y «Resolver a mano» con la pasarela antes (devolucion-consulta).
   Object.assign(K, cargar('apps/web/lib/consulta-pasarela.ts', { './db': B, './cobros': cobros, './pagos/pasarela': P, './dinero-alertas': alertas }));
   const RD = cargar('apps/web/lib/repartidor-dinero.ts', { './db': B, './admin': { auditar }, './pagos/pasarela': P, './cobro-fuera': CF, './pagos/verificacion': verif,
-    './dinero-alertas': alertas, './cobros': cobros, './avisos': avisos, './pagos-banco': banco, './consulta-pasarela': K });
+    './dinero-alertas': alertas, './cobros': cobros, './avisos': avisos, './pagos-banco': banco, './consulta-pasarela': K,
+    // 9w-12k1 · Lo que suelta va por soltarTramoConCandado (pruebas/lib/candado-tramo.cjs), con ESTE módulo.
+    './repartidor-ofertas': candadoCon(B, () => RD, CANDADOS) });
   Object.assign(DC, cargar('apps/web/lib/devolucion-consulta.ts', { './db': B, './cobros': cobros, './consulta-pasarela': K, './admin': { auditar }, './repartidor-dinero': RD }));
   // dinero-alertas llama a repartidor-dinero por import() («Preguntar a Stripe ahora»): el mismo módulo.
   Object.assign(RDX, RD);
-  return { RD, P: P.pasarela, banco, alertas, cobros, avisados, K, DC };
+  return { RD, P: P.pasarela, banco, alertas, cobros, avisados, K, DC, CANDADOS };
 }
 
 // Lo de la base que las dos pruebas necesitan: los interruptores encendidos (en la transacción de quien llama) y un repartidor de Hazleton con su perfil y

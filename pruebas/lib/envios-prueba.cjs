@@ -13,6 +13,7 @@ const path = require('path');
 const { randomUUID } = require('crypto');
 const ENT = require('./entorno.cjs');
 const { cargar } = require('./ts-servidor.cjs');
+const { candadoCon } = require('./candado-tramo.cjs');
 const tel = require('./telefono-libre.cjs');
 const RAIZ = ENT.RAIZ;
 
@@ -175,7 +176,9 @@ async function armar(C, o) {
     './pagos/verificacion': {}, './cobros': { soltarSuelta: async (pi, o) => { SUELTA.pis.push({ pi, luego: o.luego, ultimo: o.ultimo });
       if (SUELTA.cobrada.has(pi)) return { e: 'cobrada', cobrado: o.monto };
       if ((SUELTA.fallan[pi] ?? 0) > 0) { SUELTA.fallan[pi]--; return { e: 'retenida', alertada: !!o.ultimo }; }
-      return { e: 'liberada' }; } } });
+      return { e: 'liberada' }; } },
+    // 9w-12k1 · Lo que este repartidor-dinero.ts suelta va por soltarTramoConCandado (pruebas/lib/candado-tramo.cjs), con ESTE módulo.
+    './repartidor-ofertas': candadoCon(B, () => RD) });
   // OSRM de mentira (9w-12b): OSRM.caido = true hace que no conteste; OSRM.llamadas cuenta cada llamada (osrmUnaVezPorCorrida).
   const OSRM = { caido: false, llamadas: 0 };
   const D = cargar('apps/web/lib/repartidor-ofertas.ts', { './db': B, './admin': { auditar: async () => {} }, './reparto-comun': {},

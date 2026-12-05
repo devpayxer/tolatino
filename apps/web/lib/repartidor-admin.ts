@@ -20,12 +20,15 @@ const ciudades = (s: Staff) => (s.cities.length ? s.cities : null);
    ver los datos de una cuenta), y lo decide el servidor (la pantalla recibe ya lo que le toca). Guardián: telRepartidorConPermiso. */
 export const telDe = (s: Staff, p: string | null) => (s.puede("usr", "ver") ? (p ?? "") : (enmascarar(p) ?? ""));
 
-/* La incidencia entra a la cola «entrega» (una abierta por incidencia). */
+/* La incidencia entra a la cola «entrega» (una abierta por incidencia).
+   9w-12k1 (LAUNCH «"Nadie en el origen" reusa la incidencia "otro" abierta») · Si ya estaba en la cola (abierta), su prioridad SUBE cuando lo nuevo es «alta»
+   (p. ej. «Nadie en el origen» sobre una incidencia «otro» que entró normal) y nunca baja: un aviso normal no le quita lo urgente a un caso ya en alta. Una
+   sola sentencia (dos a la vez no se pisan). Lo decidido no se toca (solo la abierta). Guardián incidenciaSubePrioridad. */
 export async function incidenciaACola(id: string, alta = false) {
   await db().query(
-    `insert into queue_items (queue, subject_kind, subject_id, business_id, city_id, priority)
+    `insert into queue_items as q (queue, subject_kind, subject_id, business_id, city_id, priority)
      select 'entrega', 'delivery_incident', i.id::text, i.business_id, i.city_id, $2 from delivery_incidents i where i.id = $1::bigint and i.status = 'open'
-     on conflict (queue, subject_kind, subject_id) where status = 'open' do nothing`, [id, alta ? "alta" : "normal"]);
+     on conflict (queue, subject_kind, subject_id) where status = 'open' do update set priority = 'alta' where excluded.priority = 'alta' and q.priority <> 'alta'`, [id, alta ? "alta" : "normal"]);
 }
 
 /* ── Lista ── */

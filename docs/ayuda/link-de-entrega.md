@@ -33,6 +33,7 @@ Lo ves igual en el teléfono y en la computadora.
 | Con tu dirección el viaje cuesta más de lo que aceptaron pagar | En un Mandao donde tú pones la dirección, quien lo pidió aceptó pagar **hasta un monto**. Si con tu dirección el viaje pasa de ahí, no se guarda; pídele que te mande el Mandao otra vez. |
 | Escoges un día muy adelante | La hora de un Mandao empieza a más tardar **6 días** después de que se pidió (el link solo enseña esos días). Si ya pasó ese tiempo, pídele que te lo mande otra vez. |
 | Tocas Confirmar muchas veces seguidas | Después de 10 intentos en un minuto, espera un minuto. |
+| Tocas Confirmar muchas veces en el día | Cada link confirma hasta **30 en un día** (lo ajusta To'Latino). Después: «Este link llegó al tope de intentos de hoy. Inténtalo mañana o pide que te lo manden otra vez.» Un link nuevo empieza de cero. |
 | Desde tu conexión se intentaron muchos links que no abren | «Muchos intentos desde esta conexión. Espera una hora e intenta otra vez.» Pasa cuando desde la misma conexión (tu wifi o la de tu celular) se intentan muchos links que no existen, vencieron o son de otro teléfono: **30 en una hora** (lo ajusta To'Latino). Si estás en un wifi público, prueba con los datos de tu teléfono. |
 | Desde tu conexión se abre, confirma o llama muchas veces seguidas | Después de **30 en un minuto** (lo ajusta To'Latino): «Muchos intentos seguidos. Espera un minuto.» |
 | No pones tu dirección u hora | El envío **espera**: nadie lo recoge hasta que las pongas. Si falta una de las dos, Confirmar te dice cuál y el link no se gasta. |
@@ -66,6 +67,10 @@ Lo ves igual en el teléfono y en la computadora.
   (`link_ip_acciones_min`, 30, 5–120), en Configuración › Repartidor. La IP nunca se guarda: solo su huella HMAC con la llave del entorno (de IPv6, la red
   /64) en `link_ip_counts`, que se purga a las 2 horas (barrido «linksConexion»). La IP es la de nginx (X-Real-IP = CF-Connecting-IP solo desde los rangos
   de Cloudflare). Sin IP (sin nginx delante: desarrollo) no hay tope por conexión; en producción, una petición sin IP comparte una sola huella («sin-ip») y su tope. Guardián `linkTopePorConexion`.
+- 9w-12k1: la IP del tope sale **solo de X-Real-IP** (`ipReal`): nunca de X-Forwarded-For, cuyo primer valor lo escribe quien pide. Y «Confirmar» tiene **tope por
+  link y día** (`link_confirmar_dia`, 30 de fábrica, 5–200, Configuración › Repartidor): lo cuenta la base en la fila del link (`link_confirmar_pasa`, 0297;
+  `shipment_links.confirm_day/confirm_n`, el día de Nueva York), no se purga y no guarda nada de una persona. Si la base no responde, no confirma. Guardián
+  `linkConfirmarTopeDia`.
 
 ## English
 
@@ -100,6 +105,7 @@ app**. It looks the same on a phone and on a computer.
 | With your address the trip costs more than they agreed to pay | In a Mandao where you add the address, whoever ordered agreed to pay **up to an amount**. If with your address the trip goes over it, it is not saved; ask them to send you the Mandao again. |
 | You pick a day far ahead | A Mandao's time starts at most **6 days** after it was ordered (the link only shows those days). If that time has passed, ask them to send it again. |
 | You tap Confirm many times in a row | After 10 tries in a minute, wait a minute. |
+| You tap Confirm many times in a day | Each link confirms up to **30 in a day** (To'Latino sets it). After that: "This link reached today's limit of tries. Try again tomorrow or ask them to send it to you again." A new link starts from zero. |
 | Many links that don't open were tried from your connection | "Too many tries from this connection. Wait an hour and try again." It happens when many links that don't exist, expired or belong to another phone are tried from the same connection (your wifi or your cell data): **30 in an hour** (To'Latino sets it). If you are on public wifi, try your phone's data. |
 | Links are opened, confirmed or called from your connection many times in a row | After **30 in a minute** (To'Latino sets it): "Too many tries in a row. Wait a minute." |
 | You do not set your address or time | The delivery **waits**: nobody picks it up until you do. If one of the two is missing, Confirm tells you which and the link is not used up. |

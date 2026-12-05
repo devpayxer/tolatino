@@ -3,7 +3,7 @@ import { dispositivo } from "@/lib/cuenta";
 import { pedirLlamadaDesdeLink } from "@/lib/llamada";
 import { ventanaISO } from "@/lib/mandao-vista";
 import { dentroDelTope } from "@/lib/topes";
-import { conexionFallo, conexionLink, conexionPasa, ESPERA_CONEXION } from "@/lib/link-ip";
+import { conexionFallo, conexionLink, conexionPasa, ESPERA_CONEXION, ESPERA_DIA, linkConfirmarPasa } from "@/lib/link-ip";
 import { headers } from "next/headers";
 import { actuarLink, mirarLink, verLink, type Lugar } from "@/lib/reparto-envios";
 
@@ -36,7 +36,8 @@ export async function lkAbrir(token: string): Promise<{ ok: boolean; espera?: Bi
    token: topes.ts nunca guarda el dato). Sin cuenta: nada de esto lee una sesión.
    9w-12i3 (LAUNCH «lkConfirmar cuenta el tope por token antes de validarlo») · El tope cuenta solo links que existen: primero el formato y que el link
    esté vivo y atado a ESTE dispositivo (mirarLink «suyo», una lectura por el hash, sin escribir); un token inventado no deja fila en rate_counters.
-   Guardián linkValidaAntesDeContar. */
+   Guardián linkValidaAntesDeContar.
+   9w-12k1 · Además, hasta link_confirmar_dia «Confirmar» por link en el día (lo cuenta la base, no se purga): guardián linkConfirmarTopeDia. */
 const CONFIRMAR_MIN = 10;
 export async function lkConfirmar(token: string, d: { calle?: string; apto?: string; zip?: string; notas?: string; lat?: number; lng?: number; dia?: string; hora?: number }): Promise<{ ok: true } | { ok: false; msg: Bi }> {
   const disp = await dispositivo(false);
@@ -45,6 +46,8 @@ export async function lkConfirmar(token: string, d: { calle?: string; apto?: str
   if (paso !== "ok") return { ok: false, msg: ESPERA_CONEXION[paso] };
   if ((await mirarLink(String(token), disp)) !== "suyo") { await conexionFallo(ip); return FIN; }
   if (!(await dentroDelTope("link_confirmar", `link:${token}`, CONFIRMAR_MIN))) return no("Muchos intentos seguidos. Espera un minuto.", "Too many tries in a row. Wait a minute.");
+  // 9w-12k1 · Y el tope del día por link (lib/link-ip.ts › linkConfirmarPasa: Configuración › link_confirmar_dia), que no se purga a los 10 minutos.
+  if (!(await linkConfirmarPasa(String(token)))) return { ok: false, msg: ESPERA_DIA };
   const lugar: Lugar | null = d.calle && Number.isFinite(d.lat) && Number.isFinite(d.lng)
     ? { calle: String(d.calle).slice(0, 120), apto: d.apto ? String(d.apto).slice(0, 20) : null, zip: String(d.zip ?? ""), notas: d.notas ? String(d.notas).slice(0, 160) : null, punto: { lat: Number(d.lat), lng: Number(d.lng) } } : null;
   const ventana = d.dia ? ventanaISO(String(d.dia), Number(d.hora)) : null;

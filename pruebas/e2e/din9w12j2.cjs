@@ -20,6 +20,7 @@ const ENT = require('../lib/entorno.cjs');
 const { preparar, prepararGuardado } = require('../lib/envios-prueba.cjs');
 const { montarMandao } = require('../lib/mandao-prueba.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
+const { candadoCon } = require('../lib/candado-tramo.cjs');
 
 let fallas = 0, checks = 0;
 const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}`); } };
@@ -38,12 +39,14 @@ const t0 = Date.now();
       if (Array.isArray(q) && q.length) return q.shift(); return { ok: true, cobrado: monto }; } };
     const AVISOS_EQUIPO = [];
     const DA = cargar('apps/web/lib/dinero-alertas.ts', { './db': X.B, './avisos': { avisarMuchos: async (u, tpl, v) => { AVISOS_EQUIPO.push({ u, tpl, v }); return true; }, avisar: async () => true } });
+    // 9w-12k1 · Lo retenido de un tramo se suelta SOLO por soltarTramoConCandado (el real), con ESTE repartidor-dinero.ts (pruebas/lib/candado-tramo.cjs).
+    const CANDADO = candadoCon(X.B, () => RD);
     const RD = cargar('apps/web/lib/repartidor-dinero.ts', { './db': X.B, './admin': { auditar: async () => {} }, './cobro-fuera': { SIN_RESPUESTA: new Set(['sin_respuesta']), VIEJO: { es: 'viejo', en: 'old' } },
       './pagos/pasarela': { pasarela: PAS }, './pagos/verificacion': { pideVerificar: () => null },
       './cobros': { soltarSuelta: async (pi) => { PAGOS.push({ que: 'soltar', pi }); return { e: 'liberada' }; }, capturaSinRespuesta: (r) => !!r && !r.ok && ['red', 'api_error'].includes(r.codigo), HORAS_LLAVE_STRIPE: 24, llaveDe: (a) => a },
-      './dinero-alertas': DA, './avisos': { avisar: async () => true } });
+      './dinero-alertas': DA, './avisos': { avisar: async () => true }, './repartidor-ofertas': CANDADO });
     const MB = cargar('apps/web/lib/mandao-barrido.ts', { './db': X.B, './fotos-privadas': { borrarConVariantes: async () => {} }, './medios': { mediosListos: () => false },
-      './barrido-uno': cargar('apps/web/lib/barrido-uno.ts', { './db': X.B }), './mandao-cliente': M, './repartidor-dinero': RD, './dinero-alertas': DA, './avisos': { avisar: async () => true } });
+      './barrido-uno': cargar('apps/web/lib/barrido-uno.ts', { './db': X.B }), './mandao-cliente': M, './repartidor-dinero': RD, './dinero-alertas': DA, './avisos': { avisar: async () => true }, './repartidor-ofertas': CANDADO });
     const dir = await K.casa(pide);
     const rosa = await contacto(pide, 'Rosa Gómez');
     const cobro = async (leg, kind) => (await suelta(`select c.id::text, c.status, c.pi, c.amount_cents as monto, c.driver_cents as drv_c, c.platform_cents as plat, c.driver_user::text as drv,

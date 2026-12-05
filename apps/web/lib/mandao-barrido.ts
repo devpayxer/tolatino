@@ -136,7 +136,9 @@ export async function trasDevolver(tramo: string | number): Promise<void> {
   const dos = (await db().query<{ id: string }>(
     `select d.id::text from delivery_legs u join delivery_legs d on d.operation_id = u.operation_id and d.seq = 2
       where u.id = $1::bigint and u.seq = 1 and u.status = 'returned' and d.status = 'cancelled'`, [t]).catch(() => ({ rows: [] as { id: string }[] }))).rows[0];
-  if (dos) await (await import("./repartidor-dinero")).sinRepartidorDetalle(dos.id).catch(() => null);
+  // 9w-12k1 · Con el candado del tramo (repartidor-ofertas.ts › soltarTramoConCandado: el barrido de pagos «cancelados» puede estar soltándolo a la vez). Lo
+  // llama el «Devuelto» del repartidor (una petición web): espera a lo sumo SOLTAR_ESPERA_WEB_MS; lo que no alcance lo suelta el barrido de pagos.
+  if (dos) { const O = await import("./repartidor-ofertas"); await O.soltarTramoConCandado(dos.id, { esperaMs: O.SOLTAR_ESPERA_WEB_MS }).catch(() => null); }
 }
 
 /* 9w-12c · La foto de lo que mandas que se subió y no la tomó ningún Mandao (/api/mandao/foto la deja con dueña 'mandao' hasta que se pide;

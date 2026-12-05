@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { db, tx } from "./db";
 import { usd } from "./dinero-comun";
 import * as GENTE from "./mandao-gente";
-import { asentarEntrega, cobrarAlRepartidor, retenerTramo, sinRepartidorDetalle, soltarCobro } from "./repartidor-dinero";
+import { asentarEntrega, cobrarAlRepartidor, retenerTramo, soltarCobro } from "./repartidor-dinero";
 import { cambiarRepeticion, crearEnvio, envioDeQuienPide, moverTramo, nuevoLink, PRECIO_CAMBIO, repetirCadaSemana as repetirBase, revocarLink, type Lugar, type NuevoEnvio } from "./reparto-envios";
 import { cotizar, type Cotizacion } from "./reparto-tarifas";
 import type { Punto } from "./ruta-servidor";
@@ -410,13 +410,22 @@ async function seguir(userId: string, opId: string, numero: string, repetir: boo
   if (repetir && !r.verificar) { const x = await repetirBase(userId, numero); if (x.ok) cadaSemana = x.id; }
   return { ok: true, numero, estado: r.estado, totalCents: r.totalCents, ...(r.verificar ? { verificar: r.verificar } : {}), cadaSemana };
 }
+/* 9w-12k1 (LAUNCH «El barrido sinRepartidorDetalle corre sin candado») · Soltar lo retenido de UN tramo, siempre con el candado de ESE tramo
+   (repartidor-ofertas.ts › soltarTramoConCandado): el barrido del despacho y el de pagos pueden estar soltándolo a la vez (dos a la vez contaban dos vueltas
+   por una). Aquí se espera a lo sumo SOLTAR_ESPERA_WEB_MS (la mayoría corre en la petición de una persona; lo que no alcance lo vuelve a soltar el barrido).
+   Cada llamador lo hace DESPUÉS de su transacción, nunca dentro (el candado es de sesión, con su propia conexión, y habla con Stripe). Guardián
+   soltarConCandadoDeTramo. */
+async function soltar(tramo: string): Promise<{ soltados: number; quedan: number; deja: boolean }> {
+  const O = await import("./repartidor-ofertas");
+  return O.soltarTramoConCandado(tramo, { esperaMs: O.SOLTAR_ESPERA_WEB_MS });
+}
 /* Cancelar por el sistema (el pago no pasó): el tramo 1 (la vuelta se cancela sola) y se suelta lo retenido de cada tramo. */
 async function cancelarPorSistema(tramos: { id: string; estado: Estado }[], nota: string) {
   for (const t of tramos) if (!["delivered", "returned", "cancelled"].includes(t.estado)) {
     const r = await moverTramo({ userId: null, papel: "system" }, t.id, "cancelled", { nota });
     if (!r.ok) break;
   }
-  for (const t of tramos) await sinRepartidorDetalle(t.id).catch(() => null);
+  for (const t of tramos) await soltar(t.id).catch(() => null);
 }
 
 /* Revisión de 9w-12e · El Mandao programado (sin salir todavía) de una cuenta que se está borrando: se cancela sin cargo y se suelta lo retenido. Lo llama
@@ -448,7 +457,7 @@ async function cancelarSiBorra(op: string): Promise<"cancelado" | "sigue" | "sal
     return L.map((t) => t.id);
   });
   if (!Array.isArray(r)) return r;
-  for (const t of r) await sinRepartidorDetalle(t).catch(() => null);
+  for (const t of r) await soltar(t).catch(() => null);
   return "cancelado";
 }
 
@@ -919,7 +928,7 @@ export async function reintentarMandao(userId: string, numero: string, precioVis
     // Sin retención el tramo no busca: vuelve a «nadie lo tomó» (el sistema) y se suelta lo que haya quedado. Sin respuesta, el cobro sigue pendiente y el
     // siguiente toque lo manda con la misma llave (n no cambia: no terminó).
     await moverTramo({ userId: null, papel: "system" }, l.id, "no_driver", { nota: r.sinRespuesta ? "El banco no respondió" : "El pago no pasó" }).catch(() => null);
-    await sinRepartidorDetalle(l.id).catch(() => null);
+    await soltar(l.id).catch(() => null);
     // 9w-12j1 · Y la vuelta que este intento alcanzó a retener (la ida otra vez sin repartidor): se suelta ya, no a los 2 minutos.
     if (x.vta) await soltarVueltaSinIda(x.op, true).catch(() => 0);
     return { ok: false, msg: r.sinRespuesta ? SIN_RESPUESTA_MSG : NADA_COBRADO(r.msg) };
@@ -1054,7 +1063,7 @@ export async function verificacionVencida(cobro: string): Promise<"cancelado" | 
   });
   if (r.que === "nada") return "nada";
   if (r.que === "cancelado") {
-    for (const t of r.tramos) await sinRepartidorDetalle(t).catch(() => null);
+    for (const t of r.tramos) await soltar(t).catch(() => null);
     await soltarCobro(id).catch(() => false);
     const { avisar } = await import("./avisos");
     await avisar(r.uid, "mandao_cancelado", { numero: r.numero, cargo: { es: "No se te cobró nada: tu banco pidió confirmar el pago y no se confirmó a tiempo. Pídelo otra vez.",
@@ -1062,7 +1071,7 @@ export async function verificacionVencida(cobro: string): Promise<"cancelado" | 
     return "cancelado";
   }
   if (r.que === "sin_repartidor") {
-    await sinRepartidorDetalle(r.tramo).catch(() => null);
+    await soltar(r.tramo).catch(() => null);
     await soltarCobro(id).catch(() => false);
     return "sin_repartidor";
   }
@@ -1137,7 +1146,7 @@ export async function cancelarMandao(userId: string, numero: string, cargoVistoC
       return y && c === null ? yaNo(y.opEstado) : c !== null && c !== cargo ? cambio(c) : r;
     }
   }
-  for (const t of x.tramos) await sinRepartidorDetalle(t.id).catch(() => null);
+  for (const t of x.tramos) await soltar(t.id).catch(() => null);
   return { ok: true, cargoCents: cobrado };
 }
 /* Calificar (1–5 estrellas, nota opcional de hasta 300) y, si quiere, más propina (0 o 1–20000; 100 % del repartidor, al que llevó el último tramo
@@ -1369,7 +1378,7 @@ async function cerrarCancelacion(op: string, quien: string | null): Promise<bool
       { nota: quien ? "Cancelado por quien lo pidió" : "Cancelación terminada sin cargo" });
     if (!r.ok) return false;
   }
-  for (const t of L) await sinRepartidorDetalle(t.id).catch(() => null);
+  for (const t of L) await soltar(t.id).catch(() => null);
   return true;
 }
 export async function terminarCancelacion(cobro: string): Promise<FinCancelacion> {
@@ -1416,6 +1425,6 @@ export async function terminarCancelacion(cobro: string): Promise<FinCancelacion
     return "gratis";
   }
   // El Mandao ya terminó (cancelado o sin repartidor): solo se suelta lo que quedó.
-  if (TERMINADO(c.legSt) || c.legSt === "no_driver") await sinRepartidorDetalle(c.leg).catch(() => null);
+  if (TERMINADO(c.legSt) || c.legSt === "no_driver") await soltar(c.leg).catch(() => null);
   return "nada";
 }

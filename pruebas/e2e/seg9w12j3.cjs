@@ -32,7 +32,7 @@ async function parteA() {
   try {
     const { B, E, CIF, v1, suelta, falla, atrasar, nuevo, tramos, abrir, asignar, pide, otroUsuario, admin, indep, uIndep, uOtroRep, P, lugar } = X;
     let ip = null, disp = null;
-    const LIP = cargar('apps/web/lib/link-ip.ts', { './db': B, './cifrado': CIF, './cuenta': { ipCliente: async () => ip } });
+    const LIP = cargar('apps/web/lib/link-ip.ts', { './db': B, './cifrado': CIF, 'next/headers': { headers: async () => new Map([['x-real-ip', ip]]) } });   // 9w-12k1: la IP sale solo de X-Real-IP
     const TOP = cargar('apps/web/lib/topes.ts', { './db': B, './cifrado': CIF });
     const LK = cargar('apps/web/app/envio/[token]/acciones.ts', { '@/lib/cuenta': { dispositivo: async () => disp },
       '@/lib/llamada': { pedirLlamadaDesdeLink: async () => ({ ok: true, numero: '+15705550100' }) }, '@/lib/mandao-vista': { ventanaISO: () => null },
@@ -119,7 +119,7 @@ async function parteA() {
     const vuelve = await LK.lkAbrir(lks[1].token);
     const quedan = (await v1(`select count(*)::int as n from link_ip_counts where ip_hash = $1 and kind = 'fallo'`, [hA])).n;
     ok(purgadas >= 2 && quedan === 0 && vuelve.ok, `la purga quita lo de más de 2 horas (${purgadas}) y esa conexión vuelve a abrir (quedan ${quedan} fallos; abre ${vuelve.ok}${vuelve.espera ? ` «${vuelve.espera.es}»` : ''})`);
-    const LIPcaida = cargar('apps/web/lib/link-ip.ts', { './db': { db: () => ({ query: async () => { throw new Error('sin base'); } }) }, './cifrado': CIF, './cuenta': { ipCliente: async () => IP_A } });
+    const LIPcaida = cargar('apps/web/lib/link-ip.ts', { './db': { db: () => ({ query: async () => { throw new Error('sin base'); } }) }, './cifrado': CIF, 'next/headers': { headers: async () => new Map([['x-real-ip', IP_A]]) } });
     ok((await LIPcaida.conexionPasa(hA, true)) === 'fallos', 'si la base no responde, la conexión no pasa (cerrado)');
 
     console.log('\n4. Los ajustes por aprobar vencen');

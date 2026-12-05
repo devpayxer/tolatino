@@ -228,7 +228,15 @@ async function cerrarCapturaAtascada(cobro: string, nota: Bi): Promise<void> {
    fallido. Se suelta por la regla de las retenciones sueltas (cobros › soltarSuelta: dice lo que pasó y alerta una vez si Stripe no la suelta o ya la había
    cobrado; sin repartidor la base no deja quedar «cobrado»). Devuelve cuántos cobros se soltaron. */
 export async function sinRepartidor(tramo: string | number): Promise<number> {
-  return (await sinRepartidorDetalle(tramo)).soltados;
+  return (await soltarConCandado(tramo)).soltados;
+}
+/* 9w-12k1 (LAUNCH «El barrido sinRepartidorDetalle corre sin candado») · Todo lo de este archivo que suelta lo retenido de un tramo (sinRepartidor, la consulta
+   que encuentra retenido un cobro de un tramo sin repartidor —resolverCobroTramo— y el barrido de pagos «cancelados») va con el candado de ESE tramo
+   (repartidor-ofertas.ts › soltarTramoConCandado), con la espera del barrido: nunca dos a la vez sobre el mismo tramo (contaban dos vueltas por una y se
+   pisaban las marcas «soltar:n»). Ninguno corre dentro de una transacción (el candado es de sesión, con su propia conexión, y habla con Stripe). Importación
+   en el momento (repartidor-ofertas.ts importa este archivo igual). Guardián soltarConCandadoDeTramo. */
+async function soltarConCandado(tramo: string | number): Promise<{ soltados: number; quedan: number; deja: boolean }> {
+  return (await import("./repartidor-ofertas")).soltarTramoConCandado(tramo);
 }
 /* 4 dic (revisión de 9w-4, A1) · Lo mismo, diciendo lo que quedó: `quedan` (retenidos que NO se soltaron) y `deja` (alguno ya no se vuelve a intentar:
    Stripe ya lo había cobrado, o pasó sus SUELTA_INTENTOS vueltas; el equipo tiene su alerta hold_stuck). Cada vuelta queda en su failure_code
@@ -272,6 +280,8 @@ export async function soltarCobro(cobro: string): Promise<boolean> {
   if (r.e !== "liberada") return false;
   return (await db().query(`update leg_charges set ${SUELTO_SQL} where id = $1::bigint and status in ('held', 'pending')`, [cobro])).rowCount === 1;
 }
+/* 9w-12k1 · Nadie la llama a secas: solo soltarTramoConCandado (repartidor-ofertas.ts), con el candado del tramo; todos los demás pasan por ella (aquí,
+   soltarConCandado). Guardián soltarConCandadoDeTramo. */
 export async function sinRepartidorDetalle(tramo: string | number): Promise<{ soltados: number; quedan: number; deja: boolean }> {
   const t = String(tramo);
   if (!ID.test(t)) return { soltados: 0, quedan: 0, deja: false };
@@ -553,12 +563,16 @@ export async function asientoDelEquipo(s: Staff, x: { repartidor: string; clase:
         await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [LLAVE_AJUSTE_EQUIPO(s.id)]);
         // 9w-12j3 (LAUNCH «Repetir la llave de un pedido de ajuste ya cerrado») · Repetir la llave de un pedido dice lo que de verdad pasó con él: por
         // aprobar, aprobado (ya está en el libro), rechazado o vencido (un pendiente que pasó su plazo cuenta como vencido aunque el barrido no haya pasado).
-        const t = (await c.query<{ usado: number; tope: number; repetido: boolean; pedido: "pending" | "approved" | "rejected" | "expired" | null }>(
+        // 9w-12k1 (LAUNCH «Repetir la llave de un ajuste responde el estado del pedido») · …y SOLO si es el mismo pedido: el mismo repartidor, el mismo monto y
+        // la misma persona que lo pidió. Si la llave es de otro pedido no se dice su estado (sería el de otro ajuste) ni se escribe nada.
+        const t = (await c.query<{ usado: number; tope: number; repetido: boolean; pedido: "pending" | "approved" | "rejected" | "expired" | null; mismo: boolean | null }>(
           `select ajuste_equipo_usado($1::uuid)::int as usado,
                   cfg_int('reparto_ajuste_dia_cents') as tope,
                   exists (select 1 from driver_ledger l where l.idempotency_key = $2) as repetido,
-                  (select case when r.status = 'pending' and ajuste_vencido(r.created_at) then 'expired' else r.status end from driver_adjust_requests r where r.idempotency_key = $2) as pedido`,
-          [s.id, `equipo:${x.llave}`])).rows[0]!;
+                  (select case when r.status = 'pending' and ajuste_vencido(r.created_at) then 'expired' else r.status end from driver_adjust_requests r where r.idempotency_key = $2) as pedido,
+                  (select r.user_id = $3::uuid and r.amount_cents = $4 and r.requested_by = $1::uuid from driver_adjust_requests r where r.idempotency_key = $2) as mismo`,
+          [s.id, `equipo:${x.llave}`, x.repartidor, x.centavos])).rows[0]!;
+        if (t.pedido && t.mismo !== true) return "otraLlave" as const;
         if (t.pedido) return { pedido: t.pedido };
         if (!t.repetido && t.usado + x.centavos > t.tope) {
           const p = (await c.query<{ id: string; ciudad: string }>(
@@ -571,16 +585,24 @@ export async function asientoDelEquipo(s: Staff, x: { repartidor: string; clase:
           return { porAprobar: true as const, nuevo: { id: p.id, ciudad: p.ciudad } };
         }
       }
+      // 9w-12k1 · Una llave que ya es de un pedido por aprobar (siempre un ajuste positivo) nunca es la de un descuento ni la de un reclamo: no se escribe.
+      else if ((await c.query(`select 1 from driver_adjust_requests r where r.idempotency_key = $1`, [`equipo:${x.llave}`])).rowCount) return "otraLlave" as const;
       const ins = (await c.query<{ ciudad: string }>(
         `insert into driver_ledger (user_id, city_id, kind, amount_cents, leg_id, idempotency_key, note, created_by) values ($1::uuid, null, $2, $3, $4::bigint, $5, $6, $7::uuid)
          on conflict (idempotency_key) do nothing returning city_id as ciudad`, [x.repartidor, x.clase, x.centavos, x.tramo == null ? null : String(x.tramo), `equipo:${x.llave}`, m, s.id])).rows[0];
       if (ins) await auditar(c, { actor: s.id, action: x.clase === "clawback" ? "repartidor.reclamo" : "repartidor.ajuste", targetKind: "user", targetId: x.repartidor, city: ins.ciudad,
         after: { monto: usd(x.centavos), tramo: x.tramo ?? null }, reason: m });
+      // 9w-12k1 · La llave ya estaba en el libro: es el mismo asiento solo si es del mismo repartidor, clase, monto y tramo, y lo escribió quien repite. Si no,
+      // esa llave es de otro asiento: no se dice «listo» (no se escribió nada de lo que se pidió).
+      else if (!(await c.query(
+        `select 1 from driver_ledger l where l.idempotency_key = $1 and l.user_id = $2::uuid and l.kind = $3 and l.amount_cents = $4 and l.leg_id is not distinct from $5::bigint and l.created_by = $6::uuid`,
+        [`equipo:${x.llave}`, x.repartidor, x.clase, x.centavos, x.tramo == null ? null : String(x.tramo), s.id])).rowCount) return "otraLlave" as const;
       return "ok" as const;
     });
     if (r === "suyo") return no("Esa cuenta es tuya, o se juntó con la tuya: lo decide otra persona del equipo.", "That account is yours, or was merged with yours: another team member decides it.");
     if (r === "tramo") return no("Ese tramo no lo cobró este repartidor: elige uno suyo.", "This driver wasn't paid for that leg: choose one of theirs.");
     if (r === "noRep") return no("No encontramos esa cuenta de repartidor.", "We could not find that driver account.");
+    if (r === "otraLlave") return no("Esa llave ya se usó para otro pedido: no se escribió nada. Recarga la página e inténtalo otra vez.", "That key was already used for another request: nothing was written. Reload the page and try again.");
     if (typeof r === "object" && "porAprobar" in r) {
       if (r.nuevo) await avisarAjustePorAprobar(s.id, x.repartidor, r.nuevo.ciudad, x.centavos);
       return { ok: true, porAprobar: true };
@@ -949,7 +971,7 @@ export async function resolverCobroTramo(id: string, o: import("./consulta-pasar
     const u = await db().query(`update leg_charges set pi = $2, status = 'held', failure_code = null where id = $1::bigint and status = 'pending' and pi is null`, [id, v.stripe]);
     quedo = u.rowCount ? "retenida" : "sigue";
     // Sin repartidor o cancelado: lo retenido no se cobra; se suelta por la regla de las retenciones sueltas (dice lo que pasó y alerta si no se suelta).
-    if (u.rowCount && (c.st === "no_driver" || c.st === "cancelled")) { await sinRepartidorDetalle(c.tramo); quedo = "soltada"; }
+    if (u.rowCount && (c.st === "no_driver" || c.st === "cancelled")) { await soltarConCandado(c.tramo); quedo = "soltada"; }
   } else if (resultado === "fallido" || (resultado === "no_hallado" && v?.noLlego)) {
     const u = await db().query(`update leg_charges set status = 'failed', failure_code = $2 where id = $1::bigint and status = 'pending' and pi is null`, [id, resultado === "fallido" ? "consulta:fallido" : "consulta:no_llego"]);
     quedo = u.rowCount ? (resultado === "fallido" ? "fallida" : "no_llego") : "sigue";
@@ -1156,7 +1178,7 @@ export async function barrerPagos(): Promise<void> {
   await capturasTramoAlLibro(B);
   // 9w-12h1 · Lo retenido de un tramo cancelado (la vuelta que se canceló sola al devolver la ida): se suelta (vueltaCanceladaSeSuelta).
   const canc = (await B.uno("cancelados", () => canceladosPorSoltar())) ?? [];
-  await B.cada(canc, (x) => `cancelado ${x}`, (x) => sinRepartidorDetalle(x));
+  await B.cada(canc, (x) => `cancelado ${x}`, (x) => soltarConCandado(x));
   const devs =(await db().query<{ id: string }>(`select r.id::text from leg_charge_refunds r where r.status = 'pending' and r.manual_at is null order by coalesce(r.key_from, r.created_at), r.id limit 500`)).rows;
   await B.cada(devs, (x) => `devolución ${x.id}`, (x) => ejecutarDevolucionTramo(x.id));
   // 9w-12 · Las retenciones de tramo que se quedaron pendientes sin respuesta de Stripe y ya no se mandan con su llave: se le pregunta a Stripe.

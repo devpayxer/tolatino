@@ -18,6 +18,7 @@ require('../lib/entorno.cjs');
 const { preparar } = require('../lib/envios-prueba.cjs');
 const { montarMandao } = require('../lib/mandao-prueba.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
+const { candadoCon } = require('../lib/candado-tramo.cjs');
 
 let fallas = 0, checks = 0;
 const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}`); } };
@@ -36,12 +37,14 @@ const t0 = Date.now();
     const DA = { alertar: alerta, alertarOReabrir: alerta, alertarOtroMonto: async () => {}, cerrarAlertaSola: async () => {} };
     const AV = { avisar: async (u, tpl, v, o) => { if (o?.unaVez && AVISOS.some((a) => a.o?.unaVez === o.unaVez)) return false; AVISOS.push({ u, tpl, v, o }); return true; } };
     const SUELTAS = [];
+    // 9w-12k1 · Lo retenido de un tramo se suelta SOLO por soltarTramoConCandado (el real), con ESTE repartidor-dinero.ts (pruebas/lib/candado-tramo.cjs).
+    const CANDADO = candadoCon(X.B, () => RD);
     const RD = cargar('apps/web/lib/repartidor-dinero.ts', { './db': X.B, './admin': { auditar: async () => {} }, './cobro-fuera': { SIN_RESPUESTA: new Set(['sin_respuesta']), VIEJO: { es: 'viejo', en: 'old' } },
       './pagos/pasarela': { pasarela: PAS }, './pagos/verificacion': { pideVerificar: () => null },
       './cobros': { soltarSuelta: async (pi) => { SUELTAS.push(pi); return { e: 'liberada' }; }, capturaSinRespuesta: () => false, HORAS_LLAVE_STRIPE: 24, llaveDe: (a) => a },
-      './dinero-alertas': DA, './avisos': AV });
+      './dinero-alertas': DA, './avisos': AV, './repartidor-ofertas': CANDADO });
     const MB = cargar('apps/web/lib/mandao-barrido.ts', { './db': X.B, './fotos-privadas': { borrarConVariantes: async () => {} }, './medios': { mediosListos: () => false },
-      './barrido-uno': cargar('apps/web/lib/barrido-uno.ts', { './db': X.B }), './mandao-cliente': M, './repartidor-dinero': RD, './dinero-alertas': DA, './avisos': AV });
+      './barrido-uno': cargar('apps/web/lib/barrido-uno.ts', { './db': X.B }), './mandao-cliente': M, './repartidor-dinero': RD, './dinero-alertas': DA, './avisos': AV, './repartidor-ofertas': CANDADO });
     const dir = await K.casa(pide);
     const rosa = await contacto(pide, 'Rosa Gómez');
     // La red del barrido de pagos tal como la corre barrerPagos (paso «cancelados»).

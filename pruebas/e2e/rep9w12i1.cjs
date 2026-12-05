@@ -17,6 +17,7 @@ require('../lib/entorno.cjs');
 const { preparar } = require('../lib/envios-prueba.cjs');
 const { montarMandao } = require('../lib/mandao-prueba.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
+const { candadoCon } = require('../lib/candado-tramo.cjs');
 
 let fallas = 0, checks = 0;
 const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}`); } };
@@ -36,12 +37,14 @@ const t0 = Date.now();
       './avisos': { avisar: async (u, tpl, v, o) => { if (o?.unaVez && AV.some((a) => a.o?.unaVez === o.unaVez)) return false; AV.push({ u, tpl, v, o }); return true; },
         avisarNegocio: async (n, tpl, v, o) => { if (o?.unaVez && AV.some((a) => a.o?.unaVez === o.unaVez)) return false; AV.push({ n, tpl, v, o }); return true; } },
       './repartidor-admin': { incidenciaACola: async (id, alta) => { COLA.push({ id: String(id), alta }); if (COLA.falla) throw new Error('cola caída'); } } });
+    // 9w-12k1 · Lo retenido de un tramo se suelta SOLO por soltarTramoConCandado (el real), con ESTE repartidor-dinero.ts (pruebas/lib/candado-tramo.cjs).
+    const CANDADO = candadoCon(X.B, () => RD);
     const RD = cargar('apps/web/lib/repartidor-dinero.ts', { './db': X.B, './admin': { auditar: async () => {} }, './cobro-fuera': { SIN_RESPUESTA: new Set(['sin_respuesta']), VIEJO: { es: 'viejo', en: 'old' } },
       './pagos/pasarela': { pasarela: K.PAS }, './pagos/verificacion': { pideVerificar: () => null },
       './cobros': { soltarSuelta: async () => ({ e: 'liberada' }), capturaSinRespuesta: () => false, HORAS_LLAVE_STRIPE: 24, llaveDe: (a) => a },
-      './dinero-alertas': { alertar: async () => true, alertarOReabrir: async () => true, alertarOtroMonto: async () => {}, cerrarAlertaSola: async () => {} }, './avisos': { avisar: async () => true } });
+      './dinero-alertas': { alertar: async () => true, alertarOReabrir: async () => true, alertarOtroMonto: async () => {}, cerrarAlertaSola: async () => {} }, './avisos': { avisar: async () => true }, './repartidor-ofertas': CANDADO });
     const MB = cargar('apps/web/lib/mandao-barrido.ts', { './db': X.B, './fotos-privadas': { borrarConVariantes: async () => {} }, './medios': { mediosListos: () => false },
-      './barrido-uno': cargar('apps/web/lib/barrido-uno.ts', { './db': X.B }), './mandao-cliente': M, './repartidor-dinero': RD, './dinero-alertas': { alertar: async () => true, alertarOReabrir: async () => true }, './avisos': { avisar: async () => true } });
+      './barrido-uno': cargar('apps/web/lib/barrido-uno.ts', { './db': X.B }), './mandao-cliente': M, './repartidor-dinero': RD, './dinero-alertas': { alertar: async () => true, alertarOReabrir: async () => true }, './avisos': { avisar: async () => true }, './repartidor-ofertas': CANDADO });
     const rep = (u) => ({ userId: u, papel: 'driver' });
     // Un paso del repartidor como lo dice la app: lo que la base rechaza llega en palabras (enPalabrasTramo, lo que hace repTramoPaso).
     const paso = async (u, leg, a, o) => { try { return await E.moverTramo(rep(u), leg, a, o); } catch (e) { const m = TR.enPalabrasTramo(e); return { ok: false, msg: m ?? { es: `SIN TEXTO: ${e.message}`, en: '' } }; } };

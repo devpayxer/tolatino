@@ -62,7 +62,8 @@ Las entregas de los **envíos del mercado** (M-…) salen igual en Repartidores 
 - **«Nadie en el origen».** Si nadie recibió en la entrega ni de vuelta en el lugar de recogida, el repartidor lo deja en la puerta con la foto y
   el viaje queda **Devuelto**. Se abre una incidencia en Colas («Incidencias de entrega», prioridad alta) con la foto de la devolución en el
   360°. El dinero no cambia solo: lo de la vuelta se cobró como en cualquier «Devuelto»; llama a quien lo pidió y decide (un ajuste o una
-  devolución se hacen como siempre, con motivo).
+  devolución se hacen como siempre, con motivo). Si ese envío ya tenía una incidencia abierta («otro»), se usa la misma: su nota se suma y, si
+  estaba en la cola con prioridad normal, **sube a alta**. La prioridad de un caso en la cola nunca baja sola.
 - **Configuración › Repartidor.** **Viaje · distancia para «Llegué» y «Nadie recibe»** (200 m; de 50 a 1000), **Viaje · cuán reciente es la
   ubicación de un paso** (120 s; de 30 a 600) y **Viaje · mensajes del repartidor por viaje** (6; de 1 a 20). Aplican al independiente; el fijo
   de un negocio todavía no manda su punto.
@@ -128,7 +129,8 @@ tab: the driver who carries or carried it and **See route**, with a reason that 
 - **"No one at the pickup".** If no one received it at the drop-off nor back at the pickup place, the driver leaves it at the door with the
   photo and the trip is **Returned**. An incident opens in Queues ("Delivery incidents", high priority) with the return photo in the 360°.
   The money does not change on its own: the return was charged as in any "Returned"; call the requester and decide (an adjustment or a refund
-  is done as usual, with a reason).
+  is done as usual, with a reason). If that delivery already had an open incident ("other"), the same one is used: its note is added and, if it
+  was in the queue with normal priority, it **goes up to high**. A queue case's priority never goes down on its own.
 - **Settings › Driver.** **Trip · distance for «I'm here» and «No one is there»** (200 m; 50 to 1000), **Trip · how recent a step's location
   must be** (120 s; 30 to 600) and **Trip · driver messages per trip** (6; 1 to 20). They apply to independents; a business's own driver does
   not send their point yet.

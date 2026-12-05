@@ -27698,7 +27698,7 @@ const guardianes = {
     if (!/return \(await cancelarSiBorra\(String\(opId\)\)\) === "cancelado";/.test(pb) || sb.indexOf("await tx(async (c)") < 0 || kL < 0 || kU < 0 || kL > kU
         || !/if \(!vivo \|\| !L\.length\) return "sigue";/.test(enTx) || !/if \(L\.some\(\(t\) => t\.s !== "scheduled" && t\.s !== "waiting_counterpart" && t\.s !== "cancelled"\)\) return "salio";/.test(enTx)
         || !/await c\.query\(`select \(tramo_mover\(\$1::bigint, 'cancelled', null, 'system', null, \$2\)\)\.id`, \[t\.id, NOTA_BORRADO\]\)/.test(enTx)
-        || /\bdb\(\)|sinRepartidorDetalle|moverTramo|cancelarPorSistema/.test(enTx) || !/if \(!Array\.isArray\(r\)\) return r;\s*for \(const t of r\) await sinRepartidorDetalle\(t\)/.test(sb))
+        || /\bdb\(\)|sinRepartidorDetalle|soltar\(|moverTramo|cancelarPorSistema/.test(enTx) || !/if \(!Array\.isArray\(r\)\) return r;\s*for \(const t of r\) await soltar\(t\)/.test(sb))
       falla(G, M, 0, "cancelarPorBorrado → cancelarSiBorra: en UNA transacción, el candado de los tramos ANTES de mirar la cuenta y la operación; ningún tramo salió; cancela por el sistema con la misma conexión; suelta lo retenido después, solo de lo que canceló");
     if (!/if \(UUIDRE\.test\(String\(userId\)\) && \(await cuentaEnBorrado\(userId\)\)\) return NO_PROGRAMAR_BORRADO\(\);\s*return repetirBase\(/.test(cuerpoFn(m, "repetirCadaSemana")))
       falla(G, M, 0, "repetirCadaSemana: con el borrado pedido no nace un «cada semana»");
@@ -29174,7 +29174,8 @@ const guardianes = {
     const iD = ct.search(/update leg_charges set driver_user = \$2::uuid where id = \$1::bigint and status = 'held' and \(driver_user is null or driver_user = \$2::uuid\)/), iK = ct.indexOf("pasarela.capturarPlataforma(");
     if (iD < 0 || iK < 0 || iD > iK || !/if \(!t\.rowCount\) return no\(/.test(ct)) falla(G, RD, 0, "cobrarTramo: el repartidor (una vez) antes de capturar en Stripe");
     if (!/soltarSuelta\(c\.pi, /.test(sr) || /capturar|pasarela\.liberar\(/.test(sr) || !/if \(r\.e === "liberada"\)/.test(sr)) falla(G, RD, 0, "sinRepartidor: suelta por soltarSuelta (marca suelto solo lo que se soltó) y nunca captura");
-    if (!/return \(await sinRepartidorDetalle\(tramo\)\)\.soltados;/.test(cuerpoFn(rd, "sinRepartidor"))) falla(G, RD, 0, "sinRepartidor es sinRepartidorDetalle (un solo camino suelta lo de un tramo sin repartidor)");
+    // 9w-12k1 · …con el candado del tramo (soltarConCandado → soltarTramoConCandado → sinRepartidorDetalle; guardián soltarConCandadoDeTramo).
+    if (!/return \(await soltarConCandado\(tramo\)\)\.soltados;/.test(cuerpoFn(rd, "sinRepartidor"))) falla(G, RD, 0, "sinRepartidor es sinRepartidorDetalle con el candado del tramo (un solo camino suelta lo de un tramo sin repartidor)");
     if ((rd.match(/pasarela\.capturarPlataforma\(/g) ?? []).length !== 1) falla(G, RD, 0, "un solo lugar captura lo de un tramo (cobrarTramo)");
   },
 
@@ -29644,15 +29645,15 @@ const guardianes = {
   vueltaCanceladaSeSuelta() {
     const G = "vueltaCanceladaSeSuelta", MB = "apps/web/lib/mandao-barrido.ts", RD = "apps/web/lib/repartidor-dinero.ts";
     const t = cuerpoFn(sinComent(MB), "trasDevolver");
-    if (!/await cobrarVuelta\(t\)/.test(t) || !/u\.seq = 1 and u\.status = 'returned' and d\.status = 'cancelled'/.test(t) || !/\)\.sinRepartidorDetalle\(dos\.id\)/.test(t))
+    if (!/await cobrarVuelta\(t\)/.test(t) || !/u\.seq = 1 and u\.status = 'returned' and d\.status = 'cancelled'/.test(t) || !/await O\.soltarTramoConCandado\(dos\.id, \{ esperaMs: O\.SOLTAR_ESPERA_WEB_MS \}\)/.test(t))
       falla(G, MB, 0, "trasDevolver: cobra la vuelta y suelta lo retenido del tramo 2 que la base canceló");
     const r = sinComent(RD), c = cuerpoFn(r, "canceladosPorSoltar"), bp = cuerpoFn(r, "barrerPagos");
     if (!c) return falla(G, RD, 0, "falta canceladosPorSoltar");
     if (!/where x\.status = 'cancelled' and x\.status_at < now\(\) - interval '2 minutes'/.test(c)) falla(G, RD, 0, "canceladosPorSoltar: los tramos cancelados, quietos más de 2 minutos");
     if (!/c\.status in \('held', 'pending'\) and c\.pi is not null and c\.kind in \('leg', 'tip', 'return'\) and \$\{SOLTAR_OTRA_VEZ_SQL\}/.test(c)) falla(G, RD, 0, "canceladosPorSoltar: viaje, propina y vuelta retenidos, con las vueltas de «nadie lo tomó» (SOLTAR_OTRA_VEZ_SQL)");
     if (!/not exists \(select 1 from leg_charges k where k\.leg_id = x\.id and k\.kind = 'cancel' and k\.status in \('pending', 'held'\)\)/.test(c)) falla(G, RD, 0, "canceladosPorSoltar: no se mete con una cancelación a medias (terminarCancelacion)");
-    if (!/const canc = \(await B\.uno\("cancelados", \(\) => canceladosPorSoltar\(\)\)\) \?\? \[\];\s*await B\.cada\(canc, \(x\) => `cancelado \$\{x\}`, \(x\) => sinRepartidorDetalle\(x\)\);/.test(bp))
-      falla(G, RD, 0, "barrerPagos «cancelados»: suelta lo retenido de los tramos cancelados (sinRepartidorDetalle)");
+    if (!/const canc = \(await B\.uno\("cancelados", \(\) => canceladosPorSoltar\(\)\)\) \?\? \[\];\s*await B\.cada\(canc, \(x\) => `cancelado \$\{x\}`, \(x\) => soltarConCandado\(x\)\);/.test(bp))
+      falla(G, RD, 0, "barrerPagos «cancelados»: suelta lo retenido de los tramos cancelados (sinRepartidorDetalle, con el candado del tramo)");
   },
 
   /* 5 dic (9w-12h1) · soltarSegunEstado: la base deja «pending → held|failed» y «held → released» (leg_charges_antes), nunca «pending → released». Lo
@@ -29743,6 +29744,98 @@ const guardianes = {
     if (!/const x = await soltarTramoConCandado\(id, \{ esperaMs: SOLTAR_ESPERA_WEB_MS \}\)/.test(v)) falla(G, V, 0, "cancelarEnvioEquipo: suelta cada tramo con soltarTramoConCandado, con la espera corta de una petición web");
     const w = /SOLTAR_ESPERA_WEB_MS = (\d[\d_]*)/.exec(o);
     if (!w || Number(w[1].replace(/_/g, "")) > 5000) falla(G, O, 0, "SOLTAR_ESPERA_WEB_MS: una petición web espera el candado a lo sumo 5 s");
+    // 9w-12k1 (LAUNCH, lo que faltaba) · (3) NINGÚN otro camino llama a sinRepartidorDetalle: en todo apps/web, fuera de su definición y de
+    // soltarTramoConCandado, el nombre no aparece (ni llamado ni pasado como función). (4) Los que soltaban a secas pasan por el candado: repartidor-dinero.ts
+    // (soltarConCandado, con la espera del barrido: sinRepartidor, resolverCobroTramo, barrerPagos «cancelados»), mandao-barrido.ts › trasDevolver y
+    // mandao-cliente.ts (soltar, con SOLTAR_ESPERA_WEB_MS: cada cancelación y «nadie lo tomó»). (5) Ninguno dentro de una transacción: ni ellos ni quien los
+    // envuelve (cancelarPorSistema, cerrarCancelacion, trasDevolver…) se llaman dentro de tx(…)/txAuditada(…) de esos archivos.
+    const RD = "apps/web/lib/repartidor-dinero.ts", MB = "apps/web/lib/mandao-barrido.ts", MC = "apps/web/lib/mandao-cliente.ts";
+    for (const fa of codigo.filter((x) => /^apps\/web\/.*\.tsx?$/.test(x))) {
+      let t = sinComent(fa);
+      if (!t.includes("sinRepartidorDetalle")) continue;
+      if (fa === O) t = t.replace(f, "");
+      if (fa === RD) t = t.replace(/\nexport async function sinRepartidorDetalle\(/, "\n");
+      const m = /\bsinRepartidorDetalle\b/.exec(t);
+      if (m) falla(G, fa, t.slice(0, m.index).split("\n").length, "sinRepartidorDetalle a secas: lo retenido de un tramo se suelta SOLO por soltarTramoConCandado (el candado del tramo)");
+    }
+    const rd = sinComent(RD), mb = sinComent(MB), mc = sinComent(MC);
+    if (!/^\s*return \(await import\("\.\/repartidor-ofertas"\)\)\.soltarTramoConCandado\(tramo\);\s*\}$/m.test(cuerpoFn(rd, "soltarConCandado"))) falla(G, RD, 0, "soltarConCandado: suelta con soltarTramoConCandado (la espera del barrido)");
+    if (!/return \(await soltarConCandado\(tramo\)\)\.soltados;/.test(cuerpoFn(rd, "sinRepartidor")) || !/await soltarConCandado\(c\.tramo\); quedo = "soltada";/.test(cuerpoFn(rd, "resolverCobroTramo"))
+        || !/\(x\) => soltarConCandado\(x\)\);/.test(cuerpoFn(rd, "barrerPagos"))) falla(G, RD, 0, "sinRepartidor, resolverCobroTramo y barrerPagos «cancelados» sueltan con el candado del tramo (soltarConCandado)");
+    if (!/const O = await import\("\.\/repartidor-ofertas"\); await O\.soltarTramoConCandado\(dos\.id, \{ esperaMs: O\.SOLTAR_ESPERA_WEB_MS \}\)/.test(cuerpoFn(mb, "trasDevolver"))) falla(G, MB, 0, "trasDevolver (el «Devuelto» del repartidor, una petición web): suelta el tramo 2 con el candado y la espera corta");
+    if (!/\{\s*const O = await import\("\.\/repartidor-ofertas"\);\s*return O\.soltarTramoConCandado\(tramo, \{ esperaMs: O\.SOLTAR_ESPERA_WEB_MS \}\);\s*\}$/.test(cuerpoFn(mc, "soltar").trim())) falla(G, MC, 0, "soltar: con soltarTramoConCandado y la espera de una petición web (SOLTAR_ESPERA_WEB_MS)");
+    if ((mc.match(/await soltar\(/g) ?? []).length < 8) falla(G, MC, 0, "las 8 salidas que sueltan (cancelar por el sistema, por borrado, otra vez, verificación vencida, cancelar, cerrar la cancelación, terminarla) pasan por soltar");
+    // Los rangos de tx(…)/txAuditada(…): se cuentan los paréntesis saltando los textos y las plantillas (con sus ${…}).
+    const finCadena = (t, j) => { const q = t[j]; for (j++; j < t.length; j++) { if (t[j] === "\\") { j++; continue; } if (q === "`" && t[j] === "$" && t[j + 1] === "{") { j = finExpr(t, j + 2); continue; } if (t[j] === q) return j; } return j; };
+    const finExpr = (t, j) => { let n = 1; for (; j < t.length; j++) { const ch = t[j]; if (ch === '"' || ch === "'" || ch === "`") { j = finCadena(t, j); continue; } if (ch === "{") n++; else if (ch === "}" && --n === 0) return j; } return j; };
+    const rangosTx = (t) => [...t.matchAll(/(?<![\w.$])(?:tx|txAuditada)\(/g)].map((m) => { let n = 1, j = m.index + m[0].length; for (; j < t.length && n > 0; j++) { const ch = t[j]; if (ch === '"' || ch === "'" || ch === "`") { j = finCadena(t, j); continue; } if (ch === "(") n++; else if (ch === ")") n--; } return [m.index, j]; });
+    const SUELTAN = [[RD, rd, ["soltarConCandado", "sinRepartidor", "resolverCobroTramo"]], [MB, mb, ["soltarTramoConCandado", "trasDevolver"]], [MC, mc, ["soltar", "cancelarPorSistema", "cerrarCancelacion"]], [V, v, ["soltarTramoConCandado"]]];
+    for (const [fa, t, ns] of SUELTAN) {
+      const R = rangosTx(t);
+      for (const m of t.matchAll(new RegExp(`(?<![\\w.$])(${ns.join("|")})\\(`, "g"))) {
+        if (/function\s+$/.test(t.slice(Math.max(0, m.index - 12), m.index))) continue;
+        if (R.some(([a, b]) => m.index > a && m.index < b)) falla(G, fa, t.slice(0, m.index).split("\n").length, `${m[1]}( dentro de una transacción: lo retenido se suelta DESPUÉS de confirmar (el candado es de sesión y habla con Stripe)`);
+      }
+    }
+  },
+
+  /* 5 dic (9w-12k1; LAUNCH «actuarLink podría usar el tope del día») · linkConfirmarTopeDia: «Confirmar» del link de la otra persona cotiza en el servidor; además
+     del tope por minuto (rate_counters, que se purga a los 10 minutos) y del de la conexión, hay un tope POR LINK Y DÍA que no se purga. (1) La base lo cuenta
+     en la fila del link (link_confirmar_pasa, 0297: una sola sentencia, el día de Nueva York, solo un link vivo de la otra persona sin la acción hecha, contra
+     Configuración › link_confirmar_dia con sus límites) y el link nace en 0 (shipment_links_confirmar_nace). (2) lib/link-ip.ts › linkConfirmarPasa: por la
+     huella del token (nunca el token), cerrado si la base no responde. (3) lkConfirmar lo pregunta DESPUÉS de saber que el link es de este teléfono y antes de
+     actuarLink. (4) Su clave en config.ts y su línea en docs/ayuda (ES/EN). Al revés: alreves9w12k1. */
+  linkConfirmarTopeDia() {
+    const G = "linkConfirmarTopeDia", LI = "apps/web/lib/link-ip.ts", K = "apps/web/app/envio/[token]/acciones.ts", CF = "apps/web/lib/config.ts", AY = "docs/ayuda/link-de-entrega.md", MIG = "packages/db/migrations";
+    for (const f of [LI, K, CF, AY]) if (!existsSync(f)) return falla(G, f, 0, "falta");
+    const p = ultimaFn("link_confirmar_pasa").replace(/--.*$/gm, ""), n = ultimaFn("shipment_links_confirmar_nace").replace(/--.*$/gm, "");
+    if (!p) return falla(G, MIG, 0, "falta link_confirmar_pasa");
+    if (!/d date := \(now\(\) at time zone 'America\/New_York'\)::date/.test(p)) falla(G, MIG, 0, "link_confirmar_pasa: el día de Nueva York");
+    if (!/update shipment_links k set confirm_n = case when k\.confirm_day = d then k\.confirm_n \+ 1 else 1 end, confirm_day = d\s+where k\.token_hash = p_hash and k\.role = 'counterpart' and k\.revoked_at is null and k\.expires_at > now\(\) and k\.acted_at is null\s+returning k\.confirm_n into n;/.test(p))
+      falla(G, MIG, 0, "link_confirmar_pasa: suma en UNA sentencia (el día nuevo vuelve a 1), solo un link vivo de la otra persona y sin la acción hecha");
+    if (!/if n is null then return false; end if;\s+return n <= cfg_int\('link_confirmar_dia'\);/.test(p)) falla(G, MIG, 0, "link_confirmar_pasa: contra Configuración (link_confirmar_dia); un link que no cuenta, no pasa");
+    if (!/new\.confirm_day := null;\s+new\.confirm_n := 0;/.test(n)) falla(G, MIG, 0, "shipment_links_confirmar_nace: el link nace sin intentos");
+    const k = catalogoConfig().find((x) => x.k === "link_confirmar_dia");
+    if (!k || k.a < 1 || k.b > 500 || k.d < k.a || k.d > k.b) falla(G, MIG, 0, "config_keys: link_confirmar_dia con sus límites");
+    if (!/\| "link_confirmar_dia"/.test(sinComent(CF))) falla(G, CF, 0, "config.ts: la clave link_confirmar_dia");
+    const lp = cuerpoFn(sinComent(LI), "linkConfirmarPasa");
+    if (!/\.query<\{ ok: boolean \| null \}>\(`select link_confirmar_pasa\(\$1\) as ok`, \[createHash\("sha256"\)\.update\(String\(token\)\)\.digest\("hex"\)\]\)\)\.rows\[0\]\?\.ok === true;/.test(lp) || !/catch \{\s+return false;/.test(lp))
+      falla(G, LI, 0, "linkConfirmarPasa: a la base la huella del token (sha256, como el link), y si la base no responde, no pasa (cerrado)");
+    const c = cuerpoFn(sinComent(K), "lkConfirmar"), iM = c.indexOf('if ((await mirarLink(String(token), disp)) !== "suyo")'), iT = c.indexOf('if (!(await dentroDelTope("link_confirmar"'),
+      iD = c.indexOf("if (!(await linkConfirmarPasa(String(token)))) return { ok: false, msg: ESPERA_DIA };"), iA = c.indexOf("return actuarLink(");
+    if (iM < 0 || iT < 0 || iD < 0 || iA < 0 || !(iM < iT && iT < iD && iD < iA)) falla(G, K, 0, "lkConfirmar: el link de este teléfono → el tope del minuto → el del día → actuarLink");
+    const ay = readFileSync(AY, "utf8");
+    if (!/link_confirmar_dia/.test(ay) || !/\*\*30 en un día\*\*/.test(ay) || !/\*\*30 in a day\*\*/.test(ay)) falla(G, AY, 0, "docs/ayuda: el tope del día de «Confirmar» en ES y EN (y la clave para el equipo)");
+  },
+
+  /* 5 dic (9w-12k1; LAUNCH «Repetir la llave de un ajuste responde el estado del pedido») · ajusteLlaveDelMismoPedido: repetir la llave de un ajuste o reclamo del
+     equipo solo dice «ya está» (o el estado de su pedido) si es EL MISMO: el mismo repartidor, monto (y clase y tramo en el libro) y la misma persona que lo
+     pidió. Si la llave es de otro, se dice que esa llave ya se usó para otro pedido y no se escribe nada. Al revés: alreves9w12k1. */
+  ajusteLlaveDelMismoPedido() {
+    const G = "ajusteLlaveDelMismoPedido", RD = "apps/web/lib/repartidor-dinero.ts";
+    const a = cuerpoFn(sinComent(RD), "asientoDelEquipo");
+    if (!a) return falla(G, RD, 0, "falta asientoDelEquipo");
+    if (!/\(select r\.user_id = \$3::uuid and r\.amount_cents = \$4 and r\.requested_by = \$1::uuid from driver_adjust_requests r where r\.idempotency_key = \$2\) as mismo`,\s*\[s\.id, `equipo:\$\{x\.llave\}`, x\.repartidor, x\.centavos\]\)/.test(a))
+      falla(G, RD, 0, "el pedido de la llave: ¿es del mismo repartidor, monto y quien lo pidió?");
+    const i1 = a.indexOf('if (t.pedido && t.mismo !== true) return "otraLlave" as const;'), i2 = a.indexOf("if (t.pedido) return { pedido: t.pedido };");
+    if (i1 < 0 || i2 < 0 || i1 > i2) falla(G, RD, 0, "repetir la llave de OTRO pedido no dice su estado (antes de responder el del pedido)");
+    if (!/else if \(!\(await c\.query\(\s*`select 1 from driver_ledger l where l\.idempotency_key = \$1 and l\.user_id = \$2::uuid and l\.kind = \$3 and l\.amount_cents = \$4 and l\.leg_id is not distinct from \$5::bigint and l\.created_by = \$6::uuid`,\s*\[`equipo:\$\{x\.llave\}`, x\.repartidor, x\.clase, x\.centavos, x\.tramo == null \? null : String\(x\.tramo\), s\.id\]\)\)\.rowCount\) return "otraLlave" as const;/.test(a))
+      falla(G, RD, 0, "la llave ya en el libro: es el mismo asiento solo si coinciden repartidor, clase, monto, tramo y quien lo escribió");
+    if (!/\}\s*else if \(\(await c\.query\(`select 1 from driver_adjust_requests r where r\.idempotency_key = \$1`, \[`equipo:\$\{x\.llave\}`\]\)\)\.rowCount\) return "otraLlave" as const;\s*const ins = /.test(a))
+      falla(G, RD, 0, "la llave de un pedido por aprobar (siempre positivo) no la usa un descuento ni un reclamo: antes de escribir en el libro");
+    if (!/if \(r === "otraLlave"\) return no\("Esa llave ya se usó para otro pedido[^"]*", "That key was already used for another request[^"]*"\);/.test(a)) falla(G, RD, 0, "se dice en palabras (ES/EN) que esa llave ya se usó para otro pedido");
+  },
+
+  /* 5 dic (9w-12k1; LAUNCH «"Nadie en el origen" reusa la incidencia "otro" abierta», lo que faltaba) · incidenciaSubePrioridad: una incidencia que ya está en la
+     cola «entrega» SUBE a alta cuando llega algo alto (p. ej. «Nadie en el origen» sobre una «otro» que entró normal) y nunca baja; una sola sentencia; solo la
+     abierta. Al revés: alreves9w12k1; de punta a punta: seg9w12k1. */
+  incidenciaSubePrioridad() {
+    const G = "incidenciaSubePrioridad", RA = "apps/web/lib/repartidor-admin.ts";
+    const f = cuerpoFn(sinComent(RA), "incidenciaACola");
+    if (!f) return falla(G, RA, 0, "falta incidenciaACola");
+    if (!/insert into queue_items as q \(queue, subject_kind, subject_id, business_id, city_id, priority\)/.test(f) || /do nothing/.test(f)
+        || !/on conflict \(queue, subject_kind, subject_id\) where status = 'open' do update set priority = 'alta' where excluded\.priority = 'alta' and q\.priority <> 'alta'`/.test(f))
+      falla(G, RA, 0, "incidenciaACola: si ya está en la cola, sube a alta cuando lo nuevo es alto y nunca baja (una sola sentencia, solo la abierta)");
   },
 
   /* 5 dic (9w-12j4; LAUNCH «Cancelar un Envío de negocio desde el equipo no avisa al negocio») · cancelarAvisaAlNegocio: el equipo cancela un Envío de negocio y sus
@@ -30357,7 +30450,7 @@ const guardianes = {
       falla(G, MIG, 0, "leg_charges_antes: la cotización vencida solo vale para «otra vez» (su llave, su tramo, su tarifa vigente, quien lo pidió y su último paso)");
     const m = sinComent(M), ri = cuerpoFn(m, "reintentarMandao"), pg = cuerpoFn(m, "programarMandao"), po = cuerpoFn(m, "precioOtraVez"), ro = cuerpoFn(m, "retenerOtraVez");
     const orden = (t, xs) => { let k = -1; for (const x of xs) { const j = t.indexOf(x, k + 1); if (j < 0) return false; k = j; } return true; };
-    if (!orden(ri, ["precioOtraVez(x)", "if (p.cents !== precioVistoCents) return", "moverConVuelta(x, userId, null)", "await retenerOtraVez(x)", 'moverTramo({ userId: null, papel: "system" }, l.id, "no_driver"', "await sinRepartidorDetalle(l.id)", "buscarRepartidor(l.id)"]))
+    if (!orden(ri, ["precioOtraVez(x)", "if (p.cents !== precioVistoCents) return", "moverConVuelta(x, userId, null)", "await retenerOtraVez(x)", 'moverTramo({ userId: null, papel: "system" }, l.id, "no_driver"', "await soltar(l.id)", "buscarRepartidor(l.id)"]))
       falla(G, M, 0, "reintentarMandao: el precio (vigente, el que vio) → mover el tramo → retener → si no pasa, vuelve a «nadie lo tomó» y suelta → buscar");
     if (!orden(pg, ["if (x.borrando) return NO_PROGRAMAR_BORRADO();", "precioOtraVez(x)", "if (p.cents !== precioVistoCents) return", "moverConVuelta(x, userId, {", "await retenerOtraVez(x)", "await cancelarPorSistema("]))
       falla(G, M, 0, "programarMandao: no con la cuenta en borrado → el precio → mover el tramo → retener → si no pasa, se cancela sin cargo");
@@ -30622,10 +30715,14 @@ const guardianes = {
     const G = "linkTopePorConexion", LI = "apps/web/lib/link-ip.ts", K = "apps/web/app/envio/[token]/acciones.ts", PG = "apps/web/app/envio/[token]/page.tsx", BA = "apps/web/lib/barrido.ts", MIG = "packages/db/migrations";
     for (const f of [LI, K, PG, BA]) if (!existsSync(f)) return falla(G, f, 0, "falta");
     const li = sinComent(LI), cx = cuerpoFn(li, "conexionLink");
-    if (!/const ip = await ipCliente\(\), red = ip \? redDeIp\(ip\) : null;\s+if \(!red && process\.env\.TOLATINO_ENTORNO === "produccion"\) return huella\("link-ip:sin-ip"\);\s+return red \? huella\(`link-ip:\$\{red\}`\) : null;/.test(cx)) falla(G, LI, 0, "conexionLink: la IP de ipCliente, su red y a la base solo su huella (huella(`link-ip:…`)); en producción, sin IP no queda sin tope (la huella compartida «sin-ip»)");
+    if (!/const ip = await ipReal\(\), red = ip \? redDeIp\(ip\) : null;\s+if \(!red && process\.env\.TOLATINO_ENTORNO === "produccion"\) return huella\("link-ip:sin-ip"\);\s+return red \? huella\(`link-ip:\$\{red\}`\) : null;/.test(cx)) falla(G, LI, 0, "conexionLink: la IP de ipReal (X-Real-IP), su red y a la base solo su huella (huella(`link-ip:…`)); en producción, sin IP no queda sin tope (la huella compartida «sin-ip»)");
+    // 9w-12k1 (LAUNCH «ipCliente cae a X-Forwarded-For si falta X-Real-IP») · La IP del tope sale SOLO de X-Real-IP (la pone nginx): nunca de X-Forwarded-For
+    // (su primer valor lo escribe quien pide) ni de ipCliente (que cae a él).
+    if (!/const ip = \(\(await headers\(\)\)\.get\("x-real-ip"\) \?\? ""\)\.trim\(\);/.test(cuerpoFn(li, "ipReal")) || /x-forwarded-for|\bipCliente\b|forwarded/i.test(li))
+      falla(G, LI, 0, "la IP del tope de links sale SOLO de X-Real-IP (nunca X-Forwarded-For ni ipCliente, que cae a ella)");
     if (!/return `v6:\$\{g\.slice\(0, 4\)/.test(cuerpoFn(li, "redDeIp"))) falla(G, LI, 0, "redDeIp: de IPv6 solo la red /64 (las cuatro primeras partes)");
     const qs = [...li.matchAll(/\.query(?:<[^>]*>)?\(`([^`]*)`(?:, (\[[^\]]*\]))?\)/g)];
-    if (qs.length < 3 || qs.some((m) => !/^select link_ip_(pasa\(\$1, \$2\)|fallo\(\$1\)|purgar\(\)) /.test(m[1] + " ") || /\bip\b/.test(m[2] ?? ""))) falla(G, LI, 0, "a la base solo van link_ip_pasa, link_ip_fallo y link_ip_purgar, con la huella (h), nunca la IP");
+    if (qs.length < 3 || qs.some((m) => !/^select (link_ip_(pasa\(\$1, \$2\)|fallo\(\$1\)|purgar\(\))|link_confirmar_pasa\(\$1\)) /.test(m[1] + " ") || /\bip\b/.test(m[2] ?? ""))) falla(G, LI, 0, "a la base solo van link_ip_pasa, link_ip_fallo y link_ip_purgar, con la huella (h), nunca la IP (y link_confirmar_pasa, con la del token)");
     if (!/if \(!h\) return "ok";/.test(cuerpoFn(li, "conexionPasa")) || !/catch \{\s+return "fallos";/.test(cuerpoFn(li, "conexionPasa"))) falla(G, LI, 0, "conexionPasa: sin IP no hay tope; si la base no responde, no pasa (cerrado)");
     const k = sinComent(K);
     for (const [fn, mira] of [["lkAbrir", "await verLink(String(token), disp)"], ["lkConfirmar", "await mirarLink(String(token), disp)"], ["lkLlamar", "await mirarLink(String(token), disp)"]]) {
