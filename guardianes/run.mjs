@@ -10344,7 +10344,8 @@ const guardianes = {
     const IFS = {
       web: "    needs: cambios\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' }}\n",
       contratos: "    needs: cambios\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' }}\n",
-      imagenes: "    needs: cambios\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' }}\n",
+      // 5 dic · Decisión BF (punto 6) · «imágenes» también se apaga con el reuso del mismo árbol (sus condiciones las fija reusoDeCorrida).
+      imagenes: "    needs: cambios\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' }}\n",
       basedatos: "    needs: cambios\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' }}\n",
       alreves: "    needs: [cambios, web]\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' && (inputs.alcance || 'todo') != 'pantallas' }}\n",
       regresion: "    needs: [cambios, web]\n    if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' && (inputs.alcance || 'todo') != 'pantallas' && !(inputs.confirmar == 'si' && inputs.solo == '') }}\n",
@@ -10384,7 +10385,9 @@ const guardianes = {
      de otro repo o de un fork, de otro árbol (según la API o según git), vieja, incompleta, que a su vez reusó, o esta misma; reusar cuando la API o git
      fallan; reusar fuera de un push a main o en uno de solo documentos; que el reuso apague otro trabajo (tipos, build, guardianes, seguridad, web…);
      o que «la tubería» perdone lo saltado sin un reuso de verdad o sin decirlo. Las condiciones se prueban aquí con casos PROPIOS (no los del
-     script). Al revés: alrevesReuso. */
+     script). Al revés: alrevesReuso.
+     5 dic · Decisión BF (revisión del proceso 2, punto 6) · El reuso apaga también «verificación · imágenes y producción como código» (la corrida
+     reusada la pasó en verde sobre el mismo árbol); «verificar» la perdona solo a ella, solo en un push con un reuso de verdad, y lo dice. */
   reusoDeCorrida() {
     const G = "reusoDeCorrida", Y = ".github/workflows/ci.yml", S = "scripts/ci/reuso.mjs";
     if (!existsSync(Y) || !existsSync(S)) return falla(G, S, 0, "falta scripts/ci/reuso.mjs o ci.yml");
@@ -10464,10 +10467,16 @@ const guardianes = {
       falla(G, Y, 0, "«cambios» calcula el reuso tras el alcance con node scripts/ci/reuso.mjs (evento, ref, sha, repo, corrida, alcance y el token de solo lectura) y, si cae, «reusa» queda vacío");
     if (!ca.includes(`\n      - name: "reuso: \${{ steps.reuso.outputs.reusa != '' && format('corrida {0} · árbol {1}', steps.reuso.outputs.reusa, steps.reuso.outputs.arbol) || 'no' }}"\n`))
       falla(G, Y, 0, "el reuso va en el nombre de un paso de «cambios» («reuso: corrida N · árbol T»): así una corrida que reusó no se reusa y --vigilar lo dice");
+    // 5 dic · Decisión BF (punto 6) · Y «imágenes» (la corrida reusada la pasó en verde sobre el mismo árbol); «verificar» lo lee una vez para perdonarla.
     const usos = [...y.matchAll(/needs\.cambios\.outputs\.reusa\b[^\n]*/g)].map((m) => m[0]);
-    const largos = ["alreves", "regresion", "dispositivos"].filter((k) => job(k).includes("needs.cambios.outputs.reusa == ''"));
-    if (largos.length !== 3 || usos.filter((u) => u.startsWith("needs.cambios.outputs.reusa == ''")).length !== 3 || usos.length !== 4 || /needs\.cambios\.outputs\.reusa\s*!=/.test(y))
-      falla(G, Y, 0, "solo los tres carriles largos (al revés, «todas las fases» y dispositivos) se apagan con «reusa == ''»; ningún otro trabajo (tipos, build, guardianes, seguridad, web…) lo mira, y «la tubería» lo lee una vez");
+    const largos = ["alreves", "regresion", "dispositivos", "imagenes"].filter((k) => job(k).includes("needs.cambios.outputs.reusa == ''"));
+    if (largos.length !== 4 || usos.filter((u) => u.startsWith("needs.cambios.outputs.reusa == ''")).length !== 4 || usos.length !== 6 || /needs\.cambios\.outputs\.reusa\s*!=/.test(y))
+      falla(G, Y, 0, "solo los tres carriles largos (al revés, «todas las fases» y dispositivos) e «imágenes» se apagan con «reusa == ''»; ningún otro trabajo (tipos, build, guardianes, seguridad, contratos, base real, web…) lo mira, y «verificar» y «la tubería» lo leen una vez cada una");
+    const ve = job("verificar");
+    if (!ve.includes("REUSO: ${{ github.event_name == 'push' && needs.cambios.outputs.reusa || '' }}") || !ve.includes("REUSO_ARBOL: ${{ github.event_name == 'push' && needs.cambios.outputs.reusa_arbol || '' }}")
+      || !ve.includes('const reusa = /^\\d+$/.test(process.env.REUSO || "") && /^[0-9a-f]{40}$/.test(process.env.REUSO_ARBOL || "") ? process.env.REUSO : "";')
+      || !ve.includes('const porReuso = !ok && !!reusa && !docs && k === "imagenes" && r === "skipped";') || !ve.includes("if (!ok && !porReuso) mal++;") || !ve.includes('" (a propósito: reusa la corrida " + reusa + ", mismo árbol " + process.env.REUSO_ARBOL'))
+      falla(G, Y, 0, "«verificar» perdona «imágenes» saltada solo en un push, solo «imágenes» y con un reuso de verdad (corrida y árbol), y lo dice: «reusa la corrida N, mismo árbol T»");
     const tu = job("tuberia");
     if (!tu.includes("REUSA: ${{ github.event_name == 'push' && needs.cambios.outputs.reusa || '' }}") || !tu.includes("REUSA_ARBOL: ${{ github.event_name == 'push' && needs.cambios.outputs.reusa_arbol || '' }}")
       || !tu.includes('const reusa = /^\\d+$/.test(process.env.REUSA || "") && /^[0-9a-f]{40}$/.test(process.env.REUSA_ARBOL || "") ? process.env.REUSA : "";')
@@ -18809,7 +18818,9 @@ const guardianes = {
       if ([...b.matchAll(/^        if: (.*)$/gm)].some((m) => !PASO_IF.includes(m[1]))) falla(G, Y, 0, `«${k}»: un paso con «if» (un paso de la verificación no se apaga; en «web», solo el reuso del build)`);
       if (/continue-on-error/.test(b)) falla(G, Y, 0, `«${k}»: continue-on-error (un paso que falla no puede dejar pasar)`);
       const ifs = [...b.matchAll(/^    if: (.*)$/gm)].map((m) => m[1]);
-      if (ifs.length > (k === "rapida" ? 0 : 1) || (ifs.length && ifs[0] !== "${{ needs.cambios.outputs.alcance != 'documentos' }}")) falla(G, Y, 0, `«${k}»: el único «if» de la familia es el de solo documentos (y la señal rápida no lleva ninguno)`);
+      // 5 dic · Decisión BF (punto 6) · «imágenes» lleva además el reuso del mismo árbol (reusoDeCorrida fija sus condiciones).
+      const SOLO_IF = k === "imagenes" ? "${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' }}" : "${{ needs.cambios.outputs.alcance != 'documentos' }}";
+      if (ifs.length > (k === "rapida" ? 0 : 1) || (ifs.length && ifs[0] !== SOLO_IF)) falla(G, Y, 0, `«${k}»: el único «if» de la familia es el de solo documentos (y, en «imágenes», el del reuso del mismo árbol; la señal rápida no lleva ninguno)`);
     }
     // El mapa de fuente, tras el build y antes de empaquetar (mira el artefacto que se prueba).
     const w = job("web"), ib = w.indexOf("pnpm --filter @tolatino/web build"), im = w.indexOf("find apps/web/.next/static -name '*.map'"), it = w.indexOf("tar czf");

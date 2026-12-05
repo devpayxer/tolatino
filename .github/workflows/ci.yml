@@ -178,10 +178,14 @@ jobs:
       - name: Firma del correo (SES SigV4) contra el vector oficial de AWS
         run: node scripts/prueba-firma-ses/prueba.mjs
 
+  # 5 dic · Decisión BF (revisión del proceso 2, punto 6) · En un push a main que reusa una corrida completa del MISMO árbol (BE, «reusa» de «cambios»),
+  # «imágenes» tampoco se repite: era el camino crítico de esos push (6,6 de 7,3 min en la corrida de main 47493350956) y la corrida reusada la pasó en
+  # verde sobre el mismo árbol (reuso.mjs exige su «verificación · imágenes» en verde: trabajosCompletos). La compuerta «verificar» lo perdona SOLO en ese
+  # caso y lo dice. Guardián reusoDeCorrida; al revés: alrevesReuso.
   imagenes:
     name: verificación · imágenes y producción como código
     needs: cambios
-    if: ${{ needs.cambios.outputs.alcance != 'documentos' }}
+    if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -316,14 +320,19 @@ jobs:
       - name: Cada trabajo de la verificación terminó en verde (en un push de solo documentos, solo la señal rápida)
         env:
           RESULTADOS: ${{ toJSON(needs) }}
+          REUSO: ${{ github.event_name == 'push' && needs.cambios.outputs.reusa || '' }}
+          REUSO_ARBOL: ${{ github.event_name == 'push' && needs.cambios.outputs.reusa_arbol || '' }}
           SOLO_DOCUMENTOS: ${{ github.event_name == 'push' && needs.cambios.outputs.alcance == 'documentos' && 'si' || 'no' }}
         run: |
           echo "$RESULTADOS" | node -e '
             const n = JSON.parse(require("fs").readFileSync(0, "utf8")), docs = process.env.SOLO_DOCUMENTOS === "si"; let mal = 0;
+            const reusa = /^\d+$/.test(process.env.REUSO || "") && /^[0-9a-f]{40}$/.test(process.env.REUSO_ARBOL || "") ? process.env.REUSO : "";
             for (const k of ["rapida", "contratos", "imagenes", "basedatos", "web"]) {
               const r = n[k]?.result, ok = r === "success" || (docs && k !== "rapida" && r === "skipped");
-              console.log((ok ? "✓ " : "✗ ") + k + " · " + r + (ok && r === "skipped" ? " (a propósito: solo documentos)" : ""));
-              if (!ok) mal++;
+              // 5 dic · Decisión BF (punto 6) · Solo «imágenes», solo saltada, solo en un push con un reuso de verdad (corrida y árbol) y fuera de solo documentos.
+              const porReuso = !ok && !!reusa && !docs && k === "imagenes" && r === "skipped";
+              console.log((ok || porReuso ? "✓ " : "✗ ") + k + " · " + r + (ok && r === "skipped" ? " (a propósito: solo documentos)" : porReuso ? " (a propósito: reusa la corrida " + reusa + ", mismo árbol " + process.env.REUSO_ARBOL + ", que la pasó en verde)" : ""));
+              if (!ok && !porReuso) mal++;
             }
             if (mal) process.exit(1);
           '
@@ -813,7 +822,7 @@ jobs:
             // 4 dic · Decisión BE · Un push a main que reusa una corrida completa del MISMO árbol (lo decidió «cambios» con scripts/ci/reuso.mjs).
             const reusa = /^\d+$/.test(process.env.REUSA || "") && /^[0-9a-f]{40}$/.test(process.env.REUSA_ARBOL || "") ? process.env.REUSA : "";
             const deReuso = "reusa la corrida " + reusa + " (mismo árbol " + process.env.REUSA_ARBOL + ")";
-            if (reusa) { console.log(deReuso + ": al revés, la regresión y los dispositivos no se repiten"); console.log("::notice::" + deReuso); }
+            if (reusa) { console.log(deReuso + ": al revés, la regresión, los dispositivos e «imágenes» (en «verificar») no se repiten"); console.log("::notice::" + deReuso); }
             for (const [k, v] of Object.entries(n)) {
               const porDocs = docs && (k === "alreves" || k === "regresion" || k === "dispositivos");
               const porReuso = !!reusa && !docs && (k === "alreves" || k === "regresion" || k === "dispositivos");
