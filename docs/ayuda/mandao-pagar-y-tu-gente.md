@@ -34,9 +34,11 @@ _Pantallas: To'Latino › Mandao (tu gente, pedir y pagar, Tus Mandaos, el segui
 | Cancelas antes de que un repartidor acepte | Es gratis y se suelta lo retenido. |
 | Cancelas con el repartidor en camino | Cuesta el cargo de cancelación de tu ciudad (de fábrica $3), entero para el repartidor. Lo ves antes de confirmar; si cambió mientras tanto, te lo decimos y no se cobra nada. |
 | El repartidor ya lo recogió | Ya no se cancela. Si hay un problema, escríbenos desde Ayuda. |
+| Cancelas justo cuando el repartidor lo recoge | Cuenta lo que llegó primero: si fue tu cancelación, el repartidor ya no lo recoge; si fue «Recogí», no se cobra la cancelación y te decimos que ya lo recogieron. Nunca pagas la cancelación con el Mandao siguiendo. |
 | Tu banco rechaza la tarjeta | El Mandao se cancela solo y no queda nada retenido. Pídelo otra vez con otra tarjeta. |
 | Tu banco pide confirmar | Confírmalo en la hoja que se abre; tu Mandao sigue donde quedó y no se cobra dos veces. |
 | Tocaste Pagar dos veces | Es el mismo Mandao: se cobra una vez. |
+| La propina de después no pasa | Tu calificación queda guardada; la propina no se cobra y te lo decimos. |
 | La dirección la pone la otra persona | Le llega su link por SMS. Cuando la pone, se calcula el precio, se retiene en tu tarjeta y se busca repartidor. Si su dirección pasa de la distancia máxima, no se guarda. |
 | La dirección es la misma en las dos puntas | No se pide: no es un viaje. |
 
@@ -80,9 +82,11 @@ _Pantallas: To'Latino › Mandao (tu gente, pedir y pagar, Tus Mandaos, el segui
 | You cancel before a driver accepts | It's free and the hold is released. |
 | You cancel with the driver on the way | It costs your city's cancellation fee (by default $3), all for the driver. You see it before confirming; if it changed meanwhile, we tell you and nothing is charged. |
 | The driver already picked it up | It can't be canceled anymore. If there is a problem, write to us from Help. |
+| You cancel right as the driver picks it up | Whatever came first counts: if it was your cancellation, the driver can't pick it up; if it was «Picked up», the cancellation isn't charged and we tell you it was already picked up. You never pay the cancellation while the Mandao goes on. |
 | Your bank declines the card | The Mandao is canceled on its own and nothing stays on hold. Order again with another card. |
 | Your bank asks to confirm | Confirm it in the sheet that opens; your Mandao continues where it was and isn't charged twice. |
 | You tapped Pay twice | It's the same Mandao: it's charged once. |
+| The after-delivery tip doesn't go through | Your rating is saved; the tip isn't charged and we tell you. |
 | The other person adds the address | Their link arrives by SMS. When they add it, the price is calculated, held on your card and a driver is searched. If their address is beyond the maximum distance, it isn't saved. |
 | Both ends are the same address | It can't be ordered: it isn't a trip. |
 

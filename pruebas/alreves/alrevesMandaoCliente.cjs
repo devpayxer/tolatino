@@ -4,8 +4,9 @@
 //      «entre dos» con el mismo origen y destino, la misma persona dos veces o sin la dirección de quien lo entrega; repetir cada semana un Mandao que no
 //      está programado; cancelar gratis con el repartidor en camino; calificar dos veces (o antes de que llegue); ver o tocar el Mandao de otra persona;
 //      un Mandao muy lejos (al cotizar, al pedir y por el link); el link que deja algo en una cuenta; un cobro en otra operación; el banco que rechaza;
-//      «tu gente» con tu propio teléfono, más de 100, editada o borrada.
-//   B. Cada guardián nuevo (mandaoPrecioDelServidor, mandaoLejosNoSePide, linkSinSesion, cobroConSuOperacion) caza SU defecto sembrado ([guardián] en la
+//      «tu gente» con tu propio teléfono, más de 100, editada o borrada; el cobro de la cancelación y el «Recogí» que se cruzan; la propina de después
+//      con dos toques o que no pasa.
+//   B. Cada guardián nuevo (mandaoPrecioDelServidor, mandaoLejosNoSePide, linkSinSesion, cobroConSuOperacion, cancelacionNoSeCruza, propinaTrasCalificar) caza SU defecto sembrado ([guardián] en la
 //      salida) y un control que no debe caer; se restaura siempre y los guardianes quedan limpios.
 // Uso: PRUEBAS_DB_CONT=… DATABASE_URL=… node pruebas/alreves/alrevesMandaoCliente.cjs   (la parte A se salta en la pasada de solo textos)
 const ENT = require('../lib/entorno.cjs');
@@ -27,7 +28,7 @@ async function base() {
     X = await require('../lib/envios-prueba.cjs').preparar();
     const { v1, falla, pide, otroUsuario, indep, uIndep, otroRep, recorrer, asignar, P, lugar, randomUUID } = X;
     const K = await require('../lib/mandao-prueba.cjs').montarMandao(X);
-    const { M, E, PAGOS, casa, contacto, base: b0, pedir, legs, cobros, capturar, cambiarTarifa, op } = K;
+    const { M, E, H, RD, PAGOS, casa, contacto, base: b0, pedir, legs, cobros, capturar, cambiarTarifa, op } = K;
     const dir = await casa(pide), dirOtro = await casa(otroUsuario);
     const rosa = await contacto(pide, 'Rosa Gómez');
     const nacio = async (clave) => (await v1(`select count(*)::int as n from operations where client_key = $1::uuid`, [clave])).n;
@@ -195,6 +196,63 @@ async function base() {
       select $1::uuid, 'hzl', 'Relleno ' || g, decode(md5(g::text) || md5(g::text), 'hex'), md5('a' || g) || md5('b' || g), '00' from generate_series(1, $2::int) g`, [pide, 100 - yaHay]);
     const r11d = await M.agregarContacto(pide, { nombre: 'La Ciento Uno', telefono: X.telOtra(8899), ciudad: 'hzl' });
     ok(!r11d.ok && /hasta 100/.test(r11d.msg.es), `la persona 101: «${msg(r11d)}»`);
+
+    console.log('\nA12. El cobro de la cancelación y el «Recogí» no se cruzan (revisión de 9w-11s)');
+    const conCancel = async () => (await v1(`select count(*)::int as n from leg_charges c join delivery_legs l on l.id = c.leg_id
+      where c.kind = 'cancel' and c.status in ('captured', 'partially_refunded') and l.status <> 'cancelled'`)).n;
+    const m12 = (await pedir(pide, b0(pide, rosa, dir))).r;
+    const [l12] = await legs(m12.numero);
+    await asignar(l12.id, indep);
+    ok((await E.moverTramo({ userId: uIndep, papel: 'driver' }, l12.id, 'at_pickup')).ok, 'control: el repartidor llegó a recoger');
+    await E.pruebaTramo(uIndep, l12.id, 'recogida', await X.foto(uIndep, { leg: l12.id }));
+    let recoge = null;
+    H.alRetener = async (o) => { if (o.meta?.kind === 'cancel') { H.alRetener = null; recoge = await E.moverTramo({ userId: uIndep, papel: 'driver' }, l12.id, 'picked_up', { bolsa: { revisados: 3, total: 3 } }); } };
+    const r12 = await M.cancelarMandao(pide, m12.numero, 300, randomUUID());
+    H.alRetener = null;
+    ok(recoge && !recoge.ok && /lo está cancelando/.test(recoge.msg.es), `el cobro nació primero: el «Recogí» de en medio no pasa («${msg(recoge)}»)`);
+    ok(r12.ok && r12.cargoCents === 300 && (await legs(m12.numero))[0].status === 'cancelled', `y la cancelación termina: ${msg(r12)}, el tramo cancelado con su cargo`);
+    const m12b = (await pedir(pide, b0(pide, rosa, dir))).r;
+    const [l12b] = await legs(m12b.numero);
+    await asignar(l12b.id, indep);
+    await E.moverTramo({ userId: uIndep, papel: 'driver' }, l12b.id, 'at_pickup');
+    await E.pruebaTramo(uIndep, l12b.id, 'recogida', await X.foto(uIndep, { leg: l12b.id }));
+    ok((await E.moverTramo({ userId: uIndep, papel: 'driver' }, l12b.id, 'picked_up', { bolsa: { revisados: 3, total: 3 } })).ok, 'control: el «Recogí» llegó primero');
+    const m12m = await v1(`select pm, customer from mandao_orders where operation_id = $1::bigint`, [await op(m12b.numero)]);
+    const r12b = await RD.cobrarAlRepartidor({ tramo: l12b.id, clase: 'cancel', quien: pide, pm: m12m.pm, llave: `mdo-cancel:${l12b.id}`, cotizacion: l12b.q, repartidor: uIndep, cliente: m12m.customer, operacion: await op(m12b.numero) });
+    ok(!r12b.ok && (await cobros(m12b.numero)).every((c) => c.kind !== 'cancel'), `el cobro de la cancelación con lo ya recogido (la lectura de antes) no nace: «${msg(r12b)}»`);
+    const r12c = await M.cancelarMandao(pide, m12b.numero, 300, randomUUID());
+    ok(!r12c.ok && /Ya lo recogieron/.test(r12c.msg.es) && (await legs(m12b.numero))[0].status === 'picked_up', `cancelar después: «${msg(r12c)}»; el Mandao sigue sin cobrar nada`);
+    const r12d = await falla(`insert into leg_charges (leg_id, kind, payer_user, quote_id, amount_cents, driver_cents, platform_cents, idem_key) values ($1::bigint, 'cancel', $2::uuid, $3::bigint, 1, 1, 0, 'alreves-cancel-recogido')`, [l12b.id, pide, l12b.q]);
+    ok(/la cancelación se cobra con el repartidor en camino/.test(r12d ?? ''), `ni en la base: «${corto(r12d)}»`);
+    ok(await conCancel() === 0, 'ninguna cancelación cobrada queda viva en un tramo que no se canceló');
+    // El repartidor termina lo que ya recogió (queda libre para el caso siguiente).
+    await E.moverTramo({ userId: uIndep, papel: 'driver' }, l12b.id, 'at_dropoff');
+    await E.codigoTramo(uIndep, l12b.id, (await v1(`select code from delivery_leg_codes where leg_id = $1::bigint`, [l12b.id])).code);
+    ok((await E.moverTramo({ userId: uIndep, papel: 'driver' }, l12b.id, 'delivered')).ok, 'control: y lo entrega');
+
+    console.log('\nA13. La propina de después: dos toques, o que no pasa (revisión de 9w-11s)');
+    const m13 = (await pedir(pide, b0(pide, rosa, dir))).r;
+    const [l13] = await legs(m13.numero);
+    await recorrer(l13.id, indep, uIndep);
+    await capturar(l13.id, uIndep);
+    const [p1, p2] = await Promise.all([1, 2].map(() => M.calificarMandao(pide, m13.numero, { estrellas: 5, propinaCents: 300, llave: randomUUID() })));
+    const gano = [p1, p2].filter((r) => r.ok), perdio = [p1, p2].filter((r) => !r.ok);
+    const tips13 = (await cobros(m13.numero)).filter((c) => c.despues);
+    ok(gano.length === 1 && gano[0].propinaCents === 300 && perdio.length === 1 && /Ya calificaste/.test(perdio[0].msg.es) && tips13.length === 1,
+      `dos toques a la vez: uno califica con su propina, el otro «${msg(perdio[0])}» sin cobrar (${tips13.length} propina de después)`);
+    const m13b = (await pedir(pide, b0(pide, rosa, dir))).r;
+    const [l13b] = await legs(m13b.numero);
+    await recorrer(l13b.id, indep, uIndep);
+    await capturar(l13b.id, uIndep);
+    H.alRetener = async (o) => (o.meta?.kind === 'tip' ? { ok: false, codigo: 'card_declined', mensaje: { es: 'Tu banco rechazó la tarjeta.', en: 'Your bank declined the card.' } } : null);
+    const r13 = await M.calificarMandao(pide, m13b.numero, { estrellas: 4, nota: 'Bien', propinaCents: 500, llave: randomUUID() });
+    H.alRetener = null;
+    const o13 = await v1(`select stars from mandao_orders where operation_id = $1::bigint`, [await op(m13b.numero)]);
+    const vivas13 = (await cobros(m13b.numero)).filter((c) => c.despues && !['failed', 'released'].includes(c.status)).length;
+    ok(r13.ok && r13.propinaCents === 0 && /quedó guardada/.test(r13.aviso?.es ?? '') && /was saved/.test(r13.aviso?.en ?? '') && o13.stars === 4 && vivas13 === 0,
+      `la propina que no pasa: la calificación queda (${o13.stars} estrellas) y se dice «${r13.aviso?.es ?? 'sin aviso'}»; nada cobrado`);
+    const r13b = await M.calificarMandao(pide, m13b.numero, { estrellas: 1, propinaCents: 0, llave: randomUUID() });
+    ok(!r13b.ok && /Ya calificaste/.test(r13b.msg.es), `y no se califica otra vez: «${msg(r13b)}»`);
   } catch (e) {
     ok(false, `la parte A se cortó: ${e.stack || e.message}`);
   } finally {
@@ -234,6 +292,13 @@ const casos = [
   ['cobroConSuOperacion', 'la base no pone la operación del tramo', M77, '  if new.operation_id is null then new.operation_id := op;', '  if false then new.operation_id := op;', true],
   ['cobroConSuOperacion', 'la cancelación sin su operación', RD, 'cliente: x.cliente, operacion: x.operacion ?? null });', 'cliente: x.cliente });', true],
   ['cobroConSuOperacion', 'control: otro mensaje', M77, "raise exception 'leg_charges: la operación es la del tramo';", "raise exception 'leg_charges: la operación es la de su tramo';", false],
+  ['cancelacionNoSeCruza', 'el cobro de la cancelación nace sin el candado del tramo', M77, '  select l.status into st from delivery_legs l where l.id = new.leg_id for update;', '  select l.status into st from delivery_legs l where l.id = new.leg_id;', true],
+  ['cancelacionNoSeCruza', 'el tramo avanza con la cancelación ya cobrada', M77, "  if exists (select 1 from leg_charges c where c.leg_id = new.id and c.kind = 'cancel' and c.status in ('pending', 'held', 'captured', 'partially_refunded')) then", "  if exists (select 1 from leg_charges c where c.leg_id = new.id and c.kind = 'cancel' and c.status in ('captured', 'partially_refunded')) then", true],
+  ['cancelacionNoSeCruza', 'cancelarMandao calla el estado de ahora', MC, '        return y && cargoCancelar(y.opEstado, y.tramos) === null ? yaNo(y.opEstado) : c;', '        return c;', true],
+  ['cancelacionNoSeCruza', 'control: otro mensaje', M77, "    raise exception 'tramo: quien lo pidió lo está cancelando';", "    raise exception 'tramo: quien lo pidió ya lo está cancelando';", false],
+  ['propinaTrasCalificar', 'la propina se cobra antes de tomar la calificación', MC, '    const n = (await db().query(`update mandao_orders set stars', '    await retenerTramo({ tramo: s.leg!, clase: "tip", quien: userId, pm: s.pm, llave: `x`, propinaCents: propina });\n    const n = (await db().query(`update mandao_orders set stars', true],
+  ['propinaTrasCalificar', 'control: otra nota en la calificación', MC, '[s.op, c.estrellas, nota || null])).rowCount;', '[s.op, c.estrellas, nota ? nota : null])).rowCount;', false],
+  ['propinaTrasCalificar', 'la propina que no pasa borra la respuesta de la calificación', MC, '  if (!r.ok) return sinPropina(r.msg);', '  if (!r.ok) return r;', true],
 ];
 const correr = (G) => {
   try { execSync(`node guardianes/run.mjs --solo ${G}`, { cwd: R, stdio: 'pipe' }); return [false, '']; }

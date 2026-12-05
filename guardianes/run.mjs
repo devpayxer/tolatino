@@ -27449,6 +27449,41 @@ const guardianes = {
     if (!/operacion: x\.operacion \?\? null \}\);/.test(cuerpoFn(sinComent(RD), "cobrarAlRepartidor"))) falla(G, RD, 0, "cobrarAlRepartidor pasa la operación a retenerTramo");
   },
 
+  /* 5 dic (revisión de 9w-11s) · cancelacionNoSeCruza: el cobro de la cancelación (con el repartidor en camino) y el «Recogí» no se cruzan. Antes se
+     cobraba y LUEGO se cancelaba: si el repartidor recogía en medio, la persona pagaba la cancelación y el Mandao seguía. Ahora los dos toman el candado
+     del tramo (0277 §4b): el cobro solo nace con el tramo aceptado o en «llegué a recoger» (leg_charges_cancelar_tramo) y, con uno vivo, el tramo no
+     avanza (delivery_legs_cancelando); cancelarMandao, si el cobro no nace, dice el estado de ahora. Al revés: alrevesMandaoCliente. */
+  cancelacionNoSeCruza() {
+    const G = "cancelacionNoSeCruza", MIG = "packages/db/migrations", MC = "apps/web/lib/mandao-cliente.ts";
+    const f = ultimaFn("leg_charges_cancelar_tramo").replace(/--.*$/gm, ""), g = ultimaFn("delivery_legs_cancelando").replace(/--.*$/gm, "");
+    if (!/select l\.status into st from delivery_legs l where l\.id = new\.leg_id for update;/.test(f) || !/if st is not null and st not in \('accepted', 'at_pickup'\) then raise exception/.test(f))
+      falla(G, MIG, 0, "leg_charges_cancelar_tramo: el cobro de la cancelación nace con el tramo bajo candado y solo aceptado o en «llegué a recoger»");
+    if (!/new\.status not in \('at_pickup', 'picked_up'\) then return new;/.test(g) || !/perform 1 from delivery_legs l where l\.id = new\.id for update;/.test(g)
+        || !/c\.kind = 'cancel' and c\.status in \('pending', 'held', 'captured', 'partially_refunded'\)\) then\s+raise exception/.test(g))
+      falla(G, MIG, 0, "delivery_legs_cancelando: con un cobro de cancelación vivo, el tramo (bajo candado) no avanza a «llegué» ni a «recogí»");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    for (const [t, en] of [["leg_charges_cancelar_tramo", "before insert on leg_charges"], ["delivery_legs_cancelando", "before update of status on delivery_legs"]]) {
+      const ult = [...todo.matchAll(new RegExp(`(drop|create) trigger (?:if exists )?${t}\\b[^;]*;`, "g"))].pop();
+      if (!ult || ult[1] !== "create" || !ult[0].includes(`${en} for each row execute function ${t}()`)) falla(G, MIG, 0, `falta el trigger ${t} (${en})`);
+    }
+    if (!existsSync(MC)) return falla(G, MC, 0, "falta");
+    const c = cuerpoFn(sinComent(MC), "cancelarMandao");
+    if (!/if \(!c\.ok\) \{\s*const y = await extraDe\(userId, numero\);\s*return y && cargoCancelar\(y\.opEstado, y\.tramos\) === null \? yaNo\(y\.opEstado\) : c;/.test(c))
+      falla(G, MC, 0, "cancelarMandao: si el cobro de la cancelación no nace, se dice el estado de ahora (ya lo recogieron)");
+  },
+
+  /* 5 dic (revisión de 9w-11s) · propinaTrasCalificar: la propina de después se cobra SOLO tras tomar la calificación (update … where stars is null; una
+     sola gana). Antes se cobraba primero: dos toques cobraban y el que perdía decía «Ya calificaste» con la propina cobrada. Si la propina no pasa, la
+     calificación queda y se dice (aviso), nunca «no» con la calificación guardada. Al revés: alrevesMandaoCliente. */
+  propinaTrasCalificar() {
+    const G = "propinaTrasCalificar", MC = "apps/web/lib/mandao-cliente.ts";
+    if (!existsSync(MC)) return falla(G, MC, 0, "falta");
+    const c = cuerpoFn(sinComent(MC), "calificarMandao");
+    const u = c.search(/update mandao_orders set stars = \$2, note = \$3 where operation_id = \$1::bigint and stars is null/), k = c.search(/if \(!n\) return no\("Ya calificaste/), r = c.indexOf("retenerTramo(");
+    if (u < 0 || k < u || r < 0 || r < k) falla(G, MC, 0, "calificarMandao: primero se toma la calificación (stars is null) y solo quien la tomó cobra la propina");
+    if (/if \(!r\.ok\) return r;/.test(c) || !/if \(!r\.ok\) return sinPropina\(r\.msg\);/.test(c)) falla(G, MC, 0, "calificarMandao: si la propina no pasa, la calificación queda y se dice con un aviso");
+  },
+
   /* 3 dic (9w-3) · linkSoloHash: el link de la otra persona lleva un token de 128 bits al azar y la base guarda SOLO su hash (shipment_links.token_hash,
      sha256 en hex, único). Nada guarda el token en claro: ni una columna, ni un log. Se busca, se abre y se actúa por el hash. Al revés: alrevesTramos. */
   linkSoloHash() {

@@ -507,15 +507,18 @@ export async function repetirMandao(userId: string, numero: string): Promise<{ o
 /* ════════════════════ Cancelar y calificar ════════════════════ */
 /* Cancelar: `cargoVistoCents` es el que la pantalla enseñó (0 = «Cancelar», gratis; 300 = «Cancelar · $3»). Si el servidor tiene otro (un repartidor
    aceptó mientras tanto), se rechaza con el cargo de ahora para que la persona lo vea. El cargo se cobra al momento con la tarjeta del Mandao, entero al
-   repartidor, ANTES de cancelar; lo retenido de cada tramo se suelta. `llave`: la del toque (uuid); el cobro de la cancelación es uno por tramo. */
+   repartidor, ANTES de cancelar; lo retenido de cada tramo se suelta. `llave`: la del toque (uuid); el cobro de la cancelación es uno por tramo.
+   El cobro y el «Recogí» no se cruzan (0277 §4b): si el repartidor recogió primero, el cobro no nace y se dice el estado de ahora; si el cobro nació
+   primero, el tramo ya no avanza y la cancelación sigue. Nunca queda una cancelación cobrada con el Mandao siguiendo. */
 export async function cancelarMandao(userId: string, numero: string, cargoVistoCents: number, llave: string): Promise<{ ok: true; cargoCents: number } | (No & { cargoCents?: number })> {
   if (!UUIDRE.test(String(userId)) || !NUM.test(String(numero))) return NO_EXISTE();
   if (!UUIDRE.test(String(llave ?? "")) || !Number.isInteger(cargoVistoCents) || cargoVistoCents < 0) return no("Vuelve a intentarlo.", "Try again.");
   const x = await extraDe(userId, numero);
   if (!x) return NO_EXISTE();
   const cargo = cargoCancelar(x.opEstado, x.tramos);
-  if (cargo === null) return x.opEstado !== "confirmed" ? no("Ese Mandao ya terminó.", "That Mandao already ended.")
+  const yaNo = (opEstado: string) => opEstado !== "confirmed" ? no("Ese Mandao ya terminó.", "That Mandao already ended.")
     : no("Ya lo recogieron: no se puede cancelar. Si hay un problema, escríbenos desde Ayuda.", "It was already picked up: it can't be canceled. If there's a problem, write to us from Help.");
+  if (cargo === null) return yaNo(x.opEstado);
   const cambio = (c: number) => ({ ok: false as const, cargoCents: c, msg: c > 0
     ? { es: `Un repartidor ya va en camino: cancelar cuesta ${usd(c)}, entero para el repartidor.`, en: `A driver is already on the way: canceling costs ${usd(c)}, all for the driver.` }
     : { es: "Cancelar ya es gratis: ningún repartidor va en camino.", en: "Canceling is free now: no driver is on the way." } });
@@ -530,7 +533,11 @@ export async function cancelarMandao(userId: string, numero: string, cargoVistoC
     for (const l of L) {
       if (!l.drv) return cambio((await extraDe(userId, numero).then((y) => (y ? cargoCancelar(y.opEstado, y.tramos) : null))) ?? 0);
       const c = await cobrarAlRepartidor({ tramo: l.id, clase: "cancel", quien: userId, pm: m.pm, llave: `mdo-cancel:${l.id}`, cotizacion: l.q, repartidor: l.drv, cliente: m.cliente, operacion: x.op });
-      if (!c.ok) return c;
+      if (!c.ok) {
+        // El «Recogí» llegó antes que el cobro (la base no lo deja nacer): el estado de ahora, sin cobrar nada.
+        const y = await extraDe(userId, numero);
+        return y && cargoCancelar(y.opEstado, y.tramos) === null ? yaNo(y.opEstado) : c;
+      }
     }
   }
   for (const t of x.tramos) {
@@ -540,15 +547,17 @@ export async function cancelarMandao(userId: string, numero: string, cargoVistoC
     if (!r.ok) {
       // Un repartidor aceptó entre la lectura y el cambio: la base no deja cancelar gratis (0277). Se dice el cargo de ahora.
       const y = await extraDe(userId, numero), c = y ? cargoCancelar(y.opEstado, y.tramos) : null;
-      return c !== null && c !== cargo ? cambio(c) : r;
+      return y && c === null ? yaNo(y.opEstado) : c !== null && c !== cargo ? cambio(c) : r;
     }
   }
   for (const t of x.tramos) await sinRepartidorDetalle(t.id).catch(() => null);
   return { ok: true, cargoCents: cargo };
 }
 /* Calificar (1–5 estrellas, nota opcional de hasta 300) y, si quiere, más propina (0 o 1–20000; 100 % del repartidor, al que llevó el último tramo
-   entregado). Una vez; solo quien lo pidió; con el Mandao entregado. La propina de después es una por Mandao (su llave): dos toques no cobran dos veces. */
-export async function calificarMandao(userId: string, numero: string, c: { estrellas: number; nota?: string | null; propinaCents: number; llave: string }): Promise<{ ok: true; propinaCents: number } | No> {
+   entregado). Una vez; solo quien lo pidió; con el Mandao entregado. Primero se toma la calificación (`stars is null`, una sola gana) y SOLO quien la
+   tomó cobra la propina (una por Mandao, su llave): dos toques nunca cobran dos veces ni dicen «Ya calificaste» con la propina cobrada. Si la propina no
+   pasa, la calificación queda: `propinaCents` 0 y `aviso` dice que no se cobró. */
+export async function calificarMandao(userId: string, numero: string, c: { estrellas: number; nota?: string | null; propinaCents: number; llave: string }): Promise<{ ok: true; propinaCents: number; aviso?: Bi } | No> {
   if (!UUIDRE.test(String(userId)) || !NUM.test(String(numero))) return NO_EXISTE();
   if (!Number.isInteger(c?.estrellas) || c.estrellas < 1 || c.estrellas > 5) return no("Elige de 1 a 5 estrellas.", "Choose 1 to 5 stars.");
   const nota = c.nota ? String(c.nota).replace(/[\u0000-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim() : "";
@@ -563,18 +572,22 @@ export async function calificarMandao(userId: string, numero: string, c: { estre
   if (!s) return NO_EXISTE();
   if (s.estrellas != null) return no("Ya calificaste este Mandao.", "You already rated this Mandao.");
   if (s.estado !== "done" || !s.leg) return no("Califica cuando te lo entreguen.", "Rate it once it's delivered.");
-  if (propina > 0) {
-    const r = await retenerTramo({ tramo: s.leg, clase: "tip", quien: userId, pm: s.pm, llave: `mdo-propina:${s.op}`, propinaCents: propina, operacion: s.op, cliente: s.cliente, despues: true });
-    if (!r.ok) return r;
-    if (r.estado === "verificar") return no("Tu banco pide confirmar la propina. Inténtalo con otra tarjeta.", "Your bank asks to confirm the tip. Try another card.");
-    // Al repartidor que llevó el tramo, por el camino de siempre (la base lo exige): cobrada y en su libro.
-    await asentarEntrega(s.leg).catch(() => null);
-  }
   try {
-    const n = (await db().query(`update mandao_orders set stars = $2, note = $3 where operation_id = $1::bigint and stars is null`, [s.op, c.estrellas, nota || null])).rowCount;
-    return n ? { ok: true, propinaCents: propina } : no("Ya calificaste este Mandao.", "You already rated this Mandao.");
+    const n = (await db().query(`update mandao_orders set stars = $2, note = $3 where operation_id = $1::bigint and stars is null returning rated_leg_id`, [s.op, c.estrellas, nota || null])).rowCount;
+    if (!n) return no("Ya calificaste este Mandao.", "You already rated this Mandao.");
   } catch (e) {
-    if (/^mandao: (?:ya calificaste|se califica)/.test(String((e as Error)?.message))) return no("Ya calificaste este Mandao.", "You already rated this Mandao.");
+    const t = String((e as Error)?.message);
+    if (/^mandao: ya calificaste/.test(t)) return no("Ya calificaste este Mandao.", "You already rated this Mandao.");
+    if (/^mandao: se califica/.test(t)) return no("Califica cuando te lo entreguen.", "Rate it once it's delivered.");
     throw e;
   }
+  if (propina === 0) return { ok: true, propinaCents: 0 };
+  const sinPropina = (m: Bi) => ({ ok: true as const, propinaCents: 0, aviso: {
+    es: `Tu calificación quedó guardada. La propina no pasó y no se cobró: ${m.es}`, en: `Your rating was saved. The tip didn't go through and wasn't charged: ${m.en}` } });
+  const r = await retenerTramo({ tramo: s.leg, clase: "tip", quien: userId, pm: s.pm, llave: `mdo-propina:${s.op}`, propinaCents: propina, operacion: s.op, cliente: s.cliente, despues: true });
+  if (!r.ok) return sinPropina(r.msg);
+  if (r.estado === "verificar") return sinPropina({ es: "tu banco pide confirmarla.", en: "your bank asks to confirm it." });
+  // Al repartidor que llevó el tramo, por el camino de siempre (la base lo exige): cobrada y en su libro.
+  await asentarEntrega(s.leg).catch(() => null);
+  return { ok: true, propinaCents: propina };
 }

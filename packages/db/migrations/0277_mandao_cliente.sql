@@ -12,12 +12,15 @@
 -- (4) Cancelar con el repartidor en camino (R-002 «Cancelar · $3»; plan §3.6): quien pide no pasa un tramo aceptado o «llegué a recoger» de un Mandao
 --     a cancelado sin el cobro de la cancelación ya cobrado (lo de la tarifa de SU cotización, entero al repartidor), salvo que esa tarifa no cobre
 --     cancelación (cancel_cents = 0). Antes de que un repartidor acepte, gratis; después de recoger, la máquina de estados ya no deja.
+-- (4b) El cobro de la cancelación y el «Recogí» no se cruzan: el cobro solo nace con el tramo aceptado o en «llegué a recoger» (con el tramo bajo
+--     candado) y, mientras haya uno vivo (pendiente, retenido o cobrado), el tramo no avanza a «llegué» ni a «recogí»: solo se cancela o se suelta.
+--     Así nunca queda una cancelación cobrada con el Mandao siguiendo (revisión de 9w-11s).
 -- (5) Un precio viejo no se ata: tramo_atar_cotizacion (0270) exige además que la cotización sea de la tarifa VIGENTE de la ciudad. Si la tarifa cambió
 --     entre que la persona vio el precio y pagó, se rechaza («tramo: la tarifa cambió») y la app vuelve a cotizar.
 -- (6) La plantilla del SMS con el link de la otra persona (mandao_link).
 -- compatible: las tablas son nuevas; leg_charges solo gana una columna con valor por defecto (la app anterior no la escribe y sus cobros quedan como
 -- «al pedir», con la misma unicidad de antes: el índice nuevo incluye la columna), un trigger que solo mira esa columna y otro que pone la operación
--- del tramo cuando no viene (la app anterior ya la manda en el viaje y la propina, y nunca otra); el trigger nuevo de
+-- del tramo cuando no viene (la app anterior ya la manda en el viaje y la propina, y nunca otra; la cancelación solo la cobra esta app); los triggers nuevos de
 -- delivery_legs solo aplica a quien pide un Mandao (la app anterior no tiene esa pantalla); tramo_atar_cotizacion conserva su firma y solo rechaza una
 -- cotización de una tarifa que ya no es la vigente (la app anterior cotiza y ata en el mismo momento).
 begin;
@@ -205,6 +208,32 @@ begin
 end $$;
 drop trigger if exists delivery_legs_cancelar_con_cargo on delivery_legs;
 create trigger delivery_legs_cancelar_con_cargo before update of status on delivery_legs for each row execute function delivery_legs_cancelar_con_cargo();
+
+-- (4b) El cobro de la cancelación y el «Recogí» no se cruzan. Los dos toman el candado del tramo y miran DESPUÉS de tenerlo (cada sentencia ve lo ya
+-- confirmado): si el cobro llegó primero, el repartidor no avanza; si el «Recogí» llegó primero, el cobro no nace.
+create or replace function leg_charges_cancelar_tramo() returns trigger language plpgsql as $$
+declare st text;
+begin
+  if new.kind <> 'cancel' then return new; end if;
+  select l.status into st from delivery_legs l where l.id = new.leg_id for update;
+  -- El cobro de algo que todavía no es un tramo de delivery_legs (leg_id sin llave foránea: 9w-12) pasa, como en leg_charges_dueno (0271).
+  if st is not null and st not in ('accepted', 'at_pickup') then raise exception 'leg_charges: la cancelación se cobra con el repartidor en camino (%)', st; end if;
+  return new;
+end $$;
+drop trigger if exists leg_charges_cancelar_tramo on leg_charges;
+create trigger leg_charges_cancelar_tramo before insert on leg_charges for each row execute function leg_charges_cancelar_tramo();
+
+create or replace function delivery_legs_cancelando() returns trigger language plpgsql as $$
+begin
+  if new.status is not distinct from old.status or old.status not in ('accepted', 'at_pickup') or new.status not in ('at_pickup', 'picked_up') then return new; end if;
+  perform 1 from delivery_legs l where l.id = new.id for update;
+  if exists (select 1 from leg_charges c where c.leg_id = new.id and c.kind = 'cancel' and c.status in ('pending', 'held', 'captured', 'partially_refunded')) then
+    raise exception 'tramo: quien lo pidió lo está cancelando';
+  end if;
+  return new;
+end $$;
+drop trigger if exists delivery_legs_cancelando on delivery_legs;
+create trigger delivery_legs_cancelando before update of status on delivery_legs for each row execute function delivery_legs_cancelando();
 
 -- ════════════════════ (5) Un precio viejo no se ata ════════════════════
 create or replace function tramo_atar_cotizacion(p_leg bigint, p_quote bigint) returns delivery_legs language plpgsql as $$
