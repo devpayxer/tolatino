@@ -125,8 +125,8 @@ condiciones» al fundador → confirmación completa + OK → `produccion` avanz
   después y vuelta atrás automática si caza algo. Siempre con el OK del fundador (AE).
 
 **Lo que no se vuelve atrás (AM)**
-- La estructura del CI la guardan guardianes: confirmación de un push en ~20 min (punta a punta en 8 partes por `pruebas/reparto.json`, «al
-  revés» en partes con árbol idéntico, verificación en paralelo con un solo build). Quitar o aflojar uno es decisión del fundador (lista en
+- La estructura del CI la guardan guardianes: confirmación de un push en ~20 min (punta a punta en 12 partes por `pruebas/reparto.json`, «al
+  revés» en 12 partes con árbol idéntico, verificación en paralelo con un solo build, que se reusa si sus entradas no cambiaron: BF). Quitar o aflojar uno es decisión del fundador (lista en
   DECISIONES, AM).
 - Un push de solo documentos de trabajo corre solo la señal rápida. Las dirigidas van siempre en partes. Una roja local se repite sobre base nueva.
 - Un cambio del CI se ve correr entero en la rama antes de `main` y va solo. Lo que toca el despliegue sube primero a `main` y después a `pruebas`.

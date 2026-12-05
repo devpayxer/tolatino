@@ -23417,9 +23417,10 @@ const guardianes = {
       }
       // (3) repasoTrasAlReves: --repaso 47489198925 se negó con «punta a punta · al revés · 4/8» rojo y su RESULTADOS (alreves9vc) en el registro.
       const ad = /export function analizarDirigida\([\s\S]*?\n\}\n/.exec(s)?.[0] ?? "", rd = /async function registrosDe\([\s\S]*?\n\}\n/.exec(s)?.[0] ?? "";
-      const nAR = /\n    name: (punta a punta · al revés) · \$\{\{ matrix\.parte \}\}\/8\n/.exec(readFileSync(Y, "utf8"))?.[1];
-      if (SUBIR.TRABAJO_ALREVES !== nAR || !SUBIR.esParteAlReves?.({ name: `${nAR} · 4/8` }) || SUBIR.esParteAlReves?.({ name: `${nAR}` }) || SUBIR.esTrabajoDePruebas?.({ name: `${nAR} · 4/8` }))
-        falla(G, S, 0, `repasoTrasAlReves: TRABAJO_ALREVES es el nombre de las partes de «al revés» en ci.yml (${nAR ?? "no lo encuentro"} · n/8)`);
+      // 5 dic (BF 4): el número de partes no se fija aquí (lo fija dirigidaEnPartes); se lee de ci.yml.
+      const mAR = /\n    name: (punta a punta · al revés) · \$\{\{ matrix\.parte \}\}\/(\d+)\n/.exec(readFileSync(Y, "utf8")), nAR = mAR?.[1], pAR = `4/${mAR?.[2] ?? "?"}`;
+      if (SUBIR.TRABAJO_ALREVES !== nAR || !SUBIR.esParteAlReves?.({ name: `${nAR} · ${pAR}` }) || SUBIR.esParteAlReves?.({ name: `${nAR}` }) || SUBIR.esTrabajoDePruebas?.({ name: `${nAR} · ${pAR}` }))
+        falla(G, S, 0, `repasoTrasAlReves: TRABAJO_ALREVES es el nombre de las partes de «al revés» en ci.yml (${nAR ?? "no lo encuentro"} · i/n)`);
       if (!/&& !verde\(j\) && !parteAlRevesRoja\(j\)\);/.test(ad) || !ad.includes("for (const j of trabajos.filter(parteAlRevesRoja)) {") || !ad.includes("const n = nombreJ(j).slice(0, 80), x = resultadosDelRegistro(registros?.[j.id]);")
         || !/if \(!x\.ok\) return no\(`«\$\{n\}» \(rojo\): \$\{x\.motivo\}`\);/.test(ad) || !ad.includes("if (!x.r.completa) return no(`«${n}»: RESULTADOS dice completa:false (no todas sus suites") || !ad.includes("if (!x.r.rojas.length) return no(") || !ad.includes("if (alreves === null) return no(")
         || !/const parteAlRevesRoja = \(j\) => esParteAlReves\(j\) && j\?\.status === "completed" && j\?\.conclusion === "failure";/.test(s) || !rd.includes("|| parteAlRevesRoja(x)"))

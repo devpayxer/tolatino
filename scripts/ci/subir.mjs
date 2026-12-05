@@ -123,7 +123,7 @@
                                    antes de arrancar cuenta como «corrió sin RESULTADOS». Si no, dice que toca la dirigida entera. Con --ensayo no
                                    lanza.
                                    5 dic (decisión BF, punto 3) · R1 también vale si, además de «todas las fases», lo rojo son partes de «al revés»
-                                   («punta a punta · al revés · n/8», en failure) con su línea RESULTADOS completa y coherente, rojas con nombre y todas
+                                   («punta a punta · al revés · n/12», en failure) con su línea RESULTADOS completa y coherente, rojas con nombre y todas
                                    suites al revés del commit de R1: sus rojas entran al repaso (y corren aquí primero). Una parte de «al revés» cancelada,
                                    sin RESULTADOS o con uno que no se entiende, y cualquier otro trabajo rojo (build, guardianes…), siguen sin repaso.
        evidencia encadenada        --subir acepta, además de una corrida verde que cubra la propuesta, la cadena de UN eslabón R1 (dirigida roja de la
@@ -1757,7 +1757,7 @@ function imprimirPlan({ base, rama, p }) {
     if (ex.corrida === "despues") console.log("  (la dirigida de abajo NO se exige antes de subir: es la lista de pruebas a mirar DESPUÉS, en la corrida del push a main)");
     console.log(`dirigida propuesta: ${d.pruebas.length} prueba(s)${d.alrevesEntero ? " · y «al revés» ENTERO (toca guardianes/run.mjs, pruebas/correr.mjs o pruebas/lib/)" : ""}`);
     for (const t of d.pruebas) console.log(`  · ${t.nombre} (${t.carril}: ${t.por.join(", ")})`);
-    console.log("  («al revés» corre entero en toda dirigida: el trabajo «punta a punta · al revés · i/8» no mira «solo», y «todas las fases» corre solo las de punta a punta)");
+    console.log("  («al revés» corre entero en toda dirigida: el trabajo «punta a punta · al revés · i/12» no mira «solo», y «todas las fases» corre solo las de punta a punta)");
     if (!p.esHead) console.log(`  (nombres comprobados contra el catálogo de ${head.slice(0, 12)}; con HEAD se comprueban con pruebas/correr.mjs --comprobar)`);
     for (const e of d.errores) console.log(`  ✗ ${e}`);
     // 4 dic (decisión BE) · --dirigida lanza siempre la corrida COMPLETA; la propuesta de arriba es lo que corre aquí antes y lo que se mira en ella.
