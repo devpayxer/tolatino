@@ -98,6 +98,16 @@ async function parteA() {
     ok(/solo se resuelve/.test((await falla(`update delivery_incidents set note = '{"es":"Otra cosa","en":"Something else"}'::jsonb where id = $1::bigint`, [inc])) ?? ''), 'lo escrito no se cambia (una nota que no empieza con la anterior se rechaza)');
     ok(/solo se resuelve/.test((await falla(`update delivery_incidents set note = jsonb_build_object('es', 'Prim', 'en', 'Fir') where id = $1::bigint`, [inc])) ?? ''), 'ni se acorta');
     ok(/solo se resuelve/.test((await falla(`update delivery_incidents set note = jsonb_build_object('es', note->>'es' || 'x', 'en', 'otro texto') where id = $1::bigint`, [inc])) ?? ''), 'crecer solo en ES no vale: las dos lenguas crecen o ninguna');
+    // Revisión de Opus (9w-12j4) · Un nulo nunca deja pasar el cambio: antes '{}' o una nota sin una lengua hacían nulo el starts_with y entraban.
+    ok(/solo se resuelve/.test((await falla(`update delivery_incidents set note = '{}'::jsonb where id = $1::bigint`, [inc])) ?? ''), 'vaciarla ({}) no vale (un nulo no la deja pasar)');
+    ok(/solo se resuelve/.test((await falla(`update delivery_incidents set note = jsonb_build_object('es', note->>'es' || 'x') where id = $1::bigint`, [inc])) ?? ''), 'quitarle una lengua no vale');
+    ok(/solo se resuelve/.test((await falla(`update delivery_incidents set note = note || '{"x":"otra llave"}'::jsonb where id = $1::bigint`, [inc])) ?? ''), 'agregarle otra llave no vale (solo crecen ES y EN)');
+    ok(/solo se resuelve/.test((await falla(`update delivery_incidents set note = '"texto suelto"'::jsonb where id = $1::bigint`, [inc])) ?? ''), 'cambiarla por algo que no es un objeto no vale');
+    const sinEn = (await v1(`insert into delivery_incidents (operation_id, driver_user, driver_id, business_id, city_id, kind, note)
+      select $1::bigint, $2::uuid, $3::bigint, null, 'hzl', 'codigo', '{"es":"Solo en español"}'::jsonb returning id::text as id`, [mi.id, uIndep, indep])).id;
+    await suelta(`update delivery_incidents set note = note || jsonb_build_object('es', coalesce(note->>'es' || E'\n', '') || 'Más', 'en', coalesce(note->>'en' || E'\n', '') || 'More') where id = $1::bigint`, [sinEn]);
+    const ne = (await v1(`select note from delivery_incidents where id = $1::bigint`, [sinEn])).note;
+    ok(ne.es === 'Solo en español\nMás' && ne.en === 'More', `a una nota sin «en», lo que se agrega (la forma de tramo_nadie_origen) no la vuelve nula: ${JSON.stringify(ne)}`);
     ok(/no se borra/.test((await falla(`delete from delivery_incidents where id = $1::bigint`, [inc])) ?? ''), 'nunca se borra');
     await suelta(`update delivery_incidents set status = 'resolved', resolved_at = now(), resolved_by = $2::uuid, resolution = 'Listo' where id = $1::bigint`, [inc, admin]).catch(() => null);
     const cerrada = (await v1(`select status from delivery_incidents where id = $1::bigint`, [inc])).status;
@@ -137,6 +147,44 @@ async function parteA() {
       `con el candado tomado más de 15 s: NO suelta (${seg.toFixed(0)} s), dice lo que queda y lo deja para la vuelta siguiente (${JSON.stringify(largo)})`);
     await H.query(`select pg_advisory_unlock_all()`); H.release();
     ok(await libre(), 'y sin quedar con el candado tomado');
+    // Revisión de Opus (9w-12j4) · Lo que lanza adentro suelta el candado; una espera corta (la de una petición web) se respeta; y una conexión de la que no se sabe
+    // si tiene el candado (su consulta falló, o el desbloqueo falló o dijo «no lo tenía») NUNCA vuelve al pool: se destruye (release con error).
+    const RDlanza = { ...RDfalso, sinRepartidorDetalle: async (t) => { dentro.llamadas.push(String(t)); throw new Error('stripe caído'); } };
+    const OFl = cargar('apps/web/lib/repartidor-ofertas.ts', { './db': { db: () => pool, tx: B.tx }, './admin': { auditar: async () => {} }, './reparto-comun': {}, './ruta': {}, './config': { valor: async () => 0 }, './ruta-servidor': {}, './avisos': { avisar: async () => true, avisarNegocio: async () => true }, './repartidor-dinero': RDlanza });
+    dentro.llamadas.length = 0;
+    const lanzo = await OFl.soltarTramoConCandado('9007').then(() => null, (e) => String(e.message));
+    const libre7 = async () => { const c = await pool.connect(); try { return (await c.query(`select pg_try_advisory_lock(hashtextextended('soltar-tramo:9007', 0)) as ok`)).rows[0].ok; } finally { await c.query(`select pg_advisory_unlock_all()`); c.release(); } };
+    ok(lanzo === 'stripe caído' && dentro.llamadas.join() === '9007' && await libre7(), `si soltar lanza, el error sigue hacia quien llama y el candado queda libre (${lanzo})`);
+    const H2 = await pool.connect(); await H2.query(`select pg_advisory_lock(hashtextextended('soltar-tramo:9008', 0))`);
+    const logs3 = []; console.error = (...a) => { logs3.push(a.join(' ')); };
+    const t2 = Date.now(); let corto; try { corto = await OF.soltarTramoConCandado('9008', { esperaMs: OF.SOLTAR_ESPERA_WEB_MS }); } finally { console.error = ce; }
+    const seg2 = (Date.now() - t2) / 1000;
+    ok(OF.SOLTAR_ESPERA_WEB_MS <= 5000 && corto.soltados === 0 && seg2 >= OF.SOLTAR_ESPERA_WEB_MS / 1000 - 0.5 && seg2 < OF.SOLTAR_ESPERA_WEB_MS / 1000 + 3, `la espera de una petición web es corta (${seg2.toFixed(1)} s de ${OF.SOLTAR_ESPERA_WEB_MS / 1000} s), no los 15 s del barrido`);
+    const t3 = Date.now(); console.error = () => {}; try { await OF.soltarTramoConCandado('9008', { esperaMs: 10 * 60_000 }); } finally { console.error = ce; }
+    ok((Date.now() - t3) / 1000 < 20, 'una espera pedida más larga se acota a SOLTAR_ESPERA_MS (nunca minutos)');
+    await H2.query(`select pg_advisory_unlock_all()`); H2.release();
+    const conFalsa = (modo, rel, sqls) => ({ db: () => ({ connect: async () => ({
+      query: async (q) => { sqls.push(q); if (/pg_try_advisory_lock/.test(q)) { if (modo === 'try') throw new Error('conexión cortada'); return { rows: [{ ok: true }] }; }
+        if (/pg_advisory_unlock/.test(q)) { if (modo === 'unlock') throw new Error('se cayó al soltar'); return { rows: [{ ok: modo !== 'noLoTenia' }] }; }
+        return { rows: [{ n: 0 }] }; },
+      release: (e) => rel.push(e) }), query: async () => { throw new Error('nada por el pool'); } }), tx: B.tx });
+    const conModo = async (modo, rd = RDfalso) => {
+      const rel = [], sqls = [];
+      const OFm = cargar('apps/web/lib/repartidor-ofertas.ts', { './db': conFalsa(modo, rel, sqls), './admin': { auditar: async () => {} }, './reparto-comun': {}, './ruta': {}, './config': { valor: async () => 0 }, './ruta-servidor': {}, './avisos': { avisar: async () => true, avisarNegocio: async () => true }, './repartidor-dinero': rd });
+      const r = await OFm.soltarTramoConCandado('9010').then((x) => ({ x }), (e) => ({ e: String(e.message) }));
+      return { r, rel, sqls };
+    };
+    dentro.n = 0; dentro.llamadas.length = 0;
+    const mTry = await conModo('try');
+    ok(mTry.r.e === 'conexión cortada' && dentro.llamadas.length === 0 && mTry.rel.length === 1 && !!mTry.rel[0] && !mTry.sqls.some((q) => /unlock/.test(q)), 'la consulta del candado falla: no suelta nada y la conexión se DESTRUYE (pudo quedar con el candado), no vuelve al pool');
+    const mUn = await conModo('unlock');
+    ok(mUn.r.x?.soltados === 1 && mUn.rel.length === 1 && !!mUn.rel[0], 'el desbloqueo falla: la conexión se destruye (así se suelta el candado)');
+    const mNo = await conModo('noLoTenia');
+    ok(mNo.r.x?.soltados === 1 && mNo.rel.length === 1 && !!mNo.rel[0], 'el desbloqueo dice «no lo tenía»: también se destruye (algo no cuadra con esa conexión)');
+    const mBien = await conModo('bien');
+    ok(mBien.r.x?.soltados === 1 && mBien.rel.length === 1 && !mBien.rel[0] && mBien.sqls.filter((q) => /pg_advisory_unlock/.test(q)).length === 1, 'control: todo bien, se desbloquea una vez y la conexión vuelve sana al pool');
+    const mLanza = await conModo('bien', RDlanza);
+    ok(mLanza.r.e === 'stripe caído' && mLanza.rel.length === 1 && !mLanza.rel[0] && mLanza.sqls.filter((q) => /pg_advisory_unlock/.test(q)).length === 1, 'soltar lanza: igual se desbloquea por la misma conexión y vuelve sana');
 
     console.log('\n5. Pagos y costos: el costo es el de la página, no el de la tabla');
     const ix = (await suelta(`select indexname, indexdef from pg_indexes where tablename = 'driver_payouts' and indexname in ('driver_payouts_corrida_semana', 'driver_payouts_instante_dia') order by 1`)).rows;

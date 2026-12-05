@@ -26904,7 +26904,7 @@ const guardianes = {
       if (!/if \(vivos\.some\(\(t\) => PASOS_EN_CAMINO\.has\(t\.estado\)\)\) return EN_CAMINO;/.test(c)) falla(G, L, 0, "cancelarEnvioEquipo: con un repartidor en camino no se cancela (antes de tomar el candado, con su texto)");
       if (!/tramo_mover\(\$1::bigint, 'cancelled', \$2::uuid, 'admin', null, \$3\)\)\.status`, \[t\.id, s\.id, m\]\)/.test(tc)) falla(G, L, 0, "cancelarEnvioEquipo: cada tramo se cancela con tramo_mover en el papel del equipo, con quién y el motivo, en la transacción del candado");
       if (!/await auditar\(c, \{[^\n]*action: "reparto\.cancelar"[^\n]*reason: m \}\);/.test(tc)) falla(G, L, 0, "cancelarEnvioEquipo: la auditoría (con el motivo, reason: m) va en la misma transacción que cancela");
-      if (!/for \(const id of r\.ids\) \{\s*const x = await soltarTramoConCandado\(id\)/.test(c)) falla(G, L, 0, "cancelarEnvioEquipo: solo se suelta lo retenido de los tramos que ESA transacción canceló (r.ids → soltarTramoConCandado, el candado del tramo: 9w-12j4)");
+      if (!/for \(const id of r\.ids\) \{\s*const x = await soltarTramoConCandado\(id, \{ esperaMs: SOLTAR_ESPERA_WEB_MS \}\)/.test(c)) falla(G, L, 0, "cancelarEnvioEquipo: solo se suelta lo retenido de los tramos que ESA transacción canceló (r.ids → soltarTramoConCandado, el candado del tramo: 9w-12j4)");
       if (!/count\(\*\) filter \(where c\.leg_id = any\(\$1::bigint\[\]\)\)::int as n/.test(c) || !/c\.status in \('captured', 'partially_refunded'\)/.test(c)) falla(G, L, 0, "cancelarEnvioEquipo: cuenta lo ya capturado SOLO de los tramos que canceló (la ida entregada no se manda a devolver)");
       if (/moverTramo\(/.test(c)) falla(G, L, 0, "cancelarEnvioEquipo: no mueve con moverTramo fuera del candado (el candado y el cambio van en la misma transacción)");
     }
@@ -29637,16 +29637,22 @@ const guardianes = {
     const o = sinComent(O), f = cuerpoFn(o, "soltarTramoConCandado");
     if (!f) return falla(G, O, 0, "falta soltarTramoConCandado");
     if (!/const c = await db\(\)\.connect\(\);/.test(f)) falla(G, O, 0, "soltarTramoConCandado: una conexión propia (el candado de sesión se toma y se suelta en la misma)");
-    if (!/c\.query<\{ ok: boolean \}>\(`select pg_try_advisory_lock\(hashtextextended\(\$1, 0\)\) as ok`, \[llave\]\)/.test(f)) falla(G, O, 0, "soltarTramoConCandado: pg_try_advisory_lock por la conexión c (no por el pool)");
+    if (!/const rota = \(e: unknown\): never => \{ roto = true; throw e; \};/.test(f)) falla(G, O, 0, "soltarTramoConCandado: toda consulta por c que falla marca la conexión rota (no se sabe si el candado quedó tomado: se destruye)");
+    if (!/await c\.query<\{ ok: boolean \}>\(`select pg_try_advisory_lock\(hashtextextended\(\$1, 0\)\) as ok`, \[llave\]\)\.catch\(rota\)\)/.test(f)) falla(G, O, 0, "soltarTramoConCandado: pg_try_advisory_lock por la conexión c, y su error destruye la conexión (.catch(rota))");
+    if ((f.match(/\bc\.query</g) ?? []).length !== (f.match(/\.catch\(rota\)/g) ?? []).length + 1) falla(G, O, 0, "soltarTramoConCandado: cada consulta por c (salvo el desbloqueo, que decide «roto» él mismo) lleva .catch(rota)");
+    if (/\bdb\(\)\.query\(/.test(f)) falla(G, O, 0, "soltarTramoConCandado: nada por el pool (el candado y lo que se cuenta, por c)");
     if (!/const llave = `soltar-tramo:\$\{t\}`/.test(f)) falla(G, O, 0, "soltarTramoConCandado: una llave por tramo");
     if (!/Date\.now\(\) >= fin/.test(f) || !/SOLTAR_ESPERA_MS/.test(f)) falla(G, O, 0, "soltarTramoConCandado: espera acotada (SOLTAR_ESPERA_MS), nunca para siempre");
     if (!/if \(!tomado\) \{[\s\S]*?return \{ soltados: 0, quedan, deja: false \};\s*\}\s*return await RD\.sinRepartidorDetalle\(t\);/.test(f)) falla(G, O, 0, "soltarTramoConCandado: sin el candado NO suelta (dice lo que queda)");
-    if (!/if \(tomado\) await c\.query\(`select pg_advisory_unlock\(hashtextextended\(\$1, 0\)\)`, \[llave\]\)\.catch\(\(\) => \{ roto = true; \}\);\s*c\.release\(roto \|\| undefined\);/.test(f)) falla(G, O, 0, "soltarTramoConCandado: lo suelta en finally por la misma conexión y destruye la que no pudo soltarlo");
+    if (!/if \(tomado && !roto\) \{\s*const suelto = await c\.query<\{ ok: boolean \}>\(`select pg_advisory_unlock\(hashtextextended\(\$1, 0\)\) as ok`, \[llave\]\)\.then\(\(r\) => r\.rows\[0\]\?\.ok === true, \(\) => false\);\s*if \(!suelto\) roto = true;\s*\}\s*c\.release\(roto \|\| undefined\);/.test(f)) falla(G, O, 0, "soltarTramoConCandado: lo suelta en finally por la misma conexión y destruye la que no pudo soltarlo (error o «no lo tenía»)");
+    if (!/espera = Math\.min\(Math\.max\(0, Math\.floor\(Number\(o\.esperaMs \?\? SOLTAR_ESPERA_MS\) \|\| 0\)\), SOLTAR_ESPERA_MS\)/.test(f) || !/const fin = Date\.now\(\) \+ espera;/.test(f)) falla(G, O, 0, "soltarTramoConCandado: la espera de quien llama se acota a SOLTAR_ESPERA_MS");
     const b = cuerpoFn(o, "barrerDespacho");
     if (/RD\.sinRepartidorDetalle\(/.test(b) || (b.match(/soltarTramoConCandado\(x\.leg\)/g) ?? []).length < 2) falla(G, O, 0, "barrerDespacho: «agotar» y «retenidos» sueltan con el candado del tramo");
     const v = sinComent(V);
     if (/\bsinRepartidorDetalle\(/.test(v)) falla(G, V, 0, "cancelarEnvioEquipo: no llama a sinRepartidorDetalle a secas (va con el candado)");
-    if (!/const x = await soltarTramoConCandado\(id\)/.test(v)) falla(G, V, 0, "cancelarEnvioEquipo: suelta cada tramo con soltarTramoConCandado");
+    if (!/const x = await soltarTramoConCandado\(id, \{ esperaMs: SOLTAR_ESPERA_WEB_MS \}\)/.test(v)) falla(G, V, 0, "cancelarEnvioEquipo: suelta cada tramo con soltarTramoConCandado, con la espera corta de una petición web");
+    const w = /SOLTAR_ESPERA_WEB_MS = (\d[\d_]*)/.exec(o);
+    if (!w || Number(w[1].replace(/_/g, "")) > 5000) falla(G, O, 0, "SOLTAR_ESPERA_WEB_MS: una petición web espera el candado a lo sumo 5 s");
   },
 
   /* 5 dic (9w-12j4; LAUNCH «Cancelar un Envío de negocio desde el equipo no avisa al negocio») · cancelarAvisaAlNegocio: el equipo cancela un Envío de negocio y sus
@@ -29696,6 +29702,10 @@ const guardianes = {
     if (!/else if \(r\.reintentar\) resto\.push\(\{ \.\.\.x, no: r\.msg \}\)/.test(r)) falla(G, RP, 0, "enviarCola: un paso rechazado por distancia se queda en la cola con su motivo (no se descarta)");
     if (!/if \(x\.no\) \{ resto\.push\(x\); continue; \}/.test(r)) falla(G, RP, 0, "enviarCola: lo rechazado por distancia no se reenvía solo (seguiría lejos): se queda esperando el «Reintentar»");
     if (!/reintentar: reintentarViaje/.test(r) || !/rechazado: colaNo/.test(r)) falla(G, RP, 0, "la pantalla del viaje recibe lo rechazado y reintentar");
+    // Revisión de Opus (9w-12j4) · El de un viaje que ya no está en la pantalla (cancelado, soltado, otro en curso) no se queda para siempre: su botón lo reintenta desde
+    // ahí (la base dice si sigue siendo suyo) y un «no» que no es de distancia lo descarta.
+    if (!/E2\("Ver el viaje y reintentar", "See the trip and retry"\), v: "secondary", icon: "pin", off: pend, onClick: \(\) => reintentarCola\(x\.numero\)/.test(r)) falla(G, RP, 0, "el aviso de un «Llegué» rechazado de otro viaje lo reintenta (reintentarCola), no solo abre ?v= (que no lo muestra si ya no es suyo: el aviso quedaba para siempre)");
+    if (!/if \(!r\.ok\) \{ if \(r\.sinSesion\) await volver\(x\); else if \(r\.reintentar\) await volver\(\{ \.\.\.x, no: r\.msg \}\); setErr\(/.test(r)) falla(G, RP, 0, "reintentarCola: solo vuelve a la cola sin sesión o por distancia; cualquier otro «no» lo descarta diciéndolo");
     const b = sinComent(TB);
     if (!/rechazado/.test(b) || !/Reintentar «Llegué» desde aquí/.test(b) || !/Retry «I'm here» from here/.test(b)) falla(G, TB, 0, "sinCola: el aviso con palabras y «Reintentar «Llegué» desde aquí» (ES/EN)");
     if (!/no\?: \{ es: string; en: string \}/.test(sinComent(LO))) falla(G, LO, 0, "la cola local guarda el motivo (no)");
@@ -29708,11 +29718,11 @@ const guardianes = {
     const G = "nadieOrigenGuardaSuNota", MIG = "packages/db/migrations", T = "apps/web/lib/repartidor-tramo.ts";
     const n = ultimaFn("tramo_nadie_origen").replace(/--.*$/gm, "");
     if (!n) return falla(G, MIG, 0, "falta tramo_nadie_origen");
-    if (!/on conflict \(operation_id, kind\) where operation_id is not null and status = 'open' do update\s+set note = jsonb_build_object\('es', delivery_incidents\.note->>'es' \|\| E'\\n' \|\| \(excluded\.note->>'es'\), 'en', delivery_incidents\.note->>'en' \|\| E'\\n' \|\| \(excluded\.note->>'en'\)\)\s+returning id into inc/.test(n)) falla(G, MIG, 0, "tramo_nadie_origen: con la incidencia abierta, su nota se agrega a la que está (do update), no se pierde (do nothing)");
+    if (!/on conflict \(operation_id, kind\) where operation_id is not null and status = 'open' do update\s+set note = delivery_incidents\.note \|\| jsonb_build_object\('es', coalesce\(delivery_incidents\.note->>'es' \|\| E'\\n', ''\) \|\| \(excluded\.note->>'es'\), 'en', coalesce\(delivery_incidents\.note->>'en' \|\| E'\\n', ''\) \|\| \(excluded\.note->>'en'\)\)\s+returning id into inc/.test(n)) falla(G, MIG, 0, "tramo_nadie_origen: con la incidencia abierta, su nota se agrega a la que está (do update), no se pierde (do nothing)");
     if (/do nothing/.test(n)) falla(G, MIG, 0, "tramo_nadie_origen: sin «do nothing» (la nota se perdería)");
     const d = ultimaFn("delivery_incidents_antes").replace(/--.*$/gm, "");
     if (!d) return falla(G, MIG, 0, "falta delivery_incidents_antes");
-    if (!/if old\.status = 'resolved' then raise exception/.test(d) || !/old\.status = 'open' and new\.status = 'open' and starts_with\(new\.note->>'es', old\.note->>'es'\) and starts_with\(new\.note->>'en', old\.note->>'en'\)/.test(d)) falla(G, MIG, 0, "delivery_incidents_antes: una abierta solo crece en su nota (lo escrito no se cambia) y una resuelta no cambia");
+    if (!/if old\.status = 'resolved' then raise exception/.test(d) || !/and not coalesce\(case when old\.status = 'open' and new\.status = 'open' and jsonb_typeof\(old\.note\) = 'object' and jsonb_typeof\(new\.note\) = 'object'\s+then \(new\.note - 'es' - 'en'\) = \(old\.note - 'es' - 'en'\) and new\.note \? 'es' and new\.note \? 'en'\s+and starts_with\(new\.note->>'es', coalesce\(old\.note->>'es', ''\)\) and starts_with\(new\.note->>'en', coalesce\(old\.note->>'en', ''\)\)\s+else false end, false\) then/.test(d)) falla(G, MIG, 0, "delivery_incidents_antes: una abierta solo crece en su nota (ES y EN, nada más cambia; un nulo nunca la deja pasar) y una resuelta no cambia");
     const t = cuerpoFn(sinComent(T), "nadieEnOrigen");
     if (!/incidenciaACola\(inc, true\)\.catch\(\(x\) => console\.error\(/.test(t)) falla(G, T, 0, "nadieEnOrigen: si la incidencia no llega a la cola se dice en el registro (no `catch(() => undefined)`)");
   },

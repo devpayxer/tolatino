@@ -49,9 +49,13 @@ begin
   if tg_op = 'DELETE' then raise exception 'delivery_incidents no se borra'; end if;
   if old.status = 'resolved' then raise exception 'una incidencia resuelta no cambia'; end if;
   if new.driver_user <> old.driver_user or new.kind <> old.kind or new.created_at <> old.created_at then raise exception 'la incidencia solo se resuelve'; end if;
-  -- Abierta, su nota solo crece (se agrega al final: lo escrito no se quita ni se cambia).
+  -- Abierta, su nota solo crece (se agrega al final: lo escrito no se quita ni se cambia). Revisión de Opus (9w-12j4): un nulo nunca la deja pasar (antes una nota
+  -- sin «es» o sin «en», o '{}', hacía nulo el starts_with y el cambio entraba), las dos siguen siendo objetos y nada más que «es» y «en» cambia.
   if new.note is distinct from old.note
-     and not (old.status = 'open' and new.status = 'open' and starts_with(new.note->>'es', old.note->>'es') and starts_with(new.note->>'en', old.note->>'en')) then
+     and not coalesce(case when old.status = 'open' and new.status = 'open' and jsonb_typeof(old.note) = 'object' and jsonb_typeof(new.note) = 'object'
+                           then (new.note - 'es' - 'en') = (old.note - 'es' - 'en') and new.note ? 'es' and new.note ? 'en'
+                                and starts_with(new.note->>'es', coalesce(old.note->>'es', '')) and starts_with(new.note->>'en', coalesce(old.note->>'en', ''))
+                           else false end, false) then
     raise exception 'la incidencia solo se resuelve (su nota solo crece mientras está abierta)';
   end if;
   return new;
@@ -76,7 +80,7 @@ begin
           jsonb_build_object('es', 'Nadie recibió en la entrega ni en el origen del envío ' || num || ': el repartidor lo dejó en la puerta del lugar de recogida, con la foto. Llama a quien lo pidió y decide qué sigue (lo cobrado de la vuelta no se tocó).',
                              'en', 'No one received delivery ' || num || ' at the drop-off or back at the origin: the driver left it at the pickup place''s door, with the photo. Call the requester and decide what comes next (the return charge was not touched).'))
   on conflict (operation_id, kind) where operation_id is not null and status = 'open' do update
-    set note = jsonb_build_object('es', delivery_incidents.note->>'es' || E'\n' || (excluded.note->>'es'), 'en', delivery_incidents.note->>'en' || E'\n' || (excluded.note->>'en'))
+    set note = delivery_incidents.note || jsonb_build_object('es', coalesce(delivery_incidents.note->>'es' || E'\n', '') || (excluded.note->>'es'), 'en', coalesce(delivery_incidents.note->>'en' || E'\n', '') || (excluded.note->>'en'))
   returning id into inc;
   return inc;
 end $$;

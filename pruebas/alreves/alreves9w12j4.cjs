@@ -22,7 +22,7 @@ const TI = archivoUltimaFn('tramo_intentos'), NO = archivoUltimaFn('tramo_nadie_
 const H1 = 'pruebas/alreves/alreves9w12h1.cjs';
 const ANCLA = 'let bien = 0, total = 0;\n';
 const FN = "create or replace function tramo_mover(a int) returns int language sql as $$ select 1 $$";
-const VIEJO = "'open' do update\n    set note = jsonb_build_object('es', delivery_incidents.note->>'es' || E'\\n' || (excluded.note->>'es'), 'en', delivery_incidents.note->>'en' || E'\\n' || (excluded.note->>'en'))\n  returning id into inc;";
+const VIEJO = "'open' do update\n    set note = delivery_incidents.note || jsonb_build_object('es', coalesce(delivery_incidents.note->>'es' || E'\\n', '') || (excluded.note->>'es'), 'en', coalesce(delivery_incidents.note->>'en' || E'\\n', '') || (excluded.note->>'en'))\n  returning id into inc;";
 const BLOQUE_VER_MAS = '  if (a.hayMas) B.push({ type: "acts", items: [{ l: a.pend ? E2("Cargando…", "Loading…") : E2("Ver más", "See more"), v: "secondary", off: a.pend, onClick: a.verMas }] });\n';
 const casos = [
   // [guardián, qué se siembra, archivo, texto a cambiar, por qué, debe caer, (segundo texto, su cambio)]
@@ -37,15 +37,24 @@ const casos = [
   ['viajesPaginaPorCursor', '«VIAJES · N» no enlaza a la lista completa', CB, '...(g.viajesTotal > g.viajes.length ? { link: E2("Ver todos", "See all"), onLink: a.verViajes } : {}), ', '', true],
   ['viajesPaginaPorCursor', 'control: otro tope por omisión de la página', GA, 'cursor: string | null, tope = 30): Promise<{ filas: ViajeG[]; siguiente', 'cursor: string | null, tope = 25): Promise<{ filas: ViajeG[]; siguiente', false],
   // (2) Soltar lo retenido con el candado del tramo.
-  ['soltarConCandadoDeTramo', 'el candado por el pool (otra conexión: no se suelta el que se tomó)', O, 'const llave = `soltar-tramo:${t}`;\n  const c = await db().connect();', 'const llave = `soltar-tramo:${t}`;\n  const c = db();', true],
+  ['soltarConCandadoDeTramo', 'el candado por el pool (otra conexión: no se suelta el que se tomó)', O, '  const c = await db().connect();\n  let tomado', '  const c = db();\n  let tomado', true],
   ['soltarConCandadoDeTramo', 'espera el candado para siempre (pg_advisory_lock)', O, 'select pg_try_advisory_lock(hashtextextended($1, 0)) as ok', 'select pg_advisory_lock(hashtextextended($1, 0))::text is not null as ok', true],
   ['soltarConCandadoDeTramo', 'sin el candado, suelta igual', O, 'return { soltados: 0, quedan, deja: false };', 'void quedan;', true],
-  ['soltarConCandadoDeTramo', 'nunca suelta el candado', O, "    if (tomado) await c.query(`select pg_advisory_unlock(hashtextextended($1, 0))`, [llave]).catch(() => { roto = true; });\n", '', true],
+  ['soltarConCandadoDeTramo', 'nunca suelta el candado', O, "      const suelto = await c.query<{ ok: boolean }>(`select pg_advisory_unlock(hashtextextended($1, 0)) as ok`, [llave]).then((r) => r.rows[0]?.ok === true, () => false);\n", '      const suelto = true;\n', true],
+  // Revisión de Opus (9w-12j4): una conexión de la que no se sabe si tiene el candado nunca vuelve al pool; la petición web espera poco.
+  ['soltarConCandadoDeTramo', 'el try del candado por c.query directo (su error deja la conexión en el pool, quizá con el candado)', O, '[llave]).catch(rota)).rows[0]?.ok;', '[llave])).rows[0]?.ok;', true],
+  ['soltarConCandadoDeTramo', 'una consulta por c que falla no marca la conexión rota', O, 'const rota = (e: unknown): never => { roto = true; throw e; };', 'const rota = (e: unknown): never => { throw e; };', true],
+  ['soltarConCandadoDeTramo', 'la consulta de lo que queda, por c, sin marcar rota', O, "k.pi is not null`, [t]).catch(rota)).rows[0]?.n ?? 0;", "k.pi is not null`, [t])).rows[0]?.n ?? 0;", true],
+  ['soltarConCandadoDeTramo', 'el desbloqueo que dice «no lo tenía» devuelve la conexión al pool', O, '      if (!suelto) roto = true;\n', '', true],
+  ['soltarConCandadoDeTramo', 'desbloquea por una conexión que ya falló (y la devuelve)', O, 'if (tomado && !roto) {', 'if (tomado) {', true],
+  ['soltarConCandadoDeTramo', 'la espera que pide quien llama no se acota', O, 'espera = Math.min(Math.max(0, Math.floor(Number(o.esperaMs ?? SOLTAR_ESPERA_MS) || 0)), SOLTAR_ESPERA_MS);', 'espera = Number(o.esperaMs ?? SOLTAR_ESPERA_MS);', true],
+  ['soltarConCandadoDeTramo', 'la petición web del equipo espera los 15 s del barrido', V, 'soltarTramoConCandado(id, { esperaMs: SOLTAR_ESPERA_WEB_MS })', 'soltarTramoConCandado(id)', true],
+  ['soltarConCandadoDeTramo', 'la espera web vuelve a ser larga', O, 'SOLTAR_ESPERA_WEB_MS = 5_000', 'SOLTAR_ESPERA_WEB_MS = 15_000', true],
   ['soltarConCandadoDeTramo', 'la conexión cuyo desbloqueo falló vuelve al pool con el candado', O, 'c.release(roto || undefined);', 'c.release();', true],
   ['soltarConCandadoDeTramo', 'una espera sin tope', O, 'if (tomado || Date.now() >= fin) break;', 'if (tomado) break;', true],
   ['soltarConCandadoDeTramo', 'el barrido suelta lo retenido sin el candado', O, 'async (x) => { await nadie(x, await soltarTramoConCandado(x.leg)); });\n  // A1', 'async (x) => { await nadie(x, await RD.sinRepartidorDetalle(x.leg)); });\n  // A1', true],
-  ['soltarConCandadoDeTramo', 'cancelar suelta sin el candado', V, 'const x = await soltarTramoConCandado(id).catch(() => null);', 'const x = await (await import("./repartidor-dinero")).sinRepartidorDetalle(id).catch(() => null);', true],
-  ['soltarConCandadoDeTramo', 'control: otra espera máxima', O, 'export const SOLTAR_ESPERA_MS = 15_000;', 'export const SOLTAR_ESPERA_MS = 20_000;', false],
+  ['soltarConCandadoDeTramo', 'cancelar suelta sin el candado', V, 'const x = await soltarTramoConCandado(id, { esperaMs: SOLTAR_ESPERA_WEB_MS }).catch(() => null);', 'const x = await (await import("./repartidor-dinero")).sinRepartidorDetalle(id).catch(() => null);', true],
+  ['soltarConCandadoDeTramo', 'control: otra espera máxima', O, 'export const SOLTAR_ESPERA_MS = 15_000,', 'export const SOLTAR_ESPERA_MS = 20_000,', false],
   ['soltarConCandadoDeTramo', 'control: otro paso de la espera', O, 'setTimeout(r, 250)', 'setTimeout(r, 500)', false],
   // (3) El aviso al negocio.
   ['cancelarAvisaAlNegocio', 'el aviso del negocio sin la clave de una vez (llega cada vez que se cancela)', V, ', unaVez: `env-cancel-equipo:${e.op}` }', ' }', true],
@@ -70,10 +79,17 @@ const casos = [
   ['llegueRechazadoNoSePierde', 'la pantalla no dice el motivo en palabras', TB, 'Retry «I\'m here» from here', 'Retry', true],
   ['llegueRechazadoNoSePierde', 'la cola del teléfono pierde el motivo', LO, 'at: number; no?: { es: string; en: string } }[]', 'at: number }[]', true],
   ['llegueRechazadoNoSePierde', 'el servidor deja de contar «sin ubicación» como distancia', TR, 'lejos del lugar|sin tu ubicación', 'lejos del lugar', true],
+  ['llegueRechazadoNoSePierde', 'el aviso de otro viaje solo abre ?v= (si ya no es suyo, el aviso queda para siempre)', RP, 'onClick: () => reintentarCola(x.numero) }] }); }', 'onClick: () => ir(`?v=${x.numero}`) }] }); }', true],
+  ['llegueRechazadoNoSePierde', 'reintentar desde otro viaje guarda también el «no» que no es de distancia (nunca sale de la cola)', RP, 'else if (r.reintentar) await volver({ ...x, no: r.msg }); setErr(', 'else await volver({ ...x, no: r.msg }); setErr(', true],
   ['llegueRechazadoNoSePierde', 'control: otro texto del botón sin cambiar las palabras que se guardan', TB, 'v: "primary", icon: "pin", off: a.pend, onClick: a.reintentar', 'v: "primary", icon: "pin", off: a.pend || false, onClick: a.reintentar', false],
   // (6) «Nadie en el origen» guarda su nota.
   ['nadieOrigenGuardaSuNota', 'con la incidencia abierta, la nota nueva se pierde (do nothing)', NO, VIEJO, "'open' do nothing\n  returning id into inc;", true],
-  ['nadieOrigenGuardaSuNota', 'la incidencia abierta ya no deja crecer su nota', DI, "old.status = 'open' and new.status = 'open' and starts_with(new.note->>'es', old.note->>'es') and starts_with(new.note->>'en', old.note->>'en')", 'true', true],
+  ['nadieOrigenGuardaSuNota', 'la incidencia abierta ya no deja crecer su nota', DI, "and starts_with(new.note->>'es', coalesce(old.note->>'es', '')) and starts_with(new.note->>'en', coalesce(old.note->>'en', ''))", '', true],
+  // Revisión de Opus (9w-12j4): un nulo (una nota sin «es»/«en», o '{}') dejaba pasar cualquier cambio; y lo que se agrega a una nota sin «en» la volvía nula.
+  ['nadieOrigenGuardaSuNota', 'un nulo deja pasar el cambio de la nota (sin el coalesce a «no»)', DI, "                           else false end, false) then", "                           else false end, true) then", true],
+  ['nadieOrigenGuardaSuNota', 'la nota nueva puede quedarse sin «es» o sin «en»', DI, " and new.note ? 'es' and new.note ? 'en'", '', true],
+  ['nadieOrigenGuardaSuNota', 'otras llaves de la nota cambian', DI, "(new.note - 'es' - 'en') = (old.note - 'es' - 'en') and ", '', true],
+  ['nadieOrigenGuardaSuNota', 'agregar a una nota sin «en» la vuelve nula', NO, "coalesce(delivery_incidents.note->>'en' || E'\\n', '') || (excluded.note->>'en')", "delivery_incidents.note->>'en' || E'\\n' || (excluded.note->>'en')", true],
   ['nadieOrigenGuardaSuNota', 'una incidencia resuelta cambia', DI, "  if old.status = 'resolved' then raise exception 'una incidencia resuelta no cambia'; end if;\n", '', true],
   ['nadieOrigenGuardaSuNota', 'la incidencia que no llega a la cola se calla', TR, 'incidenciaACola(inc, true).catch((x) => console.error(', 'incidenciaACola(inc, true).catch((x) => void (', true],
   ['nadieOrigenGuardaSuNota', 'control: otra frase de la nota', NO, 'Llama a quien lo pidió y decide qué sigue', 'Llama a quien lo pidió y decide qué hacer', false],

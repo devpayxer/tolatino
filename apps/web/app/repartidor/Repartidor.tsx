@@ -267,15 +267,27 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
   // 9w-12j4 · Un «Llegué» que se envió ya lejos del lugar se quedó en la cola con lo que dijo la base (x.no): «Reintentar» lo saca de la cola y lo toca otra vez desde donde
   // está la persona (punto fresco de ahora, hora de ahora): si sigue lejos, el «no» vuelve a salir en palabras y el paso queda abierto para tocarlo allí.
   const colaNo = viaje ? cola.find((x) => x.numero === viaje.id && x.paso === "tramo" && x.no)?.no ?? null : null;
-  const reintentarViaje = () => {
-    if (!viaje) return;
-    const id = viaje.id;
+  const reintentarViaje = () => { if (viaje) reintentarCola(viaje.id); };
+  // 9w-12j4 (revisión de Opus) · El de un viaje que ya NO es el de la pantalla (lo canceló el equipo, se soltó, o hay otro en curso): abrir ?v= no lo muestra
+  // (miViaje solo da los suyos en curso) y el aviso quedaba para siempre. Se reintenta desde aquí, igual que el del viaje: la base dice si sigue siendo suyo; si no,
+  // se descarta diciéndolo; si sigue lejos, vuelve a la cola con lo que dijo.
+  const reintentarCola = (numero: string) => {
     void (async () => {
-      const c = await leerCola(), x = c.find((y) => y.numero === id && y.paso === "tramo" && y.no);
+      const c = await leerCola(), x = c.find((y) => y.numero === numero && y.paso === "tramo" && y.no);
       if (!x?.a) return;
       const resto = c.filter((y) => y !== x);
       await guardarCola(resto); setCola(resto);
-      pasoViaje(x.a as PasoViaje);
+      if (viaje && viaje.id === numero) { pasoViaje(x.a as PasoViaje); return; }
+      const volver = async (y: Cola[number]) => { const d = [...(await leerCola()), y]; await guardarCola(d); setCola(d); };
+      if (sinRed()) { await volver(x); setErr(E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.")); return; }
+      start(async () => {
+        setErr("");
+        await puntoAhora();
+        const r = await repTramoPaso(numero, x.a as "at_pickup" | "at_dropoff", { hora: new Date().toISOString() }).catch(() => null);
+        if (!r) { await volver(x); setErr(E2("No se pudo. Revisa tu señal.", "Could not. Check your signal.")); return; }
+        if (!r.ok) { if (r.sinSesion) await volver(x); else if (r.reintentar) await volver({ ...x, no: r.msg }); setErr(es ? r.msg.es : r.msg.en); return; }
+        setToast(E2("Avisamos que llegaste.", "We told them you arrived.")); router.push(`/repartidor?v=${numero}`); router.refresh();
+      });
     })();
   };
   const tomarFotoViaje = (f: File | null | undefined) => {
@@ -343,7 +355,7 @@ export function Repartidor({ es, t, c = null, vuelta = false, gan = null, cobroA
   const colaEsperan = cola.filter((x) => !x.no), colaRechazados = cola.filter((x) => x.no);
   if (colaEsperan.length) B.push({ type: "note", tone: "warn", icon: "wifi", t: E2(`Sin señal: ${colaEsperan.length} ${colaEsperan.length === 1 ? "paso espera" : "pasos esperan"} enviarse. Se envían solos al volver la señal.`, `No signal: ${colaEsperan.length} ${colaEsperan.length === 1 ? "step is" : "steps are"} waiting. They send on their own when signal returns.`) });
   // 9w-12j4 · Un «Llegué» guardado sin señal que se envió ya lejos del lugar: no se perdió; se dice por qué (lo que dijo la base) y se abre su viaje para reintentarlo allí.
-  for (const x of colaRechazados.filter((y) => !(viaje && viaje.id === y.numero))) { B.push({ type: "note", tone: "warn", icon: "warning", t: x.no ? (es ? x.no.es : x.no.en) : "" }); B.push({ type: "acts", items: [{ l: E2("Ver el viaje y reintentar", "See the trip and retry"), v: "secondary", icon: "pin", onClick: () => ir(`?v=${x.numero}`) }] }); }
+  for (const x of colaRechazados.filter((y) => !(viaje && viaje.id === y.numero))) { B.push({ type: "note", tone: "warn", icon: "warning", t: x.no ? (es ? x.no.es : x.no.en) : "" }); B.push({ type: "acts", items: [{ l: E2("Ver el viaje y reintentar", "See the trip and retry"), v: "secondary", icon: "pin", off: pend, onClick: () => reintentarCola(x.numero) }] }); }
   const TAG: Record<string, [string, string]> = { accepted: [E2("POR RECOGER", "TO PICK UP"), "neutral"], preparing: [E2("EN COCINA", "COOKING"), "neutral"], ready: [E2("LISTO PARA RECOGER", "READY"), "action"], on_the_way: [E2("EN CAMINO", "ON THE WAY"), "action"], delivered: [E2("ENTREGADO", "DELIVERED"), "signal"] };
   const fila = (x: EntregaRep): Fila => ({ key: x.numero, icon: x.status === "done" ? "check" : "truck", t: `${numVisible(x.numero)} · ${x.calle ?? E2("Sin dirección", "No address")}`,
     s: `${x.negocio.nombre} · ${x.cliente}${x.efectivo != null ? ` · ${E2("cobrar", "collect")} ${money(x.efectivo)}` : x.pagado ? E2(" · pagado", " · paid") : ""}`,

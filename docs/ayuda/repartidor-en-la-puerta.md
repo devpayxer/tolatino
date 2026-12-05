@@ -36,6 +36,7 @@ _Pantallas: To'Latino Repartidor (`/repartidor?v=…`, el viaje de un Envío o u
 | Tocas **Llegué** lejos del lugar | **Estás lejos del lugar. Acércate a menos de 200 m y tócalo otra vez.** El viaje no cambia. |
 | La ubicación está apagada o no estás conectado | **Necesitamos tu ubicación para este paso. Conéctate, activa la ubicación del teléfono y tócalo otra vez.** |
 | **Llegué** se guardó sin señal y cuando se envía ya estás lejos | No se pierde: queda guardado con el mismo texto en la pantalla del viaje (y en Inicio), con **Reintentar «Llegué» desde aquí**. Ve al lugar y tócalo: se envía en ese momento. |
+| Ese **Llegué** rechazado es de un viaje que ya no tienes en pantalla (lo canceló el equipo, lo soltaste) | En Inicio sale con **Ver el viaje y reintentar**: se envía otra vez desde donde estás. Si el viaje ya no es tuyo, te lo decimos y el aviso se quita; si sigue lejos, queda con su motivo. |
 | Tocas **Llamar** pero no marcas el número | No cuenta como intento: marca el número que te damos, o escríbele. |
 | Quieres **Nadie recibe** sin haber escrito ni llamado | El botón no se toca y la nota dice qué falta. Si llega a la base, **Primero escríbele o llámale desde esta pantalla: así queda el intento.** |
 | Escribiste antes de tocar **Llegué** | Ese mensaje no cuenta para **Nadie recibe**: escribe o llama desde la puerta. |
@@ -89,6 +90,7 @@ _Pantallas: To'Latino Repartidor (`/repartidor?v=…`, el viaje de un Envío o u
 | You tap **I'm here** far from the place | **You're too far from the place. Get within 200 m and tap it again.** The trip does not change. |
 | Location is off or you are offline | **We need your location for this step. Go online, turn on your phone's location and tap it again.** |
 | **I'm here** was saved without signal and when it is sent you are already far | It is not lost: it stays saved with the same text on the trip screen (and in Home), with **Retry «I'm here» from here**. Go to the place and tap it: it is sent at that moment. |
+| That rejected **I'm here** is for a trip you no longer have on screen (the team canceled it, you released it) | Home shows it with **See the trip and retry**: it is sent again from where you are. If the trip is no longer yours, we tell you and the notice goes away; if you are still far, it stays with its reason. |
 | You tap **Call** but do not dial the number | It does not count as an attempt: dial the number we give you, or message them. |
 | You want **No one is there** without having messaged or called | The button cannot be tapped and the note says what is missing. If it reaches the server, **First message or call them from this screen: that records the attempt.** |
 | You messaged before tapping **I'm here** | That message does not count for **No one is there**: message or call from the door. |

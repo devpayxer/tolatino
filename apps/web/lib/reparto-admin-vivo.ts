@@ -2,7 +2,7 @@ import "server-only";
 import { auditar, type Staff } from "./admin";
 import { db, tx } from "./db";
 import { PASOS_CANCELABLES, PASOS_EN_CAMINO } from "./reparto-comun";
-import { buscarRepartidor, soltarTramoConCandado } from "./repartidor-ofertas";
+import { buscarRepartidor, SOLTAR_ESPERA_WEB_MS, soltarTramoConCandado } from "./repartidor-ofertas";
 import { esSuNegocio, esSuPersona } from "./su-persona";
 
 /* 9w-12i4 · Super Admin › el detalle de un envío › «Cancelar» y «Volver a buscar» (plan repartidor-envios-mandao.md §6.5, «Operación en vivo»). Las dos con
@@ -86,10 +86,11 @@ export async function cancelarEnvioEquipo(s: Staff, numero: string, motivo: stri
   }
   if (!r.ok) return r;
   // Lo retenido de cada tramo que ESTA acción canceló se suelta (nunca el de otro); la red del barrido, canceladosPorSoltar, lo vuelve a intentar si Stripe no
-  // contestó.
+  // contestó. 9w-12j4 (revisión de Opus) · Es una petición web: si el barrido está soltando ESE tramo, se espera a lo sumo SOLTAR_ESPERA_WEB_MS (no los 15 s del barrido)
+  // y lo que quede lo dice `quedan` (la red lo vuelve a intentar).
   let quedan = 0;
   for (const id of r.ids) {
-    const x = await soltarTramoConCandado(id).catch(() => null);
+    const x = await soltarTramoConCandado(id, { esperaMs: SOLTAR_ESPERA_WEB_MS }).catch(() => null);
     quedan += x?.quedan ?? 0;
   }
   // Lo ya cobrado de ESOS tramos (se devuelve con «Devolver al cliente»), y si el envío tiene algo cobrado de un tramo que sí se hizo (la ida entregada).
