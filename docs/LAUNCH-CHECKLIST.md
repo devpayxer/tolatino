@@ -5946,6 +5946,16 @@ hecha o apagada por su interruptor con la decisión del fundador._
       repartidor (hoy solo «Llamar»), «déjenlo en la puerta» en el link, pago por el link del cliente de un Envío de negocio y la entrada a /mandao desde
       el inicio.
 
+- [ ] **→ 9w-12** · **El link del Mandao y las vistas previas (revisión de 9w-11p):** el link se ata al primer aparato que lo abre; una vista previa de
+      iMessage o WhatsApp podría gastarlo antes que la persona. Probar en teléfonos reales y, si pasa, no atar con un GET de vista previa.
+- [ ] **→ 9w-12** · **La nota para el repartidor (9w-11p):** la pantalla la pedía y el servidor no tiene dónde guardarla; se quitó. Falta en el servidor y
+      en la app del repartidor.
+- [ ] **→ 9w-12** · **Texto tras una propina de después que no pasó (9w-11p):** «La propina no pasó» sale encima de «recibe $3 de propina completa» (la
+      de al pedir). Separar las dos en el texto.
+- [ ] **→ 9w-12** · **El tope de 20 fotos por hora no es atómico (9w-11p; igual en Ayuda):** dos subidas a la vez pueden pasar el tope por una. Contarlo
+      en la base con candado.
+- [ ] **→ 9w-10** · **Ícono «repetir» (9w-11p):** «Cada semana» usa el glifo ↻ porque el sistema de diseño no tiene el ícono; pedir la pieza.
+
 ## Confirmación programada del 3 dic (47199074230) — encargo «noche» (4 dic), lo que quedó anotado
 La causa común de casi todas sus rojas en iPhone SE y iPad: la ruta de `pruebas/lib/sin-internet-precarga.cjs` en WebKit (interceptaba todo,
 apagaba la caché y cortaba ~1 de cada 10 cuerpos multipart: «[subida] sin archivo»). Ya no hay ruta en WebKit (proxy local por navegador,

@@ -1,6 +1,6 @@
 {
  "nota": "Generado por scripts/ci/repartir.mjs (no se edita a mano). Lo usa pruebas/correr.mjs --parte i/n cuando n coincide; guardián repartoAsignado.",
- "fuente": "5 dic · asigna adm9w9b (medida en local, 111 s en frío) y sens9w9c (2 s), de 9w-9b y 9w-9c",
+ "fuente": "5 dic · asigna mdo9w11 (51 s, servida con la ruta de mentira) y mdo9w11s (2 s), de 9w-11",
  "dinamicos": [
   "compa7d"
  ],
@@ -20,6 +20,7 @@
    "din9v",
    "dir9m",
    "disp9b",
+   "mdo9w11",
    "sqldin9b-pasarela",
    "sub9t2",
    "altfin-evp",
@@ -51,6 +52,7 @@
    "din9v5",
    "din9z",
    "dm9t",
+   "mdo9w11s",
    "neg9n23",
    "pan9n2",
    "sqldin9b-patrocinio",
@@ -534,6 +536,8 @@
   "leg9e": 18,
   "lla9w6": 3,
   "llave9t": 38,
+  "mdo9w11": 51,
+  "mdo9w11s": 2,
   "merc9n": 46,
   "msg9t": 34,
   "nav9t": 17,

@@ -3,23 +3,21 @@
 _Actualizado: 5 dic 2026 (ver «Ahora»). Antes: 4 dic 2026. Antes: 30 nov 2026 (tarde). Antes: 28 nov 2026 (noche). Antes: 28 nov 2026 (tarde). Antes: 27 nov 2026 (05:00 UTC). Antes: 26 nov 2026 (09:40 UTC). Antes: 24 nov 2026 (tarde). Antes: 21 nov 2026 (media mañana). Antes: 20 nov 2026 (tarde). Antes: 14 nov 2026 (9o hecho en su rama: producción como código y ensayada —el ensayo en máquinas no corrió—; ver «Fase 9 · 9o» al final. Antes: 9g). Plan de la Fase 9: `docs/diseno/plan/fase9-apertura.md`._
 
 ## Ahora (léelo primero: ≤60 líneas; lo de abajo de «Ramas» es historia y no hace falta leerla)
-_5 dic 2026, madrugada. La sesión que orquesta sigue viva y se compacta (BD); esto es por si hay que retomar._
+_5 dic 2026. La sesión que orquesta sigue viva y se compacta (BD); esto es por si hay que retomar._
 
 **Dónde está cada cosa**
-- `main` = `pruebas` = f349698, en verde y servido: 9w-4 a 9w-9 (migraciones hasta 0274) y el paquete del CI (punta a punta en 12
-  partes + **BE**). Medido: tanda 9w-8 = corrida completa en la rama 21 min + `main` 9 min; 9w-9 29 min en total; antes ~50.
-- En la rama de trabajo, subiendo: 9w-9b (pantallas del Super Admin del reparto; Sonnet, revisado y arreglado por Opus: el dinero de otra ciudad
-  y el reclamo por un tramo ajeno) y 9w-9c (lo sensible del servidor, migraciones 0275 y 0276; Opus, revisado por Fable). Lo que quedó está en LAUNCH
-  (→ 9w-10 y → 9w-12). El 5 dic el contenedor se reinició y el primer 9w-9b se perdió (no había subido nada): se relanzó partido en esos dos.
-- 5 dic · Un commit de 9w-9b se llevó el enlace `apps/web/node_modules` del worktree (`.gitignore` decía `node_modules/` con barra, que no cubre
-  un enlace) y al unirlo borró la carpeta real de la copia principal. Arreglado (`.gitignore` sin barra, `pnpm install --offline` en la copia
-  principal) y con guardián `sinNodeModulesEnGit`.
+- `main` = `pruebas` = 1ed8b1f, en verde y servido: 9w-4 a 9w-9c (migraciones hasta 0276), el Super Admin del reparto y la ruta de mentira para
+  las pruebas servidas (`OSRM_URL` → puerto `osrm` de `pruebas/lib/puertos.cjs`; guardián `servirConRutaDeMentira`).
+- En la rama de trabajo, subiendo: 9w-11, el Mandao de quien lo pide (R-002). Servidor y migración 0277: Opus, revisado por Fable (dos arreglos
+  de dinero: la cancelación cobrada y el «Recogí» no se cruzan; la propina de después se cobra tras tomar la calificación). Pantallas, link
+  `/envio/[token]` y e2e de tres teléfonos: Sonnet, revisado y arreglado por Opus (se podía escribir solo una letra, el aviso de la propina se
+  borraba). Lo que quedó está en LAUNCH (→ 9w-10 y → 9w-12) y las 7 decisiones en REVISION.
+- Medido: tanda 9w-8 = 21 min + `main` 9 min; un cambio de herramienta ~27 min por tanda.
 - Antes de borrar un worktree, comprobar que nada de la copia principal enlaza dentro (el 4 dic se rompieron `tsc`/`turbo`).
 
 **Lo que sigue, en orden**
-1. Integrar 9w-9b y 9w-9c (lo de Sonnet lo revisa Opus; lo de Opus, Fable), capturas al fundador, una tanda: `node scripts/ci/subir.mjs
-   --dirigida` → `--subir` → `--vigilar <sha>`.
-2. 9w-11 Mandao del cliente (R-002, Sonnet); 9w-10 espera diseño; 9w-12 cierre (Fable). Plan: `docs/diseno/plan/repartidor-envios-mandao.md`.
+1. Subir 9w-11 (una tanda: `node scripts/ci/subir.mjs --dirigida` → `--subir` → `--vigilar <sha>`), limpiar sus worktrees, bases y volúmenes.
+2. 9w-10 espera diseño; 9w-12 cierre (Fable). Plan: `docs/diseno/plan/repartidor-envios-mandao.md`.
 3. Después: 9p y lo que bloquea la apertura en LAUNCH.
 
 **Del fundador (no frena)**: `docs/REVISION.md` empieza con «Para revisar — lista corta» (propina en un viaje devuelto, la llamada oculta,
