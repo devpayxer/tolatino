@@ -16482,6 +16482,10 @@ const guardianes = {
       // moverlo o cambiar su forma de entrega con el papel del equipo.
       [L + "repartidor-ofertas.ts", "reasignarTramo", P, String.raw`c, quien\.userId, l\.pide, l\.repartidor, l\.destino`, /tramo_mover\(|despacho_ofrecer\(/],
       [L + "repartidor-ofertas.ts", "reasignarTramo", N, String.raw`c, quien\.userId, l\.negocio`, /tramo_mover\(|despacho_ofrecer\(/],
+      // (4 dic · 9w-9b) Super Admin › devolver al cliente (un cobro de un tramo: lo pidió su persona, lo lleva su cuenta o es de un negocio suyo) y el libro de un
+      // repartidor (ajuste y reclamo: su propia cuenta).
+      [A + "acciones-reparto.ts", "repDevolver", P, String.raw`db\(\), s\.id, p\.pide, p\.usuario`, /devolverTramo\(/], [A + "acciones-reparto.ts", "repDevolver", N, String.raw`db\(\), s\.id, p\.negocio`, /devolverTramo\(/],
+      [A + "acciones-reparto.ts", "repAjuste", P, String.raw`db\(\), s\.id, uid`, /asientoDelEquipo\(/], [A + "acciones-reparto.ts", "repReclamo", P, String.raw`db\(\), s\.id, uid`, /asientoDelEquipo\(/],
       [L + "reparto-envios.ts", "moverTramo", P, String.raw`db\(\), String\(quien\.userId\), l\.pide, l\.repartidor`, /tramo_mover\(/],
       [L + "reparto-envios.ts", "moverTramo", N, String.raw`db\(\), String\(quien\.userId\), l\.negocio`, /tramo_mover\(/],
       [L + "reparto-envios.ts", "modoTramo", P, String.raw`db\(\), String\(quien\.userId\), l\.pide, l\.repartidor`, /tramo_modo\(/],
@@ -16593,6 +16597,7 @@ const guardianes = {
       [A + "acciones-crecimiento.ts"]: { destacadoFijar: ["fijarDestacado"], destacadoRetirar: ["retirarDestacado"], destacadoEvtFijar: ["fijarDestacadoEvento"], patrocinioTerminar: ["terminarPorAdmin"],
         patrocinioEventoTerminar: ["terminarPorAdminEvento"] },
       [A + "acciones-conciliacion.ts"]: { alertaDecidir: ["decidirRevision"], alertaNota: ["notaAlerta"], conciliacionNota: ["notaDiferencia"] }, [A + "acciones-repartidores.ts"]: { dlvResolver: ["resolverIncidencia"] },
+      [A + "acciones-reparto.ts"]: { repDevolver: [], repAjuste: [], repReclamo: [], tramoQuitar: ["reasignarTramo"] },
       [ACO]: { tomarCaso: ["abrir"], asignarCaso: ["repartir"], tomarLote: ["repartir"], equipoDeCola: [], tomarSiguiente: [],
         ...Object.fromEntries(["decidirSello", "decidirNuevo", "decidirLicencia", "decidirReclamo", "decidirCambio", "decidirDisputa", "decidirNoche", "decidirRenta", "decidirEstafa", "pausaEstafa", "decidirVivienda",
           "decidirMedios", "decidirVideo", "decidirRec", "decidirRep", "chatOcultarMensaje", "decidirChat", "crearSemilla"].map((x) => [x, ["abrir"]])),
@@ -16614,6 +16619,7 @@ const guardianes = {
       [A + "acciones-conciliacion.ts", ["conciliarOtraVez", "alertaPreguntar"], "conciliar otra vez un día entero o preguntar a la pasarela (la misma consulta del barrido, sin elegir nada); la nota de una diferencia pasa por notaDiferencia"],
       [A + "acciones-tarifas.ts", ["tarifaGuardar", "tarifaAnular", "tarifaMalTiempo", "tarifaSimular"], "la tarifa de una ciudad y su simulador: no son de un negocio ni de una persona (el dinero: adminDineroConMotivo)"],
       [A + "acciones-repartidores.ts", ["dlvAbrir", "dlvSancionar", "dlvLevantar", "dlvPausarPagos"], "lo de una persona repartidora (su persona: equipoNoActuaSobreSuPersona; pausarPagos lo pregunta con esSuPersona); abrir una incidencia no decide nada"],
+      [A + "acciones-reparto.ts", ["papelEnlace", "papelRevisar", "antDecidir"], "los papeles y los antecedentes de una persona repartidora (su persona: equipoNoActuaSobreSuPersona; revisarDocumento y decidirAntecedentes lo preguntan con esSuPersona antes de escribir); ver el archivo es un enlace de 5 minutos atado a la sesión"],
       [ACO, ["colaVisibilidad", "feriadoEquipo", "quitarFeriadoEquipo"], "quién ve cada cola y los feriados del equipo: no son de un caso"],
       [ACF, ["decidirRepUsr", "reglaCambiar", "reglaParams", "terminoAgregar", "terminoApagar", "limiteCambiar", "traduccionTope"], "una persona (su persona: equipoNoActuaSobreSuPersona) o las reglas de la auto-moderación"],
       [ACT, ["loteReportados"], "lee la lista; cada uno lo decide loteOcultarUno"],
@@ -26361,6 +26367,50 @@ const guardianes = {
     if (!/requerir\("plan", "ver"\)/.test(sinComent("apps/web/app/admin/repartidores/tarifas/page.tsx"))) falla(G, "apps/web/app/admin/repartidores/tarifas/page.tsx", 0, "la página de Tarifas exige «Planes › ver» (requerir)");
   },
 
+
+  /* 5 dic (9w-9b) · repartoAdminPantallas: las pantallas del Super Admin para lo del reparto que ya existía (envío y sus tramos, papeles, antecedentes, devolver,
+     ajuste, reclamo, «Quitar y reasignar», pagos fallidos, Costos) se mantienen como se diseñaron. (1) Cada acción de apps/web/app/admin/acciones-reparto.ts
+     comprueba la sesión (staff()) y su permiso (s.puede) antes de nada, y «Quitar y reasignar» pregunta el estado del tramo (PASOS_QUITABLES: la función de
+     siempre contesta «bien» aunque el tramo ya se recogió y no lo mueve). (2) Las lecturas de apps/web/lib/admin-reparto-9w.ts nunca traen un teléfono, una
+     huella de llamada, la llave de un archivo, el id de un reporte ni una dirección, y no usan columnas que ahí no existen o vienen vacías (operations.created_at,
+     leg_charges.operation_id: se une por delivery_legs). (3) Toda llamada a una acción de dinero, de papeles o de despacho desde una pantalla va dentro de un
+     `hacer:` de la confirmación en la página, con el motivo que escribió la persona (la variable «m»), y «Soltó antes de recoger» se muestra con su motivo y sin
+     palabras de castigo. (4) Cada acción y cada lectura tiene su llamada en pruebas/e2e/adm9w9b.cjs (ACC.nombre( / LIB.nombre(): una consulta que nadie corre
+     es una consulta que nadie sabe si existe), y cada página nueva exige su permiso (requerir). Al revés: alrevesRepartoAdmin. */
+  repartoAdminPantallas() {
+    const G = "repartoAdminPantallas", A = "apps/web/app/admin/acciones-reparto.ts", L = "apps/web/lib/admin-reparto-9w.ts", V = "apps/web/app/admin/Reparto9w.tsx", T = "pruebas/e2e/adm9w9b.cjs";
+    for (const f of [A, L, V, T]) if (!existsSync(f)) { falla(G, f, 0, "no existe"); return; }
+    const acc = sinComent(A), lib = sinComent(L), vista = sinComent(V), prueba = readFileSync(T, "utf8");
+    const trozos = acc.split(/\nexport async function /).slice(1);
+    if (trozos.length < 7) falla(G, A, 0, `no pude leer las acciones (${trozos.length})`);
+    for (const c of trozos) {
+      const n = /^(\w+)/.exec(c)?.[1] ?? "?";
+      const cuerpo = c.slice(0, c.search(/\n}\n/) > 0 ? c.search(/\n}\n/) : c.length);
+      const iStaff = cuerpo.indexOf("await staff()"), iPuede = cuerpo.indexOf("s.puede(");
+      if (iStaff < 0 || iPuede < iStaff) falla(G, A, 0, `${n}: no comprueba la sesión (await staff()) y su permiso (s.puede) antes de actuar`);
+      if (!new RegExp(`ACC\\.${n}\\(`).test(prueba)) falla(G, T, 0, `la acción ${n} no tiene su llamada ACC.${n}( en la prueba`);
+      if (n === "tramoQuitar" && !/PASOS_QUITABLES\.has\(/.test(cuerpo)) falla(G, A, 0, "tramoQuitar no pregunta el estado del tramo: reasignarTramo contesta «bien» aunque el tramo ya se recogió");
+    }
+    for (const m of lib.matchAll(/export async function (\w+)\(/g)) if (!["anotar", "ciudadDe", "partesDelTramo"].includes(m[1]) && !new RegExp(`LIB\\.${m[1]}\\(`).test(prueba)) falla(G, T, 0, `la lectura ${m[1]} no tiene su llamada LIB.${m[1]}( en la prueba`);
+    for (const m of lib.matchAll(/\b(phone|caller_hash|callee_hash|object_key|report_ref|pickup|dropoff|address|street)\b/gi)) falla(G, L, lib.slice(0, m.index).split("\n").length, `la lectura trae «${m[1]}»: ni teléfonos, ni huellas, ni llaves de archivos, ni reportes, ni direcciones`);
+    for (const m of lib.matchAll(/\bo\.created_at\b|\bc\.operation_id\b/g)) falla(G, L, lib.slice(0, m.index).split("\n").length, `«${m[0]}»: operations no tiene created_at (es shipments.created_at) y leg_charges.operation_id puede venir vacío (une por delivery_legs)`);
+    const tsx = archivos.filter((f) => /^apps\/web\/app\/admin\/[^/]+\.tsx$/.test(f));
+    for (const f of tsx) {
+      const tx = sinComent(f);
+      for (const m of tx.matchAll(/\b(repDevolver|repAjuste|repReclamo|tramoQuitar|papelRevisar|antDecidir)\(([^)]*)\)/g)) {
+        const linea = tx.slice(tx.lastIndexOf("\n", m.index) + 1, tx.indexOf("\n", m.index));
+        if (!/hacer: \(/.test(linea) || !/\bm\b/.test(m[2])) falla(G, f, tx.slice(0, m.index).split("\n").length, `${m[1]}( fuera de la confirmación en la página o sin el motivo (m) que escribió la persona`);
+      }
+    }
+    if (!/Soltó antes de recoger/.test(vista) || !/Released before pickup/.test(vista)) falla(G, V, 0, "«Soltó antes de recoger» / «Released before pickup» no está en la pantalla del envío");
+    if (!/\.suelta\b/.test(vista)) falla(G, V, 0, "la pantalla no usa la marca «suelta» del evento para mostrar lo soltado");
+    for (const m of vista.matchAll(/(penaliz|castig|strike|infracci)/gi)) falla(G, V, vista.slice(0, m.index).split("\n").length, `«${m[1]}»: soltar antes de recoger no es una sanción`);
+    const PAG = [["apps/web/app/admin/transacciones/envios/page.tsx", "tx"], ["apps/web/app/admin/transacciones/envio/[numero]/page.tsx", "tx"], ["apps/web/app/admin/colas/repartidores/page.tsx", "dlv"], ["apps/web/app/admin/confianza/antecedentes/page.tsx", "conf"], ["apps/web/app/admin/repartidores/pagos/page.tsx", "tx"]];
+    for (const [f, sec] of PAG) {
+      if (!existsSync(f)) { falla(G, f, 0, "no existe"); continue; }
+      if (!new RegExp(`requerir\\("${sec}", "ver"\\)`).test(sinComent(f))) falla(G, f, 0, `la página no exige «${sec} › ver» (requerir)`);
+    }
+  },
 
   /* 4 dic (9w-9, revisión de Opus) · pruebaSinDesempate: una prueba que elige «la primera cuenta» con `order by created_at limit 1` a secas es inestable: la semilla
      crea muchas filas en la misma transacción con el mismo created_at, y cuál sale primero cambia con el plan o el orden físico (tar9w9 dio 67/68 una vez). Toda

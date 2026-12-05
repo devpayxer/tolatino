@@ -1,0 +1,402 @@
+// 5 dic (9w-9b) · Super Admin › lo del reparto que ya existía en el servidor y no tenía pantalla, de punta a punta con los archivos REALES
+// (apps/web/lib/admin-reparto-9w.ts y app/admin/acciones-reparto.ts sobre repartidor-papeles.ts, repartidor-dinero.ts con su simulador, repartidor-ofertas.ts,
+// llamada.ts; pruebas/lib/papeles-prueba.cjs, llamada-prueba.cjs y repartidor-dinero.cjs). Cada parte en UNA transacción que se deshace al final.
+//   A. Papeles y antecedentes (Colas › Repartidores, Confianza, Repartidor 360°): la cola con «Ver» (enlace de 5 minutos), aprobar y rechazar con motivo (queda
+//      en la auditoría), decidir «consider», sin permiso / su propia persona / otra ciudad nada; y el efecto de cada llave de Configuración: docs_rep_retener_dias,
+//      antecedentes_espera_dias y antecedentes_renovar_dias.
+//   B. El envío (Transacciones › Envíos y Mandao): la línea de la búsqueda, «Soltó antes de recoger» con su motivo (no es una sanción), las llamadas sin números,
+//      «Quitar y reasignar»; el dinero (devolver al cliente, ajuste, reclamo, pagos fallidos, Costos de Connect y de las llamadas), siempre con motivo y sin
+//      tocar lo suyo; y el efecto de cada llave de Configuración › Repartidor y › Dinero y del interruptor por ciudad reparto.independientes.
+// Uso: DATABASE_URL=… node pruebas/e2e/adm9w9b.cjs   (por defecto lee la de $PRUEBAS_SECRETOS, como las demás pruebas)
+const ENT = require('../lib/entorno.cjs');
+const { cargarApp } = require('../lib/ts-servidor.cjs');
+const PAPX = require('../lib/papeles-prueba.cjs');
+const ENV = require('../lib/envios-prueba.cjs');
+const LLX = require('../lib/llamada-prueba.cjs');
+const RDM = require('../lib/repartidor-dinero.cjs');
+
+let fallas = 0, checks = 0;
+const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}`); } };
+const auditar = async (c, a) => c.query(`insert into audit_entries (actor_kind, actor_id, action, target_kind, target_id, city_id, after, reason) values ('staff', $1, $2, $3, $4, $5, $6, $7)`,
+  [a.actor, a.action, a.targetKind ?? null, a.targetId ?? null, a.city ?? null, JSON.stringify(a.after ?? null), a.reason ?? null]);
+const config = (suelta, k, n) => suelta(`insert into platform_config (key, value) values ($1, to_jsonb($2::int)) on conflict (key) do update set value = excluded.value`, [k, n]);
+
+// Las acciones del Super Admin y las lecturas de las pantallas, los archivos reales, con la sesión que ponga la prueba (SES.staff).
+function cargarReparto(B, SES, o) {
+  const stubs = {
+    'next/cache': { revalidatePath() {} }, 'apps/web/lib/db.ts': B, 'apps/web/lib/admin.ts': { auditar, staff: async () => SES.staff },
+    'apps/web/lib/idioma.ts': { idioma: async () => SES.lang ?? 'es' },
+    'apps/web/lib/llamada.ts': o.L ?? { llamadasDelTramo: async () => [], costoLlamadas: async () => ({ llamadas: 0, costo: 0, tope: 0 }) },
+    'apps/web/lib/repartidor-dinero.ts': o.RD ?? { costoConnect: async () => ({ cuentas: 0, pagos: 0, instante: 0, costo: 0, tope: 0 }) },
+    'apps/web/lib/repartidor-ofertas.ts': o.D ?? {},
+    'apps/web/lib/repartidor-papeles.ts': o.PAP ?? {},
+  };
+  return { ACC: cargarApp('apps/web/app/admin/acciones-reparto.ts', stubs), LIB: cargarApp('apps/web/lib/admin-reparto-9w.ts', stubs) };
+}
+
+async function parteA() {
+  console.log('A. Papeles y antecedentes');
+  const X = await PAPX.preparar();
+  try {
+    const { PAP, B, suelta, v1, atrasar, ana, bea, rafa, sole, cris, subir, papelesListos, pedir, verif, repartidor, avisos } = X;
+    const SES = { staff: rafa };
+    const { ACC, LIB } = cargarReparto(B, SES, { PAP });
+    const como = (s) => { SES.staff = s; };
+    const doc = async (id) => v1(`select status, reject_code, reviewed_by::text from driver_documents where id = $1::bigint`, [id]);
+    const nota = async (accion, u) => (await suelta(`select reason from audit_entries where action = $1 and target_id = $2 order by audit_entries.id desc limit 1`, [accion, u])).rows[0]?.reason ?? null;
+
+    console.log('\n1. La cola de papeles y «Ver»');
+    const lic = await subir(ana, 'license'), seg = await subir(ana, 'insurance'), reg = await subir(ana, 'registration'), lib = await subir(bea, 'license');
+    const cola = await PAP.documentosPorRevisar(rafa);
+    ok([lic, seg, reg, lib].every((d) => d.ok && cola.filas.some((f) => f.id === d.id)), 'los cuatro documentos subidos esperan en la cola del equipo');
+    ok(!JSON.stringify(cola).includes('privado/'), 'la cola nunca lleva la llave del archivo');
+    como(rafa);
+    const e1 = await ACC.papelEnlace(lic.id);
+    ok(e1.ok && /^\/api\/repartidor\/documento\/\d+\?h=\d+&f=[a-f0-9]{64}$/.test(e1.url), `«Ver»: un enlace firmado de 5 minutos (${e1.ok ? e1.url.slice(0, 40) : e1.mensaje}…)`);
+    como(cris);
+    ok(!(await ACC.papelEnlace(lic.id)).ok, '«Ver» desde otra ciudad: no hay enlace');
+    ok((await PAP.documentosPorRevisar(cris)).filas.every((f) => f.ciudad === 'alw'), 'la cola de otra ciudad no trae lo de Hazleton');
+
+    console.log('\n2. Aprobar y rechazar, siempre con su nota');
+    como(rafa);
+    const a1 = await ACC.papelRevisar(lic.id, true, null, 'Se lee bien y está vigente');
+    ok(a1.ok && (await doc(lic.id)).status === 'approved' && (await doc(lic.id)).reviewed_by === rafa.id, 'aprobar: queda aprobado y con quién lo revisó');
+    ok((await nota('repartidor.documento.nota_aprobar', ana)) === 'Se lee bien y está vigente', 'la nota de quien aprueba queda en la auditoría');
+    const a2 = await ACC.papelRevisar(seg.id, false, 'ilegible', 'Foto borrosa en el borde');
+    const ds = await doc(seg.id);
+    ok(a2.ok && ds.status === 'rejected' && ds.reject_code === 'ilegible', `rechazar: queda rechazado con su motivo de la lista (${ds.reject_code})`);
+    ok((await nota('repartidor.documento.nota_rechazar', ana)) === 'Foto borrosa en el borde', 'la nota de quien rechaza queda en la auditoría');
+    ok(avisos.some((a) => a.u === ana && a.tpl === 'drv_doc_revisado'), 'a la persona le llega el aviso con el motivo');
+    const a3 = await ACC.papelRevisar(reg.id, false, 'inventado', 'x');
+    ok((await doc(reg.id)).status !== 'approved', `un motivo que no está en la lista no aprueba nada (${a3.ok ? 'rechazado sin motivo' : a3.mensaje})`);
+    como(sole);
+    ok(!sole.puede('dlv', 'aprobar') && !(await ACC.papelRevisar(lib.id, true, null, 'Intento')).ok && (await doc(lib.id)).status === 'pending', 'soporte (solo ver) no revisa: queda pendiente');
+    como(cris);
+    ok(!(await ACC.papelRevisar(lib.id, true, null, 'Otra ciudad')).ok && (await doc(lib.id)).status === 'pending', 'otra ciudad no revisa lo de Hazleton');
+    como({ ...rafa, id: bea });
+    ok(!(await ACC.papelRevisar(lib.id, true, null, 'Mi propio papel')).ok && (await doc(lib.id)).status === 'pending', 'el equipo no revisa los papeles de su propia persona');
+
+    console.log('\n3. Antecedentes: lo decide Confianza');
+    await papelesListos(bea);
+    const pb = await pedir(bea);
+    await PAP.simCompletarAntecedentes(bea, pb.inv, 'consider');
+    como(rafa);
+    const lista = await LIB.antecedentesPorDecidir(rafa);
+    const fila = lista.find((x) => x.id === pb.verificacion);
+    ok(!!fila && fila.personaId === bea && fila.estado === 'consider' && fila.suya === false, 'la verificación «consider» espera su decisión');
+    ok(!/report|reporte_|ref/i.test(Object.keys(fila ?? {}).join(',')) && !JSON.stringify(fila).includes('rep_sim_'), 'solo estado y fechas: nunca el reporte');
+    ok((await LIB.antecedentesPorDecidir({ ...rafa, id: bea })).find((x) => x.id === pb.verificacion)?.suya === true, 'si la persona es la suya, la fila lo dice (no puede decidirla)');
+    ok((await LIB.antecedentesPorDecidir(cris)).every((x) => x.ciudad === 'alw'), 'otra ciudad no ve las de Hazleton');
+    ok(!sole.puede('conf', 'ver') ? (await LIB.antecedentesPorDecidir(sole)).length === 0 : true, 'sin «Confianza › ver» no hay nada');
+    como({ ...rafa, id: bea });
+    ok(!(await ACC.antDecidir(pb.verificacion, 'approve', 'Mi propia verificación')).ok && (await verif(pb.verificacion)).status === 'consider', 'el equipo no decide la verificación de su propia persona');
+    como(cris);
+    ok(!(await ACC.antDecidir(pb.verificacion, 'approve', 'Otra ciudad')).ok && (await verif(pb.verificacion)).status === 'consider', 'otra ciudad no la decide');
+    como(rafa);
+    ok(!(await ACC.antDecidir(pb.verificacion, 'inventada', 'Rara')).ok && (await verif(pb.verificacion)).status === 'consider', 'una decisión que no existe no cambia nada');
+    const d1 = await ACC.antDecidir(pb.verificacion, 'adverse', 'Revisamos el reporte con la persona');
+    const w = await verif(pb.verificacion);
+    ok(d1.ok && w.status === 'adverse_pending' && w.decided_by === rafa.id, 'paso 1 de la decisión adversa: el aviso previo y la espera');
+    ok((await nota('repartidor.antecedentes.nota', bea)) === 'Revisamos el reporte con la persona', 'la nota de quien decide queda en la auditoría');
+    ok(!(await LIB.antecedentesPorDecidir(rafa)).some((x) => x.id === pb.verificacion && x.estado === 'consider'), 'ya no espera la primera decisión');
+
+    console.log('\n4. Cada llave de Configuración tiene su efecto');
+    // antecedentes_espera_dias: los días HÁBILES entre el aviso previo y el final los pone la base con esta llave.
+    const espera = async (u, dias) => {
+      await config(suelta, 'antecedentes_espera_dias', dias);
+      await papelesListos(u);
+      const p = await pedir(u);
+      await PAP.simCompletarAntecedentes(u, p.inv, 'consider');
+      const r = await ACC.antDecidir(p.verificacion, 'adverse', 'Prueba de la espera');
+      const v = await verif(p.verificacion);
+      const igual = (await v1(`select dias_habiles_despues($1::timestamptz, $2::int, 'hzl') = $3::timestamptz as x`, [v.pre_adverse_at, dias, v.adverse_wait_until])).x;
+      return { r, v, igual };
+    };
+    const ceci = await repartidor('Ceci'), dino = await repartidor('Dino');
+    const c12 = await espera(ceci, 12), c5 = await espera(dino, 5);
+    ok(c12.r.ok && c5.r.ok && c12.igual && c5.igual && new Date(c12.v.adverse_wait_until) > new Date(c5.v.adverse_wait_until), 'antecedentes_espera_dias: 12 días hábiles esperan más que 5, y la base cuenta justo los que dice la llave');
+    // antecedentes_renovar_dias: cuándo vuelve a pedirse la verificación de quien salió «clear».
+    const renueva = async (u, dias) => {
+      await config(suelta, 'antecedentes_renovar_dias', dias);
+      await papelesListos(u);
+      const p = await pedir(u);
+      await PAP.simCompletarAntecedentes(u, p.inv, 'clear');
+      return (await v1(`select (renew_due - hoy_en_ciudad('hzl')) as d from driver_background_checks where id = $1::bigint`, [p.verificacion])).d;
+    };
+    const eli = await repartidor('Eli'), fer = await repartidor('Fer');
+    const r200 = await renueva(eli, 200), r500 = await renueva(fer, 500);
+    ok(r200 === 200 && r500 === 500, `antecedentes_renovar_dias: la renovación cae a los días de la llave (${r200} y ${r500})`);
+    // docs_rep_retener_dias: cuánto se guarda el archivo de un documento que ya no vale.
+    await atrasar(`update driver_documents set updated_at = now() - interval '40 days' where id = $1::bigint`, [seg.id]);
+    await config(suelta, 'docs_rep_retener_dias', 90);
+    await PAP.barrerPapeles();
+    const g90 = (await doc(seg.id)).status;
+    await config(suelta, 'docs_rep_retener_dias', 30);
+    await PAP.barrerPapeles();
+    const g30 = (await doc(seg.id)).status;
+    ok(g90 === 'rejected' && g30 === 'purged', `docs_rep_retener_dias: con 90 días el rechazado de hace 40 se guarda (${g90}); con 30 se purga (${g30})`);
+  } finally { await X.cerrar(); }
+}
+
+async function parteB() {
+  console.log('\nB. El envío, el dinero y el despacho');
+  if (!process.env.AUTH_SECRET || process.env.AUTH_SECRET.length < 32) process.env.AUTH_SECRET = `prueba-9w9b-${require('crypto').randomBytes(24).toString('hex')}`;
+  const X = await ENV.preparar();
+  try {
+    await X.suelta(`update feature_flags set enabled = true, scope = 'all' where key = 'reparto.llamada_oculta'`);
+    const { L } = LLX.montarLlamada(X);
+    const { B, suelta, v1, atrasar, E, D, nuevo, tramos, abrir, asignar, estado, recorrer, pide, indep, uIndep, otroRep, uOtroRep, admin, P, lugar, conPapeles, punto, usuario, retener, falla } = X;
+    const M = RDM.montar(B);
+    await RDM.encender(v1);
+    const S = { id: admin, role: 'admin', cities: [], puede: () => true };
+    const SOLO_VER = { ...S, puede: (s, a) => s === 'tx' && a === 'ver' };
+    const SES = { staff: S };
+    const { ACC, LIB } = cargarReparto(B, SES, { L, RD: M.RD, D });
+    const como = (s) => { SES.staff = s; };
+    const nota = async (accion, id) => (await suelta(`select reason from audit_entries where action = $1 and target_id = $2 order by audit_entries.id desc limit 1`, [accion, id])).rows[0]?.reason ?? null;
+    // Un independiente más (con sus papeles y su punto) y un Mandao aceptado por quien se elija: cada repartidor lleva uno a la vez.
+    const nuevoIndep = async (n, pt) => {
+      const u = await usuario(n);
+      await suelta(`insert into driver_profiles (user_id, city_id, display_name, vehicle_make, vehicle_model, vehicle_color, online, last_geom)
+        values ($1, 'hzl', $2, 'Toyota', 'Corolla', 'Gris', true, st_setsrid(st_makepoint($3, $4), 4326)::geography)`, [u, `${n} Prueba`, pt.lng, pt.lat]);
+      const d = (await v1(`insert into delivery_drivers (kind, user_id, display_name, status) values ('independent', $1, $2, 'active') returning id::text`, [u, `${n} Prueba`])).id;
+      await conPapeles(u); await punto(u, pt);
+      return { u, d };
+    };
+    const mandaoCon = async (rep) => {
+      const x = await nuevo({ userId: pide }, { ciudad: 'hzl', tipo: 'fetch', miLugar: lugar(P.sur, '300 S Church St') });
+      if (!x.ok) throw new Error(`mandao: ${x.msg.es}`);
+      const [l] = await tramos(x.id);
+      const c = await abrir(x.id, l.id); if (!c.ok) throw new Error(`abrir: ${c.msg.es}`);
+      const a = await asignar(l.id, rep); if (!a.ok) throw new Error(`asignar: ${a.msg.es}`);
+      return { op: x.id, numero: x.numero, leg: l.id };
+    };
+    const tomas = await nuevoIndep('Tomás', P.centro);
+
+    console.log('\n1. El detalle del envío');
+    const m = await mandaoCon(indep);
+    const e = await LIB.envioDe(S, m.numero);
+    const t = e?.tramos[0];
+    ok(!!e && e.tramos.length === 1 && t.estado === 'accepted' && t.repartidor === 'Inés Prueba', `el envío con su tramo aceptado por Inés (${t?.estado})`);
+    ok(t.busquedas.length >= 1 && t.busquedas[0].ofrecidos.some((o) => o.repartidor === 'Inés Prueba' && o.resultado === 'accepted'), 'la línea de la búsqueda: a quién se le ofreció y que lo aceptó');
+    ok(!/\+?1?\d{10}|caller|callee|hash|\b570\d{7}\b/.test(JSON.stringify(e)), 'el detalle nunca lleva un teléfono, una huella ni una dirección');
+    ok(e.puede.devolver && e.puede.quitar && e.puede.llamadas && t.puedeQuitar && !e.suyo, 'con «Transacciones › aprobar» puede devolver, quitar y mirar las llamadas');
+    como(SOLO_VER);
+    const v = await LIB.envioDe(SOLO_VER, m.numero);
+    ok(!!v && !v.puede.devolver && !v.puede.quitar && !v.tramos[0].puedeQuitar, 'con solo «ver», el detalle se lee y nada se puede cambiar');
+    ok((await LIB.envioDe({ ...S, puede: () => false }, m.numero)) === null && (await LIB.envioDe({ ...S, cities: ['alw'] }, m.numero)) === null && (await LIB.envioDe(S, 'nada; drop')) === null, 'sin permiso, de otra ciudad o con un número raro: no hay detalle');
+    ok((await LIB.envioDe({ ...S, id: pide }, m.numero)).suyo === true && (await LIB.envioDe({ ...S, id: pide }, m.numero)).puede.quitar === false, 'si el envío lo pidió su propia persona, el detalle lo dice y no deja cambiarlo');
+    const lista = await LIB.listaEnvios(S, null, null);
+    ok(lista.filas.some((f) => f.numero === m.numero && f.servicio === 'mandao'), 'la lista de Envíos y Mandao trae el envío');
+    ok((await LIB.listaEnvios(S, m.numero, null)).filas.length === 1 && (await LIB.listaEnvios({ ...S, cities: ['alw'] }, m.numero, null)).filas.length === 0, 'buscarlo por su número da uno, y de otra ciudad ninguno');
+    ok((await LIB.listaEnvios({ ...S, puede: () => false }, null, null)).filas.length === 0, 'sin «Transacciones › ver», la lista está vacía');
+
+    console.log('\n2. Las llamadas, sin números');
+    como(S);
+    const p = await L.pedirLlamada({ userId: uIndep }, m.leg, 'requester');
+    const e2 = await LIB.envioDe(S, m.numero);
+    const ll = e2.tramos[0].llamadas;
+    ok(p.ok && ll.length === 1 && ll[0].de === 'driver' && ll[0].a === 'requester' && Object.keys(ll[0]).sort().join(',') === 'a,costoCents,creada,de,duracion,estado,motivo', 'la llamada del repartidor a quien pidió: quién llamó a quién, cuándo, estado y costo, sin números');
+    ok((await LIB.envioDe(SOLO_VER, m.numero)).tramos[0].llamadas.length === 1 && (await LIB.envioDe({ ...S, puede: (s, a) => s === 'plan' }, m.numero)) === null, 'las ve quien ve Transacciones; quien no, ni el envío');
+
+    console.log('\n3. «Soltó antes de recoger» (no es una sanción)');
+    const s1 = await D.soltarTramo(uIndep, m.leg, 'Se me ponchó la goma');
+    const e3 = await LIB.envioDe(S, m.numero);
+    const ev = e3.tramos[0].eventos.find((x) => x.suelta);
+    ok(s1.ok && !!ev && ev.nota === 'Se me ponchó la goma' && ev.papel === 'driver', 'el evento de soltar sale marcado y con el motivo que escribió');
+    ok(e3.tramos[0].eventos.filter((x) => x.suelta).length === 1 && !e3.tramos[0].eventos.some((x) => x.suelta && x.papel !== 'driver'), 'solo lo que el repartidor devolvió a «buscando» desde aceptado o la recogida es «soltó»');
+    ok((await v1(`select repartidor_sancionado($1::uuid) as s`, [uIndep])).s === null, 'soltar antes de recoger no deja ninguna sanción');
+
+    console.log('\n4. Quitar y reasignar');
+    const m3 = await mandaoCon(indep);
+    como(SOLO_VER);
+    ok(!(await ACC.tramoQuitar(m3.leg, 'Sin permiso')).ok && await estado(m3.leg) === 'accepted', 'sin «Transacciones › aprobar» no se quita');
+    como({ ...S, cities: ['alw'] });
+    ok(!(await ACC.tramoQuitar(m3.leg, 'Otra ciudad')).ok && await estado(m3.leg) === 'accepted', 'otra ciudad no lo quita');
+    como({ ...S, id: pide });
+    ok(!(await ACC.tramoQuitar(m3.leg, 'Es mi envío')).ok && await estado(m3.leg) === 'accepted', 'el equipo no quita ni reasigna lo que pidió su propia persona');
+    como(S);
+    ok(!(await ACC.tramoQuitar(m3.leg, '')).ok && await estado(m3.leg) === 'accepted', 'sin motivo no se quita');
+    const q1 = await ACC.tramoQuitar(m3.leg, 'El repartidor no contesta');
+    ok(q1.ok && ['searching', 'offered'].includes(await estado(m3.leg)), `quitar: el tramo vuelve a buscar (${await estado(m3.leg)})`);
+    ok((await v1(`select count(*)::int as n from delivery_leg_events where leg_id = $1::bigint and actor_role = 'admin' and to_status = 'searching' and note = 'El repartidor no contesta'`, [m3.leg])).n === 1, 'el motivo queda en el historial del tramo (y la función real lo audita)');
+    const e4 = await LIB.envioDe(S, m3.numero);
+    ok(e4.tramos[0].repartidor === null && e4.tramos[0].puedeQuitar === true, 'el detalle ya no muestra al repartidor y se puede volver a quitar lo que busque');
+    const m4 = await mandaoCon(tomas.d);
+    await E.moverTramo({ userId: tomas.u, papel: 'driver' }, m4.leg, 'at_pickup');
+    const f1 = await E.pruebaTramo(tomas.u, m4.leg, 'recogida', await X.foto(tomas.u, { leg: m4.leg }));
+    await E.moverTramo({ userId: tomas.u, papel: 'driver' }, m4.leg, 'picked_up', { bolsa: { revisados: 3, total: 3 } });
+    const pu = (await LIB.envioDe(S, m4.numero)).tramos[0].puedeQuitar, qt = await ACC.tramoQuitar(m4.leg, 'Tarde');
+    ok(f1.ok && pu === false && !qt.ok && await estado(m4.leg) === 'picked_up', `después de recoger ya no se quita (foto ${f1.ok}, puedeQuitar ${pu}, quitar «${qt.mensaje}», ${await estado(m4.leg)})`);
+
+    console.log('\n5. El dinero: devolver al cliente, ajuste y reclamo');
+    // Un tramo entregado y cobrado de verdad (retenido por el simulador, cobrado al entregar): la devolución sale por la pasarela del simulador.
+    const mm = await nuevo({ userId: pide }, { ciudad: 'hzl', tipo: 'fetch', miLugar: lugar(P.sur, '300 S Church St') });
+    const [t0] = await tramos(mm.id);
+    const cot = await E.cotizarTramos(mm.id);
+    const qid = (await tramos(mm.id))[0].q;
+    const ret = await M.RD.retenerTramo({ tramo: t0.id, clase: 'leg', quien: pide, pm: RDM.PM, llave: `adm9b-${t0.id}`, cotizacion: qid });
+    ok(cot.ok && ret.ok, `el tramo retiene el cobro del cliente en el simulador (${ret.ok ? ret.estado : JSON.stringify(ret.msg)})`);
+    const ab = await abrir(mm.id, t0.id);
+    const pasos = await recorrer(t0.id, otroRep, uOtroRep);
+    const cb = await M.RD.cobrarTramo(ret.cobro, uOtroRep);
+    ok(ab.ok && pasos.at(-1) === 'delivered' && cb.ok, `entregado y cobrado (${cb.ok ? 'captured' : JSON.stringify(cb.msg)})`);
+    const cobro = async () => v1(`select status, amount_cents::int as monto, refunded_cents::int as dev from leg_charges where id = $1::bigint`, [ret.cobro]);
+    const libro = async () => (await v1(`select coalesce(sum(amount_cents), 0)::int as s from driver_ledger where user_id = $1::uuid`, [uOtroRep])).s;
+    const e5 = await LIB.envioDe(S, mm.numero);
+    ok(e5.tramos[0].cobros.length === 1 && e5.tramos[0].cobros[0].estado === 'captured' && e5.tramos[0].cobros[0].devuelto === 0 && !!e5.tramos[0].cobros[0].repartidor, 'el detalle muestra el cobro cobrado, con su repartidor y lo devuelto');
+    const L0 = await libro();
+    como(SOLO_VER);
+    ok(!(await ACC.repDevolver(ret.cobro, '1.00', 'Sin permiso', 'a-1')).ok && (await cobro()).dev === 0, 'devolver: sin «Transacciones › aprobar» no sale nada');
+    como({ ...S, cities: ['alw'] });
+    ok(!(await ACC.repDevolver(ret.cobro, '1.00', 'Otra ciudad', 'a-2')).ok && (await cobro()).dev === 0, 'devolver: otra ciudad no ve ese cobro');
+    como({ ...S, id: pide });
+    ok(!(await ACC.repDevolver(ret.cobro, '1.00', 'Lo pedí yo', 'a-3')).ok && (await cobro()).dev === 0, 'devolver: el equipo no devuelve lo que pidió su propia persona');
+    como({ ...S, id: uOtroRep });
+    ok(!(await ACC.repDevolver(ret.cobro, '1.00', 'Lo llevé yo', 'a-4')).ok && (await cobro()).dev === 0, 'devolver: ni lo que lleva su propia cuenta');
+    como(S);
+    ok(!(await ACC.repDevolver(ret.cobro, '1.00', '', 'a-5')).ok && !(await ACC.repDevolver(ret.cobro, '1.00', 'ab', 'a-5')).ok && (await cobro()).dev === 0, 'devolver: sin motivo (o de dos letras) no sale nada');
+    ok(!(await ACC.repDevolver(ret.cobro, '0', 'Monto cero', 'a-6')).ok && !(await ACC.repDevolver(ret.cobro, '99999', 'Más de lo cobrado', 'a-7')).ok && !(await ACC.repDevolver('abc', '1', 'Cobro raro', 'a-8')).ok && (await cobro()).dev === 0, 'devolver: monto cero, de más o un cobro inventado, nada');
+    const d1 = await ACC.repDevolver(ret.cobro, '1.50', 'El cliente reclamó la tardanza', 'b-1');
+    const c1 = await cobro();
+    ok(d1.ok && c1.dev === 150 && c1.status === 'partially_refunded', `devolver 1.50 con motivo: sale por la pasarela (${c1.status}, ${c1.dev})`);
+    ok((await nota('repartidor.devolver_tramo', ret.cobro)) === 'El cliente reclamó la tardanza', 'el motivo queda en la auditoría');
+    await ACC.repDevolver(ret.cobro, '1.50', 'El cliente reclamó la tardanza', 'b-1');
+    ok((await cobro()).dev === 150, 'repetir el mismo toque (la misma llave) no devuelve dos veces');
+    ok((await libro()) === L0, 'devolver al cliente no le quita nada al repartidor (To’Latino lo absorbe)');
+    const e6 = await LIB.envioDe(S, mm.numero);
+    ok(e6.tramos[0].cobros[0].devuelto === 150, 'el detalle ya muestra lo devuelto');
+
+    como(SOLO_VER);
+    ok(!(await ACC.repAjuste(uOtroRep, '5', 'Sin permiso', 'c-1')).ok && (await libro()) === L0, 'ajuste: sin «Transacciones › aprobar» no mueve el libro');
+    como({ ...S, id: uOtroRep });
+    ok(!(await ACC.repAjuste(uOtroRep, '5', 'Mi propia cuenta', 'c-2')).ok && (await libro()) === L0, 'ajuste: el equipo no ajusta su propia cuenta');
+    como(S);
+    ok(!(await ACC.repAjuste(uOtroRep, '5', '', 'c-3')).ok && !(await ACC.repAjuste(uOtroRep, '0', 'Cero', 'c-3')).ok && !(await ACC.repAjuste('no-es-una-cuenta', '5', 'Cuenta rara', 'c-3')).ok && (await libro()) === L0, 'ajuste: sin nota, en cero o a una cuenta inventada, nada');
+    const j1 = await ACC.repAjuste(uOtroRep, '5.00', 'Bono por esperar en el negocio', 'd-1');
+    ok(j1.ok && (await libro()) === L0 + 500 && (await nota('repartidor.ajuste', uOtroRep)) === 'Bono por esperar en el negocio', 'ajuste de +5.00 con nota: el libro sube y queda en la auditoría');
+    await ACC.repAjuste(uOtroRep, '5.00', 'Bono por esperar en el negocio', 'd-1');
+    ok((await libro()) === L0 + 500, 'el mismo toque no ajusta dos veces');
+    ok(!(await ACC.repAjuste(uOtroRep, '-900', 'Más de lo que tiene', 'd-2')).ok && (await libro()) === L0 + 500, 'un ajuste que dejaría el saldo bajo cero no se hace');
+    const k1 = await ACC.repReclamo(uOtroRep, t0.id, '1.00', 'Entregó sin la bolsa completa', 'e-1');
+    ok(k1.ok && (await libro()) === L0 + 400 && (await v1(`select count(*)::int as n from driver_ledger where user_id = $1::uuid and kind = 'clawback' and leg_id = $2::bigint and amount_cents = -100`, [uOtroRep, t0.id])).n === 1, 'reclamo de 1.00 de ese tramo: baja el libro, siempre negativo y atado al tramo');
+    ok((await nota('repartidor.reclamo', uOtroRep)) === 'Entregó sin la bolsa completa', 'la nota del reclamo queda en la auditoría');
+    ok(!(await ACC.repReclamo(uOtroRep, 'no', '1.00', 'Sin tramo', 'e-2')).ok && !(await ACC.repReclamo(uOtroRep, t0.id, '1.00', '', 'e-3')).ok && (await libro()) === L0 + 400, 'reclamo: sin tramo o sin nota, nada');
+    como({ ...S, id: uOtroRep });
+    ok(!(await ACC.repReclamo(uOtroRep, t0.id, '1.00', 'Mi propia cuenta', 'e-4')).ok && (await libro()) === L0 + 400, 'reclamo: el equipo no reclama a su propia cuenta');
+    como(S);
+    const tr = await LIB.tramosDeRepartidor(S, uOtroRep);
+    ok(tr.some((x) => x.id === t0.id && x.numero === mm.numero) && (await LIB.tramosDeRepartidor({ ...S, puede: () => false }, uOtroRep)).length === 0 && (await LIB.tramosDeRepartidor({ ...S, cities: ['alw'] }, uOtroRep)).length === 0, 'los tramos para elegir el del reclamo: los suyos, y solo con permiso y de su ciudad');
+
+    console.log('\n6. Pagos fallidos y Costos');
+    const sufijo = Date.now();
+    const pago = async (u, clase, monto, estado, n) => {
+      const semana = clase === 'weekly' ? '2099-W01' : null;
+      return atrasar(`insert into driver_payouts (user_id, city_id, kind, week, amount_cents, stripe_account_id, transfer_id, payout_id, status, idempotency_key, simulated, transferred_at, failed_at, failure_code)
+        values ($1, 'hzl', $2, $3, $4, $5, $6, $7, $8, $9, true, now(), $10, $11) returning id::text`,
+        [u, clase, semana, monto, `acct_sim_9b-${sufijo}`, `tr_sim_9b-${sufijo}-${n}`, `po_sim_9b-${sufijo}-${n}`, estado, semana ? `weekly:${u}:${semana}` : `adm9b-${sufijo}-${n}`, estado === 'failed' ? new Date() : null, estado === 'failed' ? 'account_closed' : null]);
+    };
+    const antes = await LIB.pagosFallidos(S);
+    const pf = (await pago(uIndep, 'weekly', 4000, 'failed', 1)).rows[0].id;
+    await pago(uOtroRep, 'instant', 1000, 'in_transit', 2);
+    const des = await LIB.pagosFallidos(S);
+    const fx = des.filas.find((x) => x.id === pf);
+    ok(!!fx && fx.estado === 'failed' && fx.codigo === 'account_closed' && fx.monto === 4000 && fx.repartidor.startsWith('Inés') && des.enCamino === antes.enCamino + 1, 'pagos fallidos: el que el banco devolvió, con su código; y cuántos van en camino');
+    ok((await LIB.pagosFallidos({ ...S, cities: ['alw'] })).filas.every((x) => x.ciudad === 'alw') && (await LIB.pagosFallidos({ ...S, puede: () => false })).filas.length === 0, 'por ciudad del rol y solo con «Transacciones › ver»');
+    // Costos › Connect: cada llave cambia la cuenta; la fórmula la pone la base.
+    const costo = async () => (await LIB.costosDelMes(S)).connect;
+    const formula = (c, cuenta, pg, bp) => c.cuentas * cuenta + c.pagos * pg + Math.ceil((c.instante * bp) / 10000);
+    await config(suelta, 'connect_cuenta_mes_cents', 200); await config(suelta, 'connect_pago_cents', 25); await config(suelta, 'connect_instant_bp', 150);
+    const c0 = await costo();
+    ok(c0.cuentas >= 2 && c0.pagos >= 2 && c0.instante >= 1000 && c0.costo === formula(c0, 200, 25, 150), `Costos › Connect: ${c0.cuentas} cuentas, ${c0.pagos} pagos, ${c0.instante} al instante: el costo sale de la fórmula (${c0.costo})`);
+    await config(suelta, 'connect_cuenta_mes_cents', 300);
+    const c1b = await costo();
+    ok(c1b.costo - c0.costo === c0.cuentas * 100 && c1b.costo === formula(c1b, 300, 25, 150), 'connect_cuenta_mes_cents: subir 100 sube el costo por cada cuenta');
+    await config(suelta, 'connect_pago_cents', 45);
+    const c2 = await costo();
+    ok(c2.costo - c1b.costo === c0.pagos * 20 && c2.costo === formula(c2, 300, 45, 150), 'connect_pago_cents: subir 20 sube el costo por cada pago');
+    await config(suelta, 'connect_instant_bp', 400);
+    const c3 = await costo();
+    ok(c3.costo > c2.costo && c3.costo === formula(c3, 300, 45, 400), 'connect_instant_bp: más puntos base, más costo de lo que salió al instante');
+    await config(suelta, 'connect_tope_mes_cents', 12345);
+    ok((await costo()).tope === 12345 && (await LIB.costosDelMes(S)).connect.costo === c3.costo, 'connect_tope_mes_cents: la pantalla muestra el aviso que dice la llave');
+    ok((await LIB.costosDelMes({ ...S, puede: () => false })) === null, 'sin «Transacciones › ver» no hay Costos');
+    await config(suelta, 'llamada_tope_mes_cents', 7777);
+    const cl = (await LIB.costosDelMes(S)).llamadas, cm = await v1(`select llamadas, costo_cents::int as costo from llamada_costo_mes()`);
+    ok(cl.llamadas === cm.llamadas && cl.costo === cm.costo && cl.tope === 7777, `Costos › Llamadas: lo que dice la base del mes (${cl.llamadas} llamadas, ${cl.costo}) y el tope de la llave (${cl.tope})`);
+
+    console.log('\n7. Configuración › Repartidor');
+    const uno = async (leg) => (await suelta(`select user_id::text as u from despacho_candidatos($1::bigint, 'uno')`, [leg])).rows.map((x) => x.u);
+    const mandao = async () => { const x = await nuevo({ userId: pide }, { ciudad: 'hzl', tipo: 'fetch', miLugar: lugar(P.sur, '300 S Church St') }); if (!x.ok) throw new Error(`mandao: ${x.msg.es}`); const [l] = await tramos(x.id); return { ...x, leg: l.id }; };
+    const abrirConDinero = async (x) => { await abrir(x.id, x.leg); await retener(x.leg); };
+    // despacho_punto_seg: cuánto vale el último punto de un independiente para ser candidato.
+    const mp = await mandao();
+    await abrirConDinero(mp);
+    ok((await uno(mp.leg)).length >= 1, 'un independiente con su punto fresco es candidato');
+    await atrasar(`update driver_profiles set last_point_at = now() - interval '100 seconds' where user_id = any($1::uuid[])`, [[uIndep, uOtroRep]]);
+    await config(suelta, 'despacho_punto_seg', 600);
+    const l600 = (await uno(mp.leg)).length;
+    await config(suelta, 'despacho_punto_seg', 60);
+    const l60 = (await uno(mp.leg)).length;
+    ok(l600 >= 1 && l60 === 0, `despacho_punto_seg: un punto de hace 100 s vale con 600 (${l600} candidatos) y no con 60 (${l60})`);
+    await config(suelta, 'despacho_punto_seg', 120);
+    await punto(uIndep, P.sur); await punto(uOtroRep, P.norte);
+    // despacho_programado_min: cuántos minutos antes de la ventana empieza a buscar un programado.
+    const pr = await mandao();
+    await E.cotizarTramos(pr.id);
+    await atrasar(`update shipments set when_mode = 'later', window_start = now() + interval '60 minutes', window_end = now() + interval '90 minutes' where operation_id = $1::bigint`, [pr.id]);
+    await atrasar(`update delivery_legs set status = 'scheduled' where id = $1::bigint`, [pr.leg]);
+    const programados = async () => (await suelta(`select leg_id::text as l from despacho_programados()`)).rows.map((x) => x.l);
+    await config(suelta, 'despacho_programado_min', 20);
+    const p20 = (await programados()).includes(pr.leg);
+    const e20 = await estado(pr.leg);
+    await config(suelta, 'despacho_programado_min', 90);
+    const p90 = (await programados()).includes(pr.leg);
+    ok(!p20 && e20 === 'scheduled' && p90 && await estado(pr.leg) === 'searching', `despacho_programado_min: con 20 minutos el de dentro de una hora espera (${e20}); con 90 empieza a buscar (${await estado(pr.leg)})`);
+    // despacho_ronda_n: a cuántos a la vez cuando la ronda se abre a varios. Un tercer independiente para que haya más candidatos que la llave.
+    await nuevoIndep('Uma', P.norte);
+    const hastaTres = async (x) => {
+      await abrirConDinero(x);
+      await D.ronda(x.leg);
+      for (let i = 0; i < 8; i++) {
+        const o = await v1(`select id::text, phase from delivery_offers where leg_id = $1::bigint and status = 'open'`, [x.leg]);
+        if (!o) return null;
+        if (o.phase === 'tres') return (await suelta(`select count(*)::int as n from delivery_offer_targets where offer_id = $1::bigint`, [o.id])).rows[0].n;
+        await atrasar(`update delivery_offers set expires_at = now() - interval '1 second' where id = $1::bigint`, [o.id]);
+        await D.barrerDespacho();
+      }
+      return null;
+    };
+    await config(suelta, 'despacho_ronda_n', 2);
+    const r2 = await hastaTres(await mandao());
+    await config(suelta, 'despacho_ronda_n', 3);
+    const r3 = await hastaTres(await mandao());
+    ok(r2 === 2 && r3 === 3, `despacho_ronda_n: con 2 la ronda a varios sale a ${r2}; con 3, a ${r3}`);
+    // despacho_vencidas_desconectan: lo prueba pruebas/alreves/alrevesDespacho.cjs (A7: con la llave en 2, la segunda vencida seguida desconecta y rechazar corta la racha).
+    const cfgV = (await v1(`select cfg_int('despacho_vencidas_desconectan') as n`)).n;
+    ok(cfgV >= 2 && cfgV <= 10, `despacho_vencidas_desconectan: la llave existe con su rango y su efecto lo prueba alrevesDespacho (hoy ${cfgV})`);
+
+    console.log('\n8. El interruptor por ciudad reparto.independientes');
+    const mi = await mandao();
+    await abrirConDinero(mi);
+    const permitido = async () => (await v1(`select despacho_indep_permitido($1::bigint) as x`, [mi.leg])).x;
+    await suelta(`update feature_flags set enabled = true, scope = 'city', cities = array['alw'] where key = 'reparto.independientes'`);
+    const soloOtra = await permitido();
+    await suelta(`update feature_flags set enabled = true, scope = 'city', cities = array['hzl'] where key = 'reparto.independientes'`);
+    const soloHzl = await permitido();
+    await suelta(`update feature_flags set enabled = false where key = 'reparto.independientes'`);
+    const apagado = await permitido();
+    ok(soloOtra === false && soloHzl === true && apagado === false, `reparto.independientes: prendido solo en Allentown no deja ofrecer en Hazleton (${soloOtra}); solo en Hazleton, sí (${soloHzl}); apagado, no (${apagado})`);
+    const sin = await falla(`insert into driver_documents (user_id, city_id, kind, object_key, content_type, bytes, expires_on, status) values ($1, 'hzl', 'license', $2, 'image/jpeg', 10, current_date + 100, 'pending')`, [uIndep, `privado/docs/${require('crypto').randomUUID()}.jpg`]);
+    ok(/reparto\.independientes/.test(sin ?? ''), 'con el interruptor apagado en la ciudad, la base no deja subir documentos de independiente');
+  } finally { await X.cerrar(); }
+}
+
+(async () => {
+  if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
+  const t0 = Date.now();
+  try { await parteA(); await parteB(); }
+  catch (e) { fallas++; console.log(`  ✗ la prueba se cayó: ${e?.stack ?? e}`); }
+  console.log(`\n${checks - fallas}/${checks} comprobaciones · ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  process.exit(fallas ? 1 : 0);
+})();

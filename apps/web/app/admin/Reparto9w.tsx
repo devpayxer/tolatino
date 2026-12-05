@@ -1,0 +1,202 @@
+"use client";
+/* 9w-9b · Super Admin › las pantallas del reparto que esperaban a su servidor: Envíos y Mandao (la lista y el detalle con la búsqueda, lo soltado antes de
+   recoger, las llamadas y los cobros con «Devolver»), Pagos y Costos de los repartidores, Papeles por revisar (Colas) y Antecedentes (Confianza). Todo
+   compuesto con los bloques del sistema (PanelBloques, ConfirmarMotivo), como Repartidores y Tarifas: ninguna pieza nueva (lo que faltó, en el informe).
+   El servidor decide: la pantalla solo enseña lo que él devuelve y cada acción pide su motivo; ningún teléfono, dirección ni archivo se muestra. */
+import { PanelBloques, type PanelBloqueT as Bloque, type PanelFila as Fila } from "@tolatino/ui";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import type { AntecedenteFila, Costos, Envio, FilaEnvio, PagoFallido, TramoAdmin } from "@/lib/admin-reparto-9w";
+import type { DocPorRevisar } from "@/lib/repartidor-papeles";
+import { antDecidir, papelEnlace, papelRevisar, repDevolver, tramoQuitar } from "./acciones-reparto";
+import type { ResAdm } from "./acciones-colas";
+import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
+import { cuandoDlv } from "./Repartidores";
+import { useE2 } from "./idioma-admin";
+import { uuid } from "@/lib/uuid";
+import { usd } from "@/lib/dinero-comun";
+import { numVisible } from "@/lib/reparto-comun";
+
+type EF = (es: string, en: string) => string;
+const money = (c: number) => usd(c);
+const mins = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+const TRAMO = (E2: EF): Record<string, string> => ({
+  scheduled: E2("PROGRAMADO", "SCHEDULED"), waiting_counterpart: E2("ESPERA A LA OTRA PERSONA", "WAITING FOR THE OTHER PERSON"), searching: E2("BUSCANDO REPARTIDOR", "LOOKING FOR A DRIVER"),
+  offered: E2("OFRECIDO", "OFFERED"), accepted: E2("ACEPTADO", "ACCEPTED"), at_pickup: E2("EN LA RECOGIDA", "AT PICKUP"), picked_up: E2("RECOGIDO", "PICKED UP"), at_dropoff: E2("EN LA ENTREGA", "AT DROP-OFF"),
+  delivered: E2("ENTREGADO", "DELIVERED"), returning: E2("VOLVIENDO", "RETURNING"), returned: E2("DEVUELTO", "RETURNED"), no_driver: E2("NADIE LO TOMÓ", "NO ONE TOOK IT"), cancelled: E2("CANCELADO", "CANCELLED"),
+});
+const PAPEL = (E2: EF): Record<string, string> => ({ driver: E2("Repartidor", "Driver"), requester: E2("Quien pidió", "Requester"), business: E2("Negocio", "Business"), counterpart: E2("La otra persona", "The other person"), origin: E2("Quien envía", "Sender"), admin: E2("Equipo", "Team"), system: E2("Sistema", "System") });
+const LLAMADA = (E2: EF): Record<string, string> => ({ intent: E2("PEDIDA", "REQUESTED"), expired: E2("VENCIÓ", "EXPIRED"), blocked: E2("BLOQUEADA", "BLOCKED"), bridging: E2("CONECTANDO", "CONNECTING"), connected: E2("EN LLAMADA", "ON CALL"), completed: E2("TERMINÓ", "COMPLETED"), missed: E2("NO CONTESTÓ", "MISSED"), failed: E2("FALLÓ", "FAILED") });
+const OFERTA = (E2: EF): Record<string, string> => ({ accepted: E2("ACEPTÓ", "ACCEPTED"), declined: E2("RECHAZÓ", "DECLINED"), expired: E2("DEJÓ VENCER", "LET IT EXPIRE"), lost: E2("LA TOMÓ OTRO", "TAKEN BY ANOTHER"), cancelled: E2("SE CANCELÓ", "CANCELLED") });
+const FASE = (E2: EF): Record<string, string> => ({ fijo: E2("equipo del negocio", "business team"), uno: E2("de uno en uno", "one by one"), tres: E2("a los más cercanos", "to the nearest"), directa: E2("directa del equipo", "direct from the team") });
+const BUSQ = (E2: EF): Record<string, string> => ({ accepted: E2("aceptado", "accepted"), no_driver: E2("nadie lo tomó", "no one took it"), cancelled: E2("cancelado", "cancelled") });
+const COBRO = (E2: EF): Record<string, string> => ({ leg: E2("Tramo", "Leg"), tip: E2("Propina", "Tip"), return: E2("Vuelta", "Return"), cancel: E2("Cancelación", "Cancellation") });
+const PAGO = (E2: EF): Record<string, string> => ({ pending: E2("PENDIENTE", "PENDING"), held: E2("RETENIDO", "HELD"), captured: E2("COBRADO", "CHARGED"), released: E2("SOLTADO", "RELEASED"), refunded: E2("DEVUELTO", "REFUNDED"), partially_refunded: E2("DEVUELTO EN PARTE", "PARTLY REFUNDED"), failed: E2("FALLÓ", "FAILED") });
+
+function Marco({ conf, setConf, eyebrow, titulo, onDone, children, toast, desk }: { conf: Confirmar | null; setConf: (c: Confirmar | null) => void; eyebrow: string; titulo: string; onDone: (r: ResAdm) => void; children: React.ReactNode; toast: string | null; desk: boolean }) {
+  if (conf) return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 14, maxWidth: 720 }}>
+      <PanelBloques bloques={[{ type: "head", eye: eyebrow, t: titulo, onBack: () => setConf(null), h1: desk ? 26 : 22 }]} />
+      <ConfirmarMotivo c={conf} desk={desk} onBack={() => setConf(null)} onDone={onDone} />
+      <Toast t={toast} desk={desk} />
+    </div>);
+  return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>{children}<Toast t={toast} desk={desk} /></div>;
+}
+
+/* ════════════════════ Transacciones › Envíos y Mandao: la lista ════════════════════ */
+export function EnviosLista({ filas, mas, q, antes }: { filas: FilaEnvio[]; mas: string | null; q: string; antes: string | null }) {
+  const router = useRouter(), desk = useAncho() >= 1024, { E2 } = useE2(), T = TRAMO(E2);
+  const [txt, setTxt] = useState(q);
+  const ir = (p: Record<string, string | null>) => { const u = new URLSearchParams(); const v = { q: q || null, antes, ...p }; for (const [k, x] of Object.entries(v)) if (x) u.set(k, x); router.push(u.size ? `/admin/transacciones/envios?${u}` : "/admin/transacciones/envios"); };
+  const en = E2("", "x") === "x";
+  const B: Bloque[] = [
+    { type: "head", eye: E2("TRANSACCIONES", "TRANSACTIONS"), t: E2("Envíos y Mandao", "Deliveries and Errands"), s: E2("Cada envío con sus tramos: la búsqueda del repartidor, las llamadas, los cobros y lo que se puede corregir.", "Every delivery with its legs: the driver search, the calls, the charges and what can be fixed."), onBack: () => router.push("/admin/transacciones"), h1: desk ? 26 : 22 },
+    { type: "search", val: txt, ph: E2("# de envío o Mandao", "Delivery or errand #"), onChange: (v: string) => setTxt(v.slice(0, 24)), onClear: () => { setTxt(""); ir({ q: null, antes: null }); }, link: E2("Buscar", "Search"), onLink: () => ir({ q: txt.trim() || null, antes: null }) } as Bloque,
+  ];
+  B.push(filas.length ? { type: "rows", cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: filas.map((f): Fila => ({ key: f.numero, icon: f.servicio === "mandao" ? "bag" : "truck",
+    t: `${f.servicio === "mandao" ? E2("Mandao", "Errand") : E2("Envío", "Delivery")} ${numVisible(f.numero)}${f.negocio ? ` · ${f.negocio}` : ""}`,
+    s: [f.ciudad, cuandoDlv(f.creado, en), f.estados.map((e) => T[e] ?? e).join(" → ")].filter(Boolean).join(" · "), tag: f.estados.some((e) => e === "no_driver") ? E2("NADIE LO TOMÓ", "NO ONE TOOK IT") : null, tone: "danger", chev: true,
+    onClick: () => router.push(`/admin/transacciones/envio/${encodeURIComponent(f.numero)}`) })) }
+    : { type: "empty", icon: "truck", t: E2("Ningún envío con eso", "No delivery matches"), s: q ? E2("Revisa el número o quita la búsqueda.", "Check the number or clear the search.") : E2("Cuando un negocio pida un Envío o alguien un Mandao, sale aquí.", "When a business requests a delivery or someone an errand, it shows here.") });
+  if (mas) B.push({ type: "acts", items: [{ l: E2("Ver más", "See more"), v: "secondary", onClick: () => ir({ antes: mas }) }] });
+  if (antes) B.push({ type: "acts", items: [{ l: E2("Volver al principio", "Back to the start"), v: "secondary", onClick: () => ir({ antes: null }) }] });
+  return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}><PanelBloques bloques={B} h1={desk ? 26 : 22} /></div>;
+}
+
+/* ════════════════════ Transacciones › Envíos y Mandao: el detalle ════════════════════ */
+export function EnvioDetalle({ e }: { e: Envio }) {
+  const router = useRouter(), desk = useAncho() >= 1024, { E2 } = useE2(), en = E2("", "x") === "x", cuando = (iso: string) => cuandoDlv(iso, en);
+  const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); router.refresh(); };
+  const T = TRAMO(E2), P = PAPEL(E2), LL = LLAMADA(E2), OF = OFERTA(E2), FA = FASE(E2), BU = BUSQ(E2), CO = COBRO(E2), PG = PAGO(E2);
+  const titulo = `${e.servicio === "mandao" ? E2("Mandao", "Errand") : E2("Envío", "Delivery")} ${numVisible(e.numero)}`;
+  const quitar = (t: TramoAdmin) => setConf({ titulo: E2(`Quitar y reasignar · tramo ${t.seq}`, `Remove and reassign · leg ${t.seq}`), cta: E2("Quitar y buscar otro", "Remove and look for another"), peligro: true,
+    sub: E2("Quita al repartidor de este tramo (antes de recoger) y vuelve a buscar. A quien se lo quitas no se le sanciona. El motivo queda en el tramo y en la auditoría.", "Removes the driver from this leg (before pickup) and it looks again. The driver is not sanctioned. The reason stays on the leg and in the audit log."),
+    plantillas: [E2("El repartidor no avanza hacia la recogida", "The driver is not moving toward the pickup"), E2("El repartidor pidió que lo cambiemos", "The driver asked us to change them"), E2("El negocio pidió otro repartidor", "The business asked for another driver")], nota: "interna", hacer: (m) => tramoQuitar(t.id, m) });
+  const devolver = (c: TramoAdmin["cobros"][number]) => { const llave = uuid(), resto = c.monto - c.devuelto; setConf({ titulo: E2(`Devolver al cliente · ${CO[c.clase] ?? c.clase}`, `Refund the customer · ${CO[c.clase] ?? c.clase}`), cta: E2("Devolver", "Refund"), peligro: true,
+    sub: E2(`Cobrado ${money(c.monto)}, devuelto ${money(c.devuelto)}. Al repartidor no se le quita nada: To’Latino lo absorbe. Un reclamo al repartidor es aparte (en su 360°). Queda en la auditoría.`, `Charged ${money(c.monto)}, refunded ${money(c.devuelto)}. Nothing is taken from the driver: To’Latino absorbs it. A clawback from the driver is separate (in their 360°). It’s in the audit log.`),
+    valor: { k: E2("MONTO EN DÓLARES", "AMOUNT IN DOLLARS"), ini: (resto / 100).toFixed(2), max: 8 },
+    plantillas: [E2("El repartidor no llegó a la recogida", "The driver never reached the pickup"), E2("El envío llegó dañado", "The delivery arrived damaged"), E2("Cobro duplicado", "Duplicate charge")], nota: "interna", hacer: (m, _x, v) => repDevolver(c.id, v, m, llave) }); };
+  const B: Bloque[] = [
+    { type: "head", eye: E2(`ENVÍOS Y MANDAO · ${e.ciudad.toUpperCase()}`, `DELIVERIES AND ERRANDS · ${e.ciudad.toUpperCase()}`), t: titulo, s: [e.negocio, cuando(e.creado)].filter(Boolean).join(" · "), onBack: () => router.push("/admin/transacciones/envios"), h1: desk ? 26 : 22 },
+  ];
+  if (e.suyo) B.push({ type: "note", tone: "warn", icon: "lock", t: E2("En este envío está tu cuenta o un negocio tuyo (lo pidió, lo lleva o es su negocio): lo decide otra persona del equipo, así que salen sin acciones.", "Your account or a business of yours is part of this delivery (it requested it, delivers it or is its business): another team member decides it, so it shows without actions.") });
+  for (const t of e.tramos) {
+    B.push({ type: "group", k: E2(`TRAMO ${t.seq} · ${T[t.estado] ?? t.estado}`, `LEG ${t.seq} · ${T[t.estado] ?? t.estado}`), first: t.seq === 1 });
+    B.push({ type: "kv", cols: desk ? 4 : 2, items: [
+      { k: E2("REPARTIDOR", "DRIVER"), v: t.repartidor ?? E2("Sin repartidor", "No driver") }, { k: E2("DESDE", "SINCE"), v: cuando(t.desde) },
+      { k: E2("GANA EL REPARTIDOR", "DRIVER EARNS"), v: t.pagoRepartidor == null ? "—" : money(t.pagoRepartidor) }, { k: E2("CARGO AL CLIENTE", "CUSTOMER FEE"), v: t.cargoCliente == null ? "—" : money(t.cargoCliente) },
+    ] });
+    if (t.puedeQuitar && e.puede.quitar) B.push({ type: "acts", items: [{ l: E2("Quitar y reasignar", "Remove and reassign"), v: "danger", icon: "users", onClick: () => quitar(t) }] });
+    // La búsqueda (solo lectura): a quién se le ofreció, en qué fase, qué dijo y cuánto tardaba en llegar.
+    B.push(t.busquedas.length ? { type: "rows", k: E2("LA BÚSQUEDA", "THE SEARCH"), items: t.busquedas.flatMap((b): Fila[] => [
+      { key: `b${b.id}`, icon: "search", t: E2(`Búsqueda · ${b.resultado ? BU[b.resultado] ?? b.resultado : "abierta"}`, `Search · ${b.resultado ? BU[b.resultado] ?? b.resultado : "open"}`), s: E2(`Empezó ${cuando(b.inicio)} · vence ${cuando(b.vence)}${b.fin ? ` · cerró ${cuando(b.fin)}` : ""}`, `Started ${cuando(b.inicio)} · expires ${cuando(b.vence)}${b.fin ? ` · closed ${cuando(b.fin)}` : ""}`), tag: b.fin ? null : E2("ABIERTA", "OPEN"), tone: "action", chev: false },
+      ...b.ofrecidos.map((o): Fila => ({ key: `o${b.id}-${o.oferta}-${o.repartidor}`, icon: "truck", compact: true, t: o.repartidor,
+        s: [o.fase ? FA[o.fase] ?? o.fase : null, o.ronda ? E2(`ronda ${o.ronda}`, `round ${o.ronda}`) : null, o.eta != null ? E2(`llega en ${mins(o.eta)}`, `arrives in ${mins(o.eta)}`) : null, o.motivo, o.decidido ? cuando(o.decidido) : null].filter(Boolean).join(" · "),
+        tag: o.resultado ? OF[o.resultado] ?? o.resultado : E2("ESPERANDO", "WAITING"), tone: o.resultado === "accepted" ? "signal" : "neutral", chev: false })),
+    ]) } : { type: "rows", k: E2("LA BÚSQUEDA", "THE SEARCH"), items: [{ icon: "search", t: E2("Todavía no se buscó repartidor", "No driver search yet"), chev: false, compact: true }] });
+    // La línea del tramo: «soltó antes de recoger» con su motivo, sin tono de sanción.
+    B.push({ type: "rows", k: E2("LÍNEA DEL TRAMO", "LEG TIMELINE"), items: t.eventos.length ? t.eventos.map((x): Fila => ({ key: x.id, icon: x.suelta ? "clock" : "clock",
+      t: `${x.de ? `${T[x.de] ?? x.de} → ` : ""}${T[x.a] ?? x.a}`, s: [`${P[x.papel] ?? x.papel}${x.quien !== "—" && x.papel !== "system" ? ` · ${x.quien}` : ""}`, cuando(x.en), x.nota].filter(Boolean).join(" · "),
+      tag: x.suelta ? E2("SOLTÓ ANTES DE RECOGER", "RELEASED BEFORE PICKUP") : null, tone: "neutral", chev: false }))
+      : [{ icon: "clock", t: E2("Sin movimientos", "No movements"), chev: false, compact: true }] });
+    if (t.eventos.some((x) => x.suelta)) B.push({ type: "note", tone: "info", icon: "info", t: E2("«Soltó antes de recoger» es una línea del tramo con su motivo: no es una sanción. Después de recoger ya no se suelta (va por «Problema» y Soporte).", "“Released before pickup” is a line on the leg with its reason: it is not a sanction. After pickup it can no longer be released (it goes through “Problem” and Support).") });
+    B.push({ type: "rows", k: E2("COBROS", "CHARGES"), items: t.cobros.length ? t.cobros.map((c): Fila => ({ key: `c${c.id}`, icon: "card", t: `${CO[c.clase] ?? c.clase} · ${money(c.monto)}`,
+      s: [c.repartidor, c.devuelto ? E2(`devuelto ${money(c.devuelto)}`, `refunded ${money(c.devuelto)}`) : null, c.simulado ? E2("simulado", "simulated") : null].filter(Boolean).join(" · "), tag: PG[c.estado] ?? c.estado, tone: c.estado === "failed" ? "danger" : "neutral", chev: false,
+      acts: e.puede.devolver && (c.estado === "captured" || c.estado === "partially_refunded") && c.devuelto < c.monto ? [{ l: E2("Devolver al cliente", "Refund the customer"), v: "secondary", icon: "card", onClick: () => devolver(c) }] : undefined }))
+      : [{ icon: "card", t: E2("Sin cobros", "No charges"), chev: false, compact: true }] });
+    // Las llamadas: quién a quién (por papel), el estado, la duración y el costo. Nunca un número de teléfono.
+    B.push({ type: "rows", k: E2("LLAMADAS", "CALLS"), items: t.llamadas.length ? t.llamadas.map((l, i): Fila => ({ key: `l${t.id}-${i}`, icon: "phone", t: E2(`${P[l.de] ?? l.de} a ${(P[l.a] ?? l.a).toLowerCase()}`, `${P[l.de] ?? l.de} to ${(P[l.a] ?? l.a).toLowerCase()}`),
+      s: [cuando(l.creada), l.duracion != null ? E2(`${mins(l.duracion)} min`, `${mins(l.duracion)} min`) : null, l.costoCents ? money(l.costoCents) : null, l.motivo ? l.motivo.replace(/_/g, " ") : null].filter(Boolean).join(" · "),
+      tag: LL[l.estado] ?? l.estado, tone: l.estado === "failed" || l.estado === "blocked" ? "danger" : "neutral", chev: false }))
+      : [{ icon: "phone", t: E2("Sin llamadas en este tramo", "No calls on this leg"), chev: false, compact: true }] });
+  }
+  B.push({ type: "note", tone: "ink", icon: "shield", t: E2("Las llamadas pasan por un número de To’Latino: aquí solo se ve quién llamó a quién, cuánto duró y cuánto costó, nunca un teléfono.", "Calls go through a To’Latino number: here you only see who called whom, how long it lasted and what it cost, never a phone number.") });
+  return <Marco conf={conf} setConf={setConf} eyebrow={E2("ENVÍOS Y MANDAO", "DELIVERIES AND ERRANDS")} titulo={titulo} onDone={hecho} toast={toast} desk={desk}><PanelBloques bloques={B} h1={desk ? 26 : 22} /></Marco>;
+}
+
+/* ════════════════════ Repartidores › Pagos y Costos ════════════════════ */
+export function PagosYCostos({ fallidos, enCamino, costos, puedeConfig }: { fallidos: PagoFallido[]; enCamino: number; costos: Costos | null; puedeConfig: boolean }) {
+  const router = useRouter(), desk = useAncho() >= 1024, { E2 } = useE2(), en = E2("", "x") === "x";
+  const c = costos;
+  const B: Bloque[] = [
+    { type: "head", eye: E2("OPERAR · ADM-DLV", "OPERATE · ADM-DLV"), t: E2("Pagos y costos", "Payouts and costs"), s: E2("Los pagos a los repartidores que fallaron y lo que cuestan al mes Connect y las llamadas. Cada ajuste, reclamo o devolución se hace con su motivo en el 360° del repartidor o en el detalle del envío.", "Payouts to drivers that failed and what Connect and calls cost per month. Every adjustment, clawback or refund is done with its reason in the driver’s 360° or the delivery detail."), onBack: () => router.push("/admin/repartidores"), h1: desk ? 26 : 22 },
+    { type: "tabs", items: [{ l: E2("Pagos fallidos", "Failed payouts"), n: fallidos.length ? String(fallidos.length) : undefined, on: true, onClick: () => undefined }, { l: E2("Envíos y Mandao", "Deliveries and errands"), on: false, onClick: () => router.push("/admin/transacciones/envios") }] },
+  ];
+  if (c) {
+    B.push({ type: "group", k: E2("COSTOS DEL MES", "COSTS THIS MONTH"), first: true });
+    B.push({ type: "kpis", cols: desk ? "repeat(4,minmax(0,1fr))" : "repeat(2,minmax(0,1fr))", items: [
+      { k: E2("CONNECT", "CONNECT"), v: money(c.connect.costo), s: E2(`${c.connect.cuentas} cuentas · ${c.connect.pagos} pagos`, `${c.connect.cuentas} accounts · ${c.connect.pagos} payouts`), bg: "var(--tl-ink)", fg: "var(--tl-white)" },
+      { k: E2("AVISO DE CONNECT", "CONNECT ALERT"), v: c.connect.tope ? money(c.connect.tope) : E2("SIN AVISO", "NO ALERT"), s: c.connect.tope && c.connect.costo > c.connect.tope ? E2("pasó el aviso", "over the alert") : E2("dentro del aviso", "within the alert"), sFg: c.connect.tope && c.connect.costo > c.connect.tope ? "var(--tl-danger)" : undefined },
+      { k: E2("LLAMADAS", "CALLS"), v: money(c.llamadas.costo), s: E2(`${c.llamadas.llamadas} llamadas`, `${c.llamadas.llamadas} calls`) },
+      { k: E2("TOPE DE LLAMADAS", "CALL CAP"), v: c.llamadas.tope ? money(c.llamadas.tope) : E2("SIN TOPE", "NO CAP"), s: c.llamadas.tope && c.llamadas.costo >= c.llamadas.tope ? E2("«Llamar» está apagado", "“Call” is off") : E2("«Llamar» disponible", "“Call” available") },
+    ] });
+    B.push({ type: "note", tone: "info", icon: "info", t: puedeConfig
+      ? E2("Son estimados con los costos de Configuración › Dinero (cuenta al mes, por pago y porcentaje del pago al momento). Si pasan el aviso llega la alerta al equipo de dinero.", "They are estimates using the costs in Settings › Money (per account per month, per payout and the instant payout percentage). If they pass the alert, the money team is notified.")
+      : E2("Son estimados con los costos de Configuración › Dinero, que cambia un Admin.", "They are estimates using the costs in Settings › Money, which an Admin changes.") });
+    if (puedeConfig) B.push({ type: "acts", items: [{ l: E2("Ver los costos en Configuración", "See the costs in Settings"), v: "secondary", icon: "edit", onClick: () => router.push("/admin/sistema/configuracion") }] });
+  }
+  B.push({ type: "group", k: E2(`PAGOS QUE FALLARON · ${enCamino} EN CAMINO`, `FAILED PAYOUTS · ${enCamino} ON THE WAY`) });
+  B.push(fallidos.length ? { type: "rows", cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: fallidos.map((p): Fila => ({ key: p.id, icon: "dollar", t: `${p.repartidor} · ${money(p.monto)}`,
+    s: [p.clase === "instant" ? E2("pago al momento", "instant payout") : E2("pago del lunes", "Monday payout"), p.fallo ? cuandoDlv(p.fallo, en) : null, p.codigo ? p.codigo.replace(/_/g, " ") : null, p.revertido ? E2("transferencia revertida", "transfer reversed") : E2("el dinero vuelve a su saldo", "the money goes back to their balance"), p.ciudad].filter(Boolean).join(" · "),
+    tag: p.estado === "reversed" ? E2("REVERTIDO", "REVERSED") : E2("FALLÓ", "FAILED"), tone: "danger", chev: true, onClick: () => router.push(`/admin/repartidores/${p.repartidorId}`) })) }
+    : { type: "empty", icon: "check", t: E2("Ningún pago fallido", "No failed payouts"), s: E2("Cuando el banco devuelve un pago, el dinero vuelve al saldo del repartidor y sale aquí.", "When the bank returns a payout, the money goes back to the driver’s balance and it shows here.") });
+  return <div style={{ display: "flex", flexDirection: "column", gap: 14 }}><PanelBloques bloques={B} h1={desk ? 26 : 22} /></div>;
+}
+
+/* ════════════════════ Colas › Repartidores: papeles por revisar ════════════════════ */
+export type RechazoL = { k: string; es: string; en: string };
+const DOC = (E2: EF): Record<string, string> => ({ license: E2("Licencia de conducir", "Driver’s license"), insurance: E2("Seguro del vehículo", "Vehicle insurance"), registration: E2("Registro del vehículo", "Vehicle registration") });
+export function PapelesPorRevisar({ filas, mas, rechazos, puedeRevisar }: { filas: DocPorRevisar[]; mas: string | null; rechazos: RechazoL[]; puedeRevisar: boolean }) {
+  const router = useRouter(), desk = useAncho() >= 1024, { E2 } = useE2(), en = E2("", "x") === "x", D = DOC(E2);
+  const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); router.refresh(); };
+  const ver = async (id: string) => { const r = await papelEnlace(id); if (r.ok) window.open(r.url, "_blank", "noopener"); else setToast(r.mensaje); };
+  const aprobar = (d: DocPorRevisar) => setConf({ titulo: E2(`Aprobar · ${D[d.tipo]}`, `Approve · ${D[d.tipo]}`), cta: E2("Aprobar", "Approve"),
+    sub: E2(`${d.persona}. Se le avisa. Tu nota queda en la auditoría.`, `${d.persona}. They are notified. Your note stays in the audit log.`),
+    plantillas: [E2("Se lee bien y está vigente", "Legible and current"), E2("Coincide con su cuenta", "Matches their account")], nota: "interna", hacer: (m) => papelRevisar(d.id, true, null, m) });
+  const rechazar = (d: DocPorRevisar) => setConf({ titulo: E2(`Rechazar · ${D[d.tipo]}`, `Reject · ${D[d.tipo]}`), cta: E2("Rechazar", "Reject"), peligro: true,
+    sub: E2(`${d.persona}. Elige el motivo: es lo que le decimos al repartidor. Tu nota queda en la auditoría.`, `${d.persona}. Choose the reason: it is what we tell the driver. Your note stays in the audit log.`),
+    elegir: { label: E2("MOTIVO PARA EL REPARTIDOR", "REASON FOR THE DRIVER"), items: rechazos.map((r) => ({ k: r.k, l: en ? r.en : r.es })) },
+    plantillas: [E2("Revisado contra la foto", "Checked against the photo")], nota: "interna", hacer: (m, e) => papelRevisar(d.id, false, e, m) });
+  const B: Bloque[] = [
+    { type: "head", eye: E2("COLAS", "QUEUES"), t: E2("Repartidores · papeles", "Drivers · documents"), s: E2("Licencia, seguro y registro de los repartidores independientes. Los más viejos primero. «Ver» abre el archivo con un enlace de 5 minutos que queda en la auditoría; el archivo nunca sale en un aviso.", "License, insurance and registration of independent drivers. Oldest first. “See” opens the file with a 5-minute link that is recorded in the audit log; the file never goes in a notice."), onBack: () => router.push("/admin/colas"), h1: desk ? 26 : 22 },
+  ];
+  B.push(filas.length ? { type: "rows", cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: filas.map((d): Fila => ({ key: d.id, icon: "image", t: `${D[d.tipo] ?? d.tipo} · ${d.persona}`,
+    s: [d.ciudad, E2(`vence ${d.vence}`, `expires ${d.vence}`), E2(`subido ${cuandoDlv(d.subido, en)}`, `uploaded ${cuandoDlv(d.subido, en)}`)].join(" · "), tag: E2("POR REVISAR", "TO REVIEW"), tone: "action", chev: false,
+    acts: [{ l: E2("Ver", "See"), v: "secondary", icon: "image", onClick: () => { void ver(d.id); } }, ...(puedeRevisar ? [{ l: E2("Aprobar", "Approve"), v: "secondary", icon: "check", onClick: () => aprobar(d) }, { l: E2("Rechazar", "Reject"), v: "danger", icon: "close", onClick: () => rechazar(d) }] : [])] })) }
+    : { type: "empty", icon: "check", t: E2("Nada por revisar", "Nothing to review"), s: E2("Cuando un repartidor independiente suba un documento, llega aquí.", "When an independent driver uploads a document, it arrives here.") });
+  if (mas) B.push({ type: "acts", items: [{ l: E2("Ver más", "See more"), v: "secondary", onClick: () => router.push(`/admin/colas/repartidores?despues=${encodeURIComponent(mas)}`) }] });
+  if (!puedeRevisar) B.push({ type: "note", tone: "info", icon: "lock", t: E2("Tu rol puede ver los documentos pero no aprobarlos ni rechazarlos.", "Your role can see documents but not approve or reject them.") });
+  return <Marco conf={conf} setConf={setConf} eyebrow={E2("COLAS", "QUEUES")} titulo={E2("Papeles", "Documents")} onDone={hecho} toast={toast} desk={desk}><PanelBloques bloques={B} h1={desk ? 26 : 22} /></Marco>;
+}
+
+/* ════════════════════ Confianza › Antecedentes ════════════════════ */
+const ANT = (E2: EF): Record<string, string> => ({ consider: E2("POR DECIDIR", "TO DECIDE"), adverse_pending: E2("DISPUTADA", "DISPUTED") });
+export function AntecedentesPorDecidir({ filas, puedeDecidir, dias }: { filas: AntecedenteFila[]; puedeDecidir: boolean; dias: number }) {
+  const router = useRouter(), desk = useAncho() >= 1024, { E2 } = useE2(), en = E2("", "x") === "x", A = ANT(E2);
+  const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
+  const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); router.refresh(); };
+  const decidir = (f: AntecedenteFila, decision: "approve" | "adverse" | "adverse_final") => setConf({
+    titulo: decision === "approve" ? E2(`Aprobar · ${f.persona}`, `Approve · ${f.persona}`) : decision === "adverse" ? E2(`Aviso previo de decisión adversa · ${f.persona}`, `Pre-adverse notice · ${f.persona}`) : E2(`Aviso final de decisión adversa · ${f.persona}`, `Final adverse notice · ${f.persona}`),
+    cta: decision === "approve" ? E2("Aprobar", "Approve") : E2("Mandar el aviso", "Send the notice"), peligro: decision !== "approve",
+    sub: decision === "approve" ? E2("Queda aprobado y puede repartir. Tu nota queda en la auditoría.", "It is approved and they can deliver. Your note stays in the audit log.")
+      : decision === "adverse" ? E2(`El proveedor le manda el aviso previo con la copia del reporte y el resumen de derechos. La persona tiene ${dias} días hábiles para disputar antes del aviso final. Tu nota queda en la auditoría.`, `The provider sends the pre-adverse notice with the report copy and the summary of rights. They have ${dias} business days to dispute before the final notice. Your note stays in the audit log.`)
+      : E2("El proveedor manda el aviso final. Solo después de la espera y de cerrada la disputa. Tu nota queda en la auditoría.", "The provider sends the final notice. Only after the wait and once the dispute is closed. Your note stays in the audit log."),
+    plantillas: [E2("Revisado el reporte con el aviso previo", "Report reviewed with the pre-adverse notice"), E2("El reporte no afecta el puesto", "The report does not affect the role")], nota: "interna", hacer: (m) => antDecidir(f.id, decision, m) });
+  const B: Bloque[] = [
+    { type: "head", eye: E2("CONFIANZA", "TRUST"), t: E2("Antecedentes de repartidores", "Driver background checks"), s: E2("Solo el estado y las fechas: el reporte nunca se ve aquí. «Por decidir» lo decide una persona; una decisión adversa va en dos pasos, con la espera para que la persona dispute.", "Only the status and the dates: the report is never shown here. “To decide” is decided by a person; an adverse decision takes two steps, with a wait so the person can dispute."), onBack: () => router.push("/admin/confianza"), h1: desk ? 26 : 22 },
+  ];
+  B.push(filas.length ? { type: "rows", cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: filas.map((f): Fila => ({ key: f.id, icon: "shield", t: f.persona,
+    s: [f.ciudad, f.previo ? E2(`aviso previo ${cuandoDlv(f.previo, en)}`, `pre-adverse ${cuandoDlv(f.previo, en)}`) : null, f.espera ? (f.esperaTermino ? E2("la espera terminó", "the wait is over") : E2(`espera hasta ${cuandoDlv(f.espera, en)}`, `waiting until ${cuandoDlv(f.espera, en)}`)) : null,
+      f.disputa ? (f.disputaCerrada ? E2("disputa cerrada", "dispute closed") : E2("disputa abierta con el proveedor", "dispute open with the provider")) : null, f.revisado ? E2(`reporte revisado: ${f.revisado}`, `report reviewed: ${f.revisado}`) : null].filter(Boolean).join(" · "),
+    tag: A[f.estado] ?? f.estado, tone: f.estado === "consider" ? "action" : "danger", chev: true, onClick: () => router.push(`/admin/repartidores/${f.personaId}`),
+    acts: !puedeDecidir || f.suya ? undefined : f.estado === "consider"
+      ? [{ l: E2("Aprobar", "Approve"), v: "secondary", icon: "check", onClick: () => decidir(f, "approve") }, { l: E2("Decisión adversa", "Adverse decision"), v: "danger", icon: "lock", onClick: () => decidir(f, "adverse") }]
+      : [{ l: E2("Aprobar", "Approve"), v: "secondary", icon: "check", onClick: () => decidir(f, "approve") }, ...(f.disputaCerrada && f.esperaTermino ? [{ l: E2("Aviso final", "Final notice"), v: "danger", icon: "lock", onClick: () => decidir(f, "adverse_final") }] : [])] })) }
+    : { type: "empty", icon: "check", t: E2("Nada por decidir", "Nothing to decide"), s: E2("Cuando una verificación vuelva con algo que revisar, llega aquí.", "When a check comes back with something to review, it arrives here.") });
+  if (filas.some((f) => f.suya)) B.push({ type: "note", tone: "warn", icon: "lock", t: E2("Las verificaciones tuyas, o de una cuenta que se juntó con la tuya, salen sin acciones: las decide otra persona del equipo.", "Checks that are yours, or from an account merged with yours, show without actions: another team member decides them.") });
+  if (!puedeDecidir) B.push({ type: "note", tone: "info", icon: "lock", t: E2("Tu rol puede ver las verificaciones pero no decidirlas.", "Your role can see the checks but not decide them.") });
+  return <Marco conf={conf} setConf={setConf} eyebrow={E2("CONFIANZA", "TRUST")} titulo={E2("Antecedentes", "Background checks")} onDone={hecho} toast={toast} desk={desk}><PanelBloques bloques={B} h1={desk ? 26 : 22} /></Marco>;
+}

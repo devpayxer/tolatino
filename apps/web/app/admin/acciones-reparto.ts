@@ -1,0 +1,116 @@
+"use server";
+/* 9w-9b · Super Admin › lo del reparto que ya existía en el servidor y no tenía pantalla: devolver al cliente, ajuste y reclamo del libro (9w-2), «Quitar y
+   reasignar» un tramo (9w-4), revisar un documento y decidir una verificación de antecedentes (9w-5). Cada acción comprueba la sesión y el permiso, y le pasa
+   a la función de siempre el motivo que recibió (nada fijo ni vacío; guardián adminDineroConMotivo): la función vuelve a pedir el permiso, mira la ciudad
+   del rol y deja la auditoría. Lo suyo (su persona o un negocio suyo) lo decide otra persona del equipo. */
+import { revalidatePath } from "next/cache";
+import { staff } from "@/lib/admin";
+import { anotar, ciudadDe, partesDelTramo, PASOS_QUITABLES } from "@/lib/admin-reparto-9w";
+import { asientoDelEquipo, devolverTramo } from "@/lib/repartidor-dinero";
+import { reasignarTramo } from "@/lib/repartidor-ofertas";
+import { decidirAntecedentes, enlaceDocumento, revisarDocumento, RECHAZOS, type Rechazo } from "@/lib/repartidor-papeles";
+import { db } from "@/lib/db";
+import { esSuNegocio, esSuPersona } from "@/lib/su-persona";
+import type { ResAdm } from "./acciones-colas";
+import { idioma } from "@/lib/idioma";
+import { dosIdiomas } from "@/lib/dos-idiomas";
+
+const no = (mensaje: string): ResAdm => ({ ok: false, mensaje });
+const ID = /^[0-9]{1,18}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const listo = () => { revalidatePath("/admin/repartidores"); revalidatePath("/admin/transacciones"); revalidatePath("/admin/colas"); revalidatePath("/admin/confianza"); };
+/* «12.50» o «-3» a centavos (la pantalla pide dólares; la función exige un entero). */
+const centavos = (t: unknown) => { const x = String(t ?? "").replace(/[$,\s]/g, ""); return /^-?\d{1,4}(\.\d{1,2})?$/.test(x) ? Math.round(Number(x) * 100) : 0; };
+
+/* Devolver al cliente (todo o parte) un cobro de un tramo. El repartidor no pierde nada: To'Latino lo absorbe. */
+export async function repDevolver(cobro: string, monto: string, motivo: string, llave: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s || !s.puede("tx", "aprobar")) return no(E2("Tu rol no devuelve dinero.", "Your role does not refund money."));
+  if (!ID.test(String(cobro ?? ""))) return no(E2("Ese cobro ya no está.", "That charge is no longer there."));
+  const t = (await db().query<{ tramo: string; ciudad: string }>(`select leg_id::text as tramo, city_id as ciudad from leg_charges where id = $1::bigint`, [cobro])).rows[0];
+  if (!t || (s.cities.length && !s.cities.includes(t.ciudad))) return no(E2("Ese cobro ya no está.", "That charge is no longer there."));
+  const p = await partesDelTramo(t.tramo);
+  if (!p) return no(E2("Ese cobro ya no está.", "That charge is no longer there."));
+  if (await esSuPersona(db(), s.id, p.pide, p.usuario)) return no(E2("En ese viaje está tu cuenta (lo pidió o lo lleva): lo decide otra persona del equipo.", "Your account is part of that trip (it requested it or delivers it): another team member decides it."));
+  if (await esSuNegocio(db(), s.id, p.negocio)) return no(E2("Ese viaje es de un negocio tuyo: lo decide otra persona del equipo.", "That trip belongs to a business of yours: another team member decides it."));
+  const r = await devolverTramo(s, String(cobro), centavos(monto), String(motivo ?? ""), String(llave ?? ""));
+  if (!r.ok) return no(es ? r.msg.es : r.msg.en);
+  listo();
+  return { ok: true, mensaje: E2("Devuelto al cliente. Quedó en la auditoría.", "Refunded to the customer. It’s in the audit log.") };
+}
+
+/* Un ajuste (+ o −) en el libro de un repartidor, con su nota. Nunca deja el saldo bajo cero. */
+export async function repAjuste(uid: string, monto: string, nota: string, llave: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s || !s.puede("tx", "aprobar")) return no(E2("Tu rol no mueve el saldo de un repartidor.", "Your role does not change a driver’s balance."));
+  if (!UUID.test(String(uid ?? ""))) return no(E2("No encontramos esa cuenta.", "We could not find that account."));
+  if (await esSuPersona(db(), s.id, uid)) return no(E2("Esa cuenta es tuya, o se juntó con la tuya: lo decide otra persona del equipo.", "That account is yours, or was merged with yours: another team member decides it."));
+  const r = await asientoDelEquipo(s, { repartidor: String(uid), clase: "adjustment", centavos: centavos(monto), nota: String(nota ?? ""), llave: `adm-${String(llave ?? "")}` });
+  if (!r.ok) return no(es ? r.msg.es : r.msg.en);
+  listo();
+  return { ok: true, mensaje: E2("Ajuste anotado en el libro. Quedó en la auditoría.", "Adjustment written to the ledger. It’s in the audit log.") };
+}
+
+/* Un reclamo al repartidor: un monto de UN tramo, siempre negativo y nunca por debajo de cero. */
+export async function repReclamo(uid: string, tramo: string, monto: string, nota: string, llave: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s || !s.puede("tx", "aprobar")) return no(E2("Tu rol no mueve el saldo de un repartidor.", "Your role does not change a driver’s balance."));
+  if (!UUID.test(String(uid ?? "")) || !ID.test(String(tramo ?? ""))) return no(E2("Elige el tramo del reclamo.", "Choose the leg the clawback is for."));
+  if (await esSuPersona(db(), s.id, uid)) return no(E2("Esa cuenta es tuya, o se juntó con la tuya: lo decide otra persona del equipo.", "That account is yours, or was merged with yours: another team member decides it."));
+  const c = -Math.abs(centavos(monto));
+  const r = await asientoDelEquipo(s, { repartidor: String(uid), clase: "clawback", centavos: c, nota: String(nota ?? ""), llave: `adm-${String(llave ?? "")}`, tramo: String(tramo) });
+  if (!r.ok) return no(es ? r.msg.es : r.msg.en);
+  listo();
+  return { ok: true, mensaje: E2("Reclamo anotado en el libro. Quedó en la auditoría.", "Clawback written to the ledger. It’s in the audit log.") };
+}
+
+/* «Quitar y reasignar»: el tramo vuelve a buscar sin su repartidor (aceptado o en la recogida; después de recoger, no). */
+export async function tramoQuitar(tramo: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s || !s.puede("tx", "aprobar")) return no(E2("Tu rol no reasigna tramos.", "Your role does not reassign legs."));
+  if (!ID.test(String(tramo ?? ""))) return no(E2("Ese viaje no existe.", "That trip does not exist."));
+  // Después de recoger, no: la función de siempre no mueve ese tramo pero contesta «bien», así que la pregunta se hace aquí, con el estado de la base.
+  const e = (await db().query<{ estado: string }>(`select status as estado from delivery_legs where id = $1::bigint`, [tramo])).rows[0];
+  if (!e || !PASOS_QUITABLES.has(e.estado)) return no(E2("Ese tramo ya no se puede quitar: después de recoger lo termina soporte.", "That leg can no longer be removed: once picked up, support finishes it."));
+  const r = await reasignarTramo({ userId: s.id, staff: s }, String(tramo), String(motivo ?? ""));
+  if (!r.ok) return no(es ? r.msg.es : r.msg.en);
+  listo();
+  return { ok: true, mensaje: E2("Quitado. El tramo vuelve a buscar repartidor y quedó en la auditoría.", "Removed. The leg goes back to looking for a driver and it’s in the audit log.") };
+}
+
+/* Papeles: el enlace de 5 minutos para ver un documento (queda atado a esta sesión) y la revisión. */
+export async function papelEnlace(id: string): Promise<{ ok: true; url: string } | { ok: false; mensaje: string }> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s || !s.puede("dlv", "ver")) return { ok: false, mensaje: E2("Tu rol no ve repartidores.", "Your role cannot see drivers.") };
+  const e = await enlaceDocumento(s.id, String(id ?? ""), s);
+  return e ? { ok: true, url: e.url } : { ok: false, mensaje: E2("Ese documento ya no está.", "That document is no longer there.") };
+}
+export async function papelRevisar(id: string, aprobar: boolean, rechazo: string | null, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s || !s.puede("dlv", "aprobar")) return no(E2("Tu rol no revisa documentos.", "Your role does not review documents."));
+  const x = await ciudadDe("documento", String(id ?? ""));
+  const r = await revisarDocumento(s, String(id ?? ""), aprobar === true ? { aprobar: true } : { aprobar: false, motivo: rechazo && rechazo in RECHAZOS ? (rechazo as Rechazo) : null });
+  if (!r.ok) return no(es ? r.msg.es : r.msg.en);
+  if (x) await anotar(s, aprobar === true ? "repartidor.documento.nota_aprobar" : "repartidor.documento.nota_rechazar", x.usuario, x.ciudad, String(motivo ?? ""));
+  listo();
+  return { ok: true, mensaje: aprobar === true ? E2("Aprobado. Le avisamos al repartidor.", "Approved. We let the driver know.") : E2("Rechazado. Le avisamos con el motivo que elegiste.", "Rejected. We let them know with the reason you chose.") };
+}
+
+/* Confianza: decidir «consider» (aprobar, o el aviso previo de la decisión adversa) y, tras la disputa, aprobar o el aviso final. */
+export async function antDecidir(id: string, decision: string, motivo: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s || !s.puede("conf", "aprobar")) return no(E2("Tu rol no decide verificaciones.", "Your role does not decide checks."));
+  const x = await ciudadDe("verificacion", String(id ?? ""));
+  const r = await decidirAntecedentes(s, String(id ?? ""), String(decision ?? ""));
+  if (!r.ok) return no(es ? r.msg.es : r.msg.en);
+  if (x) await anotar(s, "repartidor.antecedentes.nota", x.usuario, x.ciudad, String(motivo ?? ""));
+  listo();
+  return { ok: true, mensaje: E2("Decidido. Quedó en la auditoría.", "Decided. It’s in the audit log.") };
+}
