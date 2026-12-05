@@ -5942,7 +5942,7 @@ hecha o apagada por su interruptor con la decisión del fundador._
       tratarla.
 - [ ] **→ 9w-12** · **El total con propina (9w-11p):** `cotizarMandao` no lo devuelve y `lib/mandao-vista.ts` lo suma (en el servidor); que lo devuelva la
       cotización y quitar la suma.
-- [ ] **→ diseño** · **Mandao sin pieza de diseño (9w-11p; no se inventaron):** mapa del seguimiento (y la ruta en vivo de un tramo), chat con el
+- [ ] **→ 9w-10** · **Mandao sin pieza de diseño (9w-11p; no se inventaron):** mapa del seguimiento (y la ruta en vivo de un tramo), chat con el
       repartidor (hoy solo «Llamar»), «déjenlo en la puerta» en el link, pago por el link del cliente de un Envío de negocio y la entrada a /mandao desde
       el inicio.
 
