@@ -19,8 +19,8 @@ async function quien() {
 const SIN = no("Entra para seguir.", "Sign in to continue.");
 
 async function borrador(userId: string, e: Entrada): Promise<{ ok: true; b: BorradorMandao } | { ok: false; msg: Bi }> {
-  if (!["send", "fetch", "between"].includes(e?.tipo) || !UU.test(String(e.para ?? ""))) return no("Elige para quién es.", "Choose who it's for.");
-  if (e.tipo === "between" && !UU.test(String(e.de ?? ""))) return no("Elige de quién sale.", "Choose who it's from.");
+  if (!["send", "fetch", "between"].includes(e?.tipo) || !ID.test(String(e.para ?? ""))) return no("Elige para quién es.", "Choose who it's for.");
+  if (e.tipo === "between" && !ID.test(String(e.de ?? ""))) return no("Elige de quién sale.", "Choose who it's from.");
   const ciudad = (await ubicacion(await yo())).c.id;
   let miDireccion: string | null = null;
   if (e.tipo !== "between") {

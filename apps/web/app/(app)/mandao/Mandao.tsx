@@ -10,7 +10,6 @@ import { useAncho } from "@/app/_ancho/Ancho";
 import { DireccionCampo, type ValorDir } from "@/app/_dir/DireccionCampo";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { prellenarMandao } from "@/lib/mandao-compa";
-import { subirFoto } from "@/lib/subir-foto";
 import { uuid } from "@/lib/uuid";
 import { usd } from "@/lib/dinero-comun";
 import { MetodoPago, tarjetaL, type Tarjeta } from "../pago/MetodoPago";
@@ -127,7 +126,8 @@ export function Mandao({ es, inicio, seguir, noExiste }: { es: boolean; nombre: 
   };
   const elegirFoto = async (f: File | undefined) => {
     if (!f) return; setSubiendo(true);
-    const r = await subirFoto(f, "privado").catch(() => null); setSubiendo(false);
+    const fd = new FormData(); fd.append("foto", f);
+    const r = await fetch("/api/mandao/foto", { method: "POST", body: fd }).then((x) => x.json() as Promise<{ ok: boolean; id?: string; mensaje?: { es: string; en: string } }>).catch(() => null); setSubiendo(false);
     if (r?.ok && r.id) al({ fotoId: r.id }); else toast(es ? (r?.mensaje?.es ?? "La foto no se pudo subir. Tómala otra vez.") : (r?.mensaje?.en ?? "The photo couldn't be uploaded. Take it again."));
   };
 

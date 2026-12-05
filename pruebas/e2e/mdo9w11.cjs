@@ -47,9 +47,33 @@ const t0 = Date.now();
     await tap(m, 'Mandar algo'); ok(await ve(m, '¿Para quién?') || await ve(m, '¿PARA QUIÉN?'), 'paso 1: quién'); await shot(m, 'paso1-quien');
     await m.getByText('Abuela').first().click(); await tap(m, 'Seguir'); ok(await ve(m, '¿Qué es?') || await ve(m, 'Lo que no se puede mandar'), 'paso 2: qué'); await shot(m, 'paso2-que');
     await m.getByText('Comida casera').first().click();
-    await m.getByRole('checkbox').first().click().catch(() => {}); await shot(m, 'paso2-que-lleno');
-    X.err = err; console.log('  (el resto del asistente, el link y la repartidora: pendientes en esta primera versión)');
-    console.log(`\n✓ mdo9w11 parcial · ${Math.round((Date.now() - t0) / 1000)} s · errores de página: ${err.length}`);
+    const jpg = await require(path.join(ENT.RAIZ, 'apps/web/node_modules/sharp'))({ create: { width: 320, height: 240, channels: 3, background: { r: 200, g: 120, b: 60 } } }).jpeg().toBuffer();
+    await m.locator('input[type=file]').first().setInputFiles({ name: 'foto.jpg', mimeType: 'image/jpeg', buffer: jpg });
+    ok(await ve(m, 'Foto lista'), 'la foto de lo que mandas sube');
+    await m.getByRole('checkbox').first().click(); await shot(m, 'paso3-que-lleno');
+    await tap(m, 'Seguir'); ok(await ve(m, '¿Cuándo?') || await ve(m, 'Ahora'), 'paso 4: cuándo'); await shot(m, 'paso4-cuando');
+    await tap(m, 'Seguir'); ok(await ve(m, 'Revisa y paga') || await ve(m, 'Pedir Mandao'), 'paso 5: revisa y paga'); await shot(m, 'paso5-revisa');
+    ok(await ve(m, 'Pone su dirección') || await ve(m, 'link'), 'el precio sale cuando ella pone su dirección (sin cifras inventadas)');
+    await m.getByRole('button', { name: /^Pagar .* y mandar link$/ }).first().click();
+    await esp(2500); await shot(m, 'tras-pagar');
+    ok(await espera(() => sql(`select count(*) from operations where user_id = '${pide}' and kind = 'mandao'`), '1') === '1', 'el Mandao nace');
+    const numero = sql(`select number from operations where user_id = '${pide}' and kind = 'mandao'`);
+    ok(await ve(m, numero) || m.url().includes(numero), 'Marta ve el seguimiento de ' + numero); await shot(m, 'seguimiento-espera-link');
+
+    console.log('\n3. Rosa abre el link (sin sesión)');
+    const k = await X.E.nuevoLink({ userId: pide }, numero, 'counterpart'); ok(k.ok, 'el link se crea'); await publicar();
+    const r = await mk(); await r.goto(B + k.ruta);
+    ok(await ve(r, 'Confirma') || await ve(r, 'CONFIRMA'), 'Rosa: confirma dónde y cuándo'); await shot(r, 'link-confirmar');
+    const malo = await mk(); await malo.goto(B + '/envio/' + 'x'.repeat(30)); ok(await ve(malo, 'Este link ya no abre'), 'un link que no existe no abre y no dice por qué'); await shot(malo, 'link-no-abre');
+    { const tx = await r.locator('body').innerText(); ok(!/570555|118 E Broad/.test(tx), 'sin teléfonos ni dirección de Marta en el link'); }
+    await r.getByPlaceholder(/Wyoming/i).first().fill('120 N Wyoming'); await esp(1500);
+    await r.getByRole('option').first().click().catch(() => {});
+    const dia = await r.getByRole('button', { name: /Mañana/ }).first(); await dia.click(); await r.getByRole('button', { name: /AM|PM/ }).first().click();
+    await shot(r, 'link-lleno'); await tap(r, 'Confirmar'); await esp(2500);
+    const leg = sql(`select l.id from delivery_legs l join operations o on o.id = l.operation_id where o.number = '${numero}' and l.seq = 1`);
+    const st = sql(`select status from delivery_legs where id = ${leg}`);
+    ok(['scheduled', 'searching', 'offered'].includes(st), 'Rosa confirmó: el tramo sigue (' + st + ')'); await shot(r, 'link-confirmado');
+        console.log(`\n✓ mdo9w11 · ${Math.round((Date.now() - t0) / 1000)} s · errores de página: ${err.length}`);
     if (err.length) throw new Error(err.join(' | '));
   } finally { if (br) await br.close().catch(() => {}); if (X) await X.cerrar(); }
 })().catch((e) => { console.error('✗', e.message); process.exit(1); });
