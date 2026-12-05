@@ -154,16 +154,16 @@ export function PapelesPorRevisar({ filas, mas, rechazos, puedeRevisar }: { fila
   const hecho = (r: ResAdm) => { setToast(r.mensaje ?? E2("Listo. Quedó en la auditoría.", "Done. It’s in the audit log.")); setConf(null); router.refresh(); };
   const ver = async (id: string) => { const r = await papelEnlace(id); if (r.ok) window.open(r.url, "_blank", "noopener"); else setToast(r.mensaje); };
   const aprobar = (d: DocPorRevisar) => setConf({ titulo: E2(`Aprobar · ${D[d.tipo]}`, `Approve · ${D[d.tipo]}`), cta: E2("Aprobar", "Approve"),
-    sub: E2(`${d.persona}. Se le avisa. Tu nota queda en la auditoría.`, `${d.persona}. They are notified. Your note stays in the audit log.`),
+    sub: E2(`${d.nombre}. Se le avisa. Tu nota queda en la auditoría.`, `${d.nombre}. They are notified. Your note stays in the audit log.`),
     plantillas: [E2("Se lee bien y está vigente", "Legible and current"), E2("Coincide con su cuenta", "Matches their account")], nota: "interna", hacer: (m) => papelRevisar(d.id, true, null, m) });
   const rechazar = (d: DocPorRevisar) => setConf({ titulo: E2(`Rechazar · ${D[d.tipo]}`, `Reject · ${D[d.tipo]}`), cta: E2("Rechazar", "Reject"), peligro: true,
-    sub: E2(`${d.persona}. Elige el motivo: es lo que le decimos al repartidor. Tu nota queda en la auditoría.`, `${d.persona}. Choose the reason: it is what we tell the driver. Your note stays in the audit log.`),
+    sub: E2(`${d.nombre}. Elige el motivo: es lo que le decimos al repartidor. Tu nota queda en la auditoría.`, `${d.nombre}. Choose the reason: it is what we tell the driver. Your note stays in the audit log.`),
     elegir: { label: E2("MOTIVO PARA EL REPARTIDOR", "REASON FOR THE DRIVER"), items: rechazos.map((r) => ({ k: r.k, l: en ? r.en : r.es })) },
     plantillas: [E2("Revisado contra la foto", "Checked against the photo")], nota: "interna", hacer: (m, e) => papelRevisar(d.id, false, e, m) });
   const B: Bloque[] = [
     { type: "head", eye: E2("COLAS", "QUEUES"), t: E2("Repartidores · papeles", "Drivers · documents"), s: E2("Licencia, seguro y registro de los repartidores independientes. Los más viejos primero. «Ver» abre el archivo con un enlace de 5 minutos que queda en la auditoría; el archivo nunca sale en un aviso.", "License, insurance and registration of independent drivers. Oldest first. “See” opens the file with a 5-minute link that is recorded in the audit log; the file never goes in a notice."), onBack: () => router.push("/admin/colas"), h1: desk ? 26 : 22 },
   ];
-  B.push(filas.length ? { type: "rows", cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: filas.map((d): Fila => ({ key: d.id, icon: "image", t: `${D[d.tipo] ?? d.tipo} · ${d.persona}`,
+  B.push(filas.length ? { type: "rows", cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: filas.map((d): Fila => ({ key: d.id, icon: "image", t: `${D[d.tipo] ?? d.tipo} · ${d.nombre}`,
     s: [d.ciudad, E2(`vence ${d.vence}`, `expires ${d.vence}`), E2(`subido ${cuandoDlv(d.subido, en)}`, `uploaded ${cuandoDlv(d.subido, en)}`)].join(" · "), tag: E2("POR REVISAR", "TO REVIEW"), tone: "action", chev: false,
     acts: [{ l: E2("Ver", "See"), v: "secondary", icon: "image", onClick: () => { void ver(d.id); } }, ...(puedeRevisar ? [{ l: E2("Aprobar", "Approve"), v: "secondary", icon: "check", onClick: () => aprobar(d) }, { l: E2("Rechazar", "Reject"), v: "danger", icon: "close", onClick: () => rechazar(d) }] : [])] })) }
     : { type: "empty", icon: "check", t: E2("Nada por revisar", "Nothing to review"), s: E2("Cuando un repartidor independiente suba un documento, llega aquí.", "When an independent driver uploads a document, it arrives here.") });

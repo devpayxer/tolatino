@@ -392,10 +392,131 @@ async function parteB() {
   } finally { await X.cerrar(); }
 }
 
+// La pantalla servida: lo que ve de verdad el equipo en el teléfono y en la computadora, con datos guardados de verdad (prepararGuardado: lo confirmado se deshace al
+// final y la base queda como estaba). Capturas en $ADM9W9B_CAPTURAS (por defecto, la carpeta de salida de las pruebas).
+async function parteC() {
+  console.log('\nC. Las pantallas servidas (1440 y 390, a doble resolución)');
+  const { chromium } = require('playwright');
+  const { execSync } = require('child_process');
+  const OUT = process.env.ADM9W9B_CAPTURAS ? `${process.env.ADM9W9B_CAPTURAS.replace(/\/$/, '')}/` : ENT.OUT;
+  require('fs').mkdirSync(OUT, { recursive: true });
+  if (!process.env.AUTH_SECRET || process.env.AUTH_SECRET.length < 32) process.env.AUTH_SECRET = `prueba-9w9b-${require('crypto').randomBytes(24).toString('hex')}`;
+  const X = await ENV.prepararGuardado();
+  let br = null;
+  try {
+    const { B: DB, suelta, v1, atrasar, E, D, nuevo, tramos, abrir, asignar, recorrer, pide, indep, uIndep, otroRep, uOtroRep, admin, P, lugar, usuario, conPapeles, punto } = X;
+    await X.suelta(`update feature_flags set enabled = true, scope = 'all' where key = 'reparto.llamada_oculta'`);
+    const { L } = LLX.montarLlamada(X);
+    const M = RDM.montar(DB);
+    await RDM.encender(v1);
+    const mandaoCon = async (rep) => {
+      const x = await nuevo({ userId: pide }, { ciudad: 'hzl', tipo: 'fetch', miLugar: lugar(P.sur, '300 S Church St') });
+      if (!x.ok) throw new Error(`mandao: ${x.msg.es}`);
+      const [l] = await tramos(x.id);
+      const c = await abrir(x.id, l.id); if (!c.ok) throw new Error(`abrir: ${c.msg.es}`);
+      const a = await asignar(l.id, rep); if (!a.ok) throw new Error(`asignar: ${a.msg.es}`);
+      return { op: x.id, numero: x.numero, leg: l.id };
+    };
+    // Un viaje aceptado por Inés, con su llamada; otro que Omar soltó antes de recoger; uno entregado y cobrado, con una devolución parcial.
+    const a1 = await mandaoCon(indep);
+    await L.pedirLlamada({ userId: uIndep }, a1.leg, 'requester');
+    const a2 = await mandaoCon(otroRep);
+    await D.soltarTramo(uOtroRep, a2.leg, 'Se me ponchó la goma');
+    const tomas = await usuario('Tomás');
+    await suelta(`insert into driver_profiles (user_id, city_id, display_name, vehicle_make, vehicle_model, vehicle_color, online, last_geom)
+      values ($1, 'hzl', 'Tomás Prueba', 'Toyota', 'Corolla', 'Gris', true, st_setsrid(st_makepoint($2, $3), 4326)::geography)`, [tomas, P.centro.lng, P.centro.lat]);
+    const dT = (await v1(`insert into delivery_drivers (kind, user_id, display_name, status) values ('independent', $1, 'Tomás Prueba', 'active') returning id::text`, [tomas])).id;
+    await conPapeles(tomas); await punto(tomas, P.centro);
+    const a3x = await nuevo({ userId: pide }, { ciudad: 'hzl', tipo: 'fetch', miLugar: lugar(P.sur, '300 S Church St') });
+    const [l3] = await tramos(a3x.id);
+    await E.cotizarTramos(a3x.id);
+    const ret = await M.RD.retenerTramo({ tramo: l3.id, clase: 'leg', quien: pide, pm: RDM.PM, llave: `adm9bc-${l3.id}`, cotizacion: (await tramos(a3x.id))[0].q });
+    await abrir(a3x.id, l3.id);
+    await recorrer(l3.id, dT, tomas);
+    await M.RD.cobrarTramo(ret.cobro, tomas);
+    await M.RD.devolverTramo({ id: admin, puede: () => true, cities: [] }, ret.cobro, 150, 'Prueba: el cliente reclamó la tardanza', 'sembrado-1');
+    // Un pago que el banco devolvió y otro en camino.
+    const suf = Date.now();
+    await atrasar(`insert into driver_payouts (user_id, city_id, kind, week, amount_cents, stripe_account_id, transfer_id, payout_id, status, idempotency_key, simulated, transferred_at, failed_at, failure_code)
+      values ($1, 'hzl', 'weekly', '2099-W01', 4250, $2, $3, $4, 'failed', $5, true, now(), now(), 'account_closed')`, [uIndep, `acct_sim_9bc-${suf}`, `tr_sim_9bc-${suf}`, `po_sim_9bc-${suf}`, `weekly:${uIndep}:2099-W01`]);
+    // Una persona nueva con dos papeles por revisar y una verificación «consider» por decidir.
+    const rita = await usuario('Rita');
+    await suelta(`insert into driver_profiles (user_id, city_id, display_name) values ($1, 'hzl', 'Rita Prueba')`, [rita]);
+    for (const k of ['license', 'insurance']) await atrasar(`insert into driver_documents (user_id, city_id, kind, object_key, content_type, bytes, expires_on, status) values ($1, 'hzl', $2, $3, 'image/jpeg', 2048, current_date + 200, 'pending')`, [rita, k, `privado/docs/${require('crypto').randomUUID()}.jpg`]);
+    const cons = (await atrasar(`insert into driver_background_consents (user_id, city_id, disclosure_version) select $1, 'hzl', version from driver_background_disclosures order by created_at desc limit 1 returning id::text`, [rita])).rows[0];
+    await atrasar(`insert into driver_background_checks (user_id, city_id, consent_id, provider, package, status, result, completed_at, report_ref) values ($1, 'hzl', $2::bigint, 'simulador', 'basico', 'consider', 'consider', now(), 'rep_sim_${require('crypto').randomUUID().replace(/-/g, '')}')`, [rita, cons.id]);
+    await X.publicar();
+
+    const sql = (q) => execSync(`docker exec -i ${ENT.DB} psql -U tolatino -d tolatino -At -v ON_ERROR_STOP=1`, { input: q, stdio: ['pipe', 'pipe', 'pipe'] }).toString().trim();
+    const api = (pg, u, b) => pg.evaluate(async ([u, b]) => { const r = await fetch(u, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b ?? {}) }); return { st: r.status, ...(await r.json().catch(() => ({}))) }; }, [u, b]);
+    const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
+    const espera = async (f, ms = 20000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await f().catch(() => false)) return true; await dormir(250); } return false; };
+    br = await chromium.launch();
+    for (const [nom, corto, o] of [['teléfono', 'tel', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'es-US' }], ['computadora', 'esc', { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2, locale: 'es-US' }]]) {
+      console.log(`\n  ${nom}`);
+      const ctx = await br.newContext(o), pg = await ctx.newPage();
+      sql(`delete from otp_codes`);
+      await pg.goto(ENT.B + '/entrar');
+      const ac = await api(pg, '/api/cuenta/codigo', { telefono: '5705550199' });
+      await api(pg, '/api/cuenta/verificar', { telefono: '5705550199', codigo: ac.codigoPrueba });
+      const txt = async () => (await pg.locator('body').innerText()).replace(/\s+/g, ' ');
+      const ver = async (ruta, cond, nombre) => { await pg.goto(ENT.B + ruta); const r = await espera(async () => cond(await txt())); await pg.screenshot({ path: `${OUT}${nombre}-${corto}.png`, fullPage: true }); return r; };
+      const sinTelefonos = async () => !/\+1\s?\d{3}|\b570555\d{4}\b|\(\d{3}\)\s?\d{3}-\d{4}/.test(await txt());
+      const sinScroll = async () => pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+
+      ok(await ver('/admin/transacciones/envios', (x) => x.includes(a1.numero.replace(/^#/, '')) || x.includes('Envíos y Mandao'), 'envios-lista'), 'la lista de Envíos y Mandao carga');
+      ok((await txt()).includes('Mandao') && await sinScroll(), 'la lista trae los Mandao de la ciudad y cabe en la pantalla');
+      ok(await ver(`/admin/transacciones/envio/${a1.numero.replace(/^#/, '')}`, (x) => /LA BÚSQUEDA/.test(x) && /LLAMADAS/.test(x), 'envio-aceptado'), 'el detalle del envío aceptado: tramo, búsqueda, llamadas');
+      const t1 = await txt();
+      ok(/Inés/.test(t1) && /Repartidor a quien pidió|Repartidor a /i.test(t1) && /Quitar y reasignar/.test(t1), 'dice quién lo lleva, la llamada por papeles y ofrece «Quitar y reasignar»');
+      ok(await sinTelefonos() && await sinScroll(), 'ningún teléfono en la pantalla y sin scroll horizontal');
+      ok(await ver(`/admin/transacciones/envio/${a2.numero.replace(/^#/, '')}`, (x) => /SOLTÓ ANTES DE RECOGER/.test(x), 'envio-solto'), 'el que soltó Omar: la línea «Soltó antes de recoger»');
+      const t2 = await txt();
+      ok(/Se me ponchó la goma/.test(t2) && /no es una sanción/.test(t2) && !/sancionad|penaliz|castig/i.test(t2), 'con su motivo y dicho que no es una sanción');
+      ok(await ver(`/admin/transacciones/envio/${a3x.numero.replace(/^#/, '')}`, (x) => /COBROS/.test(x) && /Devolver al cliente/.test(x), 'envio-cobrado'), 'el entregado y cobrado: el cobro con lo devuelto y «Devolver al cliente»');
+      ok(/devuelto \$1\.50/.test(await txt()), 'muestra lo ya devuelto ($1.50)');
+      ok(await ver('/admin/colas/repartidores', (x) => /Licencia|License/i.test(x) && /Rita/.test(x), 'colas-repartidores'), 'Colas › Repartidores: los papeles por revisar');
+      ok(await sinTelefonos() && await sinScroll() && !/privado\//.test(await txt()), 'sin teléfonos, sin llaves de archivo y sin scroll horizontal');
+      ok(await ver('/admin/confianza/antecedentes', (x) => /Rita/.test(x) && /Aprobar|Approve/.test(x), 'confianza-antecedentes'), 'Confianza › Antecedentes: la verificación por decidir');
+      ok(await ver('/admin/repartidores/pagos', (x) => /Pagos y costos/.test(x) && /COSTOS DEL MES/.test(x), 'pagos-costos'), 'Repartidores › Pagos y costos: costos del mes y pagos fallidos');
+      ok(/Inés/.test(await txt()) && /account closed/.test(await txt()) && await sinScroll(), 'el pago que el banco devolvió, con su código');
+      ok(await ver(`/admin/repartidores/${uIndep}`, (x) => /Ajuste|Adjustment/.test(x) && /ANTECEDENTES|Antecedentes/.test(x), 'repartidor-360'), 'el 360° del repartidor: Ajuste, Reclamo y el bloque de antecedentes');
+      ok(await ver('/admin/sistema/configuracion', (x) => /despacho|dispatch|programad/i.test(x) || /Repartidor/.test(x), 'configuracion'), 'Configuración carga');
+      if (corto === 'esc') {
+        // Los dos caminos de la acción: sin motivo no se hace; con motivo, queda hecho y auditado.
+        await pg.goto(`${ENT.B}/admin/transacciones/envio/${a3x.numero.replace(/^#/, '')}`);
+        await espera(async () => /Devolver al cliente/.test(await txt()));
+        await pg.getByRole('button', { name: /Devolver al cliente/ }).first().click();
+        await espera(async () => /MONTO EN DÓLARES/i.test(await txt()));
+        const cta = pg.getByRole('button', { name: /^Devolver$/ }).last();
+        ok(await espera(async () => await cta.isDisabled()), 'devolver: sin motivo, el botón está apagado');
+        await pg.screenshot({ path: `${OUT}devolver-motivo-${corto}.png`, fullPage: true });
+        await pg.getByRole('button', { name: 'Cobro duplicado' }).click();
+        const antes = Number(sql(`select refunded_cents from leg_charges where id = ${ret.cobro}`));
+        await cta.click();
+        ok(await espera(async () => Number(sql(`select refunded_cents from leg_charges where id = ${ret.cobro}`)) > antes, 25000), 'devolver con motivo: sale por la pasarela y queda en el cobro');
+        ok(sql(`select count(*) from audit_entries where action = 'repartidor.devolver_tramo' and target_id = '${ret.cobro}' and reason = 'Cobro duplicado'`) === '1', 'y en la auditoría, con su motivo');
+        await pg.goto(`${ENT.B}/admin/transacciones/envio/${a1.numero.replace(/^#/, '')}`);
+        await espera(async () => /Quitar y reasignar/.test(await txt()));
+        await pg.getByRole('button', { name: /Quitar y reasignar/ }).first().click();
+        await espera(async () => /Quitar y buscar otro/.test(await txt()));
+        await pg.screenshot({ path: `${OUT}quitar-motivo-${corto}.png`, fullPage: true });
+        const q = pg.getByRole('button', { name: /^Quitar y buscar otro$/ }).last();
+        ok(await q.isDisabled(), 'quitar: sin motivo, el botón está apagado');
+        await pg.getByRole('button', { name: 'El repartidor pidió que lo cambiemos' }).click();
+        await q.click();
+        ok(await espera(async () => ['searching', 'offered'].includes(sql(`select status from delivery_legs where id = ${a1.leg}`)), 25000), 'quitar con motivo: el tramo vuelve a buscar');
+        ok(sql(`select count(*) from audit_entries where action = 'reparto.reasignar' and target_id = '${a1.leg}' and reason = 'El repartidor pidió que lo cambiemos'`) === '1', 'y en la auditoría, con su motivo');
+      }
+      await ctx.close();
+    }
+  } finally { if (br) await br.close(); await X.cerrar(); }
+}
+
 (async () => {
   if (!ENT.DBURL) { console.error('✗ falta DATABASE_URL (corre pruebas/servir/base.sh o pásala)'); process.exit(1); }
   const t0 = Date.now();
-  try { await parteA(); await parteB(); }
+  try { await parteA(); await parteB(); if (!process.env.ADM9W9B_SIN_PANTALLAS) await parteC(); }
   catch (e) { fallas++; console.log(`  ✗ la prueba se cayó: ${e?.stack ?? e}`); }
   console.log(`\n${checks - fallas}/${checks} comprobaciones · ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   process.exit(fallas ? 1 : 0);
