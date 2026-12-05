@@ -5935,7 +5935,7 @@ hecha o apagada por su interruptor con la decisión del fundador._
       documentos por persona; un buscador de envíos por negocio o estado; reintentar un pago fallido.
 - [x] **→ 9w-12 (hecho 5 dic, 9w-12d)** · **Permiso de «retirar la verificación» (9w-9c):** hoy usa `conf:aprobar` (lo pidió el encargo); en los roles ya existe `conf:retirar`.
       Decidir cuál y dejar uno.
-- [ ] **→ 9w-12** · **El reparto de la punta a punta (5 dic):** con adm9w9b la parte más larga queda 14 % sobre la media (688 s contra 602 s); pasado el
+- [x] **→ 9w-12 (hecho 5 dic: --rebalancear, las 12 partes a 588–589 s)** · **El reparto de la punta a punta (5 dic):** con adm9w9b la parte más larga queda 14 % sobre la media (688 s contra 602 s); pasado el
       10 %, `repartir.mjs --rebalancear` en un commit propio con su confirmación.
 
 - [ ] **→ 9w-12** · **Mandao: la tarjeta guardada en Stripe (9w-11s):** adjuntar el método de pago al cliente (pm attach) para los cobros fuera de
