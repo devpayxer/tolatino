@@ -94,6 +94,7 @@ function motivo(e: unknown): Bi | null {
     // 9w-11s (0277): un precio que ya no vale (la tarifa cambió, venció o es de otro viaje) se vuelve a cotizar; cancelar con el repartidor en camino cobra.
     [/^tramo: (?:la tarifa cambió|la cotización venció|esa cotización no se puede atar|la cotización es de otro)/, PRECIO_CAMBIO.es, PRECIO_CAMBIO.en],
     [/^mandao: cancelar con el repartidor en camino/, "Un repartidor ya va en camino: cancelar tiene un cargo.", "A driver is already on the way: canceling has a fee."],
+    [/^tramo: quien lo pidió lo está cancelando/, "Quien lo pidió lo está cancelando: no lo recojas.", "The requester is canceling it: don't pick it up."],
   ];
   for (const [re, es, en] of M) if (re.test(t)) return { es, en };
   return null;

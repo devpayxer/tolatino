@@ -38,6 +38,7 @@ function enPalabras(e: unknown): Bi {
   if (/en pausa/.test(m)) return { es: "Tus pagos están en pausa. Escríbenos desde Ayuda.", en: "Your payouts are paused. Write to us from Help." };
   if (/sin cuenta de pagos|no admite pago al momento/.test(m)) return { es: "Conecta tu cuenta de pagos (y una tarjeta de débito para cobrar al momento).", en: "Connect your payout account (and a debit card to cash out instantly)." };
   if (/venció/.test(m)) return { es: "El precio venció. Vuelve a pedirlo.", en: "The price expired. Ask for it again." };
+  if (/la cancelación se cobra con el repartidor en camino/.test(m)) return { es: "Ya lo recogieron: no se puede cancelar.", en: "It was already picked up: it can't be canceled." };
   return { es: "No se pudo hacer. Intenta otra vez.", en: "It could not be done. Try again." };
 }
 

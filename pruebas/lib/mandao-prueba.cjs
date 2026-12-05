@@ -20,11 +20,15 @@ async function montarMandao(X) {
   // El dinero del repartidor (9w-2) encendido SOLO dentro de la transacción (se deshace al cerrar).
   await X.suelta(`update feature_flags set enabled = true, scope = 'all' where key = 'repartidor.dinero'`);
   const PAGOS = [], SMS = [];
+  // H.alRetener(o): lo que pasa MIENTRAS Stripe retiene (el cobro ya nació en la base): un caso al revés mete ahí el toque de otra persona; si devuelve
+  // algo, esa es la respuesta de Stripe (p. ej. un rechazo).
+  const H = { alRetener: null };
   const PAS = {
     modo: () => 'simulador',
     cliente: async () => null,
     retenerPlataforma: async (o) => {
       PAGOS.push({ que: 'retener', ...o });
+      if (H.alRetener) { const y = await H.alRetener(o); if (y) return y; }
       if (/^pm_sim_rechaza/.test(o.pm)) return { ok: false, codigo: 'card_declined', mensaje: { es: 'Tu banco rechazó la tarjeta.', en: 'Your bank declined the card.' } };
       return { ok: true, estado: 'retenido', pi: `pi_sim_${o.idem}` };
     },
@@ -87,7 +91,7 @@ async function montarMandao(X) {
   };
   // El token del link que salió por SMS (el texto lleva …/envio/<token>).
   const tokenDelSms = () => { const t = /\/envio\/([A-Za-z0-9_-]{22})/.exec(SMS[SMS.length - 1]?.texto ?? ''); return t ? t[1] : null; };
-  return { M, G, E, T, RD, AV, PAS, PAGOS, SMS, LEJOS, LUGARES, casa, contacto, base, pedir, op, legs, cobros, capturar, cambiarTarifa, tokenDelSms };
+  return { M, G, E, T, RD, AV, PAS, H, PAGOS, SMS, LEJOS, LUGARES, casa, contacto, base, pedir, op, legs, cobros, capturar, cambiarTarifa, tokenDelSms };
 }
 
 module.exports = { montarMandao, LEJOS };
