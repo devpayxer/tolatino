@@ -53,7 +53,7 @@ on:
         options: ["no", "si"]
         default: "no"
       partes:
-        description: "En cuántos trabajos paralelos se reparte cada carril largo de punta a punta (cada parte en su base nueva; cada prueba prepara sus datos; la punta a punta entera con 12, por la asignación de pruebas/reparto.json; una dirigida, por tiempo); «al revés» va siempre en 8"
+        description: "En cuántos trabajos paralelos se reparte cada carril largo de punta a punta (cada parte en su base nueva; cada prueba prepara sus datos; la punta a punta entera con 12, por la asignación de pruebas/reparto.json; una dirigida, por tiempo); «al revés» va siempre en 12"
         type: choice
         options: ["1", "4", "8", "12"]
         default: "12"
@@ -402,8 +402,19 @@ jobs:
   # (-127 s), 576 s en 10 (-76 s más) y 529 s en 12 (-47 s más): cada par de trabajos extra rinde menos. En un push coinciden 8 + 8 + 9 + 1 = 26 (con
   # 6 eran 24, el tope medido); 8 es lo que baja el reloj sin pasar mucho del tope (10 serían 28 y 12, 30, con trabajos en cola). Guardianes
   # dirigidaEnPartes y alrevesArbolIdentico fijan el 8. (4 dic, después: con «todas las fases» en 12 en un push coinciden 8 + 12 + 9 + 1 = 30.)
+  # 5 dic · Decisión BF (revisión del proceso 2, punto 4) · En 12 partes (antes 8). Medido en la corrida 47491467098 (20 min de reloj): la parte 1/8
+  # tardó 16,1 min y era el camino crítico, con UNA sola suite: alreves9bfusion, 541 s (319 casos) más las dos pasadas reales (96 + 96 s) y ~3,9 min
+  # de preparación; las otras siete, 10–15,7 min. Con 12 partes sin más, la parte más larga seguía siendo esa suite (el suelo: 513 s en
+  # pruebas/reparto-alreves.json, 220 suites, 4147 s en serie). Por eso se partió en tres por lo que prueba: alreves9bfusion (los 227 casos de
+  # los guardianes, en lote), alreves9bfusioncodigo (57: fusion9b con el código roto) y alreves9bfusionbase (35: fusion9b con la base rota); en
+  # local 116 + 294 + 240 s. Con las duraciones de los registros de esa corrida y LPT, la parte más larga baja de 541 s de suites a 329 s (3947 s
+  # en 12; la suite más larga ahora es alrevesEquipoPersona, 264 s, y el guardián pide que ninguna pase de 5/4 de la media): cada trabajo
+  # ~3,9 min de preparación + ~3,2 min de las dos pasadas reales + ~5,5 min de suites ≈ 12,6 min (antes 16,1): ~3,5 min menos, y «al revés» deja
+  # de marcar el final (lo marca «todas las fases», ~13–14 min). Cuántos coinciden: el 5 dic arrancaron 29 trabajos en el mismo segundo (8 + 12 + 9)
+  # más «imágenes», sin cola; ahora 12 + 12 + 9 + 1 = 34 en un push, por debajo del tope de ~40 de GitHub Pro (un push y una dirigida a la vez,
+  # 34 + 25 = 59: los que pasen de 40 esperan en cola). Guardianes dirigidaEnPartes y tuberiaNoSeSalta fijan el 12.
   alreves:
-    name: punta a punta · al revés · ${{ matrix.parte }}/8
+    name: punta a punta · al revés · ${{ matrix.parte }}/12
     needs: [cambios, web]
     if: ${{ needs.cambios.outputs.alcance != 'documentos' && needs.cambios.outputs.reusa == '' && (inputs.alcance || 'todo') != 'pantallas' }}
     runs-on: ubuntu-latest
@@ -414,7 +425,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        parte: [1, 2, 3, 4, 5, 6, 7, 8]
+        parte: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       # Historia completa: las pruebas al revés de 8a leen versiones viejas de archivos con «git show <sha>».
       - uses: actions/checkout@v4
@@ -434,7 +445,7 @@ jobs:
       - name: age para las pruebas al revés de 9o
         run: sudo apt-get install -y -q age >/dev/null
       - name: Regresión de al revés en base nueva
-        run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/8
+        run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/12
       - name: Subidas que llegaron sin archivo (si hubo; el servidor dice qué recibió)
         if: always()
         run: grep -h "\[subida\]" "$RUNNER_TEMP/salida/server.log" 2>/dev/null | tail -n 20 | cut -c1-300 || true
@@ -592,7 +603,7 @@ jobs:
     timeout-minutes: 40
     # 22 nov · Revisión del CI (B5) · Cada dispositivo en su trabajo y su base (las capturas aprobadas se tomaron así). Con el tope de ~20 iban
     # 3 a la vez (3 tandas de 3–5 min). 3 dic · Con GitHub Pro (tope ~40) van los 9 a la vez: una sola tanda de 3–5 min (~10 min menos de
-    # carril) y en un push coinciden 6 + 8 + 9 + 1 = 24 (4 dic: con «al revés» en 8, 8 + 8 + 9 + 1 = 26).
+    # carril) y en un push coinciden 6 + 8 + 9 + 1 = 24 (4 dic: con «al revés» en 8, 8 + 8 + 9 + 1 = 26; 5 dic: con 12 y 12, 12 + 12 + 9 + 1 = 34).
     strategy:
       fail-fast: false
       max-parallel: 9

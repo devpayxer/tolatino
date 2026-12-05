@@ -10158,8 +10158,9 @@ const guardianes = {
     const rg = /\n  regresion:\n[\s\S]*?(?=\n  [a-z]+:\n|$)/.exec(y)?.[0] ?? "", al = /\n  alreves:\n[\s\S]*?(?=\n  [a-z]+:\n|$)/.exec(y)?.[0] ?? "";
     if (!rg.includes("'--grupo fase1,fase2,fase3,fase4,fase5,fase6,fase7,fase8,fase9,varios'")) falla(G, Y, 0, "la regresión no corre «--grupo fase1,…,varios» (toda la punta a punta en el orden de las fases)");
     // 22 nov (tanda 4) · «al revés» en su trabajo, en partes fijas (su --parte i/n y su nombre «· i/n»; «partes» no lo cambia). 24 nov · En 6.
-    if (!al.includes("\n        parte: [1, 2, 3, 4, 5, 6, 7, 8]\n") || (al.match(/--parte /g) ?? []).length !== 1 || !al.includes("run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/8\n") || !al.includes("    name: punta a punta · al revés · ${{ matrix.parte }}/8\n"))
-      falla(G, Y, 0, "«alreves»: las pruebas al revés corren en su trabajo, en 8 partes (--grupo alreves --parte i/8, nombre «· i/8»)");
+    // 5 dic · Decisión BF · En 12 (antes 8).
+    if (!al.includes("\n        parte: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]\n") || (al.match(/--parte /g) ?? []).length !== 1 || !al.includes("run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/12\n") || !al.includes("    name: punta a punta · al revés · ${{ matrix.parte }}/12\n"))
+      falla(G, Y, 0, "«alreves»: las pruebas al revés corren en su trabajo, en 12 partes (--grupo alreves --parte i/12, nombre «· i/12»)");
     // 20 nov · Reparto en partes (input «partes»): cada carril largo (regresión, confirmación, anchos) en n trabajos con base nueva, por posición
     // (--parte i/n). Se permite porque cada prueba prepara sus datos (precondicionPropia); lo que se teme es un reparto a medias: una parte que no
     // corre (la matriz sin la parte o un --parte fijo) o un carril que se reparte y otro no.
@@ -18397,7 +18398,7 @@ const guardianes = {
      empezar. Al revés: alrevesSeguro. */
   alrevesDevuelveLaBase() {
     const G = "alrevesDevuelveLaBase", BRF = "pruebas/lib/base-rota.cjs";
-    const SUYA = { alreves9bfusion: "pruebas/e2e/fusion9b.cjs", alreves9u2: "pruebas/e2e/nota9u2.cjs" }; // la prueba de punta a punta que cada suite rompe
+    const SUYA = { alreves9bfusionbase: "pruebas/e2e/fusion9b.cjs", alreves9u2: "pruebas/e2e/nota9u2.cjs" }; // la prueba de punta a punta que cada suite rompe
     if (!existsSync(BRF)) return falla(G, BRF, 0, "falta pruebas/lib/base-rota.cjs (la marca de la base rota)");
     const br = sinComent(BRF);
     if (!/const DIR = path\.join\(ENT\.S, 'base-rota'\);/.test(br) || !/for \(const r of m\.migraciones\) aplicar\(/.test(br) || !/if \(m\.sql\) aplicar\(m\.sql\);/.test(br) || !/fs\.unlinkSync\(path\.join\(DIR, f\)\);\s*decir\(/.test(br))
@@ -18418,7 +18419,7 @@ const guardianes = {
       if (!e) falla(G, f, 0, `${suite} escribe en la base y no está en el mapa de este guardián con la prueba de punta a punta que rompe (que devuelve la base antes de empezar)`);
       else if (!existsSync(e) || !/^require\('\.\.\/lib\/base-rota\.cjs'\)\.devolver\(\);$/m.test(sinComent(e))) falla(G, e, 0, `la prueba de punta a punta que rompe ${suite} devuelve antes de empezar lo que una corrida cortada dejó roto en la base (require('../lib/base-rota.cjs').devolver())`);
     }
-    if (n < 2) falla(G, "pruebas/alreves", 0, `solo ${n} suite(s) al revés escriben en la base (alreves9bfusion y alreves9u2 lo hacen): ¿este guardián dejó de verlas?`);
+    if (n < 2) falla(G, "pruebas/alreves", 0, `solo ${n} suite(s) al revés escriben en la base (alreves9bfusionbase y alreves9u2 lo hacen): ¿este guardián dejó de verlas?`);
   },
   alrevesSeguroSembrado() {
     const G = "alrevesSeguroSembrado", C = "pruebas/correr.mjs", D = "pruebas/lib/diario.cjs", P = "pruebas/lib/alreves-corredor.cjs";
@@ -18471,7 +18472,10 @@ const guardianes = {
      283 de 45422260550 corrían dos veces) y el corredor lo cumple de verdad; (5) «al revés» va en 8 partes POR TIEMPO (pruebas/reparto-alreves.json,
      medido de los registros): cada suite en una parte y una sola, la parte la de la biblioteca, y ninguna pasa de 4/3 del óptimo posible (la cota de
      LPT; por posición, la más larga tenía 417 s contra una cota de 308); el archivo de duraciones al día (una suite que ya no existe, rojo; más de
-     10 sin medir, rojo). */
+     10 sin medir, rojo).
+     5 dic · Decisión BF (revisión del proceso 2, punto 4) · «al revés» en 12 partes (antes 8), y ninguna suite pasa de 5/4 de la media de una parte
+     (la que pase es el suelo del carril y más partes no lo bajan: alreves9bfusion, 513 s, se partió en alreves9bfusion, alreves9bfusioncodigo y
+     alreves9bfusionbase). */
   dirigidaEnPartes() {
     const G = "dirigidaEnPartes", Y = ".github/workflows/ci.yml", C = "pruebas/correr.mjs";
     if (!existsSync(Y) || !existsSync(C)) return falla(G, Y, 0, "falta ci.yml o el corredor");
@@ -18479,9 +18483,11 @@ const guardianes = {
     const rg = job("regresion"), al = job("alreves"), ca = job("cambios"), an = job("anchos");
     // 22 nov (tanda 4) · «al revés» en su propio trabajo, con partes fijas: ni «partes» ni «solo» lo cambian (una dirigida corre «al revés» entero,
     // decisiones AD/AF). Su nombre «· i/n» es el que scripts/ci/corrida.mjs cuenta. 24 nov · En 6 (antes 3).
-    if (!al.includes("\n      matrix:\n        parte: [1, 2, 3, 4, 5, 6, 7, 8]\n") || /inputs\.(partes|solo)/.test(al)) falla(G, Y, 0, "«alreves»: 8 partes fijas (matrix parte: [1, 2, 3, 4, 5, 6, 7, 8]); ni «partes» ni «solo» lo cambian");
-    if (!al.includes("run: node pruebas/correr.mjs --grupo alreves --parte ${{ matrix.parte }}/8\n")) falla(G, Y, 0, "«alreves»: corre --grupo alreves --parte i/8 (entero, también en una dirigida)");
-    if (!al.includes("    name: punta a punta · al revés · ${{ matrix.parte }}/8\n")) falla(G, Y, 0, "«alreves»: el nombre de cada parte es «· i/8» (scripts/ci/corrida.mjs cuenta las partes por el nombre)");
+    // 5 dic · Decisión BF (revisión del proceso 2, punto 4) · En 12 (antes 8): N_AL es el número exacto, en la matriz, en --parte y en el nombre.
+    const N_AL = 12, MATRIZ_AL = `[${Array.from({ length: N_AL }, (_, k) => k + 1).join(", ")}]`;
+    if (!al.includes(`\n      matrix:\n        parte: ${MATRIZ_AL}\n`) || /inputs\.(partes|solo)/.test(al)) falla(G, Y, 0, `«alreves»: ${N_AL} partes fijas (matrix parte: ${MATRIZ_AL}); ni «partes» ni «solo» lo cambian`);
+    if (!al.includes(`run: node pruebas/correr.mjs --grupo alreves --parte \${{ matrix.parte }}/${N_AL}\n`)) falla(G, Y, 0, `«alreves»: corre --grupo alreves --parte i/${N_AL} (entero, también en una dirigida)`);
+    if (!al.includes(`    name: punta a punta · al revés · \${{ matrix.parte }}/${N_AL}\n`)) falla(G, Y, 0, `«alreves»: el nombre de cada parte es «· i/${N_AL}» (scripts/ci/corrida.mjs cuenta las partes por el nombre)`);
     // 24 nov · La dirigida en 8 partes (la orden la arma subir.mjs con PARTES_DIRIGIDA; ci.yml tiene que aceptarla), y la chica (hasta 4 de punta a
     // punta) en 4 (PARTES_DIRIGIDA_CHICA): ci.yml acepta "4" y la matriz de «todas las fases» abre [1,2,3,4] (sin eso, la chica no lanza o queda 1/4 sola).
     { const S = "scripts/ci/subir.mjs", sub = existsSync(S) ? sinComent(S) : "";
@@ -18518,24 +18524,29 @@ const guardianes = {
     if (!todas?.length) return falla(G, C, 0, "--grupo alreves --comprobar no da la lista de las suites al revés");
     if (dur) for (const x of RP.comprobarAlReves?.(dur, todas) ?? [{ falla: true, msg: "falta comprobarAlReves en pruebas/lib/reparto.cjs" }]) { if (x.falla) falla(G, AR, 0, x.msg); else avisos.push(`[${G}] ${AR} — ${x.msg}`); }
     const segAl = (x) => { const v = Number(dur?.seg?.[x]); return Number.isFinite(v) && v >= 0 ? v : 60; };
-    const partes = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => lista(`--grupo alreves --parte ${i}/8`));
-    if (partes.some((v) => !v)) return falla(G, C, 0, "--grupo alreves --parte i/8 --comprobar no corre (una parte vacía o rota)");
+    const partes = Array.from({ length: N_AL }, (_, k) => lista(`--grupo alreves --parte ${k + 1}/${N_AL}`));
+    if (partes.some((v) => !v)) return falla(G, C, 0, `--grupo alreves --parte i/${N_AL} --comprobar no corre (una parte vacía o rota)`);
     const juntas = partes.flat();
-    if (juntas.length !== todas.length || new Set(juntas).size !== todas.length || todas.some((x) => !juntas.includes(x))) falla(G, C, 0, `las 8 partes de «al revés» corren ${juntas.length} suites (${new Set(juntas).size} distintas) de ${todas.length}: cada una, una vez`);
-    partes.forEach((v, k) => { const esp = RP.parteAlReves?.(process.cwd(), todas, k + 1, 8); if (JSON.stringify(v) !== JSON.stringify(esp)) falla(G, C, 0, `--grupo alreves --parte ${k + 1}/8 no corre la parte ${k + 1} del reparto por tiempo (${AR}): corre ${v.slice(0, 5).join(" ")}…`); });
-    const tot = todas.reduce((t, x) => t + segAl(x), 0), mayor = Math.max(...todas.map(segAl)), cota = Math.ceil((4 / 3) * Math.max(tot / 8, mayor)), cargas = partes.map((v) => v.reduce((t, x) => t + segAl(x), 0));
-    if (Math.max(...cargas) > cota) falla(G, C, 0, `«al revés» no va por tiempo: la parte más larga suma ${Math.max(...cargas)} s y LPT nunca pasa de ${cota} s (4/3 de máx(media ${Math.round(tot / 8)} s, la suite más larga ${mayor} s)); partes: ${cargas.join(" ")}`);
+    if (juntas.length !== todas.length || new Set(juntas).size !== todas.length || todas.some((x) => !juntas.includes(x))) falla(G, C, 0, `las ${N_AL} partes de «al revés» corren ${juntas.length} suites (${new Set(juntas).size} distintas) de ${todas.length}: cada una, una vez`);
+    partes.forEach((v, k) => { const esp = RP.parteAlReves?.(process.cwd(), todas, k + 1, N_AL); if (JSON.stringify(v) !== JSON.stringify(esp)) falla(G, C, 0, `--grupo alreves --parte ${k + 1}/${N_AL} no corre la parte ${k + 1} del reparto por tiempo (${AR}): corre ${v.slice(0, 5).join(" ")}…`); });
+    const tot = todas.reduce((t, x) => t + segAl(x), 0), mayor = Math.max(...todas.map(segAl)), cota = Math.ceil((4 / 3) * Math.max(tot / N_AL, mayor)), cargas = partes.map((v) => v.reduce((t, x) => t + segAl(x), 0));
+    if (Math.max(...cargas) > cota) falla(G, C, 0, `«al revés» no va por tiempo: la parte más larga suma ${Math.max(...cargas)} s y LPT nunca pasa de ${cota} s (4/3 de máx(media ${Math.round(tot / N_AL)} s, la suite más larga ${mayor} s)); partes: ${cargas.join(" ")}`);
+    // 5 dic · Decisión BF · Una sola suite no puede ser el suelo del carril: con 8 partes, alreves9bfusion (513 s) ocupaba una parte entera y marcaba el
+    // final de todo el CI (16,1 min de 20 en la corrida 47491467098); subir a 12 partes no la bajaba. Ninguna suite pasa de 5/4 de la media de una parte:
+    // la que pase se parte por lo que prueba (como alreves9bfusion en alreves9bfusion, alreves9bfusioncodigo y alreves9bfusionbase), o más partes no bajan el reloj.
+    { const largas = todas.filter((x) => segAl(x) > (5 / 4) * (tot / N_AL));
+      if (largas.length) falla(G, AR, 0, `${largas.map((x) => `${x} (${segAl(x)} s)`).join(", ")} pasa de 5/4 de la media de una parte de «al revés» (${Math.round(tot / N_AL)} s en ${N_AL} partes): es el suelo del carril y más partes no lo bajan; parte la suite por lo que prueba (como alreves9bfusion en alreves9bfusion, alreves9bfusioncodigo y alreves9bfusionbase, 5 dic)`); }
     // 29 nov · Y con un reparto de PRUEBA, fijo y con duraciones desiguales: la comprobación de arriba depende de las duraciones reales del día (con las de hoy,
-    // quitar el reparto por tiempo ya no deja una parte desbalanceada y no se cazaba). Aquí dos suites de 50 s (la 0 y la 8) caen juntas en la parte 1 si se reparte por
-    // posición (100 s contra una cota de 67), y por tiempo quedan separadas.
+    // quitar el reparto por tiempo ya no deja una parte desbalanceada y no se cazaba). Aquí dos suites de 50 s (la 0 y la N_AL: 5 dic, con 12, la 0 y la 12) caen juntas en
+    // la parte 1 si se reparte por posición (100 s contra una cota de 67), y por tiempo quedan separadas.
     {
       const nodeRequire = createRequire(import.meta.url), fsx = nodeRequire("node:fs"), osx = nodeRequire("node:os");
-      const sel = Array.from({ length: 24 }, (_, k) => `zz-sint-${String(k).padStart(2, "0")}`), seg = Object.fromEntries(sel.map((x, k) => [x, k % 8 === 0 && k < 16 ? 50 : 1]));
+      const sel = Array.from({ length: 2 * N_AL }, (_, k) => `zz-sint-${String(k).padStart(2, "0")}`), seg = Object.fromEntries(sel.map((x, k) => [x, k % N_AL === 0 ? 50 : 1]));
       const dir = fsx.mkdtempSync(join(osx.tmpdir(), "reparto-sintetico-"));
       try {
         fsx.mkdirSync(join(dir, "pruebas"), { recursive: true }); fsx.writeFileSync(join(dir, AR), JSON.stringify({ seg }));
-        const tot2 = sel.reduce((t, x) => t + seg[x], 0), cota2 = Math.ceil((4 / 3) * Math.max(tot2 / 8, 50));
-        const porArchivo = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => RP.parteAlReves(dir, sel, i, 8)), porFuncion = RP.repartirPorTiempo({ sel, n: 8, seg, orden: sel }).partes;
+        const tot2 = sel.reduce((t, x) => t + seg[x], 0), cota2 = Math.ceil((4 / 3) * Math.max(tot2 / N_AL, 50));
+        const porArchivo = Array.from({ length: N_AL }, (_, k) => RP.parteAlReves(dir, sel, k + 1, N_AL)), porFuncion = RP.repartirPorTiempo({ sel, n: N_AL, seg, orden: sel }).partes;
         for (const [que, ps] of [["parteAlReves", porArchivo], ["repartirPorTiempo", porFuncion]]) {
           const c2 = ps.map((v) => (v ?? []).reduce((t, x) => t + seg[x], 0));
           if ((ps.flat().length !== sel.length) || Math.max(...c2) > cota2) falla(G, "pruebas/lib/reparto.cjs", 0, `«al revés» no va por tiempo: la parte más larga suma ${Math.max(...c2)} s y LPT nunca pasa de ${cota2} s con un reparto de prueba fijo (${que}; partes: ${c2.join(" ")})`);
@@ -23642,7 +23653,7 @@ const guardianes = {
       const h = /const motivoDeOtraCosa = \(txt\) => \{[^\n]*\};/.exec(t)?.[0] ?? "";
       if (!/const l = \(String\(txt\)\.match\(\/✗ \.\*\/\) \|\| \[String\(txt\)\.slice\(-200\)\]\)\[0\]; return \/\^✗ excepción\/\.test\(l\) \? l : l\.slice\(0, 200\);/.test(h)) falla(G, f, 0, "motivoDeOtraCosa: corta a 200 caracteres salvo una línea «✗ excepción», que sale entera");
     }
-    if (n < 2) falla(G, "pruebas/alreves", 0, `solo ${n} al revés usan motivoDeOtraCosa (alreves9bfusion y alreves9u2): el guardián ya no ve lo que vigila`);
+    if (n < 2) falla(G, "pruebas/alreves", 0, `solo ${n} al revés usan motivoDeOtraCosa (alreves9bfusionbase y alreves9u2): el guardián ya no ve lo que vigila`);
   },
 
   /* 9vc (22 nov) · pruebasSinPuertoFijo, por clase (153 pruebas de pruebas/e2e llevaban http://localhost:3100 escrito: un agente con su servidor en otro puerto las
