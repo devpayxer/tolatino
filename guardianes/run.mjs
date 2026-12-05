@@ -29793,16 +29793,16 @@ const guardianes = {
     if (!/d date := \(now\(\) at time zone 'America\/New_York'\)::date/.test(p)) falla(G, MIG, 0, "link_confirmar_pasa: el día de Nueva York");
     if (!/update shipment_links k set confirm_n = case when k\.confirm_day = d then k\.confirm_n \+ 1 else 1 end, confirm_day = d\s+where k\.token_hash = p_hash and k\.role = 'counterpart' and k\.revoked_at is null and k\.expires_at > now\(\) and k\.acted_at is null\s+returning k\.confirm_n into n;/.test(p))
       falla(G, MIG, 0, "link_confirmar_pasa: suma en UNA sentencia (el día nuevo vuelve a 1), solo un link vivo de la otra persona y sin la acción hecha");
-    if (!/if n is null then return false; end if;\s+return n <= cfg_int\('link_confirmar_dia'\);/.test(p)) falla(G, MIG, 0, "link_confirmar_pasa: contra Configuración (link_confirmar_dia); un link que no cuenta, no pasa");
+    if (!/if n is null then return null; end if;\s+return n <= cfg_int\('link_confirmar_dia'\);/.test(p)) falla(G, MIG, 0, "link_confirmar_pasa: contra Configuración (link_confirmar_dia); un link que no cuenta, no pasa");
     if (!/new\.confirm_day := null;\s+new\.confirm_n := 0;/.test(n)) falla(G, MIG, 0, "shipment_links_confirmar_nace: el link nace sin intentos");
     const k = catalogoConfig().find((x) => x.k === "link_confirmar_dia");
     if (!k || k.a < 1 || k.b > 500 || k.d < k.a || k.d > k.b) falla(G, MIG, 0, "config_keys: link_confirmar_dia con sus límites");
     if (!/\| "link_confirmar_dia"/.test(sinComent(CF))) falla(G, CF, 0, "config.ts: la clave link_confirmar_dia");
     const lp = cuerpoFn(sinComent(LI), "linkConfirmarPasa");
-    if (!/\.query<\{ ok: boolean \| null \}>\(`select link_confirmar_pasa\(\$1\) as ok`, \[createHash\("sha256"\)\.update\(String\(token\)\)\.digest\("hex"\)\]\)\)\.rows\[0\]\?\.ok === true;/.test(lp) || !/catch \{\s+return false;/.test(lp))
+    if (!/\.query<\{ ok: boolean \| null \}>\(`select link_confirmar_pasa\(\$1\) as ok`, \[createHash\("sha256"\)\.update\(String\(token\)\)\.digest\("hex"\)\]\)\)\.rows\[0\]\?\.ok;\s+return ok === true \? true : ok === null \? null : false;/.test(lp) || !/catch \{\s+return false;/.test(lp))
       falla(G, LI, 0, "linkConfirmarPasa: a la base la huella del token (sha256, como el link), y si la base no responde, no pasa (cerrado)");
     const c = cuerpoFn(sinComent(K), "lkConfirmar"), iM = c.indexOf('if ((await mirarLink(String(token), disp)) !== "suyo")'), iT = c.indexOf('if (!(await dentroDelTope("link_confirmar"'),
-      iD = c.indexOf("if (!(await linkConfirmarPasa(String(token)))) return { ok: false, msg: ESPERA_DIA };"), iA = c.indexOf("return actuarLink(");
+      iD = c.indexOf("const pasa = await linkConfirmarPasa(String(token));\n  if (pasa === null) return FIN;\n  if (!pasa) return { ok: false, msg: ESPERA_DIA };"), iA = c.indexOf("return actuarLink(");
     if (iM < 0 || iT < 0 || iD < 0 || iA < 0 || !(iM < iT && iT < iD && iD < iA)) falla(G, K, 0, "lkConfirmar: el link de este teléfono → el tope del minuto → el del día → actuarLink");
     const ay = readFileSync(AY, "utf8");
     if (!/link_confirmar_dia/.test(ay) || !/\*\*30 en un día\*\*/.test(ay) || !/\*\*30 in a day\*\*/.test(ay)) falla(G, AY, 0, "docs/ayuda: el tope del día de «Confirmar» en ES y EN (y la clave para el equipo)");

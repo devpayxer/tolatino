@@ -78,9 +78,11 @@ export const ESPERA_CONEXION = {
    sentencia, dos toques a la vez no leen la misma cuenta). No guarda nada de una persona: un número en el link, que vive lo que vive el link (7 días como
    mucho). Solo cuenta un link vivo, de «la otra persona» y sin la acción hecha (lkConfirmar lo pregunta después de saber que es de ESTE teléfono). Lo que se
    pasa también cuenta. Si la base no responde, no pasa (cerrado). Guardián linkConfirmarTopeDia. */
-export async function linkConfirmarPasa(token: string): Promise<boolean> {
+/* true: pasa · false: llegó al tope de hoy (o la base no respondió: cerrado) · null: el link ya no está vivo (ni cuenta). */
+export async function linkConfirmarPasa(token: string): Promise<boolean | null> {
   try {
-    return (await db().query<{ ok: boolean | null }>(`select link_confirmar_pasa($1) as ok`, [createHash("sha256").update(String(token)).digest("hex")])).rows[0]?.ok === true;
+    const ok = (await db().query<{ ok: boolean | null }>(`select link_confirmar_pasa($1) as ok`, [createHash("sha256").update(String(token)).digest("hex")])).rows[0]?.ok;
+    return ok === true ? true : ok === null ? null : false;
   } catch {
     return false;
   }

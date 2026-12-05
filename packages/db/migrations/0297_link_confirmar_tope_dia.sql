@@ -41,7 +41,8 @@ begin
   update shipment_links k set confirm_n = case when k.confirm_day = d then k.confirm_n + 1 else 1 end, confirm_day = d
    where k.token_hash = p_hash and k.role = 'counterpart' and k.revoked_at is null and k.expires_at > now() and k.acted_at is null
   returning k.confirm_n into n;
-  if n is null then return false; end if;
+  -- null: el link no está vivo (o ya se confirmó): no cuenta; la web dice «ya no sirve», no «el tope de hoy» (revisión de 9w-12k1).
+  if n is null then return null; end if;
   return n <= cfg_int('link_confirmar_dia');
 end $$;
 

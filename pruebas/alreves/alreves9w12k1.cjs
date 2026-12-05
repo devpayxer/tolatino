@@ -31,7 +31,10 @@ const casos = [
   ['linkTopePorConexion', LI, '  const ip = ((await headers()).get("x-real-ip") ?? "").trim();', '  const h = await headers(), ip = (h.get("x-real-ip") || h.get("x-forwarded-for")?.split(",")[0] || "").trim();', 'cae a X-Forwarded-For si falta X-Real-IP', true],
   ['linkTopePorConexion', LI, '  const ip = await ipReal(), red = ip ? redDeIp(ip) : null;', '  const ip = await (await import("./cuenta")).ipCliente(), red = ip ? redDeIp(ip) : null;', 'la IP de ipCliente (que cae a X-Forwarded-For)', true],
   // (3) El tope del día de «Confirmar» por link.
-  ['linkConfirmarTopeDia', LK, '  if (!(await linkConfirmarPasa(String(token)))) return { ok: false, msg: ESPERA_DIA };\n', '', '«Confirmar» sin el tope del día', true],
+  ['linkConfirmarTopeDia', LK, '  if (!pasa) return { ok: false, msg: ESPERA_DIA };\n', '', '«Confirmar» sin el tope del día', true],
+  // Revisión de 9w-12k1 · un link ya confirmado (o muerto) dice «ya no sirve», no «el tope de hoy».
+  ['linkConfirmarTopeDia', LK, '  if (pasa === null) return FIN;\n', '', 'un link muerto dice «el tope de hoy»', true],
+  ['linkConfirmarTopeDia', LI, 'ok === null ? null : false', 'false', 'linkConfirmarPasa no distingue el link muerto del tope', true],
   ['linkConfirmarTopeDia', LI, '    return false;\n  }\n}\nexport const ESPERA_DIA', '    return true;\n  }\n}\nexport const ESPERA_DIA', 'sin base, el tope del día se abre', true],
   ['linkConfirmarTopeDia', LI, '[createHash("sha256").update(String(token)).digest("hex")]', '[String(token)]', 'a la base va el token en claro', true],
   ['linkConfirmarTopeDia', MIG, "  return n <= cfg_int('link_confirmar_dia');", '  return true;', 'la base cuenta pero no compara con Configuración', true],

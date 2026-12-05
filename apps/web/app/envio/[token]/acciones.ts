@@ -47,7 +47,9 @@ export async function lkConfirmar(token: string, d: { calle?: string; apto?: str
   if ((await mirarLink(String(token), disp)) !== "suyo") { await conexionFallo(ip); return FIN; }
   if (!(await dentroDelTope("link_confirmar", `link:${token}`, CONFIRMAR_MIN))) return no("Muchos intentos seguidos. Espera un minuto.", "Too many tries in a row. Wait a minute.");
   // 9w-12k1 · Y el tope del día por link (lib/link-ip.ts › linkConfirmarPasa: Configuración › link_confirmar_dia), que no se purga a los 10 minutos.
-  if (!(await linkConfirmarPasa(String(token)))) return { ok: false, msg: ESPERA_DIA };
+  const pasa = await linkConfirmarPasa(String(token));
+  if (pasa === null) return FIN;
+  if (!pasa) return { ok: false, msg: ESPERA_DIA };
   const lugar: Lugar | null = d.calle && Number.isFinite(d.lat) && Number.isFinite(d.lng)
     ? { calle: String(d.calle).slice(0, 120), apto: d.apto ? String(d.apto).slice(0, 20) : null, zip: String(d.zip ?? ""), notas: d.notas ? String(d.notas).slice(0, 160) : null, punto: { lat: Number(d.lat), lng: Number(d.lng) } } : null;
   const ventana = d.dia ? ventanaISO(String(d.dia), Number(d.hora)) : null;

@@ -82,14 +82,14 @@ const t0 = Date.now();
     // Lo que no cuenta ni escribe.
     const k2 = await E.nuevoLink(negocio, c.numero, 'counterpart');   // reemplaza (revoca) al anterior
     const antes = await cuenta(k1.token);
-    ok((await v1(`select link_confirmar_pasa($1) as p`, [sha(k1.token)])).p === false && (await cuenta(k1.token)).n === antes.n, 'un link revocado: no pasa y no escribe');
+    ok((await v1(`select link_confirmar_pasa($1) as p`, [sha(k1.token)])).p === null && (await cuenta(k1.token)).n === antes.n, 'un link revocado: no pasa y no escribe');
     const fl = await E.nuevoLink(negocio, c.numero, 'follow');
-    ok((await v1(`select link_confirmar_pasa($1) as p`, [sha(fl.token)])).p === false && (await cuenta(fl.token)).n === 0, 'uno de los que solo siguen: no pasa y no escribe');
+    ok((await v1(`select link_confirmar_pasa($1) as p`, [sha(fl.token)])).p === null && (await cuenta(fl.token)).n === 0, 'uno de los que solo siguen: no pasa y no escribe');
     const inv = sha(inventado());
-    ok((await v1(`select link_confirmar_pasa($1) as p`, [inv])).p === false && (await v1(`select count(*)::int as n from shipment_links where token_hash = $1`, [inv])).n === 0, 'uno inventado: no pasa y no deja fila');
+    ok((await v1(`select link_confirmar_pasa($1) as p`, [inv])).p === null && (await v1(`select count(*)::int as n from shipment_links where token_hash = $1`, [inv])).n === 0, 'uno inventado: no pasa y no deja fila');
     ok((await v1(`select link_confirmar_pasa($1) as a, link_confirmar_pasa(null) as b, link_confirmar_pasa($2) as c2`, [k2.token, "x' or 1=1 --"])).a === false, 'algo que no es una huella (el token en claro, nada, una inyección): no');
     await X.atrasar(`update shipment_links set created_at = now() - interval '8 days', expires_at = now() - interval '1 day' where token_hash = $1`, [sha(k2.token)]);
-    ok((await v1(`select link_confirmar_pasa($1) as p`, [sha(k2.token)])).p === false && (await cuenta(k2.token)).n === 0, 'un link vencido: no pasa y no escribe');
+    ok((await v1(`select link_confirmar_pasa($1) as p`, [sha(k2.token)])).p === null && (await cuenta(k2.token)).n === 0, 'un link vencido: no pasa y no escribe');
     const LIPcaida = cargar('apps/web/lib/link-ip.ts', { './db': { db: () => ({ query: async () => { throw new Error('sin base'); } }) }, './cifrado': CIF, 'next/headers': { headers: async () => new Map() } });
     ok((await LIPcaida.linkConfirmarPasa(inventado())) === false, 'si la base no responde: no pasa (cerrado)');
     const op = (await v1(`select id::text as id from operations where number = $1`, [c.numero])).id;
