@@ -6216,6 +6216,7 @@ guardián `pruebasSinFotosDeInternet` y su al revés). Lo que queda:
 - [ ] **→ 9w-12** · **Cada llamada con candado de tramo ocupa 2 conexiones del pool (9w-12j4):** (de 10); si se agotan, se recupera a los 3 s pero esa vuelta falla.
 - [ ] **→ 9w-12** · **Un rol de una ciudad con pocos pagos recorre el índice (9w-12j4):** filtrando por ciudad; si crece, un índice por (ciudad, semana).
 - [ ] **→ 9w-12** · **El mensaje fijo de un Envío de negocio le llega al negocio (9w-12j4):** no a quien recibe (no tiene la app; sin SMS por costo y privacidad): decisión en REVISION.
+- [ ] **→ 9w-12** · **`textos.cjs` no reconoce «no encontré el texto en» (al juntar 9w-12j):** varias pruebas al revés (p. ej. alreves9w12j1) imprimen ese formato y el chequeo rápido dio «0 casos sin su texto» con uno roto; lo cazó la corrida local de la dirigida. Ampliar la expresión de `pruebas/alreves/textos.cjs` y su caso en alrevesRenglon (cambio de herramienta: sube solo, con su corrida entera en la rama).
 - [x] **→ 9w-12 (hecho 5 dic, 9w-12i4)** · **`adm9w12h3` fue INESTABLE una vez (9w-12h3):** tocar «+» antes de que React hidratara; arreglado en 9w-12i4 con `hidratado()` y el guardián `toqueTrasHidratar`.
 - [ ] **→ 9w-12** · **Lo que no corrió fuera del CI en el cierre del reparto (9w-12a):** la prueba de contrato de Stripe (`scripts/contrato-stripe/prueba.cjs`,
       con `buscarPayout` y `buscarDevolucion`) necesita stripe-mock y corre en el CI; `nota9u2` (navegador) tampoco corrió. Además, en la base de pruebas la FK de

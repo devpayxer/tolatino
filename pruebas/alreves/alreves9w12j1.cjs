@@ -40,7 +40,8 @@ const casos = [
   ['mandaoProgramarVentanaTope', P, '{ventana(h, ov.ventanaMin)}', '{ventana(h)}', 'la hoja enseña 2 horas y manda otra cosa'],
   ['mandaoProgramarVentanaTope', MC, 'programar: r!.leg!.seq === 1 && !r!.borrando, ventanaMin: await ventanaProgramarMin(),', 'programar: r!.leg!.seq === 1 && !r!.borrando, ventanaMin: 120,', 'la pantalla no sabe el tope'],
   ['mandaoProgramarVentanaTope', V, 'hasta: aUtc(hora + Math.floor(minutos / 60), minutos % 60)', 'hasta: aUtc(hora + 2)', 'la ventana siempre de 2 horas'],
-  ['mandaoProgramarVentanaTope', CF, '  | "mandao_programar_ventana_max_min";', ';', 'la clave fuera de ClaveConfig'],
+  // 5 dic · al juntar 9w-12j la clave dejó de cerrar la unión (siguen las de 9w-12j3): se quita su renglón entero.
+  ['mandaoProgramarVentanaTope', CF, '  | "mandao_programar_ventana_max_min"\n', '', 'la clave fuera de ClaveConfig'],
   // El SMS del link dice la verdad.
   ['mandaoSmsDiceLaVerdad', AV, 'origen: { kind: "telefono", id: `mandao:${opId}` }', 'origen: { kind: "telefono", id: null }', 'el SMS no queda atado a su Mandao'],
   ['mandaoSmsDiceLaVerdad', AV, '  return r?.estado ?? false;', '  return r ? "enviado" : false;', 'el SMS fallido cuenta como enviado'],
