@@ -26936,6 +26936,29 @@ const guardianes = {
     if (!/LIB_D\.expedienteDisputa\(|DIS\.expedienteDisputa\(/.test(readFileSync(T, "utf8"))) falla(G, T, 0, "expedienteDisputa no tiene su llamada en la prueba");
   },
 
+  /* 5 dic (revisión de Opus a 9w-12i4) · toqueTrasHidratar: adm9w12h3 quedó INESTABLE en la corrida junta (37 ✓, 56 s): con el servidor recién construido,
+     Tarifas fue la primera en abrir su ruta y el toque en «+» cayó en el HTML del servidor antes de que React conectara la página; «2 cambios» nunca llegó
+     (20 s) y «Revisar y guardar» no apareció (30 s, la caída). La clase ya tenía su ayuda (pruebas/lib/hidratado.cjs, 19 nov) pero nada la exigía. En las
+     pruebas de pantallas del Super Admin del reparto, el PRIMER toque (.click() / .tap()) después de abrir una pantalla con goto (o con ver(), que hace
+     goto) espera a que ese botón esté hidratado: hidratado( antes del primer toque de cada tramo de la prueba entre una apertura y la siguiente. Los
+     toques que siguen ya caen en una página conectada (o abren otra en el cliente). Al revés: alreves9w12i4. */
+  toqueTrasHidratar() {
+    const G = "toqueTrasHidratar", DIR = "pruebas/e2e";
+    for (const f of ["adm9w12h3.cjs", "adm9w12i4.cjs"].map((x) => `${DIR}/${x}`)) {
+      if (!existsSync(f)) { falla(G, f, 0, "no existe"); continue; }
+      const t = readFileSync(f, "utf8");
+      if (!/require\('\.\.\/lib\/hidratado\.cjs'\)/.test(t)) falla(G, f, 0, "no usa pruebas/lib/hidratado.cjs");
+      const aperturas = [...t.matchAll(/\bawait ver\(|\.goto\(/g)].map((m) => m.index);
+      aperturas.forEach((ini, i) => {
+        const fin = aperturas[i + 1] ?? t.length, tramo = t.slice(ini, fin);
+        const toque = /\.(?:click|tap)\(/.exec(tramo);
+        if (!toque) return;
+        const h = tramo.indexOf("hidratado(");
+        if (h < 0 || h > toque.index) falla(G, f, t.slice(0, ini + toque.index).split("\n").length, "el primer toque después de abrir la pantalla no espera a hidratado(…): puede caer en el HTML del servidor y perderse");
+      });
+    }
+  },
+
   /* 5 dic (9w-12i4) · listasDelRepartoConCursor: ninguna lista del Super Admin del reparto se corta en silencio. (1) lib/admin-reparto-9w.ts: las corridas de cada lunes
      (cursor = semana), los «Cobrar ahora» por día (cursor = día) y los términos del fijo (cursor = id) piden una fila de más y devuelven su cursor; ninguno con un
      límite sin cursor. (2) Las pantallas los enseñan con «Ver más» (y vuelta al principio). (3) «VIAJES · N» de Ganancias del repartidor es el TOTAL de la ventana

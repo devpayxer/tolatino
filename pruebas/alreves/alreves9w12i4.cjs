@@ -1,4 +1,4 @@
-// Prueba al revés de operacionEnVivoDelEquipo, expedienteDeLaDisputaDelTramo y listasDelRepartoConCursor (9w-12i4: «Cancelar» y «Volver a buscar» del Super Admin, el
+// Prueba al revés de operacionEnVivoDelEquipo, toqueTrasHidratar, expedienteDeLaDisputaDelTramo y listasDelRepartoConCursor (9w-12i4: «Cancelar» y «Volver a buscar» del Super Admin, el
 // expediente de la disputa de un tramo, las listas del reparto con cursor y «VIAJES · N» de Ganancias). Se inyecta cada defecto, el guardián debe fallar con SU
 // mensaje; se restaura. Uso: node pruebas/alreves/alreves9w12i4.cjs
 const ENT = require('../lib/entorno.cjs');
@@ -28,6 +28,9 @@ const casos = [
   ['operacionEnVivoDelEquipo', AV, 'if (!s || !s.puede("tx", "aprobar")) return no(E2("Tu rol no vuelve a buscar repartidor."', 'if (!s) return no(E2("Tu rol no vuelve a buscar repartidor."', '«Volver a buscar» sin «Transacciones › aprobar»'],
   ['operacionEnVivoDelEquipo', V, 'hacer: (m) => envioCancelar(e.numero, m)', 'hacer: () => envioCancelar(e.numero, "Cancelado")', 'la pantalla cancela sin el motivo que escribió la persona'],
   ['operacionEnVivoDelEquipo', V, 'icon: "search", onClick: () => rebuscar(t)', 'icon: "search", onClick: () => tramoRebuscar(t.id, "x")', 'la pantalla vuelve a buscar sin confirmación ni motivo'],
+  // Revisión de Opus · El primer toque de cada pantalla espera a que esté hidratada (la inestable de adm9w12h3).
+  ['toqueTrasHidratar', 'pruebas/e2e/adm9w12h3.cjs', "await (await hidratado(pg.getByRole('button', { name: 'Minutos de búsqueda +' }))).click();", "await pg.getByRole('button', { name: 'Minutos de búsqueda +' }).click();", 'Tarifas: el «+» se toca antes de que React conecte la página'],
+  ['toqueTrasHidratar', 'pruebas/e2e/adm9w12i4.cjs', "await (await hidratado(pg.getByRole('button', { name: 'Cancelar el envío' }).first())).click();", "await pg.getByRole('button', { name: 'Cancelar el envío' }).first().click();", 'el detalle del envío: «Cancelar» se toca antes de hidratar'],
   // 2 · El expediente de la disputa de un tramo.
   ['expedienteDeLaDisputaDelTramo', LD, '  if (!s.puede("tx", "ver") || !/^[0-9]{1,18}$/.test(String(disputa ?? ""))) return null;', '  if (!/^[0-9]{1,18}$/.test(String(disputa ?? ""))) return null;', 'el expediente sin «Transacciones › ver»'],
   ['expedienteDeLaDisputaDelTramo', LD, 'where d.id = $1::bigint and (cardinality($2::text[]) = 0 or d.city_id = any($2::text[]))', 'where d.id = $1::bigint', 'el expediente de otra ciudad'],

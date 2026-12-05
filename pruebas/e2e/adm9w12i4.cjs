@@ -11,6 +11,8 @@
 const ENT = require('../lib/entorno.cjs');
 const ENV = require('../lib/envios-prueba.cjs');
 const { cargar, cargarApp } = require('../lib/ts-servidor.cjs');
+// El primer toque de cada pantalla abierta con goto espera a que ESE botón esté hidratado (guardián toqueTrasHidratar; la inestable de adm9w12h3).
+const { hidratado } = require('../lib/hidratado.cjs');
 
 let fallas = 0, checks = 0;
 const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}`); } };
@@ -295,7 +297,7 @@ async function parteB() {
       if (corto === 'esc') {
         await pg.goto(ENT.B + `/admin/transacciones/envio/${num(b)}`);
         await espera(async () => /Volver a buscar/.test(await txt()));
-        await pg.getByRole('button', { name: 'Volver a buscar' }).first().click();
+        await (await hidratado(pg.getByRole('button', { name: 'Volver a buscar' }).first())).click();
         await espera(async () => /Ahora hay más repartidores en línea/.test(await txt()));
         await pg.screenshot({ path: `${OUT}rebuscar-motivo-${corto}.png`, fullPage: true });
         const ir = pg.getByRole('button', { name: /^Volver a buscar$/ }).last();
@@ -309,7 +311,7 @@ async function parteB() {
       // ── Cancelar ──
       ok(await ver(`/admin/transacciones/envio/${num(d)}`, (t) => /Cancelar el envío/.test(t), 'envio-cancelar'), 'el Mandao que busca repartidor: «Cancelar el envío»');
       if (corto === 'esc') {
-        await pg.getByRole('button', { name: 'Cancelar el envío' }).first().click();
+        await (await hidratado(pg.getByRole('button', { name: 'Cancelar el envío' }).first())).click();
         await espera(async () => /Quien lo pidió nos pidió cancelarlo/.test(await txt()));
         await pg.screenshot({ path: `${OUT}cancelar-motivo-${corto}.png`, fullPage: true });
         const ca = pg.getByRole('button', { name: /^Cancelar el envío$/ }).last();
@@ -325,7 +327,7 @@ async function parteB() {
 
       // ── El expediente de la disputa ──
       ok(await ver('/admin/transacciones/disputas', (t) => /Ver el expediente del tramo/.test(t), 'disputas-lista'), 'la lista de disputas: la de un tramo trae «Ver el expediente del tramo»');
-      await pg.getByRole('button', { name: 'Ver el expediente del tramo' }).first().click();
+      await (await hidratado(pg.getByRole('button', { name: 'Ver el expediente del tramo' }).first())).click();
       ok(await espera(async () => /COTIZACIÓN ACEPTADA/.test(await txt()) && /PASOS DEL TRAMO/.test(await txt())), `el expediente (${corto})`);
       const te = await txt();
       ok(/PRECIO AL CLIENTE \$\d+\.\d\d/i.test(te) && /Aceptó la lista de lo que no se manda/i.test(te) && /Aceptado → En la recogida/i.test(te) && /Foto al recoger/i.test(te) && /Ver foto/i.test(te), 'cotización, lo aceptado, los pasos con hora y la foto al recoger con «Ver foto»');
@@ -340,7 +342,7 @@ async function parteB() {
 
       // ── Pagos: Ver más ──
       ok(await ver('/admin/repartidores/pagos', (t) => /CORRIDA DE CADA LUNES/.test(t) && /Ver más semanas/.test(t) && /Ver más días/.test(t), 'pagos-ver-mas'), 'Pagos y costos: «Ver más semanas» y «Ver más días»');
-      await pg.getByRole('button', { name: 'Ver más semanas' }).click();
+      await (await hidratado(pg.getByRole('button', { name: 'Ver más semanas' }))).click();
       ok(await espera(async () => /corridas=/.test(pg.url()) && /Volver a las más nuevas/.test(await txt())), 'tocar «Ver más semanas»: la página siguiente por cursor');
       const t2 = await txt();
       ok(/2098-W0[12]\b/.test(t2) && !/2098-W1[01]\b/.test(t2) && await sinScroll(), 'trae las semanas más viejas (no repite las de arriba); sin scroll horizontal');
@@ -352,7 +354,7 @@ async function parteB() {
 
       // ── El 360° del fijo: Ver más términos ──
       ok(await ver(`/admin/repartidores/${uFijo}`, (t) => /TÉRMINOS CON SU NEGOCIO/.test(t) && /Ver más términos/.test(t), 'repartidor-terminos-ver-mas'), 'el 360° del fijo: 20 términos y «Ver más términos»');
-      await pg.getByRole('button', { name: 'Ver más términos' }).click();
+      await (await hidratado(pg.getByRole('button', { name: 'Ver más términos' }))).click();
       ok(await espera(async () => /terminos=/.test(pg.url()) && /Volver al principio/.test(await txt())), '«Ver más términos»: la segunda página');
       ok(!/Ver más términos/.test(await txt()) && await sinScroll(), 'ya no hay más; sin scroll horizontal');
       await pg.screenshot({ path: `${OUT}terminos-pagina2-${corto}.png`, fullPage: true });

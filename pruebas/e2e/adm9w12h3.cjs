@@ -11,6 +11,10 @@
 const ENT = require('../lib/entorno.cjs');
 const ENV = require('../lib/envios-prueba.cjs');
 const { cargar } = require('../lib/ts-servidor.cjs');
+// Revisión de Opus (9w-12i4) · INESTABLE en la corrida junta (37 ✓, 56 s): el primer toque en Tarifas cayó en el HTML del servidor antes de que React
+// conectara la página (recién construida, la primera en abrir esa ruta): «2 cambios» nunca llegó (20 s) y «Revisar y guardar» no apareció (30 s). El primer
+// toque de cada pantalla abierta con goto espera a que ESE botón esté hidratado (lib/hidratado.cjs). Guardián toqueTrasHidratar.
+const { hidratado } = require('../lib/hidratado.cjs');
 
 let fallas = 0, checks = 0;
 const ok = (c, m) => { checks++; if (c) console.log(`  ✓ ${m}`); else { fallas++; console.log(`  ✗ ${m}`); } };
@@ -159,7 +163,7 @@ async function parteB() {
       const t = await txt();
       ok(['Cancelar con repartidor en camino', 'Minutos de búsqueda', 'Vigencia del precio', 'Cargo fijo', 'Umbral', 'Cargo después del umbral', 'Mínimo para cobrar', 'Veces al día', 'también piden «Transacciones › aprobar»'].every((k) => t.includes(k)), 'cada campo, y la nota de que «Cobrar ahora» pide también «Transacciones › aprobar»');
       ok(await sinScroll(), 'sin scroll horizontal');
-      await pg.getByRole('button', { name: 'Minutos de búsqueda +' }).click();
+      await (await hidratado(pg.getByRole('button', { name: 'Minutos de búsqueda +' }))).click();
       await pg.getByRole('button', { name: 'Mínimo para cobrar +' }).click();
       ok(await espera(async () => /2 cambios sin guardar/.test(await txt())), 'tocar «+» en dos campos nuevos: «2 cambios sin guardar»');
       await pg.getByRole('button', { name: 'Revisar y guardar' }).click();
@@ -181,7 +185,7 @@ async function parteB() {
       ok(await ver('/admin/repartidores/prohibidos', (t2) => /Lo que no se manda/.test(t2) && /VERSIONES/.test(t2) && /Versión \d+ · 7 cosas/.test(t2), 'prohibidos'), 'Lo que no se manda: la lista vigente con sus 7 cosas y las versiones');
       const tp = await txt();
       ok(/COSAS EN LA LISTA 7/.test(tp) && /VALOR DECLARADO HASTA \$100/.test(tp) && /TECHO \$100/.test(tp) && await sinScroll(), 'las cifras: 7 cosas, hasta $100 y el techo de $100; sin scroll horizontal');
-      await pg.getByRole('button', { name: 'Agregar una cosa' }).click();
+      await (await hidratado(pg.getByRole('button', { name: 'Agregar una cosa' }))).click();
       await pg.getByLabel('8 · ESPAÑOL').fill('Fuegos artificiales');
       await pg.getByLabel('8 · INGLÉS').fill('Fireworks');
       await pg.getByLabel('HASTA (DÓLARES)').fill('75');
@@ -219,6 +223,7 @@ async function parteB() {
       ok(/Foto al recoger/.test(te) && /Ver foto/.test(te) && /Seguimiento compartido/.test(te) && /VIVO/.test(te) && /Revocar link/.test(te) && /sin abrir/.test(te), 'la foto al recoger con «Ver foto», y el link de seguimiento vivo, sin abrir, con «Revocar link»');
       ok(!te.includes(lk.token) && await sinScroll() && await sinTelefonos(), 'nunca el token del link; sin scroll horizontal ni teléfonos');
       if (corto === 'esc') {
+        await hidratado(pg.getByRole('button', { name: 'Ver foto' }).first());
         const [pop] = await Promise.all([ctx.waitForEvent('page', { timeout: 15000 }), pg.getByRole('button', { name: 'Ver foto' }).first().click()]);
         ok(pop.url().includes(`/api/entrega/foto/${f1}`), `«Ver foto» abre la ruta privada de la foto (${pop.url().replace(ENT.B, '')})`);
         await pop.close();
