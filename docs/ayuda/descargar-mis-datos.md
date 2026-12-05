@@ -1,7 +1,7 @@
 # Descargar mis datos · Download my data
 
 _Pantallas: **Mi cuenta › Ajustes › Privacidad y seguridad › Descargar mis datos** (`/cuenta/ajustes/privacidad/datos`) y **Términos que aceptaste**
-(`/cuenta/ajustes/privacidad/terminos`), en la web y en las cuatro apps. Teléfono y escritorio. Versión: 29 nov 2026. Audiencia: vecino. Tema: cuenta._
+(`/cuenta/ajustes/privacidad/terminos`), en la web y en las cuatro apps. Teléfono y escritorio. Versión: 5 dic 2026. Audiencia: vecino. Tema: cuenta._
 
 ## Qué hace
 - Te armamos **un archivo con lo tuyo**: tu perfil, tus pedidos, citas y reservas, tus pagos, tus boletos, tus reseñas, tus publicaciones y
@@ -10,6 +10,8 @@ _Pantallas: **Mi cuenta › Ajustes › Privacidad y seguridad › Descargar mis
   español y en inglés que explica qué es cada archivo.
 - **Un archivo grande va en partes:** si algo tiene más de 20 000 filas (por ejemplo, muchos avisos), viene completo en varias partes
   numeradas (avisos-1.csv, avisos-2.csv…), en orden. El LEEME dice cuántas filas y en cuántas partes va cada cosa. No se corta nada.
+- **Si repartes como independiente**, también vienen **las ofertas de viaje que te llegaron** (ofertas_recibidas): cuándo, de qué viaje, cuánto
+  tardabas en llegar (mientras se guarda: 14 días), si la aceptaste, la rechazaste o se venció, y tu motivo si la rechazaste.
 - **Lo de otras personas no viene**: ni sus nombres, ni sus teléfonos, ni sus mensajes. Tampoco claves, códigos ni la ubicación exacta.
 - **Si tenías otra cuenta y To'Latino la juntó con esta** (por ejemplo, cuando cambiaste de número), lo que quedó en esa otra cuenta también viene:
   en una carpeta aparte, **cuenta-fusionada-1** (y -2, -3… si había más), solo con lo que tiene algo. El LEEME lo dice.
@@ -62,6 +64,8 @@ _Pantallas: **Mi cuenta › Ajustes › Privacidad y seguridad › Descargar mis
   Spanish and English that explains each file.
 - **A large file comes in parts:** if something has more than 20,000 rows (for example, many notices), it comes complete in several
   numbered parts (avisos-1.csv, avisos-2.csv…), in order. The LEEME says how many rows and in how many parts. Nothing is cut.
+- **If you deliver as an independent**, **the trip offers you got** also come (ofertas_recibidas): when, for which trip, how long you would take
+  to get there (while it is kept: 14 days), whether you accepted it, declined it or it expired, and your reason if you declined it.
 - **Other people's data is not included**: not their names, phones or messages. No passwords, codes or exact location either.
 - **If you had another account and To'Latino merged it into this one** (for example, when you changed your number), what stayed on that other
   account comes too: in a separate folder, **cuenta-fusionada-1** (and -2, -3… if there were more), only with what has something. The LEEME says so.

@@ -356,6 +356,41 @@ export async function decidirAntecedentes(s: Staff, checkId: string, decision: u
   }
 }
 
+/* 5 dic (9w-9c) · «Retirar la verificación» (para cuando el Super Admin la exponga; aquí no hay pantalla): una persona de Confianza (conf:aprobar), de SU
+   ciudad, nunca sobre su persona y con motivo. La verificación viva pasa a «cancelada» (la persona vuelve a necesitar una para recibir como independiente:
+   driver_indep_al_dia la pausa con su motivo) y queda en la auditoría (solo inserción) en la MISMA transacción. La base vuelve a exigir el permiso, la ciudad
+   y «nunca su persona» (antecedentes_retirar, 0275); antecedentes_cancelar (sin persona) ya solo cancela la invitación que el proveedor no creó (pedirAntecedentes).
+   El proveedor no se toca aquí: con el servicio real, cancelar su invitación o su reporte va con el adaptador (9w-12). Guardián retirarAntecedentesConfianza. */
+const RETIRABLE: Record<string, Bi> = {
+  invited: { es: "invitada", en: "invited" }, pending: { es: "en curso", en: "in progress" }, consider: { es: "por decidir", en: "to decide" },
+  adverse_pending: { es: "aviso previo enviado", en: "pre-adverse notice sent" }, clear: { es: "aprobada", en: "approved" },
+};
+export async function retirarAntecedentes(s: Staff, checkId: string, motivo: unknown): Promise<{ ok: true; estado: "cancelled" } | No> {
+  if (!s.puede("conf", "aprobar")) return no("No tienes permiso para retirar verificaciones.", "You do not have permission to withdraw checks.");
+  if (!ID.test(String(checkId))) return no("Esa verificación ya no está.", "That check is no longer there.");
+  const m = typeof motivo === "string" ? motivo.replace(/\s+/g, " ").trim() : "";
+  if (m.length < 3 || m.length > 300) return no("Escribe por qué se retira (de 3 a 300 letras).", "Write why it is withdrawn (3 to 300 characters).");
+  const k = (await db().query<{ user_id: string; city_id: string; status: string }>(
+    `select user_id::text, city_id, status from driver_background_checks where id = $1::bigint`, [checkId])).rows[0];
+  if (!k || (s.cities.length && !s.cities.includes(k.city_id))) return no("Esa verificación ya no está.", "That check is no longer there.");
+  if (await esSuPersona(db(), s.id, k.user_id)) return no("Esa verificación es tuya, o de una cuenta que se juntó con la tuya: la retira otra persona del equipo.", "That check is yours, or from an account merged with yours: another team member withdraws it.");
+  if (!RETIRABLE[k.status]) return no("Esa verificación ya terminó: no hay nada que retirar.", "That check has already ended: there is nothing to withdraw.");
+  try {
+    await tx(async (c) => {
+      const antes = RETIRABLE[k.status]!;
+      const x = (await c.query<{ x: string }>(`select antecedentes_retirar($1::bigint, $2::uuid) as x`, [checkId, s.id])).rows[0]!.x;
+      if (x !== "cancelled") throw new Error("paso inválido: ya cambió");
+      await auditar(c, { actor: s.id, action: "repartidor.antecedentes.retirar", targetKind: "user", targetId: k.user_id, city: k.city_id,
+        before: { estado: antes.es }, after: { estado: "retirada", ref: { verificacion: checkId } }, reason: m });
+    });
+    return { ok: true, estado: "cancelled" };
+  } catch (e) {
+    return { ok: false, msg: /nadie retira su propia/.test(String((e as Error)?.message)) ? { es: "Esa verificación es tuya: la retira otra persona del equipo.", en: "That check is yours: another team member withdraws it." }
+      : /no es de tu ciudad/.test(String((e as Error)?.message)) ? { es: "Esa verificación ya no está.", en: "That check is no longer there." }
+      : /lo hace una persona de Confianza/.test(String((e as Error)?.message)) ? { es: "No tienes permiso para retirar verificaciones.", en: "You do not have permission to withdraw checks." } : enPalabras(e) };
+  }
+}
+
 /* El estado de la verificación para el equipo (Repartidor 360°, 9w-9): solo el estado y sus fechas, y solo para Confianza (conf:ver). */
 export async function antecedentesDe(s: Staff, userId: string): Promise<{ estado: string; resultado: string | null; previo: string | null; espera: string | null; final: string | null; renovar: string | null;
   disputa: string | null; disputaCerrada: string | null; revisado: string | null } | null> {

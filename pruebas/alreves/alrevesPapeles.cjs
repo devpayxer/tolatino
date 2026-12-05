@@ -64,7 +64,7 @@ async function base() {
     await suelta(`update feature_flags set enabled = true where key = 'reparto.independientes'`);
     const pa = await PAP.pedirAntecedentes(ana, cBueno.consentimiento);
     ok(pa.ok, 'con su consentimiento vigente sí se pide');
-    await suelta(`select antecedentes_cancelar($1::bigint)`, [pa.verificacion]);
+    await suelta(`select antecedentes_retirar($1::bigint, $2::uuid)`, [pa.verificacion, rafa.id]); // 0275: retirarla es de una persona de Confianza
     e = await falla(`insert into driver_background_checks (user_id, city_id, consent_id, provider, package) values ($1, null, $2, 'simulador', 'driver_pro')`, [ana, cBueno.consentimiento]);
     ok(!!e, `un consentimiento vale para UNA verificación (${corto(e)})`);
 

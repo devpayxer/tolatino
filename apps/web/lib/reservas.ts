@@ -228,6 +228,10 @@ export async function rsvRapido(negocio: string, p: number) {
 /* ── Retener 5 minutos y enviar la solicitud ── */
 type ResR<T = object> = ({ ok: true } & T) | { ok: false; msg: Bi };
 const no = (es: string, en: string): ResR<never> => ({ ok: false, msg: { es, en } });
+/* 5 dic (9w-9c) · Un «no» que llega DESPUÉS de escribir se lanza (tx solo deshace con una excepción) y fuera de tx vuelve a ser el «no» de siempre.
+   Guardián sinRetornoTrasEscribir; prueba sens9w9c. */
+class NoRsv extends Error { constructor(readonly r: ResR<never>) { super(r.ok ? "" : r.msg.es); } }
+const deshecho = (e: unknown): ResR<never> => { if (e instanceof NoRsv) return e.r; throw e; };
 
 export async function rsvRetener(userId: string, negocio: string, i: number, h: number, p: number, area: string, editar?: string | null): Promise<ResR<{ hold: string; area: string; vence: string }>> {
   return tx(async (c) => {
@@ -245,16 +249,18 @@ export async function rsvRetener(userId: string, negocio: string, i: number, h: 
                  and not exists (select 1 from change_proposals p where p.operation_id = o.id and p.side = 'customer' and p.status = 'open')))`, [editar, x.id, userId])).rows[0]?.id ?? null;
       if (!op) return no("Esa reservación ya no se puede cambiar.", "That reservation can no longer be changed.");
     }
-    await c.query(`delete from reservation_holds where user_id = $1 and business_id = $2`, [userId, x.id]); // una retención a la vez por persona y restaurante
-    const d = dia(x, ii), [occ, blk] = [await ocupacion(c, x, d.ymd, { op }), await bloqueos(c, x, d.ymd, d.ymd)];
     if (ii === 0 && hh < x.now + 60) return no("Esa hora ya pasó. Elige otra.", "That time has passed. Pick another.");
+    // Se suelta la retención que tenía (una a la vez por persona y restaurante) ANTES de medir lo libre, para que no se tape a sí misma; si la hora nueva
+    // no cabe, se lanza y tx deshace: la que tenía sigue guardada (antes quedaba sin ninguna: el «delete» se confirmaba con el «no»).
+    await c.query(`delete from reservation_holds where user_id = $1 and business_id = $2`, [userId, x.id]);
+    const d = dia(x, ii), [occ, blk] = [await ocupacion(c, x, d.ymd, { op }), await bloqueos(c, x, d.ymd, d.ymd)];
     const ar = areaLibre(x, d, hh, pp, area && AREAS[area] ? area : "", occ, blk);
-    if (!ar) return no("Esa mesa se acaba de ocupar. Elige otra hora.", "That table was just taken. Pick another time.");
+    if (!ar) throw new NoRsv(no("Esa mesa se acaba de ocupar. Elige otra hora.", "That table was just taken. Pick another time."));
     const r = await c.query<{ id: string; vence: string }>(
       `insert into reservation_holds (business_id, user_id, starts_at, party_size, area, edit_of) values ($1, $2, ($3::date + make_interval(mins => $4::int)) at time zone $5, $6, $7, $8::bigint)
        returning id::text, expires_at::text as vence`, [x.id, userId, d.ymd, hh, x.tz, pp, ar, op]);
-    return { ok: true, hold: r.rows[0]!.id, area: ar, vence: r.rows[0]!.vence };
-  });
+    return { ok: true as const, hold: r.rows[0]!.id, area: ar, vence: r.rows[0]!.vence };
+  }).catch(deshecho);
 }
 
 /* La solicitud en curso (APP-NEG-RESERVA): lo retenido y cuánto le queda. Solo quien la retuvo. */
