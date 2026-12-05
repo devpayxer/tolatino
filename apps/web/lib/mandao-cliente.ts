@@ -110,10 +110,18 @@ async function resolver(userId: string, b: BorradorMandao): Promise<{ ok: true; 
   const o = { ...otra, lugar };
   const yo = miLugar?.punto, ella = lugar?.punto, de = origen?.lugar?.punto;
   const ida = laPone ? null : b.tipo === "send" ? { recogida: yo!, entrega: ella! } : b.tipo === "fetch" ? { recogida: ella!, entrega: yo! } : { recogida: de!, entrega: ella! };
+  // El mismo lugar en las dos puntas (a menos de 50 m; la base lo vuelve a exigir para «entre dos»: shipments_completo): no es un viaje.
+  if (ida && metros(ida.recogida, ida.entrega) < 50) return no("El origen y el destino son el mismo lugar.", "The pickup and the drop-off are the same place.");
   const tramos = ida ? [ida, ...(b.vuelta ? [{ recogida: ida.entrega, entrega: ida.recogida }] : [])] : [];
   return { ok: true, r: { ciudad, tipo: b.tipo, vuelta: !!b.vuelta, laPone, otra: o, origen, miLugar, tramos } };
 }
 
+/* La distancia en línea recta (haversine), en metros. */
+function metros(a: Punto, b: Punto): number {
+  const r = Math.PI / 180, dLat = (b.lat - a.lat) * r, dLng = (b.lng - a.lng) * r;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6_371_000 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
 async function maxMillas(ciudad: string): Promise<number> {
   return Number((await db().query<{ m: string | null }>(`select (reparto_tarifa_vigente($1)).max_miles::text as m`, [ciudad])).rows[0]?.m ?? 0);
 }
