@@ -71,7 +71,8 @@ const casos = [
   ['cuerpoConTope', 'el webhook de antecedentes vuelve a req.text()', W, 'const cuerpo = await leerTexto(req, MAX);', 'const cuerpo = await req.text();', true],
   ['cuerpoConTope', 'push/renovar vuelve a req.text()', PU, 'const crudo = await leerTexto(req, 8192);', 'const crudo = await req.text();', true],
   ['cuerpoConTope', 'leerCuerpo sin cortar', C, '    if (n > tope) { await r.cancel().catch(() => undefined); return null; }\n', '', true],
-  ['cuerpoConTope', 'una aceptada sin su porqué', GU, '"es de 9w-12a (el dinero del repartidor y Stripe) en este momento: queda en LAUNCH «→ 9w-12» para pasarla a leerTexto"', '"x"', true],
+  // 5 dic (9w-12h1) · ACEPTADAS quedó vacía (el webhook de Stripe ya lee con tope): el caso mete una aceptada con un porqué corto.
+  ['cuerpoConTope', 'una aceptada sin su porqué', GU, 'const ACEPTADAS = new Map([]);', 'const ACEPTADAS = new Map([["apps/web/app/api/push/renovar/route.ts", "x"]]);', true],
   ['cuerpoConTope', 'control: un comentario nombra req.text()', PU, 'export const dynamic = "force-dynamic";', '// antes: req.text() (sin tope)\nexport const dynamic = "force-dynamic";', false],
   // ── documentoSinHuerfanos ──
   ['documentoSinHuerfanos', 'borra uno con fila', L, '    if (conFila.has(o.clave)) continue;\n', '', true],

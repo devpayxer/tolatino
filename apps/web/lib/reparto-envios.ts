@@ -136,7 +136,8 @@ export async function crearEnvio(quien: { userId: string; negocio?: string | nul
   const marcas = [...new Set(a.marcas ?? [])];
   if (marcas.some((m) => !MARCAS.includes(m))) return no("Hay una marca que no existe.", "One of the marks doesn't exist.");
   const valor = a.valorCents ?? 0;
-  if (!Number.isInteger(valor) || valor < 0 || valor > VALOR_TECHO_CENTS) return no("El valor declarado no es válido.", "The declared value is not valid.");
+  if (!Number.isInteger(valor) || valor < 0) return no("El valor declarado no es válido.", "The declared value is not valid.");
+  if (valor > VALOR_TECHO_CENTS) return no(`El valor declarado va hasta $${VALOR_TECHO_CENTS / 100}.`, `The declared value goes up to $${VALOR_TECHO_CENTS / 100}.`);
   if (a.acepto !== true || !ID.test(String(a.lista ?? ""))) return no("Acepta la lista de lo que no se manda para seguir.", "Accept the list of items that can't be sent to continue.");
   if (!["asap", "later", "counterpart"].includes(a.cuando)) return no("Elige cuándo.", "Choose when.");
   let desde: Date | null = null, hasta: Date | null = null;
