@@ -13,7 +13,7 @@ import { capturarAlRecoger, retenerVuelta, trasDevolver } from "@/lib/mandao-bar
 import { invitacionConTerminos, misMovimientos, viajesPagina, type InvitacionVista, type ViajeG } from "@/lib/repartidor-ganancias";
 import { responderTerminos } from "@/lib/repartidor-terminos";
 import type { Movimiento } from "@/lib/repartidor-dinero";
-import { enPalabrasTramo, escribirTramo, esPorDistancia, nadieEnOrigen } from "@/lib/repartidor-tramo";
+import { enPalabrasTramo, escribirTramo, esPorDistancia, nadieEnOrigen, negarseARecoger } from "@/lib/repartidor-tramo";
 import { pedirLlamada } from "@/lib/llamada";
 import { dentroDelTope } from "@/lib/topes";
 
@@ -124,7 +124,7 @@ export async function repFuente(id: string, on: boolean): Promise<R> {
 /* 9w-12i1 (revisión de seguridad 9w-12, B1) · El punto y el latido escriben driver_profiles en cada llamada: con tope por persona (el mismo de
    /api/ruta/posicion, compartido entre procesos: lib/topes.ts). La app manda uno cada 30 s y el latido cada minuto (y un punto antes de cada paso con
    distancia): 20 al minuto sobra. Pasado el tope, no se escribe nada y se dice. Guardián puntoConTope. */
-const TOPE_PUNTO = 20;
+const TOPE_PUNTO = 20, TOPE_CUENTA_PAGOS = 5;
 const MUCHOS: R = { ok: false, msg: { es: "Demasiadas ubicaciones seguidas. Espera un momento.", en: "Too many location updates in a row. Wait a moment." } };
 export async function repPunto(lat: number, lng: number): Promise<R> {
   const u = await quien();
@@ -156,6 +156,13 @@ export async function repTramoSoltar(tramo: string, motivo: string, hora: string
   const u = await quien();
   if (!u) return NO;
   const r = await soltarTramo(u.id, String(tramo ?? ""), String(motivo ?? ""), typeof hora === "string" ? hora : null);
+  return r.ok ? { ok: true } : r;
+}
+/* 9w-12k3 (B-2, plan §3.8) · «No puedo recogerlo»: en la recogida, con su motivo; el envío se cancela, lo retenido se suelta y el equipo decide lo demás. */
+export async function repTramoNegarse(tramo: string, motivo: string): Promise<R> {
+  const u = await quien();
+  if (!u) return NO;
+  const r = await negarseARecoger(u.id, String(tramo ?? ""), String(motivo ?? ""));
   return r.ok ? { ok: true } : r;
 }
 const PASOS_TRAMO: Estado[] = ["at_pickup", "picked_up", "at_dropoff", "delivered", "returning", "returned"];
@@ -245,6 +252,8 @@ export async function repViajes(cursor: string | null): Promise<{ filas: ViajeG[
 export async function repCuentaPagos(): Promise<{ ok: true; enlace: string } | { ok: false; msg: Bi; sinSesion?: true }> {
   const u = await quien();
   if (!u) return NO as Mal;
+  // 9w-12k3 (C-10) · Cada toque crea un enlace en Stripe: con tope por persona (compartido entre procesos; llave propia dentro del cubo «ruta_pos», no el del punto). 5 al minuto sobra para quien reintenta.
+  if (!(await dentroDelTope("ruta_pos", `cuenta-pagos:${u.id}`, TOPE_CUENTA_PAGOS))) return { ok: false, msg: { es: "Demasiados intentos seguidos. Espera un momento.", en: "Too many attempts in a row. Wait a moment." } };
   return abrirCuentaRepartidor(u.id);
 }
 /* Lo que el negocio le propone a quien trae un código (antes de entrar al equipo): solo con el teléfono de su sesión. */

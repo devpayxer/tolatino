@@ -5314,10 +5314,10 @@ const guardianes = {
      candado por persona y clase (pg_advisory_xact_lock), contar y anotar en la MISMA transacción, y no anota si llegó al tope. (2) Cada ruta anota su fila
      de media DENTRO de conTopeDeFotos (ningún «insert into media» fuera) y la cuenta sin candado es solo un rechazo temprano. Al revés: alreves9w12c. */
   topeFotosAtomico() {
-    const G = "topeFotosAtomico", T = "apps/web/lib/tope-fotos.ts", RUTAS = { "apps/web/app/api/mandao/foto/route.ts": "mandao", "apps/web/app/api/ayuda/foto/route.ts": "ayuda" };
+    const G = "topeFotosAtomico", T = "apps/web/lib/tope-fotos.ts", RUTAS = { "apps/web/app/api/mandao/foto/route.ts": "mandao", "apps/web/app/api/ayuda/foto/route.ts": "ayuda", "apps/web/app/api/repartidor/foto/route.ts": "entrega" };
     if (!existsSync(T)) return falla(G, T, 0, "falta el tope de fotos contado en la base");
     const c = cuerpoFn(sinComent(T), "conTopeDeFotos");
-    if (!/return tx\(async \(c\) => \{\s*await c\.query\(`select pg_advisory_xact_lock\(hashtextextended\(\$1, 0\)\)`, \[`fotos:\$\{clase\}:\$\{userId\}`\]\);\s*const n = \(await c\.query<\{ n: number \}>\(CUENTA\[clase\], \[userId\]\)\)\.rows\[0\]\?\.n \?\? 0;\s*if \(n >= TOPE_FOTOS_HORA\) return false;\s*await anotar\(c\);/.test(c))
+    if (!/return tx\(async \(c\) => \{\s*await c\.query\(`select pg_advisory_xact_lock\(hashtextextended\(\$1, 0\)\)`, \[`fotos:\$\{clase\}:\$\{userId\}`\]\);\s*const n = \(await c\.query<\{ n: number \}>\(CUENTA\[clase\], \[userId\]\)\)\.rows\[0\]\?\.n \?\? 0;\s*if \(n >= TOPE_FOTOS\[clase\]\) return false;\s*await anotar\(c\);/.test(c))
       falla(G, T, 0, "conTopeDeFotos: candado por persona y clase, contar y anotar en la MISMA transacción; con el tope lleno no anota");
     for (const [f, clase] of Object.entries(RUTAS)) {
       if (!existsSync(f)) { falla(G, f, 0, "falta"); continue; }
@@ -26640,6 +26640,7 @@ const guardianes = {
       ["fn:tramo_nadie_origen", "select * into d from delivery_drivers where id = l.driver_id", "«Nadie en el origen» lo marca quien lleva ESE tramo, fijo o independiente; la incidencia y la ciudad salen del tramo"],
       ["apps/web/lib/repartidor-tramo.ts", "(select split_part(d.display_name, ' ', 1) from delivery_legs l join delivery_drivers d on d.id = l.driver_id where l.id = $1::bigint) as rep", "el nombre de pila de quien lleva ESE tramo para el aviso de su mensaje, fijo o independiente"],
       ["apps/web/lib/repartidor-tramo.ts", "from delivery_legs l join delivery_drivers d on d.id = l.driver_id\n       cross join lateral", "los intentos y mensajes del tramo de ESA persona (d.user_id = $2), fija o independiente"],
+      ["apps/web/lib/repartidor-tramo.ts", "from delivery_legs l join delivery_drivers d on d.id = l.driver_id join shipments s on s.operation_id = l.operation_id join operations o on o.id = l.operation_id\n      where l.id = $1::bigint and d.user_id = $2::uuid", "«No puedo recogerlo»: el tramo de ESA persona (d.user_id = $2, el repartidor del tramo), fijo o independiente; el negocio sale del envío (s.business_id), no del repartidor"],
       ["fn:tramo_codigo", "select * into d from delivery_drivers where id = l.driver_id", "el código lo escribe quien lleva ESE tramo (d.id = l.driver_id), fijo o independiente"],
       // 9w-4 · El despacho por tramos: a quién se le ofrece lo deciden despacho_candidatos (acota d.kind) y despacho_ofrecer; lo demás lee la fila que YA recibió la oferta.
       ["apps/web/lib/repartidor-ofertas.ts", "coalesce(q.trip_miles::text, '') as millas", "el aviso a cada persona de ESTA oferta (d.id = t.driver_id), fija o independiente; lo que le paga sale de d.kind (PAGO_SQL)"],
@@ -30893,6 +30894,50 @@ const guardianes = {
       const i = c.search(/if \(!\(await dentroDelTope\("ruta_pos", u\.id, TOPE_PUNTO\)\)\) return MUCHOS;/), j = c.indexOf(`${escribe}(`);
       if (i < 0 || j < 0 || i > j) falla(G, AC, 0, `${fn}: el tope por persona (dentroDelTope «ruta_pos») antes de escribir (${escribe})`);
     }
+  },
+
+  /* 5 dic (9w-12k3; auditoría de 9w, B-2, plan §3.8) · repartidorSeNiegaARecoger: el repartidor que ya llegó a la recogida puede negarse a llevar algo prohibido o
+     abierto («No puedo recogerlo», con su motivo). (1) La acción (repTramoNegarse) es del repartidor con su sesión y llama a negarseARecoger. (2) Esa función mueve
+     SOLO por moverTramo (papel «driver», «cancelled»: la base lo deja solo desde «at_pickup» y del tramo suyo), exige el motivo, suelta lo retenido de TODOS los
+     tramos del envío con el candado del tramo (soltarTramoConCandado), abre la incidencia del equipo (cola «entrega», alta) y avisa a quien pidió o al negocio; nunca
+     cobra (ni capturar ni cobrarAlRepartidor: el pago de una cancelación lo decide una persona). (3) La pantalla lo ofrece en «at_pickup». Al revés: alreves9w12k3. */
+  repartidorSeNiegaARecoger() {
+    const G = "repartidorSeNiegaARecoger", AC = "apps/web/app/repartidor/acciones.ts", TR = "apps/web/lib/repartidor-tramo.ts", UI = "apps/web/app/repartidor/turno-bloques.ts", RV = "apps/web/app/repartidor/Repartidor.tsx";
+    for (const x of [AC, TR, UI, RV]) if (!existsSync(x)) return falla(G, x, 0, "falta el archivo");
+    const a = cuerpoFn(sinComent(AC), "repTramoNegarse");
+    if (!/const u = await quien\(\);\s*if \(!u\) return NO;\s*const r = await negarseARecoger\(u\.id, String\(tramo \?\? ""\), String\(motivo \?\? ""\)\);/.test(a)) falla(G, AC, 0, "repTramoNegarse: la sesión del repartidor (quien) y negarseARecoger con su id");
+    const t = cuerpoFn(sinComent(TR), "negarseARecoger");
+    if (!/nota\.length < 3\) return no\(/.test(t)) falla(G, TR, 0, "negarseARecoger: el motivo es obligatorio (3 letras o más)");
+    if (!/await moverTramo\(\{ userId, papel: "driver" \}, legId, "cancelled", \{ nota: /.test(t)) falla(G, TR, 0, "negarseARecoger: el paso lo da moverTramo como «driver» → «cancelled» (la base exige at_pickup y que el tramo sea suyo)");
+    if (!/where operation_id = \$1::bigint and status = 'cancelled' order by seq/.test(t) || !/for \(const t of cancelados\) await soltarTramoConCandado\(t, /.test(t) || /for \(const t of x\.legs\)/.test(t)) falla(G, TR, 0, "negarseARecoger: suelta lo retenido SOLO de los tramos que la base dejó cancelados (nunca lo de un tramo entregado), con soltarTramoConCandado");
+    if (!/if \(Number\(x\.seq\) !== 1\) return no\(/.test(t) || t.indexOf("Number(x.seq) !== 1") > t.indexOf("await moverTramo(")) falla(G, TR, 0, "negarseARecoger: solo en la ida (tramo 1), antes de mover el tramo: en la vuelta la ida ya se entregó y se cobró");
+    if (!/insert into delivery_incidents/.test(t) || !/incidenciaACola\(incId, true\)/.test(t)) falla(G, TR, 0, "negarseARecoger: abre la incidencia del equipo y la manda a la cola en alta");
+    if (!/"mandao_cancelado"/.test(t) || !/"biz_env_no_recogido"/.test(t)) falla(G, TR, 0, "negarseARecoger: avisa a quien pidió el Mandao o al negocio del Envío");
+    if (/cobrarAlRepartidor|capturar|asentar|pagarRepartidor|repartidor-dinero/.test(t)) falla(G, TR, 0, "negarseARecoger no cobra ni paga: el pago de una cancelación lo decide una persona desde la incidencia");
+    const ui = sinComent(UI), blq = ui.slice(ui.indexOf('v.estado === "at_pickup"'));
+    if (!/if \(!a\.negando\) B\.push\(\{ type: "acts", items: \[\{ l: E2\("No puedo recogerlo", "I can't pick it up"\), v: "secondary", icon: "warning", off: a\.pend, onClick: a\.pedirNegar \}\] \}\);/.test(blq) || !/onClick: a\.negar \}/.test(blq)) falla(G, UI, 0, "la pantalla de «Recogí» ofrece «No puedo recogerlo» (pedirNegar y negar)");
+    if (!/if \(v\.vuelta\.seq !== 1\) \{[^}]*\}\s*else if \(!a\.negando\)/.test(blq)) falla(G, UI, 0, "«No puedo recogerlo» solo en la ida (tramo 1); la vuelta usa «Problema»");
+    if (!/repTramoNegarse\(viaje\.id, motivoS\)/.test(sinComent(RV))) falla(G, RV, 0, "Repartidor.tsx manda el motivo a repTramoNegarse");
+  },
+
+  /* 5 dic (9w-12k3; auditoría de 9w, C-10) · cuentaPagosConTope: «Conectar mi cuenta de pagos» crea un enlace en Stripe por toque: repCuentaPagos pone un tope por
+     persona (dentroDelTope) ANTES de abrirCuentaRepartidor. Al revés: alreves9w12k3. */
+  cuentaPagosConTope() {
+    const G = "cuentaPagosConTope", AC = "apps/web/app/repartidor/acciones.ts";
+    if (!existsSync(AC)) return falla(G, AC, 0, "falta el archivo");
+    const ac = sinComent(AC), n = Number(/TOPE_CUENTA_PAGOS = (\d+)/.exec(ac)?.[1] ?? NaN);
+    if (!(n >= 2 && n <= 20)) falla(G, AC, 0, "TOPE_CUENTA_PAGOS: un tope por minuto con sentido (2 a 20)");
+    const c = cuerpoFn(ac, "repCuentaPagos"), i = c.search(/if \(!\(await dentroDelTope\("ruta_pos", `cuenta-pagos:\$\{u\.id\}`, TOPE_CUENTA_PAGOS\)\)\) return \{ ok: false/), j = c.indexOf("abrirCuentaRepartidor(");
+    if (i < 0 || j < 0 || i > j) falla(G, AC, 0, "repCuentaPagos: el tope por persona antes de abrirCuentaRepartidor (crea un enlace en Stripe por toque)");
+  },
+
+  /* 5 dic (9w-12k3; auditoría de 9w, C-12) · fotoMandaoConInterruptor: la foto de lo que mandas (POST /api/mandao/foto) solo se acepta con el Mandao encendido en la
+     ciudad de quien pide (flag_en_ciudad 'reparto.mandao'), ANTES de leer la foto. Al revés: alreves9w12k3. */
+  fotoMandaoConInterruptor() {
+    const G = "fotoMandaoConInterruptor", R = "apps/web/app/api/mandao/foto/route.ts";
+    if (!existsSync(R)) return falla(G, R, 0, "falta el archivo");
+    const t = sinComent(R), p = cuerpoFn(t, "POST"), i = p.search(/flag_en_ciudad\('reparto\.mandao', \$1\)[\s\S]*?if \(!on\) return err\(403,/), j = p.indexOf("conFotoSubida(");
+    if (!/const ciudad = \(await ubicacion\(me\)\)\.c\.id;/.test(p) || i < 0 || j < 0 || i > j) falla(G, R, 0, "POST: el interruptor del Mandao por ciudad (flag_en_ciudad) se mira antes de abrir la foto");
   },
 
   /* 5 dic (9w-12i1; plan §3.6, «la vuelta que nadie toma») · vueltaQueNadieTomaSoloLaVuelta: si nadie toma la vuelta de un pedido cuya ida ya se entregó,

@@ -9,6 +9,7 @@ import { conFotoSubida } from "@/lib/subida";
 import { entregarPrivado } from "@/lib/entrega-privada";
 import { fotoRecogidaClave } from "@/lib/mandao-cliente";
 import { conTopeDeFotos, fotosEnLaHora, TOPE_FOTOS_HORA } from "@/lib/tope-fotos";
+import { ubicacion } from "@/lib/ubicacion";
 
 /* 9w-11 · La foto al recoger de un tramo de TU Mandao (seguimiento). El servidor (mandao-cliente › fotoRecogidaClave) dice la llave y solo si el Mandao es de
    quien la pide; a cualquier otra persona, o si no existe: el MISMO 404 (no se dice si existe). Nunca se guarda (private, no-store). */
@@ -39,6 +40,11 @@ export async function POST(req: NextRequest) {
   const me = await yo();
   if (!me) return err(401, "Entra para subir la foto.", "Sign in to upload the photo.");
   if (!mediosListos()) return err(503, "Las fotos no están disponibles en este momento.", "Photos are not available right now.");
+  // 9w-12k3 (C-12) · Solo se sube la foto de un Mandao donde el Mandao está encendido: la ciudad es la de quien pide (la misma con la que se arma el pedido,
+  // app/(app)/mandao/acciones.ts › borrador) y la base la mira con el interruptor por ciudad (flag_en_ciudad). Apagado: nada se lee ni se guarda.
+  const ciudad = (await ubicacion(me)).c.id;
+  const on = (await db().query<{ on: boolean }>(`select flag_en_ciudad('reparto.mandao', $1) as on`, [ciudad])).rows[0]?.on === true;
+  if (!on) return err(403, "El Mandao no está disponible en tu ciudad por ahora.", "Mandao is not available in your city right now.");
   if (Number(req.headers.get("content-length") ?? 0) > MAX + 4096) return err(413, "La foto pesa demasiado (máximo 12 MB).", "The photo is too large (12 MB max).");
   const MUCHAS = () => err(429, "Subiste muchas fotos seguidas. Prueba en un rato.", "Too many photos in a row. Try again later.");
   if ((await fotosEnLaHora(me.id, "mandao")) >= TOPE_FOTOS_HORA) return MUCHAS();

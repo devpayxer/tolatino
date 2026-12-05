@@ -24,6 +24,10 @@ _Pantallas: To'Latino Repartidor (`/repartidor?v=…`, el viaje de un Envío o u
   origen: dejarlo en la puerta**. Lo dejas en la puerta, el viaje queda **Devuelto** y nuestro equipo lo revisa y le avisa a quien lo pidió. Tu
   pago por la vuelta es el mismo que en cualquier **Devuelto**.
 
+- **No puedo recogerlo.** Si ya llegaste a recoger y lo que te dan es algo prohibido (dinero, armas, drogas, alcohol, animales, medicinas controladas), está
+  abierto o no es lo que dice, toca **No puedo recogerlo**, escribe tu motivo (de 3 a 120 letras) y toca **No lo recojo**. El envío se cancela, a quien lo pidió no se le
+  cobra nada y nuestro equipo revisa el caso contigo. Solo se puede en la recogida y antes de **Recogí**; después de recoger ya no.
+
 ## Cómo se usa
 1. Al llegar a recoger o a entregar, toca **Llegué al lugar** o **Llegué** desde ahí, con la ubicación encendida.
 2. Si nadie sale, elige **Nadie abre. Espero unos minutos.** y toca **Enviar** (o toca **Llamar a quien lo pidió**).
@@ -33,6 +37,8 @@ _Pantallas: To'Latino Repartidor (`/repartidor?v=…`, el viaje de un Envío o u
 ## Qué pasa en cada caso
 | Caso | Qué pasa |
 |---|---|
+| Tocas **No puedo recogerlo** y **No lo recojo** con el motivo | **Listo. Cancelamos el envío y soporte lo revisa contigo.** Se suelta lo que se había retenido; a quien lo pidió (o al negocio) le llega un aviso. El pago por haber ido a recoger lo decide una persona del equipo desde el caso: no es automático. |
+| Tocas **No lo recojo** sin motivo, o ya recogiste | Sin motivo el botón no se toca. Si el viaje ya no está en la recogida: **Ese paso ya no se puede dar.** |
 | Tocas **Llegué** lejos del lugar | **Estás lejos del lugar. Acércate a menos de 200 m y tócalo otra vez.** El viaje no cambia. |
 | La ubicación está apagada o no estás conectado | **Necesitamos tu ubicación para este paso. Conéctate, activa la ubicación del teléfono y tócalo otra vez.** |
 | **Llegué** se guardó sin señal y cuando se envía ya estás lejos | No se pierde: queda guardado con el mismo texto en la pantalla del viaje (y en Inicio), con **Reintentar «Llegué» desde aquí**. Ve al lugar y tócalo: se envía en ese momento. |
@@ -78,6 +84,10 @@ _Pantallas: To'Latino Repartidor (`/repartidor?v=…`, el viaje de un Envío o u
   at the pickup: leave it at the door**. You leave it at the door, the trip is **Returned** and our team reviews it and lets the requester know.
   Your pay for the return is the same as any **Returned**.
 
+- **I can't pick it up.** If you already arrived to pick up and what they hand you is prohibited (cash, weapons, drugs, alcohol, animals, controlled
+  medicine), opened, or not what it says, tap **I can't pick it up**, write your reason (3 to 120 characters) and tap **I won't pick it up**. The delivery
+  is canceled, the requester is not charged anything and our team reviews the case with you. It can only be done at the pickup and before **Picked up**.
+
 ### How to use it
 1. When you arrive to pick up or deliver, tap **I'm here** from there, with location on.
 2. If no one comes out, choose **No one is answering. I'll wait a few minutes.** and tap **Send** (or tap **Call the requester**).
@@ -87,6 +97,8 @@ _Pantallas: To'Latino Repartidor (`/repartidor?v=…`, el viaje de un Envío o u
 ### What happens in each case
 | Case | What happens |
 |---|---|
+| You tap **I can't pick it up** and then **I won't pick it up** with a reason | **Done. We canceled the delivery and support reviews it with you.** The hold is released; the requester (or the business) gets a notice. Pay for having gone to pick up is decided by a team member from the case: it is not automatic. |
+| You tap **I won't pick it up** without a reason, or you already picked up | Without a reason the button can't be tapped. If the trip is no longer at the pickup: **That step can't be taken anymore.** |
 | You tap **I'm here** far from the place | **You're too far from the place. Get within 200 m and tap it again.** The trip does not change. |
 | Location is off or you are offline | **We need your location for this step. Go online, turn on your phone's location and tap it again.** |
 | **I'm here** was saved without signal and when it is sent you are already far | It is not lost: it stays saved with the same text on the trip screen (and in Home), with **Retry «I'm here» from here**. Go to the place and tap it: it is sent at that moment. |

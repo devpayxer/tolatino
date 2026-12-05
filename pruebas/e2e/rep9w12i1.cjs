@@ -32,7 +32,7 @@ const t0 = Date.now();
     const { M, PAGOS, contacto, base, pedir, legs, capturar } = K;
     // La lib REAL del viaje en la puerta, con los avisos anotados y la cola del equipo anotada (la de verdad la prueban adm9w12h3 y alrevesRepartoAdmin).
     const AV = [], COLA = [];
-    const TR = cargar('apps/web/lib/repartidor-tramo.ts', { './db': X.B, './config': { cfgSql: (k) => `cfg_int('${k}')` },
+    const TR = cargar('apps/web/lib/repartidor-tramo.ts', { './db': X.B, './config': { cfgSql: (k) => `cfg_int('${k}')` }, './reparto-envios': E, './repartidor-ofertas': {},  // 9w-12k3: «No puedo recogerlo» (negarseARecoger) los usa; aquí no se ejerce (lo prueba rep9w12k3)
       './llamada': { llamadaDisponible: async () => ['requester', 'driver'] },
       './avisos': { avisar: async (u, tpl, v, o) => { if (o?.unaVez && AV.some((a) => a.o?.unaVez === o.unaVez)) return false; AV.push({ u, tpl, v, o }); return true; },
         avisarNegocio: async (n, tpl, v, o) => { if (o?.unaVez && AV.some((a) => a.o?.unaVez === o.unaVez)) return false; AV.push({ n, tpl, v, o }); return true; } },

@@ -10,10 +10,13 @@ import { db, tx } from "./db";
    - La foto de lo que mandas cuenta mientras espera su Mandao (owner_id 'mandao') y también ya atada a él (lib/mandao-cliente.ts la ata a su operación:
      sigue siendo una subida de esa hora). */
 export const TOPE_FOTOS_HORA = 20;
-export type ClaseFoto = "mandao" | "ayuda";
+/* 9w-12k3 (C-11) · «entrega»: la foto del viaje o de la entrega del repartidor (/api/repartidor/foto), 30 por hora (ya era su tope, ahora atómico). */
+export type ClaseFoto = "mandao" | "ayuda" | "entrega";
+export const TOPE_FOTOS: Record<ClaseFoto, number> = { mandao: TOPE_FOTOS_HORA, ayuda: TOPE_FOTOS_HORA, entrega: 30 };
 const CUENTA: Record<ClaseFoto, string> = {
   mandao: `select count(*)::int as n from media m where m.uploaded_by = $1 and m.owner_kind = 'delivery' and m.created_at > now() - interval '1 hour'
              and (m.owner_id = 'mandao' or exists (select 1 from shipments s where s.photo_media_id = m.id))`,
+  entrega: `select count(*)::int as n from media where uploaded_by = $1 and owner_kind = 'delivery' and created_at > now() - interval '1 hour'`,
   ayuda: `select count(*)::int as n from media m where m.uploaded_by = $1 and m.private and m.url like 'privado/a/%' and m.created_at > now() - interval '1 hour'`,
 };
 
@@ -26,7 +29,7 @@ export async function conTopeDeFotos(userId: string, clase: ClaseFoto, anotar: (
   return tx(async (c) => {
     await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`fotos:${clase}:${userId}`]);
     const n = (await c.query<{ n: number }>(CUENTA[clase], [userId])).rows[0]?.n ?? 0;
-    if (n >= TOPE_FOTOS_HORA) return false;
+    if (n >= TOPE_FOTOS[clase]) return false;
     await anotar(c);
     return true;
   });
