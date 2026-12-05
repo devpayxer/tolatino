@@ -5759,10 +5759,11 @@ hecha o apagada por su interruptor con la decisión del fundador._
       mandarlo por SMS o WhatsApp, el límite por IP de abrir y actuar sobre links, y el barrido semanal que crea los Mandaos fijos de
       `mandao_recurrences` (saltando cuentas borradas o suspendidas; la ventana puede cruzar la medianoche: 23:00–00:30 termina al día siguiente).
   - Parcial (5 dic, 9w-12c): lo hecho el SMS del link y el barrido semanal (salta cuentas borradas o fusionadas, avisa en las suspendidas, cruza la medianoche) · falta: el límite por IP de abrir y actuar sobre links (ver la línea nueva).
-- [ ] **→ 9w-12** · **Retención de lo de Envíos y Mandao:** el punto de cada evento del tramo (`delivery_leg_events.geom`) se vacía a los 14 días
+- [x] **→ 9w-12 (hecho 5 dic, 9w-12e)** · **Retención de lo de Envíos y Mandao:** el punto de cada evento del tramo (`delivery_leg_events.geom`) se vacía a los 14 días
       como promete el inventario; las cotizaciones atadas siguen la retención del viaje; al borrar la cuenta se vacía la dirección de quien pidió
       en `shipment_parties` y se terminan sus `mandao_recurrences` (hoy el mapa de datos los seudonimiza). Al fusionar cuentas,
       `shipments.requested_by` no se mueve (fusión «no»): decidir si se mueve.
+  - Parcial (5 dic, 9w-12e): lo hecho: al borrar la cuenta, quien pide pasa a «Cuenta borrada» sin dirección en `shipment_parties`, se vacían los puntos de sus tramos y cotizaciones (0286), termina su Mandao semanal, y el Mandao de una cuenta en borrado no se despacha ni se cobra (0287) · falta: la fusión de cuentas (`shipments.requested_by`) la decide el fundador, y cuánto se guarda de la otra persona del envío espera al abogado (A-58).
 - [x] **→ 9w-7 (hecho 4 dic)** · **La foto de prueba atada a su envío (revisión de 9w-3):** hoy `delivery_leg_proofs` exige una foto privada de quien sube, pero
       no que sea de ESE envío: falta que la subida la guarde con `owner_id` = el `operation_id` del tramo, `unique (media_id)` en las pruebas (una
       foto no prueba dos tramos) y que sea reciente (subida en el tramo en curso, no una vieja de la galería). _La base ya lo exige (9w-4, 0271):_
@@ -6097,11 +6098,11 @@ guardián `pruebasSinFotosDeInternet` y su al revés). Lo que queda:
       segunda, el deshacer se revierte entero y `cerrar()` falla en rojo con la base sucia (arreglo: devolver en dos pasadas o reintentar las que
       chocan); (b) el trabajo en segundo plano del servidor (`after()`, una subida en vuelo) que confirma DESPUÉS de la comparación queda en la base
       sin aviso (durante el deshacer, la comparación lo dice).
-- [ ] **→ 9w-12** · **Fuera de `pruebas/`, dos herramientas leen `process.env.DATABASE_URL` sin la regla del worktree (revisión de Fable a 9w-7b):**
+- [x] **→ 9w-12 (hecho 5 dic, 9w-12e)** · **Fuera de `pruebas/`, dos herramientas leen `process.env.DATABASE_URL` sin la regla del worktree (revisión de Fable a 9w-7b):**
       `scripts/compa/bateria/servidor.mjs` (si ya viene en el entorno no carga `entorno.cjs`) y `scripts/carga/` (solo CI, `carga-db`). Que pasen por
       `urlDeLaBase` y que el guardián `pruebaConfirmaSoloEnSuBase` mire también `scripts/`. Además: las fotos que dlv9w7 sube a Garage quedan en su
       cubo (la base sí queda como estaba).
-- [ ] **→ 9w-12** · **beta8f INESTABLE en la corrida 47431801342 (parte 5/12, 4 dic):** cayó una vez en la sección 14 («Ya está en la lista» → activo) y
+- [x] **→ 9w-12 (hecho 5 dic, 9w-12e)** · **beta8f INESTABLE en la corrida 47431801342 (parte 5/12, 4 dic):** cayó una vez en la sección 14 («Ya está en la lista» → activo) y
       pasó al repetirla. La causa no se vio: la línea que debía decirla (qué quedó en la base, qué dijo la pantalla) reventó antes por su propia consulta
       (`audit_entries.created_at` no existe; la columna es `at`). Arreglada la consulta (arreglo-t7); falta la causa cuando vuelva a caer, con esa línea.
       No toca al Repartidor ni a 9w-6/9w-7.
