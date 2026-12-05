@@ -6190,6 +6190,7 @@ guardián `pruebasSinFotosDeInternet` y su al revés). Lo que queda:
 - [ ] **→ 9w-12** · **Un SMS fallido con el link creado igual dice «Le llegó» (9w-12i2):** decir en palabras que el link existe pero el SMS no salió.
 - [ ] **→ 9w-12** · **`actuarLink` podría usar el tope del día (9w-12i2):** hoy no lo usa; valorar el mismo tope diario que los demás pasos del link.
 - [ ] **→ 9w-12** · **«Tus Mandaos» muestra $0 en los que nadie tomó (9w-12i2):** mostrar el estado en vez de la cifra cero.
+- [ ] **→ 9w-12 resto** · **(9w-12i2) «Cancelar» puede decir un cargo que no nació:** en `cancelarMandao` (`apps/web/lib/mandao-cliente.ts`) el cargo se lee dos veces sin candado; si entre las dos el punto del repartidor se aleja, se cancela gratis pero la respuesta dice `cargoCents: 300` sin cobro. Ventana de milisegundos y a favor del cliente, pero el mensaje miente. Arreglo: responder con lo cobrado de verdad, con su caso al revés (Opus; lo vio Fable al juntar 9w-12i).
 - [ ] **→ 9w-12** · **Los ajustes de saldo por aprobar no vencen (9w-12i3):** la segunda firma (0292) no tiene caducidad; decidir plazo y qué pasa al vencer.
 - [ ] **→ 9w-12** · **No hay una cola global «Ajustes por aprobar» (9w-12i3):** solo se ven en el 360° de cada repartidor; falta la lista global con permiso de dinero.
 - [ ] **→ 9w-12** · **Repetir la llave de un pedido de ajuste ya cerrado (9w-12i3):** responde «quedó por aprobar» aunque el ajuste ya se cerró; que diga el estado real.

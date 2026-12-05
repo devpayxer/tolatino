@@ -13,7 +13,9 @@ _5 dic 2026 (noche). La sesión que orquesta sigue viva y se compacta (BD); esto
 - Medido con BF: corrida de la rama ~17 min, `main` ~3 min (reusa la de la rama si el árbol es el mismo).
 - Antes de borrar un worktree, comprobar que nada de la copia principal enlaza dentro (el 4 dic se rompieron `tsc`/`turbo`).
 - Al juntar encargos, `guardianes/run.mjs` se une con `git merge-file --union` y se comprueba: cada función cierra (`node --check`), ninguna línea
-  nueva se pierde y ninguna línea vieja queda al lado de la nueva (el 5 dic quedó una llave repetida en el mapa de permisos y la vieja pisaba a la nueva).
+  nueva se pierde y ninguna línea vieja queda al lado de la nueva (el 5 dic quedó una llave repetida en el mapa de permisos y la vieja pisaba a la nueva). Tras juntar
+  encargos con migraciones, correr la familia entera de lo tocado (p. ej. todo el reparto), no solo las pruebas de cada encargo: cada encargo no conoce
+  las reglas del vecino (el 5 dic, la gracia de cancelar de i2 y la geocerca de i1 rompieron tres pruebas que nadie había corrido).
 
 **Lo que sigue, en orden**
 1. Cuando 9w-12i esté en `main`: limpiar sus worktrees, bases y ramas.
