@@ -151,8 +151,8 @@ export async function retenerTramo(x: { tramo: string | number; clase: ClaseCobr
 /* Cobrar lo retenido al «Recogí»: SOLO con repartidor (la base lo impone). La propina, solo al repartidor que llevó el tramo. Idempotente. */
 export async function cobrarTramo(cobro: string, repartidor: string): Promise<{ ok: true } | No> {
   if (!ID.test(cobro) || !UUID.test(repartidor)) return no("Falta el repartidor.", "The driver is missing.");
-  const c = (await db().query<{ pi: string | null; monto: number; estado: string; drv: string | null; clase: string; tramo: string }>(
-    `select pi, amount_cents as monto, status as estado, driver_user::text as drv, kind as clase, leg_id::text as tramo from leg_charges where id = $1::bigint`, [cobro])).rows[0];
+  const c = (await db().query<{ pi: string | null; monto: number; estado: string; drv: string | null; clase: string; tramo: string; fc: string | null }>(
+    `select pi, amount_cents as monto, status as estado, driver_user::text as drv, kind as clase, leg_id::text as tramo, failure_code as fc from leg_charges where id = $1::bigint`, [cobro])).rows[0];
   if (!c) return no("No encontramos ese cobro.", "We could not find that charge.");
   if (["captured", "partially_refunded", "refunded"].includes(c.estado)) return c.drv === repartidor ? { ok: true } : no("Ese cobro es de otro repartidor.", "That charge belongs to another driver.");
   if (c.estado !== "held" || !c.pi) return no("Ese cobro no está retenido.", "That charge is not on hold.");
@@ -169,8 +169,13 @@ export async function cobrarTramo(cobro: string, repartidor: string): Promise<{ 
     const codigo = r.codigo;
     // 4 dic (revisión de 9w-2) · Sin respuesta, Stripe pudo haber capturado: el cobro sigue retenido (la base no deja otro del mismo tramo) y se reintenta
     // con la misma llave (cap-<intento>): el «Recogí» otra vez o el barrido (barrerPagos). Nunca «failed» a ciegas.
+    // 9w-12j2 (0294; LAUNCH «Lo que la red del barrido de 9w-8 no cubre», b) · Cada «sin respuesta» cuenta (capture_tries, solo crece): al llegar a
+    // CAPTURA_TOPE queda la alerta captura-tramo:<cobro> (antes se reintentaba para siempre sin alerta propia) y el barrido la reintenta solo cada
+    // CAPTURA_LENTA_MIN. Guardián capturaSinRespuestaConTope.
     if (capturaSinRespuesta(r)) {
-      await db().query(`update leg_charges set failure_code = $2 where id = $1::bigint and status = 'held'`, [cobro, `cobrar:${r.codigo}`.slice(0, 60)]);
+      const v = (await db().query<{ n: number; ciudad: string }>(`update leg_charges set failure_code = $2, capture_tries = least(capture_tries + 1, 10000) where id = $1::bigint and status = 'held'
+                                                                  returning capture_tries as n, city_id as ciudad`, [cobro, `cobrar:${r.codigo}`.slice(0, 60)])).rows[0];
+      if (v && v.n >= CAPTURA_TOPE) await alertarCapturaAtascada({ cobro, tramo: c.tramo, monto: c.monto, ciudad: v.ciudad, n: v.n, pi: c.pi, codigo: r.codigo });
       return no("El banco no respondió. Lo intentamos otra vez en un momento.", "The bank did not respond. We will try again in a moment.");
     }
     // Un rechazo de verdad (cancelado, vencido): se suelta la retención por la regla de las sueltas (como anularPorCobro en boletos). Soltada = 'released';
@@ -179,16 +184,40 @@ export async function cobrarTramo(cobro: string, repartidor: string): Promise<{ 
     const s = await soltarSuelta(c.pi, { que: { es: `El tramo ${c.tramo} (cobro ${cobro}; la captura no se completó: ${codigo.slice(0, 60)})`, en: `Leg ${c.tramo} (charge ${cobro}; the capture did not complete: ${codigo.slice(0, 60)})` },
       monto: c.monto, persona: k?.quien ?? null, ciudad: k?.ciudad ?? null, luego: "nadie" });
     if (s.e !== "cobrada") {
-      if (s.e === "liberada") await db().query(`update leg_charges set status = 'released', failure_code = $2 where id = $1::bigint and status = 'held'`, [cobro, codigo.slice(0, 60)]);
+      if (s.e === "liberada") {
+        await db().query(`update leg_charges set status = 'released', failure_code = $2 where id = $1::bigint and status = 'held'`, [cobro, codigo.slice(0, 60)]);
+        // 9w-12j2 · Stripe ya contestó (no se cobró y se soltó): la alerta de la captura sin respuesta, si la hubo, se cierra; el «no» deja la suya.
+        if (/^cobrar:/.test(c.fc ?? "")) await cerrarCapturaAtascada(cobro, { es: `Cerrada sola: Stripe contestó que ya no se podía cobrar (${codigo.slice(0, 40)}) y se soltó.`, en: `Closed by itself: Stripe answered it could no longer be charged (${codigo.slice(0, 40)}) and it was released.` });
+      }
       return no("El banco no dejó cobrar este envío.", "The bank did not allow charging this delivery.");
     }
     cobrado = s.cobrado;
   }
   const k = await db().query<{ ciudad: string }>(`update leg_charges set status = 'captured', failure_code = null where id = $1::bigint and status = 'held' returning city_id as ciudad`, [cobro]);
+  // 9w-12j2 · La captura que Stripe no contestaba salió: su alerta (si llegó al tope) se cierra sola.
+  if (k.rowCount && /^cobrar:/.test(c.fc ?? "")) await cerrarCapturaAtascada(cobro, { es: "Cerrada sola: Stripe contestó y el cobro quedó cobrado.", en: "Closed by itself: Stripe answered and the charge was captured." });
   // Stripe ya lo tenía capturado con otro monto (un reintento o una respuesta perdida): el equipo de dinero lo sabe, una vez por cobro.
   await (await import("./dinero-alertas")).alertarOtroMonto("leg_charges", cobro, c.monto, cobrado, { ciudad: k.rows[0]?.ciudad ?? null,
     que: { es: `El tramo ${c.tramo} (cobro ${cobro})`, en: `Leg ${c.tramo} (charge ${cobro})` } });
   return { ok: true };
+}
+
+/* 9w-12j2 (0294) · La captura de un cobro de tramo que Stripe no contesta: a los CAPTURA_TOPE intentos, la alerta de dinero captura-tramo:<cobro> (una por
+   cobro; se reabre si se cerró sola y vuelve a atascarse) y, desde ahí, el barrido la reintenta cada CAPTURA_LENTA_MIN (capturasTramoAlLibro). Seguir
+   intentando no cobra dos veces (Stripe captura un intento una vez y lo ya capturado vuelve con lo que se capturó); mientras, no llega al libro. Nunca
+   lanza. Se cierra sola cuando Stripe contesta (cobrado, o soltado con su propia alerta). */
+export const CAPTURA_TOPE = 5;
+export const CAPTURA_LENTA_MIN = 30;
+async function alertarCapturaAtascada(x: { cobro: string; tramo: string; monto: number; ciudad: string | null; n: number; pi: string | null; codigo: string }): Promise<void> {
+  try {
+    await (await import("./dinero-alertas")).alertarOReabrir("gateway_review", `captura-tramo:${x.cobro}`, { monto: x.monto, ciudad: x.ciudad, detalle: {
+      es: `El cobro ${x.cobro} del tramo ${x.tramo} (${usd(x.monto)}) lleva ${x.n} intentos de cobro sin respuesta de Stripe (${x.codigo.slice(0, 40)}; intento ${x.pi ?? "—"}). El barrido lo sigue intentando cada ${CAPTURA_LENTA_MIN} minutos con la misma llave (no cobra dos veces) y, mientras, no llega al libro del repartidor. Míralo en Stripe; se cierra sola cuando Stripe conteste.`,
+      en: `Charge ${x.cobro} for leg ${x.tramo} (${usd(x.monto)}) has had ${x.n} capture attempts with no answer from Stripe (${x.codigo.slice(0, 40)}; intent ${x.pi ?? "—"}). The sweep keeps trying every ${CAPTURA_LENTA_MIN} minutes with the same key (it never charges twice) and, meanwhile, it does not reach the driver's ledger. Check it in Stripe; it closes by itself when Stripe answers.` } });
+  } catch (e) { console.error(`[captura] cobro ${x.cobro}: la alerta no se anotó: ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
+}
+async function cerrarCapturaAtascada(cobro: string, nota: Bi): Promise<void> {
+  try { await (await import("./dinero-alertas")).cerrarAlertaSola("gateway_review", `captura-tramo:${cobro}`, nota); }
+  catch (e) { console.error(`[captura] cobro ${cobro}: la alerta no se cerró: ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
 }
 
 /* Nadie tomó el tramo (o se canceló antes de recoger): se suelta todo lo retenido del tramo, nunca se cobra. Lo pendiente que no llegó a Stripe queda
@@ -267,11 +296,26 @@ export async function sinRepartidorDetalle(tramo: string | number): Promise<{ so
 
 /* Entregado: cobra la propina retenida (al mismo repartidor) y asienta en su libro lo de cada cobro capturado del tramo. Una vez por cobro (la llave
    cargo:<cobro>): repetir no paga dos veces. Devuelve cuántos asientos nuevos. */
-export async function asentarEntrega(tramo: string | number): Promise<number> {
+/* 9w-12j2 (LAUNCH «Lo que la red del barrido de 9w-8 no cubre», d) · `luego`: el toque de «Entregado» / «Devuelto» (repTramoPaso) no espera a Stripe por la
+   propina: asienta ya lo capturado (solo la base) y la propina se cobra y se asienta DESPUÉS de contestar (luego = after de Next). Si eso no corre o falla, la
+   red del barrido la cobra (paso 1b de capturasTramoAlLibro: retenida, sin failure_code, el tramo quieto 5 minutos). Sin `luego` (el barrido, calificar con
+   propina), todo en el momento, como antes. Guardián propinaEnSegundoPlano. */
+export async function asentarEntrega(tramo: string | number, o: { luego?: (f: () => Promise<void>) => void } = {}): Promise<number> {
   const t = String(tramo);
   if (!ID.test(t)) return 0;
-  const drv = (await db().query<{ d: string }>(`select l.driver_user::text as d from leg_charges l where l.leg_id = $1::bigint and l.kind = 'leg' and l.status in ('captured', 'partially_refunded', 'refunded') order by l.id desc limit 1`, [t])).rows[0]?.d;
-  if (drv) for (const p of (await db().query<{ id: string }>(`select l.id::text from leg_charges l where l.leg_id = $1::bigint and l.kind = 'tip' and l.status = 'held' order by l.id`, [t])).rows) await cobrarPropina(p.id, drv, t);
+  const propinas = async () => {
+    const drv = (await db().query<{ d: string }>(`select l.driver_user::text as d from leg_charges l where l.leg_id = $1::bigint and l.kind = 'leg' and l.status in ('captured', 'partially_refunded', 'refunded') order by l.id desc limit 1`, [t])).rows[0]?.d;
+    if (drv) for (const p of (await db().query<{ id: string }>(`select l.id::text from leg_charges l where l.leg_id = $1::bigint and l.kind = 'tip' and l.status = 'held' order by l.id`, [t])).rows) await cobrarPropina(p.id, drv, t);
+  };
+  if (o.luego) {
+    const n = await asentarSiToca(t);
+    o.luego(async () => {
+      try { await propinas(); await asentarSiToca(t); }
+      catch (e) { await alertarAsiento(t, `asiento-tramo:${t}`, String((e as Error)?.message ?? e), String((e as Error)?.message ?? e)); }
+    });
+    return n;
+  }
+  await propinas();
   return asentarSiToca(t);
 }
 /* 4 dic (revisión de Opus a 9w-8, B1) · La propina retenida de un tramo entregado, al repartidor que lo llevó. cobrarTramo NO lanza: dice ok o por qué no (antes
@@ -962,20 +1006,38 @@ export async function simResultadoPago(payout: string, estado: "paid" | "failed"
    La alerta asiento-tramo:<tramo> se cierra sola solo cuando el barrido asentó algo y al tramo ya NO le queda una propina retenida (asentarYCerrar). */
 export async function capturasTramoAlLibro(fuera?: import("./barrido-uno").Fallos): Promise<void> {
   const B = fuera ?? new (await import("./barrido-uno")).Fallos("capturasTramo");
+  // 9w-12j2 (0294) · Pasado CAPTURA_TOPE, la captura sin respuesta ya tiene su alerta y se reintenta cada CAPTURA_LENTA_MIN (no en cada vuelta).
   const caps = (await db().query<{ id: string; drv: string; tramo: string }>(`select c.id::text, c.driver_user::text as drv, c.leg_id::text as tramo from leg_charges c where c.status = 'held' and c.driver_user is not null
-      and c.failure_code like 'cobrar:%' and c.updated_at < now() - interval '1 minute' order by c.updated_at, c.id limit 200`)).rows;
+      and c.failure_code like 'cobrar:%' and c.updated_at < now() - interval '1 minute' and (c.capture_tries < $1::int or c.updated_at < now() - make_interval(mins => $2::int))
+      order by c.updated_at, c.id limit 200`, [CAPTURA_TOPE, CAPTURA_LENTA_MIN])).rows;
   await B.cada(caps, (x) => `captura ${x.id}`, async (x) => {
     const r = await cobrarTramo(x.id, x.drv);
     if (r.ok) { await asentarYCerrar(x.tramo); return; }
     const e = (await db().query<{ st: string; fc: string | null }>(`select status as st, failure_code as fc from leg_charges where id = $1::bigint`, [x.id])).rows[0];
     if (!(e?.st === "held" && /^cobrar:/.test(e.fc ?? ""))) await alertarAsiento(x.tramo, `cobro-tramo:${x.id}`, `el cobro ${x.id} no se pudo cobrar: ${r.msg.es}`, `charge ${x.id} could not be collected: ${r.msg.en}`);
   });
-  const props = (await db().query<{ id: string; drv: string | null; tramo: string }>(`select c.id::text, c.leg_id::text as tramo, (select b.driver_user::text from leg_charges b
-      where b.leg_id = c.leg_id and b.kind = 'leg' and b.status in ('captured', 'partially_refunded', 'refunded') order by b.id desc limit 1) as drv
+  // 9w-12j2 · Solo las de un tramo con su viaje cobrado a un repartidor (cross join lateral): las de un tramo sin repartidor que cobrar ya no ocupan los
+  // 200 de cada vuelta para siempre (antes se leían y se saltaban: con más de 200 así, las demás no se cobraban). Esas van abajo, con su alerta.
+  const props = (await db().query<{ id: string; drv: string | null; tramo: string }>(`select c.id::text, c.leg_id::text as tramo, b.drv
       from leg_charges c join delivery_legs l on l.id = c.leg_id
+      cross join lateral (select b.driver_user::text as drv from leg_charges b where b.leg_id = c.leg_id and b.kind = 'leg' and b.status in ('captured', 'partially_refunded', 'refunded') order by b.id desc limit 1) b
      where c.kind = 'tip' and c.status = 'held' and c.failure_code is null and c.pi is not null and l.status_at < now() - interval '5 minutes'
        and l.status in ('delivered', 'returned') order by l.status_at, c.id limit 200`)).rows;
   await B.cada(props, (x) => `propina ${x.id}`, async (x) => { if (x.drv && await cobrarPropina(x.id, x.drv, x.tramo)) await asentarYCerrar(x.tramo); });
+  // 9w-12j2 (a2; decisión del fundador abierta: a quién va) · La propina retenida de un tramo entregado o devuelto SIN un viaje cobrado a un repartidor: no se
+  // cobra a nadie (la base tampoco deja: la propina es del repartidor del viaje cobrado). Queda retenida y con su alerta, una vez por propina, para que
+  // una persona decida (Stripe suelta sola una retención que nadie cobra a los 7 días). Guardián propinaSinViajeConAlerta.
+  const huerfanas = (await db().query<{ id: string; tramo: string; monto: number; ciudad: string }>(`select c.id::text, c.leg_id::text as tramo, c.amount_cents as monto, c.city_id as ciudad
+      from leg_charges c join delivery_legs l on l.id = c.leg_id
+     where c.kind = 'tip' and c.status = 'held' and c.failure_code is null and c.pi is not null and l.status_at < now() - interval '5 minutes'
+       and l.status in ('delivered', 'returned')
+       and not exists (select 1 from leg_charges b where b.leg_id = c.leg_id and b.kind = 'leg' and b.status in ('captured', 'partially_refunded', 'refunded'))
+       and not exists (select 1 from money_alerts a where a.kind = 'gateway_review' and a.subject_id = 'propina-sin-viaje:' || c.id) order by l.status_at, c.id limit 50`)).rows;
+  await B.cada(huerfanas, (x) => `propina sin viaje ${x.id}`, async (x) => {
+    await (await import("./dinero-alertas")).alertar("gateway_review", `propina-sin-viaje:${x.id}`, { monto: x.monto, ciudad: x.ciudad, detalle: {
+      es: `La propina ${x.id} (${usd(x.monto)}) del tramo ${x.tramo} sigue retenida: el viaje no quedó cobrado a ningún repartidor, así que no se le cobra a nadie. Decide con el cliente y el repartidor; si nadie la cobra, Stripe la suelta sola a los 7 días.`,
+      en: `Tip ${x.id} (${usd(x.monto)}) for leg ${x.tramo} is still on hold: the trip was not charged to any driver, so nobody is charged for it. Decide with the customer and the driver; if nobody captures it, Stripe releases it by itself after 7 days.` } });
+  });
   // 9w-12 (revisión 3 de 9w-8, m3) · Lo que falló hace menos de REINTENTO_RED_MIN no vuelve en esta vuelta (ledger_tried_at) y lo que hace más que no se intenta va
   // primero: más de 200 atascados ya no tapan a los demás.
   const red = (await db().query<{ tramo: string }>(`select c.leg_id::text as tramo from leg_charges c join delivery_legs l on l.id = c.leg_id
@@ -989,6 +1051,20 @@ export async function capturasTramoAlLibro(fuera?: import("./barrido-uno").Fallo
       await db().query(`update leg_charges set ledger_tried_at = now() where leg_id = $1::bigint and status in ('captured', 'partially_refunded', 'refunded') and driver_cents > 0`, [x.tramo]).catch(() => undefined);
       await alertarAsiento(x.tramo, `asiento-tramo:${x.tramo}`, String((e as Error)?.message ?? e), String((e as Error)?.message ?? e)); throw e;
     }
+  });
+  // 9w-12j2 (c) · Lo que SALE de la ventana de la red (capturado hace más de 14 días) sin su asiento: antes solo lo veía driver_libro_cuadra, que no compara
+  // cobros con el libro. Una alerta por cobro mientras cruza la franja de 14 a 16 días (sobre el índice leg_charges_por_asentar: la consulta no crece con
+  // el historial). Guardián redDelLibroSinHuecos.
+  const viejos = (await db().query<{ id: string; tramo: string; monto: number; ciudad: string }>(`select c.id::text, c.leg_id::text as tramo, c.driver_cents as monto, c.city_id as ciudad
+      from leg_charges c join delivery_legs l on l.id = c.leg_id
+     where c.driver_cents > 0 and c.status in ('captured', 'partially_refunded', 'refunded') and c.captured_at < now() - interval '14 days' and c.captured_at >= now() - interval '16 days'
+       and (c.kind in ('cancel', 'return') or l.status in ('delivered', 'returned'))
+       and not exists (select 1 from driver_ledger g where g.idempotency_key = 'cargo:' || c.id)
+       and not exists (select 1 from money_alerts a where a.kind = 'gateway_review' and a.subject_id = 'asiento-viejo:' || c.id) order by c.captured_at, c.id limit 50`)).rows;
+  await B.cada(viejos, (x) => `asiento viejo ${x.id}`, async (x) => {
+    await (await import("./dinero-alertas")).alertar("gateway_review", `asiento-viejo:${x.id}`, { monto: x.monto, ciudad: x.ciudad, detalle: {
+      es: `El cobro ${x.id} del tramo ${x.tramo} se cobró hace más de 14 días y lo del repartidor (${usd(x.monto)}) nunca llegó a su libro: el barrido ya no lo intenta. Revisa por qué y, si toca, ponlo con un ajuste desde su 360°.`,
+      en: `Charge ${x.id} for leg ${x.tramo} was captured more than 14 days ago and the driver's share (${usd(x.monto)}) never reached their ledger: the sweep no longer tries. Check why and, if it applies, add it with an adjustment from their 360°.` } });
   });
   // 9w-12 (revisión 3 de 9w-8, m4) · Lo capturado del VIAJE (o la propina) de un tramo que se canceló no llega solo al libro (asentarSiToca: solo lo de un
   // tramo entregado o devuelto). ¿Se le paga al repartidor que ya recogió, o se le devuelve al cliente? Lo decide una persona: alerta, una vez por cobro.

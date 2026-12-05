@@ -1,13 +1,14 @@
 # Super Admin › Pagos a repartidores · Driver payouts
 
-_Pantallas: Super Admin › Repartidores › **Pagos y costos** (pagos fallidos y costos del mes: Connect y llamadas), Transacciones › Envíos y Mandao (devolver, ajustar y reclamar, en el detalle del envío), Planes › Ingresos › Conciliación y alertas del dinero, Sistema › Configuración › Dinero y
+_Pantallas: Super Admin › Repartidores › **Pagos y costos** (lo que espera a Stripe, pagos fallidos y costos del mes: Connect y llamadas), Transacciones › Envíos y Mandao (devolver, ajustar y reclamar, en el detalle del envío), Planes › Ingresos › Conciliación y alertas del dinero, Sistema › Configuración › Dinero y
 Sistema › Interruptores («repartidor.dinero», «repartidor.cobrar_ahora»). Permiso: ver con «Transacciones: ver»; devolver, ajustar, reclamar y pausar
 con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: equipo._
 
 ## Qué hace
-- **Cargos y transferencias separados.** Cada tramo de un repartidor independiente se cobra a To'Latino (no a un negocio): se **retiene** al pedir y se **suelta** si nadie lo tomó. Sin repartidor, la base no deja cobrar. Hoy nada captura ese cobro al «Recogí»: lo que sí se
-  captura y se asienta son la propina (al «Entregado»; si el banco no contesta, el barrido la reintenta) y el cargo de cancelación de un Mandao con el repartidor en
-  camino. Un viaje sin cobro capturado le dice «Por confirmar» al repartidor, sin cifra, y la vuelta de un envío no entregado todavía no crea su cobro. Lo que paga el cliente y lo
+- **Cargos y transferencias separados.** Cada tramo de un repartidor independiente se cobra a To'Latino (no a un negocio): se **retiene** al pedir y se **suelta** si nadie lo tomó. Sin repartidor, la base no deja cobrar. El viaje de un Mandao se
+  captura al «Recogí»; la vuelta al origen (nadie recibió), al «Devuelto»; la propina, justo después de contestar el «Entregado» (si el banco no contesta,
+  el barrido la reintenta); y el cargo de cancelación de un Mandao con el repartidor en camino, al cancelar. Un viaje sin cobro capturado le dice «Por
+  confirmar» al repartidor, sin cifra. Lo que paga el cliente y lo
   que gana el repartidor salen de la cotización que guardó la base (Tarifas); nadie los escribe.
 - **El libro del repartidor** (solo inserción): cada entrega, propina, vuelta, cancelación, pago, cargo de «Cobrar ahora», pago fallido, ajuste y reclamo
   es un asiento que nunca se edita ni se borra. **El saldo es la suma del libro** (lo calcula la base al escribir cada asiento); nunca baja de cero.
@@ -53,7 +54,16 @@ con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: e
 - **Un tramo se cancela con su viaje ya cobrado** (después de «Recogí»): ese dinero no va solo al libro del repartidor. Llega la alerta **«Lo que dijo
   Stripe no se cierra solo»** (tramo cancelado), una vez por cobro: decide si se le paga (ajuste) o se le devuelve al cliente.
 - **Lo capturado que no llega al libro:** el barrido lo asienta solo; lo que falló vuelve a intentarse pasados 30 minutos, lo más viejo primero. Su alerta
-  se cierra sola cuando queda asentado y **se reabre sola** si vuelve a fallar; una que el equipo marcó resuelta no se reabre.
+  se cierra sola cuando queda asentado y **se reabre sola** si vuelve a fallar; una que el equipo marcó resuelta no se reabre. Lo capturado hace **más de
+  14 días** que sigue sin asiento ya no lo intenta el barrido: deja una alerta por cobro («Lo que dijo Stripe no se cierra solo», asiento-viejo:<cobro>)
+  para asentarlo a mano con un ajuste.
+- **Stripe no contesta al cobrar un tramo** (al «Recogí», la vuelta o la propina): el cobro sigue retenido y el barrido lo reintenta con la **misma
+  llave** (no se cobra dos veces). A los **5 intentos** llega la alerta **«Lo que dijo Stripe no se cierra solo»** (captura-tramo:<cobro>), una vez, y
+  desde ahí se reintenta cada **30 minutos**. Sale en Pagos y costos › **Esperan a Stripe** y se cierra sola cuando Stripe contesta (cobrado o soltado).
+  Si Stripe no lo captura en 7 días, suelta la retención sola.
+- **La propina de un tramo entregado cuyo viaje no se cobró** (el banco no dejó cobrar el viaje): la propina es de quien hizo el viaje cobrado, así que
+  **no se le cobra a nadie**. Queda retenida y llega la alerta **«Lo que dijo Stripe no se cierra solo»** (propina-sin-viaje:<cobro>), una vez: decide
+  con el cliente y el repartidor. Si nadie la cobra, Stripe la suelta sola a los 7 días.
 - **El saldo guardado no es la suma del libro:** el barrido lo mira cada vuelta y avisa («Lo que dijo Stripe no se cierra solo»). No se corrige solo:
   el libro manda y una persona mira por qué.
 - **Stripe ya tenía capturado otro monto** de un tramo: el libro anota lo capturado y llega la alerta para revisarlo con la persona.
@@ -72,6 +82,14 @@ con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: e
 - En Repartidores › **Pagos y costos** hay dos listas de solo lectura, con «Transacciones: ver»: **Corrida de cada lunes** (por semana: cuántos pagos, el total, cuántos pagados, en camino o fallidos; «Con fallidos» si alguno falló) y **«Cobrar ahora» por día** (hora del este: cuántos cobros, el total y el cargo). Son sumas: no muestran personas ni cuentas. Un pago fallido se atiende en la lista de abajo, en el 360° de la persona.
 - Un rol de una ciudad ve solo las sumas de sus ciudades.
 
+## Esperan a Stripe
+- Al final de Repartidores › **Pagos y costos**, **Esperan a Stripe** lista las alertas abiertas del dinero del repartidor que esperan una respuesta de
+  Stripe (la devolución de un tramo, la reversión de un pago fallido, la transferencia o el payout de un pago y la captura de un tramo sin respuesta):
+  qué pasó, la última vez que el servidor le preguntó a Stripe y la ciudad. Lo de las demás áreas sigue en Planes › Ingresos.
+- Con «Transacciones: aprobar», cada fila trae **Preguntar a Stripe ahora** y **Resolver a mano** solo cuando el servidor los ofrece (los mismos de
+  Planes › Ingresos, con nota obligatoria). Sin ese permiso se ve la lista con un candado.
+- Sin nada pendiente dice «Nada espera a Stripe».
+
 ## Preguntas frecuentes
 - **¿Puedo cambiar un asiento mal puesto?** No: se corrige con un ajuste que dice por qué.
 - **¿Por qué un repartidor tiene saldo pero poco disponible?** Tiene una disputa abierta o un pago fallido cuya transferencia no ha vuelto.
@@ -82,13 +100,15 @@ con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: e
 
 ## English
 
-_Screens: Super Admin › Drivers › **Payouts and costs** (failed payouts and the month's costs: Connect and calls), Transactions › Deliveries and Mandao (refund, adjust and claw back, in the delivery detail), Plans › Revenue › Reconciliation and money alerts, System › Settings › Money and System ›
+_Screens: Super Admin › Drivers › **Payouts and costs** (what is waiting on Stripe, failed payouts and the month's costs: Connect and calls), Transactions › Deliveries and Mandao (refund, adjust and claw back, in the delivery detail), Plans › Revenue › Reconciliation and money alerts, System › Settings › Money and System ›
 Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view with «Transactions: view»; refund, adjust, claw back and pause with
 «Transactions: approve». Version: Dec 5, 2026._
 
 ### What it does
-- **Separate charges and transfers.** Each leg of an independent driver is charged to To'Latino (not to a business): it is **held** when ordered and **released** if nobody took it. Without a driver the database does not allow a charge. Today nothing captures that charge at «Picked up»: what is
-  captured and posted is the tip (at «Delivered»; if the bank does not answer, the sweep retries it) and the cancellation fee of a Mandao with the driver on the way. A trip with no captured charge shows the driver "To confirm", with no figure, and the return of an undelivered delivery does not create its charge yet. What
+- **Separate charges and transfers.** Each leg of an independent driver is charged to To'Latino (not to a business): it is **held** when ordered and **released** if nobody took it. Without a driver the database does not allow a charge. A Mandao's trip is
+  captured at «Picked up»; the trip back to the pickup (nobody received it), at «Returned»; the tip, right after answering «Delivered» (if the bank does
+  not answer, the sweep retries it); and the cancellation fee of a Mandao with the driver on the way, on canceling. A trip with no captured charge shows
+  the driver "To confirm", with no figure. What
   the customer pays and what the driver earns come from the quote the database saved (Rates); nobody types them.
 - **The driver ledger** (insert-only): every delivery, tip, return, cancellation, payout, «Cash out now» fee, failed payout, adjustment and clawback is an
   entry that is never edited or deleted. **The balance is the sum of the ledger** (the database computes it as each entry is written); it never goes
@@ -136,7 +156,16 @@ Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view 
 - **A leg is canceled with its trip already charged** (after «Picked up»): that money does not go to the driver's ledger on its own. The **«What Stripe
   said doesn't close by itself»** alert arrives (canceled leg), once per charge: decide whether to pay the driver (adjustment) or refund the customer.
 - **Captured money that does not reach the ledger:** the sweep posts it on its own; what failed is retried after 30 minutes, oldest first. Its alert
-  closes by itself once posted and **reopens by itself** if it fails again; one the team marked resolved does not reopen.
+  closes by itself once posted and **reopens by itself** if it fails again; one the team marked resolved does not reopen. Money captured **more than 14
+  days** ago that still has no entry is no longer tried by the sweep: it leaves one alert per charge («What Stripe said doesn't close by itself»,
+  asiento-viejo:<charge>) to post it manually with an adjustment.
+- **Stripe does not answer when charging a leg** (at «Picked up», the trip back or the tip): the charge stays on hold and the sweep retries it with the
+  **same key** (nothing is charged twice). After **5 attempts** the **«What Stripe said doesn't close by itself»** alert arrives (captura-tramo:<charge>),
+  once, and from then on it is retried every **30 minutes**. It shows in Payouts and costs › **Waiting on Stripe** and closes by itself when Stripe
+  answers (charged or released). If Stripe does not capture it within 7 days, it releases the hold by itself.
+- **The tip of a delivered leg whose trip was not charged** (the bank did not allow charging the trip): the tip belongs to whoever made the charged trip,
+  so **nobody is charged for it**. It stays on hold and the **«What Stripe said doesn't close by itself»** alert arrives (propina-sin-viaje:<charge>),
+  once: decide with the customer and the driver. If nobody captures it, Stripe releases it by itself after 7 days.
 - **The stored balance is not the sum of the ledger:** the sweep checks every round and alerts («What Stripe said doesn't close by itself»). It is not
   fixed on its own: the ledger rules and a person looks into why.
 - **Stripe had already captured a different amount** for a leg: the ledger records what was captured and an alert arrives to check it with the person.
@@ -154,6 +183,14 @@ Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view 
 ### Every Monday's run and “Cash out now” by day
 - In Drivers › **Payouts and costs** there are two read-only lists, with “Transactions: view”: **Every Monday's run** (per week: how many payouts, the total, how many paid, on the way or failed; “With failures” if any failed) and **“Cash out now” by day** (Eastern time: how many cash-outs, the total and the fee). They are sums: they show no people or accounts. A failed payout is handled in the list below, in the person's 360°.
 - A city role sees only the sums for its cities.
+
+### Waiting on Stripe
+- At the end of Drivers › **Payouts and costs**, **Waiting on Stripe** lists the open driver-money alerts that wait on an answer from Stripe (a leg
+  refund, the reversal of a failed payout, a payout's transfer or payout, and a leg capture with no answer): what happened, the last time the server asked
+  Stripe and the city. Everything else stays in Plans › Revenue.
+- With «Transactions: approve», each row has **Ask Stripe now** and **Resolve manually** only when the server offers them (the same as in Plans ›
+  Revenue, with a required note). Without that permission the list shows with a lock.
+- With nothing pending it says «Nothing is waiting on Stripe».
 
 ### FAQ
 - **Can I change a wrong entry?** No: it is fixed with an adjustment that says why.

@@ -28384,7 +28384,7 @@ const guardianes = {
     if (!/cobrarAhora\(yo: string, centavos: number, token: string, cargoVisto\?: number\)/.test(di) || !/if \(nuevo\) \{ if \(cargoVisto !== undefined && nuevo\.cargo !== cargoVisto\) throw CAMBIO; return nuevo; \}/.test(di) || !/p = await tx\(async \(c\) =>/.test(di)) falla(G, DI, 0, "cobrarAhora compara el cargo que la base puso con el que la persona vio, dentro de la transacción del insert: si cambió, el pago no se escribe");
     if (!/repCobrarAhora\(cobroAhora\.monto, llaveCobro\.current, cobroAhora\.cargo\)/.test(rp)) falla(G, RP, 0, "la pantalla manda el cargo que enseñó (cobroAhora.cargo) para que el servidor lo compare");
     const tp = cuerpoFn(ac, "repTramoPaso");
-    if (!tp || [...ac.matchAll(/\basentarEntrega\(/g)].length !== 1 || !/if \(r\.ok && \(a === "delivered" \|\| a === "returned"\)\) await asentarEntrega\(String\(tramo\)\)\.catch\(\(e\) => alertarAsiento\(String\(tramo\), `asiento-tramo:\$\{tramo\}`, /.test(tp)) falla(G, AC, 0, "asentarEntrega se llama una sola vez, desde repTramoPaso, solo tras «Entregado» o «Devuelto» que salió bien, y si lanza deja una alerta (alertarAsiento, asiento-tramo:<tramo>), no se calla");
+    if (!tp || [...ac.matchAll(/\basentarEntrega\(/g)].length !== 1 || !/if \(r\.ok && \(a === "delivered" \|\| a === "returned"\)\) await asentarEntrega\(String\(tramo\)(?:, \{ luego: after \})?\)\.catch\(\(e\) => alertarAsiento\(String\(tramo\), `asiento-tramo:\$\{tramo\}`, /.test(tp)) falla(G, AC, 0, "asentarEntrega se llama una sola vez, desde repTramoPaso, solo tras «Entregado» o «Devuelto» que salió bien, y si lanza deja una alerta (alertarAsiento, asiento-tramo:<tramo>), no se calla");
     const al = cuerpoFn(di, "alertarAsiento");
     // 9w-12 (revisión 3 de 9w-8, m2) · alertarOReabrir: la que se cerró sola se reabre cuando el mismo sujeto vuelve a fallar (antes, el segundo fallo no
     // dejaba alerta).
@@ -28402,7 +28402,9 @@ const guardianes = {
     // cierra sola si el barrido asentó algo y al tramo no le queda una propina retenida (antes la red la cerraba con la propina todavía sin cobrar).
     const ayc = cuerpoFn(di, "asentarYCerrar");
     // 9w-12 (revisión 4 de 9w-8) · Los 5 minutos se miden sobre el TRAMO (l.status_at: el toque de «Entregado»), no sobre la propina, que «Entregado» no toca.
-    if (!/where c\.kind = 'tip' and c\.status = 'held' and c\.failure_code is null and c\.pi is not null and l\.status_at < now\(\) - interval '5 minutes'\s+and l\.status in \('delivered', 'returned'\)/.test(bc)
+    // 9w-12j2 · Sobre la consulta de las propinas que se cobran (const props), no sobre todo el barrido: la de las propinas sin viaje (huerfanas) repite el
+    // mismo filtro y no se cobra a nadie, así que no puede tapar un defecto de esta.
+    if (!/where c\.kind = 'tip' and c\.status = 'held' and c\.failure_code is null and c\.pi is not null and l\.status_at < now\(\) - interval '5 minutes'\s+and l\.status in \('delivered', 'returned'\)/.test(/const props = [\s\S]*?\)\)\.rows;/.exec(bc)?.[0] ?? "")
         || !/if \(x\.drv && await cobrarPropina\(x\.id, x\.drv, x\.tramo\)\) await asentarYCerrar\(x\.tramo\);/.test(bc) || !/try \{ await asentarYCerrar\(x\.tramo\); \} catch/.test(bc))
       falla(G, DI, 0, "el barrido cobra y asienta la propina retenida de un tramo entregado que nadie intentó cobrar (sin failure_code, quieta 5 minutos), y la red asienta con asentarYCerrar");
     if (!/const n = await asentarSiToca\(tramo\);\s*if \(n && !\(await db\(\)\.query\(`select 1 from leg_charges where leg_id = \$1::bigint and kind = 'tip' and status = 'held' limit 1`, \[tramo\]\)\)\.rowCount\)\s*await \(await import\("\.\/dinero-alertas"\)\)\.cerrarAlertaSola\("gateway_review", `asiento-tramo:\$\{tramo\}`/.test(ayc)
@@ -29535,6 +29537,87 @@ const guardianes = {
       || !/B\.cada\(VS, \(x\) => `vuelta sin alerta \$\{x\.leg\}`, \(x\) => alertaVuelta\(x\.leg, x\.monto, x\.ciudad,/.test(b))
       falla(G, MB, 0, "barrerMandao «vueltas sin alerta»: la vuelta fallida o soltada sin su alerta (vuelta:<tramo>) la recibe del barrido");
     if (!/export async function cobrarAlRepartidor\(x: \{ tramo: string \| number; clase: "cancel";/.test(sinComent(RD))) falla(G, RD, 0, "cobrarAlRepartidor: solo «cancel» (la vuelta va retenida y cobrada como la ida: retenerVuelta, cobrarVuelta)");
+  },
+
+  /* 5 dic (9w-12j2; LAUNCH «Lo que la red del barrido de 9w-8 no cubre», b) · capturaSinRespuestaConTope: la captura de un cobro de tramo que Stripe no
+     contesta se reintentaba en cada vuelta para siempre y sin alerta propia. (1) cobrarTramo cuenta cada «sin respuesta» (capture_tries, 0294) y al llegar a
+     CAPTURA_TOPE deja la alerta captura-tramo:<cobro> (alertarOReabrir); (2) el barrido, pasado el tope, solo la reintenta cada CAPTURA_LENTA_MIN; (3) la
+     alerta se cierra sola cuando Stripe contesta (cobrado o soltado); (4) la base no deja bajar el contador. Al revés: alreves9w12j2; punta a punta: din9w12j2. */
+  capturaSinRespuestaConTope() {
+    const G = "capturaSinRespuestaConTope", RD = "apps/web/lib/repartidor-dinero.ts", M = "packages/db/migrations/0294_captura_tramo_con_tope.sql";
+    const d = sinComent(RD), ct = cuerpoFn(d, "cobrarTramo"), bc = cuerpoFn(d, "capturasTramoAlLibro"), al = cuerpoFn(d, "alertarCapturaAtascada");
+    if (!ct || !bc || !al) return falla(G, RD, 0, "faltan cobrarTramo, capturasTramoAlLibro o alertarCapturaAtascada");
+    const sr = ct.slice(ct.indexOf("if (capturaSinRespuesta(r)) {"), ct.indexOf("return no(\"El banco no respondió."));
+    if (!/capture_tries = least\(capture_tries \+ 1, 10000\) where id = \$1::bigint and status = 'held'\s+returning capture_tries as n/.test(sr)) falla(G, RD, 0, "cobrarTramo: cada captura «sin respuesta» suma un intento (capture_tries) del cobro retenido");
+    if (!/if \(v && v\.n >= CAPTURA_TOPE\) await alertarCapturaAtascada\(/.test(sr)) falla(G, RD, 0, "cobrarTramo: al llegar a CAPTURA_TOPE intentos sin respuesta, la alerta captura-tramo:<cobro> (antes se reintentaba para siempre sin alerta)");
+    if (!/export const CAPTURA_TOPE = ([1-9]|10);/.test(d) || !/export const CAPTURA_LENTA_MIN = (1[5-9]|[2-5][0-9]|60);/.test(d)) falla(G, RD, 0, "CAPTURA_TOPE (1 a 10 intentos) y CAPTURA_LENTA_MIN (15 a 60 minutos)");
+    if (!/alertarOReabrir\("gateway_review", `captura-tramo:\$\{x\.cobro\}`/.test(al) || !/\} catch \(e\) \{ console\.error\(/.test(al)) falla(G, RD, 0, "alertarCapturaAtascada: una alerta de dinero por cobro (captura-tramo:<cobro>, se reabre si vuelve a atascarse) y nunca lanza");
+    if (!/c\.failure_code like 'cobrar:%' and c\.updated_at < now\(\) - interval '1 minute' and \(c\.capture_tries < \$1::int or c\.updated_at < now\(\) - make_interval\(mins => \$2::int\)\)/.test(bc) || !/\[CAPTURA_TOPE, CAPTURA_LENTA_MIN\]\)\)\.rows;/.test(bc))
+      falla(G, RD, 0, "capturasTramoAlLibro: pasado CAPTURA_TOPE, la captura sin respuesta se reintenta solo cada CAPTURA_LENTA_MIN");
+    if ((ct.match(/await cerrarCapturaAtascada\(cobro, /g) ?? []).length !== 2 || !/if \(k\.rowCount && \/\^cobrar:\/\.test\(c\.fc \?\? ""\)\) await cerrarCapturaAtascada\(cobro, /.test(ct))
+      falla(G, RD, 0, "cobrarTramo: la alerta captura-tramo:<cobro> se cierra sola cuando Stripe contesta (cobrado, o soltado)");
+    if (!/cerrarAlertaSola\("gateway_review", `captura-tramo:\$\{cobro\}`, nota\)/.test(cuerpoFn(d, "cerrarCapturaAtascada"))) falla(G, RD, 0, "cerrarCapturaAtascada cierra la alerta captura-tramo:<cobro>");
+    const m = existsSync(M) ? readFileSync(M, "utf8") : "";
+    if (!/if new\.capture_tries < old\.capture_tries then raise exception/.test(m) || !/create trigger leg_charges_intentos_captura before update of capture_tries on leg_charges/.test(m))
+      falla(G, M, 0, "la base no deja bajar los intentos de captura (leg_charges_intentos_captura)");
+  },
+
+  /* 5 dic (9w-12j2; LAUNCH «Lo que la red…», a2) · propinaSinViajeConAlerta: la propina retenida de un tramo entregado sin un viaje cobrado a un repartidor no
+     se cobra a nadie, queda retenida y deja su alerta (propina-sin-viaje:<cobro>, una vez); y ya no ocupa los 200 de cada vuelta del paso 1b (cross join
+     lateral: solo las que tienen repartidor). A quién va es decisión del fundador (REVISION). */
+  propinaSinViajeConAlerta() {
+    const G = "propinaSinViajeConAlerta", RD = "apps/web/lib/repartidor-dinero.ts";
+    const bc = cuerpoFn(sinComent(RD), "capturasTramoAlLibro");
+    const i1b = bc.indexOf("const props = "), iH = bc.indexOf("const huerfanas = "), iV = bc.indexOf("const viejos = ");
+    if (i1b < 0 || iH < 0 || iH < i1b) return falla(G, RD, 0, "capturasTramoAlLibro: faltan las propinas con repartidor (props) y las propinas sin viaje (huerfanas)");
+    const props = bc.slice(i1b, iH), h = bc.slice(iH, iV > iH ? iV : undefined);
+    if (!/cross join lateral \(select b\.driver_user::text as drv from leg_charges b where b\.leg_id = c\.leg_id and b\.kind = 'leg' and b\.status in \('captured', 'partially_refunded', 'refunded'\)/.test(props))
+      falla(G, RD, 0, "paso 1b: solo las propinas de un tramo con su viaje cobrado a un repartidor (las demás ya no tapan a las que sí se cobran)");
+    if (!/and not exists \(select 1 from leg_charges b where b\.leg_id = c\.leg_id and b\.kind = 'leg' and b\.status in \('captured', 'partially_refunded', 'refunded'\)\)/.test(h)
+        || !/and not exists \(select 1 from money_alerts a where a\.kind = 'gateway_review' and a\.subject_id = 'propina-sin-viaje:' \|\| c\.id\)/.test(h)
+        || !/alertar\("gateway_review", `propina-sin-viaje:\$\{x\.id\}`/.test(h))
+      falla(G, RD, 0, "la propina retenida de un tramo sin viaje cobrado deja su alerta (propina-sin-viaje:<cobro>), una vez");
+    if (/cobrarTramo\(|cobrarPropina\(|soltar/.test(h)) falla(G, RD, 0, "la propina sin viaje cobrado no se cobra ni se suelta sola: retenida y con su alerta (decisión del fundador)");
+  },
+
+  /* 5 dic (9w-12j2; LAUNCH «Lo que la red…», c) · redDelLibroSinHuecos: lo capturado que SALE de la ventana de 14 días de la red sin su asiento deja una
+     alerta por cobro (asiento-viejo:<cobro>) en la franja de 14 a 16 días, con la misma regla de «ya toca» que la red. Antes solo lo veía
+     driver_libro_cuadra, que no compara cobros con el libro. */
+  redDelLibroSinHuecos() {
+    const G = "redDelLibroSinHuecos", RD = "apps/web/lib/repartidor-dinero.ts";
+    const bc = cuerpoFn(sinComent(RD), "capturasTramoAlLibro"), iV = bc.indexOf("const viejos = ");
+    const v = iV < 0 ? "" : bc.slice(iV, bc.indexOf("const cancelados = "));
+    if (!v) return falla(G, RD, 0, "capturasTramoAlLibro: falta lo que sale de la ventana de la red (viejos)");
+    if (!/c\.captured_at < now\(\) - interval '14 days' and c\.captured_at >= now\(\) - interval '16 days'/.test(v) || !/\(c\.kind in \('cancel', 'return'\) or l\.status in \('delivered', 'returned'\)\)/.test(v)
+        || !/and not exists \(select 1 from driver_ledger g where g\.idempotency_key = 'cargo:' \|\| c\.id\)/.test(v) || !/alertar\("gateway_review", `asiento-viejo:\$\{x\.id\}`/.test(v)
+        || !/c\.driver_cents > 0 and c\.status in \('captured', 'partially_refunded', 'refunded'\)/.test(v))
+      falla(G, RD, 0, "lo capturado que sale de la ventana de 14 días sin su asiento (cargo:<cobro>) deja la alerta asiento-viejo:<cobro> en la franja de 14 a 16 días");
+    if (!/interval '14 days'/.test(bc.slice(bc.indexOf("const red = "), bc.indexOf("await B.cada(red,")))) falla(G, RD, 0, "la ventana de la red y la de la alerta son la misma (14 días)");
+  },
+
+  /* 5 dic (9w-12j2; LAUNCH «Lo que la red…», d) · propinaEnSegundoPlano: el toque de «Entregado» / «Devuelto» no espera a Stripe por la propina: asentarEntrega
+     con `luego` asienta ya lo capturado y deja el cobro de la propina para después de contestar (after); lo que no corra lo cobra el paso 1b del barrido. */
+  propinaEnSegundoPlano() {
+    const G = "propinaEnSegundoPlano", RD = "apps/web/lib/repartidor-dinero.ts", A = "apps/web/app/repartidor/acciones.ts";
+    const ae = cuerpoFn(sinComent(RD), "asentarEntrega"), tp = cuerpoFn(sinComent(A), "repTramoPaso");
+    const l = ae.slice(ae.indexOf("if (o.luego) {"), ae.indexOf("return n;\n  }"));
+    if (!/if \(o\.luego\) \{\s*const n = await asentarSiToca\(t\);\s*o\.luego\(async \(\) => \{\s*try \{ await propinas\(\); await asentarSiToca\(t\); \}\s*catch \(e\) \{ await alertarAsiento\(t, `asiento-tramo:\$\{t\}`/.test(l))
+      falla(G, RD, 0, "asentarEntrega con `luego`: asienta ya lo capturado y cobra la propina DESPUÉS (y la asienta, o deja la alerta asiento-tramo:<tramo>)");
+    if (!/if \(r\.ok && \(a === "delivered" \|\| a === "returned"\)\) await asentarEntrega\(String\(tramo\), \{ luego: after \}\)/.test(tp) || !/^import \{ after \} from "next\/server";$/m.test(sinComent(A)))
+      falla(G, A, 0, "repTramoPaso: el toque de «Entregado» / «Devuelto» deja la propina para después de contestar (asentarEntrega con { luego: after })");
+  },
+
+  /* 5 dic (9w-12j2; LAUNCH «Consultar a Stripe pasadas 23 h y "a mano"») · pagosEsperanAStripe: Repartidores › Pagos y costos enseña lo del dinero del
+     repartidor que espera a Stripe con las MISMAS acciones de Planes › Ingresos: la lista sale de alertasDinero(…, "repartidor") y cada botón solo si el
+     servidor lo ofrece (preguntar, aMano); el «sí» lo dice siempre el servidor (alertaPreguntar, alertaNota). */
+  pagosEsperanAStripe() {
+    const G = "pagosEsperanAStripe", P = "apps/web/app/admin/repartidores/pagos/page.tsx", V = "apps/web/app/admin/Reparto9w.tsx", DA = "apps/web/lib/dinero-alertas.ts";
+    const p = sinComent(P), pc = cuerpoFn(sinComent(V), "PagosYCostos"), da = sinComent(DA);
+    if (!/A\.alertasDinero\(s, true, null, 20, 14, "repartidor"\)/.test(p) || !/dinero=\{s\.puede\("tx", "aprobar"\)\}/.test(p)) falla(G, P, 0, "Pagos y costos: lo que espera a Stripe sale de alertasDinero (abiertas, solo del repartidor) y las acciones solo con Transacciones › aprobar");
+    if (!/acts: dinero && \(a\.preguntar \|\| a\.aMano\)/.test(pc) || !/\.\.\.\(a\.preguntar \? \[/.test(pc) || !/\.\.\.\(a\.aMano \? \[/.test(pc) || !/hacer: \(m\) => alertaPreguntar\(a\.id, m\)/.test(pc) || !/hacer: \(m\) => alertaNota\(a\.id, "resuelta_a_mano", m\)/.test(pc))
+      falla(G, V, 0, "Pagos y costos: «Preguntar a Stripe ahora» y «Resolver a mano» solo si el servidor los ofrece, y van por alertaPreguntar / alertaNota (el servidor decide)");
+    if (!/and \(\$6::boolean is false or \$\{SOLO_REPARTIDOR\}\)/.test(cuerpoFn(da, "alertasDinero")) || !/export const SOLO_REPARTIDOR = `\(a\.subject_id ~ '\^\(leg_charge_refunds\|driver_payout_reversals\|captura-tramo\):\[0-9\]\{1,18\}\$' or \(a\.kind = 'transfer_stuck' and a\.subject_id ~ '\^driver_payouts:\[0-9\]\{1,18\}\$'\)\)`;/.test(da))
+      falla(G, DA, 0, "alertasDinero(…, \"repartidor\"): solo la devolución de un tramo, la reversión de un pago fallido, el pago que no sale y la captura sin respuesta");
   },
 
   /* 5 dic (9w-12h1; auditoría del triángulo 9w-12, D2) · vueltaCanceladaSeSuelta: cuando la ida de un Mandao vuelve al origen, la base cancela la vuelta

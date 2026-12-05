@@ -1,4 +1,5 @@
 "use server";
+import { after } from "next/server";
 import { mismoOrigen, yo } from "@/lib/cuenta";
 import { choferAbordo, choferPaso } from "@/lib/chofer";
 import { aceptarInvitacion, enLinea, pasoRepartidor, problemaRepartidor, salirEquipo, type PasoRep } from "@/lib/repartidor";
@@ -188,7 +189,8 @@ export async function repTramoPaso(tramo: string, a: Estado, o: { bolsa?: { revi
   // (lib/mandao-barrido.ts › retenerVuelta, trasDevolver; nunca lanzan ni deshacen el paso; lo que no alcanzan, el barrido).
   if (r.ok && a === "returning") await retenerVuelta(String(tramo)).catch(() => "no");
   if (r.ok && a === "returned") await trasDevolver(String(tramo)).catch(() => undefined);
-  if (r.ok && (a === "delivered" || a === "returned")) await asentarEntrega(String(tramo)).catch((e) => alertarAsiento(String(tramo), `asiento-tramo:${tramo}`, String((e as Error)?.message ?? e), String((e as Error)?.message ?? e)));
+  // 9w-12j2 · La propina retenida se cobra DESPUÉS de contestar (after): el toque no espera a Stripe; lo capturado se asienta ya.
+  if (r.ok && (a === "delivered" || a === "returned")) await asentarEntrega(String(tramo), { luego: after }).catch((e) => alertarAsiento(String(tramo), `asiento-tramo:${tramo}`, String((e as Error)?.message ?? e), String((e as Error)?.message ?? e)));
   return r.ok ? { ok: true } : r;
 }
 /* 9w-12i1 · Escribir desde el viaje (una frase fija) y «Llamar» con número oculto: cada uno queda como intento de contacto (lo exige la base para «Nadie

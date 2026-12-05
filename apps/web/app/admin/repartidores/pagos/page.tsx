@@ -7,6 +7,8 @@ export const dynamic = "force-dynamic";
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const s = await requerir("tx", "ver");
   const sp = await searchParams, despues = sp.despues ?? null, semana = sp.corridas ?? null, dia = sp.cobros ?? null;
-  const [p, c, ciu, cc] = await Promise.all([pagosFallidos(s, despues), costosDelMes(s), nombresCiudades(), corridasYCobros(s, { semana, dia })]);
-  return <PagosYCostos fallidos={p.filas} mas={p.mas} despues={despues} ciu={ciu} enCamino={p.enCamino} costos={c} puedeConfig={s.role === "admin"} corridas={cc?.corridas ?? []} cobros={cc?.cobros ?? []} masCorridas={cc?.masCorridas ?? null} masCobros={cc?.masCobros ?? null} cursores={{ corridas: semana, cobros: dia }} />;
+  // 9w-12j2 · Lo del dinero del repartidor que espera a Stripe (sus alertas abiertas), con las mismas acciones que Planes › Ingresos (Transacciones › aprobar).
+  const [p, c, ciu, cc, at] = await Promise.all([pagosFallidos(s, despues), costosDelMes(s), nombresCiudades(), corridasYCobros(s, { semana, dia }),
+    import("@/lib/dinero-alertas").then((A) => A.alertasDinero(s, true, null, 20, 14, "repartidor"))]);
+  return <PagosYCostos atascos={at.filas} masAtascos={at.sigue} dinero={s.puede("tx", "aprobar")} fallidos={p.filas} mas={p.mas} despues={despues} ciu={ciu} enCamino={p.enCamino} costos={c} puedeConfig={s.role === "admin"} corridas={cc?.corridas ?? []} cobros={cc?.cobros ?? []} masCorridas={cc?.masCorridas ?? null} masCobros={cc?.masCobros ?? null} cursores={{ corridas: semana, cobros: dia }} />;
 }
