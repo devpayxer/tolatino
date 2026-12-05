@@ -264,7 +264,7 @@ async function base() {
 const MIG = archivoUltimaFn('tramo_atar_cotizacion'), M77 = 'packages/db/migrations/0277_mandao_cliente.sql', CT = archivoUltimaFn('cotizar_tramo'), LA = archivoUltimaFn('link_actuar');
 const MC = 'apps/web/lib/mandao-cliente.ts', LE = 'apps/web/lib/reparto-envios.ts', TA = 'apps/web/lib/reparto-tarifas.ts', RD = 'apps/web/lib/repartidor-dinero.ts';
 const PANT = 'apps/web/app/(app)/mandao/alreves-9w11s.tsx', LINK = 'apps/web/app/(publico)/envio/[token]/alreves-9w11s.tsx', LIBX = 'apps/web/lib/alreves-9w11s.ts';
-const PROPINA = '  if (!Number.isInteger(propina) || propina < 0 || propina > PROPINA_MAX) return no("La propina va de $0 a $200.", "The tip goes from $0 to $200.");\n  if (!Number.isInteger(p.totalVistoCents)';
+const PROPINA = '  if (nota === false) return no("El detalle para el repartidor va hasta 200 letras.", "The note for the driver goes up to 200 characters.");\n  if (!Number.isInteger(p.totalVistoCents)';
 // [guardián, forma, archivo, texto, cambio, debe caer]. Un archivo que no existe (texto '') se crea con el cambio y se quita al terminar.
 const casos = [
   ['mandaoPrecioDelServidor', 'la base ata una cotización de la tarifa anterior', MIG, "  if q.rate_id is distinct from (reparto_tarifa_vigente(l.city_id)).id then raise exception 'tramo: la tarifa cambió'; end if;\n", '', true],

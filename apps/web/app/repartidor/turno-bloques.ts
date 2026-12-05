@@ -105,9 +105,11 @@ export function bloquesViaje(a: ArgsViaje): Bloque[] {
     s: E2("Solo la ven quien pidió, el negocio y To'Latino.", "Only the requester, the business and To'Latino see it."), tag: lista ? E2("LISTA", "READY") : undefined, tone: "signal", chev: false, compact: true,
     acts: lista ? undefined : [{ l: a.subiendo ? E2("Subiendo…", "Uploading…") : E2("Tomar foto", "Take photo"), v: "primary", icon: "image", off: a.subiendo || a.pend, onClick: a.tomarFoto }] });
   const queLleva = (): Fila => ({ icon: "bag", t: v.que, s: [TAMt[v.tamano] ?? v.tamano, ...v.marcas.map((m) => MAR[m] ?? m)].join(" · "), chev: false, compact: true });
+  // 9w-12c · «Detalle para el repartidor» que escribió quien pidió el Mandao (solo llega con el tramo suyo y en curso: tramoDelRepartidor).
+  const nota = (): Fila[] => (v.nota ? [{ icon: "info", t: E2("Detalle de quien lo pide", "Note from the requester"), s: `“${v.nota}”`, chev: false, compact: true }] : []);
   if (v.estado === "accepted") {
     B.push({ type: "head", eye: `1 · ${E2("RECOGER", "PICK UP")} · ${eye}`, t: rec.nombre, s: rec.dir });
-    B.push({ type: "rows", items: [{ icon: "pin", t: rec.dir, s: rec.notas ? `“${rec.notas}”` : undefined, chev: false, compact: true, acts: [{ l: E2("Navegar", "Navigate"), v: "secondary", icon: "pin", onClick: () => a.navegar(rec.nav) }] }, queLleva()] });
+    B.push({ type: "rows", items: [{ icon: "pin", t: rec.dir, s: rec.notas ? `“${rec.notas}”` : undefined, chev: false, compact: true, acts: [{ l: E2("Navegar", "Navigate"), v: "secondary", icon: "pin", onClick: () => a.navegar(rec.nav) }] }, queLleva(), ...nota()] });
     err(); sinCola();
     pasoSigue(E2("Llegué al lugar", "I'm here"), "pin", false, () => a.paso("at_pickup"));
     if (!a.soltando) B.push({ type: "acts", items: [{ l: E2("Soltar este viaje", "Release this trip"), v: "secondary", onClick: a.pedirSoltar }] });
@@ -120,7 +122,7 @@ export function bloquesViaje(a: ArgsViaje): Bloque[] {
   } else if (v.estado === "at_pickup") {
     const lista = !!a.fotoId || v.pruebas.includes("recogida");
     B.push({ type: "head", eye: `1 · ${E2("RECOGER", "PICK UP")} · ${eye}`, t: E2("Revisa lo que llevas", "Check what you carry"), s: rec.nombre });
-    B.push({ type: "rows", k: E2("LO QUE LLEVAS", "WHAT YOU CARRY"), items: [{ ...queLleva(), sel: { on: a.check, onClick: () => a.setCheck(!a.check) } }] });
+    B.push({ type: "rows", k: E2("LO QUE LLEVAS", "WHAT YOU CARRY"), items: [{ ...queLleva(), sel: { on: a.check, onClick: () => a.setCheck(!a.check) } }, ...nota()] });
     // La foto de un paso es UNA (la que queda de evidencia): ya tomada, no se ofrece otra (A5, 9w-7b).
     B.push({ type: "rows", items: [fotoPaso(lista, E2("Foto de la recogida lista", "Pickup photo ready"), E2("Foto de lo que recoges", "Photo of what you pick up"))] });
     err(); sinCola();
@@ -129,7 +131,7 @@ export function bloquesViaje(a: ArgsViaje): Bloque[] {
   } else if (v.estado === "picked_up") {
     B.push({ type: "head", eye: `2 · ${E2("ENTREGAR", "DELIVER")} · ${eye}`, t: ent.nombre, s: ent.dir });
     B.push({ type: "rows", items: [{ icon: "pin", t: ent.dir, s: ent.notas ? `“${ent.notas}”` : undefined, chev: false, compact: true, acts: [{ l: E2("Navegar", "Navigate"), v: "secondary", icon: "pin", onClick: () => a.navegar(ent.nav) }] },
-      { icon: v.modo === "hand" ? "users" : "home", t: v.modo === "hand" ? E2("En mano, con el código", "In hand, with the code") : E2("Déjalo en la puerta, con foto", "Leave it at the door, with a photo"), chev: false, compact: true }] });
+      { icon: v.modo === "hand" ? "users" : "home", t: v.modo === "hand" ? E2("En mano, con el código", "In hand, with the code") : E2("Déjalo en la puerta, con foto", "Leave it at the door, with a photo"), chev: false, compact: true }, ...nota()] });
     err(); sinCola();
     pasoSigue(E2("Llegué", "I'm here"), "pin", false, () => a.paso("at_dropoff"));
     probl();

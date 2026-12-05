@@ -2,7 +2,8 @@
 import { dispositivo } from "@/lib/cuenta";
 import { pedirLlamadaDesdeLink } from "@/lib/llamada";
 import { ventanaISO } from "@/lib/mandao-vista";
-import { actuarLink, type Lugar } from "@/lib/reparto-envios";
+import { headers } from "next/headers";
+import { actuarLink, verLink, type Lugar } from "@/lib/reparto-envios";
 
 /* 9w-11 · Las acciones del link de la otra persona (R-002, Envio-Link.dc.html). SIN SESIÓN: la persona se reconoce por su token y por el dispositivo que lo
    abrió primero (la cookie tl_dev); nada de esto lee ni escribe una cuenta (guardián linkSinSesion). La dirección y la hora valen UNA vez; después el link
@@ -11,6 +12,17 @@ type Bi = { es: string; en: string };
 const TOKEN = /^[A-Za-z0-9_-]{22}$/;
 const no = (es: string, en: string): { ok: false; msg: Bi } => ({ ok: false, msg: { es, en } });
 const FIN = no("Este link ya no sirve.", "This link no longer works.");
+/* 9w-12c · Los robots de las vistas previas y de los buscadores (por su user-agent) nunca atan un link. */
+const ROBOT = /bot\b|bot\/|crawl|spider|slurp|facebookexternalhit|facebot|whatsapp|telegram|slack|discord|twitter|skype|linkedin|embedly|pinterest|vkshare|iframely|outbrain|redditbot|applebot|google-?(?:read|inspection)|yahoo|bingpreview|mastodon|signal|viber|line\/|kakaotalk|snapchat|preview/i;
+
+/* 9w-12c · Abrir el link (atarlo a ESTE dispositivo): solo lo pide el navegador de la persona con la página a la vista (EnvioLink), nunca el GET de la página
+   (una vista previa también hace GET: guardián linkVistaPreviaNoAta). Un robot conocido no lo abre. */
+export async function lkAbrir(token: string): Promise<{ ok: boolean }> {
+  const disp = await dispositivo(false);
+  if (!disp || !TOKEN.test(String(token ?? ""))) return { ok: false };
+  if (ROBOT.test((await headers()).get("user-agent") ?? "")) return { ok: false };
+  return { ok: (await verLink(String(token), disp)).ok };
+}
 
 export async function lkConfirmar(token: string, d: { calle?: string; apto?: string; zip?: string; notas?: string; lat?: number; lng?: number; dia?: string; hora?: number }): Promise<{ ok: true } | { ok: false; msg: Bi }> {
   const disp = await dispositivo(false);

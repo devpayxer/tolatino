@@ -225,6 +225,9 @@ export async function barridoCentral(): Promise<ResultadoBarrido> {
         // 9w-4 · El despacho por tramos: lo programado empieza a buscar, las ofertas vencen en la base, «nadie lo tomó» suelta el dinero y avisa, y cada
         // tramo buscando recibe su siguiente ronda.
         ["despacho", async () => (await import("./repartidor-ofertas")).barrerDespacho()],
+        // 9w-12c · El Mandao de quien lo pide: el «cada semana» la víspera, la cancelación a medias, la captura al «Recogí» que no salió y la foto de lo
+        // que mandas que ningún Mandao tomó (lib/mandao-barrido.ts).
+        ["mandao", async () => (await import("./mandao-barrido")).barrerMandao()],
         // 9w-9c · El punto de cada paso de un tramo y la llegada estimada de cada oferta vencen con la ruta (ubic_retener_dias): se vacían, las filas quedan.
         ["posicionIndirecta", async () => (await import("./repartidor-ofertas")).purgarPosicionIndirecta()],
         // 9t · Mensajes: la foto que se subió y no se mandó en 24 h sale del almacén privado (la fila queda con purged_at).

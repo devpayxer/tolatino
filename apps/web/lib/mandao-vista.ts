@@ -5,9 +5,8 @@ import type { EnvioVisto } from "./reparto-envios";
 import type { Bi, Cot, Fase, FilaMandao, Gente, Linea, Semana, Seguimiento } from "@/app/(app)/mandao/tipos";
 
 /* 9w-11 · De lo que dice el servidor (lib/mandao-cliente.ts) a lo que enseña la pantalla: solo ARMA palabras y da formato; no decide ningún precio ni ningún
-   estado (eso ya viene del servidor). La ÚNICA suma es `vistoConPropina` (el total que la persona ve = el de los tramos + la propina que escogió), y vive
-   aquí, no en la pantalla, porque el servidor exige que coincida con el suyo (pedirMandao › totalVistoCents) y lo vuelve a calcular él (guardián
-   mandaoPrecioDelServidor). */
+   estado (eso ya viene del servidor). 9w-12c · Ni siquiera el total con propina: lo dice la cotización (totalConPropinaCents) y se manda de vuelta tal cual
+   (pedirMandao › totalVistoCents, que el servidor vuelve a calcular). Aquí no se suma ningún precio (guardián mandaoPrecioDelServidor). */
 const DIAS = [["domingo", "Sunday"], ["lunes", "Monday"], ["martes", "Tuesday"], ["miércoles", "Wednesday"], ["jueves", "Thursday"], ["viernes", "Friday"], ["sábado", "Saturday"]] as const;
 const hh = (t: string) => { const [h = "0", m = "0"] = t.split(":"); const n = Number(h); return `${n % 12 || 12}${m !== "00" ? `:${m}` : ""}`; };
 const ampm = (t: string) => (Number(t.split(":")[0]) < 12 ? "AM" : "PM");
@@ -18,7 +17,6 @@ export const cuandoVentana = (v: { desde: string; hasta: string }) => {
   return { es: `${NY(v.desde, { weekday: "short", day: "numeric", month: "short" }, "es-US")} · ${h("es-US")}–${NY(v.hasta, { hour: "numeric", minute: "2-digit", hour12: true }, "es-US").replace(":00", "")}`,
     en: `${NY(v.desde, { weekday: "short", month: "short", day: "numeric" }, "en-US")} · ${h("en-US")}–${NY(v.hasta, { hour: "numeric", minute: "2-digit", hour12: true }, "en-US").replace(":00", "")}` };
 };
-export const vistoConPropina = (tramosCents: number, propinaCents: number) => tramosCents + propinaCents;
 
 export const vistaGente = (c: Contacto): Gente => ({ id: c.id, nombre: c.nombre, apodo: c.comoLeDices || c.primero, tel: c.tel, calle: c.direccion ? `${c.direccion.calle}${c.direccion.apto ? `, ${c.direccion.apto}` : ""}` : null, conDireccion: !!c.direccion, lejos: c.lejos });
 const FASE: Record<EstadoMandao, Fase> = { esperando: "esperando", programado: "programado", buscando: "buscando", va_a_recoger: "recogiendo", recogiendo: "recogiendo", en_camino: "en_camino", entregado: "entregado", devuelto: "entregado", sin_repartidor: "sin_repartidor", cancelado: "cancelado" };
@@ -28,7 +26,7 @@ export const vistaSemana = (s: CadaSemana): Semana => ({ id: s.id, que: `${s.que
   cuando: { es: `Cada ${DIAS[s.dia]![0]} · ${ventanaTxt(s.desde, s.hasta)}`, en: `Every ${DIAS[s.dia]![1]} · ${ventanaTxt(s.desde, s.hasta)}` } });
 
 /* El desglose (paso 5): lo que dijo la cotización, con sus palabras. Cada cifra es la del servidor. */
-export function vistaCot(c: CotizacionMandao, o: { propinaCents: number; vuelta: boolean }): Cot {
+export function vistaCot(c: CotizacionMandao): Cot {
   const uno = c.tramos[0], dos = c.tramos[1];
   const L: Linea[] = [];
   if (uno) {
@@ -38,10 +36,21 @@ export function vistaCot(c: CotizacionMandao, o: { propinaCents: number; vuelta:
     L.push({ k: "cargo", es: "Cargo de To’Latino", en: "To’Latino fee", cents: uno.cargoCents });
   }
   if (dos) L.push({ k: "vuelta", es: "Vuelta", en: "Return", cents: dos.precioCents, sub: { es: "El mismo viaje de regreso", en: "The same trip back" } });
-  if (o.propinaCents) L.push({ k: "propina", es: "Propina", en: "Tip", cents: o.propinaCents });
-  const visto = vistoConPropina(c.totalCents, o.propinaCents);
+  if (c.propinaCents) L.push({ k: "propina", es: "Propina", en: "Tip", cents: c.propinaCents });
+  const visto = c.totalConPropinaCents;
   if (!c.sinPrecio) L.push({ k: "total", es: "Total", en: "Total", cents: visto });
   return { ok: true, maxMillas: c.maxMillas, millas: uno?.millas ?? null, sinPrecio: c.sinPrecio, lineas: L, viajeCents: c.sinPrecio ? null : c.totalCents, totalVistoCents: visto, cotizaciones: c.tramos.map((t) => t.cotizacion), vence: c.vence };
+}
+
+/* 9w-12c · Tras calificar: cada propina por su nombre (la de al pedir y la de después), para que «la propina que agregaste no pasó» nunca quede encima de
+   «recibe $3 de propina completa» sin decir cuál (LAUNCH «Texto tras una propina de después que no pasó»). Solo las cobradas o retenidas. */
+function propinasTxt(pedir: number, despues: number, nombre: string | null): Bi | null {
+  if (!pedir && !despues) return null;
+  const q = { es: nombre ?? "El repartidor", en: nombre ?? "The driver" };
+  if (pedir && despues) return { es: `${q.es} recibe completas la propina de ${usd(pedir)} que dejaste al pedir y la de ${usd(despues)} que agregaste al calificar.`,
+    en: `${q.en} gets the full ${usd(pedir)} tip you left when ordering and the ${usd(despues)} you added when rating.` };
+  return pedir ? { es: `${q.es} recibe completa la propina de ${usd(pedir)} que dejaste al pedir.`, en: `${q.en} gets the full ${usd(pedir)} tip you left when ordering.` }
+    : { es: `${q.es} recibe completa la propina de ${usd(despues)} que agregaste al calificar.`, en: `${q.en} gets the full ${usd(despues)} tip you added when rating.` };
 }
 
 export function vistaSeg(s: SeguimientoMandao, e: EnvioVisto | null, o: { mandao: Contacto[]; llamar: boolean }): Seguimiento {
@@ -50,11 +59,12 @@ export function vistaSeg(s: SeguimientoMandao, e: EnvioVisto | null, o: { mandao
   const nom = (x: SeguimientoMandao["de"]): Bi => (x.quien === "tu" ? { es: "Tú", en: "You" } : { es: x.primero, en: x.primero });
   const cuando = s.ventana ? cuandoVentana(s.ventana) : s.cuando === "asap" ? { es: "Lo antes posible", en: "As soon as possible" } : s.cuando === "counterpart" ? { es: "La otra persona escoge la hora", en: "The other person picks the time" } : null;
   void o.mandao;
-  return { numero: s.numero, que: s.que, tipo: s.tipo, fase: FASE[s.estado], vuelta: s.vuelta, tramo: s.tramo.seq, creado: s.creado, nota: null,
+  return { numero: s.numero, que: s.que, tipo: s.tipo, fase: FASE[s.estado], vuelta: s.vuelta, tramo: s.tramo.seq, creado: s.creado, nota: s.nota,
     paraQuien: nom(s.para), deQuien: nom(s.de), paraTi: s.para.quien === "tu",
     deDonde: s.de.quien === "tu" ? { es: "tu casa", en: "your place" } : { es: `casa de ${s.de.primero}`, en: `${s.de.primero}’s place` },
     haciaDonde: s.para.quien === "tu" ? { es: "ti", en: "you" } : { es: s.para.primero, en: s.para.primero },
     cuando, pagado: s.pagado.totalCents ? usd(s.pagado.totalCents) : null, propina: s.pagado.propinaCents ? usd(s.pagado.propinaCents) : null,
+    propinas: propinasTxt(s.pagado.propinaPedirCents, s.pagado.propinaDespuesCents, s.repartidor?.nombre ?? null),
     codigo: s.codigo ? ("tuyo" in s.codigo ? { texto: s.codigo.tuyo, mio: true } : { texto: s.codigo.teEnsena, mio: false }) : null,
     repartidor: s.repartidor, tramoId: t?.id ?? null, llamar: o.llamar, foto: s.fotoRecogida ? `/api/mandao/foto?numero=${encodeURIComponent(s.numero)}&tramo=${s.tramo.seq}` : null,
     calificado: s.calificar.hecho ? { estrellas: s.calificar.hecho.estrellas } : null, puedeCalificar: s.calificar.se,

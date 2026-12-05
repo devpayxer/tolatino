@@ -8,6 +8,7 @@ import { reanudar, type RutaToken } from "@/lib/ruta";
 import { codigoTramo, moverTramo, pruebaTramo, type Estado } from "@/lib/reparto-envios";
 import { darLatido, guardarPunto, ponerEnLinea, ponerFuente } from "./turno";
 import { abrirCuentaRepartidor, alertarAsiento, asentarEntrega, cobrarAhora } from "@/lib/repartidor-dinero";
+import { capturarAlRecoger } from "@/lib/mandao-barrido";
 import { invitacionConTerminos, misMovimientos, type InvitacionVista } from "@/lib/repartidor-ganancias";
 import { responderTerminos } from "@/lib/repartidor-terminos";
 import type { Movimiento } from "@/lib/repartidor-dinero";
@@ -160,6 +161,8 @@ export async function repTramoPaso(tramo: string, a: Estado, o: { bolsa?: { revi
   // repartidor). Sin cobro capturado no asienta nada y el viaje sigue «por confirmar». Si falla, el viaje ya quedó: no se deshace y nunca se le dice «no» a
   // quien ya entregó. Lo que no llegó al libro lo asienta la red del barrido (capturasTramoAlLibro, «pagosRepartidor») y, si lanzó, queda la alerta
   // asiento-tramo:<tramo>; la propina que Stripe rechazó deja la suya dentro de asentarEntrega (cobro-tramo:<cobro>).
+  // 9w-12c · «Recogí»: se cobra lo retenido del tramo de un Mandao (lib/mandao-barrido.ts › capturarAlRecoger; nunca lanza ni deshace el paso).
+  if (r.ok && a === "picked_up") await capturarAlRecoger(String(tramo)).catch(() => 0);
   if (r.ok && (a === "delivered" || a === "returned")) await asentarEntrega(String(tramo)).catch((e) => alertarAsiento(String(tramo), `asiento-tramo:${tramo}`, String((e as Error)?.message ?? e), String((e as Error)?.message ?? e)));
   return r.ok ? { ok: true } : r;
 }
