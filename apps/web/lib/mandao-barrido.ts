@@ -13,6 +13,7 @@ import { mediosListos } from "./medios";
    5. El Mandao programado de una cuenta que se está borrando (revisión de 9w-12e): al llegar su ventana, o vencidos los 30 días, se cancela sin cargo y
       se suelta lo retenido (cancelarDeCuentasEnBorrado). Guardián mandaoDeCuentaEnBorrado (al revés: alreves9w12e).
    3b. (9w-12h1) La vuelta al origen que el toque no alcanzó a retener o a cobrar (cobrarVuelta; guardián vueltaSeCobra, al revés: alreves9w12h1).
+   3c. (revisión de 9w-12h1) La vuelta que quedó sin cobrar y sin alerta (la consulta la cerró fallida): su alerta vuelta:<tramo>. Mismo guardián.
    Guardián mandaoBarridos (al revés: alreves9w12c). */
 
 /* 9w-12c · La captura del cobro del Mandao al «Recogí» (LAUNCH «Captura del cobro del Mandao al Recogí»; plan §2.4: se retiene al pedir y se cobra al
@@ -209,6 +210,17 @@ export async function barrerMandao(): Promise<void> {
                           or (c.status = 'held' and (l.status = 'returning' or c.failure_code is not null))))
       order by l.status_at, l.id limit 200`)).rows)) ?? [];
   await B.cada(V, (x) => `vuelta ${x.leg}`, async (x) => { if ((await cobrarVuelta(x.leg)) === "cobrada") await (await import("./repartidor-dinero")).asentarEntrega(x.leg); });
+  // 3c. (revisión de 9w-12h1) La vuelta que quedó SIN cobrar y sin su alerta: el cobro que no tuvo respuesta y la consulta cerró como fallido un día
+  // después (resolverCobroTramo: nadie avisaba y el repartidor se quedaba sin su vuelta en silencio), o el corte entre marcarlo y alertar. Una alerta por
+  // tramo (vuelta:<tramo>); la captura rechazada ya dejó la suya (cobro-tramo:<cobro>).
+  const VS = (await B.uno("vueltas sin alerta", async () => (await db().query<{ leg: string; monto: number; ciudad: string }>(
+    `select l.id::text as leg, max(c.amount_cents)::int as monto, l.city_id as ciudad from delivery_legs l join shipments s on s.operation_id = l.operation_id
+       join leg_charges c on c.leg_id = l.id and c.kind = 'return' and c.status in ('failed', 'released')
+      where l.status in ('returning', 'returned') and l.status_at < now() - interval '2 minutes' and l.status_at > now() - interval '6 days' and s.service = 'mandao'
+        and not exists (select 1 from leg_charges v where v.leg_id = l.id and v.kind = 'return' and v.status not in ('failed', 'released'))
+        and not exists (select 1 from money_alerts a where a.kind = 'gateway_review' and a.subject_id in ('vuelta:' || l.id, 'cobro-tramo:' || c.id))
+      group by l.id, l.city_id, l.status_at order by l.status_at, l.id limit 200`)).rows)) ?? [];
+  await B.cada(VS, (x) => `vuelta sin alerta ${x.leg}`, (x) => alertaVuelta(x.leg, x.monto, x.ciudad, { es: "el cobro quedó sin hacerse (el banco no lo dejó pasar o no respondió)", en: "the charge was never made (the bank did not let it through or did not respond)" }));
   // 4. Las fotos que ningún Mandao tomó.
   await B.uno("fotos", () => purgarFotosSinMandao());
   // 5. Lo programado de una cuenta que se está borrando: no sale ni se cobra.

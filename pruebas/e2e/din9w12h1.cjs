@@ -142,6 +142,12 @@ const t0 = Date.now();
     await quieto(t7); await MB.barrerMandao();
     const r7 = PAGOS.filter((p) => p.que === 'retener' && p.meta?.leg === t7 && p.meta?.kind === 'return');
     ok((await cobroDe(t7, 'return'))?.status === 'captured' && r7.length === 3 && r7.every((p) => p.idem === r7[0].idem) && (await libro(t7, 'return_pay')).n === 1, 'el barrido la reintenta con la MISMA llave, la cobra y la asienta');
+    // Revisión de 9w-12h1 · Sin respuesta y, un día después, la consulta lo cierra FALLIDO (resolverCobroTramo): nadie alertaba. La red del barrido sí.
+    const t8 = await caso('sin respuesta y la consulta lo cierra', async () => ({ ok: false, codigo: 'sin_respuesta', mensaje: { es: 'El banco no respondió.', en: 'No answer.' } }));
+    ok((await cobroDe(t8, 'return'))?.status === 'pending' && !ALERTAS.some((a) => a.sujeto === `vuelta:${t8}`), 'sin respuesta: pendiente, sin alerta');
+    await atrasar(`update leg_charges set status = 'failed', failure_code = 'consulta:fallido' where leg_id = $1::bigint and kind = 'return' and status = 'pending'`, [t8]);
+    await quieto(t8); await MB.barrerMandao(); await MB.barrerMandao();
+    ok((await cobroDe(t8, 'return'))?.status === 'failed' && (await libro(t8, 'return_pay')).n === 0 && ALERTAS.filter((a) => a.sujeto === `vuelta:${t8}`).length === 1, 'la consulta la cerró fallida: el barrido deja UNA alerta vuelta:<tramo> (el repartidor no se queda sin cobrar en silencio)');
     ok((await MB.retenerVuelta(a1.id)) === 'cobrada' && (await MB.retenerVuelta(b1.id)) === 'nada', 'control: una vuelta ya cobrada es «cobrada»; un tramo que no volvió, «nada»');
 
     console.log('\n5. Quien pide no lleva lo suyo (0288)');

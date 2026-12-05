@@ -29164,7 +29164,11 @@ const guardianes = {
       falla(G, MB, 0, "cobrarVuelta: captura al repartidor del tramo, solo lo retenido y con el tramo «Devuelto»");
     if (!/B\.uno\("vueltas"/.test(b) || !/if \(\(await cobrarVuelta\(x\.leg\)\) === "cobrada"\) await \(await import\("\.\/repartidor-dinero"\)\)\.asentarEntrega\(x\.leg\)/.test(b))
       falla(G, MB, 0, "barrerMandao «vueltas»: cobra la vuelta que el toque no alcanzó y la asienta");
-    if (!/l\.status_at < now\(\) - interval '2 minutes'/.test(b.slice(b.indexOf('B.uno("vueltas"')))) falla(G, MB, 0, "barrerMandao «vueltas»: no pisa al toque en curso (quieta más de 2 minutos)");
+    if (!/l\.status_at < now\(\) - interval '2 minutes'/.test(b.slice(b.indexOf('B.uno("vueltas"'), b.indexOf('B.uno("vueltas sin alerta"')))) falla(G, MB, 0, "barrerMandao «vueltas»: no pisa al toque en curso (quieta más de 2 minutos)");
+    // Revisión de 9w-12h1 · La vuelta que quedó sin cobrar (la consulta cerró fallido el cobro sin respuesta) nunca queda sin alerta: la red del barrido.
+    if (!/B\.uno\("vueltas sin alerta"/.test(b) || !/c\.kind = 'return' and c\.status in \('failed', 'released'\)/.test(b) || !/a\.subject_id in \('vuelta:' \|\| l\.id, 'cobro-tramo:' \|\| c\.id\)/.test(b)
+      || !/B\.cada\(VS, \(x\) => `vuelta sin alerta \$\{x\.leg\}`, \(x\) => alertaVuelta\(x\.leg, x\.monto, x\.ciudad,/.test(b))
+      falla(G, MB, 0, "barrerMandao «vueltas sin alerta»: la vuelta fallida o soltada sin su alerta (vuelta:<tramo>) la recibe del barrido");
     if (!/export async function cobrarAlRepartidor\(x: \{ tramo: string \| number; clase: "cancel";/.test(sinComent(RD))) falla(G, RD, 0, "cobrarAlRepartidor: solo «cancel» (la vuelta va retenida y cobrada como la ida: retenerVuelta, cobrarVuelta)");
   },
 

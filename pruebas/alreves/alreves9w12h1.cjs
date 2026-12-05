@@ -30,6 +30,7 @@ const casos = [
   ['vueltaSeCobra', 'la vuelta cobrada antes del «Devuelto» (sin la foto)', MB, "c.status = 'held' and c.pi is not null and l.status = 'returned'`", "c.status = 'held' and c.pi is not null`", true],
   ['vueltaSeCobra', 'el barrido la cobra pero no la asienta', MB, 'if ((await cobrarVuelta(x.leg)) === "cobrada") await (await import("./repartidor-dinero")).asentarEntrega(x.leg);', 'await cobrarVuelta(x.leg);', true],
   ['vueltaSeCobra', 'el barrido pisa al toque en curso', MB, "where l.status in ('returning', 'returned') and l.status_at < now() - interval '2 minutes'", "where l.status in ('returning', 'returned') and l.status_at < now()", true],
+  ['vueltaSeCobra', 'la vuelta que la consulta cerró fallida queda sin alerta (el repartidor no cobra y nadie se entera)', MB, '  await B.cada(VS, (x) => `vuelta sin alerta ${x.leg}`, (x) => alertaVuelta(x.leg, x.monto, x.ciudad,', '  await B.cada([] as typeof VS, (x) => `vuelta sin alerta ${x.leg}`, (x) => alertaVuelta(x.leg, x.monto, x.ciudad,', true],
   ['vueltaSeCobra', 'vuelve la vuelta por cobrarAlRepartidor (otro camino)', RD, 'export async function cobrarAlRepartidor(x: { tramo: string | number; clase: "cancel";', 'export async function cobrarAlRepartidor(x: { tramo: string | number; clase: "cancel" | "return";', true],
   // (2) La vuelta del pedido que la base cancela suelta lo retenido (D2).
   ['vueltaCanceladaSeSuelta', 'trasDevolver no suelta el tramo 2', MB, '  if (dos) await (await import("./repartidor-dinero")).sinRepartidorDetalle(dos.id).catch(() => null);\n', '', true],

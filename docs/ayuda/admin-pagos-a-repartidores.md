@@ -52,7 +52,7 @@ con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: e
 - **La vuelta al origen de un Mandao no se pudo cobrar** (nadie recibió y la tarjeta de quien lo pidió no pasó, el banco pidió verificar sin la
   persona en la app, o su cuenta se está borrando): el repartidor ya hizo la vuelta y no se le paga sola. Llega **«Lo que dijo Stripe no se cierra solo»**
   (vuelta:<tramo>), una vez por tramo: decide si se le paga con un ajuste. Lo que solo quedó sin respuesta del banco lo reintenta el barrido con la misma
-  llave, sin alerta.
+  llave, sin alerta; si al final el banco dice que no se cobró, llega la misma alerta.
 - **La vuelta del pedido que se cancela sola** (la ida no se entregó): lo que tenía retenido se suelta solo; si Stripe no lo suelta, llega **«Retención
   atascada»**.
 - **Nadie tomó un tramo** y Stripe no suelta la retención (o ya la había cobrado): llega **«Retención atascada»** con qué hacer en Stripe.
@@ -123,7 +123,7 @@ Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view 
 - **A Mandao's trip back to the pickup could not be charged** (nobody received it and the orderer's card didn't go through, the bank asked to verify
   without the person in the app, or their account is being deleted): the driver already made the trip back and is not paid on their own. **«What Stripe
   said doesn't close by itself»** arrives (vuelta:<leg>), once per leg: decide whether to pay them with an adjustment. What only got no answer from the
-  bank is retried by the sweep with the same key, with no alert.
+  bank is retried by the sweep with the same key, with no alert; if the bank finally says it was not charged, the same alert arrives.
 - **The ordered return that cancels on its own** (the first trip wasn't delivered): what it had on hold is released on its own; if Stripe doesn't
   release it, **«Stuck hold»** arrives.
 - **Nobody took a leg** and Stripe does not release the hold (or had already charged it): **«Stuck hold»** arrives with what to do in Stripe.
