@@ -544,7 +544,7 @@ const casos = [
   ['llamadaWebhookFirmado', 'Telnyx real sin su firma', V, '  if (m === "telnyx") return firmaTelnyx(cuerpo, firma, hora, ahora, VENTANA_SEG).ok;\n', '', true],
   ['llamadaWebhookFirmado', 'el evento repetido se vuelve a aplicar', L, '      if ((await c.query(`select 1 from masked_call_events where provider = $1 and event_id = $2`, [prov, e.id])).rowCount) throw new Error("repetido");\n', '', true],
   ['llamadaWebhookFirmado', 'sin el índice único', MIG, 'create unique index if not exists masked_call_events_una_vez', 'create index if not exists masked_call_events_una_vez', true],
-  ['llamadaWebhookFirmado', 'el webhook lee el JSON', W, 'const cuerpo = Buffer.from(await req.arrayBuffer());', 'const cuerpo = Buffer.from(JSON.stringify(await req.json()));', true],
+  ['llamadaWebhookFirmado', 'el webhook lee el JSON', W, 'const cuerpo = await leerCuerpo(req, MAX);', 'const cuerpo = Buffer.from(JSON.stringify(await req.json()));', true],
   ['llamadaWebhookFirmado', 'otro archivo anota eventos', TE, ANCLA_TE, extraTE("export const sembrado = () => `insert into masked_call_events (provider, event_id, kind, outcome) values ('telnyx', $1, $2, 'aplicado')`;"), true],
   ['llamadaWebhookFirmado', 'control: otro archivo lee los eventos', TE, ANCLA_TE, extraTE('export const sembrado = () => `select outcome from masked_call_events where call_id = $1`;'), false],
 ];

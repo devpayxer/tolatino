@@ -148,10 +148,11 @@ export function bloquesTrabajo(a: { E2: Tr; d: CuentaDatos; pend: boolean; volve
   return B;
 }
 
-/* Documentos: el estado de cada papel (solo se ve; el motivo de un rechazo y el vencimiento vienen del servidor). */
+/* Documentos: el estado de cada papel (solo se ve; el motivo de un rechazo y el vencimiento vienen del servidor). 5 dic (9w-12d) · La verificación
+   «cancelada» (la retiró el equipo, o la cuenta) dice que hace falta una nueva, con el tono de lo que no deja repartir (como «vencida»). */
 const ESTADO_DOC = (E2: Tr): Record<string, [string, string]> => ({ pending: [E2("EN REVISIÓN", "IN REVIEW"), "neutral"], approved: [E2("APROBADO", "APPROVED"), "signal"], rejected: [E2("RECHAZADO", "REJECTED"), "danger"], expired: [E2("VENCIDO", "EXPIRED"), "danger"] });
 const ESTADO_BGC = (E2: Tr): Record<string, [string, string]> => ({ invited: [E2("POR AUTORIZAR", "TO AUTHORIZE"), "action"], pending: [E2("EN REVISIÓN", "IN REVIEW"), "neutral"], consider: [E2("EN REVISIÓN", "IN REVIEW"), "neutral"],
-  adverse_pending: [E2("EN REVISIÓN", "IN REVIEW"), "neutral"], adverse_final: [E2("EN REVISIÓN", "IN REVIEW"), "neutral"], clear: [E2("AL DÍA", "UP TO DATE"), "signal"], expired: [E2("VENCIDA", "EXPIRED"), "danger"], cancelled: [E2("CANCELADA", "CANCELED"), "neutral"] });
+  adverse_pending: [E2("EN REVISIÓN", "IN REVIEW"), "neutral"], adverse_final: [E2("EN REVISIÓN", "IN REVIEW"), "neutral"], clear: [E2("AL DÍA", "UP TO DATE"), "signal"], expired: [E2("VENCIDA", "EXPIRED"), "danger"], cancelled: [E2("CANCELADA", "CANCELED"), "danger"] });
 export function bloquesDocumentos(a: { E2: Tr; es: boolean; papeles: MisPapeles | null; volver: Fn; soporte: Fn }): Bloque[] {
   const { E2, es, papeles: p } = a, B: Bloque[] = [];
   B.push({ type: "head", t: E2("Documentos", "Documents"), s: E2("Los papeles que pedimos para repartir como independiente.", "The papers we ask for to deliver as an independent."), onBack: a.volver });
@@ -164,7 +165,8 @@ export function bloquesDocumentos(a: { E2: Tr; es: boolean; papeles: MisPapeles 
     return { key: x.id, icon: "insurance", t: cap, s: x.rechazo ? E2(x.rechazo.es, x.rechazo.en) : vence, tag: x.estado === "approved" && x.dias >= 0 && x.dias <= 30 ? E2("POR VENCER", "EXPIRING") : tag, tone: x.estado === "approved" && x.dias >= 0 && x.dias <= 30 ? "action" : tone, chev: false }; }) }
     : { type: "empty", icon: "folder", t: E2("Sin documentos todavía", "No documents yet"), s: E2("Aquí verás el estado de cada papel.", "Here you will see the status of each paper.") });
   if (p.antecedentes) { const [tag, tone] = ESTADO_BGC(E2)[p.antecedentes.estado] ?? ["", "neutral"];
-    B.push({ type: "rows", k: E2("ANTECEDENTES", "BACKGROUND CHECK"), items: [{ key: "bgc", icon: "shield", t: E2("Verificación de antecedentes", "Background check"), s: p.antecedentes.renovar ? E2(`Se renueva antes del ${fechaDia(p.antecedentes.renovar, es)}`, `Renews before ${fechaDia(p.antecedentes.renovar, es)}`) : E2("Solo vemos su estado: lo que sale en el reporte no se guarda aquí.", "We only see its status: what is in the report is not kept here."), tag, tone, chev: false }] }); }
+    B.push({ type: "rows", k: E2("ANTECEDENTES", "BACKGROUND CHECK"), items: [{ key: "bgc", icon: "shield", t: E2("Verificación de antecedentes", "Background check"), s: p.antecedentes.estado === "cancelled" ? E2("Se canceló. Para repartir como independiente necesitas una nueva; si tienes dudas, escríbenos.", "It was canceled. To deliver as an independent you need a new one; if you have questions, write to us.")
+      : p.antecedentes.renovar ? E2(`Se renueva antes del ${fechaDia(p.antecedentes.renovar, es)}`, `Renews before ${fechaDia(p.antecedentes.renovar, es)}`) : E2("Solo vemos su estado: lo que sale en el reporte no se guarda aquí.", "We only see its status: what is in the report is not kept here."), tag, tone, chev: false }] }); }
   B.push({ type: "note", tone: "ink", icon: "info", t: E2("Para cambiar o subir un papel, escríbenos y lo revisa una persona del equipo de To'Latino.", "To change or upload a paper, write to us and a person on the To'Latino team reviews it.") });
   B.push({ type: "acts", items: [{ l: E2("Escribir a soporte", "Write to support"), v: "secondary", icon: "help", onClick: a.soporte }] });
   return B;

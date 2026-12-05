@@ -6,7 +6,8 @@ equipo de To'Latino. Versión: 5 dic 2026. Audiencia: equipo. Tema: equipo._
 ## Qué hace
 - **La lista:** cada persona que reparte para un negocio (por persona: una puede repartir para varios), con sus equipos, ciudad, entregas y
   problemas de 30 días, incidencias abiertas y si tiene sanción. Busca por nombre o teléfono; filtros «En línea ahora», «Con incidencias» y
-  «Con sanción»; «Ver más» sigue la lista.
+  «Con sanción»; «Ver más» sigue la lista. El teléfono sale entero solo si tu rol tiene «Usuarios: ver»; si no, sale enmascarado (por ejemplo
+  (570) 5••-••44), en la lista y en el 360°.
 - **El 360°:** equipos (y por qué salió de uno), cifras de 30 días (entregas, en curso, con prueba, problemas, ofertas y aceptadas), las
   últimas entregas con su prueba (foto, código o el negocio) y «Ver foto», las incidencias y las sanciones.
 - **Incidencias:** un accidente que reporta el repartidor, el código del cliente que falla varias veces, o la que abre el equipo. Salen aquí y
@@ -54,7 +55,8 @@ Las entregas de los **envíos del mercado** (M-…) salen igual en Repartidores 
 ### What it does
 - **The list:** each person who delivers for a business (by person: one can deliver for several), with their teams, city, 30-day deliveries and
   problems, open incidents and whether they have a sanction. Search by name or phone; filters «Online now», «With incidents» and «With
-  sanction»; «See more» continues the list.
+  sanction»; «See more» continues the list. The phone number shows in full only if your role has «Users: view»; otherwise it is masked (for example
+  (570) 5••-••44), in the list and in the 360°.
 - **The 360°:** teams (and why they left one), 30-day figures (deliveries, active, with proof, problems, offers and accepted), the latest
   deliveries with their proof (photo, code or the business) and «See photo», incidents and sanctions.
 - **Incidents:** an accident the driver reports, a customer code that fails several times, or one the team opens. They show here and in Queues

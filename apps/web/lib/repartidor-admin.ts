@@ -1,6 +1,7 @@
 import "server-only";
 import { auditar, type Staff } from "./admin";
 import { db, tx } from "./db";
+import { enmascarar } from "./reclamos";
 import { KIND_REPARTO } from "./reparto-comun";
 import { dosIdiomas } from "@/lib/dos-idiomas";
 import { esSuNegocio, esSuPersona, susNegocios } from "./su-persona";
@@ -15,6 +16,9 @@ type Bi = { es: string; en: string };
 export type ResD = { ok: true; mensaje?: string } | { ok: false; mensaje: string };
 const UUIDRE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const ciudades = (s: Staff) => (s.cities.length ? s.cities : null);
+/* 5 dic (9w-12d; revisión de Opus a 9w-9b) · El teléfono del repartidor, TAPADO por defecto ((570) 5••-••67): entero solo con Usuarios › ver (el permiso de
+   ver los datos de una cuenta), y lo decide el servidor (la pantalla recibe ya lo que le toca). Guardián: telRepartidorConPermiso. */
+export const telDe = (s: Staff, p: string | null) => (s.puede("usr", "ver") ? (p ?? "") : (enmascarar(p) ?? ""));
 
 /* La incidencia entra a la cola «entrega» (una abierta por incidencia). */
 export async function incidenciaACola(id: string, alta = false) {
@@ -58,7 +62,7 @@ export async function listaRepartidores(s: Staff, f: FiltroDlv): Promise<{ filas
              or ($4 = 'incid' and exists (select 1 from delivery_incidents i where i.driver_user = u.id and i.status = 'open')))
         and ($5::timestamptz is null or (p.desde, u.id) < ($5::timestamptz, $6::uuid))
       order by p.desde desc, u.id desc limit ${POR_PAGINA_DLV + 1}`, [C, q, dig.length >= 3 ? dig : "", f.est, ca, cid]);
-  const filas = r.rows.slice(0, POR_PAGINA_DLV).map(({ desde_ts, ...x }) => ({ ...x, cursor: `${desde_ts}|${x.id}` }));
+  const filas = r.rows.slice(0, POR_PAGINA_DLV).map(({ desde_ts, ...x }) => ({ ...x, tel: telDe(s, x.tel), cursor: `${desde_ts}|${x.id}` }));
   const cab = (await db().query<{ total: number; linea: number; sancion: number; incid: number }>(
     `select count(distinct d.user_id)::int as total, count(distinct d.user_id) filter (where d.online and d.status = 'active')::int as linea,
             count(distinct d.user_id) filter (where repartidor_sancionado(d.user_id) is not null)::int as sancion,
@@ -168,7 +172,7 @@ export async function rep360(s: Staff, uid: string): Promise<Rep360 | null> {
     db().query<{ estado: string; crudo: string | null }>(INDEP_SQL, [uid]),
   ]);
   const p = ip.rows[0];
-  return { ...u, equipos: eq.rows, kpi: k.rows[0]!, entregas: en.rows, incid: await marcarIncidencias(s, inc.rows), sanciones: sa.rows, suya: await esSuPersona(db(), s.id, u.id),
+  return { ...u, tel: telDe(s, u.tel), equipos: eq.rows, kpi: k.rows[0]!, entregas: en.rows, incid: await marcarIncidencias(s, inc.rows), sanciones: sa.rows, suya: await esSuPersona(db(), s.id, u.id),
     indep: p && p.estado !== "none" ? { estado: p.estado, motivo: motivoIndep(s, p.crudo) } : null };
 }
 

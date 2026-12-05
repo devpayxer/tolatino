@@ -115,6 +115,12 @@ export async function responderAyuda(negocio: string, numero: string, texto: str
    se devuelve: la devolución a la tarjeta es otro camino, «Devolver dinero» o «Resolver y devolver»). Lo hace el negocio (al responder, permiso
    «Hoy y pedidos») o el equipo de To'Latino (Colas, al resolver). Corre dentro de la transacción de quien llama. ── */
 type NoA = { ok: false; msg: Bi };
+/* 5 dic (9w-12d; revisión de Opus a 9w-9c) · Un «no» DESPUÉS de escribir (el pedido de $0, sus renglones y eventos) se LANZA: la transacción de quien llama
+   se deshace entera (con return, txAuditada confirmaba un pedido de $0 con la solicitud sin tocar). Quien llama lo vuelve a «no» (reponerPedido, reponerSop).
+   Guardián sinRetornoTrasEscribir (también en los ayudantes que reciben `c`). */
+export class NoReponerTarde extends Error {
+  constructor(readonly msg: Bi) { super(msg.es); this.name = "NoReponerTarde"; }
+}
 export async function reponerEn(c: import("pg").PoolClient, x: { numero: string; negocio: string | null; texto: string; actorId: string; por: "business" | "admin" }): Promise<{ ok: true; nuevo: string; hid: string; biz: string; city: string } | NoA> {
   const t = String(x.texto ?? "").trim();
   if (t.length < 5) return no("Escribe tu respuesta.", "Write your reply.") as NoA;
@@ -151,13 +157,14 @@ export async function reponerEn(c: import("pg").PoolClient, x: { numero: string;
   const u = await c.query(x.por === "business"
     ? `update help_requests set status = 'answered', reply = $2, reply_at = now(), reply_by = $3, replacement_op_id = $4::bigint, updated_at = now() where id = $1::bigint and status = 'open' and replacement_op_id is null`
     : `update help_requests set replacement_op_id = $4::bigint, updated_at = now() where id = $1::bigint and replacement_op_id is null and $2::text is not null and $3::uuid is not null`, [h.hid, t, x.actorId, nuevo]);
-  if (!u.rowCount) return no("Esta solicitud ya cambió. Actualiza la pantalla.", "This request already changed. Refresh the screen.") as NoA;
+  if (!u.rowCount) throw new NoReponerTarde({ es: "Esta solicitud ya cambió. Actualiza la pantalla.", en: "This request already changed. Refresh the screen." });
   return { ok: true, nuevo: num, hid: h.hid, biz: h.biz, city: h.city };
 }
 /* El negocio responde «Te lo reponemos» (Panel › el pedido › Ayuda). */
 export async function reponerPedido(negocio: string, numero: string, texto: string, actorId: string, alGuardar?: AlGuardar<{ nuevo: string }>): Promise<ResA & { nuevo?: string }> {
   if (!/^\d{1,12}$/.test(numero)) return no("Ese pedido no existe.", "That order does not exist.");
-  return txAuditada(alGuardar, async (c) => { const r = await reponerEn(c, { numero, negocio, texto, actorId, por: "business" }); return r.ok ? { ok: true as const, numero, nuevo: r.nuevo } : r; });
+  return txAuditada(alGuardar, async (c) => { const r = await reponerEn(c, { numero, negocio, texto, actorId, por: "business" }); return r.ok ? { ok: true as const, numero, nuevo: r.nuevo } : r; })
+    .catch((e: unknown) => { if (e instanceof NoReponerTarde) return { ok: false as const, msg: e.msg }; throw e; });
 }
 /* El aviso al cliente con el enlace al pedido nuevo. */
 export async function avisarRepuesto(numeroNuevo: string) {

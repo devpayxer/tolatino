@@ -20,6 +20,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   if (!p.ok) return no();
   const d = p;
   const ver = d.delEquipo && s ? () => tx((c) => auditar(c, { actor: s.id, action: "repartidor.documento.ver", targetKind: "user", targetId: d.dueno, city: d.ciudad, after: { vio: "un documento del repartidor", ref: { documento: id } } })) : undefined;
-  const cab = { "cache-control": "private, no-store", "x-content-type-options": "nosniff", "content-disposition": "inline", "referrer-policy": "no-referrer", vary: "Cookie" };
+  // 5 dic (9w-12d; revisión 9w-5) · El PDF que subió el repartidor se guarda tal cual (sin contenido activo: guardarDocumento lo rechaza), y aquí se entrega
+  // como DESCARGA y en una caja de arena (CSP sandbox: sin programas, sin formularios, sin el origen de To'Latino) — nunca se abre como página nuestra. La foto
+  // (JPEG que sharp ya rehízo) se ve en línea, también en caja de arena. Guardián pdfDelRepartidor.
+  const pdf = d.tipo === "application/pdf" || d.clave.endsWith(".pdf");
+  const cab = { "cache-control": "private, no-store", "x-content-type-options": "nosniff", "content-disposition": pdf ? 'attachment; filename="documento.pdf"' : "inline",
+    "content-security-policy": "sandbox; default-src 'none'; img-src 'self'; style-src 'unsafe-inline'", "referrer-policy": "no-referrer", vary: "Cookie" };
   return entregarPrivado(req, [{ clave: d.clave, tipo: d.tipo }], cab, no, ver);
 }

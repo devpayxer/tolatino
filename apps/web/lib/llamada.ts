@@ -244,11 +244,13 @@ export async function barrerLlamadas(): Promise<{ vencidos: number; cerradas: nu
   const c = await costoLlamadas();
   return { ...b, costo: c.costo, tope: c.tope };
 }
-export async function costoLlamadas(): Promise<{ llamadas: number; costo: number; tope: number }> {
-  const r = (await db().query<{ llamadas: number; costo: string; tope: number; mes: string }>(
-    `select c.llamadas, c.costo_cents::text as costo, coalesce(cfg_int('llamada_tope_mes_cents'), 5000) as tope,
+/* 5 dic (9w-12d; revisión de Opus a 9w-9b) · `numero`: lo fijo del mes del número de To'Latino (llamada_numero_mes_cents), que ya va dentro de `costo`;
+   en la misma consulta (Costos del mes lo muestra junto al costo). */
+export async function costoLlamadas(): Promise<{ llamadas: number; costo: number; tope: number; numero: number }> {
+  const r = (await db().query<{ llamadas: number; costo: string; tope: number; numero: number; mes: string }>(
+    `select c.llamadas, c.costo_cents::text as costo, coalesce(cfg_int('llamada_tope_mes_cents'), 5000) as tope, coalesce(cfg_int('llamada_numero_mes_cents'), 100)::int as numero,
             to_char(now() at time zone 'America/New_York', 'YYYY-MM') as mes from llamada_costo_mes() c`)).rows[0]!;
-  const x = { llamadas: r.llamadas, costo: Number(r.costo), tope: r.tope };
+  const x = { llamadas: r.llamadas, costo: Number(r.costo), tope: r.tope, numero: r.numero };
   if (x.tope > 0 && x.costo * 100 >= x.tope * 80) {
     await (await import("./dinero-alertas")).alertar("voz_cost", `voz:${r.mes}`, { monto: x.costo, detalle: {
       es: `El costo estimado de las llamadas con número oculto del mes (${usd(x.costo)}: ${x.llamadas} llamadas) llegó al 80 % del tope de ${usd(x.tope)}. Al llegar al tope, «Llamar» deja de aparecer hasta el mes siguiente.`,
@@ -260,11 +262,16 @@ export async function costoLlamadas(): Promise<{ llamadas: number; costo: number
 /* ── Super Admin › Envíos y Mandao (el detalle del envío) ── */
 /* Las llamadas de un tramo: quién llamó a quién (papeles), cuándo, el estado, la duración y el costo. Sin números ni huellas. Ciudad del equipo. */
 export type LlamadaVista = { de: Papel; a: Papel; estado: string; creada: string; duracion: number | null; costoCents: number; motivo: string | null };
-export async function llamadasDelTramo(s: Staff, legId: string): Promise<LlamadaVista[]> {
-  if (!s.puede("tx", "ver") || !ID.test(String(legId))) return [];
-  return (await db().query<LlamadaVista>(
-    `select m.caller_role as de, m.callee_role as a, m.status as estado, to_char(m.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as creada,
-            m.duration_sec as duracion, m.cost_cents as "costoCents", m.end_reason as motivo
-       from masked_calls m where m.leg_id = $1::bigint and (cardinality($2::text[]) = 0 or m.city_id = any($2::text[])) order by m.id limit 100`,
-    [legId, s.cities])).rows;
+/* 5 dic (9w-12d; revisión de Opus a 9w-9b) · Por lote: las de TODOS los tramos de un envío en una consulta (leg_id = any), hasta 100 por tramo; sin N+1. */
+export async function llamadasDeTramos(s: Staff, legIds: string[]): Promise<Map<string, LlamadaVista[]>> {
+  const ids = legIds.filter((x) => ID.test(String(x))).slice(0, 50), out = new Map<string, LlamadaVista[]>();
+  if (!s.puede("tx", "ver") || !ids.length) return out;
+  const r = await db().query<LlamadaVista & { tramo: string }>(
+    `select x.tramo, x.de, x.a, x.estado, x.creada, x.duracion, x."costoCents", x.motivo from (
+       select m.leg_id::text as tramo, m.caller_role as de, m.callee_role as a, m.status as estado, to_char(m.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as creada,
+              m.duration_sec as duracion, m.cost_cents as "costoCents", m.end_reason as motivo, m.id, row_number() over (partition by m.leg_id order by m.id) as n
+         from masked_calls m where m.leg_id = any($1::bigint[]) and (cardinality($2::text[]) = 0 or m.city_id = any($2::text[]))) x
+      where x.n <= 100 order by x.tramo, x.id`, [ids, s.cities]);
+  for (const { tramo, ...v } of r.rows) { const l = out.get(tramo) ?? []; l.push(v); out.set(tramo, l); }
+  return out;
 }

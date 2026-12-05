@@ -57,16 +57,21 @@ export function leerEvento(crudo: unknown): Evento | null {
 }
 
 /* Qué hace cada tipo de evento con la verificación (lo demás se anota «ignorado»). Un «clear» solo aprueba si la verificación estaba «pending»
-   (la base lo vuelve a exigir); un «consider» nunca se aprueba aquí: lo decide una persona del equipo. */
+   (la base lo vuelve a exigir); un «consider» nunca se aprueba aquí: lo decide una persona del equipo.
+   5 dic (9w-12d; revisión de 9w-5) · El mapa de Checkr: «report.suspended» es una PAUSA (al reporte le falta un dato que la persona da en la página del
+   proveedor; Checkr se lo pide a ella), no una cancelación; «report.resumed» es que sigue después de esa pausa, no el cierre de una disputa. Los dos se
+   anotan «ignorado» y la verificación sigue «en curso». La disputa la cierra el reporte que vuelve completo (report.completed durante la disputa):
+   antecedentes_aplicar (0284) anota el reporte corregido y el cierre, y Confianza decide. Verificarlo con la documentación de Checkr al conectar el
+   adaptador real (LAUNCH 9w-12). Guardián checkrMapaDeEventos. */
 export function estadoDe(e: Evento): { estado: "pending" | "clear" | "consider" | "expired" | "cancelled" | "dispute" | "dispute_closed"; resultado: "clear" | "consider" | null } | null {
   switch (e.tipo) {
     case "invitation.completed": case "report.created": return { estado: "pending", resultado: null };
     case "invitation.expired": return { estado: "expired", resultado: null };
-    case "invitation.deleted": case "report.canceled": case "report.suspended": return { estado: "cancelled", resultado: null };
+    case "invitation.deleted": case "report.canceled": return { estado: "cancelled", resultado: null };
     case "report.completed":
       return e.resultado === "clear" ? { estado: "clear", resultado: "clear" } : e.resultado === "consider" ? { estado: "consider", resultado: "consider" } : null;
     case "report.disputed": return { estado: "dispute", resultado: null };
-    case "report.resumed": return { estado: "dispute_closed", resultado: null };
+    // report.suspended / report.resumed: la pausa del proveedor y su vuelta (nada que cambiar aquí).
     default: return null;
   }
 }
@@ -89,6 +94,15 @@ export async function avisoPrevio(reporte: string | null, llave: string): Promis
 export async function avisoFinal(reporte: string | null, llave: string): Promise<{ ok: boolean }> {
   if (modoAntecedentes() !== "simulador") return { ok: false };
   return { ok: !!reporte && !!llave };
+}
+
+/* 5 dic (9w-12d) · Retirar una verificación en el proveedor: la invitación que la persona no completó se cancela (Checkr: DELETE de la invitación) y el
+   reporte en curso también (cancelar el reporte); lo que ya terminó (un reporte completo) no tiene nada que cancelar allá. La llave (ret-<verificación>,
+   o cuenta-<verificación> al borrar la cuenta) hace que pedirlo otra vez sea lo mismo. Sin proveedor (producción sin el adaptador real), no: quien
+   llama no cambia nada. El adaptador real llega con el Paquete AZ #2 (LAUNCH 9w-12). */
+export async function cancelarVerificacion(x: { invitacion: string | null; reporte: string | null }, llave: string): Promise<{ ok: boolean }> {
+  if (modoAntecedentes() !== "simulador") return { ok: false };
+  return { ok: !!llave && (x.invitacion === null || REF.test(x.invitacion)) && (x.reporte === null || REF.test(x.reporte)) };
 }
 
 /* Simulador: los eventos que mandaría el proveedor cuando la persona termina en su página, firmados como él. Se entregan por el MISMO camino que un

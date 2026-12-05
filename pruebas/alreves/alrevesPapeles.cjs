@@ -83,22 +83,22 @@ async function base() {
     ok(!!e && /lo decide una persona/.test(e), `una regla (con la marca de las funciones, sin persona) aprueba un «consider» (${corto(e)})`);
     e = await conMarca(`update driver_background_checks set status = 'clear', decided_by = '${sole.id}' where id = ${Number(pc.verificacion)}`);
     ok(!!e && /lo decide una persona/.test(e), `lo aprueba alguien sin Confianza › aprobar (${corto(e)})`);
-    r = await PAP.decidirAntecedentes(sole, pc.verificacion, 'approve');
+    r = await PAP.decidirAntecedentes(sole, pc.verificacion, 'approve', 'Nota de la prueba');
     ok(!r.ok && /permiso/.test(r.msg.es), 'el servidor: soporte no decide');
-    r = await PAP.decidirAntecedentes(cris, pc.verificacion, 'approve');
+    r = await PAP.decidirAntecedentes(cris, pc.verificacion, 'approve', 'Nota de la prueba');
     ok(!r.ok, 'el servidor: el equipo de otra ciudad no la ve');
     // Una persona del equipo que también reparte: su verificación la decide otra persona.
     const dora = await equipo('Dora', 'admin');
     await suelta(`insert into driver_profiles (user_id, city_id, display_name) values ($1, 'hzl', 'Dora Prueba')`, [dora.id]);
     const dLic = await subir(dora.id, 'license');
-    r = await PAP.revisarDocumento(dora, dLic.id, { aprobar: true });
+    r = await PAP.revisarDocumento(dora, dLic.id, { aprobar: true, nota: 'Nota de la prueba' });
     ok(!r.ok && /tuyo/.test(r.msg.es), `nadie aprueba su propio documento (${r.ok ? 'pasó' : r.msg.es})`);
     e = await falla(`update driver_documents set status = 'approved', reviewed_by = $2::uuid where id = $1::bigint`, [dLic.id, dora.id]);
     ok(!!e && /su propio/.test(e), `la base, igual (${corto(e)})`);
     await papelesListos(dora.id);
     const pd = await pedir(dora.id);
     await PAP.simCompletarAntecedentes(dora.id, pd.inv, 'consider');
-    r = await PAP.decidirAntecedentes(dora, pd.verificacion, 'approve');
+    r = await PAP.decidirAntecedentes(dora, pd.verificacion, 'approve', 'Nota de la prueba');
     ok(!r.ok && /tuya/.test(r.msg.es), `nadie decide su propia verificación (${r.ok ? 'pasó' : r.msg.es})`);
     e = await falla(`select antecedentes_decidir($1::bigint, $2::uuid, 'approve')`, [pd.verificacion, dora.id]);
     ok(!!e && /lo decide una persona/.test(e), `la base, igual (${corto(e)})`);
@@ -107,7 +107,7 @@ async function base() {
     console.log('\nA3. La decisión adversa no se salta la espera');
     e = await conMarca(`update driver_background_checks set status = 'adverse_final' where id = ${Number(pc.verificacion)}`);
     ok(!!e && /paso inválido/.test(e), `de «consider» al aviso final, sin el previo (${corto(e)})`);
-    r = await PAP.decidirAntecedentes(rafa, pc.verificacion, 'adverse');
+    r = await PAP.decidirAntecedentes(rafa, pc.verificacion, 'adverse', 'Nota de la prueba');
     ok(r.ok && r.estado === 'adverse_pending', 'paso 1 por Confianza: el aviso previo');
     e = await falla(`select antecedentes_adversa_final($1::bigint)`, [pc.verificacion]);
     ok(!!e && /espera/.test(e), `el aviso final antes de la espera (${corto(e)})`);
@@ -123,16 +123,20 @@ async function base() {
     e = await falla(`select set_config('tl.antecedentes', '1', true); update driver_background_checks set status = 'adverse_final' where id = ${Number(pc.verificacion)}`);
     ok(!!e && /disputa abierta/.test(e), `ni a mano con la marca de las funciones (${corto(e)})`);
     ok((await PAP.barrerPapeles()).finales === 0 && (await verif(pc.verificacion)).status === 'adverse_pending', 'y el barrido tampoco lo manda');
-    r = await PAP.decidirAntecedentes(rafa, pc.verificacion, 'adverse_final');
+    r = await PAP.decidirAntecedentes(rafa, pc.verificacion, 'adverse_final', 'Nota de la prueba');
     ok(!r.ok && /sigue abierta/.test(r.msg.es), `ni Confianza con la disputa abierta (${r.ok ? 'pasó' : r.msg.es})`);
+    // 5 dic (9w-12d; el mapa de Checkr) · «report.resumed» sigue a una PAUSA del reporte, no cierra la disputa: se anota «ignorado» y la disputa sigue abierta.
     const res = evento('report.resumed', { id: rep, object: 'report', status: 'complete' });
-    await PAP.recibirEvento(res.cuerpo, res.firma);
+    ok(await PAP.recibirEvento(res.cuerpo, res.firma) === 'ok' && (await v1(`select outcome from driver_background_events where event_id = $1`, [JSON.parse(res.cuerpo).id])).outcome === 'ignorado', 'report.resumed se anota «ignorado» (no es el cierre de la disputa)');
+    r = await PAP.decidirAntecedentes(rafa, pc.verificacion, 'adverse_final', 'Nota de la prueba');
+    ok(!r.ok && /sigue abierta/.test(r.msg.es), `con report.resumed la disputa SIGUE abierta para Confianza (${r.ok ? 'pasó' : r.msg.es})`);
+    // La disputa la cierra el reporte que vuelve completo (report.completed durante la disputa): la señal (revisado) y el cierre, juntos.
+    const corr = evento('report.completed', { id: rep, object: 'report', status: 'complete', result: 'clear' });
+    ok(await PAP.recibirEvento(corr.cuerpo, corr.firma) === 'ok', 'el proveedor corrige el reporte tras la disputa («clear»): eso la cierra');
+    const vc = await verif(pc.verificacion);
+    ok(vc.status === 'adverse_pending' && vc.revised_result === 'clear' && (await v1(`select dispute_closed_at is not null as x from driver_background_checks where id = $1::bigint`, [pc.verificacion])).x, `queda la señal para Confianza (revisado: ${vc.revised_result}), la disputa cerrada y nada se decide solo (${vc.status})`);
     ok((await PAP.barrerPapeles()).finales === 0 && (await verif(pc.verificacion)).status === 'adverse_pending', 'cerrada la disputa, el barrido SIGUE sin mandar el final: tras una disputa decide una persona');
     ok((await v1(`select antecedentes_adversa_final($1::bigint) as x`, [pc.verificacion])).x === 'adverse_pending', 'la función del barrido tampoco lo cierra (hubo disputa)');
-    const corr = evento('report.completed', { id: rep, object: 'report', status: 'complete', result: 'clear' });
-    ok(await PAP.recibirEvento(corr.cuerpo, corr.firma) === 'ok', 'el proveedor corrige el reporte tras la disputa («clear»)');
-    const vc = await verif(pc.verificacion);
-    ok(vc.status === 'adverse_pending' && vc.revised_result === 'clear', `queda la señal para Confianza (revisado: ${vc.revised_result}) y nada se decide solo (${vc.status})`);
     ok((await PAP.barrerPapeles()).finales === 0 && (await verif(pc.verificacion)).status === 'adverse_pending', 'con el reporte corregido, el barrido no manda el final');
     e = await falla(`select set_config('tl.antecedentes', '1', true); update driver_background_checks set status = 'adverse_final' where id = ${Number(pc.verificacion)}`);
     ok(!!e && /persona de Confianza/.test(e), `tras la disputa, el final por una regla (la marca de las funciones, sin persona) (${corto(e)})`);
@@ -140,7 +144,7 @@ async function base() {
     ok(!!e && /persona de Confianza/.test(e), `ni por alguien sin Confianza › aprobar (${corto(e)})`);
     e = await falla(`update driver_background_checks set revised_result = 'consider', revised_at = now() where id = $1::bigint`, [pc.verificacion]);
     ok(!!e && /los anota el proveedor/.test(e), `la señal del reporte corregido, escrita a mano (${corto(e)})`);
-    r = await PAP.decidirAntecedentes(rafa, pc.verificacion, 'adverse_final');
+    r = await PAP.decidirAntecedentes(rafa, pc.verificacion, 'adverse_final', 'Nota de la prueba');
     const vf = await verif(pc.verificacion);
     ok(r.ok && vf.status === 'adverse_final' && vf.decided_by === rafa.id, `el aviso final tras la disputa lo decide una persona de Confianza (${r.ok ? vf.status : r.msg.es})`);
     e = await conMarca(`update driver_background_checks set status = 'clear', decided_by = '${rafa.id}' where id = ${Number(pc.verificacion)}`);
@@ -216,13 +220,13 @@ async function base() {
     const dB0 = await subir(bea, 'license');
     const dB = await subir(bea, 'license');
     ok(dB0.ok && dB.ok && (await v1(`select status from driver_documents where id = $1::bigint`, [dB0.id])).status === 'replaced', 'subir otra vez el mismo tipo mientras está pendiente: el anterior queda reemplazado (uno pendiente por tipo)');
-    r = await PAP.revisarDocumento(sole, dB.id, { aprobar: true });
+    r = await PAP.revisarDocumento(sole, dB.id, { aprobar: true, nota: 'Nota de la prueba' });
     ok(!r.ok && /permiso/.test(r.msg.es), 'soporte (sin Repartidores › aprobar) no aprueba');
     e = await falla(`update driver_documents set status = 'approved', reviewed_by = $2::uuid where id = $1::bigint`, [dB.id, sole.id]);
     ok(!!e && /persona del equipo con permiso/.test(e), `la base, igual (${corto(e)})`);
     e = await falla(`update driver_documents set status = 'approved' where id = $1::bigint`, [dB.id]);
     ok(!!e, `aprobado sin persona (una regla) (${corto(e)})`);
-    r = await PAP.revisarDocumento(rafa, dB.id, { aprobar: false });
+    r = await PAP.revisarDocumento(rafa, dB.id, { aprobar: false, nota: 'Nota de la prueba' });
     ok(!r.ok && /motivo/.test(r.msg.es), 'rechazar sin el motivo de la lista');
     e = await falla(`update driver_documents set expires_on = expires_on + 365 where id = $1::bigint`, [dB.id]);
     ok(!!e, `alargar el vencimiento de un documento (${corto(e)})`);
@@ -270,9 +274,9 @@ async function base() {
     ok((await verif(po.verificacion)).status === 'clear' && (await estado(olga)).s === 'active', `y se aplica igual (en curso y después «clear»): ${(await verif(po.verificacion)).status}, ${(await estado(olga)).s}`);
     const ic = evento('invitation.completed', { id: po.inv, object: 'invitation', status: 'completed', candidate_id: co, report_id: 'rep_olga_9w5' });
     ok(await PAP.recibirEvento(ic.cuerpo, ic.firma) === 'ok' && (await verif(po.verificacion)).status === 'clear', 'la invitación completada que llega después no la mueve');
+    // 5 dic (9w-12d) · report.resumed (la vuelta de una pausa) sin disputa: no es un cierre, se anota «ignorado» y nada cambia.
     const res0 = evento('report.resumed', { id: 'rep_olga_9w5', object: 'report', status: 'complete' });
-    lanzo = await PAP.recibirEvento(res0.cuerpo, res0.firma).then(() => null, (x) => String(x.message));
-    ok(!!lanzo && /antes que la disputa/.test(lanzo), `el cierre de una disputa que no llegó: se lanza y se reintenta (${corto(lanzo)})`);
+    ok(await PAP.recibirEvento(res0.cuerpo, res0.firma) === 'ok' && (await verif(po.verificacion)).status === 'clear', 'report.resumed sin disputa: ignorado, la verificación no se mueve');
     // La cuenta de pagos es lo último en arreglarse: el barrido activa.
     const pia = await repartidor('Pia'); await papelesListos(pia);
     const pp = await pedir(pia);
@@ -301,6 +305,7 @@ async function base() {
 }
 
 // ── B. Los guardianes ──
+const M84 = 'packages/db/migrations/0284_papeles_antecedentes_cierre.sql'; // 5 dic (9w-12d): papeles_barrido y antecedentes_aplicar, su última definición
 const MIG = 'packages/db/migrations/0272_repartidor_papeles.sql', L = 'apps/web/lib/repartidor-papeles.ts', PR = 'apps/web/lib/antecedentes-proveedor.ts',
   RT = 'apps/web/app/api/repartidor/documento/[id]/route.ts', W = 'apps/web/app/api/repartidor/antecedentes/webhook/route.ts', TE = 'apps/web/lib/repartidor-terminos.ts', BA = 'apps/web/lib/barrido.ts';
 const ANCLA = 'export const MAX_DOC = 10 * 1024 * 1024;';
@@ -315,10 +320,12 @@ const casos = [
   ['documentoVencidoNoRecibe', 'los papeles sin los antecedentes', MIG, 'select driver_documentos_vigentes(u) and driver_antecedentes_vigentes(u)', 'select driver_documentos_vigentes(u)', true],
   ['documentoVencidoNoRecibe', 'lo que exige ser activo, sin los papeles', MIG, '  select driver_papeles_vigentes(u)\n     and exists', '  select true\n     and exists', true],
   ['documentoVencidoNoRecibe', 'al vencer no se pausa', MIG, "    update driver_profiles set indep_status = 'paused', indep_status_reason = falta where user_id = u;\n    return 'paused';", "    return 'paused';", true],
-  ['documentoVencidoNoRecibe', 'el barrido sin la red de seguridad', MIG, "limit lim loop\n    perform driver_indep_al_dia(u); np := np + 1;", "limit lim loop\n    np := np + 1;", true],
+  ['documentoVencidoNoRecibe', 'el barrido sin la red de seguridad', M84, "    if not driver_papeles_vigentes(u) then perform driver_indep_al_dia(u); np := np + 1; end if;", "    if not driver_papeles_vigentes(u) then np := np + 1; end if;", true],
+  ['documentoVencidoNoRecibe', 'la red de seguridad sin tope (todos cada minuto)', M84, "tanda integer := least(greatest(coalesce(lim, 500), 1), 200);", "tanda integer := 1000000;", true],
+  ['documentoVencidoNoRecibe', 'la red de seguridad sin su cursor (siempre los mismos)', M84, "  update papeles_barrido_marca set ultimo = case when n < tanda then null else ult::text end where k = 'activos';\n", '', true],
   ['documentoVencidoNoRecibe', 'el despacho (9w-4) sin mirar los papeles', MIG, FIN_MIG, alFinalMig("create or replace function driver_puede_recibir_indep(u uuid) returns boolean language sql stable as $$\n  select exists (select 1 from driver_profiles p where p.user_id = u and p.indep_status = 'active')\n$$;"), true],
   ['documentoVencidoNoRecibe', 'pedir la renovación pausa al activo', MIG, 'where c.user_id = u and c.completed_at is not null order by c.id desc limit 1', 'where c.user_id = u order by c.id desc limit 1', true],
-  ['documentoVencidoNoRecibe', 'el barrido no activa a quien ya cumple', MIG, 'and driver_indep_requisitos(p.user_id) limit lim loop', 'and false limit lim loop', true],
+  ['documentoVencidoNoRecibe', 'el barrido no activa a quien ya cumple', M84, "    if driver_indep_requisitos(u) and driver_indep_al_dia(u) = 'active' then act := act || u; end if;", "    if false then act := act || u; end if;", true],
   ['documentoVencidoNoRecibe', 'el código activa a mano', L, ANCLA, extra("export const sembrado = () => `update driver_profiles set indep_status = 'active' where user_id = $1`;"), true],
   ['documentoVencidoNoRecibe', 'el barrido central sin los papeles', BA, '        ["papeles", async () => (await import("./repartidor-papeles")).barrerPapeles()],\n', '', true],
   ['documentoVencidoNoRecibe', 'control: el despacho que llama a driver_papeles_vigentes', MIG, FIN_MIG, alFinalMig("create or replace function driver_puede_recibir_indep(u uuid) returns boolean language sql stable as $$\n  select driver_papeles_vigentes(u) and exists (select 1 from driver_profiles p where p.user_id = u and p.indep_status = 'active')\n$$;"), false],
@@ -346,12 +353,12 @@ const casos = [
   ['adversaEnDosPasos', 'tras la disputa, el final sin persona', MIG, "    if old.disputed_at is not null then\n      if not equipo", "    if false then\n      if not equipo", true],
   ['adversaEnDosPasos', 'el barrido manda el final tras la disputa', L, 'and k.disputed_at is null order by k.adverse_wait_until', 'and (k.disputed_at is null or k.dispute_closed_at is not null) order by k.adverse_wait_until', true],
   ['adversaEnDosPasos', 'la función del barrido cierra con disputa', MIG, "status = 'adverse_pending' and disputed_at is null;", "status = 'adverse_pending';", true],
-  ['adversaEnDosPasos', 'el reporte corregido mueve el estado', MIG, 'update driver_background_checks set revised_result = p_status, revised_at = now()', 'update driver_background_checks set status = p_status, revised_at = now()', true],
-  ['adversaEnDosPasos', 'Confianza manda el final con la disputa abierta', L, '    if (!k.cerrada) return no(', '    if (false) return no(', true],
-  ['adversaEnDosPasos', 'el proveedor aprueba un «consider»', MIG, "  if p_status = 'clear' and k.status <> 'pending' then return 'ignorado'; end if;", "  if p_status = 'clear' and k.status not in ('pending', 'consider') then return 'ignorado'; end if;", true],
+  ['adversaEnDosPasos', 'el reporte corregido mueve el estado', M84, 'update driver_background_checks set revised_result = p_status, revised_at = now()', 'update driver_background_checks set status = p_status, revised_at = now()', true],
+  ['adversaEnDosPasos', 'Confianza manda el final con la disputa abierta', L, '        if (!v.cerrada) return no(', '        if (false) return no(', true],
+  ['adversaEnDosPasos', 'el proveedor aprueba un «consider»', M84, "  if p_status = 'clear' and k.status <> 'pending' then return 'ignorado'; end if;", "  if p_status = 'clear' and k.status not in ('pending', 'consider') then return 'ignorado'; end if;", true],
   ['adversaEnDosPasos', 'la espera la escribe quien llama', MIG, 'new.pre_adverse_at := old.pre_adverse_at; new.adverse_wait_until := old.adverse_wait_until; ', '', true],
   ['adversaEnDosPasos', 'una espera de 2 días', MIG, "('antecedentes_espera_dias', 5, 30, 7,", "('antecedentes_espera_dias', 1, 30, 2,", true],
-  ['adversaEnDosPasos', 'la decisión adversa sin el aviso previo del proveedor', L, 'const av = await P.avisoPrevio(k.report_ref, `pre-${checkId}`);', 'const av = { ok: true };', true],
+  ['adversaEnDosPasos', 'la decisión adversa sin el aviso previo del proveedor', L, 'const av = await P.avisoPrevio(v.report_ref, `pre-${checkId}`);', 'const av = { ok: true };', true],
   ['adversaEnDosPasos', 'el código enciende la marca', TE, ANCLA_TE, extraTE("select set_config('tl.antecedentes', '1', true)"), true],
   ['adversaEnDosPasos', 'el código mueve el estado a mano', TE, ANCLA_TE, extraTE("update driver_background_checks set status = 'clear' where id = $1"), true],
   ['adversaEnDosPasos', 'control: el código anota los ids del proveedor', TE, ANCLA_TE, extraTE("update driver_background_checks set candidate_ref = $2 where id = $1 and status = 'invited'"), false],
@@ -372,7 +379,7 @@ const casos = [
   ['antecedentesWebhookFirmado', 'el evento repetido se vuelve a aplicar', L, '    if ((await c.query(`select 1 from driver_background_events where provider = $1 and event_id = $2`, [prov, e.id])).rowCount) return { r: "repetido" as const };\n', '', true],
   ['antecedentesWebhookFirmado', 'sin el índice único del evento', MIG, 'create unique index if not exists driver_background_events_una_vez', 'create index if not exists driver_background_events_una_vez', true],
   ['antecedentesWebhookFirmado', 'el simulador en producción', PR, 'return ENTORNO === "produccion" ? "apagado" : "simulador";', 'return "simulador";', true],
-  ['antecedentesWebhookFirmado', 'el webhook lee el JSON', W, 'const cuerpo = await req.text();', 'const cuerpo = JSON.stringify(await req.json());', true],
+  ['antecedentesWebhookFirmado', 'el webhook lee el JSON', W, 'const cuerpo = await leerTexto(req, MAX);', 'const cuerpo = JSON.stringify(await req.json());', true],
   ['antecedentesWebhookFirmado', 'otro archivo aplica eventos', TE, ANCLA_TE, extraTE('select antecedentes_aplicar($1, $2, $3, $4)'), true],
   ['antecedentesWebhookFirmado', 'control: otro archivo lee los eventos', TE, ANCLA_TE, extraTE('select outcome from driver_background_events where check_id = $1'), false],
 ];
