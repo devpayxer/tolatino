@@ -8,6 +8,7 @@
 --     persona vio, y la calificación (estrellas 1–5 y nota), UNA vez, solo de un Mandao entregado y del repartidor que llevó el último tramo entregado.
 -- (3) La propina de DESPUÉS de entregar (calificar con «más propina»): leg_charges.after_delivery. Un cobro vivo por tramo, tipo y momento (la de al pedir
 --     y la de después pueden convivir); la de después solo es propina, solo de un tramo entregado y solo de quien pagó el tramo.
+-- (3b) Cada cobro de un tramo queda en su operación (la base la pone desde el tramo).
 -- (4) Cancelar con el repartidor en camino (R-002 «Cancelar · $3»; plan §3.6): quien pide no pasa un tramo aceptado o «llegué a recoger» de un Mandao
 --     a cancelado sin el cobro de la cancelación ya cobrado (lo de la tarifa de SU cotización, entero al repartidor), salvo que esa tarifa no cobre
 --     cancelación (cancel_cents = 0). Antes de que un repartidor acepte, gratis; después de recoger, la máquina de estados ya no deja.
@@ -15,7 +16,8 @@
 --     entre que la persona vio el precio y pagó, se rechaza («tramo: la tarifa cambió») y la app vuelve a cotizar.
 -- (6) La plantilla del SMS con el link de la otra persona (mandao_link).
 -- compatible: las tablas son nuevas; leg_charges solo gana una columna con valor por defecto (la app anterior no la escribe y sus cobros quedan como
--- «al pedir», con la misma unicidad de antes: el índice nuevo incluye la columna) y un trigger que solo mira esa columna; el trigger nuevo de
+-- «al pedir», con la misma unicidad de antes: el índice nuevo incluye la columna), un trigger que solo mira esa columna y otro que pone la operación
+-- del tramo cuando no viene (la app anterior ya la manda en el viaje y la propina, y nunca otra); el trigger nuevo de
 -- delivery_legs solo aplica a quien pide un Mandao (la app anterior no tiene esa pantalla); tramo_atar_cotizacion conserva su firma y solo rechaza una
 -- cotización de una tarifa que ya no es la vigente (la app anterior cotiza y ata en el mismo momento).
 begin;
@@ -170,6 +172,21 @@ begin
 end $$;
 drop trigger if exists leg_charges_propina_despues on leg_charges;
 create trigger leg_charges_propina_despues before insert or update on leg_charges for each row execute function leg_charges_propina_despues();
+
+-- Cada cobro de un tramo queda en SU operación (la cancelación y la vuelta llegaban sin ella: «Tus Mandaos», el seguimiento y los reportes por
+-- operación no las veían). Si no viene, la pone la base desde el tramo; si viene otra, no entra. (Guardián cobroConSuOperacion.)
+create or replace function leg_charges_operacion() returns trigger language plpgsql as $$
+declare op bigint;
+begin
+  select l.operation_id into op from delivery_legs l where l.id = new.leg_id;
+  if op is null then return new; end if;
+  if new.operation_id is null then new.operation_id := op;
+  elsif new.operation_id <> op then raise exception 'leg_charges: la operación es la del tramo';
+  end if;
+  return new;
+end $$;
+drop trigger if exists leg_charges_operacion on leg_charges;
+create trigger leg_charges_operacion before insert on leg_charges for each row execute function leg_charges_operacion();
 
 -- ════════════════════ (4) Cancelar con el repartidor en camino ════════════════════
 create or replace function delivery_legs_cancelar_con_cargo() returns trigger language plpgsql as $$

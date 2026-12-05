@@ -529,7 +529,7 @@ export async function cancelarMandao(userId: string, numero: string, cargoVistoC
         where l.operation_id = $1::bigint and l.status in ('accepted', 'at_pickup') and r.cancel_cents > 0 order by l.seq`, [x.op])).rows;
     for (const l of L) {
       if (!l.drv) return cambio((await extraDe(userId, numero).then((y) => (y ? cargoCancelar(y.opEstado, y.tramos) : null))) ?? 0);
-      const c = await cobrarAlRepartidor({ tramo: l.id, clase: "cancel", quien: userId, pm: m.pm, llave: `mdo-cancel:${l.id}`, cotizacion: l.q, repartidor: l.drv, cliente: m.cliente });
+      const c = await cobrarAlRepartidor({ tramo: l.id, clase: "cancel", quien: userId, pm: m.pm, llave: `mdo-cancel:${l.id}`, cotizacion: l.q, repartidor: l.drv, cliente: m.cliente, operacion: x.op });
       if (!c.ok) return c;
     }
   }

@@ -255,8 +255,9 @@ async function asentarCobros(tramo: string): Promise<number> {
 
 /* Cancelación con el repartidor en camino (o la vuelta de lo que no se pudo entregar): su propio cargo, retenido y cobrado al momento, entero al
    repartidor (la base pone el monto de la tarifa de la cotización), y su asiento. */
-export async function cobrarAlRepartidor(x: { tramo: string | number; clase: "cancel" | "return"; quien: string; pm: string; llave: string; cotizacion: string | number; repartidor: string; cliente?: string | null }): Promise<{ ok: true; cobro: string; monto: number } | No> {
-  const r = await retenerTramo({ tramo: x.tramo, clase: x.clase, quien: x.quien, pm: x.pm, llave: x.llave, cotizacion: x.cotizacion, cliente: x.cliente });
+/* 9w-11s · `operacion`: la del tramo (el cargo queda en la operación, como el del viaje; sin ella, «Tus Mandaos» y los reportes por operación no lo ven). */
+export async function cobrarAlRepartidor(x: { tramo: string | number; clase: "cancel" | "return"; quien: string; pm: string; llave: string; cotizacion: string | number; repartidor: string; cliente?: string | null; operacion?: string | number | null }): Promise<{ ok: true; cobro: string; monto: number } | No> {
+  const r = await retenerTramo({ tramo: x.tramo, clase: x.clase, quien: x.quien, pm: x.pm, llave: x.llave, cotizacion: x.cotizacion, cliente: x.cliente, operacion: x.operacion ?? null });
   if (!r.ok) return r;
   if (r.estado !== "retenido") return no("El banco pide verificar este cobro.", "The bank asks to verify this charge.");
   const c = await cobrarTramo(r.cobro, x.repartidor);

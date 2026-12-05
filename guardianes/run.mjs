@@ -27408,6 +27408,21 @@ const guardianes = {
     }
   },
 
+  /* 5 dic (9w-11s) · cobroConSuOperacion: cada cobro de un tramo (leg_charges) queda en SU operación. La cancelación con el repartidor en camino llegaba
+     sin operación (cobrarAlRepartidor no la mandaba) y «Tus Mandaos», el seguimiento y los reportes por operación no la veían: la base la pone desde el
+     tramo cuando no viene y rechaza otra (0277, leg_charges_operacion), y cobrarAlRepartidor la pasa a retenerTramo. Al revés: alrevesMandaoCliente. */
+  cobroConSuOperacion() {
+    const G = "cobroConSuOperacion", MIG = "packages/db/migrations", RD = "apps/web/lib/repartidor-dinero.ts";
+    const f = ultimaFn("leg_charges_operacion").replace(/--.*$/gm, "");
+    if (!/select l\.operation_id into op from delivery_legs l where l\.id = new\.leg_id;/.test(f) || !/if new\.operation_id is null then new\.operation_id := op;/.test(f) || !/elsif new\.operation_id <> op then raise exception/.test(f))
+      falla(G, MIG, 0, "leg_charges_operacion: la operación del cobro es la de su tramo (la pone si falta, rechaza otra)");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    const ult = [...todo.matchAll(/(drop|create) trigger (?:if exists )?leg_charges_operacion\b[^;]*;/g)].pop();
+    if (!ult || ult[1] !== "create" || !/before insert on leg_charges for each row execute function leg_charges_operacion\(\)/.test(ult[0])) falla(G, MIG, 0, "falta el trigger leg_charges_operacion (antes de insertar)");
+    if (!existsSync(RD)) return falla(G, RD, 0, "falta");
+    if (!/operacion: x\.operacion \?\? null \}\);/.test(cuerpoFn(sinComent(RD), "cobrarAlRepartidor"))) falla(G, RD, 0, "cobrarAlRepartidor pasa la operación a retenerTramo");
+  },
+
   /* 3 dic (9w-3) · linkSoloHash: el link de la otra persona lleva un token de 128 bits al azar y la base guarda SOLO su hash (shipment_links.token_hash,
      sha256 en hex, único). Nada guarda el token en claro: ni una columna, ni un log. Se busca, se abre y se actúa por el hash. Al revés: alrevesTramos. */
   linkSoloHash() {
