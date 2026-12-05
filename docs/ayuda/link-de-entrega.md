@@ -65,7 +65,7 @@ Lo ves igual en el teléfono y en la computadora.
 - 9w-12j3: **tope por conexión** (`lib/link-ip.ts`, 0295): intentos fallidos por hora (`link_ip_fallos_hora`, 30 de fábrica, 5–200) y acciones por minuto
   (`link_ip_acciones_min`, 30, 5–120), en Configuración › Repartidor. La IP nunca se guarda: solo su huella HMAC con la llave del entorno (de IPv6, la red
   /64) en `link_ip_counts`, que se purga a las 2 horas (barrido «linksConexion»). La IP es la de nginx (X-Real-IP = CF-Connecting-IP solo desde los rangos
-  de Cloudflare). Sin IP (sin nginx delante: desarrollo) no hay tope por conexión. Guardián `linkTopePorConexion`.
+  de Cloudflare). Sin IP (sin nginx delante: desarrollo) no hay tope por conexión; en producción, una petición sin IP comparte una sola huella («sin-ip») y su tope. Guardián `linkTopePorConexion`.
 
 ## English
 

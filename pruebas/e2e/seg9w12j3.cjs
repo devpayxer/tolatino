@@ -48,6 +48,15 @@ async function parteA() {
     ok(/^[0-9a-f]{64}$/.test(hA ?? '') && hA !== sha(`link-ip:v4:${IP_A}`) && hA !== sha(IP_A), 'la huella es de 64 hex y lleva la llave (no es el sha256 de la IP: no se adivina)');
     ok(hA6 === hA6b && hA6 !== hB6, 'dos IPv6 de la misma /64: la misma huella; otra /64: otra');
     ok((await huellaDe(null)) === null && (await LIP.conexionPasa(null, true)) === 'ok', 'sin IP (sin nginx delante): no hay tope por conexión');
+    // Revisión de 9w-12j3 · En producción una petición sin IP (o con una que no se entiende) no queda sin tope: comparte la huella «sin-ip» y su tope.
+    // (La llave de producción es obligatoria: la del entorno de pruebas, ENT.sec, sirve aquí.)
+    const entornoAntes = process.env.TOLATINO_ENTORNO;
+    ENT.sec('DATOS_SECRET');
+    process.env.TOLATINO_ENTORNO = 'produccion';
+    let hSin = null, hRara = null, hConIp = null, pasaSin = null;
+    try { hSin = await huellaDe(null); hRara = await huellaDe('no-es-una-ip'); hConIp = await huellaDe(IP_A); pasaSin = await LIP.conexionPasa(hSin, false); }
+    finally { if (entornoAntes === undefined) delete process.env.TOLATINO_ENTORNO; else process.env.TOLATINO_ENTORNO = entornoAntes; }
+    ok(/^[0-9a-f]{64}$/.test(hSin ?? '') && hSin === hRara && hSin !== hConIp && pasaSin === 'ok', 'en producción, sin IP (o con una que no se entiende) hay tope igual: una huella compartida que la base cuenta');
     ok(/huella inválida/.test((await falla(`select link_ip_fallo($1)`, [IP_A])) ?? '') && /huella inválida/.test((await falla(`select link_ip_pasa($1, true)`, ['abc'])) ?? ''),
       'la base sola: una IP en claro (o cualquier cosa que no sea una huella) no entra');
 

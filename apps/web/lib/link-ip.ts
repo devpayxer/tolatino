@@ -12,7 +12,9 @@ import { db } from "./db";
    teléfono cambian el resto de la dirección). Se purga a las 2 horas (link_ip_purgar, en el barrido).
    De dónde sale la IP: lib/cuenta.ts › ipCliente (X-Real-IP). En el servidor la pone nginx con la IP real: CF-Connecting-IP SOLO si la conexión viene de
    un rango publicado de Cloudflare (infra/pruebas/deploy.sh › origen_https: set_real_ip_from + real_ip_header), así que nadie la inventa desde fuera.
-   Sin IP (solo pasa sin nginx delante: desarrollo y pruebas) no hay tope por conexión; los demás topes siguen. Guardián linkTopePorConexion. */
+   Sin IP (solo pasa sin nginx delante: desarrollo y pruebas) no hay tope por conexión; los demás topes siguen. En PRODUCCIÓN una petición sin IP (o con una
+   que no se entiende: nginx mal puesto, una cabecera rara) no queda sin tope: todas comparten UNA huella («sin-ip») y su tope (revisión de 9w-12j3: lo que
+   cuida un tope no se abre porque falte la cabecera). Guardián linkTopePorConexion. */
 
 /* La red de una IP: IPv4 entera; IPv6 su /64 (las cuatro primeras partes); una IPv4 escrita como IPv6 (::ffff:a.b.c.d) es la IPv4. null si no es una IP. */
 export function redDeIp(ip: string): string | null {
@@ -30,9 +32,10 @@ export function redDeIp(ip: string): string | null {
   return `v6:${g.slice(0, 4).map((x) => parseInt(x, 16).toString(16)).join(":")}::/64`;
 }
 
-/* La huella de la conexión de esta petición (null sin IP). */
+/* La huella de la conexión de esta petición (sin IP: null fuera de producción; en producción, la huella compartida «sin-ip»). */
 export async function conexionLink(): Promise<string | null> {
   const ip = await ipCliente(), red = ip ? redDeIp(ip) : null;
+  if (!red && process.env.TOLATINO_ENTORNO === "produccion") return huella("link-ip:sin-ip");
   return red ? huella(`link-ip:${red}`) : null;
 }
 

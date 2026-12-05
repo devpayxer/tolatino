@@ -30388,7 +30388,7 @@ const guardianes = {
     const G = "linkTopePorConexion", LI = "apps/web/lib/link-ip.ts", K = "apps/web/app/envio/[token]/acciones.ts", PG = "apps/web/app/envio/[token]/page.tsx", BA = "apps/web/lib/barrido.ts", MIG = "packages/db/migrations";
     for (const f of [LI, K, PG, BA]) if (!existsSync(f)) return falla(G, f, 0, "falta");
     const li = sinComent(LI), cx = cuerpoFn(li, "conexionLink");
-    if (!/const ip = await ipCliente\(\), red = ip \? redDeIp\(ip\) : null;\s+return red \? huella\(`link-ip:\$\{red\}`\) : null;/.test(cx)) falla(G, LI, 0, "conexionLink: la IP de ipCliente, su red y a la base solo su huella (huella(`link-ip:…`))");
+    if (!/const ip = await ipCliente\(\), red = ip \? redDeIp\(ip\) : null;\s+if \(!red && process\.env\.TOLATINO_ENTORNO === "produccion"\) return huella\("link-ip:sin-ip"\);\s+return red \? huella\(`link-ip:\$\{red\}`\) : null;/.test(cx)) falla(G, LI, 0, "conexionLink: la IP de ipCliente, su red y a la base solo su huella (huella(`link-ip:…`)); en producción, sin IP no queda sin tope (la huella compartida «sin-ip»)");
     if (!/return `v6:\$\{g\.slice\(0, 4\)/.test(cuerpoFn(li, "redDeIp"))) falla(G, LI, 0, "redDeIp: de IPv6 solo la red /64 (las cuatro primeras partes)");
     const qs = [...li.matchAll(/\.query(?:<[^>]*>)?\(`([^`]*)`(?:, (\[[^\]]*\]))?\)/g)];
     if (qs.length < 3 || qs.some((m) => !/^select link_ip_(pasa\(\$1, \$2\)|fallo\(\$1\)|purgar\(\)) /.test(m[1] + " ") || /\bip\b/.test(m[2] ?? ""))) falla(G, LI, 0, "a la base solo van link_ip_pasa, link_ip_fallo y link_ip_purgar, con la huella (h), nunca la IP");
