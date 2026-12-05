@@ -49,6 +49,14 @@ Resumen para el teléfono: solo lo que sigue abierto, con la opción que se tom�
   retenida; la bienvenida con una zona de otra ciudad ya no guarda la ciudad. **Te toca decidir:** si «soltar antes de recoger» seguido cuenta para
   sanciones, y cuántas veces (hoy no cuenta y la pantalla dice que no es una sanción).
 
+- **5 dic · Mandao de quien lo pide (9w-11).** Mirar en el teléfono y en la computadora, con Marisol: Mandao › inicio, los 5 pasos (quién lo recibe,
+  qué mandas con foto, cuándo, revisar y pagar), el seguimiento hasta «Entregado», calificar con propina y cancelar con un repartidor en camino (cobra
+  $3, entero para el repartidor). Y el link que le llega por SMS a la otra persona (sin cuenta): pone su dirección con el pin y ve el código.
+  **Te toca decidir (mientras, lo más seguro):** (1) «que la ponga ella»: se cobra al precio cotizado cuando llega la dirección y, si el cobro falla, el
+  Mandao se cancela solo; (2) programar hasta 6 días; (3) la propina al pedir va al primer tramo y la de después al repartidor del último; (4) se califica
+  el Mandao, no cada tramo; (5) el cargo por cancelar solo en Mandao, no en Envíos de negocio; (6) «Tu gente» es lista propia, aparte de tus direcciones;
+  (7) la propina que sale marcada es $3: ¿marcada o que la persona elija siempre?
+
 ## Lo que te toca, en orden (actualizado 15 nov)
 El código está construido y probado contra simuladores. Lo que falta para abrir depende de cuentas tuyas o de terceros. Las llaves van siempre por el
 **formulario seguro de secretos del entorno** (nunca por el chat); cada paquete trae su lista de toques para el teléfono (`docs/diseno/plan/fase9-apertura.md`,

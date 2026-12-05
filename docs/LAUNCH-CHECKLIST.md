@@ -5931,6 +5931,21 @@ hecha o apagada por su interruptor con la decisión del fundador._
 - [ ] **→ 9w-12** · **El reparto de la punta a punta (5 dic):** con adm9w9b la parte más larga queda 14 % sobre la media (688 s contra 602 s); pasado el
       10 %, `repartir.mjs --rebalancear` en un commit propio con su confirmación.
 
+- [ ] **→ 9w-12** · **Mandao: la tarjeta guardada en Stripe (9w-11s):** adjuntar el método de pago al cliente (pm attach) para los cobros fuera de
+      sesión (cancelación con cargo, propina de después, cobro de «que la ponga ella»); hoy probado contra el simulador.
+- [ ] **→ 9w-12** · **Mandao «cada semana» (9w-11s):** la fila de repetición existe; falta el barrido que crea cada Mandao de la semana.
+- [ ] **→ 9w-12** · **Cancelación a medias (revisión de 9w-11s):** si el banco no contesta a mitad de una cancelación cobrada, el tramo queda congelado
+      (no avanza a «Recogí») hasta que la persona reintenta (la misma llave no cobra dos veces). El barrido que la termine o la suelte, y qué pasa con un
+      cobro de cancelación vivo si el repartidor suelta el tramo.
+- [ ] **→ 9w-12** · **Captura del cobro del Mandao al «Recogí»** (9w-11s).
+- [ ] **→ 9w-12** · **La foto de lo que mandas (9w-11p):** queda con dueña «mandao» y no se enlaza a la operación; la purga de huérfanas tiene que
+      tratarla.
+- [ ] **→ 9w-12** · **El total con propina (9w-11p):** `cotizarMandao` no lo devuelve y `lib/mandao-vista.ts` lo suma (en el servidor); que lo devuelva la
+      cotización y quitar la suma.
+- [ ] **→ diseño** · **Mandao sin pieza de diseño (9w-11p; no se inventaron):** mapa del seguimiento (y la ruta en vivo de un tramo), chat con el
+      repartidor (hoy solo «Llamar»), «déjenlo en la puerta» en el link, pago por el link del cliente de un Envío de negocio y la entrada a /mandao desde
+      el inicio.
+
 ## Confirmación programada del 3 dic (47199074230) — encargo «noche» (4 dic), lo que quedó anotado
 La causa común de casi todas sus rojas en iPhone SE y iPad: la ruta de `pruebas/lib/sin-internet-precarga.cjs` en WebKit (interceptaba todo,
 apagaba la caché y cortaba ~1 de cada 10 cuerpos multipart: «[subida] sin archivo»). Ya no hay ruta en WebKit (proxy local por navegador,
