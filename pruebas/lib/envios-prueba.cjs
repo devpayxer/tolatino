@@ -32,7 +32,9 @@ function montar(B) {
   const E = cargar('apps/web/lib/reparto-envios.ts', { './db': B, './cifrado': CIF, './cuenta': { normalizarTelefono: normalizar }, './reparto-tarifas': T, './admin': {}, './ruta-servidor': {},
     // 9w-11s · Tras la dirección por el link, un Mandao se retiene con su tarjeta (mandao-cliente.ts › trasLaDireccion): aquí no hay pago del Mandao (lo
     // prueban mdo9w11s y alrevesMandaoCliente con pruebas/lib/mandao-prueba.cjs).
-    './mandao-cliente': { __esModule: true, trasLaDireccion: async () => {} } });
+    './mandao-cliente': { __esModule: true, trasLaDireccion: async () => {} },
+    // 9w-12h2 · La dirección del link pasa por el ubicador (direcciones.ts › puntoFinal): aquí, el pin que vino (el de verdad lo prueba mdo9w12h2).
+    './direcciones': { puntoFinal: async (_d, _calle, _zip, pin) => (pin ? { error: false, lat: pin.lat, lng: pin.lng } : { error: true }) } });
   return { T, CIF, E };
 }
 

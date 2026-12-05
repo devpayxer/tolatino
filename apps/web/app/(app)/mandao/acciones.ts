@@ -4,6 +4,7 @@ import { misDirecciones } from "@/lib/direcciones";
 import { llamadaDisponible, pedirLlamada } from "@/lib/llamada";
 import { agregarContacto, cancelarMandao, calificarMandao, cotizarMandao, linkParaCompartir, mandarLink, pedirMandao, quitarCadaSemana, repetirCadaSemana, repetirMandao, type BorradorMandao, type PedidoMandao } from "@/lib/mandao-cliente";
 import { vistaCot, ventanaISO } from "@/lib/mandao-vista";
+import { dentroDelTope } from "@/lib/topes";
 import { ubicacion } from "@/lib/ubicacion";
 import { uuid } from "@/lib/uuid";
 import type { Bi, Cot, Entrada, Pedido } from "./tipos";
@@ -42,9 +43,12 @@ export async function mAgregarGente(nombre: string, apodo: string, telefono: str
   const r = await agregarContacto(u.id, { nombre: String(nombre ?? ""), comoLeDices: String(apodo ?? "").trim() || null, telefono: String(telefono ?? ""), ciudad: (await ubicacion(u)).c.id });
   return r.ok ? { ok: true, id: r.id } : r;
 }
+/* 9w-12h2 (M6) · Cada cotización mide la ruta en el servidor y deja su fila: hasta COTIZAR_MIN por persona en un minuto (compartido entre procesos). */
+const COTIZAR_MIN = 30;
 export async function mCotizar(e: Entrada): Promise<Cot> {
   const u = await quien();
   if (!u) return SIN;
+  if (!(await dentroDelTope("mandao_cotizar", u.id, COTIZAR_MIN))) return no("Muchos precios seguidos. Espera un minuto.", "Too many prices in a row. Wait a minute.");
   const b = await borrador(u.id, e);
   if (!b.ok) return b;
   const r = await cotizarMandao(u.id, b.b);
@@ -54,13 +58,16 @@ export async function mCotizar(e: Entrada): Promise<Cot> {
 export async function mPedir(e: Entrada): Promise<Pedido> {
   const u = await quien();
   if (!u) return SIN;
+  // Revisión de 9w-12h2 · Pedir con un precio viejo vuelve a cotizar (mide la ruta y deja su fila): cuenta en el mismo tope que cotizar.
+  if (!(await dentroDelTope("mandao_cotizar", u.id, COTIZAR_MIN))) return no("Muchos intentos seguidos. Espera un minuto.", "Too many tries in a row. Wait a minute.");
   const b = await borrador(u.id, e);
   if (!b.ok) return b;
   if (!/^\d{1,18}$/.test(String(e.lista ?? ""))) return no("Acepta la lista de lo que no se manda.", "Accept the list of items that can't be sent.");
   const ventana = e.cuando === "later" ? ventanaISO(e.dia, e.hora) : null;
   if (e.cuando === "later" && !ventana) return no("Escoge el día y la hora.", "Pick the day and time.");
   const p: PedidoMandao = { ...b.b, que: String(e.que ?? ""), categoria: e.categoria as PedidoMandao["categoria"], tamano: e.tamano, cuando: e.cuando, ventana, acepto: e.acepto === true, lista: e.lista,
-    fotoId: e.tipo === "send" && UU.test(String(e.fotoId ?? "")) ? e.fotoId : null, propinaCents: PROP(e.propinaCents), pm: String(e.pm ?? ""), cotizaciones: (e.cotizaciones ?? []).map(String), totalVistoCents: Number(e.totalVistoCents) || 0, nota: typeof e.nota === "string" ? e.nota.slice(0, 400) : null,
+    fotoId: e.tipo === "send" && UU.test(String(e.fotoId ?? "")) ? e.fotoId : null, propinaCents: PROP(e.propinaCents), pm: String(e.pm ?? ""), cotizaciones: (e.cotizaciones ?? []).map(String), totalVistoCents: Number(e.totalVistoCents) || 0,
+    topeVistoCents: Number.isInteger(e.topeVistoCents) ? Number(e.topeVistoCents) : null, nota: typeof e.nota === "string" ? e.nota.slice(0, 400) : null,
     repetir: !!e.semana && e.cuando === "later", clave: UU.test(String(e.clave ?? "")) ? e.clave : uuid() };
   const r = await pedirMandao(u.id, p);
   if (r.ok) return { ok: true, numero: r.numero };

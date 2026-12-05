@@ -2,6 +2,7 @@
 import { dispositivo } from "@/lib/cuenta";
 import { pedirLlamadaDesdeLink } from "@/lib/llamada";
 import { ventanaISO } from "@/lib/mandao-vista";
+import { dentroDelTope } from "@/lib/topes";
 import { headers } from "next/headers";
 import { actuarLink, verLink, type Lugar } from "@/lib/reparto-envios";
 
@@ -24,9 +25,13 @@ export async function lkAbrir(token: string): Promise<{ ok: boolean }> {
   return { ok: (await verLink(String(token), disp)).ok };
 }
 
+/* 9w-12h2 (M6) · Confirmar cotiza en el servidor (la ruta de cada tramo): hasta CONFIRMAR_MIN intentos por link en un minuto (la clave es la huella del
+   token: topes.ts nunca guarda el dato). Sin cuenta: nada de esto lee una sesión. */
+const CONFIRMAR_MIN = 10;
 export async function lkConfirmar(token: string, d: { calle?: string; apto?: string; zip?: string; notas?: string; lat?: number; lng?: number; dia?: string; hora?: number }): Promise<{ ok: true } | { ok: false; msg: Bi }> {
   const disp = await dispositivo(false);
   if (!disp || !TOKEN.test(String(token ?? ""))) return FIN;
+  if (!(await dentroDelTope("link_confirmar", `link:${token}`, CONFIRMAR_MIN))) return no("Muchos intentos seguidos. Espera un minuto.", "Too many tries in a row. Wait a minute.");
   const lugar: Lugar | null = d.calle && Number.isFinite(d.lat) && Number.isFinite(d.lng)
     ? { calle: String(d.calle).slice(0, 120), apto: d.apto ? String(d.apto).slice(0, 20) : null, zip: String(d.zip ?? ""), notas: d.notas ? String(d.notas).slice(0, 160) : null, punto: { lat: Number(d.lat), lng: Number(d.lng) } } : null;
   const ventana = d.dia ? ventanaISO(String(d.dia), Number(d.hora)) : null;

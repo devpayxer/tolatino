@@ -19,7 +19,7 @@ export const cuandoVentana = (v: { desde: string; hasta: string }) => {
 };
 
 export const vistaGente = (c: Contacto): Gente => ({ id: c.id, nombre: c.nombre, apodo: c.comoLeDices || c.primero, tel: c.tel, calle: c.direccion ? `${c.direccion.calle}${c.direccion.apto ? `, ${c.direccion.apto}` : ""}` : null, conDireccion: !!c.direccion, lejos: c.lejos });
-const FASE: Record<EstadoMandao, Fase> = { esperando: "esperando", programado: "programado", buscando: "buscando", va_a_recoger: "recogiendo", recogiendo: "recogiendo", en_camino: "en_camino", entregado: "entregado", devuelto: "entregado", sin_repartidor: "sin_repartidor", cancelado: "cancelado" };
+const FASE: Record<EstadoMandao, Fase> = { esperando: "esperando", programado: "programado", buscando: "buscando", va_a_recoger: "recogiendo", recogiendo: "recogiendo", en_camino: "en_camino", volviendo: "volviendo", entregado: "entregado", devuelto: "devuelto", sin_repartidor: "sin_repartidor", cancelado: "cancelado" };
 export const faseDe = (e: EstadoMandao): Fase => FASE[e];
 export const vistaFila = (f: FilaSrv): FilaMandao => ({ numero: f.numero, que: f.que, fase: FASE[f.estado], para: f.origen ? `${f.origen.primero} → ${f.persona.primero}` : f.persona.primero, iniciales: (f.origen ?? f.persona).iniciales, total: usd(f.totalCents) });
 export const vistaSemana = (s: CadaSemana): Semana => ({ id: s.id, que: `${s.que} · ${s.persona.primero}`, pausa: s.estado === "paused",
@@ -38,8 +38,13 @@ export function vistaCot(c: CotizacionMandao): Cot {
   if (dos) L.push({ k: "vuelta", es: "Vuelta", en: "Return", cents: dos.precioCents, sub: { es: "El mismo viaje de regreso", en: "The same trip back" } });
   if (c.propinaCents) L.push({ k: "propina", es: "Propina", en: "Tip", cents: c.propinaCents });
   const visto = c.totalConPropinaCents;
+  // 9w-12h2 (M4) · «La pone la otra persona»: sin precio todavía, pero con lo MÁS que puede costar (del servidor: topeCents y topeConPropinaCents).
+  if (c.sinPrecio && c.topeCents != null) L.unshift({ k: "tope", es: "Viaje · como máximo", en: "Trip · at most", cents: c.topeCents,
+    sub: { es: "El precio exacto sale cuando ponga su dirección. Nunca más que esto.", en: "The exact price is set once they add their address. Never more than this." } });
   if (!c.sinPrecio) L.push({ k: "total", es: "Total", en: "Total", cents: visto });
-  return { ok: true, maxMillas: c.maxMillas, millas: uno?.millas ?? null, sinPrecio: c.sinPrecio, lineas: L, viajeCents: c.sinPrecio ? null : c.totalCents, totalVistoCents: visto, cotizaciones: c.tramos.map((t) => t.cotizacion), vence: c.vence };
+  else if (c.topeConPropinaCents != null) L.push({ k: "total", es: "Total · como máximo", en: "Total · at most", cents: c.topeConPropinaCents });
+  return { ok: true, maxMillas: c.maxMillas, millas: uno?.millas ?? null, sinPrecio: c.sinPrecio, lineas: L, viajeCents: c.sinPrecio ? null : c.totalCents, totalVistoCents: visto, cotizaciones: c.tramos.map((t) => t.cotizacion), vence: c.vence,
+    tope: c.sinPrecio && c.topeCents != null && c.topeConPropinaCents != null ? { cents: c.topeCents, conPropinaCents: c.topeConPropinaCents } : null };
 }
 
 /* 9w-12c · Tras calificar: cada propina por su nombre (la de al pedir y la de después), para que «la propina que agregaste no pasó» nunca quede encima de
@@ -69,7 +74,7 @@ export function vistaSeg(s: SeguimientoMandao, e: EnvioVisto | null, o: { mandao
     repartidor: s.repartidor, tramoId: t?.id ?? null, llamar: o.llamar, foto: s.fotoRecogida ? `/api/mandao/foto?numero=${encodeURIComponent(s.numero)}&tramo=${s.tramo.seq}` : null,
     calificado: s.calificar.hecho ? { estrellas: s.calificar.hecho.estrellas } : null, puedeCalificar: s.calificar.se,
     cancelar: s.cancelar.se ? { cargoCents: s.cancelar.cargoCents, cargo: s.cancelar.cargoCents ? usd(s.cancelar.cargoCents) : null } : null,
-    semana: s.cadaSemana && s.cadaSemana.estado === "active" ? { id: s.cadaSemana.id } : null, link: s.esperaLink, puedeSemana: s.estado === "programado" && !s.cadaSemana };
+    semana: s.cadaSemana && s.cadaSemana.estado === "active" ? { id: s.cadaSemana.id } : null, link: s.esperaLink, retenido: s.retenido, puedeSemana: s.estado === "programado" && !s.cadaSemana };
 }
 
 /* La hora de Nueva York (las cinco ciudades están en el Este): «2026-12-06» y 12 → de 12:00 a 14:00 de ese día, en UTC. Sirve a la app y al link. */

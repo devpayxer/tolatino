@@ -1,6 +1,7 @@
 import "server-only";
-import { descifrar } from "./cifrado";
+import { descifrar, huella } from "./cifrado";
 import { db } from "./db";
+import { destinoEEUU } from "./llamada-puente";
 
 /* 9w-11s · El SMS con el link de la otra persona de un Mandao (plan §5.3: «Llega por WhatsApp o SMS»; mensaje pagado, PLAN §8). El ÚNICO archivo que
    descifra el teléfono de la otra persona de un envío para mandarle algo (guardianes telefonoNuncaSale y privacidadSalud): lo lee por
@@ -14,13 +15,41 @@ const FABRICA = {
   en: "{quien} is sending you a Mandao on To'Latino. See it here: {enlace}",
 };
 
+type Bi = { es: string; en: string };
+/* 9w-12h2 (M1) · El SMS con el link sale SOLO a un teléfono de EE. UU. continental (la misma lista blanca que el puente de las llamadas:
+   llamada-puente.ts › destinoEEUU) y con tope: por quien lo manda (en 24 horas) y por el número que lo recibe (en 24 horas y en 7 días), con los topes de
+   Configuración › Repartidor (0289 › mandao_link_cupo; la base lo vuelve a exigir al nacer el link: shipment_links_cupo). null = cabe; si no, por qué.
+   Guardián mandaoSmsConTope. */
+const TOPE: Record<string, Bi> = {
+  persona: { es: "Ya mandaste muchos links hoy. Intenta mañana.", en: "You've sent a lot of links today. Try tomorrow." },
+  destino_dia: { es: "Esa persona ya recibió varios links hoy. Intenta mañana.", en: "That person already got several links today. Try tomorrow." },
+  destino_semana: { es: "Esa persona ya recibió varios links esta semana. Intenta en unos días.", en: "That person already got several links this week. Try again in a few days." },
+};
+export const SOLO_EEUU: Bi = { es: "Solo mandamos el link a teléfonos de EE. UU.", en: "We only send the link to U.S. phone numbers." };
+export async function cupoDelLink(userId: string, tel: string | null | undefined): Promise<Bi | null> {
+  if (!tel || !destinoEEUU(tel)) return SOLO_EEUU;
+  const t = (await db().query<{ t: string | null }>(`select mandao_link_cupo($1::uuid, $2) as t`, [userId, huella(tel)])).rows[0]?.t ?? null;
+  return t ? (TOPE[t] ?? TOPE.persona!) : null;
+}
+/* Lo mismo para un Mandao ya pedido («Reenviar link»): el teléfono se descifra aquí y no sale de aquí. */
+export async function cupoDelMandao(userId: string, opId: string): Promise<Bi | null> {
+  const enc = (await db().query<{ t: Buffer | null }>(`select mandao_telefono_para_link($1::uuid, $2::bigint) as t`, [userId, opId])).rows[0]?.t ?? null;
+  return cupoDelLink(userId, descifrar(enc));
+}
+/* El nombre de quien manda, en el SMS: SOLO su primer nombre, de letras (sin números, signos ni espacios) y corto. Antes cabían 30 letras con espacios y
+   puntos: «Banco Chase. Verifica tu cuenta» salía en el SMS con el número de To'Latino. */
+export function nombreParaSms(de: string | null | undefined): string {
+  const w = (String(de ?? "").normalize("NFC").trim().split(/\s+/)[0] ?? "").replace(/[^\p{L}]/gu, "").slice(0, 15);
+  return w.length >= 2 ? w.charAt(0).toLocaleUpperCase("es") + w.slice(1).toLocaleLowerCase("es") : "Alguien";
+}
+
 export async function mandarLinkSms(userId: string, opId: string, ruta: string, de: string, ciudad: string): Promise<boolean> {
   if (!/^\/envio\/[A-Za-z0-9_-]{22}$/.test(ruta)) return false;
   const enc = (await db().query<{ t: Buffer | null }>(`select mandao_telefono_para_link($1::uuid, $2::bigint) as t`, [userId, opId])).rows[0]?.t ?? null;
   const tel = descifrar(enc);
-  if (!tel) return false;
+  if (!tel || !destinoEEUU(tel)) return false;
   const t = (await db().query<{ body: { es: string; en: string } }>(`select body from notif_templates where key = 'mandao_link'`).catch(() => ({ rows: [] }))).rows[0]?.body;
-  const quien = String(de ?? "").replace(/[^\p{L} .'-]/gu, "").trim().slice(0, 30) || "Alguien";
+  const quien = nombreParaSms(de);
   const enlace = `${BASE_URL()}${ruta}`;
   // Sin {enlace} el SMS no serviría: se usa el de fábrica.
   const llenar = (x: string | undefined, f: string) => ((x && x.includes("{enlace}") ? x : f).replace(/\{quien\}/g, quien).replace(/\{enlace\}/g, enlace));

@@ -3,6 +3,7 @@ import { cifrar, descifrar, huella } from "./cifrado";
 import { normalizarTelefono } from "./cuenta";
 import { db } from "./db";
 import { puntoFinal } from "./direcciones";
+import { destinoEEUU } from "./llamada-puente";
 import type { Punto } from "./ruta-servidor";
 
 /* 9w-11s · «Tu gente» (mandao_contacts, 0277): las personas a quienes alguien manda o de quienes recibe un Mandao. Privada de cada persona: solo la ve
@@ -62,7 +63,8 @@ export async function agregarContacto(userId: string, c: ContactoNuevo): Promise
   const apodo = c?.comoLeDices ? limpio(c.comoLeDices, 40) : null;
   if (apodo && apodo.length > 20) return no("«Cómo le dices» va hasta 20 letras.", "\"What you call them\" goes up to 20 characters.");
   const tel = normalizarTelefono(String(c?.telefono ?? ""));
-  if (!tel) return no("Escribe un teléfono de EE. UU. de 10 números.", "Enter a 10-digit U.S. phone number.");
+  // 9w-12h2 (M1) · Solo un teléfono de EE. UU. continental (la lista blanca de llamada-puente.ts › destinoEEUU): el link sale por SMS a este número.
+  if (!tel || !destinoEEUU(tel)) return no("Escribe un teléfono de EE. UU. de 10 números.", "Enter a 10-digit U.S. phone number.");
   const yo = (await db().query<{ tel: string | null }>(`select phone as tel from users where id = $1::uuid`, [userId])).rows[0];
   if (!yo) return no("Entra a tu cuenta.", "Sign in to your account.");
   if (yo.tel === tel) return no("Ese es tu propio teléfono.", "That's your own phone number.");

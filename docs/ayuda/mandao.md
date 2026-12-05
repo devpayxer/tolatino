@@ -37,9 +37,9 @@ mismos lugares, lo mismo, el mismo detalle, la misma propina y la misma tarjeta,
 | Caso | Qué pasa |
 |---|---|
 | La otra persona no pone su dirección u hora | El Mandao espera; nadie lo recoge hasta que la ponga. Puedes mandarle el link otra vez (el anterior deja de servir). |
-| Nadie acepta el viaje | Queda «sin repartidor» y puedes volver a buscar o cancelar. |
+| Nadie acepta el viaje | Ves **Nadie lo tomó** (ya no se sigue buscando). No se cobra: lo retenido se suelta. Si todavía no se soltó, te lo decimos y nuestro equipo lo revisa. Puedes cancelarlo y pedirlo otra vez. **Tu código** deja de verse (no hay repartidor a quien dárselo); tampoco se ve cuando va de vuelta. |
 | Cancelas con el repartidor en camino | Cuesta el cargo de cancelación de tu ciudad (de fábrica $3), entero para el repartidor, y lo ves antes de confirmar. Antes de que alguien acepte, es gratis. Ya recogido, no se cancela. |
-| Nadie abre en la entrega | El repartidor espera 5 minutos y lo devuelve al lugar de recogida, con una foto. La vuelta al origen se cobra con la tarjeta del Mandao: la tarifa del repartidor de ese viaje, sin cargo de To'Latino, entera para él. Se aparta al empezar la vuelta, se cobra cuando la deja y te avisamos con el monto. |
+| Nadie abre en la entrega | El repartidor espera 5 minutos y lo devuelve al lugar de recogida, con una foto. Ves **Va de vuelta** y después **Devuelto** (no «Entregado»). La vuelta al origen se cobra con la tarjeta del Mandao: la tarifa del repartidor de ese viaje, sin cargo de To'Latino, entera para él. Se aparta al empezar la vuelta, se cobra cuando la deja y te avisamos con el monto. |
 | La tarjeta no pasa al cobrar esa vuelta | No se cobra nada solo y To'Latino lo revisa con el repartidor. |
 | Pediste con vuelta y la ida no se entregó | La vuelta se cancela sola y lo que se apartó en tu tarjeta para ella se libera. |
 | El código se escribe mal 5 veces | Se bloquea y soporte confirma la entrega. |
@@ -101,9 +101,9 @@ places, the same item, note, tip and card, at that day's price. We tell you if a
 | Case | What happens |
 |---|---|
 | The other person doesn't add their address or time | The Mandao waits; nobody picks it up until they do. You can send the link again (the old one stops working). |
-| Nobody accepts the trip | It shows «no driver» and you can search again or cancel. |
+| Nobody accepts the trip | You see **No driver took it** (the search is over). Nothing is charged: the hold is released. If it has not been released yet, we tell you and our team looks into it. You can cancel it and order again. **Your code** is no longer shown (there is no driver to give it to); it is not shown on the way back either. |
 | You cancel with the driver on the way | It costs your city's cancellation fee (by default $3), all for the driver, and you see it before confirming. Before anyone accepts, it's free. Once picked up, it can't be canceled. |
-| Nobody answers at drop-off | The driver waits 5 minutes and returns it to the pickup place, with a photo. The trip back is charged to the Mandao's card: that trip's driver rate, with no To'Latino fee, all for the driver. It is set aside when the trip back starts, charged when it is dropped off, and we tell you the amount. |
+| Nobody answers at drop-off | The driver waits 5 minutes and returns it to the pickup place, with a photo. You see **On the way back** and then **Returned** (not «Delivered»). The trip back is charged to the Mandao's card: that trip's driver rate, with no To'Latino fee, all for the driver. It is set aside when the trip back starts, charged when it is dropped off, and we tell you the amount. |
 | The card doesn't go through for that trip back | Nothing is charged on its own and To'Latino reviews it with the driver. |
 | You ordered a return and the first trip wasn't delivered | The return is canceled on its own and what was set aside on your card for it is released. |
 | The code is typed wrong 5 times | It locks and support confirms the delivery. |
