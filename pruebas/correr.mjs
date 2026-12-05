@@ -140,6 +140,10 @@ if (flag("--comprobar")) { console.log(`✓ --comprobar: ${sel.length} prueba(s)
 /* Playwright: el del repo si lo hay; si no, el global (npm root -g). */
 let NODE_PATH = process.env.NODE_PATH ?? "";
 try { execSync("node -e \"require.resolve('playwright')\"", { cwd: RAIZ, stdio: "ignore" }); } catch { NODE_PATH = [NODE_PATH, execSync("npm root -g", { encoding: "utf8" }).trim()].filter(Boolean).join(":"); }
+/* 5 dic (BF) · Lo que el CI pone en NODE_PATH (.github/actions/entorno-pruebas: pruebas/herramientas/node_modules, con pngjs y pixelmatch), también aquí
+   si está instalado y AL FINAL (el Playwright del repo o el global siguen ganando). Sin esto, tub9b salía rojo aquí y verde en el CI. Guardián corredorComoElCi. */
+const HERRAMIENTAS = join(RAIZ, "pruebas/herramientas/node_modules");
+if (existsSync(HERRAMIENTAS) && !NODE_PATH.split(":").includes(HERRAMIENTAS)) NODE_PATH = [NODE_PATH, HERRAMIENTAS].filter(Boolean).join(":");
 const ENV = { ...process.env, NODE_PATH, PRUEBAS_SALIDA: SALIDA };
 if (opt("--dispositivo")) {
   ENV.PRUEBAS_DISPOSITIVO = opt("--dispositivo");

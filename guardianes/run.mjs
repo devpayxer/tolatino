@@ -492,6 +492,15 @@ const guardianes = {
     const os = existsSync(OS) ? readFileSync(OS, "utf8") : "";
     if (!/resolver\(\)\.p\.osrm/.test(os) || !/listen\([^\n]*'127\.0\.0\.1'\)/.test(os)) falla(G, OS, 0, "la ruta de mentira escucha por defecto en ENT.P.osrm y solo en 127.0.0.1");
   },
+  /* 5 dic (BF) · El corredor local resuelve los módulos de las pruebas como el CI: lo que .github/actions/entorno-pruebas pone en NODE_PATH
+     (pruebas/herramientas/node_modules) también lo pone pruebas/correr.mjs, al final. Sin eso, tub9b salía rojo aquí y verde en el CI. */
+  corredorComoElCi() {
+    const G = "corredorComoElCi", A = ".github/actions/entorno-pruebas/action.yml", C = "pruebas/correr.mjs";
+    const enCi = /NODE_PATH=\$GITHUB_WORKSPACE\/pruebas\/herramientas\/node_modules/.test(readFileSync(A, "utf8"));
+    const c = readFileSync(C, "utf8");
+    if (enCi && (!/const HERRAMIENTAS = join\(RAIZ, "pruebas\/herramientas\/node_modules"\);/.test(c) || !/NODE_PATH = \[NODE_PATH, HERRAMIENTAS\]/.test(c)))
+      falla(G, C, 0, "el corredor local no pone pruebas/herramientas/node_modules en NODE_PATH como el CI (entorno-pruebas): una prueba que lo usa sale roja aquí y verde allá");
+  },
   sinNodeModulesEnGit() {
     const G = "sinNodeModulesEnGit";
     for (const f of execSync("git ls-files -z --cached", { encoding: "utf8", maxBuffer: 256 * 1024 * 1024 }).split("\0")) {
