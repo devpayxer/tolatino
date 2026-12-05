@@ -46,6 +46,26 @@
     },
     {
       "categoria": "User Content",
+      "tipo": "NSPrivacyCollectedDataTypePhotosorVideos",
+      "propositos": [
+        "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+      ],
+      "de": [
+        "fotos"
+      ]
+    },
+    {
+      "categoria": "User Content",
+      "tipo": "NSPrivacyCollectedDataTypeEmailsOrTextMessages",
+      "propositos": [
+        "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+      ],
+      "de": [
+        "mensajes"
+      ]
+    },
+    {
+      "categoria": "User Content",
       "tipo": "NSPrivacyCollectedDataTypeCustomerSupport",
       "propositos": [
         "NSPrivacyCollectedDataTypePurposeAppFunctionality"
@@ -62,6 +82,36 @@
       ],
       "de": [
         "compras"
+      ]
+    },
+    {
+      "categoria": "User Content",
+      "tipo": "NSPrivacyCollectedDataTypeOtherUserContent",
+      "propositos": [
+        "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+      ],
+      "de": [
+        "documentos_repartidor"
+      ]
+    },
+    {
+      "categoria": "Other Data",
+      "tipo": "NSPrivacyCollectedDataTypeOtherDataTypes",
+      "propositos": [
+        "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+      ],
+      "de": [
+        "antecedentes_repartidor"
+      ]
+    },
+    {
+      "categoria": "Financial Info",
+      "tipo": "NSPrivacyCollectedDataTypeOtherFinancialInfo",
+      "propositos": [
+        "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+      ],
+      "de": [
+        "ganancias_repartidor"
       ]
     },
     {
