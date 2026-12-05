@@ -9,6 +9,7 @@ import type { Rep360 } from "@/lib/repartidor-admin";
 import type { Movimiento, Saldo } from "@/lib/repartidor-dinero";
 import { dlvAbrir, dlvLevantar, dlvPausarPagos, dlvResolver, dlvSancionar } from "./acciones-repartidores";
 import { repAjuste, repReclamo } from "./acciones-reparto";
+import { fechaCorta } from "./Reparto9w";
 import { uuid } from "@/lib/uuid";
 import type { ResAdm } from "./acciones-colas";
 import { ConfirmarMotivo, Toast, useAncho, useToast, type Confirmar } from "./Colas";
@@ -99,7 +100,7 @@ export function Repartidor360({ r, saldo = null, libro = [], ant = null, tramos 
     const AE = ANT_E(E2);
     B.push({ type: "rows", k: E2("ANTECEDENTES", "BACKGROUND CHECK"), items: [{ key: "ant", icon: "shield", t: AE[ant.estado] ?? ant.estado.toUpperCase(),
       s: [ant.previo ? E2(`aviso previo ${cuandoDlv(ant.previo)}`, `pre-adverse ${cuandoDlv(ant.previo)}`) : null, ant.espera ? E2(`espera hasta ${cuandoDlv(ant.espera)}`, `waiting until ${cuandoDlv(ant.espera)}`) : null, ant.final ? E2(`aviso final ${cuandoDlv(ant.final)}`, `final notice ${cuandoDlv(ant.final)}`) : null,
-        ant.disputa ? (ant.disputaCerrada ? E2("disputa cerrada", "dispute closed") : E2("disputa abierta", "dispute open")) : null, ant.revisado ? E2(`reporte revisado: ${ant.revisado}`, `report reviewed: ${ant.revisado}`) : null, ant.renovar ? E2(`se renueva ${ant.renovar}`, `renews ${ant.renovar}`) : null].filter(Boolean).join(" · ") || E2("Sin fechas todavía", "No dates yet"),
+        ant.disputa ? (ant.disputaCerrada ? E2("disputa cerrada", "dispute closed") : E2("disputa abierta", "dispute open")) : null, ant.revisado ? E2(`reporte revisado: ${ant.revisado === "clear" ? "sin nada que revisar" : "con algo que revisar"}`, `report reviewed: ${ant.revisado === "clear" ? "clear" : "something to review"}`) : null, ant.renovar ? E2(`se renueva ${fechaCorta(ant.renovar)}`, `renews ${fechaCorta(ant.renovar, true)}`) : null].filter(Boolean).join(" · ") || E2("Sin fechas todavía", "No dates yet"),
       tag: ant.estado === "consider" || ant.estado === "adverse_pending" ? E2("DECIDIR", "DECIDE") : null, tone: ant.estado === "clear" ? "signal" : ant.estado === "consider" ? "action" : "neutral", chev: true, onClick: () => router.push("/admin/confianza/antecedentes") }] });
   }
   B.push({ type: "rows", k: E2("EQUIPOS", "TEAMS"), cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: r.equipos.map((e): Fila => ({ key: e.id, icon: "store", t: e.negocio ?? E2("To’Latino · independiente", "To’Latino · independent"),

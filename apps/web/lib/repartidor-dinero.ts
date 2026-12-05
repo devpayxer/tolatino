@@ -408,14 +408,33 @@ export async function asientoDelEquipo(s: Staff, x: { repartidor: string; clase:
   if (m.length < 3 || m.length > 300) return no("Escribe la nota (de 3 a 300 letras).", "Write the note (3 to 300 characters).");
   if (!UUID.test(x.repartidor) || !Number.isInteger(x.centavos) || x.centavos === 0 || Math.abs(x.centavos) > 100000 || !/^[A-Za-z0-9:_-]{3,120}$/.test(x.llave)) return no("Revisa el monto.", "Check the amount.");
   if (x.clase === "clawback" && (x.centavos > 0 || x.tramo == null || !ID.test(String(x.tramo)))) return no("Un reclamo es un monto negativo de un tramo.", "A clawback is a negative amount from a leg.");
+  // 5 dic (revisión de 9w-9b) · Antes de escribir: solo un repartidor de las ciudades de su rol (el saldo de otra ciudad ni se ve: saldoRepartidor), nunca su
+  // propia persona, y un reclamo solo de un tramo que ESA persona cobró y hasta lo que ganó en él menos lo ya reclamado (con un candado del tramo: dos
+  // reclamos a la vez no suman de más). Un reintento con la misma llave sigue siendo el mismo asiento (on conflict) y no vuelve a contar. «reclamado» es lo
+  // reclamado de ESE tramo (los asientos clawback, en positivo), no un saldo: el saldo sigue saliendo de la base (guardián saldoEsElLibro).
+  if (!(await esDeSuCiudad(s, x.repartidor))) return no("Ese repartidor no es de una ciudad tuya.", "That driver isn't in one of your cities.");
   try {
-    await tx(async (c) => {
+    const r = await tx(async (c) => {
+      if (await esSuPersona(c, s.id, x.repartidor)) return "suyo" as const;
+      if (x.clase === "clawback") {
+        await c.query(`select pg_advisory_xact_lock(hashtext('reclamo:' || $1::text))`, [String(x.tramo)]);
+        const t = (await c.query<{ ganado: number; reclamado: number; repetido: boolean }>(
+          `select coalesce((select sum(g.driver_cents) from leg_charges g where g.leg_id = $1::bigint and g.driver_user = $2::uuid and g.status in ('captured', 'partially_refunded', 'refunded')), 0)::int as ganado,
+                  coalesce((select sum(l.amount_cents * -1) from driver_ledger l where l.leg_id = $1::bigint and l.user_id = $2::uuid and l.kind = 'clawback'), 0)::int as reclamado,
+                  exists (select 1 from driver_ledger l where l.idempotency_key = $3) as repetido`, [String(x.tramo), x.repartidor, `equipo:${x.llave}`])).rows[0]!;
+        if (!t.repetido && t.ganado <= 0) return "tramo" as const;
+        if (!t.repetido && -x.centavos > t.ganado - t.reclamado) return { tope: Math.max(0, t.ganado - t.reclamado) };
+      }
       const ins = (await c.query<{ ciudad: string }>(
         `insert into driver_ledger (user_id, city_id, kind, amount_cents, leg_id, idempotency_key, note, created_by) values ($1::uuid, null, $2, $3, $4::bigint, $5, $6, $7::uuid)
          on conflict (idempotency_key) do nothing returning city_id as ciudad`, [x.repartidor, x.clase, x.centavos, x.tramo == null ? null : String(x.tramo), `equipo:${x.llave}`, m, s.id])).rows[0];
       if (ins) await auditar(c, { actor: s.id, action: x.clase === "clawback" ? "repartidor.reclamo" : "repartidor.ajuste", targetKind: "user", targetId: x.repartidor, city: ins.ciudad,
         after: { monto: usd(x.centavos), tramo: x.tramo ?? null }, reason: m });
+      return "ok" as const;
     });
+    if (r === "suyo") return no("Esa cuenta es tuya, o se juntó con la tuya: lo decide otra persona del equipo.", "That account is yours, or was merged with yours: another team member decides it.");
+    if (r === "tramo") return no("Ese tramo no lo cobró este repartidor: elige uno suyo.", "This driver wasn't paid for that leg: choose one of theirs.");
+    if (typeof r === "object") return no(`De ese tramo se puede reclamar hasta ${usd(r.tope)} (lo que ganó menos lo ya reclamado).`, `Up to ${usd(r.tope)} can be clawed back from that leg (what they earned minus what was already clawed back).`);
   } catch (e) {
     return { ok: false, msg: /balance_cents|driver_balances_balance_cents_check/.test(String((e as Error)?.message)) ? { es: "Eso dejaría el saldo bajo cero. Reclama lo que alcanza y anota el resto.", en: "That would leave the balance below zero. Claim what is available and note the rest." } : enPalabras(e) };
   }

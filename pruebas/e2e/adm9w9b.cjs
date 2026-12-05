@@ -56,9 +56,18 @@ async function parteA() {
     como(cris);
     ok(!(await ACC.papelEnlace(lic.id)).ok, '«Ver» desde otra ciudad: no hay enlace');
     ok((await PAP.documentosPorRevisar(cris)).filas.every((f) => f.ciudad === 'alw'), 'la cola de otra ciudad no trae lo de Hazleton');
+    // 5 dic (revisión 9w-9b) · Con solo «ver» se ve la cola, no el archivo: «Ver» lo dice así (no «ya no está») y no hay enlace.
+    como(sole);
+    const e0 = await ACC.papelEnlace(lic.id);
+    ok(sole.puede('dlv', 'ver') && !sole.puede('dlv', 'aprobar') && !e0.ok && /no abre los documentos/.test(e0.mensaje), `«Ver» con solo «Repartidores › ver»: no hay enlace y se dice por qué («${e0.ok ? 'hubo enlace' : e0.mensaje}»)`);
+    const nPap = await LIB.papelesPorRevisarN(rafa);
+    ok(nPap >= 4 && (await LIB.papelesPorRevisarN(cris)) === (await PAP.documentosPorRevisar(cris)).filas.length && (await LIB.papelesPorRevisarN({ ...rafa, puede: () => false })) === null, `el conteo de la pestaña de Colas: los pendientes de sus ciudades (${nPap}), sin permiso ninguno`);
+    ok((await LIB.nombresCiudades()).hzl === 'Hazleton', 'las pantallas muestran el nombre de la ciudad, no su id');
 
     console.log('\n2. Aprobar y rechazar, siempre con su nota');
     como(rafa);
+    const sinNota = await ACC.papelRevisar(lic.id, true, null, '  ');
+    ok(!sinNota.ok && (await doc(lic.id)).status === 'pending', `sin la nota de quien revisa no se aprueba nada (${sinNota.ok ? 'aprobó' : sinNota.mensaje})`);
     const a1 = await ACC.papelRevisar(lic.id, true, null, 'Se lee bien y está vigente');
     ok(a1.ok && (await doc(lic.id)).status === 'approved' && (await doc(lic.id)).reviewed_by === rafa.id, 'aprobar: queda aprobado y con quién lo revisó');
     ok((await nota('repartidor.documento.nota_aprobar', ana)) === 'Se lee bien y está vigente', 'la nota de quien aprueba queda en la auditoría');
@@ -81,13 +90,16 @@ async function parteA() {
     const pb = await pedir(bea);
     await PAP.simCompletarAntecedentes(bea, pb.inv, 'consider');
     como(rafa);
-    const lista = await LIB.antecedentesPorDecidir(rafa);
+    const lista = (await LIB.antecedentesPorDecidir(rafa)).filas;
     const fila = lista.find((x) => x.id === pb.verificacion);
     ok(!!fila && fila.personaId === bea && fila.estado === 'consider' && fila.suya === false, 'la verificación «consider» espera su decisión');
     ok(!/report|reporte_|ref/i.test(Object.keys(fila ?? {}).join(',')) && !JSON.stringify(fila).includes('rep_sim_'), 'solo estado y fechas: nunca el reporte');
-    ok((await LIB.antecedentesPorDecidir({ ...rafa, id: bea })).find((x) => x.id === pb.verificacion)?.suya === true, 'si la persona es la suya, la fila lo dice (no puede decidirla)');
-    ok((await LIB.antecedentesPorDecidir(cris)).every((x) => x.ciudad === 'alw'), 'otra ciudad no ve las de Hazleton');
-    ok(!sole.puede('conf', 'ver') ? (await LIB.antecedentesPorDecidir(sole)).length === 0 : true, 'sin «Confianza › ver» no hay nada');
+    ok((await LIB.antecedentesPorDecidir({ ...rafa, id: bea })).filas.find((x) => x.id === pb.verificacion)?.suya === true, 'si la persona es la suya, la fila lo dice (no puede decidirla)');
+    ok((await LIB.antecedentesPorDecidir(cris)).filas.every((x) => x.ciudad === 'alw'), 'otra ciudad no ve las de Hazleton');
+    ok(!sole.puede('conf', 'ver') ? (await LIB.antecedentesPorDecidir(sole)).filas.length === 0 : true, 'sin «Confianza › ver» no hay nada');
+    const iFila = lista.findIndex((x) => x.id === pb.verificacion);
+    ok(!(await LIB.antecedentesPorDecidir(rafa, lista[iFila].cursor)).filas.some((x) => x.id === pb.verificacion) && (iFila === 0 || (await LIB.antecedentesPorDecidir(rafa, lista[iFila - 1].cursor)).filas[0]?.id === pb.verificacion), 'por cursor: después de una fila sigue la que viene, nunca ella misma');
+    ok(!(await ACC.antDecidir(pb.verificacion, 'approve', 'ab')).ok && (await verif(pb.verificacion)).status === 'consider', 'sin la nota de quien decide (o de dos letras) no se decide');
     como({ ...rafa, id: bea });
     ok(!(await ACC.antDecidir(pb.verificacion, 'approve', 'Mi propia verificación')).ok && (await verif(pb.verificacion)).status === 'consider', 'el equipo no decide la verificación de su propia persona');
     como(cris);
@@ -98,7 +110,7 @@ async function parteA() {
     const w = await verif(pb.verificacion);
     ok(d1.ok && w.status === 'adverse_pending' && w.decided_by === rafa.id, 'paso 1 de la decisión adversa: el aviso previo y la espera');
     ok((await nota('repartidor.antecedentes.nota', bea)) === 'Revisamos el reporte con la persona', 'la nota de quien decide queda en la auditoría');
-    ok(!(await LIB.antecedentesPorDecidir(rafa)).some((x) => x.id === pb.verificacion && x.estado === 'consider'), 'ya no espera la primera decisión');
+    ok(!(await LIB.antecedentesPorDecidir(rafa)).filas.some((x) => x.id === pb.verificacion && x.estado === 'consider'), 'ya no espera la primera decisión');
 
     console.log('\n4. Cada llave de Configuración tiene su efecto');
     // antecedentes_espera_dias: los días HÁBILES entre el aviso previo y el final los pone la base con esta llave.
@@ -151,7 +163,9 @@ async function parteB() {
     const S = { id: admin, role: 'admin', cities: [], puede: () => true };
     const SOLO_VER = { ...S, puede: (s, a) => s === 'tx' && a === 'ver' };
     const SES = { staff: S };
-    const { ACC, LIB } = cargarReparto(B, SES, { L, RD: M.RD, D });
+    // La función de siempre, contada: «Quitar» sin nadie que quitar no debe ni llamarla (contestaba «bien» y auditaba algo que no pasó).
+    let nReasignar = 0;
+    const { ACC, LIB } = cargarReparto(B, SES, { L, RD: M.RD, D: { ...D, reasignarTramo: async (...a) => { nReasignar++; return D.reasignarTramo(...a); } } });
     const como = (s) => { SES.staff = s; };
     const nota = async (accion, id) => (await suelta(`select reason from audit_entries where action = $1 and target_id = $2 order by audit_entries.id desc limit 1`, [accion, id])).rows[0]?.reason ?? null;
     // Un independiente más (con sus papeles y su punto) y un Mandao aceptado por quien se elija: cada repartidor lleva uno a la vez.
@@ -221,7 +235,10 @@ async function parteB() {
     ok(q1.ok && ['searching', 'offered'].includes(await estado(m3.leg)), `quitar: el tramo vuelve a buscar (${await estado(m3.leg)})`);
     ok((await v1(`select count(*)::int as n from delivery_leg_events where leg_id = $1::bigint and actor_role = 'admin' and to_status = 'searching' and note = 'El repartidor no contesta'`, [m3.leg])).n === 1, 'el motivo queda en el historial del tramo (y la función real lo audita)');
     const e4 = await LIB.envioDe(S, m3.numero);
-    ok(e4.tramos[0].repartidor === null && e4.tramos[0].puedeQuitar === true, 'el detalle ya no muestra al repartidor y se puede volver a quitar lo que busque');
+    // 5 dic (revisión 9w-9b) · Sin repartidor no hay a quién quitar: la pantalla no lo ofrece y la acción no hace nada ni deja una auditoría de algo que no pasó.
+    const ev0 = async () => (await v1(`select count(*)::int as n from delivery_leg_events where leg_id = $1::bigint`, [m3.leg])).n;
+    const r0 = nReasignar, n0 = await ev0(), q2 = await ACC.tramoQuitar(m3.leg, 'Otra vez sin repartidor');
+    ok(e4.tramos[0].repartidor === null && e4.tramos[0].puedeQuitar === false && !q2.ok && nReasignar === r0 && r0 >= 1 && (await ev0()) === n0, `el detalle ya no muestra al repartidor y ya no hay nada que quitar (${q2.ok ? 'contestó bien' : q2.mensaje}; la función se llamó ${nReasignar - r0} veces más)`);
     const m4 = await mandaoCon(tomas.d);
     await E.moverTramo({ userId: tomas.u, papel: 'driver' }, m4.leg, 'at_pickup');
     const f1 = await E.pruebaTramo(tomas.u, m4.leg, 'recogida', await X.foto(tomas.u, { leg: m4.leg }));
@@ -284,7 +301,16 @@ async function parteB() {
     ok(!(await ACC.repReclamo(uOtroRep, 'no', '1.00', 'Sin tramo', 'e-2')).ok && !(await ACC.repReclamo(uOtroRep, t0.id, '1.00', '', 'e-3')).ok && (await libro()) === L0 + 400, 'reclamo: sin tramo o sin nota, nada');
     como({ ...S, id: uOtroRep });
     ok(!(await ACC.repReclamo(uOtroRep, t0.id, '1.00', 'Mi propia cuenta', 'e-4')).ok && (await libro()) === L0 + 400, 'reclamo: el equipo no reclama a su propia cuenta');
+    // 5 dic (revisión 9w-9b) · El dinero de un repartidor solo lo mueve el equipo de SU ciudad; un reclamo, solo de un tramo que esa persona cobró y hasta lo que ganó.
+    como({ ...S, cities: ['alw'] });
+    ok(!(await ACC.repAjuste(uOtroRep, '5', 'Otra ciudad', 'f-1')).ok && !(await ACC.repReclamo(uOtroRep, t0.id, '1.00', 'Otra ciudad', 'f-2')).ok && (await libro()) === L0 + 400, 'ajuste y reclamo: otra ciudad no mueve el saldo de un repartidor de Hazleton');
     como(S);
+    const libroDe = async (u) => (await v1(`select coalesce(sum(amount_cents), 0)::int as s from driver_ledger where user_id = $1::uuid`, [u])).s;
+    const LI = await libroDe(uIndep), ajena = await ACC.repReclamo(uIndep, t0.id, '0.50', 'Un tramo que no llevó', 'f-3');
+    ok(!ajena.ok && /no lo cobró/.test(ajena.mensaje) && (await libroDe(uIndep)) === LI, `reclamo: de un tramo que esa persona no cobró, nada («${ajena.ok ? 'pasó' : ajena.mensaje}»)`);
+    const ganado = (await v1(`select coalesce(sum(driver_cents), 0)::int as g from leg_charges where leg_id = $1::bigint and driver_user = $2::uuid`, [t0.id, uOtroRep])).g;
+    const tope = await ACC.repReclamo(uOtroRep, t0.id, ((ganado - 100 + 1) / 100).toFixed(2), 'Más de lo que ganó en el tramo', 'f-4');
+    ok(ganado > 100 && !tope.ok && /hasta/.test(tope.mensaje) && (await libro()) === L0 + 400, `reclamo: nunca más de lo que ganó en ese tramo menos lo ya reclamado (ganó ${ganado}; «${tope.ok ? 'pasó' : tope.mensaje}»)`);
     const tr = await LIB.tramosDeRepartidor(S, uOtroRep);
     ok(tr.some((x) => x.id === t0.id && x.numero === mm.numero) && (await LIB.tramosDeRepartidor({ ...S, puede: () => false }, uOtroRep)).length === 0 && (await LIB.tramosDeRepartidor({ ...S, cities: ['alw'] }, uOtroRep)).length === 0, 'los tramos para elegir el del reclamo: los suyos, y solo con permiso y de su ciudad');
 
@@ -303,6 +329,8 @@ async function parteB() {
     const fx = des.filas.find((x) => x.id === pf);
     ok(!!fx && fx.estado === 'failed' && fx.codigo === 'account_closed' && fx.monto === 4000 && fx.repartidor.startsWith('Inés') && des.enCamino === antes.enCamino + 1, 'pagos fallidos: el que el banco devolvió, con su código; y cuántos van en camino');
     ok((await LIB.pagosFallidos({ ...S, cities: ['alw'] })).filas.every((x) => x.ciudad === 'alw') && (await LIB.pagosFallidos({ ...S, puede: () => false })).filas.length === 0, 'por ciudad del rol y solo con «Transacciones › ver»');
+    const iF = des.filas.findIndex((x) => x.id === pf);
+    ok(!(await LIB.pagosFallidos(S, fx.cursor)).filas.some((x) => x.id === pf) && (iF === 0 || (await LIB.pagosFallidos(S, des.filas[iF - 1].cursor)).filas[0]?.id === pf), 'pagos fallidos por cursor: después de uno sigue el que viene, nunca él mismo');
     // Costos › Connect: cada llave cambia la cuenta; la fórmula la pone la base.
     const costo = async () => (await LIB.costosDelMes(S)).connect;
     const formula = (c, cuenta, pg, bp) => c.cuentas * cuenta + c.pagos * pg + Math.ceil((c.instante * bp) / 10000);
@@ -321,8 +349,13 @@ async function parteB() {
     await config(suelta, 'connect_tope_mes_cents', 12345);
     ok((await costo()).tope === 12345 && (await LIB.costosDelMes(S)).connect.costo === c3.costo, 'connect_tope_mes_cents: la pantalla muestra el aviso que dice la llave');
     ok((await LIB.costosDelMes({ ...S, puede: () => false })) === null, 'sin «Transacciones › ver» no hay Costos');
+    // 5 dic (revisión 9w-9b) · Son de toda la plataforma: un rol de una ciudad no los ve; uno de todas que mira una ciudad (la vista), sí.
+    ok((await LIB.costosDelMes({ ...S, cities: ['alw'], ciudadesRol: ['alw'] })) === null && (await LIB.costosDelMes({ ...S, cities: ['hzl'], ciudadesRol: [] })) !== null, 'Costos: un rol de una ciudad no ve los de toda la plataforma');
     await config(suelta, 'llamada_tope_mes_cents', 7777);
     const cl = (await LIB.costosDelMes(S)).llamadas, cm = await v1(`select llamadas, costo_cents::int as costo from llamada_costo_mes()`);
+    await config(suelta, 'llamada_numero_mes_cents', 135);
+    const cn = (await LIB.costosDelMes(S)).llamadas, cmn = await v1(`select costo_cents::int as costo from llamada_costo_mes()`);
+    ok(cn.numero === 135 && cn.costo === cmn.costo && cn.costo >= cn.numero, `Costos › Llamadas: lo fijo del número (llamada_numero_mes_cents, ${cn.numero}) va dentro del costo y la pantalla lo dice (${cn.costo})`);
     ok(cl.llamadas === cm.llamadas && cl.costo === cm.costo && cl.tope === 7777, `Costos › Llamadas: lo que dice la base del mes (${cl.llamadas} llamadas, ${cl.costo}) y el tope de la llave (${cl.tope})`);
 
     console.log('\n7. Configuración › Repartidor');
@@ -477,11 +510,21 @@ async function parteC() {
       ok(/devuelto \$1\.50/.test(await txt()), 'muestra lo ya devuelto ($1.50)');
       ok(await ver('/admin/colas/repartidores', (x) => /Licencia|License/i.test(x) && /Rita/.test(x), 'colas-repartidores'), 'Colas › Repartidores: los papeles por revisar');
       ok(await sinTelefonos() && await sinScroll() && !/privado\//.test(await txt()), 'sin teléfonos, sin llaves de archivo y sin scroll horizontal');
+      ok(!/· hzl\b|\bhzl ·|\d{4}-\d\d-\d\d/.test(await txt()), 'la ciudad por su nombre y la fecha de vencimiento en palabras (no «hzl» ni «2027-06-22»)');
       ok(await ver('/admin/confianza/antecedentes', (x) => /Rita/.test(x) && /Aprobar|Approve/.test(x), 'confianza-antecedentes'), 'Confianza › Antecedentes: la verificación por decidir');
       ok(await ver('/admin/repartidores/pagos', (x) => /Pagos y costos/.test(x) && /COSTOS DEL MES/.test(x), 'pagos-costos'), 'Repartidores › Pagos y costos: costos del mes y pagos fallidos');
-      ok(/Inés/.test(await txt()) && /account closed/.test(await txt()) && await sinScroll(), 'el pago que el banco devolvió, con su código');
+      // 5 dic (revisión 9w-9b) · Nada crudo: el código del banco en palabras, la ciudad por su nombre, «1 cuenta» y el costo fijo del número dicho.
+      const tp = await txt();
+      ok(/Inés/.test(tp) && /la cuenta del banco está cerrada/.test(tp) && !/account.closed/i.test(tp) && await sinScroll(), 'el pago que el banco devolvió, con su motivo en palabras (no «account closed»)');
+      ok(!/\b1 (cuentas|pagos|llamadas)\b/.test(tp) && /incluye el número, \$\d+(\.\d\d)? al mes/.test(tp) && !/· hzl\b|\bhzl ·/.test(tp) && /Hazleton/.test(tp), 'los costos con su singular, el número de To’Latino dicho en la tarjeta de llamadas y la ciudad por su nombre');
       ok(await ver(`/admin/repartidores/${uIndep}`, (x) => /Ajuste|Adjustment/.test(x) && /ANTECEDENTES|Antecedentes/.test(x), 'repartidor-360'), 'el 360° del repartidor: Ajuste, Reclamo y el bloque de antecedentes');
-      ok(await ver('/admin/sistema/configuracion', (x) => /despacho|dispatch|programad/i.test(x) || /Repartidor/.test(x), 'configuracion'), 'Configuración carga');
+      // Configuración es una página larga: la captura es la de la pantalla en las llaves del despacho (no la página entera de 90 000 px).
+      await pg.goto(ENT.B + '/admin/sistema/configuracion');
+      const llave = pg.getByText('Independiente · cuánto vale su último punto', { exact: false }).first();
+      ok(await espera(async () => (await llave.count()) > 0), 'Configuración carga con las llaves del despacho');
+      await llave.scrollIntoViewIfNeeded().catch(() => undefined);
+      await pg.evaluate(() => window.scrollBy(0, -120));
+      await pg.screenshot({ path: `${OUT}configuracion-${corto}.png` });
       if (corto === 'esc') {
         // Los dos caminos de la acción: sin motivo no se hace; con motivo, queda hecho y auditado.
         await pg.goto(`${ENT.B}/admin/transacciones/envio/${a3x.numero.replace(/^#/, '')}`);

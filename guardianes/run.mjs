@@ -26392,7 +26392,7 @@ const guardianes = {
       if (n === "tramoQuitar" && !/PASOS_QUITABLES\.has\(/.test(cuerpo)) falla(G, A, 0, "tramoQuitar no pregunta el estado del tramo: reasignarTramo contesta «bien» aunque el tramo ya se recogió");
     }
     for (const m of lib.matchAll(/export async function (\w+)\(/g)) if (!["anotar", "ciudadDe", "partesDelTramo"].includes(m[1]) && !new RegExp(`LIB\\.${m[1]}\\(`).test(prueba)) falla(G, T, 0, `la lectura ${m[1]} no tiene su llamada LIB.${m[1]}( en la prueba`);
-    for (const m of lib.matchAll(/\b(phone|caller_hash|callee_hash|object_key|report_ref|pickup|dropoff|address|street)\b/gi)) falla(G, L, lib.slice(0, m.index).split("\n").length, `la lectura trae «${m[1]}»: ni teléfonos, ni huellas, ni llaves de archivos, ni reportes, ni direcciones`);
+    for (const m of lib.matchAll(/\b(\w*phone\w*|\w*_hash|object_key|report_ref|\w*address\w*|\w*street\w*|\w*geom\w*|pickup\w*|dropoff\w*|lat|lng)\b/gi)) falla(G, L, lib.slice(0, m.index).split("\n").length, `la lectura trae «${m[1]}»: ni teléfonos, ni huellas, ni llaves de archivos, ni reportes, ni direcciones`);
     for (const m of lib.matchAll(/\bo\.created_at\b|\bc\.operation_id\b/g)) falla(G, L, lib.slice(0, m.index).split("\n").length, `«${m[0]}»: operations no tiene created_at (es shipments.created_at) y leg_charges.operation_id puede venir vacío (une por delivery_legs)`);
     const tsx = archivos.filter((f) => /^apps\/web\/app\/admin\/[^/]+\.tsx$/.test(f));
     for (const f of tsx) {
@@ -26405,6 +26405,41 @@ const guardianes = {
     if (!/Soltó antes de recoger/.test(vista) || !/Released before pickup/.test(vista)) falla(G, V, 0, "«Soltó antes de recoger» / «Released before pickup» no está en la pantalla del envío");
     if (!/\.suelta\b/.test(vista)) falla(G, V, 0, "la pantalla no usa la marca «suelta» del evento para mostrar lo soltado");
     for (const m of vista.matchAll(/(penaliz|castig|strike|infracci)/gi)) falla(G, V, vista.slice(0, m.index).split("\n").length, `«${m[1]}»: soltar antes de recoger no es una sanción`);
+    // 5 dic (revisión de 9w-9b, Opus) · (5) El permiso de cada acción es el de lo que hace (mover dinero o decidir ≠ ver): devolver, ajuste, reclamo y quitar piden
+    // «Transacciones › aprobar»; abrir el archivo y revisar un papel, «Repartidores › aprobar»; decidir antecedentes, «Confianza › aprobar». (6) La nota de quien
+    // revisa un papel o decide antecedentes es obligatoria ANTES de hacer nada (notaValida). (7) «Quitar» solo con repartidor puesto (aceptado o en la recogida):
+    // buscando u ofrecido la función de siempre no mueve nada, contesta «bien» y audita. (8) El dinero de un repartidor (asientoDelEquipo) solo de su ciudad, nunca
+    // su persona, y un reclamo solo de un tramo que esa persona cobró y hasta lo que ganó (candado del tramo). (9) Los Costos son de toda la plataforma: solo un rol
+    // de todas las ciudades. (10) Las lecturas sin N+1 (ningún await dentro de un for) y la pantalla sin nada crudo: ni códigos con «_» cambiados por espacios, ni
+    // la ciudad por su id, ni «1 cuentas».
+    const PERMISO = { repDevolver: '"tx", "aprobar"', repAjuste: '"tx", "aprobar"', repReclamo: '"tx", "aprobar"', tramoQuitar: '"tx", "aprobar"', papelEnlace: '"dlv", "aprobar"', papelRevisar: '"dlv", "aprobar"', antDecidir: '"conf", "aprobar"' };
+    for (const c of trozos) {
+      const n = /^(\w+)/.exec(c)?.[1] ?? "?", cuerpo = c.slice(0, c.search(/\n}\n/) > 0 ? c.search(/\n}\n/) : c.length);
+      const pide = /s\.puede\(([^)]*)\)/.exec(cuerpo)?.[1];
+      if (!PERMISO[n]) falla(G, A, 0, `${n}: acción nueva sin su permiso en la tabla PERMISO del guardián (qué pide: ver, editar o aprobar)`);
+      else if (pide !== PERMISO[n]) falla(G, A, 0, `${n}: pide s.puede(${pide ?? "—"}) y lo que hace pide s.puede(${PERMISO[n]})`);
+      if ((n === "papelRevisar" || n === "antDecidir") && !(cuerpo.indexOf("notaValida(motivo)") > 0 && cuerpo.indexOf("notaValida(motivo)") < cuerpo.search(/revisarDocumento\(|decidirAntecedentes\(/))) falla(G, A, 0, `${n}: la nota de quien revisa no se exige (notaValida) antes de actuar`);
+    }
+    const quitables = /PASOS_QUITABLES = new Set\(\[([^\]]*)\]\)/.exec(lib)?.[1] ?? "";
+    if (!quitables || /searching|offered|picked_up|at_dropoff/.test(quitables)) falla(G, L, 0, `PASOS_QUITABLES (${quitables || "—"}): solo «accepted» y «at_pickup» (con repartidor y antes de recoger)`);
+    if (!/puedeQuitar: [^\n]*PASOS_QUITABLES\.has\(l\.estado\) && !!l\.repartidorId/.test(lib)) falla(G, L, 0, "puedeQuitar no pide un repartidor puesto (!!l.repartidorId)");
+    if (!/export async function costosDelMes[\s\S]{0,200}\(s\.ciudadesRol \?\? s\.cities \?\? \[\]\)\.length\) return null/.test(lib)) falla(G, L, 0, "costosDelMes: los costos de toda la plataforma solo para un rol de todas las ciudades (ciudadesRol vacío)");
+    for (const m of lib.matchAll(/\bfor \(/g)) {
+      let i = lib.indexOf("{", m.index), d = 0, j = i;
+      const cab = lib.slice(m.index, i);
+      if (i < 0 || /\n/.test(cab.slice(cab.indexOf(")") + 1))) continue;
+      for (; j < lib.length; j++) { if (lib[j] === "{") d++; else if (lib[j] === "}" && --d === 0) break; }
+      if (/\bawait\b/.test(cab + lib.slice(i, j))) falla(G, L, lib.slice(0, m.index).split("\n").length, "una consulta dentro de un for: N+1 (lee todo de una vez con «= any($1)»)");
+    }
+    for (const m of lib.matchAll(/\.map\(async /g)) falla(G, L, lib.slice(0, m.index).split("\n").length, "una consulta por fila (.map(async …)): N+1");
+    const RD = "apps/web/lib/repartidor-dinero.ts", rd = sinComent(RD), asi = rd.slice(rd.indexOf("export async function asientoDelEquipo("), rd.indexOf("\nexport ", rd.indexOf("export async function asientoDelEquipo(") + 10));
+    for (const [re, que] of [[/if \(!\(await esDeSuCiudad\(s, x\.repartidor\)\)\) return no\(/, "solo un repartidor de las ciudades de su rol (esDeSuCiudad)"], [/if \(await esSuPersona\(c, s\.id, x\.repartidor\)\) return/, "nunca su propia persona (esSuPersona)"],
+      [/pg_advisory_xact_lock\(hashtext\('reclamo:'/, "el candado del tramo (dos reclamos a la vez no suman de más)"], [/g\.driver_user = \$2::uuid/, "un reclamo solo de un tramo que esa persona cobró"], [/-x\.centavos > t\.ganado - t\.reclamado/, "un reclamo nunca más de lo que ganó en el tramo menos lo ya reclamado"]])
+      if (!re.test(asi)) falla(G, RD, 0, `asientoDelEquipo: falta ${que}, antes de escribir`);
+    for (const m of vista.matchAll(/\.replace\(\/_\/g, " "\)/g)) falla(G, V, vista.slice(0, m.index).split("\n").length, "un código crudo con «_» cambiado por espacios: tradúcelo (ES/EN)");
+    for (const m of vista.matchAll(/(?<!ciudadDe\(ciu, )\b\w\.ciudad\b(?!\s*[=:])/g)) falla(G, V, vista.slice(0, m.index).split("\n").length, `«${m[0]}» en pantalla: la ciudad por su nombre (ciudadDe(ciu, …)), no por su id`);
+    for (const m of vista.matchAll(/\$\{[^}]+\} (cuentas|pagos|llamadas|accounts|payouts|calls)\b/g)) falla(G, V, vista.slice(0, m.index).split("\n").length, `«… ${m[1]}» con un número: su singular (n1)`);
+    if (!/falloPago\(E2, p\.codigo\)/.test(vista)) falla(G, V, 0, "el motivo de un pago fallido sale crudo: falloPago(E2, p.codigo)");
     const PAG = [["apps/web/app/admin/transacciones/envios/page.tsx", "tx"], ["apps/web/app/admin/transacciones/envio/[numero]/page.tsx", "tx"], ["apps/web/app/admin/colas/repartidores/page.tsx", "dlv"], ["apps/web/app/admin/confianza/antecedentes/page.tsx", "conf"], ["apps/web/app/admin/repartidores/pagos/page.tsx", "tx"]];
     for (const [f, sec] of PAG) {
       if (!existsSync(f)) { falla(G, f, 0, "no existe"); continue; }

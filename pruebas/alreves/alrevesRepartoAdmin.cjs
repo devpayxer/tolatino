@@ -7,7 +7,7 @@ const R = ENT.RAIZ;
 let bien = 0, total = 0;
 const ok = (c, m) => { total++; if (c) { bien++; console.log(`  ✓ ${m}`); } else console.log(`  ✗ ${m}`); };
 
-const A = 'apps/web/app/admin/acciones-reparto.ts', L = 'apps/web/lib/admin-reparto-9w.ts', V = 'apps/web/app/admin/Reparto9w.tsx', PG = 'apps/web/app/admin/transacciones/envios/page.tsx';
+const A = 'apps/web/app/admin/acciones-reparto.ts', L = 'apps/web/lib/admin-reparto-9w.ts', V = 'apps/web/app/admin/Reparto9w.tsx', PG = 'apps/web/app/admin/transacciones/envios/page.tsx', RD = 'apps/web/lib/repartidor-dinero.ts';
 const casos = [
   ['repartoAdminPantallas', 'una acción deja de pedir su permiso', A, 'if (!s || !s.puede("tx", "aprobar")) return no(E2("Tu rol no reasigna tramos.", "Your role does not reassign legs."));', 'if (!s) return no(E2("Tu rol no reasigna tramos.", "Your role does not reassign legs."));', true],
   ['repartoAdminPantallas', 'quitar deja de preguntar el estado del tramo', A, '!PASOS_QUITABLES.has(e.estado)', 'false', true],
@@ -20,6 +20,24 @@ const casos = [
   ['repartoAdminPantallas', 'devolver manda un motivo fijo y no el que escribió la persona', V, 'hacer: (m, _x, v) => repDevolver(c.id, v, m, llave)', 'hacer: (m, _x, v) => repDevolver(c.id, v, "sin motivo", llave)', true],
   ['repartoAdminPantallas', 'soltar se presenta como castigo', V, 'es una línea del tramo con su motivo: no es una sanción.', 'es una línea del tramo con su motivo: es un castigo.', true],
   ['repartoAdminPantallas', 'la página del envío sin su permiso', PG, 'requerir("tx", "ver")', 'requerir("tx", "aprobar")', true],
+  // 5 dic (revisión de 9w-9b, Opus) · Lo que la revisión cazó: permiso de ver para lo que mueve o decide, nota opcional, «Quitar» sin repartidor, el dinero de
+  // otra ciudad o de un tramo ajeno, los Costos a un rol de una ciudad, N+1 y lo crudo en pantalla.
+  ['repartoAdminPantallas', 'quitar pide solo «ver»', A, 'if (!s || !s.puede("tx", "aprobar")) return no(E2("Tu rol no reasigna tramos.", "Your role does not reassign legs."));', 'if (!s || !s.puede("tx", "ver")) return no(E2("Tu rol no reasigna tramos.", "Your role does not reassign legs."));', true],
+  ['repartoAdminPantallas', 'ver el archivo de un papel con solo «ver»', A, 'if (!s || !s.puede("dlv", "aprobar")) return { ok: false, mensaje', 'if (!s || !s.puede("dlv", "ver")) return { ok: false, mensaje', true],
+  ['repartoAdminPantallas', 'revisar un papel sin la nota obligatoria', A, '  if (!notaValida(motivo)) return no(E2("Escribe tu nota (de 3 a 300 letras): queda en la auditoría.", "Write your note (3 to 300 characters): it stays in the audit log."));\n  const x = await ciudadDe("documento"', '  const x = await ciudadDe("documento"', true],
+  ['repartoAdminPantallas', '«Quitar» también buscando u ofrecido', L, 'new Set(["accepted", "at_pickup"])', 'new Set(["searching", "offered", "accepted", "at_pickup"])', true],
+  ['repartoAdminPantallas', '«Quitar» sin pedir un repartidor puesto', L, 'PASOS_QUITABLES.has(l.estado) && !!l.repartidorId', 'PASOS_QUITABLES.has(l.estado)', true],
+  ['repartoAdminPantallas', 'los Costos de toda la plataforma a un rol de una ciudad', L, 'if (!s.puede("tx", "ver") || (s.ciudadesRol ?? s.cities ?? []).length) return null;', 'if (!s.puede("tx", "ver")) return null;', true],
+  ['repartoAdminPantallas', 'una consulta por fila (N+1)', L, 'export async function nombresCiudades(): Promise<Record<string, string>> {', 'export async function nombresCiudades(): Promise<Record<string, string>> {\n  for (const id of ["hzl"]) { await db().query(`select 1 from cities where id = $1`, [id]); }', true],
+  ['repartoAdminPantallas', 'el saldo de un repartidor de otra ciudad', RD, 'if (!(await esDeSuCiudad(s, x.repartidor))) return no(', 'if (false) return no(', true],
+  ['repartoAdminPantallas', 'un reclamo de un tramo que esa persona no cobró', RD, 'g.driver_user = $2::uuid', 'g.driver_user is not null', true],
+  ['repartoAdminPantallas', 'un reclamo sin tope de lo ganado', RD, '-x.centavos > t.ganado - t.reclamado', 'false', true],
+  ['repartoAdminPantallas', 'la lectura trae la huella del teléfono', L, 'd.display_name as repartidor, d.id::text as "repartidorId"', 'd.display_name as repartidor, u.phone_hash as h, d.id::text as "repartidorId"', true],
+  ['repartoAdminPantallas', 'la lectura trae el punto del repartidor', L, 'd.display_name as repartidor, d.id::text as "repartidorId"', 'd.display_name as repartidor, d.last_geom as g, d.id::text as "repartidorId"', true],
+  ['repartoAdminPantallas', 'el código del banco crudo en pantalla', V, 'falloPago(E2, p.codigo)', 'p.codigo ? p.codigo.replace(/_/g, " ") : null', true],
+  ['repartoAdminPantallas', 'la ciudad por su id en pantalla', V, 's: [ciudadDe(ciu, f.ciudad), cuandoDlv(f.creado, en)', 's: [f.ciudad, cuandoDlv(f.creado, en)', true],
+  ['repartoAdminPantallas', '«1 cuentas»', V, '${n1(c.connect.cuentas, "cuenta", "cuentas")}', '${c.connect.cuentas} cuentas', true],
+  ['repartoAdminPantallas', 'control: un comentario nombra el código con «_» cambiado', V, 'const n1 = (n: number', '// antes: p.codigo.replace(/_/g, " ") y f.ciudad a secas\nconst n1 = (n: number', false],
   ['repartoAdminPantallas', 'control: un comentario nombra phone y operations.created_at', L, 'export const POR_PAGINA_ENVIOS = 25;', 'export const POR_PAGINA_ENVIOS = 25;\n// nunca phone ni o.created_at ni c.operation_id', false],
   ['repartoAdminPantallas', 'control: una acción de la pantalla con su motivo', V, 'hacer: (m, _x, v) => repDevolver(c.id, v, m, llave)', 'hacer: (m, _x, v) => repDevolver(c.id, v, m.trim(), llave)', false],
 ];

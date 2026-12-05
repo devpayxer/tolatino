@@ -20,6 +20,8 @@ const ID = /^[0-9]{1,18}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const listo = () => { revalidatePath("/admin/repartidores"); revalidatePath("/admin/transacciones"); revalidatePath("/admin/colas"); revalidatePath("/admin/confianza"); };
 /* «12.50» o «-3» a centavos (la pantalla pide dólares; la función exige un entero). */
+/* La nota de quien revisa (papeles y antecedentes): obligatoria, de 3 a 300 letras, ANTES de hacer nada (anotar la recorta igual). */
+const notaValida = (m: unknown) => { const x = String(m ?? "").replace(/\s+/g, " ").trim(); return x.length >= 3 && x.length <= 300; };
 const centavos = (t: unknown) => { const x = String(t ?? "").replace(/[$,\s]/g, ""); return /^-?\d{1,4}(\.\d{1,2})?$/.test(x) ? Math.round(Number(x) * 100) : 0; };
 
 /* Devolver al cliente (todo o parte) un cobro de un tramo. El repartidor no pierde nada: To'Latino lo absorbe. */
@@ -67,15 +69,15 @@ export async function repReclamo(uid: string, tramo: string, monto: string, nota
   return { ok: true, mensaje: E2("Reclamo anotado en el libro. Quedó en la auditoría.", "Clawback written to the ledger. It’s in the audit log.") };
 }
 
-/* «Quitar y reasignar»: el tramo vuelve a buscar sin su repartidor (aceptado o en la recogida; después de recoger, no). */
+/* «Quitar y reasignar»: el tramo vuelve a buscar sin su repartidor (aceptado o en la recogida; buscando u ofrecido no tiene a quién; después de recoger, no). */
 export async function tramoQuitar(tramo: string, motivo: string): Promise<ResAdm> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || !s.puede("tx", "aprobar")) return no(E2("Tu rol no reasigna tramos.", "Your role does not reassign legs."));
   if (!ID.test(String(tramo ?? ""))) return no(E2("Ese viaje no existe.", "That trip does not exist."));
-  // Después de recoger, no: la función de siempre no mueve ese tramo pero contesta «bien», así que la pregunta se hace aquí, con el estado de la base.
+  // Solo con repartidor y antes de recoger: la función de siempre no mueve otro estado pero contesta «bien» (y audita), así que se pregunta aquí.
   const e = (await db().query<{ estado: string }>(`select status as estado from delivery_legs where id = $1::bigint`, [tramo])).rows[0];
-  if (!e || !PASOS_QUITABLES.has(e.estado)) return no(E2("Ese tramo ya no se puede quitar: después de recoger lo termina soporte.", "That leg can no longer be removed: once picked up, support finishes it."));
+  if (!e || !PASOS_QUITABLES.has(e.estado)) return no(E2("Ese tramo no tiene repartidor que quitar: solo se quita aceptado o en la recogida (después de recoger lo termina soporte).", "That leg has no driver to remove: only accepted or at pickup (once picked up, support finishes it)."));
   const r = await reasignarTramo({ userId: s.id, staff: s }, String(tramo), String(motivo ?? ""));
   if (!r.ok) return no(es ? r.msg.es : r.msg.en);
   listo();
@@ -86,7 +88,9 @@ export async function tramoQuitar(tramo: string, motivo: string): Promise<ResAdm
 export async function papelEnlace(id: string): Promise<{ ok: true; url: string } | { ok: false; mensaje: string }> {
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
-  if (!s || !s.puede("dlv", "ver")) return { ok: false, mensaje: E2("Tu rol no ve repartidores.", "Your role cannot see drivers.") };
+  // El archivo de una licencia lo abre solo quien lo revisa (Repartidores › aprobar, en su ciudad: enlaceDocumento lo vuelve a exigir). Con solo «ver»
+  // se dice así, no «ya no está».
+  if (!s || !s.puede("dlv", "aprobar")) return { ok: false, mensaje: E2("Tu rol ve la cola, pero no abre los documentos: los abre quien los revisa.", "Your role sees the queue but does not open documents: whoever reviews them does.") };
   const e = await enlaceDocumento(s.id, String(id ?? ""), s);
   return e ? { ok: true, url: e.url } : { ok: false, mensaje: E2("Ese documento ya no está.", "That document is no longer there.") };
 }
@@ -94,6 +98,7 @@ export async function papelRevisar(id: string, aprobar: boolean, rechazo: string
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || !s.puede("dlv", "aprobar")) return no(E2("Tu rol no revisa documentos.", "Your role does not review documents."));
+  if (!notaValida(motivo)) return no(E2("Escribe tu nota (de 3 a 300 letras): queda en la auditoría.", "Write your note (3 to 300 characters): it stays in the audit log."));
   const x = await ciudadDe("documento", String(id ?? ""));
   const r = await revisarDocumento(s, String(id ?? ""), aprobar === true ? { aprobar: true } : { aprobar: false, motivo: rechazo && rechazo in RECHAZOS ? (rechazo as Rechazo) : null });
   if (!r.ok) return no(es ? r.msg.es : r.msg.en);
@@ -107,6 +112,7 @@ export async function antDecidir(id: string, decision: string, motivo: string): 
   const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
   const s = await staff();
   if (!s || !s.puede("conf", "aprobar")) return no(E2("Tu rol no decide verificaciones.", "Your role does not decide checks."));
+  if (!notaValida(motivo)) return no(E2("Escribe tu nota (de 3 a 300 letras): queda en la auditoría.", "Write your note (3 to 300 characters): it stays in the audit log."));
   const x = await ciudadDe("verificacion", String(id ?? ""));
   const r = await decidirAntecedentes(s, String(id ?? ""), String(decision ?? ""));
   if (!r.ok) return no(es ? r.msg.es : r.msg.en);
