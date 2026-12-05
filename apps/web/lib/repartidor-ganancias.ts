@@ -28,7 +28,7 @@ export type Ganancias = {
   // `conAcuerdo`: tiene lo acordado vigente con algún negocio. `acordado*` lo suma el servidor (lo vigente al entregar); `sinAcuerdo*`, las entregas que no lo tenían.
   entregasFijo: { hoy: number; semana: number; propinasHoy: number; propinasSemana: number; conAcuerdo: boolean; acordadoHoy: number; acordadoSemana: number; sinAcuerdoHoy: number; sinAcuerdoSemana: number };
   enCamino: PagoEnCamino[]; fallido: PagoFallido | null;
-  negocios: FuenteNegocio[]; viajes: ViajeG[];
+  negocios: FuenteNegocio[]; viajes: ViajeG[]; viajesTotal: number;
   movs: { filas: Movimiento[]; siguiente: string | null };
 };
 const CERO: Resumen = { pago: 0, propinas: 0, total: 0, viajes: 0 };
@@ -39,7 +39,7 @@ export async function misGananciasLibro(userId: string): Promise<Ganancias> {
     `select coalesce(c.timezone, 'America/New_York') as z, to_char((now() at time zone coalesce(c.timezone, 'America/New_York'))::date, 'YYYY-MM-DD') as hoy,
             to_char(date_trunc('week', now() at time zone coalesce(c.timezone, 'America/New_York'))::date, 'YYYY-MM-DD') as lunes, p.user_id is not null and (p.indep_status <> 'none' or exists (select 1 from driver_ledger l where l.user_id = p.user_id) or exists (select 1 from driver_stripe_accounts a where a.user_id = p.user_id)) as conperfil
        from (select 1) x left join driver_profiles p on p.user_id = $1::uuid left join cities c on c.id = p.city_id`, [userId])).rows[0]!;
-  const [saldo, porDia, enCamino, fallido, fijoOps, fijoTramos, fuentes, viajes, movs] = await Promise.all([
+  const [saldo, porDia, enCamino, fallido, fijoOps, fijoTramos, fuentes, viajes, viajesTotal, movs] = await Promise.all([
     H.conperfil ? miSaldo(userId) : Promise.resolve(null),
     // Lo que el libro asentó por día (7 días y hoy): lo que ganó por el viaje (entrega, vuelta, cancelación) y las propinas, y los viajes distintos.
     db().query<{ dia: string; pago: number; propinas: number; viajes: number }>(
@@ -82,6 +82,7 @@ export async function misGananciasLibro(userId: string): Promise<Ganancias> {
                              order by x.accepted_at desc, x.id desc limit 1) t on true
         where d.user_id = $1::uuid and d.kind = 'fixed' and d.status = 'active' order by b.name`, [userId]),
     viajesDe(userId, 10),
+    viajesContados(userId),
     movimientos({ yo: userId }, userId, null, 5),
   ]);
   const dias = new Map(porDia.rows.map((r) => [r.dia, r]));
@@ -104,7 +105,7 @@ export async function misGananciasLibro(userId: string): Promise<Ganancias> {
   });
   return { conLibro: H.conperfil, saldo, hoy: suma(H.hoy), semana: suma(H.lunes), dias: barras, totalDias, entregasFijo: { hoy: hoyF.e, semana: semF.e, propinasHoy: hoyF.p, propinasSemana: semF.p, conAcuerdo: fuentes.rows.some((f) => f.pago != null),
       acordadoHoy: hoyF.a, acordadoSemana: semF.a, sinAcuerdoHoy: hoyF.s, sinAcuerdoSemana: semF.s },
-    enCamino: enCamino.rows, fallido: fallido.rows[0] ?? null, negocios, viajes, movs: movs ?? { filas: [], siguiente: null } };
+    enCamino: enCamino.rows, fallido: fallido.rows[0] ?? null, negocios, viajes, viajesTotal, movs: movs ?? { filas: [], siguiente: null } };
 }
 
 /* Los viajes (tramos) que llevó, del más nuevo al más viejo. Al independiente: lo que su libro asentó por ese viaje (sin asiento, «por confirmar»: null);
@@ -119,6 +120,15 @@ export async function viajesDe(userId: string, tope = 10): Promise<ViajeG[]> {
             case when d.kind = 'independent' then coalesce((select sum(-g.amount_cents)::int from driver_ledger g where g.leg_id = l.id and g.user_id = d.user_id and g.kind = 'clawback'), 0) else 0 end as "reclamoCents"
        from delivery_legs l join delivery_drivers d on d.id = l.driver_id join operations o on o.id = l.operation_id left join businesses b on b.id = d.business_id
       where d.user_id = $1::uuid and l.status in ('delivered', 'returned') and coalesce(l.returned_at, l.delivered_at) >= now() - interval '90 days' order by coalesce(l.returned_at, l.delivered_at) desc, l.id desc limit $2`, [userId, n])).rows;
+}
+
+/* 9w-12i4 · «VIAJES · N» es el TOTAL de la ventana (90 días, la misma de viajesDe), no los 10 que caben en pantalla: una consulta de conteo aparte (una sola,
+   con el mismo filtro que la lista; nunca se cuenta la lista ya cortada). Guardián viajesContadosSonElTotal. */
+export async function viajesContados(userId: string): Promise<number> {
+  if (!UUID.test(String(userId))) return 0;
+  return (await db().query<{ n: number }>(
+    `select count(*)::int as n from delivery_legs l join delivery_drivers d on d.id = l.driver_id and (d.business_id is not null or d.kind = 'independent')
+      where d.user_id = $1::uuid and l.status in ('delivered', 'returned') and coalesce(l.returned_at, l.delivered_at) >= now() - interval '90 days'`, [userId])).rows[0]?.n ?? 0;
 }
 
 /* ════════ «Cobrar ahora» ════════ */

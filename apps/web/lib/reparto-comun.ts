@@ -18,3 +18,7 @@ export const numVisible = (n: string) => (esMercado(n) ? n : `#${n}`);
 /* A dónde lleva un aviso: el pedido del cliente y el detalle en el panel. */
 export const hrefCliente = (n: string) => (esMercado(n) ? `/mercado/${n}` : `/pedido/${n}`);
 export const detPanel = (n: string) => (esMercado(n) ? `merc:${n}` : `ped:${n}`);
+
+/* 9w-12i4 · Los pasos de un tramo de Envío o Mandao desde los que el equipo cancela (los que la máquina de estados deja: tramo_paso_valido, 0270). Recogido en
+   adelante (picked_up, at_dropoff, returning) ya no se cancela: lo termina soporte. Lo comparten la acción (servidor) y el botón de la pantalla. */
+export const PASOS_CANCELABLES = new Set(["scheduled", "waiting_counterpart", "searching", "offered", "accepted", "at_pickup", "no_driver"]);

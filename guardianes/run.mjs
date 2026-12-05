@@ -16915,6 +16915,11 @@ const guardianes = {
       // (5 dic · 9w-12h3) Revocar el link de un envío desde el Super Admin: lo pidió o lo lleva su persona, o es de un negocio suyo.
       [L + "reparto-links-admin.ts", "revocarLinkEquipo", P, String.raw`c, s\.id, k\.pide, \.\.\.\(k\.usuarios \?\? \[\]\)`, /update shipment_links/],
       [L + "reparto-links-admin.ts", "revocarLinkEquipo", N, String.raw`c, s\.id, k\.negocio`, /update shipment_links/],
+      // (5 dic · 9w-12i4) Cancelar un envío y volver a buscar un tramo desde el Super Admin: su persona (lo pidió o lo lleva) y un negocio suyo, antes de mover nada.
+      [L + "reparto-admin-vivo.ts", "cancelarEnvioEquipo", P, String.raw`db\(\), s\.id, e\.pide, \.\.\.e\.tramos\.map\(\(t\) => t\.usuario\)`, /moverTramo\(/],
+      [L + "reparto-admin-vivo.ts", "cancelarEnvioEquipo", N, String.raw`db\(\), s\.id, e\.negocio`, /moverTramo\(/],
+      [L + "reparto-admin-vivo.ts", "volverABuscarEquipo", P, String.raw`db\(\), s\.id, l\.pide, \.\.\.\(l\.usuarios \?\? \[\]\)`, /moverTramo\(/],
+      [L + "reparto-admin-vivo.ts", "volverABuscarEquipo", N, String.raw`db\(\), s\.id, l\.negocio`, /moverTramo\(/],
     ];
     for (const [f, fn, regla, args, escribe] of SITIOS) {
       const b = cuerpoFn(sinComent(f), fn), m = new RegExp(String.raw`\n\s*if \(await ${regla}\(${args}\)\) return [^\n]*`).exec(b);
@@ -17023,6 +17028,7 @@ const guardianes = {
         patrocinioEventoTerminar: ["terminarPorAdminEvento"] },
       [A + "acciones-conciliacion.ts"]: { alertaDecidir: ["decidirRevision"], alertaNota: ["notaAlerta"], conciliacionNota: ["notaDiferencia"] }, [A + "acciones-repartidores.ts"]: { dlvResolver: ["resolverIncidencia"] },
       [A + "acciones-reparto.ts"]: { repDevolver: ["devolverTramo"], repAjuste: [], repReclamo: [], tramoQuitar: ["reasignarTramo"], lkRevocar: ["revocarLinkEquipo"] },
+      [A + "acciones-reparto-vivo.ts"]: { envioCancelar: ["cancelarEnvioEquipo"], tramoRebuscar: ["volverABuscarEquipo"] },
       [ACO]: { tomarCaso: ["abrir"], asignarCaso: ["repartir"], tomarLote: ["repartir"], equipoDeCola: [], tomarSiguiente: [],
         ...Object.fromEntries(["decidirSello", "decidirNuevo", "decidirLicencia", "decidirReclamo", "decidirCambio", "decidirDisputa", "decidirNoche", "decidirRenta", "decidirEstafa", "pausaEstafa", "decidirVivienda",
           "decidirMedios", "decidirVideo", "decidirRec", "decidirRep", "chatOcultarMensaje", "decidirChat", "crearSemilla"].map((x) => [x, ["abrir"]])),
@@ -26842,6 +26848,100 @@ const guardianes = {
     const rl = parte(t, "revocarLink");
     if (!rl || /\bstaff\b|puede\(/.test(rl)) falla(G, RE, 0, "revocarLink: solo quien pide o su negocio; el equipo revoca por revocarLinkEquipo (motivo, auditoría y nunca sobre lo suyo)");
     if (/\bVALOR_MAX_CENTS\b/.test(t) || !/\bVALOR_TECHO_CENTS\b/.test(t) || !/if \(valor > enc\.max\)/.test(t)) falla(G, RE, 0, "crearEnvio: el tope del valor declarado sale de la lista vigente (enc.max); solo el techo legal va fijo (VALOR_TECHO_CENTS)");
+  },
+
+  /* 5 dic (9w-12i4) · operacionEnVivoDelEquipo: «Cancelar» y «Volver a buscar» del Super Admin (plan §6.5) no escriben dinero propio y llevan motivo y auditoría.
+     (1) lib/reparto-admin-vivo.ts: cancelarEnvioEquipo pide «Transacciones › aprobar», el motivo (3 a 200), mueve cada tramo con moverTramo en el papel del equipo
+     (la base decide el paso), cancela solo desde PASOS_CANCELABLES (recogido en adelante no), suelta lo retenido con sinRepartidorDetalle y SOLO de un tramo que
+     quedó «cancelled», cuenta lo ya capturado y no lo toca, y audita con el motivo. Nunca llama a nada que cobre o devuelva (retenerTramo, cobrarTramo, cobrarAlRepartidor,
+     devolverTramo, soltarSuelta): el dinero de lo cobrado se devuelve por «Devolver al cliente». volverABuscarEquipo solo mueve un «no_driver», pregunta que lo
+     retenido siga en pie, mueve con moverTramo, da la ronda con buscarRepartidor y audita con el motivo. (2) Las acciones (acciones-reparto-vivo.ts) comprueban la sesión
+     y el permiso y le pasan el motivo que recibieron. (3) La pantalla las llama solo dentro de `hacer: (m)` con el motivo escrito. (4) Cada una tiene su llamada en
+     pruebas/e2e/adm9w12i4.cjs. Al revés: alreves9w12i4. */
+  operacionEnVivoDelEquipo() {
+    const G = "operacionEnVivoDelEquipo", L = "apps/web/lib/reparto-admin-vivo.ts", A = "apps/web/app/admin/acciones-reparto-vivo.ts", V = "apps/web/app/admin/Reparto9w.tsx", T = "pruebas/e2e/adm9w12i4.cjs";
+    for (const f of [L, A, V, T]) if (!existsSync(f)) { falla(G, f, 0, "no existe"); return; }
+    const lib = sinComent(L), acc = sinComent(A), vista = sinComent(V), prueba = readFileSync(T, "utf8");
+    const parte = (t, fn) => { const i = t.indexOf(`export async function ${fn}(`), j = t.indexOf("\nexport ", i + 10); return i < 0 ? "" : t.slice(i, j < 0 ? undefined : j); };
+    const c = parte(lib, "cancelarEnvioEquipo"), r = parte(lib, "volverABuscarEquipo");
+    if (!c) falla(G, L, 0, "falta cancelarEnvioEquipo");
+    else {
+      if (!/if \(!s\.puede\("tx", "aprobar"\)\) return no\(/.test(c)) falla(G, L, 0, "cancelarEnvioEquipo: solo el equipo con «Transacciones › aprobar»");
+      if (!/if \(m\.length < 3 \|\| m\.length > 200\) return no\(/.test(c)) falla(G, L, 0, "cancelarEnvioEquipo: pide el motivo (de 3 a 200)");
+      if (!/\(\$2::text\[\] is null or sh\.city_id = any\(\$2::text\[\]\)\)/.test(lib)) falla(G, L, 0, "cancelarEnvioEquipo: acota a las ciudades del rol");
+      if (!/vivos\.some\(\(t\) => !PASOS_CANCELABLES\.has\(t\.estado\)\)/.test(c)) falla(G, L, 0, "cancelarEnvioEquipo: un tramo ya recogido no se cancela (PASOS_CANCELABLES)");
+      if (!/moverTramo\(\{ userId: s\.id, papel: "admin", staff: s \}, t\.id, "cancelled", \{ nota: m \}\)/.test(c)) falla(G, L, 0, "cancelarEnvioEquipo: cada tramo se cancela con moverTramo en el papel del equipo y el motivo");
+      if (!/if \(t\.s === "cancelled"\) \{\s*const r = await sinRepartidorDetalle\(t\.id\)/.test(c)) falla(G, L, 0, "cancelarEnvioEquipo: solo se suelta lo retenido de un tramo que QUEDÓ cancelado (sinRepartidorDetalle)");
+      if (!/c\.status in \('captured', 'partially_refunded'\)/.test(c)) falla(G, L, 0, "cancelarEnvioEquipo: cuenta lo ya capturado (se devuelve por «Devolver al cliente»)");
+      if (!/await tx\(\(c\) => auditar\(c, \{[\s\S]*?reason: m \}\)\)/.test(c) || !/action: "reparto\.cancelar"/.test(c)) falla(G, L, 0, "cancelarEnvioEquipo: la auditoría lleva el motivo (reason: m)");
+    }
+    if (!r) falla(G, L, 0, "falta volverABuscarEquipo");
+    else {
+      if (!/if \(!s\.puede\("tx", "aprobar"\)\) return no\(/.test(r) || !/if \(m\.length < 3 \|\| m\.length > 200\) return no\(/.test(r)) falla(G, L, 0, "volverABuscarEquipo: «Transacciones › aprobar» y el motivo (de 3 a 200)");
+      if (!/if \(l\.estado !== "no_driver"\) return no\(/.test(r)) falla(G, L, 0, "volverABuscarEquipo: solo un viaje que nadie tomó");
+      if (!/if \(l\.soltado && !l\.vivo\) return no\(/.test(r)) falla(G, L, 0, "volverABuscarEquipo: sin lo retenido en pie no se vuelve a buscar (quien lo tome no tendría con qué pagarle)");
+      if (!(r.indexOf("moverTramo(") > 0 && r.indexOf("buscarRepartidor(") > r.indexOf("moverTramo(") && /await tx\(\(c\) => auditar\(c, \{[\s\S]*?reason: m \}\)\)/.test(r))) falla(G, L, 0, "volverABuscarEquipo: mueve con moverTramo, da la ronda con buscarRepartidor y audita con el motivo");
+    }
+    for (const m of lib.matchAll(/\b(retenerTramo|cobrarTramo|cobrarAlRepartidor|devolverTramo|soltarSuelta|asientoDelEquipo|asentarEntrega)\(/g)) falla(G, L, lib.slice(0, m.index).split("\n").length, `${m[1]}(: cancelar y volver a buscar no tienen dinero propio (lo retenido se suelta por sinRepartidorDetalle; lo cobrado se devuelve por «Devolver al cliente»)`);
+    for (const m of lib.matchAll(/\bkind = 'cancel'|\.kind === "cancel"|clase: "cancel"/g)) falla(G, L, lib.slice(0, m.index).split("\n").length, "el equipo no cobra la cancelación con el repartidor en camino: cancelar desde aquí es gratis");
+    for (const [n, par] of [["envioCancelar", "cancelarEnvioEquipo"], ["tramoRebuscar", "volverABuscarEquipo"]]) {
+      const b = parte(acc, n);
+      if (!b || !/const s = await staff\(\);/.test(b) || !/if \(!s \|\| !s\.puede\("tx", "aprobar"\)\) return no\(/.test(b)) falla(G, A, 0, `${n}: comprueba la sesión (staff()) y «Transacciones › aprobar»`);
+      if (!new RegExp(`${par}\\(s, String\\(\\w+ \\?\\? ""\\), String\\(motivo \\?\\? ""\\)\\)`).test(b)) falla(G, A, 0, `${n}: le pasa a ${par} el motivo que recibió (String(motivo ?? "")), no uno fijo ni vacío`);
+      if (!new RegExp(`ACC\\.${n}\\(`).test(prueba)) falla(G, T, 0, `la acción ${n} no tiene su llamada ACC.${n}( en la prueba`);
+    }
+    for (const m of vista.matchAll(/\b(envioCancelar|tramoRebuscar)\(([^)]*)\)/g)) {
+      const linea = vista.slice(vista.lastIndexOf("\n", m.index) + 1, vista.indexOf("\n", m.index));
+      if (!/hacer: \(m\)/.test(linea) || !/\bm\b/.test(m[2])) falla(G, V, vista.slice(0, m.index).split("\n").length, `${m[1]}( fuera de la confirmación en la página o sin el motivo (m) que escribió la persona`);
+    }
+    if (!/PASOS_CANCELABLES\.has\(l\.estado\)/.test(sinComent("apps/web/lib/admin-reparto-9w.ts"))) falla(G, "apps/web/lib/admin-reparto-9w.ts", 0, "el detalle del envío decide «Cancelar» con los mismos pasos que el servidor (PASOS_CANCELABLES)");
+    if (!/Volver a buscar/.test(vista) || !/Cancelar el envío/.test(vista) || !/Cancel the delivery/.test(vista) || !/Search again/.test(vista)) falla(G, V, 0, "la pantalla del envío trae «Cancelar el envío» y «Volver a buscar» en español y en inglés");
+  },
+
+  /* 5 dic (9w-12i4) · expedienteDeLaDisputaDelTramo (plan §3.7): la disputa del cobro de un tramo enseña su expediente con lo que el sistema ya junta. (1)
+     lib/admin-disputas.ts › expedienteDisputa pide «Transacciones › ver», acota a las ciudades del rol, parte de disputes.leg_charge_id y junta la cotización,
+     los pasos con hora (delivery_leg_events, con tope), las pruebas (delivery_leg_proofs) y la aceptación de lo que no se manda; nunca un teléfono, una dirección
+     ni un punto del mapa. (2) La foto se abre SOLO por la ruta privada con auditoría (/api/entrega/foto/<id>): la pantalla no arma otra URL de medios. (3) La
+     página pide «Transacciones › ver» y la lista de disputas lleva a ella cuando la disputa es de un tramo. (4) Tiene su llamada en adm9w12i4.cjs. Al revés: alreves9w12i4. */
+  expedienteDeLaDisputaDelTramo() {
+    const G = "expedienteDeLaDisputaDelTramo", L = "apps/web/lib/admin-disputas.ts", PG = "apps/web/app/admin/transacciones/disputas/[id]/page.tsx", V = "apps/web/app/admin/Reparto9w.tsx", D = "apps/web/app/admin/DisputasTx.tsx", T = "pruebas/e2e/adm9w12i4.cjs";
+    for (const f of [L, PG, V, D, T]) if (!existsSync(f)) { falla(G, f, 0, "no existe"); return; }
+    const lib = sinComent(L), i = lib.indexOf("export async function expedienteDisputa("), c = i < 0 ? "" : lib.slice(i);
+    if (!c) { falla(G, L, 0, "falta expedienteDisputa"); return; }
+    if (!/if \(!s\.puede\("tx", "ver"\)/.test(c)) falla(G, L, 0, "expedienteDisputa: solo con «Transacciones › ver»");
+    if (!/d\.city_id = any\(\$2::text\[\]\)/.test(c)) falla(G, L, 0, "expedienteDisputa: acota a las ciudades del rol");
+    if (!/join leg_charges c on c\.id = d\.leg_charge_id/.test(c)) falla(G, L, 0, "expedienteDisputa: parte del cobro del tramo (disputes.leg_charge_id)");
+    for (const [rx, que] of [[/delivery_quotes q/, "la cotización"], [/delivery_leg_events e[\s\S]*?order by e\.id limit \d+/, "los pasos con hora (ordenados y con tope)"], [/delivery_leg_proofs p/, "las pruebas"], [/prohibited_accepted_at/, "la aceptación de lo que no se manda"]])
+      if (!rx.test(c)) falla(G, L, 0, `expedienteDisputa: falta ${que}`);
+    for (const m of c.matchAll(/\b(\w*phone\w*|\w*address\w*|\w*street\w*|geom\w*|lat|lng|pickup|dropoff|\w*_hash|object_key)\b/gi)) falla(G, L, lib.slice(0, i).split("\n").length, `expedienteDisputa trae «${m[1]}»: ni teléfonos, ni direcciones, ni puntos del mapa`);
+    const v = sinComent(V), j = v.indexOf("export function ExpedienteDisputa("), e = j < 0 ? "" : v.slice(j, v.indexOf("\n}\n", j));
+    if (!e || !/filaPrueba\(/.test(e)) falla(G, V, 0, "la pantalla del expediente enseña las fotos con filaPrueba (la ruta privada)");
+    if (!/window\.open\(`\/api\/entrega\/foto\/\$\{x\.foto\}`/.test(v) || /urlPublica|\/medios\//.test(e)) falla(G, V, 0, "la foto se abre solo por /api/entrega/foto/<id> (permiso, ciudad y auditoría): nunca por /medios");
+    if (!/requerir\("tx", "ver"\)/.test(sinComent(PG)) || !/expedienteDisputa\(/.test(sinComent(PG))) falla(G, PG, 0, "la página del expediente pide «Transacciones › ver»");
+    if (!/x\.tramo \?/.test(sinComent(D)) || !/\/admin\/transacciones\/disputas\/\$\{x\.id\}/.test(sinComent(D))) falla(G, D, 0, "la disputa de un tramo lleva a su expediente");
+    if (!/LIB_D\.expedienteDisputa\(|DIS\.expedienteDisputa\(/.test(readFileSync(T, "utf8"))) falla(G, T, 0, "expedienteDisputa no tiene su llamada en la prueba");
+  },
+
+  /* 5 dic (9w-12i4) · listasDelRepartoConCursor: ninguna lista del Super Admin del reparto se corta en silencio. (1) lib/admin-reparto-9w.ts: las corridas de cada lunes
+     (cursor = semana), los «Cobrar ahora» por día (cursor = día) y los términos del fijo (cursor = id) piden una fila de más y devuelven su cursor; ninguno con un
+     límite sin cursor. (2) Las pantallas los enseñan con «Ver más» (y vuelta al principio). (3) «VIAJES · N» de Ganancias del repartidor es el TOTAL de la ventana
+     (viajesContados: una consulta de conteo aparte), no los que caben. Al revés: alreves9w12i4. */
+  listasDelRepartoConCursor() {
+    const G = "listasDelRepartoConCursor", L = "apps/web/lib/admin-reparto-9w.ts", V = "apps/web/app/admin/Reparto9w.tsx", R = "apps/web/app/admin/Repartidor360.tsx", GA = "apps/web/lib/repartidor-ganancias.ts", CB = "apps/web/app/repartidor/cuenta-bloques.ts";
+    for (const f of [L, V, R, GA, CB]) if (!existsSync(f)) { falla(G, f, 0, "no existe"); return; }
+    const lib = sinComent(L);
+    if (!/p\.week < \$2::text/.test(lib) || !/limit 9`/.test(lib) || !/masCorridas: c\.rows\.length > POR_PAGINA_CORRIDAS/.test(lib)) falla(G, L, 0, "las corridas de cada lunes van por cursor (semana) con una fila de más");
+    if (!/\(\$2::date\)::timestamp at time zone 'America\/New_York'/.test(lib) || !/group by 1 order by 1 desc limit 15`/.test(lib) || !/masCobros: i\.rows\.length > POR_PAGINA_COBROS/.test(lib)) falla(G, L, 0, "los «Cobrar ahora» por día van por cursor (día) con una fila de más");
+    if (!/t\.id < \$3::bigint/.test(lib) || !/limit 21`/.test(lib) || !/mas: r\.length > POR_PAGINA_TERMINOS/.test(lib)) falla(G, L, 0, "los términos del fijo van por cursor (id) con una fila de más");
+    if (!/POR_PAGINA_CORRIDAS = 8, POR_PAGINA_COBROS = 14, POR_PAGINA_TERMINOS = 20/.test(lib)) falla(G, L, 0, "las páginas de corridas (8), cobros (14) y términos (20) no cambian sin decidirlo");
+    const v = sinComent(V), r = sinComent(R);
+    if (!/Ver más semanas/.test(v) || !/Ver más días/.test(v) || !/See more weeks/.test(v) || !/See more days/.test(v)) falla(G, V, 0, "Pagos y costos: «Ver más semanas» y «Ver más días» (ES/EN)");
+    if (!/Ver más términos/.test(r) || !/See more terms/.test(r) || !/masTerminos/.test(r)) falla(G, R, 0, "el 360° del fijo: «Ver más términos» (ES/EN)");
+    const ga = sinComent(GA), cb = sinComent(CB);
+    const vc = ga.indexOf("export async function viajesContados("), cuerpo = vc < 0 ? "" : ga.slice(vc, ga.indexOf("\n}\n", vc));
+    if (!/select count\(\*\)::int as n from delivery_legs l join delivery_drivers d/.test(cuerpo) || /\blimit\b/.test(cuerpo) || !/interval '90 days'/.test(cuerpo)) falla(G, GA, 0, "viajesContados: una consulta de conteo, de la misma ventana de 90 días que la lista y sin tope");
+    if (!/viajesContados\(userId\)/.test(ga) || !/viajesTotal/.test(ga)) falla(G, GA, 0, "Ganancias trae viajesTotal (viajesContados)");
+    if (!/E2\("VIAJES", "TRIPS"\)\}` · \$\{g\.viajesTotal\}`/.test(cb.replace(/\s+/g, " ")) && !/\$\{E2\("VIAJES", "TRIPS"\)\} · \$\{g\.viajesTotal\}/.test(cb)) falla(G, CB, 0, "«VIAJES · N» cuenta el total del periodo (g.viajesTotal), no los que se muestran (g.viajes.length)");
   },
 
   /* 3 dic (9w-1) · cotizacionManda: el monto de un viaje se calcula UNA vez, en la base, y lo que se cobra y se paga sale de la cotización guardada.

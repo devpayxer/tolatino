@@ -2,6 +2,7 @@ import "server-only";
 import type { Staff } from "./admin";
 import { db } from "./db";
 import { costoLlamadas, llamadasDeTramos, type LlamadaVista } from "./llamada";
+import { PASOS_CANCELABLES } from "./reparto-comun";
 import { costoConnect } from "./repartidor-dinero";
 import { esSuNegocio, esSuPersona } from "./su-persona";
 
@@ -45,12 +46,14 @@ export type PruebaTramo = { id: string; tipo: "recogida" | "codigo" | "puerta" |
 export type TramoAdmin = {
   id: string; seq: number; estado: string; desde: string; repartidor: string | null; repartidorId: string | null; pagoRepartidor: number | null; cargoCliente: number | null;
   busquedas: Busqueda[]; eventos: EventoTramo[]; cobros: CobroTramo[]; llamadas: LlamadaVista[]; pruebas: PruebaTramo[]; puedeQuitar: boolean;
+  // 9w-12i4 · «Volver a buscar» (nadie lo tomó y lo retenido sigue en pie) y «el dinero ya se soltó» (se dice por qué no se puede).
+  puedeRebuscar: boolean; dineroSoltado: boolean;
 };
 /* 9w-12h3 · Los links del envío (de la otra persona o de quien lo sigue): nunca el token ni su huella; solo quién, cuándo vence y qué se hizo con él. */
 export type LinkEnvio = { id: string; rol: "counterpart" | "origin" | "follow"; creado: string; vence: string; abierto: string | null; aperturas: number; actuo: boolean; revocado: string | null; vivo: boolean };
 export type Envio = {
   numero: string; servicio: "envio" | "mandao"; tipo: string; ciudad: string; negocio: string | null; creado: string; tramos: TramoAdmin[]; links: LinkEnvio[];
-  suyo: boolean; puede: { devolver: boolean; quitar: boolean; llamadas: boolean; revocar: boolean; fotos: boolean };
+  suyo: boolean; puede: { devolver: boolean; quitar: boolean; llamadas: boolean; revocar: boolean; fotos: boolean; cancelar: boolean };
 };
 /* 5 dic (revisión 9w-9b) · «Quitar y reasignar» sin elegir a quién (falta la pieza del diseño) solo tiene sentido con un repartidor puesto: aceptado o en la
    recogida. Buscando u ofrecido no hay a quién quitar (la función de siempre no movía nada, contestaba «bien» y dejaba una auditoría de algo que no pasó). */
@@ -64,8 +67,10 @@ export async function envioDe(s: Staff, numero: string): Promise<Envio | null> {
        from shipments sh join operations o on o.id = sh.operation_id left join businesses b on b.id = sh.business_id
       where o.number = $1 and ($2::text[] is null or sh.city_id = any($2::text[]))`, [numero, ciudades(s)])).rows[0];
   if (!e) return null;
-  const L = (await db().query<{ id: string; seq: number; estado: string; desde: string; repartidor: string | null; repartidorId: string | null; pago: number | null; cargo: number | null; usuario: string | null }>(
-    `select l.id::text, l.seq, l.status as estado, ${ISO("l.status_at")} as desde, d.display_name as repartidor, d.id::text as "repartidorId", q.driver_pay_cents as pago, q.customer_fee_cents as cargo, d.user_id::text as usuario
+  const L = (await db().query<{ id: string; seq: number; estado: string; desde: string; repartidor: string | null; repartidorId: string | null; pago: number | null; cargo: number | null; usuario: string | null; soltado: boolean }>(
+    `select l.id::text, l.seq, l.status as estado, ${ISO("l.status_at")} as desde, d.display_name as repartidor, d.id::text as "repartidorId", q.driver_pay_cents as pago, q.customer_fee_cents as cargo, d.user_id::text as usuario,
+            (exists (select 1 from leg_charges c where c.leg_id = l.id and c.kind = 'leg' and c.status in ('released', 'failed'))
+             and not exists (select 1 from leg_charges c where c.leg_id = l.id and c.kind = 'leg' and c.status in ('held', 'pending', 'captured', 'partially_refunded', 'refunded'))) as soltado
        from delivery_legs l left join delivery_drivers d on d.id = l.driver_id and (d.business_id is not null or d.kind = 'independent') left join delivery_quotes q on q.id = l.quote_id
       where l.operation_id = $1::bigint order by l.seq`, [e.op])).rows;
   const personas = [e.pide, ...L.map((l) => l.usuario)];
@@ -115,9 +120,11 @@ export async function envioDe(s: Staff, numero: string): Promise<Envio | null> {
     pruebas: pr.rows.filter((x) => x.tramo === l.id).map(({ tramo: _t, ...x }) => x),
     // Solo un tramo con repartidor (aceptado o en la recogida) se quita: sin «a quién», buscando u ofrecido no hay nadie que quitar.
     puedeQuitar: aprobar && PASOS_QUITABLES.has(l.estado) && !!l.repartidorId,
+    // 9w-12i4 · «Volver a buscar» solo para «nadie lo tomó» y con lo retenido todavía en pie (volverABuscarEquipo lo vuelve a preguntar).
+    puedeRebuscar: aprobar && l.estado === "no_driver" && !l.soltado, dineroSoltado: l.estado === "no_driver" && l.soltado,
   }));
   return { numero, servicio: e.servicio, tipo: e.tipo, ciudad: e.ciudad, negocio: e.negocio, creado: e.creado, tramos, links: lk.rows, suyo,
-    puede: { devolver: aprobar, quitar: aprobar, llamadas: s.puede("tx", "ver"), revocar: aprobar, fotos: s.puede("tx", "ver") } };
+    puede: { devolver: aprobar, quitar: aprobar, llamadas: s.puede("tx", "ver"), revocar: aprobar, fotos: s.puede("tx", "ver"), cancelar: aprobar && L.some((l) => PASOS_CANCELABLES.has(l.estado)) && !L.some((l) => !["delivered", "returned", "cancelled"].includes(l.estado) && !PASOS_CANCELABLES.has(l.estado)) } };
 }
 
 /* ════════════════════ Dinero de los repartidores ════════════════════ */
@@ -126,35 +133,46 @@ export async function envioDe(s: Staff, numero: string): Promise<Envio | null> {
    los últimos 60 días, por el índice de la fecha (driver_payouts_dia), con las ciudades del rol; las 8 semanas y los 14 días más nuevos. */
 export type CorridaSemana = { semana: string; pagos: number; montoCents: number; pagados: number; enCamino: number; fallidos: number };
 export type CobroDia = { dia: string; cobros: number; montoCents: number; cargoCents: number; fallidos: number };
-export async function corridasYCobros(s: Staff): Promise<{ corridas: CorridaSemana[]; cobros: CobroDia[] } | null> {
+/* 9w-12i4 · Con cursor («Ver más», como las demás listas del admin): las corridas de 8 en 8 semanas (cursor = la semana más vieja que ya se vio: «2099-W02») y
+   los «Cobrar ahora» de 14 en 14 días (cursor = el día más viejo que ya se vio: «2026-12-04»). Una fila de más dice si hay otra página. La ventana ya no es de
+   60 días sino de 400 (un tope solo para acotar la lectura por el índice de la fecha); lo de antes de la última página que se ve no se pierde: se pide con el cursor. */
+export const POR_PAGINA_CORRIDAS = 8, POR_PAGINA_COBROS = 14, POR_PAGINA_TERMINOS = 20;   // y el SQL pide una fila de más: 9, 15 y 21
+const SEMANA = /^\d{4}-W\d{2}$/, DIA = /^\d{4}-\d{2}-\d{2}$/;
+export async function corridasYCobros(s: Staff, o: { semana?: string | null; dia?: string | null } = {}): Promise<{ corridas: CorridaSemana[]; cobros: CobroDia[]; masCorridas: string | null; masCobros: string | null } | null> {
   if (!s.puede("tx", "ver")) return null;
+  const semana = o.semana && SEMANA.test(o.semana) ? o.semana : null, dia = o.dia && DIA.test(o.dia) ? o.dia : null;
   const [c, i] = await Promise.all([
     db().query<CorridaSemana>(
       `select p.week as semana, count(*)::int as pagos, coalesce(sum(p.amount_cents), 0)::int as "montoCents", count(*) filter (where p.status = 'paid')::int as pagados,
               count(*) filter (where p.status in ('created', 'in_transit'))::int as "enCamino", count(*) filter (where p.status in ('failed', 'reversed'))::int as fallidos
-         from driver_payouts p where p.kind = 'weekly' and p.created_at > now() - interval '60 days' and ($1::text[] is null or p.city_id = any($1::text[]))
-        group by p.week order by p.week desc limit 8`, [ciudades(s)]),
+         from driver_payouts p where p.kind = 'weekly' and p.created_at > now() - interval '400 days' and ($1::text[] is null or p.city_id = any($1::text[])) and ($2::text is null or p.week < $2::text)
+        group by p.week order by p.week desc limit 9`, [ciudades(s), semana]),
     db().query<CobroDia>(
       `select to_char((p.created_at at time zone 'America/New_York')::date, 'YYYY-MM-DD') as dia, count(*)::int as cobros, coalesce(sum(p.amount_cents), 0)::int as "montoCents",
               coalesce(sum(p.fee_cents), 0)::int as "cargoCents", count(*) filter (where p.status in ('failed', 'reversed'))::int as fallidos
-         from driver_payouts p where p.kind = 'instant' and p.created_at > now() - interval '60 days' and ($1::text[] is null or p.city_id = any($1::text[]))
-        group by 1 order by 1 desc limit 14`, [ciudades(s)]),
+         from driver_payouts p where p.kind = 'instant' and p.created_at > now() - interval '400 days' and ($1::text[] is null or p.city_id = any($1::text[]))
+          and ($2::date is null or p.created_at < ($2::date)::timestamp at time zone 'America/New_York')
+        group by 1 order by 1 desc limit 15`, [ciudades(s), dia]),
   ]);
-  return { corridas: c.rows, cobros: i.rows };
+  const corridas = c.rows.slice(0, POR_PAGINA_CORRIDAS), cobros = i.rows.slice(0, POR_PAGINA_COBROS);
+  return { corridas, cobros, masCorridas: c.rows.length > POR_PAGINA_CORRIDAS ? corridas[corridas.length - 1]!.semana : null, masCobros: i.rows.length > POR_PAGINA_COBROS ? cobros[cobros.length - 1]!.dia : null };
 }
 
 /* 9w-12h3 · Los términos del fijo (lo acordado con su negocio: turno, pago por entrega, cada cuánto, quién paga): la vigente, la propuesta que espera, las
    rechazadas y las terminadas. Solo lectura. Con «Repartidores › ver» (el 360°) y «Transacciones › ver» (es dinero), en las ciudades del rol. Es lo que el
    NEGOCIO acordó con esa persona: To'Latino no lo paga ni lo cobra (se paga fuera de la app). */
 export type TerminoFijo = { id: string; negocioId: string; negocio: string; turno: string; pagoCents: number; periodo: "weekly" | "biweekly" | "monthly"; estado: "vigente" | "propuesta" | "rechazada" | "terminada"; creado: string; respondido: string | null; termino: string | null; motivo: string | null };
-export async function terminosDe(s: Staff, userId: string): Promise<TerminoFijo[] | null> {
+export async function terminosDe(s: Staff, userId: string, antes: string | null = null): Promise<{ filas: TerminoFijo[]; mas: string | null } | null> {
   if (!s.puede("dlv", "ver") || !s.puede("tx", "ver") || !UUID.test(String(userId))) return null;
-  return (await db().query<TerminoFijo>(
+  // 9w-12i4 · Por cursor (el id del término más viejo que ya se vio): de 20 en 20, con una fila de más que dice si hay otra página.
+  const r = (await db().query<TerminoFijo>(
     `select t.id::text, t.business_id as "negocioId", b.name as negocio, t.shift as turno, t.pay_per_delivery_cents as "pagoCents", t.pay_period as periodo,
             case when t.rejected_at is not null then 'rechazada' when t.ended_at is not null then 'terminada' when t.accepted_at is not null then 'vigente' else 'propuesta' end as estado,
             ${ISO("t.created_at")} as creado, ${ISO("coalesce(t.accepted_at, t.rejected_at)")} as respondido, ${ISO("t.ended_at")} as termino, t.ended_reason as motivo
        from driver_terms t join delivery_drivers d on d.id = t.driver_id and (d.business_id is not null or d.kind = 'independent') join businesses b on b.id = t.business_id
-      where d.user_id = $1::uuid and ($2::text[] is null or t.city_id = any($2::text[])) order by t.id desc limit 20`, [userId, ciudades(s)])).rows;
+      where d.user_id = $1::uuid and ($2::text[] is null or t.city_id = any($2::text[])) and ($3::bigint is null or t.id < $3::bigint) order by t.id desc limit 21`, [userId, ciudades(s), antes && /^[0-9]{1,18}$/.test(antes) ? antes : null])).rows;
+  const filas = r.slice(0, POR_PAGINA_TERMINOS);
+  return { filas, mas: r.length > POR_PAGINA_TERMINOS ? filas[filas.length - 1]!.id : null };
 }
 export type PagoFallido = { id: string; repartidorId: string; repartidor: string; clase: "weekly" | "instant"; monto: number; cargo: number; estado: string; codigo: string | null; fallo: string | null; revertido: string | null; ciudad: string; cursor: string };
 export const POR_PAGINA_FALLIDOS = 30;

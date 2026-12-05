@@ -19,6 +19,15 @@ aprobar»; decidir una verificación con «Confianza: aprobar»; retirarla con �
 - **Quitar y reasignar:** quita al repartidor de un tramo que aún no se recoge (aceptado o en la recogida) y el tramo vuelve a buscar. Pide motivo, queda en la
   línea del tramo y en la auditoría. A quien se lo quitas no se le sanciona. Un tramo que busca o está ofrecido no tiene a quién quitar, así que el botón no sale.
   Después de recoger ya no se quita: lo termina Soporte.
+- **Cancelar el envío** (con «Transacciones: aprobar» y motivo de 3 a 200 letras): cancela todos los tramos que aún no se recogen (programado, esperando a la otra
+  persona, buscando, ofrecido, aceptado, en la recogida o nadie lo tomó). **No se cobra nada**: lo retenido se suelta por el camino de siempre y a quien lo pidió le
+  llega el aviso de cancelación diciendo que no se le cobró. Queda en la auditoría con el motivo y el paso en palabras. Si ya hay un cobro capturado, no se devuelve
+  aquí: el aviso te lo dice y lo devuelves con «Devolver al cliente». Un envío ya recogido no se cancela (lo termina Soporte). Un envío tuyo o de un negocio tuyo lo
+  cancela otra persona del equipo.
+- **Volver a buscar** (mismo permiso y motivo), en un tramo «nadie lo tomó»: abre otra ronda de búsqueda. Si el dinero retenido ya se soltó, no se ofrece (sin él quien
+  lo tome no tendría con qué pagarle): el detalle lo dice y lo que corresponde es cancelar y que se pida otra vez.
+- **Ver más:** Pagos y costos pasa las corridas de 8 en 8 semanas y los «Cobrar ahora» de 14 en 14 días («Ver más semanas», «Ver más días», «Volver a las más nuevas»);
+  los términos del repartidor fijo, de 20 en 20 («Ver más términos»). Ninguna lista se corta en silencio.
 - **Devolver al cliente** (todo o parte) desde el cobro de un tramo, con motivo. **Al repartidor no se le quita nada**: To'Latino lo absorbe.
 - **Ajuste y Reclamo** (en el 360° del repartidor): un ajuste (+ o −) con nota, o un reclamo de **un tramo que esa persona cobró** (siempre negativo y nunca más de lo
   que ganó en ese tramo menos lo ya reclamado). Nunca dejan el saldo bajo cero. Solo el equipo de la ciudad del repartidor.
@@ -61,6 +70,9 @@ aprobar»; decidir una verificación con «Confianza: aprobar»; retirarla con �
 ## Preguntas frecuentes
 - **¿Puedo ver el teléfono de quien llamó?** No: ni de quien llamó ni de quien contestó.
 - **¿Soltar antes de recoger le baja la puntuación?** No. Es solo una línea con su motivo.
+- **¿Por qué no puedo cancelar un envío ya recogido?** Porque el paquete ya va con el repartidor: lo termina Soporte. Lo mismo con quitar un tramo.
+- **¿Cancelar le cobra algo a quien lo pidió?** No. Si había un cobro ya capturado, el aviso lo dice y se devuelve con «Devolver al cliente».
+- **¿Por qué no sale «Volver a buscar»?** El tramo no está en «nadie lo tomó» o su dinero retenido ya se soltó.
 - **¿Por qué no puedo quitar un tramo ya recogido?** Porque el paquete ya va con el repartidor: lo termina Soporte.
 - **¿Puedo corregir un asiento mal puesto?** No se edita: se corrige con un ajuste que dice por qué.
 - **¿Dónde cambio los costos de Connect?** En Configuración › Dinero (lo cambia un Admin).
@@ -87,6 +99,15 @@ approve»; withdraw it with «Trust: withdraw». Version: Dec 5, 2026._
 - **Remove and reassign:** takes the driver off a leg that has not been picked up (accepted or at the pickup) and the leg looks for a driver again. It asks for a reason; it
   stays on the leg timeline and in the audit log. The driver is not sanctioned. A leg that is searching or offered has no one to remove, so the button does not show.
   After pickup it can no longer be removed: Support finishes it.
+- **Cancel the delivery** (with «Transactions: approve» and a reason of 3 to 200 letters): cancels every leg not yet picked up (scheduled, waiting for the other
+  person, searching, offered, accepted, at pickup or nobody took it). **Nothing is charged**: held money is released the usual way and the requester gets the
+  cancellation notice saying they were not charged. It goes in the audit with the reason and the step in words. A charge already captured is not refunded here: the
+  notice tells you, and you refund it with «Refund the customer». A delivery already picked up cannot be cancelled (Support finishes it). Your own delivery, or one
+  from your own business, is cancelled by someone else on the team.
+- **Search again** (same permission and reason), on a «nobody took it» leg: opens another search round. If the held money was already released it is not offered
+  (without it whoever takes it would have nothing to be paid from): the detail says so, and the way forward is to cancel and ask again.
+- **See more:** Payouts and costs goes through runs 8 weeks at a time and «Collect now» 14 days at a time («See more weeks», «See more days», «Back to the newest»); a
+  fixed driver's terms, 20 at a time («See more terms»). No list is cut off silently.
 - **Refund the customer** (all or part) from a leg's charge, with a reason. **Nothing is taken from the driver**: To'Latino absorbs it.
 - **Adjustment and Clawback** (in the driver's 360°): an adjustment (+ or −) with a note, or a clawback of **one leg that person was paid for** (always negative and never more
   than what they earned on it minus what was already clawed back). They never leave the balance below zero. Only the team of the driver's city.
@@ -125,6 +146,9 @@ approve»; withdraw it with «Trust: withdraw». Version: Dec 5, 2026._
 - **A person requests another check** before the wait or past the yearly limit: it is not created and they are told to write to Help.
 
 ### Frequently asked questions
+- **Why can't I cancel a delivery already picked up?** The package is with the driver: Support finishes it. The same goes for removing a leg.
+- **Does cancelling charge the requester?** No. If a charge was already captured, the notice says so and you refund it with «Refund the customer».
+- **Why is there no «Search again»?** The leg is not «nobody took it», or its held money was already released.
 - **Can I see the caller's phone number?** No: neither the caller's nor the answerer's.
 - **Does releasing before pickup lower their score?** No. It is only a line with their reason.
 - **Why can't I remove a leg that was already picked up?** Because the package is already with the driver: Support finishes it.
