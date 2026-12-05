@@ -5232,18 +5232,6 @@ const guardianes = {
     if (/\b(mPedir|mCancelar|mCalificar|mCotizar)\(/.test(fn)) falla(G, P, 0, "El Compa solo prellena: nunca pide, cobra ni confirma");
   },
 
-  /* 9w-11p. El link de la otra persona no tiene sesión: la página y sus acciones no importan la sesión ni el origen de cuentas; usan el dispositivo y el
-     token; la página no se indexa ni manda referrer; y el precio solo se pinta si el servidor dice que a esa persona le toca pagar. Al revés: alreves9w11p. */
-  linkSinSesion() {
-    const G = "linkSinSesion", D = "apps/web/app/envio/[token]", PG = `${D}/page.tsx`, AC = `${D}/acciones.ts`, EL = `${D}/EnvioLink.tsx`;
-    for (const x of [PG, AC, EL]) if (!existsSync(x)) return falla(G, x, 0, "falta una pieza del link");
-    for (const x of [PG, AC]) { const t = sinComent(x); if (/\b(yo|mismoOrigen|sesion|getSession|requireUser)\b\s*\(/.test(t) || /from "@\/lib\/(sesion|session|auth)[^"]*"/.test(t)) falla(G, x, 0, "el link no usa la sesión de nadie: solo el token y el dispositivo"); if (!/dispositivo\(/.test(t)) falla(G, x, 0, "el link se ata al dispositivo (dispositivo(false))"); }
-    const pg = readFileSync(PG, "utf8");
-    if (!/robots:\s*\{[^}]*index:\s*false/.test(pg) || !/referrer:\s*"no-referrer"/.test(pg)) falla(G, PG, 0, "el link no se indexa ni manda referrer");
-    const e = sinComent(EL);
-    for (const m of e.matchAll(/usd\(/g)) { const ant = e.slice(Math.max(0, m.index - 260), m.index); if (!/soyQuienPaga/.test(ant)) falla(G, EL, 0, "el precio del link solo se pinta si soyQuienPaga"); }
-  },
-
   /* ── Fase 7 · 7c El motor de El Compa ── */
   /* 7c. El Compa es SOLO del servidor: todo lib/compa/* empieza con import "server-only"; una pantalla del cliente solo importa TIPOS de ahí;
      nadie llama al modelo desde el navegador (window.claude del prototipo); la llave ANTHROPIC_API_KEY solo la lee lib/compa/modelo-claude.ts
@@ -27434,6 +27422,15 @@ const guardianes = {
         const s = /\b(?:yo|sesionActual|usuarioActual)\s*\(|mandao-cliente"/.exec(x);
         if (s) falla(G, f, i + 1, `la pantalla del link lee una cuenta («${s[0]}»): funciona sin sesión y no deja nada en una cuenta`);
       });
+    }
+    {
+    const D = "apps/web/app/envio/[token]", PG = `${D}/page.tsx`, AC = `${D}/acciones.ts`, EL = `${D}/EnvioLink.tsx`;
+    for (const x of [PG, AC, EL]) if (!existsSync(x)) return falla(G, x, 0, "falta una pieza del link");
+    for (const x of [PG, AC]) { const t = sinComent(x); if (/\b(yo|mismoOrigen|sesion|getSession|requireUser)\b\s*\(/.test(t) || /from "@\/lib\/(sesion|session|auth)[^"]*"/.test(t)) falla(G, x, 0, "el link no usa la sesión de nadie: solo el token y el dispositivo"); if (!/dispositivo\(/.test(t)) falla(G, x, 0, "el link se ata al dispositivo (dispositivo(false))"); }
+    const pg = readFileSync(PG, "utf8");
+    if (!/robots:\s*\{[^}]*index:\s*false/.test(pg) || !/referrer:\s*"no-referrer"/.test(pg)) falla(G, PG, 0, "el link no se indexa ni manda referrer");
+    const e = sinComent(EL);
+    for (const m of e.matchAll(/usd\(/g)) { const ant = e.slice(Math.max(0, m.index - 260), m.index); if (!/soyQuienPaga/.test(ant)) falla(G, EL, 0, "el precio del link solo se pinta si soyQuienPaga"); }
     }
   },
 
