@@ -7,9 +7,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { TerminoFijo } from "@/lib/admin-reparto-9w";
 import type { Rep360 } from "@/lib/repartidor-admin";
-import type { Movimiento, Saldo } from "@/lib/repartidor-dinero";
+import type { AjustePorAprobar, Movimiento, Saldo } from "@/lib/repartidor-dinero";
 import { dlvAbrir, dlvLevantar, dlvPausarPagos, dlvResolver, dlvSancionar } from "./acciones-repartidores";
-import { repAjuste, repReclamo } from "./acciones-reparto";
+import { repAjuste, repAjusteDecidir, repReclamo } from "./acciones-reparto";
 import { fechaCorta } from "./Reparto9w";
 import { uuid } from "@/lib/uuid";
 import type { ResAdm } from "./acciones-colas";
@@ -34,7 +34,7 @@ const ANT_E = (E2: EF): Record<string, string> => ({ pending: E2("PENDIENTE", "P
 const TERM_E = (E2: EF): Record<string, string> => ({ vigente: E2("VIGENTE", "CURRENT"), propuesta: E2("PROPUESTA", "PROPOSED"), rechazada: E2("RECHAZADA", "REJECTED"), terminada: E2("TERMINADA", "ENDED") });
 const PERIODO = (E2: EF): Record<string, string> => ({ weekly: E2("cada semana", "weekly"), biweekly: E2("cada 2 semanas", "every 2 weeks"), monthly: E2("cada mes", "monthly") });
 
-export function Repartidor360({ r, saldo = null, libro = [], ant = null, tramos = [], terminos = null, puede }: { r: Rep360; saldo?: Saldo | null; libro?: Movimiento[]; ant?: Ant | null; tramos?: { id: string; numero: string; en: string; monto: number }[]; terminos?: TerminoFijo[] | null; puede: { editar: boolean; sancionar: boolean; banear: boolean; usuarios: boolean; pausar?: boolean } }) {
+export function Repartidor360({ r, saldo = null, libro = [], ant = null, tramos = [], terminos = null, porAprobar = [], puede }: { r: Rep360; saldo?: Saldo | null; libro?: Movimiento[]; ant?: Ant | null; tramos?: { id: string; numero: string; en: string; monto: number }[]; terminos?: TerminoFijo[] | null; porAprobar?: AjustePorAprobar[]; puede: { editar: boolean; sancionar: boolean; banear: boolean; usuarios: boolean; pausar?: boolean } }) {
   const router = useRouter(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x", veh = VEH(E2), sk = SK(E2), pr = PR(E2), est = EST(E2);
   const cuandoDlv = (iso: string) => cuandoEs(iso, en);
   const [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
@@ -88,13 +88,25 @@ export function Repartidor360({ r, saldo = null, libro = [], ant = null, tramos 
     // 9w-9b · Ajuste (+ o −) y reclamo (de un tramo): dinero, así que piden la nota y quedan en la auditoría (Transacciones › aprobar).
     if (puede.pausar) B.push({ type: "acts", items: [
       { l: E2("Ajuste al saldo", "Balance adjustment"), v: "secondary", icon: "dollar", onClick: () => { const llave = uuid(); setConf({ titulo: E2("Ajuste al saldo", "Balance adjustment"), cta: E2("Anotar el ajuste", "Write the adjustment"), peligro: true,
-        sub: E2("Un asiento nuevo en el libro (no se edita ni se borra). Con signo: 5.00 suma, -5.00 resta; nunca deja el saldo bajo cero. Queda en la auditoría con tu nota.", "A new ledger entry (never edited or deleted). With a sign: 5.00 adds, -5.00 subtracts; it never leaves the balance below zero. It’s in the audit log with your note."),
+        sub: E2("Un asiento nuevo en el libro (no se edita ni se borra). Con signo: 5.00 suma, -5.00 resta; nunca deja el saldo bajo cero. Lo que sume por encima de tu tope del día queda por aprobar por otra persona del equipo. Queda en la auditoría con tu nota.", "A new ledger entry (never edited or deleted). With a sign: 5.00 adds, -5.00 subtracts; it never leaves the balance below zero. Anything that adds more than your daily cap waits for another team member to approve it. It’s in the audit log with your note."),
         valor: { k: E2("MONTO EN DÓLARES (CON SIGNO)", "AMOUNT IN DOLLARS (SIGNED)"), ini: "", max: 8 }, plantillas: [E2("Corrige un pago que salió mal", "Fixes a payment that went wrong"), E2("Bono por una entrega difícil", "Bonus for a hard delivery")], nota: "interna", hacer: (m, _e, v) => repAjuste(r.id, v, m, llave) }); } },
       { l: E2("Reclamo al repartidor", "Clawback from the driver"), v: "danger", icon: "warning", onClick: () => { const llave = uuid(); setConf({ titulo: E2("Reclamo al repartidor", "Clawback from the driver"), cta: E2("Anotar el reclamo", "Write the clawback"), peligro: true,
         sub: tramos.length ? E2("Se descuenta de su saldo, de UN tramo, y nunca deja el saldo bajo cero: lo que no alcance se gestiona fuera y se anota. No es una devolución al cliente (esa no le quita nada a él). Queda en la auditoría con tu nota.", "It is taken from their balance, for ONE leg, and never leaves the balance below zero: what is not covered is handled outside and noted. It is not a refund to the customer (that takes nothing from them). It’s in the audit log with your note.") : E2("No tiene tramos cobrados para reclamar.", "They have no charged legs to claw back from."),
         elegir: { label: E2("TRAMO", "LEG"), items: tramos.map((x) => ({ k: x.id, l: `${numVisible(x.numero)} · ${cuandoEs(x.en, en)} · ${money(x.monto)}` })) },
         valor: { k: E2("MONTO EN DÓLARES", "AMOUNT IN DOLLARS"), ini: "", max: 8 }, plantillas: [E2("Cobró de más en efectivo", "Overcharged in cash"), E2("Entrega perdida", "Lost delivery")], nota: "interna", hacer: (m, e, v) => repReclamo(r.id, e ?? "", v, m, llave) }); } },
     ] });
+    // 9w-12i3 (B9) · Los ajustes que pasaron el tope del día de quien los pidió: los aprueba o rechaza OTRA persona del equipo (con su nota; queda en la auditoría).
+    if (porAprobar.length) B.push({ type: "rows", k: E2(`AJUSTES POR APROBAR · ${porAprobar.length}`, `ADJUSTMENTS TO APPROVE · ${porAprobar.length}`), cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: porAprobar.map((a): Fila => ({ key: `aj${a.id}`, icon: "dollar",
+      t: `+${money(a.monto)} · ${E2("ajuste", "adjustment")}`, s: [a.nota, `${a.quien ?? E2("Equipo", "Team")} · ${cuandoDlv(a.at)}`].join(" · "),
+      tag: a.mio ? E2("LO PEDISTE TÚ", "YOU REQUESTED IT") : E2("POR APROBAR", "TO APPROVE"), tone: "action", chev: false,
+      acts: puede.pausar && !a.mio ? [
+        { l: E2("Aprobar", "Approve"), v: "secondary", icon: "check", onClick: () => setConf({ titulo: E2("Aprobar el ajuste", "Approve the adjustment"), cta: E2("Aprobar", "Approve"), peligro: true,
+          sub: E2(`Suma ${money(a.monto)} a su saldo (un asiento nuevo, a tu nombre). Queda en la auditoría con tu nota.`, `Adds ${money(a.monto)} to their balance (a new entry, under your name). It’s in the audit log with your note.`),
+          plantillas: [E2("Revisé el motivo y está bien", "I checked the reason and it’s fine"), E2("Confirmado con el repartidor", "Confirmed with the driver")], nota: "interna", hacer: (m) => repAjusteDecidir(a.id, true, m) }) },
+        { l: E2("Rechazar", "Reject"), v: "danger", icon: "lock", onClick: () => setConf({ titulo: E2("Rechazar el ajuste", "Reject the adjustment"), cta: E2("Rechazar", "Reject"), peligro: true,
+          sub: E2("No entra al libro. Queda en la auditoría con tu nota.", "It doesn’t go into the ledger. It’s in the audit log with your note."),
+          plantillas: [E2("El motivo no alcanza", "The reason isn’t enough"), E2("Ya se pagó por otro lado", "It was already paid another way")], nota: "interna", hacer: (m) => repAjusteDecidir(a.id, false, m) }) },
+      ] : undefined })) });
     B.push({ type: "rows", k: E2("LIBRO · ÚLTIMOS MOVIMIENTOS", "LEDGER · LATEST ENTRIES"), cols: desk ? "repeat(2,minmax(0,1fr))" : "1fr", items: libro.length ? libro.map((m): Fila => ({ key: m.id, icon: "dollar", t: `${m.monto < 0 ? "-" : ""}${money(Math.abs(m.monto))} · ${m.clase}`,
       s: [cuandoDlv(m.at), m.nota].filter(Boolean).join(" · "), tag: m.monto < 0 ? E2("SALIDA", "OUT") : E2("ENTRADA", "IN"), tone: m.monto < 0 ? "neutral" : "signal", chev: false }))
       : [{ icon: "check", t: E2("Sin movimientos todavía", "No entries yet"), chev: false, compact: true }] });

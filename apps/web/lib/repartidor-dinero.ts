@@ -461,8 +461,13 @@ export async function movimientos(quien: { yo: string } | { staff: Staff }, user
 
 /* ════════════════════ Ajustes y reclamos (el equipo) ════════════════════ */
 /* Un ajuste (+ o −) o un reclamo (−, de un tramo) en el libro: «Transacciones › aprobar», con nota (3 a 300) y auditoría en la misma transacción. Nunca deja
-   el saldo bajo cero (la base lo impide): lo que no alcance se gestiona fuera, con nota. Idempotente por `llave`. */
-export async function asientoDelEquipo(s: Staff, x: { repartidor: string; clase: "adjustment" | "clawback"; centavos: number; nota: string; llave: string; tramo?: string | number | null }): Promise<{ ok: true } | No> {
+   el saldo bajo cero (la base lo impide): lo que no alcance se gestiona fuera, con nota. Idempotente por `llave`.
+   9w-12i3 (B9 de la revisión de seguridad) · Los ajustes POSITIVOS de una misma persona del equipo tienen tope en 24 horas (Configuración ›
+   reparto_ajuste_dia_cents). Se cuenta con el candado de esa persona tomado (el mismo que toma la base: dos ajustes a la vez no pasan el tope) y lo que lo
+   pasa NO entra al libro: queda como pedido (driver_adjust_requests) que aprueba OTRA persona del equipo (aprobarAjuste), con su aviso al equipo de dinero.
+   La base lo impone igual (0292 › driver_ledger_ajuste_tope). Guardián ajusteConSegundaFirma. */
+export const LLAVE_AJUSTE_EQUIPO = (persona: string) => `ajuste-equipo:${persona}`;
+export async function asientoDelEquipo(s: Staff, x: { repartidor: string; clase: "adjustment" | "clawback"; centavos: number; nota: string; llave: string; tramo?: string | number | null }): Promise<{ ok: true; porAprobar?: boolean } | No> {
   if (!s.puede("tx", "aprobar")) return no("No tienes permiso para mover el saldo de un repartidor.", "You do not have permission to change a driver's balance.");
   const m = String(x.nota ?? "").replace(/\s+/g, " ").trim();
   if (m.length < 3 || m.length > 300) return no("Escribe la nota (de 3 a 300 letras).", "Write the note (3 to 300 characters).");
@@ -485,6 +490,25 @@ export async function asientoDelEquipo(s: Staff, x: { repartidor: string; clase:
         if (!t.repetido && t.ganado <= 0) return "tramo" as const;
         if (!t.repetido && -x.centavos > t.ganado - t.reclamado) return { tope: Math.max(0, t.ganado - t.reclamado) };
       }
+      if (x.clase === "adjustment" && x.centavos > 0) {
+        await c.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [LLAVE_AJUSTE_EQUIPO(s.id)]);
+        const t = (await c.query<{ usado: number; tope: number; repetido: boolean; pedido: boolean }>(
+          `select ajuste_equipo_usado($1::uuid)::int as usado,
+                  cfg_int('reparto_ajuste_dia_cents') as tope,
+                  exists (select 1 from driver_ledger l where l.idempotency_key = $2) as repetido,
+                  exists (select 1 from driver_adjust_requests r where r.idempotency_key = $2) as pedido`, [s.id, `equipo:${x.llave}`])).rows[0]!;
+        if (t.pedido) return { porAprobar: true as const, nuevo: null };
+        if (!t.repetido && t.usado + x.centavos > t.tope) {
+          const p = (await c.query<{ id: string; ciudad: string }>(
+            `insert into driver_adjust_requests (user_id, city_id, amount_cents, note, idempotency_key, requested_by)
+             select $1::uuid, p.city_id, $2, $3, $4, $5::uuid from driver_profiles p where p.user_id = $1::uuid returning id::text, city_id as ciudad`,
+            [x.repartidor, x.centavos, m, `equipo:${x.llave}`, s.id])).rows[0];
+          if (!p) return "noRep" as const;
+          await auditar(c, { actor: s.id, action: "repartidor.ajuste_pedido", targetKind: "user", targetId: x.repartidor, city: p.ciudad,
+            after: { monto: usd(x.centavos), pedido: p.id, tope: usd(t.tope), usado: usd(t.usado) }, reason: m });
+          return { porAprobar: true as const, nuevo: { id: p.id, ciudad: p.ciudad } };
+        }
+      }
       const ins = (await c.query<{ ciudad: string }>(
         `insert into driver_ledger (user_id, city_id, kind, amount_cents, leg_id, idempotency_key, note, created_by) values ($1::uuid, null, $2, $3, $4::bigint, $5, $6, $7::uuid)
          on conflict (idempotency_key) do nothing returning city_id as ciudad`, [x.repartidor, x.clase, x.centavos, x.tramo == null ? null : String(x.tramo), `equipo:${x.llave}`, m, s.id])).rows[0];
@@ -494,9 +518,77 @@ export async function asientoDelEquipo(s: Staff, x: { repartidor: string; clase:
     });
     if (r === "suyo") return no("Esa cuenta es tuya, o se juntó con la tuya: lo decide otra persona del equipo.", "That account is yours, or was merged with yours: another team member decides it.");
     if (r === "tramo") return no("Ese tramo no lo cobró este repartidor: elige uno suyo.", "This driver wasn't paid for that leg: choose one of theirs.");
+    if (r === "noRep") return no("No encontramos esa cuenta de repartidor.", "We could not find that driver account.");
+    if (typeof r === "object" && "porAprobar" in r) {
+      if (r.nuevo) await avisarAjustePorAprobar(s.id, x.repartidor, r.nuevo.ciudad, x.centavos);
+      return { ok: true, porAprobar: true };
+    }
     if (typeof r === "object") return no(`De ese tramo se puede reclamar hasta ${usd(r.tope)} (lo que ganó menos lo ya reclamado).`, `Up to ${usd(r.tope)} can be clawed back from that leg (what they earned minus what was already clawed back).`);
   } catch (e) {
+    if (/ajuste: pasa el tope del día/.test(String((e as Error)?.message))) return no("Ese ajuste pasa tu tope del día. Inténtalo otra vez: quedará para que lo apruebe otra persona del equipo.", "That adjustment is over your daily cap. Try again: it will wait for another team member to approve it.");
     return { ok: false, msg: /balance_cents|driver_balances_balance_cents_check/.test(String((e as Error)?.message)) ? { es: "Eso dejaría el saldo bajo cero. Reclama lo que alcanza y anota el resto.", en: "That would leave the balance below zero. Claim what is available and note the rest." } : enPalabras(e) };
+  }
+  return { ok: true };
+}
+
+/* 9w-12i3 (B9) · El aviso al equipo de dinero (Admin y Finanzas de esa ciudad), menos a quien lo pidió: hay un ajuste por aprobar. Nunca lanza. */
+async function avisarAjustePorAprobar(pidio: string, repartidor: string, ciudad: string, centavos: number): Promise<void> {
+  try {
+    const ids = (await db().query<{ id: string }>(
+      `select m.user_id::text as id from staff_members m where m.status = 'active' and m.role in ('admin', 'finanzas') and m.user_id <> $1::uuid
+          and (cardinality(coalesce(m.cities, '{}'::text[])) = 0 or $2::text = any(m.cities))`, [pidio, ciudad])).rows.map((x) => x.id);
+    if (ids.length) await (await import("./avisos")).avisarMuchos(ids, "din_alerta",
+      { es: { que: "un ajuste al saldo por aprobar", detalle: `Un ajuste de ${usd(centavos)} pasa el tope del día de quien lo pidió: lo aprueba otra persona del equipo.` },
+        en: { que: "a balance adjustment to approve", detalle: `A ${usd(centavos)} adjustment is over the daily cap of whoever requested it: another team member approves it.` } },
+      { href: `/admin/repartidores/${repartidor}` });
+  } catch (e) { console.error(`[ajuste] el aviso del pedido no salió: ${String((e as Error)?.message ?? e).slice(0, 200)}`); }
+}
+
+/* 9w-12i3 (B9) · Los ajustes por aprobar de un repartidor (Repartidor 360°): con «Transacciones › ver» y de una ciudad suya. «mio» = lo pidió quien mira
+   (no lo puede aprobar). Los más nuevos primero; tope de 20 (pendientes: pocos; el resto queda en la auditoría). */
+export type AjustePorAprobar = { id: string; monto: number; nota: string; quien: string | null; at: string; mio: boolean };
+export async function ajustesPorAprobar(s: Staff, userId: string): Promise<AjustePorAprobar[]> {
+  if (!s.puede("tx", "ver") || !UUID.test(userId) || !(await esDeSuCiudad(s, userId))) return [];
+  return (await db().query<AjustePorAprobar>(
+    `select r.id::text, r.amount_cents as monto, r.note as nota, nullif(btrim(coalesce(u.first_name, '') || ' ' || coalesce(left(u.last_name, 1) || '.', '')), '') as quien,
+            ${ISO("r.created_at")} as at, r.requested_by = $2::uuid as mio
+       from driver_adjust_requests r join users u on u.id = r.requested_by
+      where r.user_id = $1::uuid and r.status = 'pending' order by r.created_at desc, r.id desc limit 20`, [userId, s.id])).rows;
+}
+
+/* 9w-12i3 (B9) · Aprobar o rechazar un ajuste por aprobar: «Transacciones › aprobar», OTRA persona del equipo (nunca quien lo pidió, ni sobre su propia
+   persona), de una ciudad suya, con nota (3 a 300). Aprobar escribe el asiento (llave aprobado:<pedido>, a nombre de quien aprueba; no cuenta en su tope)
+   y ata el pedido, todo en una transacción con el pedido bloqueado: dos toques a la vez dan un solo asiento. Queda en la auditoría. */
+export async function decidirAjuste(s: Staff, pedido: string, aprobar: boolean, nota: string): Promise<{ ok: true } | No> {
+  if (!s.puede("tx", "aprobar")) return no("No tienes permiso para mover el saldo de un repartidor.", "You do not have permission to change a driver's balance.");
+  const m = String(nota ?? "").replace(/\s+/g, " ").trim();
+  if (m.length < 3 || m.length > 300) return no("Escribe la nota (de 3 a 300 letras).", "Write the note (3 to 300 characters).");
+  if (!ID.test(String(pedido))) return no("Ese ajuste ya no está.", "That adjustment is no longer there.");
+  const p0 = (await db().query<{ u: string }>(`select user_id::text as u from driver_adjust_requests where id = $1::bigint`, [pedido])).rows[0];
+  if (!p0 || !(await esDeSuCiudad(s, p0.u))) return no("Ese ajuste ya no está.", "That adjustment is no longer there.");
+  try {
+    const r = await tx(async (c) => {
+      const p = (await c.query<{ u: string; ciudad: string; monto: number; nota: string; pidio: string; estado: string }>(
+        `select user_id::text as u, city_id as ciudad, amount_cents as monto, note as nota, requested_by::text as pidio, status as estado from driver_adjust_requests where id = $1::bigint for update`, [pedido])).rows[0]!;
+      if (p.estado !== "pending") return "decidido" as const;
+      if (await esSuPersona(c, s.id, p.pidio)) return "propio" as const;
+      if (await esSuPersona(c, s.id, p.u)) return "suyo" as const;
+      await c.query(`update driver_adjust_requests set status = $2, decided_by = $3::uuid, decision_note = $4 where id = $1::bigint`, [pedido, aprobar ? "approved" : "rejected", s.id, m]);
+      if (aprobar) {
+        const l = (await c.query<{ id: string }>(
+          `insert into driver_ledger (user_id, city_id, kind, amount_cents, idempotency_key, note, created_by) values ($1::uuid, null, 'adjustment', $2, $3, $4, $5::uuid) returning id::text`,
+          [p.u, p.monto, `aprobado:${pedido}`, p.nota, s.id])).rows[0]!;
+        await c.query(`update driver_adjust_requests set ledger_id = $2::bigint where id = $1::bigint`, [pedido, l.id]);
+      }
+      await auditar(c, { actor: s.id, action: aprobar ? "repartidor.ajuste_aprobado" : "repartidor.ajuste_rechazado", targetKind: "user", targetId: p.u, city: p.ciudad,
+        after: { monto: usd(p.monto), pedido, pidio: p.pidio }, reason: m });
+      return "ok" as const;
+    });
+    if (r === "decidido") return no("Ese ajuste ya se decidió.", "That adjustment was already decided.");
+    if (r === "propio") return no("Ese ajuste lo pediste tú: lo aprueba otra persona del equipo.", "You requested that adjustment: another team member approves it.");
+    if (r === "suyo") return no("Esa cuenta es tuya, o se juntó con la tuya: lo decide otra persona del equipo.", "That account is yours, or was merged with yours: another team member decides it.");
+  } catch (e) {
+    return { ok: false, msg: enPalabras(e) };
   }
   return { ok: true };
 }

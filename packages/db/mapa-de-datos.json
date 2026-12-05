@@ -137,6 +137,7 @@
     "driver_payouts": {"reglas": [{"col": "user_id", "accion": "guardar", "porque": "ley", "exporta": "pagos_de_repartidor", "fusion": "no"}, {"col": "requested_by", "accion": "guardar", "porque": "dinero", "fusion": "no"}]},
     "driver_ledger": {"equipo": ["created_by"], "reglas": [{"col": "user_id", "accion": "guardar", "porque": "ley", "exporta": "ganancias_de_repartidor", "fusion": "no"}]},
     "driver_balances": {"reglas": [{"col": "user_id", "accion": "guardar", "porque": "dinero", "fusion": "no"}]},
+    "driver_adjust_requests": {"equipo": ["requested_by", "decided_by"], "reglas": [{"col": "user_id", "accion": "guardar", "porque": "dinero", "fusion": "no"}]},
     "driver_documents": {"equipo": ["reviewed_by"], "reglas": [{"col": "user_id", "accion": "guardar", "porque": "papeles", "exporta": "documentos_de_repartidor", "fusion": "no"}]},
     "driver_background_consents": {"reglas": [{"col": "user_id", "accion": "guardar", "porque": "antecedentes", "exporta": "consentimientos_de_antecedentes", "fusion": "no"}]},
     "driver_background_checks": {"equipo": ["decided_by"], "reglas": [{"col": "user_id", "accion": "guardar", "porque": "antecedentes", "exporta": "verificacion_de_antecedentes", "fusion": "no"}]},

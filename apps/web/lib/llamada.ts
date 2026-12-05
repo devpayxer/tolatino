@@ -56,13 +56,17 @@ async function disponibles(legId: string, de: Papel): Promise<Papel[]> {
   return (r?.a ?? []).filter(esPapel);
 }
 /* El papel de una persona (con su cuenta) en el tramo: su repartidor, quien pidió el Mandao, o alguien activo del negocio del Envío (si la pantalla del
-   panel pasa su negocio). La base lo vuelve a comprobar al intentar. */
+   panel pasa su negocio). La base lo vuelve a comprobar al intentar.
+   9w-12i3 (B3 de la revisión de seguridad) · Del negocio llama solo quien tiene en SU panel «Hoy» (ord) o «Entrega» (dlv) de ese negocio, o
+   es su dueño: la misma regla que accesoPanel(negocio, "ord" | "dlv") (que /api/llamada ya pidió con la sesión). Antes bastaba ser miembro activo. La base
+   lo exige igual (0292 › llamada_quien_es). Guardián llamadaNegocioConPanel. */
 async function papelDe(quien: Quien, legId: string): Promise<Papel | null> {
   const r = (await db().query<{ rep: boolean; pide: boolean; neg: boolean }>(
     `select exists (select 1 from delivery_drivers d where d.id = l.driver_id and d.user_id = $2::uuid) as rep,
             s.service = 'mandao' and s.requested_by = $2::uuid as pide,
             s.service = 'envio' and $3::text is not null and s.business_id = $3::text
-              and exists (select 1 from business_members m where m.business_id = s.business_id and m.user_id = $2::uuid and m.status = 'active' and m.panel_off_at is null) as neg
+              and exists (select 1 from business_members m where m.business_id = s.business_id and m.user_id = $2::uuid and m.status = 'active' and m.panel_off_at is null
+                             and (m.kind = 'owner' or m.panel_access && array['all', 'ord', 'dlv']::text[])) as neg
        from delivery_legs l join shipments s on s.operation_id = l.operation_id where l.id = $1::bigint`, [legId, quien.userId, quien.negocio ?? null])).rows[0];
   return !r ? null : r.rep ? "driver" : r.pide ? "requester" : r.neg ? "business" : null;
 }

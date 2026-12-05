@@ -63,8 +63,12 @@ export function EnvioLink({ es, token, v, porAbrir = false, llamarEn }: { es: bo
 
   const mandao = v.servicio === "mandao";
   const cosa = v.que.charAt(0).toLowerCase() + v.que.slice(1);
-  const entrego = tramo.recogida.quien === "otra";         // la persona del link es quien entrega (el repartidor pasa por ella)
-  const recibo = tramo.entrega.quien === "otra";           // …o quien recibe
+  // 9w-12i3 (LAUNCH «El link de "Compartir" dice "sale para tu casa" a quien solo sigue el envío») · Quién mira lo dice el servidor (v.papel): quien solo
+  // sigue («Compartir») no entrega ni recibe y tiene sus propias palabras (SIGUE); la de «De una persona a otra» (origin) es quien entrega.
+  const sigo = v.papel === "follow";
+  const mio = (l: typeof tramo.recogida) => !sigo && (v.papel === "origin" ? l.quien === "origen" : l.quien === "otra");
+  const entrego = mio(tramo.recogida);                     // la persona del link es quien entrega (el repartidor pasa por ella)
+  const recibo = mio(tramo.entrega);                       // …o quien recibe
   const propio = (entrego ? tramo.recogida : tramo.entrega);
   const e = tramo.estado, esperando = e === "waiting_counterpart";
   const nombreDe = (l: typeof tramo.recogida) => (l.quien === "negocio" ? l.nombre ?? v.de : l.quien === "otra" ? E2("tu casa", "your place") : `${l.nombre ?? v.de}`);
@@ -84,11 +88,24 @@ export function EnvioLink({ es, token, v, porAbrir = false, llamarEn }: { es: bo
     searching: [E2("Buscando repartidor", "Finding a driver"), E2("En unos minutos te decimos quién va.", "In a few minutes we'll tell you who's coming.")], offered: [E2("Buscando repartidor", "Finding a driver"), ""], no_driver: [E2("Nadie lo tomó", "No one took it"), E2("No encontramos repartidor para este envío.", "We couldn't find a driver for this delivery.")],
     accepted: [E2(`${dr} va por tu pedido`, `${dr} is going for your order`), ""], at_pickup: [E2(`${dr} lo está recogiendo`, `${dr} is picking it up`), ""], picked_up: [E2(`${dr} va en camino`, `${dr} is on the way`), E2("Ten listo tu código.", "Have your code ready.")],
     at_dropoff: [E2(`${dr} llegó`, `${dr} arrived`), E2("Dale tu código.", "Give them your code.")], delivered: [E2("¡Entregado!", "Delivered!"), E2("¡Gracias!", "Thank you!")], returning: [E2("Va de vuelta", "On the way back"), E2("Nadie lo recibió en la entrega.", "No one received it at the drop-off.")], returned: [E2("Devuelto", "Returned"), E2("Nadie lo recibió en la entrega.", "No one received it at the drop-off.")], cancelled: [E2("Envío cancelado", "Delivery cancelled"), E2(`${v.de} canceló este envío. No se te cobró nada.`, `${v.de} cancelled this delivery. You weren't charged.`)] };
-  const [titulo, sub] = T[e] ?? [E2("En curso", "In progress"), ""];
+  const algo = mandao ? E2("este Mandao", "this Mandao") : E2("este envío", "this delivery");
+  const SIGUE: Record<string, [string, string]> = {
+    waiting_counterpart: [E2("Esperando la confirmación", "Waiting for confirmation"), E2("Cuando confirmen dónde y cuándo, aquí ves cada paso.", "Once they confirm where and when, you'll see each step here.")],
+    scheduled: [E2("Programado", "Scheduled"), E2("Aquí ves cuando salga.", "You'll see here when it leaves.")],
+    searching: [E2("Buscando repartidor", "Finding a driver"), E2("En unos minutos ves quién va.", "In a few minutes you'll see who's going.")], offered: [E2("Buscando repartidor", "Finding a driver"), E2("En unos minutos ves quién va.", "In a few minutes you'll see who's going.")],
+    no_driver: [E2("Nadie lo tomó", "No one took it"), E2(`No encontramos repartidor para ${algo}.`, `We couldn't find a driver for ${algo}.`)],
+    accepted: [E2(`${dr} va a recogerlo`, `${dr} is going to pick it up`), E2("Después lo lleva a la entrega.", "Then takes it to the drop-off.")],
+    at_pickup: [E2(`${dr} lo está recogiendo`, `${dr} is picking it up`), E2("Ya casi sale para la entrega.", "It'll head to the drop-off soon.")],
+    picked_up: [E2(`${dr} va en camino`, `${dr} is on the way`), E2("Lo lleva a la entrega.", "Taking it to the drop-off.")],
+    at_dropoff: [E2(`${dr} llegó a la entrega`, `${dr} arrived at the drop-off`), E2("Ya casi.", "Almost there.")],
+    delivered: [E2("¡Entregado!", "Delivered!"), E2("Ya lo recibieron.", "They've received it.")],
+    returning: [E2("Va de vuelta", "On the way back"), E2("Nadie lo recibió en la entrega.", "No one received it at the drop-off.")], returned: [E2("Devuelto", "Returned"), E2("Nadie lo recibió en la entrega.", "No one received it at the drop-off.")],
+    cancelled: [mandao ? E2("Mandao cancelado", "Mandao cancelled") : E2("Envío cancelado", "Delivery cancelled"), E2(`${v.de} canceló ${algo}.`, `${v.de} cancelled ${algo}.`)] };
+  const [titulo, sub] = (sigo ? SIGUE[e] : T[e]) ?? [E2("En curso", "In progress"), ""];
   const tono = e === "cancelled" || e === "no_driver" || e === "returned" ? "danger" : e === "delivered" ? "signal" : e === "scheduled" ? "ink" : "action";
   const etiqueta: Record<string, string> = { waiting_counterpart: E2("CONFIRMA", "CONFIRM"), scheduled: E2("PROGRAMADO", "SCHEDULED"), searching: E2("EN CURSO", "IN PROGRESS"), offered: E2("EN CURSO", "IN PROGRESS"), no_driver: E2("SIN REPARTIDOR", "NO DRIVER"), accepted: E2("EN CURSO", "IN PROGRESS"), at_pickup: E2("EN CURSO", "IN PROGRESS"), picked_up: E2("EN CURSO", "IN PROGRESS"), at_dropoff: E2("EN CURSO", "IN PROGRESS"), delivered: E2("ENTREGADO", "DELIVERED"), returning: E2("DE VUELTA", "RETURNING"), returned: E2("DEVUELTO", "RETURNED"), cancelled: E2("CANCELADO", "CANCELLED") };
   const cur = ({ waiting_counterpart: 0, scheduled: 1, searching: 1, offered: 1, no_driver: 1, accepted: 2, at_pickup: 2, picked_up: 3, at_dropoff: 3, delivered: 4, returning: 3, returned: 4, cancelled: -1 } as Record<string, number>)[e] ?? 0;
-  const pasos = [E2("Confirmado", "Confirmed"), e === "searching" || e === "offered" ? E2("Buscando repartidor", "Finding a driver") : E2("Repartidor", "Driver"), entrego ? E2("Recogido en tu casa", "Picked up at your place") : E2(`Recogido en ${nombreDe(tramo.recogida)}`, `Picked up at ${nombreDe(tramo.recogida)}`), e === "returning" || e === "returned" ? E2("Devuelto", "Returned") : entrego ? E2(`Entregado a ${tramo.entrega.nombre ?? v.de}`, `Delivered to ${tramo.entrega.nombre ?? v.de}`) : E2("Entregado", "Delivered")].map((label, j) => ({ label, time: "", state: j < cur ? "done" : j === cur ? "current" : "todo" }));
+  const pasos = [E2("Confirmado", "Confirmed"), e === "searching" || e === "offered" ? E2("Buscando repartidor", "Finding a driver") : E2("Repartidor", "Driver"), sigo ? E2("Recogido", "Picked up") : entrego ? E2("Recogido en tu casa", "Picked up at your place") : E2(`Recogido en ${nombreDe(tramo.recogida)}`, `Picked up at ${nombreDe(tramo.recogida)}`), e === "returning" || e === "returned" ? E2("Devuelto", "Returned") : entrego ? E2(`Entregado a ${tramo.entrega.nombre ?? v.de}`, `Delivered to ${tramo.entrega.nombre ?? v.de}`) : E2("Entregado", "Delivered")].map((label, j) => ({ label, time: "", state: j < cur ? "done" : j === cur ? "current" : "todo" }));
 
   const puedeAdir = v.puedoActuar && esperando, faltaDir = puedeAdir && !propio.completa && !propio.calle ? true : puedeAdir && !tramo.entrega.completa && !tramo.recogida.completa;
   const faltaHora = puedeAdir && v.cuando === "counterpart" && !v.ventana;
@@ -107,8 +124,10 @@ export function EnvioLink({ es, token, v, porAbrir = false, llamarEn }: { es: bo
       if (r.ok) { toast(E2("¡Listo! Te avisamos", "All set! We'll let you know")); router.refresh(); } else setErr(es ? r.msg.es : r.msg.en);
     });
   };
-  const filas = ([["pin", entrego ? E2("Recoger en", "Pick up at") : E2("Entregar en", "Deliver to"), propio.completa ? `${propio.completa.calle}${propio.completa.apto ? `, ${propio.completa.apto}` : ""}` : propio.calle ?? "—"],
-    ["clock", E2("Cuándo", "When"), v.ventana ? new Intl.DateTimeFormat(es ? "es-US" : "en-US", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }).format(new Date(v.ventana.desde)) : v.cuando === "counterpart" ? E2("Tú escoges", "You choose") : E2("Lo antes posible", "As soon as possible")],
+  const cuandoVa = v.ventana ? new Intl.DateTimeFormat(es ? "es-US" : "en-US", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }).format(new Date(v.ventana.desde)) : v.cuando === "counterpart" ? (sigo ? E2("Por confirmar", "To be confirmed") : E2("Tú escoges", "You choose")) : E2("Lo antes posible", "As soon as possible");
+  // Quien solo sigue ve la ventana y nada más de lo que va ni de dónde (el servidor ya no se lo manda: vistaSeguir).
+  const filas = sigo ? [["clock", E2("Cuándo", "When"), cuandoVa]] : ([["pin", entrego ? E2("Recoger en", "Pick up at") : E2("Entregar en", "Deliver to"), propio.completa ? `${propio.completa.calle}${propio.completa.apto ? `, ${propio.completa.apto}` : ""}` : propio.calle ?? "—"],
+    ["clock", E2("Cuándo", "When"), cuandoVa],
     ["bag", E2("Qué va", "What's inside"), v.que]] as string[][]);
   return marco(
     <>

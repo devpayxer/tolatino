@@ -22,10 +22,18 @@ con «Transacciones: aprobar». Versión: 5 dic 2026. Audiencia: equipo. Tema: e
   absorbe. Si hay que reclamarle algo al repartidor es un **reclamo**, aparte, con nota, de un tramo y nunca por debajo de cero (lo que no alcance se
   gestiona fuera y se anota).
 - **Ajuste** (+ o −) con nota, para corregir; **Pausar pagos** de una cuenta con motivo (lo que va en camino sigue).
+- **Tope de ajustes y segunda firma:** cada persona del equipo puede sumar a saldos de repartidores, con ajustes positivos, hasta su **tope del día**
+  (24 horas; Sistema › Configuración › Repartidor › «Ajustes al saldo · tope por persona del equipo al día», de fábrica $200; 0 = todo ajuste positivo
+  pide aprobación). Lo que lo pasa **no entra al libro**: queda **por aprobar** en el 360° del repartidor («Ajustes por aprobar») y le llega un aviso al
+  equipo de dinero de esa ciudad. Lo aprueba o rechaza **otra persona** del equipo con «Transacciones: aprobar», con nota; al aprobarlo entra al libro a
+  su nombre. Los ajustes negativos y los reclamos no tienen este tope.
 - **Costos › Connect**: el barrido estima cada día lo del mes (cuentas activas, payouts y el porcentaje de los pagos al momento, con los costos de
   Configuración › Dinero). Sale en el reporte diario y, si pasa el aviso del mes, llega la alerta **«Costo de Connect del mes sobre el aviso»**, una vez.
 
 ## Qué pasa en cada caso
+- **Un ajuste pasa tu tope del día:** te dice «Pasa tu tope del día: quedó por aprobar». No lo puedes aprobar tú (ni nadie sobre su propia cuenta); el
+  mismo toque repetido es el mismo pedido. Aprobado una vez, no se vuelve a decidir; rechazado, no entra al libro. Todo queda en la auditoría
+  («repartidor.ajuste_pedido», «…_aprobado», «…_rechazado»). La base lo exige aunque alguien se salte la pantalla, y dos ajustes a la vez no pasan el tope.
 - **El banco devuelve un payout** (también días después de darlo por pagado): el pago queda fallido, el dinero (y el cargo, si hubo) **vuelve al saldo**
   una sola vez, la transferencia se revierte sola y al repartidor le llega «Tu pago no llegó al banco». Llega la alerta **«Pago al banco que falló»**. El
   mismo webhook dos veces no hace nada nuevo; un «pagado» que llega tarde no lo cambia.
@@ -97,10 +105,18 @@ Switches («repartidor.dinero», «repartidor.cobrar_ahora»). Permission: view 
   absorbs it. Claiming money back from the driver is a **clawback**, separate, with a note, tied to a leg and never below zero (what does not fit is
   handled outside and noted).
 - **Adjustment** (+ or −) with a note, to correct; **Pause payouts** of an account with a reason (what is on its way continues).
+- **Adjustment cap and second signature:** each team member can add to driver balances, with positive adjustments, up to their **daily cap** (24 hours;
+  System › Settings › Driver › «Balance adjustments · cap per team member per day», $200 by default; 0 = every positive adjustment needs approval).
+  Anything above it **does not go into the ledger**: it waits **for approval** in the driver's 360° («Adjustments to approve») and the money team of
+  that city gets a notice. **Another team member** with «Transactions: approve» approves or rejects it, with a note; once approved it goes into the
+  ledger under their name. Negative adjustments and clawbacks have no such cap.
 - **Costs › Connect**: the sweep estimates the month every day (active accounts, payouts and the instant payout percentage, with the costs in Settings ›
   Money). It shows in the daily report and, if it goes over the monthly alert, the **«Monthly Connect cost over the alert»** alert arrives, once.
 
 ### What happens in each case
+- **An adjustment goes over your daily cap:** it says «It’s over your daily cap: it’s waiting for approval». You can't approve it yourself (nobody can
+  on their own account); the same tap repeated is the same request. Once approved it is not decided again; rejected, it doesn't go into the ledger.
+  Everything stays in the audit log. The database enforces it even if someone skips the screen, and two adjustments at once don't get past the cap.
 - **The bank returns a payout** (also days after it was marked paid): the payout is failed, the money (and the fee, if any) **goes back to the balance**
   once, the transfer is reversed on its own and the driver gets «Your payout did not reach the bank». The **«Failed bank payout»** alert arrives. The same
   webhook twice does nothing new; a late «paid» does not change it.

@@ -3,7 +3,7 @@ import { requerir } from "@/lib/admin";
 import { rep360 } from "@/lib/repartidor-admin";
 import { terminosDe, tramosDeRepartidor } from "@/lib/admin-reparto-9w";
 import { antecedentesDe } from "@/lib/repartidor-papeles";
-import { movimientos, saldoRepartidor } from "@/lib/repartidor-dinero";
+import { ajustesPorAprobar, movimientos, saldoRepartidor } from "@/lib/repartidor-dinero";
 import { Repartidor360 } from "../../Repartidor360";
 
 /* 9n · ADM-DLV · 360° de un repartidor (por persona): equipos, cifras, entregas con su prueba, incidencias y sanciones. */
@@ -18,6 +18,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const ant = await antecedentesDe(s, id), tramos = saldo ? await tramosDeRepartidor(s, id) : [];
   // 9w-12h3 · Los términos del fijo con su negocio (solo lectura: Repartidores › ver y Transacciones › ver).
   const terminos = await terminosDe(s, id);
+  // 9w-12i3 (B9) · Los ajustes que pasaron el tope del día de quien los pidió y esperan a otra persona del equipo (Transacciones › ver).
+  const porAprobar = saldo ? await ajustesPorAprobar(s, id) : [];
   // 30 nov (0258 · revisión de Fable, I2) · Su propia persona: sin sancionar ni levantar (sancionar y levantarSancion lo vuelven a exigir).
-  return <Repartidor360 r={r} saldo={saldo} libro={libro?.filas ?? []} ant={ant} tramos={tramos} terminos={terminos} puede={{ editar: s.puede("dlv", "editar"), sancionar: s.puede("dlv", "retirar") && !r.suya, banear: s.role === "admin", usuarios: s.puede("usr", "ver"), pausar: s.puede("tx", "aprobar") && !r.suya }} />;
+  return <Repartidor360 r={r} saldo={saldo} libro={libro?.filas ?? []} ant={ant} tramos={tramos} terminos={terminos} porAprobar={porAprobar} puede={{ editar: s.puede("dlv", "editar"), sancionar: s.puede("dlv", "retirar") && !r.suya, banear: s.role === "admin", usuarios: s.puede("usr", "ver"), pausar: s.puede("tx", "aprobar") && !r.suya }} />;
 }

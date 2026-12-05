@@ -104,6 +104,8 @@ function motivo(e: unknown): Bi | null {
     // 9w-12h2 (M1, 0289 › shipment_links_cupo): el tope de links por SMS de una persona y a un mismo número.
     [/^mandao: tope de links \(persona\)/, "Ya mandaste muchos links hoy. Intenta mañana.", "You've sent a lot of links today. Try tomorrow."],
     [/^mandao: tope de links \(destino_dia\)/, "Esa persona ya recibió varios links hoy. Intenta mañana.", "That person already got several links today. Try tomorrow."],
+    // 9w-12i3 (B2, 0292 › shipment_links_seguir_cupo): el tope de «Compartir» por envío al día.
+    [/^envio: tope de links para seguir/, "Ya compartiste este envío muchas veces hoy. Intenta mañana.", "You already shared this delivery many times today. Try tomorrow."],
     [/^mandao: tope de links \(destino_semana\)/, "Esa persona ya recibió varios links esta semana. Intenta en unos días.", "That person already got several links this week. Try again in a few days."],
     // 9w-11s (0277): un precio que ya no vale (la tarifa cambió, venció o es de otro viaje) se vuelve a cotizar; cancelar con el repartidor en camino cobra.
     [/^tramo: (?:la tarifa cambió|la cotización venció|esa cotización no se puede atar|la cotización es de otro)/, PRECIO_CAMBIO.es, PRECIO_CAMBIO.en],
@@ -410,6 +412,15 @@ export async function nuevoLink(quien: { userId: string; negocio?: string | null
     if (!s) return no("Ese envío no existe.", "That delivery doesn't exist.");
     if (!s.vivo) return no("Ese envío ya terminó.", "That delivery already ended.");
     if (papel !== "follow" && !s.parte) return no("Ese envío no tiene esa persona.", "That delivery doesn't have that person.");
+    // 9w-12i3 (B2 de la revisión de seguridad; LAUNCH «Links de "Compartir" sin tope») · «Compartir» tiene tope por envío en 24 horas (Configuración ›
+    // envio_compartir_dia), contado con el envío bloqueado (el «for update» de arriba: dos toques a la vez no lo pasan); la base lo vuelve a exigir
+    // (0292 › shipment_links_seguir_cupo). No se reusa el token: un link se ata al primer dispositivo que lo abre (el mismo link a dos personas solo le
+    // abriría a una) y reusarlo obligaría a guardarlo (la base guarda solo su hash). Guardián compartirConTope.
+    if (papel === "follow") {
+      const f = (await c.query<{ n: number; tope: number }>(
+        `select count(*)::int as n, cfg_int('envio_compartir_dia') as tope from shipment_links where operation_id = $1::bigint and role = 'follow' and created_at > now() - interval '24 hours'`, [s.op])).rows[0]!;
+      if (f.n >= f.tope) return no(`Ya compartiste este envío ${f.tope} veces hoy. Intenta mañana.`, `You already shared this delivery ${f.tope} times today. Try tomorrow.`);
+    }
     if (papel !== "follow") await c.query(`update shipment_links set revoked_at = now(), revoked_by = $3::uuid where operation_id = $1::bigint and role = $2 and revoked_at is null`, [s.op, papel, quien.userId]);
     await c.query(`insert into shipment_links (operation_id, city_id, role, party_id, token_hash, created_by, expires_at) select $1::bigint, s.city_id, $2, $3::bigint, $4, $5::uuid, now() + interval '7 days' from shipments s where s.operation_id = $1::bigint`,
       [s.op, papel, papel === "follow" ? null : s.parte, sha(token), quien.userId]);
@@ -563,7 +574,10 @@ export type EnvioVisto = {
   otra: { nombre: string; tel: string; laPone: boolean } ; tramos: TramoVisto[];
 };
 export type VistaLink = Omit<EnvioVisto, "otra" | "valorCents"> & { de: string; soyQuienPaga: boolean; puedoActuar: boolean;
-  ventanaHasta: string | null };   // 9w-12h2 (M3) · de un Mandao: hasta cuándo puede empezar la hora que escoja (VENTANA_MAX_DIAS desde que se pidió)
+  ventanaHasta: string | null;   // 9w-12h2 (M3) · de un Mandao: hasta cuándo puede empezar la hora que escoja (VENTANA_MAX_DIAS desde que se pidió)
+  // 9w-12i3 · De quién es el link: la persona que recibe o entrega ('counterpart'), la que entrega en «De una persona a otra» ('origin'), o quien solo
+  // sigue el envío («Compartir», 'follow': ve los pasos, el repartidor con su nombre corto y la ventana; nada más — vistaSeguir).
+  papel: "counterpart" | "origin" | "follow" };
 
 // Un lugar del tramo visto por alguien: «completa» solo si ese alguien la puede ver; la calle sin número siempre que haya dirección.
 const LUGAR = (k: string, pid: string, completa: string) => `case when ${k} = 'business' then jsonb_build_object('quien', 'negocio', 'nombre', b.name, 'calle', ${CALLE("b.address")}, 'completa', null)
@@ -656,26 +670,59 @@ export async function tramoDelRepartidor(userId: string, legId: string): Promise
         and exists (select 1 from delivery_drivers dd where dd.id = l.driver_id and dd.user_id = $2::uuid)`, [legId, userId])).rows[0] ?? null;
 }
 
-/* Lo que enseña el link (Envio-Link.dc.html): quién lo manda (nombre corto o el negocio), qué es, la ventana, los pasos, SU código si recibe, el repartidor
-   solo con el tramo en curso, el precio solo si le toca pagar. Ni teléfonos ni la dirección del otro. */
-async function vistaLink(c: Q, linkId: string): Promise<VistaLink | null> {
+/* 9w-12i3 (B7 de la revisión de seguridad; plan §5.3) · El link de «Compartir» (role 'follow') lo puede recibir cualquiera: LISTA BLANCA aparte, solo los
+   pasos, el repartidor (nombre corto, sin el carro) con el tramo en curso y la ventana. Sin calles ni nombres de las partes, sin qué va ni su número, sin
+   el cobro, sin precio, sin millas y sin código. Guardián compartirEnseniaPoco. */
+const LUGAR_SEGUIR = (k: string, pid: string) => `case when ${k} = 'business' then jsonb_build_object('quien', 'negocio', 'nombre', null, 'calle', null, 'completa', null)
+  else (select jsonb_build_object('quien', case p.role when 'requester' then 'tu' when 'origin' then 'origen' else 'otra' end, 'nombre', null, 'calle', null, 'completa', null)
+          from shipment_parties p where p.id = ${pid}) end`;
+const TRAMOS_SEGUIR = `coalesce((select jsonb_agg(jsonb_build_object(
+    'id', l.id::text, 'seq', l.seq, 'estado', l.status, 'desde', ${ISO("l.status_at")},
+    'recogida', ${LUGAR_SEGUIR("l.pickup_kind", "l.pickup_party_id")}, 'entrega', ${LUGAR_SEGUIR("l.dropoff_kind", "l.dropoff_party_id")},
+    'codigo', null, 'precioCents', null, 'millas', null,
+    'repartidor', case when l.status in ${ACTIVO} then (select jsonb_build_object('nombre', ${CORTO("coalesce(dp.display_name, d.display_name)")}, 'vehiculo', null)
+        from delivery_drivers d left join driver_profiles dp on dp.user_id = d.user_id where d.id = l.driver_id) end,
+    'pasos', coalesce((select jsonb_agg(jsonb_build_object('estado', e.to_status, 'at', ${ISO("e.at")}) order by e.id) from delivery_leg_events e where e.leg_id = l.id), '[]'::jsonb))
+    order by l.seq)
+  from delivery_legs l where l.operation_id = s.operation_id), '[]'::jsonb)`;
+async function vistaSeguir(c: Q, linkId: string): Promise<VistaLink | null> {
   return (await c.query<VistaLink>(
-    `select ${COMUN},
+    `select '' as numero, s.service as servicio, s.type as tipo, s.back as vuelta, '' as que, '' as categoria, '' as tamano, '{}'::text[] as marcas,
+            s.when_mode as cuando, case when s.window_start is null then null else jsonb_build_object('desde', ${ISO("s.window_start")}, 'hasta', ${ISO("s.window_end")}) end as ventana,
+            '' as paga, null::jsonb as cobro, o.status as estado,
+            coalesce(b.name, (select ${CORTO("coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), 'Vecino')")} from users u where u.id = s.requested_by)) as de,
+            false as "soyQuienPaga", false as "puedoActuar", null::text as "ventanaHasta", 'follow' as papel,
+            ${TRAMOS_SEGUIR} as tramos
+       from shipment_links k join shipments s on s.operation_id = k.operation_id join operations o on o.id = s.operation_id left join businesses b on b.id = s.business_id
+      where k.id = $1::bigint and k.role = 'follow'`, [linkId])).rows[0] ?? null;
+}
+
+/* Lo que enseña el link (Envio-Link.dc.html): quién lo manda (nombre corto o el negocio), qué es, la ventana, los pasos, SU código si recibe, el repartidor
+   solo con el tramo en curso, el precio solo si le toca pagar. Ni teléfonos ni la dirección del otro. El de «Compartir» enseña menos (vistaSeguir). */
+async function vistaLink(c: Q, linkId: string): Promise<VistaLink | null> {
+  const papel = (await c.query<{ r: string }>(`select role as r from shipment_links where id = $1::bigint`, [linkId])).rows[0]?.r;
+  if (!papel) return null;
+  if (papel === "follow") return vistaSeguir(c, linkId);
+  return (await c.query<VistaLink>(
+    `select ${COMUN}, k.role as papel,
             coalesce(b.name, (select ${CORTO("coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.last_name, '')), ''), 'Vecino')")} from users u where u.id = s.requested_by)) as de,
             k.role = 'counterpart' and s.payer = 'counterpart' as "soyQuienPaga", k.role = 'counterpart' and k.acted_at is null and o.status = 'confirmed' as "puedoActuar",
             case when s.service = 'mandao' then ${ISO(`s.created_at + make_interval(days => ${VENTANA_MAX_DIAS})`)} end as "ventanaHasta",
             ${TRAMOS("p.id = k.party_id", "l.dropoff_party_id = k.party_id", "k.role = 'counterpart' and s.payer = 'counterpart'")} as tramos
        from shipment_links k join shipments s on s.operation_id = k.operation_id join operations o on o.id = s.operation_id left join businesses b on b.id = s.business_id
-      where k.id = $1::bigint`, [linkId])).rows[0] ?? null;
+      where k.id = $1::bigint and k.role <> 'follow'`, [linkId])).rows[0] ?? null;
 }
 
-/* Super Admin › Envíos y Mandao: el envío con su línea de tiempo (quién y cuándo, con la nota). Sin teléfonos. Ciudad del equipo. */
+/* Super Admin › Envíos y Mandao: el envío con su línea de tiempo (quién y cuándo, con la nota). Sin teléfonos. Ciudad del equipo.
+   9w-12i3 (B4 de la revisión de seguridad) · Sin la dirección completa de nadie («completa» = false): antes daba la de las dos partes a quien tenía
+   tx:ver, sin renglón de auditoría. Hoy nadie la llama (la pantalla usa admin-reparto-9w.ts › envioDe, también sin direcciones); si un día el equipo
+   necesita la dirección completa, se pide con motivo y queda en la auditoría. Guardián direccionCompletaConAuditoria. */
 export async function envioAdmin(s: Staff, numero: string): Promise<(EnvioVisto & { eventos: { tramo: number; de: string | null; a: string; papel: string; at: string; nota: string | null }[] }) | null> {
   if (!s.puede("tx", "ver") || !NUM_ENVIO.test(String(numero))) return null;
   return (await db().query(
     `select ${COMUN}, s.declared_cents as "valorCents",
             (select jsonb_build_object('nombre', ${CORTO("p.name")}, 'tel', '••' || p.phone_last2, 'laPone', s.address_by = 'counterpart') from shipment_parties p where p.operation_id = s.operation_id and p.role = 'counterpart') as otra,
-            ${TRAMOS("true", "false", "true")} as tramos,
+            ${TRAMOS("false", "false", "true")} as tramos,
             coalesce((select jsonb_agg(jsonb_build_object('tramo', l.seq, 'de', e.from_status, 'a', e.to_status, 'papel', e.actor_role, 'at', ${ISO("e.at")}, 'nota', e.note) order by e.id)
                         from delivery_leg_events e join delivery_legs l on l.id = e.leg_id where e.operation_id = s.operation_id), '[]'::jsonb) as eventos
        from shipments s join operations o on o.id = s.operation_id left join businesses b on b.id = s.business_id

@@ -348,6 +348,21 @@ async function parteB() {
     const ganado = (await v1(`select coalesce(sum(driver_cents), 0)::int as g from leg_charges where leg_id = $1::bigint and driver_user = $2::uuid`, [t0.id, uOtroRep])).g;
     const tope = await ACC.repReclamo(uOtroRep, t0.id, ((ganado - 100 + 1) / 100).toFixed(2), 'Más de lo que ganó en el tramo', 'f-4');
     ok(ganado > 100 && !tope.ok && /hasta/.test(tope.mensaje) && (await libro()) === L0 + 400, `reclamo: nunca más de lo que ganó en ese tramo menos lo ya reclamado (ganó ${ganado}; «${tope.ok ? 'pasó' : tope.mensaje}»)`);
+    // 9w-12i3 (B9) · Un ajuste que pasa el tope del día de quien lo pide no entra al libro: queda por aprobar y lo aprueba OTRA persona del equipo, una vez.
+    await config(suelta, 'reparto_ajuste_dia_cents', 1000);
+    const pa = await ACC.repAjuste(uOtroRep, '6.00', 'Bono por la tormenta de nieve', 'g-1');
+    const ped = (await v1(`select id::text as id, status from driver_adjust_requests where idempotency_key = 'equipo:adm-g-1'`));
+    ok(pa.ok && /por aprobar/.test(pa.mensaje) && ped?.status === 'pending' && (await libro()) === L0 + 400, `ajuste que pasa el tope del día: queda por aprobar y el libro no se mueve («${pa.mensaje}»)`);
+    ok(!(await ACC.repAjusteDecidir(ped.id, true, 'Lo apruebo yo mismo')).ok && (await libro()) === L0 + 400, 'aprobar: quien lo pidió no lo aprueba');
+    como(SOLO_VER);
+    ok(!(await ACC.repAjusteDecidir(ped.id, true, 'Sin permiso')).ok && (await libro()) === L0 + 400, 'aprobar: sin «Transacciones › aprobar», nada');
+    como({ ...S, id: pide });
+    ok(!(await ACC.repAjusteDecidir(ped.id, true, '')).ok && !(await ACC.repAjusteDecidir('abc', true, 'Pedido raro')).ok && (await libro()) === L0 + 400, 'aprobar: sin nota o un pedido inventado, nada');
+    const ap = await ACC.repAjusteDecidir(ped.id, true, 'Revisé la tormenta y está bien');
+    ok(ap.ok && (await libro()) === L0 + 1000 && (await nota('repartidor.ajuste_aprobado', uOtroRep)) === 'Revisé la tormenta y está bien', 'otra persona del equipo lo aprueba: entra al libro una vez y queda en la auditoría');
+    ok(!(await ACC.repAjusteDecidir(ped.id, true, 'Otra vez')).ok && !(await ACC.repAjusteDecidir(ped.id, false, 'Ahora no')).ok && (await libro()) === L0 + 1000, 'un pedido decidido no se decide otra vez');
+    como(S);
+    await config(suelta, 'reparto_ajuste_dia_cents', 20000);
     const tr = await LIB.tramosDeRepartidor(S, uOtroRep);
     ok(tr.some((x) => x.id === t0.id && x.numero === mm.numero) && (await LIB.tramosDeRepartidor({ ...S, puede: () => false }, uOtroRep)).length === 0 && (await LIB.tramosDeRepartidor({ ...S, cities: ['alw'] }, uOtroRep)).length === 0, 'los tramos para elegir el del reclamo: los suyos, y solo con permiso y de su ciudad');
 
