@@ -4,6 +4,7 @@ import { ajustesColas, caso as leerCaso, colasVisibles, listaCasos, slasColas } 
 import type { Cola } from "@/lib/colas";
 import { Colas } from "../Colas";
 import { valor, valores } from "@/lib/config";
+import { papelesPorRevisarN } from "@/lib/admin-reparto-9w";
 
 /* ADM-COLAS: ?cola= una cola · ?f=mios|sin|venc · ?caso= abre el detalle. */
 export default async function Page({ searchParams }: { searchParams: Promise<{ cola?: string; f?: string; caso?: string; ajustes?: string; pag?: string }> }) {
@@ -23,5 +24,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ c
   const aj = sp.ajustes === "1" && s.role === "admin" ? await ajustesColas() : null;
   // 9n · Los valores de Configuración que dicen las reglas de las colas («3 grupos en 90 días»): se editan en Configuración y aquí se leen.
   const cfgTxt = await valores("insc_grupos_n", "insc_grupos_dias");
-  return <Colas cfgTxt={cfgTxt} esAdmin={s.role === "admin"} ajustes={aj} puedeRepartir={s.puede("colas", "editar")} casos={l.casos} hay={l.hay} pag={l.pag} porPagina={l.porPagina} conteo={l.conteo} vencidos={l.vencidos} total={l.total} visibles={vis} caso={c} puedeAprobar={s.puede("colas", "aprobar")} apelarDias={apelarDias} slas={slas} ayudaH={ayudaH} />;
+  // 9w-9b · Cuántos papeles de repartidores esperan (la pestaña «Repartidores · papeles»; sin permiso de Repartidores, sin pestaña).
+  const papeles = await papelesPorRevisarN(s);
+  return <Colas papeles={papeles} cfgTxt={cfgTxt} esAdmin={s.role === "admin"} ajustes={aj} puedeRepartir={s.puede("colas", "editar")} casos={l.casos} hay={l.hay} pag={l.pag} porPagina={l.porPagina} conteo={l.conteo} vencidos={l.vencidos} total={l.total} visibles={vis} caso={c} puedeAprobar={s.puede("colas", "aprobar")} apelarDias={apelarDias} slas={slas} ayudaH={ayudaH} />;
 }

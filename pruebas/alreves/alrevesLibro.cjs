@@ -158,6 +158,9 @@ async function base() {
     ok(l7.s === 0 && (await RD.miSaldo(D7)).saldo === 0, `al repartidor no se le quita nada y su saldo no baja de cero (${l7.n} asientos, suma ${l7.s})`);
     const otra = await RD.devolverTramo(SA, t7.cobro, 1, 'Prueba al revés: otra más', `dv2-${base}`);
     ok(!otra.ok && /nada que devolver/.test(otra.msg.es) && /nothing left/.test(otra.msg.en), `devuelto todo, no se devuelve más (ES/EN) («${otra.ok ? 'pasó' : otra.msg.es}»)`);
+    // 5 dic (revisión 9w-9b) · Lo que ganó en el tramo (un reclamo nunca pasa de eso: adm9w9b lo prueba); con el saldo en 0 (antes del siguiente tramo), lo que se prueba aquí es el piso de la base.
+    const rcl = await RD.asientoDelEquipo(SA, { repartidor: D7, clase: 'clawback', centavos: -t7.q.repartidor, nota: 'Prueba al revés: reclamo', llave: `rcl-${base}`, tramo: t7.leg });
+    ok(!rcl.ok && /bajo cero/.test(rcl.msg.es) && /below zero/.test(rcl.msg.en), `un reclamo que dejaría el saldo bajo cero no entra (ES/EN) («${rcl.ok ? 'pasó' : rcl.msg.es}»)`);
     const t7b = await tramo(D7, cli, 5000);
     const mas = await RD.devolverTramo(SA, t7b.cobro, t7b.q.cliente + 1, 'Prueba al revés: de más', `dv4-${base}`);
     ok(!mas.ok && /más de lo cobrado/.test(mas.msg.es) && /more than was charged/.test(mas.msg.en), 'ni más de lo cobrado de una vez (ES/EN)');
@@ -165,8 +168,6 @@ async function base() {
     const p2d = await RD.devolverTramo(SA, t7b.cobro, 101, 'Prueba al revés: el resto y uno más', `dv6-${base}`);
     ok(p1d.ok && !p2d.ok && /más de lo cobrado/.test(p2d.msg.es) && (await v1(`select status from leg_charges where id = $1`, [t7b.cobro])).status === 'partially_refunded', 'ni sumando dos devoluciones');
     ok(!(await RD.devolverTramo(SIN, t7.cobro, 1, 'Prueba al revés', `dv3-${base}`)).ok, 'sin «Transacciones › aprobar» no se devuelve');
-    const rcl = await RD.asientoDelEquipo(SA, { repartidor: D7, clase: 'clawback', centavos: -500, nota: 'Prueba al revés: reclamo', llave: `rcl-${base}`, tramo: t7.leg });
-    ok(!rcl.ok && /bajo cero/.test(rcl.msg.es) && /below zero/.test(rcl.msg.en), 'un reclamo que dejaría el saldo bajo cero no entra (ES/EN)');
     const dvd = await RD.devolverTramo(SA, t7.cobro, t7.q.cliente, 'Prueba al revés: no llegó', `dv-${base}`);
     ok(dvd.ok && (await v1(`select count(*)::int as n from leg_charge_refunds where idem_key = $1`, [`dev-dv-${base}`])).n === 1, 'repetir la misma devolución (misma llave) no devuelve otra vez');
 

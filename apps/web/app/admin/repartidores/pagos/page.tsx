@@ -1,0 +1,12 @@
+import { requerir } from "@/lib/admin";
+import { costosDelMes, nombresCiudades, pagosFallidos } from "@/lib/admin-reparto-9w";
+import { PagosYCostos } from "../../Reparto9w";
+
+/* 9w-9b · Repartidores › Pagos y costos: los pagos fallidos y lo estimado del mes (Connect y llamadas). Ver: «Transacciones › ver». */
+export const dynamic = "force-dynamic";
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const s = await requerir("tx", "ver");
+  const despues = (await searchParams).despues ?? null;
+  const [p, c, ciu] = await Promise.all([pagosFallidos(s, despues), costosDelMes(s), nombresCiudades()]);
+  return <PagosYCostos fallidos={p.filas} mas={p.mas} despues={despues} ciu={ciu} enCamino={p.enCamino} costos={c} puedeConfig={s.role === "admin"} />;
+}

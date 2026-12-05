@@ -105,9 +105,10 @@ export function useToast() {
 }
 
 
-export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, conteo, vencidos, total, visibles, caso, puedeAprobar, apelarDias = 0, slas = {}, puedeRepartir = false, ajustes = null, esAdmin = false, cfgTxt = {}, ayudaH }: {
+export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, conteo, vencidos, total, visibles, caso, puedeAprobar, apelarDias = 0, slas = {}, puedeRepartir = false, ajustes = null, esAdmin = false, cfgTxt = {}, ayudaH, papeles = null }: {
   casos: CasoLista[]; hay?: number; pag?: number; porPagina?: number; conteo: Record<string, number>; vencidos: number; total: number; visibles: Cola[]; caso: Caso | null; puedeAprobar: boolean; apelarDias?: number; slas?: Partial<Record<Cola, number>>;
   puedeRepartir?: boolean; ajustes?: AjustesColas | null; esAdmin?: boolean; cfgTxt?: Record<string, number>;
+  papeles?: number | null; // 9w-9b · los documentos de repartidores por revisar (null = el rol no los ve)
   ayudaH: number; // 9n-5 · las horas del negocio para responder una ayuda (Configuración · ayuda_negocio_h)
 }) {
   const ahora = useAhora(); // 9b-1 · «hace N min»: el mismo ahora en el servidor y en la hidratación (lib/ahora.tsx)
@@ -139,7 +140,9 @@ export function Colas({ casos, hay = casos.length, pag = 1, porPagina = 50, cont
   const lista: (Bloque | null)[] = [
     { type: "head", eye: E2(`${total} CASOS · ${vencidos} VENCIDOS`, `${total} CASES · ${vencidos} OVERDUE`), t: E2("Colas", "Queues"), s: E2("Todo lo que espera una decisión de una persona. La más vieja contra su plazo va primero.", "Everything waiting for a person's decision. The oldest against its deadline goes first."),
       act: puedeAprobar ? { l: E2("Tomar siguiente", "Take next"), v: "action", icon: "check", onClick: () => run(tomarSiguiente, (r) => { if (r.ok && r.caso) ir({ caso: r.caso }); }) } : undefined, h1: desk ? 26 : 22 },
-    { type: "tabs", items: [{ l: E2("Todas", "All"), n: String(total || ""), on: !cola, onClick: () => ir({ cola: null, caso: null }) }, ...visibles.filter((k) => conteo[k]).map((k) => ({ l: qn(k), n: String(conteo[k]), on: cola === k, onClick: () => ir({ cola: k, caso: null }) }))] },
+    { type: "tabs", items: [{ l: E2("Todas", "All"), n: String(total || ""), on: !cola, onClick: () => ir({ cola: null, caso: null }) }, ...visibles.filter((k) => conteo[k]).map((k) => ({ l: qn(k), n: String(conteo[k]), on: cola === k, onClick: () => ir({ cola: k, caso: null }) })),
+      // 9w-9b · Colas › Repartidores: los papeles por revisar (su propia pantalla; n = los pendientes de las ciudades del rol).
+      ...(papeles !== null ? [{ l: E2("Repartidores · papeles", "Drivers · documents"), n: papeles ? (papeles > 99 ? "99+" : String(papeles)) : undefined, on: false, onClick: () => router.push("/admin/colas/repartidores") }] : [])] },
     { type: "chips", items: [["mios", E2("Míos", "Mine")], ["sin", E2("Sin asignar", "Unassigned")], ["venc", E2("Vencidos", "Overdue")]].map(([k, l]) => ({ l: l!, v: filtro === k ? "selected" : "filter", onClick: () => ir({ f: filtro === k ? null : k! }) })) },
   ];
   const regla = cola ? COLAS[cola] : null;

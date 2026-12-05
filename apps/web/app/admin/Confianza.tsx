@@ -37,7 +37,9 @@ export function Confianza({ d, tab }: { d: D; tab: Tab }) {
       { k: E2("FRAUDE · 30 D", "FRAUD · 30 D"), v: String(d.fraude.length + d.evt.length), s: d.evt.length ? E2(`redes, ráfagas y ${d.evt.length} de Eventos`, `rings, bursts and ${d.evt.length} from Events`) : E2("redes y ráfagas marcadas", "rings and bursts flagged"), onClick: () => router.push(`${path}?tab=fraud`) },
     ] },
     { type: "tabs", items: ([["res", E2("Resumen", "Overview")], ["sanc", E2("Catálogo de sanciones", "Sanctions catalog")], ["act", E2("Sancionados", "Sanctioned")], ["apel", E2("Apelaciones", "Appeals")], ["fraud", E2("Fraude y bloqueos", "Fraud and blocks")], ["priv", E2("Privacidad", "Privacy")]] as [Tab, string][])
-      .map(([k, l]) => ({ l, on: tab === k, onClick: () => router.push(k === "res" ? path : `${path}?tab=${k}`) })) },
+      .map(([k, l]) => ({ l, on: tab === k, onClick: () => router.push(k === "res" ? path : `${path}?tab=${k}`) }))
+      // 9w-9b · Antecedentes de repartidores: decidir «consider» y la decisión adversa (su propia página).
+      .concat([{ l: E2("Antecedentes", "Background checks"), on: false, onClick: () => router.push(`${path}/antecedentes`) }]) },
   ];
   if (tab === "res") {
     B.push({ type: "group", k: E2("LO QUE ESPERA UNA DECISIÓN", "WAITING FOR A DECISION"), first: true, link: E2("Ir a Colas", "Go to Queues"), onLink: () => router.push("/admin/colas") });

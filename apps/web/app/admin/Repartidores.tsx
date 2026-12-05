@@ -18,9 +18,9 @@ export const KIND_INC = (E2: (a: string, b: string) => string): Record<string, s
 const SANC = (E2: EF): Record<string, string> => ({ suspension: E2("SUSPENDIDO", "SUSPENDED"), baneo: E2("BANEADO", "BANNED") });
 export const cuandoDlv = (iso: string, en = false) => new Intl.DateTimeFormat(en ? "en-US" : "es-US", { timeZone: "America/New_York", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(iso)).replace(/\./g, "");
 
-export function Repartidores({ tab, f, lista, incid, todas, puede, tarifas = false }: {
+export function Repartidores({ tab, f, lista, incid, todas, puede, tarifas = false, pagos = false }: {
   tab: "lista" | "incid"; f: FiltroDlv; lista: { filas: FilaDlv[]; mas: string | null; cab: { total: number; linea: number; sancion: number; incid: number } } | null;
-  incid: Incidencia[] | null; todas: boolean; puede: { editar: boolean; sancionar: boolean }; tarifas?: boolean;
+  incid: Incidencia[] | null; todas: boolean; puede: { editar: boolean; sancionar: boolean }; tarifas?: boolean; pagos?: boolean;
 }) {
   const router = useRouter(), path = usePathname(), sp = useSearchParams(), w = useAncho(), desk = w >= 1024, { E2 } = useE2(), en = E2("", "x") === "x", sanc = SANC(E2);
   const [q, setQ] = useState(f.q), [conf, setConf] = useState<Confirmar | null>(null), [toast, setToast] = useToast();
@@ -38,7 +38,10 @@ export function Repartidores({ tab, f, lista, incid, todas, puede, tarifas = fal
         `${cab.total} ${cab.total === 1 ? "person delivers" : "people deliver"} for a business · ${cab.linea} online · ${cab.sancion} sanctioned · ${cab.incid} open ${cab.incid === 1 ? "incident" : "incidents"}`)
       : E2("Las personas que reparten para los negocios, sus entregas, incidencias y sanciones.", "The people who deliver for businesses, their deliveries, incidents and sanctions."), h1: desk ? 26 : 22 },
     { type: "tabs", items: [{ l: E2("Repartidores", "Drivers"), on: tab === "lista", onClick: () => router.push(path) }, { l: E2("Incidencias", "Incidents"), n: cab?.incid ? String(cab.incid) : undefined, on: tab === "incid", onClick: () => router.push(`${path}?tab=incid`) },
-      ...(tarifas ? [{ l: E2("Tarifas", "Rates"), on: false, onClick: () => router.push(`${path}/tarifas`) }] : [])] },
+      ...(tarifas ? [{ l: E2("Tarifas", "Rates"), on: false, onClick: () => router.push(`${path}/tarifas`) }] : []),
+      // 9w-9b · Papeles por revisar (Colas › Repartidores) y los pagos y costos del dinero de los repartidores.
+      { l: E2("Papeles", "Documents"), on: false, onClick: () => router.push("/admin/colas/repartidores") },
+      ...(pagos ? [{ l: E2("Pagos y costos", "Payouts and costs"), on: false, onClick: () => router.push(`${path}/pagos`) }] : [])] },
   ];
   if (tab === "lista" && lista) {
     B.push({ type: "search", val: q, ph: E2("Nombre o teléfono", "Name or phone"), onChange: (v: string) => setQ(v.slice(0, 60)), onClear: () => { setQ(""); ir({ q: null }); }, link: E2("Buscar", "Search"), onLink: () => ir({ q: q.trim() || null }) });

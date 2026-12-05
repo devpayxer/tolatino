@@ -112,7 +112,7 @@ export function Transacciones({ d, f, porPagina, exportar, devolver, sim, rutas 
     ] },
     { type: "tabs", items: ([["all", E2("Todas", "All")], ["ped", E2("Pedidos", "Orders")], ["merc", E2("Mercado", "Market")], ["rsv", E2("Reservaciones", "Tables")], ["cita", E2("Citas", "Bookings")], ["sal", E2("Doctores", "Doctors")], ["pro", E2("Profesionales", "Professionals")], ["plan", E2("Planes", "Plans")], ["renta", E2("Rentas", "Rentals")], ["apt", E2("Apartados", "Holds")], ["fiesta", E2("Fiestas", "Parties")], ["viaje", E2("Viajes", "Trips")], ["noche", E2("Noche", "Nightlife")], ["insc", E2("Inscripciones", "Enrollments")], ["vis", E2("Visitas", "Visits")], ["bol", E2("Boletos", "Tickets")], ["evp", E2("Evento privado", "Private event")]] as const).map(([t, l]): { l: string; on: boolean; onClick: () => void } => ({ l, on: f.tab === t, onClick: () => ir({ tab: t === "all" ? null : t }) }))
       // 9k · La cola de disputas con su evidencia (120 h) vive en su propia página.
-      .concat([{ l: E2("Disputas", "Disputes"), on: false, onClick: () => router.push("/admin/transacciones/disputas") }]) },
+      .concat([{ l: E2("Disputas", "Disputes"), on: false, onClick: () => router.push("/admin/transacciones/disputas") }, { l: E2("Envíos y Mandao", "Deliveries and errands"), on: false, onClick: () => router.push("/admin/transacciones/envios") }]) },
   ];
   const a = d.total ? (f.pag - 1) * porPagina + 1 : 0, b = Math.min(d.total, f.pag * porPagina);
   return (
