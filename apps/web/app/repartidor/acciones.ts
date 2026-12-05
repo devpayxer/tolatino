@@ -8,7 +8,7 @@ import { reanudar, type RutaToken } from "@/lib/ruta";
 import { codigoTramo, moverTramo, pruebaTramo, type Estado } from "@/lib/reparto-envios";
 import { darLatido, guardarPunto, ponerEnLinea, ponerFuente } from "./turno";
 import { abrirCuentaRepartidor, alertarAsiento, asentarEntrega, cobrarAhora } from "@/lib/repartidor-dinero";
-import { capturarAlRecoger } from "@/lib/mandao-barrido";
+import { capturarAlRecoger, retenerVuelta, trasDevolver } from "@/lib/mandao-barrido";
 import { invitacionConTerminos, misMovimientos, type InvitacionVista } from "@/lib/repartidor-ganancias";
 import { responderTerminos } from "@/lib/repartidor-terminos";
 import type { Movimiento } from "@/lib/repartidor-dinero";
@@ -163,6 +163,11 @@ export async function repTramoPaso(tramo: string, a: Estado, o: { bolsa?: { revi
   // asiento-tramo:<tramo>; la propina que Stripe rechazó deja la suya dentro de asentarEntrega (cobro-tramo:<cobro>).
   // 9w-12c · «Recogí»: se cobra lo retenido del tramo de un Mandao (lib/mandao-barrido.ts › capturarAlRecoger; nunca lanza ni deshace el paso).
   if (r.ok && a === "picked_up") await capturarAlRecoger(String(tramo)).catch(() => 0);
+  // 9w-12h1 · La vuelta al origen de un Mandao (plan §3.6): se retiene a quien lo pidió al «Nadie recibe» y se cobra al «Devuelto» (antes que el asiento,
+  // que la pone en el libro con la regla única); al «Devuelto» también se suelta lo retenido de la vuelta del pedido que la base canceló
+  // (lib/mandao-barrido.ts › retenerVuelta, trasDevolver; nunca lanzan ni deshacen el paso; lo que no alcanzan, el barrido).
+  if (r.ok && a === "returning") await retenerVuelta(String(tramo)).catch(() => "no");
+  if (r.ok && a === "returned") await trasDevolver(String(tramo)).catch(() => undefined);
   if (r.ok && (a === "delivered" || a === "returned")) await asentarEntrega(String(tramo)).catch((e) => alertarAsiento(String(tramo), `asiento-tramo:${tramo}`, String((e as Error)?.message ?? e), String((e as Error)?.message ?? e)));
   return r.ok ? { ok: true } : r;
 }

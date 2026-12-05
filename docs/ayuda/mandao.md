@@ -39,8 +39,9 @@ mismos lugares, lo mismo, el mismo detalle, la misma propina y la misma tarjeta,
 | La otra persona no pone su dirección u hora | El Mandao espera; nadie lo recoge hasta que la ponga. Puedes mandarle el link otra vez (el anterior deja de servir). |
 | Nadie acepta el viaje | Queda «sin repartidor» y puedes volver a buscar o cancelar. |
 | Cancelas con el repartidor en camino | Cuesta el cargo de cancelación de tu ciudad (de fábrica $3), entero para el repartidor, y lo ves antes de confirmar. Antes de que alguien acepte, es gratis. Ya recogido, no se cancela. |
-| Nadie abre en la entrega | El repartidor espera 5 minutos y lo devuelve al lugar de recogida, con una foto. |
-| Pediste con vuelta y la ida no se entregó | La vuelta se cancela sola. |
+| Nadie abre en la entrega | El repartidor espera 5 minutos y lo devuelve al lugar de recogida, con una foto. La vuelta al origen se cobra con la tarjeta del Mandao: la tarifa del repartidor de ese viaje, sin cargo de To'Latino, entera para él. Se aparta al empezar la vuelta, se cobra cuando la deja y te avisamos con el monto. |
+| La tarjeta no pasa al cobrar esa vuelta | No se cobra nada solo y To'Latino lo revisa con el repartidor. |
+| Pediste con vuelta y la ida no se entregó | La vuelta se cancela sola y lo que se apartó en tu tarjeta para ella se libera. |
 | El código se escribe mal 5 veces | Se bloquea y soporte confirma la entrega. |
 | Mandao no está en tu ciudad | No aparece en tu app: se enciende ciudad por ciudad. |
 | La otra persona tiene que poner su dirección y la hora, y pone solo una | No se guarda nada y le decimos qué falta; su link sigue sirviendo para ponerlas juntas. |
@@ -58,6 +59,10 @@ mismos lugares, lo mismo, el mismo detalle, la misma propina y la misma tarjeta,
 **¿Cuánto cuesta?** El precio sale de la distancia que mide To'Latino entre la recogida y la entrega y lo ves antes de pedir.
 
 **¿Quién ve el detalle para el repartidor?** Solo el repartidor que lleva tu Mandao, mientras lo lleva. La otra persona no lo ve.
+
+**¿Por qué me cobraron una vuelta?** Porque nadie recibió tu Mandao: el repartidor esperó 5 minutos y lo regresó al lugar de recogida. Ese regreso se paga como un viaje (la tarifa del repartidor, sin cargo de To'Latino) y es entero para él. Te avisamos con el monto.
+
+**Si también soy repartidor, ¿puedo llevar mi propio Mandao?** No: lo que tú pides no te sale como viaje, ni a la otra persona que tiene cuenta en ese envío.
 
 ## English
 
@@ -98,8 +103,9 @@ places, the same item, note, tip and card, at that day's price. We tell you if a
 | The other person doesn't add their address or time | The Mandao waits; nobody picks it up until they do. You can send the link again (the old one stops working). |
 | Nobody accepts the trip | It shows «no driver» and you can search again or cancel. |
 | You cancel with the driver on the way | It costs your city's cancellation fee (by default $3), all for the driver, and you see it before confirming. Before anyone accepts, it's free. Once picked up, it can't be canceled. |
-| Nobody answers at drop-off | The driver waits 5 minutes and returns it to the pickup place, with a photo. |
-| You ordered a return and the first trip wasn't delivered | The return is canceled on its own. |
+| Nobody answers at drop-off | The driver waits 5 minutes and returns it to the pickup place, with a photo. The trip back is charged to the Mandao's card: that trip's driver rate, with no To'Latino fee, all for the driver. It is set aside when the trip back starts, charged when it is dropped off, and we tell you the amount. |
+| The card doesn't go through for that trip back | Nothing is charged on its own and To'Latino reviews it with the driver. |
+| You ordered a return and the first trip wasn't delivered | The return is canceled on its own and what was set aside on your card for it is released. |
 | The code is typed wrong 5 times | It locks and support confirms the delivery. |
 | Mandao isn't in your city | It doesn't show in your app: it is turned on city by city. |
 | The other person has to add their address and the time, and adds only one | Nothing is saved and we tell them what's missing; their link still works to add both together. |
@@ -118,3 +124,7 @@ later, once.
 **How much does it cost?** The price comes from the distance To'Latino measures between pickup and drop-off, and you see it before ordering.
 
 **Who sees the note for the driver?** Only the driver carrying your Mandao, while carrying it. The other person doesn't see it.
+
+**Why was I charged for a trip back?** Because nobody received your Mandao: the driver waited 5 minutes and brought it back to the pickup place. That trip back is paid like a trip (the driver's rate, with no To'Latino fee) and it is all for the driver. We tell you the amount.
+
+**If I'm also a driver, can I deliver my own Mandao?** No: what you order doesn't show up for you as a trip, nor for the other person with an account on that delivery.

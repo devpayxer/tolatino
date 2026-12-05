@@ -345,7 +345,8 @@ const alertasDe = (kind, sujeto) => n1(`select count(*)::int as n from money_ale
   const WH = cargar('apps/web/app/api/stripe/webhook/route.ts', { 'next/server': { NextResponse: Resp }, '@/lib/pagos/stripe': stripe, '@/lib/stripe-eventos': EVS });
   const webhook = async (ev, firma = true) => {
     const cuerpo = JSON.stringify(ev), t = Math.floor(Date.now() / 1000), sig = crypto.createHmac('sha256', process.env.STRIPE_WEBHOOK_SECRET).update(`${t}.${cuerpo}`).digest('hex');
-    const r = await WH.POST({ text: async () => cuerpo, headers: { get: () => (firma ? `t=${t},v1=${sig}` : `t=${t},v1=${'0'.repeat(64)}`) } });
+    // 9w-12h1 · Una petición de verdad: la ruta lee el cuerpo con tope, por partes (leerTexto).
+    const r = await WH.POST(new Request('http://localhost/api/stripe/webhook', { method: 'POST', body: cuerpo, headers: { 'stripe-signature': firma ? `t=${t},v1=${sig}` : `t=${t},v1=${'0'.repeat(64)}` } }));
     return { st: r.status, j: r.j ?? {} };
   };
   {

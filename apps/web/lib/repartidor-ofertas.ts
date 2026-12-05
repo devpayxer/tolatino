@@ -224,6 +224,8 @@ function enPalabras(e: unknown): Bi {
   const m = String((e as Error)?.message ?? e);
   const T: [RegExp, string, string][] = [
     [/ya la tomó otro/, "Ya la tomó otro repartidor.", "Another driver already took it."],
+    // 9w-12h1 (0288, M5) · Un independiente nunca lleva lo suyo (lo que pidió, lo que recibe o lo de un negocio suyo).
+    [/ese envío es tuyo/, "Ese envío es tuyo: no lo puedes llevar tú.", "That delivery is yours: you can't deliver it yourself."],
     [/ese pedido ya no está|no está buscando/, "Ese pedido ya no está.", "That order is no longer available."],
     [/la oferta venció/, "Esa oferta ya venció.", "That offer already expired."],
     [/no es para ti|esa oferta no existe/, "Esa oferta no es para ti.", "That offer is not for you."],

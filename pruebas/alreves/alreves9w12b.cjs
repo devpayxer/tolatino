@@ -262,6 +262,8 @@ async function aLaVez() {
 
 // ── B. Cada guardián caza su defecto ──
 const M80 = 'packages/db/migrations/0280_despacho_escala.sql', M68 = 'packages/db/migrations/0268_repartidor_tarifas_cotizacion.sql', M71 = 'packages/db/migrations/0271_despacho_tramos.sql';
+// 9w-12h1 · despacho_candidatos y despacho_aceptar los redefine 0288 (quien pide no lleva lo suyo): sus casos siembran en la última definición.
+const CAND = require('../lib/ultima-fn.cjs').archivoUltimaFn('despacho_candidatos'), ACP = require('../lib/ultima-fn.cjs').archivoUltimaFn('despacho_aceptar');
 const OF = 'apps/web/lib/repartidor-ofertas.ts', RP = 'apps/web/lib/repartidor.ts', APP = 'apps/web/app/repartidor/Repartidor.tsx';
 const LEG_OF = '  select * into l from delivery_legs where id = tramo for update;\n  select * into f from delivery_offers where id = p_offer for update;\n';
 const VEN = '    perform 1 from delivery_legs y where y.id = x.tramo for update skip locked;\n    if not found then continue; end if;\n    select * into f from delivery_offers o where o.id = x.oferta for update;\n';
@@ -269,13 +271,13 @@ const OCUP_OF = "    if ((await c.query<{ x: boolean }>(`select repartidor_ocupa
 const ACEPTA_OF = "    await c.query(`update delivery_offers set status = 'accepted', accepted_driver = $2::bigint where id = $1::bigint`, [f.id, d.id]);\n";
 const casos = [
   // [guardián, qué se siembra, archivo, texto a cambiar, por qué, debe caer, (a2, b2: un segundo cambio en el mismo archivo)]
-  ['candadosDelDespachoEnOrden', 'aceptar toma la oferta antes que el tramo (el orden de 0271)', M80, LEG_OF, '  select * into f from delivery_offers where id = p_offer for update;\n  select * into l from delivery_legs where id = tramo for update;\n', true],
+  ['candadosDelDespachoEnOrden', 'aceptar toma la oferta antes que el tramo (el orden de 0271)', ACP, LEG_OF, '  select * into f from delivery_offers where id = p_offer for update;\n  select * into l from delivery_legs where id = tramo for update;\n', true],
   ['candadosDelDespachoEnOrden', 'vencer toma la oferta antes que el tramo', M80, VEN, '    select * into f from delivery_offers o where o.id = x.oferta for update;\n    perform 1 from delivery_legs y where y.id = x.tramo for update skip locked;\n    if not found then continue; end if;\n', true],
   ['candadosDelDespachoEnOrden', 'agotar toma la búsqueda antes que el tramo', M80, '    select y.status into st from delivery_legs y where y.id = x.tramo for update skip locked;\n', '    select * into q from delivery_searches s where s.id = x.busqueda for update;\n    select y.status into st from delivery_legs y where y.id = x.tramo for update skip locked;\n', true],
   ['candadosDelDespachoEnOrden', 'aceptarOferta toma la oferta antes que la operación', OF, '    const o = (await c.query<{ numero: string;', '    await c.query(`select 1 from delivery_offers where id = $1::bigint and leg_id is null for update`, [ofertaId]);\n    const o = (await c.query<{ numero: string;', true],
   ['candadosDelDespachoEnOrden', 'soltar sin la vez más ante 40P01', OF, "atrapa(() => unaVezMasSiSeTraba(async () => { await db().query(`select (tramo_mover($1::bigint, 'searching'", "atrapa(() => (async () => { await db().query(`select (tramo_mover($1::bigint, 'searching'", true],
   ['candadosDelDespachoEnOrden', 'reintentar ante cualquier error', OF, 'if ((e as { code?: string })?.code === "40P01") return f(); throw e;', 'return f();', true],
-  ['candadosDelDespachoEnOrden', 'control: un comentario de aceptar, otro', M80, '-- El tramo de la oferta (no cambia nunca), sin candado', '-- El tramo de la oferta (fijo para siempre), sin candado', false],
+  ['candadosDelDespachoEnOrden', 'control: un comentario de aceptar, otro', ACP, '-- El tramo de la oferta (no cambia nunca), sin candado', '-- El tramo de la oferta (fijo para siempre), sin candado', false],
   ['barridoDelDespachoConTope', 'vencer sin tope por llamada', M80, 'order by o.expires_at, o.id limit 200 loop', 'order by o.expires_at, o.id loop', true],
   ['barridoDelDespachoConTope', 'agotar espera al tramo tomado (sin skip locked)', M80, 'from delivery_legs y where y.id = x.tramo for update skip locked;\n    if not found then continue; end if;\n    select * into q', 'from delivery_legs y where y.id = x.tramo for update;\n    if not found then continue; end if;\n    select * into q', true],
   ['barridoDelDespachoConTope', 'el latido sin tope por llamada', M80, '            limit 200 for update of p skip locked loop', '            for update of p skip locked loop', true],
@@ -285,21 +287,21 @@ const casos = [
   ['barridoDelDespachoConTope', 'vencer una sola llamada', OF, 'const V = await porLlamadas("vencer", () => db().query', 'const V = await (async (_p: string, q: () => Promise<{ rows: { leg: string; u: string | null }[] }>) => (await q()).rows)("vencer", () => db().query', true],
   ['barridoDelDespachoConTope', 'una corrida más larga que el minuto', OF, 'BARRIDO_SEG = 40;', 'BARRIDO_SEG = 90;', true],
   ['barridoDelDespachoConTope', 'control: otro nombre de paso', OF, 'porLlamadas("sinBusqueda"', 'porLlamadas("sinBusq"', false],
-  ['candidatosConIndice', 'los cercanos sin orden de cercanía', M80, '         order by p.last_geom <-> l.pickup\n         limit 25) p', '         limit 25) p', true],
-  ['candidatosConIndice', 'los cercanos sin límite', M80, '         order by p.last_geom <-> l.pickup\n         limit 25) p', '         order by p.last_geom <-> l.pickup) p', true],
-  ['candidatosConIndice', 'el «or p_fase = directa» de vuelta en la distancia', M80, '           and p.last_point_at > l.fresco and st_dwithin(p.last_geom, l.pickup, l.radio)\n', "           and p.last_point_at > l.fresco and (st_dwithin(p.last_geom, l.pickup, l.radio) or p_fase = 'directa')\n", true],
+  ['candidatosConIndice', 'los cercanos sin orden de cercanía', CAND, '         order by p.last_geom <-> l.pickup\n         limit 25) p', '         limit 25) p', true],
+  ['candidatosConIndice', 'los cercanos sin límite', CAND, '         order by p.last_geom <-> l.pickup\n         limit 25) p', '         order by p.last_geom <-> l.pickup) p', true],
+  ['candidatosConIndice', 'el «or p_fase = directa» de vuelta en la distancia', CAND, '           and p.last_point_at > l.fresco and st_dwithin(p.last_geom, l.pickup, l.radio)\n', "           and p.last_point_at > l.fresco and (st_dwithin(p.last_geom, l.pickup, l.radio) or p_fase = 'directa')\n", true],
   ['candidatosConIndice', 'sin el índice de puntos', M68, 'create index if not exists driver_profiles_punto on driver_profiles using gist (last_geom) where online;', '', true],
-  ['candidatosConIndice', 'control: otro desempate al final', M80, 'order by c.primero desc, c.metros nulls last, c.last_offer_at nulls first, c.id\n', 'order by c.primero desc, c.metros nulls last, c.last_offer_at nulls first, c.id desc\n', false],
+  ['candidatosConIndice', 'control: otro desempate al final', CAND, 'order by c.primero desc, c.metros nulls last, c.last_offer_at nulls first, c.id\n', 'order by c.primero desc, c.metros nulls last, c.last_offer_at nulls first, c.id desc\n', false],
   ['osrmUnaVezPorCorrida', 'tras el fallo sigue llamando', OF, 'if (!r) { ll.caido = true; return null; }', 'if (!r) return null;', true],
   ['osrmUnaVezPorCorrida', 'sin tope de llamadas', OF, 'if (ll.caido || ll.llamadas >= ll.tope) return null;', 'if (ll.caido) return null;', true],
   ['osrmUnaVezPorCorrida', 'cada ronda con su propia llegada', OF, 'await ronda(x.leg, ll)', 'await ronda(x.leg)', true],
   ['osrmUnaVezPorCorrida', 'la ronda llama a OSRM por su cuenta', OF, 'await llegadasDeCorrida(ll, conPunto', 'await (await import("./ruta-servidor")).llegadas(conPunto', true],
   ['osrmUnaVezPorCorrida', 'control: otro tope', OF, 'export const LLEGADAS_TOPE = 60;', 'export const LLEGADAS_TOPE = 80;', false],
-  ['aceptarMiraElInterruptor', 'aceptar sin el interruptor', M80, "  if d.kind = 'independent' and not coalesce(despacho_indep_permitido(l.id), false) then raise exception 'despacho: ese pedido ya no está (los viajes independientes no están abiertos)'; end if;\n", '', true],
-  ['aceptarMiraElInterruptor', 'el interruptor mirado después de mover el tramo', M80, "  if d.kind = 'independent' and not coalesce(despacho_indep_permitido(l.id), false) then raise exception 'despacho: ese pedido ya no está (los viajes independientes no están abiertos)'; end if;\n", '', true,
+  ['aceptarMiraElInterruptor', 'aceptar sin el interruptor', ACP, "  if d.kind = 'independent' and not coalesce(despacho_indep_permitido(l.id), false) then raise exception 'despacho: ese pedido ya no está (los viajes independientes no están abiertos)'; end if;\n", '', true],
+  ['aceptarMiraElInterruptor', 'el interruptor mirado después de mover el tramo', ACP, "  if d.kind = 'independent' and not coalesce(despacho_indep_permitido(l.id), false) then raise exception 'despacho: ese pedido ya no está (los viajes independientes no están abiertos)'; end if;\n", '', true,
     "  perform set_config('tl.despacho_aceptar', '', true);\n  return l.id;", "  perform set_config('tl.despacho_aceptar', '', true);\n  if d.kind = 'independent' and not coalesce(despacho_indep_permitido(l.id), false) then raise exception 'despacho: ese pedido ya no está (los viajes independientes no están abiertos)'; end if;\n  return l.id;"],
   ['aceptarMiraElInterruptor', 'permitido sin el dinero retenido', M71, "\n     and exists (select 1 from leg_charges c where c.leg_id = l.id and c.kind = 'leg' and c.status = 'held')", '', true],
-  ['aceptarMiraElInterruptor', 'control: otro texto al no aceptar', M80, '(los viajes independientes no están abiertos)', '(los viajes independientes están cerrados)', false],
+  ['aceptarMiraElInterruptor', 'control: otro texto al no aceptar', ACP, '(los viajes independientes no están abiertos)', '(los viajes independientes están cerrados)', false],
   ['buscandoConBusqueda', 'la red mira también los ofrecidos', M80, "where y.status = 'searching' and not exists", "where y.status in ('searching', 'offered') and not exists", true],
   ['buscandoConBusqueda', 'sin el plazo de la tarifa', M80, 'now() + make_interval(mins => coalesce(r.search_minutes, 15))', "now() + interval '1 day'", true],
   ['buscandoConBusqueda', 'la migración no abre las de hoy', M80, '  loop exit when (select count(*) from despacho_sin_busqueda()) = 0; end loop;\n', '  null;\n', true],

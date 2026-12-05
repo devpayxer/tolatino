@@ -12,6 +12,8 @@ import { mediosListos } from "./medios";
       de su operación y la purga purgarFotosEntrega (repartidor-barrido.ts) a los días de Configuración.
    5. El Mandao programado de una cuenta que se está borrando (revisión de 9w-12e): al llegar su ventana, o vencidos los 30 días, se cancela sin cargo y
       se suelta lo retenido (cancelarDeCuentasEnBorrado). Guardián mandaoDeCuentaEnBorrado (al revés: alreves9w12e).
+   3b. (9w-12h1) La vuelta al origen que el toque no alcanzó a retener o a cobrar (cobrarVuelta; guardián vueltaSeCobra, al revés: alreves9w12h1).
+   3c. (revisión de 9w-12h1) La vuelta que quedó sin cobrar y sin alerta (la consulta la cerró fallida): su alerta vuelta:<tramo>. Mismo guardián.
    Guardián mandaoBarridos (al revés: alreves9w12c). */
 
 /* 9w-12c · La captura del cobro del Mandao al «Recogí» (LAUNCH «Captura del cobro del Mandao al Recogí»; plan §2.4: se retiene al pedir y se cobra al
@@ -42,6 +44,91 @@ export async function capturarAlRecoger(tramo: string | number): Promise<number>
     }
   }
   return n;
+}
+
+/* 9w-12h1 · La vuelta al origen se cobra y se paga (plan §3.6 «Ya recogido y no hay quien reciba: … vuelve al origen. El repartidor cobra la ida y la
+   vuelta (return_pay); lo paga quien pidió, sin cargo de To'Latino en la vuelta»; §10 #8; auditoría del triángulo 9w-12, caso 12). Como la ida: se
+   RETIENE al empezar la vuelta («Nadie recibe», returning) y se COBRA al «Devuelto» (returned, con su foto), al repartidor que la hizo (cobrarTramo); el
+   asiento return_pay lo pone la regla única (asentarEntrega → asentarSiToca, guardián asientoUnaRegla). El monto lo pone la base (leg_charges_antes:
+   el pago al repartidor de la cotización del tramo, sin cargo de To'Latino). Con la tarjeta del Mandao, fuera de sesión (quien pidió no está en la app),
+   con la llave mdo-vuelta:<tramo>: el toque y el barrido son el MISMO cobro. Solo si la ida tiene su cobro (sin el dinero del repartidor no hay vuelta
+   que cobrar). Si no se puede cobrar (el banco la rechaza, o pide verificar sin la persona; o la cuenta de quien pidió se está borrando: lo de fuera de
+   sesión no se retiene, 9w-12e), el repartidor ya hizo la vuelta: la alerta de dinero vuelta:<tramo> (una vez) para que una persona decida (un ajuste al
+   repartidor). Nunca lanza hacia el repartidor ni le dice «no». Guardián vueltaSeCobra; al revés: alreves9w12h1; de punta a punta: din9w12h1. */
+export type Vuelta = "retenida" | "cobrada" | "nada" | "no";
+const LLAVE_VUELTA = (t: string) => `mdo-vuelta:${t}`;
+async function alertaVuelta(t: string, monto: number, ciudad: string | null, por: { es: string; en: string }): Promise<void> {
+  await (await import("./dinero-alertas")).alertar("gateway_review", `vuelta:${t}`, { monto, ciudad, detalle: {
+    es: `La vuelta al origen del tramo ${t} (${(await import("./dinero-comun")).usd(monto)}) no se pudo cobrar a quien pidió el Mandao: ${por.es}. El repartidor ya la hizo: decide si se le paga con un ajuste.`,
+    en: `The return trip of leg ${t} (${(await import("./dinero-comun")).usd(monto)}) could not be charged to whoever ordered the Mandao: ${por.en}. The driver already made it: decide whether to pay them with an adjustment.` } }).catch(() => false);
+}
+export async function retenerVuelta(tramo: string | number): Promise<Vuelta> {
+  const t = String(tramo);
+  if (!/^\d{1,18}$/.test(t)) return "nada";
+  const x = (await db().query<{ op: string; uid: string; pm: string; cliente: string | null; q: string; ciudad: string; pago: number; borrando: boolean }>(
+    `select l.operation_id::text as op, s.requested_by::text as uid, m.pm, m.customer as cliente, l.quote_id::text as q, l.city_id as ciudad, q.driver_pay_cents as pago,
+            exists (select 1 from users u where u.id = s.requested_by and u.delete_at is not null) as borrando
+       from delivery_legs l join shipments s on s.operation_id = l.operation_id join mandao_orders m on m.operation_id = s.operation_id join delivery_quotes q on q.id = l.quote_id
+      where l.id = $1::bigint and s.service = 'mandao' and l.status in ('returning', 'returned')
+        and exists (select 1 from leg_charges c where c.leg_id = l.id and c.kind = 'leg' and c.status in ('held', 'captured', 'partially_refunded', 'refunded'))`, [t])).rows[0];
+  if (!x) return "nada";
+  const ya = (await db().query<{ st: string }>(`select status as st from leg_charges where idem_key = $1`, [`tramo:${LLAVE_VUELTA(t)}`])).rows[0]?.st;
+  if (ya && ["captured", "partially_refunded", "refunded"].includes(ya)) return "cobrada";
+  if (ya === "held") return "retenida";
+  if (ya === "failed" || ya === "released") return "no";
+  if (x.borrando) {
+    await alertaVuelta(t, x.pago, x.ciudad, { es: "la cuenta de quien lo pidió se está borrando (no se le cobra nada más)", en: "the account that ordered it is being deleted (nothing more is charged)" });
+    return "no";
+  }
+  const RD = await import("./repartidor-dinero");
+  const r = await RD.retenerTramo({ tramo: t, clase: "return", quien: x.uid, pm: x.pm, llave: LLAVE_VUELTA(t), cotizacion: x.q, operacion: x.op, cliente: x.cliente, fuera: true });
+  if (r.ok && r.estado === "retenido") return "retenida";
+  if (r.ok) {
+    // Fuera de sesión nadie puede verificar: se suelta (no queda una retención colgada) y una persona decide.
+    await RD.soltarCobro(r.cobro);
+    await alertaVuelta(t, x.pago, x.ciudad, { es: "el banco pidió verificar el cobro y la persona no estaba en la app", en: "the bank asked to verify the charge and the person was not in the app" });
+    return "no";
+  }
+  // Sin respuesta del banco (o pasada la llave): el cobro sigue pendiente y el barrido lo vuelve a intentar con la MISMA llave (o la consulta lo cierra).
+  if ((await db().query<{ st: string }>(`select status as st from leg_charges where idem_key = $1`, [`tramo:${LLAVE_VUELTA(t)}`])).rows[0]?.st === "pending") return "no";
+  await alertaVuelta(t, x.pago, x.ciudad, { es: r.msg.es.replace(/\.$/, "").toLowerCase(), en: r.msg.en.replace(/\.$/, "").toLowerCase() });
+  return "no";
+}
+/* Al «Devuelto»: retener (si el toque de «Nadie recibe» no llegó a hacerlo) y cobrar la vuelta al repartidor del tramo. El asiento lo pone quien llama
+   (asentarEntrega) o la red del barrido de pagos. Sin respuesta de Stripe queda «cobrar:…» para capturasTramoAlLibro; cualquier otro «no» deja su alerta. */
+export async function cobrarVuelta(tramo: string | number): Promise<Vuelta> {
+  const t = String(tramo);
+  if (!/^\d{1,18}$/.test(t)) return "nada";
+  const v = await retenerVuelta(t);
+  if (v !== "retenida") return v;
+  const c = (await db().query<{ id: string; drv: string; monto: number; uid: string; numero: string }>(
+    `select c.id::text, d.user_id::text as drv, c.amount_cents as monto, c.payer_user::text as uid, o.number as numero
+       from leg_charges c join delivery_legs l on l.id = c.leg_id join delivery_drivers d on d.id = l.driver_id join operations o on o.id = l.operation_id
+      where c.idem_key = $1 and c.status = 'held' and c.pi is not null and l.status = 'returned'`, [`tramo:${LLAVE_VUELTA(t)}`])).rows[0];
+  if (!c) return "retenida";
+  const RD = await import("./repartidor-dinero");
+  const r = await RD.cobrarTramo(c.id, c.drv);
+  if (r.ok) {
+    const { usd } = await import("./dinero-comun");
+    await (await import("./avisos")).avisar(c.uid, "mandao_vuelta", { numero: c.numero, monto: usd(c.monto) }, { href: `/mandao?n=${c.numero}`, unaVez: `mdo-vuelta:${c.id}` }).catch(() => undefined);
+    return "cobrada";
+  }
+  const e = (await db().query<{ st: string; fc: string | null }>(`select status as st, failure_code as fc from leg_charges where id = $1::bigint`, [c.id])).rows[0];
+  if (e?.st === "held" && /^cobrar:/.test(e.fc ?? "")) return "retenida";
+  await RD.alertarAsiento(t, `cobro-tramo:${c.id}`, `la vuelta (cobro ${c.id}) no se cobró: ${r.msg.es}`, `the return trip (charge ${c.id}) was not collected: ${r.msg.en}`);
+  return "no";
+}
+/* Lo que sigue al «Devuelto» de un Mandao: la vuelta al origen se cobra (cobrarVuelta) y la vuelta del pedido (tramo 2), que la base canceló porque la ida
+   no se entregó (0270), suelta lo que tenía retenido (D2: antes quedaba retenido hasta que Stripe lo vencía). Lo llama repTramoPaso; lo que no alcanza a
+   hacer lo termina el barrido (barrerMandao «vueltas» y barrerPagos «cancelados»). Nunca lanza. */
+export async function trasDevolver(tramo: string | number): Promise<void> {
+  const t = String(tramo);
+  if (!/^\d{1,18}$/.test(t)) return;
+  await cobrarVuelta(t).catch(() => "no");
+  const dos = (await db().query<{ id: string }>(
+    `select d.id::text from delivery_legs u join delivery_legs d on d.operation_id = u.operation_id and d.seq = 2
+      where u.id = $1::bigint and u.seq = 1 and u.status = 'returned' and d.status = 'cancelled'`, [t]).catch(() => ({ rows: [] as { id: string }[] }))).rows[0];
+  if (dos) await (await import("./repartidor-dinero")).sinRepartidorDetalle(dos.id).catch(() => null);
 }
 
 /* 9w-12c · La foto de lo que mandas que se subió y no la tomó ningún Mandao (/api/mandao/foto la deja con dueña 'mandao' hasta que se pide;
@@ -113,6 +200,27 @@ export async function barrerMandao(): Promise<void> {
       where c.kind = 'leg' and c.status = 'held' and c.failure_code is null and c.pi is not null and c.updated_at < now() - interval '2 minutes' and s.service = 'mandao'
         and l.status in ('picked_up', 'at_dropoff', 'returning', 'delivered', 'returned') order by 1 limit 200`)).rows)) ?? [];
   await B.cada(R, (x) => `recogido ${x.leg}`, (x) => capturarAlRecoger(x.leg));
+  // 3b. (9w-12h1) La vuelta al origen que el toque no alcanzó a retener o a cobrar (quieta más de 2 minutos; las retenciones duran ~7 días): sin su
+  // cobro, o pendiente sin respuesta, o retenida con el tramo ya «Devuelto». Lo cobrado, lo fallido y lo soltado ya tienen su camino (o su alerta).
+  const V = (await B.uno("vueltas", async () => (await db().query<{ leg: string }>(
+    `select l.id::text as leg from delivery_legs l join shipments s on s.operation_id = l.operation_id
+      where l.status in ('returning', 'returned') and l.status_at < now() - interval '2 minutes' and l.status_at > now() - interval '6 days' and s.service = 'mandao'
+        and exists (select 1 from leg_charges c where c.leg_id = l.id and c.kind = 'leg' and c.status in ('held', 'captured', 'partially_refunded', 'refunded'))
+        and not exists (select 1 from leg_charges c where c.leg_id = l.id and c.kind = 'return' and (c.status in ('captured', 'partially_refunded', 'refunded', 'failed', 'released')
+                          or (c.status = 'held' and (l.status = 'returning' or c.failure_code is not null))))
+      order by l.status_at, l.id limit 200`)).rows)) ?? [];
+  await B.cada(V, (x) => `vuelta ${x.leg}`, async (x) => { if ((await cobrarVuelta(x.leg)) === "cobrada") await (await import("./repartidor-dinero")).asentarEntrega(x.leg); });
+  // 3c. (revisión de 9w-12h1) La vuelta que quedó SIN cobrar y sin su alerta: el cobro que no tuvo respuesta y la consulta cerró como fallido un día
+  // después (resolverCobroTramo: nadie avisaba y el repartidor se quedaba sin su vuelta en silencio), o el corte entre marcarlo y alertar. Una alerta por
+  // tramo (vuelta:<tramo>); la captura rechazada ya dejó la suya (cobro-tramo:<cobro>).
+  const VS = (await B.uno("vueltas sin alerta", async () => (await db().query<{ leg: string; monto: number; ciudad: string }>(
+    `select l.id::text as leg, max(c.amount_cents)::int as monto, l.city_id as ciudad from delivery_legs l join shipments s on s.operation_id = l.operation_id
+       join leg_charges c on c.leg_id = l.id and c.kind = 'return' and c.status in ('failed', 'released')
+      where l.status in ('returning', 'returned') and l.status_at < now() - interval '2 minutes' and l.status_at > now() - interval '6 days' and s.service = 'mandao'
+        and not exists (select 1 from leg_charges v where v.leg_id = l.id and v.kind = 'return' and v.status not in ('failed', 'released'))
+        and not exists (select 1 from money_alerts a where a.kind = 'gateway_review' and a.subject_id in ('vuelta:' || l.id, 'cobro-tramo:' || c.id))
+      group by l.id, l.city_id, l.status_at order by l.status_at, l.id limit 200`)).rows)) ?? [];
+  await B.cada(VS, (x) => `vuelta sin alerta ${x.leg}`, (x) => alertaVuelta(x.leg, x.monto, x.ciudad, { es: "el cobro quedó sin hacerse (el banco no lo dejó pasar o no respondió)", en: "the charge was never made (the bank did not let it through or did not respond)" }));
   // 4. Las fotos que ningún Mandao tomó.
   await B.uno("fotos", () => purgarFotosSinMandao());
   // 5. Lo programado de una cuenta que se está borrando: no sale ni se cobra.
