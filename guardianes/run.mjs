@@ -18796,7 +18796,7 @@ const guardianes = {
       || !/if \(e\.status === 1 && \/fallo\\\(s\\\) de guardianes:\/\.test\(err\) && err\.split\('\\n'\)\.some\(\(l\) => l\.trim\(\)\.startsWith\(`\[\$\{m\[1\]\}\]`\)\)\) throw e;/.test(p)
       || !/return e\.stdout \?\? Buffer\.from\(''\);/.test(p))
       falla(G, P, 0, "bajo el corredor, un --solo X que falla sin código 1, sin la cabecera o sin el renglón [X] vuelve como «no cazado» (con un ✗)");
-    if (!/const rotos = out\.split\('\\n'\)\.filter\(\(l\) => \/no encontré el texto a cambiar\|: no existe \/\.test\(l\)\);/.test(readFileSync("pruebas/alreves/textos.cjs", "utf8"))) falla(G, "pruebas/alreves/textos.cjs", 0, "textos.cjs cuenta como roto el «: no existe » de la precarga");
+    if (!/const rotos = out\.split\('\\n'\)\.filter\(\(l\) => \/no encontré el texto a cambiar\|el texto a cambiar está \\d\+ veces\|: no existe \/\.test\(l\)\);/.test(readFileSync("pruebas/alreves/textos.cjs", "utf8"))) falla(G, "pruebas/alreves/textos.cjs", 0, "textos.cjs cuenta como roto el «: no existe » de la precarga");
   },
 
   /* 22 nov · Revisión del CI (B2) · dirigidaEnPartes: una revisión dirigida (a mano, solo=…) no espera dos horas por «al revés» ni 71 min por

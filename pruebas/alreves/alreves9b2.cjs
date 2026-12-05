@@ -91,6 +91,8 @@ const borrar = [['tuberiaVisual', 'pruebas/visual/ficha/ipad.png']];
 const crear = [
   // alrevesConSuTexto: una prueba al revés nueva con un caso que ya no encuentra su texto
   ['alrevesConSuTexto', 'pruebas/alreves/alrevesZrota.cjs', "const fs = require('fs'); const f = 'package.json'; if (!fs.readFileSync(f, 'utf8').includes('UN-TEXTO-QUE-NO-ESTA')) console.log('  ✗ ejemplo: no encontré el texto a cambiar en ' + f + ': UN-TEXTO-QUE-NO-ESTA');\n"],
+  // 5 dic · la otra forma del mensaje («el texto a cambiar está N veces», de las suites que piden exactamente una)
+  ['alrevesConSuTexto', 'pruebas/alreves/alrevesZrota2.cjs', "const fs = require('fs'); const f = 'package.json'; const n = fs.readFileSync(f, 'utf8').split('UN-TEXTO-QUE-NO-ESTA').length - 1; if (n !== 1) console.log('  ✗ ejemplo: el texto a cambiar está ' + n + ' veces en ' + f + ' (tiene que estar una): UN-TEXTO-QUE-NO-ESTA');\n"],
 ];
 let bien = 0, total = 0;
 const correr = (g, env = {}) => {

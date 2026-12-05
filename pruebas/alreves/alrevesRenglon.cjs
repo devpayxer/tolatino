@@ -13,6 +13,8 @@ const casos = [
   ["pruebas/lib/alreves-corredor.cjs","      return e.stdout ?? Buffer.from('');","      throw e;"],
   ["pruebas/lib/alreves-corredor.cjs","  if (!/\\[\\$\\{/.test(fuente)) cp.execSync = function","  if (fuente !== null) cp.execSync = function"],
   ["pruebas/alreves/textos.cjs","const rotos = out.split('\\n').filter(","const rotos = [].filter("],
+  // 5 dic · textos.cjs deja de reconocer «el texto a cambiar está N veces» (lo que dejó pasar el rojo de 9w-12h)
+  ["pruebas/alreves/textos.cjs","|el texto a cambiar está \\d+ veces|","|"],
 ];
 let bien = 0, total = 0;
 const correr = (g) => {

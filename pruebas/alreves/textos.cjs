@@ -30,7 +30,9 @@ await Promise.all(Array.from({ length: A_LA_VEZ }, async () => { while (sig < ar
 archivos.forEach((f, i) => {
   const r = res[i];
   const out = `${r.stdout || ''}\n${r.stderr || ''}`;
-  const rotos = out.split('\n').filter((l) => /no encontré el texto a cambiar|: no existe /.test(l));
+  // 5 dic · Algunas suites (alreves9w12d, alrevesLlamada, alrevesPapeles, alrevesEquipoNegocio) dicen «el texto a cambiar está N veces» (piden
+  // exactamente una): sin esta forma, un caso que perdió su texto pasaba aquí y solo caía en el CI (rojo de 9w-12h, corrida 47533478736).
+  const rotos = out.split('\n').filter((l) => /no encontré el texto a cambiar|el texto a cambiar está \d+ veces|: no existe /.test(l));
   for (const l of rotos) { malos++; console.log(`✗ ${f} · ${l.trim().replace(/^✗\s*/, '').slice(0, 260)}`); }
   if (r.error || r.signal) { malos++; console.log(`✗ ${f} · no terminó (${r.error?.message || r.signal})`); }
   if (!/defectos cazados|✓/.test(out) && !rotos.length) sinCasos++;
