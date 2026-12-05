@@ -37,7 +37,8 @@ Lo ves igual en el teléfono y en la computadora.
 | Nadie toma el viaje | Ves **Nadie lo tomó**: no encontramos repartidor. |
 | Nadie recibe | El repartidor espera 5 minutos y lo devuelve al lugar de recogida, con una foto. Ves **Va de vuelta** y después **Devuelto**. |
 | Quien lo pidió lo cancela | Ves **Cancelado**. |
-| Es un link de **Compartir** | Solo sirve para **seguir** el envío: no pone dirección ni hora, no tiene código y no llama. |
+| Es un link de **Compartir** | Solo sirve para **seguir** el envío: ves los pasos, el nombre corto del repartidor mientras lo lleva y la hora o la ventana. **No ves** direcciones (ni la calle), qué va, el número del envío, el precio, el código ni el carro del repartidor. No pone dirección ni hora y no llama. |
+| Compartes el mismo envío muchas veces | Cada envío se puede compartir hasta **10 veces en 24 horas** (lo ajusta To'Latino). Después: «Ya compartiste este envío 10 veces hoy. Intenta mañana.» Cada link abre en un solo teléfono: para dos personas, comparte dos veces. |
 
 ## Preguntas frecuentes
 **¿Tengo que bajar la app?** No. El link funciona en el navegador. Solo si quieres mandar algo tú, la baja.
@@ -55,6 +56,10 @@ Lo ves igual en el teléfono y en la computadora.
 - Hoy el link solo lo crea **Mandao** (Reenviar link, Compartir). El de un Envío de negocio sale de Panel › Envíos, que todavía no tiene pantalla
   (LAUNCH 9w-10). El botón «Llamar» del link sale solo donde el servidor deja llamar (`tramosParaLlamarDesdeLink`, la regla de
   `llamada_intentar_link`): en el de **Compartir** nunca (guardián `linkLlamaSoloDondeVale`).
+- 9w-12i3: el de **Compartir** sale por `vistaSeguir` (lista blanca: pasos, nombre corto del repartidor, ventana; guardián `compartirEnseniaPoco`) y tiene
+  tope por envío en 24 h (`envio_compartir_dia`, Configuración › Repartidor; la base lo impone: `shipment_links_seguir_cupo`, guardián `compartirConTope`).
+  No se reusa el token (el link se ata al primer teléfono y la base guarda solo su huella). «Confirmar» cuenta su tope solo con un link vivo y del mismo
+  teléfono (guardián `linkValidaAntesDeContar`).
 
 ## English
 
@@ -93,7 +98,8 @@ app**. It looks the same on a phone and on a computer.
 | Nobody takes the trip | You see **No one took it**: we couldn't find a driver. |
 | Nobody receives | The driver waits 5 minutes and takes it back to the pickup place, with a photo. You see **On the way back** and then **Returned**. |
 | Whoever ordered cancels it | You see **Cancelled**. |
-| It is a **Share** link | It only **follows** the delivery: it sets no address or time, has no code and does not call. |
+| It is a **Share** link | It only **follows** the delivery: you see the steps, the driver's short name while they carry it and the time or window. You **don't see** addresses (not even the street), what's inside, the delivery number, the price, the code or the driver's car. It sets no address or time and does not call. |
+| You share the same delivery many times | Each delivery can be shared up to **10 times in 24 hours** (To'Latino sets it). After that: "You already shared this delivery 10 times today. Try tomorrow." Each link opens on one phone only: for two people, share twice. |
 
 ### FAQ
 **Do I have to install the app?** No. The link works in the browser. Only if you want to send something yourself, you install it.

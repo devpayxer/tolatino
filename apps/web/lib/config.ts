@@ -131,7 +131,9 @@ export type ClaveConfig =
   // 9w-12h2 · el tope de los SMS con el link de la otra persona de un Mandao, por persona y por número (0289; los cuenta la base: mandao_link_cupo)
   | "mandao_sms_persona_dia" | "mandao_sms_destino_dia" | "mandao_sms_destino_semana"
   // 9w-12i2 · cancelar un Mandao: los minutos gratis tras aceptar y cuánto se acerca el repartidor para que cueste (0291; los usa la base: mandao_cancel_cobra)
-  | "mandao_cancelar_gratis_min" | "mandao_cancelar_acerco_m";
+  | "mandao_cancelar_gratis_min" | "mandao_cancelar_acerco_m"
+  // 9w-12i3 · el tope de «Compartir» por envío al día y el de los ajustes positivos al saldo por persona del equipo al día (0292; los impone la base)
+  | "envio_compartir_dia" | "reparto_ajuste_dia_cents";
 
 type Bi = { es: string; en: string };
 const TTL_MS = 15_000;

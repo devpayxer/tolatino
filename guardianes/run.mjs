@@ -16908,6 +16908,9 @@ const guardianes = {
       [L + "repartidor-dinero.ts", "devolverTramo", P, String.raw`c, s\.id, t\.pide, t\.usuario, t\.cobra`, /insert into leg_charge_refunds/],
       [L + "repartidor-dinero.ts", "devolverTramo", N, String.raw`c, s\.id, t\.negocio`, /insert into leg_charge_refunds/],
       [A + "acciones-reparto.ts", "repAjuste", P, String.raw`db\(\), s\.id, uid`, /asientoDelEquipo\(/], [A + "acciones-reparto.ts", "repReclamo", P, String.raw`db\(\), s\.id, uid`, /asientoDelEquipo\(/],
+      // (5 dic · 9w-12i3, B9) Aprobar o rechazar un ajuste por aprobar: nunca quien lo pidió (su persona) ni sobre su propia persona, con el pedido bloqueado.
+      [L + "repartidor-dinero.ts", "decidirAjuste", P, String.raw`c, s\.id, p\.pidio`, /update driver_adjust_requests/],
+      [L + "repartidor-dinero.ts", "decidirAjuste", P, String.raw`c, s\.id, p\.u`, /update driver_adjust_requests/],
       [L + "reparto-envios.ts", "moverTramo", P, String.raw`db\(\), String\(quien\.userId\), l\.pide, l\.repartidor`, /tramo_mover\(/],
       [L + "reparto-envios.ts", "moverTramo", N, String.raw`db\(\), String\(quien\.userId\), l\.negocio`, /tramo_mover\(/],
       [L + "reparto-envios.ts", "modoTramo", P, String.raw`db\(\), String\(quien\.userId\), l\.pide, l\.repartidor`, /tramo_modo\(/],
@@ -17022,7 +17025,7 @@ const guardianes = {
       [A + "acciones-crecimiento.ts"]: { destacadoFijar: ["fijarDestacado"], destacadoRetirar: ["retirarDestacado"], destacadoEvtFijar: ["fijarDestacadoEvento"], patrocinioTerminar: ["terminarPorAdmin"],
         patrocinioEventoTerminar: ["terminarPorAdminEvento"] },
       [A + "acciones-conciliacion.ts"]: { alertaDecidir: ["decidirRevision"], alertaNota: ["notaAlerta"], conciliacionNota: ["notaDiferencia"] }, [A + "acciones-repartidores.ts"]: { dlvResolver: ["resolverIncidencia"] },
-      [A + "acciones-reparto.ts"]: { repDevolver: ["devolverTramo"], repAjuste: [], repReclamo: [], tramoQuitar: ["reasignarTramo"], lkRevocar: ["revocarLinkEquipo"] },
+      [A + "acciones-reparto.ts"]: { repDevolver: ["devolverTramo"], repAjuste: [], repAjusteDecidir: ["decidirAjuste"], repReclamo: [], tramoQuitar: ["reasignarTramo"], lkRevocar: ["revocarLinkEquipo"] },
       [ACO]: { tomarCaso: ["abrir"], asignarCaso: ["repartir"], tomarLote: ["repartir"], equipoDeCola: [], tomarSiguiente: [],
         ...Object.fromEntries(["decidirSello", "decidirNuevo", "decidirLicencia", "decidirReclamo", "decidirCambio", "decidirDisputa", "decidirNoche", "decidirRenta", "decidirEstafa", "pausaEstafa", "decidirVivienda",
           "decidirMedios", "decidirVideo", "decidirRec", "decidirRep", "chatOcultarMensaje", "decidirChat", "crearSemilla"].map((x) => [x, ["abrir"]])),
@@ -27104,7 +27107,7 @@ const guardianes = {
     // su persona, y un reclamo solo de un tramo que esa persona cobró y hasta lo que ganó (candado del tramo). (9) Los Costos son de toda la plataforma: solo un rol
     // de todas las ciudades. (10) Las lecturas sin N+1 (ningún await dentro de un for) y la pantalla sin nada crudo: ni códigos con «_» cambiados por espacios, ni
     // la ciudad por su id, ni «1 cuentas».
-    const PERMISO = { repDevolver: '"tx", "aprobar"', repAjuste: '"tx", "aprobar"', repReclamo: '"tx", "aprobar"', tramoQuitar: '"tx", "aprobar"', papelEnlace: '"dlv", "aprobar"', papelRevisar: '"dlv", "aprobar"', antDecidir: '"conf", "aprobar"', lkRevocar: '"tx", "aprobar"' };
+    const PERMISO = { repDevolver: '"tx", "aprobar"', repAjuste: '"tx", "aprobar"', repAjusteDecidir: '"tx", "aprobar"', repReclamo: '"tx", "aprobar"', tramoQuitar: '"tx", "aprobar"', papelEnlace: '"dlv", "aprobar"', papelRevisar: '"dlv", "aprobar"', antDecidir: '"conf", "aprobar"', lkRevocar: '"tx", "aprobar"' };
     for (const c of trozos) {
       const n = /^(\w+)/.exec(c)?.[1] ?? "?", cuerpo = c.slice(0, c.search(/\n}\n/) > 0 ? c.search(/\n}\n/) : c.length);
       const pide = /s\.puede\(([^)]*)\)/.exec(cuerpo)?.[1];
@@ -30093,6 +30096,137 @@ const guardianes = {
       for (const t of l.match(/E2\(`[^`]*`, `[^`]*`\)/g) ?? [])
         if (/\$\{pq\}/.test(t) && /confirm|[Ll]ink/.test(t)) falla(G, M, i + 1, `el texto del link nombra a paraQuien en vez de la persona del link: ${t.slice(0, 80)}`);
     });
+  },
+
+  /* 5 dic (9w-12i3; revisión de seguridad 9w-12, B2; LAUNCH «Links de "Compartir" sin tope») · compartirConTope: «Compartir» (link 'follow') tiene tope por
+     envío en 24 horas: nuevoLink lo cuenta con el envío bloqueado (for update) ANTES de insertar, con el tope de Configuración (envio_compartir_dia), y la
+     base lo vuelve a exigir al nacer el link con un candado por envío (shipment_links_seguir_cupo). Al revés: alreves9w12i3. */
+  compartirConTope() {
+    const G = "compartirConTope", L = "apps/web/lib/reparto-envios.ts", MIG = "packages/db/migrations";
+    if (!existsSync(L)) return falla(G, L, 0, "falta");
+    const nl = cuerpoFn(sinComent(L), "nuevoLink");
+    const iLock = nl.indexOf("for update of s"), iCuenta = nl.search(/cfg_int\('envio_compartir_dia'\) as tope from shipment_links where operation_id = \$1::bigint and role = 'follow' and created_at > now\(\) - interval '24 hours'/), iIns = nl.indexOf("insert into shipment_links");
+    if (iLock < 0 || iCuenta < 0 || iIns < 0 || !(iLock < iCuenta && iCuenta < iIns)) falla(G, L, 0, "nuevoLink: el envío bloqueado, después cuenta los links «follow» de 24 horas con envio_compartir_dia y solo después inserta");
+    if (!/if \(papel === "follow"\) \{[\s\S]*?if \(f\.n >= f\.tope\) return no\(/.test(nl)) falla(G, L, 0, "nuevoLink: con el tope lleno, «follow» no nace y se dice en palabras");
+    if (!/\[\/\^envio: tope de links para seguir\/,/.test(sinComent(L))) falla(G, L, 0, "motivo: lo que dice la base del tope de «Compartir», en palabras");
+    const f = ultimaFn("shipment_links_seguir_cupo");
+    if (!/if new\.role <> 'follow' then return new; end if;/.test(f) || !/pg_advisory_xact_lock\(hashtextextended\('envio-seguir:' \|\| new\.operation_id::text, 0\)\)/.test(f)
+      || !/role = 'follow' and created_at > now\(\) - interval '24 hours'/.test(f) || !/if n >= cfg_int\('envio_compartir_dia'\) then raise exception 'envio: tope de links para seguir'/.test(f))
+      falla(G, MIG, 0, "shipment_links_seguir_cupo: candado por envío, cuenta los «follow» de 24 horas y no deja pasar el tope de Configuración");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    if (!/create trigger shipment_links_seguir_cupo before insert on shipment_links for each row execute function shipment_links_seguir_cupo\(\);/.test(todo)) falla(G, MIG, 0, "el trigger shipment_links_seguir_cupo (antes de insertar)");
+    const k = catalogoConfig().find((x) => x.k === "envio_compartir_dia");
+    if (!k || k.a < 1 || k.b > 50 || k.d > k.b || k.d < k.a) falla(G, MIG, 0, "config_keys: envio_compartir_dia con sus límites (1 a 50 como mucho)");
+  },
+
+  /* 5 dic (9w-12i3; B7 y LAUNCH «El link de "Compartir" dice "sale para tu casa"») · compartirEnseniaPoco: el link de «Compartir» lo puede recibir cualquiera:
+     su vista (vistaSeguir) es una lista blanca aparte — los pasos, el repartidor con su nombre corto (sin carro) y la ventana. Ni calles, ni nombres de las
+     partes, ni qué va, ni el número, ni el cobro, ni precio, millas o código. vistaLink la usa para 'follow' y su consulta de siempre no sirve a 'follow'.
+     La pantalla (EnvioLink) tiene sus palabras para quien solo sigue (SIGUE, sin «tu casa») y solo enseña «Cuándo». Al revés: alreves9w12i3. */
+  compartirEnseniaPoco() {
+    const G = "compartirEnseniaPoco", L = "apps/web/lib/reparto-envios.ts", P = "apps/web/app/envio/[token]/EnvioLink.tsx";
+    for (const f of [L, P]) if (!existsSync(f)) return falla(G, f, 0, "falta");
+    const l = sinComent(L), vs = cuerpoFn(l, "vistaSeguir"), vl = cuerpoFn(l, "vistaLink");
+    if (!vs) return falla(G, L, 0, "falta vistaSeguir (la vista del link de «Compartir»)");
+    if (!/if \(papel === "follow"\) return vistaSeguir\(c, linkId\);/.test(vl) || !/where k\.id = \$1::bigint and k\.role <> 'follow'`/.test(vl)) falla(G, L, 0, "vistaLink: el link 'follow' sale SOLO por vistaSeguir (la consulta de siempre no lo sirve)");
+    for (const [re, que] of [[/\$\{COMUN\}/, "COMUN"], [/\$\{TRAMOS\(/, "TRAMOS (con las calles)"], [/CALLE\(|\bstreet\b|address/, "una calle"], [/charge_cents|charge_label/, "el cobro"], [/s\.what\b|s\.category\b|s\.size\b|s\.marks\b/, "qué va"],
+      [/o\.number\b/, "el número del envío"], [/declared_cents|customer_price_cents|trip_miles|delivery_leg_codes|phone/, "valor, precio, millas, código o teléfono"]]) if (re.test(vs)) falla(G, L, 0, `vistaSeguir no lleva ${que}`);
+    if (!/where k\.id = \$1::bigint and k\.role = 'follow'`/.test(vs) || !/'follow' as papel/.test(vs) || !/null::jsonb as cobro/.test(vs) || !/false as "soyQuienPaga", false as "puedoActuar"/.test(vs) || !/\$\{TRAMOS_SEGUIR\} as tramos/.test(vs))
+      falla(G, L, 0, "vistaSeguir: solo links 'follow', sin cobro, sin actuar ni pagar, con TRAMOS_SEGUIR");
+    const ts = (/const TRAMOS_SEGUIR = `([\s\S]*?)`;\n/.exec(l) ?? [])[1] ?? "", ls = (/const LUGAR_SEGUIR = \([^)]*\) => `([\s\S]*?)`;\n/.exec(l) ?? [])[1] ?? "";
+    if (!ts || !ls) return falla(G, L, 0, "faltan TRAMOS_SEGUIR y LUGAR_SEGUIR");
+    if (/CALLE\(|CORTO\(|street|address|b\.name|p\.name/.test(ls) || (ls.match(/'nombre', null, 'calle', null, 'completa', null/g) ?? []).length !== 2) falla(G, L, 0, "LUGAR_SEGUIR: sin nombre, sin calle y sin dirección completa de nadie");
+    if (!/'codigo', null, 'precioCents', null, 'millas', null,/.test(ts) || !/'vehiculo', null\)/.test(ts) || /\$\{LUGAR\(|delivery_quotes|delivery_leg_codes|vehicle_/.test(ts) || !/'repartidor', case when l\.status in \$\{ACTIVO\} then/.test(ts))
+      falla(G, L, 0, "TRAMOS_SEGUIR: sin código, precio, millas ni carro; el repartidor solo con el tramo en curso");
+    if (!/papel: "counterpart" \| "origin" \| "follow" \};/.test(l)) falla(G, L, 0, "VistaLink dice de quién es el link (papel)");
+    const p = sinComent(P);
+    if (!/const sigo = v\.papel === "follow";/.test(p) || !/const mio = \(l: typeof tramo\.recogida\) => !sigo && /.test(p) || !/const \[titulo, sub\] = \(sigo \? SIGUE\[e\] : T\[e\]\)/.test(p))
+      falla(G, P, 0, "EnvioLink: quien solo sigue no entrega ni recibe y tiene sus propias palabras (SIGUE)");
+    const sg = (/const SIGUE: Record<string, \[string, string\]> = \{([\s\S]*?)\};\n/.exec(p) ?? [])[1] ?? "";
+    if (!sg || /tu casa|your place|tu código|your code|Confirma |Tú escoges/.test(sg)) falla(G, P, 0, "SIGUE: ni «tu casa» ni «tu código» ni «confirma» para quien solo sigue");
+    if (!/const filas = sigo \? \[\["clock", E2\("Cuándo", "When"\), cuandoVa\]\] :/.test(p)) falla(G, P, 0, "EnvioLink: a quien solo sigue, solo «Cuándo»");
+  },
+
+  /* 5 dic (9w-12i3; LAUNCH «lkConfirmar cuenta el tope por token antes de validarlo») · linkValidaAntesDeContar: el tope por link de «Confirmar» cuenta solo
+     links que existen, vivos y de ESTE dispositivo (mirarLink «suyo»): un token inventado no deja fila en rate_counters. Al revés: alreves9w12i3. */
+  linkValidaAntesDeContar() {
+    const G = "linkValidaAntesDeContar", K = "apps/web/app/envio/[token]/acciones.ts";
+    if (!existsSync(K)) return falla(G, K, 0, "falta");
+    const f = cuerpoFn(sinComent(K), "lkConfirmar");
+    const iFmt = f.indexOf('if (!disp || !TOKEN.test(String(token ?? ""))) return FIN;'), iVivo = f.indexOf('if ((await mirarLink(String(token), disp)) !== "suyo") return FIN;'), iTope = f.indexOf("dentroDelTope(");
+    if (iFmt < 0 || iVivo < 0 || iTope < 0 || !(iFmt < iVivo && iVivo < iTope)) falla(G, K, 0, "lkConfirmar: el formato y el link vivo de este dispositivo ANTES de contar el tope");
+  },
+
+  /* 5 dic (9w-12i3; B4) · direccionCompletaConAuditoria: la dirección completa de una parte (LUGAR/TRAMOS con «completa») la ven solo quien la puso o la
+     recibe y el repartidor con su tramo en curso. Nunca «completa» fija en true, y una función del equipo (con Staff) en lib/reparto-envios.ts no la da sin
+     un renglón de auditoría en esa misma función. Al revés: alreves9w12i3. */
+  direccionCompletaConAuditoria() {
+    const G = "direccionCompletaConAuditoria", L = "apps/web/lib/reparto-envios.ts";
+    for (const f of codigo.filter((x) => /^apps\/.+\.tsx?$/.test(x))) {
+      const t = sinComent(f);
+      for (const m of t.matchAll(/\b(?:TRAMOS|LUGAR)\(([^)]*)\)/g)) {
+        const args = m[1];
+        if (/^\s*"true"/.test(args) && /\bTRAMOS\(/.test(m[0])) falla(G, f, t.slice(0, m.index).split("\n").length, "TRAMOS con «completa» fija en true: daría la dirección completa de todas las partes");
+        if (/\bLUGAR\(/.test(m[0]) && /,\s*"true"\s*$/.test(args)) falla(G, f, t.slice(0, m.index).split("\n").length, "LUGAR con «completa» fija en true");
+      }
+    }
+    if (!existsSync(L)) return falla(G, L, 0, "falta");
+    const l = sinComent(L);
+    for (const m of l.matchAll(/\nexport async function (\w+)\(([^)]*)\)/g)) {
+      if (!/\bStaff\b/.test(m[2])) continue;
+      const b = cuerpoFn(l, m[1]);
+      for (const t of b.matchAll(/\$\{TRAMOS\(("[^"]*")/g)) if (t[1] !== '"false"' && !/\bauditar\(/.test(b)) falla(G, L, 0, `${m[1]}: el equipo ve la dirección completa solo con un renglón de auditoría (TRAMOS(${t[1]}, …))`);
+      for (const t of b.matchAll(/\$\{LUGAR\([^)]*,\s*([^,)]+)\)\}/g)) if (t[1].trim() !== '"false"' && !/\bauditar\(/.test(b)) falla(G, L, 0, `${m[1]}: el equipo ve la dirección completa solo con un renglón de auditoría (LUGAR)`);
+    }
+  },
+
+  /* 5 dic (9w-12i3; B3) · llamadaNegocioConPanel: del negocio llama solo su dueño o quien tiene en SU panel «Hoy» (ord) o «Entrega» (dlv): /api/llamada lo
+     pide con accesoPanel y la sesión antes de llamar a lib/llamada.ts (GET y POST), papelDe lo vuelve a mirar en su consulta y la base también
+     (llamada_quien_es, al intentar y al tomar). Al revés: alreves9w12i3. */
+  llamadaNegocioConPanel() {
+    const G = "llamadaNegocioConPanel", L = "apps/web/lib/llamada.ts", R = "apps/web/app/api/llamada/route.ts", MIG = "packages/db/migrations";
+    for (const f of [L, R]) if (!existsSync(f)) return falla(G, f, 0, "falta");
+    const PANEL = /m\.status = 'active' and m\.panel_off_at is null\s+and \(m\.kind = 'owner' or m\.panel_access && array\['all', 'ord', 'dlv'\]::text\[\]\)\)/;
+    if (!PANEL.test(cuerpoFn(sinComent(L), "papelDe"))) falla(G, L, 0, "papelDe: del negocio, su dueño o quien tiene «ord» o «dlv» en su panel");
+    if (!PANEL.test(ultimaFn("llamada_quien_es"))) falla(G, MIG, 0, "llamada_quien_es: del negocio, su dueño o quien tiene «ord» o «dlv» en su panel");
+    const r = sinComent(R), dn = cuerpoFn(r, "delNegocio");
+    if (!/const a = \(await accesoPanel\(negocio, "ord"\)\) \?\? \(await accesoPanel\(negocio, "dlv"\)\);\s+return a && a\.yo\.id === yoId \? a\.negocio\.id : false;/.test(dn)) falla(G, R, 0, "delNegocio: accesoPanel «ord» o «dlv» con la sesión de esa persona");
+    const gt = cuerpoFn(r, "GET"), ps = cuerpoFn(r, "POST");
+    const antes = (b, q) => { const i = b.indexOf("await delNegocio("), j = b.indexOf("if (negocio === false)"), k = b.indexOf(q); return i >= 0 && j > i && k > j; };
+    if (!antes(gt, "llamadaDisponible(") || !antes(ps, "pedirLlamada(") || /searchParams\.get\("negocio"\) \}|negocio: typeof b\?\.negocio/.test(r)) falla(G, R, 0, "GET y POST: el negocio pasa SOLO por delNegocio (accesoPanel) antes de lib/llamada.ts");
+  },
+
+  /* 5 dic (9w-12i3; B9) · ajusteConSegundaFirma: los ajustes positivos de una persona del equipo tienen tope en 24 horas (reparto_ajuste_dia_cents); se
+     cuentan con SU candado (el mismo de la base: dos a la vez no pasan) y lo que pasa queda por aprobar (driver_adjust_requests) por OTRA persona
+     (decidirAjuste: nunca quien lo pidió ni su propia persona; el pedido bloqueado). La base lo impone en el libro (driver_ledger_ajuste_tope) y en el
+     pedido (decided_by <> requested_by). Al revés: alreves9w12i3. */
+  ajusteConSegundaFirma() {
+    const G = "ajusteConSegundaFirma", L = "apps/web/lib/repartidor-dinero.ts", MIG = "packages/db/migrations";
+    if (!existsSync(L)) return falla(G, L, 0, "falta");
+    const l = sinComent(L), a = cuerpoFn(l, "asientoDelEquipo"), d = cuerpoFn(l, "decidirAjuste");
+    if (!/export const LLAVE_AJUSTE_EQUIPO = \(persona: string\) => `ajuste-equipo:\$\{persona\}`;/.test(l)) falla(G, L, 0, "LLAVE_AJUSTE_EQUIPO: la misma llave del candado que la base (ajuste-equipo:<persona>)");
+    const iL = a.indexOf("select pg_advisory_xact_lock(hashtextextended($1, 0))`, [LLAVE_AJUSTE_EQUIPO(s.id)]"), iS = a.search(/cfg_int\('reparto_ajuste_dia_cents'\) as tope/),
+      iP = a.indexOf("insert into driver_adjust_requests"), iI = a.indexOf("insert into driver_ledger");
+    if (iL < 0 || iS < 0 || iP < 0 || iI < 0 || !(iL < iS && iS < iP && iP < iI)) falla(G, L, 0, "asientoDelEquipo: el candado de la persona, el tope del día y, si lo pasa, el pedido ANTES de cualquier asiento");
+    if (!/if \(x\.clase === "adjustment" && x\.centavos > 0\) \{/.test(a) || !/if \(!t\.repetido && t\.usado \+ x\.centavos > t\.tope\) \{/.test(a) || !/select ajuste_equipo_usado\(\$1::uuid\)::int as usado,/.test(a))
+      falla(G, L, 0, "asientoDelEquipo: cuenta los ajustes positivos de 24 horas de esa persona (sin los aprobados por otra) y no deja pasar el tope");
+    if (!/if \(p\.estado !== "pending"\) return "decidido" as const;/.test(d) || !/if \(await esSuPersona\(c, s\.id, p\.pidio\)\) return "propio" as const;/.test(d) || !/if \(await esSuPersona\(c, s\.id, p\.u\)\) return "suyo" as const;/.test(d)
+      || !/for update`/.test(d) || !/`aprobado:\$\{pedido\}`/.test(d) || !/await auditar\(c, /.test(d) || !/if \(!s\.puede\("tx", "aprobar"\)\)/.test(d))
+      falla(G, L, 0, "decidirAjuste: tx:aprobar, el pedido bloqueado y pendiente, nunca quien lo pidió ni su propia persona, el asiento aprobado:<pedido> y la auditoría");
+    const f = ultimaFn("driver_ledger_ajuste_tope"), u = ultimaFn("ajuste_equipo_usado");
+    if (!/where created_by = p_staff and kind = 'adjustment' and amount_cents > 0 and created_at > now\(\) - interval '24 hours' and idempotency_key not like 'aprobado:%'/.test(u) || !/usado := ajuste_equipo_usado\(new\.created_by\);/.test(f))
+      falla(G, MIG, 0, "ajuste_equipo_usado: los ajustes positivos propios de 24 horas de esa persona (sin los aprobados por otra), y el libro la usa");
+    if (!/pg_advisory_xact_lock\(hashtextextended\('ajuste-equipo:' \|\| new\.created_by::text, 0\)\)/.test(f) || !/if usado \+ new\.amount_cents > cfg_int\('reparto_ajuste_dia_cents'\) then raise exception/.test(f)
+      || !/r\.status <> 'approved'/.test(f) || !/r\.decided_by is distinct from new\.created_by or r\.decided_by = r\.requested_by/.test(f) || !/r\.amount_cents <> new\.amount_cents/.test(f))
+      falla(G, MIG, 0, "driver_ledger_ajuste_tope: candado y tope por persona; el aprobado solo con su pedido aprobado por otra persona, del mismo monto");
+    // Revisión (5 dic) · Un reintento con la misma llave no cuenta otra vez (ni sale como «pasa el tope»): la base lo mira con el candado ya tomado y antes de sumar.
+    const iC = f.indexOf("pg_advisory_xact_lock(hashtextextended('ajuste-equipo:'"), iR = f.indexOf("if exists (select 1 from driver_ledger where idempotency_key = new.idempotency_key) then return new; end if;"), iU = f.indexOf("usado := ajuste_equipo_usado(new.created_by);");
+    if (iR < 0 || !(iC < iR && iR < iU)) falla(G, MIG, 0, "driver_ledger_ajuste_tope: un reintento con la misma llave (ya en el libro) no vuelve a contar en el tope — con el candado tomado y antes de sumar");
+    const todo = readdirSync(MIG).filter((y) => y.endsWith(".sql")).sort().map((x) => readFileSync(`${MIG}/${x}`, "utf8").replace(/--.*$/gm, "")).join("\n");
+    if (!/create trigger driver_ledger_ajuste_tope before insert on driver_ledger/.test(todo) || !/constraint driver_adjust_requests_otra_persona check \(decided_by is null or decided_by <> requested_by\)/.test(todo)
+      || !/create trigger driver_adjust_requests_no_se_borra before delete on driver_adjust_requests/.test(todo)) falla(G, MIG, 0, "el trigger del libro, la otra persona en el pedido y nada se borra");
+    const k = catalogoConfig().find((x) => x.k === "reparto_ajuste_dia_cents");
+    if (!k || k.a < 0 || k.b > 1000000 || k.d > k.b) falla(G, MIG, 0, "config_keys: reparto_ajuste_dia_cents con sus límites");
   },
 
 };

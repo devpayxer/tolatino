@@ -4,7 +4,7 @@ import { pedirLlamadaDesdeLink } from "@/lib/llamada";
 import { ventanaISO } from "@/lib/mandao-vista";
 import { dentroDelTope } from "@/lib/topes";
 import { headers } from "next/headers";
-import { actuarLink, verLink, type Lugar } from "@/lib/reparto-envios";
+import { actuarLink, mirarLink, verLink, type Lugar } from "@/lib/reparto-envios";
 
 /* 9w-11 · Las acciones del link de la otra persona (R-002, Envio-Link.dc.html). SIN SESIÓN: la persona se reconoce por su token y por el dispositivo que lo
    abrió primero (la cookie tl_dev); nada de esto lee ni escribe una cuenta (guardián linkSinSesion). La dirección y la hora valen UNA vez; después el link
@@ -26,11 +26,15 @@ export async function lkAbrir(token: string): Promise<{ ok: boolean }> {
 }
 
 /* 9w-12h2 (M6) · Confirmar cotiza en el servidor (la ruta de cada tramo): hasta CONFIRMAR_MIN intentos por link en un minuto (la clave es la huella del
-   token: topes.ts nunca guarda el dato). Sin cuenta: nada de esto lee una sesión. */
+   token: topes.ts nunca guarda el dato). Sin cuenta: nada de esto lee una sesión.
+   9w-12i3 (LAUNCH «lkConfirmar cuenta el tope por token antes de validarlo») · El tope cuenta solo links que existen: primero el formato y que el link
+   esté vivo y atado a ESTE dispositivo (mirarLink «suyo», una lectura por el hash, sin escribir); un token inventado no deja fila en rate_counters.
+   Guardián linkValidaAntesDeContar. */
 const CONFIRMAR_MIN = 10;
 export async function lkConfirmar(token: string, d: { calle?: string; apto?: string; zip?: string; notas?: string; lat?: number; lng?: number; dia?: string; hora?: number }): Promise<{ ok: true } | { ok: false; msg: Bi }> {
   const disp = await dispositivo(false);
   if (!disp || !TOKEN.test(String(token ?? ""))) return FIN;
+  if ((await mirarLink(String(token), disp)) !== "suyo") return FIN;
   if (!(await dentroDelTope("link_confirmar", `link:${token}`, CONFIRMAR_MIN))) return no("Muchos intentos seguidos. Espera un minuto.", "Too many tries in a row. Wait a minute.");
   const lugar: Lugar | null = d.calle && Number.isFinite(d.lat) && Number.isFinite(d.lng)
     ? { calle: String(d.calle).slice(0, 120), apto: d.apto ? String(d.apto).slice(0, 20) : null, zip: String(d.zip ?? ""), notas: d.notas ? String(d.notas).slice(0, 160) : null, punto: { lat: Number(d.lat), lng: Number(d.lng) } } : null;

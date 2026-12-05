@@ -93,9 +93,14 @@ async function base() {
     ok(!!e && /no es parte de este viaje/.test(e), `la base sola: «la otra persona» con otro teléfono (${corto(e)})`);
     const e2 = await envioAceptado();
     const uLupe = await X.usuario('Lupe');
-    const mLupe = (await v1(`insert into business_members (business_id, user_id, kind, display_name, status) values ($1, $2, 'staff', 'Lupe Prueba', 'active') returning id::text`, [NEG, uLupe])).id;
+    // 9w-12i3 (B3) · Del negocio llama quien lleva su panel de pedidos («Hoy», ord) o de entrega (dlv), o su dueño: Lupe lleva «Hoy»; Rosa, solo «Mensajes».
+    const mLupe = (await v1(`insert into business_members (business_id, user_id, kind, display_name, status, panel_access) values ($1, $2, 'staff', 'Lupe Prueba', 'active', '{ord}') returning id::text`, [NEG, uLupe])).id;
     r = await L.pedirLlamada({ userId: uLupe, negocio: NEG }, e2.leg, 'driver');
-    ok(r.ok, 'control: alguien activo del negocio del Envío llama a su repartidor');
+    ok(r.ok, 'control: alguien activo del negocio del Envío, con «Hoy» en su panel, llama a su repartidor');
+    const uRosa = await X.usuario('Rosa');
+    await v1(`insert into business_members (business_id, user_id, kind, display_name, status, panel_access) values ($1, $2, 'staff', 'Rosa Prueba', 'active', '{msg}') returning id::text`, [NEG, uRosa]);
+    r = await L.pedirLlamada({ userId: uRosa, negocio: NEG }, e2.leg, 'driver');
+    ok(!r.ok && (await v1(`select llamada_quien_es($1::bigint, 'business', $2::uuid, null) as q`, [e2.leg, uRosa])).q === false, `del negocio, sin «Hoy» ni «Entrega» en su panel, no llama (${msg(r)}; y la base sola tampoco)`);
     await suelta(`update business_members set panel_off_at = now(), panel_off_by = $2::uuid, panel_off_reason = 'prueba 9w-6' where id = $1::uuid`, [mLupe, pide]);
     // Revisión 4 dic · Su intento quedó vivo; al entrar la llamada la base vuelve a mirar quién es (llamada_quien_es): ya no es del negocio.
     a = desde(); s = await marcar(await telDe(uLupe));
@@ -466,6 +471,7 @@ async function base() {
 }
 
 // ── B. Los guardianes ──
+const QES = require('../lib/ultima-fn.cjs').archivoUltimaFn('llamada_quien_es');
 const MIG = 'packages/db/migrations/0273_llamada_oculta.sql', L = 'apps/web/lib/llamada.ts', V = 'apps/web/lib/voz-proveedor.ts', PU = 'apps/web/lib/llamada-puente.ts',
   CP = 'apps/web/lib/compa/canales-proveedor.ts', RT = 'apps/web/app/api/llamada/route.ts', W = 'apps/web/app/api/llamada/telnyx/route.ts', S = 'apps/web/app/api/llamada/simulador/route.ts',
   TE = 'apps/web/lib/repartidor-terminos.ts', PRL = 'pruebas/lib/llamada-prueba.cjs';
@@ -480,8 +486,9 @@ const casos = [
   ['llamadaSoloConTramoActivo', 'una migración lo enciende', MIG, FIN_MIG, alFinalMig("update feature_flags set enabled = true where key = 'reparto.llamada_oculta';"), true],
   ['llamadaSoloConTramoActivo', 'el intento sin mirar el tramo', MIG, "  if not llamada_tramo_activo(l.status) then raise exception 'llamada: el viaje no está activo'; end if;\n", '', true],
   ['llamadaSoloConTramoActivo', 'el intento sin el interruptor', MIG, "  if not flag_en_ciudad('reparto.llamada_oculta', l.city_id) then raise exception 'llamada: apagada'; end if;\n", '', true],
-  ['llamadaSoloConTramoActivo', 'cualquier repartidor llama', MIG, "      when 'driver' then p_user is not null and d.user_id is not distinct from p_user\n", '', true],
-  ['llamadaSoloConTramoActivo', 'el negocio sin mirar su panel', MIG, "m.status = 'active' and m.panel_off_at is null)\n      when 'counterpart'", "m.status = 'active')\n      when 'counterpart'", true],
+  // 9w-12i3 · llamada_quien_es vive hoy en la 0292 (con el panel «Hoy»/«Entrega»): el caso la rompe en su ÚLTIMA definición (archivoUltimaFn).
+  ['llamadaSoloConTramoActivo', 'cualquier repartidor llama', QES, "      when 'driver' then p_user is not null and d.user_id is not distinct from p_user\n", '', true],
+  ['llamadaSoloConTramoActivo', 'el negocio sin mirar su panel', QES, "and m.status = 'active' and m.panel_off_at is null\n", "and m.status = 'active'\n", true],
   ['llamadaSoloConTramoActivo', 'el intento sin mirar quién llama', MIG, "  if not llamada_quien_es(p_leg, p_de, p_user, p_hash) then raise exception 'llamada: no es parte de este viaje'; end if;\n", '', true],
   ['llamadaSoloConTramoActivo', 'al entrar no vuelve a mirar quién llama', MIG, "\n                 when not llamada_quien_es(k.leg_id, k.caller_role, k.caller_user, k.caller_hash) then 'sin_parte'", '', true],
   ['llamadaSoloConTramoActivo', 'el tope sin lo reservado', MIG, "         + (select count(*) from masked_calls m where m.status in ('bridging', 'connected')) * llamada_costo(coalesce(cfg_int('llamada_max_min'), 10) * 60)\n", '', true],

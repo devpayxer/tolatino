@@ -6,7 +6,7 @@
 import { revalidatePath } from "next/cache";
 import { staff } from "@/lib/admin";
 import { PASOS_QUITABLES } from "@/lib/admin-reparto-9w";
-import { asientoDelEquipo, devolverTramo } from "@/lib/repartidor-dinero";
+import { asientoDelEquipo, decidirAjuste, devolverTramo } from "@/lib/repartidor-dinero";
 import { reasignarTramo } from "@/lib/repartidor-ofertas";
 import { revocarLinkEquipo } from "@/lib/reparto-links-admin";
 import { decidirAntecedentes, enlaceDocumento, revisarDocumento, RECHAZOS, type Rechazo } from "@/lib/repartidor-papeles";
@@ -49,7 +49,22 @@ export async function repAjuste(uid: string, monto: string, nota: string, llave:
   const r = await asientoDelEquipo(s, { repartidor: String(uid), clase: "adjustment", centavos: centavos(monto), nota: String(nota ?? ""), llave: `adm-${String(llave ?? "")}` });
   if (!r.ok) return no(es ? r.msg.es : r.msg.en);
   listo();
+  // 9w-12i3 (B9) · Pasó el tope del día de esta persona: no entró al libro; queda por aprobar por otra persona del equipo (aquí mismo, en el 360°).
+  if (r.porAprobar) return { ok: true, mensaje: E2("Pasa tu tope del día: quedó por aprobar. Otra persona del equipo lo aprueba en este 360°.", "It’s over your daily cap: it’s waiting for approval. Another team member approves it in this 360°.") };
   return { ok: true, mensaje: E2("Ajuste anotado en el libro. Quedó en la auditoría.", "Adjustment written to the ledger. It’s in the audit log.") };
+}
+
+/* 9w-12i3 (B9) · Aprobar o rechazar un ajuste que pasó el tope del día de quien lo pidió: otra persona del equipo con «Transacciones › aprobar», con nota.
+   La función lo vuelve a exigir todo (no quien lo pidió, ni su propia persona, su ciudad) y lo audita. */
+export async function repAjusteDecidir(pedido: string, aprobar: boolean, nota: string): Promise<ResAdm> {
+  const es = (await idioma()) !== "en", E2 = (a: string, b: string) => dosIdiomas(es, a, b);
+  const s = await staff();
+  if (!s || !s.puede("tx", "aprobar")) return no(E2("Tu rol no mueve el saldo de un repartidor.", "Your role does not change a driver’s balance."));
+  if (!ID.test(String(pedido ?? ""))) return no(E2("Ese ajuste ya no está.", "That adjustment is no longer there."));
+  const r = await decidirAjuste(s, String(pedido), aprobar === true, String(nota ?? ""));
+  if (!r.ok) return no(es ? r.msg.es : r.msg.en);
+  listo();
+  return { ok: true, mensaje: aprobar === true ? E2("Aprobado: el ajuste entró al libro. Quedó en la auditoría.", "Approved: the adjustment is in the ledger. It’s in the audit log.") : E2("Rechazado: no entró al libro. Quedó en la auditoría.", "Rejected: it didn’t go into the ledger. It’s in the audit log.") };
 }
 
 /* Un reclamo al repartidor: un monto de UN tramo, siempre negativo y nunca por debajo de cero. */
